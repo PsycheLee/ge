@@ -1,0 +1,653 @@
+/**
+ * Copyright (c) Huawei Technologies Co., Ltd. 2024 All rights reserved.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+#include <iostream>
+#include <fstream>
+#include <string>
+#include <regex>
+#include "gtest/gtest.h"
+#include "gen_model_info.h"
+#include "ascir_ops.h"
+#include "tiling_code_generator.h"
+#include "api_tiling_gen/gen_api_tiling.h"
+#include "graph/utils/graph_utils.h"
+
+using namespace ge::ascir_op;
+namespace ascir {
+using namespace ge;
+}
+using namespace att;
+using AscGraph = ge::AscGraph;
+
+class TestGenAddLayerNormalModelInfoE2E : public ::testing::Test {
+ public:
+  static void TearDownTestCase() {
+    std::cout << "Test end." << std::endl;
+  }
+  static void SetUpTestCase() {
+    std::cout << "Test begin." << std::endl;
+  }
+  void SetUp() override {
+    // Code here will be called immediately after the constructor (right
+    // before each test).
+  }
+
+  void TearDown() override {
+    // Code here will be called immediately after each test (right
+    // before the destructor).
+  }
+};
+namespace ge {
+using namespace ascir::cg;
+constexpr int64_t ID_NONE = -1;  // 取多少？
+/*
+for aBO
+  for aBIO
+    for aBII
+      for r
+        load x1
+        load x2
+        load bias
+        CalcMean
+        CalcRstd
+        Store X
+        Store mean
+        Load beta
+        Load gamma
+        CalcRstd
+        Store rstd
+        CalcY
+        Store y
+*/
+void Add_Layer_Norm_Normal_BeforeAutofuseV3(AscGraph &graph) {
+  auto ONE = ascir::SizeExpr::One();
+  auto ZERO = ascir::SizeExpr::Zero();
+  // 定义轴的大小
+  auto A = graph.CreateSizeVar("A");
+  auto R = graph.CreateSizeVar("R");
+  auto BL = graph.CreateSizeVar("BL", 8);
+
+  // 定义轴
+  auto a = graph.CreateAxis("A", A);
+  auto r = graph.CreateAxis("R", R);
+  auto bl = graph.CreateAxis("BL", BL);
+
+  LOOP(a) {
+    LOOP(r) {
+      LOOP(bl) {
+        auto x1 = Data("x1", graph, ge::DT_FLOAT16, {a.id, r.id, bl.id}, {A, R, ONE}, {R, ONE, ZERO}, 0,
+                       {{0, -2}, {-1}, {INT64_MAX}}, ge::FORMAT_ND);
+        auto x2 = Data("x2", graph, ge::DT_FLOAT16, {a.id, r.id, bl.id}, {A, R, ONE}, {R, ONE, ZERO}, 1,
+                       {{0, -2}, {-1}, {INT64_MAX}}, ge::FORMAT_ND);
+        auto bias = Data("bias", graph, ge::DT_FLOAT16, {a.id, r.id, bl.id}, {A, R, ONE}, {R, ONE, ZERO}, 4,
+                         {{0, -2}, {-1}, {INT64_MAX}}, ge::FORMAT_ND);
+        auto one = TbufData("one", graph, ge::DT_FLOAT, {a.id, r.id, bl.id}, {ONE, ONE, BL}, {ZERO, ZERO, ONE});
+        auto beta = Data("beta", graph, ge::DT_FLOAT16, {a.id, r.id, bl.id}, {ONE, R, ONE}, {ZERO, ONE, ZERO}, 3,
+                         {{INT64_MAX}, {-1}, {INT64_MAX}}, ge::FORMAT_ND);
+        auto gamma = Data("gamma", graph, ge::DT_FLOAT16, {a.id, r.id, bl.id}, {ONE, R, ONE}, {ZERO, ONE, ZERO}, 2,
+                          {{INT64_MAX}, {-1}, {INT64_MAX}}, ge::FORMAT_ND);
+
+        auto x1Local = Load("x1Local", x1);
+        auto x2Local = Load("x2Local", x2);
+        auto biasLocal = Load("biasLocal", bias);
+        auto mean = CalcMean("mean", x1Local, x2Local, biasLocal);
+        std::get<0U>(mean).dtype = ge::DT_FLOAT;  // mean
+        std::get<0U>(mean).axis = {a.id, r.id, bl.id};
+        std::get<0U>(mean).repeats = {A, ONE, ONE};
+        std::get<0U>(mean).strides = {ONE, ZERO, ZERO};
+        std::get<1U>(mean).dtype = ge::DT_FLOAT16;  // x out
+        std::get<1U>(mean).axis = {a.id, r.id, bl.id};
+        std::get<1U>(mean).repeats = {A, R, ONE};
+        std::get<1U>(mean).strides = {R, ONE, ZERO};
+        std::get<2U>(mean).dtype = ge::DT_FLOAT;  // x fp32
+        std::get<2U>(mean).axis = {a.id, r.id, bl.id};
+        std::get<2U>(mean).repeats = {A, R, ONE};
+        std::get<2U>(mean).strides = {R, ONE, ZERO};
+
+        auto mean_out = Store("mean_out", std::get<0U>(mean));
+        auto x_out = Store("x_out", std::get<1U>(mean));
+        auto rstd = CalcRstd("rstd", std::get<2U>(mean), std::get<0U>(mean), one);
+        // 这个可以进一步优化注册的推导函数，第一个输出的view信息与第一个输入的view信息一样，第二个输的出veiw信息与第二个输入的view信息一样，
+        // 优化后预期就不需要手写这个了
+        std::get<0U>(rstd).dtype = std::get<2U>(mean).dtype;  // x-mean
+        std::get<0U>(rstd).axis = std::get<2U>(mean).axis;
+        std::get<0U>(rstd).repeats = std::get<2U>(mean).repeats;
+        std::get<0U>(rstd).strides = std::get<2U>(mean).strides;
+        std::get<1U>(rstd).dtype = std::get<0U>(mean).dtype;  // x-mean
+        std::get<1U>(rstd).axis = std::get<0U>(mean).axis;
+        std::get<1U>(rstd).repeats = std::get<0U>(mean).repeats;
+        std::get<1U>(rstd).strides = std::get<0U>(mean).strides;
+
+        auto rstd_out = Store("rstd_out", std::get<1U>(rstd));
+        auto betaLocal = Load("betaLocal", beta);
+        auto gammaLocal = Load("gammaLocal", gamma);
+        auto y = CalcY("y", std::get<0U>(rstd), betaLocal, gammaLocal, std::get<1U>(rstd));
+        // 这个也可以进一步优化推导函数，使用第二个输入的dtype作为自己的输出type，优化后预期这行也不需要手写了
+        y.dtype = betaLocal.dtype;
+        auto y_out = Store("y_out", y);
+        // 图的输出
+        auto buf1 = Output("buf1", x_out);
+        auto buf2 = Output("buf2", mean_out);
+        auto buf3 = Output("buf3", rstd_out);
+        auto buf = Output("buf", y_out);
+      }
+    }
+  }
+}
+
+/*
+for aBO
+  for aBI
+    for rO
+      for rI
+        load x1
+        load x2
+        load bias
+        CalcMean
+        Store X
+        Load beta
+        Load gamma
+        CalcRstd
+        Store mean
+        Store rstd
+        CalcY
+        Store y
+*/
+void Add_Layer_Norm_Slice_BeforeAutofuseV3(AscGraph &graph) {
+  auto ONE = ascir::SizeExpr::One();
+  auto ZERO = ascir::SizeExpr::Zero();
+  // 定义轴的大小
+  auto A = graph.CreateSizeVar("A");
+  auto R = graph.CreateSizeVar("R");
+
+  // 定义轴
+  auto a = graph.CreateAxis("A", A);
+  auto r = graph.CreateAxis("R", R);
+
+  LOOP(a) {
+    LOOP(r) {
+      auto x1 = Data("x1", graph, ge::DT_FLOAT16, {a.id, r.id}, {A, R}, {R, ONE}, 0, {{0, -2}, {-1}}, ge::FORMAT_ND);
+      auto x2 = Data("x2", graph, ge::DT_FLOAT16, {a.id, r.id}, {A, R}, {R, ONE}, 1, {{0, -2}, {-1}}, ge::FORMAT_ND);
+      auto bias =
+          Data("bias", graph, ge::DT_FLOAT16, {a.id, r.id}, {A, R}, {R, ONE}, 4, {{0, -2}, {-1}}, ge::FORMAT_ND);
+      auto beta =
+          Data("beta", graph, ge::DT_FLOAT16, {a.id, r.id}, {ONE, R}, {ZERO, ONE}, 3, {{0, -2}, {-1}}, ge::FORMAT_ND);
+      auto gamma =
+          Data("gamma", graph, ge::DT_FLOAT16, {a.id, r.id}, {ONE, R}, {ZERO, ONE}, 2, {{0, -2}, {-1}}, ge::FORMAT_ND);
+
+      auto x1Local = Load("x1Local", x1);
+      auto x2Local = Load("x2Local", x2);
+      auto biasLocal = Load("biasLocal", bias);
+      auto mean = CalcMeanSlice("mean", x1Local, x2Local, biasLocal);
+      std::get<0U>(mean).dtype = ge::DT_FLOAT;  // mean
+      std::get<0U>(mean).axis = {a.id, r.id};
+      std::get<0U>(mean).repeats = {A, ONE};
+      std::get<0U>(mean).strides = {ONE, ONE};  // 应该是{ONE, ZERO}更合理，但是当改成{ONE, ZERO}结果不一样
+      std::get<1U>(mean).dtype = ge::DT_FLOAT16;  // x out
+      std::get<1U>(mean).axis = {a.id, r.id};
+      std::get<1U>(mean).repeats = {A, R};
+      std::get<1U>(mean).strides = {R, ONE};
+      std::get<2U>(mean).dtype = ge::DT_FLOAT;  // x fp32
+      std::get<2U>(mean).axis = {a.id, r.id};
+      std::get<2U>(mean).repeats = {A, R};
+      std::get<2U>(mean).strides = {R, ONE};
+
+      auto mean_out = Store("mean_out", std::get<0U>(mean));
+      auto x_out = Store("x_out", std::get<1U>(mean));
+      auto rstd = CalcRstdSlice("rstd", std::get<2U>(mean), std::get<0U>(mean));
+      // 这个可以进一步优化注册的推导函数，第一个输出的view信息与第一个输入的view信息一样，第二个输的出veiw信息与第二个输入的view信息一样，
+      // 优化后预期就不需要手写这个了
+      std::get<0U>(rstd).dtype = std::get<2U>(mean).dtype;  // x-mean
+      std::get<0U>(rstd).axis = std::get<2U>(mean).axis;
+      std::get<0U>(rstd).repeats = std::get<2U>(mean).repeats;
+      std::get<0U>(rstd).strides = std::get<2U>(mean).strides;
+      std::get<1U>(rstd).dtype = std::get<0U>(mean).dtype;  // mean-mean
+      std::get<1U>(rstd).axis = std::get<0U>(mean).axis;
+      std::get<1U>(rstd).repeats = std::get<0U>(mean).repeats;
+      std::get<1U>(rstd).strides = std::get<0U>(mean).strides;
+
+      auto rstd_out = Store("rstd_out", std::get<1U>(rstd));
+      auto betaLocal = Load("betaLocal", beta);
+      auto gammaLocal = Load("gammaLocal", gamma);
+      auto y = CalcY("y", std::get<0U>(rstd), betaLocal, gammaLocal, std::get<1U>(rstd));
+      // 这个也可以进一步优化推导函数，使用第二个输入的dtype作为自己的输出type，优化后预期这行也不需要手写了
+      y.dtype = betaLocal.dtype;
+      auto y_out = Store("y_out", y);
+      // 图的输出
+      auto buf1 = Output("buf1", x_out);
+      auto buf2 = Output("buf2", mean_out);
+      auto buf3 = Output("buf3", rstd_out);
+      auto buf = Output("buf", y_out);
+    }
+  }
+}
+
+void Add_Layer_Norm_Welford_BeforeAutofuseV3(AscGraph &graph) {
+  auto ONE = ascir::SizeExpr::One();
+  auto ZERO = ascir::SizeExpr::Zero();
+  // 定义轴的大小
+  auto A = graph.CreateSizeVar("A");
+  auto R = graph.CreateSizeVar("R");
+
+  // 定义轴
+  auto a = graph.CreateAxis("A", A);
+  auto r = graph.CreateAxis("R", R);
+
+  LOOP(a) {
+    LOOP(r) {
+      auto x1 = Data("x1", graph, ge::DT_FLOAT16, {a.id, r.id}, {A, R}, {R, ONE}, 0, {{0, -2}, {-1}}, ge::FORMAT_ND);
+      auto x2 = Data("x2", graph, ge::DT_FLOAT16, {a.id, r.id}, {A, R}, {R, ONE}, 1, {{0, -2}, {-1}}, ge::FORMAT_ND);
+      auto bias =
+          Data("bias", graph, ge::DT_FLOAT16, {a.id, r.id}, {A, R}, {R, ONE}, 4, {{0, -2}, {-1}}, ge::FORMAT_ND);
+      auto beta =
+          Data("beta", graph, ge::DT_FLOAT16, {a.id, r.id}, {ONE, R}, {ZERO, ONE}, 3, {{0, -2}, {-1}}, ge::FORMAT_ND);
+      auto gamma =
+          Data("gamma", graph, ge::DT_FLOAT16, {a.id, r.id}, {ONE, R}, {ZERO, ONE}, 2, {{0, -2}, {-1}}, ge::FORMAT_ND);
+      auto x1Local = Load("x1Local", x1);
+      auto x2Local = Load("x2Local", x2);
+      auto biasLocal = Load("biasLocal", bias);
+      auto part1 = VFWelfordPart1Update("part1", x1Local, x2Local, biasLocal);
+      std::get<0U>(part1).dtype = ge::DT_FLOAT16;  // x out
+      std::get<1U>(part1).dtype = ge::DT_FLOAT;    // x fp32
+      std::get<2U>(part1).dtype = ge::DT_FLOAT;    // m
+      std::get<3U>(part1).dtype = ge::DT_FLOAT;    // v
+
+      auto x_out = Store("x_out", std::get<0U>(part1));
+      auto x_fp32_out = Store("x_fp32_out", std::get<1U>(part1));
+
+      auto part1Final = VFWelfordPart1Finalize("part1Final", std::get<2U>(part1), std::get<3U>(part1));
+      std::get<0U>(part1Final).axis = {a.id, r.id};
+      std::get<0U>(part1Final).repeats = {A, ONE};
+      std::get<0U>(part1Final).strides = {ONE, ONE};
+      std::get<1U>(part1Final).axis = {a.id, r.id};
+      std::get<1U>(part1Final).repeats = {A, ONE};
+      std::get<1U>(part1Final).strides = {ONE, ONE};
+
+      auto mean_out = Store("mean_out", std::get<0U>(part1Final));
+      auto rstd_out = Store("rstd_out", std::get<1U>(part1Final));
+
+      auto x32 = Load("x32", x_fp32_out);
+      auto betaLocal = Load("betaLocal", beta);
+      auto gammaLocal = Load("gammaLocal", gamma);
+      // 输出使用第二个输入的dtype，第一个输的入view信息
+      auto y = VFCalcYWelford("y", x32, betaLocal, gammaLocal);
+      auto y_out = Store("y_out", y);
+
+      // 图的输出
+      auto buf1 = Output("buf1", x_out);
+      auto buf2 = Output("buf2", mean_out);
+      auto buf3 = Output("buf3", rstd_out);
+      auto buf = Output("buf", y_out);
+    }
+  }
+}
+
+template <int64_t TILING_ENUM>
+struct MyAscirOpType {};
+template <>
+struct MyAscirOpType<0> {
+  using Mean = ascir_op::CalcMean;
+  using Rstd = ascir_op::CalcRstd;
+};
+template <>
+struct MyAscirOpType<10> {
+  using Mean = ascir_op::CalcMeanSlice;
+  using Rstd = ascir_op::CalcRstdSlice;
+};
+template <int64_t TILING_ENUM>
+using Mean = typename MyAscirOpType<TILING_ENUM>::Mean;
+template <int64_t TILING_ENUM>
+using Rstd = typename MyAscirOpType<TILING_ENUM>::Rstd;
+
+template <int64_t TILING_ENUM>
+void Add_Layer_Norm_AfterSchedulerV3(AscGraph &graph) {
+  auto a = graph.FindAxis(0)->id;
+  auto r = graph.FindAxis(1)->id;
+  std::vector<std::pair<AxisPtr, AxisPtr>> split_axises;
+  int64_t loop_axis{-1};
+  std::vector<int64_t> vectorized_axis;
+  std::vector<int64_t> vectorized_axis_fix;  // 需要二次修正的tensor的向量化轴
+  if constexpr (TILING_ENUM == 0) {
+    auto [aBO, aBI] = graph.BlockSplit(a, "nbo", "nbi");         // AB Ab
+    auto [aBIO, aBII] = graph.TileSplit(aBI->id, "nio", "nii");  // AbT Abt
+    split_axises.push_back({aBO, aBI});
+    split_axises.push_back({aBIO, aBII});
+    loop_axis = aBIO->id;
+    vectorized_axis = {aBII->id, r};
+    vectorized_axis_fix = {r};
+  } else if constexpr (TILING_ENUM == 10) {
+    auto [aBO, aBI] = graph.BlockSplit(a, "sbo", "sbi");
+    auto [rO, rI] = graph.TileSplit(r, "sio", "sii");
+    rI->align = 16;
+    split_axises.push_back({aBO, aBI});
+    split_axises.push_back({rO, rI});
+    loop_axis = rO->id;
+    vectorized_axis = {rI->id};
+    vectorized_axis_fix = {rO->id, rI->id};
+  } else if constexpr (TILING_ENUM == 50) {
+    auto [aBO, aBI] = graph.BlockSplit(a, "wbo", "wbi");
+    auto [rO, rI] = graph.TileSplit(r, "wio", "wii");
+    split_axises.push_back({aBO, aBI});
+    split_axises.push_back({rO, rI});
+    loop_axis = rO->id;
+    vectorized_axis = {rI->id};
+  }
+  for (auto node : graph.GetAllNodes()) {
+    if (node->GetType() == "TbufData" || node->GetType() == "Output" || node->GetName() == "beta" ||
+        node->GetName() == "gamma") {  // 看原始的切轴后的代码，不是所有的node都需要做更新,例如某些输入输出节点
+      continue;
+    }
+    for (auto split_axis : split_axises) {
+      graph.ApplySplit(node, split_axis.first->id, split_axis.second->id);
+    }
+    // node的loop轴和tensor的向量化轴设置
+    node->attr.sched.loop_axis = loop_axis;
+    for (auto output : node->outputs()) {
+      output->vectorized_axis = vectorized_axis;
+    }
+  }
+
+  if constexpr (TILING_ENUM == 0) {
+    auto betaLocal = graph.FindNode("betaLocal");
+    betaLocal->outputs[0].vectorized_axis =
+        vectorized_axis_fix;  // 向量轴修正; 通过连边关系和算子的输入输出对应关系，理论上修正可以自动推导
+    auto gammaLocal = graph.FindNode("gammaLocal");
+    gammaLocal->outputs[0].vectorized_axis = vectorized_axis_fix;
+  } else if constexpr (TILING_ENUM == 10) {  // 向量轴修正; 通过连边关系理论上修正可以自动推导
+    auto mean = graph.FindNode("mean");
+    mean->outputs[2].vectorized_axis = vectorized_axis_fix;
+    auto rstd = graph.FindNode("rstd");
+    rstd->outputs[0].vectorized_axis = vectorized_axis_fix;
+    auto betaLocal = graph.FindNode("betaLocal");
+    betaLocal->outputs[0].vectorized_axis = vectorized_axis_fix;
+    auto gammaLocal = graph.FindNode("gammaLocal");
+    gammaLocal->outputs[0].vectorized_axis = vectorized_axis_fix;
+    auto y = graph.FindNode("y");
+    y->outputs[0].vectorized_axis = vectorized_axis_fix;
+  } else if constexpr (TILING_ENUM == 50) {  // 不需要修正
+  }
+}
+
+template <int64_t TILING_ENUM>
+void Add_Layer_Norm_AfterQueBufAllocV3(AscGraph &graph) {
+  int tensorID = 0;
+  int queID = 0;
+  int bufID = 0;
+
+  // 看起来data, load, store的行为是确定的，可以做个优化，放在cg接口里面设置
+  for (auto node : graph.GetAllNodes()) {
+    if (node->GetType() == "Data" || node->GetType() == "Store") {
+      for (auto output : node->outputs()) {
+        output->mem.hardware = ge::MemHardware::MEM_HARDWARE_GM;
+        output->mem.position = ge::Position::POSITION_GM;
+      }
+    } else if (node->GetType() == "Load") {
+      for (auto output : node->outputs()) {
+        output->mem.tensor_id = tensorID++;
+        output->mem.alloc_type = ge::AllocType::ALLOC_TYPE_QUEUE;
+        output->mem.hardware = ge::MemHardware::MEM_HARDWARE_UB;
+        output->mem.position = ge::Position::POSITION_VECIN;
+        output->buf.id = ge::ID_NONE;
+        //        output->que.id = queID++;
+        output->que.depth = 1;
+        output->que.buf_num = 1;
+        output->opt.ref_tensor = ge::ID_NONE;
+        output->opt.merge_scope = ge::ID_NONE;
+      }
+    } else if (node->GetType() == "TbufData") {
+      for (auto output : node->outputs()) {
+        output->mem.tensor_id = tensorID++;
+        output->mem.alloc_type = ge::AllocType::ALLOC_TYPE_BUFFER;
+        output->mem.hardware = ge::MemHardware::MEM_HARDWARE_UB;
+        output->mem.position = ge::Position::POSITION_VECIN;
+        output->buf.id = bufID++;  // tbuf使能，tqueue不使能
+        output->que.id = ge::ID_NONE;
+        output->que.depth = ge::ID_NONE;
+        output->que.buf_num = ge::ID_NONE;
+        output->opt.ref_tensor = ge::ID_NONE;
+        output->opt.merge_scope = ge::ID_NONE;
+      }
+    } else {  // 当前比较粗暴，其他的非图输出节点统一刷一下
+      if (node->GetType() == "Output") {
+        continue;
+      }
+      for (auto output : node->outputs()) {
+        output->mem.tensor_id = tensorID++;
+        output->mem.alloc_type = ge::AllocType::ALLOC_TYPE_QUEUE;
+        output->mem.hardware = ge::MemHardware::MEM_HARDWARE_UB;
+        output->mem.position = ge::Position::POSITION_VECOUT;
+        output->buf.id = ge::ID_NONE;
+        //        output->que.id = queID++;
+        output->que.depth = 1;
+        output->que.buf_num = 1;
+        output->opt.ref_tensor = ge::ID_NONE;
+        output->opt.merge_scope = ge::ID_NONE;
+      }
+    }
+  }
+
+  // 这个实现了que id的编排复用，que的复用应该是个优化算法逻辑
+  if constexpr (TILING_ENUM == 0) {
+    int x1Que = queID++;
+    int x2Que = queID++;
+    int biasQue = queID++;
+    int gammaQue = queID++;
+    int betaQue = queID++;
+    int meanQue = queID++;
+    int rstdQue = queID++;
+    int yQue = queID++;
+    int xQue = queID++;
+    int x32Queue = queID++;
+    auto x1Local = graph.FindNode("x1Local");
+    x1Local->outputs[0].que.id = x1Que;
+    auto x2Local = graph.FindNode("x2Local");
+    x2Local->outputs[0].que.id = x2Que;
+    auto biasLocal = graph.FindNode("biasLocal");
+    biasLocal->outputs[0].que.id = biasQue;
+    auto mean = graph.FindNode("mean");
+    mean->outputs[0].que.id = meanQue;
+    mean->outputs[1].que.id = xQue;
+    mean->outputs[2].que.id = x32Queue;
+    auto rstd = graph.FindNode("rstd");
+    rstd->outputs[0].que.id = yQue;
+    rstd->outputs[1].que.id = rstdQue;
+    auto betaLocal = graph.FindNode("betaLocal");
+    betaLocal->outputs[0].que.id = betaQue;
+    auto gammaLocal = graph.FindNode("gammaLocal");
+    gammaLocal->outputs[0].que.id = gammaQue;
+    auto y = graph.FindNode("y");
+    y->outputs[0].que.id = yQue;
+  } else if constexpr (TILING_ENUM == 10) {
+    int x1Que = queID++;
+    int x2Que = queID++;
+    int biasQue = queID++;
+    int xQue = queID++;
+    int yQue = queID++;
+    int betaQue = queID++;
+    int gammaQue = queID++;
+    int meanQue = queID++;
+    int rstdQue = queID++;
+
+    auto x1Local = graph.FindNode("x1Local");
+    x1Local->outputs[0].que.id = x1Que;
+    auto x2Local = graph.FindNode("x2Local");
+    x2Local->outputs[0].que.id = x2Que;
+    auto biasLocal = graph.FindNode("biasLocal");
+    biasLocal->outputs[0].que.id = biasQue;
+    auto mean = graph.FindNode("mean");
+    mean->outputs[0].que.id = meanQue;
+    mean->outputs[1].que.id = xQue;
+    mean->outputs[2].que.id = yQue;
+    auto rstd = graph.FindNode("rstd");
+    rstd->outputs[0].que.id = yQue;
+    rstd->outputs[1].que.id = rstdQue;
+    auto betaLocal = graph.FindNode("betaLocal");
+    betaLocal->outputs[0].que.id = betaQue;
+    auto gammaLocal = graph.FindNode("gammaLocal");
+    gammaLocal->outputs[0].que.id = gammaQue;
+    auto y = graph.FindNode("y");
+    y->outputs[0].que.id = yQue;
+  } else if constexpr (TILING_ENUM == 50) {
+    int x1Que = queID++;
+    int x2Que = queID++;
+    int biasQue = queID++;
+    int xQue = queID++;
+    int yQue = queID++;
+    int x32Que = queID++;
+    int vQue = queID++;
+    int meanQue = queID++;
+    int rstdQue = queID++;
+    auto x1Local = graph.FindNode("x1Local");
+    x1Local->outputs[0].que.id = x1Que;
+    auto x2Local = graph.FindNode("x2Local");
+    x2Local->outputs[0].que.id = x2Que;
+    auto biasLocal = graph.FindNode("biasLocal");
+    biasLocal->outputs[0].que.id = biasQue;
+    auto part1 = graph.FindNode("part1");
+    part1->outputs[0].que.id = xQue;
+    part1->outputs[1].que.id = x32Que;
+    part1->outputs[2].que.id = yQue;
+    part1->outputs[3].que.id = vQue;
+    auto part1Final = graph.FindNode("part1Final");
+    part1Final->outputs[0].que.id = meanQue;
+    part1Final->outputs[1].que.id = rstdQue;
+    auto x32 = graph.FindNode("x32");
+    x32->outputs[0].que.id = vQue;
+    auto betaLocal = graph.FindNode("betaLocal");
+    betaLocal->outputs[0U].que.id = x2Local->outputs[0U].que.id;
+    auto gammaLocal = graph.FindNode("gammaLocal");
+    gammaLocal->outputs[0].que.id = biasLocal->outputs[0].que.id;
+    auto y = graph.FindNode("y");
+    y->outputs[0].que.id = yQue;
+  }
+}
+}  // namespace ge
+
+std::string ReadFile2(const std::string& filename) {
+  std::ifstream file(filename, std::ios::binary);
+  std::string content;
+
+  if (file) {
+    std::ostringstream ss;
+    ss << file.rdbuf();
+    content = ss.str();
+  }
+  file.close();
+  return content;
+}
+
+std::map<std::string, std::string> ParseKeyValuePairs2(const std::string& log) {
+  std::map<std::string, std::string> keyValuePairs;
+  std::regex keyValuePairRegex("(\\w+)\\s*:\\s*([\\w]+)");
+  std::sregex_iterator begin(log.begin(), log.end(), keyValuePairRegex);
+  std::sregex_iterator end;
+
+  for (std::sregex_iterator i = begin; i != end; ++i) {
+    std::smatch match = *i;
+    std::string key = match.str(1);
+    std::string value = match.str(2);
+    keyValuePairs[key] = value;
+  }
+  return keyValuePairs;
+}
+
+TEST_F(TestGenAddLayerNormalModelInfoE2E, case1) {
+  std::vector<ascir::AscGraph> graphs;
+  std::string json_info;
+  std::vector<att::ModelInfo> model_info_list;
+
+  // dtype 固定fp16, 1000
+  // 固定需要输出x-out  100
+  // 分三个模板 normal(0)  slice(1) welford(5)
+  // 固定带bias，并且不需要broadcast 1
+
+  // 1101
+  ascir::AscGraph graph_normal("graph_normal");
+  ge::Add_Layer_Norm_Normal_BeforeAutofuseV3(graph_normal);
+  ge::Add_Layer_Norm_AfterSchedulerV3<0>(graph_normal);
+  ge::Add_Layer_Norm_AfterQueBufAllocV3<0>(graph_normal);
+  graphs.emplace_back(graph_normal);
+
+  // 1111
+  ascir::AscGraph graph_slice("graph_slice");
+  ge::Add_Layer_Norm_Slice_BeforeAutofuseV3(graph_slice);
+  ge::Add_Layer_Norm_AfterSchedulerV3<10>(graph_slice);
+  ge::Add_Layer_Norm_AfterQueBufAllocV3<10>(graph_slice);
+  graphs.emplace_back(graph_slice);
+
+  // 1151
+  ascir::AscGraph graph_welford("graph_welford");
+  ge::Add_Layer_Norm_Welford_BeforeAutofuseV3(graph_welford);
+  ge::Add_Layer_Norm_AfterSchedulerV3<50>(graph_welford);
+  ge::Add_Layer_Norm_AfterQueBufAllocV3<50>(graph_welford);
+  graphs.emplace_back(graph_welford);
+
+  att::GenerateModelInfo(graphs, model_info_list);
+  att::MakeJson(model_info_list, json_info);
+  std::cout << json_info << std::endl;
+
+  TilingCodeGenConfig config;
+  config.path = "./";
+  config.type = TilingImplType::HIGH_PERF;
+  config.gen_extra_infos = true;
+  config.with_tiling_ctx = true;
+  TilingCodeGenerator generator;
+  EXPECT_EQ(generator.GenTilingCode("AddLayerNorm", model_info_list, config), SUCCESS);
+   
+  auto ret = std::system("cp -r ../test/st/testcase/tiling_func ./ -f");
+  EXPECT_EQ(ret, 0);
+
+  ret = std::system("cp ../test/st/testcase/create_struct.cpp ./ -f");
+  EXPECT_EQ(ret, 0);
+  ret = std::system("g++ create_struct.cpp -o create_struct");
+  EXPECT_EQ(ret, 0);
+  ret = std::system("./create_struct");
+  EXPECT_EQ(ret, 0);
+  std::cout << "gen struct success!" << std::endl;
+
+  ret = std::system("cp ./tiling_func.cpp ./tiling_func/src/ -f");
+  EXPECT_EQ(ret, 0);
+  ret = std::system("cp ./tiling_data.h ./tiling_func/include/ -f");
+  EXPECT_EQ(ret, 0);
+  ret = std::system("cp ./struct_info.h ./tiling_func/include/ -f");
+  EXPECT_EQ(ret, 0);
+  std::cout << "cp success!" << std::endl;
+
+  std::string run_bash = "cd ./tiling_func/ && bash ./build.sh";
+#ifdef ASCEND_INSTALL_PATH
+  std::string path(ASCEND_INSTALL_PATH);
+  run_bash += " " + path;
+#endif
+  std::cout << run_bash << std::endl;
+  ret = std::system(run_bash.c_str());
+  EXPECT_EQ(ret, 0);
+  std::cout << "run bash success!" << std::endl;
+  
+  ret = std::system("./tiling_func/build/tiling_func | tee result.txt");
+  EXPECT_EQ(ret, 0);
+
+  auto read_string = ReadFile2("./result.txt");
+  std::map<std::string, std::string> result = ParseKeyValuePairs2(read_string);
+  std::map<std::string, std::string> expect_res = {
+      {"A", "1536"},
+      {"R", "8"},
+      {"block_dim", "48"},
+      {"tiling_key", "1"},
+  };
+  for (const auto &pair : expect_res) {
+      EXPECT_EQ(pair.second, result[pair.first]);
+  }
+}

@@ -594,7 +594,7 @@ std::map<std::string, std::map<uint32_t, std::vector<int64_t>>> ArgsManager::Get
   for (const auto &arg_axis : model_info_.arg_list) {
     valid_axis_map.clear();
     for (const auto pair : arg_axis->axis_continuous_map) {
-      if (pair.second.size() == 1 && pair.second[0] == std::numeric_limits<int64_t>::max()) {
+      if (pair.second.size() == 1 && pair.second[0] == INT64_MAX) {
         continue;
       }
       valid_axis_map[pair.first] = pair.second;

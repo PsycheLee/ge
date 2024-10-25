@@ -27,18 +27,16 @@ namespace ascir {
 using namespace ge;
 }
 using namespace att;
-using AscGraph=ge::AscGraph;
+using AscGraph = ge::AscGraph;
 
 class TestGenAddLayerNormalModelInfoV2 : public ::testing::Test {
  public:
-  static void TearDownTestCase()
-  {
+  static void TearDownTestCase() {
     unsetenv("DUMP_GE_GRAPH");
     unsetenv("DUMP_GRAPH_LEVEL");
     std::cout << "Test end." << std::endl;
   }
-  static void SetUpTestCase()
-  {
+  static void SetUpTestCase() {
     setenv("DUMP_GE_GRAPH", "2", 1);
     setenv("DUMP_GRAPH_LEVEL", "1", 1);
     std::cout << "Test begin." << std::endl;
@@ -87,16 +85,22 @@ void Add_Layer_Norm_Normal_BeforeAutofuseV2(AscGraph &graph) {
   auto a = graph.CreateAxis("A", A);
   auto r = graph.CreateAxis("R", R);
   auto bl = graph.CreateAxis("BL", BL);
-  auto x1 = Data("x1", graph, ge::DT_FLOAT16, {a.id, r.id, bl.id}, {A, R, ONE}, {R, ONE, ZERO});
-  auto x2 = Data("x2", graph, ge::DT_FLOAT16, {a.id, r.id, bl.id}, {A, R, ONE}, {R, ONE, ZERO});
-  auto bias = Data("bias", graph, ge::DT_FLOAT16, {a.id, r.id, bl.id}, {A, R, ONE}, {R, ONE, ZERO});
-  auto one = TbufData("one", graph, ge::DT_FLOAT, {a.id, r.id, bl.id}, {ONE, ONE, BL}, {ZERO, ZERO, ONE});
-  auto beta = Data("beta", graph, ge::DT_FLOAT16, {a.id, r.id, bl.id}, {ONE, R, ONE}, {ZERO, ONE, ZERO});
-  auto gamma = Data("gamma", graph, ge::DT_FLOAT16, {a.id, r.id, bl.id}, {ONE, R, ONE}, {ZERO, ONE, ZERO});
 
   LOOP(a) {
     LOOP(r) {
       LOOP(bl) {
+        auto x1 = Data("x1", graph, ge::DT_FLOAT16, {a.id, r.id, bl.id}, {A, R, ONE}, {R, ONE, ZERO}, 0,
+                       {{0, -2}, {-1}, {INT64_MAX}}, ge::FORMAT_ND);
+        auto x2 = Data("x2", graph, ge::DT_FLOAT16, {a.id, r.id, bl.id}, {A, R, ONE}, {R, ONE, ZERO}, 1,
+                       {{0, -2}, {-1}, {INT64_MAX}}, ge::FORMAT_ND);
+        auto bias = Data("bias", graph, ge::DT_FLOAT16, {a.id, r.id, bl.id}, {A, R, ONE}, {R, ONE, ZERO}, 4,
+                         {{0, -2}, {-1}, {INT64_MAX}}, ge::FORMAT_ND);
+        auto one = TbufData("one", graph, ge::DT_FLOAT, {a.id, r.id, bl.id}, {ONE, ONE, BL}, {ZERO, ZERO, ONE});
+        auto beta = Data("beta", graph, ge::DT_FLOAT16, {a.id, r.id, bl.id}, {ONE, R, ONE}, {ZERO, ONE, ZERO}, 3,
+                         {{INT64_MAX}, {-1}, {INT64_MAX}}, ge::FORMAT_ND);
+        auto gamma = Data("gamma", graph, ge::DT_FLOAT16, {a.id, r.id, bl.id}, {ONE, R, ONE}, {ZERO, ONE, ZERO}, 2,
+                          {{INT64_MAX}, {-1}, {INT64_MAX}}, ge::FORMAT_ND);
+
         auto x1Local = Load("x1Local", x1);
         auto x2Local = Load("x2Local", x2);
         auto biasLocal = Load("biasLocal", bias);
@@ -173,14 +177,18 @@ void Add_Layer_Norm_Slice_BeforeAutofuseV2(AscGraph &graph) {
   // 定义轴
   auto a = graph.CreateAxis("A", A);
   auto r = graph.CreateAxis("R", R);
-  auto x1 = Data("x1", graph, ge::DT_FLOAT16, {a.id, r.id}, {A, R}, {R, ONE});
-  auto x2 = Data("x2", graph, ge::DT_FLOAT16, {a.id, r.id}, {A, R}, {R, ONE});
-  auto bias = Data("bias", graph, ge::DT_FLOAT16, {a.id, r.id}, {A, R}, {R, ONE});
-  auto beta = Data("beta", graph, ge::DT_FLOAT16, {a.id, r.id}, {ONE, R}, {ZERO, ONE});
-  auto gamma = Data("gamma", graph, ge::DT_FLOAT16, {a.id, r.id}, {ONE, R}, {ZERO, ONE});
 
   LOOP(a) {
     LOOP(r) {
+      auto x1 = Data("x1", graph, ge::DT_FLOAT16, {a.id, r.id}, {A, R}, {R, ONE}, 0, {{0, -2}, {-1}}, ge::FORMAT_ND);
+      auto x2 = Data("x2", graph, ge::DT_FLOAT16, {a.id, r.id}, {A, R}, {R, ONE}, 1, {{0, -2}, {-1}}, ge::FORMAT_ND);
+      auto bias =
+          Data("bias", graph, ge::DT_FLOAT16, {a.id, r.id}, {A, R}, {R, ONE}, 4, {{0, -2}, {-1}}, ge::FORMAT_ND);
+      auto beta =
+          Data("beta", graph, ge::DT_FLOAT16, {a.id, r.id}, {ONE, R}, {ZERO, ONE}, 3, {{0, -2}, {-1}}, ge::FORMAT_ND);
+      auto gamma =
+          Data("gamma", graph, ge::DT_FLOAT16, {a.id, r.id}, {ONE, R}, {ZERO, ONE}, 2, {{0, -2}, {-1}}, ge::FORMAT_ND);
+
       auto x1Local = Load("x1Local", x1);
       auto x2Local = Load("x2Local", x2);
       auto biasLocal = Load("biasLocal", bias);
@@ -188,7 +196,7 @@ void Add_Layer_Norm_Slice_BeforeAutofuseV2(AscGraph &graph) {
       std::get<0U>(mean).dtype = ge::DT_FLOAT;  // mean
       std::get<0U>(mean).axis = {a.id, r.id};
       std::get<0U>(mean).repeats = {A, ONE};
-      std::get<0U>(mean).strides = {ONE, ONE}; // 应该是{ONE, ZERO}更合理，但是当改成{ONE, ZERO}结果不一样
+      std::get<0U>(mean).strides = {ONE, ONE};  // 应该是{ONE, ZERO}更合理，但是当改成{ONE, ZERO}结果不一样
       std::get<1U>(mean).dtype = ge::DT_FLOAT16;  // x out
       std::get<1U>(mean).axis = {a.id, r.id};
       std::get<1U>(mean).repeats = {A, R};
@@ -239,22 +247,24 @@ void Add_Layer_Norm_Welford_BeforeAutofuseV2(AscGraph &graph) {
   auto a = graph.CreateAxis("A", A);
   auto r = graph.CreateAxis("R", R);
 
-  auto x1 = Data("x1", graph, ge::DT_FLOAT16, {a.id, r.id}, {A, R}, {R, ONE});
-  auto x2 = Data("x2", graph, ge::DT_FLOAT16, {a.id, r.id}, {A, R}, {R, ONE});
-  auto bias = Data("bias", graph, ge::DT_FLOAT16, {a.id, r.id}, {A, R}, {R, ONE});
-  auto beta = Data("beta", graph, ge::DT_FLOAT16, {a.id, r.id}, {ONE, R}, {ZERO, ONE});
-  auto gamma = Data("gamma", graph, ge::DT_FLOAT16, {a.id, r.id}, {ONE, R}, {ZERO, ONE});
-
   LOOP(a) {
     LOOP(r) {
+      auto x1 = Data("x1", graph, ge::DT_FLOAT16, {a.id, r.id}, {A, R}, {R, ONE}, 0, {{0, -2}, {-1}}, ge::FORMAT_ND);
+      auto x2 = Data("x2", graph, ge::DT_FLOAT16, {a.id, r.id}, {A, R}, {R, ONE}, 1, {{0, -2}, {-1}}, ge::FORMAT_ND);
+      auto bias =
+          Data("bias", graph, ge::DT_FLOAT16, {a.id, r.id}, {A, R}, {R, ONE}, 4, {{0, -2}, {-1}}, ge::FORMAT_ND);
+      auto beta =
+          Data("beta", graph, ge::DT_FLOAT16, {a.id, r.id}, {ONE, R}, {ZERO, ONE}, 3, {{0, -2}, {-1}}, ge::FORMAT_ND);
+      auto gamma =
+          Data("gamma", graph, ge::DT_FLOAT16, {a.id, r.id}, {ONE, R}, {ZERO, ONE}, 2, {{0, -2}, {-1}}, ge::FORMAT_ND);
       auto x1Local = Load("x1Local", x1);
       auto x2Local = Load("x2Local", x2);
       auto biasLocal = Load("biasLocal", bias);
       auto part1 = VFWelfordPart1Update("part1", x1Local, x2Local, biasLocal);
       std::get<0U>(part1).dtype = ge::DT_FLOAT16;  // x out
-      std::get<1U>(part1).dtype = ge::DT_FLOAT;  // x fp32
-      std::get<2U>(part1).dtype = ge::DT_FLOAT;  // m
-      std::get<3U>(part1).dtype = ge::DT_FLOAT;  // v
+      std::get<1U>(part1).dtype = ge::DT_FLOAT;    // x fp32
+      std::get<2U>(part1).dtype = ge::DT_FLOAT;    // m
+      std::get<3U>(part1).dtype = ge::DT_FLOAT;    // v
 
       auto x_out = Store("x_out", std::get<0U>(part1));
       auto x_fp32_out = Store("x_fp32_out", std::get<1U>(part1));
@@ -286,21 +296,21 @@ void Add_Layer_Norm_Welford_BeforeAutofuseV2(AscGraph &graph) {
   }
 }
 
-template<int64_t TILING_ENUM>
+template <int64_t TILING_ENUM>
 struct MyAscirOpType {};
-template<>
+template <>
 struct MyAscirOpType<0> {
   using Mean = ascir_op::CalcMean;
   using Rstd = ascir_op::CalcRstd;
 };
-template<>
+template <>
 struct MyAscirOpType<10> {
   using Mean = ascir_op::CalcMeanSlice;
   using Rstd = ascir_op::CalcRstdSlice;
 };
-template<int64_t TILING_ENUM>
+template <int64_t TILING_ENUM>
 using Mean = typename MyAscirOpType<TILING_ENUM>::Mean;
-template<int64_t TILING_ENUM>
+template <int64_t TILING_ENUM>
 using Rstd = typename MyAscirOpType<TILING_ENUM>::Rstd;
 
 template <int64_t TILING_ENUM>
@@ -392,7 +402,7 @@ void Add_Layer_Norm_AfterQueBufAllocV2(AscGraph &graph) {
         output->mem.hardware = ge::MemHardware::MEM_HARDWARE_UB;
         output->mem.position = ge::Position::POSITION_VECIN;
         output->buf.id = ge::ID_NONE;
-//        output->que.id = queID++;
+        //        output->que.id = queID++;
         output->que.depth = 1;
         output->que.buf_num = 1;
         output->opt.ref_tensor = ge::ID_NONE;
@@ -404,14 +414,14 @@ void Add_Layer_Norm_AfterQueBufAllocV2(AscGraph &graph) {
         output->mem.alloc_type = ge::AllocType::ALLOC_TYPE_BUFFER;
         output->mem.hardware = ge::MemHardware::MEM_HARDWARE_UB;
         output->mem.position = ge::Position::POSITION_VECIN;
-        output->buf.id = bufID++; // tbuf使能，tqueue不使能
+        output->buf.id = bufID++;  // tbuf使能，tqueue不使能
         output->que.id = ge::ID_NONE;
         output->que.depth = ge::ID_NONE;
         output->que.buf_num = ge::ID_NONE;
         output->opt.ref_tensor = ge::ID_NONE;
         output->opt.merge_scope = ge::ID_NONE;
       }
-    } else { //当前比较粗暴，其他的非图输出节点统一刷一下
+    } else {  // 当前比较粗暴，其他的非图输出节点统一刷一下
       if (node->GetType() == "Output") {
         continue;
       }
@@ -421,7 +431,7 @@ void Add_Layer_Norm_AfterQueBufAllocV2(AscGraph &graph) {
         output->mem.hardware = ge::MemHardware::MEM_HARDWARE_UB;
         output->mem.position = ge::Position::POSITION_VECOUT;
         output->buf.id = ge::ID_NONE;
-//        output->que.id = queID++;
+        //        output->que.id = queID++;
         output->que.depth = 1;
         output->que.buf_num = 1;
         output->opt.ref_tensor = ge::ID_NONE;
@@ -527,8 +537,7 @@ void Add_Layer_Norm_AfterQueBufAllocV2(AscGraph &graph) {
 }
 }  // namespace ge
 
-TEST_F(TestGenAddLayerNormalModelInfoV2, case1)
-{
+TEST_F(TestGenAddLayerNormalModelInfoV2, case1) {
   std::vector<ascir::AscGraph> graphs;
   std::string json_info;
   std::vector<att::ModelInfo> model_info_list;
@@ -567,11 +576,12 @@ TEST_F(TestGenAddLayerNormalModelInfoV2, case1)
   config.path = "./";
   config.type = TilingImplType::HIGH_PERF;
   config.gen_extra_infos = true;
-  //config.tiling_data_type_name = "AddLayerNormTilingData";
+  // config.tiling_data_type_name = "AddLayerNormTilingData";
   TilingCodeGenerator generator;
   EXPECT_EQ(generator.GenTilingCode("AddLayerNorm", model_info_list, config), SUCCESS);
   std::system("pwd");
-  auto ret = std::system(std::string("cp ").append(TOP_DIR).append("/test/st/testcase/tiling_func_main_add_layer_norm.cpp ./ -f").c_str());
+  auto ret = std::system(
+      std::string("cp ").append(TOP_DIR).append("/test/st/testcase/tiling_func_main_add_layer_norm.cpp ./ -f").c_str());
   ret = std::system(std::string("cp -r ").append(TOP_DIR).append("/test/st/testcase/stub/tiling ./ -f").c_str());
   ret = std::system(std::string("cp -r ").append(TOP_DIR).append("/test/st/testcase/stub/register ./ -f").c_str());
   EXPECT_EQ(ret, 0);
@@ -581,4 +591,3 @@ TEST_F(TestGenAddLayerNormalModelInfoV2, case1)
 
   ret = std::system("./tiling_func_main_add_layer_norm");
 }
-

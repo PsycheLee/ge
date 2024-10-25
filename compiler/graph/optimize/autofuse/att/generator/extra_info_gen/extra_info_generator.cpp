@@ -152,6 +152,7 @@ Status GetDimCheckCode(std::string &check_codes,
                        std::map<std::string, std::map<uint32_t, std::vector<int64_t>>> axis_map) {
   std::string left_value;
   std::string right_value;
+  std::string symbol;
   std::map<uint32_t, uint32_t> max_dim;
   std::map<uint32_t, std::vector<std::pair<int32_t, int32_t>>> idx_map;
   for (const auto pair : axis_map) {
@@ -177,9 +178,10 @@ Status GetDimCheckCode(std::string &check_codes,
           return FAILED;
         }
       } else {
-        left_value = elem.first < 0 ? GetIdx(pair.first, elem.first) : GetIdx(pair.first, elem.second);
-        right_value = elem.first < 0 ? GetIdx(pair.first, elem.second) : GetIdx(pair.first, elem.first);
-        check_codes += "  if (" + left_value + " <= " + right_value + ") {\n";
+        left_value = "input" + std::to_string(pair.first) + "_size";
+        right_value = std::to_string(elem.first < 0 ? (elem.second - elem.first) : (elem.first - elem.second));
+        symbol = elem.first < 0 ? " > " : " < ";
+        check_codes += "  if (" + left_value + symbol + right_value + ") {\n";
         check_codes += "    ATT_LOG(\"invalid shape dim!\");\n";
         check_codes += "    return false;\n";
         check_codes += "  }\n";

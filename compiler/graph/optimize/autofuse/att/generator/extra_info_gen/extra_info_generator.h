@@ -80,5 +80,7 @@ class ExtraInfoGenerator {
   const ExtraInfoConfig &config_;
   const std::vector<ModelInfo> &model_info_list_;
 };
+Status GetDimCheckCode(std::string &check_codes,
+                       std::map<std::string, std::map<uint32_t, std::vector<int64_t>>> axis_map);
 }  // namespace att
 #endif  // ATT_EXRTA_INFO_GENERATOR_H_

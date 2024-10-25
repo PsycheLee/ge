@@ -1,0 +1,78 @@
+#include <regex>
+#include <string>
+#include <vector>
+#include <fstream>
+#include <iostream>
+
+int main() {
+  std::string struct_name;
+  std::string line;
+  std::string content;
+  std::string idx;
+  std::string print_data;
+  std::vector<std::string> pass_data;
+  std::ifstream file("tiling_data.h");
+  std::regex pattern1("BEGIN_TILING_DATA_DEF\\(\\s*(.*?)\\s*\\)");
+  std::regex pattern2("TILING_DATA_FIELD_DEF\\(\\s*(.*?)\\s*,\\s*(.*?)\\s*\\)");
+  std::regex pattern3("TILING_DATA_FIELD_DEF_ARR\\(\\s*(.*?)\\s*,\\s*(.*?)\\s*,\\s*(.*?)\\s*\\)");
+  std::regex pattern4("TILING_DATA_FIELD_DEF_STRUCT\\(\\s*(.*?)\\s*,\\s*(.*?)\\s*\\)");
+  std::regex pattern5("END_TILING_DATA_DEF");
+
+  while (std::getline(file, line)) {
+    std::smatch match;
+    if (std::regex_search(line, match, pattern1)) {
+      content += "#pragma pack(1)\n";
+      struct_name = "Pack" + match[1].str();
+      content += "struct " + struct_name + " {\n";
+    } else if (std::regex_search(line, match, pattern2)) {
+      content += "  " + match[1].str() + " " + match[2].str() + " = 0;\n";
+      pass_data.emplace_back("(tilingData)." + match[2].str() + " = tilingDataPointer->" + match[2].str() + ";");
+      print_data += "  std::cout << \" " + match[2].str() + ": \" << tilingData." + match[2].str() + " << std::endl;\n";
+    } else if (std::regex_search(line, match, pattern3)) {
+      content += "  " + match[1].str() + " " + match[3].str() + "[" + match[2].str() + "] = 0;";
+      for (uint16_t i = 0; i < std::stoul(match[2].str()); ++i) {
+        idx = std::to_string(i);
+        pass_data.emplace_back("(tilingData)." + match[2].str() + "[" + idx + "] = tilingDataPointer->" +
+                               match[2].str() + "[" + idx + "];");
+      }
+    } else if (std::regex_search(line, match, pattern4)) {
+      content += "  " + match[1].str() + " " + match[2].str() + " = {};\n";
+      pass_data.emplace_back("(tilingData)." + match[2].str() + " = tilingDataPointer->" + match[2].str() + ";");
+    } else if (std::regex_search(line, match, pattern5)) {
+      content += "};\n";
+      content += "#pragma pack()\n";
+      content += "\n";
+
+      content += "#define CONVERT_TILING_DATA(tilingStruct, tilingDataPointer, tilingPointer) \\\n";
+      content += "  tilingStruct *tilingDataPointer = reinterpret_cast<tilingStruct *>((uint8_t *)(tilingPointer));\n";
+      content += "\n";
+
+      content += "#define INIT_TILING_DATA(tilingStruct, tilingDataPointer, tilingPointer) \\\n";
+      content += "  CONVERT_TILING_DATA(tilingStruct, tilingDataPointer, tilingPointer);\n";
+      content += "\n";
+
+      content += "#define GET_TILING_DATA(tilingData, tilingPointer)                    \\\n";
+      content += "  " + struct_name + " tilingData;                                      \\\n";
+      content += "  INIT_TILING_DATA(" + struct_name + ", tilingDataPointer, tilingPointer);    \\\n";
+      for (uint16_t i = 0; i < pass_data.size(); ++i) {
+        if (i != pass_data.size() - 1) {
+          content += "  " + pass_data[i] + "                   \\\n";
+        } else {
+          content += "  " + pass_data[i];
+        }
+      }
+      content += "\n";
+
+      content += "void PrintTilingData(" + struct_name + "& tilingData) {\n";
+      content += print_data;
+      content += "}\n";
+      content += "\n";
+    }
+  }
+  std::ofstream output_file("struct_info.h");
+  if (output_file.is_open()) {
+    output_file << content;
+    output_file.close();
+    std::cout << "Tiling data struct info has been written to struct_info.h" << std::endl;
+  }
+}

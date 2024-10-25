@@ -27,6 +27,9 @@ ModelInfo CreateModelInfo(const uint32_t m_align)
   m->bind_multicore = false;
   m->is_last = false;
   m->is_node_innerest_dim = false;
+  m->axis_continuous_map[0] = {0, -2};
+  m->axis_continuous_map[1] = {0, -2};
+  m->axis_continuous_map[2] = {INT64_MAX};
   sym_m->value_range.first = 1;
   sym_m->value_range.second = 10000;
   sym_m->align = m_align;
@@ -104,6 +107,9 @@ ModelInfo CreateModelInfo(const uint32_t m_align)
   n->is_last = false;
   n->is_node_innerest_dim = false;
   n->size = sym_n;
+  n->axis_continuous_map[0] = {-1};
+  n->axis_continuous_map[1] = {-1};
+  n->axis_continuous_map[2] = {INT64_MAX};
   
   tilen->name = "tilen";
   tilen->axis_pos = AxisPosition::INNER;

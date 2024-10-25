@@ -140,11 +140,18 @@ TEST_F(CheckContextUT, CheckDim) {
   EXPECT_FALSE(TilingVarsShapeDimCheck0(tiling_context1));
 
   gert::KernelContextHolder tiling_context_holder2;
-  input_shapes = {ge::GeShape({2,3,4,5,6,7,8}), ge::GeShape({2,3,4,5,6,7,8})};
+  input_shapes = {ge::GeShape({2,3,4,5,6,7,8}), ge::GeShape({2,3,4,5,6,7})};
   ret = GetContextHolder(tiling_context_holder2, head_num_val, input_shapes, input_formats, input_datatypes);
   EXPECT_TRUE(ret);
   auto tiling_context2 = reinterpret_cast<gert::TilingContext *>(tiling_context_holder2.context_);
-  EXPECT_TRUE(TilingVarsShapeDimCheck0(tiling_context2));
+  EXPECT_FALSE(TilingVarsShapeDimCheck0(tiling_context2));
+
+  gert::KernelContextHolder tiling_context_holder3;
+  input_shapes = {ge::GeShape({2,3,4,5,6,7,8}), ge::GeShape({2,3,4,5,6,7,8})};
+  ret = GetContextHolder(tiling_context_holder3, head_num_val, input_shapes, input_formats, input_datatypes);
+  EXPECT_TRUE(ret);
+  auto tiling_context3 = reinterpret_cast<gert::TilingContext *>(tiling_context_holder3.context_);
+  EXPECT_TRUE(TilingVarsShapeDimCheck0(tiling_context3));
 }
 
 TEST_F(CheckContextUT, CheckShape) {
