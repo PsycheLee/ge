@@ -193,6 +193,7 @@ HeterogeneousModelExecutor::HeterogeneousModelExecutor(const FlowModelPtr &flow_
       datagw_request_bindings_(deploy_result.datagw_request_bindings),
       is_dynamic_sched_(deploy_result.is_dynamic_sched),
       is_exception_catch_(deploy_result.is_exception_catch),
+      contains_n_mapping_node_(deploy_result.contains_n_mapping_node),
       abnormal_status_callback_info_(deploy_result.abnormal_status_callback_info),
       model_trimming_edges_model_instances_(deploy_result.model_trimming_edges_model_instances),
       align_attrs_(deploy_result.input_align_attrs) {
@@ -2312,6 +2313,34 @@ Status HeterogeneousModelExecutor::GetRedeployStatus() {
   return SUCCESS;
 }
 
+Status HeterogeneousModelExecutor::InitMsgInfoByDataFlowInfo(ExchangeService::MsgInfo &msg_info,
+                                                             const DataFlowInfo &info) const {
+  msg_info.start_time = info.GetStartTime();
+  msg_info.end_time = info.GetEndTime();
+  msg_info.flags = info.GetFlowFlags();
+  uint64_t user_assign_trans_id = info.GetTransactionId();
+  if (user_assign_trans_id > 0) {
+    if (contains_n_mapping_node_) {
+      msg_info.trans_id = user_assign_trans_id;
+    } else {
+      GELOGW("cannot assign transaction id=%lu as no contains_n-mapping node or exception_catch not set, ignore it",
+             user_assign_trans_id);
+    }
+  }
+  return SUCCESS;
+}
+
+Status HeterogeneousModelExecutor::InitDataFlowInfoByMsgInfo(DataFlowInfo &info,
+                                                             const ExchangeService::MsgInfo &msg_info) const {
+  info.SetStartTime(msg_info.start_time);
+  info.SetEndTime(msg_info.end_time);
+  info.SetFlowFlags(msg_info.flags);
+  if (contains_n_mapping_node_) {
+    info.SetTransactionId(msg_info.trans_id);
+  }
+  return SUCCESS;
+}
+
 Status HeterogeneousModelExecutor::FeedRawData(const std::vector<RawData> &raw_data_list,
                                                const uint32_t index, const DataFlowInfo &info,
                                                const int32_t timeout) {
@@ -2321,10 +2350,8 @@ Status HeterogeneousModelExecutor::FeedRawData(const std::vector<RawData> &raw_d
   GELOGD("Start to feed raw data for index:%u, raw list size:%zu, timeout:%d", index, raw_data_list.size(), timeout);
   GE_CHK_BOOL_RET_STATUS(ExecutionRuntime::IsHeterogeneous(), FAILED, "Feed data is only support Heterogeneous.");
   ExchangeService::MsgInfo msg_info{};
-  msg_info.start_time = info.GetStartTime();
-  msg_info.end_time = info.GetEndTime();
-  msg_info.flags = info.GetFlowFlags();
   msg_info.msg_type = kRawDataMsg;
+  GE_CHK_STATUS_RET(InitMsgInfoByDataFlowInfo(msg_info, info), "init msg info by data flow info failed");
   ExchangeService::ControlInfo control_info{};
   control_info.timeout = timeout;
   control_info.msg_info = &msg_info;
@@ -2353,9 +2380,7 @@ Status HeterogeneousModelExecutor::FeedData(const std::vector<uint32_t> &indexes
                          kQueueNeverTimeout, timeout);
   GELOGD("Start to feed data, size:%zu, timeout:%d", inputs.size(), timeout);
   ExchangeService::MsgInfo msg_info{};
-  msg_info.start_time = info.GetStartTime();
-  msg_info.end_time = info.GetEndTime();
-  msg_info.flags = info.GetFlowFlags();
+  GE_CHK_STATUS_RET(InitMsgInfoByDataFlowInfo(msg_info, info), "init msg info by data flow info failed");
   ExchangeService::ControlInfo control_info{};
   control_info.timeout = timeout;
   control_info.msg_info = &msg_info;
@@ -2472,9 +2497,7 @@ Status HeterogeneousModelExecutor::FetchData(const std::vector<uint32_t> &indexe
     }
     if (!set_data_flow_info) {
       GE_CHK_STATUS_RET(info.SetUserData(control_info.user_data, kMaxUserDataSize), "Failed to set user data.");
-      info.SetStartTime(msg_info.start_time);
-      info.SetEndTime(msg_info.end_time);
-      info.SetFlowFlags(msg_info.flags);
+      InitDataFlowInfoByMsgInfo(info, msg_info);
       set_data_flow_info = true;
     }
   }
@@ -2552,10 +2575,14 @@ Status HeterogeneousModelExecutor::AlignFetchData(const std::vector<uint32_t> &f
         "push and align data return failed, queue_idx=%u.", queue_idx);
     // align return output or null data.
     if (is_aligned) {
-      return SUCCESS;
+      break;
     }
     // clear ret code
     msg_info.ret_code = 0;
+  }
+  if (!contains_n_mapping_node_) {
+    // only contain n-mapping take trans id out.
+    info.SetTransactionId(0UL);
   }
   return (status == SUCCESS && deploy_state_.load() == kCallbackRedeployDone) ? ACL_ERROR_GE_SUBHEALTHY : status;
 }

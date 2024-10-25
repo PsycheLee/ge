@@ -335,9 +335,61 @@ TEST_F(HeterogeneousExchangeServiceTest, UserData_Failed) {
   rtMbufAlloc(&m_buf, buffer_size);
   MockRuntime1 mock_runtime;
   RuntimeStub::Install(&mock_runtime);
-  ASSERT_NE(exchange_service.InitHeadInfo(control_info, m_buf), SUCCESS);
+  ASSERT_NE(exchange_service.InitHeadInfo(0, 0, control_info, m_buf), SUCCESS);
   ASSERT_NE(exchange_service.CheckResult(m_buf, control_info), SUCCESS);
   RuntimeStub::UnInstall(&mock_runtime);
+  rtMbufFree(m_buf);
+}
+
+TEST_F(HeterogeneousExchangeServiceTest, check_gen_trans_id) {
+  HeterogeneousExchangeService exchange_service;
+  ExchangeService::ControlInfo control_info = {};
+  ExchangeService::MsgInfo msg_info = {};
+  control_info.msg_info = &msg_info;
+  control_info.timeout = 1000;
+
+  ExchangeService::ControlInfo control_info_ret = {};
+  ExchangeService::MsgInfo msg_info_ret = {};
+  control_info_ret.msg_info = &msg_info_ret;
+
+  rtMbufPtr_t m_buf = nullptr;
+  rtMbufAlloc(&m_buf, 128);
+  uint64_t expect_trans_id = 1;
+  msg_info.trans_id = expect_trans_id;
+  EXPECT_EQ(exchange_service.InitHeadInfo(0, 0, control_info, m_buf), SUCCESS);
+  EXPECT_EQ(exchange_service.CheckResult(m_buf, control_info_ret), SUCCESS);
+  EXPECT_EQ(msg_info_ret.trans_id, expect_trans_id);
+
+  msg_info.trans_id = 0;
+  // trans id auto increase by last trans id.
+  EXPECT_EQ(exchange_service.InitHeadInfo(0, 0, control_info, m_buf), SUCCESS);
+  EXPECT_EQ(exchange_service.CheckResult(m_buf, control_info_ret), SUCCESS);
+  EXPECT_EQ(msg_info_ret.trans_id, expect_trans_id + 1);
+
+  expect_trans_id = UINT32_MAX;
+  msg_info.trans_id = expect_trans_id;
+  EXPECT_EQ(exchange_service.InitHeadInfo(0, 0, control_info, m_buf), SUCCESS);
+  EXPECT_EQ(exchange_service.CheckResult(m_buf, control_info_ret), SUCCESS);
+  EXPECT_EQ(msg_info_ret.trans_id, expect_trans_id);
+
+  msg_info.trans_id = 100;
+  // trans id can not change small
+  EXPECT_NE(exchange_service.InitHeadInfo(0, 0, control_info, m_buf), SUCCESS);
+
+  msg_info.trans_id = UINT64_MAX;
+  // trans id can not be UINT64_MAX
+  EXPECT_NE(exchange_service.InitHeadInfo(0, 0, control_info, m_buf), SUCCESS);
+
+  expect_trans_id = UINT64_MAX - 1;
+  msg_info.trans_id = UINT64_MAX - 1;
+  EXPECT_EQ(exchange_service.InitHeadInfo(0, 0, control_info, m_buf), SUCCESS);
+  EXPECT_EQ(exchange_service.CheckResult(m_buf, control_info_ret), SUCCESS);
+  EXPECT_EQ(msg_info_ret.trans_id, expect_trans_id);
+
+  msg_info.trans_id = 0;
+
+  // trans id reach max
+  EXPECT_NE(exchange_service.InitHeadInfo(0, 0, control_info, m_buf), SUCCESS);
   rtMbufFree(m_buf);
 }
 

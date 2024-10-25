@@ -1490,6 +1490,7 @@ TEST_F(HeterogeneousRuntimeTest, TestDeployModelNoTiling) {
   ASSERT_EQ(ret, SUCCESS);
   ASSERT_EQ(output_tensors.size(), 1);
   DataFlowInfo data_flow_info;
+  data_flow_info.SetTransactionId(100);
   ret = session.FeedDataFlowGraph(1, input_tensors, data_flow_info, 100);
   ASSERT_EQ(ret, SUCCESS);
   std::vector<Tensor> fetch_output_tensors;

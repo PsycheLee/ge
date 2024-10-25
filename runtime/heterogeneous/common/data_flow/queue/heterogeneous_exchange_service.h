@@ -94,12 +94,16 @@ class HeterogeneousExchangeService : public ExchangeService {
   static Status UpdateTensorDesc(const RuntimeTensorDesc &runtime_tensor_desc, GeTensorDesc &tensor_desc);
   Status WaitF2NFEvent(const uint32_t queue_id, std::unique_lock<std::mutex> &lk, int32_t &left_wait_time);
   Status WaitEnqueueEvent(const uint32_t queue_id, std::unique_lock<std::mutex> &lk, int32_t &left_wait_time);
-  static Status InitHeadInfo(const ControlInfo &control_info, rtMbufPtr_t mbuf);
+  Status InitHeadInfo(int32_t device_id, uint32_t queue_id, const ControlInfo &control_info, rtMbufPtr_t mbuf);
   Status ProcessEnqueueBuff(const int32_t device_id, const uint32_t queue_id, const std::vector<BuffInfo> &buffs,
                             const ControlInfo &control_info);
   Status ProcessEnqueueMbuf(const int32_t device_id, const uint32_t queue_id, const std::vector<BuffInfo> &buffs,
                            rtMbufPtr_t mbuf, const ControlInfo &control_info);
-  uint64_t GenTransId(const int32_t device_id, const uint32_t queue_id);
+  Status EnqueueMbufWithTransId(int32_t device_id, uint32_t queue_id, rtMbufPtr_t m_buf, int32_t timeout,
+                                bool print_error_flag = true);
+  Status GenTransId(const int32_t device_id, const uint32_t queue_id, uint64_t &trans_id,
+                    const uint64_t user_assign_trans_id);
+  uint64_t GetCurrentTransId(int32_t device_id, uint32_t queue_id);
   Status ClientQueueDequeueMbuf(int32_t device_id, uint32_t queue_id, rtMbufPtr_t *m_buf, int32_t timeout) const;
   Status AllocAlignedBuffer(const size_t buffer_size, uint8_t *&aligned_ptr, int32_t device_id);
   Status GetOrCreateRtCtx(rtContext_t &ctx, int32_t device_id);

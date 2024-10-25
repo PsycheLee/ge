@@ -92,17 +92,16 @@ ge::Status CommLinkManager::PrepareMemForRank(const EntityPtr &entity, PrepareMe
 
   auto &mem_desc_vec = entity->GetMemDescs();
   uint64_t total_mem_num = mem_addrs.size();
-  mem_desc_vec.resize(total_mem_num);
   GELOGI("PrepareMemForRank remote_rank:%u, total mem size:%zu", remote_rank, total_mem_num);
-  for (size_t i = 0U; i < mem_addrs.size(); ++i) {
+  for (const auto &addr : mem_addrs) {
     GE_CHK_BOOL_RET_STATUS(!CheckUnlink(req), ge::FAILED, "Check exist unlink flag, abort preparing memory.");
-    auto &addr = mem_addrs[i];
-    auto &desc = mem_desc_vec[i];
+    HcclMemDesc mem_desc{};
     GELOGI("HcclRegisterMem start, addr:%p, size:%lu, type:%d.", addr.addr, addr.size, static_cast<int32_t>(addr.type));
     HcclResult ret = HcclAdapter::GetInstance().HcclRegisterMem(req.comm, remote_rank, static_cast<int>(addr.type),
-                                                                addr.addr, addr.size, &desc);
+                                                                addr.addr, addr.size, &mem_desc);
     GE_CHK_BOOL_RET_STATUS(ret == HcclResult::HCCL_SUCCESS, ge::LLM_LINK_FAILED, "Call HcclRegisterMem failed, ret:%d",
                            ret);
+    mem_desc_vec.emplace_back(mem_desc);
     GELOGI("HcclRegisterMem suc");
   }
   GE_CHK_STATUS_RET(ExchangeMem(entity, req, remote_rank, total_mem_num));

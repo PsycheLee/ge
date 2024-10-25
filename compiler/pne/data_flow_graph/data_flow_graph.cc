@@ -101,14 +101,25 @@ Status DataFlowGraph::CheckAlignAttrs(bool &align_enable) const {
   return SUCCESS;
 }
 
-Status DataFlowGraph::CheckDataFlowAttrs() const {
+Status DataFlowGraph::CheckAndFixDataFlowAttrs() const {
   bool exception_catch = false;
   (void)AttrUtils::GetBool(root_graph_, dflow::ATTR_NAME_DATA_FLOW_ENABLE_EXCEPTION_CATCH, exception_catch);
   bool align_enable = false;
   GE_CHK_STATUS_RET(CheckAlignAttrs(align_enable), "Check align attr failed.");
-  if (exception_catch && (!align_enable)) {
-    GELOGE(PARAM_INVALID, "It is not supported exception catch is enable while align is disable.");
-    return PARAM_INVALID;
+  if (exception_catch) {
+    if (!align_enable) {
+      GELOGE(PARAM_INVALID, "It is not supported exception catch is enable while align is disable.");
+      return PARAM_INVALID;
+    }
+    bool contains_n_mapping_node = false;
+    (void)AttrUtils::GetBool(root_graph_, dflow::ATTR_NAME_DATA_FLOW_CONTAINS_N_MAPPING_NODE, contains_n_mapping_node);
+    if (!contains_n_mapping_node) {
+      GE_CHK_BOOL_RET_STATUS(AttrUtils::SetBool(root_graph_, dflow::ATTR_NAME_DATA_FLOW_CONTAINS_N_MAPPING_NODE, true),
+                             FAILED, "Failed to set attr[%s] to graph[%s]",
+                             dflow::ATTR_NAME_DATA_FLOW_CONTAINS_N_MAPPING_NODE, root_graph_->GetName().c_str());
+      GELOGI("auto set attr[%s] to graph[%s] as enable exception catch.",
+             dflow::ATTR_NAME_DATA_FLOW_CONTAINS_N_MAPPING_NODE, root_graph_->GetName().c_str());
+    }
   }
   return SUCCESS;
 }
@@ -118,7 +129,7 @@ Status DataFlowGraph::Initialize() {
   graph_name_ = root_graph_->GetName();
   GE_TIMESTAMP_START(Initialize);
   GE_DUMP(root_graph_, "DataFlowGraph");
-  GE_CHK_STATUS_RET(CheckDataFlowAttrs(), "Failed to check dataflow attrs for graph[%s].", graph_name_.c_str());
+  GE_CHK_STATUS_RET(CheckAndFixDataFlowAttrs(), "Failed to check dataflow attrs for graph[%s].", graph_name_.c_str());
   PassManager pass_manager;
   GE_CHK_STATUS_RET(pass_manager.AddPass("DataFlowGraphPrunePass", new (std::nothrow) DataFlowGraphPrunePass));
   GE_CHK_STATUS_RET(pass_manager.AddPass("ConvertBatchAttrToUdfPass", new (std::nothrow) ConvertBatchAttrToUdfPass));

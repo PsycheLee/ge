@@ -67,9 +67,18 @@ class DataFlowInfoImpl {
     return SUCCESS;
   }
 
+  uint64_t GetTransactionId() const {
+    return transaction_id_;
+  }
+
+  void SetTransactionId(uint64_t transaction_id) {
+    transaction_id_ = transaction_id;
+  }
+
  private:
   uint64_t start_time_ = 0UL;
   uint64_t end_time_ = 0UL;
+  uint64_t transaction_id_ = 0UL;
   uint32_t flow_flags_ = 0U;
   int8_t user_data_[kMaxUserDataSize] = {};
 
@@ -143,5 +152,18 @@ Status DataFlowInfo::GetUserData(void *data, size_t size, size_t offset) const {
     return impl_->GetUserData(data, size, offset);
   }
   return ACL_ERROR_GE_INTERNAL_ERROR;
+}
+
+uint64_t DataFlowInfo::GetTransactionId() const {
+  if (impl_ != nullptr) {
+    return impl_->GetTransactionId();
+  }
+  return 0UL;
+}
+
+void DataFlowInfo::SetTransactionId(uint64_t transaction_id) {
+  if (impl_ != nullptr) {
+    impl_->SetTransactionId(transaction_id);
+  }
 }
 }  // namespace ge
