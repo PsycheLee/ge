@@ -178,12 +178,6 @@ class Configuration {
    */
   bool GetMixL2Enable() const;
 
-  /*
-   * to get switch of CheckSubformat
-   * @return true/false
-   */
-  bool GetCheckSubformatEnable() const;
-
   bool IsEnableSuperkernelPlus() const;
 
   /*

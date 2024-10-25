@@ -419,11 +419,7 @@ Status FormatDtypeOpCustomizeSelector::ConvertFormatDtype(const string &format_v
     data_type_vec.emplace_back(dtype);
   }
   if (use_default_sub_format) {
-    if (Configuration::Instance(AI_CORE_NAME).GetCheckSubformatEnable()) {
-      sub_format_vec.emplace_back(DEFAULT_SUB_FORMAT);
-    } else {
-      sub_format_vec.emplace_back(SUPPORT_ALL_SUB_FORMAT);
-    }
+    sub_format_vec.emplace_back(DEFAULT_SUB_FORMAT);
   } else {
     for (auto &sub_format_str : sub_format_str_vec) {
       sub_format_vec.emplace_back(GetSubFormatFromStr(sub_format_str));

@@ -44,8 +44,8 @@ protected:
     tensors[0].GetSubFormat(sub_format);
       if (sub_format == 0 || sub_format == 2) {
           op_format_dtype_str =
-                  "{\"input0\":{\"name\":\"x\",\"format\":\"NCHW,FRACTAL_Z\", "
-                  "\"dtype\":\"float16,float16\"},\"output0\":{\"name\":\"y\",\"format\":\"NCHW,FRACTAL_Z\", "
+                  "{\"input0\":{\"name\":\"x\",\"format\":\"NCHW,FRACTAL_Z\", \"sub_format\":\"0\", "
+                  "\"dtype\":\"float16,float16\"},\"output0\":{\"name\":\"y\",\"format\":\"NCHW,FRACTAL_Z\", \"sub_format\":\"0\", "
                   "\"dtype\":\"float16,float16\"}}";
       }
 

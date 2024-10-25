@@ -427,6 +427,7 @@
         "input1":{
             "dtype":"float16",
             "format":"FRACTAL_Z",
+            "sub_format":"0",
             "name":"filter",
             "paramType":"required",
             "shape":"all"
@@ -491,6 +492,7 @@
         "input0":{
             "dtype":"float16",
             "format":"FRACTAL_Z",
+            "sub_format":"0",
             "name":"filters",
             "paramType":"required",
             "shape":"all"
@@ -541,6 +543,7 @@
         "input0":{
             "dtype":"float16,float16,float16,float16,float16,float16,float16,float,float,float,float,float,float,float",
             "format":"NCHW,NC1HWC0,NHWC,FRACTAL_Z_3D,C1HWNCoC0,ND,FRACTAL_Z,NCHW,NC1HWC0,NHWC,C1HWNCoC0,ND,FRACTAL_Z,FRACTAL_Z_3D",
+            "sub_format":"0",
             "name":"var",
             "paramType":"required",
             "shape":"all"
@@ -548,6 +551,7 @@
         "input1":{
             "dtype":"float16,float16,float16,float16,float16,float16,float16,float,float,float,float,float,float,float",
             "format":"NCHW,NC1HWC0,NHWC,FRACTAL_Z_3D,C1HWNCoC0,ND,FRACTAL_Z,NCHW,NC1HWC0,NHWC,C1HWNCoC0,ND,FRACTAL_Z,FRACTAL_Z_3D",
+            "sub_format":"0",
             "name":"accum",
             "paramType":"required",
             "shape":"all"
@@ -562,6 +566,7 @@
         "input3":{
             "dtype":"float16,float16,float16,float16,float16,float16,float16,float,float,float,float,float,float,float",
             "format":"NCHW,NC1HWC0,NHWC,FRACTAL_Z_3D,C1HWNCoC0,ND,FRACTAL_Z,NCHW,NC1HWC0,NHWC,C1HWNCoC0,ND,FRACTAL_Z,FRACTAL_Z_3D",
+            "sub_format":"0",
             "name":"grad",
             "paramType":"required",
             "shape":"all"
@@ -579,6 +584,7 @@
         "output0":{
             "dtype":"float16,float16,float16,float16,float16,float16,float16,float,float,float,float,float,float,float",
             "format":"NCHW,NC1HWC0,NHWC,FRACTAL_Z_3D,C1HWNCoC0,ND,FRACTAL_Z,NCHW,NC1HWC0,NHWC,C1HWNCoC0,ND,FRACTAL_Z,FRACTAL_Z_3D",
+            "sub_format":"0",
             "name":"var",
             "paramType":"required",
             "shape":"all"
@@ -600,6 +606,7 @@
         "input0":{
             "dtype":"float16,float16,float16,float16,float16,float,float,float,float,float",
             "format":"NCHW,NC1HWC0,NHWC,ND,FRACTAL_Z,NCHW,NC1HWC0,NHWC,ND,FRACTAL_Z",
+            "sub_format":"0",
             "name":"x",
             "paramType":"required",
             "shape":"all"
@@ -610,6 +617,7 @@
         "output0":{
             "dtype":"float16,float16,float16,float16,float16,float,float,float,float,float",
             "format":"NCHW,NC1HWC0,NHWC,ND,FRACTAL_Z,NCHW,NC1HWC0,NHWC,ND,FRACTAL_Z",
+            "sub_format":"0",
             "name":"y",
             "paramType":"required",
             "shape":"all"
@@ -671,6 +679,7 @@
         "input0":{
             "dtype":"float16,float,int32,int32,int32,int32,float16,float16,float16,float16,float16,float,float,float,float,float",
             "format":"FRACTAL_Z,FRACTAL_Z,ND,NCHW,NHWC,NC1HWC0,ND,NCHW,NHWC,NC1HWC0,FRACTAL_Z,ND,NCHW,NHWC,NC1HWC0,FRACTAL_Z",
+            "sub_format":"0",
             "name":"x1",
             "paramType":"required",
             "shape":"all"
@@ -678,6 +687,7 @@
         "input1":{
             "dtype":"float16,float,int32,int32,int32,int32,float16,float16,float16,float16,float16,float,float,float,float,float",
             "format":"FRACTAL_Z,FRACTAL_Z,ND,NCHW,NHWC,NC1HWC0,ND,NCHW,NHWC,NC1HWC0,ND,ND,NCHW,NHWC,NC1HWC0,ND",
+            "sub_format":"0",
             "name":"x2",
             "paramType":"required",
             "shape":"all"
@@ -688,6 +698,7 @@
         "output0":{
             "dtype":"float16,float,int32,int32,int32,int32,float16,float16,float16,float16,float16,float,float,float,float,float",
             "format":"FRACTAL_Z,FRACTAL_Z,ND,NCHW,NHWC,NC1HWC0,ND,NCHW,NHWC,NC1HWC0,FRACTAL_Z,ND,NCHW,NHWC,NC1HWC0,FRACTAL_Z",
+            "sub_format":"0",
             "name":"y",
             "paramType":"required",
             "shape":"all"
