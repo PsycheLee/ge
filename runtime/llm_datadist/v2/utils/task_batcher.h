@@ -30,7 +30,8 @@ class TaskBatcher {
                   size_t num_transfer_infos,
                   const TransferInfo *transfer_infos);
 
-  std::vector<BufferSlice> NextBatch();
+  std::vector<BufferSlice> NextBatch(uint32_t max_transfer_info_num = UINT32_MAX);
+  uint32_t GetTransferInfoNum() const;
 
  private:
   void GetOffsetAndLength(uint32_t remaining_buffer_len, uint64_t &data_offset, uint32_t &data_size);
@@ -44,7 +45,8 @@ class TaskBatcher {
   uint32_t current_transfer_info_index_ = 0U;
   uint32_t num_transfer_infos_ = 0U;
   uint64_t remaining_data_len_ = 0U;
-  uint64_t remaining_data_offset = 0U;
+  uint64_t remaining_data_offset_ = 0U;
+  uint32_t transfer_info_num_ = 0;
   const TransferInfo *transfer_infos_ = nullptr;
 };
 }  // namespace llm
