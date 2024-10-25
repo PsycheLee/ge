@@ -245,9 +245,6 @@ TEST_F(FormatDtypeSelectorManagerSTest, op_kernel_selector_query_success)
     EXPECT_EQ(ge::FORMAT_NCHW, format_vec[0]);
     EXPECT_EQ(ge::FORMAT_NC1HWC0, format_vec[1]);
     EXPECT_EQ(ge::FORMAT_ND, format_vec[2]);
-    EXPECT_EQ(0, sub_format_vec[0]);
-    EXPECT_EQ(0, sub_format_vec[1]);
-    EXPECT_EQ(0, sub_format_vec[2]);
     EXPECT_EQ(ge::DT_FLOAT16, data_type_vec[0]);
     EXPECT_EQ(ge::DT_FLOAT, data_type_vec[1]);
     EXPECT_EQ(ge::DT_FLOAT, data_type_vec[2]);

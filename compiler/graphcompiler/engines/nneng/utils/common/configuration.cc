@@ -1713,13 +1713,6 @@ bool Configuration::GetMixL2Enable() const {
   return enable;
 }
 
-bool Configuration::GetCheckSubformatEnable() const {
-  bool enable = false;
-  enable = GetBoolValue(CONFIG_KEY_CHECK_SUBFORMAT_ENABLE, false);
-  FE_LOGD("Get check subformat switch[%d].", enable);
-  return enable;
-}
-
 bool Configuration::IsEnableSuperkernelPlus() const {
   return PlatformUtils::Instance().GetShortSocVersion() == kShortSocVersionAscend035 &&
          GetBoolValue(CONFIG_KEY_SUPERKERNEL_PLUS_ENABLE, false);

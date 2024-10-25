@@ -12,22 +12,32 @@
 
 namespace fe {
 namespace {
-FormatScore GetFormatScore(const ge::Format &distributed_heavy_format, const int32_t &distributed_sub_format,
+bool CheckSubformatSupport(const vector<uint32_t> &kernel_sub_formats, const uint32_t &real_sub_format) {
+  bool no_need_check_support = std::find(kernel_sub_formats.begin(), kernel_sub_formats.end(),
+      SUPPORT_ALL_SUB_FORMAT) != kernel_sub_formats.end();
+  bool subformat_support = std::find(kernel_sub_formats.begin(), kernel_sub_formats.end(),
+      real_sub_format) != kernel_sub_formats.end();
+  return real_sub_format == DEFAULT_SUB_FORMAT || no_need_check_support || subformat_support;
+}
+
+FormatScore GetFormatScore(const ge::Format &distributed_heavy_format, const uint32_t &real_sub_format,
                            const ge::Format &current_original_format,
-                           const ge::Format &kernel_format, const int32_t &kernel_sub_format) {
-  int32_t real_sub_format = (distributed_sub_format < 1) ? DEFAULT_SUB_FORMAT : distributed_sub_format;
+                           const ge::Format &kernel_format, const vector<uint32_t> &kernel_sub_formats) {
   if (kernel_format == distributed_heavy_format) {
-    if (kernel_sub_format == SUPPORT_ALL_SUB_FORMAT || kernel_sub_format == real_sub_format) {
-      return FormatScore::DISTRIBUTED_HEAVY_FORMAT_SCORE;
+    if ((kernel_format == ge::FORMAT_FRACTAL_Z || kernel_format == ge::FORMAT_FRACTAL_Z_3D) && !CheckSubformatSupport(
+        kernel_sub_formats, real_sub_format)) {
+      return FormatScore::SUB_FORMAT_MISMATCH_SCORE;
     }
-    return FormatScore::SUB_FORMAT_MISMATCH_SCORE;
+    return FormatScore::DISTRIBUTED_HEAVY_FORMAT_SCORE;
   }
   if (kernel_format == ge::FORMAT_NC1HWC0 || kernel_format == ge::FORMAT_FRACTAL_Z ||
-      kernel_format == ge::FORMAT_C1HWNCoC0 || kernel_format == ge::FORMAT_FRACTAL_NZ) {
-      if (kernel_sub_format == SUPPORT_ALL_SUB_FORMAT || kernel_sub_format == real_sub_format) {
-        return FormatScore::OTHER_HEAVY_FORMAT_SCORE;
+      kernel_format == ge::FORMAT_FRACTAL_Z_3D || kernel_format == ge::FORMAT_C1HWNCoC0 ||
+      kernel_format == ge::FORMAT_FRACTAL_NZ) {
+      if ((kernel_format == ge::FORMAT_FRACTAL_Z || kernel_format == ge::FORMAT_FRACTAL_Z_3D) && !CheckSubformatSupport(
+        kernel_sub_formats, real_sub_format)) {
+        return FormatScore::SUB_FORMAT_MISMATCH_SCORE;
       }
-      return FormatScore::SUB_FORMAT_MISMATCH_SCORE;
+      return FormatScore::OTHER_HEAVY_FORMAT_SCORE;
   }
   if (kernel_format == current_original_format || kernel_format == ge::FORMAT_ND) {
     return FormatScore::ORIGINAL_FORMAT_SCORE;
@@ -79,8 +89,11 @@ Status HeavyFormatSelector::CalcFormatScore(const ge::OpDesc::Vistor<ge::GeTenso
     auto tensor_info = input_and_output_kernel_[in_or_out].at(index);
     vector<ge::Format> kernel_formats;
     vector<uint32_t> kernel_sub_formats;
+    uint32_t real_sub_format = (static_cast<uint32_t>(heavy_format_info.sub_format) < DEFAULT_SUB_FORMAT) ?
+        DEFAULT_SUB_FORMAT : static_cast<uint32_t>(heavy_format_info.sub_format);
     if (format_dtype_querier_ptr_->GetSupportFormatSubFormat(op_kernel_info_ptr, tensor_info, node,
-                                                             kernel_formats, kernel_sub_formats) != SUCCESS) {
+                                                             kernel_formats, kernel_sub_formats,
+                                                             real_sub_format) != SUCCESS) {
       REPORT_FE_ERROR("[GraphOptJdgInst][FmtPropagate][CalFmtScore] Failed to get format ans sub_format for node %s.",
                       op_desc_ptr->GetName().c_str());
       return FAILED;
@@ -91,13 +104,14 @@ Status HeavyFormatSelector::CalcFormatScore(const ge::OpDesc::Vistor<ge::GeTenso
               op_desc_ptr->GetName().c_str());
       return FAILED;
     }
-    int32_t cur_sub_format = (kernel_sub_formats.size() != kernel_formats.size()) ? SUPPORT_ALL_SUB_FORMAT :
-        kernel_sub_formats.at(kernel_format_index);
     uint64_t format_score = static_cast<uint64_t>(GetFormatScore(
-        heavy_format_info.expected_heavy_format, heavy_format_info.sub_format, tensor->GetOriginFormat(),
-        kernel_formats.at(kernel_format_index), cur_sub_format));
+        heavy_format_info.expected_heavy_format, real_sub_format, tensor->GetOriginFormat(),
+        kernel_formats.at(kernel_format_index), kernel_sub_formats));
     FE_UINT64_ADDCHECK(score, format_score);
     score += format_score;
+    if (format_score == static_cast<uint64_t>(FormatScore::SUB_FORMAT_MISMATCH_SCORE)) {
+      return SUCCESS;
+    }
   }
   return SUCCESS;
 }
