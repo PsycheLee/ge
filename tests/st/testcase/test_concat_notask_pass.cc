@@ -356,6 +356,97 @@ TEST_F(ConcatNotaskPassTest, allgather_connect_to_concat) {
   EXPECT_EQ(can_reuse, false);
 }
 
+TEST_F(ConcatNotaskPassTest, scalar_input_connect_to_concat) {
+  MockConcatNotaskPass mock_concat_notask_pass;
+  vector<std::string> engine_list = {"AIcoreEngine"};
+  auto data1 = OP_CFG(DATA)
+      .TensorDesc(FORMAT_ND, DT_FLOAT16, {});
+  auto data2 = OP_CFG(DATA)
+      .TensorDesc(FORMAT_ND, DT_FLOAT16, {});
+  auto relu1 = OP_CFG(RELU)
+      .TensorDesc(FORMAT_ND, DT_FLOAT16, {});
+  auto relu2 = OP_CFG(RELU)
+      .TensorDesc(FORMAT_ND, DT_FLOAT16, {});
+  auto concat = OP_CFG("ConcatD")
+      .TensorDesc(FORMAT_ND, DT_FLOAT16, {});
+  auto netoutput = OP_CFG(NETOUTPUT)
+      .TensorDesc(FORMAT_ND, DT_FLOAT16, {});
+
+  DEF_GRAPH(g1) {
+    CHAIN(NODE("data_1", data1)->NODE("relu1", relu1)->EDGE(0, 0)->NODE("concat", concat)
+              ->NODE(NODE_NAME_NET_OUTPUT, netoutput));
+    CHAIN(NODE("data_2", data2)->NODE("relu2", relu2)->EDGE(0, 1)->NODE("concat", concat));
+  };
+
+  auto graph = ToGeGraph(g1);
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+  auto concat_node = compute_graph->FindNode("concat");
+  auto op_desc = concat_node->GetOpDesc();
+  (void)ge::AttrUtils::SetInt(op_desc, "concat_dim", 0);
+  op_desc->SetOpEngineName("AIcoreEngine");
+
+  auto relu_node1 = compute_graph->FindNode("relu1");
+  auto relu_desc1 = relu_node1->GetOpDesc();
+  relu_desc1->SetOpEngineName("AIcoreEngine");
+
+  auto relu_node2 = compute_graph->FindNode("relu2");
+  auto relu_desc2 = relu_node2->GetOpDesc();
+  relu_desc2->SetOpEngineName("AIcoreEngine");
+
+  map<AscendString, AscendString> options;
+  Session session(options);
+  session.AddGraph(1, graph, options);
+
+  std::vector<InputTensorInfo> inputs;
+  auto ret = session.BuildGraph(1, inputs);
+  
+  EXPECT_EQ(ret, SUCCESS);
+  bool notask = false;
+  (void)ge::AttrUtils::GetBool(op_desc, ge::ATTR_NAME_NOTASK, notask);
+  EXPECT_TRUE(notask == false);
+}
+
+TEST_F(ConcatNotaskPassTest, single_scalar_input_connect_to_concat) {
+  MockConcatNotaskPass mock_concat_notask_pass;
+  vector<std::string> engine_list = {"AIcoreEngine"};
+  auto data1 = OP_CFG(DATA)
+      .TensorDesc(FORMAT_ND, DT_FLOAT16, {});
+  auto relu1 = OP_CFG(RELU)
+      .TensorDesc(FORMAT_ND, DT_FLOAT16, {});
+  auto concat = OP_CFG("ConcatD")
+      .TensorDesc(FORMAT_ND, DT_FLOAT16, {});
+  auto netoutput = OP_CFG(NETOUTPUT)
+      .TensorDesc(FORMAT_ND, DT_FLOAT16, {});
+
+  DEF_GRAPH(g1) {
+    CHAIN(NODE("data_1", data1)->NODE("relu1", relu1)->EDGE(0, 0)->NODE("concat", concat)
+              ->NODE(NODE_NAME_NET_OUTPUT, netoutput));
+  };
+
+  auto graph = ToGeGraph(g1);
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+  auto concat_node = compute_graph->FindNode("concat");
+  auto op_desc = concat_node->GetOpDesc();
+  (void)ge::AttrUtils::SetInt(op_desc, "concat_dim", -1);
+  op_desc->SetOpEngineName("AIcoreEngine");
+
+  auto relu_node1 = compute_graph->FindNode("relu1");
+  auto relu_desc1 = relu_node1->GetOpDesc();
+  relu_desc1->SetOpEngineName("AIcoreEngine");
+
+  map<AscendString, AscendString> options;
+  Session session(options);
+  session.AddGraph(1, graph, options);
+
+  std::vector<InputTensorInfo> inputs;
+  auto ret = session.BuildGraph(1, inputs);
+  
+  EXPECT_EQ(ret, SUCCESS);
+  bool notask = false;
+  (void)ge::AttrUtils::GetBool(op_desc, ge::ATTR_NAME_NOTASK, notask);
+  EXPECT_TRUE(notask == false);
+}
+
 TEST_F(ConcatNotaskPassTest, concat_notask_lxfusion_op) {
   MockConcatNotaskPass mock_concat_notask_pass;
   vector<std::string> engine_list = {"AIcoreEngine"};
