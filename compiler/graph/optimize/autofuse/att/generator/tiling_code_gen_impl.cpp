@@ -149,7 +149,9 @@ Status TilingCodeGenImpl::GenTiling(std::map<std::string, std::string> &tiling_r
     }
     GenPostTiling();
     GenCtxTiling();
-    tiling_func_.AddLine("IMPL_OP(" + op_name_ + ").Tiling(GetCtxTiling);");
+    GenParseInfo();
+    tiling_func_.AddLine("IMPL_OP(" + op_name_ + ").Tiling(GetCtxTiling).TilingParse<" + op_name_ +
+                         "CompileInfo>(TilingPrepare4" + op_name_ + ");");
   }
   tiling_func_.AddLine("} // namespace optiling");
   tiling_res[kTilingFuncIdentify] = tiling_func_.GetOutputStr();
@@ -573,6 +575,14 @@ void TilingCodeGenImpl::GenPostTiling() {
   tiling_func_.AddLine("  currentWorkSpace[0] = workspaceSize + sysWorkspaceSize;");
   tiling_func_.AddLine("  return true;");
   tiling_func_.AddLine("}");
+  tiling_func_.AddLine("");
+}
+
+void TilingCodeGenImpl::GenParseInfo() {
+  tiling_func_.AddLine("static ge::graphStatus TilingPrepare4" + op_name_ + "(gert::TilingParseContext*) {");
+  tiling_func_.AddLine("  return ge::GRAPH_SUCCESS;");
+  tiling_func_.AddLine("}");
+  tiling_func_.AddLine("struct " + op_name_ + "CompileInfo {};");
   tiling_func_.AddLine("");
 }
 

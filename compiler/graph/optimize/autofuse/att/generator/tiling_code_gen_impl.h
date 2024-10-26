@@ -59,6 +59,7 @@ class TilingCodeGenImpl {
   void GenObtainTIling();
   void GenEntrance();
   void GenCtxTiling();
+  void GenParseInfo();
   void GenPostTiling();
   void GenIncludeMacro();
   Status GetRelatedHardware(std::map<std::string, std::string> &hardware_info);
