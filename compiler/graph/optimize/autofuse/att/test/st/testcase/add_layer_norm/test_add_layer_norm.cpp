@@ -1660,6 +1660,7 @@ TEST_F(TestGenAddLayerNormalModelInfo, case0)
 
   // 1101
   ascir::AscGraph graph_normal("graph_normal");
+  graph_normal.SetTilingKey(1101u);
   Add_Layer_Norm_Normal_BeforeAutofuse(graph_normal);
   Add_Layer_Norm_Normal_AfterScheduler(graph_normal);
   Add_Layer_Norm_Normal_AfterQueBufAlloc(graph_normal);
@@ -1667,6 +1668,7 @@ TEST_F(TestGenAddLayerNormalModelInfo, case0)
 
   // 1111
   ascir::AscGraph graph_slice("graph_slice");
+  graph_slice.SetTilingKey(1111u);
   Add_Layer_Norm_Slice_BeforeAutofuse(graph_slice);
   Add_Layer_Norm_Slice_AfterScheduler(graph_slice);
   Add_Layer_Norm_Slice_AfterQueBufAlloc(graph_slice);
@@ -1674,6 +1676,7 @@ TEST_F(TestGenAddLayerNormalModelInfo, case0)
 
   // 1151
   ascir::AscGraph graph_welford("graph_welford");
+  graph_welford.SetTilingKey(1151u);
   Add_Layer_Norm_Welford_BeforeAutofuse(graph_welford);
   Add_Layer_Norm_Welford_AfterScheduler(graph_welford);
   Add_Layer_Norm_Welford_AfterQueBufAlloc(graph_welford);

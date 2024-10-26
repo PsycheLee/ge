@@ -22,7 +22,7 @@ void PrintResult(TilingData& tilingData) {
   std::cout << "====================================================" << std::endl;
   auto tiling_key = tilingData.get_tiling_key();
   std::cout << "get_tiling_key"<< " = " << tiling_key << std::endl;
-  if (tiling_key == 0) {
+  if (tiling_key == 1101) {
     std::cout << "get_nbo_size"<< " = " << tilingData.get_nbo_size() << std::endl;
     std::cout << "get_nio_size"<< " = " << tilingData.get_nio_size() << std::endl;
     std::cout << "get_block_dim"<< " = " << tilingData.get_block_dim() << std::endl;
@@ -46,7 +46,7 @@ void PrintResult(TilingData& tilingData) {
     std::cout << "get_Q7"<< " = " << tilingData.get_Q7() << std::endl;
     std::cout << "get_Q8"<< " = " << tilingData.get_Q8() << std::endl;
     std::cout << "get_Q9"<< " = " << tilingData.get_Q9() << std::endl;
-  } else if (tiling_key == 1) {
+  } else if (tiling_key == 1111) {
     std::cout << "get_sbo_size"<< " = " << tilingData.get_sbo_size() << std::endl;
     std::cout << "get_sio_size"<< " = " << tilingData.get_sio_size() << std::endl;
     std::cout << "get_block_dim"<< " = " << tilingData.get_block_dim() << std::endl;
@@ -67,7 +67,7 @@ void PrintResult(TilingData& tilingData) {
     std::cout << "get_Q6"<< " = " << tilingData.get_Q6() << std::endl;
     std::cout << "get_Q7"<< " = " << tilingData.get_Q7() << std::endl;
     std::cout << "get_Q8"<< " = " << tilingData.get_Q8() << std::endl;
-  } else if (tiling_key == 2) {
+  } else if (tiling_key == 1151) {
     std::cout << "get_wbo_size"<< " = " << tilingData.get_wbo_size() << std::endl;
     std::cout << "get_wio_size"<< " = " << tilingData.get_wio_size() << std::endl;
     std::cout << "get_block_dim"<< " = " << tilingData.get_block_dim() << std::endl;
