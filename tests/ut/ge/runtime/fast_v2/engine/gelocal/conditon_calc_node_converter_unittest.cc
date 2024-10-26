@@ -25,8 +25,8 @@
 #include "framework/common/types.h"
 #include "graph/operator_reg.h"
 #include "graph/operator.h"
-#include "ops/array_ops.h"
-#include "ops/elewise_calculation_ops.h"
+#include "array_ops.h"
+#include "elewise_calculation_ops.h"
 #include "framework/common/ge_types.h"
 #include "common/share_graph.h"
 

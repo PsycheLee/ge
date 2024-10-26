@@ -24,8 +24,7 @@ target_include_directories(ge_runtime_stub PUBLIC
         ${AIR_CODE_DIR}/base
         ${AIR_CODE_DIR}/runtime/v2
         ${AIR_CODE_DIR}/tests
-        ${AIR_CODE_DIR}/third_party/inc
-        ${AIR_CODE_DIR}/third_party/inc/ops
+        ${OP_PROTO_DIR}
         ${AIR_CODE_DIR}/tests/depends/runtime/src
 )
 

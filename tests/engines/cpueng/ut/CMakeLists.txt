@@ -79,8 +79,7 @@ set(engine_common_includes
     ${AIR_CODE_DIR}/compiler/graphcompiler/engines/cpueng/cpu_engine/common/util
     ${CMAKE_BINARY_DIR}/proto/aicpu
     ${CMAKE_BINARY_DIR}/proto/aicpu/proto
-    ${AIR_CODE_DIR}/third_party/inc
-    ${AIR_CODE_DIR}/third_party/inc/ops
+    ${OP_PROTO_DIR}
 )
 
 set(engine_src_path ${AIR_CODE_DIR}/compiler/graphcompiler/engines/cpueng)

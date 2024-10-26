@@ -7,7 +7,6 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#include <bits/stdc++.h>
 #include <dirent.h>
 #include <gtest/gtest.h>
 #include <fstream>
