@@ -738,7 +738,7 @@ Status ModelManager::LoadModelOnline(uint32_t &model_id, const GeRootModelPtr &g
          " p2p_fixed_mem_size[%zu].", param.mem_base, param.mem_size, param.weight_base, param.weight_size,
          param.fixed_mem_base, param.fixed_mem_size, param.p2p_fixed_mem_base, param.p2p_fixed_mem_size);
   const Status result = davinci_model->Init(param);
-  davinci_model->GenNoFrozenInputIndexes(graph_node->GetFrozenInputIndex());
+  GE_ASSERT_SUCCESS(davinci_model->GenNoFrozenInputIndexes(graph_node->GetFrozenInputIndex()), "DavinciModel Init failed.");
   if (result != SUCCESS) {
     GELOGE(result, "DavinciModel Init failed.");
     return result;

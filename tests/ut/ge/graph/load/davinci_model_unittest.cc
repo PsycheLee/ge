@@ -2746,6 +2746,155 @@ TEST_F(UtestDavinciModel, NnExecute_multi_batch_with_gerttensor) {
             input_tensor, output_tensor), SUCCESS);
 }
 
+TEST_F(UtestDavinciModel, UpdateAllNodeArgs_with_frozen_input) {
+  DavinciModel model(0, nullptr);
+  ComputeGraphPtr graph = MakeShared<ComputeGraph>("default");
+  ProfilingProperties::Instance().is_load_profiling_ = true;
+
+  GeModelPtr ge_model = MakeShared<GeModel>();
+  ge_model->SetGraph(graph);
+  AttrUtils::SetInt(ge_model, ATTR_MODEL_MEMORY_SIZE, 2560);
+  AttrUtils::SetInt(ge_model, ATTR_MODEL_STREAM_NUM, 1);
+
+  shared_ptr<domi::ModelTaskDef> model_task_def = MakeShared<domi::ModelTaskDef>();
+  ge_model->SetModelTaskDef(model_task_def);
+
+  GeTensorDesc tensor(GeShape({1,4,4,8}), FORMAT_NCHW, DT_FLOAT); // sizeof(float) * 1 * 4 * 4 * 8 = 512
+  TensorUtils::SetSize(tensor, 512);
+  {
+    OpDescPtr op_desc = CreateOpDesc("data", DATA);
+    std::string shapes = "2,2,-1";
+    (void)AttrUtils::SetStr(op_desc, ATTR_ALL_GEARS_INFO, shapes);
+    op_desc->AddInputDesc(tensor);
+    op_desc->AddOutputDesc(tensor);
+    op_desc->SetInputOffset({0});
+    op_desc->SetOutputOffset({0});
+    NodePtr node = graph->AddNode(op_desc);    // op_index = 0
+  }
+  {
+    OpDescPtr op_desc = CreateOpDesc("batch", DATA);
+    op_desc->AddInputDesc(tensor);
+    op_desc->AddOutputDesc(tensor);
+    op_desc->SetInputOffset({0});
+    op_desc->SetOutputOffset({0});
+    NodePtr node = graph->AddNode(op_desc);    // op_index = 0
+  }
+  {
+    OpDescPtr op_desc = CreateOpDesc("memcpy", MEMCPYASYNC);
+    op_desc->AddInputDesc(tensor);
+    op_desc->AddOutputDesc(tensor);
+    op_desc->SetInputOffset({512});
+    op_desc->SetOutputOffset({512});
+    NodePtr node = graph->AddNode(op_desc);
+
+    domi::TaskDef *task_def = model_task_def->add_task();
+    task_def->set_stream_id(0);
+    task_def->set_type(RT_MODEL_TASK_MEMCPY_ASYNC);
+    domi::MemcpyAsyncDef *memcpy_async = task_def->mutable_memcpy_async();
+    memcpy_async->set_src(1024);
+    memcpy_async->set_dst(1024);
+    memcpy_async->set_dst_max(512);
+    memcpy_async->set_count(1);
+    memcpy_async->set_kind(RT_MEMCPY_DEVICE_TO_DEVICE);
+    memcpy_async->set_op_index(op_desc->GetId());
+  }
+
+  {
+    OpDescPtr op_desc = CreateOpDesc("output", NETOUTPUT);
+    op_desc->AddInputDesc(tensor);
+    op_desc->SetInputOffset({2048});
+    op_desc->SetSrcName( { "memcpy" } );
+    op_desc->SetSrcIndex( { 0 } );
+    NodePtr node = graph->AddNode(op_desc);  // op_index = 3
+  }
+  dlog_setlevel(0,0,1);
+  model.Assign(ge_model);
+  EXPECT_EQ(model.Init(), SUCCESS);
+  InputData input_data;
+  OutputData output_data;
+
+  ProfilingManager::Instance().device_id_.emplace_back(0);
+  model.task_list_.resize(1);
+  std::vector<gert::Tensor> input_tensor;
+  std::vector<gert::Tensor> output_tensor;
+  output_tensor.resize(1);
+  input_tensor.resize(1);
+  unique_ptr<uint8_t[]> data_buf_1(new (std::nothrow) uint8_t[512]);
+  input_tensor[0] = {{{1,4,4,8}, {1,4,4,8}},                // shape
+                            {ge::FORMAT_ND, ge::FORMAT_FRACTAL_NZ, {}},  // format
+                            gert::kOnDeviceHbm,                                // placement
+                            ge::DT_INT32,                              // data type
+                            (void *) data_buf_1.get()};
+  unique_ptr<uint8_t[]> data_buf_3(new (std::nothrow) uint8_t[512]);
+  output_tensor[0] = {{{1,4,4,8}, {1,4,4,8}},                // shape
+                            {ge::FORMAT_ND, ge::FORMAT_FRACTAL_NZ, {}},  // format
+                            gert::kOnDeviceHbm,                                // placement
+                            ge::DT_INT32,                              // data type
+                            (void *) data_buf_3.get()};
+
+  MemAllocationSlice mem_allocation_slice;
+  mem_allocation_slice.id = 0;
+  mem_allocation_slice.offset = 0;
+  mem_allocation_slice.data_size = 64;
+  model.output_indexes_to_copy_info_.clear();
+  model.input_indexes_to_copy_info_.clear();
+  model.output_indexes_to_copy_info_.emplace(0, mem_allocation_slice);
+  model.input_indexes_to_copy_info_.emplace(0, mem_allocation_slice);
+  model.zero_copy_input_indexes_.clear();
+  model.input_index_to_allocation_ids_.clear();
+  model.zero_copy_input_indexes_.emplace_back(0);
+  model.input_index_to_allocation_ids_.emplace_back(0);
+
+  unordered_set<uint32_t> frozen_input_indexes;
+  frozen_input_indexes.insert(0);
+  model.refreshable_input_index_and_allocation_ids_.emplace_back(std::make_pair(0,0));
+  model.GenNoFrozenInputIndexes(frozen_input_indexes);
+  EXPECT_EQ(model.zero_copy_input_indexes_no_frozen_.size(), 0);
+  EXPECT_EQ(model.refreshable_input_index_no_frozen_and_allocation_ids_.size(), 0);
+  
+
+  MemAllocation mem_allocation0 = {};
+  mem_allocation0.data_size = 512;
+  mem_allocation0.tensor_size = 128;
+  mem_allocation0.logical_addr = PtrToValue(output_tensor[0].GetAddr());
+
+  model.logical_mem_allocations_.clear();
+  model.logical_mem_allocations_.emplace_back(mem_allocation0);
+  EXPECT_EQ(model.ConstructZeroCopyIoActiveBaseAddrs(model.zero_copy_input_indexes_, model.input_index_to_allocation_ids_,
+                                           {}, input_tensor, true, model.input_index_to_active_mem_base_addrs_), SUCCESS);
+  EXPECT_EQ(model.ConstructActiveMemBaseAddrs(model.input_index_to_active_mem_base_addrs_,
+                                              model.output_index_to_active_mem_base_addrs_), SUCCESS);
+  
+  model.input_index_to_allocation_ids_.clear();
+  model.input_index_to_allocation_ids_.emplace_back(0);
+  model.output_index_to_allocation_ids_.clear();
+  model.output_index_to_allocation_ids_.emplace_back(0);
+  EXPECT_EQ(model.allocation_ids_to_active_base_addr_[0], PtrToValue(input_tensor[0].GetAddr()));
+  
+  model.input_index_to_active_mem_base_addrs_[0] = 0x1234;
+  EXPECT_EQ(model.ConstructActiveMemBaseAddrs(model.input_index_to_active_mem_base_addrs_,
+                                              model.output_index_to_active_mem_base_addrs_), SUCCESS);
+  EXPECT_EQ(model.allocation_ids_to_active_base_addr_[0], 0x1234);
+
+  model.input_index_to_active_mem_base_addrs_[0] = 0x4321;
+  model.is_skip_frozen_input_index_ = true;
+  EXPECT_EQ(model.ConstructActiveMemBaseAddrs(model.input_index_to_active_mem_base_addrs_,
+                                              model.output_index_to_active_mem_base_addrs_), SUCCESS);
+  // 只刷新了fm，不刷新input，frozen生效
+  EXPECT_EQ(model.allocation_ids_to_active_base_addr_[0], PtrToValue(PtrToPtr<uint8_t, void>(model.runtime_param_.fm_memory_infos[0].memory_base)));
+  
+  frozen_input_indexes.clear();
+  frozen_input_indexes.insert(1);
+  model.GenNoFrozenInputIndexes(frozen_input_indexes);
+  EXPECT_EQ(model.zero_copy_input_indexes_no_frozen_.size(), 1);
+  EXPECT_EQ(model.refreshable_input_index_no_frozen_and_allocation_ids_.size(), 1);
+  model.input_index_to_active_mem_base_addrs_[0] = 0x1234;
+  EXPECT_EQ(model.ConstructActiveMemBaseAddrs(model.input_index_to_active_mem_base_addrs_,
+                                              model.output_index_to_active_mem_base_addrs_), SUCCESS);
+  EXPECT_EQ(model.allocation_ids_to_active_base_addr_[0], 0x1234);
+  
+}
+
 TEST_F(UtestDavinciModel, test_GetGeTensorBlobs) {
   GeModelPtr ge_model = ConstructGeModel(2560);
   DavinciModel model(0, nullptr);

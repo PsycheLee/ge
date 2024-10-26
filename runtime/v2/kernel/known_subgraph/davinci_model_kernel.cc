@@ -241,7 +241,7 @@ ge::graphStatus DavinciModelCreate(KernelContext *context) {
   std::unordered_set<uint32_t> valid_frozen_inputs;
   GE_ASSERT_SUCCESS(GetValidFrozenIndicies(frozen_inputs, ge_model->GetGraph(), input_index_set, valid_frozen_inputs),
                     "Get valid frozen indicies failed");
-  davinci_model_ptr->GenNoFrozenInputIndexes(valid_frozen_inputs);
+  GE_ASSERT_SUCCESS(davinci_model_ptr->GenNoFrozenInputIndexes(valid_frozen_inputs), "Gen frozen inputs failed");
   auto chain = context->GetOutput(0U);
   GE_CHECK_NOTNULL(chain);
   chain->SetWithDefaultDeleter(davinci_model_ptr.get());
