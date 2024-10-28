@@ -38,6 +38,8 @@ constexpr int8_t kInputIsConst = 1;
 constexpr uint32_t kMask32Bits = 0xFFFFFFFFU;  // 32 bits, 1111,1111,1111,1111,1111,1111,1111,1111
 constexpr uint32_t k2BitsMask = 0x00000003U;   // 2  bits, 0000,0011
 
+const std::string kLocalMemorySize = "local_memory_size";
+
 void FreeHbm(void *const var) {
   if (var != nullptr) {
     (void)rtFree(var);
@@ -168,6 +170,7 @@ void TbeOpTask::SetKernelArgs(std::unique_ptr<uint8_t[]> &&args, const size_t ar
   arg_size_ = arg_size;
   block_dim_ = block_dim;
   op_desc_ = op_desc;
+  (void)AttrUtils::GetInt(op_desc, kLocalMemorySize, cfg_.localMemorySize);
 }
 
 void TbeOpTask::SetKernelArgs(std::unique_ptr<uint8_t[]> &&args, const size_t arg_size,
@@ -175,8 +178,9 @@ void TbeOpTask::SetKernelArgs(std::unique_ptr<uint8_t[]> &&args, const size_t ar
                               const domi::KernelDef &kernel_def) {
   SetKernelArgs(std::move(args), arg_size, block_dim, op_desc);
   cfg_.schemMode = static_cast<uint8_t>(kernel_def.schedule_mode() & k2BitsMask);
-  GELOGD("OpName: %s set schedule mode from kernel def: %u, block dim is %u",
-      op_desc->GetName().c_str(), static_cast<uint32_t>(cfg_.schemMode), block_dim);
+  (void)AttrUtils::GetInt(op_desc, kLocalMemorySize, cfg_.localMemorySize);
+  GELOGD("OpName: %s set schedule mode from kernel def: %u, block dim: %u, local memory size: %u",
+      op_desc->GetName().c_str(), static_cast<uint32_t>(cfg_.schemMode), block_dim, cfg_.localMemorySize);
 }
 
 void TbeOpTask::SetKernelWithHandleArgs(std::unique_ptr<uint8_t[]> &&args, const size_t arg_size,
@@ -185,8 +189,9 @@ void TbeOpTask::SetKernelWithHandleArgs(std::unique_ptr<uint8_t[]> &&args, const
   SetKernelArgs(std::move(args), arg_size, block_dim, op_desc);
   node_info_ = kernel_def_with_handle.node_info();
   cfg_.schemMode = static_cast<uint8_t>(kernel_def_with_handle.schedule_mode() & k2BitsMask);
-  GELOGD("OpName: %s set schedule mode from kernel def: %u, block dim is %u",
-      op_desc->GetName().c_str(), static_cast<uint32_t>(cfg_.schemMode), block_dim);
+  (void)AttrUtils::GetInt(op_desc, kLocalMemorySize, cfg_.localMemorySize);
+  GELOGD("OpName: %s set schedule mode from kernel def: %u, block dim:%u, local memory size: %u",
+      op_desc->GetName().c_str(), static_cast<uint32_t>(cfg_.schemMode), block_dim, cfg_.localMemorySize);
 }
 
 void OpTask::SetModelArgs(const std::string &model_name, const uint32_t model_id) {
@@ -428,12 +433,13 @@ Status TbeOpTask::UpdateRunInfoByTilingResult() {
   tiling_key_ = run_info_->GetTilingKey();
   clear_atomic_ = run_info_->GetClearAtomic();
   cfg_.schemMode = static_cast<uint8_t>(run_info_->GetScheduleMode() & k2BitsMask);
+  cfg_.localMemorySize = run_info_->GetLocalMemorySize();
   const auto workspaces = run_info_->GetAllWorkspaces();
   GELOGI("Update run info of %s, block dim: %u, tiling key: %lu,"
-         "clear atomic: %d, workspace size: %zu, schedule_mode: %u.",
+         "clear atomic: %d, workspace size: %zu, schedule_mode: %u, local memory size: %u.",
          op_desc_->GetName().c_str(), block_dim_, tiling_key_,
          static_cast<int32_t>(clear_atomic_), workspaces.size(),
-         static_cast<uint32_t>(cfg_.schemMode));
+         static_cast<uint32_t>(cfg_.schemMode), cfg_.localMemorySize);
 
   return SUCCESS;
 }

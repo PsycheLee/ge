@@ -311,6 +311,7 @@ class KernelTaskInfo : public TaskInfo {
   uint32_t op_index_ = 0U;
   bool clear_atomic_ = false;
   bool is_soft_sync_op_ = false;
+  uint32_t local_memory_size_ = 0U;  // for simt op
 
   struct AICPUCustomInfo {
    private:

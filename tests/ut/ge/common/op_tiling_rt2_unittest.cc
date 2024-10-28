@@ -147,7 +147,7 @@ ge::graphStatus DummyTilingForDynamicAtomicAddrClean(TilingContext *context) {
   }
 
   auto atomic_clean_context = reinterpret_cast<AtomicCleanTilingContext *>(context);
-   // write workspace 
+   // write workspace
   size_t *workspace_size = context->GetWorkspaceSizes(6);
   *workspace_size = compile_info->core_num;
   *(workspace_size + 1) = compile_info->ub_size;
@@ -684,10 +684,12 @@ TEST_F(RegisterOpTilingRT2UT, SoftSyncOpRtParseAndTiling) {
   EXPECT_TRUE(ge::AttrUtils::SetBool(op_desc, ge::ATTR_NAME_STATIC_TO_DYNAMIC_SOFT_SYNC_OP, true));
   fe::PlatFormInfos platform_infos;
   OpRunInfoV2 run_info;
+  run_info.SetLocalMemorySize(10U);  // test: local memory size will be updated in SoftSyncOpRtParseAndTiling
   auto space_registry = SpaceRegistryFaker().Build();
   gert::OpImplSpaceRegistryArray space_registries;
   space_registries[static_cast<size_t>(ge::OppImplVersion::kOpp)] = space_registry;
   auto ret = SoftSyncOpRtParseAndTiling(op, platform_infos, run_info, space_registries);
   EXPECT_EQ(ret, ge::GRAPH_SUCCESS);
+  EXPECT_EQ(run_info.GetLocalMemorySize(), 0U);
 }
 } // namespace optiling

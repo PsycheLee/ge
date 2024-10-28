@@ -39,12 +39,12 @@ Status SuperKernel::Launch(rtStream_t stream, const uint32_t dump_flag,
   rtArgsEx_t args_ex = {};
   args_ex.args = device_args_addr_;
   args_ex.argsSize = static_cast<uint32_t>(sizeof(args));
-  rt_ret = rtKernelLaunchWithFlag(func_stub, block_dim_, &args_ex, nullptr, stream, dump_flag);
+  rt_ret = rtKernelLaunchWithFlagV2(func_stub, block_dim_, &args_ex, nullptr, stream, dump_flag, nullptr);
   GE_IF_BOOL_EXEC(
       rt_ret != RT_ERROR_NONE,
       (void)rtFree(device_args_addr_);
-      REPORT_CALL_ERROR("E19999", "Call rtKernelLaunchWithFlag failed, dump_flag:%u, ret:%d", dump_flag, rt_ret);
-      GELOGE(RT_FAILED, "[Call][rtKernelLaunchWithFlag] failied. error: %d", rt_ret);
+      REPORT_CALL_ERROR("E19999", "Call rtKernelLaunchWithFlagV2 failed, dump_flag:%u, ret:%d", dump_flag, rt_ret);
+      GELOGE(RT_FAILED, "[Call][rtKernelLaunchWithFlagV2] failied. error: %d", rt_ret);
       return RT_ERROR_TO_GE_STATUS(rt_ret);)
   return SUCCESS;
 }

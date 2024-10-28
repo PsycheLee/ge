@@ -238,7 +238,8 @@ TEST_F(TilingUT, test_build_unmanage_tensor_data_success) {
   std::vector<int64_t> tmp_buff1{1};
   int64_t logic_stream_id = 0;
 
-  auto run_context = BuildKernelRunContext(8, kOpTilingOutputSize + 1);
+  auto run_context = BuildKernelRunContext(static_cast<size_t>(gert::OpTilingExtendInputs::kOpTilingExtendInputsEnds),
+                                           kOpTilingOutputSize + 1);
   run_context.value_holder[0].Set(&test_tilling_key, nullptr);
   run_context.value_holder[1].Set(reinterpret_cast<void *>(block_dim), nullptr);
   run_context.value_holder[2].Set(&clear_atomic, nullptr);
@@ -246,6 +247,7 @@ TEST_F(TilingUT, test_build_unmanage_tensor_data_success) {
   run_context.value_holder[4].Set(&work_space[0], nullptr);
   run_context.value_holder[5].Set(reinterpret_cast<void *>(tilling_cond), nullptr);
   run_context.value_holder[7].Set(&logic_stream_id, nullptr);
+  run_context.value_holder[static_cast<uint32_t>(gert::OpTilingExtendInputs::kStreamId)].Set(&logic_stream_id, nullptr);
 
   ASSERT_EQ(BuildOpTilingUnmanagedTensorData->outputs_creator(nullptr, run_context), ge::GRAPH_SUCCESS);
   ASSERT_EQ(BuildOpTilingUnmanagedTensorData->run_func(run_context), ge::GRAPH_SUCCESS);
