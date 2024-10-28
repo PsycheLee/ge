@@ -19,6 +19,7 @@
 
 namespace att {
 static const std::string SOLVER_GEN_ERROR = "Solver Gen Error";
+static const uint32_t MAX_L0_VAR_NUM = 3u;
 class SolverGen {
 public:
   SolverGen(const std::string &tiling_case_id, const std::string &type_name)

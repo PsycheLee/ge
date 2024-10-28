@@ -66,7 +66,7 @@ std::pair<std::string, std::string> SolverPassManager::L0SolverPassGen() {
   std::string impl_codes, invoke_codes = "";
   std::pair<std::string, std::string> codes;
   std::vector<Expr> l0_args = GetL0Args(args_manager_);
-  if (l0_args.size() == 0) {
+  if ((l0_args.size() == 0) || (l0_args.size() > MAX_L0_VAR_NUM)) {
     codes = std::make_pair(impl_codes, invoke_codes);
     return codes;
   }
@@ -184,7 +184,7 @@ bool SolverPassManager::IsNeedSolver(std::vector<ArgsManager> args_managers, Sol
   if (type == SolverType::L0_TILE) {
     for (auto args_manager : args_managers) {
       std::vector<Expr> l0_args = GetL0Args(args_manager);
-      if (l0_args.size() > 0) {
+      if ((l0_args.size() > 0) && (l0_args.size() <= MAX_L0_VAR_NUM)) {
         return true;
       }
     }
