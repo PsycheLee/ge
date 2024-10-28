@@ -19,6 +19,15 @@ class Input {
       : shape(input_shape), format(input_format), dtype(input_datatype) {}
 };
 
+class Output {
+ public:
+  ge::GeShape shape;
+  ge::Format format;
+  ge::DataType dtype;
+  Output(ge::GeShape output_shape, ge::Format output_format, ge::DataType output_datatype)
+      : shape(output_shape), format(output_format), dtype(output_datatype) {}
+};
+
 class ComputeNodeFaker {
  public:
   ComputeNodeFaker() : graph_(std::make_shared<ge::ComputeGraph>("TempGraph")) {}
@@ -47,7 +56,9 @@ class ComputeNodeFaker {
 void SetSpaceRegistry(int64_t head_num_val);
 bool GetContextHolder(gert::KernelContextHolder &context_holder, std::vector<ge::GeShape> input_shapes,
                       std::vector<ge::Format> input_formats, std::vector<ge::DataType> input_datatypes,
-                      uint64_t output_num, uint8_t *tiling_data, uint8_t *workspace_size);
-bool GetContext(gert::KernelContextHolder &context_holder, std::vector<Input> inputs, uint64_t output_num,
-                uint8_t *tiling_data, uint8_t *workspace_size);
+                      std::vector<ge::GeShape> output_shapes, std::vector<ge::Format> output_formats,
+                      std::vector<ge::DataType> output_datatypes, uint8_t *tiling_data, uint8_t *workspace_size,
+                      char *compileinfo, void *platinfo);
+bool GetContext(gert::KernelContextHolder &context_holder, std::vector<Input> inputs, std::vector<Output> outputs,
+                uint8_t *tiling_data, uint8_t *workspace_size, char *compileinfo, void *platinfo);
 #endif

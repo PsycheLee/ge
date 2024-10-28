@@ -64,7 +64,9 @@ int main() {
       content += "\n";
 
       content += "void PrintTilingData(" + struct_name + "& tilingData) {\n";
+      content += "  std::cout << \"=======================================\" << std::endl;\n";
       content += print_data;
+      content += "  std::cout << \"=======================================\" << std::endl;\n";
       content += "}\n";
       content += "\n";
     }

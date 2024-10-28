@@ -82,7 +82,7 @@ void PlatformAscendC::GetCoreMemSize(const CoreMemType &memType, uint64_t &size)
     return;
   }
   if (memType == CoreMemType::UB) {
-    size = 192 * 1024;
+    size = 240 * 1024;
     return;
   }
   if (memType == CoreMemType::HBM) {

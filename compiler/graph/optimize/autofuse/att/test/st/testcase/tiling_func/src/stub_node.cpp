@@ -67,9 +67,12 @@ void SetSpaceRegistry() {
 
 bool GetContextHolder(gert::KernelContextHolder &context_holder, std::vector<ge::GeShape> input_shapes,
                       std::vector<ge::Format> input_formats, std::vector<ge::DataType> input_datatypes,
-                      uint64_t output_num, uint8_t* tiling_data, uint8_t* workspace_size) {
+                      std::vector<ge::GeShape> output_shapes, std::vector<ge::Format> output_formats,
+                      std::vector<ge::DataType> output_datatypes, uint8_t *tiling_data, uint8_t *workspace_size,
+                      char *compileinfo, void *platinfo) {
   SetSpaceRegistry();
   uint64_t input_num = input_shapes.size();
+  uint64_t output_num = output_shapes.size();
   if (input_num != input_formats.size() || input_num != input_datatypes.size()) {
     return false;
   }
@@ -79,13 +82,21 @@ bool GetContextHolder(gert::KernelContextHolder &context_holder, std::vector<ge:
     names.emplace_back("x_" + std::to_string(i));
   }
 
-  std::string op_compile_info_json = "{}";
-  fe::PlatFormInfos platform_infos;
+  std::vector<std::string> output_names;
+  for (uint16_t i = 0; i < output_num; ++i) {
+    output_names.emplace_back("xo_" + std::to_string(i));
+  }
+
   auto builder = gert::TilingContextBuilder();
-  auto foo_node = ComputeNodeFaker().NameAndType("foo", "Foo").IoNum(1, input_num).InputNames({"x"}).Build();
-  auto bar_node = ComputeNodeFaker().NameAndType("bar", "Bar").IoNum(input_num, 1).InputNames(names).Build();
+  auto foo_node =
+      ComputeNodeFaker().NameAndType("foo", "Foo").IoNum(1, input_num).InputNames({"x"}).OutputNames(names).Build();
+  auto bar_node = ComputeNodeFaker()
+                      .NameAndType("bar", "Bar")
+                      .IoNum(input_num, output_num)
+                      .InputNames(names)
+                      .OutputNames(output_names)
+                      .Build();
   ge::OpDescPtr op_desc = bar_node->GetOpDesc();
-  ge::GeTensorDesc tensor_desc(ge::GeShape({1}));
   for (uint16_t i = 0; i < input_num; ++i) {
     ge::GraphUtils::AddEdge(foo_node->GetOutDataAnchor(i), bar_node->GetInDataAnchor(i));
     op_desc->MutableInputDesc(i)->SetDataType(input_datatypes[i]);
@@ -93,21 +104,25 @@ bool GetContextHolder(gert::KernelContextHolder &context_holder, std::vector<ge:
     op_desc->MutableInputDesc(i)->SetOriginShape(input_shapes[i]);
     op_desc->MutableInputDesc(i)->SetFormat(input_formats[i]);
   }
-  for (uint16_t i = 1; i <= output_num; ++i) {
-    op_desc->AddOutputDesc("z_" + std::to_string(i), tensor_desc);
+
+  for (uint16_t i = 0; i < output_num; ++i) {
+    op_desc->MutableOutputDesc(i)->SetDataType(output_datatypes[i]);
+    op_desc->MutableOutputDesc(i)->SetShape(output_shapes[i]);
+    op_desc->MutableOutputDesc(i)->SetOriginShape(output_shapes[i]);
+    op_desc->MutableOutputDesc(i)->SetFormat(output_formats[i]);
   }
   auto op = ge::OpDescUtils::CreateOperatorFromNode(bar_node->shared_from_this());
 
-  context_holder = builder.CompileInfo(const_cast<char *>(op_compile_info_json.c_str()))
-                       .PlatformInfo(reinterpret_cast<void *>(&platform_infos))
+  context_holder = builder.CompileInfo(compileinfo)
+                       .PlatformInfo(platinfo)
                        .Workspace(reinterpret_cast<gert::ContinuousVector *>(workspace_size))
                        .TilingData(tiling_data)
                        .Build(op);
   return true;
 }
 
-bool GetContext(gert::KernelContextHolder &context_holder, std::vector<Input> inputs, uint64_t output_num,
-                uint8_t* tiling_data, uint8_t* workspace_size) {
+bool GetContext(gert::KernelContextHolder &context_holder, std::vector<Input> inputs, std::vector<Output> outputs,
+                uint8_t *tiling_data, uint8_t *workspace_size, char *compileinfo, void *platinfo) {
   std::vector<ge::GeShape> input_shapes;
   std::vector<ge::Format> input_formats;
   std::vector<ge::DataType> input_datatypes;
@@ -116,6 +131,14 @@ bool GetContext(gert::KernelContextHolder &context_holder, std::vector<Input> in
     input_formats.emplace_back(input.format);
     input_datatypes.emplace_back(input.dtype);
   }
-  return GetContextHolder(context_holder, input_shapes, input_formats, input_datatypes, output_num, tiling_data,
-                          workspace_size);
+  std::vector<ge::GeShape> output_shapes;
+  std::vector<ge::Format> output_formats;
+  std::vector<ge::DataType> output_datatypes;
+  for (const auto &output : outputs) {
+    output_shapes.emplace_back(output.shape);
+    output_formats.emplace_back(output.format);
+    output_datatypes.emplace_back(output.dtype);
+  }
+  return GetContextHolder(context_holder, input_shapes, input_formats, input_datatypes, output_shapes, output_formats,
+                          output_datatypes, tiling_data, workspace_size, compileinfo, platinfo);
 }

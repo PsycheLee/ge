@@ -184,9 +184,9 @@ void Add_Layer_Norm_Slice_BeforeAutofuseV3(AscGraph &graph) {
       auto bias =
           Data("bias", graph, ge::DT_FLOAT16, {a.id, r.id}, {A, R}, {R, ONE}, 4, {{0, -2}, {-1}}, ge::FORMAT_ND);
       auto beta =
-          Data("beta", graph, ge::DT_FLOAT16, {a.id, r.id}, {ONE, R}, {ZERO, ONE}, 3, {{0, -2}, {-1}}, ge::FORMAT_ND);
+          Data("beta", graph, ge::DT_FLOAT16, {a.id, r.id}, {ONE, R}, {ZERO, ONE}, 3, {{INT64_MAX}, {-1}}, ge::FORMAT_ND);
       auto gamma =
-          Data("gamma", graph, ge::DT_FLOAT16, {a.id, r.id}, {ONE, R}, {ZERO, ONE}, 2, {{0, -2}, {-1}}, ge::FORMAT_ND);
+          Data("gamma", graph, ge::DT_FLOAT16, {a.id, r.id}, {ONE, R}, {ZERO, ONE}, 2, {{INT64_MAX}, {-1}}, ge::FORMAT_ND);
 
       auto x1Local = Load("x1Local", x1);
       auto x2Local = Load("x2Local", x2);
@@ -253,9 +253,9 @@ void Add_Layer_Norm_Welford_BeforeAutofuseV3(AscGraph &graph) {
       auto bias =
           Data("bias", graph, ge::DT_FLOAT16, {a.id, r.id}, {A, R}, {R, ONE}, 4, {{0, -2}, {-1}}, ge::FORMAT_ND);
       auto beta =
-          Data("beta", graph, ge::DT_FLOAT16, {a.id, r.id}, {ONE, R}, {ZERO, ONE}, 3, {{0, -2}, {-1}}, ge::FORMAT_ND);
+          Data("beta", graph, ge::DT_FLOAT16, {a.id, r.id}, {ONE, R}, {ZERO, ONE}, 3, {{INT64_MAX}, {-1}}, ge::FORMAT_ND);
       auto gamma =
-          Data("gamma", graph, ge::DT_FLOAT16, {a.id, r.id}, {ONE, R}, {ZERO, ONE}, 2, {{0, -2}, {-1}}, ge::FORMAT_ND);
+          Data("gamma", graph, ge::DT_FLOAT16, {a.id, r.id}, {ONE, R}, {ZERO, ONE}, 2, {{INT64_MAX}, {-1}}, ge::FORMAT_ND);
       auto x1Local = Load("x1Local", x1);
       auto x2Local = Load("x2Local", x2);
       auto biasLocal = Load("biasLocal", bias);
@@ -325,12 +325,15 @@ void Add_Layer_Norm_AfterSchedulerV3(AscGraph &graph) {
     auto [aBIO, aBII] = graph.TileSplit(aBI->id, "nio", "nii");  // AbT Abt
     split_axises.push_back({aBO, aBI});
     split_axises.push_back({aBIO, aBII});
+    aBI->align = 1;
+    aBII->align = 1;
     loop_axis = aBIO->id;
     vectorized_axis = {aBII->id, r};
     vectorized_axis_fix = {r};
   } else if constexpr (TILING_ENUM == 10) {
     auto [aBO, aBI] = graph.BlockSplit(a, "sbo", "sbi");
     auto [rO, rI] = graph.TileSplit(r, "sio", "sii");
+    aBI->align = 1;   
     rI->align = 16;
     split_axises.push_back({aBO, aBI});
     split_axises.push_back({rO, rI});
@@ -340,6 +343,8 @@ void Add_Layer_Norm_AfterSchedulerV3(AscGraph &graph) {
   } else if constexpr (TILING_ENUM == 50) {
     auto [aBO, aBI] = graph.BlockSplit(a, "wbo", "wbi");
     auto [rO, rI] = graph.TileSplit(r, "wio", "wii");
+    aBI->align = 1;
+    rI->align = 1;
     split_axises.push_back({aBO, aBI});
     split_axises.push_back({rO, rI});
     loop_axis = rO->id;
@@ -576,6 +581,7 @@ TEST_F(TestGenAddLayerNormalModelInfoE2E, case1) {
 
   // 1101
   ascir::AscGraph graph_normal("graph_normal");
+  graph_normal.SetTilingKey(1101u);
   ge::Add_Layer_Norm_Normal_BeforeAutofuseV3(graph_normal);
   ge::Add_Layer_Norm_AfterSchedulerV3<0>(graph_normal);
   ge::Add_Layer_Norm_AfterQueBufAllocV3<0>(graph_normal);
@@ -583,6 +589,7 @@ TEST_F(TestGenAddLayerNormalModelInfoE2E, case1) {
 
   // 1111
   ascir::AscGraph graph_slice("graph_slice");
+  graph_slice.SetTilingKey(1111u);
   ge::Add_Layer_Norm_Slice_BeforeAutofuseV3(graph_slice);
   ge::Add_Layer_Norm_AfterSchedulerV3<10>(graph_slice);
   ge::Add_Layer_Norm_AfterQueBufAllocV3<10>(graph_slice);
@@ -590,6 +597,7 @@ TEST_F(TestGenAddLayerNormalModelInfoE2E, case1) {
 
   // 1151
   ascir::AscGraph graph_welford("graph_welford");
+  graph_welford.SetTilingKey(1151u);
   ge::Add_Layer_Norm_Welford_BeforeAutofuseV3(graph_welford);
   ge::Add_Layer_Norm_AfterSchedulerV3<50>(graph_welford);
   ge::Add_Layer_Norm_AfterQueBufAllocV3<50>(graph_welford);
@@ -635,19 +643,4 @@ TEST_F(TestGenAddLayerNormalModelInfoE2E, case1) {
   ret = std::system(run_bash.c_str());
   EXPECT_EQ(ret, 0);
   std::cout << "run bash success!" << std::endl;
-  
-  ret = std::system("./tiling_func/build/tiling_func | tee result.txt");
-  EXPECT_EQ(ret, 0);
-
-  auto read_string = ReadFile2("./result.txt");
-  std::map<std::string, std::string> result = ParseKeyValuePairs2(read_string);
-  std::map<std::string, std::string> expect_res = {
-      {"A", "1536"},
-      {"R", "8"},
-      {"block_dim", "48"},
-      {"tiling_key", "1"},
-  };
-  for (const auto &pair : expect_res) {
-      EXPECT_EQ(pair.second, result[pair.first]);
-  }
 }

@@ -28,6 +28,7 @@ message(STATUS "Using environment variable ASCEND_INSTALL_PATH: ${ASCEND_INSTALL
 message(STATUS "Using environment variable METADEF_DIR: ${METADEF_DIR}")
 message(STATUS "Using environment variable BUILT_METADEF_DIR: ${BUILT_METADEF_DIR}")
 message(STATUS "Using environment variable ASCEND_3RD_LIB_PATH: ${ASCEND_3RD_LIB_PATH}")
+message(STATUS "Using environment variable LD_LIBRARY_PATH: $ENV{LD_LIBRARY_PATH}")
 
 set(CMAKE_VERBOSE_MAKEFILE ON)
 
@@ -64,13 +65,13 @@ target_compile_options(tiling_func PRIVATE ${COMMON_COMPILE_OPTIONS})
 target_link_options(tiling_func PRIVATE ${COMMON_LINK_OPTIONS})
 target_include_directories(tiling_func PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/include
-        ${ASCEND_INSTALL_PATH}/include
         ${METADEF_DIR}
         ${METADEF_DIR}/inc
         ${METADEF_DIR}/inc/external
         ${METADEF_DIR}/inc/graph
         ${METADEF_DIR}/inc/graph/utils
         ${METADEF_DIR}/graph
+        ${ASCEND_INSTALL_PATH}/include
         )
 
 target_link_libraries(tiling_func PRIVATE

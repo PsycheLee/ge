@@ -39,3 +39,14 @@ echo "make -j${THREAD_NUM}"
 make -j${THREAD_NUM}
 echo "chmod -R 777 ./"
 chmod 777 *
+
+so_directories=$(find ../../ -type f -name '*.so' -exec dirname {} \; | sort | uniq)
+for dir in $so_directories; do
+  export LD_LIBRARY_PATH=$dir:$LD_LIBRARY_PATH
+  echo "Scans dir=$dir"
+done
+./tiling_func
+if [ 0 -ne $? ]; then
+  exit -1
+fi
+exit 0
