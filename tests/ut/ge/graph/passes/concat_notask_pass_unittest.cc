@@ -1343,3 +1343,38 @@ TEST_F(UtestConcatNotaskPass, CheckRealConcatDimTest) {
   ge::GeTensorDesc input_tensor4(GeShape({2,1,16,16}), ge::FORMAT_FRACTAL_Z, DT_FLOAT16);
   EXPECT_EQ(pass.CheckRealConcatDim(aligned_shape, src_shape, axis_index_mapping, concat_dim,input_tensor4), false);
 }
+
+TEST_F(UtestConcatNotaskPass, scalar_input_check) {
+    auto data1 = OP_CFG(DATA)
+      .TensorDesc(FORMAT_ND, DT_FLOAT16, {6});
+  auto data2 = OP_CFG(DATA)
+      .TensorDesc(FORMAT_ND, DT_FLOAT16, {});
+  auto relu1 = OP_CFG(RELU)
+      .TensorDesc(FORMAT_ND, DT_FLOAT16, {6});
+  auto relu2 = OP_CFG(RELU)
+      .TensorDesc(FORMAT_ND, DT_FLOAT16, {});
+  auto concat = OP_CFG("ConcatD")
+      .TensorDesc(FORMAT_ND, DT_FLOAT16, {});
+  auto netoutput = OP_CFG(NETOUTPUT)
+      .TensorDesc(FORMAT_ND, DT_FLOAT16, {});
+
+  DEF_GRAPH(g1) {
+    CHAIN(NODE("data_1", data1)->NODE("relu1", relu1)->EDGE(0, 0)->NODE("concat", concat)
+              ->NODE(NODE_NAME_NET_OUTPUT, netoutput));
+    CHAIN(NODE("data_2", data2)->NODE("relu2", relu2)->EDGE(0, 1)->NODE("concat", concat));
+  };
+
+  auto graph = ToGeGraph(g1);
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+  auto concat_node = compute_graph->FindNode("concat");
+  auto op_desc = concat_node->GetOpDesc();
+  std::vector<int64_t> dims;
+  op_desc->MutableInputDesc(0)->SetOriginShape(GeShape(dims));
+  dims.push_back(100);
+  op_desc->MutableInputDesc(1)->SetOriginShape(GeShape(dims));
+  (void)ge::AttrUtils::SetInt(op_desc, "concat_dim", 0);
+  ConcatNotaskPass pass;
+  EXPECT_EQ(pass.IsScalarInput(concat_node, 0), true);
+  EXPECT_EQ(pass.IsScalarInput(concat_node, 1), false);
+  EXPECT_EQ(pass.InputCheck(concat_node), false);
+}

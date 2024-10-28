@@ -579,6 +579,7 @@ TEST_F(MasterModelDeployerTest, TestDynamicSchedDeployModel_Success) {
   auto stub_func = [&deploy_context](deployer::DeployerRequest &request, deployer::DeployerResponse &response) -> Status{
     return DeployerServiceImpl::GetInstance().Process(deploy_context, request, response);
   };
+  
   auto &remote_device =
       reinterpret_cast<MockRemoteDeployer &>(*DeployerProxy::GetInstance().deployers_[1]);
   EXPECT_CALL(remote_device, Process)

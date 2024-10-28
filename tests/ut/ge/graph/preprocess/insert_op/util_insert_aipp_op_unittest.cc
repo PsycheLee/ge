@@ -186,6 +186,7 @@ TEST_F(UtestUtilInsertAippOp, test_Insert_Aipp_Ops) {
                             .AddOutputDesc({1}, FORMAT_NCHW, DT_FLOAT)
                             .AddOutputDesc({1}, FORMAT_NCHW, DT_FLOAT)
                             .Build(graph);
+    ge::AttrUtils::SetInt(data1->GetOpDesc(), ATTR_NAME_INDEX, 0);
     domi::AippOpParams params;
     std::string aipp_cfg_path = "/root/";
     auto ret = instance.InsertAippOps(graph, aipp_cfg_path);
@@ -238,6 +239,7 @@ TEST_F(UtestUtilInsertAippOp, test_Get_Aipp_Params) {
                             .AddOutputDesc({1}, FORMAT_NCHW, DT_FLOAT)
                             .AddOutputDesc({1}, FORMAT_NCHW, DT_FLOAT)
                             .Build(graph);
+    ge::AttrUtils::SetInt(data1->GetOpDesc(), ATTR_NAME_INDEX, 0);
     const std::unique_ptr<domi::AippOpParams> aippParams;
     std::string aipp_cfg_path = "/root/";
     auto ret = instance.InsertAippOps(graph, aipp_cfg_path);
@@ -253,6 +255,7 @@ TEST_F(UtestUtilInsertAippOp, test_Find_Max_Size_Node) {
                             .AddOutputDesc({1}, FORMAT_NCHW, DT_FLOAT)
                             .AddOutputDesc({1}, FORMAT_NCHW, DT_FLOAT)
                             .Build(graph);
+    ge::AttrUtils::SetInt(data1->GetOpDesc(), ATTR_NAME_INDEX, 0);
     std::map<uint32_t, GeTensorDescPtr> aipp_inputs;
     std::map<uint32_t, int64_t> max_sizes;
     std::string aipp_cfg_path = "/root/";
@@ -269,6 +272,7 @@ TEST_F(UtestUtilInsertAippOp, test_Update_Case_Node) {
                             .AddOutputDesc({1}, FORMAT_NCHW, DT_FLOAT)
                             .AddOutputDesc({1}, FORMAT_NCHW, DT_FLOAT)
                             .Build(graph);
+    ge::AttrUtils::SetInt(data1->GetOpDesc(), ATTR_NAME_INDEX, 0);
     std::string aipp_cfg_path = "/root/";
     auto ret = instance.InsertAippOps(graph, aipp_cfg_path);
     ASSERT_EQ(ret, SUCCESS);
@@ -284,6 +288,7 @@ TEST_F(UtestUtilInsertAippOp, test_Update_Prev_Node_By_Aipp) {
                       .AddOutputDesc({1}, FORMAT_NCHW, DT_FLOAT)
                       .AddOutputDesc({1}, FORMAT_NCHW, DT_FLOAT)
                       .Build(graph);
+    ge::AttrUtils::SetInt(data1->GetOpDesc(), ATTR_NAME_INDEX, 0);
     std::string aipp_cfg_path = "/root/";
     auto ret = instance.InsertAippOps(graph, aipp_cfg_path);
     ASSERT_EQ(ret, SUCCESS);
@@ -303,6 +308,7 @@ TEST_F(UtestUtilInsertAippOp, test_Update_Data_By_SwitchN) {
                        .AddOutputDesc({1}, FORMAT_NCHW, DT_FLOAT)
                        .AddOutputDesc({1}, FORMAT_NCHW, DT_FLOAT)
                        .Build(graph);
+    ge::AttrUtils::SetInt(data1->GetOpDesc(), ATTR_NAME_INDEX, 0);
     auto output_desc = data1->GetOpDesc()->MutableOutputDesc(0);
     auto output_desc1 = data1->GetOpDesc()->MutableOutputDesc(0);
     ge::TensorUtils::SetSize(*output_desc, 100);
@@ -353,6 +359,7 @@ TEST_F(UtestUtilInsertAippOp, test_Get_All_Aipps) {
                             .AddOutputDesc({1}, FORMAT_NCHW, DT_FLOAT)
                             .AddOutputDesc({1}, FORMAT_NCHW, DT_FLOAT)
                             .Build(graph);
+    ge::AttrUtils::SetInt(data1->GetOpDesc(), ATTR_NAME_INDEX, 0);
     const NodePtr switchN = NodeBuilder("switchN1", SWITCHN)
                             .AddOutputDesc({1}, FORMAT_NCHW, DT_FLOAT)
                             .AddOutputDesc({1}, FORMAT_NCHW, DT_FLOAT)
@@ -388,6 +395,7 @@ TEST_F(UtestUtilInsertAippOp, test_Update_Data_Node_ByAipp) {
                             .AddOutputDesc({1}, FORMAT_NCHW, DT_FLOAT)
                             .AddOutputDesc({1}, FORMAT_NCHW, DT_FLOAT)
                             .Build(graph);
+    ge::AttrUtils::SetInt(data1->GetOpDesc(), ATTR_NAME_INDEX, 0);
     const NodePtr switchN = NodeBuilder("switchN1", SWITCHN)
                             .AddOutputDesc({1}, FORMAT_NCHW, DT_FLOAT)
                             .AddOutputDesc({1}, FORMAT_NCHW, DT_FLOAT)
@@ -415,6 +423,7 @@ TEST_F(UtestUtilInsertAippOp, test_Record_AIPP_Info_To_Data) {
                             .AddOutputDesc({1}, FORMAT_NCHW, DT_FLOAT)
                             .AddOutputDesc({1}, FORMAT_NCHW, DT_FLOAT)
                             .Build(graph);
+    ge::AttrUtils::SetInt(data0->GetOpDesc(), ATTR_NAME_INDEX, 0);
     const NodePtr switchN = NodeBuilder("switchN1", SWITCHN)
                             .AddOutputDesc({1}, FORMAT_NCHW, DT_FLOAT)
                             .AddOutputDesc({1}, FORMAT_NCHW, DT_FLOAT)
@@ -461,6 +470,7 @@ TEST_F(UtestUtilInsertAippOp, test_Get_Input_Out_put_Info) {
                             .AddOutputDesc({1}, FORMAT_NCHW, DT_FLOAT)
                             .AddOutputDesc({1}, FORMAT_NCHW, DT_FLOAT)
                             .Build(graph);
+    ge::AttrUtils::SetInt(data0->GetOpDesc(), ATTR_NAME_INDEX, 0);
     NodePtr aipp1 = NodeBuilder("aipp1", AIPP)
                             .AddOutputDesc({1}, FORMAT_NCHW, DT_FLOAT)
                             .AddOutputDesc({1}, FORMAT_NCHW, DT_FLOAT)
@@ -484,6 +494,7 @@ TEST_F(UtestUtilInsertAippOp, test_Set_Model_Input_Dims) {
                             .AddOutputDesc({1}, FORMAT_NCHW, DT_FLOAT)
                             .AddOutputDesc({1}, FORMAT_NCHW, DT_FLOAT)
                             .Build(graph);
+    ge::AttrUtils::SetInt(data0->GetOpDesc(), ATTR_NAME_INDEX, 0);
     NodePtr aipp1 = NodeBuilder("aipp1", AIPP)
                             .AddOutputDesc({1}, FORMAT_NCHW, DT_FLOAT)
                             .AddOutputDesc({1}, FORMAT_NCHW, DT_FLOAT)
@@ -511,6 +522,7 @@ TEST_F(UtestUtilInsertAippOp, test_Set_Only_Model_Input_Dims) {
         .AddOutputDesc({1}, FORMAT_NCHW, DT_FLOAT)
         .AddOutputDesc({1}, FORMAT_NCHW, DT_FLOAT)
         .Build(graph);
+    ge::AttrUtils::SetInt(data0->GetOpDesc(), ATTR_NAME_INDEX, 0);
     NodePtr aipp1 = NodeBuilder("aipp1", AIPP)
         .AddOutputDesc({1}, FORMAT_NCHW, DT_FLOAT)
         .AddOutputDesc({1}, FORMAT_NCHW, DT_FLOAT)
@@ -537,6 +549,7 @@ TEST_F(UtestUtilInsertAippOp, test_Get_Data_Related_Node) {
                             .AddOutputDesc({1}, FORMAT_NCHW, DT_FLOAT)
                             .AddOutputDesc({1}, FORMAT_NCHW, DT_FLOAT)
                             .Build(graph);
+    ge::AttrUtils::SetInt(data0->GetOpDesc(), ATTR_NAME_INDEX, 0);
     NodePtr aipp1 = NodeBuilder("aipp1", AIPP)
                             .AddOutputDesc({1}, FORMAT_NCHW, DT_FLOAT)
                             .AddOutputDesc({1}, FORMAT_NCHW, DT_FLOAT)

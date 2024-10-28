@@ -29,7 +29,7 @@
 #include "common/topo_checker.h"
 #include "register/op_impl_registry.h"
 #include "faker/space_registry_faker.h"
-#include "ops/transformation_ops.h"
+#include "transformation_ops.h"
 #include "register/node_converter_registry.h"
 #include "graph_builder/bg_infer_shape.h"
 #include "ge_local_context.h"

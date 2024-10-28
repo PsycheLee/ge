@@ -470,15 +470,15 @@ NodePtr AippOp::FindDataByIndex(const ComputeGraphPtr &graph, int32_t rank) cons
     if (node->GetType() != DATA) {
       continue;
     }
-    GELOGD("node:[%s] data_index:[%ld].", node->GetName().c_str(), data_index);
     // For functional multi batch, Skip Data for index.
     if (node->GetOpDesc()->HasAttr(ATTR_INSERT_BY_MBATCH)) {
       continue;
     }
 
-    // There is no `index` attribute on the `Data` node when compile in inference scene
-    // so we can only use the order of all `Data` nodes to infer the data index
-    if (data_index++ != rank) {
+    GE_ASSERT_TRUE(AttrUtils::GetInt(node->GetOpDesc(), ATTR_NAME_INDEX, data_index),
+                   "find data %s has no index attr", node->GetName().c_str());
+    GELOGD("find data node:[%s] data_index:[%ld], rank is %u.", node->GetName().c_str(), data_index, rank);
+    if (data_index != rank) {
       continue;
     }
     auto is_has_subgraph = InDataAnchorHasSubGraphs(node);

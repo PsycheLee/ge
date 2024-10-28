@@ -181,6 +181,7 @@ ge::Status DataCacheEngine::Register(const llm::CacheDesc &cache_desc, const std
   if (cache_desc.placement == static_cast<uint32_t>(CachePlacement::DEVICE)) {
     auto addrs = cache.per_device_tensor_addrs[0LU];
     for (const auto &addr : addrs) {
+      GE_CHK_BOOL_RET_STATUS(addr != 0U, ge::LLM_PARAM_INVALID, "The addr of cache can not be zero.");
       void *mem_ptr = ge::ValueToPtr(addr);
       GE_CHK_STATUS_RET(
           comm_entity_manager_->RegisterCommMemAddr(mem_ptr, tensor_size, HcclMemType::HCCL_MEM_TYPE_DEVICE));

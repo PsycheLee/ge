@@ -19,7 +19,7 @@
 #include "graph/utils/graph_utils_ex.h"
 #include "graph/utils/op_desc_utils.h"
 #include "graph/utils/tensor_utils.h"
-#include "ops/array_ops.h"
+#include "array_ops.h"
 #include "runtime/mem.h"
 #include "faker/fake_value.h"
 

@@ -95,7 +95,7 @@ if (BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC)
     # 蓝区编译
     set(HI_PYTHON python3)
     set(TARGET_SYSTEM_NAME "Linux")
-    set(OP_PROTO_DIR ${AIR_CODE_DIR}/third_party/inc/ops)
+    set(OP_PROTO_DIR ${ASCEND_INSTALL_PATH}/opp/built-in/op_proto/inc)
 
     set(METADEF_DIR ${AIR_CODE_DIR}/base/metadef)
     set(PARSER_DIR ${AIR_CODE_DIR}/parser)

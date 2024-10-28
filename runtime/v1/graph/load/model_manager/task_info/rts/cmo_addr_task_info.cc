@@ -85,7 +85,11 @@ Status CmoAddrTaskInfo::Init(const domi::TaskDef &task_def, DavinciModel *const 
 
   GE_ASSERT_TRUE(iow_addrs.input_logic_addrs.size() == 1UL, "Input_addr size [%zu] is invalid, op: %s",
                  iow_addrs.input_logic_addrs.size(), op_desc_->GetNamePtr());
-  io_addrs_.emplace_back(iow_addrs.input_logic_addrs[0U].logic_addr);
+
+  int64_t offset{0U};
+  (void)AttrUtils::GetInt(op_desc_, "offset", offset);
+  GELOGD("[%s] got offset:[%d][%lu]", op_desc_->GetNamePtr(), offset, iow_addrs.input_logic_addrs[0U].logic_addr);
+  io_addrs_.emplace_back(iow_addrs.input_logic_addrs[0U].logic_addr + offset);
   io_addr_mem_types_.emplace_back(iow_addrs.input_logic_addrs[0U].memory_type);
 
   GELOGI("CmoAddrTaskInfo, op %s, args:[%p], inner_len:[%u] max prefetch len:[%u].", op_desc_->GetNamePtr(), args_,

@@ -58,6 +58,7 @@
 #include "common/share_graph.h"
 #include "tests/st/stubs/utils/synchronizer.h"
 #include "graph/passes/memory_conflict/hccl_memcpy_pass.h"
+#include "array.h"
 
 using namespace std;
 using namespace ge;

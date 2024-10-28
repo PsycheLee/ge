@@ -117,8 +117,7 @@ target_include_directories(ffts_ut PRIVATE
         ${AIR_CODE_DIR}/compiler/graphcompiler/engines/nneng/inc
         ${AIR_CODE_DIR}/compiler/graphcompiler/engines/nneng/utils
         ${AIR_CODE_DIR}/tests/engines/fftseng/graph_constructor
-        ${AIR_CODE_DIR}/third_party/include
-        ${AIR_CODE_DIR}/third_party/inc
+        ${OP_PROTO_DIR}
         ${GTEST_INCLUDE}
         ${CMAKE_BINARY_DIR}/proto/ffts_ut
         ${ASCEND_INSTALL_PATH}/include/experiment/qos_manager)
