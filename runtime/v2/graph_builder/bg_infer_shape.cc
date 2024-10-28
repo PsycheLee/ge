@@ -77,6 +77,34 @@ std::vector<ValueHolderPtr> BuildCompatibleInferShapeGraph(const ge::NodePtr &no
   return ValueHolder::CreateDataOutput("CompatibleInferShape", inputs, node->GetAllOutDataAnchorsSize());
 }
 
+std::vector<ValueHolderPtr> BuildCompatibleInferShapeGraph(const ge::NodePtr &node,
+                                                           const std::vector<ValueHolderPtr> &input_shapes,
+                                                           LoweringGlobalData &global_data) {
+  std::string type;
+  GE_ASSERT_SUCCESS(ge::GetOriginalType(node, type), "Failed to get original type from %s(%s).",
+                    node->GetName().c_str(), node->GetType().c_str());
+
+  // 调用处已经校验node\op_desc不为空
+  auto builder = [&type]() -> std::vector<bg::ValueHolderPtr> {
+    return bg::FrameSelector::OnInitRoot([&]() -> std::vector<bg::ValueHolderPtr> {
+      auto node_type = ValueHolder::CreateConst(type.c_str(), type.size() + 1, true);
+      return {ValueHolder::CreateSingleDataOutput("FindCompatibleInferShapeFunc", {node_type})};
+    });
+  };
+  auto infer_func = global_data.GetOrCreateUniqueValueHolder(
+      type + "_FindCompatibleInferShapeFunc_", builder)[0];
+
+  auto op_buffer_vec = CompatibleUtils::BuildOpDescBufferConst(node);
+  auto op = ValueHolder::CreateSingleDataOutput("CreateOpFromBuffer", op_buffer_vec);
+
+  std::vector<ValueHolderPtr> inputs;
+  inputs.emplace_back(op);
+  inputs.emplace_back(infer_func);
+  inputs.insert(inputs.cend(), input_shapes.cbegin(), input_shapes.cend());
+
+  return ValueHolder::CreateDataOutput("CompatibleInferShape", inputs, node->GetAllOutDataAnchorsSize());
+}
+
 /*
  *        InferShape
  *        /        \
@@ -155,7 +183,7 @@ std::vector<ValueHolderPtr> InferStorageShape(const ge::NodePtr &node, const std
   if (NeedInferShapeCompatible(type, global_data.GetSpaceRegistry(node->GetOpDesc()->GetOppImplVersion()))) {
     GELOGW("Node %s type %s not support v2 infershape. Turns to v1 infershape.", node->GetName().c_str(),
            type.c_str());
-    return BuildCompatibleInferShapeGraph(node, input_shapes);
+    return BuildCompatibleInferShapeGraph(node, input_shapes, global_data);
   }
   return BuildInferShapeGraph(node, input_shapes, global_data);
 }

@@ -199,10 +199,10 @@ auto root_model = GeModelBuilder(graph).BuildGeRootModel();
   auto out_shapes = InferStorageShape(test_node, {data1_ret.out_shapes[0], data2_ret.out_shapes[0]}, global_data);
   ASSERT_EQ(out_shapes.size(), 1);
   EXPECT_EQ(out_shapes[0]->GetFastNode()->GetType(), "CompatibleInferShape");
-  auto exe_graph = out_shapes[0]->GetFastNode()->GetExtendInfo()->GetOwnerGraphBarePtr();
 
   // CHECK exec graph connection
-  auto find_node = ge::ExecuteGraphUtils::FindFirstNodeMatchType(exe_graph, "FindCompatibleInferShapeFunc");
+  auto find_node = ge::ExecuteGraphUtils::FindFirstNodeMatchType(init_frame_->GetExecuteGraph().get(),
+                                                                 "FindCompatibleInferShapeFunc");
   auto node_type_const = find_node->GetInDataNodes().at(0);
   ASSERT_NE(node_type_const, nullptr);
   // check node_type const content
@@ -214,7 +214,7 @@ auto root_model = GeModelBuilder(graph).BuildGeRootModel();
 
   // check op buffer content
   auto compatible_infer_shape = out_shapes[0]->GetFastNode();
-  EXPECT_TRUE(ExeGraphComparer::ExpectConnectTo(find_node, "CompatibleInferShape", 0, 1));
+  ConnectFromInitToMain(find_node, 0, compatible_infer_shape, 1);
   auto create_op_from_buffer = compatible_infer_shape->GetInDataNodes().at(0);
   EXPECT_EQ(create_op_from_buffer->GetType(), "CreateOpFromBuffer");
 
@@ -308,8 +308,8 @@ auto root_model = GeModelBuilder(graph).BuildGeRootModel();
   auto out_shapes = InferStorageShape(add_node, {data1_ret.out_shapes[0], data2_ret.out_shapes[0]}, global_data);
   ASSERT_EQ(out_shapes.size(), 1);
 
-  auto exe_graph = out_shapes[0]->GetFastNode()->GetExtendInfo()->GetOwnerGraphBarePtr();
-  auto find_node = ge::ExecuteGraphUtils::FindFirstNodeMatchType(exe_graph, "FindCompatibleInferShapeFunc");
+  auto find_node = ge::ExecuteGraphUtils::FindFirstNodeMatchType(init_frame_->GetExecuteGraph().get(),
+                                                                 "FindCompatibleInferShapeFunc");
   ASSERT_EQ(find_node->GetInDataNodes().size(), 1);
   auto node_type = *find_node->GetInDataNodes().begin();
   ASSERT_NE(node_type, nullptr);
