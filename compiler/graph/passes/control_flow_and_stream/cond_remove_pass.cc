@@ -379,5 +379,5 @@ Status CondRemovePass::GetCondInfo(const NodePtr &node, ComputeGraphPtr &graph, 
   return SUCCESS;
 }
 
-REG_PASS_OPTION("CondRemovePass").LEVELS(OoLevel::kO1);
+REG_PASS_OPTION("CondRemovePass").LEVELS(OoLevel::kO1).SWITCH_OPT(ge::OO_DEAD_CODE_ELIMINATION);
 }

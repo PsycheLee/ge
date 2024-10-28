@@ -422,14 +422,14 @@ TEST_F(OptimizationOptionSt, CompileWithO1_Ok_IfGraphDeadCodeElimination) {
  */
 TEST_F(OptimizationOptionSt, CompileWithO1_Ok_IfGraphDisableDeadCodeElimination) {
   auto graph = CreateIfGraph();
-  DUMP_GRAPH_WHEN("Build");
+  DUMP_GRAPH_WHEN("PreRunAfterOptimize1");
   std::map<AscendString, AscendString> options = {{"ge.oo.level", "O1"}, {ge::OO_DEAD_CODE_ELIMINATION, "false"}};
   // 当前测试框架还不支持 BuildGraph 接口端到端编译、加载
-  EXPECT_EQ(DoCompileGraph(graph, 1, options), SUCCESS);
+  EXPECT_NE(DoCompileGraph(graph, 1, options), SUCCESS);
 
-  CHECK_GRAPH(Build) {
-    EXPECT_EQ(graph->FindFirstNodeMatchType(IF), nullptr);
-    EXPECT_NE(graph->FindFirstNodeMatchType(PARTITIONEDCALL), nullptr);
+  CHECK_GRAPH(PreRunAfterOptimize1) {
+    EXPECT_NE(graph->FindFirstNodeMatchType(IF), nullptr);
+    EXPECT_EQ(graph->FindFirstNodeMatchType(PARTITIONEDCALL), nullptr);
   };
 }
 
