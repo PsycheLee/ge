@@ -819,7 +819,7 @@ Status OpKernelInfoConstructor::InitDtypeAndAllFormat(const map<string, string> 
   return SUCCESS;
 }
 
-Status OpKernelInfoConstructor::InitFallback(const OpContent &op_content, const OpKernelInfoPtr &op_kernel_info) {
+Status OpKernelInfoConstructor::InitFallback(const OpContent &op_content, const OpKernelInfoPtr &op_kernel_info) const {
   if (ParseFallbackFlags(op_content, STR_UNKNOWN_SHAPE_ENABLE,
       op_kernel_info->fallback_flags_.unknown_shape_fallbacks) != SUCCESS) {
     return FAILED;
