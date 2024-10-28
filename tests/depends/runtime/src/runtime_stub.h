@@ -213,6 +213,10 @@ class RuntimeStub {
     return RT_ERROR_NONE;
   }
 
+  virtual rtError_t rtModelExecuteSync(rtModel_t model, rtStream_t stream, uint32_t flag, int32_t timeout){
+    return RT_ERROR_NONE;
+  }
+
   virtual rtError_t rtEventRecord(rtEvent_t event, rtStream_t stream) {
     return RT_ERROR_NONE;
   }

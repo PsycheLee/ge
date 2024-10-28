@@ -58,6 +58,7 @@ private:
     ge::OutDataAnchorPtr &src_anchor, int32_t current_deep) const;
   bool IsSameInputMemType(const ge::OpDescPtr &pre_op_desc, const size_t outupt_idx,
     std::set<int64_t> &mem_types) const;
+  bool IsScalarInput(const ge::NodePtr &node, const size_t input_index) const;
 
   // 输出校验
   bool OutputCheck(const ge::NodePtr &concat_node) const;

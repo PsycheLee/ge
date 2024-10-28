@@ -274,6 +274,8 @@ class CacheManager(object):
                        "addrs length should be equal to num_tensors.")
         raise_if_true((cache_desc.placement == Placement.DEVICE) and self._is_call_linked,
                       "you can not register device cache after link.")
+        for addr in addrs:
+            raise_if_false(addr != 0, "addr can not be zero.")
         wrapped_cache_keys = [pack_cache_key(cache_key) for cache_key in cache_keys]
         ret, cache_id_and_addr = self._llm_datadist.register_cache(pack_cache_desc(cache_desc), addrs,
                                                                    wrapped_cache_keys)

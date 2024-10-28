@@ -289,7 +289,7 @@ class DavinciModel {
 
   std::vector<int64_t> GetGertTensorDims(gert::Shape &gert_shape) const;
 
-  void GenNoFrozenInputIndexes(std::unordered_set<uint32_t>& frozen_input_indexes);
+  Status GenNoFrozenInputIndexes(std::unordered_set<uint32_t>& frozen_input_indexes);
 
   /// @ingroup ge
   /// @brief get Push Data to Queue
@@ -1493,6 +1493,7 @@ class DavinciModel {
   std::vector<uint64_t> allocation_ids_to_active_base_addr_;
   std::vector<std::pair<uint32_t, uint32_t>> refreshable_input_index_and_allocation_ids_;
   std::vector<std::pair<uint32_t, uint32_t>> refreshable_output_index_and_allocation_ids_;
+  std::vector<std::pair<uint32_t, uint32_t>> refreshable_input_index_no_frozen_and_allocation_ids_;
   std::vector<std::pair<uint32_t, uint32_t>> refreshable_fm_index_and_allocation_ids_;
   std::vector<std::pair<uint32_t, uint32_t>> fixed_fm_index_and_allocation_ids_;
   std::map<uint32_t, MemAllocationSlice> input_indexes_to_copy_info_;

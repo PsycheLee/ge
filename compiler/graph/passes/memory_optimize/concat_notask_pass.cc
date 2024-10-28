@@ -53,13 +53,13 @@ Status ConcatNotaskPass::Run(ComputeGraphPtr graph) {
       continue;
     }
 
-    if (!CheckConcatDim(op_desc)) {
-      GELOGI("concat node [%s] concat dim does not meet the conditions.", node->GetName().c_str());
+    if (!InputCheck(node)) {
+      GELOGI("concat node [%s] input does not meet the conditions.", node->GetName().c_str());
       continue;
     }
 
-    if (!InputCheck(node)) {
-      GELOGI("concat node [%s] input does not meet the conditions.", node->GetName().c_str());
+    if (!CheckConcatDim(op_desc)) {
+      GELOGI("concat node [%s] concat dim does not meet the conditions.", node->GetName().c_str());
       continue;
     }
 
@@ -500,6 +500,13 @@ bool ConcatNotaskPass::InputCheck(const ge::NodePtr &node) {
     auto pre_node = pre_out_anchor->GetOwnerNode();
     auto pre_op_desc = pre_node->GetOpDesc();
 
+    // Scalar输入不支持notask
+    if (IsScalarInput(node, i)) {
+      GELOGD("Node [%s] has scalar input[%zu] which does not meet optimize condition.",
+        cur_pro_node_name_.c_str(), i);
+      return false;
+    }
+
     // 1. 校验Tensor是否满足对齐条件
     if (!CheckTensorAlign(node, i)) {
       GELOGD("concat node [%s] check tensor align failed.", node->GetName().c_str());
@@ -541,6 +548,12 @@ bool ConcatNotaskPass::InputCheck(const ge::NodePtr &node) {
     }
   }
   return true;
+}
+
+bool ConcatNotaskPass::IsScalarInput(const ge::NodePtr &node, const size_t input_index) const {
+  // Scalar输入的shape的维度是0
+  const auto td = node->GetOpDesc()->GetInputDesc(input_index);
+  return td.GetOriginShape().GetDimNum() == 0;
 }
 
 bool ConcatNotaskPass::CheckTensorAlign(const ge::NodePtr &node, const size_t input_index) const {

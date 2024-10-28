@@ -633,6 +633,11 @@ rtError_t rtEventDestroy(rtEvent_t event) {
   return RT_ERROR_NONE;
 }
 
+rtError_t rtEventDestroySync(rtEvent_t event) {
+  g_free_event_num++;
+  delete[](int *) event;
+  return RT_ERROR_NONE;
+}
 
 ADD_STUB_RETURN_VALUE(rtNotifyCreate, rtError_t);
 rtError_t rtNotifyCreate(int32_t deviceId, rtNotify_t *notify) {
@@ -1046,6 +1051,17 @@ rtError_t rtModelExecute(rtModel_t model, rtStream_t stream, uint32_t flag) {
     return -1;
   }
   return ge::RuntimeStub::GetInstance()->rtModelExecute(model, stream, flag);
+}
+
+rtError_t rtModelExecuteSync(rtModel_t model, rtStream_t stream, uint32_t flag, int32_t timeout) {
+  const char * const kEnvRecordPath = "CONSTANT_FOLDING_PASS_8";
+  char record_path[MMPA_MAX_PATH] = {};
+  (void)mmGetEnv(kEnvRecordPath, &record_path[0], static_cast<uint32_t>(MMPA_MAX_PATH));
+
+  if (std::string(&record_path[0]).find("mock_fail") != std::string::npos) {
+    return -1;
+  }
+  return ge::RuntimeStub::GetInstance()->rtModelExecuteSync(model, stream, flag, timeout);
 }
 
 rtError_t rtGetFunctionByName(const char *stub_name, void **stub_func) {

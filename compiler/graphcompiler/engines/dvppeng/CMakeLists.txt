@@ -95,6 +95,7 @@ target_link_libraries(dvpp_engine PRIVATE
     slog
     error_manager
     graph
+    register
 #    graph_base
     platform
     ascend_protobuf

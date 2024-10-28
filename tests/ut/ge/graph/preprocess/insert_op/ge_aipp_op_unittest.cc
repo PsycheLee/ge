@@ -517,6 +517,7 @@ TEST_F(UtestGeAipp, test_Get_Target_Position) {
                     .AddOutputDesc({1}, FORMAT_NCHW, DT_FLOAT)
                     .AddOutputDesc({1}, FORMAT_NCHW, DT_FLOAT)
                     .Build(graph);
+  ge::AttrUtils::SetInt(data1->GetOpDesc(), ATTR_NAME_INDEX, 0);
   AippOp aipp_op;
   domi::AippOpParams params;
   std::vector<std::pair<OutDataAnchorPtr, InDataAnchorPtr>> target_edges;
@@ -690,6 +691,7 @@ TEST_F(UtestGeAipp, test_CreateAippData2) {
 TEST_F(UtestGeAipp, test_CreateAippData3) {
   ge::ut::GraphBuilder builder("graph");
   auto data1 = builder.AddNode("data1", "Data", 1, 1);
+  ge::AttrUtils::SetInt(data1->GetOpDesc(), ATTR_NAME_INDEX, 0);
   auto aipp = builder.AddNode("aipp", "aipp", 2, 1);
   auto netoutput = builder.AddNode("Node_Output", "NetOutput", 1, 0);
 
@@ -838,7 +840,9 @@ TEST_F(UtestGeAipp, test_GetAndCheckTarget2) {
 TEST_F(UtestGeAipp, test_GetAndCheckTarget3) {
   ge::ut::GraphBuilder builder("graph");
   auto data1 = builder.AddNode("data1", "Data", 1, 1);
+  ge::AttrUtils::SetInt(data1->GetOpDesc(), ATTR_NAME_INDEX, 0);
   auto data2 = builder.AddNode("data2", "Data", 1, 1);
+  ge::AttrUtils::SetInt(data2->GetOpDesc(), ATTR_NAME_INDEX, 1);
   auto aipp = builder.AddNode("aipp", "aipp", 2, 1);
   auto netoutput = builder.AddNode("Node_Output", "NetOutput", 1, 0);
 

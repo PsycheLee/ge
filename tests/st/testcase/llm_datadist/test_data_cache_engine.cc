@@ -425,13 +425,16 @@ TEST_F(DataCacheEngineSTest, PullDataCache_H2D_B2B) {
 
   llm::PullCacheParam pull_cache_param{};
   pull_cache_param.size = -1;
-  pull_cache_param.prompt_blocks = {0,1,4,5,6};
-  pull_cache_param.decoder_blocks = {1,2,4,6,9};
+  for (int i = 0; i < 64; ++i) {
+    pull_cache_param.prompt_blocks.push_back(i);
+    pull_cache_param.decoder_blocks.push_back(i);
+  }
+  std::reverse(pull_cache_param.decoder_blocks.begin(), pull_cache_param.decoder_blocks.end());
 
   std::vector<int32_t> pull_result(128 * 128);
   LlmDatadistInitAndLink(src_cache_desc, dst_cache_desc, pull_cache_param,pull_result);
 
-  std::vector<int32_t> actual(&pull_result[128], &pull_result[128 + 4]);
+  std::vector<int32_t> actual(&pull_result[128 * 63], &pull_result[128 * 63 + 4]);
   EXPECT_EQ(actual, (std::vector<int32_t>{1, 2, 3, 4}));
 }
 

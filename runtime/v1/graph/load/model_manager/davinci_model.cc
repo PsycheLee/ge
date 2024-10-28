@@ -270,11 +270,11 @@ void DavinciModel::DestroyResources() {
     }
 
     for (size_t i = 0U; i < event_list_.size(); ++i) {
-      GE_LOGW_IF(rtEventDestroy(event_list_[i]) != RT_ERROR_NONE, "Destroy event failed, index: %zu", i);
+      GE_LOGW_IF(rtEventDestroySync(event_list_[i]) != RT_ERROR_NONE, "Destroy event failed, index: %zu", i);
     }
 
     for (const auto &it : stream_2_event_) {
-      GE_LOGW_IF(rtEventDestroy(it.second) != RT_ERROR_NONE, "Destroy event failed");
+      GE_LOGW_IF(rtEventDestroySync(it.second) != RT_ERROR_NONE, "Destroy event failed");
     }
 
     ReleaseTask();
@@ -3010,16 +3010,24 @@ Status DavinciModel::GetInputOutputDescInfo(std::vector<InputOutputDescInfo> &in
   return SUCCESS;
 }
 
-void DavinciModel::GenNoFrozenInputIndexes(
+Status DavinciModel::GenNoFrozenInputIndexes(
   std::unordered_set<uint32_t> &frozen_input_indexes) {
     if (frozen_input_indexes.empty()) {
-      return;
+      return SUCCESS;
     }
+
     for (size_t i = 0; i < zero_copy_input_indexes_.size(); i++) {
+      auto input_index_frozen = zero_copy_input_indexes_[i];
       if (frozen_input_indexes.count(zero_copy_input_indexes_[i]) == 0) {
         zero_copy_input_indexes_no_frozen_.push_back(zero_copy_input_indexes_[i]);
+        if (!refreshable_input_index_and_allocation_ids_.empty()) {
+          GE_ASSERT_EQ(refreshable_input_index_and_allocation_ids_[i].first, input_index_frozen);
+          refreshable_input_index_no_frozen_and_allocation_ids_.push_back(refreshable_input_index_and_allocation_ids_[i]);
+        }
       }
     }
+
+    return SUCCESS;
   }
 
 ///
@@ -4886,7 +4894,7 @@ uint32_t DavinciModel::GetBlockDim(const rtModelTaskType_t type, const domi::Tas
   uint32_t block_dim = 0;
   bool is_tiling_depend = false;
   ccKernelType kernel_type = ge::ccKernelType::INVALID;
-  
+
   if ((type == RT_MODEL_TASK_KERNEL) || (type == RT_MODEL_TASK_VECTOR_KERNEL)) {
     const auto &context = task_def.kernel().context();
     kernel_type = static_cast<ccKernelType>(context.kernel_type());
@@ -5737,10 +5745,6 @@ Status DavinciModel::UpdateAllNodeArgs(const InputData &input_data, const Output
     input_tensor, true,
     input_index_to_active_mem_base_addrs_));
 
-  // 非首次刷新零拷贝地址后，使用不变的zero_copy_no_frozen
-  if (!is_skip_frozen_input_index_ && !zero_copy_input_indexes_no_frozen_.empty()) {
-    is_skip_frozen_input_index_ = true;
-  }
   GE_ASSERT_SUCCESS(ConstructZeroCopyIoActiveBaseAddrs(zero_copy_output_indexes_,
                                                        output_index_to_allocation_ids_,
                                                        output_data.blobs,
@@ -5831,12 +5835,19 @@ Status DavinciModel::ConstructActiveMemBaseAddrs(const std::vector<uint64_t> &in
     }
   }
 
-  for (const auto &it : refreshable_input_index_and_allocation_ids_) {
+  for (const auto &it : is_skip_frozen_input_index_ ? refreshable_input_index_no_frozen_and_allocation_ids_ :
+      refreshable_input_index_and_allocation_ids_) {
     allocation_ids_to_active_base_addr_[it.second] = inputs[it.first];
     if (logLevel_ <= DLOG_INFO) {
       GELOGI("[ActiveMemBase][INPUT], model_id:%u, id:%u, active mem base:0x%lx, input_idx:%u.",
             model_id_, it.second, inputs[it.first], it.first);
     }
+  }
+
+  // 非首次刷新零拷贝地址后，使用不变的zero_copy_no_frozen
+  if (!is_skip_frozen_input_index_ && !zero_copy_input_indexes_no_frozen_.empty()
+      && !refreshable_input_index_no_frozen_and_allocation_ids_.empty()) {
+    is_skip_frozen_input_index_ = true;
   }
 
   for (const auto &it : refreshable_output_index_and_allocation_ids_) {
@@ -5896,6 +5907,21 @@ void DavinciModel::SetLogicalOutsideAddrs(const std::map<uintptr_t, std::set<siz
   }
 }
 
+///
+/// @ingroup ge
+/// @brief Get DataInputer
+/// @return model ID
+///
+void DavinciModel::SetId(const uint32_t model_id) {
+  model_id_ = model_id;
+  bin_kernel_handle_.SetModelId(model_id);
+}
+
+const std::string DavinciModel::GetBinHandleKey(const OpDesc &op_desc, const std::string &prefix,
+                                                const bool is_atomic_kernel) const {
+  return bin_kernel_handle_.GetBinHandleKey(op_desc, prefix, is_atomic_kernel);
+}
+
 Status DavinciModel::Mapping2BundleZeroCopy(const OpDescPtr &op_desc,
                                             const std::map<uintptr_t, std::set<size_t>> &args_offset,
                                             const std::vector<bool> &tiling_list, const size_t args_size,
@@ -5911,21 +5937,6 @@ Status DavinciModel::Mapping2BundleZeroCopy(const OpDescPtr &op_desc,
   SetLogicalOutsideAddrs(args_offset, tiling_list, static_cast<uintptr_t>(PtrToValue(args_device_addr)));
 
   return ge::SUCCESS;
-}
-
-///
-/// @ingroup ge
-/// @brief Get DataInputer
-/// @return model ID
-///
-void DavinciModel::SetId(const uint32_t model_id) {
-  model_id_ = model_id;
-  bin_kernel_handle_.SetModelId(model_id);
-}
-
-const std::string DavinciModel::GetBinHandleKey(const OpDesc &op_desc, const std::string &prefix,
-                                                const bool is_atomic_kernel) const {
-  return bin_kernel_handle_.GetBinHandleKey(op_desc, prefix, is_atomic_kernel);
 }
 
 ///
@@ -6294,6 +6305,7 @@ Status DavinciModel::NnExecute(rtStream_t const stream, const bool async_mode,
     const rtError_t rt_ret = rtModelExecute(rt_model_handle_, rt_model_stream_, 0U);
     CANN_PROFILING_STEP_TRACE(model_id_, iterator_count_, 1U, rt_model_stream_);
     GE_CHK_RT_EXEC(rt_ret, return RT_ERROR_TO_GE_STATUS(rt_ret));
+
     GE_IF_BOOL_EXEC(is_prof_enabled, SetProfileTime(ModelProcStage::MODEL_INFER_END));
     iterator_count_++;
   }
@@ -6355,9 +6367,19 @@ Status DavinciModel::NnExecute(rtStream_t const stream, const bool async_mode, c
     // tag_id 0 means step begin, 1 meas step end.
     GE_IF_BOOL_EXEC(is_prof_enabled, SetProfileTime(ModelProcStage::MODEL_INFER_START));
     CANN_PROFILING_STEP_TRACE(model_id_, iterator_count_, 0U, rt_model_stream_);
-    const rtError_t rt_ret = rtModelExecute(rt_model_handle_, rt_model_stream_, 0U);
-    CANN_PROFILING_STEP_TRACE(model_id_, iterator_count_, 1U, rt_model_stream_);
-    GE_CHK_RT_EXEC(rt_ret, return RT_ERROR_TO_GE_STATUS(rt_ret));
+
+    if (is_forbidden_stream_ && is_inner_model_stream_) {
+      // MDC场景:使用的是forbidden流+模型执行时设置了超时时间时，调用rtModelExecuteSync接口，其内部会做流同步，超时会abort model
+      const int32_t stream_sync_timeout_exe = GetContext().StreamSyncTimeout();
+      GELOGD("[NnExecute] Get stream_sync_timeout_exe: %d.", stream_sync_timeout_exe);
+      const rtError_t rt_ret = rtModelExecuteSync(rt_model_handle_, rt_model_stream_, 0U, stream_sync_timeout_exe);
+      CANN_PROFILING_STEP_TRACE(model_id_, iterator_count_, 1U, rt_model_stream_);
+      GE_CHK_RT_EXEC(rt_ret, return RT_ERROR_TO_GE_STATUS(rt_ret));
+    } else {
+      const rtError_t rt_ret = rtModelExecute(rt_model_handle_, rt_model_stream_, 0U);
+      CANN_PROFILING_STEP_TRACE(model_id_, iterator_count_, 1U, rt_model_stream_);
+      GE_CHK_RT_EXEC(rt_ret, return RT_ERROR_TO_GE_STATUS(rt_ret));
+    }
     GE_IF_BOOL_EXEC(is_prof_enabled, SetProfileTime(ModelProcStage::MODEL_INFER_END));
     iterator_count_++;
   }

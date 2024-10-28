@@ -196,8 +196,7 @@ target_include_directories(fe_st PRIVATE
         ${AIR_CODE_DIR}/compiler/graphcompiler/engines/fftseng/inc
         ${AIR_CODE_DIR}/tests/engines/nneng/depends
         ${AIR_CODE_DIR}/tests/engines/nneng/graph_constructor
-        ${AIR_CODE_DIR}/third_party/inc
-        ${AIR_CODE_DIR}/third_party/inc/ops
+        ${OP_PROTO_DIR}
         ${GTEST_INCLUDE}
         ${CMAKE_BINARY_DIR}/proto/fe_st
         ${FE_TEST_ROOT_PATH}

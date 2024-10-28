@@ -67,7 +67,7 @@ ge::Status H2DDataTransferJob::Initialize(const CacheEntry &cache_entry, CommEnt
   const auto is_same_layout = ((cache_entry.num_blocks > 0) == (reqeust.block_size > 0));
   GE_CHK_BOOL_RET_STATUS(is_same_layout,
                          ge::LLM_PARAM_INVALID,
-                         "different layout is not supported by D2H data transfer, src_is_block = %d dst_is_block = %d",
+                         "different layout is not supported by H2D data transfer, src_is_block = %d dst_is_block = %d",
                          static_cast<int32_t>(cache_entry.num_blocks > 0),
                          static_cast<int32_t>(reqeust.block_size > 0));
   comm_entity_ = &comm_entity;
@@ -135,8 +135,8 @@ ge::Status H2DDataTransferJob::Process(bool &is_done) {
 }
 
 ge::Status BufferStateIdle::UpdateState(BufferContext &context) const {
-  context.buffer_slices = context.src_task_batcher->NextBatch();
-  if (context.buffer_slices.empty()) {
+  context.dst_buffer_slices = context.dst_task_batcher->NextBatch();
+  if (context.dst_buffer_slices.empty()) {
     GELOGI("Buffer[%zu] changed to END state", context.buffer_index);
     context.state = BufferStateEnd::kStateId;
   } else {
@@ -149,7 +149,8 @@ ge::Status BufferStateIdle::UpdateState(BufferContext &context) const {
              task.data_size);
     }
     GELOGI("Buffer[%zu] changed to COPY state", context.buffer_index);
-    context.dst_buffer_slices = context.dst_task_batcher->NextBatch();
+    auto dst_transfer_info_num = context.dst_task_batcher->GetTransferInfoNum();
+    context.buffer_slices = context.src_task_batcher->NextBatch(dst_transfer_info_num);
     context.state = BufferStateCopy::kStateId;
   }
   return ge::SUCCESS;
@@ -237,7 +238,7 @@ ge::Status BufferStateTransfer::BatchPutAsync(BufferContext &context) {
     const auto dst_addr =
         ge::PtrToPtr<void, uint8_t>(context.request->transfer_infos[task.data_index].dst_addr) + task.data_offset;
     op_desc_batch.emplace_back(HcclOneSideOpDesc{src_addr, dst_addr, task.data_size, HCCL_DATA_TYPE_UINT8});
-    GELOGI("Buffer[%zu] [BatchPut] task added, src_offset = %lu, dst_offset = %lu, size = %u",
+    GELOGI("Buffer[%zu] [BatchPut] task added, src_offset = %u, dst_offset = %lu, size = %u",
            context.buffer_index, task.buffer_offset, task.data_offset, task.data_size);
   }
   GE_CHK_STATUS_RET(context.comm_entity->BatchPutAsync(op_desc_batch), "Failed to batch put data");

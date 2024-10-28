@@ -24,12 +24,13 @@ void TaskBatcher::Initialize(uint32_t num_tensors,
   transfer_infos_ = transfer_infos;
 }
 
-std::vector<BufferSlice> TaskBatcher::NextBatch() {
+std::vector<BufferSlice> TaskBatcher::NextBatch(uint32_t max_transfer_info_num) {
   std::vector<BufferSlice> ret;
   uint32_t buffer_offset = 0;
   uint32_t remaining_buffer_len = buffer_size_;
   uint64_t prev_block_end_offset = UINT64_MAX;
   uint32_t num_tasks = 0;
+  transfer_info_num_ = 0;
   while (remaining_buffer_len > 0) {
     if (current_tensor_index_ >= num_tensors_) {
       GELOGI("no more task");
@@ -37,6 +38,9 @@ std::vector<BufferSlice> TaskBatcher::NextBatch() {
     }
     if (num_tasks >= kMaxTaskNumInBatch) {
       GELOGI("reached max task number in batch");
+      break;
+    }
+    if (transfer_info_num_ >= max_transfer_info_num) {
       break;
     }
     uint64_t data_offset = 0U;
@@ -57,7 +61,7 @@ std::vector<BufferSlice> TaskBatcher::NextBatch() {
     buffer_offset += data_size;
     remaining_buffer_len -= data_size;
     prev_block_end_offset = data_offset + data_size;
-
+    ++transfer_info_num_;
     UpdateIndices();
   }
   return ret;
@@ -67,7 +71,7 @@ void TaskBatcher::GetOffsetAndLength(uint32_t remaining_buffer_len, uint64_t &da
   if (remaining_data_len_ > 0) {
     // 上次的没处理完, 继续处理
     data_size = remaining_data_len_;
-    data_offset = remaining_data_offset;
+    data_offset = remaining_data_offset_;
   } else {
     const auto &buffer_info = transfer_infos_[current_transfer_info_index_].buffer_info;
     const auto block_index = buffer_info.block_start_index;
@@ -78,11 +82,11 @@ void TaskBatcher::GetOffsetAndLength(uint32_t remaining_buffer_len, uint64_t &da
   auto max_data_size = std::min(remaining_buffer_len, max_block_size_);
   if (max_data_size < data_size) {
     remaining_data_len_ = data_size - max_data_size;
-    remaining_data_offset = data_offset + max_data_size;
+    remaining_data_offset_ = data_offset + max_data_size;
     data_size = max_data_size;
   } else {
     remaining_data_len_ = 0;
-    remaining_data_offset = 0;
+    remaining_data_offset_ = 0;
   }
 }
 
@@ -96,5 +100,9 @@ void TaskBatcher::UpdateIndices() {
       current_transfer_info_index_ += 1;
     }
   }
+}
+
+uint32_t TaskBatcher::GetTransferInfoNum() const {
+  return transfer_info_num_;
 }
 }  // namespace llm
