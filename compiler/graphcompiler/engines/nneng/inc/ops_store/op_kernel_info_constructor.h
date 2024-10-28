@@ -71,7 +71,7 @@ class OpKernelInfoConstructor {
   Status ParseFallbackFlags(const OpContent &op_content, const string &fallback_key,
                             std::vector<bool> &cfg_fallbacks) const;
 
-  Status InitFallback(const OpContent &op_content, const OpKernelInfoPtr &op_kernel_info);
+  Status InitFallback(const OpContent &op_content, const OpKernelInfoPtr &op_kernel_info) const;
 
   Status InitUnknownFormatAndDtype(const std::map<string, string> &map_info, InputOrOutputInfoPtr input_or_output_info,
                                    uint32_t &dtype_and_format_size_of_first_input);

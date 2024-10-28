@@ -246,7 +246,7 @@ void ConcatTileFusionPass::GetSortedTiledNodes(std::vector<std::vector<ge::NodeP
 }
 
 void ConcatTileFusionPass::SortContinuityTileNodes(std::vector<ge::NodePtr> &tile_nodes,
-                                                   std::vector<std::vector<ge::NodePtr>> &sorted_nodes) {
+                                                   std::vector<std::vector<ge::NodePtr>> &sorted_nodes) const {
   std::vector<std::pair<int32_t, ge::NodePtr>> tmp_nodes;
   for (auto tile_node : tile_nodes) {
     auto peer_in_anchors = tile_node->GetOutDataAnchor(0)->GetPeerInDataAnchors();
@@ -411,7 +411,7 @@ Status ConcatTileFusionPass::InsertConcatOp(ge::OpDescPtr &new_concat_op_desc, c
 }
 
 Status ConcatTileFusionPass::RemoveTileEdge(vector<ge::NodePtr> &src_nodes, vector<ge::NodePtr> &dst_nodes,
-                                            const ge::NodePtr &concat_node) {
+                                            const ge::NodePtr &concat_node) const {
   FE_CHECK(RemoveInputEdges(src_nodes, dst_nodes) != SUCCESS,
           REPORT_FE_ERROR("Remove input->tile edges failed"), return FAILED);
   FE_CHECK(RemoveConcatEdges(concat_node, dst_nodes) != SUCCESS,
