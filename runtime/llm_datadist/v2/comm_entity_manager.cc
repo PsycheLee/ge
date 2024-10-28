@@ -44,6 +44,7 @@ const vector<CommAddr> &CommEntityManager::GetCommMemAddrs() const {
 }
 
 EntityPtr CommEntityManager::GetEntityByRemoteClusterId(const uint64_t remote_cluster_id) {
+  std::unique_lock<std::mutex> lock(mutex_);
   for (const auto &entity_pair : entity_map_) {
     if (entity_pair.second->GetClusterId() == remote_cluster_id) {
       return entity_pair.second;
@@ -54,6 +55,7 @@ EntityPtr CommEntityManager::GetEntityByRemoteClusterId(const uint64_t remote_cl
 
 std::vector<EntityPtr> CommEntityManager::QueryEntityByCommId(uint64_t comm_id) {
   std::vector<EntityPtr> entities;
+  std::unique_lock<std::mutex> lock(mutex_);
   for (auto &entity_pair : entity_map_) {
     if (entity_pair.second->GetCommId() == comm_id) {
       entities.emplace_back(entity_pair.second);

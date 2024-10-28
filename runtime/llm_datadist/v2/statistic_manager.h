@@ -213,7 +213,7 @@ class StatisticManager {
   StatisticManager(const StatisticManager &&) = delete;
   StatisticManager &operator=(const StatisticManager &) = delete;
   StatisticManager &operator=(const StatisticManager &&) = delete;
-  void Dump();
+  void Dump() const;
   void Reset();
 
   void AddRegisterMemCost(const uint64_t cost);

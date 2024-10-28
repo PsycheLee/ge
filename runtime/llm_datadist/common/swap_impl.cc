@@ -134,7 +134,7 @@ ge::Status AllCachesH2dCopy(const std::vector<uintptr_t> &src_addrs, const std::
 
 ge::Status SwapImpl::SwapOutBlocks(const std::vector<uintptr_t> &src_addrs, const std::vector<uintptr_t> &dst_addrs,
                                    const uint64_t block_size,
-                                   const std::vector<std::pair<int64_t, int64_t>> &block_mapping) {
+                                   const std::vector<std::pair<int64_t, int64_t>> &block_mapping) const {
   std::vector<std::vector<std::pair<int64_t, int64_t>>> ordered_block_mapping;
   LLMUtils::FindContiguousBlockIndexPair(block_mapping, ordered_block_mapping);
   const auto start = std::chrono::steady_clock::now();
@@ -183,7 +183,7 @@ ge::Status SwapImpl::SwapOutBlocks(const std::vector<uintptr_t> &src_addrs, cons
 
 ge::Status SwapImpl::SwapInBlocks(const std::vector<uintptr_t> &src_addrs, const std::vector<uintptr_t> &dst_addrs,
                                   const uint64_t block_size,
-                                  const std::vector<std::pair<int64_t, int64_t>> &block_mapping) {
+                                  const std::vector<std::pair<int64_t, int64_t>> &block_mapping) const {
   const auto start = std::chrono::steady_clock::now();
   ge::BlockingQueue<void *> hbm_buffers;
   rtError_t ret = RT_ERROR_NONE;

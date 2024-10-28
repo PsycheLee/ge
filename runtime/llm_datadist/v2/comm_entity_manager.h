@@ -36,7 +36,7 @@ class CommEntityManager {
                           uint32_t local_rank_id, HcclComm comm, EntityPtr &entity_ptr);
   ge::Status RegisterCommMemAddr(void *addr, uint64_t size, HcclMemType type);
   const vector<CommAddr> &GetCommMemAddrs() const;
-  EntityPtr GetEntityByRemoteClusterId(uint64_t remote_cluster_id);
+  EntityPtr GetEntityByRemoteClusterId(const uint64_t remote_cluster_id);
   std::vector<EntityPtr> QueryEntityByCommId(uint64_t comm_id);
   void Dump() const;
   std::mutex &GetMutex();

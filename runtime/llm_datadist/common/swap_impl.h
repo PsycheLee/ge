@@ -22,9 +22,11 @@ class SwapImpl {
 
  private:
   ge::Status SwapInBlocks(const std::vector<uintptr_t> &src_addrs, const std::vector<uintptr_t> &dst_addrs,
-                          const uint64_t block_size, const std::vector<std::pair<int64_t, int64_t>> &block_mapping);
+                          const uint64_t block_size,
+                          const std::vector<std::pair<int64_t, int64_t>> &block_mapping) const;
   ge::Status SwapOutBlocks(const std::vector<uintptr_t> &src_addrs, const std::vector<uintptr_t> &dst_addrs,
-                           const uint64_t block_size, const std::vector<std::pair<int64_t, int64_t>> &block_mapping);
+                           const uint64_t block_size,
+                           const std::vector<std::pair<int64_t, int64_t>> &block_mapping) const;
   int32_t device_id_{0};
 };
 }  // namespace llm

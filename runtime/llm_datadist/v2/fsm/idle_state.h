@@ -22,9 +22,9 @@ class IdleState : public BaseState {
  public:
   IdleState() noexcept = default;
   ~IdleState() override = default;
-  virtual ge::Status Preprocess(CommEntity &entity) override;
-  virtual ge::Status Process(CommEntity &entity) override;
-  virtual ge::Status Postprocess(CommEntity &entity) override;
+  ge::Status Preprocess(CommEntity &entity) override;
+  ge::Status Process(CommEntity &entity) override;
+  ge::Status Postprocess(CommEntity &entity) override;
 
   IdleState(const IdleState &) = delete;
   IdleState(const IdleState &&) = delete;
