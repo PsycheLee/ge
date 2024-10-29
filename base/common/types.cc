@@ -534,6 +534,8 @@ REGISTER_OPTYPE_DEFINE(FLOWRECV, "FlowRecv");
 REGISTER_OPTYPE_DEFINE(PHONYCONCAT, "PhonyConcat");
 REGISTER_OPTYPE_DEFINE(PHONYSPLIT, "PhonySplit");
 
+REGISTER_OPTYPE_DEFINE(CMO, "Cmo");
+
 const std::string MODEL_ATTR_TASKS = "tasks";
 const std::string MODEL_ATTR_TASK_GEN_BASE_ADDR = "task_gen_base_addr";
 const std::string MODEL_ATTR_TASK_GEN_HOST_BASE_ADDR = "task_gen_host_base_addr";

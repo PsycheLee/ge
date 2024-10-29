@@ -86,6 +86,7 @@
 #include "expand_dimension.h"
 #include "transfer_shape_according_to_format.h"
 #include "transfer_range_according_to_format.h"
+#include "checker/graph_lint.h"
 #include "graph/utils/op_type_utils.h"
 #include "exe_graph/runtime/expand_dims_type.h"
 
@@ -1939,6 +1940,11 @@ Status GraphPrepare::NormalizeGraph(const ComputeGraphPtr &compute_graph,
   PP_RUN_AND_DUMP("CheckAndUpdateInput", CheckAndUpdateInput, user_input, options);
   PP_RUN_AND_DUMP("GraphEquivalentTransformation", GraphEquivalentTransformation);
   PP_RUN_AND_DUMP("ProcessOutput", ProcessNetOutput);
+  GraphLint graph_lint;
+  if (graph_lint.Initialize(compute_graph) == GRAPH_SUCCESS) {
+    (void)graph_lint.Verify();
+  }
+
   if (!graph_normalized_) {
     GraphOptimize graph_optimize;
     PP_RUN_AND_DUMP("OptimizeAfterGraphNormalization", graph_optimize.OptimizeAfterGraphNormalization, compute_graph_);
