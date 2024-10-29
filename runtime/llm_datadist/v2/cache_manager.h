@@ -22,9 +22,9 @@ class CacheManager {
  public:
   CacheManager() = default;
   ~CacheManager() = default;
-  void Finalize();
+  void Finalize() const;
   bool GetCacheKey(const std::pair<int64_t, uint64_t> &cache_id_and_batch_index, DataCacheKey &cache_key) const;
-  bool GetCacheEntry(int64_t cache_id, CacheEntry &cache_entry) const;
+  bool GetCacheEntry(const int64_t cache_id, CacheEntry &cache_entry) const;
   bool GetCacheEntry(const DataCacheKey &cache_key, bool is_prefix, CacheEntry &cache_entry) const;
   ge::Status RegisterCacheEntry(int64_t cache_id, const std::vector<CacheKey> &cache_keys,
                                 const llm::CacheDesc &cache_desc, std::vector<uintptr_t> &addrs, int64_t tensor_size);
@@ -34,7 +34,7 @@ class CacheManager {
                       Cache &cache);
   ge::Status Deallocate(int64_t cache_id);
   ge::Status RemoveCacheKey(const CacheKey &cache_key);
-  ge::Status RemoveCacheKey(const DataCacheKey &cache_key, bool is_prefix);
+  ge::Status RemoveCacheKey(const DataCacheKey &data_cache_key, bool is_prefix);
   ge::Status CopyCache(const CopyCacheParam &copy_cache_param);
   void SetLlmMemPool(LlmMemPool *llm_mem_pool);
 

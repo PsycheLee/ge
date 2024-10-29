@@ -234,7 +234,7 @@ ge::Status DataCacheEngine::SendCacheInfoToRemote(const EntityPtr &entity) {
   return ge::SUCCESS;
 }
 
-ge::Status DataCacheEngine::SynchronizeStreamTask(const EntityPtr &entity, const TimePoint &start_time) {
+ge::Status DataCacheEngine::SynchronizeStreamTask(const EntityPtr &entity, const TimePoint &start_time) const {
   GE_ASSERT_RT_OK(rtStreamSynchronizeWithTimeout(req_stream_, sync_cache_timeout_));
   void *local_sync_flag_addr = entity->GetEntityInfo().local_resp_flag_ptr;
   int8_t *local_sync_flag = ge::PtrToPtr<void, int8_t>(local_sync_flag_addr);
@@ -320,7 +320,7 @@ ge::Status DataCacheEngine::Initialize(const std::map<ge::AscendString, ge::Asce
   return ge::SUCCESS;
 }
 
-void DataCacheEngine::Finalize() {
+void DataCacheEngine::Finalize() const{
   if (npu_pool_memory_ != nullptr) {
     GE_CHK_RT(rtFree(npu_pool_memory_));
   }
@@ -397,17 +397,17 @@ ge::Status DataCacheEngine::Allocate(const CacheDesc &cache_desc, const vector<C
   return ge::SUCCESS;
 }
 
-ge::Status DataCacheEngine::Deallocate(int64_t cache_id) {
+ge::Status DataCacheEngine::Deallocate(int64_t cache_id) const{
   GE_CHK_BOOL_RET_STATUS(npu_pool_memory_ != nullptr, ge::LLM_FEATURE_NOT_ENABLED, "memory pool is not enabled");
   return cache_manager_->Deallocate(cache_id);
 }
 
-ge::Status DataCacheEngine::RemoveCacheKey(const CacheKey &cache_key) {
+ge::Status DataCacheEngine::RemoveCacheKey(const CacheKey &cache_key) const {
   GE_CHK_BOOL_RET_STATUS(npu_pool_memory_ != nullptr, ge::LLM_FEATURE_NOT_ENABLED, "memory pool is not enabled");
   return cache_manager_->RemoveCacheKey(cache_key);
 }
 
-ge::Status DataCacheEngine::CopyCache(const CopyCacheParam &copy_cache_param) {
+ge::Status DataCacheEngine::CopyCache(const CopyCacheParam &copy_cache_param) const {
   GE_CHK_RT_RET(rtCtxSetCurrent(rt_context_));
   return cache_manager_->CopyCache(copy_cache_param);
 }

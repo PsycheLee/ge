@@ -29,9 +29,9 @@ class SendState : public BaseState {
  public:
   SendState() noexcept = default;
   ~SendState() override = default;
-  virtual ge::Status Preprocess(CommEntity &entity) override;
-  virtual ge::Status Process(CommEntity &entity) override;
-  virtual ge::Status Postprocess(CommEntity &entity) override;
+  ge::Status Preprocess(CommEntity &entity) override;
+  ge::Status Process(CommEntity &entity) override;
+  ge::Status Postprocess(CommEntity &entity) override;
 
   SendState(const SendState &) = delete;
   SendState(const SendState &&) = delete;

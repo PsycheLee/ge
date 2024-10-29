@@ -400,8 +400,12 @@ Status AiCoreOpTask::UpdateTilingInfo(const TaskContext &context) {
   block_dim_ = tiling_info_->GetBlockDim();
   clear_atomic_ = tiling_info_->GetClearAtomic();
   tiling_key_ = tiling_info_->GetTilingKey();
-  GELOGD("[%s] Successfully getting [block_dim] : %u, [clear_atomic_] : %d, [tiling_key] : %lu for task [%s].",
-         node->GetName().c_str(), block_dim_, static_cast<int32_t>(clear_atomic_), tiling_key_, stub_name_.c_str());
+  local_memory_size_ = tiling_info_->GetLocalMemorySize();
+  GELOGD(
+      "[%s] Successfully getting [block dim] : %u, [clear atomic] : %d, [tiling key] : %lu, [local memory size] :%u, "
+      "for task [%s].",
+      node->GetName().c_str(), block_dim_, static_cast<int32_t>(clear_atomic_), tiling_key_, local_memory_size_,
+      stub_name_.c_str());
 
   GELOGD("[%s] Done updating tiling info for task: [%s]", node->GetName().c_str(), stub_name_.c_str());
   return SUCCESS;
@@ -618,32 +622,27 @@ Status AiCoreOpTask::UpdateArgs(TaskContext &task_context) {
   return SUCCESS;
 }
 
-Status AiCoreOpTask::LaunchKernelWithArgsEx(const rtStream_t stream) const {
-  if (handle_ != nullptr) {
-    GELOGD("AiCoreOpTask rtKernelLaunchWithHandle Start (tiling_key_ = %lu, block_dim = %u).",
-           tiling_key_, block_dim_);
-    SetTaskTag();
-    PROFILING_START(-1, profiling::kRtKernelLaunch);
-    GE_CHK_RT_RET(rtKernelLaunchWithHandle(handle_, tiling_key_, block_dim_, const_cast<rtArgsEx_t *>(&args_ex_),
-                                           nullptr, stream, node_info_.c_str()));
-    PROFILING_END(-1, profiling::kRtKernelLaunch);
-    GELOGD("AiCoreOpTask rtKernelLaunchWithHandle End (tiling_key_ = %lu, block_dim = %u).",
-           tiling_key_, block_dim_);
-  } else {
-    GELOGD("AiCoreOpTask LaunchKernel Start (task = %s, block_dim = %u).", stub_name_.c_str(), block_dim_);
-    SetTaskTag();
-    PROFILING_START(-1, profiling::kRtKernelLaunch);
-    GE_CHK_RT_RET(rtKernelLaunchWithFlag(stub_func_, block_dim_, const_cast<rtArgsEx_t *>(&args_ex_),
-                                         nullptr, stream, 0U));
-    PROFILING_END(-1, profiling::kRtKernelLaunch);
-    GELOGD("AiCoreOpTask LaunchKernel End (task = %s, block_dim = %u).", stub_name_.c_str(), block_dim_);
-  }
-  GELOGI("[TASK_INFO] %lu/%s", log_id_, log_name_.c_str());
-  return SUCCESS;
-}
-
 Status AiCoreOpTask::LaunchKernel(const rtStream_t stream) const {
-  (void)LaunchKernelWithArgsEx(stream);
+  rtTaskCfgInfo_t cfg = {};
+  cfg.localMemorySize = local_memory_size_;
+
+  if (handle_ != nullptr) {
+    GELOGD("AiCoreOpTask rtKernelLaunchWithHandleV2(tiling key = %lu, block dim = %u, local memory size = %u).",
+           tiling_key_, block_dim_, local_memory_size_);
+    SetTaskTag();
+    PROFILING_START(-1, profiling::kRtKernelLaunch);
+    GE_CHK_RT_RET(rtKernelLaunchWithHandleV2(handle_, tiling_key_, block_dim_, const_cast<rtArgsEx_t *>(&args_ex_),
+                                             nullptr, stream, &cfg));
+    PROFILING_END(-1, profiling::kRtKernelLaunch);
+  } else {
+    GELOGD("AiCoreOpTask LaunchKernel(task = %s, block dim = %u, local memory size = %u).", stub_name_.c_str(),
+           block_dim_, local_memory_size_);
+    SetTaskTag();
+    PROFILING_START(-1, profiling::kRtKernelLaunch);
+    GE_CHK_RT_RET(rtKernelLaunchWithFlagV2(stub_func_, block_dim_, const_cast<rtArgsEx_t *>(&args_ex_), nullptr, stream,
+                                           0U, &cfg));
+    PROFILING_END(-1, profiling::kRtKernelLaunch);
+  }
   GELOGI("[TASK_INFO] %lu/%s", log_id_, log_name_.c_str());
   return SUCCESS;
 }

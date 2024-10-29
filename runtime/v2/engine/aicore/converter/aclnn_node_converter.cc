@@ -106,13 +106,18 @@ bool BuildOpOutputTensors(const ge::NodePtr &node, const std::vector<bg::ValueHo
 }
 
 bg::ValueHolderPtr FindOpExecuteFunc(const ge::NodePtr &node, const LowerInput &lower_input) {
-  auto node_type = bg::ValueHolder::CreateConst(node->GetType().c_str(), node->GetType().size() + 1, true);
-  GE_ASSERT_NOTNULL(node);
-  GE_ASSERT_NOTNULL(node->GetOpDesc());
+  // 调用处已经校验node\op_desc不为空
   ge::OppImplVersion opp_impl_version = node->GetOpDesc()->GetOppImplVersion();
-  auto space_registry_addr = lower_input.global_data->GetSpaceRegistry(opp_impl_version).get();
-  auto space_registry = bg::ValueHolder::CreateConst(&space_registry_addr, sizeof(void *), false);
-  return bg::ValueHolder::CreateSingleDataOutput("FindOpExeFunc", {node_type, space_registry});
+  auto builder = [&node, &opp_impl_version, &lower_input]() -> std::vector<bg::ValueHolderPtr> {
+    return bg::FrameSelector::OnInitRoot([&]() -> std::vector<bg::ValueHolderPtr> {
+      auto node_type = bg::ValueHolder::CreateConst(node->GetTypePtr(), node->GetType().size() + 1, true);
+      auto space_registry_addr = lower_input.global_data->GetSpaceRegistry(opp_impl_version).get();
+      auto space_registry = bg::ValueHolder::CreateConst(&space_registry_addr, sizeof(void *), false);
+      return {bg::ValueHolder::CreateSingleDataOutput("FindOpExeFunc", {node_type, space_registry})};
+    });
+  };
+  return lower_input.global_data->GetOrCreateUniqueValueHolder(
+      node->GetType() + "_FindOpExeFunc_" + std::to_string(static_cast<int32_t>(opp_impl_version)), builder)[0];
 }
 
 bg::ValueHolderPtr CreateOpExecuteOption(const ge::NodePtr &node) {

@@ -34,7 +34,7 @@ class CommLinkManager {
  public:
   explicit CommLinkManager(uint64_t cluster_id) : cluster_id_(cluster_id){};
 
-  ge::Status Initialize(int32_t device_id);
+  ge::Status Initialize(const int32_t device_id);
 
   ge::Status Link(const std::map<uint64_t, uint32_t> &cluster2rank, std::string &rank_table, uint64_t &comm_id);
 
@@ -53,9 +53,9 @@ class CommLinkManager {
  private:
   bool CheckUnlink(PrepareMemArg &req);
   ge::Status PrepareMem(PrepareMemArg &req);
-  ge::Status ExchangeMem(const EntityPtr &entity, PrepareMemArg &req, uint32_t remote_rank, uint64_t total_mem_num);
+  static ge::Status ExchangeMem(const EntityPtr &entity, PrepareMemArg &req, uint32_t remote_rank, uint64_t total_mem_num);
   ge::Status PrepareMemForRank(const EntityPtr &entity, PrepareMemArg &req, uint32_t remote_rank);
-  ge::Status DestroyRes(HcclComm comm, std::vector<EntityPtr> &new_entities);
+  ge::Status DestroyRes(HcclComm comm, std::vector<EntityPtr> &comm_entities) const;
 
   ge::BlockingQueue<PrepareMemArg> prepare_mem_queue_{};
   std::atomic_bool running_{true};

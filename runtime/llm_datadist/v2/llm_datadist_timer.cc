@@ -7,13 +7,13 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
+#include "llm_datadist_timer.h"
 #include <chrono>
 #include "graph/def_types.h"
 #include "common/checker.h"
 #include "common/util/mem_utils.h"
 #include "common/ge_common/debug/ge_log.h"
 #include "common/ge_common/debug/log.h"
-#include "llm_datadist_timer.h"
 
 namespace llm {
 namespace {
@@ -67,7 +67,7 @@ void *LlmDatadistTimer::CreateTimer(const TimerCallback &callback) {
   return ge::PtrToPtr<TimerInfo, void>(timer.get());
 }
 
-ge::Status LlmDatadistTimer::DeleteTimer(void *handle) {
+ge::Status LlmDatadistTimer::DeleteTimer(const void *handle) {
   auto timer = ge::PtrToPtr<void, TimerInfo>(handle);
   GE_ASSERT_NOTNULL(timer, "timer handle is nullptr");
   std::unique_lock<std::mutex> lk(mutex_);

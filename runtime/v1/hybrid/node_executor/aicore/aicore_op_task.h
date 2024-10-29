@@ -97,7 +97,6 @@ class AiCoreOpTask {
   Status InitWithKernelDef(const OpDesc &op_desc, const domi::TaskDef &task_def);
   Status InitWithKernelDefWithHandle(const OpDesc &op_desc, const domi::TaskDef &task_def);
   Status UpdateShapeToOutputDesc(const TaskContext &context, const GeShape &shape, const int32_t output_index) const;
-  Status LaunchKernelWithArgsEx(const rtStream_t stream) const;
   Status UpdateArgBase(const TaskContext &task_context, uint32_t &index, const size_t overflow_arg_index);
   Status UpdateHostMemInputArgs(const TaskContext &task_context);
   Status ExpandArgsByLength(const size_t length, const std::string &name);
@@ -140,6 +139,7 @@ class AiCoreOpTask {
   bool need_host_mem_opt_ = false;
   size_t host_mem_input_data_offset_ = 0U;
   uint32_t model_id_ = 0U;
+  uint32_t local_memory_size_ = 0U;
   friend class AtomicAddrCleanOpTask;
 };
 
