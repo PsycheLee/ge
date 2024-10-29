@@ -384,6 +384,11 @@ class VarManager {
     return dynamic_graph ? dynamic_use_extend : static_use_extend;
   }
 
+  // true 表示开启了动态图和静态图内存复用
+  static bool IsGeUseExtendSizeMemoryFull() {
+    return IsGeUseExtendSizeMemory(false) && IsGeUseExtendSizeMemory(true);
+  }
+
   uint64_t GetGraphMemoryMaxSize(const bool for_check = false) const {
     if (for_check && GetEvaluateMode()) {
       return std::numeric_limits<uint64_t>::max();
