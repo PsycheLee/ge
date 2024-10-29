@@ -12,11 +12,9 @@
 #include "common/util/mem_utils.h"
 #include "framework/common/debug/ge_log.h"
 #include "securec.h"
+#include "data_flow_info_utils.h"
 
 namespace ge {
-namespace {
-constexpr size_t kMaxUserDataSize = 64U;
-}
 class DataFlowInfoImpl {
  public:
   DataFlowInfoImpl() = default;
@@ -73,13 +71,20 @@ class DataFlowInfoImpl {
 
   void SetTransactionId(uint64_t transaction_id) {
     transaction_id_ = transaction_id;
+    has_custom_transaction_id_ = transaction_id_ > 0;
+  }
+
+  bool HasCustomTransactionId() const {
+    return has_custom_transaction_id_ && (transaction_id_ > 0);
   }
 
  private:
+  friend DataFlowInfoUtils;
   uint64_t start_time_ = 0UL;
   uint64_t end_time_ = 0UL;
   uint64_t transaction_id_ = 0UL;
   uint32_t flow_flags_ = 0U;
+  bool has_custom_transaction_id_ = false;
   int8_t user_data_[kMaxUserDataSize] = {};
 
   Status CheckParamsForUserData(const void *data, size_t size, size_t offset) const {
@@ -166,4 +171,37 @@ void DataFlowInfo::SetTransactionId(uint64_t transaction_id) {
     impl_->SetTransactionId(transaction_id);
   }
 }
+
+bool DataFlowInfoUtils::HasCustomTransactionId(const DataFlowInfo &info) {
+  return (info.impl_ != nullptr) && info.impl_->HasCustomTransactionId();
+}
+
+void DataFlowInfoUtils::InitMsgInfoByDataFlowInfo(ExchangeService::MsgInfo &msg_info, const DataFlowInfo &info,
+                                                    bool contains_n_mapping_node) {
+  msg_info.start_time = info.GetStartTime();
+  msg_info.end_time = info.GetEndTime();
+  msg_info.flags = info.GetFlowFlags();
+  uint64_t user_assign_trans_id = info.GetTransactionId();
+  if ((user_assign_trans_id > 0) && DataFlowInfoUtils::HasCustomTransactionId(info)) {
+    if (contains_n_mapping_node) {
+      msg_info.trans_id = user_assign_trans_id;
+      msg_info.data_flag |= kCustomTransIdFlagBit;
+    } else {
+      GELOGW("cannot assign transaction id=%lu as no contains_n-mapping node or exception_catch not set, ignore it",
+             user_assign_trans_id);
+    }
+  }
+}
+
+void DataFlowInfoUtils::InitDataFlowInfoByMsgInfo(DataFlowInfo &info, const ExchangeService::MsgInfo &msg_info) {
+  info.SetStartTime(msg_info.start_time);
+  info.SetEndTime(msg_info.end_time);
+  info.SetFlowFlags(msg_info.flags);
+  info.SetTransactionId(msg_info.trans_id);
+  if (info.impl_ != nullptr) {
+    bool has_custom_trans_id = (msg_info.data_flag & kCustomTransIdFlagBit) != 0;
+    info.impl_->has_custom_transaction_id_ = has_custom_trans_id;
+  }
+}
+
 }  // namespace ge

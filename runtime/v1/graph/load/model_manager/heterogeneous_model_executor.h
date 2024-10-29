@@ -282,9 +282,6 @@ class HeterogeneousModelExecutor {
   Status GetOrCreateDataAligner(const std::vector<uint32_t> &fetch_indexes,
                                 std::shared_ptr<DataFlowDataAligner> &data_aligner);
 
-  Status InitMsgInfoByDataFlowInfo(ExchangeService::MsgInfo &msg_info, const DataFlowInfo &info) const;
-  Status InitDataFlowInfoByMsgInfo(DataFlowInfo &info, const ExchangeService::MsgInfo &msg_info) const;
-
   FlowModelPtr flow_model_;
   std::shared_ptr<const ModelRelation> model_relation_;
   uint32_t deployed_model_id_;

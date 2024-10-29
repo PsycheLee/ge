@@ -11,6 +11,7 @@
 #include "securec.h"
 #include "common/checker.h"
 #include "common/ge_common/util.h"
+#include "data_flow_info_utils.h"
 
 namespace ge {
 AlignCacheData::~AlignCacheData() {
@@ -78,10 +79,7 @@ Status AlignCacheData::Take(std::vector<GeTensor> &data, DataFlowInfo &info) {
       ret = msg_info.ret_code;
     }
     if (need_set_data_flow_info) {
-      info.SetStartTime(msg_info.start_time);
-      info.SetEndTime(msg_info.end_time);
-      info.SetFlowFlags(msg_info.flags);
-      info.SetTransactionId(msg_info.trans_id);
+      DataFlowInfoUtils::InitDataFlowInfoByMsgInfo(info, msg_info);
       (void)info.SetUserData(tensor_with_head.user_data, kMaxUserDataSize);
       need_set_data_flow_info = false;
     }

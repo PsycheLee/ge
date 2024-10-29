@@ -27,6 +27,7 @@
 #include "graph/utils/op_type_utils.h"
 #include "framework/common/string_util.h"
 #include "proto/task.pb.h"
+#include "data_flow_info_utils.h"
 
 namespace ge {
 namespace {
@@ -1740,7 +1741,7 @@ void HeterogeneousModelExecutor::FindGroupEntryIndexBySchedule(DeployPlan::DstGr
     auto iter = queue_status_info_.find(group_info.routes[i].endpoint_index);
     if (iter == queue_status_info_.end()) {
       // 异常流程，设置默认状态
-      QueueStatus status;
+      QueueStatus status{};
       status.queue_depth = 0;
       status.device_id = device_id;
       status.device_type = device_type;
@@ -2313,34 +2314,6 @@ Status HeterogeneousModelExecutor::GetRedeployStatus() {
   return SUCCESS;
 }
 
-Status HeterogeneousModelExecutor::InitMsgInfoByDataFlowInfo(ExchangeService::MsgInfo &msg_info,
-                                                             const DataFlowInfo &info) const {
-  msg_info.start_time = info.GetStartTime();
-  msg_info.end_time = info.GetEndTime();
-  msg_info.flags = info.GetFlowFlags();
-  uint64_t user_assign_trans_id = info.GetTransactionId();
-  if (user_assign_trans_id > 0) {
-    if (contains_n_mapping_node_) {
-      msg_info.trans_id = user_assign_trans_id;
-    } else {
-      GELOGW("cannot assign transaction id=%lu as no contains_n-mapping node or exception_catch not set, ignore it",
-             user_assign_trans_id);
-    }
-  }
-  return SUCCESS;
-}
-
-Status HeterogeneousModelExecutor::InitDataFlowInfoByMsgInfo(DataFlowInfo &info,
-                                                             const ExchangeService::MsgInfo &msg_info) const {
-  info.SetStartTime(msg_info.start_time);
-  info.SetEndTime(msg_info.end_time);
-  info.SetFlowFlags(msg_info.flags);
-  if (contains_n_mapping_node_) {
-    info.SetTransactionId(msg_info.trans_id);
-  }
-  return SUCCESS;
-}
-
 Status HeterogeneousModelExecutor::FeedRawData(const std::vector<RawData> &raw_data_list,
                                                const uint32_t index, const DataFlowInfo &info,
                                                const int32_t timeout) {
@@ -2351,7 +2324,7 @@ Status HeterogeneousModelExecutor::FeedRawData(const std::vector<RawData> &raw_d
   GE_CHK_BOOL_RET_STATUS(ExecutionRuntime::IsHeterogeneous(), FAILED, "Feed data is only support Heterogeneous.");
   ExchangeService::MsgInfo msg_info{};
   msg_info.msg_type = kRawDataMsg;
-  GE_CHK_STATUS_RET(InitMsgInfoByDataFlowInfo(msg_info, info), "init msg info by data flow info failed");
+  DataFlowInfoUtils::InitMsgInfoByDataFlowInfo(msg_info, info, contains_n_mapping_node_);
   ExchangeService::ControlInfo control_info{};
   control_info.timeout = timeout;
   control_info.msg_info = &msg_info;
@@ -2380,7 +2353,7 @@ Status HeterogeneousModelExecutor::FeedData(const std::vector<uint32_t> &indexes
                          kQueueNeverTimeout, timeout);
   GELOGD("Start to feed data, size:%zu, timeout:%d", inputs.size(), timeout);
   ExchangeService::MsgInfo msg_info{};
-  GE_CHK_STATUS_RET(InitMsgInfoByDataFlowInfo(msg_info, info), "init msg info by data flow info failed");
+  DataFlowInfoUtils::InitMsgInfoByDataFlowInfo(msg_info, info, contains_n_mapping_node_);
   ExchangeService::ControlInfo control_info{};
   control_info.timeout = timeout;
   control_info.msg_info = &msg_info;
@@ -2497,7 +2470,7 @@ Status HeterogeneousModelExecutor::FetchData(const std::vector<uint32_t> &indexe
     }
     if (!set_data_flow_info) {
       GE_CHK_STATUS_RET(info.SetUserData(control_info.user_data, kMaxUserDataSize), "Failed to set user data.");
-      InitDataFlowInfoByMsgInfo(info, msg_info);
+      DataFlowInfoUtils::InitDataFlowInfoByMsgInfo(info, msg_info);
       set_data_flow_info = true;
     }
   }
@@ -2579,10 +2552,6 @@ Status HeterogeneousModelExecutor::AlignFetchData(const std::vector<uint32_t> &f
     }
     // clear ret code
     msg_info.ret_code = 0;
-  }
-  if (!contains_n_mapping_node_) {
-    // only contain n-mapping take trans id out.
-    info.SetTransactionId(0UL);
   }
   return (status == SUCCESS && deploy_state_.load() == kCallbackRedeployDone) ? ACL_ERROR_GE_SUBHEALTHY : status;
 }
