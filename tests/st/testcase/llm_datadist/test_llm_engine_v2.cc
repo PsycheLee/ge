@@ -202,6 +202,8 @@ TEST_F(LLMDataDistV2STest, Prompt) {
 }
 
 TEST_F(LLMDataDistV2STest, Decoder) {
+  setenv("HCCL_RDMA_TC", "236", 1);
+  setenv("HCCL_RDMA_SL", "5", 1);
   uint64_t prompt_cluster_id = 0U;
   std::string model_name = "model_" + std::to_string(0);
   // 测试 LLMDataDist 类的初始化
@@ -267,6 +269,8 @@ TEST_F(LLMDataDistV2STest, Decoder) {
   EXPECT_EQ(llm_engine.DeallocateCache(tmp_cached_tensors.cache_id), ge::SUCCESS);
   EXPECT_EQ(llm_engine.DeallocateCache(cached_tensors.cache_id), ge::SUCCESS);
   EXPECT_EQ(llm_engine.UnlinkClusters(clusters, rets), ge::SUCCESS);
+  unsetenv("HCCL_RDMA_TC");
+  unsetenv("HCCL_RDMA_SL");
 }
 
 TEST_F(LLMDataDistV2STest, RunModel) {
