@@ -131,11 +131,14 @@ class HybridModelRtV2Executor : public HybridModelExecutor {
   GraphExecutionContext* GetContext() override {
     return &context_;
   }
-
+  Status HandleResult(const Status exec_ret,
+                      const uint32_t data_id, HybridModelExecutor::ExecuteArgs &args,
+                      OutputData *const output_data, std::shared_ptr<ModelListener> listener) const override;
  private:
   Status PrepareInputData(InputData &current_data, const HybridModelExecutor::ExecuteArgs &args) const;
   Status PostProcResult(std::vector<GeTensor> &outputs) const;
   Status InitCtx();
+  Status AllocatorRecycle(const rtStream_t stream) const;
 
   class RunCtx {
     friend class HybridModelRtV2Executor;

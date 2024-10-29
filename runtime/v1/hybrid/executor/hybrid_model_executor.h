@@ -66,9 +66,9 @@ class HybridModelExecutor {
                              const GeShape &shape, const DataBuffer &data_buf, int64_t &tensor_size);
   Status CopyDataToExecutArgs(const int64_t tensor_size, HybridModelExecutor::ExecuteArgs &args,
                               const size_t input_index, const DataBuffer &data_buf) const;
-  Status HandleResult(const Status exec_ret,
-                      const uint32_t data_id, HybridModelExecutor::ExecuteArgs &args,
-                      OutputData *const output_data, std::shared_ptr<ModelListener> listener) const;
+  virtual Status HandleResult(const Status exec_ret,
+                              const uint32_t data_id, HybridModelExecutor::ExecuteArgs &args,
+                              OutputData *const output_data, std::shared_ptr<ModelListener> listener) const;
   Status OnComputeDone(const uint32_t data_index, const uint32_t result_code, std::vector<ge::Tensor> &outputs,
                        const std::shared_ptr<ModelListener> listener) const;
   uint64_t iterator_count_ = 0U;
