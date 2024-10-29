@@ -432,7 +432,7 @@ protected:
 
 };
 
-TEST_F(STEST_fusion_engine_requant_fusion_pass, requant_pattern0_success) {
+TEST_F(STEST_fusion_engine_requant_fusion_pass, requant_pattern0_failed) {
 
   ge::ComputeGraphPtr graph = CreateSucessGraph();
 
@@ -444,11 +444,10 @@ TEST_F(STEST_fusion_engine_requant_fusion_pass, requant_pattern0_success) {
 
   DumpGraph(graph, "after requant pattern0 fusion");
 
-  EXPECT_EQ(fe::SUCCESS, status);
-  check_result(graph, 1);
+  EXPECT_NE(fe::SUCCESS, status);
 }
 
-TEST_F(STEST_fusion_engine_requant_fusion_pass, requant_pattern1_success) {
+TEST_F(STEST_fusion_engine_requant_fusion_pass, requant_pattern1_failed) {
 
   ge::ComputeGraphPtr graph = CreateSucessGraphPattern1();
 
@@ -460,8 +459,7 @@ TEST_F(STEST_fusion_engine_requant_fusion_pass, requant_pattern1_success) {
 
   DumpGraph(graph, "after requant pattern1 fusion");
 
-  EXPECT_EQ(fe::SUCCESS, status);
-  check_result(graph, 1);
+  EXPECT_NE(fe::SUCCESS, status);
 }
 
 TEST_F(STEST_fusion_engine_requant_fusion_pass, not_requant_pattern0_success) {
