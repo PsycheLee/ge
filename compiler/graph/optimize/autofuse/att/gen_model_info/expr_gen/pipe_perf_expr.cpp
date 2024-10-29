@@ -272,10 +272,16 @@ void GetAxisOrders(const std::vector<std::vector<SubAxisPtr>> &valid_axis,
     if (!axis_group.empty()) {
       auto innerest_axis = axis_group.back();
       auto orig_axis = innerest_axis->orig_axis;
-      if ((tensor_axis_stride.find(orig_axis) != tensor_axis_stride.end()) &&
-        ((tensor_axis_stride.at(orig_axis)->Eq(IntImm(0))) ||
-         (tensor_axis_stride.at(orig_axis)->Eq(IntImm(1))))) {
-        special_axis_group.emplace_back(axis_group);
+      // stride 为 0的轴暂时不用处理
+      if ((tensor_axis_stride.find(orig_axis) != tensor_axis_stride.end())) {
+        if (tensor_axis_stride.at(orig_axis)->Eq(IntImm(0))) {
+          continue;
+        }
+        if (tensor_axis_stride.at(orig_axis)->Eq(IntImm(1))) {
+          special_axis_group.emplace_back(axis_group);
+          continue;
+        }
+        axis_orders.emplace_back(axis_group);
       } else {
         axis_orders.emplace_back(axis_group);
       }
@@ -298,6 +304,9 @@ Status GetTensorShapeInfo(const OrigAxisTree &axis_trees, const std::vector<SubA
       axis_extent = Mul(axis_extent, axis->repeat.GetSize());
     }
     tensor_shape_info.dims.emplace_back(axis_extent);
+  }
+  if (tensor_shape_info.dims.empty()) {
+    tensor_shape_info.dims.emplace_back(IntImm(1));
   }
   tensor_shape_info.data_type = tensor->data_type;
   tensor_shape_info.loc = tensor->loc;

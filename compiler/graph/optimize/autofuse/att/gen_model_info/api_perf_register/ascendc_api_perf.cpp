@@ -141,7 +141,11 @@ std::map<PipeType, Expr> Copy(const std::string &op_type, const std::vector<Tens
   }
   Expr data_size = Mul(dim_product, IntImm(data_type_size));
   auto cycles = Div(data_size, kBandwidthMap.at(op_type));
-  auto weight = Div(IntImm(256), Sub(Mul(dims.back(), kInitA), kInitB));
+  Expr dens = Sub(Mul(dims.back(), kInitA), kInitB);
+  if (dens->Eq(IntImm(0))) {
+    dens = IntImm(1);
+  }
+  auto weight = Div(IntImm(256), dens);
   perf[GetPipeType(op_type)] = Mul(cycles, weight);
   return perf;
 }
@@ -163,7 +167,11 @@ std::map<PipeType, Expr> CopyGMtoL1(const std::string &op_type, const std::vecto
   Expr data_size = Mul(dim_product, IntImm(data_type_size));
   auto cycles = Div(data_size, kBandwidthMap.at(op_type));
   cycles = Add(cycles, kNd2NzStartCost);
-  auto weight = Div(IntImm(256), Sub(Mul(dims.back(), kInitA), kInitB));
+  Expr dens = Sub(Mul(dims.back(), kInitA), kInitB);
+  if (dens->Eq(IntImm(0))) {
+    dens = IntImm(1);
+  }
+  auto weight = Div(IntImm(256), dens);
   perf[GetPipeType(op_type)] = Mul(cycles, weight);
   return perf;
 }
@@ -185,7 +193,11 @@ std::map<PipeType, Expr> CopyFromL1(const std::string &op_type, const std::vecto
   Expr data_size = Mul(dim_product, IntImm(data_type_size));
   auto cycles = Div(data_size, kBandwidthMap.at(op_type));
   cycles = Add(cycles, kMte1StartCost);
-  auto weight = Div(IntImm(256), Sub(Mul(dims.back(), kInitA), kInitB));
+  Expr dens = Sub(Mul(dims.back(), kInitA), kInitB);
+  if (dens->Eq(IntImm(0))) {
+    dens = IntImm(1);
+  }
+  auto weight = Div(IntImm(256), dens);
   perf[GetPipeType(op_type)] = Mul(cycles, weight);
   return perf;
 }
@@ -224,7 +236,7 @@ std::map<PipeType, Expr> VectorCompute(const std::string &op_type, const std::ve
   if (input_shapes.size() == 0U || output_shapes.size() == 0U) {
     return perf;
   }
-  auto dims = input_shapes[0].dims.size() > output_shapes[0].dims.size() ?
+  auto dims = input_shapes[0].dims.size() >= output_shapes[0].dims.size() ?
               input_shapes[0].dims : output_shapes[0].dims;
   auto data_type_size = input_shapes[0].data_type_size > output_shapes[0].data_type_size ?
                         input_shapes[0].data_type_size : output_shapes[0].data_type_size;
@@ -234,7 +246,11 @@ std::map<PipeType, Expr> VectorCompute(const std::string &op_type, const std::ve
   }
   Expr data_size = Mul(dim_product, IntImm(data_type_size));
   auto cycles = Div(data_size, IntImm(128));
-  auto weight = Div(IntImm(256), Sub(Mul(dims.back(), kInitA), kInitB));
+  Expr dens = Sub(Mul(dims.back(), kInitA), kInitB);
+  if (dens->Eq(IntImm(0))) {
+    dens = IntImm(1);
+  }
+  auto weight = Div(IntImm(256), dens);
   cycles = Mul(cycles, weight);
   perf[GetPipeType(op_type)] = Add(cycles, kHeadCost);
   return perf;
@@ -639,9 +655,11 @@ REGISTER_EVAL_FUNC(kMoveGmToUb, LoadApi, PipeType::AIV_MTE2);
 REGISTER_EVAL_FUNC(kExp, VectorCompute, PipeType::AICORE_VEC);
 REGISTER_EVAL_FUNC(kSub, VectorCompute, PipeType::AICORE_VEC);
 REGISTER_EVAL_FUNC(kDiv, DivCompute, PipeType::AICORE_VEC);
+// reduce类算子要按输入来计算代价
 REGISTER_EVAL_FUNC(kMax, VectorCompute, PipeType::AICORE_VEC);
 REGISTER_EVAL_FUNC(kSum, VectorCompute, PipeType::AICORE_VEC);
 REGISTER_EVAL_FUNC(kCast, CastCompute, PipeType::AICORE_VEC);
+// broadcast要按输出size来计算代价
 REGISTER_EVAL_FUNC(kBroadcast, VectorCompute, PipeType::AICORE_VEC);
 REGISTER_EVAL_FUNC(kMul, MulCompute, PipeType::AICORE_VEC);
 REGISTER_EVAL_FUNC(kNeg, VectorCompute, PipeType::AICORE_VEC);

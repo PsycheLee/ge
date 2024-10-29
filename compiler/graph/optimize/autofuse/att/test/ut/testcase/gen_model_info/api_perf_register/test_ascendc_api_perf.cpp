@@ -192,7 +192,7 @@ TEST_F(TestAscendcApiPerf, case4)
   auto perf = GetPerfFunc(op_type);
   auto ret = perf(op_type, input_shapes, output_shapes, left_space);
   std::cout << ret.begin()->second->Str() << std::endl;
-  EXPECT_EQ(ret.begin()->second->Str(), "(double)(8036)/(double)(9)");
+  EXPECT_EQ(ret.begin()->second->Str(), "(double)(4132)/(double)(33)");
 }
 
 TEST_F(TestAscendcApiPerf, case5)
@@ -222,5 +222,5 @@ TEST_F(TestAscendcApiPerf, case5)
   auto perf = GetPerfFunc(op_type);
   auto ret = perf(op_type, input_shapes, output_shapes, left_space);
   std::cout << ret.begin()->second->Str() << std::endl;
-  EXPECT_EQ(ret.begin()->second->Str(), "(double)(8036)/(double)(3)");
+  EXPECT_EQ(ret.begin()->second->Str(), "(double)(4132)/(double)(11)");
 }

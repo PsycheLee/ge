@@ -267,7 +267,7 @@ void ScheduleBroadcast(ge::AscGraph &graph) {
   graph.ApplySplit(broad, z1T->id, z1t->id);
   graph.ApplyMerge(broad, z0z1T.id);
   graph.ApplySplit(broad, z0z1TB->id, z0z1Tb->id);
-  broad->attr.sched.loop_axis = z1T->id;
+  broad->attr.sched.loop_axis = z0z1Tb->id;
   broad->outputs[0].vectorized_axis = {z1t->id};
 
 }
