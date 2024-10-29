@@ -772,8 +772,9 @@ ge::EdgeSrcEndpoint ConstantExpressionMotion::GetSrcFromInitGraph(ge::FastNode *
 }
 
 ge::EdgeSrcEndpoint ConstantExpressionMotion::GetInitOut(ge::FastNode *const inner_data) const {
-  if (cached_inner_datas_to_init_out_.find(inner_data) != cached_inner_datas_to_init_out_.end()) {
-    return cached_inner_datas_to_init_out_.at(inner_data);
+  const auto it = cached_inner_datas_to_init_out_.find(inner_data);
+  if (it != cached_inner_datas_to_init_out_.cend()) {
+    return it->second;
   }
   return {};
 }
