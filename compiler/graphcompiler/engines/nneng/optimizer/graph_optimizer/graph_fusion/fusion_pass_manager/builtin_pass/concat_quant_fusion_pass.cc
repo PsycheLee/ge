@@ -12,6 +12,7 @@
 #include <vector>
 #include "common/fe_inner_attr_define.h"
 #include "common/fe_utils.h"
+#include "common/platform_utils.h"
 #include "common/util/op_info_util.h"
 #include "graph/utils/attr_utils.h"
 #include "graph/utils/graph_utils.h"
@@ -40,9 +41,16 @@
  *         quant1                                |
  */
 namespace fe {
-static const std::string PATTERN_CONCAT = "concat";
-static const std::string PATTERN_QUANT = "quant";
+namespace {
+const std::string PATTERN_CONCAT = "concat";
+const std::string PATTERN_QUANT = "quant";
+const std::string kIntrinsicFixPipePreActFuncList = "Intrinsic_fix_pipe_pre_act_func_list";
+const unordered_set<std::string> kReluGroup = {"Relu", "Relu6", "PRelu", "LeakyRelu"};
+
+const std::map<std::string, std::string> kReluGroupMap = {
+    {"Relu", "normal_relu"}, {"LeakyRelu", "scalar_relu"}, {"PRelu", "vector_relu"}, {"Relu6", "clip_relu"}};
 const size_t kDimsSizeLimit = 4;
+}  // namespace
 
 vector<FusionPattern *> ConcatQuantFusionPass::DefinePatterns() {
   vector<FusionPattern *> patterns;
@@ -157,19 +165,48 @@ bool ConcatQuantFusionPass::CanForwardQuant(const ge::NodePtr &concat_node) cons
 }
 
 bool ConcatQuantFusionPass::CanFusionWithQuant(const ge::NodePtr &node) const {
-  auto tmp_node_type = node->GetType();
-  auto node_type = tmp_node_type;
-  if (tmp_node_type == RELU) {
-    if (node->GetInAllNodes().empty()) {
+  if (node->GetInAllNodes().empty()) {
     FE_LOGD("[GraphOpt][ConcatQuatFus][CanFusionWithQuant] relu innode is empty, not fusion.");
     return false;
   }
+
+  auto tmp_node_type = node->GetType();
+  auto node_type = tmp_node_type;
+
+  PlatFormInfos platform_infos;
+  OptionalInfos optional_infos;
+  if (PlatformInfoManager::Instance().GetPlatformInfoWithOutSocVersion(platform_infos, optional_infos) != SUCCESS) {
+    FE_LOGW("Get platform information without soc version is failed");
+    return false;
+  }
+
+  std::map<std::string, std::vector<std::string>> intrinsic_map = platform_infos.GetFixPipeDtypeMap();
+  auto intr_iter = intrinsic_map.find(kIntrinsicFixPipePreActFuncList);
+  // 平台是否支持fixpipe
+  if (intr_iter == intrinsic_map.end()) {
+    return false;
+  }
+
+  bool is_pec_act_enable = false;
+  // 输入节点Relu类算子且被act单元支持
+  if (kReluGroupMap.find(tmp_node_type) != kReluGroupMap.end()) {
+    if (find(intr_iter->second.begin(), intr_iter->second.end(), kReluGroupMap.find(tmp_node_type)->second) !=
+        intr_iter->second.end()) {
+      is_pec_act_enable = true;
+    } else {
+      return false;
+    }
+  }
+
+  if ((kReluGroup.count(tmp_node_type) > 0) && is_pec_act_enable) {
     node_type = node->GetInAllNodes().at(0)->GetType();
   }
+
   if (node_type != ASCEND_DEQUANT) {
     FE_LOGD("[GraphOpt][ConcatQuatFus][CanFusionWithQuant] Do not match dequant before concat.");
     return false;
   }
+
   return true;
 }
 

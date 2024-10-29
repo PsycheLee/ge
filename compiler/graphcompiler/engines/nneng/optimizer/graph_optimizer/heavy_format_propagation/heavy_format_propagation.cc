@@ -2396,6 +2396,9 @@ bool HeavyFormatPropagation::IsHeavyFormatSupported(const ge::NodePtr &current_n
   vector<uint32_t> input_sub_formats;
   auto heavy_format = next_node_info->propagation_info.heavy_format;
   uint32_t sub_format = static_cast<uint32_t>(next_node_info->propagation_info.sub_format);
+  if (sub_format < DEFAULT_SUB_FORMAT) {
+    sub_format = DEFAULT_SUB_FORMAT;
+  }
   if (format_dtype_querier_ptr_->GetSupportFormatSubFormat(next_node_info->current_node_op_kernel_ptr, input_info,
                                                            next_node_info->current_node, input_formats,
                                                            input_sub_formats, sub_format) != SUCCESS) {
@@ -2404,9 +2407,6 @@ bool HeavyFormatPropagation::IsHeavyFormatSupported(const ge::NodePtr &current_n
     return false;
   }
 
-  if (sub_format < DEFAULT_SUB_FORMAT) {
-    sub_format = DEFAULT_SUB_FORMAT;
-  }
   if (IsSuppoertedFormat(heavy_format, sub_format, input_formats, input_sub_formats)) {
     FE_LOGD("Propagation continue, heavy format %s, sub_format %u, weight %s.", FormatToStr(heavy_format).c_str(),
             sub_format, current_node->GetName().c_str());
