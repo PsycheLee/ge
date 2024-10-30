@@ -12,6 +12,7 @@
 #include "graph/debug/ge_attr_define.h"
 #include "graph/utils/op_type_utils.h"
 #include "graph/partition/partition_utils.h"
+#include "pne/pne_model.h"
 
 namespace ge {
 bool HeterogeneousBuildPolicy::IsNeedBuildSubgraph(const NodesClusterPtr &cluster) const {
@@ -50,9 +51,7 @@ std::string HeterogeneousBuildPolicy::GetPneEngineName(const NodesClusterPtr &cl
 
 std::string HeterogeneousBuildPolicy::GetSubgraphName(const NodesClusterPtr &cluster) const {
   string pne_engine = GetPneEngineName(cluster);
-  if (pne_engine.empty()) {
-    "HeterEngine_NPU_" + std::to_string(cluster->Id());
-  }
+  pne_engine = pne_engine.empty() ? PNE_ID_NPU : pne_engine;
   return "HeterEngine_" + pne_engine + "_" + std::to_string(cluster->Id());
 }
 }  // namespace ge

@@ -1079,4 +1079,26 @@ TEST_F(UtestHeterogeneousPartition, heterogeneous_partition_ctl_edge) {
   ASSERT_NE(partitioned_call_nodes[0]->GetOutControlAnchor(), nullptr);
   ASSERT_EQ(partitioned_call_nodes[0]->GetOutControlAnchor()->GetPeerInControlAnchors().size(), 1);
 }
+
+TEST_F(UtestHeterogeneousPartition, heterogeneous_build_policy_get_name) {
+  DEF_GRAPH(graph1) {
+    auto data_0 = OP_CFG(DATA)
+        .InCnt(1)
+        .TensorDesc(FORMAT_ND, DT_INT32, {16});
+    auto net_output = OP_CFG(NETOUTPUT)
+        .InCnt(1)
+        .OutCnt(1)
+        .TensorDesc(FORMAT_ND, DT_INT32, {-1});
+    CHAIN(NODE("_arg_0", data_0)->NODE("Node_Output", net_output));
+  };
+  auto root_graph = ToComputeGraph(graph1);
+  (void) AttrUtils::SetStr(*root_graph, ATTR_NAME_SESSION_GRAPH_ID, "0");
+  auto data_node = root_graph->FindNode("_arg_0");
+  ASSERT_NE(data_node, nullptr);
+  auto data_cluster = MakeShared<NodesCluster>(data_node, 2);
+  ASSERT_NE(data_cluster, nullptr);
+  HeterogeneousBuildPolicy policy;
+  std::string expect_name = "HeterEngine_NPU_2";
+  EXPECT_EQ(policy.GetSubgraphName(data_cluster), expect_name);
+}
 } // namespace ge
