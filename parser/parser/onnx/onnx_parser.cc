@@ -40,6 +40,11 @@
 #include "subgraph_adapter/subgraph_adapter_factory.h"
 #include "framework/common/types.h"
 #include "mmpa/mmpa_api.h"
+#include "common/checker.h"
+#include "graph/ge_context.h"
+#include "common/ge_common/ge_types.h"
+#include "graph/ascend_string.h"
+#include "graph/normal_graph/compute_graph_impl.h"
 
 namespace {
 const char *const kLocation = "location";
@@ -712,6 +717,18 @@ Status OnnxModelParser::GetGraphInputs(ge::onnx::GraphProto &onnx_graph, std::ve
     return SUCCESS;
 }
 
+Status OnnxModelParser::GetAllGraphNodes(ge::onnx::GraphProto &onnx_graph,
+                                         std::vector<ge::Operator> &ops) const {
+  for (int i = 0; i < onnx_graph.node_size(); i++) {
+    ge::onnx::NodeProto *node = onnx_graph.mutable_node(i);
+    const auto iter = name_operator_.find(node->name());
+    GE_ASSERT_TRUE(iter != name_operator_.end(),
+        "Cannot find node: %s in graph", node->name().c_str());
+    ops.emplace_back(iter->second);
+  }
+  return SUCCESS;
+}
+
 Status OnnxModelParser::GetGraphOutputs(std::vector<std::pair<Operator, std::vector<size_t>>> &output_ops,
                                         ParserUtils::OutputMapping &out_tensor_to_nodes) {
   for (auto output_name : output_node_names_) {
@@ -1039,7 +1056,18 @@ Status OnnxModelParser::ModelParseToGraphImpl(bool is_subgraph, ge::onnx::GraphP
     GELOGE(ret, "[Get][GraphInputs] failed.");
     return ret;
   }
-  graph.SetInputs(input_ops);
+  std::string topo_sorting_mode_str;
+  ge::GetContext().GetOption(ge::OPTION_TOPOSORTING_MODE, topo_sorting_mode_str);
+  const int32_t base = 10;
+  auto topo_sorting_mode = topo_sorting_mode_str.empty() ? TopoSortingMode::kDFS :
+      static_cast<TopoSortingMode>(std::strtol(topo_sorting_mode_str.c_str(), nullptr, base));
+  if (topo_sorting_mode == TopoSortingMode::kStableRDFS) {
+    std::vector<ge::Operator> ops;
+    GE_ASSERT_SUCCESS(GetAllGraphNodes(onnx_graph, ops));
+    GE_ASSERT_SUCCESS(GraphUtilsEx::CreateGraphFromOperatorWithStableTopo(graph, ops));
+  } else {
+    graph.SetInputs(input_ops);
+  }
 
   // 10. Get output info and set outpus for subgraph
   std::vector<std::pair<Operator, std::vector<size_t>>> output_ops;

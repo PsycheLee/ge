@@ -20,6 +20,8 @@
 #include "depends/ops_stub/ops_stub.h"
 #include "framework/omg/parser/parser_factory.h"
 #include "parser/onnx/onnx_util.h"
+#include "graph/ge_local_context.h"
+#include "common/ge_common/ge_types.h"
 #define private public
 #include "parser/onnx/onnx_parser.h"
 #include "parser/onnx/onnx_file_constant_parser.h"
@@ -174,6 +176,26 @@ TEST_F(STestOnnxParser, onnx_parser_expand_one_to_many) {
   ge::Graph graph;
   auto ret = ge::aclgrphParseONNX(model_file.c_str(), parser_params, graph);
   EXPECT_EQ(ret, GRAPH_SUCCESS);
+
+  MemBuffer *buffer = ParerSTestsUtils::MemBufferFromFile(model_file.c_str());
+  ret = ge::aclgrphParseONNXFromMem(reinterpret_cast<char *>(buffer->data), buffer->size, parser_params, graph);
+  EXPECT_EQ(ret, GRAPH_SUCCESS);
+}
+
+TEST_F(STestOnnxParser, onnx_parser_expand_one_to_many_with_stable_sort) {
+  std::string case_dir = __FILE__;
+  case_dir = case_dir.substr(0, case_dir.find_last_of("/"));
+  std::string model_file = case_dir + "/origin_models/onnx_clip_v9.onnx";
+  std::map<ge::AscendString, ge::AscendString> parser_params;
+  ge::Graph graph;
+  auto graph_options = GetThreadLocalContext().GetAllGraphOptions();
+  graph_options[OPTION_TOPOSORTING_MODE] = "3";
+  GetThreadLocalContext().SetGraphOption(graph_options);
+  auto ret = ge::aclgrphParseONNX(model_file.c_str(), parser_params, graph);
+  EXPECT_EQ(ret, GRAPH_SUCCESS);
+  graph_options = GetThreadLocalContext().GetAllGraphOptions();
+  graph_options[OPTION_TOPOSORTING_MODE] = "";
+  GetThreadLocalContext().SetGraphOption(graph_options);
 
   MemBuffer *buffer = ParerSTestsUtils::MemBufferFromFile(model_file.c_str());
   ret = ge::aclgrphParseONNXFromMem(reinterpret_cast<char *>(buffer->data), buffer->size, parser_params, graph);

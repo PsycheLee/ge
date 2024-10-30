@@ -46,7 +46,7 @@ class ConstantExpressionMotion : public Pass {
   ge::FastNode *cached_init_node_{nullptr};
   ge::FastNode *cached_de_init_node_{nullptr};
   EquivalantNodesFromMainToInit cached_equivalant_nodes_;
-  std::map<ge::FastNode *, ge::EdgeSrcEndpoint> cached_inner_datas_to_init_out_;
+  std::unordered_map<ge::FastNode *, ge::EdgeSrcEndpoint> cached_inner_datas_to_init_out_;
   std::vector<ge::FastNode *> no_op_src_nodes_;  // 用于缓存需要连接到 NOOP 的 src_node
 };
 }  // namespace bg

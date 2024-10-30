@@ -86,6 +86,7 @@ class GE_FUNC_VISIBILITY DataFlowInfo {
 
  private:
   std::shared_ptr<DataFlowInfoImpl> impl_;
+  friend class DataFlowInfoUtils;
 };
 }  // namespace ge
 #endif  // INC_EXTERNAL_GE_GE_DATA_FLOW_API_H

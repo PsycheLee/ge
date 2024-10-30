@@ -18,6 +18,7 @@
 #include "checker/checker_log.h"
 #include "exec_runtime/execution_runtime.h"
 #include "common/memory/mem_type_utils.h"
+#include "graph/manager/graph_var_manager.h"
 
 namespace ge {
 namespace {
@@ -329,7 +330,7 @@ bool MemLayoutConflictUtil::IsSupportUserInputNopaddingContinuousOutput(const Co
 bool MemLayoutConflictUtil::IsAddressRefreshable(const NodePtr &node) {
   GE_ASSERT_NOTNULL(node);
   const auto type = node->GetType();
-  if ((type == STREAMSWITCH) || (type == LABELSWITCHBYINDEX)) {
+  if ((type == STREAMSWITCH) || (type == STREAMSWITCHN) ||(type == LABELSWITCHBYINDEX)) {
     return false;
   }
 
@@ -800,6 +801,7 @@ Status MemLayoutConflictUtil::IsGraphExistMemConflictSymbol(const ComputeGraphPt
   graph_info.is_root_graph_static = IsStaticGraph(root_graph);
   graph_info.is_feature_map_refreshable = IsGraphFeatureMapRefreshable(graph);
   graph_info.is_support_user_input_nopadding_continuous_output = IsSupportUserInputNopaddingContinuousOutput(graph);
+  graph_info.is_physical_memory_refreshable = VarManager::IsGeUseExtendSizeMemoryFull();
 
   for (auto &symbol_to_anchor : symbol_to_anchors) {
     for (auto &anchor : symbol_to_anchor.second) {
@@ -817,9 +819,9 @@ Status MemLayoutConflictUtil::IsGraphExistMemConflictSymbol(const ComputeGraphPt
     AnchorSet conflict_set;
     GE_ASSERT_SUCCESS(FindConflictNodes(all_nodes, conflict_set, graph_info, checker),
                       "[Call][FindConflictNodes] for graph:%s, symbol: %s, is_root_graph_static: %d, "
-                      "is_feature_map_refreshable: %d",
+                      "is_feature_map_refreshable: %d, is_physical_memory_refreshable: %d",
                       graph->GetName().c_str(), anchor_iter.first.c_str(), graph_info.is_root_graph_static,
-                      graph_info.is_feature_map_refreshable);
+                      graph_info.is_feature_map_refreshable, graph_info.is_physical_memory_refreshable);
     if (!conflict_set.empty()) {
       has_conflict = true;
       GELOGI("[MemConflict] Graph %s has conflict symbol %s", graph->GetName().c_str(), anchor_iter.first.c_str());

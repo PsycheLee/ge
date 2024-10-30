@@ -110,6 +110,7 @@ add_executable(graph_engine_test
     "${AIR_CODE_DIR}/tests/st/testcase/test_concat_notask_pass.cc"
     "${AIR_CODE_DIR}/tests/st/testcase/test_optimization_option.cc"
     "${AIR_CODE_DIR}/tests/st/testcase/dump/static_shape/static_shape_dump_test.cc"
+    "${AIR_CODE_DIR}/tests/ut/ge/graph/optimize/graph_lint_unittest.cc"
 )
 
 add_dependencies(graph_engine_test mdat)

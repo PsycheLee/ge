@@ -151,6 +151,30 @@ TEST_F(UtestMemLayoutConflictNotSupportRefreshIn,
 }
 
 /*
+ *    add
+ *     |
+ *   swtich
+ *
+ *   ||
+ *   \/
+ *
+ *    add
+ *     |
+ *   identity
+ *     |
+ *   swtich
+ */
+TEST_F(UtestMemLayoutConflictNotSupportRefreshIn,
+       NotSupportRefreshInAndNoramlOut_InsertIdentityWhenDynamicAndStaticGraphMemoryReuse_Success) {
+  auto graph = MemConflictShareGraph::BuildNotSupportRefreshInAndNormalOutGraph();
+  MemLayoutConflictOptimizer mem_check_pass;
+  DynamicStaticGraphReuseMemoryOptionGuarder reuse_guarder;
+  dlog_setlevel(GE_MODULE_NAME, 1, 0);
+  ASSERT_EQ(mem_check_pass.Run(graph), GRAPH_SUCCESS);
+  EXPECT_EQ(mem_check::ResultChecker::CheckIdentityBefore(graph, {{"switch"}}), GRAPH_SUCCESS);
+}
+
+/*
  * unknown graph
  *      op1
  *       |               known sub graph

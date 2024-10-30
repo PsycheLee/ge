@@ -251,6 +251,7 @@ class KernelTaskInfo : public TaskInfo {
   void SaveL0DumpList(const size_t io_addr_size);
   void AppendIoAddr(const uint64_t addr, const uint64_t addr_type);
   Status AppendWorkspaceAddr(int32_t ir_idx);
+  Status AppendInputOutputAddrByInstanceIndex(size_t ins_idx, bool is_input);
   Status AppendInputOutputAddr(size_t ir_idx, bool is_input);
   rtArgsEx_t args_ex_{};
   rtAicpuArgsEx_t aicpu_args_ex_{};
