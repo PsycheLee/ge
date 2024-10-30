@@ -11,13 +11,11 @@
 #include <map>
 #include <queue>
 #include "securec.h"
-#include "aicpu/aicpu_schedule/aicpu_op_type_list.h"
 #include "mmpa/mmpa_api.h"
 #include "runtime_stub.h"
 #include "runtime/rt.h"
 #include "runtime/base.h"
 #include "runtime/rt_preload_task.h"
-#include "aicpu/common/aicpu_task_struct.h"
 #include "aicpu/aicpu_schedule/aicpusd_info.h"
 #include "external/runtime/rt_error_codes.h"
 #include <iostream>

@@ -29,7 +29,8 @@ using domi::tensorflow::TensorProto;
  */
 class PARSER_FUNC_VISIBILITY TensorFlowFusionOpParser : public TensorFlowOpParser {
  public:
-  /**
+   using TensorFlowOpParser::ParseParams;
+ /**
    * @ingroup domi_omg
    * @brief Analytic operator parameters
    * @param [in] v_input_const Operator parameters to be parsed

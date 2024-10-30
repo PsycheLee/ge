@@ -26,6 +26,7 @@ class PARSER_FUNC_VISIBILITY TensorFlowFusionCustomParserAdapter : public Tensor
   */
   Status ParseParams(const vector<const NodeDef *> &v_input_const, ge::NodePtr &node) const override;
 
+  using TensorFlowFusionOpParser::ParseParams;
   /**
   * @ingroup domi_parser
   * @brief Parsing model file information
