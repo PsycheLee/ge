@@ -28,7 +28,7 @@ void AddFuncDef(FlowNodeDef &flow_node_def,
 
 void SetEnvAttrs(ge::dflow::FunctionPp &pp) {
   const std::vector<std::string> kHcclEnvNames = {
-      "HCCL_RDMA_TC", "HCCL_RDMA_SL"
+      "HCCL_RDMA_TC", "HCCL_RDMA_SL", "HCCL_RDMA_TIMEOUT", "HCCL_RDMA_RETRY_CNT"
   };
   std::vector<ge::AscendString> env_names;
   std::vector<ge::AscendString> env_values;
