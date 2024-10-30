@@ -13,7 +13,6 @@
 #include "common/checker.h"
 
 namespace ge {
-const char *const CMO = "Cmo";
 const char *const kCmoDefaultStreamLabel = "_Cmo";
 
 Status AttachStreamLabelPass::Run(ComputeGraphPtr graph) {

@@ -21,7 +21,7 @@ Status UserInputAndNotSupportedAddressRefreshOutputChecker(CheckFuncContext &con
     not_refresh_node = context.node_b;
     user_in_node = context.node_a;
   }
-  if (context.graph_info.is_feature_map_refreshable) {
+  if (context.graph_info.is_feature_map_refreshable || context.graph_info.is_physical_memory_refreshable) {
     context.result.insert(not_refresh_node.node_->GetOutAnchor(not_refresh_node.index_));
     GE_MEM_LAYOUT_CONFLICT_LOGI(context, not_refresh_node);
   } else {

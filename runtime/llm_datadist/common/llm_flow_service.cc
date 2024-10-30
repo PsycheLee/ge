@@ -25,6 +25,24 @@ void AddFuncDef(FlowNodeDef &flow_node_def,
   flow_func_def.output_indices = std::move(output_indices);
   flow_node_def.flow_func_defs.emplace_back(std::move(flow_func_def));
 }
+
+void SetEnvAttrs(ge::dflow::FunctionPp &pp) {
+  const std::vector<std::string> kHcclEnvNames = {
+      "HCCL_RDMA_TC", "HCCL_RDMA_SL"
+  };
+  std::vector<ge::AscendString> env_names;
+  std::vector<ge::AscendString> env_values;
+  for (const auto &env_name : kHcclEnvNames) {
+    const auto env_value = std::getenv(env_name.c_str());
+    if (env_value != nullptr) {
+      GELOGI("[SetEnvAttrs] name = %s, value = %s", env_name.c_str(), env_value);
+      env_names.emplace_back(env_name.c_str());
+      env_values.emplace_back(env_value);
+    }
+  }
+  pp.SetInitParam("ENV_NAMES", env_names);
+  pp.SetInitParam("ENV_VALUES", env_values);
+}
 }  // namespace
 
 ge::Status LlmWorker::Initialize(const std::map<ge::AscendString, ge::AscendString> &options) {
@@ -193,6 +211,7 @@ void LlmFlowService::Finalize() {
 void LlmFlowService::SetFunctionPpInitParam(const FlowNodeDef &flow_node_def, ge::dflow::FunctionPp &pp) const {
   pp.SetInitParam("device_index", static_cast<int64_t>(flow_node_def.logical_device_index));
   pp.SetInitParam("role", flow_node_def.role.c_str());
+  SetEnvAttrs(pp);
   std::vector<int64_t> output_indices;
   for (const auto flow_func_index : flow_func_indices_) {
     int64_t out_index = -1;

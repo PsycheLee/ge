@@ -247,8 +247,14 @@ Status HeterogeneousExchangeService::SetTransId(const int32_t device_id, const u
   }
   if ((head_buf != nullptr) && (head_size >= sizeof(MsgInfo))) {
     MsgInfo *msg_info = reinterpret_cast<MsgInfo *>(static_cast<char_t *>(head_buf) + head_size - sizeof(MsgInfo));
-    GE_CHK_STATUS_RET(GenTransId(device_id, queue_id, msg_info->trans_id, 0UL),
-                      "gen trans id failed, device_id=%d, queue_id=%u.", device_id, queue_id);
+
+    uint64_t custom_trans_id = 0;
+    if ((msg_info->data_flag & kCustomTransIdFlagBit) != 0) {
+      custom_trans_id = msg_info->trans_id;
+    }
+    GE_CHK_STATUS_RET(GenTransId(device_id, queue_id, msg_info->trans_id, custom_trans_id),
+                      "gen trans id failed, device_id=%d, queue_id=%u, custom_trans_id=%lu.", device_id, queue_id,
+                      custom_trans_id);
     GELOGI("Set trans id[%lu] successfully, device id = %d, queue id = %u", msg_info->trans_id, device_id, queue_id);
   }
   return SUCCESS;
@@ -347,11 +353,11 @@ Status HeterogeneousExchangeService::Enqueue(int32_t device_id,
   if (control_info.is_shared_input) {
     rtMbufPtr_t mbuf = nullptr;
     GE_CHK_RT_RET(rtMbufBuild(const_cast<void *>(data), size, &mbuf));
-    GE_CHK_STATUS_RET_NOLOG(InitHeadInfo(device_id, queue_id, control_info, mbuf));
+    GE_CHK_STATUS_RET_NOLOG(InitHeadInfo(control_info, mbuf));
     HeterogeneousProfiler::Instance().RecordHeterogeneousProfilerEvent(ProfilerType::kStartPoint,
                                                                        ProfilerEvent::kMbufEnqueue,
                                                                        device_id, queue_id);
-    auto ret = EnqueueMbufWithTransId(device_id, queue_id, mbuf, control_info.timeout);
+    auto ret = EnqueueMbuf(device_id, queue_id, mbuf, control_info.timeout);
     HeterogeneousProfiler::Instance().RecordHeterogeneousProfilerEvent(ProfilerType::kEndPoint,
                                                                        ProfilerEvent::kMbufEnqueue,
                                                                        device_id, queue_id);
@@ -368,8 +374,7 @@ Status HeterogeneousExchangeService::Enqueue(int32_t device_id,
   return Enqueue(device_id, queue_id, size, fill_func, control_info);
 }
 
-Status HeterogeneousExchangeService::InitHeadInfo(int32_t device_id, uint32_t queue_id, const ControlInfo &control_info,
-                                                  rtMbufPtr_t mbuf) {
+Status HeterogeneousExchangeService::InitHeadInfo(const ControlInfo &control_info, rtMbufPtr_t mbuf) {
   // clear end of sequence flag
   void *priv_info = nullptr;
   uint64_t priv_size = 0UL;
@@ -384,8 +389,6 @@ Status HeterogeneousExchangeService::InitHeadInfo(int32_t device_id, uint32_t qu
     } else {
       *msg_info = *control_info.msg_info;
     }
-    GE_CHK_STATUS_RET(GenTransId(device_id, queue_id, msg_info->trans_id, msg_info->trans_id),
-                      "gen trans id failed, device_id=%d, queue_id=%u.", device_id, queue_id);
   }
   if (priv_size < static_cast<uint64_t>(kMaxUserDataSize)) {
     GELOGE(FAILED, "Failed to set user data, the mbuf head size[%lu] < user data size[%zu].", priv_size,
@@ -424,12 +427,12 @@ Status HeterogeneousExchangeService::Enqueue(int32_t device_id,
                                                                      ProfilerEvent::kMemCopyToMbuf,
                                                                      device_id, queue_id);
   GE_CHK_STATUS_RET(ret, "[CopyTo][Mbuf] failed, size = %zu", size);
-  GE_CHK_STATUS_RET_NOLOG(InitHeadInfo(device_id, queue_id, control_info, m_buf));
+  GE_CHK_STATUS_RET_NOLOG(InitHeadInfo(control_info, m_buf));
   HeterogeneousProfiler::Instance().RecordHeterogeneousProfilerEvent(ProfilerType::kStartPoint,
                                                                      ProfilerEvent::kMbufEnqueue,
                                                                      device_id, queue_id);
   const bool print_error_flag = control_info.print_error_flag;
-  ret = EnqueueMbufWithTransId(device_id, queue_id, m_buf, control_info.timeout, print_error_flag);
+  ret = EnqueueMbuf(device_id, queue_id, m_buf, control_info.timeout, print_error_flag);
   HeterogeneousProfiler::Instance().RecordHeterogeneousProfilerEvent(ProfilerType::kEndPoint,
                                                                      ProfilerEvent::kMbufEnqueue,
                                                                      device_id, queue_id);
@@ -604,11 +607,11 @@ Status HeterogeneousExchangeService::ProcessEnqueueMbuf(const int32_t device_id,
   HeterogeneousProfiler::Instance().RecordHeterogeneousProfilerEvent(ProfilerType::kEndPoint,
                                                                      ProfilerEvent::kMemCopyToMbuf,
                                                                      device_id, queue_id);
-  GE_CHK_STATUS_RET_NOLOG(InitHeadInfo(device_id, queue_id, control_info, mbuf));
+  GE_CHK_STATUS_RET_NOLOG(InitHeadInfo(control_info, mbuf));
   HeterogeneousProfiler::Instance().RecordHeterogeneousProfilerEvent(ProfilerType::kStartPoint,
                                                                      ProfilerEvent::kMbufEnqueue,
                                                                      device_id, queue_id);
-  GE_CHK_STATUS_RET(EnqueueMbufWithTransId(device_id, queue_id, mbuf, control_info.timeout), "Enqueue mbuf failed");
+  GE_CHK_STATUS_RET(EnqueueMbuf(device_id, queue_id, mbuf, control_info.timeout), "Enqueue mbuf failed");
   HeterogeneousProfiler::Instance().RecordHeterogeneousProfilerEvent(ProfilerType::kEndPoint,
                                                                      ProfilerEvent::kMbufEnqueue,
                                                                      device_id, queue_id);
@@ -619,8 +622,8 @@ Status HeterogeneousExchangeService::Enqueue(int32_t device_id, uint32_t queue_i
                                              const ControlInfo &control_info) {
   // clear end of sequence flag
   GE_CHK_RT_RET(rtMbufSetDataLen(m_buf, size));
-  GE_CHK_STATUS_RET_NOLOG(InitHeadInfo(device_id, queue_id, control_info, m_buf));
-  auto ret = EnqueueMbufWithTransId(device_id, queue_id, m_buf, control_info.timeout);
+  GE_CHK_STATUS_RET_NOLOG(InitHeadInfo(control_info, m_buf));
+  auto ret = EnqueueMbuf(device_id, queue_id, m_buf, control_info.timeout);
   if (ret != SUCCESS) {
     return ret;
   }
@@ -881,18 +884,10 @@ Status HeterogeneousExchangeService::Peek(int32_t device_id, uint32_t queue_id, 
   return UNSUPPORTED;
 }
 
-Status HeterogeneousExchangeService::EnqueueMbuf(int32_t device_id,
-                                                 uint32_t queue_id,
-                                                 rtMbufPtr_t m_buf,
-                                                 int32_t timeout,
-                                                 bool print_error_flag) {
+Status HeterogeneousExchangeService::EnqueueMbuf(int32_t device_id, uint32_t queue_id, rtMbufPtr_t m_buf,
+                                                            int32_t timeout, bool print_error_flag) {
   GE_CHK_STATUS_RET(SetTransId(device_id, queue_id, m_buf), "Set mbuf trans id failed, device_id = %d, queue_id = %u",
                     device_id, queue_id);
-  return EnqueueMbufWithTransId(device_id, queue_id, m_buf, timeout, print_error_flag);
-}
-
-Status HeterogeneousExchangeService::EnqueueMbufWithTransId(int32_t device_id, uint32_t queue_id, rtMbufPtr_t m_buf,
-                                                            int32_t timeout, bool print_error_flag) {
   auto ret = RT_ERROR_NONE;
   if (IsClientQueue(queue_id)) {
     void *control_data = nullptr;

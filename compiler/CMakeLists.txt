@@ -328,7 +328,8 @@ set(COMPILER_SRC_LIST
     "graph/preprocess/multi_batch_copy_graph.cc"
     "graph/preprocess/hccl_offline_option_builder.cc"
     "graph/preprocess/root_graph_builder.cc"
-    "graph/preprocess/multi_batch_options.cc"
+    "graph/preprocess/multi_batch_options.cc" 
+    "graph/preprocess/checker/graph_lint.cc"
     "host_kernels/kernel_utils.cc"
     "host_kernels/array_ops/gathershapes_kernel.cc"
     "host_kernels/array_ops/broadcast_args_kernel.cc"
@@ -420,8 +421,7 @@ set(COMPILER_SRC_LIST
     "pne/partition/parallel_partition/tensor_parallel/reshard/reshape_reshard_task_handler.cc"
     "pne/partition/parallel_partition/tensor_parallel/reshard/slice_by_axis_reshard_task_handler.cc"
     "pne/partition/parallel_partition/tensor_parallel/reshard/local_reduce_reshard_task_handler.cc"
-    ${COMPILER_DATA_FLOW_SRC_LIST}
-)
+    ${COMPILER_DATA_FLOW_SRC_LIST})
 
 if (NOT ENABLE_D AND NOT ENABLE_ACL AND NOT ENABLE_MS_TESTCASES)
 message("CMAKE_CXX_COMPILER_VERSION = ${CMAKE_CXX_COMPILER_VERSION}")

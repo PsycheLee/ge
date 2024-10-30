@@ -167,6 +167,8 @@ TEST_F(LLMDataDistV2Test, Prompt_MultiDevices) {
 
 TEST_F(LLMDataDistV2Test, Prompt_SingleDevices) {
   ge::LlmEngineOptionBuilder builder;
+  setenv("HCCL_RDMA_TC", "236", 1);
+  setenv("HCCL_RDMA_SL", "5", 1);
   auto options = builder.Role(llm::RoleType::PROMPT).NumStages(1).Build();
 
   options.emplace(ge::OPTION_EXEC_RANK_ID, "1");
@@ -198,6 +200,8 @@ TEST_F(LLMDataDistV2Test, Prompt_SingleDevices) {
 
   // not exist
   EXPECT_EQ(llm_engine.DeallocateCache(2), ge::LLM_PARAM_INVALID);
+  unsetenv("HCCL_RDMA_TC");
+  unsetenv("HCCL_RDMA_SL");
 }
 
 TEST_F(LLMDataDistV2Test, Decoder_MultiDevices) {

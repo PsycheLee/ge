@@ -108,7 +108,8 @@ void GetAddrAlignedGertTensorSize(size_t &io_aligned_offset, size_t &double_alig
 }
 
 static bool IsL0ExceptionDumpFormat(const ge::ArgDesc &arg_desc) {
-  static const std::set<ge::AddrType> addr_types{ge::AddrType::INPUT_DESC, ge::AddrType::OUTPUT_DESC,
+  static const std::set<ge::AddrType> addr_types{ge::AddrType::INPUT_INSTANCE, ge::AddrType::OUTPUT_INSTANCE,
+                                                 ge::AddrType::INPUT_DESC, ge::AddrType::OUTPUT_DESC, ge::AddrType::PLACEHOLDER,
                                                  ge::AddrType::INPUT, ge::AddrType::OUTPUT, ge::AddrType::WORKSPACE};
   if (addr_types.count(arg_desc.addr_type) > 0UL) {
     return true;
@@ -899,8 +900,8 @@ void KernelTaskInfo::SaveL0DumpList(const size_t io_addr_size) {
 }
 
 Status KernelTaskInfo::ParseArgsFormat() {
-  GE_ASSERT_GRAPH_SUCCESS(OpDescUtils::GetIrInputInstanceDescRange(op_desc_, args_format_holder_.ir_input_2_range));
-  GE_ASSERT_GRAPH_SUCCESS(OpDescUtils::GetIrOutputDescRange(op_desc_, args_format_holder_.ir_output_2_range));
+  (void)OpDescUtils::GetIrInputInstanceDescRange(op_desc_, args_format_holder_.ir_input_2_range);
+  (void)OpDescUtils::GetIrOutputDescRange(op_desc_, args_format_holder_.ir_output_2_range);
   auto &arg_descs = args_format_holder_.arg_descs;
   for (const auto &arg_format : arg_descs) {
     if (arg_format.addr_type == AddrType::INPUT_DESC) {
@@ -1126,6 +1127,23 @@ Status KernelTaskInfo::AppendInputOutputAddr(size_t ir_idx, bool is_input) {
   return SUCCESS;
 }
 
+Status KernelTaskInfo::AppendInputOutputAddrByInstanceIndex(size_t ins_idx, bool is_input) {
+  if (is_input) {
+    GE_ASSERT_TRUE(ins_idx < input_data_addrs_.size(),
+                   "Instance idx [%zu] is invalid, input_size:[%zu]",
+                   ins_idx, input_data_addrs_.size());
+    cust_to_relevant_offset_[ins_idx] = io_addrs_.size();
+    AppendIoAddr(input_data_addrs_[ins_idx], input_mem_types_[ins_idx]);
+  } else {
+    GE_ASSERT_TRUE(ins_idx < output_data_addrs_.size(),
+                   "Instance idx [%zu] is invalid, output_size:[%zu]",
+                   ins_idx, output_data_addrs_.size());
+    cust_to_relevant_offset_[input_data_addrs_.size() + ins_idx] = io_addrs_.size();
+    AppendIoAddr(output_data_addrs_[ins_idx], output_mem_types_[ins_idx]);
+  }
+  return SUCCESS;
+}
+
 Status KernelTaskInfo::AssembleIoByArgsFormat() {
   const auto &arg_descs = args_format_holder_.arg_descs;
   io_addrs_.reserve(arg_descs.size());
@@ -1137,6 +1155,14 @@ Status KernelTaskInfo::AssembleIoByArgsFormat() {
   std::vector<void *> context_addrs;
   for (const auto &arg_format : arg_descs) {
     switch (arg_format.addr_type) {
+      case AddrType::INPUT_INSTANCE: {
+        GE_ASSERT_SUCCESS(AppendInputOutputAddrByInstanceIndex(static_cast<size_t>(arg_format.ir_idx), true));
+        break;
+      }
+      case AddrType::OUTPUT_INSTANCE: {
+        GE_ASSERT_SUCCESS(AppendInputOutputAddrByInstanceIndex(static_cast<size_t>(arg_format.ir_idx), false));
+        break;
+      }
       case AddrType::INPUT_DESC:
       case AddrType::OUTPUT_DESC: {
         level_addr_idx.push_back(io_addrs_.size());
@@ -1263,6 +1289,14 @@ Status KernelTaskInfo::SaveL0DumpListWithArgsFormat() {
         for (size_t i = 0UL; i < iter->second.second; ++i) {
           l0_dump_list_.push_back(input_data_addrs_.size() + iter->second.first + i);
         }
+        break;
+      }
+      case AddrType::INPUT_INSTANCE: {
+        l0_dump_list_.push_back(static_cast<size_t>(arg_descs[idx].ir_idx));
+        break;
+      }
+      case AddrType::OUTPUT_INSTANCE: {
+        l0_dump_list_.push_back(static_cast<size_t>(arg_descs[idx].ir_idx) + input_data_addrs_.size());
         break;
       }
       case AddrType::INPUT: {

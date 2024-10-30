@@ -829,20 +829,60 @@ Status HybridModelRtV2Executor::ExecuteOnlineModel(const InputData &input_data, 
   ge::ScopeGuard guarder([this]() { StepDone(); });
   GE_TIMESTAMP_START(HandleResult);
   execute_status = HandleResult(execute_status, input_data.index, args, output_data, listener);
-
-  args.outputs.clear();
-  const auto allocators = allocator_manager_.GetAllocator(run_ctx_.graph_name_, stream_);
-  GE_ASSERT_NOTNULL(allocators, "Failed get scalable allocators");
-  auto *allocator =
-      allocators->GetAllocator(gert::kOnDeviceHbm, static_cast<size_t>(gert::AllocatorUsage::kAllocNodeOutput));
-  GE_ASSERT_NOTNULL(allocator, "Failed get scalable allocator");
-  auto mem_synchronizer = dynamic_cast<gert::memory::MemSynchronizer*>(allocator);
-  if (mem_synchronizer != nullptr) {
-    mem_synchronizer->Recycle();
-  }
-
   GE_TIMESTAMP_END(HandleResult, "HybridModelRtV2Executor::HandleResult");
   return execute_status;
+}
+
+Status HybridModelRtV2Executor::HandleResult(const Status exec_ret,
+                                             const uint32_t data_id,
+                                             HybridModelExecutor::ExecuteArgs &args,
+                                             OutputData *const output_data,
+                                             std::shared_ptr<ModelListener> listener) const {
+  GELOGD("Start to handle result. model id = %u, data index = %u, execution ret = %u", model_id_, data_id, exec_ret);
+  std::vector<ge::Tensor> output_tensor_info_list;
+  if (args.is_eos) {
+    args.outputs.clear();
+    GE_ASSERT_SUCCESS(AllocatorRecycle(stream_));
+    GELOGI("End of sequence, model id = %u.", model_id_);
+    GE_CHK_STATUS_RET_NOLOG(OnComputeDone(data_id, END_OF_SEQUENCE, output_tensor_info_list, listener));
+    return SUCCESS;
+  }
+
+  if (exec_ret != SUCCESS) {
+    args.outputs.clear();
+    GE_ASSERT_SUCCESS(AllocatorRecycle(stream_));
+    GELOGE(exec_ret, "[Check][Param:Status] failed to execute graph. model_id = %u", model_id_);
+    REPORT_INNER_ERROR("E19999", "failed to execute graph. model_id = %u", model_id_);
+    return OnComputeDone(data_id, INTERNAL_ERROR, output_tensor_info_list, listener);
+  }
+
+  GE_CHECK_NOTNULL(output_data);
+  const auto ret = CopyOutputs(args, output_data, output_tensor_info_list);
+  if (ret != SUCCESS) {
+    args.outputs.clear();
+    GE_ASSERT_SUCCESS(AllocatorRecycle(stream_));
+    (void)OnComputeDone(data_id, INTERNAL_ERROR, output_tensor_info_list, listener);
+    return INTERNAL_ERROR;
+  }
+  args.outputs.clear();
+  GE_ASSERT_SUCCESS(AllocatorRecycle(stream_));
+  GELOGD("Executed graph successfully, model id = %u, data_index = %u.", model_id_, data_id);
+  return OnComputeDone(data_id, SUCCESS, output_tensor_info_list, listener);
+}
+
+Status HybridModelRtV2Executor::AllocatorRecycle(const rtStream_t stream) const {
+  const auto allocators = const_cast<ScalableAllocatorManager *>(&allocator_manager_)->GetAllocator("", stream);
+  if (allocators != nullptr) {
+    auto *allocator =
+        allocators->GetAllocator(gert::kOnDeviceHbm, static_cast<size_t>(gert::AllocatorUsage::kAllocNodeOutput));
+    if (allocator != nullptr) {
+      auto mem_synchronizer = dynamic_cast<gert::memory::MemSynchronizer*>(allocator);
+      if (mem_synchronizer != nullptr) {
+        mem_synchronizer->Recycle();
+      }
+    }
+  }
+  return SUCCESS;
 }
 
 Status HybridModelRtV2Executor::PrepareInputData(InputData &current_data,
@@ -1109,6 +1149,7 @@ Status HybridModelRtV2Executor::Execute(const InputData &input_data, ExecuteArgs
   auto *allocator =
       allocators->GetAllocator(gert::kOnDeviceHbm, static_cast<size_t>(gert::AllocatorUsage::kAllocNodeOutput));
   GE_ASSERT_NOTNULL(allocator, "Failed get scalable allocator");
+  auto mem_synchronizer = dynamic_cast<gert::memory::MemSynchronizer*>(allocator);
   std::vector<MemBlock *> input_mem_block;
   auto free_mem_block_callback = [&input_mem_block] () {
     for (auto &mem_block : input_mem_block) {
@@ -1168,15 +1209,22 @@ Status HybridModelRtV2Executor::Execute(const InputData &input_data, ExecuteArgs
   model_args.external_notify_allocator = &(run_ctx_.dev_resource_allocator_.notify_allocator);
   const auto ret = executor_->Execute(model_args, rt_inputs_.data(), rt_inputs_.size(), rt_outputs_.data(),
                                       rt_outputs_.size(), config);
+  free_mem_block_callback();
   if (ret == END_OF_SEQUENCE) {
     args.is_eos = true;
     (void)DoRtStreamSyncWithTimeout(model_args.stream);
+    if (mem_synchronizer != nullptr) {
+      mem_synchronizer->Recycle();
+    }
     return ge::SUCCESS;
   } else {
     GE_ASSERT_SUCCESS(ret, "Failed to execute rt v2 model for graph %s, model_id %u.", name_.c_str(), model_id_);
   }
   GE_ASSERT_SUCCESS(DoRtStreamSyncWithTimeout(model_args.stream));
   GELOGI("Execute sync rt v2 model for graph %s succeed", name_.c_str());
+  if (mem_synchronizer != nullptr) {
+    mem_synchronizer->Recycle();
+  }
   args.outputs.clear();
   args.outputs.reserve(num_outputs_);
   args.output_desc.assign(output_descs_.begin(), output_descs_.end());

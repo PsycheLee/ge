@@ -440,6 +440,7 @@ set(COMMON_FORMAT_SRC_FILES
 
 set(GRAPH_PREPARE_COMMON_SRC_FILES
     "${AIR_CODE_DIR}/compiler/graph/preprocess/graph_prepare.cc"
+    "${AIR_CODE_DIR}/compiler/graph/preprocess/checker/graph_lint.cc"
     "${AIR_CODE_DIR}/compiler/graph/preprocess/insert_op/insert_aipp_op_util.cc"
     "${AIR_CODE_DIR}/compiler/graph/preprocess/insert_op/aipp_op.cc"
     "${AIR_CODE_DIR}/compiler/graph/preprocess/multi_batch_options.cc"
@@ -1265,6 +1266,7 @@ set(MULTI_PARTS_TEST_FILES
     "common/analyzer_unittest.cc"
     "common/dnnengine_manager_unittest.cc"
     "graph/optimize/graph_optimize_unittest.cc"
+    "graph/optimize/graph_lint_unittest.cc"
     "graph/optimize/mem_rw_conflict_optimize_unittest.cc"
     "graph/preprocess/insert_op/ge_aipp_op_unittest.cc"
     "graph/preprocess/insert_op/util_insert_aipp_op_unittest.cc"

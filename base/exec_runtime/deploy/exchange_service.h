@@ -18,7 +18,10 @@
 #include "runtime/rt_mem_queue.h"
 
 namespace ge {
+// bit 0
 constexpr uint8_t kNullDataFlagBit = 1U;
+// bit 1 means whether take
+constexpr uint8_t kCustomTransIdFlagBit = 1U << 1;
 constexpr size_t kMaxUserDataSize = 64U;
 struct DeployQueueAttr {
   uint32_t queue_id;

@@ -94,7 +94,7 @@ class HeterogeneousExchangeService : public ExchangeService {
   static Status UpdateTensorDesc(const RuntimeTensorDesc &runtime_tensor_desc, GeTensorDesc &tensor_desc);
   Status WaitF2NFEvent(const uint32_t queue_id, std::unique_lock<std::mutex> &lk, int32_t &left_wait_time);
   Status WaitEnqueueEvent(const uint32_t queue_id, std::unique_lock<std::mutex> &lk, int32_t &left_wait_time);
-  Status InitHeadInfo(int32_t device_id, uint32_t queue_id, const ControlInfo &control_info, rtMbufPtr_t mbuf);
+  static Status InitHeadInfo(const ControlInfo &control_info, rtMbufPtr_t mbuf);
   Status ProcessEnqueueBuff(const int32_t device_id, const uint32_t queue_id, const std::vector<BuffInfo> &buffs,
                             const ControlInfo &control_info);
   Status ProcessEnqueueMbuf(const int32_t device_id, const uint32_t queue_id, const std::vector<BuffInfo> &buffs,

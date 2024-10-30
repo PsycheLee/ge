@@ -13,8 +13,9 @@
 
 namespace ge {
 Status NotsupportedRefreshOutputChecker(CheckFuncContext &context) {
-  if (!context.graph_info.is_feature_map_refreshable) {
-    GELOGI("[MemConflict] feature map is not refreshable. [%s][%s] and [%s][%s] do not need to insert identity.",
+  if ((!context.graph_info.is_feature_map_refreshable) && (!context.graph_info.is_physical_memory_refreshable)) {
+    GELOGI("[MemConflict] feature map and physical memory is not refreshable."
+           " [%s][%s] and [%s][%s] do not need to insert identity.",
            context.node_a.node_->GetNamePtr(), CheckerLog::ToStr(context.type_a).c_str(),
            context.node_b.node_->GetNamePtr(), CheckerLog::ToStr(context.type_b).c_str());
     return SUCCESS;

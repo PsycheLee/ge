@@ -59,6 +59,17 @@ file(GLOB_RECURSE METADEF_SRCS CONFIGURE_DEPENDS
     "${METADEF_DIR}/third_party/transformer/src/*.cc"
 )
 
+list(REMOVE_ITEM METADEF_SRCS
+    "${METADEF_DIR}/graph/ascend_ir/utils/cg_utils.cc"
+    "${METADEF_DIR}/graph/ascend_ir/core/ascend_ir.cc"
+    "${METADEF_DIR}/graph/ascend_ir/generator/ascir_ops_generator_main.cc"
+    "${METADEF_DIR}/graph/ascend_ir/generator/ascir_register.cc"
+    "${METADEF_DIR}/graph/ascend_ir/generator/ascir_registry.cc"
+    "${METADEF_DIR}/graph/ascend_ir/generator/generator.cc"
+    "${METADEF_DIR}/graph/expression/expression.cc"
+    "${METADEF_DIR}/graph/expression/expression_impl.cc"
+)
+
 file(GLOB_RECURSE METADEF_REGISTER_SRCS CONFIGURE_DEPENDS
     "${METADEF_DIR}/register/*.cc"
     "${METADEF_DIR}/register/op_tiling/*.cc"

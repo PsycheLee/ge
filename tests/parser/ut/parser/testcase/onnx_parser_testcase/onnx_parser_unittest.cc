@@ -20,7 +20,8 @@
 #include "external/ge/ge_api_types.h"
 #include "framework/omg/parser/parser_factory.h"
 #include "depends/ops_stub/ops_stub.h"
-
+#include "graph/ge_local_context.h"
+#include "common/ge_common/ge_types.h"
 #define protected public
 #define private public
 #include "parser/onnx/onnx_constant_parser.h"
@@ -766,5 +767,17 @@ TEST_F(UtestOnnxParser, onnx_test_initializer_name) {
       EXPECT_EQ(node->name(), name + "_" + kInitializerKey + "_0");
     }
   }
+}
+
+TEST_F(UtestOnnxParser, OnnxModelParser_ParseOnnxModelStableSort) {
+  OnnxModelParser model_parser;
+  std::string case_dir = __FILE__;
+  case_dir = case_dir.substr(0, case_dir.find_last_of("/"));
+  std::string model_file = case_dir + "/onnx_model/onnx_clip_v9.onnx";
+  auto graph_options = GetThreadLocalContext().GetAllGraphOptions();
+  graph_options[OPTION_TOPOSORTING_MODE] = "3";
+  GetThreadLocalContext().SetGraphOption(graph_options);
+  ge::Graph graph("stable_topo");
+  EXPECT_EQ(model_parser.Parse(model_file.c_str(), graph), SUCCESS);
 }
 } // namespace ge

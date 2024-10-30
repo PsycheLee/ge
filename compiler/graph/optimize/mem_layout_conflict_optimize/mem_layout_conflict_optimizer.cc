@@ -17,6 +17,7 @@
 #include "graph/utils/op_type_utils.h"
 #include "graph/optimize/mem_layout_conflict_optimize/checker/checker_log.h"
 #include "graph/optimize/mem_layout_conflict_optimize/checker/control_node_subgraph_conflict_solve.h"
+#include "graph/manager/graph_var_manager.h"
 
 namespace ge {
 Status GraphOptimize::HandleMemoryLayoutConflict(ComputeGraphPtr &compute_graph) const {
@@ -73,12 +74,15 @@ Status MemLayoutConflictOptimizer::Process(ge::ComputeGraphPtr &graph) {
   graph_info.is_feature_map_refreshable = MemLayoutConflictUtil::IsGraphFeatureMapRefreshable(graph);
   graph_info.is_support_user_input_nopadding_continuous_output =
       MemLayoutConflictUtil::IsSupportUserInputNopaddingContinuousOutput(graph);
+  graph_info.is_physical_memory_refreshable = VarManager::IsGeUseExtendSizeMemoryFull();
   GE_ASSERT_SUCCESS(GraphUtils::GetRefMapping(graph, symbol_to_anchors_, anchor_to_symbol_),
                     "[Call][GetRefMapping] for graph:%s failed.", graph->GetName().c_str());
   GELOGI("[MemConflict] Start to check memory of static graph %s, is_root_graph_static: %d,"
-      " is_feature_map_refreshable: %d, support_user_input_nopadding_continuous_output: %d",
+      " is_feature_map_refreshable: %d, support_user_input_nopadding_continuous_output: %d,"
+      " is_physical_memory_refreshable: %d",
       graph->GetName().c_str(), graph_info.is_root_graph_static,
-      graph_info.is_feature_map_refreshable, graph_info.is_support_user_input_nopadding_continuous_output);
+      graph_info.is_feature_map_refreshable, graph_info.is_support_user_input_nopadding_continuous_output,
+      graph_info.is_physical_memory_refreshable);
 
   MarkAllAttribute(graph);
 
@@ -92,15 +96,15 @@ Status MemLayoutConflictOptimizer::Process(ge::ComputeGraphPtr &graph) {
     AnchorSet conflict_set;
     GE_ASSERT_SUCCESS(MemLayoutConflictUtil::FindConflictNodes(all_nodes, conflict_set, graph_info, checker_),
                       "[Call][FindConflictNodes] for graph:%s, symbol: %s, is_root_graph_static: %d, "
-                      "is_feature_map_refreshable: %d",
+                      "is_feature_map_refreshable: %d, is_physical_memory_refreshable: %d",
                       graph->GetName().c_str(), anchor_iter.first.c_str(), graph_info.is_root_graph_static,
-                      graph_info.is_feature_map_refreshable);
+                      graph_info.is_feature_map_refreshable, graph_info.is_physical_memory_refreshable);
 
     GE_ASSERT_SUCCESS(SolveConflict(graph, conflict_set),
                       "[Call][SolveConflict] for graph:%s, symbol: %s, is_root_graph_static: %d,"
-                      " is_feature_map_refreshable: %d",
+                      " is_feature_map_refreshable: %d, is_physical_memory_refreshable: %d",
                       graph->GetName().c_str(), anchor_iter.first.c_str(), graph_info.is_root_graph_static,
-                      graph_info.is_feature_map_refreshable);
+                      graph_info.is_feature_map_refreshable, graph_info.is_physical_memory_refreshable);
   }
 
   return SUCCESS;

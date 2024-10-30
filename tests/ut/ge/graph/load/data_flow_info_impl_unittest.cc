@@ -8,9 +8,9 @@
  * ===================================================================================================================*/
 
 #include <gtest/gtest.h>
-#include <gmock/gmock.h>
 
 #include "external/ge/ge_data_flow_api.h"
+#include "graph/load/model_manager/data_flow_info_utils.h"
 
 using namespace std;
 using namespace testing;
@@ -32,5 +32,75 @@ TEST_F(DataFlowInfoTest, GetUserData_Failed_InvalidParams) {
   int8_t user_data[65];
   ASSERT_EQ(info.GetUserData(user_data, 0U), ACL_ERROR_GE_PARAM_INVALID);
   ASSERT_EQ(info.GetUserData(user_data, 65U), ACL_ERROR_GE_PARAM_INVALID);
+}
+
+TEST_F(DataFlowInfoTest, check_custom_trans_id) {
+  DataFlowInfo info;
+  info.SetTransactionId(0);
+  EXPECT_FALSE(DataFlowInfoUtils::HasCustomTransactionId(info));
+  info.SetTransactionId(100);
+  EXPECT_TRUE(DataFlowInfoUtils::HasCustomTransactionId(info));
+}
+
+TEST_F(DataFlowInfoTest, InitMsgInfoByDataFlowInfo_not_contains_n_mapping_node) {
+  ExchangeService::MsgInfo msg_info{};
+  DataFlowInfo info;
+  info.SetStartTime(1);
+  info.SetEndTime(2);
+  info.SetFlowFlags(3);
+  info.SetTransactionId(100);
+  DataFlowInfoUtils::InitMsgInfoByDataFlowInfo(msg_info, info, false);
+  EXPECT_EQ(msg_info.start_time, 1);
+  EXPECT_EQ(msg_info.end_time, 2);
+  EXPECT_EQ(msg_info.flags, 3);
+  EXPECT_EQ(msg_info.trans_id, 0);
+  EXPECT_EQ(msg_info.data_flag, 0);
+}
+
+TEST_F(DataFlowInfoTest, InitMsgInfoByDataFlowInfo_contains_n_mapping_node) {
+  ExchangeService::MsgInfo msg_info{};
+  DataFlowInfo info;
+  info.SetStartTime(1);
+  info.SetEndTime(2);
+  info.SetFlowFlags(3);
+  info.SetTransactionId(100);
+  DataFlowInfoUtils::InitMsgInfoByDataFlowInfo(msg_info, info, true);
+  EXPECT_EQ(msg_info.start_time, 1);
+  EXPECT_EQ(msg_info.end_time, 2);
+  EXPECT_EQ(msg_info.flags, 3);
+  EXPECT_EQ(msg_info.trans_id, 100);
+  EXPECT_EQ(msg_info.data_flag, kCustomTransIdFlagBit);
+}
+
+TEST_F(DataFlowInfoTest, InitDataFlowInfoByMsgInfo_custom_trans_id) {
+  ExchangeService::MsgInfo msg_info{};
+  msg_info.start_time = 1;
+  msg_info.end_time = 2;
+  msg_info.flags = 3;
+  msg_info.trans_id = 100;
+  msg_info.data_flag = kCustomTransIdFlagBit;
+  DataFlowInfo info;
+  DataFlowInfoUtils::InitDataFlowInfoByMsgInfo(info, msg_info);
+  EXPECT_EQ(info.GetStartTime(), 1);
+  EXPECT_EQ(info.GetEndTime(), 2);
+  EXPECT_EQ(info.GetFlowFlags(), 3);
+  EXPECT_EQ(info.GetTransactionId(), 100);
+  EXPECT_TRUE(DataFlowInfoUtils::HasCustomTransactionId(info));
+}
+
+TEST_F(DataFlowInfoTest, InitDataFlowInfoByMsgInfo_without_custom_trans_id) {
+  ExchangeService::MsgInfo msg_info{};
+  msg_info.start_time = 1;
+  msg_info.end_time = 2;
+  msg_info.flags = 3;
+  msg_info.trans_id = 100;
+  msg_info.data_flag = 0;
+  DataFlowInfo info;
+  DataFlowInfoUtils::InitDataFlowInfoByMsgInfo(info, msg_info);
+  EXPECT_EQ(info.GetStartTime(), 1);
+  EXPECT_EQ(info.GetEndTime(), 2);
+  EXPECT_EQ(info.GetFlowFlags(), 3);
+  EXPECT_EQ(info.GetTransactionId(), 100);
+  EXPECT_FALSE(DataFlowInfoUtils::HasCustomTransactionId(info));
 }
 }  // namespace ge

@@ -8,6 +8,7 @@
  * ===================================================================================================================*/
 
 #include "common/ge_common/ge_types.h"
+#include "common/checker.h"
 #include "register/optimization_option_registry.h"
 
 namespace ge {
@@ -27,6 +28,32 @@ REG_OPTION(OO_DEAD_CODE_ELIMINATION)
     .SHOW_NAME(OoEntryPoint::kAtc, "oo_dead_code_elimination", OoCategory::kModelTuning)
     .HELP("The switch of dead code elimination, false: disable; true(default): enable.");
 
-REG_OPTION(OPTION_TOPOSORTING_MODE).LEVELS(OoLevel::kO1).DEFAULT_VALUES({{OoLevel::kO1, "3"}, {OoLevel::kO3, ""}});
+bool TopoSortingModeValueChecker(const std::string &opt_value) {
+  if (opt_value.empty()) {
+    return true;
+  }
+  std::set<std::string> valid_values = {"0", "1", "2", "3"};
+  const auto iter = valid_values.find(opt_value);
+  std::string valid_values_str;
+  size_t index = 0UL;
+  for (const auto &value : valid_values) {
+    valid_values_str += value;
+    index++;
+    if (index < valid_values.size()) {
+      valid_values_str += ", ";
+    }
+  }
+  GE_ASSERT_TRUE(iter != valid_values.end(),
+      "Value of option topo_sorting_mode: %s is invalid, valid range is: [%s]",
+      opt_value.c_str(), valid_values_str.c_str());
+  return true;
+}
 
+REG_OPTION(OPTION_TOPOSORTING_MODE)
+    .LEVELS(OoLevel::kO1)
+    .DEFAULT_VALUES({{OoLevel::kO1, "3"}, {OoLevel::kO3, ""}})
+    .CHECKER(TopoSortingModeValueChecker)
+    .VISIBILITY({OoEntryPoint::kSession, OoEntryPoint::kIrBuild, OoEntryPoint::kAtc})
+    .SHOW_NAME(OoEntryPoint::kAtc, "topo_sorting_mode", OoCategory::kModelTuning)
+    .HELP("The option of graph topological sort, 0: BFS; 1: DFS(default); 2: RDFS; 3: StableRDFS(stable topo).");
 }  // namespace ge
