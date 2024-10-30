@@ -94,6 +94,7 @@ ge::graphStatus ConvertFromContextToRunInfo(gert::KernelContext *kernel_context,
   run_info.SetWorkspaces(workspaces);
   run_info.SetTilingCond(tiling_context->GetTilingCond());
   run_info.SetScheduleMode(tiling_context->GetScheduleMode());
+  run_info.SetLocalMemorySize(tiling_context->GetLocalMemorySize());
   return ge::GRAPH_SUCCESS;
 }
 

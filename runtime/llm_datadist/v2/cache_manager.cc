@@ -46,7 +46,7 @@ class CopyJob {
     return ge::SUCCESS;
   }
 
-  ge::Status GetResult() {
+  ge::Status GetResult() const {
     if (need_sync_) {
       GE_CHK_STATUS_RET(rtStreamSynchronize(stream_));
     }
@@ -444,7 +444,7 @@ rtMemcpyKind_t CacheManager::ResolveCopyKind(CachePlacement src_placement, Cache
          ((dst_placement == CachePlacement::HOST) ? RT_MEMCPY_DEVICE_TO_HOST : RT_MEMCPY_DEVICE_TO_DEVICE);
 }
 
-void CacheManager::Finalize() {
+void CacheManager::Finalize() const {
   if (copy_stream_ != nullptr) {
     GE_CHK_RT(rtStreamDestroy(copy_stream_));
   }

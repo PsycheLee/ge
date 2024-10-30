@@ -47,7 +47,7 @@ class LLMDataDistV2 {
 
   ge::Status CopyCache(const CopyCacheParam &copy_cache_param);
 
-  ge::Status SwapBlocks(const Cache &src, const Cache &dst, uint64_t block_size, uint32_t type,
+  ge::Status SwapBlocks(const Cache &src, const Cache &dst, const uint64_t block_size, const uint32_t type,
                         const std::vector<std::pair<int64_t, int64_t>> &block_mapping);
 
   ge::Status CheckCapacity(const size_t seq_len);

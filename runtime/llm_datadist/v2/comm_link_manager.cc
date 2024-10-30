@@ -109,7 +109,7 @@ ge::Status CommLinkManager::PrepareMemForRank(const EntityPtr &entity, PrepareMe
   return ge::SUCCESS;
 }
 
-ge::Status CommLinkManager::DestroyRes(HcclComm comm, std::vector<EntityPtr> &comm_entities) {
+ge::Status CommLinkManager::DestroyRes(HcclComm comm, std::vector<EntityPtr> &comm_entities) const {
   ge::Status unlink_ret = ge::SUCCESS;
   GE_CHK_BOOL_EXEC(rtCtxSetCurrent(rt_context_) == RT_ERROR_NONE, unlink_ret = ge::LLM_UNLINK_FAILED);
   {
@@ -213,11 +213,14 @@ void CommLinkManager::PrepareMemThread() {
     GEEVENT("New prepare mem request arrived.");
     const auto start = std::chrono::steady_clock::now();
     auto ret = PrepareMem(request);
-    if (comm_to_status_.find(request.comm_id) != comm_to_status_.end()) {
-      if (ret == ge::SUCCESS) {
-        comm_to_status_[request.comm_id].status = RegisterMemoryStatus::OK;
-      } else {
-        comm_to_status_[request.comm_id].status = RegisterMemoryStatus::FAILED;
+    {
+      std::unique_lock<std::mutex> lock(mutex_);
+      if (comm_to_status_.find(request.comm_id) != comm_to_status_.end()) {
+        if (ret == ge::SUCCESS) {
+          comm_to_status_[request.comm_id].status = RegisterMemoryStatus::OK;
+        } else {
+          comm_to_status_[request.comm_id].status = RegisterMemoryStatus::FAILED;
+        }
       }
     }
     const auto end = std::chrono::steady_clock::now();
@@ -273,13 +276,13 @@ ge::Status CommLinkManager::Link(const std::map<uint64_t, uint32_t> &cluster2ran
                          "Call HcclCommInitClusterInfoMem failed, ret:%d", ret);
   // 2. push PrepareMemArg
   comm_id = comm_id_gen_.fetch_add(1UL, std::memory_order::memory_order_relaxed);
-  PrepareMemArg prepare_mem_arg{comm_id, comm, cluster2rank};
-  (void)prepare_mem_queue_.Push(prepare_mem_arg, true);
+  std::unique_lock<std::mutex> lock(mutex_);
   comm_to_status_[comm_id].comm = comm;
   comm_to_status_[comm_id].unlink_flag.store(false);
   comm_to_status_[comm_id].prepare_mem_flag.store(false);
   comm_to_status_[comm_id].status = RegisterMemoryStatus::PREPARING;
-  std::map<int, std::mutex> mutexMap;
+  PrepareMemArg prepare_mem_arg{comm_id, comm, cluster2rank};
+  (void)prepare_mem_queue_.Push(prepare_mem_arg, true);
   GELOGI("Init comm success, comm id:%lu.", comm_id);
   return ge::SUCCESS;
 }

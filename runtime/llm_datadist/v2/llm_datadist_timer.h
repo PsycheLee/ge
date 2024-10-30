@@ -33,7 +33,7 @@ class LlmDatadistTimer {
   void Init();
   void Finalize();
   void *CreateTimer(const TimerCallback &callback);
-  ge::Status DeleteTimer(void *handle);
+  ge::Status DeleteTimer(const void *handle);
   ge::Status StartTimer(void *handle, uint32_t period, bool one_shot);
   ge::Status StopTimer(void *handle);
 

@@ -25,13 +25,13 @@ class DataCacheEngine {
   DataCacheEngine() = default;
   ~DataCacheEngine() = default;
   ge::Status Initialize(const std::map<ge::AscendString, ge::AscendString> &options);
-  void Finalize();
+  void Finalize() const;
   ge::Status Register(const CacheDesc &cache_desc, const std::vector<CacheKey> &cache_keys, Cache &cache);
   ge::Status Allocate(const CacheDesc &cache_desc, const std::vector<CacheKey> &cache_keys, Cache &cache);
-  ge::Status Deallocate(int64_t cache_id);
-  ge::Status RemoveCacheKey(const CacheKey &cache_key);
+  ge::Status Deallocate(int64_t cache_id) const;
+  ge::Status RemoveCacheKey(const CacheKey &cache_key) const;
   ge::Status PullCache(int64_t cache_id, const CacheKey &cache_key, const PullCacheParam &pull_cache_param);
-  ge::Status CopyCache(const CopyCacheParam &copy_cache_param);
+  ge::Status CopyCache(const CopyCacheParam &copy_cache_param) const;
   ge::Status SwapBlocks(const Cache &src, const Cache &dst, const uint64_t block_size, const uint32_t type,
                         const std::vector<std::pair<int64_t, int64_t>> &block_mapping) const;
   ge::Status CheckCapacity(size_t size);
@@ -43,7 +43,7 @@ class DataCacheEngine {
 
   ge::Status PullCacheFromRemote(const EntityPtr &entity, const TimePoint &start_time);
   ge::Status SendCacheInfoToRemote(const EntityPtr &entity);
-  ge::Status SynchronizeStreamTask(const EntityPtr &entity, const TimePoint &start_time);
+  ge::Status SynchronizeStreamTask(const EntityPtr &entity, const TimePoint &start_time) const;
   static ge::Status GetResponseInfo(const EntityPtr &entity);
   ge::Status InitializeMemoryPool(const std::map<ge::AscendString, ge::AscendString> &options);
 

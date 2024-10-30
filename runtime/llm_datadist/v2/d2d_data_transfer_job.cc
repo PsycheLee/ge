@@ -40,11 +40,11 @@ ge::Status GetSendTask(const CacheEntry &cache_entry, const TransferCacheReq &tr
           transfer_cache_req.transfer_infos[dst_addr_count + buffer_info_count + j].buffer_info;
       const uint64_t dst_block_index = dst_buffer_info.block_start_index;
       GE_CHK_BOOL_RET_STATUS(src_block_index < batch_or_block_num, ge::LLM_PARAM_INVALID,
-                             "req_id[%ld], model_id[%lu], block index[%ld] is out of range[0, %lu)",
+                             "req_id[%lu], model_id[%lu], block index[%lu] is out of range[0, %lu)",
                              transfer_cache_req.req_id, transfer_cache_req.model_id, src_block_index,
                              batch_or_block_num);
       GE_CHK_BOOL_RET_STATUS(src_buffer_info.buffer_len == dst_buffer_info.buffer_len, ge::LLM_PARAM_INVALID,
-                             "req_id[%ld], model_id[%lu], src buffer_len[%lu] not equal dst buffer_len[%lu]",
+                             "req_id[%lu], model_id[%lu], src buffer_len[%lu] not equal dst buffer_len[%lu]",
                              transfer_cache_req.req_id, transfer_cache_req.model_id, src_buffer_info.buffer_len,
                              dst_buffer_info.buffer_len);
       // offet is used batch index cachekey, if send congiguous to contiguous, block_index is 0
@@ -56,7 +56,7 @@ ge::Status GetSendTask(const CacheEntry &cache_entry, const TransferCacheReq &tr
       const uint64_t target_size =
           transfer_cache_req.is_pull_block == 1U ? cache_entry.tensor_size : cache_entry.stride;
       GE_CHK_BOOL_RET_STATUS(src_buffer_info.buffer_len <= target_size, ge::LLM_PARAM_INVALID,
-                             "req_id[%ld], model_id[%lu], tensor size (%lu) < required size (%lu)",
+                             "req_id[%lu], model_id[%lu], tensor size (%lu) < required size (%lu)",
                              transfer_cache_req.req_id, transfer_cache_req.model_id, target_size,
                              src_buffer_info.buffer_len);
       hccl_one_side_op_desc.count = src_buffer_info.buffer_len;
@@ -136,7 +136,7 @@ ge::Status D2DDataTransferJob::GenerateSendTask(const CacheEntry &cache_entry, c
   return GenerateCacheTask(cache_entry, transfer_cache_req, offset);
 }
 
-ge::Status D2DDataTransferJob::SendBatchCache(const std::vector<HcclOneSideOpDesc> &desces) {
+ge::Status D2DDataTransferJob::SendBatchCache(const std::vector<HcclOneSideOpDesc> &desces) const {
   size_t start = 0U;
   while (start < desces.size()) {
     size_t end = std::min(start + kMaxBatchPutNum, desces.size());
@@ -178,7 +178,7 @@ ge::Status D2DDataTransferJob::SendCache() {
   return ge::SUCCESS;
 }
 
-ge::Status D2DDataTransferJob::QueryEventStatus(rtEventStatus_t &status) {
+ge::Status D2DDataTransferJob::QueryEventStatus(rtEventStatus_t &status) const {
   if (event_ != nullptr) {
     GE_ASSERT_RT_OK(rtEventQueryStatus(event_, &status));
     return ge::SUCCESS;

@@ -235,6 +235,42 @@ class BgTest : public testing::Test {
     CheckSubgraphExists(graph);
   }
 
+  void GetSrcNodeFromInit(ge::FastNode *node, ge::FastNode *&src_node) {
+    ASSERT_NE(node, nullptr);
+    ASSERT_EQ(node->GetType(), "InnerData");
+
+    auto tmp_src_node = node;
+    ge::Edge<ge::FastNode> *top_edge = nullptr;
+    while (true) {
+      ASSERT_NE(tmp_src_node, nullptr);
+      if (tmp_src_node->GetType() != "InnerData") {
+        break;
+      }
+      int32_t tmp_index;
+      ASSERT_TRUE(ge::AttrUtils::GetInt(tmp_src_node->GetOpDescBarePtr(), "index", tmp_index));
+
+      auto tmp_graph = tmp_src_node->GetExtendInfo()->GetOwnerGraphBarePtr();
+      ASSERT_NE(tmp_graph, nullptr);
+      auto tmp_parent_node = tmp_graph->GetParentNodeBarePtr();
+      ASSERT_NE(tmp_parent_node, nullptr);
+
+      top_edge = tmp_parent_node->GetInDataEdgeByIndex(tmp_index);
+      ASSERT_NE(top_edge, nullptr) << "Failed to get in edge point from node " << tmp_parent_node->GetName()
+                                   << ", index " << tmp_index;
+      tmp_src_node = top_edge->src;
+    }
+
+    ASSERT_EQ(tmp_src_node->GetType(), "Init");
+    auto init_graph = ge::FastNodeUtils::GetSubgraphFromNode(tmp_src_node, 0);
+    ASSERT_NE(init_graph, nullptr);
+    auto init_output = ge::ExecuteGraphUtils::FindFirstNodeMatchType(init_graph, "InnerNetOutput");
+    ASSERT_NE(init_output, nullptr);
+    auto edge_on_init = init_output->GetInDataEdgeByIndex(top_edge->src_output);
+    ASSERT_NE(edge_on_init, nullptr);
+    src_node = edge_on_init->src;
+    ASSERT_NE(src_node, nullptr);
+  }
+
  protected:
   void TearDown() override {
     Test::TearDown();

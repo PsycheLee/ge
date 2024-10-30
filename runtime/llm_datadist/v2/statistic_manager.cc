@@ -82,7 +82,7 @@ FuncStatisticInfo &StatisticManager::GetFuncStatisticInfo() {
   return func_statistic_info_;
 }
 
-void StatisticManager::Dump() {
+void StatisticManager::Dump() const{
   DumpMemoryProfilingTrack();
   DumpFuncProfilingTrack();
   DumpLinkProfilingTrack();

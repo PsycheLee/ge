@@ -22,9 +22,9 @@ class ReceiveState : public BaseState {
  public:
   ReceiveState() noexcept = default;
   ~ReceiveState() override = default;
-  virtual ge::Status Preprocess(CommEntity &entity) override;
-  virtual ge::Status Process(CommEntity &entity) override;
-  virtual ge::Status Postprocess(CommEntity &entity) override;
+  ge::Status Preprocess(CommEntity &entity) override;
+  ge::Status Process(CommEntity &entity) override;
+  ge::Status Postprocess(CommEntity &entity) override;
 
   ReceiveState(const ReceiveState &) = delete;
   ReceiveState(const ReceiveState &&) = delete;

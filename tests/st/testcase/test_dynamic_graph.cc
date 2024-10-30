@@ -120,8 +120,8 @@ uint32_t RunHostCpuForAssign(void *args) {
 
 class MockRuntime : public RuntimeStub {
  public:
-  MOCK_METHOD6(rtKernelLaunchWithFlag, int32_t(const void *stubFunc, uint32_t blockDim, rtArgsEx_t *argsInfo,
-      rtSmDesc_t *smDesc, rtStream_t stream, uint32_t flag));
+  MOCK_METHOD7(rtKernelLaunchWithFlagV2, int32_t(const void *stubFunc, uint32_t blockDim, rtArgsEx_t *argsInfo,
+      rtSmDesc_t *smDesc, rtStream_t stream, uint32_t flag, const rtTaskCfgInfo_t *cfgInfo));
 };
 
 class MockMemcpy : public RuntimeStub {
@@ -660,7 +660,7 @@ class DynamicGraphTest : public testing::Test {
 
     optiling::OpTilingRegistryInterf_V2(RELU, tilingfun);
     REGISTER_OP_TILING_UNIQ_V2(ReLU, tilingfun, 1);
-    
+
     // optiling::OpTilingRegistryInterf_V2("FakeType2Op", tilingfun);
     // REGISTER_OP_TILING_UNIQ_V2(FakeType2Op, tilingfun, 1);
     // 修改为rt2的tiling 桩
@@ -1340,7 +1340,7 @@ TEST_F(DynamicGraphTest, TestDynamicOfflineModel_aicore_with_atomic_workspace_on
 
   gert::KernelRegistry::KernelFunc tiling_parse_func_rt2 =
       [](gert::KernelContext *parse_context) -> graphStatus { return GRAPH_SUCCESS; };
-  
+
   typedef void* (*CreateCompileInfo)();
   typedef void (*DeleteCompileInfo)(void *obj);
   CreateCompileInfo create_compile_info = []() -> void *{
@@ -1360,11 +1360,11 @@ TEST_F(DynamicGraphTest, TestDynamicOfflineModel_aicore_with_atomic_workspace_on
     tiling_context->SetNeedAtomic(true);
     return ge::GRAPH_SUCCESS;
   };
-  
+
   // remove rt1 tiling
   auto my_add_rt1_tiling = optiling::OpTilingFuncRegistry::RegisteredOpFuncInfo().at("MyAdd");
   optiling::OpTilingFuncRegistry::RegisteredOpFuncInfo().erase("MyAdd");
-  // remove rt1 atomic clean tiling 
+  // remove rt1 atomic clean tiling
   // add rt2 tiling
   auto registry_holder = make_shared<gert::OpImplRegistryHolder>();
   registry_holder->GetTypesToImpl()["MyAdd"].tiling = tilingfun_need_atomic_rt2;
@@ -1472,7 +1472,7 @@ TEST_F(DynamicGraphTest, TestDynamicOnlineInferWithType3Aicore) {
         .Build("unique");
 
     auto func = [](const void *stubFunc, uint32_t blockDim, rtArgsEx_t *argsInfo,
-                   rtSmDesc_t *smDesc, rtStream_t stream, uint32_t flag) -> int {
+                   rtSmDesc_t *smDesc, rtStream_t stream, uint32_t flag, const rtTaskCfgInfo_t *cfgInfo) -> int {
       uintptr_t shape_buffer_addr = reinterpret_cast<uintptr_t *>(argsInfo->args)[3];
       auto shape_buffer = reinterpret_cast<uint32_t *>(shape_buffer_addr);
       shape_buffer[0] = 1;  // 1-dim
@@ -1481,7 +1481,7 @@ TEST_F(DynamicGraphTest, TestDynamicOnlineInferWithType3Aicore) {
     };
     auto runtime_stub = std::make_shared<MockRuntime>();
     RuntimeStub::SetInstance(runtime_stub);
-    EXPECT_CALL(*runtime_stub, rtKernelLaunchWithFlag).WillRepeatedly(testing::Invoke(func));
+    EXPECT_CALL(*runtime_stub, rtKernelLaunchWithFlagV2).WillRepeatedly(testing::Invoke(func));
 
     unique_op->MutableOutputDesc(0)->SetShape(GeShape({-1}));
     unique_op->MutableOutputDesc(1)->SetDataType(DT_INT32);
@@ -1579,7 +1579,7 @@ TEST_F(DynamicGraphTest, TestDynamicOnlineTrainingWithNpuGetFloatStatus) {
 
     CHAIN(NODE("_arg_0", data_0)->NODE(npu_get_float_status)->NODE(npu_clear_float_status)->NODE("add", add)->NODE("Node_Output", net_output));
   };
- 
+
   Graph graph = ToGeGraph(dynamic_graph);
   std::map<std::string, std::string> options = {};
   options[OPTION_GRAPH_RUN_MODE] = "1";  // train
@@ -1757,7 +1757,7 @@ TEST_F(DynamicGraphTest, TestControlOp_While) {
   auto graph = GraphUtilsEx::CreateGraphFromComputeGraph(root_graph);
 
   auto mul_kernel = [](const void *stubFunc, uint32_t blockDim, rtArgsEx_t *argsInfo,
-                       rtSmDesc_t *smDesc, rtStream_t stream, uint32_t flag) -> int {
+                       rtSmDesc_t *smDesc, rtStream_t stream, uint32_t flag, const rtTaskCfgInfo_t *cfgInfo) -> int {
     auto io_addrs = reinterpret_cast<uintptr_t *>(argsInfo->args);
     auto *input_0 = reinterpret_cast<int32_t *>(io_addrs[0]);
     auto *input_1 = reinterpret_cast<int32_t *>(io_addrs[1]);
@@ -1767,7 +1767,7 @@ TEST_F(DynamicGraphTest, TestControlOp_While) {
   };
   auto runtime_stub = std::make_shared<MockRuntime>();
   RuntimeStub::SetInstance(runtime_stub);
-  EXPECT_CALL(*runtime_stub, rtKernelLaunchWithFlag).WillRepeatedly(testing::Invoke(mul_kernel));
+  EXPECT_CALL(*runtime_stub, rtKernelLaunchWithFlagV2).WillRepeatedly(testing::Invoke(mul_kernel));
 
   std::map<AscendString, AscendString> options;
   options[VARIABLE_MEMORY_MAX_SIZE] = "12800";
@@ -2821,7 +2821,7 @@ TEST_F(DynamicGraphTest, TestDynamicInput_fail) {
   EXPECT_NE(RunGraphAsync(session, graph_id, inputs1, outputs1), SUCCESS);
   unsetenv("HYBRID_PROFILING_LEVEL");
   session.RemoveGraph(graph_id);
-  
+
   std::map<AscendString, AscendString> graph_options_second;
   graph_options_second[OPTION_EXEC_DYNAMIC_EXECUTE_MODE] = "dynamic_execute";
   graph_options_second[OPTION_EXEC_DATA_INPUTS_SHAPE_RANGE] = "[1~10],[1~10]";

@@ -195,7 +195,7 @@ ge::Status SendState::CheckParam(const CacheEntry &cache_entry, const TransferCa
                          "request pull block = %u, but local cache is block = %d",
                          request.is_pull_block,
                          (cache_entry.num_blocks == 0) ? 0 : 1);
-  if (request.is_pull_block) {
+  if (request.is_pull_block == 1U) {
     // local is PA
     GE_CHK_BOOL_RET_STATUS((request.max_block_index == 0) || (request.max_block_index < cache_entry.num_blocks),
                            ge::LLM_PARAM_INVALID,

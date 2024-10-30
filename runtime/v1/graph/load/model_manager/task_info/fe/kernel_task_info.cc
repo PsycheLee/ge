@@ -44,6 +44,7 @@ const std::string kWspUnfoldedMode = "unfolded";
 constexpr char_t const *kMaxTilingSize = "op_para_size";
 constexpr uint64_t kMaxTilingDataSize = 16UL * 1024UL;
 constexpr char_t const *kMaxAtomicCleanTilingSize = "atomic_op_para_size";
+const std::string kLocalMemorySize = "local_memory_size";
 
 constexpr uint32_t kAddressLen = static_cast<uint32_t>(sizeof(uint64_t));
 constexpr uint32_t kUBAlignedLen = 32U;
@@ -209,6 +210,7 @@ Status KernelTaskInfo::InitKernel(const domi::TaskDef &task_def, const PisToArgs
   op_desc_ = davinci_model_->GetOpByIndex(op_index_);
   GE_CHECK_NOTNULL(op_desc_);
   (void)AttrUtils::GetBool(op_desc_, ge::ATTR_NAME_STATIC_TO_DYNAMIC_SOFT_SYNC_OP, is_soft_sync_op_);
+  (void)AttrUtils::GetInt(op_desc_, kLocalMemorySize, local_memory_size_);
 
   // Old model will not take this value, its default value is 0,need to convert to the real default value 1.
   block_dim_ = (kernel_def.block_dim() == 0U) ? 1U : kernel_def.block_dim();
@@ -247,6 +249,8 @@ Status KernelTaskInfo::InitKernelWithHandle(const domi::TaskDef &task_def, const
   op_desc_ = davinci_model_->GetOpByIndex(op_index_);
   GE_CHECK_NOTNULL(op_desc_);
   (void)AttrUtils::GetBool(op_desc_, ge::ATTR_NAME_STATIC_TO_DYNAMIC_SOFT_SYNC_OP, is_soft_sync_op_);
+  (void)AttrUtils::GetInt(op_desc_, kLocalMemorySize, local_memory_size_);
+
   const auto tiling_info = op_desc_->GetExtAttr<std::shared_ptr<optiling::utils::OpRunInfo>>(ge::ATTR_NAME_OP_RUN_INFO);
   if ((tiling_info != nullptr) && (*tiling_info != nullptr)) {
     tiling_key_ = (*tiling_info)->GetTilingKey();
@@ -381,9 +385,9 @@ Status KernelTaskInfo::SuperKernelLaunch() {
     rtArgsEx_t args_ex = {};
     args_ex.args = skt_info.arg_list.front();
     args_ex.argsSize = skt_info.last_args_size;
-    GE_CHK_RT_RET(rtKernelLaunchWithFlag(skt_info.kernel_list.front(), static_cast<uint32_t>(skt_info.last_block_dim),
-                                         &args_ex, PtrToPtr<void, rtSmDesc_t>(skt_info.last_sm_desc),
-                                         skt_info.last_stream, skt_info.last_dump_flag));
+    GE_CHK_RT_RET(rtKernelLaunchWithFlagV2(skt_info.kernel_list.front(), static_cast<uint32_t>(skt_info.last_block_dim),
+                                           &args_ex, PtrToPtr<void, rtSmDesc_t>(skt_info.last_sm_desc),
+                                           skt_info.last_stream, skt_info.last_dump_flag, nullptr));
     call_save_dump_ = true;
     GE_CHK_STATUS_RET(SKTFinalize(), "[Call][SKTFinalize] failed");
     return SUCCESS;
@@ -490,8 +494,8 @@ Status KernelTaskInfo::SuperKernelDistribute() {
     args_ex.args = args_;
     args_ex.argsSize =
         customized_args_info_.customized_aligned ? customized_args_info_.kernel_def_args_size : args_size_;
-    GE_CHK_RT_RET(rtKernelLaunchWithFlag(stub_func_, block_dim_, &args_ex,
-                                         PtrToPtr<void, rtSmDesc_t>(sm_desc_), stream_, dump_flag_));
+    GE_CHK_RT_RET(rtKernelLaunchWithFlagV2(stub_func_, block_dim_, &args_ex, PtrToPtr<void, rtSmDesc_t>(sm_desc_),
+                                           stream_, dump_flag_, nullptr));
     call_save_dump_ = true;
     UpdateTaskId();
     GELOGI("Current Common Task Distribute [taskid:%u]", task_id_);
@@ -574,6 +578,7 @@ Status KernelTaskInfo::DistributeAicoreTask() {
       customized_args_info_.customized_aligned ? customized_args_info_.kernel_def_args_size : args_size_;
   GE_CHK_STATUS_RET_NOLOG(SetQosCfg());
   cfg_.dumpflag = dump_flag_;
+  cfg_.localMemorySize = local_memory_size_;
 
   switch (task_type_) {
     case RT_MODEL_TASK_KERNEL:
@@ -610,10 +615,10 @@ Status KernelTaskInfo::DistributeAicoreTask() {
   }
 
   GELOGI(
-      "Node: %s launch kernel success, task_type:%u, args: %p, argsize: %u, tiling key: %lu, block dim: %u, "
-      "stream_id:%u, task_id:%u.",
+      "Node: %s launch kernel success, task_type: %u, args: %p, argsize: %u, tiling key: %lu, block dim: %u, "
+      "stream_id: %u, task_id: %u, local memory size: %u.",
       op_desc_->GetName().c_str(), static_cast<uint32_t>(task_type_), args_ex_.args, args_ex_.argsSize, tiling_key_,
-      block_dim_, stream_id_, task_id_);
+      block_dim_, stream_id_, task_id_, local_memory_size_);
   return SUCCESS;
 }
 
@@ -621,10 +626,14 @@ Status KernelTaskInfo::UpdateRunInfoByTilingResult(const optiling::utils::OpRunI
   block_dim_ = run_info->GetBlockDim();
   tiling_key_ = run_info->GetTilingKey();
   clear_atomic_ = run_info->GetClearAtomic();
+  local_memory_size_ = run_info->GetLocalMemorySize();
   const auto workspaces = run_info->GetAllWorkspaces();
   op_desc_->SetWorkspaceBytes(workspaces);
-  GELOGI("Update run info of %s, block dim: %u, tiling key: %lu, clear atomic: %d, workspace size: %zu.",
-         op_desc_->GetName().c_str(), block_dim_, tiling_key_, static_cast<int32_t>(clear_atomic_), workspaces.size());
+  GELOGI(
+      "Update run info of %s, block dim: %u, tiling key: %lu, clear atomic: %d, workspace size: %zu, "
+      "local memory size: %u.",
+      op_desc_->GetName().c_str(), block_dim_, tiling_key_, static_cast<int32_t>(clear_atomic_), workspaces.size(),
+      local_memory_size_);
 
   return SUCCESS;
 }
@@ -1516,6 +1525,7 @@ Status KernelTaskInfo::CopyTilingDataIfNeeded() {
   }
 
   if (run_info != nullptr) {
+    local_memory_size_ = run_info->GetLocalMemorySize();
     cfg_.schemMode = static_cast<uint8_t>(run_info->GetScheduleMode() & k2BitsMask);
     if (run_info->GetAllTilingData().str().empty()) {
       GELOGD("Tiling data of %s is empty.", op_desc_->GetNamePtr());

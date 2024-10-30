@@ -27,10 +27,10 @@ class D2DDataTransferJob : public DataTransferJob {
  private:
   ge::Status GenerateCacheTask(const CacheEntry &cache_entry, const TransferCacheReq &transfer_cache_req,
                                const uint64_t offset);
-  ge::Status SendBatchCache(const std::vector<HcclOneSideOpDesc> &desces);
+  ge::Status SendBatchCache(const std::vector<HcclOneSideOpDesc> &desces) const;
   ge::Status GenerateSendTask(const CacheEntry &cache_entry, const uint64_t offset);
   ge::Status SendCache();
-  ge::Status QueryEventStatus(rtEventStatus_t &status);
+  ge::Status QueryEventStatus(rtEventStatus_t &status) const;
   CommEntity *comm_entity_;
   std::list<HcclOneSideOpDesc> send_tasks_;
   rtEvent_t event_;
