@@ -44,7 +44,7 @@ ATT提供一套端到端流程的验证工程，用户可以将工程部署到�
       ```bash
       # 安装命令示例：
       sudo apt-get install ccache
-    ```
+      ```
 ### 3.2 源码下载
   ```bash
   git clone git@gitee.com:ascend/ascgen-dev.git --recursive
@@ -67,7 +67,7 @@ git config --global https.proxy https://域账号:域密码@proxy.huawei.com:808
 Sample工程依赖ATT库文件（后续ATT库归档后该步骤可以优化为可选），在ascgen仓根目录下执行：
 ```shell
 cd att/test
-bash run_test.sh -s --ascend_install_path=${HOME}/Ascend/ascend-toolkit/latest
+bash run_test.sh -s --ascend_install_path=${install_path}
 ```
 会编译出sample所依赖的ATT库(libatt.so)，并执行相应的ST。
 **注意：需要通过--ascend_install_path命令指定ASCEND_INSTALL_PATH的目录（设置为3.1 环境准备中安装的路径）。**
@@ -90,6 +90,7 @@ Broadcast/Nop/Cast/Abs/Exp/Max/Sum/Add/Sub/Div/Mul/GT/Muls/MatMul/FlashSoftmax/D
 Load/Store；
 #### 更多的Ascend内置算子
 定义在：att/ascir/generator/ascir_builtin_ops.cpp，若用户需要扩展算子的使用，需要基于att/sample/user_src/custom_ascir.cpp注册自定义算子，并基于att/sample/user_src/custom_api_perf.cpp扩展性能公式。
+注意：开发自定义API的性能公式需要引入头文件custom_ascend_graph.h（该头文件会在编译时自动生成）。
 ### 5.2 自定义Ascend算子性能公式（可选）
 ATT本身提供了部分内置的性能公式，当前支持的性能公式有：
 #### 内存搬运
@@ -102,14 +103,18 @@ VectorCompute/T_Mmad/Abs/Sub/Div/Exp/Max/Sum/Cast/Broadcast/Mul/Add/Where/Neg/Rs
 ### 5.3 Ascend构图
 ascir(Ascend IR)用于描述AscendC算子内部数据流/调度逻辑(轴的切分/合并/轴的执行顺序等信息)/内存分配（Buffer分配）等信息。当前ascir提供了一套构图接口，支持AscendC算子分别进行数据流/Tiling切分策略/Buffer分配三个阶段的构图。
 工程中构图文件位于user_src/custom_ascend_graph.cpp，构图可以参考examples里的示例。
+#### 5.3.1 修改Option
+若用户希望修改传入的Option，可以在custom_ascend_graph.cpp的GeneratorAttOptions函数中设置(当前的Option列表可以参考gen_tiling_impl.h中的介绍)
+#### 5.3.2 多模板构造
+需要用户在custom_ascend_graph.cpp中定义多个模板的BuildOriginGraph/AddScheInfoToGraph/AddBuffInfoToGraph对应的函数，并在GenerateAscGraphs函数中添加到输出graphs中(tiling_key可以自行指定)。
 ### 5.4 构建ATT Tiling工程
 用户完成Ascend构图后，就可以对工程进行编译构建，在之前安装的${output_path}/sample目录下执行(注意不是原工程目录，而是install.sh脚本安装后的目录)：
 ```shell
-bash build.sh --build_type=gen --target=code --ascend_install_path=${HOME}/Ascend/ascend-toolkit/latest
+bash build.sh --build_type=gen --target=code --ascend_install_path=${install_path}
 ```
 **注意1：当前工程提供样例，使用命令:**
 ```shell
-bash build.sh --example=flash_attention --build_type=gen --target=code --ascend_install_path=${HOME}/Ascend/ascend-toolkit/latest
+bash build.sh --example=flash_attention --build_type=gen --target=code --ascend_install_path=${install_path}
 ```
 可以测试样例程序并生成样例的工程。
 编译构建用于生成tiling_func.cpp/tiling_data.h及验证结果需要的input_shapes.json及exec_tiling_func.cpp到gen_data_st目录内。
@@ -179,6 +184,6 @@ if (optiling::GetTiling(tiling_data, input_shape.tiling_key)) {
 ### 5.7 生成ST工程输出
 完成ST工程的修改后，在sample目录下执行：
 ```shell
-bash build.sh --build_type=gen --target=data --ascend_install_path=${HOME}/Ascend/
+bash build.sh --build_type=gen --target=data --ascend_install_path=${install_path}
 ```
 对ST工程进行编译和执行，用户可以校验获得的结果是否符合自己的预期。

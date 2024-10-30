@@ -10,22 +10,29 @@
 #include "exe_graph/runtime/tiling_context_builder.h"
 #include "exe_graph/runtime/device_tiling_context_builder.h"
 
-class Input {
- public:
+struct InOutput {
   ge::GeShape shape;
   ge::Format format;
   ge::DataType dtype;
-  Input(ge::GeShape input_shape, ge::Format input_format, ge::DataType input_datatype)
-      : shape(input_shape), format(input_format), dtype(input_datatype) {}
+  InOutput(ge::GeShape ge_shape, ge::Format ge_format, ge::DataType ge_datatype)
+      : shape(ge_shape), format(ge_format), dtype(ge_datatype) {}
 };
 
-class Output {
- public:
-  ge::GeShape shape;
-  ge::Format format;
-  ge::DataType dtype;
-  Output(ge::GeShape output_shape, ge::Format output_format, ge::DataType output_datatype)
-      : shape(output_shape), format(output_format), dtype(output_datatype) {}
+struct TilingContextBuilderDataHolder {
+  std::unique_ptr<gert::TilingContextBuilder> tiling_ctx_builder;
+  std::vector<InOutput> inputs;
+  std::vector<InOutput> outputs;
+  std::unique_ptr<uint8_t[]> tiling_data;
+  std::unique_ptr<uint8_t[]> workspace_size;
+  std::unique_ptr<uint8_t[]> compile_info;
+  std::unique_ptr<fe::PlatFormInfos> platform_info;
+  TilingContextBuilderDataHolder &AddInput(const InOutput &input);
+  TilingContextBuilderDataHolder &AddOutput(const InOutput &output);
+  TilingContextBuilderDataHolder &SetTilingData(const size_t size);
+  TilingContextBuilderDataHolder &SetWorkSpace(const size_t size);
+  TilingContextBuilderDataHolder &SetCompileInfo(const size_t size);
+  TilingContextBuilderDataHolder &SetPlatformInfo();
+  void Build();
 };
 
 class ComputeNodeFaker {
@@ -53,12 +60,6 @@ class ComputeNodeFaker {
   std::map<std::string, ge::AnyValue> attr_keys_to_value_;
 };
 
-void SetSpaceRegistry(int64_t head_num_val);
-bool GetContextHolder(gert::KernelContextHolder &context_holder, std::vector<ge::GeShape> input_shapes,
-                      std::vector<ge::Format> input_formats, std::vector<ge::DataType> input_datatypes,
-                      std::vector<ge::GeShape> output_shapes, std::vector<ge::Format> output_formats,
-                      std::vector<ge::DataType> output_datatypes, uint8_t *tiling_data, uint8_t *workspace_size,
-                      char *compileinfo, void *platinfo);
-bool GetContext(gert::KernelContextHolder &context_holder, std::vector<Input> inputs, std::vector<Output> outputs,
-                uint8_t *tiling_data, uint8_t *workspace_size, char *compileinfo, void *platinfo);
+void SetSpaceRegistry();
+bool GetContext(const TilingContextBuilderDataHolder &holder, gert::KernelContextHolder &context_holder);
 #endif

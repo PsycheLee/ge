@@ -20,6 +20,8 @@
 #include <stack>
 #include <queue>
 #include <climits>
+#include "att_const_values.h"
+#include "util/thread_local_context.h"
 #include "ascend_ir.h"
 #include "log.h"
 
@@ -1074,8 +1076,11 @@ Status AscendGraphParser::GraphParser(const ge::AscGraph &graph) {
   ATT_CHK_STATUS_RET(CreateSubAxisInfo(graph), "Create sub axis info failed.");
   ATT_CHK_STATUS_RET(ConvertToTuningSpace(graph),
                      "Construct tuning space from infos failed");
-
-  std::ofstream tuning_space_file("tuning_space.json", std::ios::trunc);
+  std::string dump_debug_info;
+  if (GetThreadLocalContext().GetOption(kDumpDebugInfo, dump_debug_info) != SUCCESS) {
+    return SUCCESS;
+  }
+  std::ofstream tuning_space_file(dump_debug_info + "tuning_space.json", std::ios::trunc);
   if (tuning_space_file.is_open()) {
     tuning_space_file << TuningSpacePrint();
     tuning_space_file.close();

@@ -22,27 +22,27 @@ using namespace optiling;
 int case_index = 0;
 bool RunCase(std::vector<std::vector<int64_t>> shape, uint64_t expect_tiling_key) {
   case_index++;
-  Input x1 = Input(ge::GeShape(shape[0]), ge::FORMAT_ND, ge::DT_FLOAT16);
-  Input x2 = Input(ge::GeShape(shape[1]), ge::FORMAT_ND, ge::DT_FLOAT16);
-  Input bias = Input(ge::GeShape(shape[2]), ge::FORMAT_ND, ge::DT_FLOAT16);
-  Input gamma = Input(ge::GeShape(shape[3]), ge::FORMAT_ND, ge::DT_FLOAT16);
-  Input beta = Input(ge::GeShape(shape[4]), ge::FORMAT_ND, ge::DT_FLOAT16);
-
-  Output y = Output(ge::GeShape(shape[0]), ge::FORMAT_ND, ge::DT_FLOAT16);
+  TilingContextBuilderDataHolder holder;
+  holder.AddInput(InOutput(ge::GeShape(shape[0]), ge::FORMAT_ND, ge::DT_FLOAT16)) // x1
+        .AddInput(InOutput(ge::GeShape(shape[1]), ge::FORMAT_ND, ge::DT_FLOAT16)) // x2
+        .AddInput(InOutput(ge::GeShape(shape[3]), ge::FORMAT_ND, ge::DT_FLOAT16)) // gamma
+        .AddInput(InOutput(ge::GeShape(shape[4]), ge::FORMAT_ND, ge::DT_FLOAT16)) // beta
+        .AddInput(InOutput(ge::GeShape(shape[2]), ge::FORMAT_ND, ge::DT_FLOAT16)); // bias
   std::vector<int64_t> outputShape = shape[0];
   outputShape[shape[0].size() - 1] = 1;
-  Output mean = Output(ge::GeShape(outputShape), ge::FORMAT_ND, ge::DT_FLOAT);
-  Output rtsd = Output(ge::GeShape(outputShape), ge::FORMAT_ND, ge::DT_FLOAT);
-  Output x = Output(ge::GeShape(shape[0]), ge::FORMAT_ND, ge::DT_FLOAT16);
-
-  auto tiling_data = gert::TilingData::CreateCap(10240);
-  auto workspace_size = gert::ContinuousVector::Create<size_t>(1600);
-  char compile_info[2];
-  fe::PlatFormInfos plat_info;
+  holder.AddOutput(InOutput(ge::GeShape(shape[0]), ge::FORMAT_ND, ge::DT_FLOAT16)) // y
+        .AddOutput(InOutput(ge::GeShape(outputShape), ge::FORMAT_ND, ge::DT_FLOAT)) // mean
+        .AddOutput(InOutput(ge::GeShape(outputShape), ge::FORMAT_ND, ge::DT_FLOAT)) // rtsd
+        .AddOutput(InOutput(ge::GeShape(shape[0]), ge::FORMAT_ND, ge::DT_FLOAT16)) // x
+        .SetTilingData(10240)
+        .SetWorkSpace(1600)
+        .SetCompileInfo(2)
+        .SetPlatformInfo()
+        .Build();
 
   gert::KernelContextHolder tiling_context_holder;
-  GetContext(tiling_context_holder, {x1, x2, gamma, beta, bias}, {y, mean, rtsd, x}, tiling_data.get(),
-             workspace_size.get(), compile_info, reinterpret_cast<void *>(&plat_info));
+  SetSpaceRegistry();
+  (void)GetContext(holder, tiling_context_holder);
   gert::TilingContext *tiling_context = reinterpret_cast<gert::TilingContext *>(tiling_context_holder.context_);
   const auto status = GetCtxTiling(tiling_context);
   if ((status) == ge::GRAPH_SUCCESS) {
