@@ -13,6 +13,7 @@
 #include "graph/utils/type_utils.h"
 #include "common/memory/mem_type_utils.h"
 #include "common/checker.h"
+#include "graph/utils/graph_utils.h"
 
 namespace ge {
 const std::string ATTR_NAME_L2_FUSION_EXTEND_PTR = "l2_fusion_extend_content";
@@ -470,22 +471,6 @@ void ConcatNotaskPass::SetAttrForConcatNotask(const ge::NodePtr &node) const {
 
 // 输入校验
 const int32_t kDeepth = 100;
-const std::unordered_set<std::string> kGeDeleteOpType = {
-  "Expanddims",
-  "Reshape",
-  "ReFormat",
-  "Squeeze",
-  "Unsqueeze",
-  "SqueezeV2",
-  "UnsqueezeV2",
-  "SqueezeV3",
-  "UnsqueezeV3",
-  "Size",
-  "Shape",
-  "ShapeN",
-  "Rank"
-};
-
 bool ConcatNotaskPass::InputCheck(const ge::NodePtr &node) {
   std::set<ge::OutDataAnchorPtr> src_anchors;
   std::set<int64_t> mem_types;
@@ -500,44 +485,49 @@ bool ConcatNotaskPass::InputCheck(const ge::NodePtr &node) {
     auto pre_node = pre_out_anchor->GetOwnerNode();
     auto pre_op_desc = pre_node->GetOpDesc();
 
-    // Scalar输入不支持notask
+    // 单Scalar输入理论上也可以支持notask,但是标量输入shape是空的,concat_dim轴判断不好归一，暂不支持
     if (IsScalarInput(node, i)) {
-      GELOGD("Node [%s] has scalar input[%zu] which does not meet optimize condition.",
-        cur_pro_node_name_.c_str(), i);
+      GELOGD("Node [%s] has scalar input[%zu] which does not meet optimize condition.", cur_pro_node_name_.c_str(), i);
       return false;
     }
 
-    // 1. 校验Tensor是否满足对齐条件
+    // 校验Tensor是否满足对齐条件
     if (!CheckTensorAlign(node, i)) {
       GELOGD("concat node [%s] check tensor align failed.", node->GetName().c_str());
       return false;
     }
 
-    // 2. 校验是否存在多个输入来源于相同的输出, 如存在则不满足no task条件
+    // 校验是否存在多个输入来源于相同的输出, 如存在则不满足no task条件
     if (HasSameSourceAnchor(in_anchor, src_anchors)) {
       GELOGD("concat node [%s] has same source anchor.", node->GetName().c_str());
       return false;
     }
 
-    // 3. 校验上游节点类型是否支持no task
-    if (!IsPreNodeTypeValid(pre_node)) {
+    // 校验上游节点类型是否支持no task
+    if (!IsPreNodeTypeValid(in_anchor)) {
       return false;
     }
 
-    // 4. 校验pre node out anchor Tensor是否可以参与no task优化
+    // 校验上游节点是否包含子图,连续内存分配不能跨子图
+    if (IsPreNodeWithSubgraph(in_anchor)) {
+      GELOGD("Pre node [%s] has subgraph, [%s] can't optimize.", pre_node->GetName().c_str(), node->GetName().c_str());
+      return false;
+    }
+
+    // 校验pre node out anchor Tensor是否可以参与no task优化
     if (!IsPreOutAnchorCanReuseForConcatOptimize(pre_out_anchor)) {
       GELOGD("concat node [%s] pre node [%s] can not reused.", node->GetName().c_str(), pre_node->GetName().c_str());
       return false;
     }
 
-    // 5. 校验pre node out anchor是否也是模型输出, 如果是则不满足no task条件
+    // 校验pre node out anchor是否也是模型输出, 如果是则不满足no task条件
     if (!IsPreOutAnchorValidMultiRef(pre_out_anchor)) {
       GELOGD("Previous node [%s] connect to netoutput, [%s] can't optimize.", pre_node->GetName().c_str(),
         cur_pro_node_name_.c_str());
       return false;
     }
 
-    // 6、校验输入节点属性
+    // 校验输入节点属性
     if (!IsPreNodeAttrValid(pre_op_desc)) {
       return false;
     }
@@ -578,20 +568,31 @@ bool ConcatNotaskPass::CheckTensorAlign(const ge::NodePtr &node, const size_t in
 bool ConcatNotaskPass::HasSameSourceAnchor(const ge::InDataAnchorPtr &in_anchor,
                          std::set<ge::OutDataAnchorPtr> &src_anchors) const {
   ge::OutDataAnchorPtr src_anchor = nullptr;
-  GetFirstOutAnchorNotInDeleteList(in_anchor, src_anchor, 0);
+  GetFirstOutAnchorNotInRefNode(in_anchor, src_anchor, 0);
   const bool has_same_src_anchor = (src_anchors.count(src_anchor) == 1U);
   src_anchors.insert(src_anchor);
   return has_same_src_anchor;
 }
 
-// 3. 输入内存必须是可分配内存, 能是用户内存, Const, variable
-bool ConcatNotaskPass::IsPreNodeTypeValid(const ge::NodePtr &node) {
-  std::string op_type = node->GetType();
-  auto input_nodes = node->GetInDataNodes();
-  if ((op_type == RESHAPE) && (!input_nodes.empty())) {
-    op_type = input_nodes.at(0)->GetType();
+bool ConcatNotaskPass::IsPreNodeWithSubgraph(const ge::InDataAnchorPtr &in_anchor) const {
+  ge::NodePtr node = nullptr;
+  
+  GetFirstNotRefNode(in_anchor, node);
+  if (node == nullptr) {
+    return false;
   }
-
+  const auto op_desc = node->GetOpDesc();
+  return (op_desc != nullptr) ? (!op_desc->GetSubgraphInstanceNames().empty()) : false;
+}
+// 3. 输入内存必须是可分配内存, 不能是用户内存, Const, variable
+bool ConcatNotaskPass::IsPreNodeTypeValid(const ge::InDataAnchorPtr &in_anchor) {
+  ge::NodePtr node = nullptr;
+  
+  GetFirstNotRefNode(in_anchor, node);
+  if (node == nullptr) {
+    return false;
+  }
+  const std::string op_type = node->GetType();
   // Hcom算子仅放开盘古场景用到的AllGather算子
   static std::set<std::string> not_support_type = {DATA, REFDATA, VARIABLE, CONSTANTOP, CONSTANT,
                                                    "HcomCollRemoteLookupPaired",
@@ -691,7 +692,7 @@ bool ConcatNotaskPass::IsSameInputMemType(const ge::OpDescPtr &pre_op_desc, cons
   return (mem_types.size() == 1);
 }
 
-void ConcatNotaskPass::GetFirstOutAnchorNotInDeleteList(const ge::InDataAnchorPtr &input_anchor,
+void ConcatNotaskPass::GetFirstOutAnchorNotInRefNode(const ge::InDataAnchorPtr &input_anchor,
                                       ge::OutDataAnchorPtr &src_anchor,
                                       int32_t current_deep) const {
   if (current_deep >= kDeepth) {
@@ -705,17 +706,26 @@ void ConcatNotaskPass::GetFirstOutAnchorNotInDeleteList(const ge::InDataAnchorPt
   if (peer_node == nullptr) {
       return;
   }
-  if (kGeDeleteOpType.count(peer_node->GetType()) != 0) {
-    auto in_anchor = peer_node->GetInDataAnchor(0);
+  int32_t reuse_in_index = -1;
+  const bool reuse_input_flag = GraphUtils::IsRefFromInput(peer_out_anchor, reuse_in_index);
+  if (reuse_input_flag) {
+    auto in_anchor = peer_node->GetInDataAnchor(reuse_in_index);
     if (in_anchor == nullptr) {
       return;
     }
-    GetFirstOutAnchorNotInDeleteList(in_anchor, src_anchor, current_deep + 1);
+    GetFirstOutAnchorNotInRefNode(in_anchor, src_anchor, current_deep + 1);
   } else {
     src_anchor = peer_out_anchor;
   }
   return;
 }
 
+void ConcatNotaskPass::GetFirstNotRefNode(const ge::InDataAnchorPtr &input_anchor,
+                                      ge::NodePtr &node) const {
+  ge::OutDataAnchorPtr src_anchor = nullptr;
+  GetFirstOutAnchorNotInRefNode(input_anchor, src_anchor, 0);
+  node = (src_anchor != nullptr) ? src_anchor->GetOwnerNode() : nullptr;
+  return;
+}
 REG_PASS_OPTION("ConcatNotaskPass").LEVELS(OoLevel::kO3);
 }  // namespace ge
