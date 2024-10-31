@@ -70,7 +70,8 @@ class ExtraInfoGenerator {
                                 std::vector<std::string> &call_func);
   void WriteCheckShapeFunc(const ArgsManager &args_manager, std::vector<std::string> &def_func,
                            std::vector<std::string> &call_func);
-
+  void WriteCheckCoverFunc(const ArgsManager &args_manager, std::vector<std::string> &def_func,
+                           std::vector<std::string> &call_func);
   void WriteCheckFunc(const ArgsManager &args_manager, std::pair<std::string, std::string> &func_call_to_def);
   void WriteAssignAttAndOutputSize(const ModelInfo &model_info, std::pair<std::string, std::string> &func_call_to_def);
   std::string WriteCoreParamData(const ModelInfo &model_info, const TilingDataGenType tiling_data_gen_type,

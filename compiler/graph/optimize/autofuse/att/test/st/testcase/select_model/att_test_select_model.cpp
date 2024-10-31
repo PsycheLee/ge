@@ -63,7 +63,7 @@ TEST_F(TestSelectModel, att_test_select_model_01) {
   }
   std::map<uint64_t, double> myMap;
 
-  std::regex pattern("tilingCaseId:(\\d+), cur_obj:(\\d+)");
+  std::regex pattern("The optimal objection for tilingCaseId (\\d+) is (\\d+).");
   std::sregex_iterator it(str.begin(), str.end(), pattern);
   std::sregex_iterator end;
   while (it != end) {
@@ -135,12 +135,13 @@ TEST_F(TestSelectModel, att_test_select_model_04) {
   }
   std::map<uint64_t, double> myMap;
   
-  std::regex pattern("tilingCaseId:(\\d+), cur_obj:(\\d+)");
+  std::regex pattern("The optimal objection for tilingCaseId (\\d+) is (\\d+).");
   std::sregex_iterator it(str.begin(), str.end(), pattern);
-  std::regex pattern2("Filling tilingdata for case(\\d+), objective value = (\\d+)");
+  std::regex pattern2("Objective value for case(\\d+) is (\\d+).");
   std::sregex_iterator it2(str.begin(), str.end(), pattern2);
   std::sregex_iterator end;
   
+  EXPECT_NE(it, end);
   while (it != end) {
     uint64_t key = stoi(it->str(1));
     double value = stoi(it->str(2));
@@ -148,12 +149,12 @@ TEST_F(TestSelectModel, att_test_select_model_04) {
     it++;
   }
   
+  std::cout << str << std::endl;
+  EXPECT_NE(it2, end);
   while (it2 != end) {
     uint64_t key = stoi(it2->str(1));
     double value = stoi(it2->str(2));
     double ratio = (std::abs(myMap[key] - value) / value);
-    // 原因是block_dim被设置为1
-    // 需要定位一下 ratio目前是19.6136？
     EXPECT_LE(ratio, 0.05);
     it2++;
   }

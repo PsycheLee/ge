@@ -224,7 +224,7 @@ namespace att
     ss << "  " << tiling_case_id_ << "L2TileSolver l2_solver(l2_input, tiling_data);\n";
     ss << "  if (!l2_solver.Run()) {\n";
     ss << "  #ifdef DEBUG\n";
-    ss << "    ATT_LOG(\"l2 solver run failed\");\n";
+    ss << "    ATT_LOGW(\"l2 solver run failed\");\n";
     ss << "  #endif\n";
     ss << "    return false;\n";
     ss << "  }\n";
@@ -233,7 +233,7 @@ namespace att
       auto l2_arg = l2_args_[i];
       ss << "  if ((output == nullptr) || (" << i << " >= " << l2_args_.size() << ")) {\n";
       ss << "  #ifdef DEBUG\n";
-      ss << "      ATT_LOG(\"l2_vars is nullptr or overflow\")\n";
+      ss << "      ATT_LOGW(\"l2_vars is nullptr or overflow\");\n";
       ss << "  #endif\n" << "      return false;\n" << "  }\n";
       ss << "  tiling_data.set_" << l2_arg->Str() << "(output[" << std::to_string(i) << "]);\n";
     }

@@ -66,6 +66,7 @@ namespace att
     bool GetLeqInfo(int i, std::string &local_valid_func, std::string &update_func);
     
     std::string GetDoubleVars(const std::string &indent);
+    std::string GetUIntVars(const std::string &indent);
     std::string GenAnnotation(FuncType func_type);
     std::string GenDiffAnnotation(FuncType func_type);
     std::string GetWeightedDiff(FuncType func_type);

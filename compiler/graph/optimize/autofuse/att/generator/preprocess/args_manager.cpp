@@ -604,6 +604,19 @@ std::map<std::string, std::map<uint32_t, std::vector<int64_t>>> ArgsManager::Get
   return ret;
 }
 
+std::map<uint32_t, std::vector<std::vector<int64_t>>> ArgsManager::GetAxisContinousMap() const {
+  std::map<uint32_t, std::vector<std::vector<int64_t>>> ret;
+  for (const auto &arg_axis : model_info_.arg_list) {
+    for (const auto pair : arg_axis->axis_continuous_map) {
+      if (pair.second[0] == INT64_MAX) {
+        continue;
+      }
+      ret[pair.first].emplace_back(pair.second);
+    }
+  }
+  return ret;
+}
+
 void ArgsManager::Reset() {
   vars_infos_.clear();
   hardware_cons_.clear();

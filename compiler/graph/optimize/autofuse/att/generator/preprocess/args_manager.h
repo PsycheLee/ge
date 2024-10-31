@@ -151,6 +151,10 @@ public:
    */
   std::map<std::string, std::map<uint32_t, std::vector<int64_t>>> GetAxisMap() const;
   /**
+   * @brief 获取不定轴信息属性
+   */
+  std::map<uint32_t, std::vector<std::vector<int64_t>>> GetAxisContinousMap() const;  
+  /**
    * @brief 获取graph可选参数属性
    */
   const std::map<uint32_t, Optional>& GetOptionalAtts() const;

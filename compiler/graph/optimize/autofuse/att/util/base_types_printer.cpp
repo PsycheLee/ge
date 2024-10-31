@@ -35,7 +35,7 @@ const std::string GenCheckNull(const std::string var, const std::string indent, 
   std::string general_solver = "";
   general_solver += indent + "if (" + var + " == nullptr)\n";
   general_solver += indent + "{\n";
-  general_solver += indent + "    ATT_LOG(\"Create " + var + " failed!\");\n";
+  general_solver += indent + "    ATT_LOGW(\"Create " + var + " failed!\");\n";
   if (return_ptr) {
     general_solver += indent + "    return nullptr;\n";
   } else {

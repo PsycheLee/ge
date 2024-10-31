@@ -492,31 +492,30 @@ static std::string GetL0Solver() {
   ss << " */\n";
   ss << "bool L0TileSolver::CheckInput() {\n";
   ss << "  if (input_.l0_vars == nullptr) {\n";
-  ss << "    ATT_LOG(\"Input basevar is null\");\n";
+  ss << "    ATT_LOGW(\"Input basevar is null\");\n";
   ss << "    return false;\n";
   ss << "  }\n";
   ss << "  if (input_.size == 0u) {\n";
-  ss << "    ATT_LOG(\"Size is 0, no l0 arg to be solved\");\n";
+  ss << "    ATT_LOGW(\"Size is 0, no l0 arg to be solved\");\n";
   ss << "    return false;\n";
   ss << "  }\n";
   ss << "  if (input_.size > MAX_L0_VAR_NUM) {\n";
-  ss << "    ATT_LOG(\"L0 solver does not support more than 3 input args\");\n";
+  ss << "    ATT_LOGW(\"L0 solver does not support more than 3 input args\");\n";
   ss << "    return false;\n";
   ss << "  }\n";
   ss << "  if (input_.core_num == 0) {\n";
-  ss << "    ATT_LOG(\"Corenum is 0\");\n";
+  ss << "    ATT_LOGW(\"Corenum is 0\");\n";
   ss << "    return false;\n";
   ss << "  }\n";
   ss << "  for (uint32_t i = 0u; i < input_.size; i++) {\n";
   ss << "    auto var = input_.l0_vars[i];\n";
   ss << "    if ((var.max_value == 0) || (var.align == 0) || (var.prompt_align "
         "== 0)) {\n";
-  ss << "      ATT_LOG(\"Input [\" + std::to_string(i) + \"] exists 0\");\n";
+  ss << "      ATT_LOGW(\"Input [%u] exists 0\", i);\n";
   ss << "      return false;\n";
   ss << "    }\n";
   ss << "    if (var.align > var.prompt_align) {\n";
-  ss << "      ATT_LOG(\"Input [\" + std::to_string(i) +\n";
-  ss << "              \"] align is larger than prompt align\");\n";
+  ss << "      ATT_LOGW(\"Input [%u] align is larger than prompt align\", i);\n";
   ss << "      return false;\n";
   ss << "    }\n";
   ss << "  }\n";
@@ -573,12 +572,12 @@ static std::string GetL0Solver() {
   ss << " */\n";
   ss << "bool L0TileSolver::CheckOutput() {\n";
   ss << "  if (output_ == nullptr) {\n";
-  ss << "    ATT_LOG(\"Output is null\");\n";
+  ss << "    ATT_LOGW(\"Output is null\");\n";
   ss << "    return false;\n";
   ss << "  }\n";
   ss << "  for (uint32_t i = 0u; i < input_.size; i++) {\n";
   ss << "    if (output_[i] == 0u) {\n";
-  ss << "      ATT_LOG(\"Output [\" + std::to_string(i) + \"] is 0\");\n";
+  ss << "      ATT_LOGW(\"Output [%u] is 0\", i);\n";
   ss << "      return false;\n";
   ss << "    }\n";
   ss << "  }\n";
@@ -594,7 +593,7 @@ static std::string GetL0Solver() {
   ss << "  // 检查输入数据的有效性\n";
   ss << "  if (!CheckInput()) {\n";
   ss << "    // 如果输入检查失败，则记录一条错误日志，并返回 false\n";
-  ss << "    ATT_LOG(\"Check input failed\");\n";
+  ss << "    ATT_LOGW(\"Check input failed\");\n";
   ss << "    return false;\n";
   ss << "  }\n";
   ss << "\n";
@@ -621,7 +620,7 @@ static std::string GetL0Solver() {
   ss << "  // 检查输出数据的有效性\n";
   ss << "  if (!CheckOutput()) {\n";
   ss << "    // 如果输出检查失败，则记录一条错误日志，并返回 false\n";
-  ss << "    ATT_LOG(\"Check output failed\");\n";
+  ss << "    ATT_LOGW(\"Check output failed\");\n";
   ss << "    return false;\n";
   ss << "  }\n";
   ss << "\n";
@@ -633,5 +632,5 @@ static std::string GetL0Solver() {
 }
 
 static const std::string L0_SOLVER_CODE = GetL0Solver();
-} // namespace att
+}  // namespace att
 #endif
