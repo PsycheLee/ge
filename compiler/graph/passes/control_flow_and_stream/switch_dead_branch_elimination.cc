@@ -41,6 +41,9 @@ bool ParsePred(const ConstGeTensorPtr &tensor) {
                                std::numeric_limits<double>::epsilon());
     case DT_INT8:
     case DT_UINT8:
+    case DT_HIFLOAT8:
+    case DT_FLOAT8_E5M2:
+    case DT_FLOAT8_E4M3FN:
       return static_cast<bool>(*data_ptr);
     case DT_FLOAT16:
     case DT_INT16:

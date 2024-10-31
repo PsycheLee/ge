@@ -58,6 +58,7 @@ constexpr int32_t kMaxStrLen = 128;
 constexpr uint32_t kExternalErrorCodeMaxValue = 9999999U; // user define error code max value
 constexpr size_t kGesizefloat = sizeof(float);
 constexpr size_t kGesizehalffloat = sizeof(float) / 2U;
+constexpr size_t kGesizefloat8 = sizeof(int8_t);
 constexpr size_t kGesizeint8 = sizeof(int8_t);
 constexpr size_t kGesizeint16 = sizeof(int16_t);
 constexpr size_t kGesizeint32 = sizeof(int32_t);
@@ -73,7 +74,9 @@ std::map<ge::DataType, size_t> CONST_OPDATA_TYPE_SIZE_MAP = {
     {ge::DT_FLOAT, kGesizefloat},   {ge::DT_FLOAT16, kGesizehalffloat}, {ge::DT_INT8, kGesizeint8},
     {ge::DT_INT16, kGesizeint16},   {ge::DT_INT32, kGesizeint32},       {ge::DT_INT64, kGesizeint64},
     {ge::DT_UINT8, kGesizeuint8},   {ge::DT_UINT16, kGesizeuint16},     {ge::DT_UINT32, kGesizeuint32},
-    {ge::DT_UINT64, kGesizeuint64}, {ge::DT_DOUBLE, kGesizedouble},     {ge::DT_BOOL, kGesizebool}};
+    {ge::DT_UINT64, kGesizeuint64}, {ge::DT_DOUBLE, kGesizedouble},     {ge::DT_BOOL, kGesizebool},
+    {ge::DT_HIFLOAT8, kGesizefloat8}, {ge::DT_FLOAT8_E5M2, kGesizefloat8}, {ge::DT_FLOAT8_E4M3FN, kGesizefloat8},
+};
 
 ge::Status InitProfiling(const std::map<std::string, std::string> &options) {
   GELOGD("InitProfiling start");
@@ -707,6 +710,9 @@ static void PrintOutputResult(std::vector<Tensor> &outputs) {
       case DT_BOOL:
       case DT_INT8:
       case DT_UINT8:
+      case DT_HIFLOAT8:
+      case DT_FLOAT8_E5M2:
+      case DT_FLOAT8_E4M3FN:
         GELOGI("output data[%zu]=%d", i, *(reinterpret_cast<int8_t *>(outputs[0].GetData()) + i));
         break;
       case DT_INT16:

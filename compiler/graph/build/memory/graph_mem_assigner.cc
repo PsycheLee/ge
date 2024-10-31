@@ -204,7 +204,8 @@ std::vector<int32_t> GetMemsetIntValList(const ge::NodePtr &atomic_node) {
 }
 
 bool IsFloatType(const ge::DataType dt) {
-  return (dt == ge::DT_FLOAT) || (dt == ge::DT_FLOAT16) || (dt == ge::DT_DOUBLE) || (dt == ge::DT_BF16);
+  return (dt == ge::DT_FLOAT) || (dt == ge::DT_FLOAT16) || (dt == ge::DT_DOUBLE) || (dt == ge::DT_BF16) ||
+         (dt == ge::DT_HIFLOAT8) || (dt == ge::DT_FLOAT8_E5M2) || (dt == ge::DT_FLOAT8_E4M3FN);
 }
 
 ge::Status SupplementAtomicDefVal(const ge::NodePtr &atomic_node,

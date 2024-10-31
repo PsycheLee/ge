@@ -78,12 +78,12 @@ class PARSER_FUNC_VISIBILITY OnnxConstantParser : public OnnxOpParser {
       CASE_SET_DATA(DT_UINT16, uint16_t, addr, count, tensor)
       CASE_SET_DATA(DT_UINT8, uint8_t, addr, count, tensor)
       CASE_SET_DATA(DT_UINT32, uint32_t, addr, count, tensor)
+      CASE_SET_DATA(DT_FLOAT8_E5M2, uint8_t, addr, count, tensor)
+      CASE_SET_DATA(DT_FLOAT8_E4M3FN, uint8_t, addr, count, tensor)
 #undef CASE_SET_DATA
       default:
-      {
         tensor.SetData(PtrToPtr<T, uint8_t>(addr.get()), count * sizeof(T));
         break;
-      }
     }
     return SUCCESS;
   }

@@ -11,6 +11,7 @@
 
 #include "common/datatype_transfer.h"
 #include "common/fp16_t.h"
+#include "common/hif8_t.h"
 
 namespace ge {
 namespace formats {
@@ -346,6 +347,52 @@ TEST_F(UtestDataTypeTransfer, int32_int8) {
   EXPECT_EQ(result.length, sizeof(ret));
   for (size_t i = 0; i < sizeof(ret) / sizeof(ret[0]); ++i) {
     EXPECT_FLOAT_EQ((reinterpret_cast<int8_t *>(result.data.get()))[i], ret[i]);
+  }
+}
+
+TEST_F(UtestDataTypeTransfer, fp32_fp16_to_hif8) {
+  float f32[256];
+  fp16_t f16[256];
+  for (size_t n = 0; n < 256; n++) {
+    f32[n] = static_cast<float>(HiF8::FromRawBits(n));
+    f16[n] = static_cast<fp16_t>(HiF8::FromRawBits(n));
+  }
+  TransResult result;
+
+  CastArgs args0{reinterpret_cast<uint8_t *>(f32), 256, DT_FLOAT, DT_HIFLOAT8};
+  EXPECT_EQ(DataTypeTransfer::TransDataType(args0, result), SUCCESS);
+  EXPECT_EQ(result.length, 256);
+  for (size_t n = 0; n < 256; n++) {
+    EXPECT_EQ(reinterpret_cast<uint8_t *>(result.data.get())[n], n);
+  }
+  CastArgs args1{reinterpret_cast<uint8_t *>(f16), 256, DT_FLOAT16, DT_HIFLOAT8};
+  EXPECT_EQ(DataTypeTransfer::TransDataType(args1, result), SUCCESS);
+  EXPECT_EQ(result.length, 256);
+  for (size_t n = 0; n < 256; n++) {
+    EXPECT_EQ(reinterpret_cast<uint8_t *>(result.data.get())[n], n);
+  }
+}
+
+TEST_F(UtestDataTypeTransfer, hif8_to_fp32_fp16) {
+  uint8_t u8[128]; // Avoid 0b10000000, which is NaN.
+  for (size_t n = 0; n < 128; n++) {
+    u8[n] = n;
+  }
+  TransResult result;
+
+  CastArgs args0{u8, 128, DT_HIFLOAT8, DT_FLOAT};
+  EXPECT_EQ(DataTypeTransfer::TransDataType(args0, result), SUCCESS);
+  EXPECT_EQ(result.length, 128 * sizeof(float));
+  for (size_t n = 0; n < 128; n++) {
+    EXPECT_EQ(reinterpret_cast<float *>(result.data.get())[n],
+              static_cast<float>(HiF8::FromRawBits(n)));
+  }
+  CastArgs args1{u8, 128, DT_HIFLOAT8, DT_FLOAT16};
+  EXPECT_EQ(DataTypeTransfer::TransDataType(args1, result), SUCCESS);
+  EXPECT_EQ(result.length, 128 * sizeof(fp16_t));
+  for (size_t n = 0; n < 128; n++) {
+    EXPECT_EQ(reinterpret_cast<fp16_t *>(result.data.get())[n],
+              static_cast<fp16_t>(HiF8::FromRawBits(n)));
   }
 }
 

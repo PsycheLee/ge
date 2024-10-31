@@ -9,6 +9,7 @@
 
 #include <gtest/gtest.h>
 #include <string>
+#include "ge_graph_dsl/graph_dsl.h"
 #include "macro_utils/dt_public_scope.h"
 #include "graph/passes/control_flow_and_stream/cond_remove_pass.h"
 #include "graph/utils/op_desc_utils.h"
@@ -334,4 +335,45 @@ TEST_F(UtestCondRemovePass, test_get_idx_succ) {
   GeTensorDesc str_tensor_desc(GeShape({1}), ge::FORMAT_NCHW, DT_STRING);
   value_tensor = std::make_shared<GeTensor>(str_tensor_desc, (uint8_t *)datas.data(), datas.size() * sizeof(int32_t));
   ret = pass.GetCondIndex(value_tensor);
+}
+
+void BuildAndCheckConstScalerIfGraphWithDataType(DataType dtype, void *value, bool should_take) {
+  GeTensorDesc desc(GeShape(), FORMAT_NCHW, dtype);
+  auto tensor = std::make_shared<GeTensor>(desc, static_cast<uint8_t *>(value), GetSizeByDataType(dtype));
+  auto const_0 = OP_CFG(CONSTANT).TensorDesc(desc.GetFormat(), dtype, {}).OutCnt(1)
+                              .Weight(tensor)
+                              .Build("const_0");
+  DEF_GRAPH(taken) {
+    CHAIN(NODE("data_0", DATA)->NODE("output_0", NETOUTPUT));
+  };
+  DEF_GRAPH(not_taken) {
+    CHAIN(NODE("data_1", DATA)->NODE("output_1", NETOUTPUT));
+  };
+  DEF_GRAPH(g) {
+    CHAIN(NODE(const_0)->EDGE(0, 0)->NODE("if", IF, taken, not_taken));
+  };
+
+  CondRemovePass pass;
+  auto graph = ToComputeGraph(g);
+  auto node = graph->FindNode("if");
+  EXPECT_NE(node, nullptr);
+  EXPECT_EQ(pass.Run(node), SUCCESS);
+
+  EXPECT_EQ(graph->FindNode("if"), nullptr);
+  EXPECT_EQ(graph->GetSubgraph("taken") != nullptr, should_take);
+  EXPECT_EQ(graph->GetSubgraph("not_taken") != nullptr, !should_take);
+}
+
+TEST_F(UtestCondRemovePass, if_cond_with_scaler_data_types) {
+  uint8_t non_zero = 1;
+  uint8_t zero = 0;
+
+  BuildAndCheckConstScalerIfGraphWithDataType(DT_HIFLOAT8, &non_zero, true);
+  BuildAndCheckConstScalerIfGraphWithDataType(DT_HIFLOAT8, &zero, false);
+
+  BuildAndCheckConstScalerIfGraphWithDataType(DT_FLOAT8_E5M2, &non_zero, true);
+  BuildAndCheckConstScalerIfGraphWithDataType(DT_FLOAT8_E5M2, &zero, false);
+
+  BuildAndCheckConstScalerIfGraphWithDataType(DT_FLOAT8_E4M3FN, &non_zero, true);
+  BuildAndCheckConstScalerIfGraphWithDataType(DT_FLOAT8_E4M3FN, &zero, false);
 }

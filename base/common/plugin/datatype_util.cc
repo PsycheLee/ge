@@ -47,7 +47,10 @@ std::map<ge::DataType, ge::proto::DataType> g_dump_data_type_map = {
     {ge::DT_INT4, ge::proto::DT_INT4},
     {ge::DT_UINT1, ge::proto::DT_UINT1},
     {ge::DT_INT2, ge::proto::DT_INT2},
-    {ge::DT_UINT2, ge::proto::DT_UINT2}
+    {ge::DT_UINT2, ge::proto::DT_UINT2},
+    {ge::DT_HIFLOAT8, ge::proto::DT_HIFLOAT8},
+    {ge::DT_FLOAT8_E5M2, ge::proto::DT_FLOAT8_E5M2},
+    {ge::DT_FLOAT8_E4M3FN, ge::proto::DT_FLOAT8_E4M3FN},
 };
 }  // namespace
 
