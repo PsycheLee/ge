@@ -61,7 +61,7 @@ void HighPerfTilingCodeGenImpl::GenConfig() {
   tiling_func_.AddLine(AddAnotationBlock(strs));
   tiling_func_.AddLine("static const uint64_t cfg_top_num = 5;");
   tiling_func_.AddLine("static const uint64_t cfg_search_length = 1;");
-  tiling_func_.AddLine("static const uint64_t cfg_iterations = 20;");
+  tiling_func_.AddLine("static const uint64_t cfg_iterations = 100;");
   tiling_func_.AddLine("static const bool cfg_get_log = false;");
   tiling_func_.AddLine("static const bool cfg_simple_ver = false;");
   tiling_func_.AddLine("static const double cfg_momentum_factor = 0.9;");

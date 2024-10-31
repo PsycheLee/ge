@@ -37,7 +37,7 @@ int TestCase() {
     uint64_t s1s2Tb_size = tilingData.get_s1s2Tb_size();
     std::cout << "s2t"<< " = " << s2t_size << std::endl;
     std::cout << "s1s2Tb"<< " = " << s1s2Tb_size << std::endl;
-    if (Ceiling(1024.0 * Ceiling(8192.0 / s2t_size) / s1s2Tb_size) > 48) {
+    if (tilingData.get_block_dim() > 48) {
       std::cout << "Ceiling tiling func execute failed." << std::endl;
       return -1;
     }

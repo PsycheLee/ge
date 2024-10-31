@@ -677,26 +677,8 @@ void AscendGraphParser::UpdateTensorLocType(const ge::AscNodePtr &ge_node, size_
 
   if (input_tensor.mem.hardware == ge::MemHardware::MEM_HARDWARE_GM) {
     tensor->loc = HardwareDef::GM;
-    if (peer_out != nullptr) {
-      if (peer_out->GetOwnerNode()->GetType() == kNodeData) {
-        tensor->loc = HardwareDef::GM;
-      } else {
-        tensor->loc = HardwareDef::L2;
-      }
-    }
   } else if (input_tensor.mem.hardware == ge::MemHardware::MEM_HARDWARE_UB) {
     tensor->loc = HardwareDef::UB;
-  }
-  if (ge_node->GetType() == kNodeLoad) {
-    if (peer_out != nullptr) {
-      if (peer_out->GetOwnerNode()->GetType() == kNodeData) {
-        tensor->loc = HardwareDef::GM;
-      } else {
-        tensor->loc = HardwareDef::L2;
-      }
-    } else {
-      tensor->loc = HardwareDef::GM;
-    }
   }
 }
 

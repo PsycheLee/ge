@@ -106,7 +106,7 @@ void Add_Layer_Norm_Normal_BeforeAutofuseV3(AscGraph &graph) {
         auto mean = CalcMean("mean", x1Local, x2Local, biasLocal);
         std::get<0U>(mean).dtype = ge::DT_FLOAT;  // mean
         std::get<0U>(mean).axis = {a.id, r.id, bl.id};
-        std::get<0U>(mean).repeats = {A, ONE, ONE};
+        std::get<0U>(mean).repeats = {A, R, ONE};
         std::get<0U>(mean).strides = {ONE, ZERO, ZERO};
         std::get<1U>(mean).dtype = ge::DT_FLOAT16;  // x out
         std::get<1U>(mean).axis = {a.id, r.id, bl.id};
@@ -194,8 +194,8 @@ void Add_Layer_Norm_Slice_BeforeAutofuseV3(AscGraph &graph) {
       auto mean = CalcMeanSlice("mean", x1Local, x2Local, biasLocal);
       std::get<0U>(mean).dtype = ge::DT_FLOAT;  // mean
       std::get<0U>(mean).axis = {a.id, r.id};
-      std::get<0U>(mean).repeats = {A, ONE};
-      std::get<0U>(mean).strides = {ONE, ONE};  // 应该是{ONE, ZERO}更合理，但是当改成{ONE, ZERO}结果不一样
+      std::get<0U>(mean).repeats = {A, R};
+      std::get<0U>(mean).strides = {ONE, ZERO};  // 应该是{ONE, ZERO}更合理，但是当改成{ONE, ZERO}结果不一样
       std::get<1U>(mean).dtype = ge::DT_FLOAT16;  // x out
       std::get<1U>(mean).axis = {a.id, r.id};
       std::get<1U>(mean).repeats = {A, R};
@@ -270,11 +270,11 @@ void Add_Layer_Norm_Welford_BeforeAutofuseV3(AscGraph &graph) {
 
       auto part1Final = VFWelfordPart1Finalize("part1Final", std::get<2U>(part1), std::get<3U>(part1));
       std::get<0U>(part1Final).axis = {a.id, r.id};
-      std::get<0U>(part1Final).repeats = {A, ONE};
-      std::get<0U>(part1Final).strides = {ONE, ONE};
+      std::get<0U>(part1Final).repeats = {A, R};
+      std::get<0U>(part1Final).strides = {ONE, ZERO};
       std::get<1U>(part1Final).axis = {a.id, r.id};
-      std::get<1U>(part1Final).repeats = {A, ONE};
-      std::get<1U>(part1Final).strides = {ONE, ONE};
+      std::get<1U>(part1Final).repeats = {A, R};
+      std::get<1U>(part1Final).strides = {ONE, ZERO};
 
       auto mean_out = Store("mean_out", std::get<0U>(part1Final));
       auto rstd_out = Store("rstd_out", std::get<1U>(part1Final));
@@ -318,6 +318,7 @@ void Add_Layer_Norm_AfterSchedulerV3(AscGraph &graph) {
   auto r = graph.FindAxis(1)->id;
   std::vector<std::pair<AxisPtr, AxisPtr>> split_axises;
   int64_t loop_axis{-1};
+  int64_t load_full_loop{-1};
   std::vector<int64_t> vectorized_axis;
   std::vector<int64_t> vectorized_axis_fix;  // 需要二次修正的tensor的向量化轴
   if constexpr (TILING_ENUM == 0) {
@@ -338,6 +339,7 @@ void Add_Layer_Norm_AfterSchedulerV3(AscGraph &graph) {
     split_axises.push_back({aBO, aBI});
     split_axises.push_back({rO, rI});
     loop_axis = rO->id;
+    load_full_loop = aBI->id;
     vectorized_axis = {rI->id};
     vectorized_axis_fix = {rO->id, rI->id};
   } else if constexpr (TILING_ENUM == 50) {
@@ -352,7 +354,10 @@ void Add_Layer_Norm_AfterSchedulerV3(AscGraph &graph) {
   }
   for (auto node : graph.GetAllNodes()) {
     if (node->GetType() == "TbufData" || node->GetType() == "Output" || node->GetName() == "beta" ||
-        node->GetName() == "gamma") {  // 看原始的切轴后的代码，不是所有的node都需要做更新,例如某些输入输出节点
+        node->GetName() == "gamma" || node->GetName() == "bias") {  // 看原始的切轴后的代码，不是所有的node都需要做更新,例如某些输入输出节点
+      if (node->GetType() == "Data") {
+        node->outputs[0].vectorized_axis = node->attr.sched.axis;
+      }
       continue;
     }
     for (auto split_axis : split_axises) {
@@ -377,9 +382,14 @@ void Add_Layer_Norm_AfterSchedulerV3(AscGraph &graph) {
     auto rstd = graph.FindNode("rstd");
     rstd->outputs[0].vectorized_axis = vectorized_axis_fix;
     auto betaLocal = graph.FindNode("betaLocal");
+    betaLocal->attr.sched.loop_axis = load_full_loop;
     betaLocal->outputs[0].vectorized_axis = vectorized_axis_fix;
     auto gammaLocal = graph.FindNode("gammaLocal");
+    betaLocal->attr.sched.loop_axis = load_full_loop;
     gammaLocal->outputs[0].vectorized_axis = vectorized_axis_fix;
+    auto biasLocal = graph.FindNode("biasLocal");
+    biasLocal->attr.sched.loop_axis = load_full_loop;
+    biasLocal->outputs[0].vectorized_axis = vectorized_axis_fix;
     auto y = graph.FindNode("y");
     y->outputs[0].vectorized_axis = vectorized_axis_fix;
   } else if constexpr (TILING_ENUM == 50) {  // 不需要修正

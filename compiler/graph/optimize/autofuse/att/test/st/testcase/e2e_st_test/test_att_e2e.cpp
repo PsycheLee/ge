@@ -158,8 +158,8 @@ TEST_F(TestAttE2e, test_elementwise_gelu_003) {
   auto read_string = ReadFile("./result.txt");
   std::map<std::string, std::string> result = ParseKeyValuePairs(read_string);
   std::map<std::string, std::string> expect_res = {
-      {"get_ndb_size", "952"},
-      {"get_ndbt_size", "952"},
+      {"get_ndb_size", "632"},
+      {"get_ndbt_size", "632"},
       {"get_ND", "1024"},
       {"get_block_dim", "2"}
   };
