@@ -331,6 +331,7 @@ class LLMDataDist(object):
         :return:
         """
         self._check_is_cache_mgr_mode('unlink')
+        check_isinstance('comm_id', comm_id, int)
         ret = self._llm_datadist.unlink(comm_id)
         handle_llm_status(ret, '[unlink]', comm_id)
 
@@ -523,7 +524,7 @@ class LLMDataDist(object):
             KvCacheManager
         """
         self._check_is_inited()
-        self._check_is_not_cache_mgr_mode('complete_request')
+        self._check_is_not_cache_mgr_mode('kv_cache_manager')
         return self._kv_cache_manager
 
     @property
