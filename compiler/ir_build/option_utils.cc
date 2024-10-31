@@ -29,7 +29,7 @@
 #include "graph/debug/ge_attr_define.h"
 #include "graph/utils/op_type_utils.h"
 #include "register/optimization_option_registry.h"
-#include "graph/optimization_option.h"
+#include "graph/option/optimization_option.h"
 
 namespace ge {
 namespace {
