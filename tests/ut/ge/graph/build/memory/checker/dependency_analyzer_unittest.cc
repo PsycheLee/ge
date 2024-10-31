@@ -1443,6 +1443,119 @@ TEST_F(UtestDependencyAnalyzer, NestingSubgraph) {
 }
 
 /*
+                          g1
+
+                  ┌−−−−−−−−−−┐
+                  ╎ p1:      ╎
+                  ╎          ╎
+┌──────┐  (0,0)   ╎ ┌──────┐ ╎  (0,0)   ┌───────────┐
+│ data │ ───────> ╎ │  p1  │ ╎ ───────> │ netoutput │
+└──────┘          ╎ └──────┘ ╎          └───────────┘
+                  ╎   │      ╎
+                  ╎   │      ╎
+                  ╎   │      ╎
+                  ╎ ╔ ═ ═ ═╗ ╎
+                  ╎ ∥ sub1 ∥ ╎
+                  ╎ ╚ ═ ═ ═╝ ╎
+                  ╎          ╎
+                  └−−−−−−−−−−┘
+
+                                                      sub1
+
+                       ┌−−−−−−−−−−┐
+                       ╎ if:      ╎
+                       ╎          ╎
+┌───────────┐  (0,0)   ╎ ┌──────┐ ╎  (0,0)   ┌──────┐    (0,0)   ┌───┐  (0,0)   ┌───┐  (0,0)   ┌────────────────┐
+│ sub1_data │ ───────> ╎ │  if  │ ╎ ───────> │  E   │   ───────> │ F │ ───────> │ G │ ───────> │ sub1_netoutput │
+└───────────┘          ╎ └──────┘ ╎          └──────┘            └───┘          └───┘          └────────────────┘
+                       ╎   │      ╎
+                       ╎   │      ╎
+                       ╎   │      ╎
+                       ╎           −−−−−−−−−−−−−−−−−−−┐
+                       ╎                              ╎
+                       ╎ ╔ ═ ═ ═╗            ╔ ═ ═ ═╗ ╎
+                       ╎ ∥ sub2 ∥   ──────── ∥ sub3 ∥ ╎
+                       ╎ ╚ ═ ═ ═╝            ╚ ═ ═ ═╝ ╎
+                       ╎                              ╎
+                       └−−−−−−−−−−−−−−−−−−−−−−−−−−−−−−┘
+
+                         sub2
+
+┌───────────┐  (0,0)   ┌───┐  (0,0)   ┌────────────────┐
+│ sub2_data │ ───────> │ C │ ───────> │ sub2_netoutput │
+└───────────┘          └───┘          └────────────────┘
+
+                         sub3
+
+┌───────────┐  (0,0)   ┌───┐  (0,0)   ┌────────────────┐
+│ sub3_data │ ───────> │ D │ ───────> │ sub3_netoutput │
+└───────────┘          └───┘          └────────────────┘
+ 这里要看护的场景时，动态shape静态子图的场景下，顶层静态子图中的父节点没有放到parents_on_root_graph_，
+ 导致ExtendReachNodesMapCrossSubGraph没有对跨子图的reach table做扩展
+ */
+TEST_F(UtestDependencyAnalyzer, NestingSubgraph_KnownSubgraph) {
+  const auto sub_data = OP_CFG(DATA).ParentNodeIndex(0);
+  DEF_GRAPH(sub2) {
+                    CHAIN(NODE("sub2_data", sub_data)->NODE("C", "C")->NODE("sub2_netoutput", NETOUTPUT));
+                  };
+  DEF_GRAPH(sub3) {
+                    CHAIN(NODE("sub3_data", sub_data)
+                              ->NODE("D", "D")
+                              ->NODE("sub3_netoutput", NETOUTPUT));
+                  };
+  DEF_GRAPH(sub1) {
+                    CHAIN(NODE("sub1_data", sub_data)
+                              ->NODE("if", IF, sub2, sub3)->NODE("E", CAST)->NODE("F", CAST)->NODE("G", CAST)
+                              ->NODE("sub1_netoutput", NETOUTPUT));
+                  };
+  DEF_GRAPH(g1) {
+                  CHAIN(NODE("data", DATA)->NODE("p1", PARTITIONEDCALL, sub1)->NODE("netoutput", NETOUTPUT));
+                };
+
+  auto root_graph = ToComputeGraph(g1);
+  auto sub1_graph = ToComputeGraph(sub1);
+  auto sub2_graph = ToComputeGraph(sub2);
+  auto sub3_graph = ToComputeGraph(sub3);
+
+  auto p1 = root_graph->FindNode("p1");
+  auto if_parent = sub1_graph->FindNode("if");
+  ASSERT_NE(p1, nullptr);
+  ASSERT_NE(if_parent, nullptr);
+
+  sub1_graph->SetParentGraph(root_graph);
+  sub2_graph->SetParentGraph(sub1_graph);
+  sub3_graph->SetParentGraph(sub1_graph);
+  root_graph->SetParentGraph(nullptr);
+
+  sub1_graph->SetParentNode(p1);
+  sub2_graph->SetParentNode(if_parent);
+  sub3_graph->SetParentNode(if_parent);
+
+  root_graph->AddSubgraph("sub1_graph", sub1_graph);
+  root_graph->AddSubgraph("sub2_graph", sub2_graph);
+  root_graph->AddSubgraph("sub3_graph", sub3_graph);
+
+  p1->GetOpDesc()->AddSubgraphName("sub1_graph");
+  if_parent->GetOpDesc()->AddSubgraphName("sub2_graph");
+  if_parent->GetOpDesc()->AddSubgraphName("sub3_graph");
+
+  p1->GetOpDesc()->SetSubgraphInstanceName(0, "sub1_graph");
+  if_parent->GetOpDesc()->SetSubgraphInstanceName(0, "sub2_graph");
+  if_parent->GetOpDesc()->SetSubgraphInstanceName(1, "sub3_graph");
+
+  NetoutputParentIndexes indexes{{"sub1_netoutput", {0}}, {"sub2_netoutput", {0}}, {"sub3_netoutput", {0}}};
+  ASSERT_TRUE(AddParentIndexForNetoutput(root_graph, indexes));
+  root_graph->TopologicalSorting();
+
+  // 注意不是root_graph, sub1_graph is known subgraph
+  sub1_graph->TopologicalSorting();
+
+  std::vector<NodeNameIndex> nodes_group0 = {{"D"}, {"sub3_data"}, {"C"}, {"sub2_data"}, {"if"}, {"sub1_data"}};
+  ReusalbeMap reusable_map{{"F", nodes_group0}};
+  EXPECT_TRUE(CheckAllReusableNodes(sub1_graph, reusable_map));
+}
+
+/*
  *      root graph
  *         data1(0)
  *          |

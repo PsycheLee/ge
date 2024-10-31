@@ -628,7 +628,7 @@ void DependencyAnalyzer::InitWrapperInfo() {
       }
     }
     const Node *grand_parent_node = parent_node->GetOwnerComputeGraphBarePtr()->GetParentNodeBarePtr();
-    if (grand_parent_node != nullptr) {
+    if ((grand_parent_node != nullptr) && (parent_node->GetOwnerComputeGraphBarePtr() != compute_graph_.get())) {
       parent_2_childs_map_[grand_parent_node].emplace_back(parent_node);
     } else {
       parents_on_root_graph_.insert(parent_node);
