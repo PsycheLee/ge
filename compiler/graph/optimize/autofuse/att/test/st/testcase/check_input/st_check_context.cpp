@@ -1,6 +1,5 @@
 #include <iostream>
 #include "gtest/gtest.h"
-#include "check_input/stub_node.h"
 #include "graph/utils/op_desc_utils.h"
 #include "graph/utils/node_utils.h"
 #include "graph/utils/graph_utils.h"
@@ -9,7 +8,8 @@
 #include "exe_graph/runtime/device_tiling_context_builder.h"
 #include "platform/platform_infos_def.h"
 #include "check_input/src/context_func.cpp"
-
+#include "kernel_context_holder_builder.h"
+using namespace att;
 class CheckContextST : public ::testing::Test {
  public:
   static void SetUpTestCase() {
@@ -25,100 +25,136 @@ class CheckContextST : public ::testing::Test {
 };
 
 TEST_F(CheckContextST, CheckPreTiling) {
-  bool ret;
-  uint64_t head_num_val = 10;
-  gert::KernelContextHolder tiling_context_holder;
-  std::vector<ge::GeShape> input_shapes = {ge::GeShape({1})};
-  std::vector<ge::Format> input_formats = {ge::FORMAT_ND};
-  std::vector<ge::DataType> input_datatypes = {ge::DT_INT32};
-  
-  ret = GetContextHolder(tiling_context_holder, head_num_val, input_shapes, input_formats, input_datatypes);
-  EXPECT_TRUE(ret);
-  auto tiling_context = reinterpret_cast<gert::TilingContext *>(tiling_context_holder.context_);
+  KernelContextHolderBuilder builder;
+  auto holder = builder.AddInput(InOutput(ge::GeShape({1}), ge::FORMAT_ND, ge::DT_INT32))
+                    .SetTilingData(10240)
+                    .SetWorkSpace(1600)
+                    .SetPlatformInfo()
+                    .SetCompileInfo(2)
+                    .AddPrivateAtt({"test", ge::AnyValue::CreateFrom<int64_t>(10)})
+                    .AddPrivateAtt({"head_num", ge::AnyValue::CreateFrom<int64_t>(10)})
+                    .Build();
+  auto tiling_context = reinterpret_cast<gert::TilingContext *>(holder.context_);
   TilingData tiling_data;
-  PreTiling(tiling_data, tiling_context);
+  EXPECT_EQ(PreTiling(tiling_data, tiling_context), true);
   EXPECT_EQ(tiling_data.get_block_dim(), 48u);
   EXPECT_EQ(tiling_data.get_hbm_size(), 10 * 1024 * 1024);
   EXPECT_EQ(tiling_data.get_ub_size(), 192 * 1024);
 }
 
 TEST_F(CheckContextST, CheckInputVars) {
-  bool ret;
-  uint64_t head_num_val = 10;
-  std::vector<ge::GeShape> input_shapes;
-  std::vector<ge::Format> input_formats = {ge::FORMAT_ND, ge::FORMAT_ND};
-  std::vector<ge::DataType> input_datatypes = {ge::DT_FLOAT16, ge::DT_FLOAT16};
-
-  gert::KernelContextHolder tiling_context_holder1;
-  input_shapes = {ge::GeShape({2,3}), ge::GeShape({5,6,7,8})};
-  ret = GetContextHolder(tiling_context_holder1, head_num_val, input_shapes, input_formats, input_datatypes);
-  EXPECT_TRUE(ret);
-  auto tiling_context1 = reinterpret_cast<gert::TilingContext *>(tiling_context_holder1.context_);
+  KernelContextHolderBuilder builder1;
+  auto holder = builder1.AddInput(InOutput(ge::GeShape({2, 3}), ge::FORMAT_ND, ge::DT_FLOAT16))
+                    .AddInput(InOutput(ge::GeShape({5, 6, 7, 8}), ge::FORMAT_ND, ge::DT_FLOAT16))
+                    .SetTilingData(10240)
+                    .SetWorkSpace(1600)
+                    .SetPlatformInfo()
+                    .SetCompileInfo(2)
+                    .AddPrivateAtt({"test", ge::AnyValue::CreateFrom<int64_t>(10)})
+                    .AddPrivateAtt({"head_num", ge::AnyValue::CreateFrom<int64_t>(10)})
+                    .Build();
+  auto tiling_context1 = reinterpret_cast<gert::TilingContext *>(holder.context_);
   EXPECT_FALSE(TilingInputVarsCheck0(tiling_context1));
-
-  gert::KernelContextHolder tiling_context_holder2;
-  input_shapes = {ge::GeShape({2,3,4,5,6,10,8}), ge::GeShape({2,3,4,5,6,7,8})};
-  ret = GetContextHolder(tiling_context_holder2, head_num_val, input_shapes, input_formats, input_datatypes);
-  EXPECT_TRUE(ret);
-  auto tiling_context2 = reinterpret_cast<gert::TilingContext *>(tiling_context_holder2.context_);
+  KernelContextHolderBuilder builder2;
+  holder = builder2.AddInput(InOutput(ge::GeShape({2, 3, 4, 5, 6, 10, 8}), ge::FORMAT_ND, ge::DT_FLOAT16))
+               .AddInput(InOutput(ge::GeShape({2, 3, 4, 5, 6, 7, 8}), ge::FORMAT_ND, ge::DT_FLOAT16))
+               .SetTilingData(10240)
+               .SetWorkSpace(1600)
+               .SetPlatformInfo()
+               .SetCompileInfo(2)
+               .AddPrivateAtt({"test", ge::AnyValue::CreateFrom<int64_t>(10)})
+               .AddPrivateAtt({"head_num", ge::AnyValue::CreateFrom<int64_t>(10)})
+               .Build();
+  auto tiling_context2 = reinterpret_cast<gert::TilingContext *>(holder.context_);
   EXPECT_TRUE(TilingInputVarsCheck0(tiling_context2));
 }
 
 TEST_F(CheckContextST, TestCheckandSet) {
-  std::vector<ge::GeShape> input_shapes;
-  std::vector<ge::Format> input_formats;
-  std::vector<ge::DataType> input_datatypes;
-  gert::TilingContext *tiling_context;
+  KernelContextHolderBuilder builder1;
+  auto holder = builder1.AddInput(InOutput(ge::GeShape({1}), ge::FORMAT_ND, ge::DT_INT32))
+                    .AddInput(InOutput(ge::GeShape({1}), ge::FORMAT_ND, ge::DT_INT32))
+                    .SetTilingData(10240)
+                    .SetWorkSpace(1600)
+                    .SetPlatformInfo()
+                    .SetCompileInfo(2)
+                    .AddPrivateAtt({"test", ge::AnyValue::CreateFrom<int64_t>(10)})
+                    .AddPrivateAtt({"head_num", ge::AnyValue::CreateFrom<int64_t>(2)})
+                    .Build();
   TilingData tiling_data;
-
-  input_shapes = {ge::GeShape({1}), ge::GeShape({1})};
-  input_formats = {ge::FORMAT_ND, ge::FORMAT_ND};
-  input_datatypes = {ge::DT_INT32, ge::DT_INT32};
-  gert::KernelContextHolder tiling_context_holder;
-  GetContextHolder(tiling_context_holder, 2, input_shapes, input_formats, input_datatypes);
-  tiling_context = reinterpret_cast<gert::TilingContext *>(tiling_context_holder.context_);
+  auto tiling_context = reinterpret_cast<gert::TilingContext *>(holder.context_);
   EXPECT_FALSE(CheckandSetInput(tiling_data, tiling_context, 0u));
 
-  input_shapes = {ge::GeShape({11,1,2,3,4,5,6}), ge::GeShape({11,1,2,3,4,10,6})};
-  input_formats = {ge::FORMAT_ND, ge::FORMAT_NCHW};
-  input_datatypes = {ge::DT_FLOAT16, ge::DT_FLOAT16};
-  GetContextHolder(tiling_context_holder, 2, input_shapes, input_formats, input_datatypes);
-  tiling_context = reinterpret_cast<gert::TilingContext *>(tiling_context_holder.context_);
+  KernelContextHolderBuilder builder2;
+  holder = builder2.AddInput(InOutput(ge::GeShape({11, 1, 2, 3, 4, 5, 6}), ge::FORMAT_ND, ge::DT_FLOAT16))
+               .AddInput(InOutput(ge::GeShape({11, 1, 2, 3, 4, 10, 6}), ge::FORMAT_NCHW, ge::DT_FLOAT16))
+               .SetTilingData(10240)
+               .SetWorkSpace(1600)
+               .SetPlatformInfo()
+               .SetCompileInfo(2)
+               .AddPrivateAtt({"test", ge::AnyValue::CreateFrom<int64_t>(10)})
+               .AddPrivateAtt({"head_num", ge::AnyValue::CreateFrom<int64_t>(2)})
+               .Build();
+  tiling_context = reinterpret_cast<gert::TilingContext *>(holder.context_);
   EXPECT_FALSE(CheckandSetInput(tiling_data, tiling_context, 0u));
-
-  input_shapes = {ge::GeShape({11,1,2,3,4,5,6}), ge::GeShape({11,1,2,3,4,10,6})};
-  input_formats = {ge::FORMAT_ND, ge::FORMAT_ND};
-  input_datatypes = {ge::DT_FLOAT16, ge::DT_INT32};
-  GetContextHolder(tiling_context_holder, 2, input_shapes, input_formats, input_datatypes);
-  tiling_context = reinterpret_cast<gert::TilingContext *>(tiling_context_holder.context_);
+  KernelContextHolderBuilder builder3;
+  holder = builder3.AddInput(InOutput(ge::GeShape({11, 1, 2, 3, 4, 5, 6}), ge::FORMAT_ND, ge::DT_FLOAT16))
+               .AddInput(InOutput(ge::GeShape({11, 1, 2, 3, 4, 10, 6}), ge::FORMAT_ND, ge::DT_INT32))
+               .SetTilingData(10240)
+               .SetWorkSpace(1600)
+               .SetPlatformInfo()
+               .SetCompileInfo(2)
+               .AddPrivateAtt({"test", ge::AnyValue::CreateFrom<int64_t>(10)})
+               .AddPrivateAtt({"head_num", ge::AnyValue::CreateFrom<int64_t>(2)})
+               .Build();
+  tiling_context = reinterpret_cast<gert::TilingContext *>(holder.context_);
   EXPECT_FALSE(CheckandSetInput(tiling_data, tiling_context, 0u));
-
-  input_shapes = {ge::GeShape({11,1,2,3,4,5,6}), ge::GeShape({11,1,2,3,4,10,6})};
-  input_formats = {ge::FORMAT_ND, ge::FORMAT_ND};
-  input_datatypes = {ge::DT_FLOAT16, ge::DT_FLOAT16};
-  GetContextHolder(tiling_context_holder, 11, input_shapes, input_formats, input_datatypes);
-  tiling_context = reinterpret_cast<gert::TilingContext *>(tiling_context_holder.context_);
+  KernelContextHolderBuilder builder4;
+  holder = builder4.AddInput(InOutput(ge::GeShape({11, 1, 2, 3, 4, 5, 6}), ge::FORMAT_ND, ge::DT_FLOAT16))
+               .AddInput(InOutput(ge::GeShape({11, 1, 2, 3, 4, 10, 6}), ge::FORMAT_ND, ge::DT_FLOAT16))
+               .SetTilingData(10240)
+               .SetWorkSpace(1600)
+               .SetPlatformInfo()
+               .SetCompileInfo(2)
+               .AddPrivateAtt({"test", ge::AnyValue::CreateFrom<int64_t>(10)})
+               .AddPrivateAtt({"head_num", ge::AnyValue::CreateFrom<int64_t>(11)})
+               .Build();
+  tiling_context = reinterpret_cast<gert::TilingContext *>(holder.context_);
   EXPECT_FALSE(CheckandSetInput(tiling_data, tiling_context, 0u));
-
-  input_shapes = {ge::GeShape({11,1,3,3,4,5,6}), ge::GeShape({11,1,2,3,4,10,6})};
-  input_formats = {ge::FORMAT_ND, ge::FORMAT_ND};
-  input_datatypes = {ge::DT_FLOAT16, ge::DT_FLOAT16};
-  GetContextHolder(tiling_context_holder, 2, input_shapes, input_formats, input_datatypes);
-  tiling_context = reinterpret_cast<gert::TilingContext *>(tiling_context_holder.context_);
+  KernelContextHolderBuilder builder5;
+  holder = builder5.AddInput(InOutput(ge::GeShape({11, 1, 3, 3, 4, 5, 6}), ge::FORMAT_ND, ge::DT_FLOAT16))
+               .AddInput(InOutput(ge::GeShape({11, 1, 2, 3, 4, 10, 6}), ge::FORMAT_ND, ge::DT_FLOAT16))
+               .SetTilingData(10240)
+               .SetWorkSpace(1600)
+               .SetPlatformInfo()
+               .SetCompileInfo(2)
+               .AddPrivateAtt({"test", ge::AnyValue::CreateFrom<int64_t>(10)})
+               .AddPrivateAtt({"head_num", ge::AnyValue::CreateFrom<int64_t>(11)})
+               .Build();
+  tiling_context = reinterpret_cast<gert::TilingContext *>(holder.context_);
   EXPECT_FALSE(CheckandSetInput(tiling_data, tiling_context, 0u));
-
-  input_shapes = {ge::GeShape({11,99999999999,2,3,4,5,6}), ge::GeShape({11,99999999999,2,3,4,10,6})};
-  input_formats = {ge::FORMAT_ND, ge::FORMAT_ND};
-  input_datatypes = {ge::DT_FLOAT16, ge::DT_FLOAT16};
-  GetContextHolder(tiling_context_holder, 2, input_shapes, input_formats, input_datatypes);
-  tiling_context = reinterpret_cast<gert::TilingContext *>(tiling_context_holder.context_);
+  KernelContextHolderBuilder builder6;
+  holder = builder6.AddInput(InOutput(ge::GeShape({11, 99999999999, 2, 3, 4, 5, 6}), ge::FORMAT_ND, ge::DT_FLOAT16))
+               .AddInput(InOutput(ge::GeShape({11, 99999999999, 2, 3, 4, 10, 6}), ge::FORMAT_ND, ge::DT_FLOAT16))
+               .SetTilingData(10240)
+               .SetWorkSpace(1600)
+               .SetPlatformInfo()
+               .SetCompileInfo(2)
+               .AddPrivateAtt({"test", ge::AnyValue::CreateFrom<int64_t>(10)})
+               .AddPrivateAtt({"head_num", ge::AnyValue::CreateFrom<int64_t>(11)})
+               .Build();
+  tiling_context = reinterpret_cast<gert::TilingContext *>(holder.context_);
   EXPECT_FALSE(CheckandSetInput(tiling_data, tiling_context, 0u));
-
-  input_shapes = {ge::GeShape({11,1,2,3,4,5,6}), ge::GeShape({11,1,2,3,4,10,6})};
-  input_formats = {ge::FORMAT_ND, ge::FORMAT_ND};
-  input_datatypes = {ge::DT_FLOAT16, ge::DT_FLOAT16};
-  GetContextHolder(tiling_context_holder, 2, input_shapes, input_formats, input_datatypes);
-  tiling_context = reinterpret_cast<gert::TilingContext *>(tiling_context_holder.context_);
+  KernelContextHolderBuilder builder7;
+  holder = builder7.AddInput(InOutput(ge::GeShape({11,1,2,3,4,5,6}), ge::FORMAT_ND, ge::DT_FLOAT16))
+               .AddInput(InOutput(ge::GeShape({11,1,2,3,4,10,6}), ge::FORMAT_ND, ge::DT_FLOAT16))
+               .SetTilingData(10240)
+               .SetWorkSpace(1600)
+               .SetPlatformInfo()
+               .SetCompileInfo(2)
+               .AddPrivateAtt({"test", ge::AnyValue::CreateFrom<int64_t>(10)})
+               .AddPrivateAtt({"head_num", ge::AnyValue::CreateFrom<int64_t>(2)})
+               .Build();
+  tiling_context = reinterpret_cast<gert::TilingContext *>(holder.context_);
   EXPECT_TRUE(CheckandSetInput(tiling_data, tiling_context, 0u));
   EXPECT_EQ(tiling_data.get_B(), 2);
   EXPECT_EQ(tiling_data.get_D(), 6);

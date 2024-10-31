@@ -84,6 +84,15 @@ std::string GetGenCodeCmd(const std::string &op_type) {
   return build_cmd;
 }
 
+std::string GetGenCodeWithCtxCmd(const std::string &op_type) {
+  std::string build_cmd("./test/sample/build.sh --build_type=gen --target=code_with_ctx");
+  build_cmd.append(" --example=").append(op_type);
+#ifdef ASCEND_INSTALL_PATH
+  build_cmd.append(" --ascend_install_path=").append(ASCEND_INSTALL_PATH);
+#endif
+  return build_cmd;
+}
+
 std::string GetGenDataCmd() {
   std::string build_cmd("./test/sample/build.sh --build_type=gen --target=data");
 #ifdef ASCEND_INSTALL_PATH
@@ -168,3 +177,18 @@ TEST_F(TestAttE2e, test_elementwise_gelu_003) {
   }
   ret = std::system("rm result.txt");
 }
+
+TEST_F(TestAttE2e, test_flash_attention_with_ctx_004) {
+  auto ret = std::system(GetGenCodeWithCtxCmd("flash_attention").c_str());
+  EXPECT_EQ(ret, 0);
+  ASSERT_TRUE(FileExists(kTilingDataPath));
+  ASSERT_TRUE(FileExists(kTilingFuncPath));
+}
+
+TEST_F(TestAttE2e, test_gelu_with_ctx_005) {
+  auto ret = std::system(GetGenCodeWithCtxCmd("gelu").c_str());
+  EXPECT_EQ(ret, 0);
+  ASSERT_TRUE(FileExists(kTilingDataPath));
+  ASSERT_TRUE(FileExists(kTilingFuncPath));
+}
+

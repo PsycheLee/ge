@@ -1,14 +1,23 @@
-#ifndef STUB_NODE_H_
-#define STUB_NODE_H_
+/**
+ * Copyright (c) Huawei Technologies Co., Ltd. 2024 All rights reserved.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+#ifndef ATT_SAMPLE_DEPENDS_FAKER_NODE_FAKER_H_
+#define ATT_SAMPLE_DEPENDS_FAKER_NODE_FAKER_H_
 #include "graph/node.h"
 #include "graph/compute_graph.h"
-#include "graph/utils/op_desc_utils.h"
-#include "graph/utils/node_utils.h"
-#include "graph/utils/graph_utils.h"
-#include "platform/platform_infos_def.h"
-#include "exe_graph/runtime/tiling_context.h"
-#include "exe_graph/runtime/tiling_context_builder.h"
-#include "exe_graph/runtime/device_tiling_context_builder.h"
 
 class ComputeNodeFaker {
  public:
@@ -34,8 +43,4 @@ class ComputeNodeFaker {
   std::vector<std::string> output_names_;
   std::map<std::string, ge::AnyValue> attr_keys_to_value_;
 };
-
-void SetSpaceRegistry(int64_t head_num_val);
-bool GetContextHolder(gert::KernelContextHolder& context_holder, int64_t head_num_val, std::vector<ge::GeShape> input_shapes, std::vector<ge::Format> input_formats,
-                                    std::vector<ge::DataType> input_datatypes);
-#endif
+#endif // ATT_SAMPLE_DEPENDS_FAKER_NODE_FAKER_H_

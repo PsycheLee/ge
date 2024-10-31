@@ -73,7 +73,7 @@ void BuildOriginGraph(ge::AscGraph &graph) {
   auto s2 = graph.CreateAxis("s2", S2);
   auto d = graph.CreateAxis("d", D);
   auto bl = graph.CreateAxis("l", BL);
-  graph.CreateOptionalAtt("head_num", 0, 1, 10);
+  graph.CreateOptionalAtt("head_num", 1, 1, 10);
 
   auto bmm1ResAxis = {b.id, n.id, g.id, s1.id, s2.id, d.id, bl.id};
   std::initializer_list<ge::SizeExpr> bmm1ResRepeat = {B, N, G, S1, S2, ONE, ONE};
@@ -94,20 +94,26 @@ void BuildOriginGraph(ge::AscGraph &graph) {
 
   int32_t exec_order = 0;
   Data query("query", graph);
+  query.format = ge::FORMAT_ND;
   query.attr.sched.exec_order = exec_order++;
   query.attr.sched.axis = bmm1ResAxis;
   query.y.dtype = ge::DT_FLOAT16;
   query.y.axis = bmm1ResAxis;
   query.y.repeats = {B, N, G, S1, ONE, D, ONE};
   query.y.strides = {N*G*S1*D, G*S1*D, S1*D, D, ZERO, ONE, ZERO};
+  query.index = 0;
+  query.axis_continuous_map = {{0}, {1}, {2}, {3}, {4}, {5}, {6}};
 
   Data key("key", graph);
+  key.format = ge::FORMAT_ND;
   key.attr.sched.exec_order = exec_order++;
   key.attr.sched.axis = bmm1ResAxis;
   key.y.dtype = ge::DT_FLOAT16;
   key.y.axis = bmm1ResAxis;
   key.y.repeats = {B, N, G, ONE, S2, D, ONE};
   key.y.strides = {N*S1*D, S2*D, S2*D, ZERO, D, ONE, ZERO};
+  key.index = 1;
+  key.axis_continuous_map = {{0}, {1}, {2}, {3}, {4}, {5}, {6}};
 
   MatMul bmm1("bmm1");
   bmm1.x1 = query.y;
@@ -129,6 +135,7 @@ void BuildOriginGraph(ge::AscGraph &graph) {
   load1.y.strides = vec1ResStride;
 
   Data pse("pse", graph);
+  pse.format = ge::FORMAT_ND;
   pse.attr.sched.exec_order = exec_order++;
   pse.y.dtype = ge::DT_FLOAT16;
   pse.y.axis = bmm1ResAxis;
@@ -164,6 +171,7 @@ void BuildOriginGraph(ge::AscGraph &graph) {
   add1.y.strides = vec1ResStride;
 
   Data scaleValue("scaleValue", graph);
+  scaleValue.format = ge::FORMAT_ND;
   scaleValue.attr.sched.exec_order = exec_order++;
   scaleValue.y.dtype = ge::DT_FLOAT;
 
@@ -178,6 +186,7 @@ void BuildOriginGraph(ge::AscGraph &graph) {
   mul1.y.strides = vec1ResStride;
 
   Data attenMask("attenMask", graph);
+  attenMask.format = ge::FORMAT_ND;
   attenMask.attr.sched.exec_order = exec_order++;
   attenMask.y.dtype = ge::DT_UINT8;
   attenMask.y.axis = bmm1ResAxis;
@@ -254,6 +263,7 @@ void BuildOriginGraph(ge::AscGraph &graph) {
   softmaxMax.attr.sched.exec_order = exec_order++;
 
   Data dropMask("dropMask", graph);
+  dropMask.format = ge::FORMAT_ND;
   dropMask.attr.sched.exec_order = exec_order++;
   dropMask.y.dtype = ge::DT_UINT8;
   dropMask.y.axis = bmm1ResAxis;
@@ -298,6 +308,7 @@ void BuildOriginGraph(ge::AscGraph &graph) {
   storeVec1Res.y.strides = vec1ResStride;
 
   Data value("value", graph);
+  value.format = ge::FORMAT_ND;
   value.attr.sched.exec_order = exec_order++;
   value.attr.sched.axis = bmm2ResAxis;
   value.y.dtype = ge::DT_FLOAT16;

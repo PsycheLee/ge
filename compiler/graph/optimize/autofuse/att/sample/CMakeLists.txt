@@ -115,7 +115,7 @@ add_executable(code_gen
 target_include_directories(code_gen PRIVATE
         ${SAMPLE_PROJECT_PATH}
         ${SAMPLE_PROJECT_PATH}/user_inc
-        ${SAMPLE_PROJECT_PATH}/depends/ascir
+        ${SAMPLE_PROJECT_PATH}/depends/fake
         ${SAMPLE_PROJECT_PATH}/depends/common
         ${SAMPLE_PROJECT_PATH}/build/ascir_builtin_ops
         ${ATT_PROJECT_PATH}/
@@ -149,8 +149,14 @@ target_link_libraries(code_gen PRIVATE
 
 file(GLOB SAMPLE_PROJECT_DATA_GEN_SOURCE
         ${SAMPLE_PROJECT_PATH}/gen_data_st/*.cpp
+        ${SAMPLE_PROJECT_PATH}/depends/fake/*.cpp
         ${ATT_PROJECT_PATH}/test/st/testcase/check_input/stub_node.cpp
         )
+
+add_executable(gen_struct
+        ${SAMPLE_PROJECT_PATH}/depends/binary/create_struct.cpp
+        )
+target_compile_options(gen_struct PRIVATE ${COMMON_COMPILE_OPTIONS})
 
 # all st file copy to st_project dir
 # file tiling_func_st.cpp
@@ -161,12 +167,13 @@ add_executable(data_gen
         ${SAMPLE_PROJECT_DATA_GEN_SOURCE}
         ${SAMPLE_PROJECT_COMMON_SOURCE}
         )
-target_compile_options(data_gen PRIVATE ${COMMON_COMPILE_OPTIONS})
+target_compile_options(data_gen PRIVATE -DDEBUG ${COMMON_COMPILE_OPTIONS})
 target_link_options(data_gen PRIVATE ${COMMON_LINK_OPTIONS})
 target_include_directories(data_gen PRIVATE
         ${SAMPLE_PROJECT_PATH}
         ${SAMPLE_PROJECT_PATH}/user_inc
         ${SAMPLE_PROJECT_PATH}/gen_data_st/stub
+        ${SAMPLE_PROJECT_PATH}/depends/fake
         ${SAMPLE_PROJECT_PATH}/depends/common
         ${ASCEND_3RD_LIB_PATH}/json/include
         ${ASCEND_INSTALL_PATH}/include
@@ -176,8 +183,8 @@ target_include_directories(data_gen PRIVATE
         ${ATT_PROJECT_PATH}/test/st/testcase
         )
 target_link_libraries(data_gen PRIVATE
-        graph
         graph_base
+        graph
         error_manager
         c_sec
         exe_graph

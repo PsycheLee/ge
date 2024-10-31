@@ -118,6 +118,11 @@ execute_data_gen() {
   echo "cd ${SAMPLE_PATH}/${ST_PROJECT_RELATIVE_PATH}"
   cd ${SAMPLE_PATH}"/"${ST_PROJECT_RELATIVE_PATH}
   ./data_gen input_shapes.json | tee st_data_output.log
+  if [ $? != 0 ];then
+    echo "Execute data_gen failed, please check output log."
+    exit 1
+  fi
+  echo "Execute data_gen successfully."
 }
 
 gen_target() {
@@ -138,14 +143,27 @@ gen_target() {
     chmod 777 *
     echo "chmod 777 *"
     if [ "$GEN_TARGET" == "code" ]; then
-      ./code_gen ./
       echo "./code_gen ./"
+      ./code_gen ./
     else
-      ./code_gen tiling_context ./
       echo "./code_gen tiling_context ./"
+      ./code_gen tiling_context ./
     fi
+    if [ $? != 0 ];then
+      echo "Execute code_gen failed, please check output log."
+      exit 1
+    fi
+    echo "Execute code_gen successfully."
     # 校验文件是否成功生成
     check_gen_code_success
+    # gen struct
+    make gen_struct
+    ./gen_struct
+    if [ $? != 0 ];then
+      echo "Execute gen struct failed, please check output log."
+      exit 1
+    fi
+    echo "Execute gen struct successfully."
     cp *.cpp *.h input_shapes.json ${SAMPLE_PATH}/gen_data_st/
     echo "cp *.cpp *.h input_shapes.json ${SAMPLE_PATH}/gen_data_st/"
   elif [ "$GEN_TARGET" == "data" ]; then

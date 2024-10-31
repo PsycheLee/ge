@@ -25,6 +25,7 @@ namespace att {
 namespace {
 constexpr char kTilingDataType[] = "TilingData";
 constexpr char kTilingFuncStName[] = "exec_tiling_func.cpp";
+constexpr int32_t kInvalidIndex = -1;
 inline std::string GetTilingDataType(const std::string &graph_name) {
   return "optiling::" + graph_name + kTilingDataType;
 }
@@ -61,14 +62,18 @@ void GenSTHead(const std::map<uint32_t, std::map<std::string, std::vector<std::s
   code_printer.AddInclude("checker.h");
   code_printer.AddInclude("tiling_data.h");
   code_printer.AddInclude("user_input_parser.h");
-  code_printer.AddLine("using namespace att;");
+  code_printer.AddInclude("struct_info.h");
   for (const auto &iter1 : keys_to_axes_names) {
     for (const auto &iter2 : iter1.second) {
       code_printer.AddLine("using TilingFunction = std::function<void(const uint32_t, optiling::" + iter2.first +
                            std::string(kTilingDataType) + " &)>;");
     }
   }
-  code_printer.AddInclude("check_input/stub_node.h");
+  code_printer.AddInclude("kernel_context_holder_builder.h");
+  code_printer.AddLine("namespace optiling {");
+  code_printer.AddLine("  extern ge::graphStatus GetCtxTiling(gert::TilingContext *context);");
+  code_printer.AddLine("}");
+  code_printer.AddLine("using namespace att;");
 }
 
 void GenGetSettingFunc(const std::map<uint32_t, std::map<std::string, std::vector<std::string>>> &keys_to_axes_names,
@@ -278,121 +283,8 @@ Status GenExecTilingUtils::GenExecFunc(std::vector<ge::AscGraph> &graphs,
   return SUCCESS;
 }
 
-void GenSetSpaceRegistry(const ge::AscGraph &asc_graph, CodePrinter &code_printer) {
-  code_printer.AddLine("void SetSpaceRegistry() {");
-  code_printer.AddLine("  auto space_registry = std::make_shared<gert::OpImplSpaceRegistry>();");
-  code_printer.AddLine("  auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();");
-  code_printer.AddLine("  gert::OpImplKernelRegistry::OpImplFunctions funcs;");
-  // modify by option attr
-  uint32_t max_id = 0U;
-  std::map<uint32_t, ge::OptionalPtr> option_map;
-  for (const auto &option_info : asc_graph.GetAllOptional()) {
-    max_id = ((option_info->idx + 1) > max_id) ? (option_info->idx + 1) : max_id;
-    option_map.emplace(option_info->idx, option_info);
-  }
-  std::map<std::string, std::string> data_type_to_any_value_type = {
-      {"int8_t" , "int64_t" },
-      {"int32_t" , "int64_t" },
-      {"uint8_t" , "int64_t" },
-      {"uint32_t" , "int64_t" },
-      {"uint64_t" , "int64_t" }
-  };
-  for (uint32_t id = 0U; id < max_id; id++) {
-    const auto option_att_type = "  ge::AscendString ";
-    const auto option_att_var_name = "option_att" + std::to_string(id);
-    const auto option_att_name = option_att_type + option_att_var_name;
-    const auto iter = option_map.find(id);
-    if (iter != option_map.cend()) {
-      code_printer.AddLine(option_att_name + "(\"" + iter->second->name + "\");");
-    } else {
-      code_printer.AddLine(option_att_name + "(not_assign);");
-    }
-    code_printer.AddLine("  // TODO 用户可以根据实际情况，修改可选属性的值");
-    const auto iter2 = data_type_to_any_value_type.find(iter->second->data_type);
-    std::string any_value_dt = (iter2 == data_type_to_any_value_type.cend()) ? iter->second->data_type : iter2->second;
-    std::string funcs_insert("  funcs.private_attrs.emplace_back(");
-    funcs_insert.append(option_att_var_name)
-        .append(", ge::AnyValue::CreateFrom<")
-        .append(any_value_dt)
-        .append(">(")
-        .append(iter->second->min_value)
-        .append("));");
-    code_printer.AddLine(funcs_insert);
-  }
-  code_printer.AddLine("  registry_holder->AddTypesToImpl(\"Bar\", funcs);");
-  code_printer.AddLine("  space_registry->AddRegistry(registry_holder);");
-  code_printer.AddLine("  gert::DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(space_registry);");
-  code_printer.AddLine("}");
-}
-
-void InitInputData(const int32_t input_num, const std::string &str, std::string &input_data) {
-  for (int32_t id = 0; id < input_num; id++) {
-    if (id == 0) {
-      input_data.append(" = {");
-    }
-    input_data.append(str);
-    if (id == (input_num - 1)) {
-      input_data.append("};");
-    } else {
-      input_data.append(", ");
-    }
-  }
-}
-
-std::string GenInputShape(const int32_t input_num, const std::string &default_shape) {
-  std::string input_shape("  std::vector<ge::GeShape> input_shapes");
-  for (int32_t id = 0; id < input_num; id++) {
-    if (id == 0) {
-      input_shape.append(" = {");
-    }
-    input_shape.append(default_shape);
-    if (id == (input_num - 1)) {
-      input_shape.append("};");
-    } else {
-      input_shape.append(", ");
-    }
-  }
-  return input_shape;
-}
-
-std::string GenInputFormat(const int32_t input_num,
-                           std::map<int32_t, std::pair<ge::DataType, ge::Format>> &input_dtype_and_format) {
-  std::string input_formats("  std::vector<ge::Format> input_formats");
-  for (int32_t id = 0; id < input_num; id++) {
-    if (id == 0) {
-      input_formats.append(" = {");
-    }
-    input_formats.append("ge::Format::FORMAT_" +
-                         ge::TypeUtils::FormatToSerialString(input_dtype_and_format[id].second));
-    if (id == (input_num - 1)) {
-      input_formats.append("};");
-    } else {
-      input_formats.append(", ");
-    }
-  }
-  return input_formats;
-}
-
-std::string GenInputDataType(const int32_t input_num,
-                             std::map<int32_t, std::pair<ge::DataType, ge::Format>> &input_dtype_and_format) {
-  std::string input_data_type("  std::vector<ge::DataType> input_datatypes");
-  for (int32_t id = 0; id < input_num; id++) {
-    if (id == 0) {
-      input_data_type.append(" = {");
-    }
-    input_data_type.append("ge::DataType::" + ge::TypeUtils::DataTypeToSerialString(input_dtype_and_format[id].first));
-    if (id == (input_num - 1)) {
-      input_data_type.append("};");
-    } else {
-      input_data_type.append(", ");
-    }
-  }
-  return input_data_type;
-}
-
-void GenMainWithCtx(const ge::AscGraph &graph, CodePrinter &code_printer) {
+std::map<int32_t, std::pair<ge::DataType, ge::Format>> GetInputs(const ge::AscGraph &graph) {
   int32_t input_num = 0;
-  constexpr int32_t kInvalidIndex = -1;
   std::map<int32_t, std::pair<ge::DataType, ge::Format>> input_dtype_and_format;
   for (const auto &node : graph.GetInputNodes()) {
     const auto &output_tensor = node->outputs[0U];
@@ -406,23 +298,95 @@ void GenMainWithCtx(const ge::AscGraph &graph, CodePrinter &code_printer) {
     input_dtype_and_format[input_num] = {output_tensor.dtype, output_tensor.format};
     input_num++;
   }
+  return input_dtype_and_format;
+}
+
+int32_t GetOutputsNum(const ge::AscGraph &graph) {
+  int32_t output_num = 0;
+  for (const auto &node : graph.GetAllNodes()) {
+    if (node->GetType() == "Output") {
+      output_num++;
+    }
+  }
+  return output_num;
+}
+
+std::string GetPrivateAttrs(const int32_t id, const std::map<uint32_t, ge::OptionalPtr> &option_map) {
+  std::string private_attr("      .AddPrivateAtt({\"");
+  static std::map<std::string, std::string> data_type_to_any_value_type = {
+      {"int8_t" , "int64_t" },
+      {"int32_t" , "int64_t" },
+      {"uint8_t" , "int64_t" },
+      {"uint32_t" , "int64_t" },
+      {"uint64_t" , "int64_t" }
+  };
+  std::string option_attr_name;
+  std::string val("0");
+  std::string data_type("int64_t");
+  std::string attr_name("test" + std::to_string(id));
+  const auto iter = option_map.find(id);
+  if (iter != option_map.cend()) {
+    const auto iter2 = data_type_to_any_value_type.find(iter->second->data_type);
+    data_type = (iter2 == data_type_to_any_value_type.cend()) ? iter->second->data_type : iter2->second;
+    attr_name = iter->second->name;
+    val = iter->second->min_value;
+  }
+  private_attr.append(attr_name)
+      .append("\"")
+      .append(", ge::AnyValue::CreateFrom<")
+      .append(data_type)
+      .append(">(")
+      .append(val)
+      .append(")})");
+  return private_attr;
+}
+
+void GenMainWithCtx(const ge::AscGraph &graph, CodePrinter &code_printer) {
+  auto input_dtype_and_format = GetInputs(graph);
+  int32_t output_num = GetOutputsNum(graph);
   code_printer.AddLine("int main(int32_t argc, char *argv[]) {");
-  code_printer.AddLine("  SetSpaceRegistry();");
+  code_printer.AddLine("  KernelContextHolderBuilder builder;");
+  code_printer.AddLine("  auto holder = builder");
   code_printer.AddLine("  // TODO 用户可以根据实际情况，修改输入的shape");
-  code_printer.AddLine(GenInputShape(input_num, "ge::GeShape({1, 2, 3, 4, 5, 6})"));
-  code_printer.AddLine(GenInputFormat(input_num, input_dtype_and_format));
-  code_printer.AddLine(GenInputDataType(input_num, input_dtype_and_format));
-  code_printer.AddLine("  gert::KernelContextHolder tiling_context_holder;");
-  code_printer.AddLine("  ST_ASSERT_TRUE(GetContextHolder(tiling_context_holder, input_shapes, input_formats, input_datatypes));");
-  code_printer.AddLine("  gert::TilingContext *ctx = reinterpret_cast<gert::TilingContext *>(tiling_context_holder.context_);");
+  for (const auto &input : input_dtype_and_format) {
+    std::string input_str("      .AddInput(InOutput(ge::GeShape({1, 2, 3, 4, 5, 6, 7, 8}), ");
+    input_str.append("ge::Format::FORMAT_" + ge::TypeUtils::FormatToSerialString(input.second.second)).append(", ");
+    input_str.append("ge::DataType::" + ge::TypeUtils::DataTypeToSerialString(input.second.first)).append("))");
+    code_printer.AddLine(input_str);
+  }
+  for (int32_t id = 0; id < output_num; id++) {
+    std::string output_str("      .AddOutput(InOutput(ge::GeShape({1, 2, 3, 4, 5, 6, 7, 8}), ");
+    output_str.append("ge::Format::FORMAT_ND, ");
+    output_str.append("ge::DataType::DT_FLOAT16))");
+    code_printer.AddLine(output_str);
+  }
+  code_printer.AddLine("      .SetTilingData(10240)");
+  code_printer.AddLine("      .SetWorkSpace(1600)");
+  code_printer.AddLine("      .SetCompileInfo(2)");
+  code_printer.AddLine("      .SetPlatformInfo()");
+  uint32_t max_id = 0U;
+  std::map<uint32_t, ge::OptionalPtr> option_map;
+  for (const auto &option_info : graph.GetAllOptional()) {
+    max_id = ((option_info->idx + 1) > max_id) ? (option_info->idx + 1) : max_id;
+    option_map.emplace(option_info->idx, option_info);
+  }
+  for (uint32_t id = 0U; id < max_id; id++) {
+    code_printer.AddLine(GetPrivateAttrs(id, option_map));
+  }
+  code_printer.AddLine("      .Build();");
+  code_printer.AddLine("  gert::TilingContext *ctx = reinterpret_cast<gert::TilingContext *>(holder.context_);");
   code_printer.AddLine("  if (optiling::GetCtxTiling(ctx) == ge::GRAPH_SUCCESS) {");
   code_printer.AddLine("    ATTLOGI(\"Get tiling info successfully, you can print some data what you want to see.\");");
   code_printer.AddLine("    // TODO 用户可根据期望获取的数据，打印不同输出的值");
+  code_printer.AddLine("    GET_TILING_DATA(tmpTiling, ctx->GetRawTilingData()->GetData());");
+  code_printer.AddLine("    PrintTilingData(tmpTiling);");
+  code_printer.AddLine(
+      R"(    std::cout << "Tiling func execute success, tiling_key=" << ctx->GetTilingKey() << std::endl;)");
   code_printer.AddLine("  } else {");
   code_printer.AddLine("    ATTLOGE(FAILED, \"Error:failed to get tiling!\");");
   code_printer.AddLine("    return FAILED;");
   code_printer.AddLine("  }");
-  code_printer.AddLine("  return 0;");
+  code_printer.AddLine("  return SUCCESS;");
   code_printer.AddLine("}");
 }
 
@@ -433,7 +397,6 @@ Status GenExecTilingUtils::GenContextEntranceExecFunc(std::vector<ge::AscGraph> 
   ST_ASSERT_TRUE(graphs.size() <= 1,
                  "Gen execute tiling func with tiling context only support one AscendGraph, graphs[%zu].",
                  graphs.size());
-  GenSetSpaceRegistry(graphs.front(), code_printer);
   GenMainWithCtx(graphs.front(), code_printer);
   code_printer.SaveToFile(output_path + kTilingFuncStName);
   return SUCCESS;

@@ -15,34 +15,34 @@
  */
 
 #include <iostream>
-#include "stub_node.h"
+#include "kernel_context_holder_builder.h"
 #include "stub_info.h"
 #include "struct_info.h"
 using namespace optiling;
+using namespace att;
 int case_index = 0;
 bool RunCase(std::vector<std::vector<int64_t>> shape, uint64_t expect_tiling_key) {
   case_index++;
-  TilingContextBuilderDataHolder holder;
-  holder.AddInput(InOutput(ge::GeShape(shape[0]), ge::FORMAT_ND, ge::DT_FLOAT16)) // x1
-        .AddInput(InOutput(ge::GeShape(shape[1]), ge::FORMAT_ND, ge::DT_FLOAT16)) // x2
-        .AddInput(InOutput(ge::GeShape(shape[3]), ge::FORMAT_ND, ge::DT_FLOAT16)) // gamma
-        .AddInput(InOutput(ge::GeShape(shape[4]), ge::FORMAT_ND, ge::DT_FLOAT16)) // beta
-        .AddInput(InOutput(ge::GeShape(shape[2]), ge::FORMAT_ND, ge::DT_FLOAT16)); // bias
-  std::vector<int64_t> outputShape = shape[0];
-  outputShape[shape[0].size() - 1] = 1;
-  holder.AddOutput(InOutput(ge::GeShape(shape[0]), ge::FORMAT_ND, ge::DT_FLOAT16)) // y
-        .AddOutput(InOutput(ge::GeShape(outputShape), ge::FORMAT_ND, ge::DT_FLOAT)) // mean
-        .AddOutput(InOutput(ge::GeShape(outputShape), ge::FORMAT_ND, ge::DT_FLOAT)) // rtsd
-        .AddOutput(InOutput(ge::GeShape(shape[0]), ge::FORMAT_ND, ge::DT_FLOAT16)) // x
-        .SetTilingData(10240)
-        .SetWorkSpace(1600)
-        .SetCompileInfo(2)
-        .SetPlatformInfo()
-        .Build();
-
-  gert::KernelContextHolder tiling_context_holder;
-  SetSpaceRegistry();
-  (void)GetContext(holder, tiling_context_holder);
+  KernelContextHolderBuilder builder;
+  builder.AddInput(InOutput(ge::GeShape(shape[0]), ge::FORMAT_ND, ge::DT_FLOAT16)) // x1
+         .AddInput(InOutput(ge::GeShape(shape[1]), ge::FORMAT_ND, ge::DT_FLOAT16)) // x2
+         .AddInput(InOutput(ge::GeShape(shape[3]), ge::FORMAT_ND, ge::DT_FLOAT16)) // gamma
+         .AddInput(InOutput(ge::GeShape(shape[4]), ge::FORMAT_ND, ge::DT_FLOAT16)) // beta
+         .AddInput(InOutput(ge::GeShape(shape[2]), ge::FORMAT_ND, ge::DT_FLOAT16)); // bias
+  std::vector<int64_t> output_shape = shape[0];
+  output_shape[shape[0].size() - 1] = 1;
+  auto tiling_context_holder = builder
+                                   .AddOutput(InOutput(ge::GeShape(shape[0]), ge::FORMAT_ND, ge::DT_FLOAT16))    // y
+                                   .AddOutput(InOutput(ge::GeShape(output_shape), ge::FORMAT_ND, ge::DT_FLOAT))  // mean
+                                   .AddOutput(InOutput(ge::GeShape(output_shape), ge::FORMAT_ND, ge::DT_FLOAT))  // rtsd
+                                   .AddOutput(InOutput(ge::GeShape(shape[0]), ge::FORMAT_ND, ge::DT_FLOAT16))    // x
+                                   .SetTilingData(10240)
+                                   .SetWorkSpace(1600)
+                                   .SetCompileInfo(2)
+                                   .SetPlatformInfo()
+                                   .AddPrivateAtt({"test", ge::AnyValue::CreateFrom<int64_t>(10)})
+                                   .AddPrivateAtt({"additional_output", ge::AnyValue::CreateFrom<bool>(true)})
+                                   .Build();
   gert::TilingContext *tiling_context = reinterpret_cast<gert::TilingContext *>(tiling_context_holder.context_);
   const auto status = GetCtxTiling(tiling_context);
   if ((status) == ge::GRAPH_SUCCESS) {

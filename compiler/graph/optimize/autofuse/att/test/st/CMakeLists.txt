@@ -1,8 +1,12 @@
 set (CMAKE_CXX_FLAGS "-D_GLIBCXX_USE_CXX11_ABI=0 -D_FORTIFY_SOURCE=2 -fPIC -fstack-protector-all -Wl,-z,relro,-z,now,-z,noexecstack")
 set (CMAKE_C_FLAGS   "-D_GLIBCXX_USE_CXX11_ABI=0 -D_FORTIFY_SOURCE=2 -fPIC -fstack-protector-all -Wl,-z,relro,-z,now,-z,noexecstack")
 
+message(STATUS "Using environment variable LD_LIBRARY_PATH: $ENV{LD_LIBRARY_PATH}")
+message(STATUS "Using environment variable ASCEND_INSTALL_LIB_PATH: ${ASCEND_INSTALL_LIB_PATH}")
 SET(TOP_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../..)
 set(CMAKE_BUILD_TYPE Debug)
+link_directories(${ASCEND_INSTALL_LIB_PATH})
+
 file(GLOB SOURCES
     testcase/att_st_test/att_test.cpp
     testcase/test_expr/*.cpp
@@ -23,8 +27,12 @@ file(GLOB SOURCES
     testcase/add_layer_norm/*.cpp
     )
 
+file(GLOB DEPENDS
+        ${TOP_DIR}/sample/depends/fake/*.cpp
+        )
+
 add_executable(att_st
-        #testcase/test_generator.cpp
+        ${DEPENDS}
         ${SOURCES}
         )
 
@@ -47,6 +55,7 @@ target_include_directories(att_st PRIVATE
         ${TOP_DIR}/base/metadef/inc/graph/utils
         ${TOP_DIR}/base/metadef/graph
         ${TOP_DIR}/base/metadef
+        ${TOP_DIR}/sample/depends/fake
         ${ASCEND_INSTALL_PATH}/include
         )
 
@@ -77,5 +86,6 @@ target_link_libraries(att_st PRIVATE
         register
         graph_base graph
         exe_graph
+        c_sec
         json
         )

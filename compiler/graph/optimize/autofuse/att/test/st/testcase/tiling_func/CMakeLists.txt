@@ -47,9 +47,8 @@ set(COMMON_LINK_OPTIONS
         )
 
 file(GLOB TILING_CODES
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/stub_node.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/tiling_func.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/tiling_func_main.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/*.cpp
+    ${ATT_PROJECT_PATH}/sample/depends/fake/*.cpp
     )
 
 link_directories(${BUILT_METADEF_DIR}/exe_graph
@@ -65,6 +64,7 @@ target_compile_options(tiling_func PRIVATE ${COMMON_COMPILE_OPTIONS})
 target_link_options(tiling_func PRIVATE ${COMMON_LINK_OPTIONS})
 target_include_directories(tiling_func PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/include
+        ${ATT_PROJECT_PATH}/sample/depends/fake
         ${METADEF_DIR}
         ${METADEF_DIR}/inc
         ${METADEF_DIR}/inc/external
@@ -75,8 +75,8 @@ target_include_directories(tiling_func PRIVATE
         )
 
 target_link_libraries(tiling_func PRIVATE
-        graph
         graph_base
+        graph
         exe_graph
         register
         c_sec
