@@ -255,12 +255,11 @@ TEST_F(ExecutorDumperUT, UpdateShapeInfo_Ok_AfterInfershapeKernelExecution) {
   reinterpret_cast<KernelContext *>(&exe_node->context)
       ->GetOutput(0)
       ->SetWithDefaultDeleter(new StorageShape{{256}, {256}});
-  dumper->kernel_idxes_to_dump_units_[exe_node->node_id][0]->UpdateOutputShapes();
-  auto compute_graph = dumper->extend_info_->root_graph;
-  ASSERT_NE(compute_graph, nullptr);
-  auto node_add = compute_graph->FindFirstNodeMatchType("Add");
-  EXPECT_EQ(node_add->GetOpDesc()->GetOutputDesc(0).GetShape().GetDim(0), 256);
-  EXPECT_EQ(node_add->GetOpDesc()->GetOutputDesc(0).GetOriginShape().GetDim(0), 256);
+  auto op_desc = dumper->kernel_idxes_to_dump_units_[exe_node->node_id][0]->node->GetOpDescBarePtr();
+  ge::OpDescPtr op_desc_dump = std::make_shared<ge::OpDesc>(*op_desc);
+  dumper->kernel_idxes_to_dump_units_[exe_node->node_id][0]->UpdateOutputShapes(op_desc_dump);
+  EXPECT_EQ(op_desc_dump->GetOutputDesc(0).GetShape().GetDim(0), 256);
+  EXPECT_EQ(op_desc_dump->GetOutputDesc(0).GetOriginShape().GetDim(0), 256);
 }
 
 TEST_F(ExecutorDumperUT, Dumper_spaceaddr_empty_ok) {
@@ -348,15 +347,20 @@ TEST_F(ExecutorDumperUT, DoDataDump_Ok) {
   ge::AttrUtils::SetListInt(op_desc, ge::ATTR_NAME_AICPU_WORKSPACE_TYPE, tvm_workspace_memory_type);
   op_desc->SetWorkspaceBytes(vector<int64_t>{32});
   const auto properties = ge::DumpManager::GetInstance().GetDumpProperties(ge::kInferSessionId);
-  EXPECT_EQ(dumper->DoDataDump(dumper->node_names_to_dump_units_["add1"], properties), ge::SUCCESS);
   auto compute_graph = dumper->extend_info_->root_graph;
   ASSERT_NE(compute_graph, nullptr);
   auto node_add = compute_graph->FindFirstNodeMatchType("Add");
-  EXPECT_EQ(node_add->GetOpDesc()->GetOutputDesc(0).GetShape(), ge::GeShape({4, 8, 16, 4, 2, 16, 16}));
-  EXPECT_EQ(node_add->GetOpDesc()->GetInputDesc(0).GetShape(), ge::GeShape({1, 1, 1, 1, 1}));
-  EXPECT_EQ(node_add->GetOpDesc()->GetInputDesc(1).GetShape(), ge::GeShape({1, 1, 1, 1, 1}));
-  EXPECT_EQ(node_add->GetOpDesc()->GetInputDesc(0).GetOriginShape(), ge::GeShape({1, 1, 1, 1, 1}));
-  EXPECT_EQ(node_add->GetOpDesc()->GetInputDesc(1).GetOriginShape(), ge::GeShape({1, 1, 1, 1, 1}));
+  ge::GeShape output0_shape(node_add->GetOpDesc()->GetOutputDesc(0).GetShape());
+  ge::GeShape input0_shape(node_add->GetOpDesc()->GetInputDesc(0).GetShape());
+  ge::GeShape input1_shape(node_add->GetOpDesc()->GetInputDesc(1).GetShape());
+  ge::GeShape input0_origin_shape(node_add->GetOpDesc()->GetInputDesc(0).GetOriginShape());
+  ge::GeShape input1_origin_shape(node_add->GetOpDesc()->GetInputDesc(1).GetOriginShape());
+  EXPECT_EQ(dumper->DoDataDump(dumper->node_names_to_dump_units_["add1"], properties), ge::SUCCESS);
+  EXPECT_EQ(node_add->GetOpDesc()->GetOutputDesc(0).GetShape(), output0_shape);
+  EXPECT_EQ(node_add->GetOpDesc()->GetInputDesc(0).GetShape(), input0_shape);
+  EXPECT_EQ(node_add->GetOpDesc()->GetInputDesc(1).GetShape(), input1_shape);
+  EXPECT_EQ(node_add->GetOpDesc()->GetInputDesc(0).GetOriginShape(), input0_origin_shape);
+  EXPECT_EQ(node_add->GetOpDesc()->GetInputDesc(1).GetOriginShape(), input1_origin_shape);
   std::vector<uintptr_t> actual_output_addrs{};
   EXPECT_EQ(UpdateAddrs(dumper->node_names_to_dump_units_["add1"].output_addrs, actual_output_addrs), ge::SUCCESS);
   EXPECT_EQ(actual_output_addrs[0], reinterpret_cast<uintptr_t>((void *)1024));
@@ -409,18 +413,21 @@ TEST_F(ExecutorDumperUT, DoDataDumpByOriginalName_Ok) {
   ge::AttrUtils::SetListInt(op_desc, ge::ATTR_NAME_AICPU_WORKSPACE_TYPE, tvm_workspace_memory_type);
   op_desc->SetWorkspaceBytes(vector<int64_t>{32});
   const auto properties = ge::DumpManager::GetInstance().GetDumpProperties(ge::kInferSessionId);
-  dlog_setlevel(GE_MODULE_NAME, DLOG_INFO, 1);
-  EXPECT_EQ(dumper->DoDataDump(dumper->node_names_to_dump_units_["add1"], properties), ge::SUCCESS);
-  EXPECT_FALSE(dumper->IsOpInDumpList(properties, "miss"));
-  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
   auto compute_graph = dumper->extend_info_->root_graph;
   ASSERT_NE(compute_graph, nullptr);
   auto node_add = compute_graph->FindFirstNodeMatchType("Add");
-  EXPECT_EQ(node_add->GetOpDesc()->GetOutputDesc(0).GetShape(), ge::GeShape({4, 8, 16, 4, 2, 16, 16}));
-  EXPECT_EQ(node_add->GetOpDesc()->GetInputDesc(0).GetShape(), ge::GeShape({1, 1, 1, 1, 1}));
-  EXPECT_EQ(node_add->GetOpDesc()->GetInputDesc(1).GetShape(), ge::GeShape({1, 1, 1, 1, 1}));
-  EXPECT_EQ(node_add->GetOpDesc()->GetInputDesc(0).GetOriginShape(), ge::GeShape({1, 1, 1, 1, 1}));
-  EXPECT_EQ(node_add->GetOpDesc()->GetInputDesc(1).GetOriginShape(), ge::GeShape({1, 1, 1, 1, 1}));
+  ge::GeShape output0_shape(node_add->GetOpDesc()->GetOutputDesc(0).GetShape());
+  ge::GeShape input0_shape(node_add->GetOpDesc()->GetInputDesc(0).GetShape());
+  ge::GeShape input1_shape(node_add->GetOpDesc()->GetInputDesc(1).GetShape());
+  ge::GeShape input0_origin_shape(node_add->GetOpDesc()->GetInputDesc(0).GetOriginShape());
+  ge::GeShape input1_origin_shape(node_add->GetOpDesc()->GetInputDesc(1).GetOriginShape());
+  EXPECT_EQ(dumper->DoDataDump(dumper->node_names_to_dump_units_["add1"], properties), ge::SUCCESS);
+  EXPECT_FALSE(dumper->IsOpInDumpList(properties, "miss"));
+  EXPECT_EQ(node_add->GetOpDesc()->GetOutputDesc(0).GetShape(), output0_shape);
+  EXPECT_EQ(node_add->GetOpDesc()->GetInputDesc(0).GetShape(), input0_shape);
+  EXPECT_EQ(node_add->GetOpDesc()->GetInputDesc(1).GetShape(), input1_shape);
+  EXPECT_EQ(node_add->GetOpDesc()->GetInputDesc(0).GetOriginShape(), input0_origin_shape);
+  EXPECT_EQ(node_add->GetOpDesc()->GetInputDesc(1).GetOriginShape(), input1_origin_shape);
   std::vector<uintptr_t> actual_output_addrs{};
   EXPECT_EQ(UpdateAddrs(dumper->node_names_to_dump_units_["add1"].output_addrs, actual_output_addrs), ge::SUCCESS);
   EXPECT_EQ(actual_output_addrs[0], reinterpret_cast<uintptr_t>((void *)1024));
