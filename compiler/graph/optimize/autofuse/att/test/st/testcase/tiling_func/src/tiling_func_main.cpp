@@ -101,5 +101,11 @@ int main() {
   std::cout << "case 20 -- " << ret << std::endl;
   ret &= RunCase({{64, 24, 128}, {64, 24, 128}, {64, 24, 128}, {128}, {128}}, 1101);          // 21
   std::cout << "case 21 -- " << ret << std::endl;
+  ret &= RunCase({{1000, 1024}, {1000, 1024}, {1024}, {1024}, {1024}}, 1102);                 // 22
+  std::cout << "case 22 -- " << ret << std::endl;
+  ret &= RunCase({{1000, 16384}, {1000, 16384}, {16384}, {16384}, {16384}}, 1112);            // 23
+  std::cout << "case 23 -- " << ret << std::endl;
+  ret &= RunCase({{200, 65536}, {200, 65536}, {65536}, {65536}, {65536}}, 1152);              // 24
+  std::cout << "case 24 -- " << ret << std::endl;
   return ret ? 0 : -1;
 }
