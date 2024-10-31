@@ -20,6 +20,7 @@
 #include "graph/debug/ge_attr_define.h"
 #include "common/util/op_info_util.h"
 #include "common/fe_inner_error_codes.h"
+#include "common/aicore_util_constants.h"
 #include "../fe_test_utils.h"
 #include "external/runtime/rt_error_codes.h"
 #include "register/graph_optimizer/fusion_common/fusion_turbo.h"
@@ -214,8 +215,8 @@ class FFTSTaskBuilderAdapterUTest : public testing::Test {
     op_desc->AppendIrInput("__input5", ge::kIrInputOptional);
     op_desc->AppendIrInput("__input6", ge::kIrInputOptional);
 
-    op_desc->AppendIrOutput("__output0", ge::kIrOutputRequired);
-    op_desc->AppendIrOutput("__output1", ge::kIrOutputDynamic);
+    op_desc->AppendIrOutput("__output0", ge::kIrOutputDynamic);
+    op_desc->AppendIrOutput("__output1", ge::kIrOutputRequired);
     op_desc->AppendIrOutput("__output2", ge::kIrOutputDynamic);
 
     const char tbe_bin[] = "tbe_bin";
@@ -500,22 +501,27 @@ TEST_F(FFTSTaskBuilderAdapterUTest, gen_dyn_and_opt_mix_l2_taskdef) {
   (void) ge::AttrUtils::SetInt(node->GetOpDesc(), kModeInArgsFirstField, 1);
   (void)ge::AttrUtils::SetStr(node->GetOpDesc(), fe::kAttrDynamicParamMode, fe::kFoldedWithDesc);
   (void)ge::AttrUtils::SetStr(node->GetOpDesc(), fe::kAttrOptionalInputMode, fe::kGenPlaceholder);
+  auto op_desc = node->GetOpDesc();
 
   std::vector<uint32_t> input_type_list = {0,1,0,2,2,0};
   std::vector<uint32_t> output_type_list = {0,2,2};
-  (void)ge::AttrUtils::SetListInt(node->GetOpDesc(), kInputParaTypeList, input_type_list);
-  (void)ge::AttrUtils::SetListInt(node->GetOpDesc(), kOutputParaTypeList, output_type_list);
-  node->GetOpDesc()->SetWorkspaceBytes(vector<int64_t>{32});
-  (void)ge::AttrUtils::SetStr(node->GetOpDesc(), COMPILE_INFO_JSON, "test");
+  std::vector<std::string> input_name_list = {"__input0", "__input1", "__input2", "__input3", "__input3", "__input4"};
+  (void)ge::AttrUtils::SetListStr(op_desc, kInputNameList, input_name_list);
+  (void)ge::AttrUtils::SetListInt(op_desc, kInputParaTypeList, input_type_list);
+  std::vector<std::string> output_name_list = {"__output0", "__output1", "__output2"};
+  (void)ge::AttrUtils::SetListStr(op_desc, kOutputNameList, output_name_list);
+  (void)ge::AttrUtils::SetListInt(op_desc, kOutputParaTypeList, output_type_list);
+  op_desc->SetWorkspaceBytes(vector<int64_t>{32});
+  (void)ge::AttrUtils::SetStr(op_desc, COMPILE_INFO_JSON, "test");
   FftsPlusCtxDefPtr ctx = std::make_shared<domi::FftsPlusCtxDef>();
-  auto ret = ffts_task_builder->GenMixL2CtxDef(node->GetOpDesc(), ctx);
+  auto ret = ffts_task_builder->GenMixL2CtxDef(op_desc, ctx);
   EXPECT_EQ(ret, fe::SUCCESS);
   std::vector<std::vector<int64_t>> dyn_io_vv;
   std::vector<std::vector<int64_t>> ep_dyn_io_vv = {{3,4}};
-  (void)ge::AttrUtils::GetListListInt(node->GetOpDesc(), "_dynamic_inputs_indexes", dyn_io_vv);
+  (void)ge::AttrUtils::GetListListInt(node->GetOpDesc(), kDyInputsIndexes, dyn_io_vv);
   EXPECT_EQ(dyn_io_vv, ep_dyn_io_vv);
   ep_dyn_io_vv = {{1},{2}};
-  (void)ge::AttrUtils::GetListListInt(node->GetOpDesc(), "_dynamic_outputs_indexes", dyn_io_vv);
+  (void)ge::AttrUtils::GetListListInt(node->GetOpDesc(), kDyOutputsIndexes, dyn_io_vv);
   EXPECT_EQ(dyn_io_vv, ep_dyn_io_vv);
 }
 
@@ -538,24 +544,33 @@ TEST_F(FFTSTaskBuilderAdapterUTest, gen_dyn_and_opt_mix_l2_taskdef1) {
   ffts_task_builder->manual_thread_param_.output_addrs = output_addrs;
   ffts_task_builder->manual_thread_param_.kernel_args_info = ffts_task_builder_adapter_ptr->kernel_args_info_;
 
-  (void) ge::AttrUtils::SetInt(node->GetOpDesc(), kModeInArgsFirstField, 1);
-  (void)ge::AttrUtils::SetStr(node->GetOpDesc(), fe::kAttrDynamicParamMode, fe::kFoldedWithDesc);
-  (void)ge::AttrUtils::SetStr(node->GetOpDesc(), fe::kAttrOptionalInputMode, fe::kGenPlaceholder);
+  auto op_desc = node->GetOpDesc();
+  (void) ge::AttrUtils::SetInt(op_desc, kModeInArgsFirstField, 1);
+  (void)ge::AttrUtils::SetStr(op_desc, fe::kAttrDynamicParamMode, fe::kFoldedWithDesc);
+  (void)ge::AttrUtils::SetStr(op_desc, fe::kAttrOptionalInputMode, fe::kGenPlaceholder);
+
+
+  (void)ge::AttrUtils::SetInt(op_desc, kOpKernelAllInputSize, 7);
+
+  std::vector<std::string> input_name_list = {"__input0", "__input0", "__input1", "__input2", "__input3", "__input4"};
+  (void)ge::AttrUtils::SetListStr(op_desc, kInputNameList, input_name_list);
+  std::vector<std::string> output_name_list = {"__output0", "__output1", "__output2"};
+  (void)ge::AttrUtils::SetListStr(op_desc, kOutputNameList, output_name_list);
 
   std::vector<uint32_t> input_type_list = {2,2,0,1,2,1};
   std::vector<uint32_t> output_type_list = {2,0,2};
-  (void)ge::AttrUtils::SetListInt(node->GetOpDesc(), kInputParaTypeList, input_type_list);
-  (void)ge::AttrUtils::SetListInt(node->GetOpDesc(), kOutputParaTypeList, output_type_list);
-  (void)ge::AttrUtils::SetBool(node->GetOpDesc(), "_unknown_shape", true);
+  (void)ge::AttrUtils::SetListInt(op_desc, kInputParaTypeList, input_type_list);
+  (void)ge::AttrUtils::SetListInt(op_desc, kOutputParaTypeList, output_type_list);
+  (void)ge::AttrUtils::SetBool(op_desc, "_unknown_shape", true);
   FftsPlusCtxDefPtr ctx = std::make_shared<domi::FftsPlusCtxDef>();
   auto ret = ffts_task_builder->GenMixL2CtxDef(node->GetOpDesc(), ctx);
   EXPECT_EQ(ret, fe::SUCCESS);
   std::vector<std::vector<int64_t>> dyn_io_vv;
   std::vector<std::vector<int64_t>> ep_dyn_io_vv = {{0,1},{4}};
-  (void)ge::AttrUtils::GetListListInt(node->GetOpDesc(), "_dynamic_inputs_indexes", dyn_io_vv);
+  (void)ge::AttrUtils::GetListListInt(op_desc, kDyInputsIndexes, dyn_io_vv);
   EXPECT_EQ(dyn_io_vv, ep_dyn_io_vv);
   ep_dyn_io_vv = {{0},{2}};
-  (void)ge::AttrUtils::GetListListInt(node->GetOpDesc(), "_dynamic_outputs_indexes", dyn_io_vv);
+  (void)ge::AttrUtils::GetListListInt(op_desc, kDyOutputsIndexes, dyn_io_vv);
   EXPECT_EQ(dyn_io_vv, ep_dyn_io_vv);
   domi::FftsPlusMixAicAivCtxDef *mix_aic_aiv_ctx_def = ctx->mutable_mix_aic_aiv_ctx();
   auto args_str = mix_aic_aiv_ctx_def->args_format();

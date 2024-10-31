@@ -152,8 +152,18 @@ void FillNodeParaType(const ge::NodePtr &node, fe::OpParamType type) {
   size_t out_num = node->GetOpDesc()->GetOutputsSize();
   std::vector<uint32_t> input_type_list(in_num, static_cast<uint32_t>(type));
   (void)ge::AttrUtils::SetListInt(node->GetOpDesc(), kInputParaTypeList, input_type_list);
+  std::vector<std::string> input_name_list;
+  for (size_t i = 0; i < in_num; ++i) {
+    input_name_list.emplace_back("__input" + std::to_string(i));
+  }
+  (void)ge::AttrUtils::SetListStr(node->GetOpDesc(), kInputNameList, input_name_list);
   std::vector<uint32_t> output_type_list(out_num, static_cast<uint32_t>(type));
   (void)ge::AttrUtils::SetListInt(node->GetOpDesc(), kOutputParaTypeList, output_type_list);
+  std::vector<std::string> output_name_list;
+  for (size_t i = 0; i < out_num; ++i) {
+    output_name_list.emplace_back("__output" + std::to_string(i));
+  }
+  (void)ge::AttrUtils::SetListStr(node->GetOpDesc(), kOutputNameList, output_name_list);
 }
 void FillGraphNodeParaType(const ge::ComputeGraphPtr &graph, fe::OpParamType type) {
   for (const ge::NodePtr &node : graph->GetDirectNode()) {

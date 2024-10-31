@@ -20,12 +20,14 @@
 #include "common/math_util.h"
 #include "common/string_utils.h"
 #include "common/fe_inner_attr_define.h"
+#include "common/aicore_util_constants.h"
 #include "common/fe_graph_common.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/tuning_utils.h"
 #include "runtime/rt_error_codes.h"
 #include "securec.h"
 #include "register/graph_optimizer/fusion_common/unknown_shape_utils.h"
+#include "ops_kernel_builder/task_builder/args_format_constructor.h"
 
 namespace fe {
 namespace {
@@ -716,38 +718,27 @@ Status TbeTaskBuilderAdapter::InitInputNoPlaceholder() {
   FE_LOGD("Node[type=%s,name=%s]: Init input finished.", op_type.c_str(), op_name.c_str());
   return SUCCESS;
 }
+
 void TbeTaskBuilderAdapter::AppendOptInputForBinaryReuse() {
-  std::map<size_t, std::pair<size_t, size_t>> ir_input_2_range;
-  if(ge::OpDescUtils::GetIrInputInstanceDescRange(op_desc_, ir_input_2_range) != ge::GRAPH_SUCCESS) {
-    FE_LOGD("Get ir input range failed.");
+  size_t ops_in_size = 0;
+  (void)ge::AttrUtils::GetInt(op_desc_, kOpKernelAllInputSize, ops_in_size);
+  if (KNoNeedAppendOptInputOp.count(op_desc_->GetType()) > 0) {
+    ops_in_size = op_desc_->GetIrInputs().size();
+    FE_LOGI("Op[%s] use ir input size[%zu] append.", op_desc_->GetTypePtr(), ops_in_size);
+  }
+  std::vector<uint32_t> input_type_list;
+  (void)ge::AttrUtils::GetListInt(op_desc_, kInputParaTypeList, input_type_list);
+  size_t op_graph_in_size = input_type_list.size();
+  size_t dyn_add_num = 0;
+  (void)ge::AttrUtils::GetInt(op_desc_, kDyInputsAddNum, dyn_add_num);
+  if (dyn_add_num >= op_graph_in_size) {
     return;
   }
-  const auto &ir_inputs = op_desc_->GetIrInputs();
-  size_t ir_in_size = ir_inputs.size();
-  if (ir_in_size > ir_input_2_range.size()) {
-    FE_LOGW("Ir size[%zu] bigger than range size[%zu].", ir_in_size, ir_input_2_range.size());
-    return;
-  }
-  size_t all_num = 0;
-  for (size_t ir_idx = 0; ir_idx < ir_in_size; ++ir_idx) {
-    const auto &range = ir_input_2_range[ir_idx];
-    if (ir_inputs[ir_idx].second != ge::IrInputType::kIrInputDynamic) {
-      ++all_num;
-      continue;
-    }
-    if (range.second == 0) {
-      ++all_num;
-      continue;
-    }
-    all_num += range.second;
-  }
-  size_t ir_input_index = input_addrs_.size();
-  FE_LOGD("Ir size[%zu] with addr size:%zu and all num %zu.", ir_in_size, ir_input_index, all_num);
-  if (ir_input_index >= all_num) {
-    return;
-  }
-  for (size_t i = ir_input_index; i < all_num; ++i) {
-    FE_LOGD("Ir in[%zu] with type[%d].", i, ir_inputs[i].second);
+  size_t all_kernel_size = ops_in_size + dyn_add_num;
+  FE_LOGD("Op kernel in size:%zu with graph size:%zu and dy add size:%zu.", ops_in_size,
+          op_graph_in_size, dyn_add_num);
+  for (size_t i = op_graph_in_size; i < all_kernel_size; ++i) {
+    FE_LOGD("Input[%zu] append addr.", i);
     input_addrs_.push_back(reinterpret_cast<void*>(kTaskPlaceHolderAddr));
     FeedArgsInfo(domi::ArgsInfo_ArgsType_INPUT, domi::ArgsInfo_ArgsFormat_DIRECT_ADDR, 0xFFFFFFFFU);
   }

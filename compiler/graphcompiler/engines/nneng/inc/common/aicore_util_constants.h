@@ -182,6 +182,8 @@ const std::string kCfgVirTypeList = "vir_type_list";
 const std::string kAttrOptionalInputMode = "optionalInputMode";
 constexpr const char* kInputParaTypeList = "_input_para_type_list";
 constexpr const char* kOutputParaTypeList = "_output_para_type_list";
+constexpr const char* kInputNameList = "_input_name_list";
+constexpr const char* kOutputNameList = "_output_name_list";
 const std::string kModelBinFileSuffix = ".om";
 const std::string kDefaultTrueStr = "1";
 constexpr const char* kOpDebugConfig = "op_debug_config";
@@ -285,5 +287,10 @@ const std::map<int64_t, std::string> kOpImplIntToStr{
 
 constexpr const char* kComLevelO1Opt = "fe_compile_o1_opt";
 constexpr const char* kComLevelO3Opt = "fe_compile_o3_opt";
+
+constexpr const char* kDyInputsIndexes = "_dynamic_inputs_indexes";
+constexpr const char* kDyOutputsIndexes = "_dynamic_outputs_indexes";
+constexpr const char* kDyInputsAddNum = "_dynamic_inputs_add_num";
+constexpr const char* kOpKernelAllInputSize = "_op_kernel_all_input_size";
 }  // namespace fe
 #endif  // FUSION_ENGINE_INC_COMMON_AICORE_UTIL_CONSTANTS_H_
