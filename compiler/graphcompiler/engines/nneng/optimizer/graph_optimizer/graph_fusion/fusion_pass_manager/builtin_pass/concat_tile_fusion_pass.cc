@@ -263,7 +263,7 @@ void ConcatTileFusionPass::SortContinuityTileNodes(std::vector<ge::NodePtr> &til
 }
 
 bool ConcatTileFusionPass::IsNeedToFusion(std::map<std::vector<int32_t>, std::vector<ge::NodePtr>> &concat_tile_inputs,
-                                          std::vector<std::vector<ge::NodePtr>> &sorted_nodes) {
+                                          std::vector<std::vector<ge::NodePtr>> &sorted_nodes) const {
   auto it = concat_tile_inputs.begin();
   while (it != concat_tile_inputs.end()) {
     if (it->second.size() <= MinTileNum) {
