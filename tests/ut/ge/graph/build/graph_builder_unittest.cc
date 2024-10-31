@@ -334,9 +334,7 @@ class GraphBuilderTest : public testing::Test {
     model_helper.SaveToOmModel(ge_model, "ut_test_model_for_skip.om", model);
     char resolved_path[2000];
     realpath(path.c_str(), resolved_path);
-    if (resolved_path != nullptr) {
-      om_path = resolved_path;
-    }
+    om_path = resolved_path;
   }
 
   ComputeGraphPtr BuildCompoundGraph(bool is_dynamic_subgraph = false, bool has_memory_type = false,

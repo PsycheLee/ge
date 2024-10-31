@@ -41,8 +41,10 @@
 #include "pne/udf/udf_process_node_engine.h"
 #include "pne/cpu/cpu_process_node_engine.h"
 #include "pne/partition/parallel_partition/tensor_parallel/tensor_parallel_partitioner.h"
+#include "pne/partition/heterogeneous_partition/heterogeneous_build_policy.h"
 #include "graph/partition/stage_partitioner.h"
 #include "graph/utils/graph_utils_ex.h"
+#include "graph/partition/nodes_cluster.h"
 #include "common/env_path.h"
 #include "runtime/heterogeneous/deploy/heterogeneous_execution_runtime.h"
 
@@ -1863,5 +1865,27 @@ TEST_F(PartitionGraphTest, SemiAutoTensorParallelPartitionWithQueueData) {
   options_map.emplace(std::string(GRAPH_PARALLEL_OPTION_PATH), std::string(path));
   DoBuildModel(graph, options_map);
   std::cout << root_graph->GetAllSubgraphs().size() << std::endl;
+}
+
+TEST_F(PartitionGraphTest, heterogeneous_build_policy_get_name) {
+  DEF_GRAPH(graph1) {
+    auto data_0 = OP_CFG(DATA)
+        .InCnt(1)
+        .TensorDesc(FORMAT_ND, DT_INT32, {16});
+    auto net_output = OP_CFG(NETOUTPUT)
+        .InCnt(1)
+        .OutCnt(1)
+        .TensorDesc(FORMAT_ND, DT_INT32, {-1});
+    CHAIN(NODE("_arg_0", data_0)->NODE("Node_Output", net_output));
+  };
+  auto root_graph = ToComputeGraph(graph1);
+  (void) AttrUtils::SetStr(*root_graph, ATTR_NAME_SESSION_GRAPH_ID, "0");
+  auto data_node = root_graph->FindNode("_arg_0");
+  ASSERT_NE(data_node, nullptr);
+  auto data_cluster = MakeShared<NodesCluster>(data_node, 2);
+  ASSERT_NE(data_cluster, nullptr);
+  HeterogeneousBuildPolicy policy;
+  std::string expect_name = "HeterEngine_NPU_2";
+  EXPECT_EQ(policy.GetSubgraphName(data_cluster), expect_name);
 }
 }  // namespace ge

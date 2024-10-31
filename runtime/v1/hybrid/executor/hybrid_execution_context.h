@@ -90,7 +90,19 @@ struct GraphExecutionContext {
 }  // namespace hybrid
 }  // namespace ge
 
+#if defined(__GNUC__) && (__GNUC__ >= 6)
+// I found that the nonnull-compare check was added in GCC 6, according to the GCC Git commit messages.
+#define IGNORE_NONNULL_WARNING \
+    _Pragma("GCC diagnostic push") \
+    _Pragma("GCC diagnostic ignored \"-Wnonnull-compare\"")
+#define RESTORE_WARNINGS _Pragma("GCC diagnostic pop")
+#else
+#define IGNORE_NONNULL_WARNING
+#define RESTORE_WARNINGS
+#endif
+
 #define RECORD_PROFILING_EVENT(context, evt_type, fmt, category, node_name, ...)                                       \
+IGNORE_NONNULL_WARNING \
 do {                                                                                                                   \
   if (ge::hybrid::GraphExecutionContext::profiling_level > 0) {                                                        \
     if (((context) != nullptr) && ((context)->profiler != nullptr)) {                                                  \
@@ -103,6 +115,7 @@ do {                                                                            
       }                                                                                                                \
     }                                                                                                                  \
   }                                                                                                                    \
+  RESTORE_WARNINGS \
 } while (false)
 
 #define RECORD_MODEL_EXECUTION_EVENT(context, fmt, ...)                                                              \
