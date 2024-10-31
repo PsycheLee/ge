@@ -12,6 +12,7 @@
 
 #include <string>
 #include <unordered_map>
+#include <cstdint>
 
 namespace ge {
 namespace flgs {

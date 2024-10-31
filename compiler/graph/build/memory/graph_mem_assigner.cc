@@ -654,7 +654,7 @@ Status GraphMemoryAssigner::ReAssignMemory(std::map<uint64_t, size_t> &mem_type_
 
 Status GraphMemoryAssigner::AssignZeroCopyMemory(std::map<uint64_t, size_t> &mem_offset, size_t &zero_mem_copy_size) {
   GE_CHECK_NOTNULL(mem_assigner_);
-  BlockMemAssignerPtr priority_assigner = std::move(mem_assigner_->GetPriorityAssinger());
+  BlockMemAssignerPtr priority_assigner = mem_assigner_->GetPriorityAssinger();
   if (priority_assigner == nullptr) {
     REPORT_INNER_ERROR("E19999", "InnerData priority_assigner nullptr, not expected, graph_id:%u, graph_name:%s",
                        compute_graph_->GetGraphID(), compute_graph_->GetName().c_str());

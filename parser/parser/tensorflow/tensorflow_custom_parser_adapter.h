@@ -26,6 +26,7 @@ class PARSER_FUNC_VISIBILITY TensorFlowCustomParserAdapter : public TensorFlowOp
   */
   Status ParseParams(const Message *op_src, ge::OpDescPtr &op_dest) override;
 
+  using TensorFlowOpParser::ParseParams;
    /**
    * @ingroup domi_omg
    * @brief parse params of the operation
