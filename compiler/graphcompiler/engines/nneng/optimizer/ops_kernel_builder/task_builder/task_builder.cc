@@ -409,18 +409,8 @@ Status TaskBuilder::DoGenerateTask(const ge::Node &node, TaskBuilderContext &tas
 }
 
 Status TaskBuilder::GenerateOpArgsFormat(const ge::OpDescPtr &op_desc, std::string &args_format_str) {
-  if (ge::AttrUtils::HasAttr(op_desc, kAttrNameIsFusionOp)) {
-    return SUCCESS;
-  }
-  int64_t l1_scope_id = 0;
-  if (ge::AttrUtils::GetInt(op_desc, L1_SCOPE_ID_ATTR, l1_scope_id) && (l1_scope_id >= 0)) {
-    return SUCCESS;
-  }
-  std::string dyn_mode;
-  (void)ge::AttrUtils::GetStr(op_desc, fe::kAttrDynamicParamMode, dyn_mode);
-  std::string opt_mode;
-  (void)ge::AttrUtils::GetStr(op_desc, fe::kAttrOptionalInputMode, opt_mode);
-  if (dyn_mode != fe::kFoldedWithDesc && opt_mode != fe::kGenPlaceholder) {
+  if (op_desc->GetType() == "MemSet") {
+    FE_LOGD("Memset[%s] can not construct args format.", op_desc->GetNamePtr());
     return SUCCESS;
   }
   ArgsFormatConstructor args_construct(op_desc, false);

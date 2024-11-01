@@ -28,25 +28,38 @@ class ArgsFormatConstructor {
   Status GetArgsSize(size_t &args_size);
   std::string GetArgsFormatString();
  private:
-  Status ConstructDynOutArgsDesc(size_t id, size_t &arg_id,
-      const std::vector<std::pair<std::string, ge::IrOutputType>> &ir_outputs);
-  Status ConstructDynInArgsDesc(size_t id, size_t &arg_id,
-      const std::vector<std::pair<std::string, ge::IrInputType>> &ir_inputs);
   Status ConstructOutArgsDesc();
   Status ConstructInArgsDesc();
-  void AddDynamicInputDesc(const std::pair<size_t, size_t> &range, size_t &arg_id);
-  Status ConstructInArgsDescByIR(const std::vector<std::pair<std::string, ge::IrInputType>> &ir_inputs);
+  void ConstructArgsDescByGraph();
+  void AddDynamicDesc(const std::pair<size_t, size_t> &range, size_t ir_index, bool is_input);
+  void ConstructInArgsDescPostProc(size_t &ir_index);
+  bool GetOpInputInfo(std::vector<uint32_t> &input_type_list, std::vector<std::string> &input_name_list,
+                      std::map<size_t, std::pair<size_t, size_t>> &ir_input_2_range);
+  bool GetOpOutputInfo(std::vector<uint32_t> &output_type_list, std::vector<std::string> &output_name_list,
+                       std::map<size_t, std::pair<size_t, size_t>> &ir_out_2_range);
+  void ConstructOptOutputArgs(size_t ir_index);
+  Status ConstructOutArgsDescByOps(const std::vector<std::pair<std::string, ge::IrOutputType>> &ir_outputs);
+  Status ConstructInArgsDescByOps(const std::vector<std::pair<std::string, ge::IrInputType>> &ir_inputs);
+  void AppendOptInputByOps(size_t& arg_id);
   const ge::OpDescPtr op_desc_{nullptr};
   ge::ArgsFormatDesc format_desc_;
   std::vector<int64_t> dyn_io_v_;
   std::vector<std::vector<int64_t>> dyn_io_vv_;
-  size_t dyn_num_{0};
-  size_t dyn_group_{0};
+  size_t dyn_add_num_{0};
   bool pre_is_dyn_{false};
   bool is_dy_folded_{false};
   bool is_gen_place_{false};
   bool is_ffts_plus_{false};
+  bool by_ir_{false};
+  bool need_sync_{false};
 };
 
+const std::unordered_set<string> KNoNeedAppendOptInputOp = {
+    "MatmulAllReduce",
+    "MatmulAllReduceAddRmsNorm",
+    "MatmulReduceScatter",
+    "AllGatherMatmul",
+    "InplaceMatmulAllReduceAddRmsNorm"
+};
 }  // namespace fe
 #endif  // GRAPHCOMPILER_ENGINES_NNENG_OPTIMIZER_OPS_KERNEL_BUILDER_TASK_BUILDER_ARGS_FROMAT_CONSTRUCTOR_H_

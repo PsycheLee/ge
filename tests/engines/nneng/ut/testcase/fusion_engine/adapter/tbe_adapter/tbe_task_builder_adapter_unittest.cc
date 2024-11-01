@@ -1066,6 +1066,7 @@ TEST_F(UTEST_TbeTaskBuilderAdapter, InitInputOnEachMode) {
   op_desc->AppendIrInput("__input5", ge::kIrInputOptional);
   op_desc->AppendIrInput("__input6", ge::kIrInputOptional);
 
+  (void)ge::AttrUtils::SetInt(adapter_->op_desc_, kOpKernelAllInputSize, 7);
   (void)ge::AttrUtils::SetListInt(adapter_->op_desc_, kInputParaTypeList, input_type_list);
   auto res = adapter_->InitInputNoPlaceholder();
   EXPECT_EQ(res, fe::SUCCESS);

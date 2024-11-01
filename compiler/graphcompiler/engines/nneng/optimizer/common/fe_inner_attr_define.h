@@ -176,8 +176,6 @@ const std::string kAttrWeightPrefetchDataSize = "_weight_prefetch_data_size";
 
 const std::string kSingleOpUbPassNameAttr = "_single_op_ub_pass_name";
 
-const std::string kOpKernelAllInputSize = "_op_kernel_all_input_size";
-
 const std::string kAclnnLoweringFunc = "AclnnLoweringFunc";
 
 const std::string kPrecisionModeEnum = "_precision_mode_enum";
