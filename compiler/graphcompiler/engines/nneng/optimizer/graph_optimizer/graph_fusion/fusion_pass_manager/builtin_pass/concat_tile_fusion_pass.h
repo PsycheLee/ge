@@ -90,7 +90,7 @@ private:
                        const ge::NodePtr &tile_node, const std::vector<ge::NodePtr> tile_inputs);
   bool IsValidTileNode(const ge::NodePtr &tile_node, std::vector<int32_t> &tile_broadcast_dims);
   bool IsNeedToFusion(std::map<std::vector<int32_t>, std::vector<ge::NodePtr>> &concat_tile_inputs,
-                      std::vector<std::vector<ge::NodePtr>> &sorted_nodes);
+                      std::vector<std::vector<ge::NodePtr>> &sorted_nodes) const;
   Status UpdateConcatTileTensor(ge::OpDescPtr &new_concat_op_desc, ge::NodePtr &tile_node, const int64_t &concat_shape,
                                 const int64_t &concat_ori_shape, ge::GeTensorDesc &tile_input_output_tensor) const;
   Status GetConcatValueByConcatdim(const vector<ge::NodePtr> &inputs, int64_t &concat_shape_dim,
