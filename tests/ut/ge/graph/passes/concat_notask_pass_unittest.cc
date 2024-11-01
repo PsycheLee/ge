@@ -956,6 +956,10 @@ TEST_F(UtestConcatNotaskPass, data_connect_to_concat) {
   auto output_tensor_desc2 = allgather_desc2->MutableOutputDesc(0);
   ge::AttrUtils::GetBool(output_tensor_desc2, "can_reused_for_concat_optimize", can_reuse);
   EXPECT_TRUE(can_reuse == true);
+
+  const auto in_anchor = std::make_shared<InDataAnchor>(concat_node, 0);
+  EXPECT_EQ(pass.IsPreNodeTypeValid(in_anchor), false);
+  EXPECT_EQ(pass.IsPreNodeWithSubgraph(in_anchor), false);
 }
 
 TEST_F(UtestConcatNotaskPass, allgather_connect_to_concat_unknownop) {

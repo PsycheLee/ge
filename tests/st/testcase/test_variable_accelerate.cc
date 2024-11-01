@@ -37,6 +37,7 @@
 #include "graph/passes/variable_optimize/assign_remove_pass.h"
 #include "ut/ge/test_tools_task_info.h"
 #include "graph/manager/mem_manager.h"
+#include "common/hif8_t.h"
 
 using namespace std;
 using namespace ge;
@@ -713,4 +714,103 @@ TEST_F(VariableAccSt, test_variable_recover_transroad_for_transpose_reshape) {
   VarManager::Instance(compute_graph->GetSessionID())->SetTransRoad(var->GetName(), fusion_road);
   GraphPrepare graph_prepare;
   EXPECT_EQ(graph_prepare.UpdateVariableFormats(compute_graph), SUCCESS);
+}
+
+uint8_t *PeekVariableAddr(const std::string &name, const GeTensorDesc &desc, uint32_t session_id) {
+  auto manager = VarManager::Instance(session_id);
+  uint8_t *logic_addr, *device_addr;
+  EXPECT_EQ(manager->GetVarAddr(name, desc, logic_addr), SUCCESS);
+  device_addr = manager->GetVarMemoryAddr(logic_addr, RT_MEMORY_HBM, 0);
+  EXPECT_NE(device_addr, nullptr);
+  return device_addr;
+}
+
+Graph BuildVariableInitGraph(const char *var_name, const GeTensorDesc &desc) {
+  auto format = desc.GetFormat();
+  auto dtype = desc.GetDataType();
+  auto shape = desc.GetShape().GetDims();
+  auto tensor = GenerateTensor(dtype, shape);
+  auto var = OP_CFG(VARIABLE).TensorDesc(format, dtype, shape).InCnt(1).OutCnt(1)
+                             .Build(var_name);
+  auto constant = OP_CFG(CONSTANT).TensorDesc(format, dtype, shape).InCnt(0).OutCnt(1)
+                                  .Weight(tensor)
+                                  .Build("const");
+  auto assign = OP_CFG(ASSIGN).TensorDesc(format, dtype, shape)
+                              .InNames({"ref", "value"}).OutNames({"ref"})
+                              .Build("assign");
+  DEF_GRAPH(var_init) {
+    CHAIN(NODE(var)->EDGE(0, 0)->NODE(assign));
+    CHAIN(NODE(constant)->EDGE(0, 1)->NODE(assign));
+    ADD_OUTPUT(assign, 0);
+  };
+  return ToGeGraph(var_init);
+}
+
+Graph BuildVariableCastGraph(const char *var_name, const GeTensorDesc &from, const GeTensorDesc &to) {
+  auto var = OP_CFG(VARIABLE).TensorDesc(from.GetFormat(), from.GetDataType(), from.GetShape().GetDims())
+                             .InCnt(1).OutCnt(1)
+                             .Build(var_name);
+  auto cast = OP_CFG(CAST).TensorDesc(to.GetFormat(), to.GetDataType(), to.GetShape().GetDims())
+                          .InCnt(1).OutCnt(1)
+                          .Build("cast");
+  DEF_GRAPH(var_cast) {
+    CHAIN(NODE(var)->NODE(cast));
+  };
+  return ToGeGraph(var_cast);
+}
+
+using ValueSetter = std::function<void(void *addr, size_t idx)>;
+using ValueChecker = std::function<bool(const void *addr, size_t idx)>;
+void BuildAndCheckCastFusionGraph(DataType src_dtype, DataType dst_dtype, ValueSetter setter, ValueChecker checker) {
+  constexpr size_t length_1d = 256;
+  const GeTensorDesc src_desc(GeShape(std::vector<int64_t>({length_1d})), FORMAT_ND, src_dtype);
+  const GeTensorDesc dst_desc(GeShape(std::vector<int64_t>({length_1d})), FORMAT_ND, dst_dtype);
+  auto var_name = "the_variable";
+  auto var_init = BuildVariableInitGraph(var_name, src_desc);
+  auto var_cast = BuildVariableCastGraph(var_name, src_desc, dst_desc);
+  std::map<AscendString, AscendString> options;
+  Session session(options);
+  std::vector<Tensor> inputs;
+
+  EXPECT_EQ(session.AddGraph(0, var_init), SUCCESS);
+  EXPECT_EQ(session.BuildGraph(0, inputs), SUCCESS);
+  uint8_t *addr_0 = PeekVariableAddr(var_name, src_desc, session.GetSessionId());
+  for (size_t n = 0; n < length_1d; n++) {
+    setter(addr_0, n);
+    addr_0 += GetSizeByDataType(src_dtype);
+  }
+
+  EXPECT_EQ(session.AddGraph(1, var_cast), SUCCESS);
+  EXPECT_EQ(session.BuildGraph(1, inputs), SUCCESS);
+  uint8_t *addr_1 = PeekVariableAddr(var_name, dst_desc, session.GetSessionId());
+  for (size_t n = 0; n < length_1d; n++) {
+    EXPECT_TRUE(checker(addr_1, n));
+    addr_1 += GetSizeByDataType(dst_dtype);
+  }
+
+  CHECK_GRAPH(PreRunAfterBuild) {
+    auto node = graph->FindNode(var_name);
+    EXPECT_NE(node, nullptr);
+    EXPECT_EQ(node->GetOpDesc()->GetOutputDesc(0).GetDataType(), dst_dtype);
+    EXPECT_EQ(graph->FindNode(CAST), nullptr);
+  };
+}
+
+TEST_F(VariableAccSt, test_cast_fusion_with_data_copy_ok) {
+  BuildAndCheckCastFusionGraph(DT_FLOAT16, DT_HIFLOAT8,
+    [](void *addr, size_t idx) {
+      *reinterpret_cast<fp16_t *>(addr) = static_cast<fp16_t>(HiF8::FromRawBits(idx));
+    },
+    [](const void *addr, size_t idx) {
+      return *static_cast<const hif8_t *>(addr) == HiF8::FromRawBits(idx);
+    }
+  );
+  BuildAndCheckCastFusionGraph(DT_FLOAT, DT_HIFLOAT8,
+    [](void *addr, size_t idx) {
+      *reinterpret_cast<float *>(addr) = static_cast<float>(HiF8::FromRawBits(idx));
+    },
+    [](const void *addr, size_t idx) {
+      return *static_cast<const hif8_t *>(addr) == HiF8::FromRawBits(idx);
+    }
+  );
 }

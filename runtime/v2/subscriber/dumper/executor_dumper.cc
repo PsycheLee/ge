@@ -700,8 +700,7 @@ void ExecutorDumper::GetLastKernelDumpUnits(const Node &node, std::vector<NodeDu
   }
 }
 
-void NodeDumpUnit::UpdateInputShapes() {
-  const auto op_desc = node->GetOpDescBarePtr();
+void NodeDumpUnit::UpdateInputShapes(ge::OpDescPtr &op_desc) {
   for (size_t i = 0UL; i < input_shapes.size(); ++i) {
     auto input_desc = op_desc->MutableInputDesc(i);
     if ((input_desc == nullptr) || (input_shapes[i] == nullptr) ||
@@ -721,8 +720,7 @@ void NodeDumpUnit::UpdateInputShapes() {
   }
 }
 
-void NodeDumpUnit::UpdateOutputShapes() {
-  const auto op_desc = node->GetOpDescBarePtr();
+void NodeDumpUnit::UpdateOutputShapes(ge::OpDescPtr &op_desc) {
   for (size_t i = 0UL; i < output_shapes.size(); ++i) {
     auto output_desc = op_desc->MutableOutputDesc(i);
     if ((output_desc == nullptr) || (output_shapes[i] == nullptr) ||
@@ -826,11 +824,14 @@ ge::Status ExecutorDumper::DoDataDump(NodeDumpUnit &dump_unit, const ge::DumpPro
 
   ge::DumpOp dump_op;
   dump_op.SetDynamicModelInfo(extend_info_->model_name, extend_info_->model_data.om_name, extend_info_->model_id);
-  dump_unit.UpdateInputShapes();
-  dump_unit.UpdateOutputShapes();
+
+  ge::OpDescPtr op_desc_dump = nullptr;
+  GE_MAKE_SHARED(op_desc_dump = std::make_shared<ge::OpDesc>(*op_desc), return ge::FAILED);
+  dump_unit.UpdateInputShapes(op_desc_dump);
+  dump_unit.UpdateOutputShapes(op_desc_dump);
 
   if (!dump_unit.context_list.empty()) {
-    ffts_dump_op_.SaveFftsSubOpInfo(dump_unit.node->GetOpDesc(), dump_unit.context_list);
+    ffts_dump_op_.SaveFftsSubOpInfo(op_desc_dump, dump_unit.context_list);
     GELOGI("Save ffts dump op:%s Successfully", name.c_str());
     return ge::SUCCESS;
   }
@@ -864,7 +865,7 @@ ge::Status ExecutorDumper::DoDataDump(NodeDumpUnit &dump_unit, const ge::DumpPro
   GE_ASSERT_NOTNULL(rt_streams);
   auto stream = *(reinterpret_cast<rtStream_t *>(rt_streams->MutableData()) + 0U);
   GE_ASSERT_SUCCESS(GetKernelStream(exe_node, stream));
-  dump_op.SetDumpInfo(dump_properties, dump_unit.node->GetOpDesc(), input_addrs, output_addrs, stream);
+  dump_op.SetDumpInfo(dump_properties, op_desc_dump, input_addrs, output_addrs, stream);
   dump_op.SetWorkspaceAddrs(dump_unit.workspace_info);
   // single_op does not have step, 0U is default value which is different from graph
   if (!IsSingleOpScene()) {
@@ -1095,13 +1096,16 @@ ge::Status ExecutorDumper::PrepareExceptionDump(const char *kernel_type, NodeDum
     GELOGW("Input addr or output addr size is invalid.");
     return ge::SUCCESS;
   }
-  dump_unit.UpdateInputShapes();
-  dump_unit.UpdateOutputShapes();
+  ge::OpDescPtr op_desc_dump = nullptr;
+  GE_MAKE_SHARED(op_desc_dump = std::make_shared<ge::OpDesc>(*op_desc), return ge::FAILED);
+  dump_unit.UpdateInputShapes(op_desc_dump);
+  dump_unit.UpdateOutputShapes(op_desc_dump);
 
   auto dumper = global_dumper_->MutableExceptionDumper();
   GE_ASSERT_NOTNULL(dumper);
   const auto processor_type = dump_unit.context_list.empty() ? ProcessorType::kNormal : ProcessorType::kFftsPlus;
-  GE_ASSERT_SUCCESS(processors[static_cast<uint32_t>(processor_type)](op_desc, dumper, dump_unit, extra_dump_unit));
+  GE_ASSERT_SUCCESS(processors[static_cast<uint32_t>(processor_type)](op_desc_dump, dumper, dump_unit,
+                    extra_dump_unit));
   extra_dump_unit.DebugLogString();
   node_names_to_extra_ops_.erase(name);
   node_names_to_exception_dump_unit_wrappers_.erase(name);

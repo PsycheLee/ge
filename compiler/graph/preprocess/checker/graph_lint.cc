@@ -64,7 +64,6 @@ graphStatus RefreshParentNodeIfNeed(const NodePtr &node, std::vector<GraphLint::
     }
     const auto peer_in_node = in_anchor->GetPeerOutAnchor()->GetOwnerNodeBarePtr();
     GE_ASSERT_NOTNULL(peer_in_node);
-    // todo think about refdata
     if (!IsNodeTypeEqual(peer_in_node->GetTypePtr(), DATA)) {
       continue;
     }
@@ -113,11 +112,11 @@ graphStatus InitializeConnectionMatrix(
   GE_ASSERT_NOTNULL(connect_matrix_ptr);
   GE_ASSERT_GRAPH_SUCCESS(connect_matrix_ptr->Generate(root_graph));
   matrixes[root_graph.get()] = std::move(connect_matrix_ptr);
-  for (size_t i = 0U; i < all_subgraphs.size(); ++i) {
-    auto sub_connect_matrix_ptr = ComGraphMakeUnique<ConnectionMatrix>(all_subgraphs[i]);
+  for (const auto &subgraph : all_subgraphs) {
+    auto sub_connect_matrix_ptr = ComGraphMakeUnique<ConnectionMatrix>(subgraph);
     GE_ASSERT_NOTNULL(sub_connect_matrix_ptr);
-    GE_ASSERT_GRAPH_SUCCESS(sub_connect_matrix_ptr->Generate(all_subgraphs[i]));
-    matrixes[all_subgraphs[i].get()] = std::move(sub_connect_matrix_ptr);
+    GE_ASSERT_GRAPH_SUCCESS(sub_connect_matrix_ptr->Generate(subgraph));
+    matrixes[subgraph.get()] = std::move(sub_connect_matrix_ptr);
   }
   return GRAPH_SUCCESS;
 }
@@ -154,7 +153,6 @@ graphStatus GraphLint::Initialize(const ComputeGraphPtr &root_graph) {
   }
   GE_TIMESTAMP_START(GraphLintInitTopoSorting);
   GE_ASSERT_GRAPH_SUCCESS(root_graph->TopologicalSorting());
-  root_graph_ = root_graph;
   GE_TIMESTAMP_END(GraphLintInitTopoSorting, "GraphLintInitTopoSorting");
 
   // mark all rw type
@@ -166,24 +164,24 @@ graphStatus GraphLint::Initialize(const ComputeGraphPtr &root_graph) {
 
   // init matrix
   GE_TIMESTAMP_START(GraphLintGenMatrix);
-  const auto &all_subgraphs = root_graph_->GetAllSubgraphs();
-  const auto subgraph_size = all_subgraphs.size();
-  graph_2_connection_matrixes_.reserve(subgraph_size + 1u);
-  GE_ASSERT_GRAPH_SUCCESS(InitializeConnectionMatrix(root_graph_, all_subgraphs, graph_2_connection_matrixes_));
+  const auto &all_subgraphs = root_graph->GetAllSubgraphs();
+  graph_2_connection_matrixes_.reserve(all_subgraphs.size() + 1u);
+  GE_ASSERT_GRAPH_SUCCESS(InitializeConnectionMatrix(root_graph, all_subgraphs, graph_2_connection_matrixes_));
   GE_TIMESTAMP_END(GraphLintGenMatrix, "GraphLintGenMatrix");
 
   GE_TIMESTAMP_END(GraphLintInit, "GraphLintInit");
   return GRAPH_SUCCESS;
 }
 
-graphStatus GraphLint::Verify() const {
-  GE_ASSERT_NOTNULL(root_graph_);
+graphStatus GraphLint::Verify(const ComputeGraphPtr &root_graph) {
+  GE_ASSERT_NOTNULL(root_graph);
+  GE_ASSERT_GRAPH_SUCCESS(Initialize(root_graph));
+
   GE_TIMESTAMP_START(GraphLintVerify);
   GE_MAKE_GUARD(verify_time_cost, ([&] { GE_TIMESTAMP_END(GraphLintVerify, "GraphLintVerify"); }));
-
-  GE_WARN_ASSERT_GRAPH_SUCCESS(VerifyRwConflictPerGraph(root_graph_), "There is read&write conflict among graph[%s].",
-                               root_graph_->GetName().c_str());
-  for (const auto &subgraph : root_graph_->GetAllSubgraphs()) {
+  GE_WARN_ASSERT_GRAPH_SUCCESS(VerifyRwConflictPerGraph(root_graph), "There is read&write conflict among graph[%s].",
+                               root_graph->GetName().c_str());
+  for (const auto &subgraph : root_graph->GetAllSubgraphs()) {
     GE_WARN_ASSERT_GRAPH_SUCCESS(VerifyRwConflictPerGraph(subgraph), "There is read&write conflict among graph[%s].",
                                  subgraph->GetName().c_str());
   }
@@ -219,7 +217,7 @@ graphStatus GraphLint::VerifyRwConflictPerOutAnchor(const OutDataAnchorPtr &out_
       if (write_node == other_write_node) {
         continue;
       }
-      bool is_connect =
+      const bool is_connect =
           current_graph_matrix->IsConnected(write_node->shared_from_this(), other_write_node->shared_from_this()) ||
           current_graph_matrix->IsConnected(other_write_node->shared_from_this(), write_node->shared_from_this());
       if (!is_connect) {
@@ -233,7 +231,7 @@ graphStatus GraphLint::VerifyRwConflictPerOutAnchor(const OutDataAnchorPtr &out_
       }
     }
     for (auto &other_read_node : readonly_nodes) {
-      bool is_connect =
+      const bool is_connect =
           current_graph_matrix->IsConnected(write_node->shared_from_this(), other_read_node->shared_from_this()) ||
           current_graph_matrix->IsConnected(other_read_node->shared_from_this(), write_node->shared_from_this());
       if (!is_connect) {

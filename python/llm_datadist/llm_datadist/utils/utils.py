@@ -31,9 +31,9 @@ def check_dict(arg_name, arg_value: dict, k_class, v_class, v_inner_class=None):
             check_inner("dict value", v, v_inner_class)
 
 
-def check_isinstance(arg_name, arg_value, classes, inner_class=None, extra_fmt=""):
-    if arg_value is None:
-        return
+def check_isinstance(arg_name, arg_value, classes, inner_class=None, extra_fmt="", allow_none: bool = True):
+    if allow_none and arg_value is None:
+        return arg_value
     if not isinstance(classes, list):
         classes = [classes]
     check = False

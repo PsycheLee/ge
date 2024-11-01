@@ -81,6 +81,7 @@ set(SRC_BASE_LIST
     "common/const_place_holder_utils.cc"
     "common/datatype_transfer.cc"
     "common/fp16_t.cc"
+    "common/hif8_t.cc"
     "common/plugin/datatype_util.cc"
     "common/plugin/op_tiling_manager.cc"
     "common/ge_inner_error_codes.cc"

@@ -15,6 +15,7 @@
 
 #include "formats/utils/formats_trans_utils.h"
 #include "common/fp16_t.h"
+#include "common/hif8_t.h"
 #include "common/plugin/ge_util.h"
 #include "framework/common/debug/ge_log.h"
 #include "framework/common/debug/log.h"
@@ -41,6 +42,10 @@ enum class DataTypeTransMode : uint16_t {
   kTransferWithDatatypeInt32ToInt64,
   kTransferWithDatatypeInt32ToDouble,
   kTransferWithDatatypeDoubleToInt32,
+  kTransferWithDatatypeFloatToHiF8,
+  kTransferWithDatatypeFloat16ToHiF8,
+  kTransferWithDatatypeHiF8ToFloat,
+  kTransferWithDatatypeHiF8ToFloat16,
 };
 
 std::map<std::pair<DataType, DataType>, DataTypeTransMode> trans_mode_map {
@@ -60,14 +65,18 @@ std::map<std::pair<DataType, DataType>, DataTypeTransMode> trans_mode_map {
   {std::pair<DataType, DataType>(DT_INT32, DT_INT64), DataTypeTransMode::kTransferWithDatatypeInt32ToInt64},
   {std::pair<DataType, DataType>(DT_INT32, DT_DOUBLE), DataTypeTransMode::kTransferWithDatatypeInt32ToDouble},
   {std::pair<DataType, DataType>(DT_DOUBLE, DT_INT32), DataTypeTransMode::kTransferWithDatatypeDoubleToInt32},
+  {std::pair<DataType, DataType>(DT_FLOAT, DT_HIFLOAT8), DataTypeTransMode::kTransferWithDatatypeFloatToHiF8},
+  {std::pair<DataType, DataType>(DT_FLOAT16, DT_HIFLOAT8), DataTypeTransMode::kTransferWithDatatypeFloat16ToHiF8},
+  {std::pair<DataType, DataType>(DT_HIFLOAT8, DT_FLOAT), DataTypeTransMode::kTransferWithDatatypeHiF8ToFloat},
+  {std::pair<DataType, DataType>(DT_HIFLOAT8, DT_FLOAT16), DataTypeTransMode::kTransferWithDatatypeHiF8ToFloat16},
 };
 
 template <typename SrcT, typename DstT>
-Status TransDataSrc2Dst(const CastArgs &args, uint8_t * const dst, const size_t data_size) {
-  SrcT src_data;
+Status TransDataSrc2Dst(const CastArgs &args, uint8_t * const dst_raw, const size_t data_size) {
+  auto *src = reinterpret_cast<const SrcT *>(args.data);
+  auto *dst = reinterpret_cast<DstT *>(dst_raw);
   for (size_t idx = 0U; idx != data_size; idx++) {
-    src_data = reinterpret_cast<const SrcT *>(args.data)[idx];
-    reinterpret_cast<DstT *>(dst)[idx] = static_cast<DstT>(src_data);
+    dst[idx] = static_cast<DstT>(src[idx]);
   }
   return SUCCESS;
 }
@@ -102,6 +111,10 @@ Status CastKernel(const CastArgs &args, uint8_t *const dst, const size_t data_si
       {DataTypeTransMode::kTransferWithDatatypeInt32ToInt64, &TransDataSrc2Dst<int32_t, int64_t>},
       {DataTypeTransMode::kTransferWithDatatypeInt32ToDouble, &TransDataSrc2Dst<int32_t, double>},
       {DataTypeTransMode::kTransferWithDatatypeDoubleToInt32, &TransDataSrc2Dst<double, int32_t>},
+      {DataTypeTransMode::kTransferWithDatatypeFloatToHiF8, &TransDataSrc2Dst<float, hif8_t>},
+      {DataTypeTransMode::kTransferWithDatatypeFloat16ToHiF8, &TransDataSrc2Dst<fp16_t, hif8_t>},
+      {DataTypeTransMode::kTransferWithDatatypeHiF8ToFloat, &TransDataSrc2Dst<hif8_t, float>},
+      {DataTypeTransMode::kTransferWithDatatypeHiF8ToFloat16, &TransDataSrc2Dst<hif8_t, fp16_t>},
   };
   const auto it = transfer_handle.find(trans_mode);
   if (it == transfer_handle.end()) {

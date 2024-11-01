@@ -9,18 +9,22 @@
 # INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
 # See LICENSE in the root of the software repository for the full text of the License.
 # ======================================================================================================================
-
-from typing import Dict, List, Union, Tuple
+from dataclasses import dataclass
+from threading import Thread
+from typing import Any, Dict, List, Optional, Union, Tuple
 from llm_datadist.utils import log
+from llm_datadist.utils.utils import check_isinstance
 from llm_datadist.configs import LLMReq
 from llm_datadist.status import LLMException, LLMStatusCode, raise_if_false
 from llm_datadist.data_type import DataType, python_dtype_2_dwrapper_dtype
-from llm_datadist.v2.llm_types import CacheDesc, KvCache, CacheKey, CacheKeyByIdAndIndex, BlocksCacheKey, Placement
+from llm_datadist.v2.llm_types import CacheDesc, KvCache, CacheKey, CacheKeyByIdAndIndex, BlocksCacheKey, Placement, \
+    CacheTask, TransferConfig, LayerSynchronizer, Cache
 from llm_datadist import llm_wrapper
 
 # UINT64_MAX
 _INVALID_ID = 2 ** 64 - 1
 _MAX_DISPLAYED_REQ_ID_COUNT = 8
+_NUM_TENSORS_PER_LAYER = 2
 
 
 def clone_cache_desc(cache_desc: CacheDesc) -> CacheDesc:
@@ -134,3 +138,140 @@ def pack_cache_key_by_id(cache_key: CacheKeyByIdAndIndex) -> Tuple[int, int, int
 
 def pack_block_cache_key(cache_key: BlocksCacheKey) -> Tuple[int, int, int, int, int, int, bool]:
     return cache_key.prompt_cluster_id, -1, 0, _INVALID_ID, _INVALID_ID, cache_key.model_id, True
+
+
+@dataclass
+class TransferCacheParameters:
+    src_cache: Union[Cache, KvCache]
+    transfer_configs: Union[List[TransferConfig], Tuple[TransferConfig]]
+    src_block_indices: Optional[List[int]] = None
+    dst_block_indices: Optional[List[int]] = None
+    dst_block_memory_size: Optional[int] = None
+
+
+class TransferCacheJob:
+    def __init__(self, params: TransferCacheParameters,
+                 layer_synchronizer: LayerSynchronizer,
+                 c_wrapper):
+        self._transfer_configs = params.transfer_configs
+        self._src_block_indices = params.src_block_indices
+        self._dst_block_indices = params.dst_block_indices
+        self._dst_block_memory_size = params.dst_block_memory_size
+        self._cache_id = params.src_cache.cache_id
+        self._cache_desc = params.src_cache.cache_desc
+        self._num_layers = 0
+        self._rets: Dict[int, LLMStatusCode] = {}
+        self._timeout_in_millis: Optional[int] = None
+        self._is_data_cache_engine = isinstance(params.src_cache, Cache)
+        self._layer_synchronizer = layer_synchronizer
+        self._llm_datadist = c_wrapper
+
+    def init(self):
+        raise_if_false(self._cache_desc.num_tensors % 2 == 0, "cache_desc.num_tensors ({0}) is not even",
+                       self._cache_desc.num_tensors)
+        self._num_layers = self._cache_desc.num_tensors // 2
+        for transfer_config in self._transfer_configs:
+            self.check_transfer_config(transfer_config)
+
+    def transfer_layers(self):
+        for src_layer_index in range(self._num_layers):
+            to_transfer = [config for config in self._transfer_configs if src_layer_index in config.src_layer_range]
+            if not to_transfer:
+                log.info('src_layer %d sends to no destination', src_layer_index)
+                continue
+            if not self._layer_synchronizer.synchronize_layer(src_layer_index, self._timeout_in_millis):
+                log.error(f'Failed to synchronize layer {src_layer_index}')
+                for config in to_transfer:
+                    # 错误码待添加
+                    self._rets[config.dst_cluster_id] = LLMStatusCode.LLM_PARAM_INVALID
+                return
+            for config in to_transfer:
+                ret = self.transfer_layer(src_layer_index, config)
+                if ret != LLMStatusCode.LLM_SUCCESS:
+                    log.error(f'Failed to transfer layer {src_layer_index} to dst_cluster_id={config.dst_cluster_id}')
+                    self._rets[config.dst_cluster_id] = ret
+                    return
+                log.info(f'transfer layer {src_layer_index} to dst_cluster_id={config.dst_cluster_id} success')
+                if src_layer_index == config.src_layer_range.stop - 1:
+                    self._rets[config.dst_cluster_id] = LLMStatusCode.LLM_SUCCESS
+                    log.info(f'transfer all layers to dst_cluster_id={config.dst_cluster_id} finished')
+        log.info('transfer all layers finished')
+
+    def transfer_layer(self, src_layer_index: int, transfer_config: TransferConfig) -> LLMStatusCode:
+        dst_layer_index = src_layer_index - transfer_config.src_layer_range.start
+        dst_addrs = transfer_config.dst_addrs[dst_layer_index * _NUM_TENSORS_PER_LAYER:
+                                              dst_layer_index * _NUM_TENSORS_PER_LAYER + _NUM_TENSORS_PER_LAYER]
+        log.info("invoke TransferLayer %s, %s", self._llm_datadist, dst_addrs)
+        return LLMStatusCode.LLM_SUCCESS
+
+    def check_transfer_config(self, transfer_config: TransferConfig):
+        raise_if_false(0 <= transfer_config.src_batch_index < self._cache_desc.batch_size,
+                       f'Invalid TransferConfig, src_batch_index {0} out of range: [0, {1})',
+                       transfer_config.src_batch_index, self._cache_desc.batch_size)
+        raise_if_false(
+            0 <= transfer_config.src_layer_range.start < transfer_config.src_layer_range.stop <= self._num_layers,
+            "src_layer_range: {0} out of range, src_layer_num = {1}",
+            transfer_config.src_layer_range, self._num_layers)
+        num_tensors_to_transfer = ((transfer_config.src_layer_range.stop - transfer_config.src_layer_range.start)
+                                   * _NUM_TENSORS_PER_LAYER)
+        raise_if_false(len(transfer_config.dst_addrs) == num_tensors_to_transfer,
+                       "expect {0} dst_addrs , but len(dst_addrs) = {0}, range = {1}",
+                       num_tensors_to_transfer, len(transfer_config.dst_addrs), transfer_config.src_layer_range)
+
+    def get_results(self) -> List[LLMStatusCode]:
+        rets = []
+        for config in self._transfer_configs:
+            ret = self._rets.get(config.dst_cluster_id)
+            rets.append(ret)
+        return rets
+
+
+class TransferAsyncThread(Thread):
+    def __init__(self, transfer_job: TransferCacheJob):
+        super().__init__()
+        self._transfer_job = transfer_job
+        self._rets = []
+
+    def run(self):
+        self._transfer_job.transfer_layers()
+
+    def get_results(self) -> List[LLMStatusCode]:
+        self.join()
+        return self._transfer_job.get_results()
+
+    def get(self) -> LLMStatusCode:
+        self.join()
+        rets = self._transfer_job.get_results()
+        for ret in rets:
+            if ret != LLMStatusCode.LLM_SUCCESS and ret is not None:
+                return ret
+        return LLMStatusCode.LLM_SUCCESS
+
+
+def transfer_cache_async(params: TransferCacheParameters,
+                         layer_synchronizer: LayerSynchronizer,
+                         c_wrapper) -> CacheTask:
+    if params.src_block_indices:  # src is blocks
+        raise_if_false(params.dst_block_indices, "transfer from blocks to cache is not supported")
+        raise_if_false(len(params.src_block_indices) == len(params.dst_block_indices),
+                       "num_block_indices mismatches, src_num = {0}, dst_num = {1}",
+                       len(params.src_block_indices), len(params.dst_block_indices))
+    else:  # src is cache
+        if params.dst_block_indices:
+            raise_if_false(params.dst_block_memory_size is not None,
+                           "dst_block_memory_size must be set when transfer from cache to blocks")
+    check_isinstance("layer_synchronizer", layer_synchronizer, LayerSynchronizer, allow_none=False)
+    check_isinstance("transfer_configs", params.transfer_configs, [list, tuple], TransferConfig, allow_none=False)
+    check_isinstance("src_block_indices", params.src_block_indices, [list, tuple], int)
+    check_isinstance("dst_block_indices", params.dst_block_indices, [list, tuple], int)
+    check_isinstance("dst_block_memory_size", params.dst_block_memory_size, int)
+    raise_if_false(params.dst_block_indices or params.dst_block_memory_size in (None, 0),
+                   "dst_block_memory_size ({0}) is neither None nor 0 while dst is not blocks",
+                   params.dst_block_memory_size)
+    transfer_job = TransferCacheJob(params, layer_synchronizer, c_wrapper)
+    transfer_job.init()
+    transfer_thread = TransferAsyncThread(transfer_job)
+    transfer_thread.start()
+    log.info('[transfer_cache_async] async task start')
+    cache_task = CacheTask(transfer_thread)
+    return cache_task

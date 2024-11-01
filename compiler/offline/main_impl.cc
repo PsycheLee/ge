@@ -46,7 +46,9 @@ using json = nlohmann::json;
 static bool is_dynamic_input = false;
 const std::set<std::string> kUnsupportedVersion = {
     "Ascend910B1",    "Ascend910B2",    "Ascend910B3",    "Ascend910B4",    "Ascend910B4-1",  "Ascend910B2C",
-    "Ascend910_9391", "Ascend910_9381", "Ascend910_9372", "Ascend910_9361", "Ascend910_9392", "Ascend910_9382"};
+    "Ascend910_9391", "Ascend910_9381", "Ascend910_9372", "Ascend910_9361", "Ascend910_9392", "Ascend910_9382",
+    "Ascend910D1", "Ascend910D2", "Ascend910D3", "Ascend910D4",
+};
 const char *const kModeSupport = "only support 0(model to framework model), "
                                  "1(framework model to json), 3(only pre-check), "
                                  "5(pbtxt to json), 6(display model info),"
@@ -188,7 +190,8 @@ DEFINE_string(precision_mode, "",
 
 DEFINE_string(precision_mode_v2, "",
               "Optional; precision mode v2."
-              "Support fp16, origin, cube_fp16in_fp32out, mixed_float16, mixed_bfloat16.");
+              "Support fp16, origin, cube_fp16in_fp32out, mixed_float16, mixed_bfloat16, "
+              "cube_hif8, mixed_hif8.");
 
 DEFINE_string(modify_mixlist, "", "Optional; operator mixed precision configuration file path.");
 
@@ -521,7 +524,7 @@ class GFlagUtils {
         "allow_mix_precision, allow_fp32_to_fp16, must_keep_origin_dtype, allow_mix_precision_fp16, "
         "allow_mix_precision_bf16, allow_fp32_to_bf16.\n"
         "  --precision_mode_v2     precision mode v2, support fp16(default), origin, cube_fp16in_fp32out, mixed_float16, "
-        "mixed_bfloat16.\n"
+        "mixed_bfloat16, cube_hif8, mixed_hif8.\n"
         "  --modify_mixlist        Set the path of operator mixed precision configuration file.\n"
         "  --keep_dtype            Retains the precision of certain operators in inference "
         "scenarios by using a configuration file.\n"

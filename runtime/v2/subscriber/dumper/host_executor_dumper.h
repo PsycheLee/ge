@@ -43,7 +43,7 @@ class HostExecutorDumper : public ExecutorDumper {
 
 private:
   ge::Status OnUpdateDumpUnitForHostDump(const Node &node);
-  void SetOpDescInfo(NodeDumpUnit &dump_unit, ge::OpDescInfo &op_desc_info,
+  void SetOpDescInfo(NodeDumpUnit &dump_unit, ge::OpDescPtr &op_desc, ge::OpDescInfo &op_desc_info,
                      const std::vector<uintptr_t> &input_addrs, const std::vector<uintptr_t> &output_addrs) const;
   ge::Status GetDumpAddrFromChainAddrOnHost(const NodeDumpUnit &dump_unit, bool is_input,
                                             std::vector<uintptr_t> &dump_addrs) const;

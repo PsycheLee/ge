@@ -10,17 +10,18 @@
 # See LICENSE in the root of the software repository for the full text of the License.
 # ======================================================================================================================
 
+__all__ = ['CacheDesc', 'CacheKey', 'CacheKeyByIdAndIndex', 'KvCache', 'BlocksCacheKey', 'ModelRunner', 'CapacityState',
+           'Placement', 'CacheTask', 'TransferConfig', 'LayerSynchronizer', 'Cache']
+
 from abc import abstractmethod, ABC
 from enum import Enum
-from typing import Any, List, Tuple, Union
+from typing import Any, List, Optional, Tuple, Union
 
 from llm_datadist import llm_wrapper, LLMException
 from llm_datadist.data_type import DataType
-from llm_datadist.status import raise_if_false
+from llm_datadist.status import raise_if_false, LLMStatusCode
 from llm_datadist.utils import log
 from llm_datadist.utils.utils import check_isinstance
-
-__all__ = ['CacheDesc', 'CacheKey', 'CacheKeyByIdAndIndex', 'KvCache', 'BlocksCacheKey', 'ModelRunner', 'CapacityState']
 
 _INVALID_ID = 2 ** 64 - 1
 
@@ -197,6 +198,9 @@ class Cache(object):
     def __str__(self):
         return (f'Cache(cache_id = {self._cache_id}, device_tensor_addrs = {len(self._tensor_addrs)}, '
                 f'is_blocks_cache = {self._is_blocks_cache})')
+
+    def __repr__(self):
+        return self.__str__()
 
 
 class BlocksCacheKey(object):
@@ -408,6 +412,9 @@ class KvCache(object):
     def __str__(self):
         return f'KvCache(cache_id = {self._cache_id}, num_devices = {len(self._per_device_tensor_addrs)})'
 
+    def __repr__(self):
+        return self.__str__()
+
     @classmethod
     def create_cpu_cache(cls, cache_desc: CacheDesc, addrs: List[int]):
         check_isinstance('cache_desc', cache_desc, CacheDesc)
@@ -476,3 +483,112 @@ class CapacityState:
         return (f"CapacityState(is_available={self.is_available},"
                 f" free_tokens_num={self.free_tokens_num},"
                 f" total_tokens_num={self.total_tokens_num})")
+
+
+class LayerSynchronizer(ABC):
+    @abstractmethod
+    def synchronize_layer(self, layer_index: int, timeout_in_millis: Optional[int]) -> bool:
+        """
+        阻塞等待指定层计算完成
+
+        Args:
+            layer_index(int): 要同步的layer的index
+            timeout_in_millis(Optional[int]): 超时时间, 不配置则不超时
+
+        Returns:
+            True: 同步成功, False: 同步失败
+        """
+
+
+class TransferConfig:
+    def __init__(self,
+                 dst_cluster_id: int,
+                 dst_addrs: List[int],
+                 src_layer_range: Optional[range] = None,
+                 src_batch_index: int = 0):
+        self._check_dst_cluster_id(dst_cluster_id)
+        self._check_dst_addrs(dst_addrs)
+        self._check_src_layer_range(src_layer_range)
+        self._check_src_batch_index(src_batch_index)
+        self._dst_cluster_id = dst_cluster_id
+        self._dst_addrs = dst_addrs
+        self._src_layer_range = src_layer_range
+        self._src_batch_index = src_batch_index
+
+    def __repr__(self) -> str:
+        return (f"TransferConfig(src_cluster_id={self._dst_cluster_id},"
+                f" dst_addrs={self._dst_addrs},"
+                f" src_layer_range={self._src_layer_range},"
+                f" src_batch_index={self._src_batch_index})")
+
+    def __str__(self):
+        return self.__repr__()
+
+    @property
+    def dst_cluster_id(self) -> int:
+        return self._dst_cluster_id
+
+    @property
+    def dst_addrs(self) -> List[int]:
+        return self._dst_addrs
+
+    @property
+    def src_layer_range(self) -> Optional[range]:
+        return self._src_layer_range
+
+    @property
+    def src_batch_index(self) -> int:
+        return self._src_batch_index
+
+    @dst_cluster_id.setter
+    def dst_cluster_id(self, cluster_id: int) -> None:
+        self._check_dst_cluster_id(cluster_id)
+        self._dst_cluster_id = cluster_id
+
+    @dst_addrs.setter
+    def dst_addrs(self, dst_addrs: List[int]) -> None:
+        self._check_dst_addrs(dst_addrs)
+        self._dst_addrs = dst_addrs
+
+    @src_layer_range.setter
+    def src_layer_range(self, layer_range: Optional[range]) -> None:
+        self._check_src_layer_range(layer_range)
+        self._src_layer_range = layer_range
+
+    @src_batch_index.setter
+    def src_batch_index(self, batch_index: int) -> None:
+        self._check_src_batch_index(batch_index)
+        self._src_batch_index = batch_index
+
+    @staticmethod
+    def _check_dst_cluster_id(dst_cluster_id: int):
+        check_isinstance("dst_cluster_id", dst_cluster_id, int, allow_none=False)
+
+    @staticmethod
+    def _check_dst_addrs(dst_addrs: List[int]):
+        check_isinstance("dst_addrs", dst_addrs, list, int, allow_none=False)
+
+    @staticmethod
+    def _check_src_layer_range(src_layer_range: Optional[range]):
+        if src_layer_range is not None:
+            check_isinstance("src_layer_range", src_layer_range, range)
+            raise_if_false(src_layer_range.step == 1,
+                           f'check src_layer_range.step == 1 failed')
+            raise_if_false(0 <= src_layer_range.start < src_layer_range.stop,
+                           'check 0 <= range.start < range.stop failed, src_layer_range = {0}', src_layer_range)
+
+    @staticmethod
+    def _check_src_batch_index(src_batch_index: int):
+        check_isinstance("src_batch_index", src_batch_index, int, allow_none=False)
+        # check u32
+
+
+class CacheTask:
+    def __init__(self, transfer_async_task):
+        self._transfer_async_task = transfer_async_task
+
+    def synchronize(self) -> LLMStatusCode:
+        return self._transfer_async_task.get()
+
+    def get_results(self) -> List[LLMStatusCode]:
+        return self._transfer_async_task.get_results()

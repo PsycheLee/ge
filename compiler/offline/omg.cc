@@ -59,7 +59,9 @@ const std::set<std::string> kOmBlackFields = {"output",      "data_offset", "dat
                                               "memory_size", "weight_size", "size", "bt",        "quantize_factor"};
 
 static std::map<std::string, ge::DataType> output_type_str_to_datatype = {
-    {"FP32", ge::DT_FLOAT}, {"FP16", ge::DT_FLOAT16}, {"UINT8", ge::DT_UINT8}, {"INT8", ge::DT_INT8}};
+    {"FP32", ge::DT_FLOAT}, {"FP16", ge::DT_FLOAT16}, {"UINT8", ge::DT_UINT8}, {"INT8", ge::DT_INT8},
+    {"HIF8", ge::DT_HIFLOAT8}, {"FP8E5M2", ge::DT_FLOAT8_E5M2}, {"FP8E4M3FN", ge::DT_FLOAT8_E4M3FN},
+};
 
 static bool CheckInputTrueOrFalse(const std::string &s, const std::string &atc_param) {
   if ((s == "true") || (s == "false")) {

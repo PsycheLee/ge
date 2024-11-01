@@ -50,12 +50,14 @@ private:
   bool CheckTensorAlign(const ge::NodePtr &node, const size_t input_index) const;
   bool HasSameSourceAnchor(const ge::InDataAnchorPtr &in_anchor,
     std::set<ge::OutDataAnchorPtr> &src_anchors) const;
-  bool IsPreNodeTypeValid(const ge::NodePtr &node);
+  bool IsPreNodeTypeValid(const ge::InDataAnchorPtr &in_anchor);
+  bool IsPreNodeWithSubgraph(const ge::InDataAnchorPtr &in_anchor) const;
   bool IsPreOutAnchorCanReuseForConcatOptimize(const ge::OutDataAnchorPtr out_anchor) const;
   bool IsPreOutAnchorValidMultiRef(const ge::OutDataAnchorPtr out_anchor) const;
   bool IsPreNodeAttrValid(const ge::OpDescPtr &pre_op_desc);
-  void GetFirstOutAnchorNotInDeleteList(const ge::InDataAnchorPtr &input_anchor,
+  void GetFirstOutAnchorNotInRefNode(const ge::InDataAnchorPtr &input_anchor,
     ge::OutDataAnchorPtr &src_anchor, int32_t current_deep) const;
+  void GetFirstNotRefNode(const ge::InDataAnchorPtr &input_anchor, ge::NodePtr &node) const;
   bool IsSameInputMemType(const ge::OpDescPtr &pre_op_desc, const size_t outupt_idx,
     std::set<int64_t> &mem_types) const;
   bool IsScalarInput(const ge::NodePtr &node, const size_t input_index) const;

@@ -376,6 +376,7 @@ using fp16_t = class TagFp16 final {
   /// @return  Return uint32_t value of fp16_t
   uint32_t ToUInt32() const;
 };
+static_assert(sizeof(fp16_t) == sizeof(uint16_t), "sizeof fp16_t must be 2");
 
 /// @ingroup fp16_t public method
 /// @param [in]     val signature is negative

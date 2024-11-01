@@ -2923,6 +2923,8 @@ Status GraphManager::OptimizeStage2(ge::ComputeGraphPtr &compute_graph) {
     GE_CHK_STATUS_RET(parallel_group_pass.Run(compute_graph), "[Handle][ParallelGroup] failed.");
     GE_TIMESTAMP_EVENT_END(ParallelGroup, "ParallelGroupPass::Run.");
   }
+
+  // 图稳定了再做ConcatNotaskPass,该pass放在Stage2的最后边
   PassManager concat_no_task_manager;
   GE_CHK_STATUS_RET(concat_no_task_manager.AddPass("OptimizeStage2::ConcatNotaskPass",
                                                            new (std::nothrow) ConcatNotaskPass));

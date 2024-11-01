@@ -311,7 +311,7 @@ TEST_F(UtestOnnxParser, OnnxModelParser_ConvertToGeDataType_test)
   Status ret = model_parser.ConvertToGeDataType(type);
   EXPECT_EQ(ret, SUCCESS);
 
-  type = 20;
+  type = OnnxDataType::UNDEFINED;
   ret = model_parser.ConvertToGeDataType(type);
   EXPECT_EQ(ret, ge::DataType::DT_UNDEFINED);
 }
