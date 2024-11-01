@@ -99,27 +99,6 @@ void ReleaseOutputs(const TopologicalExecutionData *ed) {
     reinterpret_cast<Chain *>(ed->base_ed.output_values[i])->Set(nullptr, nullptr);
   }
 }
-ge::graphStatus SetExecuteFunc(ExecutorType executor_type, ExeGraphExecutor &executor) {
-  switch (executor_type) {
-    case ExecutorType::kSequentialPriority:
-      executor.SetExecuteFunc(SequentialExecute, SequentialExecuteWithCallback);
-      return ge::GRAPH_SUCCESS;
-    case ExecutorType::kTopological:
-      executor.SetExecuteFunc(TopologicalExecute, TopologicalExecuteWithCallback);
-      return ge::GRAPH_SUCCESS;
-    case ExecutorType::kTopologicalPriority:
-      executor.SetExecuteFunc(PriorityTopologicalExecute, PriorityTopologicalExecuteWithCallback);
-      return ge::GRAPH_SUCCESS;
-    case ExecutorType::kHostCache:
-      executor.SetExecuteFunc(ExecuteWithCache, ExecuteWithCacheWithCallback);
-      return ge::GRAPH_SUCCESS;
-    case ExecutorType::kTopologicalMultiThread:
-      executor.SetExecuteFunc(MultiThreadTopologicalExecute, MultiThreadTopologicalExecuteWithCallback);
-      return ge::GRAPH_SUCCESS;
-    default:
-      return ge::GRAPH_FAILED;
-  }
-}
 }  // namespace
 ge::graphStatus GraphExecutorBuilder::Build(ExeGraphExecutor &executor) {
   // select a executor
@@ -140,7 +119,8 @@ ge::graphStatus GraphExecutorBuilder::Build(ExecutorType executor_type, ExeGraph
   GE_ASSERT_NOTNULL(execution_data);
   executor.SetExecutionData(execution_data, std::move(resource_guard));
 
-  GE_ASSERT_SUCCESS(SetExecuteFunc(executor_type, executor));
+  auto funcs = execution_data_builder->GetExecuteFunc();
+  executor.SetExecuteFunc(funcs.first, funcs.second);
 
   // todo 应该不需要了，在OutputData直连NetOutput后，OutputData的输出本身就没有初始化过，所以也不需要释放
   ReleaseOutputs(reinterpret_cast<const TopologicalExecutionData *>(execution_data));

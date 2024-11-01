@@ -10,12 +10,17 @@
 #ifndef AIR_CXX_RUNTIME_V2_CORE_BUILDER_EXECUTION_DATA_BUILDER_PRIORITY_TOPOLOGICAL_EXECUTION_DATA_BUILDER_H_
 #define AIR_CXX_RUNTIME_V2_CORE_BUILDER_EXECUTION_DATA_BUILDER_PRIORITY_TOPOLOGICAL_EXECUTION_DATA_BUILDER_H_
 #include "core/executor/topological/execution_data/topological_execution_data_builder.h"
+#include "core/executor/priority_topological/executor/priority_topological_executor.h"
 namespace gert {
 class PriorityTopologicalExecutionDataBuilder : public TopologicalExecutionDataBuilder {
  public:
   explicit PriorityTopologicalExecutionDataBuilder(GraphExecutorBuilder &executor_builder)
       : TopologicalExecutionDataBuilder(executor_builder) {
     PriorityExecution(true);
+  }
+
+  std::pair<ExeGraphExecutor::ExecuteFunc, ExeGraphExecutor::ExecuteWithCallbackFunc> GetExecuteFunc() const override {
+    return {PriorityTopologicalExecute, PriorityTopologicalExecuteWithCallback};
   }
 };
 }  // namespace gert
