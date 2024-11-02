@@ -812,6 +812,8 @@ class DavinciModel {
 
   Status RestoreDeviceVarMem(const std::vector<NodePtr> &variable_nodes);
 
+  bool GetPhysicalMemoryRefreshable() const;
+
  private:
   friend class DavinciModelFaker;  // for DT
   // memory address of weights
@@ -827,6 +829,8 @@ class DavinciModel {
   size_t fixed_mem_size_{0U};
   // 纯静态图，分段场景，零拷贝内存为外部分配时，以fm地址的最大值作为io段的起始地址，防止和fm段产生内存交叉
   uintptr_t io_mem_base_{0U};
+  // 纯静态图GE实际分配的内存大小
+  std::vector<std::pair<uint8_t *, size_t>> active_memorys_;
 
   bool is_inner_mem_base_{false};
   bool is_inner_weight_base_{false};
@@ -1535,6 +1539,7 @@ class DavinciModel {
                                     const TaskProfInfo &prof_api, bool ffts_flag);
   void SaveProfilingInfoByPartitionCall(const domi::FftsPlusTaskDef &ffts_plus_task_def,
                                         const OpDescPtr &sgt_node, const TaskProfInfo &prof_api);
+  Status MallocPhysicalMemory();
   size_t fm_mem_allocations_start_id_{0U};
   bool has_hccl_task_ = false;
 
@@ -1559,6 +1564,7 @@ class DavinciModel {
   };
 
   ModelDevMemStatistic dev_mem_statistic_{};
+  bool support_extend_memory_full_{false};
 };
 }  // namespace ge
 #endif  // GE_GRAPH_LOAD_NEW_MODEL_MANAGER_DAVINCI_MODEL_H_

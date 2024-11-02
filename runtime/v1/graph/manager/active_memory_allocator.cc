@@ -12,6 +12,7 @@
 #include "common/math/math_util.h"
 #include "common/checker.h"
 #include "graph/load/model_manager/model_utils.h"
+#include "graph/manager/graph_var_manager.h"
 
 namespace {
 // align_size是2的n次方
@@ -44,8 +45,10 @@ static bool CompareSize(const ge::LogicalMemoryBlock &left, const ge::LogicalMem
 
 namespace ge {
 uint8_t *ActiveMemoryAllocator::MallocMemory(const std::string &purpose, LogicalMemorys &logical_memorys,
+                                             std::vector<std::pair<uint8_t *, size_t>> &active_memorys,
                                              const uint32_t device_id) {
   const std::lock_guard<std::recursive_mutex> lock(mutex_);
+  support_extend_memory_full_ = ge::VarManager::IsGeUseExtendSizeMemoryFull();
   used_count_++;
   int64_t memory_size = 0;
   GELOGI("Before malloc logical_memorys:");
@@ -67,7 +70,7 @@ uint8_t *ActiveMemoryAllocator::MallocMemory(const std::string &purpose, Logical
   // 合并连续在一起的内存
   MergeBlocks(logical_memorys);
   // 分配增量ActiveMemory
-  MallocActiveMemorys(purpose, logical_memorys);
+  MallocActiveMemorys(purpose, logical_memorys, active_memorys);
 
   GELOGI("After malloc logical_memorys:");
   bool all_success = logical_memorys.empty() ? false : true;
@@ -91,8 +94,12 @@ Status ActiveMemoryAllocator::FreeMemory(const uint32_t device_id) {
   }
 
   if (used_count_ == 0U) {
-    for (auto memory : active_memorys_) {
-      (void) rtFree(reinterpret_cast<void *>(memory.active_addr));
+    if (IsSupportExpandableMemoryFull()) {
+      expandable_memory_allocator_.FreeMemory();
+    } else {
+      for (auto memory : active_memorys_) {
+        (void) rtFree(reinterpret_cast<void *>(memory.active_addr));
+      }
     }
     active_memorys_.clear();
     memory_size_ = 0;
@@ -151,7 +158,8 @@ void ActiveMemoryAllocator::MergeBlocks(LogicalMemorys &logical_memorys) const {
   logical_memorys = merged_memorys;
 }
 
-void ActiveMemoryAllocator::MallocActiveMemorys(const std::string &purpose, LogicalMemorys &logical_memorys) {
+void ActiveMemoryAllocator::MallocActiveMemorys(const std::string &purpose, LogicalMemorys &logical_memorys,
+                                                std::vector<std::pair<uint8_t *, size_t>> &active_memorys) {
   for (auto &logical_memory : logical_memorys) {
     if (logical_memory.active_addr != nullptr) {
       continue;
@@ -159,7 +167,14 @@ void ActiveMemoryAllocator::MallocActiveMemorys(const std::string &purpose, Logi
     // Malloc memory
     if (logical_memory.alloc) {
       size_t malloc_size = static_cast<size_t>(logical_memory.memory_size);
-      logical_memory.active_addr = Malloc(purpose, memory_type_, device_id_, kDrvPageSize, malloc_size);
+      if (support_extend_memory_full_) {
+        logical_memory.active_addr = expandable_memory_allocator_.MallocMemory(purpose, malloc_size, true);
+      }
+      // 有可能驱动不支持内存扩展
+      if (logical_memory.active_addr == nullptr) {
+        logical_memory.active_addr = Malloc(purpose, memory_type_, device_id_, kDrvPageSize, malloc_size);
+      }
+
       if (logical_memory.active_addr == nullptr) {
         return;
       }
@@ -183,14 +198,54 @@ void ActiveMemoryAllocator::MallocActiveMemorys(const std::string &purpose, Logi
     GELOGI("%s", active_memory.ToString().c_str());
     total_size += active_memory.total_size;
     used_size += active_memory.used_size;
-    if (active_memory.used_size > 0U) {
-      (void) rtMemset(active_memory.active_addr, active_memory.used_size, 0U, active_memory.used_size);
+    if (active_memory.used_size == 0U) {
+      continue;
     }
+    // 纯静态图加载和动态图执行存在并发，这里需要把纯静态图用到的物理内存提前绑定（之前分配的纯静态图内存）
+    // 并记录到active_memorys中，后面执行阶段同步申请和回收处理
+    if (support_extend_memory_full_ && (!active_memory.new_add)) {
+      size_t reuse_size = 0U;
+      (void) expandable_memory_allocator_.GetPyhsicalMemoryAllocator().MallocPhysicalMemory(purpose,
+          active_memory.active_addr, active_memory.used_size, reuse_size);
+    }
+    active_memorys.emplace_back(active_memory.active_addr, active_memory.used_size);
+    (void) rtMemset(active_memory.active_addr, active_memory.used_size, 0U, active_memory.used_size);
   }
   if (used_size > peak_size_) {
     peak_size_ = used_size;
   }
   GELOGI("Total active memory alloc_size:%zu, used_size:%zu, peak_size:%zu", total_size, used_size, peak_size_);
+}
+
+bool ActiveMemoryAllocator::IsSupportExpandableMemoryFull() {
+  const std::lock_guard<std::recursive_mutex> lock(mutex_);
+  return expandable_memory_allocator_.IsSupportExpandableMemory() && support_extend_memory_full_;
+}
+
+// 用实际图的内存大小进行申请和释放
+Status ActiveMemoryAllocator::MallocPhysicalMemory(const std::string &purpose,
+                                                   const std::vector<std::pair<uint8_t *, size_t>> &active_memorys) {
+  const std::lock_guard<std::recursive_mutex> lock(mutex_);
+  size_t malloced_size = 0U;
+  size_t reuse_size = 0U;
+  for (const auto &addr : active_memorys) {
+    GE_ASSERT_SUCCESS(expandable_memory_allocator_.GetPyhsicalMemoryAllocator().MallocPhysicalMemory(purpose,
+        addr.first, addr.second, reuse_size));
+    malloced_size += addr.second;
+  }
+  GELOGI("ActiveMemoryAllocator::MallocPhysicalMemory memory_size:%zu device_id = %u ", malloced_size, device_id_);
+  return SUCCESS;
+}
+
+void ActiveMemoryAllocator::Recycle(const std::vector<std::pair<uint8_t *, size_t>> &active_memorys) {
+  const std::lock_guard<std::recursive_mutex> lock(mutex_);
+  size_t freed_size = 0U;
+  for (const auto &addr : active_memorys) {
+    (void) expandable_memory_allocator_.GetPyhsicalMemoryAllocator().FreePhysicalMemory(addr.first, addr.second);
+    freed_size += addr.second;
+  }
+  GELOGI("ActiveMemoryAllocator::Recycle memory_size:%zu device_id = %u", freed_size, device_id_);
+  return;
 }
 
 uint8_t *ExpandableActiveMemoryAllocator::MallocMemory(const std::string &purpose, int64_t memory_size,
@@ -257,6 +312,7 @@ Status ExpandableActiveMemoryAllocator::MallocVirtualMemory(const size_t memory_
     virtual_memory_size_ = total_mem_size;
     virtual_active_addr_ = active_memory_allocator_.ReserveVirtualMemory(virtual_memory_size_, device_id_);
     GE_WARN_ASSERT(virtual_active_addr_ != nullptr);
+    active_memory_allocator_.SetReuse(reuse_);
   }
   return SUCCESS;
 }
@@ -332,6 +388,7 @@ void ExpandableActiveMemoryAllocatorImp::ReleaseVirtualMemory() noexcept {
                physical_memorys.physical_map_count, physical_memorys.handle);
       }
     }
+    physical_memorys_.clear();
   }
 }
 
@@ -570,7 +627,7 @@ Status ExpandableActiveMemoryAllocatorImp::MallocPhysicalMemoryByIndex(const std
 
   auto &malloc_physical_memory = physical_memorys_[index];
   void *map_addr = reinterpret_cast<void *>(virtual_memory_addr_base_ + (index << page_size_bits_));
-  if (physical_memory_allocator_->MallocPhysical(purpose, malloc_physical_memory.last_pa_index, map_addr)
+  if (physical_memory_allocator_->MallocPhysical(purpose, malloc_physical_memory.last_pa_index, map_addr, reuse_)
       != SUCCESS) {
     release_func(index);
     return FAILED;
@@ -622,7 +679,9 @@ Status ExpandableActiveMemoryAllocatorImp::MallocPhysicalMemory(const std::strin
         recycle_count = RecyclePhysicalMemory(new_va_count, end_remain_size, index_end, index_begin, recycle);
       }
       // 连续可用内存块加回收的内存块已经满足申请内存大小直接退出，否则会多分一块内存
-      if ((pa_list_.size() == new_va_count) || (index < static_cast<int64_t>(index_begin))) {
+      if (((recycle_count > 0U) && (pa_list_.size() == new_va_count)) || (index < static_cast<int64_t>(index_begin))) {
+        HP_LOGD("recycle_count:%zu pa_list_size:%zu new_va_count%:zu index:%ld index_begin:%zu", recycle_count,
+                pa_list_.size(), new_va_count, index, index_begin);
         break;
       }
       GE_ASSERT_SUCCESS(MallocPhysicalMemoryByIndex(purpose, index, index_end, NeedAllocPa(index_begin), reuse_size));
@@ -855,7 +914,8 @@ Status PhysicalMemoryAllocator::Finalize(uint8_t *const va, size_t size) {
   return SUCCESS;
 }
 
-Status PhysicalMemoryAllocator::MallocPhysical(const std::string &purpose, size_t &pa_index, void *const va) {
+Status PhysicalMemoryAllocator::MallocPhysical(const std::string &purpose, size_t &pa_index, void *const va,
+                                               bool reuse) {
   const std::lock_guard<std::recursive_mutex> lock(mutex_);
   if (pa_index < physical_memorys_.size()) {
     auto &physical_memory = physical_memorys_[pa_index];
@@ -867,18 +927,21 @@ Status PhysicalMemoryAllocator::MallocPhysical(const std::string &purpose, size_
         HP_LOGI("reuse self pa_index:%zu.", pa_index);
         return SUCCESS;
       } else {
-        physical_memory.map_addrs.erase(va);
+        auto it = physical_memory.map_addrs.find(va);
+        GE_ASSERT_TRUE(it != physical_memory.map_addrs.end());
+        physical_memory.map_addrs.erase(it);
         (void) rtUnmapMem(va);
         HP_LOGI("rtUnmapMem success pa_index:%zu va:%p.", pa_index, va);
       }
     }
   }
   // 找其他可用空闲内存，已经被复用过的，直接丢弃
-  while(!free_physical_memorys_.empty()) {
+  while(reuse && (!free_physical_memorys_.empty())) {
     auto &physical_memory = physical_memorys_[free_physical_memorys_.back()];
     free_physical_memorys_.pop_back();
     physical_memory.in_free_list = false;
     if ((physical_memory.ref_count == 0U) && (physical_memory.handle != nullptr)) {
+      physical_memory.ref_count++;
       HP_LOGI("get from pool pa_index:%zu.", physical_memory.index);
       pa_index = physical_memory.index;
       return SUCCESS;
@@ -901,7 +964,8 @@ Status PhysicalMemoryAllocator::MallocPhysical(const std::string &purpose, size_
   physical_memorys_.emplace_back(std::move(malloc_physical_memory));
   physical_memory_size_ += page_size_;
   GE_PRINT_DYNAMIC_MEMORY(rtMalloc, ToMallocMemInfo(purpose, va, device_id_, GE_MODULE_NAME_U16).c_str(), page_size_);
-  HP_LOGI("rtMallocPhysical success pa_index:%zu, current physical memory size:%zu.", pa_index, physical_memory_size_);
+  HP_LOGI("rtMallocPhysical success pa_index:%zu, current physical memory size:%zu reuse:%d.", pa_index,
+          physical_memory_size_, reuse);
   return SUCCESS;
 }
 
@@ -957,7 +1021,7 @@ Status PhysicalMemoryAllocator::UnmapMem(void *const va, size_t pa_index) {
 
 Status PhysicalMemoryAllocator::ReserveMemAddress(void **va, size_t size) const {
   GE_WARN_ASSERT(rtReserveMemAddress(va, size, 0U, nullptr, 1U) == RT_ERROR_NONE);
-  HP_LOGI("rtReserveMemAddress success va:%p size:%zu.", va, size);
+  HP_LOGI("rtReserveMemAddress success va:%p size:%zu.", *va, size);
   return SUCCESS;
 }
 

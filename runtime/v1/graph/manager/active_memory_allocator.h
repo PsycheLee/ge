@@ -151,51 +151,6 @@ struct ActiveMemoryBlock {
 
 using ActiveMemorys = std::vector<ActiveMemoryBlock>;
 
-class ActiveMemoryAllocator {
- public:
-  explicit ActiveMemoryAllocator(const uint32_t device_id = 0U)
-      : memory_type_(RT_MEMORY_HBM), used_count_(0U), peak_size_(0U), maximum_active_addr_(nullptr),
-        device_id_(device_id), memory_size_(0) {}
-
-  virtual ~ActiveMemoryAllocator() = default;
-
-  /// @ingroup ge_graph
-  /// @brief malloc memory
-  /// @param [in] purpose memory usage
-  /// @param [in] size memory size list
-  /// @param [in] device_id device id
-  /// @return  memory addr
-  uint8_t *MallocMemory(const std::string &purpose, LogicalMemorys &logical_memorys, const uint32_t device_id = 0U);
-
-  /// @ingroup ge_graph
-  /// @brief free memory
-  /// @param [in] device_id device id
-  /// @return Status result of function
-  Status FreeMemory(const uint32_t device_id = 0U);
-
-  /// @ingroup ge_graph
-  /// @brief get max memory malloced
-  /// @return max memory malloced
-  int64_t MemorySize();
-
- private:
-  void MallocByActiveMemorys(LogicalMemorys &logical_memorys);
-
-  void MergeBlocks(LogicalMemorys &logical_memorys) const;
-
-  void MallocActiveMemorys(const std::string &purpose, LogicalMemorys &logical_memorys);
-
- private:
-  rtMemType_t memory_type_;
-  size_t used_count_;
-  size_t peak_size_;
-  uint8_t *maximum_active_addr_;
-  uint32_t device_id_;
-  int64_t memory_size_;
-  ActiveMemorys active_memorys_;
-  std::recursive_mutex mutex_;
-};
-
 struct PhysicalMemoryInfo {
   rtDrvMemHandle_t *handle = nullptr;
   size_t ref_count = 0U;
@@ -215,7 +170,7 @@ class PhysicalMemoryAllocator {
       : device_id_(device_id), ref_count_(0U), physical_memory_size_(0U) {}
   Status Initialize(size_t page_size, size_t max_page_count);
   Status Finalize(uint8_t *const va, size_t size);
-  Status MallocPhysical(const std::string &purpose, size_t &pa_index, void *const va);
+  Status MallocPhysical(const std::string &purpose, size_t &pa_index, void *const va, bool reuse);
   Status FreePhysical(size_t pa_index);
   Status MapMem(void *const va, size_t pa_index);
   Status UnmapMem(void *const va, size_t pa_index);
@@ -256,7 +211,8 @@ class ExpandableActiveMemoryAllocatorImp {
         physical_memory_size_(0U),
         page_size_bits_(page_size_bits),
         page_size_(1U << page_size_bits_),
-        page_size_mask_(page_size_ - 1U) {}
+        page_size_mask_(page_size_ - 1U),
+        reuse_(true) {}
 
   ~ExpandableActiveMemoryAllocatorImp();
 
@@ -314,6 +270,10 @@ class ExpandableActiveMemoryAllocatorImp {
     theory_min_size_ = theory_min_size;
   }
 
+  void SetReuse(bool reuse) {
+    reuse_ = reuse;
+  }
+
  private:
   Status GetIndex(const uint8_t *const virtual_memory_addr,
                   const size_t virtual_memory_size, size_t &index_begin, size_t &index_end,
@@ -364,6 +324,7 @@ class ExpandableActiveMemoryAllocatorImp {
   std::shared_ptr<PhysicalMemoryAllocator> physical_memory_allocator_;
   size_t theory_size_ = 0U;
   size_t theory_min_size_ = 0U;
+  bool reuse_;
 };
 
 class ExpandableActiveMemoryAllocator : public ExpandableMemoryAllocator {
@@ -374,7 +335,8 @@ class ExpandableActiveMemoryAllocator : public ExpandableMemoryAllocator {
         virtual_active_addr_(nullptr),
         virtual_memory_size_(0U),
         used_memory_size_(0U),
-        support_reserve_mem_address_(true) {
+        support_reserve_mem_address_(true),
+        reuse_(true) {
   }
 
   ~ExpandableActiveMemoryAllocator() override = default;
@@ -395,6 +357,14 @@ class ExpandableActiveMemoryAllocator : public ExpandableMemoryAllocator {
 
   Status MallocVirtualMemory(const size_t memory_size);
 
+  ExpandableActiveMemoryAllocatorImp &GetPyhsicalMemoryAllocator() {
+    return active_memory_allocator_;
+  }
+
+  void SetReuse(bool reuse) override {
+    reuse_ = reuse;
+  }
+
  private:
   Status MallocPhysicalMemoryAndMap(const std::string &purpose, const size_t memory_size);
 
@@ -408,6 +378,64 @@ class ExpandableActiveMemoryAllocator : public ExpandableMemoryAllocator {
   bool support_reserve_mem_address_;
   ExpandableActiveMemoryAllocatorImp active_memory_allocator_{kDrvPageSizeBits};
   std::vector<std::pair<uint8_t *, size_t>> mapped_memory_addrs_;
+  bool reuse_;
+};
+
+class ActiveMemoryAllocator {
+ public:
+  explicit ActiveMemoryAllocator(const uint32_t device_id = 0U)
+      : memory_type_(RT_MEMORY_HBM), used_count_(0U), peak_size_(0U), maximum_active_addr_(nullptr),
+        device_id_(device_id), memory_size_(0), support_extend_memory_full_(false) {}
+
+  virtual ~ActiveMemoryAllocator() = default;
+
+  /// @ingroup ge_graph
+  /// @brief malloc memory
+  /// @param [in] purpose memory usage
+  /// @param [in] size memory size list
+  /// @param [out] active_memorys
+  /// @param [in] device_id device id
+  /// @return  memory addr
+  uint8_t *MallocMemory(const std::string &purpose, LogicalMemorys &logical_memorys,
+                        std::vector<std::pair<uint8_t *, size_t>> &active_memorys, const uint32_t device_id = 0U);
+
+  /// @ingroup ge_graph
+  /// @brief free memory
+  /// @param [in] device_id device id
+  /// @return Status result of function
+  Status FreeMemory(const uint32_t device_id = 0U);
+
+  /// @ingroup ge_graph
+  /// @brief get max memory malloced
+  /// @return max memory malloced
+  int64_t MemorySize();
+
+  Status MallocPhysicalMemory(const std::string &purpose,
+                              const std::vector<std::pair<uint8_t *, size_t>> &active_memorys);
+
+  void Recycle(const std::vector<std::pair<uint8_t *, size_t>> &active_memorys);
+
+  bool IsSupportExpandableMemoryFull();
+
+ private:
+  void MallocByActiveMemorys(LogicalMemorys &logical_memorys);
+
+  void MergeBlocks(LogicalMemorys &logical_memorys) const;
+
+  void MallocActiveMemorys(const std::string &purpose, LogicalMemorys &logical_memorys,
+                           std::vector<std::pair<uint8_t *, size_t>> &active_memorys);
+
+ private:
+  rtMemType_t memory_type_;
+  size_t used_count_;
+  size_t peak_size_;
+  uint8_t *maximum_active_addr_;
+  uint32_t device_id_;
+  int64_t memory_size_;
+  bool support_extend_memory_full_;
+  ActiveMemorys active_memorys_;
+  std::recursive_mutex mutex_;
+  ExpandableActiveMemoryAllocator expandable_memory_allocator_;
 };
 
 template <typename T>

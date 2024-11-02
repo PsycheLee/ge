@@ -466,6 +466,25 @@ rtError_t RuntimeStub::rtCtxGetCurrentDefaultStream(rtStream_t *stream) {
   *stream = (rtStream_t *)x;
   return  RT_ERROR_NONE;
 }
+
+rtError_t RuntimeStub::rtMallocPhysical(rtDrvMemHandle_t** handle, size_t size, rtDrvMemProp_t* prop, uint64_t flags) {
+  if (std::string(__FUNCTION__) == g_runtime_stub_mock) {
+    return -1;
+  }
+  *handle = (rtDrvMemHandle_t *) new uint8_t[8];
+  return RT_ERROR_NONE;
+}
+
+rtError_t RuntimeStub::rtReserveMemAddress(void** devPtr, size_t size, size_t alignment, void *devAddr, uint64_t flags) {
+  if (size < 200UL * 1024UL *1024UL) {
+    *devPtr = new uint8_t[size];
+    reserve_mem_size_ = size;
+  } else {
+    *devPtr = new uint8_t[reserve_mem_size_];
+  }
+  memset_s(*devPtr, reserve_mem_size_, 0, reserve_mem_size_);
+  return RT_ERROR_NONE;
+}
 } // namespace ge
 
 #ifdef __cplusplus

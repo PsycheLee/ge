@@ -74,7 +74,8 @@ class TaskArgsRefreshTypeClassifier {
    * @return
    */
   Status ClassifyMultiTasks(const std::vector<TaskRunParam> &params,
-                            std::vector<TaskRefreshType> &task_indexes_to_refresh_type, FixedAddrs &fixed_addrs) const;
+                            std::vector<TaskRefreshType> &task_indexes_to_refresh_type, FixedAddrs &fixed_addrs,
+                            bool is_physical_memory_refreshable = false) const;
   uint64_t GetRefreshTypeByLogicalAddr(const AddrDesc &addr_desc) const;
 
  private:
