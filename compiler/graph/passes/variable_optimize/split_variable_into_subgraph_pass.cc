@@ -63,13 +63,6 @@ NodePtr CreateVariableFrom(const NodePtr &var, const ComputeGraphPtr &subgraph,
   var_names_2_nodes[var->GetName()] = variable_ref_node;
   GELOGI("Create %s name:[%s] in subgraph %s", var_op_desc->GetTypePtr(), var_op_desc->GetNamePtr(),
          subgraph->GetName().c_str());
-  if (var_op_desc->GetType() == REFDATA) {
-    bool is_set_str = AttrUtils::SetStr(op_desc->MutableOutputDesc(0U), REF_VAR_SRC_VAR_NAME, var_op_desc->GetName());
-    if (is_set_str) {
-      GELOGD("Set node [%s] REF_VAR_SRC_VAR_NAME [%s]", variable_ref_node->GetName().c_str(),
-             var_op_desc->GetName().c_str());
-    }
-  }
   return variable_ref_node;
 }
 

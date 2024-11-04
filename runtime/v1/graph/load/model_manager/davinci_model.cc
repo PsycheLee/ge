@@ -1364,13 +1364,19 @@ Status DavinciModel::InitNoTaskAndDumpNeededNode(const OpDescPtr &op_desc) {
 /// @return Status
 ///
 Status DavinciModel::InitDataOp(const ComputeGraphPtr &graph, const NodePtr &node, uint32_t &data_op_index,
-                                std::map<uint32_t, OpDescPtr> &index_to_data,
-                                std::set<uint64_t> &input_outside_addrs) {
+                                std::map<uint32_t, OpDescPtr> &index_to_data, std::set<uint64_t> &input_outside_addrs) {
   // op_desc Checked by Init: Data, valid.
   const auto op_desc = node->GetOpDesc();
   if (node->GetOwnerComputeGraph() != graph) {
     GELOGI("Skip Data node: %s in subgraph.", op_desc->GetName().c_str());
     return SUCCESS;
+  }
+  if (node->GetOwnerComputeGraphBarePtr()->GetParentNode() != nullptr) {
+    if (std::strcmp(node->GetTypePtr(),REFDATA) == 0) {
+      GELOGD("Skip RefData node: %s in subgraph %s.", op_desc->GetName().c_str(),
+        node->GetOwnerComputeGraphBarePtr()->GetName().c_str());
+      return SUCCESS;
+    }
   }
 
   uint32_t data_index = data_op_index++;

@@ -897,19 +897,20 @@ ComputeGraphPtr MemConflictShareGraph::BuildImmutableOutAndOtherTypeGraph() {
       std::make_shared<GeTensor>(tensor_desc1, reinterpret_cast<uint8_t *>(perm1.data()) , sizeof(int64_t)*perm1.size());
   auto const1 = OP_CFG(CONSTANTOP).Weight(const_tensor1);
   const auto refdata1 = OP_CFG(REFDATA).InCnt(1);
+  const auto data1 = OP_CFG(DATA).ParentNodeIndex(0);
   DEF_GRAPH(partitioned_call1) {
                                  CHAIN(NODE("var", VARIABLE)->NODE("netoutput1", NETOUTPUT));
                                  CHAIN(NODE("const1", const1)->NODE("netoutput1", NETOUTPUT));
-                                 CHAIN(NODE("refdata1", refdata1)->NODE("netoutput1", NETOUTPUT));
+                                 CHAIN(NODE("data1", data1)->Ctrl()->NODE("refdata1", refdata1)->NODE("netoutput1", NETOUTPUT));
                                };
-  const auto data1 = OP_CFG(DATA).ParentNodeIndex(0);
+
   const auto data2 = OP_CFG(DATA).ParentNodeIndex(1);
   const auto data3 = OP_CFG(DATA).ParentNodeIndex(2);
   const auto data4 = OP_CFG(DATA).ParentNodeIndex(3);
   const auto data5 = OP_CFG(DATA).ParentNodeIndex(4);
   const auto refnode = OP_CFG(ASSIGNADD).Attr(ATTR_NAME_REFERENCE, true).InNames({"ref"}).OutNames({"ref"});
   DEF_GRAPH(then_sub1) {
-                         CHAIN(NODE("data1", data1));
+                         //CHAIN(NODE("data1", data1));
                          CHAIN(NODE("data2", data2)->NODE("refnode", refnode)->NODE("netoutput2", NETOUTPUT));
                          CHAIN(NODE("data3", data3)->NODE("netoutput2", NETOUTPUT));
                          CHAIN(NODE("data4", data4)->NODE("netoutput2", NETOUTPUT));
@@ -921,8 +922,8 @@ ComputeGraphPtr MemConflictShareGraph::BuildImmutableOutAndOtherTypeGraph() {
   const auto data9 = OP_CFG(DATA).ParentNodeIndex(3);
   const auto data10 = OP_CFG(DATA).ParentNodeIndex(4);
   const auto refdata2 = OP_CFG(REFDATA).InCnt(1);
-  const auto transdata1 = OP_CFG(TRANSDATA).Attr(REF_VAR_SRC_VAR_NAME, "partitioned_call1_partitioned_call1/refdata1");
-  const auto transdata2 = OP_CFG(TRANSDATA).Attr(REF_VAR_SRC_VAR_NAME, "var");
+  const auto transdata1 = OP_CFG(TRANSDATA).Attr(REF_VAR_SRC_VAR_NAME, "refdata2");
+  const auto transdata2 = OP_CFG(TRANSDATA).Attr(REF_VAR_SRC_VAR_NAME, "refdata2");// 若ref到var，要求var在根图
   DEF_GRAPH(else_sub1) {
                          CHAIN(NODE("data6", data6));
                          CHAIN(NODE("data7", data7));
@@ -930,15 +931,24 @@ ComputeGraphPtr MemConflictShareGraph::BuildImmutableOutAndOtherTypeGraph() {
                          CHAIN(NODE("data9", data9));
                          CHAIN(NODE("data10", data10));
 
-                         CHAIN(NODE("refdata2", refdata2)->NODE("transdata1", transdata1)->NODE("netoutput3", NETOUTPUT));
+                         CHAIN(NODE("data7")->Ctrl()->NODE("refdata2", refdata2)->NODE("transdata1", transdata1)->NODE("netoutput3", NETOUTPUT));
                          CHAIN(NODE("op3", RELU)->NODE("transdata2", transdata2)->NODE("netoutput3", NETOUTPUT));
                          CHAIN(NODE("dsa", DSARANDOMNORMAL)->NODE("netoutput3", NETOUTPUT));
                          CHAIN(NODE("op4", RELU)->NODE("netoutput3", NETOUTPUT));
                        };
 
+  auto refdata_root = OP_CFG("RefData")
+        .TensorDesc(FORMAT_ND, DT_FLOAT, {1,23,5,7})
+        .InCnt(1)
+        .OutCnt(1)
+        .Attr(ATTR_NAME_INDEX, 0)
+        .InNames({"x"})
+        .OutNames({"y"})
+        .Build("refdata_root");
+
   DEF_GRAPH(g1) {
                   CHAIN(NODE("op1", RELU)->NODE("if", IF, then_sub1, else_sub1));
-                  CHAIN(NODE("partitioned_call1", PARTITIONEDCALL, partitioned_call1)->NODE("if", IF, then_sub1, else_sub1)->NODE("op5", RELU));
+                  CHAIN(NODE(refdata_root)->NODE("partitioned_call1", PARTITIONEDCALL, partitioned_call1)->NODE("if", IF, then_sub1, else_sub1)->NODE("op5", RELU));
                   CHAIN(NODE("partitioned_call1", PARTITIONEDCALL, partitioned_call1)->NODE("if", IF, then_sub1, else_sub1)->NODE("op5", RELU));
                   CHAIN(NODE("partitioned_call1", PARTITIONEDCALL, partitioned_call1)->NODE("if", IF, then_sub1, else_sub1)->NODE("op5", RELU));
                   CHAIN(NODE("op2", RELU)->NODE("if", IF, then_sub1, else_sub1)->NODE("op5", RELU));
@@ -950,7 +960,7 @@ ComputeGraphPtr MemConflictShareGraph::BuildImmutableOutAndOtherTypeGraph() {
   SetEngineForDsa(graph);
   // 如果不设置，会被设置为动态shape图
   AttrUtils::SetBool(graph, ATTR_NAME_NO_NEED_DYNAMIC_SHAPE_PARTITION, true);
-  SetRefSrcVarName(graph, "transdata1", "partitioned_call1_partitioned_call1/refdata1"); // data pass will modify node name.
+  SetRefSrcVarName(graph, "transdata1", "refdata2"); // data pass will modify node name.
   SetRefSrcVarName(graph, "transdata2", "var");
   return graph;
 }
@@ -984,10 +994,11 @@ ComputeGraphPtr MemConflictShareGraph::BuildRefDataGraph() {
   const auto ref_data2 = OP_CFG(REFDATA).InCnt(1).ParentNodeIndex(0).Attr(REF_VAR_SRC_VAR_NAME, "ref_data1");
   const auto transdata1 = OP_CFG(TRANSDATA).Attr(REF_VAR_SRC_VAR_NAME, "ref_data1");
   const auto transdata2 = OP_CFG(TRANSDATA).Attr(REF_VAR_SRC_VAR_NAME, "var");
+  const auto data0 = OP_CFG(DATA).ParentNodeIndex(0);
   const auto data1 = OP_CFG(DATA).ParentNodeIndex(1);
   const auto data2 = OP_CFG(DATA).ParentNodeIndex(2);
   DEF_GRAPH(partitioned_call2) {
-                                 CHAIN(NODE("ref_data2", ref_data2)->NODE("transdata1", transdata1)
+                                 CHAIN(NODE("data0", data0)->Ctrl()->NODE("ref_data2", ref_data2)->NODE("transdata1", transdata1)
                                            ->NODE("netoutput2", NETOUTPUT));
                                  CHAIN(NODE("data1", data1)->NODE("transdata2", transdata2)
                                            ->NODE("netoutput2", NETOUTPUT));
