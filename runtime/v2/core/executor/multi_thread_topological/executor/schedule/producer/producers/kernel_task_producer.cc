@@ -69,12 +69,13 @@ void KernelTaskProducer::KernelDone(const Node *node) {
 }
 
 ge::Status KernelTaskProducer::DoRecycleTask(ExecTask &task) {
-  if (!task.GetIsExecuted()) {
+  auto kernel_ret = task.GetKernelRet();
+  if (kernel_ret != ge::GRAPH_SUCCESS) {
     task_allocator_.Free(task);
     auto execution_data = const_cast<ExecutionData *>(
       reinterpret_cast<const ExecutionData *>(execution_data_));
     RecoverNodeInDegrees(execution_data);
-    return ge::FAILED;
+    return kernel_ret;
   }
   for (auto &iter : task.GetTaskNodeList()) {
     KernelDone(iter);

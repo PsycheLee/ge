@@ -26,6 +26,7 @@ struct KernelSpy {
   static KernelSpy &GetInstance();
   static UINT32 KernelStub(KernelRunContext *context);
   static UINT32 KernelStubFailed(KernelRunContext *context);
+  static UINT32 KernelStubEndOfSequence(KernelRunContext *context);
   static void Clear();
 
   static std::mutex mutex;
@@ -59,6 +60,12 @@ struct FakeExecutionData {
   FakeExecutionData &FuncFailed(NodeIdentity id, UINT32 status) {
     (void) status;
     kernel_nodes[id].func = KernelSpy::KernelStubFailed;
+    return *this;
+  }
+
+  FakeExecutionData &FuncEndOfSequence(NodeIdentity id, UINT32 status) {
+    (void) status;
+    kernel_nodes[id].func = KernelSpy::KernelStubEndOfSequence;
     return *this;
   }
 

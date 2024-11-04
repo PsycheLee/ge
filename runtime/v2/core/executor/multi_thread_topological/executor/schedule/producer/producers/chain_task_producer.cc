@@ -85,9 +85,10 @@ ge::Status ChainTaskProducer::KernelDone(const Node *node) {
 }
 
 ge::Status ChainTaskProducer::DoRecycleTask(ExecTask &task) {
-  if (!task.GetIsExecuted()) {
+  auto kernel_ret = task.GetKernelRet();
+  if (kernel_ret != ge::GRAPH_SUCCESS) {
     task_allocator_.Free(task);
-    return ge::FAILED;
+    return kernel_ret;
   }
   for (auto &iter : task.GetTaskNodeList()) {
     KernelDone(iter);
