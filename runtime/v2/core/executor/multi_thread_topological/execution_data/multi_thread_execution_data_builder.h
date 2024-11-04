@@ -11,6 +11,7 @@
 #define AIR_CXX_RUNTIME_V2_MULTI_THREAD_EXECUTION_DATA_BUILDER_H
 #include "core/executor/sequential/execution_data/sequential_execution_data_builder.h"
 #include "core/executor/multi_thread_topological/executor/schedule/config/task_scheduler_config.h"
+#include "core/executor/multi_thread_topological/executor/multi_thread_topological_executor.h"
 namespace gert {
 class MultiThreadExecutionDataBuilder : public ExecutionDataBuilder {
  public:
@@ -21,6 +22,11 @@ class MultiThreadExecutionDataBuilder : public ExecutionDataBuilder {
   std::vector<std::pair<ge::FastNode *, Node *>> &GetOrderedGraphToExeNodes() override {
     return base_ed_builder_.GetOrderedGraphToExeNodes();
   }
+
+  std::pair<ExeGraphExecutor::ExecuteFunc, ExeGraphExecutor::ExecuteWithCallbackFunc> GetExecuteFunc() const override {
+    return {MultiThreadTopologicalExecute, MultiThreadTopologicalExecuteWithCallback};
+  }
+
  private:
   ge::graphStatus CreateExecutionData(GraphNode &graph_node, TopologicalExecutionData *topo_execution_data,
                                       ResourceGuard *resource_guard) const;

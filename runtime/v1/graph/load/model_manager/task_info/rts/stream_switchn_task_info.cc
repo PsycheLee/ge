@@ -196,7 +196,7 @@ Status StreamSwitchNTaskInfo::InputPtrUpdate(const OpDescPtr &op_desc, const Dav
     }
     const RuntimeParam &rts_param = davinci_model->GetRuntimeParam();
     input_ptr_ = rts_param.ts_mem_mall->Acquire(input_offset[0U], static_cast<uint64_t>(input_legnth[0U]));
-  } else if (davinci_model->IsFeatureBaseRefreshable()) {
+  } else if (davinci_model->IsFeatureBaseRefreshable() || davinci_model->GetPhysicalMemoryRefreshable()) {
     input_ptr_ = ValueToPtr(iow_addrs.input_logic_addrs[0U].logic_addr);
   }
 

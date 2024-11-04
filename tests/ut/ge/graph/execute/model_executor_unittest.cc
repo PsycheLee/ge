@@ -959,7 +959,8 @@ TEST_F(UtestModelExecutorTest, test_check_and_release_memory_extend_size_static_
   auto mem_instance = SessionMemAllocator<ActiveMemoryAllocator>::Instance().GetMemAllocator(0);
   LogicalMemorys logical_memorys;
   logical_memorys.emplace_back(0, memory_size);
-  (void)mem_instance->MallocMemory("", logical_memorys, 0);
+  std::vector<std::pair<uint8_t *, size_t>> mem_size;
+  (void)mem_instance->MallocMemory("", logical_memorys, mem_size, 0);
   EXPECT_EQ(model_executor.GetMemorySizeAfterReuse({ge_model}, graph_node, sum_size, is_resuse), SUCCESS);
   EXPECT_EQ(sum_size, weight_size);
   EXPECT_TRUE(is_resuse);
@@ -976,6 +977,9 @@ TEST_F(UtestModelExecutorTest, test_check_and_release_memory_extend_size_static_
 }
 
 TEST_F(UtestModelExecutorTest, test_run_thread) {
+  std::map<std::string, std::string> graph_options;
+  graph_options[STATIC_MEMORY_POLICY] = "4";
+  GetThreadLocalContext().SetGraphOption(graph_options);
   ModelExecutor model_executor;
   EXPECT_EQ(model_executor.Initialize({}, 0), SUCCESS);
   model_executor.StartRunThread();
@@ -983,7 +987,7 @@ TEST_F(UtestModelExecutorTest, test_run_thread) {
   GraphId graph_id = 1;
   uint64_t session_id = 0;
   error_message::Context error_context;
-  GEThreadLocalContext context;
+  GEThreadLocalContext context = GetThreadLocalContext();
   const auto callback = [](Status status, std::vector<ge::Tensor> &outputs) { };
 
   auto compute_graph = MakeShared<ComputeGraph>("test_graph");
@@ -1005,7 +1009,7 @@ TEST_F(UtestModelExecutorTest, test_run_thread) {
   GraphNodePtr graph_node = MakeShared<ge::GraphNode>(graph_id);
   graph_node->SetFlowModel(flow_root_model);
   graph_node->SetLoadFlag(false);
-  graph_node->SetAsync(true);
+  graph_node->SetAsync(false);
   graph_node->IncreaseLoadCount();
   graph_node->Lock();
 
@@ -1030,6 +1034,8 @@ TEST_F(UtestModelExecutorTest, test_run_thread) {
   }
   EXPECT_EQ(model_executor.Finalize(), SUCCESS);
   EXPECT_EQ(ModelManager::GetInstance().DeleteModel(ge_root_model->GetModelId()), SUCCESS);
+  graph_options[STATIC_MEMORY_POLICY] = "";
+  GetThreadLocalContext().SetGraphOption(graph_options);
 }
 
 TEST_F(UtestModelExecutorTest, test_run_thread_2) {

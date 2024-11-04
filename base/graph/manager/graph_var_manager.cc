@@ -1306,6 +1306,7 @@ Status VarManager::InitExpandableMemoryAllocator(ExpandableMemoryAllocatorPtr va
   const std::lock_guard<std::recursive_mutex> lock(mutex_);
   if ((var_memory_allocator_ == nullptr) && (var_memory_allocator != nullptr)
       && (var_memory_allocator->IsSupportExpandableMemory())) {
+    var_memory_allocator->SetReuse(false);
     var_memory_allocator_ = std::move(var_memory_allocator);
   }
   return SUCCESS;

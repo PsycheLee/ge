@@ -90,7 +90,6 @@ class HeterogeneousExchangeService : public ExchangeService {
   Status EnsureEnqueueSubscribed(const int32_t device_id, const uint32_t queue_id);
   Status EnsureDequeueSubscribed(const int32_t device_id, const uint32_t queue_id);
   static Status CheckResult(void *head_buf, size_t head_size, ControlInfo &control_info);
-  static Status GetTimeoutFromOption(const std::string option_str, int32_t &user_set_times);
   static Status UpdateTensorDesc(const RuntimeTensorDesc &runtime_tensor_desc, GeTensorDesc &tensor_desc);
   Status WaitF2NFEvent(const uint32_t queue_id, std::unique_lock<std::mutex> &lk, int32_t &left_wait_time);
   Status WaitEnqueueEvent(const uint32_t queue_id, std::unique_lock<std::mutex> &lk, int32_t &left_wait_time);
@@ -99,8 +98,7 @@ class HeterogeneousExchangeService : public ExchangeService {
                             const ControlInfo &control_info);
   Status ProcessEnqueueMbuf(const int32_t device_id, const uint32_t queue_id, const std::vector<BuffInfo> &buffs,
                            rtMbufPtr_t mbuf, const ControlInfo &control_info);
-  Status EnqueueMbufWithTransId(int32_t device_id, uint32_t queue_id, rtMbufPtr_t m_buf, int32_t timeout,
-                                bool print_error_flag = true);
+
   Status GenTransId(const int32_t device_id, const uint32_t queue_id, uint64_t &trans_id,
                     const uint64_t user_assign_trans_id);
   uint64_t GetCurrentTransId(int32_t device_id, uint32_t queue_id);

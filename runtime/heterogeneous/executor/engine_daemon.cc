@@ -90,7 +90,12 @@ Status EngineDaemon::InitializeWithArgs(int32_t argc, char_t **argv) {
 }
 
 Status EngineDaemon::InitializeExecutor() {
-  GE_CHK_STATUS_RET_NOLOG(CpuSchedEventDispatcher::GetInstance().Initialize(device_id_, is_host_cpu_));
+  // executor run on host no need dispatcher
+  if (is_host_cpu_ || DeployLocation::IsNpu()) {
+    GE_CHK_STATUS_RET(CpuSchedEventDispatcher::GetInstance().Initialize(device_id_, is_host_cpu_),
+                      "Failed to init event dispatcher");
+  }
+
   GE_CHK_STATUS_RET_NOLOG(RtsApiUtils::SetDevice(device_id_));
   GE_CHK_RT(rtCtxCreate(&rt_context_, RT_CTX_NORMAL_MODE, device_id_));
   GE_CHK_STATUS_RET_NOLOG(InitializeGeExecutor());

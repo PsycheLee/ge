@@ -23,6 +23,9 @@ class ExecutionDataBuilder {
    */
   virtual std::vector<std::pair<ge::FastNode *, Node *>> &GetOrderedGraphToExeNodes() = 0;
 
+  virtual std::pair<ExeGraphExecutor::ExecuteFunc, ExeGraphExecutor::ExecuteWithCallbackFunc> GetExecuteFunc()
+      const = 0;
+
   static bool HasOutputsNeedCreate(const ge::FastNode &node);
 
  protected:

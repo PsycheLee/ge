@@ -1829,7 +1829,6 @@ TEST_F(ScaleAllocatorTest, expandable_memory_allocator_physical_memory_free) {
   ge::GetThreadLocalContext().SetGraphOption(graph_options);
 }
 
-
 TEST_F(ScaleAllocatorTest, expandable_memory_allocator_free_after_recycle) {
   std::map<std::string, std::string> graph_options;
   graph_options[ge::STATIC_MEMORY_POLICY] = "3";
@@ -1901,6 +1900,132 @@ TEST_F(ScaleAllocatorTest, expandable_memory_allocator_free_after_recycle) {
   caching_allocator.reset(nullptr);
   scalable_allocator1->Finalize(false);
   caching_allocator1.reset(nullptr);
+  graph_options[ge::STATIC_MEMORY_POLICY] = "0";
+  ge::GetThreadLocalContext().SetGraphOption(graph_options);
+}
+
+TEST_F(ScaleAllocatorTest, static_and_dynamic_memory_full_reuse) {
+  std::map<std::string, std::string> graph_options;
+  graph_options[ge::STATIC_MEMORY_POLICY] = "4";
+  ge::GetThreadLocalContext().SetGraphOption(graph_options);
+  size_t alloc_size = 8U * 1024U * 1024U;
+  auto caching_allocator = memory::CachingMemAllocator::GetAllocator();
+  auto scalable_allocator = caching_allocator->GetScalableAllocator();
+  auto mem_allocator = ge::SessionMemAllocator<ge::ActiveMemoryAllocator>::Instance().GetMemAllocator(1, 0);
+
+  ge::LogicalMemorys logical_memorys;
+  logical_memorys.emplace_back(0, 2U * 1024U * 1024U);
+  std::vector<std::pair<uint8_t *, size_t>> mem_size;
+  auto temp_mem_base = mem_allocator->MallocMemory("test", logical_memorys, mem_size, 0);
+  ASSERT_NE(temp_mem_base, nullptr);
+  mem_allocator->Recycle(mem_size);
+  logical_memorys.clear();
+  logical_memorys.emplace_back(0, 2U * 1024U * 1024U);
+  logical_memorys.emplace_back(2U * 1024U * 1024U, 14 * 1024U * 1024U);
+  temp_mem_base = mem_allocator->MallocMemory("test", logical_memorys, mem_size, 0);
+  ASSERT_NE(temp_mem_base, nullptr);
+  mem_allocator->Recycle(mem_size);
+
+  auto physical_memory_size1 = scalable_allocator->device_allocator_.GetExpandableAllocator()
+      .GetPhysicalMemoryAllocator().physical_memorys_.size();
+  ASSERT_EQ(physical_memory_size1, 2);
+  mem_allocator->Recycle(mem_size);
+
+  auto span1 = caching_allocator->Malloc(alloc_size);
+  // va |1111|
+  ASSERT_NE(span1, nullptr);
+
+  auto span2 = caching_allocator->Malloc(alloc_size);
+  // va |2222|1111|
+  ASSERT_NE(span2, nullptr);
+  auto physical_memory_size2 = scalable_allocator->device_allocator_.GetExpandableAllocator()
+      .GetPhysicalMemoryAllocator().physical_memorys_.size();
+  ASSERT_EQ(physical_memory_size1, physical_memory_size2);
+  span1->Free();
+  span2->Free();
+  scalable_allocator->Recycle();
+
+  mem_allocator->MallocPhysicalMemory("test", mem_size);
+  auto physical_memory_size3 = scalable_allocator->device_allocator_.GetExpandableAllocator()
+      .GetPhysicalMemoryAllocator().physical_memorys_.size();
+  ASSERT_EQ(physical_memory_size2, physical_memory_size3);
+
+  mem_allocator->FreeMemory(0);
+  mem_allocator->FreeMemory(0);
+  scalable_allocator->Finalize(false);
+  caching_allocator.reset(nullptr);
+  graph_options[ge::STATIC_MEMORY_POLICY] = "0";
+  ge::GetThreadLocalContext().SetGraphOption(graph_options);
+}
+
+TEST_F(ScaleAllocatorTest, static_and_dynamic_memory_no_reuse) {
+  std::map<std::string, std::string> graph_options;
+  graph_options[ge::STATIC_MEMORY_POLICY] = "2";
+  ge::GetThreadLocalContext().SetGraphOption(graph_options);
+  size_t alloc_size = 8U * 1024U * 1024U;
+  auto caching_allocator = memory::CachingMemAllocator::GetAllocator();
+  auto scalable_allocator = caching_allocator->GetScalableAllocator();
+  auto mem_allocator = ge::SessionMemAllocator<ge::ActiveMemoryAllocator>::Instance().GetMemAllocator(1, 0);
+
+  ge::LogicalMemorys logical_memorys;
+  logical_memorys.emplace_back(0, alloc_size * 2);
+  std::vector<std::pair<uint8_t *, size_t>> mem_size;
+  auto temp_mem_base = mem_allocator->MallocMemory("test", logical_memorys, mem_size, 0);
+  ASSERT_NE(temp_mem_base, nullptr);
+
+  mem_allocator->Recycle(mem_size);
+
+  auto span1 = caching_allocator->Malloc(alloc_size);
+  // va |1111|
+  ASSERT_NE(span1, nullptr);
+
+  ASSERT_EQ(mem_allocator->IsSupportExpandableMemoryFull(), false);
+  span1->Free();
+  scalable_allocator->Recycle();
+
+  mem_allocator->MallocPhysicalMemory("test", mem_size);
+  ASSERT_EQ(mem_allocator->IsSupportExpandableMemoryFull(), false);
+
+  mem_allocator->FreeMemory(0);
+  scalable_allocator->Finalize(false);
+  caching_allocator.reset(nullptr);
+  graph_options[ge::STATIC_MEMORY_POLICY] = "0";
+  ge::GetThreadLocalContext().SetGraphOption(graph_options);
+}
+
+TEST_F(ScaleAllocatorTest, static_and_dynamic_memory_part_reuse) {
+  std::map<std::string, std::string> graph_options;
+  graph_options[ge::STATIC_MEMORY_POLICY] = "4";
+  ge::GetThreadLocalContext().SetGraphOption(graph_options);
+  size_t alloc_size = 8U * 1024U * 1024U;
+  auto caching_allocator = memory::CachingMemAllocator::GetAllocator();
+  auto scalable_allocator = caching_allocator->GetScalableAllocator();
+  auto mem_allocator = ge::SessionMemAllocator<ge::ActiveMemoryAllocator>::Instance().GetMemAllocator(1, 0);
+
+  ge::LogicalMemorys logical_memorys;
+  logical_memorys.emplace_back(0, 2 * 1024 * 1024);
+  std::vector<std::pair<uint8_t *, size_t>> mem_size;
+  auto temp_mem_base = mem_allocator->MallocMemory("test", logical_memorys, mem_size, 0);
+  ASSERT_NE(temp_mem_base, nullptr);
+
+  mem_allocator->Recycle(mem_size);
+
+  auto span1 = caching_allocator->Malloc(alloc_size);
+  // va |1111|
+  ASSERT_NE(span1, nullptr);
+  logical_memorys.clear();
+  logical_memorys.emplace_back(0, 2 * alloc_size);
+  temp_mem_base = mem_allocator->MallocMemory("test", logical_memorys, mem_size, 0);
+  auto physical_memory_size = scalable_allocator->device_allocator_.GetExpandableAllocator()
+      .GetPhysicalMemoryAllocator().physical_memorys_.size();
+  ASSERT_EQ(4, physical_memory_size);
+
+  span1->Free();
+  scalable_allocator->Recycle();
+  mem_allocator->FreeMemory(0);
+  span1->Free();
+  scalable_allocator->Finalize(false);
+  caching_allocator.reset(nullptr);
   graph_options[ge::STATIC_MEMORY_POLICY] = "0";
   ge::GetThreadLocalContext().SetGraphOption(graph_options);
 }

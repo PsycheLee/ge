@@ -235,25 +235,14 @@ class RuntimeStub {
     return RT_ERROR_NONE;
   }
 
-  virtual rtError_t rtReserveMemAddress(void** devPtr, size_t size, size_t alignment, void *devAddr, uint64_t flags) {
-    if (size < 200UL * 1024UL *1024UL) {
-      *devPtr = new uint8_t[size];
-      reserve_mem_size_ = size;
-    } else {
-      *devPtr = new uint8_t[reserve_mem_size_];
-    }
-    return RT_ERROR_NONE;
-  }
+  virtual rtError_t rtReserveMemAddress(void** devPtr, size_t size, size_t alignment, void *devAddr, uint64_t flags);
 
   virtual rtError_t rtReleaseMemAddress(void* devPtr) {
     delete[] (uint8_t *)devPtr;
     return RT_ERROR_NONE;
   }
 
-  virtual rtError_t rtMallocPhysical(rtDrvMemHandle_t** handle, size_t size, rtDrvMemProp_t* prop, uint64_t flags) {
-    *handle = (rtDrvMemHandle_t *) new uint8_t[8];
-    return RT_ERROR_NONE;
-  }
+  virtual rtError_t rtMallocPhysical(rtDrvMemHandle_t** handle, size_t size, rtDrvMemProp_t* prop, uint64_t flags);
 
   virtual rtError_t rtFreePhysical(rtDrvMemHandle_t* handle) {
     delete[] (uint8_t *)handle;

@@ -137,7 +137,7 @@ Status StreamSwitchTaskInfo::InitInputValueAndType(const OpDescPtr &op_desc, con
                  "[Check][Param] Op:%s(%s) input logic addrs list size:%zu != %d", op_desc->GetName().c_str(),
                  op_desc->GetType().c_str(), iow_addrs.input_logic_addrs.size(), STREAM_SWITCH_INPUT_NUM);
 
-  if (davinci_model_->IsFeatureBaseRefreshable()) {
+  if (davinci_model_->IsFeatureBaseRefreshable() || davinci_model_->GetPhysicalMemoryRefreshable()) {
     input_ptr_ = ValueToPtr(iow_addrs.input_logic_addrs[0U].logic_addr);
     value_ptr_ = ValueToPtr(iow_addrs.input_logic_addrs[1U].logic_addr);
   }
