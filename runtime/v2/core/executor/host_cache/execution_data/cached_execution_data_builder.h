@@ -9,7 +9,6 @@
 
 #ifndef AIR_CXX_RUNTIME_V2_CORE_BUILDER_EXECUTION_DATA_BUILDER_CACHED_EXECUTION_DATA_BUILDER_H_
 #define AIR_CXX_RUNTIME_V2_CORE_BUILDER_EXECUTION_DATA_BUILDER_CACHED_EXECUTION_DATA_BUILDER_H_
-#include <utility>
 #include "cached_execution_data.h"
 #include "core/executor/host_cache/executor/cached_executor.h"
 #include "core/executor/priority_topological/execution_data/priority_topological_execution_data_builder.h"
@@ -21,15 +20,11 @@ class CachedExecutionDataBuilder : public ExecutionDataBuilder {
   ResourceGuardPtr Build() override;
   ResourceGuardPtr Build(GraphNode &graph_nodes);
 
-  std::vector<std::pair<ge::FastNode *, Node *>> &GetOrderedGraphToExeNodes() override {
-    return topo_ed_builder_.GetOrderedGraphToExeNodes();
-  }
-
   std::pair<ExeGraphExecutor::ExecuteFunc, ExeGraphExecutor::ExecuteWithCallbackFunc> GetExecuteFunc() const override {
     return {ExecuteWithCache, ExecuteWithCacheWithCallback};
   }
 
-private:
+ private:
   ge::graphStatus InitFrozenIndegree(const CachedExecutionData *execution_data, GraphNode &graph_nodes);
 
   PriorityTopologicalExecutionDataBuilder topo_ed_builder_;
@@ -41,16 +36,9 @@ class ExecutionDataWithCacheBuilder : public ExecutionDataBuilder {
 
   ResourceGuardPtr Build() override;
 
-  std::vector<std::pair<ge::FastNode *, Node *>> &GetOrderedGraphToExeNodes() override {
-    return empty_;
-  }
-
   std::pair<ExeGraphExecutor::ExecuteFunc, ExeGraphExecutor::ExecuteWithCallbackFunc> GetExecuteFunc() const override {
     return {ExecuteWithCache, ExecuteWithCacheWithCallback};
   }
-
- private:
-  std::vector<std::pair<ge::FastNode *, Node *>> empty_;
 };
 }  // namespace gert
 #endif  // AIR_CXX_RUNTIME_V2_CORE_BUILDER_EXECUTION_DATA_BUILDER_CACHED_EXECUTION_DATA_BUILDER_H_

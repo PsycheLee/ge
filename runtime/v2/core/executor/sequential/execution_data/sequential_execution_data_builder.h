@@ -51,7 +51,7 @@ class SequentialExecutionDataBuilder : public ExecutionDataBuilder {
   explicit SequentialExecutionDataBuilder(GraphExecutorBuilder &executor_builder);
 
   ResourceGuardPtr Build() override;
-  std::vector<std::pair<ge::FastNode *, Node *>> &GetOrderedGraphToExeNodes() override {
+  std::vector<std::pair<ge::FastNode *, Node *>> &GetOrderedGraphToExeNodes() {
     return ordered_graph_to_exe_nodes_;
   }
 

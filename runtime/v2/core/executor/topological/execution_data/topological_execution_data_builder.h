@@ -29,7 +29,7 @@ class TopologicalExecutionDataBuilder : public ExecutionDataBuilder {
   ge::graphStatus Build(TopologicalExecutionData *execution_data, ResourceGuard *resource_guard,
                         GraphNode &graph_nodes);
 
-  std::vector<std::pair<ge::FastNode *, Node *>> &GetOrderedGraphToExeNodes() override {
+  std::vector<std::pair<ge::FastNode *, Node *>> &GetOrderedGraphToExeNodes() {
     return base_ed_builder_.GetOrderedGraphToExeNodes();
   }
 

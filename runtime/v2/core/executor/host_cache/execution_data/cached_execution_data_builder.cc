@@ -62,7 +62,6 @@ void PushQueueIfFrozen(ge::FastNode *const node, const CachedExecutionData *exec
   }
 }
 }  // namespace
-
 CachedExecutionDataBuilder::CachedExecutionDataBuilder(GraphExecutorBuilder &executor_builder)
     : ExecutionDataBuilder(executor_builder),
       topo_ed_builder_(executor_builder) {}
@@ -82,7 +81,7 @@ ResourceGuardPtr CachedExecutionDataBuilder::Build(GraphNode &graph_nodes) {
   execution_data->cache_id = UINT32_MAX;
 
   GE_ASSERT_GRAPH_SUCCESS(topo_ed_builder_.Build(&(execution_data->topo_ed), resource_guard.get(), graph_nodes));
-  GE_ASSERT_SUCCESS(CreateKernelOutputs(GetOrderedGraphToExeNodes()));
+  GE_ASSERT_SUCCESS(CreateKernelOutputs(topo_ed_builder_.GetOrderedGraphToExeNodes()));
 
   const auto cached_resource_guard = reinterpret_cast<CachedResourceGuard *>(resource_guard.get());
   // build feed node ids

@@ -19,10 +19,6 @@ class MultiThreadExecutionDataBuilder : public ExecutionDataBuilder {
   ResourceGuardPtr Build() override;
   ResourceGuardPtr Build(GraphNode &graph_nodes);
 
-  std::vector<std::pair<ge::FastNode *, Node *>> &GetOrderedGraphToExeNodes() override {
-    return base_ed_builder_.GetOrderedGraphToExeNodes();
-  }
-
   std::pair<ExeGraphExecutor::ExecuteFunc, ExeGraphExecutor::ExecuteWithCallbackFunc> GetExecuteFunc() const override {
     return {MultiThreadTopologicalExecute, MultiThreadTopologicalExecuteWithCallback};
   }
