@@ -113,7 +113,17 @@ TEST(Ascir_Graph_Bg, CgApi_Ok) {
   ge::AscGraph graph0("test");
   ge::AscGraph graph1("test");
   MakeGraph0Normal(graph0);
+  int32_t node_num = 0;
+  for (const auto &node : graph0.GetAllNodes()) {
+    node_num++;
+  }
+  ASSERT_TRUE(node_num > 0);
   MakeGraph0ByCg(graph1);
+  node_num = 0;
+  for (const auto &node : graph1.GetAllNodes()) {
+    node_num++;
+  }
+  ASSERT_TRUE(node_num > 0);
 //  ASSERT_EQ(ascir::utils::DebugStr(graph0), ascir::utils::DebugStr(graph1));
 }
 }

@@ -63,6 +63,7 @@ TEST_F(TestPipePerfExpr, case1)
   PipePerfExpr pipe_perf(tuning_space);
   std::unordered_set<std::string> skip_node_types = {kNodeData, kNodeWorkspace, kNodeOutput, kNodeTbufData};
   std::map<PipeType, Expr> pipe_costs;
+  bool match_input_from_l2 = false;
   for (const auto &node : tuning_space->node_infos) {
     // 跳过不算pipe性能的node
     if (skip_node_types.count(node.node_type) != 0U) {
@@ -97,7 +98,8 @@ TEST_F(TestPipePerfExpr, case1)
     }
 
     if (is_input_from_l2) {
-      // EXPECT_EQ(pipe_perf.GetL2PerfExpr(pipe_costs, node, l2_inputs, tensor_ids), SUCCESS);
+        match_input_from_l2 = true;
+//       EXPECT_TRUE(pipe_perf.GetL2PerfExpr(pipe_costs, node, l2_inputs, tensor_ids) != SUCCESS);
     }
   }
 }

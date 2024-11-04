@@ -26,6 +26,7 @@ TEST(AscirOps_Register, RegOp_WillCreateAscirOpFactory) {
   ge::op::TestOp op("test_op");
 
   ge::AscGraph graph("test");
+  EXPECT_EQ(graph.GetName(), "test");
 }
 
 

@@ -371,17 +371,17 @@ TEST_F(UTTEST_GENERAL_SOLVER_01, test_fine_loc)
     step = 8;
     value = 12;
     TestFineLoc(0, 15, value, step, cur_locality);
-    EXPECT_EQ(value, 15);
+    ASSERT_TRUE(value == 15);
 
     step = 32;
     value = 1;
     TestFineLoc(-2, -1, value, step, cur_locality);
-    EXPECT_EQ(value, 1);
+    ASSERT_TRUE(value == 1);
     
     step = 8;
     value = 12;
     TestFineLoc(8, 9, value, step, cur_locality);
-    EXPECT_EQ(value, 12);
+    ASSERT_TRUE(value == 12);
 }
 
 TEST_F(UTTEST_GENERAL_SOLVER_01, test_peer_loc)
@@ -391,12 +391,12 @@ TEST_F(UTTEST_GENERAL_SOLVER_01, test_peer_loc)
     
     value = 15;
     TestPeerLoc(0, 15, value, cur_locality);
-    EXPECT_EQ(value, 15);
+    ASSERT_TRUE(value == 15);
     
     value = 9;
     TestPeerLoc(6, 9, value, cur_locality);
     EXPECT_EQ(value, 6);
-    EXPECT_EQ(cur_locality, Locality::ALTERNATIVE);
+    ASSERT_TRUE(cur_locality == Locality::ALTERNATIVE);
 }
 
 TEST_F(UTTEST_GENERAL_SOLVER_01, test_locate_loc)
@@ -509,32 +509,32 @@ TEST_F(UTTEST_GENERAL_SOLVER_01, test_tune_loc)
     cur_priority = TunePriority::HARMLESS;
     ret = TestTuneLoc(false, UpdateDirection::NEGATIVE, value, cur_priority, best_priority);
     EXPECT_EQ(value, 10);
-    EXPECT_EQ(best_priority, TunePriority::HARMLESS);
-    EXPECT_EQ(ret, true);
+    ASSERT_TRUE(best_priority == TunePriority::HARMLESS);
+    ASSERT_TRUE(ret == true);
 
     value = 5;
     best_priority = TunePriority::HARMLESS;
     cur_priority = TunePriority::DILATED;
     ret = TestTuneLoc(false, UpdateDirection::POSITIVE, value, cur_priority, best_priority);
-    EXPECT_EQ(ret, false);
+    ASSERT_TRUE(ret == false);
     
     value = 5;
     best_priority = TunePriority::REFUSE;
     cur_priority = TunePriority::DILATED;
     TestTuneLoc(false, UpdateDirection::POSITIVE, value, cur_priority, best_priority);
-    EXPECT_EQ(value, 10);
+    ASSERT_TRUE(value == 10);
     
     value = 7;
     best_priority = TunePriority::REFUSE;
     cur_priority = TunePriority::DILATED;
     TestTuneLoc(false, UpdateDirection::NEGATIVE, value, cur_priority, best_priority);
-    EXPECT_EQ(best_priority, TunePriority::OTHER);
+    ASSERT_TRUE(best_priority == TunePriority::OTHER);
     
     value = 7;
     best_priority = TunePriority::REFUSE;
     cur_priority = TunePriority::DILATED;
     TestTuneLoc(true, UpdateDirection::NEGATIVE, value, cur_priority, best_priority);
-    EXPECT_EQ(best_priority, TunePriority::REFUSE);
+    ASSERT_TRUE(best_priority == TunePriority::REFUSE);
 }
 
 TEST_F(UTTEST_GENERAL_SOLVER_01, test_try_tune)

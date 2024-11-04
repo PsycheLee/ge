@@ -71,5 +71,7 @@ TEST_F(TestGenerateTilingExpr, case3)
   std::map<std::string, std::vector<Expr>> leq_exprs;
   GenerateTilingExpr generate_expr(tuning_space);
   generate_expr.GetAxisConstraints(eq_exprs, leq_exprs);
+  EXPECT_TRUE(!eq_exprs.empty());
+  EXPECT_TRUE(!leq_exprs.empty());
 }
 }

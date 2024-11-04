@@ -28,5 +28,6 @@ public:
 
 TEST_F(ATT_TEST_GENERAL_SOLVER_GENERATOR_01, test_code_generator)
 {
-    //EXPECT_EQ(att::GENERAL_SOLVER_CODE, expect_codes);
+    // to check
+    EXPECT_FALSE(att::GetGeneralSolver().empty());
 }

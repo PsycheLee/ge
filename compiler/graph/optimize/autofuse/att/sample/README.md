@@ -47,7 +47,7 @@ ATT提供一套端到端流程的验证工程，用户可以将工程部署到�
       ```
 ### 3.2 源码下载
   ```bash
-  git clone git@gitee.com:ascend/ascgen-dev.git --recursive
+  git clone https://gitee.com:ascend/ascgen-dev.git --recursive
   ```
 ### 3.3 编译第三方开源库
 在软件编译前，需要进行第三方软件库的编译，在ascgen仓根目录下执行调用

@@ -98,7 +98,7 @@ TEST_F(TestGenModelInfo, case1)
   FaBeforeAutoFuse(graph);
   FaAfterScheduler(graph);
   FaAfterQueBufAlloc(graph);
-  GetApiTilingInfo(graph, "TilingData");
+  EXPECT_EQ(GetApiTilingInfo(graph, "TilingData"), SUCCESS);
   for (auto node_tiling : ApiTilingMgr::Instance().GetApiTilingFunc(0u)) {
     std::cout  << node_tiling.first << " " << node_tiling.second << std::endl;
   }
