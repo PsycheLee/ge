@@ -34,8 +34,24 @@ message(STATUS "Using environment variable ATT_PROJECT_PATH: ${ATT_PROJECT_PATH}
 message(STATUS "Using environment variable SAMPLE_PROJECT_PATH: ${SAMPLE_PROJECT_PATH}")
 message(STATUS "Using environment variable LD_LIBRARY_PATH: $ENV{LD_LIBRARY_PATH}")
 message(STATUS "Using environment variable ASCEND_INSTALL_PATH: ${ASCEND_INSTALL_PATH}")
+message(STATUS "Using environment variable GEN_TARGET: ${GEN_TARGET}")
 set(METADEF_DIR ${ATT_PROJECT_PATH}/base/metadef)
 message(STATUS "Using environment variable METADEF_DIR: ${METADEF_DIR}")
+if (NOT DEFINED CMAKE_MODULE_PATH)
+    set(CMAKE_MODULE_PATH
+            ${ASCEND_3RD_LIB_PATH}/cmake/modules
+            )
+endif()
+if (NOT DEFINED CMAKE_PREFIX_PATH)
+    set(CMAKE_PREFIX_PATH
+            ${ASCEND_3RD_LIB_PATH}/symengine/lib/cmake/symengine
+            )
+endif()
+include(CMakePrintHelpers)
+message(STATUS "Using environment variable:")
+cmake_print_variables(CMAKE_MODULE_PATH)
+cmake_print_variables(CMAKE_PREFIX_PATH)
+find_package(SymEngine CONFIG REQUIRED)
 
 foreach(dir $ENV{LD_LIBRARY_PATH})
     file(TO_CMAKE_PATH "${dir}" dir)
@@ -147,11 +163,17 @@ target_link_libraries(code_gen PRIVATE
         att # depend on att source
         )
 
-file(GLOB SAMPLE_PROJECT_DATA_GEN_SOURCE
-        ${SAMPLE_PROJECT_PATH}/gen_data_st/*.cpp
-        ${SAMPLE_PROJECT_PATH}/depends/fake/*.cpp
-        ${ATT_PROJECT_PATH}/test/st/testcase/check_input/stub_node.cpp
-        )
+if(GEN_TARGET STREQUAL "code_with_ctx")
+    file(GLOB SAMPLE_PROJECT_DATA_GEN_SOURCE
+            ${SAMPLE_PROJECT_PATH}/gen_data_st/*.cpp
+            ${SAMPLE_PROJECT_PATH}/depends/fake/*.cpp
+            ${ATT_PROJECT_PATH}/test/st/testcase/check_input/stub_node.cpp
+            )
+else()
+    file(GLOB SAMPLE_PROJECT_DATA_GEN_SOURCE
+            ${SAMPLE_PROJECT_PATH}/gen_data_st/*.cpp
+            )
+endif()
 
 add_executable(gen_struct
         ${SAMPLE_PROJECT_PATH}/depends/binary/create_struct.cpp
@@ -182,12 +204,19 @@ target_include_directories(data_gen PRIVATE
         ${METADEF_DIR}/inc/external
         ${ATT_PROJECT_PATH}/test/st/testcase
         )
-target_link_libraries(data_gen PRIVATE
-        graph_base
-        graph
-        error_manager
-        c_sec
-        exe_graph
-        register
-        platform
-        )
+# tiling context depend on platform, need to mock platform and c_sec
+if(GEN_TARGET STREQUAL "code_with_ctx")
+    target_link_libraries(data_gen PRIVATE
+            graph_base
+            graph
+            error_manager
+            exe_graph
+            register
+            c_sec
+            platform
+            )
+else()
+    target_link_libraries(data_gen PRIVATE
+            register
+            )
+endif()
