@@ -273,11 +273,11 @@ void DavinciModel::DestroyResources() {
     }
 
     for (size_t i = 0U; i < event_list_.size(); ++i) {
-      GE_LOGW_IF(rtEventDestroySync(event_list_[i]) != RT_ERROR_NONE, "Destroy event failed, index: %zu", i);
+      GE_LOGW_IF(rtEventDestroy(event_list_[i]) != RT_ERROR_NONE, "Destroy event failed, index: %zu", i);
     }
 
     for (const auto &it : stream_2_event_) {
-      GE_LOGW_IF(rtEventDestroySync(it.second) != RT_ERROR_NONE, "Destroy event failed");
+      GE_LOGW_IF(rtEventDestroy(it.second) != RT_ERROR_NONE, "Destroy event failed");
     }
 
     ReleaseTask();
@@ -4908,7 +4908,7 @@ uint32_t DavinciModel::GetBlockDim(const rtModelTaskType_t type, const domi::Tas
   uint32_t block_dim = 0;
   bool is_tiling_depend = false;
   ccKernelType kernel_type = ge::ccKernelType::INVALID;
-
+  
   if ((type == RT_MODEL_TASK_KERNEL) || (type == RT_MODEL_TASK_VECTOR_KERNEL)) {
     const auto &context = task_def.kernel().context();
     kernel_type = static_cast<ccKernelType>(context.kernel_type());
