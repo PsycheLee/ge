@@ -528,7 +528,7 @@ TEST_F(BgTilingUT, BgTiling_TopoCorrect_MemCheck2) {
   ctx_def->set_context_id(0);
   ctx_def->set_context_type(static_cast<uint32_t>(RT_CTX_TYPE_MIX_AIV));
   domi::FftsPlusMixAicAivCtxDef *mixctx_def = ctx_def->mutable_mix_aic_aiv_ctx();
-  mixctx_def->set_args_format("{i0}{i_desc1}{o_desc0}{ws0}{overflow_addr}");
+  mixctx_def->set_args_format("{i0}{i_instance0}{i_desc1}{o_desc0}{o_instance0}{ws0}{overflow_addr}");
 
   LoweringGlobalData global_data;
   global_data.AddCompiledResult(add_node, {{task_def}});
@@ -586,7 +586,7 @@ TEST_F(BgTilingUT, BgTiling_TopoCorrect_MemCheck3) {
   domi::KernelContext *context = kernel_def->mutable_context();
   context->set_op_index(op_desc->GetId());
   context->set_kernel_type(static_cast<uint32_t>(ccKernelType::TE));
-  context->set_args_format("{i0}{i_desc1}{o0}{ws0}{overflow_addr}");
+  context->set_args_format("{i0}{i_desc1}{i_instance0}{o0}{o_instance0}{ws0}{overflow_addr}");
 
   LoweringGlobalData global_data;
   global_data.AddCompiledResult(add_node, {{task_def}});
@@ -641,7 +641,7 @@ TEST_F(BgTilingUT, BgTiling_TopoCorrect_MemCheck4) {
   domi::KernelContext *context = kernel_def->mutable_context();
   context->set_op_index(op_desc->GetId());
   context->set_kernel_type(static_cast<uint32_t>(ccKernelType::TE));
-  context->set_args_format("{i0}{i_desc1}{o0}{ws0}{overflow_addr}");
+  context->set_args_format("{i0}{i_instance0}{i_desc1}{o0}{o_instance0}{ws0}{overflow_addr}");
 
   LoweringGlobalData global_data;
   global_data.AddCompiledResult(add_node, {{task_def}});
