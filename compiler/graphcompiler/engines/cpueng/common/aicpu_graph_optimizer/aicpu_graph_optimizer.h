@@ -19,7 +19,7 @@
 #include "common/optimizer/graph_optimizer.h"
 #include "common/optimizer/optimize_utility.h"
 #include "config/ops_parallel_rule_json_file.h"
-#include "graph/optimization_option_info.h"
+#include "graph/option/optimization_option_info.h"
 #include "register/optimization_option_registry.h"
 
 namespace {
