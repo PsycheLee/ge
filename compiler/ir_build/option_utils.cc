@@ -948,6 +948,17 @@ Status CheckEnableSingleStreamParamValid(const std::string &enable_single_stream
   return ge::SUCCESS;
 }
 
+Status CheckExternalWeightParamValid(const std::string &enable_external_weight) {
+  if ((enable_external_weight != "") && (enable_external_weight != "0") && (enable_external_weight != "1")) {
+    ErrorManager::GetInstance().ATCReportErrMessage("E10006", {"parameter", "value"},
+                                                    {"external_weight", enable_external_weight});
+    GELOGE(ge::PARAM_INVALID, "[Check][Param:--external_weight] value:%s must be 1 or 0.",
+           enable_external_weight.c_str());
+    return ge::PARAM_INVALID;
+  }
+  return ge::SUCCESS;
+}
+
 Status CheckDistributeParamValid(const std::string &enable_distribute_flag) {
   if ((enable_distribute_flag != "") && (enable_distribute_flag != "1") && (enable_distribute_flag != "0")) {
     ErrorManager::GetInstance().ATCReportErrMessage("E10006", {"parameter", "value"},
