@@ -15,10 +15,11 @@ from llm_datadist.configs import LLMRole
 from llm_datadist.utils import log
 from llm_datadist.utils.utils import check_isinstance, check_dict
 from llm_datadist.status import handle_llm_status, raise_if_false, raise_if_true
-from llm_datadist.v2.llm_types import CacheDesc, KvCache, CacheKey, CacheKeyByIdAndIndex, BlocksCacheKey, Placement
+from llm_datadist.v2.llm_types import CacheDesc, KvCache, CacheKey, CacheKeyByIdAndIndex, BlocksCacheKey, Placement, \
+    LayerSynchronizer, TransferConfig, CacheTask
 from llm_datadist.v2.llm_utils import (
     is_invalid_id, is_valid_id, pack_cache_desc, pack_cache_key, pack_block_cache_key, \
-    pack_cache_key_by_id
+    pack_cache_key_by_id, transfer_cache_async, TransferCacheParameters
 )
 from llm_datadist.tensor import Tensor
 
@@ -428,6 +429,23 @@ class KvCacheManager(object):
         ret = self._llm_engine.swap_blocks(src_cache, dst_cache, block_size, swap_type,
                                            self._llm_engine.dict_to_vector(src_to_dst))
         handle_llm_status(ret, '[swap_blocks]', 'swap blocks failed')
+
+    def transfer_cache_async(self,
+                             src_cache: KvCache,
+                             layer_synchronizer: LayerSynchronizer,
+                             transfer_configs: Union[List[TransferConfig], Tuple[TransferConfig]],
+                             src_block_indices: Optional[List[int]] = None,
+                             dst_block_indices: Optional[List[int]] = None,
+                             dst_block_memory_size: Optional[int] = None) -> CacheTask:
+        self._check_role("[transfer_cache_async]", LLMRole.PROMPT)
+        check_isinstance("src_cache", src_cache, KvCache, allow_none=False)
+        params = TransferCacheParameters(src_cache,
+                                         transfer_configs,
+                                         src_block_indices,
+                                         dst_block_indices,
+                                         dst_block_memory_size)
+        log.info('[transfer_cache_async] start, params = %s', params)
+        return transfer_cache_async(params, layer_synchronizer, self._llm_engine)
 
     def _check_role(self, func_name, role: LLMRole) -> None:
         raise_if_false(self._role == role,

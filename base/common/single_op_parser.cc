@@ -85,7 +85,10 @@ map<std::string, DataType> kDataTypeDict = {
     {"complex128", DT_COMPLEX128},
     {"uint1", DT_UINT1},
     {"bfloat16", DT_BF16},
-    {"int4", DT_INT4}
+    {"int4", DT_INT4},
+    {"hifloat8", DT_HIFLOAT8},
+    {"float8_e5m2", DT_FLOAT8_E5M2},
+    {"float8_e4m3fn", DT_FLOAT8_E4M3FN},
 };
 
 map<std::string, Format> kFormatDict = {

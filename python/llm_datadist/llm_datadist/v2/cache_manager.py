@@ -10,16 +10,17 @@
 # See LICENSE in the root of the software repository for the full text of the License.
 # ======================================================================================================================
 
-from typing import List, Optional, Tuple, Union, Dict
+from typing import List, Optional, Tuple, Union, Dict, Callable, Any
 
 from llm_datadist import KvCacheManager
 from llm_datadist.status import handle_llm_status, raise_if_false, raise_if_true
 from llm_datadist.utils import log
 from llm_datadist.utils.utils import check_isinstance, check_dict
-from llm_datadist.v2.llm_types import CacheDesc, Cache, CacheKey, CacheKeyByIdAndIndex, BlocksCacheKey, Placement
+from llm_datadist.v2.llm_types import CacheDesc, Cache, CacheKey, CacheKeyByIdAndIndex, BlocksCacheKey, Placement, \
+    TransferConfig, CacheTask, LayerSynchronizer
 from llm_datadist.v2.llm_utils import (
     is_invalid_id, is_valid_id, pack_cache_desc, pack_cache_key, pack_block_cache_key, \
-    pack_cache_key_by_id
+    pack_cache_key_by_id, transfer_cache_async, TransferCacheParameters
 )
 
 _INVALID_ID = 2 ** 64 - 1
@@ -383,3 +384,19 @@ class CacheManager(object):
                                                 (default_cache_id, [dst_cache.tensor_addrs]),
                                                 block_size, swap_type, self._llm_datadist.dict_to_vector(src_to_dst))
         handle_llm_status(ret, '[swap_blocks]', 'swap blocks failed')
+
+    def transfer_cache_async(self,
+                             src_cache: Cache,
+                             layer_synchronizer: LayerSynchronizer,
+                             transfer_configs: Union[List[TransferConfig], Tuple[TransferConfig]],
+                             src_block_indices: Optional[List[int]] = None,
+                             dst_block_indices: Optional[List[int]] = None,
+                             dst_block_memory_size: Optional[int] = None) -> CacheTask:
+        check_isinstance("src_cache", src_cache, Cache, allow_none=False)
+        params = TransferCacheParameters(src_cache,
+                                         transfer_configs,
+                                         src_block_indices,
+                                         dst_block_indices,
+                                         dst_block_memory_size)
+        log.info('[transfer_cache_async] start, params = %s', params)
+        return transfer_cache_async(params, layer_synchronizer, self._llm_datadist)

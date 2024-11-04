@@ -12,6 +12,7 @@
 #include <string>
 #include <climits>
 #include <cfloat>
+#include <cmath>
 #include "external/graph/types.h"
 #include "framework/common/debug/ge_log.h"
 #include "framework/common/ge_inner_error_codes.h"
@@ -27,19 +28,27 @@ namespace {
   constexpr ge::float32_t FP16_MIN_VALUE = -65504;
   constexpr ge::float32_t BF16_MAX_VALUE = 3.38E38f;
   constexpr ge::float32_t BF16_MIN_VALUE = -3.38E38f;
+  constexpr ge::float32_t HIF8_MAX_VALUE = std::pow(2, 15);
+  constexpr ge::float32_t E5M2_MAX_VALUE = 1.75 * std::pow(2, 15);
+  constexpr ge::float32_t E4M3FN_MAX_VALUE = 1.75 * std::pow(2, 8);
   bool IsFloatDt(const ge::DataType &dt) {
-    return ((dt == ge::DT_FLOAT) || (dt == ge::DT_FLOAT16) || (dt == ge::DT_DOUBLE) || (dt == ge::DT_BF16));
+    return (dt == ge::DT_FLOAT) || (dt == ge::DT_FLOAT16) || (dt == ge::DT_DOUBLE) || (dt == ge::DT_BF16) ||
+           (dt == ge::DT_HIFLOAT8) || (dt == ge::DT_FLOAT8_E5M2) || (dt == ge::DT_FLOAT8_E4M3FN);
   }
 
   ge::float32_t GetMax(const ge::DataType dt) {
     static std::map<ge::DataType, ge::float32_t> dt_max_map = {{ge::DT_FLOAT16, FP16_MAX_VALUE},
-        {ge::DT_BF16, BF16_MAX_VALUE}, {ge::DT_FLOAT, FLT_MAX}};
+        {ge::DT_BF16, BF16_MAX_VALUE}, {ge::DT_FLOAT, FLT_MAX}, {ge::DT_HIFLOAT8, HIF8_MAX_VALUE},
+        {ge::DT_FLOAT8_E5M2, E5M2_MAX_VALUE}, {ge::DT_FLOAT8_E4M3FN, E4M3FN_MAX_VALUE},
+    };
     return dt_max_map[dt];
   }
 
   ge::float32_t GetMin(const ge::DataType dt) {
     static std::map<ge::DataType, ge::float32_t> dt_min_map = {{ge::DT_FLOAT16, FP16_MIN_VALUE},
-        {ge::DT_BF16, BF16_MIN_VALUE}, {ge::DT_FLOAT, -FLT_MAX}};
+        {ge::DT_BF16, BF16_MIN_VALUE}, {ge::DT_FLOAT, -FLT_MAX}, {ge::DT_HIFLOAT8, -HIF8_MAX_VALUE},
+        {ge::DT_FLOAT8_E5M2, -E5M2_MAX_VALUE}, {ge::DT_FLOAT8_E4M3FN, -E4M3FN_MAX_VALUE},
+    };
     return dt_min_map[dt];
   }
 }

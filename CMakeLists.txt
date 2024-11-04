@@ -8,7 +8,7 @@
 # ======================================================================================================================
 
 cmake_minimum_required(VERSION 3.14)
-project(AIR[CXX])
+project(CANN-GRAPH-ENGINE)
 
 if (NOT DEFINED CMAKE_MODULE_PATH)
     set(CMAKE_MODULE_PATH

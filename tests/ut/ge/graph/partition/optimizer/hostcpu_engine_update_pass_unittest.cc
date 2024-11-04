@@ -21,7 +21,7 @@
 #include "ge/ge_api_types.h"
 #include "graph/ge_context.h"
 #include "graph/ge_local_context.h"
-#include "graph/optimization_option.h"
+#include "graph/option/optimization_option.h"
 #include "register/optimization_option_registry.h"
 
 using namespace testing;

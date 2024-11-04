@@ -86,6 +86,36 @@ ComputeGraphPtr ReadWriteNoControlGraph() {
   net_output->GetOpDesc()->SetSrcIndex({0, 1});
   return graph;
 }
+
+/*
+ *
+ *     var      const
+ *    /    \      /
+ *  assign  assign
+ *     \   /
+ *     netoutput
+ */
+ComputeGraphPtr TwoWriteNoControlGraph() {
+  auto assign1 = OP_CFG(ASSIGN)
+                  .TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4})
+                  .InCnt(2)
+                  .OutCnt(1)
+                  .InNames({"ref", "value"})
+                  .OutNames({"ref"})
+                  .Build("assign1");
+  DEF_GRAPH(g1) {
+    CHAIN(NODE(var)->EDGE(0, 0)->NODE(assign1)->NODE("NetOutput", NETOUTPUT));
+    CHAIN(NODE(const_op)->EDGE(0, 1)->NODE(assign1));
+    CHAIN(NODE(var)->EDGE(0, 0)->NODE(assign)->NODE("NetOutput"));
+    CHAIN(NODE(const_op)->EDGE(0, 1)->NODE(assign));
+  };
+  auto graph = ToComputeGraph(g1);
+
+  auto net_output = graph->FindNode("NetOutput");
+  net_output->GetOpDesc()->SetSrcName({"assign1", "assign"});
+  net_output->GetOpDesc()->SetSrcIndex({0, 1});
+  return graph;
+}
 /*
  *
  *     var      const
@@ -395,8 +425,7 @@ private:
 TEST_F(UtestGraphLintTest, testValid_simple_graph_success) {
   auto compute_graph = gert::ShareGraph::AicoreGraph();
   GraphLint graph_lint;
-  EXPECT_EQ(graph_lint.Initialize(compute_graph), GRAPH_SUCCESS);
-  EXPECT_EQ(graph_lint.Verify(), GRAPH_SUCCESS);
+  EXPECT_EQ(graph_lint.Verify(compute_graph), GRAPH_SUCCESS);
 }
 /*
 g
@@ -438,8 +467,7 @@ g
 TEST_F(UtestGraphLintTest, testValid_graph_with_subgraph_success) {
   auto compute_graph = gert::ShareGraph::IfGraph4();
   GraphLint graph_lint;
-  EXPECT_EQ(graph_lint.Initialize(compute_graph), GRAPH_SUCCESS);
-  EXPECT_EQ(graph_lint.Verify(), GRAPH_SUCCESS);
+  EXPECT_EQ(graph_lint.Verify(compute_graph), GRAPH_SUCCESS);
 }
 /*
 
@@ -524,8 +552,7 @@ TEST_F(UtestGraphLintTest, testValid_graph_with_subgraph_success) {
 TEST_F(UtestGraphLintTest, testValid_graph_with_while_success) {
   auto compute_graph = gert::ShareGraph::WhileGraphInPartitionCall(true);
   GraphLint graph_lint;
-  EXPECT_EQ(graph_lint.Initialize(compute_graph), GRAPH_SUCCESS);
-  EXPECT_EQ(graph_lint.Verify(), GRAPH_SUCCESS);
+  EXPECT_EQ(graph_lint.Verify(compute_graph), GRAPH_SUCCESS);
 }
 /*
                         ┌································┐
@@ -543,8 +570,7 @@ TEST_F(UtestGraphLintTest, testValid_graph_with_while_success) {
 TEST_F(UtestGraphLintTest, testValid_simple_graph_read_write_direct_control_success) {
   auto compute_graph = ReadWriteDirectControlGraph();
   GraphLint graph_lint;
-  EXPECT_EQ(graph_lint.Initialize(compute_graph), GRAPH_SUCCESS);
-  EXPECT_EQ(graph_lint.Verify(), GRAPH_SUCCESS);
+  EXPECT_EQ(graph_lint.Verify(compute_graph), GRAPH_SUCCESS);
 }
 /*
 
@@ -561,8 +587,7 @@ TEST_F(UtestGraphLintTest, testValid_simple_graph_read_write_direct_control_succ
 TEST_F(UtestGraphLintTest, testValid_simple_graph_read_write_indirect_control_success) {
   auto compute_graph = ReadWriteIndirectControlGraph();
   GraphLint graph_lint;
-  EXPECT_EQ(graph_lint.Initialize(compute_graph), GRAPH_SUCCESS);
-  EXPECT_EQ(graph_lint.Verify(), GRAPH_SUCCESS);
+  EXPECT_EQ(graph_lint.Verify(compute_graph), GRAPH_SUCCESS);
 }
 
 /**
@@ -602,8 +627,7 @@ TEST_F(UtestGraphLintTest, testValid_simple_graph_read_write_indirect_control_su
 TEST_F(UtestGraphLintTest, testValid_if_graph_writeInSub_ReadInRoot_WithControl_success) {
   auto compute_graph = WriteInSubgraphReadInRootgraph(true);
   GraphLint graph_lint;
-  EXPECT_EQ(graph_lint.Initialize(compute_graph), GRAPH_SUCCESS);
-  EXPECT_EQ(graph_lint.Verify(), GRAPH_SUCCESS);
+  EXPECT_EQ(graph_lint.Verify(compute_graph), GRAPH_SUCCESS);
 }
 /**
 g1
@@ -621,8 +645,7 @@ g1
 TEST_F(UtestGraphLintTest, testValid_cmo_Write_NoControl_success) {
   auto compute_graph = CmoWriteNoControlGraph();
   GraphLint graph_lint;
-  EXPECT_EQ(graph_lint.Initialize(compute_graph), GRAPH_SUCCESS);
-  EXPECT_EQ(graph_lint.Verify(), GRAPH_SUCCESS);
+  EXPECT_EQ(graph_lint.Verify(compute_graph), GRAPH_SUCCESS);
 }
 
 /**
@@ -641,8 +664,7 @@ TEST_F(UtestGraphLintTest, testValid_cmo_Write_NoControl_success) {
 TEST_F(UtestGraphLintTest, testInvalid_simple_graph_ReadWriteNoControl) {
   auto compute_graph = ReadWriteNoControlGraph();
   GraphLint graph_lint;
-  EXPECT_EQ(graph_lint.Initialize(compute_graph), GRAPH_SUCCESS);
-  EXPECT_NE(graph_lint.Verify(), GRAPH_SUCCESS);
+  EXPECT_NE(graph_lint.Verify(compute_graph), GRAPH_SUCCESS);
 }
 /**
 *                        main graph
@@ -681,8 +703,7 @@ TEST_F(UtestGraphLintTest, testInvalid_simple_graph_ReadWriteNoControl) {
 TEST_F(UtestGraphLintTest, testInvalid_if_graph_writeInSub_ReadInRoot_NoControl_success) {
   auto compute_graph = WriteInSubgraphReadInRootgraph(false);
   GraphLint graph_lint;
-  EXPECT_EQ(graph_lint.Initialize(compute_graph), GRAPH_SUCCESS);
-  EXPECT_NE(graph_lint.Verify(), GRAPH_SUCCESS);
+  EXPECT_NE(graph_lint.Verify(compute_graph), GRAPH_SUCCESS);
 }
 /*
 ┌──────────┐  (0,1)   ┌────────┐  (0,2)   ┌───────────┐
@@ -716,8 +737,7 @@ TEST_F(UtestGraphLintTest, testInvalid_if_graph_writeInSub_ReadInRoot_NoControl_
 TEST_F(UtestGraphLintTest, testInvalid_if_graph_ReadInSub_WriteInRoot_NoControl_success) {
   auto compute_graph = ReadInSubgraphWriteInRootgraphNoControlGraph();
   GraphLint graph_lint;
-  EXPECT_EQ(graph_lint.Initialize(compute_graph), GRAPH_SUCCESS);
-  EXPECT_NE(graph_lint.Verify(), GRAPH_SUCCESS);
+  EXPECT_NE(graph_lint.Verify(compute_graph), GRAPH_SUCCESS);
 }
 
 /*
@@ -754,14 +774,19 @@ root graph
 TEST_F(UtestGraphLintTest, testInvalid_if_graph_BothConflict_SubGraph_Root_NoControl_success) {
   auto compute_graph = BothConflictInSubgraphAndRootgraph();
   GraphLint graph_lint;
-  EXPECT_EQ(graph_lint.Initialize(compute_graph), GRAPH_SUCCESS);
-  EXPECT_NE(graph_lint.Verify(), GRAPH_SUCCESS);
+  EXPECT_NE(graph_lint.Verify(compute_graph), GRAPH_SUCCESS);
+}
+
+TEST_F(UtestGraphLintTest, testInvalid_simple_graph_TwoWriteNode_NoControl_success) {
+  auto compute_graph = TwoWriteNoControlGraph();
+  GraphLint graph_lint;
+  EXPECT_NE(graph_lint.Verify(compute_graph), GRAPH_SUCCESS);
 }
 
 TEST_F(UtestGraphLintTest, testInvalid_subgraph_not_support) {
   auto compute_graph = BothConflictInSubgraphAndRootgraph();
   auto subgraph = compute_graph->GetAllSubgraphs().at(0);
   GraphLint graph_lint;
-  EXPECT_NE(graph_lint.Initialize(subgraph), GRAPH_SUCCESS);
+  EXPECT_NE(graph_lint.Verify(subgraph), GRAPH_SUCCESS);
 }
 } // namespace ge

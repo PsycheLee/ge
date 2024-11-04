@@ -16,8 +16,7 @@ namespace ge {
 class GraphLint {
  public:
   GraphLint() = default;
-  graphStatus Initialize(const ComputeGraphPtr &root_graph);
-  graphStatus Verify() const;
+  graphStatus Verify(const ComputeGraphPtr &root_graph);
   GraphLint(const GraphLint &) = delete;
   GraphLint &operator=(const GraphLint &other) = delete;
 
@@ -79,10 +78,10 @@ class GraphLint {
   };
 
  private:
+  graphStatus Initialize(const ComputeGraphPtr &root_graph);
   graphStatus VerifyRwConflictPerOutAnchor(const OutDataAnchorPtr &out_anchor) const;
   graphStatus VerifyRwConflictPerGraph(const ComputeGraphPtr &graph) const;
 
-  ComputeGraphPtr root_graph_{nullptr};
   std::vector<NodeInputRWDesc> nodes_2_rw_descs_{};
   std::unordered_map<const ComputeGraph *, std::unique_ptr<ConnectionMatrix>> graph_2_connection_matrixes_{};
 };

@@ -1941,9 +1941,7 @@ Status GraphPrepare::NormalizeGraph(const ComputeGraphPtr &compute_graph,
   PP_RUN_AND_DUMP("GraphEquivalentTransformation", GraphEquivalentTransformation);
   PP_RUN_AND_DUMP("ProcessOutput", ProcessNetOutput);
   GraphLint graph_lint;
-  if (graph_lint.Initialize(compute_graph) == GRAPH_SUCCESS) {
-    (void)graph_lint.Verify();
-  }
+  (void)graph_lint.Verify(compute_graph);
 
   if (!graph_normalized_) {
     GraphOptimize graph_optimize;

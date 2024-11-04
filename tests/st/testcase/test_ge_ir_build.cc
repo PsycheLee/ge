@@ -10,6 +10,7 @@
 #include <gtest/gtest.h>
 #include <gmock/gmock.h>
 
+#include "ge_common/ge_api_types.h"
 #include "runtime/rt.h"
 #include "framework/executor/ge_executor.h"
 #include "framework/generator/ge_generator.h"
@@ -32,6 +33,7 @@
 #include "hybrid/model/hybrid_model_builder.h"
 #include "ge_running_env/fake_ops_kernel_builder.h"
 #include "ge_running_env/ge_running_env_faker.h"
+#include "ge_running_env/tensor_utils.h"
 #include "aicpu/common/aicpu_task_struct.h"
 #include "hybrid/node_executor/aicpu/aicpu_ext_info_handler.h"
 #include "ge/ge_ir_build.h"
@@ -47,7 +49,6 @@
 #include "common/helper/offline_model_config_parser.h"
 #include "tests/depends/mmpa/src/mmpa_stub.h"
 #include "faker/space_registry_faker.h"
-#include "external/ge/ge_api.h"
 #include "init_ge.h"
 #include "graph/preprocess/hccl_offline_option_builder.h"
 #include "inc/framework/common/host_resource_center/tiling_resource_manager.h"
@@ -2334,5 +2335,55 @@ TEST_F(GeIrBuildTest, ir_build_so_in_om_multi_customize_priroity) {
   EXPECT_EQ(aclgrphSaveModel(output_file, model_buffer_data), PARAM_INVALID);
   system(("rm -rf " + tmp_path).c_str());
   unsetenv("ASCEND_OPP_PATH");
+}
+
+void BuildAndCheckSimpleConstCastGraph(bool use_const, DataType dtype) {
+  const std::vector<int64_t> shape = { 2, 3, 4, 5 };
+  auto tensor = GenerateTensor(dtype, shape);
+  auto const_0 = OP_CFG(use_const ? CONSTANT : CONSTANTOP).OutCnt(1)
+                           .TensorDesc(FORMAT_NCHW, dtype, shape)
+                           .Weight(tensor)
+                           .Build("const_1");
+  auto cast_0 = OP_CFG(CAST).InCnt(1).OutCnt(1)
+                            .TensorDesc(FORMAT_NCHW, DT_FLOAT, shape)
+                            .Build("cast_1");
+  DEF_GRAPH(g1) {
+    CHAIN(NODE(const_0)->NODE(cast_0));
+  };
+  auto graph = ToGeGraph(g1);
+
+  std::map<AscendString, AscendString> options = {
+    { OO_CONSTANT_FOLDING, "false" },
+  };
+  Session session(options);
+  std::vector<Tensor> inputs;
+
+  EXPECT_EQ(session.AddGraph(0, graph), SUCCESS);
+  EXPECT_EQ(session.BuildGraph(0, inputs), SUCCESS);
+
+  CHECK_GRAPH(PreRunAfterBuild) {
+    auto node_0 = graph->FindFirstNodeMatchType(CONSTANT);
+    auto node_1 = graph->FindFirstNodeMatchType(CAST);
+
+    EXPECT_NE(node_0, nullptr);
+    EXPECT_NE(node_1, nullptr);
+    EXPECT_EQ(node_0->GetOpDesc()->GetOutputDesc(0).GetDataType(), dtype);
+    EXPECT_EQ(node_1->GetOpDesc()->GetInputDesc(0).GetDataType(), dtype);
+  };
+}
+
+TEST_F(GeIrBuildTest, Fp8ConstGraph_hif8_ok) {
+  BuildAndCheckSimpleConstCastGraph(true, DT_HIFLOAT8);
+  BuildAndCheckSimpleConstCastGraph(false, DT_HIFLOAT8);
+}
+
+TEST_F(GeIrBuildTest, Fp8ConstGraph_fp8e5m2_ok) {
+  BuildAndCheckSimpleConstCastGraph(true, DT_FLOAT8_E5M2);
+  BuildAndCheckSimpleConstCastGraph(false, DT_FLOAT8_E5M2);
+}
+
+TEST_F(GeIrBuildTest, Fp8ConstGraph_fp8e4m3fn_ok) {
+  BuildAndCheckSimpleConstCastGraph(true, DT_FLOAT8_E4M3FN);
+  BuildAndCheckSimpleConstCastGraph(false, DT_FLOAT8_E4M3FN);
 }
 }  // namespace ge

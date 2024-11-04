@@ -12,10 +12,11 @@
 
 import os.path
 import unittest
-from typing import List
+from typing import List, Optional, Union, Tuple
 
 from llm_datadist import *
 from llm_datadist.v2.llm_datadist import _shutdown_handler
+from llm_datadist.v2.llm_utils import TransferCacheJob, TransferCacheParameters
 import json
 
 from llm_datadist.v2.llm_types import KvCache, BlocksCacheKey, Placement
@@ -24,6 +25,22 @@ from llm_datadist.v2.config import EngineConfig
 _INVALID_ID = 2 ** 64 - 1
 
 _TEST_BASE_DIR = '../tests/st/testcase/llm_datadist'
+
+
+class LayerSynchronizerImpl(LayerSynchronizer):
+    def __init__(self, ret=True):
+        self._ret = ret
+
+    def synchronize_layer(self, layer_index: int, timeout_in_millis: Optional[int]) -> bool:
+        return self._ret
+
+
+class MockTransferCacheJob(TransferCacheJob):
+    def __init__(self, params: TransferCacheParameters) -> None:
+        super().__init__(params, LayerSynchronizerImpl(True), None)
+
+    def transfer_layer(self, src_layer_index: int, transfer_config: TransferConfig) -> LLMStatusCode:
+        return LLMStatusCode.LLM_TIMEOUT
 
 
 class MyModelRunner(ModelRunner):
@@ -664,3 +681,103 @@ class LlmEngineV2St(unittest.TestCase):
             self.assertEqual("inner type only support" in ex.__str__(), True)
 
         llm_datadist.finalize()
+
+    def test_transfer_cache(self):
+        cluster_id = 0
+        engine = LLMDataDist(LLMRole.PROMPT, cluster_id)
+        engine.init(LlmEngineV2St._engine_options(True, cluster_id))
+        kv_cache_manager = engine.kv_cache_manager
+        cache_desc = CacheDesc(10, [2, 8], DataType.DT_FLOAT16)
+        cache_key = CacheKey(0, 0, 1)
+        kv_cache = kv_cache_manager.allocate_cache(cache_desc, [cache_key])
+        dst_addrs_1 = [10000000, 20000000, 30000000, 40000000, 50000000, 60000000]
+        dst_addrs_2 = [10000000, 20000000, 30000000, 40000000]
+        transfer_config_1 = TransferConfig(1, dst_addrs_1, range(0, 3))
+        transfer_config_2 = TransferConfig(2, dst_addrs_2, range(2, 4))
+        transfer_configs = [transfer_config_1, transfer_config_2]
+        cache_task = kv_cache_manager.transfer_cache_async(kv_cache, LayerSynchronizerImpl(True), transfer_configs)
+        ret = cache_task.synchronize()
+        rets = cache_task.get_results()
+        self.assertEqual(ret, LLMStatusCode.LLM_SUCCESS)
+        self.assertEqual(rets[0], LLMStatusCode.LLM_SUCCESS)
+        self.assertEqual(rets[1], LLMStatusCode.LLM_SUCCESS)
+
+        # test sync layer failed
+        cache_task = kv_cache_manager.transfer_cache_async(kv_cache, LayerSynchronizerImpl(False), transfer_configs)
+        ret = cache_task.synchronize()
+        rets = cache_task.get_results()
+        self.assertNotEqual(ret, LLMStatusCode.LLM_SUCCESS)
+        self.assertNotEqual(rets[0], LLMStatusCode.LLM_SUCCESS)
+        self.assertEqual(rets[1], None)
+
+        # test transfer failed
+        params = TransferCacheParameters(kv_cache, transfer_configs, None, None, None)
+        job = MockTransferCacheJob(params)
+        job.init()
+        job.transfer_layers()
+        self.assertEqual(job.get_results()[0], LLMStatusCode.LLM_TIMEOUT)
+        self.assertEqual(job.get_results()[1], None)
+
+        src_block_indices = [1, 2]
+        with self.assertRaisesRegex(LLMException, "transfer from blocks to cache is not supported"):
+            _ = kv_cache_manager.transfer_cache_async(kv_cache, LayerSynchronizerImpl(False), transfer_configs,
+                                                      src_block_indices)
+        with self.assertRaises(TypeError):
+            _ = kv_cache_manager.transfer_cache_async(kv_cache, LayerSynchronizerImpl(False), transfer_configs,
+                                                      [0, 1], [0, "1"])
+        with self.assertRaises(LLMException):
+            _ = kv_cache_manager.transfer_cache_async(kv_cache, LayerSynchronizerImpl(False), transfer_configs,
+                                                      [0, 1], [0])
+        with self.assertRaises(LLMException):
+            _ = kv_cache_manager.transfer_cache_async(kv_cache, LayerSynchronizerImpl(False), transfer_configs,
+                                                      [], [], 1)
+        with self.assertRaises(TypeError):
+            _ = kv_cache_manager.transfer_cache_async('cache', LayerSynchronizerImpl(False), transfer_configs)
+        with self.assertRaises(TypeError):
+            _ = kv_cache_manager.transfer_cache_async(None, LayerSynchronizerImpl(False), transfer_configs)
+        kv_cache_manager.deallocate_cache(kv_cache)
+        kv_cache_manager.remove_cache_key(cache_key)
+        engine.finalize()
+
+    def test_transfer_config(self):
+        config = TransferConfig(2, [1000, 2000])
+        self.assertEqual(config.dst_cluster_id, 2)
+        self.assertEqual(config.dst_addrs, [1000, 2000])
+        self.assertIsNone(config.src_layer_range)
+        self.assertEqual(config.src_batch_index, 0)
+
+        with self.assertRaises(TypeError):
+            config.dst_cluster_id = None
+        with self.assertRaises(TypeError):
+            config.dst_cluster_id = '123'
+        with self.assertRaises(TypeError):
+            config.dst_addrs = None
+        with self.assertRaises(TypeError):
+            config.dst_addrs = '123'
+        with self.assertRaises(TypeError):
+            config.dst_addrs = ['123']
+        with self.assertRaises(TypeError):
+            config.src_layer_range = [0, 1]
+        with self.assertRaises(LLMException):
+            config.src_layer_range = range(0, 5, 2)
+        with self.assertRaises(LLMException):
+            config.src_layer_range = range(0, 1, -1)
+        with self.assertRaises(LLMException):
+            config.src_layer_range = range(4, 1)
+        with self.assertRaises(LLMException):
+            config.src_layer_range = range(0, 0)
+        with self.assertRaises(TypeError):
+            config.src_batch_index = None
+        with self.assertRaises(TypeError):
+            config.src_batch_index = '1'
+
+        with self.assertRaises(TypeError):
+            _ = TransferConfig(2, [1000, 2000], None, '1')
+        with self.assertRaises(TypeError):
+            _ = TransferConfig(2, [1000, 2000], [0, 1])
+        with self.assertRaises(TypeError):
+            _ = TransferConfig(2, [1000, '2000'])
+        with self.assertRaises(TypeError):
+            _ = TransferConfig(2, None)
+        with self.assertRaises(TypeError):
+            _ = TransferConfig('1', [1000, 2000])

@@ -216,3 +216,21 @@ class LlmCacheManagerSt(unittest.TestCase):
     # keep last
     def test_9_9_unlink_suc(self):
         self.llm_datadist.unlink(1)
+
+    def test_transfer_cache(self):
+        cache_mgr = self.llm_datadist.cache_manager
+        cache_desc = CacheDesc(8, [2, 8], DataType.DT_INT8, Placement.DEVICE)
+        kv_cache = cache_mgr.allocate_cache(cache_desc)
+
+        dst_addrs_1 = [10000000, 20000000, 30000000, 40000000, 50000000, 60000000]
+        transfer_config_1 = TransferConfig(1, dst_addrs_1, range(0, 3))
+        dst_addrs_2 = [10000000, 20000000, 30000000, 40000000]
+        transfer_config_2 = TransferConfig(2, dst_addrs_2, range(2, 4))
+        transfer_configs = [transfer_config_1, transfer_config_2]
+        with self.assertRaises(TypeError):
+            _ = cache_mgr.transfer_cache_async(None, None, transfer_configs)
+        with self.assertRaises(TypeError):
+            _ = cache_mgr.transfer_cache_async("cache", None, transfer_configs)
+        with self.assertRaises(TypeError):
+            _ = cache_mgr.transfer_cache_async(kv_cache, None, transfer_configs)
+        cache_mgr.deallocate_cache(kv_cache)

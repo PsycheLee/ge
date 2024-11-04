@@ -12,7 +12,7 @@
 
 #include "aicpu_graph_optimizer.h"
 #include "factory/factory.h"
-#include "graph/optimization_option_info.h"
+#include "graph/option/optimization_option_info.h"
 #include "register/optimization_option_registry.h"
 
 namespace aicpu {

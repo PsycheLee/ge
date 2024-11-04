@@ -29,7 +29,7 @@
 #include "graph/debug/ge_attr_define.h"
 #include "graph/utils/op_type_utils.h"
 #include "register/optimization_option_registry.h"
-#include "graph/optimization_option.h"
+#include "graph/option/optimization_option.h"
 
 namespace ge {
 namespace {
@@ -39,8 +39,10 @@ const size_t kMaxDynamicDimNum = 100;
 const int32_t kBase = 10;
 // datatype/formats from user to GE, Unified to util interface file later
 const std::map<std::string, ge::DataType> kOutputTypeSupportDatatype = {
-    {"FP32", ge::DT_FLOAT}, {"FP16", ge::DT_FLOAT16}, {"UINT8", ge::DT_UINT8}, {"INT8", ge::DT_INT8}};
-const char *const kOutputTypeSupport = "only support FP32, FP16, UINT8, INT8";
+    {"FP32", ge::DT_FLOAT}, {"FP16", ge::DT_FLOAT16}, {"UINT8", ge::DT_UINT8}, {"INT8", ge::DT_INT8},
+    {"HIF8", ge::DT_HIFLOAT8}, {"FP8E5M2", ge::DT_FLOAT8_E5M2}, {"FP8E4M3FN", ge::DT_FLOAT8_E4M3FN},
+};
+const char *const kOutputTypeSupport = "only support FP32, FP16, UINT8, INT8, HIF8, FP8E5M2, FP8E4M3FN";
 const std::set<std::string> kBufferOptimizeSupportOption = {"l1_optimize", "l2_optimize", "off_optimize",
                                                             "l1_and_l2_optimize"};
 // The function is incomplete. Currently, only l2_optimize, off_optimize is supported.
@@ -68,12 +70,12 @@ const char *const kModifyMixlistPrecisonModeError = "modify_mixlist is assigned,
     "'allow_mix_precision_fp16' or 'allow_mix_precision_bf16'(if available).";
 const char *const kModifyMixlistPrecisonModeV2Error = "modify_mixlist is assigned, "
     "please ensure that precision_mode_v2 is assigned to 'mixed_float16' or "
-    "'mixed_bfloat16'(if available).";
+    "'mixed_bfloat16' or 'mixed_hif8'(if available).";
 const char *const kModifyMixlistError = "modify_mixlist is assigned, "
     "Please ensure that precision_mode only can be assigned to 'allow_mix_precision' or "
     "'allow_mix_precision_fp16' or 'allow_mix_precision_bf16'(if available), "
     "precision_mode_v2 only can be assigned to 'mixed_float16' or "
-    "'mixed_bfloat16'(if available).";
+    "'mixed_bfloat16' or 'mixed_hif8'(if available).";
 const char *const kInputFormatInvalid = "Input format is invalid. "
     "For details, see the corresponding tool guide.";
 
@@ -1070,7 +1072,9 @@ Status CheckPrecisionModeParamValid(const std::string &precision_mode) {
 
 Status CheckPrecisionModeV2ParamValid(const std::string &precision_mode_v2) {
   static const std::unordered_set<std::string> allowed_set = {
-      "", "fp16", "origin", "cube_fp16in_fp32out", "mixed_float16", "mixed_bfloat16"};
+    "", "fp16", "origin", "cube_fp16in_fp32out", "mixed_float16", "mixed_bfloat16",
+    "cube_hif8", "mixed_hif8",
+  };
   static const std::string reason = "valid values are: " + StringSetToString(allowed_set);
   if (allowed_set.find(precision_mode_v2) == allowed_set.end()) {
     REPORT_INPUT_ERROR("E10001", std::vector<std::string>({"parameter", "value", "reason"}),
@@ -1114,7 +1118,8 @@ Status CheckModifyMixlistParamValid(const std::string &precision_mode, const std
                                     (precision_mode == "allow_mix_precision_fp16") ||
                                     (precision_mode == "allow_mix_precision_bf16");
   const bool check_precision_mode_v2 = (precision_mode_v2 == "mixed_float16") ||
-                                       (precision_mode_v2 == "mixed_bfloat16");
+                                       (precision_mode_v2 == "mixed_bfloat16") ||
+                                       (precision_mode_v2 == "mixed_hif8");
   if (!modify_mixlist.empty() && !precision_mode.empty() && !check_precision_mode && !check_precision_mode_v2) {
     error_message = kModifyMixlistPrecisonModeError;
   }

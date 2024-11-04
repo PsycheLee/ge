@@ -175,6 +175,9 @@ int32_t CondRemovePass::GetCondIndex(const ConstGeTensorPtr &tensor) const {
       return static_cast<int32_t>(*reinterpret_cast<const double *>(data_ptr));
     case DT_INT8:
     case DT_UINT8:
+    case DT_HIFLOAT8:
+    case DT_FLOAT8_E5M2:
+    case DT_FLOAT8_E4M3FN:
       return static_cast<int32_t>(*data_ptr);
     case DT_FLOAT16:
     case DT_INT16:

@@ -72,7 +72,7 @@ std::vector<gert::Shape> GetShapesFromExecutionData(const CachedExecutionData *e
 class GraphExecutionCacheModuleUT : public testing::Test {};
 
 TEST_F(GraphExecutionCacheModuleUT, GetFreeCachedExecutionData_GetFirstFreeExecutionData_InitBy2ExecutionData) {
-  TopologicalExecutionData topo_ed;
+  TopologicalExecutionData topo_ed{};
   CachedExecutionData ed1{topo_ed, 1, nullptr};
   CachedExecutionData ed2{topo_ed, 2, nullptr};
   auto eds = new CachedExecutionData *[2];

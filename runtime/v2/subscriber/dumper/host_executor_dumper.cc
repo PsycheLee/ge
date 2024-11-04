@@ -67,13 +67,12 @@ ge::Status HostExecutorDumper::GetDumpAddrFromChainAddrOnHost(const NodeDumpUnit
   return ge::SUCCESS;
 }
 
-void HostExecutorDumper::SetOpDescInfo(NodeDumpUnit &dump_unit, ge::OpDescInfo &op_desc_info,
+void HostExecutorDumper::SetOpDescInfo(NodeDumpUnit &dump_unit, ge::OpDescPtr &op_desc, ge::OpDescInfo &op_desc_info,
                                        const std::vector<uintptr_t> &input_addrs,
                                        const std::vector<uintptr_t> &output_addrs) const {
   op_desc_info.op_name = dump_unit.node->GetName();
   op_desc_info.op_type = dump_unit.node->GetType();
   int64_t desc_size = 0;
-  const auto op_desc = dump_unit.node->GetOpDescBarePtr();
   for (size_t in_index = 0UL; in_index < dump_unit.input_shapes.size(); ++in_index) {
     const auto &in_tensor_desc = op_desc->MutableInputDesc(in_index);
     if (in_tensor_desc == nullptr) {
@@ -152,8 +151,12 @@ ge::Status HostExecutorDumper::DoHostDataDump(NodeDumpUnit &dump_unit, const ge:
 
   // todo model_id does not matter
   GELOGD("[Data][Dumper]model name[%s], model id[%u].", model_name.c_str(), extend_info_->model_id);
-  dump_unit.UpdateInputShapes();
-  dump_unit.UpdateOutputShapes();
+  const auto op_desc = dump_unit.node->GetOpDescBarePtr();
+  GE_ASSERT_NOTNULL(op_desc);
+  ge::OpDescPtr op_desc_dump = nullptr;
+  GE_MAKE_SHARED(op_desc_dump = std::make_shared<ge::OpDesc>(*op_desc), return ge::FAILED);
+  dump_unit.UpdateInputShapes(op_desc_dump);
+  dump_unit.UpdateOutputShapes(op_desc_dump);
   std::vector<uintptr_t> input_addrs;
   if (GetDumpAddrFromChainAddrOnHost(dump_unit, true, input_addrs) != ge::SUCCESS) {
     // skip and continue dump other nodes
@@ -165,10 +168,8 @@ ge::Status HostExecutorDumper::DoHostDataDump(NodeDumpUnit &dump_unit, const ge:
     return ge::SUCCESS;
   }
 
-  const auto op_desc = dump_unit.node->GetOpDescBarePtr();
-  GE_ASSERT_NOTNULL(op_desc);
-  if ((input_addrs.size() != op_desc->GetAllInputsSize()) ||
-      (output_addrs.size() != op_desc->GetAllOutputsDescSize())) {
+  if ((output_addrs.size() != op_desc->GetAllOutputsDescSize()) ||
+      (input_addrs.size() != op_desc->GetAllInputsSize())) {
     GELOGW(
         "[Dumper] Node %s input addr or output addr size is invalid, input addr size is %zu, output addr size is %zu, "
         "op desc input size is %zu, output size is %zu.",
@@ -179,7 +180,7 @@ ge::Status HostExecutorDumper::DoHostDataDump(NodeDumpUnit &dump_unit, const ge:
 
   ge::OpDescInfo op_desc_info;
   ge::ExceptionDumper exception_dumper;
-  SetOpDescInfo(dump_unit, op_desc_info, input_addrs, output_addrs);
+  SetOpDescInfo(dump_unit, op_desc_dump, op_desc_info, input_addrs, output_addrs);
   auto iteration_num = GetIterationNum();
   GE_ASSERT_RT_OK(rtMemcpy(step_id, sizeof(uint64_t), &iteration_num, sizeof(uint64_t), RT_MEMCPY_HOST_TO_DEVICE));
   GELOGD("[Dumper] Is single op %d", static_cast<int32_t>(dump_properties.IsSingleOpNeedDump()));

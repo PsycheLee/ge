@@ -35,8 +35,8 @@
 
 namespace gert {
 struct NodeDumpUnit {
-  void UpdateInputShapes();
-  void UpdateOutputShapes();
+  void UpdateInputShapes(ge::OpDescPtr &op_desc);
+  void UpdateOutputShapes(ge::OpDescPtr &op_desc);
   void Clear() {
     cur_update_count = 0UL;
     need_overflow_dump = false;
