@@ -42,7 +42,8 @@ Status AssignByLabelPass::Run(ComputeGraphPtr graph, const std::vector<SubgraphP
       std::map<std::string, int64_t>::const_iterator iter = label_streams.find(stream_label);
       if (iter == label_streams.cend()) {
         subgraph->stream_id = next_stream;
-        GELOGI("[Assign][NewStreamId] %ld for label %s.", next_stream, stream_label.c_str());
+        GELOGI("[Assign][NewStreamId] %ld for label %s (engine: %s).", next_stream, stream_label.c_str(),
+               subgraph->engine_conf.id.c_str());
 
         label_streams.emplace(stream_label, next_stream);
         next_stream++;
