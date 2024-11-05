@@ -313,13 +313,12 @@ TEST_F(UTEST_TaskBuilder, dynamic_node_generate_task_1)
   std::vector<domi::TaskDef> task_defs;
   ge::NodePtr node = CreateDynamicNode(0);
   FillNodeParaType(node);
-  (void)ge::AttrUtils::SetStr(node->GetOpDesc(), fe::kAttrDynamicParamMode, fe::kFoldedWithDesc);
   Status status = task_builder_->GenerateKernelTask(*node, context_, task_defs);
   EXPECT_EQ(status, fe::SUCCESS);
   domi::KernelDef *kernel_def = task_defs[0].mutable_kernel();
   auto kernel_context = kernel_def->mutable_context();
   auto args_str = kernel_context->args_format();
-  EXPECT_STREQ(args_str.c_str(), "{i0*}{o0*}{ws*}{t}");
+  EXPECT_STREQ(args_str.c_str(), "{i_instance0*}{o_instance0*}{ws*}{t}");
 }
 
 TEST_F(UTEST_TaskBuilder, dynamic_node_generate_task_2)
@@ -353,14 +352,13 @@ TEST_F(UTEST_TaskBuilder, dynamic_node_generate_task_5)
 {
   std::vector<domi::TaskDef> task_defs;
   ge::NodePtr node = CreateDynamicNode(4);
-  (void)ge::AttrUtils::SetStr(node->GetOpDesc(), fe::kAttrDynamicParamMode, fe::kFoldedWithDesc);
   FillNodeParaType(node);
   Status status = task_builder_->GenerateKernelTask(*node, context_, task_defs);
   EXPECT_EQ(status, fe::SUCCESS);
   domi::KernelDefWithHandle *kernel_def_with_handle = task_defs[0].mutable_kernel_with_handle();
   auto kernel_context = kernel_def_with_handle->mutable_context();
   auto args_str = kernel_context->args_format();
-  EXPECT_STREQ(args_str.c_str(), "{i0*}{o0*}{ws*}{t}");
+  EXPECT_STREQ(args_str.c_str(), "{i_instance0*}{o_instance0*}{ws*}{t}");
 }
 
 TEST_F(UTEST_TaskBuilder, static_node_generate_task_1)

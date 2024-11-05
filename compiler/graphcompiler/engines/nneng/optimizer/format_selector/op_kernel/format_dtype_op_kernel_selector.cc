@@ -63,12 +63,7 @@ Status FormatDtypeOpKernelSelector::GetSupportFormatDtype(const OpKernelInfoPtr 
       format_dtype_info.format_map[unique_name] = input_or_output_info_ptr->GetFormat();
       format_dtype_info.data_type_map[unique_name] = input_or_output_info_ptr->GetDataType();
     }
-    if (Configuration::Instance(AI_CORE_NAME).GetCheckSubformatEnable()) {
-      format_dtype_info.sub_format_map[unique_name] = input_or_output_info_ptr->GetSubformat();
-    } else {
-      format_dtype_info.sub_format_map[unique_name] = vector<uint32_t>(format_dtype_info.format_map[unique_name].size(),
-                                                                       SUPPORT_ALL_SUB_FORMAT);
-    }
+    format_dtype_info.sub_format_map[unique_name] = input_or_output_info_ptr->GetSubformat();
   }
 
   for (InputOrOutputInfoPtr input_or_output_info_ptr : op_kernel_info_ptr->GetAllOutputInfo()) {
@@ -80,12 +75,7 @@ Status FormatDtypeOpKernelSelector::GetSupportFormatDtype(const OpKernelInfoPtr 
       format_dtype_info.format_map[unique_name] = input_or_output_info_ptr->GetFormat();
       format_dtype_info.data_type_map[unique_name] = input_or_output_info_ptr->GetDataType();
     }
-    if (Configuration::Instance(AI_CORE_NAME).GetCheckSubformatEnable()) {
-      format_dtype_info.sub_format_map[unique_name] = input_or_output_info_ptr->GetSubformat();
-    } else {
-      format_dtype_info.sub_format_map[unique_name] = vector<uint32_t>(format_dtype_info.format_map[unique_name].size(),
-                                                                       SUPPORT_ALL_SUB_FORMAT);
-    }
+    format_dtype_info.sub_format_map[unique_name] = input_or_output_info_ptr->GetSubformat();
   }
   return SUCCESS;
 }

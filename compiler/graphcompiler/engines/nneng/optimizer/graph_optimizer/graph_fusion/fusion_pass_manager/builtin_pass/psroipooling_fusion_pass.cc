@@ -555,5 +555,5 @@ int64_t PSROIPoolingFusionPass::GetMixAliquotsNum(const int64_t &base_num, const
 }
 
 REG_PASS("PSROIPoolingFusionPass", BUILT_IN_GRAPH_PASS,
-         PSROIPoolingFusionPass, SINGLE_SCENE_OPEN | FE_PASS);
+         PSROIPoolingFusionPass, SINGLE_SCENE_OPEN | FE_PASS | COMPILE_LEVEL_O1);
 }  // namespace fe

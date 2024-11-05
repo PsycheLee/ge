@@ -117,6 +117,14 @@ FEOpsStoreInfo tbe_opinfo_wrong_2 {
         ""
 };
 
+FEOpsStoreInfo tbe_opinfo_wrong_3 {
+        6,
+        "tbe-builtin",
+        EN_IMPL_HW_TBE,
+        GetCodeDir() + "/tests/engines/nneng/ut/testcase/fusion_engine/ops_kernel_store/fe_config/tbe_opinfo_wrong_3",
+        ""
+};
+
 FEOpsStoreInfo rl_opinfo_wrong_path {
       7,
       "rl-builtin",
@@ -161,6 +169,10 @@ std::vector<FEOpsStoreInfo> all_fe_ops_store_info_wrong_json1{
 
 std::vector<FEOpsStoreInfo> all_fe_ops_store_info_wrong_json2{
         tbe_opinfo_wrong_2
+};
+
+std::vector<FEOpsStoreInfo> all_fe_ops_store_info_wrong_json3{
+        tbe_opinfo_wrong_3
 };
 
 std::vector<FEOpsStoreInfo> all_fe_ops_store_info_wrong_precision_reduce_flag{
@@ -247,6 +259,16 @@ TEST_F(FEOpsKernelInfoStoreTest_2, init_from_wrong_jsonfile_1){
 TEST_F(FEOpsKernelInfoStoreTest_2, init_from_wrong_jsonfile_2){
     map<string, string> options;
     Configuration::Instance(AI_CORE_NAME).ops_store_info_vector_ = (all_fe_ops_store_info_wrong_json2);
+    OpsKernelManager::Instance(AI_CORE_NAME).Finalize();
+
+    Status ret = OpsKernelManager::Instance(AI_CORE_NAME).Initialize();
+
+    EXPECT_EQ(fe::FAILED, ret);
+}
+
+TEST_F(FEOpsKernelInfoStoreTest_2, init_from_wrong_jsonfile_3){
+    map<string, string> options;
+    Configuration::Instance(AI_CORE_NAME).ops_store_info_vector_ = (all_fe_ops_store_info_wrong_json3);
     OpsKernelManager::Instance(AI_CORE_NAME).Finalize();
 
     Status ret = OpsKernelManager::Instance(AI_CORE_NAME).Initialize();

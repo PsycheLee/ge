@@ -195,17 +195,14 @@ Status FormatDtypeOpBuiltinSelector::GetSupportFormatSubFormat(const OpKernelInf
   vector<ge::DataType> new_data_types;
   GetUnionFormatDtype(input_or_output_info_ptr, op_desc, format_res, new_data_types);
   string unique_name = input_or_output_info_ptr->GetUniqueName();
-  if (Configuration::Instance(AI_CORE_NAME).GetCheckSubformatEnable()) {
-    OpPattern op_pattern = op_kernel_info_ptr->GetOpPattern();
-    if ((op_pattern == OP_PATTERN_BROADCAST || op_pattern == OP_PATTERN_BROADCAST_ENHANCED) &&
-        GetBroadcastNewSubformatVec(op_kernel_info_ptr, node, unique_name, sub_format, sub_format_res) != SUCCESS) {
-      REPORT_FE_ERROR("[GraphOpt][FmtJdg][GetSptSubfmt] Op[name=%s,type=%s]: Fail to GetBroadcastNewSubformatVec.",
-                op_desc->GetName().c_str(), op_desc->GetType().c_str());
-      return FAILED;
-    }
-  } else {
-    sub_format_res.emplace_back(SUPPORT_ALL_SUB_FORMAT);
+  OpPattern op_pattern = op_kernel_info_ptr->GetOpPattern();
+  if ((op_pattern == OP_PATTERN_BROADCAST || op_pattern == OP_PATTERN_BROADCAST_ENHANCED) &&
+      GetBroadcastNewSubformatVec(op_kernel_info_ptr, node, unique_name, sub_format, sub_format_res) != SUCCESS) {
+    REPORT_FE_ERROR("[GraphOpt][FmtJdg][GetSptSubfmt] Op[name=%s,type=%s]: Fail to GetBroadcastNewSubformatVec.",
+              op_desc->GetName().c_str(), op_desc->GetType().c_str());
+    return FAILED;
   }
+
   if (GetReduceNewFormatDTypeVec(op_kernel_info_ptr, node, unique_name, new_data_types, format_res, sub_format_res)
       != SUCCESS) {
     REPORT_FE_ERROR("[GraphOpt][FmtJdg][GetSptFmt] Op[name=%s,type=%s]: Fail to GetReduceNewFormatDTypeVec.",
@@ -300,12 +297,11 @@ Status FormatDtypeOpBuiltinSelector::GetDynamicFormatDtype(const OpKernelInfoPtr
                     op_name.c_str(), op_type.c_str(), sub_format);
     return FAILED;
   }
-  bool is_check_sub_format = Configuration::Instance(AI_CORE_NAME).GetCheckSubformatEnable();
   FormatProccessArgs args;
   args.op_pattern = op_kernel_info_ptr->GetOpPattern();
   args.origin_info_ptr = origin_info_ptr;
   args.propagat_primary_format = heavy_format_info.expected_heavy_format;
-  args.propagat_sub_format = is_check_sub_format ? sub_format : SUPPORT_ALL_SUB_FORMAT;
+  args.propagat_sub_format = sub_format;
 
   // 3. heavy format
   for (const auto &heavy_format : FE_HEAVY_FORMAT_VECTOR) {
@@ -466,12 +462,8 @@ Status FormatDtypeOpBuiltinSelector::UpdateFormatMap(const bool &is_input, const
     InputOrOutputInfoPtr input_or_output_info_ptr =
     GetInputOrOutputUniqueName(is_input, index_map, i, op_kernel_info_ptr);
     const string &unique_name = input_or_output_info_ptr->GetUniqueName();
-    if (Configuration::Instance(AI_CORE_NAME).GetCheckSubformatEnable()) {
-      for (const auto &sub_format : sub_formats) {
-        sub_format_res[unique_name].emplace_back(sub_format);
-      }
-    } else {
-      sub_format_res[unique_name].emplace_back(SUPPORT_ALL_SUB_FORMAT);
+    for (const auto &sub_format : sub_formats) {
+      sub_format_res[unique_name].emplace_back(sub_format);
     }
   }
   return SUCCESS;

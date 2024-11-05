@@ -1022,6 +1022,7 @@ bool SubOpsStore::CheckOpSupported(const ge::NodePtr &node_ptr, const bool &is_d
 void SubOpsStore::SetAttrParamTypeList(const ge::OpDescPtr &op_desc, const OpKernelInfoPtr &op_kernel_info_ptr,
     const SupportedFormatAndDtype &info) const {
   std::vector<uint32_t> input_type_list;
+  std::vector<std::string> input_name_list;
   for (const auto &index_name : info.input_index_name_map) {
     std::string input_name = index_name.second;
     InputOrOutputInfoPtr input_info;
@@ -1031,9 +1032,12 @@ void SubOpsStore::SetAttrParamTypeList(const ge::OpDescPtr &op_desc, const OpKer
       return;
     }
     input_type_list.emplace_back(static_cast<uint32_t>(input_info->GetParamType()));
+    input_name_list.emplace_back(input_info->GetName());
   }
   (void)ge::AttrUtils::SetListInt(op_desc, kInputParaTypeList, input_type_list);
+  (void)ge::AttrUtils::SetListStr(op_desc, kInputNameList, input_name_list);
   std::vector<uint32_t> output_type_list;
+  std::vector<std::string> output_name_list;
   for (const auto &index_name : info.output_index_name_map) {
     std::string output_name = index_name.second;
     InputOrOutputInfoPtr output_info;
@@ -1043,8 +1047,10 @@ void SubOpsStore::SetAttrParamTypeList(const ge::OpDescPtr &op_desc, const OpKer
       return;
     }
     output_type_list.emplace_back(static_cast<uint32_t>(output_info->GetParamType()));
+    output_name_list.emplace_back(output_info->GetName());
   }
   (void)ge::AttrUtils::SetListInt(op_desc, kOutputParaTypeList, output_type_list);
+  (void)ge::AttrUtils::SetListStr(op_desc, kOutputNameList, output_name_list);
   FE_LOGD("[GraphOpt][SetAttrParamType] Finish to set attr para_type_list for op[%s, %s].",
           op_desc->GetName().c_str(), op_desc->GetType().c_str());
   return;

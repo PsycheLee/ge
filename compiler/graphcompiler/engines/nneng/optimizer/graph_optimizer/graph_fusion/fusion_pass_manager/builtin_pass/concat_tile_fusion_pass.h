@@ -83,14 +83,14 @@ private:
   Status GetShapeLimited(const ge::DataType &data_type);
   bool GetConcatConstantNode(const ge::NodePtr &concat_node, int32_t &indx);
   Status RemoveTileEdge(vector<ge::NodePtr> &src_nodes, vector<ge::NodePtr> &dst_nodes,
-                        const ge::NodePtr &concat_node);
+                        const ge::NodePtr &concat_node) const;
   Status ConcatAddConcatDimsInfo(const ge::NodePtr &new_concat_node, std::vector<ge::NodePtr> &tile_inputs);
   Status AddConcatDim(const ge::OpDescPtr &replace_concat_node);
   Status AddConcatNode(const ge::NodePtr &concat_node, const ge::OpDescPtr &concat_tile,
                        const ge::NodePtr &tile_node, const std::vector<ge::NodePtr> tile_inputs);
   bool IsValidTileNode(const ge::NodePtr &tile_node, std::vector<int32_t> &tile_broadcast_dims);
   bool IsNeedToFusion(std::map<std::vector<int32_t>, std::vector<ge::NodePtr>> &concat_tile_inputs,
-                      std::vector<std::vector<ge::NodePtr>> &sorted_nodes);
+                      std::vector<std::vector<ge::NodePtr>> &sorted_nodes) const;
   Status UpdateConcatTileTensor(ge::OpDescPtr &new_concat_op_desc, ge::NodePtr &tile_node, const int64_t &concat_shape,
                                 const int64_t &concat_ori_shape, ge::GeTensorDesc &tile_input_output_tensor) const;
   Status GetConcatValueByConcatdim(const vector<ge::NodePtr> &inputs, int64_t &concat_shape_dim,
@@ -113,9 +113,9 @@ private:
                            const std::vector<pair<int32_t, ge::NodePtr>> &tmp_nodes) const;
 
   void SortContinuityTileNodes(std::vector<ge::NodePtr> &tile_nodes,
-                               std::vector<std::vector<ge::NodePtr>> &sorted_nodes);
-  
-  Status AddContrEdge(ge::NodePtr &tile_node, ge::NodePtr &new_concat_node);
+                               std::vector<std::vector<ge::NodePtr>> &sorted_nodes) const;
+
+  static Status AddContrEdge(ge::NodePtr &tile_node, ge::NodePtr &new_concat_node);
 
   int32_t concat_dim_{-1};
   ge::NodePtr concat_dim_input_node_{nullptr};

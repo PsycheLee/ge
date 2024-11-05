@@ -1700,6 +1700,23 @@ TEST_F(configuration_st, precision_mode_case1) {
   ret = FEContextUtils::GetPrecisionMode(precision_mode);
   EXPECT_EQ(ret, SUCCESS);
   EXPECT_EQ(precision_mode, "force_fp32");
+
+  options.clear();
+  options[ge::PRECISION_MODE_V2] = "cube_hif8";
+  ge::GetThreadLocalContext().SetGraphOption(options);
+  precision_mode = FEContextUtils::GetPrecisionMode();
+  EXPECT_EQ(precision_mode, "cube_hif8");
+  ret = FEContextUtils::GetPrecisionMode(precision_mode);
+  EXPECT_EQ(ret, SUCCESS);
+  EXPECT_EQ(precision_mode, "must_keep_origin_dtype");
+
+  options[ge::PRECISION_MODE_V2] = "mixed_hif8";
+  ge::GetThreadLocalContext().SetGraphOption(options);
+  precision_mode = FEContextUtils::GetPrecisionMode();
+  EXPECT_EQ(precision_mode, "mixed_hif8");
+  ret = FEContextUtils::GetPrecisionMode(precision_mode);
+  EXPECT_EQ(ret, SUCCESS);
+  EXPECT_EQ(precision_mode, "must_keep_origin_dtype");
 }
 
 TEST_F(configuration_st, session_graph_config_params_01) {

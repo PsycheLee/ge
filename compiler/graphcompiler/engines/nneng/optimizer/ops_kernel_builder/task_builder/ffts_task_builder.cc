@@ -516,9 +516,14 @@ Status FftsTaskBuilder::GenMixL2CtxDef(const ge::OpDescPtr &op_desc, FftsPlusCtx
   (void) ge::AttrUtils::GetInt(op_desc, kAttrScheduleMode, schedule_mode);
   mix_aic_aiv_ctx_def->set_schem(schedule_mode);
   bool no_ir_flag = op_desc->GetIrInputs().empty() && op_desc->GetIrOutputs().empty();
-  FE_LOGD("Set schedule mode[%u] on task of op[%s, %s] with no IR flag:%d.", schedule_mode, op_desc->GetNamePtr(),
-          op_desc->GetTypePtr(), no_ir_flag);  
-  if (!ge::AttrUtils::HasAttr(op_desc, kAttrNameIsFusionOp) && !no_ir_flag) {
+  std::string dyn_mode;
+  (void)ge::AttrUtils::GetStr(op_desc, fe::kAttrDynamicParamMode, dyn_mode);
+  std::string opt_mode;
+  (void)ge::AttrUtils::GetStr(op_desc, fe::kAttrOptionalInputMode, opt_mode);
+  bool need_args_format = (dyn_mode == fe::kFoldedWithDesc || opt_mode == fe::kGenPlaceholder);
+  FE_LOGD("Set schedule mode[%u] on task of op[%s, %s] with no IR flag:%d, need args format[%d].", schedule_mode,
+          op_desc->GetNamePtr(), op_desc->GetTypePtr(), no_ir_flag, need_args_format);
+  if (!ge::AttrUtils::HasAttr(op_desc, kAttrNameIsFusionOp) && !no_ir_flag && need_args_format) {
     ArgsFormatConstructor args_construct(op_desc, true);
     if (args_construct.ConstructNodeArgsDesc() != SUCCESS) {
       FE_LOGE("[FFTSTaskBuilder] [GenMixL2CtxDef] Construct args desc failed.");

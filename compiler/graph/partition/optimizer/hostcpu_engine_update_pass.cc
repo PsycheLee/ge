@@ -15,7 +15,7 @@
 #include "graph/ge_local_context.h"
 #include "external/ge/ge_api_types.h"
 #include "common/math/math_util.h"
-#include "graph/optimization_option_info.h"
+#include "graph/option/optimization_option_info.h"
 #include "register/optimization_option_registry.h"
 
 namespace ge {

@@ -819,7 +819,7 @@ Status OpKernelInfoConstructor::InitDtypeAndAllFormat(const map<string, string> 
   return SUCCESS;
 }
 
-Status OpKernelInfoConstructor::InitFallback(const OpContent &op_content, const OpKernelInfoPtr &op_kernel_info) {
+Status OpKernelInfoConstructor::InitFallback(const OpContent &op_content, const OpKernelInfoPtr &op_kernel_info) const {
   if (ParseFallbackFlags(op_content, STR_UNKNOWN_SHAPE_ENABLE,
       op_kernel_info->fallback_flags_.unknown_shape_fallbacks) != SUCCESS) {
     return FAILED;
@@ -910,24 +910,20 @@ Status OpKernelInfoConstructor::InitDtypeAndFormat(const map<string, string> &ma
     input_or_output_info->supported_dtypes_.push_back(dtype);
   }
 
-  if (Configuration::Instance(AI_CORE_NAME).GetCheckSubformatEnable()) {
-    for (auto &one_sub_format_str : sub_format_str_vec) {
-      int64_t subformat = DEFAULT_SUB_FORMAT;
-      try {
-        subformat = std::stoll(one_sub_format_str);
-        if (subformat > UINT16_MAX || subformat < SUPPORT_ALL_SUB_FORMAT) {
-          REPORT_FE_ERROR("[InitOpInfoLib][InitOpKernel] Subformat %s value is illegal!", one_sub_format_str.c_str());
-          return FAILED;
-        }
-      } catch (const std::exception &e) {
-        FE_LOGW("[InitOpInfoLib][InitOpKernel] Sub_format:%s transform failed, use default value.",
-                one_sub_format_str.c_str());
+  for (auto &one_sub_format_str : sub_format_str_vec) {
+    int64_t subformat = DEFAULT_SUB_FORMAT;
+    try {
+      subformat = std::stoll(one_sub_format_str);
+      if (subformat > UINT16_MAX || subformat < SUPPORT_ALL_SUB_FORMAT) {
+        REPORT_FE_ERROR("[InitOpInfoLib][InitOpKernel] Subformat %s value is illegal!", one_sub_format_str.c_str());
         return FAILED;
       }
-      input_or_output_info->supported_sub_formats_.emplace_back(static_cast<uint32_t>(subformat));
+    } catch (const std::exception &e) {
+      FE_LOGW("[InitOpInfoLib][InitOpKernel] Sub_format:%s transform failed, use default value.",
+              one_sub_format_str.c_str());
+      return FAILED;
     }
-  } else {
-    input_or_output_info->supported_sub_formats_.emplace_back(SUPPORT_ALL_SUB_FORMAT);
+    input_or_output_info->supported_sub_formats_.emplace_back(static_cast<uint32_t>(subformat));
   }
   return SUCCESS;
 }
