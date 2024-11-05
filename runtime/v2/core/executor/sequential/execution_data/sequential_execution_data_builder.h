@@ -10,6 +10,7 @@
 #ifndef AIR_CXX_RUNTIME_V2_CORE_BUILDER_EXECUTION_DATA_BUILDER_SEQUENTIAL_EXECUTION_DATA_BUILDER_H_
 #define AIR_CXX_RUNTIME_V2_CORE_BUILDER_EXECUTION_DATA_BUILDER_SEQUENTIAL_EXECUTION_DATA_BUILDER_H_
 #include "core/builder/execution_data_builder/execution_data_builder.h"
+#include "core/executor/sequential/executor/sequential_executor.h"
 #include "sequential_execution_data.h"
 #include "core/builder/graph_node.h"
 #include "common/plugin/ge_util.h"
@@ -50,8 +51,12 @@ class SequentialExecutionDataBuilder : public ExecutionDataBuilder {
   explicit SequentialExecutionDataBuilder(GraphExecutorBuilder &executor_builder);
 
   ResourceGuardPtr Build() override;
-  std::vector<std::pair<ge::FastNode *, Node *>> &GetOrderedGraphToExeNodes() override {
+  std::vector<std::pair<ge::FastNode *, Node *>> &GetOrderedGraphToExeNodes() {
     return ordered_graph_to_exe_nodes_;
+  }
+
+  std::pair<ExeGraphExecutor::ExecuteFunc, ExeGraphExecutor::ExecuteWithCallbackFunc> GetExecuteFunc() const override {
+    return {SequentialExecute, SequentialExecuteWithCallback};
   }
 
   ge::graphStatus Build(SequentialExecutionData *execution_data, ResourceGuard *resource_guard, GraphNode &graph_nodes);

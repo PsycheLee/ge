@@ -612,6 +612,9 @@ TEST(UtestIrCommon, check_param_failed) {
   ret = CheckEnableSingleStreamParamValid(param_invalid);
   EXPECT_EQ(ret, PARAM_INVALID);
 
+  ret = CheckExternalWeightParamValid(param_invalid);
+  EXPECT_EQ(ret, PARAM_INVALID);
+
   ret = CheckAcParallelEnableParamValid(param_invalid);
   EXPECT_NE(ret, SUCCESS);
 

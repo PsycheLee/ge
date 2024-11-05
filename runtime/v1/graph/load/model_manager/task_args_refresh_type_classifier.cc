@@ -60,12 +60,14 @@ class OneTaskRefreshTypeClassifier {
  public:
   OneTaskRefreshTypeClassifier(const TaskArgsRefreshTypeClassifier &classifer, size_t task_index, bool need_log,
                                uint64_t &task_refresh_type,
-                               std::vector<TaskArgsRefreshTypeClassifier::TaskFixedAddr> &fixed_addrs)
+                               std::vector<TaskArgsRefreshTypeClassifier::TaskFixedAddr> &fixed_addrs,
+                               bool is_physical_memory_refreshable = false)
       : classifer_(classifer),
         task_index_(task_index),
         need_log_(need_log),
         task_refresh_type_(task_refresh_type),
-        fixed_addrs_(fixed_addrs) {}
+        fixed_addrs_(fixed_addrs),
+        is_physical_memory_refreshable_(is_physical_memory_refreshable) {}
   void ClassifyAddrs(const std::vector<AddrDesc> &addrs, TaskArgsRefreshTypeClassifier::IndexType it,
                      std::vector<uint64_t> &refresh_types) {
     refresh_types.resize(addrs.size(), 0UL);
@@ -79,7 +81,7 @@ class OneTaskRefreshTypeClassifier {
        * | not support refresh | 0                        | 0, fixed memory        |
        */
       auto addr_refresh_type = classifer_.GetRefreshTypeByLogicalAddr(addr_desc);
-      if ((addr_refresh_type != 0UL) && (!addr_desc.support_refresh)) {
+      if (((addr_refresh_type != 0UL) || is_physical_memory_refreshable_) && (!addr_desc.support_refresh)) {
         addr_refresh_type = 0UL;
         fixed_addrs_.push_back({task_index_, i, it});
         if (need_log_) {
@@ -108,6 +110,7 @@ class OneTaskRefreshTypeClassifier {
   // task级别的出参，构造时传入
   uint64_t &task_refresh_type_;
   std::vector<TaskArgsRefreshTypeClassifier::TaskFixedAddr> &fixed_addrs_;
+  bool is_physical_memory_refreshable_;
 };
 /**
  * 根据识别出的fixed addrs在图上做扩散推导，识别出被其影响到的所有anchor并做标注，
@@ -304,13 +307,14 @@ uint64_t TaskArgsRefreshTypeClassifier::GetRefreshTypeByLogicalAddr(const AddrDe
 }
 Status TaskArgsRefreshTypeClassifier::ClassifyMultiTasks(const vector<TaskRunParam> &params,
                                                          std::vector<TaskRefreshType> &task_indexes_to_refresh_type,
-                                                         FixedAddrs &fixed_addrs) const {
+                                                         FixedAddrs &fixed_addrs,
+                                                         bool is_physical_memory_refreshable) const {
   const bool need_log = IsLogEnable(GE_MODULE_NAME, DLOG_DEBUG);
   task_indexes_to_refresh_type.resize(params.size(), {0, {}, {}, {}});
   std::vector<TaskFixedAddr> src_fixed_addrs;
   for (size_t i = 0U; i < params.size(); ++i) {
     OneTaskRefreshTypeClassifier classifier(*this, i, need_log, task_indexes_to_refresh_type[i].task_refresh_type,
-                                            src_fixed_addrs);
+                                            src_fixed_addrs, is_physical_memory_refreshable);
     classifier.ClassifyAddrs(params[i].parsed_input_addrs, kInput, task_indexes_to_refresh_type[i].input_refresh_types);
     classifier.ClassifyAddrs(params[i].parsed_output_addrs, kOutput,
                              task_indexes_to_refresh_type[i].output_refresh_types);

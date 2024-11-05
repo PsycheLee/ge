@@ -351,8 +351,8 @@ ge::Status BuildTilingAppendMemCheckArgsSize(const ge::NodePtr &node, const std:
   std::map<size_t, std::pair<size_t, size_t>> ir_output_2_range;
   const auto &op_desc = node->GetOpDesc();
   GE_ASSERT_SUCCESS(ge::ArgsFormatDesc::Parse(op_desc, args_format_str, args_descs));
-  GE_ASSERT_GRAPH_SUCCESS(ge::OpDescUtils::GetIrInputInstanceDescRange(op_desc, ir_input_2_range));
-  GE_ASSERT_GRAPH_SUCCESS(ge::OpDescUtils::GetIrOutputDescRange(op_desc, ir_output_2_range));
+  (void)ge::OpDescUtils::GetIrInputInstanceDescRange(op_desc, ir_input_2_range);
+  (void)ge::OpDescUtils::GetIrOutputDescRange(op_desc, ir_output_2_range);
   for (const auto &arg_desc : args_descs) {
     size_t arg_size = 0UL;
     switch (arg_desc.addr_type) {
@@ -392,6 +392,14 @@ ge::Status BuildTilingAppendMemCheckArgsSize(const ge::NodePtr &node, const std:
         GELOGD("[Tiling] BuildTilingAppendMemCheckArgsSize node[%s], ir_idx:%d, arg_size:0 output num:%zu",
               node->GetNamePtr(), arg_desc.ir_idx, ir_range.second);
         out_args_sizes.insert(out_args_sizes.end(), ir_range.second, 0L);
+        break;
+      }
+      case ge::AddrType::INPUT_INSTANCE: {
+        in_args_sizes.push_back(0L);
+        break;
+      }
+      case ge::AddrType::OUTPUT_INSTANCE: {
+        out_args_sizes.push_back(0L);
         break;
       }
       default:  // workspace tiling等无需处理

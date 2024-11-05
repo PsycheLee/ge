@@ -11,6 +11,7 @@
 #define AIR_CXX_RUNTIME_V2_CORE_BUILDER_EXECUTION_DATA_BUILDER_TOPOLOGICAL_EXECUTION_DATA_BUILDER_H_
 #include "core/executor/sequential/execution_data/sequential_execution_data_builder.h"
 #include "core/builder/graph_node.h"
+#include "core/executor/topological/executor/topological_executor.h"
 namespace gert {
 class TopologicalExecutionDataBuilder : public ExecutionDataBuilder {
  public:
@@ -28,8 +29,12 @@ class TopologicalExecutionDataBuilder : public ExecutionDataBuilder {
   ge::graphStatus Build(TopologicalExecutionData *execution_data, ResourceGuard *resource_guard,
                         GraphNode &graph_nodes);
 
-  std::vector<std::pair<ge::FastNode *, Node *>> &GetOrderedGraphToExeNodes() override {
+  std::vector<std::pair<ge::FastNode *, Node *>> &GetOrderedGraphToExeNodes() {
     return base_ed_builder_.GetOrderedGraphToExeNodes();
+  }
+
+  std::pair<ExeGraphExecutor::ExecuteFunc, ExeGraphExecutor::ExecuteWithCallbackFunc> GetExecuteFunc() const override {
+    return {TopologicalExecute, TopologicalExecuteWithCallback};
   }
 
  private:

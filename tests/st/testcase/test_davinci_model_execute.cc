@@ -522,16 +522,17 @@ TEST_F(DavinciModelTest, sample_davinci_model_static_memory_no_tiling) {
   const std::vector<GeTensor> sync_inputs{ sync_tensor_0, sync_tensor_1, sync_tensor_2, sync_tensor_3 };
 
   std::vector<uint32_t> model_ids;
-  setenv(kEnvGeuseStaticMemory, "1", 1);
+  setenv(kEnvGeuseStaticMemory, "4", 1);
   {
     // Test LoadModelOnline: RunAsyncListener
     const auto ge_root_model = MakeShared<GeRootModel>();
-  ge_root_model->Initialize(graph);
+    ge_root_model->Initialize(graph);
     auto flow_root_model = MakeShared<FlowModel>(graph);
     const auto graph_node = MakeShared<GraphNode>(graph->GetGraphID());
     ge_root_model->SetSubgraphInstanceNameToModel(graph->GetName(), ge_model);
     flow_root_model->AddSubModel(ge_root_model);
     graph_node->SetFlowModel(flow_root_model);
+    graph_node->SetAsync(false);
     graph_node->IncreaseLoadCount();
 
     // Callback for execute.

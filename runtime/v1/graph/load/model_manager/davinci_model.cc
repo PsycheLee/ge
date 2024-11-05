@@ -94,6 +94,8 @@ constexpr const char *kModelProfStageStr[kMdlProfStageNameEnd + 1] = {
     "DoTaskSink",
     "unknown"};
 
+const std::string kPurpose("feature map,used for op input and output");
+
 const char *GetModelProfStageStr(ModelProfStage stage_name) {
   if (stage_name > kMdlProfStageNameEnd) {
     stage_name = kMdlProfStageNameEnd;
@@ -217,6 +219,7 @@ DavinciModel::DavinciModel(const int32_t priority, const std::shared_ptr<ModelLi
   op_list_.clear();
   operator_list_.clear();
   skt_info_ = {0U, 0U, 0U, 0U, nullptr, nullptr, {}, {}, {}, {}, {}, RT_KERNEL_DEFAULT, -1, 0U, nullptr};
+  support_extend_memory_full_ = VarManager::IsGeUseExtendSizeMemoryFull();
   args_manager_.Init(this);
 }
 
@@ -270,11 +273,11 @@ void DavinciModel::DestroyResources() {
     }
 
     for (size_t i = 0U; i < event_list_.size(); ++i) {
-      GE_LOGW_IF(rtEventDestroySync(event_list_[i]) != RT_ERROR_NONE, "Destroy event failed, index: %zu", i);
+      GE_LOGW_IF(rtEventDestroy(event_list_[i]) != RT_ERROR_NONE, "Destroy event failed, index: %zu", i);
     }
 
     for (const auto &it : stream_2_event_) {
-      GE_LOGW_IF(rtEventDestroySync(it.second) != RT_ERROR_NONE, "Destroy event failed");
+      GE_LOGW_IF(rtEventDestroy(it.second) != RT_ERROR_NONE, "Destroy event failed");
     }
 
     ReleaseTask();
@@ -1361,13 +1364,19 @@ Status DavinciModel::InitNoTaskAndDumpNeededNode(const OpDescPtr &op_desc) {
 /// @return Status
 ///
 Status DavinciModel::InitDataOp(const ComputeGraphPtr &graph, const NodePtr &node, uint32_t &data_op_index,
-                                std::map<uint32_t, OpDescPtr> &index_to_data,
-                                std::set<uint64_t> &input_outside_addrs) {
+                                std::map<uint32_t, OpDescPtr> &index_to_data, std::set<uint64_t> &input_outside_addrs) {
   // op_desc Checked by Init: Data, valid.
   const auto op_desc = node->GetOpDesc();
   if (node->GetOwnerComputeGraph() != graph) {
     GELOGI("Skip Data node: %s in subgraph.", op_desc->GetName().c_str());
     return SUCCESS;
+  }
+  if (node->GetOwnerComputeGraphBarePtr()->GetParentNode() != nullptr) {
+    if (std::strcmp(node->GetTypePtr(),REFDATA) == 0) {
+      GELOGD("Skip RefData node: %s in subgraph %s.", op_desc->GetName().c_str(),
+        node->GetOwnerComputeGraphBarePtr()->GetName().c_str());
+      return SUCCESS;
+    }
   }
 
   uint32_t data_index = data_op_index++;
@@ -4354,6 +4363,15 @@ void DavinciModel::ReturnSequenceResult(const std::shared_ptr<RunArgs> &args, co
 
 void DavinciModel::OnComputeDoneWithResultCallback(const std::shared_ptr<RunArgs> &args, const uint32_t data_id,
                                                    uint32_t result, std::vector<Tensor> &outputs) {
+  // 静态shape和动态shape都启用了扩展模式
+  std::shared_ptr<ActiveMemoryAllocator> mem_allocator = nullptr;
+  if (support_extend_memory_full_) {
+    mem_allocator =
+        SessionMemAllocator<ActiveMemoryAllocator>::Instance().GetMemAllocator(session_id_, GetDeviceId());
+    if (mem_allocator != nullptr) {
+      mem_allocator->Recycle(active_memorys_);
+    }
+  }
   if (args != nullptr) {
     args->callback(result, outputs);
   } else {
@@ -4441,6 +4459,9 @@ void DavinciModel::Run() {
         data_blob.placement = static_cast<uint32_t>(tensor_desc.GetPlacement());
         current_data.blobs.push_back(data_blob);
       }
+    }
+    if (MallocPhysicalMemory() != SUCCESS) {
+      return;
     }
 
     // 当前流程模型的所有输入都走强制拷贝, 此处只需刷新1次就可以
@@ -4534,7 +4555,6 @@ void DavinciModel::Run() {
     // model run finished
     GELOGI("run iterator count is %lu, model_id:%u", iterator_count_, model_id_);
   }
-
   GELOGI("Model run end, model id:%u", model_id_);
 }
 
@@ -4894,7 +4914,7 @@ uint32_t DavinciModel::GetBlockDim(const rtModelTaskType_t type, const domi::Tas
   uint32_t block_dim = 0;
   bool is_tiling_depend = false;
   ccKernelType kernel_type = ge::ccKernelType::INVALID;
-
+  
   if ((type == RT_MODEL_TASK_KERNEL) || (type == RT_MODEL_TASK_VECTOR_KERNEL)) {
     const auto &context = task_def.kernel().context();
     kernel_type = static_cast<ccKernelType>(context.kernel_type());
@@ -6470,7 +6490,6 @@ Status DavinciModel::InitEntryTask() {
 uint8_t *DavinciModel::MallocFeatureMapMem(const size_t data_size) {
   uint8_t *temp_mem_base = nullptr;
   auto &mem_instance = MemManager::Instance().MemInstance(RT_MEMORY_HBM);
-  const std::string purpose("feature map,used for op input and output");
   if ((!is_static_model_addr_fixed_) && ModelUtils::IsGeUseExtendSizeMemory()) {
     auto mem_allocator =
         SessionMemAllocator<ActiveMemoryAllocator>::Instance().GetMemAllocator(session_id_, GetDeviceId());
@@ -6490,7 +6509,8 @@ uint8_t *DavinciModel::MallocFeatureMapMem(const size_t data_size) {
       }
     }
 
-    temp_mem_base = mem_allocator->MallocMemory(purpose, logical_memorys, GetDeviceId());
+    temp_mem_base = mem_allocator->MallocMemory(kPurpose, logical_memorys, active_memorys_, GetDeviceId());
+    support_extend_memory_full_ = (!is_async_mode_) && mem_allocator->IsSupportExpandableMemoryFull();
     runtime_param_.fm_memory_infos.clear();
     for (const auto &info : logical_memorys) {
       // 更新合并后内存分段信息
@@ -6527,7 +6547,7 @@ uint8_t *DavinciModel::MallocFeatureMapMem(const size_t data_size) {
       data_size, fixed_mem_size_);
     const size_t mem_size = data_size - fixed_mem_size_;
 
-    temp_mem_base = mem_instance.MallocMemory(purpose, mem_size, GetDeviceId());
+    temp_mem_base = mem_instance.MallocMemory(kPurpose, mem_size, GetDeviceId());
     GE_ASSERT_NOTNULL(temp_mem_base);
     auto ret = rtMemset(temp_mem_base, mem_size, 0U, mem_size);
     if (ret != RT_ERROR_NONE) {
@@ -7542,5 +7562,20 @@ void DavinciModel::CollectHcomRelatedStreams(const OpDescPtr &op_desc) {
     (void)hcom_attach_streams_.emplace(static_cast<uint32_t>(attach_stream_id));
     GELOGI("hcom valid attached stream id: %ld.", attach_stream_id);
   }
+}
+
+bool DavinciModel::GetPhysicalMemoryRefreshable() const {
+  return support_extend_memory_full_;
+}
+
+Status DavinciModel::MallocPhysicalMemory() {
+  // 静态shape和动态shape都启用了扩展模式，加载时已经分配好内存，首次执行不要再分配
+  if ((!is_first_execute_) && support_extend_memory_full_) {
+    auto mem_allocator =
+        SessionMemAllocator<ActiveMemoryAllocator>::Instance().GetMemAllocator(session_id_, GetDeviceId());
+    GE_ASSERT_NOTNULL(mem_allocator);
+    return mem_allocator->MallocPhysicalMemory(kPurpose, active_memorys_);
+  }
+  return SUCCESS;
 }
 }  // namespace ge

@@ -1107,6 +1107,49 @@ TEST_F(UtestDavinciModel, init_data_op_subgraph) {
   EXPECT_TRUE(data_by_index.empty());
 }
 
+TEST_F(UtestDavinciModel, init_data_op_subgraph_with_refdata) {
+  DavinciModel model(0, nullptr);
+  model.runtime_param_.mem_base = 0x08000000;
+  model.runtime_param_.mem_size = 5120000;
+
+  GeTensorDesc tensor(GeShape(), FORMAT_NCHW, DT_FLOAT);
+  TensorUtils::SetSize(tensor, 512);
+
+  ComputeGraphPtr root_graph = MakeShared<ComputeGraph>("main");
+  OpDescPtr op_partition = CreateOpDesc("partitionedcall", PARTITIONEDCALL);
+  op_partition->AddInputDesc(tensor);
+  op_partition->AddOutputDesc(tensor);
+  op_partition->SetInputOffset({1024});
+  op_partition->SetOutputOffset({1024});
+  NodePtr partitioned_node = root_graph->AddNode(op_partition);
+
+  ComputeGraphPtr graph = MakeShared<ComputeGraph>("default");
+  OpDescPtr op_input = CreateOpDesc("data", DATA);
+  op_input->AddInputDesc(tensor);
+  op_input->AddOutputDesc(tensor);
+  op_input->SetInputOffset({1024});
+  op_input->SetOutputOffset({1024});
+  NodePtr node = graph->AddNode(op_input);
+
+  OpDescPtr op_refdata = CreateOpDesc("refdata", REFDATA);
+  op_refdata->AddInputDesc(tensor);
+  op_refdata->AddOutputDesc(tensor);
+  op_refdata->SetInputOffset({1024});
+  op_refdata->SetOutputOffset({1024});
+  NodePtr refdata_node = graph->AddNode(op_refdata);
+  graph->SetParentGraph(root_graph);
+  graph->SetParentNode(partitioned_node);
+  GraphUtils::AddEdge(node->GetOutControlAnchor(), refdata_node->GetInControlAnchor());
+
+  uint32_t data_op_index = 0;
+  map<uint32_t, OpDescPtr> data_by_index;
+  set<uint64_t> input_outside_addrs;
+  EXPECT_EQ(model.InitDataOp(graph, refdata_node, data_op_index, data_by_index, input_outside_addrs), SUCCESS);
+
+  EXPECT_TRUE(data_by_index.empty());
+  EXPECT_TRUE(input_outside_addrs.empty());
+}
+
 TEST_F(UtestDavinciModel, init_netoutput_op_subgraph) {
   DavinciModel model(0, nullptr);
   model.runtime_param_.mem_base = 0x08000000;
@@ -3123,13 +3166,17 @@ TEST_F(UtestDavinciModel, init_tbe_handle_offline) {
 }
 
 TEST_F(UtestDavinciModel, run_with_task) {
-DavinciModel model(0, g_local_call_back);
+  std::map<std::string, std::string> graph_options;
+  graph_options[STATIC_MEMORY_POLICY] = "4";
+  GetThreadLocalContext().SetGraphOption(graph_options);
+  DavinciModel model(0, g_local_call_back);
   model.SetId(1);
   model.isGraphLevelSat_ = true;
 
   InputData input_data;
   OutputData output_data;
   auto data = MakeShared<InputDataWrapper>(input_data, output_data);
+  model.data_inputer_.Push(data);
   model.data_inputer_.Push(data);
   domi::ModelTaskDef model_task_def;
   domi::TaskDef *task = model_task_def.add_task();
@@ -3152,6 +3199,8 @@ DavinciModel model(0, g_local_call_back);
   EXPECT_EQ(model.ModelRunStart(), SUCCESS);
   sleep(5);
   EXPECT_EQ(model.ModelRunStop(), SUCCESS);
+  graph_options[STATIC_MEMORY_POLICY] = "";
+  GetThreadLocalContext().SetGraphOption(graph_options);
 }
 
 TEST_F(UtestDavinciModel, run_with_task_handle_input_data_fail) {
@@ -6298,14 +6347,15 @@ TEST_F(UtestDavinciModel, static_graph_memory_extend) {
   auto allocator = SessionMemAllocator<ActiveMemoryAllocator>::Instance()
       .GetMemAllocator(model2.GetSessionId());
   EXPECT_EQ(allocator->active_memorys_.size(), 3);
-  auto max_addr = std::max(allocator->active_memorys_[0].active_addr, allocator->active_memorys_[1].active_addr);
-  max_addr = std::max(max_addr, allocator->active_memorys_[2].active_addr);
+  auto max_addr = std::max(allocator->active_memorys_[0].active_addr + allocator->active_memorys_[0].total_size,
+                           allocator->active_memorys_[1].active_addr + allocator->active_memorys_[1].total_size);
+  max_addr = std::max(max_addr, allocator->active_memorys_[2].active_addr + allocator->active_memorys_[2].total_size);
   EXPECT_EQ(model2.GetFmMemoryInfos()[1].memory_base, model1.GetFmMemoryInfos()[0].memory_base);
   EXPECT_EQ(model2.GetRuntimeParam().GetMemAddr(1024), model2.GetFmMemoryInfos()[0].memory_base + 1024);
   EXPECT_EQ(model2.GetRuntimeParam().GetMemAddr(2048), model2.GetFmMemoryInfos()[1].memory_base);
   EXPECT_EQ(model2.GetRuntimeParam().GetMemAddr(5120), model2.GetFmMemoryInfos()[2].memory_base);
   EXPECT_EQ(model2.GetRuntimeParam().GetMemAddr(5120 + 512), model2.GetFmMemoryInfos()[2].memory_base + 512);
-  EXPECT_EQ(model2.GetRuntimeParam().GetMemAddr(6144), max_addr + 3072);
+  EXPECT_EQ(model2.GetRuntimeParam().GetMemAddr(6144), max_addr);
 
   DavinciModel model3(0, nullptr);
   EXPECT_TRUE(AttrUtils::SetInt(ge_model, ATTR_MODEL_MEMORY_SIZE, 2560));
@@ -6376,13 +6426,13 @@ TEST_F(UtestDavinciModel, static_graph_memory_extend_fail) {
         .GetMemAllocator(model1.GetSessionId())->active_memorys_.size(), 1);
 
     DavinciModel model2(0, nullptr);
-    EXPECT_TRUE(AttrUtils::SetInt(ge_model, ATTR_MODEL_MEMORY_SIZE, 7168));
+    EXPECT_TRUE(AttrUtils::SetInt(ge_model, ATTR_MODEL_MEMORY_SIZE, 2103296));
     EXPECT_TRUE(AttrUtils::SetInt(ge_model, ATTR_MODEL_ZERO_COPY_MEMORY_SIZE, 1024));
     sub_memory_infos.clear();
     sub_memory_infos.push_back({RT_MEMORY_HBM, 0, 2048});
     sub_memory_infos.push_back({RT_MEMORY_HBM, 2048, 3072});
-    sub_memory_infos.push_back({RT_MEMORY_HBM, 5120, 1024});
-    sub_memory_infos.push_back({RT_MEMORY_HBM, 6144, 1024});
+    sub_memory_infos.push_back({RT_MEMORY_HBM, 5120, 1024 * 1024 * 2});
+    sub_memory_infos.push_back({RT_MEMORY_HBM, 5120 + 1024 * 1024 * 2, 1024});
     (void) AttrUtils::SetListListInt(ge_model, ATTR_MODEL_SUB_MEMORY_INFO, sub_memory_infos);
 
     g_runtime_stub_mock = "rtMalloc";

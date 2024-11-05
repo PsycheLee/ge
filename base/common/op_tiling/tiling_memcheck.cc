@@ -73,7 +73,7 @@ ge::graphStatus AppendInputSizeAndDfxShapeInfo(const ge::OpDescPtr &op_desc,
     const std::vector<ge::ArgDesc> &arg_descs, std::vector<int64_t> &tiling_vec,
     std::vector<int64_t> &tiling_dfx_shape_info) {
   std::map<size_t, std::pair<size_t, size_t>> ir_input_2_range;
-  GE_ASSERT_GRAPH_SUCCESS(ge::OpDescUtils::GetIrInputInstanceDescRange(op_desc, ir_input_2_range));
+  (void)(ge::OpDescUtils::GetIrInputInstanceDescRange(op_desc, ir_input_2_range));
   size_t index = 0UL;
   auto input_descs = op_desc->GetAllInputsDescPtr();
   for (const auto &arg_desc : arg_descs) {
@@ -108,6 +108,19 @@ ge::graphStatus AppendInputSizeAndDfxShapeInfo(const ge::OpDescPtr &op_desc,
         index++;
         break;
       }
+      case ge::AddrType::INPUT_INSTANCE: {
+        const size_t instance_index = static_cast<size_t>(arg_desc.ir_idx);
+        GE_ASSERT_TRUE(instance_index < input_descs.size());
+        const auto tensor = input_descs.at(instance_index);
+        GE_ASSERT_NOTNULL(tensor);
+        int64_t tensor_size = 0L;
+        GE_ASSERT_SUCCESS(ge::TensorUtils::GetSize(*tensor, tensor_size));
+        GELOGI("Append input tensor size, node[%s], instance_idx:%d, tensor size: %lld", op_desc->GetNamePtr(),
+               arg_desc.ir_idx, tensor_size);
+        tiling_vec.emplace_back(tensor_size);
+        TilingAppendDfxShapeInfo(tensor->GetShape(), tiling_dfx_shape_info);
+        break;
+      }
       case ge::AddrType::HIDDEN_INPUT: {
         const int64_t hidden_input_size = 32L; // HiddenInput固定拼入32字节跳过校验
         GELOGI("Append hidden input size, node[%s], size: %lld", op_desc->GetNamePtr(), hidden_input_size);
@@ -127,7 +140,7 @@ ge::graphStatus AppendOutputSizeAndDfxShapeInfo(
     std::vector<int64_t> &tiling_dfx_shape_info) {
   // tensor size
   std::map<size_t, std::pair<size_t, size_t>> ir_output_2_range;
-  GE_ASSERT_GRAPH_SUCCESS(ge::OpDescUtils::GetIrOutputDescRange(op_desc, ir_output_2_range));
+  (void)(ge::OpDescUtils::GetIrOutputDescRange(op_desc, ir_output_2_range));
   size_t index = 0UL;
   for (const auto &arg_desc : arg_descs) {
     switch(arg_desc.addr_type) {
@@ -151,6 +164,16 @@ ge::graphStatus AppendOutputSizeAndDfxShapeInfo(
         tiling_vec.emplace_back(tensor_size);
         TilingAppendDfxShapeInfo(tensor.GetShape(), tiling_dfx_shape_info);
         index++;
+        break;
+      }
+      case ge::AddrType::OUTPUT_INSTANCE: {
+        const auto tensor = op_desc->GetOutputDesc(static_cast<size_t>(arg_desc.ir_idx));
+        int64_t tensor_size = 0L;
+        GE_ASSERT_SUCCESS(ge::TensorUtils::GetSize(tensor, tensor_size));
+        GELOGI("Append output tensor size, node[%s], instance_idx:%d, tensor size: %lld", op_desc->GetNamePtr(),
+               arg_desc.ir_idx, tensor_size);
+        tiling_vec.emplace_back(tensor_size);
+        TilingAppendDfxShapeInfo(tensor.GetShape(), tiling_dfx_shape_info);
         break;
       }
       default:  // workspace tiling等无需处理

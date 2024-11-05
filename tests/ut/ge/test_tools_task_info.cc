@@ -2026,6 +2026,10 @@ void InitCmoAddrTaskDef(const ComputeGraphPtr &graph, domi::ModelTaskDef &model_
     if (max_size > 0) {
       AttrUtils::SetInt(cmo->GetOpDesc(), "max_size", max_size);
     }
+    GeTensorDesc tensor(GeShape({4, 4, 4, 4}), FORMAT_ND, DT_INT64);
+    TensorUtils::SetSize(tensor, 2048);
+    AttrUtils::SetInt(cmo->GetOpDesc(), "offset", 512);
+    cmo->GetOpDesc()->UpdateInputDesc(0, tensor);
     auto &task_def = *model_def.add_task();
     task_def.set_type(RT_MODEL_TASK_CMO_ADDR);
     auto &cmo_task_def = *task_def.mutable_cmo_addr_task();

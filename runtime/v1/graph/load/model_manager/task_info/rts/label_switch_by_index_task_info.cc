@@ -88,7 +88,7 @@ Status LabelSwitchByIndexTaskInfo::Init(const domi::TaskDef &task_def, DavinciMo
 }
 
 Status LabelSwitchByIndexTaskInfo::InitIndexValue(const DavinciModel &davinci_model, const IowAddrs &iow_addrs) {
-  if (davinci_model.IsFeatureBaseRefreshable()) {
+  if (davinci_model.IsFeatureBaseRefreshable() || davinci_model.GetPhysicalMemoryRefreshable()) {
     index_value_ = ValueToPtr(iow_addrs.input_logic_addrs[0U].logic_addr);
   }
 

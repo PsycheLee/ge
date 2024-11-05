@@ -1116,22 +1116,6 @@ Status HeterogeneousExchangeService::CopyMbufTo(void *m_buf, void *data,
   return SUCCESS;
 }
 
-Status HeterogeneousExchangeService::GetTimeoutFromOption(const std::string option_str, int32_t &user_set_times) {
-  std::string option_timeout;
-  if ((GetContext().GetOption(option_str, option_timeout) == GRAPH_SUCCESS) && (!option_timeout.empty())) {
-    try {
-      user_set_times = std::stoi(option_timeout);
-    } catch (std::out_of_range &) {
-      GELOGE(FAILED, "[Queue] Option timeout:%s is out of range.", option_timeout.c_str());
-      return FAILED;
-    } catch (std::invalid_argument &) {
-      GELOGE(FAILED, "[Queue] Option timeout:%s is invalid.", option_timeout.c_str());
-      return FAILED;
-    }
-  }
-  return SUCCESS;
-}
-
 Status HeterogeneousExchangeService::GenTransId(const int32_t device_id, const uint32_t queue_id, uint64_t &trans_id,
                                                 const uint64_t user_assign_trans_id) {
   if (user_assign_trans_id == UINT64_MAX) {

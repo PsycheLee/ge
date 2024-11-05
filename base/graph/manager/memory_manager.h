@@ -36,6 +36,8 @@ class ExpandableMemoryAllocator {
   virtual Status FreeMemory() = 0;
 
   virtual bool IsSupportExpandableMemory() const = 0;
+
+  virtual void SetReuse(bool reuse) = 0;
 };
 using ExpandableMemoryAllocatorPtr = std::shared_ptr<ExpandableMemoryAllocator>;
 class MemoryManager {

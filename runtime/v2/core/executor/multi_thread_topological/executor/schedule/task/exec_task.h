@@ -43,7 +43,7 @@ class ExecTask : public LinkNode<ExecTask> {
   }
   void Dump() const;
 
-  bool GetIsExecuted() const;
+  ge::graphStatus GetKernelRet() const;
 
   ge::Status Execute();
   ge::Status Execute(int sub_graph_type, ExecutorSubscriber *es);
@@ -52,7 +52,7 @@ class ExecTask : public LinkNode<ExecTask> {
  private:
   size_t task_id_{0U};
   ExecTaskType type_{ExecTaskType::NORMAL};
-  bool is_success_execute_{false};
+  ge::graphStatus kernel_ret_{ge::GRAPH_SUCCESS};
   std::vector<Node *> task_node_list_;
 };
 }  // namespace gert

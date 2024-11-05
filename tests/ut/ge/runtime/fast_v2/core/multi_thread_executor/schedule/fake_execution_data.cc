@@ -29,6 +29,11 @@ UINT32 KernelSpy::KernelStubFailed(KernelRunContext *context) {
   return kStatusFailed;
 }
 
+UINT32 KernelSpy::KernelStubEndOfSequence(KernelRunContext *context) {
+  std::lock_guard lock(KernelSpy::mutex);
+  return ge::END_OF_SEQUENCE;
+}
+
 void KernelSpy::Clear() {
   std::lock_guard lock(KernelSpy::mutex);
   KernelSpy::GetInstance().nodes.clear();

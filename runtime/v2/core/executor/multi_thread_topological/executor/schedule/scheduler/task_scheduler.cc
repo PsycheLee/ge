@@ -110,11 +110,9 @@ ge::Status TaskScheduler::RecycleTasks() {
     }
     if (completed_tasks.size() > 0) {
       total_completed_count_ += completed_tasks.size();
-      GE_ASSERT_SUCCESS(task_producer_->Recycle(completed_tasks));
-      break;
+      return task_producer_->Recycle(completed_tasks);
     }
   }
-  return ge::SUCCESS;
 }
 
 ge::graphStatus TaskScheduler::Prepare(const ScheduleData &data) {
@@ -139,8 +137,9 @@ KernelStatus TaskScheduler::Schedule() {
       SleepWorkers();
       return kStatusSuccess;
     }
-    if (RecycleTasks() != ge::SUCCESS) {
-      return kStatusFailed;
+    auto ret = RecycleTasks();
+    if (ret != ge::SUCCESS) {
+      return ret;
     }
   }
 }
@@ -164,8 +163,9 @@ KernelStatus TaskScheduler::Schedule(int sub_graph_type, ExecutorSubscriber *es)
       es->callback(sub_graph_type, es->arg, kModelEnd, nullptr, kStatusSuccess);
       return kStatusSuccess;
     }
-    if (RecycleTasks() != ge::SUCCESS) {
-      return kStatusFailed;
+    auto ret = RecycleTasks();
+    if (ret != ge::SUCCESS) {
+      return ret;
     }
   }
 }
