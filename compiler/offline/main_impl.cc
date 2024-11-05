@@ -852,6 +852,9 @@ class GFlagUtils {
     GE_CHK_BOOL_EXEC(CheckEnableSingleStreamParamValid(std::string(FLAGS_enable_single_stream)) == SUCCESS,
                      return FAILED, "[Check][EnableSingleStream]failed!");
 
+    GE_CHK_BOOL_EXEC(CheckExternalWeightParamValid(std::string(FLAGS_external_weight)) == SUCCESS,
+                     return FAILED, "[Check][ExternalWeight]failed!");
+
     GE_CHK_BOOL_EXEC(CheckAcParallelEnableParamValid(std::string(FLAGS_ac_parallel_enable)) == SUCCESS,
                      return FAILED, "[Check][AcParallelEnable] failed!");
     GE_CHK_BOOL_EXEC(CheckTilingScheduleOptimizeParamValid(std::string(FLAGS_tiling_schedule_optimize)) == SUCCESS,

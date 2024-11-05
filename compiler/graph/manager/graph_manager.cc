@@ -3542,6 +3542,9 @@ Status GraphManager::Build(const GraphNodePtr &graph_node, ComputeGraphPtr &comp
 
   std::string external_weight = std::to_string(0);
   (void)GetContext().GetOption(EXTERNAL_WEIGHT, external_weight);
+  const std::set<std::string> valid_options = {"", "0", "1"};
+  GE_ASSERT_TRUE(valid_options.count(external_weight) > 0U, "Invalid option value: %s = %s, only support empty, 0 or 1",
+                 EXTERNAL_WEIGHT.c_str(), external_weight.c_str());
   GELOGI("Get option value success, %s = %s", EXTERNAL_WEIGHT.c_str(), external_weight.c_str());
   if (external_weight == "1") {
     std::string pne_id = PNE_ID_NPU;

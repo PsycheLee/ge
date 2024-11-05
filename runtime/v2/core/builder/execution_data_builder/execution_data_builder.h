@@ -17,11 +17,6 @@ class ExecutionDataBuilder {
   virtual ~ExecutionDataBuilder() = default;
 
   virtual ResourceGuardPtr Build() = 0;
-  /**
-   * 获取ExecutionData中nodes相同顺序的、执行图上node与ExecutionData上node的pair列表
-   * @return
-   */
-  virtual std::vector<std::pair<ge::FastNode *, Node *>> &GetOrderedGraphToExeNodes() = 0;
 
   virtual std::pair<ExeGraphExecutor::ExecuteFunc, ExeGraphExecutor::ExecuteWithCallbackFunc> GetExecuteFunc()
       const = 0;

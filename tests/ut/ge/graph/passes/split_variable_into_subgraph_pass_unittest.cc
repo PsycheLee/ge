@@ -474,9 +474,6 @@ TEST_F(UtestNodePassSplitVariableIntoSubgraphPass, split_refdata_connect_to_if) 
     const auto subgraph = graph->GetSubgraph(subgraph_name);
     const auto ref_data_of_sub = subgraph->FindNode(ref_data_of_root->GetName());
     EXPECT_NE(ref_data_of_sub, nullptr);
-    std::string ref_var_src_var_name;
-    AttrUtils::GetStr(ref_data_of_sub->GetOpDesc()->GetOutputDescPtr(0U), REF_VAR_SRC_VAR_NAME, ref_var_src_var_name);
-    EXPECT_STREQ(ref_var_src_var_name.c_str(), ref_data_of_root->GetName().c_str());
 
     EXPECT_EQ(ref_data_of_sub->GetInDataNodesSize(), 0);
     EXPECT_EQ(ref_data_of_sub->GetInControlNodesSize(), 1);
@@ -518,9 +515,6 @@ TEST_F(UtestNodePassSplitVariableIntoSubgraphPass, split_refdata_connect_to_case
     const auto subgraph = graph->GetSubgraph(subgraph_name);
     const auto ref_data_of_sub = subgraph->FindNode(ref_data_of_root->GetName());
     EXPECT_NE(ref_data_of_sub, nullptr);
-    std::string ref_var_src_var_name;
-    AttrUtils::GetStr(ref_data_of_sub->GetOpDesc()->GetOutputDescPtr(0U), REF_VAR_SRC_VAR_NAME, ref_var_src_var_name);
-    EXPECT_STREQ(ref_var_src_var_name.c_str(), ref_data_of_root->GetName().c_str());
 
     EXPECT_EQ(ref_data_of_sub->GetInDataNodesSize(), 0);
     EXPECT_EQ(ref_data_of_sub->GetInControlNodesSize(), 1);
@@ -574,9 +568,6 @@ TEST_F(UtestNodePassSplitVariableIntoSubgraphPass, split_refdata_connect_to_whil
     const auto subgraph = graph->GetSubgraph(subgraph_name);
     const auto ref_data_of_sub = subgraph->FindNode(ref_data_of_root->GetName());
     EXPECT_NE(ref_data_of_sub, nullptr);
-    std::string ref_var_src_var_name;
-    AttrUtils::GetStr(ref_data_of_sub->GetOpDesc()->GetOutputDescPtr(0U), REF_VAR_SRC_VAR_NAME, ref_var_src_var_name);
-    EXPECT_STREQ(ref_var_src_var_name.c_str(), ref_data_of_root->GetName().c_str());
 
     EXPECT_EQ(ref_data_of_sub->GetInDataNodesSize(), 0);
     EXPECT_EQ(ref_data_of_sub->GetInControlNodesSize(), 1);

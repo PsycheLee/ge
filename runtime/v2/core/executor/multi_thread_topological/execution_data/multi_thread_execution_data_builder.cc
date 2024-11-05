@@ -46,7 +46,7 @@ ResourceGuardPtr MultiThreadExecutionDataBuilder::Build(GraphNode &graph_nodes) 
   }
   GE_ASSERT_SUCCESS(CreateExecutionData(graph_nodes, &(execution_data->topo_ed), resource_guard.get()));
 
-  GE_ASSERT_SUCCESS(CreateKernelOutputs(GetOrderedGraphToExeNodes()));
+  GE_ASSERT_SUCCESS(CreateKernelOutputs(base_ed_builder_.GetOrderedGraphToExeNodes()));
   auto multi_thread_executor_option =
       reinterpret_cast<MultiThreadExecutorOption *>(GetExecutorBuilder().GetExecutorOption());
   auto thread_num = multi_thread_executor_option->GetThreadNum();

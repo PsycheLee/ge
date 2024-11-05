@@ -65,6 +65,24 @@ TEST_F(TaskSchedulerUnitTest, should_schedule_chain_task_in_single_worker) {
   delete scheduler;
 }
 
+TEST_F(TaskSchedulerUnitTest, schedule_kernel_task_end_of_squence) {
+  TaskSchedulerConfig cfg;
+  cfg.producer_cfg.type = TaskProducerType::KERNEL;
+  cfg.worker_cfgs.resize(1);
+
+  FakeExecutionData executionData(10);
+  executionData.Chain({0,1}).StartNodes({0});
+  executionData.FuncEndOfSequence(1, ge::END_OF_SEQUENCE);
+
+  auto scheduler = TaskSchedulerFactory::GetInstance().Create(cfg);
+  ASSERT_TRUE(scheduler != nullptr);
+
+  ASSERT_EQ(ge::GRAPH_SUCCESS, scheduler->Prepare(TaskScheduler::ScheduleData(executionData.Data())));
+
+  ASSERT_EQ(ge::END_OF_SEQUENCE, scheduler->Schedule());
+  delete scheduler;
+}
+
 TEST_F(TaskSchedulerUnitTest, should_schedule_chain_task_in_multiple_workers) {
   TaskSchedulerConfig cfg;
   cfg.producer_cfg.type = TaskProducerType::CHAIN;

@@ -173,6 +173,13 @@ static graphStatus CheckGlobalOptions(std::map<std::string, std::string> &global
   GE_CHK_BOOL_EXEC(ge::CheckEnableSingleStreamParamValid(enable_single_stream) == ge::SUCCESS,
       return ge::GRAPH_PARAM_INVALID, "[Check][EnableSingleStream] failed!");
 
+  // check external_weight
+  std::string enable_external_weight = global_options.find(ge::ir_option::EXTERNAL_WEIGHT) == global_options.end()
+                                           ? ""
+                                           : global_options[ge::ir_option::EXTERNAL_WEIGHT];
+  GE_CHK_BOOL_EXEC(ge::CheckExternalWeightParamValid(enable_external_weight) == ge::SUCCESS,
+                   return ge::GRAPH_PARAM_INVALID, "[Check][ExternalWeight] failed!");
+
   // check ac_parallel_enable
   std::string ac_parallel_enable = global_options.find(ge::ir_option::AC_PARALLEL_ENABLE) == global_options.end()
                                        ? ""

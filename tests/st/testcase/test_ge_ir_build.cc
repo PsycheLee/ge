@@ -992,6 +992,13 @@ TEST_F(GeIrBuildTest, TestBuildModel_single_stream_invalid) {
   EXPECT_NE(aclgrphBuildInitialize(init_options), SUCCESS);
 }
 
+TEST_F(GeIrBuildTest, TestBuildModel_external_weight_invalid) {
+  std::map<AscendString, AscendString> init_options = {
+      {ge::ir_option::EXTERNAL_WEIGHT, "invalid"}
+  };
+  EXPECT_NE(aclgrphBuildInitialize(init_options), SUCCESS);
+}
+
 TEST_F(GeIrBuildTest, TestBuildModel_ac_parallel_enable_invalid) {
   std::map<AscendString, AscendString> init_options = {
       {ge::ir_option::AC_PARALLEL_ENABLE, "invalid"}

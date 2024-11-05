@@ -44,6 +44,8 @@
 #include "common/summary_checker.h"
 #include "common/topo_checker.h"
 
+#include <stub/gert_runtime_stub.h>
+
 using namespace std;
 using namespace ge;
 namespace {
@@ -389,16 +391,17 @@ void RunAndCheckTrainGraphWithUserDefinedStorageFormat(Session &session) {
 }
 
 /*
-      variable               +--------------------+
+       refdata               +--------------------+
          |                   |         data       |
     partitioncall            |         /   \      |
          |                   |       cast1  cast2 |
       netoutput              |         |          |
                              |      netoutput     |
                              +--------------------+
+
 */
-ComputeGraphPtr BuildGraphVarPartitionedCallWithUnknownShapeSubgraph() {
-  std::vector<int64_t> shape = {8, -1, 16, 16};  // HWCN
+ComputeGraphPtr BuildGraphVarPartitionedCallWithSubgraph(bool main_graph_dynamic_flag, bool partition_dynamic_flag,
+                                                         const std::vector<int64_t> &shape) {
   auto variable = OP_CFG(REFDATA)
       .TensorDesc(FORMAT_ND, DT_FLOAT, shape)
       .InCnt(1)
@@ -406,9 +409,14 @@ ComputeGraphPtr BuildGraphVarPartitionedCallWithUnknownShapeSubgraph() {
       .InNames({"x"})
       .OutNames({"y"})
       .Build("variable");
+  auto partition = OP_CFG(PARTITIONEDCALL)
+      .TensorDesc(FORMAT_ND, DT_FLOAT, shape)
+      .InCnt(1)
+      .OutCnt(5)
+      .Build("partitioncall");
   auto main_graph = [&]() {
     DEF_GRAPH(g) {
-                   CHAIN(NODE(variable)->NODE("partitioncall", PARTITIONEDCALL)->NODE("NetOutput", "NetOutput"));
+                   CHAIN(NODE(variable)->NODE(partition)->NODE("NetOutput", "NetOutput"));
                  };
     return ToComputeGraph(g);
   }();
@@ -416,13 +424,16 @@ ComputeGraphPtr BuildGraphVarPartitionedCallWithUnknownShapeSubgraph() {
 
   auto p_node = main_graph->FindFirstNodeMatchType(PARTITIONEDCALL);
 
-  auto cast1 = OP_CFG(CAST).TensorDesc(FORMAT_ND, DT_FLOAT, shape).InCnt(1).OutCnt(1).Build("cast1");
+  auto cast1 = OP_CFG(RELU).TensorDesc(FORMAT_ND, DT_FLOAT, shape).InCnt(1).OutCnt(1).Build("cast1");
   auto cast2 = OP_CFG(CAST).TensorDesc(FORMAT_ND, DT_FLOAT, shape).InCnt(1).OutCnt(1).Build("cast2");
 
   auto sub_graph = [&]() {
     DEF_GRAPH(g) {
                    CHAIN(NODE("data", "Data")->NODE(cast1)->NODE("NetOutput1", "NetOutput"));
-                   CHAIN(NODE("data", "Data")->EDGE(0, 0)->NODE(cast2)->NODE("NetOutput1", "NetOutput"));
+                   CHAIN(NODE("data", "Data")->EDGE(0, 0)->NODE(cast2)->EDGE(0, 1)->NODE("NetOutput1"));
+                   CHAIN(NODE("data", "Data")->EDGE(0, 0)->NODE("cast3", CAST)->EDGE(0, 2)->NODE("NetOutput1"));
+                   CHAIN(NODE("data", "Data")->EDGE(0, 0)->NODE("cast4", CAST)->EDGE(0, 3)->NODE("NetOutput1"));
+                   CHAIN(NODE("data", "Data")->EDGE(0, 0)->NODE("cast5", CAST)->EDGE(0, 4)->NODE("NetOutput1"));
                  };
     return ToComputeGraph(g);
   }();
@@ -433,6 +444,9 @@ ComputeGraphPtr BuildGraphVarPartitionedCallWithUnknownShapeSubgraph() {
   auto netoutput_node = sub_graph->FindFirstNodeMatchType("NetOutput");
   ge::AttrUtils::SetInt(netoutput_node->GetOpDesc()->MutableInputDesc(0), ge::ATTR_NAME_PARENT_NODE_INDEX, 0);
   ge::AttrUtils::SetInt(netoutput_node->GetOpDesc()->MutableInputDesc(1), ge::ATTR_NAME_PARENT_NODE_INDEX, 1);
+  ge::AttrUtils::SetInt(netoutput_node->GetOpDesc()->MutableInputDesc(2), ge::ATTR_NAME_PARENT_NODE_INDEX, 2);
+  ge::AttrUtils::SetInt(netoutput_node->GetOpDesc()->MutableInputDesc(3), ge::ATTR_NAME_PARENT_NODE_INDEX, 3);
+  ge::AttrUtils::SetInt(netoutput_node->GetOpDesc()->MutableInputDesc(4), ge::ATTR_NAME_PARENT_NODE_INDEX, 4);
 
   sub_graph->SetParentGraph(main_graph);
   sub_graph->SetParentNode(p_node);
@@ -442,14 +456,39 @@ ComputeGraphPtr BuildGraphVarPartitionedCallWithUnknownShapeSubgraph() {
   p_node->GetOpDesc()->SetSubgraphInstanceName(0, "sub");
   main_graph->TopologicalSorting();
 
-  main_graph->SetGraphUnknownFlag(false);
-  sub_graph->SetGraphUnknownFlag(true);
+  main_graph->SetGraphUnknownFlag(main_graph_dynamic_flag);
+  if (main_graph_dynamic_flag) {
+    auto paritioned_call_node = main_graph->FindNode("partitioncall");
+    AttrUtils::SetBool(paritioned_call_node->GetOpDesc(), ATTR_NAME_FORCE_UNKNOWN_SHAPE, true);
+    AttrUtils::SetBool(main_graph, ATTR_NAME_DYNAMIC_SHAPE_PARTITIONED, true);
+  }
+  sub_graph->SetGraphUnknownFlag(partition_dynamic_flag);
 
   auto net_output = main_graph->FindNode("NetOutput");
   net_output->GetOpDesc()->SetSrcName({"partitioncall"});
   net_output->GetOpDesc()->SetSrcIndex({0});
 
   return main_graph;
+}
+
+void ConstructInputOutputTensor(std::vector<ge::Tensor> &inputs, std::vector<ge::Tensor> &outputs,
+                                size_t output_num = 1U) {
+  std::vector<int32_t> input_data_1(1, 0);
+  std::vector<int64_t> scaler_shape = {};
+  TensorDesc desc_1(Shape(scaler_shape), FORMAT_ND);
+  ge::Tensor input_tensor_1(desc_1);
+  input_tensor_1.SetData(reinterpret_cast<uint8_t *>(input_data_1.data()), input_data_1.size() * sizeof(int32_t));
+  inputs.emplace_back(input_tensor_1);
+  input_tensor_1.SetPlacement(kPlacementDevice);
+
+  for (size_t i = 0; i < output_num; ++i) {
+    std::vector<uint8_t> output_data_1(96, 0xff);
+    TensorDesc output_desc_1(Shape({1, 2, 3, 4}));
+    ge::Tensor output_tensor_1{output_desc_1};
+    output_tensor_1.SetData(output_data_1.data(), output_data_1.size());
+    outputs.emplace_back(output_tensor_1);
+  }
+  return;
 }
 }  // namespace
 class RefDataSt : public testing::Test {
@@ -983,8 +1022,9 @@ TEST_F(RefDataSt, refdata_connect_unknownshape_parittion_skip_split) {
   // 1.预置校验
   DUMP_GRAPH_WHEN("PreRunAfterNormalizeGraph");
   // 2.构图
-  auto compute_graph = BuildGraphVarPartitionedCallWithUnknownShapeSubgraph();
-  EXPECT_EQ(compute_graph->GetAllNodesSize(), 7);
+  std::vector<int64_t> shape = {8, -1, 16, 16};  // HWCN
+  auto compute_graph = BuildGraphVarPartitionedCallWithSubgraph(false, true, shape);
+  EXPECT_EQ(compute_graph->GetAllNodesSize(), 10);
   auto train_graph = GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph);
 
   // 3.add graph
@@ -997,6 +1037,117 @@ TEST_F(RefDataSt, refdata_connect_unknownshape_parittion_skip_split) {
   // 5.校验结果
   // 5.1 check offset
   CHECK_GRAPH(PreRunAfterNormalizeGraph) {
-    EXPECT_EQ(graph->GetAllNodesSize(), 7);
+    EXPECT_EQ(graph->GetAllNodesSize(), 10);
   };
+}
+
+/* unknown root graph
+ *                           known subgraph
+      refdata                +--------------------+
+         |                   |         data       |
+    partitioncall            |         /   \      |
+         |                   |       cast1  cast2 |
+      netoutput              |         |          |
+                             |      netoutput     |
+                             +--------------------+
+测试场景：refdata直连静态子图场景，静态子图中的cast输入地址预期与根图中一致
+*/
+TEST_F(RefDataSt, refdata_in_dynamic_graph_connect_knownshape_parittion) {
+  auto ge_env = GeRunningEnvFaker();
+  gert::GertRuntimeStub runtime_stub;
+  auto ops_kernel_builder = MakeShared<FakeAicoreLibOpsKernelBuilder>("AiCoreLib");
+  ge_env.Reset()
+       .Install(FakeEngine("DNN_VM_GE_LOCAL").KernelInfoStore("DNN_VM_GE_LOCAL_OP_STORE"))
+       .Install(FakeEngine("AIcoreEngine")
+       .KernelInfoStore("AiCoreLib")
+       .GraphOptimizer("AIcoreEngine")
+       .KernelBuilder(ops_kernel_builder))
+       .Install(FakeOp(DATA).InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE"))
+       .Install(FakeOp("RefData").InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE"))
+       .Install(FakeOp(RESHAPE).InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE"))
+       .Install(FakeOp(PARTITIONEDCALL).InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE"))
+       .Install(FakeOp(CONSTANTOP).InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE"))
+       .Install(FakeOp(CONSTANT).InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE"))
+       .Install(FakeOp("Identity").InfoStoreAndBuilder("AiCoreLib"))
+       .Install(FakeOp(NETOUTPUT).InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE"))
+       .Install(FakeOp(RELU).InfoStoreAndBuilder("AiCoreLib"))
+       .Install(FakeOp(CAST).InfoStoreAndBuilder("AiCoreLib"));
+
+  std::map<AscendString, AscendString> options;
+  options[VARIABLE_MEMORY_MAX_SIZE] = "12800";
+  Session session(options);
+
+  // 1.预置校验
+  DUMP_GRAPH_WHEN("Build");
+  // 2.构图
+  std::vector<int64_t> shape = {1, 2, 3, 4};  // HWCN
+  auto compute_graph = BuildGraphVarPartitionedCallWithSubgraph(true, false, shape);
+  EXPECT_EQ(compute_graph->GetAllNodesSize(), 10);
+  auto train_graph = GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph);
+
+  // 3.add graph
+  uint32_t graph_id = 3u;
+  auto ret = session.AddGraph(graph_id, train_graph);
+  EXPECT_EQ(ret, SUCCESS);
+
+  // 4.compile graph
+  ret = session.CompileGraph(graph_id); // dont care about result
+  EXPECT_EQ(ret, SUCCESS);
+
+  // 5.run graph
+  std::vector<ge::Tensor> inputs;
+  std::vector<ge::Tensor> outputs;
+  ConstructInputOutputTensor(inputs, outputs);
+  ret = session.RunGraphWithStreamAsync(graph_id, nullptr, inputs, outputs);
+  EXPECT_EQ(ret, SUCCESS);
+
+  // 6.校验结果
+  // 6.1 check offset
+  CHECK_GRAPH(Build) {
+    EXPECT_EQ(graph->GetGraphUnknownFlag(), true);
+    // check attrs on node of graph
+    auto ref_data_main = graph->FindNode("variable");
+    EXPECT_NE(ref_data_main, nullptr);
+    auto subgraph = graph->GetSubgraph("sub");
+    EXPECT_NE(subgraph, nullptr);
+    EXPECT_EQ(subgraph->GetGraphUnknownFlag(), false);
+
+    auto partition_node = graph->FindNode("partitioncall");
+    auto ref_data_sub = subgraph->FindNode("variable");
+    EXPECT_NE(ref_data_sub, nullptr);
+
+    auto inner_data_sub = subgraph->FindNode("data");
+    EXPECT_NE(inner_data_sub, nullptr);
+
+    auto innerdata_output_offsets = inner_data_sub->GetOpDesc()->GetOutputOffset();
+    auto ref_data_offsets = ref_data_sub->GetOpDesc()->GetOutputOffset();
+    EXPECT_EQ(innerdata_output_offsets.size(), ref_data_offsets.size());
+    EXPECT_EQ(innerdata_output_offsets.size(), 1);
+    EXPECT_EQ(innerdata_output_offsets[0], ref_data_offsets[0]);
+  };
+
+  // 6.2 check addr refresh
+  std::cout << "======GetRtMemcpyRecords size:"
+    << runtime_stub.GetRtsRuntimeStub().GetRtMemcpyRecords().size() << std::endl;
+  std::vector<uint64_t>  task_io_addr;
+  for (const auto &args : runtime_stub.GetRtsRuntimeStub().GetRtMemcpyRecords()) {
+    cout << "=== host args ===" << endl;
+    uint64_t *host_args_base = (uint64_t *)args.src_address;
+    for (size_t i = 0U; i < (args.copy_len / sizeof(uint64_t)); i++) {
+      uint64_t io_addr = host_args_base[i];
+      if (io_addr != 0U) {
+        task_io_addr.emplace_back(io_addr);
+        std::printf("===index:%zu===io_addr:%p \n", i, ValueToPtr(io_addr));
+      }
+    }
+  }
+
+  auto refdata_addr = inputs[0].GetData();
+  std::printf("======refdata_addr:%p \n", refdata_addr);
+  auto args1 = runtime_stub.GetRtsRuntimeStub().GetRtMemcpyRecords()[0];
+  uint64_t *host_args_base = (uint64_t *)args1.src_address;
+  auto input_addr_of_cast1 = host_args_base[0];
+  auto input_addr_of_cast2 = host_args_base[4];
+  EXPECT_EQ(PtrToValue(refdata_addr), input_addr_of_cast1);
+  EXPECT_EQ(PtrToValue(refdata_addr), input_addr_of_cast2);
 }

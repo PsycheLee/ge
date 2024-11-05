@@ -17,6 +17,7 @@ namespace ge {
 constexpr uint32_t kMaxPrefetchLen = 120U * 1024U * 1024U;
 constexpr uint64_t kAlignedBytes = 64U;
 constexpr char_t const *kAttrMaxSize = "max_size";
+constexpr char_t const *kAttrAddrOffset = "offset";
 
 Status CmoAddrTaskInfo::ParseTaskRunParam(const domi::TaskDef &task_def, DavinciModel *const davinci_model,
                                           TaskRunParam &task_run_param) {
@@ -44,7 +45,6 @@ Status CmoAddrTaskInfo::ParseTaskRunParam(const domi::TaskDef &task_def, Davinci
 
 Status CmoAddrTaskInfo::Init(const domi::TaskDef &task_def, DavinciModel *const davinci_model, const PisToArgs &args,
                              const PisToPersistentWorkspace &persistent_workspace, const IowAddrs &iow_addrs) {
-  GELOGI("CmoAddrTaskInfo Init Start");
   (void)persistent_workspace;
   GE_CHECK_NOTNULL(davinci_model);
   davinci_model_ = davinci_model;
@@ -71,29 +71,37 @@ Status CmoAddrTaskInfo::Init(const domi::TaskDef &task_def, DavinciModel *const 
   addr_info_->stride_outer = cmo_addr_task.stride_outer();
 
   const GeTensorDesc &tensor_desc = op_desc_->GetInputDesc(0U);
-  const uint32_t shape_len =
-      static_cast<uint32_t>(GetSizeInBytes(tensor_desc.GetShape().GetShapeSize(), tensor_desc.GetDataType()));
+  int64_t shape_len = GetSizeInBytes(tensor_desc.GetShape().GetShapeSize(), tensor_desc.GetDataType());
+  GE_ASSERT_TRUE(shape_len > 0);
+  int64_t offset{0};
+  (void)AttrUtils::GetInt(op_desc_, kAttrAddrOffset, offset);
+  GELOGD("[%s] got offset [%ld], logic_addr:[%lu] size:[%ld]", op_desc_->GetNamePtr(), offset,
+         iow_addrs.input_logic_addrs[0U].logic_addr, shape_len);
+  if ((offset < 0) || (offset >= shape_len)) {
+    REPORT_INNER_ERROR("E19999", "The offset %" PRId64 "should be within the range of [0, %" PRId64 ".", offset,
+                       shape_len);
+    GELOGE(ge::PARAM_INVALID, "The offset [%ld] should be within the range of [0, %ld).", offset, shape_len);
+    return ge::PARAM_INVALID;
+  }
+  shape_len -= offset;
 
   uint32_t max_size{0U};
   (void)AttrUtils::GetInt(op_desc_, kAttrMaxSize, max_size);
   if (max_size == 0) {
     max_size = kMaxPrefetchLen;
   }
-  addr_info_->len_inner = std::min(shape_len, max_size);
+  addr_info_->len_inner = std::min(static_cast<uint32_t>(shape_len), max_size);
   io_align_offset_ = static_cast<size_t>(PtrToValue(&addr_info_->src) - host_base);
   cmo_op_code_ = static_cast<rtCmoOpCode_t>(cmo_addr_task.cmo_op_code());
 
   GE_ASSERT_TRUE(iow_addrs.input_logic_addrs.size() == 1UL, "Input_addr size [%zu] is invalid, op: %s",
                  iow_addrs.input_logic_addrs.size(), op_desc_->GetNamePtr());
 
-  int64_t offset{0U};
-  (void)AttrUtils::GetInt(op_desc_, "offset", offset);
-  GELOGD("[%s] got offset:[%d][%lu]", op_desc_->GetNamePtr(), offset, iow_addrs.input_logic_addrs[0U].logic_addr);
   io_addrs_.emplace_back(iow_addrs.input_logic_addrs[0U].logic_addr + offset);
   io_addr_mem_types_.emplace_back(iow_addrs.input_logic_addrs[0U].memory_type);
 
-  GELOGI("CmoAddrTaskInfo, op %s, args:[%p], inner_len:[%u] max prefetch len:[%u].", op_desc_->GetNamePtr(), args_,
-         addr_info_->len_inner, max_size);
+  GELOGI("CmoAddrTaskInfo init successfully, op [%s], args:[%p], inner_len:[%u] max prefetch len:[%u].",
+         op_desc_->GetNamePtr(), args_, addr_info_->len_inner, max_size);
 
   davinci_model_->SetZeroCopyAddr(op_desc_, io_addrs_, io_addrs_.data(), static_cast<uintptr_t>(args_base),
                                   sizeof(uint64_t), io_align_offset_, {});
@@ -119,7 +127,7 @@ Status CmoAddrTaskInfo::GetTaskArgsRefreshInfos(std::vector<TaskArgsRefreshInfo>
 }
 
 Status CmoAddrTaskInfo::Distribute() {
-  GELOGI("CmoAddrTaskInfo Distribute Start, op:[%s]", op_desc_->GetNamePtr());
+  GELOGI("CmoAddrTaskInfo Distribute Start, op:[%s].", op_desc_->GetNamePtr());
   SetTaskTag(op_desc_->GetNamePtr());
   GE_CHK_RT_RET(rtCmoAddrTaskLaunch(args_, sizeof(rtCmoAddrInfo), cmo_op_code_, stream_, 0U));
   // refresh sqe from rts

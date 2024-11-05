@@ -60,6 +60,25 @@ TEST_F(KernelTaskProducerUnitTest, should_run_all_kernel_for_two_nodes_failed) {
   delete producer;
 }
 
+TEST_F(KernelTaskProducerUnitTest, run_two_node_end_of_sequence) {
+  FakeExecutionData executionData(10);
+  executionData.Chain({0}).StartNodes({0});
+  executionData.FuncEndOfSequence(1, ge::END_OF_SEQUENCE);
+  auto producer = TaskProducerFactory::GetInstance().Create(TaskProducerConfig{TaskProducerType::KERNEL, 10});
+  producer->Prepare(executionData.Data());
+  producer->StartUp();
+  TaskPackage package = producer->Produce();
+  ASSERT_EQ(package.size(), 1);
+  TaskRun(package);
+  KERNEL_RUN_EXPECT(0);
+  ASSERT_EQ(producer->Recycle(package), ge::SUCCESS);
+  package = producer->Produce();
+  TaskRun(package);
+  ASSERT_NE(producer->Recycle(package), ge::END_OF_SEQUENCE);
+  producer->Dump();
+  delete producer;
+}
+
 TEST_F(KernelTaskProducerUnitTest, should_run_all_kernel_for_two_chains) {
   FakeExecutionData executionData(10);
   executionData.Chain({3, 7, 6}).Chain({5, 8, 9}).StartNodes({3, 5});

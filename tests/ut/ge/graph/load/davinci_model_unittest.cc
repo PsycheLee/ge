@@ -1107,6 +1107,49 @@ TEST_F(UtestDavinciModel, init_data_op_subgraph) {
   EXPECT_TRUE(data_by_index.empty());
 }
 
+TEST_F(UtestDavinciModel, init_data_op_subgraph_with_refdata) {
+  DavinciModel model(0, nullptr);
+  model.runtime_param_.mem_base = 0x08000000;
+  model.runtime_param_.mem_size = 5120000;
+
+  GeTensorDesc tensor(GeShape(), FORMAT_NCHW, DT_FLOAT);
+  TensorUtils::SetSize(tensor, 512);
+
+  ComputeGraphPtr root_graph = MakeShared<ComputeGraph>("main");
+  OpDescPtr op_partition = CreateOpDesc("partitionedcall", PARTITIONEDCALL);
+  op_partition->AddInputDesc(tensor);
+  op_partition->AddOutputDesc(tensor);
+  op_partition->SetInputOffset({1024});
+  op_partition->SetOutputOffset({1024});
+  NodePtr partitioned_node = root_graph->AddNode(op_partition);
+
+  ComputeGraphPtr graph = MakeShared<ComputeGraph>("default");
+  OpDescPtr op_input = CreateOpDesc("data", DATA);
+  op_input->AddInputDesc(tensor);
+  op_input->AddOutputDesc(tensor);
+  op_input->SetInputOffset({1024});
+  op_input->SetOutputOffset({1024});
+  NodePtr node = graph->AddNode(op_input);
+
+  OpDescPtr op_refdata = CreateOpDesc("refdata", REFDATA);
+  op_refdata->AddInputDesc(tensor);
+  op_refdata->AddOutputDesc(tensor);
+  op_refdata->SetInputOffset({1024});
+  op_refdata->SetOutputOffset({1024});
+  NodePtr refdata_node = graph->AddNode(op_refdata);
+  graph->SetParentGraph(root_graph);
+  graph->SetParentNode(partitioned_node);
+  GraphUtils::AddEdge(node->GetOutControlAnchor(), refdata_node->GetInControlAnchor());
+
+  uint32_t data_op_index = 0;
+  map<uint32_t, OpDescPtr> data_by_index;
+  set<uint64_t> input_outside_addrs;
+  EXPECT_EQ(model.InitDataOp(graph, refdata_node, data_op_index, data_by_index, input_outside_addrs), SUCCESS);
+
+  EXPECT_TRUE(data_by_index.empty());
+  EXPECT_TRUE(input_outside_addrs.empty());
+}
+
 TEST_F(UtestDavinciModel, init_netoutput_op_subgraph) {
   DavinciModel model(0, nullptr);
   model.runtime_param_.mem_base = 0x08000000;

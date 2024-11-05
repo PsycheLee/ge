@@ -29,7 +29,7 @@ ResourceGuardPtr TopologicalExecutionDataBuilder::Build(GraphNode &graph_nodes) 
   auto execution_data = reinterpret_cast<TopologicalExecutionData *>(execution_data_holder.get());
   GE_ASSERT_GRAPH_SUCCESS(Build(execution_data, resource_guard.get(), graph_nodes));
   resource_guard->ResetExecutionData(std::move(execution_data_holder));
-  GE_ASSERT_SUCCESS(CreateKernelOutputs(GetOrderedGraphToExeNodes()));
+  GE_ASSERT_SUCCESS(CreateKernelOutputs(base_ed_builder_.GetOrderedGraphToExeNodes()));
   return resource_guard;
 }
 

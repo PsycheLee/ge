@@ -30,38 +30,35 @@ void ExecTask::Dump() const {
   }
 }
 
-bool ExecTask::GetIsExecuted() const {
-  return is_success_execute_;
+ge::graphStatus ExecTask::GetKernelRet() const {
+  return kernel_ret_;
 }
 
 ge::Status ExecTask::Execute() {
   for (auto &node : task_node_list_) {
-    if (node->func(&node->context) != kStatusSuccess) {
+    kernel_ret_ = node->func(&node->context);
+    if ((kernel_ret_ != kStatusSuccess) && (kernel_ret_ != ge::END_OF_SEQUENCE)) {
       GELOGE(ge::FAILED, "kernel exec failed, kernel name: %s, kernel type: %s",
              reinterpret_cast<const ExtendedKernelContext *>(&node->context)->GetKernelName(),
              reinterpret_cast<const ExtendedKernelContext *>(&node->context)->GetKernelType());
-      is_success_execute_ = false;
       return ge::FAILED;
     }
   }
-  is_success_execute_ = true;
   return ge::SUCCESS;
 }
 
 ge::Status ExecTask::Execute(int sub_graph_type, ExecutorSubscriber *es) {
   for (auto &node : task_node_list_) {
     es->callback(sub_graph_type, es->arg, kExecuteStart, node, kStatusSuccess);
-    auto ret = node->func(&node->context);
-    es->callback(sub_graph_type, es->arg, kExecuteEnd, node, ret);
-    if (ret != kStatusSuccess) {
+    kernel_ret_ = node->func(&node->context);
+    es->callback(sub_graph_type, es->arg, kExecuteEnd, node, kernel_ret_);
+    if ((kernel_ret_ != kStatusSuccess) && (kernel_ret_ != ge::END_OF_SEQUENCE)) {
       GELOGE(ge::FAILED, "kernel exec failed, kernel name: %s, kernel type: %s",
              reinterpret_cast<const ExtendedKernelContext *>(&node->context)->GetKernelName(),
              reinterpret_cast<const ExtendedKernelContext *>(&node->context)->GetKernelType());
-      is_success_execute_ = false;
       return ge::FAILED;
     }
   }
-  is_success_execute_ = true;
   return ge::SUCCESS;
 }
 

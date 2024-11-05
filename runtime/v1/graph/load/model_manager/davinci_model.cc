@@ -273,11 +273,11 @@ void DavinciModel::DestroyResources() {
     }
 
     for (size_t i = 0U; i < event_list_.size(); ++i) {
-      GE_LOGW_IF(rtEventDestroySync(event_list_[i]) != RT_ERROR_NONE, "Destroy event failed, index: %zu", i);
+      GE_LOGW_IF(rtEventDestroy(event_list_[i]) != RT_ERROR_NONE, "Destroy event failed, index: %zu", i);
     }
 
     for (const auto &it : stream_2_event_) {
-      GE_LOGW_IF(rtEventDestroySync(it.second) != RT_ERROR_NONE, "Destroy event failed");
+      GE_LOGW_IF(rtEventDestroy(it.second) != RT_ERROR_NONE, "Destroy event failed");
     }
 
     ReleaseTask();
@@ -1364,13 +1364,19 @@ Status DavinciModel::InitNoTaskAndDumpNeededNode(const OpDescPtr &op_desc) {
 /// @return Status
 ///
 Status DavinciModel::InitDataOp(const ComputeGraphPtr &graph, const NodePtr &node, uint32_t &data_op_index,
-                                std::map<uint32_t, OpDescPtr> &index_to_data,
-                                std::set<uint64_t> &input_outside_addrs) {
+                                std::map<uint32_t, OpDescPtr> &index_to_data, std::set<uint64_t> &input_outside_addrs) {
   // op_desc Checked by Init: Data, valid.
   const auto op_desc = node->GetOpDesc();
   if (node->GetOwnerComputeGraph() != graph) {
     GELOGI("Skip Data node: %s in subgraph.", op_desc->GetName().c_str());
     return SUCCESS;
+  }
+  if (node->GetOwnerComputeGraphBarePtr()->GetParentNode() != nullptr) {
+    if (std::strcmp(node->GetTypePtr(),REFDATA) == 0) {
+      GELOGD("Skip RefData node: %s in subgraph %s.", op_desc->GetName().c_str(),
+        node->GetOwnerComputeGraphBarePtr()->GetName().c_str());
+      return SUCCESS;
+    }
   }
 
   uint32_t data_index = data_op_index++;
@@ -4908,7 +4914,7 @@ uint32_t DavinciModel::GetBlockDim(const rtModelTaskType_t type, const domi::Tas
   uint32_t block_dim = 0;
   bool is_tiling_depend = false;
   ccKernelType kernel_type = ge::ccKernelType::INVALID;
-
+  
   if ((type == RT_MODEL_TASK_KERNEL) || (type == RT_MODEL_TASK_VECTOR_KERNEL)) {
     const auto &context = task_def.kernel().context();
     kernel_type = static_cast<ccKernelType>(context.kernel_type());

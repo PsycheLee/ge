@@ -27,9 +27,10 @@ class TaggedTaskProducer : public TaskProducer {
   ge::Status Recycle(TaskPackage &package) override {
     while (auto task = package.pop_front()) {
       if (task) {
-        if (DoRecycleTask(*task) != ge::SUCCESS) {
+        auto ret = DoRecycleTask(*task);
+        if (ret != ge::SUCCESS) {
           GE_ASSERT_SUCCESS(FreeAllTask(package));
-          return ge::FAILED;
+          return ret;
         }
       }
     }
