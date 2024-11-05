@@ -20,7 +20,7 @@ class SyncFlag {
   explicit SyncFlag(void *flag);
   ~SyncFlag() = default;
 
-  int32_t Wait(const std::chrono::steady_clock::time_point *end_time_point = nullptr);
+  int32_t Wait(const std::chrono::steady_clock::time_point *end_time_point = nullptr) const;
 
  private:
   volatile uint8_t *flag_;

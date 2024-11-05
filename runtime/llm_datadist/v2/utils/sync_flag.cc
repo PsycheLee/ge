@@ -16,7 +16,7 @@ namespace llm {
 
 SyncFlag::SyncFlag(void *flag) : flag_(ge::PtrToPtr<void, uint8_t>(flag)) {}
 
-int32_t SyncFlag::Wait(const std::chrono::steady_clock::time_point *end_time_point) {
+int32_t SyncFlag::Wait(const std::chrono::steady_clock::time_point *end_time_point) const {
   uint8_t ret = 0;
   while (ret == 0) {
     ret = *flag_;

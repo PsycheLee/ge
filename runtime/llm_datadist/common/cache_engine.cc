@@ -54,7 +54,7 @@ ge::Status CacheEngine::Deallocate(int64_t cache_id) {
   return ge::SUCCESS;
 }
 
-ge::Status CacheEngine::RemoveCacheKey(const CacheKey &cache_key) {
+ge::Status CacheEngine::RemoveCacheKey(const CacheKey &cache_key) const {
   const auto ret = llm_flow_service_->RemoveCacheIndex(cache_key);
   GE_CHK_STATUS(ret, "[RemoveCacheKey] failed, cache_key = (%lu, %lu)",
                 cache_key.req_id, cache_key.model_id);
@@ -151,7 +151,7 @@ ge::Status CacheEngine::GetCacheTensors(int64_t cache_id,
 }
 
 ge::Status CacheEngine::SwapBlocks(const Cache &src, const Cache &dst, const uint64_t block_size, const uint32_t type,
-                                   const std::vector<std::pair<int64_t, int64_t>> &block_mapping) {
+                                   const std::vector<std::pair<int64_t, int64_t>> &block_mapping) const {
   SwapImpl swap_impl(device_id_);
   GE_CHK_STATUS_RET(swap_impl.SwapBlocks(src, dst, block_size, type, block_mapping));
 
