@@ -31,6 +31,7 @@ using ThreadTask = std::function<void()>;
 class GE_FUNC_DEV_VISIBILITY GE_FUNC_HOST_VISIBILITY ThreadPool {
  public:
   explicit ThreadPool(uint32_t size = 4);
+  explicit ThreadPool(std::string thread_name_prefix, uint32_t size = 4U);
   ~ThreadPool();
 
   template <class Func, class... Args>
@@ -59,9 +60,10 @@ class GE_FUNC_DEV_VISIBILITY GE_FUNC_HOST_VISIBILITY ThreadPool {
     return future;
   }
 
-  static void ThreadFunc(ThreadPool *const thread_pool);
+  static void ThreadFunc(ThreadPool *const thread_pool, uint32_t thread_idx);
 
  private:
+  std::string thread_name_prefix_;
   std::vector<std::thread> pool_;
   std::queue<ThreadTask> tasks_;
   std::mutex m_lock_;

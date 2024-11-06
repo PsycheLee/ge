@@ -441,7 +441,6 @@ Status UdfModelBuilder::GetReleaseInfo(const std::string &release_path, std::str
 
 Status UdfModelBuilder::PackRelease(const std::string &release_pkg_path, const std::string &resource_type,
                                     const std::string &normalize_name) {
-  constexpr const char *kResourceTypeAscend = "Ascend";
   GE_ASSERT_TRUE(!normalize_name.empty(), "Udf model name should not be empty.");
   if (resource_type == kResourceTypeAscend) {
     return PackReleaseWithHash(release_pkg_path, normalize_name);

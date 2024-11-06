@@ -30,7 +30,7 @@ class DataFlowGraph {
       : root_graph_(compute_graph),
         enable_cache_(enable_cache),
         cache_manual_check_(cache_manual_check),
-        thread_pool_(kDataFlowGraphThreadPoolSize) {}
+        thread_pool_("df_pre_load_", kDataFlowGraphThreadPoolSize) {}
   ~DataFlowGraph() = default;
   Status Initialize();
 
