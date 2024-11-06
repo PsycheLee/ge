@@ -2331,6 +2331,53 @@ TEST_F(DavinciModelTest, sample_davinci_model_execute_reuse_zero_copy_memory) {
   GetThreadLocalContext().SetGraphOption(std::map<std::string, std::string>{{OPTION_EXEC_REUSE_ZERO_COPY_MEMORY, ""}});
 }
 
+TEST_F(DavinciModelTest, sample_davinci_model_execute_cmo_offset_invalid) {
+  uint32_t mem_offset = 0;
+  ComputeGraphPtr graph;
+  BuildSampleGraph(graph, mem_offset);
+  EXPECT_NE(graph, nullptr);
+
+  GeModelPtr ge_model;
+  BuildGraphModel(graph, ge_model, mem_offset);
+  EXPECT_NE(ge_model, nullptr);
+
+  auto cmo = graph->FindNode("cmo1");
+  EXPECT_NE(cmo, nullptr);
+  AttrUtils::SetInt(cmo->GetOpDesc(), "offset", 200000000);
+
+  GeRootModelPtr ge_root_model = MakeShared<GeRootModel>();
+  ge_root_model->Initialize(graph);
+  auto flow_root_model = MakeShared<FlowModel>(graph);
+  flow_root_model->AddSubModel(ge_root_model);
+  ge_root_model->SetSubgraphInstanceNameToModel(graph->GetName(), ge_model);
+
+  GraphId graph_id = 1001;
+  GraphNodePtr graph_node = MakeShared<GraphNode>(graph_id);
+  GetThreadLocalContext().SetGraphOption(std::map<std::string, std::string>{{OPTION_EXEC_REUSE_ZERO_COPY_MEMORY, "1"}});
+  GetThreadLocalContext().SetSessionOption(std::map<std::string, std::string>{{"ge.exec.overflow", "1"}});
+  GetThreadLocalContext().SetSessionOption(std::map<std::string, std::string>{{"ge.graphLevelSat", "1"}});
+
+  const static std::string kEnabled = "1";
+  std::string reuse_zero_copy_memory;
+  GetContext().GetOption(OPTION_EXEC_REUSE_ZERO_COPY_MEMORY, reuse_zero_copy_memory);
+  EXPECT_EQ(reuse_zero_copy_memory, kEnabled);
+
+  graph_node->SetFlowModel(flow_root_model);
+  graph_node->SetLoadFlag(true);
+  graph_node->SetAsync(true);
+
+  ModelExecutor model_executor;
+  EXPECT_EQ(model_executor.Initialize({}, 0), SUCCESS);
+  model_executor.StartRunThread();
+  EXPECT_EQ(model_executor.Initialize({{"ge.variableMemoryMaxSize", "5368709120"}}, graph->GetSessionID()), SUCCESS);
+  EXPECT_NE(model_executor.LoadGraph(flow_root_model, graph_node), SUCCESS);
+  EXPECT_EQ(model_executor.Finalize(), SUCCESS);
+  // model_executor session_id is 0, graph session_id is 10086
+  (void)VarManagerPool::Instance().GetVarManager(graph->GetSessionID())->FreeVarMemory();
+
+  GetThreadLocalContext().SetGraphOption(std::map<std::string, std::string>{{OPTION_EXEC_REUSE_ZERO_COPY_MEMORY, ""}});
+}
+
 // davinci model reuse memory
 TEST_F(DavinciModelTest, load_model_with_extending_static_memory) {
   // set and check option
