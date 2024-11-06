@@ -216,7 +216,7 @@ ge::Status SwapImpl::SwapInBlocks(const std::vector<uintptr_t> &src_addrs, const
 }
 
 ge::Status SwapImpl::SwapBlocks(const Cache &src, const Cache &dst, const uint64_t block_size, const uint32_t type,
-                                const std::vector<std::pair<int64_t, int64_t>> &block_mapping) {
+                                const std::vector<std::pair<int64_t, int64_t>> &block_mapping) const {
   const auto &src_addrs = src.per_device_tensor_addrs;
   const auto &dst_addrs = dst.per_device_tensor_addrs;
   GE_CHK_BOOL_RET_STATUS(((src_addrs.size() == 1) && (src_addrs.size() == dst_addrs.size())), ge::LLM_PARAM_INVALID,

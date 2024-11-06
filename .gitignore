@@ -12,6 +12,7 @@
 /cov_ffts_ut
 /cov_ffts_st
 /build_gcov
+/.dev_env
 
 # IDE
 .vscode

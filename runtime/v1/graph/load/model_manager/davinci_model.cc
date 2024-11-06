@@ -1245,6 +1245,8 @@ Status DavinciModel::InitNodes(const ComputeGraphPtr &compute_graph) {
 
   ThreadPool thread_pool(kDefaultThreadNum);
   std::vector<std::future<Status>> fut_rets;
+  const auto &thread_local_context = GetThreadLocalContext();
+  const auto &error_manager_context = ErrorManager::GetInstance().GetErrorManagerContext();
   using OpDescCall = std::function<Status(DavinciModel *, const OpDescPtr &)>;
   static std::map<std::string, OpDescCall> op_desc_handle = {
       {STREAMACTIVE, &DavinciModel::InitStreamActive},
@@ -1280,7 +1282,9 @@ Status DavinciModel::InitNodes(const ComputeGraphPtr &compute_graph) {
     }
 
     if (op_type == FILECONSTANT) {
-      auto fut = thread_pool.commit([this, node]() -> Status {
+      auto fut = thread_pool.commit([this, node, thread_local_context, error_manager_context]() -> Status {
+        GetThreadLocalContext() = thread_local_context;
+        ErrorManager::GetInstance().SetErrorContext(error_manager_context);
         GE_CHK_RT_RET(rtSetDevice(device_id_));
         GE_MAKE_GUARD(reset_device, [this]() { GE_CHK_RT(rtDeviceReset(device_id_)); });
         GE_CHK_STATUS_RET_NOLOG(InitFileConstant(node));
@@ -1291,7 +1295,9 @@ Status DavinciModel::InitNodes(const ComputeGraphPtr &compute_graph) {
     }
 
     if (op_type == CONSTANTOP) {
-      auto fut = thread_pool.commit([this, op_desc]() -> Status {
+      auto fut = thread_pool.commit([this, op_desc, thread_local_context, error_manager_context]() -> Status {
+        GetThreadLocalContext() = thread_local_context;
+        ErrorManager::GetInstance().SetErrorContext(error_manager_context);
         GE_CHK_RT_RET(rtSetDevice(device_id_));
         GE_MAKE_GUARD(reset_device, [this]() { GE_CHK_RT(rtDeviceReset(device_id_)); });
         GE_CHK_STATUS_RET_NOLOG(InitConstant(op_desc));

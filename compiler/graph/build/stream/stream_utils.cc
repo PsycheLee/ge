@@ -60,7 +60,7 @@ Status StreamUtils::ConvertSubgraphs(const ComputeGraphPtr &graph, const Graph2S
     }
 
     subgraphs.emplace_back(subgraph);
-    GELOGD("subgraph: %s.", subgraph->name.c_str());
+    GELOGI("subgraph: %s, max_parallel_num: %lld.", subgraph->name.c_str(), subgraph->max_parallel_num);
   }
 
   return SUCCESS;

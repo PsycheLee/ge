@@ -10,6 +10,42 @@
 cmake_minimum_required(VERSION 3.14)
 project(CANN-GRAPH-ENGINE)
 
+# 存在`.dev_env`文件说明是蓝区开发环境，并且调用了`prepare_dev_env.sh`完成了开发环境准备
+# 除了设置好`.dev_env`中有的环境变量外，还会设置其他几个蓝区开发的必要变量
+if(EXISTS "${CMAKE_SOURCE_DIR}/.dev_env")
+    set(ENABLE_OPEN_SRC True)
+    set(ENABLE_GE_UT ON)
+    set(ENABLE_GE_ST ON)
+    set(ENABLE_TEST True)
+    set(ENABLE_GITEE True)
+    # Read the file into a list of lines
+    file(STRINGS "${CMAKE_SOURCE_DIR}/.dev_env" DEV_ENV_LINES)
+
+    # Process each line
+    foreach(line IN LISTS DEV_ENV_LINES)
+        string(STRIP "${line}" line)
+        if(line MATCHES "^([^=]+)=(.*)$")
+            set(var_name "${CMAKE_MATCH_1}")
+            set(var_value "${CMAKE_MATCH_2}")
+            # Remove any leading/trailing whitespace
+            string(STRIP "${var_name}" var_name)
+            string(STRIP "${var_value}" var_value)
+            # Set the variable
+            set(${var_name} ${var_value})
+        endif()
+    endforeach()
+
+    set(ASCEND_INSTALL_PATH ${ASCEND_INSTALL_PATH}/latest)
+endif()
+
+if (NOT DEFINED CMAKE_MODULE_PATH OR NOT DEFINED CMAKE_PREFIX_PATH)
+    # In a developer environment, neither CMAKE_MODULE_PATH nor CMAKE_PREFIX_PATH is set.
+    if (NOT DEFINED ASCEND_INSTALL_PATH OR NOT DEFINED ASCEND_3RD_LIB_PATH)
+        message(FATAL_ERROR "Environment setup incomplete.\n"
+                "To complete the setup, refer to the 'CLion配置' section in README.md.")
+    endif ()
+endif ()
+
 if (NOT DEFINED CMAKE_MODULE_PATH)
     set(CMAKE_MODULE_PATH
         ${CMAKE_CURRENT_LIST_DIR}/cmake/modules

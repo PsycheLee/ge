@@ -12,6 +12,7 @@
 #include "common/tbe_handle_store/tbe_handle_store.h"
 #include "graph/load/model_manager/tbe_kernel_handle.h"
 #include "graph/load/model_manager/task_info/args_format/args_format_utils.h"
+#include "ge/ge_api_types.h"
 
 namespace ge {
 Status UpdatePCTaskInfo::Init(const domi::TaskDef &task_def, DavinciModel *const davinci_model, const PisToArgs &args,

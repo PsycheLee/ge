@@ -21,14 +21,14 @@ class CacheEngine {
                       const std::vector<CacheKey> &cache_keys,
                       Cache &cache);
   ge::Status Deallocate(int64_t cache_id);
-  ge::Status RemoveCacheKey(const CacheKey &cache_key);
+  ge::Status RemoveCacheKey(const CacheKey &cache_key) const;
   ge::Status PullCache(int64_t cache_id, const CacheKey &cache_key, const PullCacheParam &pull_cache_param);
   ge::Status CopyCache(const CopyCacheParam &copy_cache_param);
   ge::Status GetCacheTensors(int64_t cache_id,
                              std::vector<ge::Tensor> &outputs,
                              int32_t tensor_index);
   ge::Status SwapBlocks(const Cache &src, const Cache &dst, const uint64_t block_size, const uint32_t type,
-                        const std::vector<std::pair<int64_t, int64_t>> &block_mapping);
+                        const std::vector<std::pair<int64_t, int64_t>> &block_mapping) const;
 
   void SetSwapDeviceId(const int32_t device_id) {
     device_id_ = device_id;
