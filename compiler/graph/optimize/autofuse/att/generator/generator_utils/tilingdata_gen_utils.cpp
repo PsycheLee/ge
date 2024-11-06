@@ -26,30 +26,6 @@ void TilingDataGenUtils::AddStructElementDefinition(CodePrinter &printer, const 
   printer.AddLine(("    TILING_DATA_FIELD_DEF_STRUCT(" + type_name + ", ") + var_name + ")");
 }
 
-void TilingDataGenUtils::WriteTilingDataElement(CodePrinter &printer, std::set<std::string> &tiling_data_vars,
-  const std::vector<std::string> &var_names)
-{
-  for (const auto &var_name : var_names) {
-    const auto iter = tiling_data_vars.find(var_name);
-    if (iter == tiling_data_vars.end()) {
-      AddElementDefinition(printer, "uint32_t", var_name);
-      tiling_data_vars.insert(var_name);
-    }
-  }
-}
-
-void TilingDataGenUtils::WriteTilingDataElement(CodePrinter &printer, std::set<std::string> &tiling_data_vars,
-  const std::set<std::string> &var_names)
-{
-  for (const auto &var_name : var_names) {
-    const auto iter = tiling_data_vars.find(var_name);
-    if (iter == tiling_data_vars.end()) {
-      AddElementDefinition(printer, "uint32_t", var_name);
-      tiling_data_vars.insert(var_name);
-    }
-  }
-}
-
 #ifdef API_TILING_GEN
 std::string TilingDataGenUtils::WriteTilingDataElement(std::set<std::string> &tiling_data_vars,
   const std::map<std::string, std::pair<std::string, std::string>> &var_names)

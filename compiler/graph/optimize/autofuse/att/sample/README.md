@@ -90,7 +90,7 @@ Broadcast/Nop/Cast/Abs/Exp/Max/Sum/Add/Sub/Div/Mul/GT/Muls/MatMul/FlashSoftmax/D
 Load/Store；
 #### 更多的Ascend内置算子
 定义在：att/ascir/generator/ascir_builtin_ops.cpp，若用户需要扩展算子的使用，需要基于att/sample/user_src/custom_ascir.cpp注册自定义算子，并基于att/sample/user_src/custom_api_perf.cpp扩展性能公式。
-注意：开发自定义API的性能公式需要引入头文件custom_ascend_graph.h（该头文件会在编译时自动生成）。
+注意：开发自定义API的性能公式需要引入头文件ascir_custom_ops.h（该头文件会在编译时自动生成）。
 ### 5.2 自定义Ascend算子性能公式（可选）
 ATT本身提供了部分内置的性能公式，当前支持的性能公式有：
 #### 内存搬运

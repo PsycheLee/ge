@@ -25,10 +25,27 @@
 namespace att {
 class TilingDataGenUtils {
  public:
-  static void WriteTilingDataElement(CodePrinter &printer,
-    std::set<std::string> &tiling_data_vars, const std::vector<std::string> &var_names);
-  static void WriteTilingDataElement(CodePrinter &printer,
-    std::set<std::string> &tiling_data_vars, const std::set<std::string> &var_names);
+  template <typename Container>
+  static bool NeedWrittenTilingData(const Container &var_names, std::set<std::string> &tiling_data_vars) {
+    for (const auto &var_name : var_names) {
+      const auto iter = tiling_data_vars.find(var_name);
+      if (iter == tiling_data_vars.end()) {
+        return true;
+      }
+    }
+    return false;
+  }
+  template <typename Container>
+  static void WriteTilingDataElement(CodePrinter &printer, std::set<std::string> &tiling_data_vars,
+                                     const Container &var_names) {
+    for (const auto &var_name : var_names) {
+      const auto iter = tiling_data_vars.find(var_name);
+      if (iter == tiling_data_vars.end()) {
+        AddElementDefinition(printer, "uint32_t", var_name);
+        tiling_data_vars.insert(var_name);
+      }
+    }
+  }
   static void AddElementDefinition(CodePrinter &printer,
     const std::string &type_name, const std::string &var_name);
   static void AddStructElementDefinition(CodePrinter &printer, const std::string &type_name,

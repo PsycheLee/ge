@@ -409,10 +409,12 @@ std::string ExtraInfoGenerator::WriteCoreParamData(const ModelInfo &model_info,
   const auto &tiling_datas =
       tiling_data_generator_.GetTilingDataWithAnnotation(model_info.tiling_case_id, tiling_data_gen_type);
   for (const auto &tiling_data_name : tiling_datas) {
-    printer.AddLine(tiling_data_name.second);
     std::vector<std::string> tiling_data_name_vec{tiling_data_name.first};
-    TilingDataGenUtils::WriteTilingDataElement(printer, tiling_data_vars, tiling_data_name_vec);
-    ATTLOGD("Write tiling data: name[%s]", tiling_data_name.first.c_str());
+    if (TilingDataGenUtils::NeedWrittenTilingData(tiling_data_name_vec, tiling_data_vars)) {
+      printer.AddLine(tiling_data_name.second);
+      TilingDataGenUtils::WriteTilingDataElement(printer, tiling_data_vars, tiling_data_name_vec);
+      ATTLOGD("Write tiling data: name[%s]", tiling_data_name.first.c_str());
+    }
   }
   return printer.GetOutputStr();
 }

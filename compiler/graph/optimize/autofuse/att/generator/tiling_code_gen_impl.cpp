@@ -25,6 +25,17 @@
 #include "tiling_data_gen/tiling_data_generator.h"
 
 namespace att {
+namespace {
+void SetTilingDefinition(const std::set<std::string> &var_names, const std::string &param_name,
+                         std::set<std::string> &tiling_data_vars,
+                         std::map<std::string, std::string> &type_name_to_definition) {
+  CodePrinter dumper;
+  if (TilingDataGenUtils::NeedWrittenTilingData(var_names, tiling_data_vars)) {
+    TilingDataGenUtils::WriteTilingDataElement(dumper, tiling_data_vars, var_names);
+    type_name_to_definition[param_name] += dumper.GetOutputStr();
+  }
+}
+}
 TilingCodeGenImpl::TilingCodeGenImpl(const std::string &op_name, const TilingCodeGenConfig &config,
                                      const TilingModelInfo &tiling_model_info)
     : op_name_(op_name),
@@ -295,19 +306,10 @@ Status TilingCodeGenImpl::GenBaseTilingData(const std::vector<ModelInfo> &model_
       input_vars_set.insert(const_var);
     }
   }
-
-  CodePrinter dumper;
-  TilingDataGenUtils::WriteTilingDataElement(dumper, tiling_data_vars, input_vars_set);
-  type_name_to_definition["InputParams"] += dumper.GetOutputStr();
-  dumper.Reset();
-  TilingDataGenUtils::WriteTilingDataElement(dumper, tiling_data_vars, hardware_vars_set);
-  type_name_to_definition["HardWareParams"] += dumper.GetOutputStr();
-  dumper.Reset();
-  TilingDataGenUtils::WriteTilingDataElement(dumper, tiling_data_vars, searchable_vars_set);
-  type_name_to_definition["BaseParams"] += dumper.GetOutputStr();
-  dumper.Reset();
-  TilingDataGenUtils::WriteTilingDataElement(dumper, tiling_data_vars, general_post_var_set);
-  type_name_to_definition["GeneralParams"] += dumper.GetOutputStr();
+  SetTilingDefinition(input_vars_set, "InputParams", tiling_data_vars, type_name_to_definition);
+  SetTilingDefinition(hardware_vars_set, "HardWareParams", tiling_data_vars, type_name_to_definition);
+  SetTilingDefinition(searchable_vars_set, "BaseParams", tiling_data_vars, type_name_to_definition);
+  SetTilingDefinition(general_post_var_set, "GeneralParams", tiling_data_vars, type_name_to_definition);
   return SUCCESS;
 }
 

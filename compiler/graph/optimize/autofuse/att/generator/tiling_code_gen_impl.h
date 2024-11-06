@@ -69,6 +69,7 @@ class TilingCodeGenImpl {
   Status GenCtxPreTiling();
   Status GenBaseTilingData(const std::vector<ModelInfo> &model_info_list,
                            std::map<std::string, std::string> &type_name_to_definition);
+  void WriteTilingData();
   void GenCheckImpl();
   void GenSetTilingImpl();
   Status GenExtraInfoImpl();
