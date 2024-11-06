@@ -39,11 +39,10 @@ class CommEntityManager {
   EntityPtr GetEntityByRemoteClusterId(const uint64_t remote_cluster_id);
   std::vector<EntityPtr> QueryEntityByCommId(uint64_t comm_id);
   void Dump() const;
-  std::mutex &GetMutex();
 
  private:
   void HandleCacheRequest();
-
+  void HandleAllEntities();
   std::unordered_map<uint64_t, EntityPtr> entity_map_{};
   std::vector<CommAddr> comm_mem_addrs_;
   std::atomic_bool running_{true};

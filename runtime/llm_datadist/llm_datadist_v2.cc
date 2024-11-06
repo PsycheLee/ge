@@ -101,7 +101,6 @@ ge::Status LLMDataDistV2::Link(const std::map<uint64_t, uint32_t> &cluster2rank,
   const auto start = std::chrono::steady_clock::now();
   GE_CHK_BOOL_RET_STATUS(is_initialized_.load(), ge::FAILED, "Llm datadist of cluster:%lu is not initialized.",
                          cluster_id_);
-  std::lock_guard<std::mutex> lk(mutex_);
   GE_CHK_STATUS_RET(comm_link_mgr_->Link(cluster2rank, rank_table, comm_id), "Link failed.");
   const auto end = std::chrono::steady_clock::now();
   auto &func_statistic_info = StatisticManager::GetInstance().GetFuncStatisticInfo();
@@ -115,7 +114,6 @@ ge::Status LLMDataDistV2::Unlink(uint64_t comm_id) {
   const auto start = std::chrono::steady_clock::now();
   GE_CHK_BOOL_RET_STATUS(is_initialized_.load(std::memory_order::memory_order_relaxed), ge::FAILED,
                          "Llm datadist of cluster:%lu is not initialized.", cluster_id_);
-  std::lock_guard<std::mutex> lk(mutex_);
   GE_CHK_STATUS_RET(comm_link_mgr_->Unlink(comm_id), "Unlink failed.");
   const auto end = std::chrono::steady_clock::now();
   auto &func_statistic_info = StatisticManager::GetInstance().GetFuncStatisticInfo();
@@ -136,7 +134,6 @@ ge::Status LLMDataDistV2::RegisterCache(const CacheDesc &cache_desc, Cache &cach
                                         const std::vector<CacheKey> &cache_keys) {
   GE_CHK_BOOL_RET_STATUS(is_initialized_.load(std::memory_order::memory_order_relaxed), ge::FAILED,
                          "Llm datadist of cluster:%lu is not initialized.", cluster_id_);
-  std::lock_guard<std::mutex> lk(mutex_);
   auto &func_statistic_info = StatisticManager::GetInstance().GetFuncStatisticInfo();
   func_statistic_info.register_func_times++;
   return data_cache_engine_->Register(cache_desc, cache_keys, cache);
@@ -164,7 +161,6 @@ ge::Status LLMDataDistV2::PullCache(int64_t cache_id, const CacheKey &cache_key,
   const auto start = std::chrono::steady_clock::now();
   GE_CHK_BOOL_RET_STATUS(is_initialized_.load(std::memory_order::memory_order_relaxed), ge::FAILED,
                          "Llm datadist of cluster:%lu is not initialized.", cluster_id_);
-  std::lock_guard<std::mutex> lk(mutex_);
   GE_CHK_STATUS_RET(data_cache_engine_->PullCache(cache_id, cache_key, pull_cache_param), "pull cache failed");
   const auto end = std::chrono::steady_clock::now();
   auto &func_statistic_info = StatisticManager::GetInstance().GetFuncStatisticInfo();
