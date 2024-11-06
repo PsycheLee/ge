@@ -11,7 +11,7 @@
 
 #include "common/datatype_transfer.h"
 #include "common/fp16_t.h"
-#include "common/hif8_t.h"
+#include "common/math/hif8_t.h"
 
 namespace ge {
 namespace formats {

@@ -111,7 +111,7 @@ set(COMMON_SRC_FILES
     "${AIR_CODE_DIR}/base/common/dump/dump_properties.cc"
     "${AIR_CODE_DIR}/base/common/datatype_transfer.cc"
     "${AIR_CODE_DIR}/base/common/fp16_t.cc"
-    "${AIR_CODE_DIR}/base/common/hif8_t.cc"
+    "${AIR_CODE_DIR}/base/common/math/hif8_t.cc"
     "${AIR_CODE_DIR}/base/common/file_constant_utils.cc"
     "${AIR_CODE_DIR}/base/common/fmk_error_codes.cc"
     "${AIR_CODE_DIR}/base/common/helper/model_helper.cc"
