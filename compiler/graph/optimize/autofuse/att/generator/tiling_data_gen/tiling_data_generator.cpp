@@ -47,20 +47,20 @@ const std::unordered_map<TilingDataType, std::string> kTilingDataTypeToAnnotatio
      "  // 参数：{轴}_loop_num\n"
      "  // 含义：本轴的父轴需要循环多少次本轴\n"
      "  // 约束：仅切分后的内轴会生成该参数(所以最外轴不会生成loop_num)\n"
-     "  // 计算公式：{轴}_loop_num = Ceil({轴的父轴}_size % {轴}_size)\n"
+     "  // 计算公式：{轴}_loop_num = Ceil({轴的父轴}_size / {轴}_size)\n"
      "  //                        = (({轴的父轴}_size + {轴}_size) - 1) / {轴}_size"},
     {TilingDataType::SPLIT_OUTER_AXIS_TAIL_TAIL_SIZE,
      "  // 参数：{轴的父轴}_tail_{切分类型}_{轴}_tail_size\n"
      "  // 含义：本轴的父轴是按照{切分类型}切分后的尾块，父轴的尾块需要循环多少次最内轴元素\n"
      "  // 约束：1.仅父轴按照{切分类型}切分时生成该参数；\n"
      "  //      2.当前仅支持父轴对Block切分的场景(比如先切Block，后切Tile);\n"
-     "  // 计算公式：{轴的父轴}_tail_{切分类型}_{轴}_tail_size = ({轴的父轴}_tail_size % {轴}_size) == 0 ? {轴}_size : "
+     "  // 计算公式：{轴的父轴}_tail_{切分类型}_{轴}_tail_size = ({轴的父轴}_tail_size % {轴}_size) == 0 ? {轴}_size : \n"
      "  //         ({轴的父轴}_tail_size % {轴}_size)"},
     {TilingDataType::SPLIT_OUTER_AXIS_TAIL_LOOP_NUM,
      "  // 参数：{轴的父轴}_tail_{切分类型}_{轴}_loop_num\n"
      "  // 含义：本轴的父轴是按照{切分类型}切分后的尾块，父轴的尾块需要循环多少次本轴\n"
      "  // 约束：1.仅父轴按照{切分类型}切分时生成该参数；\n"
-     "  //       2.当前仅支持父轴对Block切分的场景(比如先切Block，后切Tile);\n"
+     "  //      2.当前仅支持父轴对Block切分的场景(比如先切Block，后切Tile);\n"
      "  // 计算公式：{轴的父轴}_tail_{切分类型}_{轴}_loop_num = Ceil({轴的父轴}_tail_size / {轴}_size)\n"
      "  //                                                  = (({轴的父轴}_tail_size + {轴}_size) - 1) / {轴}_size"},
     {TilingDataType::SPLIT_OUTER_AXIS_TAIL_LOOP_NUM,
