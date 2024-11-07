@@ -281,6 +281,12 @@ ge::Status DataCacheEngine::PullCache(int64_t cache_id, const CacheKey &cache_ke
   const auto entity = comm_entity_manager_->GetEntityByRemoteClusterId(cache_key.prompt_cluster_id);
   GE_CHK_BOOL_RET_STATUS(entity != nullptr, ge::LLM_NOT_YET_LINK,
                          "current cluster is not linked with remote cluster:%lu", cache_key.prompt_cluster_id);
+  // in case of entity is erased here.
+  std::lock_guard<std::mutex> pull_lock(entity->GetPullMutex());
+  GE_CHK_BOOL_RET_STATUS((entity->GetCurState() != FsmState::FSM_DESTROYED_STATE), ge::LLM_NOT_YET_LINK,
+                         "current cluster is not linked with remote cluster:%lu", cache_key.prompt_cluster_id);
+  GELOGI("Get lock cost:%ld",
+         std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - start).count());
   GE_CHK_RT_RET(rtCtxSetCurrent(entity->GetCurrentContext()));
   GE_CHK_BOOL_RET_STATUS(entity->CheckEntityInfo(), ge::LLM_NOT_YET_LINK,
                          "pull cache must wait until the query_register_mem_status return ok");

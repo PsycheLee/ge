@@ -110,15 +110,12 @@ ge::Status CommLinkManager::PrepareMemForRank(const EntityPtr &entity, PrepareMe
 }
 
 ge::Status CommLinkManager::DestroyRes(HcclComm comm, std::vector<EntityPtr> &comm_entities) const {
+  GELOGI("Start call DestroyRes");
   ge::Status unlink_ret = ge::SUCCESS;
   GE_CHK_BOOL_EXEC(rtCtxSetCurrent(rt_context_) == RT_ERROR_NONE, unlink_ret = ge::LLM_UNLINK_FAILED);
-  {
-    std::unique_lock<std::mutex> lock(comm_entity_manager_->GetMutex());
-    for (const auto &entity : comm_entities) {
-      entity->MarkEntityDestroying();
-    }
-  }
   for (const auto &entity : comm_entities) {
+    std::lock_guard<std::mutex> pull_lock(entity->GetPullMutex());
+    std::lock_guard<std::mutex> process_lock(entity->GetProcessMutex());
     auto &enabled_access_mem_descs = entity->GetEnabledAccessMemDescs();
     auto &mem_descs = entity->GetMemDescs();
     for (auto &mem_desc : mem_descs) {
@@ -136,12 +133,7 @@ ge::Status CommLinkManager::DestroyRes(HcclComm comm, std::vector<EntityPtr> &co
       GELOGI("Call rtStreamDestroy ret:%d", ret);
       GE_CHK_BOOL_EXEC(ret == RT_ERROR_NONE, unlink_ret = ge::LLM_UNLINK_FAILED);
     }
-  }
-  {
-    std::unique_lock<std::mutex> lock(comm_entity_manager_->GetMutex());
-    for (const auto &entity : comm_entities) {
-      entity->MarkEntityDestroyed();
-    }
+    entity->MarkEntityDestroyed();
   }
   HcclResult ret = HcclAdapter::GetInstance().HcclCommDestroy(comm);
   GELOGI("Call HcclCommDestroy ret:%d", ret);
@@ -151,7 +143,7 @@ ge::Status CommLinkManager::DestroyRes(HcclComm comm, std::vector<EntityPtr> &co
 
 ge::Status CommLinkManager::PrepareMem(PrepareMemArg &req) {
   {
-    std::unique_lock<std::mutex> lock(mutex_);
+    std::lock_guard<std::mutex> lock(mutex_);
     GE_CHK_BOOL_RET_STATUS(comm_to_status_.find(req.comm_id) != comm_to_status_.end(), ge::FAILED,
                            "Already unlink, abort preparing memory.");
     comm_to_status_[req.comm_id].prepare_mem_flag.store(true);
@@ -194,11 +186,9 @@ ge::Status CommLinkManager::PrepareMem(PrepareMemArg &req) {
       (void)new_entities.emplace_back(entity);
     }
   }
-  {
-    std::unique_lock<std::mutex> lock(comm_entity_manager_->GetMutex());
-    for (auto &entity : new_entities) {
-      entity->MarkEntityIdle();
-    }
+  for (auto &entity : new_entities) {
+    std::lock_guard<std::mutex> process_lock(entity->GetProcessMutex());
+    entity->MarkEntityIdle();
   }
   return ge::SUCCESS;
 }
@@ -214,7 +204,7 @@ void CommLinkManager::PrepareMemThread() {
     const auto start = std::chrono::steady_clock::now();
     auto ret = PrepareMem(request);
     {
-      std::unique_lock<std::mutex> lock(mutex_);
+      std::lock_guard<std::mutex> lock(mutex_);
       if (comm_to_status_.find(request.comm_id) != comm_to_status_.end()) {
         if (ret == ge::SUCCESS) {
           comm_to_status_[request.comm_id].status = RegisterMemoryStatus::OK;
@@ -257,16 +247,10 @@ ge::Status CommLinkManager::Initialize(const int32_t device_id) {
 
 ge::Status CommLinkManager::Link(const std::map<uint64_t, uint32_t> &cluster2rank, std::string &rank_table,
                                  uint64_t &comm_id) {
-  const auto &mem_addrs = comm_entity_manager_->GetCommMemAddrs();
-  GELOGI("Link check, mem num:%zu", mem_addrs.size());
-  for (const auto &addr : mem_addrs) {
-    if (addr.type == HcclMemType::HCCL_MEM_TYPE_DEVICE) {
-      break;
-    }
-  }
   GE_CHK_BOOL_RET_STATUS(cluster2rank.find(cluster_id_) != cluster2rank.end(), ge::LLM_PARAM_INVALID,
                          "local cluster id is not exist in cluster2rank");
   auto local_rank = cluster2rank.at(cluster_id_);
+  std::lock_guard<std::mutex> lock(mutex_);
   GE_CHK_BOOL_RET_STATUS(rtCtxSetCurrent(rt_context_) == RT_ERROR_NONE, ge::LLM_UNLINK_FAILED,
                          "Set runtime context failed.");
   HcclComm comm;
@@ -276,7 +260,6 @@ ge::Status CommLinkManager::Link(const std::map<uint64_t, uint32_t> &cluster2ran
                          "Call HcclCommInitClusterInfoMem failed, ret:%d", ret);
   // 2. push PrepareMemArg
   comm_id = comm_id_gen_.fetch_add(1UL, std::memory_order::memory_order_relaxed);
-  std::unique_lock<std::mutex> lock(mutex_);
   comm_to_status_[comm_id].comm = comm;
   comm_to_status_[comm_id].unlink_flag.store(false);
   comm_to_status_[comm_id].prepare_mem_flag.store(false);
@@ -288,35 +271,31 @@ ge::Status CommLinkManager::Link(const std::map<uint64_t, uint32_t> &cluster2ran
 }
 
 ge::Status CommLinkManager::Unlink(uint64_t comm_id) {
-  ge::Status ret = ge::LLM_NOT_YET_LINK;
+  ge::Status ret;
+  std::lock_guard<std::mutex> lock(mutex_);
   auto iter = comm_to_status_.find(comm_id);
-  if (iter != comm_to_status_.end()) {
-    GELOGI("Start unlink");
-    iter->second.unlink_flag.store(true);
-    while (true) {
-      if (!iter->second.prepare_mem_flag.load()) {
-        GELOGI("Can unlink now.");
-        std::vector<EntityPtr> entities = comm_entity_manager_->QueryEntityByCommId(comm_id);
-        DestroyRes(iter->second.comm, entities);
-        break;
-      } else {
-        GELOGD("Wait prepare mem end.");
-        // prepare mem thread running
-        std::this_thread::sleep_for(std::chrono::milliseconds(kDefaultSleepTime));
-      }
+  GE_CHK_BOOL_RET_STATUS(iter != comm_to_status_.end(), ge::LLM_NOT_YET_LINK, "Not yet link.");
+  GELOGI("Start unlink");
+  iter->second.unlink_flag.store(true);
+  while (true) {
+    if (!iter->second.prepare_mem_flag.load()) {
+      GELOGI("Can unlink now.");
+      std::vector<EntityPtr> entities = comm_entity_manager_->QueryEntityByCommId(comm_id);
+      ret = DestroyRes(iter->second.comm, entities);
+      break;
+    } else {
+      GELOGD("Wait prepare mem end.");
+      // prepare mem thread running
+      std::this_thread::sleep_for(std::chrono::milliseconds(kDefaultSleepTime));
     }
-    {
-      std::unique_lock<std::mutex> lock(mutex_);
-      comm_to_status_.erase(iter);
-    }
-    ret = ge::SUCCESS;
   }
+  (void)comm_to_status_.erase(iter);
   return ret;
 }
 
 ge::Status CommLinkManager::QueryRegisterMemStatus(uint64_t comm_id, RegisterMemoryStatus &status) {
   auto ret = ge::LLM_NOT_YET_LINK;
-  std::unique_lock<std::mutex> lock(mutex_);
+  std::lock_guard<std::mutex> lock(mutex_);
   auto iter = comm_to_status_.find(comm_id);
   if (iter != comm_to_status_.end()) {
     status = iter->second.status;

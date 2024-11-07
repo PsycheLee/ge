@@ -10,7 +10,7 @@
 #include <vector>
 #include <gtest/gtest.h>
 
-#include "common/hif8_t.h"
+#include "common/math/hif8_t.h"
 
 namespace ge {
 

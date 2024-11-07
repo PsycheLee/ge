@@ -37,7 +37,7 @@
 #include "graph/passes/variable_optimize/assign_remove_pass.h"
 #include "ut/ge/test_tools_task_info.h"
 #include "graph/manager/mem_manager.h"
-#include "common/hif8_t.h"
+#include "common/math/hif8_t.h"
 
 using namespace std;
 using namespace ge;

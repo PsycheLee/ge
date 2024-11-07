@@ -29,6 +29,7 @@ ge::Status CommEntityManager::CreateEntity(uint64_t comm_id, uint64_t cluster_id
   GE_CHECK_NOTNULL(entity);
   entity->SetHostMemPool(host_mem_pool_.get());
   auto entity_id = entity_id_gen_.fetch_add(1UL, std::memory_order::memory_order_relaxed);
+  std::lock_guard<std::mutex> lock(mutex_);
   (void)entity_map_.emplace(entity_id, entity);
   entity_ptr = entity;
   return ge::SUCCESS;
@@ -44,7 +45,7 @@ const vector<CommAddr> &CommEntityManager::GetCommMemAddrs() const {
 }
 
 EntityPtr CommEntityManager::GetEntityByRemoteClusterId(const uint64_t remote_cluster_id) {
-  std::unique_lock<std::mutex> lock(mutex_);
+  std::lock_guard<std::mutex> lock(mutex_);
   for (const auto &entity_pair : entity_map_) {
     if (entity_pair.second->GetClusterId() == remote_cluster_id) {
       return entity_pair.second;
@@ -55,7 +56,7 @@ EntityPtr CommEntityManager::GetEntityByRemoteClusterId(const uint64_t remote_cl
 
 std::vector<EntityPtr> CommEntityManager::QueryEntityByCommId(uint64_t comm_id) {
   std::vector<EntityPtr> entities;
-  std::unique_lock<std::mutex> lock(mutex_);
+  std::lock_guard<std::mutex> lock(mutex_);
   for (auto &entity_pair : entity_map_) {
     if (entity_pair.second->GetCommId() == comm_id) {
       entities.emplace_back(entity_pair.second);
@@ -64,27 +65,31 @@ std::vector<EntityPtr> CommEntityManager::QueryEntityByCommId(uint64_t comm_id) 
   return entities;
 }
 
-void CommEntityManager::HandleCacheRequest() {
-  GE_CHK_RT(rtCtxSetCurrent(rt_context_));
-  while (running_) {
-    std::unique_lock<std::mutex> lock(mutex_);
-    for (auto it = entity_map_.begin(); it != entity_map_.end();) {
+void CommEntityManager::HandleAllEntities() {
+  for (auto it = entity_map_.begin(); it != entity_map_.end();) {
+    if ((it->second->GetCurState() == FsmState::FSM_INIT_STATE) ||
+        (it->second->GetCurState() == FsmState::FSM_ERROR_STATE)) {
+      it++;
+      continue;
+    }
+    if (it->second->GetProcessMutex().try_lock()) {
+      std::lock_guard<std::mutex> process_lock(it->second->GetProcessMutex(), std::adopt_lock);
       if (it->second->GetCurState() == FsmState::FSM_DESTROYED_STATE) {
+        std::lock_guard<std::mutex> lock(mutex_);
         it = entity_map_.erase(it);
         continue;
       }
-      if ((it->second->GetCurState() == FsmState::FSM_INIT_STATE) ||
-          (it->second->GetCurState() == FsmState::FSM_DESTROYING_STATE) ||
-          (it->second->GetCurState() == FsmState::FSM_ERROR_STATE)) {
-        it++;
-        continue;
-      }
-      auto ret = it->second->ProcessState();
-      if (ret != ge::SUCCESS) {
-        it->second->MarkEntityError();
-      }
-      it++;
+      GE_CHK_BOOL_EXEC(it->second->ProcessState() == ge::SUCCESS, it->second->MarkEntityError(),
+                       "Failed to process state");
     }
+    it++;
+  }
+}
+
+void CommEntityManager::HandleCacheRequest() {
+  GE_CHK_RT(rtCtxSetCurrent(rt_context_));
+  while (running_) {
+    HandleAllEntities();
   }
 }
 
@@ -118,7 +123,4 @@ void CommEntityManager::Dump() const {
   }
 }
 
-std::mutex &CommEntityManager::GetMutex() {
-  return mutex_;
-}
 }  // namespace llm

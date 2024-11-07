@@ -68,17 +68,14 @@ class CommEntity {
   void SetContext(rtContext_t context);
   uint64_t GetClusterId() const;
   uint64_t GetCommId() const;
-  HcclComm GetComm() const;
   std::vector<HcclMemDesc> &GetMemDescs();
   std::vector<HcclMemDesc> &GetEnabledAccessMemDescs();
   std::vector<HcclMem> &GetRemoteMems();
   const EntityInfo &GetEntityInfo() const;
   void SetCacheManager(CacheManager *cache_manager);
   CacheManager *GetCacheManager() const;
-  uint32_t GetRankId() const;
   const std::string &GetDesc() const;
   FsmState GetCurState() const;
-  void MarkEntityDestroying();
   void MarkEntityDestroyed();
   void MarkEntityError();
   void MarkEntityIdle();
@@ -101,8 +98,11 @@ class CommEntity {
   void ClearResponseFlags();
   const pair<uint64_t, uint64_t> &GetCacheKeyToRemove() const;
   void SetCacheKeyToRemove(const pair<uint64_t, uint64_t> &cache_key_to_remove);
+  std::mutex &GetPullMutex();
+  std::mutex &GetProcessMutex();
 
  private:
+  std::mutex process_mutex_;
   FsmState cur_state_ = FsmState::FSM_INIT_STATE;
   uint64_t comm_id_;
   uint64_t cluster_id_;  // remote cluster id
@@ -127,6 +127,7 @@ class CommEntity {
   std::chrono::steady_clock::time_point timeout_point_;
   std::pair<uint64_t, uint64_t> cache_key_to_remove_;
   bool is_exchanged_mem_{false};
+  std::mutex pull_mutex_;
 };
 
 class BufferedSender {
