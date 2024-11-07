@@ -881,7 +881,7 @@ void DavinciModel::InitModelProf() {
                       sizeof(davinci_model_profiling));
   mdl_prof_.enable_flag = ((ret == EN_OK) && strcmp(davinci_model_profiling, "1") == 0);
 
-  GEEVENT("Init davinci_model profiler flag:%d.", static_cast<int32_t>(mdl_prof_.enable_flag));
+  GELOGI("Init davinci_model profiler flag:%d.", static_cast<int32_t>(mdl_prof_.enable_flag));
 }
 void DavinciModel::GetCurTimestamp(uint64_t &cur_time) {
   if (!mdl_prof_.enable_flag) {
@@ -4920,7 +4920,7 @@ uint32_t DavinciModel::GetBlockDim(const rtModelTaskType_t type, const domi::Tas
   uint32_t block_dim = 0;
   bool is_tiling_depend = false;
   ccKernelType kernel_type = ge::ccKernelType::INVALID;
-  
+
   if ((type == RT_MODEL_TASK_KERNEL) || (type == RT_MODEL_TASK_VECTOR_KERNEL)) {
     const auto &context = task_def.kernel().context();
     kernel_type = static_cast<ccKernelType>(context.kernel_type());
