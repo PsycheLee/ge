@@ -208,7 +208,7 @@ ge::Status DataCacheEngine::GetResponseInfo(const EntityPtr &entity) {
   return ge::SUCCESS;
 }
 
-ge::Status DataCacheEngine::SendCacheInfoToRemote(const EntityPtr &entity) {
+ge::Status DataCacheEngine::SendCacheInfoToRemote(const EntityPtr &entity) const {
   const auto &entity_info = entity->GetEntityInfo();
   const auto &request = *ge::PtrToPtr<uint8_t, TransferCacheReq>(entity->GetEntityInfo().send_buffer_req_ptr);
   uint64_t request_size = sizeof(TransferCacheReq) +

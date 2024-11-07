@@ -153,14 +153,16 @@ ge::Status SetLogicStreamIdAttr(const ge::ComputeGraphPtr &whole_graph) {
     const int64_t stream_id = op_desc->GetStreamId();
     if (stream_id != ge::kInvalidStream) {
       GE_ASSERT_TRUE(ge::AttrUtils::SetInt(op_desc, "_logic_stream_id", stream_id));
-      GELOGI("Op [%s] logic stream id is %lld", op_desc->GetName().c_str(), stream_id);
+      GELOGI("Op [%s] OpType [%s] logic stream id is %lld, ", op_desc->GetName().c_str(), op_desc->GetType().c_str(),
+             stream_id);
     }
     const auto attached_stream_ids = op_desc->GetAttachedStreamIds();
     GE_ASSERT_TRUE(attached_stream_ids.size() <= 1U, "Only support attached stream size <= 1 but got %zu",
                    attached_stream_ids.size());
     if ((!attached_stream_ids.empty()) && (attached_stream_ids[0U] != ge::kInvalidStream)) {
       GE_ASSERT_TRUE(ge::AttrUtils::SetInt(op_desc, "_logic_attached_stream_id", attached_stream_ids[0U]));
-      GELOGI("Op [%s] logic attached stream id is %lld", op_desc->GetName().c_str(), attached_stream_ids[0U]);
+      GELOGI("Op [%s] OpType [%s] logic attached stream id is %lld", op_desc->GetName().c_str(),
+             op_desc->GetType().c_str(), attached_stream_ids[0U]);
     }
   }
   return ge::SUCCESS;
