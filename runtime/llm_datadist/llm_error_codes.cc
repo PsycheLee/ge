@@ -33,6 +33,8 @@ GE_ERRORNO_EXTERNAL(LLM_NO_FREE_BLOCK, "No free block.");
 GE_ERRORNO_EXTERNAL(LLM_BLOCKS_OUT_OF_MEMORY, "Block is out of memory.");
 GE_ERRORNO_EXTERNAL(LLM_EXIST_LINK, "Link existed when switching role, unlink before switch.");
 GE_ERRORNO_EXTERNAL(LLM_FEATURE_NOT_ENABLED, "Feature is not enabled.");
-GE_ERRORNO_EXTERNAL(LLM_TIMEOUT, "process timeout.");
+GE_ERRORNO_EXTERNAL(LLM_TIMEOUT, "Process timeout.");
+GE_ERRORNO_EXTERNAL(LLM_LINK_BUSY, "Current link is busy.");
+GE_ERRORNO_EXTERNAL(LLM_OUT_OF_MEMORY, "Out of memory.");
 }  // namespace
 }  // namespace ge
