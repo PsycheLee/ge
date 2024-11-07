@@ -11,6 +11,8 @@ target_link_libraries(ascir_builtin_ops PRIVATE ascir_register)
 target_include_directories(ascir_builtin_ops PRIVATE
         ${METADEF_DIR}
         ${METADEF_DIR}/inc
+        ${METADEF_DIR}/inc/graph
+        ${METADEF_DIR}/inc/graph/ascend_ir
         ${METADEF_DIR}/inc/external
         ${METADEF_DIR}/graph/ascend_ir/generator
         )

@@ -123,10 +123,6 @@ TEST_F(TestAscendGraphParser, BasicSubAxisParsing)
   EXPECT_EQ(sub_axis_ptr->axis_type, AxisPosition::ORIGIN);
   EXPECT_FALSE(sub_axis_ptr->is_split);
   EXPECT_EQ(sub_axis_ptr->align, 8);
-  EXPECT_EQ(sub_axis_ptr->value, -1);
-  EXPECT_EQ(sub_axis_ptr->repeat.nums.size(), 1);
-  EXPECT_EQ(sub_axis_ptr->repeat.nums[0], "B");
-  EXPECT_EQ(sub_axis_ptr->repeat.dens.size(), 0);
 }
 
 TEST_F(TestAscendGraphParser, BasicPrioritySetting)

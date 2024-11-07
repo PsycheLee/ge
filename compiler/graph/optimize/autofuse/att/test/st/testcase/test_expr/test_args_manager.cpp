@@ -1,7 +1,6 @@
 #include "gtest/gtest.h"
 #include <fstream>
-#include "base/base_expr.h"
-#include "base/att_expr.h"
+#include "base/base_types.h"
 #include "base/model_info.h"
 #include "test_expr/test_stub.h"
 #include "stub/stub_model_info.h"
@@ -42,8 +41,8 @@ std::set<std::string> GetVarsName(const std::vector<Expr>& args)
 
 TEST_F(TestArgManager, test_split_args) {
   ModelInfo model_info;
-  Expr s0 = Var("s0");
-  Expr s1 = Var("s1");
+  Expr s0 = CreateExpr("s0");
+  Expr s1 = CreateExpr("s1");
   SymVarInfoPtr sym_m = std::make_shared<SymVarInfo>(Mul(s0, s1));
   AttAxisPtr z0 = std::make_shared<AttAxis>();
   z0->axis_pos = AxisPosition::ORIGIN;
@@ -119,11 +118,11 @@ TEST_F(TestArgManager, process_no_replace)
   auto solved_expr = args_manager.GetSolvedVars();
   EXPECT_TRUE(solved_expr.empty());
 
-  auto baseM_scopes = args_manager.GetRelatedHardware(Var("basem_size"));
+  auto baseM_scopes = args_manager.GetRelatedHardware(CreateExpr("basem_size"));
   std::vector<HardwareDef> target_baseM_scopes{HardwareDef::L0A, HardwareDef::L0C};
   EXPECT_TRUE(baseM_scopes == target_baseM_scopes);
 
-  auto baseN_scopes = args_manager.GetRelatedHardware(Var("basen_size"));
+  auto baseN_scopes = args_manager.GetRelatedHardware(CreateExpr("basen_size"));
   std::vector<HardwareDef> target_baseN_scopes{HardwareDef::L0B, HardwareDef::L0C};
   EXPECT_TRUE(baseN_scopes == target_baseN_scopes);
 
@@ -133,42 +132,41 @@ TEST_F(TestArgManager, process_no_replace)
   auto l0a_occupy = args_manager.GetUsedHardwareInfo(HardwareDef::L0A);
   DUMPS(l0a_occupy->Str());
   DUMPS(total_scope_cons[HardwareDef::L0A]->Str());
-  EXPECT_TRUE(l0a_occupy->Eq(total_scope_cons[HardwareDef::L0A]));
+  EXPECT_TRUE(l0a_occupy == (total_scope_cons[HardwareDef::L0A]));
   auto l0b_occupy = args_manager.GetUsedHardwareInfo(HardwareDef::L0B);
   DUMPS(l0b_occupy->Str());
   DUMPS(total_scope_cons[HardwareDef::L0B]->Str());
-  EXPECT_TRUE(l0b_occupy->Eq(total_scope_cons[HardwareDef::L0B]));
-  EXPECT_TRUE(l0a_occupy->Contains(Var("basem_size")));
-  EXPECT_TRUE(l0b_occupy->Contains(Var("basen_size")));
+  EXPECT_TRUE(l0b_occupy == (total_scope_cons[HardwareDef::L0B]));
+  EXPECT_TRUE(l0a_occupy->ContainVar(CreateExpr("basem_size")));
+  EXPECT_TRUE(l0b_occupy->ContainVar(CreateExpr("basen_size")));
 
   auto total_cut_cons = args_manager.GetTotalCutCons();
   EXPECT_EQ(total_cut_cons.size(), 4);
   DUMPS(total_cut_cons[0]->Str());
-  EXPECT_EQ(total_cut_cons[0]->GetOpType(), OperationType::OP_ADD);
 
   auto objs = args_manager.GetObjectFunc();
   EXPECT_EQ(objs.size(), 2);
 
-  EXPECT_EQ(args_manager.GetAncestor(Var("basem_size"))[0]->Str(), "m_size");
-  EXPECT_EQ(args_manager.GetAncestor(Var("stepm_size"))[0]->Str(), "m_size");
-  EXPECT_EQ(args_manager.GetAncestor(Var("tilem_size"))[0]->Str(), "m_size");
-  EXPECT_EQ(args_manager.GetAncestor(Var("k_size"))[0]->Str(), "k_size");
+  EXPECT_EQ(args_manager.GetAncestor(CreateExpr("basem_size"))[0]->Str(), "m_size");
+  EXPECT_EQ(args_manager.GetAncestor(CreateExpr("stepm_size"))[0]->Str(), "m_size");
+  EXPECT_EQ(args_manager.GetAncestor(CreateExpr("tilem_size"))[0]->Str(), "m_size");
+  EXPECT_EQ(args_manager.GetAncestor(CreateExpr("k_size"))[0]->Str(), "k_size");
 
-  EXPECT_TRUE(args_manager.GetMaxValue(Var("basem_size"))->Eq(Var("m_size")));
-  EXPECT_TRUE(args_manager.GetMaxValue(Var("stepm_size"))->Eq(Var("m_size")));
-  EXPECT_TRUE(args_manager.GetMaxValue(Var("tilem_size"))->Eq(Var("m_size")));
+  EXPECT_TRUE(*args_manager.GetMaxValue(CreateExpr("basem_size")) == *(CreateExpr("m_size")));
+  EXPECT_TRUE(*args_manager.GetMaxValue(CreateExpr("stepm_size")) == *(CreateExpr("m_size")));
+  EXPECT_TRUE(*args_manager.GetMaxValue(CreateExpr("tilem_size")) == *(CreateExpr("m_size")));
 
-  EXPECT_TRUE(args_manager.GetDefaultInitValue(Var("basem_size"))->Eq(Var("m_size")));
-  EXPECT_TRUE(args_manager.GetDefaultInitValue(Var("stepm_size"))->Eq(IntImm(16)));   // align
-  EXPECT_TRUE(args_manager.GetDefaultInitValue(Var("tilem_size"))->Eq(IntImm(16)));   // align
-  EXPECT_TRUE(args_manager.GetDefaultInitValue(Var("k_size"))->Eq(IntImm(128)));
+  EXPECT_TRUE(*args_manager.GetDefaultInitValue(CreateExpr("basem_size")) == *(CreateExpr("m_size")));
+  EXPECT_TRUE(*args_manager.GetDefaultInitValue(CreateExpr("stepm_size")) == *(CreateExpr(16)));   // align
+  EXPECT_TRUE(*args_manager.GetDefaultInitValue(CreateExpr("tilem_size")) == *(CreateExpr(16)));   // align
+  EXPECT_TRUE(*args_manager.GetDefaultInitValue(CreateExpr("k_size")) == *(CreateExpr(128)));
 
-  EXPECT_TRUE(args_manager.GetParentVars(Var("basem_size"))[0]->Eq(Var("stepm_size")));
-  DUMPS(args_manager.GetParentVars(Var("basem_size"))[0]->Str());
-  EXPECT_TRUE(args_manager.GetParentVars(Var("stepm_size"))[0]->Eq(Var("tilem_size")));
-  DUMPS(args_manager.GetParentVars(Var("stepm_size"))[0]->Str());
-  EXPECT_TRUE(args_manager.GetParentVars(Var("tilem_size"))[0]->Eq(Var("m_size")));
-  EXPECT_TRUE(args_manager.GetParentVars(Var("m_size")).empty());
+  EXPECT_TRUE(*args_manager.GetParentVars(CreateExpr("basem_size"))[0] == *(CreateExpr("stepm_size")));
+  DUMPS(args_manager.GetParentVars(CreateExpr("basem_size"))[0]->Str());
+  EXPECT_TRUE(*args_manager.GetParentVars(CreateExpr("stepm_size"))[0] == *(CreateExpr("tilem_size")));
+  DUMPS(args_manager.GetParentVars(CreateExpr("stepm_size"))[0]->Str());
+  EXPECT_TRUE(*args_manager.GetParentVars(CreateExpr("tilem_size"))[0] == *(CreateExpr("m_size")));
+  EXPECT_TRUE(args_manager.GetParentVars(CreateExpr("m_size")).empty());
 
   auto innerest_dims = args_manager.GetNodeInnerestDimSizes();
   auto innerest_dims_set = GetVarsName(innerest_dims);
@@ -246,15 +244,15 @@ TEST_F(TestArgManager, process_do_replace)
   auto solved_expr = args_manager.GetSolvedVars();
   EXPECT_TRUE(solved_expr.empty());
 
-  auto baseM_scopes = args_manager.GetRelatedHardware(Var("basem_size_base"));
+  auto baseM_scopes = args_manager.GetRelatedHardware(CreateExpr("basem_size_base"));
   std::vector<HardwareDef> target_baseM_scopes{HardwareDef::L0A, HardwareDef::L0C};
   EXPECT_TRUE(baseM_scopes == target_baseM_scopes);
 
-  auto baseN_scopes = args_manager.GetRelatedHardware(Var("basen_size_base"));
+  auto baseN_scopes = args_manager.GetRelatedHardware(CreateExpr("basen_size_base"));
   std::vector<HardwareDef> target_baseN_scopes{HardwareDef::L0B, HardwareDef::L0C};
   EXPECT_TRUE(baseN_scopes == target_baseN_scopes);
 
-  auto stepN_scopes = args_manager.GetRelatedHardware(Var("stepn_size_div_align"));
+  auto stepN_scopes = args_manager.GetRelatedHardware(CreateExpr("stepn_size_div_align"));
   std::vector<HardwareDef> target_stepN_scopes{HardwareDef::L1, HardwareDef::CORENUM};
   EXPECT_TRUE(stepN_scopes == target_stepN_scopes);
 
@@ -262,47 +260,46 @@ TEST_F(TestArgManager, process_do_replace)
   EXPECT_EQ(total_scope_cons.size(), 6);
 
   auto l0a_occupy = args_manager.GetUsedHardwareInfo(HardwareDef::L0A);
-  EXPECT_TRUE(l0a_occupy->Eq(total_scope_cons[HardwareDef::L0A]));
+  EXPECT_TRUE(l0a_occupy == (total_scope_cons[HardwareDef::L0A]));
   auto l0b_occupy = args_manager.GetUsedHardwareInfo(HardwareDef::L0B);
-  EXPECT_TRUE(l0b_occupy->Eq(total_scope_cons[HardwareDef::L0B]));
-  EXPECT_TRUE(l0a_occupy->Contains(Var("basem_size_base")));
-  EXPECT_TRUE(l0b_occupy->Contains(Var("basen_size_base")));
+  EXPECT_TRUE(l0b_occupy == (total_scope_cons[HardwareDef::L0B]));
+  EXPECT_TRUE(l0a_occupy->ContainVar(CreateExpr("basem_size_base")));
+  EXPECT_TRUE(l0b_occupy->ContainVar(CreateExpr("basen_size_base")));
 
   auto total_cut_cons = args_manager.GetTotalCutCons();
   EXPECT_EQ(total_cut_cons.size(), 4);
   DUMPS(total_cut_cons[0]->Str());
-  EXPECT_EQ(total_cut_cons[0]->GetOpType(), OperationType::OP_ADD);
 
   auto objs = args_manager.GetObjectFunc();
   EXPECT_EQ(objs.size(), 2);
 
-  EXPECT_EQ(args_manager.GetAncestor(Var("basem_size_base"))[0]->Str(), "m_size");
-  EXPECT_EQ(args_manager.GetAncestor(Var("stepm_size_div_align"))[0]->Str(), "m_size");
-  EXPECT_EQ(args_manager.GetAncestor(Var("tilem_size_div_align"))[0]->Str(), "m_size");
-  EXPECT_EQ(args_manager.GetAncestor(Var("k_size"))[0]->Str(), "k_size");
+  EXPECT_EQ(args_manager.GetAncestor(CreateExpr("basem_size_base"))[0]->Str(), "m_size");
+  EXPECT_EQ(args_manager.GetAncestor(CreateExpr("stepm_size_div_align"))[0]->Str(), "m_size");
+  EXPECT_EQ(args_manager.GetAncestor(CreateExpr("tilem_size_div_align"))[0]->Str(), "m_size");
+  EXPECT_EQ(args_manager.GetAncestor(CreateExpr("k_size"))[0]->Str(), "k_size");
 
-  EXPECT_FALSE(args_manager.GetMaxValue(Var("basem_size_base"))->Eq(Var("m_size")));
-  EXPECT_FALSE(args_manager.GetMaxValue(Var("stepm_size_div_align"))->Eq(Var("m_size")));
-  EXPECT_FALSE(args_manager.GetMaxValue(Var("tilem_size_div_align"))->Eq(Var("m_size")));
+  EXPECT_FALSE(*args_manager.GetMaxValue(CreateExpr("basem_size_base")) == *(CreateExpr("m_size")));
+  EXPECT_FALSE(*args_manager.GetMaxValue(CreateExpr("stepm_size_div_align")) == *(CreateExpr("m_size")));
+  EXPECT_FALSE(*args_manager.GetMaxValue(CreateExpr("tilem_size_div_align")) == *(CreateExpr("m_size")));
 
-  EXPECT_TRUE(args_manager.GetDefaultInitValue(Var("basem_size_base"))->Eq(Log(IntImm(2), Div(Var("m_size"), IntImm(16)))));
-  DUMPS(args_manager.GetDefaultInitValue(Var("basem_size_base"))->Str());
-  EXPECT_FALSE(args_manager.GetDefaultInitValue(Var("stepm_size_div_align"))->Eq(IntImm(16)));   // align
-  EXPECT_TRUE(args_manager.GetDefaultInitValue(Var("stepm_size_div_align"))->Eq(IntImm(1)));   // align
-  DUMPS(args_manager.GetDefaultInitValue(Var("stepm_size_div_align"))->Str());
-  EXPECT_FALSE(args_manager.GetDefaultInitValue(Var("tilem_size_div_align"))->Eq(IntImm(16)));
-  EXPECT_TRUE(args_manager.GetDefaultInitValue(Var("tilem_size_div_align"))->Eq(IntImm(1)));
-  DUMPS(args_manager.GetDefaultInitValue(Var("tilem_size_div_align"))->Str());
-  EXPECT_TRUE(args_manager.GetDefaultInitValue(Var("k_size"))->Eq(IntImm(128)));
+  EXPECT_TRUE(*args_manager.GetDefaultInitValue(CreateExpr("basem_size_base")) == *(Log(CreateExpr(2), Div(CreateExpr("m_size"), CreateExpr(16)))));
+  DUMPS(args_manager.GetDefaultInitValue(CreateExpr("basem_size_base"))->Str());
+  EXPECT_FALSE(*args_manager.GetDefaultInitValue(CreateExpr("stepm_size_div_align")) == *(CreateExpr(16)));   // align
+  EXPECT_TRUE(*args_manager.GetDefaultInitValue(CreateExpr("stepm_size_div_align")) == *(CreateExpr(1)));   // align
+  DUMPS(args_manager.GetDefaultInitValue(CreateExpr("stepm_size_div_align"))->Str());
+  EXPECT_FALSE(*args_manager.GetDefaultInitValue(CreateExpr("tilem_size_div_align")) == *(CreateExpr(16)));
+  EXPECT_TRUE(*args_manager.GetDefaultInitValue(CreateExpr("tilem_size_div_align")) == *(CreateExpr(1)));
+  DUMPS(args_manager.GetDefaultInitValue(CreateExpr("tilem_size_div_align"))->Str());
+  EXPECT_TRUE(*args_manager.GetDefaultInitValue(CreateExpr("k_size")) == *(CreateExpr(128)));
 
-  EXPECT_TRUE(args_manager.GetParentVars(Var("basem_size"))[0]->Eq(Var("stepm_size")));
-  DUMPS(args_manager.GetParentVars(Var("basem_size"))[0]->Str());
-  EXPECT_TRUE(args_manager.GetParentVars(Var("stepm_size"))[0]->Eq(Var("tilem_size")));
-  DUMPS(args_manager.GetParentVars(Var("stepm_size"))[0]->Str());
-  EXPECT_TRUE(args_manager.GetParentVars(Var("tilem_size"))[0]->Eq(Var("m_size")));
-  EXPECT_TRUE(args_manager.GetParentVars(Var("m_size")).empty());
-  EXPECT_FALSE(args_manager.GetParentVars(Var("basem_size_base"))[0]->Eq(Var("stepm_size")));
-  DUMPS(args_manager.GetParentVars(Var("basem_size_base"))[0]->Str());
+  EXPECT_TRUE(*args_manager.GetParentVars(CreateExpr("basem_size"))[0] == *(CreateExpr("stepm_size")));
+  DUMPS(args_manager.GetParentVars(CreateExpr("basem_size"))[0]->Str());
+  EXPECT_TRUE(*args_manager.GetParentVars(CreateExpr("stepm_size"))[0] == *(CreateExpr("tilem_size")));
+  DUMPS(args_manager.GetParentVars(CreateExpr("stepm_size"))[0]->Str());
+  EXPECT_TRUE(*args_manager.GetParentVars(CreateExpr("tilem_size"))[0] == *(CreateExpr("m_size")));
+  EXPECT_TRUE(args_manager.GetParentVars(CreateExpr("m_size")).empty());
+  EXPECT_FALSE(*args_manager.GetParentVars(CreateExpr("basem_size_base"))[0] == *(CreateExpr("stepm_size")));
+  DUMPS(args_manager.GetParentVars(CreateExpr("basem_size_base"))[0]->Str());
 
   auto innerest_dims = args_manager.GetNodeInnerestDimSizes();
   auto innerest_dims_set = GetVarsName(innerest_dims);
@@ -336,8 +333,8 @@ TEST_F(TestArgManager, process_replace_after_no_replace)
   EXPECT_TRUE(const_values == target_const_args);
 
   std::vector<Expr> sloved_vars;
-  sloved_vars.push_back(Var("basem_size"));
-  sloved_vars.push_back(Var("basen_size"));
+  sloved_vars.push_back(CreateExpr("basem_size"));
+  sloved_vars.push_back(CreateExpr("basen_size"));
   args_manager.SetSolvedVars(sloved_vars);
   EXPECT_TRUE(args_manager.DoVarsReplace() == true);
   auto manager_solved_args = args_manager.GetSolvedVars();
@@ -370,6 +367,16 @@ TEST_F(TestArgManager, process_replace_dumps) {
     out_file << vars_string;
     out_file.close();
   }
+}
+
+TEST_F(TestArgManager, vars_not_find) {
+  ArgsManager args_manager(model_info_);
+  auto test = CreateExpr("test");
+  EXPECT_TRUE(args_manager.GetAncestor(test).empty());
+  EXPECT_TRUE(*(args_manager.GetMaxValue(test)) == *CreateExpr(1));
+  EXPECT_TRUE(*(args_manager.GetMinValue(test)) == *CreateExpr(1));
+  EXPECT_TRUE(*(args_manager.GetDefaultInitValue(test)) == *CreateExpr(1));
+  EXPECT_TRUE(args_manager.GetVarAlignValue(test) == 0u);
 }
 
 // int main()

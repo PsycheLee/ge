@@ -19,7 +19,6 @@
 
 #include "base_types.h"
 #include "parser/tuning_space.h"
-#include "base_expr.h"
 #include "set_operation.h"
 #include "api_perf_register/ascendc_api_perf.h"
 #include "error_code.h"

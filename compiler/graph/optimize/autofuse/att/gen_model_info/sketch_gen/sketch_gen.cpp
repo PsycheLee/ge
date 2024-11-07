@@ -162,7 +162,7 @@ Status SketchGenerator::GenNodeForLoop(ge::AscNodePtr &node, std::vector<int64_t
         return FAILED;
       }
       auto &sub_axis = sub_axis_map_[name];
-      ss << "for " << name << " in range(" << sub_axis->repeat.GetSize()->Str() << ")\n";
+      ss << "for " << name << " in range(" << sub_axis->repeat->Str() << ")\n";
     }
     depth++;
     if (axis_id == node->attr.sched.loop_axis) {
@@ -198,7 +198,7 @@ Status SketchGenerator::GenNodeInfo(ge::AscNodePtr &node, std::string &node_info
       if (axis->axis_type == AxisPosition::OUTER) {
         continue;
       }
-      ss << axis->repeat.GetSize()->Str();
+      ss << axis->repeat->Str();
       if (i != tensor_info->dim_info.size()-1) {
         ss << ",";
       }

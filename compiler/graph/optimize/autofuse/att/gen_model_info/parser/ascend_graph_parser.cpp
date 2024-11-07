@@ -202,39 +202,6 @@ std::vector<SubAxisPtr> GetVisitOrderGraph(const std::map<SubAxisPtr, std::vecto
   return result;
 }
 
-Status AscendGraphParser::ModifySubAxisSize() {
-  std::map<SubAxisPtr, std::vector<SubAxisPtr>> parent_to_childs;
-  for (auto &sub_axis : sub_axes_info_) {
-    for (auto &parent : sub_axis.second->parent_axis) {
-      parent_to_childs[parent].emplace_back(sub_axis.second);
-    }
-  }
-  // 叶子节点到根节点的顺序
-  auto axis_orders = GetVisitOrderGraph(parent_to_childs);
-  // 逆序遍历
-  for (auto iter = axis_orders.rbegin(); iter != axis_orders.rend(); iter++) {
-    if ((*iter)->parent_axis.empty()) {
-      continue;
-    }
-    SizeInfo axis_size = (*iter)->repeat;
-    Expr target_expr = IntImm(1);
-    for (auto &parent_sub_axis : (*iter)->parent_axis) {
-      ATTLOGD("Get axis [%s] parent axis [%s].", (*iter)->name.c_str(), parent_sub_axis->name.c_str());
-      if (axis_size.IsContain(parent_sub_axis->repeat)) {
-        target_expr = Mul(target_expr, parent_sub_axis->repeat.GetSize());
-        axis_size = axis_size.Subs(parent_sub_axis->repeat);
-      }
-    }
-    ATTLOGD("Get axis [%s] parent size [%s].", (*iter)->name.c_str(), target_expr->Str().c_str());
-    if (target_expr->Eq(IntImm(1))) {
-      continue;
-    }
-    target_expr = Ceiling(Mul(target_expr, axis_size.GetSize()));
-    (*iter)->repeat.size_expr_ = target_expr;
-  }
-  return SUCCESS;
-}
-
 Status AscendGraphParser::CreateSubAxisInfo(const ge::AscGraph &graph) {
   std::vector<std::string> orig_name;
   for (auto &axis_info : graph.GetAllAxis()) {
@@ -272,7 +239,6 @@ Status AscendGraphParser::CreateSubAxisInfo(const ge::AscGraph &graph) {
     }
   }
   MakeSubAxisRelation();
-  ModifySubAxisSize();
   return SUCCESS;
 }
 
@@ -294,20 +260,8 @@ void AscendGraphParser::ParserSubAxis(const ge::AxisPtr &axis, const ge::AscGrap
   sub_axis_ptr->axis_type = ConvertAxisType(axis->type);
   sub_axis_ptr->is_split = (sub_axis_ptr->axis_type == AxisPosition::OUTER);
   sub_axis_ptr->align = axis->align;
-
-  if (!axis->size.nums.empty() && (graph.GetAllSizeVar()[axis->size.nums[0]]->type == ge::SizeVar::SIZE_TYPE_CONST)) {
-    sub_axis_ptr->value = graph.GetAllSizeVar()[axis->size.nums[0]]->value;
-  } else {
-    sub_axis_ptr->value = kVarValue;
-  }
-
-  for (auto &num : axis->size.nums) {
-    sub_axis_ptr->repeat.nums.emplace_back(graph.GetAllSizeVar()[num]->name);
-  }
-  for (auto &den : axis->size.dens) {
-    sub_axis_ptr->repeat.dens.emplace_back(graph.GetAllSizeVar()[den]->name);
-  }
-  sub_axis_ptr->repeat.value_range = axis->size.value_range;
+  sub_axis_ptr->repeat = axis->size;
+  sub_axis_ptr->value_range = axis->value_range;
 }
 
 void AscendGraphParser::MakeSubAxisRelation(void) {
@@ -325,26 +279,6 @@ void AscendGraphParser::MakeSubAxisRelation(void) {
       }
     }
   }
-}
-
-SizeInfo AscendGraphParser::ConvertAscirSize(const ge::SizeExpr &tensor_size, const ge::AscGraph &graph) {
-  SizeInfo size_info;
-  if (tensor_size == 1) {
-    size_info.value = 1;
-    return size_info;
-  }
-  if (tensor_size == 0) {
-    size_info.value = 0;
-    size_info.is_zero = true;
-    return size_info;
-  }
-  for (auto &num : tensor_size.nums) {
-    size_info.nums.emplace_back(graph.GetAllSizeVar()[num]->name);
-  }
-  for (auto &den : tensor_size.dens) {
-    size_info.dens.emplace_back(graph.GetAllSizeVar()[den]->name);
-  }
-  return size_info;
 }
 
 Status AscendGraphParser::ParseTensorMemInfo(const ge::AscTensorAttr &ascir_tensor_info,
@@ -430,14 +364,14 @@ void AscendGraphParser::ParseTensorOrigIdx(TensorPtr &tensor) {
 }
 
 void AscendGraphParser::SetContinuesStrides(TensorPtr &tensor, ge::AscTensorAttr &tensor_attr, const ge::AscGraph &graph) {
-  ATTLOGD("tensor [%s] repeat size : %d", tensor->name.c_str(), tensor->repeat.size());
+  ATTLOGD("tensor [%s] repeat size : %zu", tensor->name.c_str(), tensor->repeat.size());
   if (!tensor_attr.vectorized_strides.empty()) {
     tensor->stride.clear();
     for (auto &stride : tensor_attr.vectorized_strides) {
-      tensor->stride.emplace_back(ConvertAscirSize(stride, graph));
+      tensor->stride.emplace_back(stride);
     }
   } else {  // 当tensor没有设置vectorized_strides时，根据repeat计算stride
-    std::vector<SizeInfo> new_stride;
+    std::vector<Expr> new_stride;
     if (tensor->repeat.size() < 2U) {
       return;
     }
@@ -446,21 +380,19 @@ void AscendGraphParser::SetContinuesStrides(TensorPtr &tensor, ge::AscTensorAttr
     int32_t pre_no_zero_index;  // 记录上一个非0 stride的子轴
     for (int32_t i = (static_cast<int32_t>(tensor->repeat.size()) - 1); i >= 0; --i) {
       // stride为0的维度， stride不修改
-      if (tensor->stride[i].GetSize()->Eq(IntImm(0))) {
+      if (tensor->stride[i]->Eq(CreateExpr(0))) {
         new_stride[i] = tensor->stride[i];
         continue;
       }
       // 从内到外遇到第一个stride非0的子轴，其stride设置为1
       if (!set_innerest_strde) {
-        SizeInfo last_dim_size;
-        last_dim_size.value = 1;
+        Expr last_dim_size = CreateExpr(1);
         new_stride[i] = last_dim_size;
         set_innerest_strde = true;
         pre_no_zero_index = i;
         continue;
       }
-      SizeInfo stride_size;
-      stride_size.size_expr_ = Mul(tensor->repeat[pre_no_zero_index].GetSize(), tensor->stride[pre_no_zero_index].GetSize());
+      Expr stride_size = Mul(tensor->repeat[pre_no_zero_index], tensor->stride[pre_no_zero_index]);
       new_stride[i] = stride_size;
       pre_no_zero_index = i;
     }
@@ -485,10 +417,10 @@ Status AscendGraphParser::ParseTensorDims(TensorPtr &tensor, ge::AscTensorAttr &
       return FAILED;
     }
     auto axis_index = axis_id_to_index[axis_id];
-    auto axis_repeat = ConvertAscirSize(tensor_attr.repeats[axis_index], graph);
-    auto axis_stride = ConvertAscirSize(tensor_attr.strides[axis_index], graph);
+    auto axis_repeat = tensor_attr.repeats[axis_index];
+    auto axis_stride = tensor_attr.strides[axis_index];
     // repeat == 1 && stride ==0 表示是一个无效轴， 需要跳过
-    if ((axis_repeat.GetSize()->Eq(IntImm(1))) && (axis_stride.GetSize()->Eq(IntImm(0)))) {
+    if ((axis_repeat->Eq(CreateExpr(1))) && (axis_stride->Eq(CreateExpr(0)))) {
       continue;
     }
     tensor->repeat.emplace_back(axis_repeat);
@@ -543,14 +475,8 @@ Status AscendGraphParser::GetTensorAxes(TensorPtr &tensor, ge::AscTensorAttr &te
       }
       // 非向量轴且是block inner轴
       tensor->ori_dim_info.emplace_back(sub_axes_info_[tensor_attr.axis[i]]);
-      tensor->ori_repeat.emplace_back(ConvertAscirSize(tensor_attr.repeats[i], graph));
-      if (tensor_attr.strides[i].is_zero) {
-        SizeInfo size_info;
-        size_info.is_zero = true;
-        tensor->ori_stride.emplace_back(size_info);
-      } else {
-        tensor->ori_stride.emplace_back(ConvertAscirSize(tensor_attr.strides[i], graph));
-      }
+      tensor->ori_repeat.emplace_back(tensor_attr.repeats[i]);
+      tensor->ori_stride.emplace_back(tensor_attr.strides[i]);
       if (tensor_attr.axis[i] == loop_axis) {
         break;
       }
@@ -842,10 +768,10 @@ void AscendGraphParser::ParserOptionalInfos(const ge::AscGraph &graph) {
 }
 
 Status AscendGraphParser::CheckGraphInputInfos() {
-  uint32_t axis_map_num = 0;
-  uint32_t origin_var_axis_num = 0;
+  uint32_t axis_map_num = 0U;
+  uint32_t origin_var_axis_num = 0U;
   for (auto &axis : tuning_space_->sub_axes) {
-    if ((axis->axis_type == AxisPosition::ORIGIN) && (axis->value == kVarValue)) {
+    if ((axis->axis_type == AxisPosition::ORIGIN) && (axis->repeat->GetExprType() !=  ge::expression::EXPR_CONSTANT)) {
       origin_var_axis_num++;
       if (axis->axis_continuous_map.size() != 0U) {
         axis_map_num++;
@@ -1036,16 +962,16 @@ Status AscendGraphParser::ParserSparseInfos(const ge::AscGraph &graph) {
   sub_axes_info_[pre_axis.id]->sparse_group.sparse_type = 1;
   sub_axes_info_[pre_axis.id]->sparse_group.group_id = 0;
   sub_axes_info_[pre_axis.id]->sparse_group.sparse_idx = 0;
-  Expr size = ConvertAscirSize(pre_axis.position, graph).GetSize();
+  Expr size = pre_axis.position;
   sub_axes_info_[pre_axis.id]->sparse_group.token = (size != nullptr) ? size->Str() : "";
   sub_axes_info_[next_axis.id]->sparse_group.sparse_type = 1;
   sub_axes_info_[next_axis.id]->sparse_group.group_id = 0;
   sub_axes_info_[next_axis.id]->sparse_group.sparse_idx = 1;
-  size = ConvertAscirSize(next_axis.position, graph).GetSize();
+  size = next_axis.position;
   sub_axes_info_[next_axis.id]->sparse_group.token = (size != nullptr) ? size->Str() : "";
 
   for (auto &pair : orig_to_first_vec_id_) {
-    Expr repeat = sub_axes_info_[pair.second]->GetRepeat();
+    Expr repeat = sub_axes_info_[pair.second]->repeat;
     sub_axes_info_[pair.first]->basic = (repeat != nullptr) ? repeat->Str() : "";
   }
   return SUCCESS;
@@ -1072,9 +998,9 @@ Status AscendGraphParser::GraphParser(const ge::AscGraph &graph) {
 
 std::string AscendGraphParser::TuningSpacePrint(const NodeInfo &node_info) {
   std::ostringstream oss;
-  Expr size = IntImm(1U);
+  Expr size = CreateExpr(1U);
   for (auto &loop_axis : node_info.loop_axes) {
-    size = Mul(size, loop_axis->repeat.GetSize());
+    size = Mul(size, loop_axis->repeat);
   } 
   std::string loop_times = (size != nullptr) ? size->Str() : "";
   oss << "NodeInfo{\n";
@@ -1138,9 +1064,8 @@ std::string AscendGraphParser::TuningSpacePrint(const SubAxis &sub_axis) {
   oss << "is_split: " << std::boolalpha << sub_axis.is_split << ", ";
   oss << "is_node_innerest_dim: " << std::boolalpha << sub_axis.is_node_innerest_dim << ", ";
   oss << "is_last: " << std::boolalpha << sub_axis.is_last << ", ";
-  oss << "value: " << sub_axis.value << ", ";
   oss << "align: " << sub_axis.align << ", ";
-  oss << "repeat: " << ((sub_axis.GetRepeat() != nullptr) ? sub_axis.GetRepeat()->Str() : "") << ",";
+  oss << "repeat: " << ((sub_axis.repeat != nullptr) ? sub_axis.repeat->Str() : "") << ",";
   oss << ", orig_axis_name: ";
   for (auto &name : sub_axis.orig_axis_name) {
     oss << name << ",";

@@ -1,5 +1,5 @@
 #include "gtest/gtest.h"
-#include "base/base_expr.h"
+#include "base/base_types.h"
 #include "base/model_info.h"
 #include "generator/solver_pass_gen/solver_pass_manager.h"
 #include "stub/stub_model_info.h"

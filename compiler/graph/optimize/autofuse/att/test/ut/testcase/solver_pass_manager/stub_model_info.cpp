@@ -4,10 +4,10 @@ ModelInfo CreateModelInfo(const uint32_t m_align)
 {
   ModelInfo model_info;
   // set m
-  Expr expr_m = Var("m_size");
-  Expr expr_tilem = Var("tilem_size");
-  Expr expr_stepm = Var("stepm_size");
-  Expr expr_basem = Var("basem_size");
+  Expr expr_m = CreateExpr("m_size");
+  Expr expr_tilem = CreateExpr("tilem_size");
+  Expr expr_stepm = CreateExpr("stepm_size");
+  Expr expr_basem = CreateExpr("basem_size");
   SymVarInfoPtr sym_m = std::make_shared<SymVarInfo>(expr_m);
   SymVarInfoPtr sym_tilem = std::make_shared<SymVarInfo>(expr_tilem);
   sym_tilem->align = 16;
@@ -83,10 +83,10 @@ ModelInfo CreateModelInfo(const uint32_t m_align)
   model_info.graph_input_infos.input_atts[1U] = input_tensor;
 
   // set n
-  Expr expr_n = Var("n_size");
-  Expr expr_tilen = Var("tilen_size");
-  Expr expr_stepn = Var("stepn_size");
-  Expr expr_basen = Var("basen_size");
+  Expr expr_n = CreateExpr("n_size");
+  Expr expr_tilen = CreateExpr("tilen_size");
+  Expr expr_stepn = CreateExpr("stepn_size");
+  Expr expr_basen = CreateExpr("basen_size");
   SymVarInfoPtr sym_n = std::make_shared<SymVarInfo>(expr_n);
   SymVarInfoPtr sym_tilen = std::make_shared<SymVarInfo>(expr_tilen);
   sym_tilen->align = 16;
@@ -145,7 +145,7 @@ ModelInfo CreateModelInfo(const uint32_t m_align)
   model_info.arg_list.emplace_back(basen);
 
   // setk
-  Expr expr_k = Var("k_size");
+  Expr expr_k = CreateExpr("k_size");
   SymConstInfoPtr sym_k = std::make_shared<SymConstInfo>(expr_k);
   sym_k->const_value = 128u;
   AttAxisPtr k = std::make_shared<AttAxis>();
@@ -158,11 +158,11 @@ ModelInfo CreateModelInfo(const uint32_t m_align)
   model_info.arg_list.emplace_back(k);
 
 
-  Expr l0a_occupy =  Mul(Mul(Mul(expr_basem, expr_k), IntImm(2)), IntImm(2));
-  Expr l0b_occupy =  Mul(Mul(Mul(expr_k, expr_basen), IntImm(2)), IntImm(2));
-  Expr l0c_occupy =  Mul(Mul(expr_basem, expr_basen), IntImm(4));
-  Expr l1_occupy =  Add(Mul(Mul(expr_k, expr_stepm), IntImm(4)), Mul(Mul(expr_k, expr_stepn), IntImm(4)));
-  Expr l2_occupy =  Add(Mul(Mul(expr_tilen, expr_tilem), IntImm(2)), Mul(Mul(Add(expr_tilen, expr_tilem), expr_k), IntImm(2)));
+  Expr l0a_occupy =  Mul(Mul(Mul(expr_basem, expr_k), CreateExpr(2)), CreateExpr(2));
+  Expr l0b_occupy =  Mul(Mul(Mul(expr_k, expr_basen), CreateExpr(2)), CreateExpr(2));
+  Expr l0c_occupy =  Mul(Mul(expr_basem, expr_basen), CreateExpr(4));
+  Expr l1_occupy =  Add(Mul(Mul(expr_k, expr_stepm), CreateExpr(4)), Mul(Mul(expr_k, expr_stepn), CreateExpr(4)));
+  Expr l2_occupy =  Add(Mul(Mul(expr_tilen, expr_tilem), CreateExpr(2)), Mul(Mul(Add(expr_tilen, expr_tilem), expr_k), CreateExpr(2)));
   Expr core_num = Mul(Div(expr_tilem, expr_stepm), Div(expr_tilen, expr_stepn));
   std::map<HardwareDef, Expr> hardware_cons;
   model_info.hardware_cons[HardwareDef::L0A] = l0a_occupy;
@@ -172,13 +172,13 @@ ModelInfo CreateModelInfo(const uint32_t m_align)
   model_info.hardware_cons[HardwareDef::L2] = l2_occupy;
   model_info.hardware_cons[HardwareDef::CORENUM] = core_num;
   
-  Expr mac = Div(Mul(Mul(expr_basem, expr_basen),expr_k), Mul(IntImm(16), IntImm(256)));
-  Expr mte = Add(Div(Mul(expr_stepm, expr_k), IntImm(32)), Div(Mul(expr_stepn, expr_k), IntImm(32)));
+  Expr mac = Div(Mul(Mul(expr_basem, expr_basen),expr_k), Mul(CreateExpr(16), CreateExpr(256)));
+  Expr mte = Add(Div(Mul(expr_stepm, expr_k), CreateExpr(32)), Div(Mul(expr_stepn, expr_k), CreateExpr(32)));
   model_info.objects[PipeType::AIC_MAC] = mac;
   model_info.objects[PipeType::AIC_MTE2] = mte;
   model_info.tiling_case_id = 0;
-  model_info.eq_exprs[g_father_to_child_no_tail].push_back(Div(expr_stepm, expr_basem));
-  model_info.eq_exprs[g_father_to_child_no_tail].push_back(Div(expr_stepn, expr_basen));
+  model_info.eq_exprs[g_father_to_child_no_tail].push_back(std::pair(expr_stepm, expr_basem));
+  model_info.eq_exprs[g_father_to_child_no_tail].push_back(std::pair(expr_stepn, expr_basen));
   model_info.leq_exprs[g_father_to_child_larger].push_back(Sub(expr_tilem, expr_stepm));
   model_info.leq_exprs[g_father_to_child_larger].push_back(Sub(expr_tilen, expr_stepn));
   model_info.container_exprs["Q1"] = Add(expr_m, expr_n);

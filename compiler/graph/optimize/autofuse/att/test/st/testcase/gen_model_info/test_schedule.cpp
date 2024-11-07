@@ -36,14 +36,14 @@ class TestSchedule : public ::testing::Test {
  * (z0, z1) -> (z0T, z0t, z1T, z1t) -> (z0T, z1T, z0t, z1t) -> (z0Tz1T, z0t, z1t) -> (z0Tz1TB, z0Tz1Tb, z0t, z1t)  
  */
 void OriGraphBasicBlock(ge::AscGraph &graph) {
-  auto ONE = ge::SizeExpr::One();
-  auto s0 = graph.CreateSizeVar("s0");
-  auto s1 = graph.CreateSizeVar("s1");
+  auto ONE = CreateExpr(1);
+  auto s0 = ge::expression::Expression::CreateExpression("s0");
+  auto s1 = ge::expression::Expression::CreateExpression("s1");
   auto z0 = graph.CreateAxis("z0", s0);
   auto z1 = graph.CreateAxis("z1", s1);
   auto axis_list = {z0.id, z1.id};
-  std::initializer_list<ge::SizeExpr> repeats = {s0, s1};
-  std::initializer_list<ge::SizeExpr> strides = {s1, ONE};
+  std::initializer_list<Expr> repeats = {s0, s1};
+  std::initializer_list<Expr> strides = {s1, ONE};
   int32_t exec_order = 0;
   Data data("data", graph);
   data.attr.sched.exec_order = exec_order++;
@@ -110,15 +110,15 @@ void MemoryAllocBasicBlock(ge::AscGraph &graph) {
  * 测试场景2：切reduce轴，reduce结果为一个scalar
  */
 void OriGraphReduceScalar(ge::AscGraph &graph) {
-  auto ONE = ge::SizeExpr::One();
-  auto ZERO = ge::SizeExpr::Zero();
-  auto s0 = graph.CreateSizeVar("s0");
-  auto s1 = graph.CreateSizeVar("s1");
+  auto ONE = CreateExpr(1);
+  auto ZERO = CreateExpr(0);
+  auto s0 = ge::expression::Expression::CreateExpression("s0");
+  auto s1 = ge::expression::Expression::CreateExpression("s1");
   auto z0 = graph.CreateAxis("z0", s0);
   auto z1 = graph.CreateAxis("z1", s1);
   auto axis_list = {z0.id, z1.id};
-  std::initializer_list<ge::SizeExpr> repeats = {s0, s1};
-  std::initializer_list<ge::SizeExpr> strides = {s1, ONE};
+  std::initializer_list<Expr> repeats = {s0, s1};
+  std::initializer_list<Expr> strides = {s1, ONE};
   int32_t exec_order = 0;
   Data data("data", graph);
   data.attr.sched.exec_order = exec_order++;
@@ -200,16 +200,16 @@ void MemoryReduceScalar(ge::AscGraph &graph) {
  * 测试场景3：broadcast，broadcast轴和普通轴合轴切多核
  */
 void OriGraphBroadcast(ge::AscGraph &graph) {
-  auto ONE = ge::SizeExpr::One();
-  auto ZERO = ge::SizeExpr::Zero();
-  auto s0 = graph.CreateSizeVar("s0");
-  auto s1 = graph.CreateSizeVar("s1");
+  auto ONE = CreateExpr(1);
+  auto ZERO = CreateExpr(0);
+  auto s0 = ge::expression::Expression::CreateExpression("s0");
+  auto s1 = ge::expression::Expression::CreateExpression("s1");
   auto z0 = graph.CreateAxis("z0", s0);
   auto z1 = graph.CreateAxis("z1", s1);
   auto axis_list = {z0.id, z1.id};
-  std::initializer_list<ge::SizeExpr> repeats = {s0, s1};
-  std::initializer_list<ge::SizeExpr> strides = {s1, ONE};
-  std::initializer_list<ge::SizeExpr> init_strides = {ZERO, ONE};
+  std::initializer_list<Expr> repeats = {s0, s1};
+  std::initializer_list<Expr> strides = {s1, ONE};
+  std::initializer_list<Expr> init_strides = {ZERO, ONE};
   int32_t exec_order = 0;
   Data data("data", graph);
   data.attr.sched.exec_order = exec_order++;

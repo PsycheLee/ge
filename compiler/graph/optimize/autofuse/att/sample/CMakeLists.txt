@@ -99,6 +99,8 @@ target_link_libraries(ascir_custom_ops PRIVATE ascir_register)
 target_include_directories(ascir_custom_ops PRIVATE
         ${METADEF_DIR}
         ${METADEF_DIR}/inc
+        ${METADEF_DIR}/inc/graph
+        ${METADEF_DIR}/inc/graph/ascend_ir
         ${METADEF_DIR}/inc/external
         ${METADEF_DIR}/graph/ascend_ir
         ${METADEF_DIR}/graph/ascend_ir/generator
@@ -139,6 +141,7 @@ target_include_directories(code_gen PRIVATE
         ${METADEF_DIR}
         ${METADEF_DIR}/inc
         ${METADEF_DIR}/inc/graph
+        ${METADEF_DIR}/inc/graph/ascend_ir
         ${METADEF_DIR}/inc/external
         ${METADEF_DIR}/graph/
         ${METADEF_DIR}/graph/debug
@@ -156,6 +159,7 @@ target_link_libraries(code_gen PRIVATE
         ascir_register # depend on metadef
         graph_base
         graph
+        expression
         ascend_ir
         error_manager
         ascir_custom_ops_headers

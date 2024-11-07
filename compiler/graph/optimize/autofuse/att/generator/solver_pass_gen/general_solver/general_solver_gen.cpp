@@ -32,7 +32,7 @@ std::string GetSmoothString(std::string str) {
 bool GeneralSolverGen::IsRelated(const Expr &expr) {
   bool related = false;
   for (const auto &arg : search_args_) {
-    if (expr->Contains(arg)) {
+    if (expr->ContainVar(arg)) {
       related = true;
     }
   }
@@ -107,12 +107,12 @@ void GeneralSolverGen::SetBufferCons(const std::map<HardwareDef, Expr> &buffer_c
     auto iter = g_hardware_name_map.find(pair.first);
     if (iter != g_hardware_name_map.end()) {
       std::string hardware = iter->second;
-      hardware_expr = Var(hardware, true, false);
+      hardware_expr = CreateExpr(hardware);
       cons_expr = Sub(pair.second, hardware_expr);
       if (IsRelated(cons_expr)) {
         hardware_cost = hardware;
-        remain = Min(cons_expr, IntImm(0));
-        penalty = Max(cons_expr, IntImm(0));
+        remain = Min(cons_expr, CreateExpr(0));
+        penalty = Max(cons_expr, CreateExpr(0));
 
         buffer_cost_[hardware_cost] = cons_expr;
         leq_map_[hardware_cost] = leqs_.size();
@@ -181,8 +181,8 @@ void GeneralSolverGen::SetInnestDim(const std::vector<Expr> &innest_dim) {
 */
 void GeneralSolverGen::FixRange(uint64_t var_idx, uint16_t lower_bound, uint16_t upper_bound) {
   if (var_idx < search_args_.size()) {
-    max_value_[search_args_[var_idx]] = IntImm(upper_bound);
-    min_value_[search_args_[var_idx]] = IntImm(lower_bound);
+    max_value_[search_args_[var_idx]] = CreateExpr(upper_bound);
+    min_value_[search_args_[var_idx]] = CreateExpr(lower_bound);
   }
 }
 
@@ -201,7 +201,7 @@ void GeneralSolverGen::FixRange(uint64_t var_idx, uint16_t lower_bound, uint16_t
 void GeneralSolverGen::FixVar(uint64_t var_idx, uint32_t value) {
   if (var_idx < search_args_.size()) {
     fixed_args_[var_idx] = value;
-    expr_relation_[search_args_[var_idx]] = IntImm(value);
+    expr_relation_[search_args_[var_idx]] = CreateExpr(value);
   }
 }
 
@@ -256,7 +256,7 @@ bool GeneralSolverGen::GenVarDef() {
   }
   for (const auto &pair : const_args_) {
     if (pair.first != nullptr) {
-      implCodes_ += "        uint64_t " + pair.first->Str() + "{" + std::to_string(pair.second) + "};\n";
+      implCodes_ += "        uint64_t " + pair.first->GetName() + "{" + std::to_string(pair.second) + "};\n";
     }
   }
   implCodes_ += GenArgDef(input_args_);
@@ -371,7 +371,7 @@ Expr GeneralSolverGen::GenFuncExpr(FuncType func_type) {
   Expr expr = nullptr;
   if (func_type == FuncType::OBJ) {
     for (const auto &pair : obj_) {
-      expression = Var(pair.first, true, false);
+      expression = CreateExpr(pair.first);
       if (expr != nullptr) {
         expr = Max(expr, expression);
       } else {
@@ -379,10 +379,10 @@ Expr GeneralSolverGen::GenFuncExpr(FuncType func_type) {
       }
     }
   } else if (func_type == FuncType::BUFFER) {
-    expr = IntImm(0);
+    expr = CreateExpr(0);
     for (const auto &pair : buffer_cost_) {
-      expression = Var(pair.first + "_cost", true, false);
-      penalty = Min(expression, IntImm(0));
+      expression = CreateExpr(pair.first + "_cost");
+      penalty = Min(expression, CreateExpr(0));
       expr = Add(expr, Mul(penalty, penalty));
     }
   }
@@ -623,7 +623,7 @@ bool GeneralSolverGen::GetLeqInfo(int32_t i, std::string &local_valid_func, std:
   temp = "";
   for (size_t j = 0u; j < leqs_.size(); j++) {
     if (leqs_[j] != nullptr) {
-      if (leqs_[j]->Contains(search_args_[i])) {
+      if (leqs_[j]->ContainVar(search_args_[i])) {
         temp += temp.empty() ? "" : " && ";
         temp += "leqs[" + std::to_string(j) + "] <= 0";
         update_func += "        leqs[" + std::to_string(j) + "] = " + leqs_[j]->Str() + ";\n";
@@ -765,17 +765,17 @@ std::string GeneralSolverGen::InitiateValue() {
 bool GeneralSolverGen::CheckUseful(Expr arg) {
   bool used = false;
   for (const auto pair : min_value_) {
-    if (pair.second->Contains(arg)) {
+    if (pair.second->ContainVar(arg)) {
       used = true;
     }
   }
   for (const auto &pair : max_value_) {
-    if (pair.second->Contains(arg)) {
+    if (pair.second->ContainVar(arg)) {
       used = true;
     }
   }
   for (const auto &pair : init_value_) {
-    if (pair.second->Contains(arg)) {
+    if (pair.second->ContainVar(arg)) {
       used = true;
     }
   }

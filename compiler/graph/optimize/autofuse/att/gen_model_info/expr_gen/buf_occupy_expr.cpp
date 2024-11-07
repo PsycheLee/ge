@@ -36,7 +36,7 @@ void BufOccupyExpr::SummaryBufferOccup(std::unordered_map<HardwareDef, Expr> &cu
     current_occup[scope] = new_occup;
   } else {
     auto &a = current_occup[scope];
-    current_occup[scope] = att::Add(a, new_occup);
+    current_occup[scope] = ge::expression::Add(a, new_occup);
   }
 }
 
@@ -47,7 +47,7 @@ Status BufOccupyExpr::GetCoTensorSizeExpr(const std::vector<std::vector<TensorPt
       Expr tensor_size_expr = ArgListManager::GetInstance().GetArgExpr(tensor->name);
       ATT_CHECK_NOTNULL(tensor_size_expr, "Tensor [%s] has no expr.", tensor->name.c_str());
       if (total_size != nullptr) {
-        total_size = att::Add(total_size, tensor_size_expr);
+        total_size = ge::expression::Add(total_size, tensor_size_expr);
       } else {
         total_size = tensor_size_expr;
       }
@@ -55,7 +55,7 @@ Status BufOccupyExpr::GetCoTensorSizeExpr(const std::vector<std::vector<TensorPt
     if (expr == nullptr) {
       expr = total_size;
     } else {
-      expr = att::Max(expr, total_size);
+      expr = ge::expression::Max(expr, total_size);
     }
   }
   return SUCCESS;
@@ -82,7 +82,7 @@ Status BufOccupyExpr::GetBufferOccupInContainer(std::unordered_map<HardwareDef, 
       Expr tensor_size_expr = ArgListManager::GetInstance().GetArgExpr(tensor->name);
       ATT_CHECK_NOTNULL(tensor_size_expr, "Tensor [%s] has no expr.", tensor->name.c_str());
       if (container_occup_expr != nullptr) {
-        container_occup_expr = att::Max(container_occup_expr, tensor_size_expr);
+        container_occup_expr = ge::expression::Max(container_occup_expr, tensor_size_expr);
       } else {
         container_occup_expr = tensor_size_expr;
       }
@@ -90,12 +90,12 @@ Status BufOccupyExpr::GetBufferOccupInContainer(std::unordered_map<HardwareDef, 
     // 最大tensor_size * buffer_num
     Expr buffer_num_expr = ArgListManager::GetInstance().GetArgExpr(container->name);
     if (buffer_num_expr != nullptr) {
-      container_occup_expr = att::Mul(container_occup_expr, buffer_num_expr);
+      container_occup_expr = ge::expression::Mul(container_occup_expr, buffer_num_expr);
     }
     ATT_CHECK_NOTNULL(container_occup_expr, "Container [%s] has no expr.", container->name.c_str());
     ATTLOGD("Get container [%s] occupy : [%s]", container->name.c_str(),
             container_occup_expr->Str().c_str());
-    if ((container->align != nullptr) && !(container->align->Eq(IntImm(1)))) {
+    if ((container->align != nullptr) && !(container->align->Eq(CreateExpr(1)))) {
       container_occup_expr = Mul(Ceiling(Div(container_occup_expr, container->align)), container->align);
     }
     container_exprs[container->name] = container_occup_expr;

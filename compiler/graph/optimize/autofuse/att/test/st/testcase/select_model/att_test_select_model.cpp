@@ -2,8 +2,7 @@
 #include <map>
 #include <fstream>
 #include "gtest/gtest.h"
-#include "base/base_expr.h"
-#include "base/att_expr.h"
+#include "base/base_types.h"
 #include "base/model_info.h"
 #include "generator/preprocess/args_manager.h"
 #include "select_model/stub_regex.h"

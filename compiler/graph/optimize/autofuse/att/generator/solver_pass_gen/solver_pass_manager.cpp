@@ -296,7 +296,7 @@ std::string SolverPassManager::GetObjFunc() {
   }
   for (const auto &pair : impl) {
     for (const auto &obj : objs) {
-      if (obj.second->Contains(pair.first)) {
+      if (obj.second->ContainVar(pair.first)) {
         impl_codes += pair.second;
         break;
       }
@@ -321,7 +321,7 @@ std::pair<std::string, std::string> SolverPassManager::GenObjPass() {
   for (const auto &pair : objs) {
     auto iter = g_pipetype_name_map.find(pair.first);
     if (iter != g_pipetype_name_map.end()) {
-      expression = Var(iter->second, true, false);
+      expression = CreateExpr(iter->second);
       impl_codes += "    double " + iter->second + " = " + pair.second->Str() + ";\n";
       if (expr != nullptr) {
         expr = Max(expr, expression);

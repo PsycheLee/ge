@@ -3,7 +3,7 @@
 #include <symengine/integer.h>
 #include <symengine/real_double.h>
 #include "gtest/gtest.h"
-#include "base/base_expr.h"
+#include "base/base_types.h"
 #include "solver_pass/src/l0_solver.cpp"
 using namespace att;
 

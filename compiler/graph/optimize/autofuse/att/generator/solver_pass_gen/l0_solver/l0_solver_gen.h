@@ -21,7 +21,6 @@
 #include <string>
 #include <vector>
 #include <sstream>
-#include "base/base_expr.h"
 #include "base/base_types.h"
 #include "common_utils/log.h"
 #include "generator/solver_pass_gen/solver_gen.h"

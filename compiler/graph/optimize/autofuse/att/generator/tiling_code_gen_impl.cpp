@@ -235,7 +235,7 @@ inline std::vector<std::string> GetHardwareNames(const std::map<HardwareDef, Exp
 inline std::vector<std::string> GetConstVarNames(const std::map<Expr, uint32_t> &const_vars) {
   std::vector<std::string> const_var_names;
   for (const auto &const_var : const_vars) {
-    const_var_names.emplace_back(const_var.first->Str());
+    const_var_names.emplace_back(const_var.first->GetName());
   }
   return const_var_names;
 }

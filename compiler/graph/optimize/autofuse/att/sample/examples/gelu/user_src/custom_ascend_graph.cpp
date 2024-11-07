@@ -15,7 +15,7 @@
  */
 #include "custom_ascend_graph.h"
 #include "ascir_custom_ops.h"
-#include "graph/ascend_ir.h"
+#include "graph/ascend_ir/ascend_ir.h"
 #include "ascir_ops.h"
 using namespace ge::ascir_op;
 /********************************************************************
@@ -32,15 +32,15 @@ using namespace ge::ascir_op;
  * store_vf_call_output_0 [ndbt_size] : BUF4_hbm_size = store_vf_call(vf_call2_output_0)
  ********************************************************************/
 void BuildOriginGraph(ge::AscGraph &graph) {
-  auto ONE = ge::SizeExpr::One();
-  auto ZERO = ge::SizeExpr::Zero();
+  auto ONE = ge::expression::Expression::CreateExpression(1);
+  auto ZERO = ge::expression::Expression::CreateExpression(0);
   // 定义轴大小
-  auto ND = graph.CreateSizeVar("ND");
+  auto ND = ge::expression::Expression::CreateExpression("ND");
   // 定义轴
   auto nd = graph.CreateAxis("nd", ND);
   std::initializer_list<ge::AxisId> elementwise_axis = {nd.id};
-  std::initializer_list<ge::SizeExpr> elementwise_repeat = {ND};
-  std::initializer_list<ge::SizeExpr> elementwise_stride = {ONE};
+  std::initializer_list<ge::expression::ExpressionPtr> elementwise_repeat = {ND};
+  std::initializer_list<ge::expression::ExpressionPtr> elementwise_stride = {ONE};
   // 定义节点
   int32_t exec_order = 0;
   Data input("input", graph);

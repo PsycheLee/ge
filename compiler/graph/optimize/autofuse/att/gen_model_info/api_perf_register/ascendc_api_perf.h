@@ -20,7 +20,6 @@
 #include <map>
 #include <unordered_map>
 #include <sstream>
-#include "base_expr.h"
 #include "base_types.h"
 #include "error_code.h"
 

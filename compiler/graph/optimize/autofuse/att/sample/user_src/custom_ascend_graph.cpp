@@ -14,20 +14,20 @@
  * limitations under the License.
  */
 #include "custom_ascend_graph.h"
-#include "graph/ascend_ir.h"
+#include "graph/ascend_ir/ascend_ir.h"
 #include "ascir_ops.h"
 using namespace ge::ascir_op;
 // 负责数据流图的构建
 void BuildOriginGraph(ge::AscGraph &graph) {
   /* 以下仅作为示例参考代码 */
-  auto ONE = ge::SizeExpr::One();
-  // AscGraph::CreateSizeVar:创建一个符号，用于表达原始轴的大小，注意原始轴的大小是tiling函数运行时TilingContext的输入
-  auto ND = graph.CreateSizeVar("ND"); // 创建一个变量符号ND
+  auto ONE = ge::expression::Expression::CreateExpression(1);
+  // Expression::CreateExpression:创建一个符号，用于表达原始轴的大小，注意原始轴的大小是tiling函数运行时TilingContext的输入
+  auto ND = ge::expression::Expression::CreateExpression("ND"); // 创建一个变量符号ND
   // AscGraph::CreateAxis:创建一根轴
   auto nd = graph.CreateAxis("nd", ND);
   std::initializer_list<ge::AxisId> elementwise_axis = {nd.id};
-  std::initializer_list<ge::SizeExpr> elementwise_repeat = {ND};
-  std::initializer_list<ge::SizeExpr> elementwise_stride = {ONE};
+  std::initializer_list<ge::expression::ExpressionPtr> elementwise_repeat = {ND};
+  std::initializer_list<ge::expression::ExpressionPtr> elementwise_stride = {ONE};
   // 定义输入节点
   int32_t exec_order = 0;
   Data input("input", graph); // 定义Data输入参数

@@ -21,7 +21,6 @@
 
 #include "base/base_types.h"
 #include "base/model_info.h"
-#include "base/base_expr.h"
 #include "generator/preprocess/var_info.h"
 
 namespace att {
@@ -194,7 +193,7 @@ private:
   ExprInfoMap vars_infos_;
   std::map<HardwareDef, Expr> hardware_cons_;  // 硬件相关约束
   std::vector<Expr> cut_leq_cons_;  // 变量替换以及花间之后的不等式
-  std::vector<Expr> cut_eq_cons_;  // 变量替换以及化简之后的等式约束
+  std::vector<std::pair<Expr, Expr>> cut_eq_cons_;  // 变量替换以及化简之后的等式约束
   std::map<PipeType, Expr> objs_;
   const ModelInfo &model_info_;
   std::vector<Expr> solved_vars_;

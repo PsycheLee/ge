@@ -1,5 +1,5 @@
 #include "gtest/gtest.h"
-#include "base/base_expr.h"
+#include "base/base_types.h"
 #include "base/model_info.h"
 #include "generator/solver_pass_gen/l0_solver/l0_solver_gen.h"
 #include <symengine/functions.h>
@@ -39,14 +39,14 @@ TEST_F(TestL0SolverGen, TEST_CASE_01)
   std::map<Expr, uint32_t, ExprCmp> arg_align_map;
   std::map<Expr, Expr, ExprCmp> ori_arg_map;
 
-  Expr m = Var("m");
-  Expr n = Var("n");
-  Expr k = Var("k");
-  Expr tilem = Var("tilem");
-  Expr tilen = Var("tilen");
-  Expr basem = Var("basem");
-  Expr basen = Var("basen");
-  Expr basek = Var("basek");
+  Expr m = CreateExpr("m");
+  Expr n = CreateExpr("n");
+  Expr k = CreateExpr("k");
+  Expr tilem = CreateExpr("tilem");
+  Expr tilen = CreateExpr("tilen");
+  Expr basem = CreateExpr("basem");
+  Expr basen = CreateExpr("basen");
+  Expr basek = CreateExpr("basek");
   Expr buffer_use = Add(Mul(basem, basek), Mul(basen, basek));
 
   std::map<HardwareDef, Expr> buffer_use_map;
@@ -102,14 +102,14 @@ TEST_F(TestL0SolverGen, TEST_CASE_02)
   std::map<Expr, uint32_t, ExprCmp> arg_align_map;
   std::map<Expr, Expr, ExprCmp> ori_arg_map;
 
-  Expr m = Var("m");
-  Expr n = Var("n");
-  Expr k = Var("k");
-  Expr tilem = Var("tilem");
-  Expr tilen = Var("tilen");
-  Expr basem = Var("basem");
-  Expr basen = Var("basen");
-  Expr basek = Var("basek");
+  Expr m = CreateExpr("m");
+  Expr n = CreateExpr("n");
+  Expr k = CreateExpr("k");
+  Expr tilem = CreateExpr("tilem");
+  Expr tilen = CreateExpr("tilen");
+  Expr basem = CreateExpr("basem");
+  Expr basen = CreateExpr("basen");
+  Expr basek = CreateExpr("basek");
   Expr buffer_use = Add(Mul(basem, basek), Mul(basen, basek));
 
   std::map<HardwareDef, Expr> buffer_use_map;

@@ -14,14 +14,17 @@
  */
 #include "base_types_printer.h"
 
-namespace att {
-void to_json(nlohmann::json &j, const Expr &arg) {
+namespace ge {
+namespace expression {
+void to_json(nlohmann::json &j, const ExpressionPtr &arg) {
   auto expr = arg == nullptr ? "" : arg->Str();
   j = nlohmann::json{
       {expr},
   };
 }
-
+}
+}
+namespace att {
 const std::string AddAnotationBlock(std::string strs, std::string indent) {
   std::string str = indent + "/*\n" + strs + indent + "*/\n";
   return str;

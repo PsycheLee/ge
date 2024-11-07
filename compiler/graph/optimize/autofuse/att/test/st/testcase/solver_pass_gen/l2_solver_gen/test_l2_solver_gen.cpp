@@ -1,5 +1,5 @@
 #include "gtest/gtest.h"
-#include "base/base_expr.h"
+#include "base/base_types.h"
 #include "base/model_info.h"
 #include "generator/solver_pass_gen/l2_solver/l2_solver_gen.h"
 #include <symengine/functions.h>
@@ -31,15 +31,15 @@ class TestL2SolverGen : public ::testing::Test {
 
 TEST_F(TestL2SolverGen, TEST_CASE_01)
 {
-  Expr m = Var("m");
-  Expr n = Var("n");
-  Expr k = Var("k");
+  Expr m = CreateExpr("m");
+  Expr n = CreateExpr("n");
+  Expr k = CreateExpr("k");
 
-  Expr basem = Var("basem");
-  Expr basen = Var("basen");
+  Expr basem = CreateExpr("basem");
+  Expr basen = CreateExpr("basen");
 
-  Expr tilem = Var("tilem");
-  Expr tilen = Var("tilen");
+  Expr tilem = CreateExpr("tilem");
+  Expr tilen = CreateExpr("tilen");
 
   std::vector<att::Expr> input_args;
   std::vector<att::Expr> l0_args;
@@ -63,7 +63,7 @@ TEST_F(TestL2SolverGen, TEST_CASE_01)
   l2_args.emplace_back(tilem);
   l2_args.emplace_back(tilen);
 
-  att::Expr l2_use_expr = Mul(Add(Add(Mul(tilem, k), Mul(tilen, k)), Mul(tilem, tilen)), IntImm(2));
+  att::Expr l2_use_expr = Mul(Add(Add(Mul(tilem, k), Mul(tilen, k)), Mul(tilem, tilen)), CreateExpr(2));
 
   att::L2TileSolverGen *solver_gen = new att::L2TileSolverGen("Case0", "TilingData");
   solver_gen->SetArgAlignMap(arg_align_map);
@@ -80,15 +80,15 @@ TEST_F(TestL2SolverGen, TEST_CASE_01)
 
 TEST_F(TestL2SolverGen, TEST_CASE_02)
 {
-  Expr m = Var("m");
-  Expr n = Var("n");
-  Expr k = Var("k");
+  Expr m = CreateExpr("m");
+  Expr n = CreateExpr("n");
+  Expr k = CreateExpr("k");
 
-  Expr basem = Var("basem");
-  Expr basen = Var("basen");
+  Expr basem = CreateExpr("basem");
+  Expr basen = CreateExpr("basen");
 
-  Expr tilem = Var("tilem");
-  Expr tilen = Var("tilen");
+  Expr tilem = CreateExpr("tilem");
+  Expr tilen = CreateExpr("tilen");
 
   std::vector<att::Expr> input_args;
   std::vector<att::Expr> l0_args;
@@ -112,7 +112,7 @@ TEST_F(TestL2SolverGen, TEST_CASE_02)
   l2_args.emplace_back(tilem);
   l2_args.emplace_back(tilen);
 
-  att::Expr l2_use_expr = Mul(Add(Add(Mul(tilem, k), Mul(tilen, k)), Mul(tilem, tilen)), IntImm(2));
+  att::Expr l2_use_expr = Mul(Add(Add(Mul(tilem, k), Mul(tilen, k)), Mul(tilem, tilen)), CreateExpr(2));
 
   att::L2TileSolverGen *solver_gen = new att::L2TileSolverGen("Case0", "TilingData");
   solver_gen->SetArgAlignMap(arg_align_map);

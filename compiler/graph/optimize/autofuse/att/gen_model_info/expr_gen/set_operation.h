@@ -18,7 +18,7 @@
 #define EXPR_GEN_SET_OPERATION_H_
 
 #include <vector>
-#include "base_expr.h"
+#include "base_types.h"
 #include "error_code.h"
 
 namespace att {

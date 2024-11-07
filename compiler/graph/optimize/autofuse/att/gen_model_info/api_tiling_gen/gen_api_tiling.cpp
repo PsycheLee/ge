@@ -19,7 +19,7 @@
 #include <vector>
 #include "graph/node.h"
 #include "log.h"
-#include "base/base_expr.h"
+#include "base/base_types.h"
 
 namespace att {
 const std::string kTilingDataName = "tiling_data";
@@ -112,12 +112,12 @@ ge::AscTensorAttr& GetNodeInputTensorView(const ge::AscNodePtr &node, const ge::
   return tensor_attr;
 }
 
-std::vector<std::vector<ge::SizeExpr>> GetAxisGroup(const std::map<int64_t, ge::AxisPtr> &axes,
-  const std::map<int64_t, ge::SizeExpr> &valid_axis_size,
+std::vector<std::vector<Expr>> GetAxisGroup(const std::map<int64_t, ge::AxisPtr> &axes,
+  const std::map<int64_t, Expr> &valid_axis_size,
   const std::vector<int64_t> &loop_inside_axis_ids) {
-  std::vector<std::vector<ge::SizeExpr>> axis_groups;
+  std::vector<std::vector<Expr>> axis_groups;
   for (const auto &axisid : loop_inside_axis_ids) {
-    std::vector<ge::SizeExpr> axis_group;
+    std::vector<Expr> axis_group;
     if (valid_axis_size.find(axisid) == valid_axis_size.end()) {
       continue;
     }
@@ -125,28 +125,6 @@ std::vector<std::vector<ge::SizeExpr>> GetAxisGroup(const std::map<int64_t, ge::
     axis_groups.emplace_back(axis_group);
   }
   return axis_groups;
-}
-
-Expr GetSizeExpr(const ge::AscGraph& graph, const ge::SizeExpr& size_expr) {
-  auto size_vars = graph.GetAllSizeVar();
-  Expr dim_var;
-  for (const auto &num : size_expr.nums) {
-    auto size_var = Var(size_vars[num]->name);
-    if (dim_var == nullptr) {
-      dim_var = size_var;
-    } else {
-      dim_var = Mul(dim_var, size_var);
-    }
-  }
-  for (const auto& den : size_expr.dens) {
-    auto size_var = Var(size_vars[den]->name);
-    if (dim_var == nullptr) {
-      dim_var = IntImm(1);
-    } else {
-      dim_var = Div(dim_var, size_var);
-    }
-  }
-  return dim_var;
 }
 
 inline std::string GetNodeTilingName(const ge::AscNodePtr &node) {
@@ -169,9 +147,9 @@ std::vector<Expr> GetNodeInputTensorShape(const ge::AscNodePtr &node, const ge::
     return axis_group_dims;
   }
   auto loop_axis_id = node_ptr->attr.sched.loop_axis;
-  std::map<int64_t, ge::SizeExpr> valid_axis_size;
+  std::map<int64_t, Expr> valid_axis_size;
   for (size_t i = 0u; i < tensor_attr.axis.size(); ++i) {
-    if (tensor_attr.strides[i].is_zero) {
+    if (tensor_attr.strides[i]->Str() == "0") {
       continue;
     }
     valid_axis_size.emplace(tensor_attr.axis[i], tensor_attr.repeats[i]);
@@ -189,11 +167,10 @@ std::vector<Expr> GetNodeInputTensorShape(const ge::AscNodePtr &node, const ge::
   for (auto &group : axis_groups) {
     Expr axis_dim_expr;
     for (auto &sub_dim_size : group) {
-      auto dim_expr = GetSizeExpr(graph, sub_dim_size);
       if (axis_dim_expr == nullptr) {
-        axis_dim_expr = dim_expr;
+        axis_dim_expr = sub_dim_size;
       } else {
-        axis_dim_expr = Mul(axis_dim_expr, dim_expr);
+        axis_dim_expr = Mul(axis_dim_expr, sub_dim_size);
       }
     }
     axis_group_dims.emplace_back(axis_dim_expr);

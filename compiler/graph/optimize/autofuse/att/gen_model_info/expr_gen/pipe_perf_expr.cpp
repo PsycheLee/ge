@@ -68,8 +68,8 @@ void ModifyAxisTrees(const TuningSpacePtr &tuning_space,
   auto InsertAxisToChildGroups = [] (const SubAxisPtr &axis, std::vector<std::set<SubAxisPtr>> &child_groups) {
     for (auto &child_group : child_groups) {
       for (auto &child_axis : child_group) {
-        auto axis_size = axis->repeat.GetSize();
-        auto child_axis_size = child_axis->repeat.GetSize();
+        auto axis_size = axis->repeat;
+        auto child_axis_size = child_axis->repeat;
         if ((axis_size != nullptr) && (axis_size->ContainVar(child_axis_size))) {
           child_group.insert(axis);
           return;
@@ -234,13 +234,13 @@ void GetContinusAxis(const std::map<SubAxisPtr, Expr> &axis_stride,
                      SubAxisPtr &innerest_continus_axis,
                      SubAxisPtr &outer_continus_axis) {
   for (const auto &axis_stride_info : axis_stride) {
-    if (axis_stride_info.second->Eq(IntImm(1))) {
+    if (axis_stride_info.second->Eq(CreateExpr(1))) {
       innerest_continus_axis = axis_stride_info.first;
       break;
     }
   }
   if (innerest_continus_axis != nullptr) {
-    Expr continues_range = innerest_continus_axis->repeat.GetSize();
+    Expr continues_range = innerest_continus_axis->repeat;
     for (const auto &axis_stride_info : axis_stride) {
       if (axis_stride_info.second->Eq(continues_range)) {
         outer_continus_axis = axis_stride_info.first;
@@ -261,11 +261,11 @@ void GetAxisOrders(const std::vector<std::vector<SubAxisPtr>> &valid_axis,
   for (size_t i = 0U; i < tensor->dim_info.size(); ++i) {
     auto orig_axis = tensor->dim_info[i]->orig_axis;
     if ((tensor_axis_stride.find(orig_axis) != tensor_axis_stride.end()) &&
-        ((tensor_axis_stride.at(orig_axis)->Eq(IntImm(0))) ||
-         (tensor_axis_stride.at(orig_axis)->Eq(IntImm(1))))) {
+        ((tensor_axis_stride.at(orig_axis)->Eq(CreateExpr(0))) ||
+         (tensor_axis_stride.at(orig_axis)->Eq(CreateExpr(1))))) {
       continue;
     }
-    tensor_axis_stride[orig_axis] = tensor->stride[i].GetSize();
+    tensor_axis_stride[orig_axis] = tensor->stride[i];
   }
   std::vector<std::vector<SubAxisPtr>> special_axis_group;
   for (const auto &axis_group : valid_axis) {
@@ -274,10 +274,10 @@ void GetAxisOrders(const std::vector<std::vector<SubAxisPtr>> &valid_axis,
       auto orig_axis = innerest_axis->orig_axis;
       // stride 为 0的轴暂时不用处理
       if ((tensor_axis_stride.find(orig_axis) != tensor_axis_stride.end())) {
-        if (tensor_axis_stride.at(orig_axis)->Eq(IntImm(0))) {
+        if (tensor_axis_stride.at(orig_axis)->Eq(CreateExpr(0))) {
           continue;
         }
-        if (tensor_axis_stride.at(orig_axis)->Eq(IntImm(1))) {
+        if (tensor_axis_stride.at(orig_axis)->Eq(CreateExpr(1))) {
           special_axis_group.emplace_back(axis_group);
           continue;
         }
@@ -299,14 +299,14 @@ Status GetTensorShapeInfo(const OrigAxisTree &axis_trees, const std::vector<SubA
   std::vector<std::vector<SubAxisPtr>> reordered_axis_groups;
   GetAxisOrders(co_sub_axis_groups, tensor, reordered_axis_groups);
   for (auto &axis_group : reordered_axis_groups) {
-    Expr axis_extent = IntImm(1);
+    Expr axis_extent = CreateExpr(1);
     for (auto &axis : axis_group) {
-      axis_extent = Mul(axis_extent, axis->repeat.GetSize());
+      axis_extent = Mul(axis_extent, axis->repeat);
     }
     tensor_shape_info.dims.emplace_back(axis_extent);
   }
   if (tensor_shape_info.dims.empty()) {
-    tensor_shape_info.dims.emplace_back(IntImm(1));
+    tensor_shape_info.dims.emplace_back(CreateExpr(1));
   }
   tensor_shape_info.data_type = tensor->data_type;
   tensor_shape_info.loc = tensor->loc;
@@ -382,7 +382,7 @@ bool PipePerfExpr::CheckInputL2ApiNodes(const NodeInfo &node, std::vector<Tensor
         continue;
       }
       for (auto &stride_info : input_tensor->ori_stride) {
-        if (stride_info.is_zero) {
+        if (stride_info->Str() == "0") {
           tensor_ids[idx++] = i;
           l2_inputs.emplace_back(input_tensor);
           break;
@@ -400,9 +400,9 @@ bool PipePerfExpr::CheckInputL2ApiNodes(const NodeInfo &node, std::vector<Tensor
 }
 
 Status PipePerfExpr::GetNodeExeTime(const NodeInfo &node, Expr &exe_time) {
-  exe_time = IntImm(1U);
+  exe_time = CreateExpr(1U);
   for (auto &loop_axis : node.loop_axes) {
-    exe_time = Mul(exe_time, loop_axis->repeat.GetSize());
+    exe_time = Mul(exe_time, loop_axis->repeat);
   }
   ATT_CHECK_NOTNULL(exe_time, "Get node exe times expr failed.");
   ArgListManager::GetInstance().SetArgExpr(node.name, exe_time);
@@ -421,19 +421,19 @@ Status PipePerfExpr::GetTensorRange(std::vector<std::unordered_map<uint32_t, Ten
     for(uint32_t i = 0U; i < input_tensor->ori_stride.size(); i++) {
       DimRange ori_dim_range;
       DimRange dim_range;
-      if (!input_tensor->ori_stride[i].is_zero) {
+      if (!input_tensor->ori_stride[i]->Str() == "0") {
         auto dim_info = input_tensor->ori_dim_info[i];
         auto repeat_info = input_tensor->ori_repeat[i];
-        dim_range.lower_bound = IntImm(0U);
+        dim_range.lower_bound = CreateExpr(0U);
         ATT_CHECK_NOTNULL(dim_range.lower_bound, "Create expr failed.");
-        dim_range.upper_bound = repeat_info.GetSize();
+        dim_range.upper_bound = repeat_info;
         ATT_CHECK_NOTNULL(dim_range.upper_bound, "Create expr failed.");
         coordinate.emplace_back(dim_range);
         ori_coordinate.emplace_back(dim_range);
         continue;
       }
-      dim_range.lower_bound = IntImm(0U);
-      dim_range.upper_bound = IntImm(1U);
+      dim_range.lower_bound = CreateExpr(0U);
+      dim_range.upper_bound = CreateExpr(1U);
       ATT_CHECK_NOTNULL(dim_range.lower_bound, "Create expr failed.");
       ATT_CHECK_NOTNULL(dim_range.upper_bound, "Create expr failed.");
       auto dim_info = input_tensor->ori_dim_info[i];
@@ -443,9 +443,9 @@ Status PipePerfExpr::GetTensorRange(std::vector<std::unordered_map<uint32_t, Ten
       for (auto &output_tensor : node.outputs) {
         for (uint32_t j = 0U; j < output_tensor->ori_stride.size(); j++) {
           if (output_tensor->ori_dim_info[j]->name == axis_name) {
-            ori_dim_range.lower_bound = IntImm(0U);
+            ori_dim_range.lower_bound = CreateExpr(0U);
             ATT_CHECK_NOTNULL(ori_dim_range.lower_bound, "Create expr failed.");
-            ori_dim_range.upper_bound = output_tensor->ori_repeat[j].GetSize();
+            ori_dim_range.upper_bound = output_tensor->ori_repeat[j];
             ATT_CHECK_NOTNULL(ori_dim_range.upper_bound, "Create expr failed.");
             break;
           }
@@ -513,13 +513,13 @@ Status PipePerfExpr::GetL2PerfExpr(std::map<PipeType, Expr> &pipe_costs, const N
     for (auto &pipe_cost : node_perf) {
       ATT_CHECK_NOTNULL(pipe_cost.second, "Get node perf expr failed.");
       ATTLOGD("Get node [%s] perf times [%s]", node.name.c_str(), pipe_cost.second->Str().c_str());
-      auto node_total_perf = att::Mul(node_exe_times, pipe_cost.second);
+      auto node_total_perf = ge::expression::Mul(node_exe_times, pipe_cost.second);
       ATT_CHECK_NOTNULL(node_total_perf, "Create node total perf expr failed.");
       auto iter = pipe_costs.find(pipe_cost.first);
       if (iter == pipe_costs.end()) {
         pipe_costs[pipe_cost.first] = node_total_perf;
       } else {
-        pipe_costs[pipe_cost.first] = att::Add(pipe_costs[pipe_cost.first], node_total_perf);
+        pipe_costs[pipe_cost.first] = ge::expression::Add(pipe_costs[pipe_cost.first], node_total_perf);
       }
     }
   }
@@ -569,13 +569,13 @@ Status PipePerfExpr::GetPerfExpr(std::map<PipeType, Expr> &pipe_costs) {
       for (auto &pipe_cost : node_perf) {
         ATT_CHECK_NOTNULL(pipe_cost.second, "Get node total perf expr failed.");
         ATTLOGD("Get node [%s] perf times [%s]", node.name.c_str(), pipe_cost.second->Str().c_str());
-        auto node_total_perf = att::Mul(node_exe_times, pipe_cost.second);
+        auto node_total_perf = ge::expression::Mul(node_exe_times, pipe_cost.second);
         ATT_CHECK_NOTNULL(node_total_perf, "Create node total perf expr failed.");
         auto iter = pipe_costs.find(pipe_cost.first);
         if (iter == pipe_costs.end()) {
           pipe_costs[pipe_cost.first] = node_total_perf;
         } else {
-          pipe_costs[pipe_cost.first] = att::Add(pipe_costs[pipe_cost.first], node_total_perf);
+          pipe_costs[pipe_cost.first] = ge::expression::Add(pipe_costs[pipe_cost.first], node_total_perf);
         }
       }
     }

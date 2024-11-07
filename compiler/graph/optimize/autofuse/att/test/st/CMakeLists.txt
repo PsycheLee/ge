@@ -36,7 +36,6 @@ add_executable(att_st
         ${SOURCES}
         )
 
-find_package(slog)
 target_include_directories(att_st PRIVATE
         ${TOP_DIR}
         ${TOP_DIR}/base
@@ -51,6 +50,7 @@ target_include_directories(att_st PRIVATE
         ${TOP_DIR}/test/st/testcase
         ${TOP_DIR}/base/metadef/inc/external
         ${TOP_DIR}/base/metadef/inc/graph
+        ${TOP_DIR}/base/metadef/inc/graph/ascend_ir
         ${TOP_DIR}/base/metadef/inc
         ${TOP_DIR}/base/metadef/inc/graph/utils
         ${TOP_DIR}/base/metadef/graph
@@ -82,6 +82,7 @@ target_link_libraries(att_st PRIVATE
         Boost::boost
         att
         ascend_ir
+        expression
         ascir_ops_headers
         register
         graph_base graph

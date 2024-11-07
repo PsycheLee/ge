@@ -87,9 +87,6 @@ private:
   // 解析block outer信息
   Status ParserBlockDimInfo(const ge::AscGraph &graph);
 
-  // 转换ascendir的size，后续统一无需转换
-  SizeInfo ConvertAscirSize(const ge::SizeExpr &tensor_size, const ge::AscGraph &graph);
-
   // 更新共存tensor信息，设置tensor对应的container
   void UpdateContainer(ContainerPtr &container, const int32_t new_id);
 
@@ -101,7 +98,6 @@ private:
 
   // 更新tensor信息到tuning space
   void AssembleTensorInfos();
-  Status ModifySubAxisSize();
 
   // sparse场景
   void GetAxisInfoForSparse();

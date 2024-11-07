@@ -73,12 +73,12 @@ for aBO
         Store y
 */
 void Add_Layer_Norm_Normal_BeforeAutofuseV3(AscGraph &graph) {
-  auto ONE = ascir::SizeExpr::One();
-  auto ZERO = ascir::SizeExpr::Zero();
+  auto ONE = CreateExpr(1);
+  auto ZERO = CreateExpr(0);
   // 定义轴的大小
-  auto A = graph.CreateSizeVar("A");
-  auto R = graph.CreateSizeVar("R");
-  auto BL = graph.CreateSizeVar("BL", 8);
+  auto A = ge::expression::Expression::CreateExpression("A");
+  auto R = ge::expression::Expression::CreateExpression("R");
+  auto BL = ge::expression::Expression::CreateExpression(8, "BL");
 
   // 定义轴
   auto a = graph.CreateAxis("A", A);
@@ -170,11 +170,11 @@ for aBO
         Store y
 */
 void Add_Layer_Norm_Slice_BeforeAutofuseV3(AscGraph &graph) {
-  auto ONE = ascir::SizeExpr::One();
-  auto ZERO = ascir::SizeExpr::Zero();
+  auto ONE = CreateExpr(1);
+  auto ZERO = CreateExpr(0);
   // 定义轴的大小
-  auto A = graph.CreateSizeVar("A");
-  auto R = graph.CreateSizeVar("R");
+  auto A = ge::expression::Expression::CreateExpression("A");
+  auto R = ge::expression::Expression::CreateExpression("R");
 
   // 定义轴
   auto a = graph.CreateAxis("A", A);
@@ -242,11 +242,11 @@ void Add_Layer_Norm_Slice_BeforeAutofuseV3(AscGraph &graph) {
 }
 
 void Add_Layer_Norm_Welford_BeforeAutofuseV3(AscGraph &graph) {
-  auto ONE = ascir::SizeExpr::One();
-  auto ZERO = ascir::SizeExpr::Zero();
+  auto ONE = CreateExpr(1);
+  auto ZERO = CreateExpr(0);
   // 定义轴的大小
-  auto A = graph.CreateSizeVar("A");
-  auto R = graph.CreateSizeVar("R");
+  auto A = ge::expression::Expression::CreateExpression("A");
+  auto R = ge::expression::Expression::CreateExpression("R");
 
   // 定义轴
   auto a = graph.CreateAxis("A", A);
@@ -324,12 +324,12 @@ for aBO
         Store y
 */
 void Add_Layer_Norm_Normal_Brc_BeforeAutofuseV3(AscGraph &graph) {
-  auto ONE = ascir::SizeExpr::One();
-  auto ZERO = ascir::SizeExpr::Zero();
+  auto ONE = ge::expression::Expression::CreateExpression(1);
+  auto ZERO = ge::expression::Expression::CreateExpression(0);
   // 定义轴的大小
-  auto A = graph.CreateSizeVar("A");
-  auto R = graph.CreateSizeVar("R");
-  auto BL = graph.CreateSizeVar("BL", 8);
+  auto A = ge::expression::Expression::CreateExpression("A");
+  auto R = ge::expression::Expression::CreateExpression("R");
+  auto BL = ge::expression::Expression::CreateExpression(8, "BL");
 
   // 定义轴
   auto a = graph.CreateAxis("A", A);
@@ -421,11 +421,11 @@ for aBO
         Store y
 */
 void Add_Layer_Norm_Slice_Brc_BeforeAutofuseV3(AscGraph &graph) {
-  auto ONE = ascir::SizeExpr::One();
-  auto ZERO = ascir::SizeExpr::Zero();
+  auto ONE = ge::expression::Expression::CreateExpression(1);
+  auto ZERO = ge::expression::Expression::CreateExpression(0);
   // 定义轴的大小
-  auto A = graph.CreateSizeVar("A");
-  auto R = graph.CreateSizeVar("R");
+  auto A = ge::expression::Expression::CreateExpression("A");
+  auto R = ge::expression::Expression::CreateExpression("R");
 
   // 定义轴
   auto a = graph.CreateAxis("A", A);
@@ -493,11 +493,11 @@ void Add_Layer_Norm_Slice_Brc_BeforeAutofuseV3(AscGraph &graph) {
 }
 
 void Add_Layer_Norm_Welford_Brc_BeforeAutofuseV3(AscGraph &graph) {
-  auto ONE = ascir::SizeExpr::One();
-  auto ZERO = ascir::SizeExpr::Zero();
+  auto ONE = ge::expression::Expression::CreateExpression(1);
+  auto ZERO = ge::expression::Expression::CreateExpression(0);
   // 定义轴的大小
-  auto A = graph.CreateSizeVar("A");
-  auto R = graph.CreateSizeVar("R");
+  auto A = ge::expression::Expression::CreateExpression("A");
+  auto R = ge::expression::Expression::CreateExpression("R");
 
   // 定义轴
   auto a = graph.CreateAxis("A", A);
@@ -853,7 +853,6 @@ TEST_F(TestGenAddLayerNormalModelInfoE2E, case1) {
 
   att::GenerateModelInfo(graphs, model_info_list);
   att::MakeJson(model_info_list, json_info);
-  std::cout << json_info << std::endl;
 
   TilingCodeGenConfig config;
   config.path = "./";

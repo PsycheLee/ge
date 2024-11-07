@@ -17,7 +17,6 @@
 #define ATT_GENERAL_SOLVER_GEN_H_
 #include <map>
 #include <vector>
-#include "base/base_expr.h"
 #include "base/base_types.h"
 #include "util/code_printer.h"
 #include "util/base_types_printer.h"

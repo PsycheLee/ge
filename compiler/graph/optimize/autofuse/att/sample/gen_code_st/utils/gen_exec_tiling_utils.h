@@ -19,7 +19,7 @@
 #include <cstdio>
 #include <vector>
 #include <string>
-#include "graph/ascend_ir.h"
+#include "graph/ascend_ir/ascend_ir.h"
 #include "depends/common/error_code.h"
 namespace att {
 class GenExecTilingUtils {

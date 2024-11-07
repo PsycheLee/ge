@@ -1,7 +1,6 @@
 #include <fstream>
 #include "gtest/gtest.h"
-#include "base/base_expr.h"
-#include "base/att_expr.h"
+#include "base/base_types.h"
 #include "base/model_info.h"
 #include "generator/preprocess/args_manager.h"
 #include "gen_model_info/stub_graph.h"

@@ -21,7 +21,6 @@
 #include <cstdint>
 
 #include "base/base_types.h"
-#include "base/base_expr.h"
 
 namespace att {
 struct Replacement
@@ -38,7 +37,7 @@ struct VarInfo {
   std::vector<HardwareDef> scopes;
   Replacement replacement;  // 用来表达替换前后的映射
   std::vector<Expr> cut_leq_cons;  // 符号相关的切分不等式约束
-  std::vector<Expr> cut_eq_cons;  // 符号相关的等式约束
+  std::vector<std::pair<Expr, Expr>> cut_eq_cons;  // 符号相关的等式约束
   bool is_input_var{false};
   bool is_const_var{false};
   bool do_search{false};

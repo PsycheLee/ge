@@ -31,18 +31,18 @@ class TestAutoFuse : public ::testing::Test {
 };
 
 void AutoFuseBeforeAutoFuse(ge::AscGraph &graph) {
-  auto ONE = ge::SizeExpr::One();
-  auto ZERO = ge::SizeExpr::Zero();
-  auto s0 = graph.CreateSizeVar("s0");
-  auto s1 = graph.CreateSizeVar("s1");
-  auto s2 = graph.CreateSizeVar("s2");
+  auto ONE = CreateExpr(1);
+  auto ZERO = CreateExpr(0);
+  auto s0 = ge::expression::Expression::CreateExpression("s0");
+  auto s1 = ge::expression::Expression::CreateExpression("s1");
+  auto s2 = ge::expression::Expression::CreateExpression("s2");
   auto z0 = graph.CreateAxis("z0", s0*s1);
   auto z1 = graph.CreateAxis("z1", s2);
 
   auto axis_list = {z0.id, z1.id};
-  std::initializer_list<ge::SizeExpr> repeats = {s0*s1, s2};
-  std::initializer_list<ge::SizeExpr> broad_strides = {s2, ONE};
-  std::initializer_list<ge::SizeExpr> init_strides = {ZERO, ONE};
+  std::initializer_list<Expr> repeats = {s0*s1, s2};
+  std::initializer_list<Expr> broad_strides = {s2, ONE};
+  std::initializer_list<Expr> init_strides = {ZERO, ONE};
   
   int32_t exec_order = 0;
   Data data("data", graph);
@@ -122,21 +122,20 @@ void AutoFuseBeforeAutoFuse(ge::AscGraph &graph) {
 void AutoFuseAfterScheduler(ge::AscGraph &graph) {
   auto z0 = graph.GetAllAxis()[0]->id;
   auto z1 = graph.GetAllAxis()[1]->id;
-  auto ONE = ge::SizeExpr::One();
-  auto ZERO = ge::SizeExpr::Zero();
-  auto s0 = *(graph.GetAllSizeVar()[0]);
-  auto s1 = *(graph.GetAllSizeVar()[1]);
-  auto s2 = *(graph.GetAllSizeVar()[2]);
+  auto ONE = CreateExpr(1);
+  auto ZERO = CreateExpr(0);
+  auto axis_0_size = (graph.GetAllAxis()[0])->size;
+  auto axis_1_size = (graph.GetAllAxis()[1])->size;
 
   auto [z1T, z1t] = graph.TileSplit(z1);
-  auto z1t_size = *(graph.GetAllSizeVar()[3]);
+  auto z1t_size = (graph.GetAllAxis()[3])->size;
   auto z0z1T = *(graph.MergeAxis({z0, z1T->id}));
   auto [z0z1TB, z0z1Tb] = graph.BlockSplit(z0z1T.id);
 
   auto axis_list = {z0, z1T->id, z1t->id};
-  std::initializer_list<ge::SizeExpr> repeats = {s0*s1, s2/z1t_size, z1t_size};
-  std::initializer_list<ge::SizeExpr> broad_strides = {s2, z1t_size, ONE};
-  std::initializer_list<ge::SizeExpr> init_strides = {ZERO, z1t_size, ONE};
+  std::initializer_list<Expr> repeats = {axis_0_size, axis_1_size/z1t_size, z1t_size};
+  std::initializer_list<Expr> broad_strides = {axis_1_size, z1t_size, ONE};
+  std::initializer_list<Expr> init_strides = {ZERO, z1t_size, ONE};
 
   auto data = graph.FindNode("data");
   graph.ApplySplit(data, z1T->id, z1t->id);

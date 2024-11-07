@@ -148,11 +148,11 @@ void SetOperation::ProductImplement(std::vector<std::vector<uint32_t>> &seq,
 }
 
 Expr SetOperation::SetComputation(TensorRange &range) {
-  Expr totalNum = IntImm(0U);
+  Expr totalNum = CreateExpr(0U);
   for (auto &coordinate : range) {
-    Expr num = IntImm(1U);
+    Expr num = CreateExpr(1U);
     for (auto &dim_range : coordinate) {
-      num = Mul(num, Max(IntImm(0U), Sub(dim_range.upper_bound, dim_range.lower_bound)));
+      num = Mul(num, Max(CreateExpr(0U), Sub(dim_range.upper_bound, dim_range.lower_bound)));
     }
     totalNum = Add(totalNum, num);
   }

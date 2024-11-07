@@ -38,8 +38,6 @@ add_executable(att_ut
         ${SOURCES}
         )
 
-find_package(slog)
-
 target_include_directories(att_ut PRIVATE
         ${TOP_DIR}
         ${TOP_DIR}/base
@@ -55,6 +53,7 @@ target_include_directories(att_ut PRIVATE
         testcase/gen_model_info
         ${TOP_DIR}/base/metadef/inc/external
         ${TOP_DIR}/base/metadef/inc/graph
+        ${TOP_DIR}/base/metadef/inc/graph/ascend_ir
         ${TOP_DIR}/base/metadef/inc
         ${TOP_DIR}/base/metadef/inc/graph/utils
         ${TOP_DIR}/base/metadef/graph
@@ -82,6 +81,7 @@ target_link_libraries(att_ut PRIVATE
         GTest::gtest GTest::gmock GTest::gtest_main -lgcov
         att
         ascend_ir
+        expression
         ascir_ops_headers
         symengine
         Boost::boost

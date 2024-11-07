@@ -36,18 +36,6 @@ inline bool IsPowerOfTwo(int32_t n) {
   return (n & (n - 1)) == 0;
 }
 
-// 调用此函数需要事先保证调用的expr类型为mod
-std::array<Expr, kSizeTwo> GetModArgs(const Expr &mod_expr) {
-  std::array<Expr, kSizeTwo> num_base;
-  auto args = mod_expr->GetNonNegArgs();
-  if ((args[0].empty()) || (args[1].empty())) {
-    return num_base;
-  }
-  num_base.front() = args[0].front();
-  num_base.back() = args[1].front();
-  return num_base;
-}
-
 void ArgsReplacer::GetReplaceResult(ExprExprMap &replaced_vars, ExprExprMap &replacements,
                                     ExprExprMap &new_expr_replacements) {
   for (auto &new_to_ori_expr : new_expr_ori_expr_map_) {
@@ -63,7 +51,7 @@ void ArgsReplacer::GetNewExprInitValue(ExprExprMap &new_expr_init_values) {
   new_expr_init_values = new_expr_init_values_;
 }
 
-bool ArgsReplacer::DoReplace(const std::map<std::string, std::vector<Expr>> &eq_exprs) {
+bool ArgsReplacer::DoReplace(const std::map<std::string, std::vector<std::pair<Expr, Expr>>> &eq_exprs) {
   Reset();
   if (!InitWithEqCons(eq_exprs)) {
     return false;
@@ -89,30 +77,12 @@ Expr ArgsReplacer::ReplaceCommonExpr(const Expr &e, uint32_t align,
     new_expr_replacements.emplace(e, e);
     return e;
   }
-  Expr new_epxr = Var(e->Str() + g_align_delim);
+  Expr new_epxr = CreateExpr(e->Str() + g_align_delim);
   new_expr_ori_expr_map.emplace(new_epxr, e);
-  auto replace_var = Mul(IntImm(align), new_epxr);
-  new_expr_replacements.emplace(new_epxr, Div(e, IntImm(align)));
-  new_expr_init_values_.emplace(new_epxr, IntImm(1));
+  auto replace_var = Mul(CreateExpr(align), new_epxr);
+  new_expr_replacements.emplace(new_epxr, Div(e, CreateExpr(align)));
+  new_expr_init_values_.emplace(new_epxr, CreateExpr(1));
   return replace_var;
-}
-
-bool ArgsReplacer::IsSupportedEqCons(const Expr &eq_expr) {
-  if (eq_expr->GetOpType() != OperationType::OP_MUL) {
-    ATTLOGW("Replacement only support \"mod\" opration.");
-    return false;
-  }
-  auto args = eq_expr->GetNonNegArgs();
-  if ((args[0].size() != kNumOne) || (args[1].size() != kNumOne)) {
-    ATTLOGW("Replacement only supports operation like num/dens.");
-    return false;
-  }
-  if ((!(args[0].front()->GetExprType() == EXPR_VARIABLE))
-      || (!(args[1].front()->GetExprType() == EXPR_VARIABLE))) {
-    ATTLOGW("Replacement only supports opration whose lhs and rhs are symbols.");
-    return false;
-  }
-  return true;
 }
 
 bool ArgsReplacer::IsAllFactorReplaced(const ExprExprMap &replaced_vars, std::vector<Expr> &factors) {
@@ -124,19 +94,16 @@ bool ArgsReplacer::IsAllFactorReplaced(const ExprExprMap &replaced_vars, std::ve
   return true;
 }
 
-bool ArgsReplacer::InitWithEqCons(const std::map<std::string, std::vector<Expr>> &eq_exprs) {
+bool ArgsReplacer::InitWithEqCons(const std::map<std::string, std::vector<std::pair<Expr, Expr>>> &eq_exprs) {
   for (const auto &eq_cons : eq_exprs) {
     // 如果等式约束中包含非整除约束，返回失败
     if (eq_cons.first != g_father_to_child_no_tail) {
-      ATTLOGW("Var Repalce doesn't support non notail eq exprs.");
+      ATTLOGW("CreateExpr Repalce doesn't support non notail eq exprs.");
       return false;
     }
     for (const auto &expr : eq_cons.second) {
-      if (IsSupportedEqCons(expr)) {
-        auto args = GetModArgs(expr);
-        expr_factors_map_[args[0]].emplace_back(args[1]);
-        factor_expr_map_[args[1]] = args[0];
-      }
+      expr_factors_map_[expr.first].emplace_back(expr.second);
+      factor_expr_map_[expr.second] = expr.first;
     }
   }
   return true;
@@ -157,20 +124,20 @@ bool ArgsReplacer::GetLeafExprs() {
           continue;
         }
         if (!IsPowerOfTwo(factor_align)) {
-          ATTLOGW("Var Repalce doesn't support align is not power of 2.");
+          ATTLOGW("CreateExpr Repalce doesn't support align is not power of 2.");
           return false;
         }
         // 每个叶子节点只能有一个父节点，反过来一个父节点可以有多个子节点
         if (ori_expr_new_expr_map_.find(factor) != ori_expr_new_expr_map_.end()) {
-          ATTLOGW("Var Repalce doesn't support multi-parent case.");
+          ATTLOGW("CreateExpr Repalce doesn't support multi-parent case.");
           return false;
         }
         // 对于存在变量整除关系的子节点，变量替换规则为align * 2^new_var
-        Expr new_variable = Var(factor->Str() + g_pow_base);
-        Expr new_factor_expr = Mul(IntImm(factor_align), Pow(IntImm(kBaseTwo), new_variable));
-        new_expr_replacements_.emplace(new_variable, Log(IntImm(kBaseTwo),
-          Div(factor, IntImm(factor_align))));
-        new_expr_init_values_.emplace(new_variable, IntImm(0));
+        Expr new_variable = CreateExpr(factor->Str() + g_pow_base);
+        Expr new_factor_expr = Mul(CreateExpr(factor_align), Pow(CreateExpr(kBaseTwo), new_variable));
+        new_expr_replacements_.emplace(new_variable, Log(CreateExpr(kBaseTwo),
+          Div(factor, CreateExpr(factor_align))));
+        new_expr_init_values_.emplace(new_variable, CreateExpr(0));
         new_expr_ori_expr_map_.emplace(new_variable, factor);
         ori_expr_new_expr_map_.emplace(factor, new_factor_expr);
         replaced_expr_queue_.push(factor);
@@ -196,7 +163,7 @@ void ArgsReplacer::GetAlignReplacedVars(const Expr &expr) {
 
 void ArgsReplacer::GetFactorReplacedVars(const Expr &expr) {
   if (IsAllFactorReplaced(ori_expr_new_expr_map_, expr_factors_map_[expr])) {
-    Expr new_align_expr = IntImm(vars_infos_.at(expr).align);
+    Expr new_align_expr = CreateExpr(vars_infos_.at(expr).align);
     for (auto &factor : expr_factors_map_[expr]) {
       new_align_expr = Max(new_align_expr, ori_expr_new_expr_map_[factor]);
     }
@@ -204,15 +171,15 @@ void ArgsReplacer::GetFactorReplacedVars(const Expr &expr) {
     Expr new_variable;
     Expr new_expr;
     if (factor_expr_map_.find(expr) == factor_expr_map_.end()) {
-      new_variable = Var(expr->Str() + g_align_delim);
+      new_variable = CreateExpr(expr->Str() + g_align_delim);
       new_expr = Mul(new_align_expr, new_variable);
       new_expr_replacements_.emplace(new_variable, Div(expr, new_align_expr));
-      new_expr_init_values_.emplace(new_variable, IntImm(1));
+      new_expr_init_values_.emplace(new_variable, CreateExpr(1));
     } else {
-      new_variable = Var(expr->Str() + g_pow_base);
-      new_expr = Mul(new_align_expr, Pow(IntImm(kBaseTwo), new_variable));
-      new_expr_replacements_.emplace(new_variable, Log(IntImm(kBaseTwo), Div(expr, new_align_expr)));
-      new_expr_init_values_.emplace(new_variable, IntImm(0));
+      new_variable = CreateExpr(expr->Str() + g_pow_base);
+      new_expr = Mul(new_align_expr, Pow(CreateExpr(kBaseTwo), new_variable));
+      new_expr_replacements_.emplace(new_variable, Log(CreateExpr(kBaseTwo), Div(expr, new_align_expr)));
+      new_expr_init_values_.emplace(new_variable, CreateExpr(0));
     }
     new_expr_ori_expr_map_.emplace(new_variable, expr);
     ori_expr_new_expr_map_.emplace(expr, new_expr);

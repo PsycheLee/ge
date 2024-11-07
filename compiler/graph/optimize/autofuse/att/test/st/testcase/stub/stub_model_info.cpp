@@ -5,10 +5,10 @@ ModelInfo CreateModelInfo()
 {
   ModelInfo model_info;
   // set m
-  Expr expr_m = Var("m_size");
-  Expr expr_tilem = Var("tilem_size");
-  Expr expr_stepm = Var("stepm_size");
-  Expr expr_basem = Var("basem_size");
+  Expr expr_m = CreateExpr("m_size");
+  Expr expr_tilem = CreateExpr("tilem_size");
+  Expr expr_stepm = CreateExpr("stepm_size");
+  Expr expr_basem = CreateExpr("basem_size");
   SymVarInfoPtr sym_m = std::make_shared<SymVarInfo>(expr_m);
   SymVarInfoPtr sym_tilem = std::make_shared<SymVarInfo>(expr_tilem);
   sym_tilem->align = 16;
@@ -70,10 +70,10 @@ ModelInfo CreateModelInfo()
   model_info.graph_input_infos.optional_atts[1U] = test_optional;
   
   // set n
-  Expr expr_n = Var("n_size");
-  Expr expr_tilen = Var("tilen_size");
-  Expr expr_stepn = Var("stepn_size");
-  Expr expr_basen = Var("basen_size");
+  Expr expr_n = CreateExpr("n_size");
+  Expr expr_tilen = CreateExpr("tilen_size");
+  Expr expr_stepn = CreateExpr("stepn_size");
+  Expr expr_basen = CreateExpr("basen_size");
   SymVarInfoPtr sym_n = std::make_shared<SymVarInfo>(expr_n);
   SymVarInfoPtr sym_tilen = std::make_shared<SymVarInfo>(expr_tilen);
   sym_tilen->align = 16;
@@ -129,7 +129,7 @@ ModelInfo CreateModelInfo()
   model_info.arg_list.emplace_back(basen);
 
   // setk
-  Expr expr_k = Var("k_size");
+  Expr expr_k = CreateExpr("k_size");
   SymConstInfoPtr sym_k = std::make_shared<SymConstInfo>(expr_k);
   sym_k->const_value = 128u;
   AttAxisPtr k = std::make_shared<AttAxis>();
@@ -142,11 +142,11 @@ ModelInfo CreateModelInfo()
   model_info.arg_list.emplace_back(k);
 
 
-  Expr l0a_occupy =  Mul(Mul(Mul(expr_basem, expr_k), IntImm(2)), IntImm(2));
-  Expr l0b_occupy =  Mul(Mul(Mul(expr_k, expr_basen), IntImm(2)), IntImm(2));
-  Expr l0c_occupy =  Mul(Mul(expr_basem, expr_basen), IntImm(4));
-  Expr l1_occupy =  Add(Mul(Mul(expr_k, expr_stepm), IntImm(4)), Mul(Mul(expr_k, expr_stepn), IntImm(4)));
-  Expr l2_occupy =  Add(Mul(Mul(expr_tilen, expr_tilem), IntImm(2)), Mul(Mul(Add(expr_tilen, expr_tilem), expr_k), IntImm(2)));
+  Expr l0a_occupy =  Mul(Mul(Mul(expr_basem, expr_k), CreateExpr(2)), CreateExpr(2));
+  Expr l0b_occupy =  Mul(Mul(Mul(expr_k, expr_basen), CreateExpr(2)), CreateExpr(2));
+  Expr l0c_occupy =  Mul(Mul(expr_basem, expr_basen), CreateExpr(4));
+  Expr l1_occupy =  Add(Mul(Mul(expr_k, expr_stepm), CreateExpr(4)), Mul(Mul(expr_k, expr_stepn), CreateExpr(4)));
+  Expr l2_occupy =  Add(Mul(Mul(expr_tilen, expr_tilem), CreateExpr(2)), Mul(Mul(Add(expr_tilen, expr_tilem), expr_k), CreateExpr(2)));
   Expr core_num = Mul(Div(expr_tilem, expr_stepm), Div(expr_tilen, expr_stepn));
   std::map<HardwareDef, Expr> hardware_cons;
   model_info.hardware_cons[HardwareDef::L0A] = l0a_occupy;
@@ -156,13 +156,13 @@ ModelInfo CreateModelInfo()
   model_info.hardware_cons[HardwareDef::L2] = l2_occupy;
   model_info.hardware_cons[HardwareDef::CORENUM] = core_num;
   
-  Expr mac = Div(Mul(Mul(expr_basem, expr_basen),expr_k), Mul(IntImm(16), IntImm(256)));
-  Expr mte = Add(Div(Mul(expr_stepm, expr_k), IntImm(32)), Div(Mul(expr_stepn, expr_k), IntImm(32)));
+  Expr mac = Div(Mul(Mul(expr_basem, expr_basen),expr_k), Mul(CreateExpr(16), CreateExpr(256)));
+  Expr mte = Add(Div(Mul(expr_stepm, expr_k), CreateExpr(32)), Div(Mul(expr_stepn, expr_k), CreateExpr(32)));
   model_info.objects[PipeType::AIC_MAC] = mac;
   model_info.objects[PipeType::AIC_MTE2] = mte;
   model_info.tiling_case_id = 0;
-  model_info.eq_exprs[g_father_to_child_no_tail].push_back(Div(expr_stepm, expr_basem));
-  model_info.eq_exprs[g_father_to_child_no_tail].push_back(Div(expr_stepn, expr_basen));
+  model_info.eq_exprs[g_father_to_child_no_tail].push_back(std::pair(expr_stepm, expr_basem));
+  model_info.eq_exprs[g_father_to_child_no_tail].push_back(std::pair(expr_stepn, expr_basen));
   model_info.leq_exprs[g_father_to_child_larger].push_back(Sub(expr_tilem, expr_m));
   model_info.leq_exprs[g_father_to_child_larger].push_back(Sub(expr_stepm, expr_tilem));
   model_info.leq_exprs[g_father_to_child_larger].push_back(Sub(expr_tilen, expr_n));
@@ -174,7 +174,7 @@ ModelInfo CreateModelInfo()
 
 ModelInfo GetMatmulL2TileInfo() {
   ModelInfo model_info;
-  Expr expr_corenum = Var("block_dim");
+  Expr expr_corenum = CreateExpr("block_dim");
   SymVarInfoPtr sym_corenum = std::make_shared<SymVarInfo>(expr_corenum);
   AttAxisPtr core = std::make_shared<AttAxis>();
   core->name = "corenum";
@@ -185,9 +185,9 @@ ModelInfo GetMatmulL2TileInfo() {
   core->size = sym_corenum;
   model_info.arg_list.emplace_back(core);
   // set m
-  Expr expr_m = Var("m_size");
-  Expr expr_tilem = Var("tilem_size");
-  Expr expr_basem = Var("basem_size");
+  Expr expr_m = CreateExpr("m_size");
+  Expr expr_tilem = CreateExpr("tilem_size");
+  Expr expr_basem = CreateExpr("basem_size");
   SymVarInfoPtr sym_m = std::make_shared<SymVarInfo>(expr_m);
   SymVarInfoPtr sym_tilem = std::make_shared<SymVarInfo>(expr_tilem);
   sym_tilem->align = 16;
@@ -227,9 +227,9 @@ ModelInfo GetMatmulL2TileInfo() {
   model_info.arg_list.emplace_back(basem);
   
   // set n
-  Expr expr_n = Var("n_size");
-  Expr expr_tilen = Var("tilen_size");
-  Expr expr_basen = Var("basen_size");
+  Expr expr_n = CreateExpr("n_size");
+  Expr expr_tilen = CreateExpr("tilen_size");
+  Expr expr_basen = CreateExpr("basen_size");
   SymVarInfoPtr sym_n = std::make_shared<SymVarInfo>(expr_n);
   SymVarInfoPtr sym_tilen = std::make_shared<SymVarInfo>(expr_tilen);
   sym_tilen->align = 16;
@@ -271,10 +271,10 @@ ModelInfo GetMatmulL2TileInfo() {
   model_info.arg_list.emplace_back(basen);
 
   // setk
-  Expr expr_k = Var("k_size");
-  Expr expr_stepka = Var("stepka_size");
-  Expr expr_stepkb = Var("stepkb_size");
-  Expr expr_basek = Var("basek_size");
+  Expr expr_k = CreateExpr("k_size");
+  Expr expr_stepka = CreateExpr("stepka_size");
+  Expr expr_stepkb = CreateExpr("stepkb_size");
+  Expr expr_basek = CreateExpr("basek_size");
   SymVarInfoPtr sym_k = std::make_shared<SymVarInfo>(expr_k);
   SymVarInfoPtr sym_stepka = std::make_shared<SymVarInfo>(expr_stepka);
   sym_stepka->align = 256;
@@ -330,11 +330,11 @@ ModelInfo GetMatmulL2TileInfo() {
   model_info.arg_list.emplace_back(basek);
 
 
-  Expr l0a_occupy =  Mul(Mul(Mul(expr_basem, expr_basek), IntImm(2)), IntImm(2));
-  Expr l0b_occupy =  Mul(Mul(Mul(expr_basek, expr_basen), IntImm(2)), IntImm(2));
-  Expr l0c_occupy =  Mul(Mul(expr_basem, expr_basen), IntImm(4));
-  Expr l1_occupy =  Add(Mul(Mul(expr_stepka, expr_basem), IntImm(4)), Mul(Mul(expr_stepkb, expr_basen), IntImm(4)));
-  Expr l2_occupy =  Add(Mul(Mul(expr_tilen, expr_tilem), IntImm(2)), Mul(Mul(Add(expr_tilen, expr_tilem), expr_k), IntImm(2)));
+  Expr l0a_occupy =  Mul(Mul(Mul(expr_basem, expr_basek), CreateExpr(2)), CreateExpr(2));
+  Expr l0b_occupy =  Mul(Mul(Mul(expr_basek, expr_basen), CreateExpr(2)), CreateExpr(2));
+  Expr l0c_occupy =  Mul(Mul(expr_basem, expr_basen), CreateExpr(4));
+  Expr l1_occupy =  Add(Mul(Mul(expr_stepka, expr_basem), CreateExpr(4)), Mul(Mul(expr_stepkb, expr_basen), CreateExpr(4)));
+  Expr l2_occupy =  Add(Mul(Mul(expr_tilen, expr_tilem), CreateExpr(2)), Mul(Mul(Add(expr_tilen, expr_tilem), expr_k), CreateExpr(2)));
   std::map<HardwareDef, Expr> hardware_cons;
   model_info.hardware_cons[HardwareDef::L0A] = l0a_occupy;
   model_info.hardware_cons[HardwareDef::L0B] = l0b_occupy;
@@ -343,17 +343,17 @@ ModelInfo GetMatmulL2TileInfo() {
   model_info.hardware_cons[HardwareDef::L2] = l2_occupy;
   
   Expr tile_cnt = Mul(Div(expr_n, expr_tilen), Div(expr_m, expr_tilem));
-  Expr base_cnt = Max(IntImm(1), Div(Div(Mul(expr_tilem, expr_tilen), Mul(expr_basem, expr_basen)), Var("block_dim")));
+  Expr base_cnt = Max(CreateExpr(1), Div(Div(Mul(expr_tilem, expr_tilen), Mul(expr_basem, expr_basen)), CreateExpr("block_dim")));
   Expr al1_cnt = Div(expr_k, expr_stepka);
   Expr bl1_cnt = Div(expr_stepka, expr_stepkb);
   Expr l0_cnt = Div(expr_stepkb, expr_basek);
   Expr l1_cnt = Mul(al1_cnt, bl1_cnt);
-  Expr base_fixpipe_cost = Div(Mul(Mul(expr_basem, expr_basen), IntImm(4)), IntImm(32));
-  Expr al1_mte2 = Add(Div(Mul(Mul(expr_basem, expr_stepka), IntImm(2)), Div(IntImm(32), Max(IntImm(1), Div(IntImm(256), expr_stepka)))), IntImm(210));
+  Expr base_fixpipe_cost = Div(Mul(Mul(expr_basem, expr_basen), CreateExpr(4)), CreateExpr(32));
+  Expr al1_mte2 = Add(Div(Mul(Mul(expr_basem, expr_stepka), CreateExpr(2)), Div(CreateExpr(32), Max(CreateExpr(1), Div(CreateExpr(256), expr_stepka)))), CreateExpr(210));
   std::cout << "AL1 mte2: " << al1_mte2->Str() << std::endl;
-  Expr bl1_mte2 = Add(Div(Mul(Mul(expr_basen, expr_stepkb), IntImm(2)), Div(IntImm(32), Max(IntImm(1), Div(IntImm(256), expr_basen)))), IntImm(210));
+  Expr bl1_mte2 = Add(Div(Mul(Mul(expr_basen, expr_stepkb), CreateExpr(2)), Div(CreateExpr(32), Max(CreateExpr(1), Div(CreateExpr(256), expr_basen)))), CreateExpr(210));
   std::cout << "BL1 mte2: " << bl1_mte2->Str() << std::endl;
-  Expr mac = Mul(Mul(Mul(tile_cnt, base_cnt), Mul(l1_cnt, l0_cnt)), Div(Mul(Mul(expr_basem, expr_basen),expr_k), Mul(IntImm(16), IntImm(256))));
+  Expr mac = Mul(Mul(Mul(tile_cnt, base_cnt), Mul(l1_cnt, l0_cnt)), Div(Mul(Mul(expr_basem, expr_basen),expr_k), Mul(CreateExpr(16), CreateExpr(256))));
   Expr mte2 = Mul(Mul(Mul(tile_cnt, base_cnt), al1_cnt), Add(al1_mte2, Mul(bl1_cnt, bl1_mte2)));
   std::cout << "mte2: " << mte2->Str() << std::endl;
   Expr fixpipe = Mul(Mul(tile_cnt, base_cnt), base_fixpipe_cost);
@@ -361,10 +361,10 @@ ModelInfo GetMatmulL2TileInfo() {
   model_info.objects[PipeType::AIC_MTE2] = mte2;
   model_info.objects[PipeType::AIC_FIXPIPE] = fixpipe;
   model_info.tiling_case_id = 1;
-  model_info.eq_exprs[g_father_to_child_no_tail].push_back(Div(expr_stepka, expr_stepkb));
-  model_info.eq_exprs[g_father_to_child_no_tail].push_back(Div(expr_tilen, expr_basen));
-  model_info.eq_exprs[g_father_to_child_no_tail].push_back(Div(expr_tilem, expr_basem));
-  model_info.eq_exprs[g_father_to_child_no_tail].push_back(Div(expr_stepkb, expr_basek));
+  model_info.eq_exprs[g_father_to_child_no_tail].push_back(std::pair(expr_stepka, expr_stepkb));
+  model_info.eq_exprs[g_father_to_child_no_tail].push_back(std::pair(expr_tilen, expr_basen));
+  model_info.eq_exprs[g_father_to_child_no_tail].push_back(std::pair(expr_tilem, expr_basem));
+  model_info.eq_exprs[g_father_to_child_no_tail].push_back(std::pair(expr_stepkb, expr_basek));
   model_info.leq_exprs[g_father_to_child_larger].push_back(Sub(expr_tilem, expr_m));
   model_info.leq_exprs[g_father_to_child_larger].push_back(Sub(expr_tilen, expr_n));
   model_info.leq_exprs[g_father_to_child_larger].push_back(Sub(expr_stepka, expr_k));
@@ -378,12 +378,12 @@ ModelInfo GetMatmulL2TileInfo() {
 ModelInfo CreateCeilingModel()
 {
   ModelInfo model_info;
-  Expr expr_s1 = Var("s1_size");
-  Expr expr_s2 = Var("s2_size");
-  Expr expr_s2t = Var("s2t_size");
+  Expr expr_s1 = CreateExpr("s1_size");
+  Expr expr_s2 = CreateExpr("s2_size");
+  Expr expr_s2t = CreateExpr("s2t_size");
   Expr expr_s2T = Ceiling(Div(expr_s2, expr_s2t));
   Expr expr_s1s2T = Mul(expr_s1, expr_s2T);
-  Expr expr_s1s2Tb = Var("s1s2Tb_size");
+  Expr expr_s1s2Tb = CreateExpr("s1s2Tb_size");
   SymVarInfoPtr sym_s1 = std::make_shared<SymVarInfo>(expr_s1);
   SymVarInfoPtr sym_s2 = std::make_shared<SymVarInfo>(expr_s2);
   SymVarInfoPtr sym_s2t = std::make_shared<SymVarInfo>(expr_s2t);

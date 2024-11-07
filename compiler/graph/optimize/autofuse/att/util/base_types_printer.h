@@ -14,7 +14,6 @@
 #include <map>
 #include "nlohmann/json.hpp"
 #include "base/base_types.h"
-#include "base/base_expr.h"
 namespace att {
 const std::string GenCheckNull(const std::string var, const std::string indent, bool return_ptr = false);
 const std::string GenNullThrow(const std::string var, const std::string indent);
@@ -59,8 +58,6 @@ const std::map<PipeType, std::string> g_pipetype_name_map = {
   {PipeType::PIPE_NONE, "PIPE_NONE"}
 };
 
-void to_json(nlohmann::json &j, const Expr &arg);
-
 class BaseTypeUtils {
  public:
   static std::string DumpHardware(const HardwareDef hardware)
@@ -72,5 +69,11 @@ class BaseTypeUtils {
   }
 }; 
 }  // namespace att
+
+namespace ge {
+namespace expression {
+void to_json(nlohmann::json &j, const ExpressionPtr &arg);
+}
+}
 #endif // ATT_UTILS_BASE_TYPES_PRINTER_H_
 

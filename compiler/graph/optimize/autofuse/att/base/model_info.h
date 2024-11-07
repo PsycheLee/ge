@@ -17,8 +17,6 @@
 #ifndef ATT_MODEL_INFO_H
 #define ATT_MODEL_INFO_H
 #include <memory>
-
-#include "base/base_expr.h"
 #include "base/base_types.h"
 
 namespace att {
@@ -93,7 +91,7 @@ struct GraphInputInfo {
 struct ModelInfo {
   uint32_t tiling_case_id;
   std::map<HardwareDef, Expr> hardware_cons;  // 用于描述硬件约束
-  std::map<std::string, std::vector<Expr>> eq_exprs;  // 用于描述等式约束,切分轴之间的整除约束key值为NO_TAIL
+  std::map<std::string, std::vector<std::pair<Expr, Expr>>> eq_exprs;  // 用于描述等式约束,切分轴之间的整除约束key值为NO_TAIL
   std::map<std::string, std::vector<Expr>> leq_exprs;  // 用于描述不等式约束
   std::map<PipeType, Expr> objects;  // 用于描述目标表达式
   std::vector<AttAxisPtr> arg_list;  // 用于描述轴以及轴size的信息

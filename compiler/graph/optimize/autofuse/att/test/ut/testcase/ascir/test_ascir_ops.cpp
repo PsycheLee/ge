@@ -13,12 +13,15 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+#include <iostream>
 #include "graph_utils_ex.h"
 #include "gtest/gtest.h"
 #include "ascir_ops.h"
 #include "graph/operator_reg.h"
 #include "test_util.h"
+#include "base_types.h"
 
+using namespace att;
 namespace ge {
 REG_OP(TestOp).INPUT(x, BasicType()).__OP_END_IMPL_WITHOUT_REGISTER__(TestOp);
 
@@ -33,9 +36,9 @@ TEST(AscirOps_Register, RegOp_WillCreateAscirOpFactory) {
 
 TEST(AscirOps_StartNode, Ok) {
   ge::AscGraph graph("test_graph");
-  auto A = graph.CreateSizeVar("A");
-  auto B = graph.CreateSizeVar("B");
-  auto C = graph.CreateSizeVar("C");
+  auto A = ge::expression::Expression::CreateExpression("A");
+  auto B = ge::expression::Expression::CreateExpression("B");
+  auto C = ge::expression::Expression::CreateExpression("C");
   auto a = graph.CreateAxis("a", A);
   auto b = graph.CreateAxis("b", B);
   auto c = graph.CreateAxis("c", C);
@@ -43,7 +46,7 @@ TEST(AscirOps_StartNode, Ok) {
   auto data = ascir::cg::Data("test_op", graph, ge::DT_FLOAT16,
                               {a.id, b.id, c.id},
                               {A, B, C},
-                              {B*C, C, ge::SizeExpr::One()});
+                              {B*C, C, CreateExpr(1)});
 
   auto data_ret = graph.FindNode("test_op");
 
@@ -51,12 +54,12 @@ TEST(AscirOps_StartNode, Ok) {
   EXPECT_EQ(data_ret->outputs[0].axis[0], a.id);
   EXPECT_EQ(data_ret->outputs[0].axis[1], b.id);
   EXPECT_EQ(data_ret->outputs[0].axis[2], c.id);
-  EXPECT_EQ(data_ret->outputs[0].repeats[0], A);
-  EXPECT_EQ(data_ret->outputs[0].repeats[1], B);
-  EXPECT_EQ(data_ret->outputs[0].repeats[2], C);
-  EXPECT_EQ(data_ret->outputs[0].strides[0], B*C);
-  EXPECT_EQ(data_ret->outputs[0].strides[1], C);
-  EXPECT_EQ(data_ret->outputs[0].strides[2], ge::SizeExpr{});
+  EXPECT_TRUE(*data_ret->outputs[0].repeats[0] == *A);
+  EXPECT_TRUE(*data_ret->outputs[0].repeats[1] == *B);
+  EXPECT_TRUE(*data_ret->outputs[0].repeats[2] == *C);
+  EXPECT_TRUE(*data_ret->outputs[0].strides[0] == *(B*C));
+  EXPECT_TRUE(*data_ret->outputs[0].strides[1] == *C);
+  EXPECT_TRUE(*data_ret->outputs[0].strides[2] == *ge::expression::Expression::CreateExpression(1));
 }
 
 TEST(AscirOps_StartNode, ConstantOk1) {
@@ -147,9 +150,9 @@ Nodes:
 
 TEST(AscirOps_ContiguousStartNode, Ok) {
   ge::AscGraph graph("test_graph");
-  auto A = graph.CreateSizeVar("A");
-  auto B = graph.CreateSizeVar("B");
-  auto C = graph.CreateSizeVar("C");
+  auto A = ge::expression::Expression::CreateExpression("A");
+  auto B = ge::expression::Expression::CreateExpression("B");
+  auto C = ge::expression::Expression::CreateExpression("C");
   auto a = graph.CreateAxis("a", A);
   auto b = graph.CreateAxis("b", B);
   auto c = graph.CreateAxis("c", C);
@@ -162,19 +165,19 @@ TEST(AscirOps_ContiguousStartNode, Ok) {
   EXPECT_EQ(data_ret->outputs[0].axis[0], a.id);
   EXPECT_EQ(data_ret->outputs[0].axis[1], b.id);
   EXPECT_EQ(data_ret->outputs[0].axis[2], c.id);
-  EXPECT_EQ(data_ret->outputs[0].repeats[0], A);
-  EXPECT_EQ(data_ret->outputs[0].repeats[1], B);
-  EXPECT_EQ(data_ret->outputs[0].repeats[2], C);
-  EXPECT_EQ(data_ret->outputs[0].strides[0], B*C);
-  EXPECT_EQ(data_ret->outputs[0].strides[1], C);
-  EXPECT_EQ(data_ret->outputs[0].strides[2], ge::SizeExpr{});
+  EXPECT_TRUE(*data_ret->outputs[0].repeats[0] == *A);
+  EXPECT_TRUE(*data_ret->outputs[0].repeats[1] == *B);
+  EXPECT_TRUE(*data_ret->outputs[0].repeats[2] == *C);
+  EXPECT_TRUE(*data_ret->outputs[0].strides[0] == *(B*C));
+  EXPECT_TRUE(*data_ret->outputs[0].strides[1] == *C);
+  EXPECT_TRUE(*data_ret->outputs[0].strides[2] == *ge::expression::Expression::CreateExpression(1));
 }
 
 TEST(AscirOps_FlashSoftmaxInferDataType, Ok) {
   ge::AscGraph graph("test_graph");
-  auto A = graph.CreateSizeVar("A");
-  auto B = graph.CreateSizeVar("B");
-  auto C = graph.CreateSizeVar("C");
+  auto A = ge::expression::Expression::CreateExpression("A");
+  auto B = ge::expression::Expression::CreateExpression("B");
+  auto C = ge::expression::Expression::CreateExpression("C");
   auto a = graph.CreateAxis("a", A);
   auto b = graph.CreateAxis("b", B);
   auto c = graph.CreateAxis("c", C);
@@ -192,9 +195,9 @@ TEST(AscirOps_FlashSoftmaxInferDataType, Ok) {
 }
 TEST(AscirOps, ExecOrderIncreaseOk) {
   ge::AscGraph graph("test_graph");
-  auto A = graph.CreateSizeVar("A");
-  auto B = graph.CreateSizeVar("B");
-  auto C = graph.CreateSizeVar("C");
+  auto A = ge::expression::Expression::CreateExpression("A");
+  auto B = ge::expression::Expression::CreateExpression("B");
+  auto C = ge::expression::Expression::CreateExpression("C");
   auto a = graph.CreateAxis("a", A);
   auto b = graph.CreateAxis("b", B);
   auto c = graph.CreateAxis("c", C);
@@ -217,9 +220,9 @@ TEST(AscirOps, ExecOrderIncreaseOk) {
 
 TEST(AscirOps_LoadInferView, Ok) {
   ge::AscGraph graph("test_graph");
-  auto A = graph.CreateSizeVar("A");
-  auto B = graph.CreateSizeVar("B");
-  auto C = graph.CreateSizeVar("C");
+  auto A = ge::expression::Expression::CreateExpression("A");
+  auto B = ge::expression::Expression::CreateExpression("B");
+  auto C = ge::expression::Expression::CreateExpression("C");
   auto a = graph.CreateAxis("a", A);
   auto b = graph.CreateAxis("b", B);
   auto c = graph.CreateAxis("c", C);
@@ -231,8 +234,12 @@ TEST(AscirOps_LoadInferView, Ok) {
   auto load = graph.FindNode("fs");
   ASSERT_EQ(load->outputs().size(), 1);
   EXPECT_EQ(load->outputs[0].axis, std::vector<int64_t>({a.id, b.id, c.id}));
-  EXPECT_EQ(load->outputs[0].repeats, std::vector<ge::SizeExpr>({A, B, C}));
-  EXPECT_EQ(load->outputs[0].strides, std::vector<ge::SizeExpr>({B*C, C, ge::SizeExpr::One()}));
+  EXPECT_TRUE(*load->outputs[0].repeats[0] == *A);
+  EXPECT_TRUE(*load->outputs[0].repeats[1] == *B);
+  EXPECT_TRUE(*load->outputs[0].repeats[2] == *C);
+  EXPECT_TRUE(*load->outputs[0].strides[0] == *(B*C));
+  EXPECT_TRUE(*load->outputs[0].strides[1] == *C);
+  EXPECT_TRUE(*load->outputs[0].strides[2] == *CreateExpr(1));
   EXPECT_EQ(load->outputs[0].dtype, ge::DT_FLOAT16);
 }
 };

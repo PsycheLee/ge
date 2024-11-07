@@ -1,5 +1,5 @@
 #include "gtest/gtest.h"
-#include "base/base_expr.h"
+#include "base/base_types.h"
 #include "base/model_info.h"
 #ifdef RUN_TEST
 #define private public
@@ -40,9 +40,9 @@ TEST_F(TestSolverPassManager, TEST_CHECK_ARG_EXIST)
   ArgsManager args_manager(modelInfo);
   att::SolverPassManager manager(args_manager, 0, "TilingData");
   std::vector<Expr> args;
-  Expr arg0 = Var("arg0");
-  Expr arg1 = Var("arg1");
-  Expr arg2 = Var("arg2");
+  Expr arg0 = CreateExpr("arg0");
+  Expr arg1 = CreateExpr("arg1");
+  Expr arg2 = CreateExpr("arg2");
   args.emplace_back(arg0);
   args.emplace_back(arg1);
   bool case0 = manager.CheckArgExist(arg2, args);

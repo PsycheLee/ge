@@ -41,14 +41,14 @@ Status GenerateTilingExpr::GetPipePerformance(std::map<PipeType, Expr> &pipe_per
 }
 
 Status GenerateTilingExpr::GetCoreConstraint(std::map<HardwareDef, Expr> &hardware_cons) {
-  Expr block_dim_max_expr = IntImm(0U);
+  Expr block_dim_max_expr = CreateExpr(0U);
   // 所有block dim取最大值
   for (auto &core_info : tuning_space_->block_dims) {
-    Expr block_dim_expr = IntImm(1U);
+    Expr block_dim_expr = CreateExpr(1U);
     for (auto &block_axis : core_info) {
       auto axis_size = ArgListManager::GetInstance().GetArgExpr(block_axis->name);
       if (axis_size == nullptr) {
-        axis_size = block_axis->repeat.GetSize();
+        axis_size = block_axis->repeat;
         ArgListManager::GetInstance().SetArgExpr(block_axis->name, axis_size);
       }
       block_dim_expr = Mul(block_dim_expr, axis_size);
@@ -69,27 +69,33 @@ Status GenerateTilingExpr::MakeArg(const SubAxisPtr &sub_axis,
   arg_info->bind_multicore = sub_axis->is_bind_multi_core;
   arg_info->is_last = sub_axis->is_last;
   arg_info->axis_continuous_map = sub_axis->axis_continuous_map;
-  if (sub_axis->value == kVarValue) {
+
+  if (sub_axis->repeat->GetExprType() == ge::expression::EXPR_CONSTANT) {
+    auto size = MakeShared<SymConstInfo>(sub_axis->repeat);
+    ATT_CHECK_NOTNULL(size, "Create sym const info failed.");
+    std::map<ge::expression::ExpressionPtr, ge::expression::ExpressionPtr> vars_value;
+    double const_value = 0;
+    auto ret = sub_axis->repeat->GetResult(vars_value, const_value);
+    if (ret != ge::SUCCESS) {
+      ATTLOGE(FAILED, "Get const expr value failed, ret [%d].", ret);
+      return FAILED;
+    }
+    size->const_value = static_cast<uint32_t>(const_value);
+    size->value_range = sub_axis->value_range;
+    arg_info->size = size;
+  } else {
     Expr expr = ArgListManager::GetInstance().GetArgExpr(sub_axis->name);
     auto size = MakeShared<SymVarInfo>(expr);
     ATT_CHECK_NOTNULL(size, "Create sym var info failed.");
     size->align = sub_axis->align;
-    size->value_range = sub_axis->repeat.value_range;
+    size->value_range = sub_axis->value_range;
     if (related_scopes.find(sub_axis) != related_scopes.end()) {
       for (auto &scope: related_scopes[sub_axis]) {
         size->related_scope.emplace_back(scope);
       }
     }
     arg_info->size = size;
-  } else {
-    Expr expr = sub_axis->repeat.GetSize();
-    auto size = MakeShared<SymConstInfo>(expr);
-    ATT_CHECK_NOTNULL(size, "Create sym const info failed.");
-    size->const_value = static_cast<uint32_t>(sub_axis->value);
-    size->value_range = sub_axis->repeat.value_range;
-    arg_info->size = size;
   }
-
   return SUCCESS;
 }
 
@@ -122,17 +128,17 @@ Status GenerateTilingExpr::GetSubAxisArgs(std::vector<AttAxisPtr> &arg_lists) {
   return SUCCESS;
 }
 
-void GenerateTilingExpr::GetAxisConstraints(std::map<std::string, std::vector<Expr>> &eq_exprs,
+void GenerateTilingExpr::GetAxisConstraints(std::map<std::string, std::vector<std::pair<Expr, Expr>>> &eq_exprs,
                                             std::map<std::string, std::vector<Expr>> &leq_exprs) {
   for (const auto &cur_axis : tuning_space_->sub_axes) {
     if ((cur_axis->axis_type != AxisPosition::OUTER) && (!cur_axis->parent_axis.empty())) {
-      Expr father_size = IntImm(1U);
+      Expr father_size = CreateExpr(1U);
       for (auto &father : cur_axis->parent_axis) {
         father_size = Mul(father_size, ArgListManager::GetInstance().GetArgExpr(father->name));
       }
-      auto size = cur_axis->GetRepeat();
+      auto size = cur_axis->repeat;
       if (cur_axis->enable_tail == false) {
-        eq_exprs[g_father_to_child_no_tail].emplace_back(Div(father_size, size));
+        eq_exprs[g_father_to_child_no_tail].emplace_back(std::make_pair(father_size, size));
       } else if (cur_axis->enable_pad == true) {
         // 目前不需要
         continue;
@@ -159,7 +165,7 @@ void GenerateTilingExpr::GetSparseArgs(std::vector<SparseArg> &sparse_args,
   for (const auto &axis : tuning_space_->sub_axes) {
     if (axis->axis_type == AxisPosition::ORIGIN) {
       SparseArg sparse_arg;
-      sparse_arg.name = (axis->GetRepeat() != nullptr) ? axis->GetRepeat()->Str() : "";
+      sparse_arg.name = (axis->repeat != nullptr) ? axis->repeat->Str() : "";
       sparse_arg.sparse_group = axis->sparse_group;
       sparse_arg.basic = axis->basic;
       sparse_args_name.emplace_back(sparse_arg.name);

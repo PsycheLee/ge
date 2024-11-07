@@ -16,18 +16,20 @@
 #include "gtest/gtest.h"
 #include "ascend_ir.h"
 #include "ascir_ops.h"
+#include "base_types.h"
 
 #include "node_utils_ex.h"
 #include "graph_utils_ex.h"
 using namespace ge::ascir_op;
 using namespace ge::ascir;
+using namespace att;
 namespace ge {
 namespace {
 void MakeGraph0Normal(ge::AscGraph &graph) {
-  auto ONE = ge::SizeExpr::One();
-  auto s0 = graph.CreateSizeVar("s0");
-  auto s1 = graph.CreateSizeVar("s1");
-  auto s2 = graph.CreateSizeVar("s2");
+  auto ONE = CreateExpr(1);
+  auto s0 = ge::expression::Expression::CreateExpression("s0");
+  auto s1 = ge::expression::Expression::CreateExpression("s1");
+  auto s2 = ge::expression::Expression::CreateExpression("s2");
   auto z0 = graph.CreateAxis("z0", s0);
   auto z1 = graph.CreateAxis("z1", s1);
   auto z2 = graph.CreateAxis("z2", s2);
@@ -79,10 +81,10 @@ void MakeGraph0Normal(ge::AscGraph &graph) {
 }
 
 void MakeGraph0ByCg(ge::AscGraph &graph) {
-  auto ONE = ge::SizeExpr::One();
-  auto s0 = graph.CreateSizeVar("s0");
-  auto s1 = graph.CreateSizeVar("s1");
-  auto s2 = graph.CreateSizeVar("s2");
+  auto ONE = CreateExpr(1);
+  auto s0 = ge::expression::Expression::CreateExpression("s0");
+  auto s1 = ge::expression::Expression::CreateExpression("s1");
+  auto s2 = ge::expression::Expression::CreateExpression("s2");
   auto z0 = graph.CreateAxis("z0", s0);
   auto z1 = graph.CreateAxis("z1", s1);
   auto z2 = graph.CreateAxis("z2", s2);

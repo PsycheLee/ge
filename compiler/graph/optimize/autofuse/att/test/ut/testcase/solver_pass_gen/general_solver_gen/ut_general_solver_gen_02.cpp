@@ -1,5 +1,5 @@
 #include "gtest/gtest.h"
-#include "base/base_expr.h"
+#include "base/base_types.h"
 #ifdef RUN_TEST
 #define private public
 #include "generator/solver_pass_gen/general_solver/general_solver_gen.h"
@@ -16,9 +16,9 @@ class UTTEST_GENERAL_SOLVER_GEN_02 : public ::testing::Test {
     std::cout << "Test begin." << std::endl;
   }
   void SetUp() override {
-    Expr x0 = Var("x0", true, true);
-    Expr x1 = Var("x1", true, true);
-    Expr a = Var("a", true, true);
+    Expr x0 = ge::expression::Expression::CreateExpression("x0");
+    Expr x1 = ge::expression::Expression::CreateExpression("x1");
+    Expr a = ge::expression::Expression::CreateExpression("a");
 
     solver_ = new GeneralSolverGen("Case0", "TilingData");
     solver_->SetSearchArgs({x0, x1});
@@ -46,10 +46,10 @@ class UTTEST_GENERAL_SOLVER_GEN_02 : public ::testing::Test {
 
     std::map<Expr, Expr> max_value;
     std::map<Expr, Expr> min_value;
-    max_value[x0] = Mul(IntImm(2), a);
-    max_value[x1] = Mul(IntImm(2), a);
-    min_value[x0] = IntImm(1);
-    min_value[x1] = IntImm(1);
+    max_value[x0] = Mul(CreateExpr(2), a);
+    max_value[x1] = Mul(CreateExpr(2), a);
+    min_value[x0] = CreateExpr(1);
+    min_value[x1] = CreateExpr(1);
     solver_->SetMaxValue(max_value);
     solver_->SetMinValue(min_value);
 

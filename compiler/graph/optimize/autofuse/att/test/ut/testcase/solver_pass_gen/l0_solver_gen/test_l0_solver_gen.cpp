@@ -1,5 +1,5 @@
 #include "gtest/gtest.h"
-#include "base/base_expr.h"
+#include "base/base_types.h"
 #include "base/model_info.h"
 #ifdef RUN_TEST
 #define private public
@@ -36,9 +36,9 @@ TEST_F(TestL0SolverGen, TEST_IS_MULTICORE_ARG)
 {
   L0TileSolverGen solver_gen("case0", "TilingData");
   std::vector<Expr> mc_args;
-  Expr tilem = Var("tilem");
-  Expr tilen = Var("tilen");
-  Expr basem = Var("basem");
+  Expr tilem = CreateExpr("tilem");
+  Expr tilen = CreateExpr("tilen");
+  Expr basem = CreateExpr("basem");
   Expr null_expr = nullptr;
   solver_gen.mc_args_.emplace_back(tilem);
   solver_gen.mc_args_.emplace_back(tilen);
@@ -57,9 +57,9 @@ TEST_F(TestL0SolverGen, TEST_IS_BIND_MULTICORE)
 {
   L0TileSolverGen solver_gen("case0", "TilingData");
   std::vector<Expr> mc_args;
-  Expr tilem = Var("tilem");
-  Expr tilen = Var("tilen");
-  Expr basem = Var("basem");
+  Expr tilem = CreateExpr("tilem");
+  Expr tilen = CreateExpr("tilen");
+  Expr basem = CreateExpr("basem");
   std::map<Expr, Expr, ExprCmp> father_args_map;
   father_args_map[basem] = tilem;
   solver_gen.mc_args_.emplace_back(tilem);
@@ -73,9 +73,9 @@ TEST_F(TestL0SolverGen, TEST_GET_LARGEST_ALIGN)
 {
   L0TileSolverGen solver_gen("case0", "TilingData");
   std::vector<Expr> mc_args;
-  Expr tilem = Var("tilem");
-  Expr tilen = Var("tilen");
-  Expr basem = Var("basem");
+  Expr tilem = CreateExpr("tilem");
+  Expr tilen = CreateExpr("tilen");
+  Expr basem = CreateExpr("basem");
   std::map<Expr, Expr, ExprCmp> father_args_map;
   std::map<Expr, uint32_t, ExprCmp> arg_align_map;
   father_args_map[basem] = tilem;
@@ -102,15 +102,15 @@ TEST_F(TestL0SolverGen, TEST_GEN_SOLVER)
   std::map<Expr, uint32_t, ExprCmp> arg_align_map;
   std::map<Expr, Expr, ExprCmp> ori_arg_map;
 
-  Expr m = Var("m");
-  Expr n = Var("n");
-  Expr k = Var("k");
-  Expr tilem = Var("tilem");
-  Expr tilen = Var("tilen");
-  Expr basem = Var("basem");
-  Expr basen = Var("basen");
-  Expr basek = Var("basek");
-  Expr constbl = Var("bl");
+  Expr m = CreateExpr("m");
+  Expr n = CreateExpr("n");
+  Expr k = CreateExpr("k");
+  Expr tilem = CreateExpr("tilem");
+  Expr tilen = CreateExpr("tilen");
+  Expr basem = CreateExpr("basem");
+  Expr basen = CreateExpr("basen");
+  Expr basek = CreateExpr("basek");
+  Expr constbl = CreateExpr("bl");
   Expr buffer_use = Add(Mul(basem, basek), Mul(basen, basek));
 
   std::map<HardwareDef, Expr> buffer_use_map;

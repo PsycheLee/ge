@@ -22,7 +22,6 @@
 #include <map>
 #include "log.h"
 #include "ascend_ir.h"
-#include "base_expr.h"
 #include "base_types.h"
 #include "error_code.h"
 #include "model_info.h"

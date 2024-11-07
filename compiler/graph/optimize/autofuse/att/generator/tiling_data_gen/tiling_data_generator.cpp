@@ -160,14 +160,14 @@ Status GetOneParentAxesTilingDataSize(const AttAxisPtr &parent_size, std::string
   ATTLOGD("Parent size expr: %s", parent_size->size->symbol_expr->Str().c_str());
   for (const auto &primary_arg : parent_size->size->symbol_expr->GetPrimaryArgs()) {
     ATT_CHECK_NOTNULL(primary_arg, "Axis[%s] parent primary_arg is null", parent_size->name.c_str());
-    if (primary_arg->GetExprType() == ExprType::EXPR_VARIABLE) {
+    if (primary_arg->GetExprType() == ge::expression::EXPR_VARIABLE) {
       parent_contain_vars.insert(primary_arg->Str());
     }
   }
   std::map<Expr, Expr> var_replacement;
   for (auto &var : parent_contain_vars) {
     ATTLOGD("contains var: %s", var.c_str());
-    var_replacement.emplace(Var(var), Var(kTilingDataPrefix + var + kTilingDataSuffix));
+    var_replacement.emplace(CreateExpr(var), CreateExpr(kTilingDataPrefix + var + kTilingDataSuffix));
   }
   result += parent_size->size->symbol_expr->Replace(var_replacement)->Str();
   return SUCCESS;
@@ -511,7 +511,7 @@ std::string MemoryTilingDataGen::GenFuncImpl(const std::pair<std::string, Expr> 
       ATTLOGW("Container[%s] expr does't exist.", var_name.c_str());
       continue;
     }
-    if ((origin_var->GetExprType() == ExprType::EXPR_CONSTANT) ||
+    if ((origin_var->GetExprType() == ge::expression::EXPR_CONSTANT) ||
         (define_vars.find(origin_var->Str()) != define_vars.cend())) {
       continue;
     }

@@ -51,12 +51,12 @@ class TestGenAddLayerNormalModelInfo : public ::testing::Test {
 };
 
 void Add_Layer_Norm_Normal_BeforeAutofuse(ascir::HintGraph &graph) {
-  auto ONE = ascir::SizeExpr::One();
-  auto ZERO = ascir::SizeExpr::Zero();
+  auto ONE = CreateExpr(1);
+  auto ZERO = CreateExpr(0);
   // 定义轴的大小
-  auto A = graph.CreateSizeVar("A");
-  auto R = graph.CreateSizeVar("R");
-  auto BL = graph.CreateSizeVar("BL", 8);
+  auto A = ge::expression::Expression::CreateExpression("A");
+  auto R = ge::expression::Expression::CreateExpression("R");
+  auto BL = ge::expression::Expression::CreateExpression(8, "BL");
 
   // 定义轴
   auto a = graph.CreateAxis("A", A);
@@ -588,11 +588,11 @@ void Add_Layer_Norm_Normal_AfterQueBufAlloc(ascir::HintGraph &graph) {
 }
 
 void Add_Layer_Norm_Slice_BeforeAutofuse(ascir::HintGraph &graph) {
-  auto ONE = ascir::SizeExpr::One();
-  auto ZERO = ascir::SizeExpr::Zero();
+  auto ONE = CreateExpr(1);
+  auto ZERO = CreateExpr(0);
   // 定义轴的大小
-  auto A = graph.CreateSizeVar("A");
-  auto R = graph.CreateSizeVar("R");
+  auto A = ge::expression::Expression::CreateExpression("A");
+  auto R = ge::expression::Expression::CreateExpression("R");
 
   // 定义轴
   auto a = graph.CreateAxis("A", A);
@@ -1099,11 +1099,11 @@ void Add_Layer_Norm_Slice_AfterQueBufAlloc(ascir::HintGraph &graph) {
 }
 
 void Add_Layer_Norm_Welford_BeforeAutofuse(ascir::HintGraph &graph) {
-  auto ONE = ascir::SizeExpr::One();
-  auto ZERO = ascir::SizeExpr::Zero();
+  auto ONE = CreateExpr(1);
+  auto ZERO = CreateExpr(0);
   // 定义轴的大小
-  auto A = graph.CreateSizeVar("A");
-  auto R = graph.CreateSizeVar("R");
+  auto A = ge::expression::Expression::CreateExpression("A");
+  auto R = ge::expression::Expression::CreateExpression("R");
 
   // 定义轴
   auto a = graph.CreateAxis("A", A);

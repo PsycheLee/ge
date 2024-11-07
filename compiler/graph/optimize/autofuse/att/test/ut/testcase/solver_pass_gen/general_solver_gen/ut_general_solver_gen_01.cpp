@@ -1,5 +1,5 @@
 #include "gtest/gtest.h"
-#include "base/base_expr.h"
+#include "base/base_types.h"
 #include "util/base_types_printer.h"
 #ifdef RUN_TEST
 #define private public
@@ -32,9 +32,9 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_01, test_set_search_args)
 {
     GeneralSolverGen *solver;
     std::vector<Expr> search_args;
-    Expr x0 = Var("x0", true, true);
-    Expr x1 = Var("x1", true, true);
-    Expr x2 = Var("x2", true, true);
+    Expr x0 = CreateExpr("x0");
+    Expr x1 = CreateExpr("x1");
+    Expr x2 = CreateExpr("x2");
     solver = new GeneralSolverGen("Case0", "TilingData");
 
     search_args = {x0};
@@ -61,9 +61,9 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_01, test_set_solved_args)
 {
     GeneralSolverGen *solver;
     std::vector<Expr> solved_args;
-    Expr x0 = Var("x0", true, true);
-    Expr x1 = Var("x1", true, true);
-    Expr x2 = Var("x2", true, true);
+    Expr x0 = CreateExpr("x0");
+    Expr x1 = CreateExpr("x1");
+    Expr x2 = CreateExpr("x2");
     solver = new GeneralSolverGen("Case0", "TilingData");
 
     solver->solved_args_.clear();
@@ -82,9 +82,9 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_01, test_set_const_args)
     GeneralSolverGen *solver;
     std::vector<Expr> args;
     std::map<Expr, uint32_t> const_args;
-    Expr x0 = Var("x0", true, true);
-    Expr x1 = Var("x1", true, true);
-    Expr x2 = Var("x2", true, true);
+    Expr x0 = CreateExpr("x0");
+    Expr x1 = CreateExpr("x1");
+    Expr x2 = CreateExpr("x2");
     solver = new GeneralSolverGen("Case0", "TilingData");
 
     const_args.clear();
@@ -103,8 +103,8 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_01, test_set_const_args)
 TEST_F(UTTEST_GENERAL_SOLVER_GEN_01, test_set_obj)
 {
     GeneralSolverGen *solver;
-    Expr x0 = Var("x0", true, true);
-    Expr x1 = Var("x1", true, true);
+    Expr x0 = CreateExpr("x0");
+    Expr x1 = CreateExpr("x1");
     std::map<PipeType, Expr> obj;
     obj[PipeType::AIC_MTE1] = Add(x0, x1);
     solver = new GeneralSolverGen("Case0", "TilingData");
@@ -119,11 +119,11 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_01, test_set_value)
     std::map<Expr, Expr> max_value;
     std::map<Expr, Expr> min_value;
     std::map<Expr, Expr> init_value;
-    Expr x0 = Var("x0", true, true);
-    Expr x1 = Var("x1", true, true);
-    Expr x2 = Var("x2", true, true);
+    Expr x0 = CreateExpr("x0");
+    Expr x1 = CreateExpr("x1");
+    Expr x2 = CreateExpr("x2");
     Expr res = Mul(x1, x2);
-    Expr val = IntImm(1);
+    Expr val = CreateExpr(1);
     solver = new GeneralSolverGen("Case0", "TilingData");
 
     max_value[x0] = res;
@@ -143,7 +143,7 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_01, test_fix_var)
     GeneralSolverGen *solver;
     solver = new GeneralSolverGen("Case0", "TilingData");
     std::vector<Expr> search_args;
-    Expr x0 = Var("x0", true, true);
+    Expr x0 = CreateExpr("x0");
     search_args = {x0};
     solver -> SetSearchArgs(search_args);
     solver -> FixVar(0, 2);
@@ -155,7 +155,7 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_01, test_fix_range)
     GeneralSolverGen *solver;
     solver = new GeneralSolverGen("Case0", "TilingData");
     std::vector<Expr> search_args;
-    Expr x0 = Var("x0", true, true);
+    Expr x0 = CreateExpr("x0");
     search_args = {x0};
     solver -> SetSearchArgs(search_args);
     solver -> FixRange(0, 1, 5);
@@ -168,9 +168,9 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_01, test_set_buff_cons)
     GeneralSolverGen *solver;
     std::map<HardwareDef, Expr> buffer_cons;
     std::vector<Expr> search_args;
-    Expr x0 = Var("x0", true, true);
-    Expr x1 = Var("x1", true, true);
-    Expr gm = Var("hbm_size", true, true);
+    Expr x0 = CreateExpr("x0");
+    Expr x1 = CreateExpr("x1");
+    Expr gm = CreateExpr("hbm_size");
     Expr capacity = Mul(x0, x1);
     solver = new GeneralSolverGen("Case0", "TilingData");
 
@@ -192,9 +192,9 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_01, test_set_cut_cons)
     GeneralSolverGen *solver;
     std::vector<Expr> cut_cons;
     std::vector<Expr> search_args;
-    Expr x0 = Var("x0", true, true);
-    Expr x1 = Var("x1", true, true);
-    Expr cons_expr = Sub(Add(x0, x1), IntImm(3));
+    Expr x0 = CreateExpr("x0");
+    Expr x1 = CreateExpr("x1");
+    Expr cons_expr = Sub(Add(x0, x1), CreateExpr(3));
     solver = new GeneralSolverGen("Case0", "TilingData");
 
     cut_cons = {cons_expr};
@@ -209,9 +209,9 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_01, test_set_cut_cons)
 TEST_F(UTTEST_GENERAL_SOLVER_GEN_01, test_set_expr_relation)
 {
     GeneralSolverGen *solver;
-    Expr x0 = Var("x0", true, true);
-    Expr x1 = Var("x1", true, true);
-    Expr x2 = Var("x2", true, true);
+    Expr x0 = CreateExpr("x0");
+    Expr x1 = CreateExpr("x1");
+    Expr x2 = CreateExpr("x2");
     solver = new GeneralSolverGen("Case0", "TilingData");
     std::vector<Expr> search_args;
     std::vector<Expr> innest_dim;
@@ -239,7 +239,7 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_01, test_set_expr_relation)
 TEST_F(UTTEST_GENERAL_SOLVER_GEN_01, test_get_double_vars)
 {
     GeneralSolverGen *solver = new GeneralSolverGen("Case0", "TilingData");
-    Expr x0 = Var("x0", true, true);
+    Expr x0 = CreateExpr("x0");
     std::vector<Expr> search_args = {x0};
     solver -> SetSearchArgs(search_args);
     std::string codes;
@@ -254,8 +254,8 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_01, test_get_double_vars)
 TEST_F(UTTEST_GENERAL_SOLVER_GEN_01, test_gen_class_def)
 {
     GeneralSolverGen *solver = new GeneralSolverGen("Case0", "TilingData");
-    Expr a = Var("a", true, true);
-    Expr x0 = Var("x0", true, true);
+    Expr a = CreateExpr("a");
+    Expr x0 = CreateExpr("x0");
     solver -> search_args_ = {x0};
     std::vector<Expr> input_args = {a};
     solver -> SetInputArgs(input_args);

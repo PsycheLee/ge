@@ -19,6 +19,8 @@
 #include <limits>
 #include <cstdint>
 #include <string>
+#include "ascend_ir/expression.h"
+
 namespace att {
 enum SolverType : uint32_t { L0_TILE = 0, L2_TILE, SEARCH_TILE, ERROR };
 
@@ -84,6 +86,32 @@ struct AxisTilingData {
   std::string arg_name;
   std::string arg_expr;
 };
+
+using Expr = ge::expression::ExpressionPtr;
+
+struct ExprCmp {
+  bool operator()(const Expr &lhs, const Expr &rhs) const
+  {
+    if (lhs == nullptr) {
+      return true;
+    }
+    if (rhs == nullptr) {
+      return false;
+    }
+    std::string lhs_str = lhs->Str();
+    std::string rhs_str = rhs->Str();
+    auto cmp_res = lhs_str.compare(rhs_str);
+    if (cmp_res < 0) {
+      return true;
+    }
+    return false;
+  }
+};
+
+template<typename T>
+inline Expr CreateExpr(T value) {
+  return ge::expression::Expression::CreateExpression(value);
+}
 }  // namespace
 
 #endif  // ATT_BASIC_BASIC_TYPE_H_

@@ -181,15 +181,15 @@ TEST_F(TestGenModelInfo, input_check_01)
   std::string json_info;
   std::vector<att::ModelInfo> model_info_list;
   ge::AscGraph graph("graph");
-  auto ONE = ge::SizeExpr::One();
-  auto ZERO = ge::SizeExpr::Zero();
+  auto ONE = CreateExpr(1);
+  auto ZERO = CreateExpr(0);
 
-  auto B = graph.CreateSizeVar("B", 1, 100000);
-  auto N = graph.CreateSizeVar("N", 1, 100000);
-  auto G = graph.CreateSizeVar("G", 1, 100000);
-  auto b = graph.CreateAxis("b", B);
-  auto n = graph.CreateAxis("n", N);
-  auto g = graph.CreateAxis("g", G);
+  auto B = ge::expression::Expression::CreateExpression("B");
+  auto N = ge::expression::Expression::CreateExpression("N");
+  auto G = ge::expression::Expression::CreateExpression("G");
+  auto b = graph.CreateAxis("b", B, 1, 100000);
+  auto n = graph.CreateAxis("n", N, 1, 100000);
+  auto g = graph.CreateAxis("g", G, 1, 100000);
 
   Data query("query", graph);
   query.attr.sched.exec_order = 0;
@@ -224,15 +224,15 @@ TEST_F(TestGenModelInfo, input_check_02)
   std::string json_info;
   std::vector<att::ModelInfo> model_info_list;
   ge::AscGraph graph("graph");
-  auto ONE = ge::SizeExpr::One();
-  auto ZERO = ge::SizeExpr::Zero();
+  auto ONE = CreateExpr(1);
+  auto ZERO = CreateExpr(0);
 
-  auto B = graph.CreateSizeVar("B", 1, 100000);
-  auto N = graph.CreateSizeVar("N", 1, 100000);
-  auto G = graph.CreateSizeVar("G", 1, 100000);
-  auto b = graph.CreateAxis("b", B);
-  auto n = graph.CreateAxis("n", N);
-  auto g = graph.CreateAxis("g", G);
+  auto B = ge::expression::Expression::CreateExpression("B");
+  auto N = ge::expression::Expression::CreateExpression("N");
+  auto G = ge::expression::Expression::CreateExpression("G");
+  auto b = graph.CreateAxis("b", B, 1, 100000);
+  auto n = graph.CreateAxis("n", N, 1, 100000);
+  auto g = graph.CreateAxis("g", G, 1, 100000);
 
   Data query("query", graph);
   query.attr.sched.exec_order = 0;
@@ -268,15 +268,15 @@ TEST_F(TestGenModelInfo, input_check_03)
   std::string json_info;
   std::vector<att::ModelInfo> model_info_list;
   ge::AscGraph graph("graph");
-  auto ONE = ge::SizeExpr::One();
-  auto ZERO = ge::SizeExpr::Zero();
+  auto ONE = CreateExpr(1);
+  auto ZERO = CreateExpr(0);
 
-  auto B = graph.CreateSizeVar("B", 1, 100000);
-  auto N = graph.CreateSizeVar("N", 1, 100000);
-  auto G = graph.CreateSizeVar("G", 1, 100000);
-  auto b = graph.CreateAxis("b", B);
-  auto n = graph.CreateAxis("n", N);
-  auto g = graph.CreateAxis("g", G);
+  auto B = ge::expression::Expression::CreateExpression("B");
+  auto N = ge::expression::Expression::CreateExpression("N");
+  auto G = ge::expression::Expression::CreateExpression("G");
+  auto b = graph.CreateAxis("b", B, 1, 100000);
+  auto n = graph.CreateAxis("n", N, 1, 100000);
+  auto g = graph.CreateAxis("g", G, 1, 100000);
 
   Data query("query", graph);
   query.attr.sched.exec_order = 0;
@@ -312,15 +312,15 @@ TEST_F(TestGenModelInfo, input_check_04)
   std::string json_info;
   std::vector<att::ModelInfo> model_info_list;
   ge::AscGraph graph("graph");
-  auto ONE = ge::SizeExpr::One();
-  auto ZERO = ge::SizeExpr::Zero();
+  auto ONE = CreateExpr(1);
+  auto ZERO = CreateExpr(0);
 
-  auto B = graph.CreateSizeVar("B", 1, 100000);
-  auto N = graph.CreateSizeVar("N", 1, 100000);
-  auto G = graph.CreateSizeVar("G", 1, 100000);
-  auto b = graph.CreateAxis("b", B);
-  auto n = graph.CreateAxis("n", N);
-  auto g = graph.CreateAxis("g", G);
+  auto B = ge::expression::Expression::CreateExpression("B");
+  auto N = ge::expression::Expression::CreateExpression("N");
+  auto G = ge::expression::Expression::CreateExpression("G");
+  auto b = graph.CreateAxis("b", B, 1, 100000);
+  auto n = graph.CreateAxis("n", N, 1, 100000);
+  auto g = graph.CreateAxis("g", G, 1, 100000);
 
   Data query("query", graph);
   query.attr.sched.exec_order = 0;
@@ -356,15 +356,15 @@ TEST_F(TestGenModelInfo, input_check_05)
   std::string json_info;
   std::vector<att::ModelInfo> model_info_list;
   ge::AscGraph graph("graph");
-  auto ONE = ge::SizeExpr::One();
-  auto ZERO = ge::SizeExpr::Zero();
+  auto ONE = CreateExpr(1);
+  auto ZERO = CreateExpr(0);
 
-  auto B = graph.CreateSizeVar("B", 1, 100000);
-  auto N = graph.CreateSizeVar("N", 1, 100000);
-  auto G = graph.CreateSizeVar("G", 1, 100000);
-  auto b = graph.CreateAxis("b", B);
-  auto n = graph.CreateAxis("n", N);
-  auto g = graph.CreateAxis("g", G);
+  auto B = ge::expression::Expression::CreateExpression("B");
+  auto N = ge::expression::Expression::CreateExpression("N");
+  auto G = ge::expression::Expression::CreateExpression("G");
+  auto b = graph.CreateAxis("b", B, 1, 100000);
+  auto n = graph.CreateAxis("n", N, 1, 100000);
+  auto g = graph.CreateAxis("g", G, 1, 100000);
 
   Data query("query", graph);
   query.attr.sched.exec_order = 0;
@@ -404,17 +404,17 @@ TEST_F(TestGenModelInfo, input_check_06)
   std::string json_info;
   std::vector<att::ModelInfo> model_info_list;
   ge::AscGraph graph("graph");
-  auto ONE = ge::SizeExpr::One();
-  auto ZERO = ge::SizeExpr::Zero();
+  auto ONE = CreateExpr(1);
+  auto ZERO = CreateExpr(0);
 
-  auto B = graph.CreateSizeVar("B", 1, 100000);
-  auto N = graph.CreateSizeVar("N", 1, 100000);
-  auto G = graph.CreateSizeVar("G", 1, 100000);
-  auto M = graph.CreateSizeVar("G", 1, 100000);
-  auto b = graph.CreateAxis("b", B);
-  auto n = graph.CreateAxis("n", N);
-  auto g = graph.CreateAxis("g", G);
-  auto m = graph.CreateAxis("g", M);
+  auto B = ge::expression::Expression::CreateExpression("B");
+  auto N = ge::expression::Expression::CreateExpression("N");
+  auto G = ge::expression::Expression::CreateExpression("G");
+  auto M = ge::expression::Expression::CreateExpression("G");
+  auto b = graph.CreateAxis("b", B, 1, 100000);
+  auto n = graph.CreateAxis("n", N, 1, 100000);
+  auto g = graph.CreateAxis("g", G, 1, 100000);
+  auto m = graph.CreateAxis("g", M, 1, 100000);
 
   Data query("query", graph);
   query.attr.sched.exec_order = 0;

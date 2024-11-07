@@ -13,21 +13,22 @@
  * See the License for the specific language governing permissions and limitations under the License.
  */
 #include "test_fa_ascir_graph.h"
+#include "base_types.h"
 
 namespace att {
 using namespace att;
 using namespace ge::ascir_op;
 void FaBeforeAutoFuse(ge::AscGraph &graph) {
-  auto ONE = ge::SizeExpr::One();
-  auto ZERO = ge::SizeExpr::Zero();
+  auto ONE = CreateExpr(1);
+  auto ZERO = CreateExpr(0);
 
-  auto B = graph.CreateSizeVar("B");
-  auto N = graph.CreateSizeVar("N");
-  auto G = graph.CreateSizeVar("G");
-  auto S1 = graph.CreateSizeVar("S1");
-  auto S2 = graph.CreateSizeVar("S2");
-  auto D = graph.CreateSizeVar("D");
-  auto BL = graph.CreateSizeVar("BL", 8);
+  auto B = ge::expression::Expression::CreateExpression("B");
+  auto N = ge::expression::Expression::CreateExpression("N");
+  auto G = ge::expression::Expression::CreateExpression("G");
+  auto S1 = ge::expression::Expression::CreateExpression("S1");
+  auto S2 = ge::expression::Expression::CreateExpression("S2");
+  auto D = ge::expression::Expression::CreateExpression("D");
+  auto BL = ge::expression::Expression::CreateExpression(8, "BL");
 
   auto b = graph.CreateAxis("b", B);
   auto n = graph.CreateAxis("n", N);
@@ -39,21 +40,21 @@ void FaBeforeAutoFuse(ge::AscGraph &graph) {
   graph.CreateOptionalAtt("head_num", 1, 1, 10);
 
   auto bmm1ResAxis = {b.id, n.id, g.id, s1.id, s2.id, d.id, bl.id};
-  std::initializer_list<ge::SizeExpr> bmm1ResRepeat = {B, N, G, S1, S2, ONE, ONE};
-  std::initializer_list<ge::SizeExpr> bmm1ResStride = {N*G*S1*S2, G*S1*S2, S1*S2, S2, ONE, ZERO, ZERO};
+  std::initializer_list<Expr> bmm1ResRepeat = {B, N, G, S1, S2, ONE, ONE};
+  std::initializer_list<Expr> bmm1ResStride = {N*G*S1*S2, G*S1*S2, S1*S2, S2, ONE, ZERO, ZERO};
 
-  std::initializer_list<ge::SizeExpr> vec1ResRepeat = {B, N, G, S1, S2, ONE, ONE};
-  std::initializer_list<ge::SizeExpr> vec1ResStride = {N*G*S1*S2, G*S1*S2, S1*S2, S2, ONE, ZERO, ZERO};
+  std::initializer_list<Expr> vec1ResRepeat = {B, N, G, S1, S2, ONE, ONE};
+  std::initializer_list<Expr> vec1ResStride = {N*G*S1*S2, G*S1*S2, S1*S2, S2, ONE, ZERO, ZERO};
 
   auto bmm2ResAxis = {b.id, n.id, g.id, s1.id, s2.id, d.id, bl.id};
-  std::initializer_list<ge::SizeExpr> bmm2ResRepeat = {B, N, G, S1, ONE, D, ONE};
-  std::initializer_list<ge::SizeExpr> bmm2ResStride = {N*G*S1*D, G*S1*D, S1*D, D, ZERO, ONE, ZERO};
+  std::initializer_list<Expr> bmm2ResRepeat = {B, N, G, S1, ONE, D, ONE};
+  std::initializer_list<Expr> bmm2ResStride = {N*G*S1*D, G*S1*D, S1*D, D, ZERO, ONE, ZERO};
 
-  std::initializer_list<ge::SizeExpr> vec2ResRepeat = {B, N, G, S1, ONE, D, ONE};
-  std::initializer_list<ge::SizeExpr> vec2ResStride = {N*G*S1*D, G*S1*D, S1*D, D, ZERO, ONE, ZERO};
+  std::initializer_list<Expr> vec2ResRepeat = {B, N, G, S1, ONE, D, ONE};
+  std::initializer_list<Expr> vec2ResStride = {N*G*S1*D, G*S1*D, S1*D, D, ZERO, ONE, ZERO};
 
-  std::initializer_list<ge::SizeExpr> reduceResRepeat = {ONE, ONE, ONE, S1, ONE, ONE, BL};
-  std::initializer_list<ge::SizeExpr> reduceResStride = {ZERO, ZERO, ZERO, BL, ZERO, ZERO, ONE};
+  std::initializer_list<Expr> reduceResRepeat = {ONE, ONE, ONE, S1, ONE, ONE, BL};
+  std::initializer_list<Expr> reduceResStride = {ZERO, ZERO, ZERO, BL, ZERO, ZERO, ONE};
 
   int32_t exec_order = 0;
   Data query("query", graph);

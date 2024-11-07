@@ -21,7 +21,6 @@
 #include "ascend_ir.h"
 #include "graph/node.h"
 #include "base_types.h"
-#include "base_expr.h"
 #include "error_code.h"
 #include "log.h"
 #include "parser/tuning_space.h"

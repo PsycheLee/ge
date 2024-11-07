@@ -20,7 +20,7 @@
 #include <unordered_map>
 #include <vector>
 #include "parser/tuning_space.h"
-#include "base_expr.h"
+#include "base_types.h"
 #include "log.h"
 #include "error_code.h"
 
@@ -44,9 +44,9 @@ public:
   }
 
   // 添加表达式
-  Status AddArgExpr(const std::string &name, const SizeInfo &size_info)
+  Status AddArgExpr(const std::string &name, const Expr &size)
   {
-    return SetArgExpr(name, size_info.GetSize());
+    return SetArgExpr(name, size);
   }
 
   // 根据name查找表达式
@@ -60,7 +60,7 @@ public:
   
   Expr GetArgExpr(const std::vector<std::string> &names)
   {
-    Expr cur_var = IntImm(1U);
+    Expr cur_var = CreateExpr(1U);
     for (auto &name : names) {
       if (arg_list_map_.find(name) == arg_list_map_.end()) {
         return nullptr;
@@ -97,9 +97,6 @@ public:
   Status LoadArgList(const TuningSpacePtr &tuning_space);
 
 private:
-  // size转为表达式，后续expr直接替代
-  Status SizeInfoExpr(Expr &expr, const SizeInfo &size_info);
-
   // 设置tensor大小的表达式
   Status SetTensorSizeExpr(const std::vector<TensorPtr> &allocated_tensors);
 

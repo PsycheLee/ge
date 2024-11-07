@@ -14,12 +14,12 @@
  * limitations under the License.
  */
 #include "gen_exec_tiling_utils.h"
-#include "graph/ascend_ir.h"
 #include <map>
 #include "code_printer.h"
 #include "user_input_parser.h"
 #include "graph/graph.h"
 #include "graph/utils/type_utils.h"
+#include "graph/ascend_ir/ascend_ir.h"
 #include "checker.h"
 namespace att {
 namespace {
@@ -220,8 +220,10 @@ void GenSetTilingAxisFunc(const std::map<uint32_t, std::map<std::string, std::ve
 
 std::map<int64_t, std::string> GetIdsToVarNames(const ge::AscGraph &graph) {
   std::map<int64_t, std::string> id_to_var_name;
-  for (const auto &var : graph.GetAllSizeVar()) {
-    id_to_var_name[var->id] = var->name;
+  for (const auto &var : graph.GetAllAxis()) {
+    if ((var->type == ge::Axis::AXIS_TYPE_ORIGINAL)) {
+      id_to_var_name[var->id] = var->size->GetName();
+    }
   }
   return id_to_var_name;
 }

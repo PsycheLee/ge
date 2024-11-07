@@ -128,7 +128,11 @@ TEST_F(TestAttE2e, test_flash_attention_001) {
 }
 
 TEST_F(TestAttE2e, test_empty_project_002) {
-  auto ret = std::system("./test/sample/build.sh --build_type=gen --target=code");
+  std::string build_cmd("./test/sample/build.sh --build_type=gen --target=code");
+#ifdef ASCEND_INSTALL_PATH
+  build_cmd.append(" --ascend_install_path=").append(ASCEND_INSTALL_PATH);
+#endif
+  auto ret = std::system(build_cmd.c_str());
   EXPECT_NE(ret, 0);
   ASSERT_FALSE(FileExists("./test/sample/gen_data_st/tiling_data.h"));
   ASSERT_FALSE(FileExists("./test/sample/gen_data_st/tiling_func.cpp"));

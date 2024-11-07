@@ -20,6 +20,7 @@
 #include <queue>
 #include <array>
 #include <fstream>
+#include <iostream>
 
 #include "common_utils/error_code.h"
 #include "common_utils/log.h"
@@ -62,7 +63,8 @@ bool ArgsManager::ReplaceVars(ExprExprMap &replaced_vars, ExprExprMap &replaceme
     leq_expr = leq_expr->Replace(old_to_new_expr_replacement)->Simplify();
   }
   for (auto &eq_expr : cut_eq_cons_) {
-    eq_expr = eq_expr->Replace(old_to_new_expr_replacement)->Simplify();
+    eq_expr.first = eq_expr.first->Replace(old_to_new_expr_replacement)->Simplify();
+    eq_expr.second = eq_expr.second->Replace(old_to_new_expr_replacement)->Simplify();
   }
   return true;
 }
@@ -87,7 +89,7 @@ VarInfo &SetSizeInfo(VarInfo &info, const SymVarInfoPtr &var_info, const AttAxis
       max_value = arg_axis->orig_axis[i]->size->symbol_expr;
     }
     if (max_value == nullptr) {
-      max_value = IntImm(info.align);
+      max_value = CreateExpr(info.align);
     }
     info.max_value = max_value;
   }
@@ -97,16 +99,16 @@ VarInfo &SetSizeInfo(VarInfo &info, const SymVarInfoPtr &var_info, const AttAxis
 VarInfo &SetInitSize(VarInfo &info, const bool is_last) {
   // const 初始值就是变量的值本身
   if (info.is_const_var) {
-    info.init_value = IntImm(static_cast<int32_t>(info.const_value));
-    info.min_value = IntImm(static_cast<int32_t>(info.const_value));
+    info.init_value = CreateExpr(static_cast<int32_t>(info.const_value));
+    info.min_value = CreateExpr(static_cast<int32_t>(info.const_value));
     return info;
   }
   if (is_last) {
     info.init_value = info.max_value;
   } else {
-    info.init_value = IntImm(info.align);
+    info.init_value = CreateExpr(info.align);
   }
-  info.min_value = IntImm(info.align);
+  info.min_value = CreateExpr(info.align);
   if (info.init_value == nullptr) {
     ATTLOGW("null init value.");
   }
@@ -119,10 +121,10 @@ bool SplitVars(const AttAxisPtr &arg_axis, ExprInfoMap &var_infos) {
     return false;
   }
   if (arg_axis->axis_pos == AxisPosition::ORIGIN) {
-    if (arg_axis->size->symbol_expr->GetExprType() == ExprType::EXPR_OPERATION) {
+    if (arg_axis->size->symbol_expr->GetExprType() ==  ge::expression::EXPR_OPERATION) {
       auto args = arg_axis->size->symbol_expr->GetPrimaryArgs();
       for (auto &arg : args) {
-        if (arg->GetExprType() == ExprType::EXPR_VARIABLE) {
+        if (arg->GetExprType() == ge::expression::EXPR_VARIABLE) {
           VarInfo info;
           info.is_input_var = true;
           var_infos.emplace(arg, info);
@@ -198,7 +200,7 @@ ExprInfoMap GetOrigVarInfos(const ModelInfo &model_info) {
   for (auto &expr_info : expr_var_map) {
     for (const auto &eq_exprs : model_info.eq_exprs) {
       for (const auto &eq_expr : eq_exprs.second) {
-        if (eq_expr->ContainVar(expr_info.first)) {
+        if (eq_expr.first->ContainVar(expr_info.first) || eq_expr.second->ContainVar(expr_info.first)) {
           expr_info.second.cut_eq_cons.emplace_back(eq_expr);
         }
       }
@@ -258,21 +260,22 @@ Expr ArgsManager::GetNewExprMaxValueReplaced(const Expr &ori_expr, const Expr &m
     }
     replace_vars.insert(ori_var_align);
   }
-  return max_value->Replace(replace_vars);
+  auto output = max_value->Replace(replace_vars);
+  return output;
 }
 
 Expr ArgsManager::GetNewExprInitValueReplaced(const Expr &new_var) {
   if (replaced_var_init_values_.find(new_var) != replaced_var_init_values_.end()) {
     return replaced_var_init_values_[new_var];
   }
-  return IntImm(1);
+  return CreateExpr(1);
 }
 
 bool ArgsManager::SetNewVarInfoAttrs(const Expr &old_var, const ExprExprMap &replacement,
                                      const ExprExprMap ori_to_new_vars_map,
                                      const ExprExprMap local_new_expr_replacements, VarInfo &new_var_info) {
   if (ori_to_new_vars_map.find(old_var) == ori_to_new_vars_map.end()) {
-    ATTLOGE(FAILED, "Var replacement loss");
+    ATTLOGE(FAILED, "CreateExpr replacement loss");
     return false;
   }
   new_var_info.align = g_defualt_align;
@@ -286,7 +289,7 @@ bool ArgsManager::SetNewVarInfoAttrs(const Expr &old_var, const ExprExprMap &rep
     }
   }
   for (const auto &eq_expr : cut_eq_cons_) {
-    if (eq_expr->ContainVar(new_var)) {
+    if (eq_expr.first->ContainVar(new_var) || eq_expr.second->ContainVar(new_var)) {
       new_var_info.cut_eq_cons.emplace_back(eq_expr);
     }
   }
@@ -320,6 +323,7 @@ bool ArgsManager::UpdateVarInfos(const ExprExprMap &replaced_vars, const ExprExp
   for (auto &ori_var_info : vars_infos_) {
     auto ori_var = ori_var_info.first;
     if (replacement.find(ori_var) != replacement.end()) {
+      std::cout << "jiangrun1 start" << std::endl;
       VarInfo new_var_info(ori_var_info.second);
       ori_var_info.second.replacement.new_replaced_expr = replacement.at(ori_var);
 
@@ -365,7 +369,7 @@ void ArgsManager::SetOrigExprs() {
     if (var_info.second.is_input_var == false) {
       ori_var_init_values_[var_info.first] = GetDefaultInitValue(var_info.first);
       ori_var_max_values_[var_info.first] = GetMaxValue(var_info.first);
-      ori_var_align_values_[var_info.first] = IntImm(var_info.second.align);
+      ori_var_align_values_[var_info.first] = CreateExpr(var_info.second.align);
     }
   }
   for (const auto &leq_exprs : model_info_.leq_exprs) {
@@ -502,7 +506,7 @@ std::vector<Expr> ArgsManager::GetAncestor(const Expr &var) const {
   if (vars_infos_.find(var) != vars_infos_.end()) {
     return vars_infos_.at(var).orig_axis_size;
   }
-  ATTLOGW("Var : [%s] has no ancestor", var->Str().c_str());
+  ATTLOGW("CreateExpr : [%s] has no ancestor", var->Str().c_str());
   std::vector<Expr> res;
   return res;
 }
@@ -511,29 +515,29 @@ Expr ArgsManager::GetMaxValue(const Expr &var) const {
   if (vars_infos_.find(var) != vars_infos_.end()) {
     return vars_infos_.at(var).max_value;
   }
-  ATTLOGW("Var : [%s] has no max value, set default value 1.", var->Str().c_str());
-  return IntImm(1);
+  ATTLOGW("CreateExpr : [%s] has no max value, set default value 1.", var->Str().c_str());
+  return CreateExpr(1);
 }
 
 Expr ArgsManager::GetMinValue(const Expr &var) const {
   if (vars_infos_.find(var) != vars_infos_.end()) {
     return vars_infos_.at(var).min_value;
   }
-  ATTLOGW("Var : [%s] has no min value, set default value 1.", var->Str().c_str());
-  return IntImm(1);
+  ATTLOGW("CreateExpr : [%s] has no min value, set default value 1.", var->Str().c_str());
+  return CreateExpr(1);
 }
 
 Expr ArgsManager::GetDefaultInitValue(const Expr &var) const {
   if (vars_infos_.find(var) != vars_infos_.end()) {
     return vars_infos_.at(var).init_value;
   }
-  ATTLOGW("Var : [%s] has no init value, set default value 1.", var->Str().c_str());
-  return IntImm(1);
+  ATTLOGW("CreateExpr : [%s] has no init value, set default value 1.", var->Str().c_str());
+  return CreateExpr(1);
 }
 
 uint32_t ArgsManager::GetVarAlignValue(const Expr &var) const {
   if (vars_infos_.find(var) == vars_infos_.end()) {
-    ATTLOGE(FAILED, "Var : [%s] is not defined", var->Str().c_str());
+    ATTLOGE(FAILED, "CreateExpr : [%s] is not defined", var->Str().c_str());
     return 0u;
   }
   return vars_infos_.at(var).align;

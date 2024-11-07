@@ -25,12 +25,9 @@
 #include "ascend_ir.h"
 #include "graph/node.h"
 #include "base_types.h"
-#include "base_expr.h"
 #include "model_info.h"
 
 namespace att {
-constexpr int32_t kVarValue = -1;
-constexpr int64_t kDefaultSizeValue = -1;
 constexpr int32_t kInvalidIndex = -1;
 const std::string kNodeData = "Data";
 const std::string kNodeWorkspace = "Workspace";
@@ -75,78 +72,6 @@ const std::unordered_map<PipeType, std::string> PipeType2Str = {
   {PipeType::PIPE_NONE, "INVALID"},
 };
 
-struct SizeInfo {
-  Expr GetSize() const
-  {
-    if (size_expr_ != nullptr) {
-      return size_expr_;
-    }
-    if (value > kDefaultSizeValue) {
-      return IntImm(value);
-    }
-    if (is_zero) {
-      Expr size = IntImm(0);
-      return size;
-    }
-    Expr size = IntImm(1U);
-    Expr cur_size;
-    if (nums.size() == 0U) {
-      size = IntImm(1U);
-    } else {
-      for (auto &num : nums) {
-        cur_size = Var(num);
-        size = Mul(size, cur_size);
-      }
-    }
-    for (auto &den : dens) {
-      cur_size = Var(den);
-      size = Div(size, cur_size);
-    }
-    return size;
-  }
-  Expr size_expr_{nullptr};
-
-  int64_t value = kDefaultSizeValue;
-  bool is_zero = false;
-  std::vector<std::string> nums;
-  std::vector<std::string> dens;
-  bool IsContain(const SizeInfo &size) {
-    std::set<std::string> nums_set(nums.begin(), nums.end());
-    std::set<std::string> dens_set(dens.begin(), dens.end());
-    for (auto &num : size.nums) {
-      if (nums_set.find(num) == nums_set.end()) {
-        return false;
-      }
-    }
-    for (auto &den : size.dens) {
-      if (dens_set.find(den) == dens_set.end()) {
-        return false;
-      }
-    }
-    return true;
-  }
-  SizeInfo Subs(const SizeInfo &size) {
-    if (!IsContain(size)) {
-      return *this;
-    }
-    std::set<std::string> input_nums_set(size.nums.begin(), size.nums.end());
-    std::set<std::string> input_dens_set(size.dens.begin(), size.dens.end());
-    SizeInfo subs_info;
-    for (auto &num : this->nums) {
-      if (input_nums_set.find(num) == input_nums_set.end()) {
-        subs_info.nums.push_back(num);
-      }
-    }
-    for (auto &den : this->dens) {
-      if (input_dens_set.find(den) == input_dens_set.end()) {
-        subs_info.dens.push_back(den);
-      }
-    }
-    return subs_info;
-  }
-  std::pair<int64_t, int64_t> value_range = {-1, -1};
-};
-
 struct SparseInfo {
   int64_t sparse_type = -1;
   int64_t group_id = -1;
@@ -175,7 +100,7 @@ struct SubAxis {
        << ", is_node_innerest_dim: " << is_node_innerest_dim
        << ", align: " << align
        << ", axis_type: " << AxisType2Str.at(axis_type);
-    ss << ", repeat: " << ((GetRepeat() != nullptr) ? GetRepeat()->Str() : "");
+    ss << ", repeat: " << ((repeat != nullptr) ? repeat->Str() : "");
     ss << ", orig_axis_name: ";
     for (auto &name : orig_axis_name) {
       ss << name << ",";
@@ -185,11 +110,6 @@ struct SubAxis {
       ss << axis->name << ",";
     }
     return ss.str();
-  }
-
-  Expr GetRepeat() const
-  {
-    return repeat.GetSize();
   }
 
   // 轴基本信息
@@ -202,8 +122,8 @@ struct SubAxis {
   bool is_last = false; // 原始轴的最内切分轴，用于设定轴的默认初始值
   bool is_node_innerest_dim = false; // 是否是某个node的最内轴，用于决定轴的搜索优先级
   uint32_t align = 1U; // 轴对齐要求
-  SizeInfo repeat; // 轴大小
-  int32_t value = kVarValue; // 添加一个value字段，如果该轴shape是常量，设置该值，-1表示变量
+  Expr repeat; // 轴大小
+  std::pair<int64_t, int64_t> value_range = {-1, -1};
 
   //轴关联信息
   std::vector<std::string> orig_axis_name; // 原始轴信息
@@ -237,13 +157,13 @@ struct Tensor {
     std::stringstream ss;
     ss << ", stride: {";
     for (auto &tensor_size : stride) {
-      std::string size = (tensor_size.GetSize() != nullptr) ? tensor_size.GetSize()->Str() : "";
+      std::string size = (tensor_size != nullptr) ? tensor_size->Str() : "";
       ss << size << ", ";
     }
     ss << "}";
     ss << ", ori_stride: {";
     for (auto &tensor_size : ori_stride) {
-      std::string size = (tensor_size.GetSize() != nullptr) ? tensor_size.GetSize()->Str() : "";
+      std::string size = (tensor_size != nullptr) ? tensor_size->Str() : "";
       ss << size << ", ";
     }
     ss << "}";
@@ -255,13 +175,13 @@ struct Tensor {
     std::stringstream ss;
     ss << ", repeat: {";
     for (auto &tensor_size : repeat) {
-      std::string size = (tensor_size.GetSize() != nullptr) ? tensor_size.GetSize()->Str() : "";
+      std::string size = (tensor_size != nullptr) ? tensor_size->Str() : "";
       ss << size << ", ";
     }
     ss << "}";
     ss << ", ori_repeat: {";
     for (auto &tensor_size : ori_repeat) {
-      std::string size = (tensor_size.GetSize() != nullptr) ? tensor_size.GetSize()->Str() : "";
+      std::string size = (tensor_size != nullptr) ? tensor_size->Str() : "";
       ss << size << ", ";
     }
     ss << "}";
@@ -275,11 +195,11 @@ struct Tensor {
   std::string node_type; // 就是对应node的type
   std::string data_type; // 数据类型
   std::vector<SubAxisPtr> dim_info; // 向量轴信息
-  std::vector<SizeInfo> repeat; // tensor向量轴的repeat
-  std::vector<SizeInfo> stride; // tensor向量轴的stride
+  std::vector<Expr> repeat; // tensor向量轴的repeat
+  std::vector<Expr> stride; // tensor向量轴的stride
   std::vector<SubAxisPtr> ori_dim_info; // tensor 非向量轴且是block inner的轴
-  std::vector<SizeInfo> ori_repeat; // ori_dim_info repeat
-  std::vector<SizeInfo> ori_stride; // ori_dim_info stride, stride可能是0
+  std::vector<Expr> ori_repeat; // ori_dim_info repeat
+  std::vector<Expr> ori_stride; // ori_dim_info stride, stride可能是0
   std::vector<int32_t> orig_idx; // 向量轴对应原始轴index（位置信息）
   std::vector<bool> loop_info; // 记录向量轴哪些在loop里面
   HardwareDef loc = HardwareDef::GM; // tensor 物理位置
