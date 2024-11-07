@@ -439,17 +439,18 @@ class LLMDataDist(object):
         ret, rets = self._llm_datadist.link_clusters(cluster_list, timeout)
         return code_2_status(ret), [code_2_status(cluster_ret) for cluster_ret in rets]
 
-    def unlink_clusters(self, clusters: Union[List[LLMClusterInfo], Tuple[LLMClusterInfo]], timeout=3000):
+    def unlink_clusters(self, clusters: Union[List[LLMClusterInfo], Tuple[LLMClusterInfo]], timeout=3000, force=False):
         self._check_is_inited()
         self._check_is_not_cache_mgr_mode('unlink_clusters')
         check_isinstance("timeout", timeout, int)
         raise_if_false(timeout > 0, "Param timeout should be greater than 0.")
         check_isinstance("clusters", clusters, [list, tuple], LLMClusterInfo)
+        check_isinstance("force", force, bool)
         cluster_list = [(cluster.remote_cluster_id,
                          0,
                          cluster.local_ip_info_list,
                          cluster.remote_ip_info_list) for cluster in clusters]
-        ret, rets = self._llm_datadist.unlink_clusters(cluster_list, timeout)
+        ret, rets = self._llm_datadist.unlink_clusters(cluster_list, timeout, force)
         return code_2_status(ret), [code_2_status(cluster_ret) for cluster_ret in rets]
 
     def complete_request(self, llm_req: LLMReq):

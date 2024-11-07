@@ -63,6 +63,7 @@ struct LinkInfo {
   uint32_t operate_type = 0U;
   uint32_t cluster_info_num = 0U;
   uint64_t timeout = 0UL;
+  uint32_t force_flag = 0U;
   InnerClusterInfo cluster_infos[0];
 };
 

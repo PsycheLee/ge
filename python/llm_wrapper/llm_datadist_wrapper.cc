@@ -149,12 +149,12 @@ std::pair<ge::Status, std::vector<ge::Status>> LLMDataDistWrapper::LinkClusters(
 }
 
 std::pair<ge::Status, std::vector<ge::Status>> LLMDataDistWrapper::UnlinkClusters(
-    const vector<ClusterInfoTuple> &clusters, int32_t timeout) {
+    const vector<ClusterInfoTuple> &clusters, int32_t timeout, bool force_flag) {
   ge::Status ret = ge::FAILED;
   std::vector<ge::Status> rets;
   if (llm_data_dist != nullptr) {
     auto cluster_infos = UnpackClusterInfos(clusters);
-    ret = llm_data_dist->UnlinkClusters(cluster_infos, rets, timeout);
+    ret = llm_data_dist->UnlinkClusters(cluster_infos, rets, timeout, force_flag);
   }
   return {ret, rets};
 }
