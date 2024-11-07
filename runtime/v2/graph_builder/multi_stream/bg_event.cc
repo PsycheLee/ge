@@ -272,9 +272,9 @@ void LoweringLastResourceCleanEvents(const std::vector<EventInfo> &last_sync_eve
     std::vector<bg::ValueHolderPtr> send_holders;
     for (size_t i = 0U; i < last_sync_events.size(); ++i) {
       auto event_info = last_sync_events[i];
-      std::vector<int64_t> logic_event_ids = {current_logic_event_num + static_cast<int64_t>(i)};
+      std::vector<int64_t> logical_event_ids = {current_logic_event_num + static_cast<int64_t>(i)};
       auto send_holder = ValueHolder::CreateVoid<bg::ValueHolder>(
-          "LastSendEvents", PrepareEventInputs(event_info.src_logic_stream_id, logic_event_ids, global_data));
+          "LastSendEvents", PrepareEventInputs(event_info.src_logic_stream_id, logical_event_ids, global_data));
       bg::ValueHolder::AddDependency(send_holder, wait_holder);
       send_holders.emplace_back(send_holder);
     }
