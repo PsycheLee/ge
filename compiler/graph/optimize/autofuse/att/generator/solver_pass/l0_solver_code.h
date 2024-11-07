@@ -483,7 +483,7 @@ static std::string GetL0Solver() {
   ss << " *   - max_value、align 和 prompt_align 是否都不等于0。\n";
   ss << " *   - align 是否不大于 prompt_align。\n";
   ss << " *\n";
-  ss << " * 如果以上任何一个条件不满足，函数将通过 ATT_LOG "
+  ss << " * 如果以上任何一个条件不满足，函数将通过 OP_LOG "
         "宏记录一条错误消息，并返回\n";
   ss << " * false，表示输入无效。如果所有条件都满足，函数返回 "
         "true，表示输入有效。\n";
@@ -492,30 +492,30 @@ static std::string GetL0Solver() {
   ss << " */\n";
   ss << "bool L0TileSolver::CheckInput() {\n";
   ss << "  if (input_.l0_vars == nullptr) {\n";
-  ss << "    ATT_LOGW(\"Input basevar is null\");\n";
+  ss << "    OP_LOGW(OP_NAME, \"Input basevar is null\");\n";
   ss << "    return false;\n";
   ss << "  }\n";
   ss << "  if (input_.size == 0u) {\n";
-  ss << "    ATT_LOGW(\"Size is 0, no l0 arg to be solved\");\n";
+  ss << "    OP_LOGW(OP_NAME, \"Size is 0, no l0 arg to be solved\");\n";
   ss << "    return false;\n";
   ss << "  }\n";
   ss << "  if (input_.size > MAX_L0_VAR_NUM) {\n";
-  ss << "    ATT_LOGW(\"L0 solver does not support more than 3 input args\");\n";
+  ss << "    OP_LOGW(OP_NAME, \"L0 solver does not support more than 3 input args\");\n";
   ss << "    return false;\n";
   ss << "  }\n";
   ss << "  if (input_.core_num == 0) {\n";
-  ss << "    ATT_LOGW(\"Corenum is 0\");\n";
+  ss << "    OP_LOGW(OP_NAME, \"Corenum is 0\");\n";
   ss << "    return false;\n";
   ss << "  }\n";
   ss << "  for (uint32_t i = 0u; i < input_.size; i++) {\n";
   ss << "    auto var = input_.l0_vars[i];\n";
   ss << "    if ((var.max_value == 0) || (var.align == 0) || (var.prompt_align "
         "== 0)) {\n";
-  ss << "      ATT_LOGW(\"Input [%u] exists 0\", i);\n";
+  ss << "      OP_LOGW(OP_NAME, \"Input [%u] exists 0\", i);\n";
   ss << "      return false;\n";
   ss << "    }\n";
   ss << "    if (var.align > var.prompt_align) {\n";
-  ss << "      ATT_LOGW(\"Input [%u] align is larger than prompt align\", i);\n";
+  ss << "      OP_LOGW(OP_NAME, \"Input [%u] align is larger than prompt align\", i);\n";
   ss << "      return false;\n";
   ss << "    }\n";
   ss << "  }\n";
@@ -555,13 +555,13 @@ static std::string GetL0Solver() {
   ss << " *\n";
   ss << " * 这个函数用于检查 L0TileSolver 类的输出数据是否有效。它首先检查 "
         "output_\n";
-  ss << " * 指针是否为空。如果 output_ 指针为空，通过 ATT_LOG "
+  ss << " * 指针是否为空。如果 output_ 指针为空，通过 OP_LOG "
         "宏记录一条错误消息，并返回\n";
   ss << " * false，表示输出无效。\n";
   ss << " *\n";
   ss << " * 接着，函数遍历 output_ "
         "数组中的每个元素。对于每个元素，它检查其值是否为\n";
-  ss << " * 0。如果发现任何一个元素的值为 0，函数会通过 ATT_LOG\n";
+  ss << " * 0。如果发现任何一个元素的值为 0，函数会通过 OP_LOG\n";
   ss << " * 宏记录相应的错误消息，并返回 "
         "false，表示输出数据中存在无效的元素。\n";
   ss << " *\n";
@@ -572,12 +572,12 @@ static std::string GetL0Solver() {
   ss << " */\n";
   ss << "bool L0TileSolver::CheckOutput() {\n";
   ss << "  if (output_ == nullptr) {\n";
-  ss << "    ATT_LOGW(\"Output is null\");\n";
+  ss << "    OP_LOGW(OP_NAME, \"Output is null\");\n";
   ss << "    return false;\n";
   ss << "  }\n";
   ss << "  for (uint32_t i = 0u; i < input_.size; i++) {\n";
   ss << "    if (output_[i] == 0u) {\n";
-  ss << "      ATT_LOGW(\"Output [%u] is 0\", i);\n";
+  ss << "      OP_LOGW(OP_NAME, \"Output [%u] is 0\", i);\n";
   ss << "      return false;\n";
   ss << "    }\n";
   ss << "  }\n";
@@ -593,7 +593,7 @@ static std::string GetL0Solver() {
   ss << "  // 检查输入数据的有效性\n";
   ss << "  if (!CheckInput()) {\n";
   ss << "    // 如果输入检查失败，则记录一条错误日志，并返回 false\n";
-  ss << "    ATT_LOGW(\"Check input failed\");\n";
+  ss << "    OP_LOGW(OP_NAME, \"Check input failed\");\n";
   ss << "    return false;\n";
   ss << "  }\n";
   ss << "\n";
@@ -620,7 +620,7 @@ static std::string GetL0Solver() {
   ss << "  // 检查输出数据的有效性\n";
   ss << "  if (!CheckOutput()) {\n";
   ss << "    // 如果输出检查失败，则记录一条错误日志，并返回 false\n";
-  ss << "    ATT_LOGW(\"Check output failed\");\n";
+  ss << "    OP_LOGW(OP_NAME, \"Check output failed\");\n";
   ss << "    return false;\n";
   ss << "  }\n";
   ss << "\n";

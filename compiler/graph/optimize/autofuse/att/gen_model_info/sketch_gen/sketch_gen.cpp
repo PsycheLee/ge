@@ -55,6 +55,10 @@ void SketchGenerator::PreProcess() {
     auto &container_id = container->container_id;
     container_id_map_[container_id] = container;
   }
+  for (auto &container : tuning_space_->global_containers) {
+    auto &container_id = container->container_id;
+    container_id_map_[container_id] = container;
+  }
 }
 void SketchGenerator::GenBufAllocInfo(std::string &buf_alloc) {
   std::stringstream ss;

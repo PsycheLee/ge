@@ -1,11 +1,11 @@
 #include <iostream>
 #ifdef DEBUG
-#define ATT_LOG(log)
+#define OP_LOG(log)
 do {
   std::cout << "[ERROR]" << log << std::endl;
 } while (0)
 #else
-#define ATT_LOG(log)
+#define OP_LOG(log)
 #endif
 
 namespace att {
@@ -123,17 +123,17 @@ private:
  */
 bool L2TileSolver::CheckInput() {
   if (input_.l2_vars == nullptr) {
-    ATT_LOG("Input l2var is null");
+    OP_LOG("Input l2var is null");
     return false;
   }
   if (input_.size == 0 || input_.core_num == 0 || input_.l2_size == 0) {
-    ATT_LOG("Exist input 0, please check size, core_num and l2_size");
+    OP_LOG("Exist input 0, please check size, core_num and l2_size");
     return false;
   }
   for (uint32_t i = 0; i < input_.size; i++) {
     auto var = input_.l2_vars[i];
     if (var.align == 0 || var.base_val == 0 || var.max_value == 0) {
-      ATT_LOG("Input [" + std::to_string(i) + "] exists 0");
+      OP_LOG("Input [" + std::to_string(i) + "] exists 0");
       return false;
     }
   }
@@ -157,7 +157,7 @@ bool L2TileSolver::CheckSolvable() {
     var.value = var.align;
   }
   if (GetL2Use() > input_.l2_size) {
-    ATT_LOG("No solution, l2 size is too small");
+    OP_LOG("No solution, l2 size is too small");
     return false;
   }
   return true;
@@ -243,11 +243,11 @@ void L2TileSolver::HandleClash(uint32_t loop_id, uint32_t *ori_val, uint32_t *be
  */
 bool L2TileSolver::Run() {
   if (!CheckInput()) {
-    ATT_LOG("Check input failed");
+    OP_LOG("Check input failed");
     return false;
   }
   if (!CheckSolvable()) {
-    ATT_LOG("Check Solvable failed");
+    OP_LOG("Check Solvable failed");
     return false;
   }
   InitInput();

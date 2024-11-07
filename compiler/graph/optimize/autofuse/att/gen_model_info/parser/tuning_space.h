@@ -34,6 +34,7 @@ const std::string kNodeWorkspace = "Workspace";
 const std::string kNodeOutput = "Output";
 const std::string kNodeTbufData = "TbufData";
 const std::string kNodeLoad = "Load";
+const std::string kNodeWorkspaceWithInput = "WorkspaceWithInput";
 
 const std::unordered_map<AxisPosition, std::string> AxisType2Str = {
   {AxisPosition::OUTER, "OUTER"},
@@ -251,8 +252,18 @@ struct Buf : public Container {
   int32_t buffer_num = 1;
 };
 
+struct GlobalCache : public Container {
+  explicit GlobalCache(const std::string &name) : Container(name) {}
+  int32_t GetBufferNum() const
+  {
+    return buffer_num;
+  }
+  int32_t buffer_num = 1;
+};
+
 struct TuningSpace {
   std::vector<ContainerPtr> containers; // queue和buf所有信息
+  std::vector<ContainerPtr> global_containers; // 所有gm上的信息
   std::vector<SubAxisPtr> sub_axes; // 所有轴信息
   std::vector<NodeInfo> node_infos; // 所有ascir api信息
   std::vector<std::vector<SubAxisPtr>> block_dims; // block outer轴大小

@@ -16,6 +16,7 @@
 #ifndef ATT_GENERAL_SOLVER_GEN_H_
 #define ATT_GENERAL_SOLVER_GEN_H_
 #include <map>
+#include <set>
 #include <vector>
 #include "base/base_types.h"
 #include "util/code_printer.h"
@@ -64,7 +65,7 @@ namespace att
     bool CheckUseful(Expr arg);
     bool GetLeqInfo(int i, std::string &local_valid_func, std::string &update_func);
     
-    std::string GetDoubleVars(const std::string &indent);
+    std::string GetDoubleVars(const std::string &indent, const std::vector<Expr> &related_expr);
     std::string GetUIntVars(const std::string &indent);
     std::string GenAnnotation(FuncType func_type);
     std::string GenDiffAnnotation(FuncType func_type);

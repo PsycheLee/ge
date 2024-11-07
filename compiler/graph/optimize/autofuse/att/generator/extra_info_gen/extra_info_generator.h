@@ -55,10 +55,9 @@ class ExtraInfoGenerator {
   Status GetExtraTilingFuncDef(const uint32_t tiling_key, const ArgsManager &args_manager,
                                std::map<std::string, std::string> &tiling_name_to_impl);
   Status GetAttrCheck(const ArgsManager &args_manager, std::vector<std::string> &impl_code);
-  Status GetExtraCheckFuncDef(const ModelInfo &model_info, const ArgsManager &args_manager,
-                              std::vector<std::string> &impl_code);
-  Status TilingBackAxisFuncDef(const ModelInfo &model_info, const ArgsManager &args_manager, std::string &impl_code);
-
+  Status GetExtraCheckFuncDef(const ArgsManager &args_manager, std::vector<std::string> &impl_code);
+  Status TilingBackAxisFuncDef(const ArgsManager &args_manager, std::string &impl_code);
+  Status GenWorkSpacePass(std::string &impl_code);
  private:
   void WriteCheckNumFunc(const ArgsManager &args_manager, std::vector<std::string> &def_func,
                          std::vector<std::string> &call_func);

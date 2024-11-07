@@ -69,39 +69,37 @@ Status TilingCodeGenImpl::GenExtraInfoImpl() {
     if (config_.gen_extra_infos) {
       impl_codes.clear();
       std::map<std::string, std::string> tiling_name_to_impl;
-      if (extra_info_generator_.GetExtraTilingFuncDef(model_info.tiling_case_id, args_manager, tiling_name_to_impl) !=
-          SUCCESS) {
-        ATTLOGE(FAILED, "Generate extra tiling func failed.");
-        return FAILED;
-      }
+      ATT_CHK_STATUS_RET(
+          extra_info_generator_.GetExtraTilingFuncDef(model_info.tiling_case_id, args_manager, tiling_name_to_impl),
+          "Generate extra tiling func failed.");
+
       for (const auto &tiling_name : tiling_name_to_impl) {
         tiling_func_.AddLine(tiling_name.second);
       }
 
-      if (extra_info_generator_.GetAttrCheck(args_manager, impl_codes) != SUCCESS) {
-        ATTLOGE(FAILED, "Generate attr check failed.");
-        return FAILED;
-      }
-      if (extra_info_generator_.GetExtraCheckFuncDef(model_info, args_manager, impl_codes) != SUCCESS) {
-        ATTLOGE(FAILED, "Generate extra check failed.");
-        return FAILED;
-      }
+      ATT_CHK_STATUS_RET(extra_info_generator_.GetAttrCheck(args_manager, impl_codes), "Generate attr check failed.");
+      ATT_CHK_STATUS_RET(extra_info_generator_.GetExtraCheckFuncDef(args_manager, impl_codes),
+                         "Generate extra check failed.");
       for (auto code : impl_codes) {
         tiling_func_.AddLine(code);
       }
 
       std::string impl_code;
-      if (extra_info_generator_.TilingBackAxisFuncDef(model_info, args_manager, impl_code) != SUCCESS) {
-        ATTLOGE(FAILED, "Generate tiling back failed.");
-        return FAILED;
-      }
+      ATT_CHK_STATUS_RET(extra_info_generator_.TilingBackAxisFuncDef(args_manager, impl_code),
+                         "Generate tiling back failed.");
       tiling_func_.AddLine(impl_code);
     }
   }
+
+  std::string workspace_code;
+  ATT_CHK_STATUS_RET(extra_info_generator_.GenWorkSpacePass(workspace_code), "Generate workspacepass failed.");
+  tiling_func_.AddLine(workspace_code);
+
   return SUCCESS;
 }
 
 void TilingCodeGenImpl::GenIncludeMacro() {
+  tiling_func_.AddLine("#include \"op_log.h\"");
   tiling_func_.AddLine("#include <memory>");
   tiling_func_.AddLine("#include <cmath>");
   tiling_func_.AddLine("#include <cstdlib>");
@@ -111,17 +109,6 @@ void TilingCodeGenImpl::GenIncludeMacro() {
   if (config_.with_tiling_ctx) {
     tiling_func_.AddLine("#include \"runtime2_util.h\"");
   }
-  tiling_func_.AddLine("#ifdef SLOG");
-  tiling_func_.AddLine("#define ATT_LOGD(info, ...)  OP_LOGD(\"" + op_name_ + "\", info, ##__VA_ARGS__);");
-  tiling_func_.AddLine("#define ATT_LOGI(info, ...)  OP_LOGI(\"" + op_name_ + "\", info, ##__VA_ARGS__);");
-  tiling_func_.AddLine("#define ATT_LOGW(info, ...)  OP_LOGW(\"" + op_name_ + "\", info, ##__VA_ARGS__);");
-  tiling_func_.AddLine("#define ATT_LOGE(info, ...)  OP_LOGE(\"" + op_name_ + "\", info, ##__VA_ARGS__);");
-  tiling_func_.AddLine("#else");
-  tiling_func_.AddLine("#define ATT_LOGD(info, ...)  printf(\"[DEBUG]\" info \"\\n\", ##__VA_ARGS__)");
-  tiling_func_.AddLine("#define ATT_LOGI(info, ...)  printf(\"[INFO]\" info \"\\n\", ##__VA_ARGS__)");
-  tiling_func_.AddLine("#define ATT_LOGW(info, ...)  printf(\"[WARNING]\" info \"\\n\", ##__VA_ARGS__)");
-  tiling_func_.AddLine("#define ATT_LOGE(info, ...)  printf(\"[ERROR]\" info \"\\n\", ##__VA_ARGS__)");
-  tiling_func_.AddLine("#endif");
 }
 
 Status TilingCodeGenImpl::GenSummary() {
@@ -136,9 +123,12 @@ Status TilingCodeGenImpl::GenSummary() {
       return FAILED;
     }
     codes += "    case " + std::to_string(args_manager.GetTilingCaseId()) + "u:\n";
-    codes += "      ATT_LOGI(\"Set the tiling key to %u.\", tiling_data.get_tiling_key());\n";
+    codes += "      OP_LOGI(OP_NAME, \"Set the tiling key to %u.\", tiling_data.get_tiling_key());\n";
     for (const auto &arg : args_manager.GetSearchableVars()) {
-      codes += "      ATT_LOGI(\"Set " + arg->Str() + " to %u.\", tiling_data.get_" + arg->Str() + "());\n";
+      codes += "      OP_LOGI(OP_NAME, \"Set " + arg->Str() + " to %u.\", tiling_data.get_" + arg->Str() + "());\n";
+    }
+    if (config_.gen_extra_infos) {
+      codes += "      GetWorkSpaceSize" + std::to_string(args_manager.GetTilingCaseId()) + "(tiling_data);\n";
     }
     codes += "      break;\n";
   }
@@ -181,6 +171,7 @@ Status TilingCodeGenImpl::GenTiling(std::map<std::string, std::string> &tiling_r
     tiling_func_.AddLine("#include \"tiling_data.h\"");
   }
   GenIncludeMacro();
+  tiling_func_.AddLine("#define OP_NAME \"" + op_name_ + "\"");
   GenConfig();
   GenCommonSolver();
   tiling_func_.AddLine("namespace optiling {");
@@ -290,6 +281,10 @@ Status TilingCodeGenImpl::GenBaseTilingData(const std::vector<ModelInfo> &model_
     std::string corenum_str = "corenum";
     hardware_vars_set.insert(corenum_str);
 
+    // 预留一个变量接口workspacesize，用于记录workspace信息
+    std::string workspace_str = "workspaceSize";
+    hardware_vars_set.insert(workspace_str);
+
     // const vars 如果没有出现在searchable vars中，那么归为InputParams。否则归为baseParams
     auto const_vars = GetConstVarNames(args_manager.GetConstVars());
     const_vars_set.insert(const_vars.begin(), const_vars.end());
@@ -361,6 +356,7 @@ Status TilingCodeGenImpl::GenTilingData(const TilingModelInfo &tiling_model_info
 void TilingCodeGenImpl::GenCommonCode() {
   tiling_func_.AddLine("class TilingCaseImpl {");
   tiling_func_.AddLine(" public:");
+  tiling_func_.AddLine("  virtual ~TilingCaseImpl() = default;");
   if (config_.with_tiling_ctx) {
     tiling_func_.AddLine("  virtual bool DoTiling(" + config_.tiling_data_type_name +
                          " &tiling_data, gert::TilingContext *context) = 0;");
@@ -376,7 +372,7 @@ void TilingCodeGenImpl::GenCommonCode() {
 void TilingCodeGenImpl::GenCheckImpl() {
   tiling_func_.AddLine("bool CheckandSetInput(" + config_.tiling_data_type_name +
                        " &tiling_data, gert::TilingContext *context, int32_t tilingCaseId) {");
-  tiling_func_.AddLine("  ATT_LOGD(\"Check and set input for tilingCaseId %u\", tilingCaseId);");
+  tiling_func_.AddLine("  OP_LOGD(OP_NAME, \"Check and set input for tilingCaseId %u\", tilingCaseId);");
   tiling_func_.AddLine("  switch (tilingCaseId) {");
   for (const auto &model_info : tiling_model_info_) {
     ArgsManager args_manager(model_info);
@@ -400,7 +396,7 @@ void TilingCodeGenImpl::GenCheckImpl() {
   tiling_func_.AddLine("    default:");
   tiling_func_.AddLine("      return false;");
   tiling_func_.AddLine("  }");
-  tiling_func_.AddLine("  ATT_LOGD(\"Check and set input successfully!\");");
+  tiling_func_.AddLine("  OP_LOGD(OP_NAME, \"Check and set input successfully.\");");
   tiling_func_.AddLine("  return true;");
   tiling_func_.AddLine("}");
   tiling_func_.AddLine("\n");
@@ -441,7 +437,7 @@ void TilingCodeGenImpl::GenImplPtr() {
   tiling_func_.AddLine("      return false;");
   tiling_func_.AddLine("  }");
   tiling_func_.AddLine("  if (tilingCaseImplPtr == nullptr) {");
-  tiling_func_.AddLine("    ATT_LOGE(\"Pointer tilingCaseImplPtr for tilingCaseId [%u] is null!\", tilingCaseId);");
+  tiling_func_.AddLine("    OP_LOGE(OP_NAME, \"Pointer tilingCaseImplPtr for tilingCaseId [%u] is null.\", tilingCaseId);");
   tiling_func_.AddLine("    return false;");
   tiling_func_.AddLine("  }");
 }
@@ -543,7 +539,7 @@ Status TilingCodeGenImpl::GenCheckPlatform() {
   tiling_func_.AddLine("bool CheckPlatformInfo(gert::TilingContext *context) {");
   tiling_func_.AddLine("  auto platformInfoPtr = context->GetPlatformInfo();");
   tiling_func_.AddLine("  if (platformInfoPtr == nullptr) {");
-  tiling_func_.AddLine("    ATT_LOGE(\"Pointer platformInfoPtr is null!\");");
+  tiling_func_.AddLine("    OP_LOGE(OP_NAME, \"Pointer platformInfoPtr is null.\");");
   tiling_func_.AddLine("    return false;");
   tiling_func_.AddLine("  }");
 
@@ -564,7 +560,7 @@ Status TilingCodeGenImpl::GenCheckPlatform() {
   }
 
   tiling_func_.AddLine("  if (" + check_cond + ") {");
-  tiling_func_.AddLine("    ATT_LOGE(\"Get incorrect platform value!\");");
+  tiling_func_.AddLine("    OP_LOGE(OP_NAME, \"Get incorrect platform value.\");");
   tiling_func_.AddLine("    return false;");
   tiling_func_.AddLine("  }");
   tiling_func_.AddLine("  return true;");
@@ -577,14 +573,14 @@ Status TilingCodeGenImpl::GenCtxPreTiling() {
   tiling_func_.AddLine("bool PreTiling(" + config_.tiling_data_type_name +
                        " &tiling_data, gert::TilingContext *context) {");
   tiling_func_.AddLine("  if (!CheckPlatformInfo(context)) {");
-  tiling_func_.AddLine("    ATT_LOGE(\"CheckPlatformInfo failed!\");");
+  tiling_func_.AddLine("    OP_LOGE(OP_NAME, \"CheckPlatformInfo failed.\");");
   tiling_func_.AddLine("    return false;");
   tiling_func_.AddLine("  }");
-  tiling_func_.AddLine("  ATT_LOGD(\"PlatformInfo is valid!\");");
+  tiling_func_.AddLine("  OP_LOGD(OP_NAME, \"PlatformInfo is valid.\");");
   tiling_func_.AddLine("  auto platformInfoPtr = context->GetPlatformInfo();");
   tiling_func_.AddLine("  auto ascendcPlatform = platform_ascendc::PlatformAscendC(platformInfoPtr);");
   tiling_func_.AddLine("  tiling_data.set_block_dim(ascendcPlatform.GetCoreNumAiv());");
-  tiling_func_.AddLine("  ATT_LOGD(\"Set block dim to %d!\", tiling_data.get_block_dim());");
+  tiling_func_.AddLine("  OP_LOGD(OP_NAME, \"Set block dim to %d.\", tiling_data.get_block_dim());");
 
   std::map<std::string, std::string> hardware_info;
   if (GetRelatedHardware(hardware_info) != SUCCESS) {
@@ -594,7 +590,7 @@ Status TilingCodeGenImpl::GenCtxPreTiling() {
   for (const auto &pair : hardware_info) {
     tiling_func_.AddLine(pair.second);
     tiling_func_.AddLine("  tiling_data.set_" + pair.first + "(" + pair.first + ");");
-    tiling_func_.AddLine("  ATT_LOGD(\"Set " + pair.first + " to %d!\", tiling_data.get_" + pair.first + "());");
+    tiling_func_.AddLine("  OP_LOGD(OP_NAME, \"Set " + pair.first + " to %d.\", tiling_data.get_" + pair.first + "());");
   }
 
   tiling_func_.AddLine("  return true;");
@@ -607,7 +603,7 @@ void TilingCodeGenImpl::GenPostTiling() {
                        " &tiling_data, gert::TilingContext *context) {");
   tiling_func_.AddLine("// 用户可以自定义函数以修改tiling_data数据与回填的tiling数据");
 
-  tiling_func_.AddLine("  int64_t workspaceSize = 0;");
+  tiling_func_.AddLine("  int64_t workspaceSize = tiling_data.get_workspaceSize();");
   tiling_func_.AddLine("  int64_t RESERVED_WORKSPACE_SIZE_910B = 16 * 1024 * 1024;");
   tiling_func_.AddLine("  context->SetTilingKey(tiling_data.get_tiling_key());");
 
@@ -634,27 +630,27 @@ void TilingCodeGenImpl::GenParseInfo() {
 void TilingCodeGenImpl::GenCtxTiling() {
   tiling_func_.AddLine("ge::graphStatus GetCtxTiling(gert::TilingContext *context) {");
   tiling_func_.AddLine("  " + config_.tiling_data_type_name + " tiling_data;");
-  tiling_func_.AddLine("  ATT_LOGD(\"Start context tiling!\");");
-  tiling_func_.AddLine("  ATT_LOGD(\"======================================\");");
-  tiling_func_.AddLine("  ATT_LOGI(\"Filing the context in the tiling data.\");");
+  tiling_func_.AddLine("  OP_LOGD(OP_NAME, \"Start context tiling.\");");
+  tiling_func_.AddLine("  OP_LOGD(OP_NAME, \"======================================\");");
+  tiling_func_.AddLine("  OP_LOGI(OP_NAME, \"Filing the context in the tiling data.\");");
   tiling_func_.AddLine("  if (PreTiling(tiling_data, context) != true) {");
-  tiling_func_.AddLine("    ATT_LOGE(\"PreTiling Failed!\");");
+  tiling_func_.AddLine("    OP_LOGE(OP_NAME, \"PreTiling Failed.\");");
   tiling_func_.AddLine("    return ge::GRAPH_FAILED;");
   tiling_func_.AddLine("  }");
-  tiling_func_.AddLine("  ATT_LOGD(\"======================================\");");
-  tiling_func_.AddLine("  ATT_LOGI(\"Calculating the tiling data.\");");
+  tiling_func_.AddLine("  OP_LOGD(OP_NAME, \"======================================\");");
+  tiling_func_.AddLine("  OP_LOGI(OP_NAME, \"Calculating the tiling data.\");");
   tiling_func_.AddLine("  if (GetTiling(tiling_data, context) != true) {");
-  tiling_func_.AddLine("    ATT_LOGE(\"GetTiling Failed!\");");
+  tiling_func_.AddLine("    OP_LOGE(OP_NAME, \"GetTiling Failed.\");");
   tiling_func_.AddLine("    return ge::GRAPH_FAILED;");
   tiling_func_.AddLine("  }");
-  tiling_func_.AddLine("  ATT_LOGD(\"======================================\");");
-  tiling_func_.AddLine("  ATT_LOGI(\"Filing the calculated tiling data in the context.\");");
+  tiling_func_.AddLine("  OP_LOGD(OP_NAME, \"======================================\");");
+  tiling_func_.AddLine("  OP_LOGI(OP_NAME, \"Filing the calculated tiling data in the context.\");");
   tiling_func_.AddLine("  if (PostTiling(tiling_data, context) != true) {");
-  tiling_func_.AddLine("    ATT_LOGE(\"PostTiling Failed!\");");
+  tiling_func_.AddLine("    OP_LOGE(OP_NAME, \"PostTiling Failed.\");");
   tiling_func_.AddLine("    return ge::GRAPH_FAILED;");
   tiling_func_.AddLine("  }");
-  tiling_func_.AddLine("  ATT_LOGD(\"======================================\");");
-  tiling_func_.AddLine("  ATT_LOGD(\"End context tiling!\");");
+  tiling_func_.AddLine("  OP_LOGD(OP_NAME, \"======================================\");");
+  tiling_func_.AddLine("  OP_LOGD(OP_NAME, \"End context tiling.\");");
   tiling_func_.AddLine("  return ge::GRAPH_SUCCESS;");
   tiling_func_.AddLine("}");
   tiling_func_.AddLine("");

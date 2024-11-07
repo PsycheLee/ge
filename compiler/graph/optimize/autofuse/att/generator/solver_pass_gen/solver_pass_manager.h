@@ -45,6 +45,7 @@ namespace att
     static bool IsNeedSolver(std::vector<ArgsManager> args_managers,
                              SolverType type);
     static std::string GenBaseClass(SolverType type);
+    std::string ObtainRelatedArgs(std::vector<Expr> used_exprs);
     std::string GetObjFunc();
 
     std::map<Expr, uint32_t> GetInputsAlign();

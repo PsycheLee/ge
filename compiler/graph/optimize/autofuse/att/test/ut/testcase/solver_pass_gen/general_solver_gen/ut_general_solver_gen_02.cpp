@@ -73,7 +73,8 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_02, test_gen_buffer_cost) {
   expect_codes += "*/\n";
   expect_codes += "double GeneralSolverCase0::Gethbm_sizeCost(uint64_t* vars)\n";
   expect_codes += "{\n";
-  expect_codes += solver_->GetDoubleVars("    ");
+  expect_codes += "    double x0 = static_cast<double>(vars[x0_idx]);\n";
+  expect_codes += "    double x1 = static_cast<double>(vars[x1_idx]);\n";
   expect_codes += "    return (x0 + x1 - hbm_size);\n";
   expect_codes += "}\n";
   expect_codes += "\n";
@@ -88,7 +89,8 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_02, test_gen_buffer_cost) {
   expect_codes += "*/\n";
   expect_codes += "double GeneralSolverCase0::GetSmoothhbm_sizeCost(uint64_t* vars)\n";
   expect_codes += "{\n";
-  expect_codes += solver_->GetDoubleVars("    ");
+  expect_codes += "    double x0 = static_cast<double>(vars[x0_idx]);\n";
+  expect_codes += "    double x1 = static_cast<double>(vars[x1_idx]);\n";
   expect_codes += "    return (x0 + x1 - hbm_size);\n";
   expect_codes += "}\n";
   expect_codes += "\n";
@@ -110,9 +112,10 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_02, test_gen_get_func) {
   expect_codes += "*/\n";
   expect_codes += "double GeneralSolverCase0::GetObj(uint64_t* vars)\n";
   expect_codes += "{\n";
-  expect_codes += solver_->GetDoubleVars(indent);
+  expect_codes += "    double x0 = static_cast<double>(vars[x0_idx]);\n";
+  expect_codes += "    double x1 = static_cast<double>(vars[x1_idx]);\n";
   expect_codes += "    double AIC_MTE1 = (x0 + x1);\n";
-  expect_codes += "    ATT_LOGD(\"AIC_MTE1 = %f\", AIC_MTE1);\n";
+  expect_codes += "    OP_LOGD(OP_NAME, \"AIC_MTE1 = %f\", AIC_MTE1);\n";
   expect_codes += "    return AIC_MTE1;\n";
   expect_codes += "}\n";
   EXPECT_EQ(solver_->implCodes_, expect_codes);
@@ -162,7 +165,6 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_02, test_get_leq_info) {
 
 TEST_F(UTTEST_GENERAL_SOLVER_GEN_02, test_gen_leq_info) {
   std::string expect_codes = "";
-  std::string indent = "    ";
 
   expect_codes += "bool GeneralSolverCase0::CheckLocalValid(double* leqs, int32_t idx)\n";
   expect_codes += "{\n";
@@ -177,7 +179,8 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_02, test_gen_leq_info) {
 
   expect_codes += "void GeneralSolverCase0::UpdateLeqs(uint64_t* vars, int32_t idx, double* leqs)\n";
   expect_codes += "{\n";
-  expect_codes += solver_->GetDoubleVars(indent);
+  expect_codes += "    double x0 = static_cast<double>(vars[x0_idx]);\n";
+  expect_codes += "    double x1 = static_cast<double>(vars[x1_idx]);\n";
   expect_codes += "    if (idx == x0_idx) {\n";
   expect_codes += "        leqs[0] = (x0 + x1 - hbm_size);\n";
   expect_codes += "        leqs[1] = (x0 + x1 - a);\n";
@@ -202,11 +205,11 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_02, test_map_varval) {
   expect_codes += "void GeneralSolverCase0::MapVarVal(uint64_t* vars, TilingData& tiling_data)\n";
   expect_codes += "{\n";
   expect_codes += solver_->GetUIntVars(indent);
-  expect_codes += "    ATT_LOGD(\"###############################################\");\n";
-  expect_codes += "    ATT_LOGD(\"The output of the solver for tilingCaseId Case0 is:\");\n";
+  expect_codes += "    OP_LOGD(OP_NAME, \"###############################################\");\n";
+  expect_codes += "    OP_LOGD(OP_NAME, \"The output of the solver for tilingCaseId Case0 is:\");\n";
   expect_codes += "    tiling_data.set_x0(static_cast<uint64_t>(x0));\n";
-  expect_codes += "    ATT_LOGD(\"x0 = %u\", tiling_data.get_x0());\n";
-  expect_codes += "    ATT_LOGD(\"###############################################\");\n";
+  expect_codes += "    OP_LOGD(OP_NAME, \"x0 = %u\", tiling_data.get_x0());\n";
+  expect_codes += "    OP_LOGD(OP_NAME, \"###############################################\");\n";
   expect_codes += "}\n";
   expect_codes += "\n";
 
@@ -220,7 +223,7 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_02, test_display_varval) {
   expect_codes += "void GeneralSolverCase0::DisplayVarVal(uint64_t* vars)\n";
   expect_codes += "{\n";
   expect_codes += solver_->GetUIntVars(indent);
-  expect_codes += "    ATT_LOGD(\"x0 = %lu\", static_cast<uint64_t>(x0));\n";
+  expect_codes += "    OP_LOGD(OP_NAME, \"x0 = %lu\", static_cast<uint64_t>(x0));\n";
   expect_codes += "}\n";
   expect_codes += "\n";
 
@@ -234,9 +237,9 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_02, test_gen_get_result) {
   expect_codes +=
       "void GeneralSolverCase0::GetResult(int32_t solution_num, uint64_t* solution, TilingData& tiling_data)\n{\n";
   expect_codes += "    if (solution_num > 0) {\n";
-  expect_codes += "        ATT_LOGD(\"Filling tilingdata for Case0.\");\n";
+  expect_codes += "        OP_LOGD(OP_NAME, \"Filling tilingdata for Case0.\");\n";
   expect_codes += "        double obj = GetObj(solution);\n";
-  expect_codes += "        ATT_LOGD(\"Objective value for Case0 is %f.\", obj);\n";
+  expect_codes += "        OP_LOGD(OP_NAME, \"Objective value for Case0 is %f.\", obj);\n";
   expect_codes += "        MapVarVal(solution, tiling_data);\n";
   expect_codes += "    }\n";
   expect_codes += "}\n\n";
@@ -252,7 +255,7 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_02, test_create_input) {
   expect_codes += "    // 由modelinfo传入的不等式约束个数\n";
   expect_codes += "    int32_t num_leq = 2;\n";
   expect_codes +=
-      "    ATT_LOGD(\"The number of variable is %d(x0, x1), the number of constraints is %d.\", num_var, num_leq);\n";
+      "    OP_LOGD(OP_NAME, \"The number of variable is %d(x0, x1), the number of constraints is %d.\", num_var, num_leq);\n";
   expect_codes += "    // (可修改参数) 待求解变量的初始值,算法趋向于求初始值附近的局部最优解\n";
   expect_codes +=
       "    uint64_t init_vars[num_var] = {static_cast<uint64_t>((2 * a)), static_cast<uint64_t>((2 * a))};\n";
@@ -273,7 +276,7 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_02, test_create_input) {
   expect_codes += "    uint64_t* solution = new(std::nothrow) uint64_t[num_var * cfg.top_num];\n";
   expect_codes += "    if (solution == nullptr)\n";
   expect_codes += "    {\n";
-  expect_codes += "        ATT_LOGW(\"Create solution failed!\");\n";
+  expect_codes += "        OP_LOGW(OP_NAME, \"Create solution failed.\");\n";
   expect_codes += "        return false;\n";
   expect_codes += "    }\n";
   expect_codes += "    // 通用求解器的输入参数\n";
@@ -285,10 +288,10 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_02, test_create_input) {
   expect_codes += "    input.lower_bound = lower_bound;\n";
   expect_codes += "    input.update_last = update_last;\n";
   expect_codes +=
-      "    ATT_LOGD(\"x0->init value: %lu, range: [%lu, %lu].\", init_vars[0], lower_bound[0], "
+      "    OP_LOGD(OP_NAME, \"x0->init value: %lu, range: [%lu, %lu].\", init_vars[0], lower_bound[0], "
       "upper_bound[0]);\n";
   expect_codes +=
-      "    ATT_LOGD(\"x1->init value: %lu, range: [%lu, %lu].\", init_vars[1], lower_bound[1], "
+      "    OP_LOGD(OP_NAME, \"x1->init value: %lu, range: [%lu, %lu].\", init_vars[1], lower_bound[1], "
       "upper_bound[1]);\n";
   expect_codes += "\n";
 
@@ -302,20 +305,20 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_02, test_run_solver) {
   expect_codes += "    GeneralSolverCase0* solver = new(std::nothrow) GeneralSolverCase0(cfg, tiling_data);\n";
   expect_codes += "    if (solver != nullptr) {\n";
   expect_codes += "        // 导入通用求解器的输入参数并完成初始化\n";
-  expect_codes += "        ATT_LOGD(\"Start initializing the input.\");\n";
+  expect_codes += "        OP_LOGD(OP_NAME, \"Start initializing the input.\");\n";
   expect_codes += "        if (solver -> Init(input)) {\n";
   expect_codes += "            // 运行通用求解器并获取算法的解\n";
-  expect_codes += "            ATT_LOGD(\"~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\");\n";
-  expect_codes += "            ATT_LOGD(\"Intialization finished, start running the solver.\");\n";
+  expect_codes += "            OP_LOGD(OP_NAME, \"~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\");\n";
+  expect_codes += "            OP_LOGD(OP_NAME, \"Intialization finished, start running the solver.\");\n";
   expect_codes += "            if (solver -> Run(solution_num, solution)) {\n";
   expect_codes += "                solver -> GetResult(solution_num, solution, tiling_data);\n";
   expect_codes += "                delete solver;\n";
   expect_codes += "                delete[] solution;\n";
-  expect_codes += "                ATT_LOGD(\"The solver executed successfully!\");\n";
-  expect_codes += "                ATT_LOGD(\"~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\");\n";
+  expect_codes += "                OP_LOGD(OP_NAME, \"The solver executed successfully.\");\n";
+  expect_codes += "                OP_LOGD(OP_NAME, \"~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\");\n";
   expect_codes += "                return true;\n";
   expect_codes += "            }\n";
-  expect_codes += "            ATT_LOGW(\"Failed to find any solution!\");\n";
+  expect_codes += "            OP_LOGW(OP_NAME, \"Failed to find any solution.\");\n";
   expect_codes += "        }\n";
   expect_codes += "    }\n";
   expect_codes += "    if (solver != nullptr) {\n";
@@ -339,15 +342,15 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_02, test_create_config) {
   expect_codes += "    cfg.simple_ver = cfg_simple_ver;\n";
   expect_codes +=
       "    cfg.momentum_factor = cfg_momentum_factor > 1 ? 1 : (cfg_momentum_factor < 0 ? 0 : cfg_momentum_factor);\n";
-  expect_codes += "    ATT_LOGD(\"Record a maximum of %lu solutions.\", cfg.top_num);\n";
-  expect_codes += "    ATT_LOGD(\"The searching range covers %lu unit(s).\", cfg.search_length);\n";
-  expect_codes += "    ATT_LOGD(\"The maximum number of iterations is %lu.\", cfg.iterations);\n";
+  expect_codes += "    OP_LOGD(OP_NAME, \"Record a maximum of %lu solutions.\", cfg.top_num);\n";
+  expect_codes += "    OP_LOGD(OP_NAME, \"The searching range covers %lu unit(s).\", cfg.search_length);\n";
+  expect_codes += "    OP_LOGD(OP_NAME, \"The maximum number of iterations is %lu.\", cfg.iterations);\n";
   expect_codes += "    if (cfg.simple_ver) {\n";
-  expect_codes += "        ATT_LOGD(\"Using high-efficiency version.\");\n";
+  expect_codes += "        OP_LOGD(OP_NAME, \"Using high-efficiency version.\");\n";
   expect_codes += "    } else {;\n";
-  expect_codes += "        ATT_LOGD(\"Using high-performance version.\");\n";
+  expect_codes += "        OP_LOGD(OP_NAME, \"Using high-performance version.\");\n";
   expect_codes += "    }\n";
-  expect_codes += "    ATT_LOGD(\"The momentum factor is %f.\", cfg.momentum_factor);\n";
+  expect_codes += "    OP_LOGD(OP_NAME, \"The momentum factor is %f.\", cfg.momentum_factor);\n";
   expect_codes += "\n";
 
   solver_->CreateConfig();

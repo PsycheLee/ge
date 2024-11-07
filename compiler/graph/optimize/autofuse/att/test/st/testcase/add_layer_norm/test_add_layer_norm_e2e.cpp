@@ -276,6 +276,7 @@ void Add_Layer_Norm_Welford_BeforeAutofuseV3(AscGraph &graph) {
 
       auto x_out = Store("x_out", std::get<0U>(part1));
       auto x_fp32_out = Store("x_fp32_out", std::get<1U>(part1));
+      auto x_fp32_workspace = WorkspaceWithInput("x_fp32_workspace", x_fp32_out);
 
       auto part1Final = VFWelfordPart1Finalize("part1Final", std::get<2U>(part1), std::get<3U>(part1));
       std::get<0U>(part1Final).axis = {a.id, r.id};
@@ -288,7 +289,7 @@ void Add_Layer_Norm_Welford_BeforeAutofuseV3(AscGraph &graph) {
       auto mean_out = Store("mean_out", std::get<0U>(part1Final));
       auto rstd_out = Store("rstd_out", std::get<1U>(part1Final));
 
-      auto x32 = Load("x32", x_fp32_out);
+      auto x32 = Load("x32", x_fp32_workspace);
       auto betaLocal = Load("betaLocal", beta);
       auto gammaLocal = Load("gammaLocal", gamma);
       // 输出使用第二个输入的dtype，第一个输的入view信息
@@ -564,6 +565,7 @@ void Add_Layer_Norm_AfterSchedulerV3(AscGraph &graph) {
   int64_t load_full_loop{-1};
   std::vector<int64_t> vectorized_axis;
   std::vector<int64_t> vectorized_axis_fix;  // 需要二次修正的tensor的向量化轴
+  std::vector<int64_t> workspace_vectorized_axis;  // workspace的向量化轴
   if constexpr (TILING_ENUM == 0) {
     auto [aBO, aBI] = graph.BlockSplit(a, "nbo", "nbi");         // AB Ab
     auto [aBIO, aBII] = graph.TileSplit(aBI->id, "nio", "nii");  // AbT Abt
@@ -594,6 +596,7 @@ void Add_Layer_Norm_AfterSchedulerV3(AscGraph &graph) {
     split_axises.push_back({rO, rI});
     loop_axis = rO->id;
     vectorized_axis = {rI->id};
+    workspace_vectorized_axis={aBI->id, rO->id, rI->id};
   }
   for (auto node : graph.GetAllNodes()) {
     if (node->GetType() == "TbufData" || node->GetType() == "Output" || node->GetName() == "beta" ||
@@ -605,6 +608,10 @@ void Add_Layer_Norm_AfterSchedulerV3(AscGraph &graph) {
     }
     for (auto split_axis : split_axises) {
       graph.ApplySplit(node, split_axis.first->id, split_axis.second->id);
+    }
+    if (node->GetType() == "WorkspaceWithInput") {
+      node->outputs[0].vectorized_axis = workspace_vectorized_axis;
+      continue;
     }
     // node的loop轴和tensor的向量化轴设置
     node->attr.sched.loop_axis = loop_axis;
@@ -645,6 +652,7 @@ void Add_Layer_Norm_AfterQueBufAllocV3(AscGraph &graph) {
   int tensorID = 0;
   int queID = 0;
   int bufID = 0;
+  int mergescopeID = 0;
 
   // 看起来data, load, store的行为是确定的，可以做个优化，放在cg接口里面设置
   for (auto node : graph.GetAllNodes()) {
@@ -677,6 +685,20 @@ void Add_Layer_Norm_AfterQueBufAllocV3(AscGraph &graph) {
         output->que.buf_num = ge::ID_NONE;
         output->opt.ref_tensor = ge::ID_NONE;
         output->opt.merge_scope = ge::ID_NONE;
+      }
+    } else if (node->GetType() == "WorkspaceWithInput") {
+      auto store_node = graph.FindNode("x_fp32_out");
+      for (auto output : node->outputs()) {
+        output->mem.tensor_id = tensorID++;
+        output->mem.alloc_type = ge::AllocType::ALLOC_TYPE_GLOBAL;
+        output->mem.hardware = ge::MemHardware::MEM_HARDWARE_GM;
+        output->mem.position = ge::Position::POSITION_GM;
+        output->buf.id = ge::ID_NONE;
+        output->que.id = ge::ID_NONE;
+        output->que.depth = ge::ID_NONE;
+        output->que.buf_num = ge::ID_NONE;
+        output->opt.ref_tensor = store_node->outputs()[0]->mem.tensor_id;
+        output->opt.merge_scope = mergescopeID;
       }
     } else {  // 当前比较粗暴，其他的非图输出节点统一刷一下
       if (node->GetType() == "Output") {
@@ -873,6 +895,8 @@ TEST_F(TestGenAddLayerNormalModelInfoE2E, case1) {
   EXPECT_EQ(ret, 0);
   std::cout << "gen struct success!" << std::endl;
 
+  ret = std::system("cp ../test/st/testcase/op_log.h ./tiling_func/include/ -f");
+  EXPECT_EQ(ret, 0);
   ret = std::system("cp ./tiling_func.cpp ./tiling_func/src/ -f");
   EXPECT_EQ(ret, 0);
   ret = std::system("cp ./tiling_data.h ./tiling_func/include/ -f");

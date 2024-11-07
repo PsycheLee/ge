@@ -1,7 +1,7 @@
 #include <iostream>
 #include "stub/tiling/platform_ascendc.h"
 #include "exe_graph/runtime/tiling_context.h"
-#define ATT_LOG(log)
+#define OP_LOG(log)
 
 class TilingData {
   public:
@@ -40,7 +40,7 @@ class TilingData {
 bool CheckPlatformInfo(gert::TilingContext *context) {
   auto platformInfoPtr = context->GetPlatformInfo();
   if (platformInfoPtr == nullptr) {
-    ATT_LOG("platformInfoPtr is nullptr!");
+    OP_LOG("platformInfoPtr is nullptr!");
     return false;
   }
   auto ascendcPlatform = platform_ascendc::PlatformAscendC(platformInfoPtr);
@@ -51,7 +51,7 @@ bool CheckPlatformInfo(gert::TilingContext *context) {
   uint64_t ub_size;
   ascendcPlatform.GetCoreMemSize(platform_ascendc::CoreMemType::UB, ub_size);
   if ((aivNum == 0) || (aicNum == 0) || (hbm_size == 0) || (ub_size == 0)) {
-    ATT_LOG("platform info get failed!");
+    OP_LOG("platform info get failed!");
     return false;
   }
   return true;
@@ -59,7 +59,7 @@ bool CheckPlatformInfo(gert::TilingContext *context) {
 
 bool PreTiling(TilingData &tiling_data, gert::TilingContext *context) {
   if (!CheckPlatformInfo(context)) {
-    ATT_LOG("Check platforminfo failed!");
+    OP_LOG("Check platforminfo failed!");
     return false;
   }
   auto platformInfoPtr = context->GetPlatformInfo();
@@ -77,17 +77,17 @@ bool PreTiling(TilingData &tiling_data, gert::TilingContext *context) {
 bool TilingAttrCheck0(gert::TilingContext *context) {
   auto attrs = context->GetAttrs();
   if (attrs == nullptr) {
-    ATT_LOG("attrs is nullptr!");
+    OP_LOG("attrs is nullptr!");
     return false;
   }
   auto head_num_ptr = attrs->GetAttrPointer<int32_t>(1U);
   if (head_num_ptr == nullptr) {
-    ATT_LOG("head_num_ptr is nullptr!");
+    OP_LOG("head_num_ptr is nullptr!");
     return false;
   }
   int32_t head_num = *head_num_ptr;
   if ((head_num < 1) || (head_num > 10)) {
-    ATT_LOG("(head_num < 1) || (head_num > 10), invalid optional att!");
+    OP_LOG("(head_num < 1) || (head_num > 10), invalid optional att!");
     return false;
   }
   return true;
@@ -95,7 +95,7 @@ bool TilingAttrCheck0(gert::TilingContext *context) {
 
 bool TilingVarsNumCheck0(gert::TilingContext *context) {
   if (context->GetComputeNodeInfo()->GetInputsNum() != 2) {
-    ATT_LOG("context->GetComputeNodeInfo()->GetInputsNum() != 2, invalid input num!");
+    OP_LOG("context->GetComputeNodeInfo()->GetInputsNum() != 2, invalid input num!");
     return false;
   }
   return true;
@@ -103,11 +103,11 @@ bool TilingVarsNumCheck0(gert::TilingContext *context) {
 
 bool TilingVarsDtypeCheck0(gert::TilingContext *context) {
   if (static_cast<uint32_t>(context->GetInputTensor(0)->GetDataType()) != 1) {
-    ATT_LOG("static_cast<uint32_t>(context->GetInputTensor(0)->GetDataType()) != 1, invalid input dtype!");
+    OP_LOG("static_cast<uint32_t>(context->GetInputTensor(0)->GetDataType()) != 1, invalid input dtype!");
     return false;
   }
   if (static_cast<uint32_t>(context->GetInputTensor(1)->GetDataType()) != 1) {
-    ATT_LOG("static_cast<uint32_t>(context->GetInputTensor(1)->GetDataType()) != 1, invalid input dtype!");
+    OP_LOG("static_cast<uint32_t>(context->GetInputTensor(1)->GetDataType()) != 1, invalid input dtype!");
     return false;
   }
   return true;
@@ -115,11 +115,11 @@ bool TilingVarsDtypeCheck0(gert::TilingContext *context) {
 
 bool TilingVarsFormatCheck0(gert::TilingContext *context) {
   if (static_cast<uint32_t>(context->GetInputTensor(0)->GetStorageFormat()) != 2) {
-    ATT_LOG("static_cast<uint32_t>(context->GetInputTensor(1)->GetStorageFormat()) != 2, invalid input format!");
+    OP_LOG("static_cast<uint32_t>(context->GetInputTensor(1)->GetStorageFormat()) != 2, invalid input format!");
     return false;
   }
   if (static_cast<uint32_t>(context->GetInputTensor(1)->GetStorageFormat()) != 2) {
-    ATT_LOG("static_cast<uint32_t>(context->GetInputTensor(2)->GetStorageFormat()) != 2, invalid input format!");
+    OP_LOG("static_cast<uint32_t>(context->GetInputTensor(2)->GetStorageFormat()) != 2, invalid input format!");
     return false;
   }
   return true;
@@ -130,11 +130,11 @@ bool TilingVarsShapeDimCheck0(gert::TilingContext *context) {
   uint64_t input1_size = context->GetInputShape(1)->GetStorageShape().GetDimNum();
 
   if (input0_size < 7) {
-    ATT_LOG("invalid shape dim!");
+    OP_LOG("invalid shape dim!");
     return false;
   }
   if (input1_size < 7) {
-    ATT_LOG("invalid shape dim!");
+    OP_LOG("invalid shape dim!");
     return false;
   }
 
@@ -157,7 +157,7 @@ bool TilingVarsShapeCheck0(gert::TilingContext *context) {
     cur_size *= context->GetInputShape(1)->GetStorageShape().GetDim(i);
   }
   if (B_size != cur_size) {
-    ATT_LOG("invalid shape!");
+    OP_LOG("invalid shape!");
     return false;
   }
 
@@ -166,7 +166,7 @@ bool TilingVarsShapeCheck0(gert::TilingContext *context) {
   D_size = cur_size;
   cur_size = context->GetInputShape(1)->GetStorageShape().GetDim(6);
   if (D_size != cur_size) {
-    ATT_LOG("invalid shape!");
+    OP_LOG("invalid shape!");
     return false;
   }
 
@@ -175,7 +175,7 @@ bool TilingVarsShapeCheck0(gert::TilingContext *context) {
   G_size = cur_size;
   cur_size = context->GetInputShape(1)->GetStorageShape().GetDim(4);
   if (G_size != cur_size) {
-    ATT_LOG("invalid shape!");
+    OP_LOG("invalid shape!");
     return false;
   }
 
@@ -184,7 +184,7 @@ bool TilingVarsShapeCheck0(gert::TilingContext *context) {
   N_size = cur_size;
   cur_size = context->GetInputShape(1)->GetStorageShape().GetDim(3);
   if (N_size != cur_size) {
-    ATT_LOG("invalid shape!");
+    OP_LOG("invalid shape!");
     return false;
   }
 
@@ -236,27 +236,27 @@ bool SetAxisSize0(TilingData& tilingData, gert::TilingContext *context) {
 
 bool TilingVarsValidCheck0(TilingData &tiling_data) {
   if ((tiling_data.get_B() < 1) || (tiling_data.get_B() > 100000)) {
-    ATT_LOG("(tiling_data.get_B() < 1) || (tiling_data.get_B() > 100000), invalid input var!");
+    OP_LOG("(tiling_data.get_B() < 1) || (tiling_data.get_B() > 100000), invalid input var!");
     return false;
   }
   if ((tiling_data.get_D() < 1) || (tiling_data.get_D() > 100000)) {
-    ATT_LOG("(tiling_data.get_D() < 1) || (tiling_data.get_D() > 100000), invalid input var!");
+    OP_LOG("(tiling_data.get_D() < 1) || (tiling_data.get_D() > 100000), invalid input var!");
     return false;
   }
   if ((tiling_data.get_G() < 1) || (tiling_data.get_G() > 100000)) {
-    ATT_LOG("(tiling_data.get_G() < 1) || (tiling_data.get_G() > 100000), invalid input var!");
+    OP_LOG("(tiling_data.get_G() < 1) || (tiling_data.get_G() > 100000), invalid input var!");
     return false;
   }
   if ((tiling_data.get_N() < 1) || (tiling_data.get_N() > 100000)) {
-    ATT_LOG("(tiling_data.get_N() < 1) || (tiling_data.get_N() > 100000), invalid input var!");
+    OP_LOG("(tiling_data.get_N() < 1) || (tiling_data.get_N() > 100000), invalid input var!");
     return false;
   }
   if ((tiling_data.get_S1() < 1) || (tiling_data.get_S1() > 100000)) {
-    ATT_LOG("(tiling_data.get_S1() < 1) || (tiling_data.get_S1() > 100000), invalid input var!");
+    OP_LOG("(tiling_data.get_S1() < 1) || (tiling_data.get_S1() > 100000), invalid input var!");
     return false;
   }
   if ((tiling_data.get_S2() < 1) || (tiling_data.get_S2() > 100000)) {
-    ATT_LOG("(tiling_data.get_S2() < 1) || (tiling_data.get_S2() > 100000), invalid input var!");
+    OP_LOG("(tiling_data.get_S2() < 1) || (tiling_data.get_S2() > 100000), invalid input var!");
     return false;
   }
   return true;

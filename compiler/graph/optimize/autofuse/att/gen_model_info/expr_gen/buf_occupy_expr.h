@@ -30,7 +30,8 @@ public:
   // 按照hardware类型获取需要内存值总和，MAX(tensor_size) * buff_num
   Status GetTotalBufferOccup(std::unordered_map<HardwareDef, Expr> &buffer_occup,
                              std::map<std::string, Expr> &container_exprs);
-
+  // GetTotalGlobalOccup具体实现
+  Status GetTotalGlobalOccup(Expr &global_occup_expr);
 private:
   // 按照scope汇聚buffer size
   void SummaryBufferOccup(std::unordered_map<HardwareDef, Expr> &current_occup,
@@ -38,6 +39,9 @@ private:
 
   // 共存tensor的size
   Status GetCoTensorSizeExpr(const std::vector<std::vector<TensorPtr>> &co_tensors, Expr &expr);
+
+  // 获取container的占用size信息
+  Status GetOccupInContainer(ContainerPtr &container, Expr &container_occup_expr);
 
   // GetTotalBufferOccup具体实现
   Status GetBufferOccupInContainer(std::unordered_map<HardwareDef, Expr> &buffer_occup,

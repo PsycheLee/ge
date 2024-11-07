@@ -54,7 +54,11 @@ private:
   void MakeSubAxisRelation(void);
 
   // 解析tensor内存信息
-  Status ParseTensorMemInfo(const ge::AscTensorAttr &ascir_tensor_info, const TensorPtr &tensor);
+  Status ConstructQueueContainer(const ge::AscTensorAttr &ascir_tensor_info);
+  Status ConstructBufferContainer(const ge::AscTensorAttr &ascir_tensor_info);
+  Status ConstructGlobalContainer(const ge::AscTensorAttr &ascir_tensor_info);
+  Status ParseTensorMemInfo(const ge::AscTensorAttr &ascir_tensor_info, std::string &node_type,
+                           const TensorPtr &tensor);
 
   void ParseTensorOrigIdx(TensorPtr &tensor);
 
@@ -144,6 +148,7 @@ private:
   std::map<int64_t, ge::AxisPtr> axes_info_; // 记录图上的所有轴信息
   std::map<int32_t, ContainerPtr> queue_containers_; // 图上的queue信息
   std::map<int32_t, ContainerPtr> buf_containers_; // 图上的buf信息
+  std::map<HardwareDef, ContainerPtr> global_containers_; // 图上的global信息
   std::unordered_map<int64_t, std::vector<int64_t>> orig_axes_info_; // 获取所有轴对应的原始轴id
   std::unordered_map<int64_t, std::vector<int64_t>> parent_axes_info_; // 获取所有轴对应父轴id
   std::unordered_map<int64_t, int64_t> orig_to_first_vec_id_; // 一个原始轴出现在第一个vectorized轴id（稀疏场景）

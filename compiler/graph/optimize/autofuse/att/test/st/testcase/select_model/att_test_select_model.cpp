@@ -36,6 +36,7 @@ class TestSelectModel : public ::testing::Test {
     config.tiling_data_type_name = "MMTilingData";
     generator.GenTilingCode(op_name, modelInfos, config);
     std::system("cp ../test/st/testcase/tiling_func_select_main.cpp ./ -f");
+    std::system("cp ../test/st/testcase/op_log.h ./ -f");
     std::system("cp -r ../test/st/testcase/stub/tiling ./ -f");
     std::system("cp -r ../test/st/testcase/stub/register ./ -f");
     std::system("g++ -DDEBUG tiling_func_select_main.cpp tiling_func.cpp -I ./ -o tiling_func_select_main");

@@ -551,7 +551,7 @@ Node *VisitedNode::GetVarVal(uint64_t *vars)
             new_node = new(std::nothrow) Node(vars[i]);
             if (new_node == nullptr)
             {
-                ATT_LOG("Create new_node failed!");
+                OP_LOG(op_name, "Create new_node failed!");
                 return nullptr;
             }
             if (new_node != nullptr) {
@@ -574,7 +574,7 @@ Node *VisitedNode::GetVarVal(uint64_t *vars)
             new_node = new(std::nothrow) Node(vars[i]);
             if (new_node == nullptr)
             {
-                ATT_LOG("Create new_node failed!");
+                OP_LOG(op_name, "Create new_node failed!");
                 return nullptr;
             }
             if (new_node != nullptr) {
@@ -606,7 +606,7 @@ bool Result::AddVarVal(uint64_t *vars, double obj, double cons)
 {
     uint64_t rec_num = solution_num_;
     if (rec_num > MAX_SOLUTION) {
-        ATT_LOG("Too much solutions!");
+        OP_LOG(op_name, "Too much solutions!");
         return false;
     }
     int32_t cnt_num = 0;
@@ -618,7 +618,7 @@ bool Result::AddVarVal(uint64_t *vars, double obj, double cons)
     VarVal *new_vars = new(std::nothrow) VarVal(var_num_, obj, cons, vars);
     if (new_vars == nullptr)
     {
-        ATT_LOG("Create new_vars failed!");
+        OP_LOG(op_name, "Create new_vars failed!");
         return false;
     }
     if (rec_num == 0)
@@ -629,7 +629,7 @@ bool Result::AddVarVal(uint64_t *vars, double obj, double cons)
     VarVal **temp = new(std::nothrow) VarVal *[rec_num];
     if (temp == nullptr)
     {
-        ATT_LOG("Create temp failed!");
+        OP_LOG(op_name, "Create temp failed!");
         return false;
     }
 
@@ -706,7 +706,7 @@ double GeneralSolver::GetFuncVal(uint64_t *vars, FuncInfo func_info)
 UpdateDirection GeneralSolver::GetDescent(uint64_t *vars, int32_t idx, FuncInfo func_info)
 {
     if ((idx < 0) || (idx >= var_info_->var_num)) {
-        ATT_LOG("idx illegal!");
+        OP_LOG(op_name, "idx illegal!");
         return UpdateDirection::NONE;
     }
     double cur_val = GetFuncVal(vars, func_info);
@@ -742,7 +742,7 @@ bool GeneralSolver::SetSolverInput(const SolverInput &input)
     visited_node_ = new(std::nothrow) VisitedNode(input.var_num);
     if (visited_node_ == nullptr)
     {
-        ATT_LOG("Create visited_node_ failed!");
+        OP_LOG(op_name, "Create visited_node_ failed!");
         return false;
     }
     var_info_ = new(std::nothrow) VarInfo(input);
@@ -772,7 +772,7 @@ bool GeneralSolver::Init(const SolverInput &input)
     result_ = new(std::nothrow) Result(solver_config_.top_num, input.var_num);
     if (result_ == nullptr)
     {
-        ATT_LOG("Create result_ failed!");
+        OP_LOG(op_name, "Create result_ failed!");
         return false;
     }
     return true;
@@ -897,7 +897,7 @@ bool GeneralSolver::GetCoarseLoc(const UpdateInfo *update_info, uint64_t &step, 
 
     int32_t idx = update_info->idx;
     if ((idx < 0) || (idx >= var_info_->var_num)) {
-        ATT_LOG("idx illegal!");
+        OP_LOG(op_name, "idx illegal!");
         return false;
     }
     uint64_t thres = update_info->thres;
@@ -934,7 +934,7 @@ bool GeneralSolver::GetFineLoc(const UpdateInfo *update_info, uint64_t &step, Lo
 
     int32_t idx = update_info->idx;
     if ((idx < 0) || (idx >= var_info_->var_num)) {
-        ATT_LOG("idx illegal!");
+        OP_LOG(op_name, "idx illegal!");
         return false;
     }
     UpdateDirection update_direction = update_info->update_direction;
@@ -973,7 +973,7 @@ bool GeneralSolver::GetPeerLoc(const UpdateInfo *update_info, Locality &cur_loca
     Locality rec_locality;
     int32_t idx = update_info->idx;
     if ((idx < 0) || (idx >= var_info_->var_num)) {
-        ATT_LOG("idx illegal!");
+        OP_LOG(op_name, "idx illegal!");
         return false;
     }
     uint64_t rec_value = var_info_->cur_vars[idx];
@@ -1145,7 +1145,7 @@ bool GeneralSolver::TryLocate(int32_t idx, double init_obj, Locality &best_local
         UpdateInfo *update_info = new(std::nothrow) UpdateInfo(idx, thres, update_direction, init_obj);
         if (update_info == nullptr)
         {
-            ATT_LOG("Create update_info failed!");
+            OP_LOG(op_name, "Create update_info failed!");
             return false;
         }
         if (GetCoarseLoc(update_info, step, cur_locality))
@@ -1250,7 +1250,7 @@ bool GeneralSolver::SearchLoc(const UpdateInfo *update_info, uint64_t &step, dou
     TunePriority rec_priority;
     int32_t idx = update_info->idx;
     if ((idx < 0) || (idx >= var_info_->var_num)) {
-        ATT_LOG("idx illegal!");
+        OP_LOG(op_name, "idx illegal!");
         return false;
     }
     uint64_t thres = update_info->thres;
@@ -1289,7 +1289,7 @@ bool GeneralSolver::GetHarmlessLoc(const UpdateInfo *update_info, uint64_t &step
     TunePriority rec_priority;
     int32_t idx = update_info->idx;
     if ((idx < 0) || (idx >= var_info_->var_num)) {
-        ATT_LOG("idx illegal!");
+        OP_LOG(op_name, "idx illegal!");
         return false;
     }
     uint64_t thres = update_info->thres;
@@ -1325,7 +1325,7 @@ bool GeneralSolver::GetDilatedLoc(const UpdateInfo *update_info, uint64_t &step)
 {
     int32_t idx = update_info->idx;
     if ((idx < 0) || (idx >= var_info_->var_num)) {
-        ATT_LOG("idx illegal!");
+        OP_LOG(op_name, "idx illegal!");
         return false;
     }
     uint64_t update_value;
@@ -1396,7 +1396,7 @@ bool GeneralSolver::TuneLoc(const UpdateInfo *update_info, double cur_obj, uint6
         uint64_t update_value;
         int32_t idx = update_info->idx;
         if ((idx < 0) || (idx >= var_info_->var_num)) {
-            ATT_LOG("idx illegal!");
+            OP_LOG(op_name, "idx illegal!");
             return false;
         }
         UpdateDirection update_direction = update_info->update_direction;
@@ -1445,7 +1445,7 @@ bool GeneralSolver::TryTune(int32_t idx, UpdateDirection update_direction, doubl
         UpdateInfo *update_info = new(std::nothrow) UpdateInfo(idx, thres, update_direction, init_obj, init_cons);
         if (update_info == nullptr)
         {
-            ATT_LOG("Create update_info failed!");
+            OP_LOG(op_name, "Create update_info failed!");
             return false;
         }
         if (SearchLoc(update_info, step, cur_obj, cur_priority))

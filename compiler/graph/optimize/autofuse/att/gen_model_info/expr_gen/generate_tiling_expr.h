@@ -36,6 +36,9 @@ private:
   // 获取tensor内存占用表达式
   Status GetTensorExpr(std::map<std::string, Expr> &tensor_exprs);
 
+  // 获取workSpace占用信息
+  Status GetWorkSpaceSize(Expr &workspaceSize, std::map<HardwareDef, Expr> &hardware_cons);
+
   // 获取内存相关的约束
   Status GetBufConstraint(std::map<HardwareDef, Expr> &hardware_cons,
                           std::map<std::string, Expr> &container_exprs);

@@ -53,6 +53,7 @@ TEST_F(TestGenModelInfo, case0)
   EXPECT_EQ(generator.GenTilingCode(op_name, model_info_list, config), SUCCESS);
 
   auto ret = std::system("cp ../test/st/testcase/tiling_func_main_fa.cpp ./ -f");
+  ret = std::system("cp ../test/st/testcase/op_log.h ./ -f");
   ret = std::system("cp -r ../test/st/testcase/stub/tiling ./ -f");
   ret = std::system("cp -r ../test/st/testcase/stub/register ./ -f");
   EXPECT_EQ(ret, 0);
@@ -80,6 +81,7 @@ TEST_F(TestGenModelInfo, case0_gen_tiling_impl)
 
   auto ret = std::system("cp ../test/st/testcase/tiling_func_main_fa.cpp ./ -f");
   ret = std::system("sed -i 's/TilingData/graphTilingData/g' tiling_func_main_fa.cpp");
+  ret = std::system("cp ../test/st/testcase/op_log.h ./ -f");
   ret = std::system("cp -r ../test/st/testcase/stub/tiling ./ -f");
   ret = std::system("cp -r ../test/st/testcase/stub/register ./ -f");
   EXPECT_EQ(ret, 0);
@@ -130,6 +132,7 @@ TEST_F(TestGenModelInfo, case2_axes_tiling_data_gen)
   TilingCodeGenerator generator;
   EXPECT_EQ(generator.GenTilingCode(op_name, model_info_list, config), SUCCESS);
   auto ret = std::system("cp ../test/st/testcase/tiling_func_main_fa.cpp ./ -f");
+  ret = std::system("cp ../test/st/testcase/op_log.h ./ -f");
   EXPECT_EQ(ret, 0);
   ret = std::system("g++ tiling_func_main_fa.cpp tiling_func.cpp -I ./ -o tiling_func_main_fa");
   EXPECT_EQ(ret, 0);

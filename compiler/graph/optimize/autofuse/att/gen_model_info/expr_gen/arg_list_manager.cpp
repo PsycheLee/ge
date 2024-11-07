@@ -38,6 +38,10 @@ Status ArgListManager::LoadArgList(const TuningSpacePtr &tuning_space) {
     ATT_CHK_STATUS_RET(SetTensorSizeExpr(container->allocated_tensors),
                        "Set [%s]'s tensor expr failed.", container->name.c_str());
   }
+  for (const auto &container : tuning_space->global_containers) {
+    ATT_CHK_STATUS_RET(SetTensorSizeExpr(container->allocated_tensors),
+                     "Set [%s]'s tensor expr failed.", container->name.c_str());
+  }
   return SUCCESS;
 }
 
@@ -63,7 +67,7 @@ Status ArgListManager::SetTensorSizeExpr(const std::vector<TensorPtr> &allocated
     tensor_occu_expr = Mul(tensor_occu_expr, typeSizeExpr);
     ATT_CHECK_NOTNULL(tensor_occu_expr, "Create expr failed.");
     ATT_CHK_STATUS_RET(SetArgExpr(tensor->name, tensor_occu_expr),
-                       "Add tensor[%s] expr failed.", tensor->name.c_str());
+                       "Add tensor[%s] expr failed.", tensor->name.c_str());            
     ATTLOGD("Get tensor[%s] size [%s].", tensor->name.c_str(), tensor_occu_expr->Str().c_str());
   }
   return SUCCESS;

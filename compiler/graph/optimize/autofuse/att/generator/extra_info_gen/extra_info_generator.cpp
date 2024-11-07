@@ -35,13 +35,13 @@ std::string GetIdx(int32_t input_idx, int32_t axis_idx) {
 }
 
 std::string ConstructAttLog(std::string var_name) {
-  return "  ATT_LOGD(\"Set " + var_name + " to %u.\", tiling_data.get_" + var_name + "());";
+  return "  OP_LOGD(OP_NAME, \"Set " + var_name + " to %u.\", tiling_data.get_" + var_name + "());";
 }
 
 std::string GetInputSize(const ArgsManager &args_manager) {
   std::string ret;
   uint32_t var_num = args_manager.GetInputAtts().size();
-  for (uint32_t i = 0; i < var_num; ++i) {
+  for (uint32_t i = 0u; i < var_num; ++i) {
     ret += "  uint64_t input" + std::to_string(i) + "_size = context->GetInputShape(" + std::to_string(i) +
            ")->GetStorageShape().GetDimNum();\n";
   }
@@ -50,7 +50,7 @@ std::string GetInputSize(const ArgsManager &args_manager) {
 
 std::string GetCurSize(uint64_t input_idx, std::vector<int64_t> idx_interval) {
   std::string ret;
-  if (idx_interval.size() == 1) {
+  if (idx_interval.size() == 1u) {
     ret += "  cur_size = context->GetInputShape(" + std::to_string(input_idx) + ")->GetStorageShape().GetDim(" +
            GetIdx(input_idx, idx_interval[0]) + ");\n";
   } else {
@@ -66,7 +66,7 @@ std::string GetCurSize(uint64_t input_idx, std::vector<int64_t> idx_interval) {
 bool SameSymbol(int32_t left_value, int32_t right_value) {
   int32_t l_sign = left_value >= 0 ? 1 : -1;
   int32_t r_sign = right_value >= 0 ? 1 : -1;
-  return l_sign * r_sign > 0;
+  return (l_sign * r_sign) > 0;
 }
 
 std::string GetInputIndex(int64_t axis_idx) {
@@ -87,14 +87,14 @@ std::string GenCheckInputCoverFunc(uint32_t tiling_id, uint32_t input_idx,
   codes += "  uint32_t cover_cnt = 0;\n";
   codes += "  bool *axis_map = new(std::nothrow) bool(input_size);\n";
   codes += "  if (axis_map == nullptr) {\n";
-  codes += "    ATT_LOGW(\"Create axis_map for input " + std::to_string(input_idx) + " failed!\");\n";
+  codes += "    OP_LOGW(OP_NAME, \"Create axis_map for input " + std::to_string(input_idx) + " failed.\");\n";
   codes += "    return false;\n";
   codes += "  }\n";
   codes += "  for (uint32_t i = 0; i < input_size; ++i) {\n";
   codes += "    axis_map[i] = false;\n";
   codes += "  }\n";
   for (const auto interval : intervals) {
-    if (interval.size() == 1) {
+    if (interval.size() == 1u) {
       codes += "  axis_map[" + GetInputIndex(interval[0]) + "] = true;\n";
     } else {
       codes +=
@@ -124,22 +124,22 @@ inline std::vector<std::string> GetVarsValidCond(
       var_cond.emplace_back(valid_cond);
     }
   }
-  return var_cond;
+  return std::move(var_cond);
 }
 
 void ExtraInfoGenerator::WriteCheckNumFunc(const ArgsManager &args_manager, std::vector<std::string> &def_func,
                                            std::vector<std::string> &call_func) {
-  uint32_t tiling_id = args_manager.GetTilingCaseId();
+  const uint32_t tiling_id = args_manager.GetTilingCaseId();
   uint32_t var_num = args_manager.GetInputAtts().size();
   CodePrinter printer;
   printer.AddLine("bool TilingVarsNumCheck" + std::to_string(tiling_id) + "(gert::TilingContext *context) {");
   std::string valid_cond = "context->GetComputeNodeInfo()->GetInputsNum() != " + std::to_string(var_num);
   printer.AddLine("  if (" + valid_cond + ") {");
-  printer.AddLine("    ATT_LOGW(\"" + valid_cond +
-                  ", current value is [%lu], invalid input num!\", context->GetComputeNodeInfo()->GetInputsNum());");
+  printer.AddLine("    OP_LOGW(OP_NAME, \"" + valid_cond +
+                  ", current value is [%lu], invalid input num.\", context->GetComputeNodeInfo()->GetInputsNum());");
   printer.AddLine("    return false;");
   printer.AddLine("  }");
-  printer.AddLine("  ATT_LOGD(\"TilingVarsNumCheck success!\");");
+  printer.AddLine("  OP_LOGD(OP_NAME, \"TilingVarsNumCheck success.\");");
   printer.AddLine("  return true;");
   printer.AddLine("}");
   def_func.emplace_back(printer.GetOutputStr());
@@ -148,7 +148,7 @@ void ExtraInfoGenerator::WriteCheckNumFunc(const ArgsManager &args_manager, std:
 
 void ExtraInfoGenerator::WriteCheckDtypeFunc(const ArgsManager &args_manager, std::vector<std::string> &def_func,
                                              std::vector<std::string> &call_func) {
-  uint32_t tiling_id = args_manager.GetTilingCaseId();
+  const uint32_t tiling_id = args_manager.GetTilingCaseId();
   auto input_atts = args_manager.GetInputAtts();
   CodePrinter printer;
   std::string valid_cond;
@@ -157,13 +157,13 @@ void ExtraInfoGenerator::WriteCheckDtypeFunc(const ArgsManager &args_manager, st
     valid_cond = "static_cast<uint32_t>(context->GetInputTensor(" + std::to_string(pair.first) +
                  ")->GetDataType()) != " + std::to_string(pair.second.data_type);
     printer.AddLine("  if (" + valid_cond + ") {");
-    printer.AddLine("    ATT_LOGW(\"" + valid_cond +
-                    ", current value is [%u], invalid input dtype!\", context->GetInputTensor(" +
+    printer.AddLine("    OP_LOGW(OP_NAME, \"" + valid_cond +
+                    ", current value is [%u], invalid input dtype.\", context->GetInputTensor(" +
                     std::to_string(pair.first) + ")->GetDataType());");
     printer.AddLine("    return false;");
     printer.AddLine("  }");
   }
-  printer.AddLine("  ATT_LOGD(\"TilingVarsDtypeCheck success!\");");
+  printer.AddLine("  OP_LOGD(OP_NAME, \"TilingVarsDtypeCheck success.\");");
   printer.AddLine("  return true;");
   printer.AddLine("}");
   def_func.emplace_back(printer.GetOutputStr());
@@ -172,7 +172,7 @@ void ExtraInfoGenerator::WriteCheckDtypeFunc(const ArgsManager &args_manager, st
 
 void ExtraInfoGenerator::WriteCheckFormatFunc(const ArgsManager &args_manager, std::vector<std::string> &def_func,
                                               std::vector<std::string> &call_func) {
-  uint32_t tiling_id = args_manager.GetTilingCaseId();
+  const uint32_t tiling_id = args_manager.GetTilingCaseId();
   auto input_atts = args_manager.GetInputAtts();
   CodePrinter printer;
   std::string valid_cond;
@@ -181,13 +181,13 @@ void ExtraInfoGenerator::WriteCheckFormatFunc(const ArgsManager &args_manager, s
     valid_cond = "static_cast<uint32_t>(context->GetInputTensor(" + std::to_string(pair.first) +
                  ")->GetStorageFormat()) != " + std::to_string(pair.second.format);
     printer.AddLine("  if (" + valid_cond + ") {");
-    printer.AddLine("    ATT_LOGW(\"" + valid_cond +
-                    ", current value is [%u], invalid input format!\", context->GetInputTensor(" +
+    printer.AddLine("    OP_LOGW(OP_NAME, \"" + valid_cond +
+                    ", current value is [%u], invalid input format.\", context->GetInputTensor(" +
                     std::to_string(pair.first) + ")->GetStorageFormat());");
     printer.AddLine("    return false;");
     printer.AddLine("  }");
   }
-  printer.AddLine("  ATT_LOGD(\"TilingVarsFormatCheck success!\");");
+  printer.AddLine("  OP_LOGD(OP_NAME, \"TilingVarsFormatCheck success.\");");
   printer.AddLine("  return true;");
   printer.AddLine("}");
   def_func.emplace_back(printer.GetOutputStr());
@@ -221,24 +221,26 @@ Status GetDimCheckCode(std::string &check_codes,
       }
     }
   }
-  for (const auto pair : max_dim) {
-    check_codes += "  if (input" + std::to_string(pair.first) + "_size < " + std::to_string(pair.second) + ") {\n";
-    check_codes += "    ATT_LOGW(\"Shape dim for input" + std::to_string(pair.first) + " is too small!\");\n";
+  for (const auto &dim_info : max_dim) {
+    check_codes +=
+        "  if (input" + std::to_string(dim_info.first) + "_size < " + std::to_string(dim_info.second) + ") {\n";
+    check_codes += "    OP_LOGW(OP_NAME, \"Shape dim for input" + std::to_string(dim_info.first) + " is too small.\");\n";
     check_codes += "    return false;\n";
     check_codes += "  }\n";
   }
-  for (const auto pair : idx_map) {
-    for (const auto elem : pair.second) {
+  for (const auto &map_info : idx_map) {
+    for (const auto elem : map_info.second) {
       if (SameSymbol(elem.first, elem.second)) {
         if (elem.first > elem.second) {
+          ATTLOGW("Irrational shape dim for continous axis map!");
           return FAILED;
         }
       } else {
-        left_value = "input" + std::to_string(pair.first) + "_size";
+        left_value = "input" + std::to_string(map_info.first) + "_size";
         right_value = std::to_string(elem.first < 0 ? (elem.second - elem.first) : (elem.first - elem.second));
         symbol = elem.first < 0 ? " > " : " < ";
         check_codes += "  if (" + left_value + symbol + right_value + ") {\n";
-        check_codes += "    ATT_LOGW(\"Irrational shape dim for continous axis map!\");\n";
+        check_codes += "    OP_LOGW(OP_NAME, \"Irrational shape dim for continous axis map.\");\n";
         check_codes += "    return false;\n";
         check_codes += "  }\n";
       }
@@ -249,17 +251,15 @@ Status GetDimCheckCode(std::string &check_codes,
 
 Status ExtraInfoGenerator::WriteCheckShapeDimFunc(const ArgsManager &args_manager, std::vector<std::string> &def_func,
                                                   std::vector<std::string> &call_func) {
-  uint32_t tiling_id = args_manager.GetTilingCaseId();
+  const uint32_t tiling_id = args_manager.GetTilingCaseId();
   auto axis_map = args_manager.GetAxisMap();
   CodePrinter printer;
   printer.AddLine("bool TilingVarsShapeDimCheck" + std::to_string(tiling_id) + "(gert::TilingContext *context) {");
   std::string check_codes;
-  if (GetDimCheckCode(check_codes, axis_map) != SUCCESS) {
-    return FAILED;
-  }
+  ATT_CHK_STATUS_RET(GetDimCheckCode(check_codes, axis_map), "Generate dim check code failed.");
   printer.AddLine(GetInputSize(args_manager));
   printer.AddLine(check_codes);
-  printer.AddLine("  ATT_LOGD(\"TilingVarsShapeDimCheck success!\");");
+  printer.AddLine("  OP_LOGD(OP_NAME, \"TilingVarsShapeDimCheck success.\");");
   printer.AddLine("  return true;");
   printer.AddLine("}");
   def_func.emplace_back(printer.GetOutputStr());
@@ -269,7 +269,7 @@ Status ExtraInfoGenerator::WriteCheckShapeDimFunc(const ArgsManager &args_manage
 
 void ExtraInfoGenerator::WriteCheckShapeFunc(const ArgsManager &args_manager, std::vector<std::string> &def_func,
                                              std::vector<std::string> &call_func) {
-  uint32_t tiling_id = args_manager.GetTilingCaseId();
+  const uint32_t tiling_id = args_manager.GetTilingCaseId();
   auto axis_map = args_manager.GetAxisMap();
   CodePrinter printer;
   std::string var_name;
@@ -288,8 +288,8 @@ void ExtraInfoGenerator::WriteCheckShapeFunc(const ArgsManager &args_manager, st
           is_first = false;
         } else {
           used_codes += "  if (" + var_name + " != cur_size) {\n";
-          used_codes += "    ATT_LOGW(\"Inconsistent shape for " + var_name + " from input0 and input" +
-                        std::to_string(shape.first) + "!\");\n";
+          used_codes += "    OP_LOGW(OP_NAME, \"Inconsistent shape for " + var_name + " from input0 and input" +
+                        std::to_string(shape.first) + ".\");\n";
           used_codes += "    return false;\n";
           used_codes += "  }\n";
         }
@@ -302,7 +302,7 @@ void ExtraInfoGenerator::WriteCheckShapeFunc(const ArgsManager &args_manager, st
     printer.AddLine(GetInputSize(args_manager));
     printer.AddLine(used_codes);
   }
-  printer.AddLine("  ATT_LOGD(\"TilingVarsShapeCheck success!\");");
+  printer.AddLine("  OP_LOGD(OP_NAME, \"TilingVarsShapeCheck success.\");");
   printer.AddLine("  return true;");
   printer.AddLine("}");
   def_func.emplace_back(printer.GetOutputStr());
@@ -311,7 +311,7 @@ void ExtraInfoGenerator::WriteCheckShapeFunc(const ArgsManager &args_manager, st
 
 void ExtraInfoGenerator::WriteCheckCoverFunc(const ArgsManager &args_manager, std::vector<std::string> &def_func,
                                              std::vector<std::string> &call_func) {
-  uint32_t tiling_id = args_manager.GetTilingCaseId();
+  const uint32_t tiling_id = args_manager.GetTilingCaseId();
   auto axis_map = args_manager.GetAxisContinousMap();
   CodePrinter printer;
   std::string func_code;
@@ -320,11 +320,11 @@ void ExtraInfoGenerator::WriteCheckCoverFunc(const ArgsManager &args_manager, st
     printer.AddLine(GenCheckInputCoverFunc(tiling_id, pair.first, pair.second));
     func_code +=
         "  if (!CheckInput" + std::to_string(pair.first) + "Cover" + std::to_string(tiling_id) + "(context)) {\n";
-    func_code += "    ATT_LOGW(\"Map for input " + std::to_string(pair.first) + " cannot cover all axis!\");\n";
+    func_code += "    OP_LOGW(OP_NAME, \"Map for input " + std::to_string(pair.first) + " cannot cover all axis.\");\n";
     func_code += "    return false;\n";
     func_code += "  }\n";
   }
-  func_code += "  ATT_LOGD(\"TilingVarsCoverCheck success!\");\n";
+  func_code += "  OP_LOGD(OP_NAME, \"TilingVarsCoverCheck success.\");\n";
   func_code += "  return true;\n";
   func_code += "}\n";
   printer.AddLine(func_code);
@@ -336,17 +336,17 @@ void ExtraInfoGenerator::WriteCheckFunc(const ArgsManager &args_manager,
                                         std::pair<std::string, std::string> &func_call_to_def) {
   CodePrinter printer;
   auto input_vars_cond = GetVarsValidCond(args_manager.GetInputVarsRange());
-  uint32_t tiling_id = args_manager.GetTilingCaseId();
+  const uint32_t tiling_id = args_manager.GetTilingCaseId();
 
   printer.AddLine("bool TilingVarsValidCheck" + std::to_string(tiling_id) + "(" + config_.tiling_data_type_name +
                   " &tiling_data) {");
   for (const auto &var_cond : input_vars_cond) {
     printer.AddLine("  if (" + var_cond + ") {");
-    printer.AddLine("    ATT_LOGW(\"" + var_cond + ", invalid input var!\");");
+    printer.AddLine("    OP_LOGW(OP_NAME, \"" + var_cond + ", invalid input var.\");");
     printer.AddLine("    return false;");
     printer.AddLine("  }");
   }
-  printer.AddLine("  ATT_LOGD(\"TilingVarsValidCheck success!\");");
+  printer.AddLine("  OP_LOGD(OP_NAME, \"TilingVarsValidCheck success.\");");
   printer.AddLine("  return true;");
   printer.AddLine("}");
   CodePrinter func_caller;
@@ -359,24 +359,23 @@ void ExtraInfoGenerator::WriteAssignAttAndOutputSize(const ModelInfo &model_info
   std::string add_log = "\n";
   CodePrinter printer;
   // 获取输入数据有效值
-  uint32_t tiling_id = model_info.tiling_case_id;
+  const uint32_t tiling_id = model_info.tiling_case_id;
   auto optional_atts = model_info.graph_input_infos.optional_atts;
 
   if (config_.with_tiling_ctx) {
     printer.AddLine("void AssignAttAndOutputSize" + std::to_string(tiling_id) + "(" + config_.tiling_data_type_name +
                     " &tiling_data, gert::TilingContext *context) {");
-    printer.AddLine("  ATT_LOGD(\"Start assigning attr and output size for tiling case " + std::to_string(tiling_id) +
+    printer.AddLine("  OP_LOGD(OP_NAME, \"Start assigning attr and output size for tiling case " + std::to_string(tiling_id) +
                     ".\");");
     printer.AddLine("  auto attrs = context->GetAttrs();");
     for (const auto &optional_att : optional_atts) {
-      auto var_name = optional_att.second.optional_name + "_ptr";
-      printer.AddLine("  auto " + var_name + " = attrs->GetAttrPointer<" + optional_att.second.data_type + ">(" +
+      auto att_info = optional_att.second;
+      auto var_name = att_info.optional_name + "_ptr";
+      printer.AddLine("  auto " + var_name + " = attrs->GetAttrPointer<" + att_info.data_type + ">(" +
                       std::to_string(optional_att.first) + "U);");
-      printer.AddLine("  " + optional_att.second.data_type + " " + optional_att.second.optional_name + " = *" +
-                      var_name + ";");
-      printer.AddLine("  tiling_data.set_" + optional_att.second.optional_name + "(" +
-                      optional_att.second.optional_name + ");");
-      add_log += ConstructAttLog(optional_att.second.optional_name) + "\n";
+      printer.AddLine("  " + att_info.data_type + " " + att_info.optional_name + " = *" + var_name + ";");
+      printer.AddLine("  tiling_data.set_" + att_info.optional_name + "(" + att_info.optional_name + ");");
+      add_log += ConstructAttLog(att_info.optional_name) + "\n";
     }
     for (uint32_t output_index = 0U; output_index < model_info.output_size; output_index++) {
       printer.AddLine("  tiling_data.set_" + std::string("output") + std::to_string(output_index) +
@@ -389,7 +388,7 @@ void ExtraInfoGenerator::WriteAssignAttAndOutputSize(const ModelInfo &model_info
       add_log += ConstructAttLog("output" + std::to_string(output_index) + "_total_size") + "\n";
     }
     printer.AddLine(add_log);
-    printer.AddLine("  ATT_LOGD(\"Assigned attr and output size for tiling case " + std::to_string(tiling_id) +
+    printer.AddLine("  OP_LOGD(OP_NAME, \"Assigned attr and output size for tiling case " + std::to_string(tiling_id) +
                     " successfully.\");");
     printer.AddLine("}");
   }
@@ -485,18 +484,16 @@ const ModelInfo *ExtraInfoGenerator::GetModelInfo(const uint32_t tiling_key) con
   }
   return nullptr;
 }
-Status ExtraInfoGenerator::GetExtraCheckFuncDef(const ModelInfo &model_info, const ArgsManager &args_manager,
-                                                std::vector<std::string> &impl_codes) {
+Status ExtraInfoGenerator::GetExtraCheckFuncDef(const ArgsManager &args_manager, std::vector<std::string> &impl_codes) {
   if (config_.with_tiling_ctx) {
-    uint32_t tiling_id = args_manager.GetTilingCaseId();
+    const uint32_t tiling_id = args_manager.GetTilingCaseId();
     CodePrinter printer;
     std::vector<std::string> call_func;
     WriteCheckNumFunc(args_manager, impl_codes, call_func);
     WriteCheckDtypeFunc(args_manager, impl_codes, call_func);
     WriteCheckFormatFunc(args_manager, impl_codes, call_func);
-    if (WriteCheckShapeDimFunc(args_manager, impl_codes, call_func) == FAILED) {
-      return FAILED;
-    }
+    ATT_CHK_STATUS_RET(WriteCheckShapeDimFunc(args_manager, impl_codes, call_func),
+                       "Write check shape dim func failed.");
     WriteCheckShapeFunc(args_manager, impl_codes, call_func);
     WriteCheckCoverFunc(args_manager, impl_codes, call_func);
 
@@ -506,7 +503,7 @@ Status ExtraInfoGenerator::GetExtraCheckFuncDef(const ModelInfo &model_info, con
       printer.AddLine("    return false;");
       printer.AddLine("  }");
     }
-    printer.AddLine("  ATT_LOGD(\"TilingInputVarsCheck success!\");");
+    printer.AddLine("  OP_LOGD(OP_NAME, \"TilingInputVarsCheck success.\");");
     printer.AddLine("  return true;");
     printer.AddLine("}");
     impl_codes.emplace_back(printer.GetOutputStr());
@@ -517,13 +514,13 @@ Status ExtraInfoGenerator::GetExtraCheckFuncDef(const ModelInfo &model_info, con
 Status ExtraInfoGenerator::GetAttrCheck(const ArgsManager &args_manager, std::vector<std::string> &impl_codes) {
   if (config_.with_tiling_ctx) {
     CodePrinter printer;
-    auto optional_atts = args_manager.GetOptionalAtts();
-    uint32_t tiling_id = args_manager.GetTilingCaseId();
+    auto &optional_atts = args_manager.GetOptionalAtts();
+    const uint32_t tiling_id = args_manager.GetTilingCaseId();
     printer.AddLine("bool TilingAttrCheck" + std::to_string(tiling_id) + "(gert::TilingContext *context) {");
 
     printer.AddLine("  auto attrs = context->GetAttrs();");
     printer.AddLine("  if (attrs == nullptr) {");
-    printer.AddLine("    ATT_LOGE(\"Pointer context->GetAttrs() is null!\");");
+    printer.AddLine("    OP_LOGE(OP_NAME, \"Pointer context->GetAttrs() is null.\");");
     printer.AddLine("    return false;");
     printer.AddLine("  }");
     for (const auto &optional_att : optional_atts) {
@@ -531,7 +528,7 @@ Status ExtraInfoGenerator::GetAttrCheck(const ArgsManager &args_manager, std::ve
       printer.AddLine("  auto " + var_name + " = attrs->GetAttrPointer<" + optional_att.second.data_type + ">(" +
                       std::to_string(optional_att.first) + "U);");
       printer.AddLine("  if (" + var_name + " == nullptr) {");
-      printer.AddLine("    ATT_LOGW(\"Attr for " + var_name + " is null!\");");
+      printer.AddLine("    OP_LOGW(OP_NAME, \"Attr for " + var_name + " is null.\");");
       printer.AddLine("    return false;");
       printer.AddLine("  }");
       printer.AddLine("  " + optional_att.second.data_type + " " + optional_att.second.optional_name + " = *" +
@@ -539,11 +536,11 @@ Status ExtraInfoGenerator::GetAttrCheck(const ArgsManager &args_manager, std::ve
       auto valid_cond = "(" + optional_att.second.optional_name + " < " + optional_att.second.min_value + ") || (" +
                         optional_att.second.optional_name + " > " + optional_att.second.max_value + ")";
       printer.AddLine("  if (" + valid_cond + ") {");
-      printer.AddLine("    ATT_LOGW(\"" + valid_cond + ", invalid optional att!\");");
+      printer.AddLine("    OP_LOGW(OP_NAME, \"" + valid_cond + ", invalid optional att.\");");
       printer.AddLine("    return false;");
       printer.AddLine("  }");
     }
-    printer.AddLine("  ATT_LOGD(\"TilingAttrCheck success!\");");
+    printer.AddLine("  OP_LOGD(OP_NAME, \"TilingAttrCheck success.\");");
     printer.AddLine("  return true;");
     printer.AddLine("}");
     impl_codes.emplace_back(printer.GetOutputStr());
@@ -551,19 +548,18 @@ Status ExtraInfoGenerator::GetAttrCheck(const ArgsManager &args_manager, std::ve
   return SUCCESS;
 }
 
-Status ExtraInfoGenerator::TilingBackAxisFuncDef(const ModelInfo &model_info, const ArgsManager &args_manager,
-                                                 std::string &impl_code) {
+Status ExtraInfoGenerator::TilingBackAxisFuncDef(const ArgsManager &args_manager, std::string &impl_code) {
   if (config_.with_tiling_ctx) {
-    uint32_t tiling_id = args_manager.GetTilingCaseId();
+    const uint32_t tiling_id = args_manager.GetTilingCaseId();
     auto axis_map = args_manager.GetAxisMap();
     CodePrinter printer;
     std::string used_code;
     printer.AddLine("bool SetAxisSize" + std::to_string(tiling_id) + "(" + config_.tiling_data_type_name +
                     " &tiling_data, gert::TilingContext *context) {");
-    printer.AddLine("  ATT_LOGD(\"Start setting axis size!\");");
+    printer.AddLine("  OP_LOGD(OP_NAME, \"Start setting axis size.\");");
     for (const auto pair : axis_map) {
       for (const auto shape : pair.second) {
-        if (shape.second.size() == 1) {
+        if (shape.second.size() == 1u) {
           used_code += "  uint32_t " + pair.first + "_size = context->GetInputShape(" + std::to_string(shape.first) +
                        ")->GetStorageShape().GetDim(" + GetIdx(shape.first, shape.second[0]) + ");\n";
         } else {
@@ -575,17 +571,47 @@ Status ExtraInfoGenerator::TilingBackAxisFuncDef(const ModelInfo &model_info, co
           used_code += "  }\n";
         }
         used_code += "  tiling_data.set_" + pair.first + "(" + pair.first + "_size);\n";
-        used_code += "  ATT_LOGD(\"Start " + pair.first + " to %d.\", tiling_data.get_" + pair.first + "());\n";
+        used_code += "  OP_LOGD(OP_NAME, \"Start " + pair.first + " to %d.\", tiling_data.get_" + pair.first + "());\n";
         break;
       }
     }
-    if (used_code.size() > 0) {
+    if (used_code.size() > 0u) {
       printer.AddLine(GetInputSize(args_manager));
       printer.AddLine(used_code);
     }
     printer.AddLine("  return true;");
     printer.AddLine("}");
     impl_code = printer.GetOutputStr();
+  }
+  return SUCCESS;
+}
+
+Status ExtraInfoGenerator::GenWorkSpacePass(std::string &impl_code) {
+  Expr workspace_size;
+  std::string tiling_case_id;
+  std::set<std::string> arg_names;
+  for (const auto &model_info : model_info_list_) {
+    std::string tiling_case_id = std::to_string(model_info.tiling_case_id);
+    workspace_size = model_info.workspace_size;
+    if (workspace_size == nullptr) {
+      workspace_size = CreateExpr(0);
+    }
+    impl_code += "bool GetWorkSpaceSize" + tiling_case_id + "(" + config_.tiling_data_type_name + "& tiling_data)\n";
+    impl_code += "{\n";
+    impl_code += "  OP_LOGD(OP_NAME, \"Start setting workspace for case " + tiling_case_id + ".\");\n";
+    for (const auto &arg : workspace_size->GetPrimaryArgs()) {
+      if (arg->GetExprType() == ge::expression::ExprType::EXPR_VARIABLE) {
+        arg_names.insert(arg->Str());
+      }
+    }
+    for (const auto &arg : arg_names) {
+      impl_code += "  double " + arg + " = static_cast<double>(tiling_data.get_" + arg + "());\n";
+    }
+    impl_code += "  tiling_data.set_workspaceSize(static_cast<uint32_t>(" + workspace_size->Str() + "));\n";
+    impl_code += "  OP_LOGD(OP_NAME, \"Setting workspace to %u for case " + tiling_case_id + ".\", tiling_data.get_workspaceSize());\n";
+    impl_code += "  return true;\n";
+    impl_code += "}\n";
+    impl_code += "\n";
   }
   return SUCCESS;
 }

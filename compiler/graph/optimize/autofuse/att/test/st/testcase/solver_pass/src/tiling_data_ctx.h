@@ -18,6 +18,7 @@ BEGIN_TILING_DATA_DEF(TilingData)
     TILING_DATA_FIELD_DEF(uint32_t, block_dim)
     TILING_DATA_FIELD_DEF(uint32_t, corenum)
     TILING_DATA_FIELD_DEF(uint32_t, ub_size)
+    TILING_DATA_FIELD_DEF(uint32_t, workspaceSize)
 
   // definitions of InputParams
     TILING_DATA_FIELD_DEF(uint32_t, A)

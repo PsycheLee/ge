@@ -15,6 +15,7 @@
  */
 
 #include <iostream>
+#include "op_log.h"
 #include "tiling_data.h"
 using namespace optiling;
 

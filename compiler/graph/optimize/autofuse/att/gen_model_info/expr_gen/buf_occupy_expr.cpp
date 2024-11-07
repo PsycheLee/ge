@@ -20,18 +20,13 @@
 
 namespace att {
 const std::unordered_map<HardwareDef, std::string> kScope2Str = {
-  {HardwareDef::L1, "L1"},
-  {HardwareDef::UB, "UB"},
-  {HardwareDef::L0A, "L0A"},
-  {HardwareDef::L0B, "L0B"},
-  {HardwareDef::L0C, "L0C"},
-  {HardwareDef::BTBUF, "BTBUF"},
-  {HardwareDef::GM, "GM"},
-  {HardwareDef::HARDWAREERR, "INVALID"}
-};
+    {HardwareDef::L1, "L1"},   {HardwareDef::UB, "UB"},
+    {HardwareDef::L0A, "L0A"}, {HardwareDef::L0B, "L0B"},
+    {HardwareDef::L0C, "L0C"}, {HardwareDef::BTBUF, "BTBUF"},
+    {HardwareDef::GM, "GM"},   {HardwareDef::HARDWAREERR, "INVALID"}};
 
-void BufOccupyExpr::SummaryBufferOccup(std::unordered_map<HardwareDef, Expr> &current_occup,
-                                       const HardwareDef scope, Expr &new_occup) {
+void BufOccupyExpr::SummaryBufferOccup(std::unordered_map<HardwareDef, Expr> &current_occup, const HardwareDef scope,
+                                       Expr &new_occup) {
   if (current_occup.find(scope) == current_occup.end()) {
     current_occup[scope] = new_occup;
   } else {
@@ -61,48 +56,65 @@ Status BufOccupyExpr::GetCoTensorSizeExpr(const std::vector<std::vector<TensorPt
   return SUCCESS;
 }
 
+Status BufOccupyExpr::GetOccupInContainer(ContainerPtr &container, Expr &container_occup_expr) {
+  std::set<TensorPtr> co_tensors;  // 收集所用有同存节点的tensor
+  for (const auto &tensors : container->GetCoTensors()) {
+    for (const auto &tensor : tensors) {
+      co_tensors.insert(tensor);
+    }
+  }
+  // 获取共存tensor size total
+  ATT_CHK_STATUS_RET(GetCoTensorSizeExpr(container->GetCoTensors(), container_occup_expr), "Get tensor size failed.");
+  for (const auto &tensor : container->allocated_tensors) {
+    if (co_tensors.find(tensor) != co_tensors.end()) {
+      continue;
+    }
+    // 对于单个container内的占用，取max
+    Expr tensor_size_expr = ArgListManager::GetInstance().GetArgExpr(tensor->name);
+    ATT_CHECK_NOTNULL(tensor_size_expr, "Tensor [%s] has no expr.", tensor->name.c_str());
+    if (container_occup_expr != nullptr) {
+      container_occup_expr = ge::expression::Max(container_occup_expr, tensor_size_expr);
+    } else {
+      container_occup_expr = tensor_size_expr;
+    }
+  }
+  // 最大tensor_size * buffer_num
+  Expr buffer_num_expr = ArgListManager::GetInstance().GetArgExpr(container->name);
+  if (buffer_num_expr != nullptr) {
+    container_occup_expr = ge::expression::Mul(container_occup_expr, buffer_num_expr);
+  }
+  ATT_CHECK_NOTNULL(container_occup_expr, "Container [%s] has no expr.", container->name.c_str());
+  ATTLOGD("Get container [%s] occupy : [%s]", container->name.c_str(), container_occup_expr->Str().c_str());
+  if ((container->align != nullptr) && !(container->align->Eq(CreateExpr(1)))) {
+    container_occup_expr = Mul(Ceiling(Div(container_occup_expr, container->align)), container->align);
+  }
+  return SUCCESS;
+}
+
 Status BufOccupyExpr::GetBufferOccupInContainer(std::unordered_map<HardwareDef, Expr> &buffer_occup,
                                                 std::map<std::string, Expr> &container_exprs) {
   for (auto &container : tuning_space_->containers) {
     Expr container_occup_expr;
-    std::set<TensorPtr> co_tensors;  // 收集所用有同存节点的tensor
-    for (const auto &tensors : container->GetCoTensors()) {
-      for (const auto &tensor : tensors) {
-        co_tensors.insert(tensor);
-      }
-    }
-    // 获取共存tensor size total
-    ATT_CHK_STATUS_RET(GetCoTensorSizeExpr(container->GetCoTensors(), container_occup_expr),
-                       "Get tensor size failed.");
-    for (const auto &tensor :container->allocated_tensors) {
-      if (co_tensors.find(tensor) != co_tensors.end()) {
-        continue;
-      }
-      // 对于单个container内的占用，取max
-      Expr tensor_size_expr = ArgListManager::GetInstance().GetArgExpr(tensor->name);
-      ATT_CHECK_NOTNULL(tensor_size_expr, "Tensor [%s] has no expr.", tensor->name.c_str());
-      if (container_occup_expr != nullptr) {
-        container_occup_expr = ge::expression::Max(container_occup_expr, tensor_size_expr);
-      } else {
-        container_occup_expr = tensor_size_expr;
-      }
-    }
-    // 最大tensor_size * buffer_num
-    Expr buffer_num_expr = ArgListManager::GetInstance().GetArgExpr(container->name);
-    if (buffer_num_expr != nullptr) {
-      container_occup_expr = ge::expression::Mul(container_occup_expr, buffer_num_expr);
-    }
-    ATT_CHECK_NOTNULL(container_occup_expr, "Container [%s] has no expr.", container->name.c_str());
-    ATTLOGD("Get container [%s] occupy : [%s]", container->name.c_str(),
-            container_occup_expr->Str().c_str());
-    if ((container->align != nullptr) && !(container->align->Eq(CreateExpr(1)))) {
-      container_occup_expr = Mul(Ceiling(Div(container_occup_expr, container->align)), container->align);
-    }
+    ATT_CHK_STATUS_RET(GetOccupInContainer(container, container_occup_expr), "Get container occupy failed.");
     container_exprs[container->name] = container_occup_expr;
     for (const auto &scope : container->buf_location) {
       SummaryBufferOccup(buffer_occup, scope, container_occup_expr);
       ATT_CHECK_NOTNULL(buffer_occup[scope], "Get scope [%d] occupy faild.", static_cast<int32_t>(scope));
       ATTLOGD("Get scope [%d] occupy : [%s]", static_cast<int32_t>(scope), buffer_occup[scope]->Str().c_str());
+    }
+  }
+  return SUCCESS;
+}
+
+Status BufOccupyExpr::GetTotalGlobalOccup(Expr &global_occup_expr) {
+  Expr container_occup_expr;
+  for (auto &container : tuning_space_->global_containers) {
+    ATT_CHK_STATUS_RET(GetOccupInContainer(container, container_occup_expr), "Get container occupy failed.");
+    ATTLOGD("Get container [%s] occupy : [%s]", container->name.c_str(), container_occup_expr->Str().c_str());
+    if (global_occup_expr != nullptr) {
+      global_occup_expr = Max(global_occup_expr, container_occup_expr);
+    } else {
+      global_occup_expr = container_occup_expr;
     }
   }
   return SUCCESS;
@@ -122,5 +134,4 @@ Status BufOccupyExpr::GetTotalBufferOccup(std::unordered_map<HardwareDef, Expr> 
   return SUCCESS;
 }
 
-} // namespace att
-
+}  // namespace att

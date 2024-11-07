@@ -274,6 +274,7 @@ TEST_F(TestAutoFuse, case0)
   res = GenTilingImpl(op_name, graphs, options);
   EXPECT_EQ(res, true);
   auto ret = std::system("cp ../test/st/testcase/tiling_func_main_auto_fuse.cpp ./ -f");
+  ret = std::system("cp ../test/st/testcase/op_log.h ./ -f");
   ret = std::system("cp -r ../test/st/testcase/stub/tiling ./ -f");
   ret = std::system("cp -r ../test/st/testcase/stub/register ./ -f");
   EXPECT_EQ(ret, 0);

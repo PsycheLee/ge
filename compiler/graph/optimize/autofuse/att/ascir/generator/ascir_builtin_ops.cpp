@@ -29,6 +29,10 @@ REG_ASC_IR_1IO(Output);
 REG_ASC_IR_1IO(Load).UseFirstInputDataType().UseFirstInputView();
 REG_ASC_IR_1IO(Broadcast).UseFirstInputDataType();
 REG_ASC_IR_1IO(Store).UseFirstInputDataType().UseFirstInputView();
+
+//这里先打桩用来测试
+REG_ASC_IR_1IO(WorkspaceWithInput).UseFirstInputDataType().UseFirstInputView();
+
 /*
  * todo nop比较特别，不确定是不是缺陷，原定义中，GEIR与ASCIR是不同的，GEIR多了个必选属性
 namespace ge {

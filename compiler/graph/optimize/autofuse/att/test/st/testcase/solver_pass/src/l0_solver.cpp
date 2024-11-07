@@ -2,12 +2,12 @@
 #include <iostream>
 #include <memory.h>
 #ifdef DEBUG
-#define ATT_LOG(log)
+#define OP_LOG(log)
 do {
   std::cout << "[ERROR]" << log << std::endl;
 } while (0)
 #else
-#define ATT_LOG(log)
+#define OP_LOG(log)
 #endif
 namespace att {
 // L0Var的备选值的个数
@@ -410,36 +410,36 @@ void L0TileSolver::UpdateAlign() {
  *   - max_value、align 和 prompt_align 是否都不等于0。
  *   - align 是否不大于 prompt_align。
  *
- * 如果以上任何一个条件不满足，函数将通过 ATT_LOG 宏记录一条错误消息，并返回
+ * 如果以上任何一个条件不满足，函数将通过 OP_LOG 宏记录一条错误消息，并返回
  * false，表示输入无效。如果所有条件都满足，函数返回 true，表示输入有效。
  *
  * @return 如果输入数据有效，则返回 true；否则返回 false。
  */
 bool L0TileSolver::CheckInput() {
   if (input_.l0_vars == nullptr) {
-    ATT_LOG("Input basevar is null");
+    OP_LOG("Input basevar is null");
     return false;
   }
   if (input_.size == 0u) {
-    ATT_LOG("Size is 0, no l0 arg to be solved");
+    OP_LOG("Size is 0, no l0 arg to be solved");
     return false;
   }
   if (input_.size > MAX_L0_VAR_NUM) {
-    ATT_LOG("L0 solver does not support more than 3 input args");
+    OP_LOG("L0 solver does not support more than 3 input args");
     return false;
   }
   if (input_.core_num == 0) {
-    ATT_LOG("Corenum is 0");
+    OP_LOG("Corenum is 0");
     return false;
   }
   for (uint32_t i = 0u; i < input_.size; i++) {
     auto var = input_.l0_vars[i];
     if ((var.max_value == 0) || (var.align == 0) || (var.prompt_align == 0)) {
-      ATT_LOG("Input [" + std::to_string(i) + "] exists 0");
+      OP_LOG("Input [" + std::to_string(i) + "] exists 0");
       return false;
     }
     if (var.align > var.prompt_align) {
-      ATT_LOG("Input [" + std::to_string(i) +
+      OP_LOG("Input [" + std::to_string(i) +
               "] align is larger than prompt align");
       return false;
     }
@@ -474,11 +474,11 @@ void L0TileSolver::InitInput() {
  * 检查输出数据的有效性
  *
  * 这个函数用于检查 L0TileSolver 类的输出数据是否有效。它首先检查 output_
- * 指针是否为空。如果 output_ 指针为空，通过 ATT_LOG 宏记录一条错误消息，并返回
+ * 指针是否为空。如果 output_ 指针为空，通过 OP_LOG 宏记录一条错误消息，并返回
  * false，表示输出无效。
  *
  * 接着，函数遍历 output_ 数组中的每个元素。对于每个元素，它检查其值是否为
- * 0。如果发现任何一个元素的值为 0，函数会通过 ATT_LOG
+ * 0。如果发现任何一个元素的值为 0，函数会通过 OP_LOG
  * 宏记录相应的错误消息，并返回 false，表示输出数据中存在无效的元素。
  *
  * 如果输出数据有效，即 output_ 指针不为空且 output_ 数组中没有 0
@@ -488,12 +488,12 @@ void L0TileSolver::InitInput() {
  */
 bool L0TileSolver::CheckOutput() {
   if (output_ == nullptr) {
-    ATT_LOG("Output is null");
+    OP_LOG("Output is null");
     return false;
   }
   for (uint32_t i = 0u; i < input_.size; i++) {
     if (output_[i] == 0u) {
-      ATT_LOG("Output [" + std::to_string(i) + "] is 0");
+      OP_LOG("Output [" + std::to_string(i) + "] is 0");
       return false;
     }
   }
@@ -508,7 +508,7 @@ bool L0TileSolver::Run() {
   // 检查输入数据的有效性
   if (!CheckInput()) {
     // 如果输入检查失败，则记录一条错误日志，并返回 false
-    ATT_LOG("Check input failed");
+    OP_LOG("Check input failed");
     return false;
   }
 
@@ -534,7 +534,7 @@ bool L0TileSolver::Run() {
   // 检查输出数据的有效性
   if (!CheckOutput()) {
     // 如果输出检查失败，则记录一条错误日志，并返回 false
-    ATT_LOG("Check output failed");
+    OP_LOG("Check output failed");
     return false;
   }
 

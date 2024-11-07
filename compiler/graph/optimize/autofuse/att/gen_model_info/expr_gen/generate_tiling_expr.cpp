@@ -34,6 +34,20 @@ Status GenerateTilingExpr::GetBufConstraint(std::map<HardwareDef, Expr> &hardwar
   return SUCCESS;
 }
 
+Status GenerateTilingExpr::GetWorkSpaceSize(Expr &workspaceSize, std::map<HardwareDef, Expr> &hardware_cons) {
+  Expr block_dim = nullptr;
+  auto iter = hardware_cons.find(HardwareDef::CORENUM);
+  if (iter != hardware_cons.end()) {
+    block_dim = iter->second;
+  }
+  ATT_CHECK_NOTNULL(block_dim, "Create block dim failed."); 
+  BufOccupEvaluatorExprPtr buf_evaluator = MakeShared<BufOccupyExpr>(tuning_space_);
+  ATT_CHECK_NOTNULL(buf_evaluator, "Create buff evaluator expr failed.");
+  ATT_CHK_STATUS_RET(buf_evaluator->GetTotalGlobalOccup(workspaceSize), "Collect buf constraints failed.");
+  workspaceSize = Mul(block_dim, workspaceSize);
+  return SUCCESS;
+}
+
 Status GenerateTilingExpr::GetPipePerformance(std::map<PipeType, Expr> &pipe_perf_object) {
   PipePerfExpr pipe_perf(tuning_space_);
   ATT_CHK_STATUS_RET(pipe_perf.GetPerfExpr(pipe_perf_object), "Get tiling performance failed.");
@@ -61,8 +75,7 @@ Status GenerateTilingExpr::GetCoreConstraint(std::map<HardwareDef, Expr> &hardwa
 }
 
 Status GenerateTilingExpr::MakeArg(const SubAxisPtr &sub_axis,
-                                   std::map<SubAxisPtr, std::set<HardwareDef>> related_scopes,
-                                   AttAxisPtr &arg_info) {
+                                   std::map<SubAxisPtr, std::set<HardwareDef>> related_scopes, AttAxisPtr &arg_info) {
   arg_info->name = sub_axis->name;
   arg_info->axis_pos = sub_axis->axis_type;
   arg_info->is_node_innerest_dim = sub_axis->is_node_innerest_dim;
@@ -90,7 +103,7 @@ Status GenerateTilingExpr::MakeArg(const SubAxisPtr &sub_axis,
     size->align = sub_axis->align;
     size->value_range = sub_axis->value_range;
     if (related_scopes.find(sub_axis) != related_scopes.end()) {
-      for (auto &scope: related_scopes[sub_axis]) {
+      for (auto &scope : related_scopes[sub_axis]) {
         size->related_scope.emplace_back(scope);
       }
     }
@@ -104,8 +117,7 @@ Status GenerateTilingExpr::GetSubAxisArgs(std::vector<AttAxisPtr> &arg_lists) {
   for (const auto &sub_axis : tuning_space_->sub_axes) {
     auto arg_info = MakeShared<AttAxis>();
     ATT_CHECK_NOTNULL(arg_info, "Create att axis failed.");
-    ATT_CHK_STATUS_RET(MakeArg(sub_axis, tuning_space_->related_scopes, arg_info),
-                       "Make arg info failed.");
+    ATT_CHK_STATUS_RET(MakeArg(sub_axis, tuning_space_->related_scopes, arg_info), "Make arg info failed.");
     relation[sub_axis] = arg_info;
     arg_lists.emplace_back(arg_info);
   }
@@ -193,10 +205,8 @@ Status GenerateTilingExpr::GetTensorExpr(std::map<std::string, Expr> &tensor_exp
   return SUCCESS;
 }
 
-
 Status GenerateTilingExpr::Generate(ModelInfo &model_info) {
-  ATT_CHK_STATUS_RET(ArgListManager::GetInstance().LoadArgList(tuning_space_),
-                     "Get tuning args failed.");
+  ATT_CHK_STATUS_RET(ArgListManager::GetInstance().LoadArgList(tuning_space_), "Get tuning args failed.");
   ATTLOGD("Get tuning args success.");
 
   // ATT_CHK_STATUS_RET(GetTensorExpr(model_info.tensor_exprs), "Get tensor expr failed.");
@@ -205,20 +215,21 @@ Status GenerateTilingExpr::Generate(ModelInfo &model_info) {
                      "Get buf constraints failed.");
   ATTLOGD("Get buf constraints success.");
 
-  ATT_CHK_STATUS_RET(GetCoreConstraint(model_info.hardware_cons),
-                     "Get core constraints failed.");
+  ATT_CHK_STATUS_RET(GetCoreConstraint(model_info.hardware_cons), "Get core constraints failed.");
   ATTLOGD("Get core constraints success.");
 
-  ATT_CHK_STATUS_RET(GetPipePerformance(model_info.objects),
-                     "Get perf objects failed.");
+  ATT_CHK_STATUS_RET(GetPipePerformance(model_info.objects), "Get perf objects failed.");
   ATTLOGD("Get perf objects success.");
+
+  ATT_CHK_STATUS_RET(GetWorkSpaceSize(model_info.workspace_size, model_info.hardware_cons),
+                     "Get workspace size failed.");
+  ATTLOGD("Get workspace size success.");
 
 #ifdef OPEN_SPARSE
   GetSparseArgs(model_info.sparse_args, model_info.sparse_args_name);
 #endif
 
-  ATT_CHK_STATUS_RET(GetSubAxisArgs(model_info.arg_list),
-                     "Get args list failed.");
+  ATT_CHK_STATUS_RET(GetSubAxisArgs(model_info.arg_list), "Get args list failed.");
   ATTLOGD("Get args list success.");
 
   GetAxisConstraints(model_info.eq_exprs, model_info.leq_exprs);
@@ -230,5 +241,3 @@ Status GenerateTilingExpr::Generate(ModelInfo &model_info) {
 }
 
 }  // namespace att
-
-

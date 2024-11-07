@@ -16,6 +16,39 @@
 #include "solver_pass_manager.h"
 
 namespace att {
+std::string SolverPassManager::ObtainRelatedArgs(std::vector<Expr> used_exprs) {
+  std::map<Expr, std::string> impl;
+  std::string core_num = "";
+  std::string impl_codes = "";
+  auto iter = g_hardware_name_map.find(HardwareDef::CORENUM);
+  if (iter != g_hardware_name_map.end()) {
+    core_num = iter->second;
+  }
+  for (const auto &arg : args_manager_.GetInputVars()) {
+    if (core_num == arg->Str()) {
+      impl[arg] = "    double " + arg->Str() + " = tiling_data.get_corenum();\n";
+    } else {
+      impl[arg] = "    double " + arg->Str() + " = tiling_data.get_" + arg->Str() + "();\n";
+    }
+  }
+  for (const auto &pair : args_manager_.GetConstVars()) {
+    impl[pair.first] = "    double " + pair.first->Str() + " = " + std::to_string(pair.second) + ";\n";
+  }
+  for (const auto &arg : args_manager_.GetSearchableVars()) {
+    impl[arg] = "    double " + arg->Str() + " = tiling_data.get_" + arg->Str() + "();\n";
+  }
+  for (const auto &pair : impl) {
+    for (const auto &expr : used_exprs) {
+      if (expr->ContainVar(pair.first)) {
+        impl_codes += pair.second;
+        break;
+      }
+    }
+  }
+  return impl_codes;
+}
+
+
 bool SolverPassManager::CheckArgExist(Expr new_arg, std::vector<Expr> args) {
   for (auto arg : args) {
     if ((arg != nullptr) && (new_arg != nullptr)) {
@@ -273,36 +306,12 @@ std::pair<std::string, std::string> SolverPassManager::GeneralSolverPassGen() {
 }
 
 std::string SolverPassManager::GetObjFunc() {
-  std::map<Expr, std::string> impl;
-  std::string impl_codes = "";
-  std::string core_num;
+  std::vector<Expr> obj_vec;
   std::map<PipeType, Expr> objs = args_manager_.GetObjectFunc();
-  auto iter = g_hardware_name_map.find(HardwareDef::CORENUM);
-  if (iter != g_hardware_name_map.end()) {
-    core_num = iter->second;
+  for (const auto &obj : objs) {
+    obj_vec.emplace_back(obj.second);
   }
-  for (const auto &arg : args_manager_.GetInputVars()) {
-    if (core_num == arg->Str()) {
-      impl[arg] = "    double " + arg->Str() + " = tiling_data.get_corenum();\n";
-    } else {
-      impl[arg] = "    double " + arg->Str() + " = tiling_data.get_" + arg->Str() + "();\n";
-    }
-  }
-  for (const auto &pair : args_manager_.GetConstVars()) {
-    impl[pair.first] = "    double " + pair.first->Str() + " = " + std::to_string(pair.second) + ";\n";
-  }
-  for (const auto &arg : args_manager_.GetSearchableVars()) {
-    impl[arg] = "    double " + arg->Str() + " = tiling_data.get_" + arg->Str() + "();\n";
-  }
-  for (const auto &pair : impl) {
-    for (const auto &obj : objs) {
-      if (obj.second->ContainVar(pair.first)) {
-        impl_codes += pair.second;
-        break;
-      }
-    }
-  }
-  return impl_codes;
+  return ObtainRelatedArgs(obj_vec);
 }
 
 std::pair<std::string, std::string> SolverPassManager::GenObjPass() {

@@ -254,7 +254,7 @@ static std::string GenVarVal() {
   general_solver += "    {\n";
   general_solver += "        if (var_num == 0)\n";
   general_solver += "        {\n";
-  general_solver += "            throw \"var_num = 0!\";\n";
+  general_solver += "            throw \"var_num = 0.\";\n";
   general_solver += "        }\n";
   general_solver += "        var_num_ = var_num;\n";
   general_solver += "        obj_ = obj;\n";
@@ -289,7 +289,7 @@ static std::string ConstructResult() {
   general_solver += "    {\n";
   general_solver += "        if (top_num == 0)\n";
   general_solver += "        {\n";
-  general_solver += "            throw \"top_num = 0!\";\n";
+  general_solver += "            throw \"top_num = 0.\";\n";
   general_solver += "        }\n";
   general_solver += "        solution_num_ = 0;\n";
   general_solver += "        top_n_ = top_num;\n";
@@ -414,7 +414,7 @@ static std::string ConstructConsInfo() {
   general_solver += "    {\n";
   general_solver += "        if (num_leq == 0)\n";
   general_solver += "        {\n";
-  general_solver += "            throw \"num_leq = 0!\";\n";
+  general_solver += "            throw \"num_leq = 0.\";\n";
   general_solver += "        }\n";
   general_solver += "        leq_num = num_leq;\n";
   general_solver += "        leqs = new(std::nothrow) double[leq_num];\n";
@@ -450,7 +450,7 @@ static std::string ConstructMomentum() {
   general_solver += "    {\n";
   general_solver += "        if (var_num == 0)\n";
   general_solver += "        {\n";
-  general_solver += "            throw \"var_num = 0!\";\n";
+  general_solver += "            throw \"var_num = 0.\";\n";
   general_solver += "        }\n";
   general_solver += "        momentum = new(std::nothrow) double[var_num];\n";
   general_solver += GenNullThrow("momentum", "        ");
@@ -794,7 +794,7 @@ static std::string GenAddVarVal() {
   general_solver += "{\n";
   general_solver += "    uint64_t rec_num = solution_num_;\n";
   general_solver += "    if (rec_num > MAX_SOLUTION) {\n";
-  general_solver += "        ATT_LOGE(\"Too much solutions!\");\n";
+  general_solver += "        OP_LOGE(OP_NAME, \"Too much solutions.\");\n";
   general_solver += "        return false;\n";
   general_solver += "    }\n";
   general_solver += "    uint32_t cnt_num = 0;\n";
@@ -885,10 +885,10 @@ static std::string GenGetDescent() {
   general_solver += "UpdateDirection GeneralSolver::GetDescent(uint64_t *vars, int32_t idx, FuncInfo func_info)\n";
   general_solver += "{\n";
   general_solver += "    if ((idx < 0) || (idx >= var_info_->var_num)) {\n";
-  general_solver += "        ATT_LOGE(\"idx illegal!\");\n";
+  general_solver += "        OP_LOGE(OP_NAME, \"idx illegal.\");\n";
   general_solver += "        return UpdateDirection::NONE;\n";
   general_solver += "    }\n";
-  general_solver += "    double weight[cons_info_->leq_num];\n";
+  general_solver += "    double *weight = (double *)malloc(cons_info_->leq_num * sizeof(double));\n";
   general_solver += "    UpdateLeqs(vars, -1, weight);\n";
   general_solver += "    double cur_val = GetFuncVal(vars, weight, func_info);\n";
 
@@ -1118,7 +1118,7 @@ static std::string GenGetCoarseLoc() {
   general_solver += "\n";
   general_solver += "    int32_t idx = update_info->idx;\n";
   general_solver += "    if ((idx < 0) || (idx >= var_info_->var_num)) {\n";
-  general_solver += "        ATT_LOGE(\"idx illegal!\");\n";
+  general_solver += "        OP_LOGE(OP_NAME, \"idx illegal.\");\n";
   general_solver += "        return false;\n";
   general_solver += "    }\n";
   general_solver += "    uint64_t thres = update_info->thres;\n";
@@ -1166,7 +1166,7 @@ static std::string GenGetFineLoc() {
   general_solver += "\n";
   general_solver += "    int32_t idx = update_info->idx;\n";
   general_solver += "    if ((idx < 0) || (idx >= var_info_->var_num)) {\n";
-  general_solver += "        ATT_LOGE(\"idx illegal!\");\n";
+  general_solver += "        OP_LOGE(OP_NAME, \"idx illegal.\");\n";
   general_solver += "        return false;\n";
   general_solver += "    }\n";
   general_solver += "    UpdateDirection update_direction = update_info->update_direction;\n";
@@ -1239,7 +1239,7 @@ static std::string GenGetPeerLoc() {
   general_solver += "    Locality rec_locality;\n";
   general_solver += "    int32_t idx = update_info->idx;\n";
   general_solver += "    if ((idx < 0) || (idx >= var_info_->var_num)) {\n";
-  general_solver += "        ATT_LOGE(\"idx illegal!\");\n";
+  general_solver += "        OP_LOGE(OP_NAME, \"idx illegal.\");\n";
   general_solver += "        return false;\n";
   general_solver += "    }\n";
   general_solver += "    uint64_t rec_value = var_info_->cur_vars[idx];\n";
@@ -1457,7 +1457,7 @@ static std::string GenLocateRegion() {
   general_solver += AddAnotationBlock(strs);
   general_solver += "bool GeneralSolver::LocateRegion()\n";
   general_solver += "{\n";
-  general_solver += "    ATT_LOGD(\"Infeasible solution, start locating feasible region.\");\n";
+  general_solver += "    OP_LOGD(OP_NAME, \"Infeasible solution, start locating feasible region.\");\n";
   general_solver += "    Locality best_locality = Locality::REJECT;\n";
   general_solver += "    double init_obj = GetSmoothObj(var_info_->cur_vars);\n";
   general_solver += "    for (int32_t idx = 0; idx < var_info_->var_num; idx++)\n";
@@ -1480,11 +1480,11 @@ static std::string GenLocateRegion() {
   general_solver += "    if (best_locality == Locality::REJECT || !GetBestChoice())\n";
   general_solver += "    {\n";
   general_solver +=
-      "        ATT_LOGW(\"There is no nonredundant variables that can approximate the feasible region.\");\n";
+      "        OP_LOGW(OP_NAME, \"There is no nonredundant variables that can approximate the feasible region.\");\n";
   general_solver += "        return false;\n";
   general_solver += "    }\n";
   general_solver += "    UpdateBestVar();\n";
-  general_solver += "    ATT_LOGD(\"Located feasible region successfully.\");\n";
+  general_solver += "    OP_LOGD(OP_NAME, \"Located feasible region successfully.\");\n";
   general_solver += "    return true;\n";
   general_solver += "}\n";
   general_solver += "\n";
@@ -1566,7 +1566,7 @@ static std::string GenSearchLoc() {
   general_solver += "    TunePriority rec_priority;\n";
   general_solver += "    int32_t idx = update_info->idx;\n";
   general_solver += "    if ((idx < 0) || (idx >= var_info_->var_num)) {\n";
-  general_solver += "        ATT_LOGE(\"idx illegal!\");\n";
+  general_solver += "        OP_LOGE(OP_NAME, \"idx illegal.\");\n";
   general_solver += "        return false;\n";
   general_solver += "    }\n";
   general_solver += "    uint64_t thres = update_info->thres;\n";
@@ -1611,7 +1611,7 @@ static std::string GenGetHarmlessLoc() {
   general_solver += "    TunePriority rec_priority;\n";
   general_solver += "    int32_t idx = update_info->idx;\n";
   general_solver += "    if ((idx < 0) || (idx >= var_info_->var_num)) {\n";
-  general_solver += "        ATT_LOGE(\"idx illegal!\");\n";
+  general_solver += "        OP_LOGE(OP_NAME, \"idx illegal.\");\n";
   general_solver += "        return false;\n";
   general_solver += "    }\n";
   general_solver += "    uint64_t thres = update_info->thres;\n";
@@ -1654,7 +1654,7 @@ static std::string GenGetDilatedLoc() {
   general_solver += "{\n";
   general_solver += "    int32_t idx = update_info->idx;\n";
   general_solver += "    if ((idx < 0) || (idx >= var_info_->var_num)) {\n";
-  general_solver += "        ATT_LOGE(\"idx illegal!\");\n";
+  general_solver += "        OP_LOGE(OP_NAME, \"idx illegal.\");\n";
   general_solver += "        return false;\n";
   general_solver += "    }\n";
   general_solver += "    uint64_t update_value;\n";
@@ -1747,7 +1747,7 @@ static std::string GenTuneLoc() {
   general_solver += "        uint64_t update_value;\n";
   general_solver += "        int32_t idx = update_info->idx;\n";
   general_solver += "        if ((idx < 0) || (idx >= var_info_->var_num)) {\n";
-  general_solver += "            ATT_LOGE(\"idx illegal!\");\n";
+  general_solver += "            OP_LOGE(OP_NAME, \"idx illegal.\");\n";
   general_solver += "            return false;\n";
   general_solver += "        }\n";
   general_solver += "        UpdateDirection update_direction = update_info->update_direction;\n";
@@ -1835,12 +1835,12 @@ static std::string GenFineTune() {
   general_solver += AddAnotationBlock(strs);
   general_solver += "bool GeneralSolver::FineTune()\n";
   general_solver += "{\n";
-  general_solver += "    ATT_LOGD(\"Feasible solution, start tuning the tilling data.\");\n";
+  general_solver += "    OP_LOGD(OP_NAME, \"Feasible solution, start tuning the tilling data.\");\n";
   general_solver += "    double init_obj = GetSmoothObj(var_info_->cur_vars);\n";
   general_solver += "    double init_cons = GetBuffCost(var_info_->cur_vars);\n";
   general_solver += "    if (!RecordBestVarVal())\n";
   general_solver += "    {\n";
-  general_solver += "        ATT_LOGW(\"Failed to add a solution to the result.\");\n";
+  general_solver += "        OP_LOGW(OP_NAME, \"Failed to add a solution to the result.\");\n";
   general_solver += "        return false;\n";
   general_solver += "    }\n";
   general_solver += "    TunePriority best_priority = TunePriority::TABU;\n";
@@ -1855,11 +1855,11 @@ static std::string GenFineTune() {
   general_solver += "    }\n";
   general_solver += "    if (!GetBestChoice())\n";
   general_solver += "    {\n";
-  general_solver += "        ATT_LOGW(\"Unable to find a valuable update.\");\n";
+  general_solver += "        OP_LOGW(OP_NAME, \"Unable to find a valuable update.\");\n";
   general_solver += "        return false;\n";
   general_solver += "    }\n";
   general_solver += "    UpdateBestVar();\n";
-  general_solver += "    ATT_LOGD(\"Tuned the tiling data successfully.\");\n";
+  general_solver += "    OP_LOGD(OP_NAME, \"Tuned the tiling data successfully.\");\n";
   general_solver += "    return true;\n";
   general_solver += "}\n";
   general_solver += "\n";
@@ -1919,13 +1919,13 @@ static std::string GenRun() {
   general_solver += "    while (iter <= solver_config_.iterations)\n";
   general_solver += "    {\n";
   general_solver += "        Initialize(iter);\n";
-  general_solver += "        ATT_LOGD(\"iter : %lu\", iter);\n";
+  general_solver += "        OP_LOGD(OP_NAME, \"iter : %lu\", iter);\n";
   general_solver += "        DisplayVarVal(var_info_->cur_vars);\n";
   general_solver += "        if (!is_feasible_)\n";
   general_solver += "        {\n";
   general_solver += "            if (!LocateRegion())\n";
   general_solver += "            {\n";
-  general_solver += "                ATT_LOGW(\"The locating process cannot find more valuable updates, triggering an early stop.\");\n";
+  general_solver += "                OP_LOGW(OP_NAME, \"The locating process cannot find more valuable updates, triggering an early stop.\");\n";
   general_solver += "                break;\n";
   general_solver += "            }\n";
   general_solver += "        }\n";
@@ -1933,12 +1933,12 @@ static std::string GenRun() {
   general_solver += "        {\n";
   general_solver += "            if (SearchVars(var_info_->cur_vars))\n";
   general_solver += "            {\n";
-  general_solver += "                ATT_LOGW(\"Searched a feasible solution again, triggering an early stop.\");\n";
+  general_solver += "                OP_LOGW(OP_NAME, \"Searched a feasible solution again, triggering an early stop.\");\n";
   general_solver += "                break;\n";
   general_solver += "            }\n";
   general_solver += "            cur_node = visited_node_->GetVarVal(var_info_->cur_vars);\n";
   general_solver += "            if (cur_node == nullptr) {\n";
-  general_solver += "                ATT_LOGW(\"Failed to construct a new solution node, terminating the iteration.\");\n";
+  general_solver += "                OP_LOGW(OP_NAME, \"Failed to construct a new solution node, terminating the iteration.\");\n";
   general_solver += "                break;\n";
   general_solver += "            }\n";
   general_solver += "            cur_node->searched = true;\n";

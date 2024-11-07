@@ -246,7 +246,7 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_01, test_get_double_vars)
     std::string indent;
 
     indent = "    ";
-    codes = solver -> GetDoubleVars(indent);
+    codes = solver -> GetDoubleVars(indent, {x0});
     std::string expect_codes = indent + "double x0 = static_cast<double>(vars[x0_idx]);\n";
     EXPECT_EQ(codes, expect_codes);
 }

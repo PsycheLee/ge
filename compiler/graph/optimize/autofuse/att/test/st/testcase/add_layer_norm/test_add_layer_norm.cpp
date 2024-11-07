@@ -1695,6 +1695,7 @@ TEST_F(TestGenAddLayerNormalModelInfo, case0)
   EXPECT_EQ(generator.GenTilingCode("AddLayerNorm", model_info_list, config), SUCCESS);
   std::system("pwd");
   auto ret = std::system(std::string("cp ").append(TOP_DIR).append("/test/st/testcase/tiling_func_main_add_layer_norm.cpp ./ -f").c_str());
+  ret = std::system(std::string("cp ").append(TOP_DIR).append("/test/st/testcase/op_log.h ./ -f").c_str());
   ret = std::system(std::string("cp -r ").append(TOP_DIR).append("/test/st/testcase/stub/tiling ./ -f").c_str());
   ret = std::system(std::string("cp -r ").append(TOP_DIR).append("/test/st/testcase/stub/register ./ -f").c_str());
   EXPECT_EQ(ret, 0);

@@ -70,7 +70,7 @@ namespace att
     {
       ss << "  if ((input_.l0_vars == nullptr) || (" << i << " >= " << l0_args_.size() << ")) {\n";
       ss << "  #ifdef DEBUG\n";
-      ss << "      ATT_LOGW(\"l0_vars is nullptr or overflow\");\n";
+      ss << "      OP_LOGW(OP_NAME, \"l0_vars is nullptr or overflow\");\n";
       ss << "  #endif\n";
       ss << "      return false;\n" << "   }\n";
       ss << "  uint32_t " << l0_args_[i]->Str() << " = input_.l0_vars[" << std::to_string(i) << "].value;\n";
@@ -231,11 +231,11 @@ namespace att
       auto expr = buffer_use.second;
       ss << "  solver.Set" << BaseTypeUtils::DumpHardware(hardware) << "(tiling_data.get_" << BaseTypeUtils::DumpHardware(hardware) << "());\n";
     }
-    ss << "  if (!solver.Run()) {\n" << "  #ifdef DEBUG\n" << "    ATT_LOGW(\"l0 solver run failed\");\n" << "  #endif\n" << "    return false;\n" << "  }\n" << "  uint32_t *output = solver.GetOutput();\n";
+    ss << "  if (!solver.Run()) {\n" << "  #ifdef DEBUG\n" << "    OP_LOGW(OP_NAME, \"l0 solver run failed\");\n" << "  #endif\n" << "    return false;\n" << "  }\n" << "  uint32_t *output = solver.GetOutput();\n";
     for (size_t i = 0u; i < l0_args_.size(); i++)
     {
       auto l0_arg = l0_args_[i];
-      ss << "  if ((output == nullptr) || (" << i << " >= " << l0_args_.size() << ")) {\n" << "  #ifdef DEBUG\n" << "      ATT_LOGW(\"output is nullptr or overflow\");\n" << "  #endif\n" << "    return false;\n" << "  }\n" << "  tiling_data.set_" << l0_arg->Str() << "(output[" << std::to_string(i) << "]);\n";
+      ss << "  if ((output == nullptr) || (" << i << " >= " << l0_args_.size() << ")) {\n" << "  #ifdef DEBUG\n" << "      OP_LOGW(OP_NAME, \"output is nullptr or overflow\");\n" << "  #endif\n" << "    return false;\n" << "  }\n" << "  tiling_data.set_" << l0_arg->Str() << "(output[" << std::to_string(i) << "]);\n";
     }
     ss << "  return true;\n" << "}\n";
     return ss.str();
