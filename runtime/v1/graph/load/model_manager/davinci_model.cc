@@ -6669,6 +6669,10 @@ void DavinciModel::FreeFeatureMapMem() {
     auto mem_allocator =
         SessionMemAllocator<ActiveMemoryAllocator>::Instance().GetMemAllocator(session_id_, GetDeviceId());
     if (mem_allocator != nullptr) {
+      // 正常执行时，执行后会释放物理内存，如果一次都未执行，这里需要先释放物理内存
+      if (support_extend_memory_full_ && (is_first_execute_ || (iterator_count_ == 0U))){
+        mem_allocator->Recycle(active_memorys_);
+      }
       GE_CHK_STATUS(mem_allocator->FreeMemory(GetDeviceId()), "failed to free FeatureMap");
       GELOGD("Succeed to free extend-size static featuremap memory.");
     }

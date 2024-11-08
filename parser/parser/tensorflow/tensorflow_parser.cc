@@ -1125,7 +1125,7 @@ Status TensorFlowModelParser::AddFmkNode(ge::ComputeGraphPtr &graph, shared_ptr<
   GELOGD("Add fusion nodedef and Adapt op type success");
 
   // Multithreading parallel parsing nodedef
-  ThreadPool executor(kThreadNum);
+  ThreadPool executor("parser_", kThreadNum);
   std::mutex graphMutex;
   std::vector<std::future<Status>> vectorFuture(op_node_list_size);
   ge::ComputeGraphPtr graph_tmp = ge::parser::MakeShared<ge::ComputeGraph>("tmpGraph");

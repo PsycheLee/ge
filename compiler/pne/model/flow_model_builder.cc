@@ -725,7 +725,7 @@ Status FlowModelBuilder::BuildDataFlowSubGraphs(const DataFlowGraph &data_flow_g
   auto local_omg_context = GetLocalOmgContext();
   // use default 16 multi thread
   constexpr uint32_t thread_num = 16U;
-  ThreadPool thread_pool(thread_num);
+  ThreadPool thread_pool("df_build_", thread_num);
   for (const auto &graph_pair : data_flow_graph.GetAllSubgraphs()) {
     auto &sub_flow_model = sub_flow_models[i++];
     auto func = [this, &data_flow_graph, &graph_pair, &options, &ge_context, &cache_dir, &graph_key,

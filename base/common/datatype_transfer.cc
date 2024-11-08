@@ -15,7 +15,7 @@
 
 #include "formats/utils/formats_trans_utils.h"
 #include "common/fp16_t.h"
-#include "common/hif8_t.h"
+#include "common/math/hif8_t.h"
 #include "common/plugin/ge_util.h"
 #include "framework/common/debug/ge_log.h"
 #include "framework/common/debug/log.h"

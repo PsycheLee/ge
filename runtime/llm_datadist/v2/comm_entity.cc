@@ -55,10 +55,6 @@ const std::string &CommEntity::GetDesc() const {
   return desc_;
 }
 
-void CommEntity::MarkEntityDestroying() {
-  cur_state_ = FsmState::FSM_DESTROYING_STATE;
-}
-
 void CommEntity::MarkEntityDestroyed() {
   cur_state_ = FsmState::FSM_DESTROYED_STATE;
 }
@@ -88,7 +84,6 @@ ge::Status CommEntity::ChangeState(FsmState next_state) {
 }
 
 int8_t *CommEntity::GetCacheInfoFlag() const {
-  // 解析本地地址上的flag信息, todo hccl操作remote addr和本地读取addr会不会有冲突
   return ge::PtrToPtr<void, int8_t>(info_.local_req_flag_ptr);
 }
 
@@ -149,10 +144,6 @@ void CommEntity::SetStream(rtStream_t stream) {
   stream_ = stream;
 }
 
-HcclComm CommEntity::GetComm() const {
-  return comm_;
-}
-
 std::vector<HcclMemDesc> &CommEntity::GetMemDescs() {
   return mem_descs_;
 }
@@ -183,10 +174,6 @@ void CommEntity::SetCacheManager(CacheManager *cache_manager) {
 
 CacheManager *CommEntity::GetCacheManager() const {
   return cache_manager_;
-}
-
-uint32_t CommEntity::GetRankId() const {
-  return rank_id_;
 }
 
 FsmState CommEntity::GetCurState() const {
@@ -338,6 +325,14 @@ const pair<uint64_t, uint64_t> &CommEntity::GetCacheKeyToRemove() const {
 
 void CommEntity::SetCacheKeyToRemove(const pair<uint64_t, uint64_t> &cache_key_to_remove) {
   cache_key_to_remove_ = cache_key_to_remove;
+}
+
+std::mutex &CommEntity::GetPullMutex() {
+  return pull_mutex_;
+}
+
+std::mutex &CommEntity::GetProcessMutex() {
+  return process_mutex_;
 }
 
 void BufferedSender::Initialize(CommEntity &comm_entity, rtStream_t stream) {

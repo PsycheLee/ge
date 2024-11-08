@@ -6908,4 +6908,62 @@ TEST_F(UtestDavinciModel, davinci_dump_by_original_name) {
     context.set_args_offset(args_offset, 9 * sizeof(uint16_t));
   }
 }
+
+TEST_F(UtestDavinciModel, run_with_task_no_data) {
+  std::map<std::string, std::string> graph_options;
+  graph_options[STATIC_MEMORY_POLICY] = "4";
+  GetThreadLocalContext().SetGraphOption(graph_options);
+  auto mem_allocator1 =
+      SessionMemAllocator<ExpandableActiveMemoryAllocator>::Instance().GetMemAllocator(0, 0);
+  {
+    ComputeGraphPtr graph = MakeShared<ComputeGraph>("default");
+    GeModelPtr ge_model = MakeShared<GeModel>();
+    ge_model->SetGraph(graph);
+
+    EXPECT_TRUE(AttrUtils::SetInt(ge_model, ATTR_MODEL_MEMORY_SIZE, 5120));
+    EXPECT_TRUE(AttrUtils::SetInt(ge_model, ATTR_MODEL_ZERO_COPY_MEMORY_SIZE, 1024));
+    std::vector<std::vector<int64_t>> sub_memory_infos;
+    sub_memory_infos.push_back({RT_MEMORY_HBM, 0, 1024, 1});
+    sub_memory_infos.push_back({RT_MEMORY_HBM, 1024, 1024, 1});
+    sub_memory_infos.push_back({RT_MEMORY_HBM, 2048, 1024});
+    sub_memory_infos.push_back({RT_MEMORY_HBM, 3072, 1024});
+    sub_memory_infos.push_back({RT_MEMORY_HBM, 4096, 1024});
+    (void) AttrUtils::SetListListInt(ge_model, ATTR_MODEL_SUB_MEMORY_INFO, sub_memory_infos);
+    const auto model_def = MakeShared<domi::ModelTaskDef>();
+    ge_model->SetModelTaskDef(model_def);
+
+    DavinciModel model(0, g_local_call_back);
+    model.Assign(ge_model);
+    model.SetId(1);
+    model.isGraphLevelSat_ = true;
+
+    InputData input_data;
+    OutputData output_data;
+    auto data = MakeShared<InputDataWrapper>(input_data, output_data);
+    domi::ModelTaskDef model_task_def;
+    domi::TaskDef *task = model_task_def.add_task();
+    task->set_type(RT_MODEL_TASK_PROFILER_TRACE);
+    task->stream_id_ = 0;
+    rtStream_t stream = nullptr;
+    model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+    model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
+    model.stream_list_ = { stream };
+    TaskInfoPtr task_info = MakeShared<ProfilerTraceTaskInfo>();
+    model.task_list_.push_back(task_info);
+    model.has_output_node_ = true;
+    OpDescPtr op_desc = std::make_shared<OpDesc>("test", "test");
+    std::vector<int64_t> input_offset;
+    input_offset.emplace_back(0);
+    GeTensorDesc tensor(GeShape({1,4,4,8}), FORMAT_NCHW, DT_FLOAT);
+    op_desc->AddInputDesc(tensor);
+    op_desc->SetInputOffset(input_offset);
+    model.InitOutputTensorInfo(op_desc);
+    model.Init();
+    EXPECT_EQ(model.ModelRunStart(), SUCCESS);
+    sleep(1);
+    EXPECT_EQ(model.ModelRunStop(), SUCCESS);
+    graph_options[STATIC_MEMORY_POLICY] = "";
+  }
+  GetThreadLocalContext().SetGraphOption(graph_options);
+}
 }  // namespace ge

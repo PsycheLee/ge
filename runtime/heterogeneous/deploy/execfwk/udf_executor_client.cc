@@ -168,7 +168,7 @@ Status UdfExecutorClient::StartUdfProcess(
   const auto &group_name = MemoryGroupManager::GetInstance().GetQsMemGroupName();
   const size_t final_thread_num = (load_model_descs.size() > kMaxThreadNum) ?
                                    kMaxThreadNum : load_model_descs.size();
-  ThreadPool thread_pool(final_thread_num);
+  ThreadPool thread_pool("udf_load_", final_thread_num);
   std::vector<std::future<Status>> process_futures;
   process_futures.reserve(load_model_descs.size());
   for (size_t i = 0UL; i < load_model_descs.size(); ++i) {
@@ -357,7 +357,7 @@ Status UdfExecutorClient::ClearModelRunningData(uint32_t model_id, int32_t type,
   }
   const uint32_t parallel_num = (pid_iter->second.size() > kMaxThreadNumToSendMsg) ? kMaxThreadNumToSendMsg :
                                                                                    pid_iter->second.size();
-  ThreadPool pool(parallel_num);
+  ThreadPool pool("udf_clr_data_", parallel_num);
   std::vector<std::future<Status>> fut_rets;
   // send control message
   for (const auto &pid : pid_iter->second) {
@@ -432,7 +432,7 @@ Status UdfExecutorClient::DataFlowExceptionNotify(const deployer::DataFlowExcept
                                     : notify_pid_and_message_clients.size();
   std::vector<std::future<Status>> fut_rets;
   fut_rets.reserve(notify_pid_and_message_clients.size());
-  ThreadPool pool(parallel_num);
+  ThreadPool pool("udf_exp_ntf_", parallel_num);
   for (const auto &pid_and_client : notify_pid_and_message_clients) {
     pid_t pid = pid_and_client.first;
     auto client = pid_and_client.second;

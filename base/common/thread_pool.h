@@ -32,6 +32,7 @@ using ThreadTask = std::function<void()>;
 class ThreadPool {
  public:
   explicit ThreadPool(const uint32_t size = 4U);
+  explicit ThreadPool(std::string thread_name_prefix, const uint32_t size = 4U);
   ~ThreadPool();
   void Destroy();
 
@@ -61,9 +62,10 @@ class ThreadPool {
     return future;
   }
 
-  static void ThreadFunc(ThreadPool *const thread_pool);
+  static void ThreadFunc(ThreadPool *const thread_pool, uint32_t thread_idx);
 
  private:
+  std::string thread_name_prefix_;
   std::vector<std::thread> pool_;
   std::queue<ThreadTask> tasks_;
   std::mutex m_lock_;
