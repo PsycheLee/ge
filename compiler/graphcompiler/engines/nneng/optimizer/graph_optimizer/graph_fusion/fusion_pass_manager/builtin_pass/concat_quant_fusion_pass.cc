@@ -155,23 +155,6 @@ bool ConcatQuantFusionPass::CanForwardQuant(const ge::NodePtr &concat_node) cons
     FE_LOGD("[GraphOpt][ConcatQuatFus][CanForwardQuant] concat innode is empty, not fusion.");
     return false;
   }
-  for (auto &node : input_nodes) {
-    if (!CanFusionWithQuant(node)) {
-      FE_LOGD("[GraphOpt][ConcatQuatFus][CanForwardQuant] Do not match fusion structure before concat.");
-      return false;
-    }
-  }
-  return true;
-}
-
-bool ConcatQuantFusionPass::CanFusionWithQuant(const ge::NodePtr &node) const {
-  if (node->GetInAllNodes().empty()) {
-    FE_LOGD("[GraphOpt][ConcatQuatFus][CanFusionWithQuant] relu innode is empty, not fusion.");
-    return false;
-  }
-
-  auto tmp_node_type = node->GetType();
-  auto node_type = tmp_node_type;
 
   PlatFormInfos platform_infos;
   OptionalInfos optional_infos;
@@ -179,26 +162,64 @@ bool ConcatQuantFusionPass::CanFusionWithQuant(const ge::NodePtr &node) const {
     FE_LOGW("Get platform information without soc version is failed");
     return false;
   }
-
   std::map<std::string, std::vector<std::string>> intrinsic_map = platform_infos.GetFixPipeDtypeMap();
   auto intr_iter = intrinsic_map.find(kIntrinsicFixPipePreActFuncList);
-  // 平台是否支持fixpipe
+  // 平台不支持fixpipe,quant节点上提后走 TbeConvCommonRules0FusionPass
   if (intr_iter == intrinsic_map.end()) {
+    for (auto &node : input_nodes) {
+      if (!CanFusionWithQuantwithoutFixpipe(node)) {
+        return false;
+      }
+    }
+    FE_LOGD("Quant is forward for TbeConvCommonRules0FusionPass.");
+    return true;
+  }
+
+  for (auto &node : input_nodes) {
+    if (!CanFusionWithQuant(node, intr_iter)) {
+      FE_LOGD("[GraphOpt][ConcatQuatFus][CanForwardQuant] Do not match fusion structure before concat.");
+      return false;
+    }
+  }
+  return true;
+}
+
+bool ConcatQuantFusionPass::CanFusionWithQuantwithoutFixpipe(const ge::NodePtr &node) const {
+  if (node->GetInAllNodes().empty()) {
+    FE_LOGD("[GraphOpt][ConcatQuatFus][CanFusionWithQuantwithoutFixpipe] relu innode is empty, not fusion.");
+    return false;
+  }
+  auto innode_type = node->GetType();
+  if (node->GetType() == RELU) {
+    innode_type = node->GetInAllNodes().at(0)->GetType();
+  }
+  if (innode_type != ASCEND_DEQUANT) {
+    FE_LOGD("[GraphOpt][ConcatQuatFus][CanFusionWithQuantwithoutFixpipe] Do not match dequant before concat.");
+    return false;
+  }
+  return true;
+}
+
+bool ConcatQuantFusionPass::CanFusionWithQuant(
+    const ge::NodePtr &node, const std::map<std::string, std::vector<std::string>>::const_iterator &intr_iter) const {
+  if (node->GetInAllNodes().empty()) {
+    FE_LOGD("[GraphOpt][ConcatQuatFus][CanFusionWithQuant] relu innode is empty, not fusion.");
     return false;
   }
 
+  auto node_type = node->GetType();
   bool is_pec_act_enable = false;
-  // 输入节点Relu类算子且被act单元支持
-  if (kReluGroupMap.find(tmp_node_type) != kReluGroupMap.end()) {
-    if (find(intr_iter->second.begin(), intr_iter->second.end(), kReluGroupMap.find(tmp_node_type)->second) !=
-        intr_iter->second.end()) {
+  auto iter = kReluGroupMap.find(node_type);
+  // 输入节点Relu类算子且被fixpipe的act单元支持
+  if (iter != kReluGroupMap.end()) {
+    if (find(intr_iter->second.begin(), intr_iter->second.end(), iter->second) != intr_iter->second.end()) {
       is_pec_act_enable = true;
     } else {
       return false;
     }
   }
 
-  if ((kReluGroup.count(tmp_node_type) > 0) && is_pec_act_enable) {
+  if ((kReluGroup.count(node_type) > 0) && is_pec_act_enable) {
     node_type = node->GetInAllNodes().at(0)->GetType();
   }
 
