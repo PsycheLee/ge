@@ -1288,19 +1288,8 @@ static Graph BuildTrainGraphConcatOneInput(Format storage_format, Format origin_
   return ToGeGraph(graph);
 }
 TEST_F(UtestConcatNotaskPass, nullptr_check) {
-  auto train_graph0 =
-      BuildRefDataWithStroageFormatTrainGraph1(FORMAT_NC1HWC0, FORMAT_NCHW, {1, 32, 16, 16}, {2}, DT_FLOAT16);
-      auto compute_graph0 = GraphUtilsEx::GetComputeGraph(train_graph0);
-  auto train_graph =
-      BuildRefDataWithStroageFormatTrainGraph1(FORMAT_NC1HWC0, FORMAT_NCHW, {1, 32, 16, 16}, {2}, DT_FLOAT16);
-
-  auto compute_graph = GraphUtilsEx::GetComputeGraph(train_graph);
-  compute_graph->SetExtAttr("part_src_graph", compute_graph0);
   ConcatNotaskPass pass;
-  auto concat_node = compute_graph->FindNode("concat");
-  EXPECT_EQ(pass.IsNodeOfUnknownGraph(concat_node), false);
-
-auto train_graph2 =
+  auto train_graph2 =
       BuildTrainGraphConcatOneInput(FORMAT_NC1HWC0, FORMAT_NCHW, {1, 32, 16, 16}, {2}, DT_FLOAT16);
   auto compute_graph2 = GraphUtilsEx::GetComputeGraph(train_graph2);
   auto concat_node2 = compute_graph2->FindNode("concat");
@@ -1310,6 +1299,11 @@ auto train_graph2 =
   auto compute_graph3 = GraphUtilsEx::GetComputeGraph(train_graph3);
   auto concat_node3 = compute_graph3->FindNode("concat");
   EXPECT_EQ(pass.CheckTensorAlign(concat_node3, 0), false);
+  EXPECT_EQ(pass.IsOwnerGraphUnknown(concat_node3), false);
+  compute_graph3->SetGraphUnknownFlag(true);
+  EXPECT_EQ(pass.IsOwnerGraphUnknown(concat_node3), true);
+  (void)AttrUtils::SetBool(compute_graph2, ATTR_NAME_DYNAMIC_SHAPE_PARTITIONED, true);
+  EXPECT_EQ(pass.IsOwnerGraphUnknown(concat_node2), true);
 }
 
 TEST_F(UtestConcatNotaskPass, CheckRealConcatDimTest) {

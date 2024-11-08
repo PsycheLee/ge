@@ -677,10 +677,10 @@ ge::Status LlmFlowService::LinkClusters(const std::vector<ClusterInfo> &clusters
 }
 
 ge::Status LlmFlowService::UnlinkClusters(const std::vector<ClusterInfo> &clusters, std::vector<ge::Status> &rets,
-                                          const int32_t timeout) {
-  const auto ret = main_pool_.commit([this, &clusters, &rets, timeout]() -> ge::Status {
+                                          const int32_t timeout, bool force_flag) {
+  const auto ret = main_pool_.commit([this, &clusters, &rets, timeout, force_flag]() -> ge::Status {
     const auto unlink_type = (role_ == kPrompt) ? LinkOperator::ServerUnlink : LinkOperator::ClientUnlink;
-    return link_manager_.UnlinkClusters(clusters, unlink_type, rets, timeout);
+    return link_manager_.UnlinkClusters(clusters, unlink_type, rets, timeout, force_flag);
   }).get();
   GE_CHK_STATUS_RET(ret, "unlink clusters failed");
   return ret;

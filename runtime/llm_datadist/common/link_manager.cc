@@ -19,7 +19,8 @@ constexpr uint32_t kMaxLinkAndUnlinkNum = 16U;
 constexpr uint64_t kMillsToMicros = 1000UL;
 constexpr uint32_t kIpValidSize = 4U;
 constexpr uint32_t kIpRangeSize = 256U;
-constexpr int32_t kDefaultTimeout = 6000;  // match device timeout, 3000+3000, make sure device timeout first.
+constexpr int32_t kDefaultTimeout = 3000;
+constexpr int32_t kHostExtraTimeout = 30000;// match device timeout, 3000+3000, make sure device timeout first.
 std::string ToIp(uint32_t little_endian_decimal) {
   std::string ip;
   for (uint32_t i = 0U; i < kIpValidSize; ++i) {
@@ -78,7 +79,7 @@ void LinkManager::Initialize(const std::vector<uint32_t> &link_input_indices,
 }
 ge::Status LinkManager::PrepareLinkInfoTensors(const std::vector<ClusterInfo> &clusters,
                                                const LinkOperator operator_type, const size_t sliced_num,
-                                               const int32_t timeout) {
+                                               const int32_t timeout, bool force_flag) {
   GE_CHK_BOOL_RET_STATUS(CheckClusterInfo(clusters, sliced_num) == ge::SUCCESS, ge::LLM_PARAM_INVALID,
                          "check cluster info failed");
   uint64_t link_info_timeout = timeout <= 0 ? 0UL : static_cast<uint64_t>(timeout) * kMillsToMicros;
@@ -97,6 +98,7 @@ ge::Status LinkManager::PrepareLinkInfoTensors(const std::vector<ClusterInfo> &c
   link_info->operate_type = static_cast<uint32_t>(operator_type);
   link_info->cluster_info_num = cluster_num_;
   link_info->timeout = link_info_timeout;
+  link_info->force_flag = force_flag ? 1U : 0U;
   for (size_t i = 0U; i < cluster_num_; ++i) {
     const auto &cluster = clusters[i];
     const size_t inner_cluster_info_size =
@@ -139,7 +141,7 @@ ge::Status LinkManager::ParseOutputRetStatus(const ge::Tensor &output, std::vect
 }
 
 ge::Status LinkManager::LinkAsync(int32_t timeout) {
-  timeout = timeout < 0 ? kDefaultTimeout : timeout;
+  timeout = timeout < 0 ? kDefaultTimeout + kHostExtraTimeout : timeout + kHostExtraTimeout;
   ge::DataFlowInfo dataFlowInfo;
   GELOGI("link_input_indices_ size:%zu, tensor size:%zu", link_input_indices_.size(), link_inputs_.size());
   const auto ret = FeedInputs(kGraphId, link_input_indices_, link_inputs_, timeout);
@@ -176,7 +178,7 @@ void LinkManager::HandleHostTimeout(ge::Status status, const std::vector<ge::Ten
 
 ge::Status LinkManager::GetLinkResult(const std::vector<ClusterInfo> &clusters, int32_t timeout,
                                       std::vector<ge::Status> &rets, std::vector<ClusterInfo> &need_rollback_clusters) {
-  timeout = timeout < 0 ? kDefaultTimeout : timeout + 3000;  // +3000 make sure device timeout first.
+  timeout = timeout < 0 ? kDefaultTimeout + kHostExtraTimeout : timeout + kHostExtraTimeout;  // +3000 make sure device timeout first.
   ge::DataFlowInfo flow_info;
   std::vector<ge::Tensor> outputs;
   ge::Status ret = FetchOutputs(kGraphId, link_output_indices_, outputs, timeout);
@@ -205,7 +207,8 @@ ge::Status LinkManager::GetLinkResult(const std::vector<ClusterInfo> &clusters, 
 }
 
 ge::Status LinkManager::GetUnLinkResult(int32_t timeout, std::vector<ge::Status> &rets) {
-  timeout = timeout < 0 ? kDefaultTimeout : timeout + 3000;  // +3000 make sure device timeout first.
+  // +3000 make sure device timeout first.
+  timeout = timeout < 0 ? kDefaultTimeout + kHostExtraTimeout : timeout + kHostExtraTimeout;
   ge::DataFlowInfo flow_info;
   std::vector<ge::Tensor> outputs;
   ge::Status ret = FetchOutputs(kGraphId, link_output_indices_, outputs, timeout);
@@ -235,7 +238,7 @@ ge::Status LinkManager::LinkClusters(const std::vector<ClusterInfo> &clusters, s
     return ge::LLM_PROCESSING_LINK;
   }
   const auto link_start = std::chrono::steady_clock::now();
-  ge::Status ret = PrepareLinkInfoTensors(clusters, LinkOperator::Link, device_num_, timeout);
+  ge::Status ret = PrepareLinkInfoTensors(clusters, LinkOperator::Link, device_num_, timeout, false);
   GE_CHK_BOOL_RET_STATUS(ret == ge::SUCCESS, ret, "Input clusters info is invalid");
   const auto prepare_input_end = std::chrono::steady_clock::now();
   auto cost_in_us = std::chrono::duration_cast<std::chrono::microseconds>(prepare_input_end - link_start);
@@ -266,14 +269,14 @@ ge::Status LinkManager::LinkClusters(const std::vector<ClusterInfo> &clusters, s
 }
 
 ge::Status LinkManager::UnlinkClusters(const std::vector<ClusterInfo> &clusters, const LinkOperator operator_type,
-                                       std::vector<ge::Status> &rets, const int32_t timeout) {
+                                       std::vector<ge::Status> &rets, const int32_t timeout, bool force_flag) {
   std::unique_lock<std::timed_mutex> lock(link_mtx_, std::defer_lock);
   if (!lock.try_lock_for(std::chrono::microseconds(timeout))) {
     GEEVENT("Link is currently processing. Try again later.");
     return ge::LLM_PROCESSING_LINK;
   }
   const auto unlink_start = std::chrono::steady_clock::now();
-  ge::Status ret = PrepareLinkInfoTensors(clusters, operator_type, device_num_, timeout);
+  ge::Status ret = PrepareLinkInfoTensors(clusters, operator_type, device_num_, timeout, force_flag);
   GE_CHK_BOOL_RET_STATUS(ret == ge::SUCCESS, ret, "Input clusters info is invalid");
   const auto prepare_input_end = std::chrono::steady_clock::now();
   auto cost_in_us = std::chrono::duration_cast<std::chrono::microseconds>(prepare_input_end - unlink_start);

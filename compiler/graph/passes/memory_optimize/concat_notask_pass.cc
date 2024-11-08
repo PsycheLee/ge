@@ -49,7 +49,7 @@ Status ConcatNotaskPass::Run(ComputeGraphPtr graph) {
       continue;
     }
 
-    if (IsNodeOfUnknownGraph(node)) {
+    if (IsOwnerGraphUnknown(node)) {
       GELOGI("concat node [%s] is belong to unknown graph.", node->GetName().c_str());
       continue;
     }
@@ -391,19 +391,15 @@ bool ConcatNotaskPass::OutputCheck(const ge::NodePtr &concat_node) const {
   return true;
 }
 
-bool ConcatNotaskPass::IsNodeOfUnknownGraph(const ge::NodePtr &concat_node) const {
+bool ConcatNotaskPass::IsOwnerGraphUnknown(const ge::NodePtr &concat_node) const {
+  bool is_dynamic = false;
   const auto &owner_graph = concat_node->GetOwnerComputeGraph();
-  if (owner_graph == nullptr) {
-    return false;
+  if (owner_graph != nullptr) {
+    (void)AttrUtils::GetBool(owner_graph, ATTR_NAME_DYNAMIC_SHAPE_PARTITIONED, is_dynamic);
+    is_dynamic = (is_dynamic || owner_graph->GetGraphUnknownFlag());
   }
-  const auto &src_graph = owner_graph->TryGetExtAttr(kPartSrcGraph, ge::ComputeGraphPtr());
-  ge::ComputeGraphPtr root_graph;
-  if (src_graph == nullptr) {
-    root_graph = ge::GraphUtils::FindRootGraph(owner_graph);
-  } else {
-    root_graph = ge::GraphUtils::FindRootGraph(src_graph);
-  }
-  return root_graph->GetGraphUnknownFlag();
+
+  return is_dynamic;
 }
 
 bool ConcatNotaskPass::LxFusionCheck(const ge::NodePtr &node) const {

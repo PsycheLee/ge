@@ -25,7 +25,7 @@ class LinkManager {
                           const int32_t timeout);
 
   ge::Status UnlinkClusters(const std::vector<ClusterInfo> &clusters, const LinkOperator operator_type,
-                            std::vector<ge::Status> &rets, const int32_t timeout);
+                            std::vector<ge::Status> &rets, const int32_t timeout, bool force_flag = false);
 
  protected:
   virtual ge::Status FeedInputs(const uint32_t graph_id,
@@ -38,7 +38,7 @@ class LinkManager {
                                   const int32_t timeout);
  private:
   ge::Status PrepareLinkInfoTensors(const std::vector<ClusterInfo> &clusters, const LinkOperator operator_type,
-                                    const size_t sliced_num, const int32_t timeout);
+                                    const size_t sliced_num, const int32_t timeout, bool force_flag);
   ge::Status LinkAsync(int32_t timeout);
   void HandleHostTimeout(ge::Status status, const std::vector<ge::Tensor> &outputs,
                          std::vector<ge::Status> &rets) const;

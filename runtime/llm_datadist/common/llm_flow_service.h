@@ -104,7 +104,7 @@ class LlmFlowService {
                           const int32_t timeout);
 
   ge::Status UnlinkClusters(const std::vector<ClusterInfo> &clusters, std::vector<ge::Status> &rets,
-                            const int32_t timeout);
+                            const int32_t timeout, bool force_flag);
 
   ge::Status SwitchRole(const std::string &role, const std::map<std::string, std::string> &options);
 

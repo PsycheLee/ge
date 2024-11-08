@@ -50,7 +50,7 @@ class LLMDataDist {
   //         SUCCESS: 成功
   //         其他做错误码: 执行推理失败
   ge::Status UnlinkClusters(const std::vector<ClusterInfo> &clusters, std::vector<ge::Status> &rets,
-                            const int32_t timeout = -1);
+                            const int32_t timeout = -1, bool force_flag = false);
 
   ge::Status AllocateCache(const CacheDesc &cache_desc,
                            Cache &cache,

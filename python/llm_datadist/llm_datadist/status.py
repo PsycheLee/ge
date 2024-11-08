@@ -40,6 +40,8 @@ class LLMStatusCode(Enum):
     LLM_EXIST_LINK = llm_wrapper.kLLMExistLink
     LLM_FEATURE_NOT_ENABLED = llm_wrapper.kLLMFeatureNotEnabled
     LLM_TIMEOUT = llm_wrapper.kLLMTimeout
+    LLM_LINK_BUSY = llm_wrapper.kLLMLinkBusy
+    LLM_OUT_OF_MEMORY = llm_wrapper.kLLMOutOfMemory
     LLM_UNKNOWN_ERROR = -1
 
 
@@ -82,7 +84,9 @@ _code_2_status = {
     llm_wrapper.kLLMBlocksOutOfMemory: LLMStatusCode.LLM_BLOCKS_OUT_OF_MEMORY,
     llm_wrapper.kLLMExistLink: LLMStatusCode.LLM_EXIST_LINK,
     llm_wrapper.kLLMFeatureNotEnabled: LLMStatusCode.LLM_FEATURE_NOT_ENABLED,
-    llm_wrapper.kLLMTimeout: LLMStatusCode.LLM_TIMEOUT
+    llm_wrapper.kLLMTimeout: LLMStatusCode.LLM_TIMEOUT,
+    llm_wrapper.kLLMLinkBusy: LLMStatusCode.LLM_LINK_BUSY,
+    llm_wrapper.kLLMOutOfMemory: LLMStatusCode.LLM_OUT_OF_MEMORY
 }
 
 

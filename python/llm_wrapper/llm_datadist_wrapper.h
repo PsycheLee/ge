@@ -58,7 +58,7 @@ class LLMDataDistWrapper {
 
   static std::pair<ge::Status, std::vector<ge::Status>> UnlinkClusters(
       const std::vector<ClusterInfoTuple> &clusters,
-      int32_t timeout);
+      int32_t timeout, bool force_flag);
 
   static std::pair<ge::Status, CacheTuple> AllocateCache(const CacheDescTuple &cache_desc,
                                                          const std::vector<CacheKeyTuple> &cache_keys);
