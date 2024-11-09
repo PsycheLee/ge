@@ -10,14 +10,15 @@
 #include "common/fe_graph_common.h"
 #include "common/fe_log.h"
 #include "common/aicore_util_attr_define.h"
+#include "graph/debug/ge_attr_define.h"
 
 namespace fe {
-bool FeGraphCommon::IsNodeOfUnknownGraph(const ge::Node &node) {
+bool FeGraphCommon::IsNodeOfUnknownRootGraph(const ge::Node &node) {
   if (node.GetType() == "MemSet") {
     ge::NodePtr original_node = nullptr;
     original_node = node.GetOpDesc()->TryGetExtAttr(ATTR_NAME_ORIGINAL_NODE, original_node);
     if (original_node != nullptr) {
-      return IsNodeOfUnknownGraph(*original_node);
+      return IsNodeOfUnknownRootGraph(*original_node);
     }
   }
   const auto &owner_graph = node.GetOwnerComputeGraph();
@@ -30,6 +31,14 @@ bool FeGraphCommon::IsNodeOfUnknownGraph(const ge::Node &node) {
     root_graph = ge::GraphUtils::FindRootGraph(src_graph);
   }
   return root_graph->GetGraphUnknownFlag();
+}
+
+bool FeGraphCommon::IsNodeOfUnknownGraph(const ge::Node &node) {
+  const auto &owner_graph = node.GetOwnerComputeGraph();
+  FE_CHECK(owner_graph == nullptr, FE_LOGW("GetOwnerComputeGraph Failed"), return false);
+  bool is_dynamic = false;
+  (void)ge::AttrUtils::GetBool(owner_graph, ge::ATTR_NAME_DYNAMIC_SHAPE_PARTITIONED, is_dynamic);
+  return (is_dynamic || owner_graph->GetGraphUnknownFlag());
 }
 
 bool FeGraphCommon::IsUnknownGraph(const ge::ComputeGraphPtr &graph_ptr) {

@@ -18,6 +18,7 @@ class FeGraphCommon {
  public:
   FeGraphCommon() = default;
   ~FeGraphCommon() = default;
+  static bool IsNodeOfUnknownRootGraph(const ge::Node &node);
   static bool IsNodeOfUnknownGraph(const ge::Node &node);
   static bool IsUnknownGraph(const ge::ComputeGraphPtr &graph_ptr);
 };

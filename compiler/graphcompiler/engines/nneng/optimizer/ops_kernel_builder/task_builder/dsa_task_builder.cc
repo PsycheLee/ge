@@ -244,7 +244,7 @@ Status DsaTaskBuilder::GetDsaValueOrAddrFlags(const ge::Node &node, DSAFlags &fl
     }
     DsaValueType &value = *input_dsa_value_types[flag_index];
 
-    if (IsConstInput(node, flag_index) && !FeGraphCommon::IsNodeOfUnknownGraph(node)) {
+    if (IsConstInput(node, flag_index) && !FeGraphCommon::IsNodeOfUnknownRootGraph(node)) {
       value = DsaValueType::DSA_DATA_VALUE;
       FE_LOGD("DsaTaskBuilder::GenerateTask input:%u is value.", flag_index);
     } else {

@@ -667,6 +667,52 @@ protected:
     ge::GraphUtils::AddEdge(relu2_node->GetOutDataAnchor(0),
                             concat_node->GetInDataAnchor(1));
   }
+
+  void InitGraph13(ComputeGraphPtr& graph) {
+    OpDescPtr conv1 = std::make_shared<OpDesc>("conv1", CONV2D);
+    OpDescPtr conv2 = std::make_shared<OpDesc>("conv2", CONV2D);
+    OpDescPtr concat = std::make_shared<OpDesc>("concat", CONCATD);
+    (void)ge::AttrUtils::SetInt(concat, CONCAT_DIM, 1);
+    // add descriptor
+    ge::GeShape ori_shape1({1, 16, 16, 16});
+    ge::GeShape ori_shape2({1, 16, 16, 16});
+    ge::GeShape ori_shape3({1, 32, 16, 16});
+    ge::GeShape shape({1, 1, 16, 16, 16});
+    ge::GeShape shape2({1, 2, 16, 16, 16});
+    GeTensorDesc out_desc1(shape, ge::FORMAT_NC1HWC0, ge::DT_FLOAT);
+    out_desc1.SetOriginFormat(ge::FORMAT_NCHW);
+    out_desc1.SetOriginDataType(ge::DT_FLOAT);
+    out_desc1.SetOriginShape(ori_shape1);
+    GeTensorDesc out_desc2(shape, ge::FORMAT_NC1HWC0, ge::DT_FLOAT);
+    out_desc2.SetOriginFormat(ge::FORMAT_NCHW);
+    out_desc2.SetOriginDataType(ge::DT_FLOAT);
+    out_desc2.SetOriginShape(ori_shape2);
+    GeTensorDesc out_desc3(shape2, ge::FORMAT_NC1HWC0, ge::DT_FLOAT);
+    out_desc2.SetOriginFormat(ge::FORMAT_NCHW);
+    out_desc2.SetOriginDataType(ge::DT_FLOAT);
+    out_desc2.SetOriginShape(ori_shape3);
+    conv1->AddInputDesc(out_desc1);
+    conv1->AddOutputDesc(out_desc1);
+    conv2->AddInputDesc(out_desc2);
+    conv2->AddOutputDesc(out_desc2);
+    concat->AddInputDesc(out_desc1);
+    concat->AddInputDesc(out_desc2);
+    concat->AddOutputDesc(out_desc3);
+    // create nodes
+    NodePtr conv1_node = graph->AddNode(conv1);
+    NodePtr conv2_node = graph->AddNode(conv2);
+    NodePtr concat_node = graph->AddNode(concat);
+    /*
+     *     conv2d   conv2d
+     *        \   /
+     *        Concat(concat_dim=0)
+     *          |
+     */
+    ge::GraphUtils::AddEdge(conv1_node->GetOutDataAnchor(0),
+                            concat_node->GetInDataAnchor(0));
+    ge::GraphUtils::AddEdge(conv2_node->GetOutDataAnchor(0),
+                            concat_node->GetInDataAnchor(1));
+  }
 };
 
 TEST_F(UTEST_concat_c_optimize, do_optimize_success_0) {
@@ -1110,56 +1156,51 @@ TEST_F(UTEST_concat_c_optimize, get_concat_dim_negative_succ) {
   EXPECT_EQ(attr_notask, true);
 }
 
-TEST_F(UTEST_concat_c_optimize, unknown_graph_not_changed) {
+TEST_F(UTEST_concat_c_optimize, root_graph_unknown_succ) {
   ge::ComputeGraphPtr graph = std::make_shared<ComputeGraph>(GRAPH_NAME);
-  OpDescPtr conv1 = std::make_shared<OpDesc>("conv1", CONV2D);
-  OpDescPtr conv2 = std::make_shared<OpDesc>("conv2", CONV2D);
-  OpDescPtr concat = std::make_shared<OpDesc>("concat", CONCATD);
-  (void)ge::AttrUtils::SetInt(concat, CONCAT_DIM, 1);
-  // add descriptor
-  ge::GeShape ori_shape1({1, 16, 16, 16});
-  ge::GeShape ori_shape2({1, 16, 16, 16});
-  ge::GeShape ori_shape3({1, 32, 16, 16});
-  ge::GeShape shape({1, 1, 16, 16, 16});
-  ge::GeShape shape2({1, 2, 16, 16, 16});
-  GeTensorDesc out_desc1(shape, ge::FORMAT_NC1HWC0, ge::DT_FLOAT);
-  out_desc1.SetOriginFormat(ge::FORMAT_NCHW);
-  out_desc1.SetOriginDataType(ge::DT_FLOAT);
-  out_desc1.SetOriginShape(ori_shape1);
-  GeTensorDesc out_desc2(shape, ge::FORMAT_NC1HWC0, ge::DT_FLOAT);
-  out_desc2.SetOriginFormat(ge::FORMAT_NCHW);
-  out_desc2.SetOriginDataType(ge::DT_FLOAT);
-  out_desc2.SetOriginShape(ori_shape2);
-  GeTensorDesc out_desc3(shape2, ge::FORMAT_NC1HWC0, ge::DT_FLOAT);
-  out_desc2.SetOriginFormat(ge::FORMAT_NCHW);
-  out_desc2.SetOriginDataType(ge::DT_FLOAT);
-  out_desc2.SetOriginShape(ori_shape3);
-  conv1->AddInputDesc(out_desc1);
-  conv1->AddOutputDesc(out_desc1);
-  conv2->AddInputDesc(out_desc2);
-  conv2->AddOutputDesc(out_desc2);
-  concat->AddInputDesc(out_desc1);
-  concat->AddInputDesc(out_desc2);
-  concat->AddOutputDesc(out_desc3);
-  // create nodes
-  NodePtr conv1_node = graph->AddNode(conv1);
-  NodePtr conv2_node = graph->AddNode(conv2);
-  NodePtr concat_node = graph->AddNode(concat);
-  /*
-   *     conv2d   conv2d
-   *        \   /
-   *        Concat(concat_dim=0)
-   *          |
-   */
-  ge::GraphUtils::AddEdge(conv1_node->GetOutDataAnchor(0),
-                          concat_node->GetInDataAnchor(0));
-  ge::GraphUtils::AddEdge(conv2_node->GetOutDataAnchor(0),
-                          concat_node->GetInDataAnchor(1));
-  graph->SetGraphUnknownFlag(true);
+  InitGraph13(graph);
+
+  ge::ComputeGraphPtr root_graph = std::make_shared<ge::ComputeGraph>("root_graph");
+  ge::AttrUtils::SetBool(root_graph, "_graph_unknown_flag", true);
+  graph->SetParentGraph(root_graph);
+
+  ConcatCOptimizeFusionPass pass;
+  vector<GraphPass*> passes = {&pass};
+  Status ret = PassManager::Run(*graph, passes, ops_kernel_info_store_ptr);
+  EXPECT_EQ(ret, fe::SUCCESS);
+  auto concat_node = graph->FindNode("concat");
+  bool attr_notask = false;
+  (void)ge::AttrUtils::GetBool(concat_node->GetOpDesc(), ATTR_NAME_NOTASK, attr_notask);
+  EXPECT_EQ(attr_notask, true);
+}
+
+TEST_F(UTEST_concat_c_optimize, owner_graph_unknown_no_changed_1) {
+  ge::ComputeGraphPtr graph = std::make_shared<ComputeGraph>(GRAPH_NAME);
+  InitGraph13(graph);
+
+  ge::AttrUtils::SetBool(graph, "_dynamic_shape_partitioned", true);
+
   ConcatCOptimizeFusionPass pass;
   vector<GraphPass*> passes = {&pass};
   Status ret = PassManager::Run(*graph, passes, ops_kernel_info_store_ptr);
   EXPECT_EQ(ret, fe::NOT_CHANGED);
+  auto concat_node = graph->FindNode("concat");
+  bool attr_notask = false;
+  (void)ge::AttrUtils::GetBool(concat_node->GetOpDesc(), ATTR_NAME_NOTASK, attr_notask);
+  EXPECT_EQ(attr_notask, false);
+}
+
+TEST_F(UTEST_concat_c_optimize, owner_graph_unknown_no_changed_2) {
+  ge::ComputeGraphPtr graph = std::make_shared<ComputeGraph>(GRAPH_NAME);
+  InitGraph13(graph);
+
+  ge::AttrUtils::SetBool(graph, "_graph_unknown_flag", true);
+
+  ConcatCOptimizeFusionPass pass;
+  vector<GraphPass*> passes = {&pass};
+  Status ret = PassManager::Run(*graph, passes, ops_kernel_info_store_ptr);
+  EXPECT_EQ(ret, fe::NOT_CHANGED);
+  auto concat_node = graph->FindNode("concat");
   bool attr_notask = false;
   (void)ge::AttrUtils::GetBool(concat_node->GetOpDesc(), ATTR_NAME_NOTASK, attr_notask);
   EXPECT_EQ(attr_notask, false);

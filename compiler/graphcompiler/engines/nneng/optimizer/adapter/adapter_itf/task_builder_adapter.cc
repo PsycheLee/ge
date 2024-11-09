@@ -39,7 +39,7 @@ void TaskBuilderAdapter::GetTaskArgs(TaskArgs &args_info) const {
 
 Status TaskBuilderAdapter::Init() {
   FE_CHECK_NOTNULL(op_desc_);
-  is_unknown_graph_ = FeGraphCommon::IsNodeOfUnknownGraph(node_);
+  is_unknown_graph_ = FeGraphCommon::IsNodeOfUnknownRootGraph(node_);
   FE_LOGD("Op[name=%s,type=%s]: is_unknown_graph flag is %ld.", op_desc_->GetName().c_str(),
           op_desc_->GetType().c_str(), is_unknown_graph_);
   // Init input
