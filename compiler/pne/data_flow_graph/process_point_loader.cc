@@ -689,6 +689,7 @@ Status ProcessPointLoader::UpdateGraphInputsDesc(const CompileConfigJson::GraphP
 
 Status ProcessPointLoader::AddSubGraphsToProcessPointGraph(const ComputeGraphPtr &root_graph,
                                                            const ComputeGraphPtr &pp_graph) {
+  std::vector<std::string> move_graph_names;
   for (const auto &subgraph : root_graph->GetAllSubgraphs()) {
     GE_CHECK_NOTNULL(subgraph);
     auto parent_graph = subgraph->GetParentGraph();
@@ -696,10 +697,15 @@ Status ProcessPointLoader::AddSubGraphsToProcessPointGraph(const ComputeGraphPtr
       if (parent_graph == pp_graph) {
         GE_CHK_STATUS_RET(pp_graph->AddSubgraph(subgraph), "Failed to add subgraph[%s] to graph[%s]",
                           subgraph->GetName().c_str(), pp_graph->GetName().c_str());
+        move_graph_names.emplace_back(subgraph->GetName());
         break;
       }
       parent_graph = parent_graph->GetParentGraph();
     }
+  }
+
+  for (const auto &sub_name : move_graph_names) {
+    root_graph->RemoveSubgraph(sub_name);
   }
   GELOGD("[Add][Subgraphs] from root graph:%s to process point graph:%s success.", root_graph->GetName().c_str(),
          pp_graph->GetName().c_str());
@@ -738,6 +744,19 @@ Status ProcessPointLoader::SetFlowAttrToGraph(const NodePtr &node, const Compute
   return SUCCESS;
 }
 
+Status ProcessPointLoader::RemoveGraphFromParent(const ComputeGraphPtr &root_graph, const ComputeGraphPtr &sub_graph) {
+  GE_CHECK_NOTNULL(root_graph);
+  GE_CHECK_NOTNULL(sub_graph);
+  auto parent_node = sub_graph->GetParentNode();
+  if ((parent_node != nullptr) && (parent_node->GetOpDesc() != nullptr)) {
+    parent_node->GetOpDesc()->RemoveSubgraphInstanceName(sub_graph->GetName());
+  }
+  root_graph->RemoveSubgraph(sub_graph->GetName());
+  GE_CHK_STATUS_RET(PneModelBuilder::PreProcessSubgraphAttrs(sub_graph),
+                    "Failed to PreProcessSubGraphAttrs failed, graph[%s].", sub_graph->GetName().c_str());
+  return SUCCESS;
+}
+
 Status ProcessPointLoader::LoadGraphProcessPoint(const dataflow::ProcessPoint &process_point,
                                                  DataFlowGraph &data_flow_graph, const NodePtr &node) {
   GE_TIMESTAMP_START(LoadGraphProcessPoint);
@@ -753,9 +772,12 @@ Status ProcessPointLoader::LoadGraphProcessPoint(const dataflow::ProcessPoint &p
                          process_point.name().c_str(), process_point.graphs_size());
   auto temp_graph = data_flow_graph.root_graph_->GetSubgraph(process_point.graphs(0));
   GE_CHECK_NOTNULL(temp_graph);
+  GE_CHK_STATUS_RET(RemoveGraphFromParent(data_flow_graph.root_graph_, temp_graph),
+                    "Failed to remove graph from parent failed, graph[%s], pp name[%s].", temp_graph->GetName().c_str(),
+                    process_point.name().c_str());
+  GELOGI("rename graph[%s] to pp name[%s]", temp_graph->GetName().c_str(), process_point.name().c_str());
+  // subgraph rename as process point name
   temp_graph->SetName(process_point.name());
-  GE_CHK_STATUS_RET(PneModelBuilder::PreProcessSubgraphAttrs(temp_graph),
-                    "Failed to PreProcessSubGraphAttrs failed, graph[%s].", temp_graph->GetName().c_str());
   GE_CHK_STATUS_RET(AddSubGraphsToProcessPointGraph(data_flow_graph.root_graph_, temp_graph),
                     "Failed to add subgraphs to process point graph:%s", temp_graph->GetName().c_str());
   // to avoid graph node same, add pp name prefix to node

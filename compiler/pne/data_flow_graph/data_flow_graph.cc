@@ -156,6 +156,15 @@ Status DataFlowGraph::Initialize() {
   }
   GE_CHK_STATUS_RET_NOLOG(CheckGraph());
   GE_CHK_STATUS_RET(WaitPreprocessTaskFinish(), "wait preprocess task finish failed, graph[%s]", graph_name_.c_str());
+
+  // root graph subgraphs are unused and maybe invalid graph, need remove them, otherwise normalize will fail.
+  auto subgraphs = root_graph_->GetAllSubgraphs();
+  for (const auto &subgraph : subgraphs) {
+    GELOGD("Remove unused dataflow subgraph[%s]", subgraph->GetName().c_str());
+    GE_CHK_STATUS_RET(ProcessPointLoader::RemoveGraphFromParent(root_graph_, subgraph),
+                      "Remove unused dataflow subgraph[%s] failed", subgraph->GetName().c_str());
+  }
+
   std::string trace_log = "Initialize dataflow graph[" + graph_name_ + "] during building";
   GE_TIMESTAMP_EVENT_END(Initialize, trace_log.c_str());
   return SUCCESS;
