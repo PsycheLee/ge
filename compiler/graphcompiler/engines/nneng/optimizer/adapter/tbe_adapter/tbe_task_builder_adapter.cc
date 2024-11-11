@@ -809,7 +809,7 @@ void TbeTaskBuilderAdapter::AppendArgsTilingData(vector<void *> &device_addrs) {
   bool is_unknown_shape = GetUnknownShapeFlag();
   bool stc_dyn_soft_sync = false;
   (void)ge::AttrUtils::GetBool(op_desc_, kStaticToDynamicSoftSyncOp, stc_dyn_soft_sync);
-  bool is_unknown_graph = FeGraphCommon::IsNodeOfUnknownGraph(node_);
+  bool is_unknown_graph = FeGraphCommon::IsNodeOfUnknownRootGraph(node_);
   bool has_compile_info = op_desc_->HasAttr(COMPILE_INFO_JSON);
   bool is_static_reuse = !is_unknown_shape && !is_unknown_graph && has_compile_info;
   if (is_unknown_shape || stc_dyn_soft_sync || is_static_reuse) {

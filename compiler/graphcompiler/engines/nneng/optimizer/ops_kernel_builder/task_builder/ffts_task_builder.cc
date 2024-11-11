@@ -537,7 +537,8 @@ Status FftsTaskBuilder::GenMixL2CtxDef(const ge::OpDescPtr &op_desc, FftsPlusCtx
     addr_size /= sizeof(uintptr_t);
     (void)ge::AttrUtils::SetInt(op_desc, kAttrArgsSizeByFormat, addr_size);
     auto args_format_str = args_construct.GetArgsFormatString();
-    FE_LOGD("Get dynamic node args_format[%s] size is %zu.", args_format_str.c_str(), addr_size);
+    FE_LOGD("Node[%s][%s] args_format[%s] size is %zu.", op_desc->GetNamePtr(), op_desc->GetTypePtr(),
+            args_format_str.c_str(), addr_size);
     mix_aic_aiv_ctx_def->set_args_format(args_format_str);
   }
   if (fe::UnknownShapeUtils::IsUnknownShapeOp(*op_desc)) {
