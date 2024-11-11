@@ -13,7 +13,7 @@
 from typing import List, Optional, Tuple, Union, Dict
 from llm_datadist.configs import LLMRole
 from llm_datadist.utils import log
-from llm_datadist.utils.utils import check_isinstance, check_dict
+from llm_datadist.utils.utils import check_isinstance, check_dict, check_uint64, check_int32
 from llm_datadist.status import handle_llm_status, raise_if_false, raise_if_true
 from llm_datadist.v2.llm_types import CacheDesc, KvCache, CacheKey, CacheKeyByIdAndIndex, BlocksCacheKey, Placement, \
     LayerSynchronizer, TransferConfig, CacheTask
@@ -317,8 +317,12 @@ class KvCacheManager(object):
         check_isinstance("copy_block_info", copy_block_info, dict)
         check_dict("copy_block_info", copy_block_info, int, list, int)
         raise_if_true(self._is_cpu_cache(cache), "Only support device cache")
-        copy_block_infos = [(src_block, dst_block) for src_block, dst_blocks in copy_block_info.items()
-                            for dst_block in dst_blocks]
+        copy_block_infos = []
+        for src_block, dst_blocks in copy_block_info.items() :
+            check_uint64("src_block", src_block)
+            for dst_block in dst_blocks :
+                check_uint64("dst_block", dst_block)
+                copy_block_infos.append((src_block, dst_block))
         param = (cache.cache_id, cache.cache_id, 0, 0, 0, -1, _INVALID_ID, copy_block_infos)
         ret = self._llm_engine.copy_cache(param)
         handle_llm_status(ret, '[copy_blocks]', "cache id is:%s" % cache.cache_id)
@@ -392,7 +396,7 @@ class KvCacheManager(object):
             tensor_index: tensor index
         """
         check_isinstance("cache", cache, KvCache)
-        check_isinstance("tensor_index", tensor_index, int)
+        check_int32("tensor_index", tensor_index)
         raise_if_false(0 <= tensor_index < cache.cache_desc.num_tensors,
                        '[get_cache_tensors] param check failed, tensor_index ({0}) out of range, [0, {1})',
                        tensor_index, cache.cache_desc.num_tensors)

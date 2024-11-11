@@ -13,9 +13,12 @@
 import os.path
 import time
 import unittest
+import ctypes
 
 from llm_datadist import *
 from llm_datadist.v2.llm_types import RegisterMemStatus, Cache
+from llm_datadist.utils.utils import (check_uint64, check_int64,check_int32,
+                                      check_uint32, check_list_int32, check_uint16)
 
 _INVALID_ID = 2 ** 64 - 1
 
@@ -52,6 +55,11 @@ class LlmCacheManagerSt(unittest.TestCase):
     # method name test_#num_xxx make sure test order
     def test_1_register_cache(self):
         cache_mgr = self.llm_datadist.cache_manager
+        with self.assertRaises(ValueError):
+            cache_desc = CacheDesc(-1, [2, 4], DataType.DT_INT8, Placement.DEVICE)
+        with self.assertRaises(ValueError):
+            cache_desc = CacheDesc(-1, [2, 4], DataType.DT_INT8, Placement.DEVICE, \
+                                  seq_len_dim_index = ctypes.c_uint64(2**64 - 1).value)
         cache_desc = CacheDesc(1, [2, 4], DataType.DT_INT8, Placement.DEVICE)
         cache = cache_mgr.register_cache(cache_desc, [1])
         print(cache.cache_desc)
@@ -192,6 +200,9 @@ class LlmCacheManagerSt(unittest.TestCase):
         self.assertEqual(cache_key.req_id, 1)
         self.assertEqual(cache_key.model_id, 1)
         self.assertEqual(cache_key.prefix_id, 1)
+
+        with self.assertRaises(ValueError):
+            cache_key = CacheKey(cluster_id=-1, req_id=1, model_id=1, prefix_id=1)
 
         cache_key = CacheKey(prompt_cluster_id=1, req_id=1, model_id=1, prefix_id=1)
         self.assertEqual(cache_key.cluster_id, 1)
