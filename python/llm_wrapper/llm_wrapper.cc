@@ -311,6 +311,8 @@ void BindStatusCodes(py::module &m) {
   m.attr("kLLMExistLink") = py::int_(ge::LLM_EXIST_LINK);
   m.attr("kLLMFeatureNotEnabled") = py::int_(ge::LLM_FEATURE_NOT_ENABLED);
   m.attr("kLLMTimeout") = py::int_(ge::LLM_TIMEOUT);
+  m.attr("kLLMLinkBusy") = py::int_(ge::LLM_LINK_BUSY);
+  m.attr("kLLMOutOfMemory") = py::int_(ge::LLM_OUT_OF_MEMORY);
 }
 
 void BindTensorFuncs(py::module &m) {

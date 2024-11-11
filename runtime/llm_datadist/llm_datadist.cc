@@ -35,7 +35,7 @@ class LLMDataDist::Impl {
                           const int32_t timeout);
 
   ge::Status UnlinkClusters(const std::vector<ClusterInfo> &clusters, std::vector<ge::Status> &rets,
-                            const int32_t timeout);
+                            const int32_t timeout, bool force_flag = false);
 
   ge::Status AllocateCache(const CacheDesc &cache_desc,
                            Cache &cache,
@@ -142,12 +142,12 @@ ge::Status LLMDataDist::Impl::LinkClusters(const std::vector<ClusterInfo> &clust
 }
 
 ge::Status LLMDataDist::Impl::UnlinkClusters(const std::vector<ClusterInfo> &clusters,
-                                             std::vector<ge::Status> &rets, const int32_t timeout) {
+                                             std::vector<ge::Status> &rets, const int32_t timeout, bool force_flag) {
   GE_CHK_BOOL_RET_STATUS(is_initialized_.load(std::memory_order::memory_order_relaxed),
                          ge::FAILED,
                          "Llm datadist of cluster:%lu is not initialized.", cluster_id_);
   rets.clear();
-  GE_CHK_STATUS_RET(llm_flow_service_->UnlinkClusters(clusters, rets, timeout), "Unlink clusters failed");
+  GE_CHK_STATUS_RET(llm_flow_service_->UnlinkClusters(clusters, rets, timeout, force_flag), "Unlink clusters failed");
   return ge::SUCCESS;
 }
 
@@ -296,9 +296,9 @@ ge::Status LLMDataDist::LinkClusters(const std::vector<ClusterInfo> &clusters, s
 }
 
 ge::Status LLMDataDist::UnlinkClusters(const std::vector<ClusterInfo> &clusters, std::vector<ge::Status> &rets,
-                                       const int32_t timeout) {
+                                       const int32_t timeout, bool force_flag) {
   GE_CHK_BOOL_RET_STATUS(impl_ != nullptr, ge::LLM_PARAM_INVALID, "impl is nullptr, check LLMDataDist construct");
-  return TransRetToLlmCodes((impl_->UnlinkClusters(clusters, rets, timeout)));
+  return TransRetToLlmCodes((impl_->UnlinkClusters(clusters, rets, timeout, force_flag)));
 }
 
 ge::Status LLMDataDist::AddLLMModel(

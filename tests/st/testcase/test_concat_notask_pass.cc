@@ -181,7 +181,7 @@ class MockConcatNotaskPass {
          .Install(FakeOp(DATA).InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE"))
          .Install(FakeOp(VARIABLE).InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE"))
          .Install(FakeOp(SHAPE).InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE"))
-         .Install(FakeOp(IF).InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE"))
+         .Install(FakeOp(IF).InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE").InferShape(infer_fun))
          .Install(FakeOp("PhonyConcat").InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE").InferShape(infer_fun))
          .Install(FakeOp(PARTITIONEDCALL).InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE"))
          .Install(FakeOp(CONSTANTOP).InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE"))
@@ -2295,5 +2295,293 @@ TEST_F(ConcatNotaskPassTest, partitioncall_refnode_connect_to_concat) {
   bool notask = false;
   (void)ge::AttrUtils::GetBool(op_desc, ge::ATTR_NAME_NOTASK, notask);
   EXPECT_TRUE(notask == false);
+}
+
+static ComputeGraphPtr BuildControlOpIfGraphWithConcat(const ComputeGraphPtr &root_graph, const NodePtr &if_parent
+  ,const std::vector<int64_t> &input_shape) {
+  DEF_GRAPH(then_branch) {
+     auto data = OP_CFG(DATA)
+         .InCnt(1)
+         .OutCnt(1)
+         .Attr(ATTR_NAME_PARENT_NODE_INDEX, 1)
+         .TensorDesc(FORMAT_ND, DT_FLOAT16, input_shape);
+     auto data2 = OP_CFG(DATA)
+         .InCnt(1)
+         .OutCnt(1)
+         .Attr(ATTR_NAME_PARENT_NODE_INDEX, 2)
+         .TensorDesc(FORMAT_ND, DT_FLOAT16, input_shape);
+     auto relu_op = OP_CFG(RELU)
+         .InCnt(1)
+         .OutCnt(1)
+         .TensorDesc(FORMAT_ND, DT_FLOAT16, input_shape);
+     auto relu_op2 = OP_CFG(RELU)
+         .InCnt(1)
+         .OutCnt(1)
+         .TensorDesc(FORMAT_ND, DT_FLOAT16, input_shape);
+     auto concat = OP_CFG("ConcatD").InCnt(2).OutCnt(1).Build("concat_then");
+     (void)ge::AttrUtils::SetInt(concat, "concat_dim", 1);
+     auto net_output = OP_CFG(NETOUTPUT)
+         .InCnt(1)
+         .OutCnt(1)
+         .TensorDesc(FORMAT_ND, DT_FLOAT16, input_shape).Build("else_Node_Output");
+     AttrUtils::SetInt(net_output->MutableInputDesc(0), ATTR_NAME_PARENT_NODE_INDEX, 0);
+     AttrUtils::SetInt(net_output->MutableInputDesc(1), ATTR_NAME_PARENT_NODE_INDEX, 1);
+     CHAIN(NODE("else_arg_0", data)->NODE("relu_op", relu_op)->EDGE(0, 0)->NODE(concat)->NODE(net_output));
+     CHAIN(NODE("else_arg_1", data2)->NODE("relu_op2", relu_op2)->EDGE(0, 1)->NODE(concat));
+ };
+
+  DEF_GRAPH(else_branch) {
+     auto data = OP_CFG(DATA)
+         .InCnt(1)
+         .OutCnt(1)
+         .Attr(ATTR_NAME_PARENT_NODE_INDEX, 1)
+         .TensorDesc(FORMAT_ND, DT_FLOAT16, input_shape);
+    auto data2 = OP_CFG(DATA)
+         .InCnt(1)
+         .OutCnt(1)
+         .Attr(ATTR_NAME_PARENT_NODE_INDEX, 2)
+         .TensorDesc(FORMAT_ND, DT_FLOAT16, input_shape);
+     auto relu_op = OP_CFG(RELU)
+         .InCnt(1)
+         .OutCnt(1)
+         .TensorDesc(FORMAT_ND, DT_FLOAT16, input_shape);
+     auto relu_op2 = OP_CFG(RELU)
+         .InCnt(1)
+         .OutCnt(1)
+         .TensorDesc(FORMAT_ND, DT_FLOAT16, input_shape);
+     auto concat = OP_CFG("ConcatD").InCnt(2).OutCnt(1).Build("concat_else");
+     (void)ge::AttrUtils::SetInt(concat, "concat_dim", 1);
+     auto net_output = OP_CFG(NETOUTPUT)
+         .InCnt(1)
+         .OutCnt(1)
+         .TensorDesc(FORMAT_ND, DT_FLOAT16, input_shape).Build("else_Node_Output");
+    AttrUtils::SetInt(net_output->MutableInputDesc(0), ATTR_NAME_PARENT_NODE_INDEX, 0);
+    AttrUtils::SetInt(net_output->MutableInputDesc(1), ATTR_NAME_PARENT_NODE_INDEX, 1);
+     CHAIN(NODE("else_arg_0", data)->NODE("relu_op", relu_op)->EDGE(0, 0)->NODE(concat)->NODE(net_output));
+     CHAIN(NODE("else_arg_1", data2)->NODE("relu_op2", relu_op2)->EDGE(0, 1)->NODE(concat));
+  };
+
+  auto then_graph = ToComputeGraph(then_branch);
+  auto else_graph = ToComputeGraph(else_branch);
+
+  DEF_GRAPH(if_graph) {
+    auto pred_data = OP_CFG(DATA)
+        .InCnt(1)
+        .OutCnt(1)
+        .Attr(ATTR_NAME_INDEX, 0)
+        .TensorDesc(FORMAT_ND, DT_FLOAT16, input_shape);
+
+    auto value_data = OP_CFG(DATA)
+        .InCnt(1)
+        .OutCnt(1)
+        .Attr(ATTR_NAME_INDEX, 1)
+        .TensorDesc(FORMAT_ND, DT_FLOAT16, input_shape);
+    auto value_data2 = OP_CFG(DATA)
+        .InCnt(1)
+        .OutCnt(1)
+        .Attr(ATTR_NAME_INDEX, 2)
+        .TensorDesc(FORMAT_ND, DT_FLOAT16, input_shape);
+
+    auto if_op = OP_CFG(IF)
+        .InCnt(3)
+        .OutCnt(1)
+        .TensorDesc(FORMAT_ND, DT_FLOAT16, input_shape)
+        .Build("if");
+
+    if_op->MutableOutputDesc(0)->SetShape(GeShape(input_shape));
+    if_op->RegisterSubgraphIrName("then_branch", SubgraphType::kStatic);
+    if_op->RegisterSubgraphIrName("else_branch", SubgraphType::kStatic);
+    if_op->AddSubgraphName(then_graph->GetName());
+    if_op->SetSubgraphInstanceName(0, then_graph->GetName());
+    if_op->AddSubgraphName(else_graph->GetName());
+    if_op->SetSubgraphInstanceName(1, else_graph->GetName());
+
+    auto net_output = OP_CFG(NETOUTPUT)
+        .InCnt(1)
+        .OutCnt(1)
+        .TensorDesc(FORMAT_ND, DT_FLOAT, input_shape);
+
+    CHAIN(NODE("arg_pred", pred_data)->EDGE(0, 0)->NODE(if_op)->NODE("Node_Output", net_output));
+    CHAIN(NODE("arg_value", value_data)->EDGE(0, 1)->NODE(if_op));
+    CHAIN(NODE("arg_value2", value_data2)->EDGE(0, 2)->NODE(if_op));
+  };
+
+  auto if_ge_graph = ToComputeGraph(if_graph);
+  if_ge_graph->SetParentGraph(root_graph);
+  if_ge_graph->SetParentNode(if_parent);
+  auto if_node = if_ge_graph->FindFirstNodeMatchType(IF);
+  EXPECT_TRUE(if_node != nullptr);
+  then_graph->SetParentNode(if_node);
+  then_graph->SetParentGraph(if_ge_graph);
+  else_graph->SetParentNode(if_node);
+  else_graph->SetParentGraph(if_ge_graph);
+  if_ge_graph->TopologicalSorting();
+  root_graph->AddSubgraph(then_graph);
+  root_graph->AddSubgraph(else_graph);
+  return if_ge_graph;
+}
+
+/**
+ *                              
+ * data0  data1   data2             data3   
+ *     \    \     /                  /
+ *     PartitionedCall    data4   RELU
+ *            \            /       /
+ *                add     
+ *                    \          /
+ *                       concat
+ *                         |
+ *                      netoutput
+ */
+static Graph BuildGraphWithSubGraphWithConcat(Format origin_format,
+  const std::vector<int64_t> &concat_input_shape) {
+  DEF_GRAPH(graph) {
+    auto data0 = OP_DATA(0).TensorDesc(FORMAT_ND, DT_FLOAT16, concat_input_shape).Attr(ATTR_NAME_INDEX, 0).Build("data0");
+    auto data1 = OP_DATA(1).TensorDesc(FORMAT_ND, DT_FLOAT16, concat_input_shape).Attr(ATTR_NAME_INDEX, 1).Build("data1");
+    auto data2 = OP_DATA(2).TensorDesc(FORMAT_ND, DT_FLOAT16, concat_input_shape).Attr(ATTR_NAME_INDEX, 2).Build("data2");
+    auto data3 = OP_DATA(3).TensorDesc(FORMAT_ND, DT_FLOAT16, concat_input_shape).Attr(ATTR_NAME_INDEX, 3).Build("data3");
+    auto data4 = OP_DATA(4).TensorDesc(FORMAT_ND, DT_FLOAT16, concat_input_shape).Attr(ATTR_NAME_INDEX, 4).Build("data4");
+
+    auto add = OP_CFG(ADD).InCnt(2).OutCnt(1).TensorDesc(FORMAT_ND, DT_INT32, concat_input_shape).Build("add");
+    add->SetOpEngineName("AIcoreEngine");
+    auto output_tensor = add->MutableOutputDesc(0);
+    TensorUtils::SetReuseInput(*output_tensor, true);
+    TensorUtils::SetReuseInputIndex(*output_tensor, 0U);
+    auto partitioned_call_1 = OP_CFG(PARTITIONEDCALL)
+      .InCnt(3)
+      .OutCnt(1)
+      .TensorDesc(FORMAT_ND, DT_FLOAT16, concat_input_shape).Build("partitioned_call_1");
+    auto relu = OP_CFG(RELU)
+      .InCnt(1)
+      .OutCnt(1)
+      .TensorDesc(FORMAT_ND, DT_FLOAT16, concat_input_shape).Build("relu");
+    auto concat = OP_CFG("ConcatD").InCnt(2).OutCnt(1).Build("concat_main");
+    concat->MutableInputDesc(0)->SetOriginFormat(FORMAT_ND);
+    concat->MutableInputDesc(0)->SetFormat(FORMAT_ND);
+    concat->MutableInputDesc(0)->SetOriginShape(GeShape(concat_input_shape));
+    concat->MutableInputDesc(1)->SetOriginFormat(FORMAT_ND);
+    concat->MutableInputDesc(1)->SetFormat(FORMAT_ND);
+    concat->MutableOutputDesc(0)->SetOriginFormat(FORMAT_ND);
+    concat->MutableOutputDesc(0)->SetFormat(FORMAT_ND);
+    concat->SetOpEngineName("AIcoreEngine");
+
+    CHAIN(NODE(data0)->EDGE(0, 0)->NODE(partitioned_call_1));
+    CHAIN(NODE(data1)->EDGE(0, 1)->NODE(partitioned_call_1));
+    CHAIN(NODE(data2)->EDGE(0, 2)->NODE(partitioned_call_1)->EDGE(0, 0)->NODE(add)->EDGE(0, 0)->NODE(concat));
+    CHAIN(NODE(data4)->EDGE(0, 1)->NODE(add));
+    CHAIN(NODE(data3)->NODE(relu)->EDGE(0, 1)->NODE(concat));
+    ADD_OUTPUT(concat, 0);
+  };
+
+  return ToGeGraph(graph);
+}
+
+TEST_F(ConcatNotaskPassTest, static_graph_with_concat_in_static_subgraph_success) {
+  MockConcatNotaskPass mock_concat_notask_pass;
+  std::map<AscendString, AscendString> options;
+  options[VARIABLE_MEMORY_MAX_SIZE] = "12800";
+  Session session(options);
+    // 3.构图
+  auto train_graph =
+      BuildGraphWithSubGraphWithConcat(FORMAT_ND, {1,2,32,32});
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(train_graph);
+  auto partitioned_call_1 = compute_graph->FindNode("partitioned_call_1");
+  auto if_graph_1 = BuildControlOpIfGraphWithConcat(compute_graph, partitioned_call_1, {1,2,32,32});
+  SetSubGraph(compute_graph, if_graph_1, *partitioned_call_1->GetOpDesc(), "if_graph");
+  auto concat_node = compute_graph->FindNode("concat_main");
+  auto op_desc = concat_node->GetOpDesc();
+  (void)ge::AttrUtils::SetInt(op_desc, "concat_dim", 1);
+  auto then_branch = compute_graph->GetSubgraph("then_branch");
+  auto concat_then = then_branch->FindNode("concat_then");
+  auto concat_then_desc = concat_then->GetOpDesc();
+  (void)ge::AttrUtils::SetInt(concat_then_desc, "concat_dim", 1);
+  
+  // 4.add graph
+  auto ret = session.AddGraph(1, train_graph);
+  EXPECT_EQ(ret, SUCCESS);
+  
+  // 5.compile graph
+  ret = session.CompileGraph(1);
+  EXPECT_EQ(ret, SUCCESS);
+
+  bool notask = false;
+  (void)ge::AttrUtils::GetBool(op_desc, ge::ATTR_NAME_NOTASK, notask);
+  EXPECT_TRUE(notask == false);
+  (void)ge::AttrUtils::GetBool(concat_then_desc, ge::ATTR_NAME_NOTASK, notask);
+  EXPECT_TRUE(notask == true);
+}
+
+static Graph BuildDynamicGraphWithSubGraphWithConcat(Format origin_format,
+  const std::vector<int64_t> &concat_input_shape) {
+  DEF_GRAPH(graph) {
+    auto data0 = OP_DATA(0).TensorDesc(FORMAT_ND, DT_FLOAT16, concat_input_shape).Attr(ATTR_NAME_INDEX, 0).Build("data0");
+    auto data1 = OP_DATA(1).TensorDesc(FORMAT_ND, DT_FLOAT16, concat_input_shape).Attr(ATTR_NAME_INDEX, 1).Build("data1");
+    auto data2 = OP_DATA(2).TensorDesc(FORMAT_ND, DT_FLOAT16, concat_input_shape).Attr(ATTR_NAME_INDEX, 2).Build("data2");
+    auto data3 = OP_DATA(3).TensorDesc(FORMAT_ND, DT_FLOAT16, {1,-1,32,32}).Attr(ATTR_NAME_INDEX, 3).Build("data3");
+    auto data4 = OP_DATA(4).TensorDesc(FORMAT_ND, DT_FLOAT16, concat_input_shape).Attr(ATTR_NAME_INDEX, 4).Build("data4");
+
+    auto add = OP_CFG(ADD).InCnt(2).OutCnt(1).TensorDesc(FORMAT_ND, DT_INT32, concat_input_shape).Build("add");
+    add->SetOpEngineName("AIcoreEngine");
+    auto output_tensor = add->MutableOutputDesc(0);
+    TensorUtils::SetReuseInput(*output_tensor, true);
+    TensorUtils::SetReuseInputIndex(*output_tensor, 0U);
+    auto partitioned_call_1 = OP_CFG(PARTITIONEDCALL)
+      .InCnt(3)
+      .OutCnt(1)
+      .TensorDesc(FORMAT_ND, DT_FLOAT16, concat_input_shape).Build("partitioned_call_1");
+    auto relu = OP_CFG(RELU)
+      .InCnt(1)
+      .OutCnt(1)
+      .TensorDesc(FORMAT_ND, DT_FLOAT16, concat_input_shape).Build("relu");
+    auto concat = OP_CFG("ConcatD").InCnt(2).OutCnt(1).Build("concat_main");
+    concat->MutableInputDesc(0)->SetOriginFormat(FORMAT_ND);
+    concat->MutableInputDesc(0)->SetFormat(FORMAT_ND);
+    concat->MutableInputDesc(0)->SetOriginShape(GeShape(concat_input_shape));
+    concat->MutableInputDesc(1)->SetOriginFormat(FORMAT_ND);
+    concat->MutableInputDesc(1)->SetFormat(FORMAT_ND);
+    concat->MutableOutputDesc(0)->SetOriginFormat(FORMAT_ND);
+    concat->MutableOutputDesc(0)->SetFormat(FORMAT_ND);
+    concat->SetOpEngineName("AIcoreEngine");
+
+    CHAIN(NODE(data0)->EDGE(0, 0)->NODE(partitioned_call_1));
+    CHAIN(NODE(data1)->EDGE(0, 1)->NODE(partitioned_call_1));
+    CHAIN(NODE(data2)->EDGE(0, 2)->NODE(partitioned_call_1)->EDGE(0, 0)->NODE(add)->EDGE(0, 0)->NODE(concat));
+    CHAIN(NODE(data4)->EDGE(0, 1)->NODE(add));
+    CHAIN(NODE(data3)->NODE(relu)->EDGE(0, 1)->NODE(concat));
+    ADD_OUTPUT(concat, 0);
+  };
+
+  return ToGeGraph(graph);
+}
+
+TEST_F(ConcatNotaskPassTest, dynamic_graph_with_concat_in_static_subgraph_success) {
+  MockConcatNotaskPass mock_concat_notask_pass;
+  std::map<AscendString, AscendString> options;
+  options[VARIABLE_MEMORY_MAX_SIZE] = "12800";
+  Session session(options);
+    // 3.构图
+  auto train_graph =
+      BuildDynamicGraphWithSubGraphWithConcat(FORMAT_ND, {1,2,32,32});
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(train_graph);
+  auto partitioned_call_1 = compute_graph->FindNode("partitioned_call_1");
+  auto if_graph_1 = BuildControlOpIfGraphWithConcat(compute_graph, partitioned_call_1, {1,2,32,32});
+  SetSubGraph(compute_graph, if_graph_1, *partitioned_call_1->GetOpDesc(), "if_graph");
+  auto then_branch = compute_graph->GetSubgraph("then_branch");
+  auto concat_then = then_branch->FindNode("concat_then");
+  auto concat_then_desc = concat_then->GetOpDesc();
+  (void)ge::AttrUtils::SetInt(concat_then_desc, "concat_dim", 1);
+  
+  // 4.add graph
+  auto ret = session.AddGraph(1, train_graph);
+  EXPECT_EQ(ret, SUCCESS);
+  
+  // 5.compile graph
+  ret = session.CompileGraph(1);
+  EXPECT_EQ(ret, SUCCESS);
+  EXPECT_EQ(compute_graph->GetGraphUnknownFlag(), true);
+
+  bool notask = false;
+  (void)ge::AttrUtils::GetBool(concat_then_desc, ge::ATTR_NAME_NOTASK, notask);
+  EXPECT_TRUE(notask == true);
 }
 }

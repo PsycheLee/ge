@@ -540,10 +540,10 @@ Status KernelTaskInfo::Distribute() {
     call_save_dump_ = true;
   } else {
     const SuperKernelTaskInfo &skt_info = davinci_model_->GetSuperKernelTaskInfo();
-    GELOGD("KernelTaskInfo Distribute Start, sktenable:%d taskid:%u sktid:%u last_sktid:%u stubfunc_name:%s "
+    GELOGD("KernelTaskInfo Distribute Start, sktenable:%d taskid:%u sktid:%u last_sktid:%u "
            "stubfunc:%p blockdim:%u stream:%p",
            static_cast<int32_t>(davinci_model_->IsSuperKernelEnable()), task_id_, skt_id_, skt_info.last_task_id,
-           stub_func_name_.c_str(), stub_func_, block_dim_, stream_);
+           stub_func_, block_dim_, stream_);
     if (davinci_model_->IsSuperKernelEnable()) {
       GE_RETURN_IF_ERROR(SuperKernelDistribute());
     } else {
@@ -560,8 +560,9 @@ Status KernelTaskInfo::Distribute() {
       return FAILED;
     }
   }
-  GELOGD("KernelTaskInfo Distribute Success. taskid:%d sktid:%d stubfunc_name:%s stubfunc:%p blockdim:%d stream:%p",
-         task_id_, skt_id_, stub_func_name_.c_str(), stub_func_, block_dim_, stream_);
+
+  GELOGI("KernelTaskInfo Distribute Success, op: %s taskid:%d sktid:%d stubfunc:%p blockdim:%d streamid:%u",
+         op_desc_->GetName().c_str(), task_id_, skt_id_, stub_func_, block_dim_, stream_id_);
   op_desc_.reset(); // Not hold OpDesc after distribute.
   return SUCCESS;
 }

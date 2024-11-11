@@ -66,7 +66,7 @@ private:
   bool OutputCheck(const ge::NodePtr &concat_node) const;
 
   // 是否是unknown shape校验
-  bool IsNodeOfUnknownGraph(const ge::NodePtr &concat_node) const;
+  bool IsOwnerGraphUnknown(const ge::NodePtr &concat_node) const;
   bool IsUnknownShapeOp(const ge::OpDescPtr &op_desc) const;
 
   // LxFusion校验

@@ -289,7 +289,6 @@ class KernelTaskInfo : public TaskInfo {
   // For super kernel
   void *skt_dump_args_ = nullptr;
   uint32_t skt_id_{0U};
-  std::string stub_func_name_;
   bool is_n_batch_spilt_{false};
   int64_t group_key_{-1};
   bool has_group_key_{false};

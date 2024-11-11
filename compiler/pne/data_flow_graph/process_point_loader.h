@@ -22,7 +22,7 @@ class ProcessPointLoader {
  public:
   static Status LoadProcessPoint(const dataflow::ProcessPoint &process_point, DataFlowGraph &data_flow_graph,
                                  const NodePtr &node);
-
+  static Status RemoveGraphFromParent(const ComputeGraphPtr &root_graph, const ComputeGraphPtr &sub_graph);
  private:
   static Status LoadFunctionProcessPoint(const dataflow::ProcessPoint &process_point, DataFlowGraph &data_flow_graph,
                                          const NodePtr &node);
