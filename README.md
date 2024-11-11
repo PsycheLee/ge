@@ -33,6 +33,10 @@ GE是CANN平台的图模式实现，所谓图模式，是一种神经网络模�
 
 GE支持源码编译，在源码编译前，请根据如下步骤完成相关环境准备。
 
+> 注意：容器部署场景下，创建Docker容器时请添加`SYS_PTRACE`权限，以支持[本地验证](#本地验证utst)时的内存泄漏检测功能。 
+>
+> 命令示例：`docker run --cap-add SYS_PTRACE`
+
 1. 获取CANN开发套件包。
    
    请参见"[开放项目与CANN版本配套表](https://gitee.com/ascend/cann-community/blob/master/README.md#cannversionmap)"获取对应的CANN开发套件包`Ascend-cann-toolkit_<cann_version>_linux-<arch>.run`，CANN开发套件包支持的安装方式及操作系统请参见配套版本的[用户手册](https://hiascend.com/document/redirect/CannCommunityInstSoftware)。

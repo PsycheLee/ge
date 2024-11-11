@@ -20,7 +20,9 @@
 namespace ge {
 namespace {
 bool IsNodeWithSubGraph(const OpDesc *const op_desc) {
-  return !op_desc->GetSubgraphInstanceNames().empty();
+  const auto &subgraph_instance_names = op_desc->GetSubgraphInstanceNames();
+  return std::any_of(subgraph_instance_names.cbegin(), subgraph_instance_names.cend(),
+                     [](const std::string &instance_name) { return !instance_name.empty(); });
 }
 
 bool IsNodeTypeEqual(const char_t *const node_type, const char_t *const target_type) {
