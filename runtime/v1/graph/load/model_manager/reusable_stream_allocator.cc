@@ -37,7 +37,7 @@ ReusableStreamAllocator *ReusableStreamAllocator::Create(const bool need_reuse_s
 
   uint32_t max_stream_num = 0U;
   GE_ASSERT_RT_OK(rtGetMaxStreamAndTask(RT_NORMAL_STREAM, &max_stream_num, &reusable_stream_allocator->max_task_num_));
-  GELOGD("Create reusable_stream_allocator, if support stream reuse: %d, max task num per stream: %u.",
+  GELOGI("Create reusable_stream_allocator, if support stream reuse: %d, max task num per stream: %u.",
          static_cast<int32_t>(reusable_stream_allocator->is_support_reuse_stream_),
          reusable_stream_allocator->max_task_num_);
   GE_DISMISS_GUARD(reusable_stream_allocator_guard);
@@ -72,7 +72,7 @@ RtStreamStatusPtr ReusableStreamAllocator::CreateNewStream(rtStream_t &stream, c
   GE_ASSERT_RT_OK(rtStreamCreateWithFlags(&stream, priority, stream_flag));
   int32_t rt_stream_id = kInvalidStream;
   GE_ASSERT_RT_OK(rtGetStreamId(stream, &rt_stream_id));
-  GELOGD("Create new stream: %p, rt stream id: %d, rt model id: %u, priority: %d, stream flag: %u, task num: %u.",
+  GELOGI("Create new stream: %p, rt stream id: %d, rt model id: %u, priority: %d, stream flag: %u, task num: %u.",
          stream, rt_stream_id, rt_model_id, priority, stream_flag, task_num);
   const auto stream_status = RtStreamStatus::Create(stream, rt_stream_id, rt_model_id, task_num);
   return stream_status;
@@ -97,7 +97,7 @@ Status ReusableStreamAllocator::GetOrCreateRtStream(rtStream_t &stream, const ui
     }
     stream = stream_status->stream;
     stream_status->rt_model_id.emplace(rt_model_id);
-    GELOGD("Reuse stream: %p, rt stream id: %d, rt model id: %u, priority: %d, stream flag: %u, current task num: %u, "
+    GELOGI("Reuse stream: %p, rt stream id: %d, rt model id: %u, priority: %d, stream flag: %u, current task num: %u, "
            "new task num: %u, total task num: %u.", stream, stream_status->rt_stream_id, rt_model_id, priority,
            stream_flag, stream_status->task_num, task_num, (stream_status->task_num + task_num));
     stream_status->task_num += task_num;
