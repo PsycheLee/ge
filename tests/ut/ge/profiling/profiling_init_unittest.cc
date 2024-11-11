@@ -34,10 +34,16 @@ class UtestGeProfilingInit : public testing::Test {
 
 TEST_F(UtestGeProfilingInit, Init) {
   std::map<std::string, std::string> options;
+  auto &profiling_init = ge::ProfilingInit::Instance();
+  EXPECT_EQ(profiling_init.Init(options), ge::SUCCESS);  // default init
+
+  const char_t *const kEnvValue = "MS_PROF_INIT_FAIL";
+  mmSetEnv(kEnvValue, "mock_fail", 1);                   // MsprofInit failed
+  EXPECT_NE(profiling_init.Init(options), ge::SUCCESS);  // default init fail
+  unsetenv(kEnvValue);
+
   options[ge::OPTION_EXEC_PROFILING_MODE] = "1";
   options[ge::OPTION_EXEC_PROFILING_OPTIONS] = "profiling";
-
-  auto &profiling_init = ge::ProfilingInit::Instance();
   EXPECT_EQ(profiling_init.Init(options), PARAM_INVALID);
 }
 
@@ -68,11 +74,7 @@ TEST_F(UtestGeProfilingInit, test_init_failed) {
   auto &profiling_init = ge::ProfilingInit::Instance();
   auto ret = profiling_init.Init(options);
   EXPECT_NE(ret, ge::SUCCESS);
-}
-
-TEST_F(UtestGeProfilingInit, test_stop) {
-  auto &profiling_init = ge::ProfilingInit::Instance();
-  EXPECT_NO_THROW(profiling_init.StopProfiling());
+  unsetenv(kEnvValue);
 }
 
 TEST_F(UtestGeProfilingInit, test_shut) {
@@ -83,6 +85,11 @@ TEST_F(UtestGeProfilingInit, test_shut) {
   EXPECT_TRUE(profiling_on);
   auto &profiling_init = ge::ProfilingInit::Instance();
   profiling_init.ShutDownProfiling();
+
+  const char_t * const kEnvValue = "MS_PROF_FINALIZE_FAIL";
+  mmSetEnv(kEnvValue, "mock_fail", 1);
+  profiling_init.ShutDownProfiling();
+  unsetenv(kEnvValue);
 }
 
 TEST_F(UtestGeProfilingInit, test_set_deviceId) {

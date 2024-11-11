@@ -41,6 +41,17 @@ class ProfilingInitTest : public testing::Test {
   void TearDown() {}
 };
 
+TEST_F(ProfilingInitTest, test_init_default) {
+  auto &profiling_init = ge::ProfilingInit::Instance();
+  std::map<std::string, std::string> options;
+  EXPECT_EQ(profiling_init.Init(options), ge::SUCCESS);  // prof not enabled
+
+  const char_t *const kEnvValue = "MS_PROF_INIT_FAIL";
+  mmSetEnv(kEnvValue, "mock_fail", 1);
+  EXPECT_NE(profiling_init.Init(options), ge::SUCCESS);  // MsprofInit failed
+  unsetenv(kEnvValue);
+}
+
 TEST_F(ProfilingInitTest, test_shut) {
   auto &prof_properties = ge::ProfilingProperties::Instance();
   prof_properties.SetExecuteProfiling(true);
@@ -64,6 +75,14 @@ TEST_F(ProfilingInitTest, test_shut) {
   unsetenv("PROFILING_MODE");
 }
 
+TEST_F(ProfilingInitTest, test_shut_fail) {
+  const char_t * const kEnvValue = "MS_PROF_FINALIZE_FAIL";
+  mmSetEnv(kEnvValue, "mock_fail", 1);
+  auto &profiling_init = ge::ProfilingInit::Instance();
+  profiling_init.ShutDownProfiling();
+  unsetenv(kEnvValue);
+}
+
 TEST_F(ProfilingInitTest, test_init_failed) {
   std::map<std::string, std::string> options;
   options[ge::OPTION_EXEC_PROFILING_MODE] = "1";
@@ -81,6 +100,7 @@ TEST_F(ProfilingInitTest, test_init_failed) {
   auto &profiling_init = ge::ProfilingInit::Instance();
   auto ret = profiling_init.Init(options);
   EXPECT_NE(ret, ge::SUCCESS);
+  unsetenv(kEnvValue);
 }
 
 TEST_F(ProfilingInitTest, HandleCtrlSetStepInfo_ReportOk) {

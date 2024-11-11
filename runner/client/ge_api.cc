@@ -79,10 +79,7 @@ std::map<ge::DataType, size_t> CONST_OPDATA_TYPE_SIZE_MAP = {
 };
 
 ge::Status InitProfiling(const std::map<std::string, std::string> &options) {
-  GELOGD("InitProfiling start");
-
-  ge::GetContext().Init();
-  // Profiling init
+  GELOGD("InitProfiling.");
   const ge::Status ret = ge::ProfilingInit::Instance().Init(options);
   if (ret != ge::SUCCESS) {
     GELOGE(ge::FAILED, "[Init][Profiling] Profiling init failed.");
@@ -92,7 +89,7 @@ ge::Status InitProfiling(const std::map<std::string, std::string> &options) {
 }
 
 void ShutDownProfiling() {
-  GELOGD("Profiling shut down");
+  GELOGD("Profiling shut down.");
   ge::ProfilingInit::Instance().ShutDownProfiling();
 }
 
@@ -227,8 +224,10 @@ static Status GEInitializeImpl(const std::map<std::string, std::string> &options
   OppSoManager::GetInstance().LoadOppPackage();
   GE_ASSERT_SUCCESS(CustomPassHelper::Instance().Load());
 
-  GE_TIMESTAMP_START(InitProfiling);
+  ge::GetContext().Init();
+
   // 5. init profiling
+  GE_TIMESTAMP_START(InitProfiling);
   ret = InitProfiling(options);
   if (ret != SUCCESS) {
     GELOGE(GE_CLI_INIT_FAILED, "[Init][Profiling]Failed, error code = %u", ret);
