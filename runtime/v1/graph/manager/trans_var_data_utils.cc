@@ -454,7 +454,7 @@ Status TransVarDataUtils::TransAllVarData(const std::vector<NodePtr> &variable_n
   rtContext_t context = nullptr;
   GE_CHK_RT_RET(rtCtxGetCurrent(&context));
 
-  ThreadPool executor(kDefaultVarTransThreadNum);
+  ThreadPool executor("ge_vartrans", kDefaultVarTransThreadNum);
   std::vector<std::future<Status>> vector_future;
   for (auto &node : variable_nodes) {
     if (node == nullptr) {

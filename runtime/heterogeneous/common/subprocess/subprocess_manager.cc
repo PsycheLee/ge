@@ -18,6 +18,7 @@
 #include "pne/pne_model.h"
 #include "graph/utils/file_utils.h"
 #include "mmpa/mmpa_api.h"
+#include "common/ge_call_wrapper.h"
 
 namespace ge {
 namespace {
@@ -88,6 +89,7 @@ Status SubprocessManager::Initialize() {
   executable_paths_.emplace("tsdaemon", "/var/tsdaemon");
   run_flag_.store(true);
   watch_sub_proc_thread_ = std::thread([this]() {
+    SET_THREAD_NAME(pthread_self(), "ge_dpl_watch");
     MonitorSubprocess();
   });
   return SUCCESS;

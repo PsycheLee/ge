@@ -12,6 +12,7 @@
 #include "common/blocking_queue.h"
 #include "common/ge_common/debug/log.h"
 #include "common/blocking_queue.h"
+#include "common/ge_call_wrapper.h"
 
 namespace llm {
 namespace {
@@ -29,6 +30,7 @@ struct D2dArgs {
 void D2dMemcpyThread(const rtContext_t &rt_context, const std::atomic_bool &d2d_thread_run_flag,
                      ge::BlockingQueue<D2dArgs> &d2d_args_queue, ge::BlockingQueue<void *> &hbm_buffers,
                      std::pair<std::atomic_int32_t, size_t> &status_info) {
+  SET_THREAD_NAME(pthread_self(), "ge_llm_swap");
   auto &ret = status_info.first;
   ret = rtCtxSetCurrent(rt_context);
   if (ret != RT_ERROR_NONE) {
@@ -138,7 +140,7 @@ ge::Status SwapImpl::SwapOutBlocks(const std::vector<uintptr_t> &src_addrs, cons
   std::vector<std::vector<std::pair<int64_t, int64_t>>> ordered_block_mapping;
   LLMUtils::FindContiguousBlockIndexPair(block_mapping, ordered_block_mapping);
   const auto start = std::chrono::steady_clock::now();
-  ge::ThreadPool swap_out_pool(kHbmBufferNum);
+  ge::ThreadPool swap_out_pool("ge_llm_swap", kHbmBufferNum);
   rtContext_t rt_context = nullptr;
   GE_CHK_RT_RET(rtCtxGetCurrent(&rt_context));
   std::vector<std::future<ge::Status>> rets;

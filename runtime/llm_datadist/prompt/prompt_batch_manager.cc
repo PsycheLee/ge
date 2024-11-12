@@ -12,6 +12,7 @@
 #include "tensor_adapter.h"
 #include "tensor_utils.h"
 #include "checker.h"
+#include "common/ge_call_wrapper.h"
 
 namespace llm {
 namespace {
@@ -317,6 +318,7 @@ void PromptBatchManager::Finalize() {
 }
 
 void PromptBatchManager::BatchThread() {
+  SET_THREAD_NAME(pthread_self(), "ge_llm_batch");
   while (running_) {
     {
       std::unique_lock<std::mutex> lk(mu_batching_);

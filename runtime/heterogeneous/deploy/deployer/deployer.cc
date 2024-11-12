@@ -17,6 +17,7 @@
 #include "deploy/flowrm/network_manager.h"
 #include "deploy/resource/deployer_port_distributor.h"
 #include "deploy/deployer/deployer_authentication.h"
+#include "common/ge_call_wrapper.h"
 
 namespace ge {
 namespace {
@@ -153,6 +154,7 @@ Status LocalDeployer::Initialize() {
 }
 
 void LocalDeployer::Keepalive() {
+  SET_THREAD_NAME(pthread_self(), "ge_dpl_kalv1");
   GELOGI("Keepalive task started");
   while (is_running_) {
     std::unique_lock<std::mutex> lk(mu_cv_);
@@ -401,6 +403,7 @@ Status RemoteDeployer::Disconnect() {
 }
 
 void RemoteDeployer::Keepalive() {
+  SET_THREAD_NAME(pthread_self(), "ge_dpl_kalv2");
   GELOGI("Keepalive task started.");
   while (keep_alive_) {
     std::unique_lock<std::mutex> lk(mu_cv_);

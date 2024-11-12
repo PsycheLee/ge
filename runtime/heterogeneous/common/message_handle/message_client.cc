@@ -11,6 +11,7 @@
 #include "common/utils/rts_api_utils.h"
 #include "common/util/mem_utils.h"
 #include "common/data_flow/queue/heterogeneous_exchange_service.h"
+#include "common/ge_call_wrapper.h"
 
 namespace ge {
 namespace {
@@ -146,6 +147,7 @@ Status MessageClient<Request, Response>::DequeueMessage(std::shared_ptr<Response
 
 template <class Request, class Response>
 void MessageClient<Request, Response>::DequeueMessageThread() {
+  SET_THREAD_NAME(pthread_self(), "ge_dpl_msgc");
   while (running_) {
     std::shared_ptr<Response> response;
     auto ret = DequeueMessage(response);

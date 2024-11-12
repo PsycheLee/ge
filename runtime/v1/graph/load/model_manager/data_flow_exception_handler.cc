@@ -9,6 +9,7 @@
 
 #include "graph/load/model_manager/data_flow_exception_handler.h"
 #include "exec_runtime/deploy/exchange_service.h"
+#include "common/ge_call_wrapper.h"
 
 namespace ge {
 namespace {
@@ -27,7 +28,10 @@ Status DataFlowExceptionHandler::Initialize(InnerProcessMsgForwarding &process_f
   if (exception_notify_callback_ == nullptr) {
     return SUCCESS;
   }
-  process_thread_ = std::thread([this]() { Process(); });
+  process_thread_ = std::thread([this]() {
+    SET_THREAD_NAME(pthread_self(), "ge_dpl_exhd");
+    Process();
+  });
   auto func = [this](const domi::SubmodelStatus &request) {
     return NotifyException(request.exception());
   };

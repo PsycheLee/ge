@@ -2656,6 +2656,7 @@ Status ModelManager::ProfModelSubscribe(const uint64_t module, const uint32_t mo
 }
 
 void ModelManager::RecordTsSnapshot() {
+  SET_THREAD_NAME(pthread_self(), "ge_rectssnap");
   while (!stop_monitor_) {
     const INT32 trigger_fd = mmOpen(trigger_file_name_.c_str(), M_RDONLY);
     if (trigger_fd >= 0) {

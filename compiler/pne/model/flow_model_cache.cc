@@ -505,7 +505,7 @@ Status FlowModelCache::UpdateFlowModelCache(const std::set<PneModelPtr> &refresh
   size_t pool_size = refreshed_models.size() > kMaxUpdateCacheThreadPoolSize ?
                                                kMaxUpdateCacheThreadPoolSize :
                                                refreshed_models.size();
-  ThreadPool pool(static_cast<uint32_t>(pool_size));
+  ThreadPool pool("ge_upd_cch", static_cast<uint32_t>(pool_size));
   std::vector<std::future<Status>> fut_rets;
   for (const auto &model : refreshed_models) {
     if (model->GetSavedModelPath().empty()) {

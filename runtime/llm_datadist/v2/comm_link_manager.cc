@@ -12,6 +12,7 @@
 #include "common/llm_ge_api.h"
 #include "graph/def_types.h"
 #include "common/checker.h"
+#include "common/ge_call_wrapper.h"
 
 namespace llm {
 namespace {
@@ -194,6 +195,7 @@ ge::Status CommLinkManager::PrepareMem(PrepareMemArg &req) {
 }
 
 void CommLinkManager::PrepareMemThread() {
+  SET_THREAD_NAME(pthread_self(), "ge_llm_prepm");
   GEEVENT("PrepareMemThread started");
   while (running_) {
     PrepareMemArg request{};

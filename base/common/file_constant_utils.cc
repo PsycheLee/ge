@@ -348,7 +348,7 @@ Status FileConstantUtils::ConvertFileConstToConst(const NodePtr &node) {
 }
 
 Status FileConstantUtils::ConvertFileConstToConst(const ComputeGraphPtr &compute_graph) {
-  ThreadPool thread_pool(static_cast<uint32_t>(kDefaultThreadNum));
+  ThreadPool thread_pool("ge_fcst2cst", static_cast<uint32_t>(kDefaultThreadNum));
   std::vector<std::future<Status>> fut_rets;
   for (const auto &node : compute_graph->GetAllNodes()) {
     if (node->GetType() != FILECONSTANT) {
@@ -393,7 +393,7 @@ Status FileConstantUtils::SaveWeightToFileWithReuse(const ConstNodeWeightHashMap
   (void)mmGetEnv("MAX_COMPILE_CORE_NUMBER", &(value[0U]), kMaxEnvValueLen);
   const int64_t thread_num = (value[0U] != '\0') ? std::strtol(&(value[0U]), nullptr, 10) : kDefaultThreadNum;
   GELOGI("Start to save weight to file, thread num[%ld]", thread_num);
-  ThreadPool thread_pool(static_cast<uint32_t>(thread_num));
+  ThreadPool thread_pool("ge_savweigh", static_cast<uint32_t>(thread_num));
   std::vector<std::future<Status>> fut_rets;
   for (const auto &const_and_weight_hash : const_to_weight_hash_map) {
     const auto &weight_hash = const_and_weight_hash.second.second;

@@ -15,6 +15,7 @@
 #include "common/util.h"
 #include "common/config/configurations.h"
 #include "common/utils/process_utils.h"
+#include "common/ge_call_wrapper.h"
 
 namespace ge {
 namespace {
@@ -33,6 +34,7 @@ Status DaemonClientManager::Initialize() {
   running_ = true;
   (void) UpdateJsonFile();
   evict_thread_ = std::thread([this]() {
+    SET_THREAD_NAME(pthread_self(), "ge_dpl_evict");
     while (running_) {
       std::unique_lock<std::mutex> lk(mu_cv_);
       running_cv_.wait_for(lk, std::chrono::seconds(kHeartbeatIntervalSec));

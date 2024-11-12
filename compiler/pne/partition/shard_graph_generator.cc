@@ -235,7 +235,7 @@ Status ShardGraphGenerator::SaveGraphsToFile(const std::string &real_path) const
   GE_TIMESTAMP_START(SaveGraphsToFile);
   std::vector<std::future<Status>> fut_rets;
   auto ordered_graph_ids = graph_manager_->GetOrderedGraphIds();
-  ThreadPool thread_pool(kDefaultThreadNum);
+  ThreadPool thread_pool("ge_tp_saveg", kDefaultThreadNum);
   for (const auto &ordered_graph_id : ordered_graph_ids) {
     auto f = thread_pool.commit([this, ordered_graph_id, &real_path]() -> graphStatus {
       GraphNodePtr graph_node;

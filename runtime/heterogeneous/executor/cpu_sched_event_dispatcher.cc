@@ -15,6 +15,7 @@
 #include "external/runtime/rt_error_codes.h"
 #include "aicpu/aicpu_schedule/aicpusd_interface.h"
 #include "graph/ge_context.h"
+#include "common/ge_call_wrapper.h"
 
 namespace ge {
 namespace {
@@ -59,6 +60,7 @@ Status CpuSchedEventDispatcher::Initialize(int32_t device_id, bool host_exec_fla
   GE_CHK_BOOL_RET_STATUS(ret == 0, FAILED, "Failed to invoke InitHostAICPUScheduler, ret = %d", ret);
   running_ = true;
   event_handle_thread_ = std::thread([this]() {
+    SET_THREAD_NAME(pthread_self(), "ge_dpl_ehdl");
     this->ProcessEvents();
   });
   return SUCCESS;

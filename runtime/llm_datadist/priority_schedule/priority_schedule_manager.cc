@@ -23,6 +23,7 @@
 #include "graph/utils/tensor_utils.h"
 #include "graph/utils/tensor_adapter.h"
 #include "runtime/rt.h"
+#include "common/ge_call_wrapper.h"
 
 namespace llm {
 namespace {
@@ -707,7 +708,7 @@ ge::Status PriorityScheduleManager::OutputDecoderResult(
     std::vector<ge::Tensor> &outputs) {
   std::vector<std::pair<ge::GeTensorDesc, size_t>> output_desc_to_size;
   SeparateOutputTensorDesc(outputs, output_desc_to_size);
-  ge::ThreadPool executor(kThreadNumBase);
+  ge::ThreadPool executor("ge_llm_cb", kThreadNumBase);
   std::vector<std::future<ge::Status>> vector_future;
   for (const auto &iter : active_batch_index_callback) {
     if (iter.second.second != ge::SUCCESS) {
@@ -917,6 +918,7 @@ ge::Status PriorityScheduleManager::BuildGraphAndInitRefDataTensor() {
 }
 
 void PriorityScheduleManager::LlmPriorityScheduleInputThread() {
+  SET_THREAD_NAME(pthread_self(), "ge_llm_schedp");
   // 编译模型，并获取RefData切分信息，构建RefData的输入Tensor
   auto ret = BuildGraphAndInitRefDataTensor();
   if (ret != ge::SUCCESS) {
