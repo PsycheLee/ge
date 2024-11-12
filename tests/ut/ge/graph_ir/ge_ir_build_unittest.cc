@@ -36,6 +36,7 @@
 #include "faker/ge_model_builder.h"
 #include "faker/aicore_taskdef_faker.h"
 #include "register/optimization_option_registry.h"
+#include "graph/manager/graph_var_manager.h"
 
 const string AddNYes = "AddNYes";
 const char *const kEnvName = "ASCEND_OPP_PATH";
@@ -50,7 +51,7 @@ const string kOpMasterPath = "/op_impl/ai_core/tbe/op_tiling/lib/linux/x86_64/";
 using namespace ge;
 
 namespace ge {
-  extern graphStatus CheckVarDesc(const vector<ge::GraphWithOptions> &graph_and_options);
+  extern graphStatus CheckVarDesc(const vector<ge::GraphWithOptions> &graph_and_options, const uint64_t session_id);
 }
 class UtestIrCommon : public testing::Test {
  protected:
@@ -757,7 +758,7 @@ TEST(UtestIrBuild, check_CheckVarDesc) {
   std::map<AscendString, AscendString> options;
   graph_and_options.emplace_back(GraphWithOptions{graph_1, options});
   graph_and_options.emplace_back(GraphWithOptions{graph_2, options});
-  auto ret = CheckVarDesc(graph_and_options);
+  auto ret = CheckVarDesc(graph_and_options, 0);
   EXPECT_EQ(ret, GRAPH_SUCCESS);
 
   // check dtype
@@ -770,14 +771,21 @@ TEST(UtestIrBuild, check_CheckVarDesc) {
   EXPECT_NE(var_1_opdesc->MutableOutputDesc(0), nullptr);
   EXPECT_EQ(var_1_opdesc->MutableOutputDesc(0)->GetDataType(), DT_FLOAT);
   var_1_opdesc->MutableOutputDesc(0)->SetDataType(DT_BOOL);
-  ret = CheckVarDesc(graph_and_options);
+  ret = CheckVarDesc(graph_and_options, 0);
   EXPECT_NE(ret, GRAPH_SUCCESS);
 
   // check format
   EXPECT_EQ(var_1_opdesc->MutableOutputDesc(0)->GetFormat(), FORMAT_ND);
   var_1_opdesc->MutableOutputDesc(0)->SetDataType(DT_FLOAT);
   var_1_opdesc->MutableOutputDesc(0)->SetFormat(FORMAT_NC1HWC0);
-  ret = CheckVarDesc(graph_and_options);
+  ret = CheckVarDesc(graph_and_options, 0);
+  EXPECT_EQ(ret, GRAPH_SUCCESS);
+  TransNodeInfo info;
+  std::vector<TransNodeInfo> info_vec{info};
+  VarManager::Instance(0)->Init(0,0,0,0);
+  VarManager::Instance(0)->SetTransRoad("var1", info_vec);
+  VarManager::Instance(0)->SetTransRoad("var2", info_vec);
+  ret = CheckVarDesc(graph_and_options, 0);
   EXPECT_NE(ret, GRAPH_SUCCESS);
 }
 

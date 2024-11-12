@@ -316,6 +316,8 @@ TEST_F(EngineDaemonTest, TestInitProfilingFromOption) {
   ret = engine_daemon.InitProfilingFromOption(options);
   DeployLocation::is_npu_ = is_npu;
   EXPECT_NE(ret, SUCCESS);
+  unsetenv(kEnvValue);
+
   // init profiling with ge option
   DeployLocation::is_npu_ = false;
   EXPECT_EQ(engine_daemon.InitProfilingFromOption(options), SUCCESS);

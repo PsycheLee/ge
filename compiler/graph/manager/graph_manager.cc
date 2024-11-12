@@ -906,7 +906,6 @@ Status GraphManager::PreRunOptimizeOriginalGraph(const GraphNodePtr &graph_node,
   PassManager graph_pass;
   GE_CHK_STATUS_RET(graph_pass.AddPass("PreRun::CtrlEdgeTransferPass", new (std::nothrow) CtrlEdgeTransferPass));
   GE_CHK_STATUS_RET(graph_pass.Run(compute_graph));
-  GEEVENT("PreRun:PreRunOptimizeOriginalGraph success.");
   return SUCCESS;
 }
 
@@ -924,7 +923,6 @@ Status GraphManager::PreRunOptimizeSubGraph(const GraphNodePtr &graph_node,
     GELOGD("Dump path:%s.", tuning_path.c_str());
     GraphUtils::DumpGEGraph(compute_graph, "", true, tuning_path);
   }
-  GEEVENT("PreRun:PreRunOptimizeSubGraph success.");
   return SUCCESS;
 }
 
@@ -970,8 +968,6 @@ Status GraphManager::PreRunAfterOptimizeSubGraph(const GraphNodePtr &graph_node,
     GELOGD("Success to dump after build graph:%s to tuning path:%s.", compute_graph->GetName().c_str(),
            tuning_path.c_str());
   }
-
-  GEEVENT("PreRun:PreRunAfterOptimizeSubGraph success.");
   return SUCCESS;
 }
 
@@ -1306,7 +1302,7 @@ Status GraphManager::NormalizeInputsOutputs(const ComputeGraphPtr &compute_graph
     }
   }
   if (compute_graph->GetGraphOutNodesInfo().size() != normalized_outputs.size()) {
-    GELOGE(GE_GRAPH_GET_IN_OUT_FAILED, "Run graph with stream async output size mismatch expect %lu vs. %lu",
+    GELOGE(GE_GRAPH_GET_IN_OUT_FAILED, "Run graph with stream async output size mismatch expect %lu but got %lu.",
            compute_graph->GetGraphOutNodesInfo().size(), normalized_outputs.size());
     return GE_GRAPH_GET_IN_OUT_FAILED;
   }

@@ -77,6 +77,7 @@ void SetGeModelAttrs(const GeModelPtr &ge_model, bool set_sub_mem_infos = false)
 class DavinciModelTest : public testing::Test {
  protected:
   void SetUp() override {
+    VarManagerPool::Instance().Destory();
     char runtime2_env[MMPA_MAX_PATH] = {'0'};
     mmSetEnv("ENABLE_RUNTIME_V2", &(runtime2_env[0U]), static_cast<uint32_t>(MMPA_MAX_PATH));
     ReInitGe();
@@ -85,6 +86,7 @@ class DavinciModelTest : public testing::Test {
     g_qos_manager_stub_mock = "";
   }
   void TearDown() override {
+    VarManagerPool::Instance().Destory();
     MockRuntime::Reset();
     actual_info_type.clear();
     char runtime2_env[MMPA_MAX_PATH] = {'1'};

@@ -5772,6 +5772,8 @@ TEST_F(STEST_helper_runtime, TestInitProfilingFromOption) {
   auto ret = engine_daemon.InitProfilingFromOption(options);
   DeployLocation::is_npu_ = is_npu;
   EXPECT_NE(ret, SUCCESS);
+  unsetenv(kEnvValue);
+
   // init profiling with ge option
   DeployLocation::is_npu_ = false;
   EXPECT_EQ(engine_daemon.InitProfilingFromOption(options), SUCCESS);
@@ -9431,7 +9433,7 @@ TEST_F(STEST_helper_runtime, TestLoadModelWithInvoke) {
   *exchange_plan->add_endpoints() = endpoint_desc;
   *exchange_plan->add_endpoints() = endpoint_desc;
   context.flow_model_receiver_.AddFlowRoutePlan(req2);
-  
+
   PneExecutorClientCreatorRegistrar<MockPneExecutorClient> registrar("MOCK_ENGINE_NAME");
 
   EXPECT_EQ(context.PreDeployLocalFlowRoute(1), SUCCESS);

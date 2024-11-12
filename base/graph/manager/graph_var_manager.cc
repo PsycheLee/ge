@@ -1003,27 +1003,42 @@ ge::Status VarManager::AssignVarMem(const std::string &var_name, const OpDescPtr
 Status VarManager::RestoreVarMem(const std::string &var_name, const OpDescPtr &op_desc, const GeTensorDesc &tensor_desc,
                                  rtMemType_t memory_type) {
   const std::lock_guard<std::recursive_mutex> lock(mutex_);
-  GELOGI("VarManager::RestoreVarMem var_name = %s, data_type = %s, data_format = %s.", var_name.c_str(),
+  GELOGI("VarManager::RestoreVarMem var_name = [%s], data_type = [%s], format = [%s].", var_name.c_str(),
          ge::TypeUtils::DataTypeToSerialString(tensor_desc.GetDataType()).c_str(),
          ge::TypeUtils::FormatToSerialString(tensor_desc.GetFormat()).c_str());
   GE_CHECK_NOTNULL(var_resource_);
-  int64_t tensor_desc_size = -1;
+  int64_t tensor_desc_size{-1};
   GE_ASSERT_SUCCESS(TensorUtils::GetSize(tensor_desc, tensor_desc_size),
                     "Get size from tensor fail, var_name:%s, memory_type:%d, session_id:%" PRIu64 "", var_name.c_str(),
                     memory_type, session_id_);
-  GE_ASSERT(tensor_desc_size >= 0, "Var [%s]'s tensor_size [%ld] is invalid.", var_name.c_str(), tensor_desc_size);
+  GE_ASSERT_TRUE(tensor_desc_size >= 0, "Var [%s]'s tensor_size [%ld] is invalid.", var_name.c_str(), tensor_desc_size);
 
+  uint8_t *mem_offset{nullptr};
   ge::GeTensorDesc cur_tensor_desc;
   Status result = var_resource_->GetCurVarDesc(var_name, cur_tensor_desc);
+  if (result == SUCCESS) {
+    result = var_resource_->GetVarAddr(var_name, cur_tensor_desc, &mem_offset, memory_type);
+  }
   if (result == SUCCESS) {
     const bool format_changed = (cur_tensor_desc.GetFormat() != tensor_desc.GetFormat()) ||
                                 (cur_tensor_desc.GetDataType() != tensor_desc.GetDataType()) ||
                                 (cur_tensor_desc.GetShape().GetDims() != tensor_desc.GetShape().GetDims());
     if (format_changed) {
-      GELOGE(FAILED,
-             "Restore variables based on offsets does not support format changes， please recompile the models under "
-             "the same session.");
-      return FAILED;
+      int64_t cur_tensor_desc_size{0};
+      GE_ASSERT_SUCCESS(TensorUtils::GetSize(cur_tensor_desc, cur_tensor_desc_size));
+      GE_ASSERT_TRUE(tensor_desc_size <= cur_tensor_desc_size,
+                     "The format of [%s] is changed, and the new tensor size [%ld] exceeds the size [%d] of the tensor "
+                     "in original "
+                     "format, the compute graph needs to be recompiled.",
+                     var_name.c_str(), tensor_desc_size, cur_tensor_desc_size);
+      GELOGI("var [%s] reuse addr (format, data type) (%s, %s) from (%s, %s)", var_name.c_str(),
+             ge::TypeUtils::DataTypeToSerialString(tensor_desc.GetDataType()).c_str(),
+             ge::TypeUtils::FormatToSerialString(tensor_desc.GetFormat()).c_str(),
+             ge::TypeUtils::DataTypeToSerialString(cur_tensor_desc.GetDataType()).c_str(),
+             ge::TypeUtils::FormatToSerialString(cur_tensor_desc.GetFormat()).c_str());
+
+      var_resource_->SetVarAddr(var_name, tensor_desc, mem_offset, memory_type, op_desc);
+      return SUCCESS;
     }
   } else {
     std::vector<int64_t> output_offset = op_desc->GetOutputOffset();

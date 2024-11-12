@@ -507,6 +507,7 @@ TEST_F(UtestGraphVarManagerTest, test_var_manager_restore_var_mem) {
   std::vector<int64_t> s = {1, 2, 3, 4};
   GeShape shape(s);
   GeTensorDesc tensor_desc(shape);
+  tensor_desc.SetFormat(FORMAT_NCHW);
   TensorUtils::SetSize(tensor_desc, shape.GetShapeSize());
   desc->AddOutputDesc(tensor_desc);
   desc->SetOutputOffset({137438953472U});
@@ -517,8 +518,16 @@ TEST_F(UtestGraphVarManagerTest, test_var_manager_restore_var_mem) {
   int64_t logic_value = 137438953472U;
   EXPECT_EQ(var_manager->GetVarMemoryAddr(reinterpret_cast<uint8_t *>(&logic_value), RT_MEMORY_HBM), nullptr);
 
+  GeTensorDesc tensor_desc_nd(shape);
+  tensor_desc_nd.SetFormat(FORMAT_ND);
+  TensorUtils::SetSize(tensor_desc_nd, shape.GetShapeSize());
+  EXPECT_EQ(var_manager->RestoreVarMem("tmp_var", desc, tensor_desc_nd, RT_MEMORY_HBM), SUCCESS);
+  uint8_t *var_logic_nd{nullptr};
+  EXPECT_EQ(var_manager->GetVarAddr("tmp_var", tensor_desc, var_logic_nd), SUCCESS);
+  EXPECT_EQ(var_logic, var_logic_nd);
+
   std::vector<int64_t> s2 = {16, 2, 3, 4};
-  GeShape shape2(s);
+  GeShape shape2(s2);
   GeTensorDesc tensor_desc2(shape2);
   tensor_desc2.SetDataType(DT_COMPLEX64);
   TensorUtils::SetSize(tensor_desc2, shape2.GetShapeSize());

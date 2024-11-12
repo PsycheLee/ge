@@ -16,7 +16,7 @@ from enum import Enum
 from typing import List, Tuple, Union, Optional
 
 from .data_type import DataType
-from .utils.utils import check_isinstance, check_dict
+from .utils.utils import check_isinstance, check_dict, check_uint64, check_int32, check_uint32, check_uint16
 from .status import raise_if_false
 
 _INVALID_ID = 2 ** 64 - 1
@@ -117,7 +117,7 @@ class LLMClusterInfo(object):
 
     def _check_inputs(self, ip, port):
         check_isinstance("ip", ip, [str, int])
-        check_isinstance("port", port, int)
+        check_uint16("port", port)
         return trans_str_ip(ip)
 
     @property
@@ -144,6 +144,7 @@ class LLMClusterInfo(object):
     @remote_cluster_id.setter
     def remote_cluster_id(self, remote_cluster_id):
         check_isinstance("remote_cluster_id", remote_cluster_id, int)
+        check_uint64("remote_cluster_id", remote_cluster_id)
         self._remote_cluster_id = remote_cluster_id
 
     def append_local_ip_info(self, ip: Union[str, int], port: int):

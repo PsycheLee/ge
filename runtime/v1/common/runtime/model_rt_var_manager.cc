@@ -73,7 +73,7 @@ ge::Status ModelRtVarManager::RestoreDeviceVariables(const std::vector<ge::NodeP
       continue;
     }
     const auto &var_desc = op_desc->GetOutputDesc(0U);
-    if (!var_manager->IsVarExist(op_desc->GetName())) {
+    if (!var_manager->IsVarExist(op_desc->GetName(), var_desc)) {
       GE_ASSERT_SUCCESS(var_manager->RestoreVarMem(op_desc->GetName(), op_desc, var_desc, RT_MEMORY_HBM),
                         "Failed to restore var [%s] to var_manager, session:[%lu].", op_desc->GetNamePtr(),
                         session_id_);

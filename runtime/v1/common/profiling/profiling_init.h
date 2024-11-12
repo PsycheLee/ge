@@ -24,7 +24,6 @@ class ProfilingInit {
  public:
   static ProfilingInit &Instance();
   Status Init(const std::map<std::string, std::string> &options);
-  void StopProfiling();
   Status ProfRegisterCtrlCallback();
   void ShutDownProfiling();
   Status SetDeviceIdByModelId(uint32_t model_id, uint32_t device_id);
