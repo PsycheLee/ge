@@ -9,7 +9,7 @@
 
 #include <gtest/gtest.h>
 #include <kernel/memory/mem_block.h>
-#include "kernel/launch_kernel/rt_kernel_launch_args_ex.h"
+#include "aicore/launch_kernel/rt_kernel_launch_args_ex.h"
 #include "faker/kernel_run_context_facker.h"
 #include "register/kernel_registry.h"
 #include "common/share_graph.h"

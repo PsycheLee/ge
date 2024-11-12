@@ -12,8 +12,8 @@
 #include <kernel/memory/mem_block.h>
 #include "kernel/memory/caching_mem_allocator.h"
 #include "stub/gert_runtime_stub.h"
-#include "kernel/launch_kernel/rt_kernel_launch_args_ex.h"
-#include "kernel/launch_kernel/ai_core_launch_kernel.h"
+#include "aicore/launch_kernel/rt_kernel_launch_args_ex.h"
+#include "aicore/launch_kernel/ai_core_launch_kernel.h"
 #include "kernel/memory/multi_stream_mem_block.h"
 #include "kernel/memory/single_stream_l2_allocator.h"
 #include "faker/kernel_run_context_facker.h"

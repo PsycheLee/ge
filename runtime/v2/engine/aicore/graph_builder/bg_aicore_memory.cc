@@ -31,7 +31,7 @@ DevMemValueHolderPtr AllocShapeBufferMem(TensorPlacement placement, const ge::No
     return DevMemValueHolder::CreateConst(&tensor_data, sizeof(gert::GertTensorData *),
                                           node->GetOpDesc()->GetStreamId());
   }
-  GE_ASSERT_TRUE(placement < kTensorPlacementEnd, "Failed to create AllocMem for workspace, unknown memory type %d",
+  FE_ASSERT_TRUE(placement < kTensorPlacementEnd, "Failed to create AllocMem for workspace, unknown memory type %d",
                  placement);
 
   auto allocator_holder = global_data.GetOrCreateAllocator({placement, AllocatorUsage::kAllocNodeShapeBuffer});
@@ -41,7 +41,7 @@ DevMemValueHolderPtr AllocShapeBufferMem(TensorPlacement placement, const ge::No
   auto mem = DevMemValueHolder::CreateSingleDataOutput(GetMemoryKernelsName(placement).alloc_name,
                                                        {allocator_holder, shape_buffer_size_holder},
                                                        node->GetOpDesc()->GetStreamId());
-  GE_ASSERT_NOTNULL(mem);
+  FE_ASSERT_NOTNULL(mem);
   mem->SetPlacement(placement);
   return mem;
 }

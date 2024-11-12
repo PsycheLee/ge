@@ -18,7 +18,7 @@
 #include "kernel/kernel_log.h"
 #include "kernel/memory/mem_block.h"
 #include "kernel/memory/multi_stream_mem_block.h"
-#include "kernel/launch_kernel/ai_core_launch_kernel.h"
+#include "aicore/launch_kernel/ai_core_launch_kernel.h"
 #include "common/dump/kernel_tracing_utils.h"
 #include "exe_graph/runtime/tiling_data.h"
 #include "runtime/rt_ffts_plus_define.h"
@@ -216,7 +216,7 @@ ge::graphStatus SaveMixL0ExceptionDump(KernelContext *context, RtFFTSKernelLaunc
   size_t work_size = workspace->GetSize();
   GELOGD("need_assert:%u, work_size:%zu.", need_assert, work_size);
   auto work_addrs = reinterpret_cast<memory::MultiStreamMemBlock *const *>(workspace->GetData());
-  GE_ASSERT_NOTNULL(work_addrs);
+  FE_ASSERT_NOTNULL(work_addrs);
   for (size_t i = 0; i < work_size; i++) {
     uint64_t w_size = work_addrs[i]->GetSize();
     if (need_assert == 1 && i == 0) {
@@ -302,7 +302,7 @@ ge::graphStatus FFTSUpdateMixL2Args(KernelContext *context) {
     GELOGD("Node add shape buffer addr.");
     InitMixL2Addrs(arg_index++, shape_buffer->GetAddr(), args_host_data);
   }
-  GE_ASSERT_GRAPH_SUCCESS(SaveMixL0ExceptionDump(context, rt_args, io_addr_num, workspace, shape_buffer));
+  FE_ASSERT_GRAPH_SUCCESS(SaveMixL0ExceptionDump(context, rt_args, io_addr_num, workspace, shape_buffer));
   auto work_addr = reinterpret_cast<memory::MultiStreamMemBlock *const *>(workspace->GetData());
   for (size_t i = 0; i < work_size; ++i) {
     InitMixL2Addrs(arg_index++, work_addr[i]->GetAddr(), args_host_data);
@@ -478,7 +478,7 @@ ge::graphStatus CopyTilingdata(KernelContext *context) {
   FE_ASSERT_NOTNULL(des_data_ptr);
   GELOGD("Des cap:%zu with src size:%zu.", tilingData.GetCapacity(), data_size);
   ret = memcpy_s(des_data_ptr, tilingData.GetCapacity(), data_str, data_size);
-  GE_ASSERT_EOK(ret, "Copy tilingdata failed.");
+  FE_ASSERT_EOK(ret, "Copy tilingdata failed.");
   tilingData.SetDataSize(data_size);
   return ge::GRAPH_SUCCESS;
 }
@@ -497,7 +497,7 @@ ge::graphStatus CopyAtomicTilingdata(KernelContext *context) {
   auto des_data_ptr = tilingData.GetData();
   GELOGD("Des cap:%zu with src size:%zu.", tilingData.GetCapacity(), data_size);
   ret = memcpy_s(des_data_ptr, tilingData.GetCapacity(), data_str, data_size);
-  GE_ASSERT_EOK(ret, "Copy atomic tilingdata failed.");
+  FE_ASSERT_EOK(ret, "Copy atomic tilingdata failed.");
   tilingData.SetDataSize(data_size);
   return ge::GRAPH_SUCCESS;
 }

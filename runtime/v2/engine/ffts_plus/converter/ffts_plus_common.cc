@@ -11,7 +11,7 @@
 #include "engine/node_converter_utils.h"
 #include "engine/aicore/fe_rt2_common.h"
 #include "graph/utils/graph_utils.h"
-#include "graph_builder/bg_kernel_launch.h"
+#include "engine/aicore/converter/bg_kernel_launch.h"
 #include "engine/aicore/kernel/rt_ffts_plus_launch_args.h"
 #include "exe_graph/lowering/value_holder_utils.h"
 #include "engine/aicore/converter/aicore_node_converter.h"

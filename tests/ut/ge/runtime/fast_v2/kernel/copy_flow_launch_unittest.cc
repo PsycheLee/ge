@@ -12,7 +12,7 @@
 
 #include "faker/kernel_run_context_facker.h"
 #include "register/kernel_registry.h"
-#include "kernel/launch_kernel/rt_kernel_launch_args_ex.h"
+#include "aicore/launch_kernel/rt_kernel_launch_args_ex.h"
 #include "kernel/memory/mem_block.h"
 #include "kernel/memory/single_stream_l2_allocator.h"
 #include "kernel/memory/caching_mem_allocator.h"

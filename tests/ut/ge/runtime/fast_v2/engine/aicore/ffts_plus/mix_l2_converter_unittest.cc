@@ -25,7 +25,7 @@
 #include "common/sgt_slice_type.h"
 #include "register/op_impl_registry.h"
 #include "lowering/graph_converter.h"
-#include "graph_builder/bg_kernel_launch.h"
+#include "aicore/converter/bg_kernel_launch.h"
 #include "op_tiling/op_tiling_constants.h"
 #include "ut/ge/test_tools_task_info.h"
 #include "graph_builder/bg_tiling.h"

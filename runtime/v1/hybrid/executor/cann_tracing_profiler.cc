@@ -17,7 +17,7 @@
 #include "lowering/pass_changed_kernels_info.h"
 #include "graph/load/model_manager/davinci_model.h"
 #include "subscriber/subscriber_utils.h"
-#include "kernel/launch_kernel/ai_core_launch_kernel.h"
+#include "engine/aicore/launch_kernel/ai_core_launch_kernel.h"
 
 namespace gert {
 namespace {

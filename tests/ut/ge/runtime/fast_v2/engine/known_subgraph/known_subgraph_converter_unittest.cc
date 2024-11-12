@@ -20,7 +20,7 @@
 #include "lowering/graph_converter.h"
 #include "common/topo_checker.h"
 #include "register/op_impl_registry.h"
-#include "graph_builder/bg_kernel_launch.h"
+#include "aicore/converter/bg_kernel_launch.h"
 #include "common/ge_inner_attrs.h"
 #include "common/const_data_helper.h"
 #include "graph/utils/tensor_utils.h"

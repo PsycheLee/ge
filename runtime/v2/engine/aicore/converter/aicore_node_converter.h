@@ -10,7 +10,7 @@
 #ifndef AIR_CXX_RUNTIME_V2_NODE_CONVERTER_AICORE_NODE_CONVERTER_H_
 #define AIR_CXX_RUNTIME_V2_NODE_CONVERTER_AICORE_NODE_CONVERTER_H_
 #include "graph/node.h"
-#include "graph_builder/bg_kernel_launch.h"
+#include "engine/aicore/converter/bg_kernel_launch.h"
 #include "register/node_converter_registry.h"
 #include "engine/aicore/fe_rt2_common.h"
 namespace gert {

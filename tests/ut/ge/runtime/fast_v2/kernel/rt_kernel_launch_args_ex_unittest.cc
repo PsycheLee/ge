@@ -7,7 +7,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#include "kernel/launch_kernel/rt_kernel_launch_args_ex.h"
+#include "aicore/launch_kernel/rt_kernel_launch_args_ex.h"
 #include <gtest/gtest.h>
 #include "faker/kernel_run_context_facker.h"
 #include "register/kernel_registry.h"
@@ -30,7 +30,11 @@ void CreateDefaultArgsInfo(ArgsInfosDesc::ArgsInfo *args_info, size_t input_num,
     int32_t start_index = (idx < input_num) ? idx : (idx - input_num);
     auto arg_type = (idx < input_num) ? ArgsInfosDesc::ArgsInfo::ArgsInfoType::INPUT
                                       : ArgsInfosDesc::ArgsInfo::ArgsInfoType::OUTPUT;
-    args_info[idx].Init(arg_type, ArgsInfosDesc::ArgsInfo::ArgsInfoFormat::DIRECT_ADDR, start_index, 1U);
+    if (idx == 1) {
+      args_info[idx].Init(arg_type, ArgsInfosDesc::ArgsInfo::ArgsInfoFormat::DIRECT_ADDR, -1, 0U);
+    } else {
+      args_info[idx].Init(arg_type, ArgsInfosDesc::ArgsInfo::ArgsInfoFormat::DIRECT_ADDR, start_index, 1U);
+    }
   }
 }
 std::unique_ptr<uint8_t[]> CreateDefaultArgsInfoDesc(size_t input_num, size_t output_num) {

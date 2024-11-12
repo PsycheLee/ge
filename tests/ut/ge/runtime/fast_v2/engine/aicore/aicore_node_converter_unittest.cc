@@ -23,7 +23,7 @@
 #include "common/topo_checker.h"
 #include "register/op_impl_registry.h"
 #include "register/op_tiling_info.h"
-#include "graph_builder/bg_kernel_launch.h"
+#include "aicore/converter/bg_kernel_launch.h"
 #include "common/const_data_helper.h"
 #include "runtime/subscriber/global_dumper.h"
 #include "graph/utils/execute_graph_utils.h"

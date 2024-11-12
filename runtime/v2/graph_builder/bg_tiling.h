@@ -13,7 +13,7 @@
 #include "graph/node.h"
 #include "graph/debug/ge_attr_define.h"
 #include "exe_graph/lowering/value_holder.h"
-#include "kernel/launch_kernel/rt_kernel_launch_args_ex.h"
+#include "engine/aicore/launch_kernel/rt_kernel_launch_args_ex.h"
 #include "common/checker.h"
 #include "proto/task.pb.h"
 #include "platform/platform_info.h"
