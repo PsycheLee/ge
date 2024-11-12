@@ -135,8 +135,8 @@ bool ArgsReplacer::GetLeafExprs() {
         // 对于存在变量整除关系的子节点，变量替换规则为align * 2^new_var
         Expr new_variable = CreateExpr(factor->Str() + g_pow_base);
         Expr new_factor_expr = Mul(CreateExpr(factor_align), Pow(CreateExpr(kBaseTwo), new_variable));
-        new_expr_replacements_.emplace(new_variable, Log(CreateExpr(kBaseTwo),
-          Div(factor, CreateExpr(factor_align))));
+        new_expr_replacements_.emplace(new_variable, Log(Div(factor, CreateExpr(factor_align)),
+          CreateExpr(kBaseTwo)));
         new_expr_init_values_.emplace(new_variable, CreateExpr(0));
         new_expr_ori_expr_map_.emplace(new_variable, factor);
         ori_expr_new_expr_map_.emplace(factor, new_factor_expr);
@@ -178,7 +178,7 @@ void ArgsReplacer::GetFactorReplacedVars(const Expr &expr) {
     } else {
       new_variable = CreateExpr(expr->Str() + g_pow_base);
       new_expr = Mul(new_align_expr, Pow(CreateExpr(kBaseTwo), new_variable));
-      new_expr_replacements_.emplace(new_variable, Log(CreateExpr(kBaseTwo), Div(expr, new_align_expr)));
+      new_expr_replacements_.emplace(new_variable, Log(Div(expr, new_align_expr), CreateExpr(kBaseTwo)));
       new_expr_init_values_.emplace(new_variable, CreateExpr(0));
     }
     new_expr_ori_expr_map_.emplace(new_variable, expr);

@@ -282,7 +282,7 @@ TEST_F(TestArgManager, process_do_replace)
   EXPECT_FALSE(*args_manager.GetMaxValue(CreateExpr("stepm_size_div_align")) == *(CreateExpr("m_size")));
   EXPECT_FALSE(*args_manager.GetMaxValue(CreateExpr("tilem_size_div_align")) == *(CreateExpr("m_size")));
 
-  EXPECT_TRUE(*args_manager.GetDefaultInitValue(CreateExpr("basem_size_base")) == *(Log(CreateExpr(2), Div(CreateExpr("m_size"), CreateExpr(16)))));
+  EXPECT_TRUE(*args_manager.GetDefaultInitValue(CreateExpr("basem_size_base")) == *(Log(Div(CreateExpr("m_size"), CreateExpr(16)), CreateExpr(2))));
   DUMPS(args_manager.GetDefaultInitValue(CreateExpr("basem_size_base"))->Str());
   EXPECT_FALSE(*args_manager.GetDefaultInitValue(CreateExpr("stepm_size_div_align")) == *(CreateExpr(16)));   // align
   EXPECT_TRUE(*args_manager.GetDefaultInitValue(CreateExpr("stepm_size_div_align")) == *(CreateExpr(1)));   // align
