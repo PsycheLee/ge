@@ -4676,7 +4676,69 @@ TEST_F(UtestGraphManagerTest, test_CompileGraph_NormalizeIO_with_input_storage_f
   graph_manager.Finalize();
   FinalizeGeLib();
 }
+/**
+ *  only conv2d has storage format
+ *
+ *   refdata   data
+ *      \      /
+ *       conv2d
+ *         |
+ *        relu
+ */
+TEST_F(UtestGraphManagerTest, test_CompileGraph_NormalizeIO_with_unexpect_output_size) {
+  // build graph
+  auto builder = ut::GraphBuilder("graph1");
+  auto ref_data = builder.AddNode("refdata", REFDATA, 1, 1, ge::FORMAT_NCHW, DT_FLOAT16, {4, 5});
+  auto data = builder.AddNode("data", DATA, 1, 1, ge::FORMAT_NCHW);
+  auto conv2d = builder.AddNode("conv2d", CONV2D, 2, 1, FORMAT_NC1HWC0, DT_FLOAT16, {});
+  auto out_tensor_desc = conv2d->GetOpDesc()->MutableOutputDesc(0U);
+  out_tensor_desc->SetOriginFormat(FORMAT_NCHW);
+  AttrUtils::SetBool(out_tensor_desc, ATTR_NAME_ORIGIN_FORMAT_IS_SET, true);
+  out_tensor_desc->SetOriginShape(GeShape({1, 2, 4, 5}));
 
+  auto relu = builder.AddNode("relu", RELU, 1, 1, ge::FORMAT_NCHW, DT_FLOAT16, {3, 4, 5});
+
+  builder.AddDataEdge(ref_data, 0, conv2d, 0);
+  builder.AddDataEdge(data, 0, conv2d, 1);
+  builder.AddDataEdge(conv2d, 0, relu, 0);
+  auto compute_graph = builder.GetGraph();
+  compute_graph->SetInputSize(2);
+  auto graph = GraphUtilsEx::CreateGraphPtrFromComputeGraph(compute_graph);
+  GraphUtilsEx::RecoverGraphOperators(*graph);
+  // set output of graph
+  Operator relu_op;
+  EXPECT_EQ(graph->FindOpByName("relu", relu_op), SUCCESS);
+
+  std::vector<std::pair<Operator, std::vector<size_t>>> output_indexs = {{relu_op, {0}}};
+  graph->SetOutputs(output_indexs);
+
+  GraphManager graph_manager;
+  StubExecutor executor;
+  graph_manager.executor_ = &executor;
+  OmgContext omg_context;
+  uint32_t graph_id = 0U;
+  SessionId session_id = 0U;
+
+  // init ge and graph_manager
+  InitGeLib();
+  graph_manager.Initialize({}, &executor);
+
+  // add graph
+  GetThreadLocalContext().SetGraphOption({{SOC_VERSION, "Ascend910"}});
+  auto ret_add_graph = graph_manager.AddGraph(graph_id, *graph, {{SOC_VERSION, "Ascend910"}}, omg_context);
+  EXPECT_EQ(ret_add_graph, SUCCESS);
+
+  GeTensor te;
+  const std::vector<GeTensor> inputs = {te, te};
+  std::vector<GeTensor> outputs = {te, te}; // expect 1, got 2
+
+  rtStream_t stream = nullptr;
+  EXPECT_NE(graph_manager.RunGraphWithStreamAsync(graph_id, stream, session_id, inputs, outputs),
+            SUCCESS);
+
+  graph_manager.Finalize();
+  FinalizeGeLib();
+}
 
 /**
  *  only conv2d has storage format

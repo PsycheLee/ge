@@ -1237,7 +1237,7 @@ Status Session::CompileGraph(uint32_t graph_id) {
   const auto ret = inner_session->CompileGraph(graph_id);
   GE_ASSERT_SUCCESS(ret, "[Compile][Graph]Compile graph failed, error code:%u, session_id:%lu, graph_id:%u.",
                     ret, sessionId_, graph_id);
-  GELOGT(TRACE_STOP, "Compile graph success.");
+  GELOGT(TRACE_STOP, "Compile graph success, graph_id: %u.", graph_id);
   return SUCCESS;
 }
 
