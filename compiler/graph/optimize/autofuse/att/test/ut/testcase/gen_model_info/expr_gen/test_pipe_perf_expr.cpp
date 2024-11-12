@@ -102,5 +102,7 @@ TEST_F(TestPipePerfExpr, case1)
 //       EXPECT_TRUE(pipe_perf.GetL2PerfExpr(pipe_costs, node, l2_inputs, tensor_ids) != SUCCESS);
     }
   }
+  // 当前构图不涉及L2，后续适配
+  EXPECT_FALSE(match_input_from_l2);
 }
 }
