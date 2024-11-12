@@ -14,7 +14,7 @@ import json
 from typing import Any, Dict, List, Tuple, Optional, Union
 import atexit
 from llm_datadist import llm_wrapper
-from llm_datadist.utils.utils import check_isinstance, check_dict
+from llm_datadist.utils.utils import check_isinstance, check_dict, check_uint64, check_int32
 from llm_datadist.utils import log
 from llm_datadist.status import (code_2_status, handle_llm_status, raise_if_false, raise_if_true, LLMStatusCode,
                                  LLMException)
@@ -226,11 +226,11 @@ class LLMDataDist(object):
 
     def __init__(self, role: LLMRole, cluster_id: int):
         check_isinstance("role", role, LLMRole)
-        check_isinstance("cluster_id", cluster_id, int)
         self._models: List[LLMModel] = []
         self._kv_cache_manager = None
         self._cache_manager = None
         self._role = role
+        check_uint64("cluster_id", cluster_id)
         self._cluster_id = cluster_id
         self._llm_datadist = llm_wrapper
         self._engine_config = None
@@ -429,7 +429,7 @@ class LLMDataDist(object):
     def link_clusters(self, clusters: Union[List[LLMClusterInfo], Tuple[LLMClusterInfo]], timeout=3000):
         self._check_is_inited()
         self._check_is_not_cache_mgr_mode('link_clusters')
-        check_isinstance("timeout", timeout, int)
+        check_int32("timeout", timeout)
         raise_if_false(timeout > 0, "Param timeout should be greater than 0.")
         check_isinstance("clusters", clusters, [list, tuple], LLMClusterInfo)
         cluster_list = [(cluster.remote_cluster_id,
@@ -442,7 +442,7 @@ class LLMDataDist(object):
     def unlink_clusters(self, clusters: Union[List[LLMClusterInfo], Tuple[LLMClusterInfo]], timeout=3000, force=False):
         self._check_is_inited()
         self._check_is_not_cache_mgr_mode('unlink_clusters')
-        check_isinstance("timeout", timeout, int)
+        check_int32("timeout", timeout)
         raise_if_false(timeout > 0, "Param timeout should be greater than 0.")
         check_isinstance("clusters", clusters, [list, tuple], LLMClusterInfo)
         check_isinstance("force", force, bool)

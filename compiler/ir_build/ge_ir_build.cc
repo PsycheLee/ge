@@ -136,8 +136,7 @@ Status VerifyVarOffset(const ComputeGraphPtr &root_graph,
     }
     const GeTensorDesc &lhs = iter->second.second;
     const GeTensorDesc &rhs = op_desc->GetOutputDesc(0U);
-    const bool equal_flag = (lhs.GetShape() == rhs.GetShape()) && (lhs.GetDataType() == rhs.GetDataType()) &&
-                            (lhs.GetFormat() == rhs.GetFormat());
+    const bool equal_flag = (lhs.GetShape() == rhs.GetShape()) && (lhs.GetDataType() == rhs.GetDataType());
     if (!equal_flag) {
       GELOGE(FAILED,
              "Models shared the same variable [%s] but have different tensor_descs, please ensure that the models "
@@ -1384,7 +1383,7 @@ graphStatus aclgrphBuildModel(const std::vector<ge::Graph> &graphs,
   return builder.BuildModel(graphs, tmp_build_options, model);
 }
 
-graphStatus CheckVarDesc(const vector<ge::GraphWithOptions> &graph_with_options) {
+graphStatus CheckVarDesc(const vector<ge::GraphWithOptions> &graph_with_options, const uint64_t session_id) {
   std::map<std::string, GeTensorDesc> var_desc_map;
   for (const auto &graph_options : graph_with_options) {
     auto compute_graph = ge::GraphUtilsEx::GetComputeGraph(graph_options.graph);
@@ -1405,8 +1404,10 @@ graphStatus CheckVarDesc(const vector<ge::GraphWithOptions> &graph_with_options)
       if (it == var_desc_map.end()) {
         var_desc_map[var_name] = out_tensor_desc;
       } else {
-        bool is_same = ((out_tensor_desc.GetFormat() == it->second.GetFormat()) &&
-                        (out_tensor_desc.GetDataType() == it->second.GetDataType()) &&
+        auto trans_road = VarManager::Instance(session_id)->GetTransRoad(node->GetName());
+        bool same_format = (trans_road == nullptr) ? true :
+                           (out_tensor_desc.GetFormat() == it->second.GetFormat());
+        bool is_same = (same_format && (out_tensor_desc.GetDataType() == it->second.GetDataType()) &&
                         (out_tensor_desc.GetShape() == it->second.GetShape()));
         GE_ASSERT_TRUE(is_same, "var node %s verified fail, current format %s, dt %s, old format %s, dt %s",
                        var_name.c_str(),
@@ -1429,7 +1430,7 @@ graphStatus aclgrphBundleBuildModel(const std::vector<ge::GraphWithOptions> &gra
     return GRAPH_PARAM_INVALID;
   }
   std::vector<std::shared_ptr<Impl>> builders;
-  auto session_id = SessionIdManager::GetNextSessionId();
+  SessionId session_id = SessionIdManager::GetNextSessionId();
   auto graph_rebuild_state_ctrl = MakeShared<GraphRebuildStateCtrl>();
   GE_ASSERT_NOTNULL(graph_rebuild_state_ctrl);
   GE_MAKE_GUARD(destroy_session_resource, [&session_id]() {
@@ -1438,7 +1439,7 @@ graphStatus aclgrphBundleBuildModel(const std::vector<ge::GraphWithOptions> &gra
     VarManagerPool::Instance().RemoveVarManager(session_id);
   });
   std::vector<ModelBufferData> models;
-  for (size_t i = 0; i < graph_with_options.size(); ++i) {
+  for (size_t i = 0UL; i < graph_with_options.size(); ++i) {
     std::map<std::string, std::string> tmp_build_options;
     for (auto &option : graph_with_options[i].build_options) {
       std::string key = option.first.GetString();
@@ -1456,7 +1457,7 @@ graphStatus aclgrphBundleBuildModel(const std::vector<ge::GraphWithOptions> &gra
     builders.emplace_back(std::move(impl));
     models.emplace_back(current_model);
   }
-  GE_ASSERT_SUCCESS(CheckVarDesc(graph_with_options));
+  GE_ASSERT_SUCCESS(CheckVarDesc(graph_with_options, session_id));
   // gather bundle model
   GE_ASSERT_SUCCESS(ModelHelper::SaveBundleModelBufferToMem(models, model), "Save models to bundle model failed.");
 

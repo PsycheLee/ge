@@ -21,7 +21,8 @@ from llm_datadist import llm_wrapper, LLMException
 from llm_datadist.data_type import DataType
 from llm_datadist.status import raise_if_false, LLMStatusCode
 from llm_datadist.utils import log
-from llm_datadist.utils.utils import check_isinstance
+from llm_datadist.utils.utils import (check_isinstance, check_uint32, check_int32, check_list_int32,
+                                      check_uint64, check_int64)
 
 _INVALID_ID = 2 ** 64 - 1
 
@@ -73,12 +74,12 @@ class CacheDesc(object):
                  kv_tensor_format: str = None):
         self._num_tensors = num_tensors
         self._shape = shape
-        check_isinstance('num_tensors', num_tensors, int)
+        check_uint32('num_tensors', num_tensors)
         check_isinstance('shape', shape, [tuple, list], int)
         check_isinstance('data_type', data_type, DataType)
         check_isinstance('placement', placement, Placement)
         check_isinstance('batch_dim_index', batch_dim_index, int)
-        check_isinstance('seq_len_dim_index', seq_len_dim_index, int)
+        check_int32('seq_len_dim_index', seq_len_dim_index)
         check_isinstance('kv_tensor_format', kv_tensor_format, str)
         raise_if_false(0 <= batch_dim_index < len(shape),
                        "batch_dim_index {0} out of range, [0, {1})",
@@ -86,6 +87,7 @@ class CacheDesc(object):
         raise_if_false(seq_len_dim_index == -1 or 0 <= seq_len_dim_index < len(shape),
                        "seq_len_dim_index {0} is invalid, should be -1 or in range [0, {1})",
                        seq_len_dim_index, len(shape))
+        check_list_int32("shape", shape)
         self._data_type = data_type
         self._batch_dim = batch_dim_index
         self._batch_size = shape[batch_dim_index]
@@ -304,10 +306,10 @@ class CacheKey(object):
         self._req_id = kwargs["req_id"]
         self._model_id = kwargs["model_id"] if "model_id" in kwargs else 0
         self._prefix_id = kwargs["prefix_id"] if "prefix_id" in kwargs else _INVALID_ID
-        check_isinstance("cluster_id", self._cluster_id, int, extra_fmt="The first param ")
-        check_isinstance("req_id", self._req_id, int, extra_fmt="The second param ")
-        check_isinstance("model_id", self._model_id, int, extra_fmt="The third param ")
-        check_isinstance("prefix_id", self._prefix_id, int, extra_fmt="The fourth param ")
+        check_uint64("cluster_id", self._cluster_id)
+        check_uint64("req_id", self._req_id)
+        check_uint64("model_id", self._model_id)
+        check_uint64("prefix_id", self._prefix_id)
 
     @property
     def prompt_cluster_id(self) -> int:
@@ -352,6 +354,9 @@ class CacheKeyByIdAndIndex(object):
     """
 
     def __init__(self, cluster_id: int, cache_id: int, batch_index=0):
+        check_uint64("cluster_id", cluster_id)
+        check_int64("cache_id", cache_id)
+        check_uint32("batch_index", batch_index)
         self._prompt_cluster_id = cluster_id
         self._prompt_cache_id = cache_id
         self._prompt_batch_index = batch_index

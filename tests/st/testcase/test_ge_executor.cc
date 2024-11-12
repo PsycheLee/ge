@@ -65,11 +65,13 @@ class GeExecutorTest : public testing::Test {
     g_qos_manager_stub_mock = "";
     actual_info_type.clear();
     ModelManager::GetInstance().cust_aicpu_so_.clear();
+    VarManagerPool::Instance().Destory();
   }
   void TearDown() override {
     actual_info_type.clear();
     g_qos_manager_stub_mock = "";
     ModelManager::GetInstance().cust_aicpu_so_.clear();
+    VarManagerPool::Instance().Destory();
   }
 
  public:
@@ -318,18 +320,8 @@ void BuildSampleGraph(ComputeGraphPtr &graph, uint32_t &mem_offset) {
     CHAIN(NODE("Less/StreamSwitch_t")->CTRL_EDGE()->NODE("cond/square"));
   };
   graph = ToComputeGraph(g1);
-  graph->SetSessionID(10086);
+  graph->SetSessionID(100100);
   graph->SetGraphID(20061);
-  SetUnknownOpKernel(graph, mem_offset, true);
-
-  {
-    const auto &node = graph->FindNode(NODE_NAME_NET_OUTPUT);
-    EXPECT_NE(node, nullptr);
-    GeTensorDesc input_desc(GeShape({2, 4, 8, 2}), FORMAT_FRACTAL_Z, DT_FLOAT);
-    node->GetOpDesc()->UpdateInputDesc(0, input_desc);
-    mem_offset += (2 * 4 * 8 * 2 * sizeof(float));
-  }
-
   {
     GeTensorDesc output_desc(GeShape({2, 4, 8, 2}), FORMAT_FRACTAL_Z, DT_FLOAT);
     const auto &var1 = graph->FindNode("var1");
@@ -344,7 +336,14 @@ void BuildSampleGraph(ComputeGraphPtr &graph, uint32_t &mem_offset) {
     ge::TensorUtils::SetSize(*var2->GetOpDescBarePtr()->MutableOutputDesc(0), 512);
     var2->GetOpDescBarePtr()->SetOutputOffset({137438956472U});
   }
-
+  SetUnknownOpKernel(graph, mem_offset, true);
+  {
+    const auto &node = graph->FindNode(NODE_NAME_NET_OUTPUT);
+    EXPECT_NE(node, nullptr);
+    GeTensorDesc input_desc(GeShape({2, 4, 8, 2}), FORMAT_FRACTAL_Z, DT_FLOAT);
+    node->GetOpDesc()->UpdateInputDesc(0, input_desc);
+    mem_offset += (2 * 4 * 8 * 2 * sizeof(float));
+  }
   {
     const auto &no = graph->FindNode("cond/pow");
     EXPECT_TRUE(AttrUtils::SetListInt(no->GetOpDesc(), ATTR_NAME_OUTPUT_MEM_TYPE_LIST, { RT_MEMORY_L1 }));
@@ -795,11 +794,9 @@ TEST_F(GeExecutorTest, sample_davinci_model_static_memory) {
   ComputeGraphPtr graph;
   BuildSampleGraph(graph, mem_offset);
   EXPECT_NE(graph, nullptr);
-
   GeModelPtr ge_model;
   BuildGraphModel(graph, ge_model, mem_offset);
   EXPECT_NE(ge_model, nullptr);
-
   int64_t value_0 = 127;
   int64_t value_1 = 100;
   int64_t value_2 = 258;
@@ -886,7 +883,7 @@ TEST_F(GeExecutorTest, sample_davinci_model_static_memory) {
   {
     // Test LoadModelOnline: GraphModelListener
     const auto ge_root_model = MakeShared<GeRootModel>();
-  EXPECT_EQ(ge_root_model->Initialize(graph), SUCCESS);
+    EXPECT_EQ(ge_root_model->Initialize(graph), SUCCESS);
     auto flow_root_model = MakeShared<FlowModel>(graph);
     flow_root_model->AddSubModel(ge_root_model);
     const auto graph_node = MakeShared<GraphNode>(graph->GetGraphID());
@@ -1042,6 +1039,123 @@ TEST_F(GeExecutorTest, sample_davinci_model_static_memory) {
     EXPECT_EQ(ge_executor_.UnloadModel(id), ACL_ERROR_GE_EXEC_MODEL_ID_INVALID);
   }
   unsetenv(kEnvGeuseStaticMemory);
+}
+
+TEST_F(GeExecutorTest, sample_davinci_model_lora_format_changed) {
+  dlog_setlevel(0, 0, 0);
+  VarManagerPool::Instance().Destory();
+  int64_t value_0 = 127;
+  int64_t value_1 = 100;
+  int64_t value_2 = 258;
+  int64_t value_3 = 512;
+  // Tensor for input.
+  TensorDesc tensor_desc(Shape(), FORMAT_ND, DT_INT64);
+  Tensor tensor_0(tensor_desc, (uint8_t *)&value_0, sizeof(value_0));
+  Tensor tensor_1(tensor_desc, (uint8_t *)&value_1, sizeof(value_1));
+  Tensor tensor_2(tensor_desc, (uint8_t *)&value_2, sizeof(value_2));
+  Tensor tensor_3(tensor_desc, (uint8_t *)&value_3, sizeof(value_3));
+  const std::vector<Tensor> input_tensors{tensor_0, tensor_1, tensor_2, tensor_3};
+
+  // Tensor for input.
+  GeTensorDesc sync_tensor_desc(GeShape(), FORMAT_ND, DT_INT64);
+  GeTensor sync_tensor_0(sync_tensor_desc, (uint8_t *)&value_0, sizeof(value_0));
+  GeTensor sync_tensor_1(sync_tensor_desc, (uint8_t *)&value_1, sizeof(value_1));
+  GeTensor sync_tensor_2(sync_tensor_desc, (uint8_t *)&value_2, sizeof(value_2));
+  GeTensor sync_tensor_3(sync_tensor_desc, (uint8_t *)&value_3, sizeof(value_3));
+  const std::vector<GeTensor> sync_inputs{sync_tensor_0, sync_tensor_1, sync_tensor_2, sync_tensor_3};
+
+  uint32_t mem_offset = 0U;
+  ComputeGraphPtr graph;
+  BuildSampleGraph(graph, mem_offset);
+  EXPECT_NE(graph, nullptr);
+  // model 1 with format FZ
+  {
+    GeModelPtr ge_model;
+    BuildGraphModel(graph, ge_model, mem_offset);
+    EXPECT_NE(ge_model, nullptr);
+    // Test LoadModelOnline: RunGraphWithStream
+    const auto ge_root_model = MakeShared<GeRootModel>();
+    EXPECT_EQ(ge_root_model->Initialize(graph), SUCCESS);
+    auto flow_root_model = MakeShared<FlowModel>(graph);
+    flow_root_model->AddSubModel(ge_root_model);
+    const auto graph_node = MakeShared<GraphNode>(graph->GetGraphID());
+    ge_root_model->SetSubgraphInstanceNameToModel(graph->GetName(), ge_model);
+    ge_root_model->SetIsSpecificStream(true);  // For not start DavinciModel thread.
+    graph_node->SetFlowModel(flow_root_model);
+    graph_node->SetLoadFlag(true);
+    graph_node->SetAsync(true);
+    EXPECT_TRUE(AttrUtils::SetInt(ge_model, ATTR_MODEL_EVENT_NUM, 960));
+    EXPECT_TRUE(AttrUtils::SetInt(ge_model, ATTR_MODEL_STREAM_NUM, 32));
+
+    GeTensorDesc output_desc(GeShape({2, 4, 8, 2}), FORMAT_FRACTAL_Z, DT_FLOAT);
+    std::vector<uint8_t> arg_3(512, 0);  // mem_offset += (2 * 4 * 8 * 2 * sizeof(float));
+    GeTensor nn_tensor_21(output_desc, arg_3.data(), arg_3.size());
+    std::vector<GeTensor> nn_outputs{nn_tensor_21};
+
+    // Load model of graph
+    ModelExecutor model_executor;
+    EXPECT_EQ(model_executor.Initialize({}, graph->GetSessionID()), SUCCESS);
+    EXPECT_EQ(model_executor.LoadGraph(flow_root_model, graph_node), SUCCESS);
+    model_executor.StartRunThread();
+
+    // NnExecute with stream.
+    rtStream_t run_stream = &model_executor;
+    EXPECT_EQ(model_executor.RunGraphWithStream(graph_node, graph->GetGraphID(), run_stream, sync_inputs, nn_outputs),
+              SUCCESS);
+
+    // Unload model of graph(leave as max event model for follow test).
+    EXPECT_EQ(model_executor.UnloadGraph(flow_root_model, graph->GetGraphID()), SUCCESS);
+    EXPECT_EQ(model_executor.Finalize(), SUCCESS);
+  }
+  // model 2 with format ND
+  {
+    GeTensorDesc new_tensor(GeShape({2, 4, 8, 2}), FORMAT_ND, DT_FLOAT);
+    const auto &var1 = graph->FindNode("var1");
+    ASSERT_NE(var1, nullptr);
+    var1->GetOpDescBarePtr()->MutableOutputDesc(0)->SetFormat(FORMAT_NHWC);
+
+    const auto &var2 = graph->FindNode("var2");
+    ASSERT_NE(var2, nullptr);
+    var2->GetOpDescBarePtr()->MutableOutputDesc(0)->SetFormat(FORMAT_NHWC);
+
+    GeModelPtr ge_model;
+    BuildGraphModel(graph, ge_model, mem_offset);
+    EXPECT_NE(ge_model, nullptr);
+    // Test LoadModelOnline: RunGraphWithStream
+    const auto ge_root_model = MakeShared<GeRootModel>();
+    EXPECT_EQ(ge_root_model->Initialize(graph), SUCCESS);
+    auto flow_root_model = MakeShared<FlowModel>(graph);
+    flow_root_model->AddSubModel(ge_root_model);
+    const auto graph_node = MakeShared<GraphNode>(graph->GetGraphID());
+    ge_root_model->SetSubgraphInstanceNameToModel(graph->GetName(), ge_model);
+    ge_root_model->SetIsSpecificStream(true);  // For not start DavinciModel thread.
+    graph_node->SetFlowModel(flow_root_model);
+    graph_node->SetLoadFlag(true);
+    graph_node->SetAsync(true);
+    EXPECT_TRUE(AttrUtils::SetInt(ge_model, ATTR_MODEL_EVENT_NUM, 960));
+    EXPECT_TRUE(AttrUtils::SetInt(ge_model, ATTR_MODEL_STREAM_NUM, 32));
+
+    GeTensorDesc output_desc(GeShape({2, 4, 8, 2}), FORMAT_FRACTAL_Z, DT_FLOAT);
+    std::vector<uint8_t> arg_3(512, 0);  // mem_offset += (2 * 4 * 8 * 2 * sizeof(float));
+    GeTensor nn_tensor_21(output_desc, arg_3.data(), arg_3.size());
+    std::vector<GeTensor> nn_outputs{nn_tensor_21};
+
+    // Load model of graph
+    ModelExecutor model_executor;
+    EXPECT_EQ(model_executor.Initialize({}, graph->GetSessionID()), SUCCESS);
+    EXPECT_EQ(model_executor.LoadGraph(flow_root_model, graph_node), SUCCESS);
+    model_executor.StartRunThread();
+
+    // NnExecute with stream.
+    rtStream_t run_stream = &model_executor;
+    EXPECT_EQ(model_executor.RunGraphWithStream(graph_node, graph->GetGraphID(), run_stream, sync_inputs, nn_outputs),
+              SUCCESS);
+
+    // Unload model of graph(leave as max event model for follow test).
+    EXPECT_EQ(model_executor.UnloadGraph(flow_root_model, graph->GetGraphID()), SUCCESS);
+    EXPECT_EQ(model_executor.Finalize(), SUCCESS);
+  }
+  dlog_setlevel(3, 3, 3);
 }
 
 TEST_F(GeExecutorTest, sample_davinci_model_invalid_input) {

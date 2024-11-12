@@ -33,7 +33,7 @@ ProfilingInit &ProfilingInit::Instance() {
 }
 
 ge::Status ProfilingInit::Init(const std::map<std::string, std::string> &options) {
-  GELOGI("ProfilingManager::Init");
+  GELOGI("Profiling init start.");
 
   struct MsprofGeOptions prof_conf = {};
   bool is_execute_profiling = false;
@@ -44,21 +44,26 @@ ge::Status ProfilingInit::Init(const std::map<std::string, std::string> &options
   }
   ProfRegisterCtrlCallback();
   if (is_execute_profiling) {
-     int32_t cb_ret = MsprofInit(static_cast<uint32_t>(MsprofCtrlCallbackType::MSPROF_CTRL_INIT_GE_OPTIONS),
-                                 &prof_conf, sizeof(MsprofGeOptions));
-     if (cb_ret != 0) {
-       GELOGE(FAILED, "[Call][msprofCtrlCallback]Failed, type %u, return %d",
-              static_cast<uint32_t>(MsprofCtrlCallbackType::MSPROF_CTRL_INIT_GE_OPTIONS), cb_ret);
-       REPORT_INPUT_ERROR("E10001", std::vector<std::string>({"parameter", "value", "reason"}),
-                          std::vector<std::string>({"profiling_options",
-                          prof_conf.options, "value is unsupported. Please check!"}));
-       return FAILED;
-     }
-    GELOGI("Profiling init success");
+    int32_t cb_ret = MsprofInit(static_cast<uint32_t>(MsprofCtrlCallbackType::MSPROF_CTRL_INIT_GE_OPTIONS), &prof_conf,
+                                sizeof(MsprofGeOptions));
+    if (cb_ret != 0) {
+      GELOGE(FAILED, "[Call][MsprofInit]Failed, type %u, return %d",
+             static_cast<uint32_t>(MsprofCtrlCallbackType::MSPROF_CTRL_INIT_GE_OPTIONS), cb_ret);
+      REPORT_INPUT_ERROR(
+          "E10001", std::vector<std::string>({"parameter", "value", "reason"}),
+          std::vector<std::string>({"profiling_options", prof_conf.options, "value is unsupported. Please check!"}));
+      return FAILED;
+    }
   } else {
-    const auto df_ret = MsprofInit(0xFFU, nullptr, 0U);
-    GELOGI("Default profiling init, return %d", df_ret);
+    const auto df_ret = MsprofInit(MsprofCtrlCallbackType::MSPROF_CTRL_INIT_DYNA, nullptr, 0U);
+    if (df_ret != 0) {
+      GELOGE(FAILED, "[Call][MsprofInit]Failed, type %u, return %d",
+             static_cast<uint32_t>(MsprofCtrlCallbackType::MSPROF_CTRL_INIT_DYNA), df_ret);
+      return FAILED;
+    }
   }
+
+  GELOGI("Profiling init success");
   return SUCCESS;
 }
 
@@ -179,24 +184,20 @@ ge::Status ProfilingInit::ParseOptions(const std::string &options) {
   return ge::SUCCESS;
 }
 
-void ProfilingInit::StopProfiling() {
-  // stop profiling
-  int32_t cb_ret = MsprofFinalize();
-  if (cb_ret != 0) {
-     GELOGE(ge::FAILED, "call msprofCtrlCallback failed, type:%u, return:%d",
-            static_cast<uint32_t>(MsprofCtrlCallbackType::MSPROF_CTRL_FINALIZE), cb_ret);
-     return;
-  }
-  GELOGI("Stop Profiling success.");
-}
-
 void ProfilingInit::ShutDownProfiling() {
   if (ge::ProfilingProperties::Instance().ProfilingOn()) {
     GELOGI("Begin to shut down profiling. Report uinit to msprof");
     ProfilingManager::Instance().PluginUnInit();
     ProfilingProperties::Instance().ClearProperties();
   }
-  StopProfiling();
+
+  int32_t cb_ret = MsprofFinalize();
+  if (cb_ret != 0) {
+    GELOGE(ge::FAILED, "call MsprofFinalize failed, return:%d", cb_ret);
+    return;
+  }
+
+  GELOGI("Shut Down Profiling success.");
 }
 
 Status ProfilingInit::SetDeviceIdByModelId(uint32_t model_id, uint32_t device_id) {

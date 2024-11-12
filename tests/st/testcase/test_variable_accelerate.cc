@@ -761,7 +761,8 @@ Graph BuildVariableCastGraph(const char *var_name, const GeTensorDesc &from, con
 
 using ValueSetter = std::function<void(void *addr, size_t idx)>;
 using ValueChecker = std::function<bool(const void *addr, size_t idx)>;
-void BuildAndCheckCastFusionGraph(DataType src_dtype, DataType dst_dtype, ValueSetter setter, ValueChecker checker) {
+void EXPECT_BuildAndCheckCastFusionGraph(DataType src_dtype, DataType dst_dtype,
+                                         ValueSetter setter, ValueChecker checker) {
   constexpr size_t length_1d = 256;
   const GeTensorDesc src_desc(GeShape(std::vector<int64_t>({length_1d})), FORMAT_ND, src_dtype);
   const GeTensorDesc dst_desc(GeShape(std::vector<int64_t>({length_1d})), FORMAT_ND, dst_dtype);
@@ -797,7 +798,7 @@ void BuildAndCheckCastFusionGraph(DataType src_dtype, DataType dst_dtype, ValueS
 }
 
 TEST_F(VariableAccSt, test_cast_fusion_with_data_copy_ok) {
-  BuildAndCheckCastFusionGraph(DT_FLOAT16, DT_HIFLOAT8,
+  EXPECT_BuildAndCheckCastFusionGraph(DT_FLOAT16, DT_HIFLOAT8,
     [](void *addr, size_t idx) {
       *reinterpret_cast<fp16_t *>(addr) = static_cast<fp16_t>(HiF8::FromRawBits(idx));
     },
@@ -805,7 +806,7 @@ TEST_F(VariableAccSt, test_cast_fusion_with_data_copy_ok) {
       return *static_cast<const hif8_t *>(addr) == HiF8::FromRawBits(idx);
     }
   );
-  BuildAndCheckCastFusionGraph(DT_FLOAT, DT_HIFLOAT8,
+  EXPECT_BuildAndCheckCastFusionGraph(DT_FLOAT, DT_HIFLOAT8,
     [](void *addr, size_t idx) {
       *reinterpret_cast<float *>(addr) = static_cast<float>(HiF8::FromRawBits(idx));
     },

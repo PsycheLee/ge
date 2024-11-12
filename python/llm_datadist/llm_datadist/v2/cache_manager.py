@@ -15,7 +15,7 @@ from typing import List, Optional, Tuple, Union, Dict, Callable, Any
 from llm_datadist import KvCacheManager
 from llm_datadist.status import handle_llm_status, raise_if_false, raise_if_true
 from llm_datadist.utils import log
-from llm_datadist.utils.utils import check_isinstance, check_dict
+from llm_datadist.utils.utils import check_isinstance, check_dict, check_uint32, check_int64, check_uint64
 from llm_datadist.v2.llm_types import CacheDesc, Cache, CacheKey, CacheKeyByIdAndIndex, BlocksCacheKey, Placement, \
     TransferConfig, CacheTask, LayerSynchronizer
 from llm_datadist.v2.llm_utils import (
@@ -145,16 +145,16 @@ class CacheManager(object):
         """
         check_isinstance("dst", dst, Cache)
         check_isinstance("src", src, Cache)
-        check_isinstance("dst_batch_index", dst_batch_index, int)
-        check_isinstance("src_batch_index", src_batch_index, int)
-        check_isinstance("offset", offset, int)
-        check_isinstance("size", size, int)
+        check_uint32("dst_batch_index", dst_batch_index)
+        check_uint32("src_batch_index", src_batch_index)
+        check_uint64("offset", offset)
+        check_int64("size", size)
         raise_if_true(src.is_blocks_cache, 'param check failed, src cache can not be blocks cache.')
         raise_if_true(dst.is_blocks_cache, 'param check failed, dst cache can not be blocks cache.')
         raise_if_false(size == -1 or size > 0,
                        '[copy_cache] param check failed, size ({0}) is invalid, should be = -1 or > 0', size)
         if req_id is not None:
-            check_isinstance("req_id", req_id, int)
+            check_uint64("req_id", req_id)
         else:
             req_id = _INVALID_ID
         param = (dst.cache_id, src.cache_id, dst_batch_index, src_batch_index, offset, size, req_id, [])
@@ -242,8 +242,8 @@ class CacheManager(object):
         """
         check_isinstance("cache_key", cache_key, [CacheKey, CacheKeyByIdAndIndex])
         check_isinstance("cache", cache, Cache)
-        check_isinstance("batch_index", batch_index, int)
-        check_isinstance("size", size, int)
+        check_uint32("batch_index", batch_index)
+        check_int64("size", size)
         raise_if_true(cache.is_blocks_cache, 'param check failed, cache can not be blocks cache.')
         raise_if_false(size == -1 or size > 0,
                        '[pull_cache] param check failed, size ({0}) is invalid, should be = -1 or > 0', size)

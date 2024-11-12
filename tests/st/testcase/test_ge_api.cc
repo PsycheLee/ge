@@ -1121,6 +1121,13 @@ TEST_F(GeApiTest, session_execute_invalid) {
   // incorrect input
   EXPECT_NE(SUCCESS, session.RunGraphWithStreamAsync(graph_id, nullptr, ge_inputs, ge_outputs));
   EXPECT_NE(SUCCESS, session.ExecuteGraphWithStreamAsync(graph_id, nullptr, inputs, outputs));
+
+  // incorrect outputs
+  Tensor te;
+  std::vector<ge::Tensor> invalid_ge_outputs = {te, te, te};
+  auto graph2 = BuildAddGraph();
+  EXPECT_EQ(session.AddGraph(6 , graph2), SUCCESS);
+  EXPECT_NE(SUCCESS, session.RunGraphWithStreamAsync(6, nullptr, ge_inputs, invalid_ge_outputs));
   
   // 空tensor输入
   std::vector<gert::Tensor> empty_inputs;

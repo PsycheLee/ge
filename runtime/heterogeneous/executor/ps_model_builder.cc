@@ -155,7 +155,7 @@ PsModelBuilder::PsModelBuilder(CpuSchedModel &model, EmbeddingGraphFlag graph_fl
 
 PsModelBuilder::~PsModelBuilder() {
   NotifyIdResourceManager::GetInstance().DeAllocate(notify_ids_);
-  NotifyIdResourceManager::GetInstance().FreeAicpuStreamId(stream_ids_);
+  CpuIdResourceManager::GetInstance().FreeAicpuStreamId(stream_ids_);
 }
 
 void PsModelBuilder::AddInput(uintptr_t mbuf_addr) {
