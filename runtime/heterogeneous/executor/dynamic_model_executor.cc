@@ -28,6 +28,7 @@
 #include "graph/manager/util/hcom_ome_util.h"
 #include "common/data_flow/queue/heterogeneous_exchange_service.h"
 #include "proto/deployer.pb.h"
+#include "common/ge_call_wrapper.h"
 
 namespace ge {
 namespace {
@@ -230,6 +231,7 @@ Status DynamicModelExecutor::LoadModel(const GeRootModelPtr &root_model,
         status_output_queue_id_, kQueueAttachTime);
   }
   run_thread_ = std::thread([this]() {
+    SET_THREAD_NAME(pthread_self(), "ge_dpl_drun");
     Run();
   });
   return SUCCESS;

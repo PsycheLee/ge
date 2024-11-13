@@ -346,6 +346,7 @@ Status ModelExecutor::PushRunArgs(const std::shared_ptr<RunArgs> &args) {
 }
 
 void ModelExecutor::RunThread() {
+  SET_THREAD_NAME(pthread_self(), "ge_mdlexecrun");
   ErrorManager::GetInstance().SetStage(error_message::kModelExecute, error_message::kModelExecute);
   if (mmSetCurrentThreadName("GE_Run") != EN_OK) {
     GELOGW("Set thread name failed.");

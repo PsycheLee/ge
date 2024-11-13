@@ -151,7 +151,7 @@ ge::Status LlmFlowService::Initialize(const std::map<ge::AscendString, ge::Ascen
   }).get(); // 异步执行，防止在主线程SetDevice，否则可能会影响torch_npu场景
   GE_CHK_STATUS_RET(ret, "Failed to initialize GE");
 
-  worker_pool_ = ge::MakeUnique<ge::ThreadPool>(device_indices_.size());
+  worker_pool_ = ge::MakeUnique<ge::ThreadPool>("ge_llm_wker", device_indices_.size());
   GE_CHECK_NOTNULL(worker_pool_);
   std::vector<GeApi *> all_ge_apis;
   for (const size_t device_index : device_indices_) {
@@ -244,7 +244,7 @@ void LlmFlowService::SetFunctionPpInitParam(const FlowNodeDef &flow_node_def, ge
 ge::Status LlmFlowService::LoadDataFlow(const FlowNodeDef &flow_node_def,
                                         const std::map<ge::AscendString, ge::AscendString> &options) {
   std::vector<std::future<ge::Status>> futures;
-  ge::ThreadPool pool(1); // not support parallel compile yet
+  ge::ThreadPool pool("ge_llm_ldff", 1); // not support parallel compile yet
   for (size_t i = 0U; i < device_indices_.size(); ++i) {
     auto fut = pool.commit([this, i, &flow_node_def, &options]() -> ge::Status {
       auto node_def = flow_node_def;

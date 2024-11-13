@@ -725,7 +725,7 @@ Status FlowModelBuilder::BuildDataFlowSubGraphs(const DataFlowGraph &data_flow_g
   auto local_omg_context = GetLocalOmgContext();
   // use default 16 multi thread
   constexpr uint32_t thread_num = 16U;
-  ThreadPool thread_pool("df_build_", thread_num);
+  ThreadPool thread_pool("ge_hetc_bld", thread_num);
   for (const auto &graph_pair : data_flow_graph.GetAllSubgraphs()) {
     auto &sub_flow_model = sub_flow_models[i++];
     auto func = [this, &data_flow_graph, &graph_pair, &options, &ge_context, &cache_dir, &graph_key,
@@ -1048,7 +1048,7 @@ Status FlowModelBuilder::BuildSubgraphsWithMultiThreads(const ComputeGraphPtr &r
     // 当前只有TP切分场景才使能子图并行编译，避免子图间相互依赖
     thread_num = std::min(subgraphs.size(), kMaxThreadNum);
   }
-  ThreadPool build_thread_pool(thread_num);
+  ThreadPool build_thread_pool("ge_hetc_bld", thread_num);
   std::vector<std::future<Status>> build_futures;
   std::vector<NodePtr> orig_parent_nodes;
   for (auto &pne_compute_graph : subgraphs) {

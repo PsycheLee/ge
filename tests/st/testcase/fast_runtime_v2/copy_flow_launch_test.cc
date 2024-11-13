@@ -27,7 +27,7 @@
 #include "graph/operator_reg.h"
 #include "graph/utils/op_desc_utils.h"
 #include "register/op_tiling/op_tiling_constants.h"
-#include "kernel/launch_kernel/rt_kernel_launch_args_ex.h"
+#include "aicore/launch_kernel/rt_kernel_launch_args_ex.h"
 #include "common/topo_checker.h"
 
 using namespace ge;

@@ -75,7 +75,7 @@ Status GraphLoader::MultiLoadModelOnline(const GeRootModelPtr &ge_root_model, co
   GELOGI("Graph %s need to load model %zu times, and fission from device %u, multi deploy size %zu.",
          root_graph->GetName().c_str(), thread_instances_size, device_id_fission_from, deploy_info.size());
 
-  ThreadPool executor(static_cast<uint32_t>(thread_instances_size));
+  ThreadPool executor("ge_ldmdlonl", static_cast<uint32_t>(thread_instances_size));
   std::vector<std::future<Status>> vector_future;
   for (size_t i = 0U; i < thread_instances_size; ++i) {
     const auto thread_instance = deploy_info[deploy_id[i]];

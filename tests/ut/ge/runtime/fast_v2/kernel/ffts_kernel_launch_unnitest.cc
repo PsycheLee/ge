@@ -59,11 +59,12 @@ TEST_F(FFTSKernelLaunchUT, test_ffts_launch_task_no_copy) {
   for (size_t i = 0; i < work_space_vector->GetSize(); i++) {
     work_space_ptr[i] = &mem_block;
   }
+  dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 0);
   context.value_holder[4].Set(work_space.get(), nullptr);
   ASSERT_EQ(registry.FindKernelFuncs("LaunchFFTSPlusTaskNoCopy")->run_func(context), ge::GRAPH_SUCCESS);
   need_launch = 1;
   context.value_holder[2].Set(reinterpret_cast<void *>(need_launch), nullptr);
   ASSERT_EQ(registry.FindKernelFuncs("LaunchFFTSPlusTaskNoCopy")->run_func(context), ge::GRAPH_SUCCESS);
-
+  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
 }
 }  // namespace gert

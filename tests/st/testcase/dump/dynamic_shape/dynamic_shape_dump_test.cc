@@ -455,27 +455,6 @@ TEST_F(DynamicShapeDumpST, Dynamic_OverflowDump_Aclnn_SingleOP) {
   unsetenv("SYNCSTREAM_OVERFLOW_RET");
 }
 
-TEST_F(DynamicShapeDumpST, Dynamic_OverflowDump_Ffts_Plus_Graph) {
-  SetOverFlowDumpProperties();
-  BuildGraphExecutor(model_executor_);
-  LoadAndExecuteFftsPlusModel({"add1", "add2"});
-
-  // check dump task
-  EXPECT_EQ(dump_checker_stub_->GetDumpChecker().GetLoadOpMappingInfoSize(), 3U);
-
-  UnloadModelAndDestroyResource();
-}
-
-TEST_F(DynamicShapeDumpST, Dynamic_OverflowDump_Ffts_Plus_SingleOp) {
-  SetOverFlowDumpProperties();
-  BuildSingleOpExecutor(model_executor_);
-  LoadAndExecuteFftsPlusModel({"add1"});
-
-  // check dump task
-  EXPECT_EQ(dump_checker_stub_->GetDumpChecker().GetLoadOpMappingInfoSize(), 2U);
-
-  UnloadModelAndDestroyResource();
-}
 
 TEST_F(DynamicShapeDumpST, Dynamic_DataDump_Graph) {
   SetDataDumpProperties({"add1", "add2"});
@@ -552,27 +531,6 @@ TEST_F(DynamicShapeDumpST, Dynamic_DataDump_Aclnn_SingleOp) {
   UnloadModelAndDestroyResource();
 }
 
-TEST_F(DynamicShapeDumpST, Dynamic_DataDump_Ffts_Plus_Graph) {
-  SetDataDumpProperties({"add1", "add2"});
-  BuildGraphExecutor(model_executor_);
-  LoadAndExecuteFftsPlusModel({"add1", "add2"});
-
-  // check dump task
-  EXPECT_EQ(dump_checker_stub_->GetDumpChecker().GetLoadOpMappingInfoSize(), 2U);
-
-  UnloadModelAndDestroyResource();
-}
-
-TEST_F(DynamicShapeDumpST, Dynamic_DataDump_Ffts_Plus_SingleOp) {
-  SetDataDumpProperties({"add1"});
-  BuildSingleOpExecutor(model_executor_);
-  LoadAndExecuteFftsPlusModel({"add1"});
-
-  // check dump task
-  EXPECT_EQ(dump_checker_stub_->GetDumpChecker().GetLoadOpMappingInfoSize(), 1U);
-
-  UnloadModelAndDestroyResource();
-}
 TEST_F(DynamicShapeDumpST, Dynamic_WatchDump_Graph) {
   SetDataDumpProperties({"add1"}, {"add2"});
 

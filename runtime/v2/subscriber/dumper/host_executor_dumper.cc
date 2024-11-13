@@ -10,7 +10,7 @@
 #include "host_executor_dumper.h"
 
 #include <utility>
-#include <kernel/launch_kernel/ai_core_launch_kernel.h>
+#include <aicore/launch_kernel/ai_core_launch_kernel.h>
 #include <anchor_utils.h>
 #include <tuning_utils.h>
 #include <slog.h>

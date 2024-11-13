@@ -19,6 +19,7 @@
 #include "executor/cpu_sched_event_dispatcher.h"
 #include "mmpa/mmpa_api.h"
 #include "graph/utils/op_type_utils.h"
+#include "common/ge_call_wrapper.h"
 
 #ifdef ONLY_COMPILE_OPEN_SRC
 int32_t AicpuLoadModel(void *ptr) {
@@ -85,6 +86,7 @@ Status PsModelExecutor::LoadModel(const GeRootModelPtr &root_model,
   GE_CHK_STATUS_RET_NOLOG(GetGlobalStepAddr(model_id_));
   CpuSchedEventDispatcher::GetInstance().Register(aicpu_model_id_, this);
   run_thread_ = std::thread([this]() {
+    SET_THREAD_NAME(pthread_self(), "ge_dpl_psrun");
     Run();
   });
   // load with aicpu-sd

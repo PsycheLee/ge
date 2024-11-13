@@ -7,12 +7,12 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#include "kernel/launch_kernel/rt_kernel_launch_args_ex.h"
+#include "aicore/launch_kernel/rt_kernel_launch_args_ex.h"
 #include "lowering/model_converter.h"
 #include "graph/operator_factory_impl.h"
 #include "lowering/graph_converter.h"
 #include "exe_graph/runtime/tiling_context.h"
-#include "kernel/launch_kernel/ai_core_launch_kernel.h"
+#include "aicore/launch_kernel/ai_core_launch_kernel.h"
 #include "engine/aicore/fe_rt2_common.h"
 #include "runtime/model_v2_executor.h"
 #include "framework/common/ge_types.h"

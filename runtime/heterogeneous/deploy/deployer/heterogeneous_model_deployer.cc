@@ -220,7 +220,7 @@ Status HeterogeneousModelDeployer::LoadSubmodels(DeployContext &deploy_context, 
   if (!deploy_state.local_submodel_descs_.empty()) {
     unique_node_ids.emplace(local_node_id);
   }
-  ThreadPool thread_pool(unique_node_ids.size());
+  ThreadPool thread_pool("ge_dpl_ldmd", unique_node_ids.size());
   std::vector<int32_t> target_node_ids(unique_node_ids.cbegin(), unique_node_ids.cend());
   std::vector<std::future<Status>> deploy_futures;
   for (const auto &target_node_id : target_node_ids) {

@@ -21,7 +21,7 @@
 #include "faker/fake_value.h"
 #include "faker/aicpu_taskdef_faker.h"
 #include "faker/space_registry_faker.h"
-#include "kernel/launch_kernel/ai_core_launch_kernel.h"
+#include "aicore/launch_kernel/ai_core_launch_kernel.h"
 #include "stub/gert_runtime_stub.h"
 #include "check/memory_allocation_checker.h"
 #include "check/executor_statistician.h"

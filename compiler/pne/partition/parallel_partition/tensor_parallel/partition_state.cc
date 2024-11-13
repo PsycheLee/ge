@@ -364,7 +364,7 @@ Status PartitionState::InitThreadPool(const bool is_heterogeneous_host) {
   if (is_heterogeneous_host) {
     thread_num = master_slave_thread_num;
   }
-  thread_pool_ = MakeUnique<ThreadPool>(thread_num);
+  thread_pool_ = MakeUnique<ThreadPool>("ge_tp_wker", thread_num);
   GE_ASSERT_NOTNULL(thread_pool_);
   return SUCCESS;
 }

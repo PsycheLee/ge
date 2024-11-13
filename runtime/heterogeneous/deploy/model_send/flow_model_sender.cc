@@ -927,7 +927,7 @@ Status FlowModelSender::TransferSubmodels(DeployState &deploy_state) {
          deploy_state.GetRootModelId(),
          model_to_devices.size());
   std::vector<std::future<std::tuple<Status, PneModelPtr, ModelBufferData>>> model_buffer_futs;
-  ThreadPool serialize_thread_pool(model_to_devices.size() > kMaxSerializePoolSize ?
+  ThreadPool serialize_thread_pool("ge_dpl_serm", model_to_devices.size() > kMaxSerializePoolSize ?
                                    kMaxSerializePoolSize :
                                    model_to_devices.size());
   for (const auto &it : model_to_devices) {
@@ -946,7 +946,7 @@ Status FlowModelSender::TransferSubmodels(DeployState &deploy_state) {
   for (const auto &it : model_to_devices) {
     tranfer_times += it.second.size();
   }
-  ThreadPool thread_pool(tranfer_times > kMaxTransferPoolSize ? kMaxTransferPoolSize : tranfer_times);
+  ThreadPool thread_pool("ge_dpl_trfm", tranfer_times > kMaxTransferPoolSize ? kMaxTransferPoolSize : tranfer_times);
   std::vector<std::future<Status>> deploy_futures;
   for (auto &buffer_fut : model_buffer_futs) {
     auto ret = buffer_fut.get();

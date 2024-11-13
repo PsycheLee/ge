@@ -10,6 +10,8 @@
 #ifndef GE_GE_CALL_WRAPPER_H_
 #define GE_GE_CALL_WRAPPER_H_
 
+#include <pthread.h>
+
 #include "framework/common/debug/ge_log.h"
 #include "common/util.h"
 
@@ -89,6 +91,11 @@
   RETURN_IF_ERROR_WITH_TIMESTAMP_NAME(COUNTER_NAME(ge_timestamp_##prefix), prefix, func, __VA_ARGS__)
 #define GE_RUN_PERF(prefix, func, ...) \
   RETURN_IF_ERROR_WITH_PERF_TIMESTAMP_NAME(COUNTER_NAME(ge_timestamp_##prefix), prefix, func, __VA_ARGS__)
+#define SET_THREAD_NAME(thread_id, thread_name)       \
+  do {                                                \
+    (void)pthread_setname_np(thread_id, thread_name); \
+  } while (false)
+
 
 class FuncPerfScope {
  public:

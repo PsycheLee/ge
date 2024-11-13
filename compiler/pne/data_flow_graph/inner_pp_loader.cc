@@ -71,7 +71,7 @@ Status InnerPpLoader::LoadModelPp(const dataflow::ProcessPoint &process_point, D
       if (!model_pp_cfg.invoke_model_fusion_inputs.empty()) {
         (void)AttrUtils::SetStr(root_graph, kModelPpFusionInputs, model_pp_cfg.invoke_model_fusion_inputs);
       }
-      GELOGI("Parse compile comfig file [%s] success. fusion inputs config [%s]", compile_file.c_str(),
+      GELOGI("Parse compile config file [%s] success. fusion inputs config [%s]", compile_file.c_str(),
              model_pp_cfg.invoke_model_fusion_inputs.c_str());
     }
     GE_CHK_STATUS_RET(data_flow_graph.AddLoadedModel(node->GetName(), pp_name, flow_model),

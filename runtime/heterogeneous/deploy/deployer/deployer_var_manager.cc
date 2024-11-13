@@ -21,6 +21,7 @@
 #include "mmpa/mmpa_api.h"
 #include "graph/def_types.h"
 #include "common/data_flow/event/proxy_event_manager.h"
+#include "common/ge_call_wrapper.h"
 
 namespace ge {
 namespace {
@@ -175,6 +176,7 @@ Status DeployerVarManager::MallocVarMem(const uint64_t var_size, const uint32_t 
   GEEVENT("Malloc var memory start, device_id = %u, size = %lu", device_id, var_size);
   rtError_t rt_ret = RT_ERROR_NONE;
   std::thread malloc_thd([this, &var_size, &device_id, &rt_ret]() {
+    SET_THREAD_NAME(pthread_self(), "ge_dpl_vmlc");
     BindCpuUtils::BindCore(device_id * kCoreNumPerDevice);
     rt_ret = rtMbufAlloc(&var_mbuf_, var_size);
   });

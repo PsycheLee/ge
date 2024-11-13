@@ -10,7 +10,7 @@
 #include "executor_dumper.h"
 
 #include <utility>
-#include <kernel/launch_kernel/ai_core_launch_kernel.h>
+#include <aicore/launch_kernel/ai_core_launch_kernel.h>
 #include <tuning_utils.h>
 #include <slog.h>
 #include <anchor.h>
@@ -25,7 +25,7 @@
 #include "graph/def_types.h"
 #include "graph/ge_context.h"
 #include "graph/utils/op_desc_utils.h"
-#include "kernel/launch_kernel/rt_kernel_launch_args_ex.h"
+#include "aicore/launch_kernel/rt_kernel_launch_args_ex.h"
 #include "lowering/placement/placed_lowering_result.h"
 #include "runtime/model_v2_executor.h"
 #include "runtime/rt_error_codes.h"

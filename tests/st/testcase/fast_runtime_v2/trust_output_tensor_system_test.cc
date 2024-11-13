@@ -22,7 +22,7 @@
 #include "exe_graph/runtime/tiling_context.h"
 #include "exe_graph/runtime/gert_tensor_data.h"
 #include "lowering/model_converter.h"
-#include "kernel/launch_kernel/ai_core_launch_kernel.h"
+#include "aicore/launch_kernel/ai_core_launch_kernel.h"
 #include "graph/utils/node_utils.h"
 namespace gert {
 namespace {

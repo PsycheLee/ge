@@ -610,7 +610,7 @@ Status HeterogeneousExchangeDeployer::CreateHcomHandles() {
   }
   if (!device_id_to_device_type.empty()) {
     GELOGI("create hcom handles in %zu devices", device_id_to_device_type.size());
-    ThreadPool pool(device_id_to_device_type.size());
+    ThreadPool pool("ge_dpl_crth", device_id_to_device_type.size());
     std::vector<std::future<Status>> futs;
     for (const auto &device_id_and_type : device_id_to_device_type) {
       auto fut = pool.commit([this, device_id_and_type]() -> ge::Status {

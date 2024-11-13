@@ -14,7 +14,7 @@
 #include "engine/ffts_plus/converter/ffts_plus_common.h"
 #include "graph_builder/bg_infer_shape.h"
 #include "graph_builder/bg_tiling.h"
-#include "graph_builder/bg_kernel_launch.h"
+#include "engine/aicore/converter/bg_kernel_launch.h"
 #include "aicore_compile_results.h"
 #include "runtime/rt_model.h"
 #include "engine/aicore/kernel/aicore_update_kernel.h"
@@ -42,7 +42,7 @@ ge::graphStatus CollectNodeCmoInfo(const ge::NodePtr &node, std::vector<bg::Valu
       } else {
         desc_ptr = node->GetOpDesc()->MutableOutputDesc(index);
       }
-      GE_ASSERT_NOTNULL(desc_ptr);
+      FE_ASSERT_NOTNULL(desc_ptr);
       std::vector<uint32_t> tmp_vec;
       (void)ge::AttrUtils::GetListInt(desc_ptr, kTensorCtxId, tmp_vec);
       ctx_id_vec.insert(ctx_id_vec.end(), tmp_vec.begin(), tmp_vec.end());

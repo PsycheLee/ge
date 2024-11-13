@@ -767,7 +767,7 @@ Status GraphManager::OptimizeSubGraphWithMultiThreads(ComputeGraphPtr compute_gr
   GE_CHECK_NOTNULL(compute_graph);
   // use default 16 multi thread
   uint32_t thread_num = 16;
-  ThreadPool executor(thread_num);
+  ThreadPool executor("ge_optsbgrh", thread_num);
   std::vector<std::future<Status>> vector_future;
   const auto &root_subgraph_list = sub_graph_map[compute_graph];
   std::string op_compile_strategy;
@@ -3084,7 +3084,7 @@ Status GraphManager::CheckIncreBuildAndPreRun(const std::shared_ptr<RunArgs> &ar
 }
 
 void GraphManager::PreRunThread() {
-  if (prctl(PR_SET_NAME, ("GE_PreRun")) != 0) {
+  if (prctl(PR_SET_NAME, ("ge_comp_prerun")) != 0) {
     GELOGW("Set thread name failed.");
   }
 
@@ -3497,7 +3497,7 @@ Status GraphManager::ConvertGraphToFile(ComputeGraphPtr &compute_graph,
 }
 
 Status GraphManager::ComputeHashForConstNodes(const ComputeGraphPtr &compute_graph) {
-  ThreadPool thread_pool(kDefaultThreadNum);
+  ThreadPool thread_pool("ge_hashcnst", kDefaultThreadNum);
   std::vector<std::future<Status>> fut_rets;
   for (const auto &node : compute_graph->GetAllNodes()) {
     if (!NodeUtils::IsConst(*node)) {

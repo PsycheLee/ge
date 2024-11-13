@@ -18,7 +18,7 @@
 #include "graph_builder/bg_memory.h"
 #include "graph_builder/bg_tiling.h"
 #include "graph_builder/bg_infer_shape.h"
-#include "graph_builder/bg_kernel_launch.h"
+#include "engine/aicore/converter/bg_kernel_launch.h"
 #include "graph_builder/bg_platform.h"
 #include "graph_builder/value_holder_generator.h"
 #include "framework/common/ge_types.h"
@@ -268,7 +268,7 @@ ge::graphStatus CalcMixL2ArgsMem(const ge::NodePtr &node, const LoweringGlobalDa
   GELOGD("node_desc detail %lu|%lu|%lu|%lu|%lu|%lu", node_desc.addr_num, node_desc.max_tiling_data, node_desc.input_num,
          node_desc.output_num, node_desc.workspace_cap, node_desc.thread_num_max);
   auto rt_arg = RtFFTSKernelLaunchArgs::Create(node, node_desc, total_size);
-  GE_ASSERT_NOTNULL(rt_arg);
+  FE_ASSERT_NOTNULL(rt_arg);
   GELOGD("Calculate MixL2 node[%s]'s args size:%zu", node->GetNamePtr(), total_size);
   pre_data_size = total_size;
   pre_data_ptr = std::move(rt_arg);
@@ -290,7 +290,7 @@ ge::Status MixL2ProtoTransfer(const ge::NodePtr &node, const LoweringGlobalData 
   ffts_proto_transfer.SetFindNodeHandle(find_node_handle);
 
   auto compile_result = global_data.FindCompiledResult(node);
-  GE_ASSERT_NOTNULL(compile_result);
+  FE_ASSERT_NOTNULL(compile_result);
   if (compile_result->task_defs.empty()) {
     GELOGE(ge::FAILED, "MixL2 node[%s] has no taskdef.", node->GetName().c_str());
     return ge::FAILED;
@@ -298,7 +298,7 @@ ge::Status MixL2ProtoTransfer(const ge::NodePtr &node, const LoweringGlobalData 
   const domi::TaskDef &task_def = compile_result->task_defs.at(0U);
   const domi::FftsPlusTaskDef &ffts_plus_task_def = task_def.ffts_plus_task();
   auto trans_task_info = ffts_proto_transfer.Transfer(node->GetOpDesc(), ffts_plus_task_def, total_size);
-  GE_ASSERT_NOTNULL(trans_task_info);
+  FE_ASSERT_NOTNULL(trans_task_info);
   task_info_ptr = std::move(trans_task_info);
   return ge::SUCCESS;
 }
@@ -388,7 +388,7 @@ ge::Status AllocMixL2AllMem(const ge::NodePtr &node, const LowerInput &lower_inp
   size_t pre_size = 0;
   std::unique_ptr<uint8_t[]> pre_args_data = nullptr;
   auto cal_func = GetNodeCalculater(node);
-  GE_ASSERT_NOTNULL(cal_func);
+  FE_ASSERT_NOTNULL(cal_func);
   if (cal_func(node, lower_input.global_data, size, pre_size, pre_args_data) != ge::GRAPH_SUCCESS) {
     GELOGE(ge::FAILED, "Node[%s] calculate size failed.", node->GetName().c_str());
     return ge::FAILED;
@@ -408,9 +408,9 @@ ge::Status AllocMixL2AllMem(const ge::NodePtr &node, const LowerInput &lower_inp
     all_mem_para.host_addr_base = bg::AllocMem(kOnHost, {args_size}, *lower_input.global_data,
                                                node->GetOpDesc()->GetStreamId());
   }
-  GE_ASSERT_NOTNULL(all_mem_para.host_addr_base);
+  FE_ASSERT_NOTNULL(all_mem_para.host_addr_base);
   all_mem_para.dev_addr_base = bg::AllocMemOnInit(kOnDeviceHbm, all_mem_para.total_size, *lower_input.global_data);
-  GE_ASSERT_NOTNULL(all_mem_para.dev_addr_base);
+  FE_ASSERT_NOTNULL(all_mem_para.dev_addr_base);
   return ge::SUCCESS;
 }
 
@@ -449,7 +449,7 @@ ge::Status LoweringMixL2PreProc(const ge::NodePtr &node, const LowerInput &lower
     GELOGD("Static and reuse binary situation.");
     const std::vector<int64_t> workspace_bytes = node->GetOpDesc()->GetWorkspaceBytes();
     proc_args.workspaces = bg::CreateContVecHolder(workspace_bytes);
-    GE_ASSERT_NOTNULL(proc_args.workspaces);
+    FE_ASSERT_NOTNULL(proc_args.workspaces);
     int32_t block_dim = tiling_info->GetBlockDim();
     proc_args.block_dim = bg::ValueHolder::CreateConst(&block_dim, sizeof(block_dim));
     uint32_t schedule_mode = tiling_info->GetScheduleMode();
@@ -459,7 +459,7 @@ ge::Status LoweringMixL2PreProc(const ge::NodePtr &node, const LowerInput &lower
     copy_ret = CopyKernelTilingdata(node, proc_args);
   } else {
     proc_args.workspaces = ConvertWorkspaceSize(node);
-    GE_ASSERT_NOTNULL(proc_args.workspaces);
+    FE_ASSERT_NOTNULL(proc_args.workspaces);
     int32_t block_dim = 0;
     (void)ge::AttrUtils::GetInt(node->GetOpDesc(), ge::TVM_ATTR_NAME_BLOCKDIM, block_dim);
     proc_args.block_dim = bg::ValueHolder::CreateConst(&block_dim, sizeof(block_dim));

@@ -108,8 +108,8 @@ ge::graphStatus SetOutputShape(KernelContext *context) {
   auto shapebuffer_addr = context->GetInputValue<gert::GertTensorData *>(0);
   auto extend_context = reinterpret_cast<ExtendedKernelContext *>(context);
   auto compute_node_info = extend_context->GetComputeNodeInfo();
-  GE_ASSERT_NOTNULL(shapebuffer_addr);
-  GE_ASSERT_NOTNULL(compute_node_info);
+  FE_ASSERT_NOTNULL(shapebuffer_addr);
+  FE_ASSERT_NOTNULL(compute_node_info);
   const size_t output_size = compute_node_info->GetOutputsNum();
   const size_t shapebuffer_size = output_size * sizeof(uint64_t) * kShapeBufferNum;
   std::unique_ptr<uint8_t[]> host_shapebuffer(new (std::nothrow) uint8_t[shapebuffer_size]);

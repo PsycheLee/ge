@@ -22,7 +22,7 @@
 #include "exe_graph/runtime/tiling_context.h"
 #include "common/hyper_status.h"
 #include "runtime/rt_model.h"
-#include "kernel/launch_kernel/rt_kernel_launch_args_ex.h"
+#include "aicore/launch_kernel/rt_kernel_launch_args_ex.h"
 #include "exe_graph/runtime/gert_tensor_data.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/utils/graph_utils.h"
@@ -390,7 +390,7 @@ ge::NodePtr BuildAtomicNode(const ge::NodePtr &origin_node, const bg::AtomicLowe
   }
   ge::OpDescPtr atomic_op_desc = nullptr;
   ge::OpDescPtr ori_op_desc = origin_node->GetOpDesc();
-  GE_ASSERT_NOTNULL(ori_op_desc);
+  FE_ASSERT_NOTNULL(ori_op_desc);
   if (ori_op_desc->HasAttr(kMemSetAttrKey)) {
     GE_MAKE_SHARED(atomic_op_desc = std::make_shared<ge::OpDesc>(origin_node->GetName() + "_MemSet", "MemSet"),
                                                                  return nullptr);
@@ -855,7 +855,7 @@ static std::vector<bg::DevMemValueHolderPtr> AicoreProcWithFlag(const ge::NodePt
        proc_arg.tiling_ret[TilingContext::kOutputScheduleMode], workspaces_addr, shapebuffer_addr, qos,
        lower_input.input_shapes, output_shapes, node, lower_input.global_data, dfx_holder}, lower_input.input_addrs,
       output_addrs);
-  GE_ASSERT_NOTNULL(launch_holder);
+  FE_ASSERT_NOTNULL(launch_holder);
   launch_holder->RefFrom(proc_arg.launch_arg[static_cast<size_t>(AllocLaunchArgOutputs::kRtArg)]);
   if (EnableHostCache()) {
     EnsureAddDependencyOnce(proc_arg.launch_arg[static_cast<size_t>(AllocLaunchArgOutputs::kRtArg)], launch_holder);

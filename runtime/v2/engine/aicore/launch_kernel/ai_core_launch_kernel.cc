@@ -187,13 +187,15 @@ void PrintHostData(const RtKernelLaunchArgsEx *args, std::vector<std::string> &m
 }
 std::vector<std::string> PrintLaunchArgs(const KernelContext *context) {
   auto stream = context->GetInputValue<void *>(static_cast<int32_t>(InputCommon::kStream));
+  FE_ASSERT_NOTNULL(stream);
   auto handle = context->GetInputValue<void *>(static_cast<int32_t>(InputCommon::kBinHandle));
+  FE_ASSERT_NOTNULL(handle);
   auto block_dim = context->GetInputPointer<uint64_t>(static_cast<int32_t>(InputCommon::kBlockDim));
+  FE_ASSERT_NOTNULL(block_dim);
   auto cfg = context->GetInputPointer<rtTaskCfgInfo_t>(static_cast<size_t>(InputCommon::kCfg));
+  FE_ASSERT_NOTNULL(cfg);
   const auto args = context->GetOutputPointer<RtKernelLaunchArgsEx>(0);
-  if (stream == nullptr || handle == nullptr || block_dim == nullptr || args == nullptr) {
-    return {"stream or handle or block_dim or args is nullptr"};
-  }
+  FE_ASSERT_NOTNULL(args);
   std::vector<std::string> msgs;
   std::stringstream ss;
   ss << "Launch function arguments: "
@@ -239,11 +241,29 @@ ge::graphStatus UpdateOverflowAddr(RtKernelLaunchArgsEx &args) {
     auto args_host_buffer = static_cast<TensorAddress *>(args.GetBase()->args);
     void *overflow_addr = nullptr;
     const auto rt_ret = rtCtxGetOverflowAddr(&overflow_addr);
-    GE_CHK_RT_RET(rt_ret);
+    FE_CHK_RT_RET(rt_ret);
     *args.GetArgsPointer<TensorAddress>(RtKernelLaunchArgsEx::ArgsType::kOverflowAddr) = overflow_addr;
     args_host_buffer[overflow_offset] = overflow_addr;
   }
   return ge::GRAPH_SUCCESS;
+}
+
+bool UpdateL0WorkspaceInfo(const KernelContext *context, const gert::DfxExeArg* exe_arg,
+                                      ge::SmallVector<uint64_t, 8U> &in_outputs_size, uint32_t &size) {
+  auto workspace = context->MutableInputPointer<ContinuousVector>(static_cast<size_t>(InputCommon::kWorkspaceAddr));
+  FE_ASSERT_NOTNULL(workspace);
+  size_t work_size = workspace->GetSize();
+  auto work_addrs = static_cast<memory::MultiStreamMemBlock *const *>(workspace->MutableData());
+  FE_ASSERT_NOTNULL(work_addrs);
+  for (size_t i = 0; i < work_size; i++) {
+    uint64_t w_size = work_addrs[i]->GetSize();
+    if (exe_arg->need_assert && i == 0) {
+      w_size = (kAssertWorkFlag << kDumpTypeBitNum) | w_size;
+    }
+    in_outputs_size.emplace_back(w_size);
+    ++size;
+  }
+  return true;
 }
 
 // |   64bit    |   64bit    |   64bit    |   64bit    |   64bit    |   64bit    |   64bit    |   64bit    |
@@ -262,7 +282,7 @@ ge::graphStatus SaveAicoreL0ExceptionDump(const IoArgsInfo &io_args_info, const 
   const size_t io_arg_num = io_args_info.GetIoArgNum();
   for (size_t args_info_idx = 0U; args_info_idx < io_arg_num; ++args_info_idx) {
     auto io_arg = io_args_info.GetIoArgByIndex(args_info_idx);
-    GE_ASSERT_NOTNULL(io_arg);
+    FE_ASSERT_NOTNULL(io_arg);
     if (io_arg->start_index == -1) {
       in_outputs_size.emplace_back(0UL);
     } else {
@@ -273,9 +293,9 @@ ge::graphStatus SaveAicoreL0ExceptionDump(const IoArgsInfo &io_args_info, const 
         ++size;
       }
       auto input_i = static_cast<size_t>(io_arg->start_index);
-      GE_ASSERT_TRUE(input_i < io_num, "[PARAM][INVALID] Input index[%zu], expect in range[0, %zu).", input_i, io_num);
+      FE_ASSERT_TRUE(input_i < io_num, "[PARAM][INVALID] Input index[%zu], expect in range[0, %zu).", input_i, io_num);
       auto tensor_data = context->GetInputValue<gert::TensorData *>(addr_start + input_i);
-      GE_CHECK_NOTNULL(tensor_data);
+      FE_ASSERT_NOTNULL(tensor_data);
       in_outputs_size.emplace_back(tensor_data->GetSize());
     }
     ++size;
@@ -284,23 +304,12 @@ ge::graphStatus SaveAicoreL0ExceptionDump(const IoArgsInfo &io_args_info, const 
     in_outputs_size.emplace_back(shape_buffer->GetSize());
     ++size;
   }
-  auto workspace = context->MutableInputPointer<ContinuousVector>(static_cast<size_t>(InputCommon::kWorkspaceAddr));
-  size_t work_size = workspace->GetSize();
-  auto work_addrs = static_cast<memory::MultiStreamMemBlock *const *>(workspace->MutableData());
-  GE_ASSERT_NOTNULL(work_addrs);
-  for (size_t i = 0; i < work_size; i++) {
-    uint64_t w_size = work_addrs[i]->GetSize();
-    if (exe_arg->need_assert && i == 0) {
-      w_size = (kAssertWorkFlag << kDumpTypeBitNum) | w_size;
-    }
-    in_outputs_size.emplace_back(w_size);
-    ++size;
-  }
+  FE_ASSERT_TRUE(UpdateL0WorkspaceInfo(context, exe_arg, in_outputs_size, size));
 
   rtArgsSizeInfo_t rt_args_size{};
   auto &addr = rt_args_size.infoAddr;
   addr = Adx::AdumpGetSizeInfoAddr(Adx::ADUMP_ARGS_EXCEPTION_HEAD + size, rt_args_size.atomicIndex);
-  GE_ASSERT_NOTNULL(addr);
+  FE_ASSERT_NOTNULL(addr);
   static_cast<uint64_t *>(addr)[0UL] = static_cast<uint64_t>(rt_args_size.atomicIndex);
   static_cast<uint64_t *>(addr)[1UL] = static_cast<uint64_t>(size);
   for (size_t i = 0UL; i < static_cast<size_t>(size); ++i) {
@@ -314,39 +323,37 @@ ge::graphStatus SaveAicoreL0ExceptionDump(const IoArgsInfo &io_args_info, const 
 ge::graphStatus UpdateArgs(const KernelContext *context, const int32_t addr_start, RtKernelLaunchArgsEx &args) {
   // tiling_data地址共享，tiling-data已经在前面的tiling kernel中设置好了
   auto &tiling_data = args.GetTilingData();
-  GE_RETURN_IF_ERROR(args.UpdateBaseByTilingSize(tiling_data.GetDataSize()));
-  GE_RETURN_IF_ERROR(args.UpdateBaseArgsSize());
+  FE_RETURN_IF_ERROR(args.UpdateBaseByTilingSize(tiling_data.GetDataSize()));
+  FE_RETURN_IF_ERROR(args.UpdateBaseArgsSize());
 
   auto io_num = context->GetInputPointer<size_t>(static_cast<size_t>(InputCommon::kIoNum));
+  FE_ASSERT_NOTNULL(io_num);
   auto workspace = context->MutableInputPointer<ContinuousVector>(static_cast<size_t>(InputCommon::kWorkspaceAddr));
-
-  if (io_num == nullptr || workspace == nullptr) {
-    return ge::GRAPH_FAILED;
-  }
+  FE_ASSERT_NOTNULL(workspace);
 
   // todo 原实现中，old怎么理解？还管上次的干啥？
   auto &io_args_info = args.GetIoArgsInfo();
   auto io_arg_num = io_args_info.GetIoArgNum();
   auto host_addr = args.GetArgsPointer<uint8_t>(RtKernelLaunchArgsEx::ArgsType::kHostInputData);
-  GE_CHECK_NOTNULL(host_addr);
+  FE_ASSERT_NOTNULL(host_addr);
   size_t shape_offset = 0U;  // record dynamic io every group shape offset
   for (size_t args_info_idx = 0U; args_info_idx < io_arg_num; ++args_info_idx) {
     auto io_arg = io_args_info.GetIoArgByIndex(args_info_idx);
-    GE_ASSERT_NOTNULL(io_arg);
+    FE_ASSERT_NOTNULL(io_arg);
     if (io_arg->start_index == -1) {
-      GE_RETURN_IF_ERROR(args.SetIoAddr(io_arg->arg_offset, nullptr));
+      FE_RETURN_IF_ERROR(args.SetIoAddr(io_arg->arg_offset, nullptr));
       continue;
     }
     auto input_i = static_cast<size_t>(io_arg->start_index);
-    GE_ASSERT_TRUE(input_i < (*io_num), "Input index[%zu], expect in range[0, %zu).", input_i, *io_num);
+    FE_ASSERT_TRUE(input_i < (*io_num), "Input index[%zu], expect in range[0, %zu).", input_i, *io_num);
     auto tensor_data = context->GetInputValue<gert::TensorData *>(addr_start + input_i);
-    GE_CHECK_NOTNULL(tensor_data);
-    GE_RETURN_IF_ERROR(args.SetIoAddr(io_arg->arg_offset, tensor_data->GetAddr()));
+    FE_ASSERT_NOTNULL(tensor_data);
+    FE_RETURN_IF_ERROR(args.SetIoAddr(io_arg->arg_offset, tensor_data->GetAddr()));
     const_cast<IoArgsInfo::IoArg *>(io_arg)->data_size = tensor_data->GetSize();
     GELOGD("Arg id[%zu] set addr[%lx] with offset[%zu].", args_info_idx, tensor_data->GetAddr(), io_arg->arg_offset);
     if (io_arg->is_need_merged_copy) {
       auto io_shape = context->GetInputValue<StorageShape *>(addr_start + *io_num + input_i);
-      GE_CHECK_NOTNULL(io_shape);
+      FE_ASSERT_NOTNULL(io_shape);
       SetDynShape(io_shape->GetStorageShape(), host_addr, io_arg->dyn_desc, shape_offset);
     }
   }
@@ -358,7 +365,7 @@ ge::graphStatus UpdateArgs(const KernelContext *context, const int32_t addr_star
     args.SetShapebufferAddr(shape_buffer->GetAddr());
   }
 
-  GE_ASSERT_GRAPH_SUCCESS(SaveAicoreL0ExceptionDump(io_args_info, *io_num, context, addr_start, shape_buffer));
+  FE_ASSERT_GRAPH_SUCCESS(SaveAicoreL0ExceptionDump(io_args_info, *io_num, context, addr_start, shape_buffer));
 
   auto addrs_data = static_cast<memory::MultiStreamMemBlock **>(workspace->MutableData());
   FE_ASSERT_TRUE(workspace->GetSize() <= args.GetWorkspaceCap());
@@ -370,15 +377,15 @@ ge::graphStatus UpdateArgs(const KernelContext *context, const int32_t addr_star
   size_t new_offset = args.GetArgsOffset(RtKernelLaunchArgsEx::ArgsType::kWorkspacesAddr) +
                       workspace->GetSize() * sizeof(TensorAddress);
   args.GetBase()->tilingAddrOffset = static_cast<decltype(rtArgsEx_t::tilingAddrOffset)>(new_offset);
-  GE_RETURN_IF_ERROR(UpdateOverflowAddr(args));
+  FE_RETURN_IF_ERROR(UpdateOverflowAddr(args));
   return ge::GRAPH_SUCCESS;
 }
 
 ge::graphStatus UpdateAtomicArgs(const KernelContext *context, const int32_t addr_start, RtKernelLaunchArgsEx &args) {
   // todo 部分和 UpdateArgs 重复的代码可考虑提取
   auto &tiling_data = args.GetTilingData();
-  GE_RETURN_IF_ERROR(args.UpdateBaseByTilingSize(tiling_data.GetDataSize()));
-  GE_RETURN_IF_ERROR(args.UpdateBaseArgsSize());
+  FE_RETURN_IF_ERROR(args.UpdateBaseByTilingSize(tiling_data.GetDataSize()));
+  FE_RETURN_IF_ERROR(args.UpdateBaseArgsSize());
 
   auto io_num = context->GetInputPointer<size_t>(static_cast<int32_t>(InputCommon::kIoNum));
   auto ws_indexes =
@@ -389,13 +396,13 @@ ge::graphStatus UpdateAtomicArgs(const KernelContext *context, const int32_t add
   size_t input_i = 0U;
   for (; input_i < *io_num; ++input_i) {
     auto tensor_data = context->GetInputValue<gert::GertTensorData *>(addr_start + input_i);
-    GE_CHECK_NOTNULL(tensor_data);
+    FE_ASSERT_NOTNULL(tensor_data);
     auto arg_offset =
         args.GetArgsOffset(RtKernelLaunchArgsEx::ArgsType::kArgsInputsAddr) + input_i * sizeof(TensorAddress);
-    GE_RETURN_IF_ERROR(args.SetIoAddr(arg_offset, tensor_data->GetAddr()));
+    FE_RETURN_IF_ERROR(args.SetIoAddr(arg_offset, tensor_data->GetAddr()));
     auto &io_args_info = args.GetIoArgsInfo();
     auto io_arg = const_cast<IoArgsInfo::IoArg *>(io_args_info.GetIoArgByIndex(input_i));
-    GE_ASSERT_NOTNULL(io_arg);
+    FE_ASSERT_NOTNULL(io_arg);
     io_arg->data_size = tensor_data->GetSize();
   }
   auto clean_workspaces = context->MutableInputPointer<ContinuousVector>(static_cast<int32_t>(addr_start + input_i));
@@ -403,15 +410,15 @@ ge::graphStatus UpdateAtomicArgs(const KernelContext *context, const int32_t add
   auto clean_ws_addrs_data = static_cast<memory::MultiStreamMemBlock **>(clean_workspaces->MutableData());
   for (size_t i = 0U; i < ws_indexes->GetSize(); ++i) {
     auto clean_idx = static_cast<size_t>(ws_indexes_data[i]);
-    GE_ASSERT_TRUE(clean_idx < clean_workspaces->GetSize());
+    FE_ASSERT_TRUE(clean_idx < clean_workspaces->GetSize());
     input_i = (*io_num) + i;
     auto arg_offset =
         args.GetArgsOffset(RtKernelLaunchArgsEx::ArgsType::kArgsInputsAddr) + input_i * sizeof(TensorAddress);
-    GE_RETURN_IF_ERROR(args.SetIoAddr(arg_offset, clean_ws_addrs_data[clean_idx]->GetAddr()));
+    FE_RETURN_IF_ERROR(args.SetIoAddr(arg_offset, clean_ws_addrs_data[clean_idx]->GetAddr()));
   }
   args.GetBase()->tilingAddrOffset = static_cast<decltype(rtArgsEx_t::tilingAddrOffset)>(
       ws_indexes->GetSize() * sizeof(TensorAddress) + (*io_num) * sizeof(TensorAddress));
-  GE_RETURN_IF_ERROR(UpdateOverflowAddr(args));
+  FE_RETURN_IF_ERROR(UpdateOverflowAddr(args));
   return ge::GRAPH_SUCCESS;
 }
 
@@ -419,12 +426,12 @@ ge::graphStatus AicoreHandleUpdateGeExceptionDumpInfo(const KernelContext *conte
                                                       gert::ExceptionDumpInfoWrapper &wrapper) {
   auto workspace =
       context->MutableInputPointer<ContinuousVector>(static_cast<size_t>(InputCommon::kWorkspaceAddr));
-  GE_CHECK_NOTNULL(workspace);
+  FE_ASSERT_NOTNULL(workspace);
   // workspace
   size_t work_size = workspace->GetSize();
   auto workspace_addrs_data = static_cast<memory::MultiStreamMemBlock **>(workspace->MutableData());
   for (size_t i = 0U; i < work_size; ++i) {
-    GE_CHECK_NOTNULL(workspace_addrs_data[i]);
+    FE_ASSERT_NOTNULL(workspace_addrs_data[i]);
     uintptr_t workspace_addr = ge::PtrToValue(workspace_addrs_data[i]->GetAddr());
     int64_t addr_size = static_cast<int64_t>(workspace_addrs_data[i]->GetSize());
     GELOGD("Add workspace, index:%zu, workspace_addr:%lu, addr_size:%ld, work_size:%zu.",
@@ -434,7 +441,7 @@ ge::graphStatus AicoreHandleUpdateGeExceptionDumpInfo(const KernelContext *conte
 
   // args
   auto args = context->GetOutputPointer<RtKernelLaunchArgsEx>(0);
-  GE_CHECK_NOTNULL(args);
+  FE_ASSERT_NOTNULL(args);
   uintptr_t args_addr = reinterpret_cast<uintptr_t>(
                         args->GetArgsPointer<TensorAddress>(RtKernelLaunchArgsEx::ArgsType::kArgsInputsAddr));
   size_t args_size = static_cast<size_t>(args->GetBase()->argsSize);
@@ -475,11 +482,11 @@ ge::graphStatus LaunchMixMainTask(MixLaunchArgs &launch_args, MixTaskPara &mix_p
   mix_prof_data.main_begin_time = MsprofSysCycleTime();
   if (launch_args.is_dynamic) {
     launch_args.cfgInfo->blockDimOffset = mix_para.main_offset;
-    GE_CHK_RT_RET(rtKernelLaunchWithHandleV2(launch_args.handle, launch_args.tiling_key, mix_para.main_blk_dim,
+    FE_CHK_RT_RET(rtKernelLaunchWithHandleV2(launch_args.handle, launch_args.tiling_key, mix_para.main_blk_dim,
         launch_args.arg_ex, launch_args.smDesc, launch_args.stream, launch_args.cfgInfo));
   } else {
     launch_args.cfgInfo->blockDimOffset = mix_para.main_offset;
-    GE_CHK_RT_RET(rtKernelLaunchWithFlagV2(launch_args.handle, mix_para.main_blk_dim, launch_args.arg_ex,
+    FE_CHK_RT_RET(rtKernelLaunchWithFlagV2(launch_args.handle, mix_para.main_blk_dim, launch_args.arg_ex,
         launch_args.smDesc, launch_args.stream, launch_args.flags, launch_args.cfgInfo));
   }
   mix_prof_data.main_end_time = MsprofSysCycleTime();
@@ -498,48 +505,47 @@ ge::graphStatus ProcMixVectorCoreTask(const KernelContext *context, MixLaunchArg
   }
   mix_prof_data.sub_task_enable = true;
   auto sub_stream = context->GetInputValue<rtStream_t>(mix_start + 1);
-  GE_CHECK_NOTNULL(sub_stream);
+  FE_ASSERT_NOTNULL(sub_stream);
   rtNotify_t rt_notify1 = context->GetInputValue<rtNotify_t>(mix_start + 2);
-  GE_CHECK_NOTNULL(rt_notify1);
+  FE_ASSERT_NOTNULL(rt_notify1);
   rtNotify_t rt_notify2 = context->GetInputValue<rtNotify_t>(mix_start + 3);
-  GE_CHECK_NOTNULL(rt_notify2);
+  FE_ASSERT_NOTNULL(rt_notify2);
   auto shape_buffer =
       context->GetInputValue<gert::GertTensorData *>(static_cast<size_t>(InputCommon::kShapeBufferAddr));
-  GELOGD("Get runtime notufy[%p][%p] streams[%p][%p].", rt_notify1, rt_notify2, launch_args.stream, sub_stream);
-  GE_CHK_RT_RET(rtNotifyRecord(rt_notify1, launch_args.stream));
-  GE_CHK_RT_RET(rtNotifyWait(rt_notify1, sub_stream));
+  FE_CHK_RT_RET(rtNotifyRecord(rt_notify1, launch_args.stream));
+  FE_CHK_RT_RET(rtNotifyWait(rt_notify1, sub_stream));
   auto &io_args_info = args.GetIoArgsInfo();
   if (launch_args.is_dynamic) {
     // main
     launch_args.cfgInfo->blockDimOffset = mix_para.main_offset;
     mix_prof_data.main_begin_time = MsprofSysCycleTime();
-    GE_CHK_RT_RET(rtKernelLaunchWithHandleV2(launch_args.handle, launch_args.tiling_key, mix_para.main_blk_dim,
+    FE_CHK_RT_RET(rtKernelLaunchWithHandleV2(launch_args.handle, launch_args.tiling_key, mix_para.main_blk_dim,
         launch_args.arg_ex, launch_args.smDesc, launch_args.stream, launch_args.cfgInfo));
     mix_prof_data.main_end_time = MsprofSysCycleTime();
-    GE_ASSERT_GRAPH_SUCCESS(SaveAicoreL0ExceptionDump(io_args_info, io_num, context, addr_start, shape_buffer));
+    FE_ASSERT_GRAPH_SUCCESS(SaveAicoreL0ExceptionDump(io_args_info, io_num, context, addr_start, shape_buffer));
     // sub
     launch_args.cfgInfo->blockDimOffset = mix_para.sub_offset;
     mix_prof_data.sub_begin_time = MsprofSysCycleTime();
-    GE_CHK_RT_RET(rtVectorCoreKernelLaunchWithHandle(launch_args.handle, launch_args.tiling_key, mix_para.sub_blk_dim,
+    FE_CHK_RT_RET(rtVectorCoreKernelLaunchWithHandle(launch_args.handle, launch_args.tiling_key, mix_para.sub_blk_dim,
         launch_args.arg_ex, launch_args.smDesc, sub_stream, launch_args.cfgInfo));
     mix_prof_data.sub_end_time = MsprofSysCycleTime();
   } else {
     // main
     launch_args.cfgInfo->blockDimOffset = mix_para.main_offset;
     mix_prof_data.main_begin_time = MsprofSysCycleTime();
-    GE_CHK_RT_RET(rtKernelLaunchWithFlagV2(launch_args.handle, mix_para.main_blk_dim, launch_args.arg_ex,
+    FE_CHK_RT_RET(rtKernelLaunchWithFlagV2(launch_args.handle, mix_para.main_blk_dim, launch_args.arg_ex,
         launch_args.smDesc, launch_args.stream, launch_args.flags, launch_args.cfgInfo));
     mix_prof_data.main_end_time = MsprofSysCycleTime();
-    GE_ASSERT_GRAPH_SUCCESS(SaveAicoreL0ExceptionDump(io_args_info, io_num, context, addr_start, shape_buffer));
+    FE_ASSERT_GRAPH_SUCCESS(SaveAicoreL0ExceptionDump(io_args_info, io_num, context, addr_start, shape_buffer));
     // sub
     launch_args.cfgInfo->blockDimOffset = mix_para.sub_offset;
     mix_prof_data.sub_begin_time = MsprofSysCycleTime();
-    GE_CHK_RT_RET(rtVectorCoreKernelLaunch(launch_args.handle, mix_para.sub_blk_dim, launch_args.arg_ex,
+    FE_CHK_RT_RET(rtVectorCoreKernelLaunch(launch_args.handle, mix_para.sub_blk_dim, launch_args.arg_ex,
                                            launch_args.smDesc, sub_stream, launch_args.flags, launch_args.cfgInfo));
     mix_prof_data.sub_end_time = MsprofSysCycleTime();
   }
-  GE_CHK_RT_RET(rtNotifyRecord(rt_notify2, sub_stream));
-  GE_CHK_RT_RET(rtNotifyWait(rt_notify2, launch_args.stream));
+  FE_CHK_RT_RET(rtNotifyRecord(rt_notify2, sub_stream));
+  FE_CHK_RT_RET(rtNotifyWait(rt_notify2, launch_args.stream));
   GELOGI("Mix vector core launch main/sub block dim [%ld][%ld] success", mix_para.main_blk_dim, mix_para.sub_blk_dim);
   return ge::GRAPH_SUCCESS;
 }
@@ -565,22 +571,22 @@ ge::graphStatus AICoreDfxPrintProc(KernelContext *context, rtStream_t stream) {
 
 ge::graphStatus AiCoreLaunchKernelWithHandle(KernelContext *context) {
   auto stream = context->GetInputValue<void *>(static_cast<int32_t>(InputCommon::kStream));
-  GE_ASSERT_NOTNULL(stream);
+  FE_ASSERT_NOTNULL(stream);
   auto handle = context->GetInputValue<void *>(static_cast<int32_t>(InputCommon::kBinHandle));
-  GE_ASSERT_NOTNULL(handle);
+  FE_ASSERT_NOTNULL(handle);
   auto dev_fun = context->GetInputValue<size_t>(static_cast<int32_t>(WithHandle::kTilingKey));
   auto node_info = context->GetInputStrPointer(static_cast<int32_t>(WithHandle::kNodeInfo));
-  GE_ASSERT_NOTNULL(node_info);
+  FE_ASSERT_NOTNULL(node_info);
   auto block_dim = context->GetInputPointer<uint64_t>(static_cast<int32_t>(InputCommon::kBlockDim));
-  GE_ASSERT_NOTNULL(block_dim);
+  FE_ASSERT_NOTNULL(block_dim);
   auto cfg = context->MutableInputPointer<rtTaskCfgInfo_t>(static_cast<size_t>(InputCommon::kCfg));
-  GE_ASSERT_NOTNULL(cfg);
+  FE_ASSERT_NOTNULL(cfg);
   auto schedule_mode = context->GetInputValue<uint32_t>(static_cast<uint32_t>(InputCommon::kScheduleMode));
   auto args = context->GetOutputPointer<RtKernelLaunchArgsEx>(0);
-  GE_ASSERT_NOTNULL(args);
+  FE_ASSERT_NOTNULL(args);
   cfg->schemMode = static_cast<uint8_t>(schedule_mode & k2BitsMask);
   int32_t addr_start = static_cast<int32_t>(WithHandle::kIoAddrs);
-  GE_RETURN_IF_ERROR(UpdateArgs(context, addr_start, *args));
+  FE_RETURN_IF_ERROR(UpdateArgs(context, addr_start, *args));
   auto ret = rtKernelLaunchWithHandleV2(handle, dev_fun, *block_dim, args->GetBase(), nullptr, stream, cfg);
   if (ret != RT_ERROR_NONE) {
     GELOGE(ret, "Failed to launch kernel with handle");
@@ -594,25 +600,25 @@ REGISTER_KERNEL(LaunchKernelWithHandle).RunFunc(AiCoreLaunchKernelWithHandle).Tr
 
 ge::graphStatus AiCoreLaunchMixKernelWithHandle(KernelContext *context) {
   auto stream = context->GetInputValue<void *>(static_cast<int32_t>(InputCommon::kStream));
-  GE_ASSERT_NOTNULL(stream);
+  FE_ASSERT_NOTNULL(stream);
   auto handle = context->GetInputValue<void *>(static_cast<int32_t>(InputCommon::kBinHandle));
-  GE_ASSERT_NOTNULL(handle);
+  FE_ASSERT_NOTNULL(handle);
   auto block_dim = context->GetInputPointer<uint64_t>(static_cast<int32_t>(InputCommon::kBlockDim));
-  GE_ASSERT_NOTNULL(block_dim);
+  FE_ASSERT_NOTNULL(block_dim);
   auto cfg = context->MutableInputPointer<rtTaskCfgInfo_t>(static_cast<size_t>(InputCommon::kCfg));
-  GE_ASSERT_NOTNULL(cfg);
+  FE_ASSERT_NOTNULL(cfg);
   auto dev_fun = context->GetInputValue<size_t>(static_cast<int32_t>(WithHandle::kTilingKey));
   auto node_info = context->GetInputStrPointer(static_cast<int32_t>(WithHandle::kNodeInfo));
-  GE_ASSERT_NOTNULL(node_info);
+  FE_ASSERT_NOTNULL(node_info);
   auto schedule_mode = context->GetInputValue<uint32_t>(static_cast<uint32_t>(InputCommon::kScheduleMode));
   auto args = context->GetOutputPointer<RtKernelLaunchArgsEx>(0);
-  GE_ASSERT_NOTNULL(args);
+  FE_ASSERT_NOTNULL(args);
   cfg->schemMode = static_cast<uint8_t>(schedule_mode & k2BitsMask);
   int32_t addr_start = static_cast<int32_t>(WithHandle::kIoAddrs);
-  GE_RETURN_IF_ERROR(UpdateArgs(context, addr_start, *args));
+  FE_RETURN_IF_ERROR(UpdateArgs(context, addr_start, *args));
   auto ret = ProcMixVectorCoreTask(context, {true, handle, dev_fun, *block_dim, args->GetBase(), nullptr,
                                                  stream, 0U, cfg}, addr_start, *args);
-  GE_RETURN_IF_ERROR(ret);
+  FE_RETURN_IF_ERROR(ret);
   return AICoreDfxPrintProc(context, stream);
 }
 
@@ -633,42 +639,42 @@ REGISTER_KERNEL(LaunchMixKernelWithHandle).RunFunc(AiCoreLaunchMixKernelWithHand
 
 ge::graphStatus AiCoreLaunchKernelWithFlag(KernelContext *context) {
   auto stream = context->GetInputValue<void *>(static_cast<int32_t>(InputCommon::kStream));
-  GE_ASSERT_NOTNULL(stream);
+  FE_ASSERT_NOTNULL(stream);
   auto block_dim = context->GetInputPointer<uint64_t>(static_cast<int32_t>(InputCommon::kBlockDim));
-  GE_ASSERT_NOTNULL(block_dim);
+  FE_ASSERT_NOTNULL(block_dim);
   auto cfg = context->MutableInputPointer<rtTaskCfgInfo_t>(static_cast<size_t>(InputCommon::kCfg));
-  GE_ASSERT_NOTNULL(cfg);
+  FE_ASSERT_NOTNULL(cfg);
   auto handle = context->GetInputValue<void *>(static_cast<int32_t>(InputCommon::kBinHandle));
-  GE_ASSERT_NOTNULL(handle);
+  FE_ASSERT_NOTNULL(handle);
   auto schedule_mode = context->GetInputValue<uint32_t>(static_cast<uint32_t>(InputCommon::kScheduleMode));
   cfg->schemMode = static_cast<uint8_t>(schedule_mode & k2BitsMask);
   auto args = context->GetOutputPointer<RtKernelLaunchArgsEx>(0);
-  GE_ASSERT_NOTNULL(args);
+  FE_ASSERT_NOTNULL(args);
   int32_t addr_start = static_cast<int32_t>(WithArgs::kIoAddrs);
-  GE_RETURN_IF_ERROR(UpdateArgs(context, addr_start, *args));
-  GE_CHK_RT_RET(rtKernelLaunchWithFlagV2(handle, *block_dim, args->GetBase(), nullptr, stream, 0U, cfg));
+  FE_RETURN_IF_ERROR(UpdateArgs(context, addr_start, *args));
+  FE_CHK_RT_RET(rtKernelLaunchWithFlagV2(handle, *block_dim, args->GetBase(), nullptr, stream, 0U, cfg));
   return AICoreDfxPrintProc(context, stream);
 }
 REGISTER_KERNEL(LaunchKernelWithFlag).RunFunc(AiCoreLaunchKernelWithFlag).TracePrinter(PrintLaunchArgs);
 
 ge::graphStatus AiCoreLaunchMixKernelWithFlag(KernelContext *context) {
   auto stream = context->GetInputValue<void *>(static_cast<int32_t>(InputCommon::kStream));
-  GE_ASSERT_NOTNULL(stream);
+  FE_ASSERT_NOTNULL(stream);
   auto handle = context->GetInputValue<void *>(static_cast<int32_t>(InputCommon::kBinHandle));
-  GE_ASSERT_NOTNULL(handle);
+  FE_ASSERT_NOTNULL(handle);
   auto block_dim = context->GetInputPointer<uint64_t>(static_cast<int32_t>(InputCommon::kBlockDim));
-  GE_ASSERT_NOTNULL(block_dim);
+  FE_ASSERT_NOTNULL(block_dim);
   auto cfg = context->MutableInputPointer<rtTaskCfgInfo_t>(static_cast<size_t>(InputCommon::kCfg));
-  GE_ASSERT_NOTNULL(cfg);
+  FE_ASSERT_NOTNULL(cfg);
   auto schedule_mode = context->GetInputValue<uint32_t>(static_cast<uint32_t>(InputCommon::kScheduleMode));
   cfg->schemMode = static_cast<uint8_t>(schedule_mode & k2BitsMask);
   auto args = context->GetOutputPointer<RtKernelLaunchArgsEx>(0);
-  GE_ASSERT_NOTNULL(args);
+  FE_ASSERT_NOTNULL(args);
   int32_t addr_start = static_cast<int32_t>(WithArgs::kIoAddrs);
-  GE_RETURN_IF_ERROR(UpdateArgs(context, addr_start, *args));
+  FE_RETURN_IF_ERROR(UpdateArgs(context, addr_start, *args));
   auto ret = ProcMixVectorCoreTask(context, {false, handle, 0U, *block_dim, args->GetBase(), nullptr,
                                                  stream, 0U, cfg}, addr_start, *args);
-  GE_RETURN_IF_ERROR(ret);
+  FE_RETURN_IF_ERROR(ret);
   return AICoreDfxPrintProc(context, stream);
 }
 REGISTER_KERNEL(LaunchMixKernelWithFlag).RunFunc(AiCoreLaunchMixKernelWithFlag).TracePrinter(PrintLaunchArgs)
@@ -676,27 +682,27 @@ REGISTER_KERNEL(LaunchMixKernelWithFlag).RunFunc(AiCoreLaunchMixKernelWithFlag).
 
 ge::graphStatus FillAtomicAiCoreProfilingInfo(const KernelContext *context, ProfilingInfoWrapper &prof_info) {
   auto block_dim = context->GetInputPointer<uint64_t>(static_cast<int32_t>(InputCommon::kBlockDim));
-  GE_CHECK_NOTNULL(block_dim);
+  FE_ASSERT_NOTNULL(block_dim);
   prof_info.SetBlockDim(*block_dim);
   return ge::GRAPH_SUCCESS;
 }
 
 ge::graphStatus AtomicAiCoreLaunchKernelWithFlag(KernelContext *context) {
   auto stream = context->GetInputValue<void *>(static_cast<int32_t>(InputCommon::kStream));
-  GE_ASSERT_NOTNULL(stream);
+  FE_ASSERT_NOTNULL(stream);
   auto handle = context->GetInputValue<void *>(static_cast<int32_t>(InputCommon::kBinHandle));
-  GE_ASSERT_NOTNULL(handle);
+  FE_ASSERT_NOTNULL(handle);
   auto block_dim = context->GetInputPointer<uint64_t>(static_cast<int32_t>(InputCommon::kBlockDim));
-  GE_ASSERT_NOTNULL(block_dim);
+  FE_ASSERT_NOTNULL(block_dim);
   auto schedule_mode = context->GetInputValue<uint32_t>(static_cast<uint32_t>(InputCommon::kScheduleMode));
   auto cfg = context->MutableInputPointer<rtTaskCfgInfo_t>(static_cast<size_t>(InputCommon::kCfg));
-  GE_ASSERT_NOTNULL(cfg);
+  FE_ASSERT_NOTNULL(cfg);
   cfg->schemMode = static_cast<uint8_t>(schedule_mode & k2BitsMask);
   auto args = context->GetOutputPointer<RtKernelLaunchArgsEx>(0);
-  GE_ASSERT_NOTNULL(args);
+  FE_ASSERT_NOTNULL(args);
 
-  GE_RETURN_IF_ERROR(UpdateAtomicArgs(context, static_cast<int32_t>(WithAtomic::kIoAddrs), *args));
-  GE_CHK_RT_RET(rtKernelLaunchWithFlagV2(handle, *block_dim, args->GetBase(), nullptr, stream, 0U, cfg));
+  FE_RETURN_IF_ERROR(UpdateAtomicArgs(context, static_cast<int32_t>(WithAtomic::kIoAddrs), *args));
+  FE_CHK_RT_RET(rtKernelLaunchWithFlagV2(handle, *block_dim, args->GetBase(), nullptr, stream, 0U, cfg));
   return ge::GRAPH_SUCCESS;
 }
 REGISTER_KERNEL(AtomicLaunchKernelWithFlag).RunFunc(AtomicAiCoreLaunchKernelWithFlag).TracePrinter(PrintLaunchArgs)

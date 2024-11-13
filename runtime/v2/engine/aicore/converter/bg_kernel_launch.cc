@@ -10,7 +10,7 @@
 #include "bg_kernel_launch.h"
 #include "kernel/kernel_log.h"
 #include "graph/debug/ge_attr_define.h"
-#include "kernel/launch_kernel/ai_core_launch_kernel.h"
+#include "aicore/launch_kernel/ai_core_launch_kernel.h"
 #include "engine/aicore/fe_rt2_common.h"
 namespace gert {
 namespace bg {
@@ -37,6 +37,33 @@ enum class CoreNumType {
   VECTOR_CORE,
   TYPE_NUM
 };
+
+bool GetResource(const ge::OpDescPtr op_desc, const CommonLaunchArg &launch_arg, std::vector<ValueHolderPtr> &inputs) {
+  auto sub_stream_id = op_desc->GetAttachedStreamId();
+  if (sub_stream_id < 0) {
+    GELOGW("Node[%s] get invalid sub stream id[%ld].", op_desc->GetNamePtr(), sub_stream_id);
+    return false;
+  }
+  auto sub_stream = launch_arg.global_data->GetStreamById(sub_stream_id);
+  FE_ASSERT_NOTNULL(sub_stream);
+  inputs.emplace_back(sub_stream);
+
+  std::vector<int32_t> notify_id_v;
+  (void)ge::AttrUtils::GetListInt(op_desc, ge::RECV_ATTR_NOTIFY_ID, notify_id_v);
+  if (notify_id_v.size() != kMixNotifyIdNum) {
+    GELOGW("Node[%s] get invalid notify size[%zu].", op_desc->GetNamePtr(), notify_id_v.size());
+    return false;
+  }
+  GELOGD("Get Sub stream id[%ld] notify id[%ld][%ld].", sub_stream_id, notify_id_v[0], notify_id_v[1]);
+  auto notify_holder_1 = launch_arg.global_data->GetNotifyById(notify_id_v[0]);
+  FE_ASSERT_NOTNULL(notify_holder_1);
+  auto notify_holder_2 = launch_arg.global_data->GetNotifyById(notify_id_v[1]);
+  FE_ASSERT_NOTNULL(notify_holder_2);
+  inputs.emplace_back(notify_holder_1);
+  inputs.emplace_back(notify_holder_2);
+  return true;
+}
+
 bool BuildLaunchCommonTail(const CommonLaunchArg &launch_arg, std::vector<ValueHolderPtr> &inputs) {
   auto op_desc = launch_arg.node->GetOpDesc();
   kernel::MixCoreArgs mix_args;
@@ -66,29 +93,14 @@ bool BuildLaunchCommonTail(const CommonLaunchArg &launch_arg, std::vector<ValueH
            mix_args.vec_core_num);
     return false;
   }
-  auto sub_stream_id = op_desc->GetAttachedStreamId();
-  if (sub_stream_id < 0) {
-    GELOGW("Node[%s] get invalid sub stream id[%ld].", op_desc->GetNamePtr(), sub_stream_id);
-    return false;
-  }
   inputs.emplace_back(ValueHolder::CreateConst(&mix_args, sizeof(mix_args)));
   if (launch_arg.global_data->IsSingleStreamScene()) {
     GELOGW("Node[%s] in single stream scene, go normal mode.", op_desc->GetNamePtr());
     return false;
   }
-  auto sub_stream = launch_arg.global_data->GetStreamById(sub_stream_id);
-  inputs.emplace_back(sub_stream);
-  std::vector<int32_t> notify_id_v;
-  (void)ge::AttrUtils::GetListInt(op_desc, ge::RECV_ATTR_NOTIFY_ID, notify_id_v);
-  if (notify_id_v.size() != kMixNotifyIdNum) {
-    GELOGW("Node[%s] get invalid notify size[%zu].", op_desc->GetNamePtr(), notify_id_v.size());
+  if (!GetResource(op_desc, launch_arg, inputs)) {
     return false;
   }
-  GELOGD("Sub stream id[%ld] notify id[%ld][%ld].", sub_stream_id, notify_id_v[0], notify_id_v[1]);
-  auto notify_holder_1 = launch_arg.global_data->GetNotifyById(notify_id_v[0]);
-  auto notify_holder_2 = launch_arg.global_data->GetNotifyById(notify_id_v[1]);
-  inputs.emplace_back(notify_holder_1);
-  inputs.emplace_back(notify_holder_2);
   (void)ge::AttrUtils::SetBool(op_desc, kEnableMixVectorCore, true);
   return true;
 }

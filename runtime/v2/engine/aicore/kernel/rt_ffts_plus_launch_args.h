@@ -13,7 +13,7 @@
 #include <cstdint>
 #include "graph/utils/node_utils.h"
 #include "graph/utils/math_util.h"
-#include "kernel/launch_kernel/rt_kernel_launch_args_ex.h"
+#include "aicore/launch_kernel/rt_kernel_launch_args_ex.h"
 #include "runtime/kernel.h"
 #include "exe_graph/runtime/tensor.h"
 #include "exe_graph/runtime/continuous_vector.h"

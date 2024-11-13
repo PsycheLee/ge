@@ -457,7 +457,7 @@ void D2HDataTransferClient::FillRequest(const CacheEntry &cache_entry,
 }
 
 ge::Status D2HDataTransferClient::RunTasks() {
-  ge::ThreadPool thread_pool(kCopyThreadNum);
+  ge::ThreadPool thread_pool("ge_llm_copy", kCopyThreadNum);
   std::vector<std::future<ge::Status>> futures;
   std::chrono::steady_clock::time_point copy_start;
   for (const auto &task: tasks_) {

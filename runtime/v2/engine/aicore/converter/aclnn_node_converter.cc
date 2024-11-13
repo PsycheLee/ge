@@ -106,7 +106,6 @@ bool BuildOpOutputTensors(const ge::NodePtr &node, const std::vector<bg::ValueHo
 }
 
 bg::ValueHolderPtr FindOpExecuteFunc(const ge::NodePtr &node, const LowerInput &lower_input) {
-  // 调用处已经校验node\op_desc不为空
   ge::OppImplVersion opp_impl_version = node->GetOpDesc()->GetOppImplVersion();
   auto builder = [&node, &opp_impl_version, &lower_input]() -> std::vector<bg::ValueHolderPtr> {
     return bg::FrameSelector::OnInitRoot([&]() -> std::vector<bg::ValueHolderPtr> {

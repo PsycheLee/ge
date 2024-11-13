@@ -85,8 +85,8 @@ ge::Status BuildBinData(const ge::NodePtr &node, const std::string &kernel_key, 
 
   bin_data->version = 0U;
   bin_data->length = kernel_bin->GetBinDataSize();
-  GE_ASSERT_TRUE(bin_size > sizeof(*bin_data));
-  GE_ASSERT_EOK(memcpy_s(&(bin_data->placeholder), bin_size - sizeof(*bin_data), kernel_bin->GetBinData(), bin_data->length));
+  FE_ASSERT_TRUE(bin_size > sizeof(*bin_data));
+  FE_ASSERT_EOK(memcpy_s(&(bin_data->placeholder), bin_size - sizeof(*bin_data), kernel_bin->GetBinData(), bin_data->length));
   bin_data->data = nullptr;
   return ge::SUCCESS;
 }
@@ -222,7 +222,7 @@ bool BuildAutoNodeBinData(std::vector<ge::OpKernelBinPtr> &kernel_bin_ptr_vec,
     }
     bin_data->version = 0U;
     bin_data->length = kernel_bin->GetBinDataSize();
-    GE_ASSERT_TRUE(bin_size > sizeof(*bin_data));
+    FE_ASSERT_TRUE(bin_size > sizeof(*bin_data));
     if (memcpy_s(&(bin_data->placeholder), bin_size - sizeof(*bin_data), kernel_bin->GetBinData(), bin_data->length) !=
         EOK) {
       return false;

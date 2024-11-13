@@ -53,7 +53,7 @@ void MemoryStatisticManager::Finalize() {
 }
 
 void MemoryStatisticManager::RunStatistic() {
-  constexpr const char *thread_name = "ge_mem_stat_";
+  constexpr const char *thread_name = "ge_mem_stat";
   int32_t set_ret = pthread_setname_np(pthread_self(), thread_name);
   GELOGD("set thread name to [%s], ret=%d", thread_name, set_ret);
   while (thread_run_flag_) {

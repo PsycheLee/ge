@@ -15,6 +15,7 @@
 #include "framework/common/scope_guard.h"
 #include "exec_runtime/deploy/exchange_service.h"
 #include "cpu_tasks.h"
+#include "common/ge_call_wrapper.h"
 
 namespace ge {
 namespace {
@@ -371,7 +372,10 @@ void ProxyDynamicModelExecutor::UpdateFusionInputsAddr() {
 
 Status ProxyDynamicModelExecutor::StartDispatcherThread() {
   dispatcher_running_flag_ = true;
-  dispatcher_thread_ = std::thread([this]() { Dispatcher(); });
+  dispatcher_thread_ = std::thread([this]() {
+    SET_THREAD_NAME(pthread_self(), "ge_dpl_pdisp");
+    Dispatcher();
+  });
   return SUCCESS;
 }
 

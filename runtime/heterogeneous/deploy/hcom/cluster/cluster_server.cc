@@ -18,6 +18,7 @@
 #include "framework/common/debug/ge_log.h"
 #include "deploy/hcom/cluster/cluster_service_impl.h"
 #include "deploy/flowrm/cluster/flow_cluster_service_impl.h"
+#include "common/ge_call_wrapper.h"
 
 namespace ge {
 class ClusterService : public cluster::ClusterService::Service {
@@ -84,7 +85,10 @@ class ClusterServer::Impl {
       return FAILED;
     }
     GELOGI("Server listening on %s.", server_addr.c_str());
-    auto server_wait = [&]() { server_->Wait(); };
+    auto server_wait = [&]() {
+      SET_THREAD_NAME(pthread_self(), "ge_dpl_csrv");
+      server_->Wait();
+    };
     grpc_server_thread_ = std::thread(server_wait);
     return SUCCESS;
   }

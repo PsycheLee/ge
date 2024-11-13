@@ -45,7 +45,7 @@ SubgraphExecutor::~SubgraphExecutor() {
 
 Status SubgraphExecutor::Init() {
   if (pre_run_pool_ == nullptr) {
-    pre_run_pool_ = new (std::nothrow) ThreadPool(kDefaultThreadNums);
+    pre_run_pool_ = new (std::nothrow) ThreadPool("ge_prepare", kDefaultThreadNums);
     GE_CHECK_NOTNULL(pre_run_pool_);
     own_thread_pool_ = true;
   }

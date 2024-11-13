@@ -37,7 +37,7 @@
 #include "op_tiling/op_tiling_constants.h"
 #include "graph_builder/bg_tiling.h"
 #include "register/op_impl_registry.h"
-#include "graph_builder/bg_kernel_launch.h"
+#include "aicore/converter/bg_kernel_launch.h"
 #include "common/const_data_helper.h"
 #include "graph_tuner/rt2_src/graph_tunner_rt2_stub.h"
 #include "runtime/subscriber/global_dumper.h"

@@ -153,7 +153,7 @@ Status EventHandler::BatchParseAndLoadModels(const deployer::ExecutorRequest_Bat
   int32_t pool_size = model_messages.models_size() > kMaxParseModelThreadPoolSize ?
                                                      kMaxParseModelThreadPoolSize :
                                                      model_messages.models_size();
-  ThreadPool pool(static_cast<uint32_t>(pool_size));
+  ThreadPool pool("ge_dpl_prsm", static_cast<uint32_t>(pool_size));
   std::vector<std::future<Status>> fut_rets;
   for (const auto &load_model_req : model_messages.models()) {
     auto fut = pool.commit([this, &load_model_req]() -> Status {
@@ -280,7 +280,7 @@ void EventHandler::DoClearModelPara(const std::vector<uint32_t> &davinci_model_r
                                     deployer::ExecutorResponse &response) const {
   // clean dynamic model async
   const uint32_t parallel_num = static_cast<uint32_t>(dynamic_model_handles.size());
-  ThreadPool pool(static_cast<uint32_t>(parallel_num));
+  ThreadPool pool("ge_dpl_clrm", static_cast<uint32_t>(parallel_num));
   std::vector<std::future<Status>> fut_rets;
   for (const auto dynamic_model_handle : dynamic_model_handles) {
     auto fut = pool.commit([dynamic_model_handle, clear_msg_type]() -> Status {
@@ -359,7 +359,7 @@ Status EventHandler::DoDataFlowExceptionNotify(const std::vector<uint32_t> &davi
   std::unique_ptr<ThreadPool> thread_pool;
   if (parallel_num > 0) {
     fut_rets.reserve(parallel_num);
-    thread_pool = MakeUnique<ThreadPool>(parallel_num);
+    thread_pool = MakeUnique<ThreadPool>("ge_dpl_hexn", parallel_num);
     if (thread_pool == nullptr) {
       GELOGE(FAILED, "make unique for ThreadPool failed, parallel_num=%u", parallel_num);
       return FAILED;

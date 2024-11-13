@@ -15,6 +15,7 @@
 #include "common/plugin/ge_util.h"
 #include "data_transfer_job.h"
 #include "fsm/state_manager.h"
+#include "common/ge_call_wrapper.h"
 
 namespace llm {
 namespace {
@@ -87,6 +88,7 @@ void CommEntityManager::HandleAllEntities() {
 }
 
 void CommEntityManager::HandleCacheRequest() {
+  SET_THREAD_NAME(pthread_self(), "ge_llm_fsm");
   GE_CHK_RT(rtCtxSetCurrent(rt_context_));
   while (running_) {
     HandleAllEntities();

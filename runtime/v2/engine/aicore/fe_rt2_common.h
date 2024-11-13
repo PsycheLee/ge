@@ -149,10 +149,22 @@ struct DfxExeArg {
     }                                                                     \
   } while (false)
 
+#define FE_CHK_RT_RET(expr)                                                   \
+  do {                                                                        \
+    const rtError_t _rt_ret = (expr);                                         \
+    if (_rt_ret != RT_ERROR_NONE) {                                           \
+      REPORT_FE_ERROR("Call %s fail, ret: 0x%X", #expr, _rt_ret);              \
+      return RT_ERROR_TO_GE_STATUS(_rt_ret);                                  \
+    }                                                                         \
+  } while (false)
+
 #define FE_ASSERT_NOTNULL(v, ...) FE_ASSERT(((v) != nullptr), __VA_ARGS__)
 #define FE_ASSERT_SUCCESS(v, ...) FE_ASSERT(((v) == ge::SUCCESS), __VA_ARGS__)
 #define FE_ASSERT_TRUE(v, ...) FE_ASSERT((v), __VA_ARGS__)
-#define FE_ASSERT_HYPER_SUCCESS(v, ...) GE_ASSERT(((v).IsSuccess()), __VA_ARGS__)
+#define FE_ASSERT_RT_OK(v, ...) FE_ASSERT(((v) == 0), __VA_ARGS__)
+#define FE_ASSERT_HYPER_SUCCESS(v, ...) FE_ASSERT(((v).IsSuccess()), __VA_ARGS__)
+#define FE_ASSERT_GRAPH_SUCCESS(v, ...) FE_ASSERT(((v) == ge::GRAPH_SUCCESS), __VA_ARGS__)
+#define FE_ASSERT_EOK(v, ...) FE_ASSERT(((v) == EOK), __VA_ARGS__)
 
 #define FE_RETURN_IF_ERROR(expr)            \
   do {                                      \

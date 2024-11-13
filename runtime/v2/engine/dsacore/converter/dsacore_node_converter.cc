@@ -13,12 +13,12 @@
 #include "graph_builder/bg_infer_shape.h"
 #include "graph_builder/bg_memory.h"
 #include "graph_builder/bg_tiling.h"
-#include "graph_builder/bg_kernel_launch.h"
+#include "engine/aicore/converter/bg_kernel_launch.h"
 #include "framework/common/ge_types.h"
 #include "exe_graph/runtime/tiling_context.h"
 #include "common/hyper_status.h"
 #include "runtime/rt_model.h"
-#include "kernel/launch_kernel/rt_kernel_launch_args_ex.h"
+#include "aicore/launch_kernel/rt_kernel_launch_args_ex.h"
 #include "graph/debug/ge_attr_define.h"
 #include "register/op_tiling/op_tiling_constants.h"
 #include "graph/def_types.h"
@@ -42,7 +42,7 @@ static bg::ValueHolderPtr CreateVectorHolder(const std::vector<int64_t> &workspa
   size_t total_size = 0U;
   auto vec_holder = ContinuousVector::Create<int64_t>(workspaces.size(), total_size);
   auto vec = reinterpret_cast<ContinuousVector *>(vec_holder.get());
-  GE_ASSERT_NOTNULL(vec);
+  FE_ASSERT_NOTNULL(vec);
   vec->SetSize(workspaces.size());
   for (size_t i = 0U; i < workspaces.size(); ++i) {
     *(reinterpret_cast<int64_t *>(vec->MutableData()) + i) = workspaces[i];
