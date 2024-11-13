@@ -14,6 +14,7 @@
 #include "framework/executor/ge_executor.h"
 #include "graph/execute/model_executor.h"
 #include "ge/ge_ir_build.h"
+#include "ge_graph_dsl/assert/graph_assert.h"
 
 using namespace std;
 using namespace testing;
@@ -61,6 +62,51 @@ TEST_F(CtrlFlowCompileTest,  TestSwitchAndMerge) {
 
   std::map<string, string> build_options;
   EXPECT_EQ(aclgrphBuildModel(graph, build_options, model_buffer_data), SUCCESS);
+  aclgrphBuildFinalize();
+}
+
+/**
+ *      neg
+ *       |
+ *     merge     net_output
+ *      T|         |
+ *    switch      shape
+ *   /       \    /
+ *  const     data
+ */
+TEST_F(CtrlFlowCompileTest, TestSwitchAndMerge_Merge_With_Non_Input) {
+  auto pred_node = OP_CFG(DATA).TensorDesc(FORMAT_ND, DT_BOOL, {}).InCnt(1).OutCnt(1);
+  auto shape_node = OP_CFG(SHAPE).TensorDesc(FORMAT_ND, DT_INT32, {}).InCnt(1).OutCnt(1);
+  int64_t max_size = -1;
+  GeTensorDesc tensor_desc(GeShape(), FORMAT_ND, DT_INT64);
+  GeTensorPtr const_tensor = MakeShared<GeTensor>(tensor_desc, reinterpret_cast<uint8_t *>(&max_size), sizeof(int64_t));
+  const auto const_0 = OP_CFG(CONSTANTOP).OutCnt(1).Weight(const_tensor);
+  DEF_GRAPH(g0) {
+    CHAIN(NODE("_arg_0", DATA)
+              ->EDGE(0, 0)
+              ->NODE("switch", SWITCH)
+              ->EDGE(0, 0)
+              ->NODE("merge", MERGE)
+              ->NODE("neg", NEG);
+    CHAIN(NODE("const_0", const_0)->EDGE(0, 1)->NODE("switch", SWITCH));
+    CHAIN(NODE("_arg_0", DATA)->NODE("shape", shape_node))->NODE(NODE_NAME_NET_OUTPUT, NETOUTPUT));
+  };
+
+  auto graph = ToGeGraph(g0);
+  std::map<AscendString, AscendString> init_options;
+  init_options[ge::OPTION_HOST_ENV_OS] = "linux";
+  init_options[ge::OPTION_HOST_ENV_CPU] = "x86_64";
+  EXPECT_EQ(aclgrphBuildInitialize(init_options), SUCCESS);
+  ModelBufferData model_buffer_data{};
+
+  DUMP_GRAPH_WHEN("PrepareAfterInferFormatAndShape");
+  std::map<string, string> build_options;
+  EXPECT_NE(aclgrphBuildModel(graph, build_options, model_buffer_data), SUCCESS);
+
+  CHECK_GRAPH(PrepareAfterInferFormatAndShape) {
+    EXPECT_EQ(graph->FindNode("merge"), nullptr);
+  };
+
   aclgrphBuildFinalize();
 }
 }  // namespace ge

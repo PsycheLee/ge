@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "framework/common/debug/ge_log.h"
+#include "common/checker.h"
 #include "common/plugin/ge_util.h"
 #include "common/omg_util.h"
 #include "graph/debug/ge_attr_define.h"
@@ -59,7 +60,9 @@ Status MergePass::DealWithMergeNode(NodePtr &node) {
       for (auto &end_node : end_nodes) {
         AddRePassNode(end_node);
       }
-      for (const auto &delete_node : del_nodes) {
+      for (auto &delete_node : del_nodes) {
+        GE_ASSERT_SUCCESS(IsolateAndDeleteNode(delete_node, {}), "Remove node [%s][%s] failed.",
+                          delete_node->GetName().c_str(), delete_node->GetType().c_str());
         AddNodeDeleted(delete_node);
       }
       return ret;
