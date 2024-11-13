@@ -33,6 +33,7 @@
 #include "graph/def_types.h"
 #include "executor/cpu_sched_event_dispatcher.h"
 #include "adx_datadump_server.h"
+#include "common/ge_call_wrapper.h"
 
 namespace ge {
 namespace {
@@ -136,6 +137,7 @@ void EngineDaemon::Finalize() {
 }
 
 void EngineDaemon::FinalizeThread() {
+  SET_THREAD_NAME(pthread_self(), "ge_dpl_edfin");
   std::unique_lock<std::mutex> lk(single_mutex_);
   constexpr int32_t defaultTimeout = 1;
   cond_var_.wait_for(lk, std::chrono::minutes(defaultTimeout), [this] { return is_finish_; });

@@ -261,7 +261,7 @@ Status StreamResource::BuildOperator(const ModelData &model_data, SingleOp **con
 Status StreamResource::GetThreadPool(ThreadPool **const thread_pool) {
   GE_CHECK_NOTNULL(thread_pool);
   if (thread_pool_ == nullptr) {
-    thread_pool_ = MakeUnique<ThreadPool>(kThreadNumDefault);
+    thread_pool_ = MakeUnique<ThreadPool>("ge_prepare", kThreadNumDefault);
     GE_CHECK_NOTNULL(thread_pool_);
   }
   *thread_pool = thread_pool_.get();

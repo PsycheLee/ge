@@ -28,6 +28,7 @@
 #include "framework/common/string_util.h"
 #include "proto/task.pb.h"
 #include "data_flow_info_utils.h"
+#include "common/ge_call_wrapper.h"
 
 namespace ge {
 namespace {
@@ -1028,7 +1029,7 @@ Status HeterogeneousModelExecutor::Execute(uint32_t graph_id,
     }
     GE_CHK_STATUS_RET_NOLOG(CheckModelIndicesSupported());
     outputs.resize(model_relation_->root_model_endpoint_info.output_endpoint_names.size());
-    ThreadPool thread_pool(static_cast<uint32_t>(model_indices_.size()));
+    ThreadPool thread_pool("ge_dpl_ioem", static_cast<uint32_t>(model_indices_.size()));
     std::vector<std::future<Status>> fut_rets;
     for (const auto &submodel_name_and_indices : model_indices_) {
       const auto &submodel_name = submodel_name_and_indices.first;
@@ -1081,7 +1082,7 @@ Status HeterogeneousModelExecutor::Execute(uint32_t graph_id,
   // 当前通过通信只有一个子模型有输出，用-1表示
   auto &outputs = device_to_outputs[-1];
   outputs.resize(model_relation_->root_model_endpoint_info.output_endpoint_names.size());
-  ThreadPool thread_pool(static_cast<uint32_t>(model_indices_.size()));
+  ThreadPool thread_pool("ge_dpl_ioex", static_cast<uint32_t>(model_indices_.size()));
   std::vector<std::future<Status>> fut_rets;
   for (const auto &submodel_name_and_indices : model_indices_) {
     const auto &submodel_name = submodel_name_and_indices.first;
@@ -1609,6 +1610,7 @@ Status HeterogeneousModelExecutor::ModelRunStart() {
   run_flag_ = true;
   run_context_ = GetThreadLocalContext();
   run_thread_ = std::thread([&]() {
+    SET_THREAD_NAME(pthread_self(), "ge_dpl_iorun");
     GetThreadLocalContext() = run_context_;
     Run();
   });
@@ -1616,6 +1618,8 @@ Status HeterogeneousModelExecutor::ModelRunStart() {
     uint32_t threadNum = sched_output_queue_attrs_.size();
     for (uint32_t i = 0U; i < threadNum; i++) {
       std::thread sched_thread = std::thread([this, i]() {
+        std::string threadName = "ge_dpl_iosc_" + std::to_string(i);
+        SET_THREAD_NAME(pthread_self(), threadName.c_str());
         GetThreadLocalContext() = run_context_;
         GE_CHK_STATUS(SchedRun(i), "DynamicSched, SchedRun failed");
       });
@@ -1624,6 +1628,7 @@ Status HeterogeneousModelExecutor::ModelRunStart() {
   }
   if (is_dynamic_sched_ || is_exception_catch_) {
     status_run_thread_ = std::thread([this]() {
+      SET_THREAD_NAME(pthread_self(), "ge_dpl_iostat");
       GetThreadLocalContext() = run_context_;
       GE_CHK_STATUS(StatusRun(), "DynamicSched, StatusRun failed");
     });

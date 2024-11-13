@@ -51,6 +51,8 @@ Status ProcessPointLoader::LoadProcessPoint(const dataflow::ProcessPoint &proces
                                             DataFlowGraph &data_flow_graph, const NodePtr &node) {
   GE_CHECK_NOTNULL(data_flow_graph.root_graph_);
   GE_CHECK_NOTNULL(node);
+  GELOGI("load process point[%s] on node[%s], type=%d", process_point.name().c_str(), node->GetNamePtr(),
+         process_point.type());
   if (process_point.type() == dataflow::ProcessPoint_ProcessPointType_FUNCTION) {
     return LoadFunctionProcessPoint(process_point, data_flow_graph, node);
   } else if (process_point.type() == dataflow::ProcessPoint_ProcessPointType_GRAPH) {
@@ -646,7 +648,7 @@ Status ProcessPointLoader::LoadFunctionProcessPoint(const dataflow::ProcessPoint
                       "Failed to load process point[%s].", process_point.name().c_str());
   }
 
-  std::string trace_log = "loading func point async [" + process_point.name() + "]";
+  std::string trace_log = "loading func point async [" + process_point.name() + "] on node[" + node->GetName() + "]";
   GE_TIMESTAMP_EVENT_END(LoadFunctionProcessPoint, trace_log.c_str());
   return SUCCESS;
 }
@@ -750,6 +752,7 @@ Status ProcessPointLoader::RemoveGraphFromParent(const ComputeGraphPtr &root_gra
   auto parent_node = sub_graph->GetParentNode();
   if ((parent_node != nullptr) && (parent_node->GetOpDesc() != nullptr)) {
     parent_node->GetOpDesc()->RemoveSubgraphInstanceName(sub_graph->GetName());
+    GELOGI("Remove subgraph[%s] from node[%s] success.", sub_graph->GetName().c_str(), parent_node->GetNamePtr());
   }
   root_graph->RemoveSubgraph(sub_graph->GetName());
   GE_CHK_STATUS_RET(PneModelBuilder::PreProcessSubgraphAttrs(sub_graph),
@@ -800,7 +803,7 @@ Status ProcessPointLoader::LoadGraphProcessPoint(const dataflow::ProcessPoint &p
                     "Failed to transfer input shape option to dynamic shape range option.");
   data_flow_graph.graphs_build_options_[process_point.name()] = graph_pp_cfg.build_options;
   GE_DUMP(temp_graph, "LoadGraphProcessPoint");
-  std::string trace_log = "loading graph point [" + process_point.name() + "]";
+  std::string trace_log = "loading graph point [" + process_point.name() + "] on node[" + node->GetName() + "]";
   GE_TIMESTAMP_EVENT_END(LoadGraphProcessPoint, trace_log.c_str());
   return SUCCESS;
 }

@@ -14,7 +14,7 @@
 #include "graph_builder/bg_infer_shape.h"
 #include "graph_builder/bg_tiling.h"
 #include "graph_builder/bg_condition.h"
-#include "graph_builder/bg_kernel_launch.h"
+#include "engine/aicore/converter/bg_kernel_launch.h"
 #include "graph_builder/bg_platform.h"
 #include "engine/aicore/kernel/aicore_update_kernel.h"
 #include "engine/aicore/kernel/rt_ffts_plus_launch_args.h"

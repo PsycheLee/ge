@@ -14,10 +14,10 @@
 #include "graph/node.h"
 #include "graph/utils/graph_utils.h"
 #include "graph_builder/bg_infer_shape.h"
-#include "graph_builder/bg_kernel_launch.h"
+#include "engine/aicore/converter/bg_kernel_launch.h"
 #include "kernel/common_kernel_impl/op_tiling_kernel.h"
 #include "kernel/common_kernel_impl/tiling.h"
-#include "kernel/launch_kernel/rt_kernel_launch_args_ex.h"
+#include "aicore/launch_kernel/rt_kernel_launch_args_ex.h"
 #include "register/node_converter_registry.h"
 
 namespace gert {

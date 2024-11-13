@@ -18,6 +18,7 @@
 #include "common/dump/kernel_tracing_utils.h"
 #include "common/checker.h"
 #include "common/runtime_api_wrapper.h"
+#include "engine/aicore/fe_rt2_common.h"
 
 
 using namespace ge;
@@ -43,9 +44,9 @@ ge::graphStatus StarsTaskLaunchKernel(KernelContext *context) {
   auto len = context->GetInputValue<uint32_t>(static_cast<size_t>(StarsLaunchCommon::kLen));
   auto stream = context->GetInputValue<rtStream_t>(static_cast<size_t>(StarsLaunchCommon::kStream));
 
-  GE_ASSERT_NOTNULL(address);
-  GE_ASSERT_NOTNULL(stream);
-  GE_ASSERT_RT_OK(ge::rtStarsTaskLaunch(address, len, stream));
+  FE_ASSERT_NOTNULL(address);
+  FE_ASSERT_NOTNULL(stream);
+  FE_ASSERT_RT_OK(ge::rtStarsTaskLaunch(address, len, stream));
 
   return SUCCESS;
 }

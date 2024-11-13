@@ -11,6 +11,7 @@
 #include "common/checker.h"
 #include "common/util/mem_utils.h"
 #include "common/llm_common.h"
+#include "common/ge_call_wrapper.h"
 
 namespace llm {
 namespace {
@@ -126,6 +127,7 @@ ge::Status DecoderScheduler::CompleteRequest(const uint64_t request_id) {
 }
 
 void DecoderScheduler::InferenceThread() {
+  SET_THREAD_NAME(pthread_self(), "ge_llm_infer");
   GELOGI("process thread started");
   while (running_) {
     // 1. 等待当前batch中的输入都就绪
@@ -154,6 +156,7 @@ void DecoderScheduler::InferenceThread() {
 }
 
 void DecoderScheduler::PipelineInferenceThread() {
+  SET_THREAD_NAME(pthread_self(), "ge_llm_inferp");
   GELOGI("process thread started");
   int32_t batch_id = -1;
   const auto num_batches = static_cast<int32_t>(batch_states_.size());
@@ -180,6 +183,7 @@ void DecoderScheduler::PipelineInferenceThread() {
 }
 
 void DecoderScheduler::SyncKvThread() {
+  SET_THREAD_NAME(pthread_self(), "ge_llm_synckv");
   GEEVENT("SyncKV thread started");
   while (running_) {
     DecoderRequest request;
@@ -195,6 +199,7 @@ void DecoderScheduler::SyncKvThread() {
 }
 
 void DecoderScheduler::TimeoutRequestEvictThread() {
+  SET_THREAD_NAME(pthread_self(), "ge_llm_evict");
   GELOGI("TimeoutRequestsEvictThread started");
   while (running_) {
     const auto timeout_requests = prepare_q_.ExtractTimeoutRequests();

@@ -29,7 +29,7 @@ llm::LlmFlowModelSaver::LlmFlowModelSaver(const DeployInfo &deploy_info, std::ve
 ge::Status LlmFlowModelSaver::SaveToOm(uint64_t cluster_id, bool need_merge,
                                        std::vector<std::string> &flow_model_paths, size_t model_index) {
   const auto &device_indices = deploy_info_.GetDeviceIndices();
-  ge::ThreadPool thread_pool(device_indices.size());
+  ge::ThreadPool thread_pool("ge_llm_svm", device_indices.size());
   std::vector<ge::FlowModelPtr> flow_models(device_indices.size());
   std::vector<std::future<ge::Status>> results;
   flow_model_paths.resize(device_indices.size());

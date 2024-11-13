@@ -17,11 +17,11 @@
 #include "exe_graph/runtime/tensor.h"
 #include "kernel/memory/mem_block.h"
 #include "kernel/memory/multi_stream_mem_block.h"
-#include "kernel/launch_kernel/rt_kernel_launch_args_ex.h"
 #include "exe_graph/runtime/gert_tensor_data.h"
 #include "core/debug/kernel_tracing.h"
 #include "common/dump/kernel_tracing_utils.h"
 #include "common/checker.h"
+#include "engine/aicore/fe_rt2_common.h"
 
 using namespace ge;
 
@@ -55,26 +55,26 @@ ge::graphStatus DsaCoreUpdateSqeSeedCountResult(const KernelContext *context,
                                                 rtStarsDsaSqe_t *sqe_data,
                                                 const size_t *input_num) {
   auto seed_type = context->GetInputPointer<uint32_t>(static_cast<size_t>(DsaInfo::kSeedType));
-  GE_ASSERT_NOTNULL(seed_type);
+  FE_ASSERT_NOTNULL(seed_type);
   auto count_type = context->GetInputPointer<uint32_t>(static_cast<size_t>(DsaInfo::kCountType));
-  GE_ASSERT_NOTNULL(count_type);
+  FE_ASSERT_NOTNULL(count_type);
   auto seed_type_string = context->GetInputValue<char *>(static_cast<size_t>(DsaInfo::kSeedTypeStr));
-  GE_ASSERT_NOTNULL(seed_type_string);
+  FE_ASSERT_NOTNULL(seed_type_string);
   auto count_type_string = context->GetInputValue<char *>(static_cast<size_t>(DsaInfo::kCountTypeStr));
-  GE_ASSERT_NOTNULL(count_type_string);
+  FE_ASSERT_NOTNULL(count_type_string);
   auto output_num = context->GetInputPointer<size_t>(static_cast<size_t>(DsaInfo::kOutputNum));
-  GE_ASSERT_NOTNULL(output_num);
+  FE_ASSERT_NOTNULL(output_num);
 
   for (size_t input_i = 0; input_i < *input_num; ++input_i) {
     auto tensor_data = context->GetInputValue<gert::GertTensorData *>(static_cast<size_t>(DsaInfo::kNum) + input_i);
-    GE_CHECK_NOTNULL(tensor_data);
+    FE_ASSERT_NOTNULL(tensor_data);
     input_tensor_datas.emplace_back(tensor_data);
   }
   uint64_t dev_output_addr = 0;
   for (size_t output_i = 0; output_i < *output_num; ++output_i) {
     auto tensor_data = context->GetInputValue<gert::GertTensorData *>(static_cast<size_t>(DsaInfo::kNum) +
                                                                   *input_num + output_i);
-    GE_CHECK_NOTNULL(tensor_data);
+    FE_ASSERT_NOTNULL(tensor_data);
     dev_output_addr = PtrToValue(reinterpret_cast<TensorAddress>(tensor_data->GetAddr()));
     sqe_data->dsaCfgResultAddrLow = static_cast<uint32_t>(dev_output_addr & kMask32Bits);
     sqe_data->dsaCfgResultAddrHigh = static_cast<uint32_t>(dev_output_addr >> k32Bits);
@@ -107,22 +107,22 @@ ge::graphStatus DsaCoreUpdateSqeSeedCountResult(const KernelContext *context,
 ge::graphStatus DsaCoreUpdateSqeArg(KernelContext *context) {
   GELOGD("DsaCoreUpdateSqeArg Enter.");
   auto sqe_data = context->GetInputValue<rtStarsDsaSqe_t *>(static_cast<size_t>(DsaInfo::kSqeData));
-  GE_ASSERT_NOTNULL(sqe_data);
+  FE_ASSERT_NOTNULL(sqe_data);
   auto workspace = context->GetInputPointer<ContinuousVector>(static_cast<size_t>(DsaInfo::kWorkspaceAddr));
-  GE_ASSERT_NOTNULL(workspace);
+  FE_ASSERT_NOTNULL(workspace);
   auto workspace_sizes = context->GetInputPointer<TypedContinuousVector<int64_t>>
                          (static_cast<size_t>(DsaInfo::kWorkspaceSize));
-  GE_ASSERT_NOTNULL(workspace_sizes);
+  FE_ASSERT_NOTNULL(workspace_sizes);
   auto input_num = context->GetInputPointer<size_t>(static_cast<size_t>(DsaInfo::kInputNum));
-  GE_ASSERT_NOTNULL(input_num);
+  FE_ASSERT_NOTNULL(input_num);
   auto input1_type = context->GetInputPointer<uint32_t>(static_cast<size_t>(DsaInfo::kInput1Type));
-  GE_ASSERT_NOTNULL(input1_type);
+  FE_ASSERT_NOTNULL(input1_type);
   auto input1_value_string = context->GetInputValue<char *>(static_cast<size_t>(DsaInfo::kInput1ValueStr));
-  GE_ASSERT_NOTNULL(input1_value_string);
+  FE_ASSERT_NOTNULL(input1_value_string);
   auto input2_value_string = context->GetInputValue<char *>(static_cast<size_t>(DsaInfo::kInput2ValueStr));
-  GE_ASSERT_NOTNULL(input2_value_string);
+  FE_ASSERT_NOTNULL(input2_value_string);
   auto stream = context->GetInputValue<rtStream_t>(static_cast<size_t>(DsaInfo::kStream));
-  GE_ASSERT_NOTNULL(stream);
+  FE_ASSERT_NOTNULL(stream);
 
   std::vector<gert::GertTensorData *> input_tensor_datas;
   auto ret = DsaCoreUpdateSqeSeedCountResult(context, input_tensor_datas, sqe_data, input_num);
@@ -130,8 +130,8 @@ ge::graphStatus DsaCoreUpdateSqeArg(KernelContext *context) {
     GELOGI("DsaCoreUpdateSqeSeedCountResult fail.");
     return ge::GRAPH_PARAM_INVALID;
   }
-  GE_ASSERT_TRUE(workspace->GetSize() > 0U);
-  GE_ASSERT_TRUE(input_tensor_datas.size() > 0U);
+  FE_ASSERT_TRUE(workspace->GetSize() > 0U);
+  FE_ASSERT_TRUE(input_tensor_datas.size() > 0U);
   auto addrs_data = reinterpret_cast<memory::MultiStreamMemBlock *const *>(workspace->GetData());
   const uint64_t workspace_philox_count_addr = PtrToValue(const_cast<TensorAddress>(addrs_data[0U]->GetAddr()));
   if (workspace->GetSize() == kDSAWorkspaceAddrSize) {
@@ -151,29 +151,29 @@ ge::graphStatus DsaCoreUpdateSqeArg(KernelContext *context) {
 
   GELOGD("DsaCoreUpdateSqeArg dump workspace_philox_count_addr:0x%lx, workspace_input_addr:0x%lx, input1_type:%u",
          workspace_philox_count_addr, workspace_input_addr, *input1_type);
-  GE_ASSERT_TRUE(workspace_sizes->GetSize() > 0U);
+  FE_ASSERT_TRUE(workspace_sizes->GetSize() > 0U);
   auto ws_sizes_data = workspace_sizes->GetData();
   if (*input1_type == 0U) {
-    GE_ASSERT_TRUE(input_tensor_datas.size() > 2U);
+    FE_ASSERT_TRUE(input_tensor_datas.size() > 2U);
     vector<uint64_t> input_addr{ PtrToValue(reinterpret_cast<TensorAddress>(input_tensor_datas[2U]->GetAddr())) };
     if ((*input_num == kDSAArgsInputAddrSize && workspace->GetSize() == kDSAWorkspaceAddrSize) ||
         *input_num == kDSAStatelessAddrSize) {
-      GE_ASSERT_TRUE(input_tensor_datas.size() > 3U);
+      FE_ASSERT_TRUE(input_tensor_datas.size() > 3U);
       input_addr.push_back(PtrToValue(reinterpret_cast<TensorAddress>(input_tensor_datas[3U]->GetAddr())));
     }
-    GE_ASSERT_TRUE((sizeof(uint64_t) * input_addr.size()) <=
+    FE_ASSERT_TRUE((sizeof(uint64_t) * input_addr.size()) <=
                    static_cast<uint64_t>(ws_sizes_data[workspace->GetSize() - 1U]));
-    GE_ASSERT_RT_OK(rtMemcpyAsync(const_cast<TensorAddress>(addrs_data[workspace->GetSize() - 1U]->GetAddr()),
+    FE_ASSERT_RT_OK(rtMemcpyAsync(const_cast<TensorAddress>(addrs_data[workspace->GetSize() - 1U]->GetAddr()),
                                   static_cast<uint64_t>(ws_sizes_data[workspace->GetSize() - 1U]), input_addr.data(),
                                   sizeof(uint64_t) * input_addr.size(), RT_MEMCPY_HOST_TO_DEVICE_EX, stream));
   } else {
     uint64_t input_data[2] = {0U, 0U};
-    GE_ASSERT_EOK(memcpy_s(&input_data[0], sizeof(uint64_t), input1_value_string, strlen(input1_value_string)));
+    FE_ASSERT_EOK(memcpy_s(&input_data[0], sizeof(uint64_t), input1_value_string, strlen(input1_value_string)));
     if ((*input_num == kDSAArgsInputAddrSize && workspace->GetSize() == 2U) || *input_num == 5U) {
-      GE_ASSERT_EOK(memcpy_s(&input_data[1], sizeof(uint64_t), input2_value_string, strlen(input2_value_string)));
+      FE_ASSERT_EOK(memcpy_s(&input_data[1], sizeof(uint64_t), input2_value_string, strlen(input2_value_string)));
     }
-    GE_ASSERT_TRUE(static_cast<size_t>(ws_sizes_data[workspace->GetSize() - 1U]) >= sizeof(input_data));
-    GE_ASSERT_RT_OK(rtMemcpyAsync(const_cast<TensorAddress>(addrs_data[workspace->GetSize() - 1U]->GetAddr()),
+    FE_ASSERT_TRUE(static_cast<size_t>(ws_sizes_data[workspace->GetSize() - 1U]) >= sizeof(input_data));
+    FE_ASSERT_RT_OK(rtMemcpyAsync(const_cast<TensorAddress>(addrs_data[workspace->GetSize() - 1U]->GetAddr()),
                                   static_cast<uint64_t>(ws_sizes_data[workspace->GetSize() - 1U]), input_data,
                                   sizeof(input_data), RT_MEMCPY_HOST_TO_DEVICE_EX, stream));
   }

@@ -394,7 +394,7 @@ Status GraphVarVisitor::MultiThreadSharedConstantCopy(
     return SUCCESS;
   }
 
-  ThreadPool executor(static_cast<uint32_t>(helpers.size()));
+  ThreadPool executor("ge_cpconst", static_cast<uint32_t>(helpers.size()));
   std::vector<std::future<Status>> vector_future;
   SharedConstantCopyFunc func = &GraphVarVisitor::CopySharedConstant;
   const auto &var_manager = VarManager::Instance(session_id_);
@@ -559,7 +559,7 @@ Status GraphVarVisitor::MultiThreadH2DCopy(std::unordered_map<uint32_t, std::vec
   const auto &external_weight_manager = ExternalWeightManagerPool::Instance().GetManager(session_id_);
   GE_ASSERT_NOTNULL(external_weight_manager);
 
-  ThreadPool executor(static_cast<uint32_t>(multi_node_infos.size()));
+  ThreadPool executor("ge_ldfconst", static_cast<uint32_t>(multi_node_infos.size()));
   std::vector<std::future<Status>> vector_future;
   H2DCopyFunc func = &GraphVarVisitor::LoadFileConstantToDevice;
   for (auto &node_infos : multi_node_infos) {

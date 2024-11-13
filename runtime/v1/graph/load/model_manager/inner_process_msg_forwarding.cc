@@ -9,6 +9,7 @@
 
 #include "inner_process_msg_forwarding.h"
 #include "exec_runtime/execution_runtime.h"
+#include "common/ge_call_wrapper.h"
 
 namespace ge {
 namespace {
@@ -45,6 +46,7 @@ void InnerProcessMsgForwarding::Finalize() {
 void InnerProcessMsgForwarding::Start() {
   run_flag_ = true;
   run_thread_ = std::thread([this]() {
+    SET_THREAD_NAME(pthread_self(), "ge_innermsgfwd");
     Run();
   });
 }

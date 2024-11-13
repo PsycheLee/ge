@@ -110,8 +110,8 @@ void InitMixSqeSubType(rtFftsPlusSqe_t * const sqe, uint8_t sub_type) {
 
 std::unique_ptr<uint8_t[]> FftsPlusProtoTransfer::Transfer(const ge::OpDescPtr &op_desc,
     const domi::FftsPlusTaskDef &ffts_plus_task_def, size_t &total_size) {
-  GE_ASSERT_NOTNULL(find_node_handle_);
-  GE_ASSERT_NOTNULL(op_desc);
+  FE_ASSERT_NOTNULL(find_node_handle_);
+  FE_ASSERT_NOTNULL(op_desc);
   logic_stream_id_ = static_cast<uint32_t>(op_desc->GetStreamId());
   const int32_t ctx_num = ffts_plus_task_def.ffts_plus_ctx_size();
   // +1 because descbuf need to be 128byte align
@@ -119,7 +119,7 @@ std::unique_ptr<uint8_t[]> FftsPlusProtoTransfer::Transfer(const ge::OpDescPtr &
   total_size = sizeof(TransTaskInfo) + sizeof(rtFftsPlusSqe_t) + descBufLen + ADDR_ALIGN_NUM_128;
   GELOGD("Alloc task info buf len:%zu, total size:%zu.", descBufLen, total_size);
   auto holder = ge::MakeUnique<uint8_t[]>(total_size);
-  GE_ASSERT_NOTNULL(holder);
+  FE_ASSERT_NOTNULL(holder);
   TransTaskInfo *task_info_ptr = reinterpret_cast<TransTaskInfo*>(holder.get());
   task_info_ptr->rt_task_info.descBufLen = descBufLen;
   uint8_t *sqe_base = task_info_ptr->args;
@@ -210,7 +210,7 @@ ge::Status FftsPlusProtoTransfer::InitFftsPlusCtx(const domi::FftsPlusTaskDef &t
     uint8_t *const ctx, const int32_t num) {
   InitAdditionalData(task_def);
   rtFftsPlusComCtx_t *const com_ctx = ge::PtrToPtr<uint8_t, rtFftsPlusComCtx_t>(ctx);
-  GE_CHECK_NOTNULL(com_ctx);
+  FE_ASSERT_NOTNULL(com_ctx);
   for (auto i = 0; i < num; ++i) {
     const domi::FftsPlusCtxDef &ctx_def = task_def.ffts_plus_ctx(i);
     const auto ctx_type = static_cast<rtFftsPlusContextType_t>(ctx_def.context_type());
@@ -237,7 +237,7 @@ ge::Status FftsPlusProtoTransfer::InitFftsPlusCtx(const domi::FftsPlusTaskDef &t
 ge::Status FftsPlusProtoTransfer::InitPersistentCacheCtx(const domi::FftsPlusCtxDef &task_def,
     rtFftsPlusComCtx_t *const com_ctx) const {
   rtFftsPlusPersistentCacheCtx_t *const ctx = ge::PtrToPtr<rtFftsPlusComCtx_t, rtFftsPlusPersistentCacheCtx_t>(com_ctx);
-  GE_CHECK_NOTNULL(ctx);
+  FE_ASSERT_NOTNULL(ctx);
   const domi::FftsPlusCachePersistCtxDef &ctx_def = task_def.cache_persist_ctx();
   ctx->contextType = static_cast<rtFftsPlusContextType_t>(task_def.context_type());
   ctx->successorNum = static_cast<uint8_t>(ctx_def.successor_num());
@@ -267,7 +267,7 @@ ge::Status FftsPlusProtoTransfer::InitPersistentCacheCtx(const domi::FftsPlusCtx
 ge::Status FftsPlusProtoTransfer::InitAicAivCtx(const domi::FftsPlusCtxDef &task_def,
     rtFftsPlusComCtx_t *const com_ctx) const {
   rtFftsPlusAicAivCtx_t *const ctx = ge::PtrToPtr<rtFftsPlusComCtx_t, rtFftsPlusAicAivCtx_t>(com_ctx);
-  GE_CHECK_NOTNULL(ctx);
+  FE_ASSERT_NOTNULL(ctx);
   const domi::FftsPlusAicAivCtxDef &ctx_def = task_def.aic_aiv_ctx();
   ctx->successorNum = static_cast<uint8_t>(ctx_def.successor_num());
   ctx->aten = static_cast<uint8_t>(ctx_def.aten() & k1BitMask);
@@ -421,7 +421,7 @@ ge::Status FftsPlusProtoTransfer::InitAutoAicAivCtx(const domi::FftsPlusAicAivCt
 ge::Status FftsPlusProtoTransfer::InitNotifyCtx(const domi::FftsPlusCtxDef &task_def,
     rtFftsPlusComCtx_t *const com_ctx) const {
   rtFftsPlusNotifyCtx_t *const ctx = ge::PtrToPtr<rtFftsPlusComCtx_t, rtFftsPlusNotifyCtx_t>(com_ctx);
-  GE_CHECK_NOTNULL(ctx);
+  FE_ASSERT_NOTNULL(ctx);
   const domi::FftsPlusNotifyCtxDef &ctx_def = task_def.notify_ctx();
   ctx->successorNum = static_cast<uint8_t>(ctx_def.successor_num());
   ctx->aten = static_cast<uint8_t>(ctx_def.aten() & k1BitMask);
@@ -463,7 +463,7 @@ ge::Status FftsPlusProtoTransfer::InitNotifyCtx(const domi::FftsPlusCtxDef &task
 ge::Status FftsPlusProtoTransfer::InitWriteValueCtx(const domi::FftsPlusCtxDef &task_def,
     rtFftsPlusComCtx_t *const com_ctx) const {
   rtFftsPlusWriteValueCtx_t *const ctx = ge::PtrToPtr<rtFftsPlusComCtx_t, rtFftsPlusWriteValueCtx_t>(com_ctx);
-  GE_CHECK_NOTNULL(ctx);
+  FE_ASSERT_NOTNULL(ctx);
   const domi::FftsPlusWriteValueCtxDef &ctx_def = task_def.write_value_ctx();
   ctx->successorNum = static_cast<uint8_t>(ctx_def.successor_num());
   ctx->aten = static_cast<uint8_t>(ctx_def.aten() & k1BitMask);
@@ -523,7 +523,7 @@ ge::Status FftsPlusProtoTransfer::InitWriteValueCtx(const domi::FftsPlusCtxDef &
 ge::Status FftsPlusProtoTransfer::InitMixAicAivCtx(const domi::FftsPlusCtxDef &task_def,
     rtFftsPlusComCtx_t *const com_ctx) const {
   rtFftsPlusMixAicAivCtx_t *const ctx = ge::PtrToPtr<rtFftsPlusComCtx_t, rtFftsPlusMixAicAivCtx_t>(com_ctx);
-  GE_CHECK_NOTNULL(ctx);
+  FE_ASSERT_NOTNULL(ctx);
   const domi::FftsPlusMixAicAivCtxDef &ctx_def = task_def.mix_aic_aiv_ctx();
   ctx->successorNum = static_cast<uint8_t>(ctx_def.successor_num());
   ctx->aten = static_cast<uint8_t>(ctx_def.aten() & k1BitMask);
@@ -585,7 +585,7 @@ ge::Status FftsPlusProtoTransfer::InitMixAicAivCtx(const domi::FftsPlusCtxDef &t
   ctx->aivTaskParamPtrOffset = static_cast<uint16_t>(ctx_def.aiv_task_param_ptr_offset());
   int32_t start_addr = 0;
   const auto &op_desc = find_node_handle_(task_def.op_index());
-  GE_CHECK_NOTNULL(op_desc);
+  FE_ASSERT_NOTNULL(op_desc);
   const auto it = ctx_additional_data_.find(kModeInArgsFirstFieldVal0);
   if ((it != ctx_additional_data_.cend()) && (it->second.count(task_def.context_id()) > 0U)) {
     start_addr = 1;
@@ -753,7 +753,7 @@ ge::Status FftsPlusProtoTransfer::InitAutoMixAicAivCtx(const domi::FftsPlusMixAi
 ge::Status FftsPlusProtoTransfer::InitSdmaCtx(const domi::FftsPlusCtxDef &task_def,
     rtFftsPlusComCtx_t *const com_ctx) const {
   rtFftsPlusSdmaCtx_t *const ctx = ge::PtrToPtr<rtFftsPlusComCtx_t, rtFftsPlusSdmaCtx_t>(com_ctx);
-  GE_CHECK_NOTNULL(ctx);
+  FE_ASSERT_NOTNULL(ctx);
   const domi::FftsPlusSdmaCtxDef &ctx_def = task_def.sdma_ctx();
   ctx->successorNum = static_cast<uint8_t>(ctx_def.successor_num());
   ctx->aten = static_cast<uint8_t>(ctx_def.aten() & k1BitMask);
@@ -827,7 +827,7 @@ ge::Status FftsPlusProtoTransfer::InitSdmaCtx(const domi::FftsPlusCtxDef &task_d
 ge::Status FftsPlusProtoTransfer::InitDataCtx(const domi::FftsPlusCtxDef &task_def,
     rtFftsPlusComCtx_t *const com_ctx) const {
   rtFftsPlusDataCtx_t *const ctx = ge::PtrToPtr<rtFftsPlusComCtx_t, rtFftsPlusDataCtx_t>(com_ctx);
-  GE_CHECK_NOTNULL(ctx);
+  FE_ASSERT_NOTNULL(ctx);
   const domi::FftsPlusDataCtxDef &ctx_def = task_def.data_ctx();
   ctx->successorNum = static_cast<uint8_t>(ctx_def.successor_num());
   ctx->aten = static_cast<uint8_t>(ctx_def.aten() & k1BitMask);
@@ -893,7 +893,7 @@ ge::Status FftsPlusProtoTransfer::InitDataCtx(const domi::FftsPlusCtxDef &task_d
 ge::Status FftsPlusProtoTransfer::InitAicpuCtx(const domi::FftsPlusCtxDef &task_def,
     rtFftsPlusComCtx_t *const com_ctx) const {
   rtFftsPlusAiCpuCtx_t *const ctx = ge::PtrToPtr<rtFftsPlusComCtx_t, rtFftsPlusAiCpuCtx_t>(com_ctx);
-  GE_CHECK_NOTNULL(ctx);
+  FE_ASSERT_NOTNULL(ctx);
   const domi::FftsPlusAicpuCtxDef &ctx_def = task_def.aicpu_ctx();
   ctx->successorNum = static_cast<uint8_t>(ctx_def.successor_num());
   ctx->aten = static_cast<uint8_t>(ctx_def.aten() & k1BitMask);
@@ -935,7 +935,7 @@ ge::Status FftsPlusProtoTransfer::InitAicpuCtx(const domi::FftsPlusCtxDef &task_
 
 ge::Status FftsPlusProtoTransfer::InitAicpuCtxUserData(const ge::OpDescPtr &op_desc,
     const domi::FftsPlusAicpuCtxDef &ctx_def, rtFftsPlusAiCpuCtx_t &ctx) const {
-  GE_CHECK_NOTNULL(op_desc);
+  FE_ASSERT_NOTNULL(op_desc);
   const auto user_data_len = sizeof(ctx.usrData) / sizeof(uint32_t);
   if (user_data_len < static_cast<uint64_t>(kRequiredUserDataNum)) {
     REPORT_INNER_ERROR("E19999", "Length of user_data in rtFftsPlusAiCpuCtx_t should not < %d, but %" PRIu64 " exactly",
@@ -984,7 +984,7 @@ ge::Status FftsPlusProtoTransfer::InitAicpuExtInfo(const ge::OpDescPtr &op_desc,
 ge::Status FftsPlusProtoTransfer::InitCondSwitchCtx(const domi::FftsPlusCtxDef &task_def,
     rtFftsPlusComCtx_t *const com_ctx) const {
   rtFftsPlusCondSwitchCtx_t *const ctx = ge::PtrToPtr<rtFftsPlusComCtx_t, rtFftsPlusCondSwitchCtx_t>(com_ctx);
-  GE_CHECK_NOTNULL(ctx);
+  FE_ASSERT_NOTNULL(ctx);
   const domi::FftsPlusCondSwitchCtxDef &ctx_def = task_def.cond_switch_ctx();
   ctx->trueSuccessorNum = static_cast<uint8_t>(ctx_def.true_successor_num());
   ctx->falseSuccessorNum = static_cast<uint8_t>(ctx_def.false_successor_num() & k7BitsMask);
@@ -1064,7 +1064,7 @@ ge::Status FftsPlusProtoTransfer::InitCondSwitchCtx(const domi::FftsPlusCtxDef &
 ge::Status FftsPlusProtoTransfer::InitCaseSwitchCtx(const domi::FftsPlusCtxDef &task_def,
     rtFftsPlusComCtx_t *const com_ctx) const {
   rtFftsPlusCaseSwitchCtx_t *const ctx = ge::PtrToPtr<rtFftsPlusComCtx_t, rtFftsPlusCaseSwitchCtx_t>(com_ctx);
-  GE_CHECK_NOTNULL(ctx);
+  FE_ASSERT_NOTNULL(ctx);
   const domi::FftsPlusCaseSwitchCtxDef &ctx_def = task_def.case_switch_ctx();
   ctx->successorNum = static_cast<uint8_t>(ctx_def.successor_num());
   ctx->aten = static_cast<uint8_t>(ctx_def.aten() & k1BitMask);
@@ -1121,7 +1121,7 @@ ge::Status FftsPlusProtoTransfer::InitCaseSwitchCtx(const domi::FftsPlusCtxDef &
 ge::Status FftsPlusProtoTransfer::InitCaseDefaultCtx(const domi::FftsPlusCtxDef &task_def,
     rtFftsPlusComCtx_t *const com_ctx) const {
   rtFftsPlusCaseDefCtx_t *const ctx = ge::PtrToPtr<rtFftsPlusComCtx_t, rtFftsPlusCaseDefCtx_t>(com_ctx);
-  GE_CHECK_NOTNULL(ctx);
+  FE_ASSERT_NOTNULL(ctx);
   const domi::FftsPlusCaseDefaultCtxDef &ctx_def = task_def.case_default_ctx();
   ctx->successorNum = static_cast<uint8_t>(ctx_def.successor_num());
   ctx->aten = static_cast<uint8_t>(ctx_def.aten() & k1BitMask);
@@ -1169,7 +1169,7 @@ ge::Status FftsPlusProtoTransfer::InitCaseCtx(const domi::FftsPlusCtxDef &task_d
 ge::Status FftsPlusProtoTransfer::InitAtStartCtx(const domi::FftsPlusCtxDef &task_def,
     rtFftsPlusComCtx_t *const com_ctx) const {
   rtFftsPlusAtStartCtx_t *const ctx = ge::PtrToPtr<rtFftsPlusComCtx_t, rtFftsPlusAtStartCtx_t>(com_ctx);
-  GE_CHECK_NOTNULL(ctx);
+  FE_ASSERT_NOTNULL(ctx);
   const domi::FftsPlusAtStartCtxDef &ctx_def = task_def.at_start_ctx();
   ctx->successorNum = static_cast<uint8_t>(ctx_def.successor_num());
   ctx->aten = static_cast<uint8_t>(ctx_def.aten() & k1BitMask);
@@ -1199,7 +1199,7 @@ ge::Status FftsPlusProtoTransfer::InitAtStartCtx(const domi::FftsPlusCtxDef &tas
 ge::Status FftsPlusProtoTransfer::InitAtEndCtx(const domi::FftsPlusCtxDef &task_def,
     rtFftsPlusComCtx_t *const com_ctx) const {
   rtFftsPlusAtEndCtx_t *const ctx = ge::PtrToPtr<rtFftsPlusComCtx_t, rtFftsPlusAtEndCtx_t>(com_ctx);
-  GE_CHECK_NOTNULL(ctx);
+  FE_ASSERT_NOTNULL(ctx);
   const domi::FftsPlusAtEndCtxDef &ctx_def = task_def.at_end_ctx();
   ctx->atStartSlotNumber = static_cast<uint8_t>(ctx_def.at_start_slot_num());
   ctx->outLabelSlotNumber = static_cast<uint8_t>(ctx_def.out_label_slot_num() & k7BitsMask);
@@ -1239,7 +1239,7 @@ ge::Status FftsPlusProtoTransfer::InitAtEndCtx(const domi::FftsPlusCtxDef &task_
 ge::Status FftsPlusProtoTransfer::InitLabelCtx(const domi::FftsPlusCtxDef &task_def,
     rtFftsPlusComCtx_t *const com_ctx) const {
   rtFftsPlusLabelCtx_t *const ctx = ge::PtrToPtr<rtFftsPlusComCtx_t, rtFftsPlusLabelCtx_t>(com_ctx);
-  GE_CHECK_NOTNULL(ctx);
+  FE_ASSERT_NOTNULL(ctx);
   const domi::FftsPlusLabelCtxDef &ctx_def = task_def.label_ctx();
   ctx->successorNum = static_cast<uint8_t>(ctx_def.successor_num());
   ctx->predCntInit = static_cast<uint8_t>(ctx_def.pred_cnt_init());

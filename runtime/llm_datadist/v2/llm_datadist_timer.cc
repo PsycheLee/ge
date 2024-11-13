@@ -14,6 +14,7 @@
 #include "common/util/mem_utils.h"
 #include "common/ge_common/debug/ge_log.h"
 #include "common/ge_common/debug/log.h"
+#include "common/ge_call_wrapper.h"
 
 namespace llm {
 namespace {
@@ -129,6 +130,7 @@ void LlmDatadistTimer::ProcessTimerInContext() {
 }
 
 void LlmDatadistTimer::TimerThreadLoop() {
+  SET_THREAD_NAME(pthread_self(), "ge_llm_stats");
   while (running_) {
     std::this_thread::sleep_for(std::chrono::milliseconds(kTimerWaitInterval));
     ProcessTimerInContext();

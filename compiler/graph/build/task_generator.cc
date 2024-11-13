@@ -595,7 +595,7 @@ Status TaskGenerator::GenerateTaskForFftsNode(Node *ffts_node, const std::string
   {
     const std::lock_guard<std::mutex> lock(ffts_mutex_);
     if (ffts_inner_thread_pool_ == nullptr) {
-      ffts_inner_thread_pool_ = MakeUnique<ThreadPool>(GetThreadNum());
+      ffts_inner_thread_pool_ = MakeUnique<ThreadPool>("ge_fftsgtsk", GetThreadNum());
     }
   }
   GE_ASSERT_NOTNULL(ffts_inner_thread_pool_);
@@ -765,7 +765,7 @@ Status TaskGenerator::DoGenerateTask(const ComputeGraphPtr &graph, std::vector<d
   static std::map<GenTaskCallKey, GenTaskCall> handles =
       {{GenTaskCallKey::kAtomicEngine, &TaskGenerator::GenerateTaskForNormalNode},
        {GenTaskCallKey::kFftsEngine, &TaskGenerator::GenerateTaskForFftsNode}};
-  thread_pool_ = MakeUnique<ThreadPool>(GetThreadNum());
+  thread_pool_ = MakeUnique<ThreadPool>("ge_gentask", GetThreadNum());
   GE_ASSERT_NOTNULL(thread_pool_);
   std::vector<std::future<Status>> vector_future;
   std::map<int64_t, std::vector<domi::TaskDef>> node_id_2_node_tasks;

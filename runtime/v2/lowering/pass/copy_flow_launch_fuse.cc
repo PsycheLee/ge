@@ -20,7 +20,7 @@
 #include "runtime/model_v2_executor.h"
 #include "kernel/common_kernel_impl/memory_copy.h"
 #include "kernel/common_kernel_impl/copy_flow_launch.h"
-#include "kernel/launch_kernel/ai_core_launch_kernel.h"
+#include "aicore/launch_kernel/ai_core_launch_kernel.h"
 #include "common/plugin/ge_util.h"
 #include "common/ge_call_wrapper.h"
 #include "core/builder/node_types.h"

@@ -16,7 +16,7 @@
 #include "faker/fake_value.h"
 #include "common/bg_test.h"
 #include "common/model_v2_executor_test_helper.h"
-#include "kernel/launch_kernel/rt_kernel_launch_args_ex.h"
+#include "aicore/launch_kernel/rt_kernel_launch_args_ex.h"
 #include "exe_graph/runtime/tiling_context.h"
 #include "stub/gert_runtime_stub.h"
 #include "framework/runtime/executor_option/multi_thread_executor_option.h"

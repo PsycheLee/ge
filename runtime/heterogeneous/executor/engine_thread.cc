@@ -15,6 +15,7 @@
 #include "graph/ge_local_context.h"
 #include "common/utils/rts_api_utils.h"
 #include "exec_runtime/execution_runtime.h"
+#include "common/ge_call_wrapper.h"
 
 namespace ge {
 EngineThread::EngineThread(int32_t device_id) : is_running_(false), is_finished_(false), device_id_(device_id) {}
@@ -91,6 +92,7 @@ Status EngineThread::SendResponse(const std::shared_ptr<deployer::ExecutorRespon
 }
 
 Status EngineThread::Run() {
+  SET_THREAD_NAME(pthread_self(), "ge_dpl_etrun");
   GELOGD("Engine thread started, device_id = %d.", device_id_);
   ExecutionRuntime::EnableInHeterogeneousExecutor();
   GE_CHK_STATUS_RET_NOLOG(RtsApiUtils::SetDevice(device_id_));

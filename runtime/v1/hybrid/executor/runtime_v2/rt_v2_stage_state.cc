@@ -15,6 +15,7 @@
 #include "framework/common/types.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/utils/op_type_utils.h"
+#include "common/ge_call_wrapper.h"
 
 namespace gert {
 std::unique_ptr<StageState> StageState::Create(const ge::GeRootModelPtr &model) {
@@ -69,6 +70,7 @@ ge::Status StageState::LoadAsDaemon(const gert::ModelExecuteArg &arg, const gert
   notification = notification_;
   GE_ASSERT_SUCCESS(Load(arg, load_arg, true));  // Daemon load will create new stream
   worker_ = std::thread([this, ctx_initializer]() {
+    SET_THREAD_NAME(pthread_self(), "ge_exe_ldstage");
     ctx_initializer();
     while (true) {
       StageTask task = notification_->GetTask();

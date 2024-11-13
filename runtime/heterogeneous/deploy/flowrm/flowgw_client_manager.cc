@@ -205,7 +205,7 @@ Status FlowGwClientManager::UpdateExceptionRoutes(
 
   auto parallel_num = index_to_routes.size();
   std::vector<std::future<Status>> route_fut_rets;
-  ThreadPool pool(parallel_num);
+  ThreadPool pool("ge_dpl_uer", parallel_num);
   for (const auto &it : index_to_routes) {
     auto client = clients_[it.first].get();
     auto &device_exception_routes = it.second;

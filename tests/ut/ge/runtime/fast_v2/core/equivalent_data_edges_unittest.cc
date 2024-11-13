@@ -19,7 +19,7 @@
 #include "graph/fast_graph/edge.h"
 #include "graph_builder/bg_condition.h"
 #include "graph/utils/execute_graph_utils.h"
-#include "kernel/launch_kernel/rt_kernel_launch_args_ex.h"
+#include "aicore/launch_kernel/rt_kernel_launch_args_ex.h"
 #include "lowering/graph_converter.h"
 
 namespace gert {

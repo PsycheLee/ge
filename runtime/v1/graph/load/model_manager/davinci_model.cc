@@ -1243,7 +1243,7 @@ Status DavinciModel::InitNodes(const ComputeGraphPtr &compute_graph) {
   GE_TIMESTAMP_START(InitNodes);
   GE_TIMESTAMP_CALLNUM_START(InitTbeHandle);
 
-  ThreadPool thread_pool(kDefaultThreadNum);
+  ThreadPool thread_pool("ge_filecnst", kDefaultThreadNum);
   std::vector<std::future<Status>> fut_rets;
   const auto &thread_local_context = GetThreadLocalContext();
   const auto &error_manager_context = ErrorManager::GetInstance().GetErrorManagerContext();
@@ -4419,6 +4419,7 @@ void DavinciModel::ConstructActiveMemBaseAddrs() {
 }
 
 void DavinciModel::Run() {
+  SET_THREAD_NAME(pthread_self(), "ge_davidmdlrun");
   const uint32_t run_dev_id = device_id_;
   ErrorManager::GetInstance().SetErrorContext(GetErrorContext());
 

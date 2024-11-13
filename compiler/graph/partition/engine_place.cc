@@ -131,7 +131,7 @@ Status EnginePlacer::Run(bool direct_node_flag) {
   if (Check() != SUCCESS) {
     return FAILED;
   }
-  ThreadPool thread_pool(kDefaultThreadNum);
+  ThreadPool thread_pool("ge_fdengine", kDefaultThreadNum);
   std::vector<std::future<Status>> fut_rets;
   std::set<std::string> exclude_engines;
   DNNEngineManager::GetExcludeEngines(exclude_engines);

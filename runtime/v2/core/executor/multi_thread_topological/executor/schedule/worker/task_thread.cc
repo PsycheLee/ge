@@ -9,6 +9,7 @@
 
 #include "task_thread.h"
 #include "framework/common/debug/ge_log.h"
+#include "common/ge_call_wrapper.h"
 
 namespace gert {
 TaskThread::TaskThread(std::string name, TaskThreadMode threadMode) : name_(name), thread_mode_(threadMode) {}
@@ -18,7 +19,10 @@ bool TaskThread::Start(Runnable runnable) {
     return false;
   }
 
-  thread_.reset(new (std::nothrow) std::thread(runnable));
+  thread_.reset(new (std::nothrow) std::thread([=](){
+    SET_THREAD_NAME(pthread_self(), "ge_exe_tasktd");
+    runnable();
+  }));
   return thread_ != nullptr;
 }
 

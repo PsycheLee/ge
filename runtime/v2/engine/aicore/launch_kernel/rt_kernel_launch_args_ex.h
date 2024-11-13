@@ -18,6 +18,7 @@
 #include "exe_graph/runtime/continuous_vector.h"
 #include "exe_graph/runtime/tiling_data.h"
 #include "common/checker.h"
+#include "engine/aicore/fe_rt2_common.h"
 
 namespace gert {
 constexpr size_t kMaxHostInputDataLen = 128U;  // 64 aligned
@@ -268,7 +269,7 @@ struct RtKernelLaunchArgsEx {
   }
 
   ge::graphStatus SetIoAddr(size_t io_arg_offset, void *addr) {
-    GE_ASSERT_TRUE(io_arg_offset < base.argsSize, "[PARAM][INVALID] Arg offset[%zu], expect in range[0, %u).",
+    FE_ASSERT_TRUE(io_arg_offset < base.argsSize, "[PARAM][INVALID] Arg offset[%zu], expect in range[0, %u).",
                    io_arg_offset, base.argsSize);
     auto args_buffer_base = static_cast<uint8_t *>(base.args);
     auto io_addr_addr = reinterpret_cast<TensorAddress *>(args_buffer_base + io_arg_offset);
