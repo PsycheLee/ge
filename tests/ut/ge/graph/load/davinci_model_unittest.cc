@@ -6966,4 +6966,18 @@ TEST_F(UtestDavinciModel, run_with_task_no_data) {
   }
   GetThreadLocalContext().SetGraphOption(graph_options);
 }
+
+TEST_F(UtestDavinciModel, test_device_id) {
+  std::map<std::string, std::string> graph_options;
+  graph_options[STATIC_MEMORY_POLICY] = "4";
+  GetThreadLocalContext().SetGraphOption(graph_options);
+  auto mem_allocator =
+      SessionMemAllocator<ActiveMemoryAllocator>::Instance().GetMemAllocator(1, 2);
+  ASSERT_NE(mem_allocator, nullptr);
+  LogicalMemorys logical_memorys;
+  logical_memorys.emplace_back(0, 10240);
+  std::vector<std::pair<uint8_t *, size_t>> mem_size;
+  (void)mem_allocator->MallocMemory("", logical_memorys, mem_size, 0);
+  EXPECT_EQ(mem_allocator->expandable_memory_allocator_.device_id_, 2);
+}
 }  // namespace ge
