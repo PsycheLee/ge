@@ -346,13 +346,13 @@ bool DumpProperties::IsDumpWatcherModelEnable() const {
   return (model_dump_properties_map_.find(DUMP_WATCHER_MODEL) != model_dump_properties_map_.end());
 }
 
-bool DumpProperties::IsLayerNeedDump(const std::string &model, const std::string &om_name,
+bool DumpProperties::IsNeedDump(const std::string &model, const std::string &om_name,
                                      const std::string &op_name) const {
   // if dump all
-  GELOGD("model name is %s om name is %s op is %s in layer need dump", model.c_str(), om_name.c_str(), op_name.c_str());
   if (model_dump_properties_map_.find(DUMP_ALL_MODEL) != model_dump_properties_map_.end()) {
     return true;
   }
+
   // if dump layer need dump
   if (model_dump_properties_map_.find(DUMP_LAYER_OP_MODEL) != model_dump_properties_map_.end()) {
     const auto dump_name_iter = model_dump_properties_map_.find(DUMP_LAYER_OP_MODEL);
@@ -361,6 +361,7 @@ bool DumpProperties::IsLayerNeedDump(const std::string &model, const std::string
     }
     return dump_name_iter->second.find(op_name) != dump_name_iter->second.end();
   }
+
   // if this model need dump
   const auto om_name_iter = model_dump_properties_map_.find(om_name);
   const auto model_name_iter = model_dump_properties_map_.find(model);
@@ -374,8 +375,15 @@ bool DumpProperties::IsLayerNeedDump(const std::string &model, const std::string
     return model_iter->second.find(op_name) != model_iter->second.end();
   }
 
-  GELOGD("Model %s is not seated to be dump", model.c_str());
   return false;
+}
+
+// wrapper for IsNeedDump with dfx(log)
+bool DumpProperties::IsLayerNeedDump(const std::string &model, const std::string &om_name,
+                                     const std::string &op_name) const {
+  bool ret = IsNeedDump(model, om_name, op_name);
+  GELOGI("model %s om %s op %s dump flag %d", model.c_str(), om_name.c_str(), op_name.c_str(), ret);
+  return ret;
 }
 
 bool DumpProperties::IsDumpLayerOpModelEnable() const {
