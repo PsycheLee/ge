@@ -962,6 +962,47 @@ protected:
                         relu_node->GetInDataAnchor(0));
   }
 
+  static void CreateDataSplitOpDescGraph(ComputeGraphPtr graph) {
+    OpDescPtr data = std::make_shared<OpDesc>("data", DATA);
+    OpDescPtr split = std::make_shared<OpDesc>("split", SPLITD);
+    OpDescPtr relu1 = std::make_shared<OpDesc>("relu1", RELU);
+    OpDescPtr relu2 = std::make_shared<OpDesc>("relu2", RELU);
+  
+    ge::GeShape shape1({2,4,9,16});
+    GeTensorDesc tensor_desc1(shape1, ge::FORMAT_NCHW, ge::DT_FLOAT16);
+    tensor_desc1.SetOriginFormat(ge::FORMAT_NCHW);
+    tensor_desc1.SetOriginDataType(ge::DT_FLOAT16);
+    tensor_desc1.SetOriginShape(shape1);
+    data->AddOutputDesc(tensor_desc1);
+    split->AddInputDesc(tensor_desc1);
+  
+    ge::GeShape shape2({1,4,9,16});
+    GeTensorDesc tensor_desc2(shape2, ge::FORMAT_NCHW, ge::DT_FLOAT16);
+    tensor_desc2.SetOriginFormat(ge::FORMAT_NCHW);
+    tensor_desc2.SetOriginDataType(ge::DT_FLOAT16);
+    tensor_desc2.SetOriginShape(shape2);
+    split->AddOutputDesc(tensor_desc2);
+    split->AddOutputDesc(tensor_desc2);
+    relu1->AddInputDesc(tensor_desc2);
+    relu2->AddInputDesc(tensor_desc2);
+  
+    (void)ge::AttrUtils::SetInt(split, SPLIT_DIM, 0);
+    (void)ge::AttrUtils::SetInt(relu1, ge::ATTR_NAME_IMPLY_TYPE, static_cast<int>(domi::ImplyType::TVM));
+    (void)ge::AttrUtils::SetInt(relu2, ge::ATTR_NAME_IMPLY_TYPE, static_cast<int>(domi::ImplyType::TVM));
+  
+    NodePtr data_node = graph->AddNode(data);
+    NodePtr split_node = graph->AddNode(split);
+    NodePtr relu1_node = graph->AddNode(relu1);
+    NodePtr relu2_node = graph->AddNode(relu2);
+  
+    ge::GraphUtils::AddEdge(data_node->GetOutDataAnchor(0),
+                            split_node->GetInDataAnchor(0));
+    ge::GraphUtils::AddEdge(split_node->GetOutDataAnchor(0),
+                            relu1_node->GetInDataAnchor(0));
+    ge::GraphUtils::AddEdge(split_node->GetOutDataAnchor(1),
+                            relu2_node->GetInDataAnchor(0));
+  }
+
   static void CreateConcatOpDescGraph(ComputeGraphPtr graph) {
     OpDescPtr bn_op = std::make_shared<OpDesc>("batchnormal", "BatchNorm");
     OpDescPtr shape_op = std::make_shared<OpDesc>("shape", "Shape");
@@ -2873,44 +2914,7 @@ TEST_F(UTEST_fusion_engine_fe_graph_optimizer, single_op_scene_notask_failed) {
 
 TEST_F(UTEST_fusion_engine_fe_graph_optimizer, data_split_notask_succ) {
   ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test");
-  OpDescPtr data = std::make_shared<OpDesc>("data", DATA);
-  OpDescPtr split = std::make_shared<OpDesc>("split", SPLITD);
-  OpDescPtr relu1 = std::make_shared<OpDesc>("relu1", RELU);
-  OpDescPtr relu2 = std::make_shared<OpDesc>("relu2", RELU);
-
-  ge::GeShape shape1({2,4,9,16});
-  GeTensorDesc tensor_desc1(shape1, ge::FORMAT_NCHW, ge::DT_FLOAT16);
-  tensor_desc1.SetOriginFormat(ge::FORMAT_NCHW);
-  tensor_desc1.SetOriginDataType(ge::DT_FLOAT16);
-  tensor_desc1.SetOriginShape(shape1);
-  data->AddOutputDesc(tensor_desc1);
-  split->AddInputDesc(tensor_desc1);
-
-  ge::GeShape shape2({1,4,9,16});
-  GeTensorDesc tensor_desc2(shape2, ge::FORMAT_NCHW, ge::DT_FLOAT16);
-  tensor_desc2.SetOriginFormat(ge::FORMAT_NCHW);
-  tensor_desc2.SetOriginDataType(ge::DT_FLOAT16);
-  tensor_desc2.SetOriginShape(shape2);
-  split->AddOutputDesc(tensor_desc2);
-  split->AddOutputDesc(tensor_desc2);
-  relu1->AddInputDesc(tensor_desc2);
-  relu2->AddInputDesc(tensor_desc2);
-
-  (void)ge::AttrUtils::SetInt(split, SPLIT_DIM, 0);
-  (void)ge::AttrUtils::SetInt(relu1, ge::ATTR_NAME_IMPLY_TYPE, static_cast<int>(domi::ImplyType::TVM));
-  (void)ge::AttrUtils::SetInt(relu2, ge::ATTR_NAME_IMPLY_TYPE, static_cast<int>(domi::ImplyType::TVM));
-
-  NodePtr data_node = graph->AddNode(data);
-  NodePtr split_node = graph->AddNode(split);
-  NodePtr relu1_node = graph->AddNode(relu1);
-  NodePtr relu2_node = graph->AddNode(relu2);
-
-  ge::GraphUtils::AddEdge(data_node->GetOutDataAnchor(0),
-                          split_node->GetInDataAnchor(0));
-  ge::GraphUtils::AddEdge(split_node->GetOutDataAnchor(0),
-                          relu1_node->GetInDataAnchor(0));
-  ge::GraphUtils::AddEdge(split_node->GetOutDataAnchor(1),
-                          relu2_node->GetInDataAnchor(0));
+  CreateDataSplitOpDescGraph(graph);
   Status status = split_n_optimizer.SetFusionVirtualOp(*(graph.get()));
   EXPECT_EQ(fe::SUCCESS, status);
   for (auto node : graph->GetDirectNode()) {
@@ -2919,6 +2923,60 @@ TEST_F(UTEST_fusion_engine_fe_graph_optimizer, data_split_notask_succ) {
       bool no_task = false;
       ge::AttrUtils::GetBool(node->GetOpDesc(), ge::ATTR_NAME_NOTASK, no_task);
       EXPECT_EQ(no_task, true);
+    }
+  }
+}
+
+TEST_F(UTEST_fusion_engine_fe_graph_optimizer, split_root_graph_unknown_notask_succ) {
+  ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test");
+  CreateDataSplitOpDescGraph(graph);
+
+  ge::ComputeGraphPtr root_graph = std::make_shared<ge::ComputeGraph>("root_graph");
+  ge::AttrUtils::SetBool(root_graph, "_graph_unknown_flag", true);
+  graph->SetParentGraph(root_graph);
+
+  Status status = split_n_optimizer.SetFusionVirtualOp(*(graph.get()));
+  EXPECT_EQ(fe::SUCCESS, status);
+  for (auto node : graph->GetDirectNode()) {
+    string op_type = node->GetType();
+    if (op_type == SPLITD) {
+      bool no_task = false;
+      ge::AttrUtils::GetBool(node->GetOpDesc(), ge::ATTR_NAME_NOTASK, no_task);
+      EXPECT_EQ(no_task, true);
+    }
+  }
+}
+
+TEST_F(UTEST_fusion_engine_fe_graph_optimizer, split_owner_graph_unknown_notask_fail1) {
+  ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test");
+  CreateDataSplitOpDescGraph(graph);
+  ge::AttrUtils::SetBool(graph, "_dynamic_shape_partitioned", true);
+
+  Status status = split_n_optimizer.SetFusionVirtualOp(*(graph.get()));
+  EXPECT_EQ(fe::SUCCESS, status);
+  for (auto node : graph->GetDirectNode()) {
+    string op_type = node->GetType();
+    if (op_type == SPLITD) {
+      bool no_task = false;
+      ge::AttrUtils::GetBool(node->GetOpDesc(), ge::ATTR_NAME_NOTASK, no_task);
+      EXPECT_EQ(no_task, false);
+    }
+  }
+}
+
+TEST_F(UTEST_fusion_engine_fe_graph_optimizer, split_owner_graph_unknown_notask_fail2) {
+  ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test");
+  CreateDataSplitOpDescGraph(graph);
+  ge::AttrUtils::SetBool(graph, "_graph_unknown_flag", true);
+
+  Status status = split_n_optimizer.SetFusionVirtualOp(*(graph.get()));
+  EXPECT_EQ(fe::SUCCESS, status);
+  for (auto node : graph->GetDirectNode()) {
+    string op_type = node->GetType();
+    if (op_type == SPLITD) {
+      bool no_task = false;
+      ge::AttrUtils::GetBool(node->GetOpDesc(), ge::ATTR_NAME_NOTASK, no_task);
+      EXPECT_EQ(no_task, false);
     }
   }
 }

@@ -24,7 +24,9 @@ class ConcatQuantFusionPass : public PatternFusionBasePass {
   bool CanForwardQuant(const ge::NodePtr &concat_node) const;
   Status CheckConcatOpAligned(const ge::NodePtr &concat_node, const ge::DataType &quant_data_type) const;
   bool IsSameQuant(ge::NodePtr original_node, ge::NodePtr new_node) const;
-  bool CanFusionWithQuant(const ge::NodePtr &node) const;
+  bool CanFusionWithQuantwithoutFixpipe(const ge::NodePtr &node) const;
+  bool CanFusionWithQuant(const ge::NodePtr &node,
+                          const std::map<std::string, std::vector<std::string>>::const_iterator &intr_iter) const;
   Status InsertAndMergeQuantNode(ge::ComputeGraph &graph, ge::NodePtr &quant_node, ge::NodePtr &concat_node,
                                  vector<ge::NodePtr> &fusion_nodes) const;
   Status MergeQuantNode(ge::ComputeGraph &graph, vector<ge::NodePtr> &quant_nodes) const;

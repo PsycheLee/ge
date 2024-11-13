@@ -14,15 +14,15 @@
 #include "common/fe_log.h"
 
 namespace fe {
-extern const string kAiCoreSpecLbl;
+extern const std::string kAiCoreSpecLbl;
 
 class BasicEstimator {
  public:
   BasicEstimator();
 
   virtual ~BasicEstimator();
-  static inline uint64_t GetUintParam(PlatFormInfos &platform_info, const string &label, const string &key) {
-    string val_str;
+  static inline uint64_t GetUintParam(PlatFormInfos &platform_info, const std::string &label, const std::string &key) {
+    std::string val_str;
     (void)platform_info.GetPlatformRes(label, key, val_str);
     return static_cast<uint64_t>(std::atoi(val_str.c_str()));
   }

@@ -895,7 +895,7 @@ TEST_F(STEST_concat_quant_fusion_pass, relu6_concat_quant_success_Ascend310B1) {
   InitWithSocVersion(soc_version_before, "");
 }
 
-TEST_F(STEST_concat_quant_fusion_pass, concat_quant_failed_bs9sx1ac) {
+TEST_F(STEST_concat_quant_fusion_pass, concat_quant_success_bs9sx1ac) {
   std::string soc_version_before = PlatformUtils::Instance().GetSocVersion();
   printf("before ReadConfig socversion = %s", soc_version_before.c_str());
   InitWithSocVersion("Ascend310P3", "");
@@ -912,7 +912,7 @@ TEST_F(STEST_concat_quant_fusion_pass, concat_quant_failed_bs9sx1ac) {
     Status status = PassManager::Run(*graph, passes);
     DumpGraph(graph, "test");
     size_t node_num = graph->GetDirectNodesSize();
-    EXPECT_EQ(node_num, 9);
+    EXPECT_EQ(node_num, 10);
     printf("node_num:%d\n", node_num);
   }
   InitWithSocVersion(soc_version_before, "");

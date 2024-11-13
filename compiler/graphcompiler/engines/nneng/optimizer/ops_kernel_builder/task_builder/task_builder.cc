@@ -420,7 +420,7 @@ Status TaskBuilder::GenerateOpArgsFormat(const ge::OpDescPtr &op_desc, std::stri
     return FAILED;
   }
   args_format_str = args_construct.GetArgsFormatString();
-  FE_LOGD("Node[%s] gen args format %s.", op_desc->GetNamePtr(), args_format_str.c_str());
+  FE_LOGD("Node[%s][%s] gen args format %s.", op_desc->GetNamePtr(), op_desc->GetTypePtr(), args_format_str.c_str());
   return SUCCESS;
 }
 
