@@ -119,6 +119,7 @@ class UdfExecutorClient : public PneExecutorClient {
   // guard bind pids
   std::mutex pid_mutex_;
   std::set<int32_t> bind_pids_;
+  std::atomic<uint32_t> get_proc_status_failed_times_{0U};
 };
 }  // namespace ge
 #endif  // AIR_RUNTIME_HETEROGENEOUS_DEPLOY_EXECFWK_UDF_EXECUTOR_CLIENT_H_

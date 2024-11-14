@@ -515,9 +515,18 @@ ProcStatus UdfExecutorClient::GetSubProcStatStartByPm() {
 
   std::map<pid_t, ProcStatus> stats;
   if (TsdClient::GetInstance().GetProcStatus(GetDeviceId(), pids, stats, PNE_ID_UDF) != SUCCESS) {
-    GELOGE(FAILED, "Failed to get udf process status, device_id = %d, pid = %s.", GetDeviceId(),
-            ToString(pids).c_str());
-    return ProcStatus::EXITED;
+    ++get_proc_status_failed_times_;
+    GELOGE(FAILED, "Failed to get udf process status, device_id = %d, pid = %s, failed times=%u.", GetDeviceId(),
+           ToString(pids).c_str(), get_proc_status_failed_times_.load());
+    constexpr uint32_t kMaxAllowGetFailedTimes = 3U;
+    if (get_proc_status_failed_times_.load() < kMaxAllowGetFailedTimes) {
+      return ProcStatus::EXITED;
+    }
+    for (auto pid : pids) {
+      stats[pid] = ProcStatus::EXITED;
+    }
+  } else {
+    get_proc_status_failed_times_.store(0U);
   }
   return PostProcSubProcessStatus(stats);
 }
