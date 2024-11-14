@@ -498,6 +498,7 @@ ge::graphStatus ProcMixVectorCoreTask(const KernelContext *context, MixLaunchArg
   auto io_num = context->GetInputValue<size_t>(static_cast<size_t>(InputCommon::kIoNum));
   int32_t mix_start = addr_start + (io_num << 1);
   auto mix_args = context->GetInputPointer<MixCoreArgs>(mix_start);
+  FE_ASSERT_NOTNULL(mix_args);
   auto mix_para = CalcMixTaskParaByType(launch_args, mix_args);
   if (!mix_para.need_sub_task) {
     mix_prof_data.sub_task_enable = false;
