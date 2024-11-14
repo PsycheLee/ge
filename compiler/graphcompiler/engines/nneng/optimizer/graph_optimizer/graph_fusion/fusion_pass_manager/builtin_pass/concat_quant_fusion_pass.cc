@@ -111,7 +111,7 @@ Status ConcatQuantFusionPass::AnchorsCheck(ge::NodePtr &concat_node, ge::NodePtr
     return NOT_CHANGED;
   }
   if (!(HasQuantToBeMerged(concat_node, quant_node) || CanForwardQuant(concat_node))) {
-    FE_LOGD("Quant node[%s] has no quant node to merge, not fusion.", quant_node->GetName().c_str());
+    FE_LOGD("Fusion conditions are not met, not fusion.");
     return NOT_CHANGED;
   }
   // move quant node to concat input node
@@ -146,6 +146,7 @@ bool ConcatQuantFusionPass::HasQuantToBeMerged(const ge::NodePtr &concat_node,
       }
     }
   }
+  FE_LOGD("Quant node[%s] has no quant node to merge, not fusion.", quant_node->GetName().c_str());
   return false;
 }
 
@@ -186,7 +187,7 @@ bool ConcatQuantFusionPass::CanForwardQuant(const ge::NodePtr &concat_node) cons
 
 bool ConcatQuantFusionPass::CanFusionWithQuantwithoutFixpipe(const ge::NodePtr &node) const {
   if (node->GetInAllNodes().empty()) {
-    FE_LOGD("[GraphOpt][ConcatQuatFus][CanFusionWithQuantwithoutFixpipe] relu innode is empty, not fusion.");
+    FE_LOGD("The input of the concat node's input is empty.");
     return false;
   }
   auto innode_type = node->GetType();
