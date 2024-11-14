@@ -1608,6 +1608,6 @@ Status CheckOptimizationOptionValid(const std::map<std::string, std::string> &op
     }
     GE_ASSERT_GRAPH_SUCCESS(OptimizationOption::IsOptionValueValid(ge_opt.first, ge_opt.second, iter->second.checker));
   }
-  return GRAPH_SUCCESS;
+  return SUCCESS;
 }
 }  // namespace ge

@@ -1588,6 +1588,60 @@ TEST_F(UtestGeApi, Session_oo_init_param_invalid) {
   graph_options[OO_CONSTANT_FOLDING] = "0";
   EXPECT_NE(session.AddGraph(graph_id, graph, graph_options), SUCCESS);
 
+  GEFinalize();
+  GetThreadLocalContext().SetGlobalOption({});
+  GetThreadLocalContext().SetSessionOption({});
+  GetThreadLocalContext().SetGraphOption({});
+  GetThreadLocalContext().GetOo().Initialize({}, OptionRegistry::GetInstance().GetRegisteredOptTable());
+}
+
+TEST_F(UtestGeApi, Session_export_compile_stat_valid) {
+  GetThreadLocalContext().GetOo().Initialize({}, {});
+  std::map<std::string, std::string> global_options;
+  std::string opt_value;
+  global_options[OPTION_EXPORT_COMPILE_STAT] = "0";
+  EXPECT_EQ(GEInitialize(global_options), SUCCESS);
+  EXPECT_EQ(GetThreadLocalContext().GetOption(OPTION_EXPORT_COMPILE_STAT, opt_value), ge::GRAPH_SUCCESS);
+  EXPECT_EQ(opt_value, "0");
+
+  std::map<std::string, std::string> session_options;
+  session_options[OPTION_EXPORT_COMPILE_STAT] = "1";
+  Session session(session_options);
+  EXPECT_EQ(GetThreadLocalContext().GetOption(OPTION_EXPORT_COMPILE_STAT, opt_value), ge::GRAPH_SUCCESS);
+  EXPECT_EQ(opt_value, "1");
+
+  GraphId graph_id = 1;
+  ComputeGraphPtr compute_graph = gert::ShareGraph::AicoreGraph();
+  Graph graph = GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph);
+  std::map<std::string, std::string> graph_options;
+  graph_options[OPTION_EXPORT_COMPILE_STAT] = "2";
+  EXPECT_EQ(session.AddGraph(graph_id, graph, graph_options), SUCCESS);
+  EXPECT_EQ(GetThreadLocalContext().GetOption(OPTION_EXPORT_COMPILE_STAT, opt_value), ge::GRAPH_SUCCESS);
+  EXPECT_EQ(opt_value, "2");
+
+  vector<Tensor> inputs;
+  vector<Tensor> outputs;
+  EXPECT_NE(session.RunGraph(graph_id, inputs, outputs), SUCCESS);
+  EXPECT_EQ(GetThreadLocalContext().GetOption(OPTION_EXPORT_COMPILE_STAT, opt_value), ge::GRAPH_SUCCESS);
+  EXPECT_EQ(opt_value, "2");
+  std::string oo_value;
+  EXPECT_EQ(GetThreadLocalContext().GetOo().GetValue(OPTION_EXPORT_COMPILE_STAT, oo_value), ge::GRAPH_SUCCESS);
+  EXPECT_EQ(oo_value, "2");
+
+  GEFinalize();
+  GetThreadLocalContext().SetGlobalOption({});
+  GetThreadLocalContext().SetSessionOption({});
+  GetThreadLocalContext().SetGraphOption({});
+  GetThreadLocalContext().GetOo().Initialize({}, OptionRegistry::GetInstance().GetRegisteredOptTable());
+}
+
+TEST_F(UtestGeApi, Session_export_compile_stat_invalid) {
+  GetThreadLocalContext().GetOo().Initialize({}, {});
+  std::map<std::string, std::string> global_options;
+  std::string opt_value;
+  global_options[OPTION_EXPORT_COMPILE_STAT] = "3";
+  EXPECT_NE(GEInitialize(global_options), SUCCESS);
+  EXPECT_NE(GetThreadLocalContext().GetOption(OPTION_EXPORT_COMPILE_STAT, opt_value), ge::GRAPH_SUCCESS);
   GetThreadLocalContext().SetGlobalOption({});
   GetThreadLocalContext().SetSessionOption({});
   GetThreadLocalContext().SetGraphOption({});

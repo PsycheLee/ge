@@ -1925,7 +1925,6 @@ TEST(UtestIrBuild, ir_build_oo_init) {
   Graph graph_1 = BuildIrGraph1();
   ModelBufferData model_1;
 
-  dlog_setlevel(0, 0, 0);
   std::map<std::string, std::string> global_options = {
       {ge::SOC_VERSION, "Ascend910"},
       {ge::OPTION_HOST_ENV_OS, "linux"},
@@ -1954,7 +1953,6 @@ TEST(UtestIrBuild, ir_build_oo_init_param_invalid) {
   Graph graph_1 = BuildIrGraph1();
   ModelBufferData model_1;
 
-  dlog_setlevel(0, 0, 0);
   std::map<std::string, std::string> global_options;
   global_options[OO_LEVEL] = "O4";
   EXPECT_NE(ge::aclgrphBuildInitialize(global_options), GRAPH_SUCCESS);
@@ -1976,6 +1974,57 @@ TEST(UtestIrBuild, ir_build_oo_init_param_invalid) {
 
   build_options[OO_CONSTANT_FOLDING] = "0";
   EXPECT_NE(ge::aclgrphBuildModel(graph_1, build_options, model_1), GRAPH_SUCCESS);
+
+  aclgrphBuildFinalize();
+  system(("rm -rf " + opp_path).c_str());
+
+  GetThreadLocalContext().SetGlobalOption({});
+  GetThreadLocalContext().SetSessionOption({});
+  GetThreadLocalContext().SetGraphOption({});
+  GetThreadLocalContext().GetOo().Initialize({}, OptionRegistry::GetInstance().GetRegisteredOptTable());
+}
+
+TEST(UtestIrBuild, ir_build_export_compile_stat_valid) {
+  const auto opp_path = ConstructOppEnv();
+  Graph graph_1 = BuildIrGraph1();
+  ModelBufferData model_1;
+  std::string opt_value("-1");
+  EXPECT_EQ(GetThreadLocalContext().GetOption(OPTION_EXPORT_COMPILE_STAT, opt_value), ge::GRAPH_SUCCESS);
+  EXPECT_EQ(opt_value, "2");
+
+
+  std::map<std::string, std::string> global_options;
+  std::map<std::string, std::string> build_options;
+  global_options[OPTION_EXPORT_COMPILE_STAT] = "0";
+  EXPECT_EQ(ge::aclgrphBuildInitialize(global_options), GRAPH_SUCCESS);
+  EXPECT_NE(ge::aclgrphBuildModel(graph_1, build_options, model_1), GRAPH_SUCCESS);
+  EXPECT_EQ(GetThreadLocalContext().GetOption(OPTION_EXPORT_COMPILE_STAT, opt_value), ge::GRAPH_SUCCESS);
+  EXPECT_EQ(opt_value, "0");
+
+  build_options[OPTION_EXPORT_COMPILE_STAT] = "2";
+  Graph graph_2 = BuildIrGraph1();
+  EXPECT_NE(ge::aclgrphBuildModel(graph_2, build_options, model_1), GRAPH_SUCCESS);
+  EXPECT_EQ(GetThreadLocalContext().GetOption(OPTION_EXPORT_COMPILE_STAT, opt_value), ge::GRAPH_SUCCESS);
+  EXPECT_EQ(opt_value, "2");
+
+  aclgrphBuildFinalize();
+  system(("rm -rf " + opp_path).c_str());
+
+  GetThreadLocalContext().SetGlobalOption({});
+  GetThreadLocalContext().SetSessionOption({});
+  GetThreadLocalContext().SetGraphOption({});
+  GetThreadLocalContext().GetOo().Initialize({}, OptionRegistry::GetInstance().GetRegisteredOptTable());
+}
+
+TEST(UtestIrBuild, ir_build_export_compile_stat_invalid) {
+  GetThreadLocalContext().GetOo().Initialize({}, {});
+  const auto opp_path = ConstructOppEnv();
+  Graph graph_1 = BuildIrGraph1();
+  ModelBufferData model_1;
+  std::string opt_value("-1");
+  std::map<std::string, std::string> global_options;
+  global_options[OPTION_EXPORT_COMPILE_STAT] = "3";
+  EXPECT_NE(ge::aclgrphBuildInitialize(global_options), GRAPH_SUCCESS);
 
   aclgrphBuildFinalize();
   system(("rm -rf " + opp_path).c_str());
