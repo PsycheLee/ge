@@ -9,9 +9,10 @@
 
 #include "graph/passes/shape_optimize/infershape_pass.h"
 #include <unordered_set>
+
 #include "common/checker.h"
 #include "common/util/error_manager/error_manager.h"
-#include "framework/common/debug/ge_log.h"
+#include "common/util/mem_utils.h"
 #include "analyzer/analyzer.h"
 #include "framework/common/util.h"
 #include "graph/shape_refiner.h"
@@ -300,8 +301,11 @@ graphStatus InferShapePass::UpdateOutputFromSubgraphs(const std::vector<GeTensor
                                                       const GeTensorDescPtr &dst) {
   GELOGD("Enter update parent node shape for class branch op process");
   // check sub_graph shape.If not same ,do unknown shape process
-  auto ref_out_tensor = src.at(0);
-  ge::GeShape &ref_out_tensor_shape = ref_out_tensor->MutableShape();
+  const auto &ref_out_tensor = src.at(0);
+  GeTensorDescPtr tmp_dst = MakeShared<GeTensorDesc>();
+  UpdateShapeAndDType(ref_out_tensor, tmp_dst);
+  GeShape &ref_out_tensor_shape = tmp_dst->MutableShape();
+
   for (auto &tensor : src) {
     if (ref_out_tensor->GetDataType() != tensor->GetDataType()) {
       REPORT_INNER_ERROR("E19999", "Does not support diff dtype among all ref output, shape:%s",
@@ -314,7 +318,7 @@ graphStatus InferShapePass::UpdateOutputFromSubgraphs(const std::vector<GeTensor
       GELOGD("Shape from subgraph size: %lu, ref_out_tensor_shape size: %lu", shape.GetShapeSize(),
              ref_out_tensor_shape.GetShapeSize());
       ref_out_tensor_shape = GeShape(UNKNOWN_RANK);
-      (void)ref_out_tensor->SetShapeRange({});
+      (void)tmp_dst->SetShapeRange({});
       break;
     }
     for (size_t j = 0; j < ref_out_tensor_shape.GetDims().size(); j++) {
@@ -326,7 +330,7 @@ graphStatus InferShapePass::UpdateOutputFromSubgraphs(const std::vector<GeTensor
       (void)ref_out_tensor_shape.SetDim(j, UNKNOWN_DIM);
     }
   }
-  UpdateShapeAndDType(ref_out_tensor, dst);
+  UpdateShapeAndDType(tmp_dst, dst);
   return GRAPH_SUCCESS;
 }
 graphStatus InferShapePass::UpdateOutputFromSubgraphsForMultiDims(const std::vector<GeTensorDescPtr> &src,

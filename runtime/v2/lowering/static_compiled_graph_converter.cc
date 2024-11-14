@@ -9,6 +9,7 @@
 
 #include <queue>
 #include "graph_converter.h"
+#include "node_converter_utils.h"
 #include "register/node_converter_registry.h"
 #include "graph_builder/assign_device_mem.h"
 #include "graph/utils/node_utils.h"
@@ -378,10 +379,14 @@ const LowerResult *BuildKnownSubgraphOutputs(const ge::NodePtr &node, LowerInput
       lower_result.out_shapes.resize(src_index + 1U);
       lower_result.out_addrs.resize(src_index + 1U);
     }
-    lower_result.out_shapes[src_index] = inputs.input_shapes[dst_index];
+    // get Netoutput input shape as graph out_shape, in case static graph has shape_uncontinousely optimize
+    const auto &input_desc = node->GetOpDesc()->GetInputDescPtr(in_anchor->GetIdx());
+    auto input_shape = NodeConverterUtils::CreateOutputShape(input_desc);
+    lower_result.out_shapes[src_index] = input_shape;
     lower_result.out_addrs[src_index] = inputs.input_addrs[dst_index];
     lower_result.order_holders = ordered_inputs;
   }
+
   for (auto node_and_lower_result : node_and_lower_results) {
     auto &in_node = node_and_lower_result.first;
     GELOGI("Start assemble lower result of node %s type %s", in_node->GetNamePtr(), in_node->GetTypePtr());
