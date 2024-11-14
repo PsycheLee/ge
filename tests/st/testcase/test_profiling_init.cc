@@ -72,15 +72,14 @@ TEST_F(ProfilingInitTest, test_shut) {
   auto ret = profiling_init.Init(options);
   EXPECT_EQ(ret, ge::SUCCESS);
   profiling_init.ShutDownProfiling();
-  unsetenv("PROFILING_MODE");
-}
 
-TEST_F(ProfilingInitTest, test_shut_fail) {
+  // MsprofFinalize fail
   const char_t * const kEnvValue = "MS_PROF_FINALIZE_FAIL";
   mmSetEnv(kEnvValue, "mock_fail", 1);
-  auto &profiling_init = ge::ProfilingInit::Instance();
   profiling_init.ShutDownProfiling();
+
   unsetenv(kEnvValue);
+  unsetenv("PROFILING_MODE");
 }
 
 TEST_F(ProfilingInitTest, test_init_failed) {

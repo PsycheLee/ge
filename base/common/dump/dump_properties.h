@@ -134,6 +134,8 @@ class DumpProperties {
 
   Status CheckEnableDump(const std::string &input) const;
 
+  bool IsNeedDump(const std::string &model, const std::string &om_name, const std::string &op_name) const;
+
   std::string enable_dump_;
   std::string enable_dump_debug_;
 

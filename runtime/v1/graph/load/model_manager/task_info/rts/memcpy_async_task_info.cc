@@ -50,7 +50,8 @@ Status MemcpyAsyncTaskInfo::Init(const domi::TaskDef &task_def, DavinciModel *co
   // todo: 对于model with queue的场景, memcpy链接到了model io后，不能支持零拷贝，不能把自身转换成二级指针拷贝
   // 原因：model with queue的场景，memcpy链接到了model io后，如果支持零拷贝，他的零拷贝动作是device aicpu来完成的
   // memcpy把自己转换成二级指针拷贝后的args 是ts内存，device aicpu没有访问ts内存的权限，无法完成两拷贝刷新args的动作
-  if (((iow_addrs.input_logic_addrs[0].support_refresh) || (iow_addrs.output_logic_addrs[0].support_refresh)) &&
+  if (((iow_addrs.input_logic_addrs[0].support_refresh) || (iow_addrs.output_logic_addrs[0].support_refresh)
+      || davinci_model->GetPhysicalMemoryRefreshable()) &&
       (!((davinci_model_->IsArgsUpdateByDeviceAicpu()) && (args_placement == ArgsPlacement::kArgsPlacementTs)))) {
     GE_ASSERT_TRUE((args[static_cast<size_t>(args_placement)].dev_addr != 0U),
                    "[Check][Param] Op:%s, args_placement:%d, dev addr is nullptr.",
