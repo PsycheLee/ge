@@ -1384,6 +1384,8 @@ ComputeGraphPtr BuildSubGraphWithDiffStream() {
   const auto &d = root_builder.AddNode("d", ADD, 1, 1, 1, {1, 1, 44, 448});
   const auto &netout = root_builder.AddNode("NETOUTPUT", NETOUTPUT, 1, 0, 1, {1, 1, 44, 448});
 
+  data->GetOpDescBarePtr()->SetOpKernelLibName(kEngineNameGeLocal);
+  partitioncall0->GetOpDescBarePtr()->SetOpKernelLibName(kEngineNameGeLocal);
   root_builder.AddDataEdge(data, 0, a, 0);
   root_builder.AddDataEdge(a, 0, partitioncall0, 0);
   root_builder.AddDataEdge(partitioncall0, 0, c, 0);
@@ -1404,6 +1406,7 @@ ComputeGraphPtr BuildSubGraphWithDiffStream() {
   const auto &partitioncall_0_netoutput = p0_sub_builder.AddNode("partitioncall_0_netoutput", NETOUTPUT, 1, 0, 1, {1, 1, 448, 448});
   AttrUtils::SetInt(partitioncall_0_data->GetOpDesc(), "_parent_node_index", 0);
   AttrUtils::SetInt(partitioncall_0_netoutput->GetOpDesc()->MutableInputDesc(0), "_parent_node_index", 0);
+  partitioncall_0_data->GetOpDescBarePtr()->SetOpKernelLibName(kEngineNameGeLocal);
 
   // workspace memory size
   p0_sub_builder.AddDataEdge(partitioncall_0_data, 0, b, 0);
@@ -1417,6 +1420,54 @@ ComputeGraphPtr BuildSubGraphWithDiffStream() {
     node->GetOpDesc()->SetStreamId(1);
   }
   root_graph->AddSubGraph(sub_graph0);
+  root_graph->TopologicalSorting();
+  return root_graph;
+}
+
+//     data
+//      |
+//      a (stream 2)
+//      +---------------+
+//      |               |
+//      b (stream 1)  RefNode (stream 0)
+//      |               |
+//      |               c (stream 0)
+//      |               |
+//      |               d (stream 0)
+//      |
+//   netoutput
+//
+ComputeGraphPtr BuildSingleOutputConnectMultiStreamAndRefNode() {
+  auto root_builder = block_mem_ut::GraphBuilder("root_graph");
+  const auto &data = root_builder.AddNode("data", DATA, 0, 1, 1, {1, 1, 44, 448});
+  const auto &a = root_builder.AddNode("a", ADD, 1, 1, 1, {1, 1, 44, 448});
+  const auto &b = root_builder.AddNode("b", ADD, 1, 1, 1, {1, 1, 448, 448});
+  const auto &ref_node = root_builder.AddNode("RefNode", ADD, 1, 1, 1, {1, 1, 448, 448});
+  const auto &c = root_builder.AddNode("c", ADD, 1, 1, 1, {1, 1, 44, 448});
+  const auto &d = root_builder.AddNode("d", ADD, 1, 1, 1, {1, 1, 44, 448});
+  const auto &netout = root_builder.AddNode("NETOUTPUT", NETOUTPUT, 1, 0, 1, {1, 1, 44, 448});
+
+  data->GetOpDescBarePtr()->SetOpKernelLibName(kEngineNameGeLocal);
+  root_builder.AddDataEdge(data, 0, a, 0);
+  root_builder.AddDataEdge(a, 0, b, 0);
+  root_builder.AddDataEdge(a, 0, ref_node, 0);
+  root_builder.AddDataEdge(ref_node, 0, c, 0);
+  root_builder.AddDataEdge(c, 0, d, 0);
+  root_builder.AddDataEdge(b, 0, netout, 0);
+
+  const auto &root_graph = root_builder.GetGraph();
+  for (auto node : root_graph->GetDirectNode()) {
+    node->GetOpDesc()->SetStreamId(0);
+  }
+  a->GetOpDesc()->SetStreamId(2);
+  b->GetOpDesc()->SetStreamId(1);
+
+  AttrUtils::SetBool(ref_node->GetOpDesc(), ATTR_NAME_REFERENCE, true);
+  auto input_name = ref_node->GetOpDescBarePtr()->GetInputNameByIndex(0);
+  std::map<std::string, uint32_t> output_name_idx;
+  output_name_idx.insert(std::make_pair(input_name, 0));
+  ref_node->GetOpDescBarePtr()->UpdateOutputName(output_name_idx);
+
   root_graph->TopologicalSorting();
   return root_graph;
 }

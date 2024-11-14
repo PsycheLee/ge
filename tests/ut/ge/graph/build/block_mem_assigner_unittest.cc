@@ -603,6 +603,59 @@ TEST_F(UtestBlockMemAssigner, SubgraphDataStreamIsDifferentWithInput_CheckReuse)
   EXPECT_TRUE(has_checked);
 }
 
+//     data
+//      |
+//      a (stream 2)
+//      +---------------+
+//      |               |
+//      b (stream 1)  RefNode (stream 0)
+//      |               |
+//      |               c (stream 0)
+//      |               |
+//      |               d (stream 0)
+//      |
+//   netoutput
+//
+// a单输出多引用，同时给b和 RefNode， 流不同。
+// 校验a所在block的out_stream_count_为2（block的out_stream_count实际就是block上最后一个节点的）
+//
+// 要解决的问题: a的输出实际是给到了两个stream，但是在二级复用时，调用MemoryBlock::GetLifeEnd获取block的life end时，
+// node_type_index_list_.back().out_stream_count_ 实际为1，导致误判。
+//
+// 同时也修改了GetNodeMaxLifeBySymbol中streams添加的逻辑，对于partitioned_call，data这种节点，并不执行，没有真正的stream，
+// 所以不往streams中添加。否则SubgraphDataStreamIsDifferentWithInput_CheckReuse这个用例中的场景，由于partitioncall0是流0，b是流1，
+// 所以会认为a的输出给到了2个流，但是实际上partitioned_call不执行，且子图中data也不执行，所以a的内存只给到了b，也就是流1.
+TEST_F(UtestBlockMemAssigner, SingleOutputConnectMultiStreamAndRefNode_CheckBlockOutStreamCount) {
+  ge::ComputeGraphPtr graph = BuildSingleOutputConnectMultiStreamAndRefNode();
+  MemAssistInfo mem_assist_info;
+  mem_assist_info.compute_graph = graph;
+  auto ret = GraphUtils::GetRefMapping(graph, mem_assist_info.symbol_to_anchors,
+                                       mem_assist_info.anchor_to_symbol);
+  EXPECT_EQ(ret, SUCCESS);
+  std::vector<int64_t> ranges;
+  BinaryBlockMemAssigner assigner(mem_assist_info);
+  assigner.SetReuseStrategy(ReuseStrategy{false, true, false, true});
+  assigner.GetMemoryRanges(ranges);
+  assigner.AssignMemoryWithReuse(ranges);
+  const auto blocks = assigner.GetMemoryBlocks();
+  bool has_checked = false;
+  assigner.SetOpMemOffset(false);
+  for (const auto block : blocks) {
+    for (const auto &node : block->node_type_index_list_) {
+      if (node.mem_type_ != kOutput) {
+        continue;
+      }
+      if (node.node_->GetOpDesc()->GetName() == "a") {
+        EXPECT_EQ(block->NodeTypeIndexList().back().out_stream_count_, 2U);
+        EXPECT_EQ(block->GetLifeEnd(0), kMaxLifeTime);
+        EXPECT_EQ(block->GetLifeEnd(1), kMaxLifeTime);
+        has_checked = true;
+      }
+    }
+  }
+  EXPECT_TRUE(has_checked);
+}
+
 TEST_F(UtestBlockMemAssigner, SeperateAtomicCleanAndContinousInput) {
   ge::ComputeGraphPtr graph = std::make_shared<ge::ComputeGraph>("graph_continuous_input_reuse");
   /**
