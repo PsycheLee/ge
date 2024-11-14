@@ -2050,6 +2050,7 @@ ComputeGraphPtr BuildPhonyConcatWithOutputOffsetList() {
   root_graph->TopologicalSorting();
   return root_graph;
 }
+
 /*
           a
           |
@@ -2090,6 +2091,49 @@ ComputeGraphPtr BuildPhonySplitWithOutputOffsetList() {
   (void)AttrUtils::SetListInt(b->GetOpDescBarePtr(), ATTR_NAME_INPUT_OFFSET_LIST_FOR_CONTINUOUS, offset_list);
   (void)AttrUtils::SetListInt(c->GetOpDescBarePtr(), ATTR_NAME_INPUT_OFFSET_LIST_FOR_CONTINUOUS, offset_list);
 
+  const auto &root_graph = builder.GetGraph();
+
+  root_graph->TopologicalSorting();
+  return root_graph;
+}
+
+/*
+          a
+          |
+          ps
+         / \
+        b
+        \
+       netoutput
+*/
+ComputeGraphPtr BuildPhonySplitSuspendOutputWithOutputOffsetList() {
+  auto builder = block_mem_ut::GraphBuilder("root_graph");
+  const auto &a = builder.AddNode("a", ADD, 0, 1, 1, {120});
+  const auto &b = builder.AddNode("b", ADD, 1, 1, 1, {60});
+  const auto &ps = builder.AddNode("ps", "PhonySplit", 1, 2, 1, {60});
+  const auto &netoutput = builder.AddNode("partitioncall_0_netoutput", NETOUTPUT, 2, 0, 1, {60});
+
+  ps->GetOpDescBarePtr()->MutableInputDesc(0)->SetShape(GeShape(std::vector<int64_t>({120})));
+  int64_t tensor_size = 0;
+  TensorUtils::GetSize(*a->GetOpDescBarePtr()->MutableOutputDesc(0), tensor_size);
+  TensorUtils::SetSize(*ps->GetOpDescBarePtr()->MutableInputDesc(0), tensor_size);
+
+  int64_t mem_size = 0;
+  BlockMemAssigner::GetTensorSize(*b->GetOpDescBarePtr()->MutableOutputDesc(0), mem_size);
+  mem_size = (mem_size + 32) / 32 * 32 + 32;
+  TensorUtils::SetSize(*b->GetOpDescBarePtr()->MutableOutputDesc(0), mem_size);
+
+  builder.AddDataEdge(a, 0, ps, 0);
+  builder.AddDataEdge(ps, 0, b, 0);
+  builder.AddDataEdge(b, 0, netoutput, 0);
+
+  (void)AttrUtils::SetBool(ps->GetOpDesc(), ATTR_NAME_NOPADDING_CONTINUOUS_OUTPUT, true);
+  (void)AttrUtils::SetBool(ps->GetOpDesc(), ATTR_NAME_OUTPUT_REUSE_INPUT, true);
+  (void)AttrUtils::SetBool(ps->GetOpDesc(), ATTR_NAME_NOTASK, true);
+  (void)ge::AttrUtils::SetInt(ps->GetOpDesc(), ATTR_NAME_REUSE_INPUT_ON_DIM_INDEX, 0);
+
+  std::vector<int64_t> offset_list = {0, 240};
+  (void)AttrUtils::SetListInt(b->GetOpDescBarePtr(), ATTR_NAME_INPUT_OFFSET_LIST_FOR_CONTINUOUS, offset_list);
   const auto &root_graph = builder.GetGraph();
 
   root_graph->TopologicalSorting();

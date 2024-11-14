@@ -69,6 +69,7 @@ ComputeGraphPtr BuildContinuousInputAndOutputOffsetForBufferFusion();
 ComputeGraphPtr BuildPhonyConcatCascated();
 ComputeGraphPtr BuildPhonyConcatWithOutputOffsetList();
 ComputeGraphPtr BuildPhonySplitWithOutputOffsetList();
+ComputeGraphPtr BuildPhonySplitSuspendOutputWithOutputOffsetList();
 ComputeGraphPtr BuildPhonySplitCascated();
 ComputeGraphPtr BuildPhonySplitGraph();
 ComputeGraphPtr BuildHcomWithP2pMemoryType();
