@@ -38,12 +38,13 @@ void LLMDataDistV2Wrapper::Finalize() {
   }
 }
 
-std::pair<ge::Status, uint64_t> LLMDataDistV2Wrapper::Link(const std::map<uint64_t, uint32_t> &cluster2rank,
+std::pair<ge::Status, uint64_t> LLMDataDistV2Wrapper::Link(std::string &cluster_name,
+                                                           const std::map<uint64_t, uint32_t> &cluster2rank,
                                                            std::string &rank_table) {
   ge::Status ret = ge::FAILED;
   uint64_t comm_id = 0UL;
   if (llm_data_dist != nullptr) {
-    ret = llm_data_dist->Link(cluster2rank, rank_table, comm_id);
+    ret = llm_data_dist->Link(cluster_name, cluster2rank, rank_table, comm_id);
   }
   return {ret, comm_id};
 }

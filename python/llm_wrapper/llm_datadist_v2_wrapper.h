@@ -22,7 +22,8 @@ class LLMDataDistV2Wrapper {
 
   static void Finalize();
 
-  static std::pair<ge::Status, uint64_t> Link(const std::map<uint64_t, uint32_t> &cluster2rank,
+  static std::pair<ge::Status, uint64_t> Link(std::string &cluster_name,
+                                              const std::map<uint64_t, uint32_t> &cluster2rank,
                                               std::string &rank_table);
 
   static ge::Status Unlink(uint64_t comm_id);

@@ -29,7 +29,8 @@ class LLMDataDistV2 {
 
   void LLMDataDistFinalize();
 
-  ge::Status Link(const std::map<uint64_t, uint32_t> &cluster2rank, std::string &rank_table, uint64_t &comm_id);
+  ge::Status Link(std::string &cluster_name,
+                  const std::map<uint64_t, uint32_t> &cluster2rank, std::string &rank_table, uint64_t &comm_id);
 
   ge::Status Unlink(uint64_t comm_id);
 
