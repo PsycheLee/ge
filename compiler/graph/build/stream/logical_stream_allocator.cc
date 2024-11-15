@@ -352,9 +352,6 @@ Status NodeStreamUpdatePass::Run(ComputeGraphPtr graph, const std::vector<Subgra
         node->GetOpDesc()->SetStreamId(context.default_stream);
         GELOGD("Node %s of type %s in subgraph %s is assigned parent stream %ld (engine: %s).", node->GetName().c_str(),
                node->GetType().c_str(), subgraph->name.c_str(), context.default_stream, engine_name.c_str());
-      } else if (StreamUtils::IsEngineSkip(*subgraph) && (node->GetInNodesSize() == 0U)) {
-        GELOGD("[Skip][StreamIdAssign]Node %s of type %s in subgraph %s doesn't need (engine: %s).",
-               node->GetName().c_str(), node->GetType().c_str(), subgraph->name.c_str(), engine_name.c_str());
       } else {
         node->GetOpDesc()->SetStreamId(stream_id);
         GELOGD("[Assign][StreamId]id:%ld for Node %s of type %s in subgraph %s (engine: %s).", stream_id,
@@ -811,7 +808,7 @@ Status LogicalStreamAllocator::RunPasses(const ComputeGraphPtr &graph, const std
     } else if (status == NOT_CHANGED) {
       GELOGI("[Show][Status]Stream pass %s return NOT_CHANGED.", pass->GetName().c_str());
     } else {
-      REPORT_CALL_ERROR("E19999", "Stream pass %s run failed.", pass->GetName().c_str());
+      REPORT_CALL_ERROR("E19999", "The %s of stream pass run failed.", pass->GetName().c_str());
       GELOGE(status, "[Call][Run] Stream pass %s failed.", pass->GetName().c_str());
       return status;
     }
