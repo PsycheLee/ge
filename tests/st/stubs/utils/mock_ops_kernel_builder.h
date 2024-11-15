@@ -22,8 +22,9 @@ class MockOpsKernelBuilder : public FakeOpsKernelBuilder {
 };
 using GenerateTaskFun = std::function<Status(const Node &node, RunContext &context, std::vector<domi::TaskDef> &tasks)>;
 using MockOpsKernelBuilderPtr = std::shared_ptr<MockOpsKernelBuilder>;
-MockOpsKernelBuilderPtr MockForGenerateTask(const std::string &name, const GenerateTaskFun &func,
+MockOpsKernelBuilderPtr MockForGenerateTask(const std::string &engine_name, const GenerateTaskFun &func,
                                             MockOpsKernelBuilderPtr builder = nullptr);
+void TearDownForGenerateTask(const std::string &engine_name);
 MockOpsKernelBuilderPtr MockOnceForOnceSkipGenerateTask(const std::string &name, const GenerateTaskFun &func1,
                                                         const GenerateTaskFun &func2,
                                                         MockOpsKernelBuilderPtr builder = nullptr);

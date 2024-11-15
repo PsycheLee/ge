@@ -165,6 +165,9 @@ namespace {
     }
     return 0U;
   }
+  uint32_t TsdGetProcStatusFailed(const uint32_t device_id, ProcStatusParam *status, uint32_t num) {
+    return 100U;
+  }
   int32_t kEmbeddingGraphFlag = 0;
 }
 
@@ -9448,6 +9451,30 @@ TEST_F(STEST_helper_runtime, proxy_udf_proc_status_exit) {
   deployer::ExecutorRequest_BatchLoadModelMessage load_model_desc;
   udf_proxy_client.LoadModel(load_model_desc);
   ProcStatus status = udf_proxy_client.GetSubProcStat();
+  EXPECT_EQ(status, ProcStatus::EXITED);
+  TsdClient::GetInstance().Finalize();
+}
+
+TEST_F(STEST_helper_runtime, proxy_udf_proc_status_error) {
+  auto mock_mmpa = std::make_shared<MockMmpaForHeterogeneousRuntime>();
+  mock_mmpa->tsd_get_proc_status_func_ = (void *)TsdGetProcStatusFailed;
+  MmpaStub::GetInstance().SetImpl(mock_mmpa);
+  MockUdfProxyClient udf_proxy_client(0);
+  udf_proxy_client.model_id_to_pids_[0].emplace_back(111111111);
+  udf_proxy_client.model_id_to_pids_[1].emplace_back(222222222);
+  udf_proxy_client.pid_to_model_instances_name_[111111111] = {"model_111111111"};
+  udf_proxy_client.pid_to_model_instances_name_[222222222] = {"model_222222222"};
+  udf_proxy_client.pid_to_model_id_[111111111] = 0;
+  udf_proxy_client.pid_to_model_id_[222222222] = 1;
+  deployer::ExecutorRequest_BatchLoadModelMessage load_model_desc;
+  udf_proxy_client.LoadModel(load_model_desc);
+  ProcStatus status = udf_proxy_client.GetSubProcStat();
+  EXPECT_EQ(status, ProcStatus::EXITED);
+  EXPECT_EQ(udf_proxy_client.abnormal_model_instances_name_.size(), 0);
+  status = udf_proxy_client.GetSubProcStat();
+  EXPECT_EQ(udf_proxy_client.abnormal_model_instances_name_.size(), 0);
+  status = udf_proxy_client.GetSubProcStat();
+  EXPECT_EQ(udf_proxy_client.abnormal_model_instances_name_.size(), 2);
   EXPECT_EQ(status, ProcStatus::EXITED);
   TsdClient::GetInstance().Finalize();
 }

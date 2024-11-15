@@ -286,14 +286,15 @@ graphStatus InferBasePass::UpdateTensorDescToParentNodeOutput(const NodePtr &nod
                sub_graph->GetName().c_str(), node->GetName().c_str(), netoutput_in_anchor->GetIdx());
         return GRAPH_FAILED;
       }
-      GELOGI("Netoutput in anchor index is %d, input tensor dim is %zu", netoutput_in_anchor->GetIdx(),
+      GELOGI("Netoutput %s in anchor index is %d, input tensor dim is %zu", netoutput->GetNamePtr(),
+             netoutput_in_anchor->GetIdx(),
              netoutput_in_desc->GetShape().GetDimNum());
       int32_t ref_i;
       if (!AttrUtils::GetInt(netoutput_in_desc, ATTR_NAME_PARENT_NODE_INDEX, ref_i)) {
         // if there is no ref index on the TensorDesc, it means the output data will be ignored outer.
         continue;
       }
-      GELOGI("Parent node index of edge desc is %d", ref_i);
+      GELOGI("Parent node %s index of edge desc is %d", node->GetNamePtr(), ref_i);
       if (ref_i < 0 || static_cast<uint32_t>(ref_i) >= node->GetAllOutDataAnchorsSize()) {
         REPORT_INNER_ERROR("E19999",
                            "Invalid ref_index %d of parent node %s, ref_index should less than %u.", ref_i,

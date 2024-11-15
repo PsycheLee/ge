@@ -102,6 +102,23 @@ TEST_F(UtestSpecialNodeChecker, NoPaddingContinuousOutput_Check_WithOutputOffset
   EXPECT_NE(checker.Check(graph), SUCCESS);
 }
 
+/*
+          a
+          |
+          ps
+         / \
+        b
+        \
+       netoutput
+*/
+TEST_F(UtestSpecialNodeChecker, NoPaddingContinuousOutput_Check_WithOutputOffsetListAndSuspendOutput) {
+  auto graph = block_mem_ut::BuildPhonySplitSuspendOutputWithOutputOffsetList();
+  MemoryAssigner memory_assigner(graph);
+  map<uint64_t, size_t> mem_offset;
+  size_t zero_memory_size = 0;
+  EXPECT_EQ(memory_assigner.AssignMemory(mem_offset, zero_memory_size), GRAPH_SUCCESS);
+}
+
 //    a   b
 //     \ /
 //     hcom

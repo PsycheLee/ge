@@ -9,9 +9,38 @@
 
 #include "common/ge_common/ge_types.h"
 #include "common/checker.h"
+#include "graph/ge_context.h"
 #include "register/optimization_option_registry.h"
 
 namespace ge {
+namespace {
+std::string ValidValuesToString(std::set<std::string> valid_values) {
+  std::string valid_values_str;
+  size_t index = 0UL;
+  for (const auto &value : valid_values) {
+    valid_values_str += value;
+    index++;
+    if (index < valid_values.size()) {
+      valid_values_str += ", ";
+    }
+  }
+  return valid_values_str;
+}
+
+bool ExportCompileStatChecker(const std::string &opt_value) {
+  const static std::set<std::string> kExportCompileStatValidValues = {"0", "1", "2"};
+  if (kExportCompileStatValidValues.count(opt_value) == 0UL) {
+    auto reason = "valid value is: [" + ValidValuesToString(kExportCompileStatValidValues) + "]";
+    REPORT_INPUT_ERROR("E10001", std::vector<std::string>({"parameter", "value", "reason"}),
+                       std::vector<std::string>(
+                           {ge::GetContext().GetReadableName(OPTION_EXPORT_COMPILE_STAT), opt_value.c_str(), reason}));
+    GELOGE(ge::PARAM_INVALID, "[Check][Option] option[%s] value[%s] invalid, %s.",
+           ge::GetContext().GetReadableName(OPTION_EXPORT_COMPILE_STAT).c_str(), opt_value.c_str(), reason.c_str());
+    return false;
+  }
+  return true;
+}
+}  // namespace
 REG_OPTION(OO_CONSTANT_FOLDING)
     .LEVELS(OoLevel::kO1)
     .DEFAULT_VALUES({{OoLevel::kO1, "true"}, {OoLevel::kO3, "true"}})
@@ -34,18 +63,8 @@ bool TopoSortingModeValueChecker(const std::string &opt_value) {
   }
   std::set<std::string> valid_values = {"0", "1", "2", "3"};
   const auto iter = valid_values.find(opt_value);
-  std::string valid_values_str;
-  size_t index = 0UL;
-  for (const auto &value : valid_values) {
-    valid_values_str += value;
-    index++;
-    if (index < valid_values.size()) {
-      valid_values_str += ", ";
-    }
-  }
-  GE_ASSERT_TRUE(iter != valid_values.end(),
-      "Value of option topo_sorting_mode: %s is invalid, valid range is: [%s]",
-      opt_value.c_str(), valid_values_str.c_str());
+  GE_ASSERT_TRUE(iter != valid_values.end(), "Value of option topo_sorting_mode: %s is invalid, valid range is: [%s]",
+                 opt_value.c_str(), ValidValuesToString(valid_values).c_str());
   return true;
 }
 
@@ -56,4 +75,14 @@ REG_OPTION(OPTION_TOPOSORTING_MODE)
     .VISIBILITY({OoEntryPoint::kSession, OoEntryPoint::kIrBuild, OoEntryPoint::kAtc})
     .SHOW_NAME(OoEntryPoint::kAtc, "topo_sorting_mode", OoCategory::kModelTuning)
     .HELP("The option of graph topological sort, 0: BFS; 1: DFS(default); 2: RDFS; 3: StableRDFS(stable topo).");
+
+REG_OPTION(OPTION_EXPORT_COMPILE_STAT)
+    .LEVELS(OoLevel::kO3)
+    .DEFAULT_VALUES({{OoLevel::kO1, "2"}, {OoLevel::kO3, "2"}})
+    .CHECKER(ExportCompileStatChecker)
+    .VISIBILITY({OoEntryPoint::kSession, OoEntryPoint::kIrBuild, OoEntryPoint::kAtc})
+    .SHOW_NAME(OoEntryPoint::kAtc, "export_compile_stat", OoCategory::kDebug)
+    .HELP(
+        "The option of configuring statistics of the graph compiler, 0: Not Generate; 1: Generated when the program "
+        "exits; 2: Generated when graph compilation complete(default).");
 }  // namespace ge

@@ -247,8 +247,12 @@ ge::Status CommLinkManager::Initialize(const int32_t device_id) {
   return ge::SUCCESS;
 }
 
-ge::Status CommLinkManager::Link(const std::map<uint64_t, uint32_t> &cluster2rank, std::string &rank_table,
-                                 uint64_t &comm_id) {
+ge::Status CommLinkManager::Link(std::string &cluster_name, const std::map<uint64_t, uint32_t> &cluster2rank,
+                                 std::string &rank_table, uint64_t &comm_id) {
+  GE_CHK_BOOL_RET_STATUS(!cluster_name.empty(), ge::LLM_PARAM_INVALID,
+                         "param cluster_name can not be empty.");
+  GE_CHK_BOOL_RET_STATUS(cluster_name.size() < COMM_NAME_MAX_LENGTH, ge::LLM_PARAM_INVALID,
+                         "param cluster_name size should be smaller than:%u", COMM_NAME_MAX_LENGTH);
   GE_CHK_BOOL_RET_STATUS(cluster2rank.find(cluster_id_) != cluster2rank.end(), ge::LLM_PARAM_INVALID,
                          "local cluster id is not exist in cluster2rank");
   auto local_rank = cluster2rank.at(cluster_id_);
@@ -256,8 +260,12 @@ ge::Status CommLinkManager::Link(const std::map<uint64_t, uint32_t> &cluster2ran
   GE_CHK_BOOL_RET_STATUS(rtCtxSetCurrent(rt_context_) == RT_ERROR_NONE, ge::LLM_UNLINK_FAILED,
                          "Set runtime context failed.");
   HcclComm comm;
+  HcclCommConfig config{};
+  HcclAdapter::GetInstance().HcclCommConfigInit(&config);
+  GE_ASSERT_EOK(strcpy_s(config.hcclCommName, COMM_NAME_MAX_LENGTH, cluster_name.data()));
   // 1. call InitComm, sync interface
-  HcclResult ret = HcclAdapter::GetInstance().HcclCommInitClusterInfoMem(rank_table.c_str(), local_rank, &comm);
+  HcclResult ret =
+      HcclAdapter::GetInstance().HcclCommInitClusterInfoMemConfig(rank_table.c_str(), local_rank, &config, &comm);
   GE_CHK_BOOL_RET_STATUS(ret == HcclResult::HCCL_SUCCESS, ge::LLM_LINK_FAILED,
                          "Call HcclCommInitClusterInfoMem failed, ret:%d", ret);
   // 2. push PrepareMemArg

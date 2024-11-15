@@ -45,13 +45,20 @@ std::vector<bg::ValueHolderPtr> NodeConverterUtils::CreateOutputShapes(
   std::vector<bg::ValueHolderPtr> outputs;
   for (const auto &output_desc : output_tensor_descs) {
     StorageShape shape;
-    if (output_desc != nullptr) {
-      shape.MutableStorageShape() = GetShapeFromGeShape(output_desc->GetShape());
-      shape.MutableOriginShape() = GetShapeFromGeShape(output_desc->GetOriginShape());
-    }
-    outputs.emplace_back(bg::ValueHolder::CreateConst(&shape, sizeof(shape)));
+    auto output_shape = (output_desc == nullptr)
+                          ? bg::ValueHolder::CreateConst(&shape, sizeof(shape))
+                          : NodeConverterUtils::CreateOutputShape(output_desc);
+    outputs.emplace_back(output_shape);
   }
   return outputs;
+}
+
+bg::ValueHolderPtr NodeConverterUtils::CreateOutputShape(const ge::ConstGeTensorDescPtr &tensor_desc) {
+  GE_ASSERT_NOTNULL(tensor_desc);
+  StorageShape shape;
+  shape.MutableStorageShape() = GetShapeFromGeShape(tensor_desc->GetShape());
+  shape.MutableOriginShape() = GetShapeFromGeShape(tensor_desc->GetOriginShape());
+  return bg::ValueHolder::CreateConst(&shape, sizeof(shape));
 }
 
 Shape NodeConverterUtils::GetShapeFromGeShape(const ge::GeShape &ge_shape) {

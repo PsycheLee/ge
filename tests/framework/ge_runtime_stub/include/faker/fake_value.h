@@ -109,7 +109,7 @@ class TensorFaker {
 
 struct FakeTensors {
   FakeTensors(std::initializer_list<int64_t> shape, size_t num, void *mem_block = nullptr,
-              TensorPlacement = kOnDeviceHbm, ge::Format format = ge::FORMAT_ND);
+              TensorPlacement = kOnDeviceHbm, ge::Format format = ge::FORMAT_ND, ge::DataType datatype = ge::DT_FLOAT);
 
   void **GetAddrList() {
     return (void **)addrs_.data();

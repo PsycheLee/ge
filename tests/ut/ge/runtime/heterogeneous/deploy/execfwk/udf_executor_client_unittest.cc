@@ -257,10 +257,29 @@ TEST_F(UdfExecutorClientTest, TestGetProcStatusByTsdClient) {
   UdfExecutorClient client(0);
   client.start_by_pm_ = true;
   EXPECT_EQ(client.GetSubProcStat(), ProcStatus::NORMAL);
-  client.model_id_to_pids_[0].emplace_back(1111111111111);
-  client.model_id_to_pids_[1].emplace_back(2222222222222);
+  client.model_id_to_pids_[0].emplace_back(111111111);
+  client.model_id_to_pids_[1].emplace_back(222222222);
+  client.pid_to_model_instances_name_[111111111] = {"model_111111111"};
+  client.pid_to_model_instances_name_[222222222] = {"model_222222222"};
+  client.pid_to_model_id_[111111111] = 0;
+  client.pid_to_model_id_[222222222] = 1;
   EXPECT_EQ(client.GetSubProcStat(), ProcStatus::EXITED);
+  EXPECT_EQ(client.GetSubProcStat(), ProcStatus::EXITED);
+  // over max times,will clear model_id_to_pids_
+  EXPECT_EQ(client.GetSubProcStat(), ProcStatus::EXITED);
+  EXPECT_EQ(client.abnormal_model_instances_name_.size(), 2);
+  EXPECT_NE(client.abnormal_model_instances_name_.find(0), client.abnormal_model_instances_name_.cend());
+  EXPECT_NE(client.abnormal_model_instances_name_.find(1), client.abnormal_model_instances_name_.cend());
+  EXPECT_EQ(client.abnormal_model_instances_name_[0], std::vector<std::string>{"model_111111111"});
+  EXPECT_EQ(client.abnormal_model_instances_name_[1], std::vector<std::string>{"model_222222222"});
   stub->get_proc_status_func_ = (void *)TsdGetProcStatusExited;
+  // over max times will remove all model_id_to_pids_.
+  client.model_id_to_pids_[0].emplace_back(111111111);
+  client.model_id_to_pids_[1].emplace_back(222222222);
+  client.pid_to_model_instances_name_[111111111] = {"model_111111111"};
+  client.pid_to_model_instances_name_[222222222] = {"model_222222222"};
+  client.pid_to_model_id_[111111111] = 0;
+  client.pid_to_model_id_[222222222] = 1;
   MmpaStub::GetInstance().SetImpl(stub);
   EXPECT_EQ(client.GetSubProcStat(), ProcStatus::EXITED);
   TsdClient::GetInstance().Finalize();
