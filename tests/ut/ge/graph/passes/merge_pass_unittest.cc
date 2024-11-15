@@ -189,10 +189,7 @@ TEST_F(UtestGraphPassesMergePass, empty_input_cut_branch) {
   GraphUtils::AddEdge(node3->GetOutDataAnchor(0), merge_node3->GetInDataAnchor(2));
 
   /**
-   *      Merge
-   *        |
-   *        |
-   *  Op1  Op2 Merge2
+   *  Op1      Merge2
    *   \         |
    *    \       Op3
    *     \      /
@@ -206,15 +203,15 @@ TEST_F(UtestGraphPassesMergePass, empty_input_cut_branch) {
   EXPECT_EQ(node2->GetOutDataNodes().size(), 0);
   EXPECT_EQ(merge_node3->GetInDataNodes().at(0)->GetName(), "Op1");
   EXPECT_EQ(merge_node3->GetInDataNodes().at(1)->GetName(), "Op3");
+  EXPECT_EQ(graph_->GetDirectNodesSize(), 4UL);
+  EXPECT_EQ(graph_->FindNode("Merge"), nullptr);
+  EXPECT_EQ(graph_->FindNode("Op2"), nullptr);
 
   /**
-   *      Merge
-   *        |
-   *        |
-   *  Op1  Op2 Merge2
-   *   \         |
-   *    \       Op3
-   *     \.
+   *  Op1
+   *   \
+   *    \
+   *     \
    *      Merge3
    */
 
@@ -223,6 +220,9 @@ TEST_F(UtestGraphPassesMergePass, empty_input_cut_branch) {
   EXPECT_EQ(merge_node3->GetInDataNodes().size(), 1);
   EXPECT_EQ(merge_node3->GetInDataNodes().at(0)->GetName(), "Op1");
   EXPECT_EQ(node3->GetOutDataNodes().size(), 0);
+  EXPECT_EQ(graph_->GetDirectNodesSize(), 2UL);
+  EXPECT_EQ(graph_->FindNode("Merge2"), nullptr);
+  EXPECT_EQ(graph_->FindNode("Op3"), nullptr);
 }
 
 TEST_F(UtestGraphPassesMergePass, single_non_const_input) {

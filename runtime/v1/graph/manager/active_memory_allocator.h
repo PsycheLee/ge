@@ -329,7 +329,7 @@ class ExpandableActiveMemoryAllocatorImp {
 
 class ExpandableActiveMemoryAllocator : public ExpandableMemoryAllocator {
  public:
-  explicit ExpandableActiveMemoryAllocator(const uint32_t device_id = 0U)
+  explicit ExpandableActiveMemoryAllocator(const uint32_t device_id)
       : ExpandableMemoryAllocator(), device_id_(device_id),
         used_count_(0U),
         virtual_active_addr_(nullptr),
@@ -385,7 +385,8 @@ class ActiveMemoryAllocator {
  public:
   explicit ActiveMemoryAllocator(const uint32_t device_id = 0U)
       : memory_type_(RT_MEMORY_HBM), used_count_(0U), peak_size_(0U), maximum_active_addr_(nullptr),
-        device_id_(device_id), memory_size_(0), support_extend_memory_full_(false) {}
+        device_id_(device_id), memory_size_(0), support_extend_memory_full_(false),
+        expandable_memory_allocator_(device_id) {}
 
   virtual ~ActiveMemoryAllocator() = default;
 
