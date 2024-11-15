@@ -18,6 +18,7 @@
 namespace gert {
 constexpr uint32_t kMaxPrefetchLen = 120U * 1024U * 1024U;
 constexpr char_t const *kAttrMaxSize = "max_size";
+constexpr char_t const *kAttrAddrOffset = "offset";
 
 LowerResult LoweringCmoNode(const ge::NodePtr &node, const LowerInput &lower_input) {
   // op_code
@@ -37,9 +38,13 @@ LowerResult LoweringCmoNode(const ge::NodePtr &node, const LowerInput &lower_inp
   if (max_len == 0U) {
     max_len = kMaxPrefetchLen;
   }
+  int64_t offset{0};
+  (void)ge::AttrUtils::GetInt(node->GetOpDescBarePtr(), kAttrAddrOffset, offset);
   auto max_len_holder = bg::ValueHolder::CreateConst(&max_len, sizeof(uint32_t));
-  std::vector<bg::ValueHolderPtr> cmo_calc_inputs{cmo_task_info, lower_input.input_addrs[0],
-                                                  lower_input.input_shapes[0UL], dt_holder, max_len_holder};
+  auto offset_holder = bg::ValueHolder::CreateConst(&offset, sizeof(int64_t));
+  std::vector<bg::ValueHolderPtr> cmo_calc_inputs{
+      cmo_task_info, lower_input.input_addrs[0UL], lower_input.input_shapes[0UL], dt_holder, max_len_holder,
+      offset_holder};
 
   auto update_cmo_args = bg::ValueHolder::CreateSingleDataOutput("UpdatePrefetchTaskInfo", cmo_calc_inputs);
 
