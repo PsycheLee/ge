@@ -9,14 +9,18 @@
 
 #include "utils/mock_ops_kernel_builder.h"
 namespace ge {
-MockOpsKernelBuilderPtr MockForGenerateTask(const std::string &name, const GenerateTaskFun &func,
+MockOpsKernelBuilderPtr MockForGenerateTask(const std::string &engine_name, const GenerateTaskFun &func,
                                             MockOpsKernelBuilderPtr builder) {
   if (builder == nullptr) {
     builder = std::make_shared<MockOpsKernelBuilder>();
   }
-  OpsKernelBuilderRegistry::GetInstance().kernel_builders_[name] = builder;
+  OpsKernelBuilderRegistry::GetInstance().kernel_builders_[engine_name] = builder;
   EXPECT_CALL(*builder, GenerateTask).WillRepeatedly(testing::Invoke(func));
   return builder;
+}
+
+void TearDownForGenerateTask(const std::string &engine_name) {
+  OpsKernelBuilderRegistry::GetInstance().Unregister(engine_name);
 }
 MockOpsKernelBuilderPtr MockOnceForOnceSkipGenerateTask(const std::string &name, const GenerateTaskFun &func1,
                                                         const GenerateTaskFun &func2, MockOpsKernelBuilderPtr builder) {

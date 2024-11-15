@@ -24,15 +24,16 @@ namespace ge {
 namespace {
 bool IsUseOffsetList(const Node *const node) {
   const auto &out_anchors = node->GetAllOutDataAnchorsPtr();
-  GE_ASSERT_TRUE(!out_anchors.empty());
-  for (const auto &peer_in_anchor : out_anchors.front()->GetPeerInDataAnchorsPtr()) {
-    GE_ASSERT_NOTNULL(peer_in_anchor->GetOwnerNodeBarePtr());
-    GE_ASSERT_NOTNULL(peer_in_anchor->GetOwnerNodeBarePtr()->GetOpDescBarePtr());
-    std::vector<int64_t> offset_list = {};
-    (void)AttrUtils::GetListInt(peer_in_anchor->GetOwnerNodeBarePtr()->GetOpDescBarePtr(),
-                                ATTR_NAME_INPUT_OFFSET_LIST_FOR_CONTINUOUS, offset_list);
-    if (!offset_list.empty()) {
-      return true;
+  for (const auto &out_anchor : out_anchors) {
+    for (const auto &peer_in_anchor : out_anchor->GetPeerInDataAnchorsPtr()) {
+      GE_ASSERT_NOTNULL(peer_in_anchor->GetOwnerNodeBarePtr());
+      GE_ASSERT_NOTNULL(peer_in_anchor->GetOwnerNodeBarePtr()->GetOpDescBarePtr());
+      std::vector<int64_t> offset_list = {};
+      (void)AttrUtils::GetListInt(peer_in_anchor->GetOwnerNodeBarePtr()->GetOpDescBarePtr(),
+                                  ATTR_NAME_INPUT_OFFSET_LIST_FOR_CONTINUOUS, offset_list);
+      if (!offset_list.empty()) {
+        return true;
+      }
     }
   }
   return false;
@@ -66,6 +67,7 @@ Status GetBaseOffset(const Node *node, int64_t &base_offset) {
   int64_t offset = 0;
   GE_ASSERT_SUCCESS(NodeCheckerUtils::GetOutputOffset(node->GetOpDescBarePtr(), 0, offset));
   int64_t continuous_offset = 0;
+  // 首个out_anchor如果空悬，获得continuous_offset为0也符合预期
   GE_ASSERT_SUCCESS(GetInputOffsetForContinuous(first_out_anchor, continuous_offset), "node: %s, out_index: %s",
                     NodeCheckerUtils::NodeName(node).c_str(), 0);
   GE_ASSERT_TRUE(offset >= continuous_offset, "offset: %" PRId64 ", continuous_offset: %" PRId64 "", offset,
@@ -97,6 +99,10 @@ Status NoPaddingContinuousOutputNodeOffsetChecker(const NodeCheckerParam &param)
         continue;
       }
     } else {
+      // 如果输出anchor空悬，无法获取ATTR_NAME_INPUT_OFFSET_LIST_FOR_CONTINUOUS值，无法检查
+      if (out_data_anchor->GetPeerInDataAnchorsPtr().empty()) {
+        continue;
+      }
       int64_t continuous_offset = 0;
       GE_ASSERT_SUCCESS(GetInputOffsetForContinuous(out_data_anchor, continuous_offset), "node: %s, out_index: "
                         "%" PRId64 "", NodeCheckerUtils::NodeName(param.node).c_str(), out_index);
@@ -107,7 +113,7 @@ Status NoPaddingContinuousOutputNodeOffsetChecker(const NodeCheckerParam &param)
       REPORT_INNER_ERROR("E19999", "nopadding continuous output node memory check failed. node: %s, out_index: "
                          "%d, offset: %" PRId64 ", expect_offset: %" PRId64 "",
                          NodeCheckerUtils::NodeName(param.node).c_str(), out_index, offset, expect_offset);
-      GELOGE(FAILED, "nopadding  continuous output node memory check failed. node: %s, out_index: %d,"
+      GELOGE(FAILED, "nopadding continuous output node memory check failed. node: %s, out_index: %d,"
           " offset: %" PRId64 ", expect_offset: %" PRId64 "", NodeCheckerUtils::NodeName(param.node).c_str(), out_index,
           offset, expect_offset);
       GE_ASSERT_SUCCESS(NodeCheckerUtils::ErrorLogAllOutputs(param));

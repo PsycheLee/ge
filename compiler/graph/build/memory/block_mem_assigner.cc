@@ -779,7 +779,9 @@ int64_t GetNodeMaxLifeBySymbol(const SymbolToAnchors &symbol_to_anchors, const N
         continue;
       }
       const int64_t in_anchor_stream_id = GetStreamId(node_index_io.node_ptr_->GetOpDescBarePtr());
-      streams.emplace(in_anchor_stream_id);
+      if (node_index_io.node_ptr_->GetOpDescBarePtr()->GetOpKernelLibName() != kEngineNameGeLocal) {
+        streams.emplace(in_anchor_stream_id);
+      }
       /* max_node_life_time_by_symbol 返回值有使用，在函数SetOutStreamLifeTime会使用，不能赋值错误 */
       if (node_index_io.node_ptr_->GetOpDescBarePtr()->GetId() > max_node_life_time_by_symbol) {
         max_node_life_time_by_symbol = node_index_io.node_ptr_->GetOpDescBarePtr()->GetId();
@@ -3782,7 +3784,12 @@ void BlockMemAssigner::ReleaseMemory(MemoryBlock *const to_release, std::vector<
       std::set<int64_t> streams;
       max_life_time = GetNodeMaxLife(symbol_to_anchors_, out_stream_edges_, node_type_index.node_,
                                      node_type_index.index_, max_node_life_time_by_symbol, streams);
-      GELOGI("Diff stream output node:%s max life time:%ld", node_type_index.node_->GetNamePtr(), max_life_time);
+      if (node_type_index_list.back().ref_input_) {
+        to_release->SetOutStreamCount(streams.size());
+      }
+      GELOGI("Diff stream output node:%s max life time:%ld, back is ref: %d, streams size: %zu",
+             node_type_index.node_->GetNamePtr(), max_life_time, node_type_index_list.back().ref_input_,
+             streams.size());
       if (to_release->GetFirstContinuousFlag() && to_release->GetLastContinuousFlag()) {
         GetContinuousOutputMaxLifeBySymbol(node_type_index.node_, symbol_to_anchors_, max_node_life_time_by_symbol,
             out_stream_edges_);

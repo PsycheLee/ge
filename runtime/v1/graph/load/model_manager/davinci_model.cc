@@ -1113,7 +1113,7 @@ Status DavinciModel::UpdateSessionId(const uint64_t session_id) {
 }
 
 Status DavinciModel::RestoreDeviceVarMem(const std::vector<NodePtr> &variable_nodes) {
-  if (variable_nodes.empty()) {
+  if (variable_nodes.empty() || domi::GetContext().is_online_model) {
     return SUCCESS;
   }
   const auto &rt_var_manager = gert::ModelRtVarManager::Instance(session_id_);

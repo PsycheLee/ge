@@ -36,6 +36,9 @@
 #include "depends/runtime/src/runtime_stub.h"
 #include "runtime/v2/kernel/memory/rts_caching_mem_allocator.h"
 #include "macro_utils/dt_public_unscope.h"
+#define private public
+#include "framework/runtime/model_rt_var_manager.h"
+#undef private
 
 using namespace std;
 using namespace testing;
@@ -819,6 +822,7 @@ TEST_F(GeExecutorTest, sample_davinci_model_static_memory) {
 
   std::vector<uint32_t> model_ids;
   DumpCommandInit(ge_executor_);
+  gert::RtVarManagerPool().Instance().RemoveRtVarManager(graph->GetSessionID());
   setenv(kEnvGeuseStaticMemory, "1", 1);
   {
     // Test LoadModelOnline: RunAsyncListener
@@ -873,7 +877,7 @@ TEST_F(GeExecutorTest, sample_davinci_model_static_memory) {
     model_ids.emplace_back(ge_root_model->GetModelId());
 
     EXPECT_EQ(ModelManager::GetInstance().ClearAicpuSo(), SUCCESS);
-
+    EXPECT_TRUE(gert::RtVarManagerPool().Instance().session_id_to_var_manager_.empty());
     // Unload model of graph.
     EXPECT_EQ(model_executor.UnloadGraph(flow_root_model, graph->GetGraphID()), SUCCESS);
     EXPECT_EQ(model_executor.Finalize(), SUCCESS);
@@ -918,7 +922,7 @@ TEST_F(GeExecutorTest, sample_davinci_model_static_memory) {
     // clear profiling configurations
     ProfilingProperties::Instance().subscribe_count_--;
     ProfilingManager::Instance().ProfFinalize();
-
+    EXPECT_TRUE(gert::RtVarManagerPool().Instance().session_id_to_var_manager_.empty());
     // Unload model of graph(leave as max stream model for follow test)
     EXPECT_EQ(model_executor.UnloadGraph(flow_root_model, graph->GetGraphID()), SUCCESS);
     EXPECT_EQ(model_executor.Finalize(), SUCCESS);
@@ -954,7 +958,7 @@ TEST_F(GeExecutorTest, sample_davinci_model_static_memory) {
     rtStream_t run_stream = &model_executor;
     EXPECT_EQ(model_executor.RunGraphWithStream(graph_node, graph->GetGraphID(), run_stream, sync_inputs, nn_outputs), SUCCESS);
     model_ids.emplace_back(ge_root_model->GetModelId());
-
+    EXPECT_TRUE(gert::RtVarManagerPool().Instance().session_id_to_var_manager_.empty());
     // Unload model of graph(leave as max event model for follow test).
     EXPECT_EQ(model_executor.UnloadGraph(flow_root_model, graph->GetGraphID()), SUCCESS);
     EXPECT_EQ(model_executor.Finalize(), SUCCESS);
@@ -1027,7 +1031,7 @@ TEST_F(GeExecutorTest, sample_davinci_model_static_memory) {
     EXPECT_EQ(run_status, SUCCESS);
     EXPECT_EQ(run_outputs.size(), 1U);
     model_ids.emplace_back(ge_root_model->GetModelId());
-
+    EXPECT_TRUE(gert::RtVarManagerPool().Instance().session_id_to_var_manager_.empty());
     // Unload model of graph.
     EXPECT_EQ(model_executor.UnloadGraph(flow_root_model, graph->GetGraphID()), SUCCESS);
     EXPECT_EQ(model_executor.Finalize(), SUCCESS);

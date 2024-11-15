@@ -402,6 +402,31 @@ TEST_F(UtestNodeCheckerUtils, CheckNoPaddingContinuousOutputNodeAttrs_Failed_Bec
   ASSERT_NE(NodeCheckerUtils::CheckNoPaddingContinuousOutputNodeAttrs(ps.get()), SUCCESS);
 }
 
+/*
+ *    ps
+ *   /  \
+ *  a
+ */
+TEST_F(UtestNodeCheckerUtils, CheckNoPaddingContinuousOutputNodeAttrs_Success_WithSuspendOutAnchor) {
+  auto root_builder = block_mem_ut::GraphBuilder("root_graph");
+  const auto &ps = root_builder.AddNode("ps", PHONYSPLIT, 0, 2);
+  const auto &a = root_builder.AddNode("a", CAST, 1, 1);
+  root_builder.AddDataEdge(ps, 0, a, 0);
+
+  const auto &graph = root_builder.GetGraph();
+  graph->TopologicalSorting();
+  AttrUtils::SetBool(ps->GetOpDescBarePtr(), ATTR_NAME_NOPADDING_CONTINUOUS_OUTPUT, true);
+
+  auto out0 = graph->FindNode("a");
+  ASSERT_NE(out0, nullptr);
+  std::vector<int64_t> offset_list = {1024};
+  AttrUtils::SetListInt(out0->GetOpDescBarePtr(), ATTR_NAME_INPUT_OFFSET_LIST_FOR_CONTINUOUS, offset_list);
+  ASSERT_EQ(NodeCheckerUtils::CheckNoPaddingContinuousOutputNodeAttrs(ps.get()), SUCCESS);
+
+  ASSERT_EQ(NodeCheckerUtils::ErrorLogAllOutputs({graph, ps.get(), kSpecialNodeTypeNoPaddingContinuousOutput}),
+            SUCCESS);
+}
+
 TEST_F(UtestNodeCheckerUtils, CheckNoPaddingContinuousOutputNodeAttrs_Success) {
   DEF_GRAPH(g1) {
                   CHAIN(NODE("ps1", PHONYSPLIT)->NODE("a", CAST));

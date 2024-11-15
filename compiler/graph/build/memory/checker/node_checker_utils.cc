@@ -102,6 +102,9 @@ std::string GetAttrsForNoPaddingContinuousOutput(const OutDataAnchor *const out_
       break;
     }
   }
+  if (out_data_anchor->GetPeerInDataAnchorsPtr().empty()) {
+    ss << ", suspend output";
+  }
   GetDimIndexAttr(node, ss);
 
   if (ss.str().empty()) {
@@ -325,7 +328,7 @@ Status NodeCheckerUtils::ErrorLogAllOutputs(const NodeCheckerParam &param) {
   int64_t size;
   int64_t aligned_size;
   size_t no_aligned_size;
-  int64_t offset;
+  int64_t offset = 0;
   for (const auto &out_data_anchor : node->GetAllOutDataAnchorsPtr()) {
     const auto out_index = out_data_anchor->GetIdx();
     const auto out_tensor = node->GetOpDescBarePtr()->GetOutputDescPtr(out_index);
@@ -333,8 +336,7 @@ Status NodeCheckerUtils::ErrorLogAllOutputs(const NodeCheckerParam &param) {
 
     GE_ASSERT_SUCCESS(GetSize(node, out_index, size, aligned_size, no_aligned_size), "node: %s, out_index: %d",
                       node->GetNamePtr(), out_index);
-    GE_ASSERT_SUCCESS(NodeCheckerUtils::GetOutputOffset(node->GetOpDescBarePtr(), out_index, offset),
-                      "node: %s, out_index: %d", node->GetNamePtr(), out_index);
+    (void)NodeCheckerUtils::GetOutputOffset(node->GetOpDescBarePtr(), out_index, offset);
 
     REPORT_INNER_ERROR("E19999", "output %d: [offset: %" PRId64 ", get size: %" PRId64 ", 512_aligned_size: %" PRId64 ","
         " no_aligned_size: %zu, shape: [%s] %s%s]", out_index, offset, size, aligned_size, no_aligned_size,
@@ -396,7 +398,7 @@ Status NodeCheckerUtils::CheckNoPaddingContinuousOutputNodeAttrs(const Node *con
   bool first_out_node_has_attr = false;
   for (const auto &out_data_anchor : node->GetAllOutDataAnchorsPtr()) {
     bool has_offset_list = false;
-    bool skip_node = false;
+    bool skip_node = out_data_anchor->GetPeerInDataAnchorsPtr().empty();
     for (const auto &peer_in_anchor : out_data_anchor->GetPeerInDataAnchorsPtr()) {
       const auto out_node = peer_in_anchor->GetOwnerNodeBarePtr();
       GE_ASSERT_NOTNULL(out_node);

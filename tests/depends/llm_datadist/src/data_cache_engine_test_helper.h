@@ -34,7 +34,8 @@ class HcclApiStub {
                                          HcclMemDescs *remote, uint32_t *actualNum);
   virtual HcclResult HcclEnableMemAccess(HcclComm comm, HcclMemDesc *remoteDesc, HcclMem *remoteMem);
   virtual HcclResult HcclDisableMemAccess(HcclComm comm, HcclMemDesc *remoteDesc);
-  virtual HcclResult HcclCommInitClusterInfoMem(const char *cluster, uint32_t rank, HcclComm *comm);
+  virtual HcclResult HcclCommInitClusterInfoMem(const char *cluster, uint32_t rank, HcclCommConfig *config,
+                                                HcclComm *comm);
   virtual HcclResult HcclCommDestroy(HcclComm comm);
   virtual HcclResult HcclBatchPut(HcclComm comm, uint32_t remoteRank, HcclOneSideOpDesc *desc, uint32_t descNum,
                                   rtStream_t stream);
@@ -81,8 +82,9 @@ class MockMmpaForHcclApi : public ge::MmpaStubApiGe {
   static HcclResult HcclDisableMemAccess(HcclComm comm, HcclMemDesc *remoteDesc) {
     return HcclApiStub::GetInstance().HcclDisableMemAccess(comm, remoteDesc);
   }
-  static HcclResult HcclCommInitClusterInfoMem(const char *cluster, uint32_t rank, HcclComm *comm) {
-    return HcclApiStub::GetInstance().HcclCommInitClusterInfoMem(cluster, rank, comm);
+  static HcclResult HcclCommInitClusterInfoMem(const char *cluster, uint32_t rank, HcclCommConfig *config,
+                                               HcclComm *comm) {
+    return HcclApiStub::GetInstance().HcclCommInitClusterInfoMem(cluster, rank, config, comm);
   }
   static HcclResult HcclCommDestroy(HcclComm comm) {
     return HcclApiStub::GetInstance().HcclCommDestroy(comm);
@@ -90,6 +92,8 @@ class MockMmpaForHcclApi : public ge::MmpaStubApiGe {
   static HcclResult HcclBatchPut(HcclComm comm, uint32_t remoteRank, HcclOneSideOpDesc *desc, uint32_t descNum,
                                  rtStream_t stream) {
     return HcclApiStub::GetInstance().HcclBatchPut(comm, remoteRank, desc, descNum, stream);
+  }
+  static void HcclCommConfigInit(HcclCommConfig *config) {
   }
 };
 

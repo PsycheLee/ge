@@ -7,7 +7,15 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
+#include <common/share_graph.h>
+#include <faker/fake_value.h>
+#include <ge_running_env/fake_op.h>
+#include <ge_running_env/ge_running_env_faker.h>
 #include <gtest/gtest.h>
+#include <stub/gert_runtime_stub.h>
+#include <utils/mock_ops_kernel_builder.h>
+#include <utils/synchronizer.h>
+
 #include "external/ge/ge_api.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/utils/node_adapter.h"
@@ -27,6 +35,7 @@
 #include "graph/utils/graph_utils_ex.h"
 #include "ge_running_env/tensor_utils.h"
 #include "common/ge_types.h"
+#include "graph/load/model_manager/task_info/aicpu/kernel_ex_task_info.h"
 
 using namespace ge;
 using namespace std;
@@ -984,4 +993,152 @@ TEST_F(InferAndFoldingTest, test_update_output_from_subgraphs_get_unknown_rank) 
     EXPECT_EQ(case_tensor->GetShapeRange(ge_tensor_desc1_ptr_shape_range), GRAPH_SUCCESS);
     EXPECT_EQ(ge_tensor_desc1_ptr_shape_range.empty(), true);
   };
+}
+/**
+ * 这是一个编译+执行的端到端用例
+ * 测试背景： 动态静态的hybrid model，若静态子图输出边界的squeeze被优化删除掉（这是一类gelocal算子，只变shape不该内存，在静态模型中通常采取删除掉的方式替代下沉执行），
+ *          静态子图中shape产生不连续，静态子图的输出shape应该从子图中netoutput输入上获取。
+ *          而不是获取netoutput直连的上游节点的输出shape。否则获取到的shape是不正确的
+ *
+   测试目标： 构造如上背景中的图，从编译到rt2执行，测试执行中infershape获取的shape是否正确。
+   测试步骤： 1. 打桩（算子infershape桩、引擎桩、gentask桩、runtime stub）。todo,这里桩机制要继续优化，当前使用过于复杂
+            2. 构图
+                root_graph
+
+                ┌───────┐  (0,1)   ┌────────┐  (0,0)   ┌───────────┐  (0,0)   ┌───────────┐
+                │ input │ ───────> │   if   │ ───────> │ relu_main │ ───────> │ NetOutput │
+                └───────┘          └────────┘          └───────────┘          └───────────┘
+                [2,3,1,3]            ∧   [-2]          [-2]
+                                     │ (0,0)
+                                     │
+                                   ┌────────┐
+                                   │  pred  │
+                                   └────────┘
+
+                then_sub_graph
+
+                ┌──────┐  (0,0)   ┌──────┐  (0,0)   ┌───────┐  (0,0)   ┌─────────┐  (0,0)   ┌───────────┐
+                │ data │ ───────> │ relu │ ───────> │ relu1 │ ───────> │ squeeze │ ───────> │ NetOutput │
+                └──────┘          └──────┘          └───────┘          └─────────┘          └───────────┘
+                [2,3,1,3]         [2,3,1,3]         [2,3,1,3]          [2,3,3]              [2,3,3]
+
+                else_sub_graph
+
+                ┌──────┐  (0,0)   ┌──────┐  (0,0)   ┌───────────┐
+                │ data │ ───────> │ relu │ ───────> │ NetOutput │
+                └──────┘          └──────┘          └───────────┘
+                [2,3,1,3]         [2,3,1,3]         [2,3,1,3]
+          3. 校验
+             （1）relu_main算子的infershape被2次调用，编译1次、执行1次
+             （2）在relu_main算子的infershape函数中设置校验点。预期输入shape是[2,3,3]
+   遗留问题：RunGraphWithStreamAsync 因桩不完备，执行后期有报错。但不影响校验点，暂时不处理，也不对接口返回做校验
+ */
+TEST_F(InferAndFoldingTest, test_If_InferShape_change_rank_in_branch) {
+  // engine & infershape stub
+  size_t relu_main_call_infer_count = 0;
+  const auto SingleIOForwardInfer = [&relu_main_call_infer_count](Operator &op) {
+    auto op_desc = OpDescUtils::GetOpDescFromOperator(op);
+    auto in_td = op_desc->GetInputDescPtr(0);
+    if (op_desc->GetName() == "relu_main") {
+      relu_main_call_infer_count++;
+      // runtime call infer func, input shape should be [2,3,3]
+      if (relu_main_call_infer_count == 2) {
+        EXPECT_EQ(in_td->GetShape().GetDimNum(), 3);
+        EXPECT_EQ(in_td->GetShape().GetDim(0), 2);
+        EXPECT_EQ(in_td->GetShape().GetDim(1), 3);
+        EXPECT_EQ(in_td->GetShape().GetDim(2), 3);
+      }
+    }
+
+    auto td = op_desc->MutableOutputDesc(0);
+    td->SetShape(in_td->GetShape());
+    td->SetOriginShape(in_td->GetOriginShape());
+    td->SetDataType(in_td->GetDataType());
+    td->SetOriginDataType(in_td->GetOriginDataType());
+    return GRAPH_SUCCESS;
+  };
+  const auto SqueezeInfer = [](Operator &op) {
+    auto op_desc = OpDescUtils::GetOpDescFromOperator(op);
+    auto in_td = op_desc->GetInputDescPtr(0);
+    auto td = op_desc->MutableOutputDesc(0);
+    std::vector<int64_t> output_shape;
+    for(const auto dim : in_td->GetShape().GetDims()) {
+      if (dim != 1) {
+        output_shape.emplace_back(dim);
+      }
+    }
+    td->SetShape(GeShape(output_shape));
+    td->SetOriginShape(GeShape(output_shape));
+    td->SetDataType(in_td->GetDataType());
+    td->SetOriginDataType(in_td->GetOriginDataType());
+    return GRAPH_SUCCESS;
+  };
+  GeRunningEnvFaker().Reset()
+      .Install(FakeEngine("DNN_VM_GE_LOCAL").KernelInfoStore("DNN_VM_GE_LOCAL_OP_STORE"))
+      .Install(FakeEngine("AIcoreEngine").KernelInfoStore("AIcoreEngine"))
+      .Install(FakeEngine("DNN_VM_RTS").KernelInfoStore("DNN_VM_RTS_OP_STORE"))
+      .Install(FakeOp(IF).InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE"))
+      .Install(FakeOp(NETOUTPUT).InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE"))
+      .Install(FakeOp(CONSTANT).InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE"))
+      .Install(FakeOp(DATA).InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE"))
+      .Install(FakeOp(PARTITIONEDCALL).InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE"))
+      .Install(FakeOp(RESHAPE).InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE"))
+      .Install(FakeOp(SQUEEZE).InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE").InferShape(SqueezeInfer))
+      .Install(FakeOp(RELU).InfoStoreAndBuilder("AIcoreEngine").InferShape(SingleIOForwardInfer));
+
+   // gen task stub
+   auto aicore_func = [](const ge::Node &node, RunContext &context, std::vector<domi::TaskDef> &tasks) -> Status {
+     auto op_desc = node.GetOpDesc();
+     op_desc->SetOpKernelLibName("AIcoreEngine");
+     size_t arg_size = 100;
+     std::vector<uint8_t> args(arg_size, 0);
+     domi::TaskDef task_def;
+     task_def.set_type(RT_MODEL_TASK_KERNEL);
+     auto kernel_info = task_def.mutable_kernel();
+     kernel_info->set_args(args.data(), args.size());
+     kernel_info->set_args_size(arg_size);
+     kernel_info->mutable_context()->set_kernel_type(static_cast<uint32_t>(ccKernelType::TE));
+     kernel_info->set_kernel_name(node.GetName());
+     kernel_info->set_block_dim(1);
+     uint16_t args_offset[2] = {0};
+     kernel_info->mutable_context()->set_args_offset(args_offset, 2 * sizeof(uint16_t));
+     kernel_info->mutable_context()->set_op_index(node.GetOpDesc()->GetId());
+
+     tasks.emplace_back(task_def);
+     return SUCCESS;
+   };
+  MockForGenerateTask("AIcoreEngine", aicore_func);
+  // build graph
+  auto compute_graph = gert::ShareGraph::IfGraphRankChangedOneBranch();
+  auto graph = GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph);
+
+  // build input tensor
+  TensorDesc input_tensor_desc(Shape({2,3,1,3}), FORMAT_ND, DT_FLOAT);
+  input_tensor_desc.SetPlacement(kPlacementDevice);
+  Tensor input(input_tensor_desc);
+  std::vector<int64_t> scaler_shape= {};
+  Tensor pred{TensorDesc(Shape(scaler_shape), FORMAT_ND, DT_INT32)};
+  Tensor output(input_tensor_desc);
+  std::vector<Tensor> inputs = {pred, input};
+  std::vector<Tensor> outputs = {output};
+
+  gert::GertRuntimeStub runtime_stub;
+  runtime_stub.GetKernelStub().StubTiling();
+  {
+    // new session & add graph
+    map<AscendString, AscendString> options;
+    options[OPTION_STATIC_MODEL_OPS_LOWER_LIMIT] = "1";
+    Session session(options);
+    uint32_t graph_id = 1;
+    auto ret = session.AddGraph(graph_id, graph, options);
+    EXPECT_EQ(ret, SUCCESS);
+
+    // dlog_setlevel(GE_MODULE_NAME, 0, 1);
+    (void)session.RunGraphWithStreamAsync(graph_id, nullptr, inputs, outputs);
+    EXPECT_EQ(relu_main_call_infer_count, 2);
+  }
+  // teardown
+  TearDownForGenerateTask("AIcoreEngine");
+  runtime_stub.Clear();
+  GeRunningEnvFaker().InstallDefault();
 }

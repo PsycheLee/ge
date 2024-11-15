@@ -1653,6 +1653,7 @@ TEST_F(UtestMain, GeFlags_oo_init_param_valid) {
 }
 
 TEST_F(UtestMain, GeFlags_oo_init_param_invalid) {
+  GetThreadLocalContext().GetOo().Initialize({}, {});
   const auto opp_path = ConstructOppEnv();
   std::string om_arg = AtcFileFactory::Generatefile1("--model=", "add.pb");
   std::string output_arg = AtcFileFactory::Generatefile1("--output=", "tmp");
@@ -1681,6 +1682,52 @@ TEST_F(UtestMain, GeFlags_oo_init_param_invalid) {
   EXPECT_EQ(FLAGS_oo_level, "O1");
   EXPECT_EQ(GetThreadLocalContext().GetOo().GetValue(OO_CONSTANT_FOLDING, opt_value), ge::GRAPH_SUCCESS);
   EXPECT_EQ(opt_value, "true");
+  GetThreadLocalContext().SetGlobalOption({});
+  GetThreadLocalContext().SetSessionOption({});
+  GetThreadLocalContext().SetGraphOption({});
+  GetThreadLocalContext().GetOo().Initialize({}, OptionRegistry::GetInstance().GetRegisteredOptTable());
+}
+
+TEST_F(UtestMain, GeFlags_export_compile_stat_invalid) {
+  GetThreadLocalContext().GetOo().Initialize({}, {});
+  const auto opp_path = ConstructOppEnv();
+  std::string om_arg = AtcFileFactory::Generatefile1("--model=", "add.pb");
+  std::string output_arg = AtcFileFactory::Generatefile1("--output=", "tmp");
+  char *argv[] = {"atc",
+                  "--framework=3",
+                  const_cast<char *>(om_arg.c_str()),
+                  const_cast<char *>(output_arg.c_str()),
+                  "--soc_version=Ascend910B",
+                  "--export_compile_stat=3"};
+  int32_t ret = main_impl(sizeof(argv) / sizeof(argv[0]), argv);
+  EXPECT_NE(ret, 0);
+  std::string opt_value;
+  EXPECT_EQ(GetThreadLocalContext().GetOption(OPTION_EXPORT_COMPILE_STAT, opt_value), ge::GRAPH_SUCCESS);
+
+  GetThreadLocalContext().SetGlobalOption({});
+  GetThreadLocalContext().SetSessionOption({});
+  GetThreadLocalContext().SetGraphOption({});
+  GetThreadLocalContext().GetOo().Initialize({}, OptionRegistry::GetInstance().GetRegisteredOptTable());
+}
+
+TEST_F(UtestMain, GeFlags_export_compile_stat_valid) {
+  GetThreadLocalContext().GetOo().Initialize({}, {});
+  flgs::GetUserOptions().clear();
+  const auto opp_path = ConstructOppEnv();
+  std::string om_arg = AtcFileFactory::Generatefile1("--model=", "add.pb");
+  std::string output_arg = AtcFileFactory::Generatefile1("--output=", "tmp");
+  char *argv[] = {"atc",
+                  "--framework=3",
+                  const_cast<char *>(om_arg.c_str()),
+                  const_cast<char *>(output_arg.c_str()),
+                  "--soc_version=Ascend910B",
+                  "--export_compile_stat=1"};
+  int32_t ret = main_impl(sizeof(argv) / sizeof(argv[0]), argv);
+  EXPECT_NE(ret, 0);
+  std::string opt_value;
+  EXPECT_EQ(GetThreadLocalContext().GetOption(OPTION_EXPORT_COMPILE_STAT, opt_value), ge::GRAPH_SUCCESS);
+  EXPECT_EQ(opt_value, "1");
+
   GetThreadLocalContext().SetGlobalOption({});
   GetThreadLocalContext().SetSessionOption({});
   GetThreadLocalContext().SetGraphOption({});
