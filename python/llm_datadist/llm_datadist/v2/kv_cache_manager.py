@@ -13,7 +13,7 @@
 from typing import List, Optional, Tuple, Union, Dict
 from llm_datadist.configs import LLMRole
 from llm_datadist.utils import log
-from llm_datadist.utils.utils import check_isinstance, check_dict, check_uint64, check_int32
+from llm_datadist.utils.utils import check_isinstance, check_dict, check_int64, check_uint64, check_uint32, check_int32
 from llm_datadist.status import handle_llm_status, raise_if_false, raise_if_true
 from llm_datadist.v2.llm_types import CacheDesc, KvCache, CacheKey, CacheKeyByIdAndIndex, BlocksCacheKey, Placement, \
     LayerSynchronizer, TransferConfig, CacheTask
@@ -251,8 +251,8 @@ class KvCacheManager(object):
         check_isinstance("cache_key", cache_key, [CacheKey, CacheKeyByIdAndIndex])
         check_isinstance("kv_cache", kv_cache, KvCache)
         raise_if_true(self._is_cpu_cache(kv_cache), "Only support device cache")
-        check_isinstance("batch_index", batch_index, int)
-        check_isinstance("size", size, int)
+        check_int64("size", size)
+        check_uint32("batch_index", batch_index)
         raise_if_false(size == -1 or size > 0,
                        '[pull_cache] param check failed, size ({0}) is invalid, should be = -1 or > 0', size)
         if isinstance(cache_key, CacheKey):
@@ -371,10 +371,10 @@ class KvCacheManager(object):
         raise_if_true(self._is_cpu_cache(dst), "Only support device cache")
         check_isinstance("src", src, KvCache)
         raise_if_true(self._is_cpu_cache(src), "Only support device cache")
-        check_isinstance("dst_batch_index", dst_batch_index, int)
-        check_isinstance("src_batch_index", src_batch_index, int)
-        check_isinstance("offset", offset, int)
-        check_isinstance("size", size, int)
+        check_uint32("dst_batch_index", dst_batch_index)
+        check_uint32("src_batch_index", src_batch_index)
+        check_uint64("offset", offset)
+        check_int64("size", size)
         raise_if_false(size == -1 or size > 0,
                        '[copy_cache] param check failed, size ({0}) is invalid, should be = -1 or > 0', size)
         if req_id is not None:

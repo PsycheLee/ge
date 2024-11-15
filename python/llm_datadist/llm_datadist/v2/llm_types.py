@@ -21,8 +21,8 @@ from llm_datadist import llm_wrapper, LLMException
 from llm_datadist.data_type import DataType
 from llm_datadist.status import raise_if_false, LLMStatusCode
 from llm_datadist.utils import log
-from llm_datadist.utils.utils import (check_isinstance, check_uint32, check_int32, check_list_int32,
-                                      check_uint64, check_int64)
+from llm_datadist.utils.utils import (check_isinstance, check_uint32, check_int32,
+                                      check_uint64, check_int64, check_list_int64)
 
 _INVALID_ID = 2 ** 64 - 1
 
@@ -87,7 +87,7 @@ class CacheDesc(object):
         raise_if_false(seq_len_dim_index == -1 or 0 <= seq_len_dim_index < len(shape),
                        "seq_len_dim_index {0} is invalid, should be -1 or in range [0, {1})",
                        seq_len_dim_index, len(shape))
-        check_list_int32("shape", shape)
+        check_list_int64("shape", shape)
         self._data_type = data_type
         self._batch_dim = batch_dim_index
         self._batch_size = shape[batch_dim_index]
@@ -165,6 +165,7 @@ class Cache(object):
                  is_blocks_cache
                  ):
         self._cache_id = cache_id
+        check_int64("cache_id", cache_id)
         self._cache_desc = cache_desc
         self._tensor_addrs = tensor_addrs
         self._valid = True
@@ -391,6 +392,7 @@ class KvCache(object):
                  per_device_tensor_addrs: List[List[int]],
                  kv_cache_manager):
         self._cache_id = cache_id
+        check_int64("cache_id", cache_id)
         self._cache_desc = cache_desc
         self._per_device_tensor_addrs = per_device_tensor_addrs
         self._valid = True

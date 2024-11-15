@@ -87,6 +87,11 @@ def check_list_int32(arg_name, arg_value):
         check_int32(arg_name, value)
 
 
+def check_list_int64(arg_name, arg_value):
+    for value in arg_value:
+        check_int64(arg_name, value)
+
+
 def check_uint16(arg_name, arg_value):
     check_isinstance(arg_name, arg_value, int)
     if arg_value < 0 or arg_value > _MAX_UINT16:
