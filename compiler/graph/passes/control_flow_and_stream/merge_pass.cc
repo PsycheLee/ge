@@ -60,7 +60,10 @@ Status MergePass::DealWithMergeNode(NodePtr &node) {
       for (auto &end_node : end_nodes) {
         AddRePassNode(end_node);
       }
-      for (auto &delete_node : del_nodes) {
+      std::unordered_set<NodePtr> unique_del_nodes;
+      std::for_each(del_nodes.begin(), del_nodes.end(),
+                    [&unique_del_nodes](NodePtr del_node) { (void)unique_del_nodes.emplace(del_node); });
+      for (auto delete_node : unique_del_nodes) {
         GE_ASSERT_SUCCESS(IsolateAndDeleteNode(delete_node, {}), "Remove node [%s][%s] failed.",
                           delete_node->GetName().c_str(), delete_node->GetType().c_str());
         AddNodeDeleted(delete_node);
