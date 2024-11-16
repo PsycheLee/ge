@@ -20,6 +20,7 @@
 #include "common/fusion_statistic/buffer_fusion_info_collecter.h"
 #include "common/fusion_statistic/fusion_statistic_writer.h"
 #include "common/configuration.h"
+#include "fe_llt_utils.h"
 #undef protected
 #undef private
 
@@ -169,14 +170,10 @@ TEST_F(BUFFER_FUSION_INFO_COLLECTOR_UTEST, fusion_result_json_with_env) {
   std::string path = GetCurpath() + "../../../../../../ascend_work_path";
   mmSetEnv("ASCEND_WORK_PATH", path.c_str(), MMPA_MAX_PATH);
   config.InitParamFromEnv();
-  
   FusionStatisticWriter::Instance().fusion_result_path_ = "";
-
   FusionStatisticWriter::Instance().GetFusionResultFilePath();
-
   std::string expect_fusion_result_json_path = path + "/FE" + "/" + std::to_string(mmGetPid()) + "/fusion_result.json";
-
-  EXPECT_EQ(expect_fusion_result_json_path, FusionStatisticWriter::Instance().fusion_result_path_);
+  EXPECT_EQ(FusionStatisticWriter::Instance().fusion_result_path_, expect_fusion_result_json_path);
 }
 
 TEST_F(BUFFER_FUSION_INFO_COLLECTOR_UTEST, fusion_result_json_without_env) {
@@ -185,12 +182,64 @@ TEST_F(BUFFER_FUSION_INFO_COLLECTOR_UTEST, fusion_result_json_without_env) {
   std::array<string, static_cast<size_t>(ENV_STR_PARAM::EnvStrParamBottom)> env_str_param_vec_tmp;
   config.env_str_param_vec_.swap(env_str_param_vec_tmp);
   config.InitParamFromEnv();
-
   FusionStatisticWriter::Instance().fusion_result_path_ = "";
-
   FusionStatisticWriter::Instance().GetFusionResultFilePath();
-
   std::string expect_fusion_result_json_path = "fusion_result.json";
+  EXPECT_EQ(FusionStatisticWriter::Instance().fusion_result_path_, expect_fusion_result_json_path);
+}
 
-  EXPECT_EQ(expect_fusion_result_json_path, FusionStatisticWriter::Instance().fusion_result_path_);
+
+TEST_F(BUFFER_FUSION_INFO_COLLECTOR_UTEST, clear_history_file_and_dir_with_env) {
+  Configuration& config = Configuration::Instance(fe::AI_CORE_NAME);
+  std::string path = GetCurpath() + "../../../../../../ascend_work_path";
+  mmSetEnv("ASCEND_WORK_PATH", path.c_str(), MMPA_MAX_PATH);
+  config.InitParamFromEnv();
+  std::string fusion_result_json_path = path + "/FE" + "/" + std::to_string(mmGetPid()) + "/fusion_result.json";
+  CreateFileAndFillContent(fusion_result_json_path);
+  
+  FusionStatisticWriter::Instance().fusion_result_path_ = "";
+  FusionStatisticWriter::Instance().ClearHistoryFile();
+  system(("rm -rf " + path).c_str());
+}
+
+TEST_F(BUFFER_FUSION_INFO_COLLECTOR_UTEST, write_fusion_info_and_clear_history_file_and_dir_without_env) {
+  Configuration& config = Configuration::Instance(fe::AI_CORE_NAME);
+  unsetenv("ASCEND_WORK_PATH");
+  std::array<string, static_cast<size_t>(ENV_STR_PARAM::EnvStrParamBottom)> env_str_param_vec_tmp;
+  config.env_str_param_vec_.swap(env_str_param_vec_tmp);
+  config.InitParamFromEnv();
+  FusionStatisticWriter::Instance().fusion_result_path_ = "";
+  FusionStatisticRecorder& fs_instance = FusionStatisticRecorder::Instance();
+  fs_instance.graph_fusion_info_map_.clear();
+  fs_instance.buffer_fusion_info_map_.clear();
+  FusionInfo fusion_info1(0, "0", "pass1", 1, 1);
+  FusionInfo fusion_info2(0, "0", "pass2", 2, 2);
+  FusionInfo fusion_info3(0, "0", "pass3", 3, 3);
+  FusionInfo fusion_info4(0, "0", "pass4", 4, 4);
+
+  FusionInfo fusion_info5(1, "1", "pass5", 5, 5);
+  FusionInfo fusion_info6(1, "1", "pass6", 6, 6);
+  FusionInfo fusion_info7(1, "1", "pass7", 7, 7);
+  FusionInfo fusion_info8(1, "1", "pass8", 8, 8);
+
+  fs_instance.UpdateGraphFusionMatchTimes(fusion_info1);
+  fs_instance.UpdateGraphFusionEffectTimes(fusion_info1);
+  fs_instance.UpdateGraphFusionMatchTimes(fusion_info2);
+  fs_instance.UpdateGraphFusionEffectTimes(fusion_info2);
+  fs_instance.UpdateBufferFusionMatchTimes(fusion_info3);
+  fs_instance.UpdateBufferFusionEffectTimes(fusion_info3);
+  fs_instance.UpdateBufferFusionMatchTimes(fusion_info4);
+  fs_instance.UpdateBufferFusionEffectTimes(fusion_info4);
+  FusionStatisticWriter::Instance().Finalize();
+
+  fs_instance.UpdateGraphFusionMatchTimes(fusion_info5);
+  fs_instance.UpdateGraphFusionEffectTimes(fusion_info5);
+  fs_instance.UpdateGraphFusionMatchTimes(fusion_info6);
+  fs_instance.UpdateGraphFusionEffectTimes(fusion_info6);
+  fs_instance.UpdateBufferFusionMatchTimes(fusion_info7);
+  fs_instance.UpdateBufferFusionEffectTimes(fusion_info7);
+  fs_instance.UpdateBufferFusionMatchTimes(fusion_info8);
+  fs_instance.UpdateBufferFusionEffectTimes(fusion_info8);
+  FusionStatisticWriter::Instance().Finalize();
+  FusionStatisticWriter::Instance().ClearHistoryFile();
 }

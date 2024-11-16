@@ -32,6 +32,7 @@ enum class CONFIG_PARAM {
   FormatMode,
   QuantDumpable,
   QuantBiasOptimize,
+  ExportCompileStat,
   ConfigParamBottom
 };
 
@@ -258,6 +259,8 @@ class Configuration {
   bool GetCustomizeDtypeByOpName(const string &op_name, OpCustomizeDtype &custom_dtype);
 
   FormatModeType GetFormatModeCfg() const;
+
+  ExportCompileStatType GetExportCompileStat() const;
 
   PrecisionPolicy GetPrecisionPolicy(const std::string &op_type, const PrecisionPolicy &op_kernel_policy);
 

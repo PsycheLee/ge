@@ -1333,6 +1333,22 @@ TEST_F(fusion_concat_quant_fusion_cast_ut, relu_concat_quant_failed_Ascend310B1)
   InitWithSocVersion(soc_version_before, "");
 }
 
+TEST_F(fusion_concat_quant_fusion_cast_ut, relu_concat_quant_failed) {
+  std::string soc_version_new = PlatformUtils::Instance().GetSocVersion();
+  vector<ge::DataType> quant_data_types = {ge::DT_INT8};
+  for (auto quant_data_type : quant_data_types) {
+    ComputeGraphPtr graph = std::make_shared<ComputeGraph>(GRAPH_NAME);
+    InitDequantReluConcatQuantGraph2(graph, quant_data_type);
+    ConcatQuantFusionPass pass;
+    vector<GraphPass *> passes = {&pass};
+    Status status = PassManager::Run(*graph, passes);
+    DumpGraph(graph, "test");
+    size_t node_num = graph->GetDirectNodesSize();
+    EXPECT_EQ(node_num, 10);
+    printf("node_num:%d\n", node_num);
+  }
+}
+
 TEST_F(fusion_concat_quant_fusion_cast_ut, relu_concat_failed_01) {
   vector<ge::DataType> quant_data_types = {ge::DT_INT4, ge::DT_INT8};
   for (auto quant_data_type : quant_data_types) {

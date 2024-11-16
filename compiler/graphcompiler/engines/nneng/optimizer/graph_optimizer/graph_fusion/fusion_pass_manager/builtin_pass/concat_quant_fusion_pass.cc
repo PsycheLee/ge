@@ -204,7 +204,7 @@ bool ConcatQuantFusionPass::CanFusionWithQuantwithoutFixpipe(const ge::NodePtr &
 bool ConcatQuantFusionPass::CanFusionWithQuant(
     const ge::NodePtr &node, const std::map<std::string, std::vector<std::string>>::const_iterator &intr_iter) const {
   if (node->GetInAllNodes().empty()) {
-    FE_LOGD("[GraphOpt][ConcatQuatFus][CanFusionWithQuant] relu innode is empty, not fusion.");
+    FE_LOGD("The input of the concat node's input is empty.");
     return false;
   }
 
