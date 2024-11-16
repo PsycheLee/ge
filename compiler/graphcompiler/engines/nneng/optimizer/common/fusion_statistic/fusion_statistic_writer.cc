@@ -63,6 +63,7 @@ string FusionStatisticWriter::RealPath(const string &file_name) const {
 }
 
 void FusionStatisticWriter::Finalize() {
+  ClearHistoryFile();
   FE_LOGD("FusionStatisticWriter start to finalize!");
   WriteAllFusionInfoToJsonFile();
   std::lock_guard<std::mutex> lock_guard(file_mutex_);
@@ -92,8 +93,8 @@ void FusionStatisticWriter::WriteFusionInfoToJsonFile(const std::string &file_na
   // save match & effect file
   std::map<std::string, FusionInfo> graph_fusion_info_map;
   std::map<std::string, FusionInfo> buffer_fusion_info_map;
-  FusionStatisticRecorder::Instance().GetAndClearFusionInfo(session_and_graph_id,
-                                                            graph_fusion_info_map, buffer_fusion_info_map);
+  FusionStatisticRecorder::Instance().GetFusionInfo(session_and_graph_id,
+                                                    graph_fusion_info_map, buffer_fusion_info_map);
   FE_LOGD("Start to save graph fusion and ub fusion (session_and_graph_id: %s) to file.", session_and_graph_id.c_str());
   if (!graph_fusion_info_map.empty() || !buffer_fusion_info_map.empty()) {
     WriteJsonFile(file_name, graph_fusion_info_map, buffer_fusion_info_map, session_and_graph_id);
@@ -158,7 +159,7 @@ bool FusionStatisticWriter::OpenJsonFile(const std::string &file_name) {
   const int FILE_AUTHORITY = 0640;
   int fd = open(file_path.c_str(), O_WRONLY | O_CREAT | O_APPEND, FILE_AUTHORITY);
   if (fd < 0) {
-    FE_LOGW("fail to open the file: %s", file_path.c_str());
+    FE_LOGW("Fail to open the file: %s", file_path.c_str());
     return false;
   }
   if (close(fd) != 0) {

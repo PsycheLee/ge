@@ -1890,3 +1890,50 @@ TEST_F(configuration_st, session_graph_config_params_04) {
   EXPECT_EQ(config.IsEnableSmallChannel(), false);
   ge::GetThreadLocalContext().GetOo().working_opt_names_to_value_.clear();
 }
+
+TEST_F(configuration_st, get_export_compile_stat) {
+  Configuration config(AI_CORE_NAME);
+  config.is_init_ = false;
+  std::map<string, string> options;
+  Status ret = config.Initialize(options);
+  ge::GetThreadLocalContext().SetGraphOption(options);
+  EXPECT_EQ(ret, SUCCESS);
+  EXPECT_EQ(config.GetExportCompileStat(), ExportCompileStatType::AFTER_COMPILE_COMPLITE);
+
+  options.emplace("ge.exportCompileStat", "0");
+  ge::GetThreadLocalContext().SetGraphOption(options);
+  EXPECT_EQ(config.GetExportCompileStat(), ExportCompileStatType::NONE);
+
+  options["ge.exportCompileStat"] = "1";
+  ge::GetThreadLocalContext().SetGraphOption(options);
+  EXPECT_EQ(config.GetExportCompileStat(), ExportCompileStatType::AFTER_EXEC_COMPLITE);
+
+  options["ge.exportCompileStat"] = "2";
+  ge::GetThreadLocalContext().SetGraphOption(options);
+  EXPECT_EQ(config.GetExportCompileStat(), ExportCompileStatType::AFTER_COMPILE_COMPLITE);
+
+  options["ge.exportCompileStat"] = "3";
+  ge::GetThreadLocalContext().SetGraphOption(options);
+  config.is_init_ = false;
+  ret = config.Initialize(options);
+  EXPECT_EQ(ret, FAILED);
+}
+
+TEST_F(configuration_st, get_export_compile_stat_support_session_graph) {
+  Configuration config(AI_CORE_NAME);
+  map<string, string> options;
+  string session_graph_id = "0_1";
+  options.emplace("ge.exportCompileStat", "0");
+  ge::GetThreadLocalContext().SetGraphOption(options);
+  config.is_init_ = false;
+  Status ret = config.Initialize(options);
+  EXPECT_EQ(ret, SUCCESS);
+  EXPECT_EQ(config.GetExportCompileStat(), ExportCompileStatType::NONE);
+
+  session_graph_id = "0_2";
+  options["ge.exportCompileStat"] = "1";
+  ge::GetThreadLocalContext().SetGraphOption(options);
+  ret = config.RefreshParameters();
+  EXPECT_EQ(ret, SUCCESS);
+  EXPECT_EQ(config.GetExportCompileStat(), ExportCompileStatType::AFTER_EXEC_COMPLITE);
+}

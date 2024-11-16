@@ -289,6 +289,12 @@ enum class MultiKernelSupportType {
   SINGLE_SUPPORT
 };
 
+enum class ExportCompileStatType {
+  NONE = 0,
+  AFTER_EXEC_COMPLITE,
+  AFTER_COMPILE_COMPLITE
+};
+
 using CmoAttr = struct CMO_ATTR {
   ge::NodePtr   node;
   CmoTypeObject object;

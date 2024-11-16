@@ -232,8 +232,6 @@ Status FEGraphOptimizer::Initialize(const std::map<string, string>& options,
     return FAILED;
   }
 
-  // clear history fusion info file
-  FusionStatisticWriter::Instance().ClearHistoryFile();
   if (op_setter_ptr_->InitializeQuerier() != SUCCESS) {
     return FAILED;
   }
@@ -282,7 +280,9 @@ Status FEGraphOptimizer::Finalize() {
     FE_LOGW("FE graph optimizer finalize not success!");
     return FAILED;
   }
-  FusionStatisticWriter::Instance().Finalize();
+  if (Configuration::Instance(AI_CORE_NAME).GetExportCompileStat() != ExportCompileStatType::NONE) {
+    FusionStatisticWriter::Instance().Finalize();
+  }
   init_flag_ = false;
   FE_LOGD("Finalized successfully.");
 
@@ -1834,6 +1834,10 @@ Status FEGraphOptimizer::OptimizeGraphBeforeBuild(ge::ComputeGraph& graph) {
                      subgraph->GetName().c_str()), return FAILED);
   }
   op_setter_ptr_->DeleteFusionScope(graph);
+  if (FEContextUtils::GetBuildMode() != ge::BUILD_MODE_TUNING &&
+      Configuration::Instance(AI_CORE_NAME).GetExportCompileStat() == ExportCompileStatType::AFTER_COMPILE_COMPLITE) {
+    FusionStatisticWriter::Instance().Finalize();
+  }
   return SUCCESS;
 }
 
