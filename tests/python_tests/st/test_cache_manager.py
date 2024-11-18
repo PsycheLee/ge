@@ -74,9 +74,9 @@ class LlmCacheManagerSt(unittest.TestCase):
         blocks_cache = cache_mgr.register_blocks_cache(cache_desc, [1], blocks_cache_key)
         self.assertEqual(blocks_cache.cache_id, 2)
 
-    # method name test_#num_xxx make sure test ordercomm_id = self.llm_datadist.link("",{1: 0, 2: 1}, '{"server_list":[{"device":[{}]}]}')
+    # method name test_#num_xxx make sure test order
     def test_3_link_suc(self):
-        comm_id = self.llm_datadist.link("link", {1: 0, 2: 1}, '{"server_list":[{"device":[{}]}]}')
+        comm_id = self.llm_datadist.link({1: 0, 2: 1}, '{"server_list":[{"device":[{}]}]}')
         print("comm_id:", comm_id)
         self.assertEqual(comm_id, 1)
         time.sleep(1)

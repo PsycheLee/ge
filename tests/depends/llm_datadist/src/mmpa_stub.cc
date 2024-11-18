@@ -44,7 +44,7 @@ HcclResult HcclEnableMemAccess1(HcclComm comm, HcclMemDesc *remoteDesc, HcclMem 
 HcclResult HcclDisableMemAccess1(HcclComm comm, HcclMemDesc *remoteDesc) {
   return HcclResult::HCCL_SUCCESS;
 }
-HcclResult HcclCommInitClusterInfoMem1(const char *cluster, uint32_t rank, HcclCommConfig *config, HcclComm *comm) {
+HcclResult HcclCommInitClusterInfoMem1(const char *cluster, uint32_t rank, HcclComm *comm) {
   return HcclResult::HCCL_SUCCESS;
 }
 HcclResult HcclCommDestroy1(HcclComm comm) {
@@ -72,7 +72,7 @@ class MockMmpa : public MmpaStubApiGe {
   }
 
   void *DlSym(void *handle, const char *func_name) override {
-    if (std::string(func_name) == "HcclCommInitClusterInfoMemConfig") {
+    if (std::string(func_name) == "HcclCommInitClusterInfoMem") {
       auto ptr = &HcclCommInitClusterInfoMem1;
       GELOGI("HcclCommInitClusterInfoMem addr:%lu", static_cast<uint64_t>(reinterpret_cast<uintptr_t>(ptr)));
       return reinterpret_cast<void *>(ptr);
