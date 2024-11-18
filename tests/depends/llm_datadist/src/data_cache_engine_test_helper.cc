@@ -109,8 +109,7 @@ HcclResult HcclApiStub::HcclDisableMemAccess(HcclComm comm, HcclMemDesc *remoteD
   return HCCL_SUCCESS;
 }
 
-HcclResult HcclApiStub::HcclCommInitClusterInfoMem(const char *cluster, uint32_t rank, HcclCommConfig *config,
-                                                   HcclComm *comm) {
+HcclResult HcclApiStub::HcclCommInitClusterInfoMem(const char *cluster, uint32_t rank, HcclComm *comm) {
   return HCCL_SUCCESS;
 }
 
@@ -150,7 +149,7 @@ void *MockMmpaForHcclApi::DlOpen(const char *file_name, int32_t mode) {
 }
 
 void *MockMmpaForHcclApi::DlSym(void *handle, const char *func_name) {
-  if (std::string(func_name) == "HcclCommInitClusterInfoMemConfig") {
+  if (std::string(func_name) == "HcclCommInitClusterInfoMem") {
     auto ptr = &HcclCommInitClusterInfoMem;
     return reinterpret_cast<void *>(ptr);
   } else if (std::string(func_name) == "HcclRegisterMem") {
@@ -160,9 +159,6 @@ void *MockMmpaForHcclApi::DlSym(void *handle, const char *func_name) {
   } else if (std::string(func_name) == "HcclDeregisterMem") {
     auto ptr = &HcclDeregisterMem;
     GELOGI("HcclDeregisterMem addr:%lu", static_cast<uint64_t>(reinterpret_cast<uintptr_t>(ptr)));
-    return reinterpret_cast<void *>(ptr);
-  } else if (std::string(func_name) == "HcclCommConfigInit") {
-    auto ptr = &HcclCommConfigInit;
     return reinterpret_cast<void *>(ptr);
   } else if (std::string(func_name) == "HcclExchangeMemDesc") {
     auto ptr = &HcclExchangeMemDesc;

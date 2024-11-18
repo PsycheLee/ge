@@ -71,7 +71,7 @@ HcclResult HcclEnableMemAccess1(HcclComm comm, HcclMemDesc *remoteDesc, HcclMem 
 HcclResult HcclDisableMemAccess1(HcclComm comm, HcclMemDesc *remoteDesc) {
   return HcclResult::HCCL_SUCCESS;
 }
-HcclResult HcclCommInitClusterInfoMem1(const char *cluster, uint32_t rank, HcclCommConfig *config, HcclComm *comm) {
+HcclResult HcclCommInitClusterInfoMem1(const char *cluster, uint32_t rank, HcclComm *comm) {
   return HcclResult::HCCL_SUCCESS;
 }
 HcclResult HcclCommDestroy1(HcclComm comm) {
@@ -89,7 +89,7 @@ class MockMmpa : public MmpaStubApiGe {
   }
 
   void *DlSym(void *handle, const char *func_name) override {
-    if (std::string(func_name) == "HcclCommInitClusterInfoMemConfig") {
+    if (std::string(func_name) == "HcclCommInitClusterInfoMem") {
       auto ptr = &HcclCommInitClusterInfoMem1;
       GELOGI("HcclCommInitClusterInfoMem addr:%lu", static_cast<uint64_t>(reinterpret_cast<uintptr_t>(ptr)));
       return reinterpret_cast<void *>(ptr);
@@ -135,7 +135,7 @@ class MockMmpaRegisterMemFail : public MmpaStubApiGe {
     return reinterpret_cast<void *>(mock_handle);
   }
   void *DlSym(void *handle, const char *func_name) override {
-    if (std::string(func_name) == "HcclCommInitClusterInfoMemConfig") {
+    if (std::string(func_name) == "HcclCommInitClusterInfoMem") {
       auto ptr = &HcclCommInitClusterInfoMem1;
       GELOGI("HcclCommInitClusterInfoMem addr:%lu", static_cast<uint64_t>(reinterpret_cast<uintptr_t>(ptr)));
       return reinterpret_cast<void *>(ptr);
@@ -181,7 +181,7 @@ class MockMmpaMemNumNotSame : public MmpaStubApiGe {
   }
 
   void *DlSym(void *handle, const char *func_name) override {
-    if (std::string(func_name) == "HcclCommInitClusterInfoMemConfig") {
+    if (std::string(func_name) == "HcclCommInitClusterInfoMem") {
       auto ptr = &HcclCommInitClusterInfoMem1;
       GELOGI("HcclCommInitClusterInfoMem addr:%lu", static_cast<uint64_t>(reinterpret_cast<uintptr_t>(ptr)));
       return reinterpret_cast<void *>(ptr);
@@ -228,9 +228,9 @@ class MockMmpaLongTimeRegister : public MmpaStubApiGe {
   }
 
   void *DlSym(void *handle, const char *func_name) override {
-    if (std::string(func_name) == "HcclCommInitClusterInfoMemConfig") {
+    if (std::string(func_name) == "HcclCommInitClusterInfoMem") {
       auto ptr = &HcclCommInitClusterInfoMem1;
-      GELOGI("HcclCommInitClusterInfoMemConfig addr:%lu", static_cast<uint64_t>(reinterpret_cast<uintptr_t>(ptr)));
+      GELOGI("HcclCommInitClusterInfoMem addr:%lu", static_cast<uint64_t>(reinterpret_cast<uintptr_t>(ptr)));
       return reinterpret_cast<void *>(ptr);
     } else if (std::string(func_name) == "HcclRegisterMem") {
       auto ptr = &HcclRegisterMemLongTime;
@@ -301,8 +301,7 @@ TEST_F(LLMCacheManagerTest, LINK_REGISTER_FAILED_AND_NOUNLINK) {
   std::map<uint64_t, uint32_t> cluster2rank{{1, 0}, {2, 1}};
   std::string rank_table;
   uint64_t comm_id;
-  std::string cluster_name = "link";
-  EXPECT_EQ(llm_datadist.Link(cluster_name, cluster2rank, rank_table, comm_id), ge::SUCCESS);
+  EXPECT_EQ(llm_datadist.Link(cluster2rank, rank_table, comm_id), ge::SUCCESS);
   std::this_thread::sleep_for(std::chrono::milliseconds(10));
   RegisterMemoryStatus status;
   EXPECT_EQ(llm_datadist.QueryRegisterMemStatus(comm_id, status), ge::SUCCESS);
@@ -335,8 +334,7 @@ TEST_F(LLMCacheManagerTest, LinkAndUnlinkSuc) {
   std::map<uint64_t, uint32_t> cluster2rank{{1, 0}, {2, 1}};
   std::string rank_table;
   uint64_t comm_id;
-  std::string cluster_name = "link";
-  EXPECT_EQ(llm_datadist.Link(cluster_name, cluster2rank, rank_table, comm_id), ge::SUCCESS);
+  EXPECT_EQ(llm_datadist.Link(cluster2rank, rank_table, comm_id), ge::SUCCESS);
   std::this_thread::sleep_for(std::chrono::milliseconds(10));
   RegisterMemoryStatus status;
   EXPECT_EQ(llm_datadist.QueryRegisterMemStatus(comm_id, status), ge::SUCCESS);
@@ -372,8 +370,7 @@ TEST_F(LLMCacheManagerTest, LinkWhenMemNumNotSame) {
   std::map<uint64_t, uint32_t> cluster2rank{{1, 0}, {2, 1}};
   std::string rank_table;
   uint64_t comm_id;
-  std::string cluster_name = "link";
-  EXPECT_EQ(llm_datadist.Link(cluster_name, cluster2rank, rank_table, comm_id), ge::SUCCESS);
+  EXPECT_EQ(llm_datadist.Link(cluster2rank, rank_table, comm_id), ge::SUCCESS);
   std::this_thread::sleep_for(std::chrono::milliseconds(10));
   RegisterMemoryStatus status;
   EXPECT_EQ(llm_datadist.QueryRegisterMemStatus(comm_id, status), ge::SUCCESS);
@@ -408,8 +405,7 @@ TEST_F(LLMCacheManagerTest, UnlinkWhenPrepareNotFinished) {
   std::map<uint64_t, uint32_t> cluster2rank{{1, 0}, {2, 1}};
   std::string rank_table;
   uint64_t comm_id;
-  std::string cluster_name = "link";
-  EXPECT_EQ(llm_datadist.Link(cluster_name, cluster2rank, rank_table, comm_id), ge::SUCCESS);
+  EXPECT_EQ(llm_datadist.Link(cluster2rank, rank_table, comm_id), ge::SUCCESS);
   std::this_thread::sleep_for(std::chrono::milliseconds(10));
   EXPECT_EQ(llm_datadist.Unlink(comm_id), ge::SUCCESS);
   llm_datadist.LLMDataDistFinalize();

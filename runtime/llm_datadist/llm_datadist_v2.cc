@@ -96,13 +96,12 @@ LLMDataDistV2::~LLMDataDistV2() {
   }
 }
 
-ge::Status LLMDataDistV2::Link(std::string &cluster_name,
-                               const std::map<uint64_t, uint32_t> &cluster2rank, std::string &rank_table,
+ge::Status LLMDataDistV2::Link(const std::map<uint64_t, uint32_t> &cluster2rank, std::string &rank_table,
                                uint64_t &comm_id) {
   const auto start = std::chrono::steady_clock::now();
   GE_CHK_BOOL_RET_STATUS(is_initialized_.load(), ge::FAILED, "Llm datadist of cluster:%lu is not initialized.",
                          cluster_id_);
-  GE_CHK_STATUS_RET(comm_link_mgr_->Link(cluster_name, cluster2rank, rank_table, comm_id), "Link failed.");
+  GE_CHK_STATUS_RET(comm_link_mgr_->Link(cluster2rank, rank_table, comm_id), "Link failed.");
   const auto end = std::chrono::steady_clock::now();
   auto &func_statistic_info = StatisticManager::GetInstance().GetFuncStatisticInfo();
   const uint64_t cost = std::chrono::duration_cast<std::chrono::microseconds>(end - start).count();

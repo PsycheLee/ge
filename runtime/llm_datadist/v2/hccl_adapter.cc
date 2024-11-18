@@ -20,8 +20,7 @@ constexpr const char *kHcclDeregisterMemName = "HcclDeregisterMem";
 constexpr const char *kHcclExchangeMemDescName = "HcclExchangeMemDesc";
 constexpr const char *kHcclEnableMemAccessName = "HcclEnableMemAccess";
 constexpr const char *kHcclDisableMemAccessName = "HcclDisableMemAccess";
-constexpr const char *kHcclCommConfigInitName = "HcclCommConfigInit";
-constexpr const char *kHcclCommInitClusterInfoMemName = "HcclCommInitClusterInfoMemConfig";
+constexpr const char *kHcclCommInitClusterInfoMemName = "HcclCommInitClusterInfoMem";
 constexpr const char *kHcclCommDestroyName = "HcclCommDestroy";
 constexpr const char *kHcclBatchPutName = "HcclBatchPut";
 }  // namespace
@@ -68,7 +67,7 @@ ge::Status HcclAdapter::LoadSo() {
   GE_CHECK_NOTNULL(hccl_batch_put_func_, ",failed to get function:%s.", kHcclBatchPutName);
 
   hccl_comm_init_cluster_info_mem_func_ =
-      reinterpret_cast<HcclCommInitClusterInfoMemConfigFunc>(mmDlsym(so_handle_, kHcclCommInitClusterInfoMemName));
+      reinterpret_cast<HcclCommInitClusterInfoMemFunc>(mmDlsym(so_handle_, kHcclCommInitClusterInfoMemName));
   GE_CHECK_NOTNULL(hccl_comm_init_cluster_info_mem_func_, ",failed to get function:%s.",
                    kHcclCommInitClusterInfoMemName);
 
@@ -153,35 +152,13 @@ HcclResult HcclAdapter::HcclDisableMemAccess(HcclComm comm, HcclMemDesc *remote_
   return ret;
 }
 
-HcclResult HcclAdapter::HcclCommInitClusterInfoMemConfig(const char *cluster, uint32_t rank, HcclCommConfig *config,
-                                                         HcclComm *comm) {
+HcclResult HcclAdapter::HcclCommInitClusterInfoMem(const char *cluster, uint32_t rank, HcclComm *comm) {
   const auto start = std::chrono::steady_clock::now();
-  auto ret = hccl_comm_init_cluster_info_mem_func_(cluster, rank, config, comm);
+  auto ret = hccl_comm_init_cluster_info_mem_func_(cluster, rank, comm);
   const auto end = std::chrono::steady_clock::now();
   StatisticManager::GetInstance().AddCommInitCost(
       std::chrono::duration_cast<std::chrono::microseconds>(end - start).count());
   return ret;
-}
-
-void HcclAdapter::HcclCommConfigInit(HcclCommConfig *config) {
-  const uint32_t HCCL_COMM_CONFIG_MAGIC_WORD = 0xf0f0f0f0;
-  const uint32_t HCCL_COMM_CONFIG_VERSION = 2U;
-  const uint32_t HCCL_COMM_DEFAULT_BUFFSIZE = 200U;
-  const uint32_t HCCL_COMM_DEFAULT_DETERMINISTIC = 0U;
-  typedef struct {
-    size_t configSize;
-    uint32_t hcclMagicWord;
-    uint32_t hcclVersion;
-    uint64_t reserved;
-  } HcclConfigInfo;
-  auto *info = reinterpret_cast<HcclConfigInfo *>(config);
-  info->configSize = sizeof(HcclCommConfig);
-  info->hcclMagicWord = HCCL_COMM_CONFIG_MAGIC_WORD;
-  info->hcclVersion = HCCL_COMM_CONFIG_VERSION;
-  info->reserved = 0U;
-  config->hcclBufferSize = HCCL_COMM_DEFAULT_BUFFSIZE;
-  config->hcclDeterministic = HCCL_COMM_DEFAULT_DETERMINISTIC;
-  config->hcclCommName[0] = '\0';
 }
 
 HcclResult HcclAdapter::HcclCommDestroy(HcclComm comm) {
