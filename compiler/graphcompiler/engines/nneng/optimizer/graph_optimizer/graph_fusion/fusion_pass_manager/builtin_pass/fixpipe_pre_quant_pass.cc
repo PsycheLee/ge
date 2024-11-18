@@ -29,6 +29,10 @@
 #include "register/graph_optimizer/fusion_common/graph_pass_util.h"
 
 namespace fe {
+namespace{
+  constexpr int MULTI_OUT_RELU_LIMIT = 2;
+} // namespace
+
 static const string FIXPIPE_PRE_QUANT_PASS_NAME = "FIXPIPEAPREQUANTFUSIONPASS";
 std::vector<FusionPattern *> FixPipePreQuantPass::DefinePatterns() {
   std::vector<FusionPattern *> patterns;
@@ -456,18 +460,8 @@ Status FixPipePreQuantPass::ReDequantProcess(ge::NodePtr head_node, ge::ComputeG
   return SUCCESS;
 }
 
-bool FixPipePreQuantPass::JudgeMultiOutNode(ge::NodePtr head_node, ge::NodePtr dequant_node,
-                                            const vector<ge::NodePtr> &quants,
-                                            const std::map<ge::NodePtr, vector<ge::NodePtr>> &relus) const {
-  ge::OpDescPtr head_desc = head_node->GetOpDesc();
-  if (head_desc == nullptr) {
-    FE_LOGD("Head node opdesc is nullptr");
-    return false;
-  }
-  if (FixpipeComm::CheckFixpipeAbilityAttr(head_desc, FixpipeAbilityType::SupportMultipleOutput)) {
-    FE_LOGD("Conv2d head canne have multioutput");
-    return true;
-  }
+static bool CheckQuantsAndrelusSize(const ge::NodePtr dequant_node, const vector<ge::NodePtr> &quants,
+                                    const std::map<ge::NodePtr, vector<ge::NodePtr>> &relus) {
   auto quants_size = quants.size();
   auto relus_size = relus.size();
   if (quants_size == 0 && relus_size == 0) {
@@ -508,6 +502,32 @@ bool FixPipePreQuantPass::JudgeMultiOutNode(ge::NodePtr head_node, ge::NodePtr d
     }
   }
   return true;
+}
+
+bool FixPipePreQuantPass::JudgeMultiOutNode(ge::NodePtr head_node, ge::NodePtr dequant_node,
+                                            const vector<ge::NodePtr> &quants,
+                                            const std::map<ge::NodePtr, vector<ge::NodePtr>> &relus) const {
+  ge::OpDescPtr head_desc = head_node->GetOpDesc();
+  if (head_desc == nullptr) {
+    FE_LOGD("Head node opdesc is nullptr");
+    return false;
+  }
+
+  for (auto iter = relus.begin(); iter != relus.end(); ++iter) {
+    ge::NodePtr relu_node = iter->first;
+    const std::vector<ge::NodePtr> &relu_quant_nodes = iter->second;
+    if ((relu_node->GetOutDataNodesSize() > MULTI_OUT_RELU_LIMIT) && (relu_quant_nodes.size() > 1)) {
+      FE_LOGD("Relu[%s:%s] GetOutDataNodesSize[%u], relu_quant_nodes size[%zu], can't fusion",
+        relu_node->GetNamePtr(), relu_node->GetTypePtr(), relu_node->GetOutDataNodesSize(), relu_quant_nodes.size());
+      return false;
+    }
+  }
+
+  if (FixpipeComm::CheckFixpipeAbilityAttr(head_desc, FixpipeAbilityType::SupportMultipleOutput)) {
+    FE_LOGD("Conv2d head canne have multioutput");
+    return true;
+  }
+  return CheckQuantsAndrelusSize(dequant_node, quants, relus);
 }
 
 Status FixPipePreQuantPass::HandlePattern0(ge::NodePtr head_node, ge::ComputeGraph &graph,
