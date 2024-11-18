@@ -42,15 +42,20 @@ ge::graphStatus UpdatePrefetchTaskInfo(KernelContext *const context) {
   GE_ASSERT_NOTNULL(cmo_args);
   auto tensor_data = context->GetInputPointer<GertTensorData>(1UL);
   GE_ASSERT_NOTNULL(tensor_data);
-  cmo_args->sourceAddr = ge::PtrToValue(tensor_data->GetAddr());
 
   auto storage_shape = context->GetInputPointer<StorageShape>(2UL);
   GE_ASSERT_NOTNULL(storage_shape);
   const auto shape_size = storage_shape->GetStorageShape().GetShapeSize();
   const auto dtype = context->GetInputValue<ge::DataType>(3UL);
   const auto max_len = context->GetInputValue<uint32_t>(4UL);
-  const uint32_t tensor_len = static_cast<uint32_t>(ge::GetSizeInBytes(shape_size, dtype));
-  cmo_args->lengthInner = std::min(tensor_len, max_len);
+  const int64_t *offset = context->GetInputPointer<int64_t>(5UL);
+  int64_t tensor_len = ge::GetSizeInBytes(shape_size, dtype);
+  GE_ASSERT_TRUE(tensor_len > 0);
+  const bool is_offset_valid = (*offset >= 0) && (*offset < tensor_len);
+  GE_ASSERT_TRUE(is_offset_valid, "The offset [%ld] should be within the range of [0, %ld).", *offset, tensor_len);
+  tensor_len -= (*offset);
+  cmo_args->lengthInner = std::min(static_cast<uint32_t>(tensor_len), max_len);
+  cmo_args->sourceAddr = ge::PtrToValue(tensor_data->GetAddr()) + static_cast<uint64_t>(*offset);
 
   return ge::GRAPH_SUCCESS;
 }

@@ -47,12 +47,14 @@ TEST_F(CmoLaunchKernelUt, LaunchPrefetchSuccess) {
   StorageShape storage_shape({1, 1024, 1024, 20}, {1, 2024, 1024, 20});
   ge::DataType dt = ge::DT_FLOAT;
   uint32_t max_size = 120 * 1024 * 1024;
+  int64_t offset = 1024;
 
   auto update_func = registry.FindKernelFuncs("UpdatePrefetchTaskInfo");
   ASSERT_NE(update_func, nullptr);
   auto update_holder = KernelRunContextFaker()
-                           .KernelIONum(5U, 0U)
-                           .Inputs({task_info, &in_data, &storage_shape, &dt, reinterpret_cast<void *>(max_size)})
+                           .KernelIONum(6U, 0U)
+                           .Inputs({task_info, &in_data, &storage_shape, reinterpret_cast<void *>(dt),
+                                    reinterpret_cast<void *>(max_size), reinterpret_cast<void *>(offset)})
                            .Build();
   auto update_context = update_holder.GetContext<KernelContext>();
   EXPECT_EQ(update_func->run_func(update_context), ge::GRAPH_SUCCESS);
@@ -65,6 +67,42 @@ TEST_F(CmoLaunchKernelUt, LaunchPrefetchSuccess) {
   EXPECT_EQ(launch_func->run_func(context), ge::GRAPH_SUCCESS);
   EXPECT_FALSE(launch_func->trace_printer(context).empty());
   EXPECT_EQ(task_info->lengthInner, max_size);
-  EXPECT_EQ(task_info->sourceAddr, reinterpret_cast<uint64_t>(src));
+  EXPECT_EQ(task_info->sourceAddr, reinterpret_cast<uint64_t>(src) + offset);
+}
+
+TEST_F(CmoLaunchKernelUt, UpdatePrefetchOffsetOverflow) {
+  uint8_t src[1024];
+  GertTensorData in_data = {(uint8_t *)src, 0U, kTensorPlacementEnd, -1};
+  uint32_t op_code = 6U;
+  auto faker = FastNodeFaker();
+  auto node = faker.Build();
+  ge::AttrUtils::SetInt(node->GetOpDescBarePtr(), "type", op_code);
+
+  auto init_func = registry.FindKernelFuncs("InitCmoArgs");
+  ASSERT_NE(init_func, nullptr);
+  auto init_ctx_holder =
+      KernelRunContextFaker().KernelIONum(1U, 1U).Inputs({reinterpret_cast<void *>(op_code)}).Build();
+  auto init_ctx = init_ctx_holder.GetContext<KernelContext>();
+  EXPECT_EQ(init_func->outputs_creator(node, init_ctx), ge::GRAPH_SUCCESS);
+  EXPECT_EQ(init_func->run_func(init_ctx_holder), ge::GRAPH_SUCCESS);
+
+  auto task_info = init_ctx->GetOutputPointer<rtCmoTaskInfo_t>(0UL);
+  EXPECT_NE(task_info, nullptr);
+  EXPECT_EQ(task_info->opCode, op_code);
+
+  StorageShape storage_shape({1, 1, 1, 20}, {1, 1, 1, 20});
+  ge::DataType dt = ge::DT_FLOAT;
+  uint32_t max_size = 120 * 1024 * 1024;
+  int64_t offset = 1024;
+
+  auto update_func = registry.FindKernelFuncs("UpdatePrefetchTaskInfo");
+  ASSERT_NE(update_func, nullptr);
+  auto update_holder = KernelRunContextFaker()
+                           .KernelIONum(6U, 0U)
+                           .Inputs({task_info, &in_data, &storage_shape, reinterpret_cast<void *>(dt),
+                                    reinterpret_cast<void *>(max_size), reinterpret_cast<void *>(offset)})
+                           .Build();
+  auto update_context = update_holder.GetContext<KernelContext>();
+  EXPECT_NE(update_func->run_func(update_context), ge::GRAPH_SUCCESS);
 }
 }  // namespace gert

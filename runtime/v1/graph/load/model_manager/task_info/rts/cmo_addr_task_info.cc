@@ -71,7 +71,8 @@ Status CmoAddrTaskInfo::Init(const domi::TaskDef &task_def, DavinciModel *const 
   addr_info_->stride_outer = cmo_addr_task.stride_outer();
 
   const GeTensorDesc &tensor_desc = op_desc_->GetInputDesc(0U);
-  int64_t shape_len = GetSizeInBytes(tensor_desc.GetShape().GetShapeSize(), tensor_desc.GetDataType());
+  int64_t num_cnt = tensor_desc.GetShape().IsScalar() ? 1 : tensor_desc.GetShape().GetShapeSize();
+  int64_t shape_len = GetSizeInBytes(num_cnt, tensor_desc.GetDataType());
   GE_ASSERT_TRUE(shape_len > 0);
   int64_t offset{0};
   (void)AttrUtils::GetInt(op_desc_, kAttrAddrOffset, offset);

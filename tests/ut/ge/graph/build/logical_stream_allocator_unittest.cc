@@ -319,7 +319,8 @@ class UtestLogicalStreamAllocator : public testing::Test {
 
   bool ExpectStreamNe(SubGraphInfoPtr subgraph, int64_t expect) { return GetStream(subgraph) != expect; }
   Status AssignLogicalStreams(Graph2SubGraphInfoList &subgraph_map, vector<EngineConfPtr> &confs,
-                              std::map<std::string, int> &max_parallel_num, ComputeGraphPtr &whole_graph) {
+                              std::map<std::string, int> &max_parallel_num, ComputeGraphPtr &whole_graph,
+                              bool enable_single_stream = false) {
     SchedulerConf scheduler_conf;
     if (confs.empty()) {
       for (const auto &subgraph_pair : subgraph_map) {
@@ -347,28 +348,30 @@ class UtestLogicalStreamAllocator : public testing::Test {
     map<string, SchedulerConf> scheduler_confs;
     scheduler_confs["scheduler"] = scheduler_conf;
     LogicalStreamAllocator allocator(scheduler_confs, max_parallel_num);
+    allocator.EnableSingleStream(enable_single_stream);
     int64_t total_stream_num = 0;
     int64_t main_stream_num = 0;
     return allocator.Assign(whole_graph, subgraph_map, total_stream_num, main_stream_num);
   }
 
   Status AssignLogicalStreams(vector<SubGraphInfoPtr> subgraphs, vector<EngineConfPtr> &confs,
-                              std::map<std::string, int> &max_parallel_num, ComputeGraphPtr &whole_graph) {
+                              std::map<std::string, int> &max_parallel_num, ComputeGraphPtr &whole_graph,
+                              bool enable_single_stream = false) {
     Graph2SubGraphInfoList subgraph_map;
     subgraph_map[whole_graph] = subgraphs;
-    return AssignLogicalStreams(subgraph_map, confs, max_parallel_num, whole_graph);
+    return AssignLogicalStreams(subgraph_map, confs, max_parallel_num, whole_graph, enable_single_stream);
   }
 
-  Status AssignLogicalStreams(vector<SubGraphInfoPtr> subgraphs, vector<EngineConfPtr>& confs,
-                              std::map<std::string, int> &max_parallel_num) {
+  Status AssignLogicalStreams(vector<SubGraphInfoPtr> subgraphs, vector<EngineConfPtr> &confs,
+                              std::map<std::string, int> &max_parallel_num, bool enable_single_stream = false) {
     ComputeGraphPtr whole_graph = std::make_shared<ComputeGraph>("whole_graph");
-    return AssignLogicalStreams(subgraphs, confs, max_parallel_num, whole_graph);
+    return AssignLogicalStreams(subgraphs, confs, max_parallel_num, whole_graph, enable_single_stream);
   }
 
-  Status AssignLogicalStreams(vector<SubGraphInfoPtr> subgraphs,
-                              vector<EngineConfPtr> confs = vector<EngineConfPtr>()) {
+  Status AssignLogicalStreams(vector<SubGraphInfoPtr> subgraphs, vector<EngineConfPtr> confs = vector<EngineConfPtr>(),
+                              bool enable_single_stream = false) {
     std::map<std::string, int> max_parallel_num;
-    return AssignLogicalStreams(subgraphs, confs, max_parallel_num);
+    return AssignLogicalStreams(subgraphs, confs, max_parallel_num, enable_single_stream);
   }
 
   Status AssignLogicalStreams(vector<SubGraphInfoPtr> subgraphs, std::map<std::string, int> &max_parallel_num) {
@@ -532,6 +535,32 @@ TEST_F(UtestLogicalStreamAllocator, test_single_subgraph) {
   Status status = AssignLogicalStreams({subgraph});
   EXPECT_EQ(status, ge::SUCCESS);
   EXPECT_EQ(GetStream(subgraph), 0);
+}
+
+// case of single subgraph (without streamlabel)
+TEST_F(UtestLogicalStreamAllocator, test_single_stream) {
+  SubGraphInfoPtr data = CreateDataSubgraph();
+  SubGraphInfoPtr subgraph1 = CreateSubgraph("engine1", "");
+  SubGraphInfoPtr subgraph2 = CreateSubgraph("engine2", "");
+  SubGraphInfoPtr subgraph3 = CreateSubgraph("engine3", "");
+  LinkSubGraph(data, "end", subgraph1, "placeholder");
+  LinkSubGraph(subgraph1, "end", subgraph2, "placeholder");
+  LinkSubGraph(subgraph2, "end", subgraph3, "placeholder");
+
+  bool enable_single_stream = true;
+  Status status =
+      AssignLogicalStreams({subgraph1, subgraph2, subgraph3}, vector<EngineConfPtr>(), enable_single_stream);
+  EXPECT_EQ(status, ge::SUCCESS);
+  EXPECT_EQ(GetStream(subgraph1), 0);
+  EXPECT_EQ(GetStream(subgraph2), 0);
+  EXPECT_EQ(GetStream(subgraph3), 0);
+}
+
+// case of single subgraph (with streamlabel)
+TEST_F(UtestLogicalStreamAllocator, test_single_stream_with_label_failed) {
+  SubGraphInfoPtr subgraph = CreateSubgraph("engine1", "label1");
+  Status status = AssignLogicalStreams({subgraph}, vector<EngineConfPtr>(), true);
+  EXPECT_NE(status, ge::SUCCESS);
 }
 
 // case of single subgraph (with streamlabel)

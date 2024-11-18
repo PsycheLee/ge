@@ -3041,7 +3041,25 @@ Status DavinciModel::GenNoFrozenInputIndexes(
         }
       }
     }
-
+    
+    if (logLevel_ <= DLOG_DEBUG) {
+      std::string input_indexes_nofrozen = "";
+      std::string refreshable_ids_nofrozen_str = "";
+      for (size_t i = 0; i < zero_copy_input_indexes_no_frozen_.size(); i++) {
+        input_indexes_nofrozen += std::to_string(zero_copy_input_indexes_no_frozen_[i]);
+        input_indexes_nofrozen += ", ";
+        refreshable_ids_nofrozen_str += "(";
+        refreshable_ids_nofrozen_str += std::to_string(refreshable_input_index_no_frozen_and_allocation_ids_[i].first);
+        refreshable_ids_nofrozen_str += ", ";
+        refreshable_ids_nofrozen_str += std::to_string(refreshable_input_index_no_frozen_and_allocation_ids_[i].second);
+        refreshable_ids_nofrozen_str += "), ";
+      }
+      GELOGI("[Gen][FrozenInputIndexes], zero_copy_input_indexes_no_frozen is: %s",
+             input_indexes_nofrozen.c_str());
+      GELOGI("[Gen][RefreshableFrozenInputIndexes], refreshable_input_index_no_frozen_and_allocation_ids is: %s",
+             refreshable_ids_nofrozen_str.c_str());
+    }
+    
     return SUCCESS;
   }
 

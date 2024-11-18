@@ -112,6 +112,21 @@ Graph BuildHCCLGraphWith5HcclNode() {
   return ToGeGraph(g1);
 }
 
+Graph MakeGraphWithPartitionedCall() {
+  DEF_GRAPH(sub) {
+                   auto netoutput = OP_CFG(NETOUTPUT).InCnt(1).OutCnt(1).Build("sub_output1");
+                   CHAIN(NODE("sub_relu", RELU)->NODE(netoutput));
+                 };
+
+  DEF_GRAPH(root_graph) {
+                          auto relu = OP_CFG(RELU).InCnt(1).OutCnt(1).Build("relu");
+                          CHAIN(NODE("partitionedcall", PARTITIONEDCALL, sub)->NODE(relu)->NODE("output1", NETOUTPUT));
+                        };
+
+  auto graph = ToGeGraph(root_graph);
+  return graph;
+}
+
 /**
  *    Data1    Data2
  *       \      /
@@ -1438,5 +1453,57 @@ TEST_F(STEST_stream_allocator, task_exceed_limit_split_stream_succ) {
     ASSERT_NE(relu3, nullptr);
     EXPECT_EQ(relu3->GetOpDesc()->GetStreamId(), 1);
   };
+}
+TEST_F(STEST_stream_allocator, single_stream_with_partitionedcall) {
+  auto ge_env = GeRunningEnvFaker();
+  ge_env.Reset()
+      .Install(FakeEngine("DNN_VM_GE_LOCAL").KernelInfoStore("DNN_VM_GE_LOCAL_OP_STORE"))
+      .Install(FakeEngine("AIcoreEngine").KernelInfoStore("AiCoreLib"))
+      .Install(FakeEngine("DNN_VM_RTS").KernelInfoStore("DNN_VM_RTS_OP_STORE"))
+      .Install(FakeOp(DATA).InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE"))
+      .Install(FakeOp("RefData").InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE"))
+      .Install(FakeOp(RESHAPE).InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE"))
+      .Install(FakeOp(PARTITIONEDCALL).InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE"))
+      .Install(FakeOp(CONSTANTOP).InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE"))
+      .Install(FakeOp(CONSTANT).InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE"))
+      .Install(FakeOp(STREAMACTIVE).InfoStoreAndBuilder("DNN_VM_RTS_OP_STORE"))
+      .Install(FakeOp(NETOUTPUT).InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE"))
+      .Install(FakeOp(RELU).InfoStoreAndBuilder("AiCoreLib"))
+      .Install(FakeOp(CAST).InfoStoreAndBuilder("AiCoreLib"));
+  auto graph = MakeGraphWithPartitionedCall();
+
+  // new session & add graph
+  map<string, string> options;
+  options["ge.enableSingleStream"] = "true";
+  Status ret = ge::GELib::Initialize(options);
+  EXPECT_EQ(ret, SUCCESS);
+
+  Session session(options);
+  ret = session.AddGraph(0, graph, options);
+  EXPECT_EQ(ret, SUCCESS);
+  // build input tensor
+  std::vector<InputTensorInfo> inputs;
+  // build_graph through session
+  ret = session.BuildGraph(0, inputs);
+  EXPECT_EQ(ret, SUCCESS);
+
+  CHECK_GRAPH(PreRunAfterBuild) {
+    bool has_stream_active = false;
+    for (const auto &node : graph->GetNodes(graph->GetGraphUnknownFlag())) {
+      auto op_desc = node->GetOpDesc();
+      ASSERT_EQ(op_desc->GetStreamId(), 0);
+      if (node->GetType() == ge::STREAMACTIVE) {
+        has_stream_active = true;
+        std::vector<int64_t> stream_ids;
+        (void) AttrUtils::GetListInt(op_desc, ATTR_NAME_ACTIVE_STREAM_LIST, stream_ids);
+        for (auto stream_id : stream_ids) {
+          ASSERT_NE(stream_id, op_desc->GetStreamId());
+        }
+      }
+    }
+    EXPECT_EQ(has_stream_active, true);
+  };
+  ge_env.Reset();
+  ge_env.InstallDefault();
 }
 }  // namespace ge
