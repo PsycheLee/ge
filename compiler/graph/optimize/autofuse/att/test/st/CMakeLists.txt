@@ -3,9 +3,8 @@ set (CMAKE_C_FLAGS   "-D_GLIBCXX_USE_CXX11_ABI=0 -D_FORTIFY_SOURCE=2 -fPIC -fsta
 
 message(STATUS "Using environment variable LD_LIBRARY_PATH: $ENV{LD_LIBRARY_PATH}")
 message(STATUS "Using environment variable ASCEND_INSTALL_LIB_PATH: ${ASCEND_INSTALL_LIB_PATH}")
-SET(TOP_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../..)
 set(CMAKE_BUILD_TYPE Debug)
-link_directories(${ASCEND_INSTALL_LIB_PATH})
+
 
 file(GLOB SOURCES
     testcase/att_st_test/att_test.cpp
@@ -35,7 +34,7 @@ add_executable(att_st
         ${DEPENDS}
         ${SOURCES}
         )
-
+target_link_directories(att_st PRIVATE ${ASCEND_INSTALL_LIB_PATH})
 target_include_directories(att_st PRIVATE
         ${TOP_DIR}
         ${TOP_DIR}/base
@@ -68,7 +67,6 @@ target_compile_options(att_st PRIVATE
         -fpermissive
         )
 target_compile_definitions(att_st PRIVATE ASCEND_INSTALL_PATH="${ASCEND_INSTALL_PATH}")
-add_compile_options(-std=c++14)
 
 target_link_options(att_st PRIVATE
         -rdynamic
@@ -85,8 +83,10 @@ target_link_libraries(att_st PRIVATE
         expression
         ascir_ops_headers
         register
-        graph_base graph
+        graph_base
+        graph
         exe_graph
+        error_manager
         c_sec
         json
         )

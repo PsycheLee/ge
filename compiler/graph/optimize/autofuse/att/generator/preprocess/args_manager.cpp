@@ -323,7 +323,6 @@ bool ArgsManager::UpdateVarInfos(const ExprExprMap &replaced_vars, const ExprExp
   for (auto &ori_var_info : vars_infos_) {
     auto ori_var = ori_var_info.first;
     if (replacement.find(ori_var) != replacement.end()) {
-      std::cout << "jiangrun1 start" << std::endl;
       VarInfo new_var_info(ori_var_info.second);
       ori_var_info.second.replacement.new_replaced_expr = replacement.at(ori_var);
 

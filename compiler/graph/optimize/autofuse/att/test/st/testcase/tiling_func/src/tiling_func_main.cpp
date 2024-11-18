@@ -21,7 +21,7 @@
 using namespace optiling;
 using namespace att;
 int case_index = 0;
-int64_t RESERVED_WORKSPACE_SIZE_910B = 16 * 1024 * 1024;
+uint64_t RESERVED_WORKSPACE_SIZE_910B = 16 * 1024 * 1024U;
 bool RunCase(std::vector<std::vector<int64_t>> shape, uint64_t expect_tiling_key) {
   case_index++;
   KernelContextHolderBuilder builder;

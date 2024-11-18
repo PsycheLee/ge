@@ -12,8 +12,6 @@ add_definitions(-DRUN_TEST)
 set (CMAKE_CXX_FLAGS "-D_GLIBCXX_USE_CXX11_ABI=0 -D_FORTIFY_SOURCE=2 -fPIC -fstack-protector-all -Wl,-z,relro,-z,now,-z,noexecstack")
 set (CMAKE_C_FLAGS   "-D_GLIBCXX_USE_CXX11_ABI=0 -D_FORTIFY_SOURCE=2 -fPIC -fstack-protector-all -Wl,-z,relro,-z,now,-z,noexecstack")
 
-SET(TOP_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../..)
-
 file(GLOB SOURCES
     testcase/test_expr/*.cpp
     testcase/solver_pass_gen/general_solver_gen/*.cpp
@@ -69,8 +67,6 @@ target_compile_options(att_ut PRIVATE
         -Wfloat-equal
         -fpermissive
         )
-add_compile_options(-std=c++14)
-
 target_link_options(att_ut PRIVATE
         -rdynamic
         -Wl,-Bsymbolic
