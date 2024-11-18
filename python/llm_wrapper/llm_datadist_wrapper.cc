@@ -117,6 +117,34 @@ PullCacheParam LLMDataDistWrapper::UnpackPullCacheParam(const PullCacheParamTupl
   return pull_cache_param;
 }
 
+TransferCacheConfig LLMDataDistWrapper::UnpackTransferCacheConfig(
+    const TransferCacheConfigTuple &transfer_cache_config_tuple) {
+  constexpr size_t kCacheId = 0;
+  constexpr size_t kBatchIndex = 1;
+  constexpr size_t kLayerIndex = 2;
+  constexpr size_t kDstAddrs = 3;
+  constexpr size_t kClusterId = 4;
+  TransferCacheConfig transfer_cache_config{};
+  transfer_cache_config.src_cache_id = std::get<kCacheId>(transfer_cache_config_tuple);
+  transfer_cache_config.batch_index = std::get<kBatchIndex>(transfer_cache_config_tuple);
+  transfer_cache_config.layer_index = std::get<kLayerIndex>(transfer_cache_config_tuple);
+  transfer_cache_config.dst_addrs = std::get<kDstAddrs>(transfer_cache_config_tuple);
+  transfer_cache_config.cluster_id = std::get<kClusterId>(transfer_cache_config_tuple);
+  return transfer_cache_config;
+}
+
+TransferBlockConfig LLMDataDistWrapper::UnpackTransferBlockConfig(
+    const TransferBlockConfigTuple &transfer_block_config) {
+  constexpr size_t kBlockMemSize = 0;
+  constexpr size_t kSrcBlocks = 1;
+  constexpr size_t kDstBlocks = 2;
+  TransferBlockConfig transfer_cache_config{};
+  transfer_cache_config.block_mem_size = std::get<kBlockMemSize>(transfer_block_config);
+  transfer_cache_config.src_blocks = std::get<kSrcBlocks>(transfer_block_config);
+  transfer_cache_config.dst_blocks = std::get<kDstBlocks>(transfer_block_config);
+  return transfer_cache_config;
+}
+
 ge::Status LLMDataDistWrapper::Init(uint64_t cluster_id, const std::map<std::string, std::string> &options) {
   GE_CHK_BOOL_RET_STATUS(llm_data_dist == nullptr, ge::FAILED, "Repeat Init");
   auto instance = ge::MakeUnique<LLMDataDist>(cluster_id);
@@ -181,6 +209,14 @@ ge::Status LLMDataDistWrapper::PullCache(int64_t cache_id,
                                          const PullCacheParamTuple &pull_cache_param) {
   GE_CHECK_NOTNULL(llm_data_dist);
   return llm_data_dist->PullCache(cache_id, UnpackCacheKey(cache_key), UnpackPullCacheParam(pull_cache_param));
+}
+
+ge::Status LLMDataDistWrapper::TransferCache(uint64_t task_id,
+                                             const TransferCacheConfigTuple &transfer_cache_config_tuple,
+                                             const TransferBlockConfigTuple &transfer_block_config_tuple) {
+  GE_CHECK_NOTNULL(llm_data_dist);
+  return llm_data_dist->TransferCache(task_id, UnpackTransferCacheConfig(transfer_cache_config_tuple),
+                                      UnpackTransferBlockConfig(transfer_block_config_tuple));
 }
 
 ge::Status LLMDataDistWrapper::CopyCache(CopyCacheParamTuple copy_cache_param) {

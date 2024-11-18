@@ -58,7 +58,7 @@ class MyModelRunner(ModelRunner):
 
 class LlmEngineV2St(unittest.TestCase):
     def setUp(self) -> None:
-        os.environ['ASCEND_GLOBAL_LOG_LEVEL'] = '3'
+        os.environ['ASCEND_GLOBAL_LOG_LEVEL'] = '1'
         print("Begin ", self._testMethodName)
 
     def tearDown(self) -> None:
@@ -702,13 +702,25 @@ class LlmEngineV2St(unittest.TestCase):
         self.assertEqual(rets[0], LLMStatusCode.LLM_SUCCESS)
         self.assertEqual(rets[1], LLMStatusCode.LLM_SUCCESS)
 
+        # test blocks suc
+        kv_cache = kv_cache_manager.allocate_blocks_cache(cache_desc)
+        dst_addrs_1 = [10000000, 20000000, 30000000, 40000000, 50000000, 60000000]
+        transfer_config_1 = TransferConfig(1, dst_addrs_1, range(0, 3))
+        transfer_configs = [transfer_config_1]
+        block_indices = [0, 1]
+        cache_task = kv_cache_manager.transfer_cache_async(kv_cache, LayerSynchronizerImpl(True), transfer_configs,
+                                                           block_indices, block_indices, dst_block_memory_size=32)
+        ret = cache_task.synchronize()
+        rets = cache_task.get_results()
+        self.assertEqual(ret, LLMStatusCode.LLM_SUCCESS)
+        self.assertEqual(rets[0], LLMStatusCode.LLM_SUCCESS)
+
         # test sync layer failed
         cache_task = kv_cache_manager.transfer_cache_async(kv_cache, LayerSynchronizerImpl(False), transfer_configs)
         ret = cache_task.synchronize()
         rets = cache_task.get_results()
         self.assertNotEqual(ret, LLMStatusCode.LLM_SUCCESS)
         self.assertNotEqual(rets[0], LLMStatusCode.LLM_SUCCESS)
-        self.assertEqual(rets[1], None)
 
         # test transfer failed
         params = TransferCacheParameters(kv_cache, transfer_configs, None, None, None)
@@ -716,7 +728,6 @@ class LlmEngineV2St(unittest.TestCase):
         job.init()
         job.transfer_layers()
         self.assertEqual(job.get_results()[0], LLMStatusCode.LLM_TIMEOUT)
-        self.assertEqual(job.get_results()[1], None)
 
         src_block_indices = [1, 2]
         with self.assertRaisesRegex(LLMException, "transfer from blocks to cache is not supported"):

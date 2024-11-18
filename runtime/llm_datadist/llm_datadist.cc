@@ -31,7 +31,7 @@ class LLMDataDist::Impl {
   ge::Status AddLLMModel(const std::vector<ge::ModelBufferData> &model_buffer_datas,
                          const std::map<ge::AscendString, ge::AscendString> &options, uint64_t &model_id);
 
-  ge::Status LinkClusters(const std::vector<ClusterInfo> &clusters, std::vector<ge::Status> &rets,
+  ge::Status LinkClusters(std::vector<ClusterInfo> &clusters, std::vector<ge::Status> &rets,
                           const int32_t timeout);
 
   ge::Status UnlinkClusters(const std::vector<ClusterInfo> &clusters, std::vector<ge::Status> &rets,
@@ -46,6 +46,9 @@ class LLMDataDist::Impl {
   ge::Status RemoveCacheKey(const CacheKey &cache_key);
 
   ge::Status PullCache(int64_t cache_id, const CacheKey &cache_key, const PullCacheParam &pull_cache_param);
+
+  ge::Status TransferCache(uint64_t task_id, const TransferCacheConfig &transfer_cache_config,
+                           const TransferBlockConfig &transfer_block_config);
 
   ge::Status CopyCache(const CopyCacheParam &copy_cache_param);
 
@@ -129,7 +132,7 @@ ge::Status LLMDataDist::Impl::AddLLMModel(
   return ge::SUCCESS;
 }
 
-ge::Status LLMDataDist::Impl::LinkClusters(const std::vector<ClusterInfo> &clusters,
+ge::Status LLMDataDist::Impl::LinkClusters(std::vector<ClusterInfo> &clusters,
                                            std::vector<ge::Status> &rets, const int32_t timeout) {
   GE_CHK_BOOL_RET_STATUS(is_initialized_.load(), ge::FAILED,
                          "Llm datadist of cluster:%lu is not initialized.", cluster_id_);
@@ -137,6 +140,9 @@ ge::Status LLMDataDist::Impl::LinkClusters(const std::vector<ClusterInfo> &clust
                          ge::LLM_PARAM_INVALID,
                          "[LLMDataDist] linkClusters can only be used by Decoder, current_role is %s, ", role_.c_str());
   rets.clear();
+  for (auto &cluster : clusters) {
+    cluster.local_cluster_id = cluster_id_;
+  }
   GE_CHK_STATUS_RET(llm_flow_service_->LinkClusters(clusters, rets, timeout));
   return ge::SUCCESS;
 }
@@ -174,6 +180,14 @@ ge::Status LLMDataDist::Impl::PullCache(int64_t cache_id,
                          ge::FAILED,
                          "Llm datadist of cluster:%lu is not initialized.", cluster_id_);
   return cache_engine_->PullCache(cache_id, cache_key, pull_cache_param);
+}
+
+ge::Status LLMDataDist::Impl::TransferCache(uint64_t task_id, const TransferCacheConfig &transfer_cache_config,
+                                            const TransferBlockConfig &transfer_block_config) {
+  GE_CHK_BOOL_RET_STATUS(is_initialized_.load(std::memory_order::memory_order_relaxed),
+                         ge::FAILED,
+                         "Llm datadist of cluster:%lu is not initialized.", cluster_id_);
+  return cache_engine_->TransferCache(task_id, transfer_cache_config, transfer_block_config);
 }
 
 ge::Status LLMDataDist::Impl::CopyCache(const CopyCacheParam &copy_cache_param) {
@@ -289,7 +303,7 @@ void LLMDataDist::LLMDataDistFinalize() {
   }
 }
 
-ge::Status LLMDataDist::LinkClusters(const std::vector<ClusterInfo> &clusters, std::vector<ge::Status> &rets,
+ge::Status LLMDataDist::LinkClusters(std::vector<ClusterInfo> &clusters, std::vector<ge::Status> &rets,
                                      const int32_t timeout) {
   GE_CHK_BOOL_RET_STATUS(impl_ != nullptr, ge::LLM_PARAM_INVALID, "impl is nullptr, check LLMDataDist construct");
   return TransRetToLlmCodes((impl_->LinkClusters(clusters, rets, timeout)));
@@ -323,6 +337,12 @@ ge::Status LLMDataDist::DeallocateCache(int64_t cache_id) {
 ge::Status LLMDataDist::PullCache(int64_t cache_id, const CacheKey &cache_key, const PullCacheParam &pull_cache_param) {
   GE_CHK_BOOL_RET_STATUS(impl_ != nullptr, ge::LLM_PARAM_INVALID, "impl is nullptr, check LLMDataDist construct");
   return TransRetToLlmCodes(impl_->PullCache(cache_id, cache_key, pull_cache_param));
+}
+
+ge::Status LLMDataDist::TransferCache(uint64_t task_id, const TransferCacheConfig &transfer_cache_config,
+                                      const TransferBlockConfig &transfer_block_config) {
+  GE_CHK_BOOL_RET_STATUS(impl_ != nullptr, ge::LLM_PARAM_INVALID, "impl is nullptr, check LLMDataDist construct");
+  return TransRetToLlmCodes(impl_->TransferCache(task_id, transfer_cache_config, transfer_block_config));
 }
 
 ge::Status LLMDataDist::CopyCache(const CopyCacheParam &copy_cache_param) {

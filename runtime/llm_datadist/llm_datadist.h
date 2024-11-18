@@ -39,7 +39,7 @@ class LLMDataDist {
   // @return Status result of function
   //         SUCCESS: 成功
   //         其他做错误码: 执行推理失败
-  ge::Status LinkClusters(const std::vector<ClusterInfo> &clusters, std::vector<ge::Status> &rets,
+  ge::Status LinkClusters(std::vector<ClusterInfo> &clusters, std::vector<ge::Status> &rets,
                           const int32_t timeout = -1);
 
   // @brief 进行device间断链
@@ -61,6 +61,9 @@ class LLMDataDist {
   ge::Status RemoveCacheKey(const CacheKey &cache_key);
 
   ge::Status PullCache(int64_t cache_id, const CacheKey &cache_key, const PullCacheParam &pull_cache_param = {});
+
+  ge::Status TransferCache(uint64_t task_id, const TransferCacheConfig &transfer_cache_config,
+                           const TransferBlockConfig &transfer_block_config);
 
   ge::Status CopyCache(const CopyCacheParam &copy_cache_param);
 

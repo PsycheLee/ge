@@ -159,6 +159,7 @@ struct IpInfo {
 };
 
 struct ClusterInfo {
+  uint64_t local_cluster_id = 0U;
   uint64_t remote_cluster_id = 0U;
   int32_t remote_role_type = 0;
   std::vector<IpInfo> local_ip_infos;
