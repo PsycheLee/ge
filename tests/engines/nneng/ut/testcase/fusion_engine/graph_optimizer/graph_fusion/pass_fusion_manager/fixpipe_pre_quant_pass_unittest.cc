@@ -886,5 +886,8 @@ TEST_F(fixpipe_pre_quant_pass_ut, JudgeMultiOutNode01) {
   ret = m_testpass.JudgeMultiOutNode(relu_node, dequant_node, quants, relus);
   EXPECT_EQ(ret, false);
 
+  FixpipeComm::SetFixpipeAbilityAttr(relu_node->GetOpDesc(), FixpipeAbilityType::SupportMultipleOutput);
+  ret = m_testpass.JudgeMultiOutNode(relu_node, dequant_node, quants, relus);
+  EXPECT_EQ(ret, true);
 }
 }  // namespace fe
