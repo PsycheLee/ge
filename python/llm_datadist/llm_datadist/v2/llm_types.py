@@ -22,7 +22,7 @@ from llm_datadist.data_type import DataType
 from llm_datadist.status import raise_if_false, LLMStatusCode
 from llm_datadist.utils import log
 from llm_datadist.utils.utils import (check_isinstance, check_uint32, check_int32,
-                                      check_uint64, check_int64, check_list_int64)
+                                      check_uint64, check_int64, check_list_int64, check_list_uint64)
 
 _INVALID_ID = 2 ** 64 - 1
 
@@ -568,11 +568,12 @@ class TransferConfig:
 
     @staticmethod
     def _check_dst_cluster_id(dst_cluster_id: int):
-        check_isinstance("dst_cluster_id", dst_cluster_id, int, allow_none=False)
+        check_uint64("dst_cluster_id", dst_cluster_id)
 
     @staticmethod
     def _check_dst_addrs(dst_addrs: List[int]):
-        check_isinstance("dst_addrs", dst_addrs, list, int, allow_none=False)
+        check_isinstance("dst_addrs", dst_addrs, [list, tuple], int, allow_none=False)
+        check_list_uint64("dst_addrs", dst_addrs)
 
     @staticmethod
     def _check_src_layer_range(src_layer_range: Optional[range]):
@@ -585,7 +586,7 @@ class TransferConfig:
 
     @staticmethod
     def _check_src_batch_index(src_batch_index: int):
-        check_isinstance("src_batch_index", src_batch_index, int, allow_none=False)
+        check_uint32("src_batch_index", src_batch_index)
         # check u32
 
 

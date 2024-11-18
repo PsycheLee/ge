@@ -59,25 +59,25 @@ def check_isinstance(arg_name, arg_value, classes, inner_class=None, extra_fmt="
 
 
 def check_uint64(arg_name, arg_value):
-    check_isinstance(arg_name, arg_value, int)
+    check_isinstance(arg_name, arg_value, [int], allow_none=False)
     if arg_value < 0 or arg_value > _MAX_UINT64:
         raise ValueError(f"{arg_name}'s value is out of range,{arg_value} is not a uint64 value.")
 
 
 def check_int64(arg_name, arg_value):
-    check_isinstance(arg_name, arg_value, int)
+    check_isinstance(arg_name, arg_value, [int], allow_none=False)
     if arg_value < _MIN_INT64 or arg_value > _MAX_INT64:
         raise ValueError(f"{arg_name}'s value is out of range,{arg_value} is not a int64 value.")
 
 
 def check_int32(arg_name, arg_value):
-    check_isinstance(arg_name, arg_value, int)
+    check_isinstance(arg_name, arg_value, [int], allow_none=False)
     if arg_value < _MIN_INT32 or arg_value > _MAX_INT32:
         raise ValueError(f"{arg_name}'s value is out of range,{arg_value} is not a int32 value.")
 
 
 def check_uint32(arg_name, arg_value):
-    check_isinstance(arg_name, arg_value, int)
+    check_isinstance(arg_name, arg_value, [int], allow_none=False)
     if arg_value < 0 or arg_value > _MAX_UINT32:
         raise ValueError(f"{arg_name}'s value is out of range,{arg_value} is not a uint32 value.")
 
@@ -92,7 +92,12 @@ def check_list_int64(arg_name, arg_value):
         check_int64(arg_name, value)
 
 
+def check_list_uint64(arg_name, arg_value):
+    for value in arg_value:
+        check_uint64(arg_name, value)
+
+
 def check_uint16(arg_name, arg_value):
-    check_isinstance(arg_name, arg_value, int)
+    check_isinstance(arg_name, arg_value, [int], allow_none=False)
     if arg_value < 0 or arg_value > _MAX_UINT16:
         raise ValueError(f"{arg_name}'s value is out of range,{arg_value} is not a uint16 value.")
