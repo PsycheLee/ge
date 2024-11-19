@@ -71,3 +71,19 @@ TEST(AicpuEngine, Finalize_SUCCESS)
     ASSERT_EQ(AicpuEngine::Instance()->Initialize(options), SUCCESS);
     ASSERT_EQ(AicpuEngine::Instance()->Finalize(), SUCCESS);
 }
+
+TEST(AicpuEngine, TestUint1)
+{
+    ASSERT_EQ(GetDataTypeSize(DataType::DT_UINT1), 1);
+    string elem;
+    ASSERT_EQ(ConvertDataType2String(elem, DataType::DT_UINT1), true);
+    ASSERT_EQ(elem, "DT_UINT1");
+}
+
+TEST(AicpuEngine, TestHifloat8)
+{
+    ASSERT_EQ(GetDataTypeSize(DataType::DT_HIFLOAT8), 1);
+    string elem;
+    ASSERT_EQ(ConvertDataType2String(elem, DataType::DT_HIFLOAT8), true);
+    ASSERT_EQ(elem, "DT_HIFLOAT8");
+}
