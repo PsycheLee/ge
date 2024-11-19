@@ -23,6 +23,7 @@ file(GLOB SOURCES
     testcase/gen_model_info/api_tiling_gen/*.cpp
     testcase/e2e_st_test/*.cpp
     testcase/check_input/*.cpp
+    testcase/test_log/*.cpp
     testcase/add_layer_norm/*.cpp
     )
 

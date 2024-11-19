@@ -74,4 +74,13 @@ TEST_F(TestGenerateTilingExpr, case3)
   EXPECT_TRUE(!eq_exprs.empty());
   EXPECT_TRUE(!leq_exprs.empty());
 }
+
+TEST_F(TestGenerateTilingExpr, case4)
+{
+  std::map<HardwareDef, Expr> hardware_cons;
+  Expr workspaceSize;
+  GenerateTilingExpr generate_expr(tuning_space);
+  EXPECT_EQ(generate_expr.GetCoreConstraint(hardware_cons), SUCCESS);
+  EXPECT_EQ(generate_expr.GetWorkSpaceSize(workspaceSize, hardware_cons), SUCCESS);
+}
 }

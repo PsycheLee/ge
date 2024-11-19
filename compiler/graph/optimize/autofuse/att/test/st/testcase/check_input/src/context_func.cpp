@@ -15,6 +15,7 @@ class TilingData {
     uint32_t block_dim;
     uint32_t ub_size;
     uint32_t hbm_size;
+    uint32_t workspaceSize;
     void set_B(uint32_t B_size) {B = B_size;}
     uint32_t get_B() {return B;}
     void set_BL(uint32_t BL_size) {BL = BL_size;}
@@ -35,6 +36,8 @@ class TilingData {
     uint32_t get_ub_size() {return ub_size;}
     void set_hbm_size(uint32_t hbm) {hbm_size = hbm;}
     uint32_t get_hbm_size() {return hbm_size;}
+    void set_workspaceSize(uint32_t workspace) {workspaceSize = workspace;}
+    uint32_t get_workspaceSize() {return workspaceSize;}
 };
 
 bool CheckPlatformInfo(gert::TilingContext *context) {
@@ -279,5 +282,23 @@ bool CheckandSetInput(TilingData &tiling_data, gert::TilingContext *context, int
     default:
       return false;
   }
+  return true;
+}
+
+bool GetWorkSpaceSize(TilingData& tiling_data)
+{
+  double B = static_cast<double>(tiling_data.get_B());
+  double N = static_cast<double>(tiling_data.get_N());
+  double G = static_cast<double>(tiling_data.get_G());
+  tiling_data.set_workspaceSize(static_cast<uint32_t>(B * N * G * 16));
+  return true;
+}
+
+bool PostTiling(TilingData &tiling_data, gert::TilingContext *context) {
+  int64_t workspaceSize = tiling_data.get_workspaceSize();
+  int64_t RESERVED_WORKSPACE_SIZE_910B = 16 * 1024 * 1024;
+  size_t* currentWorkSpace = context->GetWorkspaceSizes(1);
+  size_t sysWorkspaceSize = RESERVED_WORKSPACE_SIZE_910B;
+  currentWorkSpace[0] = workspaceSize + sysWorkspaceSize;
   return true;
 }

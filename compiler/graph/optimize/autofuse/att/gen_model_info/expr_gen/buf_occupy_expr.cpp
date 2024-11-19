@@ -112,7 +112,7 @@ Status BufOccupyExpr::GetTotalGlobalOccup(Expr &global_occup_expr) {
     ATT_CHK_STATUS_RET(GetOccupInContainer(container, container_occup_expr), "Get container occupy failed.");
     ATTLOGD("Get container [%s] occupy : [%s]", container->name.c_str(), container_occup_expr->Str().c_str());
     if (global_occup_expr != nullptr) {
-      global_occup_expr = Max(global_occup_expr, container_occup_expr);
+      global_occup_expr = Add(global_occup_expr, container_occup_expr);
     } else {
       global_occup_expr = container_occup_expr;
     }

@@ -500,6 +500,7 @@ Status ExtraInfoGenerator::GetExtraCheckFuncDef(const ArgsManager &args_manager,
     printer.AddLine("bool TilingInputVarsCheck" + std::to_string(tiling_id) + "(gert::TilingContext *context) {");
     for (auto const func : call_func) {
       printer.AddLine("  if (!" + func + ") {");
+      printer.AddLine("    OP_LOGW(OP_NAME, \"TilingInputVarsCheck failed.\");");
       printer.AddLine("    return false;");
       printer.AddLine("  }");
     }
@@ -556,7 +557,7 @@ Status ExtraInfoGenerator::TilingBackAxisFuncDef(const ArgsManager &args_manager
     std::string used_code;
     printer.AddLine("bool SetAxisSize" + std::to_string(tiling_id) + "(" + config_.tiling_data_type_name +
                     " &tiling_data, gert::TilingContext *context) {");
-    printer.AddLine("  OP_LOGD(OP_NAME, \"Start setting axis size.\");");
+    printer.AddLine("  OP_LOGD(OP_NAME, \"Start setting axis size for " + std::to_string(tiling_id) + ".\");");
     for (const auto pair : axis_map) {
       for (const auto shape : pair.second) {
         if (shape.second.size() == 1u) {
@@ -571,7 +572,7 @@ Status ExtraInfoGenerator::TilingBackAxisFuncDef(const ArgsManager &args_manager
           used_code += "  }\n";
         }
         used_code += "  tiling_data.set_" + pair.first + "(" + pair.first + "_size);\n";
-        used_code += "  OP_LOGD(OP_NAME, \"Start " + pair.first + " to %d.\", tiling_data.get_" + pair.first + "());\n";
+        used_code += "  OP_LOGD(OP_NAME, \"Initiate " + pair.first + " to %d.\", tiling_data.get_" + pair.first + "());\n";
         break;
       }
     }
@@ -579,6 +580,7 @@ Status ExtraInfoGenerator::TilingBackAxisFuncDef(const ArgsManager &args_manager
       printer.AddLine(GetInputSize(args_manager));
       printer.AddLine(used_code);
     }
+    printer.AddLine("  OP_LOGD(OP_NAME, \"End setting axis size for " + std::to_string(tiling_id) + ".\");");
     printer.AddLine("  return true;");
     printer.AddLine("}");
     impl_code = printer.GetOutputStr();

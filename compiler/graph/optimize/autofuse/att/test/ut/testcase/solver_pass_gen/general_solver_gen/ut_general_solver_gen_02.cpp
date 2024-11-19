@@ -205,11 +205,9 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_02, test_map_varval) {
   expect_codes += "void GeneralSolverCase0::MapVarVal(uint64_t* vars, TilingData& tiling_data)\n";
   expect_codes += "{\n";
   expect_codes += solver_->GetUIntVars(indent);
-  expect_codes += "    OP_LOGD(OP_NAME, \"###############################################\");\n";
   expect_codes += "    OP_LOGD(OP_NAME, \"The output of the solver for tilingCaseId Case0 is:\");\n";
   expect_codes += "    tiling_data.set_x0(static_cast<uint64_t>(x0));\n";
   expect_codes += "    OP_LOGD(OP_NAME, \"x0 = %u\", tiling_data.get_x0());\n";
-  expect_codes += "    OP_LOGD(OP_NAME, \"###############################################\");\n";
   expect_codes += "}\n";
   expect_codes += "\n";
 
@@ -238,8 +236,10 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_02, test_gen_get_result) {
       "void GeneralSolverCase0::GetResult(int32_t solution_num, uint64_t* solution, TilingData& tiling_data)\n{\n";
   expect_codes += "    if (solution_num > 0) {\n";
   expect_codes += "        OP_LOGD(OP_NAME, \"Filling tilingdata for Case0.\");\n";
-  expect_codes += "        double obj = GetObj(solution);\n";
-  expect_codes += "        OP_LOGD(OP_NAME, \"Objective value for Case0 is %f.\", obj);\n";
+  expect_codes += "        OP_LOGD(OP_NAME, \"Estimate the occupy.\");\n";
+  expect_codes += "        OP_LOGD(OP_NAME, \"hbm_size = %ld\", static_cast<uint64_t>(Gethbm_sizeCost(solution) + hbm_size));\n";
+  expect_codes += "        OP_LOGD(OP_NAME, \"Simulate the cost.\");\n";
+  expect_codes += "        OP_LOGD(OP_NAME, \"Objective value for Case0 is %f.\", GetObj(solution));\n";
   expect_codes += "        MapVarVal(solution, tiling_data);\n";
   expect_codes += "    }\n";
   expect_codes += "}\n\n";
@@ -308,14 +308,12 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_02, test_run_solver) {
   expect_codes += "        OP_LOGD(OP_NAME, \"Start initializing the input.\");\n";
   expect_codes += "        if (solver -> Init(input)) {\n";
   expect_codes += "            // 运行通用求解器并获取算法的解\n";
-  expect_codes += "            OP_LOGD(OP_NAME, \"~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\");\n";
   expect_codes += "            OP_LOGD(OP_NAME, \"Intialization finished, start running the solver.\");\n";
   expect_codes += "            if (solver -> Run(solution_num, solution)) {\n";
   expect_codes += "                solver -> GetResult(solution_num, solution, tiling_data);\n";
   expect_codes += "                delete solver;\n";
   expect_codes += "                delete[] solution;\n";
   expect_codes += "                OP_LOGD(OP_NAME, \"The solver executed successfully.\");\n";
-  expect_codes += "                OP_LOGD(OP_NAME, \"~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\");\n";
   expect_codes += "                return true;\n";
   expect_codes += "            }\n";
   expect_codes += "            OP_LOGW(OP_NAME, \"Failed to find any solution.\");\n";

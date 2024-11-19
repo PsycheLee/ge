@@ -58,4 +58,23 @@ TEST_F(TestBufOccupyExpr, case0)
   EXPECT_NE(buf_evaluator, nullptr);
   EXPECT_EQ(buf_evaluator->GetTotalBufferOccup(buffer_occupy, container_exprs), SUCCESS);
 }
+
+TEST_F(TestBufOccupyExpr, TestGlobalOccupy)
+{
+  ge::AscGraph graph("graph");
+  att::FaBeforeAutoFuse(graph);
+  att::FaAfterScheduler(graph);
+  att::FaAfterQueBufAlloc(graph);
+
+  TuningSpacePtr tuning_space = MakeShared<TuningSpace>();
+  EXPECT_NE(tuning_space, nullptr);
+  att::AscendGraphParser ascend_graph_parser(tuning_space);
+  EXPECT_EQ(ascend_graph_parser.GraphParser(graph), SUCCESS);
+  EXPECT_EQ(ArgListManager::GetInstance().LoadArgList(tuning_space), SUCCESS);
+
+  Expr global_occup_expr;
+  BufOccupEvaluatorExprPtr buf_evaluator = MakeShared<BufOccupyExpr>(tuning_space);
+  EXPECT_NE(buf_evaluator, nullptr);
+  EXPECT_EQ(buf_evaluator->GetTotalGlobalOccup(global_occup_expr), SUCCESS);
+}
 }

@@ -42,7 +42,7 @@ class HighPerfTilingCodeGenImpl : public TilingCodeGenImpl {
   void GenFindPerfBetterTilingbyCaseId();
   void GenSelectBestTiling();
   void GenDoTiling(const ModelInfo &model_info, const std::string &invoke_codes);
-  void GenEvaluateTiling(const std::string &invoke_codes);
+  void GenEvaluateTiling(int tilingId);
   void GenGetSetTilingImpl(const ModelInfo &model_info);
   void GenExtraTilingFuncInvoke(const ModelInfo &model_info);
   void GenExtraTilingFuncImpl(const ModelInfo &model_info);

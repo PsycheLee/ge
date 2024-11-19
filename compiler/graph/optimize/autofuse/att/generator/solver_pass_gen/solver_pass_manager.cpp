@@ -16,39 +16,6 @@
 #include "solver_pass_manager.h"
 
 namespace att {
-std::string SolverPassManager::ObtainRelatedArgs(std::vector<Expr> used_exprs) {
-  std::map<Expr, std::string> impl;
-  std::string core_num = "";
-  std::string impl_codes = "";
-  auto iter = g_hardware_name_map.find(HardwareDef::CORENUM);
-  if (iter != g_hardware_name_map.end()) {
-    core_num = iter->second;
-  }
-  for (const auto &arg : args_manager_.GetInputVars()) {
-    if (core_num == arg->Str()) {
-      impl[arg] = "    double " + arg->Str() + " = tiling_data.get_corenum();\n";
-    } else {
-      impl[arg] = "    double " + arg->Str() + " = tiling_data.get_" + arg->Str() + "();\n";
-    }
-  }
-  for (const auto &pair : args_manager_.GetConstVars()) {
-    impl[pair.first] = "    double " + pair.first->Str() + " = " + std::to_string(pair.second) + ";\n";
-  }
-  for (const auto &arg : args_manager_.GetSearchableVars()) {
-    impl[arg] = "    double " + arg->Str() + " = tiling_data.get_" + arg->Str() + "();\n";
-  }
-  for (const auto &pair : impl) {
-    for (const auto &expr : used_exprs) {
-      if (expr->ContainVar(pair.first)) {
-        impl_codes += pair.second;
-        break;
-      }
-    }
-  }
-  return impl_codes;
-}
-
-
 bool SolverPassManager::CheckArgExist(Expr new_arg, std::vector<Expr> args) {
   for (auto arg : args) {
     if ((arg != nullptr) && (new_arg != nullptr)) {
@@ -302,51 +269,6 @@ std::pair<std::string, std::string> SolverPassManager::GeneralSolverPassGen() {
   invoke_codes = solver_gen.GenSolverInvoke();
   codes = std::make_pair(impl_codes, invoke_codes);
   args_manager_.SetSolvedVars(search_args);
-  return codes;
-}
-
-std::string SolverPassManager::GetObjFunc() {
-  std::vector<Expr> obj_vec;
-  std::map<PipeType, Expr> objs = args_manager_.GetObjectFunc();
-  for (const auto &obj : objs) {
-    obj_vec.emplace_back(obj.second);
-  }
-  return ObtainRelatedArgs(obj_vec);
-}
-
-std::pair<std::string, std::string> SolverPassManager::GenObjPass() {
-  Expr expr = nullptr;
-  Expr expression = nullptr;
-  std::string impl_codes = "";
-  std::string invoke_codes = "";
-  std::string tiling_case_id = "case" + std::to_string(case_id_);
-  std::vector<Expr> ancestors;
-  std::pair<std::string, std::string> codes;
-  args_manager_.Process(false);
-  std::map<PipeType, Expr> objs = args_manager_.GetObjectFunc();
-  impl_codes += "double Gen" + tiling_case_id + "GetObj(" + tiling_data_type_ + "& tiling_data)\n";
-  impl_codes += "{\n";
-  impl_codes += GetObjFunc();
-  for (const auto &pair : objs) {
-    auto iter = g_pipetype_name_map.find(pair.first);
-    if (iter != g_pipetype_name_map.end()) {
-      expression = CreateExpr(iter->second);
-      impl_codes += "    double " + iter->second + " = " + pair.second->Str() + ";\n";
-      if (expr != nullptr) {
-        expr = Max(expr, expression);
-      } else {
-        expr = expression;
-      }
-    }
-  }
-  if (expr != nullptr) {
-    impl_codes += "    return " + expr->Str() + ";\n";
-  } else {
-    impl_codes += "    return 0;\n";
-  }
-  impl_codes += "}\n";
-  invoke_codes += "    obj = Gen" + tiling_case_id + "GetObj(tiling_data);\n";
-  codes = std::make_pair(impl_codes, invoke_codes);
   return codes;
 }
 

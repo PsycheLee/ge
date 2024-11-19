@@ -308,9 +308,13 @@ Status AscendGraphParser::ConstructBufferContainer(const ge::AscTensorAttr &asci
 }
 
 Status AscendGraphParser::ConstructGlobalContainer(const ge::AscTensorAttr &ascir_tensor_info) {
-  auto location = ascir_tensor_info.mem.hardware == ge::MemHardware::MEM_HARDWARE_GM ? HardwareDef::GM : HardwareDef::L2;
+  if (ascir_tensor_info.mem.hardware != ge::MemHardware::MEM_HARDWARE_GM) {
+    ATTLOGE(FAILED, "Hardware for workspace should be MEM_HARDWARE_GM.");
+    return FAILED;
+  }
+  auto location = HardwareDef::GM;
   if (global_containers_.find(location) == global_containers_.end()) {
-    std::string name = (location == HardwareDef::GM) ? "GlobalContainer-GM" : "GlobalContainer-L2";
+    std::string name = "GlobalContainer-GM";
     auto container_ptr = MakeShared<GlobalCache>(name);
     ATT_CHECK_NOTNULL(container_ptr, "Create global cache failed.");
     container_ptr->container_id = ascir_tensor_info.opt.merge_scope;
@@ -335,10 +339,13 @@ Status AscendGraphParser::ParseTensorMemInfo(const ge::AscTensorAttr &ascir_tens
     container = buf_containers_[ascir_tensor_info.buf.id];
     container->allocated_tensors.emplace_back(tensor);
   } else if (ascir_tensor_info.mem.alloc_type == ge::AllocType::ALLOC_TYPE_GLOBAL) {
-    if (node_type == kNodeWorkspaceWithInput) {
+    if (node_type == kNodeWorkspaceWithInput || node_type == kNodeWorkspace) {
+      if (ascir_tensor_info.mem.hardware != ge::MemHardware::MEM_HARDWARE_GM) {
+        ATTLOGE(FAILED, "Hardware for workspace should be MEM_HARDWARE_GM.");
+        return FAILED;
+      }
       ATT_CHK_STATUS_RET(ConstructGlobalContainer(ascir_tensor_info), "Construct global container failed.");
-      auto location = (ascir_tensor_info.mem.hardware == ge::MemHardware::MEM_HARDWARE_GM) ? HardwareDef::GM : HardwareDef::L2;
-      container = global_containers_[location];
+      container = global_containers_[HardwareDef::GM];
       container->allocated_tensors.emplace_back(tensor);
     }
   } else {

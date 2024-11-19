@@ -116,7 +116,7 @@ void HighPerfTilingCodeGenImpl::GenDoTiling(const ModelInfo &model_info, const s
   tiling_func_.AddLine("  }");
 }
 
-void HighPerfTilingCodeGenImpl::GenEvaluateTiling(const std::string &invoke_codes) {
+void HighPerfTilingCodeGenImpl::GenEvaluateTiling(int tilingId) {
   if (config_.with_tiling_ctx) {
     tiling_func_.AddLine("  bool EvaluateTiling(double &obj, " + config_.tiling_data_type_name +
                          " &tiling_data, gert::TilingContext *context) {");
@@ -127,7 +127,7 @@ void HighPerfTilingCodeGenImpl::GenEvaluateTiling(const std::string &invoke_code
   }
   tiling_func_.AddLine("      return false;");
   tiling_func_.AddLine("    }");
-  tiling_func_.AddLine(invoke_codes);
+  tiling_func_.AddLine("    obj = GetObjfor" + std::to_string(tilingId) + "(tiling_data);");
   tiling_func_.AddLine("    return true;");
   tiling_func_.AddLine("  }");
 }
@@ -182,20 +182,18 @@ Status HighPerfTilingCodeGenImpl::GenTilingSolver(const ModelInfo &model_info) {
   ArgsManager args_manager(model_info);
   SolverPassManager solver_pass_manager(args_manager, args_manager.GetTilingCaseId(), config_.tiling_data_type_name);
   const auto codes = solver_pass_manager.GenPass();
-  const auto eval_codes = solver_pass_manager.GenObjPass();
   for (auto &axes_tiling_data_impl :
        tiling_data_manager_.GetTilingFuncImpl(model_info.tiling_case_id, TilingDataGenType::GENERAL_TILING_DATA_GEN)) {
     tiling_func_.AddLine(axes_tiling_data_impl);
   }
   GenExtraTilingFuncImpl(model_info);
-  tiling_func_.AddLine(eval_codes.first);
   tiling_func_.AddLine(codes.first);
   tiling_func_.AddLine(std::string("class TilingCase") + std::to_string(args_manager.GetTilingCaseId()) +
                        "Impl : public TilingCaseImpl {");
   tiling_func_.AddLine(" public:");
   GenGetSetTilingImpl(model_info);
   GenDoTiling(model_info, codes.second);
-  GenEvaluateTiling(eval_codes.second);
+  GenEvaluateTiling(args_manager.GetTilingCaseId());
   if (config_.gen_extra_infos) {
     ATT_CHK_STATUS_RET(GenOptionParamCode(model_info), "Gen optional param code failed.");
   }
@@ -318,7 +316,6 @@ void HighPerfTilingCodeGenImpl::GenSelectBestTiling() {
   for (const auto &model_info : tiling_model_info_) {
     ArgsManager args_manager(model_info);
     auto tiling_id_str = std::to_string(args_manager.GetTilingCaseId());
-    tiling_func_.AddLine("  OP_LOGD(OP_NAME, \"------------------------------------\");");
     tiling_func_.AddLine("  OP_LOGD(OP_NAME, \"Calculate the tiling data for tilingCaseId " + tiling_id_str + ".\");");
     if (config_.with_tiling_ctx) {
       if (config_.gen_extra_infos) {
@@ -333,9 +330,12 @@ void HighPerfTilingCodeGenImpl::GenSelectBestTiling() {
     } else {
       tiling_func_.AddLine("  ret = (FindPerfBetterTilingbyCaseId(obj, tiling_data, " + tiling_id_str + ") || ret);");
     }
+    tiling_func_.AddLine("  OP_LOGD(OP_NAME, \"Finish calculating the tiling data for tilingCaseId " + tiling_id_str + ".\");");
   }
+  tiling_func_.AddLine("  if (ret) {");
   tiling_func_.AddLine(
-      "  OP_LOGI(OP_NAME, \"Among the templates, tiling case %u is the best choice.\", tiling_data.get_tiling_key());");
+      "    OP_LOGI(OP_NAME, \"Among the templates, tiling case %u is the best choice.\", tiling_data.get_tiling_key());");
+  tiling_func_.AddLine("  }");
   tiling_func_.AddLine("  return ret;");
   tiling_func_.AddLine("}");
   tiling_func_.AddLine("\n");
@@ -354,6 +354,7 @@ void HighPerfTilingCodeGenImpl::GenEntranceFunc() {
     tiling_func_.AddLine("    ret = SelectBestTiling(tiling_data);");
   }
   tiling_func_.AddLine("  } else {");
+  tiling_func_.AddLine("    OP_LOGD(OP_NAME, \"Calculate the tiling data for tilingCaseId %d.\", tilingCaseId);");
   if (config_.with_tiling_ctx) {
     if (config_.gen_extra_infos) {
       tiling_func_.AddLine("    if (CheckandSetInput(tiling_data, context, tilingCaseId)) {");
@@ -366,6 +367,7 @@ void HighPerfTilingCodeGenImpl::GenEntranceFunc() {
     tiling_func_.AddLine("    ret = DoOpTiling(tiling_data, tilingCaseId);");
   }
   tiling_func_.AddLine("    tiling_data.set_tiling_key(tilingCaseId);");
+  tiling_func_.AddLine("    OP_LOGD(OP_NAME, \"Finish calculating the tiling data for tilingCaseId %d.\", tilingCaseId);");
   tiling_func_.AddLine("  }");
 }
 

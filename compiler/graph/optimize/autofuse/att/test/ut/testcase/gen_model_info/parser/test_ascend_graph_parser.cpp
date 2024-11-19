@@ -206,6 +206,20 @@ TEST_F(TestAscendGraphParser, NoQueueContainers)
   EXPECT_EQ(parser.tuning_space_->containers[1]->name, "buf_container2");
 }
 
+TEST_F(TestAscendGraphParser, GenGlobalContainers)
+{
+  att::TuningSpacePtr tuning_space = MakeShared<att::TuningSpace>();
+  EXPECT_NE(tuning_space, nullptr);
+  att::AscendGraphParser parser(tuning_space);
+
+  att::ContainerPtr global_container_gm = MakeShared<att::GlobalCache>("GlobalContainer-GM");
+  parser.global_containers_[HardwareDef::GM] = global_container_gm;
+
+  parser.AssembleTensorInfos();
+  ASSERT_EQ(parser.tuning_space_->global_containers.size(), 1);
+  EXPECT_EQ(parser.tuning_space_->global_containers[0]->name, "GlobalContainer-GM");
+}
+
 TEST_F(TestAscendGraphParser, NoBufContainers)
 {
   att::TuningSpacePtr tuning_space = MakeShared<att::TuningSpace>();

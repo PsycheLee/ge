@@ -164,3 +164,25 @@ TEST_F(CheckContextST, TestCheckandSet) {
   EXPECT_EQ(tiling_data.get_S2(), 10);
 }
 
+TEST_F(CheckContextST, TestSetWorkspace) {
+  KernelContextHolderBuilder builder1;
+  auto holder = builder1.AddInput(InOutput(ge::GeShape({1}), ge::FORMAT_ND, ge::DT_INT32))
+                    .AddInput(InOutput(ge::GeShape({1}), ge::FORMAT_ND, ge::DT_INT32))
+                    .SetTilingData(10240)
+                    .SetWorkSpace(1600)
+                    .SetPlatformInfo()
+                    .SetCompileInfo(2)
+                    .AddPrivateAtt({"test", ge::AnyValue::CreateFrom<int64_t>(10)})
+                    .AddPrivateAtt({"head_num", ge::AnyValue::CreateFrom<int64_t>(2)})
+                    .Build();
+  TilingData tiling_data;
+  auto tiling_context = reinterpret_cast<gert::TilingContext *>(holder.context_);
+  tiling_data.set_B(4);
+  tiling_data.set_N(1024);
+  tiling_data.set_G(10);
+  EXPECT_EQ(GetWorkSpaceSize(tiling_data), true);
+  EXPECT_EQ(tiling_data.get_workspaceSize(), 4 * 1024 * 10 * 16);
+  
+  EXPECT_EQ(PostTiling(tiling_data, tiling_context), true);
+  EXPECT_EQ(tiling_context->GetWorkspaceSizes(1)[0], 4 * 1024 * 10 * 16 + 16 * 1024 * 1024);
+}

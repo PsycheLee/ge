@@ -36,7 +36,6 @@ namespace att
     SolverPassManager(ArgsManager args_manager, uint32_t case_id, const std::string &type_name)
         : args_manager_(args_manager), case_id_(case_id), tiling_data_type_(type_name) {}
     std::pair<std::string, std::string> GenPass();
-    std::pair<std::string, std::string> GenObjPass();
     std::string GetReadWriteTiling();
   private:
     // solver pass
@@ -45,8 +44,6 @@ namespace att
     static bool IsNeedSolver(std::vector<ArgsManager> args_managers,
                              SolverType type);
     static std::string GenBaseClass(SolverType type);
-    std::string ObtainRelatedArgs(std::vector<Expr> used_exprs);
-    std::string GetObjFunc();
 
     std::map<Expr, uint32_t> GetInputsAlign();
 

@@ -502,16 +502,6 @@ bool GeneralSolverGen::GenGetFunc(FuncType func_type) {
       GenSubFunc(obj_);
     } else if (func_type == FuncType::BUFFER) {
       GenBuffExpr();
-    } else if (func_type == FuncType::LEQ) {
-      for (const auto &pair : leq_cost_) {
-        if (pair.second == nullptr) {
-          continue;
-        }
-        funcs.emplace_back(pair.second);
-      }
-      implCodes_ += GetDoubleVars("    ", funcs);
-      GenBuffExpr();
-      GenSubFunc(leq_cost_);
     }
     implCodes_ += "    return " + expr->Str() + ";\n";
   } else {
@@ -709,7 +699,6 @@ bool GeneralSolverGen::GenMapVarVal() {
   implCodes_ += tiling_case_id_;
   implCodes_ += "::MapVarVal(uint64_t* vars, " + type_name_ + "& tiling_data)\n{\n";
   implCodes_ += GetUIntVars("    ");
-  implCodes_ += "    OP_LOGD(OP_NAME, \"###############################################\");\n";
   implCodes_ += "    OP_LOGD(OP_NAME, \"The output of the solver for tilingCaseId " + tiling_case_id_ + " is:\");\n";
   for (const auto &pair : expr_relation_) {
     if (pair.first == nullptr || pair.second == nullptr) {
@@ -718,7 +707,6 @@ bool GeneralSolverGen::GenMapVarVal() {
     implCodes_ += "    tiling_data.set_" + pair.first->Str() + "(static_cast<uint64_t>(" + pair.second->Str() + "));\n";
     implCodes_ += "    OP_LOGD(OP_NAME, \"" + pair.first->Str() + " = %u\", tiling_data.get_" + pair.first->Str() + "());\n";
   }
-  implCodes_ += "    OP_LOGD(OP_NAME, \"###############################################\");\n";
   implCodes_ += "}\n\n";
   return true;
 }
@@ -745,8 +733,12 @@ bool GeneralSolverGen::GenGetResult() {
   implCodes_ += "::GetResult(int32_t solution_num, uint64_t* solution, " + type_name_ + "& tiling_data)\n{\n";
   implCodes_ += "    if (solution_num > 0) {\n";
   implCodes_ += "        OP_LOGD(OP_NAME, \"Filling tilingdata for " + tiling_case_id_ + ".\");\n";
-  implCodes_ += "        double obj = GetObj(solution);\n";
-  implCodes_ += "        OP_LOGD(OP_NAME, \"Objective value for " + tiling_case_id_ + " is %f.\", obj);\n";
+  implCodes_ += "        OP_LOGD(OP_NAME, \"Estimate the occupy.\");\n";
+  for (const auto &pair : buffer_cost_) {
+    implCodes_ += "        OP_LOGD(OP_NAME, \"" + pair.first + " = %ld\", static_cast<uint64_t>(Get" + pair.first + "Cost(solution) + " + pair.first + "));\n";
+  }
+  implCodes_ += "        OP_LOGD(OP_NAME, \"Simulate the cost.\");\n";
+  implCodes_ += "        OP_LOGD(OP_NAME, \"Objective value for " + tiling_case_id_ + " is %f.\", GetObj(solution));\n";
   implCodes_ += "        MapVarVal(solution, tiling_data);\n";
   implCodes_ += "    }\n";
   implCodes_ += "}\n\n";
@@ -894,14 +886,12 @@ bool GeneralSolverGen::RunSolver() {
   invokeCodes_ += "        OP_LOGD(OP_NAME, \"Start initializing the input.\");\n";
   invokeCodes_ += "        if (solver -> Init(input)) {\n";
   invokeCodes_ += AddAnotationLine("运行通用求解器并获取算法的解\n", "            ");
-  invokeCodes_ += "            OP_LOGD(OP_NAME, \"~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\");\n";
   invokeCodes_ += "            OP_LOGD(OP_NAME, \"Intialization finished, start running the solver.\");\n";
   invokeCodes_ += "            if (solver -> Run(solution_num, solution)) {\n";
   invokeCodes_ += "                solver -> GetResult(solution_num, solution, tiling_data);\n";
   invokeCodes_ += "                delete solver;\n";
   invokeCodes_ += "                delete[] solution;\n";
   invokeCodes_ += "                OP_LOGD(OP_NAME, \"The solver executed successfully.\");\n";
-  invokeCodes_ += "                OP_LOGD(OP_NAME, \"~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\");\n";
   invokeCodes_ += "                return true;\n";
   invokeCodes_ += "            }\n";
   invokeCodes_ += "            OP_LOGW(OP_NAME, \"Failed to find any solution.\");\n";
