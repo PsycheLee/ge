@@ -131,6 +131,7 @@ const std::unordered_set<std::string> kCandidateReluTypes = {kPRelu,
                                                              LEAKY_RELU,
                                                              RELU};
 const std::unordered_set<ge::Format> kMatmulNotSupportFixpipeFormatSet = {ge::FORMAT_ND,
+                                                                          ge::FORMAT_NCHW,
                                                                           ge::FORMAT_NHWC,
                                                                           ge::FORMAT_HWCN,
                                                                           ge::FORMAT_NCDHW};

@@ -697,6 +697,18 @@ class fixpipe_pass_ut : public testing::Test {
     return node;
   }
 
+  static ge::NodePtr CreateBatchMatMulNode(ge::ComputeGraphPtr graph, std::string opname) {
+    ge::GeTensorDesc conv_tensor_desc(GeShape({1, 5, 6, 16}), ge::FORMAT_NCHW, ge::DT_FLOAT16);
+    conv_tensor_desc.SetOriginShape(GeShape({1, 5, 6, 16}));
+    conv_tensor_desc.SetOriginFormat(ge::FORMAT_NCHW);
+    ge::OpDescPtr opdesc = std::make_shared<ge::OpDesc>(opname, "BatchMatMul");
+    opdesc->AddOutputDesc(conv_tensor_desc);
+    opdesc->AddInputDesc(conv_tensor_desc);
+    opdesc->AddInputDesc(conv_tensor_desc);
+    auto node = graph->AddNode(opdesc);
+    return node;
+  }
+
    static ge::NodePtr CreateCompressNode(ge::ComputeGraphPtr graph, std::string opname) {
     ge::GeTensorDesc conv_tensor_desc(GeShape({3,1, 5, 6, 16}), ge::FORMAT_NC1HWC0, ge::DT_FLOAT16);
     conv_tensor_desc.SetOriginShape(GeShape({3, 4, 5, 6}));
@@ -5114,6 +5126,23 @@ TEST_F(fixpipe_pass_ut, unknown_shape_not_support_fixpipe) {
 TEST_F(fixpipe_pass_ut, matmul_int32inout_not_support_fixpipe) {
   ge::ComputeGraphPtr graph = std::make_shared<ge::ComputeGraph>(GRAPH_NAME);
   auto node1 = CreateMatMulNode3(graph, "1");
+  auto node2 = CreateRelu6Node(graph, "2");
+  auto node3 = CreateCastNode(graph, "3");
+  auto node4 = CreateNetOutputNode(graph, "4");
+  CreateEdges(node1, node2, 0, 0);
+  CreateEdges(node2, node3, 0, 0);
+  CreateEdges(node3, node4, 0, 0);
+  FixPipeAbilityProcessPass m_testpass0;
+  Status ret = m_testpass0.Run(*graph.get());
+  EXPECT_EQ(ret, SUCCESS);
+  int64_t fixpipe_ability_attr = 0;
+  (void)ge::AttrUtils::GetInt(node1->GetOpDesc(), "support_fixpipe_ability", fixpipe_ability_attr);
+  EXPECT_EQ(fixpipe_ability_attr, 8);
+}
+
+TEST_F(fixpipe_pass_ut, matmul_ndout_not_support_fixpipe) {
+  ge::ComputeGraphPtr graph = std::make_shared<ge::ComputeGraph>(GRAPH_NAME);
+  auto node1 = CreateBatchMatMulNode(graph, "1");
   auto node2 = CreateRelu6Node(graph, "2");
   auto node3 = CreateCastNode(graph, "3");
   auto node4 = CreateNetOutputNode(graph, "4");
