@@ -634,6 +634,44 @@ Status TbeJsonFileParse::ParseOptionalInputMode() {
   return SUCCESS;
 }
 
+Status TbeJsonFileParse::ParseOptionalOutputMode() {
+  string opt_output_mode;
+  if (json_parser_impl_->ParseJsonAttr(false, kKeyOptionalOutputMode, string(kNoPlaceholder), opt_output_mode) == FAILED) {
+    REPORT_FE_ERROR("[SubGraphOpt][ParseJson][ParseOptionalOutputMode]Parse optionalOutputMode for op[%s:%s] failed",
+                    op_desc_->GetNamePtr(), op_desc_->GetTypePtr());
+    return FAILED;
+  }
+  if (opt_output_mode == kNoPlaceholder) {
+    return SUCCESS;
+  }
+  if (opt_output_mode != kGenPlaceholder) {
+    REPORT_FE_ERROR("[SubGraphOpt][ParseJson][ParseOptionalOutputMode]Op[%s:%s] optionalOutputMode is not supported",
+                    op_desc_->GetNamePtr(), op_desc_->GetTypePtr());
+    return FAILED;
+  }
+  FE_LOGD("[SubGraphOpt][ParseJson][ParseOptionalOutputMode] set attr optionalOutputMode[val: %s] for op[%s:%s]",
+          opt_output_mode.c_str(), op_desc_->GetNamePtr(), op_desc_->GetNamePtr(), op_desc_->GetTypePtr());
+  SetRelatedNodesStr(kAttrOptionalOutputMode, opt_output_mode);
+  int64_t imply_type = -1;
+  if (!ge::AttrUtils::GetInt(op_desc_, FE_IMPLY_TYPE, imply_type)) {
+    REPORT_FE_ERROR("[SubGraphOpt][ParseJson][ParseOptionalOutputMode]Op[%s:%s] get op impl type failed.",
+                    op_desc_->GetNamePtr(), op_desc_->GetTypePtr());
+    return FAILED;
+  }
+  OpImplType op_impl_type = static_cast<OpImplType>(imply_type);
+  OpKernelInfoPtr op_kernel_info_ptr = OpsKernelManager::Instance(node_.GetOpDesc()->GetOpEngineName())
+      .GetOpKernelInfoByOpType(op_impl_type, node_.GetType());
+  if (op_kernel_info_ptr == nullptr) {
+    REPORT_FE_ERROR("[SubGraphOpt][ParseJson][ParseOptionalOutputMode] Op[%s:%s] get kernel info failed.",
+                    op_desc_->GetNamePtr(), op_desc_->GetTypePtr());
+    return FAILED;
+  }
+  size_t all_output_size = op_kernel_info_ptr->GetAllOutputInfo().size();
+  SetRelatedNodesInt(kOpKernelAllOutputSize, all_output_size);
+  FE_LOGD("Op[%s:%s]: set all out size[%zu].", op_desc_->GetNamePtr(), op_desc_->GetTypePtr(), all_output_size);
+  return SUCCESS;
+}
+
 Status TbeJsonFileParse::ParseDynamicParamMode() {
   string dy_input_mode;
   if (json_parser_impl_->ParseJsonAttr(false, kKeyDynamicParamMode, dy_input_mode, dy_input_mode) == FAILED) {

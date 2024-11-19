@@ -86,6 +86,7 @@ constexpr char kKeyHeadFileSuffix[] = "headerFileSuffix";
 constexpr char kKeySha256[] = "sha256";
 constexpr char kKeyJsonList[] = "jsonList";
 constexpr char kKeyOptionalInputMode[] = "optionalInputMode";
+constexpr char kKeyOptionalOutputMode[] = "optionalOutputMode";
 constexpr char kKeyDynamicParamMode[] = "dynamicParamMode";
 constexpr char kKeyCompileResult[] = "compileResult";
 constexpr char kKeyScheduleMode[] = "schedule_mode";

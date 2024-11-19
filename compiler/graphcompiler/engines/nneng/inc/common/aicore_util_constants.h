@@ -180,6 +180,7 @@ const std::string kCfgAiCoreCnt = "ai_core_cnt";
 const std::string kCfgVectorCoreCnt = "vector_core_cnt";
 const std::string kCfgVirTypeList = "vir_type_list";
 const std::string kAttrOptionalInputMode = "optionalInputMode";
+const std::string kAttrOptionalOutputMode = "optionalOutputMode";
 constexpr const char* kInputParaTypeList = "_input_para_type_list";
 constexpr const char* kOutputParaTypeList = "_output_para_type_list";
 constexpr const char* kInputNameList = "_input_name_list";
@@ -292,5 +293,6 @@ constexpr const char* kDyInputsIndexes = "_dynamic_inputs_indexes";
 constexpr const char* kDyOutputsIndexes = "_dynamic_outputs_indexes";
 constexpr const char* kDyInputsAddNum = "_dynamic_inputs_add_num";
 constexpr const char* kOpKernelAllInputSize = "_op_kernel_all_input_size";
+constexpr const char* kOpKernelAllOutputSize = "_op_kernel_all_output_size";
 }  // namespace fe
 #endif  // FUSION_ENGINE_INC_COMMON_AICORE_UTIL_CONSTANTS_H_

@@ -137,7 +137,7 @@ Status ArgsFormatConstructor::ConstructInArgsDescByOps(const std::vector<std::pa
     } else if (input_type == static_cast<uint32_t>(OpParamType::OPTIONAL)) {
       bool is_used = (op_desc_->GetInputDesc(in_idx).IsValid() == ge::GRAPH_SUCCESS);
       FE_LOGD("Ir Input[%u] used flag is %d.", in_idx, is_used);
-      if (is_used || is_gen_place_) {
+      if (is_used || is_input_gen_place_) {
         format_desc_.Append(ge::AddrType::INPUT, ir_index);
       }
     } else if (input_type == static_cast<uint32_t>(OpParamType::DYNAMIC)) {
@@ -167,7 +167,11 @@ void ArgsFormatConstructor::ConstructOptOutputArgs(size_t ir_index) {
   int32_t calc_type = 0;
   (void)ge::AttrUtils::GetInt(output_desc_ptr, ge::ATTR_NAME_MEMORY_SIZE_CALC_TYPE, calc_type);
   if (calc_type == static_cast<int32_t>(ge::MemorySizeCalcType::ALWAYS_EMPTY)) {
-    FE_LOGD("Opt Output[%zu] mem type empty.", ir_index);
+    FE_LOGD("Op[%s:%s] opt output[%zu] mem type empty, is_output_gen_place_[%d]", op_desc_->GetNamePtr(),
+            op_desc_->GetTypePtr(), ir_index, is_output_gen_place_);
+    if (is_output_gen_place_) {
+      format_desc_.Append(ge::AddrType::PLACEHOLDER);
+    }
     return;
   }
   format_desc_.Append(ge::AddrType::OUTPUT, ir_index);
@@ -259,7 +263,7 @@ inline bool NeedConstructByIR(const ge::OpDescPtr op_desc, bool is_dy_folded, bo
 }
 
 void ArgsFormatConstructor::AppendOptInputByOps(size_t& arg_id) {
-  if (!is_gen_place_) {
+  if (!is_input_gen_place_) {
     return;
   }
   size_t ops_in_size = 0;
@@ -297,7 +301,7 @@ void ArgsFormatConstructor::ConstructArgsDescByGraph() {
     FE_LOGD("Input[%zu] is used flag:%d.", id, has_input);
     if (has_input) {
       format_desc_.Append(ge::AddrType::INPUT_INSTANCE, arg_id++);
-    } else if (is_gen_place_) {
+    } else if (is_input_gen_place_) {
       format_desc_.Append(ge::AddrType::PLACEHOLDER);
     }
   }
@@ -312,7 +316,11 @@ void ArgsFormatConstructor::ConstructArgsDescByGraph() {
     int32_t calc_type = 0;
     (void)ge::AttrUtils::GetInt(output_desc_ptr, ge::ATTR_NAME_MEMORY_SIZE_CALC_TYPE, calc_type);
     if (calc_type == static_cast<int32_t>(ge::MemorySizeCalcType::ALWAYS_EMPTY)) {
-      FE_LOGD("Output[%zu] is always empty, no need args.", id);
+      FE_LOGD("Op[%s:%s] Output[%zu] is always empty, is_output_gen_place_[%d]", op_desc_->GetNamePtr(),
+              op_desc_->GetTypePtr(), id, is_output_gen_place_);
+      if (is_output_gen_place_) {
+        format_desc_.Append(ge::AddrType::PLACEHOLDER);
+      }
       continue;
     }
     // normal output
@@ -361,9 +369,12 @@ Status ArgsFormatConstructor::ConstructNodeArgsDesc() {
   std::string dyn_mode;
   (void)ge::AttrUtils::GetStr(op_desc_, fe::kAttrDynamicParamMode, dyn_mode);
   is_dy_folded_ = (dyn_mode == fe::kFoldedWithDesc);
-  std::string opt_mode;
-  (void)ge::AttrUtils::GetStr(op_desc_, fe::kAttrOptionalInputMode, opt_mode);
-  is_gen_place_ = (opt_mode == fe::kGenPlaceholder);
+  std::string input_opt_mode;
+  (void)ge::AttrUtils::GetStr(op_desc_, fe::kAttrOptionalInputMode, input_opt_mode);
+  is_input_gen_place_ = (input_opt_mode == fe::kGenPlaceholder);
+  std::string output_opt_mode;
+  (void)ge::AttrUtils::GetStr(op_desc_, fe::kAttrOptionalOutputMode, output_opt_mode);
+  is_output_gen_place_ = (output_opt_mode == fe::kGenPlaceholder);
   uint32_t mode = 0;
   (void) ge::AttrUtils::GetInt(op_desc_, kModeInArgsFirstField, mode);
   bool inter_core_sync = false;
@@ -373,7 +384,7 @@ Status ArgsFormatConstructor::ConstructNodeArgsDesc() {
     FE_LOGD("Add ffts addr arg.");
     format_desc_.Append(ge::AddrType::FFTS_ADDR);
   }
-  by_ir_ = NeedConstructByIR(op_desc_, is_dy_folded_, is_gen_place_);
+  by_ir_ = NeedConstructByIR(op_desc_, is_dy_folded_, (is_input_gen_place_ || is_output_gen_place_));
   if (ConstructInArgsDesc() != SUCCESS) {
     FE_LOGE("Node[%s][%s] construct in args desc failed.", op_desc_->GetNamePtr(), op_desc_->GetTypePtr());
     return FAILED;

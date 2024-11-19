@@ -305,3 +305,58 @@ TEST_F(UTEST_ArgsFormat, MC2_opt_output_test) {
   args_format_str = args_construct3.GetArgsFormatString();
   EXPECT_STREQ(args_format_str.c_str(), "{i_instance0*}{i_instance1*}{i_instance2*}{i_instance3*}{o_instance0*}{o_instance1*}");
 }
+
+TEST_F(UTEST_ArgsFormat, MC2_opt_output_place_test) {
+  FeTestOpDescBuilder builder;
+  builder.SetName("test_tvm");
+  builder.SetType("MatmulAllReduce");
+  builder.SetInputs({1, 2, 3, 4});
+  builder.SetOutputs({1});
+  builder.AddInputDesc({1, 1, 1, 1}, ge::FORMAT_NCHW, ge::DT_FLOAT, 0, "x0");
+  builder.AddInputDesc({1, 1, 1, 1}, ge::FORMAT_NCHW, ge::DT_FLOAT, 0, "y0");
+  builder.AddInputDesc({1, 1, 1, 1}, ge::FORMAT_NCHW, ge::DT_FLOAT, 0, "z0");
+  builder.AddInputDesc({1, 1, 1, 1}, ge::FORMAT_NCHW, ge::DT_FLOAT, 0, "h0");
+  builder.AddOutputDesc({1, 1, 1, 1}, ge::FORMAT_NCHW, ge::DT_FLOAT, 0, "o0");
+  builder.AddOutputDesc({1, 1, 1, 1}, ge::FORMAT_NCHW, ge::DT_FLOAT, 0, "opt_x0");
+  builder.AddOutputDesc({1, 1, 1, 1}, ge::FORMAT_NCHW, ge::DT_FLOAT, 0, "opt_y0");
+  auto node = builder.Finish();
+  auto op_desc = node->GetOpDesc();
+
+  std::vector<uint32_t> input_type_list = {0, 2, 1, 1};
+  (void)ge::AttrUtils::SetListInt(op_desc, kInputParaTypeList, input_type_list);
+  std::vector<std::string> input_name_list = {"x", "y", "z", "h"};
+  (void)ge::AttrUtils::SetListStr(op_desc, kInputNameList, input_name_list);
+  std::vector<uint32_t> output_type_list = {0, 1, 1};
+  (void)ge::AttrUtils::SetListInt(op_desc, kOutputParaTypeList, output_type_list);
+  std::vector<std::string> output_name_list = {"o", "opt_x", "opt_y"};
+  (void)ge::AttrUtils::SetListStr(op_desc, kOutputNameList, output_name_list);
+
+  (void)ge::AttrUtils::SetStr(op_desc, fe::kAttrOptionalInputMode, fe::kGenPlaceholder);
+
+  auto pure_op_desc = node->GetOpDescBarePtr();
+  pure_op_desc->AppendIrInput("x", ge::kIrInputRequired);
+  pure_op_desc->AppendIrInput("y", ge::kIrInputDynamic);
+  pure_op_desc->AppendIrInput("z", ge::kIrInputOptional);
+  pure_op_desc->AppendIrInput("h", ge::kIrInputOptional);
+  pure_op_desc->AppendIrOutput("o", ge::kIrOutputRequired);
+  pure_op_desc->AppendIrOutput("opt_x", ge::kIrOutputRequired);
+  pure_op_desc->AppendIrOutput("opt_y", ge::kIrOutputRequired);
+  (void)ge::AttrUtils::SetInt(op_desc, kOpKernelAllInputSize, 5);
+
+  ArgsFormatConstructor args_construct(op_desc, false);
+  auto ret = args_construct.ConstructNodeArgsDesc();
+  EXPECT_EQ(ret, fe::SUCCESS);
+  auto args_format_str = args_construct.GetArgsFormatString();
+  EXPECT_STREQ(args_format_str.c_str(), "{i0*}{i1*}{i2*}{i3*}{o0*}{o1*}{o2*}");
+
+  // tbe always empty option output
+  (void)ge::AttrUtils::SetStr(op_desc, fe::kAttrOptionalOutputMode, fe::kGenPlaceholder);
+  auto output_desc_ptr = op_desc->MutableOutputDesc(1);
+  (void)ge::AttrUtils::SetInt(output_desc_ptr, ge::ATTR_NAME_MEMORY_SIZE_CALC_TYPE,
+      static_cast<int64_t>(ge::MemorySizeCalcType::ALWAYS_EMPTY));
+  ArgsFormatConstructor args_construct1(op_desc, false);
+  ret = args_construct1.ConstructNodeArgsDesc();
+  EXPECT_EQ(ret, fe::SUCCESS);
+  args_format_str = args_construct1.GetArgsFormatString();
+  EXPECT_STREQ(args_format_str.c_str(), "{i0*}{i1*}{i2*}{i3*}{o0*}{}{o2*}");
+}
