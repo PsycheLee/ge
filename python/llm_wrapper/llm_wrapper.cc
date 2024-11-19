@@ -344,7 +344,6 @@ void BuildDataDistFuncs(py::module &m) {
   (void) m.def("run_model", &LLMDataDistWrapper::RunModel, py::call_guard<py::gil_scoped_release>());
   (void) m.def("swap_blocks", &LLMDataDistWrapper::SwapBlocks, py::call_guard<py::gil_scoped_release>());
   (void) m.def("dict_to_vector", &PyDictToVector, py::call_guard<py::gil_scoped_release>());
-  (void) m.def("transfer_cache", &LLMDataDistWrapper::TransferCache, py::call_guard<py::gil_scoped_release>());
 }
 }  // namespace
 

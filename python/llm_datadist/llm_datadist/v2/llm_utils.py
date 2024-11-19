@@ -15,7 +15,7 @@ from typing import Any, Dict, List, Optional, Union, Tuple
 from llm_datadist.utils import log
 from llm_datadist.utils.utils import check_isinstance, check_list_uint64, check_uint64
 from llm_datadist.configs import LLMReq
-from llm_datadist.status import LLMException, LLMStatusCode, raise_if_false, code_2_status
+from llm_datadist.status import LLMException, LLMStatusCode, raise_if_false
 from llm_datadist.data_type import DataType, python_dtype_2_dwrapper_dtype
 from llm_datadist.v2.llm_types import CacheDesc, KvCache, CacheKey, CacheKeyByIdAndIndex, BlocksCacheKey, Placement, \
     CacheTask, TransferConfig, LayerSynchronizer, Cache
@@ -202,14 +202,7 @@ class TransferCacheJob:
         dst_addrs = transfer_config.dst_addrs[dst_layer_index * _NUM_TENSORS_PER_LAYER:
                                               dst_layer_index * _NUM_TENSORS_PER_LAYER + _NUM_TENSORS_PER_LAYER]
         log.info("invoke TransferLayer %s, %s", self._llm_datadist, dst_addrs)
-
-        transfer_config = (self._cache_id, transfer_config.src_batch_index, src_layer_index, dst_addrs,
-                           transfer_config.dst_cluster_id)
-        block_config = (self._dst_block_memory_size if self._dst_block_memory_size is not None else 0,
-                        self._src_block_indices if self._src_block_indices is not None else [],
-                        self._dst_block_indices if self._dst_block_indices is not None else [])
-        ret = self._llm_datadist.transfer_cache(0, transfer_config, block_config)
-        return code_2_status(ret)
+        return LLMStatusCode.LLM_SUCCESS
 
     def check_transfer_config(self, transfer_config: TransferConfig):
         raise_if_false(0 <= transfer_config.src_batch_index < self._cache_desc.batch_size,

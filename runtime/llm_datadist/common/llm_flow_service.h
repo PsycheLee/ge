@@ -96,8 +96,6 @@ class LlmFlowService {
                        const CacheKey &cache_key,
                        const PullCacheParam &pull_cache_param,
                        uint32_t num_tensors) const;
-  ge::Status TransferCache(const TransferCacheConfig &transfer_cache_config,
-                           const TransferBlockConfig &transfer_block_config) const;
   ge::Status CopyCache(const CopyCacheParam &copy_cache_param) const;
   ge::Status GetCacheTensors(int64_t cache_id,
                              std::vector<ge::Tensor> &outputs,
@@ -122,8 +120,7 @@ class LlmFlowService {
     kRemoveIndex = 7,
     kPull = 8,
     kSwitchRole = 9,
-    kTransfer = 10,
-    kMax = 11,
+    kMax = 10,
   };
 
   FlowNodeDef BuildFlowNodeDef(const std::string &role);

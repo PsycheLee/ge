@@ -308,7 +308,7 @@ ge::Status CacheEngineGeApi::FeedDataFlowGraph(uint32_t graph_id,
                                                int32_t timeout) {
   auto index = indices[0];
   std::vector<ge::Tensor> outputs;
-  if (index == 5U || index == 8U || index == 6U) {  // link/unlink/switch_role
+  if (index == 5U || index == 8U) {  // link/unlink/switch_role
     ge::Tensor output_tensor;
     int32_t input_tensor_data = 0;
     ge::TensorDesc desc(ge::Shape(std::vector<int64_t>{1}), ge::FORMAT_ND, ge::DT_INT32);
