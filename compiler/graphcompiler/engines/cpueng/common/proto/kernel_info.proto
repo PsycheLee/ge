@@ -34,14 +34,15 @@ message InOutputDesc{
                     DT_UINT64    = 10;  // unsigned int64
                     DT_BOOL      = 11;  // bool type
                     DT_DOUBLE    = 12; // double type
-		    DT_QINT8     = 13;
+                    DT_QINT8     = 13;
                     DT_QINT16    = 14;
                     DT_QINT32    = 15;
                     DT_QUINT8    = 16;
                     DT_QUINT16   = 17;
-		    DT_COMPLEX64 = 18;
-		    DT_COMPLEX128 = 19;
+                    DT_COMPLEX64 = 18;
+                    DT_COMPLEX128 = 19;
                     DT_UINT1      = 30;
+                    DT_HIFLOAT8   = 34;
                 }
 
                 enum Format {

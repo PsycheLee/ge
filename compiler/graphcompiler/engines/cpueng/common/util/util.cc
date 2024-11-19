@@ -65,7 +65,8 @@ const map<string, DataType> data_type_map = {
     {"DT_STRING_REF", DataType::DT_STRING_REF},
     {"DT_RESOURCE", DataType::DT_RESOURCE},
     {"DT_VARIANT", DataType::DT_VARIANT},
-    {"DT_UINT1", DataType::DT_UINT1}};
+    {"DT_UINT1", DataType::DT_UINT1},
+    {"DT_HIFLOAT8", DataType::DT_HIFLOAT8}};
 
 // need delete when update libgraph.so in blue zone
 const std::string AICPU_ATTR_NAME_TENSOR_MAX_SHAPE = "_tensor_max_shape";
@@ -243,7 +244,7 @@ void GetDataType(const map<string, string> &data_types,
 }
 
 bool ConvertDataType2String(string &elem, DataType data_type) {
-  static const map<DataType, string> data_type_map_convert = {
+  static const map<DataType, string> data_types_map_convert = {
       {DataType::DT_FLOAT, "DT_FLOAT"},
       {DataType::DT_FLOAT16, "DT_FLOAT16"},
       {DataType::DT_BF16, "DT_BF16"},
@@ -272,11 +273,12 @@ bool ConvertDataType2String(string &elem, DataType data_type) {
       {DataType::DT_DUAL_SUB_UINT8, "DT_DUAL_SUB_UINT8"},
       {DataType::DT_DUAL, "DT_DUAL"},
       {DataType::DT_VARIANT, "DT_VARIANT"},
-      {DataType::DT_UINT1, "DT_UINT1"}};
+      {DataType::DT_UINT1, "DT_UINT1"},
+      {DataType::DT_HIFLOAT8, "DT_HIFLOAT8"}};
 
-  auto it = data_type_map_convert.find(data_type);
+  auto it = data_types_map_convert.find(data_type);
   // only data_type in configure file exists in data_type_map_convert, save it and return
-  if (it != data_type_map_convert.end()) {
+  if (it != data_types_map_convert.end()) {
     elem = it->second;
     return true;
   }
@@ -325,7 +327,8 @@ int32_t GetDataTypeSize(DataType data_type) {
       {DataType::DT_QUINT8, sizeof(uint8_t)},
       {DataType::DT_QINT32, sizeof(int32_t)},
       {DataType::DT_VARIANT, kSizeOfVariant},
-      {DataType::DT_UINT1, sizeof(uint8_t)}};
+      {DataType::DT_UINT1, sizeof(uint8_t)},
+      {DataType::DT_HIFLOAT8, sizeof(int8_t)}};
 
   map<DataType, int32_t>::const_iterator iter = data_type_size_map.find(data_type);
   if (iter != data_type_size_map.end()) {
