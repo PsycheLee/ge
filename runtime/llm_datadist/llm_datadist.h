@@ -80,6 +80,9 @@ class LLMDataDist {
 
   ge::Status SwapBlocks(const Cache &src, const Cache &dst, const uint64_t block_size, const uint32_t type,
                         const std::vector<std::pair<int64_t, int64_t>> &block_mapping);
+
+  bool IsInitialized() const;
+
  private:
   class Impl;
   std::unique_ptr<Impl> impl_;

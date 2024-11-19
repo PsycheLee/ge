@@ -20,6 +20,9 @@ constexpr size_t kValidCacheSizePerLayer = 2U;
 ge::Status CacheEngine::Allocate(const CacheDesc &cache_desc,
                                  const std::vector<CacheKey> &cache_keys,
                                  Cache &cache) {
+  GE_CHK_BOOL_RET_STATUS(cache_desc.placement == static_cast<uint32_t>(CachePlacement::DEVICE),
+                         ge::LLM_PARAM_INVALID,
+                         "[Allocate] failed, only support device cache");
   const auto cache_id = cache_id_gen_.fetch_add(1, std::memory_order::memory_order_relaxed);
   GE_CHECK_GE(cache_id, 1);  // actually not possible
   GE_CHK_BOOL_RET_STATUS(!cache_desc.shape.empty() && (cache_desc.shape.size() < kMaxDimNum),
@@ -47,6 +50,9 @@ ge::Status CacheEngine::Deallocate(int64_t cache_id) {
   GE_CHK_BOOL_RET_STATUS(it != cache_id_to_desc_.cend(),
                          ge::LLM_PARAM_INVALID,
                          "[cache_id:%ld][Deallocate] failed, cache_id not found", cache_id);
+  GE_CHK_BOOL_RET_STATUS(it->second.placement == static_cast<uint32_t>(CachePlacement::DEVICE),
+                         ge::LLM_PARAM_INVALID,
+                         "[cache_id:%ld][Deallocate] failed, only support device cache", cache_id);
   const auto ret = llm_flow_service_->Deallocate(cache_id);
   GE_CHK_STATUS(ret, "[cache_id:%ld][Deallocate] failed", cache_id);
   GE_CHK_STATUS_RET_NOLOG(ret);

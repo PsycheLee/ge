@@ -22,7 +22,7 @@ class CacheManager {
  public:
   CacheManager() = default;
   ~CacheManager() = default;
-  void Finalize() const;
+  void Finalize();
   bool GetCacheKey(const std::pair<int64_t, uint64_t> &cache_id_and_batch_index, DataCacheKey &cache_key) const;
   bool GetCacheEntry(const int64_t cache_id, CacheEntry &cache_entry) const;
   bool GetCacheEntry(const DataCacheKey &cache_key, bool is_prefix, CacheEntry &cache_entry) const;
@@ -37,7 +37,12 @@ class CacheManager {
   ge::Status RemoveCacheKey(const DataCacheKey &data_cache_key, bool is_prefix);
   ge::Status CopyCache(const CopyCacheParam &copy_cache_param);
   void SetLlmMemPool(LlmMemPool *llm_mem_pool);
-
+  ge::Status CopyCacheForContinuous(const CacheEntry &src_cache_entry,
+                                    const CacheEntry &dst_cache_entry,
+                                    const CopyCacheParam &copy_cache_param);
+  ge::Status CopyCacheForBlocks(const CacheEntry &src_cache_entry,
+                                const CacheEntry &dst_cache_entry,
+                                const CopyCacheParam &copy_cache_param);
  private:
   const CacheEntry *DoGetCacheEntry(int64_t cache_id) const;
   static CacheEntry CreateCacheEntry(const CacheDesc &cache_desc,
@@ -52,12 +57,6 @@ class CacheManager {
                                     const CacheEntry &dst_cache_entry,
                                     const CopyCacheParam &copy_cache_param,
                                     uint64_t &copy_size);
-  ge::Status CopyCacheForContinuous(const CacheEntry &src_cache_entry,
-                                    const CacheEntry &dst_cache_entry,
-                                    const CopyCacheParam &copy_cache_param);
-  ge::Status CopyCacheForBlocks(const CacheEntry &src_cache_entry,
-                                const CacheEntry &dst_cache_entry,
-                                const CopyCacheParam &copy_cache_param);
   static rtMemcpyKind_t ResolveCopyKind(CachePlacement src_placement, CachePlacement dst_placement);
   ge::Status EnsureCopyStream();
 

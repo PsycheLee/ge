@@ -2080,6 +2080,7 @@ set(LLM_ENGINE_TEST_FILES
         "graph/utils/buffer_pool_graph_builder.cc"
         "graph/bin_cache/node_compile_cache_module_unittest.cc"
         "runtime/llm_datadist/llm_utils_unittest.cc"
+        "runtime/llm_datadist/llm_datadist_api_unittest.cc"
         "runtime/llm_datadist/prompt_manager_unittest.cc"
         "runtime/llm_datadist/decoder_manager_unittest.cc"
         "runtime/heterogeneous/stub/stub_models.cc"
@@ -2118,6 +2119,7 @@ set(LLM_ENGINE_SRC_FILES
         "${AIR_CODE_DIR}/runtime/llm_datadist/common/cache_engine.cc"
         "${AIR_CODE_DIR}/runtime/llm_datadist/common/llm_flow_service.cc"
         "${AIR_CODE_DIR}/runtime/llm_datadist/common/offline_model_manager.cc"
+        "${AIR_CODE_DIR}/runtime/llm_datadist/api/llm_datadist_impl.cc"
 )
 file(GLOB LLM_V2_SRC_LIST
         "${AIR_CODE_DIR}/runtime/llm_datadist/llm_datadist_v2.cc"

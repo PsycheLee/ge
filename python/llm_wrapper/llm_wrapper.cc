@@ -19,7 +19,7 @@
 #include "pybind11/pybind11.h"
 #include "pybind11/stl.h"
 #include "ge/ge_api.h"
-#include "llm_error_codes.h"
+#include "llm_datadist/llm_error_codes.h"
 #include "framework/common/debug/ge_log.h"
 #include "framework/common/util.h"
 #include "llm_engine_wrapper.h"

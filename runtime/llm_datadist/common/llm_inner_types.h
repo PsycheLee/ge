@@ -85,7 +85,7 @@ struct CacheDesc {
   ge::DataType data_type;
   int32_t seq_len_dim_index = -1;
   std::vector<int64_t> shape;
-  uint32_t placement = 0U;
+  uint32_t placement = 1U;
   uint32_t is_blocks = 0U;
 };
 
@@ -123,7 +123,15 @@ struct CopyCacheParam {
   uint64_t offset = 0UL;
   int64_t size = -1L;
   uint64_t req_id = UINT64_MAX;  // just for logging
+  bool mbuf_involved = false;
   std::vector<std::pair<uint64_t, uint64_t>> copy_block_infos;
+};
+
+struct SwapCacheParam {
+  uint32_t src_batch_index = 0U;
+  uint32_t dst_batch_index = 0U;
+  uint64_t offset = 0UL;
+  int64_t size = -1L;
 };
 
 struct CopyBlockInfo {
