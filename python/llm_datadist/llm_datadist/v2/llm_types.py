@@ -211,12 +211,11 @@ class BlocksCacheKey(object):
     BlocksCacheKey, PROMPT allocate blocks cache时用于建立索引, DECODER pull_kv时作为索引传入
 
     Args:
-        prompt_cluster_id: prompt cluster id, 用于pull_kv时需要准确填写, allocate_cache时会忽略该字段
+        prompt_cluster_id or cluster_id: remote cluster id, 用于pull_kv时需要准确填写, allocate_cache时会忽略该字段
         model_id (Optional): model id, 默认为0, 在投机等同时加载多个model的场景需要按需设置
 
     Raises:
-        TypeError: if `prompt_cluster_id` is not int
-        TypeError: if `req_id` is not int
+        TypeError: if `prompt_cluster_id` or `cluster_id` is not int
         TypeError: if `model_id` is not int
 
     Example:

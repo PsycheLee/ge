@@ -9,6 +9,7 @@
 
 #include "common/link_manager.h"
 #include "common/llm_ge_api.h"
+#include "common/checker.h"
 #include "graph/def_types.h"
 #include "llm_datadist/llm_error_codes.h"
 
@@ -72,10 +73,12 @@ ge::Status LinkManager::CheckClusterInfo(const std::vector<ClusterInfo> &cluster
 }
 
 void LinkManager::Initialize(const std::vector<uint32_t> &link_input_indices,
-                             const std::vector<uint32_t> &link_output_indices, const size_t device_num) {
+                             const std::vector<uint32_t> &link_output_indices, const size_t device_num,
+                             uint64_t cluster_id) {
   link_input_indices_ = link_input_indices;
   link_output_indices_ = link_output_indices;
   device_num_ = device_num;
+  cluster_id_ = cluster_id;
 }
 ge::Status LinkManager::PrepareLinkInfoTensors(const std::vector<ClusterInfo> &clusters,
                                                const LinkOperator operator_type, const size_t sliced_num,
@@ -104,20 +107,24 @@ ge::Status LinkManager::PrepareLinkInfoTensors(const std::vector<ClusterInfo> &c
     const size_t inner_cluster_info_size =
         sizeof(InnerClusterInfo) + cluster.local_ip_infos.size() * sizeof(InnerIpInfo);
     auto inner_cluster_info_addr = ge::PtrToValue(link_info->cluster_infos) + i * (inner_cluster_info_size);
+    GE_ASSERT_EOK(memcpy_s(ge::ValueToPtr(inner_cluster_info_addr), sizeof(uint64_t), &cluster_id_,
+                           sizeof(uint64_t)));
     // 给InnerClusterInfo remote_cluster_id赋值
-    memcpy_s(ge::ValueToPtr(inner_cluster_info_addr), sizeof(uint64_t), &cluster.remote_cluster_id, sizeof(uint64_t));
+    inner_cluster_info_addr += sizeof(uint64_t);
+    GE_ASSERT_EOK(memcpy_s(ge::ValueToPtr(inner_cluster_info_addr), sizeof(uint64_t), &cluster.remote_cluster_id,
+                           sizeof(uint64_t)));
     // 给给InnerClusterInfo ip_infos_num赋值
     const uint32_t ip_infos_num = static_cast<uint32_t>(cluster.local_ip_infos.size());
     auto ip_infos_num_addr = inner_cluster_info_addr + sizeof(uint64_t);
-    memcpy_s(ge::ValueToPtr(ip_infos_num_addr), sizeof(uint32_t), &ip_infos_num, sizeof(uint32_t));
+    GE_ASSERT_EOK(memcpy_s(ge::ValueToPtr(ip_infos_num_addr), sizeof(uint32_t), &ip_infos_num, sizeof(uint32_t)));
     for (size_t j = 0U; j < cluster.local_ip_infos.size(); ++j) {
       InnerIpInfo inner_ip_info;
       inner_ip_info.local_ip = cluster.local_ip_infos[j].ip;
       inner_ip_info.local_port = cluster.local_ip_infos[j].port;
       inner_ip_info.remote_ip = cluster.remote_ip_infos[j].ip;
       inner_ip_info.remote_port = cluster.remote_ip_infos[j].port;
-      memcpy_s(ge::ValueToPtr(ip_infos_num_addr + sizeof(uint32_t) + j * sizeof(InnerIpInfo)), sizeof(InnerIpInfo),
-               &inner_ip_info, sizeof(InnerIpInfo));
+      GE_ASSERT_EOK(memcpy_s(ge::ValueToPtr(ip_infos_num_addr + sizeof(uint32_t) + j * sizeof(InnerIpInfo)),
+                             sizeof(InnerIpInfo), &inner_ip_info, sizeof(InnerIpInfo)));
       InnerIpInfo *ptr =
           static_cast<InnerIpInfo *>(ge::ValueToPtr(ip_infos_num_addr + sizeof(uint32_t) + j * sizeof(InnerIpInfo)));
       GELOGI("Link local ip:%u", ptr->local_ip);

@@ -570,7 +570,7 @@ ge::Status DecoderManager::Initialize(
   }
   link_manager_.Initialize(flow_graph_io_info_.update_link_input_indices_,
                            flow_graph_io_info_.update_link_finish_status_indices_,
-                           flow_graph_manager_.GetDeployedDeviceNum());
+                           flow_graph_manager_.GetDeployedDeviceNum(), cluster_id_);
   GEEVENT("[DecoderManager] cluster:%lu end initialize.", cluster_id_);
   const auto end = std::chrono::steady_clock::now();
   GEEVENT("[DecoderManager] cluster:%lu end initialize, cost time:%zu", cluster_id_,
