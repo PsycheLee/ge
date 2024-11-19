@@ -19,6 +19,8 @@ class EmbeddingServicePass : public GraphPass {
   Status Run(ComputeGraphPtr graph);
 
  private:
+  Status ParseRankIdAndSize();
+
   Status SetMaxNumAndExecuteTimes(const ComputeGraphPtr &graph) const;
 
   Status GetLookupAttrsFromNode(const NodePtr &node, int32_t &max_num_limit, int32_t &embedding_dim_limit) const;
@@ -32,10 +34,10 @@ class EmbeddingServicePass : public GraphPass {
                              const int32_t tag_id, int32_t &cur_update_tag_id);
 
   Status ReplaceLookupNode(const ComputeGraphPtr &graph, const NodePtr &lookup_node,
-                           const int32_t tag_id, int32_t &cur_lookup_tag_id);
+                           NodePtr &new_remote_lookup_node, const int32_t tag_id);
 
   Status ReplaceRemoteLookupNodeForTrain(const ComputeGraphPtr &graph, const NodePtr &lookup_node,
-                                         const int32_t tag_id, int32_t &cur_lookup_tag_id);
+                                         NodePtr &new_remote_lookup_node, const int32_t tag_id);
 
   Status LinkRemoteLookupAndUpdateNode(int32_t &cur_lookup_tag_id, int32_t &cur_update_tag_id) const;
 
@@ -79,102 +81,105 @@ class EmbeddingServicePass : public GraphPass {
                          const int32_t max_lookup_tag_id, const int32_t max_update_tag_id) const;
 
   Status CreateLookupNode(const ComputeGraphPtr &graph, const NodePtr &original_node,
-                          const int32_t tag_id, NodePtr &node, int32_t &cur_lookup_tag_id) const;
+                          const int32_t tag_id, NodePtr &node) const;
+
+  Status SetAttrForPsLookupNode(NodePtr &new_lookup_node, int32_t cur_lookup_tag_id,
+                                const int32_t tag_id, int32_t lookup_instance_index) const;
 
   Status AddLookupSubgraph(const ComputeGraphPtr &graph, const NodePtr &original_node,
-                           const int32_t tag_id, int32_t &cur_lookup_tag_id) const;
+                           NodePtr &lookup_node, const int32_t tag_id);
 
   Status MapTagIdForSameUpdate(int32_t table_id, string key_name, NodePtr &remote_update_node, OpDescPtr &op_desc);
 
-  static Status CreateAndLinkInputNodeForLookup(const ComputeGraphPtr &graph, const NodePtr &lookup_node,
-                                                const NodePtr &input_node, const int32_t tag_id,
-                                                const int32_t input_index);
+  Status CreateAndLinkInputNodeForLookup(const ComputeGraphPtr &graph, const NodePtr &lookup_node,
+                                         const NodePtr &input_node, const int32_t tag_id, const int32_t input_index);
 
-  static Status CreateAndLinkNetOutputForLookup(const ComputeGraphPtr &graph,
-                                                const NodePtr &lookup_node, const int32_t tag_id);
+  Status CreateAndLinkNetOutputForLookup(const ComputeGraphPtr &graph, const NodePtr &lookup_node,
+                                         const int32_t tag_id);
 
-  static Status CopyConstOpDesc(const NodePtr &src_node, OpDescPtr &dst_op_desc);
+  Status CopyConstOpDesc(const NodePtr &src_node, OpDescPtr &dst_op_desc);
 
-  static Status BuildInputNodesForUpdate(const ComputeGraphPtr &graph, const NodePtr &update_node,
-                                         const NodePtr &remote_update_node, const int32_t tag_id);
+  Status BuildInputNodesForUpdate(const ComputeGraphPtr &graph, const NodePtr &update_node,
+                                  const NodePtr &remote_update_node, const int32_t tag_id);
 
-  static Status CreateConstNodeForLr(const ComputeGraphPtr &graph, const NodePtr &exponential_decay_lr_node,
-                                     const int32_t tag_id);
+  Status CreateConstNodeForLr(const ComputeGraphPtr &graph, const NodePtr &exponential_decay_lr_node,
+                              const int32_t tag_id);
 
-  static Status ReplaceTableIdInputForUpdate(const ComputeGraphPtr &graph, const int32_t tag_id,
-                                             NodePtr &new_table_id_node, NodePtr &new_input_resource_node);
+  Status ReplaceTableIdInputForUpdate(const ComputeGraphPtr &graph, const int32_t tag_id,
+                                      NodePtr &new_table_id_node, NodePtr &new_input_resource_node);
 
-  static Status BuildTableIdNodeForUpdate(const ComputeGraphPtr &graph, const NodePtr &update_node,
-                                          const NodePtr &remote_update_node, const int32_t tag_id);
+  Status BuildTableIdNodeForUpdate(const ComputeGraphPtr &graph, const NodePtr &update_node,
+                                   const NodePtr &remote_update_node, const int32_t tag_id);
 
-  static Status UpdateGradIndexForUpdate(const NodePtr &update_node, int32_t &index);
+  Status UpdateGradIndexForUpdate(const NodePtr &update_node, int32_t &index);
 
-  static Status UpdateKeyIndexForUpdate(const NodePtr &update_node, int32_t &index);
+  Status UpdateKeyIndexForUpdate(const NodePtr &update_node, int32_t &index);
 
-  static Status UpdateGlobalStepIndexForUpdate(const NodePtr &update_node, int32_t &index);
+  Status UpdateGlobalStepIndexForUpdate(const NodePtr &update_node, int32_t &index);
 
-  static Status UpdateGlobalStepInputForUpdate(const ComputeGraphPtr &graph, const NodePtr &update_node,
-                                               const int32_t tag_id);
+  Status UpdateGlobalStepInputForUpdate(const ComputeGraphPtr &graph, const NodePtr &update_node,
+                                        const int32_t tag_id);
 
-  static Status BuildGradNodeForUpdate(const ComputeGraphPtr &graph, const NodePtr &update_node,
+  Status BuildGradNodeForUpdate(const ComputeGraphPtr &graph, const NodePtr &update_node,
                                        const NodePtr &remote_update_node, const int32_t tag_id);
 
-  static Status BuildKeysNodeForUpdate(const ComputeGraphPtr &graph, const NodePtr &update_node,
+  Status BuildKeysNodeForUpdate(const ComputeGraphPtr &graph, const NodePtr &update_node,
                                        const NodePtr &remote_update_node, const int32_t tag_id);
 
-  static Status CreateConstNodeForUpdate(const ComputeGraphPtr &graph, const NodePtr &original_input_node,
+  Status CreateConstNodeForUpdate(const ComputeGraphPtr &graph, const NodePtr &original_input_node,
                                          const int32_t tag_id, const int32_t input_index, NodePtr &new_input_node);
 
-  static Status BuildOutputNodeForUpdate(const ComputeGraphPtr &graph, const NodePtr &update_node,
+  Status BuildOutputNodeForUpdate(const ComputeGraphPtr &graph, const NodePtr &update_node,
                                          const NodePtr &remote_update_node, const int32_t tag_id);
 
-  static Status CreateDataNodeForUpdate(const ComputeGraphPtr &graph, const NodePtr &update_node,
+  Status CreateDataNodeForUpdate(const ComputeGraphPtr &graph, const NodePtr &update_node,
                                         const int32_t tag_id, const int32_t input_index, NodePtr &data_node);
 
-  static Status CreateInputNodeForRemoteUpdate(const ComputeGraphPtr &graph, const NodePtr &original_input_node,
+  Status CreateInputNodeForRemoteUpdate(const ComputeGraphPtr &graph, const NodePtr &original_input_node,
                                                const int32_t tag_id, NodePtr &new_input_node);
 
-  static Status CreateRemoteUpdateNode(const ComputeGraphPtr &graph, const NodePtr &old_node,
+  Status CreateRemoteUpdateNode(const ComputeGraphPtr &graph, const NodePtr &old_node,
                                        const int32_t tag_id, NodePtr &new_node, int32_t &cur_update_tag_id);
 
-  static Status CreateNetOutputForUpdate(const ComputeGraphPtr &graph, const int32_t tag_id, NodePtr &netoutput_node);
+  Status CreateNetOutputForUpdate(const ComputeGraphPtr &graph, const int32_t tag_id, NodePtr &netoutput_node);
 
   Status PostProcessForUpdateNode(const ComputeGraphPtr &graph, const NodePtr &update_node,
                                   NodePtr &remote_update_node, const int32_t table_id);
 
-  static Status RemovePsUpdateGraph(const ComputeGraphPtr &graph, const NodePtr &update_node);
+  Status RemovePsUpdateGraph(const ComputeGraphPtr &graph, const NodePtr &update_node);
 
-  static Status RemoveOuputNodeForUpdate(const ComputeGraphPtr &graph, NodePtr update_node);
+  Status RemoveOuputNodeForUpdate(const ComputeGraphPtr &graph, NodePtr update_node);
 
-  static Status CreateConstNodeForSave(const ComputeGraphPtr &graph, const int32_t save_index, NodePtr &input_node);
+  Status CreateConstNodeForSave(const ComputeGraphPtr &graph, const int32_t save_index, NodePtr &input_node);
 
-  static Status CreateNetOutputForSave(const ComputeGraphPtr &graph, const int32_t save_index, NodePtr &netoutput_node);
+  Status CreateNetOutputForSave(const ComputeGraphPtr &graph, const int32_t save_index, NodePtr &netoutput_node);
 
-  static Status CreateRemoteSaveNode(const ComputeGraphPtr &graph, const std::string &name_suffix,
+  Status CreateRemoteSaveNode(const ComputeGraphPtr &graph, const std::string &name_suffix,
                                      const std::string &node_type, const std::string &group,
                                      NodePtr &node);
 
-  static Status CreateAndReplaceRemoteLookupNode(const ComputeGraphPtr &graph, const NodePtr &old_node,
-                                                 NodePtr &new_node, const std::string &node_type,
-                                                 const int32_t tag_id, int32_t &cur_lookup_tag_id);
+  Status CreateAndReplaceRemoteLookupNode(const ComputeGraphPtr &graph, const NodePtr &old_node,
+                                          NodePtr &new_node, const std::string &node_type, const int32_t tag_id);
 
-  static Status BuildGlobalStepNodeForUpdate(const ComputeGraphPtr &graph, const NodePtr &update_node,
+  Status BuildGlobalStepNodeForUpdate(const ComputeGraphPtr &graph, const NodePtr &update_node,
                                              const NodePtr &remote_update_node);
 
-  static Status GetTableIdFromInput(const NodePtr &node, const int32_t input_index, int32_t &table_id);
+  Status GetTableIdFromInput(const NodePtr &node, const int32_t input_index, int32_t &table_id);
 
-  static Status ReplaceRemoteLookupNodeForInfer(const ComputeGraphPtr &graph, const NodePtr &lookup_node,
-                                                const int32_t tag_id, int32_t &cur_lookup_tag_id);
+  Status ReplaceRemoteLookupNodeForInfer(const ComputeGraphPtr &graph, const NodePtr &lookup_node,
+                                         const int32_t tag_id);
 
-  static Status SetAttrForRemoteLookup(NodePtr &new_node, const OpDescPtr &old_op_desc,
-                                       const OpDescPtr &op_desc, const int32_t tag_id, int32_t &cur_lookup_tag_id);
+  Status SetTagAndStreamForRemoteLookup(const NodePtr &new_remote_lookup_node, const int32_t tag_id,
+                                        int32_t &cur_lookup_tag_id);
 
-  static Status SetEmbeddingAttr(const OpDescPtr &old_op_desc, const OpDescPtr &op_desc,
-                                 const int32_t tag_id, int32_t embedding_dim = -1);
+  Status SetAttrForRemoteLookup(NodePtr &new_node, const OpDescPtr &old_op_desc, const OpDescPtr &op_desc);
 
-  static Status GetAndSetExtraAttr(const OpDescPtr &old_op_desc, const OpDescPtr &op_desc);
+  Status SetEmbeddingAttr(const OpDescPtr &old_op_desc, const OpDescPtr &op_desc,
+                          const int32_t tag_id, int32_t embedding_dim = -1);
 
-  static Status SetLookupStreamLabel(NodePtr &new_node, const int32_t tag_id);
+  Status GetAndSetExtraAttr(const OpDescPtr &old_op_desc, const OpDescPtr &op_desc);
+
+  Status SetRemoteLookupStreamLabel(const NodePtr &new_node, const int32_t tag_id);
 
   Status BuildSaveEvictSubgraph(const ComputeGraphPtr &graph, const NodePtr &save_or_evict_node);
 
@@ -185,8 +190,8 @@ class EmbeddingServicePass : public GraphPass {
   Status CreateNpuSubgraphForEvict(const ComputeGraphPtr &graph, const int32_t index, const std::string &group,
                                    const NodePtr &new_node, const std::string &type);
 
-  static Status CreateAndLinkInputNodeForSaveRestore(const ComputeGraphPtr &graph, const NodePtr &input_node,
-                                                     const int32_t index);
+  Status CreateAndLinkInputNodeForSaveRestore(const ComputeGraphPtr &graph, const NodePtr &input_node,
+                                              const int32_t index);
 
   Status CreateRemoteAllGatherNode(const ComputeGraphPtr &graph, const int32_t save_index, const std::string &node_type,
                                    NodePtr &node);
@@ -199,14 +204,14 @@ class EmbeddingServicePass : public GraphPass {
 
   Status CreateAndLinkAllGatherNode(const ComputeGraphPtr &graph, const int32_t index, const NodePtr &new_node);
 
-  static Status SetStreamLabelForFM(const NodePtr &feature_mapping_node, int32_t node_id);
+  Status SetStreamLabelForFM(const NodePtr &feature_mapping_node, int32_t node_id);
 
-  static Status ReplaceEdgeToDataNode(NodePtr &target_input_node, NodePtr &data_node);
+  Status ReplaceEdgeToDataNode(NodePtr &target_input_node, NodePtr &data_node);
 
-  static Status RefreshTagIdForUpdate(NodePtr &remote_lookup_node, NodePtr &remote_update_node, OpDescPtr &op_desc);
+  Status RefreshTagIdForUpdate(NodePtr &remote_lookup_node, NodePtr &remote_update_node, OpDescPtr &op_desc);
 
-  static Status ReplaceConstantInputNodeToData(const ComputeGraphPtr &graph, const int32_t node_index,
-                                               const int32_t input_index, const NodePtr &es_node, bool update_flag);
+  Status ReplaceConstantInputNodeToData(const ComputeGraphPtr &graph, const int32_t node_index,
+                                        const int32_t input_index, const NodePtr &es_node, bool update_flag);
  private:
   std::vector<std::tuple<int32_t, std::string, NodePtr>> remote_lookup_nodes_;
   std::vector<std::tuple<int32_t, std::string, NodePtr>> remote_update_nodes_;
@@ -251,6 +256,12 @@ class EmbeddingServicePass : public GraphPass {
                                                                   {"completion_key_mask", {}}};
   std::set<int32_t> update_tag_ids_;
   bool use_host_unique_ = false;
+  int32_t rank_size_ = 1;
+  int32_t rank_id_ = 0;
+  // {worker, table} worker parallel, value:0, 1,
+  // represent which ps model instance(0 serve half worker, 1 serve half worker)
+  int32_t ps_lookup_node_index_ = 0;
+  int32_t ps_lookup_tag_id_gap_ = -1;
 };
 
 class EmbeddingServicePassManager {

@@ -40,6 +40,7 @@ constexpr const char_t *kCpuSdTaskNotifyWait = "waitNotify";
 constexpr const char_t *kCpuSdTaskRemoteComm = "remoteComm";
 // evict hcom group name
 constexpr const char *kEvictGroupName = "_set_evict_group_0";
+constexpr const char *ATTR_NAME_SERVING_WORKER_LIST = "_serving_worker_list";
 // reserve param num
 constexpr size_t kReservedParamsNum = 32UL;
 // input buff pool size for lookup subgraph
@@ -184,6 +185,41 @@ Status PsModelBuilder::GenModelCfg(const GeRootModelPtr &root_model) {
           (embedding_graph_flag_ == EmbeddingGraphFlag::kEvictGraphFlag) ||
           (embedding_graph_flag_ == EmbeddingGraphFlag::kImportGraphFlag)) ?
           GenModelCfgForSaveOrEvictGraph(root_model) : GenModelCfgForLookupOrUpdateGraph(root_model);
+}
+
+Status PsModelBuilder::CalculateInOutPoolSize(const ComputeGraphPtr &root_graph) {
+  auto &model_cfg = model_.model_cfg_;
+  if (embedding_graph_flag_ == EmbeddingGraphFlag::kCollUpdateGraphFlag) {
+    in_buf_pool_sizes_.emplace_back(static_cast<uint16_t>(kUpdateKeyInBuffPoolSize));
+    in_buf_pool_sizes_.emplace_back(static_cast<uint16_t>(kUpdateGradInBuffPoolSize));
+    in_buf_pool_sizes_.emplace_back(static_cast<uint16_t>(kUpdateTableIdInBuffPoolSize));
+    if (graph_input_nums_ != kOtherOptUpdateInputNum) {
+      in_buf_pool_sizes_.emplace_back(static_cast<uint16_t>(kUpdateGlobalStepInBuffPoolSize));
+    }
+    model_cfg.inputNum = (graph_input_nums_ == kOtherOptUpdateInputNum) ? kOtherUpdateInputNum : kUpdateInputNum;
+    out_buf_pool_sizes_.emplace_back(static_cast<uint16_t>(kUpdateOutBuffPoolSize));
+    model_cfg.outputNum = kUpdateOutputNum;
+    model_cfg.memoryRegister = false;
+  } else {
+    in_buf_pool_sizes_.emplace_back(static_cast<uint16_t>(kLookupInBuffPoolSize));
+    in_buf_pool_sizes_.emplace_back(static_cast<uint16_t>(kLookupInBuffPoolSize));
+    out_buf_pool_sizes_.emplace_back(static_cast<uint16_t>(kLookupOutBuffPoolSize));
+    model_cfg.inputNum = kLookupInputNum;
+    model_cfg.outputNum = kLookupOutputNum;
+    model_cfg.memoryRegister = true;
+    std::vector<int32_t> serving_worker_list;
+    GE_CHK_BOOL_RET_STATUS(AttrUtils::GetListInt(root_graph, ATTR_NAME_SERVING_WORKER_LIST,
+                                                 serving_worker_list), FAILED, "Failed to get attr:%s from graph %s.",
+                           ATTR_NAME_SERVING_WORKER_LIST, root_graph->GetName().c_str());
+    serving_worker_list_ = serving_worker_list;
+    size_t clientRankNum = serving_worker_list_.size();
+    model_cfg.clientRankNum = clientRankNum;
+    model_cfg.clientRankAddr = ge::PtrToValue(serving_worker_list_.data());
+    GELOGI("Success to set lookup model client rank num is %d", clientRankNum);
+  }
+  model_cfg.inBuffPoolSizeAddr = ge::PtrToValue(in_buf_pool_sizes_.data());
+  model_cfg.outBuffPoolSizeAddr = ge::PtrToValue(out_buf_pool_sizes_.data());
+  return SUCCESS;
 }
 
 Status PsModelBuilder::CalculateBuffSize(::ModelCfgInfo &model_cfg, size_t max_num, size_t embedding_dim,
@@ -416,28 +452,10 @@ Status PsModelBuilder::GenModelCfgForSaveOrEvictGraph(const GeRootModelPtr &root
 Status PsModelBuilder::GenModelCfgForLookupOrUpdateGraph(const GeRootModelPtr &root_model) {
   // no need to check root_model and root_graph nullptr
   const auto root_graph = root_model->GetRootGraph();
+  // calculate inout buf pool size, include input/output num
+  GE_CHK_STATUS_RET(CalculateInOutPoolSize(root_graph),
+                    "Failed to calculate inout buf pool size for lookup/update model.");
   auto &model_cfg = model_.model_cfg_;
-  if (embedding_graph_flag_ == EmbeddingGraphFlag::kCollUpdateGraphFlag) {
-    in_buf_pool_sizes_.emplace_back(static_cast<uint16_t>(kUpdateKeyInBuffPoolSize));
-    in_buf_pool_sizes_.emplace_back(static_cast<uint16_t>(kUpdateGradInBuffPoolSize));
-    in_buf_pool_sizes_.emplace_back(static_cast<uint16_t>(kUpdateTableIdInBuffPoolSize));
-    if (graph_input_nums_ != kOtherOptUpdateInputNum) {
-      in_buf_pool_sizes_.emplace_back(static_cast<uint16_t>(kUpdateGlobalStepInBuffPoolSize));
-    }
-    model_cfg.inputNum = (graph_input_nums_ == kOtherOptUpdateInputNum) ? kOtherUpdateInputNum : kUpdateInputNum;
-    out_buf_pool_sizes_.emplace_back(static_cast<uint16_t>(kUpdateOutBuffPoolSize));
-    model_cfg.outputNum = kUpdateOutputNum;
-    model_cfg.memoryRegister = false;
-  } else {
-    in_buf_pool_sizes_.emplace_back(static_cast<uint16_t>(kLookupInBuffPoolSize));
-    in_buf_pool_sizes_.emplace_back(static_cast<uint16_t>(kLookupInBuffPoolSize));
-    out_buf_pool_sizes_.emplace_back(static_cast<uint16_t>(kLookupOutBuffPoolSize));
-    model_cfg.inputNum = kLookupInputNum;
-    model_cfg.outputNum = kLookupOutputNum;
-    model_cfg.memoryRegister = true;
-  }
-  model_cfg.inBuffPoolSizeAddr = ge::PtrToValue(in_buf_pool_sizes_.data());
-  model_cfg.outBuffPoolSizeAddr = ge::PtrToValue(out_buf_pool_sizes_.data());
   // get max num
   int32_t max_num = 0;
   GE_CHK_BOOL_RET_STATUS(AttrUtils::GetInt(root_graph, ATTR_NAME_MAX_KEY_NUM, max_num),

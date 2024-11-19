@@ -20,6 +20,7 @@
 #include "exec_runtime/execution_runtime.h"
 namespace ge {
 namespace {
+const std::string ATTR_NAME_SERVING_WORKER_LIST = "_serving_worker_list";
 // the same enum is also defined in ps_model_builder.h, need modify synchronously
 enum class EmbeddingGraphFlag {
   kLookupGraphFlag,      // lookup graph flag: only for reference
@@ -70,6 +71,16 @@ Status PsProcessNodeEngine::BuildGraph(ComputeGraphPtr &compute_graph, PneModelP
                            ATTR_NAME_USE_COUNTER_FILTER.c_str(), use_counter_filter, root_graph->GetName().c_str());
     GELOGI("embedding attr:%s value is %d, root_graph name = %s.",
            ATTR_NAME_MAX_KEY_NUM.c_str(), use_counter_filter, root_graph->GetName().c_str());
+  }
+  if ((embedding_graph_flag == static_cast<int32_t>(EmbeddingGraphFlag::kCollLookupGraphFlag)) ||
+      (embedding_graph_flag == static_cast<int32_t>(EmbeddingGraphFlag::kLookupGraphFlag))) {
+    std::vector<int32_t> serving_worker_list;
+    GE_CHK_BOOL_RET_STATUS(AttrUtils::GetListInt(embedding_identifier->GetOpDesc(), ATTR_NAME_SERVING_WORKER_LIST,
+                                                 serving_worker_list), FAILED, "Failed to get attr:%s for node:%s.",
+                           ATTR_NAME_SERVING_WORKER_LIST.c_str(), embedding_identifier->GetName().c_str());
+    GE_CHK_BOOL_RET_STATUS(AttrUtils::SetListInt(root_graph, ATTR_NAME_SERVING_WORKER_LIST, serving_worker_list),
+                           FAILED, "Failed to set attr[%s] for graph[%s].",
+                           ATTR_NAME_SERVING_WORKER_LIST.c_str(), root_graph->GetName().c_str());
   }
   // get and set max key num
   int32_t max_num = -1;
