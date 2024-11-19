@@ -70,6 +70,7 @@ class TbeJsonFileParse {
       {kKeyKernelList, &TbeJsonFileParse::ParseTvmKernelList},
       {kKeyGlobalWorkspace, &TbeJsonFileParse::ParseGlobleWorkspaceStatus},
       {kKeyOptionalInputMode, &TbeJsonFileParse::ParseOptionalInputMode},
+      {kKeyOptionalOutputMode, &TbeJsonFileParse::ParseOptionalOutputMode},
       {kKeyDynamicParamMode, &TbeJsonFileParse::ParseDynamicParamMode},
       {kKeyKBHit, &TbeJsonFileParse::ParseOpKBHitrate},
       {kKeyCompileResult, &TbeJsonFileParse::ParseCompileResult},
@@ -123,6 +124,8 @@ class TbeJsonFileParse {
                          AtomicInitInfo &atomic_init_info);
 
   Status ParseOptionalInputMode();
+
+  Status ParseOptionalOutputMode();
 
   Status ParseDynamicParamMode();
 

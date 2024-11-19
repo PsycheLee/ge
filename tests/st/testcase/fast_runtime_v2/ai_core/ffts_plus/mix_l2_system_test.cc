@@ -461,6 +461,17 @@ static void BuildMixL2NewDynNodeGraph(ComputeGraphPtr &root_graph, ge::NodePtr &
   (void)ge::AttrUtils::SetListStr(node->GetOpDesc(), ge::ATTR_NAME_KERNEL_NAMES_PREFIX, names_prefix);
 }
 
+static bool RemoveAnchor(const ge::AnchorPtr &outputanchor, const ge::AnchorPtr &inputanchor) {
+  if (outputanchor == nullptr || inputanchor == nullptr) {
+    return false;
+  }
+  if (outputanchor->IsLinkedWith(inputanchor)) {
+    ge::GraphUtils::RemoveEdge(outputanchor, inputanchor);
+    return true;
+  }
+  return false;
+}
+
 TEST_F(MixL2LoweringST, lowering_mix_l2_1_kernel_success) {
   ComputeGraphPtr root_graph;
   ge::NodePtr node = nullptr;
@@ -1728,5 +1739,162 @@ TEST_F(MixL2LoweringST, lowering_mix_l2_mix_ratio_kernel_failed) {
   (void)ge::AttrUtils::SetNamedAttrs(node->GetOpDesc(), "mix_tiling_with_ratio_attr", tiling_with_ratio);
   NodeUtils::AppendInputAnchor(node, 3);
   TestMixL2Lowering(root_graph, global_data, false);
+}
+
+TEST_F(MixL2LoweringST, lowering_mix_l2_with_output_optional_success) {
+gert::GlobalDumper::GetInstance()->SetEnableFlags(
+      gert::BuiltInSubscriberUtil::BuildEnableFlags<gert::DumpType>({gert::DumpType::kExceptionDump}));
+  ComputeGraphPtr root_graph;
+  ge::NodePtr node = nullptr;
+  TBEKernelStore tbe_kernel_store;
+  BuildMixL2NodeGraph(root_graph, node, false);
+  // Build FftsTaskDef.
+  std::shared_ptr<domi::ModelTaskDef> model_task_def= MakeShared<domi::ModelTaskDef>();
+  auto &task_def = *model_task_def->add_task();
+  task_def.set_type(RT_MODEL_TASK_FFTS_PLUS_TASK);
+  auto &ffts_plus_task_def = *task_def.mutable_ffts_plus_task();
+
+  auto &ctx_def_0 = *ffts_plus_task_def.add_ffts_plus_ctx();
+  ctx_def_0.set_context_id(0);
+  ctx_def_0.set_context_type(static_cast<uint32_t>(RT_CTX_TYPE_AIV));
+
+  auto &ctx_def_1 = *ffts_plus_task_def.add_ffts_plus_ctx();
+  ctx_def_1.set_context_id(1);
+  ctx_def_1.set_context_type(static_cast<uint32_t>(RT_CTX_TYPE_MIX_AIC));
+
+  uint32_t data_type = 0;
+  domi::AdditionalDataDef *additional_data_def = ffts_plus_task_def.add_additional_data();
+  additional_data_def->set_data_type(data_type);
+  additional_data_def->add_context_id(0);
+
+  domi::FftsPlusSqeDef* ffts_plus_sqe = ffts_plus_task_def.mutable_ffts_plus_sqe();
+  ffts_plus_sqe->set_ready_context_num(1);
+  ffts_plus_sqe->set_total_context_num(2);
+
+  LoweringGlobalData global_data;
+  global_data.AddCompiledResult(node, {{task_def}});
+  global_data.SetSpaceRegistry(SpaceRegistryFaker().Build());
+  IMPL_OP(CONV2D_T);
+  IMPL_OP(SQRT_T);
+  (void)ge::AttrUtils::SetBool(node->GetOpDesc(), kUnknownShapeFromFe, true);
+  (void)ge::AttrUtils::SetStr(node->GetOpDesc(), kOptionalInputMode, kGenPlaceHolder);
+  (void)ge::AttrUtils::SetInt(node->GetOpDesc(), kOpKernelAllInputSize, 7);
+  (void)ge::AttrUtils::SetStr(node->GetOpDesc(), kOptionalOutputMode, kGenPlaceHolder);
+  (void)ge::AttrUtils::SetInt(node->GetOpDesc(), kOpKernelAllOutputSize, 2);
+  auto op_desc = node->GetOpDesc();
+  auto output_desc_ptr = op_desc->MutableOutputDesc(1);
+  (void)ge::AttrUtils::SetInt(output_desc_ptr, ge::ATTR_NAME_MEMORY_SIZE_CALC_TYPE,
+                              static_cast<int64_t>(ge::MemorySizeCalcType::ALWAYS_EMPTY));
+  std::vector<uint32_t> atomic_ctx_id_vec = {0};
+  (void)ge::AttrUtils::SetListInt(node->GetOpDesc(), kAtomicCtxIdList, atomic_ctx_id_vec);
+  NodeUtils::AppendInputAnchor(node, 4);
+  TestMixL2Lowering(root_graph, global_data, true);
+  gert::GlobalDumper::GetInstance()->SetEnableFlags(0UL);
+}
+
+TEST_F(MixL2LoweringST, lowering_mix_l2_with_output_optional_anchor_null_success) {
+  gert::GlobalDumper::GetInstance()->SetEnableFlags(
+      gert::BuiltInSubscriberUtil::BuildEnableFlags<gert::DumpType>({gert::DumpType::kExceptionDump}));
+  ComputeGraphPtr root_graph;
+  ge::NodePtr node = nullptr;
+  TBEKernelStore tbe_kernel_store;
+  BuildMixL2NodeGraph(root_graph, node, false);
+  // Build FftsTaskDef.
+  std::shared_ptr<domi::ModelTaskDef> model_task_def= MakeShared<domi::ModelTaskDef>();
+  auto &task_def = *model_task_def->add_task();
+  task_def.set_type(RT_MODEL_TASK_FFTS_PLUS_TASK);
+  auto &ffts_plus_task_def = *task_def.mutable_ffts_plus_task();
+
+  auto &ctx_def_0 = *ffts_plus_task_def.add_ffts_plus_ctx();
+  ctx_def_0.set_context_id(0);
+  ctx_def_0.set_context_type(static_cast<uint32_t>(RT_CTX_TYPE_AIV));
+
+  auto &ctx_def_1 = *ffts_plus_task_def.add_ffts_plus_ctx();
+  ctx_def_1.set_context_id(1);
+  ctx_def_1.set_context_type(static_cast<uint32_t>(RT_CTX_TYPE_MIX_AIC));
+
+  uint32_t data_type = 0;
+  domi::AdditionalDataDef *additional_data_def = ffts_plus_task_def.add_additional_data();
+  additional_data_def->set_data_type(data_type);
+  additional_data_def->add_context_id(0);
+
+  domi::FftsPlusSqeDef* ffts_plus_sqe = ffts_plus_task_def.mutable_ffts_plus_sqe();
+  ffts_plus_sqe->set_ready_context_num(1);
+  ffts_plus_sqe->set_total_context_num(2);
+
+  LoweringGlobalData global_data;
+  global_data.AddCompiledResult(node, {{task_def}});
+  global_data.SetSpaceRegistry(SpaceRegistryFaker().Build());
+  IMPL_OP(CONV2D_T);
+  IMPL_OP(SQRT_T);
+  (void)ge::AttrUtils::SetBool(node->GetOpDesc(), kUnknownShapeFromFe, true);
+  (void)ge::AttrUtils::SetStr(node->GetOpDesc(), kOptionalInputMode, kGenPlaceHolder);
+  (void)ge::AttrUtils::SetInt(node->GetOpDesc(), kOpKernelAllInputSize, 7);
+  (void)ge::AttrUtils::SetStr(node->GetOpDesc(), kOptionalOutputMode, kGenPlaceHolder);
+  (void)ge::AttrUtils::SetInt(node->GetOpDesc(), kOpKernelAllOutputSize, 2);
+  auto op_desc = node->GetOpDesc();
+  auto output_desc_ptr = op_desc->MutableOutputDesc(1);
+  (void)ge::AttrUtils::SetInt(output_desc_ptr, ge::ATTR_NAME_MEMORY_SIZE_CALC_TYPE,
+                              static_cast<int64_t>(ge::MemorySizeCalcType::ALWAYS_EMPTY));
+  std::vector<uint32_t> atomic_ctx_id_vec = {0};
+  (void)ge::AttrUtils::SetListInt(node->GetOpDesc(), kAtomicCtxIdList, atomic_ctx_id_vec);
+  NodeUtils::AppendInputAnchor(node, 4);
+  const auto &out_data_anchor = node->GetOutDataAnchor(0);
+  for (const auto &in_data_anchor : out_data_anchor->GetPeerInDataAnchors()) {
+      RemoveAnchor(out_data_anchor, in_data_anchor);
+  }
+  TestMixL2Lowering(root_graph, global_data, true);
+  gert::GlobalDumper::GetInstance()->SetEnableFlags(0UL);
+}
+
+TEST_F(MixL2LoweringST, lowering_mix_l2_with_output_optional_failed) {
+  gert::GlobalDumper::GetInstance()->SetEnableFlags(
+      gert::BuiltInSubscriberUtil::BuildEnableFlags<gert::DumpType>({gert::DumpType::kExceptionDump}));
+  ComputeGraphPtr root_graph;
+  ge::NodePtr node = nullptr;
+  TBEKernelStore tbe_kernel_store;
+  BuildMixL2NodeGraph(root_graph, node, false);
+  // Build FftsTaskDef.
+  std::shared_ptr<domi::ModelTaskDef> model_task_def= MakeShared<domi::ModelTaskDef>();
+  auto &task_def = *model_task_def->add_task();
+  task_def.set_type(RT_MODEL_TASK_FFTS_PLUS_TASK);
+  auto &ffts_plus_task_def = *task_def.mutable_ffts_plus_task();
+
+  auto &ctx_def_0 = *ffts_plus_task_def.add_ffts_plus_ctx();
+  ctx_def_0.set_context_id(0);
+  ctx_def_0.set_context_type(static_cast<uint32_t>(RT_CTX_TYPE_AIV));
+
+  auto &ctx_def_1 = *ffts_plus_task_def.add_ffts_plus_ctx();
+  ctx_def_1.set_context_id(1);
+  ctx_def_1.set_context_type(static_cast<uint32_t>(RT_CTX_TYPE_MIX_AIC));
+
+  uint32_t data_type = 0;
+  domi::AdditionalDataDef *additional_data_def = ffts_plus_task_def.add_additional_data();
+  additional_data_def->set_data_type(data_type);
+  additional_data_def->add_context_id(0);
+
+  domi::FftsPlusSqeDef* ffts_plus_sqe = ffts_plus_task_def.mutable_ffts_plus_sqe();
+  ffts_plus_sqe->set_ready_context_num(1);
+  ffts_plus_sqe->set_total_context_num(2);
+
+  LoweringGlobalData global_data;
+  global_data.AddCompiledResult(node, {{task_def}});
+  global_data.SetSpaceRegistry(SpaceRegistryFaker().Build());
+  IMPL_OP(CONV2D_T);
+  IMPL_OP(SQRT_T);
+  (void)ge::AttrUtils::SetBool(node->GetOpDesc(), kUnknownShapeFromFe, true);
+  (void)ge::AttrUtils::SetStr(node->GetOpDesc(), kOptionalInputMode, kGenPlaceHolder);
+  (void)ge::AttrUtils::SetInt(node->GetOpDesc(), kOpKernelAllInputSize, 7);
+  (void)ge::AttrUtils::SetStr(node->GetOpDesc(), kOptionalOutputMode, kGenPlaceHolder);
+  (void)ge::AttrUtils::SetInt(node->GetOpDesc(), kOpKernelAllOutputSize, 0);
+  auto op_desc = node->GetOpDesc();
+  auto output_desc_ptr = op_desc->MutableOutputDesc(1);
+  (void)ge::AttrUtils::SetInt(output_desc_ptr, ge::ATTR_NAME_MEMORY_SIZE_CALC_TYPE,
+                              static_cast<int64_t>(ge::MemorySizeCalcType::ALWAYS_EMPTY));
+  std::vector<uint32_t> atomic_ctx_id_vec = {0};
+  (void)ge::AttrUtils::SetListInt(node->GetOpDesc(), kAtomicCtxIdList, atomic_ctx_id_vec);
+  NodeUtils::AppendInputAnchor(node, 4);
+  TestMixL2Lowering(root_graph, global_data, false);
+  gert::GlobalDumper::GetInstance()->SetEnableFlags(0UL);
 }
 }  // namespace gert

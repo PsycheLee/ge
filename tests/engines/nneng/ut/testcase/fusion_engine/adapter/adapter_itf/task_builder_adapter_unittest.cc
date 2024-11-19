@@ -193,6 +193,15 @@ TEST_F(UTEST_TaskBuilderAdapter, case_Init_output_Output_offset_error)
     EXPECT_EQ(adapter_->InitOutput(), fe::SUCCESS);
 }
 
+TEST_F(UTEST_TaskBuilderAdapter, case_Init_output_option_output)
+{
+    adapter_->op_desc_->SetOutputOffset({});
+    auto output_desc_ptr = adapter_->op_desc_->MutableOutputDesc(0);
+    (void)ge::AttrUtils::SetInt(output_desc_ptr, "_memory_size_calc_type", 1);
+    (void)ge::AttrUtils::SetStr(adapter_->op_desc_, "optionalOutputMode", "gen_placeholder");
+    EXPECT_EQ(adapter_->InitOutput(), fe::SUCCESS);
+}
+
 TEST_F(UTEST_TaskBuilderAdapter, case_Init_workspace_workspace_size_error)
 {
     adapter_->op_desc_->SetWorkspaceBytes({1,2});

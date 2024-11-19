@@ -861,3 +861,28 @@ TEST_F(UTEST_FE_TBE_JSON_PARSER, case_parse_mix_core_type_suc)
   EXPECT_STREQ(core_type.c_str(), kCoreTypeMixAIC);
   EXPECT_EQ(op_desc_ptr->HasAttr(fe::ATTR_NAME_ALIAS_ENGINE_NAME), true);
 }
+
+TEST_F(UTEST_FE_TBE_JSON_PARSER, case_parse_option_output)
+{
+  OpDescPtr op_desc_ptr = make_shared<ge::OpDesc>("conv2d", "Conv2D");
+  ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test");
+  NodePtr node = graph->AddNode(op_desc_ptr);
+  TbeJsonFileParse json_file_parse(*node);
+  string json_file_path = GetCodeDir() + "/tests/engines/nneng/ut/testcase/fusion_engine/op_compiler/json/mix_aic_optional.json";
+  Status ret = json_file_parse.PackageTvmJsonInfo(json_file_path);
+
+  json_file_path = GetCodeDir() + "/tests/engines/nneng/ut/testcase/fusion_engine/op_compiler/json/mix_aic_optional_output.json";
+  ret = json_file_parse.PackageTvmJsonInfo(json_file_path);
+  ret = json_file_parse.ParseOptionalOutputMode();
+  EXPECT_EQ(ret, fe::FAILED);
+  AttrUtils::SetInt(op_desc_ptr, "_fe_imply_type", 6);
+  ret = json_file_parse.ParseOptionalOutputMode();
+  EXPECT_EQ(ret, fe::FAILED);
+
+  string opt_output_mode;
+  size_t all_output_size = 0;
+  (void)ge::AttrUtils::GetStr(json_file_parse.op_desc_, "optionalOutputMode", opt_output_mode);
+  EXPECT_EQ(opt_output_mode, kGenPlaceholder);
+  (void)ge::AttrUtils::GetInt(json_file_parse.op_desc_, "_op_kernel_all_output_size", all_output_size);
+  EXPECT_EQ(all_output_size, 0);
+}

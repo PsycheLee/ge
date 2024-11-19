@@ -130,6 +130,12 @@ Status TaskBuilderAdapter::InitOutput() {
     if (IsMemoryEmpty(output_desc)) {
       FE_LOGI("Node[type=%s,name=%s]: the output %s is memory empty.", op_desc_->GetType().c_str(),
               op_desc_->GetName().c_str(), op_desc_->GetOutputNameByIndex(i).c_str());
+      std::string opt_mode;
+      (void)ge::AttrUtils::GetStr(op_desc_, kAttrOptionalOutputMode, opt_mode);
+      if (opt_mode == fe::kGenPlaceholder) {
+        output_addrs_.push_back(reinterpret_cast<void*>(kTaskPlaceHolderAddr));
+        FeedArgsInfo(domi::ArgsInfo_ArgsType_OUTPUT, domi::ArgsInfo_ArgsFormat_DIRECT_ADDR, 0xFFFFFFFFU);
+      }
       continue;
     }
 

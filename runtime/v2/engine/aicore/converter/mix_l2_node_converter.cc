@@ -131,7 +131,7 @@ bg::ValueHolderPtr UpdateMixL2Context(const ge::NodePtr &node, const MixProcArgs
 
 std::vector<bg::ValueHolderPtr> MixL2UpdateArgs(std::vector<bg::ValueHolderPtr> &inputs,
     const std::vector<bg::DevMemValueHolderPtr> &input_addrs, const std::vector<bg::DevMemValueHolderPtr> &output_addrs,
-    const std::vector<bg::ValueHolderPtr> &placed_input_shapes, MixProcArgs &proc_args) {
+    const std::vector<bg::ValueHolderPtr> &input_shapes, const std::vector<bg::ValueHolderPtr> &output_shapes) {
   size_t io_addr_num = input_addrs.size() + output_addrs.size();
   auto io_num_holder = bg::ValueHolder::CreateConst(&io_addr_num, sizeof(io_addr_num));
   if (io_num_holder == nullptr) {
@@ -140,8 +140,8 @@ std::vector<bg::ValueHolderPtr> MixL2UpdateArgs(std::vector<bg::ValueHolderPtr> 
   }
   inputs.emplace_back(io_num_holder);
   GELOGD("MixL2 input num[%zu], output num[%zu].", input_addrs.size(), output_addrs.size());
-  inputs.insert(inputs.cend(), placed_input_shapes.cbegin(), placed_input_shapes.cend());
-  inputs.insert(inputs.cend(), proc_args.output_shapes.cbegin(), proc_args.output_shapes.cend());
+  inputs.insert(inputs.cend(), input_shapes.cbegin(), input_shapes.cend());
+  inputs.insert(inputs.cend(), output_shapes.cbegin(), output_shapes.cend());
   inputs.insert(inputs.cend(), input_addrs.cbegin(), input_addrs.cend());
   inputs.insert(inputs.cend(), output_addrs.cbegin(), output_addrs.cend());
   return bg::ValueHolder::CreateDataOutput("FFTSUpdateMixL2Args", inputs,
@@ -225,13 +225,47 @@ ge::graphStatus CalcMixL2InArgsNum(const ge::NodePtr &node, RtFFTSKernelLaunchAr
   return ge::GRAPH_SUCCESS;
 }
 
+size_t CalcOpAllOutputSize(const ge::NodePtr &node) {
+  std::vector<std::vector<int64_t>> dyn_out_vv;
+  (void)ge::AttrUtils::GetListListInt(node->GetOpDesc(), kDynamicOutputsIndexes, dyn_out_vv);
+  size_t dy_add_num = 0;
+  for (const auto &dy_out_v : dyn_out_vv) {
+    if (!dy_out_v.empty()) {
+      dy_add_num += dy_out_v.size() - 1;
+    }
+  }
+  size_t all_output_size = 0;
+  (void)ge::AttrUtils::GetInt(node->GetOpDesc(), kOpKernelAllOutputSize, all_output_size);
+  GELOGD("Op kernel input size %zu, all anchor size[%zu], dynamic add size[%zu],",
+         all_output_size, node->GetAllInDataAnchorsSize(), dy_add_num);
+  all_output_size += dy_add_num;
+  (void)ge::AttrUtils::SetInt(node->GetOpDesc(), kOpKernelAllOutputSize, all_output_size);
+  return all_output_size;
+}
+
+ge::graphStatus CalcMixL2OutArgsNum(const ge::NodePtr &node, RtFFTSKernelLaunchArgs::ComputeNodeDesc &node_desc) {
+  auto opt_mode = ge::AttrUtils::GetStr(node->GetOpDesc(), kOptionalOutputMode);
+  if (opt_mode != nullptr && *opt_mode == kGenPlaceHolder) {
+    size_t all_output_size = CalcOpAllOutputSize(node);
+    if (all_output_size == 0) {
+      GELOGE(ge::PARAM_INVALID, "Node[%s(%s)] Invalid all_output_size: %zu.",
+             node->GetNamePtr(), node->GetTypePtr(), all_output_size);
+      return ge::GRAPH_FAILED;
+    }
+    node_desc.output_num = all_output_size;
+  } else {
+    node_desc.output_num = node->GetAllOutDataAnchorsSize();
+  }
+  return ge::GRAPH_SUCCESS;
+}
+
 ge::graphStatus CalcMixL2ArgsMem(const ge::NodePtr &node, const LoweringGlobalData *global_data, size_t &total_size,
     size_t &pre_data_size, std::unique_ptr<uint8_t[]> &pre_data_ptr) {
   (void)global_data;
   RtFFTSKernelLaunchArgs::ComputeNodeDesc node_desc{};
   node_desc.addr_num = 1; // current is 1
   (void)CalcMixL2InArgsNum(node, node_desc);
-  node_desc.output_num = node->GetAllOutDataAnchorsSize();
+  (void)CalcMixL2OutArgsNum(node, node_desc);
   node_desc.thread_num_max = 1;
   bool is_unknown = false;
   (void)ge::AttrUtils::GetBool(node->GetOpDesc(), kUnknownShapeFromFe, is_unknown);
@@ -332,7 +366,7 @@ ge::Status InitInputsForMixL2(const ge::NodePtr &node, const LowerInput &lower_i
                                lower_input.input_shapes.cend());
     return ge::SUCCESS;
   }
-  GELOGD("Node [%s:%s] need gen place holder", op_desc->GetNamePtr(), op_desc->GetTypePtr());
+  GELOGD("Node [%s:%s] need gen input place holder", op_desc->GetNamePtr(), op_desc->GetTypePtr());
   size_t all_input_size = 0;
   (void)ge::AttrUtils::GetInt(op_desc, kOpKernelAllInputSize, all_input_size);
   FE_ASSERT_TRUE(all_input_size >= node->GetAllInDataAnchorsSize());
@@ -358,6 +392,46 @@ ge::Status InitInputsForMixL2(const ge::NodePtr &node, const LowerInput &lower_i
   for (size_t i = 0; i < append_size; ++i) {
     AddEmptyTensorData(node, placed_input_addrs);
     placed_input_shapes.emplace_back(empty_shape);
+  }
+  return ge::SUCCESS;
+}
+
+ge::Status InitOutputsForMixL2(const ge::NodePtr &node, const std::vector<bg::DevMemValueHolderPtr> &output_addrs,
+    const std::vector<bg::ValueHolderPtr> &output_shapes, std::vector<bg::DevMemValueHolderPtr> &placed_output_addrs,
+    std::vector<bg::ValueHolderPtr> &placed_output_shapes) {
+  auto op_desc = node->GetOpDesc();
+  auto optional_output_mode = ge::AttrUtils::GetStr(op_desc, kOptionalOutputMode);
+  if (optional_output_mode == nullptr || *optional_output_mode != kGenPlaceHolder) {
+    placed_output_addrs.insert(placed_output_addrs.cbegin(), output_addrs.cbegin(), output_addrs.cend());
+    placed_output_shapes.insert(placed_output_shapes.cbegin(), output_shapes.cbegin(), output_shapes.cend());
+    return ge::SUCCESS;
+  }
+  GELOGD("Node [%s:%s] need gen output place holder", op_desc->GetNamePtr(), op_desc->GetTypePtr());
+  size_t all_output_size = 0;
+  (void)ge::AttrUtils::GetInt(op_desc, kOpKernelAllOutputSize, all_output_size);
+  FE_ASSERT_TRUE(all_output_size >= node->GetAllOutDataAnchorsSize());
+  int32_t tmp_val = 1;
+  auto empty_shape = bg::ValueHolder::CreateConst(&tmp_val, sizeof(tmp_val));
+  size_t index = 0;
+  size_t anchor_index = 0;
+  for (const auto &anchor : node->GetAllOutDataAnchorsPtr()) {
+    if ((anchor == nullptr) || (anchor->GetPeerInDataNodesSize() == 0)) {
+      AddEmptyTensorData(node, placed_output_addrs);
+      placed_output_shapes.emplace_back(empty_shape);
+      GELOGD("Output anchor [%zu] is suspend.", anchor_index);
+      anchor_index++;
+      continue;
+    }
+    GELOGD("Output anchor [%zu] is not optional.", anchor_index);
+    placed_output_addrs.emplace_back(output_addrs[index]);
+    placed_output_shapes.emplace_back(output_shapes[index]);
+    index++;
+    anchor_index++;
+  }
+  size_t append_size = all_output_size - placed_output_addrs.size();
+  for (size_t i = 0; i < append_size; ++i) {
+    AddEmptyTensorData(node, placed_output_addrs);
+    placed_output_shapes.emplace_back(empty_shape);
   }
   return ge::SUCCESS;
 }
@@ -518,9 +592,16 @@ std::vector<bg::DevMemValueHolderPtr> LoweringProc(const ge::NodePtr &node, cons
   auto input_init_ret = InitInputsForMixL2(node, lower_input, placed_input_addrs, placed_input_shapes);
   FE_ASSERT_TRUE(input_init_ret == ge::SUCCESS);
 
+  std::vector<bg::DevMemValueHolderPtr> placed_output_addrs;
+  std::vector<bg::ValueHolderPtr> placed_output_shapes;
+  auto output_init_ret = InitOutputsForMixL2(node, output_addrs, proc_args.output_shapes, placed_output_addrs,
+      placed_output_shapes);
+  FE_ASSERT_TRUE(output_init_ret == ge::SUCCESS);
+
   std::vector<bg::ValueHolderPtr> inputs = {workspaces_addr};
   MakeUpdateArgsInputs(node, inputs, sink_ret, shapebuffer_addr);
-  auto args_ret = MixL2UpdateArgs(inputs, placed_input_addrs, output_addrs, placed_input_shapes, proc_args);
+  auto args_ret = MixL2UpdateArgs(inputs, placed_input_addrs, placed_output_addrs,
+                                  placed_input_shapes, placed_output_shapes);
   CHECK_HOLDERS_ALL_OK_RET(args_ret, static_cast<size_t>(kernel::MixL2ArgsOutKey::kNUM), return {});
   if (copy_ret != nullptr) {
     bg::ValueHolder::AddDependency(copy_ret, args_ret[first_arg]);
