@@ -25,11 +25,11 @@ _INVALID_ID = 2 ** 64 - 1
 class LLMReq(object):
     def __init__(self, req_id=_INVALID_ID, prompt_length=0, prompt_cluster_id=0, decoder_cluster_id=0,
                  prefix_id=_INVALID_ID, sequence_length=0):
-        check_isinstance("req_id", req_id, int)
-        check_isinstance("prompt_length", prompt_length, int)
-        check_isinstance("prompt_cluster_id", prompt_cluster_id, int)
-        check_isinstance("decoder_cluster_id", decoder_cluster_id, int)
-        check_isinstance("prefix_id", prefix_id, int)
+        check_uint64("req_id", req_id)
+        check_uint64("prompt_length", prompt_length)
+        check_uint64("prompt_cluster_id", prompt_cluster_id)
+        check_uint64("decoder_cluster_id", decoder_cluster_id)
+        check_uint64("prefix_id", prefix_id)
         self._req_id = req_id
         self._prompt_length = prompt_length
         self._prompt_cluster_id = prompt_cluster_id
@@ -43,7 +43,7 @@ class LLMReq(object):
 
     @req_id.setter
     def req_id(self, req_id):
-        check_isinstance("req_id", req_id, int)
+        check_uint64("req_id", req_id)
         self._req_id = req_id
 
     @property
@@ -52,7 +52,7 @@ class LLMReq(object):
 
     @sequence_length.setter
     def sequence_length(self, sequence_length):
-        check_isinstance("sequence_length", sequence_length, int)
+        check_uint64("sequence_length", sequence_length)
         self._sequence_length = sequence_length
 
     @property
@@ -61,7 +61,7 @@ class LLMReq(object):
 
     @prompt_length.setter
     def prompt_length(self, prompt_length):
-        check_isinstance("prompt_length", prompt_length, int)
+        check_uint64("prompt_length", prompt_length)
         self._prompt_length = prompt_length
 
     @property
@@ -70,7 +70,7 @@ class LLMReq(object):
 
     @prompt_cluster_id.setter
     def prompt_cluster_id(self, prompt_cluster_id):
-        check_isinstance("prompt_cluster_id", prompt_cluster_id, int)
+        check_uint64("prompt_cluster_id", prompt_cluster_id)
         self._prompt_cluster_id = prompt_cluster_id
 
     @property
@@ -79,7 +79,7 @@ class LLMReq(object):
 
     @decoder_cluster_id.setter
     def decoder_cluster_id(self, decoder_cluster_id):
-        check_isinstance("decoder_cluster_id", decoder_cluster_id, int)
+        check_uint64("decoder_cluster_id", decoder_cluster_id)
         self._decoder_cluster_id = decoder_cluster_id
 
     @property
@@ -88,7 +88,7 @@ class LLMReq(object):
 
     @prefix_id.setter
     def prefix_id(self, prefix_id):
-        check_isinstance("prefix_id", prefix_id, int)
+        check_uint64("prefix_id", prefix_id)
         self._prefix_id = prefix_id
 
 
@@ -143,7 +143,6 @@ class LLMClusterInfo(object):
 
     @remote_cluster_id.setter
     def remote_cluster_id(self, remote_cluster_id):
-        check_isinstance("remote_cluster_id", remote_cluster_id, int)
         check_uint64("remote_cluster_id", remote_cluster_id)
         self._remote_cluster_id = remote_cluster_id
 
@@ -346,7 +345,7 @@ class LlmConfig(object):
     @sync_kv_timeout.setter
     def sync_kv_timeout(self, sync_kv_timeout):
         check_isinstance("sync_kv_timeout", sync_kv_timeout, [int, str])
-        raise_if_false(sync_kv_timeout > 0, "sync_kv_timeout should be greater than zero.")
+        raise_if_false(int(sync_kv_timeout) > 0, "sync_kv_timeout should be greater than zero.")
         self._sync_kv_timeout = sync_kv_timeout
 
     @process_request_timeout.setter

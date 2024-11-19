@@ -99,8 +99,7 @@ void LlmDatadistInit(llm::LLMDataDistV2 &llm_data_dist, uint64_t &comm_id,
 
   const std::map<uint64_t, uint32_t> cluster_to_rank{{0,0}, {1, 1}};
   std::string rank_table = "01";
-  std::string cluster_name = "link";
-  EXPECT_EQ(llm_data_dist.Link(cluster_name, cluster_to_rank, rank_table, comm_id), ge::SUCCESS);
+  EXPECT_EQ(llm_data_dist.Link(cluster_to_rank, rank_table, comm_id), ge::SUCCESS);
 
   std::vector<int32_t> tensor_data{1,2,3,4};
   memcpy((void *)src_cache.per_device_tensor_addrs[0][0], tensor_data.data(), tensor_data.size() * sizeof(int32_t));
@@ -167,7 +166,7 @@ HcclResult HcclEnableMemAccess1(HcclComm comm, HcclMemDesc *remoteDesc, HcclMem 
 HcclResult HcclDisableMemAccess1(HcclComm comm, HcclMemDesc *remoteDesc) {
   return HcclResult::HCCL_SUCCESS;
 }
-HcclResult HcclCommInitClusterInfoMem1(const char *cluster, uint32_t rank, HcclCommConfig *config, HcclComm *comm) {
+HcclResult HcclCommInitClusterInfoMem1(const char *cluster, uint32_t rank, HcclComm *comm) {
   return HcclResult::HCCL_SUCCESS;
 }
 HcclResult HcclCommDestroy1(HcclComm comm) {
@@ -184,7 +183,7 @@ class MockMmpaLongTimeRegister : public MmpaStubApiGe {
   }
 
   void *DlSym(void *handle, const char *func_name) override {
-    if (std::string(func_name) == "HcclCommInitClusterInfoMemConfig") {
+    if (std::string(func_name) == "HcclCommInitClusterInfoMem") {
       auto ptr = &HcclCommInitClusterInfoMem1;
       GELOGI("HcclCommInitClusterInfoMem addr:%lu", static_cast<uint64_t>(reinterpret_cast<uintptr_t>(ptr)));
       return reinterpret_cast<void *>(ptr);
@@ -249,8 +248,7 @@ TEST_F(DataCacheEngineSTest, UnlinkWhenPrepareNotFinished) {
   std::map<uint64_t, uint32_t> cluster2rank{{1, 0}, {2, 1}};
   std::string rank_table;
   uint64_t comm_id;
-  std::string cluster_name = "link";
-  EXPECT_EQ(llm_datadist.Link(cluster_name, cluster2rank, rank_table, comm_id), ge::SUCCESS);
+  EXPECT_EQ(llm_datadist.Link(cluster2rank, rank_table, comm_id), ge::SUCCESS);
   std::this_thread::sleep_for(std::chrono::milliseconds(10));
   EXPECT_EQ(llm_datadist.Unlink(comm_id), ge::SUCCESS);
   llm_datadist.LLMDataDistFinalize();

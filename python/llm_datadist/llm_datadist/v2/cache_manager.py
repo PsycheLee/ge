@@ -273,6 +273,8 @@ class CacheManager(object):
         raise_if_false(len(addrs) > 0, "addrs can not be empty.")
         raise_if_false(len(addrs) == cache_desc.num_tensors,
                        "addrs length should be equal to num_tensors.")
+        raise_if_true((cache_desc.placement == Placement.DEVICE) and self._is_call_linked,
+                      "you can not register device cache after link.")
         for addr in addrs:
             raise_if_false(addr != 0, "addr can not be zero.")
         wrapped_cache_keys = [pack_cache_key(cache_key) for cache_key in cache_keys]
@@ -294,6 +296,8 @@ class CacheManager(object):
         check_isinstance("cache_desc", cache_desc, CacheDesc)
         check_isinstance("addrs", addrs, list, int)
         check_isinstance("blocks_cache_key", blocks_cache_key, BlocksCacheKey)
+        raise_if_true((cache_desc.placement == Placement.DEVICE) and self._is_call_linked,
+                      "you can not register device cache after link.")
         raise_if_false(len(addrs) > 0, "addrs can not be empty.")
         cache_desc._is_blocks = True
         cache_keys = [pack_block_cache_key(blocks_cache_key)] if blocks_cache_key is not None else []

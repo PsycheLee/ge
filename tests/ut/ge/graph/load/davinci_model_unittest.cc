@@ -1556,12 +1556,16 @@ TEST_F(UtestDavinciModel, InitRealSizeAndShapeInfo_succ1) {
 }
 
 TEST_F(UtestDavinciModel, test_GenFrozenInputIndex) {
+  dlog_setlevel(0, 0, 1);
   DavinciModel model(0, nullptr);
   model.zero_copy_input_indexes_ = {1};
+  model.refreshable_input_index_and_allocation_ids_.emplace_back(std::make_pair(1,0));
   unordered_set<uint32_t> frozen_input_indexes;
   frozen_input_indexes.insert(0);
   model.GenNoFrozenInputIndexes(frozen_input_indexes);
+  dlog_setlevel(0, 3, 1);
   EXPECT_EQ(model.zero_copy_input_indexes_no_frozen_.size(),1);
+  EXPECT_EQ(model.refreshable_input_index_no_frozen_and_allocation_ids_.size(),1);
 }
 
 TEST_F(UtestDavinciModel, InitRealSizeAndShapeInfo_succ2) {

@@ -15,6 +15,8 @@
 #include "graph/execute/model_executor.h"
 #include "ge/ge_ir_build.h"
 #include "ge_graph_dsl/assert/graph_assert.h"
+#include "ge_running_env/ge_running_env_faker.h"
+#include "init_ge.h"
 
 using namespace std;
 using namespace testing;
@@ -66,15 +68,17 @@ TEST_F(CtrlFlowCompileTest,  TestSwitchAndMerge) {
 }
 
 /**
- *      neg
- *       |
- *     merge     net_output
- *      T|         |
- *    switch      shape
- *   /       \    /
- *  const     data
+ *         neg2
+ *        d\ /c
+ * neg1 - merge     net_output
+ *        T|         |
+ *      switch      shape
+ *     /       \    /
+ *    const     data
  */
 TEST_F(CtrlFlowCompileTest, TestSwitchAndMerge_Merge_With_Non_Input) {
+  ReInitGe();
+  GeRunningEnvFaker::BackupEnv();
   auto pred_node = OP_CFG(DATA).TensorDesc(FORMAT_ND, DT_BOOL, {}).InCnt(1).OutCnt(1);
   auto shape_node = OP_CFG(SHAPE).TensorDesc(FORMAT_ND, DT_INT32, {}).InCnt(1).OutCnt(1);
   int64_t max_size = -1;
@@ -87,9 +91,11 @@ TEST_F(CtrlFlowCompileTest, TestSwitchAndMerge_Merge_With_Non_Input) {
               ->NODE("switch", SWITCH)
               ->EDGE(0, 0)
               ->NODE("merge", MERGE)
-              ->NODE("neg", NEG);
+              ->NODE("neg1", NEG));
+    CHAIN(NODE("merge", MERGE)->NODE("neg2", NEG));
+    CHAIN(NODE("merge", MERGE)->CTRL_EDGE()->NODE("neg2", NEG));
     CHAIN(NODE("const_0", const_0)->EDGE(0, 1)->NODE("switch", SWITCH));
-    CHAIN(NODE("_arg_0", DATA)->NODE("shape", shape_node))->NODE(NODE_NAME_NET_OUTPUT, NETOUTPUT));
+    CHAIN(NODE("_arg_0", DATA)->NODE("shape", shape_node)->NODE(NODE_NAME_NET_OUTPUT, NETOUTPUT));
   };
 
   auto graph = ToGeGraph(g0);
@@ -101,12 +107,13 @@ TEST_F(CtrlFlowCompileTest, TestSwitchAndMerge_Merge_With_Non_Input) {
 
   DUMP_GRAPH_WHEN("PrepareAfterInferFormatAndShape");
   std::map<string, string> build_options;
-  EXPECT_NE(aclgrphBuildModel(graph, build_options, model_buffer_data), SUCCESS);
+  EXPECT_EQ(aclgrphBuildModel(graph, build_options, model_buffer_data), SUCCESS);
 
   CHECK_GRAPH(PrepareAfterInferFormatAndShape) {
     EXPECT_EQ(graph->FindNode("merge"), nullptr);
+    EXPECT_EQ(graph->FindNode("neg1"), nullptr);
+    EXPECT_EQ(graph->FindNode("neg2"), nullptr);
   };
-
   aclgrphBuildFinalize();
 }
 }  // namespace ge

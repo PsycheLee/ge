@@ -14,7 +14,7 @@ import json
 from typing import Any, Dict, List, Tuple, Optional, Union
 import atexit
 from llm_datadist import llm_wrapper
-from llm_datadist.utils.utils import check_isinstance, check_dict, check_uint64, check_int32, check_uint32
+from llm_datadist.utils.utils import check_isinstance, check_dict, check_uint64, check_int32
 from llm_datadist.utils import log
 from llm_datadist.status import (code_2_status, handle_llm_status, raise_if_false, raise_if_true, LLMStatusCode,
                                  LLMException)
@@ -32,7 +32,6 @@ from llm_datadist.v2.cache_manager import CacheManager
 from llm_datadist.v2._token_manager import TokenManager
 
 __all__ = ['LLMModel', 'LLMDataDist', 'KvCacheManager']
-_MAX_CLUSTER_NAME = 128
 
 
 class LLMModel:
@@ -303,21 +302,15 @@ class LLMDataDist(object):
                        '{0} is not supported when llm.EnableCacheManager is configured.',
                        func_name)
 
-    def link(self, comm_name: str, cluster_rank_info: Dict[int, int], rank_table: str) -> int:
+    def link(self, cluster_rank_info: Dict[int, int], rank_table: str) -> int:
         """
         :param cluster_rank_info:
         :param rank_table:
         :return: comm id
         """
         self._check_is_cache_mgr_mode('link')
-        check_isinstance("comm_name", comm_name, str, allow_none=False)
-        raise_if_true(len(comm_name) == 0, "comm_name can not be empty")
-        raise_if_false(len(comm_name) < _MAX_CLUSTER_NAME, "cluster_name length should be smaller than 128.")
         check_isinstance("cluster_rank_info", cluster_rank_info, dict)
         check_dict("cluster_rank_info", cluster_rank_info, int, int)
-        for k, v in cluster_rank_info.items():
-            check_uint64("cluster_rank_info key", k)
-            check_uint32("cluster_rank_info value", v)
         check_isinstance("rank_table", rank_table, str)
         ranks = list(cluster_rank_info.values())
         raise_if_false(len(ranks) > 1, "cluster num must be bigger than 1.")
@@ -327,7 +320,7 @@ class LLMDataDist(object):
         cluster_ids = list(cluster_rank_info.keys())
         raise_if_false(len(cluster_ids) == len(set(cluster_ids)),
                        "cluster id in cluster_rank_info can not be duplicated.")
-        ret, comm_id = self._llm_datadist.link(comm_name, cluster_rank_info, rank_table)
+        ret, comm_id = self._llm_datadist.link(cluster_rank_info, rank_table)
         handle_llm_status(ret, '[link]', cluster_rank_info)
         self.cache_manager.set_is_call_linked()
         return comm_id
@@ -339,7 +332,6 @@ class LLMDataDist(object):
         """
         self._check_is_cache_mgr_mode('unlink')
         check_isinstance('comm_id', comm_id, int)
-        check_uint64("comm_id", comm_id)
         ret = self._llm_datadist.unlink(comm_id)
         handle_llm_status(ret, '[unlink]', comm_id)
 
@@ -350,7 +342,6 @@ class LLMDataDist(object):
         """
         self._check_is_cache_mgr_mode('query_register_mem_status')
         check_isinstance('comm_id', comm_id, int)
-        check_uint64("comm_id", comm_id)
         ret, status = self._llm_datadist.query_register_mem_status(comm_id)
         handle_llm_status(ret, '[query_register_mem_status]', comm_id)
         self.cache_manager.set_is_memory_prepared()

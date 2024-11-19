@@ -26,9 +26,7 @@ using HcclExchangeMemDescFunc = HcclResult (*)(HcclComm comm, uint32_t remote_ra
                                                HcclMemDescs *remote, uint32_t *actual_num);
 using HcclEnableMemAccessFunc = HcclResult (*)(HcclComm comm, HcclMemDesc *remote_desc, HcclMem *remote_mem);
 using HcclDisableMemAccessFunc = HcclResult (*)(HcclComm comm, HcclMemDesc *remote_desc);
-using HcclCommConfigInitFunc = void (*)(HcclCommConfig *config);
-using HcclCommInitClusterInfoMemConfigFunc = HcclResult (*)(const char *cluster, uint32_t rank, HcclCommConfig *config,
-                                                      HcclComm *comm);
+using HcclCommInitClusterInfoMemFunc = HcclResult (*)(const char *cluster, uint32_t rank, HcclComm *comm);
 using HcclCommDestroyFunc = HcclResult (*)(HcclComm comm);
 using HcclBatchPutFunc = HcclResult (*)(HcclComm comm, uint32_t remote_rank, HcclOneSideOpDesc *desc, uint32_t descNum,
                                         rtStream_t stream);
@@ -45,9 +43,7 @@ class HcclAdapter {
                                  HcclMemDescs *remote, uint32_t *actual_num);
   HcclResult HcclEnableMemAccess(HcclComm comm, HcclMemDesc *remote_desc, HcclMem *remote_mem);
   HcclResult HcclDisableMemAccess(HcclComm comm, HcclMemDesc *remote_desc);
-  void HcclCommConfigInit(HcclCommConfig *config);
-  HcclResult HcclCommInitClusterInfoMemConfig(const char *cluster, uint32_t rank, HcclCommConfig *config,
-                                              HcclComm *comm);
+  HcclResult HcclCommInitClusterInfoMem(const char *cluster, uint32_t rank, HcclComm *comm);
   HcclResult HcclCommDestroy(HcclComm comm);
   HcclResult HcclBatchPut(HcclComm comm, uint32_t remote_rank, HcclOneSideOpDesc *desc, uint32_t desc_num,
                           rtStream_t stream);
@@ -67,7 +63,7 @@ class HcclAdapter {
   HcclExchangeMemDescFunc hccl_exchange_mem_desc_func_{};
   HcclEnableMemAccessFunc hccl_enable_mem_access_func_{};
   HcclDisableMemAccessFunc hccl_disable_mem_access_func_{};
-  HcclCommInitClusterInfoMemConfigFunc hccl_comm_init_cluster_info_mem_func_{};
+  HcclCommInitClusterInfoMemFunc hccl_comm_init_cluster_info_mem_func_{};
   HcclCommDestroyFunc hccl_comm_destroy_func_{};
   HcclBatchPutFunc hccl_batch_put_func_{};
 };

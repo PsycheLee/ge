@@ -683,6 +683,7 @@ ComputeGraphPtr ShareGraph::AicoreWithCmoGraph() {
 
   auto cmo_node = graph->FindNode("cmo");
   SetNoStorage(cmo_node->GetOpDesc(), FORMAT_ND, DT_INT32, {32, 64});
+  AttrUtils::SetInt(cmo_node->GetOpDesc(), "offset", 32);
   cmo_node->GetOpDesc()->SetOpEngineName(ge::kEngineNameRts);
   cmo_node->GetOpDesc()->SetOpKernelLibName(ge::kEngineNameRts);
 
