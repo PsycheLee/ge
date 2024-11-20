@@ -24,6 +24,7 @@ file(GLOB SOURCES
     testcase/e2e_st_test/*.cpp
     testcase/check_input/*.cpp
     testcase/test_log/*.cpp
+    testcase/decision_tree/*.cpp
     testcase/add_layer_norm/*.cpp
     )
 

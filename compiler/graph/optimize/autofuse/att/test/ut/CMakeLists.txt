@@ -28,6 +28,7 @@ file(GLOB SOURCES
     testcase/gen_model_info/parser/*.cpp
     testcase/gen_model_info/pass/*.cpp
     testcase/gen_model_info/*.cpp
+    testcase/decision_tree/*.cpp
     testcase/ascir/*.cpp
     testcase/check_input/*.cpp
     )
@@ -42,6 +43,7 @@ target_include_directories(att_ut PRIVATE
         ${TOP_DIR}/util
         ${TOP_DIR}/common_utils
         ${TOP_DIR}/generator
+        ${TOP_DIR}/generator/decision_tree
         ${TOP_DIR}/generator/preprocess
         ${TOP_DIR}/generator/solver_pass_gen
         ${TOP_DIR}/test/ut/testcase

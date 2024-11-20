@@ -131,16 +131,20 @@ build_att() {
 
   if [[ "X$ENABLE_ATT_UT" = "Xon" ]]; then
       make att_ut
+      if [ 0 -ne $? ]; then
+        echo "execute command: cmake && make failed."
+        return 1
+      fi
   fi
   if [[ "X$ENABLE_ATT_ST" = "Xon" ]]; then
       echo "LD_LIBRARY_PATH=$LD_LIBRARY_PATH"
       make att_st
+      if [ 0 -ne $? ]; then
+        echo "execute command: cmake && make failed."
+        return 1
+      fi
   fi
   export LD_LIBRARY_PATH=$ORIGINAL_LD_LIBRARY_PATH
-  if [ 0 -ne $? ]; then
-    echo "execute command: cmake && make failed."
-    return 1
-  fi
   echo "Att build success!"
 }
 
