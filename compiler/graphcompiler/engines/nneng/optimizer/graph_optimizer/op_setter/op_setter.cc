@@ -29,6 +29,8 @@
 
 namespace fe {
 namespace {
+const std::string kSetOpInfoThreadPrefix = "judge_2_";
+
 void PrintFallbackCfgInfo(const ge::NodePtr &node_ptr, const std::vector<bool> &fallback_info) {
   if (!IsDebugLogLevel || fallback_info.empty()) {
     return;
@@ -62,7 +64,7 @@ Status OpSetter::MultiThreadSetOpInfo(ge::ComputeGraph &graph, bool only_set_att
     return SetOpInfo(graph);
   }
   uint32_t thread_num = 8;
-  fe::ThreadPool executor(thread_num);
+  fe::ThreadPool executor(kSetOpInfoThreadPrefix + fe::GetCurThreadIdStr(), thread_num);
   std::vector<std::future<Status>> vector_future;
 
   for (auto &node : nodes) {

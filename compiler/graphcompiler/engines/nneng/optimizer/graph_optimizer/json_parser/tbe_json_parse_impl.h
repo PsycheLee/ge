@@ -73,6 +73,7 @@ constexpr char kKeyParameters[] = "parameters";
 constexpr char kKeyWspMode[] = "wspMode";
 constexpr char kKeyCompressParameters[] = "compress_parameters";
 constexpr char kKeyWeightRepeat[] = "weight_repeat";
+constexpr char kKeySupportInfo[] = "supportInfo";
 constexpr char kKeyOpParaSize[] = "opParaSize";
 constexpr char kKeyOriOpParaSize[] = "oriOpParaSize";
 constexpr char kKeyKernelList[] = "kernelList";
@@ -138,7 +139,7 @@ class TbeJsonFileParseImpl {
        value = default_value;
        return SUCCESS;
      }
-   }
+    }
 
    try {
       value = json_value.at(key).get<T>();

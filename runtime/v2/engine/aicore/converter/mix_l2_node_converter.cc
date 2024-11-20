@@ -570,8 +570,7 @@ bg::ValueHolderPtr LaunchMixl2Memset(const ge::NodePtr &node, const LowerInput &
 
 std::vector<bg::DevMemValueHolderPtr> LoweringProc(const ge::NodePtr &node, const LowerInput &lower_input,
                                                    MixProcArgs &proc_args, bool is_unknown) {
-  size_t first_arg = 0;
-  bg::ValueHolderPtr copy_ret;
+  bg::ValueHolderPtr copy_ret = nullptr;
   auto ret_preproc = LoweringMixL2PreProc(node, lower_input, proc_args, is_unknown, copy_ret);
   FE_ASSERT_TRUE(ret_preproc == ge::SUCCESS);
   auto workspaces_addr = bg::AllocAiCoreWorkspaceMem(node, kOnDeviceHbm, proc_args.workspaces,
@@ -604,10 +603,12 @@ std::vector<bg::DevMemValueHolderPtr> LoweringProc(const ge::NodePtr &node, cons
                                   placed_input_shapes, placed_output_shapes);
   CHECK_HOLDERS_ALL_OK_RET(args_ret, static_cast<size_t>(kernel::MixL2ArgsOutKey::kNUM), return {});
   if (copy_ret != nullptr) {
-    bg::ValueHolder::AddDependency(copy_ret, args_ret[first_arg]);
+    bg::ValueHolder::AddDependency(copy_ret, args_ret[static_cast<size_t>(kernel::MixL2ArgsOutKey::FLUSH_DATA)]);
     bg::ValueHolder::AddDependency(proc_args.launch_arg[static_cast<size_t>(AllocFFTSArgOutputs::kTilingDataBase)],
                                    copy_ret);
   }
+  (void)bg::ValueHolder::AddDependency(proc_args.args_para,
+                                       args_ret[static_cast<size_t>(kernel::MixL2ArgsOutKey::ARGS_PARA)]);
   args_ret[static_cast<size_t>(kernel::MixL2ArgsOutKey::ARGS_PARA)]->RefFrom(proc_args.args_para);
 
   auto update_ret = UpdateMixL2Context(node, proc_args,
@@ -637,10 +638,9 @@ std::vector<bg::DevMemValueHolderPtr> LoweringProc(const ge::NodePtr &node, cons
   }
   auto free_holder = bg::FreeWorkspaceMem(kOnDeviceHbm, workspaces_addr);
   LowerResult lower_ret = {HyperStatus::Success(), {update_ret}, proc_args.output_shapes, output_addrs};
-  std::vector<bg::ValueHolderPtr> free_vec = {free_holder};
   std::vector<bg::ValueHolderPtr> alloc_vec(output_addrs.cbegin(), output_addrs.cend());
   alloc_vec.insert(alloc_vec.cbegin(), lower_input.input_addrs.cbegin(), lower_input.input_addrs.cend());
-  auto ret = LoweringGraphPostProc(&lower_ret, task_ret, free_vec, alloc_vec);
+  auto ret = LoweringGraphPostProc(&lower_ret, task_ret, {free_holder}, alloc_vec);
   FE_ASSERT_TRUE(ret == ge::SUCCESS);
   proc_args.ordered_holders.insert(proc_args.ordered_holders.end(), lower_ret.order_holders.begin(),
                                    lower_ret.order_holders.end());
