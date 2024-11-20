@@ -1038,21 +1038,21 @@ bool ModelExecutor::DoReleaseModel(const FlowModelPtr &current_flow_model,
   return ReleaseMemory(current_flow_model, loaded_graph_node);
 }
 
-Status ModelExecutor::GetStreamNum(const FlowModelPtr &flow_model, uint32_t &stream_num) const {
+Status ModelExecutor::GetStreamNum(const FlowModelPtr &flow_model, uint32_t &stream_num,
+                                   uint64_t &hccl_follow_stream) const {
   const auto ge_model = GetGeModel(flow_model->GetSubmodels().begin()->second);
   GE_CHECK_NOTNULL(ge_model);
 
   uint32_t model_stream_num = 0U;
   (void)AttrUtils::GetInt(ge_model, ATTR_MODEL_STREAM_NUM, model_stream_num);
 
-  uint64_t hccl_follow_stream = 0U;
   const Status status = ModelUtils::CalculateFollowStream(ge_model, hccl_follow_stream);
   if (status != SUCCESS) {
     GELOGE(FAILED, "[Calculate][stream] Calculate follow stream num failed");
     return FAILED;
   }
   stream_num = model_stream_num + static_cast<uint32_t>(hccl_follow_stream) + kExecuteStreamNumPerModel;
-  GELOGI("model total stream num: %u, model stream num: %u, follow stream num: %zu", stream_num, model_stream_num,
+  GELOGI("model total stream num: %u, model stream num: %u, hccl follow stream num: %zu", stream_num, model_stream_num,
          hccl_follow_stream);
 
   return SUCCESS;
@@ -1060,7 +1060,8 @@ Status ModelExecutor::GetStreamNum(const FlowModelPtr &flow_model, uint32_t &str
 
 Status ModelExecutor::CheckAndReleaseStream(const FlowModelPtr &flow_model, const GraphNodePtr &graph_node) {
   uint32_t required_stream_num = 0U;
-  if (GetStreamNum(flow_model, required_stream_num) != SUCCESS) {
+  uint64_t hccl_follow_stream_num = 0U;
+  if (GetStreamNum(flow_model, required_stream_num, hccl_follow_stream_num) != SUCCESS) {
     return FAILED;
   }
 
@@ -1102,8 +1103,10 @@ Status ModelExecutor::CheckAndReleaseStream(const FlowModelPtr &flow_model, cons
   }
 
   GE_CHK_RT_RET(rtDeviceReset(static_cast<int32_t>(GetContext().DeviceId())));
-  GELOGE(FAILED, "Graph id[%u] check and release stream failed, required stream num[%u], free stream num[%u]",
-         graph_node->GetGraphId(), required_stream_num, free_stream_num);
+  GELOGE(FAILED,
+         "Graph id[%u] check and release stream failed, required total stream num[%u], required hccl follow stream "
+         "num[%u], free stream num[%u]",
+         graph_node->GetGraphId(), required_stream_num, hccl_follow_stream_num, free_stream_num);
 
   return FAILED;
 }

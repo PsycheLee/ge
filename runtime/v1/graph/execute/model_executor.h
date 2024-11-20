@@ -124,7 +124,7 @@ class ModelExecutor : public Executor {
   static Status MallocFixedFeatureMemoryIfNeed(const GraphNodePtr &graph_node, const GeRootModelPtr &ge_root_model,
                                                const rtStream_t stream);
   static Status FreeFixedFeatureMemoryIfNeed(const GeRootModelPtr &ge_root_model);
-  Status GetStreamNum(const FlowModelPtr &flow_model, uint32_t &stream_num) const;
+  Status GetStreamNum(const FlowModelPtr &flow_model, uint32_t &stream_num, uint64_t &hccl_follow_stream) const;
   Status GetEventNum(const FlowModelPtr &flow_model, uint32_t &event_num) const;
   static Status UnloadModel(const FlowModelPtr &flow_model, const uint32_t graph_id);
   static Status UnloadPneModel(const uint32_t model_id, const uint64_t session_id, const uint32_t graph_id);
