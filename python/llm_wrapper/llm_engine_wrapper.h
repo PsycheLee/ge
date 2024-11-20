@@ -11,8 +11,8 @@
 #define AIR_CXX_LLM_ENGINE_WRAPPER_H
 #include "string"
 #include "ge/ge_api.h"
-#include "llm_engine.h"
-#include "llm_engine_types.h"
+#include "llm_datadist/llm_engine.h"
+#include "llm_datadist/llm_engine_types.h"
 
 namespace llm {
 struct LLMReqWrapper {

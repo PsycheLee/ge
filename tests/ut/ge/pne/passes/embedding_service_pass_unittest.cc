@@ -21,8 +21,10 @@ namespace ge {
 class EmbeddingServicePassTest : public testing::Test {
  protected:
   void SetUp() {
+    ge::EmbeddingServicePassManager::GetInstance().SetExecuteTimes(2);
   }
   void TearDown() {
+    ge::EmbeddingServicePassManager::GetInstance().SetExecuteTimes(-1);
   }
 };
 
@@ -932,10 +934,12 @@ static ComputeGraphPtr BuildApplyFtrlComputeGraph(bool is_contains_lookup, bool 
 } // namespace
 // test infer op
 TEST_F(EmbeddingServicePassTest, EmbeddingLookup_Success) {
+  setenv("RANK_SIZE", "1", 1);
   auto graph = BuildEmbeddingFindComputeGraph(true);
   EmbeddingServicePass lookup_pass;
   EXPECT_EQ(lookup_pass.Run(graph), SUCCESS);
   EXPECT_NE(graph->FindFirstNodeMatchType(HCOMREMOTELOOKUP), nullptr);
+  unsetenv("RANK_SIZE");
 }
 
 // test host unique op
@@ -944,6 +948,18 @@ TEST_F(EmbeddingServicePassTest, ContainsFindUniqueNode_Success) {
   EmbeddingServicePass lookup_pass;
   EXPECT_EQ(lookup_pass.Run(graph), SUCCESS);
   EXPECT_NE(graph->FindFirstNodeMatchType(HCOMCOLLREMOTELOOKUPUNIQUEDANDPAIRED), nullptr);
+}
+
+// test adam optimizer
+TEST_F(EmbeddingServicePassTest, ContainsFindUniqueNode_MultiRank_Success) {
+  setenv("RANK_SIZE", "8", 1);
+  setenv("RANK_ID", "0", 1);
+  auto graph = BuildEmbeddingHostUniqFindComputeGraph();
+  EmbeddingServicePass lookup_pass;
+  EXPECT_EQ(lookup_pass.Run(graph), SUCCESS);
+  EXPECT_NE(graph->FindFirstNodeMatchType(HCOMCOLLREMOTELOOKUPUNIQUEDANDPAIRED), nullptr);
+  unsetenv("RANK_SIZE");
+  unsetenv("RANK_ID");
 }
 
 // test train op
@@ -955,11 +971,27 @@ TEST_F(EmbeddingServicePassTest, ContainsFindNode_Success) {
 }
 
 // test adam optimizer
-TEST_F(EmbeddingServicePassTest, ContainsApplyAdamNode_Success) {
+TEST_F(EmbeddingServicePassTest, ContainsApplyAdamNode_MultiRank_Success) {
+  setenv("RANK_SIZE", "8", 1);
+  setenv("RANK_ID", "0", 1);
   auto graph = BuildApplyAdamComputeGraph(false, true);
   EmbeddingServicePass embedding_service_pass;
   EXPECT_EQ(embedding_service_pass.Run(graph), SUCCESS);
   EXPECT_NE(graph->FindFirstNodeMatchType(HCOMCOLLREMOTEUPDATEPAIRED), nullptr);
+  unsetenv("RANK_SIZE");
+  unsetenv("RANK_ID");
+}
+
+// test adam optimizer
+TEST_F(EmbeddingServicePassTest, ContainsApplyAdamNode_SingleRank_Success) {
+  setenv("RANK_SIZE", "1", 1);
+  setenv("RANK_ID", "0", 1);
+  auto graph = BuildApplyAdamComputeGraph(false, true);
+  EmbeddingServicePass embedding_service_pass;
+  EXPECT_EQ(embedding_service_pass.Run(graph), SUCCESS);
+  EXPECT_NE(graph->FindFirstNodeMatchType(HCOMCOLLREMOTEUPDATEPAIRED), nullptr);
+  unsetenv("RANK_SIZE");
+  unsetenv("RANK_ID");
 }
 
 // test adam optimizer and exponential decay lr
@@ -1026,6 +1058,18 @@ TEST_F(EmbeddingServicePassTest, ContainsFakeFindAndApplyAdamNodes_Success) {
   EmbeddingServicePass embedding_service_pass;
   EXPECT_EQ(embedding_service_pass.Run(graph), SUCCESS);
   EXPECT_NE(graph->FindFirstNodeMatchType(HCOMCOLLREMOTEUPDATEPAIRED), nullptr);
+}
+
+// 8 devices, rank 0
+TEST_F(EmbeddingServicePassTest, ContainsFakeFindAndApplyAdamNodes_MultiRank_Success) {
+  setenv("RANK_SIZE", "8", 1);
+  setenv("RANK_ID", "0", 1);
+  auto graph = BuildFakeFindAndAdamComputeGraph(true, true);
+  EmbeddingServicePass embedding_service_pass;
+  EXPECT_EQ(embedding_service_pass.Run(graph), SUCCESS);
+  EXPECT_NE(graph->FindFirstNodeMatchType(HCOMCOLLREMOTEUPDATEPAIRED), nullptr);
+  unsetenv("RANK_SIZE");
+  unsetenv("RANK_ID");
 }
 
 TEST_F(EmbeddingServicePassTest, ContainsFindAndApplyAdaGradNodes_Success) {

@@ -1501,7 +1501,7 @@ TEST_F(STEST_stream_allocator, single_stream_with_partitionedcall) {
         }
       }
     }
-    EXPECT_EQ(has_stream_active, true);
+    EXPECT_TRUE(has_stream_active);
   };
   ge_env.Reset();
   ge_env.InstallDefault();

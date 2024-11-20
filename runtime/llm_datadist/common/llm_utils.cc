@@ -9,6 +9,7 @@
 
 #include "llm_utils.h"
 #include <iostream>
+#include <regex>
 #include "mmpa/mmpa_api.h"
 #include "llm_datadist/llm_engine_types.h"
 #include "common/llm_inner_types.h"
@@ -23,6 +24,7 @@
 #include "graph/utils/tensor_adapter.h"
 #include "graph/utils/tensor_utils.h"
 #include "pne/data_flow/model_pp.h"
+#include "llm_datadist/llm_datadist.h"
 
 namespace llm {
 namespace {
@@ -683,5 +685,113 @@ void LLMUtils::FindContiguousBlockIndexPair(const std::vector<std::pair<int64_t,
   const auto end = std::chrono::steady_clock::now();
   GELOGI("[LlmPerf] find contiguous block index pair cost time:%zu us",
          std::chrono::duration_cast<std::chrono::microseconds>(end - start).count());
+}
+
+ge::Status LLMUtils::IpToInt(const std::string &ip, uint32_t &ip_int) {
+  const std::string
+      kIpPatternStr = R"(^(?:(?:25[0-5]|2[0-4]\d|1\d{2}|[1-9]?\d)\.){3}(?:25[0-5]|2[0-4]\d|1\d{2}|[1-9]?\d)$)";
+  constexpr uint32_t kNumBits = 8U;
+  std::regex ip_pattern(kIpPatternStr);
+  GE_CHK_BOOL_RET_STATUS(std::regex_match(ip, ip_pattern), ge::LLM_PARAM_INVALID,
+                         "%s is not a valid ip address", ip.c_str());
+  const auto items = ge::StringUtils::Split(ip, '.');
+  ip_int = 0;
+  uint32_t shift = 0;
+  for (const auto &item : items) {
+    ip_int = ip_int | static_cast<uint8_t>(std::stoi(item)) << shift;
+    shift += kNumBits;
+  }
+  return ge::SUCCESS;
+}
+
+ge::Status LLMUtils::GenerateClusterInfo(uint64_t cluster_id,
+                                         bool need_listen_ip,
+                                         std::map<ge::AscendString, ge::AscendString> &options) {
+  std::stringstream ss;
+  ss << "{\"cluster_id\": " << cluster_id << R"(, "logic_device_id": ["0:0:0:0"])";
+  if (need_listen_ip) {
+    uint32_t ip = 0;
+    uint32_t port = 0;
+    GE_CHK_STATUS_RET(ParseListenIpInfo(options, ip, port), "Failed to parse listen ip info");
+    ss << R"(, "listen_ip_info": [{"ip": )" << ip << ", \"port\": " << port << "}]";
+  }
+  ss << "}";
+  const auto &cluster_config = ss.str();
+  options[LLM_OPTION_CLUSTER_INFO] = cluster_config.c_str();
+  GELOGI("cluster config generated: %s", cluster_config.c_str());
+  return ge::SUCCESS;
+}
+
+ge::Status LLMUtils::ParseListenIpInfo(const map<ge::AscendString, ge::AscendString> &options,
+                                       uint32_t &ip_int,
+                                       uint32_t &port) {
+  constexpr size_t kValidItemNum = 2U;
+  auto it = options.find(llm_datadist::OPTION_LISTEN_IP_INFO);
+  GE_CHK_BOOL_RET_STATUS(it != options.cend(), ge::LLM_PARAM_INVALID, "option llm.ListenIpInfo not set");
+  GELOGI("Option %s = %s", llm_datadist::OPTION_LISTEN_IP_INFO, it->second.GetString());
+  const auto ip_and_port = ge::StringUtils::Split(it->second.GetString(), ':');
+  GE_CHK_BOOL_RET_STATUS(ip_and_port.size() == kValidItemNum,
+                         ge::LLM_PARAM_INVALID,
+                         "llm.ListenIpInfo is invalid: %s, expect ${ip}:${port}",
+                         it->second.GetString());
+  GE_CHK_STATUS_RET(IpToInt(ip_and_port.front(), ip_int), "IP is invalid: %s, option_val = %s",
+                    ip_and_port[0].c_str(), it->second.GetString());
+  int64_t port_val = -1;
+  GE_CHK_STATUS_RET(ToNumber(ip_and_port.back(), port_val),
+                    "port is invalid: %s, option_val = %s",
+                    ip_and_port[1].c_str(), it->second.GetString());
+  GE_CHK_BOOL_RET_STATUS((port_val >= 0) && (port_val <= UINT32_MAX),
+                         ge::LLM_PARAM_INVALID,
+                         "port is invalid: %s, option_val = %s", ip_and_port[1].c_str(), it->second.GetString());
+  port = static_cast<uint32_t>(port_val);
+  return ge::SUCCESS;
+}
+
+std::string LLMUtils::GenerateNumaConfig(int32_t device_id) {
+  const auto numa_config_template = R"(
+{
+  "cluster": [
+    {
+      "cluster_nodes": [
+        {
+          "node_id": 0,
+          "node_type": "FakeNodeType",
+          "ipaddr": "127.0.0.1",
+          "port": -1,
+          "is_local": true,
+          "data_panel": {
+            "avail_ports": "65534~65535"
+          },
+          "item_list": [
+            {
+              "item_id": DEVICE_ID,
+              "device_id": DEVICE_ID,
+              "ipaddr": "127.0.0.1"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "node_def": [
+    {
+      "node_type": "FakeNodeType",
+      "resource_type": "Aarch",
+      "support_links": "[HCCS,PCIE,ROCE]",
+      "item_type": "FakeItemType"
+    }
+  ],
+  "item_def": [
+    {
+      "item_type": "FakeItemType",
+      "resource_type": "Ascend",
+      "memory": "[DDR:64GB]",
+      "aic_type": "[FakeAicType]"
+    }
+  ]
+}
+)";
+
+  return ge::StringUtils::ReplaceAll(numa_config_template, "DEVICE_ID", std::to_string(device_id));
 }
 }  // namespace llm

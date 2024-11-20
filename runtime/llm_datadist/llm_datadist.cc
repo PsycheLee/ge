@@ -28,6 +28,8 @@ class LLMDataDist::Impl {
 
   void LLMDataDistFinalize();
 
+  bool IsInitialized() const;
+
   ge::Status AddLLMModel(const std::vector<ge::ModelBufferData> &model_buffer_datas,
                          const std::map<ge::AscendString, ge::AscendString> &options, uint64_t &model_id);
 
@@ -46,6 +48,9 @@ class LLMDataDist::Impl {
   ge::Status RemoveCacheKey(const CacheKey &cache_key);
 
   ge::Status PullCache(int64_t cache_id, const CacheKey &cache_key, const PullCacheParam &pull_cache_param);
+
+  ge::Status TransferCache(uint64_t task_id, const TransferCacheConfig &transfer_cache_config,
+                           const TransferBlockConfig &transfer_block_config);
 
   ge::Status CopyCache(const CopyCacheParam &copy_cache_param);
 
@@ -108,6 +113,11 @@ void LLMDataDist::Impl::LLMDataDistFinalize() {
   llm_flow_service_->Finalize();
   is_initialized_.store(false);
   GELOGI("LLMDataDist Finalize end.");
+}
+
+
+bool LLMDataDist::Impl::IsInitialized() const {
+  return is_initialized_.load(std::memory_order::memory_order_relaxed);
 }
 
 ge::Status LLMDataDist::Impl::AddLLMModel(
@@ -174,6 +184,14 @@ ge::Status LLMDataDist::Impl::PullCache(int64_t cache_id,
                          ge::FAILED,
                          "Llm datadist of cluster:%lu is not initialized.", cluster_id_);
   return cache_engine_->PullCache(cache_id, cache_key, pull_cache_param);
+}
+
+ge::Status LLMDataDist::Impl::TransferCache(uint64_t task_id, const TransferCacheConfig &transfer_cache_config,
+                                            const TransferBlockConfig &transfer_block_config) {
+  GE_CHK_BOOL_RET_STATUS(is_initialized_.load(std::memory_order::memory_order_relaxed),
+                         ge::FAILED,
+                         "Llm datadist of cluster:%lu is not initialized.", cluster_id_);
+  return cache_engine_->TransferCache(task_id, transfer_cache_config, transfer_block_config);
 }
 
 ge::Status LLMDataDist::Impl::CopyCache(const CopyCacheParam &copy_cache_param) {
@@ -254,8 +272,8 @@ ge::Status LLMDataDist::Impl::SwitchRole(const std::string &role, const std::map
                          "Option %s not enabled",
                          LLM_OPTION_ENABLE_SWITCH_ROLE);
   GE_CHK_STATUS_RET(llm_flow_service_->SwitchRole(role, options), "Failed to switch role");
-  role_ = role;
   GEEVENT("role switched from %s to %s", role_.c_str(), role.c_str());
+  role_ = role;
   return ge::SUCCESS;
 }
 
@@ -325,6 +343,12 @@ ge::Status LLMDataDist::PullCache(int64_t cache_id, const CacheKey &cache_key, c
   return TransRetToLlmCodes(impl_->PullCache(cache_id, cache_key, pull_cache_param));
 }
 
+ge::Status LLMDataDist::TransferCache(uint64_t task_id, const TransferCacheConfig &transfer_cache_config,
+                                      const TransferBlockConfig &transfer_block_config) {
+  GE_CHK_BOOL_RET_STATUS(impl_ != nullptr, ge::LLM_PARAM_INVALID, "impl is nullptr, check LLMDataDist construct");
+  return TransRetToLlmCodes(impl_->TransferCache(task_id, transfer_cache_config, transfer_block_config));
+}
+
 ge::Status LLMDataDist::CopyCache(const CopyCacheParam &copy_cache_param) {
   GE_CHK_BOOL_RET_STATUS(impl_ != nullptr, ge::LLM_PARAM_INVALID, "impl is nullptr, check LLMDataDist construct");
   return TransRetToLlmCodes(impl_->CopyCache(copy_cache_param));
@@ -360,5 +384,9 @@ ge::Status LLMDataDist::SwapBlocks(const Cache &src, const Cache &dst, const uin
                                    const std::vector<std::pair<int64_t, int64_t>> &block_mapping) {
   GE_CHK_BOOL_RET_STATUS(impl_ != nullptr, ge::LLM_PARAM_INVALID, "impl is nullptr, check LLMDataDist construct");
   return TransRetToLlmCodes(impl_->SwapBlocks(src, dst, block_size, type, block_mapping));
+}
+
+bool LLMDataDist::IsInitialized() const {
+  return impl_ != nullptr ? impl_->IsInitialized() : false;
 }
 }  // namespace llm

@@ -23,6 +23,8 @@ class CacheEngine {
   ge::Status Deallocate(int64_t cache_id);
   ge::Status RemoveCacheKey(const CacheKey &cache_key) const;
   ge::Status PullCache(int64_t cache_id, const CacheKey &cache_key, const PullCacheParam &pull_cache_param);
+  ge::Status TransferCache(uint64_t task_id, const TransferCacheConfig &transfer_cache_config,
+                           const TransferBlockConfig &transfer_block_config);
   ge::Status CopyCache(const CopyCacheParam &copy_cache_param);
   ge::Status GetCacheTensors(int64_t cache_id,
                              std::vector<ge::Tensor> &outputs,

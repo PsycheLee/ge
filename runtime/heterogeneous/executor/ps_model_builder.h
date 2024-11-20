@@ -60,6 +60,7 @@ class PsModelBuilder : public CpuSchedModelBuilder {
                            int32_t use_counter_filter);
   Status GenModelCfgForSaveOrEvictGraph(const GeRootModelPtr &root_model);
   Status GenModelCfgForLookupOrUpdateGraph(const GeRootModelPtr &root_model);
+  Status CalculateInOutPoolSize(const ComputeGraphPtr &root_graph);
   Status CreateCommOpList(::ModelCfgInfo &model_cfg);
   Status CreateCommGroups(::ModelCfgInfo &model_cfg);
   Status SetRankTable(::ModelCfgInfo &model_cfg) const;
@@ -81,6 +82,8 @@ class PsModelBuilder : public CpuSchedModelBuilder {
   std::vector<uint16_t> out_buf_pool_sizes_;
   std::vector<uint64_t> in_buf_sizes_;
   std::vector<uint64_t> out_buf_sizes_;
+  // serving worker list
+  std::vector<int32_t> serving_worker_list_;
   // comm groups
   std::vector<HcomCommGroup> hcom_comm_groups_;
   std::vector<::CommGroup> comm_groups_;

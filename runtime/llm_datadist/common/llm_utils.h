@@ -12,6 +12,7 @@
 #include <unordered_map>
 #include <utility>
 #include <dirent.h>
+#include "llm_datadist/llm_error_codes.h"
 #include "ge/ge_api.h"
 #include "ge/ge_ir_build.h"
 #include "nlohmann/json.hpp"
@@ -19,7 +20,6 @@
 #include "flow_graph/data_flow.h"
 #include "common/flow_graph_manager.h"
 #include "common/llm_inner_types.h"
-#include "llm_datadist/llm_error_codes.h"
 
 namespace llm {
 constexpr const char OPTION_DATA_FLOW_DEPLOY_INFO_PATH[] = "ge.experiment.data_flow_deploy_info_path";
@@ -122,7 +122,19 @@ class LLMUtils {
 
   static void FindContiguousBlockIndexPair(const std::vector<std::pair<int64_t, int64_t>> &block_mapping,
                                            std::vector<std::vector<std::pair<int64_t, int64_t>>> &result);
+
+  static ge::Status GenerateClusterInfo(uint64_t cluster_id,
+                                        bool need_listen_ip,
+                                        std::map<ge::AscendString, ge::AscendString> &options);
+
+  static std::string GenerateNumaConfig(int32_t device_id);
+
+  static ge::Status ParseListenIpInfo(const std::map<ge::AscendString, ge::AscendString> &options,
+                                      uint32_t &ip_int,
+                                      uint32_t &port);
+  static ge::Status IpToInt(const std::string &ip, uint32_t &ip_int);
 };
+
 template <typename T>
 std::string ToString(const std::vector<std::vector<T>> &v) {
   bool first = true;

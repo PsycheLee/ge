@@ -183,7 +183,7 @@ void LlmFlowService::SetLinkManagerIo(const std::string &role) {
     const auto cluster_flow_func_def = flow_func_defs_[flow_func_index];
     link_manager_.Initialize(cluster_flow_func_def.input_indices,
                              cluster_flow_func_def.output_indices,
-                             deploy_info_.GetDeployedDeviceNum());
+                             deploy_info_.GetDeployedDeviceNum(), cluster_id_);
   }
 }
 
@@ -292,6 +292,7 @@ FlowNodeDef LlmFlowService::BuildFlowNodeDef(const std::string &role) {
       {FlowFuncType::kCopy, "_BuiltIn_cache_copy_func"},
       {FlowFuncType::kRemoveIndex, "_BuiltIn_cache_remove_index_func"},
       {FlowFuncType::kPull, "_BuiltIn_cache_pull_func"},
+      {FlowFuncType::kTransfer, "_BuiltIn_cache_transfer_func"},
       {FlowFuncType::kSwitchRole, "_BuiltIn_switch_role_func"},
   };
 
@@ -303,9 +304,11 @@ FlowNodeDef LlmFlowService::BuildFlowNodeDef(const std::string &role) {
     enabled_flow_funcs.emplace_back(FlowFuncType::kPull);
     enabled_flow_funcs.emplace_back(FlowFuncType::kRemoveIndex);
     enabled_flow_funcs.emplace_back(FlowFuncType::kSwitchRole);
+    enabled_flow_funcs.emplace_back(FlowFuncType::kTransfer);
   } else if (role == kPrompt) {
     enabled_flow_funcs.emplace_back(FlowFuncType::kRemoveIndex);
     enabled_flow_funcs.emplace_back(FlowFuncType::kUnlink);
+    enabled_flow_funcs.emplace_back(FlowFuncType::kTransfer);
   } else if (role == kDecoder) {
     enabled_flow_funcs.emplace_back(FlowFuncType::kPull);
     enabled_flow_funcs.emplace_back(FlowFuncType::kUpdateLink);
@@ -324,10 +327,8 @@ FlowNodeDef LlmFlowService::BuildFlowNodeDef(const std::string &role) {
     AddFuncDef(flow_node_def, flow_func_name, {queue_index}, {queue_index});
     GELOGI("flow_func added, name = %s, flow_func_index = %zu", flow_func_name.c_str(), flow_func_index);
   }
-  if (flow_node_def.is_prompt || enable_switch_role_) {
-    AddFuncDef(flow_node_def, "_BuiltIn_cluster_kv_data_sync_func", {}, {});
-    GELOGI("flow_func added, name = _BuiltIn_cluster_kv_data_sync_func");
-  }
+  AddFuncDef(flow_node_def, "_BuiltIn_cluster_kv_data_sync_func", {}, {});
+  GELOGI("flow_func added, name = _BuiltIn_cluster_kv_data_sync_func");
   return flow_node_def;
 }
 
@@ -536,7 +537,7 @@ ge::Status LlmFlowService::PullCache(int64_t cache_id,
                                      const PullCacheParam &pull_cache_param,
                                      uint32_t num_tensors) const {
   uint64_t tensor_size = sizeof(PullKvReqInfo) + pull_cache_param.decoder_blocks.size() * sizeof(uint64_t) +
-                 pull_cache_param.prompt_blocks.size() * sizeof(uint64_t);
+                         pull_cache_param.prompt_blocks.size() * sizeof(uint64_t);
   std::vector<uint8_t> tensor_data(tensor_size);
   PullKvReqInfo *req_info = ge::PtrToPtr<uint8_t, PullKvReqInfo>(tensor_data.data());
   req_info->prompt_cluster_id = cache_key.prompt_cluster_id;
@@ -575,14 +576,58 @@ ge::Status LlmFlowService::PullCache(int64_t cache_id,
   GE_CHK_STATUS_RET(ret, "[Pull] Failed to run flow func");
   const auto &feed_end = per_device_task_context.front().time_points.front();
   const auto &tp_end = is_spmd_ ? per_device_task_context.front().time_points.back() :
-                       std::chrono::steady_clock::now();
+                                std::chrono::steady_clock::now();
   GELOGI("[LlmPerf] Request[%lu] [Pull] ended, %s, cache_id = %ld, "
-         "num_tensors = %u, size = %ld, "
-         "feed_elapsed_us = %ld, total_elapsed_us = %ld",
-         cache_key.req_id, LLMUtils::DebugString(cache_key).c_str(), cache_id,
-         num_tensors, pull_cache_param.size,
-         std::chrono::duration_cast<std::chrono::microseconds>(feed_end - tp_start).count(),
-         std::chrono::duration_cast<std::chrono::microseconds>(tp_end - tp_start).count());
+      "num_tensors = %u, size = %ld, "
+      "feed_elapsed_us = %ld, total_elapsed_us = %ld",
+      cache_key.req_id, LLMUtils::DebugString(cache_key).c_str(), cache_id,
+      num_tensors, pull_cache_param.size,
+      std::chrono::duration_cast<std::chrono::microseconds>(feed_end - tp_start).count(),
+      std::chrono::duration_cast<std::chrono::microseconds>(tp_end - tp_start).count());
+  return ge::SUCCESS;
+}
+
+ge::Status LlmFlowService::TransferCache(const llm::TransferCacheConfig &transfer_config,
+                                         const llm::TransferBlockConfig &transfer_block_config) const {
+  uint64_t tensor_size = sizeof(TransferKvReqInfo) + transfer_block_config.src_blocks.size() * sizeof(uint64_t) +
+                         transfer_block_config.dst_blocks.size() * sizeof(uint64_t);
+  std::vector<uint8_t> tensor_data(tensor_size);
+  TransferKvReqInfo *req_info = ge::PtrToPtr<uint8_t, TransferKvReqInfo>(tensor_data.data());
+  req_info->cache_id = transfer_config.src_cache_id;
+  req_info->src_batch_index = transfer_config.batch_index;
+  req_info->src_layer_index = transfer_config.layer_index;
+  req_info->dst_cluster_id = transfer_config.cluster_id;
+  req_info->timeout = sync_kv_wait_time_ * kMillsToMicros;
+  // already valid dst_addrs size before.
+  req_info->dst_key_addr = transfer_config.dst_addrs[0U];
+  req_info->dst_value_addr = transfer_config.dst_addrs[1U];
+  req_info->block_len = transfer_block_config.dst_blocks.empty() ? 0U : transfer_block_config.block_mem_size;
+  req_info->block_count = static_cast<uint32_t>(transfer_block_config.dst_blocks.size());
+  req_info->prompt_block_count = static_cast<uint32_t>(transfer_block_config.src_blocks.size());
+  for (uint32_t i = 0U; i < req_info->block_count; ++i) {
+    req_info->block_indices[i] = transfer_block_config.dst_blocks[i];
+  }
+  for (uint32_t i = 0U; i < req_info->prompt_block_count; ++i) {
+    req_info->block_indices[i] = transfer_block_config.src_blocks[i];
+  }
+  ge::TensorDesc req_tensor_desc(ge::Shape(std::vector<int64_t>{static_cast<int64_t>(tensor_size)}), ge::FORMAT_ND,
+                                 ge::DT_UINT8);
+  ge::Tensor input_tensor(req_tensor_desc);
+  (void) input_tensor.SetData(std::move(tensor_data));
+  std::vector<ge::Tensor> input_tensors{input_tensor};
+  std::vector<TaskContext<ge::Status>> per_device_task_context;
+  const auto tp_start = std::chrono::steady_clock::now();
+  const auto ret = RunFlowFunc<ge::Status>(FlowFuncType::kTransfer, input_tensors, LlmFlowService::ConvertToStatus,
+                                           per_device_task_context);
+  GE_CHK_STATUS_RET(ret, "[Transfer] Failed to run flow func");
+  const auto &feed_end = per_device_task_context.front().time_points.front();
+  const auto &tp_end = is_spmd_ ? per_device_task_context.front().time_points.back() : std::chrono::steady_clock::now();
+  GELOGI(
+      "[LlmPerf] [Transfer] ended, cache_id = %ld, layer_index = %lu, cluster_id = %lu,"
+      "num_tensors = %u, size = %ld, feed_elapsed_us = %ld, total_elapsed_us = %ld",
+      transfer_config.src_cache_id, transfer_config.layer_index, transfer_config.cluster_id,
+      std::chrono::duration_cast<std::chrono::microseconds>(feed_end - tp_start).count(),
+      std::chrono::duration_cast<std::chrono::microseconds>(tp_end - tp_start).count());
   return ge::SUCCESS;
 }
 

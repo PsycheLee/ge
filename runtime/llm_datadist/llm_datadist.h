@@ -62,6 +62,9 @@ class LLMDataDist {
 
   ge::Status PullCache(int64_t cache_id, const CacheKey &cache_key, const PullCacheParam &pull_cache_param = {});
 
+  ge::Status TransferCache(uint64_t task_id, const TransferCacheConfig &transfer_cache_config,
+                           const TransferBlockConfig &transfer_block_config);
+
   ge::Status CopyCache(const CopyCacheParam &copy_cache_param);
 
   ge::Status GetCacheTensors(int64_t cache_id,
@@ -77,6 +80,9 @@ class LLMDataDist {
 
   ge::Status SwapBlocks(const Cache &src, const Cache &dst, const uint64_t block_size, const uint32_t type,
                         const std::vector<std::pair<int64_t, int64_t>> &block_mapping);
+
+  bool IsInitialized() const;
+
  private:
   class Impl;
   std::unique_ptr<Impl> impl_;

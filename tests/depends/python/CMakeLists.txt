@@ -26,7 +26,6 @@ target_include_directories(llm_wrapper PRIVATE
         ${METADEF_DIR}/inc/external
         ${AIR_CODE_DIR}/inc
         ${AIR_CODE_DIR}/inc/external
-        ${AIR_CODE_DIR}/inc/external/llm_datadist
         ${AIR_CODE_DIR}
         ${AIR_CODE_DIR}/tests/framework/ge_running_env/include
         ${AIR_CODE_DIR}/runtime/heterogeneous

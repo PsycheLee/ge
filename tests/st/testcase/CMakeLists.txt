@@ -243,12 +243,14 @@ set(LLM_ENGINE_SRC_FILES
         "${AIR_CODE_DIR}/runtime/llm_datadist/llm_datadist_v2.cc"
         "${AIR_CODE_DIR}/runtime/llm_datadist/llm_datadist.cc"
         "${AIR_CODE_DIR}/runtime/llm_datadist/llm_error_codes.cc"
+        "${AIR_CODE_DIR}/runtime/llm_datadist/api/llm_datadist_impl.cc"
         "${AIR_CODE_DIR}/compiler/pne/data_flow_graph/data_flow_operators.cc"
 )
 set(LLM_ENGINE_TEST_FILES
         "${AIR_CODE_DIR}/tests/st/testcase/llm_datadist/test_llm_engine.cc"
         llm_datadist/test_llm_engine_v2.cc
         llm_datadist/test_data_cache_engine.cc
+        llm_datadist/test_llm_datadist_api.cc
 )
 set(LLM_ENGINE_STUB_SRC_FILES
         "${AIR_CODE_DIR}/tests/depends/llm_datadist/src/data_cache_engine_test_helper.cc"

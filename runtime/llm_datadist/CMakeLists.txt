@@ -33,6 +33,7 @@ set(INC_DIR
 add_definitions(-D_GLIBCXX_USE_CXX11_ABI=0)
 
 file(GLOB LLM_SRC_LIST
+        "${CMAKE_CURRENT_LIST_DIR}/api/*.cc"
         "${CMAKE_CURRENT_LIST_DIR}/v2/*.cc"
         "${CMAKE_CURRENT_LIST_DIR}/v2/fsm/*.cc"
         "${CMAKE_CURRENT_LIST_DIR}/v2/utils/*.cc"

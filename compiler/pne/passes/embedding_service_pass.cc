@@ -30,6 +30,8 @@ namespace ge {
 namespace {
   constexpr int32_t kDefaultExecuteTimes = 2;
   constexpr int32_t kMaxExecuteTimes = 8;
+  constexpr int32_t kPsLookupModelMultiple = 2;
+  constexpr int32_t kMinimalMultiDeviceRankSize = 2;
   constexpr int32_t kRemoteUpdateOpTableIdIndex = 0;
   constexpr int32_t kRemoteUpdateOpKeysIndex = 1;
   constexpr int32_t kRemoteUpdateOpValuesIndex = 2;
@@ -75,6 +77,7 @@ namespace {
   constexpr const char *kEvictAllGatherGroup = "_set_evict_group_0";
   const std::string ATTR_NAME_PADDING_KEY = "_padding_key";
   const std::string ATTR_NAME_EMBEDDING_FLAGS = "_embedding_flags";
+  const std::string ATTR_NAME_SERVING_WORKER_LIST = "_serving_worker_list";
   const std::string FAKE_REMOTE_LOOKUP_UNIQUED = "FakeRemoteLookupUniqued";
   const int32_t kSaveStepIndex = 3;
 }
@@ -87,6 +90,7 @@ Status EmbeddingServicePass::Run(ComputeGraphPtr graph) {
   GE_CHK_GRAPH_STATUS_RET(graph->TopologicalSorting());
   GE_CHK_STATUS_RET_NOLOG(SetListAttrForEsOp(graph));
   GE_CHK_STATUS_RET_NOLOG(SetMaxNumAndExecuteTimes(graph));
+  GE_CHK_STATUS_RET(ParseRankIdAndSize(), "Failed to get rank size and rank id from env");
   static int32_t tag_id = 0;
   static int32_t cur_lookup_tag_id = 0;
   static int32_t cur_update_tag_id = 0;
@@ -119,6 +123,23 @@ Status EmbeddingServicePass::Run(ComputeGraphPtr graph) {
   ge::EmbeddingServicePassManager::GetInstance().SetEmbeddingDimLimit(-1);
   GE_DUMP(graph, "AfterEmbeddingServicePass");
   GELOGI("End run EmbeddingServicePass");
+  return SUCCESS;
+}
+
+Status EmbeddingServicePass::ParseRankIdAndSize() {
+  char_t rank_id_value[MMPA_MAX_PATH] = {};
+  if (mmGetEnv(kEnvRankId, rank_id_value, MMPA_MAX_PATH) == EN_OK) {
+    (void)ConvertToInt32(rank_id_value, rank_id_);
+    GE_CHECK_GE(rank_id_, 0);
+  }
+  char_t rank_size_value[MMPA_MAX_PATH] = {};
+  if (mmGetEnv(kEnvRankSize, rank_size_value, MMPA_MAX_PATH) == EN_OK) {
+    (void)ConvertToInt32(rank_size_value, rank_size_);
+    GE_CHECK_GE(rank_size_, 1);
+    if (rank_size_ >= kMinimalMultiDeviceRankSize) {
+      ps_lookup_tag_id_gap_ = (rank_id_ / (rank_size_ / kPsLookupModelMultiple)) * (rank_size_ / kPsLookupModelMultiple);
+    }
+  }
   return SUCCESS;
 }
 
@@ -511,19 +532,72 @@ Status EmbeddingServicePass::BuildLookupSubgraph(const ComputeGraphPtr &graph, c
                                                  const int32_t tag_id, const int32_t lookup_index,
                                                  int32_t &cur_lookup_tag_id) {
   int32_t execute_times = ge::EmbeddingServicePassManager::GetInstance().GetExecuteTimes();
+  // PS lookup model parallel num: stream_num * 2 (temp)
   if (lookup_index <= execute_times) {
-    GE_CHK_STATUS_RET(AddLookupSubgraph(graph, lookup_node, tag_id, cur_lookup_tag_id), "Failed to add lookup subgraph in graph:%s.",
-                      graph->GetName().c_str());
+    int32_t ps_lookup_graph_num = ((lookup_node->GetType() == EMBEDDING_TABLE_FIND) || (rank_size_ == 1)) ? 1 : 2;
+    for (int32_t lookup_instance_index = 0; lookup_instance_index < ps_lookup_graph_num; lookup_instance_index++) {
+      ps_lookup_node_index_ = lookup_instance_index;
+      NodePtr new_lookup_node;
+      GE_CHK_STATUS_RET(AddLookupSubgraph(graph, lookup_node, new_lookup_node, tag_id),
+                        "Failed to add lookup subgraph in graph:%s.", graph->GetName().c_str());
+      GE_CHK_STATUS_RET(SetAttrForPsLookupNode(new_lookup_node, cur_lookup_tag_id,
+                                               tag_id, lookup_instance_index),
+                        "Failed to set attr for ps lookup node in graph:%s.", graph->GetName().c_str());
+    }
   }
-  GE_CHK_STATUS_RET(ReplaceLookupNode(graph, lookup_node, tag_id, cur_lookup_tag_id),
+  // create new remote lookup node
+  NodePtr new_remote_lookup_node = nullptr;
+  GE_CHK_STATUS_RET(ReplaceLookupNode(graph, lookup_node, new_remote_lookup_node, tag_id),
                     "Failed to replace lookup node:%s in graph:%s.",
                     lookup_node->GetName().c_str(), graph->GetName().c_str());
+  // set tag_id and stream label
+  if ((lookup_node->GetType() != EMBEDDING_TABLE_FIND_AND_INIT) &&
+      (lookup_node->GetType() != FAKE_REMOTE_LOOKUP_UNIQUED)) {
+    GE_CHK_STATUS_RET(SetTagAndStreamForRemoteLookup(lookup_node, tag_id, cur_lookup_tag_id),
+                      "Failed to replace lookup node:%s in graph:%s.",
+                      lookup_node->GetName().c_str(), graph->GetName().c_str());
+  } else {
+    GE_CHECK_NOTNULL(new_remote_lookup_node);
+    GE_CHK_STATUS_RET(SetTagAndStreamForRemoteLookup(new_remote_lookup_node, tag_id, cur_lookup_tag_id),
+                      "Failed to replace lookup node:%s in graph:%s.",
+                      lookup_node->GetName().c_str(), graph->GetName().c_str());
+  }
+  return SUCCESS;
+}
+
+
+Status EmbeddingServicePass::SetTagAndStreamForRemoteLookup(const NodePtr &new_remote_lookup_node, const int32_t tag_id,
+                                                            int32_t &cur_lookup_tag_id) {
+  int32_t execute_times = ge::EmbeddingServicePassManager::GetInstance().GetExecuteTimes();
+  int32_t lookup_tag_id = cur_lookup_tag_id + tag_id % execute_times;
+  // rely on rank_id, we append tag_id to a value
+  lookup_tag_id += (tag_id % execute_times) * execute_times;
+  if (rank_size_ != 1) {
+    lookup_tag_id += ps_lookup_tag_id_gap_;
+  }
+  // set tag attr
+  GE_CHK_BOOL_RET_STATUS(AttrUtils::SetInt(new_remote_lookup_node->GetOpDesc(), kOpTagAttr, lookup_tag_id), FAILED,
+                         "Failed to set attr[%s] value[%d] for op[%s].",
+                         kOpTagAttr, lookup_tag_id, new_remote_lookup_node->GetOpDesc()->GetName().c_str());
+  GELOGI("Success to set tag_id value:%d for remote lookup op:%s", lookup_tag_id,
+         new_remote_lookup_node->GetOpDesc()->GetName().c_str());
+
+  // set stream label
+  // if TFA not set attr execute_times, stream label will not be set
+  if (ge::EmbeddingServicePassManager::GetInstance().GetExecuteTimes() != -1) {
+    int32_t trans_tag_id = lookup_tag_id;
+    if (rank_size_ != 1) {
+      trans_tag_id -= ps_lookup_tag_id_gap_;
+    }
+    GE_CHK_STATUS_RET(SetRemoteLookupStreamLabel(new_remote_lookup_node, trans_tag_id),
+                      "Failed to set stream label attr for node[%s].", new_remote_lookup_node->GetName().c_str());
+  }
   return SUCCESS;
 }
 
 Status EmbeddingServicePass::CreateAndReplaceRemoteLookupNode(const ComputeGraphPtr &graph, const NodePtr &old_node,
                                                               NodePtr &new_node, const std::string &node_type,
-                                                              const int32_t tag_id, int32_t &cur_lookup_tag_id) {
+                                                              const int32_t tag_id) {
   OpDescPtr old_op_desc = old_node->GetOpDesc();
   GE_CHECK_NOTNULL(old_op_desc);
   // get max num attr
@@ -559,7 +633,7 @@ Status EmbeddingServicePass::CreateAndReplaceRemoteLookupNode(const ComputeGraph
   GE_CHK_STATUS_RET(GraphUtils::ReplaceNodeAnchors(new_node, old_node, inputs_map, outputs_map),
                     "Failed to replace node anchors, old op[%s], new op[%s].", old_node->GetName().c_str(),
                     new_node->GetName().c_str());
-  GE_CHK_STATUS_RET(SetAttrForRemoteLookup(new_node, old_op_desc, op_desc, tag_id, cur_lookup_tag_id),
+  GE_CHK_STATUS_RET(SetAttrForRemoteLookup(new_node, old_op_desc, op_desc),
                     "Failed to set embedding attr for op[%s].", new_node->GetName().c_str());
   // remove old node from graph
   GE_CHK_STATUS_RET(graph->RemoveNode(old_node),
@@ -571,9 +645,12 @@ Status EmbeddingServicePass::CreateAndReplaceRemoteLookupNode(const ComputeGraph
   return SUCCESS;
 }
 
-Status EmbeddingServicePass::SetLookupStreamLabel(NodePtr &new_node, const int32_t tag_id) {
+Status EmbeddingServicePass::SetRemoteLookupStreamLabel(const NodePtr &new_node, const int32_t tag_id) {
   int32_t execute_times = ge::EmbeddingServicePassManager::GetInstance().GetExecuteTimes();
   string stream_label = "es_stream" + std::to_string(tag_id % execute_times);
+  if (rank_size_ != 1) {
+    stream_label += std::to_string((rank_id_ / (rank_size_ / kPsLookupModelMultiple)) * rank_size_);
+  }
   GE_CHK_STATUS_RET(SetStreamLabel(new_node, stream_label),
                     "Failed to set stream label:%s to node:%s(%s).", stream_label.c_str(),
                     new_node->GetName().c_str(), new_node->GetType().c_str());
@@ -583,15 +660,13 @@ Status EmbeddingServicePass::SetLookupStreamLabel(NodePtr &new_node, const int32
 }
 
 Status EmbeddingServicePass::SetAttrForRemoteLookup(NodePtr &new_node, const OpDescPtr &old_op_desc,
-                                                    const OpDescPtr &op_desc, const int32_t tag_id,
-                                                    int32_t &cur_lookup_tag_id) {
+                                                    const OpDescPtr &op_desc) {
   // set embedding attr
-  int32_t execute_times = ge::EmbeddingServicePassManager::GetInstance().GetExecuteTimes();
-  int32_t lookup_tag_id = cur_lookup_tag_id + tag_id % execute_times;
-  GE_CHK_STATUS_RET(SetEmbeddingAttr(old_op_desc, op_desc, lookup_tag_id),
+  // here no need to set tag_id, we will set tag_id for remote lookup in the end
+  GE_CHK_STATUS_RET(SetEmbeddingAttr(old_op_desc, op_desc, 0),
                     "Failed to set embedding attr for op[%s].", new_node->GetName().c_str());
-  GELOGD("Success to set remote lookup tag id[%d] for op[%s]", lookup_tag_id, new_node->GetName().c_str());
   // for remoteLookup, set use_counter_filter attr
+  // only for HCCL, no use now
   int32_t use_counter_filter = -1;
   GE_CHK_BOOL_RET_STATUS(AttrUtils::GetInt(old_op_desc, ATTR_NAME_USE_COUNTER_FILTER, use_counter_filter), FAILED,
                          "Failed to get attr[%s] from op[%s].",
@@ -604,11 +679,6 @@ Status EmbeddingServicePass::SetAttrForRemoteLookup(NodePtr &new_node, const OpD
   GE_CHK_BOOL_RET_STATUS(AttrUtils::SetInt(op_desc, kOpFlagAttr, flags), FAILED,
                          "Failed to set attr[%s] value[%d] for op[%s].",
                          kOpFlagAttr, flags, op_desc->GetName().c_str());
-  // if TFA not set attr execute_times, stream label will not be set
-  if (ge::EmbeddingServicePassManager::GetInstance().GetExecuteTimes() != -1) {
-    GE_CHK_STATUS_RET(SetLookupStreamLabel(new_node, tag_id),
-                      "Failed to set stream label attr for node[%s].", new_node->GetName().c_str());
-  }
   return SUCCESS;
 }
 
@@ -684,27 +754,26 @@ Status EmbeddingServicePass::GetTableIdFromInput(const NodePtr &node,
 }
 
 Status EmbeddingServicePass::ReplaceRemoteLookupNodeForTrain(const ComputeGraphPtr &graph, const NodePtr &lookup_node,
-                                                             const int32_t tag_id, int32_t &cur_lookup_tag_id) {
+                                                             NodePtr &new_remote_lookup_node, const int32_t tag_id) {
   // create and replace node
-  NodePtr node = nullptr;
   if (lookup_node->GetType() != EMBEDDING_TABLE_FIND_AND_INIT) {
-    GE_CHK_STATUS_RET(CreateAndReplaceRemoteLookupNode(graph, lookup_node, node,
-                                                       HCOMCOLLREMOTELOOKUPUNIQUEDANDPAIRED, tag_id, cur_lookup_tag_id),
+    GE_CHK_STATUS_RET(CreateAndReplaceRemoteLookupNode(graph, lookup_node, new_remote_lookup_node,
+                                                       HCOMCOLLREMOTELOOKUPUNIQUEDANDPAIRED, tag_id),
                       "Failed to create and replace node, type[%s].", HCOMCOLLREMOTELOOKUPUNIQUEDANDPAIRED);
     use_host_unique_ = true;
   } else {
-    GE_CHK_STATUS_RET(CreateAndReplaceRemoteLookupNode(graph, lookup_node, node, HCOMCOLLREMOTELOOKUPPAIRED,
-                                                       tag_id, cur_lookup_tag_id),
+    GE_CHK_STATUS_RET(CreateAndReplaceRemoteLookupNode(graph, lookup_node, new_remote_lookup_node,
+                                                       HCOMCOLLREMOTELOOKUPPAIRED, tag_id),
                       "Failed to create and replace node, type[%s].", HCOMCOLLREMOTELOOKUPPAIRED);
   }
-  GE_CHECK_NOTNULL(node);
+  GE_CHECK_NOTNULL(new_remote_lookup_node);
   // record table_id and remote lookup node
   int32_t table_id = 0;
-  GE_CHK_STATUS_RET(GetTableIdFromInput(node, kTableIdInputIndex, table_id),
+  GE_CHK_STATUS_RET(GetTableIdFromInput(new_remote_lookup_node, kTableIdInputIndex, table_id),
                     "Failed to get table_id from %dth input of node[%s].",
-                    kTableIdInputIndex, node->GetName().c_str());
+                    kTableIdInputIndex, new_remote_lookup_node->GetName().c_str());
   std::string key_name;
-  auto in_anchor = node->GetInDataAnchor(kLookupOpKeysIndex);
+  auto in_anchor = new_remote_lookup_node->GetInDataAnchor(kLookupOpKeysIndex);
   GE_CHECK_NOTNULL(in_anchor);
   auto peer_out_anchor = in_anchor->GetPeerOutAnchor();
   GE_CHECK_NOTNULL(peer_out_anchor);
@@ -712,14 +781,14 @@ Status EmbeddingServicePass::ReplaceRemoteLookupNodeForTrain(const ComputeGraphP
   GE_CHECK_NOTNULL(peer_node);
   GE_CHECK_NOTNULL(peer_node->GetOpDesc());
   key_name = peer_node->GetName();
-  remote_lookup_nodes_.emplace_back(table_id, key_name, node);
-  GELOGI("Success to push tuple, node[%s], table_id[%d], key_name[%s]:", node->GetName().c_str(),
+  remote_lookup_nodes_.emplace_back(table_id, key_name, new_remote_lookup_node);
+  GELOGI("Success to push tuple, node[%s], table_id[%d], key_name[%s]:", new_remote_lookup_node->GetName().c_str(),
          table_id, key_name.c_str());
   return SUCCESS;
 }
 
 Status EmbeddingServicePass::ReplaceRemoteLookupNodeForInfer(const ComputeGraphPtr &graph, const NodePtr &lookup_node,
-                                                             const int32_t tag_id, int32_t &cur_lookup_tag_id) {
+                                                             const int32_t tag_id) {
   (void)graph;
   const InDataAnchorPtr &table_id_data_anchor = lookup_node->GetInDataAnchor(kTableIdInputIndex);
   GE_CHECK_NOTNULL(table_id_data_anchor);
@@ -747,28 +816,27 @@ Status EmbeddingServicePass::ReplaceRemoteLookupNodeForInfer(const ComputeGraphP
   OpDescUtilsEx::SetType(lookup_op_desc, HCOMREMOTELOOKUP);
   std::string node_name = std::string(HCOMREMOTELOOKUP) + "_" + std::to_string(tag_id);
   lookup_op_desc->SetName(node_name);
-  int32_t execute_times = ge::EmbeddingServicePassManager::GetInstance().GetExecuteTimes();
-  int32_t lookup_tag_id = cur_lookup_tag_id + tag_id % execute_times;
-  GE_CHK_STATUS_RET(SetEmbeddingAttr(lookup_op_desc, lookup_op_desc, lookup_tag_id),
+  GE_CHK_STATUS_RET(SetEmbeddingAttr(lookup_op_desc, lookup_op_desc, tag_id),
                     "Failed to set embedding attr for op[%s].", node_name.c_str());
-  GELOGD("Success to set remote lookup tag id[%d] for op[%s]", lookup_tag_id, node_name.c_str());
+  GELOGD("Success to set fake remote lookup tag id[%d] for op[%s]", tag_id, node_name.c_str());
   return SUCCESS;
 }
 
 Status EmbeddingServicePass::ReplaceLookupNode(const ComputeGraphPtr &graph, const NodePtr &lookup_node,
-                                               const int32_t tag_id, int32_t &cur_lookup_tag_id) {
+                                               NodePtr &new_remote_lookup_node, const int32_t tag_id) {
   GE_CHECK_NOTNULL(lookup_node);
   if ((lookup_node->GetType() == EMBEDDING_TABLE_FIND_AND_INIT) ||
       (lookup_node->GetType() == FAKE_REMOTE_LOOKUP_UNIQUED)) {
-    return ReplaceRemoteLookupNodeForTrain(graph, lookup_node, tag_id, cur_lookup_tag_id);
+    return ReplaceRemoteLookupNodeForTrain(graph, lookup_node, new_remote_lookup_node, tag_id);
   }
-  return ReplaceRemoteLookupNodeForInfer(graph, lookup_node, tag_id, cur_lookup_tag_id);
+  return ReplaceRemoteLookupNodeForInfer(graph, lookup_node, tag_id);
 }
 
 Status EmbeddingServicePass::CreateLookupNode(const ComputeGraphPtr &graph, const NodePtr &original_node,
-                                              const int32_t tag_id, NodePtr &node, int32_t &cur_lookup_tag_id) const {
+                                              const int32_t tag_id, NodePtr &node) const {
   std::string node_name = "embedding_lookup_";
-  node_name.append(std::to_string(tag_id));
+  // each lookup node must own different name
+  node_name.append(std::to_string(tag_id)).append("_").append(std::to_string(ps_lookup_node_index_));
   OpDescPtr op_desc = nullptr;
   if (original_node->GetType() == FAKE_REMOTE_LOOKUP_UNIQUED) {
     op_desc = MakeShared<OpDesc>(node_name, EMBEDDING_TABLE_FIND_AND_INIT);
@@ -789,31 +857,58 @@ Status EmbeddingServicePass::CreateLookupNode(const ComputeGraphPtr &graph, cons
   op_desc->SetName(node_name);
   GE_CHK_BOOL_RET_STATUS(GraphUtils::CopyTensorAttrs(op_desc, original_node) == GRAPH_SUCCESS, FAILED,
                          "Failed to copy tensor attrs from node:%s.", original_node->GetName().c_str());
-  int32_t lookup_tag_id = cur_lookup_tag_id +
-                          tag_id % ge::EmbeddingServicePassManager::GetInstance().GetExecuteTimes();
-  GE_CHK_BOOL_RET_STATUS(AttrUtils::SetInt(op_desc, ATTR_NAME_TAG_ID, lookup_tag_id), FAILED,
-                         "Failed to set attr:%s value:%d for node:%s.",
-                         ATTR_NAME_TAG_ID.c_str(), kLookupTagId, node_name.c_str());
-  int32_t max_num = ge::EmbeddingServicePassManager::GetInstance().GetMaxNumLimit();
-  GE_CHK_BOOL_RET_STATUS(AttrUtils::SetInt(op_desc, ATTR_NAME_MAX_KEY_NUM, max_num), FAILED,
-                         "Failed to set attr:%s value:%d for node:%s.",
-                         ATTR_NAME_MAX_KEY_NUM.c_str(), max_num, node_name.c_str());
-  int32_t max_embedding_dim = ge::EmbeddingServicePassManager::GetInstance().GetEmbeddingDimLimit();
-  GE_CHK_BOOL_RET_STATUS(AttrUtils::SetInt(op_desc, ATTR_NAME_EMBEDDING_DIM, max_embedding_dim), FAILED,
-                         "Failed to set attr:%s value:%d for node:%s.",
-                         ATTR_NAME_EMBEDDING_DIM.c_str(), max_embedding_dim, node_name.c_str());
-  GE_CHK_BOOL_RET_STATUS(AttrUtils::SetStr(op_desc, ATTR_NAME_PROCESS_NODE_ENGINE_ID, PNE_ID_PS), FAILED,
-                         "Failed to set attr:%s value:%s for node:%s.",
-                         ATTR_NAME_PROCESS_NODE_ENGINE_ID.c_str(), PNE_ID_PS.c_str(), node_name.c_str());
   node = graph->AddNode(op_desc);
   GE_CHECK_NOTNULL(node);
   return SUCCESS;
 }
 
+Status EmbeddingServicePass::SetAttrForPsLookupNode(NodePtr &new_lookup_node, int32_t cur_lookup_tag_id,
+                                                    const int32_t tag_id, int32_t lookup_instance_index) const {
+  auto op_desc = new_lookup_node->GetOpDesc();
+  GE_CHECK_NOTNULL(op_desc);
+  int32_t lookup_tag_id = cur_lookup_tag_id +
+                          tag_id % ge::EmbeddingServicePassManager::GetInstance().GetExecuteTimes() +
+                          lookup_instance_index * (rank_size_ / 2);
+  lookup_tag_id += (tag_id % ge::EmbeddingServicePassManager::GetInstance().GetExecuteTimes()) *
+                    ge::EmbeddingServicePassManager::GetInstance().GetExecuteTimes();
+  GELOGI("Success to generate remote tag is %d for lookup node %s", lookup_tag_id, op_desc->GetName().c_str());
+  GE_CHK_BOOL_RET_STATUS(AttrUtils::SetInt(op_desc, ATTR_NAME_TAG_ID, lookup_tag_id), FAILED,
+                         "Failed to set attr:%s value:%d for node:%s.",
+                         ATTR_NAME_TAG_ID.c_str(), kLookupTagId, op_desc->GetName().c_str());
+
+  int32_t max_num = ge::EmbeddingServicePassManager::GetInstance().GetMaxNumLimit();
+  GE_CHK_BOOL_RET_STATUS(AttrUtils::SetInt(op_desc, ATTR_NAME_MAX_KEY_NUM, max_num), FAILED,
+                         "Failed to set attr:%s value:%d for node:%s.",
+                         ATTR_NAME_MAX_KEY_NUM.c_str(), max_num, op_desc->GetName().c_str());
+  int32_t max_embedding_dim = ge::EmbeddingServicePassManager::GetInstance().GetEmbeddingDimLimit();
+  GE_CHK_BOOL_RET_STATUS(AttrUtils::SetInt(op_desc, ATTR_NAME_EMBEDDING_DIM, max_embedding_dim), FAILED,
+                         "Failed to set attr:%s value:%d for node:%s.",
+                         ATTR_NAME_EMBEDDING_DIM.c_str(), max_embedding_dim, op_desc->GetName().c_str());
+  GE_CHK_BOOL_RET_STATUS(AttrUtils::SetStr(op_desc, ATTR_NAME_PROCESS_NODE_ENGINE_ID, PNE_ID_PS), FAILED,
+                         "Failed to set attr:%s value:%s for node:%s.",
+                         ATTR_NAME_PROCESS_NODE_ENGINE_ID.c_str(), PNE_ID_PS.c_str(), op_desc->GetName().c_str());
+  std::vector<int32_t> serving_worker_list;
+  if (ps_lookup_node_index_ == 0) {
+    for (int32_t rank_id = 0; rank_id < rank_size_ / kPsLookupModelMultiple; rank_id++) {
+      serving_worker_list.emplace_back(rank_id);
+    }
+  } else {
+    for (int32_t rank_id = rank_size_ / kPsLookupModelMultiple; rank_id < rank_size_; rank_id++) {
+      serving_worker_list.emplace_back(rank_id);
+    }
+  }
+  if (rank_size_ == 1) {
+    serving_worker_list.emplace_back(0);
+  }
+  GE_CHK_BOOL_RET_STATUS(AttrUtils::SetListInt(op_desc, ATTR_NAME_SERVING_WORKER_LIST, serving_worker_list), FAILED,
+                         "Failed to set attr:%s for node:%s.",
+                         ATTR_NAME_SERVING_WORKER_LIST.c_str(), op_desc->GetName().c_str());
+  return SUCCESS;
+}
+
 Status EmbeddingServicePass::AddLookupSubgraph(const ComputeGraphPtr &graph, const NodePtr &original_node,
-                                               const int32_t tag_id, int32_t &cur_lookup_tag_id) const {
-  NodePtr lookup_node;
-  GE_CHK_STATUS_RET_NOLOG(CreateLookupNode(graph, original_node, tag_id, lookup_node, cur_lookup_tag_id));
+                                               NodePtr &lookup_node, const int32_t tag_id) {
+  GE_CHK_STATUS_RET_NOLOG(CreateLookupNode(graph, original_node, tag_id, lookup_node));
   GE_CHECK_GE(original_node->GetAllInDataAnchorsSize(),
               static_cast<uint32_t>(kEmbeddingTableFindAndInitInputsSize));
   for (int32_t input_index = 0UL; input_index < kEmbeddingTableFindAndInitInputsSize; input_index++) {
@@ -837,7 +932,8 @@ Status EmbeddingServicePass::CreateAndLinkInputNodeForLookup(const ComputeGraphP
                                                              const int32_t tag_id,
                                                              const int32_t input_index) {
   std::string node_name = "embedding_lookup_input_";
-  node_name.append(std::to_string(tag_id)).append("_").append(std::to_string(input_index));
+  node_name.append(std::to_string(tag_id)).append("_").append(std::to_string(input_index))
+      .append("_").append(std::to_string(ps_lookup_node_index_));
   OpDescPtr op_desc = (input_index == 0) ? OpDescUtils::CopyOpDesc(input_node->GetOpDesc()) :
                                            MakeShared<OpDesc>(node_name, DATA);
   GE_CHECK_NOTNULL(op_desc);
@@ -877,7 +973,7 @@ Status EmbeddingServicePass::CreateAndLinkNetOutputForLookup(const ComputeGraphP
                                                              const NodePtr &lookup_node,
                                                              const int32_t tag_id) {
   std::string node_name = "embedding_lookup_output_";
-  node_name.append(std::to_string(tag_id));
+  node_name.append(std::to_string(tag_id)).append("_").append(std::to_string(ps_lookup_node_index_));
   OpDescPtr op_desc = MakeShared<OpDesc>(node_name, NETOUTPUT);
   GE_CHECK_NOTNULL(op_desc);
   GE_CHK_BOOL_RET_STATUS(AttrUtils::SetInt(op_desc, ATTR_NAME_DATA_TRANSFER_TYPE, kKernelInsideTransferType),
@@ -1487,11 +1583,7 @@ Status EmbeddingServicePass::CreateDataNodeForUpdate(const ComputeGraphPtr &grap
   GE_CHK_BOOL_RET_STATUS(AttrUtils::SetInt(op_desc, ATTR_NAME_DATA_TRANSFER_TYPE, kKernelInsideTransferType),
                          FAILED, "Failed to set attr:%s value:%d for node:%s.",
                          ATTR_NAME_DATA_TRANSFER_TYPE.c_str(), kKernelInsideTransferType, node_name.c_str());
-  char_t rank_size_value[MMPA_MAX_PATH] = {};
-  int32_t rank_size = 1;
-  if (mmGetEnv(kEnvRankSize, rank_size_value, MMPA_MAX_PATH) == EN_OK) {
-    GE_CHK_STATUS(ConvertToInt32(rank_size_value, rank_size));
-  }
+
   int32_t max_num = ge::EmbeddingServicePassManager::GetInstance().GetMaxNumLimit();
   int32_t embedding_dim = -1;
   GE_CHK_BOOL_RET_STATUS(AttrUtils::GetInt(update_node->GetOpDesc(), ATTR_NAME_EMBEDDING_DIM, embedding_dim),
@@ -1505,13 +1597,13 @@ Status EmbeddingServicePass::CreateDataNodeForUpdate(const ComputeGraphPtr &grap
     tensor_desc.SetOriginShape(geShape);
     tensor_desc.SetShape(geShape);
     tensor_desc.SetDataType(DT_INT64);
-    ranges = {{1, max_num * rank_size}};
+    ranges = {{1, max_num * rank_size_}};
   } else {
     GeShape geShape({-1, embedding_dim});
     tensor_desc.SetOriginShape(geShape);
     tensor_desc.SetShape(geShape);
     tensor_desc.SetDataType(DT_FLOAT);
-    ranges = {{1, max_num * rank_size}, {embedding_dim, embedding_dim}};
+    ranges = {{1, max_num * rank_size_}, {embedding_dim, embedding_dim}};
   }
   tensor_desc.SetShapeRange(ranges);
   tensor_desc.SetOriginShapeRange(ranges);
@@ -1694,12 +1786,7 @@ Status EmbeddingServicePass::CreateNpuSubgraphForSave(const ComputeGraphPtr &gra
 Status EmbeddingServicePass::CreateNpuSubgraphForEvict(const ComputeGraphPtr &graph, const int32_t index,
                                                        const std::string &group, const NodePtr &new_node,
                                                        const std::string &type) {
-  char_t rank_size_value[MMPA_MAX_PATH] = {};
-  int32_t rank_size = 1;
-  if (mmGetEnv(kEnvRankSize, rank_size_value, MMPA_MAX_PATH) == EN_OK) {
-    (void)ConvertToInt32(rank_size_value, rank_size);
-  }
-  if (rank_size == 1) {
+  if (rank_size_ == 1) {
     GE_CHK_STATUS_RET(CreateNpuSubgraphForSave(graph, new_node, index, group, type),
                       "Failed to create npu graph");
   } else {
@@ -1831,18 +1918,13 @@ Status EmbeddingServicePass::CreateNetOutputForSave(const ComputeGraphPtr &graph
 
 Status EmbeddingServicePass::CreateRemoteAllGatherNode(const ComputeGraphPtr &graph, const int32_t evict_index,
                                                        const std::string &node_type, NodePtr &node) {
-  char_t rank_size_value[MMPA_MAX_PATH] = {};
-  int32_t rank_size = 1;
-  if (mmGetEnv(kEnvRankSize, rank_size_value, MMPA_MAX_PATH) == EN_OK) {
-    (void)ConvertToInt32(rank_size_value, rank_size);
-  }
   std::string node_name = node_type + std::to_string(evict_index);
   OpDescPtr op_desc = MakeShared<OpDesc>(node_name, node_type);
   GE_CHECK_NOTNULL(op_desc);
   op_desc->AddInputDesc(GeTensorDesc(GeShape({1}), FORMAT_ND, DT_UINT64));
   op_desc->AddOutputDesc(GeTensorDesc(GeShape({1}), FORMAT_ND, DT_UINT64));
   constexpr const char *kRankSize = "rank_size";
-  GE_CHK_BOOL_RET_STATUS(AttrUtils::SetInt(op_desc, kRankSize, rank_size), FAILED,
+  GE_CHK_BOOL_RET_STATUS(AttrUtils::SetInt(op_desc, kRankSize, rank_size_), FAILED,
                          "Failed to set attr:%s value:%d for op:%s.",
                          kRankSize, kDefaultRankSize, node_name.c_str());
   std::string group = kEvictAllGatherGroup;
@@ -1953,6 +2035,10 @@ Status EmbeddingServicePass::StorageMaxTagId(int32_t &cur_lookup_tag_id, int32_t
   if ((remote_lookup_nodes_.size() >= 1) && (remote_update_nodes_.size() >= 1)) {
     cur_lookup_tag_id = max_lookup_tag_id + 1;
     cur_update_tag_id = max_update_tag_id + 1;
+    if (rank_size_ > 1) {
+      cur_lookup_tag_id += (1 - (rank_id_ / (rank_size_ / kPsLookupModelMultiple))) *
+                           (rank_size_ / kPsLookupModelMultiple);
+    }
     GELOGI("Success to storage max lookup tag_id:%d and update tag_id:%d", cur_lookup_tag_id, cur_update_tag_id);
   }
   return SUCCESS;
@@ -1964,7 +2050,11 @@ Status EmbeddingServicePass::RefreshTagIdForUpdate(NodePtr &remote_lookup_node, 
   GE_CHK_BOOL_RET_STATUS(AttrUtils::GetInt(remote_lookup_node->GetOpDesc(), kOpTagAttr, lookup_tag_id), FAILED,
                          "Failed to get attr:%s value:%d for op:%s.",
                          kOpTagAttr, lookup_tag_id, remote_lookup_node->GetName().c_str());
+  // todo rank_size_ = 1
   int32_t update_tag_id = lookup_tag_id + kRemoteUpdateTagIdOffset;
+  if (rank_size_ != 1) {
+    update_tag_id -= ps_lookup_tag_id_gap_;
+  }
   GE_CHK_BOOL_RET_STATUS(AttrUtils::SetInt(remote_update_node->GetOpDesc(), kOpTagAttr, update_tag_id), FAILED,
                          "Failed to set attr:%s value:%d for op:%s.",
                          kOpTagAttr, update_tag_id, remote_update_node->GetName().c_str());
@@ -2022,6 +2112,9 @@ Status EmbeddingServicePass::ReplaceConstantInputNodeToData(const ComputeGraphPt
   std::string new_node_name(es_node->GetType());
   new_node_name.append("_").append(std::to_string(node_index))
       .append("_input_").append(std::to_string(input_index));
+  if (es_node->GetType() == EMBEDDING_TABLE_FIND_AND_INIT) {
+    new_node_name.append("_").append(std::to_string(ps_lookup_node_index_));
+  }
   OpDescPtr op_desc = MakeShared<OpDesc>(new_node_name, DATA);
   GE_CHECK_NOTNULL(op_desc);
   op_desc->SetName(new_node_name);
