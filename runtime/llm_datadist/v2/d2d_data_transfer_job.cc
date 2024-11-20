@@ -98,6 +98,7 @@ ge::Status D2DDataTransferJob::Process(bool &is_done) {
   }
   if (event_ != nullptr) {
     GE_ASSERT_RT_OK(rtEventDestroy(event_));
+    event_ = nullptr;
   }
   if (send_tasks_.empty()) {
     GE_CHK_STATUS_RET(comm_entity_->SendResponse(ge::SUCCESS));

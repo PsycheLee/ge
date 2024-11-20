@@ -725,12 +725,21 @@ class LlmEngineV2St(unittest.TestCase):
         with self.assertRaises(TypeError):
             _ = kv_cache_manager.transfer_cache_async(kv_cache, LayerSynchronizerImpl(False), transfer_configs,
                                                       [0, 1], [0, "1"])
+        with self.assertRaises(ValueError):
+            _ = kv_cache_manager.transfer_cache_async(kv_cache, LayerSynchronizerImpl(False), transfer_configs,
+                                                      [-1, 1], [0, 1])
+        with self.assertRaises(ValueError):
+            _ = kv_cache_manager.transfer_cache_async(kv_cache, LayerSynchronizerImpl(False), transfer_configs,
+                                                      [0, 1], [-1, 1])
         with self.assertRaises(LLMException):
             _ = kv_cache_manager.transfer_cache_async(kv_cache, LayerSynchronizerImpl(False), transfer_configs,
                                                       [0, 1], [0])
         with self.assertRaises(LLMException):
             _ = kv_cache_manager.transfer_cache_async(kv_cache, LayerSynchronizerImpl(False), transfer_configs,
                                                       [], [], 1)
+        with self.assertRaises(ValueError):
+            _ = kv_cache_manager.transfer_cache_async(kv_cache, LayerSynchronizerImpl(False), transfer_configs,
+                                                      [0, 1], [0, 1], -1)
         with self.assertRaises(TypeError):
             _ = kv_cache_manager.transfer_cache_async('cache', LayerSynchronizerImpl(False), transfer_configs)
         with self.assertRaises(TypeError):
@@ -756,6 +765,8 @@ class LlmEngineV2St(unittest.TestCase):
             config.dst_addrs = '123'
         with self.assertRaises(TypeError):
             config.dst_addrs = ['123']
+        with self.assertRaises(ValueError):
+            config.dst_addrs = [-1]
         with self.assertRaises(TypeError):
             config.src_layer_range = [0, 1]
         with self.assertRaises(LLMException):
@@ -770,6 +781,10 @@ class LlmEngineV2St(unittest.TestCase):
             config.src_batch_index = None
         with self.assertRaises(TypeError):
             config.src_batch_index = '1'
+        with self.assertRaises(ValueError):
+            config.src_batch_index = -1
+        with self.assertRaises(ValueError):
+            config.src_batch_index = 2 ** 32
 
         with self.assertRaises(TypeError):
             _ = TransferConfig(2, [1000, 2000], None, '1')

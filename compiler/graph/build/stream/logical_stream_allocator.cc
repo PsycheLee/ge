@@ -809,7 +809,7 @@ Status LogicalStreamAllocator::RunPasses(const ComputeGraphPtr &graph, const std
       GELOGI("[Show][Status]Stream pass %s return NOT_CHANGED.", pass->GetName().c_str());
     } else {
       REPORT_CALL_ERROR("E19999", "The %s of stream pass run failed.", pass->GetName().c_str());
-      GELOGE(status, "[Call][Run] Stream pass %s failed.", pass->GetName().c_str());
+      GELOGE(status, "[Call][Run] The %s of stream pass run failed.", pass->GetName().c_str());
       return status;
     }
   }

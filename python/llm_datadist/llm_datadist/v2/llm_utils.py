@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from threading import Thread
 from typing import Any, Dict, List, Optional, Union, Tuple
 from llm_datadist.utils import log
-from llm_datadist.utils.utils import check_isinstance
+from llm_datadist.utils.utils import check_isinstance, check_list_uint64, check_uint64
 from llm_datadist.configs import LLMReq
 from llm_datadist.status import LLMException, LLMStatusCode, raise_if_false
 from llm_datadist.data_type import DataType, python_dtype_2_dwrapper_dtype
@@ -248,9 +248,19 @@ class TransferAsyncThread(Thread):
         return LLMStatusCode.LLM_SUCCESS
 
 
+def _check_block_indices(arg_name, arg_value):
+    if arg_value is not None:
+        check_isinstance(arg_name, arg_value, [list, tuple], int)
+        check_list_uint64(arg_name, arg_value)
+
+
 def transfer_cache_async(params: TransferCacheParameters,
                          layer_synchronizer: LayerSynchronizer,
                          c_wrapper) -> CacheTask:
+    _check_block_indices("dst_block_indices", params.dst_block_indices)
+    _check_block_indices("src_block_indices", params.src_block_indices)
+    if params.dst_block_memory_size is not None:
+        check_uint64("dst_block_memory_size", params.dst_block_memory_size)
     if params.src_block_indices:  # src is blocks
         raise_if_false(params.dst_block_indices, "transfer from blocks to cache is not supported")
         raise_if_false(len(params.src_block_indices) == len(params.dst_block_indices),
@@ -262,9 +272,6 @@ def transfer_cache_async(params: TransferCacheParameters,
                            "dst_block_memory_size must be set when transfer from cache to blocks")
     check_isinstance("layer_synchronizer", layer_synchronizer, LayerSynchronizer, allow_none=False)
     check_isinstance("transfer_configs", params.transfer_configs, [list, tuple], TransferConfig, allow_none=False)
-    check_isinstance("src_block_indices", params.src_block_indices, [list, tuple], int)
-    check_isinstance("dst_block_indices", params.dst_block_indices, [list, tuple], int)
-    check_isinstance("dst_block_memory_size", params.dst_block_memory_size, int)
     raise_if_false(params.dst_block_indices or params.dst_block_memory_size in (None, 0),
                    "dst_block_memory_size ({0}) is neither None nor 0 while dst is not blocks",
                    params.dst_block_memory_size)

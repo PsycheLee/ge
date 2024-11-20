@@ -303,6 +303,7 @@ graphStatus InferShapePass::UpdateOutputFromSubgraphs(const std::vector<GeTensor
   // check sub_graph shape.If not same ,do unknown shape process
   const auto &ref_out_tensor = src.at(0);
   GeTensorDescPtr tmp_dst = MakeShared<GeTensorDesc>();
+  GE_ASSERT_NOTNULL(tmp_dst);
   UpdateShapeAndDType(ref_out_tensor, tmp_dst);
   GeShape &ref_out_tensor_shape = tmp_dst->MutableShape();
 
