@@ -16,6 +16,7 @@ namespace fe {
 namespace {
 constexpr size_t kConvMinInputSize = 2;
 constexpr uint32_t kMaxDepth = 5;
+const std::string kSetFormatDtypeThreadPrefix = "judge_1_";
 }
 
 FormatDtypeSetter::FormatDtypeSetter(const std::string& engine_name) : FormatDtypeManagerBase(engine_name) {}
@@ -43,7 +44,7 @@ Status FormatDtypeSetter::MultiThreadSetSupportFormatDtype(const ge::ComputeGrap
   }
   FE_TIMECOST_START(MultiThreadSetSupportFormatDtype);
   uint32_t thread_num = 8;
-  fe::ThreadPool executor(thread_num);
+  fe::ThreadPool executor(kSetFormatDtypeThreadPrefix + fe::GetCurThreadIdStr(), thread_num);
   std::vector<std::future<Status>> vector_future;
   for (auto &node : graph.GetAllNodes()) {
     std::future<Status> f = executor.commit(FormatDtypeSetter::MultiThreadSetSupportFormatDtypeOneNode, node, this,

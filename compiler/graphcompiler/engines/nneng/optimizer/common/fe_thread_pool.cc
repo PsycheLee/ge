@@ -17,10 +17,10 @@
 #include <vector>
 
 namespace fe {
-ThreadPool::ThreadPool(const uint32_t size) : is_stoped_(false) {
+ThreadPool::ThreadPool(const std::string &thread_name_prefix, const uint32_t size) : is_stoped_(false) {
   idle_thrd_num_ = (size < 1U) ? 1U : size;
   for (uint32_t i = 0U; i < idle_thrd_num_; ++i) {
-    pool_.emplace_back(&ThreadFunc, this);
+    pool_.emplace_back(&ThreadFunc, this, i, thread_name_prefix);
   }
 }
 
@@ -44,10 +44,13 @@ ThreadPool::~ThreadPool() {
   }
 }
 
-void ThreadPool::ThreadFunc(ThreadPool *const thread_pool) {
+void ThreadPool::ThreadFunc(ThreadPool *const thread_pool, uint32_t i, const std::string &thread_name_prefix) {
   if (thread_pool == nullptr) {
     return;
   }
+  std::string thread_name = "FE_" + thread_name_prefix + "_" + std::to_string(i);
+  int32_t ret = pthread_setname_np(pthread_self(), thread_name.c_str());
+  FE_LOGD("Set thread name to [%s], ret is %d.", thread_name.c_str(), ret);
   while (!thread_pool->is_stoped_) {
     std::function<void()> task;
     {

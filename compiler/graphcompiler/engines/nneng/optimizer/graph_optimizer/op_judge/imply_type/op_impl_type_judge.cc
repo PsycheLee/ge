@@ -15,6 +15,7 @@
 namespace fe {
 const std::string LX_CORE_TYPE_WITH_DYNAMIC_UPPER = "DYNAMIC";
 const std::string LX_CORE_TYPE_WITH_DYNAMIC_LOWER = "dynamic";
+const std::string kJudgeImplTypeThreadPrefix = "judge_0_";
 OpImplTypeJudge::OpImplTypeJudge(const std::string& engine_name, FEOpsKernelInfoStorePtr fe_ops_kernel_info_store_ptr)
     : OpJudgeBase(engine_name), ops_kernel_info_store_ptr_(fe_ops_kernel_info_store_ptr) {}
 OpImplTypeJudge::~OpImplTypeJudge() {}
@@ -55,7 +56,7 @@ Status OpImplTypeJudge::MultiThreadJudge(ge::ComputeGraph &graph) {
   }
   FE_TIMECOST_START(OpImplTypeJudge);
   uint32_t thread_num = 8;
-  fe::ThreadPool executor(thread_num);
+  fe::ThreadPool executor(kJudgeImplTypeThreadPrefix + fe::GetCurThreadIdStr(), thread_num);
   std::vector<std::future<Status>> vector_future;
   // set the highest prior imply type of op
   for (auto &node : nodes) {
