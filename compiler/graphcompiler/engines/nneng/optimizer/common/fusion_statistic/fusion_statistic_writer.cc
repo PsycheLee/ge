@@ -56,15 +56,15 @@ void FusionStatisticWriter::SaveFusionTimesToJson(const std::map<std::string, Fu
 string FusionStatisticWriter::RealPath(const string &file_name) const {
   char resolved_path[PATH_MAX] = {0};
   if (realpath(file_name.c_str(), resolved_path) == nullptr) {
-    FE_LOGD("file %s does not exist, it will be created.", file_name.c_str());
+    FE_LOGD("File[%s] does not exist, it will be created.", file_name.c_str());
   }
-  FE_LOGD("file and real_path %s", resolved_path);
+  FE_LOGD("File real_path is %s.", resolved_path);
   return resolved_path;
 }
 
 void FusionStatisticWriter::Finalize() {
   ClearHistoryFile();
-  FE_LOGD("FusionStatisticWriter start to finalize!");
+  FE_LOGD("Begin to finalize FusionStatisticWriter!");
   WriteAllFusionInfoToJsonFile();
   std::lock_guard<std::mutex> lock_guard(file_mutex_);
   if (file_.is_open()) {
@@ -76,6 +76,7 @@ void FusionStatisticWriter::WriteJsonFile(const std::string &file_name,
                                           const std::map<std::string, FusionInfo> &graph_fusion_info_map,
                                           const std::map<std::string, FusionInfo> &buffer_fusion_info_map,
                                           const string &session_and_graph_id) {
+  std::lock_guard<std::mutex> lock_guard(file_mutex_);
   if (!OpenJsonFile(file_name)) {
     return;
   }
@@ -95,10 +96,10 @@ void FusionStatisticWriter::WriteFusionInfoToJsonFile(const std::string &file_na
   std::map<std::string, FusionInfo> buffer_fusion_info_map;
   FusionStatisticRecorder::Instance().GetFusionInfo(session_and_graph_id,
                                                     graph_fusion_info_map, buffer_fusion_info_map);
-  FE_LOGD("Start to save graph fusion and ub fusion (session_and_graph_id: %s) to file.", session_and_graph_id.c_str());
   if (!graph_fusion_info_map.empty() || !buffer_fusion_info_map.empty()) {
     WriteJsonFile(file_name, graph_fusion_info_map, buffer_fusion_info_map, session_and_graph_id);
-    FE_LOGD("Finish saving the file[file name: %s] about match & effect times.", file_name.c_str());
+    FE_LOGD("Session_and_graph_id[%s]: Finish saving fusion result to file[%s].",
+             session_and_graph_id.c_str(), file_name.c_str());
   }
 }
 
@@ -127,6 +128,16 @@ void FusionStatisticWriter::GetFusionResultFilePath() {
   return;
 }
 
+std::string FusionStatisticWriter::ConstructTempFileName() {
+  std::string pid = std::to_string(static_cast<int>(getpid()));
+  auto now = std::chrono::high_resolution_clock::now();
+  uint64_t ts = std::chrono::duration_cast<std::chrono::microseconds>(now.time_since_epoch()).count();
+  std::ostringstream oss;
+  oss << fusion_result_path_ << "_" << pid << "_" << ts << "_" << rand() << ".temp";
+  oss.flush();
+  return oss.str();
+}
+
 void FusionStatisticWriter::WriteAllFusionInfoToJsonFile() {
   std::vector<std::string> session_graph_id_vec;
   size_t index = 1;
@@ -136,61 +147,69 @@ void FusionStatisticWriter::WriteAllFusionInfoToJsonFile() {
     return;
   }
   GetFusionResultFilePath();
-  FE_LOGI("Start write fusion result to file %s", fusion_result_path_.c_str());
-  (void)WriteSpecialCharacterToJsonFile(fusion_result_path_, "[");
+  std::string temp_file_path = ConstructTempFileName();
+  FE_LOGI("Begin to write fusion result to file[%s].", temp_file_path.c_str());
+  (void)WriteSpecialCharacterToJsonFile(temp_file_path, "[");
   for (std::string &session_graph_id : session_graph_id_vec) {
-    WriteFusionInfoToJsonFile(fusion_result_path_, session_graph_id);
+    WriteFusionInfoToJsonFile(temp_file_path, session_graph_id);
     if (index < session_graph_id_vec.size()) {
-      (void)WriteSpecialCharacterToJsonFile(fusion_result_path_, ",");
+      (void)WriteSpecialCharacterToJsonFile(temp_file_path, ",");
     }
     ++index;
   }
-  (void)WriteSpecialCharacterToJsonFile(fusion_result_path_, "]");
+  (void)WriteSpecialCharacterToJsonFile(temp_file_path, "]");
+  std::lock_guard<std::mutex> lock_guard(file_mutex_);
+  int res = rename(temp_file_path.c_str(), fusion_result_path_.c_str());
+  if (res != 0) {
+    FE_LOGW("Fail to rename file[%s] to [%s], errmsg[%s], errno[%d].",
+            temp_file_path.c_str(), fusion_result_path_.c_str(), strerror(errno), errno);
+    return;
+  }
 }
 
 bool FusionStatisticWriter::OpenJsonFile(const std::string &file_name) {
-  std::lock_guard<std::mutex> lock_guard(file_mutex_);
   string file_path = RealPath(file_name);
   // Check file
   if (file_path.empty()) {
-    FE_LOGW("The file path [%s] is invalid.", file_name.c_str());
+    FE_LOGW("The file path[%s] is invalid.", file_name.c_str());
     return false;
   }
   const int FILE_AUTHORITY = 0640;
   int fd = open(file_path.c_str(), O_WRONLY | O_CREAT | O_APPEND, FILE_AUTHORITY);
   if (fd < 0) {
-    FE_LOGW("Fail to open the file: %s", file_path.c_str());
+    FE_LOGW("Fail to open the file[%s], errmsg[%s], errno[%sd].", file_path.c_str(), strerror(errno), errno);
     return false;
   }
   if (close(fd) != 0) {
-    FE_LOGW("Fail to close the file: %s.", file_path.c_str());
+    FE_LOGW("Fail to close the file[%s], errmsg[%s], errno[%sd].", file_path.c_str(), strerror(errno), errno);
     return false;
   }
   // Open file
   file_.open(file_path, std::ios::out | std::ios::app);
   if (!file_.is_open()) {
-    FE_LOGW("Failed to open this file %s .", file_path.c_str());
+    FE_LOGW("Fail to open this file[%s], errmsg[%s], errno[%sd].", file_path.c_str(), strerror(errno), errno);
     return false;
   }
   return true;
 }
 
 bool FusionStatisticWriter::WriteSpecialCharacterToJsonFile(const std::string &file_name, const std::string &str) {
+  std::lock_guard<std::mutex> lock_guard(file_mutex_);
   if (!OpenJsonFile(file_name)) {
     return false;
   }
-  FE_LOGD("Begin to write charactor %s", str.c_str());
+  FE_LOGD("Begin to write charactor[%s].", str.c_str());
   file_ << str;
   file_.close();
   return true;
 }
 
 void FusionStatisticWriter::ClearHistoryFile() {
-  FE_LOGD("Analyzer start to clear history file!");
+  FE_LOGD("Begin to clear history file!");
   GetFusionResultFilePath();
   std::lock_guard<std::mutex> lock_guard(file_mutex_);
   // Remove history files
   int res = remove(fusion_result_path_.c_str());
-  FE_LOGD("remove file %s, result:%d", fusion_result_path_.c_str(), res);
+  FE_LOGD("The result of removing file[%s] is %d.", fusion_result_path_.c_str(), res);
 }
 }
