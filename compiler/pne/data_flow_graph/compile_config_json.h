@@ -25,6 +25,7 @@ class CompileConfigJson {
     std::string func_name;
     std::vector<uint32_t> inputs_index;
     std::vector<uint32_t> outputs_index;
+    bool stream_input = false;
   };
 
   struct RunningResourceInfo {

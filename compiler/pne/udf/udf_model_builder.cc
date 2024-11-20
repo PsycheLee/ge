@@ -256,6 +256,25 @@ Status UdfModelBuilder::SetMultiFuncInputOutputMaps(const std::string &op_name,
   return SUCCESS;
 }
 
+Status UdfModelBuilder::SetStreamInputFuncNames(const std::string &op_name, const std::vector<NamedAttrs> &funcs_attr,
+                                                udf::UdfDef &udf_def) const {
+  for (const auto &func_attr : funcs_attr) {
+    if (!func_attr.HasAttr(dflow::ATTR_NAME_FLOW_FUNC_FUNC_STREAM_INPUT)) {
+      continue;
+    }
+    bool stream_input = false;
+    const auto &func_name = func_attr.GetName();
+    GE_CHK_STATUS_RET(func_attr.GetItem(dflow::ATTR_NAME_FLOW_FUNC_FUNC_STREAM_INPUT).GetValue<bool>(stream_input),
+                      "Failed to get attr[%s] from pp[%s]", dflow::ATTR_NAME_FLOW_FUNC_FUNC_STREAM_INPUT,
+                      op_name.c_str());
+    if (stream_input) {
+      udf_def.add_stream_input_func_name(func_name);
+      GELOGI("Set stream input func name[%s] for pp[%s] success.", func_name.c_str(), op_name.c_str());
+    }
+  }
+  return SUCCESS;
+}
+
 Status UdfModelBuilder::SetFuncNameAndInputOutputMaps(const OpDescPtr &op_desc, udf::UdfDef &udf_def) const {
   std::string func_name;
 
@@ -271,6 +290,8 @@ Status UdfModelBuilder::SetFuncNameAndInputOutputMaps(const OpDescPtr &op_desc, 
       GE_CHK_STATUS_RET(SetMultiFuncInputOutputMaps(op_desc->GetName(), funcs_attr, udf_def),
                         "Set multi funcs input/output maps for pp[%s] failed.", op_desc->GetName().c_str());
     }
+    GE_CHK_STATUS_RET(SetStreamInputFuncNames(op_desc->GetName(), funcs_attr, udf_def),
+                      "Set multi funcs stream input func names for pp[%s] failed.", op_desc->GetName().c_str());
   }
   (void)AttrUtils::GetStr(op_desc, kUdfAttrNameFuncName, func_name);
   GE_CHK_BOOL_RET_STATUS(!func_name.empty(), FAILED, "Failed to get %s attr from op[%s].", kUdfAttrNameFuncName.c_str(),

@@ -897,7 +897,7 @@ cd -
                                           }},
                                      },
                                      {"func_list",
-                                      {{{"func_name", "func1"}, {"inputs_index", {0}}, {"outputs_index", {0}}},
+                                      {{{"func_name", "func1"}, {"inputs_index", {0}}, {"outputs_index", {0}}, {"stream_input", true}},
                                        {{"func_name", "func2"}, {"inputs_index", {1}}, {"outputs_index", {0}}}}},
                                      {"buf_cfg", 
                                       {{{"total_size", 2097152}, {"blk_size", 256},

@@ -55,6 +55,9 @@ class UdfModelBuilder {
 
   Status SetAttr(const std::string &attr_name, const AnyValue &value, UdfAttrMap &udf_attrs) const;
 
+  Status SetStreamInputFuncNames(const std::string &op_name, const std::vector<NamedAttrs> &funcs_attr,
+                                 udf::UdfDef &udf_def) const;
+
   Status SetMultiFuncInputOutputMaps(const std::string &op_name, const std::vector<NamedAttrs> &funcs_attr,
                                      udf::UdfDef &udf_def) const;
   Status SaveModelToFile(UdfModel &udf_model, const std::string &release_pkg_path,
