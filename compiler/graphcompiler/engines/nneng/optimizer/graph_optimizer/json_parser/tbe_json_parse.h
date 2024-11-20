@@ -64,6 +64,7 @@ class TbeJsonFileParse {
       {kKeyKernelName, &TbeJsonFileParse::ParseTvmKernelName},
       {kKeyCompressParameters, &TbeJsonFileParse::ParseConvCompressParameters},
       {kKeyWeightRepeat, &TbeJsonFileParse::ParseWeightRepeat},
+      {kKeySupportInfo, &TbeJsonFileParse::ParseSupportInfo},
       {kKeyOpParaSize, &TbeJsonFileParse::ParseOpParaSize},
       {kBinFile, &TbeJsonFileParse::PackageTvmBinFile},
       {kHeadFilePath, &TbeJsonFileParse::PackageHeadFilePath},
@@ -97,6 +98,7 @@ class TbeJsonFileParse {
   Status ParseTvmKernelBinId();
   Status ParseTvmKernelName();
   Status ParseConvCompressParameters();
+  Status ParseSupportInfo();
   Status ParseOpParaSize();
   Status ParseWeightRepeat();
   Status ParseTvmOldCoreType();
