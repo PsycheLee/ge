@@ -54,6 +54,7 @@ struct InnerIpInfo {
 };
 
 struct InnerClusterInfo {
+  uint64_t local_cluster_id = 0U;
   uint64_t remote_cluster_id = 0U;
   uint32_t ip_infos_num = 0U;
   InnerIpInfo ip_infos[0];
@@ -84,7 +85,7 @@ struct CacheDesc {
   ge::DataType data_type;
   int32_t seq_len_dim_index = -1;
   std::vector<int64_t> shape;
-  uint32_t placement = 0U;
+  uint32_t placement = 1U;
   uint32_t is_blocks = 0U;
 };
 
@@ -100,6 +101,20 @@ struct PullCacheParam {
   std::vector<uint64_t> decoder_blocks;
 };
 
+struct TransferCacheConfig {
+  int64_t src_cache_id = 0U;
+  uint64_t batch_index = 0U;
+  uint64_t layer_index = 0U;
+  std::vector<uintptr_t> dst_addrs;
+  uint64_t cluster_id = 0U;
+};
+
+struct TransferBlockConfig {
+  uint64_t block_mem_size = 0U;
+  std::vector<uint64_t> src_blocks;
+  std::vector<uint64_t> dst_blocks;
+};
+
 struct CopyCacheParam {
   int64_t src_cache_id = -1;
   int64_t dst_cache_id = -1;
@@ -108,7 +123,15 @@ struct CopyCacheParam {
   uint64_t offset = 0UL;
   int64_t size = -1L;
   uint64_t req_id = UINT64_MAX;  // just for logging
+  bool mbuf_involved = false;
   std::vector<std::pair<uint64_t, uint64_t>> copy_block_infos;
+};
+
+struct SwapCacheParam {
+  uint32_t src_batch_index = 0U;
+  uint32_t dst_batch_index = 0U;
+  uint64_t offset = 0UL;
+  int64_t size = -1L;
 };
 
 struct CopyBlockInfo {
@@ -137,6 +160,20 @@ struct PullKvReqInfo {
   int64_t cache_id = -1L;
   uint64_t batch_index = 0U;
   uint64_t timeout = 0UL;
+  uint64_t block_len = 0UL;
+  uint32_t block_count = 0U;
+  uint32_t prompt_block_count = 0U;
+  uint64_t block_indices[];
+};
+
+struct TransferKvReqInfo {
+  int64_t cache_id = -1L;
+  uint64_t src_batch_index = 0UL;
+  uint64_t src_layer_index = 0UL;
+  uint64_t dst_cluster_id = 0UL;
+  uint64_t timeout = UINT64_MAX;
+  uint64_t dst_key_addr = 0UL;
+  uint64_t dst_value_addr = 0UL;
   uint64_t block_len = 0UL;
   uint32_t block_count = 0U;
   uint32_t prompt_block_count = 0U;

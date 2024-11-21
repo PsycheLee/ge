@@ -10,6 +10,7 @@
 #include "v2/cache_manager.h"
 #include "runtime/rt.h"
 #include "graph/utils/tensor_utils.h"
+#include "common/thread_pool.h"
 
 namespace llm {
 namespace {
@@ -17,14 +18,23 @@ constexpr uint64_t kMaxBlockSize = 4UL * 1024 * 1024 * 1024; // 4GB
 
 class CopyJob {
  public:
-  explicit CopyJob(rtStream_t stream, uint64_t max_block_size = kMaxBlockSize)
-      : stream_(stream), max_block_size_(max_block_size) {
+  explicit CopyJob(rtStream_t stream, bool mbuf_involved = false, uint64_t max_block_size = kMaxBlockSize)
+      : stream_(stream), mbuf_involved_(mbuf_involved), max_block_size_(max_block_size) {
   }
   ~CopyJob() = default;
 
   ge::Status AddCopyTask(void *dst, uint64_t dest_max, const void *src, uint64_t count, rtMemcpyKind_t kind) {
     if (!NeedCopyAsync(kind, count)) {
-      GE_CHK_RT_RET(rtMemcpy(dst, dest_max, src, count, kind));
+      if (rt_context_ == nullptr) {
+        GE_CHK_BOOL_RET_STATUS(rtCtxGetCurrent(&rt_context_) == RT_ERROR_NONE, ge::FAILED, "Failed to get rt context");
+      }
+      auto fut = pool_.commit([this, dst, dest_max, src, count, kind]() -> ge::Status {
+        (void) rtCtxSetCurrent(rt_context_);
+        GE_CHK_RT_RET(rtMemcpyEx(dst, dest_max, src, count, kind));
+        return ge::SUCCESS;
+      });
+      GE_CHK_BOOL_RET_STATUS(fut.valid(), ge::FAILED, "Failed to commit copy task");
+      copy_futs_.emplace_back(std::move(fut));
       return ge::SUCCESS;
     }
     need_sync_ = true;
@@ -34,34 +44,41 @@ class CopyJob {
       uint64_t size_to_copy = remaining <= max_block_size_ ? remaining : max_block_size_;
       auto dst_start = static_cast<uint8_t *>(dst) + offset;
       auto src_start = static_cast<const uint8_t *>(src) + offset;
-      GE_CHK_RT_RET(rtMemcpyAsync(dst_start,
-                                  dest_max,
-                                  src_start,
-                                  size_to_copy,
-                                  RT_MEMCPY_DEVICE_TO_DEVICE,
-                                  stream_));
+      GE_CHK_RT_RET(rtMemcpyAsyncWithoutCheckKind(dst_start,
+                                                  dest_max,
+                                                  src_start,
+                                                  size_to_copy,
+                                                  RT_MEMCPY_DEVICE_TO_DEVICE,
+                                                  stream_));
       offset += max_block_size_;
       remaining -= size_to_copy;
     }
     return ge::SUCCESS;
   }
 
-  ge::Status GetResult() const {
+  ge::Status GetResult() {
     if (need_sync_) {
       GE_CHK_STATUS_RET(rtStreamSynchronize(stream_));
+    }
+    for (size_t i = 0U; i < copy_futs_.size(); ++i) {
+      GE_CHK_STATUS_RET(copy_futs_[i].get(), "Failed to copy cache, index = %zu", i);
     }
     return ge::SUCCESS;
   }
 
  private:
-  static bool NeedCopyAsync(rtMemcpyKind_t kind, uint64_t count) {
+  bool NeedCopyAsync(rtMemcpyKind_t kind, uint64_t count) const {
     constexpr uint64_t kMinBlockSize = 2UL * 1024 * 1024; // 2MB
-    return (kind == RT_MEMCPY_DEVICE_TO_DEVICE) && (count >= kMinBlockSize);
+    return (kind == RT_MEMCPY_DEVICE_TO_DEVICE) && (count >= kMinBlockSize || mbuf_involved_);
   }
 
   rtStream_t stream_ = nullptr;
-  uint64_t max_block_size_ = 0;
+  rtContext_t rt_context_ = nullptr;
   bool need_sync_ = false;
+  bool mbuf_involved_ = false;
+  uint64_t max_block_size_ = 0;
+  ge::ThreadPool pool_{};
+  std::vector<std::future<ge::Status>> copy_futs_;
 };
 }  // namespace
 
@@ -343,9 +360,9 @@ ge::Status CacheManager::CopyCacheForContinuous(const CacheEntry &src_cache_entr
   auto src_offset = src_cache_entry.stride * copy_cache_param.src_batch_index + copy_cache_param.offset;
   auto dst_offset = dst_cache_entry.stride * copy_cache_param.dst_batch_index + copy_cache_param.offset;
   GELOGI("[Copy][%ld->%ld] start", src_id, dst_id);
-  const auto copy_kind = ResolveCopyKind(src_cache_entry.placement, dst_cache_entry.placement);
   EnsureCopyStream();
-  CopyJob copy_job(copy_stream_);
+  const auto copy_kind = ResolveCopyKind(src_cache_entry.placement, dst_cache_entry.placement);
+  CopyJob copy_job(copy_stream_, copy_cache_param.mbuf_involved);
   for (size_t i = 0U; i < src_cache_entry.cache_addrs.size(); ++i) {
     auto src_addr = ge::PtrToPtr<void, uint8_t>(src_cache_entry.cache_addrs[i].get()) + src_offset;
     auto dst_max = dst_cache_entry.stride - copy_cache_param.offset;
@@ -375,7 +392,7 @@ ge::Status CacheManager::CopyCacheForBlocks(const CacheEntry &src_cache_entry,
   const auto block_size = src_cache_entry.stride;
   GELOGI("[Copy][%ld->%ld] start", src_id, dst_id);
   EnsureCopyStream();
-  CopyJob copy_job(copy_stream_);
+  CopyJob copy_job(copy_stream_, copy_cache_param.mbuf_involved);
   const auto copy_kind = ResolveCopyKind(src_cache_entry.placement, dst_cache_entry.placement);
   for (size_t i = 0U; i < src_cache_entry.cache_addrs.size(); ++i) {
     auto src_addr_base = ge::PtrToPtr<void, uint8_t>(src_cache_entry.cache_addrs[i].get());
@@ -444,9 +461,10 @@ rtMemcpyKind_t CacheManager::ResolveCopyKind(CachePlacement src_placement, Cache
          ((dst_placement == CachePlacement::HOST) ? RT_MEMCPY_DEVICE_TO_HOST : RT_MEMCPY_DEVICE_TO_DEVICE);
 }
 
-void CacheManager::Finalize() const {
+void CacheManager::Finalize() {
   if (copy_stream_ != nullptr) {
     GE_CHK_RT(rtStreamDestroy(copy_stream_));
+    copy_stream_ = nullptr;
   }
 }
 

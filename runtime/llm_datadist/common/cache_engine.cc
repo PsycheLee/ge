@@ -14,11 +14,15 @@
 namespace llm {
 namespace {
 constexpr size_t kMaxDimNum = 32U;
+constexpr size_t kValidCacheSizePerLayer = 2U;
 }  // namespace
 
 ge::Status CacheEngine::Allocate(const CacheDesc &cache_desc,
                                  const std::vector<CacheKey> &cache_keys,
                                  Cache &cache) {
+  GE_CHK_BOOL_RET_STATUS(cache_desc.placement == static_cast<uint32_t>(CachePlacement::DEVICE),
+                         ge::LLM_PARAM_INVALID,
+                         "[Allocate] failed, only support device cache");
   const auto cache_id = cache_id_gen_.fetch_add(1, std::memory_order::memory_order_relaxed);
   GE_CHECK_GE(cache_id, 1);  // actually not possible
   GE_CHK_BOOL_RET_STATUS(!cache_desc.shape.empty() && (cache_desc.shape.size() < kMaxDimNum),
@@ -46,6 +50,9 @@ ge::Status CacheEngine::Deallocate(int64_t cache_id) {
   GE_CHK_BOOL_RET_STATUS(it != cache_id_to_desc_.cend(),
                          ge::LLM_PARAM_INVALID,
                          "[cache_id:%ld][Deallocate] failed, cache_id not found", cache_id);
+  GE_CHK_BOOL_RET_STATUS(it->second.placement == static_cast<uint32_t>(CachePlacement::DEVICE),
+                         ge::LLM_PARAM_INVALID,
+                         "[cache_id:%ld][Deallocate] failed, only support device cache", cache_id);
   const auto ret = llm_flow_service_->Deallocate(cache_id);
   GE_CHK_STATUS(ret, "[cache_id:%ld][Deallocate] failed", cache_id);
   GE_CHK_STATUS_RET_NOLOG(ret);
@@ -84,6 +91,33 @@ ge::Status CacheEngine::PullCache(int64_t cache_id, const CacheKey &cache_key, c
   GE_CHK_STATUS_RET_NOLOG(ret);
   GELOGI("Request[%lu] [Pull] success, cache_id = %ld, %s",
          cache_key.req_id, cache_id, LLMUtils::DebugString(cache_key).c_str());
+  return ge::SUCCESS;
+}
+
+ge::Status CacheEngine::TransferCache(uint64_t task_id, const TransferCacheConfig &transfer_config,
+                                      const TransferBlockConfig &transfer_block_config) {
+  GE_CHK_BOOL_RET_STATUS(transfer_config.dst_addrs.size() == kValidCacheSizePerLayer, ge::PARAM_INVALID,
+                         "[cache_id:%ld][Transfer] failed, addr size is not valid:%zu, expected:%zu.",
+                         transfer_config.src_cache_id, transfer_config.dst_addrs.size(),
+                         kValidCacheSizePerLayer);
+  GE_CHK_BOOL_RET_STATUS(transfer_block_config.src_blocks.size() == transfer_block_config.dst_blocks.size(),
+                         ge::LLM_PARAM_INVALID, "Param src_blocks and dst_blocks size should be same.");
+  {
+    std::lock_guard<std::mutex> lk(mu_);
+    const auto it = cache_id_to_desc_.find(transfer_config.src_cache_id);
+    GE_CHK_BOOL_RET_STATUS(it != cache_id_to_desc_.cend(), ge::LLM_KV_CACHE_NOT_EXIST,
+                           "[cache_id:%ld][Transfer] failed, cache_id not found", transfer_config.src_cache_id);
+    const auto batch_size = static_cast<uint32_t>(it->second.shape.front());
+    GE_CHK_BOOL_RET_STATUS(transfer_config.batch_index < batch_size,
+                           ge::LLM_PARAM_INVALID,
+                           "[cache_id:%ld][Transfer] failed, batch_index (%lu) out of range [0, %u)",
+                           transfer_config.src_cache_id, transfer_config.batch_index, batch_size);
+  }
+  GELOGI("[Transfer] task id:%lu", task_id);
+  const auto ret = llm_flow_service_->TransferCache(transfer_config, transfer_block_config);
+  GE_CHK_STATUS(ret, "[Transfer] failed, cache_id = %ld, layer_index = %lu, cluster_id = %lu,",
+                transfer_config.src_cache_id, transfer_config.layer_index, transfer_config.cluster_id);
+  GE_CHK_STATUS_RET_NOLOG(ret);
   return ge::SUCCESS;
 }
 

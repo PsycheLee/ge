@@ -20,7 +20,7 @@ class LinkManager {
  public:
   virtual ~LinkManager() = default;
   void Initialize(const std::vector<uint32_t> &link_input_indices, const std::vector<uint32_t> &link_output_indices,
-                  const size_t device_num);
+                  const size_t device_num, uint64_t cluster_id);
   ge::Status LinkClusters(const std::vector<ClusterInfo> &clusters, std::vector<ge::Status> &rets,
                           const int32_t timeout);
 
@@ -54,6 +54,7 @@ class LinkManager {
   std::vector<uint32_t> link_output_indices_;
   std::timed_mutex link_mtx_;
   size_t device_num_;
+  uint64_t cluster_id_;
 };
 }  // namespace llm
 #endif  // AIR_RUNTIME_LLM_ENGINE_COMMON_LINK_MANAGER_H_

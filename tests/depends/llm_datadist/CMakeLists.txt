@@ -40,6 +40,7 @@ set(LLM_ENGINE_BASE_SRCS
 
 file(GLOB LLM_V2_SRC_LIST
         "${AIR_CODE_DIR}/runtime/llm_datadist/llm_datadist_v2.cc"
+        "${AIR_CODE_DIR}/runtime/llm_datadist/api/*.cc"
         "${AIR_CODE_DIR}/runtime/llm_datadist/v2/*.cc"
         "${AIR_CODE_DIR}/runtime/llm_datadist/v2/fsm/*.cc"
         "${AIR_CODE_DIR}/runtime/llm_datadist/v2/utils/*.cc"
@@ -56,7 +57,6 @@ target_include_directories(llm_engine_base PRIVATE
         ${METADEF_DIR}/inc/external
         ${AIR_CODE_DIR}/inc
         ${AIR_CODE_DIR}/inc/external
-        ${AIR_CODE_DIR}/inc/external/llm_datadist
         ${AIR_CODE_DIR}
         ${AIR_CODE_DIR}/tests/framework/ge_running_env/include
         ${AIR_CODE_DIR}/runtime/heterogeneous

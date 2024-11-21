@@ -13,6 +13,7 @@
 #include <vector>
 #include <cstdlib>
 #include <gtest/gtest.h>
+#include "llm_datadist/llm_error_codes.h"
 #include "ge/ge_api_types.h"
 #include "ge/ge_api.h"
 #include "framework/common/ge_types.h"

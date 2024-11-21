@@ -23,6 +23,7 @@
 using namespace testing;
 
 namespace ge {
+const std::string ATTR_NAME_SERVING_WORKER_LIST = "_serving_worker_list";
 class PsProcessNodeEngineTest : public testing::Test {
  protected:
   void SetUp() {}
@@ -58,8 +59,14 @@ TEST_F(PsProcessNodeEngineTest, BuildGraph_Success_PsNodeEngine) {
 
     CHAIN(NODE("_arg_0", data_0)->NODE("fused_op1", fake_type2_op1)->NODE("Node_Output", net_output));
   };
-
+  std::vector<int32_t> serving_worker_list = {0, 1};
   auto root_graph = ToComputeGraph(dynamic_graph);
+  for (const auto &node : root_graph->GetDirectNode()) {
+    if (node->GetType() == EMBEDDING_TABLE_FIND) {
+      auto op_desc = node->GetOpDesc();
+      (void)AttrUtils::SetListInt(op_desc, ATTR_NAME_SERVING_WORKER_LIST, serving_worker_list);
+    }
+  }
   auto root_model = MakeShared<GeRootModel>();
   EXPECT_EQ(root_model->Initialize(root_graph), SUCCESS);
   root_model->SetModelName(root_graph->GetName());
@@ -89,12 +96,14 @@ TEST_F(PsProcessNodeEngineTest, BuildGraph_Success_PsNodeEngine) {
 }
 
 TEST_F(PsProcessNodeEngineTest, BuildGraph_Success_PsNodeEngine1) {
+  std::vector<int32_t> serving_worker_list = {0, 1};
   DEF_GRAPH(dynamic_graph) {
     auto data_0 = OP_CFG(DATA).InCnt(1).OutCnt(1).Attr(ATTR_NAME_INDEX, 0).TensorDesc(FORMAT_ND, DT_INT32, {16});
 
     auto fake_type2_op1 = OP_CFG(EMBEDDING_TABLE_FIND_AND_INIT).InCnt(1).OutCnt(1)
                               .Attr(ge::ATTR_NAME_PROCESS_NODE_ENGINE_ID, "PS").Attr(ATTR_NAME_TAG_ID, 0)
                               .Attr(ATTR_NAME_MAX_KEY_NUM, 100).Attr(ATTR_NAME_EMBEDDING_DIM, 4)
+                              .Attr(ATTR_NAME_SERVING_WORKER_LIST, serving_worker_list)
                               .Attr(ATTR_NAME_USE_COUNTER_FILTER, 1)
                               .TensorDesc(FORMAT_ND, DT_INT32, {16});
 
@@ -104,6 +113,12 @@ TEST_F(PsProcessNodeEngineTest, BuildGraph_Success_PsNodeEngine1) {
   };
 
   auto root_graph = ToComputeGraph(dynamic_graph);
+  for (const auto &node : root_graph->GetDirectNode()) {
+    if (node->GetType() == EMBEDDING_TABLE_FIND_AND_INIT) {
+      auto op_desc = node->GetOpDesc();
+      (void)AttrUtils::SetListInt(op_desc, ATTR_NAME_SERVING_WORKER_LIST, serving_worker_list);
+    }
+  }
   auto root_model = MakeShared<GeRootModel>();
   EXPECT_EQ(root_model->Initialize(root_graph), SUCCESS);
   root_model->SetModelName(root_graph->GetName());

@@ -153,6 +153,9 @@ TEST_F(PsModelExecutorTest, LoadModel_EmbeddingPsModel_Success) {
     (void) AttrUtils::SetInt(root_graph, ge::ATTR_NAME_MAX_KEY_NUM, 2);
     (void) AttrUtils::SetInt(root_graph, ge::ATTR_NAME_TAG_ID, 0);
     (void) AttrUtils::SetInt(root_graph, "_use_counter_filter", 1);
+    const std::string ATTR_NAME_SERVING_WORKER_LIST = "_serving_worker_list";
+    std::vector<int32_t> serving_worker_list = {0, 1};
+    (void) AttrUtils::SetListInt(root_graph, ATTR_NAME_SERVING_WORKER_LIST, serving_worker_list);
 
     std::map<std::string, std::string> graph_options = GetThreadLocalContext().GetAllGraphOptions();
     graph_options[OPTION_EXEC_RANK_TABLE_ADDR] = "10";

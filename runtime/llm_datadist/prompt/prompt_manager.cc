@@ -332,7 +332,7 @@ ge::Status PromptManager::Initialize(
            flow_graph_manager_.GetNnModelIoInfos()[i].GetInputBatchDimIndex().size());
   }
   link_manager_.Initialize(flow_graph_io_info_.prompt_unlink_input_indices_, flow_graph_io_info_.unlink_output_indices_,
-                           flow_graph_manager_.GetDeployedDeviceNum());
+                           flow_graph_manager_.GetDeployedDeviceNum(), cluster_id_);
   GE_CHK_STATUS_RET(LLMUtils::ParseBatchMode(options, auto_batching_), "[PromptManager] parse batch mode failed.");
   GE_CHK_STATUS_RET(InitializeTaskQueue(options), "Failed to initialize task queue");
   InitModelExecutor();

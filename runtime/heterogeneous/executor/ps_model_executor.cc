@@ -29,6 +29,7 @@ int32_t AicpuLoadModel(void *ptr) {
 #endif
 
 namespace ge {
+constexpr const char* kLoadFunc = "AicpuLoadModel";
 PsModelExecutor::PsModelExecutor(int32_t ps_id) :
     DynamicModelExecutor(true),
     ps_id_(ps_id),
@@ -39,6 +40,43 @@ PsModelExecutor::PsModelExecutor(int32_t ps_id) :
 Status PsModelExecutor::LoadModel(const GeRootModelPtr &root_model,
                                   const ModelQueueParam &model_queue_param) {
   GELOGD("Begin to load model.");
+  GE_CHK_STATUS_RET(PrepareForLoadPsModel(root_model, model_queue_param), "Failed to prepare for loading ps model.");
+
+  // get embedding graph flag
+  auto root_graph = root_model->GetRootGraph();
+  GE_CHECK_NOTNULL(root_graph);
+  int32_t embedding_graph_flag = static_cast<int32_t>(EmbeddingGraphFlag::kOtherFlag);
+  GE_CHK_BOOL_EXEC(AttrUtils::GetInt(root_graph, ATTR_NAME_EMBEDDING_GRAPH_FLAG, embedding_graph_flag), return FAILED,
+                   "Get attr:%s failed, root graph name = %s.",
+                   ATTR_NAME_EMBEDDING_GRAPH_FLAG.c_str(), root_graph->GetName().c_str());
+  embedding_graph_flag_ = static_cast<EmbeddingGraphFlag>(embedding_graph_flag);
+  GELOGI("Embedding_graph_flag_ is %d, root_model name is %s.", embedding_graph_flag, root_graph->GetName().c_str());
+
+  if (embedding_graph_flag_ == EmbeddingGraphFlag::kOtherFlag) {
+    GELOGD("Begin to execute model directly, root_model_name = %s.", root_graph->GetName().c_str());
+    GE_CHK_STATUS_RET(ExecuteDirectly(root_model), "Failed to execute model directly, model_name is %s",
+                      root_graph->GetName().c_str());
+    return SUCCESS;
+  }
+  GE_CHK_STATUS_RET_NOLOG(GetGlobalStepAddr(model_id_));
+  CpuSchedEventDispatcher::GetInstance().Register(aicpu_model_id_, this);
+  GE_CHK_STATUS_RET(LoadWithAicpuSd(root_model, model_queue_param), "Failed to load with aicpusd.");
+  run_thread_ = std::thread([this]() {
+    const auto load_func = reinterpret_cast<int32_t (*)(void *)>(mmDlsym(aicpu_handle_, kLoadFunc));
+    int32_t ret = load_func(&model_.model_info_);
+    if (ret != 0) {
+      GELOGE(FAILED, "Failed to invoke AicpuLoadModel, ret = %d", ret);
+      PublishErrorOutput(ret);
+    }
+    GEEVENT("[LoadWithAicpuSd] success, model_id = %u, device_id = %d, aicpu model_id = %u", model_id_,
+            device_id_, aicpu_model_id_);
+    Run();
+  });
+  return SUCCESS;
+}
+
+Status PsModelExecutor::PrepareForLoadPsModel(const GeRootModelPtr &root_model,
+                                              const ModelQueueParam &model_queue_param) {
   CANN_PROFILING_MODEL_API_START(PsModelLoad);
   is_need_alloc_output_mbuf_ = false;
   GE_CHK_RT_RET(rtGetDevice(&device_id_));
@@ -58,7 +96,6 @@ Status PsModelExecutor::LoadModel(const GeRootModelPtr &root_model,
   GE_CHK_STATUS_RET_NOLOG(ParseModelDesc(root_model));
   GE_CHK_STATUS_RET(CreateFakeAicpuModelAndStream(), "Failed to create aicpu model and stream");
   GE_CHK_STATUS_RET_NOLOG(DoLoadModel(root_model));
-
   const auto end_time = MsprofSysCycleTime();
   const uint32_t info_type = static_cast<uint32_t>(gert::GeProfInfoType::kModelLoad);
   CANN_PROFILING_MODEL_API_END(model_id_, info_type, end_time, PsModelLoad);
@@ -69,29 +106,6 @@ Status PsModelExecutor::LoadModel(const GeRootModelPtr &root_model,
   const size_t model_name_hash = MsprofGetHashId(model_name.c_str(), model_name.length());
   CANN_PROFILING_GRAPH_ID(end_time, static_cast<uint32_t>(mmGetTid()),
                           root_graph->GetGraphID(), model_id_, false, model_name_hash);
-
-  // get embedding graph flag
-  int32_t embedding_graph_flag = static_cast<int32_t>(EmbeddingGraphFlag::kOtherFlag);
-  GE_CHK_BOOL_EXEC(AttrUtils::GetInt(root_graph, ATTR_NAME_EMBEDDING_GRAPH_FLAG, embedding_graph_flag), return FAILED,
-                   "Get attr:%s failed, root graph name = %s.",
-                   ATTR_NAME_EMBEDDING_GRAPH_FLAG.c_str(), root_graph->GetName().c_str());
-  embedding_graph_flag_ = static_cast<EmbeddingGraphFlag>(embedding_graph_flag);
-  GELOGI("Embedding_graph_flag_ is %d, root_model name is %s.", embedding_graph_flag, root_graph->GetName().c_str());
-
-  if (embedding_graph_flag_ == EmbeddingGraphFlag::kOtherFlag) {
-    GELOGD("Begin to execute model directly, root_model_name = %s.", root_graph->GetName().c_str());
-    GE_CHK_STATUS_RET_NOLOG(ExecuteDirectly(root_model));
-    return SUCCESS;
-  }
-  GE_CHK_STATUS_RET_NOLOG(GetGlobalStepAddr(model_id_));
-  CpuSchedEventDispatcher::GetInstance().Register(aicpu_model_id_, this);
-  run_thread_ = std::thread([this]() {
-    SET_THREAD_NAME(pthread_self(), "ge_dpl_psrun");
-    Run();
-  });
-  // load with aicpu-sd
-  GELOGI("Begin to load embedding model with aicpu_sd, root_model_name = %s.", root_graph->GetName().c_str());
-  GE_CHK_STATUS_RET(LoadWithAicpuSd(root_model, model_queue_param), "Failed to load with aicpusd.");
   return SUCCESS;
 }
 
@@ -123,18 +137,7 @@ Status PsModelExecutor::LoadWithAicpuSd(const GeRootModelPtr &root_model, const 
   GE_CHK_STATUS_RET(ps_model_builder_->GenModelCfg(root_model), "Failed to generate model config info.");
   // build model
   GE_CHK_STATUS_RET(ps_model_builder_->Build(), "Failed to build ps CpuSchedModel");
-
   model_.LogModelDesc();
-  const std::string kLoadFunc = "AicpuLoadModel";
-  const auto load_func = reinterpret_cast<int32_t (*)(void *)>(mmDlsym(aicpu_handle_, kLoadFunc.c_str()));
-  GE_CHECK_NOTNULL(load_func);
-  int32_t ret = load_func(&model_.model_info_);
-  if (ret != 0) {
-    GELOGE(FAILED, "Failed to invoke AicpuLoadModelWithEvent, ret = %d", ret);
-    return FAILED;
-  }
-  GEEVENT("[LoadWithAicpuSd] success, model_id = %u, model_name = %s, device_id = %d, aicpu model_id = %u", model_id_,
-          root_model->GetModelName().c_str(), device_id_, aicpu_model_id_);
   return SUCCESS;
 }
 

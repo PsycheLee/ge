@@ -26,9 +26,6 @@ if (NOT ENABLE_TEST)
             ${AIR_CODE_DIR}/runtime/v1
             ${AIR_CODE_DIR}/executor
             ${AIR_CODE_DIR}/runtime/llm_datadist
-            ${AIR_CODE_DIR}/inc
-            ${AIR_CODE_DIR}/inc/external
-            ${AIR_CODE_DIR}/inc/external/llm_datadist
     )
 
     target_link_libraries(llm_wrapper PRIVATE
