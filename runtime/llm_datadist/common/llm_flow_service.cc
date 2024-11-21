@@ -79,7 +79,7 @@ ge::Status LlmWorker::RunFlowFunc(size_t flow_func_index,
   ge::DataFlowInfo data_flow_info;
   GELOGD("[%zu] [%s] Run flow func start", device_index_, flow_func_def.func_name.c_str());
   auto timeout = timeout_;
-  if (flow_func_index == pull_cache_index_) {
+  if ((flow_func_index == pull_cache_index_) || (flow_func_index == transfer_cache_index_)) {
     // 增加Dequeue超时，优先通过UDF FlowFunc超时，防止队列状态被破坏
     timeout += kTimeoutOffset;
   }
@@ -122,6 +122,10 @@ GeApi *LlmWorker::GetGeApi() const {
 
 void LlmWorker::SetPullCacheIndex(size_t pull_cache_index) {
   pull_cache_index_ = pull_cache_index;
+}
+
+void LlmWorker::SetTransferCacheIndex(size_t transfer_cache_index) {
+  transfer_cache_index_ = transfer_cache_index;
 }
 
 LlmFlowService::LlmFlowService(const std::string &role, bool enable_switch_role, uint64_t cluster_id)
@@ -172,6 +176,7 @@ ge::Status LlmFlowService::Initialize(const std::map<ge::AscendString, ge::Ascen
   link_manager_.SetAllGeApis(all_ge_apis);
   for (auto &worker : workers_) {
     worker.SetPullCacheIndex(flow_func_indices_[static_cast<size_t>(FlowFuncType::kPull)]);
+    worker.SetTransferCacheIndex(flow_func_indices_[static_cast<size_t>(FlowFuncType::kTransfer)]);
   }
   return ge::SUCCESS;
 }
