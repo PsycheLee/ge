@@ -281,6 +281,22 @@ class StringUtils {
     result += "]";
     return result;
   }
+
+  template <typename T>
+  static string MapKeyToString(const std::map<string, T> &map) {
+    string result = "[";
+    bool is_first = true;
+    for (const auto& pair : map) {
+      if (is_first) {
+        is_first = false;
+      } else {
+        result += ",";
+      }
+      result += pair.first;
+    }
+    result += "]";
+    return result;
+  }
 };
 }  // namespace fe
 #endif  // FUSION_ENGINE_INC_COMMON_STRING_UTILS_H_

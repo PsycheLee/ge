@@ -1526,7 +1526,7 @@ TEST_F(configuration_st, init_options_context_case5) {
   map<string, string> options;
   options.emplace(ge::ENABLE_SMALL_CHANNEL, "12#$");
   Status ret = config.InitConfigParamFromOptions(options);
-  EXPECT_EQ(ret, FAILED);
+  EXPECT_EQ(ret, SUCCESS);
 
   ge::GetThreadLocalContext().SetGraphOption(options);
   ret = config.InitConfigParamFromContext();
@@ -1539,7 +1539,7 @@ TEST_F(configuration_st, init_options_context_case6) {
   map<string, string> options;
   options.emplace("ge.experiment.quant_bias_optimize", "xxx");
   Status ret = config.InitConfigParamFromOptions(options);
-  EXPECT_EQ(ret, FAILED);
+  EXPECT_EQ(ret, SUCCESS);
 
   ge::GetThreadLocalContext().SetGraphOption(options);
   ret = config.InitConfigParamFromContext();
@@ -1820,7 +1820,7 @@ TEST_F(configuration_st, session_graph_config_params_03) {
   options.emplace(ge::OPTION_EXEC_DISABLE_REUSED_MEMORY, "3");
   config.is_init_ = false;
   Status ret = config.Initialize(options);
-  EXPECT_EQ(ret, FAILED);
+  EXPECT_EQ(ret, SUCCESS);
 
   options.emplace(ge::CUSTOMIZE_DTYPES, "xxx");
   config.is_init_ = false;
@@ -1916,6 +1916,8 @@ TEST_F(configuration_st, get_export_compile_stat) {
   ge::GetThreadLocalContext().SetGraphOption(options);
   config.is_init_ = false;
   ret = config.Initialize(options);
+  EXPECT_EQ(ret, SUCCESS);
+  ret = config.RefreshParameters();
   EXPECT_EQ(ret, FAILED);
 }
 

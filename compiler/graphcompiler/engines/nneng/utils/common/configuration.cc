@@ -442,13 +442,10 @@ Status Configuration::InitConfigParamFromOptions(const std::map<string, string> 
     }
     std::map<string, int64_t> param_str_map = std::get<2>(item.second);
     const auto iter_value = param_str_map.find(iter->second);
-    if (iter_value == param_str_map.cend()) {
-      ErrorMessageDetail err_msg(EM_INPUT_OPTION_INVALID, {iter->second, param_key, "Invalid value"});
-      ReportErrorMessage(err_msg);
-      FE_LOGE("The value[%s] of param[%s] is invalid.", iter->second.c_str(), param_key.c_str());
-      return FAILED;
+    if (iter_value != param_str_map.cend()) {
+      config_param_vec_[static_cast<size_t>(item.first)] = iter_value->second;
+      FE_LOGD("The value of param[%s] is [%s].", param_key.c_str(), iter->second.c_str());
     }
-    config_param_vec_[static_cast<size_t>(item.first)] = iter_value->second;
   }
   for (const std::pair<CONFIG_STR_PARAM, string> &item : kConfigStrParamMap) {
     const auto iter = options.find(item.second);
@@ -480,7 +477,8 @@ Status Configuration::InitConfigParamFromContext() {
     std::map<string, int64_t> param_str_map = std::get<2>(item.second);
     const auto iter_value = param_str_map.find(param_value);
     if (iter_value == param_str_map.cend()) {
-      ErrorMessageDetail err_msg(EM_INPUT_OPTION_INVALID, {param_value, param_key, "Invalid value"});
+      std::string reason = "Valid value is : " + fe::StringUtils::MapKeyToString(param_str_map);
+      ErrorMessageDetail err_msg(EM_INPUT_OPTION_INVALID, {param_value, param_key, reason});
       ReportErrorMessage(err_msg);
       FE_LOGE("The value[%s] of param[%s] is invalid.", param_value.c_str(), param_key.c_str());
       return FAILED;
