@@ -2592,12 +2592,14 @@ TEST_F(DavinciModelTest, davinci_model_execute_no_tiling_without_q) {
           topo_info.rank_size = 8;
           topo_info.notify_handle = reinterpret_cast<void *>(0x800);
           EXPECT_EQ(HcomTopoInfo::Instance().SetGroupTopoInfo("hccl_world_group", topo_info), GRAPH_SUCCESS);
+          EXPECT_EQ(HcomTopoInfo::Instance().SetGroupTopoInfo("hccl_world_group_2", topo_info), GRAPH_SUCCESS);
           return ge::GRAPH_SUCCESS;
         });
 
     for (const auto &node : all_nodes) {
       const auto op_desc = node->GetOpDesc();
       AttrUtils::SetStr(op_desc, "group", "hccl_world_group");
+      AttrUtils::SetStr(op_desc, "test_group", "hccl_world_group_2");
       op_desc->SetAttachedStreamIds({0});
       if (op_desc->GetType() == DATA) {
         op_desc->SetOpKernelLibName("DNN_VM_GE_LOCAL_OP_STORE");
@@ -2642,8 +2644,8 @@ TEST_F(DavinciModelTest, davinci_model_execute_no_tiling_without_q) {
   TBEKernelStore tbe_kernel_store;
   InitKernelTaskDef_TE(graph, *model_task_def, "add", tbe_kernel_store);
   InitEventTaskDef(graph, *model_task_def);
-  InitNotifyTaskDef(graph, *model_task_def, UINT32_MAX);
-  InitNotifyWaitTaskDef(graph, *model_task_def, UINT32_MAX);
+  InitNotifyTaskDef(graph, *model_task_def, UINT32_MAX, "test_group");
+  InitNotifyWaitTaskDef(graph, *model_task_def, UINT32_MAX, "");
   InitFusionTaskDef(graph, *model_task_def);
   InitEndGraphDef(graph, *model_task_def, "output");
   InitProfilerTaskDef(graph, *model_task_def);

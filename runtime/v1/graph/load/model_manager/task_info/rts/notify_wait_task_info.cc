@@ -20,7 +20,7 @@ Status NotifyWaitTaskInfo::SetNotifyHandleByEngine(const std::string &custom_gro
   if (custom_group_name.empty()) {
     GE_ASSERT_TRUE(AttrUtils::GetStr(op_desc_, GROUP_POLICY, group_name));
   } else {
-    GE_ASSERT_TRUE(AttrUtils::GetStr(op_desc_, custom_group_name, group_name));
+    GE_ASSERT_TRUE(AttrUtils::GetStr(op_desc_, custom_group_name.c_str(), group_name));
   }
   std::vector<void *> context_addrs;
   GE_ASSERT_SUCCESS(ArgsFormatUtils::GetHcomHiddenInputs(op_desc_, *davinci_model_, context_addrs));
