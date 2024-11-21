@@ -100,9 +100,9 @@ void InitProfilerTaskDef(const ComputeGraphPtr &graph, domi::ModelTaskDef &model
 
 void InitEventTaskDef(const ComputeGraphPtr &graph, domi::ModelTaskDef &model_def);
 
-void InitNotifyTaskDef(const ComputeGraphPtr &graph, domi::ModelTaskDef &model_def, uint32_t notify_id = 0U);
+void InitNotifyTaskDef(const ComputeGraphPtr &graph, domi::ModelTaskDef &model_def, uint32_t notify_id, const std::string &group_name);
 
-void InitNotifyWaitTaskDef(const ComputeGraphPtr &graph, domi::ModelTaskDef &model_def, uint32_t notify_id = 0U);
+void InitNotifyWaitTaskDef(const ComputeGraphPtr &graph, domi::ModelTaskDef &model_def, uint32_t notify_id, const std::string &group_name);
 
 void InitFftsPlusCaseDefaultDef(const ComputeGraphPtr &graph, domi::FftsPlusCtxDef &ctx_def,
                                 const std::string &op_name);
