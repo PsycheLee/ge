@@ -100,7 +100,7 @@ void InitProfilerTaskDef(const ComputeGraphPtr &graph, domi::ModelTaskDef &model
 
 void InitEventTaskDef(const ComputeGraphPtr &graph, domi::ModelTaskDef &model_def);
 
-void InitNotifyTaskDef(const ComputeGraphPtr &graph, domi::ModelTaskDef &model_def);
+void InitNotifyTaskDef(const ComputeGraphPtr &graph, domi::ModelTaskDef &model_def, uint32_t notify_id = 0U);
 
 void InitNotifyWaitTaskDef(const ComputeGraphPtr &graph, domi::ModelTaskDef &model_def, uint32_t notify_id = 0U);
 

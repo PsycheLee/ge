@@ -9,14 +9,21 @@
 
 #include "graph/load/model_manager/task_info/rts/notify_wait_task_info.h"
 #include "external/hcom/hcom_topo_info.h"
+#include "graph/load/model_manager/task_info/args_format/args_format_utils.h"
 
 namespace ge {
 namespace {
 constexpr const char_t *GROUP_POLICY = "group";
 }
-Status NotifyWaitTaskInfo::SetNotifyHandleByEngine() {
+Status NotifyWaitTaskInfo::SetNotifyHandleByEngine(const std::string &custom_group_name) {
   std::string group_name;
-  GE_ASSERT_TRUE(AttrUtils::GetStr(op_desc_, GROUP_POLICY, group_name));
+  if (custom_group_name.empty()) {
+    GE_ASSERT_TRUE(AttrUtils::GetStr(op_desc_, GROUP_POLICY, group_name));
+  } else {
+    GE_ASSERT_TRUE(AttrUtils::GetStr(op_desc_, custom_group_name, group_name));
+  }
+  std::vector<void *> context_addrs;
+  GE_ASSERT_SUCCESS(ArgsFormatUtils::GetHcomHiddenInputs(op_desc_, *davinci_model_, context_addrs));
   GE_ASSERT_SUCCESS(HcomTopoInfo::Instance().GetGroupNotifyHandle(group_name.c_str(), notify_));
   GELOGI("Get notify %p for %s %s with stream %p and group %s successfully.", notify_, op_desc_->GetNamePtr(),
          op_desc_->GetTypePtr(), stream_, group_name.c_str());
@@ -32,16 +39,14 @@ Status NotifyWaitTaskInfo::Init(const domi::TaskDef &task_def, DavinciModel *con
   davinci_model_ = davinci_model;
   op_index_ = task_def.id();
   GELOGD("NotifyWaitTaskInfo init for op with index: %u.", op_index_);
-  const auto &op_desc = davinci_model_->GetOpByIndex(op_index_);
-  GE_ASSERT_NOTNULL(op_desc);
-  op_desc_ = op_desc.get();
+  op_desc_ = davinci_model_->GetOpByIndex(op_index_);
   GE_ASSERT_NOTNULL(op_desc_);
   GELOGI("NotifyWaitTaskInfo init for %s %s with index: %u.", op_desc_->GetNamePtr(), op_desc_->GetTypePtr(),
          op_index_);
   GE_CHK_STATUS_RET_NOLOG(SetStream(task_def.stream_id(), davinci_model_->GetStreamList()));
   const uint32_t notify_id = task_def.notify_id();
   if (notify_id == UINT32_MAX) {
-    return SetNotifyHandleByEngine();
+    return SetNotifyHandleByEngine(task_def.private_def());
   }
   const auto &notifyList = davinci_model->GetNotifyList();
   if (task_def.notify_id() >= notifyList.size()) {

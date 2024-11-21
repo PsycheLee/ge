@@ -13,6 +13,8 @@
 #include "graph/load/model_manager/task_info/rts/notify_record_task_info.h"
 #include "graph/load/model_manager/davinci_model.h"
 #include "ut/ge/ffts_plus_proto_tools.h"
+#include "external/hcom/hcom_topo_info.h"
+#include "register/hidden_inputs_func_registry.h"
 
 using namespace std;
 
@@ -49,4 +51,41 @@ TEST_F(UtestNotifyRecordTask, init_and_distribute_notify_record_task_info) {
   EXPECT_EQ(task_info.Distribute(), SUCCESS);
 }
 
+TEST_F(UtestNotifyRecordTask, init_and_distribute_engine_notify_record_task_info) {
+  domi::TaskDef task_def;
+  task_def.set_stream_id(0);
+  task_def.set_notify_id(UINT32_MAX);
+
+  DavinciModel model(0, nullptr);
+  rtStream_t stream = nullptr;
+  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
+  model.stream_list_ = {stream};
+  const auto &op_desc = CreateOpDesc("op_name", "op_type");
+  EXPECT_TRUE(AttrUtils::SetStr(op_desc, "group", "hccl_world_group"));
+  EXPECT_TRUE(AttrUtils::SetStr(op_desc, "ep_group", "test_group"));
+  op_desc->SetAttachedStreamIds({0});
+  model.op_list_[op_desc->GetId()] = op_desc;
+  task_def.set_id(op_desc->GetId());
+
+  REG_HIDDEN_INPUTS_FUNC(
+      ge::HiddenInputsType::HCOM, [](const ge::OpDescPtr &op_desc, std::vector<void *> &addr) -> ge::graphStatus {
+    HcomTopoInfo::TopoInfo topo_info;
+    topo_info.rank_size = 8;
+    topo_info.notify_handle = reinterpret_cast<void *>(0x800);
+    EXPECT_EQ(HcomTopoInfo::Instance().SetGroupTopoInfo("hccl_world_group", topo_info), GRAPH_SUCCESS);
+    EXPECT_EQ(HcomTopoInfo::Instance().SetGroupTopoInfo("test_group", topo_info), GRAPH_SUCCESS);
+    return ge::GRAPH_SUCCESS;
+  });
+
+  NotifyRecordTaskInfo task_info;
+  EXPECT_EQ(task_info.Init(task_def, &model), SUCCESS);
+  EXPECT_EQ(task_info.davinci_model_->GetOpByIndex(task_info.op_index_)->GetName(), "op_name");
+  EXPECT_EQ(task_info.Distribute(), SUCCESS);
+
+  task_def.set_private_def("ep_group");
+  EXPECT_EQ(task_info.Init(task_def, &model), SUCCESS);
+  EXPECT_EQ(task_info.davinci_model_->GetOpByIndex(task_info.op_index_)->GetName(), "op_name");
+  EXPECT_EQ(task_info.Distribute(), SUCCESS);
+}
 }  // namespace ge

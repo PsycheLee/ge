@@ -8,9 +8,28 @@
  * ===================================================================================================================*/
 
 #include "graph/load/model_manager/task_info/rts/notify_record_task_info.h"
-#include "graph/load/model_manager/davinci_model.h"
+#include "external/hcom/hcom_topo_info.h"
+#include "graph/load/model_manager/task_info/args_format/args_format_utils.h"
 
 namespace ge {
+namespace {
+constexpr const char_t *GROUP_POLICY = "group";
+}
+Status NotifyRecordTaskInfo::SetNotifyHandleByEngine(const std::string &custom_group_name) {
+  std::string group_name;
+  if (custom_group_name.empty()) {
+    GE_ASSERT_TRUE(AttrUtils::GetStr(op_desc_, GROUP_POLICY, group_name));
+  } else {
+    GE_ASSERT_TRUE(AttrUtils::GetStr(op_desc_, custom_group_name.c_str(), group_name));
+  }
+  std::vector<void *> context_addrs;
+  GE_ASSERT_SUCCESS(ArgsFormatUtils::GetHcomHiddenInputs(op_desc_, *davinci_model_, context_addrs));
+  GE_ASSERT_SUCCESS(HcomTopoInfo::Instance().GetGroupNotifyHandle(group_name.c_str(), notify_));
+  GELOGI("Get notify %p for %s %s with stream %p and group %s successfully.", notify_, op_desc_->GetNamePtr(),
+         op_desc_->GetTypePtr(), stream_, group_name.c_str());
+  return SUCCESS;
+}
+
 Status NotifyRecordTaskInfo::Init(const domi::TaskDef &task_def, DavinciModel *const davinci_model,
                                   const PisToArgs &args, const PisToPersistentWorkspace &persistent_workspace,
                                   const IowAddrs &iow_addrs) {
@@ -20,8 +39,13 @@ Status NotifyRecordTaskInfo::Init(const domi::TaskDef &task_def, DavinciModel *c
   (void)iow_addrs;
   GE_CHECK_NOTNULL(davinci_model);
   davinci_model_ = davinci_model;
+  op_index_ = task_def.id();
+  op_desc_ = davinci_model_->GetOpByIndex(op_index_);
+  GE_ASSERT_NOTNULL(op_desc_);
   GE_CHK_STATUS_RET_NOLOG(SetStream(task_def.stream_id(), davinci_model_->GetStreamList()));
-
+  if (task_def.notify_id() == UINT32_MAX) {
+    return SetNotifyHandleByEngine(task_def.private_def());
+  }
   const auto &notifyList = davinci_model_->GetNotifyList();
   if (task_def.notify_id() >= notifyList.size()) {
     REPORT_INNER_ERROR("E19999", "Task notify_id:%u > model notify size:%zu, check invalid",

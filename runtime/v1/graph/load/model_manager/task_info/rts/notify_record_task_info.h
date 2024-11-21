@@ -11,6 +11,7 @@
 #define GE_GRAPH_LOAD_NEW_MODEL_MANAGER_TASK_INFO_NOTIFY_RECORD_TASK_INFO_H_
 
 #include "graph/load/model_manager/task_info/task_info.h"
+#include "graph/load/model_manager/davinci_model.h"
 
 namespace ge {
 class NotifyRecordTaskInfo : public TaskInfo {
@@ -26,6 +27,8 @@ class NotifyRecordTaskInfo : public TaskInfo {
   Status Distribute() override;
 
  private:
+  Status SetNotifyHandleByEngine(const std::string &custom_group_name);
+  OpDescPtr op_desc_;
   rtNotify_t notify_{nullptr};
   uint32_t op_index_{0U};
   DavinciModel *davinci_model_{nullptr};

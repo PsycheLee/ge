@@ -98,7 +98,7 @@ TEST_F(ProcessPointLoaderTest, LoadProcessPoint_SUCCESS) {
                                    {"target_bin", "libtest.so"},
                                    {"input_num", 2},
                                    {"output_num", 2},
-                                   {"func_list", {{{"func_name", "func1"}}}},
+                                   {"func_list", {{{"func_name", "func1"}, {"stream_input", true}}}},
                                    {"running_resources_info", {{{"type", "cpu"}, {"num", 2}}}}};
     std::ofstream json_file(pp0_config_file);
     json_file << pp0_cfg_json << std::endl;

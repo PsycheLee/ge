@@ -26,8 +26,8 @@ class NotifyWaitTaskInfo : public TaskInfo {
   Status Distribute() override;
 
  private:
-  Status SetNotifyHandleByEngine();
-  OpDesc *op_desc_{nullptr};
+  Status SetNotifyHandleByEngine(const std::string &custom_group_name);
+  OpDescPtr op_desc_;
   rtNotify_t notify_{nullptr};
   uint32_t op_index_{0U};
   DavinciModel *davinci_model_{nullptr};

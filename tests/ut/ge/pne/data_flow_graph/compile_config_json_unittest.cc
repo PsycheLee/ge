@@ -41,6 +41,24 @@ TEST_F(CompileConfigJsonTest, ReadFunctionPpConfigFromJsonFile_InvalidIputsIndex
   remove("./func_pp_config.json");
 }
 
+TEST_F(CompileConfigJsonTest, ReadFunctionPpConfigFromJsonFile_stream_input) {
+  nlohmann::json func_pp_cfg_json = {
+      {"workspace", "xxx_path"},
+      {"target_bin", "libxxx.so"},
+      {"input_num", 2},
+      {"output_num", 2},
+      {"func_list", {{{"func_name", "func1"}, {"stream_input", true}}}},
+      {"cmakelist_path", "CMakeLists.txt"},
+  };
+  std::ofstream json_file("./func_pp_config.json");
+  json_file << func_pp_cfg_json << std::endl;
+  CompileConfigJson::FunctionPpConfig func_pp_cfg = {};
+  EXPECT_EQ(CompileConfigJson::ReadFunctionPpConfigFromJsonFile("./func_pp_config.json", func_pp_cfg), SUCCESS);
+  EXPECT_EQ(func_pp_cfg.funcs.size(), 1);
+  EXPECT_TRUE(func_pp_cfg.funcs[0].stream_input);
+  remove("./func_pp_config.json");
+}
+
 TEST_F(CompileConfigJsonTest, ReadFunctionPpConfigFromJsonFile_compile) {
   nlohmann::json cpu_compiler_json = {
       {"compiler",

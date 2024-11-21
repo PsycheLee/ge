@@ -25,6 +25,7 @@ constexpr char const *kFunctionPpConfigOptionFuncList = "func_list";
 constexpr char const *kFunctionPpConfigOptionFuncListFuncName = "func_name";
 constexpr char const *kFunctionPpConfigOptionFuncListInputsIndex = "inputs_index";
 constexpr char const *kFunctionPpConfigOptionFuncListOutputsIndex = "outputs_index";
+constexpr char const *kFunctionPpConfigOptionFuncListStreamInput = "stream_input";
 constexpr char const *kFunctionPpConfigOptionMakefile = "cmakelist_path";
 constexpr char const *kFunctionPpConfigOptionCompiler = "compiler";
 constexpr char const *kFunctionPpConfigOptionRunningResourcesInfo = "running_resources_info";
@@ -277,6 +278,11 @@ Status CompileConfigJson::CheckFunctionPpConfigFuncListJson(const nlohmann::json
                              "The config option[%s][%zu][%s] value should be at least one func.",
                              kFunctionPpConfigOptionFuncList, i, kFunctionPpConfigOptionFuncListOutputsIndex);
     }
+    if (json_buff[i].contains(kFunctionPpConfigOptionFuncListStreamInput)) {
+      GE_CHK_BOOL_RET_STATUS(json_buff[i][kFunctionPpConfigOptionFuncListStreamInput].is_boolean(), FAILED,
+                             "The config option[%s][%zu][%s] value type should be boolean.",
+                             kFunctionPpConfigOptionFuncList, i, kFunctionPpConfigOptionFuncListStreamInput);
+    }
   }
   return SUCCESS;
 }
@@ -380,6 +386,7 @@ void from_json(const nlohmann::json &json_buff, CompileConfigJson::FunctionDesc 
   Assign(func_desc.func_name, kFunctionPpConfigOptionFuncListFuncName, json_buff);
   Assign(func_desc.inputs_index, kFunctionPpConfigOptionFuncListInputsIndex, json_buff);
   Assign(func_desc.outputs_index, kFunctionPpConfigOptionFuncListOutputsIndex, json_buff);
+  Assign(func_desc.stream_input, kFunctionPpConfigOptionFuncListStreamInput, json_buff);
 }
 
 void from_json(const nlohmann::json &json_buff, CompileConfigJson::RunningResourceInfo &running_resource_info) {
