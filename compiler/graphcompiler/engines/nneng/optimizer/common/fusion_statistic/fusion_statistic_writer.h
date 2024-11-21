@@ -55,7 +55,9 @@ class FusionStatisticWriter {
 
   bool WriteSpecialCharacterToJsonFile(const std::string &file_name, const std::string &str);
 
-  string RealPath(const string &file_name) const;
+  std::string RealPath(const string &file_name) const;
+
+  std::string ConstructTempFileName();
 
   std::mutex file_mutex_;
 
