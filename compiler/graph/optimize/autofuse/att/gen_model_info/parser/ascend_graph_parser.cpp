@@ -28,7 +28,6 @@
 namespace att {
 const std::string kInputNamePrefix = "_input_";
 const std::string kOutputNamePrefix = "_output_";
-const uint32_t kDefaultAlign = 8U;
 
 AxisPosition ConvertAxisType(const ge::Axis::Type &type) {
   static const std::map<ge::Axis::Type, AxisPosition> axis_type_map = {
@@ -43,7 +42,7 @@ AxisPosition ConvertAxisType(const ge::Axis::Type &type) {
   return axis_type_map.at(type);
 }
 
-static std::string DtypeToStr(ge::DataType dtype) {
+std::string DtypeToStr(ge::DataType dtype) {
   static const std::map<ge::DataType, std::string> type_name = {
       {ge::DT_FLOAT, "float32"},
       {ge::DT_FLOAT16, "float16"},
@@ -53,6 +52,31 @@ static std::string DtypeToStr(ge::DataType dtype) {
     return "unknown";
   }
   return type_name.at(dtype);
+}
+
+// 当前所有形态的MemHardware转换关系是确定的，若未来需要按照形态区分，需要根据soc_version进行判断
+Status GetPhyType(const ge::Position pos, ge::MemHardware &phy_type) {
+  static const std::map<ge::Position, ge::MemHardware> def_pos_to_phy = {
+      {ge::Position::POSITION_GM, ge::MemHardware::MEM_HARDWARE_GM},
+      {ge::Position::POSITION_VECIN, ge::MemHardware::MEM_HARDWARE_UB},
+      {ge::Position::POSITION_VECOUT, ge::MemHardware::MEM_HARDWARE_UB},
+  };
+  const auto iter = def_pos_to_phy.find(pos);
+  if (iter == def_pos_to_phy.cend()) {
+    ATTLOGE(PARAM_INVALID, "[Get][PhyType] failed, pos=%d", static_cast<int32_t>(pos));
+    return PARAM_INVALID;
+  }
+  phy_type = iter->second;
+  return SUCCESS;
+}
+
+Status SetAscGraphPhyType(const ge::AscGraph &graph) {
+  for (auto node : graph.GetAllNodes()) {
+    for (size_t i = 0; i < node->outputs().size(); i++) {
+      ATT_CHK_STATUS_RET(GetPhyType(node->outputs[i].mem.position, node->outputs[i].mem.hardware));
+    }
+  }
+  return SUCCESS;
 }
 
 // 获取所有轴对应的原始轴id
@@ -1006,6 +1030,7 @@ Status AscendGraphParser::ParserSparseInfos(const ge::AscGraph &graph) {
 #endif
 
 Status AscendGraphParser::GraphParser(const ge::AscGraph &graph) {
+  ATT_CHK_STATUS_RET(SetAscGraphPhyType(graph));
   ATT_CHK_STATUS_RET(ParserSchedInfo(graph), "Parser sched info failed.");
   ATT_CHK_STATUS_RET(ParserOriginAxis(graph), "Parser origin axis info failed.");
   ATT_CHK_STATUS_RET(CreateSubAxisInfo(graph), "Create sub axis info failed.");

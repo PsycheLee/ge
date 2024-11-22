@@ -24,6 +24,7 @@
 #include "tiling_code_generator.h"
 #include "api_tiling_gen/gen_api_tiling.h"
 #include "graph/utils/graph_utils.h"
+#include "graph/utils/mem_utils.h"
 
 using namespace ge::ascir_op;
 namespace ascir {
@@ -813,6 +814,40 @@ void Add_Layer_Norm_AfterQueBufAllocV3(AscGraph &graph) {
     y->outputs[0].que.id = yQue;
   }
 }
+
+template <int64_t TILING_ENUM>
+void Add_Layer_Norm_AfterQueBufAllocV4(AscGraph &graph) {
+  // Binding to Buffer/Que
+  MemUtils::CreateTQueConfig(Position::POSITION_VECIN, 1, 1).BindTensors(graph.Node("x1Local").outputs[0]);
+  MemUtils::CreateTQueConfig(Position::POSITION_VECIN, 1, 1).BindTensors(graph.Node("x2Local").outputs[0]);
+  MemUtils::CreateTQueConfig(Position::POSITION_VECIN, 1, 1).BindTensors(graph.Node("biasLocal").outputs[0]);
+  MemUtils::CreateTQueConfig(Position::POSITION_VECIN, 1, 1).BindTensors(graph.Node("betaLocal").outputs[0]);
+  MemUtils::CreateTQueConfig(Position::POSITION_VECIN, 1, 1).BindTensors(graph.Node("gammaLocal").outputs[0]);
+  MemUtils::CreateTQueConfig(Position::POSITION_VECOUT, 1, 1).BindTensors(graph.Node("y").outputs[0]);
+  if constexpr (TILING_ENUM == 0) {
+    MemUtils::CreateTQueConfig(Position::POSITION_VECOUT, 1, 1).BindTensors(graph.Node("mean").outputs[0]);
+    MemUtils::CreateTQueConfig(Position::POSITION_VECOUT, 1, 1).BindTensors(graph.Node("mean").outputs[1]);
+    MemUtils::CreateTQueConfig(Position::POSITION_VECOUT, 1, 1).BindTensors(graph.Node("mean").outputs[2]);
+    MemUtils::CreateTQueConfig(Position::POSITION_VECOUT, 1, 1).BindTensors(graph.Node("rstd").outputs[0]);
+    MemUtils::CreateTBufConfig(Position::POSITION_VECIN).BindTensors(graph.Node("one").outputs[0]);
+    MemUtils::CreateTQueConfig(Position::POSITION_VECIN, 1, 1)
+        .BindTensors(graph.Node("y").outputs[0], graph.Node("rstd").outputs[0]);
+  } else if constexpr (TILING_ENUM == 10) {
+    MemUtils::CreateTQueConfig(Position::POSITION_VECOUT, 1, 1).BindTensors(graph.Node("mean").outputs[0]);
+    MemUtils::CreateTQueConfig(Position::POSITION_VECOUT, 1, 1).BindTensors(graph.Node("mean").outputs[1]);
+    MemUtils::CreateTQueConfig(Position::POSITION_VECOUT, 1, 1)
+        .BindTensors(graph.Node("rstd").outputs[0], graph.Node("mean").outputs[2], graph.Node("y").outputs[0]);
+  } else if constexpr (TILING_ENUM == 50) {
+    MemUtils::CreateTQueConfig(Position::POSITION_VECIN, 1, 1).BindTensors(graph.Node("part1").outputs[0]);
+    MemUtils::CreateTQueConfig(Position::POSITION_VECIN, 1, 1).BindTensors(graph.Node("part1").outputs[1]);
+    MemUtils::CreateTQueConfig(Position::POSITION_VECIN, 1, 1)
+        .BindTensors(graph.Node("y").outputs[0], graph.Node("part1").outputs[2], graph.Node("x32").outputs[0]);
+    MemUtils::CreateTQueConfig(Position::POSITION_VECIN, 1, 1)
+        .BindTensors(graph.Node("part1").outputs[3], graph.Node("x32").outputs[0]);
+    MemUtils::CreateTQueConfig(Position::POSITION_VECOUT, 1, 1).BindTensors(graph.Node("part1Final").outputs[0]);
+    MemUtils::CreateTQueConfig(Position::POSITION_VECOUT, 1, 1).BindTensors(graph.Node("part1Final").outputs[1]);
+  }
+}
 }  // namespace ge
 
 TEST_F(TestGenAddLayerNormalModelInfoE2E, case1) {
@@ -871,6 +906,108 @@ TEST_F(TestGenAddLayerNormalModelInfoE2E, case1) {
   ge::Add_Layer_Norm_Welford_Brc_BeforeAutofuseV3(graph_welford_brc);
   ge::Add_Layer_Norm_AfterSchedulerV3<50, 2>(graph_welford_brc);
   ge::Add_Layer_Norm_AfterQueBufAllocV3<50>(graph_welford_brc);
+  graphs.emplace_back(graph_welford_brc);
+
+  att::GenerateModelInfo(graphs, model_info_list);
+  att::MakeJson(model_info_list, json_info);
+
+  TilingCodeGenConfig config;
+  config.path = "./";
+  config.type = TilingImplType::HIGH_PERF;
+  config.gen_extra_infos = true;
+  config.with_tiling_ctx = true;
+  TilingCodeGenerator generator;
+  EXPECT_EQ(generator.GenTilingCode("AddLayerNorm", model_info_list, config), SUCCESS);
+  auto ret = std::system(
+      std::string("cp -r ").append(TOP_DIR).append("/test/st/testcase/tiling_func ./ -f")
+          .c_str());
+  EXPECT_EQ(ret, 0);
+  ret = std::system(std::string("cp ").append(TOP_DIR).append("/test/st/testcase/create_struct.cpp ./ -f").c_str());
+  EXPECT_EQ(ret, 0);
+  ret = std::system("g++ create_struct.cpp -o create_struct");
+  EXPECT_EQ(ret, 0);
+  ret = std::system("./create_struct");
+  EXPECT_EQ(ret, 0);
+  std::cout << "gen struct success!" << std::endl;
+  ret = std::system(std::string("cp ").append(TOP_DIR).append("/test/st/testcase/op_log.h ./tiling_func/include/ -f").c_str());
+  EXPECT_EQ(ret, 0);
+
+  ret = std::system("cp ./tiling_func.cpp ./tiling_func/src/ -f");
+  EXPECT_EQ(ret, 0);
+  ret = std::system("cp ./tiling_data.h ./tiling_func/include/ -f");
+  EXPECT_EQ(ret, 0);
+  ret = std::system("cp ./struct_info.h ./tiling_func/include/ -f");
+  EXPECT_EQ(ret, 0);
+  std::cout << "cp success!" << std::endl;
+
+  std::string run_bash = "cd ./tiling_func/ && bash ./build.sh";
+#ifdef ASCEND_INSTALL_PATH
+  std::string path(ASCEND_INSTALL_PATH);
+  run_bash += " " + path;
+#endif
+  run_bash.append(" ").append(TOP_DIR);
+  std::cout << run_bash << std::endl;
+  ret = std::system(run_bash.c_str());
+  EXPECT_EQ(ret, 0);
+  std::cout << "run bash success!" << std::endl;
+}
+
+TEST_F(TestGenAddLayerNormalModelInfoE2E, case2) {
+  std::vector<ascir::AscGraph> graphs;
+  std::string json_info;
+  std::vector<att::ModelInfo> model_info_list;
+
+  // dtype 固定fp16, 1000
+  // 固定需要输出x-out  100
+  // 分三个模板 normal(0)  slice(1) welford(5)
+  // 固定带bias，并且不需要broadcast 1
+
+  // 1101
+  ascir::AscGraph graph_normal("graph_normal");
+  graph_normal.SetTilingKey(1101u);
+  ge::Add_Layer_Norm_Normal_BeforeAutofuseV3(graph_normal);
+  ge::Add_Layer_Norm_AfterSchedulerV3<0, 1>(graph_normal);
+  ge::Add_Layer_Norm_AfterQueBufAllocV4<0>(graph_normal);
+  graphs.emplace_back(graph_normal);
+
+  // 1102
+  ascir::AscGraph graph_normal_brc("graph_normal_brc");
+  graph_normal_brc.SetTilingKey(1102u);
+  ge::Add_Layer_Norm_Normal_Brc_BeforeAutofuseV3(graph_normal_brc);
+  ge::Add_Layer_Norm_AfterSchedulerV3<0, 2>(graph_normal_brc);
+  ge::Add_Layer_Norm_AfterQueBufAllocV4<0>(graph_normal_brc);
+  graphs.emplace_back(graph_normal_brc);
+
+  // 1111
+  ascir::AscGraph graph_slice("graph_slice");
+  graph_slice.SetTilingKey(1111u);
+  ge::Add_Layer_Norm_Slice_BeforeAutofuseV3(graph_slice);
+  ge::Add_Layer_Norm_AfterSchedulerV3<10, 1>(graph_slice);
+  ge::Add_Layer_Norm_AfterQueBufAllocV4<10>(graph_slice);
+  graphs.emplace_back(graph_slice);
+
+  // 1112
+  ascir::AscGraph graph_slice_brc("graph_slice_brc");
+  graph_slice_brc.SetTilingKey(1112u);
+  ge::Add_Layer_Norm_Slice_Brc_BeforeAutofuseV3(graph_slice_brc);
+  ge::Add_Layer_Norm_AfterSchedulerV3<10, 2>(graph_slice_brc);
+  ge::Add_Layer_Norm_AfterQueBufAllocV4<10>(graph_slice_brc);
+  graphs.emplace_back(graph_slice_brc);
+
+  // 1151
+  ascir::AscGraph graph_welford("graph_welford");
+  graph_welford.SetTilingKey(1151u);
+  ge::Add_Layer_Norm_Welford_BeforeAutofuseV3(graph_welford);
+  ge::Add_Layer_Norm_AfterSchedulerV3<50, 1>(graph_welford);
+  ge::Add_Layer_Norm_AfterQueBufAllocV4<50>(graph_welford);
+  graphs.emplace_back(graph_welford);
+
+  // 1152
+  ascir::AscGraph graph_welford_brc("graph_welford_brc");
+  graph_welford_brc.SetTilingKey(1152u);
+  ge::Add_Layer_Norm_Welford_Brc_BeforeAutofuseV3(graph_welford_brc);
+  ge::Add_Layer_Norm_AfterSchedulerV3<50, 2>(graph_welford_brc);
+  ge::Add_Layer_Norm_AfterQueBufAllocV4<50>(graph_welford_brc);
   graphs.emplace_back(graph_welford_brc);
 
   att::GenerateModelInfo(graphs, model_info_list);
