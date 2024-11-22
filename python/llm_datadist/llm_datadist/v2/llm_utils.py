@@ -232,6 +232,9 @@ class TransferCacheJob:
             rets.append(ret)
         return rets
 
+    def num_transfer_configs(self):
+        return len(self._transfer_configs)
+
 
 class TransferAsyncThread(Thread):
     def __init__(self, transfer_job: TransferCacheJob):
@@ -242,12 +245,16 @@ class TransferAsyncThread(Thread):
     def run(self):
         self._transfer_job.transfer_layers()
 
-    def get_results(self) -> List[LLMStatusCode]:
-        self.join()
+    def get_results(self, timeout) -> List[LLMStatusCode]:
+        self.join(timeout)
+        if self.is_alive():
+            return [LLMStatusCode.LLM_TIMEOUT] * self._transfer_job.num_transfer_configs()
         return self._transfer_job.get_results()
 
-    def get(self) -> LLMStatusCode:
-        self.join()
+    def get(self, timeout) -> LLMStatusCode:
+        self.join(timeout)
+        if self.is_alive():
+            return LLMStatusCode.LLM_TIMEOUT
         rets = self._transfer_job.get_results()
         for ret in rets:
             if ret != LLMStatusCode.LLM_SUCCESS and ret is not None:

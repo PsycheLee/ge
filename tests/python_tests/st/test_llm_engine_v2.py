@@ -11,6 +11,7 @@
 # ======================================================================================================================
 
 import os.path
+import time
 import unittest
 from typing import List, Optional, Union, Tuple
 
@@ -32,6 +33,8 @@ class LayerSynchronizerImpl(LayerSynchronizer):
         self._ret = ret
 
     def synchronize_layer(self, layer_index: int, timeout_in_millis: Optional[int]) -> bool:
+        if layer_index == 0:
+            time.sleep(0.3)
         return self._ret
 
 
@@ -694,10 +697,14 @@ class LlmEngineV2St(unittest.TestCase):
         dst_addrs_2 = [10000000, 20000000, 30000000, 40000000]
         transfer_config_1 = TransferConfig(1, dst_addrs_1, range(0, 3))
         transfer_config_2 = TransferConfig(2, dst_addrs_2, range(2, 4))
-        transfer_configs = [transfer_config_1, transfer_config_2]
+        transfer_configs = (transfer_config_1, transfer_config_2)
         cache_task = kv_cache_manager.transfer_cache_async(kv_cache, LayerSynchronizerImpl(True), transfer_configs)
-        ret = cache_task.synchronize()
-        rets = cache_task.get_results()
+        ret = cache_task.synchronize(0)
+        self.assertEqual(ret, LLMStatusCode.LLM_TIMEOUT)
+        rets = cache_task.get_results(0)
+        self.assertEqual(rets, [LLMStatusCode.LLM_TIMEOUT] * 2)
+        ret = cache_task.synchronize(1000)
+        rets = cache_task.get_results(1000)
         self.assertEqual(ret, LLMStatusCode.LLM_SUCCESS)
         self.assertEqual(rets[0], LLMStatusCode.LLM_SUCCESS)
         self.assertEqual(rets[1], LLMStatusCode.LLM_SUCCESS)
@@ -716,11 +723,15 @@ class LlmEngineV2St(unittest.TestCase):
         self.assertEqual(rets[0], LLMStatusCode.LLM_SUCCESS)
 
         # test sync layer failed
+        transfer_config_1 = TransferConfig(1, dst_addrs_1, range(0, 3))
+        transfer_config_2 = TransferConfig(2, dst_addrs_2, range(2, 4))
+        transfer_configs = (transfer_config_1, transfer_config_2)
         cache_task = kv_cache_manager.transfer_cache_async(kv_cache, LayerSynchronizerImpl(False), transfer_configs)
         ret = cache_task.synchronize()
         rets = cache_task.get_results()
         self.assertNotEqual(ret, LLMStatusCode.LLM_SUCCESS)
         self.assertNotEqual(rets[0], LLMStatusCode.LLM_SUCCESS)
+        self.assertEqual(rets[1], None)
 
         # test transfer failed
         params = TransferCacheParameters(kv_cache, transfer_configs, None, None, None)
@@ -728,6 +739,7 @@ class LlmEngineV2St(unittest.TestCase):
         job.init()
         job.transfer_layers()
         self.assertEqual(job.get_results()[0], LLMStatusCode.LLM_TIMEOUT)
+        self.assertEqual(job.get_results()[1], None)
 
         src_block_indices = [1, 2]
         with self.assertRaisesRegex(LLMException, "transfer from blocks to cache is not supported"):

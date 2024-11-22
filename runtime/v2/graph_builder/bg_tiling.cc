@@ -402,6 +402,14 @@ ge::Status BuildTilingAppendMemCheckArgsSize(const ge::NodePtr &node, const std:
         out_args_sizes.push_back(0L);
         break;
       }
+      case ge::AddrType::PLACEHOLDER: {
+        if (out_args_sizes.size() != 0UL) {
+          out_args_sizes.push_back(-1LL);
+        } else {
+          in_args_sizes.push_back(-1LL);
+        }
+        break;
+      }
       default:  // workspace tiling等无需处理
         break;
     }
