@@ -35,7 +35,6 @@ const char_t *const OPTION_EXEC_RANK_ID = "ge.exec.rankId";
 const char_t *const OPTION_EXEC_POD_NAME = "ge.exec.podName";
 const char_t *const OPTION_EXEC_DEPLOY_MODE = "ge.exec.deployMode";
 const char_t *const OPTION_EXEC_RANK_TABLE_FILE = "ge.exec.rankTableFile";
-const char_t *const GE_AICPU_FLAG = "ge.aicpuFlag";
 const char_t *const OPTION_EXEC_EXTERN_PLUGIN_PATH = "ge.soLoadPath";
 // Dump flag and para
 const char_t *const OPTION_EXEC_ENABLE_DUMP = "ge.exec.enableDump";
@@ -68,11 +67,6 @@ const char_t *const OPTION_EXEC_DATA_INPUTS_SHAPE_RANGE = "ge.exec.dataInputsSha
 const char_t *const OPTION_EXEC_ENABLE_COPY_OUTPUT_ADDR = "ge.exec.enableCopyOutputAddr";
 const char_t *const OPTION_EXEC_GRAPH_EXEC_TIMEOUT = "ge.exec.graphExecTimeout";
 const char_t *const OPTION_EXEC_OPTIMIZE_SHAPE = "ge.exec.dataInputsOptimizeShape";
-// dynamic graph parallel mode in heterogeneous scene
-// "0": execute in parallel with independent streams(default),
-// "1": execute in serial,
-// "2": execute in parallel with single default stream (not recommended)
-const char_t *const OPTION_EXEC_DYNAMIC_GRAPH_PARALLEL_MODE = "ge.experiment.dynamicGraphParallelMode";
 
 // Option key: memory init
 const char_t *const GRAPH_MEMORY_MAX_SIZE = "ge.graphMemoryMaxSize";
@@ -81,22 +75,19 @@ const char_t *const OPTION_EXEC_REUSE_ZERO_COPY_MEMORY = "ge.exec.reuseZeroCopyM
 const char_t *const OPTION_INPUT_REUSE_MEM_INDEXES = "ge.exec.inputReuseMemIndexes";
 const char_t *const OPTION_OUTPUT_REUSE_MEM_INDEXES = "ge.exec.outputReuseMemIndexes";
 const char_t *const OPTION_GRAPH_IO_MEM_ALLOC_MODE = "ge.exec.graphIOMemAllocMode";
-const char_t *const OPTION_FLOW_GRAPH_MEMORY_MAX_SIZE = "ge.flowGraphMemMaxSize";
 
 const std::string ATOMIC_CLEAN_POLICY = "ge.exec.atomicCleanPolicy";
 const std::string MEMORY_OPTIMIZATION_POLICY = "ge.exec.memoryOptimizationPolicy";
 const std::string STATIC_MEMORY_POLICY = "ge.exec.staticMemoryPolicy";
 const char_t *const OPTION_FEATURE_BASE_REFRESHABLE = "ge.featureBaseRefreshable";
 const char_t *const OPTION_CONST_LIFECYCLE = "ge.constLifecycle";
+const char_t *const OPTION_HOST_SCHEDULING_MAX_THRESHOLD = "ge.exec.hostSchedulingMaxThreshold";
 
 const char_t *const OPTION_EXEC_LOGICAL_DEVICE_CLUSTER_DEPLOY_MODE = "ge.exec.logicalDeviceClusterDeployMode";
 const char_t *const OPTION_EXEC_LOGICAL_DEVICE_ID = "ge.exec.logicalDeviceId";
 const char_t *const OPTION_EXEC_MODEL_DEPLOY_MODE = "ge.exec.modelDeployMode";
 const char_t *const OPTION_EXEC_MODEL_DEPLOY_DEVICELIST = "ge.exec.modelDeployDevicelist";
 const char_t *const OPTION_EXEC_ENABLE_FUSION = "ge.exec.enableFusion";
-
-// if the input_size is not bigger than this value, the H2D of those inputs will be merged (H2H2D)
-const char_t *const OPTION_EXEC_INPUT_FUSION_SIZE = "ge.exec.input_fusion_size";
 
 const std::string OPTION_EXEC_CM_CHIEF_IP = "ge.cmChiefIp";
 const std::string OPTION_EXEC_CM_CHIEF_PORT = "ge.cmChiefPort";
@@ -117,9 +108,11 @@ const char_t *const OPTION_EXEC_ROLE_TABLE_ADDR = "ge.exec.roleTableAddr";
 const char_t *const OPTION_EXEC_RANK_TABLE_LEN = "ge.exec.rankTableLen";
 const char_t *const OPTION_EXEC_ROLE_TABLE_LEN = "ge.exec.roleTableLen";
 const char_t *const OPTION_EXEC_WORKER_NUM = "ge.exec.workerNum";
-const char_t *const OPTION_MAX_KEY_NUM = "ge.max_key_num";
+const char_t *const OPTION_EXECUTE_TIMES = "execute_times";
+const char_t *const OPTION_MAX_KEY_NUM = "ge.max_num";
 const char_t *const OPTION_EMBEDDING_DIM = "ge.embedding_dim";
 const char_t *const OPTION_USE_COUNTER_FILTER = "ge.use_counter_filter";
+const char_t *const OPTION_ES_MAX_REMOTEOP_NUM_PER_STREAM = "es_max_remoteop_num_per_stream";
 
 // Option key: Offload
 constexpr char_t const OPTION_EXEC_RANK_MAP[] = "ge.exec.rankMap";
@@ -132,7 +125,6 @@ constexpr char_t const OPTION_EXEC_IS_IN_SHARD_GRAPH[] = "ge.exec.isInShardGraph
 // Option key: host env os & cpu
 const char_t *const OPTION_HOST_ENV_OS = "ge.host_env_os";
 const char_t *const OPTION_HOST_ENV_CPU = "ge.host_env_cpu";
-const char_t *const OPTION_OP_DEPENDENCY_IN_OM = "ge.op_dependency_in_om";
 
 // config value should be a exist dir
 const char_t *const OPTION_GRAPH_COMPILER_CACHE_DIR = "ge.graph_compiler_cache_dir";
@@ -149,36 +141,14 @@ const std::string CLUSTER_CONFIG = "ge.cluster_config";
 const std::string OPTION_HCCL_COMPILER_OFFLINE = "ge.offline_hccl_compile";
 
 // option for screen log
-constexpr const char_t *OPTION_SCREEN_PRINT_MODE = "ge.screen_print_mode";
-
-const char_t *const INPUT_FORMAT = "input_format";
-const char_t *const COMPRESS_WEIGHT_CONF = "compress_weight_conf";
-const char_t *const OPTION_EXEC_VARIABLE_ACC = "ge.exec.variable_acc";
-const char_t *const OPTION_EXEC_OP_DEBUG_CONFIG = "ge.exec.opDebugConfig";
-const char_t *const OPTION_JOB_TYPE = "ge.jobType";
-const char_t *const OPTION_TUNINGPATH = "ge.tuningPath";
-const char_t *const OPTION_AOE_CONFIG_FILE = "ge.aoe_config_file";
-const char_t *const OPTION_SESSION_DEVICE_ID = "ge.session_device_id";
-const char_t *const OPTION_DISTRIBUTE_CONFIG = "distribute_config";
-const char_t *const OPTION_EXEC_HCCL_EXECUTE_TIMEOUT = "ge.exec.hcclExecuteTimeOut";
-const char_t *const OPTION_EXEC_PLACEMENT = "ge.exec.placement";
-const char_t *const OPTION_IS_VAR_INIT_GRAPH = "ge.exec.isVarInitGraph";
-const char_t *const OPTION_EXEC_OVERFLOW = "ge.exec.overflow";
-const char_t *const OPTION_DATAFLOW_DEPLOY_INFO_PATH = "ge.experiment.data_flow_deploy_info_path";
-const char_t *const OPTION_MOMORY_POOL_THRESHOLD = "ge.experiment.memory_pool_threshold";
-const char_t *const OPTION_HCCL_ALGORITHM = "HCCL_algorithm";
-const char_t *const OPTION_ES_CLUSTER_CONFIG = "ge.esClusterConfig";
-const char_t *const OPTION_EXECUTE_TIMES = "execute_times";
-const char_t *const OPTION_ES_MAX_REMOTEOP_NUM_PER_STREAM = "es_max_remoteop_num_per_stream";
-const char_t *const OPTION_HOST_SCHEDULING_MAX_THRESHOLD = "ge.exec.hostSchedulingMaxThreshold";
+const char_t *const OPTION_SCREEN_PRINT_MODE = "ge.screen_print_mode";
 
 // option for experimental
-const char_t *const OPTION_STATIC_MODEL_OPS_LOWER_LIMIT = "ge.exec.static_model_ops_lower_limit";
+constexpr char_t const OPTION_STATIC_MODEL_OPS_LOWER_LIMIT[] = "ge.exec.static_model_ops_lower_limit";
 
 namespace configure_option {
 const char_t *const STREAM_NUM = "ge.streamNum";
 const char_t *const HEAD_STREAM = "ge.headStream";
-const char_t *const AC_PARALLEL_ENABLE = "ac_parallel_enable";
 const char_t *const PERF_LEVEL = "ge.perfLevel";
 const char_t *const ENCRYPT_MODE = "ge.encryptMode";
 const char_t *const EK_FILE = "ge.ekFile";
@@ -197,9 +167,8 @@ const char_t *const TRAIN_FLAG = "ge.trainFlag";
 const char_t *const RUN_FLAG = "ge.runFlag";
 const char_t *const LOCAL_FMKOP_FLAG = "ge.enabledLocalFmkop";
 const char_t *const TBE_PLUGIN_PATH_FLAG = "ge.TBE_plugin_path";
-const char_t *const DDK_VERSION_FLAG = "ge.DDK_version";
-const char_t *const GE_FE_FLAG = "ge.feFlag";
 const char_t *const STREAM_MAX_PARALLEL_NUM = "ge.streamMaxParallelNum";
+const char_t *const AC_PARALLEL_ENABLE = "ac_parallel_enable";
 const char_t *const OUTPUT_DATATYPE = "ge.outputDatatype";
 const char_t *const OP_SELECT_IMPL_MODE = "ge.opSelectImplmode";
 const char_t *const OPTYPELIST_FOR_IMPLMODE = "ge.optypelistForImplmode";
@@ -229,10 +198,8 @@ const char_t *const OP_DEBUG_CONFIG = "op_debug_config";
 const char_t *const ATOMIC_CLEAN_POLICY = "ge.exec.atomicCleanPolicy";
 const char_t *const STATIC_MEMORY_POLICY = "ge.exec.staticMemoryPolicy";
 const char_t *const EXTERNAL_WEIGHT = "ge.externalWeight";
-static const char_t *const QUANT_DUMPABLE = "ge.quant_dumpable";
-const char_t *const QUANT_BIAS_OPTIMIZE = "ge.experiment.quant_bias_optimize";
+const char_t *const QUANT_DUMPABLE = "ge.quant_dumpable";
 static const char_t *const DETERMINISTIC = "ge.deterministic";
-const char_t *const OP_DEBUG_OPTION = "op_debug_option";
 const char_t *const TILING_SCHEDULE_OPTIMIZE = "ge.tiling_schedule_optimize";
 const char_t *const GRAPH_MAX_PARALLEL_MODEL_NUM = "ge.graphMaxParallelModelNum";
 }  // namespace configure_option
@@ -243,10 +210,6 @@ const std::string STREAM_NUM = "ge.streamNum";
 // Configure add head stream to model.
 // its value should be "0" or "1", default value is "0"
 const std::string HEAD_STREAM = "ge.headStream";
-
-// Configure engines such as Aicpu to compute parallelly with other engines in dynamic shape graphs.
-// its value should be "0" or "1", default value is "0"
-const std::string AC_PARALLEL_ENABLE = "ac_parallel_enable";
 
 // Configure perf level by Session constructor options param,
 // its value please see enum PerfLevel, default value is "4"
@@ -320,21 +283,15 @@ const std::string LOCAL_FMKOP_FLAG = "ge.enabledLocalFmkop";
 // this option is to obtain the TBE op plugin path
 const std::string TBE_PLUGIN_PATH_FLAG = "ge.TBE_plugin_path";
 
-// Configure run flag by Session constructor options param,
-// its value should be a path
-// this option is to obtain the DDK Version info
-const std::string DDK_VERSION_FLAG = "ge.DDK_version";
-
-// Configure run flag by Session constructor options param,
-// its value should be a path
-// this option is to obtain fe flag
-const std::string GE_FE_FLAG = "ge.feFlag";
-
 // Configure stream max parallel num only by Session constructor options param,
 // its value should be stream:int, such as "DNN_V100:2,DNN_HCCL:3",
 // default value is "1", such as "DNN_V100:1,DNN_HCCL:1"
 // this option is to obtain stream max parallel num
 const std::string STREAM_MAX_PARALLEL_NUM = "ge.streamMaxParallelNum";
+
+// Configure engines such as Aicpu to compute parallelly with other engines in dynamic shape graphs.
+// its value should be "0" or "1", default value is "0"
+const std::string AC_PARALLEL_ENABLE = "ac_parallel_enable";
 
 // congigure outputDatatype to setting net output type
 const std::string OUTPUT_DATATYPE = "ge.outputDatatype";
@@ -356,8 +313,6 @@ const char_t *const kDynamicBatchSize = "ge.dynamicBatchSize";
 const std::string FUSION_TENSOR_SIZE = "ge.fusionTensorSize";
 
 const std::string INPUT_SHAPE = "ge.inputShape";
-
-const std::string OUTPUT_MAX_SIZE = "ge.outputMaxSize";
 
 const std::string DYNAMIC_NODE_TYPE = "ge.dynamicNodeType";
 // configure whether to use dynamic image size
@@ -419,6 +374,9 @@ const std::string SAVE_ORIGINAL_MODEL = "ge.saveOriginalModel";
 // Save original model file name
 const std::string ORIGINAL_MODEL_FILE = "ge.originalModelFile";
 
+// Output max size
+const std::string OUTPUT_MAX_SIZE = "ge.outputMaxSize";
+
 const char_t *const OPTION_GE_MAX_DUMP_FILE_NUM = "ge.maxDumpFileNum";
 const char_t *const OPTION_GE_MAX_DUMP_FILE_SIZE = "ge.maxDumpFileSize";
 const char_t *const OPTION_GE_MAX_DUMP_OP_NUM = "ge.maxDumpOpNum";
@@ -457,9 +415,6 @@ const std::string INPUT_FP16_NODES = "ge.INPUT_NODES_SET_FP16";
 // Configure debug level, its value should be 0(default), 1 or 2.
 // 0: close debug; 1: open TBE compiler; 2: open ccec compiler
 const std::string OP_DEBUG_LEVEL = "ge.opDebugLevel";
-
-// configure op compile param, example: "oom,-g"
-const std::string OP_DEBUG_OPTION = "op_debug_option";
 
 // Configure model bank path
 const std::string MDL_BANK_PATH_FLAG = "ge.mdl_bank_path";
@@ -511,22 +466,12 @@ const std::string DETERMINISTIC = "ge.deterministic";
 
 const std::string QUANT_DUMPABLE = "ge.quant_dumpable";
 
-const std::string QUANT_BIAS_OPTIMIZE = "ge.experiment.quant_bias_optimize";
-
 // option for tiling sink
 const std::string TILING_SCHEDULE_OPTIMIZE = "ge.tiling_schedule_optimize";
 
 const std::string GRAPH_MAX_PARALLEL_MODEL_NUM = "ge.graphMaxParallelModelNum";
 
 constexpr char_t EVENT[] = "ge.event";
-
-// option for optimization options
-const char_t *const OO_LEVEL = "ge.oo.level";
-const char_t *const OO_CONSTANT_FOLDING = "ge.oo.constantFolding";
-const char_t *const OO_DEAD_CODE_ELIMINATION = "ge.oo.deadCodeElimination";
-
-// Configure statistics of the graph compiler
-const char_t *const OPTION_EXPORT_COMPILE_STAT = "ge.exportCompileStat";
 
 // Graph run mode
 enum GraphRunMode : std::int32_t { PREDICTION = 0, TRAIN };
@@ -643,15 +588,8 @@ static const char_t *const CLUSTER_CONFIG = ge::CLUSTER_CONFIG.c_str();
 static const char_t *const ENABLE_GRAPH_PARALLEL = "ge.enableGraphParallel";
 static const char_t *const GRAPH_PARALLEL_OPTION_PATH = "ge.graphParallelOptionPath";
 static const char_t *const QUANT_DUMPABLE = ge::QUANT_DUMPABLE.c_str();
-static const char_t *const QUANT_BIAS_OPTIMIZE = ge::QUANT_BIAS_OPTIMIZE.c_str();
-static const char_t *const OP_DEPENDENCY_IN_OM = ge::OPTION_OP_DEPENDENCY_IN_OM;
-static const char_t *const OP_DEBUG_OPTION = ge::OP_DEBUG_OPTION.c_str();
 static const char_t *const TILING_SCHEDULE_OPTIMIZE = ge::TILING_SCHEDULE_OPTIMIZE.c_str();
 static const char_t *const GRAPH_MAX_PARALLEL_MODEL_NUM = ge::GRAPH_MAX_PARALLEL_MODEL_NUM.c_str();
-static const char_t *const OO_LEVEL = ge::OO_LEVEL;
-static const char_t *const OO_CONSTANT_FOLDING = ge::OO_CONSTANT_FOLDING;
-static const char_t *const OO_DEAD_CODE_ELIMINATION = ge::OO_DEAD_CODE_ELIMINATION;
-static const char_t *const OPTION_EXPORT_COMPILE_STAT = ge::OPTION_EXPORT_COMPILE_STAT;
 // for interface: aclgrphBuildModel
 #ifdef __GNUC__
 const std::set<std::string> ir_builder_suppported_options = {INPUT_FORMAT,
@@ -674,7 +612,6 @@ const std::set<std::string> ir_builder_suppported_options = {INPUT_FORMAT,
                                                              INPUT_FP16_NODES,
                                                              LOG_LEVEL,
                                                              OP_DEBUG_LEVEL,
-                                                             OP_DEBUG_OPTION,
                                                              DEBUG_DIR,
                                                              OP_COMPILER_CACHE_DIR,
                                                              OP_COMPILER_CACHE_MODE,
@@ -696,11 +633,7 @@ const std::set<std::string> ir_builder_suppported_options = {INPUT_FORMAT,
                                                              GRAPH_PARALLEL_OPTION_PATH,
                                                              QUANT_DUMPABLE,
                                                              TILING_SCHEDULE_OPTIMIZE,
-                                                             GRAPH_MAX_PARALLEL_MODEL_NUM,
-                                                             OO_LEVEL,
-                                                             OO_CONSTANT_FOLDING,
-                                                             OO_DEAD_CODE_ELIMINATION,
-                                                             OPTION_EXPORT_COMPILE_STAT};
+                                                             GRAPH_MAX_PARALLEL_MODEL_NUM};
 
 // for interface: aclgrphParse
 const std::set<std::string> ir_parser_suppported_options = {
@@ -729,7 +662,6 @@ const std::set<std::string> global_options = {CORE_TYPE,
                                               OP_SELECT_IMPL_MODE,
                                               OPTYPELIST_FOR_IMPLMODE,
                                               OP_DEBUG_LEVEL,
-                                              OP_DEBUG_OPTION,
                                               DEBUG_DIR,
                                               OP_COMPILER_CACHE_DIR,
                                               OP_COMPILER_CACHE_MODE,
@@ -738,13 +670,8 @@ const std::set<std::string> global_options = {CORE_TYPE,
                                               OP_DEBUG_CONFIG,
                                               DETERMINISTIC,
                                               CLUSTER_CONFIG,
-                                              OP_DEPENDENCY_IN_OM,
                                               TILING_SCHEDULE_OPTIMIZE,
-                                              GRAPH_MAX_PARALLEL_MODEL_NUM,
-                                              OO_LEVEL,
-                                              OO_CONSTANT_FOLDING,
-                                              OO_DEAD_CODE_ELIMINATION,
-                                              OPTION_EXPORT_COMPILE_STAT};
+                                              GRAPH_MAX_PARALLEL_MODEL_NUM};
 #endif
 }  // namespace ir_option
 }  // namespace ge
