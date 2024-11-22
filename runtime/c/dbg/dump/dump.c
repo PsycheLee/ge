@@ -175,8 +175,8 @@ Status DbgDumpDeInit(void) {
     return SUCCESS;
   }
   SetDumpEnableFlag(false);
-  StopDumpThread();
   rtError_t rtRet = rtDumpDeInit();
+  StopDumpThread();
   DeInitDumpThread();
   FreeDumpConfigRes();
   GELOGI("dbg dump deinit success");

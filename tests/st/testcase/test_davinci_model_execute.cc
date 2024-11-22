@@ -2586,9 +2586,21 @@ TEST_F(DavinciModelTest, davinci_model_execute_no_tiling_without_q) {
     AttrUtils::SetInt(tensor1, ATTR_NAME_TENSOR_DESC_MEM_OFFSET, 1024);
     AttrUtils::SetListInt(tensor1, ATTR_NAME_TENSOR_MAX_SHAPE, max_shape_list);
 
+    REG_HIDDEN_INPUTS_FUNC(
+        ge::HiddenInputsType::HCOM, [](const ge::OpDescPtr &op_desc, std::vector<void *> &addr) -> ge::graphStatus {
+          HcomTopoInfo::TopoInfo topo_info;
+          topo_info.rank_size = 8;
+          topo_info.notify_handle = reinterpret_cast<void *>(0x800);
+          EXPECT_EQ(HcomTopoInfo::Instance().SetGroupTopoInfo("hccl_world_group", topo_info), GRAPH_SUCCESS);
+          EXPECT_EQ(HcomTopoInfo::Instance().SetGroupTopoInfo("hccl_world_group_2", topo_info), GRAPH_SUCCESS);
+          return ge::GRAPH_SUCCESS;
+        });
+
     for (const auto &node : all_nodes) {
       const auto op_desc = node->GetOpDesc();
       AttrUtils::SetStr(op_desc, "group", "hccl_world_group");
+      AttrUtils::SetStr(op_desc, "test_group", "hccl_world_group_2");
+      op_desc->SetAttachedStreamIds({0});
       if (op_desc->GetType() == DATA) {
         op_desc->SetOpKernelLibName("DNN_VM_GE_LOCAL_OP_STORE");
         op_desc->UpdateOutputDesc(0, tensor0);
@@ -2632,8 +2644,8 @@ TEST_F(DavinciModelTest, davinci_model_execute_no_tiling_without_q) {
   TBEKernelStore tbe_kernel_store;
   InitKernelTaskDef_TE(graph, *model_task_def, "add", tbe_kernel_store);
   InitEventTaskDef(graph, *model_task_def);
-  InitNotifyTaskDef(graph, *model_task_def);
-  InitNotifyWaitTaskDef(graph, *model_task_def, UINT32_MAX);
+  InitNotifyTaskDef(graph, *model_task_def, UINT32_MAX, "test_group");
+  InitNotifyWaitTaskDef(graph, *model_task_def, UINT32_MAX, "");
   InitFusionTaskDef(graph, *model_task_def);
   InitEndGraphDef(graph, *model_task_def, "output");
   InitProfilerTaskDef(graph, *model_task_def);
@@ -2658,7 +2670,7 @@ TEST_F(DavinciModelTest, davinci_model_execute_no_tiling_without_q) {
   EXPECT_EQ(HcomTopoInfo::Instance().SetGroupTopoInfo("hccl_world_group", topo_info), GRAPH_SUCCESS);
   {
     GeRootModelPtr ge_root_model = MakeShared<GeRootModel>();
-  ge_root_model->Initialize(graph);
+    ge_root_model->Initialize(graph);
     GeExecutor ge_executor;
     uint32_t model_id = 0;
     EXPECT_NE(ge_executor.LoadModelWithoutQ(model_id, ge_root_model), SUCCESS);
@@ -2667,7 +2679,7 @@ TEST_F(DavinciModelTest, davinci_model_execute_no_tiling_without_q) {
   {
     // Test LoadModelOnline
     GeRootModelPtr ge_root_model = MakeShared<GeRootModel>();
-  ge_root_model->Initialize(graph);
+    ge_root_model->Initialize(graph);
     auto flow_root_model = MakeShared<FlowModel>(graph);
     flow_root_model->AddSubModel(ge_root_model);
     ge_root_model->SetSubgraphInstanceNameToModel(graph->GetName(), ge_model);

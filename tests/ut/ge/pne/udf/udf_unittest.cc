@@ -208,7 +208,9 @@ static ComputeGraphPtr BuildBuiltInUdfComputeGraphWithMapInput() {
   std::vector<NamedAttrs> funcs_attr(2);
   funcs_attr[0].SetName("_BuiltIn_func0");
   std::vector<int64_t> input_map0 = {0};
+  bool stream_input = true;
   funcs_attr[0].SetAttr(dflow::ATTR_NAME_FLOW_FUNC_FUNC_INPUTS_INDEX, AnyValue::CreateFrom(input_map0));
+  funcs_attr[0].SetAttr(dflow::ATTR_NAME_FLOW_FUNC_FUNC_STREAM_INPUT, AnyValue::CreateFrom(stream_input));
   funcs_attr[1].SetName("_BuiltIn_func1");
   std::vector<int64_t> input_map1 = {1};
   funcs_attr[1].SetAttr(dflow::ATTR_NAME_FLOW_FUNC_FUNC_INPUTS_INDEX, AnyValue::CreateFrom(input_map1));

@@ -98,6 +98,10 @@ Status ProcessPointLoader::SetAttrFuncsForFlowFunc(const CompileConfigJson::Func
         func_attr.SetAttr(dflow::ATTR_NAME_FLOW_FUNC_FUNC_OUTPUTS_INDEX, AnyValue::CreateFrom(outputs_idx)),
         "Failed to set attr[%s] for FlowFunc[%s] attr[%s]", dflow::ATTR_NAME_FLOW_FUNC_FUNC_OUTPUTS_INDEX,
         flow_func_desc->GetName().c_str(), dflow::ATTR_NAME_FLOW_FUNC_FUNC_LIST);
+    GE_CHK_STATUS_RET(
+        func_attr.SetAttr(dflow::ATTR_NAME_FLOW_FUNC_FUNC_STREAM_INPUT, AnyValue::CreateFrom(func.stream_input)),
+        "Failed to set attr[%s] for FlowFunc[%s] attr[%s]", dflow::ATTR_NAME_FLOW_FUNC_FUNC_STREAM_INPUT,
+        flow_func_desc->GetName().c_str(), dflow::ATTR_NAME_FLOW_FUNC_FUNC_LIST);
     funcs_attr.emplace_back(func_attr);
   }
   GE_CHK_BOOL_RET_STATUS(AttrUtils::SetListNamedAttrs(flow_func_desc, dflow::ATTR_NAME_FLOW_FUNC_FUNC_LIST, funcs_attr),

@@ -1040,22 +1040,26 @@ void InitEventTaskDef(const ComputeGraphPtr &graph, domi::ModelTaskDef &model_de
   }
 }
 
-void InitNotifyTaskDef(const ComputeGraphPtr &graph, domi::ModelTaskDef &model_def) {
+void InitNotifyTaskDef(const ComputeGraphPtr &graph, domi::ModelTaskDef &model_def, uint32_t notify_id, const std::string &group_name) {
   {
     auto &task_def = *model_def.add_task();
     task_def.set_type(RT_MODEL_TASK_NOTIFY_RECORD);
     task_def.set_stream_id(0);
-    task_def.set_notify_id(0);
+    task_def.set_notify_id(notify_id);
+    task_def.set_private_def(group_name);
   }
 
-  InitNotifyWaitTaskDef(graph, model_def);
+  InitNotifyWaitTaskDef(graph, model_def, notify_id, group_name);
 }
 
-void InitNotifyWaitTaskDef(const ComputeGraphPtr &graph, domi::ModelTaskDef &model_def, uint32_t notify_id) {
+void InitNotifyWaitTaskDef(const ComputeGraphPtr &graph, domi::ModelTaskDef &model_def, uint32_t notify_id, const std::string &group_name) {
   auto &task_def = *model_def.add_task();
   task_def.set_type(RT_MODEL_TASK_NOTIFY_WAIT);
   task_def.set_stream_id(0);
   task_def.set_notify_id(notify_id);
+  if (!group_name.empty()) {
+    task_def.set_private_def(group_name);
+  }
 }
 
 void InitFusionTaskDef(const ComputeGraphPtr &graph, domi::ModelTaskDef &model_def) {
