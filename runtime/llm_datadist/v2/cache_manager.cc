@@ -30,7 +30,9 @@ class CopyJob {
       }
       auto fut = pool_.commit([this, dst, dest_max, src, count, kind]() -> ge::Status {
         (void) rtCtxSetCurrent(rt_context_);
-        GE_CHK_RT_RET(rtMemcpyEx(dst, dest_max, src, count, kind));
+        const auto ret = mbuf_involved_ ? rtMemcpyEx(dst, dest_max, src, count, kind) :
+                         rtMemcpy(dst, dest_max, src, count, kind);
+        GE_CHK_BOOL_RET_STATUS(ret == RT_ERROR_NONE, ge::RT_FAILED, "failed to copy cache, rt_ret = 0x%X", ret);
         return ge::SUCCESS;
       });
       GE_CHK_BOOL_RET_STATUS(fut.valid(), ge::FAILED, "Failed to commit copy task");
