@@ -46,16 +46,19 @@ namespace ge {
 DumpOp::~DumpOp() {
   if (proto_dev_mem_ != nullptr) {
     (void)rtFree(proto_dev_mem_);
+    proto_dev_mem_ = nullptr;
   }
+
   if (proto_size_dev_mem_ != nullptr) {
     (void)rtFree(proto_size_dev_mem_);
+    proto_size_dev_mem_ = nullptr;
   }
+
   if (dev_mem_unload_ !=nullptr) {
     (void)rtFree(dev_mem_unload_);
+    dev_mem_unload_ = nullptr;
   }
-  proto_dev_mem_ = nullptr;
-  proto_size_dev_mem_ = nullptr;
-  dev_mem_unload_ = nullptr;
+
   if (launch_kernel_args_dev_mem_ != nullptr) {
     GE_CHK_RT(rtFree(launch_kernel_args_dev_mem_));
     launch_kernel_args_dev_mem_ = nullptr;
@@ -80,25 +83,19 @@ void DumpOp::SetDynamicModelInfo(const std::string &dynamic_model_name, const st
 static void SetLoopAddrToOpMapping(const uintptr_t step_id, const uintptr_t loop_per_iter,
                                    const uintptr_t loop_cond,
                                    toolkit::aicpu::dump::OpMappingInfo &op_mapping_info) {
+  GELOGI("step_id: %lu, loop_per_iter:%lu, loop_cond: %lu.", static_cast<uint64_t>(step_id),
+         static_cast<uint64_t>(loop_per_iter), static_cast<uint64_t>(loop_cond));
+
   if (step_id != 0U) {
-    GELOGI("Exists step_id.");
     op_mapping_info.set_step_id_addr(static_cast<uint64_t>(step_id));
-  } else {
-    GELOGI("step_id is null.");
   }
 
   if (loop_per_iter != 0U) {
-    GELOGI("Exists loop_per_iter.");
     op_mapping_info.set_iterations_per_loop_addr(static_cast<uint64_t>(loop_per_iter));
-  } else {
-    GELOGI("loop_per_iter is null.");
   }
 
   if (loop_cond != 0U) {
-    GELOGI("Exists loop_cond.");
     op_mapping_info.set_loop_cond_addr(static_cast<uint64_t>(loop_cond));
-  } else {
-    GELOGI("loop_cond is null.");
   }
 }
 

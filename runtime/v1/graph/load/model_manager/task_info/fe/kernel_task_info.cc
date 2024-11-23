@@ -561,8 +561,8 @@ Status KernelTaskInfo::Distribute() {
     }
   }
 
-  GELOGI("KernelTaskInfo Distribute Success, op: %s taskid:%d sktid:%d stubfunc:%p blockdim:%d streamid:%u",
-         op_desc_->GetName().c_str(), task_id_, skt_id_, stub_func_, block_dim_, stream_id_);
+  GELOGI("KernelTaskInfo Distribute Success, op: %s taskid:%d sktid:%d stubfunc:%p blockdim:%d streamid:%u dump_flag:%u",
+         op_desc_->GetName().c_str(), task_id_, skt_id_, stub_func_, block_dim_, stream_id_, dump_flag_);
   op_desc_.reset(); // Not hold OpDesc after distribute.
   return SUCCESS;
 }
@@ -2228,17 +2228,15 @@ Status KernelTaskInfo::InitAicpuTaskExtInfo(const std::string &ext_info) {
   GE_ASSERT_NOTNULL(ex_handle);
   GE_CHK_STATUS_RET(ex_handle->UpdateSessionInfoId(davinci_model_->GetSessionId()),
                     "[Update][SessionInfoSessionId] failed, op:%s", op_desc_->GetName().c_str());
-  GELOGD("Update aicpu_task ext_info session_info session_id is %lu", davinci_model_->GetSessionId());
   GE_CHK_STATUS_RET(ex_handle->UpdateExecuteMode(true), "[Update][ExecuteMode] failed, op:%s",
                     op_desc_->GetName().c_str());
-  GELOGD("Update aicpu_task ext_info bit_map execute mode to 1.");
+
   deploy_type_flag_ = ex_handle->GetDeployTypeFlag();
   qos_level_flag_ = ex_handle->GeQosLevelFlag();
 
   bool all_shape = false;
   (void)AttrUtils::GetBool(op_desc_, kAllShapeInAicpu, all_shape);
   if (all_shape) {
-    GELOGD("Aicpu all_shape kernel need to update io shape.");
     for (uint32_t i = 0U; i < static_cast<uint32_t>(op_desc_->GetInputsSize()); i++) {
       const auto input_desc = op_desc_->MutableInputDesc(i);
       GE_CHECK_NOTNULL(input_desc);
@@ -2257,7 +2255,6 @@ Status KernelTaskInfo::InitAicpuTaskExtInfo(const std::string &ext_info) {
 
   std::vector<int64_t> space_type;
   const bool has_space_type = ge::AttrUtils::GetListInt(op_desc_, ATTR_NAME_AICPU_WORKSPACE_TYPE, space_type);
-  GELOGI("Aicpu workspace_info has_space_type=%d", static_cast<int32_t>(has_space_type));
   if (has_space_type) {
     const auto result = std::find(space_type.begin(), space_type.end(), ge::AicpuWorkSpaceType::CUST_LOG);
     if (result != space_type.end()) {
@@ -2275,8 +2272,12 @@ Status KernelTaskInfo::InitAicpuTaskExtInfo(const std::string &ext_info) {
   }
 
   (void)AttrUtils::GetBool(op_desc_, ATTR_NAME_IS_BLOCKING_OP, is_blocking_aicpu_op_);
-  GELOGD("Get op:%s attribute(is_blocking_op), value:%d", op_desc_->GetName().c_str(),
-         static_cast<int32_t>(is_blocking_aicpu_op_));
+  GELOGI(
+      "op:%s ext_info: session_id: %lu, deploy_type_flag: %d, qos_level_flag: %u, all_shape: %d, "
+      "aicpu_workspace_type: %d, is_blocking_op:%d",
+      op_desc_->GetName().c_str(), davinci_model_->GetSessionId(), deploy_type_flag_, qos_level_flag_,
+      static_cast<int32_t>(all_shape), static_cast<int32_t>(has_space_type),
+      static_cast<int32_t>(is_blocking_aicpu_op_));
 
   if (UpdateEventIdForAicpuBlockingOp(*ex_handle) != SUCCESS) {
     GELOGE(FAILED, "[Call][UpdateEventIdForAicpuBlockingOp] failed for op:%s(%s)", op_desc_->GetName().c_str(),
