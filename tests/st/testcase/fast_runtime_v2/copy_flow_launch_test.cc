@@ -39,6 +39,7 @@ constexpr size_t kTilingAddrOffsetNum = 1U;
 constexpr size_t kOverflowAddrNum = 1U;
 constexpr size_t kWorkspaceNum = 16;
 constexpr size_t kTilingDataLen = 8U;
+constexpr size_t kTilingDfxAppend = 8U;
 struct FakeArgsInfo {
   ::domi::ArgsInfo::ArgsType arg_type;
   ::domi::ArgsInfo::ArgsFormat arg_fmt;
@@ -80,7 +81,7 @@ size_t GetTilingAddrOffset(size_t l1_addr_num) {
   return (l1_addr_num + kShapeBufferNum + kWorkspaceNum) * sizeof(TensorAddress);
 }
 size_t GetArgsSize(size_t args_info_num, size_t merged_copy_addr_num, size_t host_input_data_num) {
-  size_t host_input_data_offset = GetTilingDataOffset(args_info_num) + kTilingDataLen;
+  size_t host_input_data_offset = GetTilingDataOffset(args_info_num) + kTilingDataLen + kTilingDfxAppend;
   return host_input_data_offset + merged_copy_addr_num * sizeof(TensorAddress) + host_input_data_num * 4U;
 }
 size_t GetArgsSizeNew(const NodePtr node, size_t l1_addr_num, size_t host_input_data_num) {
@@ -335,7 +336,7 @@ TEST_F(GraphExecutorWithCopyFlowLaunchKernelUnitTest, SingleNodeAiCore_CopyFlowL
   auto add_launch_args = runtime_stub.GetRtsRuntimeStub().PopLaunchArgsByStubName("te_add_12345");
   ASSERT_NE(add_launch_args, nullptr);
   EXPECT_EQ(add_launch_args->GetStream(), stream);
-  EXPECT_EQ(add_launch_args->GetArgsEx()->argsSize, 176);
+  EXPECT_EQ(add_launch_args->GetArgsEx()->argsSize, 184);
   EXPECT_EQ(add_launch_args->GetArgsEx()->tilingAddrOffset, 152);
   EXPECT_EQ(add_launch_args->GetArgsEx()->tilingDataOffset, 168);
   EXPECT_EQ(add_launch_args->GetArgsEx()->hostInputInfoNum, 0);
@@ -999,7 +1000,7 @@ TEST_F(GraphExecutorWithCopyFlowLaunchKernelUnitTest, SingleNodeAiCore_BinaryArg
   auto add_launch_args = runtime_stub.GetRtsRuntimeStub().PopLaunchArgsByStubName("te_add_12345");
   ASSERT_NE(add_launch_args, nullptr);
   EXPECT_EQ(add_launch_args->GetStream(), stream);
-  EXPECT_EQ(add_launch_args->GetArgsEx()->argsSize, 192);
+  EXPECT_EQ(add_launch_args->GetArgsEx()->argsSize, 200);
   EXPECT_EQ(add_launch_args->GetArgsEx()->tilingAddrOffset, 168);
   EXPECT_EQ(add_launch_args->GetArgsEx()->tilingDataOffset, 184);
   EXPECT_EQ(add_launch_args->GetArgsEx()->hostInputInfoNum, 0);

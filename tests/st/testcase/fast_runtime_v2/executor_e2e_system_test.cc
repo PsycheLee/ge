@@ -60,7 +60,7 @@ class GraphExecutorWithKernelUnitTest : public bg::BgTest {
     memory::RtsCachingMemAllocator::GetAllocator(0, RT_MEMORYINFO_HBM)->Recycle();
     memory::RtsCachingMemAllocator::device_id_to_allocators_.clear();
   }
-  
+
   void TearDown() override {
     Test::TearDown();
     system("rm -f ./version.info");
@@ -925,7 +925,7 @@ TEST_F(GraphExecutorWithKernelUnitTest, SingleStringNodeAiCpu_ExecuteSuccess) {
 
   ConstructStringTensor(i0.holder.get());
   ConstructStringTensor(i1.holder.get());
-  
+
   rtStream_t stream;
   ASSERT_EQ(rtStreamCreate(&stream, static_cast<int32_t>(RT_STREAM_PRIORITY_DEFAULT)), RT_ERROR_NONE);
   auto i3 = FakeValue<uint64_t>(reinterpret_cast<uint64_t>(stream));
@@ -1206,15 +1206,15 @@ TEST_F(GraphExecutorWithKernelUnitTest, DataFlowOnMainRootLast_ExecuteSuccess) {
   auto mem_block = allocator->Malloc(2048UL);
   auto outputs = FakeTensors({2}, 1, mem_block->GetAddr());
 
-  auto i0 = FakeValue<Tensor>(Tensor{{{1, 2, 3, 4}, {1, 2, 3, 4}}, 
-                              {ge::FORMAT_ND, ge::FORMAT_ND, {}}, 
-                              kOnDeviceHbm, 
-                              ge::DT_FLOAT, 
+  auto i0 = FakeValue<Tensor>(Tensor{{{1, 2, 3, 4}, {1, 2, 3, 4}},
+                              {ge::FORMAT_ND, ge::FORMAT_ND, {}},
+                              kOnDeviceHbm,
+                              ge::DT_FLOAT,
                               mem_block->GetAddr()});
-  auto i1 = FakeValue<Tensor>(Tensor{{{1, 2, 3, 4}, {1, 2, 3, 4}}, 
-                              {ge::FORMAT_ND, ge::FORMAT_ND, {}}, 
-                              kOnDeviceHbm, 
-                              ge::DT_FLOAT, 
+  auto i1 = FakeValue<Tensor>(Tensor{{{1, 2, 3, 4}, {1, 2, 3, 4}},
+                              {ge::FORMAT_ND, ge::FORMAT_ND, {}},
+                              kOnDeviceHbm,
+                              ge::DT_FLOAT,
                               mem_block->GetAddr()});
   auto inputs = std::vector<Tensor *>({i0.holder.get(), i1.holder.get()});
 

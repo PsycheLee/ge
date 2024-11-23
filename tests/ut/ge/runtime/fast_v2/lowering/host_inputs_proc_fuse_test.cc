@@ -60,6 +60,8 @@ class HostInputsProcFuseUT : public testing::Test {};
  *
  *
  */
+
+
 TEST_F(HostInputsProcFuseUT, TestSingleAicoreGraph) {
   auto compute_graph = ShareGraph::BuildSingleNodeGraph();
   compute_graph->TopologicalSorting();
@@ -83,12 +85,12 @@ TEST_F(HostInputsProcFuseUT, TestSingleAicoreGraph) {
                                         {"AllocModelOutTensor", 1},
                                         {"EnsureTensorAtOutMemory", 1},
                                         {"CalcTensorSizeFromShape", 1},
-                                        {"CalcTensorSizeFromStorage", 2},
+                                        {"CalcTensorSizeFromStorage", 3},
                                         {"Data", 6},
                                         {"FreeBatchHbm", 1},
                                         {"FreeMemory", 3},
                                         {"InferShape", 1},
-                                        {"InnerData", 24},
+                                        {"InnerData", 30},
                                         {"LaunchKernelWithHandle", 1},
                                         {"CopyFlowLaunch", 1},
                                         {"SplitRtStreams", 1},
@@ -98,7 +100,8 @@ TEST_F(HostInputsProcFuseUT, TestSingleAicoreGraph) {
                                         {"SelectL2Allocator", 1},
                                         {"SplitTensor", 2},
                                         {"Tiling", 1},
-                                        {"TilingAppendWorkspace", 1}}),
+                                        {"TilingAppendWorkspace", 1},
+                                        {"TilingAppendDfxInfo", 1}}),
             "success");
 
   auto netoutput = ge::ExecuteGraphUtils::FindNodeFromAllNodes(main_graph, "NetOutput");
@@ -193,12 +196,12 @@ TEST_F(HostInputsProcFuseUT, TestTwoAicoreGraph) {
                                         {"AllocModelOutTensor", 1},
                                         {"EnsureTensorAtOutMemory", 1},
                                         {"CalcTensorSizeFromShape", 2},
-                                        {"CalcTensorSizeFromStorage", 2},
+                                        {"CalcTensorSizeFromStorage", 4},
                                         {"Data", 6},
                                         {"FreeBatchHbm", 2},
                                         {"FreeMemory", 5},
                                         {"InferShape", 2},
-                                        {"InnerData", 35},
+                                        {"InnerData", 47},
                                         {"LaunchKernelWithHandle", 2},
                                         {"SplitRtStreams", 1},
                                         {"CopyFlowLaunch", 2},
@@ -208,7 +211,8 @@ TEST_F(HostInputsProcFuseUT, TestTwoAicoreGraph) {
                                         {"SelectL2Allocator", 1},
                                         {"SplitTensor", 2},
                                         {"Tiling", 2},
-                                        {"TilingAppendWorkspace", 2}}),
+                                        {"TilingAppendWorkspace", 2},
+                                        {"TilingAppendDfxInfo", 2}}),
             "success");
 
   auto netoutput = ge::ExecuteGraphUtils::FindNodeFromAllNodes(main_graph, "NetOutput");

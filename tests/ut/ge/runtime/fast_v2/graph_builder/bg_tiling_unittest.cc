@@ -281,6 +281,7 @@ class BgTilingUT : public BgTestAutoCreateFrame {
   std::unique_ptr<GraphFrame> de_init_frame_;
 };
 
+
 TEST_F(BgTilingUT, BgTiling_TopoCorrect) {
   auto in_shape0 = ValueHolder::CreateFeed(0);
   auto in_shape1 = ValueHolder::CreateFeed(1);
@@ -303,7 +304,9 @@ auto root_model = GeModelBuilder(graph).BuildGeRootModel();
 
   // check main 图中节点数量
   ASSERT_EQ(ExeGraphSummaryChecker(exe_graph).StrictAllNodeTypes(
-                {{"Data", 6}, {"Tiling", 1}, {"TilingParse", 1}, {"InnerData", 1}, {"SplitRtStreams", 1}, {"Const", 4}}),
+                {{"Data", 6}, {"Tiling", 1}, {"TilingAppendDfxInfo", 1},
+                {"TilingParse", 1}, {"InnerData", 1}, {"SplitRtStreams", 1}, {"Const", 10},
+                {"CalcTensorSizeFromStorage", 1}}),
             "success");
   ge::DumpGraph(init_frame_->GetExecuteGraph().get(), "TilingUTInit");
 
@@ -350,8 +353,9 @@ auto root_model = GeModelBuilder(graph).BuildGeRootModel();
   ge::DumpGraph(exe_graph, "TilingUT");
 
   ASSERT_EQ(ExeGraphSummaryChecker(exe_graph).StrictAllNodeTypes(
-                {{"Data", 6}, {"Tiling", 1}, {"TilingParse", 1}, {"InnerData", 1}, {"SplitRtStreams", 1}, {"Const", 5},
-                 {"TilingAppendWorkspace", 1}}), "success");
+                {{"Data", 6}, {"Tiling", 1}, {"TilingParse", 1}, {"InnerData", 1}, {"SplitRtStreams", 1}, {"Const", 11},
+                 {"TilingAppendWorkspace", 1}, {"TilingAppendDfxInfo", 1}, {"CalcTensorSizeFromStorage", 1}}),
+                 "success");
   TilingTopoCorrect(exe_graph, tiling_rets, {in_shape0, in_shape1, out_shape}, platform);
   ASSERT_EQ(tiling_rets.size(), TilingContext::kOutputNum);
 }
@@ -382,8 +386,8 @@ auto root_model = GeModelBuilder(graph).BuildGeRootModel();
   DumpGraph(exe_graph, "TilingUT");
 
   ASSERT_EQ(ExeGraphSummaryChecker(exe_graph).StrictAllNodeTypes(
-            {{"Data", 6}, {"TilingParse", 1}, {"InnerData", 1}, {"SplitRtStreams", 1}, {"Const", 8},
-             {"FallibleTiling", 1}, {"TilingAppendMemCheck", 1}, {"CalcTensorSizeFromStorage", 1}}), "success");
+            {{"Data", 6}, {"TilingParse", 1}, {"InnerData", 1}, {"SplitRtStreams", 1}, {"Const", 10},
+             {"FallibleTiling", 1}, {"TilingAppendDfxInfo", 1}, {"CalcTensorSizeFromStorage", 1}}), "success");
   TilingTopoCorrect(exe_graph, tiling_rets, {in_shape0, in_shape1, out_shape}, platform);
   ASSERT_EQ(tiling_rets.size(), TilingContext::kOutputNum + 1);
 }
@@ -420,8 +424,8 @@ TEST_F(BgTilingUT, BgTiling_TopoCorrect_FallibleTiling_MemCheck2) {
   DumpGraph(exe_graph, "TilingUT");
 
   ASSERT_EQ(ExeGraphSummaryChecker(exe_graph).StrictAllNodeTypes(
-            {{"Data", 6}, {"TilingParse", 1}, {"InnerData", 1}, {"SplitRtStreams", 1}, {"Const", 8},
-             {"FallibleTiling", 1}, {"TilingAppendMemCheck", 1}, {"CalcTensorSizeFromStorage", 1}}), "success");
+            {{"Data", 6}, {"TilingParse", 1}, {"InnerData", 1}, {"SplitRtStreams", 1}, {"Const", 10},
+             {"FallibleTiling", 1}, {"TilingAppendDfxInfo", 1}, {"CalcTensorSizeFromStorage", 1}}), "success");
   TilingTopoCorrect(exe_graph, tiling_rets, {in_shape0, in_shape1, out_shape}, platform);
   ASSERT_EQ(tiling_rets.size(), TilingContext::kOutputNum + 1);
   options.clear();
@@ -460,8 +464,8 @@ TEST_F(BgTilingUT, BgTiling_TopoCorrect_FallibleTiling_MemCheck3) {
   DumpGraph(exe_graph, "TilingUT");
 
   ASSERT_EQ(ExeGraphSummaryChecker(exe_graph).StrictAllNodeTypes(
-            {{"Data", 6}, {"TilingParse", 1}, {"InnerData", 1}, {"SplitRtStreams", 1}, {"Const", 8},
-             {"FallibleTiling", 1}, {"TilingAppendMemCheck", 1}, {"CalcTensorSizeFromStorage", 1}}), "success");
+            {{"Data", 6}, {"TilingParse", 1}, {"InnerData", 1}, {"SplitRtStreams", 1}, {"Const", 10},
+             {"FallibleTiling", 1}, {"TilingAppendDfxInfo", 1}, {"CalcTensorSizeFromStorage", 1}}), "success");
   TilingTopoCorrect(exe_graph, tiling_rets, {in_shape0, in_shape1, out_shape}, platform);
   ASSERT_EQ(tiling_rets.size(), TilingContext::kOutputNum + 1);
   options.clear();
@@ -494,8 +498,8 @@ auto root_model = GeModelBuilder(graph).BuildGeRootModel();
   DumpGraph(exe_graph, "TilingUT");
 
   ASSERT_EQ(ExeGraphSummaryChecker(exe_graph).StrictAllNodeTypes(
-            {{"Data", 6}, {"Tiling", 1}, {"TilingParse", 1}, {"InnerData", 1}, {"SplitRtStreams", 1}, {"Const", 9},
-            {"TilingAppendWorkspace", 1}, {"TilingAppendMemCheck", 1}, {"CalcTensorSizeFromStorage", 1}}), "success");
+            {{"Data", 6}, {"Tiling", 1}, {"TilingParse", 1}, {"InnerData", 1}, {"SplitRtStreams", 1}, {"Const", 11},
+            {"TilingAppendWorkspace", 1}, {"TilingAppendDfxInfo", 1}, {"CalcTensorSizeFromStorage", 1}}), "success");
   TilingTopoCorrect(exe_graph, tiling_rets, {in_shape0, in_shape1, out_shape}, platform);
   ASSERT_EQ(tiling_rets.size(), TilingContext::kOutputNum);
 }
@@ -550,8 +554,8 @@ TEST_F(BgTilingUT, BgTiling_TopoCorrect_MemCheck2) {
   DumpGraph(exe_graph, "TilingUT");
 
   ASSERT_EQ(ExeGraphSummaryChecker(exe_graph).StrictAllNodeTypes(
-            {{"Data", 4}, {"Tiling", 1}, {"TilingParse", 1}, {"InnerData", 1}, {"Const", 8},
-            {"TilingAppendWorkspace", 1}, {"TilingAppendMemCheck", 1}, {"CalcTensorSizeFromStorage", 1}}), "success");
+            {{"Data", 4}, {"Tiling", 1}, {"TilingParse", 1}, {"InnerData", 1}, {"Const", 10},
+            {"TilingAppendWorkspace", 1}, {"TilingAppendDfxInfo", 1}, {"CalcTensorSizeFromStorage", 1}}), "success");
   TilingTopoCorrect(exe_graph, tiling_rets, {in_shape0, in_shape1, out_shape}, platform);
   ASSERT_EQ(tiling_rets.size(), TilingContext::kOutputNum);
 }
@@ -607,8 +611,8 @@ TEST_F(BgTilingUT, BgTiling_TopoCorrect_MemCheck3) {
   DumpGraph(exe_graph, "TilingUT");
 
   ASSERT_EQ(ExeGraphSummaryChecker(exe_graph).StrictAllNodeTypes(
-                {{"Data", 4}, {"Tiling", 1}, {"TilingParse", 1}, {"InnerData", 1}, {"Const", 8},
-                 {"TilingAppendWorkspace", 1}, {"TilingAppendMemCheck", 1}, {"CalcTensorSizeFromStorage", 1}}), "success");
+                {{"Data", 4}, {"Tiling", 1}, {"TilingParse", 1}, {"InnerData", 1}, {"Const", 10},
+                 {"TilingAppendWorkspace", 1}, {"TilingAppendDfxInfo", 1}, {"CalcTensorSizeFromStorage", 1}}), "success");
   TilingTopoCorrect(exe_graph, tiling_rets, {in_shape0, in_shape1, out_shape}, platform);
   ASSERT_EQ(tiling_rets.size(), TilingContext::kOutputNum);
 }
@@ -662,8 +666,8 @@ TEST_F(BgTilingUT, BgTiling_TopoCorrect_MemCheck4) {
   DumpGraph(exe_graph, "TilingUT");
 
   ASSERT_EQ(ExeGraphSummaryChecker(exe_graph).StrictAllNodeTypes(
-                {{"Data", 4}, {"Tiling", 1}, {"TilingParse", 1}, {"InnerData", 1}, {"Const", 8},
-                 {"TilingAppendWorkspace", 1}, {"TilingAppendMemCheck", 1}, {"CalcTensorSizeFromStorage", 1}}), "success");
+                {{"Data", 4}, {"Tiling", 1}, {"TilingParse", 1}, {"InnerData", 1}, {"Const", 10},
+                 {"TilingAppendWorkspace", 1}, {"TilingAppendDfxInfo", 1}, {"CalcTensorSizeFromStorage", 1}}), "success");
   TilingTopoCorrect(exe_graph, tiling_rets, {in_shape0, in_shape1, out_shape}, platform);
   ASSERT_EQ(tiling_rets.size(), TilingContext::kOutputNum);
 }
@@ -717,8 +721,8 @@ TEST_F(BgTilingUT, BgTiling_TopoCorrect_MemCheck5) {
   DumpGraph(exe_graph, "TilingUT");
 
   ASSERT_EQ(ExeGraphSummaryChecker(exe_graph).StrictAllNodeTypes(
-                {{"Data", 4}, {"Tiling", 1}, {"TilingParse", 1}, {"InnerData", 1}, {"Const", 8},
-                 {"TilingAppendWorkspace", 1}, {"TilingAppendMemCheck", 1}, {"CalcTensorSizeFromStorage", 1}}), "success");
+                {{"Data", 4}, {"Tiling", 1}, {"TilingParse", 1}, {"InnerData", 1}, {"Const", 10},
+                 {"TilingAppendWorkspace", 1}, {"TilingAppendDfxInfo", 1}, {"CalcTensorSizeFromStorage", 1}}), "success");
   TilingTopoCorrect(exe_graph, tiling_rets, {in_shape0, in_shape1, out_shape}, platform);
   ASSERT_EQ(tiling_rets.size(), TilingContext::kOutputNum);
 }
@@ -928,6 +932,7 @@ TEST_F(BgTilingUT, BgAtomicTiling_Failed_InvalidJonsFormat) {
     ASSERT_EQ(tiling_ret, nullptr);
   }
 }
+
 TEST_F(BgTilingUT, BgTiling_TopoCorrect_CompatibleTilingV4) {
   std::string node_type = "bg_node_with_tiling_v4";
   auto graph = BuildTwoInputsGraph(node_type);
@@ -1370,11 +1375,14 @@ auto root_model = GeModelBuilder(graph).BuildGeRootModel();
                                                           {"TilingParse", 1},
                                                           {"InnerData", 1},
                                                           {"SplitRtStreams", 1},
-                                                          {"Const", 4}}),
+                                                          {"CalcTensorSizeFromStorage", 1},
+                                                          {"TilingAppendDfxInfo", 1},
+                                                          {"Const", 10}}),
             "success");
   TilingTopoCorrect(exe_graph, tiling_rets, {in_shape0, in_shape1, out_shape}, platform);
   ASSERT_EQ(tiling_rets.size(), TilingContext::kOutputNum + 1);
 }
+
 TEST_F(BgTilingUT, BgFallibleTiling_OutputsCountCorrect_CompatibleV4) {
   std::string node_type = "bg_node_with_tiling_v4";
   auto graph = BuildTwoInputsGraph(node_type);
