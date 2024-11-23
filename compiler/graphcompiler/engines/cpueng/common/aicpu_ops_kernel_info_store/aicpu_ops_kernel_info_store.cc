@@ -202,11 +202,10 @@ bool AicpuOpsKernelInfoStore::CheckTransDataSupported(const OpDescPtr &op_desc_p
     return false;
   }
 
-  int group = 1;
-  if (!AttrUtils::GetInt(op_desc_ptr, "groups", group)) {
-    unsupported_reason = "Transdata Op does not have attr group.";
-    AICPUE_LOG_RUN_INFO("The %s.", unsupported_reason.c_str());
-    return false;
+  int groups  = 1;
+  if (!AttrUtils::GetInt(op_desc_ptr, "groups", groups)) {
+    // groups是可选属性，没有默认为1
+    AICPUE_LOG_RUN_INFO("Transdata Op does not have attr groups, using default value 1");
   }
 
   auto input_desc = op_desc_ptr->GetInputDesc(0);
@@ -214,11 +213,11 @@ bool AicpuOpsKernelInfoStore::CheckTransDataSupported(const OpDescPtr &op_desc_p
   auto output_desc = op_desc_ptr->GetOutputDesc(0);
   auto output_format = static_cast<Format>(GetPrimaryFormat(static_cast<int32_t>(output_desc.GetFormat())));
 
-  // If group equals 1 with aicpu, there is a risk of performance deterioration, in addition to FZC04 to HWCN.
+  // If groups equals 1 with aicpu, there is a risk of performance deterioration, in addition to FZC04 to HWCN.
   const bool format_is_normal =
-      ((group <= 1) && ((input_format != FORMAT_FRACTAL_Z_C04) && (output_format != FORMAT_HWCN)));
+      ((groups <= 1) && ((input_format != FORMAT_FRACTAL_Z_C04) && (output_format != FORMAT_HWCN)));
   if (format_is_normal) {
-    unsupported_reason = Stringcat("Transdata op, group should be greater than 1, but now is ", group);
+    unsupported_reason = Stringcat("Transdata op, groups should be greater than 1, but now is ", groups);
     AICPUE_LOG_RUN_INFO("The %s.", unsupported_reason.c_str());
     return false;
   }
