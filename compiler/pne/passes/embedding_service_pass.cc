@@ -29,7 +29,7 @@
 namespace ge {
 namespace {
   constexpr int32_t kDefaultExecuteTimes = 2;
-  constexpr int32_t kMaxExecuteTimes = 8;
+  constexpr int32_t kMaxExecuteTimes = 16;
   constexpr int32_t kPsLookupModelMultiple = 2;
   constexpr int32_t kMinimalMultiDeviceRankSize = 2;
   constexpr int32_t kRemoteUpdateOpTableIdIndex = 0;
@@ -69,15 +69,16 @@ namespace {
   constexpr int32_t kDefaultRankId = 0;
   constexpr int64_t kPsSegmentsShape = 512L;
   constexpr int32_t kDefaultInsertOption = 0;
+  constexpr int32_t kMaxRankSizeForEs = 1600;
   constexpr const char *kTFGlobalStep = "global_step";
   constexpr const char *kTFGlobalStepCast = "tf_global_step_cast64";
   constexpr const char *kOpTagAttr = "tag";
   constexpr const char *kHcclWorldGroup = "hccl_world_group";
   constexpr const char *kUseCounterFilter = "use_counter_filter";
   constexpr const char *kEvictAllGatherGroup = "_set_evict_group_0";
+  constexpr const char *kServingWorkerList = "_serving_worker_list";
   const std::string ATTR_NAME_PADDING_KEY = "_padding_key";
   const std::string ATTR_NAME_EMBEDDING_FLAGS = "_embedding_flags";
-  const std::string ATTR_NAME_SERVING_WORKER_LIST = "_serving_worker_list";
   const std::string FAKE_REMOTE_LOOKUP_UNIQUED = "FakeRemoteLookupUniqued";
   const int32_t kSaveStepIndex = 3;
 }
@@ -136,6 +137,7 @@ Status EmbeddingServicePass::ParseRankIdAndSize() {
   if (mmGetEnv(kEnvRankSize, rank_size_value, MMPA_MAX_PATH) == EN_OK) {
     (void)ConvertToInt32(rank_size_value, rank_size_);
     GE_CHECK_GE(rank_size_, 1);
+    GE_CHECK_LE(rank_size_, kMaxRankSizeForEs);
     if (rank_size_ >= kMinimalMultiDeviceRankSize) {
       ps_lookup_tag_id_gap_ = (rank_id_ / (rank_size_ / kPsLookupModelMultiple)) * (rank_size_ / kPsLookupModelMultiple);
     }
@@ -511,7 +513,7 @@ Status EmbeddingServicePass::SetMaxNumAndExecuteTimes(const ComputeGraphPtr &gra
   GE_CHECK_GE(execute_times, 1);
   // Hccl claims the stream num option can not exceed 8
   if (execute_times > kMaxExecuteTimes) {
-    GELOGW("User set option execute_times, value exceeds 8, will limit to 8.");
+    GELOGW("User set option execute_times, value exceeds 16, will limit to 16.");
     execute_times = kMaxExecuteTimes;
   }
   std::map<std::string, std::string> graph_options = GetThreadLocalContext().GetAllGraphOptions();
@@ -900,9 +902,9 @@ Status EmbeddingServicePass::SetAttrForPsLookupNode(NodePtr &new_lookup_node, in
   if (rank_size_ == 1) {
     serving_worker_list.emplace_back(0);
   }
-  GE_CHK_BOOL_RET_STATUS(AttrUtils::SetListInt(op_desc, ATTR_NAME_SERVING_WORKER_LIST, serving_worker_list), FAILED,
+  GE_CHK_BOOL_RET_STATUS(AttrUtils::SetListInt(op_desc, kServingWorkerList, serving_worker_list), FAILED,
                          "Failed to set attr:%s for node:%s.",
-                         ATTR_NAME_SERVING_WORKER_LIST.c_str(), op_desc->GetName().c_str());
+                         kServingWorkerList, op_desc->GetName().c_str());
   return SUCCESS;
 }
 

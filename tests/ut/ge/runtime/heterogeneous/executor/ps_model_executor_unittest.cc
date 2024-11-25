@@ -148,7 +148,7 @@ TEST_F(PsModelExecutorTest, LoadModel_EmbeddingPsModel_Success) {
   {
     auto root_model = BuildRootModel({-1});
     const auto &root_graph = root_model->GetRootGraph();
-    (void) AttrUtils::SetInt(root_graph, ATTR_NAME_EMBEDDING_GRAPH_FLAG, 0);
+    (void) AttrUtils::SetInt(root_graph, ATTR_NAME_EMBEDDING_GRAPH_FLAG, 1);
     (void) AttrUtils::SetInt(root_graph, ge::ATTR_NAME_EMBEDDING_DIM, 10);
     (void) AttrUtils::SetInt(root_graph, ge::ATTR_NAME_MAX_KEY_NUM, 2);
     (void) AttrUtils::SetInt(root_graph, ge::ATTR_NAME_TAG_ID, 0);
@@ -319,7 +319,7 @@ TEST_F(PsModelExecutorTest, LoadModel_EmbeddingSaveModel_Success) {
 
 TEST_F(PsModelExecutorTest, CalculateBuffSize_Success_LookupGraph) {
   CpuSchedModel model;
-  PsModelBuilder ps_model_builder(model, EmbeddingGraphFlag::kLookupGraphFlag, 0);
+  PsModelBuilder ps_model_builder(model, EmbeddingGraphFlag::kCollLookupGraphFlag, 0);
   std::map<std::string, std::string> graph_options = GetThreadLocalContext().GetAllGraphOptions();
   graph_options[OPTION_EXEC_WORKER_NUM] = "1";
   GetThreadLocalContext().SetGraphOption(graph_options);
