@@ -170,22 +170,18 @@ static bool ParseShapeRangePair(const std::string &shape_range,
 }
 
 std::string StringSetToString(const std::unordered_set<std::string> &allowed_set) {
+  const std::string delim = ", ";
   std::string debug;
-  debug.append("{");
-  auto iter = allowed_set.cbegin();
-  while (iter != allowed_set.cend()) {
-    if (iter->empty()) {
-      ++iter;
+  for (const auto &item : allowed_set) {
+    if (item.empty()) {
       continue;
     }
-    debug.append(*iter);
-    ++iter;
-    if (iter != allowed_set.cend()) {
-      debug.append(", ");
-    }
+    debug.append(item + delim);
   }
-  debug.append("}");
-  return debug;
+  if (!debug.empty()) {
+    debug.erase(debug.rfind(delim));
+  }
+  return "{" + debug + "}";
 }
 
 std::string GetOptionValue(const std::map<std::string, std::string>& options, const std::string& option_name) {
