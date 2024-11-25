@@ -485,7 +485,7 @@ TEST_F(MixL2LoweringST, lowering_mix_l2_1_kernel_success) {
   auto &ctx_def_0 = *ffts_plus_task_def.add_ffts_plus_ctx();
   ctx_def_0.set_context_id(0);
   ctx_def_0.set_context_type(static_cast<uint32_t>(RT_CTX_TYPE_MIX_AIC));
-  ctx_def_0.mutable_mix_aic_aiv_ctx()->set_args_format("{i_instance0}{i_instance1}{o_instance0}");
+  ctx_def_0.mutable_mix_aic_aiv_ctx()->set_args_format("{i_instance0}{i_instance1}{}{o_instance0}{}");
   (void)ctx_def_0.mutable_label_ctx();
   uint32_t need_mode = 1U;
   (void)ge::AttrUtils::SetInt(node->GetOpDesc(), kNeedModeAddr, need_mode);

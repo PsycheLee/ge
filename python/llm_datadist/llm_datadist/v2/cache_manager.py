@@ -385,8 +385,8 @@ class CacheManager(object):
                              src_cache: Cache,
                              layer_synchronizer: LayerSynchronizer,
                              transfer_configs: Union[List[TransferConfig], Tuple[TransferConfig]],
-                             src_block_indices: Optional[List[int]] = None,
-                             dst_block_indices: Optional[List[int]] = None,
+                             src_block_indices: Optional[Union[List[int], Tuple[int]]] = None,
+                             dst_block_indices: Optional[Union[List[int], Tuple[int]]] = None,
                              dst_block_memory_size: Optional[int] = None) -> CacheTask:
         check_isinstance("src_cache", src_cache, Cache, allow_none=False)
         params = TransferCacheParameters(src_cache,

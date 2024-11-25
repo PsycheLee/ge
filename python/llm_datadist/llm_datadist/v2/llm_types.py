@@ -594,8 +594,16 @@ class CacheTask:
     def __init__(self, transfer_async_task):
         self._transfer_async_task = transfer_async_task
 
-    def synchronize(self) -> LLMStatusCode:
-        return self._transfer_async_task.get()
+    def synchronize(self, timeout_in_millis: Optional[int] = None) -> LLMStatusCode:
+        timeout = None
+        if timeout_in_millis is not None:
+            check_uint32('timeout_in_millis', timeout_in_millis)
+            timeout = timeout_in_millis / 1000
+        return self._transfer_async_task.get(timeout)
 
-    def get_results(self) -> List[LLMStatusCode]:
-        return self._transfer_async_task.get_results()
+    def get_results(self, timeout_in_millis: Optional[int] = None) -> List[LLMStatusCode]:
+        timeout = None
+        if timeout_in_millis is not None:
+            check_uint32('timeout_in_millis', timeout_in_millis)
+            timeout = timeout_in_millis / 1000
+        return self._transfer_async_task.get_results(timeout)

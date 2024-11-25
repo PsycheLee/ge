@@ -290,8 +290,6 @@ ge::graphStatus TilingAppendMemCheck(KernelContext *context) {
   GE_ASSERT_NOTNULL(append_dfx_size_ptr);
   size_t dfx_size_index = 0ULL;
   // input
-  GE_ASSERT_TRUE(in_args_vec.size() >= input_num,
-                 "input args size: %zu, input node num: %zu.", in_args_vec.size(), input_num);
   size_t io_shape_no = 0UL;
   for (size_t i = 0UL; i < in_args_vec.size(); i++) {
     if (in_args_vec[i] > 0L) {  // 二级指针场景 append arg size
@@ -305,6 +303,8 @@ ge::graphStatus TilingAppendMemCheck(KernelContext *context) {
       continue;
     }
     // 非二级指针 append tensor size
+    GE_ASSERT_TRUE(io_shape_no <= input_num,
+                  "[TilingAppendMemCheck]Get input fail index: %zu, input num: %zu.", io_shape_no, input_num);
     auto input_shape = context->GetInputPointer<StorageShape>(io_shape_no);
     GE_ASSERT_NOTNULL(input_shape);
     const CompileTimeTensorDesc *io_desc = nullptr;
@@ -326,8 +326,6 @@ ge::graphStatus TilingAppendMemCheck(KernelContext *context) {
     io_shape_no++;
   }
   // output
-  GE_ASSERT_TRUE(out_args_vec.size() >= output_num,
-                 "output args size: %zu, output node size: %zu.", out_args_vec.size(), output_num);
   io_shape_no = 0UL;
   for (size_t i = 0UL; i < out_args_vec.size(); i++) {
     if (out_args_vec[i] > 0LL) {  // 二级指针场景 append arg size
@@ -335,8 +333,14 @@ ge::graphStatus TilingAppendMemCheck(KernelContext *context) {
       append_dfx_size_ptr[dfx_size_index++] = out_args_vec[i];
       io_shape_no++;
       continue;
+    } else if (out_args_vec[i] == -1L) {   // 可选输出未选场景 tiling data后的size用0占位 ioshape中没有对应的shape ioshape的index不需要自加
+      GELOGD("[TilingAppendMemCheck]Append optional output size 0, index: %zu", i);
+      append_dfx_size_ptr[dfx_size_index++] = 0L;
+      continue;
     }
     // 非二级指针 append tensor size
+    GE_ASSERT_TRUE(io_shape_no <= output_num,
+                   "[TilingAppendMemCheck]Get output fail index: %zu, input num: %zu.", io_shape_no, output_num);
     auto output_shape = context->GetInputPointer<StorageShape>(input_num + io_shape_no);
     GE_ASSERT_NOTNULL(output_shape);
     auto out_shape = output_shape->GetStorageShape();

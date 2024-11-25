@@ -580,7 +580,7 @@ TEST_F(TilingUT, TilingMemCheck3_succ) {
   auto out_args_sizes_vc = reinterpret_cast<TypedContinuousVector<int64_t> *>(out_args_sizes.get());
   out_args_sizes_vc->SetSize(2);
   *out_args_sizes_vc->MutableData() = 0;
-  *(out_args_sizes_vc->MutableData() + 1) = 0;
+  *(out_args_sizes_vc->MutableData() + 1) = -1;
   auto tmp_context_holder = KernelRunContextFaker()
       .NodeIoNum(2, 2)
       .IrInputNum(2)
@@ -604,7 +604,7 @@ TEST_F(TilingUT, TilingMemCheck3_succ) {
   EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data)), 0);
   EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + sizeof(int64_t)), 64);
   EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + 2 * sizeof(int64_t)), 32);
-  EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + 3 * sizeof(int64_t)), 32);
+  EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + 3 * sizeof(int64_t)), 0);
   EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + 4 * sizeof(int64_t)), 1);
   EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + 5 * sizeof(int64_t)), 2);
   // dfx shape is null

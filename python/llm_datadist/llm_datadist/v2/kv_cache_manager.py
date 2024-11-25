@@ -438,8 +438,8 @@ class KvCacheManager(object):
                              src_cache: KvCache,
                              layer_synchronizer: LayerSynchronizer,
                              transfer_configs: Union[List[TransferConfig], Tuple[TransferConfig]],
-                             src_block_indices: Optional[List[int]] = None,
-                             dst_block_indices: Optional[List[int]] = None,
+                             src_block_indices: Optional[Union[List[int], Tuple[int]]] = None,
+                             dst_block_indices: Optional[Union[List[int], Tuple[int]]] = None,
                              dst_block_memory_size: Optional[int] = None) -> CacheTask:
         self._check_role("[transfer_cache_async]", LLMRole.PROMPT)
         check_isinstance("src_cache", src_cache, KvCache, allow_none=False)
