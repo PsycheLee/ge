@@ -192,6 +192,9 @@ class ExchangeServiceMock : public ExchangeService {
                  const ControlInfo &control_info) override {
     return 0;
   }
+  Status EnqueueMbuf(int32_t device_id, uint32_t queue_id, rtMbufPtr_t m_buf, int32_t timeout){
+    return 0;
+  }
   Status Peek(int32_t device_id, uint32_t queue_id, size_t &size) override {
     return 0;
   }

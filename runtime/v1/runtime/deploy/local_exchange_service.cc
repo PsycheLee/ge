@@ -120,6 +120,14 @@ Status LocalExchangeService::Enqueue(int32_t device_id, uint32_t queue_id, size_
   return UNSUPPORTED;
 }
 
+Status LocalExchangeService::EnqueueMbuf(int32_t device_id, uint32_t queue_id, rtMbufPtr_t m_buf, int32_t timeout) {
+  (void)device_id;
+  (void)queue_id;
+  (void)timeout;
+  (void)m_buf;
+  return UNSUPPORTED;
+}
+
 Status LocalExchangeService::DequeueMbuf(int32_t device_id, uint32_t queue_id, rtMbufPtr_t *m_buf, int32_t timeout) {
   (void)device_id;
   (void)queue_id;

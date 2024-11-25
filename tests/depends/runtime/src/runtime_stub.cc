@@ -319,6 +319,11 @@ rtError_t RuntimeStub::rtMbufGetPrivInfo(rtMbufPtr_t mbuf, void **priv, uint64_t
   return 0;
 }
 
+rtError_t RuntimeStub::rtMbufCopyBufRef(rtMbufPtr_t mbuf, rtMbufPtr_t *ref_mbuf) {
+  *ref_mbuf = mbuf;
+  return 0;
+}
+
 rtError_t RuntimeStub::rtMemQueueEnQueue(int32_t dev_id, uint32_t qid, void *mem_buf) {
   ge::mem_queues_[dev_id][qid].push(mem_buf);
   return 0;
@@ -1640,6 +1645,10 @@ rtError_t rtBuffConfirm(void *buff, const uint64_t size){
 
 rtError_t rtMbufAlloc(rtMbufPtr_t *mbuf, uint64_t size) {
   return ge::RuntimeStub::GetInstance()->rtMbufAlloc(mbuf, size);
+}
+
+rtError_t rtMbufCopyBufRef(rtMbufPtr_t mbuf, rtMbufPtr_t *ref_mbuf) {
+  return ge::RuntimeStub::GetInstance()->rtMbufCopyBufRef(mbuf, ref_mbuf);
 }
 
 rtError_t rtMbufFree(rtMbufPtr_t mbuf) {

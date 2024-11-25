@@ -63,6 +63,9 @@ class LocalModelDeployerTest : public testing::Test {
                    const ControlInfo &control_info)override {
       return SUCCESS;
     }
+    Status EnqueueMbuf(int32_t device_id, uint32_t queue_id, rtMbufPtr_t m_buf, int32_t timeout) override {
+      return SUCCESS;
+    }
     Status Peek(int32_t device_id, uint32_t queue_id, size_t &size) override {
       return SUCCESS;
     }

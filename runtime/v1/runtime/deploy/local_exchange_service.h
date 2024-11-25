@@ -31,6 +31,7 @@ class LocalExchangeService : public ExchangeService {
                  const FillFunc &fill_func, const ControlInfo &control_info) override;
   Status Enqueue(const int32_t device_id, const uint32_t queue_id, const std::vector<BuffInfo> &buffs,
                  const ControlInfo &control_info) override;
+  Status EnqueueMbuf(int32_t device_id, uint32_t queue_id, rtMbufPtr_t m_buf, int32_t timeout) override;
   Status Peek(const int32_t device_id, const uint32_t queue_id, size_t &size) override;
   Status Dequeue(const int32_t device_id, const uint32_t queue_id, void *const data, const size_t size,
                  ControlInfo &control_info) override;
