@@ -650,6 +650,11 @@ rtError_t rtEventDestroy(rtEvent_t event) {
   return RT_ERROR_NONE;
 }
 
+rtError_t rtEventDestroySync(rtEvent_t event) {
+  g_free_event_num++;
+  delete[](int *) event;
+  return RT_ERROR_NONE;
+}
 
 ADD_STUB_RETURN_VALUE(rtNotifyCreate, rtError_t);
 rtError_t rtNotifyCreate(int32_t deviceId, rtNotify_t *notify) {
