@@ -7,6 +7,7 @@ set(CMAKE_BUILD_TYPE Debug)
 
 
 file(GLOB SOURCES
+    testcase/dtree/*.cpp
     testcase/att_st_test/att_test.cpp
     testcase/test_expr/*.cpp
     testcase/solver_pass_gen/general_solver_gen/*.cpp
@@ -48,6 +49,7 @@ target_include_directories(att_st PRIVATE
         ${TOP_DIR}/ascir
         ${TOP_DIR}/ascir/generator
         ${TOP_DIR}/gen_model_info
+        ${TOP_DIR}/dtree
         ${TOP_DIR}/test/st/testcase
         ${TOP_DIR}/base/metadef/inc/external
         ${TOP_DIR}/base/metadef/inc/graph

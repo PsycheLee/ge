@@ -84,6 +84,7 @@ file(GLOB SOURCES
     ${TOP_DIR}/gen_model_info/api_tiling_gen/*.cpp
     ${TOP_DIR}/gen_model_info/sketch_gen/*.cpp
     ${TOP_DIR}/gen_tiling_impl.cpp
+    ${TOP_DIR}/dtree/*.cpp
     )
 
 
@@ -113,6 +114,7 @@ target_include_directories(att PRIVATE
         ${TOP_DIR}/ascir
         ${TOP_DIR}/ascir/generator
         ${TOP_DIR}/gen_model_info
+        ${TOP_DIR}/dtree
         ${TOP_DIR}/base/metadef/inc/external
         ${TOP_DIR}/base/metadef/inc/graph
         ${TOP_DIR}/base/metadef/inc/graph/ascend_ir

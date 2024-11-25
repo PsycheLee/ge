@@ -17,8 +17,23 @@
 #ifndef ATT_BASIC_BASIC_TYPE_H_
 #define ATT_BASIC_BASIC_TYPE_H_
 #include <limits>
-#include <cstdint>
 #include <string>
+#include <cctype>
+#include <cfloat>
+#include <climits>
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <stdexcept>
+#include <tuple>
+#include <utility>
+#include <vector>
+#include <fstream>
+#include <iostream>
+#include <sstream>
+#include <cmath>
+#include <algorithm>
 #include "ascend_ir/expression.h"
 
 namespace att {

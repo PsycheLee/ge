@@ -13,6 +13,7 @@ set (CMAKE_CXX_FLAGS "-D_GLIBCXX_USE_CXX11_ABI=0 -D_FORTIFY_SOURCE=2 -fPIC -fsta
 set (CMAKE_C_FLAGS   "-D_GLIBCXX_USE_CXX11_ABI=0 -D_FORTIFY_SOURCE=2 -fPIC -fstack-protector-all -Wl,-z,relro,-z,now,-z,noexecstack")
 
 file(GLOB SOURCES
+    testcase/dtree/*.cpp
     testcase/test_expr/*.cpp
     testcase/solver_pass_gen/general_solver_gen/*.cpp
     testcase/solver_pass_gen/l2_solver_gen/*.cpp
@@ -37,6 +38,8 @@ add_executable(att_ut
         ${SOURCES}
         )
 
+target_link_directories(att_ut PRIVATE ${ASCEND_INSTALL_LIB_PATH})
+
 target_include_directories(att_ut PRIVATE
         ${TOP_DIR}
         ${TOP_DIR}/base
@@ -50,6 +53,7 @@ target_include_directories(att_ut PRIVATE
         ${TOP_DIR}/ascir
         ${TOP_DIR}/ascir/generator
         ${TOP_DIR}/gen_model_info
+        ${TOP_DIR}/dtree
         testcase/gen_model_info
         ${TOP_DIR}/base/metadef/inc/external
         ${TOP_DIR}/base/metadef/inc/graph
@@ -69,6 +73,7 @@ target_compile_options(att_ut PRIVATE
         -Wfloat-equal
         -fpermissive
         )
+
 target_link_options(att_ut PRIVATE
         -rdynamic
         -Wl,-Bsymbolic
@@ -86,5 +91,6 @@ target_link_libraries(att_ut PRIVATE
         register
         graph_base graph error_manager
         exe_graph
+        c_sec
         json
         )
