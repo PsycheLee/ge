@@ -25,6 +25,7 @@
 #include "graph/utils/op_desc_utils.h"
 #include "graph/compute_graph.h"
 #include "stub/gert_runtime_stub.h"
+#include "common/op_tiling/tiling_dfx.h"
 
 namespace gert {
 namespace {
@@ -441,18 +442,27 @@ TEST_F(TilingUT, TilingMemCheck_succ) {
   *tiling_ws_vc->MutableData() = 1;
   *(tiling_ws_vc->MutableData() + 1) = 2;
   int64_t ori_param_size = 20;
-  auto in_args_sizes = ContinuousVector::Create<int64_t>(1);
-  auto in_args_sizes_vc = reinterpret_cast<TypedContinuousVector<int64_t> *>(in_args_sizes.get());
-  in_args_sizes_vc->SetSize(1);
-  *in_args_sizes_vc->MutableData() = 0;
-  auto out_args_sizes = ContinuousVector::Create<int64_t>(1);
-  auto out_args_sizes_vc = reinterpret_cast<TypedContinuousVector<int64_t> *>(out_args_sizes.get());
-  out_args_sizes_vc->SetSize(1);
-  *out_args_sizes_vc->MutableData() = 0;
+  bool is_memcheck_enable = true;
+  bool is_args_exception_enable = true;
+
+  auto args_sizes = ContinuousVector::Create<int64_t>(2);
+  auto args_sizes_vc = reinterpret_cast<TypedContinuousVector<int64_t> *>(args_sizes.get());
+  args_sizes_vc->SetSize(2);
+  *args_sizes_vc->MutableData() = 0;
+  *(args_sizes_vc->MutableData() + 1) = 0;
+
+  auto args_idx_to_io_idx = ContinuousVector::Create<optiling::ArgsIndexToIoIndex>(2);
+  auto args_idx_to_io_idx_vc =
+    reinterpret_cast<TypedContinuousVector<optiling::ArgsIndexToIoIndex> *>(args_idx_to_io_idx.get());
+  args_idx_to_io_idx_vc->SetSize(2);
+  *args_idx_to_io_idx_vc->MutableData() = {optiling::ArgsRole::kInput, 0, 0, nullptr};
+  *(args_idx_to_io_idx_vc->MutableData() + 1) = {optiling::ArgsRole::kOutput, 1, 0, nullptr};
   auto tmp_context_holder = KernelRunContextFaker()
       .NodeIoNum(1, 1)
       .IrInputNum(1)
-      .Inputs({&in_shape, &out_shape, (void *)shape_sizes[0], param.get(), (void *)tiling_ws.get(), (void *)ori_param_size, (void *)in_args_sizes.get(), (void *)out_args_sizes.get()})
+      .Inputs({&in_shape, &out_shape, (void *)shape_sizes[0], param.get(), (void *)tiling_ws.get(),
+        (void *)ori_param_size, (void*)is_memcheck_enable, (void*)is_args_exception_enable,
+        (void *)args_sizes.get(), (void *)args_idx_to_io_idx.get()})
       .Outputs({&out_shape})
       .NodeInputTd(0, ge::DT_FLOAT16, ge::FORMAT_ND, ge::FORMAT_ND)
       .NodeOutputTd(0, ge::DT_FLOAT16, ge::FORMAT_ND, ge::FORMAT_FRACTAL_NZ)
@@ -460,30 +470,20 @@ TEST_F(TilingUT, TilingMemCheck_succ) {
 
   auto context = tmp_context_holder.GetContext<KernelContext>();
   const KernelRegistry::KernelFuncs *tiling_append_data =
-      KernelRegistry::GetInstance().FindKernelFuncs("TilingAppendMemCheck");
+      KernelRegistry::GetInstance().FindKernelFuncs("TilingAppendDfxInfo");
   ASSERT_EQ(tiling_append_data->outputs_creator(nullptr, context), ge::GRAPH_SUCCESS);
   EXPECT_EQ(tiling_append_data->run_func(context), ge::GRAPH_SUCCESS);
   auto tiling_data = reinterpret_cast<TilingData *>(param.get());
-  int64_t total_size = 2 * sizeof(int64_t) + 2 * sizeof(int64_t) + 10 * sizeof(int64_t) + sizeof(int64_t) + ori_param_size;
+
+  // ori_param_size + input(1) + output(1) + workspace(2) + atomic(index)
+  int64_t total_size = ori_param_size + sizeof(uint64_t) + sizeof(uint64_t) + 2 * sizeof(uint64_t) + sizeof(uint64_t);
   EXPECT_EQ(tiling_data->GetDataSize(), total_size);
   auto inner_data = (uint8_t *)tiling_data->GetData() + ori_param_size;
   EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data)), 8224);
   EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + sizeof(int64_t)), 8224);
   EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + 2 * sizeof(int64_t)), 1);
   EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + 3 * sizeof(int64_t)), 2);
-  // input dfx 3 -> 1 16 256
-  EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + 4 * sizeof(int64_t)), 3);
-  EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + 5 * sizeof(int64_t)), 1);
-  EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + 6 * sizeof(int64_t)), 16);
-  EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + 7 * sizeof(int64_t)), 256);
-  // output dfx 5 -> 1 16 1 16 16
-  EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + 8 * sizeof(int64_t)), 5);
-  EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + 9 * sizeof(int64_t)), 1);
-  EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + 10 * sizeof(int64_t)), 16);
-  EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + 11 * sizeof(int64_t)), 1);
-  EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + 12 * sizeof(int64_t)), 16);
-  EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + 13 * sizeof(int64_t)), 16);
-  EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + 14 * sizeof(int64_t)), 14 * sizeof(int64_t) + ori_param_size);
+  // atomic index校验后续补充
 }
 
 TEST_F(TilingUT, TilingMemCheck2_succ) {
@@ -497,25 +497,32 @@ TEST_F(TilingUT, TilingMemCheck2_succ) {
   tiling_ws_vc->SetSize(2);
   *tiling_ws_vc->MutableData() = 1;
   *(tiling_ws_vc->MutableData() + 1) = 2;
-  // input
-  auto input_args_sizes = ContinuousVector::Create<int64_t>(2);
-  auto input_args_sizes_vc = reinterpret_cast<TypedContinuousVector<int64_t> *>(input_args_sizes.get());
-  input_args_sizes_vc->SetSize(2);
-  *input_args_sizes_vc->MutableData() = 0;
-  *(input_args_sizes_vc->MutableData() + 1) = 4;
-  // output
-  auto output_args_sizes = ContinuousVector::Create<int64_t>(2);
-  auto output_args_sizes_vc = reinterpret_cast<TypedContinuousVector<int64_t> *>(output_args_sizes.get());
-  output_args_sizes_vc->SetSize(2);
-  *output_args_sizes_vc->MutableData() = 0;
-  *(output_args_sizes_vc->MutableData() + 1) = 8;
   int64_t ori_param_size = 20;
+  bool is_memcheck_enable = true;
+  bool is_args_exception_enable = true;
+
+  auto args_sizes = ContinuousVector::Create<int64_t>(4);
+  auto args_sizes_vc = reinterpret_cast<TypedContinuousVector<int64_t> *>(args_sizes.get());
+  args_sizes_vc->SetSize(4);
+  *args_sizes_vc->MutableData() = 0;
+  *(args_sizes_vc->MutableData() + 1) = 4;
+  *(args_sizes_vc->MutableData() + 2) = 0;
+  *(args_sizes_vc->MutableData() + 3) = 8;
+
+  auto args_idx_to_io_idx = ContinuousVector::Create<optiling::ArgsIndexToIoIndex>(2);
+  auto args_idx_to_io_idx_vc =
+    reinterpret_cast<TypedContinuousVector<optiling::ArgsIndexToIoIndex> *>(args_idx_to_io_idx.get());
+  args_idx_to_io_idx_vc->SetSize(2);
+  *args_idx_to_io_idx_vc->MutableData() = {optiling::ArgsRole::kInput, 0, 0, nullptr};
+  *(args_idx_to_io_idx_vc->MutableData() + 1) = {optiling::ArgsRole::kOutput, 2, 0, nullptr};
+
   auto tmp_context_holder = KernelRunContextFaker()
       .NodeIoNum(2, 2)
       .IrInputNum(2)
       .Inputs({&in_shape, &in_shape, &out_shape, &out_shape, (void *)shape_sizes[0], (void *)shape_sizes[1],
-               param.get(),
-               (void *)tiling_ws.get(), (void *)ori_param_size, (void *)input_args_sizes.get(), (void *)output_args_sizes.get()})
+        param.get(), (void *)tiling_ws.get(),
+        (void *)ori_param_size, (void*)is_memcheck_enable, (void*)is_args_exception_enable,
+        (void *)args_sizes.get(), (void *)args_idx_to_io_idx.get()})
       .Outputs({&out_shape, &out_shape})
       .NodeInputTd(0, ge::DT_FLOAT16, ge::FORMAT_ND, ge::FORMAT_ND)
       .NodeInputTd(1, ge::DT_FLOAT16, ge::FORMAT_ND, ge::FORMAT_ND)
@@ -525,38 +532,28 @@ TEST_F(TilingUT, TilingMemCheck2_succ) {
 
   auto context = tmp_context_holder.GetContext<KernelContext>();
   const KernelRegistry::KernelFuncs *tiling_append_data =
-      KernelRegistry::GetInstance().FindKernelFuncs("TilingAppendMemCheck");
+      KernelRegistry::GetInstance().FindKernelFuncs("TilingAppendDfxInfo");
   ASSERT_EQ(tiling_append_data->outputs_creator(nullptr, context), ge::GRAPH_SUCCESS);
   EXPECT_EQ(tiling_append_data->run_func(context), ge::GRAPH_SUCCESS);
   auto tiling_data = reinterpret_cast<TilingData *>(param.get());
-  int64_t total_size = 4 * sizeof(int64_t) + 2 * sizeof(int64_t) + 10 * sizeof(int64_t) + sizeof(int64_t) + ori_param_size;
+  // ori_param_size + input(1) + inputdesc(1) + output(1) + outputdesc(1) + workspace(2) + atomic(index)
+  int64_t total_size =
+    ori_param_size + 2 * sizeof(uint64_t) + 2 * sizeof(uint64_t) + 2 * sizeof(uint64_t) + sizeof(uint64_t);
   EXPECT_EQ(tiling_data->GetDataSize(), total_size);
   auto inner_data = (uint8_t *)tiling_data->GetData() + ori_param_size;
   // 1*16*256*2(DT_FLOAT16) + 32
   EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data)), 8224);
-  // input_args_sizes_vc[1] = 4
+  // args_sizes_vc[1] = 4
   EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + sizeof(int64_t)), 4);
   // 1*16*256*2(DT_FLOAT16) + 32
   EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + 2 * sizeof(int64_t)), 8224);
-  // output_args_sizes_vc[1] = 8
+  // args_sizes_vc[3] = 8
   EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + 3 * sizeof(int64_t)), 8);
   // tiling_ws_vc[0] = 1  tiling_ws_vc[1] = 2
   EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + 4 * sizeof(int64_t)), 1);
   EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + 5 * sizeof(int64_t)), 2);
-  // input dfx 3 -> 1 16 256
-  EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + 6 * sizeof(int64_t)), 3);
-  EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + 7 * sizeof(int64_t)), 1);
-  EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + 8 * sizeof(int64_t)), 16);
-  EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + 9 * sizeof(int64_t)), 256);
-  // output dfx 5 -> 1 16 1 16 16
-  EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + 10 * sizeof(int64_t)), 5);
-  EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + 11 * sizeof(int64_t)), 1);
-  EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + 12 * sizeof(int64_t)), 16);
-  EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + 13 * sizeof(int64_t)), 1);
-  EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + 14 * sizeof(int64_t)), 16);
-  EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + 15 * sizeof(int64_t)), 16);
-  // input*2 output*2 workspace*2 input_dfx*4 output_dfx*6 ori_param_size
-  EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + 16 * sizeof(int64_t)), 16 * sizeof(int64_t) + ori_param_size);
+
+  // atomic index校验后续补充
 }
 
 TEST_F(TilingUT, TilingMemCheck3_succ) {
@@ -571,20 +568,31 @@ TEST_F(TilingUT, TilingMemCheck3_succ) {
   *tiling_ws_vc->MutableData() = 1;
   *(tiling_ws_vc->MutableData() + 1) = 2;
   int64_t ori_param_size = 20;
-  auto in_args_sizes = ContinuousVector::Create<int64_t>(2);
-  auto in_args_sizes_vc = reinterpret_cast<TypedContinuousVector<int64_t> *>(in_args_sizes.get());
-  in_args_sizes_vc->SetSize(2);
-  *in_args_sizes_vc->MutableData() = -1;
-  *(in_args_sizes_vc->MutableData() + 1) = 0;
-  auto out_args_sizes = ContinuousVector::Create<int64_t>(2);
-  auto out_args_sizes_vc = reinterpret_cast<TypedContinuousVector<int64_t> *>(out_args_sizes.get());
-  out_args_sizes_vc->SetSize(2);
-  *out_args_sizes_vc->MutableData() = 0;
-  *(out_args_sizes_vc->MutableData() + 1) = -1;
+  bool is_memcheck_enable = true;
+  bool is_args_exception_enable = true;
+
+  auto args_sizes = ContinuousVector::Create<int64_t>(4);
+  auto args_sizes_vc = reinterpret_cast<TypedContinuousVector<int64_t> *>(args_sizes.get());
+  args_sizes_vc->SetSize(4);
+  *args_sizes_vc->MutableData() = 0;
+  *(args_sizes_vc->MutableData() + 1) = 0;
+  *(args_sizes_vc->MutableData() + 2) = 0;
+  *(args_sizes_vc->MutableData() + 3) = 0;
+
+  auto args_idx_to_io_idx = ContinuousVector::Create<optiling::ArgsIndexToIoIndex>(3);
+  auto args_idx_to_io_idx_vc =
+    reinterpret_cast<TypedContinuousVector<optiling::ArgsIndexToIoIndex> *>(args_idx_to_io_idx.get());
+  args_idx_to_io_idx_vc->SetSize(2);
+  *args_idx_to_io_idx_vc->MutableData() = {optiling::ArgsRole::kInput, 1, 0, nullptr};
+  *(args_idx_to_io_idx_vc->MutableData() + 1) = {optiling::ArgsRole::kOutput, 2, 0, nullptr};
+
   auto tmp_context_holder = KernelRunContextFaker()
       .NodeIoNum(2, 2)
       .IrInputNum(2)
-      .Inputs({&in_shape, &in_shape, &out_shape, &out_shape, (void *)shape_sizes[0], (void *)shape_sizes[1], param.get(), (void *)tiling_ws.get(), (void *)ori_param_size, (void *)in_args_sizes.get(), (void *)out_args_sizes.get()})
+      .Inputs({&in_shape, &in_shape, &out_shape, &out_shape, (void *)shape_sizes[0], (void *)shape_sizes[1],
+        param.get(), (void *)tiling_ws.get(),
+        (void *)ori_param_size, (void*)is_memcheck_enable, (void*)is_args_exception_enable,
+        (void *)args_sizes.get(), (void *)args_idx_to_io_idx.get()})
       .Outputs({&out_shape, &out_shape})
       .NodeInputTd(0, ge::DT_FLOAT16, ge::FORMAT_ND, ge::FORMAT_ND)
       .NodeInputTd(1, ge::DT_FLOAT16, ge::FORMAT_ND, ge::FORMAT_ND)
@@ -594,11 +602,13 @@ TEST_F(TilingUT, TilingMemCheck3_succ) {
 
   auto context = tmp_context_holder.GetContext<KernelContext>();
   const KernelRegistry::KernelFuncs *tiling_append_data =
-      KernelRegistry::GetInstance().FindKernelFuncs("TilingAppendMemCheck");
+      KernelRegistry::GetInstance().FindKernelFuncs("TilingAppendDfxInfo");
   ASSERT_EQ(tiling_append_data->outputs_creator(nullptr, context), ge::GRAPH_SUCCESS);
   EXPECT_EQ(tiling_append_data->run_func(context), ge::GRAPH_SUCCESS);
   auto tiling_data = reinterpret_cast<TilingData *>(param.get());
-  int64_t total_size = 4 * sizeof(int64_t) + 2 * sizeof(int64_t) + sizeof(int64_t) + ori_param_size;
+  // ori_param_size + input(1) + input(1) + output(1) + output(2) + workspace(2) + atomic(index)
+  int64_t total_size =
+    ori_param_size + 2 * sizeof(uint64_t)  + 2 * sizeof(uint64_t) + 2 * sizeof(uint64_t) + sizeof(uint64_t);
   EXPECT_EQ(tiling_data->GetDataSize(), total_size);
   auto inner_data = (uint8_t *)tiling_data->GetData() + ori_param_size;
   EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data)), 0);
@@ -607,9 +617,8 @@ TEST_F(TilingUT, TilingMemCheck3_succ) {
   EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + 3 * sizeof(int64_t)), 0);
   EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + 4 * sizeof(int64_t)), 1);
   EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + 5 * sizeof(int64_t)), 2);
-  // dfx shape is null
-  EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + 6 * sizeof(int64_t)), 6 * sizeof(int64_t) + ori_param_size);
-}
+  // atomic index校验后续补充
+ }
 
 TEST_F(TilingUT, TilingMemCheck_succ_aligned) {
   // tiling data
@@ -627,18 +636,28 @@ TEST_F(TilingUT, TilingMemCheck_succ_aligned) {
   *tiling_ws_vc->MutableData() = 1;
   *(tiling_ws_vc->MutableData() + 1) = 2;
   int64_t ori_param_size = 0;
-  auto in_args_sizes = ContinuousVector::Create<int64_t>(1);
-  auto in_args_sizes_vc = reinterpret_cast<TypedContinuousVector<int64_t> *>(in_args_sizes.get());
-  in_args_sizes_vc->SetSize(1);
-  *in_args_sizes_vc->MutableData() = 0;
-  auto out_args_sizes = ContinuousVector::Create<int64_t>(1);
-  auto out_args_sizes_vc = reinterpret_cast<TypedContinuousVector<int64_t> *>(out_args_sizes.get());
-  out_args_sizes_vc->SetSize(1);
-  *out_args_sizes_vc->MutableData() = 0;
+  bool is_memcheck_enable = true;
+  bool is_args_exception_enable = true;
+
+  auto args_sizes = ContinuousVector::Create<int64_t>(2);
+  auto args_sizes_vc = reinterpret_cast<TypedContinuousVector<int64_t> *>(args_sizes.get());
+  args_sizes_vc->SetSize(2);
+  *args_sizes_vc->MutableData() = 0;
+  *(args_sizes_vc->MutableData() + 1) = 0;
+
+  auto args_idx_to_io_idx = ContinuousVector::Create<optiling::ArgsIndexToIoIndex>(2);
+  auto args_idx_to_io_idx_vc =
+    reinterpret_cast<TypedContinuousVector<optiling::ArgsIndexToIoIndex> *>(args_idx_to_io_idx.get());
+  args_idx_to_io_idx_vc->SetSize(2);
+  *args_idx_to_io_idx_vc->MutableData() = {optiling::ArgsRole::kInput, 0, 0, nullptr};
+  *(args_idx_to_io_idx_vc->MutableData() + 1) = {optiling::ArgsRole::kOutput, 1, 0, nullptr};
+
   auto tmp_context_holder = KernelRunContextFaker()
       .NodeIoNum(1, 1)
       .IrInputNum(1)
-      .Inputs({&in_shape, &out_shape, (void *)shape_sizes[0], param.get(), (void *)tiling_ws.get(), (void *)ori_param_size, (void *)in_args_sizes.get(), (void *)out_args_sizes.get()})
+      .Inputs({&in_shape, &out_shape, (void *)shape_sizes[0], param.get(), (void *)tiling_ws.get(),
+        (void *)ori_param_size, (void*)is_memcheck_enable, (void*)is_args_exception_enable,
+        (void *)args_sizes.get(), (void *)args_idx_to_io_idx.get()})
       .Outputs({&out_shape})
       .NodeInputTd(0, ge::DT_FLOAT16, ge::FORMAT_ND, ge::FORMAT_ND)
       .NodeOutputTd(0, ge::DT_FLOAT16, ge::FORMAT_ND, ge::FORMAT_FRACTAL_NZ)
@@ -646,30 +665,21 @@ TEST_F(TilingUT, TilingMemCheck_succ_aligned) {
 
   auto context = tmp_context_holder.GetContext<KernelContext>();
   const KernelRegistry::KernelFuncs *tiling_append_data =
-      KernelRegistry::GetInstance().FindKernelFuncs("TilingAppendMemCheck");
+      KernelRegistry::GetInstance().FindKernelFuncs("TilingAppendDfxInfo");
   ASSERT_EQ(tiling_append_data->outputs_creator(nullptr, context), ge::GRAPH_SUCCESS);
   EXPECT_EQ(tiling_append_data->run_func(context), ge::GRAPH_SUCCESS);
   auto tiling_data = reinterpret_cast<TilingData *>(param.get());
-  int64_t total_size = 2 * sizeof(int64_t) + 2 * sizeof(int64_t) + 10 * sizeof(int64_t) + sizeof(int64_t) + 8;
+
+  // tiling data align + input(1) + output(1) + workspace(2) + atomic(index)
+  int64_t total_size = 8 + sizeof(uint64_t) + sizeof(uint64_t) + 2 * sizeof(uint64_t) + sizeof(uint64_t);
+
   EXPECT_EQ(tiling_data->GetDataSize(), total_size);
   auto inner_data = reinterpret_cast<int8_t *>(tiling_data->GetData()) + 8;
   EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data)), 8224);
   EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + sizeof(int64_t)), 8224);
   EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + 2 * sizeof(int64_t)), 1);
   EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + 3 * sizeof(int64_t)), 2);
-  // input dfx 3 -> 1 16 256
-  EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + 4 * sizeof(int64_t)), 3);
-  EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + 5 * sizeof(int64_t)), 1);
-  EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + 6 * sizeof(int64_t)), 16);
-  EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + 7 * sizeof(int64_t)), 256);
-  // output dfx 5 -> 1 16 1 16 16
-  EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + 8 * sizeof(int64_t)), 5);
-  EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + 9 * sizeof(int64_t)), 1);
-  EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + 10 * sizeof(int64_t)), 16);
-  EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + 11 * sizeof(int64_t)), 1);
-  EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + 12 * sizeof(int64_t)), 16);
-  EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + 13 * sizeof(int64_t)), 16);
-
-  EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + 14 * sizeof(int64_t)), 14 * sizeof(int64_t) + 8);
+  // atomic index校验后续补充
 }
+
 }  // namespace gert

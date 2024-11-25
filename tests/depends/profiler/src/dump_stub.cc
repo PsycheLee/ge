@@ -41,5 +41,27 @@ void AdumpPrintWorkSpace(const void *work_addr, const size_t work_size, rtStream
   (void) opType;
   return;
 }
+
+void *AdumpGetDFXInfoAddrForStatic(uint32_t space, uint64_t &atomicIndex) {
+  (void)space;
+  return ge::DumpStub::GetInstance().GetStatic(space, atomicIndex);
+}
+
+void *AdumpGetDFXInfoAddrForDynamic(uint32_t space, uint64_t &atomicIndex) {
+  (void)space;
+  return ge::DumpStub::GetInstance().GetDynamic(space, atomicIndex);
+}
+
+ bool AdumpIsDumpEnable(DumpType dumpType) {
+   (void)dumpType;
+   return true;
+ }
+
+ bool AdumpIsDumpEnable(DumpType dumpType, uint64_t &dumpSwitch) {
+   (void)dumpType;
+   dumpSwitch = 0x4;
+   return true;
+ }
+
 }
 

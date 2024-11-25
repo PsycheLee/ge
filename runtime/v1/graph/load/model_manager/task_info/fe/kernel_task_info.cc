@@ -26,9 +26,13 @@
 #include "graph/utils/node_utils_ex.h"
 #include "common/op_tiling/op_tiling_rt2.h"
 #include "common/op_tiling/tiling_memcheck.h"
+#include "common/op_tiling/tiling_dfx.h"
 #include "lib_qos_manager.h"
 #include "common/dump/dump_utils.h"
 #include "runtime/kernel.h"
+#include "register/op_tiling_registry.h"
+#include "adump_api.h"
+#include "register/op_tiling/op_tiling_constants.h"
 
 namespace {
 constexpr uint8_t kL2LoadToDdr = 1U;
@@ -119,6 +123,155 @@ static bool IsL0ExceptionDumpFormat(const ge::ArgDesc &arg_desc) {
     return true;
   }
   return false;
+}
+
+ge::Status GetMemCheckStartSize(const ge::OpDescPtr &op_desc,
+                                const int64_t origin_tiling_data_size,
+                                int64_t &memcheck_start_size) {
+  int64_t ori_param_size = 0LL;
+  (void)ge::AttrUtils::GetInt(op_desc, optiling::kOriOpParaSize, ori_param_size);
+  if (ori_param_size > 0LL) {
+    // tik场景下TilingAppendMem添加的数据需要从偏移为ori_param_size的地址开始添加，此处需要将DataSize设置成ori_param_size
+    GE_ASSERT_TRUE(origin_tiling_data_size <= ori_param_size);
+    GELOGI("Current tiling data size: %zu, set ori_para_size to %lld by attr, op_name: %s",
+          origin_tiling_data_size, ori_param_size, op_desc->GetNamePtr());
+  } else {
+    ori_param_size = ((origin_tiling_data_size + sizeof(int64_t) - 1UL) / sizeof(int64_t)) * sizeof(int64_t);
+    GELOGI("Current tiling data size: %zu, set ori_param_size to %lld by aligned by %zu, op_name: %s",
+          origin_tiling_data_size, ori_param_size, sizeof(int64_t), op_desc->GetNamePtr());
+  }
+  memcheck_start_size = ori_param_size - origin_tiling_data_size;
+  return ge::SUCCESS;
+}
+
+void AppendShapeInfo(const ge::GeShape &shape, std::vector<int64_t> &shape_info_vec) {
+  const auto dim_num = shape.GetDimNum();
+  shape_info_vec.push_back(dim_num);
+  GELOGD("[AppendShapeInfo] Append shape num: %zu", dim_num);
+  if (dim_num > 0) {
+    const auto dims = shape.GetDims();
+    for (size_t i = 0; i < dim_num; i++) {
+      shape_info_vec.push_back(dims[i]);
+    }
+  }
+}
+
+void FormatArgsException(uint64_t *host_addr, const std::vector<int64_t> &args_size,
+                         const std::vector<int64_t> &shape_size, uint64_t atomic_index) {
+  uint64_t *addr = host_addr;
+  for (size_t index = 0UL; index < args_size.size(); index++) {
+    *addr = args_size[index];
+    GELOGI("[TilingAppendDfxInfo] size idx[%zu], val[%lu], atomic index[%lu]", index, *addr, atomic_index);
+    addr++;
+  }
+
+  for (size_t index = 0UL; index < shape_size.size(); index++) {
+    *addr = shape_size[index];
+    GELOGI("[TilingAppendDfxInfo] shape idx[%zu], val[%lu], atomic index[%lu]",
+      args_size.size() + index, *addr, atomic_index);
+    addr++;
+  }
+
+  return;
+}
+
+ge::Status ConstructDfxInfo(const ge::OpDescPtr &op_desc,
+                            const optiling::OpRunInfoV2 &run_info,
+                            const std::vector<ge::ArgDesc> &arg_descs,
+                            std::string &dfx_info) {
+  bool is_mem_check_enable = false;
+  (void)ge::AttrUtils::GetBool(op_desc, optiling::kMemoryCheck, is_mem_check_enable);
+
+  uint64_t dump_switch = 0U;
+  bool is_args_exception_enable = Adx::AdumpIsDumpEnable(Adx::DumpType::ARGS_EXCEPTION, dump_switch);
+  if (!is_mem_check_enable && !(is_args_exception_enable && ((dump_switch & 0x4U) > 0))) {
+    return ge::SUCCESS;
+  }
+
+  GE_ASSERT_NOTNULL(op_desc);
+  auto input_descs = op_desc->GetAllInputsDescPtr();
+
+  // 获取size
+  std::vector<int64_t> args_size_vec;
+  std::vector<optiling::ArgsIndexToIoIndex> args_idx_to_io_idx_vec;
+  if (!arg_descs.empty()) {
+    GE_ASSERT_SUCCESS(
+      optiling::TilingDfx::GetArgsSizeWithArgsFormat(op_desc, arg_descs, args_size_vec, args_idx_to_io_idx_vec));
+  } else  {
+    GELOGI("OP [%s] not has formatted args_format. input desc size [%zu], out desc size [%zu]",
+      op_desc->GetNamePtr(),input_descs.size(), op_desc->GetOutputsSize());
+    GE_ASSERT_SUCCESS(optiling::TilingDfx::GetArgsSizeWithoutArgsFormat(input_descs.size(),
+      op_desc->GetOutputsSize(), args_size_vec, args_idx_to_io_idx_vec));
+  }
+
+  // 更新size以及shape
+  std::vector<int64_t> shape_size_vec;
+  for (size_t i = 0U; i < args_idx_to_io_idx_vec.size(); i++) {
+    size_t io_index = args_idx_to_io_idx_vec[i].io_index;
+    size_t args_index = args_idx_to_io_idx_vec[i].args_index;
+    GE_ASSERT(args_index < args_size_vec.size(),
+      "args index [%zu] not less than args list size [%zu]", args_index, args_size_vec.size());
+
+    if (args_idx_to_io_idx_vec[i].args_role == optiling::ArgsRole::kInput) {
+      const auto tensor = input_descs.at(io_index);
+      GE_ASSERT_NOTNULL(tensor);
+      int64_t tensor_size = 0;
+      GE_ASSERT_SUCCESS(ge::TensorUtils::GetSize(*tensor, tensor_size));
+      GELOGI("Update input tensor size, node[%s], index:%zu, args index: %zu, io index: %zu, tensor size: %lld",
+        op_desc->GetNamePtr(), i, args_index, io_index, tensor_size);
+      args_size_vec[args_index] = tensor_size;
+      // shape
+      AppendShapeInfo(tensor->GetShape(), shape_size_vec);
+    } else if (args_idx_to_io_idx_vec[i].args_role == optiling::ArgsRole::kOutput) {
+      const auto tensor = op_desc->GetOutputDesc(static_cast<uint32_t>(io_index));
+      int64_t tensor_size = 0L;
+      GE_ASSERT_SUCCESS(ge::TensorUtils::GetSize(tensor, tensor_size));
+      GELOGI("Update output tensor size, node[%s], index:%zu, args index: %zu, io index: %zu, tensor size: %lld",
+          op_desc->GetNamePtr(), i, args_index, io_index, tensor_size);
+      args_size_vec[args_index] = tensor_size;
+      // shape
+      AppendShapeInfo(tensor.GetShape(), shape_size_vec);
+    }
+  }
+
+  (void)args_size_vec.insert(args_size_vec.cend(),
+      run_info.GetAllWorkspaces().cbegin(), run_info.GetAllWorkspaces().cend());
+
+  uint64_t atomic_index = 0UL;
+  if (is_args_exception_enable) {
+    size_t total_size = args_size_vec.size() + shape_size_vec.size();
+    uint64_t *host_addr = ge::PtrToPtr<void, uint64_t>(Adx::AdumpGetDFXInfoAddrForStatic(total_size, atomic_index));
+    GE_ASSERT_NOTNULL(host_addr, "total size[%zu]", total_size);
+    FormatArgsException(host_addr, args_size_vec, shape_size_vec, atomic_index);
+  }
+
+  if (is_mem_check_enable) {
+    int64_t max_size = -1;
+    if (!ge::AttrUtils::GetInt(op_desc, kMaxTilingSize, max_size) || max_size < 0) {
+      GELOGI("No max tiling size in opdesc.");
+      max_size = static_cast<int64_t>(kMaxTilingDataSize);
+    }
+
+    // tiling data为0的场景，没有直接返回
+    const int64_t tiling_data_size = static_cast<int64_t>(run_info.GetAllTilingData().str().size());
+    const auto memcheck_info_capcity = ge::RoundUp(static_cast<uint64_t>(max_size), sizeof(uintptr_t));
+    GELOGI("Get memcheck info capcity: %zu, op_name: %s", memcheck_info_capcity, op_desc->GetNamePtr());
+    const auto memcheck_data_holder = gert::TilingData::CreateCap(memcheck_info_capcity);
+    auto memcheck_data = reinterpret_cast<gert::TilingData *>(memcheck_data_holder.get());
+    int64_t memcheck_start_size = 0L;
+    GE_ASSERT_SUCCESS(GetMemCheckStartSize(op_desc, tiling_data_size, memcheck_start_size));
+    memcheck_data->SetDataSize(static_cast<size_t>(memcheck_start_size));
+
+    // append size
+    GE_ASSERT_SUCCESS(memcheck_data->Append(args_size_vec.data(), args_size_vec.size()));
+    dfx_info = std::string(reinterpret_cast<ge::char_t *>(memcheck_data->GetData()), memcheck_data->GetDataSize());
+  }
+
+  if (is_args_exception_enable) {
+    dfx_info += std::string(reinterpret_cast<ge::char_t *>(&atomic_index), sizeof(uint64_t));
+  }
+
+  return ge::SUCCESS;
 }
 }  // namespace
 
@@ -561,8 +714,8 @@ Status KernelTaskInfo::Distribute() {
     }
   }
 
-  GELOGI("KernelTaskInfo Distribute Success, op: %s taskid:%d sktid:%d stubfunc:%p blockdim:%d streamid:%u",
-         op_desc_->GetName().c_str(), task_id_, skt_id_, stub_func_, block_dim_, stream_id_);
+  GELOGI("KernelTaskInfo Distribute Success, op: %s taskid:%d sktid:%d stubfunc:%p blockdim:%d streamid:%u dump_flag:%u",
+         op_desc_->GetName().c_str(), task_id_, skt_id_, stub_func_, block_dim_, stream_id_, dump_flag_);
   op_desc_.reset(); // Not hold OpDesc after distribute.
   return SUCCESS;
 }
@@ -1569,12 +1722,10 @@ Status KernelTaskInfo::CopyTilingDataIfNeeded() {
     has_tiling_ = true;
     std::string tiling_data = run_info->GetAllTilingData().str();
     if (!is_separately_clean_task_) {
-      std::string memcheck_info;
-      // 当开启memcheck功能时，需要额外拷贝一块内容
-      GE_CHK_STATUS_RET(optiling::TilingMemCheck::ConstructMemCheckInfo(op_desc_,
-          *run_info, args_format_holder_.arg_descs, memcheck_info),
+      std::string dfx_info;
+      GE_CHK_STATUS_RET(ConstructDfxInfo(op_desc_, *run_info, args_format_holder_.arg_descs, dfx_info),
           "Append memcheck data for node: %s failed.", op_desc_->GetNamePtr());
-      tiling_data += memcheck_info;
+      tiling_data += dfx_info;
     }
     tiling_data_size_ = tiling_data.size();
     tiling_data_addr_ = davinci_model_->MallocDynamicMemory(tiling_data_size_);
@@ -2228,17 +2379,15 @@ Status KernelTaskInfo::InitAicpuTaskExtInfo(const std::string &ext_info) {
   GE_ASSERT_NOTNULL(ex_handle);
   GE_CHK_STATUS_RET(ex_handle->UpdateSessionInfoId(davinci_model_->GetSessionId()),
                     "[Update][SessionInfoSessionId] failed, op:%s", op_desc_->GetName().c_str());
-  GELOGD("Update aicpu_task ext_info session_info session_id is %lu", davinci_model_->GetSessionId());
   GE_CHK_STATUS_RET(ex_handle->UpdateExecuteMode(true), "[Update][ExecuteMode] failed, op:%s",
                     op_desc_->GetName().c_str());
-  GELOGD("Update aicpu_task ext_info bit_map execute mode to 1.");
+
   deploy_type_flag_ = ex_handle->GetDeployTypeFlag();
   qos_level_flag_ = ex_handle->GeQosLevelFlag();
 
   bool all_shape = false;
   (void)AttrUtils::GetBool(op_desc_, kAllShapeInAicpu, all_shape);
   if (all_shape) {
-    GELOGD("Aicpu all_shape kernel need to update io shape.");
     for (uint32_t i = 0U; i < static_cast<uint32_t>(op_desc_->GetInputsSize()); i++) {
       const auto input_desc = op_desc_->MutableInputDesc(i);
       GE_CHECK_NOTNULL(input_desc);
@@ -2257,7 +2406,6 @@ Status KernelTaskInfo::InitAicpuTaskExtInfo(const std::string &ext_info) {
 
   std::vector<int64_t> space_type;
   const bool has_space_type = ge::AttrUtils::GetListInt(op_desc_, ATTR_NAME_AICPU_WORKSPACE_TYPE, space_type);
-  GELOGI("Aicpu workspace_info has_space_type=%d", static_cast<int32_t>(has_space_type));
   if (has_space_type) {
     const auto result = std::find(space_type.begin(), space_type.end(), ge::AicpuWorkSpaceType::CUST_LOG);
     if (result != space_type.end()) {
@@ -2275,8 +2423,12 @@ Status KernelTaskInfo::InitAicpuTaskExtInfo(const std::string &ext_info) {
   }
 
   (void)AttrUtils::GetBool(op_desc_, ATTR_NAME_IS_BLOCKING_OP, is_blocking_aicpu_op_);
-  GELOGD("Get op:%s attribute(is_blocking_op), value:%d", op_desc_->GetName().c_str(),
-         static_cast<int32_t>(is_blocking_aicpu_op_));
+  GELOGI(
+      "op:%s ext_info: session_id: %lu, deploy_type_flag: %d, qos_level_flag: %u, all_shape: %d, "
+      "aicpu_workspace_type: %d, is_blocking_op:%d",
+      op_desc_->GetName().c_str(), davinci_model_->GetSessionId(), deploy_type_flag_, qos_level_flag_,
+      static_cast<int32_t>(all_shape), static_cast<int32_t>(has_space_type),
+      static_cast<int32_t>(is_blocking_aicpu_op_));
 
   if (UpdateEventIdForAicpuBlockingOp(*ex_handle) != SUCCESS) {
     GELOGE(FAILED, "[Call][UpdateEventIdForAicpuBlockingOp] failed for op:%s(%s)", op_desc_->GetName().c_str(),

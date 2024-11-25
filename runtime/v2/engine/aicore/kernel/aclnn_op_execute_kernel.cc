@@ -14,6 +14,7 @@
 #include "register/op_impl_space_registry.h"
 #include "exe_graph/runtime/op_execute_context.h"
 #include "kernel/memory/multi_stream_mem_block.h"
+#include "core/executor/multi_thread_topological/executor/schedule/producer/producers/kernel_tags/critical_section_config.h"
 
 namespace gert {
 namespace kernel {
@@ -56,6 +57,9 @@ static ge::graphStatus CreateBlockMemoryOutput(const ge::FastNode *node, KernelC
 }
 
 REGISTER_KERNEL(FindOpExeFunc).RunFunc(FindOpExeFunc);
-REGISTER_KERNEL(ExecuteOpFunc).RunFunc(ExecuteOpFunc).OutputsCreator(CreateBlockMemoryOutput);
+REGISTER_KERNEL(ExecuteOpFunc)
+    .RunFunc(ExecuteOpFunc)
+    .OutputsCreator(CreateBlockMemoryOutput)
+    .ConcurrentCriticalSectionKey(kKernelUseMemory);
 }
 }

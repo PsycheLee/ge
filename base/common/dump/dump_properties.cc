@@ -381,9 +381,10 @@ bool DumpProperties::IsNeedDump(const std::string &model, const std::string &om_
 // wrapper for IsNeedDump with dfx(log)
 bool DumpProperties::IsLayerNeedDump(const std::string &model, const std::string &om_name,
                                      const std::string &op_name) const {
-  bool ret = IsNeedDump(model, om_name, op_name);
-  GELOGI("model %s om %s op %s dump flag %d", model.c_str(), om_name.c_str(), op_name.c_str(), ret);
-  return ret;
+  bool need_dump = IsNeedDump(model, om_name, op_name);
+  GELOGI("model[%s] om name[%s] op %s dump flag is %d", model.c_str(), om_name.c_str(), op_name.c_str(),
+         static_cast<int32_t>(need_dump));
+  return need_dump;
 }
 
 bool DumpProperties::IsDumpLayerOpModelEnable() const {

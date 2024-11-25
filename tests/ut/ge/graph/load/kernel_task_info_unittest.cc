@@ -2356,7 +2356,7 @@ TEST_F(UtestKernelTaskInfo, static_shape_reuse_binary) {
   AttrUtils::SetStr(op_desc, ATTR_NAME_SGT_CUBE_VECTOR_CORE_TYPE, "AiCore");
   std::string json_str = R"({"_sgt_cube_vector_core_type": "AiCore"})";
   AttrUtils::SetStr(op_desc, "compile_info_json", json_str);
-  AttrUtils::SetInt(op_desc, "op_para_size", 16);
+  AttrUtils::SetInt(op_desc, "op_para_size", 256);
   op_desc->AddInputDesc(GeTensorDesc(GeShape(std::vector<int64_t>{4}), FORMAT_NCHW, DT_INT32));
   op_desc->AddOutputDesc(GeTensorDesc(GeShape(std::vector<int64_t>{4}), FORMAT_NCHW, DT_INT32));
   op_desc->AddOutputDesc(GeTensorDesc(GeShape(std::vector<int64_t>{4}), FORMAT_NCHW, DT_INT32));
@@ -2380,6 +2380,96 @@ TEST_F(UtestKernelTaskInfo, static_shape_reuse_binary) {
   auto run_info = std::make_shared<optiling::utils::OpRunInfo>(0, false, 0);
   run_info->AddTilingData("1");
   op_desc->SetExtAttr(ATTR_NAME_OP_RUN_INFO, run_info);
+  (void)ge::AttrUtils::SetBool(op_desc, "_memcheck", true);
+
+  std::vector<char> kernelBin;
+  TBEKernelPtr tbe_kernel = std::make_shared<ge::OpKernelBin>("name/data", std::move(kernelBin));
+  op_desc->SetExtAttr(ge::OP_EXTATTR_NAME_TBE_KERNEL, tbe_kernel);
+  AttrUtils::SetStr(op_desc, TVM_ATTR_NAME_MAGIC, "RT_DEV_BINARY_MAGIC_ELF");
+  std::vector<int32_t> output_indices{0, 1};
+  AttrUtils::SetListInt(op_desc, ATOMIC_ATTR_OUTPUT_INDEX, output_indices);
+  AttrUtils::SetStr(op_desc, ATTR_NAME_KERNEL_BIN_ID, "00_0_kernel");
+  EXPECT_EQ(model.bin_kernel_handle_.RegisterDynamicKernel(op_desc, ""), SUCCESS);
+
+  domi::ModelTaskDef model_task_def;
+  domi::TaskDef &task_def = *model_task_def.add_task();
+  task_def.set_type(RT_MODEL_TASK_ALL_KERNEL);
+  domi::KernelDefWithHandle *kernel_def = task_def.mutable_kernel_with_handle();
+  kernel_def->mutable_context()->set_kernel_type(static_cast<uint32_t>(ccKernelType::TE));
+  kernel_def->mutable_context()->set_op_index(op_desc->GetId());
+  kernel_def->mutable_context()->mutable_origin_op_index()->Clear();
+  uint16_t offset = 16U;
+  kernel_def->mutable_context()->set_args_offset(&offset, sizeof(uint16_t));
+  std::vector<char> args_info(56U, '0'); // set + 一个input + 两个output + workspace + tilling
+  kernel_def->set_args_size(args_info.size());
+  kernel_def->set_args(args_info.data(), args_info.size());
+
+  model.op_list_[op_desc->GetId()] = op_desc;
+  auto graph = std::make_shared<ComputeGraph>("tmp");
+  auto node = graph->AddNode(op_desc);
+  model.ge_model_ = MakeShared<GeModel>();
+  model.ge_model_->SetGraph(graph);
+  auto operator_info = std::make_shared<Operator>(OpDescUtils::CreateOperatorFromNode(node));
+  model.operator_list_[op_desc->GetId()] = operator_info;
+
+  {
+    EXPECT_EQ(model.InitTaskInfo(model_task_def), SUCCESS);
+    EXPECT_EQ(model.DistributeTask(model_task_def), SUCCESS);
+  }
+
+  {
+    model.feature_base_refreshable_ = true;
+    EXPECT_EQ(model.InitTaskInfo(model_task_def), SUCCESS);
+    EXPECT_EQ(model.DistributeTask(model_task_def), SUCCESS);
+  }
+}
+
+
+TEST_F(UtestKernelTaskInfo, static_shape_reuse_binary_with_ori_op_para_size) {
+  DavinciModel model(0, nullptr);
+  model.SetKnownNode(true);
+  model.runtime_param_.mem_size = 2048U;
+  std::vector<uint8_t> memory_holder(model.runtime_param_.mem_size);
+  model.runtime_param_.mem_base = reinterpret_cast<uintptr_t>(memory_holder.data());
+  MemAllocation fm_mem_allocation = {0, 0, UINT64_MAX, ge::MemAllocation::Type::FEATURE_MAP, 0U};
+  model.logical_mem_allocations_.emplace_back(fm_mem_allocation);
+  ModelHelper model_helper;
+  model_helper.HandleDeviceInfo(model.platform_infos_);
+
+  rtStream_t stream = nullptr;
+  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
+  model.stream_list_.push_back(stream);
+  auto op_desc = CreateOpDesc("relu", RELU);
+  AttrUtils::SetStr(op_desc, ATTR_NAME_SGT_CUBE_VECTOR_CORE_TYPE, "AiCore");
+  std::string json_str = R"({"_sgt_cube_vector_core_type": "AiCore"})";
+  AttrUtils::SetStr(op_desc, "compile_info_json", json_str);
+  AttrUtils::SetInt(op_desc, "op_para_size", 256);
+  op_desc->AddInputDesc(GeTensorDesc(GeShape(std::vector<int64_t>{4}), FORMAT_NCHW, DT_INT32));
+  op_desc->AddOutputDesc(GeTensorDesc(GeShape(std::vector<int64_t>{4}), FORMAT_NCHW, DT_INT32));
+  op_desc->AddOutputDesc(GeTensorDesc(GeShape(std::vector<int64_t>{4}), FORMAT_NCHW, DT_INT32));
+  op_desc->SetIsInputConst({false});
+  op_desc->SetIsInputConst({false});
+  op_desc->SetInputOffset({0});
+  op_desc->SetOutputOffset({0, 128});
+  TensorUtils::SetSize(*op_desc->MutableInputDesc(0), 32);
+  TensorUtils::SetSize(*op_desc->MutableOutputDesc(0), 32);
+  TensorUtils::SetSize(*op_desc->MutableOutputDesc(1), 32);
+  op_desc->SetId(0);
+  op_desc->SetWorkspace({32});
+  op_desc->SetWorkspaceBytes({32});
+
+  std::map<string, std::map<int64_t, int64_t>> workspaces;
+  std::map<int64_t, int64_t> value;
+  value[0] = 0;
+  workspaces.insert(std::make_pair("relu", value));
+  op_desc->SetExtAttr(EXT_ATTR_ATOMIC_WORKSPACE_INFO, workspaces);
+
+  auto run_info = std::make_shared<optiling::utils::OpRunInfo>(0, false, 0);
+  run_info->AddTilingData("1");
+  op_desc->SetExtAttr(ATTR_NAME_OP_RUN_INFO, run_info);
+  (void)ge::AttrUtils::SetBool(op_desc, "_memcheck", true);
+  (void)ge::AttrUtils::SetInt(op_desc, "ori_op_para_size", 24);
 
   std::vector<char> kernelBin;
   TBEKernelPtr tbe_kernel = std::make_shared<ge::OpKernelBin>("name/data", std::move(kernelBin));

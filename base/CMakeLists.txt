@@ -52,6 +52,7 @@ set(SRC_LIST
     "common/op_tiling/op_tiling_rt2.cc"
     "common/op_tiling/parse_context_cache_manager.cc"
     "common/op_tiling/tiling_memcheck.cc"
+    "common/op_tiling/tiling_dfx.cc"
     "common/error_tracking/error_tracking.cc"
     "graph/partition/default_subgraph_builder.cc"
     "graph/partition/graph_partitioner.cc"

@@ -432,7 +432,7 @@ class CannProfilerST : public bg::BgTest {
     rtStream_t stream;
     ASSERT_EQ(rtStreamCreate(&stream, static_cast<int32_t>(RT_STREAM_PRIORITY_DEFAULT)), RT_ERROR_NONE);
     auto stream_value = FakeValue<uint64_t>(reinterpret_cast<uint64_t>(stream));
-    
+
     bg::BufferPool buffer_pool;
     bg::BufferPool dfx_extend_infos;
     size_t buffer_size;
@@ -471,12 +471,12 @@ class CannProfilerST : public bg::BgTest {
   ctx_ids.push_back(0);
   (void)ge::AttrUtils::SetListInt(op_desc_last, "_context_id_list", ctx_ids);
   (void)ge::AttrUtils::SetInt(op_desc_last, "_op_impl_mode_enum", 0x40);
-    
+
     auto frame = bg::ValueHolder::GetCurrentFrame();
     ExeGraphSerializer(*frame).SetComputeGraph(compute_graph).SerializeDfxExtendInfo(dfx_extend_infos, buffer_pool);
     auto buffer = dfx_extend_infos.Serialize(buffer_size);
     ge::AttrUtils::SetZeroCopyBytes(exe_graph, "DfxExtendInfo", ge::Buffer::CopyFrom(buffer.get(), buffer_size));
-    
+
     buffer = buffer_pool.Serialize(buffer_size);
     ge::AttrUtils::SetZeroCopyBytes(exe_graph, "buffer", ge::Buffer::CopyFrom(buffer.get(), buffer_size));
 
@@ -1042,7 +1042,7 @@ TEST_F(CannProfilerST, CannHostProfiling_ReportApi_EnableAlwaysZeroCopy) {
   ge::diagnoseSwitch::EnableProfiling({ProfilingType::kCannHost});
   ge::EXPECT_DefaultProfilingTestWithExpectedCallTimes(CannProfilerST::TestProfilingWhenZeroCpy1, 2, 0, 0, 0);
   ge::diagnoseSwitch::EnableProfiling({ProfilingType::kCannHostL1, ProfilingType::kCannHost});
-  ge::EXPECT_DefaultProfilingTestWithExpectedCallTimes(CannProfilerST::TestProfilingWhenZeroCpy1, 16, 0, 0, 0);
+  ge::EXPECT_DefaultProfilingTestWithExpectedCallTimes(CannProfilerST::TestProfilingWhenZeroCpy1, 18, 0, 0, 0);
 }
 /**
 * 用例描述：单算子用例执行时打开profiling的task_time和host profiling开关，统计上报信息数量
