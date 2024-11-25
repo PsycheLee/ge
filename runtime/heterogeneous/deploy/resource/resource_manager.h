@@ -10,7 +10,6 @@
 #ifndef AIR_RUNTIME_HETEROGENEOUS_DEPLOY_RESOURCE_RESOURCE_MANAGER_H_
 #define AIR_RUNTIME_HETEROGENEOUS_DEPLOY_RESOURCE_RESOURCE_MANAGER_H_
 
-#include "common/debug/log.h"
 #include "framework/pne/flow_model.h"
 #include "deploy/deployer/deployer_proxy.h"
 #include "exec_runtime/deploy/deploy_planner.h"

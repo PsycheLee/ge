@@ -102,7 +102,7 @@ class CommDomainManager {
                                       std::vector<CommDomainNode> &nodes,
                                       CommDomainNode *&node);
   bool IsSupportMultiDevices() const;
-  Status FindNodeServerId(const std::string &ipaddr, std::string &server_id);
+  static Status FindNodeServerId(const std::string &ipaddr, std::string &server_id);
  private:
   std::string rank_table_;
   std::string role_table_;

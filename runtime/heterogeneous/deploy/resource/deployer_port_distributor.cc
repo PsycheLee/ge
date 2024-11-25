@@ -8,6 +8,7 @@
  * ===================================================================================================================*/
 
 #include "deploy/resource/deployer_port_distributor.h"
+#include "common/debug/log.h"
 
 namespace ge {
 namespace {

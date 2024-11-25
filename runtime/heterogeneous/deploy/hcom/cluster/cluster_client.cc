@@ -9,7 +9,6 @@
 
 #include <vector>
 
-#include "common/util.h"
 #include "common/plugin/ge_util.h"
 #include "framework/common/debug/ge_log.h"
 #include "deploy/hcom/cluster/cluster_data.h"

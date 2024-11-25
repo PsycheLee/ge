@@ -14,6 +14,7 @@
 #include <string>
 #include <vector>
 
+#include "ge/ge_api_error_codes.h"
 #include "deploy/hcom/cluster/cluster_parser.h"
 #include "deploy/resource/device_info.h"
 

@@ -10,6 +10,7 @@
 #include "deploy/flowrm/flowgw_client.h"
 #include "mmpa/mmpa_api.h"
 #include "common/utils/rts_api_utils.h"
+#include "common/debug/log.h"
 #include "common/subprocess/subprocess_manager.h"
 #include "deploy/flowrm/tsd_client.h"
 #include "deploy/deployer/deployer.h"

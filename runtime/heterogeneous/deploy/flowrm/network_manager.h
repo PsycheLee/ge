@@ -14,7 +14,6 @@
 #include <sys/types.h>
 #include <sys/socket.h>
 #include <netinet/in.h>
-#include "framework/common/debug/log.h"
 #include "ge/ge_api_error_codes.h"
 #include "common/config/json_parser.h"
 
