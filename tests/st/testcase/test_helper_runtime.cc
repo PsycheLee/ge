@@ -51,7 +51,6 @@
 #include "deploy/abnormal_status_handler/abnormal_status_handler.h"
 #include "daemon/deployer_daemon_client.h"
 #include "deploy/execfwk/builtin_executor_client.h"
-#include "deploy/execfwk/builtin_proxy_client.h"
 #include "deploy/execfwk/udf_proxy_client.h"
 #include "deploy/execfwk/ps_executor_client.h"
 #include "deploy/deployer/deploy_context.h"
@@ -719,14 +718,6 @@ class MockUdfProxyClient : public UdfProxyClient {
     return SUCCESS;
   }
 };
-class MockPneProxyClient : public BuiltinProxyClient {
- public:
-  explicit MockPneProxyClient(int32_t device_id) : BuiltinProxyClient(device_id) {}
- protected:
-  std::unique_ptr<ExecutorMessageClient> CreateExecutorMessageClient(int32_t device_id) override {
-    return MakeUnique<MockExecutorMessageClient>();
-  }
-};
 
 class MockMmpa : public MmpaStubApiGe {
  public:
@@ -1223,7 +1214,6 @@ cp ./temp_udf_st/build/_test/X86/release/func_pp1_release.tar.gz ./temp_udf_st/b
     PneExecutorClientCreatorRegistrar<MockPneExecutorClient> npu_registrar(PNE_ID_NPU);
     PneExecutorClientCreatorRegistrar<MockPneExecutorClient> ps_registrar(PNE_ID_PS);
     PneExecutorClientCreatorRegistrar<MockPneExecutorClient> npu_thread_registrar(PNE_ID_NPU, DeployProcessMode::kThread);
-    PneExecutorClientCreatorRegistrar<MockPneProxyClient> npu_proxy_registrar(PNE_ID_NPU, true);
   }
   void TearDown() {
     MemoryGroupManager::GetInstance().Finalize();
