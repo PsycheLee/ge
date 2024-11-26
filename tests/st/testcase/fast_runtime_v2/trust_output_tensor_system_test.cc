@@ -483,7 +483,7 @@ TEST_F(TrustOutputTensorST, TrustOutputTensor_NoInferShapeAndAllocModelOut_WhenE
   EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType("Add", "AllocModelOutTensorAndUpdateShape"), 0);
   EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType("Add", "EnsureTensorAtOutMemory"), 0);
   EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType("Add", "CalcTensorSizeFromShape"), 0);
-  EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType("Add", "CalcTensorSizeFromStorage"), 0);
+  EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType("Add", "CalcTensorSizeFromStorage"), 2);
   EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType("Add", "SplitTensorForOutputData"), 2);
 
   ASSERT_EQ(runtime_stub.GetRtsRuntimeStub().GetLaunchWithHandleArgs().size(), 1U);

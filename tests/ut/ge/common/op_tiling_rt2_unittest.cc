@@ -19,7 +19,7 @@
 #include "op_tiling/op_compile_info_manager.h"
 #include "common/op_tiling/op_tiling_rt2.h"
 #include "common/op_tiling/tiling_memcheck.h"
-
+#include "common/op_tiling/tiling_dfx.h"
 #include "register/op_impl_registry.h"
 #include "register/op_impl_registry_base.h"
 #include "exe_graph/runtime/tiling_context.h"
@@ -296,7 +296,7 @@ TEST_F(RegisterOpTilingRT2UT, AicoreParseAndTilingMemCheckDynamicInputDescSucces
   ret = TilingMemCheck::ConstructMemCheckInfo(ifa_node->GetOpDesc(), run_info, arg_descs, memcheck_info);
   EXPECT_EQ(ret, ge::SUCCESS);
   std::string memcheck_info_str = parse_int(memcheck_info);
-  EXPECT_EQ(memcheck_info_str, "0 24 112 112 0 0 4 0 0 0 0 0 24 24 0 0 24 0 1 2 4 1 1 3 2 1 1 2 3 2 2 3 2 4 1 1 3 2 320 ");
+  EXPECT_EQ(memcheck_info_str, "0 24 112 112 0 0 4 0 0 0 0 0 24 24 0 0 24 0 1 2 176 ");
 }
 
 TEST_F(RegisterOpTilingRT2UT, AicoreParseAndTilingMemCheckOptionalInputNoPlaceholderSuccess) {
@@ -323,7 +323,7 @@ TEST_F(RegisterOpTilingRT2UT, AicoreParseAndTilingMemCheckOptionalInputNoPlaceho
   ret = TilingMemCheck::ConstructMemCheckInfo(ifa_node->GetOpDesc(), run_info, arg_descs, memcheck_info);
   EXPECT_EQ(ret, ge::SUCCESS);
   std::string memcheck_info_str = parse_int(memcheck_info);
-  EXPECT_EQ(memcheck_info_str, "0 24 112 112 4 24 24 24 0 1 2 4 1 1 3 2 1 1 2 3 2 2 3 2 4 1 1 3 2 248 ");
+  EXPECT_EQ(memcheck_info_str, "0 24 112 112 4 24 24 24 0 1 2 104 ");
 }
 
 TEST_F(RegisterOpTilingRT2UT, AicoreParseAndTilingMemCheckDynamicInputEmptySuccess) {
@@ -347,7 +347,7 @@ TEST_F(RegisterOpTilingRT2UT, AicoreParseAndTilingMemCheckDynamicInputEmptySucce
   ret = TilingMemCheck::ConstructMemCheckInfo(matmul_node->GetOpDesc(), run_info, arg_descs, memcheck_info);
   EXPECT_EQ(ret, ge::SUCCESS);
   std::string memcheck_info_str = parse_int(memcheck_info);
-  EXPECT_EQ(memcheck_info_str, "112 112 4 112 0 1 2 1 1 88 ");
+  EXPECT_EQ(memcheck_info_str, "112 112 4 112 0 1 2 72 ");
 }
 
 TEST_F(RegisterOpTilingRT2UT, AicoreParseAndTilingMemCheckDynamicOutputEmptySuccess) {
@@ -372,7 +372,7 @@ TEST_F(RegisterOpTilingRT2UT, AicoreParseAndTilingMemCheckDynamicOutputEmptySucc
   ret = TilingMemCheck::ConstructMemCheckInfo(ctc_node->GetOpDesc(), run_info, arg_descs, memcheck_info);
   EXPECT_EQ(ret, ge::SUCCESS);
   std::string memcheck_info_str = parse_int(memcheck_info);
-  EXPECT_EQ(memcheck_info_str, "0 24 24 112 112 0 1 2 4 1 1 3 2 4 1 1 3 2 160 ");
+  EXPECT_EQ(memcheck_info_str, "0 24 24 112 112 0 1 2 80 ");
 }
 
 TEST_F(RegisterOpTilingRT2UT, AicoreParseAndTilingMemCheckEmptyArgsformat1) {
@@ -393,7 +393,7 @@ TEST_F(RegisterOpTilingRT2UT, AicoreParseAndTilingMemCheckEmptyArgsformat1) {
   ret = TilingMemCheck::ConstructMemCheckInfo(ctc_node->GetOpDesc(), run_info, arg_descs, memcheck_info);
   EXPECT_EQ(ret, ge::SUCCESS);
   std::string memcheck_info_str = parse_int(memcheck_info);
-  EXPECT_EQ(memcheck_info_str, "0 24 24 24 24 24 24 0 1 2 4 1 1 3 2 4 1 1 3 2 4 1 1 3 2 4 1 1 3 2 4 1 1 3 2 4 1 1 3 2 336 ");
+  EXPECT_EQ(memcheck_info_str, "0 24 24 24 24 24 24 0 1 2 96 ");
 }
 
 TEST_F(RegisterOpTilingRT2UT, AicoreParseAndTilingMemCheckEmptyArgsformat2) {
@@ -413,7 +413,7 @@ TEST_F(RegisterOpTilingRT2UT, AicoreParseAndTilingMemCheckEmptyArgsformat2) {
   ret = TilingMemCheck::ConstructMemCheckInfo(ifa_node->GetOpDesc(), run_info, arg_descs, memcheck_info);
   EXPECT_EQ(ret, ge::SUCCESS);
   std::string memcheck_info_str = parse_int(memcheck_info);
-  EXPECT_EQ(memcheck_info_str, "0 24 24 24 24 24 24 24 4 24 24 24 0 1 2 4 1 1 3 2 2 3 2 2 3 2 2 3 2 2 3 2 2 3 2 2 3 2 1 1 2 3 2 2 3 2 4 1 1 3 2 424 ");
+  EXPECT_EQ(memcheck_info_str, "0 24 24 24 24 24 24 24 4 24 24 24 0 1 2 136 ");
 }
 
 TEST_F(RegisterOpTilingRT2UT, AicoreParseAndTilingMemCheckDynamicInputSuccess) {
@@ -449,7 +449,7 @@ TEST_F(RegisterOpTilingRT2UT, AicoreParseAndTilingMemCheckDynamicInputSuccess) {
   ret = TilingMemCheck::ConstructMemCheckInfo(ifa_node->GetOpDesc(), run_info, arg_descs, memcheck_info);
   EXPECT_EQ(ret, ge::SUCCESS);
   std::string memcheck_info_str = parse_int(memcheck_info);
-  EXPECT_EQ(memcheck_info_str, "0 24 24 24 24 24 24 24 0 0 4 0 0 0 0 0 24 24 0 0 24 0 1 2 4 1 1 3 2 2 3 2 2 3 2 2 3 2 2 3 2 2 3 2 2 3 2 1 1 2 3 2 2 3 2 4 1 1 3 2 496 ");
+  EXPECT_EQ(memcheck_info_str, "0 24 24 24 24 24 24 24 0 0 4 0 0 0 0 0 24 24 0 0 24 0 1 2 208 ");
 }
 
 TEST_F(RegisterOpTilingRT2UT, AicoreParseAndTilingMemCheckDynamicOutputSuccess) {
@@ -478,7 +478,7 @@ TEST_F(RegisterOpTilingRT2UT, AicoreParseAndTilingMemCheckDynamicOutputSuccess) 
   ret = TilingMemCheck::ConstructMemCheckInfo(batch_node->GetOpDesc(), run_info, arg_descs, memcheck_info);
   EXPECT_EQ(ret, ge::SUCCESS);
   std::string memcheck_info_str = parse_int(memcheck_info);
-  EXPECT_EQ(memcheck_info_str, "0 24 24 24 24 24 24 24 24 0 1 2 4 1 1 3 2 4 1 1 3 2 4 1 1 3 2 4 1 1 3 2 4 1 1 3 2 4 1 1 3 2 4 1 1 3 2 4 1 1 3 2 432 ");
+  EXPECT_EQ(memcheck_info_str, "0 24 24 24 24 24 24 24 24 0 1 2 112 ");
 }
 
 TEST_F(RegisterOpTilingRT2UT, AicoreParseAndTilingMemCheckInstanceFormatSuccess) {
@@ -507,7 +507,7 @@ TEST_F(RegisterOpTilingRT2UT, AicoreParseAndTilingMemCheckInstanceFormatSuccess)
   ret = TilingMemCheck::ConstructMemCheckInfo(batch_node->GetOpDesc(), run_info, arg_descs, memcheck_info);
   EXPECT_EQ(ret, ge::SUCCESS);
   std::string memcheck_info_str = parse_int(memcheck_info);
-  EXPECT_EQ(memcheck_info_str, "0 24 24 24 24 24 24 24 24 0 1 2 4 1 1 3 2 4 1 1 3 2 4 1 1 3 2 4 1 1 3 2 4 1 1 3 2 4 1 1 3 2 4 1 1 3 2 4 1 1 3 2 432 ");
+  EXPECT_EQ(memcheck_info_str, "0 24 24 24 24 24 24 24 24 0 1 2 112 ");
 }
 
 
@@ -534,7 +534,7 @@ TEST_F(RegisterOpTilingRT2UT, AicoreParseAndTilingMemCheckDynamicOutputDescSucce
   ret = TilingMemCheck::ConstructMemCheckInfo(batch_node->GetOpDesc(), run_info, arg_descs, memcheck_info);
   EXPECT_EQ(ret, ge::SUCCESS);
   std::string memcheck_info_str = parse_int(memcheck_info);
-  EXPECT_EQ(memcheck_info_str, "0 208 112 24 24 0 1 2 4 1 1 3 2 4 1 1 3 2 160 ");
+  EXPECT_EQ(memcheck_info_str, "0 208 112 24 24 0 1 2 80 ");
 }
 
 TEST_F(RegisterOpTilingRT2UT, AicoreParseAndTilingMemCheckHiddenInputSuccess) {
@@ -561,7 +561,54 @@ TEST_F(RegisterOpTilingRT2UT, AicoreParseAndTilingMemCheckHiddenInputSuccess) {
   ret = TilingMemCheck::ConstructMemCheckInfo(batch_node->GetOpDesc(), run_info, arg_descs, memcheck_info);
   EXPECT_EQ(ret, ge::SUCCESS);
   std::string memcheck_info_str = parse_int(memcheck_info);
-  EXPECT_EQ(memcheck_info_str, "0 208 32 112 24 24 0 1 2 4 1 1 3 2 4 1 1 3 2 168 ");
+  EXPECT_EQ(memcheck_info_str, "0 208 32 112 24 24 0 1 2 88 ");
+}
+
+
+TEST_F(RegisterOpTilingRT2UT, AicoreParseAndTilingDfxInstanceFormatSuccess) {
+  SpaceRegistryFaker::UpdateOpImplToDefaultSpaceRegistry();
+  auto graph = ShareGraph::BatchSingleGraph();
+  auto batch_node = graph->FindNode("Batch");
+  ge::AttrUtils::SetStr(batch_node->GetOpDesc(), COMPILE_INFO_JSON, "testst");
+  utils::OpRunInfo run_info;
+  auto op = ge::OpDescUtils::CreateOperatorFromNode(batch_node);
+  fe::PlatFormInfos platform_infos;
+  graphStatus ret = AicoreRtParseAndTiling(op, platform_infos, run_info);
+  EXPECT_EQ(ret, GRAPH_SUCCESS);
+
+  std::vector<ge::ArgDesc> arg_descs;
+  for (size_t i = 0; i < 4UL; i++) {
+    ge::ArgsFormatDescUtils::Append(arg_descs, ge::AddrType::INPUT_INSTANCE, 0);
+  }
+  for (size_t i = 0; i < 2UL; i++) {
+    ge::ArgsFormatDescUtils::Append(arg_descs, ge::AddrType::OUTPUT_INSTANCE, 0);
+  }
+  ge::ArgsFormatDescUtils::Append(arg_descs, ge::AddrType::OUTPUT_INSTANCE, 1);
+  ge::ArgsFormatDescUtils::Append(arg_descs, ge::AddrType::OUTPUT_INSTANCE, 2);
+
+  std::vector<int64_t> args_size_list;
+  std::vector<ArgsIndexToIoIndex> args_index_to_io_index;
+
+  ret = TilingDfx::GetArgsSizeWithArgsFormat(batch_node->GetOpDesc(), arg_descs, args_size_list, args_index_to_io_index);
+  EXPECT_EQ(ret, ge::SUCCESS);
+
+  std::vector<int64_t> args_size_list_expect(8, 0);
+  EXPECT_EQ(args_size_list.size(), args_size_list_expect.size());
+  for (size_t i = 0U; i < args_size_list.size(); i++) {
+    EXPECT_EQ(args_size_list[i], args_size_list_expect[i]);
+  }
+
+  std::vector<ArgsIndexToIoIndex> args_index_to_io_index_expect =
+  {{ArgsRole::kInput, 0, 0, nullptr}, {ArgsRole::kInput, 1, 0, nullptr}, {ArgsRole::kInput, 2, 0, nullptr},
+   {ArgsRole::kInput, 3, 0, nullptr}, {ArgsRole::kOutput, 4, 0, nullptr}, {ArgsRole::kOutput, 5, 0, nullptr},
+   {ArgsRole::kOutput, 6, 1, nullptr}, {ArgsRole::kOutput, 7, 2, nullptr}};
+
+  EXPECT_EQ(args_index_to_io_index.size(), args_index_to_io_index_expect.size());
+  for (size_t i = 0U; i < args_index_to_io_index.size(); i++) {
+    EXPECT_EQ(args_index_to_io_index[i].args_role, args_index_to_io_index_expect[i].args_role);
+    EXPECT_EQ(args_index_to_io_index[i].args_index, args_index_to_io_index_expect[i].args_index);
+    EXPECT_EQ(args_index_to_io_index[i].io_index, args_index_to_io_index_expect[i].io_index);
+  }
 }
 
 TEST_F(RegisterOpTilingRT2UT, AicoreWithAtomicParseAndTilingSuccess) {
