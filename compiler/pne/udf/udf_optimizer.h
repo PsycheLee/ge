@@ -21,7 +21,7 @@ class UdfOptimizer {
     return instance;
   }
 
-  Status OptimizeGraph(ComputeGraphPtr &graph) const;
+  Status OptimizeGraph(const ComputeGraphPtr &graph) const;
 
  private:
   UdfOptimizer() = default;

@@ -8,6 +8,7 @@
  * ===================================================================================================================*/
 
 #include "deploy/flowrm/network_manager.h"
+#include "common/ge_common/debug/log.h"
 
 namespace ge {
 namespace {

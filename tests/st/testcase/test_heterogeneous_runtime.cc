@@ -40,6 +40,7 @@
 #include "graph/ge_global_options.h"
 #include "depends/runtime/src/runtime_stub.h"
 #include "graph/manager/mem_manager.h"
+#include "st/stubs/utils/mock_execution_runtime.h"
 
 using namespace testing;
 using namespace std;
@@ -664,7 +665,7 @@ static ComputeGraphPtr BuildHostUniqComputeGraph(bool is_ok_graph) {
                             .Attr(ATTR_NAME_MAX_KEY_NUM, 100)
                             .Attr(ATTR_NAME_EMBEDDING_DIM, 4)
                             .Attr(ATTR_NAME_USE_COUNTER_FILTER, 1)
-                            .Attr(ATTR_NAME_EXECUTE_TIMES, 1)
+                            .Attr(ATTR_NAME_EXECUTE_TIMES, 20)
                             .Attr(ge::ATTR_NAME_PROCESS_NODE_ENGINE_ID, "PS");
     const auto grad = OP_CFG("FakeOpNpu").InCnt(1).OutCnt(1).TensorDesc(FORMAT_ND, DT_INT32, {16});
     if (is_ok_graph) {
@@ -1053,59 +1054,6 @@ static ComputeGraphPtr BuildEmbeddingEvictGraph() {
 void *mock_handle = nullptr;
 void *mock_method = nullptr;
 
-class ExchangeServiceMock : public ExchangeService {
- public:
-  Status CreateQueue(int32_t device_id,
-                     const string &name,
-                     const MemQueueAttr &mem_queue_attr,
-                     uint32_t &queue_id) override {
-    return 0;
-  }
-  Status Enqueue(int32_t device_id, uint32_t queue_id, size_t size, rtMbufPtr_t m_buf,
-                 const ControlInfo &control_info) override {
-    return 0;
-  }
-
-  Status Enqueue(int32_t device_id, uint32_t queue_id, size_t size, const FillFunc &fill_func,
-                 const ControlInfo &control_info) override {
-    return 0;
-  }
-  Status DestroyQueue(int32_t device_id, uint32_t queue_id) override {
-    return 0;
-  }
-  Status Enqueue(int32_t device_id, uint32_t queue_id, const void *data, size_t size,
-                 const ControlInfo &control_info) override {
-    return 0;
-  }
-  Status Enqueue(const int32_t device_id, const uint32_t queue_id, const std::vector<BuffInfo> &buffs,
-                 const ControlInfo &control_info) {
-    return 0;
-  }
-  Status Peek(int32_t device_id, uint32_t queue_id, size_t &size) override {
-    return 0;
-  }
-
-  Status DequeueTensor(const int32_t device_id, const uint32_t queue_id, GeTensor &tensor,
-                       ControlInfo &control_info) override {
-    return 0;
-  }
-
-  Status DequeueMbuf(int32_t device_id, uint32_t queue_id, rtMbufPtr_t *m_buf, int32_t timeout) override {
-    return 0;
-  }
-
-  void ResetQueueInfo(const int32_t device_id, const uint32_t queue_id) override {
-    return;
-  }
-
-  Status DequeueMbufTensor(const int32_t device_id, const uint32_t queue_id, std::shared_ptr<AlignedPtr> &aligned_ptr,
-                           const size_t size, ControlInfo &control_info) {
-    return 0;
-  }
-
-  MOCK_METHOD5(Dequeue, Status(int32_t, uint32_t, void *, size_t, ExchangeService::ControlInfo &));
-};
-
 Status DequeueNoTilingStub(int32_t device_id, uint32_t queue_id, void *data, size_t size,
                            ExchangeService::ControlInfo &control_info) {
   RuntimeTensorDesc mbuf_tensor_desc;
@@ -1123,69 +1071,46 @@ Status DequeueNoTilingStub(int32_t device_id, uint32_t queue_id, void *data, siz
   return 0;
 }
 
-class ModelDeployerMock : public ModelDeployer {
- public:
-  Status DeployModel(const FlowModelPtr &flow_model,
-                     const vector<uint32_t> &input_queue_ids,
-                     const vector<uint32_t> &output_queue_ids,
-                     DeployResult &deploy_result) override {
+Status InitializeHeterogeneousRuntime(const std::map<std::string, std::string> &options) {
+  ExecutionRuntime::SetExecutionRuntime(std::make_shared<ExecutionRuntimeStub>());
+  auto mock_deploy_model =
+    [](const FlowModelPtr &flow_model, const vector<uint32_t> &input_queue_ids,
+       const vector<uint32_t> &output_queue_ids, DeployResult &deploy_result) -> Status {
     deploy_result.input_queue_attrs = {{1, 0, 0}, {2, 0, 0}, {3, 0, 0}};
     deploy_result.broadcast_input_queue_attrs.resize(3);
     deploy_result.output_queue_attrs = {{4, 0, 0}};
     return SUCCESS;
-  }
+  };
 
-  Status Undeploy(uint32_t model_id) override {
-    return SUCCESS;
-  }
-};
+  // mock deploy model
+  auto execution_runtime = (ExecutionRuntimeStub *)ExecutionRuntime::GetInstance();
+  EXPECT_CALL(execution_runtime->GetModelDeployerStub(), DeployModel).WillRepeatedly(
+      testing::Invoke(mock_deploy_model));
 
-class ExecutionRuntimeMock : public ExecutionRuntime {
- public:
-  Status Initialize(const map<std::string, std::string> &options) override {
-    return 0;
-  }
-  Status Finalize() override {
-    return 0;
-  }
-  ModelDeployer &GetModelDeployer() override {
-    return model_deployer_;
-  }
-  ExchangeService &GetExchangeService() override {
-    return exchange_service_;
-  }
- public:
-  ExchangeServiceMock exchange_service_;
-  ModelDeployerMock model_deployer_;
-};
-
-Status InitializeHeterogeneousRuntime(const std::map<std::string, std::string> &options) {
-  ExecutionRuntime::SetExecutionRuntime(std::make_shared<ExecutionRuntimeMock>());
+  // mock undeploy model
+  EXPECT_CALL(execution_runtime->GetModelDeployerStub(), Undeploy).WillRepeatedly(Return(SUCCESS));
   return SUCCESS;
 }
 
-class ExecutionRuntimeLocalMock : public ExecutionRuntime {
- public:
-  Status Initialize(const map<std::string, std::string> &options) override {
-    return 0;
-  }
-  Status Finalize() override {
-    return 0;
-  }
-  ModelDeployer &GetModelDeployer() override {
-    return model_deployer_;
-  }
-  ExchangeService &GetExchangeService() override {
-    return exchange_service_;
-  }
-
- public:
-  LocalExchangeService exchange_service_;
-  ModelDeployerMock model_deployer_;
-};
-
 Status InitializeHeterogeneousRuntimeLocal(const std::map<std::string, std::string> &options) {
-  ExecutionRuntime::SetExecutionRuntime(std::make_shared<ExecutionRuntimeLocalMock>());
+  ExecutionRuntime::SetExecutionRuntime(
+      std::make_shared<ExecutionRuntimeStub>(std::make_shared<LocalExchangeService>()));
+  auto mock_deploy_model =
+    [](const FlowModelPtr &flow_model, const vector<uint32_t> &input_queue_ids,
+       const vector<uint32_t> &output_queue_ids, DeployResult &deploy_result) -> Status {
+    deploy_result.input_queue_attrs = {{1, 0, 0}, {2, 0, 0}, {3, 0, 0}};
+    deploy_result.broadcast_input_queue_attrs.resize(3);
+    deploy_result.output_queue_attrs = {{4, 0, 0}};
+    return SUCCESS;
+  };
+
+  // mock deploy model
+  auto execution_runtime = (ExecutionRuntimeStub *)ExecutionRuntime::GetInstance();
+  EXPECT_CALL(execution_runtime->GetModelDeployerStub(), DeployModel).WillRepeatedly(
+      testing::Invoke(mock_deploy_model));
+
+  // mock undeploy model
+  EXPECT_CALL(execution_runtime->GetModelDeployerStub(), Undeploy).WillRepeatedly(Return(SUCCESS));
   return SUCCESS;
 }
 
@@ -1305,8 +1230,8 @@ TEST_F(HeterogeneousRuntimeTest, TestDeployModel) {
     Tensor tensor(tensor_desc, data);
     input_tensors.emplace_back(tensor);
   }
-  auto runtime = (ExecutionRuntimeMock *)ExecutionRuntime::GetInstance();
-  EXPECT_CALL(runtime->exchange_service_, Dequeue).WillRepeatedly(Return(SUCCESS));
+  auto runtime = (ExecutionRuntimeStub *)ExecutionRuntime::GetInstance();
+  EXPECT_CALL(runtime->GetExchangeServiceStub(), Dequeue).WillRepeatedly(Return(SUCCESS));
 
   std::vector<Tensor> output_tensors;
   ret = session.RunGraph(1, input_tensors, output_tensors);
@@ -1482,8 +1407,8 @@ TEST_F(HeterogeneousRuntimeTest, TestDeployModelNoTiling) {
     input_tensors.emplace_back(tensor);
   }
 
-  auto runtime = (ExecutionRuntimeMock *)ExecutionRuntime::GetInstance();
-  EXPECT_CALL(runtime->exchange_service_, Dequeue).WillRepeatedly(testing::Invoke(DequeueNoTilingStub));
+  auto runtime = (ExecutionRuntimeStub *)ExecutionRuntime::GetInstance();
+  EXPECT_CALL(runtime->GetExchangeServiceStub(), Dequeue).WillRepeatedly(testing::Invoke(DequeueNoTilingStub));
 
   std::vector<Tensor> output_tensors;
   ret = session.RunGraph(1, input_tensors, output_tensors);
@@ -1634,8 +1559,8 @@ TEST_F(HeterogeneousRuntimeTest, TestFeedDataWithoutRun) {
     input_tensors.emplace_back(tensor);
   }
 
-  auto runtime = (ExecutionRuntimeMock *)ExecutionRuntime::GetInstance();
-  EXPECT_CALL(runtime->exchange_service_, Dequeue).WillRepeatedly(testing::Invoke(DequeueNoTilingStub));
+  auto runtime = (ExecutionRuntimeStub *)ExecutionRuntime::GetInstance();
+  EXPECT_CALL(runtime->GetExchangeServiceStub(), Dequeue).WillRepeatedly(testing::Invoke(DequeueNoTilingStub));
   DataFlowInfo data_flow_info;
   ret = session.FeedDataFlowGraph(1, input_tensors, data_flow_info, 100);
   ASSERT_EQ(ret, SUCCESS);
@@ -2410,8 +2335,8 @@ TEST_F(HeterogeneousRuntimeTest, TestDeployDynamicSchedModelNoTiling) {
     input_tensors.emplace_back(tensor);
   }
 
-  auto runtime = (ExecutionRuntimeMock *)ExecutionRuntime::GetInstance();
-  EXPECT_CALL(runtime->exchange_service_, Dequeue).WillRepeatedly(testing::Invoke(DequeueNoTilingStub));
+  auto runtime = (ExecutionRuntimeStub *)ExecutionRuntime::GetInstance();
+  EXPECT_CALL(runtime->GetExchangeServiceStub(), Dequeue).WillRepeatedly(testing::Invoke(DequeueNoTilingStub));
 
   std::vector<Tensor> output_tensors;
   ret = session.RunGraph(1, input_tensors, output_tensors);

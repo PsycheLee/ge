@@ -12,8 +12,9 @@
 
 #include <cstdint>
 #include <string>
+#include <vector>
 #include "external/graph/types.h"
-#include "framework/common/util.h"
+#include "common/ge_common/util.h"
 #include "framework/common/string_util.h"
 
 namespace ge {

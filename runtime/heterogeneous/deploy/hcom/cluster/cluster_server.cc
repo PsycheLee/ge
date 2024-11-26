@@ -14,7 +14,6 @@
 #include "grpc++/grpc++.h"
 #include "proto/cluster.grpc.pb.h"
 #include "common/plugin/ge_util.h"
-#include "common/util.h"
 #include "framework/common/debug/ge_log.h"
 #include "deploy/hcom/cluster/cluster_service_impl.h"
 #include "deploy/flowrm/cluster/flow_cluster_service_impl.h"

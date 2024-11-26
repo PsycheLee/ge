@@ -1085,6 +1085,9 @@ class ExchangeServiceMock : public ExchangeService {
                  const ControlInfo &control_info) override {
     return 0;
   }
+  Status EnqueueMbuf(int32_t device_id, uint32_t queue_id, rtMbufPtr_t m_buf, int32_t timeout){
+    return 0;
+  }
   Status Peek(int32_t device_id, uint32_t queue_id, size_t &size) override {
     return 0;
   }
@@ -9583,6 +9586,37 @@ TEST_F(STEST_helper_runtime, UpdateLoadModel_ESUpdateModel_Success) {
   PsModelBuilder ps_model_builder(model, graph_flag, ps_id);
   ps_model_builder.graph_input_nums_ = 3;
   EXPECT_EQ(ps_model_builder.GenModelCfgForLookupOrUpdateGraph(root_model), SUCCESS);
+  graph_options.clear();
+  GetThreadLocalContext().SetGraphOption(graph_options);
+}
+
+TEST_F(STEST_helper_runtime, CollLookupLoadModel_ESUpdateModel_Success) {
+  MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpa>());
+  auto root_model = BuildEsRootModel({-1});
+  const auto &root_graph = root_model->GetRootGraph();
+  (void) AttrUtils::SetInt(root_graph, ATTR_NAME_EMBEDDING_GRAPH_FLAG, 1);
+  (void) AttrUtils::SetInt(root_graph, ge::ATTR_NAME_EMBEDDING_DIM, 10);
+  (void) AttrUtils::SetInt(root_graph, ge::ATTR_NAME_MAX_KEY_NUM, 2);
+  (void) AttrUtils::SetInt(root_graph, ge::ATTR_NAME_TAG_ID, 0);
+  (void) AttrUtils::SetInt(root_graph, "_use_counter_filter", 1);
+  std::vector<int32_t> serving_worker_list = {0, 1};
+  (void) AttrUtils::SetListInt(root_graph, "_serving_worker_list", serving_worker_list);
+
+  std::map<std::string, std::string> graph_options = GetThreadLocalContext().GetAllGraphOptions();
+  graph_options[OPTION_EXEC_RANK_TABLE_ADDR] = "10";
+  graph_options[OPTION_EXEC_RANK_TABLE_LEN] = "10";
+  graph_options[OPTION_EXEC_RANK_ID] = "10";
+  graph_options[OPTION_EXEC_ROLE_TABLE_ADDR] = "10";
+  graph_options[OPTION_EXEC_ROLE_TABLE_LEN] = "10";
+  graph_options[OPTION_EXEC_WORKER_NUM] = "1";
+  GetThreadLocalContext().SetGraphOption(graph_options);
+  CpuSchedModel model;
+  EmbeddingGraphFlag graph_flag = EmbeddingGraphFlag::kCollLookupGraphFlag;
+  int32_t ps_id = 1;
+  PsModelBuilder ps_model_builder(model, graph_flag, ps_id);
+  ps_model_builder.graph_input_nums_ = 2;
+  EXPECT_EQ(ps_model_builder.GenModelCfgForLookupOrUpdateGraph(root_model), SUCCESS);
+  EXPECT_EQ(ps_model_builder.serving_worker_list_.size(), 2);
   graph_options.clear();
   GetThreadLocalContext().SetGraphOption(graph_options);
 }

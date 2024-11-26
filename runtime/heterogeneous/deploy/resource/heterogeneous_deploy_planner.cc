@@ -11,7 +11,6 @@
 #include <regex>
 #include "external/ge/ge_api_types.h"
 #include "graph/ge_context.h"
-#include "framework/common/string_util.h"
 #include "common/model/model_deploy_resource.h"
 #include "deploy/resource/resource_manager.h"
 #include "deploy/resource/device_info.h"

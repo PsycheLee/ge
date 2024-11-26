@@ -413,6 +413,7 @@ Status HeterogeneousExchangeDeployer::CreateGroup(int32_t group_index,
   GELOGD("DataGW group created, name = %s, group id = %d", group_endpoint.name.c_str(), group_id);
   for (const auto index : group_endpoint.endpoint_indices) {
     auto endpoint_desc = GetEndpointDesc(index);
+    GE_CHECK_NOTNULL(endpoint_desc);
     auto endpoint = deploying_.MutableEndpoint(index, endpoint_desc->type());
     GEEVENT("[IO info] Group element added, group = [%s], element = [%s], group info=[%s], element info=[%s]",
             group_endpoint.GetKey().c_str(), endpoint->GetKey().c_str(),

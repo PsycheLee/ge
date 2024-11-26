@@ -12,7 +12,7 @@
 
 #include <map>
 #include <string>
-#include "common/debug/log.h"
+#include "ge/ge_api_types.h"
 
 namespace ge {
 class DeployerPortDistributor {

@@ -648,6 +648,16 @@ TEST_F(UtestGeApi, Fetch_test) {
   EXPECT_EQ(GEFinalize(), SUCCESS);
 }
 
+TEST_F(UtestGeApi, Fetch_flow_msg_graph_not_exist) {
+  std::map<std::string, std::string> options;
+  EXPECT_EQ(GEInitialize(options), SUCCESS);
+  Session session(options);
+  vector<FlowMsgPtr> outputs;
+  auto ret = session.FetchDataFlowGraph(1, outputs, 0);
+  ASSERT_NE(ret, SUCCESS);
+  EXPECT_EQ(GEFinalize(), SUCCESS);
+}
+
 TEST_F(UtestGeApi, ContinuousTensorList_test_not_init) {
   std::map<std::string, std::string> options;
   Session session(options);
@@ -1213,6 +1223,54 @@ TEST_F(UtestGeApi, feed_graph_by_rawdata) {
   EXPECT_EQ(session2.BuildGraph(graph_id, inputs), SUCCESS);
   // without executor
   EXPECT_EQ(session2.FeedRawData(graph_id, {raw_data}, 0, data_flow_info, 0), FAILED);
+  EXPECT_EQ(GEFinalize(), SUCCESS);
+}
+
+TEST_F(UtestGeApi, feed_graph_by_flow_msg) {
+  gert::GertRuntimeStub rtstub;
+  rtstub.GetRtsRuntimeStub().Clear();
+  rtstub.StubByNodeTypes({"Data", "Add", "NetOutput"});
+  rtstub.GetKernelStub().AllKernelRegisteredAndSuccess();
+
+  OpsKernelBuilderPtr builder = MakeShared<GeFakeOpsKernelBuilder>();
+  OpsKernelBuilderRegistry::GetInstance().Register(kEngineNameAiCore, builder);
+  OpsKernelBuilderRegistry::GetInstance().Register(kEngineNameGeLocal, builder);
+  vector<Tensor> inputs;
+  ge::Tensor tensor1;
+  TensorDesc tensor_desc1(Shape({3, 3, 3}), FORMAT_NCHW, DT_FLOAT);
+  tensor1.SetTensorDesc(tensor_desc1);
+  std::vector<uint8_t> data({1, 2, 3, 4});
+  tensor1.SetData(data);
+  inputs.emplace_back(tensor1);
+
+  ge::Tensor tensor2;
+  TensorDesc tensor_desc2(Shape({3, 3, 3}), FORMAT_NCHW, DT_FLOAT);
+  tensor2.SetTensorDesc(tensor_desc2);
+  std::vector<uint8_t> data2({1, 2, 3, 4});
+  tensor2.SetData(data2);
+  inputs.emplace_back(tensor2);
+
+  std::map<std::string, std::string> options;
+  options[ge::OPTION_GRAPH_RUN_MODE] = "0";
+  options["ge.runFlag"] = "0";
+  ge::GetThreadLocalContext().SetGraphOption(options);
+  Session session1(options);
+  GraphId graph_id = 1;
+
+  // not initilized
+  auto tensor_msg = FlowBufferFactory::AllocTensorMsg({3, 3, 3}, DT_FLOAT);
+  EXPECT_EQ(session1.FeedDataFlowGraph(graph_id, {tensor_msg, tensor_msg}, 0), FAILED);
+
+  EXPECT_EQ(GEInitialize(options), SUCCESS);
+  ComputeGraphPtr com_graph = gert::ShareGraph::AicoreGraph();
+  auto graph = GraphUtilsEx::CreateGraphFromComputeGraph(com_graph);
+  (void)ge::AttrUtils::SetBool(com_graph, ge::ATTR_SINGLE_OP_SCENE, true);
+  Session session2(options);
+
+  EXPECT_EQ(session2.AddGraph(graph_id, graph, options), SUCCESS);
+  EXPECT_EQ(session2.BuildGraph(graph_id, inputs), SUCCESS);
+  // without run
+  EXPECT_EQ(session2.FeedDataFlowGraph(graph_id, {tensor_msg, tensor_msg}, 0), SUCCESS);
   EXPECT_EQ(GEFinalize(), SUCCESS);
 }
 

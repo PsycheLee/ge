@@ -66,6 +66,7 @@ class HeterogeneousModelExecutorTest : public testing::Test {
     MOCK_METHOD5(DequeueMbufTensor, Status(int32_t, uint32_t, std::shared_ptr<AlignedPtr> &, size_t, ExchangeService::ControlInfo &));
     MOCK_METHOD4(DequeueTensor, Status(int32_t, uint32_t, GeTensor & , ExchangeService::ControlInfo &));
     MOCK_METHOD4(DequeueMbuf, Status(int32_t, uint32_t, rtMbufPtr_t *, int32_t));
+    MOCK_METHOD4(EnqueueMbuf, Status(int32_t device_id, uint32_t queue_id, rtMbufPtr_t m_buf, int32_t timeout));
 
     void ResetQueueInfo(const int32_t device_id, const uint32_t queue_id) override {
       return;
@@ -2546,5 +2547,143 @@ TEST_F(HeterogeneousModelExecutorTest, TestAlignFetchDataWithException) {
   ASSERT_EQ(ret, SUCCESS);
   EXPECT_EQ(outputs.size(), default_executor_->output_queue_attrs_.size());
   ExecutionRuntime::handle_ = original_handle;
+}
+
+TEST_F(HeterogeneousModelExecutorTest, TestFeedFlowMsgSuccess) {
+  ASSERT_EQ(default_executor_->Initialize(), SUCCESS);
+  std::vector<FlowMsgPtr> input_flow_msgs;
+  for (size_t i = 0; i < default_executor_->input_queue_attrs_.size(); ++i) {
+    auto tensor_desc = default_executor_->input_tensor_desc_[i];
+    auto tensor_size = default_executor_->input_tensor_sizes_[i];
+    default_executor_->input_is_no_tiling_[i] = true;
+    GeTensor tensor(*tensor_desc, std::vector<uint8_t>(tensor_size));
+    auto msg = FlowBufferFactory::ToFlowMsg(TensorAdapter::AsTensor(tensor));
+    input_flow_msgs.emplace_back(msg);
+  }
+
+  auto &exchange_service = (MockExchangeService &) ExecutionRuntime::GetInstance()->GetExchangeService();
+  EXPECT_CALL(exchange_service, EnqueueMbuf).WillRepeatedly(Return(SUCCESS));
+
+  auto original_handle = ExecutionRuntime::handle_;
+  ExecutionRuntime::handle_ = (void*)0x12345678;
+  auto options_bk = GetThreadLocalContext().GetAllSessionOptions();
+  auto options = options_bk;
+  options.emplace(RESOURCE_CONFIG_PATH, "xxx");
+  GetThreadLocalContext().SetSessionOption(options);
+  GE_MAKE_GUARD(recover, [options_bk]() { GetThreadLocalContext().SetSessionOption(options_bk); });
+
+  default_executor_->input_queue_attrs_[0].queue_id = UINT32_MAX;
+  Status ret = default_executor_->FeedFlowMsg({}, input_flow_msgs, 1000);
+  ASSERT_EQ(ret, SUCCESS);
+  ExecutionRuntime::handle_ = original_handle;
+}
+
+TEST_F(HeterogeneousModelExecutorTest, TestFetchTensorFlowMsgSuccess) {
+  ASSERT_EQ(default_executor_->Initialize(), SUCCESS);
+  auto &exchange_service = (MockExchangeService &)ExecutionRuntime::GetInstance()->GetExchangeService();
+  auto tensor = FlowBufferFactory::AllocTensorMsg({1, 1}, DT_INT32);
+  auto mock_dequeue_mbuf =
+    [tensor](int32_t device_id, uint32_t queue_id, rtMbufPtr_t *m_buf, int32_t timeout) -> Status {
+    auto input_msg = std::dynamic_pointer_cast<FlowMsgBase>(tensor);
+    *m_buf = input_msg->MbufCopyRef();
+    return SUCCESS;
+  };
+
+  EXPECT_CALL(exchange_service, DequeueMbuf).WillRepeatedly(testing::Invoke(mock_dequeue_mbuf));
+
+  std::vector<FlowMsgPtr> outputs;
+  auto original_handle = ExecutionRuntime::handle_;
+  ExecutionRuntime::handle_ = (void*)0x12345678;
+  auto options_bk = GetThreadLocalContext().GetAllSessionOptions();
+  auto options = options_bk;
+  options.emplace(RESOURCE_CONFIG_PATH, "xxx");
+  GetThreadLocalContext().SetSessionOption(options);
+  GE_MAKE_GUARD(recover, [options_bk]() { GetThreadLocalContext().SetSessionOption(options_bk); });
+  Status ret = default_executor_->FetchFlowMsg({}, outputs, 1000U);
+  ExecutionRuntime::handle_ = original_handle;
+  ASSERT_EQ(ret, SUCCESS);
+  EXPECT_EQ(outputs.size(), default_executor_->output_queue_attrs_.size());
+}
+
+TEST_F(HeterogeneousModelExecutorTest, TestFetchRawDataFlowMsgSuccess) {
+  ASSERT_EQ(default_executor_->Initialize(), SUCCESS);
+  auto &exchange_service = (MockExchangeService &)ExecutionRuntime::GetInstance()->GetExchangeService();
+  auto raw_data = FlowBufferFactory::AllocRawDataMsg(5);
+  auto mock_dequeue_mbuf =
+    [raw_data](int32_t device_id, uint32_t queue_id, rtMbufPtr_t *m_buf, int32_t timeout) -> Status {
+    auto input_msg = std::dynamic_pointer_cast<FlowMsgBase>(raw_data);
+    *m_buf = input_msg->MbufCopyRef();
+    return SUCCESS;
+  };
+
+  EXPECT_CALL(exchange_service, DequeueMbuf).WillRepeatedly(testing::Invoke(mock_dequeue_mbuf));
+
+  std::vector<FlowMsgPtr> outputs;
+  auto original_handle = ExecutionRuntime::handle_;
+  ExecutionRuntime::handle_ = (void*)0x12345678;
+  auto options_bk = GetThreadLocalContext().GetAllSessionOptions();
+  auto options = options_bk;
+  options.emplace(RESOURCE_CONFIG_PATH, "xxx");
+  GetThreadLocalContext().SetSessionOption(options);
+  GE_MAKE_GUARD(recover, [options_bk]() { GetThreadLocalContext().SetSessionOption(options_bk); });
+  Status ret = default_executor_->FetchFlowMsg({0}, outputs, 1000U);
+  ExecutionRuntime::handle_ = original_handle;
+  ASSERT_EQ(ret, SUCCESS);
+  EXPECT_EQ(outputs.size(), default_executor_->output_queue_attrs_.size());
+}
+
+TEST_F(HeterogeneousModelExecutorTest, TestFetchEmptyDataFlowMsgEndOfSequence) {
+  ASSERT_EQ(default_executor_->Initialize(), SUCCESS);
+  auto &exchange_service = (MockExchangeService &)ExecutionRuntime::GetInstance()->GetExchangeService();
+  auto empty = FlowBufferFactory::AllocEmptyDataMsg(MsgType::MSG_TYPE_TENSOR_DATA);
+  auto mock_dequeue_mbuf =
+    [empty](int32_t device_id, uint32_t queue_id, rtMbufPtr_t *m_buf, int32_t timeout) -> Status {
+    auto input_msg = std::dynamic_pointer_cast<FlowMsgBase>(empty);
+    *m_buf = input_msg->MbufCopyRef();
+    // set end of sequence
+    void *head_buf = nullptr;
+    uint64_t head_size = 0U;
+    rtMbufGetPrivInfo(*m_buf, &head_buf, &head_size);
+    (reinterpret_cast<uint8_t *>(head_buf) + 128)[0] = 0x5A;
+    return SUCCESS;
+  };
+
+  EXPECT_CALL(exchange_service, DequeueMbuf).WillRepeatedly(testing::Invoke(mock_dequeue_mbuf));
+
+  std::vector<FlowMsgPtr> outputs;
+  auto original_handle = ExecutionRuntime::handle_;
+  ExecutionRuntime::handle_ = (void*)0x12345678;
+  auto options_bk = GetThreadLocalContext().GetAllSessionOptions();
+  auto options = options_bk;
+  options.emplace(RESOURCE_CONFIG_PATH, "xxx");
+  GetThreadLocalContext().SetSessionOption(options);
+  GE_MAKE_GUARD(recover, [options_bk]() { GetThreadLocalContext().SetSessionOption(options_bk); });
+  Status ret = default_executor_->FetchFlowMsg({0}, outputs, 1000U);
+  ExecutionRuntime::handle_ = original_handle;
+  ASSERT_EQ(ret, END_OF_SEQUENCE);
+  EXPECT_EQ(outputs.size(), default_executor_->output_queue_attrs_.size());
+}
+
+TEST_F(HeterogeneousModelExecutorTest, TestFetchFlowMsgTimeout) {
+  ASSERT_EQ(default_executor_->Initialize(), SUCCESS);
+  auto &exchange_service = (MockExchangeService &)ExecutionRuntime::GetInstance()->GetExchangeService();
+  auto mock_dequeue_mbuf =
+    [](int32_t device_id, uint32_t queue_id, rtMbufPtr_t *m_buf, int32_t timeout) -> Status {
+    return RT_ERROR_TO_GE_STATUS(ACL_ERROR_RT_QUEUE_EMPTY);
+  };
+
+  EXPECT_CALL(exchange_service, DequeueMbuf).WillRepeatedly(testing::Invoke(mock_dequeue_mbuf));
+
+  std::vector<FlowMsgPtr> outputs;
+  auto original_handle = ExecutionRuntime::handle_;
+  ExecutionRuntime::handle_ = (void*)0x12345678;
+  auto options_bk = GetThreadLocalContext().GetAllSessionOptions();
+  auto options = options_bk;
+  options.emplace(RESOURCE_CONFIG_PATH, "xxx");
+  GetThreadLocalContext().SetSessionOption(options);
+  GE_MAKE_GUARD(recover, [options_bk]() { GetThreadLocalContext().SetSessionOption(options_bk); });
+  Status ret = default_executor_->FetchFlowMsg({0}, outputs, 1001U);
+  ExecutionRuntime::handle_ = original_handle;
+  ASSERT_EQ(ret, RT_ERROR_TO_GE_STATUS(ACL_ERROR_RT_QUEUE_EMPTY));
 }
 }  // namespace ge

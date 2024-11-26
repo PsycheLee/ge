@@ -513,6 +513,7 @@ set(GRAPH_DAVINCI_MODEL_SRC_FILES
     "${AIR_CODE_DIR}/runtime/v1/runtime/deploy/local_model_deployer.cc"
     "${AIR_CODE_DIR}/runtime/v1/runtime/deploy/local_exchange_service.cc"
     "${AIR_CODE_DIR}/runtime/v1/runtime/deploy/local_exchange_deployer.cc"
+    "${AIR_CODE_DIR}/runtime/v1/graph/load/model_manager/flow_msg.cc"
     "${AIR_CODE_DIR}/runtime/v1/graph/load/model_manager/heterogeneous_model_executor.cc"
     "${AIR_CODE_DIR}/runtime/v1/graph/load/model_manager/heterogeneous_model_io_helper.cc"
     "${AIR_CODE_DIR}/runtime/v1/graph/load/model_manager/inner_process_msg_forwarding.cc"
@@ -948,6 +949,7 @@ set(HETEROGENEOUS_MODEL_TEST_FILES
     "graph/load/data_flow_data_aligner_unittest.cc"
     "runtime/heterogeneous/stub/stub_models.cc"
     "graph/load/data_flow_info_impl_unittest.cc"
+    "graph/load/flow_msg_unittest.cc"
 )
 
 set(DISTINCT_GRAPH_LOAD_TEST_FILES

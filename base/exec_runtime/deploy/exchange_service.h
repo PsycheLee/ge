@@ -111,6 +111,7 @@ class ExchangeService {
                          const FillFunc &fill_func, const ControlInfo &control_info) = 0;
   virtual Status Enqueue(const int32_t device_id, const uint32_t queue_id, const std::vector<BuffInfo> &buffs,
                          const ControlInfo &control_info) = 0;
+  virtual Status EnqueueMbuf(int32_t device_id, uint32_t queue_id, rtMbufPtr_t m_buf, int32_t timeout) = 0;
   virtual Status Peek(const int32_t device_id, const uint32_t queue_id, size_t &size) = 0;
   virtual Status Dequeue(const int32_t device_id, const uint32_t queue_id, void *const data, const size_t size,
                          ControlInfo &control_info) = 0;

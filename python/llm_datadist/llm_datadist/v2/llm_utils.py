@@ -171,6 +171,8 @@ class TransferCacheJob:
                        self._cache_desc.num_tensors)
         self._num_layers = self._cache_desc.num_tensors // 2
         for transfer_config in self._transfer_configs:
+            if transfer_config.src_layer_range is None:
+                transfer_config.src_layer_range = range(0, self._num_layers)
             self.check_transfer_config(transfer_config)
 
     def transfer_layers(self):
@@ -201,8 +203,6 @@ class TransferCacheJob:
         dst_layer_index = src_layer_index - transfer_config.src_layer_range.start
         dst_addrs = transfer_config.dst_addrs[dst_layer_index * _NUM_TENSORS_PER_LAYER:
                                               dst_layer_index * _NUM_TENSORS_PER_LAYER + _NUM_TENSORS_PER_LAYER]
-        log.info("invoke TransferLayer %s, %s", self._llm_datadist, dst_addrs)
-
         transfer_config = (self._cache_id, transfer_config.src_batch_index, src_layer_index, dst_addrs,
                            transfer_config.dst_cluster_id)
         block_config = (self._dst_block_memory_size if self._dst_block_memory_size is not None else 0,
@@ -212,9 +212,13 @@ class TransferCacheJob:
         return code_2_status(ret)
 
     def check_transfer_config(self, transfer_config: TransferConfig):
-        raise_if_false(0 <= transfer_config.src_batch_index < self._cache_desc.batch_size,
-                       f'Invalid TransferConfig, src_batch_index {0} out of range: [0, {1})',
-                       transfer_config.src_batch_index, self._cache_desc.batch_size)
+        if self._src_block_indices:
+            raise_if_false(transfer_config.src_batch_index == 0,
+                           'Invalid TransferConfig, src_batch_index ({0}) != 0 while src is blocks',
+                           transfer_config.src_batch_index)
+            raise_if_false(0 <= transfer_config.src_batch_index < self._cache_desc.batch_size,
+                           'Invalid TransferConfig, src_batch_index ({0}) out of range: [0, {1})',
+                           transfer_config.src_batch_index, self._cache_desc.batch_size)
         raise_if_false(
             0 <= transfer_config.src_layer_range.start < transfer_config.src_layer_range.stop <= self._num_layers,
             "src_layer_range: {0} out of range, src_layer_num = {1}",

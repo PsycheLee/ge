@@ -1566,6 +1566,42 @@ Status HeterogeneousModelExecutor::DoDequeue(GeTensor &output_tensor,
   return status;
 }
 
+Status HeterogeneousModelExecutor::DoDequeue(FlowMsgBasePtr &flow_msg,
+                                             ExchangeService::ControlInfo &control_info,
+                                             size_t output_index) {
+  Status ret = SUCCESS;
+  const int32_t total_timeout = control_info.timeout;
+  int32_t left_wait_time = total_timeout;
+  GELOGD("Do dequeue output[%zu] begin, timeout=%d", output_index, total_timeout);
+  GE_DISMISSABLE_GUARD(timeout, ([&control_info, total_timeout]() { control_info.timeout = total_timeout; }));
+  while (true) {
+    // -1 means always wait when queue is empty.
+    const int32_t wait_time =
+        ((total_timeout == -1) || (left_wait_time >= kRetryInterval)) ? kRetryInterval : left_wait_time;
+    control_info.timeout = wait_time;
+    ret = DoDequeueOnce(flow_msg, control_info, output_index);
+    if (ret == SUCCESS) {
+      break;
+    }
+    if (ret == RT_ERROR_TO_GE_STATUS(ACL_ERROR_RT_QUEUE_EMPTY)) {
+      if (left_wait_time >= wait_time) {
+        left_wait_time -= wait_time;
+      }
+      if ((total_timeout == -1) || (left_wait_time > 0)) {
+        continue;
+      }
+      GE_DISMISS_GUARD(timeout);  // change timeout to 1s, make other output dequeue soon
+      GELOGE(FAILED, "Dequeue output[%zu] flow msg timeout, model id=%u, queue id=%u, total_timeout = %d ms",
+             output_index, model_id_, output_queue_attrs_[output_index].queue_id, total_timeout);
+    }
+    GELOGE(FAILED, "Failed to dequeue output[%zu] flow msg, model id = %u, queue id = %u, ret = %u",
+           output_index, model_id_, output_queue_attrs_[output_index].queue_id, ret);
+    return ret;
+  }
+  GELOGD("Do dequeue output[%zu] end.", output_index);
+  return ret;
+}
+
 Status HeterogeneousModelExecutor::DoDequeueOnce(GeTensor &output_tensor, std::shared_ptr<AlignedPtr> &aligned_ptr,
                                                  ExchangeService::ControlInfo &control_info,
                                                  const size_t output_index) {
@@ -1591,6 +1627,21 @@ Status HeterogeneousModelExecutor::DoDequeueOnce(GeTensor &output_tensor, std::s
     }
     return SUCCESS;
   }
+  if (status == RT_ERROR_TO_GE_STATUS(ACL_ERROR_RT_QUEUE_EMPTY)) {
+    if (dev_abnormal_callback_ != nullptr) {
+      Status dev_abnormal_code = dev_abnormal_callback_();
+      GE_CHK_STATUS_RET(dev_abnormal_code, "device is abnormal, error code=%u", dev_abnormal_code);
+    }
+  }
+  return status;
+}
+
+Status HeterogeneousModelExecutor::DoDequeueOnce(FlowMsgBasePtr &flow_msg,
+                                                 ExchangeService::ControlInfo &control_info,
+                                                 size_t output_index) {
+  GE_CHK_STATUS_RET_NOLOG(GetRedeployStatus());
+  const auto &queue_attr = output_queue_attrs_[output_index];
+  Status status = io_helper_.FetchFlowMsg(queue_attr, control_info, output_tensor_desc_[output_index], flow_msg);
   if (status == RT_ERROR_TO_GE_STATUS(ACL_ERROR_RT_QUEUE_EMPTY)) {
     if (dev_abnormal_callback_ != nullptr) {
       Status dev_abnormal_code = dev_abnormal_callback_();
@@ -2408,6 +2459,54 @@ Status HeterogeneousModelExecutor::FeedData(const std::vector<uint32_t> &indexes
   return deploy_state_.load() == kCallbackRedeployDone ? ACL_ERROR_GE_SUBHEALTHY : SUCCESS;
 }
 
+Status HeterogeneousModelExecutor::FeedFlowMsg(const std::vector<uint32_t> &indexes,
+                                               const std::vector<FlowMsgPtr> &inputs,
+                                               int32_t timeout) {
+  GE_CHK_BOOL_RET_STATUS(ExecutionRuntime::IsHeterogeneous(), FAILED, "Feed data is only support Heterogeneous.");
+  GE_CHK_STATUS_RET_NOLOG(GetRedeployStatus());
+  GE_CHK_BOOL_RET_STATUS(timeout >= kQueueNeverTimeout, FAILED, "timeout is invalid, must be >=%d, timeout=%d",
+                         kQueueNeverTimeout, timeout);
+  GELOGD("Start to feed data, size:%zu, timeout:%d", inputs.size(), timeout);
+  std::vector<uint32_t> feed_indexes(indexes);
+  if (feed_indexes.empty()) {
+    feed_indexes.resize(input_queue_attrs_.size());
+    // generate feed indexes from 0
+    std::iota(feed_indexes.begin(), feed_indexes.end(), 0U);
+  }
+
+  GE_ASSERT_TRUE(feed_indexes.size() == inputs.size(), "feed indexes size:%zu != inputs size:%zu.",
+                  feed_indexes.size(), inputs.size());
+  std::map<size_t, size_t> enqueue_indexes;
+  std::vector<FlowMsgBasePtr> feed_inputs;
+  for (size_t idx = 0U; idx < feed_indexes.size(); ++idx) {
+    const uint32_t i = feed_indexes[idx];
+    GE_CHK_BOOL_RET_STATUS((i < input_queue_attrs_.size()), FAILED,
+        "idx must be less than input num, idx=%zu, input num=%zu.", idx, input_queue_attrs_.size());
+    auto feed_input = std::dynamic_pointer_cast<FlowMsgBase>(inputs[idx]);
+    GE_CHECK_NOTNULL(feed_input);
+    feed_inputs.emplace_back(feed_input);
+    const auto &queue_attr = input_queue_attrs_[i];
+    if (queue_attr.queue_id == UINT32_MAX) {
+      // dummy queue for input
+      GELOGD("Input %u is not used after prune dataflow graph.", i);
+      continue;
+    }
+    enqueue_indexes[idx] = static_cast<size_t>(i);
+  }
+  ExchangeService::ControlInfo control_info{};
+  control_info.timeout = timeout;
+  GE_CHK_STATUS_RET(io_helper_.FeedFlowMsg(enqueue_indexes, feed_inputs, control_info), "Failed to feed flow msg.");
+
+  for (size_t i = 0UL; i < control_input_queue_attrs_.size(); ++i) {
+    const int32_t control_value = 0;
+    GE_CHK_STATUS_RET(exchange_service_->Enqueue(control_input_queue_attrs_[i].device_id,
+        control_input_queue_attrs_[i].queue_id, &control_value, sizeof(control_value), control_info),
+        "Failed to enqueue control input[%zu], model id=%u, queue id=%u",
+        i, model_id_, control_input_queue_attrs_[i].queue_id);
+  }
+  return deploy_state_.load() == kCallbackRedeployDone ? ACL_ERROR_GE_SUBHEALTHY : SUCCESS;
+}
+
 void HeterogeneousModelExecutor::DynamicSchedInfoClear() {
   const std::lock_guard<std::mutex> lk(queue_status_mu_);
   queue_status_info_.clear();
@@ -2420,6 +2519,54 @@ void HeterogeneousModelExecutor::DynamicSchedInfoClear() {
   duration_size_ = 0ULL;
   call_ = 0ULL;
   return;
+}
+
+Status HeterogeneousModelExecutor::FetchFlowMsg(const std::vector<uint32_t> &indexes,
+                                                std::vector<FlowMsgPtr> &outputs,
+                                                const int32_t timeout) {
+  GE_CHK_STATUS_RET_NOLOG(GetRedeployStatus());
+  GE_CHK_BOOL_RET_STATUS(ExecutionRuntime::IsHeterogeneous(), FAILED, "Fetch data is only support Heterogeneous.");
+  GE_CHK_BOOL_RET_STATUS(timeout >= kQueueNeverTimeout, FAILED, "timeout is invalid, must be >=%d, timeout=%d",
+                         kQueueNeverTimeout, timeout);
+  std::vector<uint32_t> msg_indexs(indexes);
+  if (msg_indexs.empty()) {
+    msg_indexs.resize(output_queue_attrs_.size());
+    // generate fetch indexes from 0
+    std::iota(msg_indexs.begin(), msg_indexs.end(), 0U);
+  } else {
+    std::set<uint32_t> index_set(indexes.cbegin(), indexes.cend());
+    GE_ASSERT_TRUE(index_set.size() == indexes.size(), "Fetch indexes cannot have same element, indexes=%s.",
+                   ToString(indexes).c_str());
+  }
+  GELOGD("Start to fetch flow msg, timeout=%d, fetch index=%s.", timeout, ToString(msg_indexs).c_str());
+  size_t end_of_sequence_num = 0UL;
+  Status status = SUCCESS;
+  ExchangeService::ControlInfo control_info{};
+  control_info.timeout = timeout;
+  for (const uint32_t idx : msg_indexs) {
+    GE_CHK_BOOL_RET_STATUS((idx < output_queue_attrs_.size()), FAILED,
+        "idx must be less than output num, idx=%u, output num=%zu.", idx, output_queue_attrs_.size());
+    // Dequeue tensor
+    const auto queue_id = output_queue_attrs_[idx].queue_id;
+    FlowMsgBasePtr flow_msg = nullptr;
+    const auto deq_ret = DoDequeue(flow_msg, control_info, idx);
+    if (deq_ret != SUCCESS && deq_ret != ACL_ERROR_GE_REDEPLOYING) {
+      status = deq_ret;
+      GELOGE(status, "Dequeue output[%u] Failed, model id=%u, queue id=%u", idx, model_id_, queue_id);
+      continue;
+    }
+    GELOGD("Dequeue output[%u] successfully, model id=%u, queue id=%u", idx, model_id_, queue_id);
+    if (flow_msg->IsEndOfSequence()) {
+      end_of_sequence_num++;
+      GELOGD("Output[%u] is end of sequence, model id=%u, queue id=%u", idx, model_id_, queue_id);
+    }
+    outputs.emplace_back(flow_msg);
+  }
+
+  GE_CHK_STATUS_RET(DequeueControlOutputs(replica_num_, control_info.timeout), "Dequeue control outputs failed.");
+  GE_CHK_BOOL_RET_SPECIAL_STATUS(end_of_sequence_num > 0U, END_OF_SEQUENCE, "return end of sequence.");
+
+  return (status == SUCCESS && deploy_state_.load() == kCallbackRedeployDone) ? ACL_ERROR_GE_SUBHEALTHY : status;
 }
 
 Status HeterogeneousModelExecutor::FetchData(const std::vector<uint32_t> &indexes, std::vector<GeTensor> &outputs,

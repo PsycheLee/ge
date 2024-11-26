@@ -71,8 +71,7 @@ class HeterogeneousExchangeService : public ExchangeService {
   Status SetTransId(const int32_t device_id, const uint32_t queue_id, rtMbufPtr_t mbuf);
   Status DequeueMbuf(int32_t device_id, uint32_t queue_id, rtMbufPtr_t *m_buf, int32_t timeout) override;
   void ResetQueueInfo(const int32_t device_id, const uint32_t queue_id) override;
-  Status EnqueueMbuf(int32_t device_id, uint32_t queue_id, rtMbufPtr_t m_buf, int32_t timeout,
-                     bool print_error_flag = true);
+  Status EnqueueMbuf(int32_t device_id, uint32_t queue_id, rtMbufPtr_t m_buf, int32_t timeout) override;
   using ExchangeService::CreateQueue;
   void AddClientQueue(const uint32_t queue_id);
   bool IsClientQueue(const uint32_t queue_id);
@@ -98,7 +97,6 @@ class HeterogeneousExchangeService : public ExchangeService {
                             const ControlInfo &control_info);
   Status ProcessEnqueueMbuf(const int32_t device_id, const uint32_t queue_id, const std::vector<BuffInfo> &buffs,
                            rtMbufPtr_t mbuf, const ControlInfo &control_info);
-
   Status GenTransId(const int32_t device_id, const uint32_t queue_id, uint64_t &trans_id,
                     const uint64_t user_assign_trans_id);
   uint64_t GetCurrentTransId(int32_t device_id, uint32_t queue_id);

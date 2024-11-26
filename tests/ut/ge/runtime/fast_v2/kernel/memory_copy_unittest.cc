@@ -800,7 +800,7 @@ TEST_F(MemCopyKernelTest, SinkWeightDataTestSuccess) {
   auto MockRtMemcpyAsync = [&memcpy_async_has_been_called] (void *dst, uint64_t dest_max, const void *src,
                                                              uint64_t count, rtMemcpyKind_t kind,
                                                              rtStream_t stream) {
-    if (kind == RT_MEMCPY_HOST_TO_DEVICE_EX) {
+    if (kind == RT_MEMCPY_HOST_TO_DEVICE) {
       memcpy_async_has_been_called = true;
     }
     return 0;

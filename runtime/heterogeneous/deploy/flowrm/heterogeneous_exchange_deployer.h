@@ -12,7 +12,6 @@
 
 #include <cstdint>
 #include <vector>
-#include "framework/common/util.h"
 #include "exec_runtime/deploy/exchange_service.h"
 #include "aicpu/queue_schedule/qs_client.h"
 #include "aicpu/queue_schedule/dgw_client.h"

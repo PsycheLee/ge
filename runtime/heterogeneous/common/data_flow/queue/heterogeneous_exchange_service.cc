@@ -432,7 +432,7 @@ Status HeterogeneousExchangeService::Enqueue(int32_t device_id,
                                                                      ProfilerEvent::kMbufEnqueue,
                                                                      device_id, queue_id);
   const bool print_error_flag = control_info.print_error_flag;
-  ret = EnqueueMbuf(device_id, queue_id, m_buf, control_info.timeout, print_error_flag);
+  ret = EnqueueMbuf(device_id, queue_id, m_buf, control_info.timeout);
   HeterogeneousProfiler::Instance().RecordHeterogeneousProfilerEvent(ProfilerType::kEndPoint,
                                                                      ProfilerEvent::kMbufEnqueue,
                                                                      device_id, queue_id);
@@ -884,8 +884,7 @@ Status HeterogeneousExchangeService::Peek(int32_t device_id, uint32_t queue_id, 
   return UNSUPPORTED;
 }
 
-Status HeterogeneousExchangeService::EnqueueMbuf(int32_t device_id, uint32_t queue_id, rtMbufPtr_t m_buf,
-                                                            int32_t timeout, bool print_error_flag) {
+Status HeterogeneousExchangeService::EnqueueMbuf(int32_t device_id, uint32_t queue_id, rtMbufPtr_t m_buf, int32_t timeout) {
   GE_CHK_STATUS_RET(SetTransId(device_id, queue_id, m_buf), "Set mbuf trans id failed, device_id = %d, queue_id = %u",
                     device_id, queue_id);
   auto ret = RT_ERROR_NONE;
@@ -928,11 +927,15 @@ Status HeterogeneousExchangeService::EnqueueMbuf(int32_t device_id, uint32_t que
         GE_CHK_STATUS_RET(WaitF2NFEvent(queue_id, lk, left_wait_time), "[Enqueue] Wait f2nf event failed.");
         continue;
       }
+
+      if (timeout != 0) {
+        GELOGE(RT_FAILED, "[Enqueue][MBuf] timeout, device_id = %d, "
+               "queue_id = %u, timeout = %d ms, rt_error_code = %d", device_id, queue_id, timeout, ret);
+      }
+      return RT_ERROR_TO_GE_STATUS(ret);
     }
-    if (print_error_flag) {
-      GELOGE(RT_FAILED, "[Enqueue][MBuf] timeout, device_id = %d, queue_id = %u, timeout = %d ms, rt_error_code = %d",
-        device_id, queue_id, timeout, ret);
-    }
+    GELOGE(RT_FAILED, "[Enqueue][Mbuf] failed, device_id = %d, queue_id = %u, rt_error_code = %d",
+           device_id, queue_id, ret);
     ret = RT_ERROR_TO_GE_STATUS(ret);
     break;
   }

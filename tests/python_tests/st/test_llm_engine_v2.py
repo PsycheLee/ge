@@ -709,6 +709,11 @@ class LlmEngineV2St(unittest.TestCase):
         self.assertEqual(rets[0], LLMStatusCode.LLM_SUCCESS)
         self.assertEqual(rets[1], LLMStatusCode.LLM_SUCCESS)
 
+        transfer_config_3 = TransferConfig(2, dst_addrs_1 + dst_addrs_2)
+        cache_task = kv_cache_manager.transfer_cache_async(kv_cache, LayerSynchronizerImpl(True), [transfer_config_3])
+        ret = cache_task.synchronize()
+        self.assertEqual(ret, LLMStatusCode.LLM_SUCCESS)
+
         # test blocks suc
         kv_cache = kv_cache_manager.allocate_blocks_cache(cache_desc)
         dst_addrs_1 = [10000000, 20000000, 30000000, 40000000, 50000000, 60000000]

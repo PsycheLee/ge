@@ -13,10 +13,10 @@
 #include <string>
 #include <vector>
 #include <mutex>
+#include "ge/ge_api_types.h"
 #include "ge/ge_api_error_codes.h"
 #include "aicpu/queue_schedule/dgw_client.h"
 #include "aicpu/queue_schedule/qs_client.h"
-#include "common/string_util.h"
 #include "deploy/flowrm/flowgw_client.h"
 
 namespace ge {
