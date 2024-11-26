@@ -433,4 +433,16 @@ TEST_F(LLMDataDistV2STest, SwapBlocks) {
   EXPECT_EQ(llm_engine.DeallocateCache(cached_tensors_2.cache_id), ge::SUCCESS);
   llm::GeApi::instance_.reset(new GeApiStub());
 }
+
+TEST_F(LLMDataDistV2STest, Init_Failed) {
+  ge::LlmEngineOptionBuilder builder;
+  llm::LLMDataDist llm_engine(0);
+  std::map<AscendString, AscendString> options {
+      {OPTION_EXEC_DEVICE_ID, "1"},
+      {OPTION_EXEC_RANK_ID, "1"},
+      {llm::LLM_OPTION_ROLE, "Decoder"},
+  };
+  EXPECT_EQ(llm_engine.LLMDataDistInitialize(options), ge::LLM_PARAM_INVALID);
+}
+
 }  // namespace ge
