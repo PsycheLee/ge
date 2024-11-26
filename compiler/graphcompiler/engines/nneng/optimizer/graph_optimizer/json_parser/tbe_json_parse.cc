@@ -798,6 +798,7 @@ Status TbeJsonFileParse::ParseOpParaSize() {
   bool op_debug_compile = false;
   ge::AttrUtils::GetBool(op_desc_, kOpDebugCompile, op_debug_compile);
   if (Configuration::Instance(AI_CORE_NAME).GetMemoryCheckSwitch() && op_debug_compile) {
+    FE_LOGD("The node[%s] is labeled with memcheck.", op_desc_->GetNamePtr());
     SetRelatedNodesBool(kMemoryCheck, true);
   }
   int64_t op_para_size = 0;
