@@ -97,31 +97,38 @@ class PlatformAscendC {
   }
   void GetCoreMemSize(const CoreMemType &memType, uint64_t &size) const {
     if (memType == CoreMemType::L0_A) {
-      size = 64 * 1024;
+      constexpr uint64_t kL0AMemSize = 64 * 1024;
+      size = kL0AMemSize;
       return;
     }
     if (memType == CoreMemType::L0_B) {
-      size = 64 * 1024;
+      constexpr uint64_t kL0BMemSize = 64 * 1024;
+      size = kL0BMemSize;
       return;
     }
     if (memType == CoreMemType::L0_C) {
-      size = 128 * 1024;
+      constexpr uint64_t kL0CMemSize = 128 * 1024;
+      size = kL0CMemSize;
       return;
     }
     if (memType == CoreMemType::L1) {
-      size = 512 * 1024;
+      constexpr uint64_t kL1MemSize = 512 * 1024;
+      size = kL1MemSize;
       return;
     }
     if (memType == CoreMemType::L2) {
-      size = 192 * 1024 * 1024;
+      constexpr uint64_t kL2MemSize = 192 * 1024 * 1024;
+      size = kL2MemSize;
       return;
     }
     if (memType == CoreMemType::UB) {
-      size = 192 * 1024;
+      constexpr uint64_t kUBMemSize = 240 * 1024;
+      size = kUBMemSize;
       return;
     }
     if (memType == CoreMemType::HBM) {
-      size = 10 * 1024 * 1024;
+      constexpr uint64_t kUBMemSize = 10 * 1024 * 1024;
+      size = kUBMemSize;
       return;
     }
     return;

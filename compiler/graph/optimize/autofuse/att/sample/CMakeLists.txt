@@ -28,15 +28,6 @@ project (SampleProject)
 # ======================================================================================================================
 add_compile_options(-std=c++17)
 add_definitions(-D_GLIBCXX_USE_CXX11_ABI=0)
-include(CMakePrintHelpers)
-SET(SAMPLE_PROJECT_PATH ${CMAKE_CURRENT_SOURCE_DIR})
-message(STATUS "Using environment variable ATT_PROJECT_PATH: ${ATT_PROJECT_PATH}")
-message(STATUS "Using environment variable SAMPLE_PROJECT_PATH: ${SAMPLE_PROJECT_PATH}")
-message(STATUS "Using environment variable LD_LIBRARY_PATH: $ENV{LD_LIBRARY_PATH}")
-message(STATUS "Using environment variable ASCEND_INSTALL_PATH: ${ASCEND_INSTALL_PATH}")
-message(STATUS "Using environment variable GEN_TARGET: ${GEN_TARGET}")
-set(METADEF_DIR ${ATT_PROJECT_PATH}/base/metadef)
-message(STATUS "Using environment variable METADEF_DIR: ${METADEF_DIR}")
 if (NOT DEFINED CMAKE_MODULE_PATH)
     set(CMAKE_MODULE_PATH
             ${ASCEND_3RD_LIB_PATH}/cmake/modules
@@ -48,6 +39,15 @@ if (NOT DEFINED CMAKE_PREFIX_PATH)
             )
 endif()
 include(CMakePrintHelpers)
+set(SAMPLE_PROJECT_PATH ${CMAKE_CURRENT_SOURCE_DIR})
+set(METADEF_DIR ${ATT_PROJECT_PATH}/base/metadef)
+message(STATUS "Using environment variable ATT_PROJECT_PATH: ${ATT_PROJECT_PATH}")
+message(STATUS "Using environment variable SAMPLE_PROJECT_PATH: ${SAMPLE_PROJECT_PATH}")
+message(STATUS "Using environment variable LD_LIBRARY_PATH: $ENV{LD_LIBRARY_PATH}")
+message(STATUS "Using environment variable ASCEND_INSTALL_PATH: ${ASCEND_INSTALL_PATH}")
+message(STATUS "Using environment variable GEN_TARGET: ${GEN_TARGET}")
+message(STATUS "Using environment variable ASCEND_3RD_LIB_PATH: ${ASCEND_3RD_LIB_PATH}")
+message(STATUS "Using environment variable METADEF_DIR: ${METADEF_DIR}")
 message(STATUS "Using environment variable:")
 cmake_print_variables(CMAKE_MODULE_PATH)
 cmake_print_variables(CMAKE_PREFIX_PATH)
@@ -104,20 +104,11 @@ target_include_directories(ascir_custom_ops PRIVATE
         ${METADEF_DIR}/inc/external
         ${METADEF_DIR}/graph/ascend_ir
         ${METADEF_DIR}/graph/ascend_ir/generator
-        ${ASCEND_INSTALL_PATH}/include
         )
 
 set(custom_ops_header_dir ${CMAKE_BINARY_DIR})
 set(ops_header_dir ${ATT_PROJECT_PATH}/build/ascir_builtin_ops)
-# 待METADEF新增外部使用的cmake后删除函数定义
-# include(${METADEF_DIR}/graph/ascend_ir/generator/generator.cmake)
-function(ascir_generate depend_so_target out_dir so_var h_var)
-    add_custom_command(
-            OUTPUT ${h_var}
-            DEPENDS ${depend_so_target}
-            COMMAND ${out_dir}/ascir_ops_header_generator ${so_var} ${h_var}
-    )
-endfunction()
+include(${METADEF_DIR}/graph/ascend_ir/generator/external_generator.cmake)
 ascir_generate(ascir_custom_ops ${ops_header_dir} ${CMAKE_BINARY_DIR}/libascir_custom_ops.so ${custom_ops_header_dir}/ascir_custom_ops.h)
 
 add_custom_target(ascir_custom_ops_header ALL DEPENDS ${custom_ops_header_dir}/ascir_custom_ops.h)
@@ -151,7 +142,6 @@ target_include_directories(code_gen PRIVATE
         ${ATT_PROJECT_PATH}/ascir
         ${ASCEND_INSTALL_PATH}/include
         ${ASCEND_3RD_LIB_PATH}/json/include
-        ${CMAKE_BINARY_DIR}
         )
 target_compile_options(code_gen PRIVATE ${COMMON_COMPILE_OPTIONS})
 target_link_options(code_gen PRIVATE ${COMMON_LINK_OPTIONS})
@@ -165,7 +155,6 @@ target_link_libraries(code_gen PRIVATE
         ascir_custom_ops_headers
         symengine # depend on metadef
         att # depend on att source
-        -lstdc++fs
         )
 
 if(GEN_TARGET STREQUAL "code_with_ctx")
@@ -218,12 +207,9 @@ if(GEN_TARGET STREQUAL "code_with_ctx")
             exe_graph
             register
             c_sec
-            platform
-            -lstdc++fs
             )
 else()
     target_link_libraries(data_gen PRIVATE
             register
-            -lstdc++fs
             )
 endif()

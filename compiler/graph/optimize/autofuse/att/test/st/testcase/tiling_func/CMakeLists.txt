@@ -58,6 +58,7 @@ target_link_options(tiling_func PRIVATE ${COMMON_LINK_OPTIONS})
 target_include_directories(tiling_func PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/include
         ${TOP_DIR}/sample/depends/fake
+        ${TOP_DIR}/sample/gen_data_st/stub
         ${METADEF_DIR}
         ${METADEF_DIR}/inc
         ${METADEF_DIR}/inc/external

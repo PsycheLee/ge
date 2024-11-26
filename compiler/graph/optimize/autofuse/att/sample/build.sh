@@ -44,8 +44,6 @@ init_var() {
   # demo(flash_attention)的目录
   DEMO_PATH=${SAMPLE_PATH}"/examples/"
   # 给用户构图/自定义算子的目录
-  USER_SRC_PATH=${SAMPLE_PATH}"/user_src"
-  OPENSDK_RELATIVE_LIB_DIR="lib/"
   BUILD_RELATIVE_PATH="build/"
   CMAKE_BUILD_TYPE="" # gen | clean
   GEN_TARGET="" # code | data
