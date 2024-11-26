@@ -14,7 +14,7 @@
 #include "common/checker.h"
 #include "inc/graph/ge_context.h"
 #include "common/host_resource_center/host_resource_serializer.h"
-
+#include "graph/manager/graph_var_manager.h"
 namespace ge {
 namespace {
 /*
@@ -192,6 +192,18 @@ bool GeRootModel::CheckAndSetNeedSoInOM() {
 }
 
 bool GeRootModel::IsNeedMallocFixedFeatureMem() const {
+  /**
+   * 规避方案：设置STATIC_MEMORY_POLICY为4表示开启动态静态图内存复用，但是静态图中的HCCL算子默认情况下加载后虚拟地址和物理地址不能改变，
+   * 需要设置OPTION_FEATURE_BASE_REFRESHABLE为1，开启静态图的feature base刷新功能，开启后HCCL算子可支持地址刷新。
+   * 方案详述：正式方案是，多张静态图及所有动态图中的静态子图中的HCCL算子输入输出内存共享同一块内存。
+   * 细节：HCCL算子会被识别为fix优先内存，feature map内存分成2段，普通内存和fix优先内存。所有fix优先内存共享一块内存，内存总大小按需扩展。
+   * 正式方案不依赖OPTION_FEATURE_BASE_REFRESHABLE
+   * 正式方案计划：正式方案需求已在SEG会议评审，规划下一个迭代落入 版本
+   **/
+  if (VarManager::IsGeUseExtendSizeMemoryFull()) {
+    GELOGI("no need malloc fixed feature memory");
+    return false;
+  }
   bool is_unknown_shape = false;
   (void) CheckIsUnknownShape(is_unknown_shape);
   // 动态shape静态子图, 在init图中申请

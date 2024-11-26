@@ -1724,6 +1724,10 @@ Status GraphManager::BuildGraph(const GraphId &graph_id, const std::vector<GeTen
   // set graph's run flag
   graph_node->SetRunFlag(true);
 
+  std::string refreshable = "0";  // default is not refreshable
+  (void)GetContext().GetOption(OPTION_FEATURE_BASE_REFRESHABLE, refreshable);
+  graph_node->SetFeatureBaseRefreshable(refreshable.compare("1") == 0);
+
   ret = StartForRunGraph(graph_node, inputs, flow_model, session_id);
   graph_node->SetRunFlag(false);
   if (ret != SUCCESS) {
@@ -1731,7 +1735,8 @@ Status GraphManager::BuildGraph(const GraphId &graph_id, const std::vector<GeTen
     return ret;
   }
 
-  GELOGI("[BuildGraph] build graph success, graph_id=%u.", graph_id);
+  GELOGI("[BuildGraph] build graph success, graph_id=%u, is feature refreshable:%d.",
+         graph_id, graph_node->IsFeatureBaseRefreshable());
   return ret;
 }
 

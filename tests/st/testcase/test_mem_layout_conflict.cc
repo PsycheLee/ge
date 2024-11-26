@@ -420,6 +420,7 @@ TEST_F(MemLayoutConflictTest,
   auto root_graph = MemConflictShareGraph::BuildUserOutAndOtherConflictTypeGraph();
 
   map<AscendString, AscendString> options;
+  options[OPTION_FEATURE_BASE_REFRESHABLE] = "0";
   Session session(options);
   session.AddGraph(4, GraphUtilsEx::CreateGraphFromComputeGraph(root_graph), options);
 
@@ -1408,6 +1409,7 @@ TEST_F(MemLayoutConflictTest, RefDataConnectHcom_NotInsertIdentity) {
   auto graph = MemConflictShareGraph::BuildNotSupportRefreshInputAndRefDataGraph();
 
   map<AscendString, AscendString> options;
+  options[OPTION_FEATURE_BASE_REFRESHABLE] = "0";
   Session session(options);
   session.AddGraph(4, GraphUtilsEx::CreateGraphFromComputeGraph(graph), options);
   std::vector<InputTensorInfo> inputs;

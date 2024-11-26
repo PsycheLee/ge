@@ -37,6 +37,7 @@
 #include "common/opskernel/ops_kernel_info_store.h"
 #include "graph/ge_local_context.h"
 #include "graph/ge_global_options.h"
+#include "utils/synchronizer.h"
 
 extern ge::SessionManager *GetSessionManager();
 namespace ge {
@@ -352,6 +353,20 @@ void ConstructInputOutputTensor(std::vector<ge::Tensor> &inputs, std::vector<ge:
   }
   return;
 }
+
+void ConstructInputWithBool(std::vector<ge::Tensor> &inputs) {
+  std::vector<int8_t> input_data_1(1 * 2 * 3 * 4, 0);
+  TensorDesc desc_1(Shape({1, 2, 3, 4}), FORMAT_ND, DT_BOOL);
+  ge::Tensor input_tensor_1{desc_1};
+  input_tensor_1.SetData(reinterpret_cast<uint8_t *>(input_data_1.data()), input_data_1.size() * sizeof(int8_t));
+  inputs.emplace_back(input_tensor_1);
+
+  std::vector<int8_t> input_data_2(1, 0);
+  TensorDesc desc_2(Shape({1}), FORMAT_ND, DT_BOOL);
+  ge::Tensor input_tensor_2{desc_2};
+  input_tensor_2.SetData(reinterpret_cast<uint8_t *>(input_data_2.data()), input_data_2.size() * sizeof(int8_t));
+  inputs.emplace_back(input_tensor_2);
+}
 }
 
 using namespace gert;
@@ -627,6 +642,79 @@ TEST_F(FmMemoryRefreshTest, fm_memory_refresh_with_outputs_nozerocopy) {
   EXPECT_NE(output_data0, invalid_output); // 非原始全F内容
   EXPECT_EQ(output_data0, output_data1);
   unsetenv("GE_DAVINCI_MODEL_PROFILING");
+}
+
+/*
+ * 用例描述: option配置动态静态图复用时，GE会设置地址可刷新
+
+ * 预置条件：
+ * 1. 构造模型：一个算子的计算结果给netOutputs的两个输入
+ * 2. 配置动态静态图内存复用
+ *
+ * 测试步骤：
+ * 1. ir构造计算图
+ * 2. 设option参数:
+ *    OPTION_FEATURE_BASE_REFRESHABLE=1
+ * 3. 模型编译
+ * 4. 模型执行
+ *
+ * 预期结果：
+ * 1. 模型执行成功
+ */
+TEST_F(FmMemoryRefreshTest, DavinciModelGetRefreshableOption_Success_WhenStaticMemoryPolicyIs4) {
+  mmSetEnv("GE_USE_STATIC_MEMORY", "4", 1);
+  setenv("GE_DAVINCI_MODEL_PROFILING", "1", true);
+  std::map<std::string, std::string> options;
+  options.emplace(ge::OPTION_GRAPH_RUN_MODE, "1");
+  options.emplace(ge::OPTION_FEATURE_BASE_REFRESHABLE, "1");
+
+  /*
+   * 用例设置了GE_USE_STATIC_MEMORY环境变量，需要在用例结束后取消设置。如果不加大括号，那么会先执行取消设置，再执行到Session析构，
+   * Session析构会销毁DavinciModel，后者会释放内存，如果获取不到GE_USE_STATIC_MEMORY，
+   * DavinciModel::FreeFeatureMapMem会走另外一个分支，无法走到ActiveMemoryAllocator::FreeMemory，
+   * 那么ActiveMemoryAllocator对象只能在单例析构时调用rtReleaseMemAddress，而此时so可能已经不在了，出现coredump
+   */
+  {
+    Session session(options);
+    auto graph = ShareGraph::BuildSwitchMergeGraphWithTwoOutputs();
+    auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+    auto merge_1 = compute_graph->FindNode("merge_1");
+    std::vector<std::pair<NodePtr, int32_t>> out_nodes_info = {{merge_1, 0}, {merge_1, 1}};
+    compute_graph->SetGraphOutNodesInfo(out_nodes_info);
+    uint32_t graph_id = 11221301;
+    session.AddGraph(graph_id, graph);
+
+    std::vector<ge::Tensor> inputs;
+    std::vector<ge::Tensor> outputs;
+    ConstructInputOutputTensor(inputs, outputs);
+    inputs.clear();
+    ConstructInputWithBool(inputs);
+    TensorDesc output_desc(Shape({1, 2, 3, 4}));
+    ge::Tensor output_tensor_1(output_desc);
+
+    // output tensor not 32 aligend
+    std::vector<uint8_t> output_data_1(96, 0xff);
+    output_tensor_1.SetData(output_data_1.data(), 96);
+    outputs.emplace_back(output_tensor_1);
+
+    std::vector<uint64_t> invalid_output((uint64_t *)outputs[0].GetData(), (uint64_t *)(outputs[0].GetData() +
+                                                                                        outputs[0].GetSize()));
+    EXPECT_EQ(SUCCESS, session.BuildGraph(graph_id, inputs));
+    Synchronizer sync;
+    auto ret = session.RunGraphAsync(graph_id, inputs, [&sync](Status run_ret, std::vector<ge::Tensor> &) {
+      EXPECT_EQ(run_ret, SUCCESS);
+      sync.OnDone();
+    });
+    EXPECT_EQ(ret, SUCCESS);
+    sync.WaitFor(5);
+    std::vector<uint64_t> output_data0((uint64_t *)outputs[0].GetData(), (uint64_t *)(outputs[0].GetData() +
+                                                                                      outputs[0].GetSize()));
+    std::vector<uint64_t> output_data1((uint64_t *)outputs[1].GetData(), (uint64_t *)(outputs[1].GetData() +
+                                                                                      outputs[1].GetSize()));
+    EXPECT_EQ(output_data0, output_data1);
+    unsetenv("GE_DAVINCI_MODEL_PROFILING");
+  }
+  unsetenv("GE_USE_STATIC_MEMORY");
 }
 
 /*
