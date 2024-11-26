@@ -613,7 +613,7 @@ ge::Status LlmFlowService::TransferCache(const llm::TransferCacheConfig &transfe
     req_info->block_indices[i] = transfer_block_config.dst_blocks[i];
   }
   for (uint32_t i = 0U; i < req_info->prompt_block_count; ++i) {
-    req_info->block_indices[i] = transfer_block_config.src_blocks[i];
+    req_info->block_indices[req_info->block_count + i] = transfer_block_config.src_blocks[i];
   }
   ge::TensorDesc req_tensor_desc(ge::Shape(std::vector<int64_t>{static_cast<int64_t>(tensor_size)}), ge::FORMAT_ND,
                                  ge::DT_UINT8);
