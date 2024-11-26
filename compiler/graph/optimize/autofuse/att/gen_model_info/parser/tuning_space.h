@@ -195,14 +195,13 @@ struct Tensor {
   std::string owner_node; // 所属的node_name
   std::string node_type; // 就是对应node的type
   std::string data_type; // 数据类型
-  std::vector<SubAxisPtr> dim_info; // 向量轴信息
+  std::vector<SubAxisPtr> dim_info; // 内存大小
   std::vector<Expr> repeat; // tensor向量轴的repeat
   std::vector<Expr> stride; // tensor向量轴的stride
   std::vector<SubAxisPtr> ori_dim_info; // tensor 非向量轴且是block inner的轴
   std::vector<Expr> ori_repeat; // ori_dim_info repeat
   std::vector<Expr> ori_stride; // ori_dim_info stride, stride可能是0
   std::vector<int32_t> orig_idx; // 向量轴对应原始轴index（位置信息）
-  std::vector<bool> loop_info; // 记录向量轴哪些在loop里面
   HardwareDef loc = HardwareDef::GM; // tensor 物理位置
 };
 using TensorPtr = std::shared_ptr<Tensor>;

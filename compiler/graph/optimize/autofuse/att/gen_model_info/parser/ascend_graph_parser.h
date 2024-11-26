@@ -27,7 +27,6 @@ struct ScheduleAttr {
   std::vector<int64_t> block_out_dim_info; // block outer axis ids
   int64_t exe_order;
   int64_t loop_axis_id;
-  std::vector<int64_t> valid_axes_ids;  // node vectorized axes ids
 };
 
 class AscendGraphParser {
@@ -63,12 +62,10 @@ private:
   void ParseTensorOrigIdx(TensorPtr &tensor);
 
   // 计算tensor大小
-  Status ParseTensorDims(TensorPtr &tensor, ge::AscTensorAttr &tensor_attr, const ge::AscGraph &graph,
-                          const std::vector<int64_t> &loop_inside_axis);
+  Status ParseTensorDims(TensorPtr &tensor, ge::AscTensorAttr &tensor_attr, const ge::AscGraph &graph);
 
   // 获取tensor的大小
-  Status GetTensorAxes(TensorPtr &tensor, ge::AscTensorAttr &tensor_attr, const ge::AscGraph &graph,
-                        int64_t &loop_axis, const std::vector<int64_t> &loop_inside_axis_ids);
+  Status GetTensorAxes(TensorPtr &tensor, ge::AscTensorAttr &tensor_attr, const ge::AscGraph &graph);
 
   // 获取tensor属性信息
   Status GetTensorAttrs(const ge::AscNodePtr &node, const TensorPtr &tensor,
@@ -79,15 +76,13 @@ private:
 
   // 解析node output tensors
   Status ParserNodeOutputInfos(const ge::AscNodePtr &ge_node, const ge::AscGraph &graph,
-                               int64_t &loop_axis, NodeInfo &node_info,
-                               const std::vector<int64_t> &loop_inside_axis);
+                               int64_t loop_axis, NodeInfo &node_info);
 
   void UpdateTensorLocType(const ge::AscNodePtr &ge_node, size_t &in_id, TensorPtr &tensor);
 
   // 解析node input tensors
   Status ParserNodeInputInfos(const ge::AscNodePtr &ge_node, const ge::AscGraph &graph,
-                              int64_t &loop_axis, NodeInfo &node_info,
-                              const std::vector<int64_t> &loop_inside_axis);
+                              NodeInfo &node_info);
   // 解析block outer信息
   Status ParserBlockDimInfo(const ge::AscGraph &graph);
 

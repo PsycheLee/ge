@@ -140,9 +140,8 @@ Status AscendGraphParser::ParserSchedInfo(const ge::AscGraph &graph) {
   // 获取node调度信息
   for (const auto &node : graph.GetAllNodes()) {
     ATT_CHECK_NOTNULL(node, "Get graph node failed.");
-    vector<ge::AxisPtr> axes;   // 记录调度轴
-    vector<int64_t> block_dim;  // block outer的轴id
-    vector<int64_t> valid_axis_ids;
+    std::vector<ge::AxisPtr> axes;   // 记录调度轴
+    std::vector<int64_t> block_dim;  // block outer的轴id
     bool loop_inside_flag = false;
     for (auto &axis_id : node->attr.sched.axis) {
       ATT_CHK_STATUS_RET(CheckAxisIdValid(axis_id), "Invaild axis id [%ld]", axis_id);
@@ -152,8 +151,6 @@ Status AscendGraphParser::ParserSchedInfo(const ge::AscGraph &graph) {
       }
       if (!loop_inside_flag) {
         axes.emplace_back(axes_info_[axis_id]);
-      } else {
-        valid_axis_ids.emplace_back(axis_id);
       }
       // 遍历到loop_axis停止
       if (axis_id == node->attr.sched.loop_axis) {
@@ -164,56 +161,11 @@ Status AscendGraphParser::ParserSchedInfo(const ge::AscGraph &graph) {
     exc_order_node_[exe_order] = node;
 
     struct ScheduleAttr sched_info = {
-        axes, block_dim, exe_order, node->attr.sched.loop_axis, valid_axis_ids,
+        axes, block_dim, exe_order, node->attr.sched.loop_axis
     };
     graph_sched_info_.emplace(node, std::move(sched_info));
   }
   return SUCCESS;
-}
-
-inline void VisitChildNodes(const std::map<SubAxisPtr, std::vector<SubAxisPtr>> &graph, std::stack<SubAxisPtr> &s,
-                            std::map<SubAxisPtr, bool> &visited, std::vector<SubAxisPtr> &result) {
-  SubAxisPtr node = s.top();
-  bool is_leaf = true;
-  if (graph.find(node) == graph.end()) {
-    s.pop();
-    result.emplace_back(node);
-    return;
-  }
-  auto &childs = graph.at(node);
-  for (uint32_t i = 0u; i < childs.size(); i++) {
-    if (!visited[childs[i]]) {
-      s.push(childs[i]);
-      visited[childs[i]] = true;
-      is_leaf = false;
-    }
-  }
-  if (is_leaf) {
-    s.pop();
-    result.emplace_back(node);
-  }
-}
-
-std::vector<SubAxisPtr> GetVisitOrderGraph(const std::map<SubAxisPtr, std::vector<SubAxisPtr>> &graph) {
-  std::map<SubAxisPtr, bool> visited;
-  for (auto iter = graph.begin(); iter != graph.end(); iter++) {
-    visited[iter->first] == false;
-    for (uint32_t i = 0u; i < iter->second.size(); i++) {
-      visited[iter->second[i]] = false;
-    }
-  }
-  std::stack<SubAxisPtr> s;
-  std::vector<SubAxisPtr> result;
-  for (auto iter = graph.begin(); iter != graph.end(); iter++) {
-    if (!visited[iter->first]) {
-      s.push(iter->first);
-      visited[iter->first] = true;
-      while (!s.empty()) {
-        VisitChildNodes(graph, s, visited, result);
-      }
-    }
-  }
-  return result;
 }
 
 Status AscendGraphParser::CreateSubAxisInfo(const ge::AscGraph &graph) {
@@ -449,21 +401,20 @@ void AscendGraphParser::SetContinuesStrides(TensorPtr &tensor, ge::AscTensorAttr
   return;
 }
 
-Status AscendGraphParser::ParseTensorDims(TensorPtr &tensor, ge::AscTensorAttr &tensor_attr, const ge::AscGraph &graph,
-                                          const std::vector<int64_t> &loop_inside_axis_ids) {
-  std::unordered_map<int64_t, int64_t> rec_idx;
-  std::set<int64_t> valid_axis_ids_set(loop_inside_axis_ids.begin(), loop_inside_axis_ids.end());
+Status AscendGraphParser::ParseTensorDims(TensorPtr &tensor, ge::AscTensorAttr &tensor_attr,
+                                          const ge::AscGraph &graph) {
   std::unordered_map<int64_t, int64_t> axis_id_to_index;
   for (size_t i = 0u; i < tensor_attr.axis.size(); i++) {
     axis_id_to_index[tensor_attr.axis[i]] = i;
   }
   for (auto &axis_id : tensor_attr.vectorized_axis) {
     // vectorized轴必须要在tensor轴中，不在需要报错。
-    if (axis_id_to_index.find(axis_id) == axis_id_to_index.end()) {
+    auto axis_index_iter = axis_id_to_index.find(axis_id);
+    if (axis_index_iter == axis_id_to_index.end()) {
       ATTLOGE(FAILED, "Vectorized axis[%ld] not in tensor axis.", axis_id);
       return FAILED;
     }
-    auto axis_index = axis_id_to_index[axis_id];
+    auto axis_index = axis_index_iter->second;
     auto axis_repeat = tensor_attr.repeats[axis_index];
     auto axis_stride = tensor_attr.strides[axis_index];
     // repeat == 1 && stride ==0 表示是一个无效轴， 需要跳过
@@ -473,22 +424,9 @@ Status AscendGraphParser::ParseTensorDims(TensorPtr &tensor, ge::AscTensorAttr &
     tensor->repeat.emplace_back(axis_repeat);
     tensor->stride.emplace_back(axis_stride);
     tensor->dim_info.emplace_back(sub_axes_info_[axis_id]);
-    if (valid_axis_ids_set.count(axis_id) != 0u) {
-      tensor->loop_info.emplace_back(true);
-    } else {
-      tensor->loop_info.emplace_back(false);
-    }
-    // 给L2建模后续拆分出去用一个函数表达
-    for (int64_t j = 0; j < axis_index; j++) {
-      if ((rec_idx.find(j) != rec_idx.end()) && (orig_axes_info_[axis_id] == orig_axes_info_[rec_idx[j]])) {
-        tensor->orig_idx.emplace_back(j);
-        break;
-      }
-    }
     if (tensor->orig_idx.size() < tensor->repeat.size()) {
       tensor->orig_idx.emplace_back(axis_index);
     }
-    rec_idx[axis_index] = axis_id;
   }
   // 处理tensor的strides
   SetContinuesStrides(tensor, tensor_attr, graph);
@@ -500,8 +438,7 @@ Status AscendGraphParser::ParseTensorDims(TensorPtr &tensor, ge::AscTensorAttr &
   return SUCCESS;
 }
 
-Status AscendGraphParser::GetTensorAxes(TensorPtr &tensor, ge::AscTensorAttr &tensor_attr, const ge::AscGraph &graph,
-                                        int64_t &loop_axis, const std::vector<int64_t> &loop_inside_axis_ids) {
+Status AscendGraphParser::GetTensorAxes(TensorPtr &tensor, ge::AscTensorAttr &tensor_attr, const ge::AscGraph &graph) {
   // 目前tensor axis等同node的axis
   auto axis_num = tensor_attr.axis.size();
   // 获取vectorized轴之外包含stride==0的repeat信息
@@ -509,27 +446,7 @@ Status AscendGraphParser::GetTensorAxes(TensorPtr &tensor, ge::AscTensorAttr &te
     ATTLOGW("Get tensor [%s] vectorized axis num==0.", tensor->name.c_str());
     return SUCCESS;
   }
-  // 下面的循环体用于L2建模，建议用函数封装
-  bool enter_block = false;
-  for (size_t i = 0U; i < axis_num; i++) {
-    if (find(tensor_attr.vectorized_axis.begin(), tensor_attr.vectorized_axis.end(), tensor_attr.axis[i]) ==
-        tensor_attr.vectorized_axis.end()) {
-      if (sub_axes_info_[tensor_attr.axis[i]]->is_bind_multi_core) {
-        enter_block = true;
-      }
-      if (!enter_block) {
-        continue;
-      }
-      // 非向量轴且是block inner轴
-      tensor->ori_dim_info.emplace_back(sub_axes_info_[tensor_attr.axis[i]]);
-      tensor->ori_repeat.emplace_back(tensor_attr.repeats[i]);
-      tensor->ori_stride.emplace_back(tensor_attr.strides[i]);
-      if (tensor_attr.axis[i] == loop_axis) {
-        break;
-      }
-    }
-  }
-  auto res = ParseTensorDims(tensor, tensor_attr, graph, loop_inside_axis_ids);
+  auto res = ParseTensorDims(tensor, tensor_attr, graph);
   ATT_CHK_STATUS_RET(res, "Parse tensor dims failed.");
   ParseTensorOrigIdx(tensor);
   return SUCCESS;
@@ -597,9 +514,41 @@ Status AscendGraphParser::SetAxisPriority(const ge::AscGraph &graph) {
   return SUCCESS;
 }
 
+// 通过输出获取当前节点单次执行涉及到的轴的范围
+std::vector<int64_t> GetNodeVectorizedAxis(const ge::AscNodePtr &ge_node, int64_t loop_axis_id) {
+  std::vector<int64_t> total_vectorized_axis;
+  for (size_t out_id = 0U; out_id < ge_node->outputs().size(); out_id++) {
+    auto &output_tensor = ge_node->outputs[out_id];
+    if (output_tensor.vectorized_axis.empty()) {
+      continue;
+    }
+    bool inside_loop_flag{false};
+    std::vector<int64_t> vectorized_axis_ids;
+    for (auto &axis_id : output_tensor.vectorized_axis) {
+      if (inside_loop_flag) {
+        vectorized_axis_ids.emplace_back(axis_id);
+      }
+      if (axis_id == loop_axis_id) {
+        inside_loop_flag = true;
+      }
+    }
+    // 在vectorized_axis中找不到loop_axis，默认vecotrized_axis中所有轴都是单次执行涉及到的轴
+    if (!inside_loop_flag) {
+      vectorized_axis_ids = output_tensor.vectorized_axis;
+    }
+    // 取所有输出节点vectorized_axis并集
+    for (auto &axis_id : vectorized_axis_ids) {
+      if (std::find(total_vectorized_axis.begin(), total_vectorized_axis.end(), axis_id) ==
+          total_vectorized_axis.end()) {
+        total_vectorized_axis.emplace_back(axis_id);
+      }
+    }
+  }
+  return total_vectorized_axis;
+}
+
 Status AscendGraphParser::ParserNodeOutputInfos(const ge::AscNodePtr &ge_node, const ge::AscGraph &graph,
-                                                int64_t &loop_axis, NodeInfo &node_info,
-                                                const std::vector<int64_t> &loop_inside_axes_ids) {
+                                                int64_t loop_axis, NodeInfo &node_info) {
   uint32_t depth = 0U;
 
   for (size_t out_id = 0U; out_id < ge_node->outputs().size(); out_id++) {
@@ -629,9 +578,8 @@ Status AscendGraphParser::ParserNodeOutputInfos(const ge::AscNodePtr &ge_node, c
       tensor->loc = HardwareDef::UB;
     }
 
-    ATT_CHK_STATUS_RET(GetTensorAxes(tensor, output_tensor, graph, loop_axis, loop_inside_axes_ids),
+    ATT_CHK_STATUS_RET(GetTensorAxes(tensor, output_tensor, graph),
                        "Get tensor size[%s] failed.", tensor->name.c_str());
-
     ATT_CHK_STATUS_RET(GetTensorAttrs(ge_node, tensor, out_id, false), "Get node[%s] output [%zu] attrs failed.",
                        node_info.name.c_str(), out_id);
 
@@ -657,8 +605,7 @@ void AscendGraphParser::UpdateTensorLocType(const ge::AscNodePtr &ge_node, size_
 }
 
 Status AscendGraphParser::ParserNodeInputInfos(const ge::AscNodePtr &ge_node, const ge::AscGraph &graph,
-                                               int64_t &loop_axis, NodeInfo &node_info,
-                                               const std::vector<int64_t> &loop_inside_axes_ids) {
+                                               NodeInfo &node_info) {
   uint32_t depth = 0U;
 
   for (size_t in_id = 0U; in_id < ge_node->inputs.Size(); in_id++) {
@@ -672,7 +619,7 @@ Status AscendGraphParser::ParserNodeInputInfos(const ge::AscNodePtr &ge_node, co
     ATTLOGD("Get node [%s] input[%zu] datatype [%s] name[%s]", node_info.name.c_str(), in_id,
             DtypeToStr(data_type).c_str(), tensor->name.c_str());
     // 取vectorized axis作为tensor dim, 认为vectorized axis的size才会占用local buffer
-    ATT_CHK_STATUS_RET(GetTensorAxes(tensor, ge_node->inputs[in_id], graph, loop_axis, loop_inside_axes_ids),
+    ATT_CHK_STATUS_RET(GetTensorAxes(tensor, ge_node->inputs[in_id], graph),
                        "Get tensor size[%s] failed.", tensor->name.c_str());
 
     // 只有data类型的输入 tensor才有mem信息
@@ -730,11 +677,10 @@ Status AscendGraphParser::ConvertNodeInfos(const ge::AscNodePtr &ge_node, const 
   node_info.trans_config = "";
 
   int64_t loop_axis = attrs.loop_axis_id;
-  auto loop_inside_axes_ids = attrs.valid_axes_ids;
 
-  ATT_CHK_STATUS_RET(ParserNodeOutputInfos(ge_node, graph, loop_axis, node_info, loop_inside_axes_ids),
+  ATT_CHK_STATUS_RET(ParserNodeOutputInfos(ge_node, graph, loop_axis, node_info),
                      "Parser node output info failed.");
-  ATT_CHK_STATUS_RET(ParserNodeInputInfos(ge_node, graph, loop_axis, node_info, loop_inside_axes_ids),
+  ATT_CHK_STATUS_RET(ParserNodeInputInfos(ge_node, graph, node_info),
                      "Parser node input info failed.");
 
   for (const auto &axis_info : attrs.sched_axis_info) {
@@ -742,9 +688,11 @@ Status AscendGraphParser::ConvertNodeInfos(const ge::AscNodePtr &ge_node, const 
       node_info.loop_axes.emplace_back(sub_axes_info_[axis_info->id]);
     }
   }
-  for (const auto &axis_info : attrs.valid_axes_ids) {
-    if (sub_axes_info_.find(axis_info) != sub_axes_info_.end()) {
-      node_info.in_loop_axes.emplace_back(sub_axes_info_[axis_info]);
+  auto vectorized_axis_ids = GetNodeVectorizedAxis(ge_node, loop_axis);
+  for (const auto &axis_info : vectorized_axis_ids) {
+    auto sub_axis_iter = sub_axes_info_.find(axis_info);
+    if (sub_axis_iter != sub_axes_info_.end()) {
+      node_info.in_loop_axes.emplace_back(sub_axis_iter->second);
     }
   }
   tuning_space_->node_infos.emplace_back(node_info);
