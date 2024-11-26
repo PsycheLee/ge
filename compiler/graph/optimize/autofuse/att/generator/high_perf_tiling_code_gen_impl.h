@@ -35,6 +35,7 @@ class HighPerfTilingCodeGenImpl : public TilingCodeGenImpl {
   void GenAdditionalFunc() override;
   void GenEntranceFunc() override;
   void GenCommonSolver() override;
+  void GenDTEntrance() override;
 
  private:
   void ReadWriteOpTilingFunc();

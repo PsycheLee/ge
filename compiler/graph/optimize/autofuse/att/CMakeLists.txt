@@ -75,6 +75,7 @@ file(GLOB SOURCES
     ${TOP_DIR}/generator/decision_tree/cache_gen/*.cpp
     ${TOP_DIR}/generator/generator_utils/*.cpp
     ${TOP_DIR}/generator/tiling_data_gen/*.cpp
+    ${TOP_DIR}/generator/decision_tree/*.cpp
     ${TOP_DIR}/util/*.cpp
     ${TOP_DIR}/gen_model_info/api_perf_register/*.cpp
     ${TOP_DIR}/gen_model_info/expr_gen/*.cpp
@@ -112,6 +113,7 @@ target_include_directories(att PRIVATE
         ${TOP_DIR}/generator/preprocess
         ${TOP_DIR}/generator/solver_pass_gen
         ${TOP_DIR}/ascir
+        ${TOP_DIR}/dtree
         ${TOP_DIR}/ascir/generator
         ${TOP_DIR}/gen_model_info
         ${TOP_DIR}/dtree

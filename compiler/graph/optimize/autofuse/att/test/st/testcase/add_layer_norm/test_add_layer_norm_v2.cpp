@@ -21,6 +21,8 @@
 #include "tiling_code_generator.h"
 #include "api_tiling_gen/gen_api_tiling.h"
 #include "graph/utils/graph_utils.h"
+#include "generator/decision_tree/decision_tree_gen.h"
+#include "gen_tiling_impl.h"
 
 using namespace ge::ascir_op;
 namespace ascir {

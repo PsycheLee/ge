@@ -745,6 +745,33 @@ bool GeneralSolverGen::GenGetResult() {
   return true;
 }
 
+std::string GeneralSolverGen::GenDTInit() {
+  std::string codes;
+  // codes += "  #ifndef DISABLE_DT\n";
+  uint32_t input_num = 0u;
+  for (const auto &arg : input_args_) {
+    if (arg != nullptr) {
+      input_num += 1u;
+    }
+  }
+  codes += "    std::array<uint64_t, " + std::to_string(input_num) + "> feature_vector;\n";
+  codes += "    std::array<uint64_t, " + std::to_string(search_args_.size()) + "> dt_outputs;\n";
+  uint32_t idx = 0u;
+  for (const auto &arg : input_args_) {
+    if (arg != nullptr) {
+      codes += "    feature_vector[" + std::to_string(idx) + "] = tiling_data.get_" + arg->Str() + "();\n";
+      idx++;
+    }
+  }
+  codes += "    tiling" + tiling_case_id_ + "::AttDTInit(feature_vector, dt_outputs);\n";
+  for (uint32_t i = 0u; i < search_args_.size(); i++) {
+    codes += "    init_vars[" + std::to_string(i) + "] = std::min(std::max(dt_outputs[" + std::to_string(i) +
+             "], lower_bound[" + std::to_string(i) + "]), upper_bound[" + std::to_string(i) + "]);\n";
+  }
+  // codes += "  #endif\n";
+  return codes;
+}
+
 std::string GeneralSolverGen::InitiateValue() {
   std::string upper_expr;
   std::string lower_expr;
@@ -780,6 +807,9 @@ std::string GeneralSolverGen::InitiateValue() {
       "(可修改参数) 待求解变量的下界,过小的下界将导致搜索范围与耗时增加,过大的下界更有可能获得较差的局部最优解\n",
       "    ");
   codes += "    uint64_t lower_bound[num_var] = {" + lower_expr + "};\n";
+  if (open_dt_ && !training_) {
+    codes += GenDTInit();
+  }
   codes += AddAnotationLine("(可修改参数) 最后更新的待求解变量,设置为true的对应变量会更接近初始值\n", "    ");
   codes += "    bool update_last[num_var] = {" + update_last + "};\n";
   codes += AddAnotationLine("初始化解的个数为0\n", "    ");
@@ -874,13 +904,12 @@ bool GeneralSolverGen::CreateInput() {
   return true;
 }
 
-bool GeneralSolverGen::RunSolver() {
+bool GeneralSolverGen::RunSolver(bool is_dt=false) {
   invokeCodes_ += "    GeneralSolver";
   invokeCodes_ += tiling_case_id_;
   invokeCodes_ += "* solver = new(std::nothrow) GeneralSolver";
   invokeCodes_ += tiling_case_id_;
   invokeCodes_ += "(cfg, tiling_data);\n";
-
   invokeCodes_ += "    if (solver != nullptr) {\n";
   invokeCodes_ += AddAnotationLine("导入通用求解器的输入参数并完成初始化\n", "        ");
   invokeCodes_ += "        OP_LOGD(OP_NAME, \"Start initializing the input.\");\n";
@@ -889,6 +918,11 @@ bool GeneralSolverGen::RunSolver() {
   invokeCodes_ += "            OP_LOGD(OP_NAME, \"Intialization finished, start running the solver.\");\n";
   invokeCodes_ += "            if (solver -> Run(solution_num, solution)) {\n";
   invokeCodes_ += "                solver -> GetResult(solution_num, solution, tiling_data);\n";
+  if (is_dt) {
+    for (uint32_t i = 0; i < search_args_.size(); i++) {
+      invokeCodes_ += "                output_tilings.emplace_back(solution[" + std::to_string(i) + "]);\n";
+    }
+  }
   invokeCodes_ += "                delete solver;\n";
   invokeCodes_ += "                delete[] solution;\n";
   invokeCodes_ += "                OP_LOGD(OP_NAME, \"The solver executed successfully.\");\n";
@@ -939,6 +973,9 @@ std::string GeneralSolverGen::GenSolverImpl() {
   GenDisplayVarVal();
   GenMapVarVal();
   GenGetResult();
+  if (open_dt_ && training_) {
+    GenSolverInvokeFuncForDT();
+  }
   implCodes_ += GenSolverInvokeFunc();
   return implCodes_;
 }
@@ -953,18 +990,38 @@ std::string GeneralSolverGen::GenSolverInvoke() {
   return strs;
 }
 
+std::string GeneralSolverGen::GenSolverDTInvoke() {
+  std::string strs = "";
+  strs += "    if (!Execute" + tiling_case_id_ + "GeneralSolverForDT(tiling_data, output_tilings)) {\n";
+  strs += "        OP_LOGW(OP_NAME, \"Failed to execute dt general solver for tilingCaseId " + tiling_case_id_ + "!\");\n";
+  strs += "        return false;\n";
+  strs += "    }\n";
+  strs += "    OP_LOGD(OP_NAME, \"Execute general solver for tilingCaseId " + tiling_case_id_ + " successfully.\");\n";
+  return strs;
+}
+
 std::string GeneralSolverGen::GenSolverInvokeFunc() {
   invokeCodes_ += "bool Execute" + tiling_case_id_ + "GeneralSolver(" + type_name_ + "& tiling_data)\n";
   invokeCodes_ += "{\n";
-
   CreateConfig();
   CreateInput();
   RunSolver();
-
   invokeCodes_ += "    OP_LOGW(OP_NAME, \"The solver executed failed.\");\n";
   invokeCodes_ += "    return false;\n";
   invokeCodes_ += "}\n";
   invokeCodes_ += "\n";
   return invokeCodes_;
+}
+void GeneralSolverGen::GenSolverInvokeFuncForDT() {
+  invokeCodes_ += "bool Execute" + tiling_case_id_ + "GeneralSolverForDT(" + type_name_ +
+                  " &tiling_data, std::vector<uint64_t> &output_tilings)\n";
+  invokeCodes_ += "{\n";
+  CreateConfig();
+  CreateInput();
+  RunSolver(true);
+
+  invokeCodes_ += "    return false;\n";
+  invokeCodes_ += "}\n";
+  invokeCodes_ += "\n";
 }
 }  // namespace att

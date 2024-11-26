@@ -10,6 +10,7 @@ file(GLOB SOURCES
     testcase/dtree/*.cpp
     testcase/att_st_test/att_test.cpp
     testcase/test_expr/*.cpp
+    testcase/dtree/*.cpp
     testcase/solver_pass_gen/general_solver_gen/*.cpp
     testcase/solver_pass_gen/l2_solver_gen/*.cpp
     testcase/solver_pass_gen/l0_solver_gen/*.cpp
@@ -27,6 +28,7 @@ file(GLOB SOURCES
     testcase/test_log/*.cpp
     testcase/decision_tree/*.cpp
     testcase/add_layer_norm/*.cpp
+    testcase/decision_tree/*.cpp
     )
 
 file(GLOB DEPENDS
@@ -47,6 +49,7 @@ target_include_directories(att_st PRIVATE
         ${TOP_DIR}/generator/preprocess
         ${TOP_DIR}/generator/solver_pass_gen
         ${TOP_DIR}/ascir
+        ${TOP_DIR}/dtree
         ${TOP_DIR}/ascir/generator
         ${TOP_DIR}/gen_model_info
         ${TOP_DIR}/dtree

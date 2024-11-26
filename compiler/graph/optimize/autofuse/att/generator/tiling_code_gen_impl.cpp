@@ -99,7 +99,9 @@ Status TilingCodeGenImpl::GenExtraInfoImpl() {
 }
 
 void TilingCodeGenImpl::GenIncludeMacro() {
-  tiling_func_.AddLine("#include \"op_log.h\"");
+  if (!(config_.open_dt && config_.training_phase)) {
+    tiling_func_.AddLine("#include \"op_log.h\"");
+  }
   tiling_func_.AddLine("#include <memory>");
   tiling_func_.AddLine("#include <cmath>");
   tiling_func_.AddLine("#include <cstdlib>");
@@ -108,6 +110,15 @@ void TilingCodeGenImpl::GenIncludeMacro() {
   tiling_func_.AddLine("#include <algorithm>");
   if (config_.with_tiling_ctx) {
     tiling_func_.AddLine("#include \"runtime2_util.h\"");
+  }
+  if (config_.open_dt && !config_.training_phase) {
+    tiling_func_.AddLine("#include \"decision_tree.h\"");
+  }
+  if (config_.open_dt && config_.training_phase) {
+    tiling_func_.AddLine("#define OP_LOGD(OP_NAME, info, ...)  ");
+    tiling_func_.AddLine("#define OP_LOGI(OP_NAME, info, ...)  ");
+    tiling_func_.AddLine("#define OP_LOGW(OP_NAME, info, ...)  ");
+    tiling_func_.AddLine("#define OP_LOGE(OP_NAME, info, ...)  ");
   }
 }
 
@@ -209,6 +220,9 @@ Status TilingCodeGenImpl::GenTiling(std::map<std::string, std::string> &tiling_r
   GenDoOpTiling();
   GenSelectTiling();
   GenEntrance();
+  if (config_.open_dt && config_.training_phase) {
+    GenDTEntrance();
+  }
   ATT_CHK_STATUS_RET(GenCtxTemplate(), "Generate context template failed.");
   tiling_func_.AddLine("} // namespace optiling");
   tiling_res[kTilingFuncIdentify] = tiling_func_.GetOutputStr();
@@ -270,6 +284,7 @@ void TilingCodeGenImpl::GenTilingDataHead() {
   tiling_data_.AddLine("#ifndef ATT_TILING_DATA_H_");
   tiling_data_.AddLine("#define ATT_TILING_DATA_H_");
   tiling_data_.AddLine("#include <stdint.h>");
+  tiling_data_.AddLine("#include <vector>");
   tiling_data_.AddLine("#include \"register/tilingdata_base.h\"");
   tiling_data_.AddLine("#include \"tiling/tiling_api.h\"");
   if (config_.with_tiling_ctx) {
@@ -286,6 +301,9 @@ void TilingCodeGenImpl::GenTilingDataTail() {
   } else {
     tiling_data_.AddLine("bool GetTiling(" + config_.tiling_data_type_name +
                          " &tiling_data, int32_t tilingCaseId = -1);");
+  }
+  if (config_.open_dt && config_.training_phase) {
+    tiling_data_.AddLine("extern \"C\" bool GetTiling(std::vector<uint64_t> input_features, std::vector<uint64_t> &output_tilings, uint64_t tiling_case_id);");
   }
   tiling_data_.AddLine("} // namespace optiling");
   tiling_data_.AddLine("#endif");

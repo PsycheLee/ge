@@ -1,0 +1,348 @@
+/**
+ * Copyright (c) Huawei Technologies Co., Ltd. 2024 All rights reserved.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+#include <set>
+#include <iostream>
+#include <cmath>
+#include <random>
+#include <dlfcn.h>
+#include "decision_tree/trainer.h"
+#include "code_printer.h"
+#include "decision_tree/decision_tree_gen.h"
+
+namespace att {
+const uint64_t max_sample_size = 50000;
+const uint64_t max_sample_space_size = UINT32_MAX;
+const uint64_t max_dim_size = 256 * 1024;
+const std::string input_shapes_file = "input_shapes.h";
+const std::string tiling_func_so = "tiling_func.so";
+
+bool DecisionTreeGenerator::SatisfyShapeRestriction(std::vector<uint64_t> input_shape) {
+  // Check whether shape restrictions are satisfied, not implemented in current version
+  return true;
+}
+
+void DecisionTreeGenerator::CartesionProduct(
+    const std::vector<std::tuple<uint64_t, uint64_t, uint64_t>> &train_shapes_range, uint64_t cur_idx,
+    std::vector<std::vector<uint64_t>> &train_shapes, std::vector<uint64_t> tmp_shape) {
+  if (cur_idx == train_shapes_range.size()) {
+    if (SatisfyShapeRestriction(tmp_shape)) {
+      train_shapes.emplace_back(tmp_shape);
+    }
+    return;
+  }
+  auto &shape_range = train_shapes_range[cur_idx];
+  auto &min_val = std::get<0>(shape_range);
+  auto &max_val = std::get<1>(shape_range);
+  auto &align = std::get<2>(shape_range);
+  for (auto val = min_val; val <= max_val; val += align) {
+    tmp_shape.emplace_back(val);
+    CartesionProduct(train_shapes_range, cur_idx + 1, train_shapes, tmp_shape);
+    tmp_shape.pop_back();
+  }
+}
+
+void DecisionTreeGenerator::GetShape(const std::vector<std::tuple<uint64_t, uint64_t, uint64_t>> &train_shapes_range,
+                                     uint64_t index, uint64_t dim_idx, std::vector<uint64_t> &shape) {
+  if (dim_idx >= train_shapes_range.size()) {
+    return;
+  }
+  uint64_t dim_size = 1u;
+  for (uint64_t j = dim_idx + 1; j < train_shapes_range.size(); j++) {
+    auto &range = train_shapes_range[j];
+    auto &min_val = std::get<0>(range);
+    auto &max_val = std::get<1>(range);
+    auto &align = std::get<2>(range);
+    auto range_size = (max_val - min_val + align) / align;
+    dim_size *= range_size;
+  }
+  uint64_t cur_idx = index / dim_size;
+  auto &cur_min_val = std::get<0>(train_shapes_range[dim_idx]);
+  auto &cur_align = std::get<2>(train_shapes_range[dim_idx]);
+  auto dim_val = cur_min_val + (cur_idx * cur_align);
+  shape.emplace_back(dim_val);
+  GetShape(train_shapes_range, index % dim_size, dim_idx + 1, shape);
+}
+
+void train_test_split(const std::vector<std::vector<uint64_t>> &train_inputs,
+                      const std::vector<std::vector<uint64_t>> &output_tilings,
+                      std::pair<std::vector<std::vector<uint64_t>>, std::vector<std::vector<uint64_t>>> &train_set,
+                      std::pair<std::vector<std::vector<uint64_t>>, std::vector<std::vector<uint64_t>>> &test_set,
+                      double split_ratio = 0.8) {
+  auto &train_shapes = train_set.first;
+  auto &train_tilings = train_set.second;
+  auto &test_shapes = test_set.first;
+  auto &test_tilings = test_set.second;
+  auto total_size = train_inputs.size();
+  uint64_t train_size = total_size * split_ratio;
+  std::vector<uint64_t> data;
+  for (uint64_t i = 0u; i < train_inputs.size(); i++) {
+    data.emplace_back(i);
+  }
+  std::vector<uint64_t> out;
+  std::sample(data.begin(), data.end(), std::back_inserter(out), train_size, std::mt19937{std::random_device{}()});
+  for (auto &item : out) {
+    train_shapes.emplace_back(train_inputs[item]);
+    train_tilings.emplace_back(output_tilings[item]);
+  }
+  for (uint64_t i = 0; i < train_inputs.size(); i++) {
+    if (std::find(out.begin(), out.end(), i) == out.end()) {
+      test_shapes.emplace_back(train_inputs[i]);
+      test_tilings.emplace_back(output_tilings[i]);
+    }
+  }
+}
+
+void GetKnownDimSize(std::pair<int64_t, int64_t> &range, uint64_t &dim_size, uint64_t &min_val, uint64_t &max_val,
+                     uint32_t align) {
+  range.second = std::min(static_cast<uint64_t>(range.second), max_dim_size);
+  if (align != 0u) {
+    min_val = (range.first + align - 1) / align * align;
+    max_val = (range.second + align - 1) / align * align;
+    dim_size = (max_val - min_val + align) / align;
+  }
+}
+
+Status CalUpperBound(std::vector<std::pair<Expr, std::pair<int64_t, int64_t>>> &input_vars_range, uint64_t &upper_bound,
+                     ArgsManager &args_manager) {
+  uint64_t shape_range_size = 1u;
+  uint64_t unknown_range_num = 0u;
+  for (auto &input_var_range : input_vars_range) {
+    auto &input_var = input_var_range.first;
+    auto &range = input_var_range.second;
+    auto align = args_manager.GetVarAlignValue(input_var);
+    if (align == 0u) {
+      ATTLOGE(FAILED, "align is invalid.");
+      return FAILED;
+    }
+    uint64_t dim_size = 1u;
+    uint64_t min_val = 1u;
+    uint64_t max_val = 1u;
+    if ((range.first == -1) && (range.second == -1)) {
+      unknown_range_num++;
+      continue;
+    } else {
+      if ((range.first < 1) || (range.second < 1) || (range.first > range.second)) {
+        ATTLOGE(FAILED, "range is invalid.");
+        return FAILED;
+      }
+      GetKnownDimSize(range, dim_size, min_val, max_val, align);
+    }
+    if (shape_range_size == 0u) {
+      ATTLOGE(FAILED, "shape size is invalid.");
+      return FAILED;
+    }
+    if (max_sample_space_size / shape_range_size < dim_size) {
+      ATTLOGE(FAILED, "shape range is too large.");
+      return FAILED;
+    }
+    shape_range_size *= dim_size;
+  }
+  if (unknown_range_num > 0u) {
+    double base = max_sample_space_size / shape_range_size;
+    double exponent = 1.0 / unknown_range_num;
+    uint64_t max_size = std::pow(base, exponent);
+    upper_bound = std::min(max_size, max_dim_size);
+  }
+  return SUCCESS;
+}
+
+Status GenTrainShapeRange(std::vector<std::pair<Expr, std::pair<int64_t, int64_t>>> &input_vars_range,
+                          uint64_t upper_bound, uint64_t &shape_range_size, ArgsManager &args_manager,
+                          std::vector<std::tuple<uint64_t, uint64_t, uint64_t>> &train_shapes_range) {
+  for (auto &input_var_range : input_vars_range) {
+    auto &input_var = input_var_range.first;
+    auto &range = input_var_range.second;
+    auto align = args_manager.GetVarAlignValue(input_var);
+    uint64_t dim_size = 1u;
+    uint64_t min_val = 1u;
+    uint64_t max_val = 1u;
+    if ((range.first == -1) && (range.second == -1)) {
+      min_val = align;
+      max_val = upper_bound * align;
+      dim_size = upper_bound;
+    } else {
+      GetKnownDimSize(range, dim_size, min_val, max_val, align);
+    }
+    shape_range_size *= dim_size;
+    std::tuple<uint64_t, uint64_t, uint64_t> shape_range = std::make_tuple(min_val, max_val, align);
+    train_shapes_range.emplace_back(shape_range);
+  }
+  return SUCCESS;
+}
+
+void DecisionTreeGenerator::DumpShapes() {
+  uint64_t input_var_num = 0u;
+  uint64_t input_num = 0u;
+  for (auto &item : tiling_case_2_trainset_) {
+    input_num += item.second.size();
+    if (item.second.size() > 0u) {
+      input_var_num = item.second[0].size();
+    }
+  }
+  std::stringstream ss;
+  ss << "#include <map>\n#include <vector>\n#include <cstdint>\n#include <array>\n";
+  ss << "std::array<std::array<uint64_t, " << (input_var_num + 1) << ">, " << input_num
+     << "> input_shapes_array = {{\n";
+  for (auto &item : tiling_case_2_trainset_) {
+    for (auto &shape : item.second) {
+      ss << "{" << item.first << ", ";
+      for (auto &dim : shape) {
+        ss << dim << ", ";
+      }
+      ss << "},\n";
+    }
+  }
+  ss << "}};\n";
+  CodePrinter printer;
+  printer.AddLine(ss.str());
+  printer.SaveToFile(tiling_func_path_ + input_shapes_file);
+}
+
+Status DecisionTreeGenerator::SampleDataSet() {
+  for (auto &model_info : model_info_list_) {
+    std::vector<std::tuple<uint64_t, uint64_t, uint64_t>> train_shapes_range;
+    std::vector<std::vector<uint64_t>> train_shapes;
+    ArgsManager args_manager(model_info);
+    if (!args_manager.Process()) {
+      ATTLOGE(FAILED, "Process model info failed.");
+      return FAILED;
+    }
+    auto input_vars_range = args_manager.GetInputVarsRange();
+    std::vector<uint64_t> dim_sizes;
+    uint64_t shape_range_size = 1u;
+    uint64_t upper_bound = 1u;
+    if (CalUpperBound(input_vars_range, upper_bound, args_manager) != SUCCESS) {
+      ATTLOGE(FAILED, "CalUpperBound failed.");
+      return FAILED;
+    }
+    if (GenTrainShapeRange(input_vars_range, upper_bound, shape_range_size, args_manager, train_shapes_range) !=
+        SUCCESS) {
+      ATTLOGE(FAILED, "GenTrainShapeRange failed.");
+      return FAILED;
+    }
+    if (shape_range_size > max_sample_size) {
+      uint64_t interval = shape_range_size / max_sample_size;
+      for (uint64_t index = 0u; index < shape_range_size; index += interval) {
+        std::vector<uint64_t> sampled_shape;
+        GetShape(train_shapes_range, index, 0, sampled_shape);
+        if (SatisfyShapeRestriction(sampled_shape)) {
+          train_shapes.emplace_back(sampled_shape);
+        }
+      }
+    } else {
+      std::vector<uint64_t> tmp_shape;
+      CartesionProduct(train_shapes_range, 0, train_shapes, tmp_shape);
+    }
+    tiling_case_2_trainset_.emplace(model_info.tiling_case_id, train_shapes);
+  }
+  if (debug_mode_) {
+    DumpShapes();
+  }
+  return SUCCESS;
+}
+
+Status DecisionTreeGenerator::InferTiling(void *handle, get_tiling_t &get_tiling,
+                                          std::map<uint64_t, std::vector<std::vector<uint64_t>>> &train_inputs_map,
+                                          std::map<uint64_t, std::vector<std::vector<uint64_t>>> &train_tilings_map,
+                                          std::map<uint64_t, std::vector<std::vector<uint64_t>>> &test_inputs_map,
+                                          std::map<uint64_t, std::vector<std::vector<uint64_t>>> &test_tilings_map) {
+  for (auto item : tiling_case_2_trainset_) {
+    auto tiling_case_id = item.first;
+    auto input_shapes = item.second;
+    if (input_shapes.empty()) {
+      dlclose(handle);
+      ATTLOGE(FAILED, "input shapes is empty.");
+      return FAILED;
+    }
+    std::vector<std::vector<uint64_t>> output_tilings;
+    std::vector<std::vector<uint64_t>> train_inputs;
+    for (auto input_shape : input_shapes) {
+      std::vector<uint64_t> output_tiling;
+      if (get_tiling(input_shape, output_tiling, tiling_case_id)) {
+        train_inputs.emplace_back(input_shape);
+        if (output_tiling.empty()) {
+          dlclose(handle);
+          ATTLOGE(FAILED, "get tiling failed.");
+          return FAILED;
+        }
+        output_tilings.emplace_back(output_tiling);
+      }
+    }
+    if (debug_mode_) {
+      std::pair<std::vector<std::vector<uint64_t>>, std::vector<std::vector<uint64_t>>> train_set;
+      std::pair<std::vector<std::vector<uint64_t>>, std::vector<std::vector<uint64_t>>> test_set;
+      train_test_split(train_inputs, output_tilings, train_set, test_set);
+      train_inputs_map.emplace(tiling_case_id, train_set.first);
+      train_tilings_map.emplace(tiling_case_id, train_set.second);
+      test_inputs_map.emplace(tiling_case_id, test_set.first);
+      test_tilings_map.emplace(tiling_case_id, test_set.second);
+    } else {
+      train_inputs_map.emplace(tiling_case_id, train_inputs);
+      train_tilings_map.emplace(tiling_case_id, output_tilings);
+    }
+  }
+  dlclose(handle);
+  return SUCCESS;
+}
+
+Status DecisionTreeGenerator::StartTrainingProcess() {
+  std::stringstream ss;
+  std::string compile_so = "g++ -shared -fPIC -o  " + tiling_func_so + " " + kDefaultTilingFuncFileName + " -I ./";
+  auto ret = std::system(compile_so.c_str());
+  if (ret == -1) {
+    return FAILED;
+  }
+  void *handle = nullptr;
+  std::string tiling_func_so_path = tiling_func_path_ + tiling_func_so;
+  handle = dlopen(tiling_func_so_path.c_str(), RTLD_LAZY);
+  if (handle == nullptr) {
+    ATTLOGE(FAILED, "dlopen failed.");
+    return FAILED;
+  }
+  get_tiling_t get_tiling = (get_tiling_t)dlsym(handle, "GetTiling");
+  if (get_tiling == nullptr) {
+    ATTLOGE(FAILED, "dlsym failed.");
+    return FAILED;
+  }
+  std::map<uint64_t, std::vector<std::vector<uint64_t>>> train_inputs_map;
+  std::map<uint64_t, std::vector<std::vector<uint64_t>>> train_tilings_map;
+  std::map<uint64_t, std::vector<std::vector<uint64_t>>> test_inputs_map;
+  std::map<uint64_t, std::vector<std::vector<uint64_t>>> test_tilings_map;
+  if (InferTiling(handle, get_tiling, train_inputs_map, train_tilings_map, test_inputs_map, test_tilings_map) !=
+      SUCCESS) {
+    ATTLOGE(FAILED, "Infer tiling failed.");
+    return FAILED;
+  }
+  DecisionTreeTrainer trainer(train_inputs_map, train_tilings_map, test_inputs_map, test_tilings_map, tiling_func_path_, debug_mode_,
+                              high_precision_);
+  if (trainer.DoTraining() == FAILED) {
+    ATTLOGE(FAILED, "do training failed.");
+    return FAILED;
+  }
+  return SUCCESS;
+}
+Status DecisionTreeGenerator::GenDecisionTree() {
+  if (SampleDataSet() != SUCCESS) {
+    ATTLOGE(FAILED, "Sample dataset failed.");
+    return FAILED;
+  }
+  if (StartTrainingProcess() != SUCCESS) {
+    ATTLOGE(FAILED, "Start training process failed.");
+    return FAILED;
+  }
+  return SUCCESS;
+}
+}  // namespace att

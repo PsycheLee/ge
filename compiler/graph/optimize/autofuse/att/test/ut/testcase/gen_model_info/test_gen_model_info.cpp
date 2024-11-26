@@ -16,6 +16,8 @@
 #include "gtest/gtest.h"
 #include "gen_model_info.h"
 #include "test_fa_ascir_graph.h"
+#include "base/att_const_values.h"
+#include "util/thread_local_context.h"
 
 using namespace att;
 using namespace ge::ascir_op;
@@ -344,4 +346,23 @@ TEST_F(TestGenModelInfo, input_check_06)
   std::map<std::string, std::string> options;
 
   EXPECT_NE(att::GenerateModelInfo(graphs, model_info_list, options), SUCCESS);
+}
+
+TEST_F(TestGenModelInfo, test_sketch_gen)
+{
+  std::vector<ge::AscGraph> graphs;
+  std::string json_info;
+  std::string op_name = "OpTest";
+  std::vector<att::ModelInfo> model_info_list;
+  ge::AscGraph graph("graph");
+  FaBeforeAutoFuse(graph);
+  FaAfterScheduler(graph);
+  FaAfterQueBufAlloc(graph);
+
+  graphs.emplace_back(graph);
+  std::map<std::string, std::string> options;
+  options[kDumpDebugInfo] = "./";
+  EXPECT_EQ(att::GenerateModelInfo(graphs, model_info_list, options), SUCCESS);
+  std::map<std::string, std::string> empty_options;
+  GetThreadLocalContext().SetOption(empty_options);
 }

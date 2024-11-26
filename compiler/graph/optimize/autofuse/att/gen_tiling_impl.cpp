@@ -13,14 +13,49 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 #include "gen_tiling_impl.h"
 #include "base/att_const_values.h"
 #include "common_utils/log.h"
 #include "common_utils/error_code.h"
 #include "gen_model_info/gen_model_info.h"
 #include "tiling_code_generator.h"
+#include "decision_tree/decision_tree_gen.h"
+
 namespace att {
+static void InitialzeConfig(TilingCodeGenConfig &generator_config, std::map<std::string, std::string> &options) {
+  generator_config.type = TilingImplType::HIGH_PERF;
+  generator_config.path = options[kOutputFilePath];
+  generator_config.tiling_data_type_name = options[kTilingDataTypeName];
+  generator_config.gen_tiling_data = (options[kGenTilingDataDef] == kIsTrue);
+  generator_config.with_tiling_ctx = (options[kWithTilingContext] == kIsTrue);
+  if ((options.find(kGenExtraInfo) != options.end()) && (options[kGenExtraInfo] == kIsTrue)) {
+    generator_config.gen_extra_infos = true;
+  }
+  if (options[kOpenDT] == kIsTrue) {
+    generator_config.open_dt = true;
+    generator_config.training_phase = true;
+  }
+  if (options[kDTDebug] == kIsTrue) {
+    generator_config.debug_mode = true;
+  }
+  if (options[kHighPrecision] == kIsTrue) {
+    generator_config.high_precision = true;
+  }
+}
+
+static bool GenDecisionTree(std::vector<ModelInfo> &model_info_list, TilingCodeGenerator &generator,
+                            TilingCodeGenConfig &generator_config, const std::string &op_name) {
+  DecisionTreeGenerator dt_gen(model_info_list, generator_config.path, generator_config.debug_mode, generator_config.high_precision);
+  if (dt_gen.GenDecisionTree() == FAILED) {
+    ATTLOGE(FAILED, "Gen decision tree failed. Turn to original version.");
+    generator_config.open_dt = false;
+  } else {
+    generator_config.open_dt = true;
+    generator_config.training_phase = false;
+  }
+  return generator.GenTilingCode(op_name, model_info_list, generator_config) == SUCCESS;
+}
+
 bool GenTilingImpl(const std::string &op_name, const std::vector<ge::AscGraph> &graphs,
                    std::map<std::string, std::string> &options) {
   try {
@@ -38,24 +73,28 @@ bool GenTilingImpl(const std::string &op_name, const std::vector<ge::AscGraph> &
     if (options.find(kGenTilingDataDef) == options.end()) {
       options[kGenTilingDataDef] = kIsTrue;
     }
+    if (options.find(kOpenDT) == options.end()) {
+      options[kOpenDT] = kIsFalse;
+    }
+    if (options.find(kDTDebug) == options.end()) {
+      options[kDTDebug] = kIsFalse;
+    }
     std::vector<ModelInfo> model_info_list;
     if (GenerateModelInfo(graphs, model_info_list, options) != SUCCESS) {
       ATTLOGE_NO_RETURN("Get model info failed.");
       return false;
     }
     TilingCodeGenConfig generator_config;
-    generator_config.type = TilingImplType::HIGH_PERF;
-    generator_config.path = options[kOutputFilePath];
-    generator_config.tiling_data_type_name = options[kTilingDataTypeName];
-    generator_config.gen_tiling_data = (options[kGenTilingDataDef] == kIsTrue);
-    generator_config.with_tiling_ctx = (options[kWithTilingContext] == kIsTrue);
-    if ((options.find(kGenExtraInfo) != options.end()) && (options[kGenExtraInfo] == kIsTrue)) {
-      generator_config.gen_extra_infos = true;
-    }
+    InitialzeConfig(generator_config, options);
     TilingCodeGenerator generator;
     if (generator.GenTilingCode(op_name, model_info_list, generator_config) != SUCCESS) {
       ATTLOGE_NO_RETURN("Get tiling func failed.");
       return false;
+    }
+    if (generator_config.open_dt && generator_config.training_phase) {
+      if (!GenDecisionTree(model_info_list, generator, generator_config, op_name)) {
+        return false;
+      }
     }
     return true;
   } catch (const ge::AscIRException &e) {

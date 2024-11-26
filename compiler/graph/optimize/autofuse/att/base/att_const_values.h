@@ -48,6 +48,9 @@ const std::string kIsFalse = "0";
 const std::string kTilingFuncIdentify = "TilingFunc";
 const std::string kDefaultTilingDataFileName = "tiling_data.h";
 const std::string kDefaultTilingFuncFileName = "tiling_func.cpp";
+const std::string kOpenDT = "open_dt";
+const std::string kDTDebug = "dt_debug";
+const std::string kHighPrecision = "high_precision";
 }  // namespace att
 
 #endif  // ATT_BASE_ATT_CONST_VALUE_H_

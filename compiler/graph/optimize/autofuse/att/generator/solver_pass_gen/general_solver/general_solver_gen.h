@@ -34,12 +34,12 @@ namespace att
   class GeneralSolverGen : public SolverGen
   {
   public:
-    explicit GeneralSolverGen(const std::string &tiling_caseId, const std::string &type_name)
-      : SolverGen(tiling_caseId, type_name) {}
+    explicit GeneralSolverGen(const std::string &tiling_caseId, const std::string &type_name, bool open_dt=false, bool training=false)
+      : SolverGen(tiling_caseId, type_name), open_dt_(open_dt), training_(training) {}
     ~GeneralSolverGen() = default;
     std::string GenSolverImpl() override;
     std::string GenSolverInvoke() override;
-
+    std::string GenSolverDTInvoke();
     void SetSearchArgs(const std::vector<Expr> &search_args);
     void SetSolvedArgs(const std::vector<Expr> &solved_args);
     void SetConstArgs(const std::map<Expr, uint32_t> &const_args);
@@ -60,6 +60,7 @@ namespace att
 
     void SetClassName(const std::string &class_name);
     std::string GenSolverInvokeFunc();
+    void GenSolverInvokeFuncForDT();
 
   private:
     bool CheckUseful(Expr arg);
@@ -78,6 +79,7 @@ namespace att
     std::string InitiateDefArgs(std::vector<Expr> args);
     
     std::string GenAlignInput(const Expr arg, const std::string indent);
+    std::string GenDTInit();
     bool GenVarDef();
     bool GenFuncDef();
 
@@ -98,8 +100,7 @@ namespace att
 
     bool CreateInput();
     bool CreateConfig();
-    bool RunSolver();
-
+    bool RunSolver(bool is_dt=false);
     bool IsRelated(const Expr &expr);
 
     std::vector<Expr> search_args_;
@@ -120,6 +121,8 @@ namespace att
     std::map<std::string, Expr> leq_cost_;
     std::map<std::string, uint64_t> leq_map_;
     std::vector<Expr> leqs_;
+    bool open_dt_{false};
+    bool training_{false};
 
     std::string implCodes_ = "";
     std::string invokeCodes_ = "";

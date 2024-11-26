@@ -32,6 +32,10 @@ struct TilingCodeGenConfig {
     bool gen_extra_infos{false};
     bool gen_tiling_data{true};
     bool with_tiling_ctx{false};
+    bool open_dt{false};
+    bool training_phase{false};
+    bool debug_mode{false};
+    bool high_precision{false};
     std::string Debug() const {
       std::stringstream ss;
       ss << "TilingCodeGenConfig[type(" << static_cast<int32_t>(type) << ")"

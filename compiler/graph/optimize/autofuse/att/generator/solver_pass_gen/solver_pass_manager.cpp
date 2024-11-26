@@ -165,6 +165,36 @@ std::pair<std::string, std::string> SolverPassManager::SolverPassGen(SolverType 
   return codes;
 }
 
+std::string SolverPassManager::GenDTInvokeCodes() {
+  std::string invoke_codes;
+  for (uint32_t i = 0; i < static_cast<std::uint32_t>(SolverType::ERROR); i++) {
+    SolverType type = static_cast<SolverType>(i);
+    if (type == SolverType::L0_TILE) {
+      std::vector<Expr> l0_args = GetL0Args(args_manager_);
+      if ((l0_args.size() == 0) || (l0_args.size() > MAX_L0_VAR_NUM)) {
+        invoke_codes += "";
+      } else {
+        L0TileSolverGen solver_gen("case" + std::to_string(case_id_), tiling_data_type_);
+        invoke_codes += solver_gen.GenSolverInvoke();
+      }
+    } else if (type == SolverType::L2_TILE) {
+      std::vector<Expr> l0_args = GetL0Args(args_manager_, true);
+      std::vector<Expr> l2_args = args_manager_.GetSearchableVars(HardwareDef::L2);
+      if (l2_args.size() == 0) {
+        invoke_codes += "";
+      } else {
+        L2TileSolverGen solver_gen("case" + std::to_string(case_id_), tiling_data_type_);
+        invoke_codes += solver_gen.GenSolverInvoke();
+      }
+    } else if (type == SolverType::SEARCH_TILE) {
+      GeneralSolverGen solver_gen("case" + std::to_string(case_id_), tiling_data_type_, open_dt_, training_);
+      invoke_codes += solver_gen.GenSolverDTInvoke();
+    } else {
+      ATTLOGE(FAILED, "Solver type is invalid");
+    }
+  }
+  return invoke_codes;
+}
 std::pair<std::string, std::string> SolverPassManager::GenPass() {
   std::string impl_codes = "";
   std::string invoke_codes = "";
@@ -179,6 +209,7 @@ std::pair<std::string, std::string> SolverPassManager::GenPass() {
   pass_codes = std::make_pair(impl_codes, invoke_codes);
   return pass_codes;
 }
+
 
 bool SolverPassManager::IsNeedSolver(std::vector<ArgsManager> args_managers, SolverType type) {
   if (type == SolverType::L0_TILE) {
@@ -251,7 +282,7 @@ std::pair<std::string, std::string> SolverPassManager::GeneralSolverPassGen() {
   for (const auto &arg : search_args) {
     init_value[arg] = args_manager_.GetDefaultInitValue(arg);
   }
-  GeneralSolverGen solver_gen("case" + std::to_string(case_id_), tiling_data_type_);
+  GeneralSolverGen solver_gen("case" + std::to_string(case_id_), tiling_data_type_, open_dt_, training_);
   solver_gen.SetSearchArgs(search_args);
   solver_gen.SetExprRelation(args_manager_.GetExprRelations(), args_manager_.GetVarsRelations());
   solver_gen.SetConstArgs(args_manager_.GetConstVars());
@@ -272,12 +303,13 @@ std::pair<std::string, std::string> SolverPassManager::GeneralSolverPassGen() {
   return codes;
 }
 
-std::string SolverPassManager::GenCommonBaseClasses(std::vector<ArgsManager> args_managers) {
+
+std::string SolverPassManager::GenCommonBaseClasses(std::vector<ArgsManager> args_managers, bool open_dt=false) {
   std::string base_classes = "";
   for (uint32_t i = 0; i < static_cast<std::uint32_t>(SolverType::ERROR); i++) {
     SolverType type = static_cast<SolverType>(i);
     if (IsNeedSolver(args_managers, type)) {
-      base_classes += GetSolver(type);
+      base_classes += GetSolver(type, open_dt);
     }
   }
   return base_classes;

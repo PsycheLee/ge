@@ -38,6 +38,7 @@ class TilingCodeGenImpl {
   virtual void GenConfig() {};
   virtual void GenAdditionalFunc() {};
   virtual void GenEntranceFunc();
+  virtual void GenDTEntrance() {};
   virtual void GenSelectTiling() {};
   virtual void GenCommonSolver() {};
   void GenImplPtr();

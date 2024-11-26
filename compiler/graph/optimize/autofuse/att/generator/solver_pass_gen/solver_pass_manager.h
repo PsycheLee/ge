@@ -32,10 +32,11 @@ namespace att
   {
   public:
     static std::string
-    GenCommonBaseClasses(std::vector<ArgsManager> args_managers);
-    SolverPassManager(ArgsManager args_manager, uint32_t case_id, const std::string &type_name)
-        : args_manager_(args_manager), case_id_(case_id), tiling_data_type_(type_name) {}
+    GenCommonBaseClasses(std::vector<ArgsManager> args_managers, bool open_dt=false);
+    SolverPassManager(ArgsManager args_manager, uint32_t case_id, const std::string &type_name, bool open_dt=false, bool training=false)
+        : args_manager_(args_manager), case_id_(case_id), tiling_data_type_(type_name), open_dt_(open_dt), training_(training) {}
     std::pair<std::string, std::string> GenPass();
+    std::string GenDTInvokeCodes();
     std::string GetReadWriteTiling();
   private:
     // solver pass
@@ -54,6 +55,8 @@ namespace att
     ArgsManager args_manager_;
     uint32_t case_id_;
     std::string tiling_data_type_;
+    bool open_dt_{false};
+    bool training_{false};
   };
 } // namespace att
 #endif

@@ -1,0 +1,74 @@
+/**
+ * Copyright (c) Huawei Technologies Co., Ltd. 2024 All rights reserved.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+#ifndef ATT_DECISION_TREE_GENERATOR_H_
+#define ATT_DECISION_TREE_GENERATOR_H_
+#include <set>
+#include <vector>
+#include <string>
+#include <algorithm>
+#include "log.h"
+#include "error_code.h"
+#include "common_utils/error_code.h"
+#include "base/model_info.h"
+#include "preprocess/args_manager.h"
+#include "base/att_const_values.h"
+
+namespace att {
+typedef bool (*get_tiling_t)(std::vector<uint64_t>, std::vector<uint64_t> &, uint64_t);
+class DecisionTreeGenerator {
+ public:
+  DecisionTreeGenerator(const std::vector<ModelInfo> &model_info_list, const std::string &tiling_func_path,
+                        const bool &debug_mode, const bool high_precision = false)
+      : model_info_list_(model_info_list),
+        tiling_func_path_(tiling_func_path),
+        debug_mode_(debug_mode),
+        high_precision_(high_precision) {}
+  ~DecisionTreeGenerator() = default;
+  // main entrance
+  Status GenDecisionTree();
+
+ private:
+  // shape restriction check
+  bool SatisfyShapeRestriction(std::vector<uint64_t> input_vars);
+  // sample shape by index
+  void GetShape(const std::vector<std::tuple<uint64_t, uint64_t, uint64_t>> &train_shapes_range, uint64_t index,
+                uint64_t dim_idx, std::vector<uint64_t> &shape);
+  // sample all shapes using cartesion product
+  void CartesionProduct(const std::vector<std::tuple<uint64_t, uint64_t, uint64_t>> &train_shapes_range,
+                        uint64_t cur_idx, std::vector<std::vector<uint64_t>> &train_shapes,
+                        std::vector<uint64_t> tmp_shape);
+  // infer tiling labels for trainset/testset
+  Status InferTiling(void *handle, get_tiling_t &get_tiling,
+                     std::map<uint64_t, std::vector<std::vector<uint64_t>>> &train_inputs_map,
+                     std::map<uint64_t, std::vector<std::vector<uint64_t>>> &train_tilings_map,
+                     std::map<uint64_t, std::vector<std::vector<uint64_t>>> &test_inputs_map,
+                     std::map<uint64_t, std::vector<std::vector<uint64_t>>> &test_tilings_map);
+  // sample shapes for trainset
+  Status SampleDataSet();
+  // training entrance
+  Status StartTrainingProcess();
+  // dump input shapes(only for debug)
+  void DumpShapes();
+  std::vector<ModelInfo> model_info_list_;
+  std::string tiling_func_path_;
+  bool debug_mode_{false};
+  bool high_precision_{false};
+  // key: tilingcaseid, value: trainingset
+  std::map<uint64_t, std::vector<std::vector<uint64_t>>> tiling_case_2_trainset_;
+};
+}  // namespace att
+#endif  // ATT_DECISION_TREE_GENERATOR_H_

@@ -49,6 +49,7 @@ target_include_directories(att_ut PRIVATE
         ${TOP_DIR}/generator/decision_tree
         ${TOP_DIR}/generator/preprocess
         ${TOP_DIR}/generator/solver_pass_gen
+        ${TOP_DIR}/generator/decision_tree
         ${TOP_DIR}/test/ut/testcase
         ${TOP_DIR}/ascir
         ${TOP_DIR}/ascir/generator
