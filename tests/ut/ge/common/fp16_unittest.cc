@@ -168,13 +168,13 @@ TEST_F(UtestFP16, Int8_t_success) {
   fp16_t test(0);
   EXPECT_EQ(int8_t(test), '\0');
   fp16_t test1(-1);
-  EXPECT_EQ(int8_t(test1), '\x80');
+  EXPECT_EQ(int8_t(test1), -128);
   fp16_t test2(1024);
   EXPECT_EQ(int8_t(test2), '\0');
   fp16_t test3(31744);
   EXPECT_EQ(int8_t(test3), '\x7F');
   fp16_t test4((uint16_t)130944U);
-  EXPECT_EQ(int8_t(test4), '\x80');
+  EXPECT_EQ(int8_t(test4), -128);
 }
 
 TEST_F(UtestFP16, Uint8_t_success) {

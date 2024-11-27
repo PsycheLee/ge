@@ -19,6 +19,7 @@
 #include "macro_utils/dt_public_scope.h"
 #include "common/config/json_parser.h"
 #include "macro_utils/dt_public_unscope.h"
+#include "heterogeneous/common/utils/deploy_location.h"
 
 using namespace std;
 namespace ge {
@@ -114,7 +115,7 @@ TEST_F(UtJsonParser, run_parse_host_info_no_resource_type) {
                            "\"devList\":[{\"ipaddr\":\"192.168.2.11\",\"port\":9090,\"token\":\"xxx\"}]}";
   auto ret = json_parser.ParseHostInfoFromResConfig(res_config.c_str(), host_information);
   ASSERT_EQ(ret, SUCCESS);
-  ASSERT_EQ(host_information.node_config.resource_type, "X86");
+  ASSERT_EQ(host_information.node_config.resource_type, DeployLocation::IsX86() ? "X86" : "Aarch");
   ASSERT_EQ(host_information.remote_node_config_list[0].resource_type, "Ascend");
 }
 

@@ -154,7 +154,7 @@ TEST_F(HeterogeneousExchangeServiceTest, TestEnqueueAndDequeueTensor) {
   void *data = nullptr;
   rtMbufGetBuffAddr(m_buf, &data);
 
-  RuntimeTensorDesc runtime_tensor_desc;
+  RuntimeTensorDesc runtime_tensor_desc{};
   runtime_tensor_desc.shape[0] = 16;
   runtime_tensor_desc.shape[1] = 16;
   runtime_tensor_desc.original_shape[0] = 16;
