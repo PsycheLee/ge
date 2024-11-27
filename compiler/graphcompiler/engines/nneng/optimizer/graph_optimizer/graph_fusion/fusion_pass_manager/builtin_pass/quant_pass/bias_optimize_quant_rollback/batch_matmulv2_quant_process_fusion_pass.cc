@@ -12,6 +12,10 @@
 #include "register/graph_optimizer/fusion_common/unknown_shape_utils.h"
 #include "graph_optimizer/graph_fusion/fusion_pass_manager/fusion_pass_registry.h"
 
+namespace {
+  static const size_t kWeightShapeSize = 2;
+  static const size_t kWeightWithBatchShapeSize = 3;
+}
 namespace fe {
 /*
  *  fusion pattern
@@ -42,11 +46,33 @@ vector<FusionPattern *> BatchMatmulV2QuantProcessFusionPass::DefinePatterns() {
   return patterns;
 }
 
-Status BatchMatmulV2QuantProcessFusionPass::GetCoValue(ge::NodePtr &cube_node, int64_t &co) {
+std::vector<int64_t> BatchMatmulV2QuantProcessFusionPass::GetBiasShape(ge::NodePtr &cube_node) const {
   auto weight_shape = cube_node->GetOpDesc()->MutableInputDesc(1)->MutableShape();
   auto filter_dims = weight_shape.GetDims();
-  if (filter_dims.size() == 2) {  // current only support 2D weight
-    co = IsWeightTranspose(cube_node) ? filter_dims[0] : filter_dims[1];
+  std::vector<int64_t> bias_shape;
+  if (filter_dims.size() == kWeightWithBatchShapeSize) {
+    bias_shape.emplace_back(filter_dims[0]);
+  }
+  int64_t co = IsWeightTranspose(cube_node) ? filter_dims[filter_dims.size() - 2] :
+                                              filter_dims[filter_dims.size() - 1];
+  bias_shape.emplace_back(co);
+  return bias_shape;
+}
+
+Status BatchMatmulV2QuantProcessFusionPass::ProcessBiasInput(ge::ComputeGraph &graph, ge::NodePtr &cube_node) {
+  if (IsCubeNeedBiasInput(cube_node)) {
+    std::vector<int64_t> shape = GetBiasShape(cube_node);
+    if (shape.empty()) {
+      REPORT_FE_ERROR("[GraphOpt][BtcMulV2QntPcsFus][BiasOpti] Get node[%s] bias shape failed.",
+                      cube_node->GetName().c_str());
+      return FAILED;
+    }
+    ge::GeShape bias_shape(shape);
+    if (CreateBiasInput(graph, cube_node, bias_shape) != SUCCESS) {
+      REPORT_FE_ERROR("[GraphOpt][BtcMulV2QntPcsFus][BiasOpti] Create cube node[%s] bias input failed.",
+                      cube_node->GetName().c_str());
+      return FAILED;
+    }
   }
   return SUCCESS;
 }
@@ -69,15 +95,12 @@ Status BatchMatmulV2QuantProcessFusionPass::GetQuantProcessMode(ge::NodePtr &qua
     return SUCCESS;
   }
 
-  if (weight_shape.GetDims().size() != 2) {
-    REPORT_FE_ERROR(
-        "[GraphOpt][BtcMulV2QntPcsFus][GetQntPcsMode] dim size of weight does not equal 2, the situation does not "
-        "support quant currently.");
+  if (weight_shape.GetDims().size() < kWeightShapeSize || weight_shape.GetDims().size() > kWeightWithBatchShapeSize) {
+    REPORT_FE_ERROR("[GraphOpt][BtcMulV2QntPcsFus][GetQntPcsMode] dim size of weight does not equal 2 or 3.");
     return FAILED;
   }
   // JudgeUnknownShape
-  if (UnknownShapeUtils::IsUnknownShapeValue(weight_shape.GetDim(0)) ||
-      UnknownShapeUtils::IsUnknownShapeValue(weight_shape.GetDim(1))) {
+  if (weight_shape.IsUnknownShape()) {
     FE_LOGW("quantRollbackBiasOptimizeFusion cannot be applied for unknown shape.");
     quant_process_mode = QuantProcessMode::QUANT_UNDIFINED;
     return SUCCESS;

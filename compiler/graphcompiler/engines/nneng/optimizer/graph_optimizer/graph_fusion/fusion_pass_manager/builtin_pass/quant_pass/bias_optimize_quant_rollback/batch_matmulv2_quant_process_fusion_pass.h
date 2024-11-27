@@ -16,10 +16,13 @@ namespace fe {
 const string kBatchMatMulV2 = "BatchMatMulV2";
 class BatchMatmulV2QuantProcessFusionPass : public BiasOptimizeQuantRollbackBase {
   protected:
-    Status GetCoValue(ge::NodePtr &cube_node, int64_t &co) override;
+    Status ProcessBiasInput(ge::ComputeGraph &graph, ge::NodePtr &cube_node) override;
     Status GetQuantProcessMode(ge::NodePtr &quant_node, ge::NodePtr &cube_node,
                                    QuantProcessMode &quant_process_mode) override;
     vector<FusionPattern *> DefinePatterns() override;
+
+  private:
+    std::vector<int64_t> GetBiasShape(ge::NodePtr &cube_node) const;
 };
 }  // namespace fe
 
