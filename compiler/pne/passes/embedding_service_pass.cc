@@ -648,6 +648,10 @@ Status EmbeddingServicePass::CreateAndReplaceRemoteLookupNode(const ComputeGraph
 }
 
 Status EmbeddingServicePass::SetRemoteLookupStreamLabel(const NodePtr &new_node, const int32_t tag_id) {
+  if (new_node->GetType() == HCOMREMOTELOOKUP) {
+    GELOGI("No need to ste stream label for node:%s", new_node->GetName().c_str());
+    return SUCCESS;
+  }
   int32_t execute_times = ge::EmbeddingServicePassManager::GetInstance().GetExecuteTimes();
   string stream_label = "es_stream" + std::to_string(tag_id % execute_times);
   if (rank_size_ != 1) {
