@@ -4462,5 +4462,34 @@ TEST_F(DavinciModelTest, init_space_registry_with_upgraded_so) {
   // EXPECT_NE(model.InitSpaceRegistry(ge_root_model), SUCCESS);
   EXPECT_NE(model.GetSpaceRegistries(), nullptr);
 }
+
+TEST_F(DavinciModelTest, CalculateUpdateModelParamTiling_test) {
+  DavinciModel model(0, nullptr);
+
+  ModelArgsManager mam(&model);
+  UpdateModelParamTilingData tiling{0};
+  uint32_t active_base_len = 512 * 8;
+  uint32_t index_len = 32 * 1024;
+  uint32_t block_dim{0};
+  mam.CalculateUpdateModelParamTiling(tiling, active_base_len, index_len, block_dim);
+  EXPECT_EQ(tiling.totalActiveBaseTblCnt, 1024);
+  EXPECT_EQ(tiling.blockCnt, 2048);
+  EXPECT_EQ(tiling.tileCnt, 2048);
+  EXPECT_EQ(tiling.tailCnt, 2048);
+  EXPECT_EQ(tiling.lastTailCnt, 2048);
+  EXPECT_EQ(tiling.tileNum, 1);
+  EXPECT_EQ(tiling.lastTileNum, 1);
+  EXPECT_EQ(block_dim, 4);
+  index_len = 128 * 1024;
+  mam.CalculateUpdateModelParamTiling(tiling, active_base_len, index_len, block_dim);
+  EXPECT_EQ(tiling.totalActiveBaseTblCnt, 1024);
+  EXPECT_EQ(tiling.blockCnt, 2368);
+  EXPECT_EQ(tiling.tileCnt, 2368);
+  EXPECT_EQ(tiling.tailCnt, 2368);
+  EXPECT_EQ(tiling.lastTailCnt, 1984);
+  EXPECT_EQ(tiling.tileNum, 1);
+  EXPECT_EQ(tiling.lastTileNum, 1);
+  EXPECT_EQ(block_dim, 14);
+};
 } // namespace ge
 
