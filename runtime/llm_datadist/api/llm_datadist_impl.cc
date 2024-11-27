@@ -633,10 +633,10 @@ Status LlmDataDist::PullKvBlocks(const CacheIndex &src_cache_index,
                                  const Cache &dst_cache,
                                  const std::vector<uint64_t> &src_blocks,
                                  const std::vector<uint64_t> &dst_blocks,
-                                 const KvCacheExtParam &dst_param) {
+                                 const KvCacheExtParam &ext_param) {
   GELOGI("[PullKvCache] start");
   GE_CHK_BOOL_RET_STATUS(impl_ != nullptr, LLM_FAILED, "impl is nullptr, check LlmDataDist construct");
-  const auto ret = impl_->PullKvBlocks(src_cache_index, dst_cache, src_blocks, dst_blocks, dst_param);
+  const auto ret = impl_->PullKvBlocks(src_cache_index, dst_cache, src_blocks, dst_blocks, ext_param);
   GE_CHK_BOOL_RET_STATUS(ret == LLM_SUCCESS, ret,
                          "[PullKvCache] failed, src_cluster_id = %lu, src_cache_id = %ld, dst_cache_id = %ld, "
                          "src_blocks = %s, dst_blocks = %s",

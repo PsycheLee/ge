@@ -248,7 +248,7 @@ class ASCEND_FUNC_VISIBILITY LlmDataDist {
                       const Cache &dst_cache,
                       const std::vector<uint64_t> &src_blocks,
                       const std::vector<uint64_t> &dst_blocks,
-                      const KvCacheExtParam &dst_param = {});
+                      const KvCacheExtParam &ext_param = {});
 
   /**
    * @brief 拷贝连续Cache
