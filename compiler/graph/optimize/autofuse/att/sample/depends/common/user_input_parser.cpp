@@ -14,7 +14,6 @@
  */
 
 #include "user_input_parser.h"
-#include <experimental/filesystem>
 #include <fstream>
 #include "checker.h"
 #include "error_code.h"
