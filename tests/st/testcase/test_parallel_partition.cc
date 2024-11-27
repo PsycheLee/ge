@@ -45,6 +45,7 @@
 #include "graph/execute/model_executor.h"
 #include "register/op_impl_space_registry.h"
 #include "common/env_path.h"
+#include "st/stubs/utils/mock_execution_runtime.h"
 
 using namespace ge::tp;
 using namespace ge;
@@ -528,99 +529,35 @@ class RuntimeMock : public RuntimeStub {
   }
 };
 
-class ExchangeServiceMock : public ExchangeService {
- public:
-  Status CreateQueue(int32_t device_id,
-                     const string &name,
-                     const MemQueueAttr &mem_queue_attr,
-                     uint32_t &queue_id) override {
-    return 0;
-  }
-  Status Enqueue(int32_t device_id, uint32_t queue_id, size_t size, const FillFunc &fill_func,
-                 const ControlInfo &control_info) override {
-    return 0;
-  }
-  Status Enqueue(int32_t device_id, uint32_t queue_id, size_t size, rtMbufPtr_t m_buf,
-                 const ControlInfo &control_info) override {
-    return 0;
-  }
-  Status DestroyQueue(int32_t device_id, uint32_t queue_id) override {
-    return 0;
-  }
-  Status Enqueue(int32_t device_id, uint32_t queue_id, const void *data, size_t size,
-                 const ControlInfo &control_info) override {
-    return 0;
-  }
-  Status Enqueue(const int32_t device_id, const uint32_t queue_id, const std::vector<BuffInfo> &buffs,
-                 const ControlInfo &control_info) override {
-    return SUCCESS;
-  }
-  Status Peek(int32_t device_id, uint32_t queue_id, size_t &size) override {
-    return 0;
-  }
-  Status DequeueTensor(const int32_t device_id, const uint32_t queue_id, GeTensor &tensor,
-                       ControlInfo &control_info) override {
-    return 0;
-  }
-  Status DequeueMbuf(int32_t device_id, uint32_t queue_id, rtMbufPtr_t *m_buf, int32_t timeout) override {
-    return 0;
-  }
-  void ResetQueueInfo(const int32_t device_id, const uint32_t queue_id) override {
-    return;
-  }
-  Status DequeueMbufTensor(const int32_t device_id, const uint32_t queue_id, std::shared_ptr<AlignedPtr> &aligned_ptr,
-                           const size_t size, ControlInfo &control_info) {
-    return 0;
-  }
-  Status Dequeue(int32_t, uint32_t, void *, size_t, ExchangeService::ControlInfo &) {
-    return 0;
-  }
-};
-
-class ModelDeployerMock : public ModelDeployer {
- public:
-  Status DeployModel(const FlowModelPtr &flow_model,
-                     const vector<uint32_t> &input_queue_ids,
-                     const vector<uint32_t> &output_queue_ids,
-                     DeployResult &deploy_result) override {
+void MockModelDeployerFunction() {
+  auto mock_deploy_model =
+    [](const FlowModelPtr &flow_model, const vector<uint32_t> &input_queue_ids,
+       const vector<uint32_t> &output_queue_ids, DeployResult &deploy_result) -> Status {
     if (flow_model->GetRootGraph()->GetName().find("init_var_graph") != std::string::npos) {
       deploy_result.input_queue_attrs = {{1, 0, 0}};
     }
     deploy_result.deploy_with_flow = true;
     return SUCCESS;
-  }
+  };
 
-  Status Undeploy(uint32_t model_id) override {
-    return SUCCESS;
-  }
+  // mock deploy model
+  auto execution_runtime = (ExecutionRuntimeStub *)ExecutionRuntime::GetInstance();
+  EXPECT_CALL(execution_runtime->GetModelDeployerStub(), DeployModel).WillRepeatedly(
+      testing::Invoke(mock_deploy_model));
 
-  Status GetDeviceMeshIndex(const int32_t device_id, std::vector<int32_t> &node_mesh_index) override {
+  auto get_device_mesh_index =
+    [](const int32_t device_id, std::vector<int32_t> &node_mesh_index) -> Status {
     node_mesh_index = {0, 0, device_id};
     return SUCCESS;
-  }
-  Status GetValidLogicDeviceId(std::string &device_id) override {
-    return SUCCESS;
-  }
-};
+  };
 
-class ExecutionRuntimeMock : public ExecutionRuntime {
- public:
-  Status Initialize(const map<std::string, std::string> &options) override {
-    return 0;
-  }
-  Status Finalize() override {
-    return 0;
-  }
-  ModelDeployer &GetModelDeployer() override {
-    return model_deployer_;
-  }
-  ExchangeService &GetExchangeService() override {
-    return exchange_service_;
-  }
- public:
-  ExchangeServiceMock exchange_service_;
-  ModelDeployerMock model_deployer_;
-};
+  // mock GetDeviceMeshIndex
+  EXPECT_CALL(execution_runtime->GetModelDeployerStub(), GetDeviceMeshIndex).WillRepeatedly(
+      testing::Invoke(get_device_mesh_index));
+
+  // mock undeploy model
+  EXPECT_CALL(execution_runtime->GetModelDeployerStub(), Undeploy).WillRepeatedly(Return(SUCCESS));
+}
 
 static std::string TensorDeploymentAttr() {
   const std::string &tensor_deployment_attr =
@@ -1304,7 +1241,8 @@ TEST_F(ParallelPartitionTest, TensorParallel_FileConstant_Skip_Slice) {
 }
 
 TEST_F(ParallelPartitionTest, TensorParallel_FileConstant_SliceWithMultiThread) {
-  ExecutionRuntime::SetExecutionRuntime(std::make_shared<ExecutionRuntimeMock>());
+  InitializeExecutionRuntimeStub();
+  MockModelDeployerFunction();
   ge::ProcessNodeEngineRegisterar cpu_engine_register __attribute__((unused)) (
       PNE_ID_CPU, []() -> ::ge::ProcessNodeEngine * { return new (std::nothrow) ge::CPUProcessNodeEngine(); });
   MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpa>());
@@ -1388,7 +1326,8 @@ TEST_F(ParallelPartitionTest, TensorParallel_FileConstant_SliceWithMultiThread) 
 }
 
 TEST_F(ParallelPartitionTest, TensorParallel_SendRecv) {
-  ExecutionRuntime::SetExecutionRuntime(std::make_shared<ExecutionRuntimeMock>());
+  InitializeExecutionRuntimeStub();
+  MockModelDeployerFunction();
   ge::ProcessNodeEngineRegisterar cpu_engine_register __attribute__((unused)) (
       PNE_ID_CPU, []() -> ::ge::ProcessNodeEngine * { return new (std::nothrow) ge::CPUProcessNodeEngine(); });
   MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpa>());
@@ -1681,7 +1620,8 @@ static ComputeGraphPtr CreateOffloadGraph() {
 }
 
 TEST_F(ParallelPartitionTest, BuildModel_CreateP2pNodes_OffloadOptimizerNetwork) {
-  ExecutionRuntime::SetExecutionRuntime(std::make_shared<ExecutionRuntimeMock>());
+  InitializeExecutionRuntimeStub();
+  MockModelDeployerFunction();
   ge::ProcessNodeEngineRegisterar cpu_engine_register __attribute__((unused)) (
       PNE_ID_CPU, []() -> ::ge::ProcessNodeEngine * { return new (std::nothrow) ge::CPUProcessNodeEngine(); });
   MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpa>());
@@ -1705,7 +1645,8 @@ TEST_F(ParallelPartitionTest, BuildModel_CreateP2pNodes_OffloadOptimizerNetwork)
 }
 
 TEST_F(ParallelPartitionTest, BuildModel_CreateP2pNodes_OffloadMutiOptimizerNetwork) {
-  ExecutionRuntime::SetExecutionRuntime(std::make_shared<ExecutionRuntimeMock>());
+  InitializeExecutionRuntimeStub();
+  MockModelDeployerFunction();
   ge::ProcessNodeEngineRegisterar cpu_engine_register __attribute__((unused)) (
       PNE_ID_CPU, []() -> ::ge::ProcessNodeEngine * { return new (std::nothrow) ge::CPUProcessNodeEngine(); });
   MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpa>());
@@ -1871,7 +1812,8 @@ TEST_F(ParallelPartitionTest, BuildModel_CreateP2pNodes_OffloadMutiOptimizerNetw
 }
 
 TEST_F(ParallelPartitionTest, TensorParallel_ReplicateDataAndNetOutput) {
-  ExecutionRuntime::SetExecutionRuntime(std::make_shared<ExecutionRuntimeMock>());
+  InitializeExecutionRuntimeStub();
+  MockModelDeployerFunction();
   MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpa>());
   std::vector<std::string> engine_list = {"AIcoreEngine"};
   DEF_GRAPH(g1) {
@@ -1918,7 +1860,8 @@ TEST_F(ParallelPartitionTest, TensorParallel_ReplicateDataAndNetOutput) {
 }
 
 TEST_F(ParallelPartitionTest, TensorParallel_ReshardBool) {
-  ExecutionRuntime::SetExecutionRuntime(std::make_shared<ExecutionRuntimeMock>());
+  InitializeExecutionRuntimeStub();
+  MockModelDeployerFunction();
   MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpa>());
   std::vector<std::string> engine_list = {"AIcoreEngine"};
   DEF_GRAPH(g1) {
@@ -1968,7 +1911,8 @@ TEST_F(ParallelPartitionTest, TensorParallel_SuspendVarInit) {
   auto session_0_var_manager = VarManager::Instance(0);
   session_0_var_manager->Init(0,0,0,0);
   MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpa>());
-  ExecutionRuntime::SetExecutionRuntime(std::make_shared<ExecutionRuntimeMock>());
+  InitializeExecutionRuntimeStub();
+  MockModelDeployerFunction();
   std::vector<std::string> engine_list = {"AIcoreEngine"};
   char_t path[4096]{};
   ASSERT_TRUE(realpath((json_path + "graph_parallel_option_auto_config.json").c_str(), path) != nullptr);
@@ -2023,7 +1967,8 @@ TEST_F(ParallelPartitionTest, TensorParallel_SuspendVarInit_RunGraphAsync) {
   auto session_0_var_manager = VarManager::Instance(0);
   session_0_var_manager->Init(0,0,0,0);
   MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpa>());
-  ExecutionRuntime::SetExecutionRuntime(std::make_shared<ExecutionRuntimeMock>());
+  InitializeExecutionRuntimeStub();
+  MockModelDeployerFunction();
   std::vector<std::string> engine_list = {"AIcoreEngine"};
   char_t path[4096]{};
   ASSERT_TRUE(realpath((json_path + "graph_parallel_option_auto_config.json").c_str(), path) != nullptr);
@@ -2090,7 +2035,8 @@ void ParallelPartitionTest::EXPECT_RunManualTpTest(const string &run_flag) {
   auto session_0_var_manager = VarManager::Instance(0);
   session_0_var_manager->Init(0,0,0,0);
   MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpa>());
-  ExecutionRuntime::SetExecutionRuntime(std::make_shared<ExecutionRuntimeMock>());
+  InitializeExecutionRuntimeStub();
+  MockModelDeployerFunction();
   std::vector<std::string> engine_list = {"AIcoreEngine"};
   char_t path[4096]{};
   ASSERT_TRUE(realpath((json_path + "graph_parallel_option_manual_config_tp.json").c_str(), path) != nullptr);
@@ -2193,7 +2139,8 @@ TEST_F(ParallelPartitionTest, ReshardWithControlEdge) {
   };
 
   MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpa>());
-  ExecutionRuntime::SetExecutionRuntime(std::make_shared<ExecutionRuntimeMock>());
+  InitializeExecutionRuntimeStub();
+  MockModelDeployerFunction();
   std::vector<std::string> engine_list = {"AIcoreEngine"};
   char_t path[4096]{};
   ASSERT_TRUE(realpath((json_path + "graph_parallel_option_auto_config.json").c_str(), path) != nullptr);
@@ -2413,7 +2360,8 @@ static std::string ReshardResFor4SendRecvAndUniqueConcat() {
 //      |
 //   NetOutput
 TEST_F(ParallelPartitionTest, TensorParallel_MasterSlave_WithPP) {
-  ExecutionRuntime::SetExecutionRuntime(std::make_shared<ExecutionRuntimeMock>());
+  InitializeExecutionRuntimeStub();
+  MockModelDeployerFunction();
   RuntimeStub::SetInstance(std::make_shared<RuntimeMock>());
   MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpa>());
   std::vector<int64_t> shape{8, 4};
@@ -2463,7 +2411,8 @@ TEST_F(ParallelPartitionTest, TensorParallel_MasterSlave_WithPP) {
 //      |
 //   NetOutput
 TEST_F(ParallelPartitionTest, TensorParallel_MasterSlave) {
-  ExecutionRuntime::SetExecutionRuntime(std::make_shared<ExecutionRuntimeMock>());
+  InitializeExecutionRuntimeStub();
+  MockModelDeployerFunction();
   RuntimeStub::SetInstance(std::make_shared<RuntimeMock>());
   MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpa>());
   std::vector<int64_t> shape{8, 4};
@@ -2735,7 +2684,8 @@ static std::string ReshardResFor4NPU1SendRecv() {
 //                                                             |
 //                                                            NetOutput
 TEST_F(ParallelPartitionTest, TensorParallel_MasterSlaveTranspose) {
-  ExecutionRuntime::SetExecutionRuntime(std::make_shared<ExecutionRuntimeMock>());
+  InitializeExecutionRuntimeStub();
+  MockModelDeployerFunction();
   RuntimeStub::SetInstance(std::make_shared<RuntimeMock>());
   MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpa>());
   std::vector<int64_t> shape{-1, 2, 4};
@@ -2790,7 +2740,8 @@ TEST_F(ParallelPartitionTest, TensorParallel_MasterSlaveTranspose) {
 //                            NetOutput
 TEST_F(ParallelPartitionTest, BuildShardGraph_MasterSlave_SliceByAxes) {
   MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpa>());
-  ExecutionRuntime::SetExecutionRuntime(std::make_shared<ExecutionRuntimeMock>());
+  InitializeExecutionRuntimeStub();
+  MockModelDeployerFunction();
   std::vector<int64_t> shape{8, 4, -1};
   DEF_GRAPH(test_graph) {
     auto data = OP_CFG(DATA).InCnt(1).OutCnt(1).TensorDesc(FORMAT_ND, DT_FLOAT, shape).Attr(ATTR_NAME_INDEX, 0);
@@ -2908,7 +2859,8 @@ static std::string ReshardResFor1NPU1SendRecv() {
  *         NetOutput
  */
 TEST_F(ParallelPartitionTest, TensorParallel_MasterSlave_1) {
-  ExecutionRuntime::SetExecutionRuntime(std::make_shared<ExecutionRuntimeMock>());
+  InitializeExecutionRuntimeStub();
+  MockModelDeployerFunction();
   RuntimeStub::SetInstance(std::make_shared<RuntimeMock>());
   MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpa>());
   std::vector<int64_t> shape{8, 4};
@@ -2959,7 +2911,8 @@ TEST_F(ParallelPartitionTest, TensorParallel_PartitionedCall) {
   auto session_0_var_manager = VarManager::Instance(0);
   session_0_var_manager->Init(0,0,0,0);
   MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpa>());
-  ExecutionRuntime::SetExecutionRuntime(std::make_shared<ExecutionRuntimeMock>());
+  InitializeExecutionRuntimeStub();
+  MockModelDeployerFunction();
   ComputeGraphPtr root_graph;
   ComputeGraphPtr subgraph;
   CreateGraphWithPartitionedCall(root_graph, subgraph);
@@ -3023,7 +2976,8 @@ TEST_F(ParallelPartitionTest, TensorParallel_PartitionedCall_Deploy2Dev) {
   auto session_0_var_manager = VarManager::Instance(0);
   session_0_var_manager->Init(0,0,0,0);
   MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpa>());
-  ExecutionRuntime::SetExecutionRuntime(std::make_shared<ExecutionRuntimeMock>());
+  InitializeExecutionRuntimeStub();
+  MockModelDeployerFunction();
   ComputeGraphPtr root_graph;
   ComputeGraphPtr subgraph;
   CreateGraphWithPartitionedCall(root_graph, subgraph);
@@ -3715,7 +3669,8 @@ TEST_F(ParallelPartitionTest, RunGraphWithInitFirstSecondGraph_AutoDumpModeAndLo
   // on master slave
   RuntimeStub::SetInstance(std::make_shared<RuntimeMock>());
   MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpa>());
-  ExecutionRuntime::SetExecutionRuntime(std::make_shared<ExecutionRuntimeMock>());
+  InitializeExecutionRuntimeStub();
+  MockModelDeployerFunction();
   gert::OpImplSpaceRegistryPtr space_registry = MakeShared<gert::OpImplSpaceRegistry>();
   // construct graphs
   auto init_graph = BuildInitGraph("init_var_graph", false);
@@ -3763,7 +3718,8 @@ TEST_F(ParallelPartitionTest, ShardGraphWithInitFirstSecondGraph_AutoDumpModeAnd
   // on master slave
   RuntimeStub::SetInstance(std::make_shared<RuntimeMock>());
   MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpa>());
-  ExecutionRuntime::SetExecutionRuntime(std::make_shared<ExecutionRuntimeMock>());
+  InitializeExecutionRuntimeStub();
+  MockModelDeployerFunction();
   gert::OpImplSpaceRegistryPtr space_registry = MakeShared<gert::OpImplSpaceRegistry>();
   // construct graphs
   auto init_graph = BuildInitGraph("init_var_graph", false);
@@ -3839,7 +3795,8 @@ TEST_F(ParallelPartitionTest, ShardGraphWithInitFirstSecondGraph_AutoDumpModeAnd
   // on master slave
   RuntimeStub::SetInstance(std::make_shared<RuntimeMock>());
   MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpa>());
-  ExecutionRuntime::SetExecutionRuntime(std::make_shared<ExecutionRuntimeMock>());
+  InitializeExecutionRuntimeStub();
+  MockModelDeployerFunction();
   gert::OpImplSpaceRegistryPtr space_registry = MakeShared<gert::OpImplSpaceRegistry>();
   // construct graphs
   auto init_graph = BuildInitGraph("init_var_graph", false);
@@ -3913,7 +3870,8 @@ TEST_F(ParallelPartitionTest, ShardGraphWithInitFirstSecondGraph_AutoDefaultMode
   // on master slave
   RuntimeStub::SetInstance(std::make_shared<RuntimeMock>());
   MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpa>());
-  ExecutionRuntime::SetExecutionRuntime(std::make_shared<ExecutionRuntimeMock>());
+  InitializeExecutionRuntimeStub();
+  MockModelDeployerFunction();
   gert::OpImplSpaceRegistryPtr space_registry = MakeShared<gert::OpImplSpaceRegistry>();
   // construct graphs
   auto init_graph = BuildInitGraph("init_var_graph", false);
@@ -3986,7 +3944,8 @@ TEST_F(ParallelPartitionTest, ShardGraphWithInitFirstSecondGraph_AutoLoadStrateg
   // on master slave
   RuntimeStub::SetInstance(std::make_shared<RuntimeMock>());
   MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpa>());
-  ExecutionRuntime::SetExecutionRuntime(std::make_shared<ExecutionRuntimeMock>());
+  InitializeExecutionRuntimeStub();
+  MockModelDeployerFunction();
   gert::OpImplSpaceRegistryPtr space_registry = MakeShared<gert::OpImplSpaceRegistry>();
   // construct graphs
   auto init_graph = BuildInitGraph("init_var_graph", false);
@@ -4059,7 +4018,8 @@ TEST_F(ParallelPartitionTest, ShardGraphWithOffload_AutoDumpModeAndLoadModeOnSPM
   // on master slave
 //  RuntimeStub::SetInstance(std::make_shared<RuntimeMock>());
   MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpa>());
-  ExecutionRuntime::SetExecutionRuntime(std::make_shared<ExecutionRuntimeMock>());
+  InitializeExecutionRuntimeStub();
+  MockModelDeployerFunction();
   gert::OpImplSpaceRegistryPtr space_registry = MakeShared<gert::OpImplSpaceRegistry>();
   // construct graphs
   auto offload_graph = CreateOffloadGraph();
@@ -4105,7 +4065,8 @@ TEST_F(ParallelPartitionTest, ShardGraphWithOffload_AutoDumpModeAndLoadModeOnSPM
 
 TEST_F(ParallelPartitionTest, ShardGraphWithPartitionedCallOnSPMD_Success) {
   MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpa>());
-  ExecutionRuntime::SetExecutionRuntime(std::make_shared<ExecutionRuntimeMock>());
+  InitializeExecutionRuntimeStub();
+  MockModelDeployerFunction();
   ComputeGraphPtr root_graph;
   ComputeGraphPtr subgraph;
   CreateGraphWithPartitionedCall(root_graph, subgraph);
@@ -4195,7 +4156,8 @@ TEST_F(ParallelPartitionTest, ShardGraphWithFirstSecondInitGraph_AutoDumpModeAnd
   // on master slave
   RuntimeStub::SetInstance(std::make_shared<RuntimeMock>());
   MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpa>());
-  ExecutionRuntime::SetExecutionRuntime(std::make_shared<ExecutionRuntimeMock>());
+  InitializeExecutionRuntimeStub();
+  MockModelDeployerFunction();
   gert::OpImplSpaceRegistryPtr space_registry = MakeShared<gert::OpImplSpaceRegistry>();
   // construct graphs
   auto init_graph = BuildInitGraph("init_var_graph", false);
@@ -4260,7 +4222,8 @@ TEST_F(ParallelPartitionTest, ShardGraphWithFirstSecondInitGraph_AutoDumpModeAnd
 TEST_F(ParallelPartitionTest, RunGraphDistributeTest) {
   RuntimeStub::SetInstance(std::make_shared<RuntimeMock>());
   MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpa>());
-  ExecutionRuntime::SetExecutionRuntime(std::make_shared<ExecutionRuntimeMock>());
+  InitializeExecutionRuntimeStub();
+  MockModelDeployerFunction();
   DEF_GRAPH(test_graph) {
     auto data = OP_CFG(DATA).InCnt(1).OutCnt(1).Attr(ATTR_NAME_INDEX, 0);
     auto neg = OP_CFG(NEG).InCnt(1).OutCnt(1);

@@ -9,12 +9,12 @@
 
 #include "graph/load/model_manager/heterogeneous_model_io_helper.h"
 #include "exec_runtime/execution_runtime.h"
-#include "framework/common/runtime_tensor_desc.h"
 #include "common/utils/executor_utils.h"
+#include "exec_runtime/deploy/exchange_service.h"
+#include "graph/utils/tensor_adapter.h"
 
 namespace ge {
 namespace {
-constexpr size_t kNumBuffInfo = 2U;
 constexpr size_t kDefaultThreadNum = 12U;
 }
 
@@ -59,6 +59,23 @@ Status HeterogeneousModelIoHelper::ExecuteEnqueueTask(const EnqueueTask &enqueue
   return SUCCESS;
 }
 
+Status HeterogeneousModelIoHelper::FillBuffInfos(const GeTensor &tensor,
+                                                 RuntimeTensorDesc &tensor_desc,
+                                                 std::vector<ExchangeService::BuffInfo> &buffs) {
+  ExchangeService::BuffInfo desc = {};
+  GE_CHK_STATUS_RET(ExecutorUtils::FillRuntimeTensorDesc(tensor.GetTensorDesc(), tensor_desc, false),
+                    "Failed to fill runtime tensor desc");
+  tensor_desc.data_size = static_cast<uint64_t>(tensor.GetData().GetSize());
+  desc.len = sizeof(tensor_desc);
+  desc.addr = &tensor_desc;
+  buffs.emplace_back(desc);
+  ExchangeService::BuffInfo data = {};
+  data.addr = ValueToPtr(PtrToValue(tensor.GetData().GetData()));
+  data.len = tensor.GetData().GetSize();
+  buffs.emplace_back(data);
+  return SUCCESS;
+}
+
 Status HeterogeneousModelIoHelper::Feed(const std::map<size_t, size_t> &indexes,
                                         const std::vector<GeTensor> &inputs,
                                         const ExchangeService::ControlInfo &control_info) {
@@ -76,6 +93,7 @@ Status HeterogeneousModelIoHelper::Feed(const std::map<size_t, size_t> &indexes,
       }
     }));
 
+    // input_idx: input index; tensor_list_idx:feed tensor index
     for (const auto &it : indexes) {
       input_idx_to_tensor_list_idx[it.second].emplace_back(it.first);
     }
@@ -91,19 +109,13 @@ Status HeterogeneousModelIoHelper::Feed(const std::map<size_t, size_t> &indexes,
           const DeployQueueAttr &queue_attr) -> Status {
         for (const size_t tensor_index : tensor_list_idx) {
           const auto &input = inputs[tensor_index];
-          std::vector<ExchangeService::BuffInfo> buffs(kNumBuffInfo); // tensor desc and data
-          auto &data_buff = buffs.back();
-          data_buff.addr = ValueToPtr(PtrToValue(input.GetData().GetData()));
-          data_buff.len = input.GetData().GetSize();
+          std::vector<ExchangeService::BuffInfo> buffs; // tensor desc and data
           RuntimeTensorDesc runtime_tensor_desc{};
-          GE_CHK_STATUS_RET(ExecutorUtils::FillRuntimeTensorDesc(input.GetTensorDesc(), runtime_tensor_desc, false),
-                          "Failed to fill runtime tensor desc");
-          runtime_tensor_desc.data_size = static_cast<uint64_t>(data_buff.len);
-          buffs.front().len = sizeof(runtime_tensor_desc);
-          buffs.front().addr = &runtime_tensor_desc;
+          GE_CHK_STATUS_RET(FillBuffInfos(input, runtime_tensor_desc, buffs),
+                            "Failed to fill buff infos from tensor");
           GE_CHK_STATUS_RET(exchange_service_->Enqueue(queue_attr.device_id, queue_attr.queue_id, buffs, control_info),
                             "Failed to enqueue input, queue id=%u", queue_attr.queue_id);
-          GELOGI("Enqueue input[%zu] successfully, queue id=%u, size=%zu", i, queue_attr.queue_id, data_buff.len);
+          GELOGI("Enqueue input[%zu] successfully, queue attr=[%s]", i, queue_attr.DebugString().c_str());
         }
         return SUCCESS;
       };
@@ -167,5 +179,112 @@ Status HeterogeneousModelIoHelper::FeedRawData(const std::vector<RawData> &raw_d
   }
   GE_CHK_STATUS(ret, "Failed to execute multi-thread enqueue task.");
   return ret;
+}
+
+Status HeterogeneousModelIoHelper::EnqueueFlowMsg(const FlowMsgBasePtr &flow_msg,
+                                                  const DeployQueueAttr &queue_attr,
+                                                  const ExchangeService::ControlInfo &control_info) {
+  auto mbuf = flow_msg->MbufCopyRef();
+  GE_DISMISSABLE_GUARD(mbuf, ([mbuf]() { GE_CHK_RT(rtMbufFree(mbuf)); }));
+  GE_CHK_STATUS_RET(exchange_service_->EnqueueMbuf(queue_attr.device_id, queue_attr.queue_id,
+                                                   flow_msg->MbufCopyRef(), control_info.timeout),
+                    "Failed to enqueue mbuf flow msg, device_id = %u, queue_id = %u",
+                    queue_attr.device_id, queue_attr.queue_id);
+  GELOGD("Enqueue flow msg successfully, queue attr=[%s], msg_type = %d",
+         queue_attr.DebugString().c_str(), static_cast<int32_t>(flow_msg->GetMsgType()));
+  GE_DISMISS_GUARD(mbuf);
+  return SUCCESS;
+}
+
+Status HeterogeneousModelIoHelper::FeedFlowMsg(const std::map<size_t, size_t> &indexes,
+                                               const std::vector<FlowMsgBasePtr> &inputs,
+                                               const ExchangeService::ControlInfo &control_info) {
+  std::map<size_t, std::vector<size_t>> input_idx_to_msg_list_idx;
+  Status ret = SUCCESS;
+  {
+    std::vector<std::future<Status>> fut_rets;
+    // make sure all thread execute end
+    GE_MAKE_GUARD(future, ([&fut_rets, &ret]() {
+      for (auto &fut : fut_rets) {
+        auto fut_ret = fut.get();
+        if (fut_ret != SUCCESS) {
+          ret = fut_ret;
+        }
+      }
+    }));
+
+    // input_idx: input index; flow_msg_list_idx:feed tensor index
+    for (const auto &it : indexes) {
+      input_idx_to_msg_list_idx[it.second].emplace_back(it.first);
+    }
+    for (const auto &it : input_idx_to_msg_list_idx) {
+      const auto &msg_list_idx = it.second;
+      const size_t i = it.first; // input index
+      GE_CHK_BOOL_RET_STATUS((i < input_queue_attrs_.size()),
+                            FAILED,
+                            "idx must be less than input num, idx=%zu, "
+                            "input queue attr size = %zu, broadcast input attr size = %zu.",
+                            i, input_queue_attrs_.size(), broadcast_input_queue_attrs_.size());
+      EnqueueTask enqueue_task = [this, &msg_list_idx, &inputs, &control_info, i](
+          const DeployQueueAttr &queue_attr) -> Status {
+        for (const size_t msg_index : msg_list_idx) {
+          GE_CHK_STATUS_RET(EnqueueFlowMsg(inputs[msg_index], queue_attr, control_info),
+                            "Failed to enqueue input[%zu] flow msg, device_id = %u, queue id=%u",
+                            i, queue_attr.device_id, queue_attr.queue_id);
+          GELOGI("Enqueue input[%zu] successfully, device_id = %u, queue id=%u",
+                 i, queue_attr.device_id, queue_attr.queue_id);
+        }
+        return SUCCESS;
+      };
+      if ((broadcast_input_queue_attrs_.size() >= i + 1U) && (!broadcast_input_queue_attrs_[i].empty())) {
+        for (const auto &broadcast_input : broadcast_input_queue_attrs_[i]) {
+          GE_CHK_STATUS_RET(ExecuteEnqueueTask(enqueue_task, broadcast_input, fut_rets, true),
+                            "Failed to execute enqueue flow msg task, input index = %zu", i);
+        }
+      } else {
+        GE_CHK_STATUS_RET(ExecuteEnqueueTask(enqueue_task, input_queue_attrs_[i], fut_rets),
+                          "Failed to execute enqueue flow msg task, input index = %zu", i);
+      }
+    }
+  }
+  GE_CHK_STATUS(ret, "Failed to execute multi-thread enqueue task.");
+  return ret;
+}
+
+Status HeterogeneousModelIoHelper::FetchFlowMsg(const DeployQueueAttr &queue_attr,
+                                                const ExchangeService::ControlInfo &control_info,
+                                                const GeTensorDescPtr &output_desc,
+                                                FlowMsgBasePtr &flow_msg) {
+  rtMbufPtr_t mbuf = nullptr;
+  // queue empty is normal, can not print error
+  GE_CHK_STATUS_RET_NOLOG(exchange_service_->DequeueMbuf(queue_attr.device_id, queue_attr.queue_id,
+                                                         &mbuf, control_info.timeout));
+  GE_DISMISSABLE_GUARD(mbuf, ([mbuf]() { GE_CHK_RT(rtMbufFree(mbuf)); }));
+  MsgType msg_type;
+  bool is_null_data = false;
+  GE_CHK_STATUS_RET(FlowMsgBase::GetMsgType(mbuf, msg_type, is_null_data), "Failed to get mbuf msg type");
+  if (msg_type == MsgType::MSG_TYPE_TENSOR_DATA) {
+    if (is_null_data) {
+      auto null_flow_msg = MakeShared<EmptyDataFlowMsg>();
+      GE_CHECK_NOTNULL(null_flow_msg);
+      GE_CHK_STATUS_RET(null_flow_msg->BuildNullData(mbuf), "Failed to build null data");
+      flow_msg = null_flow_msg;
+    } else {
+      auto tensor_flow_msg = MakeShared<TensorFlowMsg>();
+      GE_CHECK_NOTNULL(tensor_flow_msg);
+      GE_CHK_STATUS_RET(tensor_flow_msg->BuildTensor(mbuf, *output_desc), "Failed to build tensor");
+      flow_msg = tensor_flow_msg;
+    }
+  } else {
+    auto raw_data_flow_msg = MakeShared<RawDataFlowMsg>();
+    GE_CHECK_NOTNULL(raw_data_flow_msg);
+    GE_CHK_STATUS_RET(raw_data_flow_msg->BuildRawData(mbuf), "Failed to build raw data");
+    flow_msg = raw_data_flow_msg;
+  }
+  GELOGD("Fetch flow msg successfully, queue attr=[%s], msg_type = %d",
+         queue_attr.DebugString().c_str(), static_cast<int32_t>(flow_msg->GetMsgType()));
+  // mbuf will be freed by consumer
+  GE_DISMISS_GUARD(mbuf);
+  return SUCCESS;
 }
 }  // namespace ge

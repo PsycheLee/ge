@@ -48,6 +48,7 @@ set(DAVINCI_SRC_LIST
     graph/load/model_manager/task_node_map.cc
     graph/load/model_manager/model_args_layout_planner.cc
     graph/load/model_manager/model_args_manager.cc
+    graph/load/model_manager/flow_msg.cc
     graph/load/model_manager/heterogeneous_model_executor.cc
     graph/load/model_manager/heterogeneous_model_io_helper.cc
     graph/load/model_manager/inner_process_msg_forwarding.cc

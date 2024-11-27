@@ -13,7 +13,7 @@
 #include "graph/utils/graph_utils.h"
 
 namespace ge {
-Status UdfOptimizer::OptimizeGraph(ComputeGraphPtr &graph) const {
+Status UdfOptimizer::OptimizeGraph(const ComputeGraphPtr &graph) const {
   (void)graph;
   return SUCCESS;
 }

@@ -513,6 +513,7 @@ set(GRAPH_DAVINCI_MODEL_SRC_FILES
     "${AIR_CODE_DIR}/runtime/v1/runtime/deploy/local_model_deployer.cc"
     "${AIR_CODE_DIR}/runtime/v1/runtime/deploy/local_exchange_service.cc"
     "${AIR_CODE_DIR}/runtime/v1/runtime/deploy/local_exchange_deployer.cc"
+    "${AIR_CODE_DIR}/runtime/v1/graph/load/model_manager/flow_msg.cc"
     "${AIR_CODE_DIR}/runtime/v1/graph/load/model_manager/heterogeneous_model_executor.cc"
     "${AIR_CODE_DIR}/runtime/v1/graph/load/model_manager/heterogeneous_model_io_helper.cc"
     "${AIR_CODE_DIR}/runtime/v1/graph/load/model_manager/inner_process_msg_forwarding.cc"
@@ -854,7 +855,6 @@ set(HELPER_RUNTIME_SRC_FILES
         "${AIR_CODE_DIR}/runtime/heterogeneous/deploy/execfwk/executor_manager.cc"
         "${AIR_CODE_DIR}/runtime/heterogeneous/deploy/execfwk/builtin_executor_client.cc"
         "${AIR_CODE_DIR}/runtime/heterogeneous/deploy/execfwk/builtin_thread_client.cc"
-        "${AIR_CODE_DIR}/runtime/heterogeneous/deploy/execfwk/builtin_proxy_client.cc"
         "${AIR_CODE_DIR}/runtime/heterogeneous/deploy/execfwk/udf_executor_client.cc"
         "${AIR_CODE_DIR}/runtime/heterogeneous/deploy/execfwk/udf_proxy_client.cc"
         "${AIR_CODE_DIR}/runtime/heterogeneous/deploy/execfwk/pne_executor_client.cc"
@@ -948,6 +948,7 @@ set(HETEROGENEOUS_MODEL_TEST_FILES
     "graph/load/data_flow_data_aligner_unittest.cc"
     "runtime/heterogeneous/stub/stub_models.cc"
     "graph/load/data_flow_info_impl_unittest.cc"
+    "graph/load/flow_msg_unittest.cc"
 )
 
 set(DISTINCT_GRAPH_LOAD_TEST_FILES
@@ -1413,7 +1414,6 @@ SET(HELPER_RUNTIME_TEST_FILES
         runtime/heterogeneous/deploy/deployer/deployer_var_manager_unittest.cc
         runtime/heterogeneous/deploy/deployer/master_model_deployer_unittest.cc
         runtime/heterogeneous/deploy/execfwk/builtin_executor_client_unittest.cc
-        runtime/heterogeneous/deploy/execfwk/builtin_proxy_client_unittest.cc
         runtime/heterogeneous/deploy/execfwk/builtin_thread_client_unittest.cc
         runtime/heterogeneous/deploy/execfwk/udf_proxy_client_unittest.cc
         runtime/heterogeneous/deploy/execfwk/ps_executor_client_unittest.cc

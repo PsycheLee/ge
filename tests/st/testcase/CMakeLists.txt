@@ -160,6 +160,7 @@ add_executable(helper_runtime_test
     data_flow_graph/data_flow_graph_test.cc
     data_flow_graph/data_flow_graph_batch_attr_test.cc
     data_flow_graph/inner_pp_test.cc
+    data_flow_runtime/test_data_flow_runtime.cc
 )
 
 target_compile_definitions(helper_runtime_test PRIVATE
@@ -192,7 +193,7 @@ target_link_libraries(helper_runtime_test
     #-Wl,--whole-archive
     graphengine helper_runtime
     #-Wl,--no-whole-archive
-    gert_op_impl ge_graph_dsl ge_running_env ge_runtime_stub
+    gert_op_impl ge_graph_dsl st_stubs ge_running_env ge_runtime_stub
     GTest::gtest GTest::gtest_main GTest::gmock GTest::gmock_main
 )
 

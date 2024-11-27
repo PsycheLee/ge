@@ -1075,6 +1075,40 @@ Status InnerSession::FeedDataFlowGraph(uint32_t graph_id, const std::vector<uint
   return ret;
 }
 
+Status InnerSession::FeedDataFlowGraph(uint32_t graph_id, const std::vector<uint32_t> &indexes,
+                                       const std::vector<FlowMsgPtr> &inputs, int32_t timeout) {
+  GE_CHK_BOOL_RET_STATUS(init_flag_, GE_SESS_INIT_FAILED,
+                         "[Feed][FlowMsg]failed because GraphManager not Init, InnerSession:%lu, graph_id:%u.",
+                         session_id_, graph_id);
+  UpdateThreadContext(graph_id);
+  std::vector<GeTensor> inputs_for_build;
+  FlowModelPtr flow_model = nullptr;
+  Status ret = SUCCESS;
+  {
+    // build is not support parallel
+    std::lock_guard<std::mutex> lock(build_run_mutex_);
+    ret = graph_manager_.BuildGraph(graph_id, inputs_for_build, flow_model, session_id_, true);
+  }
+  GE_CHK_BOOL_RET_STATUS(ret == SUCCESS, ret,
+                         "[Build][Graph] failed, InnerSession:%lu graph_id=%u.", session_id_, graph_id);
+
+  if (!graph_manager_.GetOptionsRunGraphFlag()) {
+    GEEVENT("Skip do load model result of get run flag is false.");
+    return SUCCESS;
+  }
+  GE_CHECK_NOTNULL(flow_model, ", InnerSession:%lu graph_id=%u.", session_id_, graph_id);
+  auto model_id = flow_model->GetModelId();
+  auto heterogeneous_executor = ModelManager::GetInstance().GetHeterogeneousModelExecutor(model_id);
+  GE_CHECK_NOTNULL(heterogeneous_executor, ",  model_id:%u.", model_id);
+  ret = heterogeneous_executor->FeedFlowMsg(indexes, inputs, timeout);
+  GE_CHK_BOOL_RET_STATUS((ret == SUCCESS || ret == ACL_ERROR_GE_REDEPLOYING || ret == ACL_ERROR_GE_SUBHEALTHY),
+                         ret, "[Feed][FlowMsg]failed, InnerSession:%lu, graph_id=%u, model_id=%u.",
+                         session_id_, graph_id, model_id);
+
+  GELOGI("[InnerSession:%lu] feed data flow graph success, graph_id=%u, model_id=%u.", session_id_, graph_id, model_id);
+  return ret;
+}
+
 Status InnerSession::FeedRawData(uint32_t graph_id, const std::vector<RawData> &raw_data_list, const uint32_t index,
                                  const DataFlowInfo &info, int32_t timeout) {
   if (!init_flag_) {
@@ -1144,6 +1178,31 @@ Status InnerSession::FetchDataFlowGraph(uint32_t graph_id, const std::vector<uin
          model_id);
   return ret;
 }
+
+Status InnerSession::FetchDataFlowGraph(uint32_t graph_id, const std::vector<uint32_t> &indexes,
+                                        std::vector<FlowMsgPtr> &outputs, int32_t timeout) {
+  GE_CHK_BOOL_RET_STATUS(init_flag_, GE_SESS_INIT_FAILED,
+                         "[Fetch][FlowMsg]failed because GraphManager not Init, InnerSession:%lu, graph_id:%u.",
+                         session_id_, graph_id);
+
+  uint32_t model_id = 0U;
+  Status ret = graph_manager_.GetGraphModelId(graph_id, model_id);
+  GE_CHK_BOOL_RET_STATUS(ret == SUCCESS, FAILED,
+                         "[Get][model] failed, InnerSession:%lu graph_id=%u, ret=%u.", session_id_, graph_id, ret);
+
+  auto heterogeneous_executor = ModelManager::GetInstance().GetHeterogeneousModelExecutor(model_id);
+  GE_CHECK_NOTNULL(heterogeneous_executor, ",  model_id:%u.", model_id);
+
+  ret = heterogeneous_executor->FetchFlowMsg(indexes, outputs, timeout);
+  GE_CHK_BOOL_RET_STATUS((ret == SUCCESS || ret == ACL_ERROR_GE_REDEPLOYING || ret == ACL_ERROR_GE_SUBHEALTHY),
+                         ret, "[Fetch][FlowMsg]failed, InnerSession:%lu, graph_id=%u, model_id=%u.",
+                         session_id_, graph_id, model_id);
+
+  GELOGI("[InnerSession:%lu] Fetch data flow graph success, graph_id=%u, model_id=%u.", session_id_, graph_id,
+         model_id);
+  return ret;
+}
+
 
 Status InnerSession::CompileGraph(uint32_t graph_id) {
   GE_CHK_BOOL_RET_STATUS(init_flag_, GE_SESS_INIT_FAILED,

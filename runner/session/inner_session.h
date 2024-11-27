@@ -102,6 +102,12 @@ class InnerSession {
   Status FetchDataFlowGraph(uint32_t graph_id, const std::vector<uint32_t> &indexes, std::vector<Tensor> &outputs,
                             DataFlowInfo &info, int32_t timeout);
 
+  Status FeedDataFlowGraph(uint32_t graph_id, const std::vector<uint32_t> &indexes,
+                           const std::vector<FlowMsgPtr> &inputs, int32_t timeout);
+
+  Status FetchDataFlowGraph(uint32_t graph_id, const std::vector<uint32_t> &indexes,
+                            std::vector<FlowMsgPtr> &outputs, int32_t timeout);
+
   Status FeedRawData(uint32_t graph_id, const std::vector<RawData> &raw_data_list, const uint32_t index,
                      const DataFlowInfo &info, int32_t timeout);
 

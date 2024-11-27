@@ -396,6 +396,7 @@ Status FileConstantUtils::SaveWeightToFileWithReuse(const ConstNodeWeightHashMap
   ThreadPool thread_pool("ge_savweigh", static_cast<uint32_t>(thread_num));
   std::vector<std::future<Status>> fut_rets;
   for (const auto &const_and_weight_hash : const_to_weight_hash_map) {
+    const auto &const_name = const_and_weight_hash.first->GetName();
     const auto &weight_hash = const_and_weight_hash.second.second;
     if (meta.hash_to_weight_file.count(weight_hash) > 0U) {
       continue;
@@ -408,9 +409,11 @@ Status FileConstantUtils::SaveWeightToFileWithReuse(const ConstNodeWeightHashMap
     GetValidFullPath(weight_dir, file_name, weight_path);
     meta.hash_to_weight_file[weight_hash] = weight_path;
     const auto &error_manager_context = ErrorManager::GetInstance().GetErrorManagerContext();
-    auto fut = thread_pool.commit([weight_path, data, size, error_manager_context]() -> Status {
+    auto fut = thread_pool.commit([const_name, weight_path, data, size, error_manager_context]() -> Status {
       ErrorManager::GetInstance().SetErrorContext(error_manager_context);
-      return FileSaver::SaveToFile(weight_path, data, size);
+      GE_ASSERT_SUCCESS(FileSaver::SaveToFile(weight_path, data, size),
+                        "Failed to save weight to file, node[%s], weight size:%zu", const_name.c_str(), size);
+      return SUCCESS;
     });
     fut_rets.emplace_back(std::move(fut));
   }
@@ -509,7 +512,8 @@ Status FileConstantUtils::ConvertConstToFileConst(const NodePtr &node) {
   GE_CHK_STATUS_RET(external_weight_manager->CreateWeightPath(), "Failed to create directory:%s.", weight_dir.c_str());
   std::string weight_path;
   GetValidFullPath(weight_dir, GetRegulatedName(node->GetName()), weight_path);
-  GE_ASSERT_SUCCESS(FileSaver::SaveToFile(weight_path, data, size));
+  GE_ASSERT_SUCCESS(FileSaver::SaveToFile(weight_path, data, size),
+                    "Failed to save weight to file, node[%s], weight size:%zu", node->GetName().c_str(), size);
   tensor->ClearData();
   auto const_op = node->GetOpDesc();
   OpDescUtilsEx::SetType(const_op, FILECONSTANT);

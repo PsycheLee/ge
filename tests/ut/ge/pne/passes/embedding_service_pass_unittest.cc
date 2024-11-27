@@ -583,7 +583,7 @@ static ComputeGraphPtr BuildFakeFindAndAdamComputeGraph(bool is_contains_lookup,
                             .Attr(ATTR_NAME_MAX_KEY_NUM, 100)
                             .Attr(ATTR_NAME_EMBEDDING_DIM, 4)
                             .Attr(ATTR_NAME_USE_COUNTER_FILTER, 1)
-                            .Attr(ATTR_NAME_EXECUTE_TIMES, 2)
+                            .Attr(ATTR_NAME_EXECUTE_TIMES, 20)
                             .Attr(ge::ATTR_NAME_PROCESS_NODE_ENGINE_ID, "PS");
     const auto grad = OP_CFG("FakeOpNpu").InCnt(1).OutCnt(1).TensorDesc(FORMAT_ND, DT_INT32, {16});
     if (is_ok_graph) {

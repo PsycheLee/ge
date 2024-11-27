@@ -11,13 +11,11 @@
 #define AIR_RUNTIME_HETEROGENEOUS_FLOWRM_FLOWGW_CLIENT_H_
 
 #include <string>
-#include "framework/common/debug/log.h"
 #include "ge/ge_api_error_codes.h"
 #include "aicpu/queue_schedule/dgw_client.h"
 #include "aicpu/queue_schedule/qs_client.h"
-#include "runtime/rt_mem_queue.h"
 #include "common/mem_grp/memory_group_manager.h"
-#include "common/string_util.h"
+#include "common/ge_common/util.h"
 #include "common/config/json_parser.h"
 #include "common/subprocess/subprocess_manager.h"
 #include "proto/deployer.pb.h"
@@ -163,7 +161,7 @@ class FlowGwClient {
 
   Status DestroyHcomHandle();
 
-  Status GetOrCreateHcomHandle(uint64_t &handle);
+  Status GetOrCreateHcomHandle(uint64_t &hcom_handle);
 
   Status WaitConfigEffect();
 

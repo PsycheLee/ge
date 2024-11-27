@@ -273,11 +273,11 @@ void DavinciModel::DestroyResources() {
     }
 
     for (size_t i = 0U; i < event_list_.size(); ++i) {
-      GE_LOGW_IF(rtEventDestroy(event_list_[i]) != RT_ERROR_NONE, "Destroy event failed, index: %zu", i);
+      GE_LOGW_IF(rtEventDestroySync(event_list_[i]) != RT_ERROR_NONE, "Destroy event failed, index: %zu", i);
     }
 
     for (const auto &it : stream_2_event_) {
-      GE_LOGW_IF(rtEventDestroy(it.second) != RT_ERROR_NONE, "Destroy event failed");
+      GE_LOGW_IF(rtEventDestroySync(it.second) != RT_ERROR_NONE, "Destroy event failed");
     }
 
     ReleaseTask();
@@ -1404,7 +1404,7 @@ Status DavinciModel::InitDataOp(const ComputeGraphPtr &graph, const NodePtr &nod
   }
 
   index_to_data[data_index] = op_desc;
-  if (feature_base_refreshable_) {
+  if (feature_base_refreshable_ && !support_extend_memory_full_) {
     return SUCCESS;
   }
 
@@ -1939,7 +1939,7 @@ Status DavinciModel::InitNetOutput(const ComputeGraphPtr &graph, const NodePtr &
   GELOGI("Init NetOutput node: %s, model id:%u", op_desc->GetName().c_str(), model_id_);
   output_op_list.push_back(op_desc);
   has_output_node_ = true;
-  if (feature_base_refreshable_) {
+  if (feature_base_refreshable_ && !support_extend_memory_full_) {
     return SUCCESS;
   }
 

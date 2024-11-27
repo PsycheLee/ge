@@ -231,6 +231,7 @@ ge::graphStatus InitConstWeights(const ge::GeRootModelPtr &root_model, int64_t &
   auto root_graph = root_model->GetRootGraph();
   const auto &root_graph_name = root_graph->GetName();
   // For constant in root graph
+  const ge::Tensor::DeleteFunc kDoNothing = [](uint8_t *data) {(void)data;};
   for (const auto &subgraph_model : root_model->GetSubgraphInstanceNameToModel()) {
     GE_ASSERT_NOTNULL(subgraph_model.second, "Compiled model of %s is nullptr", subgraph_model.first.c_str());
     const auto &name = subgraph_model.first;
@@ -280,7 +281,8 @@ ge::graphStatus InitConstWeights(const ge::GeRootModelPtr &root_model, int64_t &
                           ge::GeAttrValue::CreateFrom<std::vector<int64_t>>({flatten_off, weight_size}));
       GELOGI("set offset to node[%s], offset[%ld], size[%ld]", node->GetNamePtr(), flatten_off, weight_size);
       GE_CHECK_NOTNULL(subgraph_model.second->GetWeightData() + static_cast<size_t>(data_offset));
-      weight->SetData(subgraph_model.second->GetWeightData() + static_cast<size_t>(data_offset), tensor_size);
+      weight->SetData(subgraph_model.second->GetWeightData() + static_cast<size_t>(data_offset),
+                      tensor_size, kDoNothing); // use zero copy to reduce host mem
     }
     graph_flatten_offset += sub_model_weight_size;
   }

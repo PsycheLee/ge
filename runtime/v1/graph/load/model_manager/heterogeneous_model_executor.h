@@ -116,6 +116,10 @@ class HeterogeneousModelExecutor {
   Status FetchData(const std::vector<uint32_t> &indexes, std::vector<GeTensor> &outputs, DataFlowInfo &info,
                    const int32_t timeout);
 
+  Status FeedFlowMsg(const std::vector<uint32_t> &indexes, const std::vector<FlowMsgPtr> &inputs, int32_t timeout);
+
+  Status FetchFlowMsg(const std::vector<uint32_t> &indexes, std::vector<FlowMsgPtr> &outputs, int32_t timeout);
+
   Status FeedRawData(const std::vector<RawData> &raw_data_list, const uint32_t index,
                      const DataFlowInfo &info, const int32_t timeout);
 
@@ -177,8 +181,10 @@ class HeterogeneousModelExecutor {
   Status DequeueControlOutputs(const size_t replica_num, const int32_t timeout);
   Status DoDequeue(GeTensor &output_tensor, std::shared_ptr<AlignedPtr> &aligned_ptr,
                    ExchangeService::ControlInfo &control_info, const size_t output_index);
+  Status DoDequeue(FlowMsgBasePtr &flow_msg, ExchangeService::ControlInfo &control_info, size_t output_index);
   Status DoDequeueOnce(GeTensor &output_tensor, std::shared_ptr<AlignedPtr> &aligned_ptr,
                        ExchangeService::ControlInfo &control_info, const size_t output_index);
+  Status DoDequeueOnce(FlowMsgBasePtr &flow_msg, ExchangeService::ControlInfo &control_info, size_t output_index);
   Status ValidateInputTensors(const vector<GeTensor> &inputs);
   Status ValidateInputOfMultiBatch(const vector<GeTensor> &inputs) const;
   void Run();

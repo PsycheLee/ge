@@ -40,7 +40,7 @@ constexpr const char_t *kCpuSdTaskNotifyWait = "waitNotify";
 constexpr const char_t *kCpuSdTaskRemoteComm = "remoteComm";
 // evict hcom group name
 constexpr const char *kEvictGroupName = "_set_evict_group_0";
-constexpr const char *ATTR_NAME_SERVING_WORKER_LIST = "_serving_worker_list";
+constexpr const char *kServingWorkerList = "_serving_worker_list";
 // reserve param num
 constexpr size_t kReservedParamsNum = 32UL;
 // input buff pool size for lookup subgraph
@@ -208,10 +208,13 @@ Status PsModelBuilder::CalculateInOutPoolSize(const ComputeGraphPtr &root_graph)
     model_cfg.outputNum = kLookupOutputNum;
     model_cfg.memoryRegister = true;
     std::vector<int32_t> serving_worker_list;
-    GE_CHK_BOOL_RET_STATUS(AttrUtils::GetListInt(root_graph, ATTR_NAME_SERVING_WORKER_LIST,
+    GE_CHK_BOOL_RET_STATUS(AttrUtils::GetListInt(root_graph, kServingWorkerList,
                                                  serving_worker_list), FAILED, "Failed to get attr:%s from graph %s.",
-                           ATTR_NAME_SERVING_WORKER_LIST, root_graph->GetName().c_str());
-    serving_worker_list_ = serving_worker_list;
+                           kServingWorkerList, root_graph->GetName().c_str());
+    if (embedding_graph_flag_ == EmbeddingGraphFlag::kCollLookupGraphFlag){
+      serving_worker_list_ = serving_worker_list;
+      GE_CHECK_GE(serving_worker_list_.size(), 1);
+    }
     size_t clientRankNum = serving_worker_list_.size();
     model_cfg.clientRankNum = clientRankNum;
     model_cfg.clientRankAddr = ge::PtrToValue(serving_worker_list_.data());

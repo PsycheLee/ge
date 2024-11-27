@@ -1170,6 +1170,29 @@ Status Session::FeedDataFlowGraph(uint32_t graph_id, const std::vector<uint32_t>
   return ret;
 }
 
+Status Session::FeedDataFlowGraph(uint32_t graph_id, const std::vector<FlowMsgPtr> &inputs, int32_t timeout) {
+  return FeedDataFlowGraph(graph_id, {}, inputs, timeout);
+}
+
+Status Session::FeedDataFlowGraph(uint32_t graph_id, const std::vector<uint32_t> &indexes,
+                                  const std::vector<FlowMsgPtr> &inputs, int32_t timeout) {
+  GE_CHK_BOOL_RET_STATUS(g_ge_initialized, FAILED,
+                         "[Feed][FlowMsg]Failed because lack GEInitialize call before.");
+
+  const SessionPtr inner_session = g_session_manager->GetSession(sessionId_);
+  GE_CHK_BOOL_RET_STATUS(inner_session != nullptr, FAILED, "[Get][Session] failed, session_id:%lu.", sessionId_);
+
+  ErrorManager::GetInstance().GenWorkStreamIdBySessionGraph(sessionId_, static_cast<uint64_t>(graph_id));
+
+  GELOGI("Feed flow msg, graph_id: %u, timeout: %d ms", graph_id, timeout);
+  const Status ret = inner_session->FeedDataFlowGraph(graph_id, indexes, inputs, timeout);
+  GE_CHK_BOOL_RET_STATUS((ret == SUCCESS || ret == ACL_ERROR_GE_REDEPLOYING || ret == ACL_ERROR_GE_SUBHEALTHY),
+                         ((ret > kExternalErrorCodeMaxValue) ? FAILED : ret),
+                         "[Feed][FlowMsg]Failed, error code:%u, session_id:%lu, graph_id:%u.",
+                         ret, sessionId_, graph_id);
+  return ret;
+}
+
 Status Session::FeedRawData(uint32_t graph_id, const std::vector<RawData> &raw_data_list, const uint32_t index,
                             const DataFlowInfo &info, int32_t timeout) {
   if (!g_ge_initialized) {
@@ -1222,6 +1245,31 @@ Status Session::FetchDataFlowGraph(uint32_t graph_id, const std::vector<uint32_t
                       sessionId_, graph_id);
     return (ret > kExternalErrorCodeMaxValue) ? FAILED : ret;
   }
+  return ret;
+}
+
+Status Session::FetchDataFlowGraph(uint32_t graph_id, std::vector<FlowMsgPtr> &outputs, int32_t timeout) {
+  return FetchDataFlowGraph(graph_id, {}, outputs, timeout);
+}
+
+Status Session::FetchDataFlowGraph(uint32_t graph_id, const std::vector<uint32_t> &indexes,
+                                   std::vector<FlowMsgPtr> &outputs, int32_t timeout) {
+  GE_CHK_BOOL_RET_STATUS(g_ge_initialized, FAILED,
+                         "[Fetch][FlowMsg]Failed because lack GEInitialize call before.");
+
+  const SessionPtr inner_session = g_session_manager->GetSession(sessionId_);
+  GE_CHK_BOOL_RET_STATUS(inner_session != nullptr, FAILED, "[Get][Session] failed, session_id:%lu.", sessionId_);
+
+  ErrorManager::GetInstance().GenWorkStreamIdBySessionGraph(sessionId_, static_cast<uint64_t>(graph_id));
+
+  GELOGI("Fetch flow msg, graph_id: %u, timeout: %d ms", graph_id, timeout);
+  Status ret = inner_session->FetchDataFlowGraph(graph_id, indexes, outputs, timeout);
+  const bool need_convert_error_code = ((ret == RT_ERROR_TO_GE_STATUS(ACL_ERROR_RT_QUEUE_EMPTY)) && timeout != 0);
+  ret = need_convert_error_code ? ACL_ERROR_GE_MODEL_EXECUTE_TIMEOUT : ret;
+  GE_CHK_BOOL_RET_STATUS((ret == SUCCESS || ret == ACL_ERROR_GE_REDEPLOYING || ret == ACL_ERROR_GE_SUBHEALTHY),
+                         ((ret > kExternalErrorCodeMaxValue) ? FAILED : ret),
+                         "[Fetch][FlowMsg]Failed, error code:%u, session_id:%lu, graph_id:%u.",
+                         ret, sessionId_, graph_id);
   return ret;
 }
 

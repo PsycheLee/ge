@@ -18,6 +18,8 @@
 #include "framework/common/ge_types.h"
 #include "graph/ge_tensor.h"
 #include "exec_runtime/deploy/model_deployer.h"
+#include "flow_msg.h"
+#include "framework/common/runtime_tensor_desc.h"
 
 namespace ge {
 using EnqueueTask = std::function<Status(const DeployQueueAttr &)>;
@@ -41,6 +43,27 @@ class HeterogeneousModelIoHelper {
               const ExchangeService::ControlInfo &control_info);
 
   /// @ingroup ge
+  /// @brief Feed flow msg to queue
+  /// @param [in]  indexes         key: tensor index, value: input index
+  /// @param [in]  inputs          input flow msg
+  /// @param [in]  control_info    control info
+  /// @return SUCCESS success / others failure
+  Status FeedFlowMsg(const std::map<size_t, size_t> &indexes,
+                     const std::vector<FlowMsgBasePtr> &inputs,
+                     const ExchangeService::ControlInfo &control_info);
+
+  /// @ingroup ge
+  /// @brief Fetch flow msg from queue
+  /// @param [in]  queue_attr      queue attr
+  /// @param [in]  control_info    control info
+  /// @param [out] flow_msg        output flow msg
+  /// @return SUCCESS success / others failure
+  Status FetchFlowMsg(const DeployQueueAttr &queue_attr,
+                      const ExchangeService::ControlInfo &control_info,
+                      const GeTensorDescPtr &output_desc,
+                      FlowMsgBasePtr &flow_msg);
+
+  /// @ingroup ge
   /// @brief Feed tensor to queue
   /// @param [in]  raw_data_list   raw data list, can be 1 or n
   /// @param [in]  index           input index
@@ -54,6 +77,14 @@ class HeterogeneousModelIoHelper {
                             const DeployQueueAttr &queue_attr,
                             std::vector<std::future<Status>> &fut_rets,
                             bool execute_parallel = false);
+
+  static Status FillBuffInfos(const GeTensor &tensor,
+                              RuntimeTensorDesc &tensor_desc,
+                              std::vector<ExchangeService::BuffInfo> &buffs);
+
+  Status EnqueueFlowMsg(const FlowMsgBasePtr &flow_msg,
+                        const DeployQueueAttr &queue_attr,
+                        const ExchangeService::ControlInfo &control_info);
 
   std::vector<DeployQueueAttr> input_queue_attrs_;
   std::vector<std::vector<DeployQueueAttr>> broadcast_input_queue_attrs_;

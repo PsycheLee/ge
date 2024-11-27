@@ -15,84 +15,18 @@
 
 #include "ge_graph_dsl/graph_dsl.h"
 #include "ge_graph_dsl/assert/graph_assert.h"
-#include "exec_runtime/execution_runtime.h"
 #include "runtime/deploy/local_model_deployer.h"
+#include "st/stubs/utils/mock_execution_runtime.h"
 
 using namespace std;
 using namespace ge;
 
 class LocalQueueTest : public testing::Test {
-  void SetUp() {}
+  void SetUp() {
+    ExecutionRuntime::SetExecutionRuntime(
+        std::make_shared<ExecutionRuntimeStub>(std::make_shared<LocalModelDeployer>()));
+  }
   void TearDown() {}
-};
-
-class ExchangeServiceMock : public ExchangeService {
- public:
-  Status CreateQueue(int32_t device_id,
-                     const string &name,
-                     const MemQueueAttr &mem_queue_attr,
-                     uint32_t &queue_id) override {
-    return 0;
-  }
-  Status Enqueue(int32_t device_id, uint32_t queue_id, size_t size, rtMbufPtr_t m_buf,
-                 const ControlInfo &control_info) override {
-    return 0;
-  }
-
-  Status Enqueue(int32_t device_id, uint32_t queue_id, size_t size, const FillFunc &fill_func,
-                 const ControlInfo &control_info) override {
-    return 0;
-  }
-  Status Enqueue(const int32_t device_id, const uint32_t queue_id, const std::vector<BuffInfo> &buffs,
-                 const ControlInfo &control_info) override {
-    return SUCCESS;
-  }
-  Status DestroyQueue(int32_t device_id, uint32_t queue_id) override {
-    return 0;
-  }
-  Status Enqueue(int32_t device_id, uint32_t queue_id, const void *data, size_t size,
-                 const ControlInfo &control_info) override {
-    return 0;
-  }
-  Status Peek(int32_t device_id, uint32_t queue_id, size_t &size) override {
-    return 0;
-  }
-  Status Dequeue(int32_t device_id, uint32_t queue_id, void *data, size_t size, ControlInfo &control_info) override {
-    return 0;
-  }
-  Status DequeueMbufTensor(const int32_t device_id, const uint32_t queue_id, std::shared_ptr<AlignedPtr> &aligned_ptr,
-                           const size_t size, ControlInfo &control_info) override {
-    return 0;
-  }
-  Status DequeueTensor(const int32_t device_id, const uint32_t queue_id, GeTensor &tensor,
-                       ControlInfo &control_info) override {
-    return 0;
-  }
-  Status DequeueMbuf(int32_t device_id, uint32_t queue_id, rtMbufPtr_t *m_buf, int32_t timeout) override {
-    return 0;
-  }
-  void ResetQueueInfo(const int32_t device_id, const uint32_t queue_id) override {
-    return;
-  }
-};
-
-class ExecutionRuntimeMock : public ExecutionRuntime {
- public:
-  Status Initialize(const map<std::string, std::string> &options) override {
-    return 0;
-  }
-  Status Finalize() override {
-    return 0;
-  }
-  ModelDeployer &GetModelDeployer() override {
-    return model_deployer_;
-  }
-  ExchangeService &GetExchangeService() override {
-    return exchange_service_;
-  }
- private:
-  ExchangeServiceMock exchange_service_;
-  LocalModelDeployer model_deployer_;
 };
 
 TEST_F(LocalQueueTest, TestLocalQueueWithLocalEnv) {
@@ -114,7 +48,6 @@ TEST_F(LocalQueueTest, TestLocalQueueWithLocalEnv) {
   Session session(options);
   session.AddGraph(1, graph, options);
 
-  ExecutionRuntime::SetExecutionRuntime(std::make_shared<ExecutionRuntimeMock>());
   std::vector<InputTensorInfo> inputs;
   auto ret = session.BuildGraph(1, inputs);
   ASSERT_EQ(ret, SUCCESS);
@@ -169,7 +102,6 @@ TEST_F(LocalQueueTest, TestLocalQueueWithLocalEnv_AddGraoh) {
   Session session(options);
   session.AddGraph(1, graph, options);
 
-  ExecutionRuntime::SetExecutionRuntime(std::make_shared<ExecutionRuntimeMock>());
   std::vector<InputTensorInfo> inputs;
   auto ret = session.BuildGraph(1, inputs);
   ASSERT_EQ(ret, SUCCESS);

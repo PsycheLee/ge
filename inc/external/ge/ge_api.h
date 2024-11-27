@@ -323,6 +323,42 @@ class GE_FUNC_VISIBILITY Session {
                             DataFlowInfo &info, int32_t timeout);
 
   /// @ingroup ge_graph
+  /// @brief Feed input data to graph.
+  /// @param [in] graph_id graph id
+  /// @param [in] inputs input data
+  /// @param [in] timeout data feed timeout(ms), -1 means never timeout
+  /// @return Status result of function
+  Status FeedDataFlowGraph(uint32_t graph_id, const std::vector<FlowMsgPtr> &inputs, int32_t timeout);
+
+  /// @ingroup ge_graph
+  /// @brief Feed input data to graph.
+  /// @param [in] graph_id graph id
+  /// @param [in] indexes fetch output data order(index cannot be duplicated)
+  /// @param [in] inputs input data
+  /// @param [in] timeout data feed timeout(ms), -1 means never timeout
+  /// @return Status result of function
+  Status FeedDataFlowGraph(uint32_t graph_id, const std::vector<uint32_t> &indexes,
+                           const std::vector<FlowMsgPtr> &inputs, int32_t timeout);
+
+  /// @ingroup ge_graph
+  /// @brief Fetch graph output data in order.
+  /// @param [in] graph_id graph id
+  /// @param [out] outputs output data
+  /// @param [in] timeout data fetch timeout(ms), -1 means never timeout
+  /// @return Status result of function
+  Status FetchDataFlowGraph(uint32_t graph_id, std::vector<FlowMsgPtr> &outputs, int32_t timeout);
+
+  /// @ingroup ge_graph
+  /// @brief Fetch graph output data in order.
+  /// @param [in] graph_id graph id
+  /// @param [in] indexes fetch output data order(index cannot be duplicated)
+  /// @param [out] outputs output data
+  /// @param [in] timeout data ftech timeout(ms), -1 means never timeout
+  /// @return Status result of function
+  Status FetchDataFlowGraph(uint32_t graph_id, const std::vector<uint32_t> &indexes,
+                            std::vector<FlowMsgPtr> &outputs, int32_t timeout);
+
+  /// @ingroup ge_graph
   /// @brief compile graph in the session with specific session id
   /// @param [in] graphId: graph id
   /// @return Status result of function

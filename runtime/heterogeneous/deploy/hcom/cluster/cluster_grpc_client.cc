@@ -10,7 +10,6 @@
 #include "deploy/hcom/cluster/cluster_grpc_client.h"
 
 #include "common/plugin/ge_util.h"
-#include "common/util.h"
 #include "framework/common/debug/ge_log.h"
 #include "proto/cluster.grpc.pb.h"
 

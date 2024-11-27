@@ -562,7 +562,9 @@ ge::graphStatus SinkWeightData(KernelContext *context) {
     return ge::GRAPH_FAILED;
   }
   if (src_size > 0U) {
-    GE_CHK_RT_RET(rtMemcpyAsync(dest_addr, dest_size, src_addr, src_size, RT_MEMCPY_HOST_TO_DEVICE_EX, stream));
+    // rts will copy another host memory if use RT_MEMCPY_HOST_TO_DEVICE_EX,
+    // here is weight mem, ge can ensure its lifetime so use RT_MEMCPY_HOST_TO_DEVICE to reduce host mem
+    GE_CHK_RT_RET(rtMemcpyAsync(dest_addr, dest_size, src_addr, src_size, RT_MEMCPY_HOST_TO_DEVICE, stream));
   }
   auto device_gtd =
       context->GetOutputPointer<gert::GertTensorData>(static_cast<size_t>(SinkWeightDataOutputs::kTensorData));
