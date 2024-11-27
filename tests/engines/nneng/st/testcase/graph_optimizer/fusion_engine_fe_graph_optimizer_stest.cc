@@ -2943,6 +2943,61 @@ TEST_F(STEST_fusion_engine_fe_graph_optimizer, single_op_scene_notask_failed) {
   }
 }
 
+TEST_F(STEST_fusion_engine_fe_graph_optimizer, single_op_scene_check_export_compile_stat_failed) {
+  ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test");
+  (void)AttrUtils::SetBool(graph, "_single_op_scene", true);
+  (void)AttrUtils::SetBool(graph, "_memory_discontiguous_allocation", false);
+
+  OpDescPtr relu1 = std::make_shared<OpDesc>("relu1", RELU);
+  OpDescPtr relu2 = std::make_shared<OpDesc>("relu1", RELU);
+  OpDescPtr concat = std::make_shared<OpDesc>("concat", CONCATD);
+  OpDescPtr netoutput = std::make_shared<OpDesc>("netoutput", "NetOutput");
+
+  ge::GeShape shape1({1,4,9,16});
+  GeTensorDesc tensor_desc1(shape1, ge::FORMAT_NCHW, ge::DT_FLOAT16);
+  tensor_desc1.SetOriginFormat(ge::FORMAT_NCHW);
+  tensor_desc1.SetOriginDataType(ge::DT_FLOAT16);
+  tensor_desc1.SetOriginShape(shape1);
+  relu1->AddOutputDesc(tensor_desc1);
+  relu2->AddOutputDesc(tensor_desc1);
+  concat->AddInputDesc(tensor_desc1);
+  concat->AddInputDesc(tensor_desc1);
+
+  ge::GeShape shape2({2,4,9,16});
+  GeTensorDesc tensor_desc2(shape2, ge::FORMAT_NCHW, ge::DT_FLOAT16);
+  tensor_desc2.SetOriginFormat(ge::FORMAT_NCHW);
+  tensor_desc2.SetOriginDataType(ge::DT_FLOAT16);
+  tensor_desc2.SetOriginShape(shape2);
+  concat->AddOutputDesc(tensor_desc2);
+  netoutput->AddInputDesc(tensor_desc2);
+
+  (void)ge::AttrUtils::SetInt(concat, CONCAT_DIM, 0);
+  (void)ge::AttrUtils::SetInt(concat, FE_IMPLY_TYPE, static_cast<int>(EN_IMPL_HW_TBE));
+  (void)ge::AttrUtils::SetInt(relu1, FE_IMPLY_TYPE, static_cast<int>(EN_IMPL_HW_TBE));
+  (void)ge::AttrUtils::SetInt(relu2, FE_IMPLY_TYPE, static_cast<int>(EN_IMPL_HW_TBE));
+
+  NodePtr relu1_node = graph->AddNode(relu1);
+  NodePtr relu2_node = graph->AddNode(relu2);
+  NodePtr concat_node = graph->AddNode(concat);
+  NodePtr netoutput_node = graph->AddNode(netoutput);
+
+  ge::GraphUtils::AddEdge(relu1_node->GetOutDataAnchor(0),
+                          concat_node->GetInDataAnchor(0));
+  ge::GraphUtils::AddEdge(relu2_node->GetOutDataAnchor(0),
+                          concat_node->GetInDataAnchor(1));
+  ge::GraphUtils::AddEdge(concat_node->GetOutDataAnchor(0),
+                          netoutput_node->GetInDataAnchor(0));
+  auto fe_graph_optimizer_ptr = std::make_shared<FEGraphOptimizer>(ops_kernel_info_store_ptr_, AI_CORE_NAME);
+  EXPECT_EQ(fe_graph_optimizer_ptr->CheckExportFusionResCond(*graph), false);
+}
+
+TEST_F(STEST_fusion_engine_fe_graph_optimizer, not_after_compile_compile_check_export_compile_stat_failed) {
+  Configuration::Instance(AI_CORE_NAME).config_param_vec_[static_cast<size_t>(CONFIG_PARAM::ExportCompileStat)] = 1;
+  ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test");
+  auto fe_graph_optimizer_ptr = std::make_shared<FEGraphOptimizer>(ops_kernel_info_store_ptr_, AI_CORE_NAME);
+  EXPECT_EQ(fe_graph_optimizer_ptr->CheckExportFusionResCond(*graph), false);
+}
+
 TEST_F(STEST_fusion_engine_fe_graph_optimizer, data_split_notask_succ) {
   ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test");
   CreateDataSplitOpDescGraph(graph);
