@@ -202,22 +202,22 @@ void Add_Layer_Norm_Slice_BeforeAutofuseV3(AscGraph &graph) {
 
       auto mean_out = Store("mean_out", calc_mean_out0);
       auto x_out = Store("x_out", calc_mean_out1);
-      auto rstd = CalcRstdSlice("rstd", calc_mean_out2, calc_mean_out0);
+      auto [calc_rstd_slice_out0, calc_rstd_slice_out1] = CalcRstdSlice("rstd", calc_mean_out2, calc_mean_out0);
       // 这个可以进一步优化注册的推导函数，第一个输出的view信息与第一个输入的view信息一样，第二个输的出veiw信息与第二个输入的view信息一样，
       // 优化后预期就不需要手写这个了
-      std::get<0U>(rstd).dtype = calc_mean_out2.dtype;  // x-mean
-      std::get<0U>(rstd).axis = calc_mean_out2.axis;
-      std::get<0U>(rstd).repeats = calc_mean_out2.repeats;
-      std::get<0U>(rstd).strides = calc_mean_out2.strides;
-      std::get<1U>(rstd).dtype = calc_mean_out0.dtype;  // mean-mean
-      std::get<1U>(rstd).axis = calc_mean_out0.axis;
-      std::get<1U>(rstd).repeats = calc_mean_out0.repeats;
-      std::get<1U>(rstd).strides = calc_mean_out0.strides;
+      calc_rstd_slice_out0.dtype = calc_mean_out2.dtype;  // x-mean
+      calc_rstd_slice_out0.axis = calc_mean_out2.axis;
+      calc_rstd_slice_out0.repeats = calc_mean_out2.repeats;
+      calc_rstd_slice_out0.strides = calc_mean_out2.strides;
+      calc_rstd_slice_out1.dtype = calc_mean_out0.dtype;  // mean-mean
+      calc_rstd_slice_out1.axis = calc_mean_out0.axis;
+      calc_rstd_slice_out1.repeats = calc_mean_out0.repeats;
+      calc_rstd_slice_out1.strides = calc_mean_out0.strides;
 
-      auto rstd_out = Store("rstd_out", std::get<1U>(rstd));
+      auto rstd_out = Store("rstd_out", calc_rstd_slice_out1);
       auto betaLocal = Load("betaLocal", beta);
       auto gammaLocal = Load("gammaLocal", gamma);
-      auto y = CalcY("y", std::get<0U>(rstd), betaLocal, gammaLocal, std::get<1U>(rstd));
+      auto y = CalcY("y", calc_rstd_slice_out0, betaLocal, gammaLocal, calc_rstd_slice_out1);
       auto y_out = Store("y_out", y);
       // 图的输出
       auto buf1 = Output("buf1", x_out);
@@ -252,26 +252,27 @@ void Add_Layer_Norm_Welford_BeforeAutofuseV3(AscGraph &graph) {
       auto x1Local = Load("x1Local", x1);
       auto x2Local = Load("x2Local", x2);
       auto biasLocal = Load("biasLocal", bias);
-      auto part1 = VFWelfordPart1Update("part1", x1Local, x2Local, biasLocal);
-      std::get<0U>(part1).dtype = ge::DT_FLOAT16;  // x out
-      std::get<1U>(part1).dtype = ge::DT_FLOAT;    // x fp32
-      std::get<2U>(part1).dtype = ge::DT_FLOAT;    // m
-      std::get<3U>(part1).dtype = ge::DT_FLOAT;    // v
+      auto [update_out0, update_out1, update_out2, update_out3] =
+          VFWelfordPart1Update("part1", x1Local, x2Local, biasLocal);
+      update_out0.dtype = ge::DT_FLOAT16;  // x out
+      update_out1.dtype = ge::DT_FLOAT;    // x fp32
+      update_out2.dtype = ge::DT_FLOAT;    // m
+      update_out3.dtype = ge::DT_FLOAT;    // v
 
-      auto x_out = Store("x_out", std::get<0U>(part1));
-      auto x_fp32_out = Store("x_fp32_out", std::get<1U>(part1));
+      auto x_out = Store("x_out", update_out0);
+      auto x_fp32_out = Store("x_fp32_out", update_out1);
       auto x_fp32_workspace = WorkspaceWithInput("x_fp32_workspace", x_fp32_out);
 
-      auto part1Final = VFWelfordPart1Finalize("part1Final", std::get<2U>(part1), std::get<3U>(part1));
-      std::get<0U>(part1Final).axis = {a.id, r.id};
-      std::get<0U>(part1Final).repeats = {A, R};
-      std::get<0U>(part1Final).strides = {ONE, ZERO};
-      std::get<1U>(part1Final).axis = {a.id, r.id};
-      std::get<1U>(part1Final).repeats = {A, R};
-      std::get<1U>(part1Final).strides = {ONE, ZERO};
+      auto [finalize_out0, finalize_out1] = VFWelfordPart1Finalize("part1Final", update_out2, update_out3);
+      finalize_out0.axis = {a.id, r.id};
+      finalize_out0.repeats = {A, R};
+      finalize_out0.strides = {ONE, ZERO};
+      finalize_out1.axis = {a.id, r.id};
+      finalize_out1.repeats = {A, R};
+      finalize_out1.strides = {ONE, ZERO};
 
-      auto mean_out = Store("mean_out", std::get<0U>(part1Final));
-      auto rstd_out = Store("rstd_out", std::get<1U>(part1Final));
+      auto mean_out = Store("mean_out", finalize_out0);
+      auto rstd_out = Store("rstd_out", finalize_out1);
 
       auto x32 = Load("x32", x_fp32_workspace);
       auto betaLocal = Load("betaLocal", beta);
@@ -352,22 +353,22 @@ void Add_Layer_Norm_Normal_Brc_BeforeAutofuseV3(AscGraph &graph) {
 
         auto mean_out = Store("mean_out", calc_mean_out0);
         auto x_out = Store("x_out", calc_mean_out1);
-        auto rstd = CalcRstd("rstd", calc_mean_out2, calc_mean_out0, one);
+        auto [cacl_rstd_out0, cacl_rstd_out1] = CalcRstd("rstd", calc_mean_out2, calc_mean_out0, one);
         // 这个可以进一步优化注册的推导函数，第一个输出的view信息与第一个输入的view信息一样，第二个输的出veiw信息与第二个输入的view信息一样，
         // 优化后预期就不需要手写这个了
-        std::get<0U>(rstd).dtype = calc_mean_out2.dtype;  // x-mean
-        std::get<0U>(rstd).axis = calc_mean_out2.axis;
-        std::get<0U>(rstd).repeats = calc_mean_out2.repeats;
-        std::get<0U>(rstd).strides = calc_mean_out2.strides;
-        std::get<1U>(rstd).dtype = calc_mean_out0.dtype;  // x-mean
-        std::get<1U>(rstd).axis = calc_mean_out0.axis;
-        std::get<1U>(rstd).repeats = calc_mean_out0.repeats;
-        std::get<1U>(rstd).strides = calc_mean_out0.strides;
+        cacl_rstd_out0.dtype = calc_mean_out2.dtype;  // x-mean
+        cacl_rstd_out0.axis = calc_mean_out2.axis;
+        cacl_rstd_out0.repeats = calc_mean_out2.repeats;
+        cacl_rstd_out0.strides = calc_mean_out2.strides;
+        cacl_rstd_out1.dtype = calc_mean_out0.dtype;  // x-mean
+        cacl_rstd_out1.axis = calc_mean_out0.axis;
+        cacl_rstd_out1.repeats = calc_mean_out0.repeats;
+        cacl_rstd_out1.strides = calc_mean_out0.strides;
 
-        auto rstd_out = Store("rstd_out", std::get<1U>(rstd));
+        auto rstd_out = Store("rstd_out", cacl_rstd_out1);
         auto betaLocal = Load("betaLocal", beta);
         auto gammaLocal = Load("gammaLocal", gamma);
-        auto y = CalcY("y", std::get<0U>(rstd), betaLocal, gammaLocal, std::get<1U>(rstd));
+        auto y = CalcY("y", cacl_rstd_out0, betaLocal, gammaLocal, cacl_rstd_out1);
         // 这个也可以进一步优化推导函数，使用第二个输入的dtype作为自己的输出type，优化后预期这行也不需要手写了
         y.dtype = betaLocal.dtype;
         auto y_out = Store("y_out", y);
@@ -438,22 +439,22 @@ void Add_Layer_Norm_Slice_Brc_BeforeAutofuseV3(AscGraph &graph) {
 
       auto mean_out = Store("mean_out", calc_mean_out0);
       auto x_out = Store("x_out", calc_mean_out1);
-      auto rstd = CalcRstdSlice("rstd", calc_mean_out2, calc_mean_out0);
+      auto [rstd_slice_out0, rstd_slice_out1] = CalcRstdSlice("rstd", calc_mean_out2, calc_mean_out0);
       // 这个可以进一步优化注册的推导函数，第一个输出的view信息与第一个输入的view信息一样，第二个输的出veiw信息与第二个输入的view信息一样，
       // 优化后预期就不需要手写这个了
-      std::get<0U>(rstd).dtype = calc_mean_out2.dtype;  // x-mean
-      std::get<0U>(rstd).axis = calc_mean_out2.axis;
-      std::get<0U>(rstd).repeats = calc_mean_out2.repeats;
-      std::get<0U>(rstd).strides = calc_mean_out2.strides;
-      std::get<1U>(rstd).dtype = calc_mean_out0.dtype;  // mean-mean
-      std::get<1U>(rstd).axis = calc_mean_out0.axis;
-      std::get<1U>(rstd).repeats = calc_mean_out0.repeats;
-      std::get<1U>(rstd).strides = calc_mean_out0.strides;
+      rstd_slice_out0.dtype = calc_mean_out2.dtype;  // x-mean
+      rstd_slice_out0.axis = calc_mean_out2.axis;
+      rstd_slice_out0.repeats = calc_mean_out2.repeats;
+      rstd_slice_out0.strides = calc_mean_out2.strides;
+      rstd_slice_out1.dtype = calc_mean_out0.dtype;  // mean-mean
+      rstd_slice_out1.axis = calc_mean_out0.axis;
+      rstd_slice_out1.repeats = calc_mean_out0.repeats;
+      rstd_slice_out1.strides = calc_mean_out0.strides;
 
-      auto rstd_out = Store("rstd_out", std::get<1U>(rstd));
+      auto rstd_out = Store("rstd_out", rstd_slice_out1);
       auto betaLocal = Load("betaLocal", beta);
       auto gammaLocal = Load("gammaLocal", gamma);
-      auto y = CalcY("y", std::get<0U>(rstd), betaLocal, gammaLocal, std::get<1U>(rstd));
+      auto y = CalcY("y", rstd_slice_out0, betaLocal, gammaLocal, rstd_slice_out1);
       // 这个也可以进一步优化推导函数，使用第二个输入的dtype作为自己的输出type，优化后预期这行也不需要手写了
       y.dtype = betaLocal.dtype;
       auto y_out = Store("y_out", y);
@@ -490,25 +491,26 @@ void Add_Layer_Norm_Welford_Brc_BeforeAutofuseV3(AscGraph &graph) {
       auto x1Local = Load("x1Local", x1);
       auto x2Local = Load("x2Local", x2);
       auto biasLocal = Load("biasLocal", bias);
-      auto part1 = VFWelfordPart1Update("part1", x1Local, x2Local, biasLocal);
-      std::get<0U>(part1).dtype = ge::DT_FLOAT16;  // x out
-      std::get<1U>(part1).dtype = ge::DT_FLOAT;    // x fp32
-      std::get<2U>(part1).dtype = ge::DT_FLOAT;    // m
-      std::get<3U>(part1).dtype = ge::DT_FLOAT;    // v
+      auto [update_out0, update_out1, update_out2, update_out3] =
+          VFWelfordPart1Update("part1", x1Local, x2Local, biasLocal);
+      update_out0.dtype = ge::DT_FLOAT16;  // x out
+      update_out1.dtype = ge::DT_FLOAT;    // x fp32
+      update_out2.dtype = ge::DT_FLOAT;    // m
+      update_out3.dtype = ge::DT_FLOAT;    // v
 
-      auto x_out = Store("x_out", std::get<0U>(part1));
-      auto x_fp32_out = Store("x_fp32_out", std::get<1U>(part1));
+      auto x_out = Store("x_out", update_out0);
+      auto x_fp32_out = Store("x_fp32_out", update_out1);
 
-      auto part1Final = VFWelfordPart1Finalize("part1Final", std::get<2U>(part1), std::get<3U>(part1));
-      std::get<0U>(part1Final).axis = {a.id, r.id};
-      std::get<0U>(part1Final).repeats = {A, R};
-      std::get<0U>(part1Final).strides = {ONE, ZERO};
-      std::get<1U>(part1Final).axis = {a.id, r.id};
-      std::get<1U>(part1Final).repeats = {A, R};
-      std::get<1U>(part1Final).strides = {ONE, ZERO};
+      auto [final_out0, final_out1] = VFWelfordPart1Finalize("part1Final", update_out2, update_out3);
+      final_out0.axis = {a.id, r.id};
+      final_out0.repeats = {A, R};
+      final_out0.strides = {ONE, ZERO};
+      final_out1.axis = {a.id, r.id};
+      final_out1.repeats = {A, R};
+      final_out1.strides = {ONE, ZERO};
 
-      auto mean_out = Store("mean_out", std::get<0U>(part1Final));
-      auto rstd_out = Store("rstd_out", std::get<1U>(part1Final));
+      auto mean_out = Store("mean_out", final_out0);
+      auto rstd_out = Store("rstd_out", final_out1);
 
       auto x32 = Load("x32", x_fp32_out);
       auto betaLocal = Load("betaLocal", beta);
@@ -808,15 +810,519 @@ void Add_Layer_Norm_AfterQueBufAllocV4(AscGraph &graph) {
     MemUtils::CreateTQueConfig(Position::POSITION_VECIN, 1, 1).BindTensors(graph.Node("part1").outputs[0]);
     MemUtils::CreateTQueConfig(Position::POSITION_VECIN, 1, 1).BindTensors(graph.Node("part1").outputs[1]);
     MemUtils::CreateTQueConfig(Position::POSITION_VECIN, 1, 1)
-        .BindTensors(graph.Node("y").outputs[0], graph.Node("part1").outputs[2], graph.Node("x32").outputs[0]);
+        .BindTensors(graph.Node("y").outputs[0], graph.Node("part1").outputs[2]);
     MemUtils::CreateTQueConfig(Position::POSITION_VECIN, 1, 1)
         .BindTensors(graph.Node("part1").outputs[3], graph.Node("x32").outputs[0]);
     MemUtils::CreateTQueConfig(Position::POSITION_VECOUT, 1, 1).BindTensors(graph.Node("part1Final").outputs[0]);
     MemUtils::CreateTQueConfig(Position::POSITION_VECOUT, 1, 1).BindTensors(graph.Node("part1Final").outputs[1]);
   }
 }
+
+/*
+for aBO
+  for aBIO
+    for aBII
+      for r
+        load x1
+        load x2
+        load bias
+        CalcMean
+        CalcRstd
+        Store X
+        Store mean
+        Load beta
+        Load gamma
+        CalcRstd
+        Store rstd
+        CalcY
+        Store y
+*/
+void Add_Layer_Norm_Normal_BeforeAutofuseV4Unified(AscGraph &graph) {
+  auto ONE = CreateExpr(1);
+  auto ZERO = CreateExpr(0);
+  // 定义轴的大小
+  auto A = ge::expression::Expression::CreateExpression("A");
+  auto R = ge::expression::Expression::CreateExpression("R");
+  auto BL = ge::expression::Expression::CreateExpression(8, "BL");
+
+  // 定义轴
+  auto a = graph.CreateAxis("A", A);
+  auto r = graph.CreateAxis("R", R);
+  auto bl = graph.CreateAxis("BL", BL);
+
+  // 是否需要输出x
+  graph.CreateOptionalAtt("additional_output", 1, 1, 1);
+
+  LOOP(a) {
+    LOOP(r) {
+      LOOP(bl) {
+        auto x1 = Data("x1", graph, ge::DT_FLOAT16, {a.id, r.id, bl.id}, {A, R, ONE}, {R, ONE, ZERO}, 0,
+                       {{0, -2}, {-1}, {INT64_MAX}}, ge::FORMAT_ND);
+        auto x2 = Data("x2", graph, ge::DT_FLOAT16, {a.id, r.id, bl.id}, {A, R, ONE}, {R, ONE, ZERO}, 1,
+                       {{0, -2}, {-1}, {INT64_MAX}}, ge::FORMAT_ND);
+        auto bias = Data("bias", graph, ge::DT_FLOAT16, {a.id, r.id, bl.id}, {A, R, ONE}, {R, ONE, ZERO}, 4,
+                         {{0, -2}, {-1}, {INT64_MAX}}, ge::FORMAT_ND);
+        auto one = TbufData("one", graph, ge::DT_FLOAT, {a.id, r.id, bl.id}, {ONE, ONE, BL}, {ZERO, ZERO, ONE}).TBuf(Position::POSITION_VECIN);
+        auto beta = Data("beta", graph, ge::DT_FLOAT16, {a.id, r.id, bl.id}, {ONE, R, ONE}, {ZERO, ONE, ZERO}, 3,
+                         {{INT64_MAX}, {-1}, {INT64_MAX}}, ge::FORMAT_ND);
+        auto gamma = Data("gamma", graph, ge::DT_FLOAT16, {a.id, r.id, bl.id}, {ONE, R, ONE}, {ZERO, ONE, ZERO}, 2,
+                          {{INT64_MAX}, {-1}, {INT64_MAX}}, ge::FORMAT_ND);
+
+        auto x1Local = Load("x1Local", x1).TQue(Position::POSITION_VECIN, 1, 1);
+        auto x2Local = Load("x2Local", x2).TQue(Position::POSITION_VECIN, 1, 1);
+        auto biasLocal = Load("biasLocal", bias).TQue(Position::POSITION_VECIN, 1, 1);
+        auto [mean_out0, mean_out1, mean_out2] = CalcMean("mean", x1Local, x2Local, biasLocal);
+        mean_out0.TQue(Position::POSITION_VECOUT, 1, 1).dtype = ge::DT_FLOAT;  // mean
+        mean_out0.axis = {a.id, r.id, bl.id};
+        mean_out0.repeats = {A, R, ONE};
+        mean_out0.strides = {ONE, ZERO, ZERO};
+        mean_out1.TQue(Position::POSITION_VECOUT, 1, 1).dtype = ge::DT_FLOAT16;  // x out
+        mean_out1.axis = {a.id, r.id, bl.id};
+        mean_out1.repeats = {A, R, ONE};
+        mean_out1.strides = {R, ONE, ZERO};
+        mean_out2.TQue(Position::POSITION_VECOUT, 1, 1).dtype = ge::DT_FLOAT;  // x fp32
+        mean_out2.axis = {a.id, r.id, bl.id};
+        mean_out2.repeats = {A, R, ONE};
+        mean_out2.strides = {R, ONE, ZERO};
+
+        auto mean_out = Store("mean_out", mean_out0);
+        auto x_out = Store("x_out", mean_out1);
+        auto [rstd_out0, rstd_out1] = CalcRstd("rstd", mean_out2, mean_out0, one);
+        // 这个可以进一步优化注册的推导函数，第一个输出的view信息与第一个输入的view信息一样，第二个输的出veiw信息与第二个输入的view信息一样，
+        // 优化后预期就不需要手写这个了
+        rstd_out0.TQue(Position::POSITION_VECOUT, 1, 1).dtype = mean_out2.dtype;  // x-mean
+        rstd_out0.axis = mean_out2.axis;
+        rstd_out0.repeats = mean_out2.repeats;
+        rstd_out0.strides = mean_out2.strides;
+        rstd_out1.TQue(Position::POSITION_VECOUT, 1, 1).dtype = mean_out0.dtype;  // x-mean
+        rstd_out1.axis = mean_out0.axis;
+        rstd_out1.repeats = mean_out0.repeats;
+        rstd_out1.strides = mean_out0.strides;
+
+        auto rstd_out = Store("rstd_out", rstd_out1);
+        auto betaLocal = Load("betaLocal", beta).TQue(Position::POSITION_VECIN, 1, 1);
+        auto gammaLocal = Load("gammaLocal", gamma).TQue(Position::POSITION_VECIN, 1, 1);
+        auto y = CalcY("y", rstd_out0, betaLocal, gammaLocal, rstd_out1).Use(rstd_out0);
+        // 这个也可以进一步优化推导函数，使用第二个输入的dtype作为自己的输出type，优化后预期这行也不需要手写了
+        y.dtype = betaLocal.dtype;
+        auto y_out = Store("y_out", y);
+        // 图的输出
+        auto buf1 = Output("buf1", x_out);
+        auto buf2 = Output("buf2", mean_out);
+        auto buf3 = Output("buf3", rstd_out);
+        auto buf = Output("buf", y_out);
+      }
+    }
+  }
+}
+
+/*
+for aBO
+  for aBIO
+    for aBII
+      for r
+        load x1
+        load x2
+        load bias
+        CalcMean
+        CalcRstd
+        Store X
+        Store mean
+        Load beta
+        Load gamma
+        CalcRstd
+        Store rstd
+        CalcY
+        Store y
+*/
+void Add_Layer_Norm_Normal_Brc_BeforeAutofuseV4Unified(AscGraph &graph) {
+  auto ONE = ge::expression::Expression::CreateExpression(1);
+  auto ZERO = ge::expression::Expression::CreateExpression(0);
+  // 定义轴的大小
+  auto A = ge::expression::Expression::CreateExpression("A");
+  auto R = ge::expression::Expression::CreateExpression("R");
+  auto BL = ge::expression::Expression::CreateExpression(8, "BL");
+
+  // 定义轴
+  auto a = graph.CreateAxis("A", A);
+  auto r = graph.CreateAxis("R", R);
+  auto bl = graph.CreateAxis("BL", BL);
+
+  // 是否需要输出x
+  graph.CreateOptionalAtt("additional_output", 1, 1, 1);
+
+  LOOP(a) {
+    LOOP(r) {
+      LOOP(bl) {
+        auto x1 = Data("x1", graph, ge::DT_FLOAT16, {a.id, r.id, bl.id}, {A, R, ONE}, {R, ONE, ZERO}, 0,
+                       {{0, -2}, {-1}, {INT64_MAX}}, ge::FORMAT_ND);
+        auto x2 = Data("x2", graph, ge::DT_FLOAT16, {a.id, r.id, bl.id}, {A, R, ONE}, {R, ONE, ZERO}, 1,
+                       {{0, -2}, {-1}, {INT64_MAX}}, ge::FORMAT_ND);
+        auto bias = Data("bias", graph, ge::DT_FLOAT16, {a.id, r.id, bl.id}, {ONE, R, ONE}, {ZERO, ONE, ZERO}, 4,
+                         {{INT64_MAX}, {-1}, {INT64_MAX}}, ge::FORMAT_ND);
+        auto one = TbufData("one", graph, ge::DT_FLOAT, {a.id, r.id, bl.id}, {ONE, ONE, BL}, {ZERO, ZERO, ONE}).TBuf(Position::POSITION_VECIN);
+        auto beta = Data("beta", graph, ge::DT_FLOAT16, {a.id, r.id, bl.id}, {ONE, R, ONE}, {ZERO, ONE, ZERO}, 3,
+                         {{INT64_MAX}, {-1}, {INT64_MAX}}, ge::FORMAT_ND);
+        auto gamma = Data("gamma", graph, ge::DT_FLOAT16, {a.id, r.id, bl.id}, {ONE, R, ONE}, {ZERO, ONE, ZERO}, 2,
+                          {{INT64_MAX}, {-1}, {INT64_MAX}}, ge::FORMAT_ND);
+
+        auto x1Local = Load("x1Local", x1).TQue(Position::POSITION_VECIN, 1, 1);
+        auto x2Local = Load("x2Local", x2).TQue(Position::POSITION_VECIN, 1, 1);
+        auto biasLocal = Load("biasLocal", bias).TQue(Position::POSITION_VECIN, 1, 1);
+        auto [mean_out0, mean_out1, mean_out2] = CalcMean("mean", x1Local, x2Local, biasLocal);
+        mean_out0.TQue(Position::POSITION_VECOUT, 1, 1).dtype = ge::DT_FLOAT;  // mean
+        mean_out0.axis = {a.id, r.id, bl.id};
+        mean_out0.repeats = {A, ONE, ONE};
+        mean_out0.strides = {ONE, ZERO, ZERO};
+        mean_out1.TQue(Position::POSITION_VECOUT, 1, 1).dtype = ge::DT_FLOAT16;  // x out
+        mean_out1.axis = {a.id, r.id, bl.id};
+        mean_out1.repeats = {A, R, ONE};
+        mean_out1.strides = {R, ONE, ZERO};
+        mean_out2.TQue(Position::POSITION_VECOUT, 1, 1).dtype = ge::DT_FLOAT;  // x fp32
+        mean_out2.axis = {a.id, r.id, bl.id};
+        mean_out2.repeats = {A, R, ONE};
+        mean_out2.strides = {R, ONE, ZERO};
+
+        auto mean_out = Store("mean_out", mean_out0);
+        auto x_out = Store("x_out", mean_out1);
+        auto [rstd_out0, rstd_out1] = CalcRstd("rstd", mean_out2, mean_out0, one);
+        // 这个可以进一步优化注册的推导函数，第一个输出的view信息与第一个输入的view信息一样，第二个输的出veiw信息与第二个输入的view信息一样，
+        // 优化后预期就不需要手写这个了
+        rstd_out0.TQue(Position::POSITION_VECOUT, 1, 1).dtype = mean_out2.dtype;  // x-mean
+        rstd_out0.axis = mean_out2.axis;
+        rstd_out0.repeats = mean_out2.repeats;
+        rstd_out0.strides = mean_out2.strides;
+        rstd_out1.TQue(Position::POSITION_VECOUT, 1, 1).dtype = mean_out0.dtype;  // x-mean
+        rstd_out1.axis = mean_out0.axis;
+        rstd_out1.repeats = mean_out0.repeats;
+        rstd_out1.strides = mean_out0.strides;
+
+        auto rstd_out = Store("rstd_out", rstd_out1);
+        auto betaLocal = Load("betaLocal", beta).TQue(Position::POSITION_VECIN, 1, 1);
+        auto gammaLocal = Load("gammaLocal", gamma).TQue(Position::POSITION_VECIN, 1, 1);
+        auto y = CalcY("y", rstd_out0, betaLocal, gammaLocal, rstd_out1).Use(rstd_out0);
+        // 这个也可以进一步优化推导函数，使用第二个输入的dtype作为自己的输出type，优化后预期这行也不需要手写了
+        y.dtype = betaLocal.dtype;
+        auto y_out = Store("y_out", y);
+        // 图的输出
+        auto buf1 = Output("buf1", x_out);
+        auto buf2 = Output("buf2", mean_out);
+        auto buf3 = Output("buf3", rstd_out);
+        auto buf = Output("buf", y_out);
+      }
+    }
+  }
+}
+
+/*
+for aBO
+  for aBI
+    for rO
+      for rI
+        load x1
+        load x2
+        load bias
+        CalcMean
+        Store X
+        Load beta
+        Load gamma
+        CalcRstd
+        Store mean
+        Store rstd
+        CalcY
+        Store y
+*/
+void Add_Layer_Norm_Slice_BeforeAutofuseV4Unified(AscGraph &graph) {
+  auto ONE = CreateExpr(1);
+  auto ZERO = CreateExpr(0);
+  // 定义轴的大小
+  auto A = ge::expression::Expression::CreateExpression("A");
+  auto R = ge::expression::Expression::CreateExpression("R");
+
+  // 定义轴
+  auto a = graph.CreateAxis("A", A);
+  auto r = graph.CreateAxis("R", R);
+
+  // 是否需要输出x
+  graph.CreateOptionalAtt("additional_output", 1, 1, 1);
+
+  LOOP(a) {
+    LOOP(r) {
+      auto x1 = Data("x1", graph, ge::DT_FLOAT16, {a.id, r.id}, {A, R}, {R, ONE}, 0, {{0, -2}, {-1}}, ge::FORMAT_ND);
+      auto x2 = Data("x2", graph, ge::DT_FLOAT16, {a.id, r.id}, {A, R}, {R, ONE}, 1, {{0, -2}, {-1}}, ge::FORMAT_ND);
+      auto bias =
+          Data("bias", graph, ge::DT_FLOAT16, {a.id, r.id}, {A, R}, {R, ONE}, 4, {{0, -2}, {-1}}, ge::FORMAT_ND);
+      auto beta =
+          Data("beta", graph, ge::DT_FLOAT16, {a.id, r.id}, {ONE, R}, {ZERO, ONE}, 3, {{INT64_MAX}, {-1}}, ge::FORMAT_ND);
+      auto gamma =
+          Data("gamma", graph, ge::DT_FLOAT16, {a.id, r.id}, {ONE, R}, {ZERO, ONE}, 2, {{INT64_MAX}, {-1}}, ge::FORMAT_ND);
+
+      auto x1Local = Load("x1Local", x1).TQue(Position::POSITION_VECIN, 1, 1);
+      auto x2Local = Load("x2Local", x2).TQue(Position::POSITION_VECIN, 1, 1);
+      auto biasLocal = Load("biasLocal", bias).TQue(Position::POSITION_VECIN, 1, 1);
+      auto [mean_out0, mean_out1, mean_out2] = CalcMeanSlice("mean", x1Local, x2Local, biasLocal);
+      mean_out0.TQue(Position::POSITION_VECOUT, 1, 1).dtype = ge::DT_FLOAT;  // mean
+      mean_out0.axis = {a.id, r.id};
+      mean_out0.repeats = {A, R};
+      mean_out0.strides = {ONE, ZERO};  // 应该是{ONE, ZERO}更合理，但是当改成{ONE, ZERO}结果不一样
+      mean_out1.TQue(Position::POSITION_VECOUT, 1, 1).dtype = ge::DT_FLOAT16;  // x out
+      mean_out1.axis = {a.id, r.id};
+      mean_out1.repeats = {A, R};
+      mean_out1.strides = {R, ONE};
+      mean_out2.TQue(Position::POSITION_VECOUT, 1, 1).dtype = ge::DT_FLOAT;  // x fp32
+      mean_out2.axis = {a.id, r.id};
+      mean_out2.repeats = {A, R};
+      mean_out2.strides = {R, ONE};
+
+      auto mean_out = Store("mean_out", mean_out0);
+      auto x_out = Store("x_out", mean_out1);
+      auto [rstd_out0, rstd_out1] = CalcRstdSlice("rstd", mean_out2, mean_out0);
+      // 这个可以进一步优化注册的推导函数，第一个输出的view信息与第一个输入的view信息一样，第二个输的出veiw信息与第二个输入的view信息一样，
+      // 优化后预期就不需要手写这个了
+      rstd_out0.Use(mean_out2).dtype = mean_out2.dtype;  // x-mean
+      rstd_out0.axis = mean_out2.axis;
+      rstd_out0.repeats = mean_out2.repeats;
+      rstd_out0.strides = mean_out2.strides;
+      rstd_out1.TQue(Position::POSITION_VECOUT, 1, 1).dtype = mean_out0.dtype;  // mean-mean
+      rstd_out1.axis = mean_out0.axis;
+      rstd_out1.repeats = mean_out0.repeats;
+      rstd_out1.strides = mean_out0.strides;
+
+      auto rstd_out = Store("rstd_out", rstd_out1);
+      auto betaLocal = Load("betaLocal", beta).TQue(Position::POSITION_VECIN, 1, 1);
+      auto gammaLocal = Load("gammaLocal", gamma).TQue(Position::POSITION_VECIN, 1, 1);
+      auto y = CalcY("y", rstd_out0, betaLocal, gammaLocal, rstd_out1).Use(rstd_out0);
+      // 这个也可以进一步优化推导函数，使用第二个输入的dtype作为自己的输出type，优化后预期这行也不需要手写了
+      y.dtype = betaLocal.dtype;
+      auto y_out = Store("y_out", y);
+      // 图的输出
+      auto buf1 = Output("buf1", x_out);
+      auto buf2 = Output("buf2", mean_out);
+      auto buf3 = Output("buf3", rstd_out);
+      auto buf = Output("buf", y_out);
+    }
+  }
+}
+
+/*
+for aBO
+  for aBI
+    for rO
+      for rI
+        load x1
+        load x2
+        load bias
+        CalcMean
+        Store X
+        Load beta
+        Load gamma
+        CalcRstd
+        Store mean
+        Store rstd
+        CalcY
+        Store y
+*/
+void Add_Layer_Norm_Slice_Brc_BeforeAutofuseV4Unified(AscGraph &graph) {
+  auto ONE = ge::expression::Expression::CreateExpression(1);
+  auto ZERO = ge::expression::Expression::CreateExpression(0);
+  // 定义轴的大小
+  auto A = ge::expression::Expression::CreateExpression("A");
+  auto R = ge::expression::Expression::CreateExpression("R");
+
+  // 定义轴
+  auto a = graph.CreateAxis("A", A);
+  auto r = graph.CreateAxis("R", R);
+
+  // 是否需要输出x
+  graph.CreateOptionalAtt("additional_output", 1, 1, 1);
+
+  LOOP(a) {
+    LOOP(r) {
+      auto x1 = Data("x1", graph, ge::DT_FLOAT16, {a.id, r.id}, {A, R}, {R, ONE}, 0, {{0, -2}, {-1}}, ge::FORMAT_ND);
+      auto x2 = Data("x2", graph, ge::DT_FLOAT16, {a.id, r.id}, {A, R}, {R, ONE}, 1, {{0, -2}, {-1}}, ge::FORMAT_ND);
+      auto bias =
+          Data("bias", graph, ge::DT_FLOAT16, {a.id, r.id}, {ONE, R}, {ZERO, ONE}, 4, {{INT64_MAX}, {-1}}, ge::FORMAT_ND);
+      auto beta =
+          Data("beta", graph, ge::DT_FLOAT16, {a.id, r.id}, {ONE, R}, {ZERO, ONE}, 3, {{INT64_MAX}, {-1}}, ge::FORMAT_ND);
+      auto gamma =
+          Data("gamma", graph, ge::DT_FLOAT16, {a.id, r.id}, {ONE, R}, {ZERO, ONE}, 2, {{INT64_MAX}, {-1}}, ge::FORMAT_ND);
+
+      auto x1Local = Load("x1Local", x1).TQue(Position::POSITION_VECIN, 1, 1);
+      auto x2Local = Load("x2Local", x2).TQue(Position::POSITION_VECIN, 1, 1);
+      auto biasLocal = Load("biasLocal", bias).TQue(Position::POSITION_VECIN, 1, 1);
+      auto [mean_out0, mean_out1, mean_out2] = CalcMeanSlice("mean", x1Local, x2Local, biasLocal);
+      mean_out0.TQue(Position::POSITION_VECOUT, 1, 1).dtype = ge::DT_FLOAT;  // mean
+      mean_out0.axis = {a.id, r.id};
+      mean_out0.repeats = {A, ONE};
+      mean_out0.strides = {ONE, ONE};  // 应该是{ONE, ZERO}更合理，但是当改成{ONE, ZERO}结果不一样
+      mean_out1.TQue(Position::POSITION_VECOUT, 1, 1).dtype = ge::DT_FLOAT16;  // x out
+      mean_out1.axis = {a.id, r.id};
+      mean_out1.repeats = {A, R};
+      mean_out1.strides = {R, ONE};
+      mean_out2.TQue(Position::POSITION_VECOUT, 1, 1).dtype = ge::DT_FLOAT;  // x fp32
+      mean_out2.axis = {a.id, r.id};
+      mean_out2.repeats = {A, R};
+      mean_out2.strides = {R, ONE};
+
+      auto mean_out = Store("mean_out", mean_out0);
+      auto x_out = Store("x_out", mean_out1);
+      auto [rstd_out0, rstd_out1] = CalcRstdSlice("rstd", mean_out2, mean_out0);
+      // 这个可以进一步优化注册的推导函数，第一个输出的view信息与第一个输入的view信息一样，第二个输的出veiw信息与第二个输入的view信息一样，
+      // 优化后预期就不需要手写这个了
+      rstd_out0.Use(mean_out2).dtype = mean_out2.dtype;  // x-mean
+      rstd_out0.axis = mean_out2.axis;
+      rstd_out0.repeats = mean_out2.repeats;
+      rstd_out0.strides = mean_out2.strides;
+      rstd_out1.TQue(Position::POSITION_VECOUT, 1, 1).dtype = mean_out0.dtype;  // mean-mean
+      rstd_out1.axis = mean_out0.axis;
+      rstd_out1.repeats = mean_out0.repeats;
+      rstd_out1.strides = mean_out0.strides;
+
+      auto rstd_out = Store("rstd_out", rstd_out1);
+      auto betaLocal = Load("betaLocal", beta).TQue(Position::POSITION_VECIN, 1, 1);
+      auto gammaLocal = Load("gammaLocal", gamma).TQue(Position::POSITION_VECIN, 1, 1);
+      auto y = CalcY("y", rstd_out0, betaLocal, gammaLocal, rstd_out1).Use(rstd_out0);
+      // 这个也可以进一步优化推导函数，使用第二个输入的dtype作为自己的输出type，优化后预期这行也不需要手写了
+      y.dtype = betaLocal.dtype;
+      auto y_out = Store("y_out", y);
+      // 图的输出
+      auto buf1 = Output("buf1", x_out);
+      auto buf2 = Output("buf2", mean_out);
+      auto buf3 = Output("buf3", rstd_out);
+      auto buf = Output("buf", y_out);
+    }
+  }
+}
+
+void Add_Layer_Norm_Welford_BeforeAutofuseV4Unified(AscGraph &graph) {
+  auto ONE = CreateExpr(1);
+  auto ZERO = CreateExpr(0);
+  // 定义轴的大小
+  auto A = ge::expression::Expression::CreateExpression("A");
+  auto R = ge::expression::Expression::CreateExpression("R");
+
+  // 定义轴
+  auto a = graph.CreateAxis("A", A);
+  auto r = graph.CreateAxis("R", R);
+
+  // 是否需要输出x
+  graph.CreateOptionalAtt("additional_output", 1, 1, 1);
+
+  LOOP(a) {
+    LOOP(r) {
+      auto x1 = Data("x1", graph, ge::DT_FLOAT16, {a.id, r.id}, {A, R}, {R, ONE}, 0, {{0, -2}, {-1}}, ge::FORMAT_ND);
+      auto x2 = Data("x2", graph, ge::DT_FLOAT16, {a.id, r.id}, {A, R}, {R, ONE}, 1, {{0, -2}, {-1}}, ge::FORMAT_ND);
+      auto bias =
+          Data("bias", graph, ge::DT_FLOAT16, {a.id, r.id}, {A, R}, {R, ONE}, 4, {{0, -2}, {-1}}, ge::FORMAT_ND);
+      auto beta =
+          Data("beta", graph, ge::DT_FLOAT16, {a.id, r.id}, {ONE, R}, {ZERO, ONE}, 3, {{INT64_MAX}, {-1}}, ge::FORMAT_ND);
+      auto gamma =
+          Data("gamma", graph, ge::DT_FLOAT16, {a.id, r.id}, {ONE, R}, {ZERO, ONE}, 2, {{INT64_MAX}, {-1}}, ge::FORMAT_ND);
+      auto x1Local = Load("x1Local", x1).TQue(Position::POSITION_VECIN, 1, 1);
+      auto x2Local = Load("x2Local", x2).TQue(Position::POSITION_VECIN, 1, 1);
+      auto biasLocal = Load("biasLocal", bias).TQue(Position::POSITION_VECIN, 1, 1);
+      auto [part1_0, part1_1, part1_2, part1_3] = VFWelfordPart1Update("part1", x1Local, x2Local, biasLocal);
+      part1_0.TQue(Position::POSITION_VECOUT, 1, 1).dtype = ge::DT_FLOAT16;  // x out
+      part1_1.TQue(Position::POSITION_VECOUT, 1, 1).dtype = ge::DT_FLOAT;    // x fp32
+      part1_2.TQue(Position::POSITION_VECOUT, 1, 1).dtype = ge::DT_FLOAT;    // m
+      part1_3.TQue(Position::POSITION_VECOUT, 1, 1).dtype = ge::DT_FLOAT;    // v
+
+      auto x_out = Store("x_out", part1_0);
+      auto x_fp32_out = Store("x_fp32_out", part1_1);
+      auto x_fp32_workspace = WorkspaceWithInput("x_fp32_workspace", x_fp32_out);
+
+      auto [part1Final_0, part1Final_1] = VFWelfordPart1Finalize("part1Final", part1_2, part1_3);
+      part1Final_0.TQue(Position::POSITION_VECOUT, 1, 1).axis = {a.id, r.id};
+      part1Final_0.repeats = {A, R};
+      part1Final_0.strides = {ONE, ZERO};
+      part1Final_1.TQue(Position::POSITION_VECOUT, 1, 1).axis = {a.id, r.id};
+      part1Final_1.repeats = {A, R};
+      part1Final_1.strides = {ONE, ZERO};
+
+      auto mean_out = Store("mean_out", part1Final_0);
+      auto rstd_out = Store("rstd_out", part1Final_1);
+
+      auto x32 = Load("x32", x_fp32_workspace).Use(part1_3);
+      auto betaLocal = Load("betaLocal", beta).TQue(Position::POSITION_VECIN, 1, 1);
+      auto gammaLocal = Load("gammaLocal", gamma).TQue(Position::POSITION_VECIN, 1, 1);
+      // 输出使用第二个输入的dtype，第一个输的入view信息
+      auto y = VFCalcYWelford("y", x32, betaLocal, gammaLocal).Use(part1_2);
+      auto y_out = Store("y_out", y);
+
+      // 图的输出
+      auto buf1 = Output("buf1", x_out);
+      auto buf2 = Output("buf2", mean_out);
+      auto buf3 = Output("buf3", rstd_out);
+      auto buf = Output("buf", y_out);
+    }
+  }
+}
+
+void Add_Layer_Norm_Welford_Brc_BeforeAutofuseV4Unified(AscGraph &graph) {
+  auto ONE = ge::expression::Expression::CreateExpression(1);
+  auto ZERO = ge::expression::Expression::CreateExpression(0);
+  // 定义轴的大小
+  auto A = ge::expression::Expression::CreateExpression("A");
+  auto R = ge::expression::Expression::CreateExpression("R");
+
+  // 定义轴
+  auto a = graph.CreateAxis("A", A);
+  auto r = graph.CreateAxis("R", R);
+
+  // 是否需要输出x
+  graph.CreateOptionalAtt("additional_output", 1, 1, 1);
+
+  LOOP(a) {
+    LOOP(r) {
+      auto x1 = Data("x1", graph, ge::DT_FLOAT16, {a.id, r.id}, {A, R}, {R, ONE}, 0, {{0, -2}, {-1}}, ge::FORMAT_ND);
+      auto x2 = Data("x2", graph, ge::DT_FLOAT16, {a.id, r.id}, {A, R}, {R, ONE}, 1, {{0, -2}, {-1}}, ge::FORMAT_ND);
+      auto bias =
+          Data("bias", graph, ge::DT_FLOAT16, {a.id, r.id}, {ONE, R}, {ZERO, ONE}, 4, {{INT64_MAX}, {-1}}, ge::FORMAT_ND);
+      auto beta =
+          Data("beta", graph, ge::DT_FLOAT16, {a.id, r.id}, {ONE, R}, {ZERO, ONE}, 3, {{INT64_MAX}, {-1}}, ge::FORMAT_ND);
+      auto gamma =
+          Data("gamma", graph, ge::DT_FLOAT16, {a.id, r.id}, {ONE, R}, {ZERO, ONE}, 2, {{INT64_MAX}, {-1}}, ge::FORMAT_ND);
+      auto x1Local = Load("x1Local", x1).TQue(Position::POSITION_VECIN, 1, 1);
+      auto x2Local = Load("x2Local", x2).TQue(Position::POSITION_VECIN, 1, 1);
+      auto biasLocal = Load("biasLocal", bias).TQue(Position::POSITION_VECIN, 1, 1);
+      auto [part1_0, part1_1, part1_2, part1_3] = VFWelfordPart1Update("part1", x1Local, x2Local, biasLocal);
+      part1_0.TQue(Position::POSITION_VECOUT, 1, 1).dtype = ge::DT_FLOAT16;  // x out
+      part1_1.TQue(Position::POSITION_VECOUT, 1, 1).dtype = ge::DT_FLOAT;    // x fp32
+      part1_2.TQue(Position::POSITION_VECOUT, 1, 1).dtype = ge::DT_FLOAT;    // m
+      part1_3.TQue(Position::POSITION_VECOUT, 1, 1).dtype = ge::DT_FLOAT;    // v
+
+      auto x_out = Store("x_out", part1_0);
+      auto x_fp32_out = Store("x_fp32_out", part1_1);
+
+      auto [part1Final_0, part1Final_1] = VFWelfordPart1Finalize("part1Final", part1_2, part1_3);
+      part1Final_0.TQue(Position::POSITION_VECOUT, 1, 1).axis = {a.id, r.id};
+      part1Final_0.repeats = {A, ONE};
+      part1Final_0.strides = {ONE, ONE};
+      part1Final_1.TQue(Position::POSITION_VECOUT, 1, 1).axis = {a.id, r.id};
+      part1Final_1.repeats = {A, ONE};
+      part1Final_1.strides = {ONE, ONE};
+
+      auto mean_out = Store("mean_out", part1Final_0);
+      auto rstd_out = Store("rstd_out", part1Final_1);
+
+      auto x32 = Load("x32", x_fp32_out).Use(part1_3);
+      auto betaLocal = Load("betaLocal", beta).TQue(Position::POSITION_VECIN, 1, 1);
+      auto gammaLocal = Load("gammaLocal", gamma).TQue(Position::POSITION_VECIN, 1, 1);
+      // 输出使用第二个输入的dtype，第一个输的入view信息
+      auto y = VFCalcYWelford("y", x32, betaLocal, gammaLocal).Use(part1_2);
+      auto y_out = Store("y_out", y);
+
+      // 图的输出
+      auto buf1 = Output("buf1", x_out);
+      auto buf2 = Output("buf2", mean_out);
+      auto buf3 = Output("buf3", rstd_out);
+      auto buf = Output("buf", y_out);
+    }
+  }
+}
 }  // namespace ge
 
+// 用于看护一/二/三阶段单独构图，当前为一/三阶段构图合一
 TEST_F(TestGenAddLayerNormalModelInfoE2E, case1) {
   std::vector<ascir::AscGraph> graphs;
   std::string json_info;
@@ -830,49 +1336,43 @@ TEST_F(TestGenAddLayerNormalModelInfoE2E, case1) {
   // 1101
   ascir::AscGraph graph_normal("graph_normal");
   graph_normal.SetTilingKey(1101u);
-  ge::Add_Layer_Norm_Normal_BeforeAutofuseV3(graph_normal);
+  ge::Add_Layer_Norm_Normal_BeforeAutofuseV4Unified(graph_normal);
   ge::Add_Layer_Norm_AfterSchedulerV3<0, 1>(graph_normal);
-  ge::Add_Layer_Norm_AfterQueBufAllocV3<0>(graph_normal);
   graphs.emplace_back(graph_normal);
 
   // 1102
   ascir::AscGraph graph_normal_brc("graph_normal_brc");
   graph_normal_brc.SetTilingKey(1102u);
-  ge::Add_Layer_Norm_Normal_Brc_BeforeAutofuseV3(graph_normal_brc);
+  ge::Add_Layer_Norm_Normal_Brc_BeforeAutofuseV4Unified(graph_normal_brc);
   ge::Add_Layer_Norm_AfterSchedulerV3<0, 2>(graph_normal_brc);
-  ge::Add_Layer_Norm_AfterQueBufAllocV3<0>(graph_normal_brc);
   graphs.emplace_back(graph_normal_brc);
 
   // 1111
   ascir::AscGraph graph_slice("graph_slice");
   graph_slice.SetTilingKey(1111u);
-  ge::Add_Layer_Norm_Slice_BeforeAutofuseV3(graph_slice);
+  ge::Add_Layer_Norm_Slice_BeforeAutofuseV4Unified(graph_slice);
   ge::Add_Layer_Norm_AfterSchedulerV3<10, 1>(graph_slice);
-  ge::Add_Layer_Norm_AfterQueBufAllocV3<10>(graph_slice);
   graphs.emplace_back(graph_slice);
 
   // 1112
   ascir::AscGraph graph_slice_brc("graph_slice_brc");
   graph_slice_brc.SetTilingKey(1112u);
-  ge::Add_Layer_Norm_Slice_Brc_BeforeAutofuseV3(graph_slice_brc);
+  ge::Add_Layer_Norm_Slice_Brc_BeforeAutofuseV4Unified(graph_slice_brc);
   ge::Add_Layer_Norm_AfterSchedulerV3<10, 2>(graph_slice_brc);
-  ge::Add_Layer_Norm_AfterQueBufAllocV3<10>(graph_slice_brc);
   graphs.emplace_back(graph_slice_brc);
 
   // 1151
   ascir::AscGraph graph_welford("graph_welford");
   graph_welford.SetTilingKey(1151u);
-  ge::Add_Layer_Norm_Welford_BeforeAutofuseV3(graph_welford);
+  ge::Add_Layer_Norm_Welford_BeforeAutofuseV4Unified(graph_welford);
   ge::Add_Layer_Norm_AfterSchedulerV3<50, 1>(graph_welford);
-  ge::Add_Layer_Norm_AfterQueBufAllocV3<50>(graph_welford);
   graphs.emplace_back(graph_welford);
 
   // 1152
   ascir::AscGraph graph_welford_brc("graph_welford_brc");
   graph_welford_brc.SetTilingKey(1152u);
-  ge::Add_Layer_Norm_Welford_Brc_BeforeAutofuseV3(graph_welford_brc);
+  ge::Add_Layer_Norm_Welford_Brc_BeforeAutofuseV4Unified(graph_welford_brc);
   ge::Add_Layer_Norm_AfterSchedulerV3<50, 2>(graph_welford_brc);
-  ge::Add_Layer_Norm_AfterQueBufAllocV3<50>(graph_welford_brc);
   graphs.emplace_back(graph_welford_brc);
 
   att::GenerateModelInfo(graphs, model_info_list);
@@ -919,6 +1419,7 @@ TEST_F(TestGenAddLayerNormalModelInfoE2E, case1) {
   std::cout << "run bash success!" << std::endl;
 }
 
+// 用于看护三阶段单独简化构图+一/二阶段构图
 TEST_F(TestGenAddLayerNormalModelInfoE2E, case2) {
   std::vector<ascir::AscGraph> graphs;
   std::string json_info;
