@@ -31,37 +31,27 @@ class FusionStatisticWriter {
 
   void ClearHistoryFile();
 
-  void Finalize();
+  void WriteAllFusionInfoToJsonFile();
 
  private:
   explicit FusionStatisticWriter();
 
   virtual ~FusionStatisticWriter();
 
-  void WriteAllFusionInfoToJsonFile();
-
-  void WriteFusionInfoToJsonFile(const std::string &file_name, const std::string &session_and_graph_id);
-
-  void WriteJsonFile(const std::string &file_name, const std::map<std::string, FusionInfo> &graph_fusion_info_map,
-                     const std::map<std::string, FusionInfo> &buffer_fusion_info_map,
-                     const string &session_and_graph_id);
-
-  void SaveFusionTimesToJson(const std::map<std::string, FusionInfo> &fusion_info_map, const string &graph_type,
-                             json &js) const;
-                             
   void GetFusionResultFilePath();
-
-  bool OpenJsonFile(const std::string &file_name);
-
-  bool WriteSpecialCharacterToJsonFile(const std::string &file_name, const std::string &str);
 
   std::string RealPath(const string &file_name) const;
 
-  std::string ConstructTempFileName();
+  std::string ConstructTempFileName() const;
+
+  void SaveAllFusionInfoToJson(json &json_data) const;
+
+  void SaveFusionInfoToJson(const std::string &session_and_graph_id, json &json_data) const;
+
+  void SaveFusionTimesToJson(const std::map<std::string, FusionInfo> &fusion_info_map,
+                             const string &graph_type, json &json_data) const;
 
   std::mutex file_mutex_;
-
-  std::ofstream file_;
 
   std::string fusion_result_path_ = "";
 };

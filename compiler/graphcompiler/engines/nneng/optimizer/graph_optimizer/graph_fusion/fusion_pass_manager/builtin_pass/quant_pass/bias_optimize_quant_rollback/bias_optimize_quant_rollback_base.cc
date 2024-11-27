@@ -307,30 +307,25 @@ Status BiasOptimizeQuantRollbackBase::SetQuantParameters(const ge::NodePtr &cube
   return SUCCESS;
 }
 
-ge::GeTensorPtr BiasOptimizeQuantRollbackBase::CreateBiasTensor(const int64_t co) const {
-  std::unique_ptr<int32_t[]> bias_data_temp(new (std::nothrow) int32_t[co]());
+ge::GeTensorPtr BiasOptimizeQuantRollbackBase::CreateBiasTensor(ge::GeShape &bias_shape) const {
+  int64_t size = bias_shape.GetShapeSize();
+  std::unique_ptr<int32_t[]> bias_data_temp(new (std::nothrow) int32_t[size]());
   FE_CHECK(bias_data_temp == nullptr, FE_LOGW("biasDataTemp is nullptr"), return nullptr);
-  for (int64_t i = 0; i < co; i++) {
+  for (int64_t i = 0; i < size; i++) {
     bias_data_temp[i] = 0;
   }
-
   ge::GeTensorDesc tmp_desc;
   ge::GeTensorPtr bias_ptr = nullptr;
-  FE_MAKE_SHARED(
-      bias_ptr = std::make_shared<ge::GeTensor>(tmp_desc, reinterpret_cast<uint8_t *>(bias_data_temp.get()),
-                                                co * sizeof(int32_t)),
-      return nullptr);
-
-  // update weights
-  ge::GeShape bias_shape({co});
+  GE_MAKE_SHARED(bias_ptr = std::make_shared<ge::GeTensor>(tmp_desc, reinterpret_cast<uint8_t *>(bias_data_temp.get()),
+                                                           size * sizeof(int32_t)),
+                 return nullptr);
   bias_ptr->MutableTensorDesc().SetShape(bias_shape);
   bias_ptr->MutableTensorDesc().SetDataType(ge::DT_INT32);
-  Status ret = bias_ptr->SetData(reinterpret_cast<uint8_t *>(bias_data_temp.get()), co * sizeof(int32_t));
-  if (ret != SUCCESS) {
+  Status ret = bias_ptr->SetData(reinterpret_cast<uint8_t *>(bias_data_temp.get()), size * sizeof(int32_t));
+  if (ret != ge::GRAPH_SUCCESS) {
     FE_LOGW("set bias data failed!");
     return nullptr;
   }
-
   return bias_ptr;
 }
 
@@ -382,6 +377,12 @@ Status BiasOptimizeQuantRollbackBase::UpdateCubeInputDesc(const ge::NodePtr &cub
 
 Status BiasOptimizeQuantRollbackBase::CreateBiasInput(ge::ComputeGraph &graph, ge::NodePtr &cube_node,
                                                       const int64_t &co) {
+  ge::GeShape bias_shape({co});
+  return CreateBiasInput(graph, cube_node, bias_shape);
+}
+
+Status BiasOptimizeQuantRollbackBase::CreateBiasInput(ge::ComputeGraph &graph, ge::NodePtr &cube_node,
+                                                      ge::GeShape &bias_shape) {
   FE_LOGD("Cube node[name:%s] has no bias, create bias and set data", cube_node->GetName().c_str());
   FE_LOGD("The cube node has %ld input data Anchors.", cube_node->GetAllInDataAnchors().size());
   /* Get Conv Weight filter */
@@ -390,7 +391,7 @@ Status BiasOptimizeQuantRollbackBase::CreateBiasInput(ge::ComputeGraph &graph, g
     return FAILED;
   }
 
-  ge::GeTensorPtr bias_ptr = CreateBiasTensor(co);
+  ge::GeTensorPtr bias_ptr = CreateBiasTensor(bias_shape);
   if (bias_ptr == nullptr) {
     return PARAM_INVALID;
   }
@@ -404,7 +405,6 @@ Status BiasOptimizeQuantRollbackBase::CreateBiasInput(ge::ComputeGraph &graph, g
     return FAILED;
   }
 
-  ge::GeShape bias_shape({co});
   ge::GeTensorDesc input_desc0 = cube_node->GetOpDesc()->GetInputDesc(0);
   ge::Format input_desc0_origin_format = input_desc0.GetOriginFormat();
   if (UpdateBiasOutputDesc(cube_node, bias_shape, input_desc0_origin_format, BIAS_INPUT_INDEX) != SUCCESS) {
@@ -435,6 +435,22 @@ bool BiasOptimizeQuantRollbackBase::IsCubeNeedBiasInput(ge::NodePtr cube_node) {
   return !IsCubeHasBiasInput(cube_node);
 }
 
+Status BiasOptimizeQuantRollbackBase::ProcessBiasInput(ge::ComputeGraph &graph, ge::NodePtr &cube_node) {
+  if (IsCubeNeedBiasInput(cube_node)) {
+    int64_t co = 1;
+    if (GetCoValue(cube_node, co) != SUCCESS) {
+      REPORT_FE_ERROR("[GraphOpt][AvgPolQntPcsFus][BiasOpti] Get node[%s] co value.", cube_node->GetName().c_str());
+      return FAILED;
+    }
+    if (CreateBiasInput(graph, cube_node, co) != SUCCESS) {
+      REPORT_FE_ERROR("[GraphOpt][AvgPolQntPcsFus][BiasOpti] Create cube node[%s] bias input failed.",
+                      cube_node->GetName().c_str());
+      return FAILED;
+    }
+  }
+  return SUCCESS;
+}
+
 Status BiasOptimizeQuantRollbackBase::BiasOptimize(ge::ComputeGraph &graph, ge::NodePtr &cube_node,
                                                    ge::NodePtr &dequant_node, ge::NodePtr &quant_node,
                                                    vector<ge::NodePtr> &fusion_nodes) {
@@ -452,17 +468,9 @@ Status BiasOptimizeQuantRollbackBase::BiasOptimize(ge::ComputeGraph &graph, ge::
                     cube_node->GetName().c_str());
     return FAILED;
   }
-  if (IsCubeNeedBiasInput(cube_node)) {
-    int64_t co = 1;
-    if (GetCoValue(cube_node, co) != SUCCESS) {
-      REPORT_FE_ERROR("[GraphOpt][AvgPolQntPcsFus][BiasOpti] Get node[%s] co value.", cube_node->GetName().c_str());
-      return FAILED;
-    }
-    if (CreateBiasInput(graph, cube_node, co) != SUCCESS) {
-      REPORT_FE_ERROR("[GraphOpt][AvgPolQntPcsFus][BiasOpti] Create cube node[%s] bias input failed.",
-                      cube_node->GetName().c_str());
-      return FAILED;
-    }
+  if (ProcessBiasInput(graph, cube_node) != SUCCESS) {
+    REPORT_FE_ERROR("[GraphOpt][AvgPolQntPcsFus][BiasOpti] Process node[%s] bias failed.", cube_node->GetNamePtr());
+    return FAILED;
   }
   /* The Bias already exists, we create a new host op
    * Crete Host Cpu Op for Bias Optimization

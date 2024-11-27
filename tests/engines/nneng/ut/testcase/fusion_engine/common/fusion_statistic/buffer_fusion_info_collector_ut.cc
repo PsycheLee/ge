@@ -153,18 +153,6 @@ TEST_F(BUFFER_FUSION_INFO_COLLECTOR_UTEST, count_buffer_fusion_times_test2) {
   EXPECT_EQ(count, 3);
 }
 
-TEST_F(BUFFER_FUSION_INFO_COLLECTOR_UTEST, write_special_char_to_json1) {
-  bool ret = true;
-  ret = FusionStatisticWriter::Instance().WriteSpecialCharacterToJsonFile("fusion_result_1.json", ",");
-  EXPECT_EQ(ret, true);
-}
-
-TEST_F(BUFFER_FUSION_INFO_COLLECTOR_UTEST, write_special_char_to_json2) {
-  bool ret = true;
-  ret = FusionStatisticWriter::Instance().WriteSpecialCharacterToJsonFile("", ",");
-  EXPECT_EQ(ret, false);
-}
-
 TEST_F(BUFFER_FUSION_INFO_COLLECTOR_UTEST, fusion_result_json_with_env) {
   Configuration& config = Configuration::Instance(fe::AI_CORE_NAME);
   std::string path = GetCurpath() + "../../../../../../ascend_work_path";
@@ -230,7 +218,7 @@ TEST_F(BUFFER_FUSION_INFO_COLLECTOR_UTEST, write_fusion_info_and_clear_history_f
   fs_instance.UpdateBufferFusionEffectTimes(fusion_info3);
   fs_instance.UpdateBufferFusionMatchTimes(fusion_info4);
   fs_instance.UpdateBufferFusionEffectTimes(fusion_info4);
-  FusionStatisticWriter::Instance().Finalize();
+  FusionStatisticWriter::Instance().WriteAllFusionInfoToJsonFile();
 
   fs_instance.UpdateGraphFusionMatchTimes(fusion_info5);
   fs_instance.UpdateGraphFusionEffectTimes(fusion_info5);
@@ -240,6 +228,6 @@ TEST_F(BUFFER_FUSION_INFO_COLLECTOR_UTEST, write_fusion_info_and_clear_history_f
   fs_instance.UpdateBufferFusionEffectTimes(fusion_info7);
   fs_instance.UpdateBufferFusionMatchTimes(fusion_info8);
   fs_instance.UpdateBufferFusionEffectTimes(fusion_info8);
-  FusionStatisticWriter::Instance().Finalize();
+  FusionStatisticWriter::Instance().WriteAllFusionInfoToJsonFile();
   FusionStatisticWriter::Instance().ClearHistoryFile();
 }

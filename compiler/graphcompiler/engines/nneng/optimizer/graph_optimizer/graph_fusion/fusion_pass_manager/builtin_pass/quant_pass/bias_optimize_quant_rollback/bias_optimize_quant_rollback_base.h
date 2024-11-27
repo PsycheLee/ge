@@ -118,10 +118,17 @@ class BiasOptimizeQuantRollbackBase : public PatternFusionBasePass {
   Status SetQuantParameters(const ge::NodePtr &cube_node, const ge::NodePtr &quant_node) const;
 
   /*
+   * process bias input for cube node
+   */
+  virtual Status ProcessBiasInput(ge::ComputeGraph &graph, ge::NodePtr &cube_node);
+
+  /*
    * create bias input for cube node
    * value is all zero, case bias optimize will insert host op
    */
   Status CreateBiasInput(ge::ComputeGraph &graph, ge::NodePtr &cube_node, const int64_t &co);
+
+  Status CreateBiasInput(ge::ComputeGraph &graph, ge::NodePtr &cube_node, ge::GeShape &bias_shape);
 
   // judge cube node has bias input or not
   bool IsCubeHasBiasInput(ge::NodePtr cube_node) const;
@@ -262,7 +269,7 @@ class BiasOptimizeQuantRollbackBase : public PatternFusionBasePass {
   Status Fusion(ge::ComputeGraph &graph, Mapping &mapping, vector<ge::NodePtr> &fusion_nodes) override;
 
  private:
-  ge::GeTensorPtr CreateBiasTensor(const int64_t co) const;
+  ge::GeTensorPtr CreateBiasTensor(ge::GeShape &bias_shape) const;
   ge::NodePtr CreateBiasNode(ge::ComputeGraph &graph, const ge::GeTensorPtr &bias_ptr,
                              const ge::NodePtr &cube_node) const;
   Status UpdateBiasOutputDesc(const ge::NodePtr &cube_node, const ge::GeShape &shape, const ge::Format &format,

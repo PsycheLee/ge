@@ -315,6 +315,8 @@ class FEGraphOptimizer : public ge::GraphOptimizer {
 
   Status HeavyFormatPropagate(ge::ComputeGraph &graph, HeavyFormatPropagationPtr heavy_format_prop_ptr);
 
+  bool CheckExportFusionResCond(ge::ComputeGraph &graph) const;
+
  private:
   // op info mgr
   FEOpsKernelInfoStorePtr ops_kernel_info_store_ptr_;

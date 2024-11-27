@@ -2135,6 +2135,8 @@ TEST_F(UTEST_fusion_engine_op_compiler, update_compile_params_1)
   CheckOpCompileAttr(op_desc2, "dsl", false);
   CheckOpCompileAttr(op_desc3, "dsl, tik", false);
   CheckOpCompileAttr(op_desc4, "", false);
+  auto fe_graph_optimizer_ptr = std::make_shared<FEGraphOptimizer>(ops_kernel_info_store_ptr_);
+  EXPECT_EQ(fe_graph_optimizer_ptr->CheckExportFusionResCond(*graph), false);
 }
 
 TEST_F(UTEST_fusion_engine_op_compiler, update_compile_params_2)

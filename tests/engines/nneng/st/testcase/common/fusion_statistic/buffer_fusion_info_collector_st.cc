@@ -218,7 +218,7 @@ TEST_F(BUFFER_FUSION_INFO_COLLECTOR_STEST, write_fusion_info_and_clear_history_f
   fs_instance.UpdateBufferFusionEffectTimes(fusion_info3);
   fs_instance.UpdateBufferFusionMatchTimes(fusion_info4);
   fs_instance.UpdateBufferFusionEffectTimes(fusion_info4);
-  FusionStatisticWriter::Instance().Finalize();
+  FusionStatisticWriter::Instance().WriteAllFusionInfoToJsonFile();
 
   fs_instance.UpdateGraphFusionMatchTimes(fusion_info5);
   fs_instance.UpdateGraphFusionEffectTimes(fusion_info5);
@@ -228,6 +228,6 @@ TEST_F(BUFFER_FUSION_INFO_COLLECTOR_STEST, write_fusion_info_and_clear_history_f
   fs_instance.UpdateBufferFusionEffectTimes(fusion_info7);
   fs_instance.UpdateBufferFusionMatchTimes(fusion_info8);
   fs_instance.UpdateBufferFusionEffectTimes(fusion_info8);
-  FusionStatisticWriter::Instance().Finalize();
+  FusionStatisticWriter::Instance().WriteAllFusionInfoToJsonFile();
   FusionStatisticWriter::Instance().ClearHistoryFile();
 }
