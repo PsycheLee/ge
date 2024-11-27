@@ -17,11 +17,29 @@
 #include "base/att_const_values.h"
 #include "common_utils/log.h"
 #include "common_utils/error_code.h"
+#include "util/duration.h"
 #include "gen_model_info/gen_model_info.h"
 #include "tiling_code_generator.h"
 #include "decision_tree/decision_tree_gen.h"
 
 namespace att {
+namespace {
+uint32_t GetDurationLevel(const std::map<std::string, std::string> &options) {
+  uint32_t duration_level = 0U;
+  const auto iter_duration_level = options.find(kDurationLevelName);
+  if (iter_duration_level != options.end()) {
+    try {
+      duration_level =
+        static_cast<uint32_t>(std::stoi(iter_duration_level->second));
+    } catch (...) {
+      ATTLOGW("Invalid %s[%s], set default value[0].", kDurationLevelName.c_str(),
+        iter_duration_level->second.c_str());
+    }
+  }
+  return duration_level;
+}
+}
+
 static void InitialzeConfig(TilingCodeGenConfig &generator_config, std::map<std::string, std::string> &options) {
   generator_config.type = TilingImplType::HIGH_PERF;
   generator_config.path = options[kOutputFilePath];
@@ -63,6 +81,8 @@ bool GenTilingImpl(const std::string &op_name, const std::vector<ge::AscGraph> &
     if (graphs.empty()) {
       return false;
     }
+    const auto duration_level = GetDurationLevel(options);
+    DurationInitGuard duration_init_guard(duration_level);
     if (options.find(kOutputFilePath) == options.end()) {
       options[kOutputFilePath] = kDefaultFilePath;
     }
@@ -110,6 +130,8 @@ bool GenTilingImplAutoFuse(const std::string &op_name, const std::vector<ge::Asc
     if (graphs.empty()) {
       return false;
     }
+    const auto duration_level = GetDurationLevel(options);
+    DurationInitGuard duration_init_guard(duration_level);
     if (options.find(kTilingDataTypeName) == options.end()) {
       std::string graph_name = graphs[0].GetName();
       options[kTilingDataTypeName] = graph_name + "TilingData";

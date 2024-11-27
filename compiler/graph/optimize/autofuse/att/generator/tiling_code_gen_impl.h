@@ -63,6 +63,7 @@ class TilingCodeGenImpl {
   void GenParseInfo();
   void GenPostTiling();
   void GenIncludeMacro();
+  void GenDurationCommonCode();
   Status GenHardwareCons();
   Status GenPipeTypeObj();
   Status GenGetObj();

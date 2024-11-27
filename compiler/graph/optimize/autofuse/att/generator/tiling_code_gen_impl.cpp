@@ -18,6 +18,7 @@
 #include <set>
 #include "args_manager.h"
 #include "log.h"
+#include "util/duration.h"
 #include "base_types_printer.h"
 #include "solver_pass_manager.h"
 #include "base/att_const_values.h"
@@ -108,6 +109,9 @@ void TilingCodeGenImpl::GenIncludeMacro() {
   tiling_func_.AddLine("#include <memory.h>");
   tiling_func_.AddLine("#include <iostream>");
   tiling_func_.AddLine("#include <algorithm>");
+  tiling_func_.AddLine("#include <chrono>");
+  tiling_func_.AddLine("#include <cstdint>");
+  tiling_func_.AddLine("#include <string>");
   if (config_.with_tiling_ctx) {
     tiling_func_.AddLine("#include \"runtime2_util.h\"");
   }
@@ -119,6 +123,13 @@ void TilingCodeGenImpl::GenIncludeMacro() {
     tiling_func_.AddLine("#define OP_LOGI(OP_NAME, info, ...)  ");
     tiling_func_.AddLine("#define OP_LOGW(OP_NAME, info, ...)  ");
     tiling_func_.AddLine("#define OP_LOGE(OP_NAME, info, ...)  ");
+  }
+}
+
+void TilingCodeGenImpl::GenDurationCommonCode() {
+  const auto duration_common_code = DurationGenCommonCode();
+  if (!duration_common_code.empty()) {
+   tiling_func_.AddLine(duration_common_code);
   }
 }
 
@@ -200,6 +211,7 @@ Status TilingCodeGenImpl::GenTiling(std::map<std::string, std::string> &tiling_r
   }
   GenIncludeMacro();
   tiling_func_.AddLine("#define OP_NAME \"" + op_name_ + "\"");
+  GenDurationCommonCode();
   GenConfig();
   GenCommonSolver();
   tiling_func_.AddLine("namespace optiling {");
@@ -621,6 +633,10 @@ void TilingCodeGenImpl::GenEntrance() {
                          " &tiling_data, gert::TilingContext *context, int32_t tilingCaseId) {");
   } else {
     tiling_func_.AddLine("bool GetTiling(" + config_.tiling_data_type_name + " &tiling_data, int32_t tilingCaseId) {");
+  }
+  auto duration_code = DurationGuardGenCode(TilingFuncDurationType::TILING_FUNC_DURATION_TOTAL);
+  if (!duration_code.empty()) {
+    tiling_func_.AddLine(std::string("  ") + duration_code);
   }
   tiling_func_.AddLine("  OP_LOGI(OP_NAME, \"Start calculate tiling.\");");
   tiling_func_.AddLine("  bool ret = false;");

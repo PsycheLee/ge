@@ -1,0 +1,153 @@
+/**
+ * Copyright (c) Huawei Technologies Co., Ltd. 2024 All rights reserved.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+#ifndef ATT_DURATION_H_
+#define ATT_DURATION_H_
+
+#include <string>
+#include <chrono>
+#include <cstdint>
+#include "log.h" 
+
+namespace att {
+// for compile
+enum class DurationType {
+  DURATION_GEN_MODEL_INFO = 0,
+  DURATION_MAX,
+};
+
+struct DurationDef {
+  std::string name;
+  uint32_t level;
+};
+
+class Duration {
+ public:
+  explicit Duration(const std::string &name): name_(name) {}
+
+  ~Duration() {
+    Print();
+  }
+  void Begin() {
+    call_start_ = Now();
+  }
+
+  void End() {
+    auto now = Now();
+    uint64_t duration = now - call_start_;
+    total_count_++;
+    total_time_ += duration;
+    if (now > max_time_) {
+      max_time_ = now;
+    }
+    if (now < min_time_) {
+      min_time_ = now;
+    }
+  }
+
+ private:
+  void Print() {
+    if (total_count_ == 0ULL) {
+      return;
+    }
+    ATTEVENT("Duration record: name[%s], total_count[%lu], total_time[%lu], max_time[%lu], min_time[%lu], average_time[%lu].",
+      name_.c_str(), total_count_, total_time_, max_time_, min_time_,
+      static_cast<uint64_t>(total_count_ / total_count_));
+  } 
+
+  uint64_t Now() {
+    static auto zero = std::chrono::system_clock::now();
+    auto now = std::chrono::duration_cast<std::chrono::nanoseconds>(
+      std::chrono::system_clock::now() - zero).count();
+    return static_cast<uint64_t>(now);
+  }
+
+  std::string name_;
+  uint64_t total_count_ = 0ULL;
+  uint64_t total_time_ = 0ULL;
+  uint64_t max_time_ = 0ULL;
+  uint64_t min_time_ = UINT64_MAX;
+  uint64_t call_start_ = 0ULL;
+};
+
+struct DurationInfo {
+  uint32_t level;
+  std::unique_ptr<Duration> stat;
+};
+
+class DurationManager {
+ public:
+  static DurationManager &GetInstance();
+
+  DurationManager();
+  
+  void AddDuration(const uint32_t type, const std::string &name, const uint32_t level);
+
+  void Begin(const DurationType type);
+
+  void End(const DurationType type);
+ private:
+  DurationInfo duration_infos_[static_cast<uint32_t>(DurationType::DURATION_MAX)];
+};
+
+class DurationInitGuard {
+ public:
+  explicit DurationInitGuard(const uint32_t level);
+  ~DurationInitGuard();
+};
+
+void DurationInit(const uint32_t level);
+void DurationFinalize();
+
+void DurationBegin(const DurationType type);
+
+void DurationEnd(const DurationType type);
+
+class DurationGuard {
+ public:
+  explicit DurationGuard(const DurationType type) : type_(type)
+  {
+    DurationBegin(type);
+  }
+
+  ~DurationGuard() {
+    DurationEnd(type_);
+  }
+ private:
+  DurationType type_;
+};
+
+#define DURATION_GUARD(type) DurationGuard g_duration##__COUNTER__(type)
+
+// for generate tiling func
+enum class TilingFuncDurationType {
+  TILING_FUNC_DURATION_TOTAL = 0,
+  TILING_FUNC_DURATION_DOTILING,
+  TILING_FUNC_DURATION_MAX,
+};
+
+extern DurationDef g_TilingFuncDurationDef[static_cast<uint32_t>(
+  TilingFuncDurationType::TILING_FUNC_DURATION_MAX)];
+
+std::string DurationGenCommonCode();
+
+std::string DurationBeginGenCode(const TilingFuncDurationType type);
+
+std::string DurationEndGenCode(const TilingFuncDurationType type);
+
+std::string DurationGuardGenCode(const TilingFuncDurationType type);
+} //namespace att
+
+#endif  // ATT_DURATION_H_

@@ -18,6 +18,7 @@
 #include "args_manager.h"
 #include "solver_pass_manager.h"
 #include "log.h"
+#include "util/duration.h"
 #ifdef API_TILING_GEN
 #include "gen_model_info/api_tiling_gen/gen_api_tiling.h"
 #endif
@@ -387,16 +388,36 @@ void HighPerfTilingCodeGenImpl::GenEntranceFunc() {
   }
   tiling_func_.AddLine("  } else {");
   tiling_func_.AddLine("    OP_LOGD(OP_NAME, \"Calculate the tiling data for tilingCaseId %d.\", tilingCaseId);");
+  const auto duration_begin_code = DurationBeginGenCode(TilingFuncDurationType::TILING_FUNC_DURATION_DOTILING);
+  const auto duration_end_code = DurationEndGenCode(TilingFuncDurationType::TILING_FUNC_DURATION_DOTILING);
   if (config_.with_tiling_ctx) {
     if (config_.gen_extra_infos) {
       tiling_func_.AddLine("    if (CheckandSetInput(tiling_data, context, tilingCaseId)) {");
+      if (!duration_begin_code.empty()) {
+        tiling_func_.AddLine(std::string("      ") + duration_begin_code);
+      }
       tiling_func_.AddLine("      ret = DoOpTiling(tiling_data, context, tilingCaseId);");
+      if (!duration_end_code.empty()) {
+        tiling_func_.AddLine(std::string("      ") + duration_end_code);
+      }
       tiling_func_.AddLine("    }");
     } else {
+      if (!duration_begin_code.empty()) {
+        tiling_func_.AddLine(std::string("    ") + duration_begin_code);
+      }
       tiling_func_.AddLine("    ret = DoOpTiling(tiling_data, context, tilingCaseId);");
+      if (!duration_end_code.empty()) {
+        tiling_func_.AddLine(std::string("    ") + duration_end_code);
+      }
     }
   } else {
+    if (!duration_begin_code.empty()) {
+      tiling_func_.AddLine(std::string("    ") + duration_begin_code);
+    }
     tiling_func_.AddLine("    ret = DoOpTiling(tiling_data, tilingCaseId);");
+    if (!duration_end_code.empty()) {
+      tiling_func_.AddLine(std::string("    ") + duration_end_code);
+    }
   }
   tiling_func_.AddLine("    tiling_data.set_tiling_key(tilingCaseId);");
   tiling_func_.AddLine("    OP_LOGD(OP_NAME, \"Finish calculating the tiling data for tilingCaseId %d.\", tilingCaseId);");

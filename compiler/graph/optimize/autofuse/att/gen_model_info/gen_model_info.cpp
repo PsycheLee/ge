@@ -23,6 +23,7 @@
 #include "pass/pass_mgr.h"
 #include "nlohmann/json.hpp"
 #include "util/base_types_printer.h"
+#include "util/duration.h"
 #include "api_tiling_gen/gen_api_tiling.h"
 #include "base/att_const_values.h"
 #include "util/thread_local_context.h"
@@ -38,6 +39,7 @@ const std::string kModelInfoFilePath = "./";
 
 Status GenerateModelInfo(const ge::AscGraph &graph, ModelInfo &model_info, TuningSpacePtr &tuning_space,
                          const uint32_t tiling_case_id) {
+  DURATION_GUARD(DurationType::DURATION_GEN_MODEL_INFO);
   model_info.tiling_case_id = tiling_case_id;
   // step1: get tuningspace from compute graph
   ATT_CHECK_NOTNULL(tuning_space, "Create tuning space failed.");

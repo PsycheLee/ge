@@ -1,0 +1,271 @@
+/**
+ * Copyright (c) Huawei Technologies Co., Ltd. 2024 All rights reserved.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+#include "duration.h"
+
+namespace att {
+namespace {
+uint32_t g_duration_level = 0U;
+DurationDef g_duration_def[static_cast<uint32_t>(DurationType::DURATION_MAX)] = {
+  {"GEN_MODEL_INFO", 0U}
+};
+}
+
+DurationManager &DurationManager::GetInstance() {
+  static DurationManager ins;
+  return ins;
+}
+
+DurationManager::DurationManager() {
+  for (uint32_t index = 0U; index < static_cast<uint32_t>(
+    DurationType::DURATION_MAX); index++) {
+    AddDuration(index, g_duration_def[index].name, g_duration_def[index].level);
+  }
+}
+
+void DurationManager::AddDuration(const uint32_t type, const std::string &name, const uint32_t level) {
+  duration_infos_[type].level = level;
+  duration_infos_[type].stat = std::unique_ptr<Duration>(new(std::nothrow) Duration(name));
+  if (duration_infos_[type].stat == nullptr) {
+    ATTLOGW("Create Duration failed.");
+  }
+}
+
+void DurationManager::Begin(const DurationType type) {
+  const auto &stat = duration_infos_[static_cast<int32_t>(type)].stat;
+  if (stat == nullptr) {
+    return;
+  }
+  stat->Begin();
+}
+
+void DurationManager::End(const DurationType type) {
+  const auto &stat = duration_infos_[static_cast<int32_t>(type)].stat;
+  if (stat == nullptr) {
+    return;
+  }
+  stat->End();
+}
+
+DurationInitGuard::DurationInitGuard(const uint32_t level) {
+  DurationInit(level);
+}
+
+DurationInitGuard::~DurationInitGuard() {
+  DurationFinalize();
+}
+
+void DurationInit(const uint32_t level) {
+  g_duration_level = level;
+}
+
+void DurationFinalize() {
+  g_duration_level = 0U;
+}
+
+void DurationBegin(const DurationType type) {
+  if (g_duration_level > g_duration_def[static_cast<int32_t>(type)].level) {
+    DurationManager::GetInstance().Begin(type);
+  }
+}
+
+void DurationEnd(const DurationType type) {
+  if (g_duration_level > g_duration_def[static_cast<int32_t>(type)].level) {
+    DurationManager::GetInstance().End(type);
+  }
+}
+
+DurationDef g_TilingFuncDurationDef[static_cast<uint32_t>(
+  TilingFuncDurationType::TILING_FUNC_DURATION_MAX)] = {
+  {"TILING_FUNC_DURATION_TOTAL", 0U},
+  {"TILING_FUNC_DURATION_DOTILING", 0U}
+};
+
+std::string DurationGenCommonCode() {
+  if (g_duration_level == 0) {
+    return "";
+  }
+  std::string code =
+    "namespace {\n" \
+    "enum DurationType {\n";
+  int32_t duration_num = 0;
+  for (uint32_t index = 0U; index < static_cast<uint32_t>(
+    TilingFuncDurationType::TILING_FUNC_DURATION_MAX); index++) {
+    if (g_duration_level > g_TilingFuncDurationDef[index].level) {
+      if (duration_num == 0) {
+        code += ("  " + g_TilingFuncDurationDef[index].name + " = 0,\n");
+      } else {
+        code += ("  " + g_TilingFuncDurationDef[index].name + ",\n");
+      }
+      duration_num++;
+    }
+  }
+  code +=
+    "  TILING_FUNC_DURATION_MAX,\n" \
+    "};\n" \
+    "\n" \
+    "struct DurationDef {\n" \
+    "  std::string name;\n" \
+    "};\n" \
+    "\n";
+  code +=
+    "DurationDef g_duration_def[TILING_FUNC_DURATION_MAX] = {\n";
+  for (uint32_t index = 0U; index < static_cast<uint32_t>(
+    TilingFuncDurationType::TILING_FUNC_DURATION_MAX); index++) {
+    if (g_duration_level > g_TilingFuncDurationDef[index].level) {
+        code += ("  {\"" + g_TilingFuncDurationDef[index].name + "\"},\n");
+    }
+  }
+  code +=
+    "};\n" \
+    "\n" \
+    "class Duration {\n" \
+    " public:\n" \
+    "  Duration(const std::string &name): name_(name) {}\n" \
+    "\n" \
+    "  ~Duration() {\n" \
+    "    Print();\n" \
+    "  }\n" \
+    "  void Begin() {\n" \
+    "    call_start_ = Now();\n" \
+    "  }\n" \
+    "\n" \
+    "  void End() {\n" \
+    "    auto now = Now();\n" \
+    "    uint64_t duration = now - call_start_;\n" \
+    "    total_count_++;\n" \
+    "    total_time_ += duration;\n" \
+    "    if (now > max_time_) max_time_ = now;\n" \
+    "    if (now < min_time_) min_time_ = now;\n" \
+    "  }\n" \
+    "\n" \
+    "private:\n" \
+    "  void Print() {\n" \
+    "    if (total_count_ == 0ULL) return;\n" \
+    "    OP_LOGI(OP_NAME, \"Duration record: name[%s], total_count[%lu], total_time[%lu], " \
+    "max_time[%lu], min_time[%lu], average_time[%lu].\",\n" \
+    "      name_.c_str(), total_count_, total_time_, max_time_, min_time_,\n" \
+    "      static_cast<uint64_t>(total_count_ / total_count_));\n" \
+    "  } \n" \
+    "\n" \
+    "  uint64_t Now() {\n" \
+    "    static auto zero = std::chrono::system_clock::now();\n" \
+    "    auto now = std::chrono::duration_cast<std::chrono::nanoseconds>(\n" \
+    "      std::chrono::system_clock::now() - zero).count();\n" \
+    "    return static_cast<uint64_t>(now);\n" \
+    "  }\n" \
+    "\n" \
+    "  std::string name_;\n" \
+    "  uint64_t total_count_ = 0ULL;\n" \
+    "  uint64_t total_time_ = 0ULL;\n" \
+    "  uint64_t max_time_ = 0ULL;\n" \
+    "  uint64_t min_time_ = UINT64_MAX;\n" \
+    "  uint64_t call_start_ = 0ULL;\n" \
+    "};\n" \
+    "\n" \
+    "struct DurationInfo {\n" \
+    "  std::unique_ptr<Duration> stat;\n" \
+    "};\n" \
+    "\n" \
+    "class DurationManager {\n" \
+    "public:\n" \
+    "  static DurationManager &GetInstance() {\n" \
+    "    static DurationManager ins;\n" \
+    "    return ins;\n" \
+    "  }\n" \
+    "\n" \
+    "  DurationManager() {\n" \
+    "    for (uint32_t index = 0U; index < static_cast<uint32_t>(TILING_FUNC_DURATION_MAX); index++) {\n" \
+    "      AddDuration(index, g_duration_def[index].name);\n" \
+    "    }\n" \
+    "  }\n" \
+    "  \n" \
+    "  void AddDuration(const uint32_t type, const std::string &name) {\n" \
+    "    duration_infos_[type].stat = std::unique_ptr<Duration>(new(std::nothrow) Duration(name));\n" \
+    "    if (duration_infos_[type].stat == nullptr) {\n" \
+    "      OP_LOGW(OP_NAME, \"Create Duration failed.\");\n" \
+    "    }\n" \
+    "  }\n" \
+    "\n" \
+    "  void Begin(const DurationType type) {\n" \
+    "    const auto &stat = duration_infos_[type].stat;\n" \
+    "    if (stat == nullptr) {\n" \
+    "      return;\n" \
+    "    }\n" \
+    "    stat->Begin();\n" \
+    "  }\n" \
+    "\n" \
+    "  void End(const DurationType type) {\n" \
+    "    const auto &stat = duration_infos_[type].stat;\n" \
+    "    if (stat == nullptr) {\n" \
+    "      return;\n" \
+    "    }\n" \
+    "    stat->End();\n" \
+    "  }\n" \
+    "private:\n" \
+    "  DurationInfo duration_infos_[TILING_FUNC_DURATION_MAX];\n" \
+    "};\n" \
+    "\n" \
+    "static inline void DurationBegin(const DurationType type) {\n" \
+    "  DurationManager::GetInstance().Begin(type);\n" \
+    "}\n" \
+    "\n" \
+    "static inline void DurationEnd(const DurationType type) {\n" \
+    "  DurationManager::GetInstance().End(type);\n" \
+    "}\n" \
+    "\n" \
+    "class DurationGuard {\n" \
+    "public:\n" \
+    "  DurationGuard(const DurationType type) : type_(type)\n" \
+    "  {\n" \
+    "    DurationBegin(type);\n" \
+    "  }\n" \
+    "\n" \
+    "  ~DurationGuard() {\n" \
+    "    DurationEnd(type_);\n" \
+    "  }\n" \
+    "private:\n" \
+    "  DurationType type_;\n" \
+    "};\n" \
+    "\n" \
+    "#define DURATION_GUARD(type) DurationGuard g_duration##__COUNTER__(type);\n" \
+    "} // namespace\n";
+  return code;
+}
+
+std::string DurationBeginGenCode(const TilingFuncDurationType type) {
+  if (g_duration_level <= g_TilingFuncDurationDef[static_cast<int32_t>(type)].level) {
+    return "";
+  }
+  return std::string("DurationBegin(") + g_TilingFuncDurationDef[static_cast<int32_t>(
+    type)].name + ");";
+}
+
+std::string DurationEndGenCode(const TilingFuncDurationType type) {
+  if (g_duration_level <= g_TilingFuncDurationDef[static_cast<int32_t>(type)].level) {
+    return "";
+  }
+  return std::string("DurationEnd(") + g_TilingFuncDurationDef[static_cast<int32_t>(
+    type)].name + ");";
+}
+
+std::string DurationGuardGenCode(const TilingFuncDurationType type) {
+  if (g_duration_level <= g_TilingFuncDurationDef[static_cast<int32_t>(type)].level) {
+    return "";
+  }
+  return std::string("DURATION_GUARD(") +
+    g_TilingFuncDurationDef[static_cast<int32_t>(type)].name + ")";
+}
+} //namespace att
