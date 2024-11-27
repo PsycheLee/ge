@@ -298,6 +298,7 @@ TEST_F(STestMemOptRuleTest, TestImutableInput_NoSubgraph_CheckInsertIdentity) {
                 };
   auto graph = ToGeGraph(g1);
   map<AscendString, AscendString> options;
+  options[OPTION_FEATURE_BASE_REFRESHABLE] = "0";
   Session session(options);
   session.AddGraph(1, graph, options);
   std::vector<InputTensorInfo> inputs;

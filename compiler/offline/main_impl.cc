@@ -419,9 +419,9 @@ class GFlagUtils {
     flgs::SetUsageMessage(
         "usage: atc <args>\n"
         "generate offline model example:\n"
-        "atc --model=./alexnet.prototxt --weight=./alexnet.caffemodel --framework=0 --output=./domi \n"
+        "atc --model=./alexnet.prototxt --weight=./alexnet.caffemodel --framework=0 --output=./domi --soc_version=<soc_version> \n"
         "generate offline model for single op example:\n"
-        "atc --singleop=./op_list.json --output=./op_model \n"
+        "atc --singleop=./op_list.json --output=./op_model --soc_version=<soc_version> \n"
         "\n===== Basic Functionality =====\n"
         "[General]\n"
         "  --h/help            Show this help message\n"

@@ -208,7 +208,7 @@ void LlmFlowService::Finalize() {
     return GeApi::GetInstance().SafeFinalize();
   }).get();
   GE_CHK_STATUS(ret, "Failed to invoke GEFinalize");
-  worker_pool_->Destroy();
+  worker_pool_.reset();
   main_pool_.Destroy();
   GELOGI("LLM flow service finalized");
 }
@@ -613,7 +613,7 @@ ge::Status LlmFlowService::TransferCache(const llm::TransferCacheConfig &transfe
     req_info->block_indices[i] = transfer_block_config.dst_blocks[i];
   }
   for (uint32_t i = 0U; i < req_info->prompt_block_count; ++i) {
-    req_info->block_indices[i] = transfer_block_config.src_blocks[i];
+    req_info->block_indices[req_info->block_count + i] = transfer_block_config.src_blocks[i];
   }
   ge::TensorDesc req_tensor_desc(ge::Shape(std::vector<int64_t>{static_cast<int64_t>(tensor_size)}), ge::FORMAT_ND,
                                  ge::DT_UINT8);
@@ -622,8 +622,12 @@ ge::Status LlmFlowService::TransferCache(const llm::TransferCacheConfig &transfe
   std::vector<ge::Tensor> input_tensors{input_tensor};
   std::vector<TaskContext<ge::Status>> per_device_task_context;
   const auto tp_start = std::chrono::steady_clock::now();
-  const auto ret = RunFlowFunc<ge::Status>(FlowFuncType::kTransfer, input_tensors, LlmFlowService::ConvertToStatus,
-                                           per_device_task_context);
+  ge::Status ret;
+  {
+    std::lock_guard<std::mutex> lk(transfer_mu_);
+    ret = RunFlowFunc<ge::Status>(FlowFuncType::kTransfer, input_tensors, LlmFlowService::ConvertToStatus,
+                                  per_device_task_context);
+  }
   GE_CHK_STATUS_RET(ret, "[Transfer] Failed to run flow func");
   const auto &feed_end = per_device_task_context.front().time_points.front();
   const auto &tp_end = is_spmd_ ? per_device_task_context.front().time_points.back() : std::chrono::steady_clock::now();

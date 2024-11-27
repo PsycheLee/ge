@@ -8878,7 +8878,7 @@ Graph ShareGraph::BuildSwitchMergeGraph() {
 ///
 Graph ShareGraph::BuildSwitchMergeGraphWithTwoOutputs() {
   std::vector<int64_t> shape{1, 2, 3, 4};
-  auto data_1 = OP_CFG(DATA).TensorDesc(FORMAT_NCHW, DT_INT32, shape).InCnt(1).OutCnt(1).Build("data_1");
+  auto data_1 = OP_CFG(DATA).TensorDesc(FORMAT_NCHW, DT_BOOL, shape).InCnt(1).OutCnt(1).Build("data_1");
 
   auto data_2 = OP_CFG(DATA).TensorDesc(FORMAT_NCHW, DT_BOOL, {1}).InCnt(1).OutCnt(1).Build("data_2");
 

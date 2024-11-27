@@ -94,7 +94,9 @@ ge::Status LLMDataDist::Impl::LLMDataDistInitialize(const std::map<ge::AscendStr
     GE_ASSERT_TRUE((role_ == kDecoder) || (role_ == kPrompt) || (role_ == kMix), "Invalid role: %s", role_.c_str());
     const auto ret = InitFlowService(options);
     if (ret != ge::SUCCESS) {
-      GE_CHK_STATUS_RET(GeApi::GetInstance().Finalize(), "[LLMDataDist] cluster:%lu GEFinalize failed", cluster_id_);
+      if (llm_flow_service_ != nullptr) {
+        llm_flow_service_->Finalize();
+      }
       GELOGE(ret, "[Manager] initialize failed.");
       return ret;
     }

@@ -66,6 +66,7 @@ enum UpdateWorkspaces {
 class DavinciModelUt : public testing::Test {
  public:
   void SetUp() override {
+    mmSetEnv("GE_USE_STATIC_MEMORY", "4", 1);
     auto space_registry_array = SpaceRegistryFaker().BuildRegistryArray();
     ASSERT_NE(space_registry_array, nullptr);
     context_holder_with_davinci_model_ = BuildContextForCreateDavinciModel(space_registry_array);
@@ -78,6 +79,7 @@ class DavinciModelUt : public testing::Test {
   }
 
   void TearDown() override {
+    mmSetEnv("GE_USE_STATIC_MEMORY", "0", 1);
     SetAllDavinciModelExMemoryNull();
     SetAllStreamNull();
   }

@@ -1404,7 +1404,7 @@ Status DavinciModel::InitDataOp(const ComputeGraphPtr &graph, const NodePtr &nod
   }
 
   index_to_data[data_index] = op_desc;
-  if (feature_base_refreshable_) {
+  if (feature_base_refreshable_ && !support_extend_memory_full_) {
     return SUCCESS;
   }
 
@@ -1939,7 +1939,7 @@ Status DavinciModel::InitNetOutput(const ComputeGraphPtr &graph, const NodePtr &
   GELOGI("Init NetOutput node: %s, model id:%u", op_desc->GetName().c_str(), model_id_);
   output_op_list.push_back(op_desc);
   has_output_node_ = true;
-  if (feature_base_refreshable_) {
+  if (feature_base_refreshable_ && !support_extend_memory_full_) {
     return SUCCESS;
   }
 

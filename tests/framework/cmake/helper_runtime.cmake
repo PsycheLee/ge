@@ -50,7 +50,6 @@ set(HELPER_RUNTIME_SRC
     ${AIR_CODE_DIR}/runtime/heterogeneous/deploy/abnormal_status_handler/device_abnormal_status_handler.cc
     ${AIR_CODE_DIR}/runtime/heterogeneous/deploy/execfwk/executor_manager.cc
     ${AIR_CODE_DIR}/runtime/heterogeneous/deploy/execfwk/builtin_executor_client.cc
-    ${AIR_CODE_DIR}/runtime/heterogeneous/deploy/execfwk/builtin_proxy_client.cc
     ${AIR_CODE_DIR}/runtime/heterogeneous/deploy/execfwk/builtin_thread_client.cc
     ${AIR_CODE_DIR}/runtime/heterogeneous/deploy/execfwk/ps_executor_client.cc
     ${AIR_CODE_DIR}/runtime/heterogeneous/deploy/execfwk/pne_executor_client.cc

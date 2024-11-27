@@ -1496,6 +1496,15 @@ TEST_F(UtestGeApi, CheckOptionsValid_featureBaseRefreshable) {
   EXPECT_NE(GEInitialize(options), SUCCESS);
 }
 
+TEST_F(UtestGeApi, CheckOptionsValid_StaticMemoryPolicyEnablefeatureBaseRefreshable) {
+  std::map<std::string, std::string> options;
+  options.emplace(ge::STATIC_MEMORY_POLICY, "4");
+  EXPECT_EQ(GEInitialize(options), SUCCESS);
+  std::string value;
+  ASSERT_EQ(GetThreadLocalContext().GetOption(ge::OPTION_FEATURE_BASE_REFRESHABLE, value), GRAPH_SUCCESS);
+  EXPECT_EQ(value, "1");
+}
+
 TEST_F(UtestGeApi, NumSessions) {
   EXPECT_EQ(GEFinalize(), SUCCESS);
   EXPECT_EQ(SessionUtils::NumSessions(), 0U);
