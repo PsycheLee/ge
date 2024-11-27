@@ -39,22 +39,15 @@ void Add_Layer_Norm_Normal_BeforeAutofuseV2(AscGraph &graph, std::vector<std::ve
   auto a = graph.CreateAxis("A", A, ranges[0][0], ranges[0][1]);
   auto r = graph.CreateAxis("R", R, ranges[1][0], ranges[1][1]);
   auto bl = graph.CreateAxis("BL", BL);
-
+  auto x1 = Data("x1", graph, ge::DT_FLOAT16, {a.id, r.id}, {A, R}, {R, ONE}, 0, {{0, -2}, {-1}}, ge::FORMAT_ND);
+  auto x2 = Data("x2", graph, ge::DT_FLOAT16, {a.id, r.id}, {A, R}, {R, ONE}, 1, {{0, -2}, {-1}}, ge::FORMAT_ND);
+  auto bias = Data("bias", graph, ge::DT_FLOAT16, {a.id, r.id}, {A, R}, {R, ONE}, 4, {{0, -2}, {-1}}, ge::FORMAT_ND);
+  auto one = TbufData("one", graph, ge::DT_FLOAT, {bl.id}, {BL}, {ONE});
+  auto beta = Data("beta", graph, ge::DT_FLOAT16, {r.id}, {R}, {ONE}, 3, {{0, -1}}, ge::FORMAT_ND);
+  auto gamma = Data("gamma", graph, ge::DT_FLOAT16, {r.id}, {R}, {ONE}, 2, {{0, -1}}, ge::FORMAT_ND);
   LOOP(a) {
     LOOP(r) {
       LOOP(bl) {
-        auto x1 = Data("x1", graph, ge::DT_FLOAT16, {a.id, r.id, bl.id}, {A, R, ONE}, {R, ONE, ZERO}, 0,
-                       {{0, -2}, {-1}, {INT64_MAX}}, ge::FORMAT_ND);
-        auto x2 = Data("x2", graph, ge::DT_FLOAT16, {a.id, r.id, bl.id}, {A, R, ONE}, {R, ONE, ZERO}, 1,
-                       {{0, -2}, {-1}, {INT64_MAX}}, ge::FORMAT_ND);
-        auto bias = Data("bias", graph, ge::DT_FLOAT16, {a.id, r.id, bl.id}, {A, R, ONE}, {R, ONE, ZERO}, 4,
-                         {{0, -2}, {-1}, {INT64_MAX}}, ge::FORMAT_ND);
-        auto one = TbufData("one", graph, ge::DT_FLOAT, {a.id, r.id, bl.id}, {ONE, ONE, BL}, {ZERO, ZERO, ONE});
-        auto beta = Data("beta", graph, ge::DT_FLOAT16, {a.id, r.id, bl.id}, {ONE, R, ONE}, {ZERO, ONE, ZERO}, 3,
-                         {{INT64_MAX}, {-1}, {INT64_MAX}}, ge::FORMAT_ND);
-        auto gamma = Data("gamma", graph, ge::DT_FLOAT16, {a.id, r.id, bl.id}, {ONE, R, ONE}, {ZERO, ONE, ZERO}, 2,
-                          {{INT64_MAX}, {-1}, {INT64_MAX}}, ge::FORMAT_ND);
-
         auto x1Local = Load("x1Local", x1);
         auto x2Local = Load("x2Local", x2);
         auto biasLocal = Load("biasLocal", bias);
@@ -131,18 +124,14 @@ void Add_Layer_Norm_Slice_BeforeAutofuseV2(AscGraph &graph, std::vector<std::vec
   // 定义轴
   auto a = graph.CreateAxis("A", A, ranges[0][0], ranges[0][1]);
   auto r = graph.CreateAxis("R", R, ranges[1][0], ranges[1][1]);
-
+  auto x1 = Data("x1", graph, ge::DT_FLOAT16, {a.id, r.id}, {A, R}, {R, ONE}, 0, {{0, -2}, {-1}}, ge::FORMAT_ND);
+  auto x2 = Data("x2", graph, ge::DT_FLOAT16, {a.id, r.id}, {A, R}, {R, ONE}, 1, {{0, -2}, {-1}}, ge::FORMAT_ND);
+  auto bias =
+      Data("bias", graph, ge::DT_FLOAT16, {a.id, r.id}, {A, R}, {R, ONE}, 4, {{0, -2}, {-1}}, ge::FORMAT_ND);
+  auto beta = Data("beta", graph, ge::DT_FLOAT16, {r.id}, {R}, {ONE}, 3, {{0, -1}}, ge::FORMAT_ND);
+  auto gamma = Data("gamma", graph, ge::DT_FLOAT16, {r.id}, {R}, {ONE}, 2, {{0, -1}}, ge::FORMAT_ND);
   LOOP(a) {
     LOOP(r) {
-      auto x1 = Data("x1", graph, ge::DT_FLOAT16, {a.id, r.id}, {A, R}, {R, ONE}, 0, {{0, -2}, {-1}}, ge::FORMAT_ND);
-      auto x2 = Data("x2", graph, ge::DT_FLOAT16, {a.id, r.id}, {A, R}, {R, ONE}, 1, {{0, -2}, {-1}}, ge::FORMAT_ND);
-      auto bias =
-          Data("bias", graph, ge::DT_FLOAT16, {a.id, r.id}, {A, R}, {R, ONE}, 4, {{0, -2}, {-1}}, ge::FORMAT_ND);
-      auto beta =
-          Data("beta", graph, ge::DT_FLOAT16, {a.id, r.id}, {ONE, R}, {ZERO, ONE}, 3, {{0, -2}, {-1}}, ge::FORMAT_ND);
-      auto gamma =
-          Data("gamma", graph, ge::DT_FLOAT16, {a.id, r.id}, {ONE, R}, {ZERO, ONE}, 2, {{0, -2}, {-1}}, ge::FORMAT_ND);
-
       auto x1Local = Load("x1Local", x1);
       auto x2Local = Load("x2Local", x2);
       auto biasLocal = Load("biasLocal", bias);
@@ -200,17 +189,14 @@ void Add_Layer_Norm_Welford_BeforeAutofuseV2(AscGraph &graph, std::vector<std::v
   // 定义轴
   auto a = graph.CreateAxis("A", A, ranges[0][0], ranges[0][1]);
   auto r = graph.CreateAxis("R", R, ranges[1][0], ranges[1][1]);
-
+  auto x1 = Data("x1", graph, ge::DT_FLOAT16, {a.id, r.id}, {A, R}, {R, ONE}, 0, {{0, -2}, {-1}}, ge::FORMAT_ND);
+  auto x2 = Data("x2", graph, ge::DT_FLOAT16, {a.id, r.id}, {A, R}, {R, ONE}, 1, {{0, -2}, {-1}}, ge::FORMAT_ND);
+  auto bias =
+      Data("bias", graph, ge::DT_FLOAT16, {a.id, r.id}, {A, R}, {R, ONE}, 4, {{0, -2}, {-1}}, ge::FORMAT_ND);
+  auto beta = Data("beta", graph, ge::DT_FLOAT16, {r.id}, {R}, {ONE}, 3, {{0, -1}}, ge::FORMAT_ND);
+  auto gamma = Data("gamma", graph, ge::DT_FLOAT16, {r.id}, {R}, {ONE}, 2, {{0, -1}}, ge::FORMAT_ND);
   LOOP(a) {
     LOOP(r) {
-      auto x1 = Data("x1", graph, ge::DT_FLOAT16, {a.id, r.id}, {A, R}, {R, ONE}, 0, {{0, -2}, {-1}}, ge::FORMAT_ND);
-      auto x2 = Data("x2", graph, ge::DT_FLOAT16, {a.id, r.id}, {A, R}, {R, ONE}, 1, {{0, -2}, {-1}}, ge::FORMAT_ND);
-      auto bias =
-          Data("bias", graph, ge::DT_FLOAT16, {a.id, r.id}, {A, R}, {R, ONE}, 4, {{0, -2}, {-1}}, ge::FORMAT_ND);
-      auto beta =
-          Data("beta", graph, ge::DT_FLOAT16, {a.id, r.id}, {ONE, R}, {ZERO, ONE}, 3, {{0, -2}, {-1}}, ge::FORMAT_ND);
-      auto gamma =
-          Data("gamma", graph, ge::DT_FLOAT16, {a.id, r.id}, {ONE, R}, {ZERO, ONE}, 2, {{0, -2}, {-1}}, ge::FORMAT_ND);
       auto x1Local = Load("x1Local", x1);
       auto x2Local = Load("x2Local", x2);
       auto biasLocal = Load("biasLocal", bias);
@@ -301,8 +287,9 @@ void Add_Layer_Norm_AfterSchedulerV2(AscGraph &graph) {
     vectorized_axis = {rI->id};
   }
   for (auto node : graph.GetAllNodes()) {
-    if (node->GetType() == "TbufData" || node->GetType() == "Output" || node->GetName() == "beta" ||
-        node->GetName() == "gamma") {  // 看原始的切轴后的代码，不是所有的node都需要做更新,例如某些输入输出节点
+    if (node->GetType() == "TbufData" || node->GetType() == "Output" ||
+        node->GetType() == "Data") {  // 看原始的切轴后的代码，不是所有的node都需要做更新,例如某些输入输出节点
+      node->outputs[0].vectorized_axis = node->outputs[0U].axis;
       continue;
     }
     for (auto split_axis : split_axises) {

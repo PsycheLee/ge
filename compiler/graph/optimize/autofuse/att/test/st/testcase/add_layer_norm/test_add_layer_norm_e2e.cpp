@@ -88,59 +88,50 @@ void Add_Layer_Norm_Normal_BeforeAutofuseV3(AscGraph &graph) {
 
   // 是否需要输出x
   graph.CreateOptionalAtt("additional_output", 1, 1, 1);
-
+  auto x1 = Data("x1", graph, ge::DT_FLOAT16, {a.id, r.id}, {A, R}, {R, ONE}, 0, {{0, -2}, {-1}}, ge::FORMAT_ND);
+  auto x2 = Data("x2", graph, ge::DT_FLOAT16, {a.id, r.id}, {A, R}, {R, ONE}, 1, {{0, -2}, {-1}}, ge::FORMAT_ND);
+  auto bias = Data("bias", graph, ge::DT_FLOAT16, {a.id, r.id}, {A, R}, {R, ONE}, 4, {{0, -2}, {-1}}, ge::FORMAT_ND);
+  auto one = TbufData("one", graph, ge::DT_FLOAT, {bl.id}, {BL}, {ONE});
+  auto beta = Data("beta", graph, ge::DT_FLOAT16, {r.id}, {R}, {ONE}, 3, {{0, -1}}, ge::FORMAT_ND);
+  auto gamma = Data("gamma", graph, ge::DT_FLOAT16, {r.id}, {R}, {ONE}, 2, {{0, -1}}, ge::FORMAT_ND);
   LOOP(a) {
     LOOP(r) {
       LOOP(bl) {
-        auto x1 = Data("x1", graph, ge::DT_FLOAT16, {a.id, r.id, bl.id}, {A, R, ONE}, {R, ONE, ZERO}, 0,
-                       {{0, -2}, {-1}, {INT64_MAX}}, ge::FORMAT_ND);
-        auto x2 = Data("x2", graph, ge::DT_FLOAT16, {a.id, r.id, bl.id}, {A, R, ONE}, {R, ONE, ZERO}, 1,
-                       {{0, -2}, {-1}, {INT64_MAX}}, ge::FORMAT_ND);
-        auto bias = Data("bias", graph, ge::DT_FLOAT16, {a.id, r.id, bl.id}, {A, R, ONE}, {R, ONE, ZERO}, 4,
-                         {{0, -2}, {-1}, {INT64_MAX}}, ge::FORMAT_ND);
-        auto one = TbufData("one", graph, ge::DT_FLOAT, {a.id, r.id, bl.id}, {ONE, ONE, BL}, {ZERO, ZERO, ONE});
-        auto beta = Data("beta", graph, ge::DT_FLOAT16, {a.id, r.id, bl.id}, {ONE, R, ONE}, {ZERO, ONE, ZERO}, 3,
-                         {{INT64_MAX}, {-1}, {INT64_MAX}}, ge::FORMAT_ND);
-        auto gamma = Data("gamma", graph, ge::DT_FLOAT16, {a.id, r.id, bl.id}, {ONE, R, ONE}, {ZERO, ONE, ZERO}, 2,
-                          {{INT64_MAX}, {-1}, {INT64_MAX}}, ge::FORMAT_ND);
-
         auto x1Local = Load("x1Local", x1);
         auto x2Local = Load("x2Local", x2);
         auto biasLocal = Load("biasLocal", bias);
-        auto mean = CalcMean("mean", x1Local, x2Local, biasLocal);
-        std::get<0U>(mean).dtype = ge::DT_FLOAT;  // mean
-        std::get<0U>(mean).axis = {a.id, r.id, bl.id};
-        std::get<0U>(mean).repeats = {A, R, ONE};
-        std::get<0U>(mean).strides = {ONE, ZERO, ZERO};
-        std::get<1U>(mean).dtype = ge::DT_FLOAT16;  // x out
-        std::get<1U>(mean).axis = {a.id, r.id, bl.id};
-        std::get<1U>(mean).repeats = {A, R, ONE};
-        std::get<1U>(mean).strides = {R, ONE, ZERO};
-        std::get<2U>(mean).dtype = ge::DT_FLOAT;  // x fp32
-        std::get<2U>(mean).axis = {a.id, r.id, bl.id};
-        std::get<2U>(mean).repeats = {A, R, ONE};
-        std::get<2U>(mean).strides = {R, ONE, ZERO};
+        auto [calc_mean_out0, calc_mean_out1, calc_mean_out2] = CalcMean("mean", x1Local, x2Local, biasLocal);
+        calc_mean_out0.dtype = ge::DT_FLOAT;  // mean
+        calc_mean_out0.axis = {a.id, r.id};
+        calc_mean_out0.repeats = {A, R};
+        calc_mean_out0.strides = {ONE, ZERO};
+        calc_mean_out1.dtype = ge::DT_FLOAT16;  // x out
+        calc_mean_out1.axis = {a.id, r.id};
+        calc_mean_out1.repeats = {A, R};
+        calc_mean_out1.strides = {R, ONE};
+        calc_mean_out2.dtype = ge::DT_FLOAT;  // x fp32
+        calc_mean_out2.axis = {a.id, r.id};
+        calc_mean_out2.repeats = {A, R};
+        calc_mean_out2.strides = {R, ONE};
 
-        auto mean_out = Store("mean_out", std::get<0U>(mean));
-        auto x_out = Store("x_out", std::get<1U>(mean));
-        auto rstd = CalcRstd("rstd", std::get<2U>(mean), std::get<0U>(mean), one);
+        auto mean_out = Store("mean_out", calc_mean_out0);
+        auto x_out = Store("x_out", calc_mean_out1);
+        auto [calc_rstd_out0, calc_rstd_out1] = CalcRstd("rstd", calc_mean_out2, calc_mean_out0, one);
         // 这个可以进一步优化注册的推导函数，第一个输出的view信息与第一个输入的view信息一样，第二个输的出veiw信息与第二个输入的view信息一样，
         // 优化后预期就不需要手写这个了
-        std::get<0U>(rstd).dtype = std::get<2U>(mean).dtype;  // x-mean
-        std::get<0U>(rstd).axis = std::get<2U>(mean).axis;
-        std::get<0U>(rstd).repeats = std::get<2U>(mean).repeats;
-        std::get<0U>(rstd).strides = std::get<2U>(mean).strides;
-        std::get<1U>(rstd).dtype = std::get<0U>(mean).dtype;  // x-mean
-        std::get<1U>(rstd).axis = std::get<0U>(mean).axis;
-        std::get<1U>(rstd).repeats = std::get<0U>(mean).repeats;
-        std::get<1U>(rstd).strides = std::get<0U>(mean).strides;
+        calc_rstd_out0.dtype = calc_mean_out2.dtype;  // x-mean
+        calc_rstd_out0.axis = calc_mean_out2.axis;
+        calc_rstd_out0.repeats = calc_mean_out2.repeats;
+        calc_rstd_out0.strides = calc_mean_out2.strides;
+        calc_rstd_out1.dtype = calc_mean_out0.dtype;  // x-mean
+        calc_rstd_out1.axis = calc_mean_out0.axis;
+        calc_rstd_out1.repeats = calc_mean_out0.repeats;
+        calc_rstd_out1.strides = calc_mean_out0.strides;
 
-        auto rstd_out = Store("rstd_out", std::get<1U>(rstd));
+        auto rstd_out = Store("rstd_out", calc_rstd_out1);
         auto betaLocal = Load("betaLocal", beta);
         auto gammaLocal = Load("gammaLocal", gamma);
-        auto y = CalcY("y", std::get<0U>(rstd), betaLocal, gammaLocal, std::get<1U>(rstd));
-        // 这个也可以进一步优化推导函数，使用第二个输入的dtype作为自己的输出type，优化后预期这行也不需要手写了
-        y.dtype = betaLocal.dtype;
+        auto y = CalcY("y", calc_rstd_out0, betaLocal, gammaLocal, calc_rstd_out1);
         auto y_out = Store("y_out", y);
         // 图的输出
         auto buf1 = Output("buf1", x_out);
@@ -183,55 +174,50 @@ void Add_Layer_Norm_Slice_BeforeAutofuseV3(AscGraph &graph) {
 
   // 是否需要输出x
   graph.CreateOptionalAtt("additional_output", 1, 1, 1);
+  auto x1 = Data("x1", graph, ge::DT_FLOAT16, {a.id, r.id}, {A, R}, {R, ONE}, 0, {{0, -2}, {-1}}, ge::FORMAT_ND);
+  auto x2 = Data("x2", graph, ge::DT_FLOAT16, {a.id, r.id}, {A, R}, {R, ONE}, 1, {{0, -2}, {-1}}, ge::FORMAT_ND);
+  auto bias =
+      Data("bias", graph, ge::DT_FLOAT16, {a.id, r.id}, {A, R}, {R, ONE}, 4, {{0, -2}, {-1}}, ge::FORMAT_ND);
+  auto beta = Data("beta", graph, ge::DT_FLOAT16, {r.id}, {R}, {ONE}, 3, {{0, -1}}, ge::FORMAT_ND);
+  auto gamma = Data("gamma", graph, ge::DT_FLOAT16, {r.id}, {R}, {ONE}, 2, {{0, -1}}, ge::FORMAT_ND);
 
   LOOP(a) {
     LOOP(r) {
-      auto x1 = Data("x1", graph, ge::DT_FLOAT16, {a.id, r.id}, {A, R}, {R, ONE}, 0, {{0, -2}, {-1}}, ge::FORMAT_ND);
-      auto x2 = Data("x2", graph, ge::DT_FLOAT16, {a.id, r.id}, {A, R}, {R, ONE}, 1, {{0, -2}, {-1}}, ge::FORMAT_ND);
-      auto bias =
-          Data("bias", graph, ge::DT_FLOAT16, {a.id, r.id}, {A, R}, {R, ONE}, 4, {{0, -2}, {-1}}, ge::FORMAT_ND);
-      auto beta =
-          Data("beta", graph, ge::DT_FLOAT16, {a.id, r.id}, {ONE, R}, {ZERO, ONE}, 3, {{INT64_MAX}, {-1}}, ge::FORMAT_ND);
-      auto gamma =
-          Data("gamma", graph, ge::DT_FLOAT16, {a.id, r.id}, {ONE, R}, {ZERO, ONE}, 2, {{INT64_MAX}, {-1}}, ge::FORMAT_ND);
-
       auto x1Local = Load("x1Local", x1);
       auto x2Local = Load("x2Local", x2);
       auto biasLocal = Load("biasLocal", bias);
-      auto mean = CalcMeanSlice("mean", x1Local, x2Local, biasLocal);
-      std::get<0U>(mean).dtype = ge::DT_FLOAT;  // mean
-      std::get<0U>(mean).axis = {a.id, r.id};
-      std::get<0U>(mean).repeats = {A, R};
-      std::get<0U>(mean).strides = {ONE, ZERO};  // 应该是{ONE, ZERO}更合理，但是当改成{ONE, ZERO}结果不一样
-      std::get<1U>(mean).dtype = ge::DT_FLOAT16;  // x out
-      std::get<1U>(mean).axis = {a.id, r.id};
-      std::get<1U>(mean).repeats = {A, R};
-      std::get<1U>(mean).strides = {R, ONE};
-      std::get<2U>(mean).dtype = ge::DT_FLOAT;  // x fp32
-      std::get<2U>(mean).axis = {a.id, r.id};
-      std::get<2U>(mean).repeats = {A, R};
-      std::get<2U>(mean).strides = {R, ONE};
+      auto [calc_mean_out0, calc_mean_out1, calc_mean_out2] = CalcMean("mean", x1Local, x2Local, biasLocal);
+      calc_mean_out0.dtype = ge::DT_FLOAT;  // mean
+      calc_mean_out0.axis = {a.id, r.id};
+      calc_mean_out0.repeats = {A, R};
+      calc_mean_out0.strides = {ONE, ZERO};
+      calc_mean_out1.dtype = ge::DT_FLOAT16;  // x out
+      calc_mean_out1.axis = {a.id, r.id};
+      calc_mean_out1.repeats = {A, R};
+      calc_mean_out1.strides = {R, ONE};
+      calc_mean_out2.dtype = ge::DT_FLOAT;  // x fp32
+      calc_mean_out2.axis = {a.id, r.id};
+      calc_mean_out2.repeats = {A, R};
+      calc_mean_out2.strides = {R, ONE};
 
-      auto mean_out = Store("mean_out", std::get<0U>(mean));
-      auto x_out = Store("x_out", std::get<1U>(mean));
-      auto rstd = CalcRstdSlice("rstd", std::get<2U>(mean), std::get<0U>(mean));
+      auto mean_out = Store("mean_out", calc_mean_out0);
+      auto x_out = Store("x_out", calc_mean_out1);
+      auto rstd = CalcRstdSlice("rstd", calc_mean_out2, calc_mean_out0);
       // 这个可以进一步优化注册的推导函数，第一个输出的view信息与第一个输入的view信息一样，第二个输的出veiw信息与第二个输入的view信息一样，
       // 优化后预期就不需要手写这个了
-      std::get<0U>(rstd).dtype = std::get<2U>(mean).dtype;  // x-mean
-      std::get<0U>(rstd).axis = std::get<2U>(mean).axis;
-      std::get<0U>(rstd).repeats = std::get<2U>(mean).repeats;
-      std::get<0U>(rstd).strides = std::get<2U>(mean).strides;
-      std::get<1U>(rstd).dtype = std::get<0U>(mean).dtype;  // mean-mean
-      std::get<1U>(rstd).axis = std::get<0U>(mean).axis;
-      std::get<1U>(rstd).repeats = std::get<0U>(mean).repeats;
-      std::get<1U>(rstd).strides = std::get<0U>(mean).strides;
+      std::get<0U>(rstd).dtype = calc_mean_out2.dtype;  // x-mean
+      std::get<0U>(rstd).axis = calc_mean_out2.axis;
+      std::get<0U>(rstd).repeats = calc_mean_out2.repeats;
+      std::get<0U>(rstd).strides = calc_mean_out2.strides;
+      std::get<1U>(rstd).dtype = calc_mean_out0.dtype;  // mean-mean
+      std::get<1U>(rstd).axis = calc_mean_out0.axis;
+      std::get<1U>(rstd).repeats = calc_mean_out0.repeats;
+      std::get<1U>(rstd).strides = calc_mean_out0.strides;
 
       auto rstd_out = Store("rstd_out", std::get<1U>(rstd));
       auto betaLocal = Load("betaLocal", beta);
       auto gammaLocal = Load("gammaLocal", gamma);
       auto y = CalcY("y", std::get<0U>(rstd), betaLocal, gammaLocal, std::get<1U>(rstd));
-      // 这个也可以进一步优化推导函数，使用第二个输入的dtype作为自己的输出type，优化后预期这行也不需要手写了
-      y.dtype = betaLocal.dtype;
       auto y_out = Store("y_out", y);
       // 图的输出
       auto buf1 = Output("buf1", x_out);
@@ -255,17 +241,14 @@ void Add_Layer_Norm_Welford_BeforeAutofuseV3(AscGraph &graph) {
 
   // 是否需要输出x
   graph.CreateOptionalAtt("additional_output", 1, 1, 1);
-
+  auto x1 = Data("x1", graph, ge::DT_FLOAT16, {a.id, r.id}, {A, R}, {R, ONE}, 0, {{0, -2}, {-1}}, ge::FORMAT_ND);
+  auto x2 = Data("x2", graph, ge::DT_FLOAT16, {a.id, r.id}, {A, R}, {R, ONE}, 1, {{0, -2}, {-1}}, ge::FORMAT_ND);
+  auto bias =
+      Data("bias", graph, ge::DT_FLOAT16, {a.id, r.id}, {A, R}, {R, ONE}, 4, {{0, -2}, {-1}}, ge::FORMAT_ND);
+  auto beta = Data("beta", graph, ge::DT_FLOAT16, {r.id}, {R}, {ONE}, 3, {{0, -1}}, ge::FORMAT_ND);
+  auto gamma = Data("gamma", graph, ge::DT_FLOAT16, {r.id}, {R}, {ONE}, 2, {{0, -1}}, ge::FORMAT_ND);
   LOOP(a) {
     LOOP(r) {
-      auto x1 = Data("x1", graph, ge::DT_FLOAT16, {a.id, r.id}, {A, R}, {R, ONE}, 0, {{0, -2}, {-1}}, ge::FORMAT_ND);
-      auto x2 = Data("x2", graph, ge::DT_FLOAT16, {a.id, r.id}, {A, R}, {R, ONE}, 1, {{0, -2}, {-1}}, ge::FORMAT_ND);
-      auto bias =
-          Data("bias", graph, ge::DT_FLOAT16, {a.id, r.id}, {A, R}, {R, ONE}, 4, {{0, -2}, {-1}}, ge::FORMAT_ND);
-      auto beta =
-          Data("beta", graph, ge::DT_FLOAT16, {a.id, r.id}, {ONE, R}, {ZERO, ONE}, 3, {{INT64_MAX}, {-1}}, ge::FORMAT_ND);
-      auto gamma =
-          Data("gamma", graph, ge::DT_FLOAT16, {a.id, r.id}, {ONE, R}, {ZERO, ONE}, 2, {{INT64_MAX}, {-1}}, ge::FORMAT_ND);
       auto x1Local = Load("x1Local", x1);
       auto x2Local = Load("x2Local", x2);
       auto biasLocal = Load("biasLocal", bias);
@@ -340,52 +323,46 @@ void Add_Layer_Norm_Normal_Brc_BeforeAutofuseV3(AscGraph &graph) {
 
   // 是否需要输出x
   graph.CreateOptionalAtt("additional_output", 1, 1, 1);
+  auto x1 = Data("x1", graph, ge::DT_FLOAT16, {a.id, r.id}, {A, R}, {R, ONE}, 0, {{0, -2}, {-1}}, ge::FORMAT_ND);
+  auto x2 = Data("x2", graph, ge::DT_FLOAT16, {a.id, r.id}, {A, R}, {R, ONE}, 1, {{0, -2}, {-1}}, ge::FORMAT_ND);
+  auto bias = Data("bias", graph, ge::DT_FLOAT16, {r.id}, {R}, {ONE}, 4, {{0, -1}}, ge::FORMAT_ND);
+  auto one = TbufData("one", graph, ge::DT_FLOAT, {bl.id}, {BL}, {ONE});
+  auto beta = Data("beta", graph, ge::DT_FLOAT16, {r.id}, {R}, {ONE}, 3, {{0, -1}}, ge::FORMAT_ND);
+  auto gamma = Data("gamma", graph, ge::DT_FLOAT16, {r.id}, {R}, {ONE}, 2, {{0, -1}}, ge::FORMAT_ND);
 
   LOOP(a) {
     LOOP(r) {
       LOOP(bl) {
-        auto x1 = Data("x1", graph, ge::DT_FLOAT16, {a.id, r.id, bl.id}, {A, R, ONE}, {R, ONE, ZERO}, 0,
-                       {{0, -2}, {-1}, {INT64_MAX}}, ge::FORMAT_ND);
-        auto x2 = Data("x2", graph, ge::DT_FLOAT16, {a.id, r.id, bl.id}, {A, R, ONE}, {R, ONE, ZERO}, 1,
-                       {{0, -2}, {-1}, {INT64_MAX}}, ge::FORMAT_ND);
-        auto bias = Data("bias", graph, ge::DT_FLOAT16, {a.id, r.id, bl.id}, {ONE, R, ONE}, {ZERO, ONE, ZERO}, 4,
-                         {{INT64_MAX}, {-1}, {INT64_MAX}}, ge::FORMAT_ND);
-        auto one = TbufData("one", graph, ge::DT_FLOAT, {a.id, r.id, bl.id}, {ONE, ONE, BL}, {ZERO, ZERO, ONE});
-        auto beta = Data("beta", graph, ge::DT_FLOAT16, {a.id, r.id, bl.id}, {ONE, R, ONE}, {ZERO, ONE, ZERO}, 3,
-                         {{INT64_MAX}, {-1}, {INT64_MAX}}, ge::FORMAT_ND);
-        auto gamma = Data("gamma", graph, ge::DT_FLOAT16, {a.id, r.id, bl.id}, {ONE, R, ONE}, {ZERO, ONE, ZERO}, 2,
-                          {{INT64_MAX}, {-1}, {INT64_MAX}}, ge::FORMAT_ND);
-
         auto x1Local = Load("x1Local", x1);
         auto x2Local = Load("x2Local", x2);
         auto biasLocal = Load("biasLocal", bias);
-        auto mean = CalcMean("mean", x1Local, x2Local, biasLocal);
-        std::get<0U>(mean).dtype = ge::DT_FLOAT;  // mean
-        std::get<0U>(mean).axis = {a.id, r.id, bl.id};
-        std::get<0U>(mean).repeats = {A, ONE, ONE};
-        std::get<0U>(mean).strides = {ONE, ZERO, ZERO};
-        std::get<1U>(mean).dtype = ge::DT_FLOAT16;  // x out
-        std::get<1U>(mean).axis = {a.id, r.id, bl.id};
-        std::get<1U>(mean).repeats = {A, R, ONE};
-        std::get<1U>(mean).strides = {R, ONE, ZERO};
-        std::get<2U>(mean).dtype = ge::DT_FLOAT;  // x fp32
-        std::get<2U>(mean).axis = {a.id, r.id, bl.id};
-        std::get<2U>(mean).repeats = {A, R, ONE};
-        std::get<2U>(mean).strides = {R, ONE, ZERO};
+        auto [calc_mean_out0, calc_mean_out1, calc_mean_out2] = CalcMean("mean", x1Local, x2Local, biasLocal);
+        calc_mean_out0.dtype = ge::DT_FLOAT;  // mean
+        calc_mean_out0.axis = {a.id, r.id};
+        calc_mean_out0.repeats = {A, R};
+        calc_mean_out0.strides = {ONE, ZERO};
+        calc_mean_out1.dtype = ge::DT_FLOAT16;  // x out
+        calc_mean_out1.axis = {a.id, r.id};
+        calc_mean_out1.repeats = {A, R};
+        calc_mean_out1.strides = {R, ONE};
+        calc_mean_out2.dtype = ge::DT_FLOAT;  // x fp32
+        calc_mean_out2.axis = {a.id, r.id};
+        calc_mean_out2.repeats = {A, R};
+        calc_mean_out2.strides = {R, ONE};
 
-        auto mean_out = Store("mean_out", std::get<0U>(mean));
-        auto x_out = Store("x_out", std::get<1U>(mean));
-        auto rstd = CalcRstd("rstd", std::get<2U>(mean), std::get<0U>(mean), one);
+        auto mean_out = Store("mean_out", calc_mean_out0);
+        auto x_out = Store("x_out", calc_mean_out1);
+        auto rstd = CalcRstd("rstd", calc_mean_out2, calc_mean_out0, one);
         // 这个可以进一步优化注册的推导函数，第一个输出的view信息与第一个输入的view信息一样，第二个输的出veiw信息与第二个输入的view信息一样，
         // 优化后预期就不需要手写这个了
-        std::get<0U>(rstd).dtype = std::get<2U>(mean).dtype;  // x-mean
-        std::get<0U>(rstd).axis = std::get<2U>(mean).axis;
-        std::get<0U>(rstd).repeats = std::get<2U>(mean).repeats;
-        std::get<0U>(rstd).strides = std::get<2U>(mean).strides;
-        std::get<1U>(rstd).dtype = std::get<0U>(mean).dtype;  // x-mean
-        std::get<1U>(rstd).axis = std::get<0U>(mean).axis;
-        std::get<1U>(rstd).repeats = std::get<0U>(mean).repeats;
-        std::get<1U>(rstd).strides = std::get<0U>(mean).strides;
+        std::get<0U>(rstd).dtype = calc_mean_out2.dtype;  // x-mean
+        std::get<0U>(rstd).axis = calc_mean_out2.axis;
+        std::get<0U>(rstd).repeats = calc_mean_out2.repeats;
+        std::get<0U>(rstd).strides = calc_mean_out2.strides;
+        std::get<1U>(rstd).dtype = calc_mean_out0.dtype;  // x-mean
+        std::get<1U>(rstd).axis = calc_mean_out0.axis;
+        std::get<1U>(rstd).repeats = calc_mean_out0.repeats;
+        std::get<1U>(rstd).strides = calc_mean_out0.strides;
 
         auto rstd_out = Store("rstd_out", std::get<1U>(rstd));
         auto betaLocal = Load("betaLocal", beta);
@@ -435,48 +412,43 @@ void Add_Layer_Norm_Slice_Brc_BeforeAutofuseV3(AscGraph &graph) {
 
   // 是否需要输出x
   graph.CreateOptionalAtt("additional_output", 1, 1, 1);
-
+  auto x1 = Data("x1", graph, ge::DT_FLOAT16, {a.id, r.id}, {A, R}, {R, ONE}, 0, {{0, -2}, {-1}}, ge::FORMAT_ND);
+  auto x2 = Data("x2", graph, ge::DT_FLOAT16, {a.id, r.id}, {A, R}, {R, ONE}, 1, {{0, -2}, {-1}}, ge::FORMAT_ND);
+  auto bias = Data("bias", graph, ge::DT_FLOAT16, {r.id}, {R}, {ONE}, 4, {{0, -1}}, ge::FORMAT_ND);
+  auto beta = Data("beta", graph, ge::DT_FLOAT16, {r.id}, {R}, {ONE}, 3, {{0, -1}}, ge::FORMAT_ND);
+  auto gamma = Data("gamma", graph, ge::DT_FLOAT16, {r.id}, {R}, {ONE}, 2, {{0, -1}}, ge::FORMAT_ND);
   LOOP(a) {
     LOOP(r) {
-      auto x1 = Data("x1", graph, ge::DT_FLOAT16, {a.id, r.id}, {A, R}, {R, ONE}, 0, {{0, -2}, {-1}}, ge::FORMAT_ND);
-      auto x2 = Data("x2", graph, ge::DT_FLOAT16, {a.id, r.id}, {A, R}, {R, ONE}, 1, {{0, -2}, {-1}}, ge::FORMAT_ND);
-      auto bias =
-          Data("bias", graph, ge::DT_FLOAT16, {a.id, r.id}, {ONE, R}, {ZERO, ONE}, 4, {{INT64_MAX}, {-1}}, ge::FORMAT_ND);
-      auto beta =
-          Data("beta", graph, ge::DT_FLOAT16, {a.id, r.id}, {ONE, R}, {ZERO, ONE}, 3, {{INT64_MAX}, {-1}}, ge::FORMAT_ND);
-      auto gamma =
-          Data("gamma", graph, ge::DT_FLOAT16, {a.id, r.id}, {ONE, R}, {ZERO, ONE}, 2, {{INT64_MAX}, {-1}}, ge::FORMAT_ND);
-
       auto x1Local = Load("x1Local", x1);
       auto x2Local = Load("x2Local", x2);
       auto biasLocal = Load("biasLocal", bias);
-      auto mean = CalcMeanSlice("mean", x1Local, x2Local, biasLocal);
-      std::get<0U>(mean).dtype = ge::DT_FLOAT;  // mean
-      std::get<0U>(mean).axis = {a.id, r.id};
-      std::get<0U>(mean).repeats = {A, ONE};
-      std::get<0U>(mean).strides = {ONE, ONE};  // 应该是{ONE, ZERO}更合理，但是当改成{ONE, ZERO}结果不一样
-      std::get<1U>(mean).dtype = ge::DT_FLOAT16;  // x out
-      std::get<1U>(mean).axis = {a.id, r.id};
-      std::get<1U>(mean).repeats = {A, R};
-      std::get<1U>(mean).strides = {R, ONE};
-      std::get<2U>(mean).dtype = ge::DT_FLOAT;  // x fp32
-      std::get<2U>(mean).axis = {a.id, r.id};
-      std::get<2U>(mean).repeats = {A, R};
-      std::get<2U>(mean).strides = {R, ONE};
+      auto [calc_mean_out0, calc_mean_out1, calc_mean_out2] = CalcMean("mean", x1Local, x2Local, biasLocal);
+      calc_mean_out0.dtype = ge::DT_FLOAT;  // mean
+      calc_mean_out0.axis = {a.id, r.id};
+      calc_mean_out0.repeats = {A, R};
+      calc_mean_out0.strides = {ONE, ZERO};
+      calc_mean_out1.dtype = ge::DT_FLOAT16;  // x out
+      calc_mean_out1.axis = {a.id, r.id};
+      calc_mean_out1.repeats = {A, R};
+      calc_mean_out1.strides = {R, ONE};
+      calc_mean_out2.dtype = ge::DT_FLOAT;  // x fp32
+      calc_mean_out2.axis = {a.id, r.id};
+      calc_mean_out2.repeats = {A, R};
+      calc_mean_out2.strides = {R, ONE};
 
-      auto mean_out = Store("mean_out", std::get<0U>(mean));
-      auto x_out = Store("x_out", std::get<1U>(mean));
-      auto rstd = CalcRstdSlice("rstd", std::get<2U>(mean), std::get<0U>(mean));
+      auto mean_out = Store("mean_out", calc_mean_out0);
+      auto x_out = Store("x_out", calc_mean_out1);
+      auto rstd = CalcRstdSlice("rstd", calc_mean_out2, calc_mean_out0);
       // 这个可以进一步优化注册的推导函数，第一个输出的view信息与第一个输入的view信息一样，第二个输的出veiw信息与第二个输入的view信息一样，
       // 优化后预期就不需要手写这个了
-      std::get<0U>(rstd).dtype = std::get<2U>(mean).dtype;  // x-mean
-      std::get<0U>(rstd).axis = std::get<2U>(mean).axis;
-      std::get<0U>(rstd).repeats = std::get<2U>(mean).repeats;
-      std::get<0U>(rstd).strides = std::get<2U>(mean).strides;
-      std::get<1U>(rstd).dtype = std::get<0U>(mean).dtype;  // mean-mean
-      std::get<1U>(rstd).axis = std::get<0U>(mean).axis;
-      std::get<1U>(rstd).repeats = std::get<0U>(mean).repeats;
-      std::get<1U>(rstd).strides = std::get<0U>(mean).strides;
+      std::get<0U>(rstd).dtype = calc_mean_out2.dtype;  // x-mean
+      std::get<0U>(rstd).axis = calc_mean_out2.axis;
+      std::get<0U>(rstd).repeats = calc_mean_out2.repeats;
+      std::get<0U>(rstd).strides = calc_mean_out2.strides;
+      std::get<1U>(rstd).dtype = calc_mean_out0.dtype;  // mean-mean
+      std::get<1U>(rstd).axis = calc_mean_out0.axis;
+      std::get<1U>(rstd).repeats = calc_mean_out0.repeats;
+      std::get<1U>(rstd).strides = calc_mean_out0.strides;
 
       auto rstd_out = Store("rstd_out", std::get<1U>(rstd));
       auto betaLocal = Load("betaLocal", beta);
@@ -507,17 +479,14 @@ void Add_Layer_Norm_Welford_Brc_BeforeAutofuseV3(AscGraph &graph) {
 
   // 是否需要输出x
   graph.CreateOptionalAtt("additional_output", 1, 1, 1);
+  auto x1 = Data("x1", graph, ge::DT_FLOAT16, {a.id, r.id}, {A, R}, {R, ONE}, 0, {{0, -2}, {-1}}, ge::FORMAT_ND);
+  auto x2 = Data("x2", graph, ge::DT_FLOAT16, {a.id, r.id}, {A, R}, {R, ONE}, 1, {{0, -2}, {-1}}, ge::FORMAT_ND);
+  auto bias = Data("bias", graph, ge::DT_FLOAT16, {r.id}, {R}, {ONE}, 4, {{0, -1}}, ge::FORMAT_ND);
+  auto beta = Data("beta", graph, ge::DT_FLOAT16, {r.id}, {R}, {ONE}, 3, {{0, -1}}, ge::FORMAT_ND);
+  auto gamma = Data("gamma", graph, ge::DT_FLOAT16, {r.id}, {R}, {ONE}, 2, {{0, -1}}, ge::FORMAT_ND);
 
   LOOP(a) {
     LOOP(r) {
-      auto x1 = Data("x1", graph, ge::DT_FLOAT16, {a.id, r.id}, {A, R}, {R, ONE}, 0, {{0, -2}, {-1}}, ge::FORMAT_ND);
-      auto x2 = Data("x2", graph, ge::DT_FLOAT16, {a.id, r.id}, {A, R}, {R, ONE}, 1, {{0, -2}, {-1}}, ge::FORMAT_ND);
-      auto bias =
-          Data("bias", graph, ge::DT_FLOAT16, {a.id, r.id}, {ONE, R}, {ZERO, ONE}, 4, {{INT64_MAX}, {-1}}, ge::FORMAT_ND);
-      auto beta =
-          Data("beta", graph, ge::DT_FLOAT16, {a.id, r.id}, {ONE, R}, {ZERO, ONE}, 3, {{INT64_MAX}, {-1}}, ge::FORMAT_ND);
-      auto gamma =
-          Data("gamma", graph, ge::DT_FLOAT16, {a.id, r.id}, {ONE, R}, {ZERO, ONE}, 2, {{INT64_MAX}, {-1}}, ge::FORMAT_ND);
       auto x1Local = Load("x1Local", x1);
       auto x2Local = Load("x2Local", x2);
       auto biasLocal = Load("biasLocal", bias);
@@ -532,11 +501,11 @@ void Add_Layer_Norm_Welford_Brc_BeforeAutofuseV3(AscGraph &graph) {
 
       auto part1Final = VFWelfordPart1Finalize("part1Final", std::get<2U>(part1), std::get<3U>(part1));
       std::get<0U>(part1Final).axis = {a.id, r.id};
-      std::get<0U>(part1Final).repeats = {A, ONE};
-      std::get<0U>(part1Final).strides = {ONE, ONE};
+      std::get<0U>(part1Final).repeats = {A, R};
+      std::get<0U>(part1Final).strides = {ONE, ZERO};
       std::get<1U>(part1Final).axis = {a.id, r.id};
-      std::get<1U>(part1Final).repeats = {A, ONE};
-      std::get<1U>(part1Final).strides = {ONE, ONE};
+      std::get<1U>(part1Final).repeats = {A, R};
+      std::get<1U>(part1Final).strides = {ONE, ZERO};
 
       auto mean_out = Store("mean_out", std::get<0U>(part1Final));
       auto rstd_out = Store("rstd_out", std::get<1U>(part1Final));
@@ -600,11 +569,9 @@ void Add_Layer_Norm_AfterSchedulerV3(AscGraph &graph) {
     workspace_vectorized_axis={aBI->id, rO->id, rI->id};
   }
   for (auto node : graph.GetAllNodes()) {
-    if (node->GetType() == "TbufData" || node->GetType() == "Output" || node->GetName() == "beta" ||
-        node->GetName() == "gamma" || node->GetName() == "bias") {  // 看原始的切轴后的代码，不是所有的node都需要做更新,例如某些输入输出节点
-      if (node->GetType() == "Data") {
-        node->outputs[0].vectorized_axis = node->attr.sched.axis;
-      }
+    if (node->GetType() == "TbufData" || node->GetType() == "Output" ||
+        node->GetType() == "Data") {  // 看原始的切轴后的代码，不是所有的node都需要做更新,例如某些输入输出节点
+      node->outputs[0].vectorized_axis = node->outputs[0U].axis;
       continue;
     }
     for (auto split_axis : split_axises) {

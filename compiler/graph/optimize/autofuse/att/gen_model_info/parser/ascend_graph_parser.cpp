@@ -411,7 +411,8 @@ Status AscendGraphParser::ParseTensorDims(TensorPtr &tensor, ge::AscTensorAttr &
     // vectorized轴必须要在tensor轴中，不在需要报错。
     auto axis_index_iter = axis_id_to_index.find(axis_id);
     if (axis_index_iter == axis_id_to_index.end()) {
-      ATTLOGE(FAILED, "Vectorized axis[%ld] not in tensor axis.", axis_id);
+      ATTLOGE(FAILED, "Vectorized axis[%ld] not in tensor axis, tensor info is %s.", axis_id,
+              tensor->ToString().c_str());
       return FAILED;
     }
     auto axis_index = axis_index_iter->second;
@@ -807,6 +808,7 @@ void AscendGraphParser::ParserInputNodeAttr(const std::shared_ptr<ge::AscNode> &
 Status AscendGraphParser::ParserGraphInputInfos(const ge::AscGraph &graph) {
   for (const auto &node : graph.GetInputNodes()) {
     ATT_CHECK_NOTNULL(node, "Get graph node failed.");
+    ATTLOGI("Start parse input nodes of graph %s", graph.GetName().c_str());
     if (node->outputs().size() != 1U) {
       ATTLOGE(FAILED, "Input node [%s] output only one.", node->GetName().c_str());
       return FAILED;
@@ -827,8 +829,12 @@ Status AscendGraphParser::ParserGraphInputInfos(const ge::AscGraph &graph) {
     }
     auto sched_axis =
         (node->attr.sched.initial_axis.size()) == 0 ? node->attr.sched.axis : node->attr.sched.initial_axis;
+    if (sched_axis.empty()) { // 输入节点没有切分的场景
+      sched_axis = output_tensor.axis;
+    }
     if (sched_axis.size() != axis_continuous_map.size()) {
-      ATTLOGE(FAILED, "Input node [%s] axis size not same continuous map size.", node->GetName().c_str());
+      ATTLOGE(FAILED, "Input node [%s] axis size %zu not same continuous map size %zu.", node->GetName().c_str(),
+              sched_axis.size(), axis_continuous_map.size());
       return FAILED;
     }
     InputTensor tensor_info;

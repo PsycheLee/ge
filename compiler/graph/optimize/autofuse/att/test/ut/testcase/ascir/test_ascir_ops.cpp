@@ -186,7 +186,7 @@ TEST(AscirOps_FlashSoftmaxInferDataType, Ok) {
   auto data1 = ascir::cg::ContiguousData("data1", graph, ge::DT_FLOAT16, {a, b, c});
   auto data2 = ascir::cg::ContiguousData("data2", graph, ge::DT_FLOAT16, {a, b, c});
 
-  ascir::cg::FlashSoftmax<0,0,0>("fs", data0, data1, data2);
+  ascir::cg::FlashSoftmax("fs", data0, data1, data2);
 
   auto fs = graph.FindNode("fs");
   EXPECT_EQ(fs->outputs[0].dtype, ge::DT_INT32);
