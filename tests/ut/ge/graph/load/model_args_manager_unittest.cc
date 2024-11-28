@@ -1458,5 +1458,46 @@ TEST_F(ModelArgsManagerUT, PaRemapped_VaAllCrossOverWithEmptyTensor) {
   ASSERT_EQ(overlap_range.size(), 1);
 };
 
+TEST_F(ModelArgsManagerUT, CalculateUpdateModelParamTiling_test) {
+  gert::GertRuntimeStub runtime_stub;
+  runtime_stub.GetTaskInfoFactoryStub().StubTaskInfo<AicoreStubTaskInfo>(RT_MODEL_TASK_KERNEL);
+  auto graph = gert::ShareGraph::BuildTwoAddNodeKnownShapeGraph();
+  graph->TopologicalSorting();
+  auto model = gert::GeModelBuilder(graph)
+                   .AddTaskDef("add1", gert::AiCoreTaskDefFaker("add1"))
+                   .AddTaskDef("add2", gert::AiCoreTaskDefFaker("add2"))
+                   .Build();
+
+  auto davinci_model = DavinciModelFaker()
+                           .SetFmRefreshable(true)
+                           .GeModel(model)
+                           .GenerateSymbolForTaskInfoFaker(&(runtime_stub.GetTaskInfoFactoryStub()))
+                           .Build();
+
+  ModelArgsManager mam(davinci_model.get());
+  UpdateModelParamTilingData tiling{0};
+  uint32_t active_base_len = 512 * 8;
+  uint32_t index_len = 32 * 1024;
+  uint32_t block_dim{0};
+  mam.CalculateUpdateModelParamTiling(tiling, active_base_len, index_len, block_dim);
+  EXPECT_EQ(tiling.totalActiveBaseTblCnt, 1024);
+  EXPECT_EQ(tiling.blockCnt, 2048);
+  EXPECT_EQ(tiling.tileCnt, 2048);
+  EXPECT_EQ(tiling.tailCnt, 2048);
+  EXPECT_EQ(tiling.lastTailCnt, 2048);
+  EXPECT_EQ(tiling.tileNum, 1);
+  EXPECT_EQ(tiling.lastTileNum, 1);
+  EXPECT_EQ(block_dim, 4);
+  index_len = 128 * 1024;
+  mam.CalculateUpdateModelParamTiling(tiling, active_base_len, index_len, block_dim);
+  EXPECT_EQ(tiling.totalActiveBaseTblCnt, 1024);
+  EXPECT_EQ(tiling.blockCnt, 2368);
+  EXPECT_EQ(tiling.tileCnt, 2368);
+  EXPECT_EQ(tiling.tailCnt, 2368);
+  EXPECT_EQ(tiling.lastTailCnt, 1984);
+  EXPECT_EQ(tiling.tileNum, 1);
+  EXPECT_EQ(tiling.lastTileNum, 1);
+  EXPECT_EQ(block_dim, 14);
+};
 
 }  // namespace ge

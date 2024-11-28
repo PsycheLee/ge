@@ -36,6 +36,18 @@ namespace {
   constexpr uint64_t kUnknown = 0U;
   constexpr uint64_t kSupport = 1UL << 0U;
   constexpr uint64_t kNoSupport = 1UL << 1U;
+  constexpr uint32_t kKiloByte = 1024U;
+  constexpr uint32_t kTilingThreshold1 = 96U;
+  constexpr uint32_t kTilingThreshold2 = 4096U;
+  constexpr uint32_t kTilingFactor1 = 8U;
+  constexpr uint32_t kTilingFactor2 = 2U;
+  constexpr uint32_t kTilingFactor3 = 6U;
+  constexpr uint32_t kAlign32B = 32;
+  constexpr uint32_t kAlign256B = 64;
+  constexpr uint32_t kUBLen = 183 * 1024;
+  constexpr uint32_t kBufferNum = 2;
+  constexpr uint32_t kBufferFactor = 31;
+  constexpr const ge::char_t *kCoreTypeAIV = "AIV";
 }
 namespace ge {
 rtMemType_t GetRtsMemoryType(const ArgsPlacement placement, const int64_t size) {
@@ -163,6 +175,46 @@ Status GetOverlapRange(const std::pair<uint64_t, uint64_t> range1,
     }
 
     return SUCCESS;
+}
+uint32_t MathCeil(uint32_t num1, uint32_t num2)
+{
+    return (num2 == 0) ? num1 : ((num1 + num2 - 1) / num2);
+}
+uint32_t MathFloor(uint32_t num1, uint32_t num2)
+{
+    return (num2 == 0) ? num1 : (num1 / num2);
+}
+uint32_t AlignUp(uint32_t num1, uint32_t num2)
+{
+    return MathCeil(num1, num2) * num2;
+}
+uint32_t AlignDown(uint32_t num1, uint32_t num2)
+{
+    return MathFloor(num1, num2) * num2;
+}
+Status GetPlatformVectorNum(uint32_t &vec_core_num) {
+  fe::PlatFormInfos platform_infos;
+  fe::OptionalInfos optional_info;
+  GE_ASSERT_TRUE(fe::PlatformInfoManager::Instance().GetPlatformInfoWithOutSocVersion(platform_infos, optional_info) ==
+                 SUCCESS, "Get platform failed.");
+  platform_infos.SetCoreNumByCoreType(kCoreTypeAIV);
+  vec_core_num = platform_infos.GetCoreNum();
+  GE_ASSERT_TRUE(vec_core_num != 0U, "Vector num:%u is invalid.", vec_core_num);
+  return SUCCESS;
+}
+Status CalculateBlockDim(uint32_t index_len, uint32_t &block_dim)
+{
+  uint32_t vec_core_num = 0;
+  GE_ASSERT_TRUE(GetPlatformVectorNum(vec_core_num) == SUCCESS, "GetPlatformVectorNum failed.");
+  uint32_t k_total_len = index_len / kKiloByte; // 计算有多少K的数据，以Byte为单位
+  if (k_total_len <= kTilingThreshold1) {
+      block_dim = std::max(k_total_len / kTilingFactor1, 1U);
+  } else if (k_total_len <= kTilingThreshold2) {
+      block_dim = std::lround(kTilingFactor2 * std::log2(static_cast<double>(k_total_len)));
+  } else {
+      block_dim = std::min(k_total_len * kTilingFactor3 / kKiloByte, static_cast<uint32_t>(vec_core_num));
+  }
+  return SUCCESS;
 }
 }  // namespace
 
@@ -305,6 +357,29 @@ Status ModelArgsManager::PaRemapped(const uint64_t va, const uint64_t new_pa, co
       pa_remap_match_support_num_, pa_remap_match_nosupport_num_);
     return SUCCESS;
   }
+}
+
+Status ModelArgsManager::CalculateUpdateModelParamTiling(UpdateModelParamTilingData &tiling, uint32_t active_base_len,
+                                                         uint32_t index_len, uint32_t &block_dim) const {
+  GE_ASSERT_TRUE(CalculateBlockDim(index_len, block_dim) == SUCCESS, "CalculateBlockDim failed.");
+  tiling.totalActiveBaseTblCnt = AlignUp(active_base_len, kAlign32B) / sizeof(uint32_t);
+  uint32_t total_cnt = index_len / sizeof(uint32_t);
+  uint32_t total_buffer_len = kUBLen - active_base_len * kBufferNum;
+  /* 每一轮最多计算的uint32_t数据个数 */
+  uint32_t max_tile_cnt = AlignDown(total_buffer_len / kBufferFactor, kAlign256B);
+
+  tiling.blockCnt = AlignUp(MathCeil(total_cnt, block_dim), kAlign256B);
+  block_dim = MathCeil(total_cnt, tiling.blockCnt);
+
+  uint32_t last_block_cnt = AlignUp(total_cnt - tiling.blockCnt * (block_dim - 1), kAlign256B);
+  tiling.tileNum = MathCeil(tiling.blockCnt, max_tile_cnt);
+  tiling.tileCnt = AlignUp(MathCeil(tiling.blockCnt, tiling.tileNum), kAlign256B);
+  tiling.lastTileNum = MathCeil(last_block_cnt, tiling.tileCnt);
+
+  tiling.tailCnt = tiling.blockCnt - tiling.tileCnt * (tiling.tileNum - 1);
+  tiling.lastTailCnt = last_block_cnt - tiling.tileCnt * (tiling.lastTileNum - 1);
+
+  return SUCCESS;
 }
 
 Status ModelArgsManager::InitTaskInfoV2(domi::ModelTaskDef &model_task_def) {
