@@ -160,14 +160,14 @@ void FormatArgsException(uint64_t *host_addr, const std::vector<int64_t> &args_s
                          const std::vector<int64_t> &shape_size, uint64_t atomic_index) {
   uint64_t *addr = host_addr;
   for (size_t index = 0UL; index < args_size.size(); index++) {
-    *addr = args_size[index];
-    GELOGI("[TilingAppendDfxInfo] size idx[%zu], val[%lu], atomic index[%lu]", index, *addr, atomic_index);
+    *addr = static_cast<uint64_t>(args_size[index]);
+    GELOGI("[TilingAppendDfxInfo] size idx[%zu], val[%llu], atomic index[%llu]", index, *addr, atomic_index);
     addr++;
   }
 
   for (size_t index = 0UL; index < shape_size.size(); index++) {
-    *addr = shape_size[index];
-    GELOGI("[TilingAppendDfxInfo] shape idx[%zu], val[%lu], atomic index[%lu]",
+    *addr = static_cast<uint64_t>(shape_size[index]);
+    GELOGI("[TilingAppendDfxInfo] shape idx[%zu], val[%llu], atomic index[%llu]",
       args_size.size() + index, *addr, atomic_index);
     addr++;
   }
@@ -230,7 +230,7 @@ ge::Status ConstructDfxInfo(const ge::OpDescPtr &op_desc,
           op_desc->GetNamePtr(), i, args_index, io_index, tensor_size);
       args_size_vec[args_index] = tensor_size;
       // shape
-      AppendShapeInfo(tensor.GetShape(), shape_size_vec);
+      shape_size_vec.push_back(0);
     }
   }
 
@@ -263,7 +263,12 @@ ge::Status ConstructDfxInfo(const ge::OpDescPtr &op_desc,
     memcheck_data->SetDataSize(static_cast<size_t>(memcheck_start_size));
 
     // append size
+    for (size_t i = 0U; i < args_size_vec.size(); i++) {
+      GELOGI("[TilingAppendDfxInfo] size idx[%zu], val[%lld]", i, args_size_vec[i]);
+    }
     GE_ASSERT_SUCCESS(memcheck_data->Append(args_size_vec.data(), args_size_vec.size()));
+    GELOGI("Op name[%s] memcheck info size: %lld, start size: %lld",
+      op_desc->GetNamePtr(), memcheck_data->GetDataSize(), memcheck_start_size);
     dfx_info = std::string(reinterpret_cast<ge::char_t *>(memcheck_data->GetData()), memcheck_data->GetDataSize());
   }
 
