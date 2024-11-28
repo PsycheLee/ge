@@ -13,7 +13,6 @@
 #include "graph_optimizer/buffer_fusion/buffer_fusion_pass_base.h"
 
 namespace fe {
-
 class TbeElemwiseQuantFusionPass : public BufferFusionPassBase {
 public:
   explicit TbeElemwiseQuantFusionPass() {}
@@ -44,7 +43,5 @@ protected:
    */
   Status GetFusionNodes(const BufferFusionMapping &mapping, std::vector<ge::NodePtr> &fusion_nodes) override;
 };
-
 }  // namespace fe
-
 #endif  // FUSION_ENGINE_OPTIMIZER_GRAPH_OPTIMIZER_UB_FUSION_TBE_PASS_TBE_ELEMWISE_QUANT_FUSION_PASS_H_

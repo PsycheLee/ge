@@ -7,11 +7,10 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#include "conv_requant_slice_info.h"
-#include "common/aicore_util_attr_define.h"
-#include "common/lxfusion_json_util.h"
-namespace fe {
+#include "ub_pass_slice_info/conv_requant_slice_info.h"
+#include "common/fe_log.h"
 
+namespace fe {
 Status ConvRequantSliceInfo::ModifySliceInfoByPattern(const ge::NodePtr &fusion_node,
                                                       const vector<ge::NodePtr> &fusion_nodes,
                                                       OpCalcInfo &op_calc_info, size_t &input_size,

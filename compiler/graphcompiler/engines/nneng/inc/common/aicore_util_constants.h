@@ -204,7 +204,6 @@ constexpr const char* kAippConfigPath = "aipp_config_path";
 constexpr const char* kInfNan = "INF_NAN";
 const std::string kStrTrue = "true";
 const std::string kStrFalse = "false";
-const std::string kFixPipeOpt = "{\"fixpipe_fusion\":true}";
 
 // no usage for fe, keep it for op pass
 constexpr const char* SOC_VERSION_ASCEND310 = "Ascend310";
@@ -294,5 +293,51 @@ constexpr const char* kDyOutputsIndexes = "_dynamic_outputs_indexes";
 constexpr const char* kDyInputsAddNum = "_dynamic_inputs_add_num";
 constexpr const char* kOpKernelAllInputSize = "_op_kernel_all_input_size";
 constexpr const char* kOpKernelAllOutputSize = "_op_kernel_all_output_size";
+
+const int32_t NCHW_DIM_N = 0;
+const int32_t NCHW_DIM_C = 1;
+const int32_t NCHW_DIM_H = 2;
+const int32_t NCHW_DIM_W = 3;
+
+const int32_t NHWC_DIM_N = 0;
+const int32_t NHWC_DIM_H = 1;
+const int32_t NHWC_DIM_W = 2;
+const int32_t NHWC_DIM_C = 3;
+
+const int32_t HWCN_DIM_H = 0;
+const int32_t HWCN_DIM_W = 1;
+const int32_t HWCN_DIM_C = 2;
+const int32_t HWCN_DIM_N = 3;
+
+const int32_t CHWN_DIM_C = 0;
+const int32_t CHWN_DIM_H = 1;
+const int32_t CHWN_DIM_W = 2;
+const int32_t CHWN_DIM_N = 3;
+
+const int32_t NDHWC_DIM_N = 0;
+const int32_t NDHWC_DIM_D = 1;
+const int32_t NDHWC_DIM_H = 2;
+const int32_t NDHWC_DIM_W = 3;
+const int32_t NDHWC_DIM_C = 4;
+
+const int32_t NCDHW_DIM_N = 0;
+const int32_t NCDHW_DIM_C = 1;
+const int32_t NCDHW_DIM_D = 2;
+const int32_t NCDHW_DIM_H = 3;
+const int32_t NCDHW_DIM_W = 4;
+
+const int32_t DHWCN_DIM_D = 0;
+const int32_t DHWCN_DIM_H = 1;
+const int32_t DHWCN_DIM_W = 2;
+const int32_t DHWCN_DIM_C = 3;
+const int32_t DHWCN_DIM_N = 4;
+
+const int32_t DHWNC_DIM_D = 0;
+const int32_t DHWNC_DIM_H = 1;
+const int32_t DHWNC_DIM_W = 2;
+const int32_t DHWNC_DIM_N = 3;
+const int32_t DHWNC_DIM_C = 4;
+
+const uint32_t NCHW_DIMENSION_NUM = 4;
 }  // namespace fe
 #endif  // FUSION_ENGINE_INC_COMMON_AICORE_UTIL_CONSTANTS_H_

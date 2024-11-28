@@ -25,6 +25,7 @@
 using namespace ge;
 namespace fe {
 namespace {
+const std::string kFixPipeOpt = "{\"fixpipe_fusion\":true}";
 tune::Status L2FusionPreOptimizer1(ge::ComputeGraph &, AOEOption, const std::vector<std::string> &,
                                    std::vector<PassChangeInfo> &pass_vec) {
   PassChangeInfo pass1{"TbeConvStridedwriteFusionPass", 10, 5};

@@ -8,20 +8,19 @@
  * ===================================================================================================================*/
 
 #include "graph_optimizer/ub_fusion/tbe_pass/tbe_multi_output_fusion_pass.h"
-#include <string>
-#include <vector>
+#include "common/fe_log.h"
 #include "register/graph_optimizer/buffer_fusion/buffer_fusion_pass_registry.h"
 
-
 namespace fe {
-
-static const string PATTERN_ELTWISE1 = "eltwise1";        // desc name
-static const string PATTERN_ELTWISE2 = "eltwise2";        // desc name
-static const string PATTERN_ELTWISE3 = "eltwise3";        // desc name
-static const string PATTERN_ELTWISE4 = "eltwise4";        // desc name
-static const string PATTERN_ELTWISE5 = "eltwise5";        // desc name
-static const string PATTERN_OTHER_OUTPUT = "OutputData";  // desc name
-static const string PATTERN_OTHER_INPUT = "InputData";    // desc name
+namespace {
+const string PATTERN_ELTWISE1 = "eltwise1";        // desc name
+const string PATTERN_ELTWISE2 = "eltwise2";        // desc name
+const string PATTERN_ELTWISE3 = "eltwise3";        // desc name
+const string PATTERN_ELTWISE4 = "eltwise4";        // desc name
+const string PATTERN_ELTWISE5 = "eltwise5";        // desc name
+const string PATTERN_OTHER_OUTPUT = "OutputData";  // desc name
+const string PATTERN_OTHER_INPUT = "InputData";    // desc name
+}
 
 /*
  * @brief:  define multi output fusion pattern

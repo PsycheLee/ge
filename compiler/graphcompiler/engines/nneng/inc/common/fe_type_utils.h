@@ -39,5 +39,7 @@ bool IsSubGraphData(const ge::OpDescPtr &op_desc_ptr);
 bool IsSubGraphNetOutput(const ge::OpDescPtr &op_desc_ptr);
 
 bool CheckFallbackAclnn(const ge::OpDescPtr &op_desc_ptr);
+
+int32_t GetAxisIndexByFormat(const ge::Format &format, const string &axis);
 }  // namespace fe
 #endif  // FUSION_ENGINE_INC_COMMON_FE_TYPE_UTILS_H_

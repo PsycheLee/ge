@@ -7,12 +7,11 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#include "ub_pass_slice_info_base.h"
-#include "common/aicore_util_attr_define.h"
+#include "ub_pass_slice_info/ub_pass_slice_info_base.h"
+#include "common/fe_log.h"
 #include "common/lxfusion_json_util.h"
 
 namespace fe {
-
 Status UbPassSliceInfoBase::ModifySliceInfoByPattern(const ge::NodePtr &fusion_node,
                                                      const vector<ge::NodePtr> &fusion_nodes,
                                                      OpCalcInfo &op_calc_info, size_t &input_size,

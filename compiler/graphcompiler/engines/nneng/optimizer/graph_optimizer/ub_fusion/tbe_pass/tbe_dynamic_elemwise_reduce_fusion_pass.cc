@@ -12,11 +12,12 @@
 #include "register/graph_optimizer/buffer_fusion/buffer_fusion_pass_registry.h"
 
 namespace fe {
-
-static const string PATTERN_REDUCE = "reduce";
-static const string PATTERN_ELTWISE0 = "eltwise0";
-static const string PATTERN_ELTWISE1 = "eltwise1";
-static const string PATTERN_ELTWISE2 = "eltwise2";
+namespace {
+const string PATTERN_REDUCE = "reduce";
+const string PATTERN_ELTWISE0 = "eltwise0";
+const string PATTERN_ELTWISE1 = "eltwise1";
+const string PATTERN_ELTWISE2 = "eltwise2";
+}
 
 /*
  * @brief: define reduce and elementwise op fusion pattern

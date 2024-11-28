@@ -14,6 +14,7 @@
 #include "common/util/op_info_util.h"
 #include "common/math_util.h"
 #include "common/fe_context_utils.h"
+#include "common/fe_type_utils.h"
 #include "common/op_info_common.h"
 #include "register/graph_optimizer/fusion_common/fusion_turbo.h"
 #include "graph/utils/attr_utils.h"

@@ -10,9 +10,6 @@
 #ifndef AIR_COMPILER_GRAPH_COMPILER_ENGINES_NNENG_OPTIMIZER_GRAPH_OPTIMIZER_UB_FUSION_TBE_PASS_FIXPIPE_FUSION_PASS_H_
 #define AIR_COMPILER_GRAPH_COMPILER_ENGINES_NNENG_OPTIMIZER_GRAPH_OPTIMIZER_UB_FUSION_TBE_PASS_FIXPIPE_FUSION_PASS_H_
 
-#include <vector>
-#include "common/fe_log.h"
-#include "common/aicore_util_types.h"
 #include "graph_optimizer/buffer_fusion/buffer_fusion_pass_base.h"
 
 namespace fe {
@@ -44,5 +41,4 @@ class TbeFixPipeFusionPass : public BufferFusionPassBase {
   void ChangeFusionOpType(vector<ge::NodePtr> &fusion_nodes, const ge::NodePtr &cube_node) const;
 };
 }  // namespace fe
-
 #endif  // AIR_COMPILER_GRAPH_COMPILER_ENGINES_NNENG_OPTIMIZER_GRAPH_OPTIMIZER_UB_FUSION_TBE_PASS_FIXPIPE_FUSION_PASS_H_

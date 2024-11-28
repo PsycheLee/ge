@@ -258,7 +258,6 @@ const size_t SIZE_OF_CN = 2;
 const int64_t NI = 16;
 
 const uint32_t LOW_DIMENSION_NUM_THD = 3;
-const uint32_t NCHW_DIMENSION_NUM = 4;
 
 const uint32_t MINIMUM_NZ_SHAPE_DIM_NUM = 2;
 const uint32_t MINIMUM_ND_TO_RNN_SHAPE_NUM = 2;
@@ -306,11 +305,6 @@ const int64_t RNN_HIDDEN_SIZE_DEFAULT_VALUE = 1;
 const int64_t RNN_INPUT_SIZE_DEFAULT_VALUE = 1;
 const int64_t RNN_STATE_SIZE_DEFAULT_VALUE = -1;
 
-const int32_t NCHW_DIM_N = 0;
-const int32_t NCHW_DIM_C = 1;
-const int32_t NCHW_DIM_H = 2;
-const int32_t NCHW_DIM_W = 3;
-
 const int32_t NC1HWC0_DIM_N = 0;
 const int32_t NC1HWC0_DIM_C1 = 1;
 const int32_t NC1HWC0_DIM_C0 = 4;
@@ -336,45 +330,7 @@ const int32_t C1DHWNCoC0_DIM_D = 1;
 const int32_t C1DHWNCoC0_DIM_H = 2;
 const int32_t C1DHWNCoC0_DIM_W = 3;
 
-const int32_t NHWC_DIM_N = 0;
-const int32_t NHWC_DIM_H = 1;
-const int32_t NHWC_DIM_W = 2;
-const int32_t NHWC_DIM_C = 3;
-
-const int32_t HWCN_DIM_H = 0;
-const int32_t HWCN_DIM_W = 1;
-const int32_t HWCN_DIM_C = 2;
-const int32_t HWCN_DIM_N = 3;
-
-const int32_t CHWN_DIM_C = 0;
-const int32_t CHWN_DIM_H = 1;
-const int32_t CHWN_DIM_W = 2;
-const int32_t CHWN_DIM_N = 3;
-
-const int32_t NDHWC_DIM_N = 0;
-const int32_t NDHWC_DIM_D = 1;
-const int32_t NDHWC_DIM_H = 2;
-const int32_t NDHWC_DIM_W = 3;
-const int32_t NDHWC_DIM_C = 4;
 const uint32_t DIMENSION_NUM_FIVE = 5;
-
-const int32_t NCDHW_DIM_N = 0;
-const int32_t NCDHW_DIM_C = 1;
-const int32_t NCDHW_DIM_D = 2;
-const int32_t NCDHW_DIM_H = 3;
-const int32_t NCDHW_DIM_W = 4;
-
-const int32_t DHWCN_DIM_D = 0;
-const int32_t DHWCN_DIM_H = 1;
-const int32_t DHWCN_DIM_W = 2;
-const int32_t DHWCN_DIM_C = 3;
-const int32_t DHWCN_DIM_N = 4;
-
-const int32_t DHWNC_DIM_D = 0;
-const int32_t DHWNC_DIM_H = 1;
-const int32_t DHWNC_DIM_W = 2;
-const int32_t DHWNC_DIM_N = 3;
-const int32_t DHWNC_DIM_C = 4;
 
 // dim default size value
 const size_t DIM_DEFAULT_SIZE = 4;
@@ -453,7 +409,6 @@ constexpr char const *BNINFERENCED = "BNInferenceD";
 constexpr char const *SOFTMAX_V2 = "SoftmaxV2";
 constexpr char const *kSend = "Send";
 constexpr char const *kRecv = "Recv";
-constexpr char const *kPatternTransdata = "Transdata";
 constexpr char const *kIntrinsicND2NZ = "Intrinsic_data_move_out2l1_nd2nz";
 
 const std::set<WeightCompressType> kWeightCompressTypes = {
@@ -493,39 +448,6 @@ const std::vector<ge::Format> FE_GROUP_RELA_FORMAT_VECTOR = {ge::FORMAT_FRACTAL_
 const std::unordered_set<int> BUILT_IN_IMPLY_TYPE{
     EN_IMPL_HW_CONSTANT_CCE, EN_IMPL_HW_GENERAL_CCE, EN_IMPL_HW_TIK, EN_IMPL_HW_TBE,
     EN_IMPL_RL, EN_IMPL_PLUGIN_TBE, EN_IMPL_VECTOR_CORE_HW_TBE};
-
-enum class UbMatchedType {
-  UBMATCHTYPE_AIPP = 0,
-  UBMATCHTYPE_CONV2D,
-  UBMATCHTYPE_READ_WRITE_SELECT,
-  UBMATCHTYPE_STRIDED_READ_WRITE_SELECT,
-  UBMATCHTYPE_DEQUANT,
-  UBMATCHTYPE_REQUANT,
-  UBMATCHTYPE_ELTWISE,
-  UBMATCHTYPE_POOLING,
-  UBMATCHTYPE_DEQUANTS16,
-  UBMATCHTYPE_REQUANTS16,
-  MATCHED_RESERVED
-};
-
-const std::map<std::string, UbMatchedType> op_pattern_to_matched_map = {
-        {"aipp", UbMatchedType::UBMATCHTYPE_AIPP},
-        {"write_select", UbMatchedType::UBMATCHTYPE_READ_WRITE_SELECT},
-        {"read_select", UbMatchedType::UBMATCHTYPE_READ_WRITE_SELECT},
-        {"strided_write", UbMatchedType::UBMATCHTYPE_STRIDED_READ_WRITE_SELECT},
-        {"strided_read", UbMatchedType::UBMATCHTYPE_STRIDED_READ_WRITE_SELECT},
-        {"dequant", UbMatchedType::UBMATCHTYPE_DEQUANT},
-        {"requant", UbMatchedType::UBMATCHTYPE_REQUANT},
-        {"ElemWise", UbMatchedType::UBMATCHTYPE_ELTWISE},
-        {"Broadcast", UbMatchedType::UBMATCHTYPE_ELTWISE},
-        {"Pool2d", UbMatchedType::UBMATCHTYPE_POOLING},
-        {"MaxPool", UbMatchedType::UBMATCHTYPE_POOLING},
-        {"dequant_s16", UbMatchedType::UBMATCHTYPE_DEQUANTS16},
-        {"requant_s16", UbMatchedType::UBMATCHTYPE_REQUANTS16}
-};
-
-const std::unordered_set<std::string> kConvBackPropInputs = {"Conv2DBackpropInput", "Conv2DBackpropInputD",
-                                                             "Conv2DTransposeD", "Conv2DTranspose", "Deconvolution"};
 
 const std::unordered_set<std::string> kGeDeleteOpType = {
         "Expanddims",

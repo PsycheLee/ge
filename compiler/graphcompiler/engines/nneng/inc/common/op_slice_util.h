@@ -31,6 +31,8 @@ class OpSliceUtil {
                                const bool &support_stride_write);
 
   static Status SetOpCutInfoOnTensor(const ge::OpDescPtr &op_desc, const OpCalcInfo &op_calc_info);
+
+  static bool IsSgtInfoConsistant(const ge::NodePtr &consumer, const ge::NodePtr &producer);
  private:
   /*
    *  @ingroup fe

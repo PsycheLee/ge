@@ -7,16 +7,13 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#ifndef FUSION_ENGINE_OPTIMIZER_GRAPH_OPTIMIZER_UB_FUSION_TBE_PASS_UB_PASS_SLICE_INFO_UB_PASS_SLICE_INFO_BASE_H
-#define FUSION_ENGINE_OPTIMIZER_GRAPH_OPTIMIZER_UB_FUSION_TBE_PASS_UB_PASS_SLICE_INFO_UB_PASS_SLICE_INFO_BASE_H
+#ifndef AIR_COMPILER_GRAPHCOMPILER_ENGINES_NNENG_INC_UB_PASS_SLICE_INFO_UB_PASS_SLICE_INFO_BASE_H_
+#define AIR_COMPILER_GRAPHCOMPILER_ENGINES_NNENG_INC_UB_PASS_SLICE_INFO_UB_PASS_SLICE_INFO_BASE_H_
 
 #include <vector>
-#include "common/fe_log.h"
-#include "common/aicore_util_types.h"
 #include "graph_optimizer/fusion_common/op_slice_info.h"
-#include "graph/debug/ge_attr_define.h"
-#include "graph/utils/attr_utils.h"
-#include "graph/utils/graph_utils.h"
+#include "graph_optimizer/graph_optimize_register_error_codes.h"
+#include "graph/node.h"
 
 namespace fe {
 const std::vector<int64_t> kNc1hwc0NCutAxis = {0};
@@ -35,4 +32,4 @@ class UbPassSliceInfoBase {
 };
 using UbPassSliceInfoBasePtr = std::shared_ptr<UbPassSliceInfoBase>;
 }
-#endif  // FUSION_ENGINE_OPTIMIZER_GRAPH_OPTIMIZER_UB_FUSION_TBE_PASS_UB_PASS_SLICE_INFO_UB_PASS_SLICE_INFO_BASE_H
+#endif  // AIR_COMPILER_GRAPHCOMPILER_ENGINES_NNENG_INC_UB_PASS_SLICE_INFO_UB_PASS_SLICE_INFO_BASE_H_

@@ -41,20 +41,6 @@ const std::unordered_set<ge::Format> kSupportedTransType = {ge::FORMAT_ND, ge::F
 
 const std::unordered_set<ge::DataType> kComplexDtypeSet = {ge::DT_COMPLEX32, ge::DT_COMPLEX64, ge::DT_COMPLEX128};
 
-const std::map<ge::Format, std::map<std::string, int32_t>> FE_AXIS_INDEX_OF_FORMAT = {
-        {ge::FORMAT_NCHW, {{"N", NCHW_DIM_N}, {"C", NCHW_DIM_C}, {"H", NCHW_DIM_H}, {"W", NCHW_DIM_W}}},
-        {ge::FORMAT_HWCN, {{"N", HWCN_DIM_N}, {"C", HWCN_DIM_C}, {"H", HWCN_DIM_H}, {"W", HWCN_DIM_W}}},
-        {ge::FORMAT_NHWC, {{"N", NHWC_DIM_N}, {"C", NHWC_DIM_C}, {"H", NHWC_DIM_H}, {"W", NHWC_DIM_W}}},
-        {ge::FORMAT_CHWN, {{"N", CHWN_DIM_N}, {"C", CHWN_DIM_C}, {"H", CHWN_DIM_H}, {"W", CHWN_DIM_W}}},
-        {ge::FORMAT_NDHWC, {{"N", NDHWC_DIM_N}, {"C", NDHWC_DIM_C}, {"H", NDHWC_DIM_H}, {"W", NDHWC_DIM_W},
-                            {"D", NDHWC_DIM_D}}},
-        {ge::FORMAT_NCDHW, {{"N", NCDHW_DIM_N}, {"C", NCDHW_DIM_C}, {"H", NCDHW_DIM_H}, {"W", NCDHW_DIM_W},
-                            {"D", NCDHW_DIM_D}}},
-        {ge::FORMAT_DHWCN, {{"N", DHWCN_DIM_N}, {"C", DHWCN_DIM_C}, {"H", DHWCN_DIM_H}, {"W", DHWCN_DIM_W},
-                            {"D", DHWCN_DIM_D}}},
-        {ge::FORMAT_DHWNC, {{"N", DHWNC_DIM_N}, {"C", DHWNC_DIM_C}, {"H", DHWNC_DIM_H}, {"W", DHWNC_DIM_W},
-                            {"D", DHWNC_DIM_D}}}};
-
 // {c0_value, bit_value}: c0_value = 2 ^ (bit_value - 1)
 const std::map<int64_t, int32_t> kC0PowerMap = {{1, 1}, {2, 2}, {4, 3}, {8, 4}, {16, 5},
                                                 {32, 6}, {64, 7}, {128, 8}, {256, 9}};
@@ -777,23 +763,6 @@ bool CheckOriginFormatIdentifiable(const ge::Format& format) {
     return false;
   }
   return true;
-}
-
-
-int32_t GetAxisIndexByFormat(const ge::Format& format, const string& axis) {
-  auto iter = FE_AXIS_INDEX_OF_FORMAT.find(format);
-  if (iter != FE_AXIS_INDEX_OF_FORMAT.end()) {
-    auto iter2 = iter->second.find(axis);
-    if (iter2 != iter->second.end()) {
-      return iter2->second;
-    } else {
-      FE_LOGW("Do not support this axis %s", axis.c_str());
-      return -1;
-    }
-  } else {
-    FE_LOGW("Do not support this format %s", ge::TypeUtils::FormatToSerialString(format).c_str());
-    return -1;
-  }
 }
 
 bool GetDimValueByFormatAndShape(const ge::Format &format, const ge::GeShape &shape, const std::string &axis,

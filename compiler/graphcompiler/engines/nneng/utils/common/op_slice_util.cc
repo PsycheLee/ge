@@ -11,6 +11,7 @@
 #include <cmath>
 #include "common/lxfusion_json_util.h"
 #include "common/string_utils.h"
+#include "common/sgt_slice_type.h"
 #include "graph/utils/attr_utils.h"
 #include "graph/utils/type_utils.h"
 #include "register/graph_optimizer/fusion_common/unknown_shape_utils.h"
@@ -997,5 +998,21 @@ Status OpSliceUtil::SetOpCutInfoOnTensor(const ge::OpDescPtr &op_desc, const OpC
     SetCutInfoAttr(op_desc, output_size, false, all_outputs_strategies);
   }
   return SUCCESS;
+}
+
+bool OpSliceUtil::IsSgtInfoConsistant(const ge::NodePtr &consumer, const ge::NodePtr &producer) {
+  ffts::ThreadSliceMapPtr produce_slice_info_ptr = nullptr;
+  ffts::ThreadSliceMapPtr consumer_slice_info_ptr = nullptr;
+  produce_slice_info_ptr = producer->GetOpDesc()->TryGetExtAttr(ffts::kAttrSgtStructInfo, produce_slice_info_ptr);
+  consumer_slice_info_ptr = consumer->GetOpDesc()->TryGetExtAttr(ffts::kAttrSgtStructInfo, consumer_slice_info_ptr);
+  if (produce_slice_info_ptr == nullptr && consumer_slice_info_ptr == nullptr) {
+    return true;
+  }
+  if (produce_slice_info_ptr != nullptr && consumer_slice_info_ptr != nullptr) {
+    if (produce_slice_info_ptr->slice_instance_num == consumer_slice_info_ptr->slice_instance_num) {
+      return true;
+    }
+  }
+  return false;
 }
 }  // namespace fe

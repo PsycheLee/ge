@@ -7,37 +7,46 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#include "ub_pass_slice_info_manager.h"
+#include "ub_pass_slice_info/ub_pass_slice_info_manager.h"
+#include <unordered_set>
+#include "common/fe_log.h"
 #include "common/aicore_util_attr_define.h"
 #include "common/lxfusion_json_util.h"
-#include "aipp_conv_slice_info.h"
-#include "conv_select_slice_info.h"
-#include "conv_strided_slice_info.h"
-#include "conv_dequant_slice_info.h"
-#include "conv_requant_slice_info.h"
-#include "conv_eltwise_slice_info.h"
-#include "conv_dequants16_slice_info.h"
-#include "conv_requants16_slice_info.h"
-#include "conv_pooling_slice_info.h"
+#include "ub_pass_slice_info/aipp_conv_slice_info.h"
+#include "ub_pass_slice_info/conv_select_slice_info.h"
+#include "ub_pass_slice_info/conv_strided_slice_info.h"
+#include "ub_pass_slice_info/conv_dequant_slice_info.h"
+#include "ub_pass_slice_info/conv_requant_slice_info.h"
+#include "ub_pass_slice_info/conv_eltwise_slice_info.h"
+#include "ub_pass_slice_info/conv_dequants16_slice_info.h"
+#include "ub_pass_slice_info/conv_requants16_slice_info.h"
+#include "ub_pass_slice_info/conv_pooling_slice_info.h"
 #include "graph/utils/type_utils.h"
+#include "register/graph_optimizer/buffer_fusion/buffer_fusion_constant.h"
 
 namespace fe {
 using UbPassInputOutputIndexInfo = std::unordered_map<std::string, size_t>;
-static std::unordered_set<std::string> WHITELIST_OF_OP_PATTERN = {OP_PATTERN_CONV, OP_PATTERN_DEPTHWISE_CONV,
-                                                                  OP_PATTERN_STRIDED_WRITE, OP_PATTERN_STRIDED_READ,
-                                                                  OP_PATTERN_WRITE_SELECT, OP_PATTERN_READ_SELECT,
-                                                                  OP_PATTERN_DEQUANT, OP_PATTERN_ELEMWISE,
-                                                                  OP_PATTERN_BROAD_CAST, OP_PATTERN_QUANT,
-                                                                  OP_PATTERN_FIXPIPE, kPatternTransdata};
-static std::unordered_set<std::string> SLICE_INFO_UPDATE_OP_PATTERN = {OP_PATTERN_DEQUANT};
+namespace {
+constexpr char const *kPatternTransdata = "Transdata";
+constexpr char const *PLACE_HOLDER = "PlaceHolder";
+constexpr char const *CONV2D = "Conv2D";
+constexpr char const *DEPTHWISECONV2D = "DepthwiseConv2D";
+std::unordered_set<std::string> WHITELIST_OF_OP_PATTERN = {OP_PATTERN_CONV, OP_PATTERN_DEPTHWISE_CONV,
+                                                           OP_PATTERN_STRIDED_WRITE, OP_PATTERN_STRIDED_READ,
+                                                           OP_PATTERN_WRITE_SELECT, OP_PATTERN_READ_SELECT,
+                                                           OP_PATTERN_DEQUANT, OP_PATTERN_ELEMWISE,
+                                                           OP_PATTERN_BROAD_CAST, OP_PATTERN_QUANT,
+                                                           OP_PATTERN_FIXPIPE, kPatternTransdata};
+std::unordered_set<std::string> SLICE_INFO_UPDATE_OP_PATTERN = {OP_PATTERN_DEQUANT};
 
-static std::unordered_set<std::string> kElemwisePatterns = {OP_PATTERN_ELEMWISE, OP_PATTERN_BROAD_CAST};
-static std::unordered_set<std::string> SKIPPED_TYPE_FOR_SLICE_INFO = {"StridedRead", "StridedWrite",
-                                                                      "ReadSelect", "WriteSelect"};
-static std::unordered_set<ge::Format> JUDGE_SPLIT_AXIS_FORMAT = {
-  ge::FORMAT_NCHW, ge::FORMAT_NHWC, ge::FORMAT_NC1HWC0, ge::FORMAT_NHWC1C0, ge::FORMAT_C1HWNC0, ge::FORMAT_CHWN,
-  ge::FORMAT_HWCN, ge::FORMAT_NDHWC, ge::FORMAT_NCDHW, ge::FORMAT_DHWCN, ge::FORMAT_DHWNC
+std::unordered_set<std::string> kElemwisePatterns = {OP_PATTERN_ELEMWISE, OP_PATTERN_BROAD_CAST};
+std::unordered_set<std::string> SKIPPED_TYPE_FOR_SLICE_INFO = {"StridedRead", "StridedWrite",
+                                                               "ReadSelect", "WriteSelect"};
+std::unordered_set<ge::Format> JUDGE_SPLIT_AXIS_FORMAT = {
+        ge::FORMAT_NCHW, ge::FORMAT_NHWC, ge::FORMAT_NC1HWC0, ge::FORMAT_NHWC1C0, ge::FORMAT_C1HWNC0, ge::FORMAT_CHWN,
+        ge::FORMAT_HWCN, ge::FORMAT_NDHWC, ge::FORMAT_NCDHW, ge::FORMAT_DHWCN, ge::FORMAT_DHWNC
 };
+}
 
 bool UbPassSliceInfoManager::CheckOpPatternSupport(const string &op_pattern) {
   return (WHITELIST_OF_OP_PATTERN.count(op_pattern) != 0);
@@ -48,8 +57,8 @@ bool UbPassSliceInfoManager::CheckOpPatternSliceInfoUpdate(const string &op_patt
 }
 
 static UbMatchedType GetMatchedPatternMode(std::string matched_pattern) {
-  auto iter = op_pattern_to_matched_map.find(matched_pattern);
-  if (iter == op_pattern_to_matched_map.end()) {
+  auto iter = kOpPatternUbMatchedTypeMap.find(matched_pattern);
+  if (iter == kOpPatternUbMatchedTypeMap.end()) {
     return UbMatchedType::MATCHED_RESERVED;
   } else {
     return iter->second;
@@ -78,7 +87,7 @@ static bool CheckElemWiseNode(vector<ge::NodePtr> &fusion_nodes) {
         if (input_node == nullptr) {
           continue;
         }
-        if (input_node->GetType() == OP_TYPE_PLACE_HOLDER) {
+        if (input_node->GetType() == PLACE_HOLDER) {
           FE_LOGD("Node[%s] is elemwise node and has place_holder input, not set fusion slice info.",
                   fusion_node->GetName().c_str());
           return true;
@@ -581,7 +590,7 @@ static Status UpDownSearchAxisSplitMapChain(const ge::NodePtr &node, const AxisS
 }
 
 static Status GetValidAxisSplitChoices(const vector<ge::NodePtr> &tail_nodes,
-                                       const unordered_set<int64_t> &invalid_split_axis,
+                                       const std::unordered_set<int64_t> &invalid_split_axis,
                                        const vector<std::pair<int64_t, ge::Format>> &axis_order_reference,
                                        vector<std::pair<int64_t, ge::Format >> &valid_split_axis) {
   int64_t node_num = tail_nodes.size();
@@ -603,7 +612,7 @@ static Status GetValidAxisSplitChoices(const vector<ge::NodePtr> &tail_nodes,
 }
 
 static Status GetInvalidAxisSplitChoices(const vector<ge::NodePtr> &fusion_nodes,
-                                         unordered_set<int64_t> &invalid_split_axis) {
+                                         std::unordered_set<int64_t> &invalid_split_axis) {
   // nodes with below type do not have op_slice_info, but have restrictions on fusion_op_slice_info
   for (auto &fusion_node : fusion_nodes) {
     FE_CHECK_NOTNULL(fusion_node);
@@ -714,7 +723,7 @@ Status UbPassSliceInfoManager::CalcSliceInfoForFusionOp(vector<ge::NodePtr> &fus
     return FAILED;
   }
   // skipped invalid axis split choices. if strided_write is in op_slice_info, skip H/W cut, etc.
-  unordered_set<int64_t> invalid_split_axis;
+  std::unordered_set<int64_t> invalid_split_axis;
   if (GetInvalidAxisSplitChoices(fusion_nodes, invalid_split_axis) != SUCCESS) {
     return FAILED;
   }

@@ -13,7 +13,6 @@
 #include "graph_optimizer/buffer_fusion/buffer_fusion_pass_base.h"
 
 namespace fe {
-
 class TbeDynamicElemwiseBroadcastFusionPass : public BufferFusionPassBase {
  public:
   explicit TbeDynamicElemwiseBroadcastFusionPass() {}
@@ -35,7 +34,5 @@ class TbeDynamicElemwiseBroadcastFusionPass : public BufferFusionPassBase {
   vector<BufferFusionPattern *> DefinePatterns() override;
   Status GetFusionNodes(const BufferFusionMapping &mapping, vector<ge::NodePtr> &fusion_nodes) override;
 };
-
 }  // namespace fe
-
 #endif  // FUSION_ENGINE_OPTIMIZER_GRAPH_OPTIMIZER_UB_FUSION_TBE_PASS_TBE_DYNAMIC_ELEMWISE_BROADCAST_FUSION_PASS_H_

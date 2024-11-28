@@ -7,10 +7,9 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#include "dequant_slice_info.h"
-#include "common/aicore_util_attr_define.h"
-#include "common/lxfusion_json_util.h"
-#include "common/fe_utils.h"
+#include "ub_pass_slice_info/dequant_slice_info.h"
+#include "common/fe_log.h"
+#include "graph/utils/type_utils.h"
 
 namespace fe {
 Status DequantSliceInfo::ModifySliceInfoByPattern(const ge::NodePtr &fusion_node) {
