@@ -204,7 +204,6 @@ constexpr const char* kAippConfigPath = "aipp_config_path";
 constexpr const char* kInfNan = "INF_NAN";
 const std::string kStrTrue = "true";
 const std::string kStrFalse = "false";
-const std::string kFixPipeOpt = "{\"fixpipe_fusion\":true}";
 
 // no usage for fe, keep it for op pass
 constexpr const char* SOC_VERSION_ASCEND310 = "Ascend310";
@@ -218,28 +217,6 @@ constexpr char const *kStrOutputInplaceAbility = "outputInplaceAbility";
 constexpr const char* ATTR_NAME_DISABLE_MIX_VECTOR_CORE = "_disable_mix_vector_core";
 constexpr const char* ATTR_NAME_MIX_CORE_NUM_VEC = "_mix_core_num_vec";
 const std::map<std::string, bool> STR_BOOL_MAP{{"1", true}, {"0", false}};
-
-const std::map<std::string, ge::DataType> STR_DTYPE_MAP{{"float", ge::DT_FLOAT},
-                                                        {"float32", ge::DT_FLOAT},
-                                                        {"float16", ge::DT_FLOAT16},
-                                                        {"int8", ge::DT_INT8},
-                                                        {"int16", ge::DT_INT16},
-                                                        {"int32", ge::DT_INT32},
-                                                        {"int64", ge::DT_INT64},
-                                                        {"uint1", ge::DT_UINT1},
-                                                        {"uint8", ge::DT_UINT8},
-                                                        {"uint16", ge::DT_UINT16},
-                                                        {"uint32", ge::DT_UINT32},
-                                                        {"uint64", ge::DT_UINT64},
-                                                        {"bool", ge::DT_BOOL},
-                                                        {"double", ge::DT_DOUBLE},
-                                                        {"dual", ge::DT_DUAL},
-                                                        {"dual_sub_int8", ge::DT_DUAL_SUB_INT8},
-                                                        {"dual_sub_uint8", ge::DT_DUAL_SUB_UINT8},
-                                                        {"int4", ge::DT_INT4},
-                                                        {"bfloat16", ge::DT_BF16},
-                                                        {"complex32", ge::DT_COMPLEX32},
-                                                        {"complex64", ge::DT_COMPLEX64}};
 
 const std::vector<ge::Format> FE_ORIGIN_FORMAT_VECTOR = {ge::FORMAT_NCHW,  ge::FORMAT_NHWC,  ge::FORMAT_HWCN,
                                                          ge::FORMAT_CHWN,  ge::FORMAT_NDHWC, ge::FORMAT_NCDHW,
@@ -294,5 +271,51 @@ constexpr const char* kDyOutputsIndexes = "_dynamic_outputs_indexes";
 constexpr const char* kDyInputsAddNum = "_dynamic_inputs_add_num";
 constexpr const char* kOpKernelAllInputSize = "_op_kernel_all_input_size";
 constexpr const char* kOpKernelAllOutputSize = "_op_kernel_all_output_size";
+
+const int32_t NCHW_DIM_N = 0;
+const int32_t NCHW_DIM_C = 1;
+const int32_t NCHW_DIM_H = 2;
+const int32_t NCHW_DIM_W = 3;
+
+const int32_t NHWC_DIM_N = 0;
+const int32_t NHWC_DIM_H = 1;
+const int32_t NHWC_DIM_W = 2;
+const int32_t NHWC_DIM_C = 3;
+
+const int32_t HWCN_DIM_H = 0;
+const int32_t HWCN_DIM_W = 1;
+const int32_t HWCN_DIM_C = 2;
+const int32_t HWCN_DIM_N = 3;
+
+const int32_t CHWN_DIM_C = 0;
+const int32_t CHWN_DIM_H = 1;
+const int32_t CHWN_DIM_W = 2;
+const int32_t CHWN_DIM_N = 3;
+
+const int32_t NDHWC_DIM_N = 0;
+const int32_t NDHWC_DIM_D = 1;
+const int32_t NDHWC_DIM_H = 2;
+const int32_t NDHWC_DIM_W = 3;
+const int32_t NDHWC_DIM_C = 4;
+
+const int32_t NCDHW_DIM_N = 0;
+const int32_t NCDHW_DIM_C = 1;
+const int32_t NCDHW_DIM_D = 2;
+const int32_t NCDHW_DIM_H = 3;
+const int32_t NCDHW_DIM_W = 4;
+
+const int32_t DHWCN_DIM_D = 0;
+const int32_t DHWCN_DIM_H = 1;
+const int32_t DHWCN_DIM_W = 2;
+const int32_t DHWCN_DIM_C = 3;
+const int32_t DHWCN_DIM_N = 4;
+
+const int32_t DHWNC_DIM_D = 0;
+const int32_t DHWNC_DIM_H = 1;
+const int32_t DHWNC_DIM_W = 2;
+const int32_t DHWNC_DIM_N = 3;
+const int32_t DHWNC_DIM_C = 4;
+
+const uint32_t NCHW_DIMENSION_NUM = 4;
 }  // namespace fe
 #endif  // FUSION_ENGINE_INC_COMMON_AICORE_UTIL_CONSTANTS_H_

@@ -7,13 +7,14 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#include "conv_dequant_slice_info.h"
-#include "common/aicore_util_attr_define.h"
+#include "ub_pass_slice_info/conv_dequant_slice_info.h"
+#include "common/fe_log.h"
 
 namespace fe {
-
-static const int32_t OUTPUT_INDEX_ONE = 1;
-static const size_t DUAL_OUTPUT = 2;
+namespace {
+const int32_t OUTPUT_INDEX_ONE = 1;
+const size_t DUAL_OUTPUT = 2;
+}
 
 Status ConvDequantSliceInfo::ModifySliceInfoByPattern(const ge::NodePtr &fusion_node,
                                                       const vector<ge::NodePtr> &fusion_nodes,
@@ -70,7 +71,6 @@ Status ConvDequantSliceInfo::ModifySliceInfoByPattern(const ge::NodePtr &fusion_
   op_calc_info.SetAxisSplitMaps(axis_split_maps);
   return SUCCESS;
 }
-
 
 Status ConvDequantSliceInfo::SetOutputSliceInfoForEltwise(const ge::NodePtr &fusion_node,
                                                           OpCalcInfo &op_calc_info) const {

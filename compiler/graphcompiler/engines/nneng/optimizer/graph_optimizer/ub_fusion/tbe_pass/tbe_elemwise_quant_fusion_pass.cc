@@ -14,10 +14,12 @@
 #include "register/graph_optimizer/buffer_fusion/buffer_fusion_pass_registry.h"
 
 namespace fe {
+namespace {
 const string kPatternElemwise = "eltwise";
 const string kPatternQuant = "quant";
 const size_t kInputSizeLimit = 2;
 const string kOpTypeElt = "Eltwise";
+}
 
 vector<BufferFusionPattern *> TbeElemwiseQuantFusionPass::DefinePatterns() {
   vector<BufferFusionPattern *> patterns;

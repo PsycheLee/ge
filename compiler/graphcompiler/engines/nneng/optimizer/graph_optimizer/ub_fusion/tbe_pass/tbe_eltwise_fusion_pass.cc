@@ -10,15 +10,16 @@
 #include "graph_optimizer/ub_fusion/tbe_pass/tbe_eltwise_fusion_pass.h"
 #include <string>
 #include <vector>
+#include "common/fe_log.h"
 #include "common/platform_utils.h"
-#include "common/aicore_util_types.h"
-#include "common/aicore_util_constants.h"
 #include "register/graph_optimizer/buffer_fusion/buffer_fusion_pass_registry.h"
-namespace fe {
 
-static const string PATTERN_ELTWISE1 = "eltwise1";
-static const string PATTERN_ELTWISE2 = "eltwise2";
-static const string PATTERN_OTHER_INPUT = "otherInput";
+namespace fe {
+namespace {
+const string PATTERN_ELTWISE1 = "eltwise1";
+const string PATTERN_ELTWISE2 = "eltwise2";
+const string PATTERN_OTHER_INPUT = "otherInput";
+}
 
 /*
  * @brief:  define multi elementwise fusion pattern

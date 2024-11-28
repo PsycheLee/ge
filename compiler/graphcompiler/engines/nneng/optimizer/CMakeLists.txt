@@ -93,7 +93,6 @@ file(GLOB FE_SRC_CPP_1 RELATIVE ${CMAKE_CURRENT_LIST_DIR}
         "graph_optimizer/ub_fusion/*.cc"
         "graph_optimizer/ub_fusion/fusion_graph_merge/*.cc"
         "graph_optimizer/ub_fusion/tbe_pass/*.cc"
-        "graph_optimizer/ub_fusion/tbe_pass/ub_pass_slice_info/*.cc"
         "graph_optimizer/dynamic_shape_optimizer/fuzzy_compiler/*.cc"
         "graph_optimizer/dynamic_shape_optimizer/model_binary_compiler/*.cc"
         "graph_optimizer/lx_fusion_optimizer/*.cc"

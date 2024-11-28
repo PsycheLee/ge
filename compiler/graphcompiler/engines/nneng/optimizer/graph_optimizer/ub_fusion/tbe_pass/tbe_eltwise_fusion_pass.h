@@ -10,12 +10,9 @@
 #ifndef FUSION_ENGINE_OPTIMIZER_GRAPH_OPTIMIZER_UB_FUSION_TBE_PASS_TBE_ELTWISE_FUSION_PASS_H_
 #define FUSION_ENGINE_OPTIMIZER_GRAPH_OPTIMIZER_UB_FUSION_TBE_PASS_TBE_ELTWISE_FUSION_PASS_H_
 
-#include <vector>
-#include "common/fe_log.h"
 #include "graph_optimizer/buffer_fusion/buffer_fusion_pass_base.h"
 
 namespace fe {
-
 class TbeEltwiseFusionPass : public BufferFusionPassBase {
  public:
   explicit TbeEltwiseFusionPass() {}
@@ -39,7 +36,5 @@ class TbeEltwiseFusionPass : public BufferFusionPassBase {
    */
   vector<BufferFusionPattern *> DefinePatterns() override;
 };
-
 }  // namespace fe
-
 #endif  // FUSION_ENGINE_OPTIMIZER_GRAPH_OPTIMIZER_UB_FUSION_TBE_PASS_TBE_ELTWISE_FUSION_PASS_H_

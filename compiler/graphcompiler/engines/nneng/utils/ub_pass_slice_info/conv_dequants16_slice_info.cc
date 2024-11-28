@@ -7,11 +7,11 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#include "conv_dequants16_slice_info.h"
-#include "common/aicore_util_attr_define.h"
+#include "ub_pass_slice_info/conv_dequants16_slice_info.h"
+#include "common/fe_log.h"
 #include "common/lxfusion_json_util.h"
-namespace fe {
 
+namespace fe {
 static const size_t MIN_INPUT_NUM = 1;
 static const size_t FIRST_INDEX = 1;
 static const size_t SECOND_INDEX = 2;

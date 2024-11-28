@@ -8,18 +8,19 @@
  * ===================================================================================================================*/
 
 #include "graph_optimizer/ub_fusion/tbe_pass/tbe_eltwise_quant_fusion_pass.h"
-#include <string>
-#include <vector>
+#include "common/fe_log.h"
 #include "register/graph_optimizer/buffer_fusion/buffer_fusion_pass_registry.h"
 
 namespace fe {
+namespace {
+const string PATTERN_ELTWISE1 = "eltwise1";
+const string PATTERN_ELTWISE2 = "eltwise2";
+const string PATTERN_ELTWISE3 = "eltwise3";
+const string PATTERN_QUANT = "quant";
+const string PATTERN_OTHER_INPUT = "inputData";
+const string PATTERN_OTHER_INPUT1 = "inputData1";
+}
 
-static const string PATTERN_ELTWISE1 = "eltwise1";
-static const string PATTERN_ELTWISE2 = "eltwise2";
-static const string PATTERN_ELTWISE3 = "eltwise3";
-static const string PATTERN_QUANT = "quant";
-static const string PATTERN_OTHER_INPUT = "inputData";
-static const string PATTERN_OTHER_INPUT1 = "inputData1";
 /*
  * @brief:  define multi elementwise quant fusion pattern
  *

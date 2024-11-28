@@ -12,9 +12,10 @@
 #include "register/graph_optimizer/buffer_fusion/buffer_fusion_pass_registry.h"
 
 namespace fe {
-
-static const string PATTERN_ELTWISE_BROADCAST_1 = "eltwise_or_broadcast_1";
-static const string PATTERN_ELTWISE_BROADCAST_2 = "eltwise_or_broadcast_2";
+namespace {
+const string PATTERN_ELTWISE_BROADCAST_1 = "eltwise_or_broadcast_1";
+const string PATTERN_ELTWISE_BROADCAST_2 = "eltwise_or_broadcast_2";
+}
 
 /*
  * @brief: define reduce and elementwise op fusion pattern

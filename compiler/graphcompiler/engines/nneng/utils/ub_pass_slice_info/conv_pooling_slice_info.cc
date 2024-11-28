@@ -7,11 +7,10 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#include "conv_pooling_slice_info.h"
-#include "common/aicore_util_attr_define.h"
-#include "common/lxfusion_json_util.h"
-#include "common/op_info_common.h"
-#include "external/graph/types.h"
+#include "ub_pass_slice_info/conv_pooling_slice_info.h"
+#include "common/fe_log.h"
+#include "common/fe_type_utils.h"
+
 namespace fe {
 Status ConvPoolingSliceInfo::ModifySliceInfoByPattern(const ge::NodePtr &fusion_node,
                                                       const vector<ge::NodePtr> &fusion_nodes,

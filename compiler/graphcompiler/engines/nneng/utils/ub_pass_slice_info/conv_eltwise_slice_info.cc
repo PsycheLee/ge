@@ -7,11 +7,11 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#include "conv_eltwise_slice_info.h"
-#include "common/aicore_util_attr_define.h"
+#include "ub_pass_slice_info/conv_eltwise_slice_info.h"
+#include "common/fe_log.h"
 #include "common/lxfusion_json_util.h"
-namespace fe {
 
+namespace fe {
 static const int32_t OUTPUT_INDEX_ONE = 1;
 static const size_t DUAL_OUTPUT = 2;
 

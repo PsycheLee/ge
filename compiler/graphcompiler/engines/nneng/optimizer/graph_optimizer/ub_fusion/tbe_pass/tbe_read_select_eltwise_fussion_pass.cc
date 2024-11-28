@@ -9,18 +9,13 @@
 
 #include "tbe_read_select_eltwise_fussion_pass.h"
 #include <algorithm>
-#include <string>
-#include <vector>
-#include "common/op_info_common.h"
+#include "common/fe_log.h"
 #include "register/graph_optimizer/buffer_fusion/buffer_fusion_pass_registry.h"
 
 namespace fe {
-using std::vector;
-
 namespace {
-static const char PATTERN_ELTWISE[] = "ElemWise";
-
-static const char OP_TYPE_READ_SELECT[] = "ReadSelect";
+const char PATTERN_ELTWISE[] = "ElemWise";
+const char OP_TYPE_READ_SELECT[] = "ReadSelect";
 }
 
 /*

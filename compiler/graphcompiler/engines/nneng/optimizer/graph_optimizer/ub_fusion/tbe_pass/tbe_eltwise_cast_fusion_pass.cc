@@ -10,15 +10,17 @@
 #include "graph_optimizer/ub_fusion/tbe_pass/tbe_eltwise_cast_fusion_pass.h"
 #include <string>
 #include <vector>
+#include "common/fe_log.h"
 #include "register/graph_optimizer/buffer_fusion/buffer_fusion_pass_registry.h"
 
 namespace fe {
-
-static const string PATTERN_ELTWISE = "eltwise";
-static const string PATTERN_CAST = "cast";
-static const string CAST = "Cast";
-static const string PATTERN_OTHER_OUTPUT = "OutputData";
-static const vector<string> eltWiseWhiteList = {"Relu", "Add", "Mul", "Sqrt"};
+namespace {
+const string PATTERN_ELTWISE = "eltwise";
+const string PATTERN_CAST = "cast";
+const string CAST = "Cast";
+const string PATTERN_OTHER_OUTPUT = "OutputData";
+const vector<string> eltWiseWhiteList = {"Relu", "Add", "Mul", "Sqrt"};
+}
 
 /*
  * @brief:  define multi elementwise fusion pattern

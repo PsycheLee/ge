@@ -92,8 +92,6 @@ const std::string INPUT_FORMAT_AGNOSTIC_EXCEPTION = "_format_agnostic_except_inp
 
 const std::string OUTPUT_FORMAT_AGNOSTIC_EXCEPTION = "_format_agnostic_except_output";
 
-const std::string CONSUMER_FUSIBLE_LIST = "_consumers_fusible_list";
-
 const std::string IS_CUSTOM_OP = "_is_custom_op";
 
 const std::string FUSION_FAILED_ID_ATTR = "fusion_failed";

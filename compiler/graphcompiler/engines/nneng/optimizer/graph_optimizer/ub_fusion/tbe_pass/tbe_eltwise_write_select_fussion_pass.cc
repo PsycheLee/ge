@@ -9,16 +9,13 @@
 
 #include "tbe_eltwise_write_select_fussion_pass.h"
 #include <algorithm>
-#include <string>
-#include <vector>
+#include "common/fe_log.h"
 #include "register/graph_optimizer/buffer_fusion/buffer_fusion_pass_registry.h"
 
 namespace fe {
-using std::vector;
-
 namespace {
-static const char PATTERN_ELTWISE[] = "ElemWise";
-static const char PATTERN_WRITE_SELECT[] = "write_select";
+const char PATTERN_ELTWISE[] = "ElemWise";
+const char PATTERN_WRITE_SELECT[] = "write_select";
 }
 
 /*

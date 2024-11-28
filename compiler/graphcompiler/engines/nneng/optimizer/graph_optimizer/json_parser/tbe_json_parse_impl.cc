@@ -192,7 +192,10 @@ Status TbeJsonFileParseImpl::ParseTvmParameters(std::vector<int64_t> &parameters
       const std::string int_dtype_str = "int";
       const std::string float_dtype_str = "float";
       const std::string &dtype = parameter_object.at(dtype_str).get<std::string>();
-      atomic_init_info.dtype_list.emplace_back(static_cast<int32_t>(STR_DTYPE_MAP.at(dtype)));
+      ge::DataType ge_dtype;
+      FE_CHECK(TransStringToDtype(dtype, ge_dtype) != SUCCESS, FE_LOGE("dtype [%s] is invalid", dtype.c_str()),
+               return FAILED);
+      atomic_init_info.dtype_list.emplace_back(static_cast<int32_t>(ge_dtype));
       if (dtype.find(int_dtype_str) != std::string::npos) {
         atomic_init_info.init_value_int64_list.emplace_back(parameter_object.at(init_value_str).get<int64_t>());
       } else if (dtype.find(float_dtype_str) != std::string::npos) {

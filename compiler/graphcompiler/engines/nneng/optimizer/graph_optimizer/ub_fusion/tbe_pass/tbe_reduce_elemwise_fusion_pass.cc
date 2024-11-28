@@ -8,18 +8,19 @@
  * ===================================================================================================================*/
 
 #include "graph_optimizer/ub_fusion/tbe_pass/tbe_reduce_elemwise_fusion_pass.h"
-#include <string>
-#include <vector>
+#include "common/fe_log.h"
 #include "register/graph_optimizer/buffer_fusion/buffer_fusion_pass_registry.h"
-namespace fe {
 
-static const string PATTERN_REDUCE1 = "reduce1";
-static const string PATTERN_REDUCE2 = "reduce2";
-static const string PATTERN_ELTWISE1 = "eltwise1";
-static const string PATTERN_ELTWISE2 = "eltwise2";
-static const string PATTERN_ELTWISE3 = "eltwise3";
-static const string PATTERN_ELTWISE4 = "eltwise4";
-static const string PATTERN_OTHER_INPUT = "otherInput";
+namespace fe {
+namespace {
+const string PATTERN_REDUCE1 = "reduce1";
+const string PATTERN_REDUCE2 = "reduce2";
+const string PATTERN_ELTWISE1 = "eltwise1";
+const string PATTERN_ELTWISE2 = "eltwise2";
+const string PATTERN_ELTWISE3 = "eltwise3";
+const string PATTERN_ELTWISE4 = "eltwise4";
+const string PATTERN_OTHER_INPUT = "otherInput";
+}
 
 /*
  * @brief: define reduce and elementwise op fusion pattern

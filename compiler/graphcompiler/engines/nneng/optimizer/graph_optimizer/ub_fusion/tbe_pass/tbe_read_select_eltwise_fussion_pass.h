@@ -10,10 +10,7 @@
 #ifndef FUSION_ENGINE_OPTIMIZER_GRAPH_OPTIMIZER_UB_FUSION_TBE_PASS_TBE_READ_SELECT_ELTWISE_FUSSION_PASS_H_
 #define FUSION_ENGINE_OPTIMIZER_GRAPH_OPTIMIZER_UB_FUSION_TBE_PASS_TBE_READ_SELECT_ELTWISE_FUSSION_PASS_H_
 
-#include <vector>
-#include "common/fe_log.h"
 #include "graph_optimizer/buffer_fusion/buffer_fusion_pass_base.h"
-#include "graph_optimizer/graph_fusion/pass.h"
 
 namespace fe {
 class TbeReadSelectEltwiseFusionPass : public BufferFusionPassBase {
@@ -41,5 +38,4 @@ class TbeReadSelectEltwiseFusionPass : public BufferFusionPassBase {
   Status GetFusionNodes(const BufferFusionMapping &mapping, vector<ge::NodePtr> &fusion_nodes) override;
 };
 }  // namespace fe
-
 #endif  // FUSION_ENGINE_OPTIMIZER_GRAPH_OPTIMIZER_UB_FUSION_TBE_PASS_TBE_READ_SELECT_ELTWISE_FUSSION_PASS_H_

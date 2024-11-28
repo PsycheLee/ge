@@ -13,6 +13,8 @@
 #include <sstream>
 #include <thread>
 #include <string>
+#include <algorithm>
+#include <cctype>
 #include "common/string_utils.h"
 #include "common/fe_inner_error_codes.h"
 #include "common/math_util.h"
@@ -22,6 +24,7 @@
 #include "ffts_type.h"
 #include "ops_store/ops_kernel_manager.h"
 #include "graph/utils/op_desc_utils.h"
+#include "graph/utils/type_utils.h"
 
 namespace fe {
 namespace {
@@ -31,6 +34,8 @@ const std::map<OpParamType, std::string> kParamTypeStrMap {
 const std::vector<std::string> kRootGraphDataOpSet = {"Data", "RefData"};
 const std::set<std::string> kHeavyDataOpType = {"ConstPlaceHolder"};
 static const size_t kMaxTraceBufSize = 120;
+const std::map<std::string, ge::DataType> STR_DTYPE_MAP{{"float32", ge::DT_FLOAT}};
+const std::map<ge::DataType, std::string> DATATYPE_STRING_MAP {{ge::DT_FLOAT, "float32"}};
 }
 
 std::mutex g_report_error_msg_mutex;
@@ -300,4 +305,39 @@ void GetIrIdexInstance(const ge::OpDescPtr &opdesc,
   (void)ge::OpDescUtils::GetIrOutputDescRange(opdesc, output_ir_real_index);
 }
 
-}  // namespace fe
+Status TransDtypeToString(const ge::DataType &dtype, string &dtype_string) {
+  auto data_type_iter = DATATYPE_STRING_MAP.find(dtype);
+  if (data_type_iter != DATATYPE_STRING_MAP.end()) {
+    dtype_string = data_type_iter->second;
+    return SUCCESS;
+  }
+
+  dtype_string = ge::TypeUtils::DataTypeToSerialString(dtype);
+  auto indx = dtype_string.find("_");
+  if (indx == string::npos) {
+    FE_LOGW("The current dtype[%d] is invalid", dtype);
+    return FAILED;
+  }
+
+  dtype_string = dtype_string.substr(indx + 1);
+  transform(dtype_string.begin(), dtype_string.end(), dtype_string.begin(), ::tolower);
+  return SUCCESS;
+}
+
+Status TransStringToDtype(const string &dtype_str, ge::DataType &dtype) {
+  auto indx = STR_DTYPE_MAP.find(const_cast<string&>(dtype_str));
+  if (indx != STR_DTYPE_MAP.end()) {
+    dtype = indx->second;
+    return SUCCESS;
+  }
+  string fe_dtype_str = const_cast<string&>(dtype_str);
+  transform(fe_dtype_str.begin(), fe_dtype_str.end(), fe_dtype_str.begin(), ::toupper);
+  std::string ge_dtype_string = "DT_" + fe_dtype_str;
+  dtype = ge::TypeUtils::SerialStringToDataType(ge_dtype_string);
+  if (dtype == ge::DT_UNDEFINED) {
+    FE_LOGW("The current dtype[%s] string is invalid", dtype_str.c_str());
+    return FAILED;
+  }
+  return SUCCESS;
+}
+}// namespace fe

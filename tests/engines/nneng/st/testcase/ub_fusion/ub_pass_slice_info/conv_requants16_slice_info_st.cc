@@ -12,7 +12,7 @@
 #include <nlohmann/json.hpp>
 #define protected public
 #define private public
-#include "graph_optimizer/ub_fusion/tbe_pass/ub_pass_slice_info/conv_requants16_slice_info.h"
+#include "ub_pass_slice_info/conv_requants16_slice_info.h"
 #include "graph_optimizer/fusion_common/op_slice_info.h"
 #include "graph_constructor.h"
 #undef protected

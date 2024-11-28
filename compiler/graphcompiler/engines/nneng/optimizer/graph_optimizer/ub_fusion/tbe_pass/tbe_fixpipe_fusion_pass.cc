@@ -9,21 +9,21 @@
 
 #include "graph_optimizer/ub_fusion/tbe_pass/tbe_fixpipe_fusion_pass.h"
 #include <algorithm>
-#include <string>
-#include <vector>
-#include "graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/fixpipe_common.h"
-#include "common/aicore_util_constants.h"
-#include "common/configuration.h"
-#include "common/fe_utils.h"
-#include "common/op_info_common.h"
+#include <unordered_set>
+#include "common/fe_log.h"
 #include "common/platform_utils.h"
 #include "register/graph_optimizer/buffer_fusion/buffer_fusion_pass_registry.h"
 
 namespace fe {
-using std::vector;
 namespace {
 const std::string kPatternCube = "cube";
 const std::string kPatternFixpipe = "fixpipe";
+const std::string kFixPipe = "FixPipe";
+const std::string kFusionOpBuildOptions = "fusion_op_build_options";
+const std::string kFixPipeOpt = "{\"fixpipe_fusion\":true}";
+const std::unordered_set<std::string> kConvBackPropInputs = {"Conv2DBackpropInput", "Conv2DBackpropInputD",
+                                                             "Conv2DTransposeD", "Conv2DTranspose", "Deconvolution"};
+
 }
 
 vector<BufferFusionPattern *> TbeFixPipeFusionPass::DefinePatterns() {

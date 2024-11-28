@@ -7,15 +7,10 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#ifndef FUSION_ENGINE_OPTIMIZER_GRAPH_OPTIMIZER_UB_FUSION_TBE_PASS_UB_PASS_SLICE_INFO_CONV_STRIDE_SLICE_INFO_H
-#define FUSION_ENGINE_OPTIMIZER_GRAPH_OPTIMIZER_UB_FUSION_TBE_PASS_UB_PASS_SLICE_INFO_CONV_STRIDE_SLICE_INFO_H
+#ifndef AIR_COMPILER_GRAPHCOMPILER_ENGINES_NNENG_UTILS_UB_PASS_SLICE_INFO_CONV_STRIDE_SLICE_INFO_H_
+#define AIR_COMPILER_GRAPHCOMPILER_ENGINES_NNENG_UTILS_UB_PASS_SLICE_INFO_CONV_STRIDE_SLICE_INFO_H_
 
-#include <vector>
-#include "ub_pass_slice_info_base.h"
-#include "common/fe_log.h"
-#include "graph/debug/ge_attr_define.h"
-#include "graph/utils/attr_utils.h"
-#include "graph/utils/graph_utils.h"
+#include "ub_pass_slice_info/ub_pass_slice_info_base.h"
 
 namespace fe {
 class ConvStridedSliceInfo : public UbPassSliceInfoBase {
@@ -25,4 +20,4 @@ class ConvStridedSliceInfo : public UbPassSliceInfoBase {
                                   OpCalcInfo &op_calc_info, size_t &input_size, const bool &is_head_fusion) override;
 };
 }
-#endif  // FUSION_ENGINE_OPTIMIZER_GRAPH_OPTIMIZER_UB_FUSION_TBE_PASS_UB_PASS_SLICE_INFO_CONV_STRIDE_SLICE_INFO_H
+#endif  // AIR_COMPILER_GRAPHCOMPILER_ENGINES_NNENG_UTILS_UB_PASS_SLICE_INFO_CONV_STRIDE_SLICE_INFO_H_

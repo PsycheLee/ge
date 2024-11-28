@@ -178,8 +178,6 @@ bool CheckAccuracyOriginShapesDimNum(const vector<ge::GeShape> &shapes, const si
 
 bool CheckVirtualOp(const ge::OpDescPtr op_desc_ptr);
 
-int32_t GetAxisIndexByFormat(const ge::Format &format, const string &axis);
-
 bool GetDimValueByFormatAndShape(const ge::Format &format, const ge::GeShape &shape, const std::string &axis,
                                  int64_t &dim_value);
 

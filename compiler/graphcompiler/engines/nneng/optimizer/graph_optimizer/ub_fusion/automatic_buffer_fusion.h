@@ -13,30 +13,24 @@
 #include <algorithm>
 #include <map>
 #include <string>
+#include <vector>
 #include <unordered_map>
 #include <unordered_set>
-#include <vector>
-#include "common/fe_inner_attr_define.h"
-#include "common/fe_log.h"
-#include "common/fe_utils.h"
-#include "common/math_util.h"
-#include "common/util/constants.h"
-#include "common/util/op_info_util.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/node.h"
 #include "graph/range_vistor.h"
+#include "register/graph_optimizer/graph_fusion/graph_pass.h"
+#include "register/graph_optimizer/graph_fusion/connection_matrix.h"
 
 namespace fe {
 template <class T>
 using NodeVisitor = RangeVistor<T, std::shared_ptr<const ge::Node>>;
 
-const size_t MAX_OUT_BRANCH_NUMBER = 6;
-
-const size_t MAX_NODE_NUMBER_IN_ONE_SCOPE = 28;
 struct ScopeInfo {
   bool is_dynamic_impl = false;
   std::unordered_map<int64_t, ge::NodePtr> nodes;
 };
+
 class AutomaticBufferFusion : public GraphPass {
  public:
   explicit AutomaticBufferFusion(std::unique_ptr<ConnectionMatrix> connection_matrix);
@@ -84,8 +78,6 @@ class AutomaticBufferFusion : public GraphPass {
   void SetScopeIdLowerBound();
 
   bool IsScopeIdValid(const ge::NodePtr &node, int64_t &scope_id) const;
-
-  bool IsSgtInfoConsistant(const ge::NodePtr &consumer, const ge::NodePtr &producer) const;
 
   /* The input parameter producer and consumer is for sure able to fuse.
    * The valid checking is done before fusing them. */

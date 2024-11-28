@@ -15,6 +15,7 @@
 #include <vector>
 #include "common/math_util.h"
 #include "common/op_info_common.h"
+#include "common/fe_type_utils.h"
 #include "external/graph/types.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/utils/graph_utils.h"
