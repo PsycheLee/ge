@@ -562,6 +562,9 @@ Status AscendGraphParser::ParserNodeOutputInfos(const ge::AscNodePtr &ge_node, c
       ATTLOGD("Node [%s] output [%zu] output vectorized size empty.", node_info.name.c_str(), out_id);
       continue;
     }
+    ATTLOGD("Node [%s] has view %s and vectorized_axis %s", node_info.name.c_str(),
+            ge::ViewToString(std::tie(output_tensor.axis, output_tensor.repeats, output_tensor.strides)).c_str(),
+            ge::ViewMemberToString(output_tensor.vectorized_axis).c_str());
 
     TensorPtr tensor = MakeShared<Tensor>();
     ATT_CHECK_NOTNULL(tensor, "Create tensor failed.");
