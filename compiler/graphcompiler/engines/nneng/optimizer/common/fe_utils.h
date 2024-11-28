@@ -81,6 +81,10 @@ void GetIrIdexInstance(const ge::OpDescPtr &opdesc,
                        std::map<size_t, std::pair<size_t, size_t>> &input_ir_real_index,
                        std::map<size_t, std::pair<size_t, size_t>> &output_ir_real_index);
 
+Status TransDtypeToString(const ge::DataType &dtype, string &dtype_str);
+
+Status TransStringToDtype(const string &dtype_str, ge::DataType &dtype);
+
 template <typename T, typename... Args>
 static inline std::shared_ptr<T> FeComGraphMakeShared(Args &&... args) {
   using T_nc = typename std::remove_const<T>::type;

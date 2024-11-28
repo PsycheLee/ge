@@ -301,3 +301,24 @@ TEST_F(UTEST_tbe_op_store_adapter, wait_task_debug_message) {
   res = GetStrTaskIdByMap(task_scope_id_map);
   EXPECT_EQ(res, "[222],[666]");
 }
+
+TEST_F(UTEST_tbe_op_store_adapter, trans_string_to_dtype) {
+  ge::DataType ge_dtype;
+  const string dtype_str = "float";
+  TransStringToDtype(dtype_str, ge_dtype);
+  EXPECT_EQ(ge_dtype, ge::DT_FLOAT);
+}
+
+TEST_F(UTEST_tbe_op_store_adapter, trans_dtype_to_string) {
+  const ge::DataType ge_dtype = ge::DT_FLOAT;
+  string dtype_str;
+  TransDtypeToString(ge_dtype, dtype_str);
+  EXPECT_EQ(dtype_str, "float32");
+}
+
+TEST_F(UTEST_tbe_op_store_adapter, trans_dtype_to_string01) {
+  const ge::DataType ge_dtype = ge::DT_FLOAT8_E8M0;
+  string dtype_str;
+  TransDtypeToString(ge_dtype, dtype_str);
+  EXPECT_EQ(dtype_str, "float8_e8m0");
+}

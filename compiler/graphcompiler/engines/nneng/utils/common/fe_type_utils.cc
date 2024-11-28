@@ -11,6 +11,7 @@
 #include <vector>
 #include <sstream>
 #include <climits>
+#include <cctype>
 #include "graph/debug/ge_attr_define.h"
 #include "framework/common/types.h"
 #include "common/fe_log.h"
@@ -22,6 +23,7 @@
 #include "graph/utils/attr_utils.h"
 #include "common/util/error_manager/error_manager.h"
 
+#include "graph/utils/op_type_utils.h"
 namespace fe {
 namespace {
 const std::string DATA = "Data";
@@ -85,11 +87,18 @@ std::string RemoveCharacters(const std::string &param_key) {
 }
 
 Status String2DataType(const std::string &dtype_str, ge::DataType &dtype) {
-  if (STR_DTYPE_MAP.end() == STR_DTYPE_MAP.find(dtype_str)) {
-    FE_LOGE("Not found this dtype %s in struct STR_DTYPE_MAP.", dtype_str.c_str());
-    return fe::FAILED;
+  string fe_dtype_str = const_cast<string&>(dtype_str);
+  if (fe_dtype_str == "float32") {
+    dtype = ge::DT_FLOAT;
+  } else {
+    transform(fe_dtype_str.begin(), fe_dtype_str.end(), fe_dtype_str.begin(), ::toupper);
+    std::string ge_dtype_string = "DT_" + fe_dtype_str;
+    dtype = ge::TypeUtils::SerialStringToDataType(ge_dtype_string);
+    if (ge::DT_UNDEFINED == dtype) {
+      FE_LOGE("Not found this dtype %s in struct STR_DTYPE_MAP.", dtype_str.c_str());
+      return fe::FAILED;
+    }
   }
-  dtype = STR_DTYPE_MAP.at(dtype_str);
   return fe::SUCCESS;
 }
 

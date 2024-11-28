@@ -218,28 +218,6 @@ constexpr const char* ATTR_NAME_DISABLE_MIX_VECTOR_CORE = "_disable_mix_vector_c
 constexpr const char* ATTR_NAME_MIX_CORE_NUM_VEC = "_mix_core_num_vec";
 const std::map<std::string, bool> STR_BOOL_MAP{{"1", true}, {"0", false}};
 
-const std::map<std::string, ge::DataType> STR_DTYPE_MAP{{"float", ge::DT_FLOAT},
-                                                        {"float32", ge::DT_FLOAT},
-                                                        {"float16", ge::DT_FLOAT16},
-                                                        {"int8", ge::DT_INT8},
-                                                        {"int16", ge::DT_INT16},
-                                                        {"int32", ge::DT_INT32},
-                                                        {"int64", ge::DT_INT64},
-                                                        {"uint1", ge::DT_UINT1},
-                                                        {"uint8", ge::DT_UINT8},
-                                                        {"uint16", ge::DT_UINT16},
-                                                        {"uint32", ge::DT_UINT32},
-                                                        {"uint64", ge::DT_UINT64},
-                                                        {"bool", ge::DT_BOOL},
-                                                        {"double", ge::DT_DOUBLE},
-                                                        {"dual", ge::DT_DUAL},
-                                                        {"dual_sub_int8", ge::DT_DUAL_SUB_INT8},
-                                                        {"dual_sub_uint8", ge::DT_DUAL_SUB_UINT8},
-                                                        {"int4", ge::DT_INT4},
-                                                        {"bfloat16", ge::DT_BF16},
-                                                        {"complex32", ge::DT_COMPLEX32},
-                                                        {"complex64", ge::DT_COMPLEX64}};
-
 const std::vector<ge::Format> FE_ORIGIN_FORMAT_VECTOR = {ge::FORMAT_NCHW,  ge::FORMAT_NHWC,  ge::FORMAT_HWCN,
                                                          ge::FORMAT_CHWN,  ge::FORMAT_NDHWC, ge::FORMAT_NCDHW,
                                                          ge::FORMAT_DHWCN, ge::FORMAT_DHWNC, ge::FORMAT_ND};
