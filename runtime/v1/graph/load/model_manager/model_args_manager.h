@@ -60,6 +60,16 @@
 #include "toolchain/prof_common.h"
 
 namespace ge {
+struct UpdateModelParamTilingData {
+  uint32_t totalActiveBaseTblCnt; // activeBase表包含的地址数量，以uint32为单位，必须32Byte对齐
+  uint32_t blockCnt;              // 每个block处理的数据量，以uint32为单位，必须8Byte对齐
+  uint32_t tileCnt;               // 每个tile处理的数据量，以uint32为单位，必须256Byte对齐
+  uint32_t tailCnt;               // 最后一个tile处理的数据量，以uint32为单位，必须256Byte对齐
+  uint32_t lastTailCnt;           // 最后一个block最后一个tile处理的数据量，以uint32为单位，必须256Byte对齐
+  uint32_t tileNum;               // 每个block的循环次数
+  uint32_t lastTileNum;           // 最后一个block的循环次数
+};
+
 class ModelArgsManager {
  public:
   struct ModelArgPartition {
@@ -176,6 +186,8 @@ class ModelArgsManager {
     fm_hit_count_ = fm_hit_count;
     model_io_hit_count_ = model_io_hit_count;
   }
+  Status CalculateUpdateModelParamTiling(UpdateModelParamTilingData &tiling, uint32_t active_base_len,
+                                         uint32_t index_len, uint32_t &block_dim) const;
   void InitDfx(bool enable_flag, std::string graph_name, uint32_t graph_id, uint32_t model_id, bool refreshable,
                bool known) {
     dfx_info_.enable_flag = enable_flag;

@@ -424,7 +424,7 @@ ge::graphStatus FreeTensorMemory(KernelContext *context) {
   if (tensor == nullptr) {
     return ge::GRAPH_FAILED;
   }
-  KERNEL_TRACE(TRACE_STR_FREE_MEM ", tensor %p", -1, tensor->GetTensorData().GetAddr(), tensor);
+  KERNEL_TRACE(TRACE_STR_FREE_MEM ", tensor %p", static_cast<int64_t>(-1), tensor->GetTensorData().GetAddr(), tensor);
   return tensor->MutableTensorData().Free();
 }
 
