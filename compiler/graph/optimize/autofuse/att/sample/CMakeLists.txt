@@ -104,6 +104,7 @@ target_include_directories(ascir_custom_ops PRIVATE
         ${METADEF_DIR}/inc/external
         ${METADEF_DIR}/graph/ascend_ir
         ${METADEF_DIR}/graph/ascend_ir/generator
+        ${ASCEND_INSTALL_PATH}/include
         )
 
 set(custom_ops_header_dir ${CMAKE_BINARY_DIR})

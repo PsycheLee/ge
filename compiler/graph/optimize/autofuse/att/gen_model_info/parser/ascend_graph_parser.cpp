@@ -789,20 +789,17 @@ Status AscendGraphParser::CheckGraphInputInfos() {
   return SUCCESS;
 }
 
-void AscendGraphParser::ParserInputNodeAttr(const std::shared_ptr<ge::AscNode> &node, int32_t &index,
-                                            std::vector<std::vector<int64_t>> &axis_continuous_map, int32_t &format) {
-  ge::GeAttrValue attr_value;
-  int64_t index_value = -1;
-  (void)node->GetOpDesc()->GetAttr("index", attr_value);
-  attr_value.GetValue<int64_t>(index_value);
-  index = static_cast<int32_t>(index_value);
-  (void)node->GetOpDesc()->GetAttr("axis_continuous_map", attr_value);
-  attr_value.GetValue<std::vector<std::vector<int64_t>>>(axis_continuous_map);
-  int64_t format_value = -1;
-  (void)node->GetOpDesc()->GetAttr("format", attr_value);
-  attr_value.GetValue<int64_t>(format_value);
-  format = static_cast<int32_t>(format_value);
-  ATTLOGI("Input node [%s] index [%d], format [%d].", node->GetName().c_str(), index, format);
+Status AscendGraphParser::ParserInputNodeAttr(const std::shared_ptr<ge::AscNode> &node, int32_t &index,
+                                              std::vector<std::vector<int64_t>> &axis_continuous_map, int32_t &format) {
+  auto data_attr_group = node->GetOpDesc()->GetOrCreateAttrsGroup<ge::AscDataNodeAttr>();
+  ATT_CHECK_NOTNULL(data_attr_group, "Get data_attr_group for node %s failed.", node->GetNamePtr());
+  index = data_attr_group->index;
+  axis_continuous_map = data_attr_group->axis_continuous_map;
+  format = data_attr_group->format;
+
+  ATTLOGI("Input node [%s] index [%d], format [%d] axis_continuous_map size[%zu].", node->GetName().c_str(), index,
+          format, axis_continuous_map.size());
+  return SUCCESS;
 }
 
 Status AscendGraphParser::ParserGraphInputInfos(const ge::AscGraph &graph) {
@@ -816,10 +813,10 @@ Status AscendGraphParser::ParserGraphInputInfos(const ge::AscGraph &graph) {
     int32_t index = -1;
     std::vector<std::vector<int64_t>> axis_continuous_map;
     int32_t format = -1;
-    ParserInputNodeAttr(node, index, axis_continuous_map, format);
+    ATT_CHK_STATUS_RET(ParserInputNodeAttr(node, index, axis_continuous_map, format), "parser input node %s failed",
+                       node->GetNamePtr());
 
-    auto &output_tensor = node->outputs[0U];
-    if (index == kInvalidIndex) {
+    if (axis_continuous_map.empty()) {
       continue;
     }
     auto &input_atts = tuning_space_->graph_input_infos.input_atts;
@@ -827,6 +824,7 @@ Status AscendGraphParser::ParserGraphInputInfos(const ge::AscGraph &graph) {
       ATTLOGE(FAILED, "Input node [%s] have same index [%d].", node->GetName().c_str(), index);
       return FAILED;
     }
+    auto &output_tensor = node->outputs[0U];
     auto sched_axis =
         (node->attr.sched.initial_axis.size()) == 0 ? node->attr.sched.axis : node->attr.sched.initial_axis;
     if (sched_axis.empty()) { // 输入节点没有切分的场景

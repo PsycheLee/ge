@@ -21,7 +21,7 @@
 #include <memory>
 #include "error_code.h"
 #include "log.h"
-
+namespace sample {
 struct ErrorResult {
   operator bool() const {
     return false;
@@ -57,7 +57,6 @@ struct ErrorResult {
     return T();
   }
 };
-
 inline std::vector<char> CreateErrorMsg(const char *format, ...) {
   va_list args;
   va_start(args, format);
@@ -74,17 +73,18 @@ inline std::vector<char> CreateErrorMsg(const char *format, ...) {
 inline std::vector<char> CreateErrorMsg() {
   return {};
 }
+}
 
 #define ST_ASSERT(exp, ...)                       \
   do {                                            \
     if (!(exp)) {                                 \
-      auto msg = CreateErrorMsg(__VA_ARGS__);     \
+      auto msg = sample::CreateErrorMsg(__VA_ARGS__);     \
       if (msg.empty()) {                          \
         ATTLOGE(FAILED, "Assert %s failed", #exp); \
       } else {                                    \
         ATTLOGE(FAILED, "%s", msg.data());         \
       }                                           \
-      return ::ErrorResult();                     \
+      return sample::ErrorResult();               \
     }                                             \
   } while (false)
 

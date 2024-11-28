@@ -76,15 +76,32 @@ REG_ASC_IR(FlashSoftmax)
 REG_ASC_IR_2I1O(Dropout).UseFirstInputDataType();
 REG_ASC_IR_2I1O(Select).UseFirstInputDataType();
 // 适配add_layer_norm新增的api
-REG_ASC_IR(CalcMean).Inputs({"x1", "x2", "x3"}).Outputs({"y1", "y2", "y3"}).UseFirstInputDataType();
-REG_ASC_IR(CalcMeanSlice).Inputs({"x1", "x2", "x3"}).Outputs({"y1", "y2", "y3"}).UseFirstInputDataType();
-REG_ASC_IR(CalcRstd).Inputs({"x1", "x2", "x3"}).Outputs({"y1", "y2"}).UseFirstInputDataType();
-REG_ASC_IR(CalcRstdSlice).Inputs({"x1", "x2"}).Outputs({"y1", "y2"}).UseFirstInputDataType();
+REG_ASC_IR(CalcMean)
+    .Inputs({"x1", "x2", "x3"})
+    .Outputs({"y1", "y2", "y3"})
+    .Attr<int64_t>("reduce_axis")
+    .DataTypes({PromptDtype(0U), 0U, PromptDtype(0U)})
+    .Views({ReduceView(0U, "reduce_axis"), 0U, 0U});
+REG_ASC_IR(CalcMeanSlice)
+    .Inputs({"x1", "x2", "x3"})
+    .Outputs({"y1", "y2", "y3"})
+    .Attr<int64_t>("reduce_axis")
+    .DataTypes({PromptDtype(0U), 0U, PromptDtype(0U)})
+    .Views({ReduceView(0U, "reduce_axis"), 0U, 0U});
+REG_ASC_IR(CalcRstd).Inputs({"x1", "x2", "x3"}).Outputs({"y1", "y2"}).DataTypes({0U, 1U}).Views({0U, 1U});
+REG_ASC_IR(CalcRstdSlice).Inputs({"x1", "x2"}).Outputs({"y1", "y2"}).DataTypes({0U, 1U}).Views({0U, 1U});
 REG_ASC_IR(VFWelfordPart1Update)
-.Inputs({"x1", "x2", "x3"})
+    .Inputs({"x1", "x2", "x3"})
     .Outputs({"y1", "y2", "y3", "y4"})
-    .UseFirstInputDataType().UseFirstInputView();
-REG_ASC_IR(VFWelfordPart1Finalize).Inputs({"x1", "x2"}).Outputs({"y1", "y2"}).UseFirstInputDataType();
+    .DataTypes({0U, PromptDtype(0U), PromptDtype(0U), PromptDtype(0U)})
+    .UseFirstInputView();
+REG_ASC_IR(VFWelfordPart1Finalize)
+    .Inputs({"x1", "x2"})
+    .Outputs({"y1", "y2"})
+    .Attr<int64_t>("reduce_axis_input0")
+    .Attr<int64_t>("reduce_axis_input1")
+    .UseFirstInputDataType()
+    .Views({ReduceView(0U, "reduce_axis_input0"), ReduceView(0U, "reduce_axis_input1")});
 REG_ASC_IR(VFCalcYWelford).Inputs({"x1", "x2", "x3"}).Outputs({"y1"}).UseSecondInputDataType().UseFirstInputView();
 REG_ASC_IR(CalcY).Inputs({"x1", "x2", "x3", "x4"}).Outputs({"y1"}).UseSecondInputDataType().UseFirstInputView();
 }  // namespace ascir
