@@ -56,7 +56,7 @@ void DeployerDaemonClient::Shutdown() const {
     request.set_type(deployer::kDisconnect);
     (void)deployer_msg_client_->SendRequestWithoutResponse(request);
   }
-  (void)SubprocessManager::GetInstance().ShutdownSubprocess(pid_, kMaxDeployerShutdownWaitTimeInSec, false);
+  (void)SubprocessManager::GetInstance().ShutdownSubprocess(pid_, kMaxDeployerShutdownWaitTimeInSec);
   GELOGI("Success to shutdown sub deployer process, pid:%d", static_cast<int32_t>(pid_));
 }
 
