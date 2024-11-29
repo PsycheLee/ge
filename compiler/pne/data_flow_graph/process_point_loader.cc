@@ -449,6 +449,22 @@ Status ProcessPointLoader::CheckFunctionPpConfigIsValid(const CompileConfigJson:
   return CheckBufConfigIsValid(func_pp_cfg.user_buf_cfg);
 }
 
+Status ProcessPointLoader::SetNMappingAttrIfHasStreamInput(const CompileConfigJson::FunctionPpConfig &func_pp_cfg,
+                                                           const ComputeGraphPtr &graph) {
+  bool contains_stream_input = false;
+  for (const auto &func : func_pp_cfg.funcs) {
+    if (func.stream_input) {
+      contains_stream_input = true;
+      break;
+    }
+  }
+  if (contains_stream_input) {
+    GE_CHK_STATUS_RET(DataFlowGraphUtils::EnsureNMappingAttr(graph), "Failed to set n-mapping attr for graph[%s]",
+                      graph->GetName().c_str());
+  }
+  return SUCCESS;
+}
+
 Status ProcessPointLoader::AddFlowFuncToComputeGraph(const OpDescPtr &flow_func_desc, ComputeGraphPtr &compute_graph) {
   auto flow_func_node = compute_graph->AddNode(flow_func_desc);
   GE_CHECK_NOTNULL(flow_func_node);
@@ -558,6 +574,8 @@ Status ProcessPointLoader::LoadUserFunctionProcessPoint(const dataflow::ProcessP
   GE_CHK_STATUS_RET(CheckFunctionPpConfigIsValid(func_pp_cfg, pp_name),
                     "Process point[%s]'s compile config file[%s] is invalid.", pp_name.c_str(),
                     process_point.compile_cfg_file().c_str());
+  GE_CHK_STATUS_RET(SetNMappingAttrIfHasStreamInput(func_pp_cfg, data_flow_graph.root_graph_),
+                    "Failed to set n-mapping attr for process point[%s] with stream input", pp_name.c_str());
   ComputeGraphPtr temp_graph;
   GE_CHK_STATUS_RET(CreateFunctionProcessPointComputeGraph(data_flow_graph, pp_name, func_pp_cfg.input_num,
                                                            func_pp_cfg.output_num, temp_graph),

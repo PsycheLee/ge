@@ -49,8 +49,6 @@ class ConvertBatchAttrToUdfPass : public GraphPass {
   Status InsertBatch(const Node &node, int32_t index, BatchType batch_type) const;
 
   Status CheckTimeBatchAttrs(int64_t window) const;
-
-  static Status EnsureNMappingAttr(ge::ComputeGraphPtr graph);
 };
 }  // namespace ge
 
