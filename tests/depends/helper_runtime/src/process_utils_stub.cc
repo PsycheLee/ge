@@ -31,10 +31,6 @@ int32_t ProcessUtils::Execute(const std::string &path, char *const *argv) {
   return execvp("echo", argv_stub);
 }
 
-Status ProcessUtils::SystemByExecuteUser(const std::string &cmd) {
-  return ProcessUtils::System(cmd);
-}
-
 Status ProcessUtils::System(const std::string &cmd, bool print_err) {
   return SUCCESS;
 }
@@ -79,10 +75,6 @@ Status ProcessUtils::IsValidPath(const std::string &path) {
   GE_CHK_BOOL_RET_STATUS(std::regex_match(path, sm, e), FAILED,
                          "Path[%s] is invalid, please use a-z, A-Z, 0-9, _, - and /",
                          path.c_str());
-  return SUCCESS;
-}
-
-Status ProcessUtils::SwapUserForExecute(const std::string &swap_user_name) {
   return SUCCESS;
 }
 

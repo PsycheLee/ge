@@ -83,12 +83,12 @@ Status ModelDeployerDaemon::StartDeployerDaemon() {
                       "[Check] support pm start tsd failed");
     // HwHiAiUser group need r + x permision(0027)
     (void)mmUmask(0027);
+    // ensure udf execute by HwHiAiUser
+    GE_CHK_STATUS_RET_NOLOG(ProcessUtils::SwapProcessUser("HwHiAiUser"));
     if (support_tsd_start_by_pm) {
-      GE_CHK_STATUS_RET_NOLOG(ProcessUtils::SwapProcessUser("HwHiAiUser"));
       GE_CHK_STATUS_RET(TsdClient::GetInstance().NotifyPmStartTsd(), "Failed to notify pm to start tsd.");
       GELOGI("[Start][TSD] by process manager success");
     } else {
-      GE_CHK_STATUS_RET_NOLOG(ProcessUtils::SwapUserForExecute("HwHiAiUser"));
       GE_CHK_STATUS_RET(StartTsDaemon(), "Failed to start tsd inner.");
       GELOGI("[Start][TSD] by deployer daemon success");
     }

@@ -53,14 +53,14 @@ ge::Status TilingDfx::GetArgsSizeWithArgsFormat(const ge::OpDescPtr &op_desc,
       }
       case ge::AddrType::INPUT_INSTANCE: {
         const size_t instance_index = static_cast<size_t>(arg_descs[idx].ir_idx);
-        ArgsIndexToIoIndex args_idx_to_io_idx = {ArgsRole::kInput, args_size_list.size(), instance_index, nullptr};
+        ArgsIndexToIoIndex args_idx_to_io_idx = {ArgsRole::kInput, args_size_list.size(), instance_index};
         args_index_to_io_index.emplace_back(std::move(args_idx_to_io_idx));
         args_size_list.emplace_back(0);
         break;
       }
       case ge::AddrType::OUTPUT_INSTANCE: {
         const size_t instance_index = static_cast<size_t>(arg_descs[idx].ir_idx);
-        ArgsIndexToIoIndex args_idx_to_io_idx = {ArgsRole::kOutput, args_size_list.size(), instance_index, nullptr};
+        ArgsIndexToIoIndex args_idx_to_io_idx = {ArgsRole::kOutput, args_size_list.size(), instance_index};
         args_index_to_io_index.emplace_back(std::move(args_idx_to_io_idx));
         args_size_list.emplace_back(0);
         break;
@@ -78,7 +78,7 @@ ge::Status TilingDfx::GetArgsSizeWithArgsFormat(const ge::OpDescPtr &op_desc,
 
         size_t begin_idx = range_pair.first;
         for (size_t i = 0UL; i < range_pair.second; ++i) {
-          ArgsIndexToIoIndex args_idx_to_io_idx = {ArgsRole::kInput, args_size_list.size(), begin_idx, nullptr};
+          ArgsIndexToIoIndex args_idx_to_io_idx = {ArgsRole::kInput, args_size_list.size(), begin_idx};
           args_index_to_io_index.emplace_back(std::move(args_idx_to_io_idx));
           args_size_list.emplace_back(0);
           ++begin_idx;
@@ -93,7 +93,7 @@ ge::Status TilingDfx::GetArgsSizeWithArgsFormat(const ge::OpDescPtr &op_desc,
         const auto &range_pair = iter->second;
         size_t begin_idx = range_pair.first;
         for (size_t i = 0UL; i < range_pair.second; ++i) {
-          ArgsIndexToIoIndex args_idx_to_io_idx = {ArgsRole::kOutput, args_size_list.size(), begin_idx, nullptr};
+          ArgsIndexToIoIndex args_idx_to_io_idx = {ArgsRole::kOutput, args_size_list.size(), begin_idx};
           args_index_to_io_index.emplace_back(std::move(args_idx_to_io_idx));
           args_size_list.emplace_back(0);
           ++begin_idx;
@@ -120,12 +120,12 @@ ge::Status TilingDfx::GetArgsSizeWithoutArgsFormat(size_t input_size,
   args_size_list.insert(args_size_list.end(), input_size + output_size, 0);
 
   for (size_t index = 0U; index < input_size; index++) {
-    ArgsIndexToIoIndex args_idx_to_io_idx = {ArgsRole::kInput, index, index, nullptr};
+    ArgsIndexToIoIndex args_idx_to_io_idx = {ArgsRole::kInput, index, index};
     args_index_to_io_index.emplace_back(std::move(args_idx_to_io_idx));
   }
 
   for (size_t index = 0U; index < output_size; index++) {
-    ArgsIndexToIoIndex args_idx_to_io_idx = {ArgsRole::kOutput, input_size + index, index, nullptr};
+    ArgsIndexToIoIndex args_idx_to_io_idx = {ArgsRole::kOutput, input_size + index, index};
     args_index_to_io_index.emplace_back(std::move(args_idx_to_io_idx));
   }
 

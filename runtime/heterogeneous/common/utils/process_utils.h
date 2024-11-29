@@ -23,7 +23,6 @@ class ProcessUtils {
   static pid_t Fork();
   static int32_t Execute(const std::string &path, char_t *const argv[]);
   static Status System(const std::string &cmd, bool print_err = true);
-  static Status SystemByExecuteUser(const std::string &cmd);
   static Status AddToCgroup();
   static Status AddToCgroup(int32_t device_id);
   static Status AddToCtrlCpu();
@@ -32,7 +31,6 @@ class ProcessUtils {
   static Status CreateDir(const std::string &directory_path);
   static Status CreateDir(const std::string &directory_path, uint32_t mode);
   static Status IsValidPath(const std::string &path);
-  static Status SwapUserForExecute(const std::string &swap_user_name);
   static Status SwapProcessUser(const std::string &swap_user_name);
   static std::string NormalizePath(const std::string &path);
 

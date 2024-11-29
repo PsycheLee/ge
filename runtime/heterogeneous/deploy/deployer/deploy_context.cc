@@ -1270,7 +1270,7 @@ void DeployContext::Clear() const {
   std::string clear_dir_cmd = "rm -rf -- ";
   clear_dir_cmd += base_dir_;
   GELOGI("Clear context: %s, execute: %s", base_dir_.c_str(), clear_dir_cmd.c_str());
-  (void) ProcessUtils::SystemByExecuteUser(clear_dir_cmd.c_str());
+  (void) ProcessUtils::System(clear_dir_cmd.c_str());
 }
 
 Status DeployContext::InitProcessResource(const deployer::InitProcessResourceRequest &request,

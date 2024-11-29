@@ -53,7 +53,7 @@ Status DaemonService::VerifyToolExecute(const std::string &token) {
 
   const std::string cmd = "timeout 3s " + device_config.verify_tool + " " + token;
   auto start = std::chrono::steady_clock::now();
-  auto status = ProcessUtils::SystemByExecuteUser(cmd);
+  auto status = ProcessUtils::System(cmd);
   auto end = std::chrono::steady_clock::now();
   auto dur_us = std::chrono::duration<double, std::micro>(end - start).count();
   if (status != SUCCESS) {

@@ -26,6 +26,7 @@
 #include "graph/compute_graph.h"
 #include "stub/gert_runtime_stub.h"
 #include "common/op_tiling/tiling_dfx.h"
+#include "depends/profiler/src/dump_stub.h"
 
 namespace gert {
 namespace {
@@ -431,6 +432,7 @@ TEST_F(TilingUT, TilingAppendWorkspace_succ) {
 }
 
 TEST_F(TilingUT, TilingMemCheck_succ) {
+  ge::DumpStub::GetInstance().Clear();
   // tiling data
   auto param = gert::TilingData::CreateCap(2048);
   gert::StorageShape in_shape = {{1, 16, 256}, {1, 16, 256}};
@@ -455,8 +457,8 @@ TEST_F(TilingUT, TilingMemCheck_succ) {
   auto args_idx_to_io_idx_vc =
     reinterpret_cast<TypedContinuousVector<optiling::ArgsIndexToIoIndex> *>(args_idx_to_io_idx.get());
   args_idx_to_io_idx_vc->SetSize(2);
-  *args_idx_to_io_idx_vc->MutableData() = {optiling::ArgsRole::kInput, 0, 0, nullptr};
-  *(args_idx_to_io_idx_vc->MutableData() + 1) = {optiling::ArgsRole::kOutput, 1, 0, nullptr};
+  *args_idx_to_io_idx_vc->MutableData() = {optiling::ArgsRole::kInput, 0, 0};
+  *(args_idx_to_io_idx_vc->MutableData() + 1) = {optiling::ArgsRole::kOutput, 1, 0};
   auto tmp_context_holder = KernelRunContextFaker()
       .NodeIoNum(1, 1)
       .IrInputNum(1)
@@ -483,10 +485,22 @@ TEST_F(TilingUT, TilingMemCheck_succ) {
   EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + sizeof(int64_t)), 8224);
   EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + 2 * sizeof(int64_t)), 1);
   EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + 3 * sizeof(int64_t)), 2);
-  // atomic index校验后续补充
+  EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + 4 * sizeof(int64_t)), 1); // atomic index
+  EXPECT_EQ(ge::DumpStub::GetInstance().GetDynamicUnits()[0].size(), 9);
+  EXPECT_EQ(ge::DumpStub::GetInstance().GetDynamicUnits()[0][0], 8224);   // input dim num
+  EXPECT_EQ(ge::DumpStub::GetInstance().GetDynamicUnits()[0][1], 8224);   // dim[0]
+  EXPECT_EQ(ge::DumpStub::GetInstance().GetDynamicUnits()[0][2], 1);  // dim[1]
+  EXPECT_EQ(ge::DumpStub::GetInstance().GetDynamicUnits()[0][3], 2); // dim[2]
+  EXPECT_EQ(ge::DumpStub::GetInstance().GetDynamicUnits()[0][4], 3);   // input dim num
+  EXPECT_EQ(ge::DumpStub::GetInstance().GetDynamicUnits()[0][5], 1);   // dim[0]
+  EXPECT_EQ(ge::DumpStub::GetInstance().GetDynamicUnits()[0][6], 16);  // dim[1]
+  EXPECT_EQ(ge::DumpStub::GetInstance().GetDynamicUnits()[0][7], 256); // dim[2]
+  EXPECT_EQ(ge::DumpStub::GetInstance().GetDynamicUnits()[0][8], 0);   // output
+  ge::DumpStub::GetInstance().Clear();
 }
 
 TEST_F(TilingUT, TilingMemCheck2_succ) {
+  ge::DumpStub::GetInstance().Clear();
   // tiling data
   auto param = gert::TilingData::CreateCap(2048);
   gert::StorageShape in_shape = {{1, 16, 256}, {1, 16, 256}};
@@ -513,8 +527,8 @@ TEST_F(TilingUT, TilingMemCheck2_succ) {
   auto args_idx_to_io_idx_vc =
     reinterpret_cast<TypedContinuousVector<optiling::ArgsIndexToIoIndex> *>(args_idx_to_io_idx.get());
   args_idx_to_io_idx_vc->SetSize(2);
-  *args_idx_to_io_idx_vc->MutableData() = {optiling::ArgsRole::kInput, 0, 0, nullptr};
-  *(args_idx_to_io_idx_vc->MutableData() + 1) = {optiling::ArgsRole::kOutput, 2, 0, nullptr};
+  *args_idx_to_io_idx_vc->MutableData() = {optiling::ArgsRole::kInput, 0, 0};
+  *(args_idx_to_io_idx_vc->MutableData() + 1) = {optiling::ArgsRole::kOutput, 2, 0};
 
   auto tmp_context_holder = KernelRunContextFaker()
       .NodeIoNum(2, 2)
@@ -552,11 +566,24 @@ TEST_F(TilingUT, TilingMemCheck2_succ) {
   // tiling_ws_vc[0] = 1  tiling_ws_vc[1] = 2
   EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + 4 * sizeof(int64_t)), 1);
   EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + 5 * sizeof(int64_t)), 2);
-
-  // atomic index校验后续补充
+  EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + 6 * sizeof(int64_t)), 1); // atomic index
+  EXPECT_EQ(ge::DumpStub::GetInstance().GetDynamicUnits()[0].size(), 11);
+  EXPECT_EQ(ge::DumpStub::GetInstance().GetDynamicUnits()[0][0], 8224);
+  EXPECT_EQ(ge::DumpStub::GetInstance().GetDynamicUnits()[0][1], 4);
+  EXPECT_EQ(ge::DumpStub::GetInstance().GetDynamicUnits()[0][2], 8224);
+  EXPECT_EQ(ge::DumpStub::GetInstance().GetDynamicUnits()[0][3], 8);
+  EXPECT_EQ(ge::DumpStub::GetInstance().GetDynamicUnits()[0][4], 1);
+  EXPECT_EQ(ge::DumpStub::GetInstance().GetDynamicUnits()[0][5], 2);
+  EXPECT_EQ(ge::DumpStub::GetInstance().GetDynamicUnits()[0][6], 3);   // input1 dim num
+  EXPECT_EQ(ge::DumpStub::GetInstance().GetDynamicUnits()[0][7], 1);   // dim[0]
+  EXPECT_EQ(ge::DumpStub::GetInstance().GetDynamicUnits()[0][8], 16);  // dim[1]
+  EXPECT_EQ(ge::DumpStub::GetInstance().GetDynamicUnits()[0][9], 256); // dim[2]
+  EXPECT_EQ(ge::DumpStub::GetInstance().GetDynamicUnits()[0][10], 0);   // output2
+  ge::DumpStub::GetInstance().Clear();
 }
 
 TEST_F(TilingUT, TilingMemCheck3_succ) {
+  ge::DumpStub::GetInstance().Clear();
   // tiling data
   auto param = gert::TilingData::CreateCap(2048);
   gert::StorageShape in_shape = {{}, {}};
@@ -583,8 +610,8 @@ TEST_F(TilingUT, TilingMemCheck3_succ) {
   auto args_idx_to_io_idx_vc =
     reinterpret_cast<TypedContinuousVector<optiling::ArgsIndexToIoIndex> *>(args_idx_to_io_idx.get());
   args_idx_to_io_idx_vc->SetSize(2);
-  *args_idx_to_io_idx_vc->MutableData() = {optiling::ArgsRole::kInput, 1, 0, nullptr};
-  *(args_idx_to_io_idx_vc->MutableData() + 1) = {optiling::ArgsRole::kOutput, 2, 0, nullptr};
+  *args_idx_to_io_idx_vc->MutableData() = {optiling::ArgsRole::kInput, 1, 0};
+  *(args_idx_to_io_idx_vc->MutableData() + 1) = {optiling::ArgsRole::kOutput, 2, 0};
 
   auto tmp_context_holder = KernelRunContextFaker()
       .NodeIoNum(2, 2)
@@ -617,10 +644,21 @@ TEST_F(TilingUT, TilingMemCheck3_succ) {
   EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + 3 * sizeof(int64_t)), 0);
   EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + 4 * sizeof(int64_t)), 1);
   EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + 5 * sizeof(int64_t)), 2);
-  // atomic index校验后续补充
+  EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + 6 * sizeof(int64_t)), 1); // atomic index
+  EXPECT_EQ(ge::DumpStub::GetInstance().GetDynamicUnits()[0].size(), 8);
+  EXPECT_EQ(ge::DumpStub::GetInstance().GetDynamicUnits()[0][0], 0);
+  EXPECT_EQ(ge::DumpStub::GetInstance().GetDynamicUnits()[0][1], 64);
+  EXPECT_EQ(ge::DumpStub::GetInstance().GetDynamicUnits()[0][2], 32);
+  EXPECT_EQ(ge::DumpStub::GetInstance().GetDynamicUnits()[0][3], 0);
+  EXPECT_EQ(ge::DumpStub::GetInstance().GetDynamicUnits()[0][4], 1);
+  EXPECT_EQ(ge::DumpStub::GetInstance().GetDynamicUnits()[0][5], 2);
+  EXPECT_EQ(ge::DumpStub::GetInstance().GetDynamicUnits()[0][6], 0);   // iutput0 dim num
+  EXPECT_EQ(ge::DumpStub::GetInstance().GetDynamicUnits()[0][7], 0);   // output0 dim num
+  ge::DumpStub::GetInstance().Clear();
  }
 
 TEST_F(TilingUT, TilingMemCheck_succ_aligned) {
+  ge::DumpStub::GetInstance().Clear();
   // tiling data
   auto param = gert::TilingData::CreateCap(2048);
   auto temp_tiling_data = reinterpret_cast<TilingData *>(param.get());
@@ -649,8 +687,8 @@ TEST_F(TilingUT, TilingMemCheck_succ_aligned) {
   auto args_idx_to_io_idx_vc =
     reinterpret_cast<TypedContinuousVector<optiling::ArgsIndexToIoIndex> *>(args_idx_to_io_idx.get());
   args_idx_to_io_idx_vc->SetSize(2);
-  *args_idx_to_io_idx_vc->MutableData() = {optiling::ArgsRole::kInput, 0, 0, nullptr};
-  *(args_idx_to_io_idx_vc->MutableData() + 1) = {optiling::ArgsRole::kOutput, 1, 0, nullptr};
+  *args_idx_to_io_idx_vc->MutableData() = {optiling::ArgsRole::kInput, 0, 0};
+  *(args_idx_to_io_idx_vc->MutableData() + 1) = {optiling::ArgsRole::kOutput, 1, 0};
 
   auto tmp_context_holder = KernelRunContextFaker()
       .NodeIoNum(1, 1)
@@ -679,7 +717,18 @@ TEST_F(TilingUT, TilingMemCheck_succ_aligned) {
   EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + sizeof(int64_t)), 8224);
   EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + 2 * sizeof(int64_t)), 1);
   EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + 3 * sizeof(int64_t)), 2);
-  // atomic index校验后续补充
+  EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + 4 * sizeof(int64_t)), 1); // atomic index
+  EXPECT_EQ(ge::DumpStub::GetInstance().GetDynamicUnits()[0].size(), 9);
+  EXPECT_EQ(ge::DumpStub::GetInstance().GetDynamicUnits()[0][0], 8224);
+  EXPECT_EQ(ge::DumpStub::GetInstance().GetDynamicUnits()[0][1], 8224);
+  EXPECT_EQ(ge::DumpStub::GetInstance().GetDynamicUnits()[0][2], 1);
+  EXPECT_EQ(ge::DumpStub::GetInstance().GetDynamicUnits()[0][3], 2);
+  EXPECT_EQ(ge::DumpStub::GetInstance().GetDynamicUnits()[0][4], 3);   // input dim num
+  EXPECT_EQ(ge::DumpStub::GetInstance().GetDynamicUnits()[0][5], 1);   // dim[0]
+  EXPECT_EQ(ge::DumpStub::GetInstance().GetDynamicUnits()[0][6], 16);  // dim[1]
+  EXPECT_EQ(ge::DumpStub::GetInstance().GetDynamicUnits()[0][7], 256); // dim[2]
+  EXPECT_EQ(ge::DumpStub::GetInstance().GetDynamicUnits()[0][8], 0);   // output
+  ge::DumpStub::GetInstance().Clear();
 }
 
 }  // namespace gert

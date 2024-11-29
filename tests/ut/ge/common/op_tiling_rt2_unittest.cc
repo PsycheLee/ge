@@ -599,9 +599,9 @@ TEST_F(RegisterOpTilingRT2UT, AicoreParseAndTilingDfxInstanceFormatSuccess) {
   }
 
   std::vector<ArgsIndexToIoIndex> args_index_to_io_index_expect =
-  {{ArgsRole::kInput, 0, 0, nullptr}, {ArgsRole::kInput, 1, 0, nullptr}, {ArgsRole::kInput, 2, 0, nullptr},
-   {ArgsRole::kInput, 3, 0, nullptr}, {ArgsRole::kOutput, 4, 0, nullptr}, {ArgsRole::kOutput, 5, 0, nullptr},
-   {ArgsRole::kOutput, 6, 1, nullptr}, {ArgsRole::kOutput, 7, 2, nullptr}};
+  {{ArgsRole::kInput, 0, 0}, {ArgsRole::kInput, 1, 0}, {ArgsRole::kInput, 2, 0},
+   {ArgsRole::kInput, 3, 0}, {ArgsRole::kOutput, 4, 0}, {ArgsRole::kOutput, 5, 0},
+   {ArgsRole::kOutput, 6, 1}, {ArgsRole::kOutput, 7, 2}};
 
   EXPECT_EQ(args_index_to_io_index.size(), args_index_to_io_index_expect.size());
   for (size_t i = 0U; i < args_index_to_io_index.size(); i++) {
