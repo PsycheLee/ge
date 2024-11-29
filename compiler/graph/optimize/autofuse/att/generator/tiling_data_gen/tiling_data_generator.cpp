@@ -399,13 +399,12 @@ std::vector<std::string> AxesTilingDataGen::GetTilingFuncImpl(const std::string 
   // gen axes tiling func impl
   std::vector<std::string> impl_codes;
   impl_codes.emplace_back(
-      ("void Gencase") +
-      (std::to_string(model_info_.tiling_case_id)).append("AxesTilingData(" + tiling_type + "& tiling_data) {"));
+      ("  void UpdateAxesTilingData(" + tiling_type + "& tiling_data) {"));
   // example: tiling_data.set_{{tiling_data_name}}(tiling_data_expr)
   for (const auto &tiling_code : GetAxesTilingDataWithExpr()) {
-    impl_codes.emplace_back(("\ttiling_data.set_") + (tiling_code.first) + ("(") + (tiling_code.second) + (");"));
+    impl_codes.emplace_back(("    tiling_data.set_") + (tiling_code.first) + ("(") + (tiling_code.second) + (");"));
   }
-  impl_codes.emplace_back("}\n");
+  impl_codes.emplace_back("  }\n");
   return impl_codes;
 }
 
@@ -439,7 +438,7 @@ Status AxesTilingDataGen::Init() {
 }
 
 std::string AxesTilingDataGen::GetTilingFuncInvoke() const {
-  return "\t\tGencase" + std::to_string(model_info_.tiling_case_id) + "AxesTilingData(tiling_data);\n";
+  return "\t\tUpdateAxesTilingData(tiling_data);\n";
 }
 
 Expr AxesTilingDataGen::GetArgExpr(const std::string &axis_name) const {
@@ -485,18 +484,17 @@ Status BlockDimTilingDataGen::AddUsedCoreNum() {
 std::vector<std::string> BlockDimTilingDataGen::GetTilingFuncImpl(const std::string &tiling_type) const {
   std::vector<std::string> impl_codes;
   impl_codes.emplace_back(
-      ("void Gencase") +
-      (std::to_string(model_info_.tiling_case_id)).append("GeneralTilingData(" + tiling_type + "& tiling_data) {"));
+      ("  void UpdateGeneralTilingData(" + tiling_type + "& tiling_data) {"));
   // example: tiling_data.set_{{tiling_data_name}}(tiling_data_expr)
   for (const auto &tiling_code : tiling_data_map_) {
-    impl_codes.emplace_back("\ttiling_data.set_" + (tiling_code.first) + ("(") + (tiling_code.second.second) + (");"));
+    impl_codes.emplace_back("    tiling_data.set_" + (tiling_code.first) + ("(") + (tiling_code.second.second) + (");"));
   }
-  impl_codes.emplace_back("}\n");
+  impl_codes.emplace_back("  }\n");
   return impl_codes;
 }
 
 std::string BlockDimTilingDataGen::GetTilingFuncInvoke() const {
-  return "\t\tGencase" + std::to_string(model_info_.tiling_case_id) + "GeneralTilingData(tiling_data);\n";
+  return "\t\tUpdateGeneralTilingData(tiling_data);\n";
 }
 
 std::string MemoryTilingDataGen::GenFuncImpl(const std::pair<std::string, Expr> &var_name_to_expr,

@@ -35,6 +35,14 @@ using AscGraph = ge::AscGraph;
 // using namespace ge::ascir_op;
 class TestDecisionTreeGen : public ::testing::Test {
  public:
+  static void TearDownTestCase() {
+    setenv("ASCEND_SLOG_PRINT_TO_STDOUT", "1", 1);
+    std::cout << "Test end." << std::endl;
+  }
+  static void SetUpTestCase() {
+    setenv("ASCEND_SLOG_PRINT_TO_STDOUT", "0", 1);
+    std::cout << "Test begin." << std::endl;
+  }
   void SetUp() override {}
   void TearDown() override {}
 };

@@ -18,15 +18,30 @@
 #include "util/base_types_printer.h"
 
 namespace att {
-static std::string IncludeAndDef() {
+static std::string GenConstVars() {
+  std::string strs = "";
   std::string general_solver = "";
-  general_solver += "#include <cstdint>\n";
-  general_solver += "#include <iostream>\n";
+  strs += "(可修改变量)用于控制通用求解器求解质量的超参数\n";
+  strs += "cfg_top_num:保留目标函数最优的前top_num个解,用户可以打印这些解并从中选取较优项(默认值为5)\n";
+  strs += "cfg_search_length:在可行域内执行局部搜索的搜索范围,当搜索范围内存在更优的解时会将该解视为候选\n";
+  strs += "  搜索范围越大,越有可能获取更优的解,但求解耗时更长(默认值为1)\n";
+  strs += "cfg_iterations:启发式求解算法的迭代轮次上限,算法最多执行iterations次,并在满足早停逻辑时提前退出\n";
+  strs += "  在不满足早停逻辑的前提下,设置更大的iterations算法有机会取得更好的解,但求解耗时更长(默认值为500)\n";
+  strs += "cfg_simple_ver:用户可以选择使用的求解器版本(高效率版/高性能版)\n";
+  strs += "  高效率版采用二分搜索逻辑搜索更优解,变量求解顺序相对简单\n";
+  strs += "  高性能版会检查搜索范围内所有的可行解,同时采用更精细的变量求解顺序\n";
+  strs += "  高性能版的耗时相对更长,但是可能取到比高效率版更优的解(默认采用高效率版)\n";
+  strs += "cfg_momentum_factor:更新变量信息时所采用的动量因子\n";
+  strs += "  在选取变量时,变量的动量值为momentum * momentum_factor + update_value * (1 - momentum_factor)\n";
+  strs += "  动量因子越大,求解器越可能反复选取同一个变量进行更新(默认值为0.9)\n";
+  strs += "  当用户取大于1的数时取1,取小于0的数时取0\n";
+  general_solver += AddAnotationBlock(strs);
+  general_solver += "static const uint64_t cfg_top_num = 5;\n";
+  general_solver += "static const uint64_t cfg_search_length = 1;\n";
+  general_solver += "static const uint64_t cfg_iterations = 100;\n";
+  general_solver += "static const bool cfg_simple_ver = false;\n";
+  general_solver += "static const double cfg_momentum_factor = 0.9;\n";
   general_solver += "\n";
-  general_solver += "#define Max(a, b) ((double)(a) > (double)(b) ? (a) : (b))\n";
-  general_solver += "#define Min(a, b) ((double)(a) < (double)(b) ? (a) : (b))\n";
-  general_solver += "#define Log(a) (log((double)(a)))\n";
-  general_solver += "#define MAX_SOLUTION 50\n";
   return general_solver;
 }
 
@@ -136,6 +151,7 @@ static std::string GenUpdateInfo() {
       "    UpdateInfo(int32_t idx, uint64_t thres, UpdateDirection direction, double obj = 0, double cons = 0) : "
       "idx(idx), thres(thres), update_direction(direction), init_obj(obj), init_cons(cons) {}\n";
   general_solver += "};\n";
+  general_solver += "using UpdateInfoPtr = std::unique_ptr<UpdateInfo>;\n";
   general_solver += "\n";
   return general_solver;
 }
@@ -215,6 +231,7 @@ static std::string GenSolverInput() {
   general_solver += "{\n";
   general_solver += "    int32_t var_num{0};\n";
   general_solver += "    int32_t leq_num{0};\n";
+  general_solver += "    uint64_t corenum{0u};\n";
   general_solver += "    uint64_t *upper_bound{nullptr};\n";
   general_solver += "    uint64_t *lower_bound{nullptr};\n";
   general_solver += "    uint64_t *cur_vars{nullptr};\n";
@@ -268,7 +285,9 @@ static std::string GenVarVal() {
   general_solver += "    }\n";
   general_solver += "    ~VarVal()\n";
   general_solver += "    {\n";
-  general_solver += "        delete[] vars_;\n";
+  general_solver += "        if (vars_ != nullptr) {\n";
+  general_solver += "            delete[] vars_;\n";
+  general_solver += "        }\n";
   general_solver += "    }\n";
   general_solver += "    void GetVarInfo(double &obj, double &cons) const;\n";
   general_solver += "    void GetVars(uint64_t *vars);\n";
@@ -516,20 +535,20 @@ static std::string GenPrivateFunc() {
   general_solver += "    bool UpdateCurVarVal(uint64_t value, int32_t idx);\n";
   general_solver += "\n";
   general_solver += "    Locality GetLocality(int32_t idx, UpdateDirection update_direction);\n";
-  general_solver += "    bool GetCoarseLoc(const UpdateInfo *update_info, uint64_t &step, Locality &cur_locality);\n";
-  general_solver += "    bool GetFineLoc(const UpdateInfo *update_info, uint64_t &step, Locality &cur_locality);\n";
-  general_solver += "    bool GetPeerLoc(const UpdateInfo *update_info, Locality &cur_locality);\n";
+  general_solver += "    bool GetCoarseLoc(const UpdateInfoPtr &update_info, uint64_t &step, Locality &cur_locality);\n";
+  general_solver += "    bool GetFineLoc(const UpdateInfoPtr &update_info, uint64_t &step, Locality &cur_locality);\n";
+  general_solver += "    bool GetPeerLoc(const UpdateInfoPtr &update_info, Locality &cur_locality);\n";
   general_solver +=
-      "    bool LocateLoc(const UpdateInfo *update_info, uint64_t &step, Locality &cur_locality, Locality &best_locality);\n";
+      "    bool LocateLoc(const UpdateInfoPtr &update_info, uint64_t &step, Locality &cur_locality, Locality &best_locality);\n";
   general_solver += "    bool TryLocate(int32_t idx, double init_obj, Locality &best_locality);\n";
   general_solver += "\n";
   general_solver += "    TunePriority GetTunePriority(int32_t idx, double rec_obj, double &cur_obj);\n";
   general_solver +=
-      "    bool SearchLoc(const UpdateInfo *update_info, uint64_t &step, double &cur_obj, TunePriority &cur_priority);\n";
-  general_solver += "    bool GetHarmlessLoc(const UpdateInfo *update_info, uint64_t &step, double &cur_obj);\n";
-  general_solver += "    bool GetDilatedLoc(const UpdateInfo *update_info, uint64_t &step);\n";
+      "    bool SearchLoc(const UpdateInfoPtr &update_info, uint64_t &step, double &cur_obj, TunePriority &cur_priority);\n";
+  general_solver += "    bool GetHarmlessLoc(const UpdateInfoPtr &update_info, uint64_t &step, double &cur_obj);\n";
+  general_solver += "    bool GetDilatedLoc(const UpdateInfoPtr &update_info, uint64_t &step);\n";
   general_solver +=
-      "    bool TuneLoc(const UpdateInfo *update_info, double cur_obj, uint64_t &step, TunePriority &cur_priority, "
+      "    bool TuneLoc(const UpdateInfoPtr &update_info, double cur_obj, uint64_t &step, TunePriority &cur_priority, "
       "TunePriority &best_priority);\n";
   general_solver +=
       "    bool TryTune(int32_t idx, UpdateDirection update_direction, double init_obj, double init_cons, TunePriority &best_priority);\n";
@@ -605,46 +624,8 @@ static std::string GenDef() {
   return general_solver;
 }
 
-static std::string GenSMAXSMIN() {
-  std::string general_solver = "";
-  general_solver += "template<typename T>\n";
-  general_solver += "inline T SMAX(T a, T b)\n";
-  general_solver += "{\n";
-  general_solver += "    return (a > b) ? a : b;\n";
-  general_solver += "}\n";
-  general_solver += "\n";
-  general_solver += "template<typename T>\n";
-  general_solver += "inline T SMIN(T a, T b)\n";
-  general_solver += "{\n";
-  general_solver += "    return (a < b) ? a : b;\n";
-  general_solver += "}\n";
-  general_solver += "\n";
-  return general_solver;
-}
-
-static std::string GenCeil() {
-  std::string general_solver = "";
-  general_solver += "template<typename T>\n";
-  general_solver += "inline T ceiling(T a)\n";
-  general_solver += "{\n";
-  general_solver += "    T value = static_cast<T>(static_cast<int64_t>(a));\n";
-  general_solver += "    return (IsEqual(value, a)) ? value : (value + 1);\n";
-  general_solver += "}\n";
-  general_solver += "\n";
-  return general_solver;
-}
-
 static std::string GenToolFunc() {
   std::string general_solver = "";
-  general_solver += GenSMAXSMIN();
-  general_solver += "inline bool IsEqual(double a, double b)\n";
-  general_solver += "{\n";
-  general_solver += "    const double epsilon = 0.001;\n";
-  general_solver += "    double abs = (a > b) ? (a - b) : (b - a);\n";
-  general_solver += "    return abs < epsilon;\n";
-  general_solver += "}\n";
-  general_solver += "\n";
-  general_solver += GenCeil();
   general_solver += "inline int32_t GetValue(UpdateDirection update_direction)\n";
   general_solver += "{\n";
   general_solver += "    const int32_t positive = 1;\n";
@@ -708,11 +689,9 @@ static std::string GenGetVarVal() {
   general_solver += "        {\n";
   general_solver += "            new_node = new(std::nothrow) Node(vars[i]);\n";
   general_solver += GenCheckNull("new_node", "            ", true);
-  general_solver += "            if (new_node != nullptr) {\n";
-  general_solver += "                cur_node->next_var = new_node;\n";
-  general_solver += "                tail->next_node = new_node;\n";
-  general_solver += "                tail = tail->next_node;\n";
-  general_solver += "            }\n";
+  general_solver += "            cur_node->next_var = new_node;\n";
+  general_solver += "            tail->next_node = new_node;\n";
+  general_solver += "            tail = tail->next_node;\n";
   general_solver += "        }\n";
   general_solver += "        cur_node = cur_node->next_var;\n";
   general_solver += "        while (cur_node->next_val != nullptr)\n";
@@ -727,12 +706,10 @@ static std::string GenGetVarVal() {
   general_solver += "        {\n";
   general_solver += "            new_node = new(std::nothrow) Node(vars[i]);\n";
   general_solver += GenCheckNull("new_node", "            ", true);
-  general_solver += "            if (new_node != nullptr) {\n";
-  general_solver += "                cur_node->next_val = new_node;\n";
-  general_solver += "                tail->next_node = new_node;\n";
-  general_solver += "                tail = tail->next_node;\n";
-  general_solver += "                cur_node = new_node;\n";
-  general_solver += "            }\n";
+  general_solver += "            cur_node->next_val = new_node;\n";
+  general_solver += "            tail->next_node = new_node;\n";
+  general_solver += "            tail = tail->next_node;\n";
+  general_solver += "            cur_node = new_node;\n";
   general_solver += "        }\n";
   general_solver += "    }\n";
   general_solver += "    return cur_node;\n";
@@ -802,7 +779,7 @@ static std::string GenAddVarVal() {
   general_solver += "    double cur_obj;\n";
   general_solver += "    double cur_cons;\n";
   general_solver += "    bool has_add = false;\n";
-  general_solver += "    solution_num_ = SMIN(solution_num_ + 1, top_n_);\n";
+  general_solver += "    solution_num_ = Min(solution_num_ + 1, top_n_);\n";
   general_solver += "    VarVal *new_vars = new(std::nothrow) VarVal(var_num_, obj, cons, vars);\n";
   general_solver += GenCheckNull("new_vars", "    ");
   general_solver += "    if (rec_num == 0)\n";
@@ -885,10 +862,13 @@ static std::string GenGetDescent() {
   general_solver += "UpdateDirection GeneralSolver::GetDescent(uint64_t *vars, int32_t idx, FuncInfo func_info)\n";
   general_solver += "{\n";
   general_solver += "    if ((idx < 0) || (idx >= var_info_->var_num)) {\n";
-  general_solver += "        OP_LOGE(OP_NAME, \"idx illegal.\");\n";
+  general_solver += "        OP_LOGE(OP_NAME, \"idx = %d, var_info_->var_num = %d, idx illegal.\", idx, var_info_->var_num);\n";
   general_solver += "        return UpdateDirection::NONE;\n";
   general_solver += "    }\n";
-  general_solver += "    double *weight = (double *)malloc(cons_info_->leq_num * sizeof(double));\n";
+  general_solver += "    double *weight = new(std::nothrow) double[cons_info_->leq_num];\n";
+  general_solver += "    if (weight == nullptr) {\n";
+  general_solver += "        return UpdateDirection::NONE;\n";
+  general_solver += "    }\n";
   general_solver += "    UpdateLeqs(vars, -1, weight);\n";
   general_solver += "    double cur_val = GetFuncVal(vars, weight, func_info);\n";
 
@@ -929,7 +909,7 @@ static std::string GenSetSolverInput() {
   general_solver += "    var_info_ = new(std::nothrow) VarInfo(input);\n";
   general_solver += "    cons_info_ = new(std::nothrow) ConsInfo(input.leq_num);\n";
   general_solver += "    momentum_info_ = new(std::nothrow) Momentum(input.var_num);\n";
-  general_solver += "    if (var_info_ != nullptr && cons_info_ != nullptr && momentum_info_ != nullptr)\n";
+  general_solver += "    if ((var_info_ != nullptr) && (cons_info_ != nullptr) && (momentum_info_ != nullptr))\n";
   general_solver += "    {\n";
   general_solver += "        for (int32_t i = 0; i < var_info_->var_num; i++)\n";
   general_solver += "        {\n";
@@ -1112,13 +1092,13 @@ static std::string GenGetCoarseLoc() {
   strs += "  cur_locality:粗调过程中确定的定域优先级\n";
   general_solver += AddAnotationBlock(strs);
   general_solver +=
-      "bool GeneralSolver::GetCoarseLoc(const UpdateInfo *update_info, uint64_t &step, Locality &cur_locality)\n";
+      "bool GeneralSolver::GetCoarseLoc(const UpdateInfoPtr &update_info, uint64_t &step, Locality &cur_locality)\n";
   general_solver += "{\n";
   general_solver += "    uint64_t update_value;\n";
   general_solver += "\n";
   general_solver += "    int32_t idx = update_info->idx;\n";
   general_solver += "    if ((idx < 0) || (idx >= var_info_->var_num)) {\n";
-  general_solver += "        OP_LOGE(OP_NAME, \"idx illegal.\");\n";
+  general_solver += "        OP_LOGE(OP_NAME, \"idx = %d, var_info_->var_num = %d, idx illegal.\", idx, var_info_->var_num);\n";
   general_solver += "        return false;\n";
   general_solver += "    }\n";
   general_solver += "    uint64_t thres = update_info->thres;\n";
@@ -1159,14 +1139,14 @@ static std::string GenGetFineLoc() {
   strs += "  该函数会在粗调所得的大致落点附近搜索,寻找不等式约束的边界点\n";
   general_solver += AddAnotationBlock(strs);
   general_solver +=
-      "bool GeneralSolver::GetFineLoc(const UpdateInfo *update_info, uint64_t &step, Locality &cur_locality)\n";
+      "bool GeneralSolver::GetFineLoc(const UpdateInfoPtr &update_info, uint64_t &step, Locality &cur_locality)\n";
   general_solver += "{\n";
   general_solver += "    uint64_t update_value;\n";
   general_solver += "    Locality rec_locality;\n";
   general_solver += "\n";
   general_solver += "    int32_t idx = update_info->idx;\n";
   general_solver += "    if ((idx < 0) || (idx >= var_info_->var_num)) {\n";
-  general_solver += "        OP_LOGE(OP_NAME, \"idx illegal.\");\n";
+  general_solver += "        OP_LOGE(OP_NAME, \"idx = %d, var_info_->var_num = %d, idx illegal.\", idx, var_info_->var_num);\n";
   general_solver += "        return false;\n";
   general_solver += "    }\n";
   general_solver += "    UpdateDirection update_direction = update_info->update_direction;\n";
@@ -1231,7 +1211,7 @@ static std::string GenBinPeerSearch() {
 static std::string GenGetPeerLoc() {
   std::string general_solver = "";
   general_solver += PeerLocAnotation();
-  general_solver += "bool GeneralSolver::GetPeerLoc(const UpdateInfo *update_info, Locality &cur_locality)\n";
+  general_solver += "bool GeneralSolver::GetPeerLoc(const UpdateInfoPtr &update_info, Locality &cur_locality)\n";
   general_solver += "{\n";
   general_solver += "    uint64_t left_value;\n";
   general_solver += "    uint64_t right_value;\n";
@@ -1239,7 +1219,7 @@ static std::string GenGetPeerLoc() {
   general_solver += "    Locality rec_locality;\n";
   general_solver += "    int32_t idx = update_info->idx;\n";
   general_solver += "    if ((idx < 0) || (idx >= var_info_->var_num)) {\n";
-  general_solver += "        OP_LOGE(OP_NAME, \"idx illegal.\");\n";
+  general_solver += "        OP_LOGE(OP_NAME, \"idx = %d, var_info_->var_num = %d, idx illegal.\", idx, var_info_->var_num);\n";
   general_solver += "        return false;\n";
   general_solver += "    }\n";
   general_solver += "    uint64_t rec_value = var_info_->cur_vars[idx];\n";
@@ -1378,7 +1358,7 @@ static std::string GenLocateLoc() {
   strs += "  最后根据预期落点更新动量信息\n";
   general_solver += AddAnotationBlock(strs);
   general_solver +=
-      "bool GeneralSolver::LocateLoc(const UpdateInfo *update_info, uint64_t &step, Locality &cur_locality, Locality &best_locality)\n";
+      "bool GeneralSolver::LocateLoc(const UpdateInfoPtr &update_info, uint64_t &step, Locality &cur_locality, Locality &best_locality)\n";
   general_solver += "{\n";
   general_solver += "    int32_t idx = update_info->idx;\n";
   general_solver += "    double init_obj = update_info->init_obj;\n";
@@ -1424,19 +1404,17 @@ static std::string GenTryLocate() {
   general_solver +=
       "        uint64_t thres = (update_direction == UpdateDirection::POSITIVE) ? pos_thres : neg_thres;\n";
   general_solver +=
-      "        UpdateInfo *update_info = new(std::nothrow) UpdateInfo(idx, thres, update_direction, init_obj);\n";
+      "        UpdateInfoPtr update_info = std::make_unique<UpdateInfo>(idx, thres, update_direction, init_obj);\n";
   general_solver += GenCheckNull("update_info", "        ");
   general_solver += "        if (GetCoarseLoc(update_info, step, cur_locality))\n";
   general_solver += "        {\n";
   general_solver += "            if (!LocateLoc(update_info, step, cur_locality, best_locality))\n";
   general_solver += "            {\n";
-  general_solver += "                delete update_info;\n";
   general_solver += "                UpdateCurVarVal(var_info_->rec_vars[idx], idx);\n";
   general_solver += "                return false;\n";
   general_solver += "            }\n";
   general_solver += "            UpdateCurVarVal(var_info_->rec_vars[idx], idx);\n";
   general_solver += "        }\n";
-  general_solver += "        delete update_info;\n";
   general_solver += "    }\n";
   general_solver += "    return true;\n";
   general_solver += "}\n";
@@ -1561,18 +1539,18 @@ static std::string GenSearchLoc() {
   strs += "  cur_priority:微调后变量的优先级\n";
   general_solver += AddAnotationBlock(strs);
   general_solver +=
-      "bool GeneralSolver::SearchLoc(const UpdateInfo *update_info, uint64_t &step, double &cur_obj, TunePriority &cur_priority)\n";
+      "bool GeneralSolver::SearchLoc(const UpdateInfoPtr &update_info, uint64_t &step, double &cur_obj, TunePriority &cur_priority)\n";
   general_solver += "{\n";
   general_solver += "    TunePriority rec_priority;\n";
   general_solver += "    int32_t idx = update_info->idx;\n";
   general_solver += "    if ((idx < 0) || (idx >= var_info_->var_num)) {\n";
-  general_solver += "        OP_LOGE(OP_NAME, \"idx illegal.\");\n";
+  general_solver += "        OP_LOGE(OP_NAME, \"idx = %d, var_info_->var_num = %d, idx illegal.\", idx, var_info_->var_num);\n";
   general_solver += "        return false;\n";
   general_solver += "    }\n";
   general_solver += "    uint64_t thres = update_info->thres;\n";
   general_solver += "    UpdateDirection update_direction = update_info->update_direction;\n";
   general_solver += "    double init_obj = update_info->init_obj;\n";
-  general_solver += "    while (step < SMIN(thres, solver_config_.search_length))\n";
+  general_solver += "    while (step < Min(thres, solver_config_.search_length))\n";
   general_solver += "    {\n";
   general_solver += "        step++;\n";
   general_solver += "        UpdateCurVarVal(var_info_->rec_vars[idx] + GetValue(update_direction) * step, idx);\n";
@@ -1604,14 +1582,14 @@ static std::string GenGetHarmlessLoc() {
   strs += "  cur_obj:微调后无损局部最优解的目标函数值\n";
   general_solver += AddAnotationBlock(strs);
   general_solver +=
-      "bool GeneralSolver::GetHarmlessLoc(const UpdateInfo *update_info, uint64_t &step, double &cur_obj)\n";
+      "bool GeneralSolver::GetHarmlessLoc(const UpdateInfoPtr &update_info, uint64_t &step, double &cur_obj)\n";
   general_solver += "{\n";
   general_solver += "    double rec_obj;\n";
   general_solver += "    int32_t update_value;\n";
   general_solver += "    TunePriority rec_priority;\n";
   general_solver += "    int32_t idx = update_info->idx;\n";
   general_solver += "    if ((idx < 0) || (idx >= var_info_->var_num)) {\n";
-  general_solver += "        OP_LOGE(OP_NAME, \"idx illegal.\");\n";
+  general_solver += "        OP_LOGE(OP_NAME, \"idx = %d, var_info_->var_num = %d, idx illegal.\", idx, var_info_->var_num);\n";
   general_solver += "        return false;\n";
   general_solver += "    }\n";
   general_solver += "    uint64_t thres = update_info->thres;\n";
@@ -1650,11 +1628,11 @@ static std::string GenGetDilatedLoc() {
   strs += "输出参数:\n";
   strs += "  step:取得更优可行解时的步长\n";
   general_solver += AddAnotationBlock(strs);
-  general_solver += "bool GeneralSolver::GetDilatedLoc(const UpdateInfo *update_info, uint64_t &step)\n";
+  general_solver += "bool GeneralSolver::GetDilatedLoc(const UpdateInfoPtr &update_info, uint64_t &step)\n";
   general_solver += "{\n";
   general_solver += "    int32_t idx = update_info->idx;\n";
   general_solver += "    if ((idx < 0) || (idx >= var_info_->var_num)) {\n";
-  general_solver += "        OP_LOGE(OP_NAME, \"idx illegal.\");\n";
+  general_solver += "        OP_LOGE(OP_NAME, \"idx = %d, var_info_->var_num = %d, idx illegal.\", idx, var_info_->var_num);\n";
   general_solver += "        return false;\n";
   general_solver += "    }\n";
   general_solver += "    uint64_t update_value;\n";
@@ -1739,7 +1717,7 @@ static std::string GenTuneLoc() {
   std::string general_solver = "";
   general_solver += AddAnotationBlock(GenTuneLocAnnotation());
   general_solver +=
-      "bool GeneralSolver::TuneLoc(const UpdateInfo *update_info, double cur_obj, uint64_t &step, TunePriority &cur_priority, "
+      "bool GeneralSolver::TuneLoc(const UpdateInfoPtr &update_info, double cur_obj, uint64_t &step, TunePriority &cur_priority, "
       "TunePriority &best_priority)\n";
   general_solver += "{\n";
   general_solver += "    if (cur_priority <= best_priority)\n";
@@ -1747,7 +1725,7 @@ static std::string GenTuneLoc() {
   general_solver += "        uint64_t update_value;\n";
   general_solver += "        int32_t idx = update_info->idx;\n";
   general_solver += "        if ((idx < 0) || (idx >= var_info_->var_num)) {\n";
-  general_solver += "            OP_LOGE(OP_NAME, \"idx illegal.\");\n";
+  general_solver += "            OP_LOGE(OP_NAME, \"idx = %d, var_info_->var_num = %d, idx illegal.\", idx, var_info_->var_num);\n";
   general_solver += "            return false;\n";
   general_solver += "        }\n";
   general_solver += "        UpdateDirection update_direction = update_info->update_direction;\n";
@@ -1805,7 +1783,7 @@ static std::string GenTryTune() {
   general_solver += "    if (thres > 0)\n";
   general_solver += "    {\n";
   general_solver +=
-      "        UpdateInfo *update_info = new(std::nothrow) UpdateInfo(idx, thres, update_direction, init_obj, "
+      "        UpdateInfoPtr update_info = std::make_unique<UpdateInfo>(idx, thres, update_direction, init_obj, "
       "init_cons);\n";
   general_solver += GenCheckNull("update_info", "        ");
   general_solver += "        if (SearchLoc(update_info, step, cur_obj, cur_priority))\n";
@@ -1816,7 +1794,6 @@ static std::string GenTryTune() {
   general_solver += "            }\n";
   general_solver += "            UpdateCurVarVal(var_info_->rec_vars[idx], idx);\n";
   general_solver += "        }\n";
-  general_solver += "        delete update_info;\n";
   general_solver += "    }\n";
   general_solver += "    return cur_priority >= TunePriority::NORMAL;\n";
   general_solver += "}\n";
@@ -1979,8 +1956,7 @@ static std::string GenGetVarNum() {
 
 static std::string GetGeneralSolver(bool open_dt=false) {
   std::string general_solver = "";
-  general_solver += IncludeAndDef();
-  general_solver += "namespace optiling {\n";
+  general_solver += GenConstVars();
   general_solver += GenDef();
   general_solver += GenToolFunc();
   general_solver += GenVarValFunc();
@@ -2000,7 +1976,6 @@ static std::string GetGeneralSolver(bool open_dt=false) {
   general_solver += GenRecordBestVarVal();
   general_solver += GenRun(open_dt);
   general_solver += GenGetVarNum();
-  general_solver += "} // namespace optiling\n";
   return general_solver;
 }
 

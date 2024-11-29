@@ -106,7 +106,7 @@ namespace att
     return ss.str();
   }
 
-  std::string L2TileSolverGen::GenSolverImpl()
+  std::string L2TileSolverGen::GenSolverClassImpl()
   {
     std::stringstream ss;
     std::string strs;
@@ -140,7 +140,6 @@ namespace att
       ss << "  return false;\n";
     }
     ss << "}\n";
-    ss << GenSolverInvokeFunc();
     return ss.str();
   }
 
@@ -168,10 +167,10 @@ namespace att
     return nullptr;
   }
 
-  std::string L2TileSolverGen::GenSolverInvoke()
+  std::string L2TileSolverGen::GenSolverFuncInvoke()
   {
     std::string strs = "";
-    strs += "    if (!Gen" + tiling_case_id_ + "L2Solver(tiling_data)) {\n";
+    strs += "    if (!ExecuteL2Solver(tiling_data)) {\n";
     strs += "        return false;\n";
     strs += "    }\n";
     return strs;
@@ -194,51 +193,48 @@ namespace att
     return AddAnotationBlock(strs);
   }
 
-  std::string L2TileSolverGen::GenSolverInvokeFunc() {
+  std::string L2TileSolverGen::GenSolverFuncImpl() {
     std::stringstream ss;
     ss << GenSolverInvokeDoc();
-    ss << "bool Gen" << tiling_case_id_ << "L2Solver(" + type_name_ + "& tiling_data)\n";
-    ss << "{\n";
-    ss << "  L2TileInput l2_input;\n";
-    ss << "  l2_input.l2_vars = new(std::nothrow) L2Var[" << std::to_string(l2_args_.size()) << "];\n";
-    ss << "  l2_input.size = " << std::to_string(l2_args_.size()) << ";\n";
-    ss << "  l2_input.core_num = tiling_data.get_" + BaseTypeUtils::DumpHardware(HardwareDef::CORENUM) + "();\n";
-    ss << "  l2_input.l2_size = EMPIRIC_L2_SIZE;\n";
+    ss << "  bool ExecuteL2Solver(" + type_name_ + "& tiling_data) {\n";
+    ss << "    L2TileInput l2_input;\n";
+    ss << "    l2_input.l2_vars = new(std::nothrow) L2Var[" << std::to_string(l2_args_.size()) << "];\n";
+    ss << "    l2_input.size = " << std::to_string(l2_args_.size()) << ";\n";
+    ss << "    l2_input.core_num = corenum_;\n";
+    ss << "    l2_input.l2_size = EMPIRIC_L2_SIZE;\n";
     for (size_t i = 0u; i < l2_args_.size(); i++) {
       auto l2_arg = l2_args_[i];
-      ss << "  L2Var " << l2_arg->Str() << ";\n";
-      ss << "  " << l2_arg->Str() << ".max_value = tiling_data.get_" << arg_max_value_map_[l2_arg]->Str() << "();\n";
+      ss << "    L2Var " << l2_arg->Str() << ";\n";
+      ss << "    " << l2_arg->Str() << ".max_value = tiling_data.get_" << arg_max_value_map_[l2_arg]->Str() << "();\n";
       if (arg_align_map_.find(l2_arg) == arg_align_map_.end()) {
         ATTLOGE(FAILED, "Arg align map does not find l2 arg[%s]", l2_arg->Str().c_str());
         return SOLVER_GEN_ERROR;
       }
-      ss << "  " << l2_arg->Str() << ".align = " << std::to_string(arg_align_map_[l2_arg]) << ";\n";
+      ss << "    " << l2_arg->Str() << ".align = " << std::to_string(arg_align_map_[l2_arg]) << ";\n";
       auto relate_l0_arg = GetRelateL0Arg(l2_arg);
       if (relate_l0_arg == nullptr) {
         ATTLOGE(FAILED, "Get relate l0 arg failed");
         return SOLVER_GEN_ERROR;
       }
-      ss << "  " << l2_arg->Str() << ".base_val = tiling_data.get_" << relate_l0_arg->Str() << "();\n";
-      ss << "  l2_input.l2_vars[" << std::to_string(i) << "] = " << l2_arg->Str() << ";\n";
+      ss << "    " << l2_arg->Str() << ".base_val = tiling_data.get_" << relate_l0_arg->Str() << "();\n";
+      ss << "    l2_input.l2_vars[" << std::to_string(i) << "] = " << l2_arg->Str() << ";\n";
     }
-    ss << "  " << tiling_case_id_ << "L2TileSolver l2_solver(l2_input, tiling_data);\n";
-    ss << "  if (!l2_solver.Run()) {\n";
-    ss << "  #ifdef DEBUG\n";
-    ss << "    OP_LOGW(OP_NAME, \"l2 solver run failed\");\n";
-    ss << "  #endif\n";
-    ss << "    return false;\n";
-    ss << "  }\n";
-    ss << "  uint32_t *output = l2_solver.GetL2Tile();\n";
+    ss << "    " << tiling_case_id_ << "L2TileSolver l2_solver(l2_input, tiling_data);\n";
+    ss << "    if (!l2_solver.Run()) {\n";
+    ss << "      OP_LOGW(OP_NAME, \"l2 solver run failed\");\n";
+    ss << "      return false;\n";
+    ss << "    }\n";
+    ss << "    uint32_t *output = l2_solver.GetL2Tile();\n";
     for (size_t i = 0u; i < l2_args_.size(); i++) {
       auto l2_arg = l2_args_[i];
-      ss << "  if ((output == nullptr) || (" << i << " >= " << l2_args_.size() << ")) {\n";
-      ss << "  #ifdef DEBUG\n";
+      ss << "    if ((output == nullptr) || (" << i << " >= " << l2_args_.size() << ")) {\n";
       ss << "      OP_LOGW(OP_NAME, \"l2_vars is nullptr or overflow\");\n";
-      ss << "  #endif\n" << "      return false;\n" << "  }\n";
-      ss << "  tiling_data.set_" << l2_arg->Str() << "(output[" << std::to_string(i) << "]);\n";
+      ss << "      return false;\n";
+      ss << "    }\n";
+      ss << "    tiling_data.set_" << l2_arg->Str() << "(output[" << std::to_string(i) << "]);\n";
     }
-    ss << "  return true;\n";
-    ss << "}\n";
+    ss << "    return true;\n";
+    ss << "  }\n";
     return ss.str();
   }
 } // namespace att

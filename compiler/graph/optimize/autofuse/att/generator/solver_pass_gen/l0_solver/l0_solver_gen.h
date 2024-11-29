@@ -34,8 +34,9 @@ namespace att
     explicit L0TileSolverGen(const std::string &tiling_case_id, const std::string &type_name)
       : SolverGen(tiling_case_id, type_name) {}
     ~L0TileSolverGen() = default;
-    std::string GenSolverImpl() override;
-    std::string GenSolverInvoke() override;
+    std::string GenSolverClassImpl() override;
+    std::string GenSolverFuncImpl() override;
+    std::string GenSolverFuncInvoke() override;
     void SetL0Args(const std::vector<Expr> &l0_args) { l0_args_ = l0_args; }
     void SetConstVars(const std::map<Expr, uint32_t> &const_vars) { const_vars_ = const_vars; }
     void SetBufferUseAlg(const std::map<HardwareDef, Expr> &buffer_use_map)
@@ -60,7 +61,6 @@ namespace att
       innermost_args_ = innermost_args;
     }
   private:
-    std::string GenSolverInvokeFunc();
     void GetLargestAlign(const Expr &arg, uint32_t &max_align);
     bool IsBindMulticore(const Expr &arg);
     bool IsMulticoreArg(const Expr &arg);

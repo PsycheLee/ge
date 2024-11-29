@@ -283,6 +283,7 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_02, test_create_input) {
   expect_codes += "    SolverInput input;\n";
   expect_codes += "    input.var_num = num_var;\n";
   expect_codes += "    input.leq_num = num_leq;\n";
+  expect_codes += "    input.corenum = corenum_;\n";
   expect_codes += "    input.cur_vars = init_vars;\n";
   expect_codes += "    input.upper_bound = upper_bound;\n";
   expect_codes += "    input.lower_bound = lower_bound;\n";
@@ -302,7 +303,7 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_02, test_create_input) {
 TEST_F(UTTEST_GENERAL_SOLVER_GEN_02, test_run_solver) {
   std::string expect_codes = "";
 
-  expect_codes += "    GeneralSolverCase0* solver = new(std::nothrow) GeneralSolverCase0(cfg, tiling_data);\n";
+  expect_codes += "    std::shared_ptr<GeneralSolverCase0> solver = std::make_shared<GeneralSolverCase0>(cfg, tiling_data);\n";
   expect_codes += "    if (solver != nullptr) {\n";
   expect_codes += "        // 导入通用求解器的输入参数并完成初始化\n";
   expect_codes += "        OP_LOGD(OP_NAME, \"Start initializing the input.\");\n";
@@ -311,16 +312,12 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_02, test_run_solver) {
   expect_codes += "            OP_LOGD(OP_NAME, \"Intialization finished, start running the solver.\");\n";
   expect_codes += "            if (solver -> Run(solution_num, solution)) {\n";
   expect_codes += "                solver -> GetResult(solution_num, solution, tiling_data);\n";
-  expect_codes += "                delete solver;\n";
   expect_codes += "                delete[] solution;\n";
   expect_codes += "                OP_LOGD(OP_NAME, \"The solver executed successfully.\");\n";
   expect_codes += "                return true;\n";
   expect_codes += "            }\n";
   expect_codes += "            OP_LOGW(OP_NAME, \"Failed to find any solution.\");\n";
   expect_codes += "        }\n";
-  expect_codes += "    }\n";
-  expect_codes += "    if (solver != nullptr) {\n";
-  expect_codes += "        delete solver;\n";
   expect_codes += "    }\n";
   expect_codes += "    if (solution != nullptr) {\n";
   expect_codes += "        delete[] solution;\n";
@@ -345,7 +342,7 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_02, test_create_config) {
   expect_codes += "    OP_LOGD(OP_NAME, \"The maximum number of iterations is %lu.\", cfg.iterations);\n";
   expect_codes += "    if (cfg.simple_ver) {\n";
   expect_codes += "        OP_LOGD(OP_NAME, \"Using high-efficiency version.\");\n";
-  expect_codes += "    } else {;\n";
+  expect_codes += "    } else {\n";
   expect_codes += "        OP_LOGD(OP_NAME, \"Using high-performance version.\");\n";
   expect_codes += "    }\n";
   expect_codes += "    OP_LOGD(OP_NAME, \"The momentum factor is %f.\", cfg.momentum_factor);\n";

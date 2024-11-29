@@ -45,7 +45,7 @@ bool RunCase(std::vector<std::vector<int64_t>> shape, uint64_t expect_tiling_key
                                    .AddPrivateAtt({"additional_output", ge::AnyValue::CreateFrom<bool>(true)})
                                    .Build();
   gert::TilingContext *tiling_context = reinterpret_cast<gert::TilingContext *>(tiling_context_holder.context_);
-  const auto status = GetCtxTiling(tiling_context);
+  const auto status = GetTiling(tiling_context);
   if ((status) == ge::GRAPH_SUCCESS) {
     GET_TILING_DATA(tmpTiling, tiling_context->GetRawTilingData()->GetData());
     PrintTilingData(tmpTiling);

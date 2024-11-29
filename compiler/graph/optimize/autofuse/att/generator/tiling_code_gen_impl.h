@@ -34,50 +34,97 @@ class TilingCodeGenImpl {
   Status GenTiling(std::map<std::string, std::string> &tiling_res);
 
  protected:
-  virtual Status GenTilingSolver(const ModelInfo &model_info) = 0;
-  virtual void GenConfig() {};
-  virtual void GenAdditionalFunc() {};
-  virtual void GenEntranceFunc();
-  virtual void GenDTEntrance() {};
-  virtual void GenSelectTiling() {};
-  virtual void GenCommonSolver() {};
-  void GenImplPtr();
+  // 用于判断求解器是否有效
+  Status CheckImplPtr(const std::string &indent);
+
+  // 用于生成duration相关的代码段
+  Status GenDurationBeginCode(const std::string &indent);
+  Status GenDurationEndCode(const std::string &indent);
+
+  // 由tiling context生成tiling data信息
+  Status GenGetShapeAttrsInfo(const ModelInfo &model_info);
+  // 生成输入判断合法性的逻辑
+  Status GenCheckIsCapable(const ModelInfo &model_info);
+  
+  // 生成求解器的基类
+  virtual Status GenSolverBaseClass() = 0;
+  // 生成由solver_pass_gen构造的求解器子类
+  virtual Status GenSolverTiling(const ModelInfo &model_info) = 0;
+  // 调用求解器的函数
+  virtual Status GenDoTiling(const ModelInfo &model_info) = 0;
+  // 多模板情况下算法的模板选择逻辑
+  virtual Status GenGetTilingKey() = 0;
+
+  // 在tiling data头文件中生成外部函数的定义
+  virtual Status GenExternFuncDef();
+  // 生成宏函数与include信息
+  virtual Status GenMacroInclude();
+  // 生成工具函数
+  virtual Status GenToolFuncs();
+  // 生成tilingimpl的基类public函数
+  virtual Status GenTilingImplPublicFunc();
+  // 生成求解器子类
+  virtual Status GenTilingCaseImpl(const ModelInfo &model_info);
+  // 生成预处理函数
+  virtual Status GenPreTiling(const ModelInfo &model_info);
+  // 生成高阶api的tiling
+  virtual Status GenDoApiTiling(const ModelInfo &model_info);
+  // 提供tiling data的性能评估函数
+  virtual Status GenEvalFunc(const ModelInfo &model_info);
+  // 生成基于基本tiling参数计算其他参数的逻辑，如外轴大小等
+  virtual Status GenExtraTilingData(const ModelInfo &model_info);
+  // 生成tiling评估打印
+  virtual Status GenSummaryInfo(const ArgsManager &args_manager);
+
   CodePrinter tiling_data_;
   CodePrinter tiling_func_;
   std::string op_name_;
-  std::string output_path_;
   TilingCodeGenConfig config_;
   ExtraInfoConfig extra_info_config_;
   TilingDataGenerator tiling_data_manager_;
   ExtraInfoGenerator extra_info_generator_;
   const TilingModelInfo &tiling_model_info_;
  private:
-  Status GenTilingData(const TilingModelInfo &tiling_model_info, std::string &tiling_data_def);
-  void GenTilingDataHead();
-  void GenTilingDataTail();
-  void GenCommonCode();
-  void GenDoOpTiling();
-  void GenObtainTIling();
-  void GenEntrance();
-  void GenCtxTiling();
-  void GenParseInfo();
-  void GenPostTiling();
-  void GenIncludeMacro();
-  void GenDurationCommonCode();
-  Status GenHardwareCons();
-  Status GenPipeTypeObj();
-  Status GenGetObj();
-  Status GenSummary();
-  Status GenCtxTemplate();
+  // 用于获取不同硬件信息的获取代码
   Status GetRelatedHardware(std::map<std::string, std::string> &hardware_info);
-  Status GenCheckPlatform();
-  Status GenCtxPreTiling();
-  Status GenBaseTilingData(const std::vector<ModelInfo> &model_info_list,
-                           std::map<std::string, std::string> &type_name_to_definition);
-  void WriteTilingData();
-  void GenCheckImpl();
-  void GenSetTilingImpl();
-  Status GenExtraInfoImpl();
+
+  // 用于生成duration相关的代码段
+  Status GenDurationCommonCode();
+  Status GenDurationGuardCode();
+  
+  // -----------------------以下函数生成tilingdata------------------------
+  Status GenBaseTilingData(std::map<std::string, std::string> &type_name_to_definition);
+  Status GenHeaderCodes(std::string &tiling_data_codes);
+  Status GenHeaderInclude();
+  Status GenHeaderVarsDef();
+  Status GenTilingData(std::map<std::string, std::string> &tiling_res);
+
+  // -----------------------以下函数生成tilingimpl的基类------------------------
+  Status GenGetTiling();
+  Status GenTilingImplBaseClass();
+  
+  // 生成公共框架代码，不同类型的求解器可以自行构建基类及求解器信息
+  Status GenCommonFrameWork();
+  // 由tilingcontext获取硬件参数
+  Status GenGetPlatformInfo();
+
+  // 生成硬件只占用的评估函数
+  Status GenHardwareCons(const ModelInfo &model_info);
+  // 生成workspace的大小回填
+  Status GenGetWorkspaceSize(const ModelInfo &model_info);
+  // 生成TilingSummary函数
+  Status GenTilingSummary(const ModelInfo &model_info);
+  // 生成后处理函数
+  Status GenPostTiling(const ModelInfo &model_info);
+
+  // 由tilingkey获取对应的tilingimpl的指针
+  Status GenImplPtr();
+
+  // -----------------------生成固定的入口函数---------------------------
+  Status GenGetTilingImpl();
+  Status GenPostTilingImpl();
+  Status GenParseInfo();
+  Status GenTilingFuncCallEntrance();
 };
 
 using TilingCodeGenImplPtr = std::shared_ptr<TilingCodeGenImpl>;

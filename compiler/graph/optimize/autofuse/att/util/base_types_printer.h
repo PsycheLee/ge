@@ -10,8 +10,9 @@
 
 #ifndef ATT_UTILS_BASE_TYPES_PRINTER_H_
 #define ATT_UTILS_BASE_TYPES_PRINTER_H_
-#include <string>
 #include <map>
+#include <set>
+#include <string>
 #include "nlohmann/json.hpp"
 #include "base/base_types.h"
 namespace att {
@@ -19,6 +20,7 @@ const std::string GenCheckNull(const std::string var, const std::string indent, 
 const std::string GenNullThrow(const std::string var, const std::string indent);
 const std::string AddAnotationBlock(std::string strs, std::string indent = "");
 const std::string AddAnotationLine(std::string strs, std::string indent = "");
+const std::string GenRelatedVars(const std::vector<Expr> &funcs);
 const std::map<HardwareDef, std::string> g_hardware_name_map = {
   {HardwareDef::GM, "hbm_size"},
   {HardwareDef::L1, "l1_size"},

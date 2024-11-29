@@ -29,26 +29,36 @@ class HighPerfTilingCodeGenImpl : public TilingCodeGenImpl {
       : TilingCodeGenImpl(op_name, config, model_infos) {}
 
  protected:
-  Status GenTilingSolver(const ModelInfo &model_info) override;
-  void GenSelectTiling() override;
-  void GenConfig() override;
-  void GenAdditionalFunc() override;
-  void GenEntranceFunc() override;
-  void GenCommonSolver() override;
-  void GenDTEntrance() override;
+  Status GenExternFuncDef() override;
+  Status GenTilingImplPublicFunc() override;
+  Status GenSolverBaseClass() override;
+  Status GenSolverTiling(const ModelInfo &model_info) override;
+  Status GenDoTiling(const ModelInfo &model_info) override;
+  Status GenEvalFunc(const ModelInfo &model_info) override;
+  Status GenExtraTilingData(const ModelInfo &model_info) override;
+  Status GenSummaryInfo(const ArgsManager &args_manager) override;
+  Status GenGetTilingKey() override;
 
  private:
-  void ReadWriteOpTilingFunc();
-  void EvaluateOpTilingFunc();
-  void GenFindPerfBetterTilingbyCaseId();
-  void GenSelectBestTiling();
-  void GenDoTiling(const ModelInfo &model_info, const std::string &invoke_codes);
-  void GenEvaluateTiling(int tilingId);
-  void GenGetSetTilingImpl(const ModelInfo &model_info);
-  void GenExtraTilingFuncInvoke(const ModelInfo &model_info);
-  void GenExtraTilingFuncImpl(const ModelInfo &model_info);
+  // -----------------------以下函数生成评估函数---------------------------
+  Status GenPipeTypeObj(const ModelInfo &model_info);
+  Status GenGetObj(const ModelInfo &model_info);
+
+  //该函数用于构造tiling data的set与get内容
+  Status GenExtraParamCode(const ModelInfo &model_info, std::string &pass_code);
+  Status GenGetSetTilingImpl(const ModelInfo &model_info);
+
+  // 以下函数为多模板选择函数的补充
+  Status GenFindPerfBetterTilingbyCaseId();
+  Status GenGetTilingbyCaseId();
+  
+  //该函数用于生成extra tiling的相关参数
   Status GenOptionParamCode(const ModelInfo &model_info);
-  void GenPassExtraCode(const ModelInfo &model_info, std::string &pass_code);
+  Status GenExtraTilingFuncImpl(const ModelInfo &model_info);
+  Status GenExtraTilingFuncInvoke(const ModelInfo &model_info);
+
+  Status GenDoDtTiling(const ModelInfo &model_info);
+  Status GenGetDtTiling();
 };
 }  // namespace att
 #endif

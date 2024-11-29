@@ -47,32 +47,37 @@ class ExtraInfoGenerator {
    */
   Status GetExtraTilingVars(const uint32_t tiling_key, std::set<std::string> &tiling_vars);
 
-  /**
-   * @brief 获取额外可推导的tilingdata字段的tiling实现
-   * @param const uint32_t tiling_key 一个modelinfo，每个modelinfo需要生成的实现不一样。
-   * @param tiling_name_to_impl 函数名--函数实现。例如，GenApiTiling -- GenApiTiling(TilingData& tiling_data) {...}
-   */
-  Status GetExtraTilingFuncDef(const uint32_t tiling_key, const ArgsManager &args_manager,
-                               std::map<std::string, std::string> &tiling_name_to_impl);
-  Status GetAttrCheck(const ArgsManager &args_manager, std::vector<std::string> &impl_code);
-  Status GetExtraCheckFuncDef(const ArgsManager &args_manager, std::vector<std::string> &impl_code);
-  Status TilingBackAxisFuncDef(const ArgsManager &args_manager, std::string &impl_code);
-  Status GenWorkSpacePass(std::string &impl_code);
+  // 用于校验ctx是否满足要求
+  Status GenCtxCheck(const ArgsManager &args_manager, std::vector<std::string> &impl_code);
+
+  // 用于校验attr是否满足模板
+  Status GenAttrCheck(const ArgsManager &args_manager, std::vector<std::string> &impl_code);
+  
+  // 用于获取input shape和attr
+  Status GenGetShapeAttr(const ArgsManager &args_manager, std::vector<std::string> &impl_code);
+  
+  // 用于校验tiling data的数据
+  Status GenCheckFunc(const ArgsManager &args_manager, std::string &impl_code);
+
+  // 用于获取buf等额外的tiling数据
+  Status GenExtraTilingData(const ArgsManager &args_manager, std::string &impl_code);
+
+  // 用于获取workspace数据
+  Status GenWorkSpacePass(const ModelInfo &model_info, std::string &impl_code);
  private:
-  void WriteCheckNumFunc(const ArgsManager &args_manager, std::vector<std::string> &def_func,
+  Status WriteCheckNumFunc(const ArgsManager &args_manager, std::vector<std::string> &def_func,
                          std::vector<std::string> &call_func);
-  void WriteCheckDtypeFunc(const ArgsManager &args_manager, std::vector<std::string> &def_func,
+  Status WriteCheckDtypeFunc(const ArgsManager &args_manager, std::vector<std::string> &def_func,
                            std::vector<std::string> &call_func);
-  void WriteCheckFormatFunc(const ArgsManager &args_manager, std::vector<std::string> &def_func,
+  Status WriteCheckFormatFunc(const ArgsManager &args_manager, std::vector<std::string> &def_func,
                             std::vector<std::string> &call_func);
   Status WriteCheckShapeDimFunc(const ArgsManager &args_manager, std::vector<std::string> &def_func,
                                 std::vector<std::string> &call_func);
-  void WriteCheckShapeFunc(const ArgsManager &args_manager, std::vector<std::string> &def_func,
+  Status WriteCheckShapeFunc(const ArgsManager &args_manager, std::vector<std::string> &def_func,
                            std::vector<std::string> &call_func);
-  void WriteCheckCoverFunc(const ArgsManager &args_manager, std::vector<std::string> &def_func,
+  Status WriteCheckCoverFunc(const ArgsManager &args_manager, std::vector<std::string> &def_func,
                            std::vector<std::string> &call_func);
-  void WriteCheckFunc(const ArgsManager &args_manager, std::pair<std::string, std::string> &func_call_to_def);
-  void WriteAssignAttAndOutputSize(const ModelInfo &model_info, std::pair<std::string, std::string> &func_call_to_def);
+  Status WriteAssignAttAndOutputSize(const ModelInfo &model_info, std::string &impl_code);
   std::string WriteCoreParamData(const ModelInfo &model_info, const TilingDataGenType tiling_data_gen_type,
                                  std::set<std::string> &tiling_data_vars);
   const ModelInfo *GetModelInfo(const uint32_t tiling_key) const;

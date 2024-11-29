@@ -31,13 +31,14 @@ namespace att
   class SolverPassManager
   {
   public:
-    static std::string
-    GenCommonBaseClasses(std::vector<ArgsManager> args_managers, bool open_dt=false);
-    SolverPassManager(ArgsManager args_manager, uint32_t case_id, const std::string &type_name, bool open_dt=false, bool training=false)
-        : args_manager_(args_manager), case_id_(case_id), tiling_data_type_(type_name), open_dt_(open_dt), training_(training) {}
-    std::pair<std::string, std::string> GenPass();
-    std::string GenDTInvokeCodes();
-    std::string GetReadWriteTiling();
+    SolverPassManager(ArgsManager args_manager, uint32_t case_id, const std::string &type_name,
+                    bool open_dt = false, bool training = false)
+        : args_manager_(args_manager), case_id_(case_id), tiling_data_type_(type_name),
+          open_dt_(open_dt), training_(training) {}
+    static std::string GenCommonBaseClasses(std::vector<ArgsManager> args_managers, bool open_dt = false);
+    std::string GenClassPass();
+    std::pair<std::string, std::string> GenFuncPass();
+    std::pair<std::string, std::string> GenDtPass();
   private:
     // solver pass
     static bool CheckArgExist(Expr newArg, std::vector<Expr> args);
@@ -48,15 +49,30 @@ namespace att
 
     std::map<Expr, uint32_t> GetInputsAlign();
 
-    std::pair<std::string, std::string> SolverPassGen(SolverType type);
-    std::pair<std::string, std::string> L0SolverPassGen();
-    std::pair<std::string, std::string> L2SolverPassGen();
-    std::pair<std::string, std::string> GeneralSolverPassGen();
+    L0TileSolverGen GenL0TileSolverGen();
+    L2TileSolverGen GenL2TileSolverGen();
+    GeneralSolverGen GenGeneralSolverGen(bool open_dt = false, bool training = false);
+
+    std::string SolverPassClassGen(SolverType type);
+    std::string L0SolverPassClassGen();
+    std::string L2SolverPassClassGen();
+    std::string GeneralSolverPassClassGen();
+
+    std::pair<std::string, std::string> SolverPassFuncGen(SolverType type);
+    std::pair<std::string, std::string> L0SolverPassFuncGen();
+    std::pair<std::string, std::string> L2SolverPassFuncGen();
+    std::pair<std::string, std::string> GeneralSolverPassFuncGen();
+    
+    std::pair<std::string, std::string> SolverDtFuncGen(SolverType type);
+    std::pair<std::string, std::string> L0SolverDtFuncGen();
+    std::pair<std::string, std::string> L2SolverDtFuncGen();
+    std::pair<std::string, std::string> GeneralSolverDtFuncGen();
+
+    bool open_dt_{false};
+    bool training_{false};
     ArgsManager args_manager_;
     uint32_t case_id_;
     std::string tiling_data_type_;
-    bool open_dt_{false};
-    bool training_{false};
   };
 } // namespace att
 #endif

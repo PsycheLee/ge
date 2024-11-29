@@ -21,7 +21,6 @@
 namespace att {
 static std::string GetL0Solver() {
   std::stringstream ss;
-  ss << "namespace optiling {\n";
   ss << "// L0Var的备选值的个数\n";
   ss << "static const uint32_t candidate_size = 7u;\n";
   ss << "// L0Var的备选值\n";
@@ -627,7 +626,6 @@ static std::string GetL0Solver() {
   ss << "  // 如果所有操作都成功，返回 true\n";
   ss << "  return true;\n";
   ss << "}\n";
-  ss << "}  // namespace att\n";
   return ss.str();
 }
 

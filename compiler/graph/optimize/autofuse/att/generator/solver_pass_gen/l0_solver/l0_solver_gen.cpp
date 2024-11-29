@@ -53,7 +53,7 @@ namespace att
   }
 
 
-  std::string L0TileSolverGen::GenSolverImpl()
+  std::string L0TileSolverGen::GenSolverClassImpl()
   {
     std::stringstream ss;
     std::string strs;
@@ -69,9 +69,7 @@ namespace att
     for (size_t i = 0u; i < l0_args_.size(); i++)
     {
       ss << "  if ((input_.l0_vars == nullptr) || (" << i << " >= " << l0_args_.size() << ")) {\n";
-      ss << "  #ifdef DEBUG\n";
       ss << "      OP_LOGW(OP_NAME, \"l0_vars is nullptr or overflow\");\n";
-      ss << "  #endif\n";
       ss << "      return false;\n" << "   }\n";
       ss << "  uint32_t " << l0_args_[i]->Str() << " = input_.l0_vars[" << std::to_string(i) << "].value;\n";
     }
@@ -94,7 +92,7 @@ namespace att
       ss << "  if (" << BaseTypeUtils::DumpHardware(hardware) << " > " << BaseTypeUtils::DumpHardware(hardware) << "_) {\n";
       ss << "    return false;\n" << "   };\n";
     }
-    ss << "  return true;\n" << "}\n" << GenSolverInvokeFunc();
+    ss << "  return true;\n" << "}\n";
     return ss.str();
   }
 
@@ -147,10 +145,10 @@ namespace att
     return IsBindMulticore(iter->second);
   }
 
-  std::string L0TileSolverGen::GenSolverInvoke()
+  std::string L0TileSolverGen::GenSolverFuncInvoke()
   {
     std::string strs = "";
-    strs += "    if (!Gen" + tiling_case_id_ + "L0Solver(tiling_data)) {\n";
+    strs += "    if (!ExecuteL0Solver(tiling_data)) {\n";
     strs += "        return false;\n";
     strs += "    }\n";
     return strs;
@@ -174,22 +172,24 @@ namespace att
 
   std::string L0TileSolverGen::GenInitTilingData() {
     std::stringstream ss;
-    ss << "bool Gen" << tiling_case_id_ << "L0Solver(" + type_name_ + "& tiling_data)\n"
-       << "{\n" << "  L0TileInput l0_input;\n" << "  l0_input.l0_vars = new(std::nothrow) L0Var["
-       << std::to_string(l0_args_.size()) << "];\n" << "  l0_input.size = " << std::to_string(l0_args_.size())
-       << ";\n" << "  l0_input.core_num = tiling_data.get_" + BaseTypeUtils::DumpHardware(HardwareDef::CORENUM) + "();\n";
+    ss << "  bool ExecuteL0Solver(" + type_name_ + "& tiling_data) {\n";
+    ss << "    L0TileInput l0_input;\n";
+    ss << "    l0_input.l0_vars = new(std::nothrow) L0Var[" << std::to_string(l0_args_.size()) << "];\n";
+    ss << "    l0_input.size = " << std::to_string(l0_args_.size()) << ";\n";
+    ss << "    l0_input.core_num = corenum_;\n";
     for (size_t i = 0u; i < l0_args_.size(); i++)
     {
       auto l0_arg = l0_args_[i];
-      ss << "  L0Var " << l0_arg->Str() << ";\n";
+      ss << "    L0Var " << l0_arg->Str() << ";\n";
       if (arg_max_value_map_.find(l0_arg) == arg_max_value_map_.end())
       {
         ATTLOGE(FAILED, "Ori arg map does not find l0 arg [%s]", l0_arg->Str().c_str());
         return SOLVER_GEN_ERROR;
       }
-      ss << "  " << l0_arg->Str() << ".max_value = tiling_data.get_" << arg_max_value_map_[l0_arg]->Str() << "();\n";
+      ss << "    " << l0_arg->Str() << ".max_value = tiling_data.get_" << arg_max_value_map_[l0_arg]->Str() << "();\n";
       std::string true_or_false = IsBindMulticore(l0_arg) ? "true" : "false";
-      ss << "  " << l0_arg->Str() << ".bind_multicore = "<< true_or_false << ";\n" << "  " << l0_arg->Str() << ".align = " << std::to_string(arg_align_map_[l0_arg]) << ";\n";
+      ss << "    " << l0_arg->Str() << ".bind_multicore = "<< true_or_false << ";\n";
+      ss << "    " << l0_arg->Str() << ".align = " << std::to_string(arg_align_map_[l0_arg]) << ";\n";
       if (arg_align_map_.find(l0_arg) == arg_align_map_.end())
       {
         ATTLOGE(FAILED, "Arg align map does not find l0 arg [%s]", l0_arg->Str().c_str());
@@ -209,35 +209,49 @@ namespace att
       }
       for (auto &arg : innermost_args_) {
         if (arg->Str() == l0_arg->Str()) {
-          ss << "  " << l0_arg->Str() << ".is_innermost = true;\n";
+          ss << "    " << l0_arg->Str() << ".is_innermost = true;\n";
           break;
         }
       }
-      ss << "  " << l0_arg->Str() << ".prompt_align = " << std::to_string(max_align) << ";\n"
-         << "  l0_input.l0_vars[" << std::to_string(i) << "] = " << l0_arg->Str() << ";\n";
+      ss << "    " << l0_arg->Str() << ".prompt_align = " << std::to_string(max_align) << ";\n";
+      ss << "    l0_input.l0_vars[" << std::to_string(i) << "] = " << l0_arg->Str() << ";\n";
     }
     return ss.str();
   }
 
-  std::string L0TileSolverGen::GenSolverInvokeFunc()
+  std::string L0TileSolverGen::GenSolverFuncImpl()
   {
     std::stringstream ss;
     ss << GenSolverInvokeDoc();
     ss << GenInitTilingData();
-    ss << "  " << tiling_case_id_ << "L0TileSolver solver(l0_input);\n";
+    ss << "    " << tiling_case_id_ << "L0TileSolver solver(l0_input);\n";
     for (auto buffer_use : buffer_use_map_)
     {
       auto hardware = buffer_use.first;
       auto expr = buffer_use.second;
-      ss << "  solver.Set" << BaseTypeUtils::DumpHardware(hardware) << "(tiling_data.get_" << BaseTypeUtils::DumpHardware(hardware) << "());\n";
+      ss << "    solver.Set" << BaseTypeUtils::DumpHardware(hardware) << "(tiling_data.get_" << BaseTypeUtils::DumpHardware(hardware) << "());\n";
     }
-    ss << "  if (!solver.Run()) {\n" << "  #ifdef DEBUG\n" << "    OP_LOGW(OP_NAME, \"l0 solver run failed\");\n" << "  #endif\n" << "    return false;\n" << "  }\n" << "  uint32_t *output = solver.GetOutput();\n";
+    ss << "    if (!solver.Run()) {\n";
+    ss << "      OP_LOGW(OP_NAME, \"l0 solver run failed\");\n";
+    ss << "      return false;\n";
+    ss << "    }\n";
+    ss << "    uint32_t *output = solver.GetOutput();\n";
     for (size_t i = 0u; i < l0_args_.size(); i++)
     {
       auto l0_arg = l0_args_[i];
-      ss << "  if ((output == nullptr) || (" << i << " >= " << l0_args_.size() << ")) {\n" << "  #ifdef DEBUG\n" << "      OP_LOGW(OP_NAME, \"output is nullptr or overflow\");\n" << "  #endif\n" << "    return false;\n" << "  }\n" << "  tiling_data.set_" << l0_arg->Str() << "(output[" << std::to_string(i) << "]);\n";
+      if (i >= l0_args_.size()) {
+        ss << "    OP_LOGW(OP_NAME, \"output overflows\");\n";
+        ss << "    return false;\n";
+      } else {
+        ss << "    if (output == nullptr) {\n";
+        ss << "      OP_LOGW(OP_NAME, \"output is nullptr\");\n";
+        ss << "      return false;\n";
+        ss << "    }\n";
+      }
+      ss << "    tiling_data.set_" << l0_arg->Str() << "(output[" << std::to_string(i) << "]);\n";
     }
-    ss << "  return true;\n" << "}\n";
+    ss << "    return true;\n";
+    ss << "  }\n";
     return ss.str();
   }
 } // namespace att

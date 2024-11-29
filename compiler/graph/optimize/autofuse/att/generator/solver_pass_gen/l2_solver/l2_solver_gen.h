@@ -34,8 +34,9 @@ namespace att
     explicit L2TileSolverGen(const std::string &tiling_case_id, const std::string &type_name)
       : SolverGen(tiling_case_id, type_name) {}
     ~L2TileSolverGen() = default;
-    std::string GenSolverImpl() override;
-    std::string GenSolverInvoke() override;
+    std::string GenSolverClassImpl() override;
+    std::string GenSolverFuncImpl() override;
+    std::string GenSolverFuncInvoke() override;
     void SetInputArgs(const std::vector<Expr> &input_args) { input_args_ = input_args; }
     void SetConstVars(const std::map<Expr, uint32_t> &const_vars) { const_vars_ = const_vars; }
     void SetL0Args(const std::vector<Expr> &l0_args) { l0_args_ = l0_args; }
@@ -51,7 +52,6 @@ namespace att
     }
 
   private:
-    std::string GenSolverInvokeFunc();
     std::string GenClassDef();
     std::string GenSolverInvokeDoc();
     Expr GetRelateL0Arg(const Expr &l2_arg);

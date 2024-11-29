@@ -34,12 +34,16 @@ namespace att
   class GeneralSolverGen : public SolverGen
   {
   public:
-    explicit GeneralSolverGen(const std::string &tiling_caseId, const std::string &type_name, bool open_dt=false, bool training=false)
+    explicit GeneralSolverGen(const std::string &tiling_caseId, const std::string &type_name, bool open_dt = false, bool training = false)
       : SolverGen(tiling_caseId, type_name), open_dt_(open_dt), training_(training) {}
     ~GeneralSolverGen() = default;
-    std::string GenSolverImpl() override;
-    std::string GenSolverInvoke() override;
+    std::string GenSolverClassImpl() override;
+    std::string GenSolverFuncImpl() override;
+    std::string GenSolverFuncInvoke() override;
+    
+    std::string GenSolverDTImpl();
     std::string GenSolverDTInvoke();
+
     void SetSearchArgs(const std::vector<Expr> &search_args);
     void SetSolvedArgs(const std::vector<Expr> &solved_args);
     void SetConstArgs(const std::map<Expr, uint32_t> &const_args);
@@ -59,8 +63,6 @@ namespace att
     void FixRange(uint64_t var_idx, uint16_t lower_bound, uint16_t upper_bound);
 
     void SetClassName(const std::string &class_name);
-    std::string GenSolverInvokeFunc();
-    void GenSolverInvokeFuncForDT();
 
   private:
     bool CheckUseful(Expr arg);
@@ -87,6 +89,7 @@ namespace att
     bool GenClassDef();
     bool GenBuffFunc();
     bool GenBuffExpr();
+    bool GenInit();
     Expr GenFuncExpr(FuncType func_type);
     bool GenSubFunc(const std::map<std::string, Expr> &funcs);
     
@@ -100,7 +103,7 @@ namespace att
 
     bool CreateInput();
     bool CreateConfig();
-    bool RunSolver(bool is_dt=false);
+    bool RunSolver(bool is_dt = false);
     bool IsRelated(const Expr &expr);
 
     std::vector<Expr> search_args_;

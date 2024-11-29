@@ -38,11 +38,13 @@ class TestDecisionTreeGen : public ::testing::Test {
   static void TearDownTestCase() {
     unsetenv("DUMP_GE_GRAPH");
     unsetenv("DUMP_GRAPH_LEVEL");
+    setenv("ASCEND_SLOG_PRINT_TO_STDOUT", "1", 1);
     std::cout << "Test end." << std::endl;
   }
   static void SetUpTestCase() {
     setenv("DUMP_GE_GRAPH", "2", 1);
     setenv("DUMP_GRAPH_LEVEL", "1", 1);
+    setenv("ASCEND_SLOG_PRINT_TO_STDOUT", "0", 1);
     std::cout << "Test begin." << std::endl;
   }
   void SetUp() override {

@@ -27,8 +27,9 @@ public:
   virtual ~SolverGen() = default;
 
 protected:
-  virtual std::string GenSolverImpl() = 0;
-  virtual std::string GenSolverInvoke() = 0;
+  virtual std::string GenSolverClassImpl() = 0;
+  virtual std::string GenSolverFuncImpl() = 0;
+  virtual std::string GenSolverFuncInvoke() = 0;
   std::string tiling_case_id_;
   std::string type_name_;
 };

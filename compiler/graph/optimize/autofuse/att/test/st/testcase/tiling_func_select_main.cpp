@@ -15,7 +15,6 @@
  */
 
 #include <iostream>
-#include "op_log.h"
 #include "tiling_data.h"
 using namespace optiling;
 int TestCase1(uint64_t m, uint64_t n, uint64_t k, int32_t tilingCaseId) {
@@ -39,7 +38,7 @@ int TestCase1(uint64_t m, uint64_t n, uint64_t k, int32_t tilingCaseId) {
     std::cout << "stepm"<< " = " << tilingData.get_stepm_size() << std::endl;
     std::cout << "stepka"<< " = " << tilingData.get_stepka_size() << std::endl;
     std::cout << "stepkb"<< " = " << tilingData.get_stepkb_size() << std::endl;
-    std::cout << "corenum"<< " = " << tilingData.get_corenum() << std::endl;
+    std::cout << "block_dim"<< " = " << tilingData.get_block_dim() << std::endl;
     std::cout << "tiling_key"<< " = " << tilingData.get_tiling_key() << std::endl;
     if ((tilingData.get_tiling_key() != 0 && tilingData.get_tiling_key() != 1)) {
       std::cout << "Case select tiling data check failed." << std::endl;

@@ -56,4 +56,25 @@ const std::string GenNullThrow(const std::string var, const std::string indent) 
   general_solver += indent + "}\n";
   return general_solver;
 }
+
+const std::string GenRelatedVars(const std::vector<Expr> &funcs) {
+  std::string ret;
+  std::set<std::string> arg_names;
+  std::string core_num = BaseTypeUtils::DumpHardware(HardwareDef::CORENUM);
+  for (const auto &func : funcs) {
+    for (const auto &arg : func->GetPrimaryArgs()) {
+      if (arg->GetExprType() == ge::expression::ExprType::EXPR_VARIABLE) {
+        arg_names.insert(arg->Str());
+      }
+    }
+  }
+  for (const auto &arg_name : arg_names) {
+    if (arg_name == core_num) {
+      ret += "    double " + arg_name + " = corenum_;\n";
+    } else {
+      ret += "    double " + arg_name + " = tiling_data.get_" + arg_name + "();\n";
+    }
+  }
+  return ret;
+}
 }  // namespace att

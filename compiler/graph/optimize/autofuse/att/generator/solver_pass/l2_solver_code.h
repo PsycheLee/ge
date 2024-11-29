@@ -21,7 +21,6 @@
 namespace att {
 static std::string GetL2Solver() {
   std::stringstream ss;
-ss << "namespace optiling {\n";
 ss << "// L2的占用经验值大小\n";
 ss << "const uint32_t EMPIRIC_L2_SIZE = 128 * 1024 * 1024u;\n";
 ss << "uint32_t CeilDivision(uint32_t a, uint32_t b) {\n";
@@ -313,7 +312,6 @@ ss << "    }\n";
 ss << "  }\n";
 ss << "  return true;\n";
 ss << "}\n";
-ss << "}  // namespace att\n";
   return ss.str();
 }
 

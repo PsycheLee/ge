@@ -75,8 +75,8 @@ TEST_F(TestL2SolverGen, TEST_GEN_SOLVER)
   solver_gen->SetL2Use(l2_use_expr);
   solver_gen->SetArgtMaxValueMap(ori_arg_map);
   solver_gen->SetInputArgs(input_args);
-  std::string impl_code = solver_gen->GenSolverImpl();
-  std::string invoke_code = solver_gen->GenSolverInvoke();
+  std::string impl_code = solver_gen->GenSolverFuncImpl();
+  std::string invoke_code = solver_gen->GenSolverFuncInvoke();
   EXPECT_NE(impl_code, "");
   EXPECT_NE(invoke_code, "");
 }

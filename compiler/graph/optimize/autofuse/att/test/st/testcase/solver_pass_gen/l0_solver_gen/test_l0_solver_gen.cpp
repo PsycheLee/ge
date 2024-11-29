@@ -83,8 +83,8 @@ TEST_F(TestL0SolverGen, TEST_CASE_01)
   solver_gen.SetArgtMaxValueMap(ori_arg_map);
   solver_gen.SetL0Args(l0_args);
   solver_gen.SetBufferUseAlg(buffer_use_map);
-  std::string impl_code = solver_gen.GenSolverImpl();
-  std::string invoke_code = solver_gen.GenSolverInvoke();
+  std::string impl_code = solver_gen.GenSolverFuncImpl();
+  std::string invoke_code = solver_gen.GenSolverFuncInvoke();
   // std::cout<<impl_code<<std::endl;
   // std::cout<<invoke_code<<std::endl;
   EXPECT_NE(impl_code, "");
@@ -146,8 +146,8 @@ TEST_F(TestL0SolverGen, TEST_CASE_02)
   solver_gen.SetArgtMaxValueMap(ori_arg_map);
   solver_gen.SetL0Args(l0_args);
   solver_gen.SetBufferUseAlg(buffer_use_map);
-  std::string impl_code = solver_gen.GenSolverImpl();
-  std::string invoke_code = solver_gen.GenSolverInvoke();
+  std::string impl_code = solver_gen.GenSolverFuncImpl();
+  std::string invoke_code = solver_gen.GenSolverFuncInvoke();
   EXPECT_NE(impl_code, "");
   EXPECT_NE(invoke_code, "");
 }

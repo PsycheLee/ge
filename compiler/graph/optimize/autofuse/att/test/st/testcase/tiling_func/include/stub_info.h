@@ -1,4 +1,4 @@
 #include <iostream>
 namespace optiling {
-ge::graphStatus GetCtxTiling(gert::TilingContext *context);
+ge::graphStatus GetTiling(gert::TilingContext *context);
 }

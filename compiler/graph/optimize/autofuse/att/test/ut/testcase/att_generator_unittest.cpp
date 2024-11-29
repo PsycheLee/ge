@@ -41,7 +41,7 @@ class MockHighPerfTilingCodeGenImpl : public HighPerfTilingCodeGenImpl {
     MockHighPerfTilingCodeGenImpl(const std::string &mock_op_name, const TilingCodeGenConfig &config, const TilingModelInfo &model_infos) :
       HighPerfTilingCodeGenImpl(mock_op_name, config, model_infos) {}
   protected:
-    Status GenTilingSolver(const ModelInfo &model_info) override {
+    Status GenTilingCaseImpl(const ModelInfo &model_info) override {
       return FAILED;
     }
 };
