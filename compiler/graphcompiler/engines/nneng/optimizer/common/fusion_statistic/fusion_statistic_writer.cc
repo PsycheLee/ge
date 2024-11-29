@@ -47,8 +47,8 @@ void FusionStatisticWriter::ClearHistoryFile() {
 }
 
 void FusionStatisticWriter::WriteAllFusionInfoToJsonFile() {
-  json json_data;
-  SaveAllFusionInfoToJson(json_data);
+  json all_fusion_info_json_data;
+  SaveAllFusionInfoToJson(all_fusion_info_json_data);
   std::string temp_file_name = ConstructTempFileName();
   string temp_file_path = RealPath(temp_file_name);
   if (temp_file_path.empty()) {
@@ -60,8 +60,8 @@ void FusionStatisticWriter::WriteAllFusionInfoToJsonFile() {
     FE_LOGW("Fail to open this file[%s], errmsg[%s], errno[%sd].", temp_file_path.c_str(), strerror(errno), errno);
     return;
   }
-  file << json_data.dump(4);
-  json_data.clear();
+  file << all_fusion_info_json_data.dump(4);
+  all_fusion_info_json_data.clear();
   file.close();
   GetFusionResultFilePath();
   FE_LOGI("Begin to rename file[%s] to [%s].", temp_file_path.c_str(), fusion_result_path_.c_str());
@@ -148,9 +148,12 @@ void FusionStatisticWriter::SaveFusionInfoToJson(const std::string &session_and_
   FusionStatisticRecorder::Instance().GetFusionInfo(session_and_graph_id,
                                                     graph_fusion_info_map, buffer_fusion_info_map);
   if (!graph_fusion_info_map.empty() || !buffer_fusion_info_map.empty()) {
-    json_data[kSessionAndGraphId] = session_and_graph_id;
-    SaveFusionTimesToJson(graph_fusion_info_map, kGraphFusionLogType, json_data);
-    SaveFusionTimesToJson(buffer_fusion_info_map, kUbFusionLogType, json_data);
+    json cur_fusion_info_json_data;
+    SaveFusionTimesToJson(graph_fusion_info_map, kGraphFusionLogType, cur_fusion_info_json_data);
+    SaveFusionTimesToJson(buffer_fusion_info_map, kUbFusionLogType, cur_fusion_info_json_data);
+    std::ostringstream oss;
+    oss << kSessionAndGraphId << "_" << session_and_graph_id;
+    json_data[oss.str()] = cur_fusion_info_json_data;
     FE_LOGD("Session_and_graph_id[%s]: Finish saving fusion result to json.", session_and_graph_id.c_str());
   }
 }
