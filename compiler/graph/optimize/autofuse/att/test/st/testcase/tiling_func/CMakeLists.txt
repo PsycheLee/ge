@@ -52,6 +52,13 @@ file(GLOB TILING_CODES
 add_executable(tiling_func
         ${TILING_CODES}
         )
+
+foreach(dir $ENV{LD_LIBRARY_PATH})
+    file(TO_CMAKE_PATH "${dir}" dir)
+    message(STATUS "Using environment variable enum: ${dir}")
+    target_link_directories(tiling_func PRIVATE ${dir})
+endforeach()
+
 target_link_directories(tiling_func PRIVATE ${ASCEND_INSTALL_LIB_PATH})
 target_compile_options(tiling_func PRIVATE ${COMMON_COMPILE_OPTIONS})
 target_link_options(tiling_func PRIVATE ${COMMON_LINK_OPTIONS})

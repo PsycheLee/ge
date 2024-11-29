@@ -124,8 +124,6 @@ build_att() {
               -D ASCEND_INSTALL_LIB_PATH=${ASCEND_INSTALL_LIB_PATH} \
               -D RUN_TEST=1"
 
-  ORIGINAL_LD_LIBRARY_PATH=$LD_LIBRARY_PATH
-  export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:${ASCEND_INSTALL_LIB_PATH}
   echo "CMAKE_ARGS is: $CMAKE_ARGS"
   cmake_generate_make "${BUILD_PATH}" "${CMAKE_ARGS}"
 
@@ -144,7 +142,6 @@ build_att() {
         return 1
       fi
   fi
-  export LD_LIBRARY_PATH=$ORIGINAL_LD_LIBRARY_PATH
   echo "Att build success!"
 }
 

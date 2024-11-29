@@ -38,6 +38,13 @@ mkdir ${BUILD_RELATIVE_PATH}
 echo "mkdir ${BUILD_RELATIVE_PATH}"
 cd ${BUILD_RELATIVE_PATH} || exit
 echo "cd ${BUILD_RELATIVE_PATH}"
+
+so_directories=$(find "${TOP_DIR}" -type f -name '*.so' -exec dirname {} \; | sort | uniq)
+for dir in $so_directories; do
+  export LD_LIBRARY_PATH=$dir:$LD_LIBRARY_PATH
+  echo "Scans dir=$dir"
+done
+
 cmake ${CMAKE_ARGS} ../
 echo "cmake ${CMAKE_ARGS} ../"
 if [ 0 -ne $? ]; then
@@ -51,11 +58,6 @@ make -j${THREAD_NUM}
 echo "chmod -R 777 ./"
 chmod 777 *
 
-so_directories=$(find "${TOP_DIR}" -type f -name '*.so' -exec dirname {} \; | sort | uniq)
-for dir in $so_directories; do
-  export LD_LIBRARY_PATH=$dir:$LD_LIBRARY_PATH
-  echo "Scans dir=$dir"
-done
 ./tiling_func
 if [ 0 -ne $? ]; then
   exit 1
