@@ -229,5 +229,13 @@ TEST_F(BUFFER_FUSION_INFO_COLLECTOR_STEST, write_fusion_info_and_clear_history_f
   fs_instance.UpdateBufferFusionMatchTimes(fusion_info8);
   fs_instance.UpdateBufferFusionEffectTimes(fusion_info8);
   FusionStatisticWriter::Instance().WriteAllFusionInfoToJsonFile();
+  // std::string path = GetCurpath() + "../../../../../../../fusion_result.json";
+  // std::ifstream file(path);
+  // EXPECT_EQ(file.is_open(), true);
+  // json js;
+  // file >> js;
+  // file.close();
+  // EXPECT_EQ(js["session_and_graph_id_0_0"]["graph_fusion"]["pass1"]["effect_times"].get<std::string>(), "1");
+  // EXPECT_EQ(js["session_and_graph_id_1_1"]["graph_fusion"]["pass1"]["effect_times"].get<std::string>(), "5");
   FusionStatisticWriter::Instance().ClearHistoryFile();
 }
