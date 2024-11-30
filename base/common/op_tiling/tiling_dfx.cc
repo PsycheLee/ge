@@ -100,13 +100,16 @@ ge::Status TilingDfx::GetArgsSizeWithArgsFormat(const ge::OpDescPtr &op_desc,
         }
         break;
       }
-      // 动态图场景，workspace num在lowering阶段无法确定，在io后统一添加,worksapce后面的格式不再解析
-      case ge::AddrType::WORKSPACE: {
-        return ge::SUCCESS;
-      }
-      default:
-        args_size_list.emplace_back(0);
+      case ge::AddrType::FFTS_ADDR:
+      case ge::AddrType::HIDDEN_INPUT:
+      case ge::AddrType::PLACEHOLDER:
+      case ge::AddrType::CUSTOM_VALUE:
+        args_size_list.emplace_back(0); // 占位
         break;
+      default:
+        // iow之后的地址格式不再解析
+        // 动态图场景，workspace num在lowering阶段无法确定，动静态的workspace size在io后统一添加,worksapce格式不占位
+        return ge::SUCCESS;
     }
   }
 

@@ -360,12 +360,13 @@ ge::graphStatus TilingAppendMemcheckInfo(KernelContext * context,
 
     if (ori_param_size > 0UL) {
       // tik场景下TilingAppendMem添加的数据需要从偏移为ori_param_size的地址开始添加，此处需要将DataSize设置成ori_param_size
-      GELOGD("[TilingAppendMemCheck]Tiling data need append memcheck data in offset: %zu", ori_param_size);
+      GELOGI("[TilingAppendMemCheck]Tiling data need append memcheck data in offset:%zu", ori_param_size);
       GE_ASSERT_TRUE((*tiling_data)->GetDataSize() <= ori_param_size);
       (*tiling_data)->SetDataSize(ori_param_size);
     } else {
       int64_t aligned_size =
           (((*tiling_data)->GetDataSize() + sizeof(int64_t) - 1LL) / sizeof(int64_t)) * sizeof(int64_t);
+      GELOGI("[TilingAppendMemCheck]Tiling data need append memcheck data in aligned offset:%zu", aligned_size);
       (*tiling_data)->SetDataSize(aligned_size);
     }
 
@@ -489,7 +490,8 @@ ge::graphStatus TilingAppendDfxInfo(KernelContext *context) {
   }
 
   size_t tiling_capcity = (*tiling_data)->GetCapacity();
-  GELOGD("[TilingAppendDfxInfo] capacity:%zu datasize:%zu", tiling_capcity, (*tiling_data)->GetDataSize());
+  GELOGI("[TilingAppendDfxInfo] capacity:%zu datasize:%zu args size:%zu workspace size:%zu",
+    tiling_capcity, (*tiling_data)->GetDataSize(), args_sizes->GetSize(), workspace->GetSize());
 
   if (is_mem_check_enable) {
     GE_ASSERT_SUCCESS(
