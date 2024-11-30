@@ -574,7 +574,7 @@ Status EmbeddingServicePass::SetTagAndStreamForRemoteLookup(const NodePtr &new_r
   int32_t lookup_tag_id = cur_lookup_tag_id + tag_id % execute_times;
   // rely on rank_id, we append tag_id to a value
   lookup_tag_id += (tag_id % execute_times) * execute_times;
-  if (rank_size_ != 1) {
+  if ((rank_size_ != 1) && (new_remote_lookup_node->GetType() != HCOMREMOTELOOKUP)) {
     lookup_tag_id += ps_lookup_tag_id_gap_;
   }
   // set tag attr
