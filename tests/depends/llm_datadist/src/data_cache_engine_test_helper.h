@@ -189,6 +189,9 @@ class DataCacheEngineTestRunner {
       auto start = reinterpret_cast<int32_t *>(cache.per_device_tensor_addrs[0][0]);
       auto end = start + ge::GeShape(cache_desc.shape).GetShapeSize();
       std::iota(start, end, 1);
+      start = reinterpret_cast<int32_t *>(cache.per_device_tensor_addrs[0][cache_desc.num_tensors - 1]);
+      end = start + ge::GeShape(cache_desc.shape).GetShapeSize();
+      std::iota(start, end, 1);
     }
   }
 
@@ -204,8 +207,8 @@ class DataCacheEngineTestRunner {
     return dst_test_context_.CacheEngine().PullCache(dst_cache_.cache_id, pull_cache_key, pull_cache_param);
   }
 
-  void GetCacheData(std::vector<int32_t> &pull_result) {
-    auto pulled_data = reinterpret_cast<int32_t *>(dst_cache_.per_device_tensor_addrs[0][0]);
+  void GetCacheData(std::vector<int32_t> &pull_result, size_t tensor_index = 0) {
+    auto pulled_data = reinterpret_cast<int32_t *>(dst_cache_.per_device_tensor_addrs[0][tensor_index]);
     memcpy(pull_result.data(), pulled_data, sizeof(int32_t) * pull_result.size());
   }
 

@@ -48,7 +48,7 @@ ge::Status CacheEngine::Deallocate(int64_t cache_id) {
   std::lock_guard<std::mutex> lk(mu_);
   const auto it = cache_id_to_desc_.find(cache_id);
   GE_CHK_BOOL_RET_STATUS(it != cache_id_to_desc_.cend(),
-                         ge::LLM_PARAM_INVALID,
+                         ge::LLM_KV_CACHE_NOT_EXIST,
                          "[cache_id:%ld][Deallocate] failed, cache_id not found", cache_id);
   GE_CHK_BOOL_RET_STATUS(it->second.placement == static_cast<uint32_t>(CachePlacement::DEVICE),
                          ge::LLM_PARAM_INVALID,
@@ -130,11 +130,11 @@ ge::Status CacheEngine::CopyCache(const CopyCacheParam &copy_cache_param) {
     std::lock_guard<std::mutex> lk(mu_);
     const auto it_src = cache_id_to_desc_.find(src_id);
     GE_CHK_BOOL_RET_STATUS(it_src != cache_id_to_desc_.cend(),
-                           ge::LLM_PARAM_INVALID,
+                           ge::LLM_KV_CACHE_NOT_EXIST,
                            "[Copy][%ld->%ld] failed, src_cache_id not found", src_id, dst_id);
     const auto it_dst = cache_id_to_desc_.find(dst_id);
     GE_CHK_BOOL_RET_STATUS(it_dst != cache_id_to_desc_.cend(),
-                           ge::LLM_PARAM_INVALID,
+                           ge::LLM_KV_CACHE_NOT_EXIST,
                            "[Copy][%ld->%ld] failed, dst_cache_id not found", src_id, dst_id);
     const auto &src_desc = it_src->second;
     const auto src_batch_size = static_cast<uint32_t>(src_desc.shape.front());
