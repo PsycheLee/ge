@@ -46,35 +46,8 @@ function get_deployer_daemon_sub_process() {
   if [[ -z ${deployer_daemon_pid} ]]; then
     return;
   fi
-  tsd_daemon_pid=$(pidof tsdaemon)
-  if [[ -z ${tsd_daemon_pid} ]]; then
-    deployer_daemon_sub_pids=$(pgrep -P ${deployer_daemon_pid})
-  else
-    deployer_daemon_sub_pids=$(pgrep -P ${deployer_daemon_pid} | grep -v ${tsd_daemon_pid})
-  fi
+  deployer_daemon_sub_pids=$(pgrep -P ${deployer_daemon_pid})
   DEPLOYER_DAEMON_SUB_PROCESS_LIST=(${deployer_daemon_sub_pids// /})
-}
-
-TSDAEMON_START_BY_PM=1
-function check_tsdaemon_start_by_pm() {
-  if [[ $TSDAEMON_START_BY_PM -eq 0 ]]; then
-    return;
-  fi
-  tsd_daemon_pid=$(pidof tsdaemon)
-  if [[ -z ${tsd_daemon_pid} ]]; then
-    return;
-  fi
-  deployer_daemon_pid=$(pidof deployer_daemon)
-  if [[ -z ${deployer_daemon_pid} ]]; then
-    return;
-  fi
-  tsd_daemon_ppid=$(ps -o ppid= $tsd_daemon_pid | awk '{print $1}')
-  if [[ -z ${tsd_daemon_ppid} ]]; then
-    return;
-  fi
-  if [[ "${tsd_daemon_ppid}" == "${deployer_daemon_pid}" ]]; then
-    TSDAEMON_START_BY_PM=0
-  fi
 }
 
 function check_proc_exist() {
@@ -91,15 +64,6 @@ function check_proc_exist() {
     return 1
   fi
 
-  check_tsdaemon_start_by_pm
-  if [[ $TSDAEMON_START_BY_PM -eq 0 ]]; then
-    count=$(ps -ef|grep -w tsdaemon | grep -v grep | wc -l)
-    if [[ $count -gt 0 ]]; then
-      echo "Process tsdaemon exist."
-      return 1
-    fi
-  fi
-
   count=$(ps -ef|grep -w deployer_daemon | grep -v grep | wc -l)
   if [[ $count -gt 0 ]]; then
     echo "Process deployer_daemon exist."
@@ -110,7 +74,6 @@ function check_proc_exist() {
 
 function stop() {
   echo "Stopping process."
-  check_tsdaemon_start_by_pm
   ps -ef | grep deployer_daemon | grep -v grep | awk '{print $2}' | xargs -r kill
   ps -ef | grep sub_deployer | grep -v grep | awk '{print $2}' | xargs -r kill
   ps -ef | grep queue_schedule | grep -v grep | awk '{print $2}' | xargs -r kill
@@ -144,9 +107,6 @@ function stop() {
   for proc in "${DEPLOYER_DAEMON_SUB_PROCESS_LIST[@]}"; do
     kill -9 ${proc}
   done
-  if [[ $TSDAEMON_START_BY_PM -eq 0 ]]; then
-    ps -ef | grep -w tsdaemon | grep -v grep | awk '{print $2}' | xargs kill -9
-  fi
   ps -ef | grep -w deployer_daemon | grep -v grep | awk '{print $2}' | xargs kill -9
   sleep 10
   check_proc_exist
@@ -205,14 +165,7 @@ function status() {
     cd $origin_path
     return 1
   fi
-  check_tsdaemon_start_by_pm;
-  proc_tsdaemon_number=$(ps -ef | grep -w tsdaemon | grep -v grep | wc -l)
-  if [[ $TSDAEMON_START_BY_PM -eq 0 && $proc_tsdaemon_number -le 0 ]]
-  then
-    echo "Process tsdaemon does not exist."
-    cd $origin_path
-    return 1
-  fi
+
   proc_deployer_daemon_status=$(ps -efl | grep deployer_daemon | grep -v grep | awk '{print $2}')
   if [[ "$proc_deployer_daemon_status" == "Z" ]] || [[ "$proc_deployer_daemon_status" == "D" ]] || [[ "$proc_deployer_daemon_status" == "T" ]]
   then
@@ -220,15 +173,7 @@ function status() {
     cd $origin_path
     return 1
   fi
-  if [[ $TSDAEMON_START_BY_PM -eq 0 ]]; then
-    proc_tsdaemon_status=$(ps -efl | grep tsdaemon | grep -v grep | awk '{print $2}')
-    if [[ "$proc_tsdaemon_status" == "Z" ]] || [[ "$proc_tsdaemon_status" == "D" ]] || [[ "$proc_tsdaemon_status" == "T" ]]
-    then
-      echo "Process tsdaemon is in abnormal state $proc_tsdaemon_status."
-      cd $origin_path
-      return 1
-    fi
-  fi
+
   get_client_connection
 
   deployer_daemon_pid=$(pidof deployer_daemon)

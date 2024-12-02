@@ -19,6 +19,7 @@
 #include "macro_utils/dt_public_scope.h"
 #include "deploy/hcom/rank_parser.h"
 #include "common/config/cluster_spec.h"
+#include "common/subprocess/subprocess_manager.h"
 #include "deploy/deployer/deployer_proxy.h"
 #include "deploy/resource/resource_manager.h"
 #include "deploy/hcom/comm_domain_manager.h"
@@ -485,10 +486,11 @@ TEST_F(STESTClusterServer, run_comm_domain) {
 
   auto pid = fork();
   if (pid == 0) {
-  setenv("RANK_ID", "0", 1);
-  std::thread server_threads(CreateServer);
-  server_threads.join();
-  unsetenv("RANK_ID");
+    setenv("RANK_ID", "0", 1);
+    std::thread server_threads(CreateServer);
+    server_threads.join();
+    unsetenv("RANK_ID");
+    _exit(0);
   }
 
   setenv("RANK_ID", "1", 1);
@@ -500,6 +502,7 @@ TEST_F(STESTClusterServer, run_comm_domain) {
   for (int i = 0; i < kClusterServeTestCase[kCommDomain].client_num; i++) {
     client_threads[i].join();
   }
+  (void)SubprocessManager::GetInstance().ShutdownSubprocess(pid);
   //server_threads.join();
   unsetenv("RANK_ID");
   unsetenv("HELP_CLUSTER");

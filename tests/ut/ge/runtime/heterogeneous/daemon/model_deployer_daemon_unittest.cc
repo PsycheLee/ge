@@ -232,24 +232,6 @@ TEST_F(ModelDeployerDaemonUnittest, TestAddUserCgroupOnNpu) {
   DeployLocation::is_npu_ = is_npu;
 }
 
-TEST_F(ModelDeployerDaemonUnittest, TestTsdProcExit) {
-  auto MockRealPath = [](const CHAR *path, CHAR *realPath, INT32 realPathLen)->int32_t {
-    strncpy(realPath, path, realPathLen);
-    return 0;
-  };
-  auto mock_mmpa = std::make_shared<MockMmpaDeployer>();
-  MmpaStub::GetInstance().SetImpl(mock_mmpa);
-  EXPECT_CALL(*mock_mmpa, RealPath).WillRepeatedly(testing::Invoke(MockRealPath));
-  SubprocessManager::GetInstance().executable_paths_.emplace("tsdaemon", "/var/tsdaemon");
-  SubprocessManager::GetInstance().excpt_handle_callbacks_.clear();
-  ge::ModelDeployerDaemon daemon;
-  Status ret = daemon.StartTsDaemon();
-  for(auto callback : SubprocessManager::GetInstance().excpt_handle_callbacks_){
-    callback.second(ProcStatus::EXITED);
-  }
-  EXPECT_EQ(ret, SUCCESS);
-}
-
 TEST_F(ModelDeployerDaemonUnittest, TestInitializeAndFinalizeSubDeployerOnCpu) {
   class MockRuntimeDequeueTimeEmpty : public MockRuntime {
    public:

@@ -12,7 +12,6 @@
 #include <chrono>
 #include <sys/prctl.h>
 #include "common/debug/ge_log.h"
-#include "common/utils/deploy_location.h"
 #include "common/utils/process_utils.h"
 #include "common/debug/log.h"
 #include "pne/pne_model.h"
@@ -86,7 +85,6 @@ Status SubprocessManager::Initialize() {
     executable_paths_.emplace("queue_schedule", flowgw_bin_dir);
   }
   executable_paths_.emplace("deployer_daemon", bin_dir + "/deployer_daemon");
-  executable_paths_.emplace("tsdaemon", "/var/tsdaemon");
   run_flag_.store(true);
   watch_sub_proc_thread_ = std::thread([this]() {
     SET_THREAD_NAME(pthread_self(), "ge_dpl_watch");
@@ -295,20 +293,5 @@ Status SubprocessManager::GetBinDir(std::string &bin_dir) {
   GE_CHK_BOOL_RET_STATUS(!bin_dir.empty(), FAILED, "Failed to get bin dir");
   GELOGI("bin dir = %s.", bin_dir.c_str());
   return SUCCESS;
-}
-
-void SubprocessManager::GetStoppedSubProc(std::vector<std::string> &pids) {
-  pids = {};
-  std::lock_guard<std::mutex> lk(callbacks_mu_);
-  for (const auto &proc : process_status_) {
-    if (proc.second == ProcStatus::STOPPED) {
-      pids.emplace_back(proc.first);
-    }
-  }
-}
-
-void SubprocessManager::SetProcessStatus(const std::string &process_name, const ProcStatus &proc_status) {
-  std::lock_guard<std::mutex> lock(callbacks_mu_);
-  process_status_[process_name] = proc_status;
 }
 }  // namespace ge
