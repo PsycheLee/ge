@@ -75,7 +75,7 @@ std::vector<ValueHolderPtr> CreateTilingMemCheck() {
   input_vec.emplace_back(tiling_ret[TilingContext::kOutputTilingData]);
   input_vec.emplace_back(tiling_ret[TilingContext::kOutputWorkspace]);
   tiling_ret[TilingContext::kOutputWorkspace] =
-      ValueHolder::CreateSingleDataOutput("TilingAppendMemCheck", input_vec);
+      ValueHolder::CreateSingleDataOutput("TilingAppendDfxInfo", input_vec);
   return tiling_ret;
 };
 
@@ -1199,7 +1199,7 @@ TEST_F(CopyFlowLaunchFuseUT, TestLaunchKernelWithHandle_1H1D_MEMCHECK) {
                                         {"LaunchKernelWithHandle", 1},
                                         {"SplitTensor", 1},
                                         {"Tiling", 1},
-                                        {"TilingAppendMemCheck", 1},
+                                        {"TilingAppendDfxInfo", 1},
                                         {"TilingAppendWorkspace", 1},
                                         {"NetOutput", 1}}),
             "success");
@@ -1219,7 +1219,7 @@ TEST_F(CopyFlowLaunchFuseUT, TestLaunchKernelWithHandle_1H1D_MEMCHECK) {
                                         {"LaunchKernelWithHandle", 1},
                                         {"SplitTensor", 1},
                                         {"Tiling", 1},
-                                        {"TilingAppendMemCheck", 1},
+                                        {"TilingAppendDfxInfo", 1},
                                         {"TilingAppendWorkspace", 1},
                                         {"NetOutput", 1}}),
             "success");
@@ -1234,7 +1234,7 @@ TEST_F(CopyFlowLaunchFuseUT, TestLaunchKernelWithHandle_1H1D_MEMCHECK) {
     EXPECT_EQ(ref_node_name, "AllocLaunchArg");
     EXPECT_EQ(ref_index, 1);
     FastNodeTopoChecker topo_checker(node);
-    EXPECT_EQ(topo_checker.InChecker().CtrlFromByType("TilingAppendMemCheck").Result(), "success");
+    EXPECT_EQ(topo_checker.InChecker().CtrlFromByType("TilingAppendDfxInfo").Result(), "success");
   }
 }
 }  // namespace bg
