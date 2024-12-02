@@ -34,7 +34,7 @@ class TaskBatcher {
   uint32_t GetTransferInfoNum() const;
 
  private:
-  void GetOffsetAndLength(uint32_t remaining_buffer_len, uint64_t &data_offset, uint32_t &data_size);
+  void GetOffsetAndLength(uint32_t remaining_buffer_len, uint64_t &data_offset, uint64_t &data_size);
   void UpdateIndices();
 
   uint32_t buffer_size_ = 0U;
