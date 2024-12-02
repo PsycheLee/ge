@@ -26,6 +26,7 @@
 #include "graph/utils/graph_utils.h"
 #include "graph/utils/mem_utils.h"
 #include "graph/ascend_ir/ascendir_dump_utils.h"
+#include "gen_tiling_impl.h"
 
 using namespace ge::ascir_op;
 namespace ascir {
@@ -339,16 +340,12 @@ TEST_F(TestGenAddLayerNormalModelInfoE2E, case1) {
   ge::Add_Layer_Norm_Welford_BeforeAutofuseNewCg(graph_welford_brc, true);
   graphs.emplace_back(graph_welford_brc);
 
-  att::GenerateModelInfo(graphs, model_info_list);
-  att::MakeJson(model_info_list, json_info);
-
-  TilingCodeGenConfig config;
-  config.path = "./";
-  config.type = TilingImplType::HIGH_PERF;
-  config.gen_extra_infos = true;
-  config.with_tiling_ctx = true;
-  TilingCodeGenerator generator;
-  EXPECT_EQ(generator.GenTilingCode("AddLayerNorm", model_info_list, config), SUCCESS);
+  std::map<std::string, std::string> options;
+  options["output_file_path"] = "./";
+  options["gen_extra_info"] = "1";
+  options["with_tiling_context"] = "1";
+  options["duration_level"] = "1";
+  EXPECT_EQ(GenTilingImpl("AddLayerNorm", graphs, options), true);
   auto ret = std::system(std::string("cp -r ").append(TOP_DIR).append("/test/st/testcase/tiling_func ./ -f").c_str());
   EXPECT_EQ(ret, 0);
   ret = std::system(std::string("cp ").append(TOP_DIR).append("/test/st/testcase/create_struct.cpp ./ -f").c_str());
