@@ -87,4 +87,17 @@ Status DataFlowGraphUtils::BindProcessPointToFlowNode(dataflow::ProcessPoint &pr
                          name.c_str());
   return SUCCESS;
 }
+
+Status DataFlowGraphUtils::EnsureNMappingAttr(const ComputeGraphPtr &graph) {
+  bool contains_n_mapping_node = false;
+  (void)AttrUtils::GetBool(graph, dflow::ATTR_NAME_DATA_FLOW_CONTAINS_N_MAPPING_NODE, contains_n_mapping_node);
+  if (!contains_n_mapping_node) {
+    GE_CHK_BOOL_RET_STATUS(AttrUtils::SetBool(graph, dflow::ATTR_NAME_DATA_FLOW_CONTAINS_N_MAPPING_NODE, true), FAILED,
+                           "Failed to set attr[%s] to graph[%s]", dflow::ATTR_NAME_DATA_FLOW_CONTAINS_N_MAPPING_NODE,
+                           graph->GetName().c_str());
+    GELOGI("set attr[%s] to graph[%s] success.", dflow::ATTR_NAME_DATA_FLOW_CONTAINS_N_MAPPING_NODE,
+           graph->GetName().c_str());
+  }
+  return SUCCESS;
+}
 }  // namespace ge

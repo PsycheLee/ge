@@ -29,6 +29,7 @@ std::vector<BufferSlice> TaskBatcher::NextBatch(uint32_t max_transfer_info_num) 
   uint32_t buffer_offset = 0;
   uint32_t remaining_buffer_len = buffer_size_;
   uint64_t prev_block_end_offset = UINT64_MAX;
+  uint32_t prev_tensor_index = UINT32_MAX;
   uint32_t num_tasks = 0;
   transfer_info_num_ = 0;
   while (remaining_buffer_len > 0) {
@@ -46,7 +47,9 @@ std::vector<BufferSlice> TaskBatcher::NextBatch(uint32_t max_transfer_info_num) 
     uint64_t data_offset = 0U;
     uint32_t data_size = 0U;
     GetOffsetAndLength(remaining_buffer_len, data_offset, data_size);
-    if ((data_offset == prev_block_end_offset) && ((ret.back().data_size + data_size) <= max_block_size_)) {
+    if ((current_tensor_index_ == prev_tensor_index) &&
+        (data_offset == prev_block_end_offset) &&
+        ((ret.back().data_size + data_size) <= max_block_size_)) {
       ret.back().data_size += data_size;
     } else {
       ret.emplace_back(BufferSlice{
@@ -61,6 +64,7 @@ std::vector<BufferSlice> TaskBatcher::NextBatch(uint32_t max_transfer_info_num) 
     buffer_offset += data_size;
     remaining_buffer_len -= data_size;
     prev_block_end_offset = data_offset + data_size;
+    prev_tensor_index = current_tensor_index_;
     ++transfer_info_num_;
     UpdateIndices();
   }

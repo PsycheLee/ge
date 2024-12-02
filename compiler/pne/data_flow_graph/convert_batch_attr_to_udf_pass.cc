@@ -222,19 +222,6 @@ Status ConvertBatchAttrToUdfPass::InsertBatch(const Node &node, int32_t index, B
   return SUCCESS;
 }
 
-Status ConvertBatchAttrToUdfPass::EnsureNMappingAttr(ge::ComputeGraphPtr graph) {
-  bool contains_n_mapping_node = false;
-  (void)AttrUtils::GetBool(graph, dflow::ATTR_NAME_DATA_FLOW_CONTAINS_N_MAPPING_NODE, contains_n_mapping_node);
-  if (!contains_n_mapping_node) {
-    GE_CHK_BOOL_RET_STATUS(AttrUtils::SetBool(graph, dflow::ATTR_NAME_DATA_FLOW_CONTAINS_N_MAPPING_NODE, true), FAILED,
-                           "Failed to set attr[%s] to graph[%s]", dflow::ATTR_NAME_DATA_FLOW_CONTAINS_N_MAPPING_NODE,
-                           graph->GetName().c_str());
-    GELOGI("set attr[%s] to graph[%s] success.", dflow::ATTR_NAME_DATA_FLOW_CONTAINS_N_MAPPING_NODE,
-           graph->GetName().c_str());
-  }
-  return SUCCESS;
-}
-
 Status ConvertBatchAttrToUdfPass::Run(ge::ComputeGraphPtr graph) {
   GE_CHECK_NOTNULL(graph);
   bool exception_catch = false;
@@ -278,8 +265,8 @@ Status ConvertBatchAttrToUdfPass::Run(ge::ComputeGraphPtr graph) {
     }
   }
   if (insert_batch_node) {
-    GE_CHK_STATUS_RET(EnsureNMappingAttr(graph), "insert batch node, but failed to set n-mapping attr for graph[%s]",
-                      graph->GetName().c_str());
+    GE_CHK_STATUS_RET(DataFlowGraphUtils::EnsureNMappingAttr(graph),
+                      "insert batch node, but failed to set n-mapping attr for graph[%s]", graph->GetName().c_str());
   }
   GE_DUMP(graph, "AfterConvertBatchAttrToUdfPass");
   std::string trace_log = "Run batch pass for graph[" + graph->GetName() + "] during building";
