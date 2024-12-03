@@ -45,8 +45,9 @@ std::vector<BufferSlice> TaskBatcher::NextBatch(uint32_t max_transfer_info_num) 
       break;
     }
     uint64_t data_offset = 0U;
-    uint32_t data_size = 0U;
-    GetOffsetAndLength(remaining_buffer_len, data_offset, data_size);
+    uint64_t data_size_cur_task = 0U;
+    GetOffsetAndLength(remaining_buffer_len, data_offset, data_size_cur_task);
+    const auto data_size = static_cast<uint32_t>(data_size_cur_task);
     if ((current_tensor_index_ == prev_tensor_index) &&
         (data_offset == prev_block_end_offset) &&
         ((ret.back().data_size + data_size) <= max_block_size_)) {
@@ -71,7 +72,7 @@ std::vector<BufferSlice> TaskBatcher::NextBatch(uint32_t max_transfer_info_num) 
   return ret;
 }
 
-void TaskBatcher::GetOffsetAndLength(uint32_t remaining_buffer_len, uint64_t &data_offset, uint32_t &data_size) {
+void TaskBatcher::GetOffsetAndLength(uint32_t remaining_buffer_len, uint64_t &data_offset, uint64_t &data_size) {
   if (remaining_data_len_ > 0) {
     // 上次的没处理完, 继续处理
     data_size = remaining_data_len_;

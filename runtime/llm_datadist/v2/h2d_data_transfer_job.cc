@@ -140,6 +140,8 @@ ge::Status BufferStateIdle::UpdateState(BufferContext &context) const {
     GELOGI("Buffer[%zu] changed to END state", context.buffer_index);
     context.state = BufferStateEnd::kStateId;
   } else {
+    auto dst_transfer_info_num = context.dst_task_batcher->GetTransferInfoNum();
+    context.buffer_slices = context.src_task_batcher->NextBatch(dst_transfer_info_num);
     GELOGI("Buffer[%zu] Next batch generated, num_tasks = %zu", context.buffer_index, context.buffer_slices.size());
     for (auto &task : context.buffer_slices) {
       GELOGI("buffer offset = %zu, data_index = %u, data_offset = %lu, data_size = %u",
@@ -149,8 +151,6 @@ ge::Status BufferStateIdle::UpdateState(BufferContext &context) const {
              task.data_size);
     }
     GELOGI("Buffer[%zu] changed to COPY state", context.buffer_index);
-    auto dst_transfer_info_num = context.dst_task_batcher->GetTransferInfoNum();
-    context.buffer_slices = context.src_task_batcher->NextBatch(dst_transfer_info_num);
     context.state = BufferStateCopy::kStateId;
   }
   return ge::SUCCESS;

@@ -378,16 +378,6 @@ Status DeployContext::ProcessHeartbeat(const deployer::DeployerRequest &request,
                                                                               abnormal_info.second.cend());
     }
   }
-  std::vector<std::string> pids;
-  SubprocessManager::GetInstance().GetStoppedSubProc(pids);
-  if (!pids.empty()) {
-    std::string msg = "Sub process " + ToString(pids) + " is stoped.";
-    GELOGW("%s", msg.c_str());
-    response.mutable_heartbeat_response()->set_abnormal_type(kAbnormalTypeNode);
-    response.set_error_code(static_cast<int32_t>(ProcStatus::STOPPED));
-    response.set_error_message(msg);
-    return SUCCESS;
-  }
 
   flowgw_client_manager_.GetFlowGwStatus(response);
   if (response.error_code() == FAILED) {
