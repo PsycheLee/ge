@@ -18,7 +18,7 @@
 #include "tiling_data.h"
 using namespace optiling;
 
-void PrintResult(TilingData& tilingData) {
+void PrintResult(graph_normalTilingData& tilingData) {
   std::cout << "====================================================" << std::endl;
   auto tiling_key = tilingData.get_tiling_key();
   std::cout << "get_tiling_key"<< " = " << tiling_key << std::endl;
@@ -94,7 +94,7 @@ void PrintResult(TilingData& tilingData) {
 }
 
 int main() {
-  TilingData tilingData;
+  graph_normalTilingData tilingData;
   tilingData.set_block_dim(64);
   tilingData.set_ub_size(245760);
   tilingData.set_A(1536);
