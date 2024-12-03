@@ -52,6 +52,7 @@ const std::string kOpenDT = "open_dt";
 const std::string kDTDebug = "dt_debug";
 const std::string kHighPrecision = "high_precision";
 const std::string kDurationLevelName = "duration_level";
+const std::string kSocVersion = "soc_version";
 }  // namespace att
 
 #endif  // ATT_BASE_ATT_CONST_VALUE_H_

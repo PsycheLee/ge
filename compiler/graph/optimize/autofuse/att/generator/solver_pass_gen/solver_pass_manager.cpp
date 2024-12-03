@@ -195,7 +195,7 @@ std::pair<std::string, std::string> SolverPassManager::GeneralSolverPassFuncGen(
   std::string impl_codes = "";
   std::string invoke_codes = "";
   std::pair<std::string, std::string> codes;
-  GeneralSolverGen solver_gen = GenGeneralSolverGen();
+  GeneralSolverGen solver_gen = GenGeneralSolverGen(open_dt_, training_);
   impl_codes = solver_gen.GenSolverFuncImpl();
   invoke_codes = solver_gen.GenSolverFuncInvoke();
   codes = std::make_pair(impl_codes, invoke_codes);
@@ -404,12 +404,12 @@ std::map<Expr, uint32_t> SolverPassManager::GetInputsAlign() {
   return input_align;
 }
 
-std::string SolverPassManager::GenCommonBaseClasses(std::vector<ArgsManager> args_managers, bool open_dt = false) {
+std::string SolverPassManager::GenCommonBaseClasses(std::vector<ArgsManager> args_managers) {
   std::string base_classes = "";
   for (uint32_t i = 0; i < static_cast<std::uint32_t>(SolverType::ERROR); i++) {
     SolverType type = static_cast<SolverType>(i);
     if (IsNeedSolver(args_managers, type)) {
-      base_classes += GetSolver(type, open_dt);
+      base_classes += GetSolver(type);
     }
   }
   return base_classes;

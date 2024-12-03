@@ -599,7 +599,17 @@ Status TilingCodeGenImpl::GenMacroInclude() {
   tiling_func_.AddLine("#include <chrono>");
   tiling_func_.AddLine("#include <cstdint>");
   tiling_func_.AddLine("#include <string>");
-  tiling_func_.AddLine("#include \"op_log.h\"");
+  if (config_.open_dt && config_.training_phase) {
+    tiling_func_.AddLine("#define OP_LOGD(...)");
+    tiling_func_.AddLine("#define OP_LOGW(...)");
+    tiling_func_.AddLine("#define OP_LOGE(...)");
+    tiling_func_.AddLine("#define OP_LOGI(...)");
+  } else {
+    tiling_func_.AddLine("#include \"op_log.h\"");
+  }
+  if(config_.open_dt && !config_.training_phase) {
+    tiling_func_.AddLine("#include \"decision_tree.h\"");
+  }
   if (config_.gen_tiling_data) {
     // 如果是自己生成的tilingdata定义，需要在实现里面include 该头文件
     tiling_func_.AddLine("#include \"tiling_data.h\"");

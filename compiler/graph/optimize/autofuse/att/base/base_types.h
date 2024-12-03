@@ -76,6 +76,12 @@ enum class AxisPosition {
   POSERR = std::numeric_limits<int32_t>::max()
 };
 
+enum SocVersion {
+  Ascend910B = 0,
+  Ascend910D,
+  Unknown = -1
+};
+
 enum class TilingDataType {
   // Axis params
   AXIS_ALIGNED_SIZE = 0,

@@ -60,8 +60,8 @@ const std::map<PipeType, std::string> g_pipetype_name_map = {
   {PipeType::PIPE_NONE, "PIPE_NONE"}
 };
 
-const std::map<std::string, uint64_t> hardware_default_size_map = {
-  {"hbm_size", 1024 * 1024 * 1024},
+const std::map<SocVersion, std::map<std::string, uint64_t>> hardware_default_size_map = {
+  {SocVersion::Ascend910B, {{"hbm_size", 1024 * 1024 * 1024},
   {"l1_size", 512 * 1024},
   {"l2_size", 180 * 1024 * 1024},
   {"l0a_size", 64 * 1024},
@@ -70,7 +70,17 @@ const std::map<std::string, uint64_t> hardware_default_size_map = {
   {"ub_size", 240 * 1024},
   {"btbuf_size", 1 * 1024},
   {"block_dim", 48},
-  {"Hardware_unknow", 0}
+  {"Hardware_unknow", 0}}},
+  {SocVersion::Ascend910D, {{"hbm_size", 1024 * 1024 * 1024},
+  {"l1_size", 512 * 1024},
+  {"l2_size", 180 * 1024 * 1024},
+  {"l0a_size", 64 * 1024},
+  {"l0b_size", 64 * 1024},
+  {"l0c_size", 128 * 1024},
+  {"ub_size", 240 * 1024},
+  {"btbuf_size", 1 * 1024},
+  {"block_dim", 64},
+  {"Hardware_unknow", 0}}},
 };
 
 void to_json(nlohmann::json &j, const Expr &arg);

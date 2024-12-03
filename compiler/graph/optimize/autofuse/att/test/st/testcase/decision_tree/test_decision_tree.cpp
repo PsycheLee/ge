@@ -262,7 +262,57 @@ TEST_F(TestDecisionTreeGen, addlayernorm_case3)
   EXPECT_EQ(att::GenTilingImpl("AddLayerNorm", graphs, options), true);
 }
 
+TEST_F(TestDecisionTreeGen, addlayernorm_formal)
+{
+  std::vector<ascir::AscGraph> graphs;
+  std::string json_info;
+  std::vector<att::ModelInfo> model_info_list;
 
+  // dtype 固定fp16, 1000
+  // 固定需要输出x-out  100
+  // 分三个模板 normal(0)  slice(1) welford(5)
+  // 固定带bias，并且不需要broadcast 1
+
+  // 1101
+  ascir::AscGraph graph_normal("graph_normal");
+  std::vector<std::vector<int64_t>> ranges = {{1, 10000}, {1, 1048576}};
+  ge::dt::Add_Layer_Norm_Normal_BeforeAutofuseV2(graph_normal, ranges);
+  ge::dt::Add_Layer_Norm_AfterSchedulerV2<0>(graph_normal);
+  ge::dt::Add_Layer_Norm_AfterQueBufAllocV2<0>(graph_normal);
+  graphs.emplace_back(graph_normal);
+
+  // 1111
+  ascir::AscGraph graph_slice("graph_slice");
+  ge::dt::Add_Layer_Norm_Slice_BeforeAutofuseV2(graph_slice, ranges);
+  ge::dt::Add_Layer_Norm_AfterSchedulerV2<10>(graph_slice);
+  ge::dt::Add_Layer_Norm_AfterQueBufAllocV2<10>(graph_slice);
+  graphs.emplace_back(graph_slice);
+
+  // 1151
+  ascir::AscGraph graph_welford("graph_welford");
+  ge::dt::Add_Layer_Norm_Welford_BeforeAutofuseV2(graph_welford, ranges);
+  ge::dt::Add_Layer_Norm_AfterSchedulerV2<50>(graph_welford);
+  ge::dt::Add_Layer_Norm_AfterQueBufAllocV2<50>(graph_welford);
+  graphs.emplace_back(graph_welford);
+
+  att::GenerateModelInfo(graphs, model_info_list);
+  att::MakeJson(model_info_list, json_info);
+  std::cout << json_info << std::endl;
+  
+  std::system("pwd");
+  auto ret = std::system(std::string("cp ").append(TOP_DIR).append("/test/st/testcase/tiling_func_main_add_layer_norm.cpp ./ -f").c_str());
+  ret = std::system(std::string("cp ").append(TOP_DIR).append("/test/st/testcase/op_log.h ./ -f").c_str());
+  ret = std::system(std::string("cp -r ").append(TOP_DIR).append("/test/st/testcase/stub/tiling ./ -f").c_str());
+  ret = std::system(std::string("cp -r ").append(TOP_DIR).append("/test/st/testcase/stub/register ./ -f").c_str());
+  EXPECT_EQ(ret, 0);
+
+  std::map<std::string, std::string> options;
+  options[kGenExtraInfo] = kIsTrue;
+  options[kOpenDT] = kIsTrue;
+  options[kDTDebug] = kIsTrue;
+  options[kWithTilingContext] = kIsTrue;
+  EXPECT_EQ(att::GenTilingImpl("AddLayerNorm", graphs, options), true);
+}
 
 
 

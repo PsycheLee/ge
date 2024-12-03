@@ -59,6 +59,8 @@ class DecisionTreeGenerator {
                      std::map<uint64_t, std::vector<std::vector<uint64_t>>> &test_tilings_map);
   // sample shapes for trainset
   Status SampleDataSet();
+  // dump include files
+  void DumpDependencyFiles();
   // training entrance
   Status StartTrainingProcess();
   // dump input shapes(only for debug)

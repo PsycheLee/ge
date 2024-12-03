@@ -375,3 +375,97 @@ TEST_F(TestGenAddLayerNormalModelInfoE2E, case1) {
   EXPECT_EQ(ret, 0);
   std::cout << "run bash success!" << std::endl;
 }
+
+TEST_F(TestGenAddLayerNormalModelInfoE2E, case3) {
+  std::vector<ascir::AscGraph> graphs;
+  std::string json_info;
+  std::vector<att::ModelInfo> model_info_list;
+
+  // dtype 固定fp16, 1000
+  // 固定需要输出x-out  100
+  // 分三个模板 normal(0)  slice(1) welford(5)
+  // 固定带bias，并且不需要broadcast 1
+
+  // 1101
+  ascir::AscGraph graph_normal("graph_normal");
+  graph_normal.SetTilingKey(1101u);
+  ge::Add_Layer_Norm_Normal_BeforeAutofuseNewCg(graph_normal);
+  graphs.emplace_back(graph_normal);
+
+  // 1102
+  ascir::AscGraph graph_normal_brc("graph_normal_brc");
+  graph_normal_brc.SetTilingKey(1102u);
+  ge::Add_Layer_Norm_Normal_BeforeAutofuseNewCg(graph_normal_brc, true);
+  graphs.emplace_back(graph_normal_brc);
+
+  // 1111
+  ascir::AscGraph graph_slice("graph_slice");
+  graph_slice.SetTilingKey(1111u);
+  ge::Add_Layer_Norm_Slice_BeforeAutofuseNewCg(graph_slice);
+  graphs.emplace_back(graph_slice);
+
+  // 1112
+  ascir::AscGraph graph_slice_brc("graph_slice_brc");
+  graph_slice_brc.SetTilingKey(1112u);
+  ge::Add_Layer_Norm_Slice_BeforeAutofuseNewCg(graph_slice_brc, true);
+  graphs.emplace_back(graph_slice_brc);
+
+  // 1151
+  ascir::AscGraph graph_welford("graph_welford");
+  graph_welford.SetTilingKey(1151u);
+  ge::Add_Layer_Norm_Welford_BeforeAutofuseNewCg(graph_welford);
+  graphs.emplace_back(graph_welford);
+
+  // 1152
+  ascir::AscGraph graph_welford_brc("graph_welford_brc");
+  graph_welford_brc.SetTilingKey(1152u);
+  ge::Add_Layer_Norm_Welford_BeforeAutofuseNewCg(graph_welford_brc, true);
+  graphs.emplace_back(graph_welford_brc);
+
+  att::GenerateModelInfo(graphs, model_info_list);
+  att::MakeJson(model_info_list, json_info);
+
+  std::map<std::string, std::string> options;
+  options[kGenExtraInfo] = kIsTrue;
+  options[kOpenDT] = kIsTrue;
+  options[kDTDebug] = kIsTrue;
+  options[kWithTilingContext] = kIsTrue;
+  options[kSocVersion] = "Ascend910D";
+  EXPECT_EQ(att::GenTilingImpl("AddLayerNorm", graphs, options), true);
+
+  auto ret = std::system(
+      std::string("cp -r ").append(TOP_DIR).append("/test/st/testcase/tiling_func ./ -f")
+          .c_str());
+  EXPECT_EQ(ret, 0);
+  ret = std::system(std::string("cp ").append(TOP_DIR).append("/test/st/testcase/create_struct.cpp ./ -f").c_str());
+  EXPECT_EQ(ret, 0);
+  ret = std::system("g++ create_struct.cpp -o create_struct");
+  EXPECT_EQ(ret, 0);
+  ret = std::system("./create_struct");
+  EXPECT_EQ(ret, 0);
+  std::cout << "gen struct success!" << std::endl;
+  ret = std::system(std::string("cp ").append(TOP_DIR).append("/test/st/testcase/op_log.h ./tiling_func/include/ -f").c_str());
+  EXPECT_EQ(ret, 0);
+
+
+  ret = std::system("cp ./tiling_func.cpp ./tiling_func/src/ -f");
+  EXPECT_EQ(ret, 0);
+  ret = std::system("cp ./tiling_data.h ./tiling_func/include/ -f");
+  EXPECT_EQ(ret, 0);
+  ret = std::system("cp ./decision_tree.h ./tiling_func/include/ -f");
+  EXPECT_EQ(ret, 0);
+  ret = std::system("cp ./struct_info.h ./tiling_func/include/ -f");
+  EXPECT_EQ(ret, 0);
+  std::cout << "cp success!" << std::endl;
+
+  std::string run_bash = "cd ./tiling_func/ && bash ./build.sh";
+#ifdef ASCEND_INSTALL_PATH
+  std::string path(ASCEND_INSTALL_PATH);
+  run_bash += " " + path;
+#endif
+  run_bash.append(" ").append(TOP_DIR);
+  std::cout << run_bash << std::endl;
+  ret = std::system(run_bash.c_str());
+  EXPECT_EQ(ret, 0);
+  std::cout << "run bash success!" << std::endl;
+}

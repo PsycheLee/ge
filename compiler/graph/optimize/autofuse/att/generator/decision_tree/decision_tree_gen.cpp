@@ -20,14 +20,22 @@
 #include <dlfcn.h>
 #include "decision_tree/trainer.h"
 #include "code_printer.h"
+#include "decision_tree/header_file/tilingdata_base.h"
+#include "decision_tree/header_file/tiling_context.h"
+#include "decision_tree/header_file/platform_ascendc.h"
+#include "decision_tree/header_file/tiling_api.h"
 #include "decision_tree/decision_tree_gen.h"
 
 namespace att {
-const uint64_t max_sample_size = 50000;
-const uint64_t max_sample_space_size = UINT32_MAX;
-const uint64_t max_dim_size = 256 * 1024;
-const std::string input_shapes_file = "input_shapes.h";
-const std::string tiling_func_so = "tiling_func.so";
+static const uint64_t max_sample_size = 50000;
+static const uint64_t max_sample_space_size = UINT32_MAX;
+static const uint64_t max_dim_size = UINT32_MAX;
+static const std::string input_shapes_file = "input_shapes.h";
+static const std::string tilingdata_base_header = "tilingdata_base.h";
+static const std::string tiling_context_header = "tiling_context.h";
+static const std::string platform_ascendc_header = "platform_ascendc.h";
+static const std::string tiling_api_header = "tiling_api.h";
+static const std::string tiling_func_so = "tiling_func.so";
 
 bool DecisionTreeGenerator::SatisfyShapeRestriction(std::vector<uint64_t> input_shape) {
   // Check whether shape restrictions are satisfied, not implemented in current version
@@ -298,8 +306,36 @@ Status DecisionTreeGenerator::InferTiling(void *handle, get_tiling_t &get_tiling
   return SUCCESS;
 }
 
+void DecisionTreeGenerator::DumpDependencyFiles() {
+  std::string build_register_dir = "mkdir " + tiling_func_path_ + "register";
+  std::system(build_register_dir.c_str());
+  std::string build_tiling_dir = "mkdir " + tiling_func_path_ + "tiling";
+  std::system(build_tiling_dir.c_str());
+  std::ofstream tilingdata_base(tiling_func_path_ + "register/" + tilingdata_base_header);
+  if (tilingdata_base.is_open()) {
+    tilingdata_base << TILING_DATA_BASE;
+    tilingdata_base.close();
+  }
+  std::ofstream tiling_context(tiling_func_path_ + "tiling/" + tiling_context_header);
+  if (tiling_context.is_open()) {
+    tiling_context << TILING_CONTEXT;
+    tiling_context.close();
+  }
+  std::ofstream platform_ascendc(tiling_func_path_ + "tiling/" + platform_ascendc_header);
+  if (platform_ascendc.is_open()) {
+    platform_ascendc << PLATFORM;
+    platform_ascendc.close();
+  }
+  std::ofstream tiling_api(tiling_func_path_ + "tiling/" + tiling_api_header);
+  if (tiling_api.is_open()) {
+    tiling_api << TILING_API;
+    tiling_api.close();
+  }
+}
+
 Status DecisionTreeGenerator::StartTrainingProcess() {
   std::stringstream ss;
+  DumpDependencyFiles();
   std::string compile_so = "g++ -shared -fPIC -o  " + tiling_func_so + " " + kDefaultTilingFuncFileName + " -I ./";
   auto ret = std::system(compile_so.c_str());
   if (ret == -1) {

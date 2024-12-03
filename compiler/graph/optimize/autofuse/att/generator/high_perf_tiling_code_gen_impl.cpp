@@ -67,7 +67,7 @@ Status HighPerfTilingCodeGenImpl::GenSolverTiling(const ModelInfo &model_info) {
 
 Status HighPerfTilingCodeGenImpl::GenDoTiling(const ModelInfo &model_info) {
   ArgsManager args_manager(model_info);
-  SolverPassManager solver_pass_manager(args_manager, args_manager.GetTilingCaseId(), config_.tiling_data_type_name);
+  SolverPassManager solver_pass_manager(args_manager, args_manager.GetTilingCaseId(), config_.tiling_data_type_name, config_.open_dt, config_.training_phase);
   GenGetSetTilingImpl(model_info);
   const auto codes = solver_pass_manager.GenFuncPass();
   tiling_func_.AddLine(codes.first);
@@ -397,8 +397,12 @@ Status HighPerfTilingCodeGenImpl::GenDoDtTiling(const ModelInfo &model_info) {
   }
   for (auto scope : hardware_cons) {
     std::string scope_name = BaseTypeUtils::DumpHardware(scope.first);
-    auto iter = hardware_default_size_map.find(scope_name);
-    if (iter == hardware_default_size_map.end()) {
+    auto soc_iter = hardware_default_size_map.find(config_.soc_version);
+    if (soc_iter == hardware_default_size_map.end()) {
+      return FAILED;
+    }
+    auto iter = soc_iter->second.find(scope_name);
+    if (iter == soc_iter->second.end()) {
       return FAILED;
     }
     tiling_func_.AddLine("    tiling_data.set_" + scope_name + "(" + std::to_string(iter->second) + ");");
@@ -412,8 +416,12 @@ Status HighPerfTilingCodeGenImpl::GenDoDtTiling(const ModelInfo &model_info) {
 Status HighPerfTilingCodeGenImpl::GenGetDtTiling() {
   tiling_func_.AddLine("extern \"C\" bool GetTiling(std::vector<uint64_t> input_features, "
                 "std::vector<uint64_t> &output_tilings, uint64_t tiling_case_id) {");
-  auto iter = hardware_default_size_map.find("block_dim");
-  if (iter == hardware_default_size_map.end()) {
+  auto soc_iter = hardware_default_size_map.find(config_.soc_version);
+  if (soc_iter == hardware_default_size_map.end()) {
+    return FAILED;
+  }
+  auto iter = soc_iter->second.find("block_dim");
+  if (iter == soc_iter->second.end()) {
     return FAILED;
   }
   tiling_func_.AddLine("  TilingCaseImplPtr tilingCaseImplPtr = GetTilingImplPtr(tiling_case_id, " + std::to_string(iter->second) + ");");

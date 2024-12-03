@@ -20,7 +20,7 @@
 #include "base/base_types.h"
 
 namespace att {
-static std::string GetSolver(SolverType type, bool open_dt=false) {
+static std::string GetSolver(SolverType type) {
     if (type == SolverType::L0_TILE) {
         return L0_SOLVER_CODE;
     }
@@ -28,10 +28,7 @@ static std::string GetSolver(SolverType type, bool open_dt=false) {
         return L2_SOLVER_CODE;
     }
     if (type == SolverType::SEARCH_TILE) {
-        if (!open_dt) {
-          return GENERAL_SOLVER_CODE;
-        }
-        return GetGeneralSolver(true);
+        return GENERAL_SOLVER_CODE;
     }
     return "";
 }

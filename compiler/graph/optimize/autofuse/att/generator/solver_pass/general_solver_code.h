@@ -1885,16 +1885,7 @@ static std::string RunAnotation() {
   return AddAnotationBlock(strs);
 }
 
-static std::string GenDTStrategy() {
-  std::string dt_str = "";
-  dt_str += "            if (iter == 1) {\n";
-  dt_str += "              RecordBestVarVal();\n";
-  dt_str += "              break;\n";
-  dt_str += "            }\n";
-  return dt_str;
-}
-
-static std::string GenRun(bool open_dt) {
+static std::string GenRun() {
   std::string general_solver = "";
   general_solver += RunAnotation();
   general_solver += "bool GeneralSolver::Run(int32_t &solution_num, uint64_t *solutions)\n";
@@ -1917,9 +1908,6 @@ static std::string GenRun(bool open_dt) {
   general_solver += "        }\n";
   general_solver += "        else\n";
   general_solver += "        {\n";
-  if (open_dt) {
-    general_solver += GenDTStrategy();
-  }
   general_solver += "            if (SearchVars(var_info_->cur_vars))\n";
   general_solver += "            {\n";
   general_solver += "                OP_LOGW(OP_NAME, \"Searched a feasible solution again, triggering an early stop.\");\n";
@@ -1954,7 +1942,7 @@ static std::string GenGetVarNum() {
   return general_solver;
 }
 
-static std::string GetGeneralSolver(bool open_dt=false) {
+static std::string GetGeneralSolver() {
   std::string general_solver = "";
   general_solver += GenConstVars();
   general_solver += GenDef();
@@ -1974,7 +1962,7 @@ static std::string GetGeneralSolver(bool open_dt=false) {
   general_solver += GetLocateRegion();
   general_solver += GetFineTune();
   general_solver += GenRecordBestVarVal();
-  general_solver += GenRun(open_dt);
+  general_solver += GenRun();
   general_solver += GenGetVarNum();
   return general_solver;
 }

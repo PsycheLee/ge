@@ -18,6 +18,7 @@
 #define ATT_GENERATOR_CONFIG_H_
 #include <string>
 #include <sstream>
+#include "base/base_types.h"
 namespace att {
 enum class TilingImplType {
     HIGH_PERF,
@@ -26,6 +27,7 @@ enum class TilingImplType {
 
 struct TilingCodeGenConfig {
     TilingImplType type;
+    SocVersion soc_version{SocVersion::Ascend910B};
     std::string path;
     std::string op_name;
     std::string tiling_data_type_name{"TilingData"};
