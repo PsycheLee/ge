@@ -53,7 +53,13 @@ Status HighPerfTilingCodeGenImpl::GenSolverBaseClass() {
     }
     total_models.emplace_back(args_manager);
   }
-  auto basic_solvers = SolverPassManager::GenCommonBaseClasses(total_models);
+  std::string basic_solvers;
+  if (config_.open_dt && !config_.training_phase) {
+    basic_solvers = SolverPassManager::GenCommonBaseClasses(total_models, true);
+  } else {
+    basic_solvers = SolverPassManager::GenCommonBaseClasses(total_models);
+  }
+  
   tiling_func_.AddLine(basic_solvers);
   return SUCCESS;
 }

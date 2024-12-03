@@ -404,12 +404,12 @@ std::map<Expr, uint32_t> SolverPassManager::GetInputsAlign() {
   return input_align;
 }
 
-std::string SolverPassManager::GenCommonBaseClasses(std::vector<ArgsManager> args_managers) {
+std::string SolverPassManager::GenCommonBaseClasses(std::vector<ArgsManager> args_managers, bool open_dt=false) {
   std::string base_classes = "";
   for (uint32_t i = 0; i < static_cast<std::uint32_t>(SolverType::ERROR); i++) {
     SolverType type = static_cast<SolverType>(i);
     if (IsNeedSolver(args_managers, type)) {
-      base_classes += GetSolver(type);
+      base_classes += GetSolver(type, open_dt);
     }
   }
   return base_classes;

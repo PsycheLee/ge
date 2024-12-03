@@ -39,7 +39,7 @@ static std::string GenConstVars() {
   general_solver += "static const uint64_t cfg_top_num = 5;\n";
   general_solver += "static const uint64_t cfg_search_length = 1;\n";
   general_solver += "static const uint64_t cfg_iterations = 100;\n";
-  general_solver += "static const bool cfg_simple_ver = false;\n";
+  general_solver += "static const bool cfg_simple_ver = true;\n";
   general_solver += "static const double cfg_momentum_factor = 0.9;\n";
   general_solver += "\n";
   return general_solver;
@@ -1885,7 +1885,16 @@ static std::string RunAnotation() {
   return AddAnotationBlock(strs);
 }
 
-static std::string GenRun() {
+static std::string GenDTStrategy() {
+  std::string str = "";
+  str += "            if (iter == 1) {\n";
+  str += "              RecordBestVarVal();\n";
+  str += "              break;\n";
+  str += "            }\n";
+  return str;
+}
+
+static std::string GenRun(bool open_dt=false) {
   std::string general_solver = "";
   general_solver += RunAnotation();
   general_solver += "bool GeneralSolver::Run(int32_t &solution_num, uint64_t *solutions)\n";
@@ -1908,6 +1917,9 @@ static std::string GenRun() {
   general_solver += "        }\n";
   general_solver += "        else\n";
   general_solver += "        {\n";
+  if (open_dt) {
+    general_solver += GenDTStrategy();
+  }
   general_solver += "            if (SearchVars(var_info_->cur_vars))\n";
   general_solver += "            {\n";
   general_solver += "                OP_LOGW(OP_NAME, \"Searched a feasible solution again, triggering an early stop.\");\n";
@@ -1942,7 +1954,7 @@ static std::string GenGetVarNum() {
   return general_solver;
 }
 
-static std::string GetGeneralSolver() {
+static std::string GetGeneralSolver(bool open_dt=false) {
   std::string general_solver = "";
   general_solver += GenConstVars();
   general_solver += GenDef();
@@ -1962,11 +1974,9 @@ static std::string GetGeneralSolver() {
   general_solver += GetLocateRegion();
   general_solver += GetFineTune();
   general_solver += GenRecordBestVarVal();
-  general_solver += GenRun();
+  general_solver += GenRun(open_dt);
   general_solver += GenGetVarNum();
   return general_solver;
 }
-
-static const std::string GENERAL_SOLVER_CODE = GetGeneralSolver();
 }  // namespace att
 #endif

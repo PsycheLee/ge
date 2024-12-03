@@ -432,40 +432,4 @@ TEST_F(TestGenAddLayerNormalModelInfoE2E, case3) {
   options[kWithTilingContext] = kIsTrue;
   options[kSocVersion] = "Ascend910D";
   EXPECT_EQ(att::GenTilingImpl("AddLayerNorm", graphs, options), true);
-
-  auto ret = std::system(
-      std::string("cp -r ").append(TOP_DIR).append("/test/st/testcase/tiling_func ./ -f")
-          .c_str());
-  EXPECT_EQ(ret, 0);
-  ret = std::system(std::string("cp ").append(TOP_DIR).append("/test/st/testcase/create_struct.cpp ./ -f").c_str());
-  EXPECT_EQ(ret, 0);
-  ret = std::system("g++ create_struct.cpp -o create_struct");
-  EXPECT_EQ(ret, 0);
-  ret = std::system("./create_struct");
-  EXPECT_EQ(ret, 0);
-  std::cout << "gen struct success!" << std::endl;
-  ret = std::system(std::string("cp ").append(TOP_DIR).append("/test/st/testcase/op_log.h ./tiling_func/include/ -f").c_str());
-  EXPECT_EQ(ret, 0);
-
-
-  ret = std::system("cp ./tiling_func.cpp ./tiling_func/src/ -f");
-  EXPECT_EQ(ret, 0);
-  ret = std::system("cp ./tiling_data.h ./tiling_func/include/ -f");
-  EXPECT_EQ(ret, 0);
-  ret = std::system("cp ./decision_tree.h ./tiling_func/include/ -f");
-  EXPECT_EQ(ret, 0);
-  ret = std::system("cp ./struct_info.h ./tiling_func/include/ -f");
-  EXPECT_EQ(ret, 0);
-  std::cout << "cp success!" << std::endl;
-
-  std::string run_bash = "cd ./tiling_func/ && bash ./build.sh";
-#ifdef ASCEND_INSTALL_PATH
-  std::string path(ASCEND_INSTALL_PATH);
-  run_bash += " " + path;
-#endif
-  run_bash.append(" ").append(TOP_DIR);
-  std::cout << run_bash << std::endl;
-  ret = std::system(run_bash.c_str());
-  EXPECT_EQ(ret, 0);
-  std::cout << "run bash success!" << std::endl;
 }

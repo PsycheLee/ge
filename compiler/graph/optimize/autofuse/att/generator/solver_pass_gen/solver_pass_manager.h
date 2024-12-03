@@ -35,7 +35,7 @@ namespace att
                     bool open_dt = false, bool training = false)
         : args_manager_(args_manager), case_id_(case_id), tiling_data_type_(type_name),
           open_dt_(open_dt), training_(training) {}
-    static std::string GenCommonBaseClasses(std::vector<ArgsManager> args_managers);
+    static std::string GenCommonBaseClasses(std::vector<ArgsManager> args_managers, bool open_dt=false);
     std::string GenClassPass();
     std::pair<std::string, std::string> GenFuncPass();
     std::pair<std::string, std::string> GenDtPass();
