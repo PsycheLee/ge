@@ -274,8 +274,8 @@ void Add_Layer_Norm_Welford_BeforeAutofuseNewCg(AscGraph &graph, bool bias_broad
         auto mean_out = Store("mean_out", mean);
         auto rstd_out = Store("rstd_out", rtsd);
         auto x32 = Load("x32", static_cast<AscOpOutput>(workspace)).Use(v);
-        auto betaLocal = Load("betaLocal", beta).TQue(Position::POSITION_VECIN, 1, 1);
-        auto gammaLocal = Load("gammaLocal", gamma).TQue(Position::POSITION_VECIN, 1, 1);
+        auto betaLocal = Load("betaLocal", beta).Use(x2Local);
+        auto gammaLocal = Load("gammaLocal", gamma).Use(biasLocal);
         auto y = VFCalcYWelford("y", x32, betaLocal, gammaLocal).Use(m);
         auto y_out = Store("y_out", y);
         // 图的输出

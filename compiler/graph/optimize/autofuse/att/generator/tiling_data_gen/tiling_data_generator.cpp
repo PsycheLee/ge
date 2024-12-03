@@ -132,11 +132,6 @@ std::string StrCalcTail(const std::string &a, const std::string &b) {
   return tail_calc_expr.str();
 }
 
-std::string StrMul(const std::string &a, const std::string &b) {
-  // a * b
-  return GetTilingDataVar(a) + " * " + GetTilingDataVar(b);
-}
-
 std::string StrCeilDiv(const std::string &a, const std::string &b) {
   // ((a + b) - 1) / b
   std::stringstream ceil_div_expr;
@@ -149,7 +144,7 @@ std::string StrCeilDiv(const std::string &a, const std::string &b) {
 std::string StrAlign(const std::string &var, const std::string &align) {
   // (var - 1) * align / align + align
   std::stringstream aligned_expr;
-  aligned_expr << "(" << GetTilingDataVar(var) << " - 1) * " << align << " / " << align << " + " << align;
+  aligned_expr << "(" << GetTilingDataVar(var) << " - 1) / " << align << " * " << align << " + " << align;
   return aligned_expr.str();
 }
 
