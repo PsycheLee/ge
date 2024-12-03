@@ -107,19 +107,19 @@ void Add_Layer_Norm_Normal_BeforeAutofuseNewCg(AscGraph &graph, bool bias_broad_
       auto x1Local = Load("x1Local", x1).TQue(Position::POSITION_VECIN, 1, 1);
       auto x2Local = Load("x2Local", x2).TQue(Position::POSITION_VECIN, 1, 1);
       auto biasLocal = Load("biasLocal", bias).TQue(Position::POSITION_VECIN, 1, 1);
-      auto [calc_mean_out0, calc_mean_out1, calc_mean_out2] = CalcMean("mean", x1Local, x2Local, biasLocal, r.id);
-      calc_mean_out0.TQue(Position::POSITION_VECOUT, 1, 1);
-      calc_mean_out1.TQue(Position::POSITION_VECOUT, 1, 1);
-      calc_mean_out2.TQue(Position::POSITION_VECOUT, 1, 1);
-      auto mean_out = Store("mean_out", calc_mean_out0);
-      auto x_out = Store("x_out", calc_mean_out1);
-      auto [calc_rstd_out0, calc_rstd_out1] = CalcRstd("rstd", calc_mean_out2, calc_mean_out0, one);
-      calc_rstd_out0.TQue(Position::POSITION_VECOUT, 1, 1);
-      calc_rstd_out1.TQue(Position::POSITION_VECOUT, 1, 1);
-      auto rstd_out = Store("rstd_out", calc_rstd_out1);
+      auto [mean, xOut, xFp32] = CalcMean("mean", x1Local, x2Local, biasLocal, r.id);
+      mean.TQue(Position::POSITION_VECOUT, 1, 1);
+      xOut.TQue(Position::POSITION_VECOUT, 1, 1);
+      xFp32.TQue(Position::POSITION_VECOUT, 1, 1);
+      auto mean_out = Store("mean_out", mean);
+      auto x_out = Store("x_out", xOut);
+      auto [xSubMean, rtsd] = CalcRstd("rstd", xFp32, mean, one);
+      xSubMean.TQue(Position::POSITION_VECOUT, 1, 1);
+      rtsd.TQue(Position::POSITION_VECOUT, 1, 1);
+      auto rstd_out = Store("rstd_out", rtsd);
       auto betaLocal = Load("betaLocal", beta).TQue(Position::POSITION_VECIN, 1, 1);
       auto gammaLocal = Load("gammaLocal", gamma).TQue(Position::POSITION_VECIN, 1, 1);
-      auto y = CalcY("y", calc_rstd_out0, betaLocal, gammaLocal, calc_rstd_out1).Use(calc_rstd_out0);
+      auto y = CalcY("y", xSubMean, betaLocal, gammaLocal, rtsd).Use(xSubMean);
       auto y_out = Store("y_out", y);
       // 图的输出
       auto buf1 = Output("buf1", x_out);
@@ -173,8 +173,8 @@ void Add_Layer_Norm_Slice_BeforeAutofuseNewCg(AscGraph &graph, bool bias_broad_c
 
   LOOP(*aBO) {
     LOOP(*aBI) {
-      VectorizedOutTensor mean_out2({rO->id, rI->id});
-      VectorizedOutTensor rstd_out0({rO->id, rI->id});
+      VectorizedOutTensor xFp32({rO->id, rI->id});
+      VectorizedOutTensor xSubMean({rO->id, rI->id});
       VectorizedOutTensor betaLocal({rO->id, rI->id});
       VectorizedOutTensor gammaLocal({rO->id, rI->id});
       VectorizedOutTensor y({rO->id, rI->id});
@@ -182,24 +182,24 @@ void Add_Layer_Norm_Slice_BeforeAutofuseNewCg(AscGraph &graph, bool bias_broad_c
         auto x1Local = Load("x1Local", x1).TQue(Position::POSITION_VECIN, 1, 1);
         auto x2Local = Load("x2Local", x2).TQue(Position::POSITION_VECIN, 1, 1);
         auto biasLocal = Load("biasLocal", bias).TQue(Position::POSITION_VECIN, 1, 1);
-        auto [mean_out0, mean_out1, mean_out2_tmp] = CalcMeanSlice("mean", x1Local, x2Local, biasLocal, rI->id);
-        mean_out2 = std::move(mean_out2_tmp);
-        mean_out0.TQue(Position::POSITION_VECOUT, 1, 1);                            // mean
-        mean_out1.TQue(Position::POSITION_VECOUT, 1, 1);                            // x out
-        static_cast<AscOpOutput>(mean_out2).TQue(Position::POSITION_VECOUT, 1, 1);  // x fp32
-        auto mean_out = Store("mean_out", mean_out0);
-        auto x_out = Store("x_out", mean_out1);
-        auto [rstd_out0_tmp, rstd_out1] = CalcRstdSlice("rstd", static_cast<AscOpOutput>(mean_out2), mean_out0);
-        rstd_out0 = std::move(rstd_out0_tmp);
-        static_cast<AscOpOutput>(rstd_out0).Use(static_cast<AscOpOutput>(mean_out2));  // x-mean
-        rstd_out1.TQue(Position::POSITION_VECOUT, 1, 1);                               // mean-mean
-        auto rstd_out = Store("rstd_out", rstd_out1);
+        auto [mean, xOut, xFp32_tmp] = CalcMeanSlice("mean", x1Local, x2Local, biasLocal, rI->id);
+        xFp32 = std::move(xFp32_tmp);
+        mean.TQue(Position::POSITION_VECOUT, 1, 1);
+        xOut.TQue(Position::POSITION_VECOUT, 1, 1);
+        static_cast<AscOpOutput>(xFp32).TQue(Position::POSITION_VECOUT, 1, 1);
+        auto mean_out = Store("mean_out", mean);
+        auto x_out = Store("x_out", xOut);
+        auto [xSubMean_tmp, rtsd] = CalcRstdSlice("rstd", static_cast<AscOpOutput>(xFp32), mean);
+        xSubMean = std::move(xSubMean_tmp);
+        static_cast<AscOpOutput>(xSubMean).Use(static_cast<AscOpOutput>(xFp32));
+        rtsd.TQue(Position::POSITION_VECOUT, 1, 1);
+        auto rstd_out = Store("rstd_out", rtsd);
         betaLocal = static_cast<AscOpOutput &&>(Load("betaLocal", beta).TQue(Position::POSITION_VECIN, 1, 1));
         gammaLocal = static_cast<AscOpOutput &&>(Load("gammaLocal", gamma).TQue(Position::POSITION_VECIN, 1, 1));
-        y = static_cast<AscOpOutput &&>(CalcY("y", static_cast<AscOpOutput>(rstd_out0),
+        y = static_cast<AscOpOutput &&>(CalcY("y", static_cast<AscOpOutput>(xSubMean),
                                               static_cast<AscOpOutput>(betaLocal), static_cast<AscOpOutput>(gammaLocal),
-                                              rstd_out1)
-                                            .Use(static_cast<AscOpOutput>(rstd_out0)));
+                                              rtsd)
+                                            .Use(static_cast<AscOpOutput>(xSubMean)));
         auto y_out = Store("y_out", static_cast<AscOpOutput>(y));
         // 图的输出
         auto buf1 = Output("buf1", x_out);
@@ -259,27 +259,24 @@ void Add_Layer_Norm_Welford_BeforeAutofuseNewCg(AscGraph &graph, bool bias_broad
         auto x1Local = Load("x1Local", x1).TQue(Position::POSITION_VECIN, 1, 1);
         auto x2Local = Load("x2Local", x2).TQue(Position::POSITION_VECIN, 1, 1);
         auto biasLocal = Load("biasLocal", bias).TQue(Position::POSITION_VECIN, 1, 1);
-        auto [part1_0, part1_1, part1_2, part1_3] = VFWelfordPart1Update("part1", x1Local, x2Local, biasLocal);
-        part1_0.TQue(Position::POSITION_VECOUT, 1, 1);
-        part1_1.TQue(Position::POSITION_VECOUT, 1, 1);
-        part1_2.TQue(Position::POSITION_VECOUT, 1, 1);
-        part1_3.TQue(Position::POSITION_VECOUT, 1, 1);
-        auto x_out = Store("x_out", part1_0);
-        auto x_fp32 = bias_broad_cast ? Store("x_fp32_out", part1_1)
-                                      : WorkspaceWithInput("x_fp32_workspace", Store("x_fp32_out", part1_1));
-        if (!bias_broad_cast) {
-          workspace = std::move(x_fp32);
-        }
-        auto [part1Final_0, part1Final_1] = VFWelfordPart1Finalize("part1Final", part1_2, part1_3, rI->id, rI->id);
-        part1Final_0.TQue(Position::POSITION_VECOUT, 1, 1);
-        part1Final_1.TQue(Position::POSITION_VECOUT, 1, 1);
-        auto mean_out = Store("mean_out", part1Final_0);
-        auto rstd_out = Store("rstd_out", part1Final_1);
-        auto x32 =
-            (bias_broad_cast ? Load("x32", x_fp32) : Load("x32", static_cast<AscOpOutput>(workspace))).Use(part1_3);
+        auto [xOut, xFp32, m, v] = VFWelfordPart1Update("part1", x1Local, x2Local, biasLocal);
+        xOut.TQue(Position::POSITION_VECOUT, 1, 1);
+        xFp32.TQue(Position::POSITION_VECOUT, 1, 1);
+        m.TQue(Position::POSITION_VECOUT, 1, 1);
+        v.TQue(Position::POSITION_VECOUT, 1, 1);
+        auto x_out = Store("x_out", xOut);
+        auto x_fp32 = WorkspaceWithInput("x_fp32_workspace", Store("x_fp32_out", xFp32));
+        workspace = std::move(x_fp32);
+
+        auto [mean, rtsd] = VFWelfordPart1Finalize("part1Final", m, v, rI->id, rI->id);
+        mean.TQue(Position::POSITION_VECOUT, 1, 1);
+        rtsd.TQue(Position::POSITION_VECOUT, 1, 1);
+        auto mean_out = Store("mean_out", mean);
+        auto rstd_out = Store("rstd_out", rtsd);
+        auto x32 = Load("x32", static_cast<AscOpOutput>(workspace)).Use(v);
         auto betaLocal = Load("betaLocal", beta).TQue(Position::POSITION_VECIN, 1, 1);
         auto gammaLocal = Load("gammaLocal", gamma).TQue(Position::POSITION_VECIN, 1, 1);
-        auto y = VFCalcYWelford("y", x32, betaLocal, gammaLocal).Use(part1_2);
+        auto y = VFCalcYWelford("y", x32, betaLocal, gammaLocal).Use(m);
         auto y_out = Store("y_out", y);
         // 图的输出
         auto buf1 = Output("buf1", x_out);
