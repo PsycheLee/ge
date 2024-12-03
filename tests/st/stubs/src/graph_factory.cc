@@ -139,14 +139,19 @@ Graph GraphFactory::SingeOpGraph3(){
         .InCnt(2)
         .OutCnt(1)
         .Attr("_ge_attr_op_kernel_lib_name", "AIcoreEngine")
-        .Attr("_op_infer_depends", std::vector<std::string>({"__input1"}))
+        .Attr("_op_infer_depends", std::vector<std::string>({"axes"}))
         .Attr("support_dynamicshape", true)
         .Attr("op_para_size", 1)
         .Build("reducesum");
-
+    reduce_sum->UpdateInputName({{"axes", 1}, {"x", 0}});
+    reduce_sum->UpdateOutputName({{"y", 0}});
+    reduce_sum->SetOpInferDepends({"axes"});
+    reduce_sum->AppendIrInput("x", kIrInputRequired);
+    reduce_sum->AppendIrInput("axes", kIrInputRequired);
+    reduce_sum->AppendIrOutput("y", kIrOutputRequired);
     auto netoutput = OP_CFG(NETOUTPUT).InCnt(1).OutCnt(1).Build("netoutput");
     CHAIN(NODE(op_ptr)->NODE(reduce_sum));
-    CHAIN(NODE(op_ptr2)->NODE(reduce_sum)->NODE(netoutput));
+    CHAIN(NODE(op_ptr2)->EDGE(0,1)->NODE(reduce_sum)->NODE(netoutput));
   };
   return ToGeGraph(dynamic_op);
 }

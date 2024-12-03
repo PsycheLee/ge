@@ -21,6 +21,7 @@
 #include "hybrid/model/hybrid_model.h"
 #include "hybrid/model/node_item.h"
 #include "common/model/ge_model.h"
+#include "exe_graph/runtime/data_dependent_interpreter.h"
 
 namespace ge {
 namespace hybrid {
@@ -68,11 +69,12 @@ class HybridModelBuilder {
   Status GetOrCreateNodeItem(const NodePtr &node, NodeItem *&node_item) const;
   Status ParseForceInfershapeNodes(const NodePtr &node, NodeItem &node_item) const;
   Status CollectParallelGroups(NodeItem &node_item);
-  Status ParseDependentInputNodes(NodeItem &node_item, const std::vector<std::string> &dependencies);
+  Status ParseDependentInputNodes(NodeItem &node_item);
   Status ParseDependentInData(const NodeItem &node_item, std::set<NodePtr> &dependent_for_execution) const;
-  Status ParseDependencies(NodeItem &node_item, const std::vector<std::string> &dependencies,
+  Status ParseDependencies(NodeItem &node_item,
                            std::set<NodePtr> &dependent_for_shape_inference);
-  Status ParseDependentForFusedSubgraph(const NodeItem &node_item, std::set<ge::NodePtr> &dependencies) const;
+  Status ParseDependentForFusedSubgraph(const NodeItem &node_item,
+                                        std::set<ge::NodePtr> &dependencies) const;
   Status ParseDependentByParallelGroup();
   Status IndexTaskDefs();
   Status IndexTaskDefs(const ComputeGraphPtr &sub_graph, const GeModelPtr &ge_model);

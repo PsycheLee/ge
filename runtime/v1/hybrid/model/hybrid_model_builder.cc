@@ -31,6 +31,7 @@
 #include "graph/unfold/graph_unfolder.h"
 #include "hybrid/common/npu_memory_allocator.h"
 #include "hybrid/node_executor/node_executor.h"
+#include "exe_graph/runtime/data_dependent_interpreter.h"
 
 namespace ge {
 namespace hybrid {
@@ -116,18 +117,21 @@ int64_t CalcTensorSizeInBytes(const GeTensorDesc &tensor_desc) {
 
 Status CollectDependenciesForFusedGraph(const NodeItem &node_item,
                                         std::vector<std::pair<OpDesc *, std::pair<OpDesc *, int32_t>>> &data_deps) {
+  const auto &default_registry = gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistries();
   for (const auto &node : node_item.fused_subgraph->nodes) {
     GE_CHECK_NOTNULL(node);
     const auto &op_desc = node->GetOpDesc();
     GE_CHECK_NOTNULL(op_desc);
-    const auto &depends = op_desc->GetOpInferDepends();
-    if (depends.empty()) {
-      continue;
-    }
+    gert::DataDependentInterpreter ddi(op_desc, default_registry);
 
-    for (const auto &input_name : depends) {
-      const auto input_index = op_desc->GetInputIndexByName(input_name);
-      const auto &src_node = NodeUtils::GetInDataNodeByIndex(*node, input_index);
+    for (const auto in_anchor: node->GetAllInDataAnchorsPtr()) {
+      GE_ASSERT_NOTNULL(in_anchor);
+      bool is_data_dependent = false;
+      GE_ASSERT_GRAPH_SUCCESS(ddi.IsDataDependent(in_anchor->GetIdx(), is_data_dependent));
+      if (!is_data_dependent) {
+        continue;
+      }
+      const auto &src_node = NodeUtils::GetInDataNodeByIndex(*node, in_anchor->GetIdx());
       GE_CHECK_NOTNULL(src_node);
       const auto &src_op_desc = src_node->GetOpDesc();
       GE_CHECK_NOTNULL(src_op_desc);
@@ -143,7 +147,11 @@ Status CollectDependenciesForFusedGraph(const NodeItem &node_item,
         return UNSUPPORTED;
       }
 
-      data_deps.emplace_back(src_op_desc.get(), std::make_pair(op_desc.get(), input_index));
+      data_deps.emplace_back(src_op_desc.get(), std::make_pair(op_desc.get(), in_anchor->GetIdx()));
+      GELOGD("[%s] Dependent added from input of [%s:%d]",
+             src_op_desc->GetNamePtr(),
+             op_desc->GetNamePtr(),
+             in_anchor->GetIdx());
     }
   }
 
@@ -300,8 +308,7 @@ Status HybridModelBuilder::BuildNodeItem(const NodePtr &node, NodeItem &node_ite
   GE_CHK_STATUS_RET(ParseForceInfershapeNodes(node, node_item),
                     "[Invoke][ParseForceInfershapeNodes]failed, node:[%s(%s)].",
                     node_item.NodeName().c_str(), node_item.NodeType().c_str());
-  const std::vector<std::string> dependencies = node->GetOpDesc()->GetOpInferDepends();
-  GE_CHK_STATUS_RET(ParseDependentInputNodes(node_item, dependencies),
+  GE_CHK_STATUS_RET(ParseDependentInputNodes(node_item),
                     "[Invoke][ParseDependentInputNodes]failed, node:[%s(%s)].",
                     node_item.NodeName().c_str(), node_item.NodeType().c_str());
   GE_CHK_STATUS_RET(ValidateFftsPlusSubNodeItem(node_item));
@@ -416,20 +423,21 @@ Status HybridModelBuilder::ParseForceInfershapeNodes(const NodePtr &node, NodeIt
   return SUCCESS;
 }
 
-Status HybridModelBuilder::ParseDependencies(NodeItem &node_item, const std::vector<std::string> &dependencies,
+Status HybridModelBuilder::ParseDependencies(NodeItem &node_item,
                                              std::set<NodePtr> &dependent_for_shape_inference) {
-  for (const auto &input_name : dependencies) {
-    const int32_t input_index = node_item.op_desc->GetInputIndexByName(input_name);
-    if (input_index < 0) {
-      GELOGE(INTERNAL_ERROR, "[Get][InputIndex]failed, node:[%s(%s)] inputname: %s.",
-             node_item.NodeName().c_str(), node_item.NodeType().c_str(), input_name.c_str());
-      REPORT_CALL_ERROR("E19999", "GetInputIndexByName failed, node:[%s(%s)] inputname: %s.",
-                        node_item.NodeName().c_str(), node_item.NodeType().c_str(), input_name.c_str());
-      return INTERNAL_ERROR;
-    }
+  if (node_item.fused_subgraph != nullptr) {
+    return SUCCESS;
+  }
+  auto default_registry = gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistries();
+  gert::DataDependentInterpreter ddi(node_item.op_desc->shared_from_this(), default_registry);
 
-    const auto &in_anchor = node_item.node->GetInDataAnchor(input_index);
-    GE_CHECK_NOTNULL(in_anchor);
+  for (const auto in_anchor: node_item.node->GetAllInDataAnchorsPtr()) {
+    GE_ASSERT_NOTNULL(in_anchor);
+    bool is_data_dependent = false;
+    GE_ASSERT_GRAPH_SUCCESS(ddi.IsDataDependent(in_anchor->GetIdx(), is_data_dependent));
+    if (!is_data_dependent) {
+      continue;
+    }
     const auto &peer_out_anchor = in_anchor->GetPeerOutAnchor();
     GE_CHECK_NOTNULL(peer_out_anchor);
     const auto &src_node = peer_out_anchor->GetOwnerNode();
@@ -449,18 +457,19 @@ Status HybridModelBuilder::ParseDependencies(NodeItem &node_item, const std::vec
         continue;
       }
     }
-    (void)src_node_item->to_const_output_id_list.emplace(peer_out_anchor->GetIdx());
-    (void)dependent_for_shape_inference.emplace(src_node);
+    (void) src_node_item->to_const_output_id_list.emplace(peer_out_anchor->GetIdx());
+    (void) dependent_for_shape_inference.emplace(src_node);
     host_input_value_dependencies_[&node_item].emplace_back(peer_out_anchor->GetIdx(), src_node_item);
-    GELOGD("[%s] Dependent added from output of [%s:%d]",
+    GELOGD("[%s][%s] infer shape dependent value of output of [%s:%d]",
            node_item.NodeName().c_str(),
+           node_item.node_type.c_str(),
            src_node_item->NodeName().c_str(),
            peer_out_anchor->GetIdx());
   }
   return SUCCESS;
 }
 
-Status HybridModelBuilder::ParseDependentInputNodes(NodeItem &node_item, const std::vector<std::string> &dependencies) {
+Status HybridModelBuilder::ParseDependentInputNodes(NodeItem &node_item) {
   std::set<NodePtr> dependent_for_execution;
   GE_CHK_STATUS_RET_NOLOG(ParseDependentInData(node_item, dependent_for_execution));
 
@@ -490,7 +499,7 @@ Status HybridModelBuilder::ParseDependentInputNodes(NodeItem &node_item, const s
   }
 
   std::set<NodePtr> dependent_for_shape_inference;
-  GE_CHK_STATUS_RET(ParseDependencies(node_item, dependencies, dependent_for_shape_inference));
+  GE_CHK_STATUS_RET(ParseDependencies(node_item, dependent_for_shape_inference));
   GE_CHK_STATUS_RET(ParseDependentForFusedSubgraph(node_item, dependent_for_shape_inference));
 
   for (const auto &dep_node : dependent_for_shape_inference) {
@@ -582,8 +591,9 @@ Status HybridModelBuilder::ParseDependentForFusedSubgraph(const NodeItem &node_i
            src_node_item->NodeName().c_str());
     (void)src_node_item->to_const_output_id_list.emplace(peer_out_anchor->GetIdx());
     (void)dependencies.emplace(src_node);
-    GELOGD("[%s] Dependent added from output of [%s:%d]",
+    GELOGD("[%s][%s] infer shape dependent value from output of [%s:%d]",
            node_item.NodeName().c_str(),
+           node_item.NodeType().c_str(),
            src_node_item->NodeName().c_str(),
            peer_out_anchor->GetIdx());
     subgraph_deps.emplace_back(std::make_pair(src_node_item->op_desc->GetId(), peer_out_anchor->GetIdx()), dep.second);
