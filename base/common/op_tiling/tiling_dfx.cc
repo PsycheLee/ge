@@ -100,15 +100,16 @@ ge::Status TilingDfx::GetArgsSizeWithArgsFormat(const ge::OpDescPtr &op_desc,
         }
         break;
       }
-      case ge::AddrType::FFTS_ADDR:
+      case ge::AddrType::FFTS_ADDR: // 不占位
+        break;
       case ge::AddrType::HIDDEN_INPUT:
       case ge::AddrType::PLACEHOLDER:
-      case ge::AddrType::CUSTOM_VALUE:
         args_size_list.emplace_back(0); // 占位
         break;
       default:
-        // iow之后的地址格式不再解析
-        // 动态图场景，workspace num在lowering阶段无法确定，动静态的workspace size在io后统一添加,worksapce格式不占位
+        // iow之后的地址格式不再解析：TILING,OVERFLOW_ADDR,TILING_FFTS,TILING_CONTEXT
+        // workspace num在lowering阶段无法确定，动静态的workspace size在io后统一添加,worksapce直接跳过：WORKSPACE
+        // aicpu流程不涉及：CUSTOM_VALUE,OP_TYPE
         return ge::SUCCESS;
     }
   }
