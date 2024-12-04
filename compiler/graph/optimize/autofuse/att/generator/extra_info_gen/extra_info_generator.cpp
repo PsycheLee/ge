@@ -25,7 +25,21 @@
 
 namespace att {
 // ------------------------------以下为tilingfunc实现------------------------------
-// 返回值 std::map<std::string, std::string> 调用实现 -- 函数；函数返回值bool
+std::set<uint32_t> GetUsedInputIndexes(const std::map<std::string, std::map<uint32_t, std::vector<int64_t>>> axis_map) {
+  std::set<uint32_t> ret;
+  for (const auto pair : axis_map) {
+    for (const auto shape : pair.second) {
+      for (const auto item : shape.second) {
+        if (item < 0) {
+          ret.insert(shape.first);
+          break;
+        }
+      }
+    }
+  }
+  return ret;
+}
+    
 std::string GetIdx(int32_t input_idx, int32_t axis_idx) {
   if (axis_idx >= 0) {
     return std::to_string(axis_idx);
@@ -38,11 +52,11 @@ std::string ConstructAttLog(std::string var_name) {
   return "    OP_LOGD(OP_NAME, \"Set " + var_name + " to %u.\", tiling_data.get_" + var_name + "());";
 }
 
-std::string GetInputSize(const ArgsManager &args_manager) {
+std::string GetInputSize(const std::set<uint32_t> &used_input_indexes, const ArgsManager &args_manager) {
   std::string ret;
   uint32_t var_num = args_manager.GetInputAtts().size();
-  for (uint32_t i = 0u; i < var_num; ++i) {
-    ret += "    uint64_t input" + std::to_string(i) + "_size = context->GetInputShape(" + std::to_string(i) +
+  for (const auto &idx : used_input_indexes) {
+    ret += "    uint64_t input" + std::to_string(idx) + "_size = context->GetInputShape(" + std::to_string(idx) +
            ")->GetStorageShape().GetDimNum();\n";
   }
   return ret;
@@ -84,7 +98,7 @@ std::string GenCheckInputCoverFunc(uint32_t tiling_id, uint32_t input_idx,
   codes += "    uint64_t input_size = context->GetInputShape(" + std::to_string(input_idx) +
            ")->GetStorageShape().GetDimNum();\n";
   codes += "    uint32_t cover_cnt = 0;\n";
-  codes += "    std::unique_ptr<bool[]> axis_map = std::make_unique<bool[]>(input_size);\n";
+  codes += "    bool *axis_map = new(std::nothrow) bool[input_size];\n";
   codes += "    if (axis_map == nullptr) {\n";
   codes += "      OP_LOGW(OP_NAME, \"Create axis_map for input " + std::to_string(input_idx) + " failed.\");\n";
   codes += "      return false;\n";
@@ -105,6 +119,7 @@ std::string GenCheckInputCoverFunc(uint32_t tiling_id, uint32_t input_idx,
   codes += "    for (uint32_t i = 0; i < input_size; ++i) {\n";
   codes += "      cover_cnt += axis_map[i] ? 1 : 0;\n";
   codes += "    }\n";
+  codes += "    delete[] axis_map;\n";
   codes += "    return cover_cnt == input_size;\n";
   codes += "  }\n";
   return codes;
@@ -253,11 +268,17 @@ Status ExtraInfoGenerator::WriteCheckShapeDimFunc(const ArgsManager &args_manage
                                                   std::vector<std::string> &call_func) {
   const uint32_t tiling_id = args_manager.GetTilingCaseId();
   auto axis_map = args_manager.GetAxisMap();
+  std::set<uint32_t> used_input_indexes;
   CodePrinter printer;
   printer.AddLine("  bool TilingVarsShapeDimCheck(gert::TilingContext *context) {");
   std::string check_codes;
   ATT_CHK_STATUS_RET(GetDimCheckCode(check_codes, axis_map), "Generate dim check code failed.");
-  printer.AddLine(GetInputSize(args_manager));
+  for (const auto pair : axis_map) {
+    for (const auto shape : pair.second) {
+      used_input_indexes.insert(shape.first);
+    }
+  }
+  printer.AddLine(GetInputSize(used_input_indexes, args_manager));
   printer.AddLine(check_codes);
   printer.AddLine("    OP_LOGD(OP_NAME, \"TilingVarsShapeDimCheck success.\");");
   printer.AddLine("    return true;");
@@ -274,6 +295,7 @@ Status ExtraInfoGenerator::WriteCheckShapeFunc(const ArgsManager &args_manager, 
   CodePrinter printer;
   std::string var_name;
   std::string used_codes;
+  std::set<uint32_t> used_input_indexes = GetUsedInputIndexes(axis_map);
   bool is_first;
   printer.AddLine("  bool TilingVarsShapeCheck(gert::TilingContext *context) {");
   for (const auto pair : axis_map) {
@@ -298,7 +320,7 @@ Status ExtraInfoGenerator::WriteCheckShapeFunc(const ArgsManager &args_manager, 
   }
   if (used_codes.size() > 0) {
     printer.AddLine("    int64_t cur_size;");
-    printer.AddLine(GetInputSize(args_manager));
+    printer.AddLine(GetInputSize(used_input_indexes, args_manager));;
     printer.AddLine(used_codes);
   }
   printer.AddLine("    OP_LOGD(OP_NAME, \"TilingVarsShapeCheck success.\");");
@@ -536,47 +558,46 @@ Status ExtraInfoGenerator::GenAttrCheck(const ArgsManager &args_manager, std::ve
 }
 
 Status ExtraInfoGenerator::GenGetShapeAttr(const ArgsManager &args_manager, std::vector<std::string> &impl_codes) {
-  if (config_.with_tiling_ctx) {
-    auto axis_map = args_manager.GetAxisMap();
-    CodePrinter printer;
-    std::string used_code;
-    const uint32_t tiling_id = args_manager.GetTilingCaseId();
-    printer.AddLine("  bool GetShapeAttrsInfo(" + config_.tiling_data_type_name +
+  auto axis_map = args_manager.GetAxisMap();
+  CodePrinter printer;
+  std::string used_code;
+  std::set<uint32_t> used_input_indexes = GetUsedInputIndexes(axis_map);
+  const uint32_t tiling_id = args_manager.GetTilingCaseId();
+  printer.AddLine("  bool GetShapeAttrsInfo(" + config_.tiling_data_type_name +
                     " &tiling_data, gert::TilingContext *context) {");
-    printer.AddLine("    if (TilingInputVarsCheck(context) != true) {");
-    printer.AddLine("      return false;");
-    printer.AddLine("    }");
-    printer.AddLine("    if (TilingAttrCheck(context) != true) {");
-    printer.AddLine("      return false;");
-    printer.AddLine("    }");
-    printer.AddLine("    OP_LOGD(OP_NAME, \"Start setting axis size for " + std::to_string(tiling_id) + ".\");");
-    for (const auto pair : axis_map) {
-      for (const auto shape : pair.second) {
-        if (shape.second.size() == 1u) {
-          used_code += "    uint32_t " + pair.first + "_size = context->GetInputShape(" + std::to_string(shape.first) +
+  printer.AddLine("    if (TilingInputVarsCheck(context) != true) {");
+  printer.AddLine("      return false;");
+  printer.AddLine("    }");
+  printer.AddLine("    if (TilingAttrCheck(context) != true) {");
+  printer.AddLine("      return false;");
+  printer.AddLine("    }");
+  printer.AddLine("    OP_LOGD(OP_NAME, \"Start setting axis size for " + std::to_string(tiling_id) + ".\");");
+  for (const auto pair : axis_map) {
+    for (const auto shape : pair.second) {
+      if (shape.second.size() == 1u) {
+        used_code += "    uint32_t " + pair.first + "_size = context->GetInputShape(" + std::to_string(shape.first) +
                        ")->GetStorageShape().GetDim(" + GetIdx(shape.first, shape.second[0]) + ");\n";
-        } else {
-          used_code += "    uint32_t " + pair.first + "_size = 1;\n";
-          used_code += "    for (size_t i = " + GetIdx(shape.first, shape.second[0]) +
+      } else {
+        used_code += "    uint32_t " + pair.first + "_size = 1;\n";
+        used_code += "    for (size_t i = " + GetIdx(shape.first, shape.second[0]) +
                        "; i <= " + GetIdx(shape.first, shape.second[1]) + "; i++) {\n";
-          used_code += "      " + pair.first + "_size *= context->GetInputShape(" + std::to_string(shape.first) +
+        used_code += "      " + pair.first + "_size *= context->GetInputShape(" + std::to_string(shape.first) +
                        ")->GetStorageShape().GetDim(i);\n";
-          used_code += "    }\n";
-        }
-        used_code += "    tiling_data.set_" + pair.first + "(" + pair.first + "_size);\n";
-        used_code += "    OP_LOGD(OP_NAME, \"Initiate " + pair.first + " to %d.\", tiling_data.get_" + pair.first + "());\n";
-        break;
+        used_code += "    }\n";
       }
+      used_code += "    tiling_data.set_" + pair.first + "(" + pair.first + "_size);\n";
+      used_code += "    OP_LOGD(OP_NAME, \"Initiate " + pair.first + " to %d.\", tiling_data.get_" + pair.first + "());\n";
+      break;
     }
-    if (used_code.size() > 0u) {
-      printer.AddLine(GetInputSize(args_manager));
-      printer.AddLine(used_code);
-    }
-    printer.AddLine("    OP_LOGD(OP_NAME, \"End setting axis size for " + std::to_string(tiling_id) + ".\");");
-    printer.AddLine("    return true;");
-    printer.AddLine("  }");
-    impl_codes.emplace_back(printer.GetOutputStr());
   }
+  if (used_code.size() > 0u) {
+    printer.AddLine(GetInputSize(used_input_indexes, args_manager));
+    printer.AddLine(used_code);
+  }
+  printer.AddLine("    OP_LOGD(OP_NAME, \"End setting axis size for " + std::to_string(tiling_id) + ".\");");
+  printer.AddLine("    return true;");
+  printer.AddLine("  }");
+  impl_codes.emplace_back(printer.GetOutputStr());
   return SUCCESS;
 }
 

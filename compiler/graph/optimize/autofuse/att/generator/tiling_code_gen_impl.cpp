@@ -314,7 +314,7 @@ Status TilingCodeGenImpl::GenTilingImplBaseClass() {
   tiling_func_.AddLine("  virtual void TilingSummary(" + data_type + " &tiling_data) = 0;");
   tiling_func_.AddLine("  uint32_t corenum_;");
   tiling_func_.AddLine("};");
-  tiling_func_.AddLine("using TilingCaseImplPtr = std::unique_ptr<TilingCaseImpl>;");
+  tiling_func_.AddLine("using TilingCaseImplPtr = std::shared_ptr<TilingCaseImpl>;");
   tiling_func_.AddLine("");
   return SUCCESS;
 }
@@ -427,10 +427,10 @@ Status TilingCodeGenImpl::GenImplPtr() {
     } else {
       tiling_func_.AddLine("  } else if (tilingCaseId == " + tiling_id_str + "u) {");
     }
-    tiling_func_.AddLine("    tilingCaseImplPtr = std::make_unique<TilingCase" + tiling_id_str + "Impl>(corenum);");
+    tiling_func_.AddLine("    tilingCaseImplPtr = std::make_shared<TilingCase" + tiling_id_str + "Impl>(corenum);");
   }
   tiling_func_.AddLine("  }");
-  tiling_func_.AddLine("  return std::move(tilingCaseImplPtr);");
+  tiling_func_.AddLine("  return tilingCaseImplPtr;");
   tiling_func_.AddLine("}");
   return SUCCESS;
 }

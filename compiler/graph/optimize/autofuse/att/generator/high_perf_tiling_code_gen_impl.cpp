@@ -249,6 +249,12 @@ Status HighPerfTilingCodeGenImpl::GenGetSetTilingImpl(const ModelInfo &model_inf
   }
   tiling_func_.AddLine("  }");
   tiling_func_.AddLine("  void SetTilingData(" + data_type + " &from_tiling, " + data_type + " &tiling_data) {");
+  for (const auto &arg : args_manager.GetInputVars()) {
+    tiling_func_.AddLine("    tiling_data.set_" + arg->Str() + "(from_tiling.get_" + arg->Str() + "());");
+  }
+  for (const auto &pair : args_manager.GetConstVars()) {
+    tiling_func_.AddLine("    tiling_data.set_" + pair.first->GetName() + "(" + std::to_string(pair.second) + ");");
+  }
   for (const auto &arg : args_manager.GetSearchableVars()) {
     tiling_func_.AddLine("    tiling_data.set_" + arg->Str() + "(from_tiling.get_" + arg->Str() + "());");
   }
@@ -271,7 +277,6 @@ Status HighPerfTilingCodeGenImpl::GenFindPerfBetterTilingbyCaseId() {
                  + config_.tiling_data_type_name + " &tiling_data"
                  + (config_.with_tiling_ctx ? ", gert::TilingContext *context" : "")
                  + ", uint32_t tilingCaseId) {");
-  tiling_func_.AddLine("  bool ret;");
   tiling_func_.AddLine("  double cur_obj;");
   tiling_func_.AddLine("  " + config_.tiling_data_type_name + " tmp_tiling;");
   tiling_func_.AddLine("  TilingCaseImplPtr tilingCaseImplPtr = GetTilingImplPtr(tilingCaseId, corenum);");

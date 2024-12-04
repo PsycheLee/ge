@@ -49,6 +49,10 @@ bool RunCase(std::vector<std::vector<int64_t>> shape, uint64_t expect_tiling_key
   if ((status) == ge::GRAPH_SUCCESS) {
     GET_TILING_DATA(tmpTiling, tiling_context->GetRawTilingData()->GetData());
     PrintTilingData(tmpTiling);
+    if (tmpTiling.A == 0 && tmpTiling.R == 0) {
+      std::cout << "Original axis is 0." << std::endl;
+      return false;
+    }
     if (tiling_context->GetTilingKey() == expect_tiling_key) {
       if (tiling_context->GetTilingKey() != 1151 ||
           tiling_context->GetWorkspaceSizes(1)[0] >= RESERVED_WORKSPACE_SIZE_910B + 4 * shape[0][0] * shape[0][1]) {
