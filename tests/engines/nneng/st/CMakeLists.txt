@@ -154,9 +154,6 @@ set(FE_NORMAL_ST_SRC_CC_LIST
         ${CMAKE_CURRENT_LIST_DIR}/testcase/ub_fusion/automatic_ub_fusion_st.cc
         ${CMAKE_CURRENT_LIST_DIR}/testcase/ub_fusion/scopeallocator_st.cc
         ${CMAKE_CURRENT_LIST_DIR}/testcase/ub_fusion/buffer_fusion_cycle_detection_st.cc
-        ${CMAKE_CURRENT_LIST_DIR}/testcase/ub_fusion/tbe_elemwise_quant_fusion_st.cc
-        ${CMAKE_CURRENT_LIST_DIR}/testcase/ub_fusion/tbe_dynamic_elemwise_fusion_st.cc
-        ${CMAKE_CURRENT_LIST_DIR}/testcase/ub_fusion/tbe_fixpipe_fusion_st.cc
         ${CMAKE_CURRENT_LIST_DIR}/testcase/ub_fusion/tbe_l1_fusion_st.cc
         ${CMAKE_CURRENT_LIST_DIR}/testcase/ub_fusion/tbe_ub_fusion_st.cc
         ${CMAKE_CURRENT_LIST_DIR}/testcase/cmo/generate_cmo_type_base_st.cc

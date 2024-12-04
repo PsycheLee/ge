@@ -27,7 +27,6 @@
 #undef protected
 #undef private
 #include "graph_constructor.h"
-#include "graph_optimizer/ub_fusion/tbe_pass/tbe_multi_output_fusion_pass.h"
 using namespace std;
 using namespace fe;
 
@@ -1907,7 +1906,6 @@ TEST_F(BufferFusionCycleDetectionSt, testcase_08_3) {
   EXPECT_EQ(total_node, 17);
 }
 
-
 TEST_F(BufferFusionCycleDetectionSt, testcase_08_4) {
   ge::ComputeGraphPtr graph = std::make_shared<ge::ComputeGraph>("test");
   cycle_detection::BuildGraph08_4(graph);
@@ -1940,146 +1938,3 @@ TEST_F(BufferFusionCycleDetectionSt, testcase_08_4) {
   EXPECT_EQ(total_node, 17);
 }
 
-TEST_F(BufferFusionCycleDetectionSt, testcase_09) {
-  ge::ComputeGraphPtr graph = std::make_shared<ge::ComputeGraph>("test");
-  cycle_detection::BuildGraph09(graph);
-
-  sub_graph_optimizer_ptr_->engine_name_ = fe::AI_CORE_NAME;
-
-  std::shared_ptr<FusionCycleDetector> cycle_detector;
-  FE_MAKE_SHARED(cycle_detector = std::make_shared<FusionCycleDetector>(),);
-  cycle_detector->Initialize(*graph);
-  BufferFusionOptimizerPtr buffer_fusion_optimizer = std::make_shared<BufferFusionOptimizer>();
-  buffer_fusion_optimizer->Initialize(*graph);
-
-  auto create_fn = []() -> BufferFusionPassBase * { return new (std::nothrow) TbeMultiOutputFusionPass(); };
-  BufferFusionPassRunner *test_pass = new (std::nothrow)
-      BufferFusionPassRunner("test_pass", create_fn, cycle_detector, buffer_fusion_optimizer);
-
-  test_pass->Run(*graph);
-  sub_graph_optimizer_ptr_->BuildFusionGraph(*graph);
-
-  size_t total_node = graph->GetDirectNodesSize();
-
-  EXPECT_EQ(total_node, 7);
-}
-
-class TbeMultiOutput1FusionPass : public TbeMultiOutputFusionPass {
- public:
-  explicit TbeMultiOutput1FusionPass() {}
-
-  ~TbeMultiOutput1FusionPass() override {}
-
- protected:
-  /*
-   * @brief: parse nodes matched in mapping and call DoFusion
-   * @param [in] graph: original graph
-   * @param [out] mapping: nodes matched by pattern
-   * @return bool: fusion status ok or not.
-   */
-  Status GetFusionNodes(const BufferFusionMapping &mapping, vector<ge::NodePtr> &fusion_nodes) {
-    for (auto &ele : mapping) {
-      auto node = ele.second.at(0);
-      if (ele.second.at(0)->GetName() == "add1") {
-        fusion_nodes.emplace_back(node);
-        break;
-      }
-    }
-    return SUCCESS;
-  };
-};
-
-TEST_F(BufferFusionCycleDetectionSt, testcase_11_single_node) {
-  ge::ComputeGraphPtr graph = std::make_shared<ge::ComputeGraph>("test");
-  cycle_detection::BuildGraph11(graph);
-
-  sub_graph_optimizer_ptr_->engine_name_ = fe::AI_CORE_NAME;
-
-  std::shared_ptr<FusionCycleDetector> cycle_detector;
-  FE_MAKE_SHARED(cycle_detector = std::make_shared<FusionCycleDetector>(),);
-  cycle_detector->Initialize(*graph);
-  BufferFusionOptimizerPtr buffer_fusion_optimizer = std::make_shared<BufferFusionOptimizer>();
-  buffer_fusion_optimizer->Initialize(*graph);
-
-  auto create_fn = []() -> BufferFusionPassBase * { return new (std::nothrow) TbeMultiOutput1FusionPass(); };
-  BufferFusionPassRunner *test_pass = new (std::nothrow)
-      BufferFusionPassRunner("test_pass", create_fn, cycle_detector, buffer_fusion_optimizer);
-
-  test_pass->Run(*graph);
-
-  size_t total_node = graph->GetDirectNodesSize();
-  int find = 0;
-  for (auto &node : graph->GetDirectNode()) {
-    if (node->GetOpDesc()->GetName() == "add1") {
-      vector<string> pass_names;
-      if (ge::AttrUtils::GetListStr(node->GetOpDesc(), kSingleOpUbPassNameAttr, pass_names)) {
-        find = 1;
-        ASSERT_EQ(pass_names.size(), 2);
-        ASSERT_EQ(pass_names.at(0), "test_pass");
-      }
-
-    }
-  }
-  EXPECT_EQ(find, 1);
-  EXPECT_EQ(total_node, 7);
-}
-
-TEST_F(BufferFusionCycleDetectionSt, testcase_11) {
-  ge::ComputeGraphPtr graph = std::make_shared<ge::ComputeGraph>("test");
-  cycle_detection::BuildGraph11(graph);
-
-  sub_graph_optimizer_ptr_->engine_name_ = fe::AI_CORE_NAME;
-
-  std::shared_ptr<FusionCycleDetector> cycle_detector;
-  FE_MAKE_SHARED(cycle_detector = std::make_shared<FusionCycleDetector>(),);
-  cycle_detector->Initialize(*graph);
-  BufferFusionOptimizerPtr buffer_fusion_optimizer = std::make_shared<BufferFusionOptimizer>();
-  buffer_fusion_optimizer->Initialize(*graph);
-
-  auto create_fn = []() -> BufferFusionPassBase * { return new (std::nothrow) TbeMultiOutputFusionPass(); };
-  BufferFusionPassRunner *test_pass = new (std::nothrow)
-      BufferFusionPassRunner("test_pass", create_fn, cycle_detector, buffer_fusion_optimizer);
-
-  test_pass->Run(*graph);
-  sub_graph_optimizer_ptr_->BuildFusionGraph(*graph);
-
-  size_t total_node = graph->GetDirectNodesSize();
-  int find = 0;
-  for (auto &node : graph->GetDirectNode()) {
-    if (node->GetOpDesc()->GetName() == "add1add2add3") {
-      find = 1;
-    }
-  }
-  EXPECT_EQ(find, 1);
-  EXPECT_EQ(total_node, 5);
-}
-
-TEST_F(BufferFusionCycleDetectionSt, testcase_12) {
-  ge::ComputeGraphPtr graph = std::make_shared<ge::ComputeGraph>("test");
-  cycle_detection::BuildGraph12(graph);
-
-  sub_graph_optimizer_ptr_->engine_name_ = fe::AI_CORE_NAME;
-
-  std::shared_ptr<FusionCycleDetector> cycle_detector;
-  FE_MAKE_SHARED(cycle_detector = std::make_shared<FusionCycleDetector>(),);
-  cycle_detector->Initialize(*graph);
-  BufferFusionOptimizerPtr buffer_fusion_optimizer = std::make_shared<BufferFusionOptimizer>();
-  buffer_fusion_optimizer->Initialize(*graph);
-
-  auto create_fn = []() -> BufferFusionPassBase * { return new (std::nothrow) TbeMultiOutputFusionPass(); };
-  BufferFusionPassRunner *test_pass = new (std::nothrow)
-      BufferFusionPassRunner("test_pass", create_fn, cycle_detector, buffer_fusion_optimizer);
-
-  test_pass->Run(*graph);
-  sub_graph_optimizer_ptr_->BuildFusionGraph(*graph);
-
-  size_t total_node = graph->GetDirectNodesSize();
-  int find = 0;
-  for (auto &node : graph->GetDirectNode()) {
-    if (node->GetOpDesc()->GetName() == "mul3subadd3add2") {
-      find = 1;
-    }
-  }
-  EXPECT_EQ(find, 1);
-  EXPECT_EQ(total_node, 14);
-}
