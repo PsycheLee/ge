@@ -18,6 +18,7 @@ namespace llm {
 namespace {
 constexpr int32_t kWaitNewRequestTimeoutInMs = 5000;
 constexpr uint64_t kDefaultMetaMemSize = 2U * 1024U * 1024U;
+constexpr uint64_t kSendBufferSize = 2U * 1024U * 1024U;
 constexpr uint32_t kMaxExchangeDescSize = 16U;
 constexpr int32_t kLinkTimeout = 3000;
 constexpr size_t kMinRemoteMemSize = 2U;
@@ -84,13 +85,15 @@ bool CommLinkManager::CheckUnlink(PrepareMemArg &req) {
 }
 
 ge::Status CommLinkManager::PrepareMemForRank(const EntityPtr &entity, PrepareMemArg &req, uint32_t remote_rank) {
-  // register mem for all addrs + 2 extra entity addrs
+  // register mem for all addrs
   auto mem_addrs = comm_entity_manager_->GetCommMemAddrs();
+  // register mem for sending req/resp
+  mem_addrs.emplace_back(CommAddr{entity->GetTransferBuffer(), kSendBufferSize, HcclMemType::HCCL_MEM_TYPE_DEVICE});
+  // register mem for receiving req/resp
   (void)mem_addrs.insert(mem_addrs.begin(),
                          CommAddr{entity->GetResp(), kDefaultMetaMemSize, HcclMemType::HCCL_MEM_TYPE_HOST});
   (void)mem_addrs.insert(mem_addrs.begin(),
                          CommAddr{entity->GetReq(), kDefaultMetaMemSize, HcclMemType::HCCL_MEM_TYPE_HOST});
-
   auto &mem_desc_vec = entity->GetMemDescs();
   uint64_t total_mem_num = mem_addrs.size();
   GELOGI("PrepareMemForRank remote_rank:%u, total mem size:%zu", remote_rank, total_mem_num);

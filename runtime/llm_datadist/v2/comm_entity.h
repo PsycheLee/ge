@@ -36,6 +36,11 @@ struct EntityInfo {
   uint8_t *send_buffer_resp_flag_ptr;
   uint8_t *send_buffer_resp_ptr;
 
+  uint8_t *send_dev_buffer_req_flag_ptr;
+  uint8_t *send_dev_buffer_req_ptr;
+  uint8_t *send_dev_buffer_resp_flag_ptr;
+  uint8_t *send_dev_buffer_resp_ptr;
+
   void *remote_flag_ptr;
   void *remote_req_ptr;
   void *remote_resp_flag_ptr;
@@ -100,6 +105,7 @@ class CommEntity {
   void SetCacheKeyToRemove(const pair<uint64_t, uint64_t> &cache_key_to_remove);
   std::mutex &GetPullMutex();
   std::mutex &GetProcessMutex();
+  void *GetTransferBuffer() const;
 
  private:
   std::mutex process_mutex_;
@@ -115,6 +121,7 @@ class CommEntity {
   HcclComm comm_;
   EntityInfo info_{};
   std::shared_ptr<ge::AlignedPtr> req_ = nullptr;
+  void *transfer_buffer_ = nullptr;
   std::shared_ptr<ge::AlignedPtr> resp_ = nullptr;
   std::vector<HcclMemDesc> mem_descs_{};
   std::vector<HcclMemDesc> enabled_access_mem_descs_{};
