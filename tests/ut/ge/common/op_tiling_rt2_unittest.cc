@@ -577,6 +577,9 @@ TEST_F(RegisterOpTilingRT2UT, AicoreParseAndTilingDfxInstanceFormatSuccess) {
   EXPECT_EQ(ret, GRAPH_SUCCESS);
 
   std::vector<ge::ArgDesc> arg_descs;
+  // 解析时不占位
+  ge::ArgsFormatDescUtils::Append(arg_descs, ge::AddrType::FFTS_ADDR, 0);
+
   for (size_t i = 0; i < 4UL; i++) {
     ge::ArgsFormatDescUtils::Append(arg_descs, ge::AddrType::INPUT_INSTANCE, 0);
   }

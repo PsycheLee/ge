@@ -7,6 +7,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
+#include <op_impl_registry_base.h>
 #include <gtest/gtest.h>
 #include <gmock/gmock.h>
 #include <vector>
@@ -22,8 +23,6 @@
 #include "common/profiling/profiling_manager.h"
 #include "framework/common/profiling_definitions.h"
 #include "hybrid/node_executor/aicore/aicore_op_task.h"
-#include "framework/common/taskdown_common.h"
-#include "framework/common/debug/log.h"
 #include "graph/ge_context.h"
 #include "hybrid/executor/hybrid_execution_context.h"
 #include "hybrid/hybrid_davinci_model.h"
@@ -31,7 +30,6 @@
 #include "hybrid/node_executor/aicore/aicore_task_builder.h"
 #include "hybrid/node_executor/aicore/aicore_node_executor.h"
 #include "common/tbe_handle_store/tbe_handle_store.h"
-#include "graph/manager/graph_mem_allocator.h"
 #include "hybrid/common/npu_memory_allocator.h"
 #include "external/register/op_tiling_registry.h"
 #include "graph/types.h"
@@ -44,7 +42,11 @@
 #include "depends/profiler/src/profiling_test_util.h"
 #include "ut/ge/ffts_plus_proto_tools.h"
 
+#define private public
 #include "register/op_impl_registry.h"
+#include "register/op_impl_registry_base.h"
+#undef private
+#include "faker/space_registry_faker.h"
 
 using namespace std;
 using namespace ge;
@@ -890,20 +892,25 @@ TEST_F(UtestGeHybrid, TestParseDependentInputNodesForHccl) {
   model.node_items_.emplace(node_2, std::move(node_item_2));
 
   HybridModelBuilder builder(model);
-  std::vector<std::string> deps;
-  ASSERT_EQ(builder.ParseDependentInputNodes(*model.node_items_[node_1], deps), SUCCESS);
-  ASSERT_EQ(builder.ParseDependentInputNodes(*model.node_items_[node_2], deps), SUCCESS);
+  ASSERT_EQ(builder.ParseDependentInputNodes(*model.node_items_[node_1]), SUCCESS);
+  ASSERT_EQ(builder.ParseDependentInputNodes(*model.node_items_[node_2]), SUCCESS);
   ASSERT_FALSE(model.GetNodeItem(node)->has_observer);
   ASSERT_TRUE(model.GetNodeItem(node_1)->has_observer);
   ASSERT_EQ(model.node_items_[node_1]->dependents_for_execution.size(), 0);
   ASSERT_EQ(model.node_items_[node_2]->dependents_for_execution.size(), 1);
 }
 
-TEST_F(UtestGeHybrid, TestParseDependencies) {
+TEST_F(UtestGeHybrid, TestParseDependenciesSkipHostData) {
   // make graph
   ut::GraphBuilder graph_builder = ut::GraphBuilder("graph");
   auto data = graph_builder.AddNode("Data", "Data", 0, 1);
   auto netoutput = graph_builder.AddNode("Netoutput", "NetOutput", 1, 0);
+  auto netoutput_opdesc = netoutput->GetOpDesc();
+  netoutput_opdesc->UpdateInputName({{"Data", 0}});
+  netoutput_opdesc->UpdateOutputName({{"y", 0}});
+  netoutput_opdesc->AppendIrInput("Data", kIrInputRequired);
+  netoutput_opdesc->AppendIrOutput("y", kIrOutputRequired);
+
   graph_builder.AddDataEdge(data, 0, netoutput, 0);
   auto graph = graph_builder.GetGraph();
 
@@ -918,18 +925,100 @@ TEST_F(UtestGeHybrid, TestParseDependencies) {
   NodeItem::Create(data, node_item2);
   model.node_items_.emplace(data, std::move(node_item2));
 
-  std::vector<std::string> deps;
-  deps.push_back("Data");
   auto op_desc = netoutput->GetOpDesc();
+  op_desc->SetOpInferDepends({"Data"});
   op_desc->impl_->input_name_idx_["Data"] = 0;
   auto data_desc = data->GetOpDesc();
   auto tensor = std::make_shared<GeTensor>();
   GeTensorDesc tensor_desc;
   AttrUtils::SetTensor(tensor_desc, "_value", tensor);
-  AttrUtils::SetInt(tensor_desc, "_mem_type", 1);
+  AttrUtils::SetInt(tensor_desc, "_mem_type", 1); // skip d2h
   data_desc->AddInputDesc(tensor_desc);
   std::set<NodePtr> dependent_for_shape_inference;
-  ASSERT_EQ(builder.ParseDependencies(*node_item, deps, dependent_for_shape_inference), SUCCESS);
+  ASSERT_EQ(builder.ParseDependencies(*node_item, dependent_for_shape_inference), SUCCESS);
+  EXPECT_EQ(dependent_for_shape_inference.empty(), true);
+}
+
+TEST_F(UtestGeHybrid, TestParseDependenciesSuccess) {
+  // make graph
+  ut::GraphBuilder graph_builder = ut::GraphBuilder("graph");
+  auto data = graph_builder.AddNode("Data", "Data", 0, 1);
+  auto netoutput = graph_builder.AddNode("Netoutput", "NetOutput", 1, 0);
+  auto netoutput_opdesc = netoutput->GetOpDesc();
+  netoutput_opdesc->UpdateInputName({{"Data", 0}});
+  netoutput_opdesc->UpdateOutputName({{"y", 0}});
+  netoutput_opdesc->AppendIrInput("Data", kIrInputRequired);
+  netoutput_opdesc->AppendIrOutput("y", kIrOutputRequired);
+
+  graph_builder.AddDataEdge(data, 0, netoutput, 0);
+  auto graph = graph_builder.GetGraph();
+
+  GeRootModelPtr root_model = MakeShared<ge::GeRootModel>();
+  EXPECT_EQ(root_model->Initialize(graph), SUCCESS);
+  HybridModel model(root_model);
+  HybridModelBuilder builder(model);
+
+  std::unique_ptr<NodeItem> node_item;
+  NodeItem::Create(netoutput, node_item);
+  std::unique_ptr<NodeItem> node_item2;
+  NodeItem::Create(data, node_item2);
+  model.node_items_.emplace(data, std::move(node_item2));
+
+  auto op_desc = netoutput->GetOpDesc();
+  op_desc->SetOpInferDepends({"Data"});
+  op_desc->impl_->input_name_idx_["Data"] = 0;
+  auto data_desc = data->GetOpDesc();
+  auto tensor = std::make_shared<GeTensor>();
+  GeTensorDesc tensor_desc;
+  AttrUtils::SetTensor(tensor_desc, "_value", tensor);
+  AttrUtils::SetInt(tensor_desc, "_mem_type", 0); // need d2h
+  data_desc->AddInputDesc(tensor_desc);
+  std::set<NodePtr> dependent_for_shape_inference;
+  ASSERT_EQ(builder.ParseDependencies(*node_item, dependent_for_shape_inference), SUCCESS);
+  EXPECT_EQ(dependent_for_shape_inference.empty(), false);
+}
+
+TEST_F(UtestGeHybrid, TestParseDependenciesSuccessRT2) {
+  // make graph
+  ut::GraphBuilder graph_builder = ut::GraphBuilder("graph");
+  auto data = graph_builder.AddNode("Data", "Data", 0, 1);
+  auto relu = graph_builder.AddNode("relu", "Relu", 1, 1);
+  auto netoutput = graph_builder.AddNode("Netoutput", "NetOutput", 1, 0);
+  auto relu_opdesc = relu->GetOpDesc();
+  relu_opdesc->UpdateInputName({{"Data", 0}});
+  relu_opdesc->UpdateOutputName({{"y", 0}});
+  relu_opdesc->AppendIrInput("Data", kIrInputRequired);
+  relu_opdesc->AppendIrOutput("y", kIrOutputRequired);
+
+  graph_builder.AddDataEdge(data, 0, relu, 0);
+  graph_builder.AddDataEdge(relu, 0, netoutput, 0);
+  auto graph = graph_builder.GetGraph();
+
+  GeRootModelPtr root_model = MakeShared<ge::GeRootModel>();
+  EXPECT_EQ(root_model->Initialize(graph), SUCCESS);
+  HybridModel model(root_model);
+  HybridModelBuilder builder(model);
+
+  std::unique_ptr<NodeItem> node_item;
+  NodeItem::Create(relu, node_item);
+  std::unique_ptr<NodeItem> node_item2;
+  NodeItem::Create(data, node_item2);
+  model.node_items_.emplace(data, std::move(node_item2));
+
+  IMPL_OP(Relu).InputsDataDependency({0}); // rt2 way
+  auto data_desc = data->GetOpDesc();
+  auto tensor = std::make_shared<GeTensor>();
+  GeTensorDesc tensor_desc;
+  AttrUtils::SetTensor(tensor_desc, "_value", tensor);
+  AttrUtils::SetInt(tensor_desc, "_mem_type", 0); // need d2h
+  data_desc->AddInputDesc(tensor_desc);
+  std::set<NodePtr> dependent_for_shape_inference;
+  auto space_registry = gert::SpaceRegistryFaker().Build();
+  gert::DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(space_registry);
+
+  ASSERT_EQ(builder.ParseDependencies(*node_item, dependent_for_shape_inference), SUCCESS);
+  EXPECT_EQ(dependent_for_shape_inference.empty(), false);
+  gert::OpImplRegistry::GetInstance().CreateOrGetOpImpl("Relu").inputs_dependency = 0;
 }
 
 TEST_F(UtestGeHybrid, TestTaskExecuteAsync) {

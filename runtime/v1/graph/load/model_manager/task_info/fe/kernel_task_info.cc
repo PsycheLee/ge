@@ -238,6 +238,12 @@ ge::Status ConstructDfxInfo(const ge::OpDescPtr &op_desc,
   (void)args_size_vec.insert(args_size_vec.cend(),
       run_info.GetAllWorkspaces().cbegin(), run_info.GetAllWorkspaces().cend());
 
+  // tiling data为0的场景 或者args Size 为0的场景，直接返回
+  const int64_t tiling_data_size = static_cast<int64_t>(run_info.GetAllTilingData().str().size());
+  if ((tiling_data_size == 0) || (args_size_vec.size() == 0U)) {
+    return ge::SUCCESS;
+  }
+
   uint64_t atomic_index = 0UL;
   if (is_args_exception_enable) {
     size_t total_size = args_size_vec.size() + shape_size_vec.size();
@@ -253,8 +259,6 @@ ge::Status ConstructDfxInfo(const ge::OpDescPtr &op_desc,
       max_size = static_cast<int64_t>(kMaxTilingDataSize);
     }
 
-    // tiling data为0的场景，没有直接返回
-    const int64_t tiling_data_size = static_cast<int64_t>(run_info.GetAllTilingData().str().size());
     const auto memcheck_info_capcity = ge::RoundUp(static_cast<uint64_t>(max_size), sizeof(uintptr_t));
     GELOGI("Get memcheck info capcity: %zu, op_name: %s", memcheck_info_capcity, op_desc->GetNamePtr());
     const auto memcheck_data_holder = gert::TilingData::CreateCap(memcheck_info_capcity);

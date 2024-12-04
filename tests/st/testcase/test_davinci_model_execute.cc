@@ -1839,6 +1839,73 @@ TEST_F(DavinciModelTest, davinci_model_execute_static_shape_ifa_memcheck) {
   runtime_stub->Reset();
 }
 
+
+TEST_F(DavinciModelTest, davinci_model_execute_static_shape_ifa_memcheck_args_list_is_null) {
+  auto graph = ShareGraph::IFASingleGraph();
+  EXPECT_NE(graph, nullptr);
+  auto ifa_node = graph->FindNode("IncreFlashAttention");
+  EXPECT_NE(ifa_node, nullptr);
+  auto ifa_op = ifa_node->GetOpDesc();
+  EXPECT_NE(ifa_op, nullptr);
+  AttrUtils::SetBool(ifa_op, "support_dynamicshape", false);
+  AttrUtils::SetStr(ifa_op, ATTR_NAME_SGT_CUBE_VECTOR_CORE_TYPE, "AiCore");
+  std::string json_str = R"({"_sgt_cube_vector_core_type": "AiCore"})";
+  AttrUtils::SetStr(ifa_op, "compile_info_json", json_str);
+  AttrUtils::SetStr(ifa_op, "op_unique_key", "ifa_key");
+  AttrUtils::SetInt(ifa_op, ATTR_NAME_MAX_TILING_SIZE, 1000);
+  AttrUtils::SetBool(ifa_op, "_memcheck", true);
+  AttrUtils::SetInt(ifa_op, "ori_op_para_size", 24);
+
+  auto run_info = std::make_shared<optiling::utils::OpRunInfo>(0, false, 0);
+  run_info->AddTilingData("6");
+  ifa_op->SetExtAttr(ATTR_NAME_OP_RUN_INFO, run_info);
+  ge::ArgsFormatDesc args_format;
+  args_format.Append(ge::AddrType::FFTS_ADDR, 0);
+  auto args_format_str = args_format.ToString();
+
+  std::shared_ptr<domi::ModelTaskDef> model_task_def = MakeShared<domi::ModelTaskDef>();
+  TBEKernelStore tbe_kernel_store;
+
+  InitKernelWithHandleTaskDef_TE(graph, *model_task_def, "IncreFlashAttention", tbe_kernel_store);
+  InitEventTaskDef(graph, *model_task_def);
+  InitFusionTaskDef(graph, *model_task_def);
+  InitModelExitTaskDef(graph, *model_task_def);
+
+  auto &task_def = *(model_task_def->mutable_task(0));
+  auto &kernel_def = *task_def.mutable_kernel_with_handle();
+  auto &context = *kernel_def.mutable_context();
+  context.set_args_format(args_format_str);
+
+  GeModelPtr ge_model = MakeShared<GeModel>();
+  ge_model->SetGraph(graph);
+  ge_model->SetModelTaskDef(model_task_def);
+  SetGeModelAttrs(ge_model);
+  EXPECT_NE(ge_model, nullptr);
+
+  // Test LoadModelOnline
+  GeRootModelPtr ge_root_model = MakeShared<GeRootModel>();
+  ge_root_model->Initialize(graph);
+  auto flow_root_model = MakeShared<FlowModel>(graph);
+  flow_root_model->AddSubModel(ge_root_model);
+  ge_root_model->SetSubgraphInstanceNameToModel(graph->GetName(), ge_model);
+
+  GraphId graph_id = 1001;
+  GraphNodePtr graph_node = MakeShared<GraphNode>(graph_id);
+  graph_node->SetFlowModel(flow_root_model);
+  graph_node->SetLoadFlag(true);
+  graph_node->SetAsync(true);
+
+  auto runtime_stub = MockForKernelLaunchForStaticShapeUseBinary();
+  ModelExecutor model_executor;
+  EXPECT_EQ(model_executor.Initialize({}, 0), SUCCESS);
+  model_executor.StartRunThread();
+  EXPECT_EQ(model_executor.LoadGraph(flow_root_model, graph_node), SUCCESS);
+  EXPECT_EQ(model_executor.LoadGraph(flow_root_model, graph_node), SUCCESS);
+  EXPECT_EQ(model_executor.UnloadGraph(flow_root_model, graph_id), SUCCESS);
+  EXPECT_EQ(model_executor.Finalize(), SUCCESS);
+  runtime_stub->Reset();
+}
+
 TEST_F(DavinciModelTest, davinci_model_execute_static_shape_batch_memcheck) {
   auto graph = ShareGraph::BatchSingleGraph();
   EXPECT_NE(graph, nullptr);
