@@ -163,50 +163,6 @@ void filltensordesc(GeTensorDesc &tensor_desc, uint32_t n, uint32_t c, uint32_t 
 
 std::vector<BufferFusionInfo> SortedBufferFusionFun() {
   std::vector<BufferFusionInfo> sorted_buffer_fusion_vec;
-  BufferFusionPassBase *(*create_fn)() = nullptr;
-  create_fn = []() -> BufferFusionPassBase * { return new (std::nothrow) TbeFixPipeFusionPass(); };
-  auto buffer_fusion_info = BufferFusionInfo("TbeFixPipeFusionPass", 5790, false, false, create_fn);
-  sorted_buffer_fusion_vec.emplace_back(buffer_fusion_info);
-  create_fn = nullptr;
-  create_fn = []() -> BufferFusionPassBase * { return new (std::nothrow) TbeMultiOutputFusionPass(); };
-  buffer_fusion_info = BufferFusionInfo("TbeMultiOutputFusionPass", 5790, false, false, create_fn);
-  sorted_buffer_fusion_vec.emplace_back(buffer_fusion_info);
-    create_fn = nullptr;
-  create_fn = []() -> BufferFusionPassBase * { return new (std::nothrow) TbeReduceElemwiseFusionPass(); };
-  buffer_fusion_info = BufferFusionInfo("TbeReduceElemwiseFusionPass", 5790, false, false, create_fn);
-  sorted_buffer_fusion_vec.emplace_back(buffer_fusion_info);
-  create_fn = nullptr;
-  create_fn = []() -> BufferFusionPassBase * { return new (std::nothrow) TbeReadSelectEltwiseFusionPass(); };
-  buffer_fusion_info = BufferFusionInfo("TbeReadSelectEltwiseFusionPass", 5790, false, false, create_fn);
-  sorted_buffer_fusion_vec.emplace_back(buffer_fusion_info);
-  create_fn = nullptr;
-  create_fn = []() -> BufferFusionPassBase * { return new (std::nothrow) TbeEltwiseWriteSelectFusionPass(); };
-  buffer_fusion_info = BufferFusionInfo("TbeEltwiseWriteSelectFusionPass", 5790, false, false, create_fn);
-  sorted_buffer_fusion_vec.emplace_back(buffer_fusion_info);
-  create_fn = nullptr;
-  create_fn = []() -> BufferFusionPassBase * { return new (std::nothrow) TbeEltwiseQuantFusionPass(); };
-  buffer_fusion_info = BufferFusionInfo("TbeEltwiseQuantFusionPass", 5790, false, false, create_fn);
-  sorted_buffer_fusion_vec.emplace_back(buffer_fusion_info);
-  create_fn = nullptr;
-  create_fn = []() -> BufferFusionPassBase * { return new (std::nothrow) TbeEltwiseFusionPass(); };
-  buffer_fusion_info = BufferFusionInfo("TbeEltwiseFusionPass", 5790, false, false, create_fn);
-  sorted_buffer_fusion_vec.emplace_back(buffer_fusion_info);
-  create_fn = nullptr;
-  create_fn = []() -> BufferFusionPassBase * { return new (std::nothrow) TbeDynamicElemwiseReduceFusionPass(); };
-  buffer_fusion_info = BufferFusionInfo("TbeDynamicElemwiseReduceFusionPass", 5790, false, false, create_fn);
-  sorted_buffer_fusion_vec.emplace_back(buffer_fusion_info);
-  create_fn = nullptr;
-  create_fn = []() -> BufferFusionPassBase * { return new (std::nothrow) TbeDynamicElemwiseBroadcastFusionPass(); };
-  buffer_fusion_info = BufferFusionInfo("TbeDynamicElemwiseBroadcastFusionPass", 5790, false, false, create_fn);
-  sorted_buffer_fusion_vec.emplace_back(buffer_fusion_info);
-  create_fn = nullptr;
-  create_fn = []() -> BufferFusionPassBase * { return new (std::nothrow) TbeElemwiseQuantFusionPass(); };
-  buffer_fusion_info = BufferFusionInfo("TbeElemwiseQuantFusionPass", 5790, false, false, create_fn);
-  sorted_buffer_fusion_vec.emplace_back(buffer_fusion_info);
-  create_fn = nullptr;
-  create_fn = []() -> BufferFusionPassBase * { return new (std::nothrow) TbeEltwiseCastFusionPass(); };
-  buffer_fusion_info = BufferFusionInfo("TbeEltwiseCastFusionPass", 5790, false, false, create_fn);
-  sorted_buffer_fusion_vec.emplace_back(buffer_fusion_info);
   return sorted_buffer_fusion_vec;
 }
 

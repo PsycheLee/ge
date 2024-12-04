@@ -284,17 +284,6 @@ set(FE_SRC_CC_LIST
         ${FE_ROOT_PATH}/optimizer/graph_optimizer/stream_graph_optimizer/l2_optimizer/l2_fusion_parser/l2_fusion_parser.cc
         ${FE_ROOT_PATH}/optimizer/graph_optimizer/stream_graph_optimizer/l2_optimizer/l2_fusion_rtl2ctrl/l2_fusion_rtl2ctrl.cc
         ${FE_ROOT_PATH}/optimizer/graph_optimizer/stream_graph_optimizer/l2_optimizer/l2_optimizer.cc
-        ${FE_ROOT_PATH}/optimizer/graph_optimizer/ub_fusion/tbe_pass/tbe_eltwise_fusion_pass.cc
-        ${FE_ROOT_PATH}/optimizer/graph_optimizer/ub_fusion/tbe_pass/tbe_eltwise_quant_fusion_pass.cc
-        ${FE_ROOT_PATH}/optimizer/graph_optimizer/ub_fusion/tbe_pass/tbe_eltwise_write_select_fussion_pass.cc
-        ${FE_ROOT_PATH}/optimizer/graph_optimizer/ub_fusion/tbe_pass/tbe_elemwise_quant_fusion_pass.cc
-        ${FE_ROOT_PATH}/optimizer/graph_optimizer/ub_fusion/tbe_pass/tbe_eltwise_cast_fusion_pass.cc
-        ${FE_ROOT_PATH}/optimizer/graph_optimizer/ub_fusion/tbe_pass/tbe_multi_output_fusion_pass.cc
-        ${FE_ROOT_PATH}/optimizer/graph_optimizer/ub_fusion/tbe_pass/tbe_read_select_eltwise_fussion_pass.cc
-        ${FE_ROOT_PATH}/optimizer/graph_optimizer/ub_fusion/tbe_pass/tbe_reduce_elemwise_fusion_pass.cc
-        ${FE_ROOT_PATH}/optimizer/graph_optimizer/ub_fusion/tbe_pass/tbe_fixpipe_fusion_pass.cc
-        ${FE_ROOT_PATH}/optimizer/graph_optimizer/ub_fusion/tbe_pass/tbe_dynamic_elemwise_reduce_fusion_pass.cc
-        ${FE_ROOT_PATH}/optimizer/graph_optimizer/ub_fusion/tbe_pass/tbe_dynamic_elemwise_broadcast_fusion_pass.cc
         ${FE_ROOT_PATH}/optimizer/graph_optimizer/ub_fusion/automatic_buffer_fusion.cc
         ${FE_ROOT_PATH}/optimizer/graph_optimizer/ub_fusion/buffer_fusion.cc
         ${FE_ROOT_PATH}/optimizer/graph_optimizer/ub_fusion/buffer_fusion_optimizer.cc
