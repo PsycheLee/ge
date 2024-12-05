@@ -68,6 +68,7 @@ ge::Status SetBufferInfoCount(const PullCacheParam &pull_cache_param,
 
 void SetDstAddr(const PullCacheParam &pull_cache_param, const CacheEntry &cache_entry,
                 TransferCacheReq &transfer_cache_req) {
+  transfer_cache_req.block_size = 0U;
   for (uint32_t i = 0U; i < transfer_cache_req.dst_addr_count; ++i) {
     if (pull_cache_param.decoder_blocks.empty()) {
       transfer_cache_req.transfer_infos[i].dst_addr = ge::ValueToPtr(ge::PtrToValue(cache_entry.cache_addrs[i].get()) +
@@ -209,35 +210,25 @@ ge::Status DataCacheEngine::GetResponseInfo(const EntityPtr &entity) {
 }
 
 ge::Status DataCacheEngine::SendCacheInfoToRemote(const EntityPtr &entity) const {
-  const auto &entity_info = entity->GetEntityInfo();
   const auto &request = *ge::PtrToPtr<uint8_t, TransferCacheReq>(entity->GetEntityInfo().send_buffer_req_ptr);
   uint64_t request_size = sizeof(TransferCacheReq) +
-                          sizeof(TransferInfo) * (static_cast<uint64_t>(request.buffer_info_count) * kSrcAndDstNum +
-                                                  request.dst_addr_count);
+      sizeof(TransferInfo) * (static_cast<uint64_t>(request.buffer_info_count) * kSrcAndDstNum +
+          request.dst_addr_count);
   GELOGI("transfer_cache_req size:%lu", request_size);
-  int8_t *local_flag_ptr = ge::PtrToPtr<void, int8_t>(entity_info.send_buffer_req_flag_ptr);
-  *local_flag_ptr = 1;
-  // put reqinfo
-  std::vector<HcclOneSideOpDesc> cache_info_hccl_desc{HcclOneSideOpDesc{
-      entity_info.send_buffer_req_ptr, entity_info.remote_req_ptr, request_size, HCCL_DATA_TYPE_INT8}};
-  GE_CHK_STATUS_RET(entity->BatchPutAsync(cache_info_hccl_desc, req_stream_),
+  auto fill_req_func = [request_size](TransferCacheReq &request, uint64_t &size) -> void {
+    // request already filled, just set size
+    (void) request;
+    size = request_size;
+  };
+  GE_CHK_STATUS_RET(entity->SendRequest(fill_req_func, req_stream_),
                     "put cache info to remote_cluster[%lu] failed", entity->GetClusterId());
-
-  // put flag
-  std::vector<HcclOneSideOpDesc> flag_hccl_desc{HcclOneSideOpDesc{
-      entity_info.send_buffer_req_flag_ptr, entity_info.remote_flag_ptr, sizeof(int8_t), HCCL_DATA_TYPE_INT8}};
-  GE_CHK_STATUS_RET(entity->BatchPutAsync(flag_hccl_desc, req_stream_),
-                    "put cache info flag to remote_cluster[%lu] failed", entity->GetClusterId());
-
-  auto &send_statistic_info = entity->GetSendStatisticInfo();
-  send_statistic_info.req_info_put_times++;
   return ge::SUCCESS;
 }
 
 ge::Status DataCacheEngine::SynchronizeStreamTask(const EntityPtr &entity, const TimePoint &start_time) const {
   GE_ASSERT_RT_OK(rtStreamSynchronizeWithTimeout(req_stream_, sync_cache_timeout_));
   void *local_sync_flag_addr = entity->GetEntityInfo().local_resp_flag_ptr;
-  int8_t *local_sync_flag = ge::PtrToPtr<void, int8_t>(local_sync_flag_addr);
+  volatile int8_t *volatile local_sync_flag = ge::PtrToPtr<void, int8_t>(local_sync_flag_addr);
 
   while (true) {
     const int8_t flag = *local_sync_flag;

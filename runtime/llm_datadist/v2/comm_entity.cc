@@ -18,6 +18,7 @@
 namespace llm {
 namespace {
 constexpr uint64_t kDefaultMetaMemSize = 1024U * 1024U;
+constexpr uint64_t kTransferBufferSize = 2U * kDefaultMetaMemSize;
 constexpr uint64_t kMetaNum = 2U;
 constexpr uint32_t kFlagSize = 8U;
 constexpr size_t kAlignment = 4096U;
@@ -44,10 +45,15 @@ ge::Status CommEntity::Initialize() {
   GE_CHECK_NOTNULL(req_);
   resp_ = ge::MakeShared<ge::AlignedPtr>(kMetaNum * kDefaultMetaMemSize, kAlignment);
   GE_CHECK_NOTNULL(resp_);
+  GE_CHK_RT_RET(rtMalloc(&transfer_buffer_, kTransferBufferSize, RT_MEMORY_HBM, GE_MODULE_NAME_U16));
   return ge::SUCCESS;
 }
 
 CommEntity::~CommEntity() {
+  if (transfer_buffer_ != nullptr) {
+    rtCtxSetCurrent(rt_context_);
+    GE_CHK_RT(rtFree(transfer_buffer_));
+  }
   Dump();
 }
 
@@ -104,11 +110,17 @@ void CommEntity::SetInfo() {
   info_.local_resp_flag_ptr = resp_->MutableGet();
   info_.local_resp_ptr = resp_->MutableGet() + kFlagSize;
 
-  // send area
+  // send host area
   info_.send_buffer_req_flag_ptr = req_->MutableGet() + kDefaultMetaMemSize;
   info_.send_buffer_req_ptr = info_.send_buffer_req_flag_ptr + kFlagSize;
   info_.send_buffer_resp_flag_ptr = resp_->MutableGet() + kDefaultMetaMemSize;
   info_.send_buffer_resp_ptr = info_.send_buffer_resp_flag_ptr + kFlagSize;
+
+  // send device area
+  info_.send_dev_buffer_req_flag_ptr = static_cast<uint8_t *>(transfer_buffer_);
+  info_.send_dev_buffer_req_ptr = info_.send_dev_buffer_req_flag_ptr + kFlagSize;
+  info_.send_dev_buffer_resp_flag_ptr = static_cast<uint8_t *>(transfer_buffer_) + kDefaultMetaMemSize;
+  info_.send_dev_buffer_resp_ptr = info_.send_dev_buffer_resp_flag_ptr + kFlagSize;
 
   // only need remote receive area
   // no need check index here.
@@ -119,8 +131,8 @@ void CommEntity::SetInfo() {
   GELOGI(
       "local_req_flag_ptr:%p, local_resp_flag_ptr:%p, send_req_ptr:%p, send_resp_ptr:%p, remote_flag_ptr:%p, "
       "remote_resp_ptr:%p",
-      info_.local_req_flag_ptr, info_.local_resp_flag_ptr, info_.send_buffer_req_flag_ptr,
-      info_.send_buffer_resp_flag_ptr, info_.remote_flag_ptr, info_.remote_resp_flag_ptr);
+      info_.local_req_flag_ptr, info_.local_resp_flag_ptr, info_.send_dev_buffer_req_flag_ptr,
+      info_.send_dev_buffer_resp_flag_ptr, info_.remote_flag_ptr, info_.remote_resp_flag_ptr);
   is_exchanged_mem_ = true;
 }
 
@@ -252,13 +264,19 @@ ge::Status CommEntity::SendRequest(const FillRequestFunc &fill_request_func, rtS
   fill_request_func(req_info, req_size);
   auto *local_sync_flag_ptr = ge::PtrToPtr<void, int8_t>(info_.send_buffer_req_flag_ptr);
   *local_sync_flag_ptr = 1;
+  GE_CHK_RT_RET(rtMemcpyAsync(info_.send_dev_buffer_req_flag_ptr,
+                              kDefaultMetaMemSize,
+                              info_.send_buffer_req_flag_ptr,
+                              kFlagSize + req_size,
+                              RT_MEMCPY_HOST_TO_DEVICE,
+                              stream));
   std::vector<HcclOneSideOpDesc> request_desc{
-      HcclOneSideOpDesc{info_.send_buffer_req_ptr, info_.remote_req_ptr, req_size, HCCL_DATA_TYPE_UINT8}};
+      HcclOneSideOpDesc{info_.send_dev_buffer_req_ptr, info_.remote_req_ptr, req_size, HCCL_DATA_TYPE_UINT8}};
   GE_CHK_STATUS_RET(BatchPutAsync(request_desc, stream), "put request to remote_cluster[%lu] failed", cluster_id_);
-
   std::vector<HcclOneSideOpDesc> flag_desc{
-      HcclOneSideOpDesc{info_.send_buffer_req_flag_ptr, info_.remote_flag_ptr, 1, HCCL_DATA_TYPE_UINT8}};
+      HcclOneSideOpDesc{info_.send_dev_buffer_req_flag_ptr, info_.remote_flag_ptr, 1, HCCL_DATA_TYPE_UINT8}};
   GE_CHK_STATUS_RET(BatchPutAsync(flag_desc, stream), "put flag to remote_cluster[%lu] failed", cluster_id_);
+  ++send_statistic_info_.req_info_put_times;
   return ge::SUCCESS;
 }
 
@@ -275,12 +293,18 @@ ge::Status CommEntity::SendResponse(const FillResponseFunc &fill_response_func) 
   fill_response_func(resp_info, resp_size);
   auto *local_sync_flag_ptr = ge::PtrToPtr<void, int8_t>(info_.send_buffer_resp_flag_ptr);
   *local_sync_flag_ptr = 1;
+  GE_CHK_RT_RET(rtMemcpyAsync(info_.send_dev_buffer_resp_flag_ptr,
+                              kDefaultMetaMemSize,
+                              info_.send_buffer_resp_flag_ptr,
+                              kFlagSize + resp_size,
+                              RT_MEMCPY_HOST_TO_DEVICE,
+                              stream_));
   std::vector<HcclOneSideOpDesc> response_desc{
-      HcclOneSideOpDesc{info_.send_buffer_resp_ptr, info_.remote_resp_ptr, resp_size, HCCL_DATA_TYPE_UINT8}};
+      HcclOneSideOpDesc{info_.send_dev_buffer_resp_ptr, info_.remote_resp_ptr, resp_size, HCCL_DATA_TYPE_UINT8}};
   GE_CHK_STATUS_RET(BatchPutAsync(response_desc), "put response to remote_cluster[%lu] failed", cluster_id_);
 
   std::vector<HcclOneSideOpDesc> flag_desc{
-      HcclOneSideOpDesc{info_.send_buffer_resp_flag_ptr, info_.remote_resp_flag_ptr, 1, HCCL_DATA_TYPE_UINT8}};
+      HcclOneSideOpDesc{info_.send_dev_buffer_resp_flag_ptr, info_.remote_resp_flag_ptr, 1, HCCL_DATA_TYPE_UINT8}};
   GE_CHK_STATUS_RET(BatchPutAsync(flag_desc), "put flag to remote_cluster[%lu] failed", cluster_id_);
   send_statistic_info_.sync_flag_put_times++;
   return ge::SUCCESS;
@@ -333,6 +357,10 @@ std::mutex &CommEntity::GetPullMutex() {
 
 std::mutex &CommEntity::GetProcessMutex() {
   return process_mutex_;
+}
+
+void *CommEntity::GetTransferBuffer() const {
+  return transfer_buffer_;
 }
 
 void BufferedSender::Initialize(CommEntity &comm_entity, rtStream_t stream) {
