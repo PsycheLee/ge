@@ -23,13 +23,11 @@ namespace ge {
 namespace {
 constexpr size_t KNameMax = 200UL;
 const std::string kNoPaddingContinuousInputAttrErrorLog =
-    "attr " + ATTR_NAME_OUTPUT_OFFSET_LIST_FOR_CONTINUOUS + " and " + ATTR_NAME_OUTPUT_OFFSET_FOR_BUFFER_FUSION +
-    " can only have one. Moreover, all input nodes either have or do not have the attr " +
-    ATTR_NAME_OUTPUT_OFFSET_LIST_FOR_CONTINUOUS + " at the same time";
+    "attr _output_offset_list_for_continuous and _output_offset_for_buffer_fusion can only have one. Moreover, "
+    "all input nodes either have or do not have the attr _output_offset_list_for_continuous at the same time";
 
-const std::string kNoPaddingContinuousOutputAttrErrorLog = "all output nodes either have or do not have the attr " +
-                                                           ATTR_NAME_INPUT_OFFSET_LIST_FOR_CONTINUOUS +
-                                                           " at the same time";
+const std::string kNoPaddingContinuousOutputAttrErrorLog = "all output nodes either have or do not have the attr"
+    " _input_offset_list_for_continuous at the same time";
 
 void GetDimIndexAttr(const Node *const node, std::stringstream &ss) {
   int64_t attr_dim_index;
