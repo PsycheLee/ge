@@ -40,36 +40,44 @@ uint32_t GetDurationLevel(const std::map<std::string, std::string> &options) {
 }
 }
 
-static void InitialzeConfig(TilingCodeGenConfig &generator_config, std::map<std::string, std::string> &options) {
-  generator_config.type = TilingImplType::HIGH_PERF;
-  generator_config.path = options[kOutputFilePath];
-  generator_config.tiling_data_type_name = options[kTilingDataTypeName];
-  generator_config.gen_tiling_data = (options[kGenTilingDataDef] == kIsTrue);
-  generator_config.with_tiling_ctx = (options[kWithTilingContext] == kIsTrue);
-  if ((options.find(kGenExtraInfo) != options.end()) && (options[kGenExtraInfo] == kIsTrue)) {
-    generator_config.gen_extra_infos = true;
-  } 
-  if (options[kOpenDT] == kIsTrue) {
-    generator_config.open_dt = true;
-    generator_config.training_phase = true;
-    generator_config.with_tiling_ctx = false;
-    generator_config.gen_extra_infos = false;
-    if ((options.find(kSocVersion) != options.end()) && (options[kSocVersion] == "Ascend910D")) {
-      generator_config.soc_version = SocVersion::Ascend910D;
-    } else {
-      generator_config.soc_version = SocVersion::Ascend910B;
+static void ApplyDefaultOptions(const std::vector<ge::AscGraph> &graphs, std::map<std::string, std::string> &options) {
+    std::map<std::string, std::string> default_options = {{kOutputFilePath, kDefaultFilePath},
+                                                          {kTilingDataTypeName, graphs[0].GetName() + "TilingData"},
+                                                          {kGenTilingDataDef, kIsTrue},
+                                                          {kOpenDT, kIsFalse},
+                                                          {kDTDebug, kIsFalse},
+                                                          {kWithTilingContext, kIsFalse}};
+
+    for (const auto &[key, value] : default_options) {
+        if (options.find(key) == options.end()) {
+            options[key] = value;
+        }
     }
-  }
-  if (options[kDTDebug] == kIsTrue) {
-    generator_config.debug_mode = true;
-  }
-  if (options[kHighPrecision] == kIsTrue) {
-    generator_config.high_precision = true;
-  }
+}
+
+static void InitialzeConfig(TilingCodeGenConfig &generator_config, std::map<std::string, std::string> &options) {
+    generator_config.type = TilingImplType::HIGH_PERF;
+    generator_config.path = options[kOutputFilePath];
+    generator_config.tiling_data_type_name = options[kTilingDataTypeName];
+    generator_config.gen_tiling_data = (options[kGenTilingDataDef] == kIsTrue);
+    generator_config.with_tiling_ctx = (options[kWithTilingContext] == kIsTrue);
+    generator_config.debug_mode = (options[kDTDebug] == kIsTrue);
+    generator_config.high_precision = (options[kHighPrecision] == kIsTrue);
+    generator_config.gen_extra_infos =
+            (options.find(kGenExtraInfo) != options.end() && options[kGenExtraInfo] == kIsTrue);
+    if (options[kOpenDT] == kIsTrue) {
+        generator_config.open_dt = true;
+        generator_config.training_phase = true;
+        generator_config.with_tiling_ctx = false;
+        generator_config.gen_extra_infos = false;
+        generator_config.soc_version = (options.find(kSocVersion) != options.end() && options[kSocVersion] == "Ascend910D")
+                                       ? SocVersion::Ascend910D
+                                       : SocVersion::Ascend910B;
+    }
 }
 
 static bool GenDecisionTree(std::vector<ModelInfo> &model_info_list, TilingCodeGenerator &generator,
-                            TilingCodeGenConfig &generator_config, const std::string &op_name, const std::map<std::string, std::string> &options) {
+                            TilingCodeGenConfig &generator_config, const std::string &op_name) {
   DecisionTreeGenerator dt_gen(model_info_list, generator_config.path, generator_config.debug_mode, generator_config.high_precision);
   if (dt_gen.GenDecisionTree() == FAILED) {
     ATTLOGE(FAILED, "Gen decision tree failed. Turn to original version.");
@@ -78,10 +86,6 @@ static bool GenDecisionTree(std::vector<ModelInfo> &model_info_list, TilingCodeG
     generator_config.open_dt = true;
     generator_config.training_phase = false;
   }
-  generator_config.with_tiling_ctx = (options[kWithTilingContext] == kIsTrue);
-  if ((options.find(kGenExtraInfo) != options.end()) && (options[kGenExtraInfo] == kIsTrue)) {
-    generator_config.gen_extra_infos = true;
-  } 
   return generator.GenTilingCode(op_name, model_info_list, generator_config) == SUCCESS;
 }
 
@@ -94,25 +98,7 @@ bool GenTilingImpl(const std::string &op_name, const std::vector<ge::AscGraph> &
     }
     const auto duration_level = GetDurationLevel(options);
     DurationInitGuard duration_init_guard(duration_level);
-    if (options.find(kOutputFilePath) == options.end()) {
-      options[kOutputFilePath] = kDefaultFilePath;
-    }
-    if (options.find(kTilingDataTypeName) == options.end()) {
-      std::string graph_name = graphs[0].GetName();
-      options[kTilingDataTypeName] = graph_name + "TilingData";
-    }
-    if (options.find(kGenTilingDataDef) == options.end()) {
-      options[kGenTilingDataDef] = kIsTrue;
-    }
-    if (options.find(kOpenDT) == options.end()) {
-      options[kOpenDT] = kIsFalse;
-    }
-    if (options.find(kDTDebug) == options.end()) {
-      options[kDTDebug] = kIsFalse;
-    }
-    if (options.find(kWithTilingContext) == options.end()) {
-      options[kWithTilingContext] = kIsFalse;
-    }
+    ApplyDefaultOptions(graphs, options);
     std::vector<ModelInfo> model_info_list;
     if (GenerateModelInfo(graphs, model_info_list, options) != SUCCESS) {
       ATTLOGE_NO_RETURN("Get model info failed.");
@@ -126,7 +112,7 @@ bool GenTilingImpl(const std::string &op_name, const std::vector<ge::AscGraph> &
       return false;
     }
     if (generator_config.open_dt && generator_config.training_phase) {
-      if (!GenDecisionTree(model_info_list, generator, generator_config, op_name, options)) {
+      if (!GenDecisionTree(model_info_list, generator, generator_config, op_name)) {
         return false;
       }
     }
