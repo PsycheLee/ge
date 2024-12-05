@@ -41,7 +41,7 @@ class DataCacheEngine {
  private:
   static ge::Status CheckParam(const CacheEntry &cache_entry, const PullCacheParam &pull_cache_param);
 
-  ge::Status PullCacheFromRemote(const EntityPtr &entity, const TimePoint &start_time);
+  ge::Status PullCacheFromRemote(const EntityPtr &entity, const TimePoint &start_time) const;
   ge::Status SendCacheInfoToRemote(const EntityPtr &entity) const;
   ge::Status SynchronizeStreamTask(const EntityPtr &entity, const TimePoint &start_time) const;
   static ge::Status GetResponseInfo(const EntityPtr &entity);

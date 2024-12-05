@@ -66,6 +66,8 @@ class ProcessPointLoader {
                                        const NodePtr &node);
   static Status CheckFunctionPpConfigIsValid(const CompileConfigJson::FunctionPpConfig &func_pp_cfg,
                                              const std::string &pp_name);
+  static Status SetNMappingAttrIfHasStreamInput(const CompileConfigJson::FunctionPpConfig &func_pp_cfg,
+                                                const ComputeGraphPtr &graph);
   static Status CreateFunctionProcessPointComputeGraph(const DataFlowGraph &data_flow_graph,
                                                        const std::string &graph_name, uint32_t input_num,
                                                        uint32_t output_num, ComputeGraphPtr &compute_graph);

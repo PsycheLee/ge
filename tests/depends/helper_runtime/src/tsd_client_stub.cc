@@ -43,6 +43,8 @@ uint32_t TsdInitFlowGw(const uint32_t device_id, const InitFlowGwInfo * const in
 }
 
 uint32_t TsdCapabilityGet(const uint32_t device_id, const int32_t type, const uint64_t ptr) {
+  uint64_t *value = reinterpret_cast<uint64_t *>(static_cast<uintptr_t>(ptr));
+  *value = 1;
   return 0U;
 }
 

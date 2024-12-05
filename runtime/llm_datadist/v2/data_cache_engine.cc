@@ -259,7 +259,7 @@ ge::Status DataCacheEngine::SynchronizeStreamTask(const EntityPtr &entity, const
   return ge::SUCCESS;
 }
 
-ge::Status DataCacheEngine::PullCacheFromRemote(const EntityPtr &entity, const TimePoint &start_time) {
+ge::Status DataCacheEngine::PullCacheFromRemote(const EntityPtr &entity, const TimePoint &start_time) const {
   GE_CHK_STATUS_RET(SendCacheInfoToRemote(entity), "send cache info to remote cluster:%lu failed",
                     entity->GetClusterId());
 

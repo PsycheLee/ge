@@ -53,6 +53,7 @@ Status UdfExecutorClient::Initialize() {
   if (DeployLocation::IsNpu()) {
     GE_CHK_STATUS_RET(TsdClient::GetInstance().CheckSupportProcStartByPM(GetDeviceId(), start_by_pm_),
                       "[Check] support pm start udf failed");
+    GE_CHK_BOOL_RET_STATUS(start_by_pm_, FAILED, "tsd not support start udf by pm, please upgrade driver");
   }
   return SUCCESS;
 }
@@ -764,11 +765,7 @@ Status UdfExecutorClient::ForkChildProcess(const deployer::ExecutorRequest_LoadM
     // only LD_LIBRARY_PATH need set, other env can be inherited by subprocess
     config.envs.emplace("LD_LIBRARY_PATH", new_ld_library_path);
     GELOGD("LD_LIBRARY_PATH is been set to %s", new_ld_library_path.c_str());
-    if (DeployLocation::IsNpu()) {
-      // device need add to user memory cgroup.
-      config.need_add_user_cgroup = true;
-      config.sub_process_user = "CustAiCpuUser";
-    }
+
     GE_CHK_STATUS_RET(SubprocessManager::GetInstance().ForkSubprocess(config, child_pid), "Failed to fork %s.",
                       kProcessName.c_str());
     const auto &instance_name = model_req.model_instance_name();

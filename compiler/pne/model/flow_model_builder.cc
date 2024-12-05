@@ -722,20 +722,22 @@ Status FlowModelBuilder::BuildDataFlowSubGraphs(const DataFlowGraph &data_flow_g
   const std::string graph_key = FlowModelCache::GetGraphKeyFromContext();
   size_t i = 0U;
   const auto ge_context = GetThreadLocalContext();
-  auto local_omg_context = GetLocalOmgContext();
+  const auto &omg_context = GetLocalOmgContext();
   // use default 16 multi thread
   constexpr uint32_t thread_num = 16U;
   ThreadPool thread_pool("ge_hetc_bld", thread_num);
   for (const auto &graph_pair : data_flow_graph.GetAllSubgraphs()) {
     auto &sub_flow_model = sub_flow_models[i++];
     auto func = [this, &data_flow_graph, &graph_pair, &options, &ge_context, &cache_dir, &graph_key,
-                 &sub_flow_model, &local_omg_context]() -> Status {
+                 &sub_flow_model, &omg_context]() -> Status {
       auto graph = graph_pair.second;
       const std::string graph_name = graph->GetName();
       std::string pne_id = PNE_ID_NPU;
       (void)AttrUtils::GetStr(graph, ATTR_NAME_PROCESS_NODE_ENGINE_ID, pne_id);
       GE_TIMESTAMP_START(BuildDataFlowSubGraph);
       GetThreadLocalContext() = ge_context;
+      // must copy OmgContext for every thread as build will modify OmgContext.
+      OmgContext local_omg_context = omg_context;
       SetLocalOmgContext(local_omg_context);
       FlowModelCache sub_flow_model_cache;
       GE_CHK_STATUS_RET(sub_flow_model_cache.InitSubmodelCache(graph, cache_dir, graph_key),

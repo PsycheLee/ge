@@ -161,7 +161,7 @@ TEST_F(LLMDataDistV2Test, Prompt_MultiDevices) {
   EXPECT_EQ(llm_engine.RemoveCacheKey(cache_key), ge::SUCCESS);
 
   // not exist
-  EXPECT_EQ(llm_engine.DeallocateCache(2), ge::LLM_PARAM_INVALID);
+  EXPECT_EQ(llm_engine.DeallocateCache(2), ge::LLM_KV_CACHE_NOT_EXIST);
   llm_engine.LLMDataDistFinalize();
 }
 
@@ -199,7 +199,7 @@ TEST_F(LLMDataDistV2Test, Prompt_SingleDevices) {
   EXPECT_EQ(llm_engine.DeallocateCache(cached_tensors_2.cache_id), ge::SUCCESS);
 
   // not exist
-  EXPECT_EQ(llm_engine.DeallocateCache(2), ge::LLM_PARAM_INVALID);
+  EXPECT_EQ(llm_engine.DeallocateCache(2), ge::LLM_KV_CACHE_NOT_EXIST);
   unsetenv("HCCL_RDMA_TC");
   unsetenv("HCCL_RDMA_SL");
 }

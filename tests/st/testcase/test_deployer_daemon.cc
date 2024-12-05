@@ -196,18 +196,6 @@ TEST_F(ModelDeployerDaemonTest, TestInitializeAndFinalize_TsdStartByPm) {
   DeployLocation::is_npu_ = is_npu;
 }
 
-TEST_F(ModelDeployerDaemonTest, TestTsdProcExit) {
-  MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpaDeployer>());
-  SubprocessManager::GetInstance().executable_paths_.emplace("tsdaemon", "/var/tsdaemon");
-  SubprocessManager::GetInstance().excpt_handle_callbacks_.clear();
-  ge::ModelDeployerDaemon daemon;
-  Status ret = daemon.StartTsDaemon();
-  for(auto callback : SubprocessManager::GetInstance().excpt_handle_callbacks_){
-    callback.second(ProcStatus::EXITED);
-  }
-  EXPECT_EQ(ret, SUCCESS);
-}
-
 TEST_F(ModelDeployerDaemonTest, TestInitializeAndFinalizeOnCpu) {
   MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpaDeployer>());
   auto is_npu = DeployLocation::IsNpu();

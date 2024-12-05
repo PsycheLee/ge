@@ -31,11 +31,9 @@
 namespace ge {
 namespace {
 std::atomic_bool g_is_shutdown(false);
-constexpr uint32_t kForkWaitTsdTime = 5000U;  // 5s
 constexpr int32_t kShutdownThreadWaitTimeInSec = 1;
 constexpr int32_t kExpectedArgCount = 4;
 constexpr int32_t kDefaultTimeout = 10 * 1000;  // 10s
-constexpr const char_t *kTsdaemon = "tsdaemon";
 }
 
 ge::DeployerServer ModelDeployerDaemon::grpc_server_{};
@@ -81,17 +79,13 @@ Status ModelDeployerDaemon::StartDeployerDaemon() {
     bool support_tsd_start_by_pm = false;
     GE_CHK_STATUS_RET(TsdClient::GetInstance().CheckSupportProcStartByPM(0, support_tsd_start_by_pm),
                       "[Check] support pm start tsd failed");
+    GE_CHK_BOOL_RET_STATUS(support_tsd_start_by_pm, FAILED, "tsd not support start tsd by pm, please upgrade driver");
     // HwHiAiUser group need r + x permision(0027)
     (void)mmUmask(0027);
-    if (support_tsd_start_by_pm) {
-      GE_CHK_STATUS_RET_NOLOG(ProcessUtils::SwapProcessUser("HwHiAiUser"));
-      GE_CHK_STATUS_RET(TsdClient::GetInstance().NotifyPmStartTsd(), "Failed to notify pm to start tsd.");
-      GELOGI("[Start][TSD] by process manager success");
-    } else {
-      GE_CHK_STATUS_RET_NOLOG(ProcessUtils::SwapUserForExecute("HwHiAiUser"));
-      GE_CHK_STATUS_RET(StartTsDaemon(), "Failed to start tsd inner.");
-      GELOGI("[Start][TSD] by deployer daemon success");
-    }
+    // ensure udf execute by HwHiAiUser
+    GE_CHK_STATUS_RET_NOLOG(ProcessUtils::SwapProcessUser("HwHiAiUser"));
+    GE_CHK_STATUS_RET(TsdClient::GetInstance().NotifyPmStartTsd(), "Failed to notify pm to start tsd.");
+    GELOGI("[Start][TSD] by process manager success");
   }
   shutdown_thread_ = std::thread(&ModelDeployerDaemon::GrpcWaitForShutdown, this);
   GE_CHK_STATUS_RET(RunGrpcService());
@@ -142,42 +136,6 @@ void ModelDeployerDaemon::SignalHandler(int32_t sig_num) {
 Status ModelDeployerDaemon::RunGrpcService() {
   grpc_server_.SetServiceProvider(MakeUnique<DeployerDaemonService>());
   GE_CHK_STATUS_RET(grpc_server_.Run(), "Failed to run grpc server");
-  return SUCCESS;
-}
-
-Status ModelDeployerDaemon::StartTsDaemon() const {
-  pid_t tsd_pid = -1;
-  SubprocessManager::SubprocessConfig config{};
-  config.process_type = kTsdaemon;
-  config.death_signal = SIGKILL;
-  config.envs = {
-      {"AICPU_ADD_BUFFERGROUP", "1"},
-      {"AICPU_MAX_NUM", "64"},
-      {"AICPU_MEMORY_GRPID", "1"},
-      {"REGISTER_TO_ASCENDMONITOR", "0"},
-  };
-  const std::string process_name = "tsdaemon";
-  config.args = {process_name};
-
-  GE_CHK_STATUS_RET_NOLOG(SubprocessManager::GetInstance().ForkSubprocess(config, tsd_pid));
-
-  // watch tsdaemon
-  GELOGI("Start to watch tsdaemon, pid[%d].", static_cast<int32_t>(tsd_pid));
-  std::function<void(const ProcStatus &)> excpt_handle_callback = [](const ProcStatus &proc_status) {
-    GEEVENT("Tsdaemon process status is %d.", static_cast<int32_t>(proc_status));
-    SubprocessManager::GetInstance().SetProcessStatus(kTsdaemon, proc_status);
-    if (proc_status == ProcStatus::EXITED) {
-      GELOGI("Tsdaemon process exit, so grpc will exit.");
-      g_is_shutdown.store(true);
-    }
-  };
-  SubprocessManager::GetInstance().RegExcptHandleCallback(tsd_pid, excpt_handle_callback);
-  SubprocessManager::GetInstance().SetProcessStatus(kTsdaemon, ProcStatus::NORMAL);
-
-  const auto &mem_group_name = MemoryGroupManager::GetInstance().GetQsMemGroupName();
-  GE_CHK_STATUS_RET(MemoryGroupManager::GetInstance().MemGrpAddProc(mem_group_name, tsd_pid, true, false),
-                    "[Init][TsDaemon] failed to add group, tsd pid = %d", tsd_pid);
-  (void) mmSleep(kForkWaitTsdTime);  // wait for tsd fully initialized
   return SUCCESS;
 }
 

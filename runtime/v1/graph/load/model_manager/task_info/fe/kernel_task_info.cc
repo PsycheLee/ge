@@ -160,14 +160,14 @@ void FormatArgsException(uint64_t *host_addr, const std::vector<int64_t> &args_s
                          const std::vector<int64_t> &shape_size, uint64_t atomic_index) {
   uint64_t *addr = host_addr;
   for (size_t index = 0UL; index < args_size.size(); index++) {
-    *addr = args_size[index];
-    GELOGI("[TilingAppendDfxInfo] size idx[%zu], val[%lu], atomic index[%lu]", index, *addr, atomic_index);
+    *addr = static_cast<uint64_t>(args_size[index]);
+    GELOGI("[TilingAppendDfxInfo] size idx[%zu], val[%llu], atomic index[%llu]", index, *addr, atomic_index);
     addr++;
   }
 
   for (size_t index = 0UL; index < shape_size.size(); index++) {
-    *addr = shape_size[index];
-    GELOGI("[TilingAppendDfxInfo] shape idx[%zu], val[%lu], atomic index[%lu]",
+    *addr = static_cast<uint64_t>(shape_size[index]);
+    GELOGI("[TilingAppendDfxInfo] shape idx[%zu], val[%llu], atomic index[%llu]",
       args_size.size() + index, *addr, atomic_index);
     addr++;
   }
@@ -184,7 +184,8 @@ ge::Status ConstructDfxInfo(const ge::OpDescPtr &op_desc,
 
   uint64_t dump_switch = 0U;
   bool is_args_exception_enable = Adx::AdumpIsDumpEnable(Adx::DumpType::ARGS_EXCEPTION, dump_switch);
-  if (!is_mem_check_enable && !(is_args_exception_enable && ((dump_switch & 0x4U) > 0))) {
+  is_args_exception_enable = (is_args_exception_enable && ((dump_switch & 0x4U) > 0));
+  if (!is_mem_check_enable && !is_args_exception_enable) {
     return ge::SUCCESS;
   }
 
@@ -230,12 +231,18 @@ ge::Status ConstructDfxInfo(const ge::OpDescPtr &op_desc,
           op_desc->GetNamePtr(), i, args_index, io_index, tensor_size);
       args_size_vec[args_index] = tensor_size;
       // shape
-      AppendShapeInfo(tensor.GetShape(), shape_size_vec);
+      shape_size_vec.push_back(0);
     }
   }
 
   (void)args_size_vec.insert(args_size_vec.cend(),
       run_info.GetAllWorkspaces().cbegin(), run_info.GetAllWorkspaces().cend());
+
+  // tiling data为0的场景 或者args Size 为0的场景，直接返回
+  const int64_t tiling_data_size = static_cast<int64_t>(run_info.GetAllTilingData().str().size());
+  if ((tiling_data_size == 0) || (args_size_vec.size() == 0U)) {
+    return ge::SUCCESS;
+  }
 
   uint64_t atomic_index = 0UL;
   if (is_args_exception_enable) {
@@ -252,8 +259,6 @@ ge::Status ConstructDfxInfo(const ge::OpDescPtr &op_desc,
       max_size = static_cast<int64_t>(kMaxTilingDataSize);
     }
 
-    // tiling data为0的场景，没有直接返回
-    const int64_t tiling_data_size = static_cast<int64_t>(run_info.GetAllTilingData().str().size());
     const auto memcheck_info_capcity = ge::RoundUp(static_cast<uint64_t>(max_size), sizeof(uintptr_t));
     GELOGI("Get memcheck info capcity: %zu, op_name: %s", memcheck_info_capcity, op_desc->GetNamePtr());
     const auto memcheck_data_holder = gert::TilingData::CreateCap(memcheck_info_capcity);
@@ -263,7 +268,12 @@ ge::Status ConstructDfxInfo(const ge::OpDescPtr &op_desc,
     memcheck_data->SetDataSize(static_cast<size_t>(memcheck_start_size));
 
     // append size
+    for (size_t i = 0U; i < args_size_vec.size(); i++) {
+      GELOGI("[TilingAppendDfxInfo] size idx[%zu], val[%lld]", i, args_size_vec[i]);
+    }
     GE_ASSERT_SUCCESS(memcheck_data->Append(args_size_vec.data(), args_size_vec.size()));
+    GELOGI("Op name[%s] memcheck info size: %lld, start size: %lld",
+      op_desc->GetNamePtr(), memcheck_data->GetDataSize(), memcheck_start_size);
     dfx_info = std::string(reinterpret_cast<ge::char_t *>(memcheck_data->GetData()), memcheck_data->GetDataSize());
   }
 

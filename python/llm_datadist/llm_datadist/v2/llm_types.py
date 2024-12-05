@@ -266,14 +266,16 @@ class CacheKey(object):
     CacheKey, REMOTE allocate_cache时用于建立索引, LOCAL pull_cache时作为索引传入
 
     Args:
-        cluster_id: cluster id, 用于pull_kv时需要准确填写, allocate_cache时会忽略该字段
+        prompt_cluster_id or cluster_id: remote cluster id, 用于pull_kv时需要准确填写, allocate_cache时会忽略该字段
         req_id: request id
         model_id (Optional): model id, 默认为0, 在投机等同时加载多个model的场景需要按需设置
+        prefix_id (Optional): prefix id, 默认为2 ** 64 - 1
 
     Raises:
-        TypeError: if `cluster_id` is not int
+        TypeError: if `prompt_cluster_id` or `cluster_id` is not int
         TypeError: if `req_id` is not int
         TypeError: if `model_id` is not int
+        TypeError: if `prefix_id` is not int
 
     Example:
         >>> from llm_datadist import CacheKey
@@ -348,7 +350,7 @@ class CacheKeyByIdAndIndex(object):
         batch_index (Optional): batch index, 默认为0, 在投机等同时加载多个model的场景需要按需设置
 
     Raises:
-        TypeError: if `prompt_cluster_id` is not int
+        TypeError: if `cluster_id` is not int
         TypeError: if `cache_id` is not int
         TypeError: if `batch_index` is not int
     """

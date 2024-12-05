@@ -155,7 +155,7 @@ void ResourceManager::ClearWorkingDir() {
     std::string clear_dir_cmd = "rm -rf ";
     clear_dir_cmd += working_dir + "/*";
     GELOGI("Clear working dir: %s, execute: %s", working_dir.c_str(), clear_dir_cmd.c_str());
-    (void) ProcessUtils::SystemByExecuteUser(clear_dir_cmd);
+    (void) ProcessUtils::System(clear_dir_cmd);
   }
 }
 

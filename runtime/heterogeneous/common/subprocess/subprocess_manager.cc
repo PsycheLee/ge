@@ -12,7 +12,6 @@
 #include <chrono>
 #include <sys/prctl.h>
 #include "common/debug/ge_log.h"
-#include "common/utils/deploy_location.h"
 #include "common/utils/process_utils.h"
 #include "common/debug/log.h"
 #include "pne/pne_model.h"
@@ -86,7 +85,6 @@ Status SubprocessManager::Initialize() {
     executable_paths_.emplace("queue_schedule", flowgw_bin_dir);
   }
   executable_paths_.emplace("deployer_daemon", bin_dir + "/deployer_daemon");
-  executable_paths_.emplace("tsdaemon", "/var/tsdaemon");
   run_flag_.store(true);
   watch_sub_proc_thread_ = std::thread([this]() {
     SET_THREAD_NAME(pthread_self(), "ge_dpl_watch");
@@ -106,7 +104,7 @@ void SubprocessManager::Finalize() {
   process_status_.clear();
 }
 
-void SubprocessManager::NotifySubprocessShutdown(const pid_t &pid, bool print_err) {
+void SubprocessManager::NotifySubprocessShutdown(const pid_t &pid) {
   if (pid == -1) {
     return;
   }
@@ -127,19 +125,12 @@ void SubprocessManager::NotifySubprocessShutdown(const pid_t &pid, bool print_er
       planned_shutdown_[pid] = true;
     }
     GEEVENT("Notify sub process[%d] to stop.", pid);
-    if (DeployLocation::IsNpu()) {
-      // send term signal.
-      const std::string term_cmd = "kill -TERM " + std::to_string(pid);
-      // when euid changed, system will back to uid.
-      (void)ProcessUtils::System(term_cmd, print_err);
-    } else {
-      // send term signal.
-      (void)kill(pid, SIGTERM);
-    }
+    // send term signal.
+    (void)kill(pid, SIGTERM);
   }
 }
 
-Status SubprocessManager::ShutdownSubprocess(const pid_t &pid, const uint32_t wait_time_in_sec, bool print_err) {
+Status SubprocessManager::ShutdownSubprocess(const pid_t &pid, const uint32_t wait_time_in_sec) {
   if (pid == -1) {
     return SUCCESS;
   }
@@ -159,13 +150,8 @@ Status SubprocessManager::ShutdownSubprocess(const pid_t &pid, const uint32_t wa
     }
     ++times;
   } while (times < wait_time_in_sec * 10U);
-  if (DeployLocation::IsNpu()) {
-    const std::string force_kill_cmd = "kill -9 " + std::to_string(pid);
-    // when euid changed, system will back to uid.
-    (void)ProcessUtils::System(force_kill_cmd, print_err);
-  } else {
-    (void)kill(pid, SIGKILL);
-  }
+
+  (void)kill(pid, SIGKILL);
   const auto wait_ret = mmWaitPid(pid, &wait_status, M_WAIT_NOHANG);
   GEEVENT("Sub process[%d] stopped timeout and was killed, waitpid ret[%d], waitpid status[%d].", pid, wait_ret,
           wait_status);
@@ -219,18 +205,6 @@ void SubprocessManager::UnRegExcptHandleCallback(pid_t pid) {
 Status SubprocessManager::Execute(const std::string &path,
                                   const SubprocessManager::SubprocessConfig &subprocess_config,
                                   char_t *const argv[]) {
-  if (subprocess_config.need_add_user_cgroup) {
-    GE_CHK_STATUS_RET_NOLOG(ProcessUtils::AddToCgroup());
-  }
-
-  if (!subprocess_config.sub_process_user.empty()) {
-    GE_CHK_STATUS_RET_NOLOG(ProcessUtils::SwapProcessUser(subprocess_config.sub_process_user));
-  } else {
-    if (DeployLocation::IsNpu()) {
-      GE_CHK_STATUS_RET_NOLOG(ProcessUtils::SwapProcessUser("HwHiAiUser"));
-    }
-  }
-
   if (subprocess_config.death_signal > 0) {
     // swap user will clean PR_SET_PDEATHSIG,so need after swap user.
     ::prctl(PR_SET_PDEATHSIG, subprocess_config.death_signal);
@@ -319,20 +293,5 @@ Status SubprocessManager::GetBinDir(std::string &bin_dir) {
   GE_CHK_BOOL_RET_STATUS(!bin_dir.empty(), FAILED, "Failed to get bin dir");
   GELOGI("bin dir = %s.", bin_dir.c_str());
   return SUCCESS;
-}
-
-void SubprocessManager::GetStoppedSubProc(std::vector<std::string> &pids) {
-  pids = {};
-  std::lock_guard<std::mutex> lk(callbacks_mu_);
-  for (const auto &proc : process_status_) {
-    if (proc.second == ProcStatus::STOPPED) {
-      pids.emplace_back(proc.first);
-    }
-  }
-}
-
-void SubprocessManager::SetProcessStatus(const std::string &process_name, const ProcStatus &proc_status) {
-  std::lock_guard<std::mutex> lock(callbacks_mu_);
-  process_status_[process_name] = proc_status;
 }
 }  // namespace ge

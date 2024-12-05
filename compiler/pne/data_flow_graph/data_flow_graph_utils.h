@@ -31,6 +31,8 @@ class DataFlowGraphUtils {
                                                   dataflow::ProcessPoint &process_point);
 
   static Status BindProcessPointToFlowNode(dataflow::ProcessPoint &process_point, OpDescPtr &op_desc);
+
+  static Status EnsureNMappingAttr(const ComputeGraphPtr &graph);
 };
 }  // namespace ge
 

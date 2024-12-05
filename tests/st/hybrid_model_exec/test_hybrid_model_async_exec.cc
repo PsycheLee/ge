@@ -73,6 +73,12 @@ class MockStreamSync : public ge::RuntimeStub {
   MOCK_METHOD4(rtMalloc, int32_t(void **dev_ptr, uint64_t size, rtMemType_t type, uint16_t moduleId));
   MOCK_METHOD1(rtFree, int32_t(void *dev_ptr));
 };
+  REG_OP(ReduceSum)
+    .INPUT(x, TensorType::NumberType())
+    .INPUT(axes, TensorType::IndexNumberType())
+    .OUTPUT(y, TensorType::NumberType())
+    .ATTR(keep_dims, Bool, false)
+    .OP_END_FACTORY_REG(ReduceSum);
 constexpr int64_t kMemtypeHostCompileIndependent = 2;
 uint8_t kBufferAddr[1024] = {};
 using SingleOpArgsTuple = std::tuple<std::vector<GeTensorDesc>,

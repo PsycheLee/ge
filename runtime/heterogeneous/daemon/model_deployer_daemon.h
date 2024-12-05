@@ -42,8 +42,6 @@ class ModelDeployerDaemon {
 
   Status StartSubDeployer(int32_t argc, char_t **argv);
 
-  Status StartTsDaemon() const;
-
   void GrpcWaitForShutdown() const;
 
   static Status AddToFwkCgroup();

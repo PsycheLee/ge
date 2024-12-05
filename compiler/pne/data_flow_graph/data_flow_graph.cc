@@ -17,6 +17,7 @@
 #include "pne/data_flow_graph/process_point_loader.h"
 #include "pne/partition/flow_graph_partition/flow_graph_partitioner.h"
 #include "pne/data_flow_graph/data_flow_graph_prune_pass.h"
+#include "pne/data_flow_graph/data_flow_graph_utils.h"
 #include "pne/data_flow_graph/convert_batch_attr_to_udf_pass.h"
 #include "graph/utils/op_type_utils.h"
 #include "inc/pass_manager.h"
@@ -111,15 +112,8 @@ Status DataFlowGraph::CheckAndFixDataFlowAttrs() const {
       GELOGE(PARAM_INVALID, "It is not supported exception catch is enable while align is disable.");
       return PARAM_INVALID;
     }
-    bool contains_n_mapping_node = false;
-    (void)AttrUtils::GetBool(root_graph_, dflow::ATTR_NAME_DATA_FLOW_CONTAINS_N_MAPPING_NODE, contains_n_mapping_node);
-    if (!contains_n_mapping_node) {
-      GE_CHK_BOOL_RET_STATUS(AttrUtils::SetBool(root_graph_, dflow::ATTR_NAME_DATA_FLOW_CONTAINS_N_MAPPING_NODE, true),
-                             FAILED, "Failed to set attr[%s] to graph[%s]",
-                             dflow::ATTR_NAME_DATA_FLOW_CONTAINS_N_MAPPING_NODE, root_graph_->GetName().c_str());
-      GELOGI("auto set attr[%s] to graph[%s] as enable exception catch.",
-             dflow::ATTR_NAME_DATA_FLOW_CONTAINS_N_MAPPING_NODE, root_graph_->GetName().c_str());
-    }
+    GE_CHK_STATUS_RET(DataFlowGraphUtils::EnsureNMappingAttr(root_graph_), "Failed to set n-mapping attr for graph[%s]",
+                      root_graph_->GetName().c_str());
   }
   return SUCCESS;
 }

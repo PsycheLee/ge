@@ -258,12 +258,17 @@ ge::graphStatus BuildTilingOutputsAppendDfxInfo(const ge::FastNode *node, Kernel
   return ge::GRAPH_SUCCESS;
 }
 
-ge::graphStatus FormatArgsException(const std::vector<int64_t> &args_sizes,
-                                    const std::vector<optiling::ArgsIndexToIoIndex> &args_idx_to_io_idx,
+ge::graphStatus FormatArgsException(KernelContext *context,
+                                    const gert::ContinuousVector *args_sizes,
+                                    const gert::ContinuousVector *args_idx_to_io_idx,
                                     const TypedContinuousVector<int64_t> *workspace,
                                     const size_t shape_size_num,
                                     uint64_t &atomic_index) {
-    size_t args_size_num = args_sizes.size();
+    auto extend_kernel_context = reinterpret_cast<ExtendedKernelContext *>(context);
+    const size_t input_num = extend_kernel_context->GetComputeNodeInputNum();
+    const size_t output_num = extend_kernel_context->GetComputeNodeOutputNum();
+
+    size_t args_size_num = args_sizes->GetSize();
     size_t workspace_num = workspace->GetSize();
     size_t total_num =  args_size_num + workspace_num + shape_size_num;
     GELOGI("[TilingAppendDfxInfo] args size num[%zu], workspace num[%zu], shape size num[%zu]",
@@ -279,7 +284,7 @@ ge::graphStatus FormatArgsException(const std::vector<int64_t> &args_sizes,
     errno_t ret = EOK;
     if (args_size_num > 0U) {
       ret =
-        memcpy_s(host_addr, args_size_num * sizeof(int64_t), args_sizes.data(), args_size_num * sizeof(int64_t));
+        memcpy_s(host_addr, args_size_num * sizeof(int64_t), args_sizes->GetData(), args_size_num * sizeof(int64_t));
       GE_ASSERT_EOK(ret, "[TilingAppendDfxInfo] copy args size failed ret[%d]", ret);
       host_addr += args_size_num;
     }
@@ -290,52 +295,127 @@ ge::graphStatus FormatArgsException(const std::vector<int64_t> &args_sizes,
       host_addr += workspace_num;
     }
 
-    for (size_t i = 0UL; i < args_idx_to_io_idx.size(); i++) {
-      if (args_idx_to_io_idx[i].shape == nullptr) {
-        continue;
-      }
-      auto storage_shape = reinterpret_cast<const StorageShape*>(args_idx_to_io_idx[i].shape);
-      auto shape = storage_shape->GetStorageShape();
-      const auto dim_num = shape.GetDimNum();
-      *host_addr++ = static_cast<int64_t>(dim_num);
-      for (size_t i = 0U; i < dim_num; i++) {
-        *host_addr++ = static_cast<int64_t>(shape[i]);
+    auto args_idx_to_io_idx_vec = reinterpret_cast<const optiling::ArgsIndexToIoIndex *>(args_idx_to_io_idx->GetData());
+    for (size_t i = 0UL; i < args_idx_to_io_idx->GetSize(); i++) {
+      auto args_idx = args_idx_to_io_idx_vec[i].args_index;
+      auto io_idx = args_idx_to_io_idx_vec[i].io_index;
+
+      GE_ASSERT_TRUE(
+        (args_idx < args_size_num), "args idx[%zu] is no less than args size num[%zu]", args_idx, args_size_num);
+
+      if (args_idx_to_io_idx_vec[i].args_role == optiling::ArgsRole::kInput) {
+        auto input_shape = context->GetInputPointer<StorageShape>(io_idx);
+        GE_ASSERT_NOTNULL(input_shape);
+        const CompileTimeTensorDesc *io_desc = nullptr;
+        io_desc = extend_kernel_context->GetInputDesc(io_idx);
+        GE_ASSERT_NOTNULL(io_desc);
+        uint64_t tensor_size = 0UL;
+        auto in_shape = input_shape->GetStorageShape();
+        GE_ASSERT_SUCCESS(CalcAlignedSizeByShape(in_shape, io_desc->GetDataType(), tensor_size));
+        GELOGD(
+          "[TilingAppendDfxInfo]update input tensor size, index:%zu, args index:%zu, io index:%zu, tensor_size:%llu",
+          i, args_idx, io_idx, tensor_size);
+
+        // size
+        *(addr + args_idx) = tensor_size;
+        // shape
+        const auto dim_num = in_shape.GetDimNum();
+        *host_addr++ = static_cast<uint64_t>(dim_num);
+        for(size_t i = 0U; i < dim_num; i++) {
+          *host_addr++ = static_cast<uint64_t>(in_shape[i]);
+        }
+      } else if (args_idx_to_io_idx_vec[i].args_role == optiling::ArgsRole::kOutput){
+        auto tensor_size = context->GetInputPointer<uint64_t>(input_num + output_num + io_idx);
+        GE_ASSERT_NOTNULL(tensor_size);
+        GELOGD(
+          "[TilingAppendDfxInfo]update output tensor size, index:%u, args index: %zu, io index: %zu, tensor_size: %llu",
+          i, args_idx, io_idx, *tensor_size);
+        *(addr + args_idx) = *tensor_size;
+        *host_addr++ = 0U; // output shape为0
       }
     }
 
     if (IsLogEnable(GE_MODULE_NAME, DLOG_INFO)) {
       for (size_t i = 0U; i < (args_size_num + workspace_num); i++) {
-        GELOGI("[TilingAppendDfxInfo] size idx[%zu], val[%lu], atomic index[%lu]", i, *(addr + i), atomic_index);
+        GELOGI("[TilingAppendDfxInfo] size idx[%zu], val[%llu], atomic index[%llu]", i, *(addr + i), atomic_index);
       }
 
       for (size_t i = (args_size_num + workspace_num); i < total_num; i++) {
-        GELOGI("[TilingAppendDfxInfo] shape idx[%zu], val[%lu], atomic index[%lu]", i, *(addr + i), atomic_index);
+        GELOGI("[TilingAppendDfxInfo] shape idx[%zu], val[%llu], atomic index[%llu]", i, *(addr + i), atomic_index);
       }
     }
 
     return ge::GRAPH_SUCCESS;
 }
 
-ge::graphStatus TilingAppendMemcheckInfo(const size_t ori_param_size,
+ge::graphStatus TilingAppendMemcheckInfo(KernelContext * context,
+                                         const size_t ori_param_size,
                                          TilingData * const* tiling_data,
-                                         const std::vector<int64_t> &args_sizes,
+                                         const gert::ContinuousVector *args_sizes,
+                                         const gert::ContinuousVector *args_idx_to_io_idx,
                                          const TypedContinuousVector<int64_t> *workspace) {
+    auto extend_kernel_context = reinterpret_cast<ExtendedKernelContext *>(context);
+    const size_t input_num = extend_kernel_context->GetComputeNodeInputNum();
+    const size_t output_num = extend_kernel_context->GetComputeNodeOutputNum();
+
     if (ori_param_size > 0UL) {
       // tik场景下TilingAppendMem添加的数据需要从偏移为ori_param_size的地址开始添加，此处需要将DataSize设置成ori_param_size
-      GELOGD("[TilingAppendMemCheck]Tiling data need append memcheck data in offset: %zu", ori_param_size);
+      GELOGI("[TilingAppendMemCheck]Tiling data need append memcheck data in offset:%zu", ori_param_size);
       GE_ASSERT_TRUE((*tiling_data)->GetDataSize() <= ori_param_size);
       (*tiling_data)->SetDataSize(ori_param_size);
     } else {
       int64_t aligned_size =
           (((*tiling_data)->GetDataSize() + sizeof(int64_t) - 1LL) / sizeof(int64_t)) * sizeof(int64_t);
+      GELOGI("[TilingAppendMemCheck]Tiling data need append memcheck data in aligned offset:%zu", aligned_size);
       (*tiling_data)->SetDataSize(aligned_size);
     }
 
+    size_t args_size_num = args_sizes->GetSize();
     int64_t* append_size_ptr =
-      ge::PtrToPtr<void, int64_t>((*tiling_data)->Expand(args_sizes.size() * sizeof(uint64_t)));
+      ge::PtrToPtr<void, int64_t>((*tiling_data)->Expand(args_size_num * sizeof(int64_t)));
     GE_ASSERT_NOTNULL(append_size_ptr);
-    for (size_t index = 0UL; index < args_sizes.size(); index++) {
-      append_size_ptr[index] = args_sizes[index];
+
+    errno_t ret = EOK;
+    if (args_size_num > 0U) {
+      ret = memcpy_s(append_size_ptr, args_size_num * sizeof(int64_t),
+        args_sizes->GetData(), args_size_num * sizeof(int64_t));
+      GE_ASSERT_EOK(ret, "[TilingAppendDfxInfo] copy args size failed ret[%d]", ret);
+    }
+
+    auto args_idx_to_io_idx_vec = reinterpret_cast<const optiling::ArgsIndexToIoIndex *>(args_idx_to_io_idx->GetData());
+    for (size_t i = 0UL; i < args_idx_to_io_idx->GetSize(); i++) {
+      auto args_idx = args_idx_to_io_idx_vec[i].args_index;
+      auto io_idx = args_idx_to_io_idx_vec[i].io_index;
+
+      GE_ASSERT_TRUE(
+        (args_idx < args_size_num), "args idx[%zu] is no less than args size num[%zu]", args_idx, args_size_num);
+
+      if (args_idx_to_io_idx_vec[i].args_role == optiling::ArgsRole::kInput) {
+        auto input_shape = context->GetInputPointer<StorageShape>(io_idx);
+        GE_ASSERT_NOTNULL(input_shape);
+        const CompileTimeTensorDesc *io_desc = nullptr;
+        io_desc = extend_kernel_context->GetInputDesc(io_idx);
+        GE_ASSERT_NOTNULL(io_desc);
+        uint64_t tensor_size = 0UL;
+        auto in_shape = input_shape->GetStorageShape();
+        GE_ASSERT_SUCCESS(CalcAlignedSizeByShape(in_shape, io_desc->GetDataType(), tensor_size));
+        GELOGD(
+          "[TilingAppendDfxInfo]update input tensor size, index:%zu, args index:%zu, io index:%zu, tensor_size:%llu",
+          i, args_idx, io_idx, tensor_size);
+
+        append_size_ptr[args_idx] = static_cast<int64_t>(tensor_size);
+      } else if (args_idx_to_io_idx_vec[i].args_role == optiling::ArgsRole::kOutput){
+        auto tensor_size = context->GetInputPointer<uint64_t>(input_num + output_num + io_idx);
+        GE_ASSERT_NOTNULL(tensor_size);
+        GELOGD(
+          "[TilingAppendDfxInfo]update output tensor size, index:%u, args index: %zu, io index: %zu, tensor_size: %llu",
+          i, args_idx, io_idx, *tensor_size);
+        append_size_ptr[args_idx] = static_cast<int64_t>(*tensor_size);
+      }
+    }
+
+    for (size_t i = 0U; i < args_size_num; i++) {
+        GELOGI("[TilingAppendDfxInfo] io size idx[%zu], val[%lld]", i, append_size_ptr[i]);
     }
 
     auto workspace_vec = reinterpret_cast<const int64_t *>(workspace->GetData());
@@ -344,6 +424,10 @@ ge::graphStatus TilingAppendMemcheckInfo(const size_t ori_param_size,
     GE_ASSERT_NOTNULL(workspace_ptr);
     for (size_t index = 0UL; index < workspace->GetSize(); index++) {
       workspace_ptr[index] = workspace_vec[index];
+    }
+
+    for (size_t i = 0U; i < workspace->GetSize(); i++) {
+        GELOGI("[TilingAppendDfxInfo] workspace size idx[%zu], val[%lld]", i, workspace_ptr[i]);
     }
 
     return ge::GRAPH_SUCCESS;
@@ -377,67 +461,41 @@ ge::graphStatus TilingAppendDfxInfo(KernelContext *context) {
   auto is_mem_check_enable = context->GetInputValue<size_t>(begin_pos + kIsMemCheckEnableOffset);
   auto is_args_exception_enable = context->GetInputValue<size_t>(begin_pos + kIsArgsExceptionOffset);
 
-  // 当前该功能有开关控制，后续使用节点输入来保存该值
   auto args_sizes = context->GetInputPointer<gert::ContinuousVector>(begin_pos + kArgsSizeListOffset);
   GE_ASSERT_NOTNULL(args_sizes);
-  std::vector<int64_t> args_size_vec(static_cast<const int64_t *>(args_sizes->GetData()),
-                                     static_cast<const int64_t *>(args_sizes->GetData()) + args_sizes->GetSize());
 
   auto args_idx_to_io_idx = context->GetInputPointer<gert::ContinuousVector>(begin_pos + kArgsIndexToIoIndexOffset);
   GE_ASSERT_NOTNULL(args_idx_to_io_idx);
-  std::vector<optiling::ArgsIndexToIoIndex> args_idx_to_io_idx_vec(
-    static_cast<const optiling::ArgsIndexToIoIndex *>(args_idx_to_io_idx->GetData()),
-    static_cast<const optiling::ArgsIndexToIoIndex *>(args_idx_to_io_idx->GetData()) + args_idx_to_io_idx->GetSize());
+  auto args_idx_to_io_idx_vec =
+    reinterpret_cast<const optiling::ArgsIndexToIoIndex *>(args_idx_to_io_idx->GetData());
 
-  // 更新args size 获取shape_size_num
+  // 获取shape_size_num
   size_t shape_size_num = 0UL;
-  for (size_t i = 0UL; i < args_idx_to_io_idx_vec.size(); i++) {
+  for (size_t i = 0UL; i < args_idx_to_io_idx->GetSize(); i++) {
     size_t io_index = args_idx_to_io_idx_vec[i].io_index;
-    size_t args_index = args_idx_to_io_idx_vec[i].args_index;
-    GE_ASSERT(args_index < args_size_vec.size(),
-      "args index [%zu] not less than args list size [%zu]", args_index, args_size_vec.size());
-
     if (args_idx_to_io_idx_vec[i].args_role == optiling::ArgsRole::kInput) {
-      auto input_shape = context->MutableInputPointer<StorageShape>(io_index);
+      auto input_shape = context->GetInputPointer<StorageShape>(io_index);
       GE_ASSERT_NOTNULL(input_shape);
-      const CompileTimeTensorDesc *io_desc = nullptr;
-      io_desc = extend_kernel_context->GetInputDesc(io_index);
-      GE_ASSERT_NOTNULL(io_desc);
-      uint64_t tensor_size = 0UL;
       auto in_shape = input_shape->GetStorageShape();
-      GE_ASSERT_SUCCESS(CalcAlignedSizeByShape(in_shape, io_desc->GetDataType(), tensor_size));
-      GELOGD(
-        "[TilingAppendDfxInfo]update input tensor size, index:%u, args index: %zu, io index: %zu, tensor_size: %llu",
-        i, args_index, io_index, tensor_size);
-      args_size_vec[args_index] = static_cast<int64_t>(tensor_size);
-      args_idx_to_io_idx_vec[i].shape = reinterpret_cast<void*>(input_shape);
       shape_size_num += (in_shape.GetDimNum() + 1U); // dim + dimnum
     } else if (args_idx_to_io_idx_vec[i].args_role == optiling::ArgsRole::kOutput) {
-      auto output_shape = context->MutableInputPointer<StorageShape>(input_num + io_index);
-      GE_ASSERT_NOTNULL(output_shape);
-      auto out_shape = output_shape->GetStorageShape();
-      auto tensor_size = context->GetInputPointer<uint64_t>(input_num + output_num + io_index);
-      GE_ASSERT_NOTNULL(tensor_size);
-      GELOGD(
-        "[TilingAppendDfxInfo]update output tensor size, index:%u, args index: %zu, io index: %zu, tensor_size: %llu",
-        i, args_index, io_index, *tensor_size);
-      args_size_vec[args_index] = static_cast<int64_t>(*tensor_size);
-      args_idx_to_io_idx_vec[i].shape = reinterpret_cast<void*>(output_shape);
-      shape_size_num += (out_shape.GetDimNum() + 1U); // dim + dimnum
+      shape_size_num++; // output 填0占位
     }
   }
 
   uint64_t atomic_index = 0UL;
   if (is_args_exception_enable) {
     GE_ASSERT_SUCCESS(
-      FormatArgsException(args_size_vec, args_idx_to_io_idx_vec, workspace, shape_size_num, atomic_index));
+      FormatArgsException(context, args_sizes, args_idx_to_io_idx, workspace, shape_size_num, atomic_index));
   }
 
   size_t tiling_capcity = (*tiling_data)->GetCapacity();
-  GELOGD("[TilingAppendDfxInfo] capacity:%zu datasize:%zu", tiling_capcity, (*tiling_data)->GetDataSize());
+  GELOGI("[TilingAppendDfxInfo] capacity:%zu datasize:%zu args size:%zu workspace size:%zu",
+    tiling_capcity, (*tiling_data)->GetDataSize(), args_sizes->GetSize(), workspace->GetSize());
 
   if (is_mem_check_enable) {
-    GE_ASSERT_SUCCESS(TilingAppendMemcheckInfo(ori_param_size, tiling_data, args_size_vec, workspace));
+    GE_ASSERT_SUCCESS(
+      TilingAppendMemcheckInfo(context, ori_param_size, tiling_data, args_sizes, args_idx_to_io_idx, workspace));
   }
 
   if (is_args_exception_enable) {

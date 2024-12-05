@@ -34,11 +34,9 @@ class SubprocessManager {
   struct SubprocessConfig {
     std::string process_type;
     int32_t death_signal = 0;
-    bool need_add_user_cgroup = false;
     std::map<std::string, std::string> envs;
     std::vector<std::string> args;
     std::map<std::string, std::string> kv_args;
-    std::string sub_process_user;
   };
   GE_DELETE_ASSIGN_AND_COPY(SubprocessManager);
 
@@ -46,13 +44,11 @@ class SubprocessManager {
 
   Status Initialize();
   Status ForkSubprocess(const SubprocessConfig &subprocess_config, pid_t &pid);
-  void NotifySubprocessShutdown(const pid_t &pid, bool print_err = true);
-  Status ShutdownSubprocess(const pid_t &pid, const uint32_t wait_time_in_sec = 3U, bool print_err = true);
+  void NotifySubprocessShutdown(const pid_t &pid);
+  Status ShutdownSubprocess(const pid_t &pid, const uint32_t wait_time_in_sec = 3U);
   void RegExcptHandleCallback(pid_t pid, std::function<void(const ProcStatus &)> callback);
   void UnRegExcptHandleCallback(pid_t pid);
   void Finalize();
-  void GetStoppedSubProc(std::vector<std::string> &pids);
-  void SetProcessStatus(const std::string &process_name, const ProcStatus &proc_status);
 
   static std::vector<std::string> FormatArgs(const SubprocessConfig &subprocess_config);
  private:

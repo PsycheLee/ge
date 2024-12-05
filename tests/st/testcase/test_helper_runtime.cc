@@ -5472,17 +5472,6 @@ TEST_F(STEST_helper_runtime, ProcessBindHostSucc) {
   RuntimeStub::Reset();
 }
 
-TEST_F(STEST_helper_runtime, ProcessHeartBeat02) {
-  DeployContext context;
-  deployer::DeployerRequest req;
-  deployer::DeployerResponse res;
-  ASSERT_EQ(context.ProcessHeartbeat(req, res), SUCCESS);
-  SubprocessManager::GetInstance().SetProcessStatus("tsdaemon", ProcStatus::STOPPED);
-  ASSERT_EQ(context.ProcessHeartbeat(req, res), SUCCESS);
-  SubprocessManager::GetInstance().SetProcessStatus("tsdaemon", ProcStatus::NORMAL);
-  RuntimeStub::Reset();
-}
-
 TEST_F(STEST_helper_runtime, AddAbnormalSubmodelInstance) {
   DeployContext context;
   deployer::DeployerResponse response;

@@ -29,7 +29,6 @@ struct ArgsIndexToIoIndex {
   ArgsRole args_role;
   size_t args_index;
   size_t io_index;
-  void *shape; // for dynamic shape
 };
 
 class TilingDfx {

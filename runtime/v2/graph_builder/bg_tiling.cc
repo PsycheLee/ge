@@ -480,7 +480,8 @@ ge::Status BuildTilingAppendDfxInfo(const ge::NodePtr &node,
 
   uint64_t dump_switch = 0U;
   bool is_args_exception_enable = Adx::AdumpIsDumpEnable(Adx::DumpType::ARGS_EXCEPTION, dump_switch);
-  if (!is_mem_check_enable && !(is_args_exception_enable && ((dump_switch & 0x4U) > 0))) { // 0x4:save shape for aicore
+  is_args_exception_enable = (is_args_exception_enable && ((dump_switch & 0x4U) > 0));  // 0x4:save shape for aicore
+  if (!is_mem_check_enable && !is_args_exception_enable) {
     return ge::SUCCESS;
   }
 

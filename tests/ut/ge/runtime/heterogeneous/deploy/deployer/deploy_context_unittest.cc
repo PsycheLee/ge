@@ -799,16 +799,6 @@ TEST_F(DeployContextTest, ProcessHeartbeat01) {
   context.executor_manager_.Finalize();
 }
 
-TEST_F(DeployContextTest, ProcessHeartbeat02) {
-  DeployContext context;
-  deployer::DeployerRequest req;
-  deployer::DeployerResponse res;
-  ASSERT_EQ(context.ProcessHeartbeat(req, res), SUCCESS);
-  SubprocessManager::GetInstance().SetProcessStatus("tsdaemon", ProcStatus::STOPPED);
-  ASSERT_EQ(context.ProcessHeartbeat(req, res), SUCCESS);
-  SubprocessManager::GetInstance().SetProcessStatus("tsdaemon", ProcStatus::NORMAL);
-}
-
 TEST_F(DeployContextTest, ProcessHeartbeat03) {
   auto client = new BuiltinExecutorClient(0);
   client->sub_proc_stat_ = ProcStatus::NORMAL;

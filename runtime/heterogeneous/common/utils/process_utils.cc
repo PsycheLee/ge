@@ -22,7 +22,6 @@
 #include "common/checker.h"
 #include "common/debug/ge_log.h"
 #include "common/debug/log.h"
-#include "common/utils/deploy_location.h"
 
 namespace ge {
 namespace {
@@ -35,15 +34,6 @@ pid_t ProcessUtils::Fork() {
 
 int32_t ProcessUtils::Execute(const std::string &path, char_t *const *argv) {
   return execv(path.c_str(), argv);
-}
-
-Status ProcessUtils::SystemByExecuteUser(const std::string &cmd) {
-  // npu may swap user.
-  if (DeployLocation::IsNpu() && (getuid() != geteuid())) {
-    std::string limit_cmd = "su HwHiAiUser -c \"" + cmd + "\"";
-    return ProcessUtils::System(limit_cmd);
-  }
-  return ProcessUtils::System(cmd);
 }
 
 Status ProcessUtils::System(const std::string &cmd, bool print_err) {
@@ -235,28 +225,6 @@ Status ProcessUtils::GetUserUid(const std::string &user_name, uid_t &uid, gid_t 
   return SUCCESS;
 }
 
-Status ProcessUtils::SwapUserForExecute(const std::string &swap_user_name) {
-  GELOGI("swap process executor to %s begin.", swap_user_name.c_str());
-  uid_t swap_uid = 0;
-  gid_t swap_gid = 0;
-  const Status ret = GetUserUid(swap_user_name, swap_uid, swap_gid);
-  if (ret != SUCCESS) {
-    GELOGE(ret, "Swap process euid to user[%s] failed, as get user uid failed.", swap_user_name.c_str());
-    return ret;
-  }
-  const uid_t euid = geteuid();
-  if (swap_uid == euid) {
-    GELOGI("Current execute user is same as swap user[%s], no need swap.", swap_user_name.c_str());
-    return SUCCESS;
-  }
-  GE_CHK_STATUS_RET(SwapGroupList(swap_user_name, swap_gid), "swap user[%s] group list failed.",
-                    swap_user_name.c_str());
-  GE_CHK_STATUS_RET(ProcessUtils::SwapEuidAndEgid(swap_uid, swap_gid), "Set process euid to user[%s] failed.",
-                    swap_user_name.c_str());
-  GELOGI("swap process executor to %s success.", swap_user_name.c_str());
-  return SUCCESS;
-}
-
 Status ProcessUtils::SwapProcessUser(const std::string &swap_user_name) {
   GELOGI("swap process user to %s begin.", swap_user_name.c_str());
   uid_t swap_uid = 0;
@@ -266,46 +234,18 @@ Status ProcessUtils::SwapProcessUser(const std::string &swap_user_name) {
     GELOGE(ret, "Swap process uid to user[%s] failed, as get user uid failed.", swap_user_name.c_str());
     return ret;
   }
-  const uid_t euid = geteuid();
+
   const uid_t uid = getuid();
   if (swap_uid == uid) {
     GELOGI("Current process user is same as swap user[%s], no need swap.", swap_user_name.c_str());
     return SUCCESS;
   }
-  if (euid != uid) {
-    // change back to real uid
-    (void)ProcessUtils::SwapEuidAndEgid(uid, getgid());
-  }
+
   GE_CHK_STATUS_RET(SwapGroupList(swap_user_name, swap_gid), "swap user[%s] group list failed.",
                     swap_user_name.c_str());
   GE_CHK_STATUS_RET(ProcessUtils::SwapUidAndGid(swap_uid, swap_gid), "Set process uid to user[%s] failed.",
                     swap_user_name.c_str());
   GELOGI("swap process user to %s success.", swap_user_name.c_str());
-  return SUCCESS;
-}
-
-Status ProcessUtils::SwapEuidAndEgid(uid_t swap_euid, gid_t swap_egid) {
-  const uid_t euid = geteuid();
-  if (euid == swap_euid) {
-    GELOGI("current euid is same as swap euid, no need swap, euid=%u.", euid);
-    return SUCCESS;
-  }
-  errno = 0;
-  int32_t set_ret = setegid(swap_egid);
-  if (set_ret != 0) {
-    const int32_t error_code = errno;
-    GELOGE(FAILED, "setegid failed, egid=%u, ret=%d, error=%d, error msg=%s.", swap_egid, set_ret, error_code,
-           GetErrorNumStr(error_code).c_str());
-    return FAILED;
-  }
-  errno = 0;
-  set_ret = seteuid(swap_euid);
-  if (set_ret != 0) {
-    const int32_t error_code = errno;
-    GELOGE(FAILED, "seteuid failed, euid=%u, ret=%d, error=%d, error msg=%s.", swap_euid, set_ret, error_code,
-           GetErrorNumStr(error_code).c_str());
-    return FAILED;
-  }
   return SUCCESS;
 }
 
