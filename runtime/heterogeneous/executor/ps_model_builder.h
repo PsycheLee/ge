@@ -89,6 +89,7 @@ class PsModelBuilder : public CpuSchedModelBuilder {
   std::vector<::CommGroup> comm_groups_;
   ::CommGroups comm_groups_info_;
   // comm op desc
+  std::string hcclCommName_;
   std::vector<::HcomOpDesc> hcom_op_descs_;
   ::ModelCommOpList comm_ops_info_;
   std::vector<uint64_t> save_graph_inputs_;

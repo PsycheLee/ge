@@ -443,6 +443,9 @@ Status PsModelBuilder::GenModelCfgForSaveOrEvictGraph(const GeRootModelPtr &root
   model_cfg.memoryRegister = true;
   model_cfg.tagId = -1;
   model_cfg.psId = ps_id_;
+  hcclCommName_ = "hccl-worldgroup";
+  model_cfg.hcclTimeOut = -1;
+  model_cfg.hcclCommNameAddr = ge::PtrToValue(hcclCommName_.data());;
   // set rank id and rank table
   GE_CHK_STATUS_RET(SetRankTable(model_cfg), "Failed to set rank table for model_cfg.");
   // create commGroups
