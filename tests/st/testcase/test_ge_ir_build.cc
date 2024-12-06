@@ -7,6 +7,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
+#include <ge_running_env/fake_op.h>
 #include <gtest/gtest.h>
 #include <gmock/gmock.h>
 
@@ -59,6 +60,7 @@ namespace {
 constexpr const char *kFormatTime = "[2023-08-08-20:08:00.001.001]";
 constexpr const char *kPlatformIrrelevant =
     "This model is irrelevant to the host platform, parameters about host os and host cpu are ignored.";
+  graphStatus StubInferFunction(Operator &op) { return GRAPH_SUCCESS; }
 }  // namespace
 class GeIrBuildTest : public testing::Test {
  protected:
@@ -1943,7 +1945,7 @@ static Graph ConstructBinReuseGraph() {
 
 TEST_F(GeIrBuildTest, recover_op_runinfo_static_graph) {
   GeRunningEnvFaker ge_env;
-  ge_env.InstallDefault();
+  ge_env.InstallDefault().Install(FakeOp(REDUCESUM).InfoStoreAndBuilder("AicoreLib").InferShape(StubInferFunction));
   auto graph = ConstructBinReuseGraph();
   std::map<AscendString, AscendString> init_options;
   EXPECT_EQ(aclgrphBuildInitialize(init_options), SUCCESS);
@@ -2106,6 +2108,7 @@ static Graph ConstructDynamicBinReuseGraph() {
 TEST_F(GeIrBuildTest, recover_op_runinfo_dyn_graph) {
   GeRunningEnvFaker ge_env;
   ge_env.InstallDefault();
+  ge_env.InstallDefault().Install(FakeOp(REDUCESUM).InfoStoreAndBuilder("AicoreLib").InferShape(StubInferFunction));
   auto graph = ConstructDynamicBinReuseGraph();
   std::map<AscendString, AscendString> init_options;
 

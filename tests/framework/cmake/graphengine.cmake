@@ -60,7 +60,11 @@ file(GLOB_RECURSE METADEF_SRCS CONFIGURE_DEPENDS
 )
 
 list(REMOVE_ITEM METADEF_SRCS
+    "${METADEF_DIR}/graph/ascend_ir/utils/ascendir_dump_utils.cc"
+    "${METADEF_DIR}/graph/ascend_ir/utils/axis_utils.cc"
     "${METADEF_DIR}/graph/ascend_ir/utils/cg_utils.cc"
+    "${METADEF_DIR}/graph/ascend_ir/utils/dtype_transform_utils.cc"
+    "${METADEF_DIR}/graph/ascend_ir/utils/mem_utils.cc"
     "${METADEF_DIR}/graph/ascend_ir/core/ascend_ir.cc"
     "${METADEF_DIR}/graph/ascend_ir/generator/ascir_ops_generator_main.cc"
     "${METADEF_DIR}/graph/ascend_ir/generator/ascir_register.cc"

@@ -7,6 +7,8 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
+#include <elewise_calculation_ops.h>
+#include <ge_running_env/fake_op.h>
 #include <gtest/gtest.h>
 
 #include "macro_utils/dt_public_scope.h"
@@ -273,6 +275,9 @@ class ParallelPartitionTest : public testing::Test {
     OperatorFactoryImpl::RegisterInferShapeFunc(MUL, default_infer_func);
     OperatorFactoryImpl::RegisterInferShapeFunc(END, default_infer_func);
     OperatorFactoryImpl::RegisterInferShapeFunc(PLACEHOLDER, default_infer_func);
+    OperatorFactoryImpl::RegisterInferShapeFunc(ABSVAL, default_infer_func);
+    OperatorFactoryImpl::RegisterInferShapeFunc(ASSIGN, default_infer_func);
+    OperatorFactoryImpl::RegisterInferShapeFunc(ADDN, default_infer_func);
 
     backup_creator_map_ = std::move(KernelFactory::Instance().creator_map_);
     KernelFactory::Instance().creator_map_.erase(GATHERV2);
@@ -1818,7 +1823,7 @@ TEST_F(ParallelPartitionTest, TensorParallel_ReplicateDataAndNetOutput) {
   std::vector<std::string> engine_list = {"AIcoreEngine"};
   DEF_GRAPH(g1) {
     auto data = OP_CFG(DATA).InCnt(1).OutCnt(1).TensorDesc(FORMAT_ND, DT_INT32, {4, 8}).Attr(ATTR_NAME_INDEX, 0);
-    auto neg = OP_CFG(NEG);
+    auto neg = OP_CFG(NEG).TensorDesc(FORMAT_ND, DT_INT32, {4, 8});
     CHAIN(NODE("data", data)->EDGE(0, 0)->NODE("neg", neg)->NODE("Node_Output", NETOUTPUT));
   };
 
@@ -1866,7 +1871,7 @@ TEST_F(ParallelPartitionTest, TensorParallel_ReshardBool) {
   std::vector<std::string> engine_list = {"AIcoreEngine"};
   DEF_GRAPH(g1) {
     auto data = OP_CFG(DATA).InCnt(1).OutCnt(1).TensorDesc(FORMAT_ND, DT_BOOL, {4, 8}).Attr(ATTR_NAME_INDEX, 0);
-    auto neg = OP_CFG(NEG);
+    auto neg = OP_CFG(NEG).InCnt(1).OutCnt(1).TensorDesc(FORMAT_ND, DT_BOOL, {4, 8});
     CHAIN(NODE("data", data)->EDGE(0, 0)->NODE("neg", neg)->NODE("Node_Output", NETOUTPUT));
   };
 

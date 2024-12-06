@@ -9,6 +9,7 @@
 
 #include <gtest/gtest.h>
 #include <iostream>
+#include <ge_common/debug/ge_log.h>
 
 #include "macro_utils/dt_public_scope.h"
 #include "graph/op_desc.h"
@@ -186,6 +187,8 @@ graphStatus InferFunctionSuccessStub(Operator &op) { return GRAPH_SUCCESS; }
 
 TEST_F(UtestGeOpdesc, ge_test_opdesc_call_infer_func_success) {
   auto addn_op_desc = std::make_shared<OpDesc>("AddN", "AddN");
+  addn_op_desc->AddInputDesc(GeTensorDesc());
+  addn_op_desc->AddOutputDesc(GeTensorDesc());
   addn_op_desc->AddInferFunc(InferFunctionSuccessStub);
   auto graph = std::make_shared<ComputeGraph>("test");
   auto addn_node = std::make_shared<Node>(addn_op_desc, graph);
