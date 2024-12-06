@@ -10,11 +10,7 @@
 #ifndef GE_GRAPH_BUILD_MEMORY_CHECKER_SPECIAL_NODE_CHECKER_H_
 #define GE_GRAPH_BUILD_MEMORY_CHECKER_SPECIAL_NODE_CHECKER_H_
 
-#include <map>
-#include <set>
-#include <string>
 #include "inc/graph/node.h"
-#include "runtime/mem.h"
 #include "graph/utils/graph_utils.h"
 #include "ge/ge_api_types.h"
 #include "dependency_analyzer.h"
