@@ -33,6 +33,13 @@ class TransOpSymmetryEliminationPass : public BaseNodePass {
   /// @return True or False, whether can be offset or not
   static bool DescAreSymmetry(const NodePtr &src_node, const NodePtr &dst_node);
 
+  /// two transdata nodes can be offset only when the front node's input is
+  /// consistent with the back one's output
+  /// @param src_node: the front node
+  /// @param dst_node: the back node
+  /// @return True or False, whether can be offset or not
+  static bool IsTransdataMemLayoutSymmetry(const NodePtr &src_node, const NodePtr &dst_node);
+
   /// get the number of unknown shape of node
   /// @param node_desc: node to be checked
   /// @return  0 , is not dynamic shape; UNKNOWN_DIM_NUM , all dims are unknown; n , n > 0 , has n dims unknown

@@ -8,7 +8,11 @@
  * ===================================================================================================================*/
 
 #include <gtest/gtest.h>
+#include "ge_graph_dsl/graph_dsl.h"
+#define private public
 #include "graph/passes/format_optimize/transop_symmetry_elimination_pass.h"
+#undef private
+#include "graph/passes/shape_optimize/reshape_remove_pass.h"
 #include "graph_builder_utils.h"
 #include "utils/op_desc_utils.h"
 
@@ -319,5 +323,149 @@ TEST_F(UtestTransopSymmetryEliminationPass, CheckCanNotBeEliminated_Squeezev2_Ai
   EXPECT_EQ(SUCCESS, status);
   // elimination happend
   EXPECT_EQ(graph->GetAllNodesSize(), 4);
+}
+
+TEST_F(UtestTransopSymmetryEliminationPass, test_TransdataDescAreSymmetry) {
+  auto builder = ut::GraphBuilder("test1");
+  auto transA = builder.AddNode("transA", TRANSDATA, 1, 1);
+  auto transB = builder.AddNode("transB", TRANSDATA, 1, 1);
+
+  { // 5HD->NCHW  -------------->>>>>>>>>>>> NCHW->5HD
+    vector<int64_t> src_in_shape{1,16,100,190,16};
+    vector<int64_t> src_out_shape{1,256,100,190};
+    vector<int64_t> dst_in_shape{8,32,100,190};
+    vector<int64_t> dst_out_shape{8,2,100,190,16};
+
+    transA->GetOpDesc()->UpdateInputDesc(0, GeTensorDesc(GeShape(src_in_shape), FORMAT_NC1HWC0, DT_FLOAT));
+    transA->GetOpDesc()->UpdateOutputDesc(0, GeTensorDesc(GeShape(src_out_shape), FORMAT_NCHW, DT_FLOAT));
+    transB->GetOpDesc()->UpdateInputDesc(0, GeTensorDesc(GeShape(dst_in_shape), FORMAT_NCHW, DT_FLOAT));
+    transB->GetOpDesc()->UpdateOutputDesc(0, GeTensorDesc(GeShape(dst_out_shape), FORMAT_NC1HWC0, DT_FLOAT));
+    EXPECT_TRUE(TransOpSymmetryEliminationPass::DescAreSymmetry(transA, transB));
+  }
+
+  { // NCHW->5HD -------------->>>>>>>>>>>> 5HD->NCHW
+    vector<int64_t> src_in_shape{1,16,100,190,16};
+    vector<int64_t> src_out_shape{1,256,100,190};
+    vector<int64_t> dst_in_shape{8,32,100,190};
+    vector<int64_t> dst_out_shape{8,2,100,190,16};
+
+    transA->GetOpDesc()->UpdateOutputDesc(0, GeTensorDesc(GeShape(src_in_shape), FORMAT_NC1HWC0, DT_FLOAT));
+    transA->GetOpDesc()->UpdateInputDesc(0, GeTensorDesc(GeShape(src_out_shape), FORMAT_NCHW, DT_FLOAT));
+    transB->GetOpDesc()->UpdateOutputDesc(0, GeTensorDesc(GeShape(dst_in_shape), FORMAT_NCHW, DT_FLOAT));
+    transB->GetOpDesc()->UpdateInputDesc(0, GeTensorDesc(GeShape(dst_out_shape), FORMAT_NC1HWC0, DT_FLOAT));
+    EXPECT_TRUE(TransOpSymmetryEliminationPass::DescAreSymmetry(transA, transB));
+  }
+
+  { // NHWC->5HD -------------->>>>>>>>>>>> 5HD->NHWC  NHWC not support
+    vector<int64_t> src_in_shape{1,16,100,190,16};
+    vector<int64_t> src_out_shape{1,256,100,190};
+    vector<int64_t> dst_in_shape{8,32,100,190};
+    vector<int64_t> dst_out_shape{8,2,100,190,16};
+
+    transA->GetOpDesc()->UpdateInputDesc(0, GeTensorDesc(GeShape(src_in_shape), FORMAT_NC1HWC0, DT_FLOAT));
+    transA->GetOpDesc()->UpdateOutputDesc(0, GeTensorDesc(GeShape(src_out_shape), FORMAT_NHWC, DT_FLOAT));
+    transB->GetOpDesc()->UpdateInputDesc(0, GeTensorDesc(GeShape(dst_in_shape), FORMAT_NHWC, DT_FLOAT));
+    transB->GetOpDesc()->UpdateOutputDesc(0, GeTensorDesc(GeShape(dst_out_shape), FORMAT_NC1HWC0, DT_FLOAT));
+    EXPECT_FALSE(TransOpSymmetryEliminationPass::DescAreSymmetry(transA, transB));
+  }
+
+  { // 5HD->NCHW  -------------->>>>>>>>>>>> NCHW->5HD  size is not equal
+    vector<int64_t> src_in_shape{1,1,100,190,16};
+    vector<int64_t> src_out_shape{1,16,100,190};
+    vector<int64_t> dst_in_shape{8,2,100,190};
+    vector<int64_t> dst_out_shape{8,1,100,190,16};
+
+    transA->GetOpDesc()->UpdateInputDesc(0, GeTensorDesc(GeShape(src_in_shape), FORMAT_NC1HWC0, DT_FLOAT));
+    transA->GetOpDesc()->UpdateOutputDesc(0, GeTensorDesc(GeShape(src_out_shape), FORMAT_NCHW, DT_FLOAT));
+    transB->GetOpDesc()->UpdateInputDesc(0, GeTensorDesc(GeShape(dst_in_shape), FORMAT_NCHW, DT_FLOAT));
+    transB->GetOpDesc()->UpdateOutputDesc(0, GeTensorDesc(GeShape(dst_out_shape), FORMAT_NC1HWC0, DT_FLOAT));
+    EXPECT_FALSE(TransOpSymmetryEliminationPass::DescAreSymmetry(transA, transB));
+  }
+}
+
+TEST_F(UtestTransopSymmetryEliminationPass, test_reshape_remove_with_transdata_NCHW_5HD) {
+  DEF_GRAPH(g1) {
+    CHAIN(NODE("data1", DATA)->EDGE(0, 0)->NODE("trans1", TRANSDATA)->EDGE(0, 0)->NODE("reshape", RESHAPE)
+              ->EDGE(0, 0)->NODE("trans2", TRANSDATA)->NODE("net_output", NETOUTPUT));
+    CHAIN(NODE("const1", CONSTANT)->EDGE(0, 1)->NODE("reshape", RESHAPE));
+  };
+  auto compute_graph = ToComputeGraph(g1);
+  auto reshape = compute_graph->FindNode("reshape");
+  EXPECT_NE(reshape, nullptr);
+  GeShape reshape_in({1,16,100,190,16});
+  GeShape reshape_out({8,2,100,190,16});
+  reshape->GetOpDesc()->MutableInputDesc(0)->SetFormat(FORMAT_NC1HWC0);
+  reshape->GetOpDesc()->MutableInputDesc(0)->SetShape(reshape_in);
+  reshape->GetOpDesc()->MutableOutputDesc(0)->SetShape(reshape_out);
+  reshape->GetOpDesc()->MutableOutputDesc(0)->SetFormat(FORMAT_NC1HWC0);
+
+  auto trans1 = compute_graph->FindNode("trans1");
+  EXPECT_NE(nullptr, trans1);
+  GeShape trans_in({1,256,100,190});
+  trans1->GetOpDesc()->MutableInputDesc(0)->SetFormat(FORMAT_NCHW);
+  trans1->GetOpDesc()->MutableInputDesc(0)->SetShape(trans_in);
+  trans1->GetOpDesc()->MutableOutputDesc(0)->SetShape(reshape_in);
+  trans1->GetOpDesc()->MutableOutputDesc(0)->SetFormat(FORMAT_NC1HWC0);
+
+  auto trans2 = compute_graph->FindNode("trans2");
+  EXPECT_NE(nullptr, trans2);
+  GeShape trans_out({8,32,100,190});
+  trans2->GetOpDesc()->MutableInputDesc(0)->SetFormat(FORMAT_NC1HWC0);
+  trans2->GetOpDesc()->MutableInputDesc(0)->SetShape(reshape_out);
+  trans2->GetOpDesc()->MutableOutputDesc(0)->SetShape(trans_out);
+  trans2->GetOpDesc()->MutableOutputDesc(0)->SetFormat(FORMAT_NCHW);
+
+  NamesToPass names_to_pass;
+  ReshapeRemovePass reshape_remove_pass;
+  TransOpSymmetryEliminationPass transop_symmetry_elimination_pass;
+  names_to_pass.push_back({"ReshapeRemovePass", &reshape_remove_pass});
+  names_to_pass.emplace_back("TransOpSymmetryEliminationPass", &transop_symmetry_elimination_pass);
+  GEPass pass(compute_graph);
+  EXPECT_EQ(pass.Run(names_to_pass), SUCCESS);
+  EXPECT_EQ(compute_graph->FindNode("trans1"), nullptr);
+  EXPECT_EQ(compute_graph->FindNode("trans2"), nullptr);
+}
+
+TEST_F(UtestTransopSymmetryEliminationPass, test_reshape_remove_with_transdata_5HD_NCHW) {
+  DEF_GRAPH(g1) {
+                  CHAIN(NODE("data1", DATA)->EDGE(0, 0)->NODE("trans1", TRANSDATA)->EDGE(0, 0)->NODE("reshape", RESHAPE)
+                            ->EDGE(0, 0)->NODE("trans2", TRANSDATA)->NODE("net_output", NETOUTPUT));
+                  CHAIN(NODE("const1", CONSTANT)->EDGE(0, 1)->NODE("reshape", RESHAPE));
+                };
+  auto compute_graph = ToComputeGraph(g1);
+  auto reshape = compute_graph->FindNode("reshape");
+  EXPECT_NE(reshape, nullptr);
+  GeShape reshape_in({1,256,100,190});
+  GeShape reshape_out({8,32,100,190});
+  reshape->GetOpDesc()->MutableInputDesc(0)->SetFormat(FORMAT_NCHW);
+  reshape->GetOpDesc()->MutableInputDesc(0)->SetShape(reshape_in);
+  reshape->GetOpDesc()->MutableOutputDesc(0)->SetShape(reshape_out);
+  reshape->GetOpDesc()->MutableOutputDesc(0)->SetFormat(FORMAT_NCHW);
+
+  auto trans1 = compute_graph->FindNode("trans1");
+  EXPECT_NE(nullptr, trans1);
+  GeShape trans_in({1,16,100,190,16});
+  trans1->GetOpDesc()->MutableInputDesc(0)->SetFormat(FORMAT_NC1HWC0);
+  trans1->GetOpDesc()->MutableInputDesc(0)->SetShape(trans_in);
+  trans1->GetOpDesc()->MutableOutputDesc(0)->SetShape(reshape_in);
+  trans1->GetOpDesc()->MutableOutputDesc(0)->SetFormat(FORMAT_NCHW);
+
+  auto trans2 = compute_graph->FindNode("trans2");
+  EXPECT_NE(nullptr, trans2);
+  GeShape trans_out({8,2,100,190,16});
+  trans2->GetOpDesc()->MutableInputDesc(0)->SetFormat(FORMAT_NCHW);
+  trans2->GetOpDesc()->MutableInputDesc(0)->SetShape(reshape_out);
+  trans2->GetOpDesc()->MutableOutputDesc(0)->SetShape(trans_out);
+  trans2->GetOpDesc()->MutableOutputDesc(0)->SetFormat(FORMAT_NC1HWC0);
+
+  NamesToPass names_to_pass;
+  ReshapeRemovePass reshape_remove_pass;
+  TransOpSymmetryEliminationPass transop_symmetry_elimination_pass;
+  names_to_pass.push_back({"ReshapeRemovePass", &reshape_remove_pass});
+  names_to_pass.emplace_back("TransOpSymmetryEliminationPass", &transop_symmetry_elimination_pass);
+  GEPass pass(compute_graph);
+  EXPECT_EQ(pass.Run(names_to_pass), SUCCESS);
+  EXPECT_EQ(compute_graph->FindNode("trans1"), nullptr);
+  EXPECT_EQ(compute_graph->FindNode("trans2"), nullptr);
 }
 }  // namespace ge
