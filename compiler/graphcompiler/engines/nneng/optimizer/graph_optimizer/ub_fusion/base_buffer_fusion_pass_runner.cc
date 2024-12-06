@@ -11,8 +11,8 @@
 #include "common/scope_allocator.h"
 #include "common/op_info_common.h"
 #include "common/platform_utils.h"
+#include "common/calc_slice_utils.h"
 #include "common/util/trace_manager/trace_manager.h"
-#include "graph_optimizer/ub_fusion/tbe_pass/ub_pass_slice_info/ub_pass_slice_info_manager.h"
 
 namespace fe {
 namespace {
@@ -267,123 +267,7 @@ Status BaseBufferFusionPassRunner::GetFusionNodesByMapping(const ge::NodePtr &fi
 }
 
 void BaseBufferFusionPassRunner::CalcSliceInfo(std::vector<ge::NodePtr> &fusion_nodes) const {
-  CalcSliceInfo(buffer_fusion_pass_base_ptr_, fusion_nodes);
-}
-
-void BaseBufferFusionPassRunner::CalcSliceInfo(const BufferFusionPassBasePtr &buffer_fusion_pass_base_ptr,
-                                               std::vector<ge::NodePtr> &fusion_nodes) {
-  ge::NodePtr first_node = fusion_nodes.at(0);
-  if (first_node == nullptr) {
-    return;
-  }
-
-  std::string slice_info_str;
-  (void)ge::AttrUtils::GetStr(first_node->GetOpDesc(), FUSION_OP_SLICE_INFO, slice_info_str);
-  if (!slice_info_str.empty()) {
-    FE_LOGD("FusionOp's slice info has been set, no need to calculate again.");
-    return;
-  }
-
-  OpCalcInfo op_calc_info;
-  if (!op_calc_info.Initialize()) {
-    REPORT_FE_ERROR("[SubGraphOpt][UB][CalcSliceInfo] op_calc_info initialize failed");
-    return;
-  }
-
-  // adopt TopologicalSorting first to ensure that input/output indexes for fusionOp can be calculated correctlly
-  vector<ge::NodePtr> sorted_fusion_nodes;
-  bool enable_stratege1 = TopoSortForFusionNodes(fusion_nodes, sorted_fusion_nodes);
-  // CalcFusionOpSliceInfo() may be implemented in fusion passes to calculate slice info,
-  // mainlly for passes defined in cann
-  bool enable_stratege2 = false;
-  if (enable_stratege1) {
-    enable_stratege2 = (!Stratege1(buffer_fusion_pass_base_ptr, sorted_fusion_nodes, op_calc_info));
-  }
-  // if stratege1 runs failed, adopt default fusionOpSliceInfo calculation process, mainlly for passes defined in fe
-  bool enable_stratege3 = true;
-  if (enable_stratege2) {
-    enable_stratege3 = (!Stratege2(sorted_fusion_nodes, op_calc_info));
-  }
-  // if above strateges run failed, adopt default fusionOpSliceInfo calculation process,
-  // only for passes containing conv2d node
-  if (enable_stratege3) {
-    UbPassSliceInfoManager::SetSliceInfoForFusionNodes(fusion_nodes);
-  }
-}
-
-bool BaseBufferFusionPassRunner::Stratege1(const BufferFusionPassBasePtr &buffer_fusion_pass_base_ptr,
-                                           vector<ge::NodePtr> &sorted_fusion_nodes,
-                                           OpCalcInfo &op_calc_info) {
-  if (buffer_fusion_pass_base_ptr != nullptr  &&
-      buffer_fusion_pass_base_ptr->CalcFusionOpSliceInfo(sorted_fusion_nodes, op_calc_info) != SUCCESS) {
-    vector<AxisSplitMap> empty_map;
-    op_calc_info.SetAxisSplitMaps(empty_map);
-  }
-  // set sliceinfo for fusionOp
-  if (op_calc_info.GetAxisSplitMaps().size() != 0) {
-    SetOpSliceInfoForFusionOp(sorted_fusion_nodes, op_calc_info);
-    FE_LOGD("Succeed to calculate op_slice info by Stratege1.");
-    return true;
-  } else {
-    FE_LOGD("Failed to calculate op_slice info by Stratege1.");
-    return false;
-  }
-}
-
-bool BaseBufferFusionPassRunner::Stratege2(std::vector<ge::NodePtr> &sorted_fusion_nodes,
-                                           OpCalcInfo &op_calc_info) {
-  for (auto &fusion_node : sorted_fusion_nodes) {
-    if (fusion_node == nullptr) {
-      return false;
-    }
-    std::string op_pattern;
-    (void)ge::AttrUtils::GetStr(fusion_node->GetOpDesc(), kOpPattern, op_pattern);
-    bool condition = (UbPassSliceInfoManager::CheckOpPatternSupport(op_pattern) &&
-                      UpdateOpSliceInfoForSpecificOp(fusion_node, op_pattern));
-    if (!condition) {
-      FE_LOGD("Not support op_pattern [%s], Stratege2 run failed.", op_pattern.c_str());
-      return false;
-    }
-  }
-  if (UbPassSliceInfoManager::CalcSliceInfoForFusionOp(sorted_fusion_nodes, op_calc_info) != SUCCESS) {
-    vector<AxisSplitMap> empty_map;
-    op_calc_info.SetAxisSplitMaps(empty_map);
-  }
-  // set sliceinfo for fusionOp
-  if (op_calc_info.GetAxisSplitMaps().size() != 0) {
-    SetOpSliceInfoForFusionOp(sorted_fusion_nodes, op_calc_info);
-    FE_LOGD("Succeed to calculate op_slice info by Stratege2.");
-    return true;
-  } else {
-    FE_LOGD("Failed to calculate op_slice info by Stratege2.");
-    return false;
-  }
-}
-
-bool BaseBufferFusionPassRunner::UpdateOpSliceInfoForSpecificOp(const ge::NodePtr &fusion_node,
-                                                                const std::string &op_pattern) {
-  if (UbPassSliceInfoManager::CheckOpPatternSliceInfoUpdate(op_pattern)) {
-    // refine op_slice_info for some specified op_pattern
-    auto iter = op_pattern_to_matched_map.find(op_pattern);
-    UbMatchedType matched_pattern =
-        ((iter == op_pattern_to_matched_map.end()) ? UbMatchedType::MATCHED_RESERVED : iter->second);
-    size_t tmp_val = 0;
-    auto slice_info_base_ptr =
-        UbPassSliceInfoManager::SwitchSliceInfoPtrByPattern(matched_pattern, fusion_node, tmp_val);
-    if (slice_info_base_ptr == nullptr || slice_info_base_ptr->ModifySliceInfoByPattern(fusion_node) != SUCCESS) {
-      return false;
-    }
-  }
-  return true;
-}
-
-void BaseBufferFusionPassRunner::SetOpSliceInfoForFusionOp(const std::vector<ge::NodePtr> &fusion_nodes,
-                                                           OpCalcInfo &op_calc_info) {
-  std::string op_calc_info_str;
-  SetFusionOpSliceInfoToJson(op_calc_info, op_calc_info_str);
-  for (const ge::NodePtr &fusion_node : fusion_nodes) {
-    (void)ge::AttrUtils::SetStr(fusion_node->GetOpDesc(), FUSION_OP_SLICE_INFO, op_calc_info_str);
-  }
+  CalcSliceUtils::CalcSliceInfo(buffer_fusion_pass_base_ptr_, fusion_nodes);
 }
 
 int64_t BaseBufferFusionPassRunner::SetFusionNodesScopeId(const std::vector<ge::NodePtr> &fusion_nodes) {
@@ -464,19 +348,6 @@ void BaseBufferFusionPassRunner::GetFusionNodesMap(const ge::ComputeGraph &graph
       fusion_nodes_map.emplace(scope_id, nodes_vec);
     }
   }
-}
-
-bool BaseBufferFusionPassRunner::TopoSortForFusionNodes(const std::vector<ge::NodePtr> &fusion_nodes,
-                                                        std::vector<ge::NodePtr> &sorted_fusion_nodes) {
-  for (auto &fusion_node : fusion_nodes) {
-    // check opDesc to ensure that there exists no nullptr when sorting
-    if (fusion_node == nullptr || fusion_node->GetOpDesc() == nullptr) {
-      return false;
-    }
-    sorted_fusion_nodes.push_back(fusion_node);
-  }
-  std::sort(sorted_fusion_nodes.begin(), sorted_fusion_nodes.end(), CompareByNodeId);
-  return true;
 }
 
 void BaseBufferFusionPassRunner::TopoSortForFusionNodes(std::vector<ge::NodePtr> &fusion_nodes) {

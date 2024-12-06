@@ -9,15 +9,23 @@
 
 #include "automatic_buffer_fusion.h"
 #include <utility>
-#include "common/sgt_slice_type.h"
+#include "common/fe_log.h"
+#include "common/op_slice_util.h"
 #include "common/platform_utils.h"
-#include "common/fusion_statistic/fusion_statistic_writer.h"
 #include "common/scope_allocator.h"
-#include "common/op_info_common.h"
-#include "graph_optimizer/ub_fusion/base_buffer_fusion_pass_runner.h"
+#include "common/aicore_util_constants.h"
+#include "common/aicore_util_attr_define.h"
+#include "common/fe_inner_error_codes.h"
+#include "common/calc_slice_utils.h"
 #include "register/graph_optimizer/fusion_common/unknown_shape_utils.h"
+#include "register/graph_optimizer/buffer_fusion/buffer_fusion_constant.h"
+
 namespace fe {
 namespace {
+const size_t MAX_OUT_BRANCH_NUMBER = 6;
+const size_t MAX_NODE_NUMBER_IN_ONE_SCOPE = 28;
+const std::string kAttrDumpAble = "_dump_able";
+const std::string CONSUMER_FUSIBLE_LIST = "_consumers_fusible_list";
 size_t GetMaxUsersCountForSingleOutput(const ge::NodePtr &producer) {
   size_t max_users_count = 0;
   for (auto &output_anchor : producer->GetAllOutDataAnchors()) {
@@ -28,6 +36,19 @@ size_t GetMaxUsersCountForSingleOutput(const ge::NodePtr &producer) {
   }
   FE_LOGD("Max out branch number for %s is %zu.", producer->GetName().c_str(), max_users_count);
   return max_users_count;
+}
+
+bool IsOpDynamicImpl(const ge::OpDescPtr &op_desc_ptr) {
+  if (op_desc_ptr == nullptr) {
+    return false;
+  }
+  bool is_dynamic_impl = false;
+  return ge::AttrUtils::GetBool(op_desc_ptr, ATTR_NAME_IS_OP_DYNAMIC_IMPL, is_dynamic_impl) && is_dynamic_impl;
+}
+
+bool IsDumpableOp(const ge::OpDescPtr &op_desc) {
+  bool isDumpAble = false;
+  return ge::AttrUtils::GetBool(op_desc, kAttrDumpAble, isDumpAble) && isDumpAble;
 }
 
 /* If the producer is fusible, but it may be unfusible on some
@@ -323,21 +344,6 @@ bool AutomaticBufferFusion::CheckLoopExistAfterFusion(const ge::NodePtr &produce
   FE_LOGD("No loop exists if fusing %s and %s.", producer->GetName().c_str(), consumer->GetName().c_str());
   return false;
 }
-bool AutomaticBufferFusion::IsSgtInfoConsistant(const ge::NodePtr &consumer, const ge::NodePtr &producer) const {
-  ffts::ThreadSliceMapPtr produce_slice_info_ptr = nullptr;
-  ffts::ThreadSliceMapPtr consumer_slice_info_ptr = nullptr;
-  produce_slice_info_ptr = producer->GetOpDesc()->TryGetExtAttr(ffts::kAttrSgtStructInfo, produce_slice_info_ptr);
-  consumer_slice_info_ptr = consumer->GetOpDesc()->TryGetExtAttr(ffts::kAttrSgtStructInfo, consumer_slice_info_ptr);
-  if (produce_slice_info_ptr == nullptr && consumer_slice_info_ptr == nullptr) {
-    return true;
-  }
-  if (produce_slice_info_ptr != nullptr && consumer_slice_info_ptr != nullptr) {
-    if (produce_slice_info_ptr->slice_instance_num == consumer_slice_info_ptr->slice_instance_num) {
-      return true;
-    }
-  }
-  return false;
-}
 
 void AutomaticBufferFusion::FuseOneProducer(ge::ComputeGraph &graph, const ge::NodePtr &consumer,
                                             int64_t consumer_scope_id, const string &node_name,
@@ -349,7 +355,7 @@ void AutomaticBufferFusion::FuseOneProducer(ge::ComputeGraph &graph, const ge::N
               node_name.c_str(), op_pattern.c_str());
       continue;
     }
-    if (!IsSgtInfoConsistant(consumer, producer)) {
+    if (!OpSliceUtil::IsSgtInfoConsistant(consumer, producer)) {
       FE_LOGD("Consumer %s and producer %s have not same sgt info.",
               consumer->GetName().c_str(), producer->GetName().c_str());
       continue;
@@ -396,7 +402,7 @@ void AutomaticBufferFusion::FuseOneProducer(ge::ComputeGraph &graph, const ge::N
 
 void AutomaticBufferFusion::CalcSliceInfo(const ge::ComputeGraph &graph,
                                           const ge::ComputeGraph::Vistor<ge::NodePtr> &nodes) {
-  unordered_map<int64_t, vector<ge::NodePtr>> scope_nodes;
+  std::unordered_map<int64_t, vector<ge::NodePtr>> scope_nodes;
   for (auto &node : nodes) {
     int64_t scope_id = 0;
     (void)ScopeAllocator::GetScopeAttr(node->GetOpDesc(), scope_id);
@@ -424,7 +430,7 @@ void AutomaticBufferFusion::CalcSliceInfo(const ge::ComputeGraph &graph,
   if (set_slice_info) {
     BufferFusionPassBasePtr buffer_fusion_pass_base_ptr = nullptr;
     for (auto &one_scope : scope_nodes) {
-      BaseBufferFusionPassRunner::CalcSliceInfo(buffer_fusion_pass_base_ptr, one_scope.second);
+      CalcSliceUtils::CalcSliceInfo(buffer_fusion_pass_base_ptr, one_scope.second);
     }
   }
 }
@@ -440,7 +446,7 @@ Status AutomaticBufferFusion::Run(ge::ComputeGraph &graph) {
   }
   SetScopeIdLowerBound();
   if (connection_matrix_ == nullptr) {
-    connection_matrix_ = std::unique_ptr<ConnectionMatrix>(new (nothrow) ConnectionMatrix());
+    connection_matrix_ = std::unique_ptr<ConnectionMatrix>(new (std::nothrow) ConnectionMatrix());
     FE_CHECK_NOTNULL(connection_matrix_);
     connection_matrix_->Generate(graph);
   }

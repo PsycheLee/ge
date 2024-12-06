@@ -34,7 +34,6 @@
 #undef protected
 #undef private
 #include "graph_constructor.h"
-#include "graph_optimizer/ub_fusion/tbe_pass/tbe_multi_output_fusion_pass.h"
 using namespace std;
 using namespace fe;
 using namespace ge;

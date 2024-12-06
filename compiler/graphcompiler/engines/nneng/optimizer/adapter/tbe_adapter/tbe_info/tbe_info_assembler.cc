@@ -80,37 +80,6 @@ const std::map<OpPattern, std::string> kOpPatternStrMap = {
         std::make_pair(OP_PATTERN_BROADCAST_ENHANCED, "broadcastEnhanced")
 };
 
-const std::map<ge::DataType, std::string> DATATYPE_STRING_MAP {{ge::DT_FLOAT, "float32"},
-                                                               {ge::DT_FLOAT16, "float16"},
-                                                               {ge::DT_INT8, "int8"},
-                                                               {ge::DT_INT16, "int16"},
-                                                               {ge::DT_INT32, "int32"},
-                                                               {ge::DT_INT64, "int64"},
-                                                               {ge::DT_UINT1, "uint1"},
-                                                               {ge::DT_UINT8, "uint8"},
-                                                               {ge::DT_UINT16, "uint16"},
-                                                               {ge::DT_UINT32, "uint32"},
-                                                               {ge::DT_UINT64, "uint64"},
-                                                               {ge::DT_BOOL, "bool"},
-                                                               {ge::DT_DOUBLE, "double"},
-                                                               {ge::DT_DUAL, "dual"},
-                                                               {ge::DT_DUAL_SUB_INT8, "dual_sub_int8"},
-                                                               {ge::DT_DUAL_SUB_UINT8, "dual_sub_uint8"},
-                                                               {ge::DT_STRING, "string"},
-                                                               {ge::DT_COMPLEX32, "complex32"},
-                                                               {ge::DT_COMPLEX64, "complex64"},
-                                                               {ge::DT_COMPLEX128, "complex128"},
-                                                               {ge::DT_QINT8, "qint8"},
-                                                               {ge::DT_QINT16, "qint16"},
-                                                               {ge::DT_QINT32, "qint32"},
-                                                               {ge::DT_QUINT8, "quint8"},
-                                                               {ge::DT_QUINT16, "quint16"},
-                                                               {ge::DT_RESOURCE, "resource"},
-                                                               {ge::DT_STRING_REF, "string_ref"},
-                                                               {ge::DT_VARIANT, "variant"},
-                                                               {ge::DT_INT4, "int4"},
-                                                               {ge::DT_BF16, "bfloat16"}};
-
 void SetTbeTensorValueRange(const ge::OpDesc &op_desc, const ge::GeTensorDesc &tensor_desc,
                             te::TbeOpTensor &tbe_tensor) {
   std::vector<std::pair<int64_t, int64_t>> value_range = GetValueRange(tensor_desc);
@@ -489,12 +458,11 @@ Status TbeInfoAssembler::SetInputTensorBaseInfo(const ge::OpDescPtr &op_desc,
   auto format = input_i->GetFormat();
   auto primary_format = static_cast<ge::Format>(ge::GetPrimaryFormat(format));
   auto sub_format = static_cast<ge::Format>(ge::GetSubFormat(format));
-  auto data_type_iter = DATATYPE_STRING_MAP.find(dtype);
-  if (data_type_iter == DATATYPE_STRING_MAP.end()) {
-    FE_LOGD("Current data type[%u] of input index = %u of op (name [%s], type [%s]) is not found.", dtype,
-            index_in_opdesc, op_name.c_str(), op_type.c_str());
-    return FAILED;
-  }
+  std::string dtype_str = "";
+  
+  FE_CHECK(TransDtypeToString(dtype, dtype_str) != SUCCESS,
+           FE_LOGW("Current data type[%u] of input index = %u of op (name [%s], type [%s]) is not found.", dtype,
+                  index_in_opdesc, op_name.c_str(), op_type.c_str()), return FAILED);
   FE_LOGD("Op[name=%s,type=%s]: index_in_opdesc is [%u], input format is [%s].", op_name.c_str(), op_type.c_str(),
           index_in_opdesc, ge::TypeUtils::FormatToSerialString(format).c_str());
   // If empty shape of scalar, the op will compile fail. So need set {1} to shape.
@@ -513,7 +481,6 @@ Status TbeInfoAssembler::SetInputTensorBaseInfo(const ge::OpDescPtr &op_desc,
     dim_vec[1] = c1;
   }
   // AiCore do not support bool.
-  std::string dtype_str = data_type_iter->second;
   input_tensor.SetShape(dim_vec);
   input_tensor.SetType(dtype_str);
   input_tensor.SetFormat(primary_format_str);
@@ -933,15 +900,15 @@ Status TbeInfoAssembler::AssembleConstValue(ge::GeTensorPtr const_tensor_ptr, co
 Status CreateTbeTensor(const ge::OpDesc &op_desc, const TensorDescAndIndex &tensor_info, te::TbeOpTensor &tbe_tensor) {
   auto &shape = tensor_info.tensor_desc_ptr->MutableShape();
   ge::DataType dtype = tensor_info.tensor_desc_ptr->GetDataType();
-  auto data_type_iter = DATATYPE_STRING_MAP.find(dtype);
-  if (data_type_iter == DATATYPE_STRING_MAP.end()) {
+  std::string dtype_str = "";
+  Status ret = TransDtypeToString(dtype, dtype_str);
+  if (ret != SUCCESS) {
     REPORT_INNER_ERROR(EM_INNER_ERROR, "Current data type[%d] of %s %u of op (name [%s], type [%s]) is not found.",
                        dtype, IS_INPUT_TO_STRING(tensor_info.is_input), tensor_info.index_in_opdesc,
                        op_desc.GetName().c_str(), op_desc.GetType().c_str());
     return FAILED;
   }
 
-  std::string dtype_str = data_type_iter->second;
   auto format = tensor_info.tensor_desc_ptr->GetFormat();
   auto primary_format = static_cast<ge::Format>(ge::GetPrimaryFormat(format));
   auto sub_format = ge::GetSubFormat(format);

@@ -433,35 +433,14 @@ TEST_F(STEST_FE_TBE_JSON_PARSER, test_mem_check)
   Configuration &config = Configuration::Instance(AI_CORE_NAME);
   OpDebugConfigParserPtr op_debug_config_parser = std::dynamic_pointer_cast<OpDebugConfigParser>
                                                   (config.op_debug_config_parse_);
-  op_debug_config_parser->enable_op_memory_check_ = true;                                             
+  op_debug_config_parser->enable_op_memory_check_ = true;
   ret = json_file_parse.ParseOpParaSize();
   EXPECT_EQ(ret, fe::SUCCESS);
   bool mem_check = false;
   (void)ge::AttrUtils::GetBool(json_file_parse.op_desc_, kMemoryCheck, mem_check);
   EXPECT_EQ(mem_check, false);
 
-  // unknow shape
   json_file_parse.op_desc_->DelAttr(kMemoryCheck);
-  (void)ge::AttrUtils::SetBool(op_desc_ptr, ATTR_NAME_UNKNOWN_SHAPE, true);
-  (void)ge::AttrUtils::SetBool(json_file_parse.op_desc_, kOpDebugCompile, true);
-  ret = json_file_parse.ParseOpParaSize();
-  (void)ge::AttrUtils::GetBool(json_file_parse.op_desc_, kMemoryCheck, mem_check);
-  EXPECT_EQ(mem_check, true);
-
-  // kStaticToDynamicSoftSyncOp
-  json_file_parse.op_desc_->DelAttr(kMemoryCheck);
-  json_file_parse.op_desc_->DelAttr(ATTR_NAME_UNKNOWN_SHAPE);
-  (void)ge::AttrUtils::SetBool(json_file_parse.op_desc_, kStaticToDynamicSoftSyncOp, true);
-  (void)ge::AttrUtils::SetBool(json_file_parse.op_desc_, kOpDebugCompile, true);
-  ret = json_file_parse.ParseOpParaSize();
-  (void)ge::AttrUtils::GetBool(json_file_parse.op_desc_, kMemoryCheck, mem_check);
-  EXPECT_EQ(mem_check, true);
-
-  // IsStaticReuseBinaryOp
-  json_file_parse.op_desc_->DelAttr(kMemoryCheck);
-  json_file_parse.op_desc_->DelAttr(kStaticToDynamicSoftSyncOp);
-  string compile_info_json = "compile_info_jsoncompile_info_jsoncompile_info_jsoncompile_info_jsoncompile_info_json";
-  (void)ge::AttrUtils::SetStr(json_file_parse.op_desc_, COMPILE_INFO_JSON, compile_info_json);
   (void)ge::AttrUtils::SetBool(json_file_parse.op_desc_, kOpDebugCompile, true);
   ret = json_file_parse.ParseOpParaSize();
   (void)ge::AttrUtils::GetBool(json_file_parse.op_desc_, kMemoryCheck, mem_check);
@@ -471,6 +450,66 @@ TEST_F(STEST_FE_TBE_JSON_PARSER, test_mem_check)
   uint64_t ori_op_para_size = 0;
   (void)ge::AttrUtils::GetInt(json_file_parse.op_desc_, ORI_OP_PARA_SIZE, ori_op_para_size);
   EXPECT_EQ(ori_op_para_size, 10);
+}
+
+TEST_F(STEST_FE_TBE_JSON_PARSER, test_op_para_size_and_ori_op_para_size_and_mem_check)
+{
+  OpDescPtr op_desc_ptr = make_shared<ge::OpDesc>("conv2d", "Conv2D");
+  ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test");
+  NodePtr node = graph->AddNode(op_desc_ptr);
+  TbeJsonFileParse json_file_parse(*node);
+  string json_file_path = GetCodeDir() + "/tests/engines/nneng/ut/testcase/fusion_engine/op_compiler/json/te_conv2d_compress.json";
+  Status ret = json_file_parse.PackageTvmJsonInfo(json_file_path);
+
+  // normal case
+  Configuration &config = Configuration::Instance(AI_CORE_NAME);
+  OpDebugConfigParserPtr op_debug_config_parser = std::dynamic_pointer_cast<OpDebugConfigParser>
+                                                  (config.op_debug_config_parse_);
+  op_debug_config_parser->enable_op_memory_check_ = true;
+  ret = json_file_parse.ParseOpParaSize();
+  EXPECT_EQ(ret, fe::SUCCESS);
+  bool mem_check = false;
+  (void)ge::AttrUtils::GetBool(json_file_parse.op_desc_, kMemoryCheck, mem_check);
+  EXPECT_EQ(mem_check, false);
+
+  json_file_parse.op_desc_->DelAttr(kMemoryCheck);
+  (void)ge::AttrUtils::SetBool(json_file_parse.op_desc_, kOpDebugCompile, true);
+  ret = json_file_parse.ParseOpParaSize();
+  (void)ge::AttrUtils::GetBool(json_file_parse.op_desc_, kMemoryCheck, mem_check);
+  EXPECT_EQ(mem_check, true);
+
+  // check ori_op_para_size
+  uint64_t ori_op_para_size = 0;
+  (void)ge::AttrUtils::GetInt(json_file_parse.op_desc_, ORI_OP_PARA_SIZE, ori_op_para_size);
+  EXPECT_EQ(ori_op_para_size, 10);
+}
+
+TEST_F(STEST_FE_TBE_JSON_PARSER, test_opp_kernel_oom_check) {
+  OpDescPtr op_desc_ptr = make_shared<ge::OpDesc>("conv2d", "Conv2D");
+  ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test");
+  NodePtr node = graph->AddNode(op_desc_ptr);
+  TbeJsonFileParse json_file_parse(*node);
+  string json_file_path =
+      GetCodeDir() + "/tests/engines/nneng/ut/testcase/fusion_engine/op_compiler/json/te_conv2d_opp_kernel.json";
+  Status ret = json_file_parse.PackageTvmJsonInfo(json_file_path);
+  json_file_parse.ParseSupportInfo();
+  bool mem_check = false;
+  (void)ge::AttrUtils::GetBool(json_file_parse.op_desc_, kMemoryCheck, mem_check);
+  EXPECT_EQ(mem_check, true);
+}
+
+TEST_F(STEST_FE_TBE_JSON_PARSER, test_opp_kernel_oom_check2) {
+  OpDescPtr op_desc_ptr = make_shared<ge::OpDesc>("conv2d", "Conv2D");
+  ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test");
+  NodePtr node = graph->AddNode(op_desc_ptr);
+  TbeJsonFileParse json_file_parse(*node);
+  string json_file_path =
+      GetCodeDir() + "/tests/engines/nneng/ut/testcase/fusion_engine/op_compiler/json/te_conv2d_opp_kernel_2.json";
+  Status ret = json_file_parse.PackageTvmJsonInfo(json_file_path);
+  json_file_parse.ParseSupportInfo();
+  bool mem_check = false;
+  (void)ge::AttrUtils::GetBool(json_file_parse.op_desc_, kMemoryCheck, mem_check);
+  EXPECT_EQ(mem_check, true);
 }
 
 TEST_F(STEST_FE_TBE_JSON_PARSER, case_parse_tvm_parameters_success)
@@ -589,4 +628,29 @@ TEST_F(STEST_FE_TBE_JSON_PARSER, case_parse_mix_core_type_suc)
   ge::AttrUtils::GetStr(op_desc_ptr, ge::ATTR_NAME_CUBE_VECTOR_CORE_TYPE, core_type);
   EXPECT_STREQ(core_type.c_str(), kCoreTypeMixAIC);
   EXPECT_EQ(op_desc_ptr->HasAttr(fe::ATTR_NAME_ALIAS_ENGINE_NAME), true);
+}
+
+TEST_F(STEST_FE_TBE_JSON_PARSER, case_parse_option_output)
+{
+  OpDescPtr op_desc_ptr = make_shared<ge::OpDesc>("conv2d", "Conv2D");
+  ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test");
+  NodePtr node = graph->AddNode(op_desc_ptr);
+  TbeJsonFileParse json_file_parse(*node);
+  string json_file_path = GetCodeDir() + "/tests/engines/nneng/ut/testcase/fusion_engine/op_compiler/json/mix_aic_optional.json";
+  Status ret = json_file_parse.PackageTvmJsonInfo(json_file_path);
+
+  json_file_path = GetCodeDir() + "/tests/engines/nneng/ut/testcase/fusion_engine/op_compiler/json/mix_aic_optional_output.json";
+  ret = json_file_parse.PackageTvmJsonInfo(json_file_path);
+  ret = json_file_parse.ParseOptionalOutputMode();
+  EXPECT_EQ(ret, fe::FAILED);
+  AttrUtils::SetInt(op_desc_ptr, "_fe_imply_type", 6);
+  ret = json_file_parse.ParseOptionalOutputMode();
+  EXPECT_EQ(ret, fe::FAILED);
+
+  string opt_output_mode;
+  size_t all_output_size = 0;
+  (void)ge::AttrUtils::GetStr(json_file_parse.op_desc_, "optionalOutputMode", opt_output_mode);
+  EXPECT_EQ(opt_output_mode, kGenPlaceholder);
+  (void)ge::AttrUtils::GetInt(json_file_parse.op_desc_, "_op_kernel_all_output_size", all_output_size);
+  EXPECT_EQ(all_output_size, 0);
 }

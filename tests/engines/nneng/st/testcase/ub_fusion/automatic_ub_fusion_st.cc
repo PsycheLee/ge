@@ -33,8 +33,6 @@
 #include "graph/utils/tensor_utils.h"
 #include "graph_optimizer/ub_fusion/buffer_fusion.h"
 #include "graph_optimizer/ub_fusion/automatic_buffer_fusion.h"
-#include "graph_optimizer/ub_fusion/tbe_pass/tbe_eltwise_fusion_pass.h"
-#include "graph_optimizer/ub_fusion/tbe_pass/tbe_multi_output_fusion_pass.h"
 #include "../../../graph_constructor/graph_constructor.h"
 
 #undef protected

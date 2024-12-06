@@ -307,9 +307,9 @@ struct AiKernelLaunchContext {
   std::unique_ptr<uint8_t[]> launch_args;
   std::unique_ptr<uint8_t[]> clean_ws_index;
   kernel::MixCoreArgs mix_args;
-  rtStream_t sub_stream;
-  rtNotify_t rt_notify1;
-  rtNotify_t rt_notify2;
+  rtStream_t sub_stream = reinterpret_cast<void *>(0x11);
+  rtNotify_t rt_notify1 = reinterpret_cast<void *>(0x11);
+  rtNotify_t rt_notify2 = reinterpret_cast<void *>(0x11);
 };
 
 TEST_F(AiKernelLaunchST, test_ai_AiCoreLaunchKernelWithHandle_run_success) {

@@ -48,7 +48,8 @@ class ArgsFormatConstructor {
   size_t dyn_add_num_{0};
   bool pre_is_dyn_{false};
   bool is_dy_folded_{false};
-  bool is_gen_place_{false};
+  bool is_input_gen_place_{false};
+  bool is_output_gen_place_{false};
   bool is_ffts_plus_{false};
   bool by_ir_{false};
   bool need_sync_{false};

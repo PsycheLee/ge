@@ -25,6 +25,7 @@ static const size_t ENGINE_NUMBER_DC = 4;
 static const size_t MAX_RATIOS_DC = 64;
 static const size_t COMPRESS_CHANNLES_DC = 2;
 static const std::set<std::string> kSupportTwoCompressTypesOpType = {};
+const std::string kWeightCompressJudgePrefix = "judge_3_";
 
 Status WeightCompressJudge::CompressTypeJudge(ge::OptimizeUtility *const optimize_utility, ge::ComputeGraph &graph) {
   if (!Configuration::Instance(AI_CORE_NAME).IsEnableCompressWeight()) {
@@ -190,7 +191,8 @@ WeightCompressType WeightCompressJudge::CompareCompressType(const ge::NodePtr &w
   if (!is_support_two_compress_types) {
     low_sparse_compress_ratio = DoCompressWeights(weight_data, weight_size, WeightCompressType::LOW_SPARSE_COMPRESS);
   } else {
-    fe::ThreadPool executor(static_cast<uint32_t>(kWeightCompressTypes.size()));
+    fe::ThreadPool executor(kWeightCompressJudgePrefix + fe::GetCurThreadIdStr(),
+        static_cast<uint32_t>(kWeightCompressTypes.size()));
     std::vector<std::future<float>> vector_future;
     for (auto compress_type : kWeightCompressTypes) {
       std::future<float> f = executor.commit(DoCompressWeights, weight_data, weight_size, compress_type);

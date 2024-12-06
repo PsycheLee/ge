@@ -231,8 +231,6 @@ Status FEGraphOptimizer::Initialize(const std::map<string, string>& options,
     FE_TIMECOST_END(FEGraphOptimizerInitialize, "FEGraphOptimizer.Initialize");
     return FAILED;
   }
-
-  // clear history fusion info file
   FusionStatisticWriter::Instance().ClearHistoryFile();
   if (op_setter_ptr_->InitializeQuerier() != SUCCESS) {
     return FAILED;
@@ -282,7 +280,10 @@ Status FEGraphOptimizer::Finalize() {
     FE_LOGW("FE graph optimizer finalize not success!");
     return FAILED;
   }
-  FusionStatisticWriter::Instance().Finalize();
+
+  if (Configuration::Instance(AI_CORE_NAME).GetExportCompileStat() != ExportCompileStatType::NONE) {
+    FusionStatisticWriter::Instance().WriteAllFusionInfoToJsonFile();
+  }
   init_flag_ = false;
   FE_LOGD("Finalized successfully.");
 
@@ -1813,6 +1814,20 @@ Status FEGraphOptimizer::OptimizeGraphForTiling(ge::ComputeGraph& graph) const {
   return SUCCESS;
 }
 
+bool FEGraphOptimizer::CheckExportFusionResCond(ge::ComputeGraph &graph) const {
+  if (Configuration::Instance(AI_CORE_NAME).GetExportCompileStat() != ExportCompileStatType::AFTER_COMPILE_COMPLITE) {
+    return false;
+  }
+  if (FEContextUtils::IsOpTuneMode()) {
+    return false;
+  }
+  if (ge::GraphUtils::IsSingleOpScene(graph.shared_from_this())) {
+    return false;
+  }
+  return true;
+}
+
+
 Status FEGraphOptimizer::OptimizeGraphBeforeBuild(ge::ComputeGraph& graph) {
   if (PlatformUtils::Instance().IsEnableL2CacheCmo()) {
     ge::AttrUtils::SetBool(graph, "_op_need_multi_task", true);
@@ -1834,6 +1849,9 @@ Status FEGraphOptimizer::OptimizeGraphBeforeBuild(ge::ComputeGraph& graph) {
                      subgraph->GetName().c_str()), return FAILED);
   }
   op_setter_ptr_->DeleteFusionScope(graph);
+  if (CheckExportFusionResCond(graph)) {
+    FusionStatisticWriter::Instance().WriteAllFusionInfoToJsonFile();
+  }
   return SUCCESS;
 }
 

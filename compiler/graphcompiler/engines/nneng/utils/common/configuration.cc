@@ -84,6 +84,7 @@ constexpr char const *CONFIG_OPS_RELATIVE_PATH = "../../opp/";
 constexpr char const *kStrOpCompile = "op_compile";
 constexpr char const *kStrUbFusion = "ub_fusion";
 constexpr char const *kQuantBiasOptimze = "ge.experiment.quant_bias_optimize";
+constexpr char const *kExportCompileStat = "ge.exportCompileStat";
 constexpr char const *kCompileTaskTraceTimeInterval = "compile_task_trace.time_interval";
 constexpr char const *kCompileTaskTraceTimeConstThreshold = "compile_task_trace.time_interval";
 const uint64_t kDefaultTraceTimeInterval = 300;
@@ -123,6 +124,13 @@ const std::map<string, int64_t> kBufferOptimizeMap {
         {L1_OPTIMIZE, static_cast<int64_t>(EN_L1_OPTIMIZE)},
         {L2_OPTIMIZE, static_cast<int64_t>(EN_L2_OPTIMIZE)}
 };
+
+const std::map<string, int64_t> kExportCompileStatMap {
+        {"0", static_cast<int64_t>(ExportCompileStatType::NONE)},
+        {"1", static_cast<int64_t>(ExportCompileStatType::AFTER_EXEC_COMPLITE)},
+        {"2", static_cast<int64_t>(ExportCompileStatType::AFTER_COMPILE_COMPLITE)}
+};
+
 const std::map<CONFIG_PARAM, std::tuple<int64_t, string, std::map<string, int64_t>>> kConfigParamMap {
     {CONFIG_PARAM::SmallChannel, {0, ge::ENABLE_SMALL_CHANNEL, kSwitchMap}},
     {CONFIG_PARAM::JitCompile, {1, ge::JIT_COMPILE, kJitCompileMap}},
@@ -134,7 +142,8 @@ const std::map<CONFIG_PARAM, std::tuple<int64_t, string, std::map<string, int64_
                                     ge::BUFFER_OPTIMIZE, kBufferOptimizeMap}},
     {CONFIG_PARAM::FormatMode, {0, ge::OPTION_EXEC_FORMAT_MODEL, kFormatModeConfigMap}},
     {CONFIG_PARAM::QuantDumpable, {0, ge::QUANT_DUMPABLE, kSwitchMap}},
-    {CONFIG_PARAM::QuantBiasOptimize, {1, kQuantBiasOptimze, kSwitchMap}}
+    {CONFIG_PARAM::QuantBiasOptimize, {1, kQuantBiasOptimze, kSwitchMap}},
+    {CONFIG_PARAM::ExportCompileStat, {2, kExportCompileStat, kExportCompileStatMap}}
 };
 
 constexpr char const *kHardwareInfo = "ge.hardwareInfo";
@@ -433,13 +442,10 @@ Status Configuration::InitConfigParamFromOptions(const std::map<string, string> 
     }
     std::map<string, int64_t> param_str_map = std::get<2>(item.second);
     const auto iter_value = param_str_map.find(iter->second);
-    if (iter_value == param_str_map.cend()) {
-      ErrorMessageDetail err_msg(EM_INPUT_OPTION_INVALID, {iter->second, param_key, "Invalid value"});
-      ReportErrorMessage(err_msg);
-      FE_LOGE("The value[%s] of param[%s] is invalid.", iter->second.c_str(), param_key.c_str());
-      return FAILED;
+    if (iter_value != param_str_map.cend()) {
+      config_param_vec_[static_cast<size_t>(item.first)] = iter_value->second;
+      FE_LOGD("The value of param[%s] is [%s].", param_key.c_str(), iter->second.c_str());
     }
-    config_param_vec_[static_cast<size_t>(item.first)] = iter_value->second;
   }
   for (const std::pair<CONFIG_STR_PARAM, string> &item : kConfigStrParamMap) {
     const auto iter = options.find(item.second);
@@ -471,7 +477,8 @@ Status Configuration::InitConfigParamFromContext() {
     std::map<string, int64_t> param_str_map = std::get<2>(item.second);
     const auto iter_value = param_str_map.find(param_value);
     if (iter_value == param_str_map.cend()) {
-      ErrorMessageDetail err_msg(EM_INPUT_OPTION_INVALID, {param_value, param_key, "Invalid value"});
+      std::string reason = "Valid value is : " + fe::StringUtils::MapKeyToString(param_str_map);
+      ErrorMessageDetail err_msg(EM_INPUT_OPTION_INVALID, {param_value, param_key, reason});
       ReportErrorMessage(err_msg);
       FE_LOGE("The value[%s] of param[%s] is invalid.", param_value.c_str(), param_key.c_str());
       return FAILED;
@@ -1415,6 +1422,10 @@ const std::set<string>& Configuration::GetLicenseFusionDetailInfo() const {
 
 FormatModeType Configuration::GetFormatModeCfg() const {
   return static_cast<FormatModeType>(GetConfigParamValueFromContext(CONFIG_PARAM::FormatMode));
+}
+
+ExportCompileStatType Configuration::GetExportCompileStat() const {
+  return static_cast<ExportCompileStatType>(GetConfigParamValueFromContext(CONFIG_PARAM::ExportCompileStat));
 }
 
 bool Configuration::IsEnableQuantBiasOptimize() const {

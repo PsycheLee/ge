@@ -19,17 +19,6 @@
 #include "graph/utils/tensor_utils.h"
 #include "common/configuration.h"
 #include "graph_optimizer/fusion_common/fusion_pass_name.h"
-#include "graph_optimizer/ub_fusion/tbe_pass/tbe_dynamic_elemwise_broadcast_fusion_pass.h"
-#include "graph_optimizer/ub_fusion/tbe_pass/tbe_dynamic_elemwise_reduce_fusion_pass.h"
-#include "graph_optimizer/ub_fusion/tbe_pass/tbe_eltwise_fusion_pass.h"
-#include "graph_optimizer/ub_fusion/tbe_pass/tbe_eltwise_quant_fusion_pass.h"
-#include "graph_optimizer/ub_fusion/tbe_pass/tbe_eltwise_write_select_fussion_pass.h"
-#include "graph_optimizer/ub_fusion/tbe_pass/tbe_multi_output_fusion_pass.h"
-#include "graph_optimizer/ub_fusion/tbe_pass/tbe_read_select_eltwise_fussion_pass.h"
-#include "graph_optimizer/ub_fusion/tbe_pass/tbe_reduce_elemwise_fusion_pass.h"
-#include "graph_optimizer/ub_fusion/tbe_pass/tbe_elemwise_quant_fusion_pass.h"
-#include "graph_optimizer/ub_fusion/tbe_pass/tbe_fixpipe_fusion_pass.h"
-#include "graph_optimizer/ub_fusion/tbe_pass/tbe_eltwise_cast_fusion_pass.h"
 
 using namespace std;
 using namespace fe;

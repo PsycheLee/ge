@@ -512,3 +512,25 @@ TEST_F(STEST_TbeInfoAssembler, getOutputInplaceAttr) {
   ret = tbe_info_assembler.SetOutputRealIndexInplaceAttr(output_inplace, input_ir_real_index, output_ir_real_index, real_output_inplace);
   EXPECT_EQ(ret, false);
 }
+
+TEST_F(STEST_TbeInfoAssembler, set_input_tensor_base_info) {
+  TbeInfoAssembler tbe_info_assembler;
+  OpDescPtr op_desc = std::make_shared<OpDesc>("relu", "Relu");
+  vector<int64_t> dim = {1,2,3,4};
+  ge::GeShape shape(dim);
+  GeTensorDesc out_desc(shape, ge::FORMAT_NCHW, ge::DT_BF16);
+  op_desc->AddInputDesc(out_desc);
+  te::TbeOpTensor output_tensor;
+  tbe_info_assembler.SetInputTensorBaseInfo(op_desc, 0, output_tensor);
+}
+
+TEST_F(STEST_TbeInfoAssembler, set_input_tensor_base_info01) {
+  TbeInfoAssembler tbe_info_assembler;
+  OpDescPtr op_desc = std::make_shared<OpDesc>("relu", "Relu");
+  vector<int64_t> dim = {1,2,3,4};
+  ge::GeShape shape(dim);
+  GeTensorDesc out_desc(shape, ge::FORMAT_NCHW, ge::DT_FLOAT);
+  op_desc->AddInputDesc(out_desc);
+  te::TbeOpTensor output_tensor;
+  tbe_info_assembler.SetInputTensorBaseInfo(op_desc, 0, output_tensor);
+}

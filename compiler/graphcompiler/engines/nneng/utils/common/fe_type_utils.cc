@@ -11,6 +11,7 @@
 #include <vector>
 #include <sstream>
 #include <climits>
+#include <cctype>
 #include "graph/debug/ge_attr_define.h"
 #include "framework/common/types.h"
 #include "common/fe_log.h"
@@ -22,11 +23,25 @@
 #include "graph/utils/attr_utils.h"
 #include "common/util/error_manager/error_manager.h"
 
-namespace {
-  const std::string DATA = "Data";
-}
-
+#include "graph/utils/op_type_utils.h"
 namespace fe {
+namespace {
+const std::string DATA = "Data";
+const std::map<ge::Format, std::map<std::string, int32_t>> AXIS_INDEX_OF_FORMAT = {
+        {ge::FORMAT_NCHW, {{"N", NCHW_DIM_N}, {"C", NCHW_DIM_C}, {"H", NCHW_DIM_H}, {"W", NCHW_DIM_W}}},
+        {ge::FORMAT_HWCN, {{"N", HWCN_DIM_N}, {"C", HWCN_DIM_C}, {"H", HWCN_DIM_H}, {"W", HWCN_DIM_W}}},
+        {ge::FORMAT_NHWC, {{"N", NHWC_DIM_N}, {"C", NHWC_DIM_C}, {"H", NHWC_DIM_H}, {"W", NHWC_DIM_W}}},
+        {ge::FORMAT_CHWN, {{"N", CHWN_DIM_N}, {"C", CHWN_DIM_C}, {"H", CHWN_DIM_H}, {"W", CHWN_DIM_W}}},
+        {ge::FORMAT_NDHWC, {{"N", NDHWC_DIM_N}, {"C", NDHWC_DIM_C}, {"H", NDHWC_DIM_H}, {"W", NDHWC_DIM_W},
+                                  {"D", NDHWC_DIM_D}}},
+        {ge::FORMAT_NCDHW, {{"N", NCDHW_DIM_N}, {"C", NCDHW_DIM_C}, {"H", NCDHW_DIM_H}, {"W", NCDHW_DIM_W},
+                                  {"D", NCDHW_DIM_D}}},
+        {ge::FORMAT_DHWCN, {{"N", DHWCN_DIM_N}, {"C", DHWCN_DIM_C}, {"H", DHWCN_DIM_H}, {"W", DHWCN_DIM_W},
+                                  {"D", DHWCN_DIM_D}}},
+        {ge::FORMAT_DHWNC, {{"N", DHWNC_DIM_N}, {"C", DHWNC_DIM_C}, {"H", DHWNC_DIM_H}, {"W", DHWNC_DIM_W},
+                                  {"D", DHWNC_DIM_D}}}};
+
+}
 std::string GetRealPath(const std::string &path) {
   if (path.empty()) {
     FE_LOGI("path string is nullptr.");
@@ -72,11 +87,18 @@ std::string RemoveCharacters(const std::string &param_key) {
 }
 
 Status String2DataType(const std::string &dtype_str, ge::DataType &dtype) {
-  if (STR_DTYPE_MAP.end() == STR_DTYPE_MAP.find(dtype_str)) {
-    FE_LOGE("Not found this dtype %s in struct STR_DTYPE_MAP.", dtype_str.c_str());
-    return fe::FAILED;
+  string fe_dtype_str = const_cast<string&>(dtype_str);
+  if (fe_dtype_str == "float32") {
+    dtype = ge::DT_FLOAT;
+  } else {
+    transform(fe_dtype_str.begin(), fe_dtype_str.end(), fe_dtype_str.begin(), ::toupper);
+    std::string ge_dtype_string = "DT_" + fe_dtype_str;
+    dtype = ge::TypeUtils::SerialStringToDataType(ge_dtype_string);
+    if (ge::DT_UNDEFINED == dtype) {
+      FE_LOGE("Not found this dtype %s in struct STR_DTYPE_MAP.", dtype_str.c_str());
+      return fe::FAILED;
+    }
   }
-  dtype = STR_DTYPE_MAP.at(dtype_str);
   return fe::SUCCESS;
 }
 
@@ -190,5 +212,21 @@ bool CheckFallbackAclnn(const ge::OpDescPtr &op_desc_ptr) {
   bool fallback_aclnn_flag = false;
   (void)ge::AttrUtils::GetBool(op_desc_ptr, ATTR_NAME_FALLBACK_ACLNN, fallback_aclnn_flag);
   return fallback_aclnn_flag;
+}
+
+int32_t GetAxisIndexByFormat(const ge::Format& format, const string& axis) {
+  auto iter = AXIS_INDEX_OF_FORMAT.find(format);
+  if (iter != AXIS_INDEX_OF_FORMAT.end()) {
+    auto iter2 = iter->second.find(axis);
+    if (iter2 != iter->second.end()) {
+      return iter2->second;
+    } else {
+      FE_LOGW("Do not support this axis %s", axis.c_str());
+      return -1;
+    }
+  } else {
+    FE_LOGW("Do not support this format %s", ge::TypeUtils::FormatToSerialString(format).c_str());
+    return -1;
+  }
 }
 }  // namespace fe

@@ -1629,7 +1629,7 @@ TEST_F(configuration_ut, init_options_context_case5) {
   map<string, string> options;
   options.emplace(ge::ENABLE_SMALL_CHANNEL, "12#$");
   Status ret = config.InitConfigParamFromOptions(options);
-  EXPECT_EQ(ret, FAILED);
+  EXPECT_EQ(ret, SUCCESS);
 
   ge::GetThreadLocalContext().SetGraphOption(options);
   ret = config.InitConfigParamFromContext();
@@ -1642,7 +1642,7 @@ TEST_F(configuration_ut, init_options_context_case6) {
   map<string, string> options;
   options.emplace("ge.experiment.quant_bias_optimize", "xxx");
   Status ret = config.InitConfigParamFromOptions(options);
-  EXPECT_EQ(ret, FAILED);
+  EXPECT_EQ(ret, SUCCESS);
 
   ge::GetThreadLocalContext().SetGraphOption(options);
   ret = config.InitConfigParamFromContext();
@@ -2026,7 +2026,7 @@ TEST_F(configuration_ut, session_graph_config_params_03) {
   options.emplace(ge::OPTION_EXEC_DISABLE_REUSED_MEMORY, "3");
   config.is_init_ = false;
   Status ret = config.Initialize(options);
-  EXPECT_EQ(ret, FAILED);
+  EXPECT_EQ(ret, SUCCESS);
 
   options.emplace(ge::CUSTOMIZE_DTYPES, "xxx");
   config.is_init_ = false;
@@ -2094,4 +2094,53 @@ TEST_F(configuration_ut, session_graph_config_params_04) {
 TEST_F(configuration_ut, get_time_interval_config) {
   EXPECT_EQ(Configuration::Instance(AI_CORE_NAME).GetCompileTaskTraceTimeInterval(), 300);
   EXPECT_EQ(Configuration::Instance(AI_CORE_NAME).GetCompileTaskTraceTimeConstThreshold(), 300);
+}
+
+TEST_F(configuration_ut, get_export_compile_stat) {
+  Configuration config(AI_CORE_NAME);
+  config.is_init_ = false;
+  std::map<string, string> options;
+  Status ret = config.Initialize(options);
+  ge::GetThreadLocalContext().SetGraphOption(options);
+  EXPECT_EQ(ret, SUCCESS);
+  EXPECT_EQ(config.GetExportCompileStat(), ExportCompileStatType::AFTER_COMPILE_COMPLITE);
+
+  options.emplace("ge.exportCompileStat", "0");
+  ge::GetThreadLocalContext().SetGraphOption(options);
+  EXPECT_EQ(config.GetExportCompileStat(), ExportCompileStatType::NONE);
+
+  options["ge.exportCompileStat"] = "1";
+  ge::GetThreadLocalContext().SetGraphOption(options);
+  EXPECT_EQ(config.GetExportCompileStat(), ExportCompileStatType::AFTER_EXEC_COMPLITE);
+
+  options["ge.exportCompileStat"] = "2";
+  ge::GetThreadLocalContext().SetGraphOption(options);
+  EXPECT_EQ(config.GetExportCompileStat(), ExportCompileStatType::AFTER_COMPILE_COMPLITE);
+
+  options["ge.exportCompileStat"] = "3";
+  ge::GetThreadLocalContext().SetGraphOption(options);
+  config.is_init_ = false;
+  ret = config.Initialize(options);
+  EXPECT_EQ(ret, SUCCESS);
+  ret = config.RefreshParameters();
+  EXPECT_EQ(ret, FAILED);
+}
+
+TEST_F(configuration_ut, get_export_compile_stat_support_session_graph) {
+  Configuration config(AI_CORE_NAME);
+  map<string, string> options;
+  string session_graph_id = "0_1";
+  options.emplace("ge.exportCompileStat", "0");
+  ge::GetThreadLocalContext().SetGraphOption(options);
+  config.is_init_ = false;
+  Status ret = config.Initialize(options);
+  EXPECT_EQ(ret, SUCCESS);
+  EXPECT_EQ(config.GetExportCompileStat(), ExportCompileStatType::NONE);
+
+  session_graph_id = "0_2";
+  options["ge.exportCompileStat"] = "1";
+  ge::GetThreadLocalContext().SetGraphOption(options);
+  ret = config.RefreshParameters();
+  EXPECT_EQ(ret, SUCCESS);
+  EXPECT_EQ(config.GetExportCompileStat(), ExportCompileStatType::AFTER_EXEC_COMPLITE);
 }

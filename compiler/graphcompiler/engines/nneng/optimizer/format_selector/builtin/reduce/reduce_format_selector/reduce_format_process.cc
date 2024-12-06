@@ -8,9 +8,9 @@
  * ===================================================================================================================*/
 
 #include "format_selector/builtin/reduce/reduce_format_selector/reduce_format_process.h"
+#include "common/fe_type_utils.h"
 
 namespace fe {
-
 bool ReduceFormatProcess::CheckOriginFormatAndShape(const vector<ge::Format> &input_formats,
                                                     const vector<ge::Format> &output_formats,
                                                     const vector<ge::GeShape> &shapes,

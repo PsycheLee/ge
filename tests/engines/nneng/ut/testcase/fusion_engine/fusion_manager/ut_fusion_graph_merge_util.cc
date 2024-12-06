@@ -14,6 +14,7 @@
 
 #define protected public
 #define private public
+#include "common/lxfusion_json_util.h"
 #include "common/configuration.h"
 #include "common/fe_inner_attr_define.h"
 #include "common/util/constants.h"

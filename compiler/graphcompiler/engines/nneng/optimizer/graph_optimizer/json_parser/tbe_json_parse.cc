@@ -34,8 +34,7 @@ const std::unordered_map<std::string, std::string> kCoreTypeMapping {
     {kCoreTypeMixVectorCore, kCoreTypeMixVectorCore},
     {kCoreTypeMixAICore, kCoreTypeMixAICore}
 };
-constexpr int64_t kOpParaSizeExp = 65279;
-
+constexpr char const *kMemoryCheckKey = "oom";
 bool IsThirdClassOp(const ge::OpDescPtr &op_desc) {
   if (op_desc == nullptr) {
     return false;
@@ -634,6 +633,44 @@ Status TbeJsonFileParse::ParseOptionalInputMode() {
   return SUCCESS;
 }
 
+Status TbeJsonFileParse::ParseOptionalOutputMode() {
+  string opt_output_mode;
+  if (json_parser_impl_->ParseJsonAttr(false, kKeyOptionalOutputMode, string(kNoPlaceholder), opt_output_mode) == FAILED) {
+    REPORT_FE_ERROR("[SubGraphOpt][ParseJson][ParseOptionalOutputMode]Parse optionalOutputMode for op[%s:%s] failed",
+                    op_desc_->GetNamePtr(), op_desc_->GetTypePtr());
+    return FAILED;
+  }
+  if (opt_output_mode == kNoPlaceholder) {
+    return SUCCESS;
+  }
+  if (opt_output_mode != kGenPlaceholder) {
+    REPORT_FE_ERROR("[SubGraphOpt][ParseJson][ParseOptionalOutputMode]Op[%s:%s] optionalOutputMode is not supported",
+                    op_desc_->GetNamePtr(), op_desc_->GetTypePtr());
+    return FAILED;
+  }
+  FE_LOGD("[SubGraphOpt][ParseJson][ParseOptionalOutputMode] set attr optionalOutputMode[val: %s] for op[%s:%s]",
+          opt_output_mode.c_str(), op_desc_->GetNamePtr(), op_desc_->GetNamePtr(), op_desc_->GetTypePtr());
+  SetRelatedNodesStr(kAttrOptionalOutputMode, opt_output_mode);
+  int64_t imply_type = -1;
+  if (!ge::AttrUtils::GetInt(op_desc_, FE_IMPLY_TYPE, imply_type)) {
+    REPORT_FE_ERROR("[SubGraphOpt][ParseJson][ParseOptionalOutputMode]Op[%s:%s] get op impl type failed.",
+                    op_desc_->GetNamePtr(), op_desc_->GetTypePtr());
+    return FAILED;
+  }
+  OpImplType op_impl_type = static_cast<OpImplType>(imply_type);
+  OpKernelInfoPtr op_kernel_info_ptr = OpsKernelManager::Instance(node_.GetOpDesc()->GetOpEngineName())
+      .GetOpKernelInfoByOpType(op_impl_type, node_.GetType());
+  if (op_kernel_info_ptr == nullptr) {
+    REPORT_FE_ERROR("[SubGraphOpt][ParseJson][ParseOptionalOutputMode] Op[%s:%s] get kernel info failed.",
+                    op_desc_->GetNamePtr(), op_desc_->GetTypePtr());
+    return FAILED;
+  }
+  size_t all_output_size = op_kernel_info_ptr->GetAllOutputInfo().size();
+  SetRelatedNodesInt(kOpKernelAllOutputSize, all_output_size);
+  FE_LOGD("Op[%s:%s]: set all out size[%zu].", op_desc_->GetNamePtr(), op_desc_->GetTypePtr(), all_output_size);
+  return SUCCESS;
+}
+
 Status TbeJsonFileParse::ParseDynamicParamMode() {
   string dy_input_mode;
   if (json_parser_impl_->ParseJsonAttr(false, kKeyDynamicParamMode, dy_input_mode, dy_input_mode) == FAILED) {
@@ -734,45 +771,47 @@ Status TbeJsonFileParse::ParseWeightRepeat() {
   return SUCCESS;
 }
 
-Status TbeJsonFileParse::ParseOpParaSize() {
-  int64_t op_para_size = 0;
-  if (json_parser_impl_->ParseJsonAttr(false, kKeyOpParaSize, op_para_size, op_para_size) == FAILED) {
-    REPORT_FE_ERROR("[SubGraphOpt][ParseJson][ParseOpParaSize] get the opParaSize for node[%s] failed.",
-                    op_desc_->GetName().c_str());
-    return FAILED;
+Status TbeJsonFileParse::ParseSupportInfo() {
+  nlohmann::json support_info;
+  (void)json_parser_impl_->ParseJsonAttr(false, kKeySupportInfo, support_info, support_info);
+  if (support_info.empty()) {
+    return SUCCESS;
   }
-  /****************** For memory check ************************
-   *       ori_op_para_size     |  mem_check_size
-   *  |-------------------------|--------------------|
-   *  |---tiling_data---|-empty-|--mem_check_val-----|    TIK OP
-   *  |-------tiling_data-------|--mem_check_val-----|    DSL OP KERNEL_0
-   *  |----tiling_data---|--mem_check_val--|--empty--|    DSL OP KERNEL_1
-   */
-  FE_LOGD("Op[%s] Parse OpParaSize: %ld", op_desc_->GetName().c_str(), op_para_size);
-  bool op_debug_compile = false;
-  ge::AttrUtils::GetBool(op_desc_, kOpDebugCompile, op_debug_compile);
-  int64_t new_size = op_para_size;
-  if (Configuration::Instance(AI_CORE_NAME).GetMemoryCheckSwitch() && op_debug_compile) {
-    bool need_mem_check = UnknownShapeUtils::IsUnknownShapeOp(*op_desc_) ||
-                          op_desc_->HasAttr(kStaticToDynamicSoftSyncOp) ||
-                          OpTensorUtils::IsStaticReuseBinaryOp(op_desc_) || (op_para_size > 0);
-    FE_LOGD("The need_mem_check of node[%s] is %d.", op_desc_->GetName().c_str(), need_mem_check);
-    if (need_mem_check) {
+
+  std::string op_debug_config;
+  (void)json_parser_impl_->ParseJsonAttr(support_info, false, kOpDebugConfig, op_debug_config, op_debug_config);
+  if (op_debug_config.empty()) {
+    return SUCCESS;
+  }
+
+  std::vector<std::string> op_debug_config_vec = StringUtils::Split(op_debug_config, ',');
+  for (size_t i = 0; i < op_debug_config_vec.size(); i++) {
+    if (fe::StringUtils::Trim(op_debug_config_vec[i]) == kMemoryCheckKey) {
       SetRelatedNodesBool(kMemoryCheck, true);
-      uint64_t ori_op_para_size = 0;
-      json_parser_impl_->ParseJsonAttr(false, kKeyOriOpParaSize, ori_op_para_size, ori_op_para_size);
-      if (ori_op_para_size != 0) {
-        FE_LOGD("The ori_op_para_size of node[%s] is %lu.", op_desc_->GetName().c_str(), ori_op_para_size);
-        (void)SetRelatedNodesInt(ORI_OP_PARA_SIZE, ori_op_para_size);
-      }
-      const int64_t default_max_workspace_num = 16;
-      if (op_para_size != kOpParaSizeExp) {
-        new_size += static_cast<int64_t>((total_param_size_ + 1 + default_max_workspace_num) * sizeof(uint64_t));
-      }
-      FE_LOGD("Node[%s]'s param size old:%ld, new:%ld.", op_desc_->GetName().c_str(), op_para_size, new_size);
     }
   }
-  (void)SetRelatedNodesInt(OP_PARA_SIZE, new_size);
+
+  return SUCCESS;
+}
+
+Status TbeJsonFileParse::ParseOpParaSize() {
+  bool op_debug_compile = false;
+  ge::AttrUtils::GetBool(op_desc_, kOpDebugCompile, op_debug_compile);
+  if (Configuration::Instance(AI_CORE_NAME).GetMemoryCheckSwitch() && op_debug_compile) {
+    FE_LOGD("The node[%s] is labeled with memcheck.", op_desc_->GetNamePtr());
+    SetRelatedNodesBool(kMemoryCheck, true);
+  }
+  int64_t op_para_size = 0;
+  (void)json_parser_impl_->ParseJsonAttr(false, kKeyOpParaSize, op_para_size, op_para_size);
+  FE_LOGD("Op[%s] Parse OpParaSize: %ld", op_desc_->GetNamePtr(), op_para_size);
+  (void)SetRelatedNodesInt(OP_PARA_SIZE, op_para_size);
+
+  uint64_t ori_op_para_size = 0;
+  (void)json_parser_impl_->ParseJsonAttr(false, kKeyOriOpParaSize, ori_op_para_size, ori_op_para_size);
+  if (ori_op_para_size != 0) {
+    FE_LOGD("The ori_op_para_size of node[%s] is %lu.", op_desc_->GetNamePtr(), ori_op_para_size);
+    (void)SetRelatedNodesInt(ORI_OP_PARA_SIZE, ori_op_para_size);
+  }
   return SUCCESS;
 }
 

@@ -869,6 +869,7 @@ ge::OpDescPtr FusionOpComm::SetMultiKernelTBEFusionOp(const vector<ge::NodePtr> 
   SetStrAttrToFusionOp(fus_nodelist, fus_opdef, COMPILE_INFO_JSON);
   SetStrAttrToFusionOp(fus_nodelist, fus_opdef, COMPILE_INFO_KEY);
   SetStrAttrToFusionOp(fus_nodelist, fus_opdef, kAttrOptionalInputMode);
+  SetStrAttrToFusionOp(fus_nodelist, fus_opdef, kAttrOptionalOutputMode);
   SetStrAttrToFusionOp(fus_nodelist, fus_opdef, kAttrDynamicParamMode);
   SetListInt64AttrToFusionOp(fus_nodelist, fus_opdef, OP_THREAD_PARA_SIZE);
   SetBoolAttrToFusionOp(fus_nodelist, fus_opdef, ATTR_NAME_LX_FUSION_PASS);
@@ -1051,6 +1052,7 @@ ge::OpDescPtr FusionOpComm::SetTBEFusionOp(const vector<ge::NodePtr> &fus_nodeli
   SetStrAttrToFusionOp(fus_nodelist, fus_opdef, COMPILE_INFO_JSON);
   SetStrAttrToFusionOp(fus_nodelist, fus_opdef, COMPILE_INFO_KEY);
   SetStrAttrToFusionOp(fus_nodelist, fus_opdef, kAttrOptionalInputMode);
+  SetStrAttrToFusionOp(fus_nodelist, fus_opdef, kAttrOptionalOutputMode);
   SetStrAttrToFusionOp(fus_nodelist, fus_opdef, kAttrDynamicParamMode);
   SetStrAttrToFusionOp(fus_nodelist, fus_opdef, kAttrHeadFilePath);
 

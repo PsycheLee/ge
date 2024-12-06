@@ -36,7 +36,7 @@
 #include "ops_store/ops_kernel_manager.h"
 #include "ops_kernel_store/fe_ops_kernel_info_store.h"
 #include "graph_optimizer/ub_fusion/buffer_fusion_pass_runner.h"
-#include "graph_optimizer/ub_fusion/tbe_pass/ub_pass_slice_info/ub_pass_slice_info_manager.h"
+#include "ub_pass_slice_info/ub_pass_slice_info_manager.h"
 #include "../fusion_stub.hpp"
 #undef protected
 #undef private

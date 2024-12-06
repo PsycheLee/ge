@@ -36,9 +36,6 @@ class BaseBufferFusionPassRunner {
 
   Status Run(const ge::ComputeGraph &graph);
 
-  static void CalcSliceInfo(const BufferFusionPassBasePtr &buffer_fusion_pass_base_ptr,
-                            std::vector<ge::NodePtr> &fusion_nodes);
-
  protected:
   virtual Status MatchEachPattern(const ge::ComputeGraph &graph, BufferFusionPattern &pattern,
                                   std::map<int64_t, std::vector<ge::NodePtr>> &match_nodes_map) = 0;
@@ -76,13 +73,6 @@ class BaseBufferFusionPassRunner {
   void SetFusionNodesPassNameAttr(const std::vector<ge::NodePtr> &fusion_nodes) const;
   static void ReleaseFusionPatterns(std::vector<BufferFusionPattern *> &patterns);
   void CalcSliceInfo(std::vector<ge::NodePtr> &fusion_nodes) const;
-  static bool TopoSortForFusionNodes(const std::vector<ge::NodePtr> &fusion_nodes,
-                                     std::vector<ge::NodePtr> &sorted_fusion_nodes);
-  static bool UpdateOpSliceInfoForSpecificOp(const ge::NodePtr &fusion_node, const std::string &op_pattern);
-  static void SetOpSliceInfoForFusionOp(const std::vector<ge::NodePtr> &fusion_nodes, OpCalcInfo &op_calc_info);
-  static bool Stratege1(const BufferFusionPassBasePtr &buffer_fusion_pass_base_ptr,
-                        vector<ge::NodePtr> &sorted_fusion_nodes, OpCalcInfo &op_calc_info);
-  static bool Stratege2(std::vector<ge::NodePtr> &sorted_fusion_nodes, OpCalcInfo &op_calc_info);
 
  private:
   std::string pass_name_;

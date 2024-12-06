@@ -64,12 +64,14 @@ class TbeJsonFileParse {
       {kKeyKernelName, &TbeJsonFileParse::ParseTvmKernelName},
       {kKeyCompressParameters, &TbeJsonFileParse::ParseConvCompressParameters},
       {kKeyWeightRepeat, &TbeJsonFileParse::ParseWeightRepeat},
+      {kKeySupportInfo, &TbeJsonFileParse::ParseSupportInfo},
       {kKeyOpParaSize, &TbeJsonFileParse::ParseOpParaSize},
       {kBinFile, &TbeJsonFileParse::PackageTvmBinFile},
       {kHeadFilePath, &TbeJsonFileParse::PackageHeadFilePath},
       {kKeyKernelList, &TbeJsonFileParse::ParseTvmKernelList},
       {kKeyGlobalWorkspace, &TbeJsonFileParse::ParseGlobleWorkspaceStatus},
       {kKeyOptionalInputMode, &TbeJsonFileParse::ParseOptionalInputMode},
+      {kKeyOptionalOutputMode, &TbeJsonFileParse::ParseOptionalOutputMode},
       {kKeyDynamicParamMode, &TbeJsonFileParse::ParseDynamicParamMode},
       {kKeyKBHit, &TbeJsonFileParse::ParseOpKBHitrate},
       {kKeyCompileResult, &TbeJsonFileParse::ParseCompileResult},
@@ -96,6 +98,7 @@ class TbeJsonFileParse {
   Status ParseTvmKernelBinId();
   Status ParseTvmKernelName();
   Status ParseConvCompressParameters();
+  Status ParseSupportInfo();
   Status ParseOpParaSize();
   Status ParseWeightRepeat();
   Status ParseTvmOldCoreType();
@@ -123,6 +126,8 @@ class TbeJsonFileParse {
                          AtomicInitInfo &atomic_init_info);
 
   Status ParseOptionalInputMode();
+
+  Status ParseOptionalOutputMode();
 
   Status ParseDynamicParamMode();
 

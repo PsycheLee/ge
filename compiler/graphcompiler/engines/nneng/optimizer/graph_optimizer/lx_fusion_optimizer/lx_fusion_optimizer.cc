@@ -15,13 +15,14 @@
 #include "common/fe_context_utils.h"
 #include "common/configuration.h"
 #include "common/fe_graph_common.h"
+#include "common/calc_slice_utils.h"
 #include "graph/tuning_utils.h"
 #include "graph/ge_context.h"
 #include "register/graph_optimizer/fusion_common/fusion_statistic_recorder.h"
-#include "graph_optimizer/ub_fusion/base_buffer_fusion_pass_runner.h"
 #include "graph_optimizer/op_compiler/op_format_tune.h"
 #include "graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/concat_c_optimize_fusion_pass.h"
 #include "graph_optimizer/graph_fusion/graph_fusion.h"
+
 namespace fe {
 namespace {
 constexpr char const *LX_FUSION_PLUGIN = "libgraph_tuner.so";
@@ -291,7 +292,7 @@ void LxFusionOptimizer::UpdateFusionTimesAndSliceInfo(const ge::ComputeGraph& gr
     BufferFusionPassBasePtr buffer_fusion_pass_ptr =
             fusion_priority_mgr_ptr_->GetBufferFusionByPassName(pass_info.pass_name);
     for (std::pair<const int64_t, std::vector<ge::NodePtr>> &nodes_pair : scope_nodes_map) {
-      BaseBufferFusionPassRunner::CalcSliceInfo(buffer_fusion_pass_ptr, nodes_pair.second);
+      CalcSliceUtils::CalcSliceInfo(buffer_fusion_pass_ptr, nodes_pair.second);
     }
   }
 }

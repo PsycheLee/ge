@@ -61,10 +61,23 @@ set(FE_SRC_CC_LIST
         ${FE_ROOT_PATH}/utils/common/scope_allocator.cc
         ${FE_ROOT_PATH}/utils/common/function_state.cc
         ${FE_ROOT_PATH}/utils/common/op_slice_util.cc
+        ${FE_ROOT_PATH}/utils/common/calc_slice_utils.cc
         ${FE_ROOT_PATH}/utils/common/math_util.cc
         ${FE_ROOT_PATH}/utils/common/fe_report_error.cc
         ${FE_ROOT_PATH}/utils/common/thread_slice_info_utils.cc
         ${FE_ROOT_PATH}/utils/param_calculate/tensorsize_calculator.cc
+        ${FE_ROOT_PATH}/utils/ub_pass_slice_info/aipp_conv_slice_info.cc
+        ${FE_ROOT_PATH}/utils/ub_pass_slice_info/conv_dequant_slice_info.cc
+        ${FE_ROOT_PATH}/utils/ub_pass_slice_info/conv_dequants16_slice_info.cc
+        ${FE_ROOT_PATH}/utils/ub_pass_slice_info/conv_eltwise_slice_info.cc
+        ${FE_ROOT_PATH}/utils/ub_pass_slice_info/conv_pooling_slice_info.cc
+        ${FE_ROOT_PATH}/utils/ub_pass_slice_info/conv_requant_slice_info.cc
+        ${FE_ROOT_PATH}/utils/ub_pass_slice_info/conv_requants16_slice_info.cc
+        ${FE_ROOT_PATH}/utils/ub_pass_slice_info/conv_select_slice_info.cc
+        ${FE_ROOT_PATH}/utils/ub_pass_slice_info/conv_strided_slice_info.cc
+        ${FE_ROOT_PATH}/utils/ub_pass_slice_info/dequant_slice_info.cc
+        ${FE_ROOT_PATH}/utils/ub_pass_slice_info/ub_pass_slice_info_base.cc
+        ${FE_ROOT_PATH}/utils/ub_pass_slice_info/ub_pass_slice_info_manager.cc
         ${FE_ROOT_PATH}/opskernel/ops_store/op_kernel_info.cc
         ${FE_ROOT_PATH}/opskernel/ops_store/op_kernel_info_constructor.cc
         ${FE_ROOT_PATH}/opskernel/ops_store/ops_kernel_manager.cc
@@ -271,30 +284,6 @@ set(FE_SRC_CC_LIST
         ${FE_ROOT_PATH}/optimizer/graph_optimizer/stream_graph_optimizer/l2_optimizer/l2_fusion_parser/l2_fusion_parser.cc
         ${FE_ROOT_PATH}/optimizer/graph_optimizer/stream_graph_optimizer/l2_optimizer/l2_fusion_rtl2ctrl/l2_fusion_rtl2ctrl.cc
         ${FE_ROOT_PATH}/optimizer/graph_optimizer/stream_graph_optimizer/l2_optimizer/l2_optimizer.cc
-        ${FE_ROOT_PATH}/optimizer/graph_optimizer/ub_fusion/tbe_pass/tbe_eltwise_fusion_pass.cc
-        ${FE_ROOT_PATH}/optimizer/graph_optimizer/ub_fusion/tbe_pass/tbe_eltwise_quant_fusion_pass.cc
-        ${FE_ROOT_PATH}/optimizer/graph_optimizer/ub_fusion/tbe_pass/tbe_eltwise_write_select_fussion_pass.cc
-        ${FE_ROOT_PATH}/optimizer/graph_optimizer/ub_fusion/tbe_pass/tbe_elemwise_quant_fusion_pass.cc
-        ${FE_ROOT_PATH}/optimizer/graph_optimizer/ub_fusion/tbe_pass/tbe_eltwise_cast_fusion_pass.cc
-        ${FE_ROOT_PATH}/optimizer/graph_optimizer/ub_fusion/tbe_pass/tbe_multi_output_fusion_pass.cc
-        ${FE_ROOT_PATH}/optimizer/graph_optimizer/ub_fusion/tbe_pass/tbe_read_select_eltwise_fussion_pass.cc
-        ${FE_ROOT_PATH}/optimizer/graph_optimizer/ub_fusion/tbe_pass/tbe_reduce_elemwise_fusion_pass.cc
-        ${FE_ROOT_PATH}/optimizer/graph_optimizer/ub_fusion/tbe_pass/tbe_segment_elemwise_fusion_pass.cc
-        ${FE_ROOT_PATH}/optimizer/graph_optimizer/ub_fusion/tbe_pass/ub_pass_slice_info/aipp_conv_slice_info.cc
-        ${FE_ROOT_PATH}/optimizer/graph_optimizer/ub_fusion/tbe_pass/ub_pass_slice_info/conv_dequant_slice_info.cc
-        ${FE_ROOT_PATH}/optimizer/graph_optimizer/ub_fusion/tbe_pass/ub_pass_slice_info/conv_dequants16_slice_info.cc
-        ${FE_ROOT_PATH}/optimizer/graph_optimizer/ub_fusion/tbe_pass/ub_pass_slice_info/conv_eltwise_slice_info.cc
-        ${FE_ROOT_PATH}/optimizer/graph_optimizer/ub_fusion/tbe_pass/ub_pass_slice_info/conv_pooling_slice_info.cc
-        ${FE_ROOT_PATH}/optimizer/graph_optimizer/ub_fusion/tbe_pass/ub_pass_slice_info/conv_requant_slice_info.cc
-        ${FE_ROOT_PATH}/optimizer/graph_optimizer/ub_fusion/tbe_pass/ub_pass_slice_info/conv_requants16_slice_info.cc
-        ${FE_ROOT_PATH}/optimizer/graph_optimizer/ub_fusion/tbe_pass/ub_pass_slice_info/conv_select_slice_info.cc
-        ${FE_ROOT_PATH}/optimizer/graph_optimizer/ub_fusion/tbe_pass/ub_pass_slice_info/conv_strided_slice_info.cc
-        ${FE_ROOT_PATH}/optimizer/graph_optimizer/ub_fusion/tbe_pass/ub_pass_slice_info/dequant_slice_info.cc
-        ${FE_ROOT_PATH}/optimizer/graph_optimizer/ub_fusion/tbe_pass/ub_pass_slice_info/ub_pass_slice_info_base.cc
-        ${FE_ROOT_PATH}/optimizer/graph_optimizer/ub_fusion/tbe_pass/tbe_fixpipe_fusion_pass.cc
-        ${FE_ROOT_PATH}/optimizer/graph_optimizer/ub_fusion/tbe_pass/ub_pass_slice_info/ub_pass_slice_info_manager.cc
-        ${FE_ROOT_PATH}/optimizer/graph_optimizer/ub_fusion/tbe_pass/tbe_dynamic_elemwise_reduce_fusion_pass.cc
-        ${FE_ROOT_PATH}/optimizer/graph_optimizer/ub_fusion/tbe_pass/tbe_dynamic_elemwise_broadcast_fusion_pass.cc
         ${FE_ROOT_PATH}/optimizer/graph_optimizer/ub_fusion/automatic_buffer_fusion.cc
         ${FE_ROOT_PATH}/optimizer/graph_optimizer/ub_fusion/buffer_fusion.cc
         ${FE_ROOT_PATH}/optimizer/graph_optimizer/ub_fusion/buffer_fusion_optimizer.cc

@@ -44,7 +44,7 @@ TEST_F(itfhandler_st, initialize_success)
   fe::InitPlatformInfo("Ascend910B1", true);
   options["ge.bufferOptimize"] = "lx_optimize";
   ret = Initialize(options);
-  EXPECT_NE(ret, fe::SUCCESS);
+  EXPECT_EQ(ret, fe::SUCCESS);
   options["ge.bufferOptimize"] = "l2_optimize";
   ret = Initialize(options);
   EXPECT_EQ(ret, fe::SUCCESS);

@@ -2371,6 +2371,411 @@ TEST_F(UTEST_quant_rollback_bias_optimize_fusion_pass, quant_batchmatmul_transpo
     }
 }
 
+TEST_F(UTEST_quant_rollback_bias_optimize_fusion_pass, batchmatmul_optimize_with_batch){
+    PlatformUtils::Instance().pm_item_vec_[static_cast<size_t>(PlatformUtils::PlatformInfoItem::IsaArchVersion)] = static_cast<int64_t>(ISAArchVersion::EN_ISA_ARCH_V100);
+    ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test");
+    //创建待融合网络
+    OpDescPtr data = std::make_shared<OpDesc>("data", DATA_TYPE);
+    OpDescPtr quant = std::make_shared<OpDesc>("quant", "AscendQuant");
+    OpDescPtr mm = std::make_shared<OpDesc>("bmm", "BatchMatMulV2");
+    OpDescPtr dequant = std::make_shared<OpDesc>("dequant", "AscendDequant");
+    OpDescPtr relu = std::make_shared<OpDesc>("relu", "Relu");
+    OpDescPtr const1 = std::make_shared<OpDesc>("const1", "Const");
+    OpDescPtr const2 = std::make_shared<OpDesc>("const2", "Const");
+
+    //add descriptor
+    GeShape shape1({2, 8, 16});
+    GeShape shape2({2, 1, 16});
+    GeShape shape3({1});
+
+    GeTensorDesc tensor_desc1(shape1, ge::FORMAT_ND, ge::DT_FLOAT);
+    GeTensorDesc tensor_desc2(shape1, ge::FORMAT_ND, ge::DT_INT8);
+    GeTensorDesc tensor_desc3(shape1, ge::FORMAT_ND, ge::DT_INT32);
+    GeTensorDesc tensor_desc4(shape2, ge::FORMAT_ND, ge::DT_INT8);
+    GeTensorDesc tensor_desc5(shape3, ge::FORMAT_ND, ge::DT_UINT64);
+
+    data->AddOutputDesc(tensor_desc1);
+    quant->AddInputDesc(tensor_desc1);
+    quant->AddOutputDesc(tensor_desc2);
+    const1->AddOutputDesc(tensor_desc4);
+    mm->AddInputDesc(tensor_desc2);
+    mm->AddInputDesc(tensor_desc4);
+    mm->AddOutputDesc(tensor_desc3);
+    const2->AddOutputDesc(tensor_desc5);
+    dequant->AddInputDesc(tensor_desc3);
+    dequant->AddInputDesc(tensor_desc5);
+    dequant->AddOutputDesc(tensor_desc1);
+    relu->AddInputDesc(tensor_desc1);
+    relu->AddOutputDesc(tensor_desc1);
+
+    //添加Node
+    NodePtr data_node = graph->AddNode(data);
+    NodePtr quant_node = graph->AddNode(quant);
+    NodePtr mm_node = graph->AddNode(mm);
+    NodePtr dequant_node = graph->AddNode(dequant);
+    NodePtr relu_node = graph->AddNode(relu);
+    NodePtr const1_node = graph->AddNode(const1);
+    NodePtr const2_node = graph->AddNode(const2);
+
+    //网络初始化
+    InitQuantOp(quant_node);
+
+    //构建边
+    GraphUtils::AddEdge(data_node->GetOutDataAnchor(0), quant_node->GetInDataAnchor(0));
+    GraphUtils::AddEdge(quant_node->GetOutDataAnchor(0), mm_node->GetInDataAnchor(0));
+    GraphUtils::AddEdge(const1_node->GetOutDataAnchor(0), mm_node->GetInDataAnchor(1));
+    GraphUtils::AddEdge(mm_node->GetOutDataAnchor(0), dequant_node->GetInDataAnchor(0));
+    GraphUtils::AddEdge(const2_node->GetOutDataAnchor(0), dequant_node->GetInDataAnchor(1));
+    GraphUtils::AddEdge(dequant_node->GetOutDataAnchor(0), relu_node->GetInDataAnchor(0));
+
+    FillWeightValue(graph);
+    int32_t op_num = graph->GetDirectNode().size();
+    EXPECT_EQ(op_num, 7);
+    //执行融合
+    AvgPoolQuantProcessFusionPass pass1;
+    Conv2DQuantProcessFusionPass pass2;
+    DeConvQuantProcessFusionPass pass3;
+    DWConv2DQuantProcessFusionPass pass4;
+    FCQuantProcessFusionPass pass5;
+    MatmulV2QuantProcessFusionPass pass6;
+    PoolingQuantProcessFusionPass pass7;
+    BatchMatmulV2QuantProcessFusionPass pass8;
+    vector<GraphPass*> passes = {&pass1, &pass2, &pass3, &pass4, &pass5, &pass6, &pass7, &pass8};
+    Status status = PassManager::Run(*graph, passes, ops_kernel_info_store_);
+    EXPECT_EQ(fe::SUCCESS, status);
+
+    op_num = graph->GetDirectNode().size();
+    EXPECT_EQ(op_num, 9);
+    for (auto &node : graph->GetDirectNode()) {
+        if (node->GetType() != "QuantBiasOptimization") {
+            continue;
+        }
+        ge::GeTensorDesc bias_cpu_op_tensor = node->GetOpDesc()->GetInputDesc(0);
+        std::vector<int64_t> bias_dims = bias_cpu_op_tensor.GetShape().GetDims();
+        EXPECT_EQ(bias_dims.size(), 2);
+        EXPECT_EQ(bias_dims.at(0), 2);
+        EXPECT_EQ(bias_dims.at(1), 16);
+    }
+}
+
+TEST_F(UTEST_quant_rollback_bias_optimize_fusion_pass, batchmatmul_optimize_with_batch_weight_transpose){
+    PlatformUtils::Instance().pm_item_vec_[static_cast<size_t>(PlatformUtils::PlatformInfoItem::IsaArchVersion)] = static_cast<int64_t>(ISAArchVersion::EN_ISA_ARCH_V100);
+    ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test");
+    //创建待融合网络
+    OpDescPtr data = std::make_shared<OpDesc>("data", DATA_TYPE);
+    OpDescPtr quant = std::make_shared<OpDesc>("quant", "AscendQuant");
+    OpDescPtr mm = std::make_shared<OpDesc>("bmm", "BatchMatMulV2");
+    OpDescPtr dequant = std::make_shared<OpDesc>("dequant", "AscendDequant");
+    OpDescPtr relu = std::make_shared<OpDesc>("relu", "Relu");
+    OpDescPtr const1 = std::make_shared<OpDesc>("const1", "Const");
+    OpDescPtr const2 = std::make_shared<OpDesc>("const2", "Const");
+
+    //add descriptor
+    GeShape shape1({2, 8, 16});
+    GeShape shape2({2, 1, 16});
+    GeShape shape3({1});
+
+    GeTensorDesc tensor_desc1(shape1, ge::FORMAT_ND, ge::DT_FLOAT);
+    GeTensorDesc tensor_desc2(shape1, ge::FORMAT_ND, ge::DT_INT8);
+    GeTensorDesc tensor_desc3(shape1, ge::FORMAT_ND, ge::DT_INT32);
+    GeTensorDesc tensor_desc4(shape2, ge::FORMAT_ND, ge::DT_INT8);
+    GeTensorDesc tensor_desc5(shape3, ge::FORMAT_ND, ge::DT_UINT64);
+
+    data->AddOutputDesc(tensor_desc1);
+    quant->AddInputDesc(tensor_desc1);
+    quant->AddOutputDesc(tensor_desc2);
+    const1->AddOutputDesc(tensor_desc4);
+    mm->AddInputDesc(tensor_desc2);
+    mm->AddInputDesc(tensor_desc4);
+    mm->AddOutputDesc(tensor_desc3);
+    const2->AddOutputDesc(tensor_desc5);
+    dequant->AddInputDesc(tensor_desc3);
+    dequant->AddInputDesc(tensor_desc5);
+    dequant->AddOutputDesc(tensor_desc1);
+    relu->AddInputDesc(tensor_desc1);
+    relu->AddOutputDesc(tensor_desc1);
+
+    //添加Node
+    NodePtr data_node = graph->AddNode(data);
+    NodePtr quant_node = graph->AddNode(quant);
+    NodePtr mm_node = graph->AddNode(mm);
+    NodePtr dequant_node = graph->AddNode(dequant);
+    NodePtr relu_node = graph->AddNode(relu);
+    NodePtr const1_node = graph->AddNode(const1);
+    NodePtr const2_node = graph->AddNode(const2);
+
+    //网络初始化
+    InitQuantOp(quant_node);
+
+    //构建边
+    GraphUtils::AddEdge(data_node->GetOutDataAnchor(0), quant_node->GetInDataAnchor(0));
+    GraphUtils::AddEdge(quant_node->GetOutDataAnchor(0), mm_node->GetInDataAnchor(0));
+    GraphUtils::AddEdge(const1_node->GetOutDataAnchor(0), mm_node->GetInDataAnchor(1));
+    GraphUtils::AddEdge(mm_node->GetOutDataAnchor(0), dequant_node->GetInDataAnchor(0));
+    GraphUtils::AddEdge(const2_node->GetOutDataAnchor(0), dequant_node->GetInDataAnchor(1));
+    GraphUtils::AddEdge(dequant_node->GetOutDataAnchor(0), relu_node->GetInDataAnchor(0));
+
+    ge::AttrUtils::SetBool(mm, "adj_x2", true);
+
+    FillWeightValue(graph);
+    int32_t op_num = graph->GetDirectNode().size();
+    EXPECT_EQ(op_num, 7);
+    //执行融合
+    AvgPoolQuantProcessFusionPass pass1;
+    Conv2DQuantProcessFusionPass pass2;
+    DeConvQuantProcessFusionPass pass3;
+    DWConv2DQuantProcessFusionPass pass4;
+    FCQuantProcessFusionPass pass5;
+    MatmulV2QuantProcessFusionPass pass6;
+    PoolingQuantProcessFusionPass pass7;
+    BatchMatmulV2QuantProcessFusionPass pass8;
+    vector<GraphPass*> passes = {&pass1, &pass2, &pass3, &pass4, &pass5, &pass6, &pass7, &pass8};
+    Status status = PassManager::Run(*graph, passes, ops_kernel_info_store_);
+    EXPECT_EQ(fe::SUCCESS, status);
+
+    op_num = graph->GetDirectNode().size();
+    EXPECT_EQ(op_num, 9);
+    for (auto &node : graph->GetDirectNode()) {
+        if (node->GetType() != "QuantBiasOptimization") {
+            continue;
+        }
+        ge::GeTensorDesc bias_cpu_op_tensor = node->GetOpDesc()->GetInputDesc(0);
+        std::vector<int64_t> bias_dims = bias_cpu_op_tensor.GetShape().GetDims();
+        EXPECT_EQ(bias_dims.size(), 2);
+        EXPECT_EQ(bias_dims.at(0), 2);
+        EXPECT_EQ(bias_dims.at(1), 1);
+        bool weight_transpose = false;
+        ge::AttrUtils::GetBool(node->GetOpDesc(), "weight_transpose", weight_transpose);
+        EXPECT_EQ(weight_transpose, true);
+    }
+}
+
+TEST_F(UTEST_quant_rollback_bias_optimize_fusion_pass, weight_shape_dim_1_quant_rollback){
+    PlatformUtils::Instance().pm_item_vec_[static_cast<size_t>(PlatformUtils::PlatformInfoItem::IsaArchVersion)] = static_cast<int64_t>(ISAArchVersion::EN_ISA_ARCH_V100);
+    ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test");
+    //创建待融合网络
+    OpDescPtr data = std::make_shared<OpDesc>("data", DATA_TYPE);
+    OpDescPtr quant = std::make_shared<OpDesc>("quant", "AscendQuant");
+    OpDescPtr mm = std::make_shared<OpDesc>("bmm", "BatchMatMulV2");
+    OpDescPtr dequant = std::make_shared<OpDesc>("dequant", "AscendDequant");
+    OpDescPtr relu = std::make_shared<OpDesc>("relu", "Relu");
+    OpDescPtr const1 = std::make_shared<OpDesc>("const1", "Const");
+    OpDescPtr const2 = std::make_shared<OpDesc>("const2", "Const");
+
+    //add descriptor
+    GeShape shape1({2, 8, 16});
+    GeShape shape2({2, 1, 16, 16});
+    GeShape shape3({1});
+
+    GeTensorDesc tensor_desc1(shape1, ge::FORMAT_ND, ge::DT_FLOAT);
+    GeTensorDesc tensor_desc2(shape1, ge::FORMAT_ND, ge::DT_INT8);
+    GeTensorDesc tensor_desc3(shape1, ge::FORMAT_ND, ge::DT_INT32);
+    GeTensorDesc tensor_desc4(shape2, ge::FORMAT_ND, ge::DT_INT8);
+    GeTensorDesc tensor_desc5(shape3, ge::FORMAT_ND, ge::DT_UINT64);
+
+    data->AddOutputDesc(tensor_desc1);
+    quant->AddInputDesc(tensor_desc1);
+    quant->AddOutputDesc(tensor_desc2);
+    const1->AddOutputDesc(tensor_desc4);
+    mm->AddInputDesc(tensor_desc2);
+    mm->AddInputDesc(tensor_desc4);
+    mm->AddOutputDesc(tensor_desc3);
+    const2->AddOutputDesc(tensor_desc5);
+    dequant->AddInputDesc(tensor_desc3);
+    dequant->AddInputDesc(tensor_desc5);
+    dequant->AddOutputDesc(tensor_desc1);
+    relu->AddInputDesc(tensor_desc1);
+    relu->AddOutputDesc(tensor_desc1);
+
+    //添加Node
+    NodePtr data_node = graph->AddNode(data);
+    NodePtr quant_node = graph->AddNode(quant);
+    NodePtr mm_node = graph->AddNode(mm);
+    NodePtr dequant_node = graph->AddNode(dequant);
+    NodePtr relu_node = graph->AddNode(relu);
+    NodePtr const1_node = graph->AddNode(const1);
+    NodePtr const2_node = graph->AddNode(const2);
+
+    //网络初始化
+    InitQuantOp(quant_node);
+
+    //构建边
+    GraphUtils::AddEdge(data_node->GetOutDataAnchor(0), quant_node->GetInDataAnchor(0));
+    GraphUtils::AddEdge(quant_node->GetOutDataAnchor(0), mm_node->GetInDataAnchor(0));
+    GraphUtils::AddEdge(const1_node->GetOutDataAnchor(0), mm_node->GetInDataAnchor(1));
+    GraphUtils::AddEdge(mm_node->GetOutDataAnchor(0), dequant_node->GetInDataAnchor(0));
+    GraphUtils::AddEdge(const2_node->GetOutDataAnchor(0), dequant_node->GetInDataAnchor(1));
+    GraphUtils::AddEdge(dequant_node->GetOutDataAnchor(0), relu_node->GetInDataAnchor(0));
+
+    FillWeightValue(graph);
+    //执行融合
+    AvgPoolQuantProcessFusionPass pass1;
+    Conv2DQuantProcessFusionPass pass2;
+    DeConvQuantProcessFusionPass pass3;
+    DWConv2DQuantProcessFusionPass pass4;
+    FCQuantProcessFusionPass pass5;
+    MatmulV2QuantProcessFusionPass pass6;
+    PoolingQuantProcessFusionPass pass7;
+    BatchMatmulV2QuantProcessFusionPass pass8;
+    vector<GraphPass*> passes = {&pass1, &pass2, &pass3, &pass4, &pass5, &pass6, &pass7, &pass8};
+    Status status = PassManager::Run(*graph, passes, ops_kernel_info_store_);
+    EXPECT_EQ(fe::FAILED, status);
+
+    bool rollback_flag = true;
+    for (auto &node : graph->GetDirectNode()) {
+        if (node->GetType() == "QuantBiasOptimization") {
+            rollback_flag = false;
+            break;
+        }
+    }
+    EXPECT_EQ(rollback_flag, true);
+}
+
+TEST_F(UTEST_quant_rollback_bias_optimize_fusion_pass, weight_unknown_shape_quant_rollback){
+    PlatformUtils::Instance().pm_item_vec_[static_cast<size_t>(PlatformUtils::PlatformInfoItem::IsaArchVersion)] = static_cast<int64_t>(ISAArchVersion::EN_ISA_ARCH_V100);
+    ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test");
+    //创建待融合网络
+    OpDescPtr data = std::make_shared<OpDesc>("data", DATA_TYPE);
+    OpDescPtr quant = std::make_shared<OpDesc>("quant", "AscendQuant");
+    OpDescPtr mm = std::make_shared<OpDesc>("bmm", "BatchMatMulV2");
+    OpDescPtr dequant = std::make_shared<OpDesc>("dequant", "AscendDequant");
+    OpDescPtr relu = std::make_shared<OpDesc>("relu", "Relu");
+    OpDescPtr const1 = std::make_shared<OpDesc>("const1", "Const");
+    OpDescPtr const2 = std::make_shared<OpDesc>("const2", "Const");
+
+    //add descriptor
+    GeShape shape1({2, 8, 16});
+    GeShape shape2({2, 1, -1});
+    GeShape shape3({1});
+
+    GeTensorDesc tensor_desc1(shape1, ge::FORMAT_ND, ge::DT_FLOAT);
+    GeTensorDesc tensor_desc2(shape1, ge::FORMAT_ND, ge::DT_INT8);
+    GeTensorDesc tensor_desc3(shape1, ge::FORMAT_ND, ge::DT_INT32);
+    GeTensorDesc tensor_desc4(shape2, ge::FORMAT_ND, ge::DT_INT8);
+    GeTensorDesc tensor_desc5(shape3, ge::FORMAT_ND, ge::DT_UINT64);
+
+    data->AddOutputDesc(tensor_desc1);
+    quant->AddInputDesc(tensor_desc1);
+    quant->AddOutputDesc(tensor_desc2);
+    const1->AddOutputDesc(tensor_desc4);
+    mm->AddInputDesc(tensor_desc2);
+    mm->AddInputDesc(tensor_desc4);
+    mm->AddOutputDesc(tensor_desc3);
+    const2->AddOutputDesc(tensor_desc5);
+    dequant->AddInputDesc(tensor_desc3);
+    dequant->AddInputDesc(tensor_desc5);
+    dequant->AddOutputDesc(tensor_desc1);
+    relu->AddInputDesc(tensor_desc1);
+    relu->AddOutputDesc(tensor_desc1);
+
+    //添加Node
+    NodePtr data_node = graph->AddNode(data);
+    NodePtr quant_node = graph->AddNode(quant);
+    NodePtr mm_node = graph->AddNode(mm);
+    NodePtr dequant_node = graph->AddNode(dequant);
+    NodePtr relu_node = graph->AddNode(relu);
+    NodePtr const1_node = graph->AddNode(const1);
+    NodePtr const2_node = graph->AddNode(const2);
+
+    //网络初始化
+    InitQuantOp(quant_node);
+
+    //构建边
+    GraphUtils::AddEdge(data_node->GetOutDataAnchor(0), quant_node->GetInDataAnchor(0));
+    GraphUtils::AddEdge(quant_node->GetOutDataAnchor(0), mm_node->GetInDataAnchor(0));
+    GraphUtils::AddEdge(const1_node->GetOutDataAnchor(0), mm_node->GetInDataAnchor(1));
+    GraphUtils::AddEdge(mm_node->GetOutDataAnchor(0), dequant_node->GetInDataAnchor(0));
+    GraphUtils::AddEdge(const2_node->GetOutDataAnchor(0), dequant_node->GetInDataAnchor(1));
+    GraphUtils::AddEdge(dequant_node->GetOutDataAnchor(0), relu_node->GetInDataAnchor(0));
+
+    FillWeightValue(graph);
+    //执行融合
+    AvgPoolQuantProcessFusionPass pass1;
+    Conv2DQuantProcessFusionPass pass2;
+    DeConvQuantProcessFusionPass pass3;
+    DWConv2DQuantProcessFusionPass pass4;
+    FCQuantProcessFusionPass pass5;
+    MatmulV2QuantProcessFusionPass pass6;
+    PoolingQuantProcessFusionPass pass7;
+    BatchMatmulV2QuantProcessFusionPass pass8;
+    vector<GraphPass*> passes = {&pass1, &pass2, &pass3, &pass4, &pass5, &pass6, &pass7, &pass8};
+    Status status = PassManager::Run(*graph, passes, ops_kernel_info_store_);
+    EXPECT_EQ(fe::SUCCESS, status);
+
+    bool rollback_flag = true;
+    for (auto &node : graph->GetDirectNode()) {
+        if (node->GetType() == "QuantBiasOptimization") {
+            rollback_flag = false;
+            break;
+        }
+    }
+    EXPECT_EQ(rollback_flag, true);
+}
+
+TEST_F(UTEST_quant_rollback_bias_optimize_fusion_pass, process_bias_input_failed){
+    PlatformUtils::Instance().pm_item_vec_[static_cast<size_t>(PlatformUtils::PlatformInfoItem::IsaArchVersion)] = static_cast<int64_t>(ISAArchVersion::EN_ISA_ARCH_V100);
+    ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test");
+    //创建待融合网络
+    OpDescPtr data = std::make_shared<OpDesc>("data", DATA_TYPE);
+    OpDescPtr quant = std::make_shared<OpDesc>("quant", "AscendQuant");
+    OpDescPtr mm = std::make_shared<OpDesc>("bmm", "AvgPool");
+    OpDescPtr dequant = std::make_shared<OpDesc>("dequant", "AscendDequant");
+    OpDescPtr relu = std::make_shared<OpDesc>("relu", "Relu");
+    OpDescPtr const1 = std::make_shared<OpDesc>("const1", "Const");
+    OpDescPtr const2 = std::make_shared<OpDesc>("const2", "Const");
+
+    //add descriptor
+    GeShape shape1({2, 8, 16});
+    GeShape shape2({2, 1, -1});
+    GeShape shape3({1});
+
+    GeTensorDesc tensor_desc1(shape1, ge::FORMAT_FRACTAL_NZ, ge::DT_FLOAT);
+    GeTensorDesc tensor_desc2(shape1, ge::FORMAT_FRACTAL_NZ, ge::DT_INT8);
+    GeTensorDesc tensor_desc3(shape1, ge::FORMAT_FRACTAL_NZ, ge::DT_INT32);
+    GeTensorDesc tensor_desc4(shape2, ge::FORMAT_FRACTAL_NZ, ge::DT_INT8);
+    GeTensorDesc tensor_desc5(shape3, ge::FORMAT_FRACTAL_NZ, ge::DT_UINT64);
+
+    data->AddOutputDesc(tensor_desc1);
+    quant->AddInputDesc(tensor_desc1);
+    quant->AddOutputDesc(tensor_desc2);
+    const1->AddOutputDesc(tensor_desc4);
+    mm->AddInputDesc(tensor_desc2);
+    mm->AddInputDesc(tensor_desc4);
+    mm->AddOutputDesc(tensor_desc3);
+    const2->AddOutputDesc(tensor_desc5);
+    dequant->AddInputDesc(tensor_desc3);
+    dequant->AddInputDesc(tensor_desc5);
+    dequant->AddOutputDesc(tensor_desc1);
+    relu->AddInputDesc(tensor_desc1);
+    relu->AddOutputDesc(tensor_desc1);
+
+    //添加Node
+    NodePtr data_node = graph->AddNode(data);
+    NodePtr quant_node = graph->AddNode(quant);
+    NodePtr mm_node = graph->AddNode(mm);
+    NodePtr dequant_node = graph->AddNode(dequant);
+    NodePtr relu_node = graph->AddNode(relu);
+    NodePtr const1_node = graph->AddNode(const1);
+    NodePtr const2_node = graph->AddNode(const2);
+
+    //网络初始化
+    InitQuantOp(quant_node);
+
+    //构建边
+    GraphUtils::AddEdge(data_node->GetOutDataAnchor(0), quant_node->GetInDataAnchor(0));
+    GraphUtils::AddEdge(quant_node->GetOutDataAnchor(0), mm_node->GetInDataAnchor(0));
+    GraphUtils::AddEdge(const1_node->GetOutDataAnchor(0), mm_node->GetInDataAnchor(1));
+    GraphUtils::AddEdge(mm_node->GetOutDataAnchor(0), dequant_node->GetInDataAnchor(0));
+    GraphUtils::AddEdge(const2_node->GetOutDataAnchor(0), dequant_node->GetInDataAnchor(1));
+    GraphUtils::AddEdge(dequant_node->GetOutDataAnchor(0), relu_node->GetInDataAnchor(0));
+
+    FillWeightValue(graph);
+    //执行融合
+    AvgPoolQuantProcessFusionPass pass;
+    Status status = pass.ProcessBiasInput(*(graph.get()), mm_node);
+    EXPECT_EQ(fe::FAILED, status);
+}
+
 TEST_F(UTEST_quant_rollback_bias_optimize_fusion_pass, quant_bias_optimize_switch_fusion_pass_case1){
     PlatformUtils::Instance().pm_item_vec_[static_cast<size_t>(PlatformUtils::PlatformInfoItem::IsaArchVersion)] = static_cast<int64_t>(ISAArchVersion::EN_ISA_ARCH_V100);
     ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test");

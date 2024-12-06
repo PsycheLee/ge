@@ -20,6 +20,7 @@
 #include <thread>
 #include <utility>
 #include <vector>
+#include <string>
 
 #include "common/fe_log.h"
 
@@ -30,7 +31,7 @@ using ThreadTask = std::function<void()>;
 
 class ThreadPool {
  public:
-  explicit ThreadPool(const uint32_t size = DEFAULT_THREAD_NUM);
+  explicit ThreadPool(const std::string &thread_name_prefix, const uint32_t size = DEFAULT_THREAD_NUM);
   ~ThreadPool();
 
   template <class Func, class... Args>
@@ -59,7 +60,7 @@ class ThreadPool {
     return future;
   }
 
-  static void ThreadFunc(ThreadPool *const thread_pool);
+  static void ThreadFunc(ThreadPool *const thread_pool, uint32_t i, const std::string &thread_name_prefix);
 
  private:
   std::vector<std::thread> pool_;
