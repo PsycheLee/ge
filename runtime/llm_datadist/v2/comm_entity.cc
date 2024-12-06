@@ -46,6 +46,7 @@ ge::Status CommEntity::Initialize() {
   resp_ = ge::MakeShared<ge::AlignedPtr>(kMetaNum * kDefaultMetaMemSize, kAlignment);
   GE_CHECK_NOTNULL(resp_);
   GE_CHK_RT_RET(rtMalloc(&transfer_buffer_, kTransferBufferSize, RT_MEMORY_HBM, GE_MODULE_NAME_U16));
+  GE_CHK_RT_RET(rtMallocHost(&host_transfer_buffer_, kTransferBufferSize, GE_MODULE_NAME_U16));
   return ge::SUCCESS;
 }
 
@@ -53,6 +54,9 @@ CommEntity::~CommEntity() {
   if (transfer_buffer_ != nullptr) {
     rtCtxSetCurrent(rt_context_);
     GE_CHK_RT(rtFree(transfer_buffer_));
+  }
+  if (host_transfer_buffer_ != nullptr) {
+    GE_CHK_RT(rtFreeHost(host_transfer_buffer_));
   }
   Dump();
 }
@@ -111,9 +115,9 @@ void CommEntity::SetInfo() {
   info_.local_resp_ptr = resp_->MutableGet() + kFlagSize;
 
   // send host area
-  info_.send_buffer_req_flag_ptr = req_->MutableGet() + kDefaultMetaMemSize;
+  info_.send_buffer_req_flag_ptr = static_cast<uint8_t *>(host_transfer_buffer_);
   info_.send_buffer_req_ptr = info_.send_buffer_req_flag_ptr + kFlagSize;
-  info_.send_buffer_resp_flag_ptr = resp_->MutableGet() + kDefaultMetaMemSize;
+  info_.send_buffer_resp_flag_ptr = static_cast<uint8_t *>(host_transfer_buffer_) + kDefaultMetaMemSize;
   info_.send_buffer_resp_ptr = info_.send_buffer_resp_flag_ptr + kFlagSize;
 
   // send device area

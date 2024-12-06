@@ -122,6 +122,7 @@ class CommEntity {
   EntityInfo info_{};
   std::shared_ptr<ge::AlignedPtr> req_ = nullptr;
   void *transfer_buffer_ = nullptr;
+  void *host_transfer_buffer_ = nullptr;
   std::shared_ptr<ge::AlignedPtr> resp_ = nullptr;
   std::vector<HcclMemDesc> mem_descs_{};
   std::vector<HcclMemDesc> enabled_access_mem_descs_{};

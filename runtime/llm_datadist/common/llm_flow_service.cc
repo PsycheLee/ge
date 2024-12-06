@@ -65,6 +65,7 @@ ge::Status LlmWorker::LoadFlowFuncs(const FlowNodeDef &flow_node_def,
   flow_node_def_ = flow_node_def;
   // not loaded as udf func, LlmFlowService::BuildFlowNodeDef中固定在index = 3
   AddFuncDef(flow_node_def_, "GetCacheTensors", {}, {3});
+  mutexes_ = std::vector<std::mutex>(flow_node_def_.flow_func_defs.size());
   return ge::SUCCESS;
 }
 
@@ -83,6 +84,7 @@ ge::Status LlmWorker::RunFlowFunc(size_t flow_func_index,
     // 增加Dequeue超时，优先通过UDF FlowFunc超时，防止队列状态被破坏
     timeout += kTimeoutOffset;
   }
+  std::lock_guard<std::mutex> lk(mutexes_[flow_func_index]);
   if (!flow_func_def.input_indices.empty()) {
     const auto ret = ge_api_->FeedDataFlowGraph(graph_id_,
                                                 flow_func_def.input_indices,
@@ -636,12 +638,8 @@ ge::Status LlmFlowService::TransferCache(const llm::TransferCacheConfig &transfe
   std::vector<ge::Tensor> input_tensors{input_tensor};
   std::vector<TaskContext<ge::Status>> per_device_task_context;
   const auto tp_start = std::chrono::steady_clock::now();
-  ge::Status ret;
-  {
-    std::lock_guard<std::mutex> lk(transfer_mu_);
-    ret = RunFlowFunc<ge::Status>(FlowFuncType::kTransfer, input_tensors, LlmFlowService::ConvertToStatus,
-                                  per_device_task_context);
-  }
+  const auto ret = RunFlowFunc<ge::Status>(FlowFuncType::kTransfer, input_tensors, LlmFlowService::ConvertToStatus,
+                                           per_device_task_context);
   GE_CHK_STATUS_RET(ret, "[Transfer] Failed to run flow func");
   const auto &feed_end = per_device_task_context.front().time_points.front();
   const auto &tp_end = is_spmd_ ? per_device_task_context.front().time_points.back() : std::chrono::steady_clock::now();
@@ -702,6 +700,8 @@ ge::Status LlmFlowService::GetCacheTensors(int64_t cache_id,
   req_info.tensor_index = tensor_index;
   std::vector<ge::Tensor> input_tensors{BuildTensor(req_info)};
   std::vector<TaskContext<int32_t>> per_device_task_context;
+  // 包含多次操作，防止错乱
+  std::lock_guard<std::mutex> lk(get_cache_mu_);
   auto ret = RunFlowFunc<int32_t>(FlowFuncType::kGetTensorSummary,
                                   input_tensors,
                                   LlmFlowService::ConvertToTensorSummary,

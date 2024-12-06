@@ -49,6 +49,7 @@ class LlmWorker {
   void SetTransferCacheIndex(size_t transfer_cache_index);
 
  private:
+  mutable std::vector<std::mutex> mutexes_;
   uint64_t cluster_id_;
   size_t device_index_;
   std::string logical_device_id_;
@@ -186,7 +187,7 @@ class LlmFlowService {
   std::array<size_t, static_cast<size_t>(FlowFuncType::kMax)> flow_func_indices_;
   SpmdLinkManager link_manager_;
   int32_t sync_kv_wait_time_ = 1000;
-  mutable std::mutex transfer_mu_;
+  mutable std::mutex get_cache_mu_;
 };
 }  // namespace llm
 #endif  // AIR_RUNTIME_LLM_ENGINE_COMMON_LLM_FLOW_SERVICE_H
