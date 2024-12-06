@@ -178,6 +178,7 @@ ge::Status LlmFlowService::Initialize(const std::map<ge::AscendString, ge::Ascen
     worker.SetPullCacheIndex(flow_func_indices_[static_cast<size_t>(FlowFuncType::kPull)]);
     worker.SetTransferCacheIndex(flow_func_indices_[static_cast<size_t>(FlowFuncType::kTransfer)]);
   }
+  GE_CHK_STATUS_RET(InitializeUdf());
   return ge::SUCCESS;
 }
 
@@ -299,6 +300,7 @@ FlowNodeDef LlmFlowService::BuildFlowNodeDef(const std::string &role) {
       {FlowFuncType::kPull, "_BuiltIn_cache_pull_func"},
       {FlowFuncType::kTransfer, "_BuiltIn_cache_transfer_func"},
       {FlowFuncType::kSwitchRole, "_BuiltIn_switch_role_func"},
+      {FlowFuncType::kInitialize, "_BuiltIn_initialize_func"},
   };
 
   std::vector<FlowFuncType> enabled_flow_funcs = {FlowFuncType::kAllocate, FlowFuncType::kDeallocate,
@@ -320,6 +322,7 @@ FlowNodeDef LlmFlowService::BuildFlowNodeDef(const std::string &role) {
   } else {
     // mix, do nothing
   }
+  enabled_flow_funcs.emplace_back(FlowFuncType::kInitialize);
   flow_func_indices_.fill(UINT32_MAX);
   FlowNodeDef flow_node_def;
   flow_node_def.is_prompt = (role == kPrompt);
@@ -438,6 +441,17 @@ ge::Status LlmFlowService::ConvertToTensorSummary(size_t device_index,
                          "num_tensors (%d) < 0, device_index = %zu",
                          num_tensors, device_index);
   return ge::SUCCESS;
+}
+
+ge::Status LlmFlowService::InitializeUdf() const {
+  std::vector<ge::Tensor> input_tensors{BuildTensor(0)};
+  std::vector<TaskContext<ge::Status>> unused;
+  const auto ret = RunFlowFunc<ge::Status>(FlowFuncType::kInitialize,
+                                           input_tensors,
+                                           LlmFlowService::ConvertToStatus,
+                                           unused);
+  GE_CHK_STATUS(ret, "[Initialize] RunFlowFunc failed");
+  return ret;
 }
 
 ge::Status LlmFlowService::Allocate(const CacheDesc &cache_desc,

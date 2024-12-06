@@ -89,6 +89,7 @@ class LlmFlowService {
   ge::Status Initialize(const std::map<ge::AscendString, ge::AscendString> &options);
   void Finalize();
 
+  ge::Status InitializeUdf() const;
   ge::Status Allocate(const CacheDesc &cache_desc,
                       const std::vector<CacheKey> &cache_keys,
                       Cache &cache) const;
@@ -125,7 +126,8 @@ class LlmFlowService {
     kPull = 8,
     kSwitchRole = 9,
     kTransfer = 10,
-    kMax = 11,
+    kInitialize = 11,
+    kMax = 12,
   };
 
   FlowNodeDef BuildFlowNodeDef(const std::string &role);
