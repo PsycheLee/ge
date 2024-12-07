@@ -143,7 +143,7 @@ const std::map<CONFIG_PARAM, std::tuple<int64_t, string, std::map<string, int64_
     {CONFIG_PARAM::FormatMode, {0, ge::OPTION_EXEC_FORMAT_MODEL, kFormatModeConfigMap}},
     {CONFIG_PARAM::QuantDumpable, {0, ge::QUANT_DUMPABLE, kSwitchMap}},
     {CONFIG_PARAM::QuantBiasOptimize, {1, kQuantBiasOptimze, kSwitchMap}},
-    {CONFIG_PARAM::ExportCompileStat, {2, kExportCompileStat, kExportCompileStatMap}}
+    {CONFIG_PARAM::ExportCompileStat, {1, kExportCompileStat, kExportCompileStatMap}}
 };
 
 constexpr char const *kHardwareInfo = "ge.hardwareInfo";
