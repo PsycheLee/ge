@@ -37,6 +37,8 @@ const std::set<ge::Status> kLlmStatus = {ge::SUCCESS,
                                          ge::LLM_BLOCKS_OUT_OF_MEMORY,
                                          ge::LLM_EXIST_LINK,
                                          ge::LLM_FEATURE_NOT_ENABLED,
+                                         ge::LLM_LINK_BUSY,
+                                         ge::LLM_OUT_OF_MEMORY
 };
 }
 ge::Status TransRetToLlmCodes(const ge::Status &ret) {
