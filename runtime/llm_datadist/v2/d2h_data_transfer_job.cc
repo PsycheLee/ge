@@ -427,6 +427,7 @@ void D2HDataTransferClient::FillRequest(const CacheEntry &cache_entry,
   request.prefix_id = cache_key.prefix_id;
   request.model_id = cache_key.model_id;
   request.cache_id = cache_key.prompt_cache_id;
+  request.dst_placement = 0;
   request.batch_index = cache_key.prompt_batch_index;
   request.block_size = cache_entry.num_blocks > 0 ? cache_entry.stride : 0;
   request.buffer_info_count = pull_cache_param.prompt_blocks.size();

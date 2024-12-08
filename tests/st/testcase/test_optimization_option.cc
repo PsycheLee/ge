@@ -90,8 +90,8 @@ graphStatus InferShapeFuncForShape(Operator &op) {
   auto td = op_desc->MutableOutputDesc("y");
   td->SetShape(ge::GeShape({static_cast<int64_t>(x_dim_num)}));
   td->SetOriginShape(ge::GeShape({static_cast<int64_t>(x_dim_num)}));
-  td->SetDataType(op_desc->MutableInputDesc("x")->GetDataType());
-  td->SetOriginDataType(op_desc->MutableInputDesc("x")->GetDataType());
+  td->SetDataType(DT_INT64);
+  td->SetOriginDataType(DT_INT64);
   return GRAPH_SUCCESS;
 }
 
@@ -266,6 +266,7 @@ TEST_F(OptimizationOptionSt, CompileWithO1_Ok_StaticGraphConstantFolding) {
       .Install(FakeOp(DATA).InfoStoreAndBuilder("AIcoreEngine").InferShape(InferShapeForElementwiseOp))
       .Install(FakeOp(CONSTANT).InfoStoreAndBuilder("AIcoreEngine").InferShape(InferShapeForElementwiseOp))
       .Install(FakeOp(RESHAPE).InfoStoreAndBuilder("AIcoreEngine").InferShape(InferShapeFuncForReshape))
+      .Install(FakeOp(SHAPE).InfoStoreAndBuilder("AIcoreEngine").InferShape(InferShapeFuncForShape))
       .Install(FakeOp(RELU).InfoStoreAndBuilder("AIcoreEngine").InferShape(InferShapeForElementwiseOp))
       .Install(FakeOp(NETOUTPUT).InfoStoreAndBuilder("AIcoreEngine").InferShape(InferShapeForElementwiseOp));
 
@@ -331,6 +332,7 @@ TEST_F(OptimizationOptionSt, CompileWithO1_Ok_DynamicGraph) {
       .Install(FakeOp(DATA).InfoStoreAndBuilder("AIcoreEngine").InferShape(InferShapeForElementwiseOp))
       .Install(FakeOp(CONSTANT).InfoStoreAndBuilder("AIcoreEngine").InferShape(InferShapeForElementwiseOp))
       .Install(FakeOp(RESHAPE).InfoStoreAndBuilder("AIcoreEngine").InferShape(InferShapeDefault))
+      .Install(FakeOp(SHAPE).InfoStoreAndBuilder("AIcoreEngine").InferShape(InferShapeFuncForShape))
       .Install(FakeOp(RELU).InfoStoreAndBuilder("AIcoreEngine").InferShape(InferShapeForElementwiseOp))
       .Install(FakeOp(NETOUTPUT).InfoStoreAndBuilder("AIcoreEngine").InferShape(InferShapeForElementwiseOp));
 

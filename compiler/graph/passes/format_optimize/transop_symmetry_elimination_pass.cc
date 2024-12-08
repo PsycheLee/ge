@@ -20,10 +20,55 @@
 #include "framework/common/types.h"
 
 namespace {
+using FormatSymmFunc = std::function<bool(const ge::NodePtr &, const ge::NodePtr &)>;
 const std::set<std::string> white_list_op{ge::TRANSPOSED, ge::RESHAPE,   ge::REFORMAT,   ge::CAST,
                                           ge::TRANSDATA,  ge::SQUEEZEV2, ge::UNSQUEEZEV2};
 const std::unordered_map<std::string, std::string> symm_node_pairs{{ge::SQUEEZEV2, ge::UNSQUEEZEV2},
                                                                    {ge::UNSQUEEZEV2, ge::SQUEEZEV2}};
+
+constexpr size_t NCHW_DIM_NUM = 4U;
+constexpr size_t NCHW_C_AXIS = 1U;
+constexpr size_t NCHW_H_AXIS = 2U;
+constexpr size_t NCHW_W_AXIS = 3U;
+
+bool Nc1hwc02NchwAreSymmetry(const ge::NodePtr &src_node, const ge::NodePtr &dst_node) {
+  const auto &src_in_desc = src_node->GetOpDesc()->MutableInputDesc(0);
+  const auto &src_out_desc = src_node->GetOpDesc()->MutableOutputDesc(0);
+  const auto &dst_in_desc = dst_node->GetOpDesc()->MutableInputDesc(0);
+  const auto &dst_out_desc = dst_node->GetOpDesc()->MutableOutputDesc(0);
+
+  // check MCHW src_out_dims dst_in_dims shape H*W same
+  const auto &src_out_dims = src_out_desc->GetShape().GetDims();
+  const bool is_src_out_dims_unknown = src_out_desc->GetShape().IsUnknownShape();
+  const auto &dst_in_dims = dst_in_desc->GetShape().GetDims();
+  const bool is_dst_in_dims_unknown = dst_in_desc->GetShape().IsUnknownShape();
+
+  GE_ASSERT_TRUE(src_out_dims.size() == NCHW_DIM_NUM);
+  GE_ASSERT_TRUE(dst_in_dims.size() == NCHW_DIM_NUM);
+  const bool is_hw_size_equal = !is_src_out_dims_unknown && !is_dst_in_dims_unknown &&
+                                ((src_out_dims[NCHW_H_AXIS] * src_out_dims[NCHW_W_AXIS]) ==
+                                (dst_in_dims[NCHW_H_AXIS] * dst_in_dims[NCHW_W_AXIS]));
+
+  const bool is_c_axis_same = (src_out_dims[NCHW_C_AXIS] == dst_in_dims[NCHW_C_AXIS]);
+  // NCHW -> NC1HWC0 src dst shapesize not equal means padding
+  const bool is_padding = (src_in_desc->GetShape().GetShapeSize() != src_out_desc->GetShape().GetShapeSize());
+  GELOGI("enter to %s 5hd_nchw %s judge, is_hw_size_equal is %d, is_c_axis_same is %d, is_padding is %d",
+         src_node->GetNamePtr(), dst_node->GetNamePtr(), is_hw_size_equal, is_c_axis_same, is_padding);
+  if (is_padding) {
+    return (is_hw_size_equal && is_c_axis_same);
+  } else {
+    return is_hw_size_equal;
+  }
+}
+
+bool Nchw2Nc1hwc0AreSymmetry(const ge::NodePtr &src_node, const ge::NodePtr &dst_node) {
+  return Nc1hwc02NchwAreSymmetry(dst_node, src_node);
+}
+
+const std::unordered_map<ge::Format, std::pair<ge::Format, FormatSymmFunc>> symm_format_pairs_func{
+    {ge::FORMAT_NCHW, {ge::FORMAT_NC1HWC0, Nchw2Nc1hwc0AreSymmetry}},
+    {ge::FORMAT_NC1HWC0, {ge::FORMAT_NCHW, Nc1hwc02NchwAreSymmetry}}};
+
 bool AreNodeTypeSymmetry(const ge::NodePtr &src_node, const ge::NodePtr &dst_node) {
   const auto &iter = symm_node_pairs.find(src_node->GetType());
   if ((iter != symm_node_pairs.cend()) && (iter->second == dst_node->GetType())) {
@@ -144,33 +189,71 @@ bool TransOpSymmetryEliminationPass::DescAreSymmetry(const NodePtr &src_node, co
         (src_input_format == dst_output_format) || (dst_output_format == FORMAT_ND) || (src_input_format == FORMAT_ND);
     is_symmetry = (src_input_dtype == dst_output_dtype) && is_format_symmetry;
   } else {
-    bool is_format_continously = (src_output_format == dst_input_format);
+    bool is_format_continuously = (src_output_format == dst_input_format);
     is_symmetry = (src_input_dtype == dst_output_dtype) && (src_input_format == dst_output_format) &&
                   (src_input_shape == dst_output_shape);
-    is_symmetry = is_symmetry && is_format_continously;
+    is_symmetry = is_symmetry && is_format_continuously;
     if (src_input_origin_format == dst_output_origin_format) {
-      // if origin_format is symmetry, requiered origin_shape is symmetry
+      // if origin_format is symmetry, required origin_shape is symmetry
       is_symmetry = is_symmetry && (src_input_origin_shape == dst_output_origin_shape);
     }
   }
+  const bool need_judge_again = !is_symmetry && (src_node->GetType() == TRANSDATA) &&
+                                (dst_node->GetType() == TRANSDATA) && (src_input_shape != dst_output_shape);
 
-  if (!is_symmetry) {
-    GELOGD(
-        "Not satisfied symmetry. ignore pass.\n"
-        "Src node %s input type: %s primary_format: %s sub_format: %d shape: [%s], origin_shape: [%s],"
-        "output primary_format: %s.\n"
-        "Dst node %s intput primary_format: %s,"
-        "output type: %s primary_format: %s sub_format: %d shape: [%s], origin_shape: [%s].",
-        src_node->GetName().c_str(), TypeUtils::DataTypeToSerialString(src_input_dtype).c_str(),
-        TypeUtils::FormatToSerialString(src_input_format).c_str(), GetSubFormat(src_input_format),
-        formats::ShapeToString(src_input_shape).c_str(), formats::ShapeToString(src_input_origin_shape).c_str(),
-        TypeUtils::FormatToSerialString(src_output_format).c_str(),
-        dst_node->GetName().c_str(), TypeUtils::FormatToSerialString(dst_input_format).c_str(),
-        TypeUtils::DataTypeToSerialString(dst_output_dtype).c_str(),
-        TypeUtils::FormatToSerialString(dst_output_format).c_str(), GetSubFormat(dst_output_format),
-        formats::ShapeToString(dst_output_shape).c_str(), formats::ShapeToString(dst_output_origin_shape).c_str());
+  if (need_judge_again) {
+    is_symmetry = IsTransdataMemLayoutSymmetry(src_node, dst_node);
   }
+
+  GELOGI("Desc check ret is %d."
+      "Src node %s input type: %s primary_format: %s sub_format: %d shape: [%s], origin_shape: [%s],"
+      "output primary_format: %s. Dst node %s input primary_format: %s,"
+      "output type: %s primary_format: %s sub_format: %d shape: [%s], origin_shape: [%s].",
+      is_symmetry, src_node->GetName().c_str(), TypeUtils::DataTypeToSerialString(src_input_dtype).c_str(),
+      TypeUtils::FormatToSerialString(src_input_format).c_str(), GetSubFormat(src_input_format),
+      formats::ShapeToString(src_input_shape).c_str(), formats::ShapeToString(src_input_origin_shape).c_str(),
+      TypeUtils::FormatToSerialString(src_output_format).c_str(),
+      dst_node->GetName().c_str(), TypeUtils::FormatToSerialString(dst_input_format).c_str(),
+      TypeUtils::DataTypeToSerialString(dst_output_dtype).c_str(),
+      TypeUtils::FormatToSerialString(dst_output_format).c_str(), GetSubFormat(dst_output_format),
+      formats::ShapeToString(dst_output_shape).c_str(), formats::ShapeToString(dst_output_origin_shape).c_str());
   return is_symmetry;
+}
+
+bool TransOpSymmetryEliminationPass::IsTransdataMemLayoutSymmetry(const NodePtr &src_node, const NodePtr &dst_node) {
+  auto src_in_desc = src_node->GetOpDesc()->GetInputDescPtr(0);
+  auto src_out_desc = src_node->GetOpDesc()->GetOutputDescPtr(0);
+  auto dst_in_desc = dst_node->GetOpDesc()->GetInputDescPtr(0);
+  auto dst_out_desc = dst_node->GetOpDesc()->GetOutputDescPtr(0);
+
+  const bool is_format_dt_shapesize_continuously = ((src_in_desc->GetFormat() == dst_out_desc->GetFormat()) &&
+      (src_out_desc->GetFormat() == dst_in_desc->GetFormat()) &&
+      (src_in_desc->GetDataType() == dst_out_desc->GetDataType()) &&
+      (src_out_desc->GetDataType() == dst_in_desc->GetDataType()) &&
+      (src_in_desc->GetShape().GetShapeSize() == dst_out_desc->GetShape().GetShapeSize()) &&
+      (src_out_desc->GetShape().GetShapeSize() == dst_in_desc->GetShape().GetShapeSize()));
+  if (!is_format_dt_shapesize_continuously) {
+    return false;
+  }
+
+  GELOGI("shape is not equal, try to judge %s and %s can fusion, src_format %d(%s), dst_format %d(%s)",
+         src_node->GetNamePtr(), dst_node->GetNamePtr(), src_in_desc->GetFormat(),
+         TypeUtils::FormatToSerialString(src_in_desc->GetFormat()).c_str(), src_out_desc->GetFormat(),
+         TypeUtils::FormatToSerialString(src_out_desc->GetFormat()).c_str());
+  // transA -> reshape -> transB ---------------->  transA -> transB
+  const Format src_in_primary_format =
+      static_cast<Format>(GetPrimaryFormat(static_cast<int32_t>(src_in_desc->GetFormat())));
+  const Format src_out_primary_format =
+      static_cast<Format>(GetPrimaryFormat(static_cast<int32_t>(src_out_desc->GetFormat())));
+  // format inner has sub format or c0 format, so here must use primary format to choose trans func
+  const auto &it = symm_format_pairs_func.find(src_in_primary_format);
+  if (it != symm_format_pairs_func.end() && it->second.first == src_out_primary_format) {
+    return it->second.second(src_node, dst_node);
+  }
+  GELOGI("shape is not equal, src_format %s, dst_format %s skip judge",
+         TypeUtils::FormatToSerialString(src_in_desc->GetFormat()).c_str(),
+         TypeUtils::FormatToSerialString(src_out_desc->GetFormat()).c_str());
+  return false;
 }
 
 int32_t TransOpSymmetryEliminationPass::GetUnknownDimsNum(const GeTensorDesc& node_desc) {

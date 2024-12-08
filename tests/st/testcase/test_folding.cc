@@ -11,6 +11,9 @@
 #include <map>
 #include <vector>
 #include <operator_reg.h>
+#include <ge_running_env/fake_op.h>
+#include <ge_running_env/ge_running_env_faker.h>
+
 #include "external/ge/ge_api.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/utils/graph_utils_ex.h"
@@ -47,6 +50,7 @@ class TestClipByValue : public Kernel {
 REGISTER_COMPUTE_NODE_KERNEL(ClipByValue, TestClipByValue);
 
 namespace {
+  graphStatus StubInferFunction(Operator &op) { return GRAPH_SUCCESS; }
 // Transpose infer
 REG_OP(Transpose)
   .INPUT(x, TensorType::BasicType())
@@ -97,9 +101,18 @@ class ConstantFoldingTest : public testing::Test {
  protected:
   void SetUp() {
     std::cout << "Enter constant folding st" << std::endl;
+    GeRunningEnvFaker ge_env;
+    ge_env.InstallDefault().Install(FakeOp(GATHERSHAPES).InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE").InferShape(StubInferFunction))
+    .Install(FakeOp(FLATTENV2).InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE").InferShape(StubInferFunction))
+    .Install(FakeOp(FLATTEN).InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE").InferShape(StubInferFunction))
+    .Install(FakeOp(SQUEEZEV3).InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE").InferShape(StubInferFunction))
+    .Install(FakeOp(ClipByValue).InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE").InferShape(StubInferFunction))
+    .Install(FakeOp(CAST).InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE").InferShape(StubInferFunction));
   }
   void TearDown() {
     std::cout << "End constant folding st" << std::endl;
+    GeRunningEnvFaker ge_env;
+    ge_env.InstallDefault();
   }
 };
 

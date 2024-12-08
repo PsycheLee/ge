@@ -308,7 +308,7 @@ ge::Status CacheEngineGeApi::FeedDataFlowGraph(uint32_t graph_id,
                                                int32_t timeout) {
   auto index = indices[0];
   std::vector<ge::Tensor> outputs;
-  if (index == 5U || index == 8U || index == 6U) {  // link/unlink/switch_role
+  if (index == 5U || index == 8U || index == 6U || index == 10U || index == 7U) {  // link/unlink/switch_role
     ge::Tensor output_tensor;
     int32_t input_tensor_data = 0;
     ge::TensorDesc desc(ge::Shape(std::vector<int64_t>{1}), ge::FORMAT_ND, ge::DT_INT32);
@@ -378,6 +378,23 @@ ge::Status CacheEngineGeApi::AddGraph(uint32_t graph_id,
 
 ge::Status CacheEngineGeApi::BuildGraph(uint32_t graph_id, const vector<ge::Tensor> &inputs) {
   GELOGI("Stub BuildGraph");
+  return ge::SUCCESS;
+}
+
+ge::Status CacheEngineGeApi::LoadGraph(const uint32_t graph_id,
+                                       const std::map<ge::AscendString, ge::AscendString> &options,
+                                       const std::string &om_file_path) {
+  GELOGI("Stub LoadGraph");
+  return ge::SUCCESS;
+}
+
+ge::Status CacheEngineGeApi::RunGraphDistribute(uint32_t graph_id,
+                                                const std::map<int32_t, std::vector<ge::Tensor>> &device_to_inputs,
+                                                std::map<int32_t, std::vector<ge::Tensor>> &device_to_outputs) {
+  GELOGI("Stub RunGraphDistribute");
+  ge::Tensor output_tensor;
+  llm::LLMUtils::BuildInput(output_tensor, {8192, 8192}, 8192 * 8192);
+  device_to_outputs[-1].push_back(output_tensor);
   return ge::SUCCESS;
 }
 

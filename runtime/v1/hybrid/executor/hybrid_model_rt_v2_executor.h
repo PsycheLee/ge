@@ -160,9 +160,10 @@ class HybridModelRtV2Executor : public HybridModelExecutor {
     // unload graph will call rtDeviceReset, so resource allocator need finalize before
     DevResourceAllocator dev_resource_allocator_;
   };
-  RunCtx run_ctx_;
   std::string name_;
   ScalableAllocatorManager allocator_manager_;
+  // rts stream resource need destroy before mem allocator, otherwise may case rtunmap error in multistream scene
+  RunCtx run_ctx_;
   std::unique_ptr<gert::RtV2ExecutorInterface> executor_;
   size_t num_inputs_;
   size_t num_outputs_;

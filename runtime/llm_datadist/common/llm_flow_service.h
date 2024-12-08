@@ -49,6 +49,7 @@ class LlmWorker {
   void SetTransferCacheIndex(size_t transfer_cache_index);
 
  private:
+  mutable std::vector<std::mutex> mutexes_;
   uint64_t cluster_id_;
   size_t device_index_;
   std::string logical_device_id_;
@@ -89,6 +90,7 @@ class LlmFlowService {
   ge::Status Initialize(const std::map<ge::AscendString, ge::AscendString> &options);
   void Finalize();
 
+  ge::Status InitializeUdf() const;
   ge::Status Allocate(const CacheDesc &cache_desc,
                       const std::vector<CacheKey> &cache_keys,
                       Cache &cache) const;
@@ -125,7 +127,8 @@ class LlmFlowService {
     kPull = 8,
     kSwitchRole = 9,
     kTransfer = 10,
-    kMax = 11,
+    kInitialize = 11,
+    kMax = 12,
   };
 
   FlowNodeDef BuildFlowNodeDef(const std::string &role);
@@ -184,7 +187,7 @@ class LlmFlowService {
   std::array<size_t, static_cast<size_t>(FlowFuncType::kMax)> flow_func_indices_;
   SpmdLinkManager link_manager_;
   int32_t sync_kv_wait_time_ = 1000;
-  mutable std::mutex transfer_mu_;
+  mutable std::mutex get_cache_mu_;
 };
 }  // namespace llm
 #endif  // AIR_RUNTIME_LLM_ENGINE_COMMON_LLM_FLOW_SERVICE_H

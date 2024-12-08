@@ -16,7 +16,7 @@
 #include "llm_datadist.h"
 
 namespace llm {
- class CacheEngineGeApi : public llm::GeApi {
+class CacheEngineGeApi : public llm::GeApi {
  public:
   CacheEngineGeApi();
   ~CacheEngineGeApi();
@@ -36,9 +36,17 @@ namespace llm {
   ge::Status FetchDataFlowGraph(uint32_t graph_id, const std::vector<uint32_t> &indexes,
                                 std::vector<ge::Tensor> &outputs, ge::DataFlowInfo &info, int32_t timeout) override;
 
- std::unique_ptr<GeApi> NewSession(const map<ge::AscendString, ge::AscendString> &options) override {
-   return ge::MakeUnique<CacheEngineGeApi>();
- }
+  std::unique_ptr<GeApi> NewSession(const map<ge::AscendString, ge::AscendString> &options) override {
+    return ge::MakeUnique<CacheEngineGeApi>();
+  }
+
+  ge::Status LoadGraph(const uint32_t graph_id,
+                       const std::map<ge::AscendString, ge::AscendString> &options,
+                       const std::string &om_file_path) override;
+
+  ge::Status RunGraphDistribute(uint32_t graph_id,
+                                const std::map<int32_t, std::vector<ge::Tensor>> &device_to_inputs,
+                                std::map<int32_t, std::vector<ge::Tensor>> &device_to_outputs) override;
 
   std::map<uint32_t, std::vector<ge::Tensor>> index_to_output_tensors_;
   std::vector<ge::Tensor> cache_get_tensors_;

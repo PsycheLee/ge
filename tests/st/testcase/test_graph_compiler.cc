@@ -71,6 +71,7 @@ static const char_t *const kAIcoreEngine = "AIcoreEngine";
 static constexpr const char_t *TBE_OP_ATOMIC_DTYPES = "tbe_op_atomic_dtypes";
 static constexpr const char_t *TBE_OP_ATOMIC_INT64_VALUES = "tbe_op_atomic_int64_values";
 static constexpr const char_t *TBE_OP_ATOMIC_FLOAT_VALUES = "tbe_op_atomic_float_values";
+graphStatus StubInferFunction(Operator &op) { return GRAPH_SUCCESS; }
 enum class kGraphOptimizerOption {
   kNormal,
   kMockDifferentMemSetAttrs,
@@ -4260,6 +4261,8 @@ TEST_F(GraphCompilerTest, test_link_allreduce_to_output_no_switch) {
 }
 
 TEST_F(GraphCompilerTest, test_keep_reshape_when_output_require_input_continuous) {
+  GeRunningEnvFaker ge_env;
+  ge_env.InstallDefault().Install(FakeOp(GATHERSHAPES).InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE").InferShape(StubInferFunction));
   DEF_GRAPH(root_graph) {
     CHAIN(NODE("data1", DATA)->EDGE(0, 0)->NODE("reshape", RESHAPE));
     CHAIN(NODE("data2", DATA)->EDGE(0, 1)->NODE("reshape", RESHAPE));
@@ -4275,7 +4278,7 @@ TEST_F(GraphCompilerTest, test_keep_reshape_when_output_require_input_continuous
 
   std::vector<InputTensorInfo> inputs;
   auto ret = session.BuildGraph(1, inputs);
-  EXPECT_NE(ret, SUCCESS);
+  EXPECT_EQ(ret, SUCCESS);
 
   CHECK_GRAPH(PreRunAfterOptimize1) {
     auto reshape = graph->FindFirstNodeMatchType(RESHAPE);
