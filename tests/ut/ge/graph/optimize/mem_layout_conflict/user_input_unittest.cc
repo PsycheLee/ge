@@ -217,9 +217,9 @@ TEST_F(UtestMemLayoutConflictUserInput, UserInAndNotSupportRefreshInputInKnownSu
 /*
  *   data        data
  *    |           |
- *   dsa  ==>  identity
+ *   swt  ==>  identity
  *    |           |
- *    a          dsa
+ *    a          swt
  *    |           |
  *  netoutput     a
  *                |
@@ -233,12 +233,12 @@ TEST_F(UtestMemLayoutConflictUserInput, UserInAndNotSupportRefreshOutByRef_Featu
   MemLayoutConflictOptimizer mem_check_pass;
   ASSERT_EQ(mem_check_pass.Run(graph), GRAPH_SUCCESS);
   EXPECT_EQ(mem_check::ResultChecker::CheckIdentityNum(graph, 1), GRAPH_SUCCESS);
-  EXPECT_EQ(mem_check::ResultChecker::CheckIdentityBefore(graph, {{"dsa"}}), GRAPH_SUCCESS);
+  EXPECT_EQ(mem_check::ResultChecker::CheckIdentityBefore(graph, {{"swt"}}), GRAPH_SUCCESS);
 }
 /*
  *                      data
  *                       |
- *    data    dsa      identity    dsa
+ *    data    swt      identity    swt
  *      \     /   ==>    \        /
  *     phonyconcat       phonyconcat
  *  dsa在feature map不可刷新的场景下，不需要插入identity，所以校验只有data后面才插入identity

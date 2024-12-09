@@ -323,23 +323,23 @@ TEST_F(UtestHybridMemAssigner, ProcessInplace_input_include_var) {
 
 /*
 ┌──────┐  (0,0)   ┌──────┐  (0,0)   ┌──────┐  (0,0)   ┌───┐  (0,0)   ┌───────────┐
-│ data │ ───────> │ dsa1 │ ───────> │ dsa2 │ ───────> │ a │ ───────> │ netoutput │
+│ data │ ───────> │ swt1 │ ───────> │ swt2 │ ───────> │ a │ ───────> │ netoutput │
 └──────┘          └──────┘          └──────┘          └───┘          └───────────┘
 dsa1为ref，所以dsa2的输出可以复用dsa1的输出，但是dsa1的输出不可写（因为复用了data），所以不能复用
 */
 TEST_F(UtestHybridMemAssigner, ProcessInplace_two_nodes_not_inplace) {
   auto graph = ge::MemConflictShareGraph::BuildUserInAndNotSupportRefreshOutByRefGraph2();
   graph->TopologicalSorting();
-  SetOutReuseInput(graph, "dsa1");
+  SetOutReuseInput(graph, "swt1");
   HybridMemAssigner hybridMemAssigner(graph);
-  auto node = graph->FindNode("dsa2");
+  auto node = graph->FindNode("swt2");
   auto op_desc = node->GetOpDesc();
   AttrUtils::SetListListInt(op_desc, ATTR_NAME_OUTPUT_INPLACE_ABILITY, {{0, 0}});
   op_desc->AppendIrInput("x", kIrInputRequired);
   op_desc->AppendIrOutput("z", kIrOutputRequired);
 
   const NodeIndexIO inplace_info(node, 0, kOut);
-  auto dsa1_node = graph->FindNode("dsa1");
+  auto dsa1_node = graph->FindNode("swt1");
   const NodeIndexIO data_info(dsa1_node, 0, kOut);
 
   ASSERT_TRUE(hybridMemAssigner.Assign() == SUCCESS);
@@ -353,16 +353,16 @@ TEST_F(UtestHybridMemAssigner, ProcessInplace_two_nodes_not_break_reuse) {
   graph->TopologicalSorting();
   HybridMemAssigner hybridMemAssigner(graph);
 
-  auto node = graph->FindNode("dsa2");
+  auto node = graph->FindNode("swt2");
   auto op_desc = node->GetOpDesc();
   AttrUtils::SetListListInt(op_desc, ATTR_NAME_OUTPUT_INPLACE_ABILITY, {{0, 0}});
   op_desc->AppendIrInput("x", kIrInputRequired);
   op_desc->AppendIrOutput("z", kIrOutputRequired);
 
-  SetOutReuseInput(graph, "dsa2");
+  SetOutReuseInput(graph, "swt2");
 
   const NodeIndexIO inplace_info(node, 0, kOut);
-  auto dsa1_node = graph->FindNode("dsa1");
+  auto dsa1_node = graph->FindNode("swt1");
   const NodeIndexIO data_info(dsa1_node, 0, kOut);
 
   ASSERT_TRUE(hybridMemAssigner.Assign() == SUCCESS);

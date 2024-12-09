@@ -51,14 +51,6 @@ void SetRtsSpecialTypeOutput(ComputeGraphPtr &root_graph, const std::string &nod
   }
 }
 
-void SetEngineForDsa(ComputeGraphPtr &graph) {
-  for (auto node : graph->GetAllNodes()) {
-    if (node->GetName().find("dsa") != std::string::npos) {
-      node->GetOpDesc()->SetOpKernelLibName("DSAEngine");
-    }
-  }
-}
-
 void SetEngine(ComputeGraphPtr &graph, const std::vector<string> &nodes, const string &engine_name) {
   for (auto node : graph->GetAllNodes()) {
     if (std::find(nodes.cbegin(), nodes.cend(), node->GetName()) != nodes.cend()) {
@@ -292,7 +284,7 @@ ComputeGraphPtr MemConflictShareGraph::BuildUserInAndNotSupportRefreshInGraph() 
 /*
  *   data
  *    |
- *   dsa
+ *   swt
  *    |
  *    a
  *    |
@@ -300,19 +292,18 @@ ComputeGraphPtr MemConflictShareGraph::BuildUserInAndNotSupportRefreshInGraph() 
  */
 ComputeGraphPtr MemConflictShareGraph::BuildUserInAndNotSupportRefreshOutByRefGraph() {
   DEF_GRAPH(g1) {
-                  CHAIN(NODE("data", DATA)->NODE("dsa", DSARANDOMNORMAL)->NODE("a", RELU)->NODE("netoutput", NETOUTPUT));
+                  CHAIN(NODE("data", DATA)->NODE("swt", STREAMSWITCH)->NODE("a", RELU)->NODE("netoutput", NETOUTPUT));
                 };
   auto graph = ToComputeGraph(g1);
-  SetEngineForDsa(graph);
-  SetOutReuseInput(graph, "dsa");
+  SetOutReuseInput(graph, "swt");
   return graph;
 };
 /*
  *   data
  *    |
- *   dsa1
+ *   swt1
  *    |
- *   dsa2
+ *   swt2
  *    |
  *    a
  *    |
@@ -320,24 +311,23 @@ ComputeGraphPtr MemConflictShareGraph::BuildUserInAndNotSupportRefreshOutByRefGr
  */
 ComputeGraphPtr MemConflictShareGraph::BuildUserInAndNotSupportRefreshOutByRefGraph2() {
   DEF_GRAPH(g1) {
-                  CHAIN(NODE("data", DATA)->NODE("dsa1", DSARANDOMNORMAL)->
-                  NODE("dsa2", DSARANDOMNORMAL)->NODE("a", RELU)->NODE("netoutput", NETOUTPUT));
+                  CHAIN(NODE("data", DATA)->NODE("swt1", STREAMSWITCH)->
+                  NODE("swt2", STREAMSWITCH)->NODE("a", RELU)->NODE("netoutput", NETOUTPUT));
                 };
   auto graph = ToComputeGraph(g1);
   return graph;
 };
 /*
- *    data    dsa
+ *    data    swt
  *      \     /
  *     phonyconcat
  */
 ComputeGraphPtr MemConflictShareGraph::BuildUserInAndNotSupportRefreshOutByContinuousInGraph() {
   DEF_GRAPH(g1) {
                   CHAIN(NODE("data", DATA)->NODE("phonyconcat", PHONYCONCAT));
-                  CHAIN(NODE("dsa", DSARANDOMNORMAL)->NODE("phonyconcat", PHONYCONCAT));
+                  CHAIN(NODE("swt", STREAMSWITCH)->NODE("phonyconcat", PHONYCONCAT));
                 };
   auto graph = ToComputeGraph(g1);
-  SetEngineForDsa(graph);
   SetNoPaddingContinuousInput(graph, "phonyconcat");
   return graph;
 };
@@ -385,7 +375,7 @@ ComputeGraphPtr MemConflictShareGraph::BuildUserInAndRtsSpecialOutGraph() {
  *          ┌─────┴──┐ ┌──┘                                         ┌──────┴───┐ ┌───┘              │netoutput5│
  *          │        │ │                                            │          │ │                  └──────────┘
  *          │        │ │                                            │          │ │
- * partitioned_call2 If1                                            dsa        If2
+ * partitioned_call2 If1                                            swt        If2
  * ┌───────────┐      │  then_subgraph1     else_subgraph1          │           │   then_subgraph2     else_subgraph2
  * │ data12    │      │ ┌─────────────┐   ┌─────────────┐           │           │  ┌─────────────┐   ┌─────────────┐
  * │   ┼       │      │ │ data3  data4│   │ data5  data6│           │           │  │ data7  data8│   │ data9 data10│
@@ -454,7 +444,7 @@ ComputeGraphPtr MemConflictShareGraph::BuildUserInAndOtherConflictTypeGraph() {
                             ->EDGE(0, 0)->NODE("op3", TRANSDATA)->EDGE(0, 1)->NODE("netoutput8", NETOUTPUT));
                   CHAIN(NODE("data2", DATA)->EDGE(0, 1)->NODE("if1", IF, then_sub1, else_sub1));
 
-                  CHAIN(NODE("data11", DATA)->EDGE(0, 0)->NODE("dsa", DSARANDOMNORMAL)
+                  CHAIN(NODE("data11", DATA)->EDGE(0, 0)->NODE("swt", LABELSWITCHBYINDEX)
                             ->EDGE(0, 2)->NODE("netoutput8", NETOUTPUT));
                   CHAIN(NODE("data11", DATA)->EDGE(0, 0)->NODE("if2", IF, then_sub2, else_sub2)
                             ->EDGE(0, 0)->NODE("op4", TRANSDATA)->EDGE(0, 3)->NODE("netoutput8", NETOUTPUT));
@@ -464,8 +454,6 @@ ComputeGraphPtr MemConflictShareGraph::BuildUserInAndOtherConflictTypeGraph() {
 
   auto graph = ToComputeGraph(g1);
   AddParentIndexForSubGraphNetoutput(graph);
-  auto dsa = graph->FindNode("dsa");
-  dsa->GetOpDesc()->SetOpKernelLibName("DSAEngine");
   // 如果不设置，会被设置为动态shape图
   AttrUtils::SetBool(graph, ATTR_NAME_NO_NEED_DYNAMIC_SHAPE_PARTITION, true);
 
@@ -549,7 +537,7 @@ ComputeGraphPtr MemConflictShareGraph::BuildUserInAndUserIO() {
  *     ┌──────┴───┐ |
  *     │          │ |
  *     │          │ |0
- *    dsa         If1
+ *    swt         If1
  *     │           │   then_subgraph1   else_subgraph1
  *     │           │  ┌─────────────┐   ┌──────────---───┐
  *     │           │  │ data2       │   │data3 constant1 │
@@ -581,7 +569,7 @@ ComputeGraphPtr MemConflictShareGraph::BuildUserInAndUnRefreshableInputAndConstI
                        };
 
   DEF_GRAPH(g1) {
-                  CHAIN(NODE("data1", DATA)->EDGE(0, 0)->NODE("dsa", DSARANDOMNORMAL)
+                  CHAIN(NODE("data1", DATA)->EDGE(0, 0)->NODE("swt", LABELSWITCHBYINDEX)
                             ->EDGE(0, 0)->NODE("netoutput", NETOUTPUT));
                   CHAIN(NODE("data1", DATA)->EDGE(0, 1)->NODE("if1", IF, then_sub1, else_sub1)
                             ->EDGE(0, 0)->NODE("op2", TRANSDATA)->EDGE(0, 1)->NODE("netoutput", NETOUTPUT));
@@ -590,8 +578,6 @@ ComputeGraphPtr MemConflictShareGraph::BuildUserInAndUnRefreshableInputAndConstI
 
   auto graph = ToComputeGraph(g1);
   AddParentIndexForSubGraphNetoutput(graph);
-  auto dsa = graph->FindNode("dsa");
-  dsa->GetOpDesc()->SetOpKernelLibName("DSAEngine");
   // 如果不设置，会被设置为动态shape图
   AttrUtils::SetBool(graph, ATTR_NAME_NO_NEED_DYNAMIC_SHAPE_PARTITION, true);
 
@@ -882,7 +868,7 @@ ComputeGraphPtr MemConflictShareGraph::BuildConstantConnectNetoutputSubGraph() {
  *  │  │     │      │    │    │         ┼     │     │     │   │   │                                       │
  *  │  └───┐ │  ┌───┘    │    │       refnode │     │     │   │   │   refdata2       op3                  │
  *  │      │ │  │        │    │         |     │     │     │   │   │      ┼            ┼                   │
- *  │    netoutput1      │    │         | +---+     │     │   │   │   transdata1    transdata2   dsa  op4 │
+ *  │    netoutput1      │    │         | +---+     │     │   │   │   transdata1    transdata2   swt  op4 │
  *  └────────────────────┘    │         + | +-------+     │   │   │ (ref refdata1)  (ref var)     │    │  │
  *                            │         | | | ┌───────────┘   │   │          │           │ ┌──────┘    │  │
  *                            │         ┼ ┼ ┼ │               │   │          └────────┐  │ │ +---------+  │
@@ -933,7 +919,7 @@ ComputeGraphPtr MemConflictShareGraph::BuildImmutableOutAndOtherTypeGraph() {
 
                          CHAIN(NODE("data7")->Ctrl()->NODE("refdata2", refdata2)->NODE("transdata1", transdata1)->NODE("netoutput3", NETOUTPUT));
                          CHAIN(NODE("op3", RELU)->NODE("transdata2", transdata2)->NODE("netoutput3", NETOUTPUT));
-                         CHAIN(NODE("dsa", DSARANDOMNORMAL)->NODE("netoutput3", NETOUTPUT));
+                         CHAIN(NODE("swt", LABELSWITCHBYINDEX)->NODE("netoutput3", NETOUTPUT));
                          CHAIN(NODE("op4", RELU)->NODE("netoutput3", NETOUTPUT));
                        };
 
@@ -957,7 +943,6 @@ ComputeGraphPtr MemConflictShareGraph::BuildImmutableOutAndOtherTypeGraph() {
 
   auto graph = ToComputeGraph(g1);
   AddParentIndexForSubGraphNetoutput(graph);
-  SetEngineForDsa(graph);
   // 如果不设置，会被设置为动态shape图
   AttrUtils::SetBool(graph, ATTR_NAME_NO_NEED_DYNAMIC_SHAPE_PARTITION, true);
   SetRefSrcVarName(graph, "transdata1", "refdata2"); // data pass will modify node name.
@@ -1492,17 +1477,16 @@ ComputeGraphPtr MemConflictShareGraph::BuildUserOutAndNotSupportRefreshInByRefGr
 /*
  *          a
  *         / \
- * netoutput dsa
+ * netoutput swt
  *             \
  *              b
  */
 ComputeGraphPtr MemConflictShareGraph::BuildUserOutAndNotSupportRefreshOutByRefGraph() {
   DEF_GRAPH(g1) {
-                  CHAIN(NODE("a", ADD)->NODE("dsa", DSARANDOMNORMAL)->NODE("b", ADD));
+                  CHAIN(NODE("a", ADD)->NODE("swt", STREAMSWITCH)->NODE("b", ADD));
                   CHAIN(NODE("a", ADD)->EDGE(0, 0)->NODE("netoutput", NETOUTPUT));
                 };
   auto graph = ToComputeGraph(g1);
-  SetEngineForDsa(graph);
   graph->SetGraphUnknownFlag(false);
   return graph;
 }
@@ -1569,7 +1553,7 @@ ComputeGraphPtr MemConflictShareGraph::BuildUserOutAndRtsSpecialOutGraph() {
  *       │                          ┌───────────┐      │           │
  *     ┌─┼───────┐                  │ constant1 │      ├────┐      ├────┐
  *     │ │       │                  │     │     │      │    │      │    │
- *     │ │  partitioned_call1       │     │     │      │   dsa     │   hcom
+ *     │ │  partitioned_call1       │     │     │      │   swt     │   hcom
  *     │ │  ┌────────────┐          │ netoutput2│      │    │      │    │
  *     │ │  │   data1    │          └─────┬─────┘      │    │      │    │
  *     │ │  │    ┼       │                │            │    │      │    │
@@ -1611,7 +1595,7 @@ ComputeGraphPtr MemConflictShareGraph::BuildUserOutAndOtherConflictTypeGraph() {
                   CHAIN(NODE("partitioned_call2", PARTITIONEDCALL, partitioned_call2)
                             ->EDGE(0, 3)->NODE("netoutput", NETOUTPUT));
                   CHAIN(NODE("op3", RELU)->EDGE(0, 4)->NODE("netoutput", NETOUTPUT));
-                  CHAIN(NODE("op3", RELU)->EDGE(0, 0)->NODE("dsa", DSARANDOMNORMAL)
+                  CHAIN(NODE("op3", RELU)->EDGE(0, 0)->NODE("swt", LABELSWITCHBYINDEX)
                             ->EDGE(0, 5)->NODE("netoutput", NETOUTPUT));
                   CHAIN(NODE("op4", RELU)->EDGE(0, 6)->NODE("netoutput", NETOUTPUT));
                   CHAIN(NODE("op4", RELU)->EDGE(0, 0)->NODE("hcom", HCOMALLREDUCE)
@@ -1619,8 +1603,6 @@ ComputeGraphPtr MemConflictShareGraph::BuildUserOutAndOtherConflictTypeGraph() {
   };
   auto graph = ToComputeGraph(g1);
   AddParentIndexForSubGraphNetoutput(graph);
-  auto dsa = graph->FindNode("dsa");
-  dsa->GetOpDesc()->SetOpKernelLibName("DSAEngine");
 
   auto hcom = graph->FindNode("hcom");
   hcom->GetOpDesc()->SetOpKernelLibName("ops_kernel_info_hccl");
@@ -1799,45 +1781,42 @@ ComputeGraphPtr MemConflictShareGraph::BuildUserOutAndContinuousInputByReference
 /*
  *   const
  *    |
- *   dsa
+ *   swt
  */
 ComputeGraphPtr MemConflictShareGraph::BuildImmutableOutAndNotSupportedRefreshInGraph() {
   DEF_GRAPH(g1) {
-                  CHAIN(NODE("const", CONSTANT)->EDGE(0, 0)->NODE("dsa", DSARANDOMNORMAL));
+                  CHAIN(NODE("const", CONSTANT)->EDGE(0, 0)->NODE("swt", STREAMSWITCH));
                 };
   auto graph = ToComputeGraph(g1);
-  SetEngineForDsa(graph);
   return graph;
 }
 
 /*
  *  const
  *    |
- *   dsa
+ *   swt
  *    |
  *    a
  */
 ComputeGraphPtr MemConflictShareGraph::BuildImmutableOutAndNotSupportedRefreshOutByRefGraph() {
   DEF_GRAPH(g1) {
-                  CHAIN(NODE("const", CONSTANT)->EDGE(0, 0)->NODE("dsa", DSARANDOMNORMAL)->NODE("a", RELU));
+                  CHAIN(NODE("const", CONSTANT)->EDGE(0, 0)->NODE("swt", STREAMSWITCH)->NODE("a", RELU));
                 };
   auto graph = ToComputeGraph(g1);
-  SetEngineForDsa(graph);
-  SetOutReuseInput(graph, "dsa");
+  SetOutReuseInput(graph, "swt");
   return graph;
 }
 /*
- *   const  dsa
+ *   const  swt
  *     \    /
  *   phonyconcat
  */
 ComputeGraphPtr MemConflictShareGraph::BuildImmutableOutAndNotSupportedRefreshOutByContinuousInGraph() {
   DEF_GRAPH(g1) {
                   CHAIN(NODE("const", CONSTANT)->NODE("phonyconcat", PHONYCONCAT));
-                  CHAIN(NODE("dsa", DSARANDOMNORMAL)->NODE("phonyconcat", PHONYCONCAT));
+                  CHAIN(NODE("swt", STREAMSWITCH)->NODE("phonyconcat", PHONYCONCAT));
                 };
   auto graph = ToComputeGraph(g1);
-  SetEngineForDsa(graph);
   SetNoPaddingContinuousInput(graph, "phonyconcat");
   return graph;
 }
@@ -2241,7 +2220,7 @@ ComputeGraphPtr MemConflictShareGraph::BuildNotSupportRefreshOutMultiReferenceAn
  *   |   |         |  |           |  |              |
  *   netoutput     | memcpy1      |  | op2          |
  *                 |  |           |  |  |           |
- *                 | dsa1    dsa2 |  | memcpy2  op3 |
+ *                 | swt1    swt2 |  | memcpy2  op3 |
  *                 |  \       /   |  |  \       /   |
  *                 |   netoutput1 |  |   netoutput1 |
  *                 +--------------+  +--------------+
@@ -2249,9 +2228,9 @@ ComputeGraphPtr MemConflictShareGraph::BuildNotSupportRefreshOutMultiReferenceAn
 ComputeGraphPtr MemConflictShareGraph::BuildNotSupportRefreshOutAndRtsSpecailIOAndNormalOutGraph() {
   const auto data1 = OP_CFG(DATA).ParentNodeIndex(0);
   DEF_GRAPH(then_sub1) {
-                         CHAIN(NODE("data1", data1)->NODE("memcpy1", MEMCPYASYNC)->NODE("dsa1", DSARANDOMNORMAL)
+                         CHAIN(NODE("data1", data1)->NODE("memcpy1", MEMCPYASYNC)->NODE("swt1", LABELSWITCHBYINDEX)
                                    ->NODE("netoutput1", NETOUTPUT));
-                         CHAIN(NODE("dsa2", DSARANDOMNORMAL)
+                         CHAIN(NODE("swt2", LABELSWITCHBYINDEX)
                                    ->NODE("netoutput1", NETOUTPUT));
                        };
   const auto data2 = OP_CFG(DATA).ParentNodeIndex(0);
@@ -2269,7 +2248,6 @@ ComputeGraphPtr MemConflictShareGraph::BuildNotSupportRefreshOutAndRtsSpecailIOA
 
   auto graph = ToComputeGraph(g1);
   AddParentIndexForSubGraphNetoutput(graph);
-  SetEngineForDsa(graph);
   SetRtsSpecialTypeOutput(graph, "memcpy1", RT_MEMORY_TS);
   SetRtsSpecialTypeOutput(graph, "memcpy2", RT_MEMORY_TS);
   // 如果不设置，会被设置为动态shape图
@@ -2277,34 +2255,32 @@ ComputeGraphPtr MemConflictShareGraph::BuildNotSupportRefreshOutAndRtsSpecailIOA
   return graph;
 }
 /*
- *  dsa1   dsa2
+ *  swt1   swt2
  *   \     /
  *    concat
  */
 ComputeGraphPtr MemConflictShareGraph::BuildNotSupportRefreshOutAndContinuousInputGraph() {
   DEF_GRAPH(g1) {
-                  CHAIN(NODE("dsa1", DSARANDOMNORMAL)->NODE("concat", CONCAT));
-                  CHAIN(NODE("dsa2", DSARANDOMNORMAL)->NODE("concat", CONCAT));
+                  CHAIN(NODE("swt1", STREAMSWITCH)->NODE("concat", CONCAT));
+                  CHAIN(NODE("swt2", STREAMSWITCH)->NODE("concat", CONCAT));
                 };
   auto graph = ToComputeGraph(g1);
-  SetEngineForDsa(graph);
   SetContinuousInput(graph, "concat");
   // 如果不设置，会被设置为动态shape图
   AttrUtils::SetBool(graph, ATTR_NAME_NO_NEED_DYNAMIC_SHAPE_PARTITION, true);
   return graph;
 }
 /*
- *  dsa1   dsa2
+ *  swt1   swt2
  *   \     /
  *  phony_concat
  */
 ComputeGraphPtr MemConflictShareGraph::BuildNotSupportRefreshOutAndNoPaddingContinuousInputGraph() {
   DEF_GRAPH(g1) {
-                  CHAIN(NODE("dsa1", DSARANDOMNORMAL)->NODE("phony_concat", PHONYCONCAT));
-                  CHAIN(NODE("dsa2", DSARANDOMNORMAL)->NODE("phony_concat", PHONYCONCAT));
+                  CHAIN(NODE("swt1", STREAMSWITCH)->NODE("phony_concat", PHONYCONCAT));
+                  CHAIN(NODE("swt2", STREAMSWITCH)->NODE("phony_concat", PHONYCONCAT));
                 };
   auto graph = ToComputeGraph(g1);
-  SetEngineForDsa(graph);
   SetNoPaddingContinuousInput(graph, "phony_concat");
   // 如果不设置，会被设置为动态shape图
   AttrUtils::SetBool(graph, ATTR_NAME_NO_NEED_DYNAMIC_SHAPE_PARTITION, true);
@@ -2320,7 +2296,7 @@ ComputeGraphPtr MemConflictShareGraph::BuildNotSupportRefreshOutAndNoPaddingCont
  *   |   |         |  |           |  |              |
  *  netoutput      | memcpy1      |  |              |
  *                 |  |           |  |              |
- *                 | dsa1    dsa2 |  | split        |
+ *                 | swt1    swt2 |  | split        |
  *                 |  \       /   |  |  |  |        |
  *                 |   netoutput1 |  | netoutput1   |
  *                 +--------------+  +--------------+
@@ -2328,9 +2304,9 @@ ComputeGraphPtr MemConflictShareGraph::BuildNotSupportRefreshOutAndNoPaddingCont
 ComputeGraphPtr MemConflictShareGraph::BuildNotSupportRefreshOutAndContinuousOutputGraph() {
   const auto data1 = OP_CFG(DATA).ParentNodeIndex(0);
   DEF_GRAPH(then_sub1) {
-                         CHAIN(NODE("data1", data1)->NODE("memcpy1", MEMCPYASYNC)->NODE("dsa1", DSARANDOMNORMAL)
+                         CHAIN(NODE("data1", data1)->NODE("memcpy1", MEMCPYASYNC)->NODE("swt1", STREAMSWITCH)
                                    ->NODE("netoutput1", NETOUTPUT));
-                         CHAIN(NODE("dsa2", DSARANDOMNORMAL)
+                         CHAIN(NODE("swt2", STREAMSWITCH)
                                    ->NODE("netoutput1", NETOUTPUT));
                        };
   const auto data2 = OP_CFG(DATA).ParentNodeIndex(0);
@@ -2349,7 +2325,6 @@ ComputeGraphPtr MemConflictShareGraph::BuildNotSupportRefreshOutAndContinuousOut
   auto graph = ToComputeGraph(g1);
   SetContinuousOutput(graph, "split");
   AddParentIndexForSubGraphNetoutput(graph);
-  SetEngineForDsa(graph);
   // 如果不设置，会被设置为动态shape图
   AttrUtils::SetBool(graph, ATTR_NAME_NO_NEED_DYNAMIC_SHAPE_PARTITION, true);
   return graph;
@@ -2364,7 +2339,7 @@ ComputeGraphPtr MemConflictShareGraph::BuildNotSupportRefreshOutAndContinuousOut
  *   |   |         |  |           |  |              |
  *  netoutput      | memcpy1      |  |              |
  *                 |  |           |  |              |
- *                 | dsa1    dsa2 |  | phony_split  |
+ *                 | swt1    swt2 |  | phony_split  |
  *                 |  \       /   |  |  |  |        |
  *                 |   netoutput1 |  | netoutput1   |
  *                 +--------------+  +--------------+
@@ -2372,9 +2347,9 @@ ComputeGraphPtr MemConflictShareGraph::BuildNotSupportRefreshOutAndContinuousOut
 ComputeGraphPtr MemConflictShareGraph::BuildNotSupportRefreshOutAndNoPaddingContinuousOutputGraph() {
   const auto data1 = OP_CFG(DATA).ParentNodeIndex(0);
   DEF_GRAPH(then_sub1) {
-                         CHAIN(NODE("data1", data1)->NODE("memcpy1", MEMCPYASYNC)->NODE("dsa1", DSARANDOMNORMAL)
+                         CHAIN(NODE("data1", data1)->NODE("memcpy1", MEMCPYASYNC)->NODE("swt1", STREAMSWITCH)
                                    ->NODE("netoutput1", NETOUTPUT));
-                         CHAIN(NODE("dsa2", DSARANDOMNORMAL)
+                         CHAIN(NODE("swt2", STREAMSWITCH)
                                    ->NODE("netoutput1", NETOUTPUT));
                        };
   const auto data2 = OP_CFG(DATA).ParentNodeIndex(0);
@@ -2393,7 +2368,6 @@ ComputeGraphPtr MemConflictShareGraph::BuildNotSupportRefreshOutAndNoPaddingCont
   auto graph = ToComputeGraph(g1);
   SetNoPaddingContinuousOutput(graph, "phony_split");
   AddParentIndexForSubGraphNetoutput(graph);
-  SetEngineForDsa(graph);
   // 如果不设置，会被设置为动态shape图
   AttrUtils::SetBool(graph, ATTR_NAME_NO_NEED_DYNAMIC_SHAPE_PARTITION, true);
   return graph;
@@ -2407,7 +2381,7 @@ ComputeGraphPtr MemConflictShareGraph::BuildNotSupportRefreshOutAndNoPaddingCont
  *     |        |    |       |  |            |
  *  netoutput   |   memcpy1  |  |            |
  *              |    |       |  |            |
- *              |   dsa1     |  |    dsa2    |
+ *              |   swt1     |  |    swt2    |
  *              |    |       |  |     |      |
  *              | netoutput1 |  | netoutput2 |
  *              +------------+  +------------+
@@ -2415,13 +2389,13 @@ ComputeGraphPtr MemConflictShareGraph::BuildNotSupportRefreshOutAndNoPaddingCont
 ComputeGraphPtr MemConflictShareGraph::BuildNotSupportRefreshOutAndNotSupportRefreshOutGraph() {
   const auto data1 = OP_CFG(DATA).ParentNodeIndex(0);
   DEF_GRAPH(then_sub1) {
-                         CHAIN(NODE("data1", data1)->NODE("memcpy1", MEMCPYASYNC)->NODE("dsa1", DSARANDOMNORMAL)
+                         CHAIN(NODE("data1", data1)->NODE("memcpy1", MEMCPYASYNC)->NODE("swt1", STREAMSWITCH)
                                    ->NODE("netoutput1", NETOUTPUT));
                        };
   const auto data2 = OP_CFG(DATA).ParentNodeIndex(0);
   DEF_GRAPH(else_sub1) {
                          CHAIN(NODE("data2", data2));
-                         CHAIN(NODE("dsa2", DSARANDOMNORMAL)->NODE("netoutput2", NETOUTPUT));
+                         CHAIN(NODE("swt2", STREAMSWITCH)->NODE("netoutput2", NETOUTPUT));
                        };
 
   DEF_GRAPH(g1) {
@@ -2431,7 +2405,6 @@ ComputeGraphPtr MemConflictShareGraph::BuildNotSupportRefreshOutAndNotSupportRef
 
   auto graph = ToComputeGraph(g1);
   AddParentIndexForSubGraphNetoutput(graph);
-  SetEngineForDsa(graph);
   // 如果不设置，会被设置为动态shape图
   AttrUtils::SetBool(graph, ATTR_NAME_NO_NEED_DYNAMIC_SHAPE_PARTITION, true);
   return graph;
@@ -2441,9 +2414,9 @@ ComputeGraphPtr MemConflictShareGraph::BuildNotSupportRefreshOutAndNotSupportRef
  *    |
  *    a
  *    |
- *   dsa1
+ *   swt1
  *    |
- *   dsa2
+ *   swt2
  *    |
  *    b
  *    |
@@ -2451,12 +2424,11 @@ ComputeGraphPtr MemConflictShareGraph::BuildNotSupportRefreshOutAndNotSupportRef
  */
 ComputeGraphPtr MemConflictShareGraph::BuildNotSupportRefreshOutAndNotSupportRefreshOutByRefGraph() {
   DEF_GRAPH(g1) {
-                  CHAIN(NODE("data", DATA)->NODE("a", RELU)->NODE("dsa1", DSARANDOMNORMAL)
-                            ->NODE("dsa2", DSARANDOMNORMAL)->NODE("b", RELU)->NODE("netoutput", NETOUTPUT));
+                  CHAIN(NODE("data", DATA)->NODE("a", RELU)->NODE("swt1", STREAMSWITCH)
+                            ->NODE("swt2", STREAMSWITCH)->NODE("b", RELU)->NODE("netoutput", NETOUTPUT));
                 };
   auto graph = ToComputeGraph(g1);
-  SetEngineForDsa(graph);
-  SetOutReuseInput(graph, "dsa2");
+  SetOutReuseInput(graph, "swt2");
   // 如果不设置，会被设置为动态shape图
   AttrUtils::SetBool(graph, ATTR_NAME_NO_NEED_DYNAMIC_SHAPE_PARTITION, true);
   return graph;
@@ -2466,9 +2438,9 @@ ComputeGraphPtr MemConflictShareGraph::BuildNotSupportRefreshOutAndNotSupportRef
  *    |
  *    a
  *    |
- *   dsa1
+ *   swt1
  *    |
- *   dsa2
+ *   swt2
  *    |
  *    b
  *    |
@@ -2476,11 +2448,10 @@ ComputeGraphPtr MemConflictShareGraph::BuildNotSupportRefreshOutAndNotSupportRef
  */
 ComputeGraphPtr MemConflictShareGraph::BuildNotSupportRefreshOutAndNotSupportRefreshInGraph() {
   DEF_GRAPH(g1) {
-                  CHAIN(NODE("data", DATA)->NODE("a", RELU)->NODE("dsa1", DSARANDOMNORMAL)
-                            ->NODE("dsa2", DSARANDOMNORMAL)->NODE("b", RELU)->NODE("netoutput", NETOUTPUT));
+                  CHAIN(NODE("data", DATA)->NODE("a", RELU)->NODE("swt1", LABELSWITCHBYINDEX)
+                            ->NODE("swt2", LABELSWITCHBYINDEX)->NODE("b", RELU)->NODE("netoutput", NETOUTPUT));
                 };
   auto graph = ToComputeGraph(g1);
-  SetEngineForDsa(graph);
   // 如果不设置，会被设置为动态shape图
   AttrUtils::SetBool(graph, ATTR_NAME_NO_NEED_DYNAMIC_SHAPE_PARTITION, true);
   return graph;
@@ -3333,89 +3304,83 @@ ComputeGraphPtr MemConflictShareGraph::BuildNoPaddingContinuousOutAndNormalOutGr
  *   op1  hcom1 op2
  *     \   /    / \
  *      | |   /    \
- *       dsa1      hcom2
- *       dsa地址不可刷新，hcom1 hcom2 特殊内存类型P2P
+ *       swt1      hcom2
+ *       swt1地址不可刷新，hcom1 hcom2 特殊内存类型P2P
  */
 ComputeGraphPtr MemConflictShareGraph::BuildNotSupportRefreshInputAndOtherConflictTypeGraph() {
   DEF_GRAPH(g1) {
-                  CHAIN(NODE("op1", RELU)->EDGE(0, 0)->NODE("dsa", DSARANDOMNORMAL));
-                  CHAIN(NODE("hcom1", HCOMBROADCAST)->EDGE(0, 1)->NODE("dsa", DSARANDOMNORMAL));
-                  CHAIN(NODE("op2", RELU)->EDGE(0, 2)->NODE("dsa", DSARANDOMNORMAL));
+                  CHAIN(NODE("op1", RELU)->EDGE(0, 0)->NODE("swt", LABELSWITCHBYINDEX));
+                  CHAIN(NODE("hcom1", HCOMBROADCAST)->EDGE(0, 1)->NODE("swt", LABELSWITCHBYINDEX));
+                  CHAIN(NODE("op2", RELU)->EDGE(0, 2)->NODE("swt", LABELSWITCHBYINDEX));
                   CHAIN(NODE("op2", RELU)->EDGE(0, 0)->NODE("hcom2", HCOMBROADCAST));
                 };
   auto graph = ToComputeGraph(g1);
 
   SetRtsSpecialTypeInput(graph, "hcom2", RT_MEMORY_P2P_DDR);
   SetRtsSpecialTypeOutput(graph, "hcom1", RT_MEMORY_P2P_DDR);
-  auto dsa = graph->FindNode("dsa");
-  dsa->GetOpDesc()->SetOpKernelLibName("DSAEngine");
   // 如果不设置，会被设置为动态shape图
   AttrUtils::SetBool(graph, ATTR_NAME_NO_NEED_DYNAMIC_SHAPE_PARTITION, true);
   return graph;
 }
 /*
- *   dsa1  dsa3
+ *   swt1  swt3
  *    /\     /\
- * dsa2 concat dsa4
+ * swt2 concat swt4
  *    \   |   /
  *    netoutput
  */
 ComputeGraphPtr MemConflictShareGraph::BuildNotSupportRefreshInputAndContinuousInputGraph() {
   DEF_GRAPH(g1) {
-                  CHAIN(NODE("dsa1", DSARANDOMNORMAL)->EDGE(0, 0)->NODE("dsa2", DSARANDOMNORMAL)->NODE("netoutput", NETOUTPUT));
-                  CHAIN(NODE("dsa1", DSARANDOMNORMAL)->EDGE(0, 0)->NODE("concat", CONCAT));
-                  CHAIN(NODE("dsa3", DSARANDOMNORMAL)->EDGE(0, 1)->NODE("concat", CONCAT)->NODE("netoutput", NETOUTPUT));
-                  CHAIN(NODE("dsa3", DSARANDOMNORMAL)->EDGE(0, 0)->NODE("dsa4", DSARANDOMNORMAL)->NODE("netoutput", NETOUTPUT));
+                  CHAIN(NODE("swt1", LABELSWITCHBYINDEX)->EDGE(0, 0)->NODE("swt2", LABELSWITCHBYINDEX)->NODE("netoutput", NETOUTPUT));
+                  CHAIN(NODE("swt1", LABELSWITCHBYINDEX)->EDGE(0, 0)->NODE("concat", CONCAT));
+                  CHAIN(NODE("swt3", LABELSWITCHBYINDEX)->EDGE(0, 1)->NODE("concat", CONCAT)->NODE("netoutput", NETOUTPUT));
+                  CHAIN(NODE("swt3", LABELSWITCHBYINDEX)->EDGE(0, 0)->NODE("swt4", LABELSWITCHBYINDEX)->NODE("netoutput", NETOUTPUT));
                 };
   auto graph = ToComputeGraph(g1);
-  SetEngineForDsa(graph);
   SetContinuousInput(graph, "concat");
   return graph;
 }
 /*
  *    a            b
  *    /\           /\
- * dsa2 phony_concat dsa4
+ * swt2 phony_concat swt4
  */
 ComputeGraphPtr MemConflictShareGraph::BuildNotSupportRefreshInputAndNoPaddingContinuousInputGraph() {
   DEF_GRAPH(g1) {
-                  CHAIN(NODE("a", RELU)->EDGE(0, 0)->NODE("dsa2", DSARANDOMNORMAL));
+                  CHAIN(NODE("a", RELU)->EDGE(0, 0)->NODE("swt2", STREAMSWITCH));
                   CHAIN(NODE("a", RELU)->EDGE(0, 0)->NODE("phony_concat", PHONYCONCAT));
-                  CHAIN(NODE("b", DSARANDOMNORMAL)->EDGE(0, 1)->NODE("phony_concat", PHONYCONCAT));
-                  CHAIN(NODE("b", DSARANDOMNORMAL)->EDGE(0, 0)->NODE("dsa4", DSARANDOMNORMAL));
+                  CHAIN(NODE("b", STREAMSWITCH)->EDGE(0, 1)->NODE("phony_concat", PHONYCONCAT));
+                  CHAIN(NODE("b", STREAMSWITCH)->EDGE(0, 0)->NODE("swt4", STREAMSWITCH));
                 };
   auto graph = ToComputeGraph(g1);
-  SetEngineForDsa(graph);
   SetNoPaddingContinuousInput(graph, "phony_concat");
   return graph;
 }
 /*
  *    split
  *     / \
- *  dsa1  dsa2
+ *  swt1  swt2
  */
 ComputeGraphPtr MemConflictShareGraph::BuildNotSupportRefreshInputAndContinuousOutputGraph() {
   DEF_GRAPH(g1) {
-                  CHAIN(NODE("split", SPLIT)->NODE("dsa1", DSARANDOMNORMAL));
-                  CHAIN(NODE("split", SPLIT)->NODE("dsa2", DSARANDOMNORMAL));
+                  CHAIN(NODE("split", SPLIT)->NODE("swt1", STREAMSWITCH));
+                  CHAIN(NODE("split", SPLIT)->NODE("swt2", STREAMSWITCH));
                 };
   auto graph = ToComputeGraph(g1);
-  SetEngineForDsa(graph);
   SetContinuousOutput(graph, "split");
   return graph;
 }
 /*
  *  phony_split
  *     / \
- *  dsa1  dsa2
+ *  swt1  swt2
  */
 ComputeGraphPtr MemConflictShareGraph::BuildNotSupportRefreshInputAndNoPaddingContinuousOutputGraph() {
   DEF_GRAPH(g1) {
-                  CHAIN(NODE("phony_split", PHONYSPLIT)->NODE("dsa1", DSARANDOMNORMAL));
-                  CHAIN(NODE("phony_split", PHONYSPLIT)->NODE("dsa2", DSARANDOMNORMAL));
+                  CHAIN(NODE("phony_split", PHONYSPLIT)->NODE("swt1", STREAMSWITCH));
+                  CHAIN(NODE("phony_split", PHONYSPLIT)->NODE("swt2", STREAMSWITCH));
                 };
   auto graph = ToComputeGraph(g1);
-  SetEngineForDsa(graph);
   SetNoPaddingContinuousOutput(graph, "phony_split");
   return graph;
 }

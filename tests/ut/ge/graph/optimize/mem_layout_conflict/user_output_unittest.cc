@@ -346,7 +346,7 @@ TEST_F(UtestMemLayoutConflictUserOutput, UserOutAndRtsSpecialIn_InserIdentity_Su
 /*
  *          a
  *         / \
- * netoutput dsa
+ * netoutput swt
  *             \
  *              b
  */
@@ -361,7 +361,7 @@ TEST_F(UtestMemLayoutConflictUserOutput, UserOutAndNotSupportRefreshOutByRef_Fea
 /*
  *          a
  *         / \
- * netoutput dsa
+ * netoutput swt
  *             \
  *              b
  */
@@ -370,7 +370,7 @@ TEST_F(UtestMemLayoutConflictUserOutput, UserOutAndNotSupportRefreshOutByRef_Fea
   MemLayoutConflictOptimizer mem_check_pass;
   FeatureMapRefreshOptionGuarder guarder;
   ASSERT_EQ(mem_check_pass.Run(graph), GRAPH_SUCCESS);
-  EXPECT_EQ(mem_check::ResultChecker::CheckIdentityBefore(graph, {{"dsa"}, {"b"}}), GRAPH_SUCCESS);
+  EXPECT_EQ(mem_check::ResultChecker::CheckIdentityBefore(graph, {{"swt"}, {"b"}}), GRAPH_SUCCESS);
   EXPECT_EQ(mem_check::ResultChecker::CheckIdentityNum(graph, 2U), GRAPH_SUCCESS);
 }
 /*
