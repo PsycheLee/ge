@@ -1,42 +1,10 @@
-project(UpdateModelParam)
-cmake_minimum_required(VERSION 3.20.0)
- 
-# 为update_model_param.h设置语言为CXX
-set_source_files_properties(
-    update_model_param.h PROPERTIES LANGUAGE CXX
-)
- 
-set(tiling_script ${TOP_DIR}/atc/opcompiler/ascendc_compiler/api/cmake/scripts/gen_kernel_tiling_data_def.py)
-set(TILING_GEN_DIR ${CMAKE_CURRENT_BINARY_DIR})
-set(tiling_gen_file ${TILING_GEN_DIR}/kernel_tiling/kernel_tiling.h)
-set(tiling_data_def_path ${TOP_DIR}/atc/opcompiler/ascendc_compiler/api/lib)
- 
-add_custom_command(OUTPUT ${tiling_gen_file}
-    COMMAND python3 ${tiling_script} ${tiling_data_def_path} ${tiling_gen_file}
-    DEPENDS ${tiling_script} ${tiling_data_def_path})
- 
-# 添加自定义目标
-add_custom_target(runtime_update_model_param_ascend910B
-    COMMAND ${CCEC_PATH}/ccec -c -O3 -x cce -DTILING_KEY_VAR=0UL -Dupdate_model_param=UpdateModelParam
-        --cce-disable-kernel-global-attr-check --cce-auto-sync -mllvm -api-deps-filter --cce-aicore-arch=dav-c220-vec
-        --cce-aicore-only -mllvm -cce-aicore-stack-size=0x8000 -mllvm -cce-aicore-function-stack-size=0x8000
-        -mllvm -cce-aicore-record-overflow=false -mllvm -cce-aicore-addr-transform
-        -mllvm -cce-aicore-dcci-insert-for-scalar=false -std=c++17
-        -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/api/
-        -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework
-        -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw
-        -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl
-        -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/interface
-        -I${TILING_GEN_DIR}
-        ${CMAKE_CURRENT_SOURCE_DIR}/update_model_param.h
-        -o ${CMAKE_CURRENT_BINARY_DIR}/UpdateModelParam_0.o
-    COMMAND ${CCEC_PATH}/ld.lld -m aicorelinux -r -Ttext=0 -x ${CMAKE_CURRENT_BINARY_DIR}/UpdateModelParam_0.o -static
-        -o ${CMAKE_CURRENT_BINARY_DIR}/UpdateModelParam.o
-    COMMAND ${CCEC_PATH}/ld.lld -m aicorelinux -Ttext=0 ${CMAKE_CURRENT_BINARY_DIR}/UpdateModelParam.o -static
-        -o ${CMAKE_CURRENT_BINARY_DIR}/UpdateModelParam.o
-    DEPENDS ${tiling_gen_file}
-)
- 
-install(FILES ${CMAKE_CURRENT_BINARY_DIR}/UpdateModelParam.o
-    DESTINATION ${INSTALL_LIBRARY_DIR} OPTIONAL
-)
+# Copyright (c) 2024 Huawei Technologies Co., Ltd.
+# This file is a part of the CANN Open Software.
+# Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+# Please refer to the License for details. You may not use this file except in compliance with the License.
+# THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+# INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+# See LICENSE in the root of the software repository for the full text of the License.
+# ======================================================================================================================
+
+add_subdirectory(ascend910B)
