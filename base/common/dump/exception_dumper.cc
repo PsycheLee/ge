@@ -421,7 +421,12 @@ Status ExceptionDumper::DumpNodeInfo(const OpDescInfo &op_desc_info, const std::
                                     "." + std::to_string(op_desc_info.id.thread_id);
     (void)dump_file_path.append(ffts_suffix);
   }
-  GELOGE(FAILED, "[Dump][Exception] dump exception to file, file: %s", dump_file_path.c_str());
+
+  if (is_exception) {
+    GELOGE(FAILED, "[Dump][Exception] dump exception to file, file: %s", dump_file_path.c_str());
+  } else {
+    GELOGI("[Dump][Exception] dump exception to file, file: %s", dump_file_path.c_str());
+  }
 
   const uint64_t proto_size = dump_data.ByteSizeLong();
   const std::unique_ptr<char[]> proto_msg = MakeUnique<char[]>(proto_size);
