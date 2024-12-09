@@ -1990,7 +1990,7 @@ TEST(UtestIrBuild, ir_build_export_compile_stat_valid) {
   ModelBufferData model_1;
   std::string opt_value("-1");
   EXPECT_EQ(GetThreadLocalContext().GetOption(OPTION_EXPORT_COMPILE_STAT, opt_value), ge::GRAPH_SUCCESS);
-  EXPECT_EQ(opt_value, "2");
+  EXPECT_EQ(opt_value, "1");
 
 
   std::map<std::string, std::string> global_options;
