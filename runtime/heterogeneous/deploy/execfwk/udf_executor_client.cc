@@ -348,33 +348,29 @@ void UdfExecutorClient::ShutdownByRelatedDeviceIds(const std::set<int32_t> &devi
 Status UdfExecutorClient::ClearModelRunningData(uint32_t model_id, int32_t type, const std::set<int32_t> &device_ids) {
   GELOGI("Begin to send control message for model id %u.", model_id);
   ShutdownByRelatedDeviceIds(device_ids);
-  std::unique_lock<std::mutex> guard(mutex_);
-  const auto pid_iter = model_id_to_pids_.find(model_id);
-  if (pid_iter == model_id_to_pids_.cend()) {
-    GELOGE(FAILED, "Cant find udf execute process for model %u.", model_id);
-    return FAILED;
-  }
-  const uint32_t parallel_num = (pid_iter->second.size() > kMaxThreadNumToSendMsg) ? kMaxThreadNumToSendMsg :
-                                                                                   pid_iter->second.size();
+
+  std::map<pid_t, std::shared_ptr<ExecutorMessageClient>> model_pid_and_message_clients;
+  GE_CHK_STATUS_RET(GetModelMessageClients(model_id, model_pid_and_message_clients),
+                    "Failed to get message clients for model %u", model_id);
+
+  deployer::ExecutorRequest executor_request;
+  auto control_message = executor_request.mutable_clear_model_message();
+  GE_CHECK_NOTNULL(control_message);
+  control_message->set_clear_msg_type(static_cast<int32_t>(type));
+  control_message->set_model_id(model_id);
+
+  const uint32_t parallel_num = (model_pid_and_message_clients.size() > kMaxThreadNumToSendMsg)
+                                    ? kMaxThreadNumToSendMsg
+                                    : model_pid_and_message_clients.size();
   ThreadPool pool("ge_udf_clr_", parallel_num);
   std::vector<std::future<Status>> fut_rets;
   // send control message
-  for (const auto &pid : pid_iter->second) {
-    auto fut = pool.commit([pid, model_id, type, this]() -> Status {
-      const auto handle_iter = pid_to_message_client_.find(pid);
-      if (handle_iter == pid_to_message_client_.cend()) {
-        GELOGE(FAILED, "Cant find executor handle for pid %d", pid);
-        return FAILED;
-      }
-
-      deployer::ExecutorRequest executor_request;
+  for (const auto &pid_and_client : model_pid_and_message_clients) {
+    pid_t pid = pid_and_client.first;
+    auto client = pid_and_client.second;
+    auto fut = pool.commit([pid, client, &executor_request, model_id, type, this]() -> Status {
       deployer::ExecutorResponse executor_response;
-      GE_CHECK_NOTNULL(handle_iter->second);
-      auto control_message = executor_request.mutable_clear_model_message();
-      GE_CHECK_NOTNULL(control_message);
-      control_message->set_clear_msg_type(static_cast<int32_t>(type));
-      control_message->set_model_id(model_id);
-      GE_CHK_STATUS_RET(handle_iter->second->SendRequest(executor_request, executor_response, kRspWaitTimeInSec),
+      GE_CHK_STATUS_RET(client->SendRequest(executor_request, executor_response, kRspWaitTimeInSec),
                         "[Send][ControlMessage] failed to executor, pid = %d", pid);
       if (executor_response.error_code() != SUCCESS) {
         GELOGE(FAILED, "[Control][Message] get from pid = %d is failed, error_message = %s",
