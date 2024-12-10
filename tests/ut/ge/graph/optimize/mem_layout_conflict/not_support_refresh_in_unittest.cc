@@ -217,9 +217,9 @@ TEST_F(UtestMemLayoutConflictNotSupportRefreshIn, NotSupportRefreshInAndNoramlOu
 }
 
 /*
- *   dsa1  dsa3
+ *   swt1  swt3
  *    /\     /\
- * dsa2 concat dsa4
+ * swt2 concat swt4
  */
 TEST_F(UtestMemLayoutConflictNotSupportRefreshIn, NotSupportRefreshInAndContinuousInput_InsertIdentity_Success) {
   auto graph = MemConflictShareGraph::BuildNotSupportRefreshInputAndContinuousInputGraph();
@@ -231,31 +231,31 @@ TEST_F(UtestMemLayoutConflictNotSupportRefreshIn, NotSupportRefreshInAndContinuo
 /*
  *    a            b
  *    /\           /\
- * dsa2 phony_concat dsa4
+ * swt2 phony_concat swt4
  */
 TEST_F(UtestMemLayoutConflictNotSupportRefreshIn, NotSupportRefreshInAndNoPaddingContinuousInput_InsertIdentity_Success) {
   auto graph = MemConflictShareGraph::BuildNotSupportRefreshInputAndNoPaddingContinuousInputGraph();
   MemLayoutConflictOptimizer mem_check_pass;
   FeatureMapRefreshOptionGuarder fm_refresh_guarder;
   ASSERT_EQ(mem_check_pass.Run(graph), GRAPH_SUCCESS);
-  EXPECT_EQ(mem_check::ResultChecker::CheckIdentityBefore(graph, {{"dsa2", 0}, {"dsa4", 0}}), GRAPH_SUCCESS);
+  EXPECT_EQ(mem_check::ResultChecker::CheckIdentityBefore(graph, {{"swt2", 0}, {"swt4", 0}}), GRAPH_SUCCESS);
 }
 /*
  *    split
  *     /\
- *  dsa1 dsa2
+ *  swt1 swt2
  */
 TEST_F(UtestMemLayoutConflictNotSupportRefreshIn, NotSupportRefreshInAndContinuousOutput_InsertIdentity_Success) {
   auto graph = MemConflictShareGraph::BuildNotSupportRefreshInputAndContinuousOutputGraph();
   MemLayoutConflictOptimizer mem_check_pass;
   FeatureMapRefreshOptionGuarder fm_refresh_guarder;
   ASSERT_EQ(mem_check_pass.Run(graph), GRAPH_SUCCESS);
-  EXPECT_EQ(mem_check::ResultChecker::CheckIdentityBefore(graph, {{"dsa1", 0}, {"dsa1", 0}}), GRAPH_SUCCESS);
+  EXPECT_EQ(mem_check::ResultChecker::CheckIdentityBefore(graph, {{"swt1", 0}, {"swt1", 0}}), GRAPH_SUCCESS);
 }
 /*
  *  phony_split
  *     / \
- *  dsa1  dsa2
+ *  swt1  swt2
  */
 TEST_F(UtestMemLayoutConflictNotSupportRefreshIn, NotSupportRefreshInAndNoPaddingContinuousOutnput_InsertIdentity_Success) {
   auto graph = MemConflictShareGraph::BuildNotSupportRefreshInputAndNoPaddingContinuousOutputGraph();
@@ -263,21 +263,21 @@ TEST_F(UtestMemLayoutConflictNotSupportRefreshIn, NotSupportRefreshInAndNoPaddin
   FeatureMapRefreshOptionGuarder fm_refresh_guarder;
 
   ASSERT_EQ(mem_check_pass.Run(graph), GRAPH_SUCCESS);
-  EXPECT_EQ(mem_check::ResultChecker::CheckIdentityBefore(graph, {{"dsa1", 0}, {"dsa2", 0}}), GRAPH_SUCCESS);
+  EXPECT_EQ(mem_check::ResultChecker::CheckIdentityBefore(graph, {{"swt1", 0}, {"swt2", 0}}), GRAPH_SUCCESS);
 }
 
 /*
  *   const     const
  *    |   ==>   |
- *   dsa       identity
+ *   swt       identity
  *              |
- *             dsa
+ *             swt
  */
 TEST_F(UtestMemLayoutConflictNotSupportRefreshIn, ImmutableOutAndNotSupportedRefreshIn_InsertIdentity_Success) {
   auto graph = MemConflictShareGraph::BuildImmutableOutAndNotSupportedRefreshInGraph();
   MemLayoutConflictOptimizer mem_check_pass;
   FeatureMapRefreshOptionGuarder fm_refresh_guarder;
   ASSERT_EQ(mem_check_pass.Run(graph), GRAPH_SUCCESS);
-  EXPECT_EQ(mem_check::ResultChecker::CheckIdentityBefore(graph, {{"dsa", 0},}), GRAPH_SUCCESS);
+  EXPECT_EQ(mem_check::ResultChecker::CheckIdentityBefore(graph, {{"swt", 0},}), GRAPH_SUCCESS);
 }
 } // namespace ge

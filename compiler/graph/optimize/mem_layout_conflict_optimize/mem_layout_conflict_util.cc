@@ -335,11 +335,6 @@ bool MemLayoutConflictUtil::IsAddressRefreshable(const NodePtr &node) {
   }
 
   GE_ASSERT_NOTNULL(node->GetOpDesc());
-  const auto op_engine = node->GetOpDesc()->GetOpKernelLibName();
-  if (op_engine == ge::kEngineNameDsa) {
-    return false;
-  }
-
   if (ge::OpUtils::IsHcomNodeNotSupportAddrRefresh(node->GetOpDesc()) &&
       !IsGraphFeatureMapRefreshable(node->GetOwnerComputeGraph())) {
     return false;

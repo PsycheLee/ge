@@ -327,7 +327,7 @@ void GlobalProfilingWrapper::OnGlobalProfilingSwitch(void *ins, uint64_t enable_
   if (ins == nullptr) {
     return;
   }
-  GELOGD("enable_flags = %lu", enable_flags);
+  GELOGI("enable flags = %lu", enable_flags);
   const auto global_prof_wrapper = static_cast<GlobalProfilingWrapper *>(ins);
   if (enable_flags != 0ULL) {
     global_prof_wrapper->Init(enable_flags);

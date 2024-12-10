@@ -285,7 +285,7 @@ TEST_F(UtestMemLayoutConflictNotSupportRefreshOut,
   EXPECT_EQ(mem_check::ResultChecker::CheckIdentityNum(graph, 2U), GRAPH_SUCCESS);
 }
 /*
- *  dsa1   dsa2
+ *  swt1   swt2
  *   \     /
  *    concat
  */
@@ -298,7 +298,7 @@ TEST_F(UtestMemLayoutConflictNotSupportRefreshOut,
   EXPECT_EQ(mem_check::ResultChecker::CheckIdentityBefore(graph, {{"concat", 0}, {"concat", 1}}), GRAPH_SUCCESS);
 }
 /*
- *  dsa1   dsa2
+ *  swt1   swt2
  *   \     /
  *  phony_concat
  */
@@ -320,7 +320,7 @@ TEST_F(UtestMemLayoutConflictNotSupportRefreshOut,
  *   |   |         |  |           |  |              |
  *  netoutput      | memcpy1      |  |              |
  *                 |  |           |  |              |
- *                 | dsa1    dsa2 |  | phony_split  |
+ *                 | swt1    swt2 |  | phony_split  |
  *                 |  \       /   |  |  |  |        |
  *                 |   netoutput1 |  | netoutput1   |
  *                 +--------------+  +--------------+
@@ -343,7 +343,7 @@ TEST_F(UtestMemLayoutConflictNotSupportRefreshOut,
  *   |   |         |  |           |  |              |
  *  netoutput      | memcpy1      |  |              |
  *                 |  |           |  |              |
- *                 | dsa1    dsa2 |  | split        |
+ *                 | swt1    swt2 |  | split        |
  *                 |  \       /   |  |  |  |        |
  *                 |   netoutput1 |  | netoutput1   |
  *                 +--------------+  +--------------+
@@ -365,7 +365,7 @@ TEST_F(UtestMemLayoutConflictNotSupportRefreshOut,
  *     |        |    |       |  |            | ==>     |        |    |       |  |            |
  *  netoutput   |   memcpy1  |  |            |      netoutput   |   memcpy1  |  |            |
  *              |    |       |  |            |                  |    |       |  |            |
- *              |   dsa1     |  |    dsa2    |                  |   dsa1     |  |    dsa2    |
+ *              |   swt1     |  |    swt2    |                  |   swt1     |  |    swt2    |
  *              |    |       |  |     |      |                  |    |       |  |     |      |
  *              | netoutput1 |  | netoutput2 |                  | identity   |  |  identity  |
  *              +------------+  +------------+                  |    |       |  |     |      |
@@ -386,13 +386,13 @@ TEST_F(UtestMemLayoutConflictNotSupportRefreshOut,
  *    |            |
  *    a            a
  *    |            |
- *   dsa1        identity
+ *   swt1        identity
  *    |            |
- *   dsa2    ==>  dsa1
+ *   swt2    ==>  swt1
  *    |            |
  *    b          identity
  *    |            |
- *  netoutput     dsa2
+ *  netoutput     swt2
  *                 |
  *               identity
  *                 |
@@ -405,20 +405,20 @@ TEST_F(UtestMemLayoutConflictNotSupportRefreshOut,
   FeatureMapRefreshOptionGuarder guarder;
   ASSERT_EQ(mem_check_pass.Run(graph), GRAPH_SUCCESS);
   EXPECT_EQ(mem_check::ResultChecker::CheckIdentityNum(graph, 3), GRAPH_SUCCESS);
-  EXPECT_EQ(mem_check::ResultChecker::CheckIdentityBefore(graph, {{"dsa1", 0}, {"dsa2", 0}, {"b", 0}}), GRAPH_SUCCESS);
+  EXPECT_EQ(mem_check::ResultChecker::CheckIdentityBefore(graph, {{"swt1", 0}, {"swt2", 0}, {"b", 0}}), GRAPH_SUCCESS);
 }
 /*
  *   data         data
  *    |            |
  *    a            a
  *    |            |
- *   dsa1        identity
+ *   swt1        identity
  *    |            |
- *   dsa2    ==>  dsa1
+ *   swt2    ==>  swt1
  *    |            |
  *    b          identity
  *    |            |
- *  netoutput     dsa2
+ *  netoutput     swt2
  *                 |
  *               identity
  *                 |
@@ -431,15 +431,15 @@ TEST_F(UtestMemLayoutConflictNotSupportRefreshOut,
   FeatureMapRefreshOptionGuarder guarder;
   ASSERT_EQ(mem_check_pass.Run(graph), GRAPH_SUCCESS);
   EXPECT_EQ(mem_check::ResultChecker::CheckIdentityNum(graph, 3), GRAPH_SUCCESS);
-  EXPECT_EQ(mem_check::ResultChecker::CheckIdentityBefore(graph, {{"dsa1", 0}, {"dsa2", 0}, {"b", 0}}), GRAPH_SUCCESS);
+  EXPECT_EQ(mem_check::ResultChecker::CheckIdentityBefore(graph, {{"swt1", 0}, {"swt2", 0}, {"b", 0}}), GRAPH_SUCCESS);
 }
 
 /*
  *  const     const
  *    |         |
- *   dsa ==> identity
+ *   swt ==> identity
  *    |         |
- *    a        dsa
+ *    a        swt
  *              |
  *            identity
  *              |
@@ -452,12 +452,12 @@ TEST_F(UtestMemLayoutConflictNotSupportRefreshOut,
   FeatureMapRefreshOptionGuarder guarder;
   ASSERT_EQ(mem_check_pass.Run(graph), GRAPH_SUCCESS);
   EXPECT_EQ(mem_check::ResultChecker::CheckIdentityNum(graph, 2), GRAPH_SUCCESS);
-  EXPECT_EQ(mem_check::ResultChecker::CheckIdentityBefore(graph, {{"dsa", 0}, {"a", 0}}), GRAPH_SUCCESS);
+  EXPECT_EQ(mem_check::ResultChecker::CheckIdentityBefore(graph, {{"swt", 0}, {"a", 0}}), GRAPH_SUCCESS);
 }
 /*
- *                   const  dsa
+ *                   const  swt
  *                     |     |
- *   const  dsa    ientity identity
+ *   const  swt    ientity identity
  *     \    /   ==>    \    /
  *   phonyconcat     phonyconcat
  */
