@@ -8,7 +8,6 @@
  * ===================================================================================================================*/
 
 #include "graph/partition/engine_place.h"
-
 #include <mutex>
 
 #include "framework/common/op/ge_op_utils.h"
@@ -158,7 +157,14 @@ Status EnginePlacer::Run(bool direct_node_flag) {
   }
   Status result = SUCCESS;
   for (auto &fut : fut_rets) {
-    auto ret = fut.get();
+    Status ret = SUCCESS;
+    // 多线程可能存在异常，增加try catch和相应的日志为了辅助定位
+    try {
+      ret = fut.get();
+    } catch(std::runtime_error &e) {
+      GELOGE(INTERNAL_ERROR, "Got an exception, reason[%s].", e.what());
+      ret = INTERNAL_ERROR;
+    }
     if (ret != SUCCESS) {
       GELOGE(ret, "Failed to SelectEngine.");
       result = ret;
