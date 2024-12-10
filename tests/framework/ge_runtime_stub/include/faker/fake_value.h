@@ -134,6 +134,11 @@ struct FakeTensors {
     return tensors_holder_.at(i);
   }
 
+  std::vector<Tensor> Steal() && {
+    addrs_.clear();
+    return std::move(tensors_holder_);
+  }
+
  private:
   std::vector<Tensor> tensors_holder_;
   std::vector<Tensor *> addrs_;

@@ -23,3 +23,5 @@ target_link_libraries(runtime_stub
     PUBLIC
         runtime_headers
 )
+
+stub_module(runtime runtime_stub)

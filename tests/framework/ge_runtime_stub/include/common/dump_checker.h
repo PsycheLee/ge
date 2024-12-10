@@ -19,7 +19,7 @@
 #include "inc/framework/common/debug/ge_log.h"
 #include "aicpu/aicpu_schedule/aicpusd_info.h"
 #include "common/checker.h"
-#include "tests/depends/runtime/src/runtime_stub.h"
+#include "stub/runtime_stub_impl.h"
 
 using OpMappingInfo = toolkit::aicpu::dump::OpMappingInfo;
 using DumpTask = toolkit::aicpu::dump::Task;
@@ -48,8 +48,12 @@ class DumpChecker {
     OpMappingInfo op_mapping_info;
     GE_ASSERT_TRUE(op_mapping_info.ParseFromString(proto_info));
     if (op_mapping_info.step_id_case() == kStepIdAddr) {
-      global_step_id_ = *static_cast<uint32_t*>(ge::ValueToPtr(op_mapping_info.step_id_addr()));
-      GELOGI("Set global_step_id_: %u.", global_step_id_);
+      step_id_addr_ = reinterpret_cast<uint32_t *>(reinterpret_cast<uintptr_t>(op_mapping_info.step_id_addr()));
+    }
+
+    if (step_id_addr_ != nullptr && step_id_ != *step_id_addr_) {
+      GELOGI("Updating step_id to [%u]", *step_id_addr_);
+      step_id_ = *step_id_addr_;
     }
 
     if (op_mapping_info.flag() == 1U) {
@@ -115,7 +119,7 @@ class DumpChecker {
   }
 
   uint32_t GetStepId() {
-    return global_step_id_;
+    return step_id_;
   }
 
   std::string GetDumpStep(const std::string op_name) {
@@ -378,10 +382,12 @@ class DumpChecker {
  private:
   std::vector<OpMappingInfoWithFlag> load_op_mapping_infos_;
   std::vector<OpMappingInfo> unload_op_mapping_infos_;
-  uint32_t global_step_id_{UINT32_MAX};
+  friend class DumpCheckRuntimeStub;
+  uint32_t *step_id_addr_{nullptr};
+  uint32_t step_id_{UINT32_MAX};
 };
 
-class DumpCheckRuntimeStub : public RuntimeStub {
+class DumpCheckRuntimeStub : public gert::RuntimeStubImpl {
  public:
   rtError_t rtDatadumpInfoLoad(const void *dump_info, uint32_t length) {
     GE_ASSERT_NOTNULL(dump_info);
@@ -443,6 +449,19 @@ class DumpCheckRuntimeStub : public RuntimeStub {
   rtError_t rtMalloc(void **dev_ptr, uint64_t size, rtMemType_t type, uint16_t moduleId) {
     *dev_ptr = new uint8_t[size];
     memset_s(*dev_ptr, size, 0, size);
+    return RT_ERROR_NONE;
+  }
+
+  rtError_t rtFree(void *dev_ptr) override {
+    if (dev_ptr == nullptr) {
+      return RT_ERROR_NONE;
+    }
+    // RT2 frees step_id_addr before unloading DatadumpInfo.
+    if (dev_ptr == dump_checker_.step_id_addr_) {
+      GELOGI("step_id_addr_ about to be freed, with value[%u]", *dump_checker_.step_id_addr_);
+      dump_checker_.step_id_addr_ = nullptr;
+    }
+    delete[](uint8_t *) dev_ptr;
     return RT_ERROR_NONE;
   }
 

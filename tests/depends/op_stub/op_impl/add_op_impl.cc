@@ -12,6 +12,9 @@
 #include "common/checker.h"
 using namespace gert;
 namespace ops {
+ge::graphStatus OpExecuteDoNothing(OpExecuteContext *) {
+  return ge::GRAPH_SUCCESS;
+}
 ge::graphStatus InferShapeDoNothing(InferShapeContext *context) {
   return ge::GRAPH_SUCCESS;
 }
@@ -75,7 +78,8 @@ ge::graphStatus TilingParseForAdd(TilingParseContext *context) {
   return ge::GRAPH_SUCCESS;
 }
 
-IMPL_OP(Add).InferShape(InferShapeForAdd).Tiling(TilingForAdd).TilingParse<AddCompileInfo>(TilingParseForAdd);
+IMPL_OP(Add).InferShape(InferShapeForAdd).Tiling(TilingForAdd).TilingParse<AddCompileInfo>(TilingParseForAdd)
+            .OpExecuteFunc(OpExecuteDoNothing);
 
 ge::graphStatus InferShapeForMul(InferShapeContext *context) {
   auto input_shape_0 = *context->GetInputShape(0);

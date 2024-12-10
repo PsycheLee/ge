@@ -34,6 +34,6 @@ target_compile_options(st_stubs PRIVATE
 
 set_target_properties(st_stubs PROPERTIES CXX_STANDARD 17)
 
-target_link_libraries(st_stubs PUBLIC ge_graph_dsl ge_running_env graphengine GTest::gtest GTest::gmock GTest::gmock_main amct_stub)
+target_link_libraries(st_stubs PUBLIC ge_graph_dsl ge_running_env GTest::gtest GTest::gmock GTest::gmock_main amct_stub datagw_headers)
 
 add_library(memset_stubs STATIC ${CMAKE_CURRENT_SOURCE_DIR}/src/memset.c)

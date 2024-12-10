@@ -86,8 +86,6 @@ IMPLEMT_INFERFUNC(TestNoInferShapeRange, TestNoInferShapeRangeInfer) {
   op_desc->UpdateOutputDesc(0, input_desc->Clone());
   return GRAPH_SUCCESS;
 }
-
-INFER_FUNC_REG(TestNoInferShapeRange, TestNoInferShapeRangeInfer);
 }  // namespace ge
 
 using namespace ge;
@@ -6498,6 +6496,9 @@ ComputeGraphPtr ShareGraph::BuildRankGraph() {
  * data1 data2
  */
 ComputeGraphPtr ShareGraph::BuildCompatibleInferShapeRangeGraph() {
+  InferShapeFuncRegister("TestNoInferShapeRange",
+                         INFER_VERIFY_FUNC(TestNoInferShapeRange, TestNoInferShapeRangeInfer));
+
   DEF_GRAPH(g1) {
     CHAIN(NODE("data1", "Data")->NODE("test_no_infer", "TestNoInferShapeRange")->NODE("NetOutput", "NetOutput"));
     CHAIN(NODE("data2", "Data")->EDGE(0, 1)->NODE("test_no_infer", "TestNoInferShapeRange"));

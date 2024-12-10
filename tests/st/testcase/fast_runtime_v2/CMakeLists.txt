@@ -13,7 +13,6 @@ add_executable(st_fast_runtime2_test
         "${AIR_CODE_DIR}/tests/depends/graph_tuner/rt2_src/graph_tunner_rt2_stub.cc"
         "${AIR_CODE_DIR}/tests/ut/ge/ffts_plus_proto_tools.cc"
         "${AIR_CODE_DIR}/tests/ut/ge/test_tools_task_info.cc"
-        "${AIR_CODE_DIR}/runtime/v1/common/dump/data_dumper.cc"
         "${AIR_CODE_DIR}/tests/st/testcase/dump/dynamic_shape/dynamic_shape_dump_test.cc"
         ${RUNTIME2_TEST_SRCS})
 
@@ -53,7 +52,7 @@ target_link_libraries(st_fast_runtime2_test PRIVATE
         gert
         ge_graph_dsl
         ge_runtime_stub
-        ge_executor
+        ge_executor_shared
         davinci_executor
         hybrid_executor
         ge_common
@@ -61,7 +60,12 @@ target_link_libraries(st_fast_runtime2_test PRIVATE
         metadef_headers
         -Wl,--no-as-needed
         gert_op_impl
-        profiler_stub)
+        profiler_stub
+        ge_runner
+        ge_running_env
+        ge_compiler
+        st_stubs
+      )
 
 include(CTest)
 enable_testing()

@@ -11,14 +11,20 @@ add_library(profiler_stub SHARED src/profiler_stub.cc src/dump_stub.cc)
 target_link_libraries(profiler_stub
     PRIVATE
         intf_pub
-        adump_headers
         runtime_headers
         c_sec
     PUBLIC
         msprof_headers
+        adump_headers
 )
 target_include_directories(profiler_stub SYSTEM PRIVATE
         ${AIR_CODE_DIR}/inc/framework
         ${AIR_CODE_DIR}/base/metadef/inc/external
         )
 set_target_properties(profiler_stub PROPERTIES LIBRARY_OUTPUT_NAME profapi)
+
+stub_module(profapi_share profiler_stub)
+stub_module(msprofiler_fwk_share profiler_stub)
+stub_module(ascend_dump profiler_stub)
+stub_module(adump_server profiler_stub)
+stub_module(adcore profiler_stub)

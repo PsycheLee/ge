@@ -232,6 +232,13 @@ set(DATA_FLOW_GRAPH_SRC_FILES
     "${AIR_CODE_DIR}/compiler/pne/data_flow_graph/model_pp.cc"
 )
 
+# libge_ut_common.a resembles a testing-version of libge_compiler.so (and many more?),
+# hence should also include what libge_compiler.so needs.
+# See also tests/framework/cmake/graphengine.cmake for more info.
+set(COMPILER_LINKED_PROTO_SRCS
+    "${CMAKE_BINARY_DIR}/proto/ge/proto/optimizer_priority.pb.cc"
+)
+
 set(COMPILER_COMMON_SRC_FILES
     "${AIR_CODE_DIR}/compiler/analyzer/analyzer.cc"
     "${AIR_CODE_DIR}/compiler/engine_manager/dnnengine_manager.cc"
@@ -388,6 +395,7 @@ set(COMPILER_COMMON_SRC_FILES
     "${AIR_CODE_DIR}/compiler/pne/partition/graph_slice_partitioner.cc"
     "${UDF_PROTO_SRCS}"
     "${DATA_FLOW_GRAPH_SRC_FILES}"
+    "${COMPILER_LINKED_PROTO_SRCS}"
 )
 
 set(EXECUTOR_COMMON_SRC_FILES
