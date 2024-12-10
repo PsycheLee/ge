@@ -35,7 +35,7 @@
 #include "graph/manager/util/graph_rebuild_state_ctrl.h"
 #include "graph/operator_factory_impl.h"
 #include "graph/opsproto_manager.h"
-#include "common/plugin/opp_so_manager.h"
+#include "register/opp_so_manager.h"
 #include "graph/utils/graph_utils.h"
 #include "graph/utils/graph_utils_ex.h"
 #include "graph/utils/type_utils.h"

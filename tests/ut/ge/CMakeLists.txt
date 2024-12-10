@@ -139,7 +139,6 @@ set(COMMON_SRC_FILES
     "${AIR_CODE_DIR}/base/common/op/ge_op_utils.cc"
     "${AIR_CODE_DIR}/base/common/plugin/datatype_util.cc"
     "${AIR_CODE_DIR}/base/common/plugin/op_tiling_manager.cc"
-    "${AIR_CODE_DIR}/base/common/plugin/opp_so_manager.cc"
     "${AIR_CODE_DIR}/base/common/plugin/plugin_caller.cc"
     "${AIR_CODE_DIR}/base/common/plugin/runtime_plugin_loader.cc"
     "${AIR_CODE_DIR}/base/common/profiling/profiling_properties.cc"
@@ -1500,7 +1499,6 @@ set(HYBRID_TEST_FILES
 set(OTHERS_TEST_FILES
     "plugin_manager/ge_util_unittest.cc"
     "plugin_manager/plugin_manager_unittest.cc"
-    "plugin_manager/opp_so_manager_unittest.cc"
     "engine_manager/engine_manager_unittest.cc"
 )
 

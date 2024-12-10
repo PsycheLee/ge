@@ -27,7 +27,7 @@
 #include "single_op/single_op_manager.h"
 #include "common/plugin/plugin_manager.h"
 #include "graph/opsproto_manager.h"
-#include "common/plugin/opp_so_manager.h"
+#include "register/opp_so_manager.h"
 #include "local_engine/engine/host_cpu_engine.h"
 #include "runtime/base.h"
 #include "runtime/config.h"
