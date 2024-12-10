@@ -29,7 +29,7 @@
 namespace att {
 static const uint64_t max_sample_size = 50000;
 static const uint64_t max_sample_space_size = UINT32_MAX;
-static const uint64_t max_dim_size = UINT32_MAX;
+static const uint64_t max_dim_size = 16384;
 static const std::string input_shapes_file = "input_shapes.h";
 static const std::string tilingdata_base_header = "tilingdata_base.h";
 static const std::string tiling_context_header = "tiling_context.h";
@@ -130,7 +130,7 @@ Status CalUpperBound(std::vector<std::pair<Expr, std::pair<int64_t, int64_t>>> &
   for (auto &input_var_range : input_vars_range) {
     auto &input_var = input_var_range.first;
     auto &range = input_var_range.second;
-    auto align = args_manager.GetVarAlignValue(input_var);
+    auto align = std::max(16u, args_manager.GetVarAlignValue(input_var));
     if (align == 0u) {
       ATTLOGE(FAILED, "align is invalid.");
       return FAILED;
@@ -161,8 +161,7 @@ Status CalUpperBound(std::vector<std::pair<Expr, std::pair<int64_t, int64_t>>> &
   if (unknown_range_num > 0u) {
     double base = max_sample_space_size / shape_range_size;
     double exponent = 1.0 / unknown_range_num;
-    uint64_t max_size = std::pow(base, exponent);
-    upper_bound = std::min(max_size, max_dim_size);
+    upper_bound = std::pow(base, exponent);
   }
   return SUCCESS;
 }
@@ -173,14 +172,16 @@ Status GenTrainShapeRange(std::vector<std::pair<Expr, std::pair<int64_t, int64_t
   for (auto &input_var_range : input_vars_range) {
     auto &input_var = input_var_range.first;
     auto &range = input_var_range.second;
-    auto align = args_manager.GetVarAlignValue(input_var);
+    auto align = std::max(16u, args_manager.GetVarAlignValue(input_var));
     uint64_t dim_size = 1u;
     uint64_t min_val = 1u;
     uint64_t max_val = 1u;
     if ((range.first == -1) && (range.second == -1)) {
-      min_val = align;
-      max_val = upper_bound * align;
-      dim_size = upper_bound;
+      if (align != 0u) {
+        min_val = align;
+        max_val = std::min(upper_bound * align, (max_dim_size + align - 1) / align * align);
+        dim_size = (max_val - min_val + align) / align;
+      }
     } else {
       GetKnownDimSize(range, dim_size, min_val, max_val, align);
     }

@@ -77,7 +77,7 @@ static void InitialzeConfig(TilingCodeGenConfig &generator_config, std::map<std:
 }
 
 static bool GenDecisionTree(std::vector<ModelInfo> &model_info_list, TilingCodeGenerator &generator,
-                            TilingCodeGenConfig &generator_config, const std::string &op_name) {
+                            TilingCodeGenConfig &generator_config, const std::string &op_name, std::map<std::string, std::string> &options) {
   DecisionTreeGenerator dt_gen(model_info_list, generator_config.path, generator_config.debug_mode, generator_config.high_precision);
   if (dt_gen.GenDecisionTree() == FAILED) {
     ATTLOGE(FAILED, "Gen decision tree failed. Turn to original version.");
@@ -86,6 +86,8 @@ static bool GenDecisionTree(std::vector<ModelInfo> &model_info_list, TilingCodeG
     generator_config.open_dt = true;
     generator_config.training_phase = false;
   }
+  generator_config.with_tiling_ctx = (options[kWithTilingContext] == kIsTrue) ? true : false;
+  generator_config.gen_extra_infos = (options.find(kGenExtraInfo) != options.end() && options[kGenExtraInfo] == kIsTrue) ? true : false;
   return generator.GenTilingCode(op_name, model_info_list, generator_config) == SUCCESS;
 }
 
@@ -112,7 +114,7 @@ bool GenTilingImpl(const std::string &op_name, const std::vector<ge::AscGraph> &
       return false;
     }
     if (generator_config.open_dt && generator_config.training_phase) {
-      if (!GenDecisionTree(model_info_list, generator, generator_config, op_name)) {
+      if (!GenDecisionTree(model_info_list, generator, generator_config, op_name, options)) {
         return false;
       }
     }
