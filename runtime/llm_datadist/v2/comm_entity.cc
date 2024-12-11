@@ -132,11 +132,6 @@ void CommEntity::SetInfo() {
   info_.remote_req_ptr = ge::ValueToPtr(ge::PtrToValue(info_.remote_flag_ptr) + kFlagSize);
   info_.remote_resp_flag_ptr = remote_mems_[1U].addr;
   info_.remote_resp_ptr = ge::ValueToPtr(ge::PtrToValue(info_.remote_resp_flag_ptr) + kFlagSize);
-  GELOGI(
-      "local_req_flag_ptr:%p, local_resp_flag_ptr:%p, send_req_ptr:%p, send_resp_ptr:%p, remote_flag_ptr:%p, "
-      "remote_resp_ptr:%p",
-      info_.local_req_flag_ptr, info_.local_resp_flag_ptr, info_.send_dev_buffer_req_flag_ptr,
-      info_.send_dev_buffer_resp_flag_ptr, info_.remote_flag_ptr, info_.remote_resp_flag_ptr);
   is_exchanged_mem_ = true;
 }
 

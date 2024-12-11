@@ -23,6 +23,7 @@ constexpr uint32_t kMaxExchangeDescSize = 16U;
 constexpr int32_t kLinkTimeout = 3000;
 constexpr size_t kMinRemoteMemSize = 2U;
 constexpr int64_t kDefaultSleepTime = 1;
+constexpr uint32_t kMaxLinkNum = 256;
 }  // namespace
 
 ge::Status CommLinkManager::ExchangeMem(const EntityPtr &entity, PrepareMemArg &req, uint32_t remote_rank,
@@ -100,7 +101,7 @@ ge::Status CommLinkManager::PrepareMemForRank(const EntityPtr &entity, PrepareMe
   for (const auto &addr : mem_addrs) {
     GE_CHK_BOOL_RET_STATUS(!CheckUnlink(req), ge::FAILED, "Check exist unlink flag, abort preparing memory.");
     HcclMemDesc mem_desc{};
-    GELOGI("HcclRegisterMem start, addr:%p, size:%lu, type:%d.", addr.addr, addr.size, static_cast<int32_t>(addr.type));
+    GELOGI("HcclRegisterMem start, size:%lu, type:%d.", addr.size, static_cast<int32_t>(addr.type));
     HcclResult ret = HcclAdapter::GetInstance().HcclRegisterMem(req.comm, remote_rank, static_cast<int>(addr.type),
                                                                 addr.addr, addr.size, &mem_desc);
     GE_CHK_BOOL_RET_STATUS(ret == HcclResult::HCCL_SUCCESS, ge::LLM_LINK_FAILED, "Call HcclRegisterMem failed, ret:%d",
@@ -258,8 +259,10 @@ ge::Status CommLinkManager::Link(std::string &cluster_name, const std::map<uint6
                          "param cluster_name size should be smaller than:%u", COMM_NAME_MAX_LENGTH);
   GE_CHK_BOOL_RET_STATUS(cluster2rank.find(cluster_id_) != cluster2rank.end(), ge::LLM_PARAM_INVALID,
                          "local cluster id is not exist in cluster2rank");
-  auto local_rank = cluster2rank.at(cluster_id_);
   std::lock_guard<std::mutex> lock(mutex_);
+  GE_CHK_BOOL_RET_STATUS(comm_to_status_.size() < kMaxLinkNum, ge::LLM_PARAM_INVALID,
+                         "Link num is over limit:%u.", kMaxLinkNum);
+  auto local_rank = cluster2rank.at(cluster_id_);
   GE_CHK_BOOL_RET_STATUS(rtCtxSetCurrent(rt_context_) == RT_ERROR_NONE, ge::LLM_UNLINK_FAILED,
                          "Set runtime context failed.");
   HcclComm comm;
