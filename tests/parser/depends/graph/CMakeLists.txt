@@ -32,6 +32,7 @@ protobuf_generate(ge PARSER_PROTO_SRCS PARSER_PROTO_HDRS ${PARSER_PROTO_LIST})
 
 file(GLOB_RECURSE SRCS RELATIVE ${CMAKE_CURRENT_LIST_DIR}
         "src/attr_util_stub.cc"
+        "src/opp_so_manager_stub.cc"
 )
 
 include_directories(${CMAKE_CURRENT_LIST_DIR})

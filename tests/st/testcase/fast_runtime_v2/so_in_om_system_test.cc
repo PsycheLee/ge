@@ -8,7 +8,7 @@
  * ===================================================================================================================*/
 
 #include <gtest/gtest.h>
-#include <common/plugin/opp_so_manager.h>
+#include <register/opp_so_manager.h>
 #include "faker/fake_value.h"
 #include "faker/space_registry_faker.h"
 #include "common/share_graph.h"

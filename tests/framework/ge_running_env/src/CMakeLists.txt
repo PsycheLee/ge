@@ -24,6 +24,7 @@ target_compile_definitions(ge_running_env PRIVATE
         AIR_CODE_DIR="${AIR_CODE_DIR}"
         ENGINE_PATH="$<TARGET_FILE:nnengine>"
         OPS_KERNEL_LIB_PATH="$<TARGET_FILE:local_engine>"
+        FUNC_VISIBILITY
         )
 
 target_compile_options(ge_running_env PRIVATE

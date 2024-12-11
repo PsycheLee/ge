@@ -26,3 +26,5 @@ target_link_libraries(mmpa_stub
     PUBLIC
         mmpa_headers
 )
+
+stub_module(static_mmpa mmpa_stub)
