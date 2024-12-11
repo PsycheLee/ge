@@ -542,6 +542,11 @@ TEST_F(st_op_judge_by_custom_dtypes, multi_thread_judge)
   EXPECT_EQ(fe::SUCCESS, ret);
   ret = format_dtype_setter_ptr_->MultiThreadSetSupportFormatDtype(*graph);
   EXPECT_EQ(fe::SUCCESS, ret);
+  OpDescPtr op_desc = nullptr;
+  ge::NodePtr op_node = nullptr;
+  ComputeGraphPtr graph2 = CreateFirstLayerOpGraph5(op_node, op_desc);
+  ret = format_dtype_setter_ptr_->MultiThreadSetSupportFormatDtype(*graph2);
+  EXPECT_EQ(fe::SUCCESS, ret);
 }
 
 TEST_F(st_op_judge_by_custom_dtypes, mat_mul_v2_check_support_without_custom)

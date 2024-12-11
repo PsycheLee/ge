@@ -76,7 +76,13 @@ Status OpSetter::MultiThreadSetOpInfo(ge::ComputeGraph &graph, bool only_set_att
     vector_future.emplace_back(std::move(f));
   }
   for (size_t i = 0; i < vector_future.size(); ++i) {
-    Status ret_status = vector_future[i].get();
+    Status ret_status = FAILED;
+    try {
+      ret_status = vector_future[i].get();
+    } catch (const std::exception &exp) {
+      FE_LOGE("Exception happened, err msg is [%s].", exp.what());
+      ret_status = FAILED;
+    }
     if (ret_status != SUCCESS) {
       REPORT_FE_ERROR("Thread num %zu, SetOpInfoByNode failed", i);
       FE_LOGE("[Check][Param] graph %s set op info failed", graph.GetName().c_str());
@@ -113,7 +119,7 @@ void OpSetter::GetOpKernelInfoByImplType(const ge::OpDescPtr &op_desc_ptr, const
   const string &op_type = op_desc_ptr->GetType();
   int64_t imply_type = -1;
   if (!ge::AttrUtils::GetInt(op_desc_ptr, FE_IMPLY_TYPE, imply_type)) {
-    FE_LOGD("Op[name=%s,type=%s]: Get the attribute FE_IMPLY_TYPE unsuccessfully.", op_name.c_str(), op_type.c_str());
+    FE_LOGD("Op[name=%s,type=%s]: Get the attribute FE_IMPLY_TYPE unsuccess.", op_name.c_str(), op_type.c_str());
     return;
   }
 
@@ -166,7 +172,7 @@ Status OpSetter::SetOpInfoByNode(const ge::NodePtr &node_ptr, const std::string 
   GetOpKernelInfoByImplType(op_desc_ptr, engine_name, op_kernel_info_ptr);
   if (op_kernel_info_ptr == nullptr) {
     FE_LOGD("Op kernel info of op[%s, %s] is not found.",
-            op_desc_ptr->GetName().c_str(), op_desc_ptr->GetType().c_str());
+            op_desc_ptr->GetNamePtr(), op_desc_ptr->GetTypePtr());
     return SUCCESS;
   }
 
@@ -223,7 +229,7 @@ Status OpSetter::SetOpDescAttr(const OpKernelInfoPtr &op_kernel_info_ptr, const 
                     attr_name.c_str());
     return FAILED;
   }
-  FE_LOGD("Op[name=%s,type=%s]: get the attribute [%s] successfully, value is %d", op_name.c_str(), op_type.c_str(),
+  FE_LOGD("Op[name=%s,type=%s]: succeed to get the attribute [%s], value is %d", op_name.c_str(), op_type.c_str(),
           attr_name.c_str(), value);
 
   if (!ge::AttrUtils::SetBool(op_desc_ptr, ge_attr_name, value)) {
@@ -257,15 +263,15 @@ void OpSetter::SetOpImplModeByNode(const ge::NodePtr &node_ptr) const {
   std::string op_impl_mode;
   if (!Configuration::Instance(engine_name_)
       .GetOpImplMode(op_desc_ptr->GetName(), op_desc_ptr->GetType(), op_impl_mode)) {
-    FE_LOGD("op[name=%s, type=%s] can not get op_impl_mode from config.", op_desc_ptr->GetName().c_str(),
-            op_desc_ptr->GetType().c_str());
+    FE_LOGD("op[name=%s, type=%s] can not get op_impl_mode from config.", op_desc_ptr->GetNamePtr(),
+            op_desc_ptr->GetTypePtr());
     return;
   }
   auto iter = kOpImplStrToInt.find(op_impl_mode);
   if (iter != kOpImplStrToInt.end()) {
     (void)ge::AttrUtils::SetInt(op_desc_ptr, OP_IMPL_MODE_ENUM, iter->second);
     FE_LOGD("op[name=%s, type=%s] set op attr _op_impl_mode_enum 0x%llx with op_impl_mode %s",
-            op_desc_ptr->GetName().c_str(), op_desc_ptr->GetType().c_str(), iter->second, op_impl_mode.c_str());
+            op_desc_ptr->GetNamePtr(), op_desc_ptr->GetTypePtr(), iter->second, op_impl_mode.c_str());
   }
 }
 
@@ -284,7 +290,7 @@ void OpSetter::SetOpCustomImplModeByNode(const ge::NodePtr &node_ptr) const {
   if (iter != kOpImplStrToInt.end()) {
     (void)ge::AttrUtils::SetInt(op_desc_ptr, OP_CUSTOM_IMPL_MODE_ENUM, iter->second);
     FE_LOGD("op[name=%s, type=%s] set op attr _op_custom_impl_mode_enum 0x%llx with op_impl_mode %s",
-            op_desc_ptr->GetName().c_str(), op_desc_ptr->GetType().c_str(), iter->second, op_impl_mode.c_str());
+            op_desc_ptr->GetNamePtr(), op_desc_ptr->GetTypePtr(), iter->second, op_impl_mode.c_str());
   }
 }
 
@@ -366,7 +372,7 @@ void OpSetter::SetFallbackAttr(const ge::ComputeGraph &graph, const fe::Precisio
     }
     int64_t matched_index = -1;
     (void)ge::AttrUtils::GetInt(node->GetOpDesc(), "judge_match_idx", matched_index);
-    FE_LOGD("Get judge_match_idx from node [%s, %s] is %ld.",
+    FE_LOGD("Get judge_match_idx from node [%s, %s] is [%ld].",
             node->GetNamePtr(), node->GetTypePtr(), matched_index);
     if (matched_index != -1 && !SetAclnnAttr(node, matched_index, op_kernel_info_ptr, precision_mode)) {
       FE_LOGD("Node[%s, %s] will not do fallback.",
@@ -377,7 +383,7 @@ void OpSetter::SetFallbackAttr(const ge::ComputeGraph &graph, const fe::Precisio
 
 bool OpSetter::SetAclnnAttr(const ge::NodePtr &node_ptr, const uint32_t &matched_index,
                             const OpKernelInfoPtr &op_kernel_info_ptr, const fe::PrecisionMode &precision_mode) const {
-  FE_LOGD("[JudgeInsert][SetAclnnAttr] Ready to check fallback for node[%s, %s].",
+  FE_LOGD("[JudgeInsert][SetAclnnAttr] Ready to check fallback info for node[%s, %s].",
           node_ptr->GetNamePtr(), node_ptr->GetTypePtr());
   std::vector<bool> fallback_info;
   if (FallbackConfigured(node_ptr, op_kernel_info_ptr, fallback_info)) {
@@ -449,7 +455,7 @@ bool OpSetter::IsDefaultEnableAclnn(const ge::NodePtr &node_ptr) const {
   auto graph = node_ptr->GetOwnerComputeGraph();
   bool is_single_op_scene = false;
   if (!ge::AttrUtils::GetBool(graph, ge::ATTR_SINGLE_OP_SCENE, is_single_op_scene)) {
-    FE_LOGI("Node[%s,%s] get single_op_scene[%d] flag from owner graph[%s] unsuccess, try get from root graph.",
+    FE_LOGI("Node[%s, %s] get single_op_scene[%d] flag from owner graph[%s] unsuccess, try get from root graph.",
             node_ptr->GetNamePtr(), node_ptr->GetTypePtr(), is_single_op_scene, graph->GetName().c_str());
     ge::ComputeGraphPtr root_graph = nullptr;
     root_graph = ge::GraphUtils::FindRootGraph(graph);
@@ -468,14 +474,14 @@ bool OpSetter::IsDefaultEnableAclnn(const ge::NodePtr &node_ptr) const {
   OpStoreAdapterPtr op_store_adapter =
         OpStoreAdapterManager::Instance(AI_CORE_NAME).GetOpStoreAdapter(static_cast<OpImplType>(imply_type));
   if (op_store_adapter == nullptr) {
-    FE_LOGI("Node[%s,%s] get tbe adapter unsuccess, will not default enable aclnn.",
+    FE_LOGI("Node[%s, %s] get tbe adapter unsuccess, will not default enable aclnn.",
             node_ptr->GetNamePtr(), node_ptr->GetTypePtr());
     return false;
   }
   static bool is_oppkernel_installed = op_store_adapter->JudgeBuiltInOppKernelInstalled();
   static bool is_rt2_mode = Configuration::Instance(AI_CORE_NAME).IsEnableRt2();
   bool res = is_oppkernel_installed && !is_single_op_scene && is_rt2_mode;
-  FE_LOGI("Node[%s,%s] enable_aclnn_flag [%d], single_op_scene [%d], is_oppKernel_installed [%d], rt2_mode [%d].",
+  FE_LOGI("Node[%s, %s] enable_aclnn_flag [%d], single_op_scene [%d], is_oppKernel_installed [%d], rt2_mode [%d].",
           node_ptr->GetNamePtr(), node_ptr->GetTypePtr(), res, is_single_op_scene, is_oppkernel_installed, is_rt2_mode);
   return res;
 }

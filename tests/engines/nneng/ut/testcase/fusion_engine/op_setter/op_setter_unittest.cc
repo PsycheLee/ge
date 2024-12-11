@@ -86,8 +86,9 @@ protected:
 
     NodePtr invalid_node = graph->AddNode(invalid_op);
   }
+};
 
-  static ComputeGraphPtr CreateQuantGraph() {
+  ComputeGraphPtr CreateQuantGraph() {
     OpDescPtr quant_op = std::make_shared<OpDesc>("quant", "AscendQuant");
     OpDescPtr relu_op = std::make_shared<OpDesc>("relu", "Relu");
     OpDescPtr dequant_op = std::make_shared<OpDesc>("dequant", "AscendDequant");
@@ -113,7 +114,43 @@ protected:
     GraphUtils::AddEdge(relu_node->GetOutDataAnchor(0), dequant_node->GetInDataAnchor(0));
     return graph;
   }
-};
+
+  ComputeGraphPtr CreateMultiThreadGraph() {
+    ComputeGraphPtr graph = CreateQuantGraph();
+    vector<int64_t> dim(4, 1);
+    GeShape shape(dim);
+    GeTensorDesc out_desc(shape, FORMAT_NCHW, DT_FLOAT);
+    out_desc.SetOriginFormat(FORMAT_NCHW);
+    out_desc.SetOriginDataType(DT_FLOAT);
+    out_desc.SetOriginShape(shape);
+    OpDescPtr relu_op2 = std::make_shared<OpDesc>("relu2", "Relu");
+    OpDescPtr relu_op3 = std::make_shared<OpDesc>("relu3", "Relu");
+    OpDescPtr relu_op4 = std::make_shared<OpDesc>("relu4", "Relu");
+    OpDescPtr relu_op5 = std::make_shared<OpDesc>("relu5", "Relu");
+    OpDescPtr relu_op6 = std::make_shared<OpDesc>("relu6", "Relu");
+    OpDescPtr relu_op7 = std::make_shared<OpDesc>("relu7", "Relu");
+
+    relu_op2->AddInputDesc("x", out_desc);
+    relu_op2->AddOutputDesc("y", out_desc);
+    relu_op3->AddInputDesc("x", out_desc);
+    relu_op3->AddOutputDesc("y", out_desc);
+    relu_op4->AddInputDesc("x", out_desc);
+    relu_op4->AddOutputDesc("y", out_desc);
+    relu_op5->AddInputDesc("x", out_desc);
+    relu_op5->AddOutputDesc("y", out_desc);
+    relu_op6->AddInputDesc("x", out_desc);
+    relu_op6->AddOutputDesc("y", out_desc);
+    relu_op7->AddInputDesc("x", out_desc);
+    relu_op7->AddOutputDesc("y", out_desc);
+
+    NodePtr relu_node2 = graph->AddNode(relu_op2);
+    NodePtr relu_node3 = graph->AddNode(relu_op3);
+    NodePtr relu_node4 = graph->AddNode(relu_op4);
+    NodePtr relu_node5 = graph->AddNode(relu_op5);
+    NodePtr relu_node6 = graph->AddNode(relu_op6);
+    NodePtr relu_node7 = graph->AddNode(relu_op7);
+    return graph;
+  }
 
 TEST_F(UTEST_OP_SETTER, set_op_info_success) {
   ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test");
@@ -187,7 +224,11 @@ TEST_F(UTEST_OP_SETTER, multi_set_op_info_success) {
       EXPECT_EQ(is_continous_output, false);
     }
   }
+  ComputeGraphPtr graph2 = CreateMultiThreadGraph();;
+  Status ret3 = op_setter_ptr->MultiThreadSetOpInfo(*(graph2.get()));
+  EXPECT_EQ(fe::SUCCESS, ret3);
 }
+
 TEST_F(UTEST_OP_SETTER, set_op_impl_failed) {
   ComputeGraphPtr graph = std::make_shared<ComputeGraph>("op_setter_test");
   CreateOneInvalidOpGraph(graph);
