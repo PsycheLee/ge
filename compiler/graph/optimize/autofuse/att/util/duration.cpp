@@ -72,6 +72,10 @@ void DurationInit(const uint32_t level) {
 }
 
 void DurationFinalize() {
+  if (g_duration_level > 0U) {
+    DurationManager::GetInstance().Print();
+    DurationManager::GetInstance().Clear();
+  }
   g_duration_level = 0U;
 }
 
@@ -90,7 +94,7 @@ void DurationEnd(const DurationType type) {
 DurationDef g_TilingFuncDurationDef[static_cast<uint32_t>(
   TilingFuncDurationType::TILING_FUNC_DURATION_MAX)] = {
   {"TILING_FUNC_DURATION_TOTAL", 0U},
-  {"TILING_FUNC_DURATION_DOTILING", 0U}
+  {"TILING_FUNC_DURATION_DOTILING", 1U}
 };
 
 std::string DurationGenCommonCode() {
@@ -135,9 +139,6 @@ std::string DurationGenCommonCode() {
     " public:\n" \
     "  Duration(const std::string &name): name_(name) {}\n" \
     "\n" \
-    "  ~Duration() {\n" \
-    "    Print();\n" \
-    "  }\n" \
     "  void Begin() {\n" \
     "    call_start_ = Now();\n" \
     "  }\n" \
@@ -151,7 +152,6 @@ std::string DurationGenCommonCode() {
     "    if (now < min_time_) min_time_ = now;\n" \
     "  }\n" \
     "\n" \
-    "private:\n" \
     "  void Print() {\n" \
     "    if (total_count_ == 0ULL) return;\n" \
     "    OP_LOGI(OP_NAME, \"Duration record: name[%s], total_count[%lu], total_time[%lu], " \
@@ -160,6 +160,15 @@ std::string DurationGenCommonCode() {
     "      static_cast<uint64_t>(total_count_ / total_count_));\n" \
     "  } \n" \
     "\n" \
+    "  void Clear() {\n" \
+    "    total_count_ = 0ULL;\n" \
+    "    total_time_ = 0ULL;\n" \
+    "    max_time_ = 0ULL;\n" \
+    "    min_time_ = UINT64_MAX;\n" \
+    "    call_start_ = 0ULL;\n" \
+    "  }\n" \
+    "\n" \
+    "private:\n" \
     "  uint64_t Now() {\n" \
     "    static auto zero = std::chrono::system_clock::now();\n" \
     "    auto now = std::chrono::duration_cast<std::chrono::nanoseconds>(\n" \
@@ -214,6 +223,22 @@ std::string DurationGenCommonCode() {
     "    }\n" \
     "    stat->End();\n" \
     "  }\n" \
+    "  void Print() {\n" \
+    "    for (int32_t index = 0; index < static_cast<int32_t>(DurationType::TILING_FUNC_DURATION_MAX); index++) {\n" \
+    "      const auto &stat = duration_infos_[index].stat;\n" \
+    "      if (stat != nullptr) {\n" \
+    "        stat->Print();\n" \
+    "      }\n" \
+    "    }\n" \
+    "  }\n" \
+    "  void Clear() {\n" \
+    "    for (int32_t index = 0; index < static_cast<int32_t>(DurationType::TILING_FUNC_DURATION_MAX); index++) {\n" \
+    "      const auto &stat = duration_infos_[index].stat;\n" \
+    "      if (stat != nullptr) {\n" \
+    "        stat->Clear();\n" \
+    "      }\n" \
+    "    }\n" \
+    "  }\n" \
     "private:\n" \
     "  DurationInfo duration_infos_[TILING_FUNC_DURATION_MAX];\n" \
     "};\n" \
@@ -242,6 +267,22 @@ std::string DurationGenCommonCode() {
     "\n" \
     "#define DURATION_GUARD(type) DurationGuard g_duration##__COUNTER__(type);\n" \
     "} // namespace\n";
+  return code;
+}
+
+std::string DurationPrintGenCode() {
+  if (g_duration_level == 0) {
+    return "";
+  }
+  std::string code = "DurationManager::GetInstance().Print();";
+  return code;
+}
+
+std::string DurationClearGenCode() {
+  if (g_duration_level == 0) {
+    return "";
+  }
+  std::string code = "DurationManager::GetInstance().Clear();";
   return code;
 }
 

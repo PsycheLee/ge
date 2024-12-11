@@ -98,6 +98,11 @@ bool GenTilingImpl(const std::string &op_name, const std::vector<ge::AscGraph> &
     if (graphs.empty()) {
       return false;
     }
+    for (const auto &graph : graphs) {
+      if (!graph.CheckValid()) {
+        return false;
+      }
+    }
     const auto duration_level = GetDurationLevel(options);
     DurationInitGuard duration_init_guard(duration_level);
     ApplyDefaultOptions(graphs, options);
@@ -131,6 +136,11 @@ bool GenTilingImplAutoFuse(const std::string &op_name, const std::vector<ge::Asc
     ATTLOGI("Gen tiling for total [%zu] graphs.", graphs.size());
     if (graphs.empty()) {
       return false;
+    }
+    for (const auto &graph : graphs) {
+      if (!graph.CheckValid()) {
+        return false;
+      }
     }
     const auto duration_level = GetDurationLevel(options);
     DurationInitGuard duration_init_guard(duration_level);

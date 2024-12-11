@@ -37,9 +37,6 @@ class Duration {
  public:
   explicit Duration(const std::string &name): name_(name) {}
 
-  ~Duration() {
-    Print();
-  }
   void Begin() {
     call_start_ = Now();
   }
@@ -57,7 +54,6 @@ class Duration {
     }
   }
 
- private:
   void Print() {
     if (total_count_ == 0ULL) {
       return;
@@ -65,8 +61,17 @@ class Duration {
     ATTEVENT("Duration record: name[%s], total_count[%lu], total_time[%lu], max_time[%lu], min_time[%lu], average_time[%lu].",
       name_.c_str(), total_count_, total_time_, max_time_, min_time_,
       static_cast<uint64_t>(total_count_ / total_count_));
-  } 
+  }
 
+  void Clear() {
+    total_count_ = 0ULL;
+    total_time_ = 0ULL;
+    max_time_ = 0ULL;
+    min_time_ = UINT64_MAX;
+    call_start_ = 0ULL;
+  }
+
+ private:
   uint64_t Now() {
     static auto zero = std::chrono::system_clock::now();
     auto now = std::chrono::duration_cast<std::chrono::nanoseconds>(
@@ -96,6 +101,24 @@ class DurationManager {
   void AddDuration(const uint32_t type, const std::string &name, const uint32_t level);
 
   void Begin(const DurationType type);
+
+  void Print() {
+    for (int32_t index = 0; index < static_cast<int32_t>(DurationType::DURATION_MAX); index++) {
+      const auto &stat = duration_infos_[index].stat;
+      if (stat != nullptr) {
+        stat->Print();
+      }
+    }
+  }
+
+  void Clear() {
+    for (int32_t index = 0; index < static_cast<int32_t>(DurationType::DURATION_MAX); index++) {
+      const auto &stat = duration_infos_[index].stat;
+      if (stat != nullptr) {
+        stat->Clear();
+      }
+    }
+  }
 
   void End(const DurationType type);
  private:
@@ -142,6 +165,10 @@ extern DurationDef g_TilingFuncDurationDef[static_cast<uint32_t>(
   TilingFuncDurationType::TILING_FUNC_DURATION_MAX)];
 
 std::string DurationGenCommonCode();
+
+std::string DurationPrintGenCode();
+
+std::string DurationClearGenCode();
 
 std::string DurationBeginGenCode(const TilingFuncDurationType type);
 

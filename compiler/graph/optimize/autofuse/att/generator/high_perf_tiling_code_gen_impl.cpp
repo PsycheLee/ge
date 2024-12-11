@@ -336,13 +336,15 @@ Status HighPerfTilingCodeGenImpl::GenGetTilingbyCaseId() {
   tiling_func_.AddLine("    OP_LOGI(OP_NAME, \"Calculating the tiling data for tilingCaseId %u.\", tilingCaseId);");
   tiling_func_.AddLine("    TilingCaseImplPtr tilingCaseImplPtr = GetTilingImplPtr(tilingCaseId, corenum);");
   ATT_CHK_STATUS_RET(CheckImplPtr("    "), "Generate implptr check failed!");
-  ATT_CHK_STATUS_RET(GenDurationBeginCode("    "), "Generate begin code!");
+  ATT_CHK_STATUS_RET(GenDurationBeginCode(TilingFuncDurationType::TILING_FUNC_DURATION_DOTILING, "    "),
+    "Generate begin code!");
   if (config_.with_tiling_ctx) {
     tiling_func_.AddLine("    ret = tilingCaseImplPtr->GetTiling(tiling_data, context);");
   } else {
     tiling_func_.AddLine("    ret = tilingCaseImplPtr->GetTiling(tiling_data);");
   }
-  ATT_CHK_STATUS_RET(GenDurationEndCode("    "), "Generate end code!");
+  ATT_CHK_STATUS_RET(GenDurationEndCode(TilingFuncDurationType::TILING_FUNC_DURATION_DOTILING, "    "),
+    "Generate end code!");
   tiling_func_.AddLine("  }");
   return SUCCESS;
 }

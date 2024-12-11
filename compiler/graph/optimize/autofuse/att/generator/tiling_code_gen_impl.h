@@ -26,6 +26,7 @@
 #include "generator_config.h"
 #include "tiling_data_gen/tiling_data_generator.h"
 #include "extra_info_gen/extra_info_generator.h"
+#include "util/duration.h"
 
 namespace att {
 class TilingCodeGenImpl {
@@ -38,8 +39,8 @@ class TilingCodeGenImpl {
   Status CheckImplPtr(const std::string &indent);
 
   // 用于生成duration相关的代码段
-  Status GenDurationBeginCode(const std::string &indent);
-  Status GenDurationEndCode(const std::string &indent);
+  Status GenDurationBeginCode(const TilingFuncDurationType type, const std::string &indent);
+  Status GenDurationEndCode(const TilingFuncDurationType type, const std::string &indent);
 
   // 由tiling context生成tiling data信息
   Status GenGetShapeAttrsInfo(const ModelInfo &model_info);
@@ -90,7 +91,8 @@ class TilingCodeGenImpl {
 
   // 用于生成duration相关的代码段
   Status GenDurationCommonCode();
-  Status GenDurationGuardCode();
+  Status GenDurationPrintCode(const std::string &indent);
+  Status GenDurationClearCode(const std::string &indent);
   
   // -----------------------以下函数生成tilingdata------------------------
   Status GenBaseTilingData(std::map<std::string, std::string> &type_name_to_definition);
