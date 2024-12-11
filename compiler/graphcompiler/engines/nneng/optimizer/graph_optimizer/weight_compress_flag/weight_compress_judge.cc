@@ -53,7 +53,7 @@ Status WeightCompressJudge::CompressTypeJudge(ge::OptimizeUtility *const optimiz
     WeightCompressType weight_compress_type = WeightCompressType::DISABLE_COMPRESS;
     bool is_support_two_compress_types = (IsSupportTwoCompressTypes(node->GetType()));
     weight_compress_type = CompareCompressType(weight_node, is_support_two_compress_types);
-    FE_LOGD("Node[%s, %s]: the weight compress type is %ld.", node->GetName().c_str(), node->GetType().c_str(),
+    FE_LOGD("Node[%s, %s]: the weight compress type is %ld.", node->GetNamePtr(), node->GetTypePtr(),
             static_cast<int64_t>(weight_compress_type));
 
     // 3. set attr to cube_compress node and host node
@@ -207,8 +207,14 @@ WeightCompressType WeightCompressJudge::CompareCompressType(const ge::NodePtr &w
               weight_node->GetType().c_str());
       return WeightCompressType::DISABLE_COMPRESS;
     }
-    low_sparse_compress_ratio = vector_future[0].get();
-    high_sparse_compress_ratio = vector_future[1].get();
+    try {
+      low_sparse_compress_ratio = vector_future[0].get();
+      high_sparse_compress_ratio = vector_future[1].get();
+    } catch (const std::exception &exp) {
+      FE_LOGE("Node[%s, %s]: exception happened when runing DoCompressWeights, err msg is [%s].",
+              weight_node->GetNamePtr(), weight_node->GetTypePtr(), exp.what());
+      return WeightCompressType::DISABLE_COMPRESS;
+    }
   }
   return GetFinalCompressType(low_sparse_compress_ratio, high_sparse_compress_ratio);
 }

@@ -365,6 +365,44 @@ protected:
     GraphUtils::AddEdge(data_node->GetOutDataAnchor(0), bn_node->GetInDataAnchor(0));
   }
 
+  ComputeGraphPtr CreateMultiThreadGraph() {
+    ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test");
+    CreateConv2dGraph(graph);
+    vector<int64_t> dim(4, 1);
+    GeShape shape(dim);
+    GeTensorDesc out_desc(shape, FORMAT_NCHW, DT_FLOAT);
+    out_desc.SetOriginFormat(FORMAT_NCHW);
+    out_desc.SetOriginDataType(DT_FLOAT);
+    out_desc.SetOriginShape(shape);
+    OpDescPtr relu_op2 = std::make_shared<OpDesc>("relu2", "Relu");
+    OpDescPtr relu_op3 = std::make_shared<OpDesc>("relu3", "Relu");
+    OpDescPtr relu_op4 = std::make_shared<OpDesc>("relu4", "Relu");
+    OpDescPtr relu_op5 = std::make_shared<OpDesc>("relu5", "Relu");
+    OpDescPtr relu_op6 = std::make_shared<OpDesc>("relu6", "Relu");
+    OpDescPtr relu_op7 = std::make_shared<OpDesc>("relu7", "Relu");
+
+    relu_op2->AddInputDesc("x", out_desc);
+    relu_op2->AddOutputDesc("y", out_desc);
+    relu_op3->AddInputDesc("x", out_desc);
+    relu_op3->AddOutputDesc("y", out_desc);
+    relu_op4->AddInputDesc("x", out_desc);
+    relu_op4->AddOutputDesc("y", out_desc);
+    relu_op5->AddInputDesc("x", out_desc);
+    relu_op5->AddOutputDesc("y", out_desc);
+    relu_op6->AddInputDesc("x", out_desc);
+    relu_op6->AddOutputDesc("y", out_desc);
+    relu_op7->AddInputDesc("x", out_desc);
+    relu_op7->AddOutputDesc("y", out_desc);
+
+    NodePtr relu_node2 = graph->AddNode(relu_op2);
+    NodePtr relu_node3 = graph->AddNode(relu_op3);
+    NodePtr relu_node4 = graph->AddNode(relu_op4);
+    NodePtr relu_node5 = graph->AddNode(relu_op5);
+    NodePtr relu_node6 = graph->AddNode(relu_op6);
+    NodePtr relu_node7 = graph->AddNode(relu_op7);
+    return graph;
+  }
+
   static void CreateSubGraph(ComputeGraphPtr graph, ComputeGraphPtr subgraph) {
     OpDescPtr bn_op = std::make_shared<OpDesc>("batchnormal", "BatchNorm");
     OpDescPtr data = std::make_shared<OpDesc>("DATA0", fe::DATA);
@@ -2405,6 +2443,9 @@ TEST_F(UTEST_fusion_engine_fe_graph_optimizer, multi_thread_judge)
   Status ret = fe_graph_optimizer_ptr->op_impl_type_judge_ptr_->MultiThreadJudge(*graph);
   EXPECT_EQ(fe::SUCCESS, ret);
   ret = fe_graph_optimizer_ptr->format_dtype_setter_ptr_->MultiThreadSetSupportFormatDtype(*graph);
+  EXPECT_EQ(fe::SUCCESS, ret);
+  auto graph2 = CreateMultiThreadGraph();
+  ret = fe_graph_optimizer_ptr->format_dtype_setter_ptr_->MultiThreadSetSupportFormatDtype(*graph2);
   EXPECT_EQ(fe::SUCCESS, ret);
 }
 
