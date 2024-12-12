@@ -824,3 +824,19 @@ class LlmEngineV2St(unittest.TestCase):
             _ = TransferConfig(2, None)
         with self.assertRaises(TypeError):
             _ = TransferConfig('1', [1000, 2000])
+
+    def test_host_pool_mem(self):
+        cluster_id = 0
+        llm_engine = LLMDataDist(LLMRole.PROMPT, cluster_id)
+        llm_config = LLMConfig()
+        llm_config.device_id = 0
+        llm_config.enable_cache_manager = True
+        llm_config.host_mem_pool_cfg = "{\"memory_size\": 102428800}"
+        init_options = llm_config.generate_options()
+        llm_engine.init(init_options)
+
+        cache_mgr = llm_engine.cache_manager
+        cache_desc = CacheDesc(8, [2, 8], DataType.DT_INT8, Placement.HOST)
+        kv_cache = cache_mgr.allocate_cache(cache_desc)
+        cache_mgr.deallocate_cache(kv_cache)
+        llm_engine.finalize()

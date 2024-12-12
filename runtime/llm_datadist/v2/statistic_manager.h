@@ -8,6 +8,7 @@
  * ===================================================================================================================*/
 #ifndef CANN_GRAPH_ENGINE_RUNTIME_LLM_ENGINE_V2_STATISTIC_MANAGER_H_
 #define CANN_GRAPH_ENGINE_RUNTIME_LLM_ENGINE_V2_STATISTIC_MANAGER_H_
+
 #include <atomic>
 
 namespace llm {
@@ -170,6 +171,11 @@ struct FuncStatisticInfo {
   std::atomic<uint64_t> swap_func_min_cost{UINT64_MAX};
   std::atomic<uint64_t> swap_func_total_cost{0UL};
 
+  std::atomic<uint64_t> transfer_func_times{0UL};
+  std::atomic<uint64_t> transfer_func_max_cost{0UL};
+  std::atomic<uint64_t> transfer_func_min_cost{UINT64_MAX};
+  std::atomic<uint64_t> transfer_func_total_cost{0UL};
+
   void Reset() {
     link_func_times.store(0UL);
     link_func_max_cost.store(0UL);
@@ -198,6 +204,11 @@ struct FuncStatisticInfo {
     swap_func_max_cost.store(0UL);
     swap_func_min_cost.store(UINT64_MAX);
     swap_func_total_cost.store(0UL);
+
+    transfer_func_times.store(0UL);
+    transfer_func_max_cost.store(0UL);
+    transfer_func_min_cost.store(UINT64_MAX);
+    transfer_func_total_cost.store(0UL);
   }
 };
 

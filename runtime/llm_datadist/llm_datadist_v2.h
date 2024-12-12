@@ -53,6 +53,9 @@ class LLMDataDistV2 {
 
   ge::Status CheckCapacity(const size_t seq_len);
 
+  ge::Status TransferCache(const uint64_t task_id, const TransferCacheConfig &transfer_cache_config,
+                           const TransferBlockConfig &transfer_block_config);
+
  private:
   uint64_t cluster_id_;
   std::atomic<bool> is_initialized_{false};
@@ -62,6 +65,7 @@ class LLMDataDistV2 {
   std::unique_ptr<CommEntityManager> comm_entity_manager_;
   std::unique_ptr<CacheManager> cache_manager_;
   void *statistic_timer_handle_{nullptr};
+  std::mutex transfer_mutex_;
 };
 }  // namespace llm
 #endif  // CANN_GRAPH_ENGINE_RUNTIME_LLM_ENGINE_INC_LLM_V2_DATADIST_H

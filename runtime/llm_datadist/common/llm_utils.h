@@ -120,9 +120,6 @@ class LLMUtils {
 
   static ge::Status ParserDeviceId(const std::map<ge::AscendString, ge::AscendString> &options, int32_t &device_id);
 
-  static void FindContiguousBlockIndexPair(const std::vector<std::pair<int64_t, int64_t>> &block_mapping,
-                                           std::vector<std::vector<std::pair<int64_t, int64_t>>> &result);
-
   static ge::Status GenerateClusterInfo(uint64_t cluster_id,
                                         bool need_listen_ip,
                                         std::map<ge::AscendString, ge::AscendString> &options);
@@ -133,6 +130,13 @@ class LLMUtils {
                                       uint32_t &ip_int,
                                       uint32_t &port);
   static ge::Status IpToInt(const std::string &ip, uint32_t &ip_int);
+
+  static ge::Status FindContiguousBlockIndexPair(const std::vector<std::pair<int64_t, int64_t>> &block_mapping,
+                                                 std::vector<std::vector<std::pair<int64_t, int64_t>>> &result);
+
+  static ge::Status FindContiguousBlockIndexPair(const std::vector<uint64_t> &src_blocks,
+                                                 const std::vector<uint64_t> &dst_blocks,
+                                                 std::vector<std::vector<std::pair<int64_t, int64_t>>> &result);
 };
 
 template <typename T>

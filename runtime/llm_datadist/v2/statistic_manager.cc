@@ -116,13 +116,19 @@ void StatisticManager::DumpFuncProfilingTrack() const {
       func_statistic_info_.swap_func_times == 0U
           ? 0U
           : func_statistic_info_.swap_func_total_cost / func_statistic_info_.swap_func_times;
+
+  const uint64_t transfer_func_avg_cost =
+      func_statistic_info_.transfer_func_times == 0U
+      ? 0U
+      : func_statistic_info_.transfer_func_total_cost / func_statistic_info_.transfer_func_times;
   GEEVENT(
       "Func statistic info:"
       "link info[times:%lu, max_cost:%lu us, min_cost:%lu us, avg_cost:%lu us], "
       "unlink info[times:%lu, max_cost:%lu us, min_cost:%lu us, avg_cost:%lu us], "
       "pull info[times:%lu, max_cost:%lu us, min_cost:%lu us, avg_cost:%lu us], "
       "copy info[times:%lu, max_cost:%lu us, min_cost:%lu us, avg_cost:%lu us], "
-      "swap info[times:%lu, max_cost:%lu us, min_cost:%lu us, avg_cost:%lu us], ",
+      "swap info[times:%lu, max_cost:%lu us, min_cost:%lu us, avg_cost:%lu us], "
+      "transfer info[times:%lu, max_cost:%lu us, min_cost:%lu us, avg_cost:%lu us], ",
       func_statistic_info_.link_func_times.load(), func_statistic_info_.link_func_max_cost.load(),
       func_statistic_info_.link_func_min_cost.load(), link_func_avg_cost, func_statistic_info_.unlink_func_times.load(),
       func_statistic_info_.unlink_func_max_cost.load(), func_statistic_info_.unlink_func_min_cost.load(),
@@ -130,7 +136,9 @@ void StatisticManager::DumpFuncProfilingTrack() const {
       func_statistic_info_.pull_func_min_cost.load(), pull_func_avg_cost, func_statistic_info_.copy_func_times.load(),
       func_statistic_info_.copy_func_max_cost.load(), func_statistic_info_.copy_func_min_cost.load(),
       copy_func_avg_cost, func_statistic_info_.swap_func_times.load(), func_statistic_info_.swap_func_max_cost.load(),
-      func_statistic_info_.swap_func_min_cost.load(), swap_func_avg_cost);
+      func_statistic_info_.swap_func_min_cost.load(), swap_func_avg_cost,
+      func_statistic_info_.transfer_func_times.load(), func_statistic_info_.transfer_func_max_cost.load(),
+      func_statistic_info_.transfer_func_min_cost.load(), transfer_func_avg_cost);
 }
 
 void StatisticManager::DumpLinkProfilingTrack() const {

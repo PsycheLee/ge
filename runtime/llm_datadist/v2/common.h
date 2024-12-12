@@ -16,6 +16,7 @@
 #include "common/llm_inner_types.h"
 namespace llm {
 constexpr const char LLM_OPTION_MEM_POOL_CONFIG[] = "llm.MemPoolConfig";
+constexpr const char LLM_OPTION_HOST_MEM_POOL_CONFIG[] = "llm.HostMemPoolConfig";
 
 using DeviceAddr = void *;
 enum class FsmState : int32_t {
@@ -59,7 +60,9 @@ struct TransferCacheReq {
   int32_t timeout_in_ms = 1000;
   uint32_t dst_addr_count = 0U;
   uint64_t dst_buffer_size = 0UL;
-  uint32_t buffer_info_count = 0U;
+  uint32_t buffer_info_count = 0U; // block index num or cache num
+  uint32_t src_layer_range_size = 0U;
+  uint32_t src_layer_start_index = 0U;
   TransferInfo transfer_infos[];
 };
 

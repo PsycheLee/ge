@@ -47,6 +47,7 @@ class CacheManager(object):
         self._is_call_linked = False
         self._is_memory_prepared = False
         self._enabled_mem_pool = "llm.MemPoolConfig" in options and len(options["llm.MemPoolConfig"]) > 0
+        self._enable_host_mem_pool = "llm.HostMemPoolConfig" in options and len(options["llm.HostMemPoolConfig"]) > 0
 
     def allocate_blocks_cache(self,
                               cache_desc: CacheDesc,
@@ -64,8 +65,9 @@ class CacheManager(object):
         """
         check_isinstance("cache_desc", cache_desc, CacheDesc)
         check_isinstance("blocks_cache_key", blocks_cache_key, BlocksCacheKey)
-        raise_if_false(self._enabled_mem_pool, 'you should config memory pool firstly.')
-        raise_if_false(cache_desc.placement == Placement.DEVICE, 'you can only allocate device cache.')
+        raise_if_false((self._enabled_mem_pool and cache_desc.placement == Placement.DEVICE) or (
+                    self._enable_host_mem_pool and cache_desc.placement == Placement.HOST),
+                       'you should config memory pool firstly and then set placement that matches it.')
         wrapped_cache_keys = [pack_block_cache_key(blocks_cache_key)] if blocks_cache_key is not None else []
         cache_desc._is_blocks = True
         ret, cache_id_and_addr = self._llm_datadist.allocate_cache_v2(pack_cache_desc(cache_desc),
@@ -96,8 +98,9 @@ class CacheManager(object):
         """
         check_isinstance("cache_desc", cache_desc, CacheDesc)
         check_isinstance("cache_keys", cache_keys, [list, tuple], CacheKey)
-        raise_if_false(self._enabled_mem_pool, 'you should config memory pool firstly.')
-        raise_if_false(cache_desc.placement == Placement.DEVICE, 'you can only allocate device cache.')
+        raise_if_false((self._enabled_mem_pool and cache_desc.placement == Placement.DEVICE) or (
+                self._enable_host_mem_pool and cache_desc.placement == Placement.HOST),
+                       'you should config memory pool firstly and then set placement that matches it.')
         log.info('[allocate_cache] start, cache_desc = %s, cache_keys = %s', cache_desc, cache_keys)
         wrapped_cache_keys = [pack_cache_key(cache_key) for cache_key in cache_keys]
         ret, cache_id_and_addr = self._llm_datadist.allocate_cache_v2(pack_cache_desc(cache_desc),
@@ -195,7 +198,9 @@ class CacheManager(object):
 
     def pull_blocks(self, src_cache_key: Union[CacheKey, CacheKeyByIdAndIndex, BlocksCacheKey],
                     dst_cache: Cache, src_blocks: Optional[Union[Tuple[int], List[int]]] = (),
-                    dst_blocks: Union[Tuple[int], List[int]] = ()):
+                    dst_blocks: Union[Tuple[int], List[int]] = (),
+                    src_layer_range: Optional[range] = None,
+                    dst_layer_range: Optional[range] = None):
         """
         PA模式下拉取KV
         Args:
@@ -208,6 +213,12 @@ class CacheManager(object):
         check_isinstance("dst_cache", dst_cache, Cache)
         check_isinstance("src_blocks", src_blocks, [list, tuple], int)
         check_isinstance("dst_blocks", dst_blocks, [list, tuple], int)
+        check_isinstance("src_layer_range", src_layer_range, range)
+        check_isinstance("dst_layer_range", dst_layer_range, range)
+        raise_if_true((src_layer_range is not None) and (src_layer_range.step != 1),
+                      'param check failed, src_layer_range step must be 1.')
+        raise_if_true((dst_layer_range is not None) and (dst_layer_range.step != 1),
+                      'param check failed, dst_layer_range step must be 1.')
         raise_if_false(dst_cache.is_blocks_cache, 'param check failed, dst_cache should be blocks cache.')
         raise_if_false(len(dst_blocks) > 0, "dst_blocks can not be empty.")
         if isinstance(src_cache_key, BlocksCacheKey):
@@ -223,7 +234,9 @@ class CacheManager(object):
         raise_if_false(self._is_memory_prepared, "you should check whether memory is prepared or not firstly.")
         log.info('[pull_blocks] start, target cache_id = %d, cache_key = %s',
                  dst_cache.cache_id, src_cache_key)
-        param = (-1, 0, src_blocks, dst_blocks)
+        src_layer_indices = [] if src_layer_range is None else list(src_layer_range)
+        dst_layer_indices = [] if dst_layer_range is None else list(dst_layer_range)
+        param = (-1, 0, src_blocks, dst_blocks, src_layer_indices, dst_layer_indices)
         ret = self._llm_datadist.pull_cache_v2(dst_cache.cache_id, packed_cache_key, param)
         handle_llm_status(ret, '[pull_blocks]', src_cache_key)
         log.info('[pull_blocks] success')
@@ -232,7 +245,9 @@ class CacheManager(object):
                    cache_key: Union[CacheKey, CacheKeyByIdAndIndex],
                    cache: Cache,
                    batch_index: int = 0,
-                   size: int = -1) -> None:
+                   size: int = -1,
+                   src_layer_range: Optional[range] = None,
+                   dst_layer_range: Optional[range] = None) -> None:
         """
         Args:
             cache_key: CacheKey或CacheKeyByIdAndIndex
@@ -244,6 +259,12 @@ class CacheManager(object):
         check_isinstance("cache", cache, Cache)
         check_uint32("batch_index", batch_index)
         check_int64("size", size)
+        check_isinstance("src_layer_range", src_layer_range, range)
+        check_isinstance("dst_layer_range", dst_layer_range, range)
+        raise_if_true((src_layer_range is not None) and (src_layer_range.step != 1),
+                      'param check failed, src_layer_range step must be 1.')
+        raise_if_true((dst_layer_range is not None) and (dst_layer_range.step != 1),
+                      'param check failed, dst_layer_range step must be 1.')
         raise_if_true(cache.is_blocks_cache, 'param check failed, cache can not be blocks cache.')
         raise_if_false(size == -1 or size > 0,
                        '[pull_cache] param check failed, size ({0}) is invalid, should be = -1 or > 0', size)
@@ -255,7 +276,9 @@ class CacheManager(object):
             packed_cache_key = pack_cache_key_by_id(cache_key)
         log.info('[pull_cache] start, cache_id = %d, batch_index = %d, size = %d, cache_key = %s',
                  cache.cache_id, batch_index, size, cache_key)
-        param = (size, batch_index, [], [])
+        src_layer_indices = [] if src_layer_range is None else list(src_layer_range)
+        dst_layer_indices = [] if dst_layer_range is None else list(dst_layer_range)
+        param = (size, batch_index, [], [], src_layer_indices, dst_layer_indices)
         ret = self._llm_datadist.pull_cache_v2(cache.cache_id, packed_cache_key, param)
         handle_llm_status(ret, '[pull_cache]', cache_key)
         log.info('[pull_cache] success')
@@ -389,10 +412,11 @@ class CacheManager(object):
                              dst_block_indices: Optional[Union[List[int], Tuple[int]]] = None,
                              dst_block_memory_size: Optional[int] = None) -> CacheTask:
         check_isinstance("src_cache", src_cache, Cache, allow_none=False)
+        raise_if_true(src_cache.cache_desc.placement == Placement.HOST, "src cache not support placement HOST")
         params = TransferCacheParameters(src_cache,
                                          transfer_configs,
                                          src_block_indices,
                                          dst_block_indices,
                                          dst_block_memory_size)
         log.info('[transfer_cache_async] start, params = %s', params)
-        return transfer_cache_async(params, layer_synchronizer, self._llm_datadist)
+        return transfer_cache_async(params, layer_synchronizer, self._llm_datadist.transfer_cache_v2)
