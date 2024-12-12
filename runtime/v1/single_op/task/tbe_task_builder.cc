@@ -293,8 +293,18 @@ Status TbeTaskBuilder::SetKernelArgs(TbeOpTask &task, const SingleOpModelParam &
   const domi::KernelContext &context = (task_type == RT_MODEL_TASK_ALL_KERNEL) ?
                                        kernel_def_with_handle_.context() : kernel_def_.context();
   const auto *const args_offset_tmp = PtrToPtr<const char_t, const uint16_t>(context.args_offset().data());
-  const uint16_t offset = *args_offset_tmp;
-  GE_CHECK_GE(arg_size, offset);
+  uint16_t offset = *args_offset_tmp;
+  GE_CHECK_GE(arg_size, offset + task.ffts_addr_num_ * sizeof(uint64_t));
+  // add ffts_addr after offset
+  if (task.ffts_addr_num_ == 1UL) {
+    uint64_t mode_addr = 0U;
+    uint32_t model_len = 0U;
+    GE_CHK_RT_RET(rtGetC2cCtrlAddr(&mode_addr, &model_len));
+    GE_CHK_RT_RET(
+        rtMemcpy(args.get() + offset, sizeof(uint64_t), &mode_addr, sizeof(uint64_t), RT_MEMCPY_HOST_TO_HOST));
+    offset += sizeof(uint64_t);
+  }
+
   GE_CHK_STATUS_RET_NOLOG(InitKernelArgs(args.get() + static_cast<int32_t>(offset), arg_size - offset, param));
 
   if (is_task_all_kernel) {

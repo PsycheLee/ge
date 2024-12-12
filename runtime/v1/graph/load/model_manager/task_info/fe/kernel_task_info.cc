@@ -111,20 +111,6 @@ void GetAddrAlignedGertTensorSize(size_t &io_aligned_offset, size_t &double_alig
   double_aliged_tensor_size = ge::MemSizeAlign(double_aliged_tensor_size, static_cast<uint32_t>(sizeof(uint64_t)));
 }
 
-static bool IsL0ExceptionDumpFormat(const ge::ArgDesc &arg_desc) {
-  static const std::set<ge::AddrType> addr_types{ge::AddrType::INPUT_INSTANCE, ge::AddrType::OUTPUT_INSTANCE,
-                                                 ge::AddrType::INPUT_DESC, ge::AddrType::OUTPUT_DESC, ge::AddrType::PLACEHOLDER,
-                                                 ge::AddrType::INPUT, ge::AddrType::OUTPUT, ge::AddrType::WORKSPACE};
-  if (addr_types.count(arg_desc.addr_type) > 0UL) {
-    return true;
-  }
-  if ((arg_desc.addr_type == ge::AddrType::TILING_CONTEXT) &&
-      (arg_desc.ir_idx == static_cast<int32_t>(ge::TilingContextSubType::TILING_DATA))) {
-    return true;
-  }
-  return false;
-}
-
 ge::Status GetMemCheckStartSize(const ge::OpDescPtr &op_desc,
                                 const int64_t origin_tiling_data_size,
                                 int64_t &memcheck_start_size) {
@@ -1389,6 +1375,13 @@ Status KernelTaskInfo::AssembleIoByArgsFormat() {
         AppendIoAddr(*reinterpret_cast<const uint64_t *>(arg_format.reserved), kAbsoluteMemType);
         break;
       }
+      case AddrType::FFTS_ADDR: {
+        uint64_t mode_addr = 0U;
+        uint32_t len = 0U;
+        GE_CHK_RT_RET(rtGetC2cCtrlAddr(&mode_addr, &len));
+        AppendIoAddr(mode_addr, kAbsoluteMemType);
+        break;
+      }
       default:
         break;
     }
@@ -1409,23 +1402,9 @@ Status KernelTaskInfo::SaveL0DumpListWithArgsFormat() {
     return SUCCESS;
   }
 
-  size_t begin = 0UL;
-  while ((begin < arg_descs.size()) && (!IsL0ExceptionDumpFormat(arg_descs[begin]))) {
-    ++begin;
-  }
-  int64_t end = static_cast<int64_t>(arg_descs.size()) - 1UL;
-  while ((end >= 0) && (!IsL0ExceptionDumpFormat(arg_descs[static_cast<size_t>(end)]))) {
-    --end;
-  }
-  // no need to gen.
-  if ((end < 0) || static_cast<size_t>(end) < begin) {
-    return SUCCESS;
-  }
-
-  GELOGI("Node need to save l0 exception dumpp list form [%zu] to [%ld].", begin, end);
   const std::map<size_t, std::pair<size_t, size_t>> &ir_input_2_range = args_format_holder_.ir_input_2_range;
   const std::map<size_t, std::pair<size_t, size_t>> &ir_output_2_range = args_format_holder_.ir_output_2_range;
-  for (size_t idx = begin; idx <= static_cast<size_t>(end); ++idx) {
+  for (size_t idx = 0UL; idx < arg_descs.size(); ++idx) {
     switch (arg_descs[idx].addr_type) {
       case AddrType::INPUT_DESC: {
         const size_t ir_idx = static_cast<size_t>(arg_descs[idx].ir_idx);

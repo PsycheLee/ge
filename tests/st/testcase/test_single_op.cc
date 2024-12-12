@@ -207,6 +207,17 @@ Status GenerateTaskForAiCore(const Node &node,
   return SUCCESS;
 }
 
+Status GenerateTaskForMixAiCore(const Node &node, RunContext &run_context, std::vector<domi::TaskDef> &tasks) {
+  if (node.GetType() != RELU) {
+    return SUCCESS;
+  }
+  auto aicore_task = AiCoreTaskDefBuilder(node).BuildTask();
+  auto kernel_info = aicore_task.mutable_kernel();
+  kernel_info->context_->set_args_format("{ffts_addr}{i_instance0}{o_instance0}");
+  tasks.emplace_back(aicore_task);
+  return SUCCESS;
+}
+
 Status GenerateTaskForDynamicAiCore(const Node &node,
                                     RunContext &run_context,
                                     std::vector<domi::TaskDef> &tasks) {
@@ -641,6 +652,13 @@ TEST_F(SingleOpTest, TestStaticTfKernelFailedByEngineSelect) {
 //  static single op, aicore host mem input
 TEST_F(SingleOpTest, TestStaticAicoreHostMem) {
   MockForGenerateTask("AiCoreLib", GenerateTaskForAiCore);
+  auto runtime_stub = MockForKernelLaunchWithHostMemInput();
+  auto op_desc = CreateOpWithHostMemInput(RELU);
+  EXPECT_EQ(RunStaticTestCast(op_desc), SUCCESS);
+}
+
+TEST_F(SingleOpTest, TestStaticMixAicoreHostMem) {
+  MockForGenerateTask("AiCoreLib", GenerateTaskForMixAiCore);
   auto runtime_stub = MockForKernelLaunchWithHostMemInput();
   auto op_desc = CreateOpWithHostMemInput(RELU);
   EXPECT_EQ(RunStaticTestCast(op_desc), SUCCESS);
@@ -1696,6 +1714,34 @@ TEST_F(SingleOpTest, TestStaticAiCore_L0Exception_Ok) {
   EXPECT_EQ(DumpStub::GetInstance().GetUnits().size(), 4);
   EXPECT_EQ(runtime_stub.GetRtsRuntimeStub().GetLiteEceptionArgs()[0],
             reinterpret_cast<uintptr_t>(DumpStub::GetInstance().GetByIndex(3)));
+  gert::GlobalDumper::GetInstance()->SetEnableFlags(0);
+}
+
+TEST_F(SingleOpTest, TestStaticMixAiCore_L0Exception_Ok) {
+  MockForGenerateTask("AiCoreLib", GenerateTaskForMixAiCore);
+  auto op_desc = CreateOp(RELU);
+  AttrUtils::SetBool(op_desc, ge::ATTR_NAME_STATIC_TO_DYNAMIC_SOFT_SYNC_OP, true);
+  AttrUtils::SetStr(op_desc, ATTR_NAME_CUBE_VECTOR_CORE_TYPE, "AiCore");
+  std::string json_str = R"({"_sgt_cube_vector_core_type": "AiCore"})";
+  AttrUtils::SetStr(op_desc, "compile_info_json", json_str);
+  AttrUtils::SetInt(op_desc, "op_para_size", 512);
+  AttrUtils::SetBool(op_desc, "support_dynamicshape", true);
+
+  auto registry_holder = make_shared<gert::OpImplRegistryHolder>();
+  registry_holder->GetTypesToImpl()[RELU].tiling = StubTiling;
+  registry_holder->GetTypesToImpl()[RELU].tiling_parse = StubTilingParse;
+  registry_holder->GetTypesToImpl()[RELU].compile_info_creator = CompileInfoCreator;
+  gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry()->AddRegistry(registry_holder);
+  gert::GlobalDumper::GetInstance()->MutableExceptionDumper()->Clear();
+  gert::GlobalDumper::GetInstance()->ClearInnerExceptionDumpers();
+  gert::GlobalDumper::GetInstance()->SetEnableFlags(
+      gert::BuiltInSubscriberUtil::BuildEnableFlags<gert::DumpType>({gert::DumpType::kLiteExceptionDump}));
+  DumpStub::GetInstance().Clear();
+  gert::GertRuntimeStub runtime_stub;
+  EXPECT_EQ(RunStaticTestCast(op_desc), SUCCESS);
+  EXPECT_EQ(DumpStub::GetInstance().GetUnits().size(), 5);
+  EXPECT_EQ(runtime_stub.GetRtsRuntimeStub().GetLiteEceptionArgs()[0],
+            reinterpret_cast<uintptr_t>(DumpStub::GetInstance().GetByIndex(4)));
   gert::GlobalDumper::GetInstance()->SetEnableFlags(0);
 }
 
