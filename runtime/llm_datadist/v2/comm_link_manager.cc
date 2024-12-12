@@ -23,7 +23,7 @@ constexpr uint32_t kMaxExchangeDescSize = 16U;
 constexpr int32_t kLinkTimeout = 3000;
 constexpr size_t kMinRemoteMemSize = 2U;
 constexpr int64_t kDefaultSleepTime = 1;
-constexpr uint32_t kMaxLinkNum = 256;
+constexpr uint32_t kMaxLinkNum = 512;
 }  // namespace
 
 ge::Status CommLinkManager::ExchangeMem(const EntityPtr &entity, PrepareMemArg &req, uint32_t remote_rank,
