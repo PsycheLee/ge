@@ -21,6 +21,7 @@
 #include "gen_model_info/gen_model_info.h"
 #include "tiling_code_generator.h"
 #include "decision_tree/decision_tree_gen.h"
+#include "util/option_register.h"
 
 namespace att {
 namespace {
@@ -38,21 +39,6 @@ uint32_t GetDurationLevel(const std::map<std::string, std::string> &options) {
   }
   return duration_level;
 }
-}
-
-static void ApplyDefaultOptions(const std::vector<ge::AscGraph> &graphs, std::map<std::string, std::string> &options) {
-    std::map<std::string, std::string> default_options = {{kOutputFilePath, kDefaultFilePath},
-                                                          {kTilingDataTypeName, graphs[0].GetName() + "TilingData"},
-                                                          {kGenTilingDataDef, kIsTrue},
-                                                          {kOpenDT, kIsFalse},
-                                                          {kDTDebug, kIsFalse},
-                                                          {kWithTilingContext, kIsFalse}};
-
-    for (const auto &[key, value] : default_options) {
-        if (options.find(key) == options.end()) {
-            options[key] = value;
-        }
-    }
 }
 
 static void InitialzeConfig(TilingCodeGenConfig &generator_config, std::map<std::string, std::string> &options) {
@@ -91,6 +77,28 @@ static bool GenDecisionTree(std::vector<ModelInfo> &model_info_list, TilingCodeG
   return generator.GenTilingCode(op_name, model_info_list, generator_config) == SUCCESS;
 }
 
+static bool ValidateAndSetDefaultValue(std::map<std::string, std::string> &options, const std::vector<ge::AscGraph> &graphs){
+    OptionRegister option_register = OptionRegister();
+    // RegisterOption( option名称， option默认值（空字符串视为无默认值）， 校验函数 ）
+    // bool类型
+    option_register.RegisterOption(kGenTilingDataDef    , kIsTrue                           , ValidateBoolOption);
+    option_register.RegisterOption(kOpenDT              , kIsFalse                          , ValidateBoolOption);
+    option_register.RegisterOption(kDTDebug             , kIsFalse                          , ValidateBoolOption);
+    option_register.RegisterOption(kWithTilingContext   , kIsFalse                          , ValidateBoolOption);
+    option_register.RegisterOption(kHighPrecision       , kIsFalse                          , ValidateBoolOption);
+    option_register.RegisterOption(kGenExtraInfo        , kIsFalse                          , ValidateBoolOption);
+    // 路径信息
+    option_register.RegisterOption(kDumpDebugInfo       , kRegisterNoDefault                , ValidatePathOption);
+    option_register.RegisterOption(kOutputFilePath      , kDefaultFilePath                  , ValidatePathOption);
+    // 命名信息
+    option_register.RegisterOption(kTilingDataTypeName  , graphs[0].GetName() + "TilingData", ValidateNotEmptyOption);
+    // 版本号
+    option_register.RegisterOption(kSocVersion          , kRegisterNoDefault                , ValidateNotEmptyOption);
+    // DurationLevel
+    option_register.RegisterOption(kDurationLevelName   , kDurationLevelDefault             , ValidateNotEmptyOption);
+    return option_register.ValidateOptionAndSetDefaultValue(options);
+}
+
 bool GenTilingImpl(const std::string &op_name, const std::vector<ge::AscGraph> &graphs,
                    std::map<std::string, std::string> &options) {
   try {
@@ -103,9 +111,11 @@ bool GenTilingImpl(const std::string &op_name, const std::vector<ge::AscGraph> &
         return false;
       }
     }
+    if(!ValidateAndSetDefaultValue(options, graphs)){
+        return false;
+    }
     const auto duration_level = GetDurationLevel(options);
     DurationInitGuard duration_init_guard(duration_level);
-    ApplyDefaultOptions(graphs, options);
     std::vector<ModelInfo> model_info_list;
     if (GenerateModelInfo(graphs, model_info_list, options) != SUCCESS) {
       ATTLOGE_NO_RETURN("Get model info failed.");
