@@ -62,6 +62,7 @@ class DataCacheEngine {
   std::once_flag create_stream_once_flag_;
   std::shared_ptr<ge::AlignedPtr> host_pool_memory_;
   std::unique_ptr<LlmMemPool> host_mem_pool_{};
+  uint32_t registered_mem_num_ = 0U;
 };
 }  // namespace llm
 
