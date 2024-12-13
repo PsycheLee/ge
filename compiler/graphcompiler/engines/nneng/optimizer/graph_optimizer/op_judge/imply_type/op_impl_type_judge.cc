@@ -70,7 +70,13 @@ Status OpImplTypeJudge::MultiThreadJudge(ge::ComputeGraph &graph) {
   }
 
   for (size_t i = 0; i < vector_future.size(); ++i) {
-    Status ret_status = vector_future[i].get();
+    Status ret_status = FAILED;
+    try {
+      ret_status = vector_future[i].get();
+    } catch (const std::exception &exp) {
+      FE_LOGE("Exception happened, err msg is [%s].", exp.what());
+      ret_status = FAILED;
+    }
     if (ret_status != SUCCESS) {
       REPORT_FE_ERROR("Multi-thread judge op impl type failed, graph %s", graph.GetName().c_str());
       return ret_status;
@@ -116,7 +122,7 @@ Status OpImplTypeJudge::JudgeByNode(ge::NodePtr node_ptr) {
     return SUCCESS;
   }
   if (ge::AttrUtils::HasAttr(op_desc_ptr, FE_IMPLY_TYPE)) {
-    FE_LOGD("Op[name=%s,type=%s]: the op has been setted FE_IMPLY_TYPE",
+    FE_LOGD("Op[name=%s,type=%s] has been setted FE_IMPLY_TYPE",
             op_desc_ptr->GetName().c_str(), op_desc_ptr->GetType().c_str());
   }
 
@@ -132,7 +138,7 @@ Status OpImplTypeJudge::SetOpImplType(const ge::NodePtr &node, OpImplType& imply
   // 1. query the imply_type
   OpKernelInfoPtr op_kernel;
   if (ops_kernel_info_store_ptr_->QueryHighPrioOpImplType(node, imply_type, op_kernel) != SUCCESS) {
-    FE_LOGD("Op[name=%s,type=%s] is not supported by the op info lib.", op_name.c_str(), op_type.c_str());
+    FE_LOGD("Op[name=%s,type=%s] is not supported by the op info store lib.", op_name.c_str(), op_type.c_str());
     return SUCCESS;
   }
 
@@ -175,7 +181,7 @@ Status OpImplTypeJudge::SetOpImplType(const ge::NodePtr &node, OpImplType& imply
     (void)ge::AttrUtils::SetStr(op_desc_ptr, ATTR_NAME_CUBE_VECTOR_CORE_TYPE, lx_core_type);
   }
 
-  FE_LOGD("Op[name=%s,type=%s]: set the FE_IMPLY_TYPE [%s], set the IMPLY_TYPE [%s] and specific core type %s.",
+  FE_LOGD("Op[name=%s,type=%s]: set FE_IMPLY_TYPE [%s], set IMPLY_TYPE [%s] specific core type %s.",
       op_name.c_str(), op_type.c_str(), GetImplTypeString(imply_type).c_str(),
       GetGeImplTypeString(iter->second).c_str(), lx_core_type.c_str());
   return SUCCESS;
@@ -186,7 +192,7 @@ Status OpImplTypeJudge::GetLXCoreType(ge::NodePtr &node_ptr) {
   string op_type = node_ptr->GetOpDesc()->GetType();
   bool res = IsTbeOp(node_ptr);
   if (!res) {
-    FE_LOGD("Op[name=%s,type=%s]: node_ptr is not tbe op.", op_name.c_str(), op_type.c_str());
+    FE_LOGD("Op[name=%s,type=%s] is not tbe op.", op_name.c_str(), op_type.c_str());
     return SUCCESS;
   }
   OpKernelInfoPtr op_kernel_info_ptr;
@@ -214,7 +220,7 @@ Status OpImplTypeJudge::GetLXCoreType(ge::NodePtr &node_ptr) {
     }
   }
   (void)ge::AttrUtils::SetStr(node_ptr->GetOpDesc(), CORE_TYPE_VALUE, lx_core_type_str);
-  FE_LOGD("Op %s,type %s:set lx_core_type[%s] successfully.", op_name.c_str(), op_type.c_str(),
+  FE_LOGD("Op [%s, %s]: set lx_core_type[%s] successfully.", op_name.c_str(), op_type.c_str(),
           lx_core_type_str.c_str());
   return SUCCESS;
 }

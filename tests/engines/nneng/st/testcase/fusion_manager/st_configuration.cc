@@ -1898,7 +1898,7 @@ TEST_F(configuration_st, get_export_compile_stat) {
   Status ret = config.Initialize(options);
   ge::GetThreadLocalContext().SetGraphOption(options);
   EXPECT_EQ(ret, SUCCESS);
-  EXPECT_EQ(config.GetExportCompileStat(), ExportCompileStatType::AFTER_COMPILE_COMPLITE);
+  EXPECT_EQ(config.GetExportCompileStat(), ExportCompileStatType::AFTER_EXEC_COMPLITE);
 
   options.emplace("ge.exportCompileStat", "0");
   ge::GetThreadLocalContext().SetGraphOption(options);

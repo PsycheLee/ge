@@ -805,7 +805,7 @@ Status OpKernelInfoConstructor::InitDtypeAndAllFormat(const map<string, string> 
                                                   new_formats.cbegin(), new_formats.cend());
   input_or_output_info->supported_dtypes_.insert(input_or_output_info->supported_dtypes_.cend(),
                                                  new_data_types.cbegin(), new_data_types.cend());
-
+  input_or_output_info->supported_sub_formats_.emplace_back(SUPPORT_ALL_SUB_FORMAT);
   // unknown shape format and dtype
   if (op_kernel_info->IsSupportDynamicShape()) {
     FE_LOGD("Node[%s]: it supports unknown shape. Set its format and dtype.", op_kernel_info->GetOpType().c_str());

@@ -229,7 +229,7 @@ Status FEOpsKernelInfoStore::GetOpKernel(const std::string &op_type, const FEOps
 
 void FEOpsKernelInfoStore::GetOpKernelInfoPtr(const ge::NodePtr &node_ptr, OpKernelInfoPtr &op_kernel_ptr) const {
   FE_LOGD("node[%s, %s] begin to get input param type by op store.",
-          node_ptr->GetName().c_str(), node_ptr->GetType().c_str());
+          node_ptr->GetNamePtr(), node_ptr->GetTypePtr());
   const std::vector<FEOpsStoreInfo> &fe_ops_store_info_vec = Configuration::Instance(engine_name_).GetOpsStoreInfo();
   std::ostringstream reason_oss;
   for (auto &ops_store : fe_ops_store_info_vec) {
@@ -240,7 +240,7 @@ void FEOpsKernelInfoStore::GetOpKernelInfoPtr(const ge::NodePtr &node_ptr, OpKer
         reason_oss, sub_store_reason.reason_id) != SUCCESS) {
       continue;
     }
-    FE_LOGD("GetOpKernel successfully, OpType[%s].", node_ptr->GetType().c_str());
+    FE_LOGD("GetOpKernel successfully, OpType[%s].", node_ptr->GetTypePtr());
     break;
   }
 }
@@ -398,7 +398,7 @@ bool FEOpsKernelInfoStore::CheckSupportedByOpsStore(const ge::NodePtr &node, con
     check_param.unsupport_reason.reason = reason_oss.str() + check_param.unsupport_reason.reason;
   }
 
-  FE_LOGI("This op[%s, %s] is not supported. Reason:%s", node->GetName().c_str(), node->GetType().c_str(),
+  FE_LOGI("This op[%s, %s] is not supported. Reason:%s", node->GetNamePtr(), node->GetTypePtr(),
           check_param.unsupport_reason.reason.c_str());
   return false;
 }
@@ -453,18 +453,25 @@ bool FEOpsKernelInfoStore::CheckAccuracySupported(const ge::OpDescPtr &op_desc_p
 
 bool FEOpsKernelInfoStore::CheckSupported(const ge::NodePtr &node, std::string &un_supported_reason,
                                           ge::CheckSupportFlag &flag) const {
-  bool bres = CheckSupported(node, un_supported_reason);
+  bool bres = false;
+  try {
+    bres = CheckSupported(node, un_supported_reason);
+  } catch (const std::exception &exp) {
+    FE_LOGE("Node[%s, %s] check support fail, exception msg is [%s].",
+            node->GetNamePtr(), node->GetTypePtr(), exp.what());
+    bres = false;
+  }
   CheckSocSupportDynamic(node, bres, flag);
   if (flag == ge::CheckSupportFlag::kNotSupportDynamicShape) {
     FE_LOGD("Node %s with dynamic shape is not supported by cur soc, End CheckSupport.",
-            node->GetName().c_str());
+            node->GetNamePtr());
   }
   return bres;
 }
 
 bool FEOpsKernelInfoStore::CheckSupported(const ge::NodePtr &node, std::string &un_supported_reason) const {
   ge::OpDescPtr op_desc_ptr = node->GetOpDesc();
-  FE_LOGD("Node %s begin CheckSupported.", op_desc_ptr->GetName().c_str());
+  FE_LOGD("Node %s begin CheckSupported.", op_desc_ptr->GetNamePtr());
   /* Op Cast need to be checked accurately, because the input and output should
    * be matched correspondingly */
   bool ret = false;
@@ -481,7 +488,7 @@ bool FEOpsKernelInfoStore::CheckAccuracySupported(const ge::NodePtr &node, std::
   ge::OpDescPtr op_desc_ptr = node->GetOpDesc();
   FE_CHECK(op_desc_ptr == nullptr,
            REPORT_FE_ERROR("[GraphOpt][SetDynmCustomOpStoreInfo] op_desc_ptr is null."), return false);
-  FE_LOGD("Node %s begin CheckAccuracySupported.", op_desc_ptr->GetName().c_str());
+  FE_LOGD("Node %s begin CheckAccuracySupported.", op_desc_ptr->GetNamePtr());
   bool ret = CheckSupportedBase(node, un_supported_reason, CheckSupportMode::ACCURACY_MODE, real_query);
   if (!SubOpsStore::VerifyCastC0Format(op_desc_ptr)) {
     un_supported_reason = "Cast op not support current c0 format.";
@@ -513,7 +520,7 @@ Status FEOpsKernelInfoStore::StoreCheckSuportResultForTransNodes(const ge::OpDes
 
   CheckSuportResult check_suport_result = {result, fe_impl_type, ge_impl_type};
   checksupport_cache_.emplace(std::make_pair(hash_key, check_suport_result));
-  FE_LOGD("Store op %s's {hash key %lx, result %u, impltype %ld, %ld}into cache.", op_desc_ptr->GetName().c_str(),
+  FE_LOGD("Store op %s's {hash key %lx, result %u, impl_type %ld, %ld}into cache.", op_desc_ptr->GetNamePtr(),
           hash_key, result, fe_impl_type, ge_impl_type);
   return SUCCESS;
 }
@@ -546,7 +553,7 @@ bool FEOpsKernelInfoStore::CheckSupportedBase(const ge::NodePtr &node, std::stri
   CheckSupportParam check_param;
   if (CheckSupportedByOpsStore(node, mode, check_param, imply_type)) {
     FE_LOGD("[ChkSpt][FEChk][Node %s, type %s] This op is supported by FE with impl type %u in mode %u.",
-            op_desc_ptr->GetName().c_str(), op_desc_ptr->GetType().c_str(), static_cast<uint32_t>(imply_type),
+            op_desc_ptr->GetNamePtr(), op_desc_ptr->GetTypePtr(), static_cast<uint32_t>(imply_type),
             static_cast<uint32_t>(mode));
     OpImplType main_type = GetMainImplType<OpImplType>(imply_type);
     // 1. check the main_type
@@ -560,7 +567,7 @@ bool FEOpsKernelInfoStore::CheckSupportedBase(const ge::NodePtr &node, std::stri
     // 2. set the fe and ge imply type of the op
     (void)ge::AttrUtils::SetInt(op_desc_ptr, FE_IMPLY_TYPE, static_cast<int64_t>(imply_type));
     FE_LOGD("Op[name=%s,type=%s]: set the FE_IMPLY_TYPE attribute [%s], set the IMPLY_TYPE attribute [%s].",
-            op_desc_ptr->GetName().c_str(), op_desc_ptr->GetType().c_str(), GetImplTypeString(imply_type).c_str(),
+            op_desc_ptr->GetNamePtr(), op_desc_ptr->GetTypePtr(), GetImplTypeString(imply_type).c_str(),
             GetGeImplTypeString(iter->second).c_str());
     /* If the op is ge op, we only use the ops kernel info to select its
      * format and data type. Actually there is no op implementation for this op.
@@ -579,10 +586,10 @@ bool FEOpsKernelInfoStore::CheckSupportedBase(const ge::NodePtr &node, std::stri
   }
 
   FE_LOGI_IF(GetNotSupportedReasonByAttr(check_param.unsupport_reason.reason_id, ge_reason_oss) != SUCCESS,
-             "Get Node %s not supported reason not success.", op_desc_ptr->GetName().c_str());
+             "Get Node %s not supported reason not success.", op_desc_ptr->GetNamePtr());
   un_supported_reason = check_param.unsupport_reason.reason;
   FE_LOGW("This Op [%s, %s] is not supported in all op information libraries.",
-          op_desc_ptr->GetName().c_str(), op_desc_ptr->GetType().c_str());
+          op_desc_ptr->GetNamePtr(), op_desc_ptr->GetTypePtr());
   return false;
 }
 
@@ -597,7 +604,7 @@ Status FEOpsKernelInfoStore::GetHighPrioOpKernelInfoPtr(const string &op_type, O
     op_kernel_info_ptr = op_kernel_ptr;
     return SUCCESS;
   }
-  FE_LOGW("Can not find Op (type [%s]) in all ops information libs.", op_type.c_str());
+  FE_LOGW("Can not find Op (type [%s]) in all ops information store libs.", op_type.c_str());
   return OP_NOT_FOUND_IN_QUERY_HIGH_PRIO_IMPL;
 }
 
@@ -609,21 +616,21 @@ Status FEOpsKernelInfoStore::GetAllSubOpsStore(std::map<std::string, SubOpsStore
 Status FEOpsKernelInfoStore::QueryHighPrioOpImplType(const ge::NodePtr &node, OpImplType &impl_type,
                                                      OpKernelInfoPtr &op_kernel_ptr) const {
   ge::OpDescPtr op_desc_ptr = node->GetOpDesc();
-  FE_LOGD("QueryHighPrioOpImplType, querying the highest implement type of Op %s.", op_desc_ptr->GetType().c_str());
+  FE_LOGD("QueryHighPrioOpImplType, querying the highest implement type of Op %s.", op_desc_ptr->GetTypePtr());
   CheckSupportParam check_param;
   /* Op Cast need to be checked accurately, because the input and output should
    * be matched correspondingly */
   if (IsDtypeSensitiveOp(op_desc_ptr->GetType()) || IsFormatSensitiveOp(op_desc_ptr->GetType())) {
     if (!CheckSupportedByOpsStore(node, CheckSupportMode::ACCURACY_MODE, check_param, impl_type)) {
       FE_LOGW("Op[%s, %s] is not supported in all op information librarys by accurate mode.",
-              op_desc_ptr->GetName().c_str(), op_desc_ptr->GetType().c_str());
+              op_desc_ptr->GetNamePtr(), op_desc_ptr->GetTypePtr());
       op_kernel_ptr = check_param.op_kernel_ptr;
       return OP_NOT_FOUND_IN_QUERY_HIGH_PRIO_IMPL;
     }
   } else {
     if (!CheckSupportedByOpsStore(node, CheckSupportMode::DTYPE_FORMAT_MODE, check_param, impl_type)) {
       FE_LOGW("Op[%s, %s] is not supported in all op information librarys.",
-              op_desc_ptr->GetName().c_str(), op_desc_ptr->GetType().c_str());
+              op_desc_ptr->GetNamePtr(), op_desc_ptr->GetTypePtr());
       op_kernel_ptr = check_param.op_kernel_ptr;
       return OP_NOT_FOUND_IN_QUERY_HIGH_PRIO_IMPL;
     }
@@ -661,11 +668,11 @@ Status FEOpsKernelInfoStore::CompileOpGetImplType(const ge::NodePtr &node, OpImp
 
 Status FEOpsKernelInfoStore::CompileOpTiling(const ge::NodePtr &node) const {
   if (!IsAtomicStaticReuseBinaryOp(node)) {
-    FE_LOGD("Memset Node[%s]: it is not reuse op.", node->GetName().c_str());
+    FE_LOGD("Memset Node[%s]: it is not reuse op.", node->GetNamePtr());
     return SUCCESS;
   }
   if (!IsStaticReuseBinaryOp(node)) {
-    FE_LOGD("Node[%s]: it is not reuse op.", node->GetName().c_str());
+    FE_LOGD("Node[%s]: it is not reuse op.", node->GetNamePtr());
     return SUCCESS;
   }
   if (TilingForOneNode(node) != SUCCESS) {
@@ -739,7 +746,7 @@ Status FEOpsKernelInfoStore::CompileSetAtomicMemSetWorkSpace(ge::NodePtr &node_p
     int64_t tensor_size = 0;
     (void)ge::TensorUtils::GetSize(node_ptr->GetOpDesc()->GetOutputDesc(idx), tensor_size);
     memset_workspace_info.work_space_bytes.push_back(tensor_size);
-    FE_LOGD("Get op:%s, idx:%u, tensor_size:%ld", node_ptr->GetName().c_str(), idx, tensor_size);
+    FE_LOGD("Get op:%s, idx:%u, tensor_size:%ld", node_ptr->GetNamePtr(), idx, tensor_size);
   }
 
   std::map<string, std::map<int64_t, int64_t>> sub_node_workspace_info;
@@ -758,7 +765,7 @@ Status FEOpsKernelInfoStore::CompileSetAtomicMemSetWorkSpace(ge::NodePtr &node_p
         }
         memset_workspace_info.work_space_bytes.push_back(workspace_size.second);
       }
-      FE_LOGD("Get op:%s, workspace clean size count:%zu.", node_ptr->GetOpDesc()->GetName().c_str(),
+      FE_LOGD("Get op:%s, workspace clean size count:%zu.", node_ptr->GetOpDesc()->GetNamePtr(),
               memset_workspace_info.work_space_bytes.size());
     }
   }
@@ -815,8 +822,8 @@ Status FEOpsKernelInfoStore::SetWorkSpaceForAtomicMemSet(const MemsetWorkspaceIn
     FE_CHECK_NOTNULL(memset_op_desc_ptr);
     auto op_desc_ptr = node->GetOpDesc();
     bool is_unknown_shape_op = UnknownShapeUtils::IsUnknownShapeOp(*op_desc_ptr);
-    FE_LOGD("Name[%s, %s]: unknown shape flag is %d.", op_desc_ptr->GetName().c_str(),
-            op_desc_ptr->GetType().c_str(), is_unknown_shape_op);
+    FE_LOGD("Name[%s, %s]: unknown shape flag is %d.", op_desc_ptr->GetNamePtr(),
+            op_desc_ptr->GetTypePtr(), is_unknown_shape_op);
     if (is_unknown_shape_op) {
       (void)ge::AttrUtils::SetBool(memset_op_desc_ptr, ATTR_NAME_SUPPORT_DYNAMIC_SHAPE, true);
       (void)ge::AttrUtils::SetBool(memset_op_desc_ptr, ATTR_NAME_IS_OP_DYNAMIC_IMPL, true);
@@ -843,7 +850,7 @@ Status FEOpsKernelInfoStore::SetWorkSpaceForAtomicMemSet(const MemsetWorkspaceIn
     memset_nodes.push_back(memset_node);
     op_desc_ptr->SetExtAttr(ATTR_NAME_MEMSET_NODE, memset_node);
     FE_LOGD("Create memset op:%s for op:%s, work_space_vec_num:%zu",
-            name.c_str(), node->GetName().c_str(), memset_workspace_info.work_space.size());
+            name.c_str(), node->GetNamePtr(), memset_workspace_info.work_space.size());
     ge::ComputeGraphPtr owner_graph = node->GetOwnerComputeGraph();
     if (owner_graph == nullptr) {
       FE_LOGW("Node[%s] can not get owner graph, memset op %s, set single op scene flag unsuccess.",
@@ -852,7 +859,7 @@ Status FEOpsKernelInfoStore::SetWorkSpaceForAtomicMemSet(const MemsetWorkspaceIn
     }
     bool is_single_flag = false;
     (void)ge::AttrUtils::GetBool(*owner_graph, kFESingleOpScene, is_single_flag);
-    FE_LOGW("Memset op %s, set single op scene flag [%d] to tmp graph %s.", memset_op_desc_ptr->GetName().c_str(),
+    FE_LOGW("Memset op %s, set single op scene flag [%d] to tmp graph %s.", memset_op_desc_ptr->GetNamePtr(),
             is_single_flag, tmp_graph->GetName().c_str());
     (void)ge::AttrUtils::SetBool(*tmp_graph, kFESingleOpScene, is_single_flag);
   }
@@ -883,7 +890,7 @@ Status FEOpsKernelInfoStore::CompileAndSetKernelNameForMemSet(const vector<ge::N
                return FAILED);
       op_desc_ptr->SetExtAttr(TBE_ATOMIC_KERNEL, tbe_kernel_ptr);
       op_desc_ptr->SetExtAttr(ge::EXT_ATTR_ATOMIC_TBE_KERNEL, tbe_kernel_ptr);
-      FE_LOGD("Set node:%s's extra attribute tbe_atomic_kernel success.", op_desc_ptr->GetName().c_str());
+      FE_LOGD("Set node:%s's extra attribute tbe_atomic_kernel success.", op_desc_ptr->GetNamePtr());
       int64_t atomic_op_para_size = 0;
       (void)ge::AttrUtils::GetInt(memset_node->GetOpDesc(), OP_PARA_SIZE, atomic_op_para_size);
       (void)ge::AttrUtils::SetInt(op_desc_ptr, ATOMIC_ATTR_MAP.at(OP_PARA_SIZE),
@@ -924,8 +931,8 @@ Status FEOpsKernelInfoStore::CompileAndSetKernelNameForMemSet(const vector<ge::N
       if (ge::AttrUtils::GetStr(memset_node->GetOpDesc(), kKernelName, AttrValKernelName)) {
         (void)ge::AttrUtils::SetStr(op_desc_ptr, AttrKeyAtomicKernelName, AttrValKernelName);
         (void)ge::AttrUtils::SetStr(op_desc_ptr, ATOMIC_ATTR_MAP.at(kKernelName), AttrValKernelName);
-        FE_LOGD("set node[name:%s,type:%s]'s attribute atomic_kernelname success.", op_desc_ptr->GetName().c_str(),
-                op_desc_ptr->GetType().c_str());
+        FE_LOGD("set node[name:%s,type:%s]'s attribute atomic_kernelname success.", op_desc_ptr->GetNamePtr(),
+                op_desc_ptr->GetTypePtr());
       } else {
         FE_LOGD("Get node[name:%s,type:%s]'s attribute kernelname failed.", memset_node->GetName().c_str(),
                 memset_node->GetType().c_str());
@@ -956,7 +963,7 @@ Status FEOpsKernelInfoStore::CompileMemSet(vector<ge::NodePtr> &node_vec) {
     ge::OpDescPtr op_desc_ptr = node_ptr->GetOpDesc();
     if (IsStcToDynSoftSyncOp(op_desc_ptr)) {
       FE_LOGD("[SubGraphOpt][Compile][CompileMemSet] op[%s] is static_to_dynamic_softsync_op",
-              op_desc_ptr->GetName().c_str());
+              op_desc_ptr->GetNamePtr());
     }
     MemsetWorkspaceInfo memset_workspace_info;
 
@@ -1025,7 +1032,7 @@ Status FEOpsKernelInfoStore::PrePareCompileParameter(
   if (IsTbe(impl_type)) {
     string session_graph_id;
     if (!ge::AttrUtils::GetStr(node->GetOpDesc(), ge::ATTR_NAME_SESSION_GRAPH_ID, session_graph_id)) {
-      FE_LOGW("%s get session_graph_id failed", node->GetName().c_str());
+      FE_LOGW("%s get session_graph_id failed", node->GetNamePtr());
     }
 
     PreCompileNodePara pre_comp_node_para = {node.get(), op_kernel_info_ptr, op_store_info.fe_ops_store_name,
@@ -1188,7 +1195,7 @@ Status FEOpsKernelInfoStore::CompileMultipleOp(vector<ge::NodePtr> &node_vec, co
   std::unordered_map<OpStoreAdapterPtr, vector<PreCompileNodePara>> node_map;
   vector<ge::NodePtr> atomic_node_vec;
   if (node_vec.empty()) {
-    FE_LOGW("node vector is empty.");
+    FE_LOGW("node vector param is empty.");
     return SUCCESS;
   }
 
@@ -1314,7 +1321,7 @@ Status FEOpsKernelInfoStore::SetMemSetOpWorkspaceInfo(ge::OpDescPtr &op_desc, bo
                         op_desc->GetName().c_str());
         return FAILED;
       }
-      FE_LOGD("Finish set op [%s] workspace atomic info.", op_desc->GetName().c_str());
+      FE_LOGD("Finish set op [%s] workspace atomic info.", op_desc->GetNamePtr());
     }
     atomic_node_flag = true;
   }
@@ -1338,8 +1345,8 @@ Status FEOpsKernelInfoStore::SetAtomicOpAttr(ge::OpDescPtr &op_desc, bool &atomi
             op_desc->GetType().c_str());
     return FAILED;
   }
-  FE_LOGD("Set op[name:%s, type:%s] output index and workspace info, outputsize:%zu", op_desc->GetName().c_str(),
-          op_desc->GetType().c_str(), output_index.size());
+  FE_LOGD("Set op[name:%s, type:%s] output index and workspace info, outputsize:%zu", op_desc->GetNamePtr(),
+          op_desc->GetTypePtr(), output_index.size());
   return SUCCESS;
 }
 
@@ -1459,7 +1466,7 @@ bool FEOpsKernelInfoStore::IsExistInTBECustom(const ge::NodePtr &node_ptr) {
     OpKernelInfoPtr op_kernel_info_ptr =
         OpsKernelManager::Instance(engine_name_).GetOpKernelInfoByOpType(impl_type, node_ptr->GetType());
     if (op_kernel_info_ptr == nullptr) {
-      FE_LOGI("Can not get impl:%ld kernel of op:%s.", impl_type, node_ptr->GetName().c_str());
+      FE_LOGI("Can not get impl:%ld kernel of op:%s.", impl_type, node_ptr->GetNamePtr());
       continue;
     }
     // updata tbe-custom op imply path if exist
@@ -1483,7 +1490,7 @@ bool FEOpsKernelInfoStore::IsExistInTBECustom(const ge::NodePtr &node_ptr) {
 Status FEOpsKernelInfoStore::GetDynamicCustomOpStoreInfoByNode(const ge::NodePtr &node_ptr,
                                                                vector<std::string> &json_files,
                                                                SubOpInfoStorePtr &sub_dyna_custom_ops_store_ptr) {
-  FE_LOGD("GetDynamicCustomOpStoreInfo for node[%s, %s]", node_ptr->GetName().c_str(), node_ptr->GetType().c_str());
+  FE_LOGD("GetDynamicCustomOpStoreInfo for node[%s, %s]", node_ptr->GetNamePtr(), node_ptr->GetTypePtr());
   std::string op_name = node_ptr->GetName();
 
   // if node's op_store_path attr not exist or value is empty, return
@@ -1641,13 +1648,13 @@ bool FEOpsKernelInfoStore::IsNeededCompile(ge::OpDescPtr &op_desc_ptr) const {
   std::string magic;
   (void)ge::AttrUtils::GetStr(op_desc_ptr, ge::TVM_ATTR_NAME_MAGIC, magic);
   if (magic.empty()) {
-    FE_LOGD("Op[name:%s, type:%s] magic is empty, need compile.", op_desc_ptr->GetName().c_str(),
-            op_desc_ptr->GetType().c_str());
+    FE_LOGD("Op[name:%s, type:%s] magic is empty, need compile.", op_desc_ptr->GetNamePtr(),
+            op_desc_ptr->GetTypePtr());
     return true;
   }
   if (op_desc_ptr->HasAttr(TBE_OP_ATOMIC_OUTPUT_INDEX) || op_desc_ptr->HasAttr(TBE_OP_ATOMIC_WORKSPACE_INDEX)) {
-    FE_LOGD("Atomic op[name:%s,type:%s] has been compiled, do not need compile.", op_desc_ptr->GetName().c_str(),
-            op_desc_ptr->GetType().c_str());
+    FE_LOGD("Atomic op[name:%s,type:%s] has been compiled, do not need compile.", op_desc_ptr->GetNamePtr(),
+            op_desc_ptr->GetTypePtr());
     return false;
   }
   return true;
@@ -1655,7 +1662,7 @@ bool FEOpsKernelInfoStore::IsNeededCompile(ge::OpDescPtr &op_desc_ptr) const {
 
 Status FEOpsKernelInfoStore::SetCutSupportedInfo(const ge::NodePtr &node) {
   string slice_info;
-  FE_LOGI("Set cut info for node %s in mds scenario.", node->GetName().c_str());
+  FE_LOGI("Set cut info for node %s in mds scenario.", node->GetNamePtr());
   (void)ge::AttrUtils::GetStr(node->GetOpDesc(), OP_SLICE_INFO, slice_info);
   if (slice_info.empty()) {
     return SUCCESS;
@@ -1680,10 +1687,10 @@ Status FEOpsKernelInfoStore::FuzzCompileOp(vector<ge::NodePtr> &node_vec) {
   for (const auto &node_ptr : node_vec) {
     ge::OpDescPtr op_desc = node_ptr->GetOpDesc();
     if (!ge::AttrUtils::HasAttr(op_desc, kAttrNameOriginalFusionGraph)) {
-      FE_LOGD("Node[name:%s] is single op", op_desc->GetName().c_str());
+      FE_LOGD("Node[name:%s] is single op", op_desc->GetNamePtr());
       ret = FuzzGeneralAndCompileSingleOp(node_ptr);
     } else {
-      FE_LOGD("Node[name:%s] is fusion op", op_desc->GetName().c_str());
+      FE_LOGD("Node[name:%s] is fusion op", op_desc->GetNamePtr());
       ret = FuzzGeneralAndCompileFusionOp(node_ptr);
     }
     if (ret != SUCCESS) {

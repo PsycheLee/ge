@@ -13,7 +13,7 @@
 #include <map>
 #include "common/math_util.h"
 #include "common/fe_type_utils.h"
-#include "graph/types.h"
+#include "graph/node.h"
 
 namespace fe {
 const uint64_t kStrategyIdExtDeft = 0x00000; /* 0000 00 00 */

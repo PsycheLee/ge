@@ -56,7 +56,13 @@ Status FormatDtypeSetter::MultiThreadSetSupportFormatDtype(const ge::ComputeGrap
     vector_future.emplace_back(std::move(f));
   }
   for (size_t i = 0; i < vector_future.size(); ++i) {
-    Status ret_status = vector_future[i].get();
+    Status ret_status = FAILED;
+    try {
+      ret_status = vector_future[i].get();
+    } catch (const std::exception &exp) {
+      FE_LOGE("Exception happened, err msg is [%s].", exp.what());
+      ret_status = FAILED;
+    }
     if (ret_status != SUCCESS) {
       REPORT_FE_ERROR("Multi-thread set op format dtype failed, graph %s", graph.GetName().c_str());
       return ret_status;
@@ -85,7 +91,7 @@ void FormatDtypeSetter::JudgeFirstLayerConv(const ge::NodePtr& node, const ge::O
                           node->GetAllInDataAnchors().size() >= kConvMinInputSize &&
                           enable_small_channel);
   if (!first_lay_conv2d) {
-    FE_LOGD("This op %s is not JudgeFirstLayerConvis", op_desc->GetName().c_str());
+    FE_LOGD("This op %s is not FirstLayerConvis", op_desc->GetName().c_str());
     return;
   }
   JudgeFirstLayerConvForInfer(node, op_desc);
@@ -108,10 +114,10 @@ void FormatDtypeSetter::JudgeFirstLayerConvForInfer(const ge::NodePtr& node, con
     std::string father_op_type = father_op_desc->GetType();
 
     bool weight_qualified = CheckWeightTypeQualified(weight_node, CONSTANT);
-    FE_LOGD("This op %s predecessor on the first edge is %s.", op_desc->GetName().c_str(),
-            father_op_desc->GetName().c_str());
+    FE_LOGD("This op %s predecessor on the first edge is %s.", op_desc->GetNamePtr(),
+            father_op_desc->GetNamePtr());
     /* First layer means the op in front of  */
-    FE_LOGD("Weight qualification result is %u, feature map type is %s",
+    FE_LOGD("Weight qualification result is %u, feature map type is %s.",
             weight_qualified, father_op_type.c_str());
     if (weight_qualified && father_op_type == AIPP) {
       FE_LOGD("This op %s is the first layer conv.", op_desc->GetName().c_str());
@@ -129,7 +135,7 @@ void FormatDtypeSetter::JudgeFirstLayerConvForInfer(const ge::NodePtr& node, con
       }
       ge::OpDescPtr input_op_desc = grandfather_node->GetOpDesc();
       if (input_op_desc->GetType() == AIPP) {
-        FE_LOGD("This op %s is the first layer conv.", op_desc->GetName().c_str());
+        FE_LOGD("This node %s is the first layer conv.", op_desc->GetName().c_str());
         (void)ge::AttrUtils::SetBool(op_desc, IS_FIRST_LAYER_CONV_FOR_OP, true);
       }
     }
@@ -137,11 +143,11 @@ void FormatDtypeSetter::JudgeFirstLayerConvForInfer(const ge::NodePtr& node, con
 }
 
 void FormatDtypeSetter::JudgeFirstLayerConvForTrain(const ge::NodePtr& node, const ge::OpDescPtr& op_desc) const {
-  FE_LOGD("JudgeFirstLayerConvForTrain enter");
+  FE_LOGD("JudgeFirstLayerConvForTrain enter.");
   uint32_t depth = 0;
   ge::NodePtr data = nullptr;
   if (!GetFirstLayerConv2DInputData(node, data, depth)) {
-    FE_LOGD("GetFirstLayerConv2DInputData false");
+    FE_LOGD("GetFirstLayerConv2DInputData false.");
     return;
   }
   if (data == nullptr) {
@@ -151,10 +157,10 @@ void FormatDtypeSetter::JudgeFirstLayerConvForTrain(const ge::NodePtr& node, con
   FE_LOGD("JudgeFirstLayerConvForTrain data:%s", data->GetName().c_str());
   ge::NodePtr weight = nullptr;
   if (!GetFirstLayerConv2DWeight(node, weight)) {
-    FE_LOGD("GetFirstLayerConv2DInputData false");
+    FE_LOGD("GetFirstLayerConv2DInputData false.");
     return;
   }
-  FE_LOGD("JudgeFirstLayerConvForTrain weight:%s", weight->GetName().c_str());
+  FE_LOGD("JudgeFirstLayerConvForTrain weight:%s.", weight->GetName().c_str());
   ge::NodePtr conv2d_dw = nullptr;
   depth = 0;
   bool flag = false;
@@ -167,7 +173,7 @@ void FormatDtypeSetter::JudgeFirstLayerConvForTrain(const ge::NodePtr& node, con
     FE_LOGD("GetFirstLayerConv2DDW conv2d_dw = nullptr");
     return;
   }
-  FE_LOGD("This op %s and relate dw %s is the first layer conv and dw.",
+  FE_LOGD("This node %s and relate dw %s is the first layer conv and dw.",
           op_desc->GetName().c_str(), conv2d_dw->GetName().c_str());
   (void)ge::AttrUtils::SetBool(conv2d_dw->GetOpDesc(), IS_FIRST_LAYER_CONV, true);
   (void)ge::AttrUtils::SetBool(op_desc, IS_FIRST_LAYER_CONV, true);
@@ -204,15 +210,15 @@ bool FormatDtypeSetter::GetFirstLayerConv2DInputData(const ge::NodePtr &node, ge
 bool FormatDtypeSetter::GetFirstLayerConv2DWeight(const ge::NodePtr &node, ge::NodePtr &weight) const {
   auto weight_node = FusionTurbo::GetPeerOutNode(node, 1);
   if (weight_node == nullptr) {
-    FE_LOGD("GetFirstLayerConv2DWeight dont have weight");
+    FE_LOGD("There is no weight");
     return false;
   }
   if (weight_node->GetType() == VARIABLE) {
-    FE_LOGD("GetFirstLayerConv2DWeight weight:%s", weight_node->GetName().c_str());
+    FE_LOGD("Get weight node:%s", weight_node->GetName().c_str());
     weight = weight_node;
     return true;
   }
-  FE_LOGD("GetFirstLayerConv2DWeight final dont have variable type weight");
+  FE_LOGD("Final dont have variable type weight");
   return false;
 }
 
@@ -227,7 +233,7 @@ void FormatDtypeSetter::GetFirstLayerConv2DDW(const ge::NodePtr &data, ge::NodeP
     if (data->GetType() == CONV2DDW || data->GetType() == CONV2DDWD) {
       conv2d_dw = data;
       find_flag = true;
-      FE_LOGD("GetFirstLayerConv2DDW get conv2ddw conv2d_node:%s", conv2d_dw->GetName().c_str());
+      FE_LOGD("Get conv2ddw conv2d_node:%s", conv2d_dw->GetName().c_str());
       return;
     }
     if (depth > kMaxDepth) {

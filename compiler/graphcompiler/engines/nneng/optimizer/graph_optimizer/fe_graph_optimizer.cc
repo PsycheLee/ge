@@ -43,6 +43,7 @@
 #include "graph_optimizer/weight_prefetch/weight_prefetch_utils.h"
 #include "trace_handle_manager/trace_handle_manager.h"
 #include "register/graph_optimizer/fusion_common/unknown_shape_utils.h"
+#include "register/optimization_option_registry.h"
 
 namespace fe {
 namespace {
@@ -75,6 +76,7 @@ const string kStageFused = "[SubGraphOpt]";
 const char* kGroupPolicy = "group";
 const char* kVectorGroup = "vector";
 const char* kAttachNotifyNumKey = "_attached_notify_num";
+const char* kFusionVirtualOpSetSwitch = "FusionVirtualOpSetSwitch";
 FEGraphOptimizer::FEGraphOptimizer(FEOpsKernelInfoStorePtr fe_ops_kernel_info_store_ptr, std::string engine_name)
     : ops_kernel_info_store_ptr_(fe_ops_kernel_info_store_ptr),
       op_setter_ptr_(nullptr),
@@ -1837,7 +1839,8 @@ Status FEGraphOptimizer::OptimizeGraphBeforeBuild(ge::ComputeGraph& graph) {
 
   // set fusion_virtual_op info to op
   bool need_set_virtual_op =
-          fusion_priority_mgr_ptr_->GetFusionSwitchByName("FusionVirtualOpSetSwitch", UB_FUSION);
+          (fusion_priority_mgr_ptr_->GetFusionSwitchByName(kFusionVirtualOpSetSwitch, UB_FUSION)) &&
+          (fusion_priority_mgr_ptr_->GetFusionSwitchInCompileLevel(kFusionVirtualOpSetSwitch));
   if (SplitOptimizer(graph, need_set_virtual_op) != SUCCESS) {
     FE_LOGD("SplitOptimizer failed, graph [%s].", graph.GetName().c_str());
     return FAILED;
@@ -1854,6 +1857,8 @@ Status FEGraphOptimizer::OptimizeGraphBeforeBuild(ge::ComputeGraph& graph) {
   }
   return SUCCESS;
 }
+
+REG_PASS_OPTION(kFusionVirtualOpSetSwitch).LEVELS(ge::OoLevel::kO2);
 
 void FEGraphOptimizer::StridedOptimize(ge::ComputeGraph& graph) const {
   std::shared_ptr<StridedWriteOptimizer> stridedwrite_optimizer = nullptr;

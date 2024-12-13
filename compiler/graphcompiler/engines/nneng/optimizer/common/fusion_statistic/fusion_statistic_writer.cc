@@ -28,6 +28,7 @@ constexpr char const *kUbFusionLogType = "ub_fusion";
 constexpr char const *kMatchTimesLog = "match_times";
 constexpr char const *kRepoHitTimesLog = "repository_hit_times";
 constexpr char const *kEffectTimesLog = "effect_times";
+constexpr int kJsonDumpIndex = 4;
 }
 
 FusionStatisticWriter::FusionStatisticWriter(){};
@@ -60,7 +61,7 @@ void FusionStatisticWriter::WriteAllFusionInfoToJsonFile() {
     FE_LOGW("Fail to open this file[%s], errmsg[%s], errno[%sd].", temp_file_path.c_str(), strerror(errno), errno);
     return;
   }
-  file << all_fusion_info_json_data.dump(4);
+  file << all_fusion_info_json_data.dump(kJsonDumpIndex);
   all_fusion_info_json_data.clear();
   file.close();
   GetFusionResultFilePath();
