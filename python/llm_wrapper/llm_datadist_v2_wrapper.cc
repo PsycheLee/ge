@@ -121,4 +121,12 @@ ge::Status LLMDataDistV2Wrapper::CheckCapacity(const size_t seq_len) {
   GE_CHECK_NOTNULL(llm_data_dist);
   return llm_data_dist->CheckCapacity(seq_len);
 }
+
+ge::Status LLMDataDistV2Wrapper::TransferCache(const uint64_t task_id,
+                                               const TransferCacheConfigTuple &transfer_cache_param,
+                                               const TransferBlockConfigTuple &transfer_block_param) {
+  GE_CHECK_NOTNULL(llm_data_dist);
+  return llm_data_dist->TransferCache(task_id, LLMDataDistWrapper::UnpackTransferCacheConfig(transfer_cache_param),
+                                      LLMDataDistWrapper::UnpackTransferBlockConfig(transfer_block_param));
+}
 }  // namespace llm

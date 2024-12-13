@@ -83,6 +83,17 @@ ge::Status InputDtypeSplitAnaly(const std::vector<std::string> &input_dtype_str,
   }
   return ge::SUCCESS;
 }
+
+ge::Status CheckBlocksContinuous(const std::vector<std::pair<int64_t, int64_t>> &current_group) {
+  const bool is_contiguous =
+      ((current_group.back().first - current_group.front().first) == static_cast<int64_t>(current_group.size() - 1U)) &&
+      ((current_group.back().second - current_group.front().second) == static_cast<int64_t>(current_group.size() - 1U));
+  GE_CHK_BOOL_RET_STATUS(is_contiguous, ge::FAILED,
+                         "aggregate contiguous block failed, src index[%ld-%ld], dst index[%ld-%ld], group size:%zu",
+                         current_group.front().first, current_group.back().first, current_group.front().second,
+                         current_group.back().second, current_group.size());
+  return ge::SUCCESS;
+}
 }  // namespace
 
 std::string LLMUtils::DimsToStr(const std::vector<int64_t> &array) {
@@ -654,11 +665,11 @@ std::string LLMUtils::AddModelPpClosure(const FlowGraphManager &flow_graph_manag
   return modelpp_depend_key;
 }
 
-void LLMUtils::FindContiguousBlockIndexPair(const std::vector<std::pair<int64_t, int64_t>> &block_mapping,
-                                            std::vector<std::vector<std::pair<int64_t, int64_t>>> &result) {
+ge::Status LLMUtils::FindContiguousBlockIndexPair(const std::vector<std::pair<int64_t, int64_t>> &block_mapping,
+                                                  std::vector<std::vector<std::pair<int64_t, int64_t>>> &result) {
   const auto start = std::chrono::steady_clock::now();
   if (block_mapping.empty()) {
-    return;
+    return ge::SUCCESS;
   }
   std::vector<std::pair<int64_t, int64_t>> current_group;
   auto iter = block_mapping.begin();
@@ -671,6 +682,7 @@ void LLMUtils::FindContiguousBlockIndexPair(const std::vector<std::pair<int64_t,
     if ((iter->first == prev_key + 1) && (iter->second == prev_value + 1)) {
       current_group.push_back(*iter);
     } else {
+      GE_CHK_STATUS_RET(CheckBlocksContinuous(current_group), "check blocks continuous failed");
       result.push_back(current_group);
       current_group.clear();
       current_group.push_back(*iter);
@@ -680,11 +692,26 @@ void LLMUtils::FindContiguousBlockIndexPair(const std::vector<std::pair<int64_t,
     ++iter;
   }
   if (!current_group.empty()) {
+    GE_CHK_STATUS_RET(CheckBlocksContinuous(current_group), "check blocks continuous failed");
     result.push_back(current_group);
   }
   const auto end = std::chrono::steady_clock::now();
   GELOGI("[LlmPerf] find contiguous block index pair cost time:%zu us",
          std::chrono::duration_cast<std::chrono::microseconds>(end - start).count());
+  return ge::SUCCESS;
+}
+
+ge::Status LLMUtils::FindContiguousBlockIndexPair(const std::vector<uint64_t> &src_blocks,
+                                                  const std::vector<uint64_t> &dst_blocks,
+                                                  std::vector<std::vector<std::pair<int64_t, int64_t>>> &result) {
+  GE_CHK_BOOL_RET_STATUS(src_blocks.size() == dst_blocks.size(), ge::LLM_PARAM_INVALID,
+                         "src_block num:%zu not match dst_block num:%zu", src_blocks.size(), dst_blocks.size());
+  std::vector<std::pair<int64_t, int64_t>> block_mapping;
+  for (size_t i = 0UL; i < src_blocks.size(); ++i) {
+    block_mapping.emplace_back(std::make_pair(src_blocks[i], dst_blocks[i]));
+  }
+  GE_CHK_STATUS_RET(LLMUtils::FindContiguousBlockIndexPair(block_mapping, result));
+  return ge::SUCCESS;
 }
 
 ge::Status LLMUtils::IpToInt(const std::string &ip, uint32_t &ip_int) {

@@ -13,7 +13,7 @@
 #include "common/util/mem_utils.h"
 #include "checker.h"
 #include "common/plugin/ge_util.h"
-#include "data_transfer_job.h"
+#include "v2/data_transfer/data_transfer_job.h"
 #include "fsm/state_manager.h"
 #include "common/ge_call_wrapper.h"
 

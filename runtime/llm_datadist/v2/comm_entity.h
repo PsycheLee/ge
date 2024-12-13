@@ -87,7 +87,7 @@ class CommEntity {
   void SetHostMemPool(LlmMemPool *host_mem_pool);
   LlmMemPool *GetHostMemPool() const;
   ge::Status BatchPutAsync(std::vector<HcclOneSideOpDesc> &op_descs, rtStream_t stream = nullptr);
-  SendStatisticInfo &GetSendStatisticInfo();
+  SendStatisticInfo &GetSendStatisticInfo(rtStream_t stream = nullptr);
   RecvStatisticInfo &GetRecvStatisticInfo();
   void Dump() const;
   ge::Status SendRequest(const FillRequestFunc &fill_request_func, rtStream_t stream);
@@ -129,7 +129,8 @@ class CommEntity {
   std::vector<HcclMem> remote_mems_{};
   CacheManager *cache_manager_{};
   LlmMemPool *host_mem_pool_{};
-  SendStatisticInfo send_statistic_info_;
+  std::mutex info_mutex_;
+  std::map<rtStream_t, SendStatisticInfo> send_statistic_infos_;
   RecvStatisticInfo recv_statistic_info_;
   std::unique_ptr<DataTransferJob> data_transfer_job_;
   std::chrono::steady_clock::time_point timeout_point_;

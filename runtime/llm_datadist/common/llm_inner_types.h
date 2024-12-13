@@ -99,6 +99,8 @@ struct PullCacheParam {
   uint32_t batch_index = 0U;
   std::vector<uint64_t> prompt_blocks;
   std::vector<uint64_t> decoder_blocks;
+  std::vector<uint64_t> src_tensor_indices;
+  std::vector<uint64_t> dst_tensor_indices;
 };
 
 struct TransferCacheConfig {

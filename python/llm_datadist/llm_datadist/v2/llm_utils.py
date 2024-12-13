@@ -15,7 +15,7 @@ from typing import Any, Dict, List, Optional, Union, Tuple
 from llm_datadist.utils import log
 from llm_datadist.utils.utils import check_isinstance, check_list_uint64, check_uint64
 from llm_datadist.configs import LLMReq
-from llm_datadist.status import LLMException, LLMStatusCode, raise_if_false, code_2_status
+from llm_datadist.status import LLMException, LLMStatusCode, raise_if_false, code_2_status, raise_if_true
 from llm_datadist.data_type import DataType, python_dtype_2_dwrapper_dtype
 from llm_datadist.v2.llm_types import CacheDesc, KvCache, CacheKey, CacheKeyByIdAndIndex, BlocksCacheKey, Placement, \
     CacheTask, TransferConfig, LayerSynchronizer, Cache
@@ -150,9 +150,11 @@ class TransferCacheParameters:
 
 
 class TransferCacheJob:
+    task_id = 0
+
     def __init__(self, params: TransferCacheParameters,
                  layer_synchronizer: LayerSynchronizer,
-                 c_wrapper):
+                 transfer_cache_func):
         self._transfer_configs = params.transfer_configs
         self._src_block_indices = params.src_block_indices
         self._dst_block_indices = params.dst_block_indices
@@ -164,7 +166,7 @@ class TransferCacheJob:
         self._timeout_in_millis: Optional[int] = None
         self._is_data_cache_engine = isinstance(params.src_cache, Cache)
         self._layer_synchronizer = layer_synchronizer
-        self._llm_datadist = c_wrapper
+        self._transfer_cache_func = transfer_cache_func
 
     def init(self):
         raise_if_false(self._cache_desc.num_tensors % 2 == 0, "cache_desc.num_tensors ({0}) is not even",
@@ -203,12 +205,14 @@ class TransferCacheJob:
         dst_layer_index = src_layer_index - transfer_config.src_layer_range.start
         dst_addrs = transfer_config.dst_addrs[dst_layer_index * _NUM_TENSORS_PER_LAYER:
                                               dst_layer_index * _NUM_TENSORS_PER_LAYER + _NUM_TENSORS_PER_LAYER]
+
         transfer_config = (self._cache_id, transfer_config.src_batch_index, src_layer_index, dst_addrs,
                            transfer_config.dst_cluster_id)
         block_config = (self._dst_block_memory_size if self._dst_block_memory_size is not None else 0,
                         self._src_block_indices if self._src_block_indices is not None else [],
                         self._dst_block_indices if self._dst_block_indices is not None else [])
-        ret = self._llm_datadist.transfer_cache(0, transfer_config, block_config)
+        ret = self._transfer_cache_func(TransferCacheJob.task_id, transfer_config, block_config)
+        TransferCacheJob.task_id += 1
         return code_2_status(ret)
 
     def check_transfer_config(self, transfer_config: TransferConfig):
@@ -274,7 +278,7 @@ def _check_block_indices(arg_name, arg_value):
 
 def transfer_cache_async(params: TransferCacheParameters,
                          layer_synchronizer: LayerSynchronizer,
-                         c_wrapper) -> CacheTask:
+                         transfer_cache_func) -> CacheTask:
     _check_block_indices("dst_block_indices", params.dst_block_indices)
     _check_block_indices("src_block_indices", params.src_block_indices)
     if params.dst_block_memory_size is not None:
@@ -285,7 +289,8 @@ def transfer_cache_async(params: TransferCacheParameters,
                        "num_block_indices mismatches, src_num = {0}, dst_num = {1}",
                        len(params.src_block_indices), len(params.dst_block_indices))
     else:  # src is cache
-        raise_if_false(not params.dst_block_indices, "transfer from cache to blocks is not supported")
+        raise_if_true((transfer_cache_func == llm_wrapper.transfer_cache) and (params.dst_block_indices is not None),
+                      "transfer from cache to blocks is not supported")
         if params.dst_block_indices:
             raise_if_false(params.dst_block_memory_size is not None,
                            "dst_block_memory_size must be set when transfer from cache to blocks")
@@ -294,7 +299,7 @@ def transfer_cache_async(params: TransferCacheParameters,
     raise_if_false(params.dst_block_indices or params.dst_block_memory_size in (None, 0),
                    "dst_block_memory_size ({0}) is neither None nor 0 while dst is not blocks",
                    params.dst_block_memory_size)
-    transfer_job = TransferCacheJob(params, layer_synchronizer, c_wrapper)
+    transfer_job = TransferCacheJob(params, layer_synchronizer, transfer_cache_func)
     transfer_job.init()
     transfer_thread = TransferAsyncThread(transfer_job)
     transfer_thread.start()

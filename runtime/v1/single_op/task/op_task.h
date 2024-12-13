@@ -251,7 +251,7 @@ class TbeOpTask : public OpTask {
 
  private:
   NodePtr node_;
-  // |input addrs|output addrs|workspace addrs|tiling addr|overflow_addr|tiling data|host mem data|
+  // |ffts_addr|input addrs|output addrs|workspace addrs|tiling addr|overflow_addr|tiling data|host mem data|
   std::unique_ptr<uint8_t[]> args_;
   size_t arg_size_ = 0U;
   rtArgsEx_t args_ex_ = {};
@@ -260,6 +260,7 @@ class TbeOpTask : public OpTask {
   ArgItemOffset args_item_offsets_;
   uint32_t arg_num_ = 0U;
   uint32_t max_tiling_size_ = 0U;
+  size_t ffts_addr_num_{0UL};
   size_t input_num_ = 0U; // include const input
   size_t output_num_ = 0U;
   friend class SingleOpModel;

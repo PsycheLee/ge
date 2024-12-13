@@ -7,8 +7,8 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#ifndef CANN_GRAPH_ENGINE_RUNTIME_LLM_ENGINE_V2_DATA_TRANSFER_JOB_H_
-#define CANN_GRAPH_ENGINE_RUNTIME_LLM_ENGINE_V2_DATA_TRANSFER_JOB_H_
+#ifndef CANN_GRAPH_ENGINE_RUNTIME_LLM_ENGINE_V2_DATA_TRANSFER_DATA_TRANSFER_JOB_H_
+#define CANN_GRAPH_ENGINE_RUNTIME_LLM_ENGINE_V2_DATA_TRANSFER_DATA_TRANSFER_JOB_H_
 
 #include <future>
 #include "llm_datadist/llm_error_codes.h"
@@ -25,4 +25,4 @@ class DataTransferJob {
   virtual ge::Status Process(bool &is_done) = 0;
 };
 }  // namespace
-#endif  // CANN_GRAPH_ENGINE_RUNTIME_LLM_ENGINE_V2_DATA_TRANSFER_JOB_H_
+#endif  // CANN_GRAPH_ENGINE_RUNTIME_LLM_ENGINE_V2_DATA_TRANSFER_DATA_TRANSFER_JOB_H_

@@ -2133,6 +2133,7 @@ file(GLOB LLM_V2_SRC_LIST
         "${AIR_CODE_DIR}/runtime/llm_datadist/v2/*.cc"
         "${AIR_CODE_DIR}/runtime/llm_datadist/v2/fsm/*.cc"
         "${AIR_CODE_DIR}/runtime/llm_datadist/v2/utils/*.cc"
+        "${AIR_CODE_DIR}/runtime/llm_datadist/v2/data_transfer/*.cc"
 )
 message("LLM_V2_SRC_LIST = ${LLM_V2_SRC_LIST}")
 set(LLM_ENGINE_STUB_SRC_FILES

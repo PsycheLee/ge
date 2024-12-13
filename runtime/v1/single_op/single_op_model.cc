@@ -28,6 +28,7 @@
 #include "common/profiling/profiling_manager.h"
 #include "common/utils/executor_utils.h"
 #include "runtime/subscriber/global_profiler.h"
+#include "graph/args_format_desc.h"
 
 namespace ge {
 namespace {
@@ -557,6 +558,15 @@ Status SingleOpModel::BuildKernelTask(const domi::TaskDef &task_def, TbeOpTask *
     GELOGE(ACL_ERROR_GE_MEMORY_ALLOCATION, "[Create][TbeOpTask]failed.");
     REPORT_INNER_ERROR("E19999", "BuildKernelTask fail for new TbeOpTask.");
     return ACL_ERROR_GE_MEMORY_ALLOCATION;
+  }
+
+  if (!context.args_format().empty()) {
+    std::vector<ArgDesc> arg_descs;
+    GE_ASSERT_SUCCESS(ArgsFormatDesc::Parse(iter->second->GetOpDesc(), context.args_format(), arg_descs),
+                      "Formatted args [%s] parsed failed.", context.args_format().c_str());
+    if (!arg_descs.empty() && (arg_descs[0].addr_type == AddrType::FFTS_ADDR)) {
+      tbe_task->ffts_addr_num_ = 1UL;
+    }
   }
 
   SetHostMemInputFlagToTask(iter->second->GetOpDesc(), *tbe_task);

@@ -190,7 +190,9 @@ class KvCacheManager(object):
         log.info('[remove_cache_key] success')
 
     def pull_blocks(self, prompt_cache_key: BlocksCacheKey, decoder_kv_cache: KvCache, prompt_blocks: List[int],
-                    decoder_blocks: List[int]):
+                    decoder_blocks: List[int],
+                    src_layer_range: Optional[range] = None,
+                    dst_layer_range: Optional[range] = None):
         """
         PA模式下拉取KV
         Args:
@@ -204,6 +206,12 @@ class KvCacheManager(object):
         check_isinstance("decoder_kv_cache", decoder_kv_cache, KvCache)
         check_isinstance("prompt_blocks", prompt_blocks, list, int)
         check_isinstance("decoder_blocks", decoder_blocks, list, int)
+        check_isinstance("src_layer_range", src_layer_range, range)
+        check_isinstance("dst_layer_range", dst_layer_range, range)
+        raise_if_true((src_layer_range is not None) and (src_layer_range.step != 1),
+                      'param check failed, src_layer_range step must be 1.')
+        raise_if_true((dst_layer_range is not None) and (dst_layer_range.step != 1),
+                      'param check failed, dst_layer_range step must be 1.')
         raise_if_true(self._is_cpu_cache(decoder_kv_cache), "Only support device cache")
         raise_if_false(len(prompt_blocks) > 0, "prompt_blocks can not be empty.")
         raise_if_false(len(decoder_blocks) > 0, "decoder_blocks can not be empty.")
@@ -211,7 +219,9 @@ class KvCacheManager(object):
                        "Param prompt_blocks and decoder_blocks size should be same.")
         log.info('[pull_blocks] start, target cache_id = %d, cache_key = %s',
                  decoder_kv_cache.cache_id, prompt_cache_key)
-        param = (-1, 0, prompt_blocks, decoder_blocks)
+        src_layer_indices = [] if src_layer_range is None else list(src_layer_range)
+        dst_layer_indices = [] if dst_layer_range is None else list(dst_layer_range)
+        param = (-1, 0, prompt_blocks, decoder_blocks, src_layer_indices, dst_layer_indices)
         ret = self._llm_engine.pull_cache(decoder_kv_cache.cache_id, pack_block_cache_key(prompt_cache_key),
                                           param)
         handle_llm_status(ret, '[pull_blocks]', prompt_cache_key)
@@ -221,7 +231,9 @@ class KvCacheManager(object):
                    cache_key: Union[CacheKey, CacheKeyByIdAndIndex],
                    kv_cache: KvCache,
                    batch_index: int = 0,
-                   size: int = -1) -> None:
+                   size: int = -1,
+                   src_layer_range: Optional[range] = None,
+                   dst_layer_range: Optional[range] = None) -> None:
         """
         拉取KV, 仅当LLMRole为DECODER时可调用
 
@@ -253,6 +265,12 @@ class KvCacheManager(object):
         raise_if_true(self._is_cpu_cache(kv_cache), "Only support device cache")
         check_int64("size", size)
         check_uint32("batch_index", batch_index)
+        check_isinstance("src_layer_range", src_layer_range, range)
+        check_isinstance("dst_layer_range", dst_layer_range, range)
+        raise_if_true((src_layer_range is not None) and (src_layer_range.step != 1),
+                      'param check failed, src_layer_range step must be 1.')
+        raise_if_true((dst_layer_range is not None) and (dst_layer_range.step != 1),
+                      'param check failed, dst_layer_range step must be 1.')
         raise_if_false(size == -1 or size > 0,
                        '[pull_cache] param check failed, size ({0}) is invalid, should be = -1 or > 0', size)
         if isinstance(cache_key, CacheKey):
@@ -262,7 +280,9 @@ class KvCacheManager(object):
             packed_cache_key = pack_cache_key_by_id(cache_key)
         log.info('[pull_cache] start, cache_id = %d, batch_index = %d, size = %d, cache_key = %s',
                  kv_cache.cache_id, batch_index, size, cache_key)
-        param = (size, batch_index, [], [])
+        src_layer_indices = [] if src_layer_range is None else list(src_layer_range)
+        dst_layer_indices = [] if dst_layer_range is None else list(dst_layer_range)
+        param = (size, batch_index, [], [], src_layer_indices, dst_layer_indices)
         ret = self._llm_engine.pull_cache(kv_cache.cache_id, packed_cache_key, param)
         handle_llm_status(ret, '[pull_cache]', cache_key)
         log.info('[pull_cache] success')
@@ -449,7 +469,7 @@ class KvCacheManager(object):
                                          dst_block_indices,
                                          dst_block_memory_size)
         log.info('[transfer_cache_async] start, params = %s', params)
-        return transfer_cache_async(params, layer_synchronizer, self._llm_engine)
+        return transfer_cache_async(params, layer_synchronizer, self._llm_engine.transfer_cache)
 
     def _check_role(self, func_name, role: LLMRole) -> None:
         raise_if_false(self._role == role,

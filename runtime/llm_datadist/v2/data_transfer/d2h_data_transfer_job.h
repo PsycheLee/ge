@@ -7,11 +7,11 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#ifndef CANN_GRAPH_ENGINE_RUNTIME_LLM_ENGINE_V2_D2H_DATA_TRANSFER_JOB_H_
-#define CANN_GRAPH_ENGINE_RUNTIME_LLM_ENGINE_V2_D2H_DATA_TRANSFER_JOB_H_
+#ifndef CANN_GRAPH_ENGINE_RUNTIME_LLM_ENGINE_V2_DATA_TRANSFER_D2H_DATA_TRANSFER_JOB_H_
+#define CANN_GRAPH_ENGINE_RUNTIME_LLM_ENGINE_V2_DATA_TRANSFER_D2H_DATA_TRANSFER_JOB_H_
 
 #include "llm_datadist/llm_error_codes.h"
-#include "v2/data_transfer_job.h"
+#include "v2/data_transfer/data_transfer_job.h"
 #include "v2/utils/sync_flag.h"
 
 namespace llm {
@@ -124,4 +124,4 @@ class D2HDataTransferClient {
   std::vector<TransferBlocksTask> tasks_;
 };
 }  // namespace llm
-#endif  // CANN_GRAPH_ENGINE_RUNTIME_LLM_ENGINE_V2_D2H_DATA_TRANSFER_JOB_H_
+#endif  // CANN_GRAPH_ENGINE_RUNTIME_LLM_ENGINE_V2_DATA_TRANSFER_D2H_DATA_TRANSFER_JOB_H_

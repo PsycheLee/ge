@@ -11,7 +11,7 @@
 #include "graph/def_types.h"
 #include "common/ge_common/debug/log.h"
 #include "v2/fsm/state_manager.h"
-#include "v2/data_transfer_job.h"
+#include "v2/data_transfer/data_transfer_job.h"
 #include "cache_manager.h"
 #include "v2/utils/sync_flag.h"
 
@@ -216,15 +216,24 @@ ge::Status CommEntity::BatchPutAsync(std::vector<HcclOneSideOpDesc> &op_descs, r
   const auto end = std::chrono::steady_clock::now();
   const auto cost = std::chrono::duration_cast<std::chrono::microseconds>(end - start).count();
   GELOGI("HcclBatchPut success, num = %zu, cost = %ld", op_descs.size(), cost);
+  auto &send_statistic_info = GetSendStatisticInfo(stream_to_use);
   StatisticManager::GetInstance().UpdateCost(
-      cost, send_statistic_info_.batch_put_times, send_statistic_info_.batch_put_min_cost,
-      send_statistic_info_.batch_put_max_cost, send_statistic_info_.batch_put_total_cost);
-  send_statistic_info_.send_total_num += op_descs.size();
+      cost, send_statistic_info.batch_put_times, send_statistic_info.batch_put_min_cost,
+      send_statistic_info.batch_put_max_cost, send_statistic_info.batch_put_total_cost);
+  send_statistic_info.send_total_num += op_descs.size();
   return ge::SUCCESS;
 }
 
-SendStatisticInfo &CommEntity::GetSendStatisticInfo() {
-  return send_statistic_info_;
+SendStatisticInfo &CommEntity::GetSendStatisticInfo(rtStream_t stream) {
+  auto stream_to_use = stream != nullptr ? stream : stream_;
+  std::lock_guard<std::mutex> lk(info_mutex_);
+  const auto &iter = send_statistic_infos_.find(stream_to_use);
+  if (iter != send_statistic_infos_.cend()) {
+    return iter->second;
+  }
+  SendStatisticInfo send_statistic_info{};
+  send_statistic_infos_.emplace(stream_to_use, send_statistic_info);
+  return send_statistic_infos_[stream_to_use];
 }
 
 RecvStatisticInfo &CommEntity::GetRecvStatisticInfo() {
@@ -232,29 +241,34 @@ RecvStatisticInfo &CommEntity::GetRecvStatisticInfo() {
 }
 
 void CommEntity::Dump() const {
-  const uint64_t batch_put_avg_time =
-      send_statistic_info_.batch_put_times == 0U
-          ? 0U
-          : send_statistic_info_.batch_put_total_cost / send_statistic_info_.batch_put_times;
-  const uint64_t event_record_avg_time =
-      send_statistic_info_.event_record_times == 0U
-          ? 0U
-          : send_statistic_info_.event_record_total_cost / send_statistic_info_.event_record_times;
-  const uint64_t send_avg_time = send_statistic_info_.send_times == 0U
-                                     ? 0U
-                                     : send_statistic_info_.send_total_cost / send_statistic_info_.send_times;
-  GEEVENT(
-      "Comm entity info:desc[%s], Send statistic info: batch put info[times:%lu, max:%lu us, min:%lu us, avg_cost:%lu "
-      "us], "
-      "send info [total num:%lu, send times:%lu, max:%lu us, min:%lu us, avg_cost:%lu us], "
-      "event record info[times:%lu, avg_cost:%lu us], sync flag put times:%lu, req info put times:%lu. "
-      "Recv statistic info:req_info get time:%lu, sync_flag get time:%lu",
-      desc_.c_str(), send_statistic_info_.batch_put_times, send_statistic_info_.batch_put_max_cost,
-      send_statistic_info_.batch_put_min_cost, batch_put_avg_time, send_statistic_info_.send_total_num,
-      send_statistic_info_.send_times, send_statistic_info_.send_max_cost, send_statistic_info_.send_min_cost,
-      send_avg_time, send_statistic_info_.event_record_times, event_record_avg_time,
-      send_statistic_info_.sync_flag_put_times, send_statistic_info_.req_info_put_times,
-      recv_statistic_info_.req_info_get_times, recv_statistic_info_.sync_flag_get_times);
+  for (const auto &send_statistic_info : send_statistic_infos_) {
+    const uint64_t batch_put_avg_time =
+        send_statistic_info.second.batch_put_times == 0U
+            ? 0U
+            : send_statistic_info.second.batch_put_total_cost / send_statistic_info.second.batch_put_times;
+    const uint64_t event_record_avg_time =
+        send_statistic_info.second.event_record_times == 0U
+            ? 0U
+            : send_statistic_info.second.event_record_total_cost / send_statistic_info.second.event_record_times;
+    const uint64_t send_avg_time =
+        send_statistic_info.second.send_times == 0U
+            ? 0U
+            : send_statistic_info.second.send_total_cost / send_statistic_info.second.send_times;
+    GEEVENT(
+        "Comm entity info:desc[%s], Send statistic info: batch put info[times:%lu, max:%lu us, min:%lu us, "
+        "avg_cost:%lu us], "
+        "send info [total num:%lu, send times:%lu, max:%lu us, min:%lu us, avg_cost:%lu us], "
+        "event record info[times:%lu, avg_cost:%lu us], sync flag put times:%lu, req info put times:%lu. ",
+        desc_.c_str(), send_statistic_info.second.batch_put_times, send_statistic_info.second.batch_put_max_cost,
+        send_statistic_info.second.batch_put_min_cost, batch_put_avg_time, send_statistic_info.second.send_total_num,
+        send_statistic_info.second.send_times, send_statistic_info.second.send_max_cost,
+        send_statistic_info.second.send_min_cost, send_avg_time, send_statistic_info.second.event_record_times,
+        event_record_avg_time, send_statistic_info.second.sync_flag_put_times,
+        send_statistic_info.second.req_info_put_times);
+  }
+
+  GEEVENT("Comm entity info:desc[%s] Recv statistic info:req_info get time:%lu, sync_flag get time:%lu", desc_.c_str(),
+          recv_statistic_info_.req_info_get_times, recv_statistic_info_.sync_flag_get_times);
 }
 
 ge::Status CommEntity::SendRequest(const FillRequestFunc &fill_request_func, rtStream_t stream) {
@@ -275,7 +289,8 @@ ge::Status CommEntity::SendRequest(const FillRequestFunc &fill_request_func, rtS
   std::vector<HcclOneSideOpDesc> flag_desc{
       HcclOneSideOpDesc{info_.send_dev_buffer_req_flag_ptr, info_.remote_flag_ptr, 1, HCCL_DATA_TYPE_UINT8}};
   GE_CHK_STATUS_RET(BatchPutAsync(flag_desc, stream), "put flag to remote_cluster[%lu] failed", cluster_id_);
-  ++send_statistic_info_.req_info_put_times;
+  auto &send_statistic_info = GetSendStatisticInfo(stream);
+  ++send_statistic_info.req_info_put_times;
   return ge::SUCCESS;
 }
 
@@ -305,7 +320,8 @@ ge::Status CommEntity::SendResponse(const FillResponseFunc &fill_response_func) 
   std::vector<HcclOneSideOpDesc> flag_desc{
       HcclOneSideOpDesc{info_.send_dev_buffer_resp_flag_ptr, info_.remote_resp_flag_ptr, 1, HCCL_DATA_TYPE_UINT8}};
   GE_CHK_STATUS_RET(BatchPutAsync(flag_desc), "put flag to remote_cluster[%lu] failed", cluster_id_);
-  send_statistic_info_.sync_flag_put_times++;
+  auto &send_statistic_info = GetSendStatisticInfo(stream_);
+  send_statistic_info.sync_flag_put_times++;
   return ge::SUCCESS;
 }
 
