@@ -299,11 +299,7 @@ class GraphManager : public ProcessNodeEngineImpl {
 
   Status InnerRunGraphWithStream(const GraphNodePtr &graph_node, const GraphId &graph_id, rtStream_t stream,
                                  const std::vector<GeTensor> &inputs, std::vector<GeTensor> &outputs);
-
-  Status InnerExecuteGraphWithStream(const GraphNodePtr &graph_node, const GraphId &graph_id,
-                                     rtStream_t stream, const std::vector<gert::Tensor> &inputs,
-                                     std::vector<gert::Tensor> &outputs) const;
-
+  
   Status ParseOptions(const std::map<std::string, std::string> &options);
 
   static void ParseOption(const std::map<std::string, std::string> &options, const std::string &key,

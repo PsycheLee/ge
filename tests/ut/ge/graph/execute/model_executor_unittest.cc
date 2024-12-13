@@ -1494,7 +1494,7 @@ TEST_F(UtestModelExecutorTest, test_execute_graph_with_stream) {
   std::vector<GeTensor> inputs{tensor};
   std::vector<GeTensor> outputs;
   EXPECT_EQ(model_executor.RunGraphWithStream(graph_node, graph_id, stream, inputs, outputs), 1343225857);
-  EXPECT_EQ(model_executor.ExecuteGraphWithStream(graph_node, graph_id, stream, gert_inputs, gert_outputs), 1343225857);
+  EXPECT_EQ(model_executor.ExecuteGraphWithStream(graph_node, graph_id, stream, gert_inputs, gert_outputs), ACL_ERROR_GE_EXEC_MODEL_ID_INVALID);
   GraphNodePtr graph_node_2 = MakeShared<ge::GraphNode>(2);
   EXPECT_EQ(model_executor.ExecuteGraphWithStream(graph_node_2, 2, stream, gert_inputs, gert_outputs), FAILED);
   EXPECT_EQ(model_executor.Finalize(), SUCCESS);

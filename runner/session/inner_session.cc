@@ -615,10 +615,8 @@ Status InnerSession::ExecuteGraphWithStreamAsync(uint32_t graph_id, const rtStre
                         "session id = %lu, graph id = %u, stream = %p.", session_id_, graph_id, stream);
     return GE_SESS_INIT_FAILED;
   }
-  UpdateThreadContextOptimize(graph_id);
+  
   const Status res = graph_manager_.ExecuteGraphWithStreamAsync(graph_id, stream, inputs, outputs);
-  domi::GetContext().out_nodes_map.clear();
-  domi::GetContext().user_out_nodes.clear();
   if (res != SUCCESS) {
     GELOGE(res, "[Execute][GraphWithStreamAsync]failed,"
             "session id = %lu, graph id = %u, stream = %p.", session_id_, graph_id, stream);
