@@ -34,9 +34,11 @@ class CacheManager {
                       Cache &cache);
   ge::Status Deallocate(int64_t cache_id);
   ge::Status RemoveCacheKey(const CacheKey &cache_key);
-  ge::Status RemoveCacheKey(const DataCacheKey &data_cache_key, bool is_prefix);
+  ge::Status RemoveCacheKey(const DataCacheKey &data_cache_key, bool is_prefixconst,
+                            const std::unordered_set<uint64_t> &tensor_indices={});
   ge::Status CopyCache(const CopyCacheParam &copy_cache_param);
-  void SetLlmMemPool(LlmMemPool *llm_mem_pool);
+  void SetNpuMemPool(LlmMemPool *llm_mem_pool);
+  void SetHostMemPool(LlmMemPool *llm_mem_pool);
   ge::Status CopyCacheForContinuous(const CacheEntry &src_cache_entry,
                                     const CacheEntry &dst_cache_entry,
                                     const CopyCacheParam &copy_cache_param);
@@ -63,11 +65,13 @@ class CacheManager {
   mutable std::mutex mu_;
   std::mutex copy_mu_;
   std::map<int64_t, CacheEntry> cache_id_to_entry_;
+  std::map<int64_t, std::unordered_set<uint64_t>> cache_id_to_tensor_indices_;
   std::map<DataCacheKey, int64_t> cache_key_to_id_;
   std::map<DataCacheKey, int64_t> prefix_key_to_id_;
   std::map<std::pair<int64_t, uint32_t>, DataCacheKey> cache_id_and_batch_id_to_cache_key_;
   LlmMemPool *npu_mem_pool_ = nullptr;
   rtStream_t copy_stream_ = nullptr;
+  LlmMemPool *host_mem_pool_ = nullptr;
 };
 }  // namespace llm
 

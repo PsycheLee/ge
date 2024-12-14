@@ -32,80 +32,11 @@ using namespace ::testing;
 using ::testing::Invoke;
 using ::testing::Mock;
 namespace llm_datadist {
-namespace {
-class GeApiStub : public ge::DefaultGeApiStub {
- public:
-  ge::Status FeedDataFlowGraph(uint32_t graph_id, const std::vector<uint32_t> &indices,
-                               const std::vector<ge::Tensor> &inputs, const ge::DataFlowInfo &info,
-                               int32_t timeout) override {
-    auto index = indices[0];
-    if (index == 3U) {  // allocate
-      cache_get_tensors_.clear();
-      ge::TensorDesc output_desc(ge::Shape({2L}), ge::FORMAT_ND, ge::DT_UINT32);
-      ge::Tensor output_tensor(output_desc);
-      std::vector<uint8_t> output_data(8);
-      reinterpret_cast<int32_t *>(output_data.data())[0] = ge::SUCCESS;
-      reinterpret_cast<int32_t *>(output_data.data())[1] = 1;
-      output_tensor.SetData(output_data);
-      cache_get_tensors_.emplace_back(output_tensor);
-      cache_get_tensors_.insert(cache_get_tensors_.cbegin(), output_tensor);
-      return ge::SUCCESS;
-    }
-    std::vector<ge::Tensor> outputs;
-    if (index == 1U || index == 2U || index == 4U || index == 5U || index == 8U) {
-      ge::Tensor output_tensor;
-      int32_t input_tensor_data = 0;
-      ge::TensorDesc desc(ge::Shape(std::vector<int64_t>{1}), ge::FORMAT_ND, ge::DT_INT32);
-      output_tensor.SetTensorDesc(desc);
-      output_tensor.SetData(reinterpret_cast<uint8_t *>(&input_tensor_data), sizeof(int32_t));
-      outputs.push_back(output_tensor);
-    } else if (index == 0U) {  // allocate
-      ge::Tensor output_tensor;
-      ge::TensorDesc desc(ge::Shape(std::vector<int64_t>{9}), ge::FORMAT_ND, ge::DT_INT64);
-      output_tensor.SetTensorDesc(desc);
-      std::vector<uint8_t> tensor_data(81 * sizeof(int64_t));
-      output_tensor.SetData(std::move(tensor_data));
-      outputs.push_back(output_tensor);
-    } else {
-      GELOGE(ge::FAILED, "invalid indices: %s", ge::ToString(indices).c_str());
-      return ge::FAILED;
-    }
-
-    index_to_output_tensors_[index] = std::move(outputs);
-    return ge::SUCCESS;
-  }
-
-  ge::Status FetchDataFlowGraph(uint32_t graph_id, const std::vector<uint32_t> &indexes,
-                                std::vector<ge::Tensor> &outputs, ge::DataFlowInfo &info, int32_t timeout) override {
-    auto index = indexes[0];
-    if (index == 3) {
-      outputs = {cache_get_tensors_.back()};
-      cache_get_tensors_.pop_back();
-      return ge::SUCCESS;
-    }
-    outputs = std::move(index_to_output_tensors_[index]);
-    return ge::SUCCESS;
-  }
-
-  std::unique_ptr<GeApi> NewSession(const map<ge::AscendString, ge::AscendString> &options) override {
-    return ge::MakeUnique<GeApiStub>();
-  }
-
-  std::map<uint32_t, std::vector<ge::Tensor>> index_to_output_tensors_;
-  std::vector<ge::Tensor> cache_get_tensors_;
-};
-class GeApiStub1 : public ge::DefaultGeApiStub {
- public:
-  std::unique_ptr<GeApi> NewSession(const map<ge::AscendString, ge::AscendString> &options) override {
-    return ge::MakeUnique<llm::CacheEngineGeApi>();
-  }
-};
-}  // namespace
 class LlmDataDistUTest : public ::testing::Test {
  protected:
   // 在测试类中设置一些准备工作，如果需要的话
   void SetUp() override {
-    llm::GeApi::instance_ = ge::MakeUnique<GeApiStub>();
+    llm::GeApi::instance_ = ge::MakeUnique<llm::CacheEngineGeApi>();
     ASSERT_TRUE(llm::GeApi::instance_ != nullptr);
     backup_operator_creators_v2_ = ge::OperatorFactoryImpl::operator_creators_v2_;
     RegisterOpCreatorV2("FlowNode", {"x"}, {"y"}, {});

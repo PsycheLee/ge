@@ -12,3 +12,5 @@ add_library(slog_stub SHARED ${SRC_FILES})
 target_link_libraries(slog_stub PRIVATE intf_pub
                                 PUBLIC slog_headers
 )
+
+stub_module(slog slog_stub)

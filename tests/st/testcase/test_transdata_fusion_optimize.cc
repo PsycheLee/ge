@@ -16,8 +16,11 @@
 
 #include "ge_graph_dsl/graph_dsl.h"
 #include "ge_graph_dsl/assert/graph_assert.h"
+#include "ge_running_env/fake_graph_optimizer.h"
+#include "ge_running_env/ge_running_env_faker.h"
 #include "graph/utils/graph_utils.h"
 #include "graph/utils/graph_utils_ex.h"
+#include "graph/utils/node_utils.h"
 #include "common/debug/ge_log.h"
 
 using namespace std;
@@ -571,4 +574,228 @@ TEST_F(TransopFusionOptimizeTest, test_reshape_recover_on_single_op_graph) {
       }
     }
   };
+}
+
+void FakeTransData5DNodeEngine(GeRunningEnvFaker &ge_env) {
+  auto ffo = MakeShared<FakeFormatsOptimizer>();
+  // {c0_value, bit_value}: c0_value = 2 ^ (bit_value - 1)
+  // {1, 1}, {2, 2}, {4, 3}, {8, 4}, {16, 5}, {32, 6}, {64, 7}, {128, 8}, {256, 9}
+  // 5 indicates that cube size is 16
+  const Format src_format = static_cast<Format>(GetFormatFromSubAndC0(FORMAT_NC1HWC0, FORMAT_RESERVED, 5));
+  const Format dst_format = static_cast<Format>(GetFormatFromSubAndC0(FORMAT_FRACTAL_Z, FORMAT_NHWC, 5));
+  ffo->OpFormatByName(
+      "conv1", {
+          .input_formats = {
+              {src_format, GeShape(std::vector<int64_t>({1,1,100,190,16}))},
+              {dst_format, GeShape(std::vector<int64_t>({9,16,16,16}))},
+          },
+          .output_formats = {
+              {src_format, GeShape(std::vector<int64_t>({1,16,100,190,16}))}
+          }
+      });
+  ffo->OpFormatByName(
+      "conv2", {
+          .input_formats = {
+              {src_format, GeShape(std::vector<int64_t>({8,2,100,190,16}))},
+              {dst_format, GeShape(std::vector<int64_t>({18,16,16,16}))},
+          },
+          .output_formats = {
+              {src_format, GeShape(std::vector<int64_t>({8,32,100,190}))}
+          }
+      });
+  ffo->OpFormatByName(
+      "conv3", {
+          .input_formats = {
+              {src_format, GeShape(std::vector<int64_t>({1,16,190,100,16}))},
+              {dst_format, GeShape(std::vector<int64_t>({18,16,16,16}))},
+          },
+          .output_formats = {
+              {src_format, GeShape(std::vector<int64_t>({1,256,190,100}))}
+          }
+      });
+  ge_env.InstallDefault();
+  ge_env.Install(FakeEngine("TestForTransdata").GraphOptimizer("TestForTransdata", ffo));
+}
+
+TEST_F(TransopFusionOptimizeTest, test_transdata_transdata_fusion_5hd_nchw) {
+  auto data1 = OP_CFG(DATA).InCnt(1).OutCnt(1).TensorDesc(FORMAT_NCHW, ge::DT_FLOAT, {1,3,100,190})
+                   .Attr(ATTR_NAME_INDEX, 0);
+  auto conv1 = OP_CFG(CONV2D).InCnt(2).OutCnt(1).TensorDesc(FORMAT_NCHW, ge::DT_FLOAT, {1,3,100,190});
+  auto reshape1 = OP_CFG(RESHAPE).InCnt(2).OutCnt(1).TensorDesc(FORMAT_NCHW, ge::DT_FLOAT, {1,256,100,190});
+  auto conv2 = OP_CFG(CONV2D).InCnt(2).OutCnt(1).TensorDesc(FORMAT_NCHW, ge::DT_FLOAT, {8,32,100,190});
+  auto const1 = OP_CFG(CONSTANT).InCnt(1).OutCnt(1).TensorDesc(FORMAT_ND, ge::DT_FLOAT, {4});
+
+  DEF_GRAPH(g1) {
+    CHAIN(NODE("data1", data1)->EDGE(0, 0)->NODE("conv1", conv1)->EDGE(0, 0)->NODE("reshape1", reshape1)
+              ->EDGE(0, 0)->NODE("conv2", conv2)->NODE("net_output", NETOUTPUT));
+    CHAIN(NODE("const1", CONSTANT)->EDGE(0, 1)->NODE("reshape1", reshape1));
+    CHAIN(NODE("conv1_weight", CONSTANT)->EDGE(0, 1)->NODE("conv1", conv1));
+    CHAIN(NODE("conv2_weight", CONSTANT)->EDGE(0, 1)->NODE("conv2", conv2));
+  };
+  auto compute_graph = ToComputeGraph(g1);
+  auto test_graph = GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph);
+
+  auto reshape = compute_graph->FindNode("reshape1");
+  EXPECT_NE(reshape, nullptr);
+  GeShape reshape_in({1,256,100,190});
+  GeShape reshape_out({8,32,100,190});
+  reshape->GetOpDesc()->UpdateInputDesc(0, GeTensorDesc(reshape_in, FORMAT_NCHW, DT_FLOAT));
+  reshape->GetOpDesc()->UpdateOutputDesc(0, GeTensorDesc(reshape_out, FORMAT_NCHW, DT_FLOAT));
+
+  auto conv1_node = compute_graph->FindNode("conv1");
+  EXPECT_NE(conv1_node, nullptr);
+  conv1_node->GetOpDesc()->MutableOutputDesc(0)->SetShape(reshape_in);
+  conv1_node->GetOpDesc()->MutableOutputDesc(0)->SetFormat(FORMAT_NCHW);
+
+  GeRunningEnvFaker ge_env;
+  FakeTransData5DNodeEngine(ge_env);
+
+  DUMP_GRAPH_WHEN("OptimizeStage1_2");
+  map<AscendString, AscendString> options;
+  Session session(options);
+  dlog_setlevel(0,0,0);
+  session.AddGraph(99, test_graph, options);
+  std::vector<InputTensorInfo> inputs;
+
+  (void)session.BuildGraph(99, inputs);
+  dlog_setlevel(3,3,3);
+
+  CHECK_GRAPH(OptimizeStage1_2) {
+    auto reshape_end = graph->FindNode("reshape1");
+    EXPECT_EQ(reshape_end, nullptr);
+    auto conv1_end = graph->FindNode("conv1");
+    EXPECT_NE(conv1_end, nullptr);
+    EXPECT_EQ(conv1_end->GetOpDesc()->MutableOutputDesc(0)->GetShape().GetDims(), std::vector<int64_t>({1,16,100,190,16}));
+    auto conv2_end = graph->FindNode("conv2");
+    EXPECT_NE(conv2_end, nullptr);
+    EXPECT_EQ(conv2_end->GetOpDesc()->MutableInputDesc(0)->GetShape().GetDims(), std::vector<int64_t>({8,2,100,190,16}));
+
+    auto in_node = NodeUtils::GetInDataNodeByIndex(*conv2_end, 0);
+    EXPECT_EQ(in_node->GetName(), conv1_end->GetName());
+  };
+
+  ge_env.Reset();
+  ge_env.InstallDefault();
+}
+
+TEST_F(TransopFusionOptimizeTest, test_transdata_transdata_fusion_5hd_nchw_c_padding) {
+  auto data1 = OP_CFG(DATA).InCnt(1).OutCnt(1).TensorDesc(FORMAT_NCHW, ge::DT_FLOAT, {1,3,100,190})
+      .Attr(ATTR_NAME_INDEX, 0);
+  auto conv1 = OP_CFG(CONV2D).InCnt(2).OutCnt(1).TensorDesc(FORMAT_NCHW, ge::DT_FLOAT, {1,3,100,190});
+  auto reshape1 = OP_CFG(RESHAPE).InCnt(2).OutCnt(1).TensorDesc(FORMAT_NCHW, ge::DT_FLOAT, {1,256,100,190});
+  auto conv3 = OP_CFG(CONV2D).InCnt(2).OutCnt(1).TensorDesc(FORMAT_NCHW, ge::DT_FLOAT, {1,256,190,100});
+  auto const1 = OP_CFG(CONSTANT).InCnt(1).OutCnt(1).TensorDesc(FORMAT_ND, ge::DT_FLOAT, {4});
+
+  DEF_GRAPH(g1) {
+                  CHAIN(NODE("data1", data1)->EDGE(0, 0)->NODE("conv1", conv1)->EDGE(0, 0)->NODE("reshape1", reshape1)
+                            ->EDGE(0, 0)->NODE("conv3", conv3)->NODE("net_output", NETOUTPUT));
+                  CHAIN(NODE("const1", CONSTANT)->EDGE(0, 1)->NODE("reshape1", reshape1));
+                  CHAIN(NODE("conv1_weight", CONSTANT)->EDGE(0, 1)->NODE("conv1", conv1));
+                  CHAIN(NODE("conv3_weight", CONSTANT)->EDGE(0, 1)->NODE("conv3", conv3));
+                };
+  auto compute_graph = ToComputeGraph(g1);
+  auto test_graph = GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph);
+
+  auto reshape = compute_graph->FindNode("reshape1");
+  EXPECT_NE(reshape, nullptr);
+  GeShape reshape_in({1,256,100,190});
+  GeShape reshape_out({1,256,190,100});
+  reshape->GetOpDesc()->UpdateInputDesc(0, GeTensorDesc(reshape_in, FORMAT_NCHW, DT_FLOAT));
+  reshape->GetOpDesc()->UpdateOutputDesc(0, GeTensorDesc(reshape_out, FORMAT_NCHW, DT_FLOAT));
+
+  auto conv1_node = compute_graph->FindNode("conv1");
+  EXPECT_NE(conv1_node, nullptr);
+  conv1_node->GetOpDesc()->MutableOutputDesc(0)->SetShape(reshape_in);
+  conv1_node->GetOpDesc()->MutableOutputDesc(0)->SetFormat(FORMAT_NCHW);
+
+  GeRunningEnvFaker ge_env;
+  FakeTransData5DNodeEngine(ge_env);
+
+  DUMP_GRAPH_WHEN("OptimizeStage1_2");
+  map<AscendString, AscendString> options;
+  Session session(options);
+  dlog_setlevel(0,0,0);
+  session.AddGraph(99, test_graph, options);
+  std::vector<InputTensorInfo> inputs;
+
+  (void)session.BuildGraph(99, inputs);
+  dlog_setlevel(3,3,3);
+
+  CHECK_GRAPH(OptimizeStage1_2) {
+    auto reshape_end = graph->FindNode("reshape1");
+    EXPECT_EQ(reshape_end, nullptr);
+    auto conv1_end = graph->FindNode("conv1");
+    EXPECT_NE(conv1_end, nullptr);
+    EXPECT_EQ(conv1_end->GetOpDesc()->MutableOutputDesc(0)->GetShape().GetDims(), std::vector<int64_t>({1,16,100,190,16}));
+    auto conv3_end = graph->FindNode("conv3");
+    EXPECT_NE(conv3_end, nullptr);
+    EXPECT_EQ(conv3_end->GetOpDesc()->MutableInputDesc(0)->GetShape().GetDims(), std::vector<int64_t>({1,16,190,100,16}));
+
+    auto in_node = NodeUtils::GetInDataNodeByIndex(*conv3_end, 0);
+    EXPECT_EQ(in_node->GetName(), conv1_end->GetName());
+  };
+
+  ge_env.Reset();
+  ge_env.InstallDefault();
+}
+
+TEST_F(TransopFusionOptimizeTest, test_transdata_transdata_fusion_5hd_nhwc) {
+  auto data1 = OP_CFG(DATA).InCnt(1).OutCnt(1).TensorDesc(FORMAT_NHWC, ge::DT_FLOAT, {1,100,190,3})
+      .Attr(ATTR_NAME_INDEX, 0);
+  auto conv1 = OP_CFG(CONV2D).InCnt(2).OutCnt(1).TensorDesc(FORMAT_NHWC, ge::DT_FLOAT, {1,100,190,3});
+  auto reshape1 = OP_CFG(RESHAPE).InCnt(2).OutCnt(1).TensorDesc(FORMAT_NHWC, ge::DT_FLOAT, {1,100,190,3});
+  auto conv2 = OP_CFG(CONV2D).InCnt(2).OutCnt(1).TensorDesc(FORMAT_NHWC, ge::DT_FLOAT, {8,100,190,32});
+  auto const1 = OP_CFG(CONSTANT).InCnt(1).OutCnt(1).TensorDesc(FORMAT_ND, ge::DT_FLOAT, {4});
+
+  DEF_GRAPH(g1) {
+                  CHAIN(NODE("data1", data1)->EDGE(0, 0)->NODE("conv1", conv1)->EDGE(0, 0)->NODE("reshape1", reshape1)
+                            ->EDGE(0, 0)->NODE("conv2", conv2)->NODE("net_output", NETOUTPUT));
+                  CHAIN(NODE("const1", CONSTANT)->EDGE(0, 1)->NODE("reshape1", reshape1));
+                  CHAIN(NODE("conv1_weight", CONSTANT)->EDGE(0, 1)->NODE("conv1", conv1));
+                  CHAIN(NODE("conv2_weight", CONSTANT)->EDGE(0, 1)->NODE("conv2", conv2));
+                };
+  auto compute_graph = ToComputeGraph(g1);
+  auto test_graph = GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph);
+
+  auto reshape = compute_graph->FindNode("reshape1");
+  EXPECT_NE(reshape, nullptr);
+  GeShape reshape_in({1,100,190,256});
+  GeShape reshape_out({8,100,190,32});
+  reshape->GetOpDesc()->UpdateInputDesc(0, GeTensorDesc(reshape_in, FORMAT_NHWC, DT_FLOAT));
+  reshape->GetOpDesc()->UpdateOutputDesc(0, GeTensorDesc(reshape_out, FORMAT_NHWC, DT_FLOAT));
+
+  auto conv1_node = compute_graph->FindNode("conv1");
+  EXPECT_NE(conv1_node, nullptr);
+  conv1_node->GetOpDesc()->MutableOutputDesc(0)->SetShape(reshape_in);
+  conv1_node->GetOpDesc()->MutableOutputDesc(0)->SetFormat(FORMAT_NHWC);
+
+  GeRunningEnvFaker ge_env;
+  FakeTransData5DNodeEngine(ge_env);
+
+  DUMP_GRAPH_WHEN("OptimizeStage1_2");
+  map<AscendString, AscendString> options;
+  Session session(options);
+  dlog_setlevel(0,0,0);
+  session.AddGraph(99, test_graph, options);
+  std::vector<InputTensorInfo> inputs;
+
+  (void)session.BuildGraph(99, inputs);
+  dlog_setlevel(3,3,3);
+
+  CHECK_GRAPH(OptimizeStage1_2) {
+    auto reshape_end = graph->FindNode("reshape1");
+    EXPECT_EQ(reshape_end, nullptr);
+    auto conv1_end = graph->FindNode("conv1");
+    EXPECT_NE(conv1_end, nullptr);
+    EXPECT_EQ(conv1_end->GetOpDesc()->MutableOutputDesc(0)->GetShape().GetDims(), std::vector<int64_t>({1,16,100,190,16}));
+    auto conv2_end = graph->FindNode("conv2");
+    EXPECT_NE(conv2_end, nullptr);
+    EXPECT_EQ(conv2_end->GetOpDesc()->MutableInputDesc(0)->GetShape().GetDims(), std::vector<int64_t>({8,2,100,190,16}));
+
+    auto in_node = NodeUtils::GetInDataNodeByIndex(*conv2_end, 0);
+    EXPECT_EQ(in_node->GetType(), TRANSDATA);
+  };
+
+  ge_env.Reset();
+  ge_env.InstallDefault();
 }

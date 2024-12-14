@@ -8,6 +8,7 @@
  * ===================================================================================================================*/
 
 #include "v2/cache_manager.h"
+#include <numeric>
 #include "runtime/rt.h"
 #include "graph/utils/tensor_utils.h"
 #include "common/thread_pool.h"
@@ -32,7 +33,8 @@ class CopyJob {
         (void) rtCtxSetCurrent(rt_context_);
         const auto ret = mbuf_involved_ ? rtMemcpyEx(dst, dest_max, src, count, kind) :
                          rtMemcpy(dst, dest_max, src, count, kind);
-        GE_CHK_BOOL_RET_STATUS(ret == RT_ERROR_NONE, ge::RT_FAILED, "failed to copy cache, rt_ret = 0x%X", ret);
+        GE_CHK_BOOL_RET_STATUS(ret == RT_ERROR_NONE, ge::RT_FAILED,
+                               "failed to copy cache, rt_ret = 0x%X", static_cast<uint32_t>(ret));
         return ge::SUCCESS;
       });
       GE_CHK_BOOL_RET_STATUS(fut.valid(), ge::FAILED, "Failed to commit copy task");
@@ -82,6 +84,17 @@ class CopyJob {
   ge::ThreadPool pool_{};
   std::vector<std::future<ge::Status>> copy_futs_;
 };
+
+void RemoveTensorIndices(const std::unordered_set<uint64_t> &tensor_indices,
+                         std::unordered_set<uint64_t> &cache_tensor_indices) {
+  std::unordered_set<uint64_t> remaining_indices;
+  for (const auto &index : cache_tensor_indices) {
+    if (tensor_indices.find(index) == tensor_indices.end()) {
+      remaining_indices.insert(index);
+    }
+  }
+  cache_tensor_indices.swap(remaining_indices);
+}
 }  // namespace
 
 const CacheEntry *CacheManager::DoGetCacheEntry(int64_t cache_id) const {
@@ -134,15 +147,22 @@ ge::Status CacheManager::RegisterCacheEntry(int64_t cache_id, const std::vector<
   return ge::SUCCESS;
 }
 
-void CacheManager::SetLlmMemPool(LlmMemPool *llm_mem_pool) {
+void CacheManager::SetNpuMemPool(LlmMemPool *llm_mem_pool) {
   npu_mem_pool_ = llm_mem_pool;
+}
+
+void CacheManager::SetHostMemPool(LlmMemPool *llm_mem_pool) {
+  host_mem_pool_ = llm_mem_pool;
 }
 
 ge::Status CacheManager::Allocate(int64_t cache_id,
                                   const CacheDesc &cache_desc,
                                   const std::vector<CacheKey> &cache_keys,
                                   Cache &cache) {
-  GE_CHK_BOOL_RET_STATUS(npu_mem_pool_ != nullptr, ge::LLM_FEATURE_NOT_ENABLED, "memory pool is not enabled");
+  LlmMemPool *mem_pool =
+      (cache_desc.placement == static_cast<uint32_t>(CachePlacement::HOST)) ? host_mem_pool_ : npu_mem_pool_;
+  GE_CHK_BOOL_RET_STATUS(mem_pool != nullptr, ge::LLM_FEATURE_NOT_ENABLED,
+                         "memory pool is not enabled");
   GE_CHK_STATUS_RET(CheckCacheKeys(cache_desc, cache_keys), "Check cache_keys failed");
   int64_t tensor_size;
   const auto graph_status = ge::TensorUtils::CalcTensorMemSize(
@@ -154,9 +174,9 @@ ge::Status CacheManager::Allocate(int64_t cache_id,
   tensor_addresses.reserve(cache_desc.num_tensors);
   cache_tensors.reserve(cache_desc.num_tensors);
   for (uint32_t i = 0U; i < cache_desc.num_tensors; ++i) {
-    auto tensor_addr = npu_mem_pool_->AllocShared(static_cast<size_t>(tensor_size));
+    auto tensor_addr = mem_pool->AllocShared(static_cast<size_t>(tensor_size));
     if (tensor_addr == nullptr) {
-      npu_mem_pool_->LogPoolState();
+      mem_pool->LogPoolState();
       GELOGE(ge::LLM_DEVICE_OUT_OF_MEMORY, "Failed to allocate memory, size = %ld, index = %u", tensor_size, i);
       return ge::LLM_DEVICE_OUT_OF_MEMORY;
     }
@@ -175,8 +195,8 @@ ge::Status CacheManager::Allocate(int64_t cache_id,
   }
   cache.cache_id = cache_id;
   (void)cache.per_device_tensor_addrs.emplace_back(std::move(tensor_addresses));
-  GELOGI("[cache_id:%ld][Allocate] success, num_tensors = %u, shape = %s", cache_id, cache_desc.num_tensors,
-         ge::ToString(cache_desc.shape).c_str());
+  GELOGI("[cache_id:%ld][Allocate] success, num_tensors = %u, shape = %s， placement = %u", cache_id,
+         cache_desc.num_tensors, ge::ToString(cache_desc.shape).c_str(), cache_desc.placement);
   return ge::SUCCESS;
 }
 
@@ -239,6 +259,10 @@ void CacheManager::AddCacheIndices(CacheEntry &cache_entry,
       (void) key_to_id.emplace(data_cache_key, cache_id);
       cache_entry.id_to_batch_index_and_size[data_cache_key.first] = std::make_pair(batch_index, cache_entry.stride);
       cache_id_and_batch_id_to_cache_key_[std::make_pair(cache_id, batch_index)] = data_cache_key;
+      std::vector<uint64_t> tmp_tensor_indices(cache_entry.cache_addrs.size());
+      std::iota(tmp_tensor_indices.begin(), tmp_tensor_indices.end(), 0);
+      std::unordered_set<uint64_t> tensor_indices(tmp_tensor_indices.begin(), tmp_tensor_indices.end());
+      cache_id_to_tensor_indices_[cache_id] = tensor_indices;
       GELOGI("[cache_id:%ld][AddCacheIndex] success, cache_key(%lu, %lu) added, batch_index = %u, size = %lu",
              cache_id, data_cache_key.first, data_cache_key.second, batch_index, cache_entry.stride);
     } else {
@@ -297,7 +321,8 @@ ge::Status CacheManager::RemoveCacheKey(const CacheKey &cache_key) {
   return RemoveCacheKey(data_cache_key, is_prefix);
 }
 
-ge::Status CacheManager::RemoveCacheKey(const DataCacheKey &data_cache_key, bool is_prefix) {
+ge::Status CacheManager::RemoveCacheKey(const DataCacheKey &data_cache_key, bool is_prefix,
+                                        const std::unordered_set<uint64_t> &tensor_indices) {
   auto &key_to_id = is_prefix ? prefix_key_to_id_ : cache_key_to_id_;
   std::lock_guard<std::mutex> lk(mu_);
   auto it = key_to_id.find(data_cache_key);
@@ -312,6 +337,19 @@ ge::Status CacheManager::RemoveCacheKey(const DataCacheKey &data_cache_key, bool
     GELOGI("[cache_id:%ld] [RemoveCacheKey] does not operate on registered cache, "
            "cache_key = (%lu, %lu), is_prefix = %d",
            cache_id, data_cache_key.first, data_cache_key.second, static_cast<int32_t>(is_prefix));
+    return ge::SUCCESS;
+  }
+  auto &cache_tensor_indices = cache_id_to_tensor_indices_[cache_id];
+  if (tensor_indices.empty()) {
+    cache_tensor_indices.clear();
+  } else {
+    RemoveTensorIndices(tensor_indices, cache_tensor_indices);
+    GELOGI("[cache_id:%ld] [RemoveCacheKey] already removed num[%zu] tensors, start index is:%lu", cache_id,
+           tensor_indices.size(), *tensor_indices.begin());
+  }
+  if (!cache_tensor_indices.empty()) {
+    GELOGI("[cache_id:%ld] [RemoveCacheKey] There are still %zu tensors that have not been removed", cache_id,
+           cache_tensor_indices.size());
     return ge::SUCCESS;
   }
   const auto batch_index_and_size_it = cache_entry.id_to_batch_index_and_size.find(data_cache_key.first);

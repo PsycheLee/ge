@@ -7,13 +7,14 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#include "v2/h2d_data_transfer_job.h"
+#include "v2/data_transfer/h2d_data_transfer_job.h"
 #include <numeric>
 
 namespace llm {
 namespace {
 constexpr size_t kDefaultBlockSize = 2 * 1024 * 1024;
 constexpr size_t kDefaultBufferNum = 2U;
+constexpr size_t kOneLayerCacheNum = 2UL;
 class BufferState {
  public:
   BufferState() = default;
@@ -63,30 +64,51 @@ constexpr std::array<const BufferState *, 4U>
 }  // namespace
 
 ge::Status H2DDataTransferJob::Initialize(const CacheEntry &cache_entry, CommEntity &comm_entity, uint64_t offset) {
-  const auto &reqeust = comm_entity.GetRequest();
-  const auto is_same_layout = ((cache_entry.num_blocks > 0) == (reqeust.block_size > 0));
+  const auto &request = comm_entity.GetRequest();
+  const auto is_same_layout = ((cache_entry.num_blocks > 0) == (request.block_size > 0));
   GE_CHK_BOOL_RET_STATUS(is_same_layout,
                          ge::LLM_PARAM_INVALID,
                          "different layout is not supported by H2D data transfer, src_is_block = %d dst_is_block = %d",
                          static_cast<int32_t>(cache_entry.num_blocks > 0),
-                         static_cast<int32_t>(reqeust.block_size > 0));
+                         static_cast<int32_t>(request.block_size > 0));
   comm_entity_ = &comm_entity;
   src_task_generator_ = TaskBatcher(buffer_size_);
   dst_task_generator_ = TaskBatcher(buffer_size_);
-  const auto &request = comm_entity.GetRequest();
   uint32_t block_size = cache_entry.stride;
   if (cache_entry.num_blocks == 0) {
     // cont.
     block_size = std::min(kDefaultBlockSize, static_cast<size_t>(request.pull_size));
   }
-  src_task_generator_.Initialize(cache_entry.cache_addrs.size(),
+  const uint64_t src_layer_range_cache_num = static_cast<uint64_t>(request.src_layer_range_size) * kOneLayerCacheNum;
+  const uint64_t num_tensors =
+      (request.src_layer_range_size == 0U) ? cache_entry.cache_addrs.size() : src_layer_range_cache_num;
+  GE_CHK_BOOL_RET_STATUS(
+      (num_tensors <= cache_entry.cache_addrs.size()),
+      ge::LLM_PARAM_INVALID, "src_layer_range_size[%u] is invalid, src_cache num is[%zu]",
+      request.src_layer_range_size, cache_entry.cache_addrs.size());
+  src_task_generator_.Initialize(num_tensors,
                                  block_size,
                                  request.buffer_info_count,
                                  &request.transfer_infos[request.dst_addr_count]);
-  dst_task_generator_.Initialize(cache_entry.cache_addrs.size(),
+  dst_task_generator_.Initialize(num_tensors,
                                  block_size,
                                  request.buffer_info_count,
                                  &request.transfer_infos[request.dst_addr_count + request.buffer_info_count]);
+  InitBufferContexts(cache_entry, request, comm_entity, offset);
+  return ge::SUCCESS;
+}
+
+void H2DDataTransferJob::InitBufferContexts(const CacheEntry &cache_entry, const TransferCacheReq &request,
+                                            CommEntity &comm_entity, uint64_t offset) {
+  std::vector<std::shared_ptr<void>> src_cache_addrs;
+  if (request.src_layer_range_size == 0U) {
+    src_cache_addrs = cache_entry.cache_addrs;
+  } else {
+    const size_t layer_start_tensor_index = static_cast<size_t>(request.src_layer_start_index) * kOneLayerCacheNum;
+    const size_t layer_range_num_tensors = static_cast<size_t>(request.src_layer_range_size) * kOneLayerCacheNum;
+    src_cache_addrs.assign(cache_entry.cache_addrs.begin() + layer_start_tensor_index,
+                           cache_entry.cache_addrs.begin() + layer_start_tensor_index + layer_range_num_tensors);
+  }
   for (size_t i = 0U; i < kDefaultBufferNum; ++i) {
     BufferContext buffer_context{};
     buffer_context.buffer_index = i;
@@ -96,12 +118,11 @@ ge::Status H2DDataTransferJob::Initialize(const CacheEntry &cache_entry, CommEnt
     buffer_context.thread_pool = &thread_pool_;
     buffer_context.src_task_batcher = &src_task_generator_;
     buffer_context.dst_task_batcher = &dst_task_generator_;
-    buffer_context.data_addresses = cache_entry.cache_addrs;
+    buffer_context.data_addresses = src_cache_addrs;
     buffer_context.request = &request;
     buffer_context.rt_context = comm_entity.GetCurrentContext();
     buffers_.emplace_back(std::move(buffer_context));
   }
-  return ge::SUCCESS;
 }
 
 ge::Status H2DDataTransferJob::Process(bool &is_done) {

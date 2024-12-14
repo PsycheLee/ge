@@ -421,7 +421,12 @@ Status ExceptionDumper::DumpNodeInfo(const OpDescInfo &op_desc_info, const std::
                                     "." + std::to_string(op_desc_info.id.thread_id);
     (void)dump_file_path.append(ffts_suffix);
   }
-  GELOGI("[Dump][Exception] The exception dump file path is %s", dump_file_path.c_str());
+
+  if (is_exception) {
+    GELOGE(FAILED, "[Dump][Exception] dump exception to file, file: %s", dump_file_path.c_str());
+  } else {
+    GELOGI("[Dump][Exception] dump exception to file, file: %s", dump_file_path.c_str());
+  }
 
   const uint64_t proto_size = dump_data.ByteSizeLong();
   const std::unique_ptr<char[]> proto_msg = MakeUnique<char[]>(proto_size);
@@ -535,7 +540,7 @@ void ExceptionDumper::RefreshAddrs(OpDescInfo &op_desc_info) const {
 
 bool ExceptionDumper::GetOpDescInfo(const OpDescInfoId &op_id, OpDescInfo &op_desc_info) {
   const std::lock_guard<std::mutex> lock(mutex_);
-  GELOGI("[Get][OpDescInfo] There are %zu op info saved, target stream_id:%u, task_id:%u, context_id:%u, thread_id:%u, " 
+  GELOGI("[Get][OpDescInfo] There are %zu op info saved, target stream_id:%u, task_id:%u, context_id:%u, thread_id:%u, "
          "dev_id: %u.", op_desc_info_.size(), op_id.stream_id, op_id.task_id, op_id.context_id, op_id.thread_id,
          op_id.device_id);
   for (auto &dump_op_info : op_desc_info_) {

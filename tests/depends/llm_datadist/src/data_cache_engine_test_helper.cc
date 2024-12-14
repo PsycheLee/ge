@@ -19,7 +19,7 @@ void DataCacheEngineTestContext::Finalize() {
   comm_entity_manager_.Finalize();
 }
 
-void DataCacheEngineTestContext::Initialize(size_t pool_size) {
+void DataCacheEngineTestContext::Initialize(size_t pool_size, bool use_host_pool) {
   if (comm_entity_ == nullptr) {
     comm_entity_manager_.Initialize();
     EXPECT_EQ(comm_entity_manager_.CreateEntity(0, 0, 0, 0, 0, nullptr, comm_entity_), ge::SUCCESS);
@@ -30,6 +30,9 @@ void DataCacheEngineTestContext::Initialize(size_t pool_size) {
     std::string config_value = "{\"memory_size\": " + std::to_string(pool_size) + ", \"page_shift\": 16}";
     options[llm::LLM_OPTION_MEM_POOL_CONFIG] = config_value.c_str();
     options[llm::LLM_OPTION_SYNC_KV_CACHE_WAIT_TIME] = "100";
+    if (use_host_pool) {
+      options[llm::LLM_OPTION_HOST_MEM_POOL_CONFIG] = "{\"memory_size\": 102428800}";
+    }
     cache_engine_.Initialize(options);
   }
 }
@@ -128,6 +131,7 @@ HcclResult HcclApiStub::HcclBatchPut(HcclComm comm,
     auto src = desc[i].localAddr;
     auto dst = desc[i].remoteAddr;
     auto size = desc[i].count;
+    GELOGI("src:%p, dst:%p, size:%zu", src, dst, size);
     (void) memcpy(dst, src, size);
   }
   return HCCL_SUCCESS;

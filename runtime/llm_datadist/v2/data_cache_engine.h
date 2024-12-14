@@ -35,17 +35,17 @@ class DataCacheEngine {
   ge::Status SwapBlocks(const Cache &src, const Cache &dst, const uint64_t block_size, const uint32_t type,
                         const std::vector<std::pair<int64_t, int64_t>> &block_mapping) const;
   ge::Status CheckCapacity(size_t size);
+  ge::Status TransferCache(const uint64_t task_id, const TransferCacheConfig &transfer_cache_config,
+                           const TransferBlockConfig &transfer_block_config);
   void SetCommEntityManager(CommEntityManager *comm_entity_manager);
   void SetCacheManager(CacheManager *cache_manager);
 
  private:
   static ge::Status CheckParam(const CacheEntry &cache_entry, const PullCacheParam &pull_cache_param);
-
-  ge::Status PullCacheFromRemote(const EntityPtr &entity, const TimePoint &start_time) const;
-  ge::Status SendCacheInfoToRemote(const EntityPtr &entity) const;
-  ge::Status SynchronizeStreamTask(const EntityPtr &entity, const TimePoint &start_time) const;
-  static ge::Status GetResponseInfo(const EntityPtr &entity);
+  static ge::Status CheckLayerRange(const CacheEntry &cache_entry, const PullCacheParam &pull_cache_param);
   ge::Status InitializeMemoryPool(const std::map<ge::AscendString, ge::AscendString> &options);
+  ge::Status InitializeDeviceMemoryPool(const std::map<ge::AscendString, ge::AscendString> &options);
+  ge::Status InitializeHostMemoryPool(const std::map<ge::AscendString, ge::AscendString> &options);
 
   std::mutex mu_;
   std::atomic_int64_t cache_id_gen_{1};
@@ -58,6 +58,10 @@ class DataCacheEngine {
   void *npu_pool_memory_{};
   size_t npu_pool_size_{};
   std::unique_ptr<LlmMemPool> npu_mem_pool_{};
+  rtStream_t transfer_stream_{nullptr};
+  std::once_flag create_stream_once_flag_;
+  std::shared_ptr<ge::AlignedPtr> host_pool_memory_;
+  std::unique_ptr<LlmMemPool> host_mem_pool_{};
 };
 }  // namespace llm
 

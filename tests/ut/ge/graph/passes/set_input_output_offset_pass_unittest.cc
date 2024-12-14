@@ -154,6 +154,35 @@ class UTEST_graph_passes_set_input_output_offset_pass : public testing::Test
     NodePtr out_node = graph->AddNode(op_desc_out);
     GraphUtils::AddEdge(hcom_node->GetOutDataAnchor(0), out_node->GetInDataAnchor(0));
   }
+  /* 设置一个Graph，使其拥有如下网络结构
+  *          HcomBroadcast
+  *           /    |
+  *               Netoutput
+  */
+  void HcomOutputSuspend(ComputeGraphPtr &graph) {
+    auto desc_ptr = MakeShared<ge::GeTensorDesc>();
+    auto desc = *desc_ptr;
+
+    OpDescPtr op_desc_input = MakeShared<OpDesc>("HcomBroadcast", HCOMBROADCAST);
+    op_desc_input->AddOutputDesc(desc);
+    op_desc_input->AddOutputDesc(desc);
+
+    OpDescPtr op_desc_out = MakeShared<OpDesc>("Netoutput", NETOUTPUT);
+    op_desc_out->AddInputDesc(desc);
+
+    vector<int> connect_output = {1};
+    AttrUtils::SetListInt(op_desc_input, ATTR_NAME_NODE_CONNECT_OUTPUT, connect_output);
+    bool attr_no_task = false;
+    ge::AttrUtils::SetBool(op_desc_input, ATTR_NAME_NOTASK, attr_no_task);
+    bool is_output_continuous = true;
+    ge::AttrUtils::SetBool(op_desc_input, ATTR_NAME_CONTINUOUS_OUTPUT, is_output_continuous);
+    op_desc_input->SetOutputOffset({0, 1024});
+    op_desc_out->SetInputOffset({0});
+
+    NodePtr hcom_node = graph->AddNode(op_desc_input);
+    NodePtr out_node = graph->AddNode(op_desc_out);
+    GraphUtils::AddEdge(hcom_node->GetOutDataAnchor(1), out_node->GetInDataAnchor(0));
+  }
 };
 
 TEST_F(UTEST_graph_passes_set_input_output_offset_pass, SetInputOffset_succ){
@@ -192,6 +221,27 @@ TEST_F(UTEST_graph_passes_set_input_output_offset_pass, SetOutputOffsetForHcom_s
   ge::ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test");
   MakeGraphDataInParent4(graph);
   graph->TopologicalSorting();
+  SetInputOutputOffsetPass setInputOutputOffsetPass;
+  Status ret = setInputOutputOffsetPass.Run(graph);
+  EXPECT_EQ(ret, ge::SUCCESS);
+}
+
+TEST_F(UTEST_graph_passes_set_input_output_offset_pass, SetOutputOffsetForHcom_HcomOutputSuspend){
+  ge::ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test");
+  HcomOutputSuspend(graph);
+  graph->TopologicalSorting();
+  SetInputOutputOffsetPass setInputOutputOffsetPass;
+  Status ret = setInputOutputOffsetPass.Run(graph);
+  EXPECT_EQ(ret, ge::SUCCESS);
+}
+
+TEST_F(UTEST_graph_passes_set_input_output_offset_pass, SetOutputOffsetForHcom_HcomOutputNotConnectNetoutput){
+  ge::ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test");
+  HcomOutputSuspend(graph);
+  graph->TopologicalSorting();
+  auto hcom = graph->FindNode("HcomBroadcast");
+  vector<int> connect_output = {0};
+  AttrUtils::SetListInt(hcom->GetOpDescBarePtr(), ATTR_NAME_NODE_CONNECT_OUTPUT, connect_output);
   SetInputOutputOffsetPass setInputOutputOffsetPass;
   Status ret = setInputOutputOffsetPass.Run(graph);
   EXPECT_EQ(ret, ge::SUCCESS);

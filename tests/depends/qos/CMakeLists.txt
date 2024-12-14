@@ -25,3 +25,5 @@ target_link_libraries(qos_manager_stub
         qos_manager_headers
         runtime_headers
 )
+
+stub_module(qos_manager qos_manager_stub)

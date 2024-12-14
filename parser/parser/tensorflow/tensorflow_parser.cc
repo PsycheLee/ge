@@ -48,6 +48,7 @@
 #include "register/scope/scope_pass_registry_impl.h"
 #include "parser/common/auto_mapping_subgraph_io_index_func.h"
 #include "graph/def_types.h"
+#include "common/checker.h"
 
 using ge::OpParserFactory;
 using ge::Pb2Json;
@@ -2479,13 +2480,11 @@ Status TensorFlowModelParser::ParseProto(const std::vector<std::string> &partiti
         if (iter == const_value_map.end()) {
           continue;
         }
-        auto attr_iter = node.mutable_attr()->find("value");
-        if (attr_iter == node.mutable_attr()->end()) {
-          GELOGE(FAILED, "Can't not find value attribute of node[%s]", node.name().c_str());
-          return FAILED;
-        }
-        domi::tensorflow::TensorProto *tensor = attr_iter->second.mutable_tensor();
-        tensor->set_tensor_content(iter->second);
+        domi::tensorflow::TensorProto tensor;
+        GE_ASSERT_TRUE(tensor.ParseFromString(iter->second));
+        domi::tensorflow::AttrValue attr;
+        *attr.mutable_tensor() = tensor;
+        node.mutable_attr()->insert({"value", attr});
       }
     }
   }

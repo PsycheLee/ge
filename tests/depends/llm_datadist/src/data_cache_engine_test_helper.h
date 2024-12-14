@@ -116,7 +116,7 @@ class DataCacheEngineTestContext {
  public:
   void Finalize();
 
-  void Initialize(size_t pool_size = 102428800);
+  void Initialize(size_t pool_size = 102428800, bool use_host_pool = false);
 
   llm::CommEntity &GetCommEntry();
 
@@ -133,9 +133,10 @@ class DataCacheEngineTestContext {
 
 class DataCacheEngineTestRunner {
  public:
-  explicit DataCacheEngineTestRunner(size_t pool_size = 2 * 1024 * 1024) {
+  explicit DataCacheEngineTestRunner(size_t pool_size = 2 * 1024 * 1024, bool use_host_pool = false) {
     src_test_context_.Initialize(pool_size);
-    dst_test_context_.Initialize(pool_size);
+    dst_test_context_.Initialize(pool_size, use_host_pool);
+    alloc_host_mem_ = use_host_pool;
     llm::DataCacheEngineTestContext::LinkEntities(src_test_context_.GetCommEntry(), dst_test_context_.GetCommEntry());
   }
 
@@ -170,7 +171,7 @@ class DataCacheEngineTestRunner {
     auto &cache_engine = src_or_dst ? src_test_context_.CacheEngine() : dst_test_context_.CacheEngine();
     auto &cache = src_or_dst ? src_cache_ : dst_cache_;
     auto &host_buffers = src_or_dst ? src_host_buffers_ : dst_host_buffers_;
-    if (cache_desc.placement == 1 && (!register_dev_mem_)) {
+    if ((cache_desc.placement == 1 && (!register_dev_mem_))|| (cache_desc.placement == 0 && alloc_host_mem_)) {
       ASSERT_EQ(cache_engine.Allocate(cache_desc, cache_keys, cache), ge::SUCCESS);
     } else {
       cache.per_device_tensor_addrs.resize(1);
@@ -207,13 +208,28 @@ class DataCacheEngineTestRunner {
     return dst_test_context_.CacheEngine().PullCache(dst_cache_.cache_id, pull_cache_key, pull_cache_param);
   }
 
-  void GetCacheData(std::vector<int32_t> &pull_result, size_t tensor_index = 0) {
-    auto pulled_data = reinterpret_cast<int32_t *>(dst_cache_.per_device_tensor_addrs[0][tensor_index]);
+  ge::Status RunTransfer(const llm::TransferCacheConfig &transfer_cache_config,
+                         const llm::TransferBlockConfig &transfer_block_config) {
+    return src_test_context_.CacheEngine().TransferCache(0, transfer_cache_config, transfer_block_config);
+  }
+
+    void GetCacheData(std::vector<int32_t> &pull_result, size_t tensor_index = 0) {
+      auto pulled_data = reinterpret_cast<int32_t *>(dst_cache_.per_device_tensor_addrs[0][tensor_index]);
+    memcpy(pull_result.data(), pulled_data, sizeof(int32_t) * pull_result.size());
+  }
+
+  static void GetTransferCacheData(const llm::TransferCacheConfig &transfer_cache_config,
+                                   std::vector<int32_t> &pull_result) {
+    auto pulled_data = reinterpret_cast<int32_t *>(transfer_cache_config.dst_addrs[0]);
     memcpy(pull_result.data(), pulled_data, sizeof(int32_t) * pull_result.size());
   }
 
   const Cache &GetDstCache() const {
     return dst_cache_;
+  }
+
+  const Cache &GetSrcCache() const {
+    return src_cache_;
   }
 
   DataCacheEngineTestContext &GetSrcTestContext() {
@@ -232,6 +248,7 @@ class DataCacheEngineTestRunner {
   llm::Cache src_cache_;
   llm::Cache dst_cache_;
   bool register_dev_mem_ = false;
+  bool alloc_host_mem_ = false;
 };
 }  // namespace llm
 

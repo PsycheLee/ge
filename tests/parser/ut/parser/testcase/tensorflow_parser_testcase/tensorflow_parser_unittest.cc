@@ -69,6 +69,7 @@
 #include "inc/register/scope/scope_pass_registry_impl.h"
 #include "register/scope/scope_fusion_pass_register.h"
 #include "common/op_map.h"
+#include "graph/ge_tensor.h"
 #undef protected
 #undef private
 #include "depends/mmpa/src/parser_mmpa_stub.h"
@@ -1426,32 +1427,26 @@ TEST_F(UtestTensorflowParser, parser_ParseProtoWithSubgraphWithConstValue)
   auto add = graph_def.add_node();
   const1->set_name("const1");
   const1->set_op("Const");
-  const2->set_name("const2");
-  const2->set_op("Const");
-  add->set_name("Add");
-  add->set_op("Add");
-  add->add_input("const1");
-  add->add_input("const0");
   std::string root_proto = graph_def.SerializeAsString();
   domi::GetGraphCallbackV3 callback(&getGraphCallbackV3);
   TensorFlowModelParser parser;
   std::vector<ge::AscendString> partition_graph{ge::AscendString(root_proto.c_str(), root_proto.length())};
   std::map<ge::AscendString, ge::AscendString> const_value_map;
-  const_value_map.insert({"abc", "abc"});
+  TensorProto tensor_proto;
+  tensor_proto.set_dtype(domi::tensorflow::DT_FLOAT);
+  tensor_proto.add_float_val(2.0);
+  std::string tensor_str = tensor_proto.SerializeAsString();
+  const_value_map.insert({"const1", ge::AscendString(tensor_str.c_str(), tensor_str.size())});
   auto ret = parser.ParseProtoWithSubgraph(partition_graph, const_value_map, callback, root_graph);
-  EXPECT_NE(ret, SUCCESS);
-  const_value_map.insert({"const1", "abc"});
-  ret = parser.ParseProtoWithSubgraph(partition_graph, const_value_map, callback, root_graph);
-  EXPECT_NE(ret, SUCCESS);
-  partition_graph.push_back("kkkkkkk");
-  ret = parser.ParseProtoWithSubgraph(partition_graph, const_value_map, callback, root_graph);
-  EXPECT_NE(ret, SUCCESS);
-  partition_graph.clear();
-  ret = parser.ParseProtoWithSubgraph(partition_graph, const_value_map, callback, root_graph);
-  EXPECT_NE(ret, SUCCESS);
-  partition_graph.push_back("");
-  ret = parser.ParseProtoWithSubgraph(partition_graph, const_value_map, callback, root_graph);
-  EXPECT_NE(ret, SUCCESS);
+  EXPECT_EQ(ret, SUCCESS);
+  for (const auto &node : root_graph->GetDirectNode()) {
+    if (node->GetType() == "Constant") {
+      const auto opdesc = node->GetOpDesc();
+      ASSERT_NE(opdesc, nullptr);
+      std::shared_ptr<const ge::GeTensor> tensor = nullptr;
+      EXPECT_EQ(ge::AttrUtils::GetTensor(opdesc, "value", tensor), true);
+    }
+  }
 }
 
 TEST_F(UtestTensorflowParser, parser_ConvertToGeDataType)

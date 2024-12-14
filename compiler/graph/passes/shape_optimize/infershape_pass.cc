@@ -119,6 +119,7 @@ Status InferShapePass::Infer(NodePtr &node) {
                       node->GetType().c_str());
     GELOGE(GE_GRAPH_INFERSHAPE_FAILED, "[Call][InferShapeAndType] for node:%s(%s) failed", node->GetName().c_str(),
            node->GetType().c_str());
+    GE_DUMP(root_graph, "InferShapeBlackBox");
     return GE_GRAPH_INFERSHAPE_FAILED;
   }
   return ret;

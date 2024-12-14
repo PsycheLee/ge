@@ -16,9 +16,6 @@
 #include "ge_graph_dsl/op_desc/op_desc_cfg_box.h"
 #include "graph/op_desc.h"
 
-using ::EG_NS::Node;
-using ::EG_NS::NodeId;
-
 GE_NS_BEGIN
 
 inline const ::EG_NS::NodeId OpDescNodeBuild(const ::EG_NS::NodeId &id) {

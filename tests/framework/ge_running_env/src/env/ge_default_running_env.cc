@@ -90,7 +90,7 @@ std::vector<FakeOp> fake_ops = {
     FakeOp(SQRT).InfoStoreAndBuilder("AiCoreLib"),
     FakeOp(SQUARE).InfoStoreAndBuilder("AiCoreLib"),
     FakeOp(MUL).InfoStoreAndBuilder("AiCoreLib"),
-    FakeOp(DATA).InfoStoreAndBuilder("AiCoreLib"),
+    FakeOp(DATA).InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE"),
     FakeOp(AIPP).InfoStoreAndBuilder("AiCoreLib"),
     FakeOp(AIPPDATA).InfoStoreAndBuilder("AiCoreLib"),
     FakeOp(QUEUE_DATA).InfoStoreAndBuilder("AiCoreLib"),

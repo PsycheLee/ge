@@ -352,7 +352,19 @@ std::string DNNEngineManager::GetDNNEngineName(const ge::NodePtr &node_ptr,
     // It will be replaced by engine's check support
     uint64_t start_time = GetCurrentTimestamp();
     CheckSupportFlag flag = CheckSupportFlag::kDefault;
-    if (kernel_info_store->CheckSupported(node_ptr, unsupported_reason, flag)) {
+    bool check_support_res = true;
+    // 多线程可能存在异常，增加try catch和相应的日志为了辅助定位
+    try {
+      check_support_res = kernel_info_store->CheckSupported(node_ptr, unsupported_reason, flag);
+    } catch (std::runtime_error &e) {
+      std::ostringstream oss;
+      oss << "got an exception, op type[" << op_desc->GetType() << "],ops kernel[" << kernel_name << "], reason["
+          << e.what() << "]";
+      GELOGE(GE_GRAPH_ASSIGN_ENGINE_FAILED, "%s", oss.str().c_str());
+      unsupported_reasons.emplace(kernel_name, oss.str());
+      break;
+    }
+    if (check_support_res) {
       {
         std::lock_guard<std::mutex> lock(mutex_);
         checksupport_cost_[kernel_name] += GetCurrentTimestamp() - start_time;

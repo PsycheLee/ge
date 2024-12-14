@@ -60,7 +60,11 @@ file(GLOB_RECURSE METADEF_SRCS CONFIGURE_DEPENDS
 )
 
 list(REMOVE_ITEM METADEF_SRCS
+    "${METADEF_DIR}/graph/ascend_ir/utils/ascendir_dump_utils.cc"
+    "${METADEF_DIR}/graph/ascend_ir/utils/axis_utils.cc"
     "${METADEF_DIR}/graph/ascend_ir/utils/cg_utils.cc"
+    "${METADEF_DIR}/graph/ascend_ir/utils/dtype_transform_utils.cc"
+    "${METADEF_DIR}/graph/ascend_ir/utils/mem_utils.cc"
     "${METADEF_DIR}/graph/ascend_ir/core/ascend_ir.cc"
     "${METADEF_DIR}/graph/ascend_ir/generator/ascir_ops_generator_main.cc"
     "${METADEF_DIR}/graph/ascend_ir/generator/ascir_register.cc"
@@ -152,6 +156,18 @@ list(REMOVE_ITEM GE_SRCS
 
 list(APPEND GE_SRCS ${GE_SUB_ENGINE_SRCS})
 
+# First of all, released version of metadef (i.e. libgraph_base.so) does NOT include this.
+# Not removing it here (from libmetadef_graph.so) will crash the test when linked together
+# with libge_compiler.so (which statically link these proto), due to "File already exists
+# in database" error of protobuf.
+#
+# Still, libgraphengine.a needs this as it includes too many stuffs.
+set(COMPILER_LINKED_PROTO_SRCS
+    "${CMAKE_BINARY_DIR}/proto/ge/proto/optimizer_priority.pb.cc"
+)
+list(REMOVE_ITEM PROTO_SRCS ${COMPILER_LINKED_PROTO_SRCS})
+list(APPEND GE_SRCS ${COMPILER_LINKED_PROTO_SRCS})
+
 add_library(graphengine_inc INTERFACE)
 target_include_directories(graphengine_inc INTERFACE
     "${CMAKE_CURRENT_SOURCE_DIR}"
@@ -208,7 +224,6 @@ add_library(metadef_graph SHARED
         ${METADEF_SRCS}
         ${PROTO_SRCS}
         )
-
 add_dependencies(metadef_graph ge)
 
 target_compile_definitions(metadef_graph PRIVATE
@@ -245,7 +260,6 @@ target_link_libraries(metadef_graph PUBLIC
 add_library(local_engine SHARED
     ${LOCAL_ENGINE_SRC}
 )
-
 add_dependencies(local_engine ge)
 
 target_include_directories(local_engine PUBLIC
@@ -336,6 +350,7 @@ add_library(graphengine STATIC
     ${PARSER_SRCS}
     ${GE_SRCS}
 )
+add_dependencies(graphengine ge)
 
 target_compile_definitions(graphengine PRIVATE
     $<$<STREQUAL:${ENABLE_OPEN_SRC},True>:ONLY_COMPILE_OPEN_SRC>
@@ -368,8 +383,6 @@ add_library(rt2_registry_static STATIC
         "${METADEF_DIR}/register/op_ct_impl_registry.cc"
         )
 
-add_dependencies(metadef_graph ge)
-
 target_compile_definitions(rt2_registry_static PRIVATE
         $<$<STREQUAL:${ENABLE_OPEN_SRC},True>:ONLY_COMPILE_OPEN_SRC>
         FMK_SUPPORT_DUMP
@@ -401,16 +414,9 @@ target_link_libraries(rt2_registry_static PUBLIC
 set_target_properties(graphengine PROPERTIES CXX_STANDARD 11)
 add_dependencies(graphengine local_engine nnengine engine_conf_json optimizer_priority_pbtxt)
 
-
-stub_module(static_mmpa mmpa_stub)
-stub_module(slog slog_stub)
-stub_module(runtime runtime_stub)
-stub_module(profapi_share profiler_stub)
-stub_module(ascend_dump profiler_stub)
 stub_module(graph metadef_graph)
 stub_module(graph_base metadef_graph)
 stub_module(error_manager metadef_graph)
 stub_module(register metadef_graph)
 stub_module(exe_graph metadef_graph)
-stub_module(qos_manager qos_manager_stub)
-
+stub_module(flow_graph metadef_graph)

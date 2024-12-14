@@ -36,6 +36,11 @@ struct EntityInfo {
   uint8_t *send_buffer_resp_flag_ptr;
   uint8_t *send_buffer_resp_ptr;
 
+  uint8_t *send_dev_buffer_req_flag_ptr;
+  uint8_t *send_dev_buffer_req_ptr;
+  uint8_t *send_dev_buffer_resp_flag_ptr;
+  uint8_t *send_dev_buffer_resp_ptr;
+
   void *remote_flag_ptr;
   void *remote_req_ptr;
   void *remote_resp_flag_ptr;
@@ -82,7 +87,7 @@ class CommEntity {
   void SetHostMemPool(LlmMemPool *host_mem_pool);
   LlmMemPool *GetHostMemPool() const;
   ge::Status BatchPutAsync(std::vector<HcclOneSideOpDesc> &op_descs, rtStream_t stream = nullptr);
-  SendStatisticInfo &GetSendStatisticInfo();
+  SendStatisticInfo &GetSendStatisticInfo(rtStream_t stream = nullptr);
   RecvStatisticInfo &GetRecvStatisticInfo();
   void Dump() const;
   ge::Status SendRequest(const FillRequestFunc &fill_request_func, rtStream_t stream);
@@ -100,6 +105,7 @@ class CommEntity {
   void SetCacheKeyToRemove(const pair<uint64_t, uint64_t> &cache_key_to_remove);
   std::mutex &GetPullMutex();
   std::mutex &GetProcessMutex();
+  void *GetTransferBuffer() const;
 
  private:
   std::mutex process_mutex_;
@@ -115,13 +121,16 @@ class CommEntity {
   HcclComm comm_;
   EntityInfo info_{};
   std::shared_ptr<ge::AlignedPtr> req_ = nullptr;
+  void *transfer_buffer_ = nullptr;
+  void *host_transfer_buffer_ = nullptr;
   std::shared_ptr<ge::AlignedPtr> resp_ = nullptr;
   std::vector<HcclMemDesc> mem_descs_{};
   std::vector<HcclMemDesc> enabled_access_mem_descs_{};
   std::vector<HcclMem> remote_mems_{};
   CacheManager *cache_manager_{};
   LlmMemPool *host_mem_pool_{};
-  SendStatisticInfo send_statistic_info_;
+  std::mutex info_mutex_;
+  std::map<rtStream_t, SendStatisticInfo> send_statistic_infos_;
   RecvStatisticInfo recv_statistic_info_;
   std::unique_ptr<DataTransferJob> data_transfer_job_;
   std::chrono::steady_clock::time_point timeout_point_;

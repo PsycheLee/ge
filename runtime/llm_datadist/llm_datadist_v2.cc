@@ -210,4 +210,24 @@ ge::Status LLMDataDistV2::CheckCapacity(const size_t seq_len) {
   GE_CHK_STATUS_RET(data_cache_engine_->CheckCapacity(seq_len), "check capacity failed, seq_len:%zu", seq_len);
   return ge::SUCCESS;
 }
+
+ge::Status LLMDataDistV2::TransferCache(const uint64_t task_id, const TransferCacheConfig &transfer_cache_config,
+                                        const TransferBlockConfig &transfer_block_config) {
+  const auto start = std::chrono::steady_clock::now();
+  GE_CHK_BOOL_RET_STATUS(is_initialized_.load(std::memory_order::memory_order_relaxed), ge::FAILED,
+                         "Llm datadist of cluster:%lu is not initialized.", cluster_id_);
+  std::lock_guard<std::mutex> lk(transfer_mutex_);
+  GE_CHK_STATUS_RET(data_cache_engine_->TransferCache(task_id, transfer_cache_config, transfer_block_config),
+                    "task:%lu of cluster:%lu transfer cache of layer[%lu] failed", task_id,
+                    transfer_cache_config.cluster_id, transfer_cache_config.layer_index);
+  const auto end = std::chrono::steady_clock::now();
+  auto &func_statistic_info = StatisticManager::GetInstance().GetFuncStatisticInfo();
+  const uint64_t cost = std::chrono::duration_cast<std::chrono::microseconds>(end - start).count();
+  StatisticManager::UpdateCost(cost, func_statistic_info.transfer_func_times,
+                               func_statistic_info.transfer_func_min_cost, func_statistic_info.transfer_func_max_cost,
+                               func_statistic_info.transfer_func_total_cost);
+  GELOGI("task:%lu of cluster:%lu transfer cache of layer[%lu] success", task_id, transfer_cache_config.cluster_id,
+         transfer_cache_config.layer_index);
+  return ge::SUCCESS;
+}
 }  // namespace llm

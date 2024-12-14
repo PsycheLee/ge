@@ -51,6 +51,10 @@ class LLMDataDistV2Wrapper {
 
   static ge::Status CheckCapacity(const size_t seq_len);
 
+  static ge::Status TransferCache(const uint64_t task_id, const TransferCacheConfigTuple &transfer_cache_param,
+                                  const TransferBlockConfigTuple &transfer_block_param =
+                                      std::make_tuple(0, std::vector<uint64_t>{}, std::vector<uint64_t>{}));
+
  private:
   static std::unique_ptr<LLMDataDistV2> llm_data_dist;
 };

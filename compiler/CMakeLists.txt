@@ -440,6 +440,7 @@ target_compile_definitions(ge_compiler PRIVATE
     FMK_SUPPORT_DUMP
     google=ascend_private
     $<$<STREQUAL:${ENABLE_OPEN_SRC},True>:ONLY_COMPILE_OPEN_SRC>
+    $<$<STREQUAL:${ENABLE_TEST},True>:FUNC_VISIBILITY>
 )
 
 target_compile_options(ge_compiler PRIVATE

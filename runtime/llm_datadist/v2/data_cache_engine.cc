@@ -8,6 +8,7 @@
  * ===================================================================================================================*/
 
 #include "v2/data_cache_engine.h"
+#include <set>
 #include "llm_datadist/llm_error_codes.h"
 #include "graph/utils/tensor_utils.h"
 #include "v2/statistic_manager.h"
@@ -15,149 +16,49 @@
 #include "llm_utils.h"
 #include "common/swap_impl.h"
 #include "cache_manager.h"
-#include "v2/d2h_data_transfer_job.h"
+#include "v2/data_transfer/d2h_data_transfer_job.h"
+#include "v2/data_transfer/layer_wise_transfer_job.h"
+#include "v2/data_transfer/data_transfer_client.h"
 
 namespace llm {
 namespace {
 constexpr size_t kMaxDimNum = 32U;
-constexpr uint32_t kDefaultNum = 1U;
-constexpr size_t kSrcAndDstNum = 2U;
-constexpr uint64_t kDefaultMetaMemSize = 1024U * 1024U;
-constexpr uint32_t kFlagSize = 8U;
+constexpr size_t kAlignment = 4096U;
+constexpr size_t kOneLayerCacheNum = 2UL;
 
-ge::Status FindContiguousBlocks(const std::vector<uint64_t> &src_blocks, const std::vector<uint64_t> &dst_blocks,
-                                std::vector<std::vector<std::pair<int64_t, int64_t>>> &result) {
-  GE_CHK_BOOL_RET_STATUS(src_blocks.size() == dst_blocks.size(), ge::LLM_PARAM_INVALID,
-                         "src_block num:%zu not match dst_block num:%zu", src_blocks.size(), dst_blocks.size());
-  std::vector<std::pair<int64_t, int64_t>> block_mapping;
-  for (size_t i = 0UL; i < src_blocks.size(); ++i) {
-    block_mapping.emplace_back(std::make_pair(src_blocks[i], dst_blocks[i]));
-  }
-  LLMUtils::FindContiguousBlockIndexPair(block_mapping, result);
-  return ge::SUCCESS;
-}
-
-ge::Status SetBufferInfoCount(const PullCacheParam &pull_cache_param,
-                              uint32_t &buffer_info_count,
-                              uint32_t &is_pull_block,
-                              std::vector<std::vector<std::pair<int64_t, int64_t>>> &contiguous_blocks_pair) {
-  GE_CHK_BOOL_RET_STATUS(pull_cache_param.prompt_blocks.empty() || !pull_cache_param.decoder_blocks.empty(),
-                         ge::LLM_PARAM_INVALID, "currently not support pull from discrete to continuous");
-  if (pull_cache_param.decoder_blocks.empty()) {
-    buffer_info_count = 1U;
-    GELOGD("enter pull from contiguous to contiguous");
-  } else if (pull_cache_param.prompt_blocks.empty()) {
-    for (size_t i = 0UL; i < pull_cache_param.decoder_blocks.size(); ++i) {
-      std::vector<std::pair<int64_t, int64_t>> block_pair{std::make_pair(i, pull_cache_param.decoder_blocks[i])};
-      contiguous_blocks_pair.emplace_back(std::move(block_pair));
-      buffer_info_count = contiguous_blocks_pair.size();
+ge::Status ParseMemoryPoolConfig(const std::string &mem_pool_config, size_t &pool_size, size_t &page_shift) {
+  const std::string &json_str = mem_pool_config;
+  nlohmann::json json_obj;
+  try {
+    json_obj = nlohmann::json::parse(json_str);
+    GE_CHK_BOOL_RET_STATUS(json_obj.at("memory_size").is_number_unsigned(), ge::LLM_PARAM_INVALID,
+                           "memory_size is not an unsigned integer: config = %s", json_str.c_str());
+    pool_size = json_obj.at("memory_size").get<size_t>();
+    if (json_obj.contains("page_shift")) {
+      GE_CHK_BOOL_RET_STATUS(json_obj.at("page_shift").is_number_unsigned(), ge::LLM_PARAM_INVALID,
+                             "page_shift is not an unsigned integer: config = %s", json_str.c_str());
+      page_shift = json_obj.at("page_shift").get<size_t>();
     }
-    GELOGD("enter pull from contiguous to discrete");
-  } else {
-    is_pull_block = 1;
-    GE_CHK_STATUS_RET(
-        FindContiguousBlocks(pull_cache_param.prompt_blocks, pull_cache_param.decoder_blocks, contiguous_blocks_pair),
-        "find contiguous blocks failed");
-    buffer_info_count = contiguous_blocks_pair.size();
-    GELOGD("enter pull from discrete to discrete");
-  }
-
-  GELOGI("transfer_cache_req set buffer info count is:%u", buffer_info_count);
-  return ge::SUCCESS;
-}
-
-void SetDstAddr(const PullCacheParam &pull_cache_param, const CacheEntry &cache_entry,
-                TransferCacheReq &transfer_cache_req) {
-  for (uint32_t i = 0U; i < transfer_cache_req.dst_addr_count; ++i) {
-    if (pull_cache_param.decoder_blocks.empty()) {
-      transfer_cache_req.transfer_infos[i].dst_addr = ge::ValueToPtr(ge::PtrToValue(cache_entry.cache_addrs[i].get()) +
-                                                                     pull_cache_param.batch_index * cache_entry.stride);
-      // todo 地址打印上库删除
-      GELOGI("transfer_cache_req set %uth dst_addr:%lu", i,
-             reinterpret_cast<uintptr_t>(transfer_cache_req.transfer_infos[i].dst_addr));
-    } else {
-      transfer_cache_req.block_size = cache_entry.stride;
-      transfer_cache_req.transfer_infos[i].dst_addr = cache_entry.cache_addrs[i].get();
-      GELOGI("transfer_cache_req set block size is:%lu, set %uth dst_addr:%lu", cache_entry.stride, i,
-             reinterpret_cast<uintptr_t>(transfer_cache_req.transfer_infos[i].dst_addr));
-    }
-  }
-}
-
-ge::Status SetBufferInfo(const PullCacheParam &pull_cache_param, const CacheEntry &cache_entry,
-                         const std::vector<std::vector<std::pair<int64_t, int64_t>>> &contiguous_blocks_pair,
-                         TransferCacheReq &transfer_cache_req) {
-  const uint32_t dst_addr_count = transfer_cache_req.dst_addr_count;
-  const uint64_t pull_size = transfer_cache_req.pull_size;
-  for (uint32_t i = 0U; i < transfer_cache_req.buffer_info_count; ++i) {
-    auto &src_buffer_info = transfer_cache_req.transfer_infos[dst_addr_count + i].buffer_info;
-    auto &dst_buffer_info =
-        transfer_cache_req.transfer_infos[dst_addr_count + transfer_cache_req.buffer_info_count + i].buffer_info;
-    if (pull_cache_param.decoder_blocks.empty()) {
-      dst_buffer_info.buffer_len = pull_size;
-      dst_buffer_info.block_start_index = 0U;
-      src_buffer_info.buffer_len = pull_size;
-      src_buffer_info.block_start_index = 0U;
-      GELOGI("transfer_cache_req:[] buffer_len is:%lu, block_start_index is:%lu", dst_buffer_info.buffer_len,
-             dst_buffer_info.block_start_index);
-      break;
-    }
-    const auto &contiguous_block_pair = contiguous_blocks_pair[i];
-    const int64_t src_index = contiguous_block_pair.front().first;
-    const int64_t dst_index = contiguous_block_pair.front().second;
-    const bool is_contiguous =
-        ((contiguous_block_pair.back().first - src_index) == static_cast<int64_t>(contiguous_block_pair.size() - 1U)) &&
-        ((contiguous_block_pair.back().second - dst_index) == static_cast<int64_t>(contiguous_block_pair.size() - 1U));
-    GE_CHK_BOOL_RET_STATUS(is_contiguous, ge::LLM_PARAM_INVALID, "aggregate contiguous block failed");
-    const int64_t dst_end_index = contiguous_block_pair.back().second;
-    GE_CHK_BOOL_RET_STATUS((static_cast<uint64_t>(dst_index) < cache_entry.num_blocks) &&
-                               (static_cast<uint64_t>(dst_end_index) < cache_entry.num_blocks),
-                           ge::LLM_PARAM_INVALID, "dst block index[%ld] or [%ld] is out of range[0, %lu)", dst_index,
-                           dst_end_index, cache_entry.num_blocks);
-    src_buffer_info.buffer_len = contiguous_block_pair.size() * cache_entry.stride;
-    src_buffer_info.block_start_index = contiguous_blocks_pair[i].front().first;
-    dst_buffer_info.buffer_len = contiguous_block_pair.size() * cache_entry.stride;
-    dst_buffer_info.block_start_index = contiguous_blocks_pair[i].front().second;
-    GELOGI("transfer_cache_req: buffer_len is:%lu, src block_start_index is:%lu, dst block_start_index is:%lu",
-           src_buffer_info.buffer_len, src_buffer_info.block_start_index, dst_buffer_info.block_start_index);
+  } catch (nlohmann::json::exception &e) {
+    REPORT_CALL_ERROR("E19999", "Failed to parse memory pool config: %s", json_str.c_str());
+    GELOGE(ge::LLM_PARAM_INVALID, "Failed to parse memory pool config: \"%s\", exception = %s", json_str.c_str(),
+           e.what());
+    return ge::LLM_PARAM_INVALID;
   }
   return ge::SUCCESS;
 }
 
-ge::Status ConstructTransferInfo(const PullCacheParam &pull_cache_param, const CacheEntry &cache_entry,
-                                 const CacheKey &cache_key, const EntityPtr &comm_entity, int32_t timeout) {
-  auto &request = *ge::PtrToPtr<uint8_t, TransferCacheReq>(comm_entity->GetEntityInfo().send_buffer_req_ptr);
-  std::vector<std::vector<std::pair<int64_t, int64_t>>> contiguous_blocks_pair;
-  uint32_t buffer_info_count = 0U;
-  uint32_t is_pull_block = 0U;
-  GE_CHK_STATUS_RET(SetBufferInfoCount(pull_cache_param, buffer_info_count, is_pull_block, contiguous_blocks_pair),
-                    "set buffer_info_count failed");
-  uint64_t request_size =
-      sizeof(TransferCacheReq) + sizeof(TransferInfo) * (static_cast<uint64_t>(buffer_info_count) * kSrcAndDstNum +
-                                                         cache_entry.cache_addrs.size());
-  GE_CHK_BOOL_RET_STATUS(request_size <= (kDefaultMetaMemSize - kFlagSize), ge::LLM_PARAM_INVALID,
-                         "buffer info count[%u] is to large, request size[%lu] is out of range[0, %lu]",
-                         buffer_info_count, request_size, (kDefaultMetaMemSize - kFlagSize));
-
-  request.cache_id = cache_key.prompt_cache_id;
-  request.batch_index = cache_key.prompt_batch_index;
-  request.req_id = cache_key.req_id;
-  request.prefix_id = cache_key.prefix_id;
-  request.model_id = cache_key.model_id;
-  request.dst_addr_count = static_cast<uint32_t>(cache_entry.cache_addrs.size());
-  request.buffer_info_count = buffer_info_count;
-  request.is_pull_block = is_pull_block;
-  request.dst_placement = 1;
-  request.timeout_in_ms = timeout;
-  request.num_tensors = request.dst_addr_count;
-  request.pull_size = pull_cache_param.size > 0 ? static_cast<uint64_t>(pull_cache_param.size) : cache_entry.stride;
-  request.max_block_index = pull_cache_param.prompt_blocks.empty() ? 0UL :
-                            *std::max_element(pull_cache_param.prompt_blocks.cbegin(),
-                                              pull_cache_param.prompt_blocks.cend());
-
-  SetDstAddr(pull_cache_param, cache_entry, request);
-  GE_CHK_STATUS_RET(SetBufferInfo(pull_cache_param, cache_entry, contiguous_blocks_pair, request),
-                    "Failed to set buffer info");
+ge::Status CheckLayerRangeContinuous(const std::vector<uint64_t> &layer_range) {
+  if (layer_range.empty()) {
+    return ge::SUCCESS;
+  }
+  std::set<uint64_t> unique_elements(layer_range.begin(), layer_range.end());
+  GE_CHK_BOOL_RET_STATUS(unique_elements.size() == layer_range.size(), ge::LLM_PARAM_INVALID,
+                         "layer_range is not continuous");
+  const uint64_t min_element = *std::min_element(unique_elements.begin(), unique_elements.end());
+  const uint64_t max_element = *std::max_element(unique_elements.begin(), unique_elements.end());
+  GE_CHK_BOOL_RET_STATUS((max_element - min_element + 1) == unique_elements.size(), ge::LLM_PARAM_INVALID,
+                         "layer_range is not continuous");
   return ge::SUCCESS;
 }
 }  // namespace
@@ -196,79 +97,6 @@ ge::Status DataCacheEngine::Register(const llm::CacheDesc &cache_desc, const std
   return ge::SUCCESS;
 }
 
-ge::Status DataCacheEngine::GetResponseInfo(const EntityPtr &entity) {
-  void *resp_addr = entity->GetEntityInfo().local_resp_ptr;
-  const auto &response_info = ge::PtrToPtr<void, ResponseInfo>(resp_addr);
-  GE_ASSERT_NOTNULL(response_info);
-  // 校验response里面的数据
-  auto ret = static_cast<ge::Status>(response_info->ret_code);
-  GE_CHK_BOOL_RET_STATUS(ret == ge::SUCCESS, ret,
-                         "pull cache failed, not find kv in remote cluster[%lu]", entity->GetClusterId());
-  GELOGI("entity:%s success to receive cache", entity->GetDesc().c_str());
-  return ge::SUCCESS;
-}
-
-ge::Status DataCacheEngine::SendCacheInfoToRemote(const EntityPtr &entity) const {
-  const auto &entity_info = entity->GetEntityInfo();
-  const auto &request = *ge::PtrToPtr<uint8_t, TransferCacheReq>(entity->GetEntityInfo().send_buffer_req_ptr);
-  uint64_t request_size = sizeof(TransferCacheReq) +
-                          sizeof(TransferInfo) * (static_cast<uint64_t>(request.buffer_info_count) * kSrcAndDstNum +
-                                                  request.dst_addr_count);
-  GELOGI("transfer_cache_req size:%lu", request_size);
-  int8_t *local_flag_ptr = ge::PtrToPtr<void, int8_t>(entity_info.send_buffer_req_flag_ptr);
-  *local_flag_ptr = 1;
-  // put reqinfo
-  std::vector<HcclOneSideOpDesc> cache_info_hccl_desc{HcclOneSideOpDesc{
-      entity_info.send_buffer_req_ptr, entity_info.remote_req_ptr, request_size, HCCL_DATA_TYPE_INT8}};
-  GE_CHK_STATUS_RET(entity->BatchPutAsync(cache_info_hccl_desc, req_stream_),
-                    "put cache info to remote_cluster[%lu] failed", entity->GetClusterId());
-
-  // put flag
-  std::vector<HcclOneSideOpDesc> flag_hccl_desc{HcclOneSideOpDesc{
-      entity_info.send_buffer_req_flag_ptr, entity_info.remote_flag_ptr, sizeof(int8_t), HCCL_DATA_TYPE_INT8}};
-  GE_CHK_STATUS_RET(entity->BatchPutAsync(flag_hccl_desc, req_stream_),
-                    "put cache info flag to remote_cluster[%lu] failed", entity->GetClusterId());
-
-  auto &send_statistic_info = entity->GetSendStatisticInfo();
-  send_statistic_info.req_info_put_times++;
-  return ge::SUCCESS;
-}
-
-ge::Status DataCacheEngine::SynchronizeStreamTask(const EntityPtr &entity, const TimePoint &start_time) const {
-  GE_ASSERT_RT_OK(rtStreamSynchronizeWithTimeout(req_stream_, sync_cache_timeout_));
-  void *local_sync_flag_addr = entity->GetEntityInfo().local_resp_flag_ptr;
-  int8_t *local_sync_flag = ge::PtrToPtr<void, int8_t>(local_sync_flag_addr);
-
-  while (true) {
-    const int8_t flag = *local_sync_flag;
-    if (flag == 1) {
-      auto &recv_statistic_info = entity->GetRecvStatisticInfo();
-      recv_statistic_info.sync_flag_get_times++;
-      GELOGI("entity:%s get sync flag success:%u", entity->GetDesc().c_str(), flag);
-      break;
-    }
-    const auto &current_time = std::chrono::steady_clock::now();
-    const uint64_t duration = std::chrono::duration_cast<std::chrono::milliseconds>(current_time - start_time).count();
-    if (duration > static_cast<uint64_t>(sync_cache_timeout_)) {
-      GELOGE(ge::LLM_TIMEOUT, "entity:%s synchronize timeout, time:%lu", entity->GetDesc().c_str(), duration);
-      return ge::LLM_TIMEOUT;
-    }
-  }
-  entity->ClearResponseFlags();
-  GELOGI("entity:%s synchronize success", entity->GetDesc().c_str());
-  return ge::SUCCESS;
-}
-
-ge::Status DataCacheEngine::PullCacheFromRemote(const EntityPtr &entity, const TimePoint &start_time) const {
-  GE_CHK_STATUS_RET(SendCacheInfoToRemote(entity), "send cache info to remote cluster:%lu failed",
-                    entity->GetClusterId());
-
-  GE_CHK_STATUS_RET(SynchronizeStreamTask(entity, start_time), "pull cache timeout");
-
-  GE_CHK_STATUS_RET(GetResponseInfo(entity), "get response failed from remote cluster:%lu", entity->GetClusterId());
-  return ge::SUCCESS;
-}
-
 ge::Status DataCacheEngine::PullCache(int64_t cache_id, const CacheKey &cache_key,
                                       const PullCacheParam &pull_cache_param) {
   const auto start = std::chrono::steady_clock::now();
@@ -295,10 +123,9 @@ ge::Status DataCacheEngine::PullCache(int64_t cache_id, const CacheKey &cache_ke
     D2HDataTransferClient client(*entity, req_stream_);
     return client.PullCache(cache_entry, cache_key, pull_cache_param, sync_cache_timeout_);
   }
-
-  GE_CHK_STATUS_RET(ConstructTransferInfo(pull_cache_param, cache_entry, cache_key, entity, sync_cache_timeout_));
-  GE_CHK_STATUS_RET(PullCacheFromRemote(entity, start), "Failed to pull kv from remote cluster:%lu",
-                    cache_key.prompt_cluster_id);
+  DataTransferClient client(*entity, req_stream_);
+  GE_CHK_STATUS_RET(client.PullCache(cache_entry, cache_key, pull_cache_param, sync_cache_timeout_),
+                    "Failed to pull kv from remote cluster:%lu", cache_key.prompt_cluster_id);
   return ge::SUCCESS;
 }
 
@@ -333,6 +160,9 @@ void DataCacheEngine::Finalize() const{
   if (req_stream_ != nullptr) {
     (void)rtStreamDestroy(req_stream_);
   }
+  if (transfer_stream_ != nullptr) {
+    (void)rtStreamDestroy(transfer_stream_);
+  }
   if (device_id_ != -1) {
     (void)rtDeviceReset(device_id_);
   }
@@ -346,30 +176,16 @@ void DataCacheEngine::SetCacheManager(CacheManager *cache_manager) {
   cache_manager_ = cache_manager;
 }
 
-ge::Status DataCacheEngine::InitializeMemoryPool(const std::map<ge::AscendString, ge::AscendString> &options) {
+ge::Status DataCacheEngine::InitializeDeviceMemoryPool(const std::map<ge::AscendString, ge::AscendString> &options) {
   const auto it = options.find(LLM_OPTION_MEM_POOL_CONFIG);
   if (it == options.cend()) {
     GELOGI("memory pool is not enabled");
     return ge::SUCCESS;
   }
   const std::string &json_str = it->second.GetString();
-  nlohmann::json json_obj;
   size_t page_shift = 16U;  // 64KB by default
-  try {
-    json_obj = nlohmann::json::parse(json_str);
-    GE_CHK_BOOL_RET_STATUS(json_obj.at("memory_size").is_number_unsigned(), ge::LLM_PARAM_INVALID,
-                           "memory_size is not an unsigned integer: config = %s", json_str.c_str());
-    npu_pool_size_ = json_obj.at("memory_size").get<size_t>();
-    if (json_obj.contains("page_shift")) {
-      GE_CHK_BOOL_RET_STATUS(json_obj.at("page_shift").is_number_unsigned(), ge::LLM_PARAM_INVALID,
-                             "page_shift is not an unsigned integer: config = %s", json_str.c_str() );
-      page_shift = json_obj.at("page_shift").get<size_t>();
-    }
-  } catch (nlohmann::json::exception &e) {
-    REPORT_CALL_ERROR("E19999", "Failed to parse memory pool config: %s", json_str.c_str());
-    GELOGE(ge::LLM_PARAM_INVALID, "Failed to parse memory pool config: \"%s\", exception = %s", json_str.c_str(), e.what());
-    return ge::LLM_PARAM_INVALID;
-  }
+  GE_CHK_STATUS_RET(ParseMemoryPoolConfig(json_str, npu_pool_size_, page_shift), "parse %s failed",
+                    LLM_OPTION_MEM_POOL_CONFIG);
   gert::ScalableConfig config{};
   config.page_idem_num = page_shift;
   config.page_mem_size_total_threshold = npu_pool_size_;
@@ -377,21 +193,58 @@ ge::Status DataCacheEngine::InitializeMemoryPool(const std::map<ge::AscendString
   GE_CHECK_NOTNULL(npu_mem_pool_, "Failed to create memory pool");
   GE_CHK_BOOL_RET_STATUS(
       rtMalloc(&npu_pool_memory_, npu_pool_size_, RT_MEMORY_HBM, GE_MODULE_NAME_U16) == RT_ERROR_NONE,
-      ge::LLM_DEVICE_OUT_OF_MEMORY,
-      "Failed to allocate memory for memory_pool, config = %s", json_str.c_str());
+      ge::LLM_DEVICE_OUT_OF_MEMORY, "Failed to allocate memory for memory_pool, config = %s", json_str.c_str());
   GE_CHK_STATUS_RET(npu_mem_pool_->Initialize(npu_pool_memory_, npu_pool_size_),
                     "Failed to initialize memory pool, config = %s", json_str.c_str());
   GE_CHK_STATUS(
       comm_entity_manager_->RegisterCommMemAddr(npu_pool_memory_, npu_pool_size_, HcclMemType::HCCL_MEM_TYPE_DEVICE));
-  cache_manager_->SetLlmMemPool(npu_mem_pool_.get());
-  GELOGI("memory_size = %lu B, page_shift = %zu, page_size = %lu B", npu_pool_size_, page_shift, (1UL << page_shift));
+  cache_manager_->SetNpuMemPool(npu_mem_pool_.get());
+  GELOGI("npu memory_size = %lu B, page_shift = %zu, page_size = %lu B", npu_pool_size_, page_shift,
+         (1UL << page_shift));
+  return ge::SUCCESS;
+}
+
+ge::Status DataCacheEngine::InitializeHostMemoryPool(const std::map<ge::AscendString, ge::AscendString> &options) {
+  const auto it = options.find(LLM_OPTION_HOST_MEM_POOL_CONFIG);
+  if (it == options.cend()) {
+    GELOGI("host memory pool is not enabled");
+    return ge::SUCCESS;
+  }
+  const std::string &json_str = it->second.GetString();
+  size_t page_shift = 16U;  // 64KB by default
+  size_t host_pool_size = 0UL;
+  GE_CHK_STATUS_RET(ParseMemoryPoolConfig(json_str, host_pool_size, page_shift), "parse %s failed",
+                    LLM_OPTION_HOST_MEM_POOL_CONFIG);
+  gert::ScalableConfig config{};
+  config.page_idem_num = page_shift;
+  config.page_mem_size_total_threshold = host_pool_size;
+  host_mem_pool_ = ge::MakeUnique<LlmMemPool>(config);
+  GE_CHECK_NOTNULL(host_mem_pool_);
+  host_pool_memory_ = ge::MakeShared<ge::AlignedPtr>(host_pool_size, kAlignment);
+  GE_CHECK_NOTNULL(host_pool_memory_);
+  GE_CHK_STATUS_RET(host_mem_pool_->Initialize(host_pool_memory_->MutableGet(), host_pool_size),
+                    "Failed to initialize host memory pool, config = %s", json_str.c_str());
+  GE_CHK_STATUS_RET(
+      comm_entity_manager_->RegisterCommMemAddr(host_pool_memory_->MutableGet(), host_pool_size, HCCL_MEM_TYPE_HOST));
+  cache_manager_->SetHostMemPool(host_mem_pool_.get());
+  GELOGI("host memory_size = %lu B, page_shift = %zu, page_size = %lu B", host_pool_size, page_shift,
+         (1UL << page_shift));
+  return ge::SUCCESS;
+}
+
+ge::Status DataCacheEngine::InitializeMemoryPool(const std::map<ge::AscendString, ge::AscendString> &options) {
+  GE_CHK_STATUS_RET(InitializeDeviceMemoryPool(options), "initialize device memory pool failed");
+  GE_CHK_STATUS_RET(InitializeHostMemoryPool(options), "initialize host memory pool failed");
   return ge::SUCCESS;
 }
 
 ge::Status DataCacheEngine::Allocate(const CacheDesc &cache_desc, const vector<CacheKey> &cache_keys, Cache &cache) {
-  GE_CHK_BOOL_RET_STATUS(npu_pool_memory_ != nullptr, ge::LLM_FEATURE_NOT_ENABLED, "memory pool is not enabled");
-  GE_CHK_BOOL_RET_STATUS(cache_desc.placement == static_cast<uint32_t>(CachePlacement::DEVICE), ge::LLM_PARAM_INVALID,
-                         "Allocating host cache is not supported");
+  GE_CHK_BOOL_RET_STATUS(((npu_pool_memory_ != nullptr) || (host_pool_memory_ != nullptr)), ge::LLM_FEATURE_NOT_ENABLED,
+                         "memory pool is not enabled");
+  GE_CHK_BOOL_RET_STATUS(
+      ((npu_pool_memory_ != nullptr) && (cache_desc.placement == static_cast<uint32_t>(CachePlacement::DEVICE))) ||
+          ((host_pool_memory_ != nullptr) && (cache_desc.placement == static_cast<uint32_t>(CachePlacement::HOST))),
+      ge::LLM_PARAM_INVALID, "placement must be set that matches memory pool config");
   GE_CHK_BOOL_RET_STATUS(!cache_desc.shape.empty() && (cache_desc.shape.size() < kMaxDimNum), ge::LLM_PARAM_INVALID,
                          "Invalid shape: %s, dim_num (%zu) must be in range [1, 33)",
                          ge::ToString(cache_desc.shape).c_str(), cache_desc.shape.size());
@@ -404,12 +257,14 @@ ge::Status DataCacheEngine::Allocate(const CacheDesc &cache_desc, const vector<C
 }
 
 ge::Status DataCacheEngine::Deallocate(int64_t cache_id) const{
-  GE_CHK_BOOL_RET_STATUS(npu_pool_memory_ != nullptr, ge::LLM_FEATURE_NOT_ENABLED, "memory pool is not enabled");
+  GE_CHK_BOOL_RET_STATUS((npu_pool_memory_ != nullptr) || (host_pool_memory_ != nullptr), ge::LLM_FEATURE_NOT_ENABLED,
+                         "memory pool is not enabled");
   return cache_manager_->Deallocate(cache_id);
 }
 
 ge::Status DataCacheEngine::RemoveCacheKey(const CacheKey &cache_key) const {
-  GE_CHK_BOOL_RET_STATUS(npu_pool_memory_ != nullptr, ge::LLM_FEATURE_NOT_ENABLED, "memory pool is not enabled");
+  GE_CHK_BOOL_RET_STATUS((npu_pool_memory_ != nullptr) || (host_pool_memory_ != nullptr), ge::LLM_FEATURE_NOT_ENABLED,
+                         "memory pool is not enabled");
   return cache_manager_->RemoveCacheKey(cache_key);
 }
 
@@ -427,8 +282,8 @@ ge::Status DataCacheEngine::CheckCapacity(size_t size) {
 
 ge::Status DataCacheEngine::CheckParam(const CacheEntry &cache_entry, const PullCacheParam &pull_cache_param) {
   GE_CHK_BOOL_RET_STATUS(pull_cache_param.batch_index < cache_entry.batch_size, ge::LLM_PARAM_INVALID,
-                         "dst_batch_index:%u out of range [0, %u)",
-                         pull_cache_param.batch_index, cache_entry.batch_size);
+                         "dst_batch_index:%u out of range [0, %u)", pull_cache_param.batch_index,
+                         cache_entry.batch_size);
   if (pull_cache_param.decoder_blocks.empty()) {
     GE_CHK_BOOL_RET_STATUS(cache_entry.num_blocks == 0,
                            ge::LLM_PARAM_INVALID,
@@ -447,8 +302,8 @@ ge::Status DataCacheEngine::CheckParam(const CacheEntry &cache_entry, const Pull
     for (const auto block_index : pull_cache_param.decoder_blocks) {
       GE_CHK_BOOL_RET_STATUS(block_index < cache_entry.num_blocks,
                              ge::LLM_PARAM_INVALID,
-                             "local block index out of bound, index = %lu, num_blocks = %lu",
-                             block_index, cache_entry.num_blocks);
+                             "local block index out of bound, index = %lu, num_blocks = %lu", block_index,
+                             cache_entry.num_blocks);
     }
     GE_CHK_BOOL_RET_STATUS(pull_cache_param.prompt_blocks.empty() ||
         (pull_cache_param.decoder_blocks.size() == pull_cache_param.prompt_blocks.size()),
@@ -457,6 +312,76 @@ ge::Status DataCacheEngine::CheckParam(const CacheEntry &cache_entry, const Pull
                            pull_cache_param.prompt_blocks.size(),
                            pull_cache_param.decoder_blocks.size());
   }
+  GE_CHK_STATUS_RET(CheckLayerRange(cache_entry, pull_cache_param), "layer range is invalid");
+  return ge::SUCCESS;
+}
+
+ge::Status DataCacheEngine::CheckLayerRange(const CacheEntry &cache_entry, const PullCacheParam &pull_cache_param) {
+  const size_t num_layers = cache_entry.cache_addrs.size() / kOneLayerCacheNum;
+  const size_t remainder = cache_entry.cache_addrs.size() % kOneLayerCacheNum;
+  if ((!pull_cache_param.src_tensor_indices.empty()) || (!pull_cache_param.dst_tensor_indices.empty())) {
+    GE_CHK_BOOL_RET_STATUS(remainder == 0U, ge::LLM_PARAM_INVALID,
+                           "When using layer wise transfer, the number[%zu] of caches must be a multiple of 2.",
+                           cache_entry.cache_addrs.size());
+  }
+  GE_CHK_STATUS_RET(CheckLayerRangeContinuous(pull_cache_param.src_tensor_indices),
+                    "src_layer_range is not continuous");
+  GE_CHK_STATUS_RET(CheckLayerRangeContinuous(pull_cache_param.dst_tensor_indices),
+                    "dst_layer_range is not continuous");
+  if ((!pull_cache_param.src_tensor_indices.empty()) && (!pull_cache_param.dst_tensor_indices.empty())) {
+    GE_CHK_BOOL_RET_STATUS(pull_cache_param.src_tensor_indices.size() == pull_cache_param.dst_tensor_indices.size(),
+                           ge::LLM_PARAM_INVALID, "src_layer_range size[%zu] is not match dst_layer_range size[%zu]",
+                           pull_cache_param.src_tensor_indices.size(), pull_cache_param.dst_tensor_indices.size());
+    GE_CHK_BOOL_RET_STATUS(pull_cache_param.dst_tensor_indices.size() <= num_layers, ge::LLM_PARAM_INVALID,
+                           "dst_layer_range size[%zu] is out of range[0, %zu]",
+                           pull_cache_param.dst_tensor_indices.size(), num_layers);
+    GE_CHK_BOOL_RET_STATUS(
+        (pull_cache_param.dst_tensor_indices.front() < num_layers) &&
+            (pull_cache_param.dst_tensor_indices.back() < num_layers),
+        ge::LLM_PARAM_INVALID, "dst_layer_range start index[%lu] or end index[%lu] is out of range[0, %zu)",
+        pull_cache_param.dst_tensor_indices.front(), pull_cache_param.dst_tensor_indices.back(), num_layers);
+  } else if (!pull_cache_param.src_tensor_indices.empty()) {
+    GE_CHK_BOOL_RET_STATUS(pull_cache_param.src_tensor_indices.size() == num_layers,
+                           ge::LLM_PARAM_INVALID, "src_layer_range size[%zu] is not match dst_num_tensors size[%zu]",
+                           pull_cache_param.src_tensor_indices.size(), cache_entry.cache_addrs.size());
+  } else if (!pull_cache_param.dst_tensor_indices.empty()) {
+    GE_CHK_BOOL_RET_STATUS(pull_cache_param.dst_tensor_indices.size() <= num_layers, ge::LLM_PARAM_INVALID,
+                           "dst_layer_range size[%zu] is out of range[1, %zu]",
+                           pull_cache_param.dst_tensor_indices.size(), num_layers);
+    GE_CHK_BOOL_RET_STATUS(
+        (pull_cache_param.dst_tensor_indices.front() < num_layers) &&
+            (pull_cache_param.dst_tensor_indices.back() < num_layers),
+        ge::LLM_PARAM_INVALID, "dst_layer_range start index[%lu] or end index[%lu] is out of range[0, %zu)",
+        pull_cache_param.dst_tensor_indices.front(), pull_cache_param.dst_tensor_indices.back(), num_layers);
+  } else {
+    // default
+  }
+  return ge::SUCCESS;
+}
+
+ge::Status DataCacheEngine::TransferCache(const uint64_t task_id, const TransferCacheConfig &transfer_cache_config,
+                                          const TransferBlockConfig &transfer_block_config) {
+  // cache_id is local, find local addr by cache_id
+  CacheEntry cache_entry;
+  GE_CHK_BOOL_RET_STATUS(cache_manager_->GetCacheEntry(transfer_cache_config.src_cache_id, cache_entry),
+                         ge::LLM_KV_CACHE_NOT_EXIST, "cache id:%ld not found", transfer_cache_config.src_cache_id);
+
+  const auto entity = comm_entity_manager_->GetEntityByRemoteClusterId(transfer_cache_config.cluster_id);
+  GE_CHK_BOOL_RET_STATUS(entity != nullptr, ge::LLM_NOT_YET_LINK,
+                         "current cluster is not linked with remote cluster:%lu", transfer_cache_config.cluster_id);
+
+  rtError_t ret = RT_ERROR_NONE;
+  std::call_once(create_stream_once_flag_, [&ret, this]() {
+    ret = rtStreamCreateWithFlags(&transfer_stream_, RT_STREAM_PRIORITY_DEFAULT,
+                                  RT_STREAM_FAST_LAUNCH | RT_STREAM_FAST_SYNC);
+  });
+  GE_ASSERT_RT_OK(ret, "create transfer stream failed");
+  GE_ASSERT_NOTNULL(transfer_stream_, "transfer stream is nullptr");
+  LayerWiseTransferJob layer_wise_transfer_job(*entity, transfer_stream_);
+  GE_CHK_STATUS_RET(layer_wise_transfer_job.TransferCache(cache_entry, transfer_cache_config, transfer_block_config,
+                                                          sync_cache_timeout_),
+                    "task:%lu of cluster:%lu transfer cache of layer[%lu] failed", task_id,
+                    transfer_cache_config.cluster_id, transfer_cache_config.layer_index);
   return ge::SUCCESS;
 }
 }  // namespace llm

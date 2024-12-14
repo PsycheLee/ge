@@ -37,6 +37,7 @@ file(GLOB LLM_SRC_LIST
         "${CMAKE_CURRENT_LIST_DIR}/v2/*.cc"
         "${CMAKE_CURRENT_LIST_DIR}/v2/fsm/*.cc"
         "${CMAKE_CURRENT_LIST_DIR}/v2/utils/*.cc"
+        "${CMAKE_CURRENT_LIST_DIR}/v2/data_transfer/*.cc"
         "${CMAKE_CURRENT_LIST_DIR}/common/*.cc"
         "${CMAKE_CURRENT_LIST_DIR}/prompt/*.cc"
         "${CMAKE_CURRENT_LIST_DIR}/decoder/*.cc"

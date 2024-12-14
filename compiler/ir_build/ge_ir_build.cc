@@ -29,7 +29,7 @@
 #include "graph/ge_global_options.h"
 #include "graph/ge_tensor.h"
 #include "graph/opsproto_manager.h"
-#include "common/plugin/opp_so_manager.h"
+#include "register/opp_so_manager.h"
 #include "graph/passes/control_flow_and_stream/data_pass.h"
 #include "graph/passes/feature/net_output_pass.h"
 #include "graph/shape_refiner.h"

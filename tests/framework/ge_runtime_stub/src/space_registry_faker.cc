@@ -10,7 +10,7 @@
 #include "common/path_utils.h"
 #include "faker/space_registry_faker.h"
 #include "mmpa/mmpa_api.h"
-#include "common/plugin/opp_so_manager.h"
+#include "register/opp_so_manager.h"
 #include "common/plugin/plugin_manager.h"
 
 namespace gert {

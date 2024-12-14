@@ -138,7 +138,7 @@ ge::Status SwapImpl::SwapOutBlocks(const std::vector<uintptr_t> &src_addrs, cons
                                    const uint64_t block_size,
                                    const std::vector<std::pair<int64_t, int64_t>> &block_mapping) const {
   std::vector<std::vector<std::pair<int64_t, int64_t>>> ordered_block_mapping;
-  LLMUtils::FindContiguousBlockIndexPair(block_mapping, ordered_block_mapping);
+  GE_CHK_STATUS_RET(LLMUtils::FindContiguousBlockIndexPair(block_mapping, ordered_block_mapping));
   const auto start = std::chrono::steady_clock::now();
   ge::ThreadPool swap_out_pool("ge_llm_swap", kHbmBufferNum);
   rtContext_t rt_context = nullptr;
@@ -154,10 +154,6 @@ ge::Status SwapImpl::SwapOutBlocks(const std::vector<uintptr_t> &src_addrs, cons
           for (const auto &ordered_block : ordered_block_mapping) {
             const int64_t src_index = ordered_block.front().first;
             const int64_t dst_index = ordered_block.front().second;
-            const bool is_contiguous =
-                ((ordered_block.back().first - src_index) == static_cast<int64_t>(ordered_block.size() - 1)) &&
-                ((ordered_block.back().second - dst_index) == static_cast<int64_t>(ordered_block.size() - 1));
-            GE_CHK_BOOL_RET_STATUS(is_contiguous, ge::LLM_PARAM_INVALID, "contiguous block pair is error");
             const uint64_t copy_size = block_size * ordered_block.size();
             auto src = src_addr + src_index * block_size;
             auto dst = dst_addr + dst_index * block_size;

@@ -139,7 +139,6 @@ set(COMMON_SRC_FILES
     "${AIR_CODE_DIR}/base/common/op/ge_op_utils.cc"
     "${AIR_CODE_DIR}/base/common/plugin/datatype_util.cc"
     "${AIR_CODE_DIR}/base/common/plugin/op_tiling_manager.cc"
-    "${AIR_CODE_DIR}/base/common/plugin/opp_so_manager.cc"
     "${AIR_CODE_DIR}/base/common/plugin/plugin_caller.cc"
     "${AIR_CODE_DIR}/base/common/plugin/runtime_plugin_loader.cc"
     "${AIR_CODE_DIR}/base/common/profiling/profiling_properties.cc"
@@ -231,6 +230,13 @@ set(DATA_FLOW_GRAPH_SRC_FILES
     "${AIR_CODE_DIR}/compiler/pne/data_flow_graph/inner_pp.cc"
     "${AIR_CODE_DIR}/compiler/pne/data_flow_graph/inner_pp_loader.cc"
     "${AIR_CODE_DIR}/compiler/pne/data_flow_graph/model_pp.cc"
+)
+
+# libge_ut_common.a resembles a testing-version of libge_compiler.so (and many more?),
+# hence should also include what libge_compiler.so needs.
+# See also tests/framework/cmake/graphengine.cmake for more info.
+set(COMPILER_LINKED_PROTO_SRCS
+    "${CMAKE_BINARY_DIR}/proto/ge/proto/optimizer_priority.pb.cc"
 )
 
 set(COMPILER_COMMON_SRC_FILES
@@ -389,6 +395,7 @@ set(COMPILER_COMMON_SRC_FILES
     "${AIR_CODE_DIR}/compiler/pne/partition/graph_slice_partitioner.cc"
     "${UDF_PROTO_SRCS}"
     "${DATA_FLOW_GRAPH_SRC_FILES}"
+    "${COMPILER_LINKED_PROTO_SRCS}"
 )
 
 set(EXECUTOR_COMMON_SRC_FILES
@@ -1500,7 +1507,6 @@ set(HYBRID_TEST_FILES
 set(OTHERS_TEST_FILES
     "plugin_manager/ge_util_unittest.cc"
     "plugin_manager/plugin_manager_unittest.cc"
-    "plugin_manager/opp_so_manager_unittest.cc"
     "engine_manager/engine_manager_unittest.cc"
 )
 
@@ -2127,6 +2133,7 @@ file(GLOB LLM_V2_SRC_LIST
         "${AIR_CODE_DIR}/runtime/llm_datadist/v2/*.cc"
         "${AIR_CODE_DIR}/runtime/llm_datadist/v2/fsm/*.cc"
         "${AIR_CODE_DIR}/runtime/llm_datadist/v2/utils/*.cc"
+        "${AIR_CODE_DIR}/runtime/llm_datadist/v2/data_transfer/*.cc"
 )
 message("LLM_V2_SRC_LIST = ${LLM_V2_SRC_LIST}")
 set(LLM_ENGINE_STUB_SRC_FILES

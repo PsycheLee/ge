@@ -7,28 +7,25 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#ifndef GE_COMMON_GE_OPP_SO_MANAGER_H_
-#define GE_COMMON_GE_OPP_SO_MANAGER_H_
-
-#include <map>
-#include "framework/common/ge_inner_error_codes.h"
-
+#include "register/opp_so_manager.h"
 namespace ge {
-class OppSoManager {
- public:
-  OppSoManager() = default;
-  ~OppSoManager() = default;
-  static OppSoManager &GetInstance();
-  void LoadOppPackage() const;
 
- private:
-  void LoadOpsProtoSo(bool is_split = true) const;
-  void LoadOpMasterSo(bool is_split = true) const;
+void OppSoManager::LoadOpsProtoPackage() const {}
 
-  void LoadUpgradedOpsProtoSo() const;
-  void LoadUpgradedOpMasterSo() const;
-};
+void OppSoManager::LoadOpMasterPackage() const {}
+
+void OppSoManager::LoadOppPackage() const {}
+
+void OppSoManager::LoadOpsProtoSo(bool is_split) const {}
+
+void OppSoManager::LoadOpMasterSo(bool is_split) const {}
+
+void OppSoManager::LoadUpgradedOpsProtoSo() const {}
+
+void OppSoManager::LoadUpgradedOpMasterSo() const {}
+
+OppSoManager &OppSoManager::GetInstance() {
+  static OppSoManager instance;
+  return instance;
+}
 }  // namespace ge
-
-#endif  // GE_COMMON_GE_OPP_SO_MANAGER_H_
-

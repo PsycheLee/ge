@@ -77,7 +77,7 @@ namespace ge {
  *          ┌─────┴──┐ ┌──┘                                         ┌──────┴───┐ ┌───┘              │netoutput5│
  *          │        │ │                                            │          │ │                  └──────────┘
  *          │        │ │                                            │          │ │
- * partitioned_call2 If1                                           dsa         If2
+ * partitioned_call2 If1                                           swt         If2
  * ┌───────────┐      │  then_subgraph1     else_subgraph1          │           │   then_subgraph2     else_subgraph2
  * │ data12    │      │ ┌─────────────┐   ┌─────────────┐           │           │  ┌─────────────┐   ┌─────────────┐
  * │   ┼       │      │ │ data3  data4│   │ data5  data6│           │           │  │ data7  data8│   │ data9 data10│
@@ -104,7 +104,7 @@ namespace ge {
  *                  │                    ┌──┘                           ───────┴───┐           ┌───┘              │netoutput5│
  *            ┌─────┴────┐               │                           identity      │           │                  └──────────┘
  *            │          │ctrl           │                              ┼          │ctrl       │
- *            │          │         then_sub1(partitioned_call)         dsa      const      then_sub2(partitioned_call)
+ *            │          │         then_sub1(partitioned_call)         swt      const      then_sub2(partitioned_call)
  *   partitioned_call2   const          │  then_sub1rsubgraph           │                     │   then_subgraph2
  *   ┌───────────┐                      │ ┌─────────────┐               │                     │  ┌─────────────┐
  *   │ data12    │                      │ │ data3  data4│               │                     │  │ data7  data8│
@@ -154,8 +154,8 @@ TEST_F(MemLayoutConflictTest, UserInputAndUserInputAndConstantAndUserOutAndNotRe
     EXPECT_EQ(name_to_node["netoutput8"]->GetInDataAnchor(2)->GetPeerOutAnchor()->GetOwnerNode()->GetType(), IDENTITY);
     ASSERT_NE(name_to_node["netoutput8"]->GetInDataAnchor(0)->GetPeerOutAnchor()->GetOwnerNode()->GetType(), IDENTITY);
 
-    ASSERT_NE(name_to_node["dsa"], nullptr);
-    EXPECT_EQ(name_to_node["dsa"]->GetInDataAnchor(0)->GetPeerOutAnchor()->GetOwnerNode()->GetType(), IDENTITY);
+    ASSERT_NE(name_to_node["swt"], nullptr);
+    EXPECT_EQ(name_to_node["swt"]->GetInDataAnchor(0)->GetPeerOutAnchor()->GetOwnerNode()->GetType(), IDENTITY);
   };
 }
 
@@ -244,7 +244,7 @@ TEST_F(MemLayoutConflictTest, UserInputAndUserIO_InsertIdentity_Success) {
  *     ┌──────┴───┐ |
  *     │          │ |
  *     │          │ |0
- *    dsa         If1
+ *    swt         If1
  *     │           │   then_subgraph1   else_subgraph1
  *     │           │  ┌─────────────┐   ┌──────────---───┐
  *     │           │  │ data2       │   │data3 constant1 │
@@ -267,7 +267,7 @@ TEST_F(MemLayoutConflictTest, UserInputAndUserIO_InsertIdentity_Success) {
  *     ┌──────┴───┐ |
  * identity       │ |
  *     │          │ |0
- *    dsa         If1
+ *    swt         If1
  *     │           │   then_subgraph1   else_subgraph1
  *     │           │  ┌─────────────┐   ┌──────────---───┐
  *     │           │  │ data2       │   │data3 constant1 │
@@ -309,8 +309,8 @@ TEST_F(MemLayoutConflictTest, UserInputAndUnRefreshableInputAndConstInput_Insert
     }
     ASSERT_NE(name_to_node["netoutput"], nullptr);
     EXPECT_EQ(name_to_node["netoutput"]->GetInDataAnchor(0)->GetPeerOutAnchor()->GetOwnerNode()->GetType(), IDENTITY);
-    ASSERT_NE(name_to_node["dsa"], nullptr);
-    EXPECT_EQ(name_to_node["dsa"]->GetInDataAnchor(0)->GetPeerOutAnchor()->GetOwnerNode()->GetType(), IDENTITY);
+    ASSERT_NE(name_to_node["swt"], nullptr);
+    EXPECT_EQ(name_to_node["swt"]->GetInDataAnchor(0)->GetPeerOutAnchor()->GetOwnerNode()->GetType(), IDENTITY);
 
     ASSERT_NE(name_to_node["netoutput1"], nullptr);
     EXPECT_EQ(name_to_node["netoutput1"]->GetInDataAnchor(0)->GetPeerOutAnchor()->GetOwnerNode()->GetType(), IDENTITY);
@@ -388,7 +388,7 @@ TEST_F(MemLayoutConflictTest, ConstantConnectUserOutput_InsertIdentity_ExecuteSu
  *       │                          ┌───────────┐      │           │
  *     ┌─┼───────┐                  │ constant1 │      ├────┐      ├────┐
  *     │ │       │                  │     │     │      │    │      │    │
- *     │ │  partitioned_call1       │     │     │      │   dsa     │   hcom
+ *     │ │  partitioned_call1       │     │     │      │   swt     │   hcom
  *     │ │  ┌────────────┐          │ netoutput2│      │    │      │    │
  *     │ │  │   data1    │          └─────┬─────┘      │    │      │    │
  *     │ │  │    ┼       │                │            │    │      │    │
@@ -464,7 +464,7 @@ TEST_F(MemLayoutConflictTest,
  *  │  │     │      │    │    │         ┼     │     │     │   │   │                                       │
  *  │  └───┐ │  ┌───┘    │    │       refnode │     │     │   │   │   refdata2       op3                  │
  *  │      │ │  │        │    │         |     │     │     │   │   │      ┼            ┼                   │
- *  │    netoutput1      │    │         | +---+     │     │   │   │   transdata1    transdata2   dsa  op4 │
+ *  │    netoutput1      │    │         | +---+     │     │   │   │   transdata1    transdata2   swt  op4 │
  *  └────────────────────┘    │         + | +-------+     │   │   │ (ref refdata1)  (ref var)     │    │  │
  *                            │         | | | ┌───────────┘   │   │          │           │ ┌──────┘    │  │
  *                            │         ┼ ┼ ┼ │               │   │          └────────┐  │ │ +---------+  │
@@ -479,7 +479,7 @@ TEST_F(MemLayoutConflictTest,
  *  │  │     │      │    │    │         ┼     │     │     │   │   │                                         │
  *  │  └───┐ │  ┌───┘    │    │       refnode │     │     │   │   │   refdata2       op3                    │
  *  │      │ │  │        │    │         | identity identity   │   │      ┼            ┼                     │
- *  │    netoutput1      │    │         | +---+     │ identity│   │   transdata1    transdata2   dsa  op4   │
+ *  │    netoutput1      │    │         | +---+     │ identity│   │   transdata1    transdata2   swt  op4   │
  *  └────────────────────┘    │         + | +-------+     │   │   │ (ref refdata1)  (ref var)     │ identity│
  *                            │   identity| | ┌───────────┘   │   │          │     identity┌──identity │    │
  *                            │         ┼ ┼ ┼ │               │   │      identity───┐    | │ +---------+    │
@@ -530,7 +530,7 @@ TEST_F(MemLayoutConflictTest, ImmutableOutAndOtherType_InsertIdentity_Success) {
  *   op1  hcom1 op2
  *     \   /    / \
  *      | |   /    \
- *       dsa1      hcom2
+ *       swt1      hcom2
  *       dsa地址不可刷新，hcom1 hcom2 特殊内存类型P2P
  *
  *       ||
@@ -541,7 +541,7 @@ TEST_F(MemLayoutConflictTest, ImmutableOutAndOtherType_InsertIdentity_Success) {
  *      |      |       /       \
  *  identity identity identity hcom2
  *    \       |         /
- *        dsa1
+ *        swt1
  *       dsa地址不可刷新，hcom1 hcom2 特殊内存类型P2P
  *
  * 用例场景：本用例意图测试不可刷新地址输入与其他特殊类型的图结构是否正确的插入identity
@@ -569,10 +569,10 @@ TEST_F(MemLayoutConflictTest,
     for (const auto &node : graph->GetAllNodes()) {
       name_to_node[node->GetName()] = node;
     }
-    ASSERT_NE(name_to_node["dsa"], nullptr);
-    EXPECT_EQ(name_to_node["dsa"]->GetInDataAnchor(0)->GetPeerOutAnchor()->GetOwnerNode()->GetType(), "Identity");
-    EXPECT_EQ(name_to_node["dsa"]->GetInDataAnchor(1)->GetPeerOutAnchor()->GetOwnerNode()->GetType(), "Identity");
-    EXPECT_EQ(name_to_node["dsa"]->GetInDataAnchor(2)->GetPeerOutAnchor()->GetOwnerNode()->GetType(), "Identity");
+    ASSERT_NE(name_to_node["swt"], nullptr);
+    EXPECT_EQ(name_to_node["swt"]->GetInDataAnchor(0)->GetPeerOutAnchor()->GetOwnerNode()->GetType(), "Identity");
+    EXPECT_EQ(name_to_node["swt"]->GetInDataAnchor(1)->GetPeerOutAnchor()->GetOwnerNode()->GetType(), "Identity");
+    EXPECT_EQ(name_to_node["swt"]->GetInDataAnchor(2)->GetPeerOutAnchor()->GetOwnerNode()->GetType(), "Identity");
   };
 }
 
@@ -607,7 +607,7 @@ TEST_F(MemLayoutConflictTest,
  *   |   |         |  |           |  |              |
  *   netoutput     | memcpy1      |  | op2          |
  *                 |  |           |  |  |           |
- *                 | dsa1    dsa2 |  | memcpy2  op3 |
+ *                 | swt1    swt2 |  | memcpy2  op3 |
  *                 |  \       /   |  |  \       /   |
  *                 |   netoutput1 |  |   netoutput1 |
  *                 +--------------+  +--------------+
@@ -630,8 +630,8 @@ TEST_F(MemLayoutConflictTest,
     for (const auto &node : graph->GetAllNodes()) {
       name_to_node[node->GetName()] = node;
     }
-    ASSERT_NE(name_to_node["dsa1"], nullptr);
-    EXPECT_EQ(name_to_node["dsa1"]->GetInDataAnchor(0)->GetPeerOutAnchor()->GetOwnerNode()->GetType(), "MemcpyAsync");
+    ASSERT_NE(name_to_node["swt1"], nullptr);
+    EXPECT_EQ(name_to_node["swt1"]->GetInDataAnchor(0)->GetPeerOutAnchor()->GetOwnerNode()->GetType(), "MemcpyAsync");
 
     ASSERT_NE(name_to_node["netoutput1"], nullptr);
     EXPECT_EQ(name_to_node["netoutput1"]->GetInDataAnchor(0)->GetPeerOutAnchor()->GetOwnerNode()->GetType(), "Identity");
@@ -1541,13 +1541,13 @@ TEST_F(MemLayoutConflictTest, UserInOutAndNoPaddingContinuousInOut_InsertIdentit
  *    |             |
  *    a             a
  *    |             |
- *   dsa1   ==>   identity
+ *   swt1   ==>   identity
  *    |             |
- *   dsa2          dsa1
+ *   swt2          swt1
  *    |             |
  *    b           identity
  *    |             |
- *  netoutput     dsa2
+ *  netoutput     swt2
  *                  |
  *                identity
  *                  |
@@ -1582,14 +1582,14 @@ TEST_F(MemLayoutConflictTest, NotSupportRefreshOutAndNotSupportRefreshIn_InsertI
     for (const auto &node : graph->GetAllNodes()) {
       name_to_node[node->GetName()] = node;
     }
-    ASSERT_NE(name_to_node["dsa1"], nullptr);
-    ASSERT_NE(name_to_node["dsa2"], nullptr);
+    ASSERT_NE(name_to_node["swt1"], nullptr);
+    ASSERT_NE(name_to_node["swt2"], nullptr);
     ASSERT_NE(name_to_node["b"], nullptr);
-    EXPECT_EQ(name_to_node["dsa1"]->GetInDataAnchor(0)->GetPeerOutAnchor()->GetOwnerNode()->GetType(), "Identity");
-    EXPECT_EQ(name_to_node["dsa2"]->GetInDataAnchor(0)->GetPeerOutAnchor()->GetOwnerNode()->GetType(), "Identity");
+    EXPECT_EQ(name_to_node["swt1"]->GetInDataAnchor(0)->GetPeerOutAnchor()->GetOwnerNode()->GetType(), "Identity");
+    EXPECT_EQ(name_to_node["swt2"]->GetInDataAnchor(0)->GetPeerOutAnchor()->GetOwnerNode()->GetType(), "Identity");
     EXPECT_EQ(name_to_node["b"]->GetInDataAnchor(0)->GetPeerOutAnchor()->GetOwnerNode()->GetType(), "Identity");
-    EXPECT_EQ(name_to_node["dsa1"]->GetOutDataAnchor(0)->GetPeerInDataAnchors().at(0)->GetOwnerNode(),
-              name_to_node["dsa2"]->GetInDataAnchor(0)->GetPeerOutAnchor()->GetOwnerNode());
+    EXPECT_EQ(name_to_node["swt1"]->GetOutDataAnchor(0)->GetPeerInDataAnchors().at(0)->GetOwnerNode(),
+              name_to_node["swt2"]->GetInDataAnchor(0)->GetPeerOutAnchor()->GetOwnerNode());
   };
 }
 /*
@@ -1693,13 +1693,13 @@ TEST_F(MemLayoutConflictTest, ImmutableOutAndNoPaddingAndContinuousByRef_InsertI
   };
 }
 /*
- *   dsa1  dsa3                   dsa1     dsa3
+ *   swt1  swt3                   swt1     swt3
  *    /\     /\                    |        |
- * dsa2 concat dsa4 ==>         identity identity
+ * swt2 concat swt4 ==>         identity identity
  *    \   |   /                   /\       /\
  *    netoutput            identity  concat  identity
  *                             /       |          \
- *                           dsa2      |         dsa4
+ *                           swt2      |         swt4
  *                              \      |        /
  *                            identity |  identity
  *                                \    |    /
@@ -1744,8 +1744,8 @@ TEST_F(MemLayoutConflictTest, NotSupportRefreshInputAndContinuousInput_InsertIde
     ASSERT_NE(name_to_node["netoutput"], nullptr);
     EXPECT_EQ(name_to_node["concat"]->GetInDataAnchor(0)->GetPeerOutAnchor()->GetOwnerNode()->GetType(), IDENTITY);
     EXPECT_EQ(name_to_node["concat"]->GetInDataAnchor(1)->GetPeerOutAnchor()->GetOwnerNode()->GetType(), IDENTITY);
-    EXPECT_EQ(name_to_node["dsa2"]->GetInDataAnchor(0)->GetPeerOutAnchor()->GetOwnerNode()->GetType(), IDENTITY);
-    EXPECT_EQ(name_to_node["dsa4"]->GetInDataAnchor(0)->GetPeerOutAnchor()->GetOwnerNode()->GetType(), IDENTITY);
+    EXPECT_EQ(name_to_node["swt2"]->GetInDataAnchor(0)->GetPeerOutAnchor()->GetOwnerNode()->GetType(), IDENTITY);
+    EXPECT_EQ(name_to_node["swt4"]->GetInDataAnchor(0)->GetPeerOutAnchor()->GetOwnerNode()->GetType(), IDENTITY);
     EXPECT_EQ(name_to_node["netoutput"]->GetInDataAnchor(0)->GetPeerOutAnchor()->GetOwnerNode()->GetType(), IDENTITY);
     EXPECT_EQ(name_to_node["netoutput"]->GetInDataAnchor(2)->GetPeerOutAnchor()->GetOwnerNode()->GetType(), IDENTITY);
     EXPECT_NE(name_to_node["netoutput"]->GetInDataAnchor(1)->GetPeerOutAnchor()->GetOwnerNode()->GetType(), IDENTITY);

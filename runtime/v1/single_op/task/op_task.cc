@@ -369,7 +369,7 @@ Status TbeOpTask::LaunchKernel(rtStream_t const stream) {
     GE_CHK_STATUS_RET(UpdateRunInfoByTilingResult(), "[Update][RunInfo] by tiling result failed.");
     has_overflow_attr_ = has_overflow_attr_ && (overflow_addr_ != nullptr);
     size_t new_size = 0U;
-    UpdateArgsItemOffset((input_num_ + output_num_) * sizeof(uintptr_t),
+    UpdateArgsItemOffset((ffts_addr_num_ + input_num_ + output_num_) * sizeof(uintptr_t),
                          workspaces_.size() * sizeof(uintptr_t), new_size);
   }
   const auto ret = DoLaunchKernel(stream);
@@ -392,11 +392,11 @@ Status TbeOpTask::PreProcess(uint64_t &launch_begin_time) {
 
 void TbeOpTask::SaveForL0ExceptionDump() {
   // aclop流程单算子不会演进，因此没有占位、二级指针等场景，用默认顺序即可
-  const size_t total_size =
+  const size_t iow_total_size =
       op_desc_->GetInputsSize() + op_desc_->GetOutputsSize() + op_desc_->GetWorkspaceBytes().size();
-  l0_dump_list_.resize(total_size);
-  for (size_t i = 0UL; i < l0_dump_list_.size(); ++i) {
-    l0_dump_list_[i] = i;
+  l0_dump_list_.resize(iow_total_size + ffts_addr_num_, 0);
+  for (size_t i = 0UL; i < iow_total_size; ++i) {
+    l0_dump_list_[i + ffts_addr_num_] = i;
   }
 }
 
@@ -492,7 +492,7 @@ Status TbeOpTask::UpdateArgsItem(const std::vector<DataBuffer> &inputs,
                                  const std::vector<DataBuffer> &outputs) {
   size_t new_size = 0U;
   has_overflow_attr_ = has_overflow_attr_ && (overflow_addr_ != nullptr);
-  UpdateArgsItemOffset((input_num_ + output_num_) * sizeof(uintptr_t),
+  UpdateArgsItemOffset((ffts_addr_num_ + input_num_ + output_num_) * sizeof(uintptr_t),
                        workspaces_.size() * sizeof(uintptr_t), new_size);
   GE_CHK_STATUS_RET(ExtendArgSizeIfNeed(new_size), "[Extend][ArgSizeIfNeed] failed.");
   GE_CHK_STATUS_RET(UpdateTilingArgs(), "[Update][TilingArgs] failed.");
@@ -666,9 +666,9 @@ Status TbeOpTask::UpdateIoAddr(const std::vector<DataBuffer> &inputs, const std:
                        arg_index_.size(), inputs.size());
     return ACL_ERROR_GE_PARAM_INVALID;
   }
-
-  uintptr_t *const arg_base = PtrToPtr<uint8_t, uintptr_t>(args_.get());
   constexpr size_t ptr_size = sizeof(uintptr_t);
+  uintptr_t *const arg_base =
+      PtrToPtr<void, uintptr_t>(ValueToPtr(PtrToValue(args_.get()) + ffts_addr_num_ * ptr_size));
   for (size_t i = 0UL; i < arg_index_.size(); ++i) {
     uintptr_t *const arg_tiling_pre = PtrToPtr<void, uintptr_t>(
         ValueToPtr(PtrToValue(arg_base) +
@@ -732,7 +732,9 @@ Status TbeOpTask::DoLaunchKernelWithArgsEx(rtStream_t const stream) {
 
 void TbeOpTask::GetIoAddr(uintptr_t *&arg_base, size_t &arg_count) {
   arg_base = PtrToPtr<uint8_t, uintptr_t>(args_.get());
+  arg_base += ffts_addr_num_;
   arg_count = (arg_size_ - max_tiling_size_) / sizeof(void *);  // for tiling data
+  arg_count -= ffts_addr_num_;
   if (need_tiling_) {
     --arg_count;  // for tiling arg
   }

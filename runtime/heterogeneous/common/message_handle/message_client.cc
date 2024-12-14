@@ -104,8 +104,8 @@ Status MessageClient<Request, Response>::Initialize(int32_t pid, const std::func
   get_stat_func_ = get_stat_func;
   GE_CHECK_NOTNULL(get_stat_func_);
   GE_CHK_STATUS_RET_NOLOG(InitMessageQueue());
+  running_ = true;
   if (parallel_send_) {
-    running_ = true;
     wait_rsp_thread_ = std::thread(&MessageClient::DequeueMessageThread, this);
   }
   if (waiting_rsp) {
@@ -240,7 +240,7 @@ Status MessageClient<Request, Response>::WaitResponseWithMessageId(Response &res
   std::unique_lock<std::mutex> lk(mu_);
   GE_CHK_STATUS_RET(get_stat_func_(), "Process already exit");
   response_cv_.wait_for(lk, std::chrono::seconds(rsp_timeout), [this, message_id] {
-    return (responses_received_.find(message_id) != responses_received_.cend());
+    return (!running_) || (responses_received_.find(message_id) != responses_received_.cend());
   });
   if (responses_received_.find(message_id) != responses_received_.cend()) {
     GELOGD("[Wait][Message] success, queue id:%u, message id:%lu", rsp_msg_queue_id_, message_id);
@@ -258,6 +258,7 @@ Status MessageClient<Request, Response>::WaitResponse(Response &response, int64_
   const int64_t retry_times = (timeout == -1) ? kDefaultRetryTimes : std::max(timeout / kDequeueTimeoutInSec, 1L);
   for (int32_t i = 0; i < retry_times; ++i) {
     GE_CHK_STATUS_RET(get_stat_func_(), "Process already exit");
+    GE_CHK_BOOL_RET_STATUS(running_, FAILED, "Wait response failed as stopped");
     auto ret = DequeueMessage(rsp);
     if (ret == SUCCESS) {
       response = *rsp;

@@ -94,13 +94,6 @@ target_include_directories(adump_headers INTERFACE
     ${ASCEND_INSTALL_PATH}/include/experiment/adump/external
 )
 
-add_library(ascend_hal_headers INTERFACE)
-target_include_directories(ascend_hal_headers INTERFACE
-    ${ASCEND_INSTALL_PATH}/include/experiment
-    ${ASCEND_INSTALL_PATH}/include/experiment/ascend_hal
-    ${ASCEND_INSTALL_PATH}/include/experiment/ascend_hal/driver
-)
-
 add_library(qos_manager_headers INTERFACE)
 target_include_directories(qos_manager_headers INTERFACE
     ${ASCEND_INSTALL_PATH}/include/experiment

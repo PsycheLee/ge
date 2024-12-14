@@ -331,6 +331,66 @@ TEST_F(UtestSingleOpModel, test_build_soft_sync_op) {
   delete stream_resource;
 }
 
+TEST_F(UtestSingleOpModel, test_build_soft_sync_mix_op) {
+  string model_data_str = "123456789";
+  SingleOpModel model("model", model_data_str.c_str(), model_data_str.size());
+
+  ge::OpDescPtr op_desc = std::make_shared<OpDesc>("Mul", MATMUL);
+  AttrUtils::SetBool(op_desc, ATTR_NAME_STATIC_TO_DYNAMIC_SOFT_SYNC_OP, true);
+  AttrUtils::SetStr(op_desc, TVM_ATTR_NAME_MAGIC, "RT_DEV_BINARY_MAGIC_ELF");
+  std::vector<int32_t> output_indices{2, 3, 4};
+  AttrUtils::SetListInt(op_desc, ATOMIC_ATTR_OUTPUT_INDEX, output_indices);
+  std::vector<char> kernelBin;
+  TBEKernelPtr tbe_kernel = std::make_shared<ge::OpKernelBin>("name/Mul", std::move(kernelBin));
+  op_desc->SetExtAttr(ge::OP_EXTATTR_NAME_TBE_KERNEL, tbe_kernel);
+  ge::ComputeGraphPtr compute_graph = std::make_shared<ge::ComputeGraph>("default");
+  ge::NodePtr node = compute_graph->AddNode(op_desc);
+  std::shared_ptr<ge::OpKernelBin> kernel_bin = std::make_shared<ge::OpKernelBin>("bin_name", std::vector<char>());
+  void *stub_func = ValueToPtr(1234U);
+  KernelBinRegistry::GetInstance().AddKernel("model/_tvmbin",
+                                             std::unique_ptr<KernelHolder>(new KernelHolder((const char_t*)stub_func, kernel_bin)));
+  GeModelPtr ge_model = std::make_shared<GeModel>();
+  ge_model->SetGraph(compute_graph);
+  std::shared_ptr<domi::ModelTaskDef> tasks = std::make_shared<domi::ModelTaskDef>();
+  domi::TaskDef *atomic_task = tasks->add_task();
+  atomic_task->set_type(RT_MODEL_TASK_KERNEL);
+  auto atomic_kernel = atomic_task->mutable_kernel();
+  std::vector<uint8_t> args_info(24, 0);
+  atomic_kernel->set_args(args_info.data(), args_info.size());
+  atomic_kernel->set_args_size(args_info.size());
+  auto atomic_context = atomic_kernel->mutable_context();
+  atomic_context->set_op_index(0);
+  atomic_context->set_kernel_type(2);    // ccKernelType::TE
+  domi::TaskDef *tbe_task = tasks->add_task();
+  tbe_task->set_type(RT_MODEL_TASK_ALL_KERNEL);
+  auto tbe_context = tbe_task->mutable_kernel_with_handle()->mutable_context();
+  tbe_context->set_op_index(0);
+  tbe_context->set_kernel_type(2);    // ccKernelType::TE
+  tbe_context->set_args_format("{ffts_addr}");
+  std::vector<uint8_t> tbe_args_info(24, 0);
+  tbe_task->mutable_kernel_with_handle()->set_args(tbe_args_info.data(), tbe_args_info.size());
+  tbe_task->mutable_kernel_with_handle()->set_args_size(tbe_args_info.size());
+  ge_model->task_ = tasks;
+  model.op_list_[0] = node;
+  model.root_graph_ = compute_graph;
+
+  ModelHelper model_helper;
+  model_helper.model_ = ge_model;
+
+  GeRootModelPtr root_model = std::make_shared<GeRootModel>();
+  EXPECT_EQ(root_model->Initialize(compute_graph), SUCCESS);
+  model_helper.root_model_ = root_model;
+  model.model_helper_ = model_helper;
+
+  StreamResource *stream_resource = new StreamResource(1);
+  std::mutex *stream_mutex = nullptr;
+  rtStream_t stream = nullptr;
+  SingleOpImpl single_op(stream_resource, stream_mutex, stream);
+  model.root_ge_model_ = ge_model;
+  EXPECT_EQ(model.BuildOp(*stream_resource, single_op), SUCCESS);
+  delete stream_resource;
+}
+
 void ParseOpModelParamsMock(ModelHelper &model_helper, SingleOpModelParam &param) {}
 
 TEST_F(UtestSingleOpModel, test_parse_input_node) {

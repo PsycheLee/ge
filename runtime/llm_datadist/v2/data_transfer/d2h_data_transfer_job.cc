@@ -7,7 +7,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#include "v2/d2h_data_transfer_job.h"
+#include "v2/data_transfer/d2h_data_transfer_job.h"
 #include <numeric>
 #include "graph/def_types.h"
 #include "common/thread_pool.h"
@@ -23,6 +23,7 @@ constexpr int32_t kTaskTypeEndBlock = 2;
 constexpr int32_t kTimeoutOffset = 500;
 constexpr size_t kCopyThreadNum = 8U;
 constexpr size_t kMaxBlockNum = 60 * 1024U;
+constexpr size_t kOneLayerCacheNum = 2UL;
 }  // namespace
 
 D2HDataTransferJob::~D2HDataTransferJob() {
@@ -49,8 +50,17 @@ ge::Status D2HDataTransferJob::Initialize(const CacheEntry &cache_entry, CommEnt
   send_sync_flag_ = local_recv_flag_addr_base + sizeof(int32_t) * req.dst_addr_count;
   *send_sync_flag_ = 1;
 
-  for (auto &addr : cache_entry.cache_addrs) {
-    data_addresses_.emplace_back(ge::PtrToPtr<void, uint8_t>(addr.get()) +  + offset);
+  size_t start_index = 0U;
+  size_t end_index = 0U;
+  if (req.src_layer_range_size == 0U) {
+    end_index = cache_entry.cache_addrs.size();
+  } else {
+    start_index = static_cast<size_t>(req.src_layer_start_index) * kOneLayerCacheNum;
+    const size_t layer_range_num_tensors = static_cast<size_t>(req.src_layer_range_size) * kOneLayerCacheNum;
+    end_index = start_index + layer_range_num_tensors;
+  }
+  for (; start_index < end_index; ++start_index) {
+    data_addresses_.emplace_back(ge::PtrToPtr<void, uint8_t>(cache_entry.cache_addrs[start_index].get()) + offset);
   }
 
   GE_CHK_STATUS_RET(ResolveBlockSize(req, cache_entry));
@@ -321,17 +331,18 @@ ge::Status D2HDataTransferClient::Prepare(const CacheEntry &cache_entry,
                                           const CacheKey &cache_key,
                                           const PullCacheParam &pull_cache_param) {
   bool is_blocks_to_cont = (!pull_cache_param.prompt_blocks.empty()) && pull_cache_param.decoder_blocks.empty();
-  GE_CHK_BOOL_RET_STATUS((!is_blocks_to_cont),
-                         ge::LLM_PARAM_INVALID,
+  GE_CHK_BOOL_RET_STATUS((!is_blocks_to_cont), ge::LLM_PARAM_INVALID,
                          "Blocks to continuous memory is not supported by D2H data transfer");
-  GE_CHK_BOOL_RET_STATUS(pull_cache_param.prompt_blocks.size() <= kMaxBlockNum,
-                         ge::LLM_PARAM_INVALID,
+  GE_CHK_BOOL_RET_STATUS(pull_cache_param.prompt_blocks.size() <= kMaxBlockNum, ge::LLM_PARAM_INVALID,
                          "number of prompt blocks (%zu) out of bound, at most %zu is supported",
                          pull_cache_param.prompt_blocks.size(), kMaxBlockNum);
   // allocate buffer
   if (cache_entry.num_blocks != 0) {
     auto num_buffer_blocks = std::min(pull_cache_param.decoder_blocks.size(), static_cast<size_t>(kBufferBlocks));
-    auto total_size = cache_entry.stride * num_buffer_blocks * cache_entry.cache_addrs.size();
+    const size_t tensor_num = pull_cache_param.dst_tensor_indices.empty()
+                                  ? cache_entry.cache_addrs.size()
+                                  : pull_cache_param.dst_tensor_indices.size() * kOneLayerCacheNum;
+    auto total_size = cache_entry.stride * num_buffer_blocks * tensor_num;
     if (total_size <= kDefaultBufferSize) {
       buffer_size_ = total_size;
       num_buffers_ = 1U;
@@ -377,7 +388,17 @@ ge::Status D2HDataTransferClient::Prepare(const CacheEntry &cache_entry,
 ge::Status D2HDataTransferClient::GenerateTasks(const CacheEntry &cache_entry,
                                                 const PullCacheParam &pull_cache_param,
                                                 const ResponseInfo &response) {
-  DataTransferTaskGenerator task_generator(cache_entry.cache_addrs.size(), buffers_.size(), buffer_size_);
+  std::vector<std::shared_ptr<void>> cache_addrs;
+  if (pull_cache_param.dst_tensor_indices.empty()) {
+    cache_addrs = cache_entry.cache_addrs;
+  } else {
+    const uint64_t layer_start_tensor_index = pull_cache_param.dst_tensor_indices.front() * kOneLayerCacheNum;
+    const size_t layer_range_num_tensors = pull_cache_param.dst_tensor_indices.size() * kOneLayerCacheNum;
+    cache_addrs.assign(
+        cache_entry.cache_addrs.begin() + layer_start_tensor_index,
+        cache_entry.cache_addrs.begin() + layer_start_tensor_index + layer_range_num_tensors);
+  }
+  DataTransferTaskGenerator task_generator(cache_addrs.size(), buffers_.size(), buffer_size_);
   if (cache_entry.num_blocks == 0) {
     // to cont. tensor
     block_size_ = response.block_size;
@@ -386,7 +407,7 @@ ge::Status D2HDataTransferClient::GenerateTasks(const CacheEntry &cache_entry,
                              ? pull_cache_param.size
                              : static_cast<int64_t>(cache_entry.stride);
     tasks_ = task_generator.GenerateTasks(tensor_size, response.block_size);
-    for (const auto &cache_addr : cache_entry.cache_addrs) {
+    for (const auto &cache_addr : cache_addrs) {
       tensor_addresses_.emplace_back(
           ge::PtrToPtr<void, uint8_t>(cache_addr.get()) + cache_entry.stride * pull_cache_param.batch_index);
     }
@@ -396,7 +417,7 @@ ge::Status D2HDataTransferClient::GenerateTasks(const CacheEntry &cache_entry,
     tasks_ = task_generator.GenerateTasks(block_size_,
                                           pull_cache_param.decoder_blocks.size(),
                                           pull_cache_param.decoder_blocks.data());
-    for (const auto &cache_addr: cache_entry.cache_addrs) {
+    for (const auto &cache_addr: cache_addrs) {
       tensor_addresses_.emplace_back(ge::PtrToPtr<void, uint8_t>(cache_addr.get()));
     }
   }
@@ -420,19 +441,27 @@ void D2HDataTransferClient::FillRequest(const CacheEntry &cache_entry,
                                         uint64_t &size) const {
   size = sizeof(TransferCacheReq) + sizeof(TransferInfo) * (buffers_.size() + pull_cache_param.prompt_blocks.size());
   request.is_pull_block = static_cast<uint32_t>(!pull_cache_param.prompt_blocks.empty());
-  request.num_tensors = static_cast<uint32_t>(cache_entry.cache_addrs.size());
+  request.num_tensors = pull_cache_param.dst_tensor_indices.empty()
+                            ? static_cast<uint32_t>(cache_entry.cache_addrs.size())
+                            : static_cast<uint32_t>(pull_cache_param.dst_tensor_indices.size() * kOneLayerCacheNum);
   request.cache_id = cache_key.prompt_cache_id;
   request.batch_index = cache_key.prompt_batch_index;
   request.req_id = cache_key.req_id;
   request.prefix_id = cache_key.prefix_id;
   request.model_id = cache_key.model_id;
   request.cache_id = cache_key.prompt_cache_id;
+  request.dst_placement = 0;
   request.batch_index = cache_key.prompt_batch_index;
   request.block_size = cache_entry.num_blocks > 0 ? cache_entry.stride : 0;
   request.buffer_info_count = pull_cache_param.prompt_blocks.size();
   request.dst_addr_count = buffers_.size();
   request.dst_buffer_size = buffer_size_;
   request.timeout_in_ms = static_cast<int32_t>(timeout_in_ms_);
+  request.src_layer_range_size = pull_cache_param.src_tensor_indices.size();
+  request.src_layer_start_index = 0U;
+  if (!pull_cache_param.src_tensor_indices.empty()) {
+    request.src_layer_start_index = pull_cache_param.src_tensor_indices.front();
+  }
   if (cache_entry.num_blocks == 0) {
     // local is cont.
     request.pull_size = pull_cache_param.size > 0 ? pull_cache_param.size : static_cast<int64_t>(cache_entry.stride);

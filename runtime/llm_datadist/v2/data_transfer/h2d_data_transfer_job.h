@@ -6,11 +6,11 @@
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
-#ifndef CANN_GRAPH_ENGINE_RUNTIME_LLM_ENGINE_V2_H2D_DATA_TRANSFER_JOB_H_
-#define CANN_GRAPH_ENGINE_RUNTIME_LLM_ENGINE_V2_H2D_DATA_TRANSFER_JOB_H_
+#ifndef CANN_GRAPH_ENGINE_RUNTIME_LLM_ENGINE_V2_DATA_TRANSFER_H2D_DATA_TRANSFER_JOB_H_
+#define CANN_GRAPH_ENGINE_RUNTIME_LLM_ENGINE_V2_DATA_TRANSFER_H2D_DATA_TRANSFER_JOB_H_
 
 #include <future>
-#include "v2/data_transfer_job.h"
+#include "v2/data_transfer/data_transfer_job.h"
 #include "runtime/rt.h"
 #include "v2/comm_entity.h"
 #include "v2/utils/task_batcher.h"
@@ -47,6 +47,8 @@ class H2DDataTransferJob : public DataTransferJob {
   ge::Status Process(bool &is_done) override;
 
  private:
+  void InitBufferContexts(const CacheEntry &cache_entry, const TransferCacheReq &request, CommEntity &comm_entity,
+                          uint64_t offset);
   CommEntity *comm_entity_ = nullptr;
   std::vector<BufferContext> buffers_;
   size_t buffer_size_ = 32UL * 1024 * 1024; // 32MB
@@ -56,4 +58,4 @@ class H2DDataTransferJob : public DataTransferJob {
 };
 }  // namespace llm
 
-#endif  // CANN_GRAPH_ENGINE_RUNTIME_LLM_ENGINE_V2_H2D_DATA_TRANSFER_JOB_H_
+#endif  // CANN_GRAPH_ENGINE_RUNTIME_LLM_ENGINE_V2_DATA_TRANSFER_H2D_DATA_TRANSFER_JOB_H_

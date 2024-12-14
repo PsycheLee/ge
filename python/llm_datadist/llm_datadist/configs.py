@@ -186,6 +186,7 @@ class LlmConfig(object):
         self._mem_utilization = 0.95
         self._buf_pool_cfg = ""
         self._mem_pool_cfg = ""
+        self._host_mem_pool_cfg = ""
         self._enable_cache_manager = False
 
     def generate_options(self):
@@ -214,6 +215,8 @@ class LlmConfig(object):
             self._options["llm.BufPoolCfg"] = str(self.buf_pool_cfg)
         if self._mem_pool_cfg:
             self._options["llm.MemPoolConfig"] = str(self._mem_pool_cfg)
+        if self._host_mem_pool_cfg:
+            self._options["llm.HostMemPoolConfig"] = str(self._host_mem_pool_cfg)
         if self.enable_cache_manager:
             self._options["llm.EnableCacheManager"] = "1"
 
@@ -379,6 +382,15 @@ class LlmConfig(object):
     def mem_pool_cfg(self, mem_pool_cfg: str):
         check_isinstance("mem_pool_cfg", mem_pool_cfg, str)
         self._mem_pool_cfg = mem_pool_cfg
+
+    @property
+    def host_mem_pool_cfg(self) -> str:
+        return self._host_mem_pool_cfg
+
+    @host_mem_pool_cfg.setter
+    def host_mem_pool_cfg(self, host_mem_pool_cfg: str):
+        check_isinstance("host_mem_pool_cfg", host_mem_pool_cfg, str)
+        self._host_mem_pool_cfg = host_mem_pool_cfg
 
 
 class ModelConfig(object):

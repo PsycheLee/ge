@@ -9,7 +9,7 @@
 
 #include "graph/passes/memory_conflict/set_input_output_offset_pass.h"
 #include "graph/utils/node_utils.h"
-
+#include "checker.h"
 #include "runtime/mem.h"
 
 namespace ge {
@@ -257,10 +257,26 @@ Status SetInputOutputOffsetPass::SetOutputOffsetForHcom(const NodePtr &node,
   std::vector<int64_t> output_offset_of_node;
   output_offset_of_node = node->GetOpDesc()->GetOutputOffset();
   int32_t connect_output_index = connect_output.at(0);
+  GE_ASSERT_TRUE(static_cast<size_t>(connect_output_index) < output_offset_of_node.size(),
+                 "connect_output_index: %d, output_offset_of_node size: %zu",
+                 connect_output_index, output_offset_of_node.size());
   int64_t basic_offset = output_offset_of_node.at(connect_output_index);
   GELOGI("basic_offset of %s is %ld.", node->GetName().c_str(), basic_offset);
 
-  NodePtr net_output = node->GetOutDataNodes().at(connect_output_index);
+  const auto &out_data_anchor = node->GetOutDataAnchor(connect_output_index);
+  GE_ASSERT_NOTNULL(out_data_anchor, "node[%s] output index[%d]", node->GetNamePtr(), connect_output_index);
+  NodePtr net_output = nullptr;
+  for (const auto in_anchor : out_data_anchor->GetPeerInDataAnchorsPtr()) {
+    GE_ASSERT_NOTNULL(in_anchor->GetOwnerNodeBarePtr());
+    if (in_anchor->GetOwnerNodeBarePtr()->GetType() == NETOUTPUT) {
+      net_output = in_anchor->GetOwnerNode();
+      break;
+    }
+  }
+  if (net_output == nullptr) {
+    GELOGI("node[%s] output[%d] not connect netoutput", node->GetNamePtr(), connect_output_index);
+    return SUCCESS;
+  }
   auto out_op_desc = net_output->GetOpDesc();
   GE_CHECK_NOTNULL(out_op_desc);
   std::vector<int64_t> zero_copy_basic_offset;
