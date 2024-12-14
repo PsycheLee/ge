@@ -310,7 +310,7 @@ void GetCoreTypeAndRatio(const int64_t cube_ratio, const int64_t vector_ratio,
 
 Status UpdateMixByTilingKey(const ge::OpDescPtr &op_desc, const RunInfoPtr &tiling_info);
 
-Status TilingResultCheck(const ge::OpDescPtr &op_desc);
+Status TilingResultCheck(const ge::OpDescPtr &op_desc, RunInfoPtr &tiling_info);
 
 void SetTilingResult(const ge::OpDescPtr &op_desc, const RunInfoPtr &tiling_info);
 

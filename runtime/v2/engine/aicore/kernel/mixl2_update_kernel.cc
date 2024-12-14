@@ -476,7 +476,7 @@ ge::graphStatus CopyTilingdata(KernelContext *context) {
   auto &tilingData = rt_args->GetTilingData();
   auto des_data_ptr = tilingData.GetData();
   FE_ASSERT_NOTNULL(des_data_ptr);
-  GELOGD("Des cap:%zu with src size:%zu.", tilingData.GetCapacity(), data_size);
+  GELOGI("Des cap:%zu with src size:%zu.", tilingData.GetCapacity(), data_size);
   ret = memcpy_s(des_data_ptr, tilingData.GetCapacity(), data_str, data_size);
   FE_ASSERT_EOK(ret, "Copy tilingdata failed.");
   tilingData.SetDataSize(data_size);
@@ -495,7 +495,7 @@ ge::graphStatus CopyAtomicTilingdata(KernelContext *context) {
   auto rt_args = reinterpret_cast<RtFFTSKernelLaunchArgs *>(args_para->host_addr);
   auto &tilingData = rt_args->GetAtomTilingData();
   auto des_data_ptr = tilingData.GetData();
-  GELOGD("Des cap:%zu with src size:%zu.", tilingData.GetCapacity(), data_size);
+  GELOGI("Des cap:%zu with src size:%zu.", tilingData.GetCapacity(), data_size);
   ret = memcpy_s(des_data_ptr, tilingData.GetCapacity(), data_str, data_size);
   FE_ASSERT_EOK(ret, "Copy atomic tilingdata failed.");
   tilingData.SetDataSize(data_size);
