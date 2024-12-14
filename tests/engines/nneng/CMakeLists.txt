@@ -170,17 +170,8 @@ set(FE_SRC_CC_LIST
         ${FE_ROOT_PATH}/optimizer/graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/concat_tile_fusion_pass.cc
         ${FE_ROOT_PATH}/optimizer/graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/refresh_int64_to_int32_fusion_pass.cc
         ${FE_ROOT_PATH}/optimizer/graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/psroipooling_fusion_pass.cc
-        ${FE_ROOT_PATH}/optimizer/graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/stride_hoist_pass.cc
         ${FE_ROOT_PATH}/optimizer/graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/swap_merge_cast_fusion_pass.cc
         ${FE_ROOT_PATH}/optimizer/graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/concat_quant_fusion_pass.cc
-        ${FE_ROOT_PATH}/optimizer/graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/cube_trans_fixpipe_fusion_pass.cc
-        ${FE_ROOT_PATH}/optimizer/graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/fixpipe_ability_process_pass.cc
-        ${FE_ROOT_PATH}/optimizer/graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/fixpipe_pass.cc
-        ${FE_ROOT_PATH}/optimizer/graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/deal_quant_scale_pass.cc
-        ${FE_ROOT_PATH}/optimizer/graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/fixpipe_pre_quant_pass.cc
-        ${FE_ROOT_PATH}/optimizer/graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/fixpipe_relu_quant_pass.cc
-        ${FE_ROOT_PATH}/optimizer/graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/fixpipe_common.cc
-        ${FE_ROOT_PATH}/optimizer/graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/fixpipe_addinputstrategy.cc
         ${FE_ROOT_PATH}/optimizer/graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/strided_slice_d_to_split_fusion_pass.cc
         ${FE_ROOT_PATH}/optimizer/graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/concat_c_optimize_fusion_pass.cc
         ${FE_ROOT_PATH}/optimizer/graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/node_optimize/conv_concat_fusion_pass.cc
