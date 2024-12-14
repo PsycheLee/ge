@@ -4426,13 +4426,25 @@ TEST_F(FEOpsKernelInfoStoreTest, compile_op_tiling){
   ge::NodePtr reduce_node1 = graph->AddNode(op_reduce1);
   ge::GraphUtils::AddEdge(sync_node->GetOutControlAnchor(), reduce_node1->GetInControlAnchor());
 
+  shared_ptr<ge::OpDesc> op_reduce2 = make_shared<ge::OpDesc>("reduce2", "ReduceSumD");
+  ge::AttrUtils::SetStr(op_reduce2, "compile_info_json", json_str);
+  ge::AttrUtils::SetStr(op_reduce2, fe::ATTR_NAME_CUBE_VECTOR_CORE_TYPE, "AiCore");
+  ge::AttrUtils::SetBool(op_reduce2, ATTR_NAME_UNKNOWN_SHAPE, false);
+  ge::AttrUtils::SetStr(op_reduce2, kTilingRemoveDuplicates, "12345");
+  op_reduce2->AddInputDesc(ge::GeTensorDesc(ge::GeShape({1, 1}), ge::FORMAT_ND, ge::DT_DOUBLE));
+  ge::NodePtr reduce_node2 = graph->AddNode(op_reduce2);
+
   ret = fe_ops_kernel_info_store_ptr->CompileOpTiling(sync_node);
   EXPECT_EQ(fe::SUCCESS, ret);
 
   ret = fe_ops_kernel_info_store_ptr->CompileOpTiling(reduce_node1);
   EXPECT_EQ(fe::SUCCESS, ret);
-  ret = fe_ops_kernel_info_store_ptr->CompileOpTiling(reduce_node1);
+  auto has_tiling_data = op_reduce1->HasAttr(kAttrTilingDataStr);
+  EXPECT_EQ(has_tiling_data, true);
+  ret = fe_ops_kernel_info_store_ptr->CompileOpTiling(reduce_node2);
   EXPECT_EQ(fe::SUCCESS, ret);
+  has_tiling_data = op_reduce2->HasAttr(kAttrTilingDataStr);
+  EXPECT_EQ(has_tiling_data, true);
 }
 
 TEST_F(FEOpsKernelInfoStoreTest, compile_mix_tiling){
