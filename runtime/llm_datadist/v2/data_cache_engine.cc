@@ -167,6 +167,9 @@ void DataCacheEngine::Finalize() const{
   if (npu_pool_memory_ != nullptr) {
     GE_CHK_RT(rtFree(npu_pool_memory_));
   }
+  if (host_pool_memory_ != nullptr) {
+    GE_CHK_RT(rtFreeHost(host_pool_memory_));
+  }
   if (req_stream_ != nullptr) {
     (void)rtStreamDestroy(req_stream_);
   }
@@ -230,12 +233,11 @@ ge::Status DataCacheEngine::InitializeHostMemoryPool(const std::map<ge::AscendSt
   config.page_mem_size_total_threshold = host_pool_size;
   host_mem_pool_ = ge::MakeUnique<LlmMemPool>(config);
   GE_CHECK_NOTNULL(host_mem_pool_);
-  host_pool_memory_ = ge::MakeShared<ge::AlignedPtr>(host_pool_size, kAlignment);
-  GE_CHECK_NOTNULL(host_pool_memory_);
-  GE_CHK_STATUS_RET(host_mem_pool_->Initialize(host_pool_memory_->MutableGet(), host_pool_size),
+  GE_CHK_RT_RET(rtMallocHost(&host_pool_memory_, host_pool_size, GE_MODULE_NAME_U16));
+  GE_CHK_STATUS_RET(host_mem_pool_->Initialize(host_pool_memory_, host_pool_size),
                     "Failed to initialize host memory pool, config = %s", json_str.c_str());
   GE_CHK_STATUS_RET(
-      comm_entity_manager_->RegisterCommMemAddr(host_pool_memory_->MutableGet(), host_pool_size, HCCL_MEM_TYPE_HOST));
+      comm_entity_manager_->RegisterCommMemAddr(host_pool_memory_, host_pool_size, HCCL_MEM_TYPE_HOST));
   cache_manager_->SetHostMemPool(host_mem_pool_.get());
   GELOGI("host memory_size = %lu B, page_shift = %zu, page_size = %lu B", host_pool_size, page_shift,
          (1UL << page_shift));
