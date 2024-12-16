@@ -38,7 +38,6 @@
 #include "graph/tuning_utils.h"
 #include "graph/ir_definitions_recover.h"
 #include "graph_optimizer/weight_compress_flag/weight_compress_utils.h"
-#include "graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/fixpipe_common.h"
 #include "graph_optimizer/op_compiler/op_format_tune.h"
 #include "graph_optimizer/weight_prefetch/weight_prefetch_utils.h"
 #include "trace_handle_manager/trace_handle_manager.h"

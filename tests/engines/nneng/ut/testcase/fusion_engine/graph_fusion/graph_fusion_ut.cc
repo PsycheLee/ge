@@ -13,7 +13,6 @@
 #define protected public
 #define private public
 #include "graph/ge_local_context.h"
-#include "graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/stride_hoist_pass.h"
 #include <nlohmann/json.hpp>
 #include "pass_manager.h"
 #include "graph_optimizer/fusion_common/fusion_pass_manager.h"
@@ -34,7 +33,6 @@
 #include "graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/quant_pass/requant_fusion_pass/v200_not_requant_fusion_pass.h"
 #include "graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/quant_pass/requant_fusion_pass/v200_requant_fusion_pass.h"
 #include "graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/quant_pass/delete_no_const_folding_fusion_pass.h"
-#include "graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/fixpipe_common.h"
 
 #undef protected
 #undef private

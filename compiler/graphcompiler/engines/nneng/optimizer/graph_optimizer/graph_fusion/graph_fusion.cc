@@ -52,7 +52,6 @@
 #include "graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/quant_pass/tf_merge_weight_quant_fusion_pass.h"
 #include "graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/quant_pass/tf_tag_no_const_folding_fusion_pass.h"
 #include "graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/quant_pass/aipp_quant_param_adjust_fusion_pass.h"
-#include "graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/stride_hoist_pass.h"
 #include "graph_optimizer/graph_fusion/graph_matcher.h"
 #include "graph_optimizer/shape_format_transfer/trans_node_manager/trans_node_manager.h"
 #include "graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/quant_pass/delete_no_const_folding_fusion_pass.h"
