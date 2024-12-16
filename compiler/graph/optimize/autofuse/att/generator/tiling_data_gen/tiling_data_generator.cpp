@@ -37,7 +37,7 @@ const std::unordered_map<TilingDataType, std::string> kTilingDataTypeToAnnotatio
      "  // 参数：{轴}_aligned_size\n"
      "  // 含义：本轴对齐后的大小\n"
      "  // 约束：仅Ascend IR表达了对齐时，才会生成该参数\n"
-     "  // 计算公式：{轴}_aligned_size = ({轴}_size - 1) * ALIGN_SIZE / ALIGN_SIZE + ALIGN_SIZE"},
+     "  // 计算公式：{轴}_aligned_size = ({轴}_size - 1) / ALIGN_SIZE * ALIGN_SIZE + ALIGN_SIZE"},
     {TilingDataType::AXIS_TAIL_SIZE,
      "  // 参数：{轴}_tail_size\n"
      "  // 含义：本轴的最后一次循环，需要循环多少次最内轴元素\n"
