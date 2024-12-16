@@ -34,15 +34,8 @@ namespace att {
 template <typename T>
 Status CalculateMean(const std::vector<T> &vec1, const std::vector<T> &vec2, double &result) {
   // 校验两个向量长度是否一致
-  if (vec1.size() != vec2.size()) {
-    ATTLOGE(PARAM_INVALID, "vec1 size = %zu, vec2 size = %zu not same.", vec1.size(), vec2.size());
-    return FAILED;
-  }
-
-  if (vec1.size() == 0U) {
-    ATTLOGE(PARAM_INVALID, "input size can't be 0.");
-    return FAILED;
-  }
+  ATT_ASSERT_TRUE(vec1.size() == vec2.size(), "vec1 size = %zu, vec2 size = %zu not same.", vec1.size(), vec2.size());
+  ATT_ASSERT_TRUE(vec1.size() != 0U, "input size can't be 0.");
 
   double sum = 0.0;
   for (size_t i = 0U; i < vec1.size(); ++i) {

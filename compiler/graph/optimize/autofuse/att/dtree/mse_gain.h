@@ -16,8 +16,8 @@
 
 #ifndef DTREE_MSE_GAIN_H_
 #define DTREE_MSE_GAIN_H_
-#include "log.h"
 #include "base_types.h"
+#include "log.h"
 #include "error_code.h"
 
 namespace att {
@@ -34,16 +34,11 @@ class MSEGain {
 
   template <typename T>
   static double Evaluate(const std::vector<T> &values, const size_t begin, const size_t end) {
-    if (begin > end) {
-      ATTLOGE(PARAM_INVALID, "begin = %zu > end = %zu.", begin, end);
-      return 0.0;
-    }
-    if (end > values.size()) {
-      ATTLOGE(PARAM_INVALID, "invalid end = %zu, value size = %zu.", end, values.size());
-      return 0.0;
-    }
+    ATT_ASSERT_TRUE(begin < end, "begin = %zu >= end = %zu.", begin, end);
+    ATT_ASSERT_TRUE(end <= values.size(), "invalid end = %zu, value size = %zu.", end, values.size());
+
     double mean = 0.0;
-    Sum(values, begin, end, mean);
+    (void)Sum(values, begin, end, mean);
     mean /= (double)(end - begin);
 
     std::vector<double> sub_values(values.begin() + begin, values.begin() + end);
@@ -51,7 +46,7 @@ class MSEGain {
     std::vector<double> squared_errors;
     squared_errors.reserve(sub_values.size());
     for (double value : sub_values) {
-      squared_errors.push_back(std::pow(value - mean, 2)); // 这里计算每个值与均值的差的平方
+      squared_errors.push_back(std::pow(value - mean, 2));  // 这里计算每个值与均值的差的平方
     }
 
     // 计算平方误差的累加和
@@ -62,7 +57,6 @@ class MSEGain {
     mse /= (double)(end - begin);
     return -mse;
   }
-
   /**
    * 评估给定数组的值
    *
@@ -71,10 +65,7 @@ class MSEGain {
    */
   template <typename T>
   static double Evaluate(const std::vector<T> &values) {
-    if (values.size() == 0U) {
-      return 0.0;
-    }
-
+    ATT_ASSERT_TRUE(values.size() != 0U);
     return Evaluate(values, 0U, values.size());
   }
 
@@ -87,6 +78,7 @@ class MSEGain {
   template <typename T>
   double OutputLeafValue(const std::vector<T> &labels) {
     double sum;
+    ATT_ASSERT_TRUE(labels.size() != 0U);
     Sum(labels, 0, labels.size(), sum);
     return sum / labels.size();
   }
@@ -96,12 +88,7 @@ class MSEGain {
    *
    * @return 包含左右树MSE的元组
    */
-  std::tuple<double, double> BinaryGains() {
-    double mse_left = left_sum_squares_ / left_size_ - left_mean_ * left_mean_;
-    double mse_right = (total_sum_squares_ - left_sum_squares_) / right_size_ - right_mean_ * right_mean_;
-
-    return std::make_tuple(-mse_left, -mse_right);
-  }
+  std::tuple<double, double> BinaryGains();
 
   /**
    * 缓存前缀平方和，以便高效计算增益值
@@ -121,7 +108,7 @@ class MSEGain {
     std::vector<double> squared_errors;
     squared_errors.reserve(labels.size());
     for (double value : labels) {
-      squared_errors.push_back(std::pow(value, 2)); // 计算每个值的平方
+      squared_errors.push_back(std::pow(value, 2));  // 计算每个值的平方
     }
 
     for (double squared_error : squared_errors) {
@@ -179,14 +166,11 @@ class MSEGain {
    * @param sum 存储计算结果的变量
    */
   template <typename T>
-  static inline void Sum(const std::vector<T> &values, const size_t begin, const size_t end, double &sum) {
+  static Status Sum(const std::vector<T> &values, const size_t begin, const size_t end, double &sum) {
     // 初始化四个临时变量用于存储部分和
     double total[4] = {0.0, 0.0, 0.0, 0.0};
-    if (begin > end) {
-      sum = 0.0;
-      ATTLOGE(PARAM_INVALID, "begin = %zu > end = %zu.", begin, end);
-      return;
-    }
+    ATT_ASSERT_TRUE(begin <= end, "begin = %zu > end = %zu.", begin, end);
+
     // 指令矢量化的优化，每次处理四个元素，以提高计算效率
     for (size_t i = begin + 3U; i < end; i += 4U) {
       total[0] += values[i - 3U];
@@ -208,6 +192,7 @@ class MSEGain {
     }
     total[0] += total[1] + total[2] + total[3];
     sum = total[0];
+    return SUCCESS;
   }
 
  private:

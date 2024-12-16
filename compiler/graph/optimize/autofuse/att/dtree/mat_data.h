@@ -16,10 +16,9 @@
 
 #ifndef DTREE_MAT_DATA_H_
 #define DTREE_MAT_DATA_H_
-#include "log.h"
 #include "base_types.h"
+#include "log.h"
 #include "error_code.h"
-#include "securec.h"
 
 namespace att {
 // 矩阵数据类，提供了矩阵的基本操作，包括构造、析构、拷贝、移动、赋值
@@ -168,7 +167,7 @@ class MatData {
     return SUCCESS;
   }
 
-  inline Status Col(const size_t col, std::vector<T> &col_data) {
+  Status Col(const size_t col, std::vector<T> &col_data) {
     if (col >= cols_) {
       ATTLOGE(PARAM_INVALID, "Invalid col indices = %zu.", col);
       return FAILED;
@@ -179,7 +178,7 @@ class MatData {
     return SUCCESS;
   }
 
-  inline Status Row(const size_t row, std::vector<T> &row_data) {
+  Status Row(const size_t row, std::vector<T> &row_data) {
     if (row >= rows_) {
       ATTLOGE(PARAM_INVALID, "Invalid row indices = %zu.", row);
       return FAILED;
@@ -230,6 +229,81 @@ class MatData {
     ATTLOGI("matrix data successfully written to file: %s", file_path.c_str());
   }
 
+  /**
+   * 用于将字符串按指定分隔符分割成多个子字符串
+   *
+   * @param s 需要分割的字符串
+   * @param delimiter 分隔符
+   * @return 分割后的子字符串列表
+   */
+  static std::vector<std::string> SplitString(const std::string &line, char delimiter) {
+    std::vector<std::string> tokens;
+    std::string token;
+    size_t start = line.find_first_not_of(',');
+    size_t end = line.find_last_not_of(',');
+    if ((start == std::string::npos) || (end == std::string::npos)) {
+      return tokens;
+    }
+    std::string sub_str = line.substr(start, end - start + 1);
+    std::istringstream token_stream(sub_str);
+
+    while (std::getline(token_stream, token, delimiter)) {
+      // 去除前后空格
+      token.erase(0, token.find_first_not_of(" \t\n\r\f\v"));
+      token.erase(token.find_last_not_of(" \t\n\r\f\v") + 1);
+      if (token.size() == 0U) {
+        continue;
+      }
+      tokens.push_back(token);
+    }
+    return tokens;
+  }
+
+  /**
+   * 用于解析CSV文件，并将解析后的数据存储到 MatData 对象中
+   *
+   * @param file_name 需要解析的CSV文件名
+   * @param mat_data 存储解析结果的矩阵数据结构
+   * @return 操作状态，成功返回SUCCESS，失败返回FAILED
+   */
+  static Status ParseCSV(const std::string &file_name, MatData<T> &mat_data) {
+    std::ifstream file(file_name);
+    if (!file.is_open()) {
+      ATTLOGE(PARAM_INVALID, "open file = %s failed.", file_name.c_str());
+      return FAILED;
+    }
+
+    std::string line;
+    size_t row = 0U;
+    size_t col = 0U;
+    std::vector<T> temp_data;
+    while (std::getline(file, line)) {
+      if (line[0] == '@' || line[0] == '\n') {
+        continue;
+      }
+      if (line.size() == 0U) {
+        continue;
+      }
+      std::vector<std::string> fields = SplitString(line, ',');
+      for (const auto &field : fields) {
+        double num = std::stod(field);
+        temp_data.push_back(num);
+      }
+      col = fields.size();
+      row++;
+    }
+
+    MatData<T> data(row, col);
+    for (size_t i = 0U; i < row; ++i) {
+      for (size_t j = 0U; j < col; ++j) {
+        data(i, j) = temp_data[i * col + j];
+      }
+    }
+    mat_data = std::move(data);
+    file.close();
+    return SUCCESS;
+  }
+
  private:
   void FreeData() {
     rows_ = 0U;
@@ -244,7 +318,7 @@ class MatData {
     }
   }
 
-  MatDataDepthCopy(const MatData &other) {
+  void MatDataDepthCopy(const MatData &other) {
     if ((other.data_ == nullptr) || (other.real_data_ == nullptr)) {
       ATTLOGE(MEM_ALLOC_FAILED, "invalid mat data info.");
       throw std::invalid_argument("no data copy.");
@@ -287,87 +361,12 @@ class MatData {
       throw std::invalid_argument("no created data.");
     }
   }
+
  private:
   size_t rows_{0U};        // 矩阵的行数
   size_t cols_{0U};        // 矩阵的列数
   T **data_{nullptr};      // 指向动态分配的二维数组的指针
   T *real_data_{nullptr};  // 实际存储的数据
 };
-
-/**
- * 用于将字符串按指定分隔符分割成多个子字符串
- *
- * @param s 需要分割的字符串
- * @param delimiter 分隔符
- * @return 分割后的子字符串列表
- */
-static std::vector<std::string> SplitString(const std::string &line, char delimiter) {
-  std::vector<std::string> tokens;
-  std::string token;
-  size_t start = line.find_first_not_of(',');
-  size_t end = line.find_last_not_of(',');
-  if ((start == std::string::npos) || (end == std::string::npos)) {
-    return tokens;
-  }
-  std::string sub_str = line.substr(start, end - start + 1);
-  std::istringstream token_stream(sub_str);
-
-  while (std::getline(token_stream, token, delimiter)) {
-    // 去除前后空格
-    token.erase(0, token.find_first_not_of(" \t\n\r\f\v"));
-    token.erase(token.find_last_not_of(" \t\n\r\f\v") + 1);
-    if (token.size() == 0U) {
-      continue;
-    }
-    tokens.push_back(token);
-  }
-  return tokens;
-}
-
-/**
- * 用于解析CSV文件，并将解析后的数据存储到 MatData 对象中
- *
- * @param file_name 需要解析的CSV文件名
- * @param mat_data 存储解析结果的矩阵数据结构
- * @return 操作状态，成功返回SUCCESS，失败返回FAILED
- */
-template <typename T>
-static Status ParseCSV(const std::string &file_name, MatData<T> &mat_data) {
-  std::ifstream file(file_name);
-  if (!file.is_open()) {
-    ATTLOGE(PARAM_INVALID, "open file = %s failed.", file_name.c_str());
-    return FAILED;
-  }
-
-  std::string line;
-  size_t row = 0U;
-  size_t col = 0U;
-  std::vector<T> temp_data;
-  while (std::getline(file, line)) {
-    if (line[0] == '@' || line[0] == '\n') {
-      continue;
-    }
-    if (line.size() == 0U) {
-      continue;
-    }
-    std::vector<std::string> fields = SplitString(line, ',');
-    for (const auto &field : fields) {
-      double num = std::stod(field);
-      temp_data.push_back(num);
-    }
-    col = fields.size();
-    row++;
-  }
-
-  MatData<T> data(row, col);
-  for (size_t i = 0U; i < row; ++i) {
-    for (size_t j = 0U; j < col; ++j) {
-      data(i, j) = temp_data[i * col + j];
-    }
-  }
-  mat_data = std::move(data);
-  file.close();
-  return SUCCESS;
-}
 }  // namespace att
 #endif

@@ -101,7 +101,6 @@ TEST(MSEGainTest, SumBeginGreaterThanEnd) {
   std::vector<int> values = {1, 2, 3, 4, 5};
   double sum = 100.0;  // 初始值不为0，用于验证是否被修改
   MSEGain::Sum(values, 3, 2, sum);
-  EXPECT_DOUBLE_EQ(sum, 0.0);
+  EXPECT_DOUBLE_EQ(sum, 100.0);
 }
-
 }  // namespace att

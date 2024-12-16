@@ -174,4 +174,42 @@ TEST(BestNumericSplitTest, CalculateDirectionEmpty) {
   size_t result = BestNumericSplit<MSEGain>::CalculateDirection(2.0, split_info);
   EXPECT_EQ(result, SIZE_MAX);
 }
+
+TEST(BestNumericSplitTest, SplitIfBetterBinaryNotEnoughData) {
+  MSEGain gain_function;
+  std::vector<double> data = {};
+  MatData<double> labels(1, 2);
+  labels(0, 0) = 1;
+  labels(0, 1) = 2;
+  std::vector<double> split_info;
+  double best_gain = 0.0;
+  size_t mini_leaf_num = 2;
+  double mini_gain_split = 0.0;
+
+  double result = BestNumericSplit<MSEGain>::SplitIfBetter(best_gain, data, labels, mini_leaf_num,
+                                                           mini_gain_split, split_info, gain_function);
+  EXPECT_EQ(result, DBL_MAX);
+  EXPECT_EQ(split_info.size(), 0U);
+}
+
+TEST(BestNumericSplitTest, SplitIfBetterBinaryNormalLowPerf) {
+  MSEGain gain_function;
+  std::vector<double> data = {1.0, 2.0, 3.0, 4.0, 5.0, 6.0};
+  MatData<double> labels(3, 2);
+  labels(0, 0) = 1;
+  labels(0, 1) = 2;
+  labels(1, 0) = 3;
+  labels(1, 1) = 4;
+  labels(2, 0) = 5;
+  labels(2, 1) = 6;
+  std::vector<double> split_info;
+  double best_gain = 0.0;
+  size_t mini_leaf_num = 1;
+  double mini_gain_split = 0.0;
+
+  double result = BestNumericSplit<MSEGain>::SplitIfBetter(best_gain, data, labels, mini_leaf_num,
+                                                           mini_gain_split, split_info, gain_function, false);
+  EXPECT_EQ(result, DBL_MAX);
+  EXPECT_EQ(split_info.size(), 0U);
+}
 }  // namespace att

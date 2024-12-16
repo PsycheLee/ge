@@ -140,8 +140,9 @@ TEST(DecisionTreeRegressorTest, TrainNormal) {
   data(1, 1) = 4.0;
   labels(0, 0) = 1.0;
   labels(1, 0) = 2.0;
-
-  EXPECT_NO_THROW(tree.Train(data, 0, 2, labels, 1, 0.0, 1, gain_function));
+  tree.mini_gain_split_ = 0.0;
+  tree.mini_leaf_num_ = 1;
+  EXPECT_NO_THROW(tree.Train(data, 0, 2, labels, 1, gain_function));
 }
 
 TEST(DecisionTreeRegressorTest, TrainException) {
@@ -149,8 +150,10 @@ TEST(DecisionTreeRegressorTest, TrainException) {
   MatData<double> data(2, 2);
   MatData<double> labels(2, 1);
   MSEGain gain_function;
+  tree.mini_gain_split_ = 0.0;
+  tree.mini_leaf_num_ = 1;
 
-  EXPECT_EQ(tree.Train(data, 0, 2, labels, 1, 0.0, 1, gain_function), 0.0);
+  EXPECT_EQ(tree.Train(data, 0, 2, labels, 1, gain_function), 0.0);
 }
 
 TEST(DecisionTreeRegressorTest, TrainExceptionScenarios) {
@@ -158,30 +161,33 @@ TEST(DecisionTreeRegressorTest, TrainExceptionScenarios) {
   MatData<double> data(10, 5);
   MatData<double> labels(10, 1);
   MSEGain gain_function;
+  tree.mini_gain_split_ = 0.0;
+  tree.mini_leaf_num_ = 1;
+
 
   // 测试子节点数量不等于预期数量
   tree.children_.resize(3);  // 假设 kChildNum = 2
-  EXPECT_EQ(tree.Train(data, 0, 10, labels, 1, 0.0, 2, gain_function), 0.0);
+  EXPECT_EQ(tree.Train(data, 0, 10, labels, 2, gain_function), 0.0);
 
   // 测试 data.Rows 失败
   MatData<double> badData(0, 0);
-  EXPECT_EQ(tree.Train(badData, 0, 10, labels, 1, 0.0, 2, gain_function), 0.0);
+  EXPECT_EQ(tree.Train(badData, 0, 10, labels, 2, gain_function), 0.0);
 
   // 测试 rows.Col 失败
   MatData<double> badColData(10, 0);
-  EXPECT_EQ(tree.Train(badColData, 0, 10, labels, 1, 0.0, 2, gain_function), 0.0);
+  EXPECT_EQ(tree.Train(badColData, 0, 10, labels, 2, gain_function), 0.0);
 
   // 测试 labels.Rows 失败
   MatData<double> badLabels(0, 0);
-  EXPECT_EQ(tree.Train(data, 0, 10, badLabels, 1, 0.0, 2, gain_function), 0.0);
+  EXPECT_EQ(tree.Train(data, 0, 10, badLabels, 2, gain_function), 0.0);
 }
 
 TEST(DecisionTreeRegressorTest, test_dtree_double) {
   auto ret = std::system("cp -r ../test/st/testcase/dtree/*.csv ./ -f");
   MatData<double> train_data;
-  ParseCSV("request.csv", train_data);
+  MatData<double>::ParseCSV("request.csv", train_data);
   MatData<double> train_responses;
-  ParseCSV("labels.csv", train_responses);
+  MatData<double>::ParseCSV("labels.csv", train_responses);
 
   DecisionTreeRegressor tree("test_func");
 

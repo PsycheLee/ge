@@ -19,8 +19,8 @@
 #include "log.h"
 #include "base_types.h"
 #include "error_code.h"
-#include "best_numeric_split.h"
 #include "mat_data.h"
+#include "best_numeric_split.h"
 #include "mse_gain.h"
 
 namespace att {
@@ -57,20 +57,14 @@ class DecisionTreeRegressor {
    *
    * @param name 决策树的名称
    */
-  DecisionTreeRegressor(std::string name) : name_(name){};
+  explicit DecisionTreeRegressor(std::string name) : name_(name) {};
 
   DecisionTreeRegressor(const DecisionTreeRegressor &) = delete;
 
   DecisionTreeRegressor &operator=(const DecisionTreeRegressor &) = delete;
 
   virtual ~DecisionTreeRegressor() {
-    for (size_t i = 0U; i < children_.size(); ++i) {
-      if (children_[i] != nullptr) {
-        delete children_[i];
-        children_[i] = nullptr;
-      }
-    }
-    children_.clear();
+    ClearTree();
   }
 
   /**
@@ -78,31 +72,23 @@ class DecisionTreeRegressor {
    *
    * @param data 训练数据
    * @param labels 标签数据
-   * @param mini_leaf_num 最小叶子节点数，值越小精度越高，同时可能导致过拟合
+   * @param mini_leaf_num 最小叶子节点数
    * @param mini_gain_split 最小增益分割，值太小可能导致过拟合
    * @param max_depth 最大深度
    * @return 训练后的最佳增益
    */
   template <typename T>
-  double Train(MatData<T> data, MatData<T> labels, const size_t mini_leaf_num = 1U,
-               const double mini_gain_split = 1e-6, const size_t max_depth = 20U) {
-    if (data.GetRows() != labels.GetRows()) {
-      ATTLOGE(PARAM_INVALID, "Invalid input size data[%zu] and labels[%zu].", data.GetRows(), labels.GetRows());
-      return 0.0;
-    }
-
-    if (mini_leaf_num == 0U) {
-      ATTLOGE(PARAM_INVALID, "mini leaf num must greater than 0.");
-      return 0.0;
-    }
-
-    if (max_depth == 0U) {
-      ATTLOGE(PARAM_INVALID, "max depth must greater than 0.");
-      return 0.0;
-    }
-
+  double Train(MatData<T> data, MatData<T> labels, const size_t mini_leaf_num = 1U, const double mini_gain_split = 1e-6,
+               const size_t max_depth = 20U) {
+    ATT_ASSERT_TRUE(data.GetRows() == labels.GetRows(), "Invalid input size data[%zu] and labels[%zu].", data.GetRows(),
+                    labels.GetRows());
+    ATT_ASSERT_TRUE(data.GetRows() != 0U, "Invalid input size [%zu].", data.GetRows());
+    ATT_ASSERT_TRUE(mini_leaf_num != 0U, "mini leaf num must greater than 0.");
+    ATT_ASSERT_TRUE(max_depth != 0U, "max depth must greater than 0.");
+    mini_leaf_num_ = mini_leaf_num;
+    mini_gain_split_ = mini_gain_split;
     MSEGain gain_function;
-    return Train(data, 0U, data.GetRows(), labels, mini_leaf_num, mini_gain_split, max_depth, gain_function);
+    return Train(data, 0U, data.GetRows(), labels, max_depth, gain_function);
   }
 
   /**
@@ -131,20 +117,19 @@ class DecisionTreeRegressor {
    * @param predictions 预测结果向量
    */
   template <typename T>
-  void Predict(MatData<T> &data, std::vector<T> &predictions) {
+  Status Predict(MatData<T> &data, std::vector<T> &predictions) {
     if (children_.size() == 0U) {
       predictions.resize(data.GetRows(), prediction_);
-      return;
+      return SUCCESS;
     }
 
     predictions.resize(data.GetRows());
     for (size_t i = 0U; i < data.GetRows(); ++i) {
       std::vector<T> row;
-      if (data.Row(i, row) != SUCCESS) {
-        return;
-      }
+      ATT_ASSERT_SUCCESS(data.Row(i, row));
       predictions[i] = (double)Predict(row);
     }
+    return SUCCESS;
   }
 
   /**
@@ -236,24 +221,7 @@ class DecisionTreeRegressor {
    * @param tabs 缩进级别
    * @return 序列化后的字符串
    */
-  static std::string Serialize(DecisionTreeRegressor &node, std::vector<std::string> &features, uint32_t tabs = 1U) {
-    std::string code;
-    if ((node.ChildrenNum() == kChildNum) && (node.SplitInfo().size() > 0U)) {
-      code += GetTabStr(tabs) + "if (feature_vector[" + std::to_string(node.SplitFeature()) +
-              "] <= " + std::to_string(node.SplitInfo()[0]) + ") {\n";
-      tabs++;
-      code += Serialize(node.Child(0U), features, tabs);
-      tabs--;
-      code += GetTabStr(tabs) + "}\n" + GetTabStr(tabs) + "else {\n";
-      tabs++;
-      code += Serialize(node.Child(1U), features, tabs);
-      tabs--;
-      code += GetTabStr(tabs) + "}\n";
-    } else {
-      code += GetTabStr(tabs) + "return " + std::to_string(node.Prediction()) + ";\n";
-    }
-    return code;
-  }
+  static std::string Serialize(DecisionTreeRegressor &node, std::vector<std::string> &features, uint32_t tabs = 1U);
 
   /**
    * 将决策树序列化到文件
@@ -322,34 +290,22 @@ class DecisionTreeRegressor {
    * @param begin 数据起始索引
    * @param count 数据数量
    * @param labels 标签数据
-   * @param mini_leaf_num 最小叶子节点数
-   * @param mini_gain_split 最小增益分割
    * @param max_depth 最大深度
    * @param gain_function 增益函数
    * @return 训练后的最佳增益
    */
   template <typename T>
-  double Train(MatData<T> &data, const size_t begin, const size_t count, MatData<T> &labels, const size_t mini_leaf_num,
-               const double mini_gain_split, const size_t max_depth, MSEGain &gain_function) {
+  double Train(MatData<T> &data, const size_t begin, const size_t count, MatData<T> &labels, const size_t max_depth,
+               MSEGain &gain_function) {
     // 保证一个模型可以用新数据重新训练
-    for (size_t i = 0U; i < children_.size(); ++i) {
-      if (children_[i] != nullptr) {
-        delete children_[i];
-        children_[i] = nullptr;
-      }
-    }
-    children_.clear();
+    ClearTree();
 
     double best_gain = 0.0;
     {
       std::vector<T> cols;
       MatData<T> rows;
-      if (labels.Rows(begin, begin + count - 1U, rows) != SUCCESS) {
-        return 0.0;
-      }
-      if (rows.Col(0U, cols) != SUCCESS) {
-        return 0.0;
-      }
+      ATT_ASSERT_SUCCESS(labels.Rows(begin, begin + count - 1U, rows));
+      ATT_ASSERT_SUCCESS(rows.Col(0U, cols));
       best_gain = gain_function.Evaluate(cols);
     }
     size_t best_feature = data.GetCols();
@@ -360,18 +316,12 @@ class DecisionTreeRegressor {
         double feature_gain = -DBL_MAX;
         std::vector<T> split_data;
         MatData<T> rows;
-        if (data.Rows(begin, begin + count - 1U, rows) != SUCCESS) {
-          break;
-        }
-        if (rows.Col(i, split_data) != SUCCESS) {
-          break;
-        }
-        if (labels.Rows(begin, begin + count - 1U, rows) != SUCCESS) {
-          break;
-        }
+        ATT_ASSERT_SUCCESS(data.Rows(begin, begin + count - 1U, rows));
+        ATT_ASSERT_SUCCESS(rows.Col(i, split_data));
+        ATT_ASSERT_SUCCESS(labels.Rows(begin, begin + count - 1U, rows));
         // 计算某个特征最小均方差
-        feature_gain = NumericSplit::SplitIfBetter(best_gain, split_data, rows, mini_leaf_num,
-                                                   mini_gain_split, split_info_, gain_function);
+        feature_gain = NumericSplit::SplitIfBetter(best_gain, split_data, rows, mini_leaf_num_, mini_gain_split_,
+                                                   split_info_, gain_function);
         if (feature_gain == DBL_MAX) {
           continue;
         }
@@ -386,70 +336,74 @@ class DecisionTreeRegressor {
     }
     // 找到最优切分特征
     if (best_feature != data.GetCols()) {
-      split_feature_ = best_feature;
-      size_t num_children = 0U;
-      num_children = NumericSplit::ChildrenNum(split_info_);
-
-      // 根据split信息切出左右树
-      std::unique_ptr<std::vector<size_t>> child_recorded = std::make_unique<std::vector<size_t>>(count);
-      if (child_recorded == nullptr) {
-        ATTLOGE(FAILED, "alloc mem failed.");
-        return 0.0;
-      }
-      for (size_t j = begin; j < begin + count; ++j) {
-        child_recorded->at(j - begin) = NumericSplit::CalculateDirection(data(j, best_feature), split_info_);
-      }
-      // 计算左右树的节点个数
-      std::unique_ptr<std::vector<size_t>> child_counts = std::make_unique<std::vector<size_t>>(num_children);
-      if (child_counts == nullptr) {
-        ATTLOGE(FAILED, "alloc mem failed.");
-        return 0.0;
-      }
-      for (size_t i = begin; i < begin + count; ++i) {
-        child_counts->at(child_recorded->at(i - begin))++;
-      }
-
-      // best_gain这个逻辑可以用来做内部定位
-      best_gain = 0.0;
-      size_t cur_col = begin;
-
-      // 把数据集根据左右树分割开来，通过swap交换数据
-      for (size_t i = 0U; i < num_children; ++i) {
-        size_t cur_child_begin = cur_col;
-        for (size_t j = cur_child_begin; j < begin + count; ++j) {
-          if (child_recorded->at(j - begin) == i) {
-            std::swap(child_recorded->at(cur_col - begin), child_recorded->at(j - begin));
-            data.SwapRows(cur_col, j);
-            labels.SwapRows(cur_col, j);
-            ++cur_col;
-          }
-        }
-
-        DecisionTreeRegressor *child = new (std::nothrow) DecisionTreeRegressor();
-        if (child == nullptr) {
-          ATTLOGE(MEM_ALLOC_FAILED, "decision tree alloc failed.");
-          return 0.0;
-        }
-        // 对子树递归训练
-        double childGain = child->Train(data, cur_child_begin, cur_col - cur_child_begin, labels, mini_leaf_num,
-                                        mini_gain_split, max_depth - 1U, gain_function);
-        best_gain += double(child_counts->at(i)) / double(count) * (-childGain);
-        children_.push_back(child);
-      }
+      ATT_ASSERT_SUCCESS(TrainSubTree(data, begin, count, labels, max_depth, gain_function, best_feature, best_gain));
     } else {
       // 不需要切分直接返回平均值
       std::vector<T> col_data;
       MatData<T> rows;
-      if (labels.Rows(begin, begin + count - 1U, rows) != SUCCESS) {
-        return 0.0;
-      }
-      if (rows.Col(0U, col_data) != SUCCESS) {
-        return 0.0;
-      }
+      ATT_ASSERT_SUCCESS(labels.Rows(begin, begin + count - 1U, rows));
+      ATT_ASSERT_SUCCESS(rows.Col(0U, col_data));
       prediction_ = gain_function.OutputLeafValue(col_data);
     }
     ATTLOGD("Current train tree best gain = %f, max_depth = %zu.", best_gain, max_depth);
     return -best_gain;
+  }
+
+  template <typename T>
+  Status TrainSubTree(MatData<T> &data, const size_t begin, const size_t count, MatData<T> &labels,
+                      const size_t max_depth, MSEGain &gain_function, const size_t best_feature, double &best_gain) {
+    split_feature_ = best_feature;
+    size_t num_children = 0U;
+    num_children = NumericSplit::ChildrenNum(split_info_);
+
+    // 根据split信息切出左右树
+    std::unique_ptr<std::vector<size_t>> child_recorded = std::make_unique<std::vector<size_t>>(count);
+    ATT_ASSERT_NOTNULL(child_recorded);
+    for (size_t j = begin; j < begin + count; ++j) {
+      child_recorded->at(j - begin) = NumericSplit::CalculateDirection(data(j, best_feature), split_info_);
+    }
+    // 计算左右树的节点个数
+    std::unique_ptr<std::vector<size_t>> child_counts = std::make_unique<std::vector<size_t>>(num_children);
+    ATT_ASSERT_NOTNULL(child_counts);
+    for (size_t i = begin; i < begin + count; ++i) {
+      child_counts->at(child_recorded->at(i - begin))++;
+    }
+
+    // best_gain这个逻辑可以用来做内部定位
+    best_gain = 0.0;
+    size_t cur_col = begin;
+
+    // 把数据集根据左右树分割开来，通过swap交换数据
+    for (size_t i = 0U; i < num_children; ++i) {
+      size_t cur_child_begin = cur_col;
+      for (size_t j = cur_child_begin; j < begin + count; ++j) {
+        if (child_recorded->at(j - begin) == i) {
+          std::swap(child_recorded->at(cur_col - begin), child_recorded->at(j - begin));
+          data.SwapRows(cur_col, j);
+          labels.SwapRows(cur_col, j);
+          ++cur_col;
+        }
+      }
+
+      DecisionTreeRegressor *child = new (std::nothrow) DecisionTreeRegressor();
+      ATT_ASSERT_NOTNULL(child);
+      // 对子树递归训练
+      double childGain =
+          child->Train(data, cur_child_begin, cur_col - cur_child_begin, labels, max_depth - 1U, gain_function);
+      best_gain += double(child_counts->at(i)) / double(count) * (-childGain);
+      children_.push_back(child);
+    }
+    return SUCCESS;
+  }
+
+  void ClearTree() {
+    for (size_t i = 0U; i < children_.size(); ++i) {
+      if (children_[i] != nullptr) {
+        delete children_[i];
+        children_[i] = nullptr;
+      }
+    }
+    children_.clear();
   }
 
  private:
@@ -458,6 +412,8 @@ class DecisionTreeRegressor {
   size_t split_feature_;                           // 分割特征的索引
   std::vector<double> split_info_;                 // 分割信息, 叶子节点没有分割信息
   std::string name_;                               // 决策树的名称
+  size_t mini_leaf_num_;
+  double mini_gain_split_;
 };
 }  // namespace att
 #endif

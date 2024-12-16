@@ -34,6 +34,10 @@ TEST(MatDataTest, ConstructorMemoryAllocationFailure) {
   EXPECT_THROW(MatData<int> mat(1000000000, 1000000000), std::invalid_argument);
 }
 
+TEST(MatDataTest, MatDataTest_ConstructorMemoryAllocationFailure1_Test) {
+  EXPECT_THROW(MatData<int> mat(1000000000 * 1000000000, 1000000000), std::bad_array_new_length);
+}
+
 TEST(MatDataTest, CopyConstructorInvalidMatData) {
   MatData<int> mat;
   EXPECT_THROW(MatData<int> mat_copy(mat), std::invalid_argument);
@@ -288,28 +292,28 @@ TEST(MatDataTest, PrintMatToFileNormal) {
 TEST(MatDataTest, NormalCase) {
   std::string input = "  a, b , c , d  ";
   std::vector<std::string> expected = {"a", "b", "c", "d"};
-  std::vector<std::string> result = SplitString(input, ',');
+  std::vector<std::string> result = MatData<double>::SplitString(input, ',');
   EXPECT_EQ(result, expected);
 }
 
 TEST(MatDataTest, EmptyString) {
   std::string input = "";
   std::vector<std::string> expected = {};
-  std::vector<std::string> result = SplitString(input, ',');
+  std::vector<std::string> result = MatData<double>::SplitString(input, ',');
   EXPECT_EQ(result, expected);
 }
 
 TEST(MatDataTest, NoDelimiter) {
   std::string input = "  a b c d  ";
   std::vector<std::string> expected = {"a b c d"};
-  std::vector<std::string> result = SplitString(input, ',');
+  std::vector<std::string> result = MatData<double>::SplitString(input, ',');
   EXPECT_EQ(result, expected);
 }
 
 TEST(MatDataTest, MultipleDelimiters) {
   std::string input = "  a,,b,,c,,d  ";
   std::vector<std::string> expected = {"a", "b", "c", "d"};
-  std::vector<std::string> result = SplitString(input, ',');
+  std::vector<std::string> result = MatData<double>::SplitString(input, ',');
   EXPECT_EQ(result, expected);
 }
 
@@ -321,7 +325,7 @@ TEST(MatDataTest, ParseCSVNormalCase) {
   temp_file.close();
 
   MatData<double> mat_data;
-  Status status = ParseCSV("test_normal.csv", mat_data);
+  Status status = MatData<double>::ParseCSV("test_normal.csv", mat_data);
   EXPECT_EQ(status, SUCCESS);
   EXPECT_EQ(mat_data.GetRows(), 3);
   EXPECT_EQ(mat_data.GetCols(), 3);
@@ -341,7 +345,7 @@ TEST(MatDataTest, ParseCSVNormalCase) {
 
 TEST(MatDataTest, ParseCSVFileNotFound) {
   MatData<double> mat_data;
-  Status status = ParseCSV("non_existent_file.csv", mat_data);
+  Status status = MatData<double>::ParseCSV("non_existent_file.csv", mat_data);
   EXPECT_EQ(status, FAILED);
 }
 
@@ -351,7 +355,7 @@ TEST(MatDataTest, ParseCSVEmptyFile) {
   temp_file.close();
 
   MatData<double> mat_data;
-  Status status = ParseCSV("test_empty.csv", mat_data);
+  Status status = MatData<double>::ParseCSV("test_empty.csv", mat_data);
   EXPECT_EQ(status, SUCCESS);
   EXPECT_EQ(mat_data.GetRows(), 0);
   EXPECT_EQ(mat_data.GetCols(), 0);
@@ -367,7 +371,7 @@ TEST(MatDataTest, ParseCSVInvalidData) {
   temp_file.close();
 
   MatData<double> mat_data;
-  EXPECT_THROW(ParseCSV("test_invalid.csv", mat_data), std::invalid_argument);
+  EXPECT_THROW(MatData<double>::ParseCSV("test_invalid.csv", mat_data), std::invalid_argument);
 
   // 删除临时文件
   std::remove("test_invalid.csv");
