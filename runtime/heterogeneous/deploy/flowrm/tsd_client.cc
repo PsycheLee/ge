@@ -423,7 +423,7 @@ void TsdClient::Finalize() {
   g_load_file_count.store(0UL);
   {
     std::unique_lock<std::mutex> guard(map_mutex_);
-    ThreadPool pool("ge_dpl_rdev", set_device_list_.size());
+    ThreadPool pool("ge_dpl_rdev", set_device_list_.size(), false);
     std::vector<std::future<Status>> fut_rets;
     for (auto device_id : set_device_list_) {
       auto fut = pool.commit([device_id]() -> Status {

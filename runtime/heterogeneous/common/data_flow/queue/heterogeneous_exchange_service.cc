@@ -43,7 +43,8 @@ constexpr size_t kDefaultQueueBufNum = 2U;
 constexpr size_t kCopyThreadNum = 8U;
 }  // namespace
 
-HeterogeneousExchangeService::HeterogeneousExchangeService() : copy_thread_pool_(kCopyThreadNum) {}
+HeterogeneousExchangeService::HeterogeneousExchangeService()
+    : copy_thread_pool_("ge_hete_cpy", kCopyThreadNum, false) {}
 
 HeterogeneousExchangeService &HeterogeneousExchangeService::GetInstance() {
   static HeterogeneousExchangeService instance;

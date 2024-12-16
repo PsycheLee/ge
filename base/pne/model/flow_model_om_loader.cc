@@ -445,7 +445,7 @@ Status FlowModelOmLoader::LoadFlowSubmodelPartition(const std::vector<ModelParti
   std::vector<std::future<Status>> task_futures;
   constexpr uint32_t default_thread_num = 16;
   uint32_t thread_num = model_partitions.size() > default_thread_num ? default_thread_num : model_partitions.size();
-  ThreadPool thread_pool("ge_dpl_omld", thread_num);
+  ThreadPool thread_pool("ge_dpl_omld", thread_num, false);
   for (size_t idx = kFlowModelPartitionsFlowSubModelStartIdx; idx < model_partitions.size(); ++idx) {
     const auto &flow_submodel_partition = model_partitions[idx];
     auto &submodel = submodels[idx];

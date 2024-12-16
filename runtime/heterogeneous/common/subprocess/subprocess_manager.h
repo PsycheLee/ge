@@ -70,7 +70,7 @@ class SubprocessManager {
   std::thread watch_sub_proc_thread_;
   std::map<pid_t, std::function<void(const ProcStatus &)>> excpt_handle_callbacks_;
   std::mutex callbacks_mu_;
-  ThreadPool pool_{1};
+  ThreadPool pool_{"ge_dpl_subp", 1, false};
   std::map<pid_t, bool> planned_shutdown_;
   std::map<std::string, ProcStatus> process_status_;
 };

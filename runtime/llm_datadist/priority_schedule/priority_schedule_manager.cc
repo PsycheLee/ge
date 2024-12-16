@@ -708,7 +708,7 @@ ge::Status PriorityScheduleManager::OutputDecoderResult(
     std::vector<ge::Tensor> &outputs) {
   std::vector<std::pair<ge::GeTensorDesc, size_t>> output_desc_to_size;
   SeparateOutputTensorDesc(outputs, output_desc_to_size);
-  ge::ThreadPool executor("ge_llm_cb", kThreadNumBase);
+  ge::ThreadPool executor("ge_llm_cb", kThreadNumBase, false);
   std::vector<std::future<ge::Status>> vector_future;
   for (const auto &iter : active_batch_index_callback) {
     if (iter.second.second != ge::SUCCESS) {

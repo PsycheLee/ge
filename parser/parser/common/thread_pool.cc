@@ -7,7 +7,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#include "common/thread_pool.h"
+#include "parser/common/thread_pool.h"
 
 #include <atomic>
 #include <functional>
@@ -18,6 +18,7 @@
 #include "mmpa/mmpa_api.h"
 
 namespace ge {
+namespace parser {
 namespace {
 const char* const kMultiThreadCompile = "MULTI_THREAD_COMPILE";
 const char* const kDisEnableFlag = "0";
@@ -85,4 +86,5 @@ void ThreadPool::ThreadFunc(ThreadPool *const thread_pool, uint32_t thread_idx) 
     ++thread_pool->idle_thrd_num_;
   }
 }
+}  // namespace parser
 }  // namespace ge

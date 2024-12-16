@@ -43,7 +43,7 @@ namespace ge {
 class GraphManager : public ProcessNodeEngineImpl {
  public:
   GraphManager() = default;
-  ~GraphManager() override = default;
+  ~GraphManager() override;
 
   /// @ingroup ge_graph
   /// @brief graph manager init

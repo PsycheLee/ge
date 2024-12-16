@@ -99,7 +99,7 @@ Status GraphExecutor::SyncMultiExecuteModel(const GeRootModelPtr &ge_root_model,
     return FAILED;
   }
 
-  ThreadPool executor("ge_exmdlsy", static_cast<uint32_t>(thread_instances_size));
+  ThreadPool executor("ge_exmdlsy", static_cast<uint32_t>(thread_instances_size), false);
   std::vector<std::future<Status>> vector_future;
   std::vector<std::vector<GeTensor>> graph_inputs;
   graph_inputs.reserve(thread_instances_size);
@@ -325,7 +325,7 @@ Status GraphExecutor::AsyncMultiExecuteModel(const GeRootModelPtr &ge_root_model
     return FAILED;
   }
 
-  ThreadPool executor("ge_exmdlasy", static_cast<uint32_t>(thread_instances_size));
+  ThreadPool executor("ge_exmdlasy", static_cast<uint32_t>(thread_instances_size), false);
   std::vector<std::future<Status>> vector_future;
   std::vector<std::vector<Tensor>> graph_inputs;
   graph_inputs.reserve(thread_instances_size);

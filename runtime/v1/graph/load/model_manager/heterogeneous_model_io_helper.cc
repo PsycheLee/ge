@@ -34,7 +34,7 @@ Status HeterogeneousModelIoHelper::Initialize() {
 
   if (thread_num > 1U) {
     thread_num = thread_num > kDefaultThreadNum ? kDefaultThreadNum : thread_num;
-    pool_ = MakeUnique<ThreadPool>("ge_dpl_ioeq", thread_num);
+    pool_ = MakeUnique<ThreadPool>("ge_dpl_ioeq", thread_num, false);
     GE_CHECK_NOTNULL(pool_);
     GELOGI("Create thread pool success, thread num = %zu.", thread_num);
   }
