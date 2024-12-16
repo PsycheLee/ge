@@ -1523,11 +1523,11 @@ TEST_F(ConstantExpressionsMotionUT, While_AllCem_CondAndBodyContainsCE) {
 
   EXPECT_EQ(ExeGraphSummaryChecker(main_graph)
                 .StrictDirectNodeTypes({{"Data", 5},
-                                        {"SplitTensor", 1},
+                                        {"SplitDataTensor", 1},
                                         {"OutputData", 1},
                                         {"NetOutput", 1},
                                         {"EnsureTensorAtOutMemory", 1},
-                                        {"InnerData", 11},
+                                        {"InnerData", 10},
                                         {"IdentityAddr", 1},
                                         {"IdentityShape", 1},
                                         {"SelectL1Allocator", 1},

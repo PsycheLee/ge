@@ -410,15 +410,15 @@ TEST_F(InputsConverterUt, ConvertConstOk) {
   EXPECT_EQ(ret.out_addrs[0]->GetFastNode(), ret.out_shapes[0]->GetFastNode());
   EXPECT_EQ(ret.out_addrs[0]->GetPlacement(), kOnHost);
 
-  ExpectFromInit(ret.out_addrs[0], "SplitTensor", 1);
-  ExpectFromInit(ret.out_shapes[0], "SplitTensor", 0);
+  ExpectFromInit(ret.out_addrs[0], "SplitConstTensor", 1);
+  ExpectFromInit(ret.out_shapes[0], "SplitConstTensor", 0);
 
   auto init_node = ret.out_addrs[0]->GetFastNode();
   ASSERT_NE(init_node, nullptr);
   ASSERT_EQ(ret.out_addrs[0]->GetFastNode(), ret.out_shapes[0]->GetFastNode());
   auto init_graph = ge::FastNodeUtils::GetSubgraphFromNode(init_node, 0);
   ASSERT_NE(init_graph, nullptr);
-  auto split_tensor_node = ExecuteGraphUtils::FindFirstNodeMatchType(init_graph, "SplitTensor");
+  auto split_tensor_node = ExecuteGraphUtils::FindFirstNodeMatchType(init_graph, "SplitConstTensor");
   ASSERT_NE(split_tensor_node, nullptr);
 
   FastNodeTopoChecker checker(split_tensor_node);
@@ -476,15 +476,15 @@ TEST_F(InputsConverterUt, ConvertConstWithStringTypeOk) {
   EXPECT_EQ(ret.out_addrs[0]->GetFastNode(), ret.out_shapes[0]->GetFastNode());
   EXPECT_EQ(ret.out_addrs[0]->GetPlacement(), kOnHost);
 
-  ExpectFromInit(ret.out_addrs[0], "SplitTensor", 1);
-  ExpectFromInit(ret.out_shapes[0], "SplitTensor", 0);
+  ExpectFromInit(ret.out_addrs[0], "SplitConstTensor", 1);
+  ExpectFromInit(ret.out_shapes[0], "SplitConstTensor", 0);
 
   auto init_node = ret.out_addrs[0]->GetFastNode();
   ASSERT_NE(init_node, nullptr);
   ASSERT_EQ(ret.out_addrs[0]->GetFastNode(), ret.out_shapes[0]->GetFastNode());
   auto init_graph = ge::FastNodeUtils::GetSubgraphFromNode(init_node, 0);
   ASSERT_NE(init_graph, nullptr);
-  auto split_tensor_node = ExecuteGraphUtils::FindFirstNodeMatchType(init_graph, "SplitTensor");
+  auto split_tensor_node = ExecuteGraphUtils::FindFirstNodeMatchType(init_graph, "SplitConstTensor");
   ASSERT_NE(split_tensor_node, nullptr);
 
   FastNodeTopoChecker checker(split_tensor_node);
@@ -534,15 +534,15 @@ TEST_F(InputsConverterUt, ConvertConstWithEmptyTensorOk) {
   EXPECT_EQ(ret.out_addrs[0]->GetFastNode(), ret.out_shapes[0]->GetFastNode());
   EXPECT_EQ(ret.out_addrs[0]->GetPlacement(), kOnHost);
 
-  ExpectFromInit(ret.out_addrs[0], "SplitTensor", 1);
-  ExpectFromInit(ret.out_shapes[0], "SplitTensor", 0);
+  ExpectFromInit(ret.out_addrs[0], "SplitConstTensor", 1);
+  ExpectFromInit(ret.out_shapes[0], "SplitConstTensor", 0);
 
   auto init_node = ret.out_addrs[0]->GetFastNode();
   ASSERT_NE(init_node, nullptr);
   ASSERT_EQ(ret.out_addrs[0]->GetFastNode(), ret.out_shapes[0]->GetFastNode());
   auto init_graph = ge::FastNodeUtils::GetSubgraphFromNode(init_node, 0);
   ASSERT_NE(init_graph, nullptr);
-  auto split_tensor_node = ExecuteGraphUtils::FindFirstNodeMatchType(init_graph, "SplitTensor");
+  auto split_tensor_node = ExecuteGraphUtils::FindFirstNodeMatchType(init_graph, "SplitConstTensor");
   ASSERT_NE(split_tensor_node, nullptr);
 
   FastNodeTopoChecker checker(split_tensor_node);
@@ -633,12 +633,12 @@ TEST_F(InputsConverterUt, ConvertDataOk) {
   EXPECT_EQ(ret.order_holders.size(), 0);
   EXPECT_EQ(ret.out_addrs.size(), 1);
   EXPECT_EQ(ret.out_shapes.size(), 1);
-  EXPECT_EQ(ret.out_addrs[0]->GetExecuteGraph()->GetAllNodes().size(), 7);
+  EXPECT_EQ(ret.out_addrs[0]->GetExecuteGraph()->GetAllNodes().size(), 12);
   auto data_node = FindDataNode(ret.out_addrs[0]->GetExecuteGraph(), 0);
   ASSERT_NE(data_node, nullptr);
   EXPECT_EQ(data_node->GetDataOutNum(), 1);
 
-  auto sink_tensor_node = ExecuteGraphUtils::FindFirstNodeMatchType(ret.out_addrs[0]->GetExecuteGraph(),"SplitTensor");
+  auto sink_tensor_node = ExecuteGraphUtils::FindFirstNodeMatchType(ret.out_addrs[0]->GetExecuteGraph(),"SplitDataTensor");
   ASSERT_NE(sink_tensor_node, nullptr);
   EXPECT_EQ(sink_tensor_node->GetDataOutNum(), 2);
   EXPECT_EQ(sink_tensor_node->GetDataInNum(), 2);
@@ -751,12 +751,12 @@ TEST_F(InputsConverterUt, ConvertAippDataOk) {
   EXPECT_EQ(ret.order_holders.size(), 0);
   EXPECT_EQ(ret.out_addrs.size(), 1);
   EXPECT_EQ(ret.out_shapes.size(), 1);
-  EXPECT_EQ(ret.out_addrs[0]->GetExecuteGraph()->GetAllNodes().size(), 7);
+  EXPECT_EQ(ret.out_addrs[0]->GetExecuteGraph()->GetAllNodes().size(), 12);
   auto data_node = FindDataNode(ret.out_addrs[0]->GetExecuteGraph(), 0);
   ASSERT_NE(data_node, nullptr);
   EXPECT_EQ(data_node->GetDataOutNum(), 1);
 
-  auto sink_tensor_node = ExecuteGraphUtils::FindFirstNodeMatchType(ret.out_addrs[0]->GetExecuteGraph(), "SplitTensor");
+  auto sink_tensor_node = ExecuteGraphUtils::FindFirstNodeMatchType(ret.out_addrs[0]->GetExecuteGraph(), "SplitDataTensor");
   ASSERT_NE(sink_tensor_node, nullptr);
   EXPECT_EQ(sink_tensor_node->GetDataOutNum(), 2);
   EXPECT_EQ(sink_tensor_node->GetDataInNum(), 2);
@@ -792,12 +792,12 @@ TEST_F(InputsConverterUt, ConvertRefDataOk) {
   EXPECT_EQ(ret.order_holders.size(), 0);
   EXPECT_EQ(ret.out_addrs.size(), 1);
   EXPECT_EQ(ret.out_shapes.size(), 1);
-  EXPECT_EQ(ret.out_addrs[0]->GetExecuteGraph()->GetAllNodes().size(), 7);
+  EXPECT_EQ(ret.out_addrs[0]->GetExecuteGraph()->GetAllNodes().size(), 12);
   auto data_node = FindDataNode(ret.out_addrs[0]->GetExecuteGraph(), 0);
   ASSERT_NE(data_node, nullptr);
   EXPECT_EQ(data_node->GetDataOutNum(), 1);
 
-  auto sink_tensor_node = ExecuteGraphUtils::FindFirstNodeMatchType(ret.out_addrs[0]->GetExecuteGraph(),"SplitTensor");
+  auto sink_tensor_node = ExecuteGraphUtils::FindFirstNodeMatchType(ret.out_addrs[0]->GetExecuteGraph(),"SplitDataTensor");
   ASSERT_NE(sink_tensor_node, nullptr);
   EXPECT_EQ(sink_tensor_node->GetDataOutNum(), 2);
   EXPECT_EQ(sink_tensor_node->GetDataInNum(), 2);
@@ -833,7 +833,7 @@ TEST_F(InputsConverterUt, ConvertRefDataInSubGraphOk) {
   EXPECT_EQ(ret.order_holders.size(), 0);
   EXPECT_EQ(ret.out_addrs.size(), 1);
   EXPECT_EQ(ret.out_shapes.size(), 1);
-  EXPECT_EQ(ret.out_addrs[0]->GetExecuteGraph()->GetAllNodes().size(), 7);
+  EXPECT_EQ(ret.out_addrs[0]->GetExecuteGraph()->GetAllNodes().size(), 12);
 
 
   // 校验global data中有refdata的地址

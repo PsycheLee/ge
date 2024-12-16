@@ -1117,7 +1117,7 @@ TEST_F(CannProfilerST, InitCannProfilingV1_Ok) {
  * 2. 校验profiling上报的task_memory数量符合预期
  */
 TEST_F(CannProfilerST, CannHostProfiling_ReportMemory_EnableAlwaysZeroCopy) {
-  ge::EXPECT_DefaultProfilingTestWithExpectedCallTimes(CannProfilerST::TestMemoryProfiling, 0, 32, 0, 0);
+  ge::EXPECT_DefaultProfilingTestWithExpectedCallTimes(CannProfilerST::TestMemoryProfiling, 0, 34, 0, 0);
 }
 
 /**
@@ -1136,7 +1136,7 @@ TEST_F(CannProfilerST, CannHostProfiling_ReportMemory_EnableAlwaysZeroCopy) {
  * 2. 校验profiling上报的task_memory数量符合预期
  */
 TEST_F(CannProfilerST, CannProfiling_ReportMemoryWithTwoNode_EnableAlwaysZeroCopy) {
-  ge::EXPECT_DefaultProfilingTestWithExpectedCallTimes(CannProfilerST::TestMemoryProfilingWithTwoNode, 0, 66, 0, 0);
+  ge::EXPECT_DefaultProfilingTestWithExpectedCallTimes(CannProfilerST::TestMemoryProfilingWithTwoNode, 0, 69, 0, 0);
 }
 
 TEST_F(CannProfilerST, CannProfiling_test_contextinfo) {

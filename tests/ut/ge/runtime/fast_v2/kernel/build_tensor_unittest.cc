@@ -68,7 +68,7 @@ TEST_F(BuildTensorUT, SplitTensor_Following) {
                             .Inputs({tensor, &logic_stream_id})
                             .Build();
   auto run_context = context_holder.GetContext<KernelContext>();
-  auto funcs = registry.FindKernelFuncs(kernel::kSplitTensor);
+  auto funcs = registry.FindKernelFuncs(kernel::kSplitConstTensor);
   ASSERT_NE(funcs, nullptr);
   ASSERT_EQ(funcs->outputs_creator(FastNodeFaker().Build(), run_context), ge::GRAPH_SUCCESS);
   ASSERT_EQ(funcs->run_func(run_context), ge::GRAPH_SUCCESS);
@@ -96,11 +96,11 @@ TEST_F(BuildTensorUT, SplitTensor_Host) {
   auto context_holder = KernelRunContextFaker()
                             .KernelIONum(2, static_cast<size_t>(kernel::SplitTensorOutputs::kNum))
                             .NodeIoNum(1, 1)
-                            .Inputs({tensor_holder.GetTensor(), &logic_stream_id})
+                            .Inputs({tensor_holder.GetTensor(), &gert_allocator})
                             .Build();
 
   auto run_context = context_holder.GetContext<KernelContext>();
-  auto funcs = registry.FindKernelFuncs(kernel::kSplitTensor);
+  auto funcs = registry.FindKernelFuncs(kernel::kSplitDataTensor);
   ASSERT_NE(funcs, nullptr);
   ASSERT_EQ(funcs->outputs_creator(FastNodeFaker().Build(), run_context), ge::GRAPH_SUCCESS);
   ASSERT_EQ(funcs->run_func(run_context), ge::GRAPH_SUCCESS);

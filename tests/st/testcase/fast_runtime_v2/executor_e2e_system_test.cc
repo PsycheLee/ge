@@ -46,6 +46,56 @@
 
 using namespace ge;
 namespace gert {
+void CheckModelOutputManagerIsNull(ComputeGraphPtr graph, size_t input_num, bool is_need_fake_add = true) {
+  graph->TopologicalSorting();
+  GeModelBuilder builder(graph);
+  GeRootModelPtr ge_root_model;
+  if (is_need_fake_add) {
+    ge_root_model = builder.AddTaskDef("Add", AiCoreTaskDefFaker("AddStubBin").WithHandle()).BuildGeRootModel();
+  } else {
+    ge_root_model = builder.BuildGeRootModel();
+  }
+
+  bg::ValueHolder::PopGraphFrame();  // 不需要BgTest自带的Frame
+  auto exe_graph = ModelConverter().ConvertGeModelToExecuteGraph(ge_root_model);
+  ASSERT_NE(exe_graph, nullptr);
+  ASSERT_EQ(3, exe_graph->GetDirectNodesSize());
+
+  GertRuntimeStub runtime_stub;
+  runtime_stub.GetKernelStub().StubTiling();
+
+  auto model_executor = ModelV2Executor::Create(exe_graph, ge_root_model);
+  ASSERT_NE(model_executor, nullptr);
+
+  EXPECT_EQ(model_executor->Load(), ge::GRAPH_SUCCESS);
+
+  Tensor out1, out2;
+  std::vector<Tensor *> outputs = {&out1, &out2};
+  auto inputs = FakeTensors({2048}, input_num);
+
+  rtStream_t stream;
+  ASSERT_EQ(rtStreamCreate(&stream, static_cast<int32_t>(RT_STREAM_PRIORITY_DEFAULT)), RT_ERROR_NONE);
+  auto i3 = FakeValue<uint64_t>(reinterpret_cast<uint64_t>(stream));
+
+  ASSERT_EQ(model_executor->Execute({i3.value}, inputs.GetTensorList(), inputs.size(), outputs.data(),
+                                    outputs.size()),
+            ge::GRAPH_SUCCESS);
+  ASSERT_EQ(model_executor->UnLoad(), ge::GRAPH_SUCCESS);
+
+  TensorAddrManager out1_manager, out2_manager;
+  auto out1_addr = out1.MutableTensorData().Release(out1_manager);
+  auto out2_addr = out2.MutableTensorData().Release(out2_manager);
+  ASSERT_EQ(out1_addr, out2_addr);
+  ASSERT_NE(out1_manager, nullptr);
+  ASSERT_NE(out2_manager, nullptr);
+  out1.MutableTensorData().SetAddr(out1_addr, out1_manager);
+  out2.MutableTensorData().SetAddr(out2_addr, out2_manager);
+  out1.MutableTensorData().Free();
+  out2.MutableTensorData().Free();
+  ASSERT_EQ(out1.GetAddr(), nullptr);
+  ASSERT_EQ(out2.GetAddr(), nullptr);
+  rtStreamDestroy(stream);
+}
 class GraphExecutorWithKernelUnitTest : public bg::BgTest {
  protected:
   void SetUp() override {
@@ -376,7 +426,6 @@ TEST_F(GraphExecutorWithKernelUnitTest, SingleNodeAiCore_ExecuteSuccess) {
 }
 
 TEST_F(GraphExecutorWithKernelUnitTest, SingleNodeAiCore_with_frozen_input_ExecuteSuccess) {
-  dlog_setlevel(0,0,0);
   auto graph = ShareGraph::BuildSingleNodeGraph();
   auto op_desc = graph->FindNode("data2")->GetOpDesc();
   EXPECT_TRUE(AttrUtils::SetBool(op_desc, "frozen_input", true));
@@ -1698,5 +1747,25 @@ TEST_F(GraphExecutorWithKernelUnitTest, PriorityTopologicalExecuteFailThenSucces
   ASSERT_TRUE(runtime_stub.GetSlogStub().FindInfoLogRegex("Input/Output sizes:") != -1);
   runtime_stub.Clear();
   rtStreamDestroy(stream);
+}
+
+TEST_F(GraphExecutorWithKernelUnitTest, check_model_output_manager_not_null_success) {
+  auto graph = ShareGraph::BuildAddUnSqueezeGraph();
+  CheckModelOutputManagerIsNull(graph, 2);
+
+  graph = ShareGraph::BuildAddAsTwoOutputGraph();
+  CheckModelOutputManagerIsNull(graph, 2);
+
+  graph = ShareGraph::BuildUnsqueezeAsTwoOutputGraph();
+  CheckModelOutputManagerIsNull(graph, 1);
+
+  graph = ShareGraph::BuildInputAsTwoOutputGraph();
+  CheckModelOutputManagerIsNull(graph, 1);
+
+  graph = ShareGraph::BuildAssignAsTwoOutputGraph();
+  CheckModelOutputManagerIsNull(graph, 2, false);
+
+  graph = ShareGraph::BuildAddToUnSqueezeGraph();
+  CheckModelOutputManagerIsNull(graph, 2);
 }
 }  // namespace gert

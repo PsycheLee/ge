@@ -380,6 +380,7 @@ TEST_F(GraphConverterUT, LoweringSingleNodeGraph_FailedThenSuccess) {
       GraphConverter().SetModelDescHolder(&model_desc_holder).ConvertComputeGraphToExecuteGraph(graph, global_data);
   ASSERT_EQ(exe_graph, nullptr);
 
+  global_data = GlobalDataFaker(root_model).FakeWithHandleAiCore("Reshape", false).Build();
   reshape->GetOpDesc()->AppendIrInput("x", kIrInputRequired);
   reshape->GetOpDesc()->AppendIrInput("shape", kIrInputRequired);
   auto exe_graph1 =

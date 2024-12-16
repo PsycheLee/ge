@@ -87,7 +87,7 @@ auto root_model = GeModelBuilder(graph).BuildGeRootModel();
                                         {"Data", 6},
                                         {"FreeMemory", 3},
                                         {"InferShape", 1},
-                                        {"InnerData", 17},
+                                        {"InnerData", 15},
                                         {"SplitRtStreams", 1},
                                         {"UpdateAicpuIoAddr", 1},
                                         {"UpdateExtShape", 1},
@@ -97,7 +97,7 @@ auto root_model = GeModelBuilder(graph).BuildGeRootModel();
                                         {"NetOutput", 1},
                                         {"SelectL1Allocator", 1},
                                         {"SelectL2Allocator", 1},
-                                        {"SplitTensor", 2}}),
+                                        {"SplitDataTensor", 2}}),
             "success");
 }
 }  // namespace gert

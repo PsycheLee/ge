@@ -42,7 +42,7 @@ TEST_F(DsacoreKernelLaunchST, test_run_launch_dsacore_kernel) {
   ge::MemBlock mem_block = {stub_allocator, reinterpret_cast<void *>(fake_hbm_addr.get()), 100};
   memory::SingleStreamL2Allocator single_stream_l2_allocator{&stub_allocator};
   memory::MultiStreamMemBlock ms_block;
-  ms_block.ReInit(&single_stream_l2_allocator, &mem_block, memory::BlockAllocType(memory::BlockAllocType::kMain, 0U));
+  ms_block.ReInit(&single_stream_l2_allocator, &mem_block, memory::BlockAllocType(memory::BlockAllocType::kNorm, 0U));
 
   auto work_space_ptr = reinterpret_cast<memory::MultiStreamMemBlock **>(work_space_vector->MutableData());
   for (size_t i = 0; i < work_space_vector->GetSize(); i++) {
@@ -111,7 +111,7 @@ TEST_F(DsacoreKernelLaunchST, test_run_launch_dsacore_kernel_dsa_1) {
   ge::MemBlock mem_block = {stub_allocator, reinterpret_cast<void *>(fake_hbm_addr.get()), 100};
   memory::SingleStreamL2Allocator single_stream_l2_allocator{&stub_allocator};
   memory::MultiStreamMemBlock ms_block;
-  ms_block.ReInit(&single_stream_l2_allocator, &mem_block, memory::BlockAllocType(memory::BlockAllocType::kMain, 0U));
+  ms_block.ReInit(&single_stream_l2_allocator, &mem_block, memory::BlockAllocType(memory::BlockAllocType::kNorm, 0U));
 
   auto work_space_ptr = reinterpret_cast<memory::MultiStreamMemBlock **>(work_space_vector->MutableData());
   for (size_t i = 0; i < work_space_vector->GetSize(); i++) {
@@ -179,7 +179,7 @@ TEST_F(DsacoreKernelLaunchST, test_run_launch_dsacore_kernel_dsa_2) {
   ge::MemBlock mem_block = {stub_allocator, reinterpret_cast<void *>(fake_hbm_addr.get()), 100};
   memory::SingleStreamL2Allocator single_stream_l2_allocator{&stub_allocator};
   memory::MultiStreamMemBlock ms_block;
-  ms_block.ReInit(&single_stream_l2_allocator, &mem_block, memory::BlockAllocType(memory::BlockAllocType::kMain, 0U));
+  ms_block.ReInit(&single_stream_l2_allocator, &mem_block, memory::BlockAllocType(memory::BlockAllocType::kNorm, 0U));
 
   auto work_space_ptr = reinterpret_cast<memory::MultiStreamMemBlock **>(work_space_vector->MutableData());
   for (size_t i = 0; i < work_space_vector->GetSize(); i++) {
@@ -247,7 +247,7 @@ TEST_F(DsacoreKernelLaunchST, test_run_launch_dsacore_kernel_dsa_3) {
   ge::MemBlock mem_block = {stub_allocator, reinterpret_cast<void *>(fake_hbm_addr.get()), 100};
   memory::SingleStreamL2Allocator single_stream_l2_allocator{&stub_allocator};
   memory::MultiStreamMemBlock ms_block;
-  ms_block.ReInit(&single_stream_l2_allocator, &mem_block, memory::BlockAllocType(memory::BlockAllocType::kMain, 0U));
+  ms_block.ReInit(&single_stream_l2_allocator, &mem_block, memory::BlockAllocType(memory::BlockAllocType::kNorm, 0U));
 
   auto work_space_ptr = reinterpret_cast<memory::MultiStreamMemBlock **>(work_space_vector->MutableData());
   for (size_t i = 0; i < work_space_vector->GetSize(); i++) {

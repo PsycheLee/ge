@@ -121,7 +121,7 @@ struct AiKernelLaunchContext {
     clean_work_space = ContinuousVector::Create<memory::MultiStreamMemBlock *>(0);
     store_shape.MutableStorageShape() = shape;
     memory::SingleStreamL2Allocator single_stream_l2_allocator{&stub_allocator};
-    mem_block.ReInit(&single_stream_l2_allocator, &block, memory::BlockAllocType(memory::BlockAllocType::kMain, 0U));
+    mem_block.ReInit(&single_stream_l2_allocator, &block, memory::BlockAllocType(memory::BlockAllocType::kNorm, 0U));
   }
   AiKernelLaunchContext(size_t input_num, size_t output_num, uint64_t io_addr, const Shape &shape, bool need_overflow,
                         TensorAddress overflow_addr, bool is_mix = false)
@@ -153,7 +153,7 @@ struct AiKernelLaunchContext {
     clean_work_space = ContinuousVector::Create<memory::MultiStreamMemBlock *>(0);
     store_shape.MutableStorageShape() = shape;
     memory::SingleStreamL2Allocator single_stream_l2_allocator{&stub_allocator};
-    mem_block.ReInit(&single_stream_l2_allocator, &block, memory::BlockAllocType(memory::BlockAllocType::kMain, 0U));
+    mem_block.ReInit(&single_stream_l2_allocator, &block, memory::BlockAllocType(memory::BlockAllocType::kNorm, 0U));
   }
   KernelContext *WithFlag(uint64_t block_dim = 1) {
     size_t in_num = 9 + io_num + io_num;

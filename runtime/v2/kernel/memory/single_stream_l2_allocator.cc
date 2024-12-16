@@ -48,7 +48,7 @@ GertMemBlock *SingleStreamL2Allocator::Malloc(size_t size) {
       // 记录开启的内存信息
       DeviceMemoryRecorder::SetRecorder(block->GetAddr(), static_cast<int64_t>(block->GetSize()));
     }
-    return ms_block_pool_.Acquire(this, block, BlockAllocType(BlockAllocType::kMain, 0U));
+    return ms_block_pool_.Acquire(this, block, BlockAllocType(BlockAllocType::kNorm, 0U));
   }
   return nullptr;
 }

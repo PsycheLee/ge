@@ -144,7 +144,24 @@ REGISTER_KERNEL(BuildTensor).RunFunc(BuildTensor)
  *  后续如果存在图中间产生了Tensor的场景，或者说用户需要GE在图中释放输入内存的场景，需要新增SplitTensorWithGuarder
  *
  * */
-ge::graphStatus SplitTensor(KernelContext *context) {
+ge::graphStatus SplitDataTensor(KernelContext *context) {
+  auto tensor = context->GetInputPointer<Tensor>(0UL);
+  auto allocator = context->MutableInputPointer<GertAllocator>(1UL);
+  GE_ASSERT_NOTNULL(allocator);
+  auto shape_tensor = context->GetOutputPointer<Tensor>(static_cast<size_t>(SplitTensorOutputs::kShape));
+  auto gtd = context->GetOutputPointer<GertTensorData>(static_cast<size_t>(SplitTensorOutputs::kTensorData));
+  if ((tensor == nullptr) || (shape_tensor == nullptr) || (gtd == nullptr)) {
+    return ge::GRAPH_FAILED;
+  }
+  shape_tensor->SetDataType(tensor->GetDataType());
+  shape_tensor->MutableFormat() = tensor->GetFormat();
+  shape_tensor->GetShape() = tensor->GetShape();
+  // data tensor's TensorData has manager, so use ShareTensorToGtd.
+  GE_ASSERT_SUCCESS(TensorUtils::ShareTensorToGtd(*tensor, *allocator, *gtd));
+  return ge::GRAPH_SUCCESS;
+}
+
+ge::graphStatus SplitConstTensor(KernelContext *context) {
   auto tensor = context->GetInputPointer<Tensor>(0UL);
   auto stream_id = context->GetInputPointer<int64_t>(1UL);
   GE_ASSERT_NOTNULL(stream_id);
@@ -156,6 +173,7 @@ ge::graphStatus SplitTensor(KernelContext *context) {
   shape_tensor->SetDataType(tensor->GetDataType());
   shape_tensor->MutableFormat() = tensor->GetFormat();
   shape_tensor->GetShape() = tensor->GetShape();
+  // const tensor's TensorData doesn't have manager, so use RefTensorToGtd.
   GE_ASSERT_SUCCESS(TensorUtils::RefTensorToGtd(*tensor, *stream_id, *gtd));
   return ge::GRAPH_SUCCESS;
 }
@@ -175,7 +193,14 @@ ge::graphStatus SplitTensorOutputsCreator(const ge::FastNode *, KernelContext *c
 
   return ge::GRAPH_SUCCESS;
 }
-REGISTER_KERNEL(SplitTensor).RunFunc(SplitTensor).OutputsCreator(SplitTensorOutputsCreator);
+REGISTER_KERNEL(SplitDataTensor)
+    .RunFunc(SplitDataTensor)
+    .OutputsCreator(SplitTensorOutputsCreator)
+    .ConcurrentCriticalSectionKey(kKernelUseMemory);
+
+REGISTER_KERNEL(SplitConstTensor)
+    .RunFunc(SplitConstTensor)
+    .OutputsCreator(SplitTensorOutputsCreator);
 
 /**
  * SplitTensorForOutputData专门为OutputData开发，因此SplitTensorForOutputData与SplitTensor的不同点：
@@ -227,14 +252,15 @@ ge::graphStatus SplitTensorForOutputData(KernelContext *context) {
   out_shape_tensor->GetShape() = tensor->GetShape();
   // todo 当前PTA传入的size不满足32对齐+32，因此此处不做校验了，待后续结论明确后确定是否做校验
   // SplitTensorForOutputData在pass里产生，使用的是
-  GE_ASSERT_SUCCESS(TensorUtils::RefTdToGtd(tensor->GetTensorData(), gert_allocator->GetStreamId(), *tensor_data));
+  GE_ASSERT_SUCCESS(TensorUtils::ShareTdToGtd(tensor->GetTensorData(), *gert_allocator, *tensor_data));
 
   return ge::GRAPH_SUCCESS;
 }
 
 REGISTER_KERNEL(SplitTensorForOutputData)
     .RunFunc(SplitTensorForOutputData)
-    .OutputsCreator(SplitTensorOutputsCreator);
+    .OutputsCreator(SplitTensorOutputsCreator)
+    .ConcurrentCriticalSectionKey(kKernelUseMemory);;
 
 ge::graphStatus BuildShapeTensorData(KernelContext *context) {
   ge::DataType out_data_type;
