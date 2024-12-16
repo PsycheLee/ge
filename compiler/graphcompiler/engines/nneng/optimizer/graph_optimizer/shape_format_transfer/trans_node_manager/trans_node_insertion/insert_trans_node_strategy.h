@@ -13,6 +13,7 @@
 #include <map>
 #include "common/math_util.h"
 #include "common/fe_type_utils.h"
+#include "common/util/op_info_util.h"
 #include "graph/node.h"
 
 namespace fe {
