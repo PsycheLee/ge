@@ -247,7 +247,7 @@ class DavinciModel {
   /// @param [out] output_data  model output data
   Status NnExecute(rtStream_t const stream, const bool async_mode,
                    const std::vector<gert::Tensor> &input_tensor,
-                   const std::vector<gert::Tensor> &output_tensor);
+                   std::vector<gert::Tensor> &output_tensor);
 
   Status CheckRtStreamSynchronize(rtError_t rt_ret);
 

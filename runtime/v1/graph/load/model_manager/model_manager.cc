@@ -1919,13 +1919,10 @@ Status ModelManager::ExecuteModel(const uint32_t model_id, const rtStream_t stre
 Status ModelManager::ExecuteModel(const uint32_t model_id, const rtStream_t stream, const bool async_mode,
                                   const std::vector<gert::Tensor> &input_tensor,
                                   std::vector<gert::Tensor> &output_tensor) {
-  GE_ASSERT_SUCCESS(ExecuteModelAsync(model_id, stream, async_mode, input_tensor,
-                    output_tensor));
-  auto model = GetModel(model_id);
-  if (model != nullptr) {
-    model->UpdateOutputTensorShape(output_tensor);
-    GELOGD("UpdateOutputTensorShape for model:[%u] success.", model_id);
-  }
+  const auto &davinci_model = GetModel(model_id);
+  GE_CHK_BOOL_RET_STATUS(davinci_model != nullptr, ACL_ERROR_GE_EXEC_MODEL_ID_INVALID,
+                         "[Get][Model] Invalid model id %u, check whether model has been loaded or not.", model_id);
+  GE_ASSERT_SUCCESS(davinci_model->NnExecute(stream, async_mode, input_tensor, output_tensor));
   return SUCCESS;
 }
 

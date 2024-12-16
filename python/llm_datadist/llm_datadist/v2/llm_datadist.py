@@ -33,6 +33,7 @@ from llm_datadist.v2._token_manager import TokenManager
 
 __all__ = ['LLMModel', 'LLMDataDist', 'KvCacheManager']
 _MAX_CLUSTER_NAME = 128
+_MAX_NODE_NUM = 4
 
 
 class LLMModel:
@@ -313,6 +314,7 @@ class LLMDataDist(object):
         check_isinstance("comm_name", comm_name, str, allow_none=False)
         raise_if_true(len(comm_name) == 0, "comm_name can not be empty")
         raise_if_false(len(comm_name) < _MAX_CLUSTER_NAME, "cluster_name length should be smaller than 128.")
+        raise_if_false(len(cluster_rank_info) <= _MAX_NODE_NUM, "cluster_rank_info size can not be greater than 4.")
         check_isinstance("cluster_rank_info", cluster_rank_info, dict)
         check_dict("cluster_rank_info", cluster_rank_info, int, int)
         for k, v in cluster_rank_info.items():

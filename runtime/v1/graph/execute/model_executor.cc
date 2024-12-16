@@ -545,8 +545,11 @@ Status ModelExecutor::ExecuteGraphWithStream(const GraphNodePtr &graph_node, con
     return FAILED;
   }
   const auto ge_root_model =
-      std::dynamic_pointer_cast<GeRootModel>(graph_node->GetFlowModel()->GetSubmodels().begin()->second);
-  const auto ret = graph_executor_.ExecuteGraphWithStream(stream, graph_node, ge_root_model, inputs, outputs);
+      graph_node->GetFlowModel()->GetSubmodels().begin()->second;
+  GE_CHECK_NOTNULL(ge_root_model);
+  auto model_id = ge_root_model->GetModelId();
+  const auto ret = ModelManager::GetInstance().ExecuteModelWithStreamAsync(model_id, graph_node, inputs,
+    outputs, stream);
   graph_node->SetRunFlag(false);
   graph_node->SetIsSpecificStream(false);
   if (ret != SUCCESS) {

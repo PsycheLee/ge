@@ -819,6 +819,7 @@ Status EmbeddingServicePass::ReplaceRemoteLookupNodeForInfer(const ComputeGraphP
                     table_id_out_anchor->GetOwnerNode()->GetName().c_str(), lookup_node->GetName().c_str());
   auto lookup_op_desc = lookup_node->GetOpDesc();
   GE_CHECK_NOTNULL(lookup_op_desc);
+  lookup_op_desc->UpdateInputName({{"keys", 0}, {"table_id", 1}});
   OpDescUtilsEx::SetType(lookup_op_desc, HCOMREMOTELOOKUP);
   std::string node_name = std::string(HCOMREMOTELOOKUP) + "_" + std::to_string(tag_id);
   lookup_op_desc->SetName(node_name);

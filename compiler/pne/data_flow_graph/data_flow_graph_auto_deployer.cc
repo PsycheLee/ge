@@ -25,6 +25,7 @@ constexpr const char *ATTR_NAME_DATA_FLOW_FINAL_LOCATION = "_dflow_final_locatio
 constexpr const char *ATTR_NAME_DATA_FLOW_PROCESS_POINT_RELEASE_PKG = "_dflow_process_point_release_pkg";
 constexpr const char *ATTR_NAME_DATA_FLOW_COMPILER_RESULT = "_dflow_compiler_result";
 constexpr const char *ATTR_NAME_DATA_FLOW_HEAVY_LOAD = "_dflow_heavy_load";
+constexpr const char *ATTR_NAME_FLOW_ATTR_FLOW_NODE_ALIAS = "_flow_attr_flow_node_alias";
 // used for config deploy info by json, now it is in experiment.
 constexpr const char *OPTION_DATA_FLOW_DEPLOY_INFO_PATH = "ge.experiment.data_flow_deploy_info_path";
 constexpr const char *ATTR_NAME_DATA_FLOW_DEVICE_MEM_CFG = "_dflow_logic_device_memory_config";
@@ -50,9 +51,15 @@ Status DataFlowGraphAutoDeployer::AutoDeployDataFlowGraph(const DataFlowGraph &d
     GE_CHECK_NOTNULL(op_desc);
     bool is_heavy_load = false;
     (void)AttrUtils::GetBool(op_desc, ATTR_NAME_DATA_FLOW_HEAVY_LOAD, is_heavy_load);
+    std::string deploy_node_name;
+    (void)AttrUtils::GetStr(op_desc, ATTR_NAME_FLOW_ATTR_FLOW_NODE_ALIAS, deploy_node_name);
+    if (deploy_node_name.empty()) {
+      deploy_node_name = node->GetName();
+    }
+    GELOGI("get deploy node name[%s] success.", deploy_node_name.c_str());
     std::string logic_device_id;
     if (!deploy_logic_device_map.empty()) {
-      auto find_ret = deploy_logic_device_map.find(node->GetName());
+      auto find_ret = deploy_logic_device_map.find(deploy_node_name);
       if (find_ret == deploy_logic_device_map.end()) {
         constexpr const char *kExtAttrDeployAffinityNode = "_data_flow_deploy_affinity_node";
         std::string deploy_affinity_node = op_desc->TryGetExtAttr(kExtAttrDeployAffinityNode, std::string(""));
