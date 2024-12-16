@@ -29,7 +29,7 @@ Status RtCallbackManager::RegisterCallback(const rtStream_t stream,
   GELOGD("To register callback");
   rtEvent_t event = nullptr;
   GE_PROFILING_START(kRtEventCreateRecord);
-  GE_CHK_RT_RET(rtEventCreate(&event));
+  GE_CHK_RT_RET(rtEventCreateWithFlag(&event, RT_EVENT_STREAM_MARK));
   const auto rt_ret = rtEventRecord(event, stream);
   GE_PROFILING_END(gert::profiling::kUnknownName, gert::profiling::kRtEventCreateRecord, kRtEventCreateRecord);
   if (rt_ret != RT_ERROR_NONE) {
