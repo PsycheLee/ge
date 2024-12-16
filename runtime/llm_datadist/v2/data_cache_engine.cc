@@ -14,6 +14,7 @@
 #include "v2/statistic_manager.h"
 #include "common.h"
 #include "llm_utils.h"
+#include "common/plugin/ge_util.h"
 #include "common/swap_impl.h"
 #include "cache_manager.h"
 #include "v2/data_transfer/d2h_data_transfer_job.h"
@@ -142,8 +143,11 @@ ge::Status DataCacheEngine::PullCache(int64_t cache_id, const CacheKey &cache_ke
 ge::Status DataCacheEngine::SwapBlocks(const Cache &src, const Cache &dst, const uint64_t block_size,
                                        const uint32_t type,
                                        const std::vector<std::pair<int64_t, int64_t>> &block_mapping) const {
+  rtContext_t user_ctx = nullptr;
+  (void)rtCtxGetCurrent(&user_ctx);
+  GE_MAKE_GUARD(set_user_ctx, [&user_ctx]() { (void)rtCtxSetCurrent(user_ctx); });
   SwapImpl swap_impl(device_id_);
-  GE_CHK_STATUS_RET(swap_impl.SwapBlocks(src, dst, block_size, type, block_mapping));
+  GE_CHK_STATUS_RET(swap_impl.SwapBlocksV2(src, dst, block_size, type, block_mapping));
   return ge::SUCCESS;
 }
 

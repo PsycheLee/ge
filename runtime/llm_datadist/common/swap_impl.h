@@ -10,23 +10,35 @@
 #ifndef AIR_RUNTIME_LLM_ENGINE_COMMON_SWAP_IMPL_H_
 #define AIR_RUNTIME_LLM_ENGINE_COMMON_SWAP_IMPL_H_
 
-#include "common/llm_flow_service.h"
+#include "common/llm_utils.h"
+#include "runtime/rt.h"
 
 namespace llm {
+enum class CopyType : int32_t { kMemcpy = 0, kMemcpyEx = 1 };
+struct CopyInfo {
+  CopyType copy_type;
+  rtMemcpyKind_t copy_kind;
+};
 class SwapImpl {
  public:
   explicit SwapImpl(int32_t device_id) : device_id_(device_id) {}
   ~SwapImpl() = default;
   ge::Status SwapBlocks(const Cache &src, const Cache &dst, const uint64_t block_size, const uint32_t type,
                         const std::vector<std::pair<int64_t, int64_t>> &block_mapping) const;
+  ge::Status SwapBlocksV2(const Cache &src, const Cache &dst, const uint64_t block_size, const uint32_t type,
+                          const std::vector<std::pair<int64_t, int64_t>> &block_mapping) const;
 
  private:
-  ge::Status SwapInBlocks(const std::vector<uintptr_t> &src_addrs, const std::vector<uintptr_t> &dst_addrs,
-                          const uint64_t block_size,
-                          const std::vector<std::pair<int64_t, int64_t>> &block_mapping) const;
-  ge::Status SwapOutBlocks(const std::vector<uintptr_t> &src_addrs, const std::vector<uintptr_t> &dst_addrs,
-                           const uint64_t block_size,
-                           const std::vector<std::pair<int64_t, int64_t>> &block_mapping) const;
+  static ge::Status CheckParam(const Cache &src, const Cache &dst);
+  static ge::Status SwapInBlocks(const std::vector<uintptr_t> &src_addrs, const std::vector<uintptr_t> &dst_addrs,
+                                 const uint64_t block_size,
+                                 const std::vector<std::pair<int64_t, int64_t>> &block_mapping);
+  static ge::Status SwapOutBlocks(const std::vector<uintptr_t> &src_addrs, const std::vector<uintptr_t> &dst_addrs,
+                                  const uint64_t block_size,
+                                  const std::vector<std::pair<int64_t, int64_t>> &block_mapping);
+  static ge::Status SwapBlocks(const std::vector<uintptr_t> &src_addrs, const std::vector<uintptr_t> &dst_addrs,
+                               const uint64_t block_size, const std::vector<std::pair<int64_t, int64_t>> &block_mapping,
+                               const CopyInfo &copy_info);
   int32_t device_id_{0};
 };
 }  // namespace llm
