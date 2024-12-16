@@ -107,7 +107,7 @@ class FlowModelCache {
   Status InitCacheFileInfo();
   Status InitCacheFileByIdx(const std::string &cache_path);
   Status SaveCacheIndexFile() const;
-  Status GetRealModelName(std::string &cache_file_name) const;
+  Status GetRealFileName(std::string &cache_file_name) const;
   void GenerateCacheFile();
   Status RefreshVariableDesc(const ComputeGraphPtr &root_graph, const VarDescCache &update_var_desc);
   static void InitVarDescFromProto(const deployer::VarDescInfo &desc_proto, VarDescCache &var_desc);
