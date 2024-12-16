@@ -106,6 +106,7 @@ TEST_F(TestDecisionTreeGen, addlayernorm_case0)
   options[kGenExtraInfo] = kIsTrue;
   options[kOpenDT] = kIsTrue;
   options[kDTDebug] = kIsTrue;
+  options["solver_type"] = "HighPerf";
   EXPECT_EQ(att::GenTilingImpl("AddLayerNorm", graphs, options), true);
 }
 
@@ -157,6 +158,7 @@ TEST_F(TestDecisionTreeGen, addlayernorm_case1)
   options[kGenExtraInfo] = kIsTrue;
   options[kOpenDT] = kIsTrue;
   options[kDTDebug] = kIsTrue;
+  options["solver_type"] = "HighPerf";
   EXPECT_EQ(att::GenTilingImpl("AddLayerNorm", graphs, options), true);
 }
 
@@ -208,6 +210,7 @@ TEST_F(TestDecisionTreeGen, addlayernorm_case2)
   options[kGenExtraInfo] = kIsTrue;
   options[kOpenDT] = kIsTrue;
   options[kDTDebug] = kIsTrue;
+  options["solver_type"] = "HighPerf";
   EXPECT_EQ(att::GenTilingImpl("AddLayerNorm", graphs, options), true);
 }
 
@@ -259,6 +262,7 @@ TEST_F(TestDecisionTreeGen, addlayernorm_case3)
   options[kGenExtraInfo] = kIsTrue;
   options[kOpenDT] = kIsTrue;
   options[kDTDebug] = kIsTrue;
+  options["solver_type"] = "HighPerf";
   EXPECT_EQ(att::GenTilingImpl("AddLayerNorm", graphs, options), true);
 }
 
@@ -311,6 +315,7 @@ TEST_F(TestDecisionTreeGen, addlayernorm_formal)
   options[kOpenDT] = kIsTrue;
   options[kDTDebug] = kIsTrue;
   options[kWithTilingContext] = kIsTrue;
+  options["solver_type"] = "HighPerf";
   EXPECT_EQ(att::GenTilingImpl("AddLayerNorm", graphs, options), true);
 }
 
@@ -344,6 +349,7 @@ TEST_F(TestDecisionTreeGen, fa_case0)
   options[kOpenDT] = kIsTrue;
   options[kDTDebug] = kIsTrue;
   options[kHighPrecision] = kIsTrue;
+  options["solver_type"] = "HighPerf";
   EXPECT_EQ(att::GenTilingImpl(op_name, graphs, options), true);
 }
 
@@ -399,6 +405,7 @@ TEST_F(TestDecisionTreeGen, addlayernorm_e2e_case0) {
   options["duration_level"] = "1";
   options[kOpenDT] = kIsTrue;
   options[kDTDebug] = kIsTrue;
+  options["solver_type"] = "HighPerf";
   // options[kSocVersion] = "Ascend910D";
   EXPECT_EQ(att::GenTilingImpl("AddLayerNorm", graphs, options), true);
 }
@@ -456,6 +463,7 @@ TEST_F(TestDecisionTreeGen, addlayernorm_e2e_case1) {
   options["gen_extra_info"] = "1";
   options["with_tiling_context"] = "1";
   options["duration_level"] = "1";
+  options["solver_type"] = "HighPerf";
   options[kOpenDT] = kIsTrue;
   options[kDTDebug] = kIsTrue;
   // options[kSocVersion] = "Ascend910D";
@@ -547,6 +555,7 @@ TEST_F(TestDecisionTreeGen, addlayernorm_e2e_case2) {
   options["gen_extra_info"] = "1";
   options["with_tiling_context"] = "1";
   options["duration_level"] = "1";
+  options["solver_type"] = "HighPerf";
   options[kOpenDT] = kIsTrue;
   options[kDTDebug] = kIsTrue;
   options[kSocVersion] = "Ascend910D";

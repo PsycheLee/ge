@@ -17,6 +17,7 @@
 #include "l0_solver_code.h"
 #include "l2_solver_code.h"
 #include "general_solver_code.h"
+#include "axes_reorder_solver_code.h"
 #include "base/base_types.h"
 
 namespace att {
@@ -34,6 +35,10 @@ static std::string GetSolver(SolverType type, bool open_dt=false) {
         return GetGeneralSolver();
     }
     return "";
+}
+
+static std::string GetAxesReorderSolver() {
+    return GetAxesSolverSolver();
 }
 }
 #endif

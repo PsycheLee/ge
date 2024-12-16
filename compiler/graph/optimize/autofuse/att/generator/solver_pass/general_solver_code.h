@@ -876,6 +876,7 @@ static std::string GenGetDescent() {
   general_solver += "    vars[idx] -= 1;\n";
   general_solver += "    if (!IsEqual(cur_val, next_val))\n";
   general_solver += "    {\n";
+  general_solver += "        delete[] weight;\n";
   general_solver += "        return (cur_val > next_val) ? UpdateDirection::POSITIVE : UpdateDirection::NEGATIVE;\n";
   general_solver += "    }\n";
 
@@ -886,9 +887,11 @@ static std::string GenGetDescent() {
   general_solver += "        vars[idx] += 1;\n";
   general_solver += "        if (!IsEqual(cur_val, pre_val))\n";
   general_solver += "        {\n";
+  general_solver += "            delete[] weight;\n";
   general_solver += "            return (pre_val > cur_val) ? UpdateDirection::POSITIVE : UpdateDirection::NEGATIVE;\n";
   general_solver += "        }\n";
   general_solver += "    }\n";
+  general_solver += "    delete[] weight;\n";
   general_solver += "    return UpdateDirection::NONE;\n";
   general_solver += "}\n";
   general_solver += "\n";

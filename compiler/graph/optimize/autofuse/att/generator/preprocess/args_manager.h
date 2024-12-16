@@ -161,6 +161,10 @@ public:
    * @brief 获取input参数属性
    */
   const std::map<uint32_t, InputTensor>& GetInputAtts() const;
+  /**
+   * @brief 获取轴优先级信息
+   */
+  std::map<Expr, uint32_t, ExprCmp> GetAxesPriority() const;
 private:
   /**
    * @brief 对model_info中的信息进行解析，提取出可替换的变量，并对model_info中的表达式进行变量替换

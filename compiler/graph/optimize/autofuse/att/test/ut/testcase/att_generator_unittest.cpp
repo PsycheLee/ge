@@ -92,6 +92,19 @@ TEST(GeneratorUT, GenWithTilingCTX) {
   EXPECT_EQ(generator.GenTilingCode(op_name, modelInfos, config), SUCCESS);
 }
 
+TEST(GeneratorUT, GenAxesReorderTilingCTX) {
+  TilingModelInfo modelInfos;
+  ModelInfo modelInfo = CreateModelInfo();
+  modelInfos.emplace_back(modelInfo);
+  TilingCodeGenConfig config;
+  config.path = "./";
+  config.type = TilingImplType::AXES_REORDER;
+  config.gen_extra_infos = true;
+  config.with_tiling_ctx = true;
+  TilingCodeGenerator generator;
+  EXPECT_EQ(generator.GenTilingCode(op_name, modelInfos, config), SUCCESS);
+}
+
 TEST(GeneratorUT, GenWithTilingCTXAlignM) {
   TilingModelInfo modelInfos;
   ModelInfo modelInfo = CreateModelInfo(8);

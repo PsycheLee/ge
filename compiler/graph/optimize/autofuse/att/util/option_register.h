@@ -45,6 +45,8 @@ namespace att {
     bool ValidatePathOption(const std::map<std::string, std::string>::iterator iter);
 
     bool ValidateNotEmptyOption(const std::map<std::string, std::string>::iterator iter);
+    
+    bool ValidateNotValidType(const std::map<std::string, std::string>::iterator iter);
 } //namespace att
 
 #endif  // ATT_OPTION_REGISTER_H_

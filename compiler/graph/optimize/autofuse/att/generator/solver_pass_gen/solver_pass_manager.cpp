@@ -195,6 +195,12 @@ std::pair<std::string, std::string> SolverPassManager::GeneralSolverPassFuncGen(
   std::string impl_codes = "";
   std::string invoke_codes = "";
   std::pair<std::string, std::string> codes;
+  std::vector<Expr> l0_args = GetL0Args(args_manager_);
+  std::vector<Expr> l2_args = args_manager_.GetSearchableVars(HardwareDef::L2);
+  std::vector<Expr> all_args = args_manager_.GetSearchableVars();
+  if (l0_args.size() + l2_args.size() >= all_args.size()) {
+    return codes;
+  }
   GeneralSolverGen solver_gen = GenGeneralSolverGen(open_dt_, training_);
   impl_codes = solver_gen.GenSolverFuncImpl();
   invoke_codes = solver_gen.GenSolverFuncInvoke();
@@ -413,5 +419,47 @@ std::string SolverPassManager::GenCommonBaseClasses(std::vector<ArgsManager> arg
     }
   }
   return base_classes;
+}
+
+std::string SolverPassManager::GenAxesReorderBaseClasses() {
+  return GetAxesReorderSolver();
+}
+
+AxesReorderSolverGen SolverPassManager::GenAxesReorderGen() {
+  std::map<Expr, uint32_t, ExprCmp> arg_align_map;
+  std::map<Expr, uint32_t, ExprCmp> const_vars_map;
+  std::map<Expr, std::vector<Expr>, ExprCmp> from_axes_map;
+  for (const auto &arg : args_manager_.GetSearchableVars()) {
+    from_axes_map[arg] = args_manager_.GetParentVars(arg);
+    arg_align_map[arg] = args_manager_.GetVarAlignValue(arg);
+  }
+  for (const auto &pair : args_manager_.GetConstVars()) {
+    const_vars_map[pair.first] = pair.second;
+  }
+  AxesReorderSolverGen solver_gen("case" + std::to_string(case_id_), tiling_data_type_);
+  solver_gen.SetArgAlignMap(arg_align_map);
+  solver_gen.SetTotalCutCons(args_manager_.GetTotalCutCons());
+  solver_gen.SetBufferUseAlg(args_manager_.GetTotalHardwareCons());
+  solver_gen.SetConstArgs(const_vars_map);
+  solver_gen.SetInputArgs(args_manager_.GetInputVars());
+  solver_gen.SetFromAxesMap(from_axes_map);
+  solver_gen.SetVarPriority(args_manager_.GetAxesPriority());
+  solver_gen.Arrange();
+  return solver_gen;
+}
+
+std::string SolverPassManager::GenAxesReorderClass() {
+  args_manager_.Process(false);
+  AxesReorderSolverGen solver_gen = GenAxesReorderGen();
+  std::string codes = solver_gen.GenSolverClassImpl();
+  return codes;
+}
+
+std::pair<std::string, std::string> SolverPassManager::GenAxesReorderFunc() {
+  args_manager_.Process(false);
+  AxesReorderSolverGen solver_gen = GenAxesReorderGen();
+  std::string impl_codes = solver_gen.GenSolverFuncImpl();
+  std::string invoke_codes = solver_gen.GenSolverFuncInvoke();
+  return std::make_pair(impl_codes, invoke_codes);
 }
 }  // namespace att

@@ -23,6 +23,8 @@ namespace att {
 enum class TilingImplType {
     HIGH_PERF,
     MAX,
+    AXES_REORDER,
+    UNKNOWN,
 };
 
 struct TilingCodeGenConfig {

@@ -68,6 +68,7 @@ file(GLOB SOURCES
     ${TOP_DIR}/generator/preprocess/*.cpp
     ${TOP_DIR}/generator/solver_pass/*.cpp
     ${TOP_DIR}/generator/solver_pass_gen/*.cpp
+    ${TOP_DIR}/generator/solver_pass_gen/axes_reorder_solver/*.cpp
     ${TOP_DIR}/generator/solver_pass_gen/general_solver/*.cpp
     ${TOP_DIR}/generator/solver_pass_gen/l0_solver/*.cpp
     ${TOP_DIR}/generator/solver_pass_gen/l2_solver/*.cpp
@@ -91,6 +92,7 @@ file(GLOB SOURCES
 
 if(DEFINED RUN_TEST)
   add_library(att SHARED
+      ${TOP_DIR}/generator/axes_reorder_tiling_code_gen_impl.cpp
       ${TOP_DIR}/generator/high_perf_tiling_code_gen_impl.cpp
       ${TOP_DIR}/generator/tiling_code_gen_impl.cpp
       ${TOP_DIR}/generator/tiling_code_generator.cpp
@@ -98,6 +100,7 @@ if(DEFINED RUN_TEST)
       )
 else()
   add_executable(att
+      ${TOP_DIR}/generator/axes_reorder_tiling_code_gen_impl.cpp
       ${TOP_DIR}/generator/high_perf_tiling_code_gen_impl.cpp
       ${TOP_DIR}/generator/tiling_code_gen_impl.cpp
       ${TOP_DIR}/generator/tiling_code_generator.cpp

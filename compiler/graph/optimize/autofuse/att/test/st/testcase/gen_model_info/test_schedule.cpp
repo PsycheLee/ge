@@ -316,6 +316,7 @@ TEST_F(TestSchedule, case0) {
   options.emplace(kTilingDataTypeName, "NpuKernel0TilingData");
   options.emplace(kOutputFilePath, kDefaultFilePath);
   options.emplace(kDumpDebugInfo, kDefaultFilePath);
+  options.emplace(kGenConfigType, "HighPerf");
   std::string op_name = "OpTest";
   options.emplace(kGenTilingDataDef, "1");
   auto res = GenTilingImpl(op_name, graphs, options);

@@ -37,6 +37,8 @@ class TilingCodeGenImpl {
  protected:
   // 用于判断求解器是否有效
   Status CheckImplPtr(const std::string &indent);
+  // 用于构造一个用于复制的结构体
+  Status GenStructCopyDef();
 
   // 用于生成duration相关的代码段
   Status GenDurationBeginCode(const TilingFuncDurationType type, const std::string &indent);
@@ -70,12 +72,12 @@ class TilingCodeGenImpl {
   virtual Status GenPreTiling(const ModelInfo &model_info);
   // 生成高阶api的tiling
   virtual Status GenDoApiTiling(const ModelInfo &model_info);
-  // 提供tiling data的性能评估函数
-  virtual Status GenEvalFunc(const ModelInfo &model_info);
+  // 提供tiling data的额外性能评估函数
+  virtual Status GenExtraEvalFunc(const ModelInfo &model_info);
   // 生成基于基本tiling参数计算其他参数的逻辑，如外轴大小等
   virtual Status GenExtraTilingData(const ModelInfo &model_info);
   // 生成tiling评估打印
-  virtual Status GenSummaryInfo(const ArgsManager &args_manager);
+  virtual Status GenExtraSummaryInfo(const ArgsManager &args_manager);
 
   CodePrinter tiling_data_;
   CodePrinter tiling_func_;
@@ -114,6 +116,8 @@ class TilingCodeGenImpl {
   Status GenHardwareCons(const ModelInfo &model_info);
   // 生成workspace的大小回填
   Status GenGetWorkspaceSize(const ModelInfo &model_info);
+  // 生成性能评估函数
+  Status GenEvalFunc(const ModelInfo &model_info);
   // 生成TilingSummary函数
   Status GenTilingSummary(const ModelInfo &model_info);
   // 生成后处理函数

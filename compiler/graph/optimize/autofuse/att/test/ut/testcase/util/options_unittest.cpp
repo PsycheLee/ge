@@ -62,6 +62,7 @@ TEST_F(OptionsUnitTest, OptionTest02) {
     options.emplace(kOutputFilePath, kDefaultFilePath);
     options.emplace(kDurationLevelName, "1");
     options.emplace(kGenTilingDataDef, "2");
+    options.emplace(kGenConfigType, "HighPerf");
     std::string op_name = "OpTest";
     bool res = GenTilingImpl(op_name, graphs, options);
     EXPECT_EQ(res, true);

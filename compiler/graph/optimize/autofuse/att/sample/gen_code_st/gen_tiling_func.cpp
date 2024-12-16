@@ -64,6 +64,7 @@ int main(int32_t argc, char *argv[]) {
   std::map<std::string, std::string> options;
   ST_ASSERT_SUCCESS(GenerateAscGraphs(graphs));
   GeneratorAttOptions(options);
+  options["solver_type"] = "HighPerf";
   // gen tiling st
   std::string output_path = "./";
   std::string tiling_entrance = kTilingDataEntrance;

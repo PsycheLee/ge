@@ -263,6 +263,7 @@ TEST_F(TestAutoFuse, case0)
   options.emplace(kTilingDataTypeName, "NpuKernel0TilingData");
   options.emplace(kOutputFilePath, kDefaultFilePath);
   options.emplace(kDurationLevelName, "1");
+  options.emplace(kGenConfigType, "HighPerf");
   std::string tiling_func;
   std::string op_name = "OpTest";
   auto res = GenTilingImplAutoFuse(op_name, graphs, options, tiling_func);

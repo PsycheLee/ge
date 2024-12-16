@@ -371,11 +371,11 @@ TEST_F(TestDecisionTreeGen, fa_e2e)
   ret = std::system("cp -r ../test/st/testcase/stub/tiling ./ -f");
   ret = std::system("cp -r ../test/st/testcase/stub/register ./ -f");
   EXPECT_EQ(ret, 0);
-
   std::map<std::string, std::string> options;
   options[kGenExtraInfo] = kIsTrue;
   options[kOpenDT] = kIsTrue;
   options[kDTDebug] = kIsTrue;
   options[kHighPrecision] = kIsTrue;
+  options[kGenConfigType] = "HighPerf";
   EXPECT_EQ(att::GenTilingImpl(op_name, graphs, options), true);
 }

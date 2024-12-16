@@ -46,6 +46,7 @@ std::string DtypeToStr(ge::DataType dtype) {
   static const std::map<ge::DataType, std::string> type_name = {
       {ge::DT_FLOAT, "float32"},
       {ge::DT_FLOAT16, "float16"},
+      {ge::DT_BF16, "bfloat16"},
       {ge::DT_UINT8, "uint8"},
   };
   if (type_name.find(dtype) == type_name.end()) {

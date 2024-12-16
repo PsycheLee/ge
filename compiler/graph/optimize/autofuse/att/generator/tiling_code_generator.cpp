@@ -16,7 +16,6 @@
 
 #include "tiling_code_generator.h"
 #include <nlohmann/json.hpp>
-#include "high_perf_tiling_code_gen_impl.h"
 #include "log.h"
 #include "base/att_const_values.h"
 #include "tiling_data_gen/tiling_data_generator.h"
@@ -74,6 +73,8 @@ TilingCodeGenImplPtr TilingCodeGenerator::CreateTilingCodeGenImpl(const std::str
   TilingCodeGenImplPtr impl;
   if (config.type == TilingImplType::HIGH_PERF) {
     impl = std::shared_ptr<HighPerfTilingCodeGenImpl>(MakeShared<HighPerfTilingCodeGenImpl>(op_name, config, model_infos));
+  } else if (config.type == TilingImplType::AXES_REORDER) {
+    impl = std::shared_ptr<AxesReorderTilingCodeGenImpl>(MakeShared<AxesReorderTilingCodeGenImpl>(op_name, config, model_infos));
   }
   return impl;
 }

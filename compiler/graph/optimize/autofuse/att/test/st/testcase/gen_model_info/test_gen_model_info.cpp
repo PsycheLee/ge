@@ -77,6 +77,7 @@ TEST_F(TestGenModelInfo, case0_gen_tiling_impl)
   FaAfterQueBufAlloc(graph);
   graphs.emplace_back(graph);
   std::map<std::string, std::string> options;
+  options.emplace(kGenConfigType, "HighPerf");
   EXPECT_EQ(att::GenTilingImpl(op_name, graphs, options), true);
 
   auto ret = std::system("cp ../test/st/testcase/tiling_func_main_fa.cpp ./ -f");
@@ -477,6 +478,7 @@ TEST_F(TestGenModelInfo, OptionTest02) {
     options.emplace(kOutputFilePath, kDefaultFilePath);
     options.emplace(kDurationLevelName, "1");
     options.emplace(kGenTilingDataDef, "2");
+    options.emplace(kGenConfigType, "HighPerf");
     std::string op_name = "OpTest";
     bool res = GenTilingImpl(op_name, graphs, options);
     EXPECT_EQ(res, true);
@@ -515,4 +517,35 @@ TEST_F(TestGenModelInfo, OptionTest04) {
     std::string op_name = "OpTest";
     bool res = GenTilingImpl(op_name, graphs, options);
     EXPECT_EQ(res, false);
+}
+
+TEST_F(TestGenModelInfo, OptionTest05)
+{
+  std::vector<ge::AscGraph> graphs;
+  ge::AscGraph graph("graph");
+  FaBeforeAutoFuse(graph);
+  FaAfterScheduler(graph);
+  FaAfterQueBufAlloc(graph);
+  graphs.emplace_back(graph);
+  std::map<std::string, std::string> options;
+  options.emplace(kTilingDataTypeName, "TilingData");
+  options.emplace(kOutputFilePath, "./");
+  options.emplace(kDurationLevelName, "1");
+  options.emplace(kGenTilingDataDef, "1");
+  options.emplace(kGenConfigType, "AxesReorder");
+  options.emplace(kWithTilingContext, "0");
+  std::string op_name = "OpTest";
+  EXPECT_EQ(GenTilingImpl(op_name, graphs, options), true);
+
+  auto ret = std::system("cp ../test/st/testcase/tiling_func_main_fa.cpp ./ -f");
+  ret = std::system("cp ../test/st/testcase/op_log.h ./ -f");
+  ret = std::system("cp -r ../test/st/testcase/stub/tiling ./ -f");
+  ret = std::system("cp -r ../test/st/testcase/stub/register ./ -f");
+  EXPECT_EQ(ret, 0);
+
+  ret = std::system("g++ tiling_func_main_fa.cpp tiling_func.cpp -I ./ -o tiling_func_main_fa");
+  EXPECT_EQ(ret, 0);
+
+  ret = std::system("./tiling_func_main_fa");
+  EXPECT_EQ(ret, 0);
 }

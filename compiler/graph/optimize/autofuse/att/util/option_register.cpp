@@ -78,3 +78,13 @@ bool att::ValidateNotEmptyOption(const std::map<std::string, std::string>::itera
     }
     return true;
 }
+
+bool att::ValidateNotValidType(const std::map<std::string, std::string>::iterator iter) {
+    if (iter->second == "HighPerf") {
+        return true;
+    } else if (iter->second == "AxesReorder") {
+        return true;
+    }
+    ATTLOGE(FAILED, "Invalid type[%s].", iter->second.c_str());
+    return false;
+}

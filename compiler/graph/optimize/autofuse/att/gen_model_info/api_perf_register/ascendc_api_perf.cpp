@@ -563,6 +563,12 @@ std::map<PipeType, Expr> LoadApi(const std::string &op_type, const std::vector<T
       b = CreateExpr(-64.00f);
       c = CreateExpr(377.21f);
       h = CreateExpr(7.79f);
+    } else if (output_shapes[0].data_type == "bfloat16") {
+      t = CreateExpr(51.17f);
+      a = CreateExpr(1.12f);
+      b = CreateExpr(41.40f);
+      c = CreateExpr(0.89f);
+      h = CreateExpr(11.50f);
     }
   } else if (input_shapes[0].loc == HardwareDef::L2) {
     if (output_shapes[0].data_type == "float16") {
@@ -583,6 +589,15 @@ std::map<PipeType, Expr> LoadApi(const std::string &op_type, const std::vector<T
       b = CreateExpr(478.44f);
       c = CreateExpr(1.04f);
       h = CreateExpr(9.90f);
+    } else if (output_shapes[0].data_type == "bfloat16") {
+      /*
+      TTODO: 这里使用的不是正确的api性能数据，需要补齐正确值 
+      */
+      t = CreateExpr(862.13f);
+      a = CreateExpr(0.00f);
+      b = CreateExpr(0.00f);
+      c = CreateExpr(6.30f);
+      h = CreateExpr(7.97f);
     }
   }
   auto dims = output_shapes[0].dims;

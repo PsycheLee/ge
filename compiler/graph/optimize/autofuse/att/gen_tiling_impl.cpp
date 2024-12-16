@@ -42,7 +42,13 @@ uint32_t GetDurationLevel(const std::map<std::string, std::string> &options) {
 }
 
 static void InitialzeConfig(TilingCodeGenConfig &generator_config, std::map<std::string, std::string> &options) {
-    generator_config.type = TilingImplType::HIGH_PERF;
+    if (options[kGenConfigType] == "AxesReorder") {
+      generator_config.type = TilingImplType::AXES_REORDER;
+    } else if (options[kGenConfigType] == "HighPerf") {
+      generator_config.type = TilingImplType::HIGH_PERF;
+    } else {
+      generator_config.type = TilingImplType::UNKNOWN;
+    }
     generator_config.path = options[kOutputFilePath];
     generator_config.tiling_data_type_name = options[kTilingDataTypeName];
     generator_config.gen_tiling_data = (options[kGenTilingDataDef] == kIsTrue);
@@ -96,6 +102,8 @@ static bool ValidateAndSetDefaultValue(std::map<std::string, std::string> &optio
     option_register.RegisterOption(kSocVersion          , kRegisterNoDefault                , ValidateNotEmptyOption);
     // DurationLevel
     option_register.RegisterOption(kDurationLevelName   , kDurationLevelDefault             , ValidateNotEmptyOption);
+    // SolverType
+    option_register.RegisterOption(kGenConfigType       , kGenConfigTypeDefault             , ValidateNotValidType);
     return option_register.ValidateOptionAndSetDefaultValue(options);
 }
 
@@ -164,7 +172,13 @@ bool GenTilingImplAutoFuse(const std::string &op_name, const std::vector<ge::Asc
       return false;
     }
     TilingCodeGenConfig generator_config;
-    generator_config.type = TilingImplType::HIGH_PERF;
+    if (options[kGenConfigType] == "AxesReorder") {
+      generator_config.type = TilingImplType::AXES_REORDER;
+    } else if (options[kGenConfigType] == "HighPerf") {
+      generator_config.type = TilingImplType::HIGH_PERF;
+    } else {
+      generator_config.type = TilingImplType::UNKNOWN;
+    }
     generator_config.tiling_data_type_name = options[kTilingDataTypeName];
     generator_config.gen_tiling_data = false;
     generator_config.gen_extra_infos = false;

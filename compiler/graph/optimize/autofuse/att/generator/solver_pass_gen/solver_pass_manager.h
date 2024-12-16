@@ -21,6 +21,7 @@
 #include "base/base_types.h"
 #include "generator/preprocess/args_manager.h"
 #include "generator/solver_pass/solver.h"
+#include "generator/solver_pass_gen/axes_reorder_solver/axes_reorder_solver_gen.h"
 #include "generator/solver_pass_gen/general_solver/general_solver_gen.h"
 #include "generator/solver_pass_gen/l0_solver/l0_solver_gen.h"
 #include "generator/solver_pass_gen/l2_solver/l2_solver_gen.h"
@@ -39,6 +40,10 @@ namespace att
     std::string GenClassPass();
     std::pair<std::string, std::string> GenFuncPass();
     std::pair<std::string, std::string> GenDtPass();
+    
+    static std::string GenAxesReorderBaseClasses();
+    std::string GenAxesReorderClass();
+    std::pair<std::string, std::string> GenAxesReorderFunc();
   private:
     // solver pass
     static bool CheckArgExist(Expr newArg, std::vector<Expr> args);
@@ -51,6 +56,7 @@ namespace att
 
     L0TileSolverGen GenL0TileSolverGen();
     L2TileSolverGen GenL2TileSolverGen();
+    AxesReorderSolverGen GenAxesReorderGen();
     GeneralSolverGen GenGeneralSolverGen(bool open_dt = false, bool training = false);
 
     std::string SolverPassClassGen(SolverType type);

@@ -31,14 +31,14 @@ class HighPerfTilingCodeGenImpl : public TilingCodeGenImpl {
  protected:
   Status GenExternFuncDef() override;
   Status GenTilingImplPublicFunc() override;
+  Status GenToolFuncs() override;
   Status GenSolverBaseClass() override;
   Status GenSolverTiling(const ModelInfo &model_info) override;
   Status GenDoTiling(const ModelInfo &model_info) override;
-  Status GenEvalFunc(const ModelInfo &model_info) override;
+  Status GenExtraEvalFunc(const ModelInfo &model_info) override;
   Status GenExtraTilingData(const ModelInfo &model_info) override;
-  Status GenSummaryInfo(const ArgsManager &args_manager) override;
+  Status GenExtraSummaryInfo(const ArgsManager &args_manager) override;
   Status GenGetTilingKey() override;
-
  private:
   // -----------------------以下函数生成评估函数---------------------------
   Status GenPipeTypeObj(const ModelInfo &model_info);

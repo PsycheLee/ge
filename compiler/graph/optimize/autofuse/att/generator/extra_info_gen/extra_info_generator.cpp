@@ -25,7 +25,7 @@
 
 namespace att {
 // ------------------------------以下为tilingfunc实现------------------------------
-std::set<uint32_t> GetUsedInputIndexes(const std::map<std::string, std::map<uint32_t, std::vector<int64_t>>> axis_map) {
+std::set<uint32_t> GetUsedInputIndexes(const std::map<std::string, std::map<uint32_t, std::vector<int64_t>>> axis_map, bool retain_first_shape = false) {
   std::set<uint32_t> ret;
   for (const auto pair : axis_map) {
     for (const auto shape : pair.second) {
@@ -34,6 +34,9 @@ std::set<uint32_t> GetUsedInputIndexes(const std::map<std::string, std::map<uint
           ret.insert(shape.first);
           break;
         }
+      }
+      if (retain_first_shape) {
+        break;
       }
     }
   }
@@ -561,7 +564,7 @@ Status ExtraInfoGenerator::GenGetShapeAttr(const ArgsManager &args_manager, std:
   auto axis_map = args_manager.GetAxisMap();
   CodePrinter printer;
   std::string used_code;
-  std::set<uint32_t> used_input_indexes = GetUsedInputIndexes(axis_map);
+  std::set<uint32_t> used_input_indexes = GetUsedInputIndexes(axis_map, true);
   const uint32_t tiling_id = args_manager.GetTilingCaseId();
   printer.AddLine("  bool GetShapeAttrsInfo(" + config_.tiling_data_type_name +
                     " &tiling_data, gert::TilingContext *context) {");

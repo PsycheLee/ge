@@ -55,6 +55,8 @@ const std::string kDurationLevelName = "duration_level";
 const std::string kDurationLevelDefault = "0";
 const std::string kSocVersion = "soc_version";
 const std::string kRegisterNoDefault = "";
+const std::string kGenConfigType = "solver_type";
+const std::string kGenConfigTypeDefault = "UNKNOWN";
 }  // namespace att
 
 #endif  // ATT_BASE_ATT_CONST_VALUE_H_

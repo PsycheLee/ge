@@ -620,6 +620,20 @@ std::map<uint32_t, std::vector<std::vector<int64_t>>> ArgsManager::GetAxisContin
   return ret;
 }
 
+std::map<Expr, uint32_t, ExprCmp> ArgsManager::GetAxesPriority() const {
+  std::map<Expr, uint32_t, ExprCmp> axes_pirority;
+  uint32_t priority = 0u;
+  for (const auto &arg_axis : model_info_.arg_list) {
+    if ((arg_axis == nullptr) || (arg_axis->size == nullptr)) {
+      ATTLOGE(FAILED, "Arg list contains nullptr.");
+      axes_pirority.clear();
+      return axes_pirority;
+    }
+    axes_pirority[arg_axis->size->symbol_expr] = priority++;
+  }
+  return axes_pirority;
+}
+
 void ArgsManager::Reset() {
   vars_infos_.clear();
   hardware_cons_.clear();

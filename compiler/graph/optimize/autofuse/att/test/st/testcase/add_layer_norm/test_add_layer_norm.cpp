@@ -1687,6 +1687,7 @@ TEST_F(TestGenAddLayerNormalModelInfo, case0)
   options["output_file_path"] = "./";
   options["gen_extra_info"] = "1";
   options["duration_level"] = "1";
+  options["solver_type"] = "HighPerf";
   EXPECT_EQ(GenTilingImpl("AddLayerNorm", graphs, options), true);
 
   std::system("pwd");
