@@ -66,7 +66,7 @@ class ModelDeployerDaemon {
   uint32_t rsp_msg_queue_id_ = UINT32_MAX;
   bool is_sub_deployer_ = false;
   std::string parent_group_name_;
-  ThreadPool pool_{16U};
+  ThreadPool pool_{"ge_dpl_dam", 16U, false};
   DeployContext context_;
 };
 }  // namespace ge

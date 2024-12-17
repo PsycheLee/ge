@@ -1243,7 +1243,7 @@ Status DavinciModel::InitNodes(const ComputeGraphPtr &compute_graph) {
   GE_TIMESTAMP_START(InitNodes);
   GE_TIMESTAMP_CALLNUM_START(InitTbeHandle);
 
-  ThreadPool thread_pool("ge_filecnst", kDefaultThreadNum);
+  ThreadPool thread_pool("ge_filecnst", kDefaultThreadNum, false);
   std::vector<std::future<Status>> fut_rets;
   const auto &thread_local_context = GetThreadLocalContext();
   const auto &error_manager_context = ErrorManager::GetInstance().GetErrorManagerContext();

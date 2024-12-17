@@ -223,6 +223,11 @@ ge::Status NormalizeGeTensorOnComputeGraph(const ge::ComputeGraphPtr &compute_gr
 }
 }  // namespace
 namespace ge {
+GraphManager::~GraphManager() {
+  // set threal local omg_contex to defaut, to avoid other use invalid memory
+  SetLocalOmgContext(domi::GetContext());
+}
+
 Status GraphManager::Initialize(const std::map<std::string, std::string> &options, Executor *executor) {
   ErrorManager::GetInstance().SetStage(error_message::kInitialize, error_message::kOther);
   if (init_flag_) {
@@ -768,7 +773,7 @@ Status GraphManager::OptimizeSubGraphWithMultiThreads(ComputeGraphPtr compute_gr
   GE_CHECK_NOTNULL(compute_graph);
   // use default 16 multi thread
   uint32_t thread_num = 16;
-  ThreadPool executor("ge_optsbgrh", thread_num);
+  ThreadPool executor("ge_optsbgrh", thread_num, false);
   std::vector<std::future<Status>> vector_future;
   const auto &root_subgraph_list = sub_graph_map[compute_graph];
   std::string op_compile_strategy;
@@ -3494,7 +3499,7 @@ Status GraphManager::ConvertGraphToFile(ComputeGraphPtr &compute_graph,
 }
 
 Status GraphManager::ComputeHashForConstNodes(const ComputeGraphPtr &compute_graph) {
-  ThreadPool thread_pool("ge_hashcnst", kDefaultThreadNum);
+  ThreadPool thread_pool("ge_hashcnst", kDefaultThreadNum, false);
   std::vector<std::future<Status>> fut_rets;
   for (const auto &node : compute_graph->GetAllNodes()) {
     if (!NodeUtils::IsConst(*node)) {

@@ -81,7 +81,7 @@ class CopyJob {
   bool need_sync_ = false;
   bool mbuf_involved_ = false;
   uint64_t max_block_size_ = 0;
-  ge::ThreadPool pool_{};
+  ge::ThreadPool pool_{"ge_llm_cahm", 4, false};
   std::vector<std::future<ge::Status>> copy_futs_;
 };
 

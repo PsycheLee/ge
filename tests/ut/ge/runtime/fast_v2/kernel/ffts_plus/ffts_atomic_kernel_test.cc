@@ -58,7 +58,7 @@ TEST_F(FFTSAtomicKernelTestUT, test_ffts_atomic_update_args) {
   ge::MemBlock mem_block(stub_allocator, reinterpret_cast<void *>(stub_mem_hbm_addr), 3);
   memory::SingleStreamL2Allocator single_stream_l2_allocator{&stub_allocator};
   memory::MultiStreamMemBlock ms_block;
-  ms_block.ReInit(&single_stream_l2_allocator, &mem_block, memory::BlockAllocType(memory::BlockAllocType::kMain, 0U));
+  ms_block.ReInit(&single_stream_l2_allocator, &mem_block, memory::BlockAllocType(memory::BlockAllocType::kNorm, 0U));
   auto l1_work_space_ptr = reinterpret_cast<memory::MultiStreamMemBlock **>(l1_work_space_vector->MutableData());
   for (size_t i = 0; i < l1_work_space_vector->GetSize(); i++) {
     l1_work_space_ptr[i] = &ms_block;

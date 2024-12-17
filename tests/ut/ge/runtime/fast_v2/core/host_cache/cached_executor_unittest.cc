@@ -318,7 +318,7 @@ class CachedExecutorUT : public bg::BgTestAutoCreate3StageFrame {
     ge::AttrUtils::SetInt(data0->GetFastNode()->GetOpDescBarePtr(), "priority", 1);
     auto data1 = bg::ValueHolder::CreateFeed(1);
     ge::AttrUtils::SetInt(data1->GetFastNode()->GetOpDescBarePtr(), "priority", 1);
-    auto split_tensor = bg::ValueHolder::CreateDataOutput(kernel::kSplitTensor, {data1},
+    auto split_tensor = bg::ValueHolder::CreateDataOutput(kernel::kSplitDataTensor, {data1},
                                                           static_cast<size_t>(kernel::SplitTensorOutputs::kNum));
     std::vector<bg::ValueHolderPtr> add_out;
     for (int32_t i = 0; i < 2; ++i) {
@@ -488,7 +488,7 @@ class CachedExecutorUT : public bg::BgTestAutoCreate3StageFrame {
     stub.GetKernelStub().SetUp("Foo", {FooImpl, OutputCreator, nullptr, nullptr});
     stub.GetKernelStub().SetUp("Add", {AddImpl, OutputCreator, nullptr, nullptr});
     stub.GetKernelStub().SetUp("Dummy", {FooImpl, OutputCreator, nullptr, nullptr});
-    stub.GetKernelStub().SetUp("SplitTensor", {SplitTensorImpl, OutputCreator2, nullptr, nullptr});
+    stub.GetKernelStub().SetUp("SplitDataTensor", {SplitTensorImpl, OutputCreator2, nullptr, nullptr});
     stub.GetKernelStub().SetUp("MoveToOutput", {MoveToOutputImpl, OutputCreator, nullptr, nullptr});
 
     ExeGraphExecutor executor;

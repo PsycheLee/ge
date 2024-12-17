@@ -444,7 +444,7 @@ class KvCacheManager(object):
         raise_if_false(is_swap_in or is_swap_out,
                        f"swap src placement:{src_placement} to dst placement:{dst_placement} is not support")
 
-        # 0标识swap in，标识swap out
+        # 0标识swap in，1标识swap out
         swap_type = 0 if is_swap_in else 1
         block_size = src.cache_desc.size // src.cache_desc.batch_size
         default_cache_id = -1

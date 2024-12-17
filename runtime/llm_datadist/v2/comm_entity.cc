@@ -41,22 +41,26 @@ CommEntity::CommEntity(uint64_t comm_id, uint64_t cluster_id, uint32_t rank_id, 
 }
 
 ge::Status CommEntity::Initialize() {
-  req_ = ge::MakeShared<ge::AlignedPtr>(kMetaNum * kDefaultMetaMemSize, kAlignment);
-  GE_CHECK_NOTNULL(req_);
-  resp_ = ge::MakeShared<ge::AlignedPtr>(kMetaNum * kDefaultMetaMemSize, kAlignment);
-  GE_CHECK_NOTNULL(resp_);
-  GE_CHK_RT_RET(rtMalloc(&transfer_buffer_, kTransferBufferSize, RT_MEMORY_HBM, GE_MODULE_NAME_U16));
+  GE_CHK_RT_RET(rtMallocHost(&req_, kMetaNum * kDefaultMetaMemSize, GE_MODULE_NAME_U16));
+  GE_CHK_RT_RET(rtMallocHost(&resp_, kMetaNum * kDefaultMetaMemSize, GE_MODULE_NAME_U16));
   GE_CHK_RT_RET(rtMallocHost(&host_transfer_buffer_, kTransferBufferSize, GE_MODULE_NAME_U16));
+  GE_CHK_RT_RET(rtMalloc(&transfer_buffer_, kTransferBufferSize, RT_MEMORY_HBM, GE_MODULE_NAME_U16));
   return ge::SUCCESS;
 }
 
 CommEntity::~CommEntity() {
-  if (transfer_buffer_ != nullptr) {
+  if (req_ != nullptr) {
     rtCtxSetCurrent(rt_context_);
-    GE_CHK_RT(rtFree(transfer_buffer_));
+    GE_CHK_RT(rtFreeHost(req_));
+  }
+  if (resp_ != nullptr) {
+    GE_CHK_RT(rtFreeHost(resp_));
   }
   if (host_transfer_buffer_ != nullptr) {
     GE_CHK_RT(rtFreeHost(host_transfer_buffer_));
+  }
+  if (transfer_buffer_ != nullptr) {
+    GE_CHK_RT(rtFree(transfer_buffer_));
   }
   Dump();
 }
@@ -109,10 +113,10 @@ void CommEntity::SetInfo() {
    * flag content    |flag content
    */
   // receive area
-  info_.local_req_flag_ptr = req_->MutableGet();
-  info_.local_req_ptr = req_->MutableGet() + kFlagSize;
-  info_.local_resp_flag_ptr = resp_->MutableGet();
-  info_.local_resp_ptr = resp_->MutableGet() + kFlagSize;
+  info_.local_req_flag_ptr = req_;
+  info_.local_req_ptr = static_cast<uint8_t *>(req_) + kFlagSize;
+  info_.local_resp_flag_ptr = resp_;
+  info_.local_resp_ptr = static_cast<uint8_t *>(resp_) + kFlagSize;
 
   // send host area
   info_.send_buffer_req_flag_ptr = static_cast<uint8_t *>(host_transfer_buffer_);
@@ -140,11 +144,11 @@ bool CommEntity::CheckEntityInfo() const {
 }
 
 void *CommEntity::GetReq() {
-  return ge::PtrToPtr<uint8_t, void>(req_->MutableGet());
+  return req_;
 }
 
 void *CommEntity::GetResp() {
-  return ge::PtrToPtr<uint8_t, void>(resp_->MutableGet());
+  return resp_;
 }
 
 rtStream_t CommEntity::GetStream() const {

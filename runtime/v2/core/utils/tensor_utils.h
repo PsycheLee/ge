@@ -41,6 +41,14 @@ class TensorUtils {
     gtd = {tensor_data.GetAddr(), tensor_data.GetSize(), placement, stream_id};
     return ge::GRAPH_SUCCESS;
   }
+
+  static ge::graphStatus ShareTensorToGtd(const Tensor &tensor, GertAllocator &l2_allocator, GertTensorData &gtd) {
+    if (tensor.GetTensorData().manager_ == nullptr) {
+      return RefTensorToGtd(tensor, l2_allocator.GetStreamId(), gtd);
+    }
+    return ShareTdToGtd(tensor.GetTensorData(), l2_allocator, gtd);
+  }
+
   static ge::graphStatus RefTensorToGtd(const Tensor &tensor, int64_t stream_id, GertTensorData &gtd) {
     auto placement = tensor.GetPlacement();
     if (placement == kFollowing) {

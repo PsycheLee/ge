@@ -1432,6 +1432,303 @@ ComputeGraphPtr ShareGraph::BuildSingleNodeGraph(const std::string &node_type,
 /*
  *
  *  netoutput
+ *      |  \
+ *      |  unsqueeze
+ *      |  /
+ *     add1
+ *    /  \
+ * data1 data2
+ */
+ComputeGraphPtr ShareGraph::BuildAddUnSqueezeGraph(const std::string &node_type,
+                                                 std::vector<std::initializer_list<int64_t>> shape,
+                                                 std::vector<std::initializer_list<int64_t>> min_shape,
+                                                 std::vector<std::initializer_list<int64_t>> max_shape) {
+  DEF_GRAPH(g1) {
+                  CHAIN(NODE("data1", "Data")->NODE("add1", node_type)->NODE("NetOutput", "NetOutput"));
+                  CHAIN(NODE("data2", "Data")->EDGE(0, 1)->NODE("add1", node_type));
+                  CHAIN(NODE("add1", node_type)->EDGE(0, 0)->NODE("unsqueeze", UNSQUEEZE)->EDGE(0, 1)->NODE("NetOutput", "NetOutput"));
+                };
+  auto graph = ToComputeGraph(g1);
+
+  auto data1 = graph->FindNode("data1");
+  AttrUtils::SetInt(data1->GetOpDesc(), "index", 0);
+  SetNoStorage(data1->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, shape[0]);
+  SetShapeRangeNoStorage(data1->GetOpDesc(), min_shape[0], max_shape[0]);
+  data1->GetOpDesc()->MutableAllInputName() = {{"x", 0}};
+
+  auto data2 = graph->FindNode("data2");
+  AttrUtils::SetInt(data2->GetOpDesc(), "index", 1);
+  SetNoStorage(data2->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, shape[1]);
+  SetShapeRangeNoStorage(data2->GetOpDesc(), min_shape[1], max_shape[1]);
+  data2->GetOpDesc()->MutableAllInputName() = {{"x", 0}};
+
+  auto add1 = graph->FindNode("add1");
+  add1->GetOpDesc()->MutableAllInputName() = {{"x1", 0}, {"x2", 1}};
+  add1->GetOpDesc()->SetOpKernelLibName(ge::kEngineNameAiCore);
+  SetNoStorage(add1->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, shape[2]);
+  SetShapeRangeNoStorage(add1->GetOpDesc(), min_shape[2], max_shape[2]);
+  AttrUtils::SetInt(add1->GetOpDesc(), ge::ATTR_NAME_UNKNOWN_SHAPE_TYPE, 1);
+  AttrUtils::SetStr(add1->GetOpDesc(), "_kernel_bin_id", "te_add_12345");
+  AttrUtils::SetBool(add1->GetOpDesc(), "SmallShapeHostcpu", true);
+  add1->GetOpDesc()->SetWorkspaceBytes({2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2});
+  AddCompileResult(add1, false);
+
+  auto unqueeze = graph->FindNode("unsqueeze");
+  unqueeze->GetOpDesc()->SetOpKernelLibName(ge::kEngineNameGeLocal);
+  SetNoStorage(unqueeze->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, shape[2]);
+  SetShapeRangeNoStorage(unqueeze->GetOpDesc(), min_shape[2], max_shape[2]);
+  AttrUtils::SetInt(unqueeze->GetOpDesc(), ge::ATTR_NAME_UNKNOWN_SHAPE_TYPE, 1);
+  AddCompileResult(unqueeze, false);
+
+  auto noutput = graph->FindNode("NetOutput");
+  SetNoStorage(noutput->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, shape[3]);
+  SetShapeRangeNoStorage(noutput->GetOpDesc(), min_shape[3], max_shape[3]);
+
+  graph->FindNode("NetOutput")->GetOpDesc()->SetSrcName({"add1", "unsqueeze"});
+  graph->FindNode("NetOutput")->GetOpDesc()->SetSrcIndex({0, 1});
+  return graph;
+}
+
+/*
+ *
+ *  netoutput
+ *      | |
+ *     add1
+ *    /   \
+ * data1   data2
+ */
+ComputeGraphPtr ShareGraph::BuildAddAsTwoOutputGraph(const std::string &node_type,
+                                                   std::vector<std::initializer_list<int64_t>> shape,
+                                                   std::vector<std::initializer_list<int64_t>> min_shape,
+                                                   std::vector<std::initializer_list<int64_t>> max_shape) {
+  DEF_GRAPH(g1) {
+                  CHAIN(NODE("data1", "Data")->NODE("add1", node_type)->NODE("NetOutput", "NetOutput"));
+                  CHAIN(NODE("data2", "Data")->EDGE(0, 1)->NODE("add1", node_type));
+                  CHAIN(NODE("add1", node_type)->EDGE(0, 1)->NODE("NetOutput", "NetOutput"));
+                };
+  auto graph = ToComputeGraph(g1);
+
+  auto data1 = graph->FindNode("data1");
+  AttrUtils::SetInt(data1->GetOpDesc(), "index", 0);
+  SetNoStorage(data1->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, shape[0]);
+  SetShapeRangeNoStorage(data1->GetOpDesc(), min_shape[0], max_shape[0]);
+  data1->GetOpDesc()->MutableAllInputName() = {{"x", 0}};
+
+  auto data2 = graph->FindNode("data2");
+  AttrUtils::SetInt(data2->GetOpDesc(), "index", 1);
+  SetNoStorage(data2->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, shape[1]);
+  SetShapeRangeNoStorage(data2->GetOpDesc(), min_shape[1], max_shape[1]);
+  data2->GetOpDesc()->MutableAllInputName() = {{"x", 0}};
+
+  auto add1 = graph->FindNode("add1");
+  add1->GetOpDesc()->MutableAllInputName() = {{"x1", 0}, {"x2", 1}};
+  add1->GetOpDesc()->SetOpKernelLibName(ge::kEngineNameAiCore);
+  SetNoStorage(add1->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, shape[2]);
+  SetShapeRangeNoStorage(add1->GetOpDesc(), min_shape[2], max_shape[2]);
+  AttrUtils::SetInt(add1->GetOpDesc(), ge::ATTR_NAME_UNKNOWN_SHAPE_TYPE, 1);
+  AttrUtils::SetStr(add1->GetOpDesc(), "_kernel_bin_id", "te_add_12345");
+  AttrUtils::SetBool(add1->GetOpDesc(), "SmallShapeHostcpu", true);
+  add1->GetOpDesc()->SetWorkspaceBytes({2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2});
+  AddCompileResult(add1, false);
+
+  auto noutput = graph->FindNode("NetOutput");
+  SetNoStorage(noutput->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, shape[3]);
+  SetShapeRangeNoStorage(noutput->GetOpDesc(), min_shape[3], max_shape[3]);
+
+  graph->FindNode("NetOutput")->GetOpDesc()->SetSrcName({"add1", "add1"});
+  graph->FindNode("NetOutput")->GetOpDesc()->SetSrcIndex({0, 1});
+  return graph;
+}
+
+/*
+ *
+ *  netoutput
+ *     | |
+ *  unsqueeze
+ *      |
+ *    data1
+ */
+ComputeGraphPtr ShareGraph::BuildUnsqueezeAsTwoOutputGraph(std::vector<std::initializer_list<int64_t>> shape,
+                                                           std::vector<std::initializer_list<int64_t>> min_shape,
+                                                           std::vector<std::initializer_list<int64_t>> max_shape) {
+  DEF_GRAPH(g1) {
+                  CHAIN(NODE("data1", "Data")->NODE("unsqueeze", UNSQUEEZE)->NODE("NetOutput", "NetOutput"));
+                  CHAIN(NODE("unsqueeze", UNSQUEEZE)->EDGE(0, 1)->NODE("NetOutput", "NetOutput"));
+                };
+  auto graph = ToComputeGraph(g1);
+
+  auto data1 = graph->FindNode("data1");
+  AttrUtils::SetInt(data1->GetOpDesc(), "index", 0);
+  SetNoStorage(data1->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, shape[0]);
+  SetShapeRangeNoStorage(data1->GetOpDesc(), min_shape[0], max_shape[0]);
+  data1->GetOpDesc()->MutableAllInputName() = {{"x", 0}};
+
+  auto unqueeze = graph->FindNode("unsqueeze");
+  unqueeze->GetOpDesc()->SetOpKernelLibName(ge::kEngineNameGeLocal);
+  SetNoStorage(unqueeze->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, shape[2]);
+  SetShapeRangeNoStorage(unqueeze->GetOpDesc(), min_shape[2], max_shape[2]);
+  AttrUtils::SetInt(unqueeze->GetOpDesc(), ge::ATTR_NAME_UNKNOWN_SHAPE_TYPE, 1);
+  AddCompileResult(unqueeze, false);
+
+  auto noutput = graph->FindNode("NetOutput");
+  SetNoStorage(noutput->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, shape[3]);
+  SetShapeRangeNoStorage(noutput->GetOpDesc(), min_shape[3], max_shape[3]);
+
+  graph->FindNode("NetOutput")->GetOpDesc()->SetSrcName({"unsqueeze", "unsqueeze"});
+  graph->FindNode("NetOutput")->GetOpDesc()->SetSrcIndex({0, 1});
+  return graph;
+}
+
+/*
+ *
+ *  netoutput
+ *     | |
+ *    data1
+ */
+ComputeGraphPtr ShareGraph::BuildInputAsTwoOutputGraph(std::vector<std::initializer_list<int64_t>> shape,
+                                                           std::vector<std::initializer_list<int64_t>> min_shape,
+                                                           std::vector<std::initializer_list<int64_t>> max_shape) {
+  DEF_GRAPH(g1) {
+                  CHAIN(NODE("data1", "Data")->NODE("NetOutput", "NetOutput"));
+                  CHAIN(NODE("data1", "Data")->EDGE(0, 1)->NODE("NetOutput", "NetOutput"));
+                };
+  auto graph = ToComputeGraph(g1);
+
+  auto data1 = graph->FindNode("data1");
+  AttrUtils::SetInt(data1->GetOpDesc(), "index", 0);
+  SetNoStorage(data1->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, shape[0]);
+  SetShapeRangeNoStorage(data1->GetOpDesc(), min_shape[0], max_shape[0]);
+  data1->GetOpDesc()->MutableAllInputName() = {{"x", 0}};
+
+  auto noutput = graph->FindNode("NetOutput");
+  SetNoStorage(noutput->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, shape[3]);
+  SetShapeRangeNoStorage(noutput->GetOpDesc(), min_shape[3], max_shape[3]);
+
+  graph->FindNode("NetOutput")->GetOpDesc()->SetSrcName({"data1", "data1"});
+  graph->FindNode("NetOutput")->GetOpDesc()->SetSrcIndex({0, 1});
+  return graph;
+}
+
+/*
+ *
+ *  netoutput
+ *     | |
+ *     Assign
+ *      |   \
+ *    data1  data2
+ */
+ComputeGraphPtr ShareGraph::BuildAssignAsTwoOutputGraph(std::vector<std::initializer_list<int64_t>> shape,
+                                                       std::vector<std::initializer_list<int64_t>> min_shape,
+                                                       std::vector<std::initializer_list<int64_t>> max_shape) {
+
+  DEF_GRAPH(g1) {
+                  auto assign = OP_CFG(ASSIGN)
+                      .TensorDesc(FORMAT_ND, DT_FLOAT, shape[2])
+                      .InCnt(2)
+                      .OutCnt(1)
+                      .InNames({"ref", "value"})
+                      .OutNames({"ref"})
+                      .Attr(ge::ATTR_NAME_REFERENCE, true)
+                      .Build("assign");
+                  CHAIN(NODE("data1", "Data")->NODE(assign)->NODE("NetOutput", "NetOutput"));
+                  CHAIN(NODE("data2", "Data")->NODE(assign));
+                  CHAIN(NODE(assign)->EDGE(0, 1)->NODE("NetOutput", "NetOutput"));
+                };
+  auto graph = ToComputeGraph(g1);
+
+  auto data1 = graph->FindNode("data1");
+  AttrUtils::SetInt(data1->GetOpDesc(), "index", 0);
+  SetNoStorage(data1->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, shape[0]);
+  SetShapeRangeNoStorage(data1->GetOpDesc(), min_shape[0], max_shape[0]);
+  data1->GetOpDesc()->MutableAllInputName() = {{"x", 0}};
+
+  auto data2 = graph->FindNode("data2");
+  AttrUtils::SetInt(data2->GetOpDesc(), "index", 1);
+  SetNoStorage(data2->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, shape[1]);
+  SetShapeRangeNoStorage(data2->GetOpDesc(), min_shape[1], max_shape[1]);
+  data2->GetOpDesc()->MutableAllInputName() = {{"x", 0}};
+
+  auto assign = graph->FindNode("assign");
+  AddCompileResult(assign, false);
+  SetNoStorage(assign->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, shape[2]);
+  SetShapeRangeNoStorage(assign->GetOpDesc(), min_shape[0], max_shape[2]);
+  assign->GetOpDesc()->SetOpKernelLibName(kEngineNameAiCore);
+  assign->GetOpDesc()->SetOpEngineName(kEngineNameAiCore);
+  assign->GetOpDesc()->SetWorkspaceBytes({2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2});
+
+  auto noutput = graph->FindNode("NetOutput");
+  SetNoStorage(noutput->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, shape[3]);
+  SetShapeRangeNoStorage(noutput->GetOpDesc(), min_shape[3], max_shape[3]);
+
+  graph->FindNode("NetOutput")->GetOpDesc()->SetSrcName({"assign", "assign"});
+  graph->FindNode("NetOutput")->GetOpDesc()->SetSrcIndex({0, 1});
+  return graph;
+}
+
+/*
+ *
+ *  netoutput
+ *      | |
+ *   unsqueeze
+ *      |
+ *     add1
+ *    /  \
+ * data1 data2
+ */
+ComputeGraphPtr ShareGraph::BuildAddToUnSqueezeGraph(const std::string &node_type,
+                                                   std::vector<std::initializer_list<int64_t>> shape,
+                                                   std::vector<std::initializer_list<int64_t>> min_shape,
+                                                   std::vector<std::initializer_list<int64_t>> max_shape) {
+  DEF_GRAPH(g1) {
+                  CHAIN(NODE("data1", "Data")->NODE("add1", node_type));
+                  CHAIN(NODE("data2", "Data")->EDGE(0, 1)->NODE("add1", node_type));
+                  CHAIN(NODE("add1", node_type)->NODE("unsqueeze", UNSQUEEZE)->NODE("NetOutput", "NetOutput"));
+                  CHAIN(NODE("unsqueeze", UNSQUEEZE)->EDGE(0,1)->NODE("NetOutput", "NetOutput"));
+                };
+  auto graph = ToComputeGraph(g1);
+
+  auto data1 = graph->FindNode("data1");
+  AttrUtils::SetInt(data1->GetOpDesc(), "index", 0);
+  SetNoStorage(data1->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, shape[0]);
+  SetShapeRangeNoStorage(data1->GetOpDesc(), min_shape[0], max_shape[0]);
+  data1->GetOpDesc()->MutableAllInputName() = {{"x", 0}};
+
+  auto data2 = graph->FindNode("data2");
+  AttrUtils::SetInt(data2->GetOpDesc(), "index", 1);
+  SetNoStorage(data2->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, shape[1]);
+  SetShapeRangeNoStorage(data2->GetOpDesc(), min_shape[1], max_shape[1]);
+  data2->GetOpDesc()->MutableAllInputName() = {{"x", 0}};
+
+  auto add1 = graph->FindNode("add1");
+  add1->GetOpDesc()->MutableAllInputName() = {{"x1", 0}, {"x2", 1}};
+  add1->GetOpDesc()->SetOpKernelLibName(ge::kEngineNameAiCore);
+  SetNoStorage(add1->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, shape[2]);
+  SetShapeRangeNoStorage(add1->GetOpDesc(), min_shape[2], max_shape[2]);
+  AttrUtils::SetInt(add1->GetOpDesc(), ge::ATTR_NAME_UNKNOWN_SHAPE_TYPE, 1);
+  AttrUtils::SetStr(add1->GetOpDesc(), "_kernel_bin_id", "te_add_12345");
+  AttrUtils::SetBool(add1->GetOpDesc(), "SmallShapeHostcpu", true);
+  add1->GetOpDesc()->SetWorkspaceBytes({2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2});
+  AddCompileResult(add1, false);
+
+  auto unqueeze = graph->FindNode("unsqueeze");
+  unqueeze->GetOpDesc()->SetOpKernelLibName(ge::kEngineNameGeLocal);
+  SetNoStorage(unqueeze->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, shape[2]);
+  SetShapeRangeNoStorage(unqueeze->GetOpDesc(), min_shape[2], max_shape[2]);
+  AttrUtils::SetInt(unqueeze->GetOpDesc(), ge::ATTR_NAME_UNKNOWN_SHAPE_TYPE, 1);
+  AddCompileResult(unqueeze, false);
+
+  auto noutput = graph->FindNode("NetOutput");
+  SetNoStorage(noutput->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, shape[3]);
+  SetShapeRangeNoStorage(noutput->GetOpDesc(), min_shape[3], max_shape[3]);
+
+  graph->FindNode("NetOutput")->GetOpDesc()->SetSrcName({"unsqueeze", "unsqueeze"});
+  graph->FindNode("NetOutput")->GetOpDesc()->SetSrcIndex({0, 1});
+  return graph;
+}
+
+/*
+ *
+ *  netoutput
  *      |
  *     hcomreduce
  *    /

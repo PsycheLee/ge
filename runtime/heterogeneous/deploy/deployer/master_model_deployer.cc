@@ -232,7 +232,7 @@ Status MasterModelDeployer::InitFlowGwInfo(DeployState &deploy_state) {
   GE_CHK_STATUS_RET(PrepareFlowGwInfos(rank_table_json_str, deploy_flowgw_infos),
                     "Failed to prepare flowgw infos.");
   // multi device send request
-  ThreadPool pool("ge_dpl_ipr", deploy_flowgw_infos.size());
+  ThreadPool pool("ge_dpl_ipr", deploy_flowgw_infos.size(), false);
   std::vector<std::future<Status>> fut_rets;
   for (const auto &it : deploy_flowgw_infos) {
     const auto &deploy_flowgw_info = it.second;

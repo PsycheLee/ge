@@ -985,6 +985,9 @@ TEST_F(FFTSGraphLoweringUT, ffts_plus_lowering_single_failed) {
   conv2d_desc->SetOpKernelLibName(ge::kEngineNameDvpp);
   TestFFTSSingleLoweringFail(root_graph, global_data);
 
+  global_data = GlobalDataFaker(root_model).Build();
+  global_data.AddCompiledResult(part_node, {{task_def}});
+  global_data.SetSpaceRegistry(SpaceRegistryFaker().Build());
   (void)ge::AttrUtils::SetStr(conv2d_desc, ge::kAttrLowingFunc, kFFTSAiCoreLowerFuncTest);
   TestFFTSSingleLoweringFail(root_graph, global_data);
 }

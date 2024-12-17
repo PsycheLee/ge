@@ -127,7 +127,7 @@ Status HybridMemAssigner::Assign() {
                                                  std::make_pair(std::move(range_binary_assigner_ascending_frlr), 0U)));
   }
 
-  ThreadPool executor("ge_asignmem", memory_assigners.size());
+  ThreadPool executor("ge_asignmem", memory_assigners.size(), false);
   std::vector<std::future<Status>> vector_future;
   for (auto &memory_assigner : memory_assigners) {
     std::future<Status> f = executor.commit(HybridMemAssigner::AssignMemory, memory_assigner.second.first.get(),

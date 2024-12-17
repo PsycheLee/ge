@@ -21,7 +21,7 @@ TEST_F(BorrowAllocatorUT, Free_Alloc_Success) {
   ASSERT_NE(mem_block, nullptr);
 
   auto msb = MultiStreamMemBlock();
-  msb.ReInit(holder.at(0), mem_block, BlockAllocType::kMain);
+  msb.ReInit(holder.at(0), mem_block, BlockAllocType::kNorm);
 
   BorrowAllocator borrow_allocator;
   borrow_allocator.Free(&msb);
@@ -44,7 +44,7 @@ TEST_F(BorrowAllocatorUT, GetAndClearBorrowBlocks_Success) {
   ASSERT_NE(mem_block, nullptr);
 
   auto msb = MultiStreamMemBlock();
-  msb.ReInit(holder.at(0), mem_block, BlockAllocType::kMain);
+  msb.ReInit(holder.at(0), mem_block, BlockAllocType::kNorm);
 
   BorrowAllocator borrow_allocator;
   borrow_allocator.Free(&msb);

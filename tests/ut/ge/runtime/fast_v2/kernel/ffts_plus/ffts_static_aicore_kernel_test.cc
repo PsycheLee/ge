@@ -44,7 +44,7 @@ TEST_F(FFTSStaAICoreKernelTestUT, test_ffts_static_update_args) {
   ge::MemBlock mem_block(stub_allocator, reinterpret_cast<void *>(stub_mem_hbm_addr), 3);
   memory::SingleStreamL2Allocator single_stream_l2_allocator{&stub_allocator};
   memory::MultiStreamMemBlock ms_block;
-  ms_block.ReInit(&single_stream_l2_allocator, &mem_block, memory::BlockAllocType(memory::BlockAllocType::kMain, 0U));
+  ms_block.ReInit(&single_stream_l2_allocator, &mem_block, memory::BlockAllocType(memory::BlockAllocType::kNorm, 0U));
   auto work_space = ContinuousVector::Create<memory::MultiStreamMemBlock *>(3);
   auto work_space_vector = reinterpret_cast<ContinuousVector *>(work_space.get());
   work_space_vector->SetSize(3);
@@ -240,7 +240,7 @@ TEST_F(FFTSStaAICoreKernelTestUT, test_StaticManualUpdateGeExceptionDumpInfo) {
   ge::MemBlock mem_block(stub_allocator, reinterpret_cast<void *>(stub_mem_hbm_addr), 100);
   memory::SingleStreamL2Allocator single_stream_l2_allocator{&stub_allocator};
   memory::MultiStreamMemBlock ms_block;
-  ms_block.ReInit(&single_stream_l2_allocator, &mem_block, memory::BlockAllocType(memory::BlockAllocType::kMain, 0U));
+  ms_block.ReInit(&single_stream_l2_allocator, &mem_block, memory::BlockAllocType(memory::BlockAllocType::kNorm, 0U));
   for (size_t i = 0; i < work_space_vector->GetSize(); i++) {
     work_space_ptr[i] = &ms_block;
   }

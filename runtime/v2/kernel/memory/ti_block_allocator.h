@@ -68,7 +68,7 @@ class TiGtdAllocator {
     GE_ASSERT_NOTNULL(block);
 
     // ms_block is released to pool in l2 allocator
-    auto msb = msb_pool_.Acquire(&allocator_, block, BlockAllocType{BlockAllocType::kOut, 0U});
+    auto msb = msb_pool_.Acquire(&allocator_, block, BlockAllocType{BlockAllocType::kTensorDataWrapped, 0U});
     GE_ASSERT_NOTNULL(msb);
 
     gtd = {td.GetSize(), td.GetPlacement(), allocator_.GetStreamId(), msb};

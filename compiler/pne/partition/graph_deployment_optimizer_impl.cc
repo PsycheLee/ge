@@ -297,7 +297,7 @@ Status GraphDeploymentOptimizerImpl::PartitionGraphInParallel(const ComputeGraph
   vector<ComputeGraphPtr> sharded_graphs(device_indices_vec.size());
   std::map<std::string, GeTensor> weight_map;
   GE_ASSERT_SUCCESS(tp::TensorParallelUtils::CacheConstWeight(compute_graph, weight_map));
-  ThreadPool thread_pool("ge_tp_shard", static_cast<uint32_t>(device_indices_vec.size()));
+  ThreadPool thread_pool("ge_tp_shard", static_cast<uint32_t>(device_indices_vec.size()), false);
   std::vector<std::future<Status>> fut_rets;
   const auto &thread_local_context = GetThreadLocalContext();
   const auto &error_manager_context = ErrorManager::GetInstance().GetErrorManagerContext();

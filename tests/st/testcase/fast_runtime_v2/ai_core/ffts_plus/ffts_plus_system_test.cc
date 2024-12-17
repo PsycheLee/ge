@@ -1131,6 +1131,9 @@ TEST_F(FFTSLoweringST, ffts_plus_lowering_single_success) {
   info = {"sgt_graph/Node_Output", "LaunchFFTSPlusTaskNoCopy", "sgt_graph/Node_Output", "RecycleFftsMems"};
   judge_v.emplace_back(info);
   TestFFTSSingleLowering(root_model, global_data, true, judge_v);
+  global_data = GlobalDataFaker(root_model).Build();
+  global_data.AddCompiledResult(part_node, {{task_def}});
+  global_data.SetSpaceRegistry(DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry());
   conv_node->GetOpDesc()->SetOpKernelLibName(ge::kEngineNameDvpp);
   auto model_desc_holder = ModelDescHolderFaker().Build();
   auto exe_graph = GraphConverter().SetModelDescHolder(&model_desc_holder).ConvertComputeGraphToExecuteGraph(root_graph, global_data);

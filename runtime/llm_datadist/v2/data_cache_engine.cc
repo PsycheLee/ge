@@ -14,6 +14,7 @@
 #include "v2/statistic_manager.h"
 #include "common.h"
 #include "llm_utils.h"
+#include "common/plugin/ge_util.h"
 #include "common/swap_impl.h"
 #include "cache_manager.h"
 #include "v2/data_transfer/d2h_data_transfer_job.h"
@@ -73,9 +74,11 @@ ge::Status DataCacheEngine::Register(const llm::CacheDesc &cache_desc, const std
                          ge::LLM_PARAM_INVALID, "cache addrs size[%zu] is not equal to num_tensors[%u] of cache_desc",
                          cache.per_device_tensor_addrs[0].size(), cache_desc.num_tensors);
   std::lock_guard<std::mutex> lock(mu_);
-  GE_CHK_BOOL_RET_STATUS(cache_desc.num_tensors <= (kMaxRegisterNum - registered_mem_num_), ge::LLM_PARAM_INVALID,
-                         "Max memory num is:%u, request num is:%u, already registered num is:%u", kMaxRegisterNum,
-                         cache_desc.num_tensors, registered_mem_num_);
+  if (cache_desc.placement == static_cast<uint32_t>(CachePlacement::DEVICE)) {
+    GE_CHK_BOOL_RET_STATUS(cache_desc.num_tensors <= (kMaxRegisterNum - registered_mem_num_), ge::LLM_PARAM_INVALID,
+                           "Max memory num is:%u, request num is:%u, already registered num is:%u", kMaxRegisterNum,
+                           cache_desc.num_tensors, registered_mem_num_);
+  }
   const auto cache_id = cache_id_gen_.fetch_add(1, std::memory_order::memory_order_relaxed);
   GE_CHECK_GE(cache_id, 1);
   int64_t tensor_size;
@@ -99,7 +102,9 @@ ge::Status DataCacheEngine::Register(const llm::CacheDesc &cache_desc, const std
   cache.cache_id = cache_id;
   GELOGI("[cache_id:%ld][Register] success, num_tensors = %u, shape = %s", cache_id, cache_desc.num_tensors,
          ge::ToString(cache_desc.shape).c_str());
-  registered_mem_num_ += cache_desc.num_tensors;
+  if (cache_desc.placement == static_cast<uint32_t>(CachePlacement::DEVICE)) {
+    registered_mem_num_ += cache_desc.num_tensors;
+  }
   return ge::SUCCESS;
 }
 
@@ -138,8 +143,11 @@ ge::Status DataCacheEngine::PullCache(int64_t cache_id, const CacheKey &cache_ke
 ge::Status DataCacheEngine::SwapBlocks(const Cache &src, const Cache &dst, const uint64_t block_size,
                                        const uint32_t type,
                                        const std::vector<std::pair<int64_t, int64_t>> &block_mapping) const {
+  rtContext_t user_ctx = nullptr;
+  (void)rtCtxGetCurrent(&user_ctx);
+  GE_MAKE_GUARD(set_user_ctx, [&user_ctx]() { (void)rtCtxSetCurrent(user_ctx); });
   SwapImpl swap_impl(device_id_);
-  GE_CHK_STATUS_RET(swap_impl.SwapBlocks(src, dst, block_size, type, block_mapping));
+  GE_CHK_STATUS_RET(swap_impl.SwapBlocksV2(src, dst, block_size, type, block_mapping));
   return ge::SUCCESS;
 }
 
@@ -162,6 +170,9 @@ ge::Status DataCacheEngine::Initialize(const std::map<ge::AscendString, ge::Asce
 void DataCacheEngine::Finalize() const{
   if (npu_pool_memory_ != nullptr) {
     GE_CHK_RT(rtFree(npu_pool_memory_));
+  }
+  if (host_pool_memory_ != nullptr) {
+    GE_CHK_RT(rtFreeHost(host_pool_memory_));
   }
   if (req_stream_ != nullptr) {
     (void)rtStreamDestroy(req_stream_);
@@ -226,12 +237,11 @@ ge::Status DataCacheEngine::InitializeHostMemoryPool(const std::map<ge::AscendSt
   config.page_mem_size_total_threshold = host_pool_size;
   host_mem_pool_ = ge::MakeUnique<LlmMemPool>(config);
   GE_CHECK_NOTNULL(host_mem_pool_);
-  host_pool_memory_ = ge::MakeShared<ge::AlignedPtr>(host_pool_size, kAlignment);
-  GE_CHECK_NOTNULL(host_pool_memory_);
-  GE_CHK_STATUS_RET(host_mem_pool_->Initialize(host_pool_memory_->MutableGet(), host_pool_size),
+  GE_CHK_RT_RET(rtMallocHost(&host_pool_memory_, host_pool_size, GE_MODULE_NAME_U16));
+  GE_CHK_STATUS_RET(host_mem_pool_->Initialize(host_pool_memory_, host_pool_size),
                     "Failed to initialize host memory pool, config = %s", json_str.c_str());
   GE_CHK_STATUS_RET(
-      comm_entity_manager_->RegisterCommMemAddr(host_pool_memory_->MutableGet(), host_pool_size, HCCL_MEM_TYPE_HOST));
+      comm_entity_manager_->RegisterCommMemAddr(host_pool_memory_, host_pool_size, HCCL_MEM_TYPE_HOST));
   cache_manager_->SetHostMemPool(host_mem_pool_.get());
   GELOGI("host memory_size = %lu B, page_shift = %zu, page_size = %lu B", host_pool_size, page_shift,
          (1UL << page_shift));

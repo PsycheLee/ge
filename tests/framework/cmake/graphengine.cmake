@@ -86,10 +86,6 @@ file(GLOB_RECURSE PARSER_SRCS CONFIGURE_DEPENDS
     "${PARSER_DIR}/parser/onnx/*.cc"
 )
 
-list(REMOVE_ITEM PARSER_SRCS
-    "${PARSER_DIR}/parser/common/thread_pool.cc"
-)
-
 file(GLOB_RECURSE LOCAL_ENGINE_SRC CONFIGURE_DEPENDS
     "${AIR_CODE_DIR}/compiler/local_engine/*.cc"
 )

@@ -44,7 +44,7 @@ ge::graphStatus AllocMemoryIfNeed(KernelContext *context, Tensor *tensor, GertTe
   if (tensor->GetAddr() == nullptr) {
     tensor->MutableTensorData() = gert_allocator->MallocTensorDataFromL1(tensor_size);
     GE_ASSERT_NOTNULL(tensor->GetAddr(), "Failed to alloc model output, alloc size %zu", tensor_size);
-    GE_ASSERT_SUCCESS(TensorUtils::RefTdToGtd(tensor->GetTensorData(), gert_allocator->GetStreamId(), *gtd));
+    GE_ASSERT_SUCCESS(TensorUtils::ShareTdToGtd(tensor->GetTensorData(), *gert_allocator, *gtd));
     KERNEL_TRACE(TRACE_STR_ALLOC_MEM ", as model out memory", gert_allocator->GetStreamId(), gtd->GetGertMemBlock(),
                  tensor->GetAddr(), tensor_size);
   } else {  // placement != tensor->GetPlacement()
@@ -127,7 +127,7 @@ ge::graphStatus AllocModelOutTensor(KernelContext *context) {
   }
   // 外部申请了placement、size都合法的地址，使用外部提供的地址，零拷贝生效
   KERNEL_TRACE("Zero copy takes effect, using the output address specified by the user %p", tensor->GetAddr());
-  GE_ASSERT_SUCCESS(TensorUtils::RefTdToGtd(tensor->GetTensorData(), gert_allocator->GetStreamId(), *tensor_data));
+  GE_ASSERT_SUCCESS(TensorUtils::ShareTdToGtd(tensor->GetTensorData(), *gert_allocator, *tensor_data));
   return ge::GRAPH_SUCCESS;
 }
 REGISTER_KERNEL(AllocModelOutTensor)

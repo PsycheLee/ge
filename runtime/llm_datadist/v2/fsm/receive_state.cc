@@ -15,7 +15,7 @@ ge::Status ReceiveState::Preprocess(CommEntity &entity) {
 }
 
 ge::Status ReceiveState::Process(CommEntity &entity) {
-  int8_t *flag = entity.GetCacheInfoFlag();
+  volatile int8_t *volatile flag = entity.GetCacheInfoFlag();
   if (*flag == 1) {
     auto &recv_statistic_info = entity.GetRecvStatisticInfo();
     recv_statistic_info.sync_flag_get_times++;

@@ -20,7 +20,7 @@ TEST_F(MultiStreamMemBlockUT, multi_stream_init_success) {
   auto mem_block = holder.l1_allocator->Malloc(100U);
 
   auto gert_mem_block = MultiStreamMemBlock();
-  gert_mem_block.ReInit(holder.at(0), mem_block, BlockAllocType::kMain);
+  gert_mem_block.ReInit(holder.at(0), mem_block, BlockAllocType::kNorm);
 
   ASSERT_EQ(gert_mem_block.GetAddr(), mem_block->GetAddr());
   ASSERT_EQ(gert_mem_block.GetSize(), 100U);
@@ -33,7 +33,7 @@ TEST_F(MultiStreamMemBlockUT, multi_stream_add_sub_count_success) {
   auto holder = MultiStreamAllocatorFaker().StreamNum(2).Build();
 
   auto gert_mem_block = MultiStreamMemBlock();
-  gert_mem_block.ReInit(holder.at(0), nullptr, BlockAllocType::kMain);
+  gert_mem_block.ReInit(holder.at(0), nullptr, BlockAllocType::kNorm);
   ASSERT_EQ(gert_mem_block.GetCount(0), 1);
 
   gert_mem_block.SubCount(0);

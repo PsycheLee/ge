@@ -26,7 +26,8 @@ ge::graphStatus BuildTensor(KernelContext *context);
 constexpr const ge::char_t *kSplitTensorForOutputData = "SplitTensorForOutputData";
 ge::graphStatus SplitTensorForOutputData(KernelContext *context);
 
-constexpr const ge::char_t *kSplitTensor = "SplitTensor";
+constexpr const ge::char_t *kSplitDataTensor = "SplitDataTensor";
+constexpr const ge::char_t *kSplitConstTensor = "SplitConstTensor";
 enum class SplitTensorInputs{
   kTensor,
   kStreamId,
