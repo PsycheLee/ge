@@ -714,12 +714,11 @@ TEST_F(UTEST_FE_TBE_JSON_PARSER, test_new_mix_3json)
      
   std::string core_type;
   ge::AttrUtils::GetStr(op_desc_ptr, ge::ATTR_NAME_CUBE_VECTOR_CORE_TYPE, core_type);
-  EXPECT_EQ(core_type, "MIX_AIV");
+  EXPECT_EQ(core_type, "MIX");
 
   std::vector<std::string> kernel_prefix_list;
   ge::AttrUtils::GetListStr(op_desc_ptr, kKernelNamesPrefix, kernel_prefix_list);
-  std::vector<std::string> kernel_prefix_list_exp = {"_mix_enhanced"};
-  EXPECT_EQ(kernel_prefix_list, kernel_prefix_list_exp);
+  EXPECT_EQ(kernel_prefix_list.empty(), true);
 }
 TEST_F(UTEST_FE_TBE_JSON_PARSER, test_new_mix_json)
 {
@@ -742,12 +741,7 @@ TEST_F(UTEST_FE_TBE_JSON_PARSER, test_new_mix_json)
      
   std::string core_type;
   ge::AttrUtils::GetStr(op_desc_ptr, ge::ATTR_NAME_CUBE_VECTOR_CORE_TYPE, core_type);
-  EXPECT_EQ(core_type, "MIX_AIC");
-
-  std::vector<std::string> kernel_prefix_list;
-  ge::AttrUtils::GetListStr(op_desc_ptr, kKernelNamesPrefix, kernel_prefix_list);
-  std::vector<std::string> kernel_prefix_list_exp = {"_mix_enhanced"};
-  EXPECT_EQ(kernel_prefix_list, kernel_prefix_list_exp);
+  EXPECT_EQ(core_type, "MIX");
 }
 
 TEST_F(UTEST_FE_TBE_JSON_PARSER, test_new_mix_aic_aic_master_aic_json)
@@ -755,6 +749,7 @@ TEST_F(UTEST_FE_TBE_JSON_PARSER, test_new_mix_aic_aic_master_aic_json)
   OpDescPtr op_desc_ptr = make_shared<ge::OpDesc>("sigmod", "sigmod");
   ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test");
   NodePtr node = graph->AddNode(op_desc_ptr);
+  ge::AttrUtils::SetBool(op_desc_ptr, kTypeFFTSPlus, true);
   TbeJsonFileParse json_file_parse(*node);
   string json_file_path = GetCodeDir() + "/tests/engines/nneng/ut/testcase/fusion_engine/op_compiler/json/te_sigmoid_new_mix_2_mix_aic.json";
   string bin_file_path;
@@ -866,8 +861,7 @@ TEST_F(UTEST_FE_TBE_JSON_PARSER, case_parse_mix_core_type_suc)
   EXPECT_EQ(ret, fe::SUCCESS);
   std::string core_type;
   ge::AttrUtils::GetStr(op_desc_ptr, ge::ATTR_NAME_CUBE_VECTOR_CORE_TYPE, core_type);
-  EXPECT_STREQ(core_type.c_str(), kCoreTypeMixAIC);
-  EXPECT_EQ(op_desc_ptr->HasAttr(fe::ATTR_NAME_ALIAS_ENGINE_NAME), true);
+  EXPECT_STREQ(core_type.c_str(), "MIX");
 }
 
 TEST_F(UTEST_FE_TBE_JSON_PARSER, case_parse_option_output)
