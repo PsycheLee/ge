@@ -250,6 +250,10 @@ class ModelUtils {
   static Status GetSpaceRegistries(const ge::GeRootModelPtr &root_model,
                                    std::shared_ptr<gert::OpImplSpaceRegistryArray> &space_registries);
   static bool IsAICoreKernel(const ge::ccKernelType kernel_type);
+  static Status GetOpMasterDevice(const uint32_t &model_id, const ge::GeRootModelPtr &root_model,
+                                  std::unordered_map<std::string, OpSoBinPtr> &built_in_so_bins,
+                                  std::unordered_map<std::string, OpSoBinPtr> &cust_so_bins);
+  static std::string GetOpMasterDeviceCustKey(const uint32_t &model_id, const std::string &so_path);
 
  private:
   static bool ValidateMemRange(const ConstOpDescPtr &op_desc, const uint64_t total_size, const int64_t offset,
@@ -262,6 +266,9 @@ class ModelUtils {
                            const int64_t tensor_size, void *&var_addr);
   static Status RefreshAddressByMemType(const RuntimeParam &model_param, const NodeMemInfo &node_mem_info,
                                         void *&mem_addr);
+  static Status GetOpMasterDeviceFromOppPackage(const uint32_t &model_id,
+                                                std::unordered_map<std::string, OpSoBinPtr> &built_in_so_bins,
+                                                std::unordered_map<std::string, OpSoBinPtr> &cust_so_bins);
 };
 }  // namespace ge
 

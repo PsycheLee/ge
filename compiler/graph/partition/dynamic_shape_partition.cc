@@ -49,6 +49,7 @@ constexpr size_t kDefaultMinNodeNumInKnownCluster = 6UL;
 constexpr int64_t kThresholdForMergeAllToUnknownGraph = -1;
 constexpr int32_t kBase = 10;
 const std::string kStableRdfsSort = "3";
+constexpr char_t const *kOffline = "offline";
 }  // namespace
 
 namespace ge {
@@ -134,13 +135,20 @@ Status IsSupportTilingSink(gert::DataDependentInterpreter &ddi, bool &is_support
     GELOGD("Tiling sink is not supported. If support is needed, configure the tiling_schedule_optimize option.");
     return SUCCESS;
   }
-  int32_t value = 0;
-  constexpr int32_t STUB_DEV_ID = 64;
-  GE_CHK_RT_RET(rtGetDeviceCapability(STUB_DEV_ID, RT_MODULE_TYPE_TSCPU,
-                                      FEATURE_TYPE_MODEL_TASK_UPDATE, &value));
-  if (value != RT_DEV_CAP_SUPPORT) {
-    GELOGD("tiling sink feature not support.");
-    return SUCCESS;
+
+  // 判断是否为离线编译场景，离线场景值根据option判断是否支持tiling下沉
+  std::string build_graph_mode;
+  const bool is_build_graph_offline =
+      ((GetContext().GetOption(OPTION_BUILD_GRAPH_MODE, build_graph_mode) == GRAPH_SUCCESS) &&
+       (build_graph_mode.compare(kOffline) == 0));
+  if (!is_build_graph_offline) {
+    int32_t value = 0;
+    constexpr int32_t STUB_DEV_ID = 64;
+    GE_CHK_RT_RET(rtGetDeviceCapability(STUB_DEV_ID, RT_MODULE_TYPE_TSCPU, FEATURE_TYPE_MODEL_TASK_UPDATE, &value));
+    if (value != RT_DEV_CAP_SUPPORT) {
+      GELOGD("tiling sink feature not support.");
+      return SUCCESS;
+    }
   }
 
   // 判断算子是否支持tiling下沉在aicpu上执行

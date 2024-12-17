@@ -25,6 +25,7 @@
 #include "macro_utils/dt_public_unscope.h"
 #include "faker/space_registry_faker.h"
 #include "common/path_utils.h"
+#include "external/ge/framework/common/taskdown_common.h"
 
 #include "proto/task.pb.h"
 
@@ -42,7 +43,10 @@ const string kInner = "built-in";
 const string kOpsProtoPath = "/op_proto/lib/linux/x86_64/";
 const string kOpMasterPath = "/op_impl/ai_core/tbe/op_tiling/lib/linux/x86_64/";
 
-static GeRootModelPtr ConstructGeRootModel(bool is_dynamic_shape = true) {
+static GeRootModelPtr ConstructGeRootModel(bool is_dynamic_shape = true,
+                                           rtModelTaskType_t task_type = RT_MODEL_TASK_KERNEL,
+                                           ccKernelType kernel_type = ccKernelType::TE,
+                                           std::string so_name = "") {
   ge::ComputeGraphPtr graph = std::make_shared<ge::ComputeGraph>("graph");
   AttrUtils::SetBool(graph, ATTR_NAME_DYNAMIC_SHAPE_PARTITIONED, is_dynamic_shape);
   GeRootModelPtr ge_root_model = std::make_shared<GeRootModel>();
@@ -50,12 +54,13 @@ static GeRootModelPtr ConstructGeRootModel(bool is_dynamic_shape = true) {
   GeModelPtr ge_model = std::make_shared<GeModel>();
   ge_root_model->subgraph_instance_name_to_model_["graph"] = ge_model;
   ge_model->SetGraph(graph);
+  (void)ge::AttrUtils::SetStr(ge_model, ATTR_MODEL_HOST_ENV_OS, "linux");
+  (void)ge::AttrUtils::SetStr(ge_model, ATTR_MODEL_HOST_ENV_CPU, "x86_64");
 
   GeModelPtr ge_model1 = std::make_shared<GeModel>();
   ge::ComputeGraphPtr graph1 = std::make_shared<ge::ComputeGraph>("graph1");
   ge_model1->SetGraph(graph1);
   ge_root_model->subgraph_instance_name_to_model_["graph1"] = ge_model1;
-
 
   {
     domi::ModelTaskDef model_task_def;
@@ -65,18 +70,17 @@ static GeRootModelPtr ConstructGeRootModel(bool is_dynamic_shape = true) {
     ge_model1->SetModelTaskDef(model_task_def_ptr);
 
     auto aicore_task = std::unique_ptr<hybrid::AiCoreOpTask>(new(std::nothrow)hybrid::AiCoreOpTask());
-    task_def->set_type(RT_MODEL_TASK_ALL_KERNEL);
-    domi::KernelDefWithHandle *kernel_with_handle = task_def->mutable_kernel_with_handle();
-    kernel_with_handle->set_block_dim(32);
-    kernel_with_handle->set_args_size(64);
-    kernel_with_handle->set_original_kernel_key("");
-    kernel_with_handle->set_node_info("");
+    task_def->set_type(task_type);
 
+    domi::KernelDef *kernel_def = task_def->mutable_kernel();
+    kernel_def->set_block_dim(32);
+    kernel_def->set_args_size(64);
+    kernel_def->set_so_name(so_name);
     string args(64, '1');
     uint16_t args_offset[9] = {0};
-    kernel_with_handle->set_args(args.data(), 64);
-    domi::KernelContext *context = kernel_with_handle->mutable_context();
-    context->set_kernel_type(2);
+    kernel_def->set_args(args.data(), 64);
+    domi::KernelContext *context = kernel_def->mutable_context();
+    context->set_kernel_type(static_cast<uint32_t>(kernel_type));
     context->set_op_index(1);
     context->set_args_offset(args_offset, 9 * sizeof(uint16_t));
   }
@@ -381,7 +385,8 @@ TEST_F(UtestModelHelper, SoBinSaveToOmRootModel)
 
   string cpu_info = "x86_64";
   string os_info = "linux";
-  EXPECT_EQ(ge_root_model->CheckAndSetNeedSoInOM(), true);
+  EXPECT_EQ(ge_root_model->CheckAndSetNeedSoInOM(), SUCCESS);
+  EXPECT_EQ(ge_root_model->GetSoInOmFlag(), 0x8000);
   EXPECT_EQ(model_helper.GetSoBinData(cpu_info, os_info), SUCCESS);
 
   std::string output_file = "outputfile.om";
@@ -659,7 +664,8 @@ TEST_F(UtestModelHelper, SoBinSaveToOmModel)
 
   string cpu_info = "x86_64";
   string os_info = "linux";
-  EXPECT_EQ(ge_root_model->CheckAndSetNeedSoInOM(), true);
+  EXPECT_EQ(ge_root_model->CheckAndSetNeedSoInOM(), SUCCESS);
+  EXPECT_EQ(ge_root_model->GetSoInOmFlag(), 0x8000);
   EXPECT_EQ(model_helper.GetSoBinData(cpu_info, os_info), SUCCESS);
 
   std::string output_file = "static_outputfile.om";
@@ -854,7 +860,8 @@ TEST_F(UtestModelHelper, SoBinSaveToOmModel_CPU_OS_EMPTY)
 
   string cpu_info = "x86_64";
   string os_info = "linux";
-  EXPECT_EQ(ge_root_model->CheckAndSetNeedSoInOM(), true);
+  EXPECT_EQ(ge_root_model->CheckAndSetNeedSoInOM(), SUCCESS);
+  EXPECT_EQ(ge_root_model->GetSoInOmFlag(), 0x8000);
   EXPECT_EQ(model_helper.GetSoBinData(cpu_info, os_info), SUCCESS);
 
   std::map<std::string, std::string> options_map;
@@ -920,7 +927,8 @@ TEST_F(UtestModelHelper, SoBinSaveToOmRootModelErrByFileNameTooLong)
 
   string cpu_info = "x86_64";
   string os_info = "linux";
-  EXPECT_EQ(ge_root_model->CheckAndSetNeedSoInOM(), true);
+  EXPECT_EQ(ge_root_model->CheckAndSetNeedSoInOM(), SUCCESS);
+  EXPECT_EQ(ge_root_model->GetSoInOmFlag(), 0x8000);
   EXPECT_EQ(model_helper.GetSoBinData(cpu_info, os_info), SUCCESS);
 
   std::string output_file = "test12345678910_12345678910_12345678910_12345678910_12345678910_";
@@ -1006,5 +1014,103 @@ TEST_F(UtestModelHelper, GetSoBinData_upgraded_opp_success) {
   for (const auto &path : paths) {
     ge::PathUtils::RemoveDirectories(path);
   }
+}
+
+TEST_F(UtestModelHelper, SaveOpMasterDevice_BuiltIn_Success) {
+  std::string opp_path = __FILE__;
+  opp_path = opp_path.substr(0, opp_path.rfind("/") + 1) + "/test_tmp/";
+  mmSetEnv(kEnvName, opp_path.c_str(), 1);
+  std::string inner_op_master = opp_path + "built_in/op_master_device/lib/";
+  system(("mkdir -p " + inner_op_master).c_str());
+  inner_op_master += "Ascend-V7.6-libopmaster.so";
+  system(("touch " + inner_op_master).c_str());
+  system(("echo 'Ascend-V7.6-libopmaster' > " + inner_op_master).c_str());
+
+  ModelBufferData model;
+  ModelHelper model_helper;
+  model_helper.SetSaveMode(true);
+  GeRootModelPtr ge_root_model =
+      ConstructGeRootModel(false, RT_MODEL_TASK_PREPROCESS_KERNEL, ccKernelType::AI_CPU, inner_op_master);
+  EXPECT_EQ(ge_root_model->CheckAndSetNeedSoInOM(), SUCCESS);
+  EXPECT_EQ(ge_root_model->GetSoInOmFlag(), 0x4000);
+
+  std::string output_file = opp_path + "/output.om";
+  EXPECT_EQ(model_helper.SaveToOmRootModel(ge_root_model, output_file, model, false), SUCCESS);
+
+  ge::ModelParserBase base;
+  ge::ModelData model_data;
+  EXPECT_EQ(base.LoadFromFile(output_file.c_str(), -1, model_data), SUCCESS);
+  EXPECT_EQ(model_helper.LoadRootModel(model_data), SUCCESS);
+  if (model_data.model_data != nullptr) {
+    delete[] reinterpret_cast<char_t *>(model_data.model_data);
+  }
+
+  const auto &root_model = model_helper.GetGeRootModel();
+  const auto &so_list = root_model->GetAllSoBin();
+  EXPECT_EQ(so_list.size(), 1UL);
+  EXPECT_EQ(so_list[0UL]->GetSoBinType(), SoBinType::kOpMasterDevice);
+  system(("rm -rf " + opp_path).c_str());
+}
+
+TEST_F(UtestModelHelper, SaveOpMasterDevice_WithSpaceRegistry_Success) {
+  std::string opp_path = __FILE__;
+  opp_path = opp_path.substr(0, opp_path.rfind("/") + 1) + "/test_tmp/";
+  mmSetEnv(kEnvName, opp_path.c_str(), 1);
+  std::string inner_op_master = opp_path + "built_in/op_master_device/lib/";
+  system(("mkdir -p " + inner_op_master).c_str());
+  inner_op_master += "Ascend-V7.6-libopmaster.so";
+  system(("touch " + inner_op_master).c_str());
+  system(("echo 'Ascend-V7.6-libopmaster' > " + inner_op_master).c_str());
+
+  std::string inner_proto_path = opp_path + kInner + kOpsProtoPath;
+  system(("mkdir -p " + inner_proto_path).c_str());
+  inner_proto_path += kOpsProto;
+  system(("touch " + inner_proto_path).c_str());
+  system(("echo 'ops proto' > " + inner_proto_path).c_str());
+
+  std::string inner_tiling_path = opp_path + kInner + kOpMasterPath;
+  system(("mkdir -p " + inner_tiling_path).c_str());
+  inner_tiling_path += kOpMaster;
+  system(("touch " + inner_tiling_path).c_str());
+  system(("echo 'op tiling ' > " + inner_tiling_path).c_str());
+
+  ModelBufferData model;
+  ModelHelper model_helper;
+  model_helper.SetSaveMode(true);
+  GeRootModelPtr ge_root_model =
+      ConstructGeRootModel(true, RT_MODEL_TASK_PREPROCESS_KERNEL, ccKernelType::AI_CPU, inner_op_master);
+  EXPECT_EQ(ge_root_model->CheckAndSetNeedSoInOM(), SUCCESS);
+  EXPECT_EQ(ge_root_model->GetSoInOmFlag(), 0xc000);
+
+  std::map<std::string, std::string> options_map;
+  options_map["ge.host_env_os"] = "linux";
+  options_map["ge.host_env_cpu"] = "x86_64";
+  GetThreadLocalContext().SetGlobalOption(options_map);
+  std::string output_file = opp_path + "/output.om";
+  EXPECT_EQ(model_helper.SaveToOmRootModel(ge_root_model, output_file, model, false), SUCCESS);
+
+  ge::ModelParserBase base;
+  ge::ModelData model_data;
+  EXPECT_EQ(base.LoadFromFile((opp_path + "output_linux_x86_64.om").c_str(), -1, model_data), SUCCESS);
+  EXPECT_EQ(model_helper.LoadRootModel(model_data), SUCCESS);
+  if (model_data.model_data != nullptr) {
+    delete[] reinterpret_cast<char_t *>(model_data.model_data);
+  }
+
+  const auto &root_model = model_helper.GetGeRootModel();
+  const auto &so_list = root_model->GetAllSoBin();
+  EXPECT_EQ(so_list.size(), 3UL);
+  unordered_map<SoBinType, uint32_t> res;
+  res.emplace(SoBinType::kSpaceRegistry, 0U);
+  res.emplace(SoBinType::kOpMasterDevice, 0U);
+  std::for_each(so_list.begin(), so_list.end(), [&res](const OpSoBinPtr &so_bin) { res[so_bin->GetSoBinType()]++; });
+  EXPECT_EQ(res[SoBinType::kSpaceRegistry], 2U);
+  EXPECT_EQ(res[SoBinType::kOpMasterDevice], 1U);
+  system(("rm -rf " + opp_path).c_str());
+}
+
+TEST_F(UtestModelHelper, SaveOpMasterDevice_So_Name_Invalid) {
+  GeRootModelPtr ge_root_model = ConstructGeRootModel(false, RT_MODEL_TASK_PREPROCESS_KERNEL, ccKernelType::AI_CPU);
+  EXPECT_NE(ge_root_model->CheckAndSetNeedSoInOM(), SUCCESS);
 }
 }  // namespace ge

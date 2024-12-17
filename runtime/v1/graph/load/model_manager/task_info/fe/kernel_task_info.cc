@@ -1170,7 +1170,6 @@ Status KernelTaskInfo::AssembleTilingContextArgs(const ArgDesc &arg_desc,
   tiling_key_ = std::numeric_limits<uint64_t>::max();
   switch (sub_type) {
     case TilingContextSubType::TILING_CONTEXT:
-      GE_ASSERT(kernel_type_ == ccKernelType::AI_CPU_KFC, "Only aicpu_kfc task is supported to do task sink.");
       if (tiling_context_addr == nullptr) {
         ConstNodePtr const_node = NodeUtilsEx::GetNodeFromOperator(*operator_);
         GE_ASSERT_NOTNULL(const_node);
@@ -2204,6 +2203,29 @@ Status KernelTaskInfo::InitAICPUCustomTask(const OpDescPtr &op_desc, const domi:
   return SUCCESS;
 }
 
+Status KernelTaskInfo::InitPreprocessTask(const OpDescPtr &op_desc) {
+  if (task_type_ != RT_MODEL_TASK_PREPROCESS_KERNEL) {
+    return SUCCESS;
+  }
+  if (kernel_type_ == ccKernelType::CUST_AI_CPU) {
+    GE_ASSERT_SUCCESS(
+        ModelManager::GetInstance().LoadCustAicpuSoAndUpdateSoName(davinci_model_->GetModelId(), so_name_),
+        "[OpMasterDevice][Custom]Load so failed for node: %s", op_desc->GetNamePtr());
+  } else if (kernel_type_ == ccKernelType::AI_CPU) {
+    GE_ASSERT_SUCCESS(
+        ModelManager::GetInstance().LoadBuiltinAicpuSoAndUpdateSoName(davinci_model_->GetDeviceId(), so_name_),
+        "[OpMasterDevice][BuiltIn]Load so failed for node: %s", op_desc->GetNamePtr());
+  } else {
+    REPORT_CALL_ERROR("E19999", "kernel type:%u not supported", static_cast<uint32_t>(kernel_type_));
+    GELOGE(FAILED, "kernel type:%u not supported", static_cast<uint32_t>(kernel_type_));
+    return FAILED;
+  }
+  args_ = ValueToPtr(PtrToValue(args_) + args_format_holder_.sink_tensor_size + sizeof(aicpu::AicpuParamHead));
+  GELOGI("Update preprocess task args[0x%lx] so_name[%s] for op[%s]", args_, so_name_.c_str(),
+         op_desc->GetName().c_str());
+  return SUCCESS;
+}
+
 Status KernelTaskInfo::InitAicpuTask(const OpDescPtr &op_desc, const domi::KernelDef &kernel_def) {
   GELOGI("Do InitAicpuTask");
   so_name_ = kernel_def.so_name();
@@ -2211,6 +2233,8 @@ Status KernelTaskInfo::InitAicpuTask(const OpDescPtr &op_desc, const domi::Kerne
   GE_CHECK_GE(args_size_, sizeof(aicpu::AicpuParamHead));
   io_addr_offset_ = sizeof(aicpu::AicpuParamHead);
   GELOGI("node[%s] so name %s, kernel name %s", op_desc->GetName().c_str(), so_name_.c_str(), kernel_name_.c_str());
+
+  GE_ASSERT_SUCCESS(InitPreprocessTask(op_desc), "Init preprocess task of op[%s] failed.", op_desc->GetName().c_str());
 
   if (kernel_type_ == ccKernelType::CUST_AI_CPU) {
     bool loaded = false;
@@ -2684,4 +2708,5 @@ REGISTER_TASK_INFO(RT_MODEL_TASK_KERNEL, KernelTaskInfo);
 REGISTER_TASK_INFO(RT_MODEL_TASK_ALL_KERNEL, KernelTaskInfo);
 REGISTER_TASK_INFO(RT_MODEL_TASK_VECTOR_KERNEL, KernelTaskInfo);
 REGISTER_TASK_INFO(RT_MODEL_TASK_VECTOR_ALL_KERNEL, KernelTaskInfo);
+REGISTER_TASK_INFO(RT_MODEL_TASK_PREPROCESS_KERNEL, KernelTaskInfo);
 }  // namespace ge

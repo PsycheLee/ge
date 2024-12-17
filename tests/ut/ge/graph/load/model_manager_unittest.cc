@@ -43,6 +43,10 @@ extern std::string g_runtime_stub_mock;
 
 namespace ge {
 namespace {
+const char_t *const kEnvName = "ASCEND_OPP_PATH";
+const char_t *const kBuiltIn = "built-in";
+const char_t *const kVendors = "vendors";
+const char_t *const kOpMasterDeviceLib = "/op_impl/ai_core/tbe/op_master_device/lib/";
 const std::string ENC_KEY = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
 class MockRuntime : public RuntimeStub {
  public:
@@ -87,6 +91,64 @@ class ExternalAllocatorUtStub : public Allocator {
   MemBlock *block_{nullptr};
   uint64_t advise_cnt = 0U;
 };
+
+static GeRootModelPtr ConstructGeRootModel(
+    const std::vector<std::pair<ccKernelType, const std::string>> &kernel_type_so_names) {
+  ge::ComputeGraphPtr graph = std::make_shared<ge::ComputeGraph>("graph");
+  GeRootModelPtr ge_root_model = std::make_shared<GeRootModel>();
+  EXPECT_EQ(ge_root_model->Initialize(graph), SUCCESS);
+  GeModelPtr ge_model = std::make_shared<GeModel>();
+  ge_root_model->subgraph_instance_name_to_model_["graph"] = ge_model;
+  ge_model->SetGraph(graph);
+
+  domi::ModelTaskDef model_task_def;
+  std::shared_ptr<domi::ModelTaskDef> model_task_def_ptr = make_shared<domi::ModelTaskDef>(model_task_def);
+  for (const auto &item : kernel_type_so_names) {
+    domi::TaskDef *task_def = model_task_def_ptr->add_task();
+    ge_model->SetModelTaskDef(model_task_def_ptr);
+    task_def->set_type(RT_MODEL_TASK_PREPROCESS_KERNEL);
+
+    domi::KernelDef *kernel_def = task_def->mutable_kernel();
+    kernel_def->set_so_name(item.second);
+    domi::KernelContext *context = kernel_def->mutable_context();
+    context->set_kernel_type(static_cast<uint32_t>(item.first));
+    context->set_op_index(1);
+  }
+  return ge_root_model;
+}
+
+static void ConstructOpMasterDeviceSo(const std::string &opp_path, const size_t built_in_num, const size_t cust_num,
+                                      const bool &is_cust_same,
+                                      std::vector<std::pair<ccKernelType, const std::string>> &kernel_type_so_names) {
+  for (size_t i = 0UL; i < built_in_num; ++i) {
+    std::string inner_op_master = opp_path + kBuiltIn + kOpMasterDeviceLib;
+    system(("mkdir -p " + inner_op_master).c_str());
+    inner_op_master += std::to_string(i) + "-Ascend-V7.6-libopmaster.so";
+    system(("touch " + inner_op_master).c_str());
+    system(("echo 'Ascend-V7.6-libopmaster' > " + inner_op_master).c_str());
+    kernel_type_so_names.emplace_back(ccKernelType::AI_CPU, inner_op_master);
+  }
+
+  std::string vendor_names = "vendor=";
+  for (size_t i = 0UL; i < cust_num; ++i) {
+    std::string vendor_name = "cust-" + std::to_string(i);
+    std::string inner_op_master = opp_path + kVendors + "/" + vendor_name + kOpMasterDeviceLib;
+    system(("mkdir -p " + inner_op_master).c_str());
+    inner_op_master += "libcust_opmaster.so";
+    system(("touch " + inner_op_master).c_str());
+    if (is_cust_same) {
+      system(("echo 'Ascend-V7.6-libopmaster' > " + inner_op_master).c_str());
+    } else {
+      system(("echo " + std::to_string(i) + " > " + inner_op_master).c_str());
+    }
+    vendor_names.append(vendor_name + ",");
+    kernel_type_so_names.emplace_back(ccKernelType::CUST_AI_CPU, inner_op_master);
+  }
+
+  std::string vendor_config = opp_path + kVendors + "/config.ini";
+  system(("touch " + vendor_config).c_str());
+  system(("echo " + vendor_names + " > " + vendor_config).c_str());
+}
 }
 
 class UtestModelManagerModelManager : public testing::Test {
@@ -564,6 +626,56 @@ TEST_F(UtestModelManagerModelManager, test_cust_aicpu_repeated_launch) {
   EXPECT_EQ(mm.LaunchKernelCustAicpuSo("deleteCustOp"), SUCCESS);
   EXPECT_EQ(mm.cust_aicpu_so_[resource_id]["op"].launch_count, 0UL);
   EXPECT_EQ(mm.cust_aicpu_so_[resource_id]["op1"].launch_count, 0UL);
+}
+
+TEST_F(UtestModelManagerModelManager, test_launch_kernel_builtin_aicpu) {
+  ModelManager mm;
+
+  // builtin_aicpu_so_ is empty.
+  uint32_t resource_id = 1;
+  EXPECT_EQ(mm.LaunchKernelBuiltinAicpuSo("empty_builtin_aicpu", resource_id), SUCCESS);
+
+  std::vector<char> kernel_bin(256);
+  auto &builtin_resource_001 = mm.builtin_aicpu_so_[resource_id];
+
+  auto tbe_kernel = std::shared_ptr<OpKernelBin>(new OpKernelBin("so", std::move(kernel_bin)));
+  builtin_resource_001["so"] = {tbe_kernel, 2UL};
+
+  EXPECT_FALSE(mm.builtin_aicpu_so_.empty());
+  EXPECT_EQ(mm.LaunchKernelBuiltinAicpuSo("xxxx", 2), SUCCESS);
+  EXPECT_EQ(mm.LaunchKernelBuiltinAicpuSo("xxxx", resource_id), SUCCESS);
+  EXPECT_EQ(mm.LaunchKernelBuiltinAicpuSo("RunAicpuPreprocessUnloadSoLaunch", resource_id), SUCCESS);
+  EXPECT_EQ(mm.LaunchKernelBuiltinAicpuSo("RunAicpuPreprocessUnloadSoLaunch", resource_id), SUCCESS);
+  EXPECT_EQ(mm.builtin_aicpu_so_[resource_id]["so"].launch_count, 0UL);
+}
+
+TEST_F(UtestModelManagerModelManager, test_builtin_aicpu_repeated_launch) {
+  ModelManager mm;
+
+  uintptr_t resource_id = 1;
+  std::vector<char> kernel_bin(256);
+  auto &builtin_resource_001 = mm.builtin_aicpu_so_[resource_id];
+  auto tbe_kernel = std::shared_ptr<OpKernelBin>(new OpKernelBin("Ascendxxxx-v7.5-libopmaster.so",
+                                                 std::move(kernel_bin)));
+  builtin_resource_001["so"] = {tbe_kernel, 0UL};
+
+  EXPECT_EQ(mm.builtin_aicpu_so_[resource_id].size(), 1UL);
+  EXPECT_EQ(mm.LaunchKernelBuiltinAicpuSo("RunAicpuPreprocessLoadSoLaunch", resource_id), SUCCESS);
+  EXPECT_EQ(mm.builtin_aicpu_so_[resource_id]["so"].launch_count, 1UL);
+
+  auto tbe_kernel1 = std::shared_ptr<OpKernelBin>(new OpKernelBin("so1", std::move(kernel_bin)));
+  builtin_resource_001["so1"] = {tbe_kernel1, 0UL};
+  EXPECT_EQ(mm.LaunchKernelBuiltinAicpuSo("RunAicpuPreprocessLoadSoLaunch", resource_id), SUCCESS);
+  EXPECT_EQ(mm.builtin_aicpu_so_[resource_id].size(), 2UL);
+  EXPECT_EQ(mm.builtin_aicpu_so_[resource_id]["so"].launch_count, 2UL);
+  EXPECT_EQ(mm.builtin_aicpu_so_[resource_id]["so1"].launch_count, 1UL);
+
+  EXPECT_EQ(mm.LaunchKernelBuiltinAicpuSo("RunAicpuPreprocessUnloadSoLaunch", resource_id), SUCCESS);
+  EXPECT_EQ(mm.builtin_aicpu_so_[resource_id]["so"].launch_count, 1UL);
+  EXPECT_EQ(mm.builtin_aicpu_so_[resource_id]["so1"].launch_count, 0UL);
+  EXPECT_EQ(mm.LaunchKernelBuiltinAicpuSo("RunAicpuPreprocessUnloadSoLaunch", resource_id), SUCCESS);
+  EXPECT_EQ(mm.builtin_aicpu_so_[resource_id]["so"].launch_count, 0UL);
+  EXPECT_EQ(mm.builtin_aicpu_so_[resource_id]["so1"].launch_count, 0UL);
 }
 
 shared_ptr<ModelListener> listerner(new DModelListener());
@@ -1109,6 +1221,37 @@ TEST_F(UtestModelManagerModelManager, LoadClearAicpuSo_Invalid) {
 
   ret = mm.ClearAicpuSo();
   EXPECT_EQ(ret, SUCCESS);
+}
+
+TEST_F(UtestModelManagerModelManager, LoadCustAicpuSoAndUpdateSoName_Success) {
+  std::string uniq_so_name = "1_vendors_test_libcust_opmaster.so";
+  std::string so_name;
+  so_name.append("/opp/vendors/test/").append(kOpMasterDeviceLib).append("libcust_opmaster.so");
+  std::unique_ptr<char[]> so_bin = std::unique_ptr<char[]>(new (std::nothrow) char[so_name.length()]);
+  (void) memcpy_s(so_bin.get(), so_name.length(), so_name.data(), so_name.length());
+  OpSoBinPtr op_so_bin = std::make_shared<OpSoBin>(so_name, "", std::move(so_bin), so_name.length());
+  ModelManager mm;
+  mm.cust_op_master_so_names_to_unique_name_[uniq_so_name] = uniq_so_name;
+  mm.cust_op_master_so_names_to_bin_[uniq_so_name] = op_so_bin;
+  mm.cust_aicpu_so_.clear();
+  EXPECT_EQ(mm.LoadCustAicpuSoAndUpdateSoName(1, so_name), SUCCESS);
+  EXPECT_EQ(mm.cust_aicpu_so_.size(), 1UL);
+  EXPECT_EQ(so_name, uniq_so_name);
+}
+
+TEST_F(UtestModelManagerModelManager, LoadBuiltinAicpuSoAndUpdateSoName_Success) {
+  std::string uniq_so_name = "libopmaster.so";
+  std::string so_name;
+  so_name.append("/opp/built-in/").append(kOpMasterDeviceLib).append(uniq_so_name);
+  std::unique_ptr<char[]> so_bin = std::unique_ptr<char[]>(new (std::nothrow) char[so_name.length()]);
+  (void) memcpy_s(so_bin.get(), so_name.length(), so_name.data(), so_name.length());
+  OpSoBinPtr op_so_bin = std::make_shared<OpSoBin>(so_name, "", std::move(so_bin), so_name.length());
+  ModelManager mm;
+  mm.built_in_op_master_so_names_to_bin_[uniq_so_name] = op_so_bin;
+  mm.builtin_aicpu_so_.clear();
+  EXPECT_EQ(mm.LoadBuiltinAicpuSoAndUpdateSoName(1, so_name), SUCCESS);
+  EXPECT_EQ(mm.builtin_aicpu_so_.size(), 1UL);
+  EXPECT_EQ(so_name, uniq_so_name);
 }
 
 TEST_F(UtestModelManagerModelManager, testGetModelMemAndWeightSize) {
@@ -2007,5 +2150,73 @@ TEST_F(UtestModelManagerModelManager, HandleCommand_Prof) {
   ret = mm.HandleProfStopCommand(cmd);
   EXPECT_EQ(ret, SUCCESS);
   setenv("GE_PROFILING_TO_STD_OUT", "1", 1);
+}
+
+TEST_F(UtestModelManagerModelManager, InitOpMasterDeviceSo_FromOm_Success) {
+  std::string opp_path = __FILE__;
+  std::vector<std::pair<ccKernelType, const std::string>> kernel_type_so_names;
+
+  opp_path = opp_path.substr(0, opp_path.rfind("/") + 1) + "/test_tmp/";
+  mmSetEnv(kEnvName, opp_path.c_str(), 1);
+  ConstructOpMasterDeviceSo(opp_path, 1, 2, true, kernel_type_so_names);
+
+  ModelBufferData model;
+  ModelHelper model_helper;
+  model_helper.SetSaveMode(true);
+  GeRootModelPtr ge_root_model = ConstructGeRootModel(kernel_type_so_names);
+
+  EXPECT_EQ(ge_root_model->CheckAndSetNeedSoInOM(), SUCCESS);
+  EXPECT_EQ(ge_root_model->GetSoInOmFlag(), 0x4000);
+
+  std::string output_file = opp_path + "/output.om";
+  EXPECT_EQ(model_helper.SaveToOmRootModel(ge_root_model, output_file, model, false), SUCCESS);
+
+  auto &model_mgr = ModelManager::GetInstance();
+  model_mgr.built_in_op_master_so_names_to_bin_.clear();
+  model_mgr.cust_op_master_so_names_to_bin_.clear();
+  ge::ModelParserBase base;
+  ge::ModelData model_data;
+  EXPECT_EQ(base.LoadFromFile(output_file.c_str(), -1, model_data), SUCCESS);
+  uint32_t model_id = 0;
+  const ModelParam param;
+  EXPECT_NE(ModelManager::GetInstance().LoadModelOffline(model_data, param, model_id), SUCCESS);
+  if (model_data.model_data != nullptr) {
+    delete[] reinterpret_cast<char_t *>(model_data.model_data);
+  }
+  EXPECT_EQ(model_mgr.built_in_op_master_so_names_to_bin_.size(), 1UL);
+  EXPECT_EQ(model_mgr.cust_op_master_so_names_to_bin_.size(), 1UL);
+  system(("rm -rf " + opp_path).c_str());
+}
+
+TEST_F(UtestModelManagerModelManager, InitOpMasterDeviceSo_FromPackage_Success) {
+  std::string opp_path = __FILE__;
+  std::vector<std::pair<ccKernelType, const std::string>> kernel_type_so_names;
+
+  opp_path = opp_path.substr(0, opp_path.rfind("/") + 1) + "/test_tmp/";
+  mmSetEnv(kEnvName, opp_path.c_str(), 1);
+  ConstructOpMasterDeviceSo(opp_path, 1, 2, true, kernel_type_so_names);
+
+  ModelBufferData model;
+  GeRootModelPtr ge_root_model = ConstructGeRootModel(kernel_type_so_names);
+
+  EXPECT_EQ(ge_root_model->CheckAndSetNeedSoInOM(), SUCCESS);
+  EXPECT_EQ(ge_root_model->GetSoInOmFlag(), 0x4000);
+
+  std::string output_file = opp_path + "/output.om";
+  ModelHelper model_helper;
+  model_helper.SetSaveMode(false);
+  EXPECT_EQ(model_helper.SaveToOmRootModel(ge_root_model, output_file, model, false), SUCCESS);
+
+  auto &model_mgr = ModelManager::GetInstance();
+  model_mgr.built_in_op_master_so_names_to_bin_.clear();
+  model_mgr.cust_op_master_so_names_to_bin_.clear();
+  ge::ModelData model_data;
+  model_data.model_data = PtrToPtr<uint8_t, void>(model.data.get());
+  model_data.model_len = model.length;
+  uint32_t model_id = 0;
+  const ModelParam param;
+  EXPECT_NE(ModelManager::GetInstance().LoadModelOffline(model_data, param, model_id), SUCCESS);
+  EXPECT_EQ(model_mgr.built_in_op_master_so_names_to_bin_.size(), 1UL);
+  system(("rm -rf " + opp_path).c_str());
 }
 }  // namespace ge

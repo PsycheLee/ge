@@ -117,9 +117,9 @@ struct FixedFeatureMemory {
 
   std::vector<OpSoBinPtr> GetAllSoBin() const;
 
-  bool CheckAndSetNeedSoInOM();
+  Status CheckAndSetNeedSoInOM();
 
-  bool GetSoInOmFlag() const;
+  uint16_t GetSoInOmFlag() const;
 
   void SetSoInOmInfo(const SoInOmInfo &so_info);
 
@@ -152,10 +152,17 @@ struct FixedFeatureMemory {
   bool IsNeedMallocFixedFeatureMemByType(const rtMemType_t rt_mem_type) const;
   HostResourceCenterPtr GetHostResourceCenterPtr() const;
 
+  const std::vector<std::string> &GetOpMasterDeviceSoList() const {
+    return op_master_device_so_list_;
+  }
+
  private:
   Status SetLogicDeviceId(const std::string &logic_device_id, bool is_redundant);
 
   std::string GetLogicDeviceId(bool is_redundant) const;
+
+  Status CheckAndSetSpaceRegistry();
+  Status CheckAndSetOpMasterDevice();
 
   std::map<std::string, GeModelPtr> subgraph_instance_name_to_model_;
   // In multithread online secenario, same graph can owns different davinci_model for for concurrency
@@ -172,7 +179,7 @@ struct FixedFeatureMemory {
   // flattend graph after load model
   ComputeGraphPtr flatten_graph_ = nullptr;
   OpSoStore op_so_store_;
-  bool so_in_om_ = false;
+  uint16_t so_in_om_ = 0U;
   SoInOmInfo so_info_ = {};
   std::string file_constant_weight_dir_;
   uint32_t cur_model_id_ = 0U;
@@ -181,6 +188,7 @@ struct FixedFeatureMemory {
   std::vector<FeatureMemoryPtr> all_feature_memory_;
   std::map<rtMemType_t, FixedFeatureMemory> fixed_feature_mems_;
   HostResourceCenterPtr host_resource_center_ = ge::MakeShared<HostResourceCenter>();;
+  std::vector<std::string> op_master_device_so_list_{};
 };
 using GeRootModelPtr = std::shared_ptr<ge::GeRootModel>;
 }  // namespace ge

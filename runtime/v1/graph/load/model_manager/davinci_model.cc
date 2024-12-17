@@ -251,6 +251,7 @@ void DavinciModel::DestroyResources() {
 
   ClearTaskAddrs();
 
+  (void)ModelManager::GetInstance().ClearBuiltinAicpuSo(device_id_);
   gert::GlobalDumper::GetInstance()->RemoveInnerExceptionDumpers(&exception_dumper_);
   ProfilingManager::Instance().RemoveUnloadedModelId(model_id_);
   if (!known_node_) {
@@ -654,6 +655,8 @@ Status DavinciModel::DoTaskSink() {
 
   auto &model_mgr = ModelManager::GetInstance();
   GE_CHK_STATUS_RET(model_mgr.LaunchCustAicpuSo(), "[Launch][CustAicpuSo] failed, model_id: %u.", model_id_);
+  GE_CHK_STATUS_RET(model_mgr.LaunchBuiltinAicpuSo(device_id_),
+                    "[Launch][BuiltinAicpuSo] failed, model_id: %u.", model_id_);
   GE_CHK_STATUS_RET(model_mgr.CheckAicpuOpList(ge_model_), "[Check][AicpuOpList] failed, model_id: %u.", model_id_);
 
   GE_CHK_STATUS_RET(DistributeTask(*model_task_def), "[Distribute][Task] failed, model_id: %u.", model_id_);

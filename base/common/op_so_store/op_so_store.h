@@ -23,7 +23,8 @@
 namespace ge {
 struct SoStoreItemHead {
   uint32_t magic;
-  uint32_t so_name_len;
+  uint16_t so_name_len;
+  uint16_t so_bin_type;
   uint32_t vendor_name_len;
   uint32_t bin_len;
 };

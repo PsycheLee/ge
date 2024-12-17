@@ -8,6 +8,7 @@
  * ===================================================================================================================*/
 
 #include "common/model/ge_root_model.h"
+#include "common/op_so_store/op_so_store_utils.h"
 #include "graph/debug/ge_attr_define.h"
 #include "framework/common/helper/model_helper.h"
 #include "common/op_tiling/op_tiling_rt2.h"
@@ -152,7 +153,7 @@ const uint8_t *GeRootModel::GetOpSoStoreData() const { return op_so_store_.Data(
 
 size_t GeRootModel::GetOpStoreDataSize() const { return op_so_store_.DataSize(); }
 
-bool GeRootModel::GetSoInOmFlag() const { return so_in_om_; }
+uint16_t GeRootModel::GetSoInOmFlag() const { return so_in_om_; }
 
 SoInOmInfo GeRootModel::GetSoInOmInfo() const { return so_info_; }
 
@@ -169,26 +170,68 @@ void GeRootModel::SetSoInOmInfo(const SoInOmInfo &so_info) {
   return;
 }
 
-bool GeRootModel::CheckAndSetNeedSoInOM() {
+Status GeRootModel::CheckAndSetNeedSoInOM() {
+  GE_ASSERT_SUCCESS(CheckAndSetSpaceRegistry(), "Check space registry failed.");
+  GE_ASSERT_SUCCESS(CheckAndSetOpMasterDevice(), "Check op master device failed.");
+  GELOGI("so in om flag:0x%x", so_in_om_);
+  return SUCCESS;
+}
+
+Status GeRootModel::CheckAndSetOpMasterDevice() {
+  for (const auto &item : subgraph_instance_name_to_model_) {
+    const auto &ge_model = item.second;
+    GE_ASSERT_NOTNULL(ge_model);
+    if (ge_model->GetModelTaskDefPtr() == nullptr) {
+      GELOGI("Root model [%s][%d] has no task", ge_model->GetName().c_str(), ge_model->GetModelId());
+      continue;
+    }
+    const auto &tasks = ge_model->GetModelTaskDefPtr()->task();
+    for (int32_t i = 0; i < tasks.size(); ++i) {
+      const domi::TaskDef &task_def = tasks[i];
+      GELOGI("Task id = %d, task type = %u", i, task_def.type());
+      if (task_def.type() != RT_MODEL_TASK_PREPROCESS_KERNEL) {
+        continue;
+      }
+      const auto &so_name = task_def.kernel().so_name();
+      GE_ASSERT_TRUE(!so_name.empty(), "task [%u] has not set so_name", task_def.type());
+      if (std::find(op_master_device_so_list_.begin(), op_master_device_so_list_.end(), so_name) ==
+          op_master_device_so_list_.end()) {
+        GELOGI("[OpMasterDevice]Get so [%s] from model[%u] task[%u] kernel_type[%u].", so_name.c_str(),
+               ge_model->GetModelId(), task_def.type(), task_def.kernel().context().kernel_type());
+        op_master_device_so_list_.emplace_back(so_name);
+      }
+    }
+  }
+  if (!op_master_device_so_list_.empty()) {
+    OpSoStoreUtils::SetSoBinType(SoBinType::kOpMasterDevice, so_in_om_);
+  }
+  GELOGI("[OpMasterDevice]The num of so is %zu.", op_master_device_so_list_.size());
+  return SUCCESS;
+}
+
+Status GeRootModel::CheckAndSetSpaceRegistry() {
   const ComputeGraphPtr &comp_graph = GetRootGraph();
   GE_ASSERT_NOTNULL(comp_graph);
   bool is_dynamic_shape = false;
   (void)AttrUtils::GetBool(comp_graph, ATTR_NAME_DYNAMIC_SHAPE_PARTITIONED, is_dynamic_shape);
   is_dynamic_shape = (is_dynamic_shape || (comp_graph->GetGraphUnknownFlag()));
   if (is_dynamic_shape) {
-    so_in_om_ = true;
-    return true;
+    OpSoStoreUtils::SetSoBinType(SoBinType::kSpaceRegistry, so_in_om_);
+    GELOGI("[SpaceRegistry]Has space registry as dynamic_shape.");
+    return SUCCESS;
   }
 
   bool stc_to_dyn_soft_sync = false;
   for (const auto &node : comp_graph->GetAllNodes()) {
     (void)ge::AttrUtils::GetBool(node->GetOpDesc(), "_static_to_dynamic_softsync_op", stc_to_dyn_soft_sync);
     if (stc_to_dyn_soft_sync) {
-      so_in_om_ = true;
-      return true;
+      OpSoStoreUtils::SetSoBinType(SoBinType::kSpaceRegistry, so_in_om_);
+      GELOGI("[SpaceRegistry]Has space registry as static_to_dynamic_softsync_op.");
+      return SUCCESS;
     }
   }
-  return so_in_om_;
+  GELOGI("[SpaceRegistry]Has no space registry.");
+  return SUCCESS;
 }
 
 bool GeRootModel::IsNeedMallocFixedFeatureMem() const {
