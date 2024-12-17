@@ -225,6 +225,12 @@ Status SubprocessManager::Execute(const std::string &path,
     GELOGI("Set env[%s], value[%s].", env_name.c_str(), env_value.c_str());
   }
 
+  // unset env variables
+  for (const auto &env_name : subprocess_config.unset_envs) {
+    (void) unsetenv(env_name.c_str());
+    GELOGI("unset env[%s] success.", env_name.c_str());
+  }
+
   auto ret = ProcessUtils::Execute(path, argv);
   GE_CHK_BOOL_RET_STATUS(ret == 0, FAILED, "Exec executable failed. path = %s, ret = %d", path.c_str(), ret);
   return SUCCESS;

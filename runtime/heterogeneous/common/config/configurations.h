@@ -113,6 +113,8 @@ class Configurations {
 
   static Status GetConfigDir(std::string &config_dir);
 
+  static std::vector<std::string> GetHeterogeneousEnvs();
+
  private:
   Status Initialize();
   Status GetWorkingDir(std::string &working_dir) const;

@@ -25,6 +25,7 @@ const char_t *const kConfigFileName = "/resource.json";
 const char_t *const kHelperResConfig = "HELPER_RES_CONFIG";
 const char_t *const kHelperResFilePath = "HELPER_RES_FILE_PATH";
 const char_t *const kResourceConfigPath = "RESOURCE_CONFIG_PATH";
+const char_t *const kEsClusterConfigPath = "ESCLUSTER_CONFIG_PATH";
 const char_t *const kHomeEnvName = "HOME";
 constexpr size_t kMaxConfigSize = 10 * 1024U;
 constexpr size_t kMaxPathLen = 1024UL;
@@ -268,5 +269,11 @@ bool Configurations::IsServer() {
 
 bool Configurations::IsExistRankTable() {
   return GetContext().GetOption(OPTION_EXEC_RANK_TABLE_FILE, rank_table_file_) == GRAPH_SUCCESS ;
+}
+
+std::vector<std::string> Configurations::GetHeterogeneousEnvs() {
+  static std::vector<std::string> envs = {kHelperResConfig, kHelperResFilePath,
+                                          kResourceConfigPath, kEsClusterConfigPath};
+  return envs;
 }
 }  // namespace ge
