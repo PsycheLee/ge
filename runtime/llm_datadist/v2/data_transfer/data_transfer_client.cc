@@ -15,7 +15,6 @@ namespace {
 constexpr size_t kSrcAndDstNum = 2U;
 constexpr uint64_t kDefaultMetaMemSize = 1024U * 1024U;
 constexpr uint32_t kFlagSize = 8U;
-constexpr size_t kOneLayerCacheNum = 2UL;
 
 ge::Status SetBufferInfoCount(const PullCacheParam &pull_cache_param, uint32_t &buffer_info_count,
                               uint32_t &is_pull_block,
@@ -49,7 +48,7 @@ void SetDstAddr(const PullCacheParam &pull_cache_param, const CacheEntry &cache_
   request.block_size = 0U;
   uint64_t layer_start_tensor_index = 0U;
   if (!pull_cache_param.dst_tensor_indices.empty()) {
-    layer_start_tensor_index = pull_cache_param.dst_tensor_indices.front() * kOneLayerCacheNum;
+    layer_start_tensor_index = pull_cache_param.dst_tensor_indices.front();
   }
   for (size_t i = 0UL; i < request.dst_addr_count; ++i) {
     if (pull_cache_param.decoder_blocks.empty()) {
@@ -125,7 +124,7 @@ ge::Status DataTransferClient::ConstructTransferInfo(const PullCacheParam &pull_
   request.model_id = cache_key.model_id;
   request.dst_addr_count = pull_cache_param.dst_tensor_indices.empty()
                                ? static_cast<uint32_t>(cache_entry.cache_addrs.size())
-                               : static_cast<uint32_t>(pull_cache_param.dst_tensor_indices.size() * kOneLayerCacheNum);
+                               : static_cast<uint32_t>(pull_cache_param.dst_tensor_indices.size());
   request.buffer_info_count = buffer_info_count;
   request.is_pull_block = is_pull_block;
   request.dst_placement = 1;
@@ -136,10 +135,10 @@ ge::Status DataTransferClient::ConstructTransferInfo(const PullCacheParam &pull_
       pull_cache_param.prompt_blocks.empty()
           ? 0UL
           : *std::max_element(pull_cache_param.prompt_blocks.cbegin(), pull_cache_param.prompt_blocks.cend());
-  request.src_layer_range_size = pull_cache_param.src_tensor_indices.size();
-  request.src_layer_start_index = 0U;
+  request.src_tensor_indices_size = pull_cache_param.src_tensor_indices.size();
+  request.src_tensor_start_index = 0U;
   if (!pull_cache_param.src_tensor_indices.empty()) {
-    request.src_layer_start_index = pull_cache_param.src_tensor_indices.front();
+    request.src_tensor_start_index = pull_cache_param.src_tensor_indices.front();
   }
   SetDstAddr(pull_cache_param, cache_entry, request);
   GE_CHK_STATUS_RET(SetBufferInfo(pull_cache_param, cache_entry, contiguous_blocks_pair, request),

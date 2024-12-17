@@ -14,7 +14,6 @@ namespace llm {
 namespace {
 constexpr size_t kDefaultBlockSize = 2 * 1024 * 1024;
 constexpr size_t kDefaultBufferNum = 2U;
-constexpr size_t kOneLayerCacheNum = 2UL;
 class BufferState {
  public:
   BufferState() = default;
@@ -79,13 +78,12 @@ ge::Status H2DDataTransferJob::Initialize(const CacheEntry &cache_entry, CommEnt
     // cont.
     block_size = std::min(kDefaultBlockSize, static_cast<size_t>(request.pull_size));
   }
-  const uint64_t src_layer_range_cache_num = static_cast<uint64_t>(request.src_layer_range_size) * kOneLayerCacheNum;
-  const uint64_t num_tensors =
-      (request.src_layer_range_size == 0U) ? cache_entry.cache_addrs.size() : src_layer_range_cache_num;
-  GE_CHK_BOOL_RET_STATUS(
-      (num_tensors <= cache_entry.cache_addrs.size()),
-      ge::LLM_PARAM_INVALID, "src_layer_range_size[%u] is invalid, src_cache num is[%zu]",
-      request.src_layer_range_size, cache_entry.cache_addrs.size());
+  const uint64_t num_tensors = (request.src_tensor_indices_size == 0U)
+                                   ? cache_entry.cache_addrs.size()
+                                   : static_cast<uint64_t>(request.src_tensor_indices_size);
+  GE_CHK_BOOL_RET_STATUS((num_tensors <= cache_entry.cache_addrs.size()),
+      ge::LLM_PARAM_INVALID, "src_tensor_indices_size[%u] is invalid, src_cache num is[%zu]",
+      request.src_tensor_indices_size, cache_entry.cache_addrs.size());
   src_task_generator_.Initialize(num_tensors,
                                  block_size,
                                  request.buffer_info_count,
@@ -101,11 +99,11 @@ ge::Status H2DDataTransferJob::Initialize(const CacheEntry &cache_entry, CommEnt
 void H2DDataTransferJob::InitBufferContexts(const CacheEntry &cache_entry, const TransferCacheReq &request,
                                             CommEntity &comm_entity, uint64_t offset) {
   std::vector<std::shared_ptr<void>> src_cache_addrs;
-  if (request.src_layer_range_size == 0U) {
+  if (request.src_tensor_indices_size == 0U) {
     src_cache_addrs = cache_entry.cache_addrs;
   } else {
-    const size_t layer_start_tensor_index = static_cast<size_t>(request.src_layer_start_index) * kOneLayerCacheNum;
-    const size_t layer_range_num_tensors = static_cast<size_t>(request.src_layer_range_size) * kOneLayerCacheNum;
+    const size_t layer_start_tensor_index = static_cast<size_t>(request.src_tensor_start_index);
+    const size_t layer_range_num_tensors = static_cast<size_t>(request.src_tensor_indices_size);
     src_cache_addrs.assign(cache_entry.cache_addrs.begin() + layer_start_tensor_index,
                            cache_entry.cache_addrs.begin() + layer_start_tensor_index + layer_range_num_tensors);
   }

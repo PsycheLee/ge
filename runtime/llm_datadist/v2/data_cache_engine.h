@@ -42,7 +42,7 @@ class DataCacheEngine {
 
  private:
   static ge::Status CheckParam(const CacheEntry &cache_entry, const PullCacheParam &pull_cache_param);
-  static ge::Status CheckLayerRange(const CacheEntry &cache_entry, const PullCacheParam &pull_cache_param);
+  static ge::Status CheckTensorIndices(const CacheEntry &cache_entry, const PullCacheParam &pull_cache_param);
   ge::Status InitializeMemoryPool(const std::map<ge::AscendString, ge::AscendString> &options);
   ge::Status InitializeDeviceMemoryPool(const std::map<ge::AscendString, ge::AscendString> &options);
   ge::Status InitializeHostMemoryPool(const std::map<ge::AscendString, ge::AscendString> &options);

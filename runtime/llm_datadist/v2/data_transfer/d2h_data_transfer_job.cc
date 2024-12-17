@@ -23,7 +23,6 @@ constexpr int32_t kTaskTypeEndBlock = 2;
 constexpr int32_t kTimeoutOffset = 500;
 constexpr size_t kCopyThreadNum = 8U;
 constexpr size_t kMaxBlockNum = 60 * 1024U;
-constexpr size_t kOneLayerCacheNum = 2UL;
 }  // namespace
 
 D2HDataTransferJob::~D2HDataTransferJob() {
@@ -52,12 +51,11 @@ ge::Status D2HDataTransferJob::Initialize(const CacheEntry &cache_entry, CommEnt
 
   size_t start_index = 0U;
   size_t end_index = 0U;
-  if (req.src_layer_range_size == 0U) {
+  if (req.src_tensor_indices_size == 0U) {
     end_index = cache_entry.cache_addrs.size();
   } else {
-    start_index = static_cast<size_t>(req.src_layer_start_index) * kOneLayerCacheNum;
-    const size_t layer_range_num_tensors = static_cast<size_t>(req.src_layer_range_size) * kOneLayerCacheNum;
-    end_index = start_index + layer_range_num_tensors;
+    start_index = static_cast<size_t>(req.src_tensor_start_index);
+    end_index = start_index + static_cast<size_t>(req.src_tensor_indices_size);
   }
   for (; start_index < end_index; ++start_index) {
     data_addresses_.emplace_back(ge::PtrToPtr<void, uint8_t>(cache_entry.cache_addrs[start_index].get()) + offset);
@@ -341,7 +339,7 @@ ge::Status D2HDataTransferClient::Prepare(const CacheEntry &cache_entry,
     auto num_buffer_blocks = std::min(pull_cache_param.decoder_blocks.size(), static_cast<size_t>(kBufferBlocks));
     const size_t tensor_num = pull_cache_param.dst_tensor_indices.empty()
                                   ? cache_entry.cache_addrs.size()
-                                  : pull_cache_param.dst_tensor_indices.size() * kOneLayerCacheNum;
+                                  : pull_cache_param.dst_tensor_indices.size();
     auto total_size = cache_entry.stride * num_buffer_blocks * tensor_num;
     if (total_size <= kDefaultBufferSize) {
       buffer_size_ = total_size;
@@ -392,11 +390,10 @@ ge::Status D2HDataTransferClient::GenerateTasks(const CacheEntry &cache_entry,
   if (pull_cache_param.dst_tensor_indices.empty()) {
     cache_addrs = cache_entry.cache_addrs;
   } else {
-    const uint64_t layer_start_tensor_index = pull_cache_param.dst_tensor_indices.front() * kOneLayerCacheNum;
-    const size_t layer_range_num_tensors = pull_cache_param.dst_tensor_indices.size() * kOneLayerCacheNum;
+    const uint64_t layer_start_tensor_index = pull_cache_param.dst_tensor_indices.front();
     cache_addrs.assign(
         cache_entry.cache_addrs.begin() + layer_start_tensor_index,
-        cache_entry.cache_addrs.begin() + layer_start_tensor_index + layer_range_num_tensors);
+        cache_entry.cache_addrs.begin() + layer_start_tensor_index + pull_cache_param.dst_tensor_indices.size());
   }
   DataTransferTaskGenerator task_generator(cache_addrs.size(), buffers_.size(), buffer_size_);
   if (cache_entry.num_blocks == 0) {
@@ -443,7 +440,7 @@ void D2HDataTransferClient::FillRequest(const CacheEntry &cache_entry,
   request.is_pull_block = static_cast<uint32_t>(!pull_cache_param.prompt_blocks.empty());
   request.num_tensors = pull_cache_param.dst_tensor_indices.empty()
                             ? static_cast<uint32_t>(cache_entry.cache_addrs.size())
-                            : static_cast<uint32_t>(pull_cache_param.dst_tensor_indices.size() * kOneLayerCacheNum);
+                            : static_cast<uint32_t>(pull_cache_param.dst_tensor_indices.size());
   request.cache_id = cache_key.prompt_cache_id;
   request.batch_index = cache_key.prompt_batch_index;
   request.req_id = cache_key.req_id;
@@ -457,10 +454,10 @@ void D2HDataTransferClient::FillRequest(const CacheEntry &cache_entry,
   request.dst_addr_count = buffers_.size();
   request.dst_buffer_size = buffer_size_;
   request.timeout_in_ms = static_cast<int32_t>(timeout_in_ms_);
-  request.src_layer_range_size = pull_cache_param.src_tensor_indices.size();
-  request.src_layer_start_index = 0U;
+  request.src_tensor_indices_size = pull_cache_param.src_tensor_indices.size();
+  request.src_tensor_start_index = 0U;
   if (!pull_cache_param.src_tensor_indices.empty()) {
-    request.src_layer_start_index = pull_cache_param.src_tensor_indices.front();
+    request.src_tensor_start_index = pull_cache_param.src_tensor_indices.front();
   }
   if (cache_entry.num_blocks == 0) {
     // local is cont.

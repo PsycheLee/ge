@@ -61,8 +61,8 @@ struct TransferCacheReq {
   uint32_t dst_addr_count = 0U;
   uint64_t dst_buffer_size = 0UL;
   uint32_t buffer_info_count = 0U; // block index num or cache num
-  uint32_t src_layer_range_size = 0U;
-  uint32_t src_layer_start_index = 0U;
+  uint32_t src_tensor_indices_size = 0U;  // used by pull with layer
+  uint32_t src_tensor_start_index = 0U;   // used by pull with layer
   TransferInfo transfer_infos[];
 };
 

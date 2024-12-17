@@ -20,7 +20,7 @@ from llm_datadist.v2.llm_types import CacheDesc, Cache, CacheKey, CacheKeyByIdAn
     TransferConfig, CacheTask, LayerSynchronizer
 from llm_datadist.v2.llm_utils import (
     is_invalid_id, is_valid_id, pack_cache_desc, pack_cache_key, pack_block_cache_key, \
-    pack_cache_key_by_id, transfer_cache_async, TransferCacheParameters
+    pack_cache_key_by_id, transfer_cache_async, TransferCacheParameters, layer_range_to_tensor_indices
 )
 
 _INVALID_ID = 2 ** 64 - 1
@@ -234,9 +234,8 @@ class CacheManager(object):
         raise_if_false(self._is_memory_prepared, "you should check whether memory is prepared or not firstly.")
         log.info('[pull_blocks] start, target cache_id = %d, cache_key = %s',
                  dst_cache.cache_id, src_cache_key)
-        src_layer_indices = [] if src_layer_range is None else list(src_layer_range)
-        dst_layer_indices = [] if dst_layer_range is None else list(dst_layer_range)
-        param = (-1, 0, src_blocks, dst_blocks, src_layer_indices, dst_layer_indices)
+        src_tensor_indices, dst_tensor_indices = layer_range_to_tensor_indices(src_layer_range, dst_layer_range)
+        param = (-1, 0, src_blocks, dst_blocks, src_tensor_indices, dst_tensor_indices)
         ret = self._llm_datadist.pull_cache_v2(dst_cache.cache_id, packed_cache_key, param)
         handle_llm_status(ret, '[pull_blocks]', src_cache_key)
         log.info('[pull_blocks] success')
@@ -276,9 +275,8 @@ class CacheManager(object):
             packed_cache_key = pack_cache_key_by_id(cache_key)
         log.info('[pull_cache] start, cache_id = %d, batch_index = %d, size = %d, cache_key = %s',
                  cache.cache_id, batch_index, size, cache_key)
-        src_layer_indices = [] if src_layer_range is None else list(src_layer_range)
-        dst_layer_indices = [] if dst_layer_range is None else list(dst_layer_range)
-        param = (size, batch_index, [], [], src_layer_indices, dst_layer_indices)
+        src_tensor_indices, dst_tensor_indices = layer_range_to_tensor_indices(src_layer_range, dst_layer_range)
+        param = (size, batch_index, [], [], src_tensor_indices, dst_tensor_indices)
         ret = self._llm_datadist.pull_cache_v2(cache.cache_id, packed_cache_key, param)
         handle_llm_status(ret, '[pull_cache]', cache_key)
         log.info('[pull_cache] success')
