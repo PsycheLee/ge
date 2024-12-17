@@ -68,6 +68,39 @@ std::unique_ptr<uint8_t[]> CreateDefaultArgsInfoDesc(size_t input_num, size_t ou
   args_info_desc->Init(input_num, output_num, input_num, output_num);
   return args_info_desc_holder;
 }
+
+void CreateMixArgsInfo(ArgsInfosDesc::ArgsInfo *args_info, size_t input_num, size_t output_num, size_t idx0_start_index) {
+  auto node_io_num = input_num + output_num;
+  args_info[0].Init(ArgsInfosDesc::ArgsInfo::ArgsInfoType::INPUT,
+    ArgsInfosDesc::ArgsInfo::ArgsInfoFormat::DIRECT_ADDR, idx0_start_index, 1U);
+  for (size_t idx = 1U; idx < node_io_num; ++idx) {
+    int32_t start_index = (idx < input_num) ? idx : (idx - input_num);
+    auto arg_type = (idx < input_num) ? ArgsInfosDesc::ArgsInfo::ArgsInfoType::INPUT
+                                      : ArgsInfosDesc::ArgsInfo::ArgsInfoType::OUTPUT;
+    args_info[idx].Init(arg_type, ArgsInfosDesc::ArgsInfo::ArgsInfoFormat::DIRECT_ADDR, start_index, 1U);
+    if (input_num > 1 && idx == 1) {
+      args_info[idx].folded_first = true;
+      args_info[idx].arg_size = 1;
+    }
+  }
+}
+
+std::unique_ptr<uint8_t[]> CreateMixArgsInfoDesc(size_t input_num, size_t output_num, size_t idx0_start_index) {
+  const size_t args_info_num = input_num + output_num;
+  ArgsInfosDesc::ArgsInfo args_info[args_info_num];
+  CreateMixArgsInfo(args_info, input_num, output_num, idx0_start_index);
+  size_t total_size = 0U;
+  const size_t args_info_size = args_info_num * sizeof(ArgsInfosDesc::ArgsInfo);
+  auto args_info_desc_holder = ArgsInfosDesc::Create(args_info_size, total_size);
+  auto args_info_desc = reinterpret_cast<ArgsInfosDesc *>(args_info_desc_holder.get());
+  if (args_info_size > 0) {
+    GELOGD("Copy args info to compute node extended desc mem, size:%lld", args_info_size);
+    GE_ASSERT_EOK(
+        memcpy_s(args_info_desc->MutableArgsInfoBase(), args_info_desc->GetArgsInfoSize(), args_info, args_info_size));
+  }
+  args_info_desc->Init(input_num, output_num, input_num, output_num);
+  return args_info_desc_holder;
+}
 }
 class AiKernelLaunchST : public testing::Test {
  public:
@@ -75,6 +108,7 @@ class AiKernelLaunchST : public testing::Test {
 };
 constexpr uint32_t MAX_IO_NUM = 10;
 const TensorAddress g_overflow_addr = reinterpret_cast<TensorAddress>(0x66);
+const TensorAddress g_shape_buffer_addr = reinterpret_cast<TensorAddress>(0x11);
 struct WorkerSpace {
   size_t capacity_ = 1;
   size_t size_ = 0;
@@ -94,6 +128,48 @@ struct FakeMemBlock {
 };
 
 struct AiKernelLaunchContext {
+  AiKernelLaunchContext(size_t input_num, size_t output_num, uint64_t io_addr, const Shape &shape,
+                        bool is_mix, bool is_append_addr, size_t idx0_start_index)
+      : io_num(input_num + output_num),
+        output_num_(output_num),
+        node_info("node"),
+        block(stub_allocator, reinterpret_cast<void *>(stub_mem_hbm_addr), 100),
+        tensor_addr(reinterpret_cast<void *>(io_addr)),
+        is_mix_vec(is_mix){
+    stream = reinterpret_cast<void *>(0x11);
+    handle = reinterpret_cast<void *>(0x12);
+    schem = 0;
+    dev_fun = 100;
+    cfg = {1U,1U, 0U};
+    ComputeNodeDesc node_desc = {.input_num = input_num,
+                                 .output_num = output_num,
+                                 .workspace_cap = 8,
+                                 .max_tiling_data = 128,
+                                 .need_shape_buffer = false,
+                                 .need_overflow = false,
+                                 .compiled_args_size = 0};
+    auto args_info_desc_holder = CreateDefaultArgsInfoDesc(input_num, output_num);
+    if (is_append_addr) {
+      args_info_desc_holder = CreateMixArgsInfoDesc(input_num, output_num, idx0_start_index);
+    }
+    auto args_info_desc = reinterpret_cast<ArgsInfosDesc *>(args_info_desc_holder.get());
+    launch_args = RtKernelLaunchArgsEx::Create(node_desc, *args_info_desc);
+    auto launch_args_ex = reinterpret_cast<RtKernelLaunchArgsEx *>(launch_args.get());
+    auto &io_args_info = launch_args_ex->GetIoArgsInfo();
+    auto io_arg_num = io_args_info.GetIoArgNum();
+    if (io_arg_num > 2) {
+      auto io_arg = io_args_info.GetIoArgByIndex(1);
+      gert::IoArgsInfo::IoArg tmp_io_arg = {io_arg->arg_offset, io_arg->start_index, io_arg->arg_num,
+          io_arg->is_input, true, io_arg->folded_first, io_arg->dyn_desc, io_arg->data_size};
+      io_args_info.SetIoArgByIndex(1, tmp_io_arg);
+    }
+    work_space = ContinuousVector::Create<memory::MultiStreamMemBlock *>(0);
+    clean_work_space = ContinuousVector::Create<memory::MultiStreamMemBlock *>(0);
+    store_shape.MutableStorageShape() = shape;
+    memory::SingleStreamL2Allocator single_stream_l2_allocator{&stub_allocator};
+    mem_block.ReInit(&single_stream_l2_allocator, &block, memory::BlockAllocType(memory::BlockAllocType::kMain, 0U));
+  }
+
   AiKernelLaunchContext(size_t input_num, size_t output_num, uint64_t io_addr, const Shape &shape,
                         bool is_mix = false)
       : io_num(input_num + output_num),
@@ -155,6 +231,42 @@ struct AiKernelLaunchContext {
     memory::SingleStreamL2Allocator single_stream_l2_allocator{&stub_allocator};
     mem_block.ReInit(&single_stream_l2_allocator, &block, memory::BlockAllocType(memory::BlockAllocType::kMain, 0U));
   }
+
+  AiKernelLaunchContext(size_t input_num, size_t output_num, uint64_t io_addr, const Shape &shape, bool need_overflow,
+                        TensorAddress overflow_addr, bool need_shape_buffer, TensorAddress shape_buffer_addr,
+                        bool is_mix = false)
+      : io_num(input_num + output_num),
+        output_num_(output_num),
+        node_info("node"),
+        block(stub_allocator, reinterpret_cast<void *>(stub_mem_hbm_addr), 100),
+        tensor_addr(reinterpret_cast<void *>(io_addr)),
+        is_mix_vec(is_mix) {
+    stream = reinterpret_cast<void *>(0x11);
+    handle = reinterpret_cast<void *>(0x12);
+    schem = 0;
+    dev_fun = 100;
+    cfg={1,1};
+    dfx_arg = {true, true, 12345};
+    ComputeNodeDesc node_desc = {.input_num = input_num,
+        .output_num = output_num,
+        .workspace_cap = 8,
+        .max_tiling_data = 128,
+        .need_shape_buffer = need_shape_buffer,
+        .need_overflow = need_overflow,
+        .compiled_args_size = 0};
+    auto args_info_desc_holder = CreateDefaultArgsInfoDesc(input_num, output_num);
+    auto args_info_desc = reinterpret_cast<ArgsInfosDesc *>(args_info_desc_holder.get());
+    launch_args = RtKernelLaunchArgsEx::Create(node_desc, *args_info_desc);
+    auto launch_args_ex = reinterpret_cast<RtKernelLaunchArgsEx *>(launch_args.get());
+    *launch_args_ex->GetArgsPointer<TensorAddress>(RtKernelLaunchArgsEx::ArgsType::kOverflowAddr) = overflow_addr;
+    *launch_args_ex->GetArgsPointer<TensorAddress>(RtKernelLaunchArgsEx::ArgsType::kShapeBufferAddr) = shape_buffer_addr;
+    work_space = ContinuousVector::Create<memory::MultiStreamMemBlock *>(0);
+    clean_work_space = ContinuousVector::Create<memory::MultiStreamMemBlock *>(0);
+    store_shape.MutableStorageShape() = shape;
+    memory::SingleStreamL2Allocator single_stream_l2_allocator{&stub_allocator};
+    mem_block.ReInit(&single_stream_l2_allocator, &block, memory::BlockAllocType(memory::BlockAllocType::kMain, 0U));
+  }
+
   KernelContext *WithFlag(uint64_t block_dim = 1) {
     size_t in_num = 9 + io_num + io_num;
     if (is_mix_vec) {
@@ -613,4 +725,46 @@ TEST_F(AiKernelLaunchST, AiCoreLaunchKernelWithHandle_Success_EnableLiteExeption
   EXPECT_EQ(DumpStub::GetInstance().GetUnits()[7][1], 6); // input size(1) + output size(1)
 }
 
+TEST_F(AiKernelLaunchST, test_AiCoreLaunchMixKernelWithHandle_run_mix_success) {
+  AiKernelLaunchContext context(2, 1, 0x11, Shape({2, 2, 3}), true, true, 0xFFFFU);
+  GertRuntimeStub runtime_stub;
+  ASSERT_NE(registry.FindKernelFuncs("LaunchMixKernelWithHandle"), nullptr);
+  ASSERT_EQ(kernel::AiCoreLaunchMixKernelWithHandle(context.WithHandle(15)), ge::GRAPH_SUCCESS);
+  auto launch_args = runtime_stub.GetRtsRuntimeStub().PopLaunchArgsBy(context.handle);
+  ASSERT_NE(launch_args, nullptr);
+  ASSERT_EQ(launch_args->GetStream(), context.stream);
+  auto ret = registry.FindKernelFuncs("LaunchMixKernelWithHandle")->trace_printer(context.WithHandle());
+  // profiling
+  ProfNodeAdditionInfo info;
+  CannProfilingInfoWrapper prof_info(&info);
+  registry.FindKernelFuncs("LaunchMixKernelWithHandle")->profiling_info_filler(context.WithHandle(), prof_info);
+}
+
+TEST_F(AiKernelLaunchST, test_AiCoreLaunchMixKernelWithHandle_run_mix_fail) {
+  AiKernelLaunchContext context(3, 1, 0x11, Shape({2, 2, 3}), true, true, -1);
+  GertRuntimeStub runtime_stub;
+  ASSERT_NE(registry.FindKernelFuncs("LaunchMixKernelWithHandle"), nullptr);
+  ASSERT_EQ(kernel::AiCoreLaunchMixKernelWithHandle(context.WithHandle(15)), ge::GRAPH_SUCCESS);
+  auto launch_args = runtime_stub.GetRtsRuntimeStub().PopLaunchArgsBy(context.handle);
+  ASSERT_NE(launch_args, nullptr);
+  ASSERT_EQ(launch_args->GetStream(), context.stream);
+  auto ret = registry.FindKernelFuncs("LaunchMixKernelWithHandle")->trace_printer(context.WithHandle());
+  // profiling
+  ProfNodeAdditionInfo info;
+  CannProfilingInfoWrapper prof_info(&info);
+  registry.FindKernelFuncs("LaunchMixKernelWithHandle")->profiling_info_filler(context.WithHandle(), prof_info);
+}
+
+TEST_F(AiKernelLaunchST, AiCoreLaunchKernelWithHandle_need_shapebuffer_success) {
+  AiKernelLaunchContext context(1, 1, 0x11, Shape({2, 2, 3}), true, g_overflow_addr, true, g_shape_buffer_addr);
+  GertRuntimeStub runtime_stub;
+  ASSERT_EQ(kernel::AiCoreLaunchKernelWithHandle(context.WithHandle()), ge::GRAPH_SUCCESS);
+  auto launch_args = runtime_stub.GetRtsRuntimeStub().PopLaunchArgsBy(context.handle);
+  ASSERT_NE(launch_args, nullptr);
+  auto args_host_buffer = reinterpret_cast<uint64_t *>(launch_args->GetArgsEx()->args);
+  for (size_t i = 0U; i < context.io_num; ++i) {
+    ASSERT_EQ(args_host_buffer[i], 0x11);
+  }
+  ASSERT_EQ(launch_args->GetArgsEx()->tilingAddrOffset, (context.io_num + 1) * sizeof(void *));
+}
 }  // namespace gert
