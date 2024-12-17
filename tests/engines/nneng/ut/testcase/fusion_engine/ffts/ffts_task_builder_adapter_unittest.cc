@@ -574,7 +574,7 @@ TEST_F(FFTSTaskBuilderAdapterUTest, gen_dyn_and_opt_mix_l2_taskdef1) {
   EXPECT_EQ(dyn_io_vv, ep_dyn_io_vv);
   domi::FftsPlusMixAicAivCtxDef *mix_aic_aiv_ctx_def = ctx->mutable_mix_aic_aiv_ctx();
   auto args_str = mix_aic_aiv_ctx_def->args_format();
-  EXPECT_STREQ(args_str.c_str(), "{ffts_addr}{i_desc0}{i1*}{i2*}{i_desc3}{i4*}{i5*}{i6*}{o_desc0}{o1*}{o_desc2}{ws*}{t_ffts.tail}");
+  EXPECT_STREQ(args_str.c_str(), "{i_desc0}{i1*}{i2*}{i_desc3}{i4*}{i5*}{i6*}{o_desc0}{o1*}{o_desc2}{ws*}{t_ffts.tail}");
 }
 
 TEST_F(FFTSTaskBuilderAdapterUTest, gen_dyn_and_opt_mix_l2_taskdef_exception) {
