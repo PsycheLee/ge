@@ -160,7 +160,7 @@ struct AiKernelLaunchContext {
     if (io_arg_num > 2) {
       auto io_arg = io_args_info.GetIoArgByIndex(1);
       gert::IoArgsInfo::IoArg tmp_io_arg = {io_arg->arg_offset, io_arg->start_index, io_arg->arg_num,
-          io_arg->is_input, true, io_arg->folded_first, io_arg->dyn_desc, io_arg->data_size};
+          io_arg->is_input, false, io_arg->folded_first, io_arg->dyn_desc, io_arg->data_size};
       io_args_info.SetIoArgByIndex(1, tmp_io_arg);
     }
     work_space = ContinuousVector::Create<memory::MultiStreamMemBlock *>(0);
