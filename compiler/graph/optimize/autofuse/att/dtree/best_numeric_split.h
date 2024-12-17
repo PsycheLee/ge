@@ -21,6 +21,13 @@
 #include "error_code.h"
 #include "mat_data.h"
 
+inline bool IsEqual(double a, double b)
+{
+  const double epsilon = 1e-9;
+  double abs = (a > b) ? (a - b) : (b - a);
+  return abs < epsilon;
+}
+
 namespace att {
 static const size_t kChildNum = 2U;
 template <typename GainFunction>
@@ -44,7 +51,7 @@ class BestNumericSplit {
       return DBL_MAX;
     }
     // 都相同的label值
-    if (best_gain == 0.0) {
+    if (IsEqual(best_gain, 0.0)) {
       return DBL_MAX;
     }
 
@@ -56,7 +63,7 @@ class BestNumericSplit {
     }
 
     // 如果第一个元素与最后一个元素相同，我们就不能在这个维度上分裂，都一样了没有必要在分割
-    if (data[sorted_index[0U]] == data[sorted_index[sorted_index.size() - 1U]]) {
+    if (IsEqual(data[sorted_index[0U]], data[sorted_index[sorted_index.size() - 1U]])) {
       return DBL_MAX;
     }
 
@@ -76,7 +83,7 @@ class BestNumericSplit {
         gain_function.BinaryStep(sorted_resp, index - 1U);
       }
       // 保证两个数据不相同
-      if (data[sorted_index[index]] == data[sorted_index[index - 1U]]) {
+      if (IsEqual(data[sorted_index[index]], data[sorted_index[index - 1U]])) {
         continue;
       }
 
@@ -100,7 +107,7 @@ class BestNumericSplit {
         split_info[0] = (data[sorted_index[index - 1U]] + data[sorted_index[index]]) / 2.0;
 
         // 在一些非常极端的情况下，浮点不准确可能会导致分割结果成为上限，这对以后来说是有问题的，因为所有的子点都会被发送到左边的子节点。如果发生这种情况，需要逐步降低
-        if (split_info[0] == data[sorted_index[index]]) {
+        if (IsEqual(split_info[0], data[sorted_index[index]])) {
           split_info[0] = std::nexttoward(split_info[0], data[sorted_index[index - 1U]]);
         }
         return gain;
@@ -113,7 +120,7 @@ class BestNumericSplit {
         split_info[0] = (data[sorted_index[index - 1U]] + data[sorted_index[index]]) / 2.0;
         improved = true;
 
-        if (split_info[0] == data[sorted_index[index]]) {
+        if (IsEqual(split_info[0], data[sorted_index[index]])) {
           split_info[0] = std::nexttoward(split_info[0], data[sorted_index[index - 1U]]);
         }
       }

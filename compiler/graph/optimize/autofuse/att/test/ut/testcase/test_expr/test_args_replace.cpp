@@ -83,7 +83,6 @@ TEST_F(ArgsReplaceUtest, test_get_leaf_exprs_success_1)
   EXPECT_TRUE(args_replacer.new_expr_ori_expr_map_.size() == 1u);
   EXPECT_TRUE(args_replacer.ori_expr_new_expr_map_.size() == 1u);
   EXPECT_TRUE(args_replacer.replaced_expr_queue_.size() == 1);
-  args_replacer.replaced_expr_queue_.front() == (basem);
   EXPECT_TRUE(args_replacer.ori_expr_new_expr_map_.find(basem) !=
               args_replacer.ori_expr_new_expr_map_.end());
   dumps(args_replacer.ori_expr_new_expr_map_[basem]->Str());

@@ -322,7 +322,7 @@ class DecisionTreeRegressor {
         // 计算某个特征最小均方差
         feature_gain = NumericSplit::SplitIfBetter(best_gain, split_data, rows, mini_leaf_num_, mini_gain_split_,
                                                    split_info_, gain_function);
-        if (feature_gain == DBL_MAX) {
+        if (IsEqual(feature_gain, DBL_MAX)) {
           continue;
         }
 

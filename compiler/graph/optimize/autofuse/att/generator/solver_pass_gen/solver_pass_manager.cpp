@@ -130,7 +130,7 @@ L2TileSolverGen SolverPassManager::GenL2TileSolverGen() {
   return solver_gen;
 }
 
-GeneralSolverGen SolverPassManager::GenGeneralSolverGen(bool open_dt = false, bool training = false) {
+GeneralSolverGen SolverPassManager::GenGeneralSolverGen(bool open_dt, bool training) {
   std::map<Expr, Expr> max_value;
   std::map<Expr, Expr> min_value;
   std::map<Expr, Expr> init_value;
@@ -410,7 +410,7 @@ std::map<Expr, uint32_t> SolverPassManager::GetInputsAlign() {
   return input_align;
 }
 
-std::string SolverPassManager::GenCommonBaseClasses(std::vector<ArgsManager> args_managers, bool open_dt=false) {
+std::string SolverPassManager::GenCommonBaseClasses(std::vector<ArgsManager> args_managers, bool open_dt) {
   std::string base_classes = "";
   for (uint32_t i = 0; i < static_cast<std::uint32_t>(SolverType::ERROR); i++) {
     SolverType type = static_cast<SolverType>(i);

@@ -28,7 +28,7 @@ std::string DecisionTreeEvaluator::DoEvaluating(
   for (auto &item : shapes_map) {
     auto tiling_case_id = item.first;
     auto input_shapes = item.second;
-    auto output_tilings = tilings_map[tiling_case_id];
+    auto output_tilings = tilings_map.at(tiling_case_id);
     auto trees = dtrees_[tiling_case_id];
     ss << "tiling case id: " << tiling_case_id << "\n";
     uint64_t col = 0u;
