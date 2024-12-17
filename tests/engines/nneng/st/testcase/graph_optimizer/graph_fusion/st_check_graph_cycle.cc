@@ -27,7 +27,7 @@
 #include "graph/utils/op_desc_utils.h"
 #include "graph/utils/tensor_utils.h"
 #include "graph_optimizer/ub_fusion/buffer_fusion.h"
-#include "graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/concat_quant_fusion_pass.h"
+#include "graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/conv_weight_compress_fusion_pass.h"
 #include "graph_optimizer/graph_fusion/graph_fusion.h"
 #include "../../../../graph_constructor/graph_constructor.h"
 #undef protected
@@ -343,7 +343,7 @@ TEST_F(STEST_st_check_graph_cycle, check_graph_cycle_pass_success) {
   string soc_version = "Ascend310";
   PlatformUtils::Instance().soc_version_ = soc_version;
   config.Initialize(options);
-  auto create_func = []() -> ::fe::GraphPass * { return new (std::nothrow) ConcatQuantFusionPass(); };
+  auto create_func = []() -> ::fe::GraphPass * { return new (std::nothrow) ConvWeightCompressFusionPass(); };
   FusionPassRegistry::PassDesc pass_desc = {0, create_func};
   fe::FusionPassOrRule pass_or_rule("PaddDepthwiseConv2dFusionPass", 0, PASS_METHOD, BUILT_IN_PASS_PRIORITY_MIN,
                                     pass_desc);
@@ -363,7 +363,7 @@ TEST_F(STEST_st_check_graph_cycle, report_cycle_after_pass_fusion) {
   PlatformUtils::Instance().soc_version_ = soc_version;
   EXPECT_EQ(PlatformUtils::Instance().soc_version_, "Ascend310");
   config.Initialize(options);
-  auto create_func = []() -> ::fe::GraphPass * { return new (std::nothrow) ConcatQuantFusionPass(); };
+  auto create_func = []() -> ::fe::GraphPass * { return new (std::nothrow) ConvWeightCompressFusionPass(); };
   FusionPassRegistry::PassDesc pass_desc = {0, create_func};
   FusionPassOrRule pass_or_rule("ConcatQuantFusionPass",
                                0, PASS_METHOD,
