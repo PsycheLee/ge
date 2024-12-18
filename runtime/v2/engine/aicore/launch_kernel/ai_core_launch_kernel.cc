@@ -11,7 +11,6 @@
 #include <cstddef>
 #include <iomanip>
 #include "runtime/kernel.h"
-#include "runtime/mem.h"
 #include "runtime/rt.h"
 #include "toolchain/prof_api.h"
 #include "adump_api.h"
@@ -232,14 +231,6 @@ struct MixTaskPara {
   int64_t sub_blk_dim;
   int64_t sub_offset;
 };
-
-struct ArgsSizeInfo
-{
-  ge::SmallVector<uint64_t, 8U> in_outputs_size;
-  uint32_t size;
-  bool is_mix;
-};
-
 }  // namespace
 
 ge::graphStatus UpdateOverflowAddr(RtKernelLaunchArgsEx &args) {
@@ -275,36 +266,6 @@ bool UpdateL0WorkspaceInfo(const KernelContext *context, const gert::DfxExeArg* 
   return true;
 }
 
-ge::graphStatus CalcuArgsSizeInfo(const IoArgsInfo &io_args_info, const size_t io_num,
-    const KernelContext *context, const int32_t addr_start, ArgsSizeInfo &args_size_info) {
-  const size_t io_arg_num = io_args_info.GetIoArgNum();
-  for (size_t args_info_idx = 0U; args_info_idx < io_arg_num; ++args_info_idx) {
-    auto io_arg = io_args_info.GetIoArgByIndex(args_info_idx);
-    FE_ASSERT_NOTNULL(io_arg);
-    if (io_arg->start_index == 0xFFFF) {
-      args_size_info.is_mix = true;
-      continue;
-    }
-    if (io_arg->start_index == -1) {
-      args_size_info.in_outputs_size.emplace_back(0UL);
-    } else {
-      if (io_arg->folded_first) {
-        uint64_t in_val = (static_cast<uint64_t>(L0DumpType::kFoldedWithDesc) << kDumpTypeBitNum) | io_arg->arg_num;
-        GELOGD("Dynamic idx:%d with num %u, report val:%lx.", io_arg->start_index, io_arg->arg_num, in_val);
-        args_size_info.in_outputs_size.emplace_back(in_val);
-        ++args_size_info.size;
-      }
-      auto input_i = static_cast<size_t>(io_arg->start_index);
-      FE_ASSERT_TRUE(input_i < io_num, "[PARAM][INVALID] Input index[%zu], expect in range[0, %zu).", input_i, io_num);
-      auto tensor_data = context->GetInputValue<gert::TensorData *>(addr_start + input_i);
-      FE_ASSERT_NOTNULL(tensor_data);
-      args_size_info.in_outputs_size.emplace_back(tensor_data->GetSize());
-    }
-    ++args_size_info.size;
-  }
-  return ge::GRAPH_SUCCESS;
-}
-
 // |   64bit    |   64bit    |   64bit    |   64bit    |   64bit    |   64bit    |   64bit    |   64bit    |
 // |            | offset(32b)|   64bit    | type=0(8b) | type=2(8b) | type=0(8b) | type=0(8b) | type=0(8b) |
 // | atomic_idx |  num(32b)  |   64bit    |  size(56b) |dy_num(56b) |  size(56b) |  size(56b) |  size(56b) |
@@ -316,69 +277,48 @@ ge::graphStatus SaveAicoreL0ExceptionDump(const IoArgsInfo &io_args_info, const 
   if (!GlobalDumper::GetInstance()->IsEnable(gert::DumpType::kLiteExceptionDump) && !exe_arg->need_assert) {
     return ge::GRAPH_SUCCESS;
   }
-  ArgsSizeInfo args_size_info{ge::SmallVector<uint64_t, 8U>(), 0U, false};
-  (void)CalcuArgsSizeInfo(io_args_info, io_num, context, addr_start, args_size_info);
-  if (shape_buffer != nullptr) {
-    args_size_info.in_outputs_size.emplace_back(shape_buffer->GetSize());
-    ++args_size_info.size;
+  ge::SmallVector<uint64_t, 8U> in_outputs_size;
+  uint32_t size = 0U;
+  const size_t io_arg_num = io_args_info.GetIoArgNum();
+  for (size_t args_info_idx = 0U; args_info_idx < io_arg_num; ++args_info_idx) {
+    auto io_arg = io_args_info.GetIoArgByIndex(args_info_idx);
+    FE_ASSERT_NOTNULL(io_arg);
+    if (io_arg->start_index == -1) {
+      in_outputs_size.emplace_back(0UL);
+    } else {
+      if (io_arg->folded_first) {
+        uint64_t in_val = (static_cast<uint64_t>(L0DumpType::kFoldedWithDesc) << kDumpTypeBitNum) | io_arg->arg_num;
+        GELOGD("Dynamic idx:%d with num %u, report val:%lx.", io_arg->start_index, io_arg->arg_num, in_val);
+        in_outputs_size.emplace_back(in_val);
+        ++size;
+      }
+      auto input_i = static_cast<size_t>(io_arg->start_index);
+      FE_ASSERT_TRUE(input_i < io_num, "[PARAM][INVALID] Input index[%zu], expect in range[0, %zu).", input_i, io_num);
+      auto tensor_data = context->GetInputValue<gert::TensorData *>(addr_start + input_i);
+      FE_ASSERT_NOTNULL(tensor_data);
+      in_outputs_size.emplace_back(tensor_data->GetSize());
+    }
+    ++size;
   }
-  FE_ASSERT_TRUE(UpdateL0WorkspaceInfo(context, exe_arg, args_size_info.in_outputs_size, args_size_info.size));
+  if (shape_buffer != nullptr) {
+    in_outputs_size.emplace_back(shape_buffer->GetSize());
+    ++size;
+  }
+  FE_ASSERT_TRUE(UpdateL0WorkspaceInfo(context, exe_arg, in_outputs_size, size));
 
   rtArgsSizeInfo_t rt_args_size{};
   auto &addr = rt_args_size.infoAddr;
-  addr = Adx::AdumpGetSizeInfoAddr(Adx::ADUMP_ARGS_EXCEPTION_HEAD + args_size_info.size, rt_args_size.atomicIndex);
+  addr = Adx::AdumpGetSizeInfoAddr(Adx::ADUMP_ARGS_EXCEPTION_HEAD + size, rt_args_size.atomicIndex);
   FE_ASSERT_NOTNULL(addr);
   static_cast<uint64_t *>(addr)[0UL] = static_cast<uint64_t>(rt_args_size.atomicIndex);
-  uint64_t report_size = static_cast<uint64_t>(args_size_info.size);
-  if (args_size_info.is_mix) {
-    report_size |= (kDumpSkipAddrNum << kDumpOffsetBitNum);
-  }
-  static_cast<uint64_t *>(addr)[1UL] = report_size;
-  for (size_t i = 0UL; i < static_cast<size_t>(args_size_info.size); ++i) {
-    GELOGD("Report info idx:%zu val:%lx.", i, args_size_info.in_outputs_size[i]);
-    static_cast<uint64_t *>(addr)[Adx::ADUMP_ARGS_EXCEPTION_HEAD + i] = args_size_info.in_outputs_size[i];
+  static_cast<uint64_t *>(addr)[1UL] = static_cast<uint64_t>(size);
+  for (size_t i = 0UL; i < static_cast<size_t>(size); ++i) {
+    GELOGD("Report info idx:%zu val:%lx.", i, in_outputs_size[i]);
+    static_cast<uint64_t *>(addr)[Adx::ADUMP_ARGS_EXCEPTION_HEAD + i] = in_outputs_size[i];
   }
   (void)rtSetExceptionExtInfo(&rt_args_size);
   return ge::GRAPH_SUCCESS;
 }
-
-ge::graphStatus UpdateEachArgsInfo(const KernelContext *context, const gert::IoArgsInfo &io_args_info,
-                                   const int32_t &addr_start, const size_t &io_num, RtKernelLaunchArgsEx &args) {
-  auto io_arg_num = io_args_info.GetIoArgNum();
-  auto host_addr = args.GetArgsPointer<uint8_t>(RtKernelLaunchArgsEx::ArgsType::kHostInputData);
-  FE_ASSERT_NOTNULL(host_addr);
-  size_t shape_offset = 0U;  // record dynamic io every group shape offset
-  for (size_t args_info_idx = 0U; args_info_idx < io_arg_num; ++args_info_idx) {
-    auto io_arg = io_args_info.GetIoArgByIndex(args_info_idx);
-    FE_ASSERT_NOTNULL(io_arg);
-    if (io_arg->start_index == 0xFFFF) {
-      uint64_t mode_addr = 0U;
-      uint32_t len = 0U;
-      GE_CHK_RT_RET(rtGetC2cCtrlAddr(&mode_addr, &len));
-      GELOGD("Mix set sync addr:[%ld].", mode_addr);
-      GE_RETURN_IF_ERROR(args.SetIoAddr(io_arg->arg_offset, reinterpret_cast<void*>(mode_addr)));
-      continue;
-    }
-    if (io_arg->start_index == -1) {
-      FE_RETURN_IF_ERROR(args.SetIoAddr(io_arg->arg_offset, nullptr));
-      continue;
-    }
-    auto input_i = static_cast<size_t>(io_arg->start_index);
-    FE_ASSERT_TRUE(input_i < io_num, "Input index[%zu], expect in range[0, %zu).", input_i, io_num);
-    auto tensor_data = context->GetInputValue<gert::TensorData *>(addr_start + input_i);
-    FE_ASSERT_NOTNULL(tensor_data);
-    FE_RETURN_IF_ERROR(args.SetIoAddr(io_arg->arg_offset, tensor_data->GetAddr()));
-    const_cast<IoArgsInfo::IoArg *>(io_arg)->data_size = tensor_data->GetSize();
-    GELOGD("Arg id[%zu] set addr[%lx] with offset[%zu].", args_info_idx, tensor_data->GetAddr(), io_arg->arg_offset);
-    if (io_arg->is_need_merged_copy) {
-      auto io_shape = context->GetInputValue<StorageShape *>(addr_start + io_num + input_i);
-      FE_ASSERT_NOTNULL(io_shape);
-      SetDynShape(io_shape->GetStorageShape(), host_addr, io_arg->dyn_desc, shape_offset);
-    }
-  }
-  return ge::GRAPH_SUCCESS;
-}
-
 
 ge::graphStatus UpdateArgs(const KernelContext *context, const int32_t addr_start, RtKernelLaunchArgsEx &args) {
   // tiling_data地址共享，tiling-data已经在前面的tiling kernel中设置好了
@@ -393,7 +333,30 @@ ge::graphStatus UpdateArgs(const KernelContext *context, const int32_t addr_star
 
   // todo 原实现中，old怎么理解？还管上次的干啥？
   auto &io_args_info = args.GetIoArgsInfo();
-  FE_ASSERT_GRAPH_SUCCESS(UpdateEachArgsInfo(context, io_args_info, addr_start, *io_num, args));
+  auto io_arg_num = io_args_info.GetIoArgNum();
+  auto host_addr = args.GetArgsPointer<uint8_t>(RtKernelLaunchArgsEx::ArgsType::kHostInputData);
+  FE_ASSERT_NOTNULL(host_addr);
+  size_t shape_offset = 0U;  // record dynamic io every group shape offset
+  for (size_t args_info_idx = 0U; args_info_idx < io_arg_num; ++args_info_idx) {
+    auto io_arg = io_args_info.GetIoArgByIndex(args_info_idx);
+    FE_ASSERT_NOTNULL(io_arg);
+    if (io_arg->start_index == -1) {
+      FE_RETURN_IF_ERROR(args.SetIoAddr(io_arg->arg_offset, nullptr));
+      continue;
+    }
+    auto input_i = static_cast<size_t>(io_arg->start_index);
+    FE_ASSERT_TRUE(input_i < (*io_num), "Input index[%zu], expect in range[0, %zu).", input_i, *io_num);
+    auto tensor_data = context->GetInputValue<gert::TensorData *>(addr_start + input_i);
+    FE_ASSERT_NOTNULL(tensor_data);
+    FE_RETURN_IF_ERROR(args.SetIoAddr(io_arg->arg_offset, tensor_data->GetAddr()));
+    const_cast<IoArgsInfo::IoArg *>(io_arg)->data_size = tensor_data->GetSize();
+    GELOGD("Arg id[%zu] set addr[%lx] with offset[%zu].", args_info_idx, tensor_data->GetAddr(), io_arg->arg_offset);
+    if (io_arg->is_need_merged_copy) {
+      auto io_shape = context->GetInputValue<StorageShape *>(addr_start + *io_num + input_i);
+      FE_ASSERT_NOTNULL(io_shape);
+      SetDynShape(io_shape->GetStorageShape(), host_addr, io_arg->dyn_desc, shape_offset);
+    }
+  }
 
   // set shape buffer addr
   auto shape_buffer =

@@ -165,9 +165,7 @@ ge::Status CheckArgsInfo(const std::vector<ArgsInfo> &args_infos, const ge::Node
                      idx, args_infos[idx].start_index, args_infos[idx].arg_size);
       continue;
     }
-    if (args_infos[idx].start_index == 0xFFFF) {
-      continue;
-    }
+
     if (args_infos[idx].arg_format == ArgsInfosDesc::ArgsInfo::ArgsInfoFormat::DIRECT_ADDR) {
       GE_ASSERT_TRUE(args_infos[idx].arg_size == 1U,
                      "[PARAM][INVALID] Direct addr arg size[%u], expect 1. Please check args info.",
