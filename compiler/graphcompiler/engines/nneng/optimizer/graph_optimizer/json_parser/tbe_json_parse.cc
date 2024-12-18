@@ -255,11 +255,6 @@ Status TbeJsonFileParse::ParseTvmOldCoreType() {
 }
 
 void TbeJsonFileParse::ProcMixCoreType() {
-  bool ffts_node = false;
-  (void)ge::AttrUtils::GetBool(op_desc_, kTypeFFTSPlus, ffts_node);
-  if (!ffts_node) {
-    return;
-  }
   FE_LOGD("Op[%s] is MIX core type.", op_desc_->GetNamePtr());
   attr_prefix_ = kTbeMixEnhancedPrefix;
   (void)SetRelatedNodesListStr(kKernelNamesPrefix, {kTbeMixEnhancedPrefix});
@@ -267,6 +262,12 @@ void TbeJsonFileParse::ProcMixCoreType() {
     (void)SetRelatedNodesStr(ATTR_NAME_CUBE_VECTOR_CORE_TYPE, kCoreTypeMixAIV);
   } else {
     (void)SetRelatedNodesStr(ATTR_NAME_CUBE_VECTOR_CORE_TYPE, kCoreTypeMixAIC);
+  }
+  (void)SetRelatedNodesBool(kMixEnhancedKernel, true);
+  bool ffts_node = false;
+  (void)ge::AttrUtils::GetBool(op_desc_, kTypeFFTSPlus, ffts_node);
+  if (!ffts_node) {
+    (void)SetRelatedNodesStr(ATTR_NAME_ALIAS_ENGINE_NAME, "ffts_plus");
   }
   return;
 }
@@ -287,7 +288,6 @@ Status TbeJsonFileParse::ParseTvmCoreType() {
     (void)SetRelatedNodesStr(ATTR_NAME_CUBE_VECTOR_CORE_TYPE, iter->second);
     FE_LOGD("Set core type attr[%s] for op[%s].", iter->second.c_str(), op_desc_->GetNamePtr());
   } else if (core_type == kCoreTypeMixEnhance) {
-    (void)SetRelatedNodesStr(ATTR_NAME_CUBE_VECTOR_CORE_TYPE, kCoreTypeMixEnhance);
     ProcMixCoreType();
   }
   return SUCCESS;

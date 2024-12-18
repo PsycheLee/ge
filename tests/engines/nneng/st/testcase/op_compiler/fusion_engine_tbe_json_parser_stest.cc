@@ -626,7 +626,8 @@ TEST_F(STEST_FE_TBE_JSON_PARSER, case_parse_mix_core_type_suc)
   EXPECT_EQ(ret, fe::SUCCESS);
   std::string core_type;
   ge::AttrUtils::GetStr(op_desc_ptr, ge::ATTR_NAME_CUBE_VECTOR_CORE_TYPE, core_type);
-  EXPECT_STREQ(core_type.c_str(), "MIX");
+  EXPECT_STREQ(core_type.c_str(), kCoreTypeMixAIC);
+  EXPECT_EQ(op_desc_ptr->HasAttr(fe::ATTR_NAME_ALIAS_ENGINE_NAME), true);
 }
 
 TEST_F(STEST_FE_TBE_JSON_PARSER, case_parse_option_output)
