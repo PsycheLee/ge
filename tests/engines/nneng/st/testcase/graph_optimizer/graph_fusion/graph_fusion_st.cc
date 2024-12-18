@@ -13,7 +13,6 @@
 
 #define protected public
 #define private public
-#include "graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/stride_hoist_pass.h"
 #include "pass_manager.h"
 #include "graph/compute_graph.h"
 #include "graph/utils/attr_utils.h"
@@ -33,7 +32,6 @@
 #include "graph_optimizer/fusion_common/graph_node_map_util.h"
 #include "graph_optimizer/fe_graph_optimizer.h"
 #include "graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/quant_pass/aipp_quant_param_adjust_fusion_pass.h"
-#include "graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/fixpipe_common.h"
 #undef protected
 #undef private
 

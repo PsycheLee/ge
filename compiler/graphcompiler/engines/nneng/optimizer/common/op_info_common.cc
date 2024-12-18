@@ -1382,9 +1382,6 @@ void GetCoreTypeAndRatio(const int64_t cube_ratio, const int64_t vector_ratio,
     ratio = static_cast<int32_t>(vector_ratio / cube_ratio);
     tmp_core_type = kCoreTypeMixAIC;
   }
-  if (core_type != kCoreTypeMixVectorCore && core_type != kCoreTypeMixAICore) {
-    core_type = tmp_core_type;
-  }
 }
 
 Status UpdateMixByTilingKey(const ge::OpDescPtr &op_desc, const RunInfoPtr &tiling_info) {
@@ -1429,11 +1426,12 @@ Status UpdateMixByTilingKey(const ge::OpDescPtr &op_desc, const RunInfoPtr &tili
   return SUCCESS;
 }
 
-Status TilingResultCheck(const ge::OpDescPtr &op_desc) {
+Status TilingResultCheck(const ge::OpDescPtr &op_desc, RunInfoPtr &tiling_info) {
   RunInfoPtr tmp_tiling_info = nullptr;
   tmp_tiling_info = op_desc->TryGetExtAttr(ge::ATTR_NAME_OP_RUN_INFO, nullptr);
   if (tmp_tiling_info != nullptr) {
     FE_LOGD("Node[%s] has already had tiling data attr.", op_desc->GetName().c_str());
+    tiling_info = tmp_tiling_info;
     return SUCCESS;
   }
 
@@ -1460,6 +1458,7 @@ Status TilingResultCheck(const ge::OpDescPtr &op_desc) {
     FE_LOGD("Node[%s] has cache tiling data with key[%s], tiling_data size:%zu, blockdim:%u.",
         op_desc->GetName().c_str(), tiling_key.c_str(), iter->second->GetAllTilingData().str().size(),
         iter->second->GetBlockDim());
+    tiling_info = iter->second;
     return SUCCESS;
   }
 
@@ -1562,7 +1561,9 @@ Status TilingForSoftSyncOp(const ge::NodePtr &node, PlatFormInfos &platform_info
 Status TilingForOneNode(const ge::NodePtr &node) {
   FE_LOGD("Try do Tiling for node:%s.", node->GetName().c_str());
   auto op_desc = node->GetOpDesc();
-  if (TilingResultCheck(op_desc) == SUCCESS) {
+  RunInfoPtr tiling_info = nullptr;
+  if (TilingResultCheck(op_desc, tiling_info) == SUCCESS) {
+    SetTilingResult(op_desc, tiling_info);
     return SUCCESS;
   }
 
@@ -1574,7 +1575,6 @@ Status TilingForOneNode(const ge::NodePtr &node) {
     return FAILED;
   }
 
-  RunInfoPtr tiling_info;
   FE_MAKE_SHARED(tiling_info = std::make_shared<optiling::utils::OpRunInfo>(0, false, 0), return FAILED);
   FE_CHECK_NOTNULL(tiling_info);
   const std::string *core_type = ge::AttrUtils::GetStr(op_desc, ATTR_NAME_CUBE_VECTOR_CORE_TYPE);

@@ -236,8 +236,8 @@ size_t CalcOpAllOutputSize(const ge::NodePtr &node) {
   }
   size_t all_output_size = 0;
   (void)ge::AttrUtils::GetInt(node->GetOpDesc(), kOpKernelAllOutputSize, all_output_size);
-  GELOGD("Op kernel input size %zu, all anchor size[%zu], dynamic add size[%zu],",
-         all_output_size, node->GetAllInDataAnchorsSize(), dy_add_num);
+  GELOGD("Op kernel output size %zu, all anchor size[%zu], dynamic add size[%zu],",
+         all_output_size, node->GetAllOutDataAnchorsSize(), dy_add_num);
   all_output_size += dy_add_num;
   (void)ge::AttrUtils::SetInt(node->GetOpDesc(), kOpKernelAllOutputSize, all_output_size);
   return all_output_size;

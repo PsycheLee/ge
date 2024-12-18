@@ -1350,6 +1350,26 @@ TEST_F(BgTilingUT, AllocRtArg_CheckArgsInfo_Failed4) {
   ASSERT_EQ(launch_arg.size(), 0);
 }
 
+TEST_F(BgTilingUT, AllocRtArg_CheckArgsInfo_Failed_Mix) {
+  auto graph = ShareGraph::AddWith4InputsAicoreGraph();
+  auto root_model = GeModelBuilder(graph).BuildGeRootModel();
+  auto ori_global_data = GlobalDataFaker(root_model).FakeWithoutHandleAiCore("Add", false).Build();
+  auto add_node = graph->FindNode("add1");
+  std::vector<FakeArgsInfo> args_info{
+      {::domi::ArgsInfo_ArgsType_INPUT, ::domi::ArgsInfo_ArgsFormat_DIRECT_ADDR, 0xFFFF, 2},
+      {::domi::ArgsInfo_ArgsType_INPUT, ::domi::ArgsInfo_ArgsFormat_SECONDARY_ADDR, 2, 2},
+      {::domi::ArgsInfo_ArgsType_OUTPUT, ::domi::ArgsInfo_ArgsFormat_DIRECT_ADDR, 0, 1}};
+  std::vector<std::vector<FakeArgsInfo>> args_infos{args_info};
+  auto global_data = GlobalDataWithArgsInfo(add_node, ori_global_data, args_infos);
+  LowerInput lower_input = {{}, {}, &global_data};
+
+  auto compile_result = lower_input.global_data->FindCompiledResult(add_node);
+  auto &task_def = compile_result->task_defs.back();
+  constexpr char const *kMaxTilingSize = "op_para_size";
+  auto launch_arg = bg::AllocRtArg(add_node, task_def.kernel(), kMaxTilingSize);
+  ASSERT_EQ(launch_arg.size(), 4);
+}
+
 TEST_F(BgTilingUT, BgFallibleTiling_OutputsCountCorrect) {
   auto in_shape0 = ValueHolder::CreateFeed(0);
   auto in_shape1 = ValueHolder::CreateFeed(1);
