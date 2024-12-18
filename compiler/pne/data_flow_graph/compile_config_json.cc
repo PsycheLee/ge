@@ -34,6 +34,7 @@ constexpr char const *kFunctionPpConfigOptionRunningResourcesInfoResNum = "num";
 constexpr char const *kFunctionPpConfigOptionCompilerResourceType = "resource_type";
 constexpr char const *kFunctionPpConfigOptionCompilerToolchain = "toolchain";
 constexpr char const *kFunctionPpConfigOptionHeavyLoad = "heavy_load";
+constexpr char const *kFunctionPpConfigOptionVisibleDeviceEnable = "visible_device_enable";
 constexpr char const *kFunctionPpConfigOptionBuiltInFlowFunc = "built_in_flow_func";
 constexpr char const *kFunctionPpConfigOptionBufCfg = "buf_cfg";
 constexpr char const *kFunctionPpConfigOptionBufCfgTotalSize = "total_size";
@@ -139,6 +140,11 @@ Status CompileConfigJson::CheckFunctionPpConfigJsonOptional(const nlohmann::json
   if (json_buff.contains(kFunctionPpConfigOptionHeavyLoad)) {
     GE_CHK_BOOL_RET_STATUS(json_buff[kFunctionPpConfigOptionHeavyLoad].is_boolean(), FAILED,
                            "The config option[%s] value type should be boolean.", kFunctionPpConfigOptionHeavyLoad);
+  }
+  if (json_buff.contains(kFunctionPpConfigOptionVisibleDeviceEnable)) {
+    GE_CHK_BOOL_RET_STATUS(json_buff[kFunctionPpConfigOptionVisibleDeviceEnable].is_boolean(), FAILED,
+                           "The config option[%s] value type should be boolean.",
+                           kFunctionPpConfigOptionVisibleDeviceEnable);
   }
   if (json_buff.contains(kFunctionPpConfigOptionBuiltInFlowFunc)) {
     GE_CHK_BOOL_RET_STATUS(json_buff[kFunctionPpConfigOptionBuiltInFlowFunc].is_boolean(), FAILED,
@@ -372,6 +378,7 @@ void from_json(const nlohmann::json &json_buff, CompileConfigJson::FunctionPpCon
   Assign(func_pp_config.funcs, kFunctionPpConfigOptionFuncList, json_buff);
   Assign(func_pp_config.running_resources_info, kFunctionPpConfigOptionRunningResourcesInfo, json_buff);
   Assign(func_pp_config.heavy_load, kFunctionPpConfigOptionHeavyLoad, json_buff);
+  Assign(func_pp_config.visible_device_enable, kFunctionPpConfigOptionVisibleDeviceEnable, json_buff);
   Assign(func_pp_config.user_buf_cfg, kFunctionPpConfigOptionBufCfg, json_buff);
 
   std::string compiler;
