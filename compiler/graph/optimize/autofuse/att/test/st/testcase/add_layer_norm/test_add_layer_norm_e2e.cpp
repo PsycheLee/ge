@@ -17,6 +17,7 @@
 #include <iostream>
 #include <fstream>
 #include <string>
+#include <functional>
 #include <regex>
 #include "gtest/gtest.h"
 #include "gen_model_info.h"
@@ -56,6 +57,8 @@ class TestGenAddLayerNormalModelInfoE2E : public ::testing::Test {
 namespace ge {
 using namespace ascir::cg;
 constexpr int64_t ID_NONE = -1;  // 取多少？
+constexpr ge::DataType dtypes[3] = {ge::DT_FLOAT16, ge::DT_FLOAT, ge::DT_BF16};
+
 /*
 for aBO
   for aBIO
@@ -75,7 +78,7 @@ for aBO
         CalcY
         Store y
 */
-void Add_Layer_Norm_Normal_BeforeAutofuseNewCg(AscGraph &graph, bool bias_broad_cast = false) {
+void Add_Layer_Norm_Normal_BeforeAutofuseNewCg(AscGraph &graph, bool bias_broad_cast, bool is_addtional_output, int dtype_index) {
   auto ONE = CreateExpr(1);
   auto ZERO = CreateExpr(0);
   // 定义轴的大小
@@ -92,14 +95,18 @@ void Add_Layer_Norm_Normal_BeforeAutofuseNewCg(AscGraph &graph, bool bias_broad_
   aBI->align = 1;
   aBII->align = 1;
   // 是否需要输出x
-  graph.CreateOptionalAtt("additional_output", 1, 1, 1);
+  if (is_addtional_output) {
+    graph.CreateOptionalAtt("additional_output", 1, 1, 1);
+  } else {
+    graph.CreateOptionalAtt("additional_output", 1, 0, 0);
+  }
   // 创建输入节点
-  auto x1 = graph.CreateContiguousData("x1", ge::DT_FLOAT16, {a, r}, {{0, -2}, {-1}});
-  auto x2 = graph.CreateContiguousData("x2", ge::DT_FLOAT16, {a, r}, {{0, -2}, {-1}});
-  auto gamma = graph.CreateContiguousData("gamma", ge::DT_FLOAT16, {r});
-  auto beta = graph.CreateContiguousData("beta", ge::DT_FLOAT16, {r});
-  auto bias = bias_broad_cast ? graph.CreateContiguousData("bias", ge::DT_FLOAT16, {r})
-                              : graph.CreateContiguousData("bias", ge::DT_FLOAT16, {a, r}, {{0, -2}, {-1}});
+  auto x1 = graph.CreateContiguousData("x1", dtypes[dtype_index], {a, r}, {{0, -2}, {-1}});
+  auto x2 = graph.CreateContiguousData("x2", dtypes[dtype_index], {a, r}, {{0, -2}, {-1}});
+  auto gamma = graph.CreateContiguousData("gamma", dtypes[dtype_index], {r});
+  auto beta = graph.CreateContiguousData("beta", dtypes[dtype_index], {r});
+  auto bias = bias_broad_cast ? graph.CreateContiguousData("bias", dtypes[dtype_index], {r})
+                              : graph.CreateContiguousData("bias", dtypes[dtype_index], {a, r}, {{0, -2}, {-1}});
   auto one = TbufData("one", graph, ge::DT_FLOAT, {bl.id}, {BL}, {ONE});
   // 构建schedule图
   LOOP(*aBO) {
@@ -112,7 +119,6 @@ void Add_Layer_Norm_Normal_BeforeAutofuseNewCg(AscGraph &graph, bool bias_broad_
       xOut.TQue(Position::POSITION_VECOUT, 1, 1);
       xFp32.TQue(Position::POSITION_VECOUT, 1, 1);
       auto mean_out = Store("mean_out", mean);
-      auto x_out = Store("x_out", xOut);
       auto [xSubMean, rtsd] = CalcRstd("rstd", xFp32, mean, one);
       xSubMean.TQue(Position::POSITION_VECOUT, 1, 1);
       rtsd.TQue(Position::POSITION_VECOUT, 1, 1);
@@ -122,7 +128,10 @@ void Add_Layer_Norm_Normal_BeforeAutofuseNewCg(AscGraph &graph, bool bias_broad_
       auto y = CalcY("y", xSubMean, betaLocal, gammaLocal, rtsd).Use(xSubMean);
       auto y_out = Store("y_out", y);
       // 图的输出
-      auto buf1 = Output("buf1", x_out);
+      if (is_addtional_output) {
+        auto x_out = Store("x_out", xOut);
+        auto buf1 = Output("buf1", x_out);
+      }
       auto buf2 = Output("buf2", mean_out);
       auto buf3 = Output("buf3", rstd_out);
       auto buf = Output("buf", y_out);
@@ -148,7 +157,7 @@ for aBO
         CalcY
         Store y
 */
-void Add_Layer_Norm_Slice_BeforeAutofuseNewCg(AscGraph &graph, bool bias_broad_cast = false) {
+void Add_Layer_Norm_Slice_BeforeAutofuseNewCg(AscGraph &graph, bool bias_broad_cast, bool is_addtional_output, int dtype_index) {
   auto ONE = CreateExpr(1);
   auto ZERO = CreateExpr(0);
   // 定义轴的大小
@@ -163,13 +172,17 @@ void Add_Layer_Norm_Slice_BeforeAutofuseNewCg(AscGraph &graph, bool bias_broad_c
   aBI->align = 1;
   rI->align = 16;
   // 是否需要输出x
-  graph.CreateOptionalAtt("additional_output", 1, 1, 1);
-  auto x1 = graph.CreateContiguousData("x1", ge::DT_FLOAT16, {a, r}, {{0, -2}, {-1}});
-  auto x2 = graph.CreateContiguousData("x2", ge::DT_FLOAT16, {a, r}, {{0, -2}, {-1}});
-  auto gamma = graph.CreateContiguousData("gamma", ge::DT_FLOAT16, {r});
-  auto beta = graph.CreateContiguousData("beta", ge::DT_FLOAT16, {r});
-  auto bias = bias_broad_cast ? graph.CreateContiguousData("bias", ge::DT_FLOAT16, {r})
-                              : graph.CreateContiguousData("bias", ge::DT_FLOAT16, {a, r}, {{0, -2}, {-1}});
+  if (is_addtional_output) {
+    graph.CreateOptionalAtt("additional_output", 1, 1, 1);
+  } else {
+    graph.CreateOptionalAtt("additional_output", 1, 0, 0);
+  }
+  auto x1 = graph.CreateContiguousData("x1", dtypes[dtype_index], {a, r}, {{0, -2}, {-1}});
+  auto x2 = graph.CreateContiguousData("x2", dtypes[dtype_index], {a, r}, {{0, -2}, {-1}});
+  auto gamma = graph.CreateContiguousData("gamma", dtypes[dtype_index], {r});
+  auto beta = graph.CreateContiguousData("beta", dtypes[dtype_index], {r});
+  auto bias = bias_broad_cast ? graph.CreateContiguousData("bias", dtypes[dtype_index], {r})
+                              : graph.CreateContiguousData("bias", dtypes[dtype_index], {a, r}, {{0, -2}, {-1}});
 
   LOOP(*aBO) {
     LOOP(*aBI) {
@@ -188,7 +201,6 @@ void Add_Layer_Norm_Slice_BeforeAutofuseNewCg(AscGraph &graph, bool bias_broad_c
         xOut.TQue(Position::POSITION_VECOUT, 1, 1);
         static_cast<AscOpOutput>(xFp32).TQue(Position::POSITION_VECOUT, 1, 1);
         auto mean_out = Store("mean_out", mean);
-        auto x_out = Store("x_out", xOut);
         auto [xSubMean_tmp, rtsd] = CalcRstdSlice("rstd", static_cast<AscOpOutput>(xFp32), mean);
         xSubMean = std::move(xSubMean_tmp);
         static_cast<AscOpOutput>(xSubMean).Use(static_cast<AscOpOutput>(xFp32));
@@ -202,7 +214,10 @@ void Add_Layer_Norm_Slice_BeforeAutofuseNewCg(AscGraph &graph, bool bias_broad_c
                                             .Use(static_cast<AscOpOutput>(xSubMean)));
         auto y_out = Store("y_out", static_cast<AscOpOutput>(y));
         // 图的输出
-        auto buf1 = Output("buf1", x_out);
+        if (is_addtional_output) {
+          auto x_out = Store("x_out", xOut);
+          auto buf1 = Output("buf1", x_out);
+        }
         auto buf2 = Output("buf2", mean_out);
         auto buf3 = Output("buf3", rstd_out);
         auto buf = Output("buf", y_out);
@@ -229,7 +244,7 @@ for aBO
         CalcY
         Store y
 */
-void Add_Layer_Norm_Welford_BeforeAutofuseNewCg(AscGraph &graph, bool bias_broad_cast = false) {
+void Add_Layer_Norm_Welford_BeforeAutofuseNewCg(AscGraph &graph, bool bias_broad_cast, bool is_addtional_output, int dtype_index) {
   auto ONE = CreateExpr(1);
   auto ZERO = CreateExpr(0);
   // 定义轴的大小
@@ -244,13 +259,17 @@ void Add_Layer_Norm_Welford_BeforeAutofuseNewCg(AscGraph &graph, bool bias_broad
   aBI->align = 1;
   rI->align = 1;
   // 是否需要输出x
-  graph.CreateOptionalAtt("additional_output", 1, 1, 1);
-  auto x1 = graph.CreateContiguousData("x1", ge::DT_FLOAT16, {a, r}, {{0, -2}, {-1}});
-  auto x2 = graph.CreateContiguousData("x2", ge::DT_FLOAT16, {a, r}, {{0, -2}, {-1}});
-  auto gamma = graph.CreateContiguousData("gamma", ge::DT_FLOAT16, {r});
-  auto beta = graph.CreateContiguousData("beta", ge::DT_FLOAT16, {r});
-  auto bias = bias_broad_cast ? graph.CreateContiguousData("bias", ge::DT_FLOAT16, {r})
-                              : graph.CreateContiguousData("bias", ge::DT_FLOAT16, {a, r}, {{0, -2}, {-1}});
+  if (is_addtional_output) {
+    graph.CreateOptionalAtt("additional_output", 1, 1, 1);
+  } else {
+    graph.CreateOptionalAtt("additional_output", 1, 0, 0);
+  }
+  auto x1 = graph.CreateContiguousData("x1", dtypes[dtype_index], {a, r}, {{0, -2}, {-1}});
+  auto x2 = graph.CreateContiguousData("x2", dtypes[dtype_index], {a, r}, {{0, -2}, {-1}});
+  auto gamma = graph.CreateContiguousData("gamma", dtypes[dtype_index], {r});
+  auto beta = graph.CreateContiguousData("beta", dtypes[dtype_index], {r});
+  auto bias = bias_broad_cast ? graph.CreateContiguousData("bias", dtypes[dtype_index], {r})
+                              : graph.CreateContiguousData("bias", dtypes[dtype_index], {a, r}, {{0, -2}, {-1}});
 
   LOOP(*aBO) {
     VectorizedOutTensor workspace({aBI->id, rO->id, rI->id});
@@ -264,7 +283,6 @@ void Add_Layer_Norm_Welford_BeforeAutofuseNewCg(AscGraph &graph, bool bias_broad
         xFp32.TQue(Position::POSITION_VECOUT, 1, 1);
         m.TQue(Position::POSITION_VECOUT, 1, 1);
         v.TQue(Position::POSITION_VECOUT, 1, 1);
-        auto x_out = Store("x_out", xOut);
         auto x_fp32 = WorkspaceWithInput("x_fp32_workspace", Store("x_fp32_out", xFp32));
         workspace = std::move(x_fp32);
 
@@ -279,7 +297,10 @@ void Add_Layer_Norm_Welford_BeforeAutofuseNewCg(AscGraph &graph, bool bias_broad
         auto y = VFCalcYWelford("y", x32, betaLocal, gammaLocal).Use(m);
         auto y_out = Store("y_out", y);
         // 图的输出
-        auto buf1 = Output("buf1", x_out);
+        if (is_addtional_output) {
+          auto x_out = Store("x_out", xOut);
+          auto buf1 = Output("buf1", x_out);
+        }
         auto buf2 = Output("buf2", mean_out);
         auto buf3 = Output("buf3", rstd_out);
         auto buf = Output("buf", y_out);
@@ -290,52 +311,28 @@ void Add_Layer_Norm_Welford_BeforeAutofuseNewCg(AscGraph &graph, bool bias_broad
 }  // namespace ge
 
 // 看护一二三阶段构图合一流程
-// 6个tiling图对应60*3(3个loop图)=180行代码左右
+// 36个tiling图对应61 + 64 + 64=189行代码左右
 TEST_F(TestGenAddLayerNormalModelInfoE2E, case1) {
   std::vector<ascir::AscGraph> graphs;
-  std::string json_info;
-  std::vector<att::ModelInfo> model_info_list;
-
-  // dtype 固定fp16, 1000
-  // 固定需要输出x-out  100
-  // 分三个模板 normal(0)  slice(1) welford(5)
-  // 固定带bias，并且不需要broadcast 1
-
-  // 1101
-  ascir::AscGraph graph_normal("graph_normal");
-  graph_normal.SetTilingKey(1101u);
-  ge::Add_Layer_Norm_Normal_BeforeAutofuseNewCg(graph_normal);
-  graphs.emplace_back(graph_normal);
-
-  // 1102
-  ascir::AscGraph graph_normal_brc("graph_normal_brc");
-  graph_normal_brc.SetTilingKey(1102u);
-  ge::Add_Layer_Norm_Normal_BeforeAutofuseNewCg(graph_normal_brc, true);
-  graphs.emplace_back(graph_normal_brc);
-
-  // 1111
-  ascir::AscGraph graph_slice("graph_slice");
-  graph_slice.SetTilingKey(1111u);
-  ge::Add_Layer_Norm_Slice_BeforeAutofuseNewCg(graph_slice);
-  graphs.emplace_back(graph_slice);
-
-  // 1112
-  ascir::AscGraph graph_slice_brc("graph_slice_brc");
-  graph_slice_brc.SetTilingKey(1112u);
-  ge::Add_Layer_Norm_Slice_BeforeAutofuseNewCg(graph_slice_brc, true);
-  graphs.emplace_back(graph_slice_brc);
-
-  // 1151
-  ascir::AscGraph graph_welford("graph_welford");
-  graph_welford.SetTilingKey(1151u);
-  ge::Add_Layer_Norm_Welford_BeforeAutofuseNewCg(graph_welford);
-  graphs.emplace_back(graph_welford);
-
-  // 1152
-  ascir::AscGraph graph_welford_brc("graph_welford_brc");
-  graph_welford_brc.SetTilingKey(1152u);
-  ge::Add_Layer_Norm_Welford_BeforeAutofuseNewCg(graph_welford_brc, true);
-  graphs.emplace_back(graph_welford_brc);
+  const std::function<void(AscGraph &graph, bool bias_broad_cast, bool is_addtional_output, int dtype_index)> func_array[3] = 
+    {ge::Add_Layer_Norm_Normal_BeforeAutofuseNewCg,
+     ge::Add_Layer_Norm_Slice_BeforeAutofuseNewCg,
+     ge::Add_Layer_Norm_Welford_BeforeAutofuseNewCg};
+  const int func_key[3] = {0, 1, 5};
+  for (int func_index = 0; func_index < 3; func_index++) {
+    for (int bias_brc_index = 1; bias_brc_index < 3; bias_brc_index++) {
+      for (int is_addtional_output_index = 0; is_addtional_output_index < 2; is_addtional_output_index++) {
+        for (int dtype_index = 1; dtype_index < 2; dtype_index++) {
+          std::string name = std::string("graph_") + std::to_string(func_index) + "_" + std::to_string(bias_brc_index) +
+            "_" + std::to_string(is_addtional_output_index);
+          ascir::AscGraph graph(name.c_str());
+          graph.SetTilingKey(1000 * dtype_index + 100 * is_addtional_output_index + 10 * func_key[func_index] + bias_brc_index);
+          func_array[func_index](graph, (bias_brc_index == 2), (is_addtional_output_index == 1), (dtype_index - 1));
+          graphs.emplace_back(graph);
+        }
+      }
+    }
+  }
 
   std::map<std::string, std::string> options;
   options["output_file_path"] = "./";
@@ -390,37 +387,37 @@ TEST_F(TestGenAddLayerNormalModelInfoE2E, case_axes_reorder) {
   // 1101
   ascir::AscGraph graph_normal("graph_normal");
   graph_normal.SetTilingKey(1101u);
-  ge::Add_Layer_Norm_Normal_BeforeAutofuseNewCg(graph_normal);
+  ge::Add_Layer_Norm_Normal_BeforeAutofuseNewCg(graph_normal, false, true, 0);
   graphs.emplace_back(graph_normal);
 
   // 1102
   ascir::AscGraph graph_normal_brc("graph_normal_brc");
   graph_normal_brc.SetTilingKey(1102u);
-  ge::Add_Layer_Norm_Normal_BeforeAutofuseNewCg(graph_normal_brc, true);
+  ge::Add_Layer_Norm_Normal_BeforeAutofuseNewCg(graph_normal_brc, true, true, 0);
   graphs.emplace_back(graph_normal_brc);
 
   // 1111
   ascir::AscGraph graph_slice("graph_slice");
   graph_slice.SetTilingKey(1111u);
-  ge::Add_Layer_Norm_Slice_BeforeAutofuseNewCg(graph_slice);
+  ge::Add_Layer_Norm_Slice_BeforeAutofuseNewCg(graph_slice, false, true, 0);
   graphs.emplace_back(graph_slice);
 
   // 1112
   ascir::AscGraph graph_slice_brc("graph_slice_brc");
   graph_slice_brc.SetTilingKey(1112u);
-  ge::Add_Layer_Norm_Slice_BeforeAutofuseNewCg(graph_slice_brc, true);
+  ge::Add_Layer_Norm_Slice_BeforeAutofuseNewCg(graph_slice_brc, true, true, 0);
   graphs.emplace_back(graph_slice_brc);
 
   // 1151
   ascir::AscGraph graph_welford("graph_welford");
   graph_welford.SetTilingKey(1151u);
-  ge::Add_Layer_Norm_Welford_BeforeAutofuseNewCg(graph_welford);
+  ge::Add_Layer_Norm_Welford_BeforeAutofuseNewCg(graph_welford, false, true, 0);
   graphs.emplace_back(graph_welford);
 
   // 1152
   ascir::AscGraph graph_welford_brc("graph_welford_brc");
   graph_welford_brc.SetTilingKey(1152u);
-  ge::Add_Layer_Norm_Welford_BeforeAutofuseNewCg(graph_welford_brc, true);
+  ge::Add_Layer_Norm_Welford_BeforeAutofuseNewCg(graph_welford_brc, true, true, 0);
   graphs.emplace_back(graph_welford_brc);
 
   std::map<std::string, std::string> options;
