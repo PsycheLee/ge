@@ -2597,7 +2597,6 @@ TEST_F(STEST_fusion_engine_fe_graph_optimizer, optimize_stream_graph_success)
   fe_graph_optimizer_ptr->l2_optimize_ptr_ = std::make_shared<L2Optimizer>(AI_CORE_NAME);
   ge::RunContext context_;
   Status status = fe_graph_optimizer_ptr->OptimizeStreamGraph(*graph, context_);
-
   EXPECT_EQ(fe::SUCCESS, status);
 }
 

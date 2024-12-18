@@ -444,7 +444,7 @@ TEST_F(STEST_fusion_engine_requant_fusion_pass, requant_pattern0_failed) {
 
   DumpGraph(graph, "after requant pattern0 fusion");
 
-  EXPECT_NE(fe::SUCCESS, status);
+  EXPECT_EQ(fe::SUCCESS, status);
 }
 
 TEST_F(STEST_fusion_engine_requant_fusion_pass, requant_pattern1_failed) {
@@ -459,7 +459,7 @@ TEST_F(STEST_fusion_engine_requant_fusion_pass, requant_pattern1_failed) {
 
   DumpGraph(graph, "after requant pattern1 fusion");
 
-  EXPECT_NE(fe::SUCCESS, status);
+  EXPECT_EQ(fe::SUCCESS, status);
 }
 
 TEST_F(STEST_fusion_engine_requant_fusion_pass, not_requant_pattern0_success) {

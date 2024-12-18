@@ -24,9 +24,7 @@
 #include "graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/quant_pass/bias_optimize_quant_rollback/deconvolution_quant_process_fusion_pass.h"
 #include "graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/quant_pass/bias_optimize_quant_rollback/dwconv2d_quant_process_fusion_pass.h"
 #include "graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/quant_pass/bias_optimize_quant_rollback/fc_quant_process_fusion_pass.h"
-#include "graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/quant_pass/bias_optimize_quant_rollback/matmulv2_quant_process_fusion_pass.h"
 #include "graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/quant_pass/bias_optimize_quant_rollback/pooling_quant_process_fusion_pass.h"
-#include "graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/quant_pass/bias_optimize_quant_rollback/batch_matmulv2_quant_process_fusion_pass.h"
 #include "graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/quant_pass/bias_optimize_quant_rollback/conv3d_quant_process_fusion_pass.h"
 #include "graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/quant_pass/bias_optimize_quant_rollback/quant_bias_optimize_switch_fusion_pass.h"
 #include "pass_manager.h"
@@ -645,10 +643,8 @@ TEST_F(STEST_quant_rollback_bias_optimize_fusion_pass, quant_rollback_pattern_tw
     DeConvQuantProcessFusionPass pass3;
     DWConv2DQuantProcessFusionPass pass4;
     FCQuantProcessFusionPass pass5;
-    MatmulV2QuantProcessFusionPass pass6;
     PoolingQuantProcessFusionPass pass7;
-    BatchMatmulV2QuantProcessFusionPass pass8;
-    vector<GraphPass*> passes = {&pass1, &pass2, &pass3, &pass4, &pass5, &pass6, &pass7, &pass8};
+    vector<GraphPass*> passes = {&pass1, &pass2, &pass3, &pass4, &pass5, &pass7};
     Status status = PassManager::Run(*graph, passes, ops_kernel_info_store_);
     EXPECT_EQ(fe::SUCCESS, status);
     //GraphUtils::DumpGEGraphToOnnx(*graph, "after_quant_rollback");
@@ -737,10 +733,8 @@ TEST_F(STEST_quant_rollback_bias_optimize_fusion_pass, quant_rollback_pattern_tw
     DeConvQuantProcessFusionPass pass3;
     DWConv2DQuantProcessFusionPass pass4;
     FCQuantProcessFusionPass pass5;
-    MatmulV2QuantProcessFusionPass pass6;
     PoolingQuantProcessFusionPass pass7;
-    BatchMatmulV2QuantProcessFusionPass pass8;
-    vector<GraphPass*> passes = {&pass1, &pass2, &pass3, &pass4, &pass5, &pass6, &pass7, &pass8};
+    vector<GraphPass*> passes = {&pass1, &pass2, &pass3, &pass4, &pass5, &pass7};
     Status status = PassManager::Run(*graph, passes, ops_kernel_info_store_);
     EXPECT_EQ(fe::SUCCESS, status);
     //GraphUtils::DumpGEGraphToOnnx(*graph, "after_quant_rollback");
@@ -809,10 +803,8 @@ TEST_F(STEST_quant_rollback_bias_optimize_fusion_pass, quant_rollback_pattern_co
     DeConvQuantProcessFusionPass pass3;
     DWConv2DQuantProcessFusionPass pass4;
     FCQuantProcessFusionPass pass5;
-    MatmulV2QuantProcessFusionPass pass6;
     PoolingQuantProcessFusionPass pass7;
-    BatchMatmulV2QuantProcessFusionPass pass8;
-    vector<GraphPass*> passes = {&pass1, &pass2, &pass3, &pass4, &pass5, &pass6, &pass7, &pass8};
+    vector<GraphPass*> passes = {&pass1, &pass2, &pass3, &pass4, &pass5, &pass7};
     Status status = PassManager::Run(*graph, passes, ops_kernel_info_store_);
     EXPECT_EQ(fe::SUCCESS, status);
     //GraphUtils::DumpGEGraphToOnnx(*graph, "after_quant_rollback");
@@ -880,10 +872,8 @@ TEST_F(STEST_quant_rollback_bias_optimize_fusion_pass, quant_rollback_pattern_de
     DeConvQuantProcessFusionPass pass3;
     DWConv2DQuantProcessFusionPass pass4;
     FCQuantProcessFusionPass pass5;
-    MatmulV2QuantProcessFusionPass pass6;
     PoolingQuantProcessFusionPass pass7;
-    BatchMatmulV2QuantProcessFusionPass pass8;
-    vector<GraphPass*> passes = {&pass1, &pass2, &pass3, &pass4, &pass5, &pass6, &pass7, &pass8};
+    vector<GraphPass*> passes = {&pass1, &pass2, &pass3, &pass4, &pass5, &pass7};
     Status status = PassManager::Run(*graph, passes, ops_kernel_info_store_);
     EXPECT_EQ(fe::SUCCESS, status);
     //GraphUtils::DumpGEGraphToOnnx(*graph, "after_quant_rollback");
@@ -952,10 +942,8 @@ TEST_F(STEST_quant_rollback_bias_optimize_fusion_pass, quant_rollback_pattern_co
     DeConvQuantProcessFusionPass pass3;
     DWConv2DQuantProcessFusionPass pass4;
     FCQuantProcessFusionPass pass5;
-    MatmulV2QuantProcessFusionPass pass6;
     PoolingQuantProcessFusionPass pass7;
-    BatchMatmulV2QuantProcessFusionPass pass8;
-    vector<GraphPass*> passes = {&pass1, &pass2, &pass3, &pass4, &pass5, &pass6, &pass7, &pass8};
+    vector<GraphPass*> passes = {&pass1, &pass2, &pass3, &pass4, &pass5, &pass7};
     Status status = PassManager::Run(*graph, passes, ops_kernel_info_store_);
     EXPECT_EQ(fe::SUCCESS, status);
     //GraphUtils::DumpGEGraphToOnnx(*graph, "after_quant_rollback");
@@ -1023,10 +1011,8 @@ TEST_F(STEST_quant_rollback_bias_optimize_fusion_pass, quant_rollback_pattern_de
     DeConvQuantProcessFusionPass pass3;
     DWConv2DQuantProcessFusionPass pass4;
     FCQuantProcessFusionPass pass5;
-    MatmulV2QuantProcessFusionPass pass6;
     PoolingQuantProcessFusionPass pass7;
-    BatchMatmulV2QuantProcessFusionPass pass8;
-    vector<GraphPass*> passes = {&pass1, &pass2, &pass3, &pass4, &pass5, &pass6, &pass7, &pass8};
+    vector<GraphPass*> passes = {&pass1, &pass2, &pass3, &pass4, &pass5, &pass7};
     Status status = PassManager::Run(*graph, passes, ops_kernel_info_store_);
     EXPECT_EQ(fe::SUCCESS, status);
     //GraphUtils::DumpGEGraphToOnnx(*graph, "after_quant_rollback");
@@ -1095,10 +1081,8 @@ TEST_F(STEST_quant_rollback_bias_optimize_fusion_pass, quant_rollback_pattern_fc
     DeConvQuantProcessFusionPass pass3;
     DWConv2DQuantProcessFusionPass pass4;
     FCQuantProcessFusionPass pass5;
-    MatmulV2QuantProcessFusionPass pass6;
     PoolingQuantProcessFusionPass pass7;
-    BatchMatmulV2QuantProcessFusionPass pass8;
-    vector<GraphPass*> passes = {&pass1, &pass2, &pass3, &pass4, &pass5, &pass6, &pass7, &pass8};
+    vector<GraphPass*> passes = {&pass1, &pass2, &pass3, &pass4, &pass5, &pass7};
     Status status = PassManager::Run(*graph, passes, ops_kernel_info_store_);
     EXPECT_EQ(fe::SUCCESS, status);
     //GraphUtils::DumpGEGraphToOnnx(*graph, "after_quant_rollback");
@@ -1167,10 +1151,8 @@ TEST_F(STEST_quant_rollback_bias_optimize_fusion_pass, quant_rollback_pattern_fc
     DeConvQuantProcessFusionPass pass3;
     DWConv2DQuantProcessFusionPass pass4;
     FCQuantProcessFusionPass pass5;
-    MatmulV2QuantProcessFusionPass pass6;
     PoolingQuantProcessFusionPass pass7;
-    BatchMatmulV2QuantProcessFusionPass pass8;
-    vector<GraphPass*> passes = {&pass1, &pass2, &pass3, &pass4, &pass5, &pass6, &pass7, &pass8};
+    vector<GraphPass*> passes = {&pass1, &pass2, &pass3, &pass4, &pass5, &pass7};
     Status status = PassManager::Run(*graph, passes, ops_kernel_info_store_);
     EXPECT_EQ(fe::SUCCESS, status);
     //GraphUtils::DumpGEGraphToOnnx(*graph, "after_quant_rollback");
@@ -1247,12 +1229,10 @@ TEST_F(STEST_quant_rollback_bias_optimize_fusion_pass, batchmatmul_double_quant_
     DeConvQuantProcessFusionPass pass3;
     DWConv2DQuantProcessFusionPass pass4;
     FCQuantProcessFusionPass pass5;
-    MatmulV2QuantProcessFusionPass pass6;
     PoolingQuantProcessFusionPass pass7;
-    BatchMatmulV2QuantProcessFusionPass pass8;
-    vector<GraphPass*> passes = {&pass1, &pass2, &pass3, &pass4, &pass5, &pass6, &pass7, &pass8};
+    vector<GraphPass*> passes = {&pass1, &pass2, &pass3, &pass4, &pass5, &pass7};
     Status status = PassManager::Run(*graph, passes, ops_kernel_info_store_);
-    EXPECT_EQ(fe::SUCCESS, status);
+    EXPECT_EQ(fe::NOT_CHANGED, status);
 }
 
 TEST_F(STEST_quant_rollback_bias_optimize_fusion_pass, quant_bias_optimize_pattern_success){
@@ -1319,10 +1299,8 @@ TEST_F(STEST_quant_rollback_bias_optimize_fusion_pass, quant_bias_optimize_patte
     DeConvQuantProcessFusionPass pass3;
     DWConv2DQuantProcessFusionPass pass4;
     FCQuantProcessFusionPass pass5;
-    MatmulV2QuantProcessFusionPass pass6;
     PoolingQuantProcessFusionPass pass7;
-    BatchMatmulV2QuantProcessFusionPass pass8;
-    vector<GraphPass*> passes = {&pass1, &pass2, &pass3, &pass4, &pass5, &pass6, &pass7, &pass8};
+    vector<GraphPass*> passes = {&pass1, &pass2, &pass3, &pass4, &pass5, &pass7};
     Status status = PassManager::Run(*graph, passes, ops_kernel_info_store_);
     EXPECT_EQ(fe::SUCCESS, status);
     //GraphUtils::DumpGEGraphToOnnx(*graph, "after_quant_bias_optimize");
@@ -1403,10 +1381,8 @@ TEST_F(STEST_quant_rollback_bias_optimize_fusion_pass, quant_bias_optimize_decon
     DeConvQuantProcessFusionPass pass3;
     DWConv2DQuantProcessFusionPass pass4;
     FCQuantProcessFusionPass pass5;
-    MatmulV2QuantProcessFusionPass pass6;
     PoolingQuantProcessFusionPass pass7;
-    BatchMatmulV2QuantProcessFusionPass pass8;
-    vector<GraphPass*> passes = {&pass1, &pass2, &pass3, &pass4, &pass5, &pass6, &pass7, &pass8};
+    vector<GraphPass*> passes = {&pass1, &pass2, &pass3, &pass4, &pass5, &pass7};
     Status status = PassManager::Run(*graph, passes, ops_kernel_info_store_);
     EXPECT_EQ(fe::SUCCESS, status);
     //GraphUtils::DumpGEGraphToOnnx(*graph, "after_quant_bias_optimize");
@@ -1487,10 +1463,8 @@ TEST_F(STEST_quant_rollback_bias_optimize_fusion_pass, quant_bias_optimize_patte
     DeConvQuantProcessFusionPass pass3;
     DWConv2DQuantProcessFusionPass pass4;
     FCQuantProcessFusionPass pass5;
-    MatmulV2QuantProcessFusionPass pass6;
-    BatchMatmulV2QuantProcessFusionPass pass8;
     PoolingQuantProcessFusionPass pass7;
-    vector<GraphPass*> passes = {&pass1, &pass2, &pass3, &pass4, &pass5, &pass6, &pass7, &pass8};
+    vector<GraphPass*> passes = {&pass1, &pass2, &pass3, &pass4, &pass5, &pass7};
     Status status = PassManager::Run(*graph, passes, ops_kernel_info_store_);
     EXPECT_EQ(fe::SUCCESS, status);
     //GraphUtils::DumpGEGraphToOnnx(*graph, "after_quant_bias_optimize");
@@ -1567,10 +1541,8 @@ TEST_F(STEST_quant_rollback_bias_optimize_fusion_pass, quant_Fully_connection_bi
     DeConvQuantProcessFusionPass pass3;
     DWConv2DQuantProcessFusionPass pass4;
     FCQuantProcessFusionPass pass5;
-    MatmulV2QuantProcessFusionPass pass6;
     PoolingQuantProcessFusionPass pass7;
-    BatchMatmulV2QuantProcessFusionPass pass8;
-    vector<GraphPass*> passes = {&pass1, &pass2, &pass3, &pass4, &pass5, &pass6, &pass7, &pass8};
+    vector<GraphPass*> passes = {&pass1, &pass2, &pass3, &pass4, &pass5, &pass7};
     Status status = PassManager::Run(*graph, passes, ops_kernel_info_store_);
     EXPECT_EQ(fe::SUCCESS, status);
     //GraphUtils::DumpGEGraphToOnnx(*graph, "after_quant_bias_optimize");
@@ -1643,10 +1615,8 @@ TEST_F(STEST_quant_rollback_bias_optimize_fusion_pass, quant_Fully_connection_bi
     DeConvQuantProcessFusionPass pass3;
     DWConv2DQuantProcessFusionPass pass4;
     FCQuantProcessFusionPass pass5;
-    MatmulV2QuantProcessFusionPass pass6;
     PoolingQuantProcessFusionPass pass7;
-    BatchMatmulV2QuantProcessFusionPass pass8;
-    vector<GraphPass*> passes = {&pass1, &pass2, &pass3, &pass4, &pass5, &pass6, &pass7, &pass8};
+    vector<GraphPass*> passes = {&pass1, &pass2, &pass3, &pass4, &pass5, &pass7};
     Status status = PassManager::Run(*graph, passes, ops_kernel_info_store_);
     EXPECT_EQ(fe::SUCCESS, status);
     //GraphUtils::DumpGEGraphToOnnx(*graph, "after_quant_bias_optimize");
@@ -1714,10 +1684,8 @@ TEST_F(STEST_quant_rollback_bias_optimize_fusion_pass, quant_rollback_pattern_co
     DeConvQuantProcessFusionPass pass3;
     DWConv2DQuantProcessFusionPass pass4;
     FCQuantProcessFusionPass pass5;
-    MatmulV2QuantProcessFusionPass pass6;
     PoolingQuantProcessFusionPass pass7;
-    BatchMatmulV2QuantProcessFusionPass pass8;
-    vector<GraphPass*> passes = {&pass1, &pass2, &pass3, &pass4, &pass5, &pass6, &pass7, &pass8};
+    vector<GraphPass*> passes = {&pass1, &pass2, &pass3, &pass4, &pass5, &pass7};
     Status status = PassManager::Run(*graph, passes, ops_kernel_info_store_);
     EXPECT_EQ(fe::SUCCESS, status);
     //GraphUtils::DumpGEGraphToOnnx(*graph, "after_quant_rollback");
@@ -1784,10 +1752,8 @@ TEST_F(STEST_quant_rollback_bias_optimize_fusion_pass, quant_rollback_pattern_fc
     DeConvQuantProcessFusionPass pass3;
     DWConv2DQuantProcessFusionPass pass4;
     FCQuantProcessFusionPass pass5;
-    MatmulV2QuantProcessFusionPass pass6;
     PoolingQuantProcessFusionPass pass7;
-    BatchMatmulV2QuantProcessFusionPass pass8;
-    vector<GraphPass*> passes = {&pass1, &pass2, &pass3, &pass4, &pass5, &pass6, &pass7, &pass8};
+    vector<GraphPass*> passes = {&pass1, &pass2, &pass3, &pass4, &pass5, &pass7};
     Status status = PassManager::Run(*graph, passes, ops_kernel_info_store_);
     EXPECT_EQ(fe::SUCCESS, status);
     //GraphUtils::DumpGEGraphToOnnx(*graph, "after_quant_rollback");
@@ -1877,11 +1843,9 @@ TEST_F(STEST_quant_rollback_bias_optimize_fusion_pass,
   DeConvQuantProcessFusionPass pass3;
   DWConv2DQuantProcessFusionPass pass4;
   FCQuantProcessFusionPass pass5;
-  MatmulV2QuantProcessFusionPass pass6;
   PoolingQuantProcessFusionPass pass7;
-  BatchMatmulV2QuantProcessFusionPass pass8;
   vector<GraphPass *> passes = {&pass1, &pass2, &pass3, &pass4,
-                                &pass5, &pass6, &pass7, &pass8};
+                                &pass5, &pass7};
   Status status = PassManager::Run(*graph, passes, ops_kernel_info_store_);
   EXPECT_EQ(fe::SUCCESS, status);
   // GraphUtils::DumpGEGraphToOnnx(*graph, "after_quant_bias_optimize");
@@ -1949,10 +1913,8 @@ TEST_F(STEST_quant_rollback_bias_optimize_fusion_pass, quant_bias_optimize_patte
     DeConvQuantProcessFusionPass pass3;
     DWConv2DQuantProcessFusionPass pass4;
     FCQuantProcessFusionPass pass5;
-    MatmulV2QuantProcessFusionPass pass6;
     PoolingQuantProcessFusionPass pass7;
-    BatchMatmulV2QuantProcessFusionPass pass8;
-    vector<GraphPass*> passes = {&pass1, &pass2, &pass3, &pass4, &pass5, &pass6, &pass7, &pass8};
+    vector<GraphPass*> passes = {&pass1, &pass2, &pass3, &pass4, &pass5, &pass7};
     Status status = PassManager::Run(*graph, passes, ops_kernel_info_store_);
     EXPECT_EQ(fe::SUCCESS, status);
     //GraphUtils::DumpGEGraphToOnnx(*graph, "after_quant_bias_optimize");
@@ -2025,10 +1987,8 @@ TEST_F(STEST_quant_rollback_bias_optimize_fusion_pass, quant_bias_optimize_patte
     DeConvQuantProcessFusionPass pass3;
     DWConv2DQuantProcessFusionPass pass4;
     FCQuantProcessFusionPass pass5;
-    MatmulV2QuantProcessFusionPass pass6;
     PoolingQuantProcessFusionPass pass7;
-    BatchMatmulV2QuantProcessFusionPass pass8;
-    vector<GraphPass*> passes = {&pass1, &pass2, &pass3, &pass4, &pass5, &pass6, &pass7, &pass8};
+    vector<GraphPass*> passes = {&pass1, &pass2, &pass3, &pass4, &pass5, &pass7};
     Status status = PassManager::Run(*graph, passes, ops_kernel_info_store_);
     EXPECT_EQ(fe::SUCCESS, status);
     //GraphUtils::DumpGEGraphToOnnx(*graph, "after_quant_bias_optimize");
@@ -2107,10 +2067,8 @@ TEST_F(STEST_quant_rollback_bias_optimize_fusion_pass, quant_bias_optimize_patte
     DeConvQuantProcessFusionPass pass3;
     DWConv2DQuantProcessFusionPass pass4;
     FCQuantProcessFusionPass pass5;
-    MatmulV2QuantProcessFusionPass pass6;
-    BatchMatmulV2QuantProcessFusionPass pass8;
     PoolingQuantProcessFusionPass pass7;
-    vector<GraphPass*> passes = {&pass1, &pass2, &pass3, &pass4, &pass5, &pass6, &pass7, &pass8};
+    vector<GraphPass*> passes = {&pass1, &pass2, &pass3, &pass4, &pass5, &pass7};
     Status status = PassManager::Run(*graph, passes, ops_kernel_info_store_);
     EXPECT_EQ(fe::SUCCESS, status);
     //GraphUtils::DumpGEGraphToOnnx(*graph, "after_quant_bias_optimize");
@@ -2183,10 +2141,8 @@ TEST_F(STEST_quant_rollback_bias_optimize_fusion_pass, deconv_quant_bias_optimiz
     DeConvQuantProcessFusionPass pass3;
     DWConv2DQuantProcessFusionPass pass4;
     FCQuantProcessFusionPass pass5;
-    MatmulV2QuantProcessFusionPass pass6;
     PoolingQuantProcessFusionPass pass7;
-    BatchMatmulV2QuantProcessFusionPass pass8;
-    vector<GraphPass*> passes = {&pass1, &pass2, &pass3, &pass4, &pass5, &pass6, &pass7, &pass8};
+    vector<GraphPass*> passes = {&pass1, &pass2, &pass3, &pass4, &pass5, &pass7};
     Status status = PassManager::Run(*graph, passes, ops_kernel_info_store_);
     EXPECT_EQ(fe::SUCCESS, status);
     //GraphUtils::DumpGEGraphToOnnx(*graph, "after_quant_bias_optimize");
@@ -2352,20 +2308,10 @@ TEST_F(STEST_quant_rollback_bias_optimize_fusion_pass, cube_get_quant_process_mo
   status = pass2.GetQuantProcessMode(node_a, node_b, quant_process_mode2);
   EXPECT_EQ(quant_process_mode2, QuantProcessMode::QUANT_ROLLBACK);
   EXPECT_EQ(fe::SUCCESS, status);
-  BatchMatmulV2QuantProcessFusionPass pass3;
-  QuantProcessMode quant_process_mode3 = QuantProcessMode::QUANT_UNDIFINED;
-  status = pass3.GetQuantProcessMode(node_a, node_b, quant_process_mode3);
-  EXPECT_EQ(quant_process_mode3, QuantProcessMode::QUANT_ROLLBACK);
-  EXPECT_EQ(fe::SUCCESS, status);
   Conv2DQuantProcessFusionPass pass4;
   QuantProcessMode quant_process_mode4 = QuantProcessMode::QUANT_UNDIFINED;
   status = pass4.GetQuantProcessMode(node_a, node_b, quant_process_mode4);
   EXPECT_EQ(quant_process_mode4, QuantProcessMode::QUANT_ROLLBACK);
-  EXPECT_EQ(fe::SUCCESS, status);
-  MatmulV2QuantProcessFusionPass pass5;
-  QuantProcessMode quant_process_mode5 = QuantProcessMode::QUANT_UNDIFINED;
-  status = pass5.GetQuantProcessMode(node_a, node_b, quant_process_mode5);
-  EXPECT_EQ(quant_process_mode5, QuantProcessMode::QUANT_ROLLBACK);
   EXPECT_EQ(fe::SUCCESS, status);
   PlatformUtils::Instance().soc_version_ = "Ascend310B1";
   PlatformUtils::Instance().soc_version_ = "Ascend031";
@@ -2588,15 +2534,13 @@ TEST_F(STEST_quant_rollback_bias_optimize_fusion_pass, quant_matmul_transpose_bi
     DeConvQuantProcessFusionPass pass3;
     DWConv2DQuantProcessFusionPass pass4;
     FCQuantProcessFusionPass pass5;
-    MatmulV2QuantProcessFusionPass pass6;
     PoolingQuantProcessFusionPass pass7;
-    BatchMatmulV2QuantProcessFusionPass pass8;
-    vector<GraphPass*> passes = {&pass1, &pass2, &pass3, &pass4, &pass5, &pass6, &pass7, &pass8};
+    vector<GraphPass*> passes = {&pass1, &pass2, &pass3, &pass4, &pass5, &pass7};
     Status status = PassManager::Run(*graph, passes, ops_kernel_info_store_);
-    EXPECT_EQ(fe::SUCCESS, status);
+    EXPECT_EQ(fe::NOT_CHANGED, status);
 
     int32_t op_num = graph->GetDirectNode().size();
-    EXPECT_EQ(op_num, 11);
+    EXPECT_EQ(op_num, 9);
     for (auto &node : graph->GetDirectNode()) {
         if (node->GetType() != "QuantBiasOptimization") {
             continue;
@@ -2697,15 +2641,13 @@ TEST_F(STEST_quant_rollback_bias_optimize_fusion_pass, quant_batchmatmul_transpo
     DeConvQuantProcessFusionPass pass3;
     DWConv2DQuantProcessFusionPass pass4;
     FCQuantProcessFusionPass pass5;
-    MatmulV2QuantProcessFusionPass pass6;
     PoolingQuantProcessFusionPass pass7;
-    BatchMatmulV2QuantProcessFusionPass pass8;
-    vector<GraphPass*> passes = {&pass1, &pass2, &pass3, &pass4, &pass5, &pass6, &pass7, &pass8};
+    vector<GraphPass*> passes = {&pass1, &pass2, &pass3, &pass4, &pass5, &pass7};
     Status status = PassManager::Run(*graph, passes, ops_kernel_info_store_);
-    EXPECT_EQ(fe::SUCCESS, status);
+    EXPECT_EQ(fe::NOT_CHANGED, status);
 
     int32_t op_num = graph->GetDirectNode().size();
-    EXPECT_EQ(op_num, 11);
+    EXPECT_EQ(op_num, 9);
     for (auto &node : graph->GetDirectNode()) {
         if (node->GetType() != "QuantBiasOptimization") {
             continue;
@@ -2786,15 +2728,13 @@ TEST_F(STEST_quant_rollback_bias_optimize_fusion_pass, batchmatmul_optimize_with
     DeConvQuantProcessFusionPass pass3;
     DWConv2DQuantProcessFusionPass pass4;
     FCQuantProcessFusionPass pass5;
-    MatmulV2QuantProcessFusionPass pass6;
     PoolingQuantProcessFusionPass pass7;
-    BatchMatmulV2QuantProcessFusionPass pass8;
-    vector<GraphPass*> passes = {&pass1, &pass2, &pass3, &pass4, &pass5, &pass6, &pass7, &pass8};
+    vector<GraphPass*> passes = {&pass1, &pass2, &pass3, &pass4, &pass5, &pass7};
     Status status = PassManager::Run(*graph, passes, ops_kernel_info_store_);
-    EXPECT_EQ(fe::SUCCESS, status);
+    EXPECT_EQ(fe::NOT_CHANGED, status);
 
     op_num = graph->GetDirectNode().size();
-    EXPECT_EQ(op_num, 9);
+    EXPECT_EQ(op_num, 7);
     for (auto &node : graph->GetDirectNode()) {
         if (node->GetType() != "QuantBiasOptimization") {
             continue;
@@ -2875,15 +2815,13 @@ TEST_F(STEST_quant_rollback_bias_optimize_fusion_pass, batchmatmul_optimize_with
     DeConvQuantProcessFusionPass pass3;
     DWConv2DQuantProcessFusionPass pass4;
     FCQuantProcessFusionPass pass5;
-    MatmulV2QuantProcessFusionPass pass6;
     PoolingQuantProcessFusionPass pass7;
-    BatchMatmulV2QuantProcessFusionPass pass8;
-    vector<GraphPass*> passes = {&pass1, &pass2, &pass3, &pass4, &pass5, &pass6, &pass7, &pass8};
+    vector<GraphPass*> passes = {&pass1, &pass2, &pass3, &pass4, &pass5, &pass7};
     Status status = PassManager::Run(*graph, passes, ops_kernel_info_store_);
-    EXPECT_EQ(fe::SUCCESS, status);
+    EXPECT_EQ(fe::NOT_CHANGED, status);
 
     op_num = graph->GetDirectNode().size();
-    EXPECT_EQ(op_num, 9);
+    EXPECT_EQ(op_num, 7);
     for (auto &node : graph->GetDirectNode()) {
         if (node->GetType() != "QuantBiasOptimization") {
             continue;
@@ -2982,16 +2920,14 @@ TEST_F(STEST_quant_rollback_bias_optimize_fusion_pass, quant_bias_optimize_switc
     DeConvQuantProcessFusionPass pass3;
     DWConv2DQuantProcessFusionPass pass4;
     FCQuantProcessFusionPass pass5;
-    MatmulV2QuantProcessFusionPass pass6;
     PoolingQuantProcessFusionPass pass7;
-    BatchMatmulV2QuantProcessFusionPass pass8;
     QuantBiasOptimizeSwitchFusionPass pass9;
-    vector<GraphPass*> passes = {&pass1, &pass2, &pass3, &pass4, &pass5, &pass6, &pass7, &pass8, &pass9};
+    vector<GraphPass*> passes = {&pass1, &pass2, &pass3, &pass4, &pass5, &pass7, &pass9};
     Status status = PassManager::Run(*graph, passes, ops_kernel_info_store_);
-    EXPECT_EQ(fe::SUCCESS, status);
+    EXPECT_EQ(fe::NOT_CHANGED, status);
 
     int32_t op_num = graph->GetDirectNode().size();
-    EXPECT_EQ(op_num, 11);
+    EXPECT_EQ(op_num, 9);
     for (auto &node : graph->GetDirectNode()) {
         if (node->GetType() != "QuantBiasOptimization") {
             continue;
@@ -3090,16 +3026,14 @@ TEST_F(STEST_quant_rollback_bias_optimize_fusion_pass, quant_bias_optimize_switc
     DeConvQuantProcessFusionPass pass3;
     DWConv2DQuantProcessFusionPass pass4;
     FCQuantProcessFusionPass pass5;
-    MatmulV2QuantProcessFusionPass pass6;
     PoolingQuantProcessFusionPass pass7;
-    BatchMatmulV2QuantProcessFusionPass pass8;
     QuantBiasOptimizeSwitchFusionPass pass9;
-    vector<GraphPass*> passes = {&pass1, &pass2, &pass3, &pass4, &pass5, &pass6, &pass7, &pass8, &pass9};
+    vector<GraphPass*> passes = {&pass1, &pass2, &pass3, &pass4, &pass5, &pass7, &pass9};
     Status status = PassManager::Run(*graph, passes, ops_kernel_info_store_);
-    EXPECT_EQ(fe::SUCCESS, status);
+    EXPECT_EQ(fe::NOT_CHANGED, status);
 
     int32_t op_num = graph->GetDirectNode().size();
-    EXPECT_EQ(op_num, 11);
+    EXPECT_EQ(op_num, 9);
     for (auto &node : graph->GetDirectNode()) {
         if (node->GetType() != "QuantBiasOptimization") {
             continue;

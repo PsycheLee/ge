@@ -24,9 +24,9 @@ class StreamL2Info {
   StreamL2Info &operator=(const StreamL2Info &) = delete;
   static StreamL2Info& Instance();
 
-  Status GetStreamL2Info(const rtStream_t &stream_id, const std::string &node_name, TaskL2Info *&l2_data,
+  Status GetStreamL2Info(const int64_t &stream_id, const std::string &node_name, TaskL2Info *&l2_data,
                          const std::string &batch_label);
-  Status SetStreamL2Info(const rtStream_t &stream_id, TaskL2InfoMap &l2_alloc_res, const std::string &batch_label);
+  Status SetStreamL2Info(const int64_t &stream_id, TaskL2InfoMap &l2_alloc_res, const std::string &batch_label);
 
  private:
   StreamL2Info();

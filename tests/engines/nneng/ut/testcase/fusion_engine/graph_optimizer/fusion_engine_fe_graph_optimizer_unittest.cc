@@ -4561,3 +4561,15 @@ TEST_F(UTEST_fusion_engine_fe_graph_optimizer, compile_level_heavy_prop_test1) {
   EXPECT_EQ(ret, fe::SUCCESS);
   ge::GetThreadLocalContext().GetOo().working_opt_names_to_value_.clear();
 }
+
+TEST_F(UTEST_fusion_engine_fe_graph_optimizer, optimize_stream_graph_success)
+{
+  auto graph = std::make_shared<ComputeGraph>("test");
+  CreateTwoOpDescGraph(graph);
+  auto fe_graph_optimizer_ptr = std::make_shared<FEGraphOptimizer>(ops_kernel_info_store_ptr_, AI_CORE_NAME);
+  fe_graph_optimizer_ptr->init_flag_ = true;
+  fe_graph_optimizer_ptr->l2_optimize_ptr_ = std::make_shared<L2Optimizer>(AI_CORE_NAME);
+  ge::RunContext context_;
+  Status status = fe_graph_optimizer_ptr->OptimizeStreamGraph(*graph, context_);
+  EXPECT_EQ(fe::SUCCESS, status);
+}

@@ -159,12 +159,12 @@ void TbeTaskBuilderAdapter::DealInputOutputL2DataMap(const L2FusionDataMap_t &l2
 Status TbeTaskBuilderAdapter::SaveTeCoreL2FlowDataForL2Buffer(int32_t input_num, int32_t output_num, uint64_t cur_ptr,
                                                               const void *x[], const void *y[], rtL2Ctrl_t &tel2ctrl,
                                                               uint32_t l2_args_size, uint32_t workspace_num) {
-  FE_CHECK_NOTNULL(context_.stream);
   TaskL2Info *l2_data = nullptr;
   (void)memset_s(&tel2ctrl, sizeof(rtL2Ctrl_t), 0, sizeof(rtL2Ctrl_t));
   std::string batch_label = "Batch_-1";
   (void)ge::AttrUtils::GetStr(node_.GetOpDesc(), ge::ATTR_NAME_BATCH_LABEL, batch_label);
-  Status ret = StreamL2Info::Instance().GetStreamL2Info(context_.stream, node_.GetName(), l2_data, batch_label);
+  int64_t stream_id = node_.GetOpDesc()->GetStreamId();
+  Status ret = StreamL2Info::Instance().GetStreamL2Info(stream_id, node_.GetName(), l2_data, batch_label);
   if ((ret == SUCCESS) && (l2_data != nullptr)) {
     FE_LOGI("Node[type=%s,name=%s]: find the l2 data form stream_l2_map.", node_.GetType().c_str(),
             node_.GetName().c_str());

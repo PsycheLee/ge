@@ -1415,9 +1415,11 @@ TEST_F(l2_optimizer_st, test_conv1_conv2_relu_eltw_relu_conv3_split_batch)
     config_inst.Initialize(options);
     //configure.SetNeedL2Fusion(true);
     L2Optimizer l2_opt(fe::VECTOR_CORE_NAME);
-    rtStream_t streamId = new rtStream_t();
+    auto nodes = modelgraph->GetDirectNode();
+    auto op_desc = nodes.at(0)->GetOpDesc();
+    EXPECT_NE(op_desc, nullptr);
+    int64_t streamId = op_desc->GetStreamId();
     EXPECT_EQ(fe::SUCCESS, l2_opt.GetL2DataAlloc((*modelgraph), 0, streamId));
-    delete streamId;
 }
 
 TEST_F(l2_optimizer_st, update_input_for_l2_fusion)
@@ -1445,7 +1447,11 @@ TEST_F(l2_optimizer_st, alloc_l2_buffer_info_for_refer_op_case1)
   PlatformUtils::Instance().pm_item_vec_[static_cast<size_t>(PlatformUtils::PlatformInfoItem::L2Type)] = static_cast<int64_t>(L2Type::Buff);
   // data -> sinh -> scatter -> assign -> square -> end
   ge::ComputeGraphPtr graph = CreateReferOpGraph(1);
-  rtStream_t streamId = new rtStream_t();
+
+  auto nodes = graph->GetDirectNode();
+  auto op_desc = nodes.at(0)->GetOpDesc();
+  EXPECT_NE(op_desc, nullptr);
+  int64_t streamId = op_desc->GetStreamId();
   Status ret = l2_optimize_ptr_->GetL2DataAlloc(*graph, 0, streamId);
   EXPECT_EQ(fe::SUCCESS, ret);
   TaskL2Info *su_l2_data = nullptr;
@@ -1476,7 +1482,10 @@ TEST_F(l2_optimizer_st, alloc_l2_buffer_info_for_refer_op_case2)
   PlatformUtils::Instance().pm_item_vec_[static_cast<size_t>(PlatformUtils::PlatformInfoItem::L2Type)] = static_cast<int64_t>(L2Type::Buff);
   // data -> scatter -> assign -> square -> sinh -> end
   ge::ComputeGraphPtr graph = CreateReferOpGraph(2);
-  rtStream_t streamId = new rtStream_t();
+  auto nodes = graph->GetDirectNode();
+  auto op_desc = nodes.at(0)->GetOpDesc();
+  EXPECT_NE(op_desc, nullptr);
+  int64_t streamId = op_desc->GetStreamId();
   Status ret = l2_optimize_ptr_->GetL2DataAlloc(*graph, 0, streamId);
   EXPECT_EQ(fe::SUCCESS, ret);
   TaskL2Info *su_l2_data = nullptr;
@@ -1499,7 +1508,10 @@ TEST_F(l2_optimizer_st, alloc_l2_buffer_info_for_refer_op_case3)
   PlatformUtils::Instance().pm_item_vec_[static_cast<size_t>(PlatformUtils::PlatformInfoItem::L2Type)] = static_cast<int64_t>(L2Type::Buff);
   // data -> scatter -> square -> assign -> sinh -> end
   ge::ComputeGraphPtr graph = CreateReferOpGraph(3);
-  rtStream_t streamId = new rtStream_t();
+  auto nodes = graph->GetDirectNode();
+  auto op_desc = nodes.at(0)->GetOpDesc();
+  EXPECT_NE(op_desc, nullptr);
+  int64_t streamId = op_desc->GetStreamId();
   Status ret = l2_optimize_ptr_->GetL2DataAlloc(*graph, 0, streamId);
   EXPECT_EQ(fe::SUCCESS, ret);
   TaskL2Info *su_l2_data = nullptr;
@@ -1525,7 +1537,10 @@ TEST_F(l2_optimizer_st, alloc_l2_buffer_info_for_refer_op_case4)
   PlatformUtils::Instance().pm_item_vec_[static_cast<size_t>(PlatformUtils::PlatformInfoItem::L2Type)] = static_cast<int64_t>(L2Type::Buff);
   // data -> square -> sinh -> scatter -> assign -> end
   ge::ComputeGraphPtr graph = CreateReferOpGraph(4);
-  rtStream_t streamId = new rtStream_t();
+  auto nodes = graph->GetDirectNode();
+  auto op_desc = nodes.at(0)->GetOpDesc();
+  EXPECT_NE(op_desc, nullptr);
+  int64_t streamId = op_desc->GetStreamId();
   Status ret = l2_optimize_ptr_->GetL2DataAlloc(*graph, 0, streamId);
   EXPECT_EQ(fe::SUCCESS, ret);
   TaskL2Info *su_l2_data = nullptr;
@@ -1553,7 +1568,10 @@ TEST_F(l2_optimizer_st, alloc_l2_buffer_info_for_refer_op_case5)
   PlatformUtils::Instance().pm_item_vec_[static_cast<size_t>(PlatformUtils::PlatformInfoItem::L2Type)] = static_cast<int64_t>(L2Type::Buff);
   // data -> square -> assign -> sinh -> scatter -> end
   ge::ComputeGraphPtr graph = CreateReferOpGraph(5);
-  rtStream_t streamId = new rtStream_t();
+  auto nodes = graph->GetDirectNode();
+  auto op_desc = nodes.at(0)->GetOpDesc();
+  EXPECT_NE(op_desc, nullptr);
+  int64_t streamId = op_desc->GetStreamId();
   Status ret = l2_optimize_ptr_->GetL2DataAlloc(*graph, 0, streamId);
   EXPECT_EQ(fe::SUCCESS, ret);
   TaskL2Info *su_l2_data = nullptr;
@@ -1585,7 +1603,10 @@ TEST_F(l2_optimizer_st, alloc_l2_buffer_info_for_refer_op_case6)
   PlatformUtils::Instance().pm_item_vec_[static_cast<size_t>(PlatformUtils::PlatformInfoItem::L2Type)] = static_cast<int64_t>(L2Type::Buff);
   // //data -> sinh -> assign -> square/square1 -> scatter -> end
   ge::ComputeGraphPtr graph = CreateReferOpGraph(6);
-  rtStream_t streamId = new rtStream_t();
+  auto nodes = graph->GetDirectNode();
+  auto op_desc = nodes.at(0)->GetOpDesc();
+  EXPECT_NE(op_desc, nullptr);
+  int64_t streamId = op_desc->GetStreamId();
   Status ret = l2_optimize_ptr_->GetL2DataAlloc(*graph, 0, streamId);
   EXPECT_EQ(fe::SUCCESS, ret);
   TaskL2Info *su_l2_data = nullptr;

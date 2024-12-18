@@ -46,6 +46,7 @@
 
 namespace fe {
 namespace {
+constexpr int64_t kInvalidStreamId = -1;
 bool NeedDisableVector(const ge::NodePtr node_ptr) {
   if (Configuration::Instance(AI_CORE_NAME).IsEnableVirtualType()) {
     return true;
@@ -56,7 +57,7 @@ bool NeedDisableVector(const ge::NodePtr node_ptr) {
   }
   return false;
 }
-} // namespace
+}  // namespace
 
 const string kStageInit = "[GraphOpt][Init]";
 const string kStagePrepare = "[GraphOpt][Prepare]";
@@ -1681,9 +1682,9 @@ Status FEGraphOptimizer::OptimizeStreamGraph(ge::ComputeGraph& stream_graph, con
     FE_LOGW("OptimizeStreamGraph is not allowed, initialize first is necessary.");
     return FAILED;
   }
-
+  int64_t stream_id = kInvalidStreamId;
   // if find any unknown shape node, return success
-  for (auto& node_ptr : stream_graph.GetDirectNode()) {
+  for (auto &node_ptr : stream_graph.GetDirectNode()) {
     bool unknown_shape = true;
     if (ge::NodeUtils::GetNodeUnknownShapeStatus(*(node_ptr.get()), unknown_shape) == ge::GRAPH_SUCCESS) {
       if (unknown_shape) {
@@ -1691,13 +1692,16 @@ Status FEGraphOptimizer::OptimizeStreamGraph(ge::ComputeGraph& stream_graph, con
         return SUCCESS;
       }
     }
+    if (node_ptr->GetOpDesc()->GetStreamId() != kInvalidStreamId) {
+      stream_id = node_ptr->GetOpDesc()->GetStreamId();
+    }
   }
   // choose L2 cache or L2 buffer mode, if L2 buffer mode, dynamic batch judge
   FE_CHECK(l2_optimize_ptr_ == nullptr, REPORT_FE_ERROR("[GraphOpt][OptStream] l2OptimizePtr_ is null."),
            return fe::FAILED);
   Status ret = l2_optimize_ptr_->GetL2DataAlloc(stream_graph,
                                                 static_cast<uint64_t>(reinterpret_cast<uintptr_t>(context.dataMemBase)),
-                                                context.stream);
+                                                stream_id);
   if (ret != SUCCESS) {
     REPORT_FE_ERROR("[GraphOpt][OptStream][GetL2DataAlloc] GetL2DataAlloc failed, graph[%s].",
                     stream_graph.GetName().c_str());
