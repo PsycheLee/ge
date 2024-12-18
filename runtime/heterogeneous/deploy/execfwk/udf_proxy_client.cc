@@ -159,9 +159,6 @@ Status UdfProxyClient::LoadProcess(const deployer::ExecutorRequest_BatchLoadMode
   GE_CHK_STATUS_RET(ForkAndInit(load_model_desc, group_name, msg_file_path, child_pid),
                     "Failed to fork child process.");
   const int32_t device_id = GetDeviceId();
-  GE_CHK_STATUS_RET(
-      MemoryGroupManager::GetInstance().RemoteMemGrpAddProc(device_id, group_name, child_pid, false, true),
-      "Failed to add group[%s] to process[%d], device id[%d].", group_name.c_str(), child_pid, device_id);
   GEEVENT("Fork udf process to load model on executor success. "
           "model_type = %s, pid = %d, graph_id = %u, deployer pid = %d, device_id = %d.",
           PNE_ID_UDF.c_str(), child_pid, load_model_desc.graph_id(), GetDeployerPid(), device_id);
@@ -209,6 +206,14 @@ Status UdfProxyClient::ForkChildProcess(const deployer::ExecutorRequest_LoadMode
                     model_path.c_str(), static_cast<int32_t>(params.is_builtin));
   GELOGI("for child process success, model_path=%s, is_builtin=%d", model_path.c_str(),
          static_cast<int32_t>(params.is_builtin));
+  return SUCCESS;
+}
+
+Status UdfProxyClient::DoMemGrpAddProc(const std::string &group_name, const pid_t child_pid) {
+  const int32_t device_id = GetDeviceId();
+  GE_CHK_STATUS_RET(
+      MemoryGroupManager::GetInstance().RemoteMemGrpAddProc(device_id, group_name, child_pid, false, true),
+      "Failed to add group[%s] to process[%d], device id[%d].", group_name.c_str(), child_pid, device_id);
   return SUCCESS;
 }
 }  // namespace ge
