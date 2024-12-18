@@ -35,7 +35,7 @@ TEST(MatDataTest, ConstructorMemoryAllocationFailure) {
 }
 
 TEST(MatDataTest, MatDataTest_ConstructorMemoryAllocationFailure1_Test) {
-  EXPECT_THROW(MatData<int> mat(1000000000 * 1000000000, 1000000000), std::bad_array_new_length);
+  EXPECT_THROW(MatData<int> mat(-1, 1000000000), std::bad_array_new_length);
 }
 
 TEST(MatDataTest, CopyConstructorInvalidMatData) {

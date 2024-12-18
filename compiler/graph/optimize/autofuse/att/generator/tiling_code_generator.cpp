@@ -19,6 +19,11 @@
 #include "log.h"
 #include "base/att_const_values.h"
 #include "tiling_data_gen/tiling_data_generator.h"
+
+inline std::string EnsureTrailingSlash(const std::string& path) {
+  return path.back() == '/' ? path : path + "/";
+}
+
 namespace att {
 
 Status TilingCodeGenerator::GenTilingCode(const std::string &op_type, const TilingModelInfo &model_infos,
@@ -36,13 +41,13 @@ Status TilingCodeGenerator::GenTilingCode(const std::string &op_type, const Tili
     }
     tiling_dumper.AddLine(tiling_res.at(config.tiling_data_type_name));
     if (!config.path.empty()) {
-      tiling_dumper.SaveToFile(config.path + kDefaultTilingDataFileName);
+      tiling_dumper.SaveToFile(EnsureTrailingSlash(config.path) + kDefaultTilingDataFileName);
     }
   }
   tiling_dumper.Reset();
   tiling_dumper.AddLine(tiling_res.at(kTilingFuncIdentify));
   if (!config.path.empty()) {
-    tiling_dumper.SaveToFile(config.path + kDefaultTilingFuncFileName);
+    tiling_dumper.SaveToFile(EnsureTrailingSlash(config.path) + kDefaultTilingFuncFileName);
   }
   return SUCCESS;
 }

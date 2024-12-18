@@ -13,9 +13,9 @@
 
 using namespace att;
 namespace {
-constexpr char *kTilingDataPath = "./test/sample/gen_data_st/tiling_data.h";
-constexpr char *kTilingFuncPath = "./test/sample/gen_data_st/tiling_func.cpp";
-constexpr char *kInputJsonFile = "./test/sample/gen_data_st/input_shapes.json";
+constexpr const char *kTilingDataPath = "./test/sample/gen_data_st/tiling_data.h";
+constexpr const char *kTilingFuncPath = "./test/sample/gen_data_st/tiling_func.cpp";
+constexpr const char *kInputJsonFile = "./test/sample/gen_data_st/input_shapes.json";
 }
 class TestAttE2e : public ::testing::Test {
  public:
