@@ -930,7 +930,7 @@ ge::Status ExecutorDumper::SetDumpFlagForFfts(const std::string &kernel_type, co
   GE_ASSERT_NOTNULL(task_info);
   GE_ASSERT_NOTNULL(ctx_ids);
   GE_ASSERT_NOTNULL(set_ctx_dump_flag_callback);
-  
+
   const auto compute_node_info = static_cast<const ComputeNodeInfo *>(node->context.compute_node_info);
   GE_ASSERT_NOTNULL(compute_node_info);
   const auto dump_properties = ge::DumpManager::GetInstance().GetDumpProperties(ge::kInferSessionId);
@@ -953,7 +953,7 @@ ge::Status ExecutorDumper::SetDumpFlagForFfts(const std::string &kernel_type, co
   return ge::SUCCESS;
 }
 
-ge::Status ExecutorDumper::FillDumpInfoByKernel(const Node &node, bool is_exception_dump) {
+ge::Status ExecutorDumper::FillExtraOpInfo(const Node &node) {
   const auto ctx = &node.context;
   const auto compute_node_info = static_cast<const ComputeNodeInfo *>(ctx->compute_node_info);
   if (compute_node_info == nullptr) {
@@ -964,21 +964,35 @@ ge::Status ExecutorDumper::FillDumpInfoByKernel(const Node &node, bool is_except
   GE_ASSERT_NOTNULL(kernel_extend_info);
   const auto kernel_type = kernel_extend_info->GetKernelType();
   ge::Status ret = ge::SUCCESS;
-  if (is_exception_dump) {
-    const auto filler = exe_node_id_to_exception_dump_filler_[node.node_id];
-    if (filler != nullptr) {
-      ret = filler(reinterpret_cast<const KernelContext *>(ctx),
-                   static_cast<ExceptionDumpInfoWrapper &>(node_names_to_exception_dump_unit_wrappers_[node_name]));
-      GELOGD("Exception dump filler result %u, node %s, kernel %s.", ret, node_name, kernel_type);
-    }
-  } else {
-    const auto filler = exe_node_id_to_data_dump_filler_[node.node_id];
-    if (filler != nullptr) {
-      ret = filler(reinterpret_cast<const KernelContext *>(ctx),
-                   static_cast<DataDumpInfoWrapper &>(node_names_to_dump_unit_wrappers_[node_name]));
-      GELOGD("Dump filler result %u, node %s, kernel %s.", ret, node_name, kernel_type);
-    }
+  const auto filler = exe_node_id_to_exception_dump_filler_[node.node_id];
+  if (filler != nullptr) {
+    ret = filler(reinterpret_cast<const KernelContext *>(ctx),
+                  static_cast<ExceptionDumpInfoWrapper &>(node_names_to_exception_dump_unit_wrappers_[node_name]));
+    GELOGD("Exception dump filler result %u, node %s, kernel %s.", ret, node_name, kernel_type);
   }
+
+  GE_ASSERT_SUCCESS(ret, "Dump filler failed, node %s, kernel %s.", node_name, kernel_type);
+  return ret;
+}
+
+ge::Status ExecutorDumper::FillDumpInfoByKernel(const Node &node) {
+  const auto ctx = &node.context;
+  const auto compute_node_info = static_cast<const ComputeNodeInfo *>(ctx->compute_node_info);
+  if (compute_node_info == nullptr) {
+    return ge::SUCCESS;
+  }
+  const auto node_name = compute_node_info->GetNodeName();
+  const auto kernel_extend_info = static_cast<const KernelExtendInfo *>(node.context.kernel_extend_info);
+  GE_ASSERT_NOTNULL(kernel_extend_info);
+  const auto kernel_type = kernel_extend_info->GetKernelType();
+  ge::Status ret = ge::SUCCESS;
+  const auto filler = exe_node_id_to_data_dump_filler_[node.node_id];
+  if (filler != nullptr) {
+    ret = filler(reinterpret_cast<const KernelContext *>(ctx),
+                  static_cast<DataDumpInfoWrapper &>(node_names_to_dump_unit_wrappers_[node_name]));
+    GELOGD("Dump filler result %u, node %s, kernel %s.", ret, node_name, kernel_type);
+  }
+
   GE_ASSERT_SUCCESS(ret, "Dump filler failed, node %s, kernel %s.", node_name, kernel_type);
   return ret;
 }
@@ -1054,7 +1068,7 @@ ge::Status ExecutorDumper::DataDump(const Node *node, ExecutorEvent event) {
   return ge::SUCCESS;
 }
 
-ge::Status ExecutorDumper::FillExtraOpInfo(const Node &node) {
+ge::Status ExecutorDumper::FillExceptionDumpInfoByKernel(const Node &node) {
   const ComputeNodeInfo *compute_node_info = reinterpret_cast<const ComputeNodeInfo *>(node.context.compute_node_info);
   if (compute_node_info == nullptr) {
     return ge::SUCCESS;
@@ -1071,7 +1085,7 @@ ge::Status ExecutorDumper::FillExtraOpInfo(const Node &node) {
   auto extra_op_info = &node_names_to_extra_ops_[node_name];
   node_names_to_exception_dump_unit_wrappers_[node_name] = ge::ExecutorExceptionDumpInfoWrapper(extra_op_info);
   GE_ASSERT_SUCCESS(FillDumpInfoByKernel(node));
-  GE_ASSERT_SUCCESS(FillDumpInfoByKernel(node, true));
+  GE_ASSERT_SUCCESS(FillExtraOpInfo(node));
   return PrepareExceptionDump(ext_info->GetKernelType(), iter->second, *extra_op_info);
 }
 
@@ -1113,8 +1127,7 @@ ge::Status ExecutorDumper::PrepareExceptionDump(const char *kernel_type, NodeDum
   return ge::SUCCESS;
 }
 
-ge::Status ExecutorDumper::ExceptionDump(const Node *node, ExecutorEvent event, uint32_t result) {
-  (void)result;
+ge::Status ExecutorDumper::ExceptionDump(const Node *node, ExecutorEvent event) {
   if (event == ExecutorEvent::kModelStart) {
     GE_ASSERT_SUCCESS(Init());
     SaveSessionId();
@@ -1122,7 +1135,7 @@ ge::Status ExecutorDumper::ExceptionDump(const Node *node, ExecutorEvent event, 
     SaveExceptionDumperOfDavinciModels();
   }
   if (event == ExecutorEvent::kExecuteEnd && is_inited_) {
-    (void)FillExtraOpInfo(*node);
+    (void)FillExceptionDumpInfoByKernel(*node);
   }
   if (event == ExecutorEvent::kModelEnd) {
     CountIterNum();
@@ -1321,7 +1334,7 @@ ge::Status ExecutorDumper::OverflowDump(const Node *node, ExecutorEvent event) {
   const auto &dump_properties = ge::DumpManager::GetInstance().GetDumpProperties(session_id_);
   if (!dump_properties.IsOpDebugOpen()) {
     DestroyGlobalStepResource();
-    REPORT_INNER_ERROR("E19999", 
+    REPORT_INNER_ERROR("E19999",
                        "[Overflow][Dumper]Processing overflow dump, while op debug status is not open, please check.");                                                                \
     GELOGE(ge::FAILED, "[Overflow][Dumper]Processing overflow dump, while op debug status is not open, please check.");
     return ge::FAILED;
@@ -1347,11 +1360,12 @@ ge::Status ExecutorDumper::OverflowDump(const Node *node, ExecutorEvent event) {
 
 void ExecutorDumper::OnExecuteEvent(int32_t sub_exe_graph_type, ExecutorDumper *dumper, ExecutorEvent event,
                                     const void *node, KernelStatus result) {
+  (void)result;
   if (dumper == nullptr) {
     return;
   }
   if (dumper->IsEnable(DumpType::kExceptionDump)) {
-    (void)dumper->ExceptionDump(static_cast<const Node *>(node), event, result);
+    (void)dumper->ExceptionDump(static_cast<const Node *>(node), event);
     return;
   }
   if (dumper->IsEnable(DumpType::kDataDump)) {

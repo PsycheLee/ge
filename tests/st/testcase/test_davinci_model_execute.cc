@@ -50,6 +50,7 @@
 #include "common/error_tracking/error_tracking.h"
 #include "runtime/rt_error_codes.h"
 #include "framework/ge_runtime_stub/include/common/dump_checker.h"
+#include "common/helper/model_parser_base.h"
 
 using namespace std;
 using namespace testing;
@@ -84,6 +85,7 @@ class DavinciModelTest : public testing::Test {
     BenchEnv::Init();
     actual_info_type.clear();
     g_qos_manager_stub_mock = "";
+    (void)mmGetEnv("ASCEND_OPP_PATH", old_path_env_, MMPA_MAX_PATH);
   }
   void TearDown() override {
     VarManagerPool::Instance().Destory();
@@ -92,8 +94,13 @@ class DavinciModelTest : public testing::Test {
     char runtime2_env[MMPA_MAX_PATH] = {'1'};
     mmSetEnv("ENABLE_RUNTIME_V2", &(runtime2_env[0U]), static_cast<uint32_t>(MMPA_MAX_PATH));
     g_qos_manager_stub_mock = "";
-//    VarManagerPool::Instance().Destory();
+    if (strlen(old_path_env_) > 0U) {
+      mmSetEnv("ASCEND_OPP_PATH", old_path_env_, 1);
+    }
   }
+
+ private:
+  char old_path_env_[MMPA_MAX_PATH] = {'\0'};
 };
 
 extern void BuildSampleGraph(ComputeGraphPtr &graph, uint32_t &mem_offset);
@@ -101,6 +108,11 @@ extern void BuildHcclSampleGraph(ComputeGraphPtr &graph, uint32_t &mem_offset);
 extern void BuildGraphModel(ComputeGraphPtr &graph, GeModelPtr &ge_model, uint32_t mem_offset);
 extern void BuildHcclSampleGraphWithQos(ComputeGraphPtr &graph, uint32_t &mem_offset);
 namespace {
+const char_t *const kEnvName = "ASCEND_OPP_PATH";
+const char_t *const kBuiltIn = "built-in";
+const char_t *const kVendors = "vendors";
+const char_t *const kOpMasterDeviceLib = "/op_impl/ai_core/tbe/op_master_device/lib/";
+
 static void BuildSampleNoTilingGraph(ComputeGraphPtr &graph, uint32_t &mem_offset) {
   BuildSampleGraph(graph, mem_offset);
   {
@@ -189,6 +201,120 @@ Status BuildGraphNode(GraphId graph_id, GraphNodePtr &graph_node, FlowModelPtr &
   graph_node->SetLoadFlag(true);
   graph_node->SetAsync(true);
   return SUCCESS;
+}
+
+void ConstructOpMasterDeviceSo(const std::string &opp_path, const size_t built_in_num, const size_t cust_num,
+                               const bool &is_cust_same,
+                               std::vector<std::pair<ccKernelType, const std::string>> &kernel_type_so_names) {
+  for (size_t i = 0UL; i < built_in_num; ++i) {
+    std::string inner_op_master = opp_path + kBuiltIn + kOpMasterDeviceLib;
+    system(("mkdir -p " + inner_op_master).c_str());
+    inner_op_master += std::to_string(i) + "-Ascend-V7.6-libopmaster.so";
+    system(("touch " + inner_op_master).c_str());
+    system(("echo 'Ascend-V7.6-libopmaster' > " + inner_op_master).c_str());
+    kernel_type_so_names.emplace_back(ccKernelType::AI_CPU, inner_op_master);
+  }
+
+  std::string vendor_names = "vendor=";
+  for (size_t i = 0UL; i < cust_num; ++i) {
+    std::string vendor_name = "cust-" + std::to_string(i);
+    std::string inner_op_master = opp_path + kVendors + "/" + vendor_name + kOpMasterDeviceLib;
+    system(("mkdir -p " + inner_op_master).c_str());
+    inner_op_master += "libcust_opmaster.so";
+    system(("touch " + inner_op_master).c_str());
+    if (is_cust_same) {
+      system(("echo 'Ascend-V7.6-libopmaster' > " + inner_op_master).c_str());
+    } else {
+      system(("echo " + std::to_string(i) + " > " + inner_op_master).c_str());
+    }
+    vendor_names.append(vendor_name + ",");
+    kernel_type_so_names.emplace_back(ccKernelType::CUST_AI_CPU, inner_op_master);
+  }
+
+  std::string vendor_config = opp_path + kVendors + "/config.ini";
+  system(("touch " + vendor_config).c_str());
+  system(("echo " + vendor_names + " > " + vendor_config).c_str());
+}
+
+void ConstructTilingSinkGeModel(const std::vector<std::pair<ccKernelType, const std::string>> &kernel_type_so_names,
+                                GeModelPtr &ge_model, ComputeGraphPtr &root_graph) {
+  DEF_GRAPH(g1) {
+    auto data_0 = OP_CFG(DATA).Attr(ATTR_NAME_PARENT_NODE_INDEX, 0);
+    auto ifa_0 = OP_CFG("Ifa_Test");
+    auto ifa_1 = OP_CFG("Ifa_Test");
+    auto ifa_2 = OP_CFG("Ifa_Test");
+    CHAIN(NODE("_arg_0", data_0)
+              ->EDGE(0, 0)
+              ->NODE("ifa_0", ifa_0)
+              ->EDGE(0, 0)
+              ->NODE("ifa_1", ifa_1)
+              ->EDGE(0, 0)
+              ->NODE("ifa_2", ifa_2)
+              ->EDGE(0, 0)
+              ->NODE("output", NETOUTPUT));
+  };
+
+  root_graph = ToComputeGraph(g1);
+  EXPECT_NE(root_graph, nullptr);
+
+  // Data
+  GeTensorDesc tensor_desc(GeShape({4}), FORMAT_ND, DT_FLOAT);
+  int64_t offset = 64L;
+  const auto &data = root_graph->FindNode("_arg_0" );
+  EXPECT_NE(data, nullptr);
+  data->GetOpDesc()->UpdateOutputDesc(0, tensor_desc);
+  data->GetOpDesc()->SetOutputOffset({offset});
+  data->GetOpDesc()->SetOpKernelLibName("DNN_VM_GE_LOCAL_OP_STORE");
+
+  // NetOutput
+  const auto &out_node = root_graph->FindNode("output");
+  EXPECT_NE(out_node, nullptr);
+  out_node->GetOpDesc()->UpdateInputDesc(0, tensor_desc);
+  out_node->GetOpDesc()->SetInputOffset({offset});
+  out_node->GetOpDesc()->SetSrcName({"ifa_2"});
+  out_node->GetOpDesc()->SetSrcIndex({0});
+  out_node->GetOpDesc()->SetOpKernelLibName("DNN_VM_GE_LOCAL_OP_STORE");
+
+  std::shared_ptr<domi::ModelTaskDef> model_task_def = MakeShared<domi::ModelTaskDef>();
+  std::vector<char> test_bin(64, '\0');
+  ge::TBEKernelPtr test_kernel = MakeShared<ge::OpKernelBin>("tbeKernel", std::move(test_bin));
+  size_t aicpu_args_size = 128UL;
+  const std::vector<uint8_t> args_info(aicpu_args_size, 0);
+  for (auto i = 0; i <= 2; ++i) {
+    const auto &ifa = root_graph->FindNode("ifa_" + std::to_string(i));
+    EXPECT_NE(data, nullptr);
+    ifa->GetOpDesc()->UpdateOutputDesc(0, tensor_desc);
+    ifa->GetOpDesc()->SetOutputOffset({offset + i * offset});
+    (void)AttrUtils::SetStr(ifa->GetOpDesc(), ATTR_NAME_TBE_KERNEL_NAME, test_kernel->GetName());
+    ifa->GetOpDesc()->SetExtAttr(test_kernel->GetName(), test_kernel);
+
+
+    // aicpu kernel
+    auto &aicpu_task = *model_task_def->add_task();
+    aicpu_task.set_type(RT_MODEL_TASK_PREPROCESS_KERNEL);
+    auto aicpu_kernel = aicpu_task.mutable_kernel();
+    aicpu_kernel->set_so_name(kernel_type_so_names[i].second);
+    domi::KernelContext &aicpu_context = *aicpu_kernel->mutable_context();
+    aicpu_context.set_kernel_type(static_cast<int32_t>(kernel_type_so_names[i].first));
+    aicpu_context.set_op_id(ifa->GetOpDesc()->GetId());
+    aicpu_context.set_op_index(ifa->GetOpDesc()->GetId());
+    aicpu_kernel->set_args(args_info.data(), args_info.size() * sizeof(uint8_t));
+    aicpu_kernel->set_args_size(aicpu_args_size);
+  }
+
+  ge_model = MakeShared<GeModel>();
+  auto &kernel_store = ge_model->GetTBEKernelStore();
+  kernel_store.AddTBEKernel(test_kernel);
+
+  ge_model->SetGraph(root_graph);
+  ge_model->SetModelTaskDef(model_task_def);
+  EXPECT_TRUE(AttrUtils::SetInt(ge_model, ATTR_MODEL_MEMORY_SIZE, 20480));
+  EXPECT_TRUE(AttrUtils::SetInt(ge_model, ATTR_MODEL_STREAM_NUM, 2));
+  EXPECT_TRUE(AttrUtils::SetInt(ge_model, ATTR_MODEL_EVENT_NUM, 1));
+  EXPECT_TRUE(AttrUtils::SetInt(ge_model, ATTR_MODEL_LABEL_NUM, 0));
+  EXPECT_TRUE(AttrUtils::SetInt(ge_model, MODEL_ATTR_TASK_GEN_BASE_ADDR, 0));
+  EXPECT_TRUE(AttrUtils::SetInt(ge_model, MODEL_ATTR_TASK_GEN_WEIGHT_ADDR, 0));
+  EXPECT_TRUE(AttrUtils::SetInt(ge_model, ATTR_MODEL_VAR_SIZE, 0));
 }
 }  // namespace
 
@@ -4558,5 +4684,104 @@ TEST_F(DavinciModelTest, CalculateUpdateModelParamTiling_test) {
   EXPECT_EQ(tiling.lastTileNum, 1);
   EXPECT_EQ(block_dim, 14);
 };
+
+TEST_F(DavinciModelTest, TilingSink_From_OppPackage_Success) {
+  std::string opp_path = __FILE__;
+  std::vector<std::pair<ccKernelType, const std::string>> kernel_type_so_names;
+  opp_path = opp_path.substr(0, opp_path.rfind("/") + 1) + "/test_tmp/";
+  mmSetEnv(kEnvName, opp_path.c_str(), 1);
+  ConstructOpMasterDeviceSo(opp_path, 1, 2, true, kernel_type_so_names);
+
+  GeModelPtr  ge_model = nullptr;
+  ComputeGraphPtr root_graph = nullptr;
+  ConstructTilingSinkGeModel(kernel_type_so_names, ge_model, root_graph);
+  EXPECT_NE(ge_model, nullptr);
+  EXPECT_NE(root_graph, nullptr);
+  {
+    dlog_setlevel(0, 0, 0);
+    GeRootModelPtr ge_root_model = MakeShared<GeRootModel>();
+    EXPECT_EQ(ge_root_model->Initialize(root_graph), SUCCESS);
+    auto flow_root_model = MakeShared<FlowModel>(root_graph);
+    flow_root_model->AddSubModel(ge_root_model);
+    ge_root_model->SetSubgraphInstanceNameToModel(root_graph->GetName(), ge_model);
+    EXPECT_EQ(ge_root_model->CheckAndSetNeedSoInOM(), SUCCESS);
+    EXPECT_EQ(ge_root_model->GetSoInOmFlag(), 0x4000);
+
+    auto &model_mgr = ModelManager::GetInstance();
+    model_mgr.builtin_aicpu_so_.clear();
+    model_mgr.cust_aicpu_so_.clear();
+    GraphId graph_id = 1001;
+    GraphNodePtr graph_node = MakeShared<GraphNode>(graph_id);
+    graph_node->SetFlowModel(flow_root_model);
+    graph_node->SetLoadFlag(true);
+    graph_node->SetAsync(true);
+    ModelExecutor model_executor;
+    EXPECT_EQ(model_executor.Initialize({}, root_graph->GetSessionID()), SUCCESS);
+    model_executor.StartRunThread();
+    EXPECT_EQ(model_executor.LoadGraph(flow_root_model, graph_node, nullptr), SUCCESS);
+    EXPECT_EQ(model_executor.UnloadGraph(flow_root_model, graph_id), SUCCESS);
+    EXPECT_EQ(model_executor.Finalize(), SUCCESS);
+    EXPECT_EQ(model_mgr.builtin_aicpu_so_.size(), 1UL);
+    EXPECT_EQ(model_mgr.cust_aicpu_so_.size(), 1UL);
+  }
+  RuntimeStub::Reset();
+  unsetenv(kEnvName);
+  system(("rm -rf " + opp_path).c_str());
+}
+
+TEST_F(DavinciModelTest, TilingSink_From_Model_Success) {
+  std::string opp_path = __FILE__;
+  std::vector<std::pair<ccKernelType, const std::string>> kernel_type_so_names;
+  opp_path = opp_path.substr(0, opp_path.rfind("/") + 1) + "/test_tmp/";
+  mmSetEnv(kEnvName, opp_path.c_str(), 1);
+  ConstructOpMasterDeviceSo(opp_path, 1, 2, true, kernel_type_so_names);
+
+  GeModelPtr  ge_model = nullptr;
+  ComputeGraphPtr root_graph = nullptr;
+  ConstructTilingSinkGeModel(kernel_type_so_names, ge_model, root_graph);
+  EXPECT_NE(ge_model, nullptr);
+  EXPECT_NE(root_graph, nullptr);
+
+  const auto &dumps = DumpManager::GetInstance().GetDumpPropertiesMap();
+  for (const auto &item : dumps) {
+    DumpManager::GetInstance().RemoveDumpProperties(item.first);
+  }
+
+  {
+    GeRootModelPtr ge_root_model = MakeShared<GeRootModel>();
+    EXPECT_EQ(ge_root_model->Initialize(root_graph), SUCCESS);
+    auto flow_root_model = MakeShared<FlowModel>(root_graph);
+    flow_root_model->AddSubModel(ge_root_model);
+    ge_root_model->SetSubgraphInstanceNameToModel(root_graph->GetName(), ge_model);
+    EXPECT_EQ(ge_root_model->CheckAndSetNeedSoInOM(), SUCCESS);
+    EXPECT_EQ(ge_root_model->GetSoInOmFlag(), 0x4000);
+
+    ModelBufferData model;
+    ModelHelper model_helper;
+    model_helper.SetSaveMode(true);
+    std::string output_file = opp_path + "/output.om";
+    EXPECT_EQ(model_helper.SaveToOmRootModel(ge_root_model, output_file, model, false), SUCCESS);
+
+    ge::ModelParserBase base;
+    ge::ModelData model_data;
+    EXPECT_EQ(base.LoadFromFile(output_file.c_str(), 0, model_data), SUCCESS);
+
+    auto &model_mgr = ModelManager::GetInstance();
+    model_mgr.builtin_aicpu_so_.clear();
+    model_mgr.cust_aicpu_so_.clear();
+    uint32_t model_id = 0;
+    GeExecutor ge_executor;
+    EXPECT_EQ(ge_executor.LoadModelFromData(model_id, model_data, nullptr, 0U, nullptr, 0U), SUCCESS);
+    EXPECT_EQ(ge_executor.UnloadModel(model_id), SUCCESS);
+    if (model_data.model_data != nullptr) {
+      delete[] reinterpret_cast<char_t *>(model_data.model_data);
+    }
+    EXPECT_EQ(model_mgr.builtin_aicpu_so_.size(), 1UL);
+    EXPECT_EQ(model_mgr.cust_aicpu_so_.size(), 1UL);
+  }
+  RuntimeStub::Reset();
+  unsetenv(kEnvName);
+  system(("rm -rf " + opp_path).c_str());
+}
 } // namespace ge
 

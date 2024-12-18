@@ -37,6 +37,7 @@ class SubprocessManager {
     std::map<std::string, std::string> envs;
     std::vector<std::string> args;
     std::map<std::string, std::string> kv_args;
+    std::vector<std::string> unset_envs;
   };
   GE_DELETE_ASSIGN_AND_COPY(SubprocessManager);
 

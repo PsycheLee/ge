@@ -62,7 +62,8 @@ bool OpSoStore::Build() {
   for (const auto &item : kernels_) {
     SoStoreItemHead so_bin_head{};
     so_bin_head.magic = kKernelItemMagic;
-    so_bin_head.so_name_len = static_cast<uint32_t>(item->GetSoName().length());
+    so_bin_head.so_name_len = static_cast<uint16_t>(item->GetSoName().length());
+    so_bin_head.so_bin_type = static_cast<uint16_t>(item->GetSoBinType());
     so_bin_head.vendor_name_len = static_cast<uint32_t>(item->GetVendorName().length());
     so_bin_head.bin_len = static_cast<uint32_t>(item->GetBinDataSize());
 
@@ -89,7 +90,7 @@ bool OpSoStore::Build() {
     remain_len = remain_len - sizeof(SoStoreItemHead) - so_bin_head.so_name_len -
         so_bin_head.vendor_name_len - so_bin_head.bin_len;
   }
-
+  GELOGI("[OpSoBins][Build]So bin num:%zu.", kernels_.size());
   return true;
 }
 
@@ -111,11 +112,15 @@ bool OpSoStore::Load(const uint8_t *const data, const size_t len) {
     const auto *const so_bin_head = PtrToPtr<const uint8_t, const SoStoreItemHead>(next_buffer);
     if (buffer_len < (static_cast<size_t>(so_bin_head->so_name_len) + static_cast<size_t>(so_bin_head->bin_len) +
         static_cast<size_t>(so_bin_head->vendor_name_len) + sizeof(SoStoreItemHead))) {
-      GELOGW("Invalid so block remain buffer len %zu, so name len %u, vendor name len:%u, bin len %u",
-          buffer_len, so_bin_head->so_name_len, so_bin_head->vendor_name_len, so_bin_head->bin_len);
+      GELOGW("Invalid so block remain buffer len %zu, so name len %u, vendor name len:%u, bin len %u, so_bin_type %u",
+             buffer_len, so_bin_head->so_name_len, so_bin_head->vendor_name_len, so_bin_head->bin_len,
+             so_bin_head->so_bin_type);
       break;
     }
 
+    GELOGI("Get so block remain buffer len %zu, so name len %u, vendor name len:%u, bin len %u, so_bin_type %u",
+           buffer_len, so_bin_head->so_name_len, so_bin_head->vendor_name_len, so_bin_head->bin_len,
+           so_bin_head->so_bin_type);
     next_buffer = PtrToPtr<void, uint8_t>(ValueToPtr(PtrToValue(next_buffer) + sizeof(SoStoreItemHead)));
     std::string so_name(PtrToPtr<const uint8_t, const char_t>(next_buffer),
         static_cast<size_t>(so_bin_head->so_name_len));
@@ -133,8 +138,8 @@ bool OpSoStore::Load(const uint8_t *const data, const size_t len) {
     GE_ASSERT_EOK(memcpy_s(so_bin.get(), static_cast<size_t>(so_bin_head->bin_len), next_buffer,
                            static_cast<size_t>(so_bin_head->bin_len)));
 
-    const OpSoBinPtr so_bin_ptr
-        = ge::MakeShared<OpSoBin>(so_name, vendor_name, std::move(so_bin), so_bin_head->bin_len);
+    const OpSoBinPtr so_bin_ptr = ge::MakeShared<OpSoBin>(so_name, vendor_name, std::move(so_bin), so_bin_head->bin_len,
+                                                          static_cast<SoBinType>(so_bin_head->so_bin_type));
     if (so_bin_ptr != nullptr) {
       (void) kernels_.push_back(so_bin_ptr);
     }
@@ -143,7 +148,7 @@ bool OpSoStore::Load(const uint8_t *const data, const size_t len) {
   }
   GE_ASSERT_TRUE((so_num_ == kernels_.size()), "read so num:%zu so bin num:%u from om are not equal", so_num_,
                  kernels_.size());
-  GELOGD("read so num:%zu so bin num:%u from om", so_num_, kernels_.size());
+  GELOGI("[OpSoBins][Load]So num:%zu so bin num:%u from om", so_num_, kernels_.size());
   return true;
 }
 }  // namespace ge

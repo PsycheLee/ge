@@ -311,8 +311,8 @@ TEST_F(DataCacheEngineTest, PullCache_D2H_C2C_with_layer_range) {
 
   llm::PullCacheParam pull_cache_param{};
   pull_cache_param.batch_index = 1;
-  pull_cache_param.src_tensor_indices = {0, 1};
-  pull_cache_param.dst_tensor_indices = {0, 1};
+  pull_cache_param.src_tensor_indices = {0, 1, 2, 3};
+  pull_cache_param.dst_tensor_indices = {0, 1, 2, 3};
 
   DataCacheEngineTestRunner test_runner;
   test_runner.Initialize(src_cache_desc, dst_cache_desc, pull_cache_param);
@@ -502,7 +502,7 @@ TEST_F(DataCacheEngineTest, PullCache_D2H_B2B_with_layer_range) {
   pull_cache_param.size = -1;
   pull_cache_param.prompt_blocks = {0, 1, 4, 5, 6};
   pull_cache_param.decoder_blocks = {1, 2, 4, 6, 9};
-  pull_cache_param.dst_tensor_indices = {0, 1};
+  pull_cache_param.dst_tensor_indices = {0, 1, 2, 3};
 
   DataCacheEngineTestRunner test_runner;
   test_runner.Initialize(src_cache_desc, dst_cache_desc, pull_cache_param);
@@ -636,8 +636,8 @@ TEST_F(DataCacheEngineTest, PullCache_D2H_C2B_with_layer_range) {
   llm::PullCacheParam pull_cache_param{};
   pull_cache_param.size = -1;
   pull_cache_param.decoder_blocks = {1, 3, 5, 7};
-  pull_cache_param.src_tensor_indices = {0, 1};
-  pull_cache_param.dst_tensor_indices = {0, 1};
+  pull_cache_param.src_tensor_indices = {0, 1, 2, 3};
+  pull_cache_param.dst_tensor_indices = {0, 1, 2, 3};
 
   DataCacheEngineTestRunner test_runner;
   test_runner.Initialize(src_cache_desc, dst_cache_desc, pull_cache_param);
@@ -763,7 +763,7 @@ TEST_F(DataCacheEngineTest, PullCache_H2D_C2C_with_layer_range) {
 
   llm::PullCacheParam pull_cache_param{};
   pull_cache_param.batch_index = 1;
-  pull_cache_param.src_tensor_indices = {0, 1};
+  pull_cache_param.src_tensor_indices = {0, 1, 2, 3};
 
   DataCacheEngineTestRunner test_runner;
   test_runner.Initialize(src_cache_desc, dst_cache_desc, pull_cache_param);
@@ -915,8 +915,8 @@ TEST_F(DataCacheEngineTest, PullCache_H2D_B2B_with_layer_range) {
   pull_cache_param.size = -1;
   pull_cache_param.prompt_blocks = {0, 1, 4, 5, 6};
   pull_cache_param.decoder_blocks = {1, 2, 4, 6, 9};
-  pull_cache_param.src_tensor_indices = {0, 1};
-  pull_cache_param.dst_tensor_indices = {0, 1};
+  pull_cache_param.src_tensor_indices = {0, 1, 2, 3};
+  pull_cache_param.dst_tensor_indices = {0, 1, 2, 3};
 
   DataCacheEngineTestRunner test_runner;
   test_runner.Initialize(src_cache_desc, dst_cache_desc, pull_cache_param);
@@ -1047,8 +1047,8 @@ TEST_F(DataCacheEngineTest, PullCache_D2D_C2C_with_layer_range) {
   llm::PullCacheParam pull_cache_param{};
   pull_cache_param.size = -1;
   pull_cache_param.batch_index = 1;
-  pull_cache_param.src_tensor_indices = {0, 1};
-  pull_cache_param.dst_tensor_indices = {0, 1};
+  pull_cache_param.src_tensor_indices = {0, 1, 2, 3};
+  pull_cache_param.dst_tensor_indices = {0, 1, 2, 3};
 
   DataCacheEngineTestRunner test_runner;
   test_runner.Initialize(src_cache_desc, dst_cache_desc, pull_cache_param);

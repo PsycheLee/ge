@@ -1725,7 +1725,7 @@ TEST_F(ExecutorDumperUT, ExceptionDump_FillExtraInfoNoCore_WithEmptyComputeNodeI
   auto node = FakeNodeHelper::FakeNode("test", "test");
   node.context.context->compute_node_info = nullptr;
   ExecutorDumper dumper{nullptr};
-  EXPECT_NO_THROW(dumper.FillExtraOpInfo(node.node));
+  EXPECT_NO_THROW(dumper.FillExceptionDumpInfoByKernel(node.node));
 }
 
 TEST_F(ExecutorDumperUT, DoFftsplusExceptionDump_Ok) {
@@ -1891,10 +1891,10 @@ TEST_F(ExecutorDumperUT, DoFftsplusExceptionDump_Ok) {
   dumper->exe_node_id_to_data_dump_filler_[launch_node->node_id] = [](const KernelContext *, DataDumpInfoWrapper &) {
     return ge::SUCCESS;
   };
-  dumper->FillExtraOpInfo(*launch_node);
-  dumper->FillExtraOpInfo(*launch_node_1);
-  dumper->FillExtraOpInfo(*launch_node_2);
-  dumper->FillExtraOpInfo(*launch_node_3);
+  dumper->FillExceptionDumpInfoByKernel(*launch_node);
+  dumper->FillExceptionDumpInfoByKernel(*launch_node_1);
+  dumper->FillExceptionDumpInfoByKernel(*launch_node_2);
+  dumper->FillExceptionDumpInfoByKernel(*launch_node_3);
 
   free(launch_node);
   free(launch_node_1);

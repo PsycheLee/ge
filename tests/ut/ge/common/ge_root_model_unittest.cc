@@ -66,19 +66,12 @@ TEST_F(UtestGeRootModel, LoadBinDataSuccess) {
   system(("touch " + inner_tiling_path).c_str());
   system(("echo 'op tiling:456 ' > " + inner_tiling_path).c_str());
 
+  dlog_setlevel(0, 0, 0);
   ModelHelper model_helper;
   string cpu_info = "x86_64";
   string os_info = "linux";
   auto ret = model_helper.GetSoBinData(cpu_info, os_info);
   EXPECT_EQ(ret, SUCCESS);
-
-  auto root_graph = std::make_shared<ComputeGraph>("root-graph");
-  auto root_model = std::make_shared<GeRootModel>();
-  EXPECT_EQ(root_model->Initialize(root_graph), SUCCESS);
-
-  ret = root_model->LoadSoBinData(model_helper.GetOpSoStoreData(),
-                                  model_helper.GetOpStoreDataSize());
-  EXPECT_EQ(ret, true);
   system(("rm -rf " + path_vendors).c_str());
 }
 
@@ -89,7 +82,8 @@ TEST_F(UtestGeRootModel, CheckSoInDynamicSuccsess) {
 
   AttrUtils::SetBool(root_graph, ATTR_NAME_DYNAMIC_SHAPE_PARTITIONED, true);
 
-  EXPECT_EQ(root_model->CheckAndSetNeedSoInOM(), true);
+  EXPECT_EQ(root_model->CheckAndSetNeedSoInOM(), SUCCESS);
+  EXPECT_EQ(root_model->GetSoInOmFlag(), 0x8000);
 }
 
 TEST_F(UtestGeRootModel, CheckSoInStaticSuccsess) {
@@ -113,14 +107,16 @@ TEST_F(UtestGeRootModel, CheckSoInStaticSuccsess) {
   dy_op->AddOutputDesc("Y", in_desc1);
   NodePtr dy_node = root_graph->AddNode(dy_op);
   (void)ge::AttrUtils::SetBool(dy_op, "_static_to_dynamic_softsync_op", true);
-  EXPECT_EQ(root_model->CheckAndSetNeedSoInOM(), true);
+  EXPECT_EQ(root_model->CheckAndSetNeedSoInOM(), SUCCESS);
+  EXPECT_EQ(root_model->GetSoInOmFlag(), 0x8000);
 
   (void)ge::AttrUtils::SetBool(dy_op, "_static_to_dynamic_softsync_op", false);
   // tiling_data
   auto run_info = std::make_shared<optiling::utils::OpRunInfo>(0, false, 0);
   run_info->AddTilingData("hahahaha");
   dy_op->SetExtAttr(ATTR_NAME_OP_RUN_INFO, run_info);
-  EXPECT_EQ(root_model->CheckAndSetNeedSoInOM(), true);
+  EXPECT_EQ(root_model->CheckAndSetNeedSoInOM(), SUCCESS);
+  EXPECT_EQ(root_model->GetSoInOmFlag(), 0x8000);
 }
 
 TEST_F(UtestGeRootModel, CheckSoInSuccsessRetFalse) {

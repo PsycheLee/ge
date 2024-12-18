@@ -163,6 +163,10 @@ class GE_FUNC_VISIBILITY ModelHelper : public ModelSaveHelper {
   Status SetModelCompilerVersion(const GeModelPtr &first_ge_model);
   Status LoadAndStoreOppSo(const string &path, bool is_split);
   void SaveOutNodesFromRootGraph(const GeRootModelPtr &ge_root_model, GeModelPtr &first_ge_model) const;
+  Status LoadAndStoreOppSo(const std::vector<std::string> &op_so_list, const SoBinType so_bin_type);
+  Status SaveSpaceRegistrySoBin(const GeRootModelPtr &ge_root_model, const GeModelPtr &first_ge_model,
+                                string &output_file_name);
+  Status SaveOpMasterDeviceSoBin(const GeRootModelPtr &ge_root_model);
 };
 }  // namespace ge
 #endif  // INC_FRAMEWORK_COMMON_HELPER_MODEL_HELPER_H_

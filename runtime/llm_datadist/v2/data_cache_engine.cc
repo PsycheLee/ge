@@ -50,17 +50,17 @@ ge::Status ParseMemoryPoolConfig(const std::string &mem_pool_config, size_t &poo
   return ge::SUCCESS;
 }
 
-ge::Status CheckLayerRangeContinuous(const std::vector<uint64_t> &layer_range) {
-  if (layer_range.empty()) {
+ge::Status CheckTensorIndicesContinuous(const std::vector<uint64_t> &tensor_indices) {
+  if (tensor_indices.empty()) {
     return ge::SUCCESS;
   }
-  std::set<uint64_t> unique_elements(layer_range.begin(), layer_range.end());
-  GE_CHK_BOOL_RET_STATUS(unique_elements.size() == layer_range.size(), ge::LLM_PARAM_INVALID,
-                         "layer_range is not continuous");
+  std::set<uint64_t> unique_elements(tensor_indices.begin(), tensor_indices.end());
+  GE_CHK_BOOL_RET_STATUS(unique_elements.size() == tensor_indices.size(), ge::LLM_PARAM_INVALID,
+                         "tensor_indices is not continuous");
   const uint64_t min_element = *std::min_element(unique_elements.begin(), unique_elements.end());
   const uint64_t max_element = *std::max_element(unique_elements.begin(), unique_elements.end());
   GE_CHK_BOOL_RET_STATUS((max_element - min_element + 1) == unique_elements.size(), ge::LLM_PARAM_INVALID,
-                         "layer_range is not continuous");
+                         "tensor_indices is not continuous");
   return ge::SUCCESS;
 }
 }  // namespace
@@ -328,47 +328,42 @@ ge::Status DataCacheEngine::CheckParam(const CacheEntry &cache_entry, const Pull
                            pull_cache_param.prompt_blocks.size(),
                            pull_cache_param.decoder_blocks.size());
   }
-  GE_CHK_STATUS_RET(CheckLayerRange(cache_entry, pull_cache_param), "layer range is invalid");
+  GE_CHK_STATUS_RET(CheckTensorIndices(cache_entry, pull_cache_param), "tensor_indices is invalid");
   return ge::SUCCESS;
 }
 
-ge::Status DataCacheEngine::CheckLayerRange(const CacheEntry &cache_entry, const PullCacheParam &pull_cache_param) {
-  const size_t num_layers = cache_entry.cache_addrs.size() / kOneLayerCacheNum;
+ge::Status DataCacheEngine::CheckTensorIndices(const CacheEntry &cache_entry, const PullCacheParam &pull_cache_param) {
+  // 此处cache_entry是pull的dst
   const size_t remainder = cache_entry.cache_addrs.size() % kOneLayerCacheNum;
   if ((!pull_cache_param.src_tensor_indices.empty()) || (!pull_cache_param.dst_tensor_indices.empty())) {
     GE_CHK_BOOL_RET_STATUS(remainder == 0U, ge::LLM_PARAM_INVALID,
                            "When using layer wise transfer, the number[%zu] of caches must be a multiple of 2.",
                            cache_entry.cache_addrs.size());
   }
-  GE_CHK_STATUS_RET(CheckLayerRangeContinuous(pull_cache_param.src_tensor_indices),
-                    "src_layer_range is not continuous");
-  GE_CHK_STATUS_RET(CheckLayerRangeContinuous(pull_cache_param.dst_tensor_indices),
-                    "dst_layer_range is not continuous");
+  GE_CHK_STATUS_RET(CheckTensorIndicesContinuous(pull_cache_param.src_tensor_indices),
+                    "src_tensor_indices is not continuous");
+  GE_CHK_STATUS_RET(CheckTensorIndicesContinuous(pull_cache_param.dst_tensor_indices),
+                    "dst_tensor_indices is not continuous");
+
+  if (!pull_cache_param.dst_tensor_indices.empty()) {
+    GE_CHK_BOOL_RET_STATUS(pull_cache_param.dst_tensor_indices.size() <= cache_entry.cache_addrs.size(),
+                           ge::LLM_PARAM_INVALID, "dst_tensor_indices size[%zu] is out of range[0, %zu]",
+                           pull_cache_param.dst_tensor_indices.size(), cache_entry.cache_addrs.size());
+    GE_CHK_BOOL_RET_STATUS((pull_cache_param.dst_tensor_indices.front() < cache_entry.cache_addrs.size()) &&
+                               (pull_cache_param.dst_tensor_indices.back() < cache_entry.cache_addrs.size()),
+                           ge::LLM_PARAM_INVALID,
+                           "dst_tensor_indices start index[%lu] or end index[%lu] is out of range[0, %zu)",
+                           pull_cache_param.dst_tensor_indices.front(), pull_cache_param.dst_tensor_indices.back(),
+                           cache_entry.cache_addrs.size());
+  }
   if ((!pull_cache_param.src_tensor_indices.empty()) && (!pull_cache_param.dst_tensor_indices.empty())) {
     GE_CHK_BOOL_RET_STATUS(pull_cache_param.src_tensor_indices.size() == pull_cache_param.dst_tensor_indices.size(),
                            ge::LLM_PARAM_INVALID, "src_layer_range size[%zu] is not match dst_layer_range size[%zu]",
                            pull_cache_param.src_tensor_indices.size(), pull_cache_param.dst_tensor_indices.size());
-    GE_CHK_BOOL_RET_STATUS(pull_cache_param.dst_tensor_indices.size() <= num_layers, ge::LLM_PARAM_INVALID,
-                           "dst_layer_range size[%zu] is out of range[0, %zu]",
-                           pull_cache_param.dst_tensor_indices.size(), num_layers);
-    GE_CHK_BOOL_RET_STATUS(
-        (pull_cache_param.dst_tensor_indices.front() < num_layers) &&
-            (pull_cache_param.dst_tensor_indices.back() < num_layers),
-        ge::LLM_PARAM_INVALID, "dst_layer_range start index[%lu] or end index[%lu] is out of range[0, %zu)",
-        pull_cache_param.dst_tensor_indices.front(), pull_cache_param.dst_tensor_indices.back(), num_layers);
   } else if (!pull_cache_param.src_tensor_indices.empty()) {
-    GE_CHK_BOOL_RET_STATUS(pull_cache_param.src_tensor_indices.size() == num_layers,
-                           ge::LLM_PARAM_INVALID, "src_layer_range size[%zu] is not match dst_num_tensors size[%zu]",
+    GE_CHK_BOOL_RET_STATUS(pull_cache_param.src_tensor_indices.size() == cache_entry.cache_addrs.size(),
+                           ge::LLM_PARAM_INVALID, "src_tensor_indices size[%zu] is not match dst_num_tensors size[%zu]",
                            pull_cache_param.src_tensor_indices.size(), cache_entry.cache_addrs.size());
-  } else if (!pull_cache_param.dst_tensor_indices.empty()) {
-    GE_CHK_BOOL_RET_STATUS(pull_cache_param.dst_tensor_indices.size() <= num_layers, ge::LLM_PARAM_INVALID,
-                           "dst_layer_range size[%zu] is out of range[1, %zu]",
-                           pull_cache_param.dst_tensor_indices.size(), num_layers);
-    GE_CHK_BOOL_RET_STATUS(
-        (pull_cache_param.dst_tensor_indices.front() < num_layers) &&
-            (pull_cache_param.dst_tensor_indices.back() < num_layers),
-        ge::LLM_PARAM_INVALID, "dst_layer_range start index[%lu] or end index[%lu] is out of range[0, %zu)",
-        pull_cache_param.dst_tensor_indices.front(), pull_cache_param.dst_tensor_indices.back(), num_layers);
   } else {
     // default
   }

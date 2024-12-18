@@ -1035,8 +1035,8 @@ TEST_F(DataCacheEngineSTest, PullDataCache_D2D_C2C_with_layer_range) {
   llm::PullCacheParam pull_cache_param{};
   pull_cache_param.size = 128 * 4;
   pull_cache_param.batch_index = 1;
-  pull_cache_param.src_tensor_indices = {0, 1};
-  pull_cache_param.dst_tensor_indices = {0, 1};
+  pull_cache_param.src_tensor_indices = {0, 1, 2, 3};
+  pull_cache_param.dst_tensor_indices = {0, 1, 2, 3};
   std::vector<int32_t> pull_result(4 * 128);
   DataCacheEngineRunner data_cache_engine_runner;
   data_cache_engine_runner.LlmDatadistInitAndLink(src_cache_desc, dst_cache_desc, pull_cache_param);
@@ -1063,7 +1063,7 @@ TEST_F(DataCacheEngineSTest, PullDataCache_D2D_B2B_with_layer_range) {
   pull_cache_param.size = -1;
   pull_cache_param.prompt_blocks = {0,1,4,5,6};
   pull_cache_param.decoder_blocks = {1,2,4,6,9};
-  pull_cache_param.src_tensor_indices = {0, 1};
+  pull_cache_param.src_tensor_indices = {0, 1, 2, 3};
 
   std::vector<int32_t> pull_result(128 * 128);
   DataCacheEngineRunner data_cache_engine_runner;
@@ -1091,7 +1091,7 @@ TEST_F(DataCacheEngineSTest, PullDataCache_D2D_C2B_with_layer_range) {
   llm::PullCacheParam pull_cache_param{};
   pull_cache_param.size = -1;
   pull_cache_param.decoder_blocks = {1, 3, 5, 7};
-  pull_cache_param.dst_tensor_indices = {0, 1};
+  pull_cache_param.dst_tensor_indices = {0, 1, 2, 3};
 
   std::vector<int32_t> pull_result(64 * 2);
   DataCacheEngineRunner data_cache_engine_runner;
@@ -1117,7 +1117,7 @@ TEST_F(DataCacheEngineSTest, PullDataCache_H2D_B2B_with_layer_range) {
 
   llm::PullCacheParam pull_cache_param{};
   pull_cache_param.size = -1;
-  pull_cache_param.dst_tensor_indices = {0, 1};
+  pull_cache_param.dst_tensor_indices = {0, 1, 2, 3};
   for (int i = 0; i < 64; ++i) {
     pull_cache_param.prompt_blocks.push_back(i);
     pull_cache_param.decoder_blocks.push_back(i);
@@ -1148,8 +1148,8 @@ TEST_F(DataCacheEngineSTest, PullDataCache_H2D_C2C_with_layer_range) {
   llm::PullCacheParam pull_cache_param{};
   pull_cache_param.size = 1024 * 1024 * 3;
   pull_cache_param.batch_index = 1;
-  pull_cache_param.src_tensor_indices = {0, 1};
-  pull_cache_param.dst_tensor_indices = {0, 1};
+  pull_cache_param.src_tensor_indices = {0, 1, 2, 3};
+  pull_cache_param.dst_tensor_indices = {0, 1, 2, 3};
 
   std::vector<int32_t> pull_result(2 * 256 * 1024 * 4);
   DataCacheEngineRunner data_cache_engine_runner;
@@ -1177,7 +1177,7 @@ TEST_F(DataCacheEngineSTest, PullDataCache_D2H_C2B_with_layer_range) {
   llm::PullCacheParam pull_cache_param{};
   pull_cache_param.size = -1;
   pull_cache_param.decoder_blocks = {1, 3, 5, 7};
-  pull_cache_param.src_tensor_indices = {0, 1};
+  pull_cache_param.src_tensor_indices = {0, 1, 2, 3};
 
   std::vector<int32_t> pull_result(4 * 32);
   DataCacheEngineRunner data_cache_engine_runner;
@@ -1204,8 +1204,8 @@ TEST_F(DataCacheEngineSTest, PullDataCache_D2H_C2C_with_layer_range) {
   llm::PullCacheParam pull_cache_param{};
   pull_cache_param.size = 128 * 4;
   pull_cache_param.batch_index = 1;
-  pull_cache_param.src_tensor_indices = {0, 1};
-  pull_cache_param.dst_tensor_indices = {0, 1};
+  pull_cache_param.src_tensor_indices = {0, 1, 2, 3};
+  pull_cache_param.dst_tensor_indices = {0, 1, 2, 3};
 
   std::vector<int32_t> pull_result(2 * 128);
   DataCacheEngineRunner data_cache_engine_runner;
@@ -1233,7 +1233,7 @@ TEST_F(DataCacheEngineSTest, PullDataCache_D2H_B2B_with_layer_range) {
   pull_cache_param.size = -1;
   pull_cache_param.prompt_blocks = {0,1,4,5,6};
   pull_cache_param.decoder_blocks = {1,2,4,6,9};
-  pull_cache_param.dst_tensor_indices = {0, 1};
+  pull_cache_param.dst_tensor_indices = {0, 1, 2, 3};
 
   std::vector<int32_t> pull_result(128 * 128);
   DataCacheEngineRunner data_cache_engine_runner;

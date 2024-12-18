@@ -12,6 +12,7 @@
 
 #include <algorithm>
 #include <map>
+#include <unordered_map>
 #include <memory>
 #include <set>
 #include <string>
@@ -44,8 +45,8 @@
 #include "graph/manager/session_id_manager.h"
 
 namespace ge {
-struct CustAICPUKernelHolder {
-  CustAICPUKernelPtr kernel_ptr;
+struct AICPUKernelHolder {
+  KernelBinPtr kernel_ptr;
   size_t launch_count;
 };
 
@@ -388,6 +389,11 @@ class ModelManager {
   Status SetCallBackFuncForDumpManager();
   Status LoadTaskForDavinciModel(const DumpProperties &dump_properties);
   Status UnloadTaskForDavinciModel(const DumpProperties &dump_properties);
+
+  Status LoadCustAicpuSoAndUpdateSoName(const uint32_t model_id, std::string &so_name);
+  Status LoadBuiltinAicpuSoAndUpdateSoName(const uint32_t device_id, std::string &so_name);
+  Status LaunchBuiltinAicpuSo(const uint32_t device_id);
+  Status ClearBuiltinAicpuSo(const uint32_t device_id);
  private:
   /// @ingroup domi_ome
   /// @brief constructor
@@ -444,6 +450,11 @@ class ModelManager {
                                const std::shared_ptr<RunArgs> &args);
   Status ExternalAllocatorMalloc(const GraphId graph_id, const uint32_t model_id, const GraphNodePtr &graph_node,
                                  const rtStream_t stream);
+  Status InitOpMasterDeviceSo(const uint32_t &model_id, const GeRootModelPtr &ge_root_model);
+  const std::map<std::string, AICPUKernelHolder> CollectWorkingBuiltinAicpuSo(const std::string &kernel_name,
+                                                                              const uint32_t device_id);
+  Status LoadBuiltinAicpuSo(const KernelBinPtr &aicpu_kernel, const uint32_t device_id, const std::string &so_name);
+  Status LaunchKernelBuiltinAicpuSo(const std::string &kernel_name, const uint32_t device_id);
 
   std::map<uint32_t, std::shared_ptr<DavinciModel>> model_map_;
   std::map<uint32_t, std::shared_ptr<hybrid::HybridDavinciModel>> hybrid_model_map_;
@@ -455,7 +466,9 @@ class ModelManager {
   std::map<uint64_t, std::set<uint32_t>> sess_id_to_device_ids_;
   std::vector<rtExceptionInfo> exception_infos_;
   std::mutex cust_aicpu_mutex_;
-  std::map<uintptr_t, std::map<std::string, CustAICPUKernelHolder>> cust_aicpu_so_;
+  std::map<uintptr_t, std::map<std::string, AICPUKernelHolder>> cust_aicpu_so_;
+  std::mutex builtin_aicpu_mutex_;
+  std::map<uint32_t, std::map<std::string, AICPUKernelHolder>> builtin_aicpu_so_;
 
   std::mutex dump_properties_mutex_;
   DumpProperties dump_properties_;
@@ -470,6 +483,12 @@ class ModelManager {
   std::string trigger_file_name_;
   bool is_dump_registered_ = false;
   std::mutex dump_regis_mutex_;
+
+  std::mutex op_master_device_mutex_;
+  std::unordered_map<std::string, OpSoBinPtr> built_in_op_master_so_names_to_bin_;
+  std::unordered_map<std::string, OpSoBinPtr> cust_op_master_so_names_to_bin_;
+  std::unordered_map<std::string, std::string> cust_op_master_so_names_to_unique_name_;
+  std::unordered_map<std::string, std::string> cust_op_master_so_datas_to_name_;
 };
 Status MallocConstMemory(const GraphId &graph_id, const GraphNodePtr &graph_node,
                          const AllocatorPtr external_allocator);

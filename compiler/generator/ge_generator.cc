@@ -16,6 +16,7 @@
 #include "common/file_constant_utils.h"
 #include "common/plugin/plugin_manager.h"
 #include "common/model/ge_model.h"
+#include "common/op_so_store/op_so_store_utils.h"
 #include "common/util/error_manager/error_manager.h"
 #include "graph/def_types.h"
 #include "framework/common/debug/ge_log.h"
@@ -595,11 +596,10 @@ void GeGenerator::Impl::SetHostEnvOsCpuInfo(const GeRootModelPtr &ge_root_model,
   std::string host_env_cpu;
   GetThreadLocalContext().GetOption(OPTION_HOST_ENV_OS, host_env_os);
   GetThreadLocalContext().GetOption(OPTION_HOST_ENV_CPU, host_env_cpu);
-  if (ge_root_model->CheckAndSetNeedSoInOM()) {
-    (void) ge::AttrUtils::SetStr(obj, ATTR_MODEL_HOST_ENV_OS, host_env_os);
-    (void) ge::AttrUtils::SetStr(obj, ATTR_MODEL_HOST_ENV_CPU, host_env_cpu);
+  if (OpSoStoreUtils::IsSoBinType(ge_root_model->GetSoInOmFlag(), SoBinType::kSpaceRegistry)) {
+    (void)ge::AttrUtils::SetStr(obj, ATTR_MODEL_HOST_ENV_OS, host_env_os);
+    (void)ge::AttrUtils::SetStr(obj, ATTR_MODEL_HOST_ENV_CPU, host_env_cpu);
   }
-
   return;
 }
 
@@ -1552,6 +1552,8 @@ Status GeGenerator::Impl::SaveRootModel(const std::string &file_name_prefix, con
   }
   SetOmSystemInfo(*model_root.get());
   SetHcomGroupRanks(*(model_root.get()));
+  GE_ASSERT_SUCCESS(ge_root_model->CheckAndSetNeedSoInOM(), "Check so in om failed, model id:%u.",
+                    ge_root_model->GetModelId());
   SetHostEnvOsCpuInfo(ge_root_model, *(model_root.get()));
   const auto model_save_helper = ModelSaveHelperFactory::Instance().Create(om_format);
   GE_CHECK_NOTNULL(model_save_helper);

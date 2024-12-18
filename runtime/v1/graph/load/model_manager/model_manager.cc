@@ -33,6 +33,7 @@
 #include "pne/model/flow_model_om_loader.h"
 #include "adump_api.h"
 #include "framework/runtime/rt_session.h"
+#include "common/op_so_store/op_so_store_utils.h"
 
 namespace ge {
 namespace {
@@ -58,6 +59,9 @@ const std::string kEventResource = "event";
 const std::string kIsCopyOutputAddr = "1";
 const std::string kBatchLoadBuf = "batchLoadsoFrombuf";
 const std::string kDeleteCustOp = "deleteCustOp";
+const std::string kLoadBuiltinSo = "RunAicpuPreprocessLoadSoLaunch";
+const std::string kUnloadBuiltinSo = "RunAicpuPreprocessUnloadSoLaunch";
+const std::string kLibAicpuExtendKernelsSo = "libaicpu_extend_kernels.so";
 const std::string kTriggerFile = "exec_record_trigger";
 const char_t *const kEnvNpuCollectPath = "NPU_COLLECT_PATH";
 constexpr const char_t *kExceptionDumpPath = "NPU_COLLECT_PATH_EXE";
@@ -79,6 +83,13 @@ struct CustAicpuSoBuf {
 struct BatchLoadOpFromBufArgs {
   uint32_t soNum;
   uint64_t args;
+};
+
+struct LoadSoFromBufArgs {
+  uint64_t kernelSoBuf;
+  uint32_t kernelSoBufLen;
+  uint64_t kernelSoName;
+  uint32_t kernelSoNameLen;
 };
 #pragma pack(pop)
 
@@ -104,6 +115,14 @@ Status LoadTask(const DumpProperties &dump_properties) {
 
 Status UnloadTask(const DumpProperties &dump_properties) {
   return ModelManager::GetInstance().UnloadTaskForDavinciModel(dump_properties);
+}
+
+void ConstructLoadSoFromBufArgs(const void *const d_aicpu_data, const size_t aicpu_data_len,
+                                const void *const d_so_name, const size_t so_name_len, LoadSoFromBufArgs &so_buf) {
+  so_buf.kernelSoBuf = PtrToValue(d_aicpu_data);
+  so_buf.kernelSoBufLen = static_cast<uint32_t>(aicpu_data_len);
+  so_buf.kernelSoName = PtrToValue(d_so_name);
+  so_buf.kernelSoNameLen = static_cast<uint32_t>(so_name_len);
 }
 }  // namespace
 
@@ -586,6 +605,11 @@ ModelManager::~ModelManager() {
   sess_id_to_device_ids_.clear();
   exception_infos_.clear();
   cust_aicpu_so_.clear();
+  cust_op_master_so_names_to_bin_.clear();
+  cust_op_master_so_names_to_unique_name_.clear();
+  cust_op_master_so_datas_to_name_.clear();
+  builtin_aicpu_so_.clear();
+  built_in_op_master_so_names_to_bin_.clear();
   dump_exception_flag_ = false;
   ClearMonitorThread();
 }
@@ -669,6 +693,8 @@ Status ModelManager::LoadModelOnline(uint32_t &model_id, const GeRootModelPtr &g
   GELOGI("Set graph id to model map, graph id: %u, model id: %u.", graph_node->GetGraphId(), model_id);
 
   domi::GetContext().is_online_model = true;
+
+  GE_ASSERT_SUCCESS(InitOpMasterDeviceSo(model_id, ge_root_model), "Init model [%u] op master device failed", model_id);
 
   if (IsNeedHybridLoad(*ge_root_model)) {
     const ModelData model_data;
@@ -1556,6 +1582,9 @@ Status ModelManager::LoadModelOffline(const ModelData &model, const ModelParam &
   ProfilingManager::Instance().SetGraphIdToModelMap(model_id, model_id);
   GELOGI("Set graph id to model map, model_id: %u, runtime session_id: %lu.", model_id, new_session_id);
 
+  GE_ASSERT_SUCCESS(InitOpMasterDeviceSo(model_id, model_helper.GetGeRootModel()),
+                    "Init model [%u] op master device failed", model_id);
+
   if (model_helper.GetModelType()) {
     bool is_shape_unknown = false;
     GE_CHK_STATUS_RET(model_helper.GetGeRootModel()->CheckIsUnknownShape(is_shape_unknown),
@@ -1654,6 +1683,8 @@ Status ModelManager::LoadModelWithQueueParam(uint32_t &model_id,
     GELOGE(INTERNAL_ERROR, "Failed to get GeModel, name = %s", root_graph->GetName().c_str());
     return INTERNAL_ERROR;
   }
+
+  GE_ASSERT_SUCCESS(InitOpMasterDeviceSo(model_id, root_model), "Init model [%u] op master device failed", model_id);
   const auto &ge_model = it->second;
   GE_CHECK_NOTNULL(ge_model);
   const auto davinci_model = MakeShared<DavinciModel>(priority, nullptr);
@@ -1732,6 +1763,8 @@ Status ModelManager::LoadModelWithoutQ(uint32_t &model_id, const GeRootModelPtr 
     GELOGE(INTERNAL_ERROR, "Failed to get GeModel, name = %s, model_id: %u", root_graph->GetName().c_str(), model_id);
     return INTERNAL_ERROR;
   }
+
+  GE_ASSERT_SUCCESS(InitOpMasterDeviceSo(model_id, root_model), "Init model [%u] op master device failed", model_id);
   const auto &ge_model = it->second;
   GE_CHECK_NOTNULL(ge_model);
   const auto davinci_model = MakeShared<DavinciModel>(priority, nullptr);
@@ -2151,6 +2184,152 @@ Status ModelManager::LaunchCustAicpuSo() {
                     "[Call][LaunchKernelCustAicpuSo] launch cust op so failed.");
   return SUCCESS;
 }
+
+Status ModelManager::LoadCustAicpuSoAndUpdateSoName(const uint32_t model_id, std::string &so_name) {
+  GELOGD("Start to load custom so %s", so_name.c_str());
+  const auto &query_so_name = ModelUtils::GetOpMasterDeviceCustKey(model_id, so_name);
+  OpSoBinPtr op_so_bin = nullptr;
+  {
+    const std::lock_guard<std::mutex> lk(op_master_device_mutex_);
+    so_name = cust_op_master_so_names_to_unique_name_[query_so_name];
+    op_so_bin = cust_op_master_so_names_to_bin_[so_name];
+  }
+  GE_ASSERT_NOTNULL(op_so_bin, "find so name %s from cust_op_master_so_names_to_bin failed", so_name.c_str());
+  GELOGI("[OpMasterDevice][Custom]The so [%s] will be replaced by [%s].", query_so_name.c_str(), so_name.c_str());
+  const auto data = reinterpret_cast<char_t *>(op_so_bin->MutableBinData());
+  GE_ASSERT_NOTNULL(data);
+  const auto aicpu_kernel =
+      MakeShared<OpKernelBin>(so_name, std::vector<char_t>(data, data + op_so_bin->GetBinDataSize()));
+  GE_ASSERT_NOTNULL(aicpu_kernel);
+  bool loaded = false;
+  return LoadCustAicpuSo(aicpu_kernel, so_name, loaded);
+}
+
+Status ModelManager::LoadBuiltinAicpuSoAndUpdateSoName(const uint32_t device_id, std::string &so_name) {
+  GELOGD("Start to load built-in so %s", so_name.c_str());
+  const auto &pos = so_name.find_last_of("/");
+  GE_ASSERT_TRUE(pos != std::string::npos);
+  so_name = so_name.substr(pos + 1UL);
+  OpSoBinPtr op_so_bin = nullptr;
+  {
+    const std::lock_guard<std::mutex> lk(op_master_device_mutex_);
+    op_so_bin = built_in_op_master_so_names_to_bin_[so_name];
+  }
+  GE_ASSERT_NOTNULL(op_so_bin, "find so name %s of built_in op_master_so failed", so_name.c_str());
+  GELOGI("[OpMasterDevice][BuiltIn]The so name will be replaced by [%s].", so_name.c_str());
+  const auto data = reinterpret_cast<char_t *>(op_so_bin->MutableBinData());
+  const auto aicpu_kernel =
+      MakeShared<OpKernelBin>(so_name, std::vector<char_t>(data, data + op_so_bin->GetBinDataSize()));
+  GE_ASSERT_NOTNULL(aicpu_kernel);
+  return LoadBuiltinAicpuSo(aicpu_kernel, device_id, so_name);
+}
+
+Status ModelManager::LoadBuiltinAicpuSo(const KernelBinPtr &aicpu_kernel, const uint32_t device_id,
+                                        const std::string &so_name) {
+  GE_ASSERT_NOTNULL(aicpu_kernel);
+  // use device id as resource key
+  const std::lock_guard<std::mutex> lk(builtin_aicpu_mutex_);
+  auto &iter_so = builtin_aicpu_so_[device_id];
+  if (iter_so.find(so_name) == iter_so.end()) {
+    iter_so[so_name] = {aicpu_kernel, 0UL};
+    GELOGI("[OpMasterDevice][BuiltIn]Add so name %s, device id %u", so_name.c_str(), device_id);
+    return SUCCESS;
+  }
+  GELOGI("[OpMasterDevice][BuiltIn]So name %s has been loaded.", so_name.c_str());
+  return SUCCESS;
+}
+
+const std::map<std::string, AICPUKernelHolder> ModelManager::CollectWorkingBuiltinAicpuSo(
+    const std::string &kernel_name, const uint32_t device_id) {
+  const std::lock_guard<std::mutex> lk(builtin_aicpu_mutex_);
+  const auto &it = builtin_aicpu_so_.find(device_id);
+  if (it == builtin_aicpu_so_.end()) {
+    GELOGI("Builtin aicpu so map is empty for device id[%u]", device_id);
+    return std::map<std::string, AICPUKernelHolder>{};
+  }
+
+  std::map<std::string, AICPUKernelHolder> working_list;
+  for (auto &it_so : it->second) {
+    if ((kernel_name == kLoadBuiltinSo) && (++it_so.second.launch_count) == 1UL) {
+      working_list.emplace(it_so);
+      GELOGI("[OpMasterDevice][BuiltIn]Collect load so [%s] for device id [%u].", it_so.first.c_str(), device_id);
+    }
+    if ((kernel_name == kUnloadBuiltinSo) && (it_so.second.launch_count != 0) && (--it_so.second.launch_count) == 0UL) {
+      working_list.emplace(it_so);
+      GELOGI("[OpMasterDevice][BuiltIn]Collect unload so [%s] for device id [%u].", it_so.first.c_str(), device_id);
+    }
+  }
+  return working_list;
+}
+
+Status ModelManager::LaunchKernelBuiltinAicpuSo(const std::string &kernel_name, const uint32_t device_id) {
+  const auto working_builtin_aicpu_so = CollectWorkingBuiltinAicpuSo(kernel_name, device_id);
+  if (working_builtin_aicpu_so.empty()) {
+    GELOGI("Builtin aicpu so map is empty for device id[%u]", device_id);
+    return SUCCESS;
+  }
+
+  rtStream_t stream = nullptr;
+  void *d_aicpu_data = nullptr;
+  void *d_so_name = nullptr;
+  const std::function<void()> callback = [&stream, &d_aicpu_data, &d_so_name]() -> void {
+    if (d_aicpu_data != nullptr) {
+      GE_CHK_RT(rtFree(d_aicpu_data));
+    }
+    if (d_so_name != nullptr) {
+      GE_CHK_RT(rtFree(d_so_name));
+    }
+    if (stream != nullptr) {
+      GE_CHK_RT(rtStreamDestroy(stream));
+    }
+  };
+  GE_MAKE_GUARD(release, callback);
+
+  std::vector<LoadSoFromBufArgs> v_builtin_so;
+  for (auto &it_so : working_builtin_aicpu_so) {
+    const void *const aicpu_data = it_so.second.kernel_ptr->GetBinData();
+    const size_t aicpu_data_len = it_so.second.kernel_ptr->GetBinDataSize();
+    const std::string &so_name = it_so.first;
+    if (kernel_name == kLoadBuiltinSo) {
+      GE_CHK_RT_RET(rtMalloc(&d_aicpu_data, aicpu_data_len, RT_MEMORY_HBM, GE_MODULE_NAME_U16));
+      GE_CHK_RT_RET(rtMemcpy(d_aicpu_data, aicpu_data_len, aicpu_data, aicpu_data_len, RT_MEMCPY_HOST_TO_DEVICE));
+    }
+    GE_CHK_RT_RET(rtMalloc(&d_so_name, so_name.size(), RT_MEMORY_HBM, GE_MODULE_NAME_U16));
+    GE_CHK_RT_RET(rtMemcpy(d_so_name, so_name.size(), so_name.c_str(), so_name.size(), RT_MEMCPY_HOST_TO_DEVICE));
+
+    LoadSoFromBufArgs aicpu_so_buf;
+    ConstructLoadSoFromBufArgs(d_aicpu_data, aicpu_data_len, d_so_name, so_name.length(), aicpu_so_buf);
+
+    rtKernelLaunchNames_t launch_name{};
+    launch_name.soName = kLibAicpuExtendKernelsSo.c_str();
+    launch_name.kernelName = kernel_name.c_str();
+    launch_name.opName = "";
+
+    GE_CHK_RT(rtStreamCreate(&stream, 0));
+    rtArgsEx_t args_info = {};
+    args_info.args = static_cast<void *>(&aicpu_so_buf);
+    args_info.argsSize = static_cast<uint32_t>(sizeof(LoadSoFromBufArgs));
+    GE_CHK_RT_RET(
+        rtAicpuKernelLaunchWithFlag(&launch_name, 1U, &args_info, nullptr, stream, rtKernelType_t::KERNEL_TYPE_AICPU));
+    GELOGI("[OpMasterDevice][BuiltIn]Launch so[%s], kernel_name[%s], stream[%lu].", so_name.c_str(),
+           kernel_name.c_str(), PtrToValue(stream));
+    GE_CHK_RT_RET(rtStreamSynchronize(stream));
+  }
+  return SUCCESS;
+}
+
+Status ModelManager::ClearBuiltinAicpuSo(const uint32_t device_id) {
+  GE_ASSERT_SUCCESS(LaunchKernelBuiltinAicpuSo(kUnloadBuiltinSo, device_id),
+                    "[Call][LaunchKernelBuiltinAicpuSo] clear builtin op so failed.");
+  return SUCCESS;
+}
+
+Status ModelManager::LaunchBuiltinAicpuSo(const uint32_t device_id) {
+  GE_ASSERT_SUCCESS(LaunchKernelBuiltinAicpuSo(kLoadBuiltinSo, device_id),
+                    "[Call][LaunchKernelBuiltinAicpuSo] launch builtin op so failed.");
+  return SUCCESS;
+}
+
 
 ///
 /// @ingroup ge
@@ -2798,6 +2977,52 @@ Status ModelManager::ExternalAllocatorMalloc(const GraphId graph_id, const uint3
       // malloc feature memory by external allocator
       GE_ASSERT_SUCCESS(MallocFeatureMemory(graph_id, model_id, graph_node, external_allocator),
                         "malloc feature memory failed, graph_id:%u.", graph_id);
+    }
+  }
+  return SUCCESS;
+}
+
+Status ModelManager::InitOpMasterDeviceSo(const uint32_t &model_id, const GeRootModelPtr &ge_root_model) {
+  GE_ASSERT_SUCCESS(ge_root_model->CheckAndSetNeedSoInOM());
+  GELOGI("so in om flag:0x%x", ge_root_model->GetSoInOmFlag());
+  if (!OpSoStoreUtils::IsSoBinType(ge_root_model->GetSoInOmFlag(), SoBinType::kOpMasterDevice)) {
+    return SUCCESS;
+  }
+  std::unordered_map<std::string, OpSoBinPtr> built_in_so_bins;
+  std::unordered_map<std::string, OpSoBinPtr> cust_so_bins;
+  GE_ASSERT_SUCCESS(ModelUtils::GetOpMasterDevice(model_id, ge_root_model, built_in_so_bins, cust_so_bins));
+
+  const std::lock_guard<std::mutex> lk(op_master_device_mutex_);
+  // 内置AscendXXX-VXX-libopmaster.so通过类型和版本号保证唯一
+  for (const auto &item : built_in_so_bins) {
+    const auto &so_name = item.first;
+    if (built_in_op_master_so_names_to_bin_.find(so_name) == built_in_op_master_so_names_to_bin_.end()) {
+      built_in_op_master_so_names_to_bin_.emplace(so_name, item.second);
+      GELOGI("[OpMasterDevice][BuiltIn]Save so [%s].", item.first.c_str());
+    } else {
+      GELOGI("[OpMasterDevice][BuiltIn]The so [%s] has already be saved, will be ignored.", so_name.c_str());
+    }
+  }
+
+  // 自定义libcust_opmaster.so通过so内容去重保证唯一
+  for (const auto &item : cust_so_bins) {
+    const auto &so_name = item.first;
+    const auto &so_bin = item.second;
+    GE_ASSERT_NOTNULL(so_bin);
+    auto so_data = so_bin->GetBinData();
+    GE_ASSERT_NOTNULL(so_data);
+    const auto &so_len = so_bin->GetBinDataSize();
+    std::string str_so_data(so_data, so_data + so_len);
+    const auto &iter = cust_op_master_so_datas_to_name_.find(str_so_data);
+    if (iter == cust_op_master_so_datas_to_name_.end()) {
+      cust_op_master_so_names_to_bin_.emplace(so_name, so_bin);
+      cust_op_master_so_names_to_unique_name_.emplace(so_name, so_name);
+      cust_op_master_so_datas_to_name_.emplace(str_so_data, so_name);
+      GELOGI("[OpMasterDevice][Custom]Save so [%s].", so_name.c_str());
+    } else {
+      cust_op_master_so_names_to_unique_name_.emplace(so_name, iter->second);
+      GELOGI("[OpMasterDevice][Custom]The so [%s] will be replaced by [%s] as th same content.", so_name.c_str(),
+             iter->second.c_str());
     }
   }
   return SUCCESS;

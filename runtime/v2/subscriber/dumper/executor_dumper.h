@@ -131,12 +131,10 @@ class ExecutorDumper {
 
   ge::Status DataDump(const Node *node, ExecutorEvent event);
   ge::Status OverflowDump(const Node *node, ExecutorEvent event);
+  ge::Status ExceptionDump(const Node *node, ExecutorEvent event);
+
   ge::Status DoDataDump(NodeDumpUnit &dump_unit, const ge::DumpProperties &dump_properties,
                         const Node *exe_node = nullptr);
-  ge::Status ExceptionDump(const Node *node, ExecutorEvent event, uint32_t result);
-  ge::Status FillExtraOpInfo(const Node &node);
-  ge::Status PrepareExceptionDump(const char *kernel_type, NodeDumpUnit &dump_unit,
-                                  ge::ExtraOpInfo &extra_dump_unit);
   void SaveExceptionDumperOfDavinciModels();
 
   static ge::Status OnExecutorDumperSwitch(void *ins, uint64_t enable_flags);
@@ -173,7 +171,11 @@ private:
   bool IsOpInDumpList(const ge::DumpProperties &dump_properties, const std::string &op_name) const;
   ge::Status SetDumpFlagForFfts(const std::string &kernel_type, const Node *node) const;
   ge::Status SetDumpFlagForMixl2(const Node *node) const;
-  ge::Status FillDumpInfoByKernel(const Node &node, bool is_exception_dump = false);
+  ge::Status FillDumpInfoByKernel(const Node &node);
+  ge::Status FillExceptionDumpInfoByKernel(const Node &node);
+  ge::Status FillExtraOpInfo(const Node &node);
+  ge::Status PrepareExceptionDump(const char *kernel_type, NodeDumpUnit &dump_unit, ge::ExtraOpInfo &extra_dump_unit);
+
   void LoadDumpTaskForDavinciModels(const bool dump_enable) const;
   bool IsDavinciModelExist() const;
   ge::Status SetGlobalStepAddr();

@@ -179,12 +179,8 @@ ge::Status SendState::QueryCacheByCacheId(const CacheManager &cache_manager, con
 }
 
 ge::Status SendState::CheckParam(const CacheEntry &cache_entry, const TransferCacheReq &request) {
-  size_t cache_num = 0U;
-  if (request.src_layer_range_size != 0U) {
-    cache_num = static_cast<size_t>(request.src_layer_range_size) * kOneLayerCacheNum;
-  } else {
-    cache_num = cache_entry.cache_addrs.size();
-  }
+  size_t cache_num = (request.src_tensor_indices_size != 0U) ? static_cast<size_t>(request.src_tensor_indices_size)
+                                                             : cache_entry.cache_addrs.size();
   GE_CHK_BOOL_RET_STATUS(cache_num == request.num_tensors, ge::LLM_PARAM_INVALID,
                          "num_tensors mismatches, src = %zu, dst = %u", cache_num, request.num_tensors);
   GE_CHK_BOOL_RET_STATUS((request.is_pull_block == 0U) == (cache_entry.num_blocks == 0), ge::LLM_PARAM_INVALID,
@@ -211,30 +207,30 @@ ge::Status SendState::CheckParam(const CacheEntry &cache_entry, const TransferCa
                              "pull_size(%lu) > cache stride(%lu)", request.pull_size, cache_entry.stride);
     }
   }
-  if (request.src_layer_range_size != 0U) {
-    const size_t layer_num = cache_entry.cache_addrs.size() / kOneLayerCacheNum;
+  if (request.src_tensor_indices_size != 0U) {
     const size_t remainder = cache_entry.cache_addrs.size() % kOneLayerCacheNum;
     GE_CHK_BOOL_RET_STATUS(remainder == 0U, ge::LLM_PARAM_INVALID,
                            "When using layer wise transfer, the number[%zu] of caches must be a multiple of 2.",
                            cache_entry.cache_addrs.size());
     GE_CHK_BOOL_RET_STATUS(
         (cache_num <= cache_entry.cache_addrs.size()) &&
-            (static_cast<size_t>(request.src_layer_start_index) < layer_num) &&
-            (static_cast<size_t>(request.src_layer_start_index + request.src_layer_range_size - 1) < layer_num),
+            (static_cast<size_t>(request.src_tensor_start_index) < cache_entry.cache_addrs.size()) &&
+            (static_cast<size_t>(request.src_tensor_start_index + request.src_tensor_indices_size - 1) <
+             cache_entry.cache_addrs.size()),
         ge::LLM_PARAM_INVALID,
-        "src_layer_range_size[%u] or src_layer_start_index[%u] is invalid, src_cache num is[%zu]",
-        request.src_layer_range_size, request.src_layer_start_index, cache_entry.cache_addrs.size());
+        "src_tensor_indices_size[%u] or src_tensor_start_index[%u] is invalid, src_cache num is[%zu]",
+        request.src_tensor_indices_size, request.src_tensor_start_index, cache_entry.cache_addrs.size());
   }
   return ge::SUCCESS;
 }
 
 std::unordered_set<uint64_t> SendState::GetLayerRangeTensorIndices(const TransferCacheReq &request) {
-  if (request.src_layer_range_size == 0U) {
+  if (request.src_tensor_indices_size == 0U) {
     return {};
   }
   std::unordered_set<uint64_t> tensor_indices;
-  const size_t layer_start_tensor_index = static_cast<size_t>(request.src_layer_start_index) * kOneLayerCacheNum;
-  const size_t layer_range_num_tensors = static_cast<size_t>(request.src_layer_range_size) * kOneLayerCacheNum;
+  const size_t layer_start_tensor_index = static_cast<size_t>(request.src_tensor_start_index);
+  const size_t layer_range_num_tensors = static_cast<size_t>(request.src_tensor_indices_size);
   for (uint64_t i = layer_start_tensor_index; i < layer_start_tensor_index + layer_range_num_tensors; ++i) {
     tensor_indices.insert(i);
   }

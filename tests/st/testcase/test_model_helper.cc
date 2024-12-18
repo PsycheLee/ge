@@ -752,8 +752,8 @@ TEST_F(ModelHelperTest, SaveToOm_for_SplitAndUpgraded_Opp) {
   ComputeGraphPtr root_graph = ge::MakeShared<ComputeGraph>("subgraph");
   (void)AttrUtils::SetBool(root_graph, ATTR_NAME_DYNAMIC_SHAPE_PARTITIONED, true);
   ge_root_model->SetRootGraph(root_graph);
-  ASSERT_TRUE(ge_root_model->CheckAndSetNeedSoInOM());
-  ASSERT_TRUE(ge_root_model->GetSoInOmFlag());
+  EXPECT_EQ(ge_root_model->CheckAndSetNeedSoInOM(), SUCCESS);
+  EXPECT_EQ(ge_root_model->GetSoInOmFlag(), 0x8000);
 
   std::map<string, string> env_options;
   env_options["ge.host_env_os"] = "linux";

@@ -13,8 +13,10 @@
 #include <string>
 #include "mmpa/mmpa_api.h"
 
+#include "common/plugin/plugin_manager.h"
 #include "framework/common/op/ge_op_utils.h"
 #include "framework/common/types.h"
+#include "graph/utils/file_utils.h"
 #include "graph/utils/tensor_utils.h"
 #include "graph/utils/type_utils.h"
 #include "graph/manager/graph_var_manager.h"
@@ -35,6 +37,9 @@ const std::string kSingleMode = "SingleMode";
 constexpr uint32_t kInvalidDeviceId = UINT32_MAX;
 constexpr char_t const *kUsedStreamNum = "used_stream_num";
 constexpr char_t const *kWorkSpace = "workspace";
+constexpr char_t const *kInner = "built-in";
+constexpr char_t const *kVendors = "vendors";
+constexpr char_t const *kOpImpl = "op_impl";
 uint64_t GetWorkspaceMemTypeByPriority(const bool is_p2p_memory, const bool is_l1_memory,
                                        const bool session_scope_memory) {
   if (is_p2p_memory) {
@@ -82,6 +87,16 @@ void FreeP2pMem(const uint32_t device_id, RuntimeParam &runtime_param,
 
 const std::map<OppImplVersion, std::string> kVersion2VendorPath{{OppImplVersion::kOpp, "/opp/"},
                                                                 {OppImplVersion::kOppKernel, "/opp_latest/"}};
+
+void GetSpecificSoBins(const ge::GeRootModelPtr &root_model, const SoBinType so_bin_type,
+                       std::vector<OpSoBinPtr> &so_list) {
+  const auto &all_so_list = root_model->GetAllSoBin();
+  std::for_each(all_so_list.begin(), all_so_list.end(), [&so_list, so_bin_type](const OpSoBinPtr &so_bin) -> void {
+    if (so_bin->GetSoBinType() == so_bin_type) {
+      so_list.emplace_back(so_bin);
+    }
+  });
+}
 }  // namespace
 
 bool ModelUtils::ValidateMemRange(const ConstOpDescPtr &op_desc, const uint64_t total_size, const int64_t offset,
@@ -1517,7 +1532,9 @@ Status ModelUtils::GetSpaceRegistries(const ge::GeRootModelPtr &root_model,
     space_registries = ge::MakeShared<gert::OpImplSpaceRegistryArray>();
     GE_ASSERT_NOTNULL(space_registries);
   }
-  auto so_list = root_model->GetAllSoBin();
+
+  std::vector<OpSoBinPtr> so_list{};
+  GetSpecificSoBins(root_model, SoBinType::kSpaceRegistry, so_list);
   if (!so_list.empty()) {
     std::map<OppImplVersion, std::vector<ge::OpSoBinPtr>> version_2_so_lists;
     for (const auto &so_within_om : so_list) {
@@ -1566,5 +1583,88 @@ bool ModelUtils::IsAICoreKernel(const ge::ccKernelType kernel_type) {
   static std::set<ge::ccKernelType> aicore_kernel_type{ge::ccKernelType::TE, ge::ccKernelType::MIX_AICORE,
                                                        ge::ccKernelType::MIX_VECTOR_CORE};
   return aicore_kernel_type.count(kernel_type) > 0UL;
+}
+
+// 自定义算子命名规则： model_id + "vendors" + 厂商名称 + so名称
+std::string ModelUtils::GetOpMasterDeviceCustKey(const uint32_t &model_id, const std::string &so_path) {
+  const auto vendor_pos = so_path.find(kVendors);
+  GE_ASSERT_TRUE(vendor_pos != std::string::npos);
+  const auto op_impl_pos = so_path.find(kOpImpl);
+  GE_ASSERT_TRUE(op_impl_pos != std::string::npos);
+  const auto so_pos = so_path.find_last_of("/");
+  GE_ASSERT_TRUE(so_pos != std::string::npos);
+  auto cust_key = std::to_string(model_id)
+                      .append("/")
+                      .append(so_path.substr(vendor_pos, op_impl_pos - vendor_pos))
+                      .append(so_path.substr(so_pos));
+  const auto &new_end = std::unique(cust_key.begin(), cust_key.end(), [](const char_t c1, const char_t c2) -> bool {
+    return (c1 == '/') && (c2 == '/');
+  });
+  cust_key.erase(new_end, cust_key.end());
+  std::replace(cust_key.begin(), cust_key.end(), '/', '_');
+  GELOGD("Get op master device cust key is %s.", cust_key.c_str());
+  return cust_key;
+}
+
+Status ModelUtils::GetOpMasterDevice(const uint32_t &model_id, const ge::GeRootModelPtr &root_model,
+                                     std::unordered_map<std::string, OpSoBinPtr> &built_in_so_bins,
+                                     std::unordered_map<std::string, OpSoBinPtr> &cust_so_bins) {
+  GE_ASSERT_NOTNULL(root_model);
+  std::vector<OpSoBinPtr> so_list{};
+  GetSpecificSoBins(root_model, SoBinType::kOpMasterDevice, so_list);
+  if (!so_list.empty()) {
+    for (const auto &op_so_bin : so_list) {
+      const auto &path = op_so_bin->GetVendorName();
+      const auto &name = op_so_bin->GetSoName();
+      GELOGD("find so in om vendor path %s, so name %s", path.c_str(), name.c_str());
+      if (path.find(kInner) != std::string::npos) {
+        built_in_so_bins.emplace(name, op_so_bin);
+        GELOGI("[OpMasterDevice][BuiltIn]Get so [%s] in model [%u].", name.c_str(), model_id);
+      } else {
+        const auto &cust_key = GetOpMasterDeviceCustKey(model_id, path + "/" + name);
+        cust_so_bins.emplace(cust_key, op_so_bin);
+        GELOGI("[OpMasterDevice][Custom]Get so [%s]->[%s] in model [%u].", name.c_str(), cust_key.c_str(), model_id);
+      }
+    }
+  } else {
+    GE_ASSERT_SUCCESS(GetOpMasterDeviceFromOppPackage(model_id, built_in_so_bins, cust_so_bins));
+  }
+  GELOGI("[OpMasterDevice]Get so num BuiltIn:[%zu] and Custom:[%zu].", built_in_so_bins.size(), cust_so_bins.size());
+  return SUCCESS;
+}
+
+Status ModelUtils::GetOpMasterDeviceFromOppPackage(const uint32_t &model_id,
+                                                   std::unordered_map<std::string, OpSoBinPtr> &built_in_so_bins,
+                                                   std::unordered_map<std::string, OpSoBinPtr> &cust_so_bins) {
+  std::string op_master_device_path;
+  GE_ASSERT_SUCCESS(PluginManager::GetOpMasterDeviceSoPath(op_master_device_path));
+  std::vector<std::string> path_vec;
+  PluginManager::SplitPath(op_master_device_path, path_vec);
+  for (const auto &path : path_vec) {
+    const auto &is_built_in = path.find(kInner) != std::string ::npos;
+    std::vector<std::string> file_list;
+    PluginManager::GetFileListWithSuffix(path, ".so", file_list);
+    for (const auto &file : file_list) {
+      uint32_t bin_len = 0U;
+      auto op_so_bin = GetBinDataFromFile(file, bin_len);
+      GE_ASSERT_NOTNULL(op_so_bin, "open so fail, path=%s", file.c_str());
+      const auto &pos = file.find_last_of("/");
+      GE_ASSERT_TRUE(pos != std::string::npos);
+      const auto &so_name = file.substr(pos + 1UL);
+      const auto &vendor_name = file.substr(0, pos);
+      const auto proto_bin =
+          ge::MakeShared<OpSoBin>(so_name, vendor_name, std::move(op_so_bin), bin_len, SoBinType::kOpMasterDevice);
+      GE_ASSERT_NOTNULL(proto_bin);
+      if (is_built_in) {
+        built_in_so_bins.emplace(so_name, proto_bin);
+        GELOGI("[OpMasterDevice][BuiltIn]Get so [%s] from opp path.", so_name.c_str());
+      } else {
+        const auto &cust_key = GetOpMasterDeviceCustKey(model_id, file);
+        cust_so_bins.emplace(cust_key, proto_bin);
+        GELOGI("[OpMasterDevice][Custom]Get so [%s]->[%s] from opp path.", so_name.c_str(), cust_key.c_str());
+      }
+    }
+  }
+  return SUCCESS;
 }
 }  // namespace ge

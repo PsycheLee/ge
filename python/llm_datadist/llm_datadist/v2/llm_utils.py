@@ -306,3 +306,24 @@ def transfer_cache_async(params: TransferCacheParameters,
     log.info('[transfer_cache_async] async task start')
     cache_task = CacheTask(transfer_thread)
     return cache_task
+
+
+def layer_range_to_tensor_indices(src_layer_range: range, dst_layer_range: range):
+    src_layer_indices = [] if src_layer_range is None else list(src_layer_range)
+    dst_layer_indices = [] if dst_layer_range is None else list(dst_layer_range)
+
+    # 约定一层有两个tensor
+    one_layer_tensor_num = 2
+    src_tensor_indices = []
+    if len(src_layer_indices) != 0:
+        src_tensor_start_index = src_layer_indices[0] * one_layer_tensor_num
+        for i in range(len(src_layer_indices) * one_layer_tensor_num):
+            src_tensor_indices.append(src_tensor_start_index + i)
+
+    dst_tensor_indices = []
+    if len(dst_layer_indices) != 0:
+        dst_tensor_start_index = dst_layer_indices[0] * one_layer_tensor_num
+        for i in range(len(dst_layer_indices) * one_layer_tensor_num):
+            dst_tensor_indices.append(dst_tensor_start_index + i)
+
+    return src_tensor_indices, dst_tensor_indices
