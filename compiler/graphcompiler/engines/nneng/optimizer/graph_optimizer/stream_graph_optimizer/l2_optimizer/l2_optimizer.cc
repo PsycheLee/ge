@@ -166,7 +166,7 @@ Status L2Optimizer::UpdateDDRForL2Fusion(const ge::ComputeGraph &stream_graph, u
  *  @return  SUCCESS or FAILED
  */
 Status L2Optimizer::GetL2DataAlloc(ge::ComputeGraph &stream_graph, uint64_t mem_base,
-                                   const rtStream_t &streamId) const {
+                                   const int64_t &stream_id) const {
   std::string build_mode_value = FEContextUtils::GetBuildMode();
   // l2 buffer
   if ((CheckL2BufferFusionStrategy(stream_graph) && Configuration::Instance(engine_name_).IsEnableL2Buffer() &&
@@ -186,7 +186,7 @@ Status L2Optimizer::GetL2DataAlloc(ge::ComputeGraph &stream_graph, uint64_t mem_
     FE_LOGD("Set function state successfully.");
     std::string batch_label = "Batch_-1";
     (void)ge::AttrUtils::GetStr(stream_graph, ge::ATTR_NAME_BATCH_LABEL, batch_label);
-    FE_CHECK(StreamL2Info::Instance().SetStreamL2Info(streamId, l2_info_map, batch_label) != fe::SUCCESS,
+    FE_CHECK(StreamL2Info::Instance().SetStreamL2Info(stream_id, l2_info_map, batch_label) != fe::SUCCESS,
              REPORT_FE_ERROR("[StreamOpt][L2Opt][UpdL2FusIn] Set Stream L2 Map failed!"), return fe::FAILED);
     FE_LOGD("Set stream L2 map successfully.");
   }

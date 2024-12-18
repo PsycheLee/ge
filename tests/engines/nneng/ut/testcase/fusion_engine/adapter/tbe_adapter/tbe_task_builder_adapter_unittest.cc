@@ -396,16 +396,11 @@ protected:
         context.weightMemBase = (uint8_t *) (intptr_t) 1100;
         context.weightBufferHost = Buffer(20);
         context.model = model;
-        context.stream = stream;
-
         return context;
     }
 
-    static void DestroyContext(TaskBuilderContext& context)
-    {
-        assert(rtModelUnbindStream(context.model, context.stream) == ACL_RT_SUCCESS);
-        assert(rtModelDestroy (context.model) == ACL_RT_SUCCESS);
-        assert(rtStreamDestroy (context.stream) == ACL_RT_SUCCESS);
+    static void DestroyContext(TaskBuilderContext &context) {
+      assert(rtModelDestroy(context.model) == ACL_RT_SUCCESS);
     }
 
 protected:
