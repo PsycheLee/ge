@@ -17,6 +17,7 @@
 #include <map>
 #include "code_printer.h"
 #include "user_input_parser.h"
+#include "graph/node.h"
 #include "graph/graph.h"
 #include "graph/utils/type_utils.h"
 #include "graph/ascend_ir/ascend_ir.h"
@@ -25,6 +26,7 @@ namespace att {
 namespace {
 constexpr char kTilingDataType[] = "TilingData";
 constexpr char kTilingFuncStName[] = "exec_tiling_func.cpp";
+bool g_need_hbm = false;
 constexpr int32_t kInvalidIndex = -1;
 inline std::string GetTilingDataType(const std::string &graph_name) {
   return "optiling::" + graph_name + kTilingDataType;
@@ -66,7 +68,7 @@ void GenSTHead(const std::map<uint32_t, std::map<std::string, std::vector<std::s
   for (const auto &iter1 : keys_to_axes_names) {
     for (const auto &iter2 : iter1.second) {
       code_printer.AddLine("using TilingFunction = std::function<void(const uint32_t, optiling::" + iter2.first +
-                           std::string(kTilingDataType) + " &)>;");
+          std::string(kTilingDataType) + " &)>;");
     }
   }
   code_printer.AddInclude("kernel_context_holder_builder.h");
@@ -83,9 +85,9 @@ void GenGetSettingFunc(const std::map<uint32_t, std::map<std::string, std::vecto
     for (const auto &iter2 : iter1.second) {
       const auto &graph_name = iter2.first;
       code_printer.AddLine("TilingFunction " + GetTilingDataSettingFunc(graph_name) +
-                           "(const uint32_t key, const std::string &axis_name) {");
+          "(const uint32_t key, const std::string &axis_name) {");
       code_printer.AddLine("  const auto iter = g_" + graph_name +
-                           "_tiling_data_setting_func.find(std::to_string(key) + axis_name);");
+          "_tiling_data_setting_func.find(std::to_string(key) + axis_name);");
       code_printer.AddLine("  if (iter == g_" + graph_name + "_tiling_data_setting_func.cend()) {");
       code_printer.AddLine("    return nullptr;");
       code_printer.AddLine("  }");
@@ -111,9 +113,11 @@ void GenMainEntrance(CodePrinter &code_printer) {
 
 void GenHardwareInfo(CodePrinter &code_printer) {
   code_printer.AddLine("      // TODO 用户可根据实际情况设置硬件的参数");
-  code_printer.AddLine("      tiling_data.set_block_dim(48);");
-  code_printer.AddLine("      tiling_data.set_ub_size(184 * 1024);");
-  code_printer.AddLine("      tiling_data.set_hbm_size(180 * 1024 * 1024);");
+  code_printer.AddLine("      tiling_data.set_block_dim(64);");
+  code_printer.AddLine("      tiling_data.set_ub_size(240 * 1024);");
+  if (g_need_hbm) {
+    code_printer.AddLine("      tiling_data.set_hbm_size(180 * 1024 * 1024);");
+  }
 }
 
 void GenSetTilingData(const std::string &graph_name, CodePrinter &code_printer) {
@@ -121,7 +125,7 @@ void GenSetTilingData(const std::string &graph_name, CodePrinter &code_printer) 
   code_printer.AddLine("        const auto &axis_name = axis.first;");
   code_printer.AddLine("        const uint32_t axis_size = axis.second;");
   code_printer.AddLine("        const auto set_tiling_data = " + GetTilingDataSettingFunc(graph_name) +
-                       "(input_shape.tiling_key, axis_name);");
+      "(input_shape.tiling_key, axis_name);");
   code_printer.AddLine("        if (set_tiling_data != nullptr) {");
   code_printer.AddLine("          set_tiling_data(axis_size, tiling_data);");
   code_printer.AddLine("        } else {");
@@ -189,7 +193,7 @@ void GenSetTilingAxisFunc(const std::map<uint32_t, std::map<std::string, std::ve
         const auto uniq_name = std::to_string(key) + axis_name;
         std::string func_define("void " + SettingFuncName(graph_name));
         func_define.append(uniq_name).append("(const uint32_t axis_size, " + GetTilingDataType(graph_name) +
-                                             " &tiling_data) {");
+            " &tiling_data) {");
         code_printer.AddLine(func_define);
         std::string func_impl("  tiling_data.set_" + axis_name + "(axis_size);");
         code_printer.AddLine(func_impl);
@@ -203,7 +207,7 @@ void GenSetTilingAxisFunc(const std::map<uint32_t, std::map<std::string, std::ve
     for (const auto &graph_name_to_axes_names : key_to_axes_names.second) {
       const auto &graph_name = graph_name_to_axes_names.first;
       code_printer.AddLine("static std::map<std::string, TilingFunction> g_" + graph_name +
-                           "_tiling_data_setting_func = {");
+          "_tiling_data_setting_func = {");
       for (const auto &axis_name : graph_name_to_axes_names.second) {
         std::string uniq_name = std::to_string(key) + axis_name;
         std::string key_value_define("  {\"" + uniq_name + "\", " + SettingFuncName(graph_name) + uniq_name + "}");
@@ -245,6 +249,40 @@ std::map<uint32_t, std::map<std::string, std::vector<std::string>>> GetKeysToOri
   }
   return keys_to_axes_names;
 }
+
+bool NeedHbm(const ge::AscGraph &graph) {
+  for (const auto &node : graph.GetAllNodes()) {
+    if (node->GetType() == "Store") {
+      auto output_size = node->GetOpDescBarePtr()->GetOutputsSize();
+      auto *n = static_cast<ge::AscNode *>(&(*node));
+      for (size_t i = 0UL; i < output_size; i++) {
+        if (n->outputs[i].mem.alloc_type == ge::AllocType::ALLOC_TYPE_BUFFER ||
+            n->outputs[i].mem.alloc_type == ge::AllocType::ALLOC_TYPE_QUEUE) {
+          return true;
+        }
+      }
+    }
+  }
+  for (const auto &node : graph.GetInputNodes()) {
+    const auto &output_tensor = node->outputs[0U];
+    ge::GeAttrValue attr_value;
+    int64_t index_value = -1;
+    (void)node->GetOpDesc()->GetAttr("index", attr_value);
+    attr_value.GetValue<int64_t>(index_value);
+    if (static_cast<int32_t>(index_value) == kInvalidIndex) {
+      continue;
+    }
+    auto output_size = node->GetOpDescBarePtr()->GetOutputsSize();
+    auto *n = static_cast<ge::AscNode *>(&(*node));
+    for (size_t i = 0UL; i < output_size; i++) {
+      if (n->outputs[i].mem.alloc_type == ge::AllocType::ALLOC_TYPE_BUFFER ||
+          n->outputs[i].mem.alloc_type == ge::AllocType::ALLOC_TYPE_QUEUE) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
 }  // namespace
 
 Status GenExecTilingUtils::GenInputJson(std::vector<ge::AscGraph> &graphs,
@@ -276,6 +314,8 @@ Status GenExecTilingUtils::GenInputJson(std::vector<ge::AscGraph> &graphs,
 Status GenExecTilingUtils::GenExecFunc(std::vector<ge::AscGraph> &graphs,
                                        const std::string &output_path) {
   CodePrinter code_printer;
+  // TTODO only support one graph
+  g_need_hbm = NeedHbm(graphs[0]);
   const auto &keys_to_axes_names = GetKeysToOriginalAxisNames(graphs);
   GenSTHead(keys_to_axes_names, code_printer);
   GenSetTilingAxisFunc(keys_to_axes_names, code_printer);
@@ -344,6 +384,7 @@ std::string GetPrivateAttrs(const int32_t id, const std::map<uint32_t, ge::Optio
 }
 
 void GenMainWithCtx(const ge::AscGraph &graph, CodePrinter &code_printer) {
+  g_need_hbm = NeedHbm(graph);
   auto input_dtype_and_format = GetInputs(graph);
   int32_t output_num = GetOutputsNum(graph);
   code_printer.AddLine("int main(int32_t argc, char *argv[]) {");

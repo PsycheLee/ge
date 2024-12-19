@@ -196,3 +196,47 @@ TEST_F(TestAttE2e, test_gelu_with_ctx_005) {
   ASSERT_TRUE(FileExists(kTilingFuncPath));
 }
 
+TEST_F(TestAttE2e, test_elementwise_gelu_v2_006) {
+  auto ret = std::system(GetGenCodeCmd("gelu_v2").c_str());
+  EXPECT_EQ(ret, 0);
+  ASSERT_TRUE(FileExists(kTilingDataPath));
+  ASSERT_TRUE(FileExists(kTilingFuncPath));
+  ret = std::system("sed -i 's|// TODO 用户可根据期望获取的数据，打印不同输出的值|"
+                    "ATTLOGI(\"Get tiling data:get_ndb_size=%u, get_ndbt_size=%u, get_ND=%u, get_block_dim=%u\", tiling_data.get_ndb_size(), tiling_data.get_ndbt_size(), tiling_data.get_ND(), tiling_data.get_block_dim());|' ./test/sample/gen_data_st/exec_tiling_func.cpp");
+  EXPECT_EQ(ret, 0);
+  ASSERT_TRUE(FileExists(kInputJsonFile));
+  std::string input_json_str = R"(
+  {
+      "input_shapes": [
+          {
+              "axes": [
+                  [
+                      "ND",
+                      1024
+                  ]
+              ],
+              "tiling_key": 0
+          }
+      ]
+  }
+        )";
+  std::ofstream input_json(kInputJsonFile);
+  ASSERT_TRUE(input_json.is_open());
+  input_json << input_json_str;
+  input_json.close();
+  ret = std::system(GetGenDataCmd().append(" | grep 'Get tiling data' | tee result.txt").c_str());
+  EXPECT_EQ(ret, 0);
+  auto read_string = ReadFile("./result.txt");
+  std::map<std::string, std::string> result = ParseKeyValuePairs(read_string);
+  std::map<std::string, int32_t> expect_min_res = {
+      {"get_ndb_size", 1},
+      {"get_ndbt_size", 1},
+      {"get_ND", 1},
+      {"get_block_dim", 1}
+  };
+  for (const auto &pair : expect_min_res) {
+    EXPECT_TRUE(pair.second <= std::stoi(result[pair.first]));
+  }
+  ret = std::system("rm result.txt");
+}
+

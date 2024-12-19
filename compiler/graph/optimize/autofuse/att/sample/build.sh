@@ -188,7 +188,7 @@ clean_project() {
 # usage: check_example example_name
 check_example() {
   arg_value="$1"
-  if [ "$arg_value" != "flash_attention" ] && [ "$arg_value" != "gelu" ]; then
+  if [ "$arg_value" != "flash_attention" ] && [ "$arg_value" != "gelu" ] && [ "$arg_value" != "gelu_v2" ]; then
     echo "Invalid value $arg_value for option --$2"
     usage
     exit 1
