@@ -3759,4 +3759,20 @@ TEST_F(UtestKernelTaskInfo, ifa_with_tiling_sink_graph_load_and_success_by_insta
   EXPECT_EQ(kernel_task_info.l0_dump_list_, golden_l0_dump_list);
   free((void *)args[0].dev_addr);
 }
+
+TEST_F(UtestKernelTaskInfo, InitPreprocessTask_dump_flag_Success) {
+  KernelTaskInfo kernel_task_info;
+  kernel_task_info.task_type_ = RT_MODEL_TASK_PREPROCESS_KERNEL;
+  kernel_task_info.kernel_type_ = ccKernelType::CUST_AI_CPU;
+  kernel_task_info.args_format_holder_.arg_descs.emplace_back(ArgDesc());
+  kernel_task_info.InitDumpArgs(0U);
+  EXPECT_EQ(kernel_task_info.dump_flag_, static_cast<uint32_t>(RT_KERNEL_CUSTOM_AICPU));
+  EXPECT_EQ(kernel_task_info.dump_args_, nullptr);
+
+  kernel_task_info.kernel_type_ = ccKernelType::AI_CPU_KFC;
+  kernel_task_info.InitDumpArgs(0U);
+  EXPECT_EQ(kernel_task_info.dump_flag_, static_cast<uint32_t>(RT_KERNEL_DEFAULT));
+  EXPECT_EQ(kernel_task_info.dump_args_, nullptr);
+
+}
 }  // namespace ge
