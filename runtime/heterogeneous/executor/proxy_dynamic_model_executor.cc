@@ -238,7 +238,7 @@ Status ProxyDynamicModelExecutor::PrepareInputs(RunModelData &model_inputs) {
       const uint64_t *addr = PtrToPtr<void, const uint64_t>(ValueToPtr(PtrToValue(req_data_buff) + req_data_offset));
       data_buffer.data = ValueToPtr(*addr);
       data_buffer.length = input_tensor_sizes_[i];
-      GELOGD("Inputs[%zu] is not dynamic, shape = [%s], original shape = [%s], tensor_size = %ld, tensor addr = 0x%lx, "
+      GELOGI("Inputs[%zu] is not dynamic, shape = [%s], original shape = [%s], tensor_size = %ld, tensor addr = 0x%lx, "
              "device_id = %d, model_id = %u, runtime_model_id = %u.",
              i, tensor_desc.GetShape().ToString().c_str(), tensor_desc.GetOriginShape().ToString().c_str(),
              input_tensor_sizes_[i], *addr, device_id_, model_id_, runtime_model_id_);
