@@ -42,7 +42,6 @@ set(SRC_LIST
     "common/b_cast.cc"
     "common/plugin/runtime_plugin_loader.cc"
     "common/plugin/plugin_caller.cc"
-    "common/context/local_context.cc"
     "common/omg_util.cc"
     "common/context/properties_manager.cc"
     "common/op/transop_util.cc"
@@ -70,6 +69,7 @@ set(SRC_LIST
 
 set(SRC_BASE_LIST
     "common/context/ctx.cc"
+    "common/context/local_context.cc"
     "common/helper/file_saver.cc"
     "common/tbe_handle_store/cust_aicpu_kernel_store.cc"
     "common/debug/memory_dumper.cc"

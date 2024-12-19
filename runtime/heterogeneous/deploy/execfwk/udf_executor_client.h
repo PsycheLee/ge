@@ -65,6 +65,7 @@ class UdfExecutorClient : public PneExecutorClient {
   virtual Status ForkChildProcess(const deployer::ExecutorRequest_LoadModelRequest &model_req,
                                   const std::string &file_path, const std::string &group_name,
                                   const SubProcessParams &params, pid_t &child_pid);
+  virtual Status DoMemGrpAddProc(const std::string &group_name, const pid_t child_pid);
   Status DoGrantQueues(int32_t pid, const std::vector<DeployQueueAttr> &queue_attrs) override;
   Status DoBindHostPid(const int32_t pid) override;
   Status GrantQueuesForUdf(const deployer::ExecutorRequest_BatchLoadModelMessage &load_model_desc, const pid_t pid);

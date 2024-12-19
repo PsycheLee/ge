@@ -107,6 +107,12 @@ Status UdfExecutorClient::DoBindHostPid(const int32_t pid) {
   return SUCCESS;
 }
 
+Status UdfExecutorClient::DoMemGrpAddProc(const std::string &group_name, const pid_t child_pid) {
+  GE_CHK_STATUS_RET(MemoryGroupManager::GetInstance().MemGrpAddProc(group_name, child_pid, false, true),
+                    "Failed to add group[%s] to process[%d].", group_name.c_str(), child_pid);
+  return SUCCESS;
+}
+
 void UdfExecutorClient::NotifySubprocessShutdown(pid_t pid) const {
   if (!start_by_pm_) {
     SubprocessManager::GetInstance().NotifySubprocessShutdown(pid);
@@ -246,9 +252,12 @@ Status UdfExecutorClient::ForkAndInit(const deployer::ExecutorRequest_BatchLoadM
   const auto &model = model_desc.models(0);
   const auto &model_path = GetContext().base_dir + model.model_path();
   params.is_builtin = model.is_builtin_udf();
-  params.requeset_queue_id = req_msg_queue_id, params.response_queue_id = rsp_msg_queue_id;
+  params.requeset_queue_id = req_msg_queue_id;
+  params.response_queue_id = rsp_msg_queue_id;
   GE_CHK_STATUS_RET(ForkChildProcess(model, message_path, group_name, params, child_pid),
                     "Failed to fork child process.");
+  GE_CHK_STATUS_RET(DoMemGrpAddProc(group_name, child_pid), "Failed to add group[%s] to process[%d].",
+                    group_name.c_str(), child_pid);
   {
     std::unique_lock<std::mutex> guard(mutex_);
     model_id_to_pids_[model_desc.root_model_id()].emplace_back(child_pid);
@@ -278,8 +287,6 @@ Status UdfExecutorClient::LoadProcess(const deployer::ExecutorRequest_BatchLoadM
   GEEVENT("Fork udf process to load model on executor start.");
   GE_CHK_STATUS_RET(ForkAndInit(load_model_desc, group_name, msg_file_path, child_pid),
                     "[Fork][Init] udf executor failed.");
-  GE_CHK_STATUS_RET(MemoryGroupManager::GetInstance().MemGrpAddProc(group_name, child_pid, false, true),
-                    "Failed to add group[%s] to process[%d].", group_name.c_str(), child_pid);
   GEEVENT("Fork udf process to load model on executor success. "
           "model_type = %s, pid = %d, graph_id = %u, deployer pid = %d, device_id = %d.",
           PNE_ID_UDF.c_str(), child_pid, load_model_desc.graph_id(), GetDeployerPid(), GetDeviceId());

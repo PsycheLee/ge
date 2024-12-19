@@ -45,6 +45,7 @@ constexpr const char *ATTR_NAME_DATA_FLOW_COMPILER_RESULT = "_dflow_compiler_res
 constexpr const char *ATTR_NAME_DATA_FLOW_RUNNING_RESOURCE_INFO = "_dflow_running_resource_info";
 constexpr const char *ATTR_NAME_DATA_FLOW_RUNNABLE_RESOURCE = "_dflow_runnable_resource";
 constexpr const char *ATTR_NAME_DATA_FLOW_HEAVY_LOAD = "_dflow_heavy_load";
+constexpr const char *ATTR_NAME_DATA_FLOW_VISIBLE_DEVICE_ENABLE = "_dflow_visible_device_enable";
 
 
 Status ProcessPointLoader::LoadProcessPoint(const dataflow::ProcessPoint &process_point,
@@ -551,6 +552,12 @@ Status ProcessPointLoader::SetUserFunctionProcessPointAttrs(const CompileConfigJ
                          "The attr[%s] and attr[%s] cannot be set on the same node[%s]",
                          dflow::ATTR_NAME_BALANCE_SCATTER, dflow::ATTR_NAME_BALANCE_GATHER, node->GetName().c_str());
   GE_CHECK_NOTNULL(flow_func_desc);
+  GE_CHK_BOOL_RET_STATUS(AttrUtils::SetBool(flow_func_desc, ATTR_NAME_DATA_FLOW_VISIBLE_DEVICE_ENABLE,
+                         func_pp_cfg.visible_device_enable),
+                         FAILED, "Failed to set attr[%s] for func[%s].", ATTR_NAME_DATA_FLOW_VISIBLE_DEVICE_ENABLE,
+                         flow_func_desc->GetNamePtr());
+  GELOGD("func[%s] attr[%s] is set to %d", flow_func_desc->GetNamePtr(), ATTR_NAME_DATA_FLOW_VISIBLE_DEVICE_ENABLE,
+         static_cast<int32_t>(func_pp_cfg.visible_device_enable));
   if (is_balance_scatter) {
     GE_CHK_BOOL_RET_STATUS(AttrUtils::SetBool(flow_func_desc, dflow::ATTR_NAME_BALANCE_SCATTER, true), FAILED,
                            "Failed to set attr[%s] for func[%s].", dflow::ATTR_NAME_BALANCE_SCATTER,

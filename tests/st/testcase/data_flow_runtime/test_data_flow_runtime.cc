@@ -74,6 +74,7 @@ class DataFlowRuntimeTest : public testing::Test {
                                           {"output_num", 2},
                                           {"built_in_flow_func", true},
                                           {"heavy_load", false},
+                                          {"visible_device_enable", false},
                                           {"func_list", {{{"func_name", "_BuiltIn_func1"}}}}};
       std::ofstream json_file(builtin_udf_config_file);
       json_file << builtin_udf_cfg_json << std::endl;
