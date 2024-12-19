@@ -521,6 +521,9 @@ bool CheckCacheResult(const std::string &cache_dir, const std::string &graph_key
   }
   for (auto &idx : cache_file_list) {
     idx.cache_file_name = cache_dir + "/" + idx.cache_file_name;
+    if (!idx.var_desc_file_name.empty()) {
+      idx.var_desc_file_name = cache_dir + "/" + idx.var_desc_file_name;
+    }
   }
   if (cache_file_list.size() != expect_cache_size) {
     std::cout << "Cache file size[" << cache_file_list.size() << "] error, expect = " << expect_cache_size << std::endl;

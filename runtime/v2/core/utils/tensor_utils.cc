@@ -140,7 +140,7 @@ void TensorUtils::ShareGtdToTd(GertTensorData &gtd, TensorData &td) {
   if (msb == nullptr) {
     RefGtdToTd(gtd, td);
   } else {
-    if (msb->GetAllocType().GetType() == memory::BlockAllocType::kOut) {
+    if (msb->GetAllocType().GetType() == memory::BlockAllocType::kTensorDataWrapped) {
       auto mb = reinterpret_cast<memory::TiBlock *>(msb->GetMemBlock());
       td.ShareFrom(mb->GetTd());
     } else {

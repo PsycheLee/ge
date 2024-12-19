@@ -433,7 +433,7 @@ Status DeployContext::VarManagersPreAlloc(DeployState &deploy_state) {
     }
   }
   auto is_device_soc = deploy_state.IsDeviceSoc();
-  ThreadPool pool("ge_dpl_avm", alloc_var_managers.size());
+  ThreadPool pool("ge_dpl_avm", alloc_var_managers.size(), false);
   std::vector<std::future<Status>> fut_rets;
   for (auto var_manager_ptr : alloc_var_managers) {
     auto fut = pool.commit([this, is_device_soc, var_manager_ptr]() -> Status {
@@ -480,7 +480,7 @@ Status DeployContext::LoadLocalSubmodels(DeployState &deploy_state) {
   auto parallel_num = deploy_state.local_submodel_descs_.size();
   if (parallel_num > 1U) {
     GELOGI("Load model in parallel, num = %zu", parallel_num);
-    ThreadPool pool("ge_dpl_ldlm", static_cast<uint32_t>(parallel_num));
+    ThreadPool pool("ge_dpl_ldlm", static_cast<uint32_t>(parallel_num), false);
     std::vector<std::future<Status>> fut_rets;
     for (const auto &it : deploy_state.local_submodel_descs_) {
       const auto &key = it.first;
@@ -516,7 +516,7 @@ Status DeployContext::PrepareStateWorkingDir(const DeployState &deploy_state) co
 Status DeployContext::PrepareExecutors(const DeployState &deploy_state) {
   GE_TIMESTAMP_START(PrepareExecutors);
   GE_CHK_STATUS_RET(PrepareStateWorkingDir(deploy_state), "Failed to prepare state working dir");
-  ThreadPool pool("ge_dpl_pree", deploy_state.local_submodel_descs_.size());
+  ThreadPool pool("ge_dpl_pree", deploy_state.local_submodel_descs_.size(), false);
   std::vector<std::future<Status>> fut_rets;
   for (const auto &it : deploy_state.local_submodel_descs_) {
     const auto &executor_key = it.first;
@@ -565,7 +565,7 @@ Status DeployContext::UpdateLocalProfilingInfo(const bool is_prof_start, const s
   } else {
     auto parallel_num = it->second.size();
     GELOGI("Update local profiling info in parallel, num = %zu", parallel_num);
-    ThreadPool pool("ge_dpl_prof", static_cast<uint32_t>(parallel_num));
+    ThreadPool pool("ge_dpl_prof", static_cast<uint32_t>(parallel_num), false);
     std::vector<std::future<Status>> fut_rets;
     for (auto &executor_key : it->second) {
       auto fut = pool.commit([this, &executor_key, model_id, is_prof_start, &prof_data]() -> Status {
@@ -976,7 +976,7 @@ Status DeployContext::UnloadSubmodels(uint32_t root_model_id) {
   } else {
     auto parallel_num = it->second.size();
     GELOGI("Unload submodel in parallel, num = %zu", parallel_num);
-    ThreadPool pool("ge_dpl_unld", static_cast<uint32_t>(parallel_num));
+    ThreadPool pool("ge_dpl_unld", static_cast<uint32_t>(parallel_num), false);
     std::vector<std::future<Status>> fut_rets;
     for (auto &executor_key : it->second) {
       auto fut = pool.commit([this, &executor_key, root_model_id]() -> Status {
@@ -1059,7 +1059,7 @@ Status DeployContext::SyncSubmitClearModelTasks(std::map<uint32_t,
                                                 uint32_t parallel_num, int32_t type,
                                                 const std::set<int32_t> &device_ids) {
   std::vector<std::future<Status>> model_fut_rets;
-  ThreadPool pool("ge_dpl_clmd", parallel_num);
+  ThreadPool pool("ge_dpl_clmd", parallel_num, false);
   for (const auto &it : models_info) {
     const auto &model_id = it.first;
     for (const auto &client_key : it.second) {
@@ -1085,7 +1085,7 @@ Status DeployContext::SyncSubmitClearModelTasks(std::map<uint32_t,
 
 Status DeployContext::SyncSubmitClearFlowgwTasks(const std::set<uint32_t> &model_ids, int32_t type) {
   const auto &flowgw_clients = flowgw_client_manager_.GetClients();
-  ThreadPool pool("ge_dpl_clfg", flowgw_clients.size());
+  ThreadPool pool("ge_dpl_clfg", flowgw_clients.size(), false);
   std::vector<std::future<Status>> flow_gw_fut_rets;
   for (const auto &client : flowgw_clients) {
     auto fut = pool.commit([this, &model_ids, &client, type]() -> Status {
@@ -1173,7 +1173,7 @@ Status DeployContext::DataFlowExceptionNotifyProcess(const deployer::DataFlowExc
   }
   std::vector<std::future<Status>> exception_notify_fut_rets;
   exception_notify_fut_rets.reserve(executor_keys.size());
-  ThreadPool pool("ge_dpl_exnn", executor_keys.size());
+  ThreadPool pool("ge_dpl_exnn", executor_keys.size(), false);
   for (auto &executor_key : executor_keys) {
     PneExecutorClient *executor_client = nullptr;
     GE_CHK_STATUS_RET(executor_manager_.GetExecutorClient(executor_key, &executor_client),

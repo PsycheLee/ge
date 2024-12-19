@@ -251,6 +251,7 @@ void DavinciModel::DestroyResources() {
 
   ClearTaskAddrs();
 
+  (void)ModelManager::GetInstance().ClearBuiltinAicpuSo(device_id_);
   gert::GlobalDumper::GetInstance()->RemoveInnerExceptionDumpers(&exception_dumper_);
   ProfilingManager::Instance().RemoveUnloadedModelId(model_id_);
   if (!known_node_) {
@@ -654,6 +655,8 @@ Status DavinciModel::DoTaskSink() {
 
   auto &model_mgr = ModelManager::GetInstance();
   GE_CHK_STATUS_RET(model_mgr.LaunchCustAicpuSo(), "[Launch][CustAicpuSo] failed, model_id: %u.", model_id_);
+  GE_CHK_STATUS_RET(model_mgr.LaunchBuiltinAicpuSo(device_id_),
+                    "[Launch][BuiltinAicpuSo] failed, model_id: %u.", model_id_);
   GE_CHK_STATUS_RET(model_mgr.CheckAicpuOpList(ge_model_), "[Check][AicpuOpList] failed, model_id: %u.", model_id_);
 
   GE_CHK_STATUS_RET(DistributeTask(*model_task_def), "[Distribute][Task] failed, model_id: %u.", model_id_);
@@ -1243,7 +1246,7 @@ Status DavinciModel::InitNodes(const ComputeGraphPtr &compute_graph) {
   GE_TIMESTAMP_START(InitNodes);
   GE_TIMESTAMP_CALLNUM_START(InitTbeHandle);
 
-  ThreadPool thread_pool("ge_filecnst", kDefaultThreadNum);
+  ThreadPool thread_pool("ge_filecnst", kDefaultThreadNum, false);
   std::vector<std::future<Status>> fut_rets;
   const auto &thread_local_context = GetThreadLocalContext();
   const auto &error_manager_context = ErrorManager::GetInstance().GetErrorManagerContext();
@@ -1339,27 +1342,6 @@ Status DavinciModel::InitNodes(const ComputeGraphPtr &compute_graph) {
   return SUCCESS;
 }
 
-Status DavinciModel::InitNoTaskAndDumpNeededNode(const OpDescPtr &op_desc) {
-  if (IsNoTaskAndDumpNeeded(op_desc)) {
-    GELOGD("node[%s] has no task, saving op_desc and addr for dump.", op_desc->GetName().c_str());
-    const auto input_data_addrs = ModelUtils::GetInputAddrsValue(runtime_param_, op_desc);
-    const auto output_data_addrs = ModelUtils::GetOutputAddrsValue(runtime_param_, op_desc);
-    const auto workspace_data_addrs = ModelUtils::GetWorkspaceDataAddrsValue(runtime_param_, op_desc);
-    std::vector<uint64_t> device_addrs;
-    (void)device_addrs.insert(device_addrs.cend(), input_data_addrs.cbegin(), input_data_addrs.cend());
-    (void)device_addrs.insert(device_addrs.cend(), output_data_addrs.cbegin(), output_data_addrs.cend());
-    (void)device_addrs.insert(device_addrs.cend(), workspace_data_addrs.cbegin(), workspace_data_addrs.cend());
-    void *addr = nullptr;
-    const size_t addr_size = kAddrSize * device_addrs.size();
-    GE_CHK_RT_RET(rtMalloc(&addr, static_cast<uint64_t>(addr_size), RT_MEMORY_HBM, GE_MODULE_NAME_U16));
-    saved_task_addrs_[op_desc] = addr;
-
-    GE_CHK_RT_RET(rtMemcpy(addr, addr_size, device_addrs.data(), addr_size, RT_MEMCPY_HOST_TO_DEVICE));
-  }
-
-  return SUCCESS;
-}
-
 ///
 /// @ingroup ge
 /// @brief Data Op Initialize.
@@ -1427,6 +1409,27 @@ Status DavinciModel::InitDataOp(const ComputeGraphPtr &graph, const NodePtr &nod
   }
 
   GE_CHK_STATUS_RET_NOLOG(InitInputZeroCopy(op_desc, data_index, input_outside_addrs));
+  return SUCCESS;
+}
+
+Status DavinciModel::InitNoTaskAndDumpNeededNode(const OpDescPtr &op_desc) {
+  if (IsNoTaskAndDumpNeeded(op_desc)) {
+    GELOGD("node[%s] has no task, saving op_desc and addr for dump.", op_desc->GetName().c_str());
+    const auto input_data_addrs = ModelUtils::GetInputAddrsValue(runtime_param_, op_desc);
+    const auto output_data_addrs = ModelUtils::GetOutputAddrsValue(runtime_param_, op_desc);
+    const auto workspace_data_addrs = ModelUtils::GetWorkspaceDataAddrsValue(runtime_param_, op_desc);
+    std::vector<uint64_t> device_addrs;
+    (void)device_addrs.insert(device_addrs.cend(), input_data_addrs.cbegin(), input_data_addrs.cend());
+    (void)device_addrs.insert(device_addrs.cend(), output_data_addrs.cbegin(), output_data_addrs.cend());
+    (void)device_addrs.insert(device_addrs.cend(), workspace_data_addrs.cbegin(), workspace_data_addrs.cend());
+    void *addr = nullptr;
+    const size_t addr_size = kAddrSize * device_addrs.size();
+    GE_CHK_RT_RET(rtMalloc(&addr, static_cast<uint64_t>(addr_size), RT_MEMORY_HBM, GE_MODULE_NAME_U16));
+    saved_task_addrs_[op_desc] = addr;
+
+    GE_CHK_RT_RET(rtMemcpy(addr, addr_size, device_addrs.data(), addr_size, RT_MEMCPY_HOST_TO_DEVICE));
+  }
+
   return SUCCESS;
 }
 
@@ -4232,10 +4235,6 @@ std::vector<int64_t> DavinciModel::GetGertTensorDims(gert::Shape &gert_shape) co
 }
 
 void DavinciModel::UpdateOutputTensorShape(std::vector<gert::Tensor> &output_tensor) {
-  if ((!is_online_infer_dynamic_) && (!has_no_tiling_output_)) {
-    GELOGI("No need to update output tensor shape.");
-    return;
-  }
   for (size_t output_idx = 0UL; output_idx < output_tensor.size(); ++output_idx) {
     if ((output_idx < output_no_tiling_flag_.size()) && output_no_tiling_flag_[output_idx]) {
       GeShapeAsRtShape(output_shape_info_[output_idx],
@@ -6315,7 +6314,7 @@ Status DavinciModel::CheckRtStreamSynchronize(rtError_t rt_ret) {
 
 Status DavinciModel::NnExecute(rtStream_t const stream, const bool async_mode,
                                const std::vector<gert::Tensor> &input_tensor,
-                               const std::vector<gert::Tensor> &output_tensor) {
+                               std::vector<gert::Tensor> &output_tensor) {
   is_async_mode_ = async_mode;
   logLevel_ = dlog_getlevel(GE_MODULE_NAME, nullptr);
   if (logLevel_ <= DLOG_INFO) {
@@ -6325,7 +6324,9 @@ Status DavinciModel::NnExecute(rtStream_t const stream, const bool async_mode,
   // gert::tensor入参的Nnexecute由ExecuteGraphWithStreamAsync调用，只支持异步场景
   GE_ASSERT_TRUE(is_async_mode_);
 
-  GE_CHK_STATUS_RET(InitModelStream(stream), "[Init][ModelStream] failed, model_id:%u.", model_id_);
+  rt_model_stream_ = stream;
+  is_inner_model_stream_ = false;
+  last_execute_mode_ = ExecuteMode::ASYNCHRONIZATION;
   is_dynamic_ = is_online_infer_dynamic_;
 
   const bool is_prof_enabled = gert::GlobalProfilingWrapper::GetInstance()->IsEnabled(gert::ProfilingType::kTaskTime);
@@ -6363,10 +6364,13 @@ Status DavinciModel::NnExecute(rtStream_t const stream, const bool async_mode,
   }
   GE_IF_BOOL_EXEC(is_prof_enabled, SetProfileTime(ModelProcStage::MODEL_AFTER_PROC_END));
   // report model time data
-  if (!task_list_.empty()) {
+  if (!task_list_.empty() && is_prof_enabled) {
     SinkTimeProfile(0, iterator_count_ - 1UL);
   }
-
+  
+  if (is_online_infer_dynamic_ || has_no_tiling_output_) {
+    UpdateOutputTensorShape(output_tensor);
+  }
   return SUCCESS;
 }
 

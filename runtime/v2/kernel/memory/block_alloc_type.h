@@ -21,9 +21,8 @@ namespace memory {
 class BlockAllocType {
  public:
   enum MainType {
-    kOut,   // 外部申请，作为图的输入，从Data传入的block
-    kInit,  // Init图中申请
-    kMain,  // Main图中申请
+    kTensorDataWrapped,   // 外部申请，作为图的输入，从Data传入的block | 内部申请，作为图的输出
+    kNorm,  // 内部申请
     kEnd
   };
 

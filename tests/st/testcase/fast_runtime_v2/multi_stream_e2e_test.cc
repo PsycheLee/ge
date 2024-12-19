@@ -574,6 +574,9 @@ TEST_F(GraphExecutorMultiStreamSystemTest, Case04_TwoStream_AccessRefMemCrossStr
                     .AppendExpectEventWithSrc(kWander, 0, 1) // (2) wander from stream 0 to stream1. relu asscess mem from assign. trigger free on stream0
                     .AppendExpectEvent(kFreeRe, 0) // (3) free on stream1
                     .AppendExpectEvent(kFreeRe, 1)
+                    .AppendExpectEvent(kLocalRecycleRe, 1)
+                    .AppendExpectEvent(kSendEventWithMem, 1)
+                    .AppendExpectEvent(kWaitEventWithMem, 0)
                     .AsYouWish());
     rtStreamDestroy(stream);
   }
@@ -636,8 +639,8 @@ TEST_F(GraphExecutorMultiStreamSystemTest, Case05_TwoStream_RefMemAccessCrossStr
                                     {"AccessMemCrossStream"}, // input 0
                                     {"AccessMemCrossStream"},  // input 1
                                     {"AccessMemCrossStream"}, // output 0 ref input 0
-                                    {"SplitTensor"},
-                                    {"SplitTensor"},
+                                    {"SplitDataTensor"},
+                                    {"SplitDataTensor"},
                                     {"InferShape"},
                                     {"WaitEvents", -1},
                                     {"SendEvents", -1},

@@ -752,8 +752,8 @@ TEST_F(ModelHelperTest, SaveToOm_for_SplitAndUpgraded_Opp) {
   ComputeGraphPtr root_graph = ge::MakeShared<ComputeGraph>("subgraph");
   (void)AttrUtils::SetBool(root_graph, ATTR_NAME_DYNAMIC_SHAPE_PARTITIONED, true);
   ge_root_model->SetRootGraph(root_graph);
-  ASSERT_TRUE(ge_root_model->CheckAndSetNeedSoInOM());
-  ASSERT_TRUE(ge_root_model->GetSoInOmFlag());
+  EXPECT_EQ(ge_root_model->CheckAndSetNeedSoInOM(), SUCCESS);
+  EXPECT_EQ(ge_root_model->GetSoInOmFlag(), 0x8000);
 
   std::map<string, string> env_options;
   env_options["ge.host_env_os"] = "linux";
@@ -767,5 +767,94 @@ TEST_F(ModelHelperTest, SaveToOm_for_SplitAndUpgraded_Opp) {
   for (const auto &path : paths) {
     ge::PathUtils::RemoveDirectories(path);
   }
+}
+
+TEST_F(ModelHelperTest, SaveToOmRootModel_For_Nano_Suspended) {
+  auto graph = ShareGraph::AtcNanoGraph();
+  graph->TopologicalSorting();
+  GeModelBuilder builder(graph);
+  auto ge_root_model = builder.AddTaskDef("add1", AiCoreTaskDefFaker("AddStubBin1"))
+                              .BuildGeRootModel();
+
+  auto data1 = graph->FindNode("data1");
+  auto add1 = graph->FindNode("add1");
+  auto add2 = graph->FindNode("add2");
+  ge::GraphUtils::RemoveEdge(data1->GetOutDataAnchor(0), add1->GetInDataAnchor(0));
+  ge::GraphUtils::RemoveEdge(add1->GetOutDataAnchor(0), add2->GetInDataAnchor(0));
+
+  add1->GetOpDesc()->SetInputOffset({0, 128});
+  add1->GetOpDesc()->SetOutputOffset({0});
+  add2->GetOpDesc()->SetInputOffset({256, 512});
+  add2->GetOpDesc()->SetOutputOffset({1024});
+
+  GeModelPtr ge_model = MakeShared<GeModel>();
+  ge_model->SetGraph(graph);
+
+  const auto model_def = MakeShared<domi::ModelTaskDef>();
+  ge_model->SetModelTaskDef(model_def);
+  TBEKernelStore tbe_kernel_store = ge_model->GetTBEKernelStore();
+  {
+    const auto &op_desc = add1->GetOpDesc();
+    const auto kernel = MakeShared<OpKernelBin>("add1", std::vector<char>(64, 'n'));
+    tbe_kernel_store.AddTBEKernel(kernel);
+    ge_model->SetTBEKernelStore(tbe_kernel_store);
+
+    // task 1 add
+    domi::TaskDef *task_def = model_def->add_task();
+    task_def->set_type(RT_MODEL_TASK_KERNEL);
+    task_def->set_stream_id(op_desc->GetStreamId());
+    domi::KernelDef *kernel_def = task_def->mutable_kernel();
+    kernel_def->set_stub_func("stub_func");
+    kernel_def->set_args_size(64);
+    string args(64, '1');
+    kernel_def->set_args(args.data(), 64);
+    kernel_def->set_kernel_name("add1");
+
+    domi::KernelContext *context = kernel_def->mutable_context();
+    context->set_kernel_type(static_cast<uint32_t>(ccKernelType::TE));
+    context->set_op_index(op_desc->GetId());
+    uint16_t args_offset[9] = {0};
+    context->set_args_offset(args_offset, 9 * sizeof(uint16_t));
+  }
+
+  {
+    const auto &op_desc = add2->GetOpDesc();
+    const auto kernel = MakeShared<OpKernelBin>("add2", std::vector<char>(64, 'n'));
+    tbe_kernel_store.AddTBEKernel(kernel);
+    ge_model->SetTBEKernelStore(tbe_kernel_store);
+
+    // task 2 add
+    domi::TaskDef *task_def = model_def->add_task();
+    task_def->set_type(RT_MODEL_TASK_KERNEL);
+    task_def->set_stream_id(op_desc->GetStreamId());
+    domi::KernelDef *kernel_def = task_def->mutable_kernel();
+    kernel_def->set_stub_func("stub_func");
+    kernel_def->set_args_size(64);
+    string args(64, '1');
+    kernel_def->set_args(args.data(), 64);
+    kernel_def->set_kernel_name("add1");
+
+    domi::KernelContext *context = kernel_def->mutable_context();
+    context->set_kernel_type(static_cast<uint32_t>(ccKernelType::TE));
+    context->set_op_index(op_desc->GetId());
+    uint16_t args_offset[9] = {0};
+    context->set_args_offset(args_offset, 9 * sizeof(uint16_t));
+  }
+
+  auto om_path = PathJoin(GetRunPath().c_str(), "temp");
+  Mkdir(om_path.c_str());
+  om_path = PathJoin(om_path.c_str(), "pb_exeom_for_nano");
+  std::string output = om_path + ".exeom";
+
+  ModelBufferData model_buff;
+  NanoModelSaveHelper helper;
+  helper.SetSaveMode(true);
+  Status ret = helper.SaveToOmRootModel(ge_root_model, output, model_buff, false);
+
+  EXPECT_EQ(ret, SUCCESS);
+  EXPECT_EQ(IsFile((om_path + ".exeom").c_str()), true);
+  EXPECT_EQ(IsFile((om_path + ".dbg").c_str()), true);
+
+  CheckDbgFileTLv((om_path + ".dbg").c_str());
 }
 }  // namespace ge

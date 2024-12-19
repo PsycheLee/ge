@@ -76,7 +76,7 @@ using ge::TENSORFLOWF_TENSOR_NHWC;
 using ge::TensorFlowFusionCustomParserAdapter;
 using ge::TensorFlowFusionOpParser;
 using ge::TensorFlowOpParser;
-using ge::ThreadPool;
+using ge::parser::ThreadPool;
 using ge::parser::fp16_t;
 using ge::parser::ModelSaver;
 

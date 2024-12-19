@@ -134,7 +134,7 @@ class NanoDbgData {
   Status AddDbgBuffer(NanoDbgOpDesc &dbg_op);
   Status AddDbgMemInfo(const OpDescPtr &op_desc, NanoDbgOpDesc &dbg_op) const;
   void GenMemType(const int64_t id, const ge::NodePtr &node);
-  void SaveMemType(std::map<int64_t, std::vector<toolkit::aicpu::dump::AddressType>> &mem_types, const int64_t id,
+  void SaveMemType(std::map<int64_t, std::vector<int32_t>> &mem_types, const int64_t id,
                    const ge::NodePtr &node) const;
 
   Status InitDbgTlv();
@@ -166,8 +166,8 @@ class NanoDbgData {
   std::vector<uint8_t> buff_;
   std::unordered_map<int64_t, uint32_t> zerocopy_info_;
 
-  std::map<int64_t, std::vector<toolkit::aicpu::dump::AddressType>> output_mem_types_;
-  std::map<int64_t, std::vector<toolkit::aicpu::dump::AddressType>> input_mem_types_;
+  std::map<int64_t, std::vector<int32_t>> output_mem_types_;
+  std::map<int64_t, std::vector<int32_t>> input_mem_types_;
 };
 }  // namespace ge
 #endif  // AIR_BASE_COMMON_MODEL_NANO_DBG_DATA_H_

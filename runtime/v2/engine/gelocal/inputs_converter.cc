@@ -122,11 +122,9 @@ LowerResult LoweringConstNode(const ge::NodePtr &node, const LowerInput &lower_i
   auto outputs = FrameSelector::OnInitRoot([&ge_tensor_ptr, &op_desc]() -> std::vector<ValueHolderPtr> {
     auto exe_tensor = CreateExecuteTensorFromCompute(ge_tensor_ptr);
     auto const_holder = ValueHolder::CreateConst(exe_tensor.get(), sizeof(Tensor));
-
-    const int64_t logic_stream_id = op_desc->GetStreamId();
-    auto stream_id_holder = bg::ValueHolder::CreateConst(&logic_stream_id, sizeof(logic_stream_id));
-    GE_ASSERT_TRUE(IsValidHolder(stream_id_holder));
-    auto split_outputs = DevMemValueHolder::CreateDataOutput(kernel::kSplitTensor, {const_holder, stream_id_holder},
+    const int64_t logical_stream_id = op_desc->GetStreamId();
+    auto stream_id_holder = bg::ValueHolder::CreateConst(&logical_stream_id, sizeof(logical_stream_id));
+    auto split_outputs = DevMemValueHolder::CreateDataOutput(kernel::kSplitConstTensor, {const_holder, stream_id_holder},
                                                              static_cast<size_t>(kernel::SplitTensorOutputs::kNum), 0);
     if (split_outputs.size() != static_cast<size_t>(kernel::SplitTensorOutputs::kNum)) {
       GELOGE(ge::FAILED, "Failed to create SplitTensor");
@@ -225,9 +223,9 @@ LowerResult LoweringDataNode(const ge::NodePtr &node, const LowerInput &lower_in
     return LoweringConstPlaceHolderNode(node, lower_input);
   }
   const int64_t logic_stream_id = op_desc->GetStreamId();
-  auto stream_id_holder = bg::ValueHolder::CreateConst(&logic_stream_id, sizeof(logic_stream_id));
-  GE_ASSERT_TRUE(IsValidHolder(stream_id_holder));
-  auto split_outputs = DevMemValueHolder::CreateDataOutput(kernel::kSplitTensor, {feed_tensor, stream_id_holder},
+  auto allocator = lower_input.global_data->GetOrCreateAllocator(
+      {static_cast<TensorPlacement>(feed_tensor->GetPlacement()), AllocatorUsage::kAllocNodeWorkspace});
+  auto split_outputs = DevMemValueHolder::CreateDataOutput(kernel::kSplitDataTensor, {feed_tensor, allocator},
                                                            static_cast<size_t>(kernel::SplitTensorOutputs::kNum),
                                                            logic_stream_id);
   CONVERTER_CHECK_HOLDERS_ALL_OK(split_outputs, static_cast<size_t>(kernel::SplitTensorOutputs::kNum));

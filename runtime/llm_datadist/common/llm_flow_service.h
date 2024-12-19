@@ -180,7 +180,7 @@ class LlmFlowService {
   std::vector<size_t> device_indices_;
   std::map<int32_t, int32_t> device_id_to_device_index_;
   std::unique_ptr<ge::ThreadPool> worker_pool_;
-  ge::ThreadPool main_pool_{1U};
+  ge::ThreadPool main_pool_{"ge_llm_main", 1U, false};
   std::vector<LlmWorker> workers_;
   std::vector<GeApi *> all_ge_apis_;
   std::vector<FlowFuncDef> flow_func_defs_;

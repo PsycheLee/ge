@@ -237,6 +237,10 @@ Status FlowModelCache::ReadIndex(const std::string &index_file,
       idx.cache_file_name = cache_dir_ + idx.cache_file_name;
       GELOGD("Add cache dir to cache file name[%s].", idx.cache_file_name.c_str());
     }
+    if ((!idx.var_desc_file_name.empty()) && (idx.var_desc_file_name.find("/") == std::string::npos)) {
+      idx.var_desc_file_name = cache_dir_ + idx.var_desc_file_name;
+      GELOGD("Add cache dir to cache var desc file name[%s].", idx.var_desc_file_name.c_str());
+    }
   }
   return SUCCESS;
 }
@@ -505,7 +509,7 @@ Status FlowModelCache::UpdateFlowModelCache(const std::set<PneModelPtr> &refresh
   size_t pool_size = refreshed_models.size() > kMaxUpdateCacheThreadPoolSize ?
                                                kMaxUpdateCacheThreadPoolSize :
                                                refreshed_models.size();
-  ThreadPool pool("ge_upd_cch", static_cast<uint32_t>(pool_size));
+  ThreadPool pool("ge_upd_cch", static_cast<uint32_t>(pool_size), true);
   std::vector<std::future<Status>> fut_rets;
   for (const auto &model : refreshed_models) {
     if (model->GetSavedModelPath().empty()) {
@@ -804,10 +808,10 @@ bool FlowModelCache::CheckFileExist(const std::string &file_path) {
   return mmAccess(file_path.c_str()) == EN_OK;
 }
 
-Status FlowModelCache::GetRealModelName(std::string &cache_file_name) const {
-  cache_file_name = cache_file_name.substr(cache_file_name.rfind("/") + 1UL, cache_file_name.length());
-  GE_ASSERT_TRUE(!cache_file_name.empty());
-  GELOGD("Get real flowmodel om name[%s].", cache_file_name.c_str());
+Status FlowModelCache::GetRealFileName(std::string &file_name) const {
+  file_name = file_name.substr(file_name.rfind("/") + 1UL, file_name.length());
+  GE_ASSERT_TRUE(!file_name.empty());
+  GELOGD("Get real file name[%s].", file_name.c_str());
   return SUCCESS;
 }
 
@@ -823,8 +827,13 @@ Status FlowModelCache::SaveCacheIndexFile() const {
                       "Failed to read cache index list from file:%s", index_file_.c_str());
   }
   CacheFileIndex new_cache_index = cache_index_;
-  GE_CHK_STATUS_RET(GetRealModelName(new_cache_index.cache_file_name), "Get real cache file name failed by[%s].",
+  GE_CHK_STATUS_RET(GetRealFileName(new_cache_index.cache_file_name), "Get real cache file name failed by[%s].",
                     cache_index_.cache_file_name.c_str());
+  if (!new_cache_index.var_desc_file_name.empty()) {
+    GE_CHK_STATUS_RET(GetRealFileName(new_cache_index.var_desc_file_name),
+                      "Get real cache file name failed by[%s].",
+                      cache_index_.var_desc_file_name.c_str());
+  }
   cache_file_list.emplace_back(new_cache_index);
   nlohmann::json json_obj;
   try {

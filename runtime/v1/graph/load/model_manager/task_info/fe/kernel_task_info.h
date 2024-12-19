@@ -211,6 +211,8 @@ class KernelTaskInfo : public TaskInfo {
                               const size_t host_args_len);
   Status SetQosCfg();
 
+  Status InitPreprocessTask(const OpDescPtr &op_desc);
+
   // For super kernel
   Status SaveSKTDumpInfo();
   void UpdateTaskId();

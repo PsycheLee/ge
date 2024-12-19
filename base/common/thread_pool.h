@@ -21,18 +21,20 @@
 #include <utility>
 #include <vector>
 
+#include "graph/ge_local_context.h"
+#include "common/context/local_context.h"
 #include "framework/common/debug/ge_log.h"
 #include "framework/common/ge_inner_error_codes.h"
 #include "external/ge/ge_api_error_codes.h"
 #include "common/plugin/ge_util.h"
+#include "common/util/error_manager/error_manager.h"
 
 namespace ge {
 using ThreadTask = std::function<void()>;
 
 class ThreadPool {
  public:
-  explicit ThreadPool(const uint32_t size = 4U);
-  explicit ThreadPool(std::string thread_name_prefix, const uint32_t size = 4U);
+  explicit ThreadPool(std::string thread_name_prefix, const uint32_t size = 4U, const bool with_context = true);
   ~ThreadPool();
   void Destroy();
 
@@ -72,6 +74,9 @@ class ThreadPool {
   std::condition_variable cond_var_;
   std::atomic<bool> is_stoped_;
   std::atomic<uint32_t> idle_thrd_num_;
+  std::unique_ptr<GEThreadLocalContext> thread_local_context_;
+  std::unique_ptr<OmgContext> local_omg_context_;
+  std::unique_ptr<error_message::Context> error_message_context_;
 };
 }  // namespace ge
 

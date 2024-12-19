@@ -75,6 +75,33 @@ struct ShareGraph {
       std::vector<std::initializer_list<int64_t>> shape = {{-1}, {-1}, {-1}, {-1}},
       std::vector<std::initializer_list<int64_t>> min_shape = {{1}, {1}, {1}, {1}},
       std::vector<std::initializer_list<int64_t>> max_shape = {{-1}, {-1}, {-1}, {-1}});
+  static ge::ComputeGraphPtr BuildAddUnSqueezeGraph(
+      const std::string &node_type = "Add",
+      std::vector<std::initializer_list<int64_t>> shape = {{-1}, {-1}, {-1}, {-1}},
+      std::vector<std::initializer_list<int64_t>> min_shape = {{1}, {1}, {1}, {1}},
+      std::vector<std::initializer_list<int64_t>> max_shape = {{-1}, {-1}, {-1}, {-1}});
+  static ge::ComputeGraphPtr BuildAddAsTwoOutputGraph(
+      const std::string &node_type = "Add",
+      std::vector<std::initializer_list<int64_t>> shape = {{-1}, {-1}, {-1}, {-1}},
+      std::vector<std::initializer_list<int64_t>> min_shape = {{1}, {1}, {1}, {1}},
+      std::vector<std::initializer_list<int64_t>> max_shape = {{-1}, {-1}, {-1}, {-1}});
+  static ge::ComputeGraphPtr BuildUnsqueezeAsTwoOutputGraph(
+      std::vector<std::initializer_list<int64_t>> shape = {{-1}, {-1}, {-1}, {-1}},
+      std::vector<std::initializer_list<int64_t>> min_shape = {{1}, {1}, {1}, {1}},
+      std::vector<std::initializer_list<int64_t>> max_shape = {{-1}, {-1}, {-1}, {-1}});
+  static ge::ComputeGraphPtr BuildInputAsTwoOutputGraph(
+      std::vector<std::initializer_list<int64_t>> shape = {{-1}, {-1}, {-1}, {-1}},
+      std::vector<std::initializer_list<int64_t>> min_shape = {{1}, {1}, {1}, {1}},
+      std::vector<std::initializer_list<int64_t>> max_shape = {{-1}, {-1}, {-1}, {-1}});
+  static ge::ComputeGraphPtr BuildAssignAsTwoOutputGraph(
+      std::vector<std::initializer_list<int64_t>> shape = {{-1}, {-1}, {-1}, {-1}},
+      std::vector<std::initializer_list<int64_t>> min_shape = {{1}, {1}, {1}, {1}},
+      std::vector<std::initializer_list<int64_t>> max_shape = {{-1}, {-1}, {-1}, {-1}});
+  static ge::ComputeGraphPtr BuildAddToUnSqueezeGraph(
+      const std::string &node_type = "Add",
+      std::vector<std::initializer_list<int64_t>> shape = {{-1}, {-1}, {-1}, {-1}},
+      std::vector<std::initializer_list<int64_t>> min_shape = {{1}, {1}, {1}, {1}},
+      std::vector<std::initializer_list<int64_t>> max_shape = {{-1}, {-1}, {-1}, {-1}});
   static ge::ComputeGraphPtr BuildSingleConstPlaceHolderGraph(void *addr, size_t len);
   static ge::ComputeGraphPtr BuildSingleHcclNodeGraph(
       const std::string &node_type = "HcomReduce",

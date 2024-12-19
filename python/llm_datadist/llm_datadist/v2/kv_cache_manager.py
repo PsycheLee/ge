@@ -19,7 +19,7 @@ from llm_datadist.v2.llm_types import CacheDesc, KvCache, CacheKey, CacheKeyById
     LayerSynchronizer, TransferConfig, CacheTask
 from llm_datadist.v2.llm_utils import (
     is_invalid_id, is_valid_id, pack_cache_desc, pack_cache_key, pack_block_cache_key, \
-    pack_cache_key_by_id, transfer_cache_async, TransferCacheParameters
+    pack_cache_key_by_id, transfer_cache_async, TransferCacheParameters, layer_range_to_tensor_indices
 )
 from llm_datadist.tensor import Tensor
 
@@ -219,9 +219,8 @@ class KvCacheManager(object):
                        "Param prompt_blocks and decoder_blocks size should be same.")
         log.info('[pull_blocks] start, target cache_id = %d, cache_key = %s',
                  decoder_kv_cache.cache_id, prompt_cache_key)
-        src_layer_indices = [] if src_layer_range is None else list(src_layer_range)
-        dst_layer_indices = [] if dst_layer_range is None else list(dst_layer_range)
-        param = (-1, 0, prompt_blocks, decoder_blocks, src_layer_indices, dst_layer_indices)
+        src_tensor_indices, dst_tensor_indices = layer_range_to_tensor_indices(src_layer_range, dst_layer_range)
+        param = (-1, 0, prompt_blocks, decoder_blocks, src_tensor_indices, dst_tensor_indices)
         ret = self._llm_engine.pull_cache(decoder_kv_cache.cache_id, pack_block_cache_key(prompt_cache_key),
                                           param)
         handle_llm_status(ret, '[pull_blocks]', prompt_cache_key)
@@ -280,9 +279,8 @@ class KvCacheManager(object):
             packed_cache_key = pack_cache_key_by_id(cache_key)
         log.info('[pull_cache] start, cache_id = %d, batch_index = %d, size = %d, cache_key = %s',
                  kv_cache.cache_id, batch_index, size, cache_key)
-        src_layer_indices = [] if src_layer_range is None else list(src_layer_range)
-        dst_layer_indices = [] if dst_layer_range is None else list(dst_layer_range)
-        param = (size, batch_index, [], [], src_layer_indices, dst_layer_indices)
+        src_tensor_indices, dst_tensor_indices = layer_range_to_tensor_indices(src_layer_range, dst_layer_range)
+        param = (size, batch_index, [], [], src_tensor_indices, dst_tensor_indices)
         ret = self._llm_engine.pull_cache(kv_cache.cache_id, packed_cache_key, param)
         handle_llm_status(ret, '[pull_cache]', cache_key)
         log.info('[pull_cache] success')
@@ -444,7 +442,7 @@ class KvCacheManager(object):
         raise_if_false(is_swap_in or is_swap_out,
                        f"swap src placement:{src_placement} to dst placement:{dst_placement} is not support")
 
-        # 0标识swap in，标识swap out
+        # 0标识swap in，1标识swap out
         swap_type = 0 if is_swap_in else 1
         block_size = src.cache_desc.size // src.cache_desc.batch_size
         default_cache_id = -1

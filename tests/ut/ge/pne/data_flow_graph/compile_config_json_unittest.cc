@@ -124,6 +124,7 @@ TEST_F(CompileConfigJsonTest, ReadFunctionPpConfigFromJsonFile_heavy_load) {
       {"input_num", 2},
       {"output_num", 2},
       {"heavy_load", true},
+      {"visible_device_enable", true},
       {"func_list", {{{"func_name", "func1"}}}},
       {"cmakelist_path", "CMakeLists.txt"},
   };
@@ -132,6 +133,7 @@ TEST_F(CompileConfigJsonTest, ReadFunctionPpConfigFromJsonFile_heavy_load) {
   CompileConfigJson::FunctionPpConfig func_pp_cfg = {};
   EXPECT_EQ(CompileConfigJson::ReadFunctionPpConfigFromJsonFile("./func_pp_config.json", func_pp_cfg), SUCCESS);
   EXPECT_TRUE(func_pp_cfg.heavy_load);
+  EXPECT_TRUE(func_pp_cfg.visible_device_enable);
   remove("./func_pp_config.json");
 }
 

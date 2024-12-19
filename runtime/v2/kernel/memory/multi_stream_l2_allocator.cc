@@ -51,7 +51,7 @@ GertMemBlock *MultiStreamL2Allocator::Malloc(size_t size) {
     if (GetPlacement() == kOnDeviceHbm) {
       DeviceMemoryRecorder::SetRecorder(block->GetAddr(), static_cast<int64_t>(block->GetSize()));
     }
-    return ms_block_pool_.Acquire(this, block, BlockAllocType{BlockAllocType::kMain, 0U});
+    return ms_block_pool_.Acquire(this, block, BlockAllocType{BlockAllocType::kNorm, 0U});
   }
   GELOGI("malloc memory failed, try to use borrow block");
   // todo borrow allocator的Alloc接口最好带上自己的stream id，或者初始化borrow allocator的时候，把自己的stream id传进去
@@ -165,7 +165,7 @@ ge::graphStatus MultiStreamL2Allocator::ShareFromTensorData(const TensorData &td
 ge::graphStatus MultiStreamL2Allocator::MoveL2ToL1(GertMemBlock *block) {
   GE_ASSERT_NOTNULL(block);
   auto ms_block = reinterpret_cast<MultiStreamMemBlock *>(block);
-  if ((ms_block->GetAllocType().GetType() == BlockAllocType::kOut)) {
+  if ((ms_block->GetAllocType().GetType() == BlockAllocType::kTensorDataWrapped)) {
     return ge::GRAPH_SUCCESS;
   }
   auto l1_block = own_allocator_->MoveL2ToL1(ms_block->GetMemBlock());

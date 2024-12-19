@@ -223,6 +223,11 @@ ge::Status NormalizeGeTensorOnComputeGraph(const ge::ComputeGraphPtr &compute_gr
 }
 }  // namespace
 namespace ge {
+GraphManager::~GraphManager() {
+  // set threal local omg_contex to defaut, to avoid other use invalid memory
+  SetLocalOmgContext(domi::GetContext());
+}
+
 Status GraphManager::Initialize(const std::map<std::string, std::string> &options, Executor *executor) {
   ErrorManager::GetInstance().SetStage(error_message::kInitialize, error_message::kOther);
   if (init_flag_) {
@@ -266,6 +271,7 @@ Status GraphManager::Initialize(const std::map<std::string, std::string> &option
 
   executor_ = executor;
   init_flag_ = true;
+  logLevel_ = dlog_getlevel(GE_MODULE_NAME, nullptr);
 
   thread_run_flag_ = true;
   prerun_thread_ = std::thread(&GraphManager::PreRunThread, this);
@@ -767,7 +773,7 @@ Status GraphManager::OptimizeSubGraphWithMultiThreads(ComputeGraphPtr compute_gr
   GE_CHECK_NOTNULL(compute_graph);
   // use default 16 multi thread
   uint32_t thread_num = 16;
-  ThreadPool executor("ge_optsbgrh", thread_num);
+  ThreadPool executor("ge_optsbgrh", thread_num, false);
   std::vector<std::future<Status>> vector_future;
   const auto &root_subgraph_list = sub_graph_map[compute_graph];
   std::string op_compile_strategy;
@@ -1102,13 +1108,6 @@ Status GraphManager::SubexpressionMigration(ComputeGraphPtr &compute_graph) cons
   return SUCCESS;
 }
 
-Status GraphManager::InnerExecuteGraphWithStream(const GraphNodePtr &graph_node, const GraphId &graph_id,
-                                                 rtStream_t stream, const std::vector<gert::Tensor> &inputs,
-                                                 std::vector<gert::Tensor> &outputs) const {
-  GE_CHECK_NOTNULL(executor_);
-  return executor_->ExecuteGraphWithStream(graph_node, graph_id, stream, inputs, outputs);
-}
-
 Status GraphManager::StartForRunGraph(const GraphNodePtr &graph_node, const std::vector<GeTensor> &inputs,
                                       FlowModelPtr &ge_root_model, uint64_t session_id, const rtStream_t stream) {
   // it will not execute graph prreprocess, optimize, parition, build if the graph has built successful.
@@ -1361,10 +1360,8 @@ Status GraphManager::CheckGraphVaildBeforeExecute(const GraphId &graph_id, Graph
 
 Status GraphManager::ExecuteGraphWithStreamAsync(const GraphId &graph_id, const rtStream_t stream,
                                                  const std::vector<gert::Tensor> &inputs, std::vector<gert::Tensor> &outputs) {
-  ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kOther);
   std::lock_guard<std::mutex> lock(run_mutex_);
 
-  logLevel_ = dlog_getlevel(GE_MODULE_NAME, nullptr);
   if (inputs.empty()) {
     if (logLevel_ <= DLOG_INFO) {
       GELOGI("Execute graph with stream async, initialize sub graph has no inputs.");
@@ -1378,12 +1375,12 @@ Status GraphManager::ExecuteGraphWithStreamAsync(const GraphId &graph_id, const 
     return checkStatus;
   }
 
-  UpdateLocalOmgContext(graph_id);
   // set graph's run flag
   graph_node->SetRunFlag(true);
   graph_node->SetIsSpecificStream(true);
 
-  return InnerExecuteGraphWithStream(graph_node, graph_id, stream, inputs, outputs);
+  GE_CHECK_NOTNULL(executor_);
+  return executor_->ExecuteGraphWithStream(graph_node, graph_id, stream, inputs, outputs);
 }
 
 Status GraphManager::RunGraphWithStreamAsync(const GraphId &graph_id, const rtStream_t stream, uint64_t session_id,
@@ -3502,7 +3499,7 @@ Status GraphManager::ConvertGraphToFile(ComputeGraphPtr &compute_graph,
 }
 
 Status GraphManager::ComputeHashForConstNodes(const ComputeGraphPtr &compute_graph) {
-  ThreadPool thread_pool("ge_hashcnst", kDefaultThreadNum);
+  ThreadPool thread_pool("ge_hashcnst", kDefaultThreadNum, false);
   std::vector<std::future<Status>> fut_rets;
   for (const auto &node : compute_graph->GetAllNodes()) {
     if (!NodeUtils::IsConst(*node)) {

@@ -107,6 +107,12 @@ Status UdfExecutorClient::DoBindHostPid(const int32_t pid) {
   return SUCCESS;
 }
 
+Status UdfExecutorClient::DoMemGrpAddProc(const std::string &group_name, const pid_t child_pid) {
+  GE_CHK_STATUS_RET(MemoryGroupManager::GetInstance().MemGrpAddProc(group_name, child_pid, false, true),
+                    "Failed to add group[%s] to process[%d].", group_name.c_str(), child_pid);
+  return SUCCESS;
+}
+
 void UdfExecutorClient::NotifySubprocessShutdown(pid_t pid) const {
   if (!start_by_pm_) {
     SubprocessManager::GetInstance().NotifySubprocessShutdown(pid);
@@ -167,7 +173,7 @@ Status UdfExecutorClient::StartUdfProcess(
   const auto &group_name = MemoryGroupManager::GetInstance().GetQsMemGroupName();
   const size_t final_thread_num = (load_model_descs.size() > kMaxThreadNum) ?
                                    kMaxThreadNum : load_model_descs.size();
-  ThreadPool thread_pool("ge_udf_load", final_thread_num);
+  ThreadPool thread_pool("ge_udf_load", final_thread_num, false);
   std::vector<std::future<Status>> process_futures;
   process_futures.reserve(load_model_descs.size());
   for (size_t i = 0UL; i < load_model_descs.size(); ++i) {
@@ -246,9 +252,12 @@ Status UdfExecutorClient::ForkAndInit(const deployer::ExecutorRequest_BatchLoadM
   const auto &model = model_desc.models(0);
   const auto &model_path = GetContext().base_dir + model.model_path();
   params.is_builtin = model.is_builtin_udf();
-  params.requeset_queue_id = req_msg_queue_id, params.response_queue_id = rsp_msg_queue_id;
+  params.requeset_queue_id = req_msg_queue_id;
+  params.response_queue_id = rsp_msg_queue_id;
   GE_CHK_STATUS_RET(ForkChildProcess(model, message_path, group_name, params, child_pid),
                     "Failed to fork child process.");
+  GE_CHK_STATUS_RET(DoMemGrpAddProc(group_name, child_pid), "Failed to add group[%s] to process[%d].",
+                    group_name.c_str(), child_pid);
   {
     std::unique_lock<std::mutex> guard(mutex_);
     model_id_to_pids_[model_desc.root_model_id()].emplace_back(child_pid);
@@ -278,8 +287,6 @@ Status UdfExecutorClient::LoadProcess(const deployer::ExecutorRequest_BatchLoadM
   GEEVENT("Fork udf process to load model on executor start.");
   GE_CHK_STATUS_RET(ForkAndInit(load_model_desc, group_name, msg_file_path, child_pid),
                     "[Fork][Init] udf executor failed.");
-  GE_CHK_STATUS_RET(MemoryGroupManager::GetInstance().MemGrpAddProc(group_name, child_pid, false, true),
-                    "Failed to add group[%s] to process[%d].", group_name.c_str(), child_pid);
   GEEVENT("Fork udf process to load model on executor success. "
           "model_type = %s, pid = %d, graph_id = %u, deployer pid = %d, device_id = %d.",
           PNE_ID_UDF.c_str(), child_pid, load_model_desc.graph_id(), GetDeployerPid(), GetDeviceId());
@@ -362,7 +369,7 @@ Status UdfExecutorClient::ClearModelRunningData(uint32_t model_id, int32_t type,
   const uint32_t parallel_num = (model_pid_and_message_clients.size() > kMaxThreadNumToSendMsg)
                                     ? kMaxThreadNumToSendMsg
                                     : model_pid_and_message_clients.size();
-  ThreadPool pool("ge_udf_clr_", parallel_num);
+  ThreadPool pool("ge_udf_clr_", parallel_num, false);
   std::vector<std::future<Status>> fut_rets;
   // send control message
   for (const auto &pid_and_client : model_pid_and_message_clients) {
@@ -427,7 +434,7 @@ Status UdfExecutorClient::DataFlowExceptionNotify(const deployer::DataFlowExcept
                                     : notify_pid_and_message_clients.size();
   std::vector<std::future<Status>> fut_rets;
   fut_rets.reserve(notify_pid_and_message_clients.size());
-  ThreadPool pool("ge_udf_ntf_", parallel_num);
+  ThreadPool pool("ge_udf_ntf_", parallel_num, false);
   for (const auto &pid_and_client : notify_pid_and_message_clients) {
     pid_t pid = pid_and_client.first;
     auto client = pid_and_client.second;
@@ -761,6 +768,7 @@ Status UdfExecutorClient::ForkChildProcess(const deployer::ExecutorRequest_LoadM
     // only LD_LIBRARY_PATH need set, other env can be inherited by subprocess
     config.envs.emplace("LD_LIBRARY_PATH", new_ld_library_path);
     GELOGD("LD_LIBRARY_PATH is been set to %s", new_ld_library_path.c_str());
+    config.unset_envs = std::move(Configurations::GetHeterogeneousEnvs());
 
     GE_CHK_STATUS_RET(SubprocessManager::GetInstance().ForkSubprocess(config, child_pid), "Failed to fork %s.",
                       kProcessName.c_str());

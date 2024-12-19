@@ -12,6 +12,7 @@
 #include "common/helper/model_parser_base.h"
 #include "common/model/ge_model.h"
 #include "common/model/ge_root_model.h"
+#include "common/op_so_store/op_so_store_utils.h"
 #include "common/plugin/plugin_manager.h"
 #include "framework/omg/version.h"
 #include "graph/debug/ge_attr_define.h"
@@ -102,6 +103,7 @@ Status ModelHelper::SaveModelPartition(std::shared_ptr<OmFileSaveHelper> &om_fil
     REPORT_CALL_ERROR("E19999", "Add model partition failed, partition size %zu", size);
     return PARAM_INVALID;
   }
+  GELOGI("[Add][ModelPartition]Success, partition type[%d] size[%zu]", static_cast<int32_t>(type), size);
   return SUCCESS;
 }
 
@@ -340,6 +342,23 @@ Status ModelHelper::SaveModelHeader(std::shared_ptr<OmFileSaveHelper> &om_file_s
   return SUCCESS;
 }
 
+Status ModelHelper::LoadAndStoreOppSo(const std::vector<std::string> &op_so_list, const SoBinType so_bin_type) {
+  for (const auto &op_so : op_so_list) {
+    uint32_t bin_len = 0U;
+    auto op_so_bin = GetBinDataFromFile(op_so, bin_len);
+    GE_ASSERT_NOTNULL(op_so_bin, "open so fail, path=%s", op_so.c_str());
+    const auto &pos = op_so.find_last_of("/");
+    GE_ASSERT_TRUE(pos != std::string::npos);
+    const auto &so_name = op_so.substr(pos + 1UL);
+    const auto &vendor_name = op_so.substr(0, pos);
+    const auto proto_bin = ge::MakeShared<OpSoBin>(so_name, vendor_name, std::move(op_so_bin), bin_len, so_bin_type);
+    GE_ASSERT_NOTNULL(proto_bin);
+    op_so_store_.AddKernel(proto_bin);
+    GELOGD("Add op so:%s[%u] success.", op_so.c_str(), so_bin_type);
+  }
+  return SUCCESS;
+}
+
 Status ModelHelper::LoadAndStoreOppSo(const string &path, bool is_split) {
   const bool is_built_in_path = (path.find(kInner) != std::string::npos);
   std::vector<std::string> op_so_list;
@@ -355,18 +374,7 @@ Status ModelHelper::LoadAndStoreOppSo(const string &path, bool is_split) {
     return FAILED;
   }
 
-  for (auto &op_so : op_so_list) {
-    uint32_t bin_len = 0U;
-    auto op_so_bin = GetBinFromFile(op_so, bin_len);
-    GE_ASSERT_NOTNULL(op_so_bin, "open so fail, path=%s", op_so.c_str());
-    const auto pos = op_so.find_last_of("/");
-    const auto so_name = op_so.substr(pos);
-    const auto vendor_name = op_so.substr(0, pos);
-    const auto proto_bin = ge::MakeShared<OpSoBin>(so_name, vendor_name, std::move(op_so_bin), bin_len);
-    GE_ASSERT_NOTNULL(proto_bin);
-    op_so_store_.AddKernel(proto_bin);
-    GELOGD("Add op so:%s success.", op_so.c_str());
-  }
+  GE_ASSERT_SUCCESS(LoadAndStoreOppSo(op_so_list, SoBinType::kSpaceRegistry));
   return SUCCESS;
 }
 
@@ -420,7 +428,6 @@ Status ModelHelper::GetSoBinData(const string &cpu_info, const string &os_info) 
       }
     }
   }
-  GE_ASSERT_TRUE(op_so_store_.Build());
   return SUCCESS;
 }
 
@@ -441,39 +448,62 @@ Status ModelHelper::SetModelCompilerVersion(const GeModelPtr &first_ge_model) {
   return SUCCESS;
 }
 
+Status ModelHelper::SaveSpaceRegistrySoBin(const GeRootModelPtr &ge_root_model, const GeModelPtr &first_ge_model,
+                                           string &output_file_name) {
+  if (!OpSoStoreUtils::IsSoBinType(ge_root_model->GetSoInOmFlag(), SoBinType::kSpaceRegistry)) {
+    return SUCCESS;
+  }
+  std::string host_env_os;
+  std::string host_env_cpu;
+  (void)GetThreadLocalContext().GetOption("ge.host_env_os", host_env_os);
+  (void)GetThreadLocalContext().GetOption("ge.host_env_cpu", host_env_cpu);
+
+  GELOGI("get host env cpu:%s, os:%s", host_env_cpu.c_str(), host_env_os.c_str());
+  if (host_env_os.empty() || host_env_cpu.empty()) {
+    GELOGW("[SaveSoStoreModelPartitionInfo] get cpu or os info empty!!");
+    return SUCCESS;
+  }
+  GE_ASSERT_SUCCESS(GetSoBinData(host_env_cpu, host_env_os));
+  const auto position = output_file_name.find(".om");
+  const string cpu_os_str = "_" + host_env_os + "_" + host_env_cpu;
+  if (position < output_file_name.length()) {
+    (void)output_file_name.insert(position, cpu_os_str);
+  } else {
+    (void)output_file_name.append(cpu_os_str);
+  }
+
+  GE_ASSERT_SUCCESS(SetModelCompilerVersion(first_ge_model));
+  is_so_store_ = true;
+  output_file_name_ = output_file_name;
+  GELOGI("[SpaceRegistry]Save to OpSoStore success.");
+  return SUCCESS;
+}
+
+Status ModelHelper::SaveOpMasterDeviceSoBin(const GeRootModelPtr &ge_root_model) {
+  if (!OpSoStoreUtils::IsSoBinType(ge_root_model->GetSoInOmFlag(), SoBinType::kOpMasterDevice)) {
+    return SUCCESS;
+  }
+  GE_ASSERT_SUCCESS(LoadAndStoreOppSo(ge_root_model->GetOpMasterDeviceSoList(), SoBinType::kOpMasterDevice));
+  GELOGI("[OpMasterDevice]Save to OpSoStore success.");
+  return SUCCESS;
+}
+
 Status ModelHelper::SaveSoStoreModelPartitionInfo(std::shared_ptr<OmFileSaveHelper> &om_file_save_helper,
                                                   const GeRootModelPtr &ge_root_model, string &output_file_name,
                                                   const GeModelPtr &first_ge_model) {
-  GELOGD(" so in om flag:%d", static_cast<int32_t>(ge_root_model->GetSoInOmFlag()));
-  if (ge_root_model->GetSoInOmFlag()) {
-    std::string host_env_os;
-    std::string host_env_cpu;
-    (void)GetThreadLocalContext().GetOption("ge.host_env_os", host_env_os);
-    (void)GetThreadLocalContext().GetOption("ge.host_env_cpu", host_env_cpu);
-
-    GEEVENT("get so data.cpu:%s,os:%s", host_env_cpu.c_str(), host_env_os.c_str());
-    if (host_env_os.empty() || host_env_cpu.empty()) {
-      GELOGW("[SaveSoStoreModelPartitionInfo] get cpu or os info empty!!");
-      return SUCCESS;
-    }
-
-    GE_ASSERT_SUCCESS(GetSoBinData(host_env_cpu, host_env_os));
-    const uint8_t * const op_so_data = GetOpSoStoreData();
-    const auto data_size = GetOpStoreDataSize();
-    GE_ASSERT_SUCCESS(SaveModelPartition(om_file_save_helper, ModelPartitionType::SO_BINS,
-        op_so_data, data_size, 0), "Add so store failed");
-    const auto position = output_file_name.find(".om");
-    const string cpu_os_str = "_" + host_env_os + "_" + host_env_cpu;
-    if (position < output_file_name.length()) {
-      (void)output_file_name.insert(position, cpu_os_str);
-    } else {
-      (void)output_file_name.append(cpu_os_str);
-    }
-
-    GE_ASSERT_SUCCESS(SetModelCompilerVersion(first_ge_model));
-    is_so_store_ = true;
+  GELOGI("so in om flag:0x%x", ge_root_model->GetSoInOmFlag());
+  if (ge_root_model->GetSoInOmFlag() == 0U) {
+    return SUCCESS;
   }
-  output_file_name_ = output_file_name;
+
+  GE_ASSERT_SUCCESS(SaveSpaceRegistrySoBin(ge_root_model, first_ge_model, output_file_name));
+  GE_ASSERT_SUCCESS(SaveOpMasterDeviceSoBin(ge_root_model));
+
+  GE_ASSERT_TRUE(op_so_store_.Build(), "Build op so store failed.");
+  const auto op_so_data = GetOpSoStoreData();
+  const auto data_size = GetOpStoreDataSize();
+  GE_ASSERT_SUCCESS(SaveModelPartition(om_file_save_helper, ModelPartitionType::SO_BINS, op_so_data, data_size, 0UL),
+                    "Add so store failed");
   return SUCCESS;
 }
 
@@ -1597,7 +1627,9 @@ Status ModelHelper::PackSoToModelData(const ModelData &model_data, const std::st
                     "Failed to change file path, graph name:%s", compute_graph->GetName().c_str());
   save_to_file_ = save_to_file;
   is_offline_ = true;
-  if (!root_model_->CheckAndSetNeedSoInOM()) {
+  GE_ASSERT_SUCCESS(root_model_->CheckAndSetNeedSoInOM(), "Check so in om failed, model id:%u.",
+                    root_model_->GetModelId());
+  if (root_model_->GetSoInOmFlag() == 0U) {
     if (save_to_file) {
       const Status ret =
           FileSaver::SaveToFile(output_file, static_cast<void *>(model_data.model_data), model_data.model_len);

@@ -721,24 +721,18 @@ Status FlowModelBuilder::BuildDataFlowSubGraphs(const DataFlowGraph &data_flow_g
   const std::string cache_dir = FlowModelCache::GetCacheDirFromContext();
   const std::string graph_key = FlowModelCache::GetGraphKeyFromContext();
   size_t i = 0U;
-  const auto ge_context = GetThreadLocalContext();
-  const auto &omg_context = GetLocalOmgContext();
   // use default 16 multi thread
   constexpr uint32_t thread_num = 16U;
   ThreadPool thread_pool("ge_hetc_bld", thread_num);
   for (const auto &graph_pair : data_flow_graph.GetAllSubgraphs()) {
     auto &sub_flow_model = sub_flow_models[i++];
-    auto func = [this, &data_flow_graph, &graph_pair, &options, &ge_context, &cache_dir, &graph_key,
-                 &sub_flow_model, &omg_context]() -> Status {
+    auto func = [this, &data_flow_graph, &graph_pair, &options, &cache_dir, &graph_key,
+                 &sub_flow_model]() -> Status {
       auto graph = graph_pair.second;
       const std::string graph_name = graph->GetName();
       std::string pne_id = PNE_ID_NPU;
       (void)AttrUtils::GetStr(graph, ATTR_NAME_PROCESS_NODE_ENGINE_ID, pne_id);
       GE_TIMESTAMP_START(BuildDataFlowSubGraph);
-      GetThreadLocalContext() = ge_context;
-      // must copy OmgContext for every thread as build will modify OmgContext.
-      OmgContext local_omg_context = omg_context;
-      SetLocalOmgContext(local_omg_context);
       FlowModelCache sub_flow_model_cache;
       GE_CHK_STATUS_RET(sub_flow_model_cache.InitSubmodelCache(graph, cache_dir, graph_key),
                         "Failed to init subgraphs flow model cache, graph[%s].", graph_name.c_str());
@@ -1059,14 +1053,10 @@ Status FlowModelBuilder::BuildSubgraphsWithMultiThreads(const ComputeGraphPtr &r
     pne_compute_graph->SetSessionID(root_graph->GetSessionID());
     NodePtr original_parent_node = pne_compute_graph->GetParentNode();
     GE_CHECK_NOTNULL(original_parent_node);
-    const auto &thread_local_context = GetThreadLocalContext();
-    const auto &error_manager_context = ErrorManager::GetInstance().GetErrorManagerContext();
     auto fut = build_thread_pool.commit([this, pne_compute_graph, original_parent_node, &options, &flow_model,
-                                         thread_local_context, error_manager_context, &parallel_option]() -> Status {
+                                         &parallel_option]() -> Status {
       GELOGI("Begin to build pne compute graph:%s", pne_compute_graph->GetName().c_str());
-      GetThreadLocalContext() = thread_local_context;
       ParallelOptionParser::Instance() = parallel_option;
-      ErrorManager::GetInstance().SetErrorContext(error_manager_context);
       GE_CHK_GRAPH_STATUS_RET(PneModelBuilder::PreProcessSubgraphAttrs(pne_compute_graph),
                               "PreProcessSubgraphAttrs failed. graph = %s", pne_compute_graph->GetName().c_str());
       std::vector<GeTensor> input_tensors;

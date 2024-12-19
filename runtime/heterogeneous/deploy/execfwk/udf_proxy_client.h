@@ -26,6 +26,8 @@ class UdfProxyClient : public UdfExecutorClient {
     (void) base_dir;
     return SUCCESS;
   }
+ protected:
+  Status DoMemGrpAddProc(const std::string &group_name, const pid_t child_pid) override;
  private:
   void NotifySubprocessShutdown(pid_t pid) const override;
   Status ShutdownSubprocess(pid_t pid, uint32_t wait_time_in_sec = 3U) const override;

@@ -20,7 +20,6 @@ namespace llm {
 namespace {
 constexpr uint32_t kMaxTaskNum = 1024U;
 constexpr uint64_t kMaxBatchPutNum = 64U;
-constexpr size_t kOneLayerCacheNum = 2UL;
 
 ge::Status GetSendTask(const CacheEntry &cache_entry, const TransferCacheReq &request, const uint64_t block_size,
                        const uint64_t offset, std::list<HcclOneSideOpDesc> &send_tasks) {
@@ -29,9 +28,9 @@ ge::Status GetSendTask(const CacheEntry &cache_entry, const TransferCacheReq &re
   const uint64_t batch_or_block_num = remainder == 0U ? num : num + 1;
   uint32_t dst_addr_count = request.dst_addr_count;
   const uint32_t buffer_info_count = request.buffer_info_count;
-  const uint64_t src_layer_range_cache_num = static_cast<uint64_t>(request.src_layer_range_size) * kOneLayerCacheNum;
+  const uint64_t src_layer_range_cache_num = static_cast<uint64_t>(request.src_tensor_indices_size);
   const size_t src_addr_num =
-      (request.src_layer_range_size == 0U) ? cache_entry.cache_addrs.size() : src_layer_range_cache_num;
+      (request.src_tensor_indices_size == 0U) ? cache_entry.cache_addrs.size() : src_layer_range_cache_num;
   GE_CHK_BOOL_RET_STATUS(src_addr_num == static_cast<size_t>(dst_addr_count), ge::LLM_PARAM_INVALID,
                          "src addr count:%zu, not match received dst_addr_count:%u", src_addr_num, dst_addr_count);
   for (size_t i = 0UL; i < src_addr_num; ++i) {
@@ -48,7 +47,7 @@ ge::Status GetSendTask(const CacheEntry &cache_entry, const TransferCacheReq &re
                              "req_id[%lu], model_id[%lu], src buffer_len[%lu] not equal dst buffer_len[%lu]",
                              request.req_id, request.model_id, src_buffer_info.buffer_len, dst_buffer_info.buffer_len);
       // offet is used batch index cachekey, if send congiguous to contiguous, block_index is 0
-      const size_t src_addr_index = i + static_cast<uint64_t>(request.src_layer_start_index) * kOneLayerCacheNum;
+      const size_t src_addr_index = i + static_cast<uint64_t>(request.src_tensor_start_index);
       hccl_one_side_op_desc.localAddr = ge::ValueToPtr(ge::PtrToValue(cache_entry.cache_addrs[src_addr_index].get()) +
                                                        offset + src_block_index * block_size);
       // if dst_addr is contiguous, offset is done in pull

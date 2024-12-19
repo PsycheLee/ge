@@ -311,8 +311,8 @@ TEST_F(DataCacheEngineTest, PullCache_D2H_C2C_with_layer_range) {
 
   llm::PullCacheParam pull_cache_param{};
   pull_cache_param.batch_index = 1;
-  pull_cache_param.src_tensor_indices = {0, 1};
-  pull_cache_param.dst_tensor_indices = {0, 1};
+  pull_cache_param.src_tensor_indices = {0, 1, 2, 3};
+  pull_cache_param.dst_tensor_indices = {0, 1, 2, 3};
 
   DataCacheEngineTestRunner test_runner;
   test_runner.Initialize(src_cache_desc, dst_cache_desc, pull_cache_param);
@@ -502,7 +502,7 @@ TEST_F(DataCacheEngineTest, PullCache_D2H_B2B_with_layer_range) {
   pull_cache_param.size = -1;
   pull_cache_param.prompt_blocks = {0, 1, 4, 5, 6};
   pull_cache_param.decoder_blocks = {1, 2, 4, 6, 9};
-  pull_cache_param.dst_tensor_indices = {0, 1};
+  pull_cache_param.dst_tensor_indices = {0, 1, 2, 3};
 
   DataCacheEngineTestRunner test_runner;
   test_runner.Initialize(src_cache_desc, dst_cache_desc, pull_cache_param);
@@ -636,8 +636,8 @@ TEST_F(DataCacheEngineTest, PullCache_D2H_C2B_with_layer_range) {
   llm::PullCacheParam pull_cache_param{};
   pull_cache_param.size = -1;
   pull_cache_param.decoder_blocks = {1, 3, 5, 7};
-  pull_cache_param.src_tensor_indices = {0, 1};
-  pull_cache_param.dst_tensor_indices = {0, 1};
+  pull_cache_param.src_tensor_indices = {0, 1, 2, 3};
+  pull_cache_param.dst_tensor_indices = {0, 1, 2, 3};
 
   DataCacheEngineTestRunner test_runner;
   test_runner.Initialize(src_cache_desc, dst_cache_desc, pull_cache_param);
@@ -763,7 +763,7 @@ TEST_F(DataCacheEngineTest, PullCache_H2D_C2C_with_layer_range) {
 
   llm::PullCacheParam pull_cache_param{};
   pull_cache_param.batch_index = 1;
-  pull_cache_param.src_tensor_indices = {0, 1};
+  pull_cache_param.src_tensor_indices = {0, 1, 2, 3};
 
   DataCacheEngineTestRunner test_runner;
   test_runner.Initialize(src_cache_desc, dst_cache_desc, pull_cache_param);
@@ -915,8 +915,8 @@ TEST_F(DataCacheEngineTest, PullCache_H2D_B2B_with_layer_range) {
   pull_cache_param.size = -1;
   pull_cache_param.prompt_blocks = {0, 1, 4, 5, 6};
   pull_cache_param.decoder_blocks = {1, 2, 4, 6, 9};
-  pull_cache_param.src_tensor_indices = {0, 1};
-  pull_cache_param.dst_tensor_indices = {0, 1};
+  pull_cache_param.src_tensor_indices = {0, 1, 2, 3};
+  pull_cache_param.dst_tensor_indices = {0, 1, 2, 3};
 
   DataCacheEngineTestRunner test_runner;
   test_runner.Initialize(src_cache_desc, dst_cache_desc, pull_cache_param);
@@ -1047,8 +1047,8 @@ TEST_F(DataCacheEngineTest, PullCache_D2D_C2C_with_layer_range) {
   llm::PullCacheParam pull_cache_param{};
   pull_cache_param.size = -1;
   pull_cache_param.batch_index = 1;
-  pull_cache_param.src_tensor_indices = {0, 1};
-  pull_cache_param.dst_tensor_indices = {0, 1};
+  pull_cache_param.src_tensor_indices = {0, 1, 2, 3};
+  pull_cache_param.dst_tensor_indices = {0, 1, 2, 3};
 
   DataCacheEngineTestRunner test_runner;
   test_runner.Initialize(src_cache_desc, dst_cache_desc, pull_cache_param);
@@ -1471,5 +1471,47 @@ TEST_F(DataCacheEngineTest, TaskBatcher_Blocks) {
     }
     std::cout << "batch end" << std::endl;
   }
+}
+
+TEST_F(DataCacheEngineTest, SwapBlocks) {
+  llm::HcclAdapter::GetInstance().Finalize();
+  llm::LLMDataDistV2 llm_data_dist(1);
+  std::map<ge::AscendString, ge::AscendString> default_options{
+      {llm::LLM_OPTION_ROLE, llm::kDecoder},
+      {ge::OPTION_EXEC_DEVICE_ID, "0"},
+      {llm::LLM_OPTION_SYNC_KV_CACHE_WAIT_TIME, "600000"},
+      {llm::LLM_OPTION_MEM_POOL_CONFIG, "{\"memory_size\": 102428800}"}
+  };
+
+  EXPECT_EQ(llm_data_dist.LLMDataDistInitialize(default_options), ge::SUCCESS);
+
+  llm::CacheDesc kv_desc{};
+  kv_desc.num_tensors = 10;
+  kv_desc.data_type = ge::DT_FLOAT16;
+  kv_desc.shape = {10, 128};
+
+  llm::CacheKey cache_key{};
+  cache_key.prompt_cluster_id = 0;
+  cache_key.req_id = 1;
+  cache_key.model_id = 0;
+
+  llm::Cache cached_tensors;
+  EXPECT_EQ(llm_data_dist.AllocateCache(kv_desc, cached_tensors, {cache_key}), ge::SUCCESS);
+  EXPECT_EQ(cached_tensors.cache_id, 1);
+  EXPECT_EQ(cached_tensors.per_device_tensor_addrs.size(), 1U);
+
+  llm::Cache cached_tensors_2;
+  EXPECT_EQ(llm_data_dist.AllocateCache(kv_desc, cached_tensors_2), ge::SUCCESS);
+  EXPECT_EQ(cached_tensors_2.cache_id, 2);
+
+  std::vector<std::pair<int64_t, int64_t>> block_mapping{{3,4}, {0,0}, {1,1}, {2,2}, {5,6}, {6,7}, {9,9}};
+  // swap in
+  EXPECT_EQ(llm_data_dist.SwapBlocks(cached_tensors, cached_tensors_2, 128, 0, block_mapping), ge::SUCCESS);
+  // swap out
+  EXPECT_EQ(llm_data_dist.SwapBlocks(cached_tensors_2, cached_tensors, 128, 1, block_mapping), ge::SUCCESS);
+
+  // test deallocate success
+  EXPECT_EQ(llm_data_dist.DeallocateCache(cached_tensors.cache_id), ge::SUCCESS);
+  EXPECT_EQ(llm_data_dist.DeallocateCache(cached_tensors_2.cache_id), ge::SUCCESS);
 }
 }  // namespace llm

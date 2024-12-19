@@ -564,10 +564,6 @@ TEST_F(LLMDataDistV2Test, SwapBlocksFailed1) {
   EXPECT_EQ(cached_tensors.cache_id, 1);
   EXPECT_EQ(cached_tensors.per_device_tensor_addrs.size(), 1U);
 
-//  Cache cached_tensors_2;
-//  EXPECT_EQ(llm_engine.AllocateCache(kv_desc, cached_tensors_2), ge::SUCCESS);
-//  EXPECT_EQ(cached_tensors_2.cache_id, 2);
-
   std::vector<std::pair<int64_t, int64_t>> block_mapping{{3, 4}, {0, 0}, {1, 1}, {2, 2}, {5, 6}, {6, 7}, {9, 9}};
   const char_t * const kEnvValue = "SET_TRANS_VAR_DATA";
   // 设置环境变量，rtCtxSetCurrent返回失败

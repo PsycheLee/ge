@@ -52,6 +52,7 @@ class CompileConfigJson {
     bool heavy_load = false;
     bool built_in_flow_func = false;
     std::vector<BufCfg> user_buf_cfg;
+    bool visible_device_enable = false;
   };
 
   struct TensorDescConfig {

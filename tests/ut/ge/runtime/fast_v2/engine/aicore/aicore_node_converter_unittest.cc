@@ -489,7 +489,7 @@ TEST_F(AicoreNodeConverterUT, ConstructUbFusionNodeInferShapeOk) {
 TEST_F(AicoreNodeConverterUT, ConvertAbnormalAicoreNode) {
   auto graph = ShareGraph::AicoreNoCompileResultGraph();
   auto root_model = GeModelBuilder(graph).BuildGeRootModel();
-  auto global_data = GlobalDataFaker(root_model).FakeWithHandleAiCore("Add", false).BuildEmptyGlobalData();
+  auto global_data = GlobalDataFaker(root_model).FakeWithHandleAiCore("Add", false).Build(1);
   bg::LowerConstDataNode(global_data);
   LowerInput data_input = {{}, {}, &global_data};
 
@@ -1151,7 +1151,7 @@ TEST_F(AicoreNodeConverterUT, ConvertGeneralAicoreWithHandleNodeHostCache) {
   ASSERT_NE(alloc_launch_arg, nullptr);
   FastNodeTopoChecker launch_checker(alloc_launch_arg);
 
-  EXPECT_EQ(launch_checker.StrictConnectFrom(std::vector<FastSrcNode>({{"Const", 0}, {"Const", 0}, {"SplitTensor", -1}, {"SplitTensor", -1}}), true), "success");
+  EXPECT_EQ(launch_checker.StrictConnectFrom(std::vector<FastSrcNode>({{"Const", 0}, {"Const", 0}, {"SplitDataTensor", -1}, {"SplitDataTensor", -1}}), true), "success");
 
   auto execute_graph = bg::ValueHolder::PopGraphFrame(ConvertDevMemValueHoldersToValueHolders(add_ret.out_addrs), add_ret.order_holders)->GetExecuteGraph();
   ASSERT_NE(execute_graph, nullptr);
@@ -1191,7 +1191,7 @@ TEST_F(AicoreNodeConverterUT, ConvertGeneralAicoreWithFlagNodeHostCache) {
   ASSERT_NE(alloc_launch_arg, nullptr);
   FastNodeTopoChecker launch_checker(alloc_launch_arg);
 
-  EXPECT_EQ(launch_checker.StrictConnectFrom(std::vector<FastSrcNode>({{"Const", 0}, {"Const", 0}, {"SplitTensor", -1}, {"SplitTensor", -1}}), true), "success");
+  EXPECT_EQ(launch_checker.StrictConnectFrom(std::vector<FastSrcNode>({{"Const", 0}, {"Const", 0}, {"SplitDataTensor", -1}, {"SplitDataTensor", -1}}), true), "success");
 
   auto execute_graph = bg::ValueHolder::PopGraphFrame(ConvertDevMemValueHoldersToValueHolders(add_ret.out_addrs), add_ret.order_holders)->GetExecuteGraph();
   ASSERT_NE(execute_graph, nullptr);

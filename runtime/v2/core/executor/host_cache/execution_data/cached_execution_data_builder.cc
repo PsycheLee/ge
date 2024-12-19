@@ -129,7 +129,7 @@ ResourceGuardPtr CachedExecutionDataBuilder::Build(GraphNode &graph_nodes) {
 ge::graphStatus CachedExecutionDataBuilder::InitFrozenIndegree(const CachedExecutionData *execution_data,
                                                                GraphNode &graph_nodes) {
   // 初始化首轮被冻结节点的入度，split tensor对端节点的冻结入度-1
-  auto node_filter = [](const ge::FastNode *node) { return node->GetType() == kernel::kSplitTensor; };
+  auto node_filter = [](const ge::FastNode *node) { return IsSplitTensorNode(node->GetTypePtr()); };
   auto split_tensors = GetExecutorBuilder().GetExeGraph()->GetAllNodes(node_filter);
 
   std::deque<ge::FastNode *> node_queue;
@@ -140,7 +140,7 @@ ge::graphStatus CachedExecutionDataBuilder::InitFrozenIndegree(const CachedExecu
     auto node = node_queue.front();
     node_queue.pop_front();
 
-    if (node->GetType() == kernel::kSplitTensor) {
+    if (IsSplitTensorNode(node->GetTypePtr())) {
       for (auto edge : node->GetOutEdgesRefByIndex(0)) {
         if (edge != nullptr) {
           PushQueueIfFrozen(edge->dst, execution_data, graph_nodes, node_queue);

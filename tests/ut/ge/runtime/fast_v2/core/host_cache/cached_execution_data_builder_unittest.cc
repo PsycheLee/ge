@@ -47,8 +47,8 @@ ge::FastNode* FindData(const ge::ExecuteGraphPtr &graph, int64_t index) {
 bg::ExeGraph BuildGraph1() {
   auto data0 = bg::ValueHolder::CreateFeed(0);
   auto data1 = bg::ValueHolder::CreateFeed(1);
-  auto splitTensor0s = bg::ValueHolder::CreateDataOutput("SplitTensor", {data0}, 2U);
-  auto splitTensor1s = bg::ValueHolder::CreateDataOutput("SplitTensor", {data1}, 2U);
+  auto splitTensor0s = bg::ValueHolder::CreateDataOutput("SplitDataTensor", {data0}, 2U);
+  auto splitTensor1s = bg::ValueHolder::CreateDataOutput("SplitDataTensor", {data1}, 2U);
 
   auto foo0 = bg::ValueHolder::CreateSingleDataOutput("foo0", {splitTensor0s[0]});
   auto foo1 = bg::ValueHolder::CreateSingleDataOutput("foo1", {splitTensor1s[0]});
@@ -114,7 +114,7 @@ TEST_F(CachedExecutionDataBuilderUT, CachedExecutionData_Ok) {
   ASSERT_NE(data1, nullptr);
   ASSERT_NE(netoutput, nullptr);
 
-  std::vector<std::string> expect_exe_node_seq = {"SplitTensor", "SplitTensor", "foo0", "foo1", "bar0", "bar1", "dummy"};
+  std::vector<std::string> expect_exe_node_seq = {"SplitDataTensor", "SplitDataTensor", "foo0", "foo1", "bar0", "bar1", "dummy"};
   ASSERT_EQ(execution_data.base_ed.node_num, expect_exe_node_seq.size());
   // check topo seq
   for (size_t i = 0; i < execution_data.base_ed.node_num; ++i) {

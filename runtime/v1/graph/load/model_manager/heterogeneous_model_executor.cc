@@ -1029,7 +1029,7 @@ Status HeterogeneousModelExecutor::Execute(uint32_t graph_id,
     }
     GE_CHK_STATUS_RET_NOLOG(CheckModelIndicesSupported());
     outputs.resize(model_relation_->root_model_endpoint_info.output_endpoint_names.size());
-    ThreadPool thread_pool("ge_dpl_ioem", static_cast<uint32_t>(model_indices_.size()));
+    ThreadPool thread_pool("ge_dpl_ioem", static_cast<uint32_t>(model_indices_.size()), false);
     std::vector<std::future<Status>> fut_rets;
     for (const auto &submodel_name_and_indices : model_indices_) {
       const auto &submodel_name = submodel_name_and_indices.first;
@@ -1082,7 +1082,7 @@ Status HeterogeneousModelExecutor::Execute(uint32_t graph_id,
   // 当前通过通信只有一个子模型有输出，用-1表示
   auto &outputs = device_to_outputs[-1];
   outputs.resize(model_relation_->root_model_endpoint_info.output_endpoint_names.size());
-  ThreadPool thread_pool("ge_dpl_ioex", static_cast<uint32_t>(model_indices_.size()));
+  ThreadPool thread_pool("ge_dpl_ioex", static_cast<uint32_t>(model_indices_.size()), false);
   std::vector<std::future<Status>> fut_rets;
   for (const auto &submodel_name_and_indices : model_indices_) {
     const auto &submodel_name = submodel_name_and_indices.first;

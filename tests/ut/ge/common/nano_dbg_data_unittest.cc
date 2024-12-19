@@ -21,6 +21,7 @@
 #include "ut/ge/ffts_plus_proto_tools.h"
 #include "ge_graph_dsl/graph_dsl.h"
 #include "macro_utils/dt_public_unscope.h"
+#include "graph/passes/graph_builder_utils.h"
 
 namespace ge {
 class UTEST_nano_dbg_data : public testing::Test {
@@ -32,7 +33,7 @@ class UTEST_nano_dbg_data : public testing::Test {
   void GenGeModel()
   {
     auto data1 = OP_CFG(DATA).TensorDesc(FORMAT_ND, DT_INT64, {1});
-    auto data2 = OP_CFG(DATA).TensorDesc(FORMAT_ND, DT_INT64, {1});
+    auto data2 = OP_CFG(CONSTANT).TensorDesc(FORMAT_ND, DT_INT64, {1});
     auto data3 = OP_CFG(DATA).TensorDesc(FORMAT_ND, DT_INT64, {1});
     DEF_GRAPH(g1) {
       CHAIN(NODE("data1", data1)->EDGE(0, 0)->NODE("add", "Add")->EDGE(0, 0)->NODE("NetOutput1", "NetOutput"));
@@ -150,7 +151,7 @@ TEST_F(UTEST_nano_dbg_data, kernel_dbg_check) {
   EXPECT_EQ(op.input_list.size(), 2);
   EXPECT_EQ(op.input_list[0].shape_dims.size(), 0);
   EXPECT_EQ(op.input_list[0].data_type, DT_INT64);
-  EXPECT_EQ(op.input_list[0].addr_type, toolkit::aicpu::dump::AddressType::NANO_IO_ADDR);
+  EXPECT_EQ(op.input_list[0].addr_type, toolkit::aicpu::dump::AddressType::NANO_WEIGHT_ADDR);
   EXPECT_NE(op.input_list[0].addr, 0);
   EXPECT_EQ(op.input_list[0].size, 8);
   EXPECT_EQ(op.input_list[0].offset, 10);
@@ -230,7 +231,7 @@ TEST_F(UTEST_nano_dbg_data, kernel_tlv_check) {
   EXPECT_EQ(input_tlv->num, 2);
   DbgInputDescParamTlv2 *input_param = (DbgInputDescParamTlv2 *)input_tlv->param;
   EXPECT_EQ(input_param->data_type, DT_INT64);
-  EXPECT_EQ(input_param->addr_type, toolkit::aicpu::dump::AddressType::NANO_IO_ADDR);
+  EXPECT_EQ(input_param->addr_type, toolkit::aicpu::dump::AddressType::NANO_WEIGHT_ADDR);
   EXPECT_NE(input_param->addr, 0);
   EXPECT_EQ(input_param->size, 8);
   EXPECT_EQ(input_param->offset, 10);
@@ -381,5 +382,100 @@ TEST_F(UTEST_nano_dbg_data, AddDbg) {
   EXPECT_EQ(dbg.AddDbgInput(op_desc, dbg_op, 0), ge::SUCCESS);
   EXPECT_EQ(dbg.AddDbgOutput(op_desc, dbg_op, 1), ge::SUCCESS);
   EXPECT_EQ(dbg.AddDbgOutput(op_desc, dbg_op, 0), ge::SUCCESS);
+}
+
+///
+///  net_output
+///     |
+///    add1  add2
+///     |    /
+///     var1 
+///
+ComputeGraphPtr BuildSuspendedGraph() {
+  auto builder = ut::GraphBuilder("g1");
+  auto var1 = builder.AddNode("var1", VARIABLEV2, 0, 2);
+  auto add1 = builder.AddNode("add1", ADD, 2, 1);
+  auto add2 = builder.AddNode("add2", ADD, 2, 1);
+  auto net_output = builder.AddNode("net_output", NETOUTPUT, 1, 0);
+
+  builder.AddDataEdge(var1, 0, add1, 0);
+  builder.AddDataEdge(var1, 1, add2, 0);
+  builder.AddDataEdge(add1, 0, net_output, 0);
+  return builder.GetGraph();
+}
+
+TEST_F(UTEST_nano_dbg_data, DbgSuspended) {
+  auto graph = BuildSuspendedGraph();
+  auto add1_op = graph->FindNode("add1")->GetOpDesc();
+  auto add2_op = graph->FindNode("add2")->GetOpDesc();
+  auto data_op = graph->FindNode("var1")->GetOpDesc();
+  EXPECT_NE(add1_op, nullptr);
+  EXPECT_NE(add2_op, nullptr);
+  EXPECT_NE(data_op, nullptr);
+
+  std::vector<uint64_t> output_offset{10};
+  std::vector<uint64_t> input_offset{10, 10};
+
+  (void)add1_op->SetExtAttr("task_addr_offset", output_offset);
+  add1_op->SetOutputOffset({2048});
+  auto output_tensor = add1_op->MutableOutputDesc(0);
+  output_tensor->SetShape(GeShape({1,4,4,8}));
+  output_tensor->SetOriginShape(GeShape());
+  output_tensor->SetDataType(DT_INT64);
+  TensorUtils::SetSize(*output_tensor, 64);
+
+  add1_op->SetInputOffset({2048, 2048});
+  (void)add1_op->SetExtAttr("task_addr_offset", input_offset);
+  for (int i = 0; i < 2; i++) {
+    auto input_desc = add1_op->MutableInputDesc(i);
+    int64_t input_size = 8;
+    AttrUtils::SetInt(input_desc, ATTR_NAME_INPUT_ORIGIN_SIZE, input_size);
+    input_desc->SetShape(GeShape());
+    input_desc->SetDataType(DT_INT64);
+    TensorUtils::SetSize(*input_desc, 64);
+  }
+
+  (void)add2_op->SetExtAttr("task_addr_offset", output_offset);
+  add2_op->SetOutputOffset({2048});
+  auto output2_tensor = add2_op->MutableOutputDesc(0);
+  output2_tensor->SetShape(GeShape({1,4,4,8}));
+  output2_tensor->SetOriginShape(GeShape());
+  output2_tensor->SetDataType(DT_INT64);
+  TensorUtils::SetSize(*output2_tensor, 64);
+
+  add2_op->SetInputOffset({2048, 2048});
+  (void)add2_op->SetExtAttr("task_addr_offset", input_offset);
+  for (int i = 0; i < 2; i++) {
+    auto input_desc = add2_op->MutableInputDesc(i);
+    int64_t input_size = 8;
+    AttrUtils::SetInt(input_desc, ATTR_NAME_INPUT_ORIGIN_SIZE, input_size);
+    input_desc->SetShape(GeShape());
+    input_desc->SetDataType(DT_INT64);
+    TensorUtils::SetSize(*input_desc, 64);
+  }
+
+
+  GeModelPtr ge_model = std::make_shared<GeModel>();
+  ge_model->SetGraph(graph);
+
+  std::shared_ptr<domi::ModelTaskDef> model_task = std::make_shared<domi::ModelTaskDef>();
+  //add two task for add1&add2
+  domi::TaskDef *task1 = model_task->add_task();
+  domi::TaskDef *task2 = model_task->add_task();
+  task1->set_type(RT_MODEL_TASK_ALL_KERNEL);
+  task1->mutable_kernel_with_handle()->set_block_dim(10);
+  task1->mutable_kernel_with_handle()->mutable_context()->set_op_index(add1_op->GetId());
+  task2->set_type(RT_MODEL_TASK_ALL_KERNEL);
+  task2->mutable_kernel_with_handle()->set_block_dim(10);
+  task2->mutable_kernel_with_handle()->mutable_context()->set_op_index(add2_op->GetId());
+
+  ge_model->SetModelTaskDef(model_task);
+
+  std::unordered_map<int64_t, uint32_t> zerocopy_info;
+  zerocopy_info[0x10] = 0;
+  zerocopy_info[0x12] = 8;
+  NanoDbgData dbg(ge_model, zerocopy_info);
+  auto ret = dbg.Init();
+  EXPECT_EQ(ret, ge::SUCCESS);
 }
 }  // namespace ge

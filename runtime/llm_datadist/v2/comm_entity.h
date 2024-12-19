@@ -120,10 +120,10 @@ class CommEntity {
   rtContext_t rt_context_{nullptr};
   HcclComm comm_;
   EntityInfo info_{};
-  std::shared_ptr<ge::AlignedPtr> req_ = nullptr;
+  void *req_ = nullptr;
   void *transfer_buffer_ = nullptr;
   void *host_transfer_buffer_ = nullptr;
-  std::shared_ptr<ge::AlignedPtr> resp_ = nullptr;
+  void *resp_ = nullptr;
   std::vector<HcclMemDesc> mem_descs_{};
   std::vector<HcclMemDesc> enabled_access_mem_descs_{};
   std::vector<HcclMem> remote_mems_{};

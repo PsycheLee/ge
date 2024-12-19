@@ -479,7 +479,7 @@ void AbnormalStatusHandler::ShowNodeInfo(DeployerConfig &information) const {
 Status AbnormalStatusHandler::ParallelAbnormalStatusHandle(uint32_t check_devices_flag) {
   auto root_model_num = abnormal_submodel_instances_name_.size();
   if (root_model_num > 1) {
-    ThreadPool pool("ge_dpl_rd", static_cast<uint32_t>(root_model_num));
+    ThreadPool pool("ge_dpl_rd", static_cast<uint32_t>(root_model_num), false);
     std::vector<std::future<Status>> fut_rets;
     for (const auto &it : abnormal_submodel_instances_name_) {
       const auto &root_model_id = it.first;
@@ -843,7 +843,7 @@ Status AbnormalStatusHandler::ParallelClearData(const std::pair<uint32_t, std::s
                                                 const int32_t type) const {
   auto clear_num = need_clear_root_models.second.size();
   if (clear_num > 1U) {
-    ThreadPool pool("ge_dpl_rdc", static_cast<uint32_t>(clear_num));
+    ThreadPool pool("ge_dpl_rdc", static_cast<uint32_t>(clear_num), false);
     std::vector<std::future<Status>> fut_rets;
     for (const auto &node_id : need_clear_root_models.second) {
       const auto &model_id = need_clear_root_models.first;

@@ -1334,7 +1334,7 @@ TEST_F(FFTSAICoreKernelTestST, test_StaticUpdateManualGeDataDumpInfo) {
 //   memory::SingleStreamL2Allocator single_stream_l2_allocator{&stub_allocator};
 //   ge::MemBlock mem_block(stub_allocator, reinterpret_cast<void *>(stub_mem_hbm_addr), 100);
 //   memory::MultiStreamMemBlock ms_block;
-//   ms_block.ReInit(&single_stream_l2_allocator, &mem_block, memory::BlockAllocType(memory::BlockAllocType::kMain, 0U));
+//   ms_block.ReInit(&single_stream_l2_allocator, &mem_block, memory::BlockAllocType(memory::BlockAllocType::kNorm, 0U));
 //   for (size_t i = 0; i < work_space_vector->GetSize(); i++) {
 //     work_space_ptr[i] = &ms_block;
 //   }

@@ -1382,6 +1382,9 @@ void GetCoreTypeAndRatio(const int64_t cube_ratio, const int64_t vector_ratio,
     ratio = static_cast<int32_t>(vector_ratio / cube_ratio);
     tmp_core_type = kCoreTypeMixAIC;
   }
+  if (core_type != kCoreTypeMixVectorCore && core_type != kCoreTypeMixAICore) {
+    core_type = tmp_core_type;
+  }
 }
 
 Status UpdateMixByTilingKey(const ge::OpDescPtr &op_desc, const RunInfoPtr &tiling_info) {

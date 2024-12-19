@@ -114,6 +114,10 @@ inline bool IsExecuteOpFuncNode(const char *const node_type) {
   return (strcmp(node_type, "ExecuteOpFunc") == 0);
 }
 
+inline bool IsSplitTensorNode(const char *const node_type) {
+  return ((strcmp(node_type, "SplitDataTensor") == 0) || (strcmp(node_type, "SplitConstTensor") == 0));
+}
+
 inline bool IsLaunchNode(const char *const node_type) {
   return IsAiCoreLaunchNode(node_type) || IsAiCpuLaunchNode(node_type) ||
          (strcmp(node_type, "StarsTaskLaunchKernel") == 0) || IsLaunchFFTSPlusTaskNode(node_type) ||

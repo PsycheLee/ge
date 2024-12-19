@@ -26,6 +26,7 @@
 #include "parser/common/acl_graph_parser_util.h"
 
 namespace ge {
+namespace parser {
 using ThreadTask = std::function<void()>;
 
 class GE_FUNC_DEV_VISIBILITY GE_FUNC_HOST_VISIBILITY ThreadPool {
@@ -71,6 +72,7 @@ class GE_FUNC_DEV_VISIBILITY GE_FUNC_HOST_VISIBILITY ThreadPool {
   std::atomic<bool> is_stoped_;
   std::atomic<uint32_t> idle_thrd_num_;
 };
+}  // namespace parser
 }  // namespace ge
 
 #endif  // PARSER_COMMON_THREAD_POOL_H_

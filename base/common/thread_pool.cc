@@ -31,11 +31,18 @@ bool IsSingleThreadCompile() {
 }
 }
 
-ThreadPool::ThreadPool(const uint32_t size) : ThreadPool("", size) {}
-
-ThreadPool::ThreadPool(std::string thread_name_prefix, const uint32_t size)
+ThreadPool::ThreadPool(std::string thread_name_prefix, const uint32_t size, const bool with_context)
     : thread_name_prefix_(std::move(thread_name_prefix)), is_stoped_(false) {
   idle_thrd_num_ = ((size < 1U) || IsSingleThreadCompile()) ? 1U : size;
+
+  thread_local_context_ = nullptr;
+  local_omg_context_ = nullptr;
+  error_message_context_ = nullptr;
+  if (with_context) {
+    thread_local_context_ = MakeUnique<GEThreadLocalContext>(GetThreadLocalContext());
+    local_omg_context_ = MakeUnique<OmgContext>(GetLocalOmgContext());
+    error_message_context_ = MakeUnique<error_message::Context>(ErrorManager::GetInstance().GetErrorManagerContext());
+  }
 
   for (uint32_t i = 0U; i < idle_thrd_num_; ++i) {
     pool_.emplace_back(&ThreadFunc, this, i);
@@ -77,6 +84,20 @@ void ThreadPool::ThreadFunc(ThreadPool *const thread_pool, uint32_t thread_idx) 
     auto thread_name = thread_pool->thread_name_prefix_ + std::to_string(thread_idx);
     int32_t set_ret = pthread_setname_np(pthread_self(), thread_name.c_str());
     GELOGD("set thread name to [%s], ret=%d", thread_name.c_str(), set_ret);
+  }
+  if (thread_pool->thread_local_context_ != nullptr) {
+    GetThreadLocalContext() = *(thread_pool->thread_local_context_);
+  }
+  std::unique_ptr<OmgContext> local_omg_context;
+  if (thread_pool->local_omg_context_ != nullptr) {
+    // must copy OmgContext for every thread as local omg context is threadlocal ptr.
+    local_omg_context = MakeUnique<OmgContext>(*(thread_pool->local_omg_context_));
+    if (local_omg_context != nullptr) {
+      SetLocalOmgContext(*local_omg_context);
+    }
+  }
+  if (thread_pool->error_message_context_ != nullptr) {
+    ErrorManager::GetInstance().SetErrorContext(*(thread_pool->error_message_context_));
   }
   while (!thread_pool->is_stoped_) {
     std::function<void()> task;

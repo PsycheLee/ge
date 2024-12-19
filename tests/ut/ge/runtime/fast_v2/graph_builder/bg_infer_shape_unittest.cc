@@ -145,17 +145,21 @@ auto root_model = GeModelBuilder(graph).BuildGeRootModel();
   EXPECT_EQ(ExeGraphSummaryChecker(main_frame->GetExecuteGraph().get())
                 .StrictDirectNodeTypes(std::map<std::string, size_t>{{"Data", 4},
                                                                      {"InferShape", 1},
-                                                                     {"Const", 3},
-                                                                     {"SplitTensor", 2},
-                                                                     {"InnerData", 1},
+                                                                     {"Const", 2},
+                                                                     {"SplitDataTensor", 2},
+                                                                     {"InnerData", 4},
+                                                                     {"SelectL1Allocator", 1},
+                                                                     {"SelectL2Allocator", 1},
                                                                      {"SplitRtStreams", 1},
                                                                      {"NetOutput", 1}}),
             "success");
 
   EXPECT_EQ(ExeGraphSummaryChecker(init_frame_->GetExecuteGraph().get())
                 .StrictDirectNodeTypes(std::map<std::string, size_t>{{"ConstData", 3},
-                                                                     {"Const", 4},
+                                                                     {"Const", 6},
                                                                      {"Data", 1},
+                                                                     {"CreateL1Allocator", 1},
+                                                                     {"CreateL2Allocators", 1},
                                                                      {"SplitRtStreams", 1},
                                                                      {"GetSpaceRegistry", 1},
                                                                      {"FindInferShapeFunc", 1},
@@ -271,17 +275,21 @@ auto root_model = GeModelBuilder(graph).BuildGeRootModel();
   EXPECT_EQ(ExeGraphSummaryChecker(main_frame->GetExecuteGraph().get())
                 .StrictDirectNodeTypes(std::map<std::string, size_t>{{"Data", 4},
                                                                      {"InferShape", 1},
-                                                                     {"SplitTensor", 2},
-                                                                     {"InnerData", 1},
-                                                                     {"Const", 3},
+                                                                     {"SplitDataTensor", 2},
+                                                                     {"InnerData", 4},
+                                                                     {"Const", 2},
+                                                                     {"SelectL1Allocator", 1},
+                                                                     {"SelectL2Allocator", 1},
                                                                      {"SplitRtStreams", 1},
                                                                      {"NetOutput", 1}}),
             "success");
 
   EXPECT_EQ(ExeGraphSummaryChecker(init_frame_->GetExecuteGraph().get())
                 .StrictDirectNodeTypes(std::map<std::string, size_t>{{"ConstData", 3},
-                                                                     {"Const", 4},
+                                                                     {"Const", 6},
                                                                      {"Data", 1},
+                                                                     {"CreateL1Allocator", 1},
+                                                                     {"CreateL2Allocators", 1},
                                                                      {"GetSpaceRegistry", 1},
                                                                      {"SplitRtStreams", 1},
                                                                      {"FindInferShapeFunc", 1},
