@@ -1178,7 +1178,7 @@ TEST_F(ScaleAllocatorTest, expandable_memory_allocator_reuse_ref_count_test) {
 TEST_F(ScaleAllocatorTest, expandable_memory_allocator_fail) {
   class MockRuntime : public ge::RuntimeStub {
    public:
-    rtError_t rtMallocPhysical(rtDrvMemHandle_t** handle, size_t size, rtDrvMemProp_t* prop, uint64_t flags) {
+    rtError_t rtMallocPhysicalV2(rtDrvMemHandle_t** handle, size_t size, rtDrvMemProp_t* prop, uint64_t flags) {
       static size_t cnt = 0U;
       ++cnt;
       if (cnt >= 3U) {
@@ -1540,7 +1540,7 @@ TEST_F(ScaleAllocatorTest, expandable_memory_allocator_hole_oom) {
 TEST_F(ScaleAllocatorTest, expandable_memory_allocator_hole_map_fail) {
   class MockRuntime : public ge::RuntimeStub {
    public:
-    rtError_t rtMapMem(void* devPtr, size_t size, size_t offset, rtDrvMemHandle_t* handle, uint64_t flags) {
+    rtError_t rtMapMemV2(void* devPtr, size_t size, size_t offset, rtDrvMemHandle_t* handle, uint64_t flags) {
       static size_t cnt = 0U;
       ++cnt;
       if (cnt >= 4U) {
@@ -1746,7 +1746,7 @@ TEST_F(ScaleAllocatorTest, expandable_memory_allocator_recycle_partial) {
 TEST_F(ScaleAllocatorTest, expandable_memory_allocator_physical_malloc_fail) {
   class MockRuntime : public ge::RuntimeStub {
    public:
-    rtError_t rtMallocPhysical(rtDrvMemHandle_t** handle, size_t size, rtDrvMemProp_t* prop, uint64_t flags) {
+    rtError_t rtMallocPhysicalV2(rtDrvMemHandle_t** handle, size_t size, rtDrvMemProp_t* prop, uint64_t flags) {
       static size_t cnt = 0U;
       ++cnt;
       if (cnt >= 3U) {
