@@ -159,12 +159,12 @@ void TbeTaskBuilderAdapter::DealInputOutputL2DataMap(const L2FusionDataMap_t &l2
 Status TbeTaskBuilderAdapter::SaveTeCoreL2FlowDataForL2Buffer(int32_t input_num, int32_t output_num, uint64_t cur_ptr,
                                                               const void *x[], const void *y[], rtL2Ctrl_t &tel2ctrl,
                                                               uint32_t l2_args_size, uint32_t workspace_num) {
-  FE_CHECK_NOTNULL(context_.stream);
   TaskL2Info *l2_data = nullptr;
   (void)memset_s(&tel2ctrl, sizeof(rtL2Ctrl_t), 0, sizeof(rtL2Ctrl_t));
   std::string batch_label = "Batch_-1";
   (void)ge::AttrUtils::GetStr(node_.GetOpDesc(), ge::ATTR_NAME_BATCH_LABEL, batch_label);
-  Status ret = StreamL2Info::Instance().GetStreamL2Info(context_.stream, node_.GetName(), l2_data, batch_label);
+  int64_t stream_id = node_.GetOpDesc()->GetStreamId();
+  Status ret = StreamL2Info::Instance().GetStreamL2Info(stream_id, node_.GetName(), l2_data, batch_label);
   if ((ret == SUCCESS) && (l2_data != nullptr)) {
     FE_LOGI("Node[type=%s,name=%s]: find the l2 data form stream_l2_map.", node_.GetType().c_str(),
             node_.GetName().c_str());
@@ -779,13 +779,7 @@ Status TbeTaskBuilderAdapter::InitInputGenPlaceholder() {
 Status TbeTaskBuilderAdapter::InitInput() {
   const auto &op_type = op_desc_->GetType();
   const auto &op_name = op_desc_->GetName();
-  std::string core_type;
-  (void)ge::AttrUtils::GetStr(op_desc_, ATTR_NAME_CUBE_VECTOR_CORE_TYPE, core_type);
-  if ((core_type == kCoreTypeMixEnhance) && (PlatformUtils::Instance().GetFftsMode() == FFTS_MODE_FFTS_PLUS)) {
-    FE_LOGD("Node[type=%s,name=%s]:Mix add sync addr.", op_type.c_str(), op_name.c_str());
-    input_addrs_.push_back(reinterpret_cast<void *>(0));
-    FeedArgsInfo(domi::ArgsInfo_ArgsType_INPUT, domi::ArgsInfo_ArgsFormat_DIRECT_ADDR, 0xFFFFU);
-  }
+
   std::string opt_mode;
   (void)ge::AttrUtils::GetStr(op_desc_, "optionalInputMode", opt_mode);
   if (opt_mode == "gen_placeholder") {
@@ -844,6 +838,12 @@ void TbeTaskBuilderAdapter::AppendGlobalData(vector<void *> &device_addrs) {
 }
 
 Status TbeTaskBuilderAdapter::Run(domi::TaskDef &task_def) {
+  domi::KernelDefWithHandle *kernel_def_with_handle = task_def.mutable_kernel_with_handle();
+  FE_CHECK_NOTNULL(kernel_def_with_handle);
+  for (auto &arg : kernel_args_info_) {
+    domi::ArgsInfo *arg_info = kernel_def_with_handle->add_args_info();
+    *arg_info = arg;
+  }
   const auto &op_type = op_desc_->GetType();
   const auto &op_name = op_desc_->GetName();
   FE_LOGD("Node[%s, %s]: start to run, input addrs size[%zu], output addrs size[%zu], input l1 addrs size[%zu].",
@@ -873,24 +873,8 @@ Status TbeTaskBuilderAdapter::Run(domi::TaskDef &task_def) {
                     op_name.c_str(), op_type.c_str(), ret);
     return FAILED;
   }
-  if (task_def.type() == RT_MODEL_TASK_KERNEL) {
-    domi::KernelDef *kernel_def = task_def.mutable_kernel();
-    FE_CHECK_NOTNULL(kernel_def);
-    FE_LOGD("Node[%s, %s]:Task type[%d] append kernel", op_type.c_str(), op_name.c_str(), task_def.type());
-    for (auto &arg : kernel_args_info_) {
-      domi::ArgsInfo *arg_info = kernel_def->add_args_info();
-      *arg_info = arg;
-    }
-  } else {
-    domi::KernelDefWithHandle *kernel_def_with_handle = task_def.mutable_kernel_with_handle();
-    FE_CHECK_NOTNULL(kernel_def_with_handle);
-    FE_LOGD("Node[%s, %s]:Task type[%d] append kernel with handle", op_type.c_str(), op_name.c_str(), task_def.type());
-    for (auto &arg : kernel_args_info_) {
-      domi::ArgsInfo *arg_info = kernel_def_with_handle->add_args_info();
-      *arg_info = arg;
-    }
-  }
-  FE_LOGD("Node[%s, %s]: end to run.", op_type.c_str(), op_name.c_str());
+
+  FE_LOGD("Node[type=%s,name=%s]: end to run.", op_type.c_str(), op_name.c_str());
   return SUCCESS;
 }
 }  // namespace fe

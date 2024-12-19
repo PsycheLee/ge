@@ -20,7 +20,7 @@ class L2Optimizer {
   explicit L2Optimizer(const std::string &engine_name);
 
   ~L2Optimizer();
-  Status GetL2DataAlloc(ge::ComputeGraph &stream_graph, uint64_t mem_base, const rtStream_t &streamId) const;
+  Status GetL2DataAlloc(ge::ComputeGraph &stream_graph, uint64_t mem_base, const int64_t &stream_id) const;
   Status UpdateInputForL2Fusion(const ge::ComputeGraph &stream_graph) const;
   Status UpdateDDRForL2Fusion(const ge::ComputeGraph &stream_graph, uint64_t mem_base) const;
 

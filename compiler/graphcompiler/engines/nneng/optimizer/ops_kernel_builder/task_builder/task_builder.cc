@@ -292,11 +292,9 @@ Status TaskBuilder::GenerateKernelTask(const ge::Node &node, TaskBuilderContext 
 
 Status TaskBuilder::InitTaskContext(const ge::RunContext &context, TaskBuilderContext &task_context) {
   FE_CHECK_NOTNULL(context.model);
-  FE_CHECK_NOTNULL(context.stream);
   FE_CHECK_NOTNULL(context.dataMemBase);
   FE_CHECK_NOTNULL(context.weightMemBase);
   task_context.model = context.model;
-  task_context.stream = context.stream;
   task_context.dataMemSize = context.dataMemSize;
   task_context.dataMemBase = context.dataMemBase;
   task_context.weightMemSize = context.weightMemSize;
@@ -309,12 +307,6 @@ Status TaskBuilder::InitTaskContext(const ge::RunContext &context, TaskBuilderCo
     task_context.weightMemBase = nullptr;
     FE_LOGD("Data mem base and weight mem base has been set to null for current soc is nano.");
   }
-
-  if (rtGetStreamId(task_context.stream, &task_context.stream_id) != ACL_RT_SUCCESS) {
-    FE_LOGE("Can not get stream id by conetxt stream.");
-    return FAILED;
-  }
-  FE_LOGD("Stream id is %d.", task_context.stream_id);
   return SUCCESS;
 }
 

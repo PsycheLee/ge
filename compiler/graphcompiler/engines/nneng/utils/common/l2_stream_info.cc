@@ -19,41 +19,34 @@ StreamL2Info& StreamL2Info::Instance() {
   return stream_l2_info;
 }
 
-Status StreamL2Info::GetStreamL2Info(const rtStream_t &stream_id, const std::string &node_name, TaskL2Info *&l2_data,
+Status StreamL2Info::GetStreamL2Info(const int64_t &stream_id, const std::string &node_name, TaskL2Info *&l2_data,
                                      const std::string &batch_label) {
   std::lock_guard<std::mutex> lock_guard(stream_l2_mutex_);
-  FE_LOGD("Node[name=%s]: stream_id is %lu, stream_l2_map_ size is %zu.", node_name.c_str(),
-          static_cast<uint64_t>(reinterpret_cast<uintptr_t>(stream_id)), stream_l2_map_.size());
-  const char *stream_id_char =  reinterpret_cast<const char*>(&stream_id);
-  std::string stream_id_str = stream_id_char;
+  FE_LOGD("Node[name=%s]: stream_id is %d, stream_l2_map_ size is %zu.", node_name.c_str(),
+          stream_id, stream_l2_map_.size());
+  std::string stream_id_str = std::to_string(stream_id);
   std::string stream_l2_map_key = stream_id_str + batch_label;
   auto iter = stream_l2_map_.find(stream_l2_map_key);
   if (iter == stream_l2_map_.end()) {
-    FE_LOGW("Node[name=%s]: streamiter find Fail, stream_id %lu, key is %s.", node_name.c_str(),
-            static_cast<uint64_t>(reinterpret_cast<uintptr_t>(stream_id)), stream_l2_map_key.c_str());
+    FE_LOGW("Node[name=%s]: Failed to find the key %s from stream_l2_map_.", node_name.c_str(),
+            stream_l2_map_key.c_str());
     return FAILED;
   }
-
   TaskL2InfoMap &l2_info_map = iter->second;
   auto opiter = l2_info_map.find(node_name);
   FE_LOGD("Node[name=%s]: l2_info_map size is %zu.", node_name.c_str(), l2_info_map.size());
   if (opiter == l2_info_map.end()) {
-    FE_LOGW("Node[name=%s]: can not find the node from l2_info_map.", node_name.c_str());
+    FE_LOGW("Node[name=%s]: Failed to find the node from l2_info_map.", node_name.c_str());
     return FAILED;
   }
-
   l2_data = &(opiter->second);
-
   return SUCCESS;
 }
 
-Status StreamL2Info::SetStreamL2Info(const rtStream_t &stream_id, TaskL2InfoMap &l2_alloc_res,
+Status StreamL2Info::SetStreamL2Info(const int64_t &stream_id, TaskL2InfoMap &l2_alloc_res,
                                      const std::string &batch_label) {
   std::lock_guard<std::mutex> lock_guard(stream_l2_mutex_);
-  FE_CHECK(stream_id == nullptr,
-           REPORT_FE_ERROR("[StreamOpt][L2Opt][SetStreamL2Info] stream_id is nullptr."), return fe::FAILED);
-  const char *stream_id_char =  reinterpret_cast<const char*>(&stream_id);
-  std::string stream_id_str = stream_id_char;
+  std::string stream_id_str = std::to_string(stream_id);
   std::string stream_l2_map_key = stream_id_str + batch_label;
   const auto it = stream_l2_map_.find(stream_l2_map_key);
   if (it != stream_l2_map_.end()) {

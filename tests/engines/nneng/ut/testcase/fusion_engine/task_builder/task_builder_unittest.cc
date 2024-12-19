@@ -294,11 +294,8 @@ protected:
         return context;
     }
 
-    static void DestroyContext(RunContext& context)
-    {
-        assert(rtModelUnbindStream(context.model, context.stream) == ACL_RT_SUCCESS);
-        assert(rtModelDestroy (context.model) == ACL_RT_SUCCESS);
-        assert(rtStreamDestroy (context.stream) == ACL_RT_SUCCESS);
+    static void DestroyContext(RunContext &context) {
+      assert(rtModelDestroy(context.model) == ACL_RT_SUCCESS);
     }
 
 protected:

@@ -392,11 +392,8 @@ protected:
         return context;
     }
 
-    static void DestroyContext(RunContext& context)
-    {
-        assert(rtModelUnbindStream(context.model, context.stream) == ACL_RT_SUCCESS);
-        assert(rtModelDestroy(context.model) == ACL_RT_SUCCESS);
-        assert(rtStreamDestroy(context.stream) == ACL_RT_SUCCESS);
+    static void DestroyContext(RunContext &context) {
+      assert(rtModelDestroy(context.model) == ACL_RT_SUCCESS);
     }
 
     static bool ReadBytesFromBinaryFile(const char* path, std::vector<char>& buffer)
@@ -544,7 +541,7 @@ TEST_F(STEST_TaskBuilder, l2with_confirm)
     TaskL2InfoMap hh;
     hh["0"] = ll;
 
-    StreamL2Info::Instance().SetStreamL2Info(context_.stream, hh, "Batch_-1");
+    StreamL2Info::Instance().SetStreamL2Info(0, hh, "Batch_-1");
     SetFunctionState(FuncParamType::FUSION_L2, true);
     NodePtr node = CreateNode();
     FillNodeParaType(node);

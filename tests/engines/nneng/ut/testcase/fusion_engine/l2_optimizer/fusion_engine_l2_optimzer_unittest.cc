@@ -531,9 +531,11 @@ TEST_F(L2FUSION_UT, fusion_test_tefusion_conv1_conv2_relu_eltw_relu_conv3)
     config_inst.Initialize(options);
 
     L2Optimizer l2_opt(fe::VECTOR_CORE_NAME);
-    rtStream_t streamId = new rtStream_t();
+    auto nodes = modelgraph->GetDirectNode();
+    auto op_desc = nodes.at(0)->GetOpDesc();
+    EXPECT_NE(op_desc, nullptr);
+    int64_t streamId = op_desc->GetStreamId();
     EXPECT_EQ(fe::SUCCESS, l2_opt.GetL2DataAlloc((*modelgraph), 0, streamId));
-    delete streamId;
 }
 
 /************************
@@ -744,9 +746,11 @@ TEST_F(L2FUSION_UT, fusion_test_tefusion_conv1_conv2_relu_eltw_relu_conv3_small)
     config_inst.Initialize(options);
 
     L2Optimizer l2_opt(fe::VECTOR_CORE_NAME);
-    rtStream_t streamId = new rtStream_t();
+    auto nodes = modelgraph->GetDirectNode();
+    auto op_desc = nodes.at(0)->GetOpDesc();
+    EXPECT_NE(op_desc, nullptr);
+    int64_t streamId = op_desc->GetStreamId();
     EXPECT_EQ(fe::SUCCESS, l2_opt.GetL2DataAlloc((*modelgraph), 0, streamId));
-    delete streamId;
 }
 
 /************************
@@ -953,9 +957,11 @@ TEST_F(L2FUSION_UT, test_conv1_conv2_relu_eltw_relu_conv3_split_batch)
     config_inst.Initialize(options);
     //configure.SetNeedL2Fusion(true);
     L2Optimizer l2_opt(fe::VECTOR_CORE_NAME);
-    rtStream_t streamId = new rtStream_t();
+    auto nodes = modelgraph->GetDirectNode();
+    auto op_desc = nodes.at(0)->GetOpDesc();
+    EXPECT_NE(op_desc, nullptr);
+    int64_t streamId = op_desc->GetStreamId();
     EXPECT_EQ(fe::SUCCESS, l2_opt.GetL2DataAlloc((*modelgraph), 0, streamId));
-    delete streamId;
 }
 
 /************************
@@ -1164,9 +1170,11 @@ TEST_F(L2FUSION_UT, test_conv1_conv2_relu_eltw_relu_conv3_split_batch_Big)
     //configure.SetNeedL2Fusion(true);
 
     L2Optimizer l2_opt(fe::VECTOR_CORE_NAME);
-    rtStream_t streamId = new rtStream_t();
+    auto nodes = modelgraph->GetDirectNode();
+    auto op_desc = nodes.at(0)->GetOpDesc();
+    EXPECT_NE(op_desc, nullptr);
+    int64_t streamId = op_desc->GetStreamId();
     EXPECT_EQ(fe::SUCCESS, l2_opt.GetL2DataAlloc((*modelgraph), 0, streamId));
-    delete streamId;
 }
 
 
@@ -1276,9 +1284,11 @@ TEST_F(L2FUSION_UT, test_multioutput_add)
   config_inst.Initialize(options);
 
   L2Optimizer l2_opt(fe::AI_CORE_NAME);
-  rtStream_t streamId = new rtStream_t();
+  auto nodes = modelgraph->GetDirectNode();
+  auto op_desc = nodes.at(0)->GetOpDesc();
+  EXPECT_NE(op_desc, nullptr);
+  int64_t streamId = op_desc->GetStreamId();
   EXPECT_EQ(fe::SUCCESS, l2_opt.GetL2DataAlloc((*modelgraph), 0, streamId));
-  delete streamId;
 }
 
 /************************
@@ -1482,12 +1492,14 @@ TEST_F(L2FUSION_UT, test_conv1_conv2_relu_eltw_relu_conv3_special_nodes)
     //configure.SetNeedL2Fusion(true);
 
     L2Optimizer l2_opt(fe::VECTOR_CORE_NAME);
-    rtStream_t streamId = new rtStream_t();
+    auto nodes = modelgraph->GetDirectNode();
+    auto op_desc = nodes.at(0)->GetOpDesc();
+    EXPECT_NE(op_desc, nullptr);
+    int64_t streamId = op_desc->GetStreamId();
     //STREAM_L2_MAP.insert(std::pair<rtStream_t, TaskL2InfoMap>(streamId, l2_info));//if has been inserted
     TaskL2InfoMap l2_info_map;
     StreamL2Info::Instance().SetStreamL2Info(streamId, l2_info_map, "Batch_-1");
     EXPECT_EQ(fe::SUCCESS, l2_opt.GetL2DataAlloc((*modelgraph), 0, streamId));
-    delete streamId;
 }
 namespace {
 
@@ -1524,9 +1536,11 @@ TEST_F(L2FUSION_UT, L2_cache_mode)
     config_inst.Initialize(options);
 
     L2Optimizer l2_opt(fe::VECTOR_CORE_NAME);
-    rtStream_t streamId = new rtStream_t();
+    auto nodes = modelgraph->GetDirectNode();
+    auto op_desc = nodes.at(0)->GetOpDesc();
+    EXPECT_NE(op_desc, nullptr);
+    int64_t streamId = op_desc->GetStreamId();
     EXPECT_EQ(fe::SUCCESS, l2_opt.GetL2DataAlloc((*modelgraph), 0, streamId));
-    delete streamId;
 }
 
 TEST_F(L2FUSION_UT, update_input_for_l2_fusion_failed)
@@ -1605,30 +1619,27 @@ TEST_F(L2FUSION_UT, case2_test_l2_fusion)
 TEST_F(L2FUSION_UT, test_get_stream_no_op_index)
 {
     L2Optimizer l2_opt(fe::AI_CORE_NAME);
-    rtStream_t streamId = new rtStream_t();
     TaskL2InfoMap l2_info_map;
-    StreamL2Info::Instance().SetStreamL2Info(streamId, l2_info_map, "Batch_-1");
+    StreamL2Info::Instance().SetStreamL2Info(0, l2_info_map, "Batch_-1");
     TaskL2Info * output;
     std::string node_name = "node1";
-    EXPECT_EQ(fe::FAILED, StreamL2Info::Instance().GetStreamL2Info(streamId, node_name, output, "Batch_-1"));
-    delete streamId;
+    EXPECT_EQ(fe::FAILED, StreamL2Info::Instance().GetStreamL2Info(0, node_name, output, "Batch_-1"));
 }
 
 
 TEST_F(L2FUSION_UT, test_get_stream_no_stream_id)
 {
     L2Optimizer l2_opt(fe::AI_CORE_NAME);
-    rtStream_t streamId = new rtStream_t();
+    int64_t streamId = 0;
     TaskL2Info * output;
     std::string node_name = "node1";
     EXPECT_EQ(fe::FAILED, StreamL2Info::Instance().GetStreamL2Info(streamId, node_name, output, "Batch_-1"));
-    delete streamId;
 }
 
 TEST_F(L2FUSION_UT, test_get_stream)
 {
     L2Optimizer l2_opt(fe::AI_CORE_NAME);
-    rtStream_t streamId = new rtStream_t();
+    int64_t streamId = 0;
     TaskL2InfoMap l2_info_map;
     TaskL2Info l2_info;
     l2_info_map.insert(TaskL2InfoPair("node1", l2_info));
@@ -1636,7 +1647,6 @@ TEST_F(L2FUSION_UT, test_get_stream)
     TaskL2Info * output;
     std::string node_name = "node1";
     EXPECT_EQ(fe::SUCCESS, StreamL2Info::Instance().GetStreamL2Info(streamId, node_name, output, "Batch_-1"));
-    delete streamId;
 }
 
 static uint32_t CreateGraph_eltw(ge::ComputeGraphPtr &model_graph)
@@ -1832,9 +1842,11 @@ TEST_F(L2FUSION_UT, test_update_standing_datasize_withoutputset)
     PlatformUtils::Instance().soc_version_ = soc_version;
     config_inst.Initialize(options);
     L2Optimizer l2_opt(fe::VECTOR_CORE_NAME);
-    rtStream_t streamId = new rtStream_t();
+    auto nodes = modelgraph->GetDirectNode();
+    auto op_desc = nodes.at(0)->GetOpDesc();
+    EXPECT_NE(op_desc, nullptr);
+    int64_t streamId = op_desc->GetStreamId();
     EXPECT_EQ(fe::SUCCESS, l2_opt.GetL2DataAlloc((*modelgraph), 0, streamId));
-    delete streamId;
 }
 
 TEST_F(L2FUSION_UT, test_Get_l2_data_alloc_L2_FUSION)
@@ -1848,9 +1860,11 @@ TEST_F(L2FUSION_UT, test_Get_l2_data_alloc_L2_FUSION)
   PlatformUtils::Instance().soc_version_ = soc_version;
   config_inst.Initialize(options);
   L2Optimizer l2_opt(fe::AI_CORE_NAME);
-  rtStream_t streamId = new rtStream_t();
+  auto nodes = modelgraph->GetDirectNode();
+  auto op_desc = nodes.at(0)->GetOpDesc();
+  EXPECT_NE(op_desc, nullptr);
+  int64_t streamId = op_desc->GetStreamId();
   EXPECT_EQ(fe::SUCCESS, l2_opt.GetL2DataAlloc((*modelgraph), 10, streamId));
-  delete streamId;
 }
 
 TEST_F(L2FUSION_UT, test_allocdata_standing_data_special)
