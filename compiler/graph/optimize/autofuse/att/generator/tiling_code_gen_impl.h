@@ -44,6 +44,8 @@ class TilingCodeGenImpl {
   Status GenDurationBeginCode(const TilingFuncDurationType type, const std::string &indent);
   Status GenDurationEndCode(const TilingFuncDurationType type, const std::string &indent);
 
+  // 对tiling context作校验
+  Status GenCheckInputVars();
   // 由tiling context生成tiling data信息
   Status GenGetShapeAttrsInfo(const ModelInfo &model_info);
   // 生成输入判断合法性的逻辑

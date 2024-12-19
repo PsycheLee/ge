@@ -65,18 +65,12 @@ class ExtraInfoGenerator {
   // 用于获取workspace数据
   Status GenWorkSpacePass(const ModelInfo &model_info, std::string &impl_code);
  private:
-  Status WriteCheckNumFunc(const ArgsManager &args_manager, std::vector<std::string> &def_func,
-                         std::vector<std::string> &call_func);
-  Status WriteCheckDtypeFunc(const ArgsManager &args_manager, std::vector<std::string> &def_func,
-                           std::vector<std::string> &call_func);
-  Status WriteCheckFormatFunc(const ArgsManager &args_manager, std::vector<std::string> &def_func,
-                            std::vector<std::string> &call_func);
-  Status WriteCheckShapeDimFunc(const ArgsManager &args_manager, std::vector<std::string> &def_func,
-                                std::vector<std::string> &call_func);
-  Status WriteCheckShapeFunc(const ArgsManager &args_manager, std::vector<std::string> &def_func,
-                           std::vector<std::string> &call_func);
-  Status WriteCheckCoverFunc(const ArgsManager &args_manager, std::vector<std::string> &def_func,
-                           std::vector<std::string> &call_func);
+  Status WriteCheckNumFunc(const ArgsManager &args_manager, std::vector<std::string> &def_func);
+  Status WriteCheckDtypeFunc(const ArgsManager &args_manager, std::vector<std::string> &def_func);
+  Status WriteCheckFormatFunc(const ArgsManager &args_manager, std::vector<std::string> &def_func);
+  Status WriteCheckShapeDimFunc(const ArgsManager &args_manager, std::vector<std::string> &def_func);
+  Status WriteCheckShapeFunc(const ArgsManager &args_manager, std::vector<std::string> &def_func);
+  Status WriteCheckCoverFunc(const ArgsManager &args_manager, std::vector<std::string> &def_func);
   Status WriteAssignAttAndOutputSize(const ModelInfo &model_info, std::string &impl_code);
   std::string WriteCoreParamData(const ModelInfo &model_info, const TilingDataGenType tiling_data_gen_type,
                                  std::set<std::string> &tiling_data_vars);

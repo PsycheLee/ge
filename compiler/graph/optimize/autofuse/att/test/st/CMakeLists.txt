@@ -7,6 +7,7 @@ set(CMAKE_BUILD_TYPE Debug)
 
 
 file(GLOB SOURCES
+    testcase/ffn/*.cpp
     testcase/matmul/*.cpp
     testcase/dtree/*.cpp
     testcase/att_st_test/att_test.cpp
