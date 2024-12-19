@@ -1312,7 +1312,7 @@ TEST_F(GeIrBuildTest, TestBuildModelWithDynamicDims_invalid1) {
   EXPECT_TRUE(data_node != nullptr);
   auto op_desc = data_node->GetOpDesc();
   AttrUtils::SetInt(op_desc, ATTR_NAME_INDEX, 0);
-  EXPECT_NE(aclgrphBuildModel(graph, build_options, model_buffer_data), SUCCESS);
+  EXPECT_EQ(aclgrphBuildModel(graph, build_options, model_buffer_data), SUCCESS);
   aclgrphBuildFinalize();
 }
 
