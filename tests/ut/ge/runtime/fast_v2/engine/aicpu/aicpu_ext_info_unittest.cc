@@ -221,8 +221,8 @@ TEST_F(AicpuExtInfoUT, test_FillWorkSpace) {
   gert::ExecutorDataDumpInfoWrapper wrapper(&dump_unit);
   ASSERT_NE(registry.FindKernelFuncs("UpdateExtWorkSpaceInfo")->data_dump_info_filler(update_workspace_info_ctx, wrapper), ge::GRAPH_SUCCESS);
 
-  ge::ExtraOpInfo exception_dump_unit;
-  ge::ExecutorExceptionDumpInfoWrapper exception_wrapper(&exception_dump_unit);
+  ExceptionDumpUint exception_dump_unit;
+  ExecutorExceptionDumpInfoWrapper exception_wrapper(&exception_dump_unit);
   ASSERT_NE(registry.FindKernelFuncs("UpdateExtWorkSpaceInfo")->exception_dump_info_filler(update_workspace_info_ctx, exception_wrapper), ge::GRAPH_SUCCESS);
 
   update_workspace_info_ctx.value_holder[1].Set(&temp_buffer, nullptr);

@@ -16,6 +16,7 @@
 #include "common/dump/dump_op.h"
 #include "common/dump/exception_dumper.h"
 #include "common/dump/data_dumper.h"
+#include "common/dump/kernel_tracing_utils.h"
 #include "common/dump/opdebug_register.h"
 #include "core/builder/node_types.h"
 #include "core/execution_data.h"
@@ -101,6 +102,62 @@ class ExecutorDataDumpInfoWrapper : public DataDumpInfoWrapper {
   NodeDumpUnit *dump_unit_{};
 };
 
+struct ExceptionDumpUint {
+  std::string tiling_data;
+  uint32_t tiling_key{0U};
+  bool is_host_args{false};
+  uintptr_t args{0U};
+  size_t args_size{0UL};
+  std::string args_before_execute;
+  std::vector<std::pair<uintptr_t, int64_t>> workspace_info{};
+
+  void Clear() {
+    tiling_data.clear();
+    tiling_key = 0U;
+    is_host_args = false;
+    args = 0U;
+    args_size = 0UL;
+    args_before_execute.clear();
+    workspace_info.clear();
+  }
+};
+
+class ExecutorExceptionDumpInfoWrapper : public ExceptionDumpInfoWrapper {
+ public:
+  ExecutorExceptionDumpInfoWrapper() = default;
+  explicit ExecutorExceptionDumpInfoWrapper(ExceptionDumpUint *dump_unit) : dump_unit_(dump_unit) {}
+
+  void SetTilingData(uintptr_t addr, size_t size) override {
+    std::stringstream ss;
+    PrintHex(reinterpret_cast<uint8_t *>(addr), size, ss);
+    dump_unit_->tiling_data = ss.str();
+  }
+
+  void SetTilingKey(uint32_t key) override { dump_unit_->tiling_key = key; }
+
+  void SetHostArgs(uintptr_t addr, size_t size) override {
+    std::stringstream ss;
+    ss << "args before execute: ";
+    PrintHex(reinterpret_cast<void **>(addr), size / sizeof(void *), ss);
+    dump_unit_->args_before_execute = ss.str();
+    dump_unit_->args = addr;
+    dump_unit_->args_size = size;
+    dump_unit_->is_host_args = true;
+  }
+
+  void SetDeviceArgs(uintptr_t addr, size_t size) override {
+    (void)addr;
+    (void)size;
+  }
+
+  void AddWorkspace(uintptr_t addr, int64_t bytes) override {
+    dump_unit_->workspace_info.emplace_back(addr, bytes);
+  }
+
+ private:
+  ExceptionDumpUint *dump_unit_;
+};
+
 class ExecutorDumper {
  public:
   explicit ExecutorDumper(const std::shared_ptr<const SubscriberExtendInfo> &extend_info);
@@ -173,8 +230,8 @@ private:
   ge::Status SetDumpFlagForMixl2(const Node *node) const;
   ge::Status FillDumpInfoByKernel(const Node &node);
   ge::Status FillExceptionDumpInfoByKernel(const Node &node);
-  ge::Status FillExtraOpInfo(const Node &node);
-  ge::Status PrepareExceptionDump(const char *kernel_type, NodeDumpUnit &dump_unit, ge::ExtraOpInfo &extra_dump_unit);
+  ge::Status FillExtraDumpInfo(const Node &node);
+  ge::Status PrepareExceptionDump(const char *kernel_type, NodeDumpUnit &dump_unit);
 
   void LoadDumpTaskForDavinciModels(const bool dump_enable) const;
   bool IsDavinciModelExist() const;
@@ -184,7 +241,7 @@ private:
   bool IsSingleOpScene() const;
 
 protected:
-  std::unordered_map<std::string, ge::ExtraOpInfo> node_names_to_extra_ops_{};
+  std::unordered_map<std::string, ExceptionDumpUint> node_names_to_extra_units_{};  // key computer node name
   std::unordered_map<std::string, Node *> kernel_names_to_exe_nodes_{};
   std::unordered_map<std::string, Node *> init_kernel_names_to_exe_nodes_{};
   std::unordered_map<std::string, NodeDumpUnit> node_names_to_dump_units_{};
@@ -196,7 +253,6 @@ private:
   bool is_inited_{false};
   size_t iteration_num_{0UL};
   ge::DumpOp ffts_dump_op_;
-  std::unordered_map<std::string, ge::ExecutorExceptionDumpInfoWrapper> node_names_to_exception_dump_unit_wrappers_{};
   std::unordered_map<std::string, ExecutorDataDumpInfoWrapper> node_names_to_dump_unit_wrappers_{};
   std::vector<KernelRegistry::DataDumpInfoFiller> exe_node_id_to_data_dump_filler_{};
   std::vector<KernelRegistry::ExceptionDumpInfoFiller> exe_node_id_to_exception_dump_filler_{};

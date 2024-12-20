@@ -1257,7 +1257,7 @@ TEST_F(FFTSAICoreKernelTestUT, test_AICoreUpdateGeExceptionDumpInfo) {
   (void)memcpy_s(node_para.host_addr, node_para.size, rt_arg.get(), node_para.size);
   context.value_holder[static_cast<size_t>(ExceptionDumpKey::ARGS_PARA)].Set(&node_para, nullptr);
 
-  ExtraOpInfo dump_unit;
+  ExceptionDumpUint dump_unit;
   ExecutorExceptionDumpInfoWrapper wrapper(&dump_unit);
   ASSERT_NE(registry.FindKernelFuncs("AICoreUpdateExceptionDumpInfo"), nullptr);
   auto ret = registry.FindKernelFuncs("AICoreUpdateExceptionDumpInfo")->exception_dump_info_filler(context, wrapper);

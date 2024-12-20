@@ -39,24 +39,27 @@ struct ExtraOpInfo {
   bool is_host_args{false};
   std::vector<std::pair<uintptr_t, int64_t>> workspace_info{};
   void DebugLogString() {
+    if (!IsLogEnable(GE_MODULE_NAME, DLOG_DEBUG)) {
+      return;
+    }
     std::stringstream ss;
     ss << "Node Info: " << node_info;
     GELOGD("%s", ss.str().c_str());
     ss.str("");
     ss << "Tiling key: " << tiling_key;
-    ss << "Tiling data: " << tiling_data;
+    ss << " data: " << tiling_data;
     GELOGD("%s", ss.str().c_str());
     ss.str("");
     ss << "Args before execute: " << args_before_execute;
-    ss << "Args addr: " << args;
-    ss << "Args size: " << args_size;
+    ss << " addr: " << args;
+    ss << " size: " << args_size;
     GELOGD("%s", ss.str().c_str());
-    ss.str("");
     for (const auto &ele : workspace_info) {
+      ss.str("");
       ss << "Workspace addr: " << ele.first;
-      ss << "Workspace size: " << ele.second;
+      ss << " size: " << ele.second;
+      GELOGD("%s", ss.str().c_str());
     }
-    GELOGD("%s", ss.str().c_str());
   }
 
   void RecordArgsBefore() {
@@ -81,42 +84,6 @@ struct ExtraOpInfo {
       args_before_execute = ss.str();
     }
   }
-};
-
-class ExecutorExceptionDumpInfoWrapper : public gert::ExceptionDumpInfoWrapper {
- public:
-  ExecutorExceptionDumpInfoWrapper() = default;
-  explicit ExecutorExceptionDumpInfoWrapper(ge::ExtraOpInfo *dump_unit) : dump_unit_(dump_unit) {}
-
-  void SetTilingData(uintptr_t addr, size_t size) override {
-    std::stringstream ss;
-    gert::PrintHex(reinterpret_cast<uint8_t *>(addr), size, ss);
-    dump_unit_->tiling_data = ss.str();
-  }
-
-  void SetTilingKey(uint32_t key) override { dump_unit_->tiling_key = key; }
-
-  void SetHostArgs(uintptr_t addr, size_t size) override {
-    std::stringstream ss;
-    ss << "args before execute: ";
-    gert::PrintHex(reinterpret_cast<void **>(addr), size / sizeof(void *), ss);
-    dump_unit_->args_before_execute = ss.str();
-    dump_unit_->args = addr;
-    dump_unit_->args_size = size;
-    dump_unit_->is_host_args = true;
-  }
-
-  void SetDeviceArgs(uintptr_t addr, size_t size) override {
-    (void)addr;
-    (void)size;
-  }
-
-  void AddWorkspace(uintptr_t addr, int64_t bytes) override {
-    dump_unit_->workspace_info.emplace_back(addr, bytes);
-  }
-
- private:
-  ExtraOpInfo *dump_unit_;
 };
 
 class ExceptionDumper {
