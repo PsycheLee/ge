@@ -60,6 +60,7 @@ protobuf_generate(ge DUP_PROTO_SRCS DUP_PROTO_HDRS ${DUPLICATE_PROTO_LIST})
 
 ################################################################################
 set(MATEDEF_SRC_FILES
+    "${AIR_CODE_DIR}/base/metadef/register/op_lib_register.cc"
     "${AIR_CODE_DIR}/base/metadef/graph/utils/constant_utils.cc"
     "${AIR_CODE_DIR}/base/metadef/graph/context/resource_context_mgr.cc"
     "${AIR_CODE_DIR}/base/metadef/graph/utils/aligned_ptr.cc"

@@ -37,6 +37,7 @@
 #include "graph/operator_factory_impl.h"
 #include "graph/opsproto_manager.h"
 #include "register/opp_so_manager.h"
+#include "register/op_lib_register_impl.h"
 #include "graph/utils/graph_utils.h"
 #include "graph/utils/graph_utils_ex.h"
 #include "graph/utils/type_utils.h"
@@ -448,6 +449,7 @@ Status GeGenerator::Initialize(const std::map<std::string, std::string> &options
     return MEMALLOC_FAILED;
   }
   ErrorManager::GetInstance().SetStage(error_message::kInitialize, error_message::kOpsProtoInit);
+  GE_ASSERT_GRAPH_SUCCESS(OpLibRegistry::GetInstance().PreProcessForCustomOp());
   std::string opsproto_path;
   Status ret = PluginManager::GetOpsProtoPath(opsproto_path);
   if (ret != SUCCESS) {

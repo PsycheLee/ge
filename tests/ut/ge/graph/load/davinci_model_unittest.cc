@@ -6754,7 +6754,7 @@ TEST_F(UtestDavinciModel, not_support_expandable_memory_allocator) {
 TEST_F(UtestDavinciModel, expandable_memory_allocator_fail) {
   class MockRuntime : public ge::RuntimeStub {
    public:
-    rtError_t rtMapMem(void* devPtr, size_t size, size_t offset, rtDrvMemHandle_t* handle, uint64_t flags) {
+    rtError_t rtMapMemV2(void* devPtr, size_t size, size_t offset, rtDrvMemHandle_t* handle, uint64_t flags) {
       return -1;
     }
   };

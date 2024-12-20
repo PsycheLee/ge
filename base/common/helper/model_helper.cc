@@ -474,7 +474,6 @@ Status ModelHelper::SaveSpaceRegistrySoBin(const GeRootModelPtr &ge_root_model, 
 
   GE_ASSERT_SUCCESS(SetModelCompilerVersion(first_ge_model));
   is_so_store_ = true;
-  output_file_name_ = output_file_name;
   GELOGI("[SpaceRegistry]Save to OpSoStore success.");
   return SUCCESS;
 }
@@ -493,6 +492,7 @@ Status ModelHelper::SaveSoStoreModelPartitionInfo(std::shared_ptr<OmFileSaveHelp
                                                   const GeModelPtr &first_ge_model) {
   GELOGI("so in om flag:0x%x", ge_root_model->GetSoInOmFlag());
   if (ge_root_model->GetSoInOmFlag() == 0U) {
+    output_file_name_ = output_file_name;
     return SUCCESS;
   }
 
@@ -504,6 +504,7 @@ Status ModelHelper::SaveSoStoreModelPartitionInfo(std::shared_ptr<OmFileSaveHelp
   const auto data_size = GetOpStoreDataSize();
   GE_ASSERT_SUCCESS(SaveModelPartition(om_file_save_helper, ModelPartitionType::SO_BINS, op_so_data, data_size, 0UL),
                     "Add so store failed");
+  output_file_name_ = output_file_name;
   return SUCCESS;
 }
 

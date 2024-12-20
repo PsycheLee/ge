@@ -34,6 +34,7 @@
 #include "graph/model_serialize.h"
 #include "graph/opsproto_manager.h"
 #include "register/opp_so_manager.h"
+#include "register/op_lib_register_impl.h"
 #include "graph/utils/tensor_adapter.h"
 #include "graph/utils/type_utils.h"
 #include "init/gelib.h"
@@ -203,6 +204,7 @@ static Status GEInitializeImpl(const std::map<std::string, std::string> &options
   GE_TIMESTAMP_EVENT_END(CheckOptionsValid, "GEInitialize::CheckOptionsValid");
 
   // 4. init OpsProto lib plugin
+  GE_ASSERT_GRAPH_SUCCESS(OpLibRegistry::GetInstance().PreProcessForCustomOp());
   ErrorManager::GetInstance().SetStage(error_message::kInitialize, error_message::kOpsProtoInit);
   std::string opsproto_path;
   ret = PluginManager::GetOpsProtoPath(opsproto_path);
