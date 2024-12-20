@@ -36,7 +36,7 @@ constexpr int32_t kUdfReleasePkgUnpackLimitSize = 200 * 1024 * 1024;
 
 constexpr uint32_t kBindAllDevice = 0xffffffff;
 
-constexpr uint32_t kUdfExecutorShutdownWaitTimeInSec = 3U;
+constexpr uint32_t kUdfExecutorShutdownWaitTimeInSec = 10U;
 constexpr uint32_t kRspWaitTimeInSec = 1200U; // 20min same as default grpc timeout
 
 constexpr size_t kMaxThreadNum = 12UL;
