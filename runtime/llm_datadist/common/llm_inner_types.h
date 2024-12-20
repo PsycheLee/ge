@@ -165,6 +165,8 @@ struct PullKvReqInfo {
   uint64_t block_len = 0UL;
   uint32_t block_count = 0U;
   uint32_t prompt_block_count = 0U;
+  uint32_t dst_tensor_index_count = 0U;
+  uint32_t src_tensor_index_count = 0U;
   uint64_t block_indices[];
 };
 

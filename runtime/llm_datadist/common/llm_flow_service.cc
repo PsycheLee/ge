@@ -43,6 +43,28 @@ void SetEnvAttrs(ge::dflow::FunctionPp &pp) {
   pp.SetInitParam("ENV_NAMES", env_names);
   pp.SetInitParam("ENV_VALUES", env_values);
 }
+
+ge::Status FillBlockIndices(const PullCacheParam &pull_cache_param, PullKvReqInfo *req_info) {
+  req_info->block_count = static_cast<uint32_t>(pull_cache_param.decoder_blocks.size());
+  req_info->prompt_block_count = static_cast<uint32_t>(pull_cache_param.prompt_blocks.size());
+  req_info->dst_tensor_index_count = static_cast<uint32_t>(pull_cache_param.dst_tensor_indices.size());
+  req_info->src_tensor_index_count = static_cast<uint32_t>(pull_cache_param.src_tensor_indices.size());
+  for (uint32_t i = 0U; i < req_info->block_count; ++i) {
+    req_info->block_indices[i] = pull_cache_param.decoder_blocks[i];
+  }
+  if (!pull_cache_param.prompt_blocks.empty()) {
+    GE_CHK_BOOL_RET_STATUS(pull_cache_param.decoder_blocks.size() == pull_cache_param.prompt_blocks.size(),
+                           ge::LLM_PARAM_INVALID, "Param prompt_blocks and decoder_blocks size should be same.");
+    for (uint32_t i = 0U; i < req_info->prompt_block_count; ++i) {
+      req_info->block_indices[req_info->block_count + i] = pull_cache_param.prompt_blocks[i];
+    }
+  }
+  auto *dst_indices = req_info->block_indices + req_info->block_count + req_info->prompt_block_count;
+  std::copy(pull_cache_param.dst_tensor_indices.cbegin(), pull_cache_param.dst_tensor_indices.cend(), dst_indices);
+  auto *src_indices = dst_indices + req_info->dst_tensor_index_count;
+  std::copy(pull_cache_param.src_tensor_indices.cbegin(), pull_cache_param.src_tensor_indices.cend(), src_indices);
+  return ge::SUCCESS;
+}
 }  // namespace
 
 ge::Status LlmWorker::Initialize(const std::map<ge::AscendString, ge::AscendString> &options) {
@@ -447,11 +469,10 @@ ge::Status LlmFlowService::ConvertToTensorSummary(size_t device_index,
 
 ge::Status LlmFlowService::InitializeUdf() const {
   std::vector<ge::Tensor> input_tensors{BuildTensor(0)};
-  std::vector<TaskContext<ge::Status>> unused;
-  const auto ret = RunFlowFunc<ge::Status>(FlowFuncType::kInitialize,
-                                           input_tensors,
-                                           LlmFlowService::ConvertToStatus,
-                                           unused);
+  std::vector<TaskContext<ge::Status>> unused(device_indices_.size());
+  auto flow_func_index = flow_func_indices_[static_cast<size_t>(FlowFuncType::kInitialize)];
+  // call RunMulti to run in sub-thread
+  const auto ret = RunMulti<ge::Status>(flow_func_index, input_tensors, LlmFlowService::ConvertToStatus, unused);
   GE_CHK_STATUS(ret, "[Initialize] RunFlowFunc failed");
   return ret;
 }
@@ -557,8 +578,13 @@ ge::Status LlmFlowService::PullCache(int64_t cache_id,
                                      const CacheKey &cache_key,
                                      const PullCacheParam &pull_cache_param,
                                      uint32_t num_tensors) const {
-  uint64_t tensor_size = sizeof(PullKvReqInfo) + pull_cache_param.decoder_blocks.size() * sizeof(uint64_t) +
-                         pull_cache_param.prompt_blocks.size() * sizeof(uint64_t);
+  GE_CHECK_LE(pull_cache_param.decoder_blocks.size(), UINT32_MAX);
+  GE_CHECK_LE(pull_cache_param.prompt_blocks.size(), UINT32_MAX);
+  GE_CHECK_LE(pull_cache_param.dst_tensor_indices.size(), UINT32_MAX);
+  GE_CHECK_LE(pull_cache_param.src_tensor_indices.size(), UINT32_MAX);
+  const auto num_block_indices = pull_cache_param.decoder_blocks.size() + pull_cache_param.prompt_blocks.size() +
+      pull_cache_param.dst_tensor_indices.size() + pull_cache_param.src_tensor_indices.size();
+  uint64_t tensor_size = sizeof(PullKvReqInfo) + num_block_indices * sizeof(uint64_t);
   std::vector<uint8_t> tensor_data(tensor_size);
   PullKvReqInfo *req_info = ge::PtrToPtr<uint8_t, PullKvReqInfo>(tensor_data.data());
   req_info->prompt_cluster_id = cache_key.prompt_cluster_id;
@@ -570,19 +596,8 @@ ge::Status LlmFlowService::PullCache(int64_t cache_id,
   req_info->cache_id = cache_id;
   req_info->batch_index = pull_cache_param.batch_index;
   req_info->block_len = pull_cache_param.size > 0 ? static_cast<uint64_t>(pull_cache_param.size) : 0UL;
-  req_info->block_count = static_cast<uint32_t>(pull_cache_param.decoder_blocks.size());
   req_info->timeout = sync_kv_wait_time_ * kMillsToMicros;
-  for (uint32_t i = 0U; i < req_info->block_count; ++i) {
-    req_info->block_indices[i] = pull_cache_param.decoder_blocks[i];
-  }
-  req_info->prompt_block_count = static_cast<uint32_t>(pull_cache_param.prompt_blocks.size());
-  if (!pull_cache_param.prompt_blocks.empty()) {
-    GE_CHK_BOOL_RET_STATUS(pull_cache_param.decoder_blocks.size() == pull_cache_param.prompt_blocks.size(),
-                           ge::LLM_PARAM_INVALID, "Param prompt_blocks and decoder_blocks size should be same.");
-    for (uint32_t i = 0U; i < req_info->prompt_block_count; ++i) {
-      req_info->block_indices[req_info->block_count + i] = pull_cache_param.prompt_blocks[i];
-    }
-  }
+  GE_CHK_STATUS_RET(FillBlockIndices(pull_cache_param, req_info));
   ge::TensorDesc req_tensor_desc(ge::Shape(std::vector<int64_t>{static_cast<int64_t>(tensor_size)}), ge::FORMAT_ND,
                                  ge::DT_UINT8);
   ge::Tensor input_tensor(req_tensor_desc);
@@ -594,15 +609,20 @@ ge::Status LlmFlowService::PullCache(int64_t cache_id,
                                            input_tensors,
                                            LlmFlowService::ConvertToStatus,
                                            per_device_task_context);
-  GE_CHK_STATUS_RET(ret, "[Pull] Failed to run flow func");
+  GE_CHK_STATUS_RET(ret, "[Pull] Failed to run flow func, %s, cache_id = %ld, "
+                         "num_tensors = %u, size = %ld, dst_tensor_indices = %s, src_tensor_indices = %s",
+                    LLMUtils::DebugString(cache_key).c_str(), cache_id,
+                    num_tensors, pull_cache_param.size, ge::ToString(pull_cache_param.dst_tensor_indices).c_str(),
+                    ge::ToString(pull_cache_param.src_tensor_indices).c_str());
   const auto &feed_end = per_device_task_context.front().time_points.front();
   const auto &tp_end = is_spmd_ ? per_device_task_context.front().time_points.back() :
                                 std::chrono::steady_clock::now();
   GELOGI("[LlmPerf] Request[%lu] [Pull] ended, %s, cache_id = %ld, "
-      "num_tensors = %u, size = %ld, "
+      "num_tensors = %u, size = %ld, dst_tensor_indices = %s, src_tensor_indices = %s"
       "feed_elapsed_us = %ld, total_elapsed_us = %ld",
       cache_key.req_id, LLMUtils::DebugString(cache_key).c_str(), cache_id,
-      num_tensors, pull_cache_param.size,
+      num_tensors, pull_cache_param.size, ge::ToString(pull_cache_param.dst_tensor_indices).c_str(),
+      ge::ToString(pull_cache_param.src_tensor_indices).c_str(),
       std::chrono::duration_cast<std::chrono::microseconds>(feed_end - tp_start).count(),
       std::chrono::duration_cast<std::chrono::microseconds>(tp_end - tp_start).count());
   return ge::SUCCESS;
