@@ -520,8 +520,14 @@ const strategy_id_map STRATEGY_CONSECUTIVE_PRINCIPLE = {
     {CalcStrategyId(ge::FORMAT_NCDHW, ge::FORMAT_NDC1HWC0, kStrategyIdExtDeft), {UNSQUEEZE_V2_INDEX, TRANSDATA_INDEX}},
     // NCDHW -> FORMAT_FRACTAL_Z_3D
     {CalcStrategyId(ge::FORMAT_NCDHW, ge::FORMAT_FRACTAL_Z_3D, kStrategyIdExtDeft), {TRANSDATA_INDEX, RESHAPE_INDEX}},
-    // NCDHW -> NDHWC
+    // NCDHW -> NCDHW
     {CalcStrategyId(ge::FORMAT_NCDHW, ge::FORMAT_NCDHW, kStrategyIdExtDeft), {}},
+    // NCDHW -> NDHWC
+    {CalcStrategyId(ge::FORMAT_NCDHW, ge::FORMAT_NDHWC, kStrategyIdExtDeft), {UNSQUEEZE_V2_INDEX, TRANSPOSE_INDEX, SQUEEZE_V2_INDEX}},
+    // NCDHW -> DHWCN
+    {CalcStrategyId(ge::FORMAT_NCDHW, ge::FORMAT_DHWCN, kStrategyIdExtDeft), {UNSQUEEZE_V2_INDEX, TRANSPOSE_INDEX, SQUEEZE_V2_INDEX}},
+    // NCDHW -> DHWNC
+    {CalcStrategyId(ge::FORMAT_NCDHW, ge::FORMAT_DHWNC, kStrategyIdExtDeft), {UNSQUEEZE_V2_INDEX, TRANSPOSE_INDEX, SQUEEZE_V2_INDEX}},
     // NCDHW -> FORMAT_FRACTAL_NZ
     {CalcStrategyId(ge::FORMAT_NCDHW, ge::FORMAT_FRACTAL_NZ, kStrategyIdExtDeft), {REFORMAT_INEDX, TRANSDATA_INDEX}},
 
@@ -534,6 +540,12 @@ const strategy_id_map STRATEGY_CONSECUTIVE_PRINCIPLE = {
     {CalcStrategyId(ge::FORMAT_NDHWC, ge::FORMAT_FRACTAL_Z_3D, kStrategyIdExtDeft), {TRANSDATA_INDEX, RESHAPE_INDEX}},
     // NDHWC -> NDHWC
     {CalcStrategyId(ge::FORMAT_NDHWC, ge::FORMAT_NDHWC, kStrategyIdExtDeft), {}},
+    // NDHWC -> NCDHW
+    {CalcStrategyId(ge::FORMAT_NDHWC, ge::FORMAT_NCDHW, kStrategyIdExtDeft), {UNSQUEEZE_V2_INDEX, TRANSPOSE_INDEX, SQUEEZE_V2_INDEX}},
+    // NDHWC -> DHWCN
+    {CalcStrategyId(ge::FORMAT_NDHWC, ge::FORMAT_DHWCN, kStrategyIdExtDeft), {UNSQUEEZE_V2_INDEX, TRANSPOSE_INDEX, SQUEEZE_V2_INDEX}},
+    // NDHWC -> DHWNC
+    {CalcStrategyId(ge::FORMAT_NDHWC, ge::FORMAT_DHWNC, kStrategyIdExtDeft), {UNSQUEEZE_V2_INDEX, TRANSPOSE_INDEX, SQUEEZE_V2_INDEX}},
 
     /*************************************NDC1HWC0*************************************/
     // NDC1HWC0 -> NDHWC
@@ -544,16 +556,28 @@ const strategy_id_map STRATEGY_CONSECUTIVE_PRINCIPLE = {
     {CalcStrategyId(ge::FORMAT_NDC1HWC0, ge::FORMAT_NDC1HWC0, kStrategyIdExtDeft), {}},
 
     /*************************************DHWCN*************************************/
-    // DHWCK - > FRACTAL_Z_3D
+    // DHWCN - > FRACTAL_Z_3D
     {CalcStrategyId(ge::FORMAT_DHWCN, ge::FORMAT_FRACTAL_Z_3D, kStrategyIdExtDeft), {TRANSDATA_INDEX, RESHAPE_INDEX}},
-    // DHWCK -> DHWCK
+    // DHWCN -> DHWCN
     {CalcStrategyId(ge::FORMAT_DHWCN, ge::FORMAT_DHWCN, kStrategyIdExtDeft), {}},
+    // DHWCN -> NCDHW
+    {CalcStrategyId(ge::FORMAT_DHWCN, ge::FORMAT_NCDHW, kStrategyIdExtDeft), {UNSQUEEZE_V2_INDEX, TRANSPOSE_INDEX, SQUEEZE_V2_INDEX}},
+    // DHWCN -> NDHWC
+    {CalcStrategyId(ge::FORMAT_DHWCN, ge::FORMAT_NDHWC, kStrategyIdExtDeft), {UNSQUEEZE_V2_INDEX, TRANSPOSE_INDEX, SQUEEZE_V2_INDEX}},
+    // DHWCN -> DHWNC
+    {CalcStrategyId(ge::FORMAT_DHWCN, ge::FORMAT_DHWNC, kStrategyIdExtDeft), {UNSQUEEZE_V2_INDEX, TRANSPOSE_INDEX, SQUEEZE_V2_INDEX}},
 
     /*************************************DHWNC*************************************/
     // DHWNC -> FORMAT_FRACTAL_Z_3D_TRANSPOSE
     {CalcStrategyId(ge::FORMAT_DHWNC, ge::FORMAT_FRACTAL_Z_3D_TRANSPOSE, kStrategyIdExtDeft), {TRANSDATA_INDEX}},
-    // DHWNC -> FORMAT_FRACTAL_Z_3D_TRANSPOSE
+    // DHWNC -> DHWNC
     {CalcStrategyId(ge::FORMAT_DHWNC, ge::FORMAT_DHWNC, kStrategyIdExtDeft), {}},
+    // DHWNC -> NCDHW
+    {CalcStrategyId(ge::FORMAT_DHWNC, ge::FORMAT_NCDHW, kStrategyIdExtDeft), {UNSQUEEZE_V2_INDEX, TRANSPOSE_INDEX, SQUEEZE_V2_INDEX}},
+    // DHWNC -> DHWCN
+    {CalcStrategyId(ge::FORMAT_DHWNC, ge::FORMAT_NDHWC, kStrategyIdExtDeft), {UNSQUEEZE_V2_INDEX, TRANSPOSE_INDEX, SQUEEZE_V2_INDEX}},
+    // DHWNC -> DHWCN
+    {CalcStrategyId(ge::FORMAT_DHWNC, ge::FORMAT_DHWCN, kStrategyIdExtDeft), {UNSQUEEZE_V2_INDEX, TRANSPOSE_INDEX, SQUEEZE_V2_INDEX}},
 
     /*************************************FRACTAL_Z_3D*************************************/
     // FRACTAL_Z_3D -> NDHWC

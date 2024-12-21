@@ -43,44 +43,50 @@ static const trans_pose_map kTransposeMap = {
     {CalcStrategyId(ge::FORMAT_FRACTAL_NZ, ge::FORMAT_FRACTAL_Z, kStrategyIdExtDeft), ge::FORMAT_MAX},
 };
 
-Status SetTransposeOrder(ge::Format input_format, ge::Format output_format, ge::OpDescPtr op_desc_ptr) {
-  auto input_iter = FORMAT_INDEX_MAP.find(input_format);
-  if (input_iter == FORMAT_INDEX_MAP.end()) {
+Status SetTransposeOrder(ge::Format input_format, ge::Format output_format,
+                         const std::map<ge::Format, uint32_t>& format_index_map,
+                         const std::vector<std::vector<std::vector<int64_t>>>& perm_value_vector,
+                         ge::OpDescPtr op_desc_ptr) {
+  auto input_iter = format_index_map.find(input_format);
+  if (input_iter == format_index_map.end()) {
     FE_LOGW("Can not find input format %u in format map!", input_format);
     return SUCCESS;
   }
-  auto output_iter = FORMAT_INDEX_MAP.find(output_format);
-  if (output_iter == FORMAT_INDEX_MAP.end()) {
+  auto output_iter = format_index_map.find(output_format);
+  if (output_iter == format_index_map.end()) {
     FE_LOGW("Can not find output format0 %u in format map!", input_format);
     return SUCCESS;
   }
-  if (PERM_VALUE_VECTOR.empty()) {
+  if (perm_value_vector.empty()) {
     FE_LOGW("Perm value vector is empty!");
     return SUCCESS;
   }
 
-  if (input_iter->second >= PERM_VALUE_VECTOR.size()) {
+  if (input_iter->second >= perm_value_vector.size()) {
     FE_LOGW("Index %u is larger than first dimension of Perm vector.", input_iter->second);
     return SUCCESS;
   }
 
-  if (PERM_VALUE_VECTOR[input_iter->second].empty()) {
+  if (perm_value_vector[input_iter->second].empty()) {
     FE_LOGW("Perm value vector %u is empty!", input_iter->second);
     return SUCCESS;
   }
 
-  if (output_iter->second >= PERM_VALUE_VECTOR[input_iter->second].size()) {
+  if (output_iter->second >= perm_value_vector[input_iter->second].size()) {
     FE_LOGW("Index %u is larger than second dim of Perm vector %u.", output_iter->second, input_iter->second);
     return SUCCESS;
   }
 
-  vector<int64_t> attr_order = PERM_VALUE_VECTOR[input_iter->second][output_iter->second];
+  vector<int64_t> attr_order = perm_value_vector[input_iter->second][output_iter->second];
 
-  if (!(ge::AttrUtils::SetListInt(op_desc_ptr, ge::PERMUTE_ATTR_ORDER, attr_order))) {
-    FE_LOGW(
-        "Failed to set transpose order for op (name [%s] type [%s]). And the "
-        "input format is [%u].",
-        op_desc_ptr->GetName().c_str(), op_desc_ptr->GetType().c_str(), input_format);
+  // 3D format not set permute attr
+  if (attr_order.size() == NCHW_DIMENSION_NUM) {
+    if (!(ge::AttrUtils::SetListInt(op_desc_ptr, ge::PERMUTE_ATTR_ORDER, attr_order))) {
+      FE_LOGW(
+          "Failed to set transpose order for op (name [%s] type [%s]). And the "
+          "input format is [%u].",
+          op_desc_ptr->GetName().c_str(), op_desc_ptr->GetType().c_str(), input_format);
+    }
   }
   if (!(ge::AttrUtils::SetListInt(op_desc_ptr, PERM, attr_order))) {
     FE_LOGW(
@@ -90,6 +96,14 @@ Status SetTransposeOrder(ge::Format input_format, ge::Format output_format, ge::
   }
 
   return SUCCESS;
+}
+
+void SetTransposeOrder(ge::Format input_format, ge::Format output_format, ge::OpDescPtr op_desc_ptr) {
+  if (TransNodeBaseGenerator::Is3DFormat(input_format) && TransNodeBaseGenerator::Is3DFormat(output_format)) {
+    SetTransposeOrder(input_format, output_format, FORMAT_3D_INDEX_MAP, PERM_VALUE_3D_VECTOR, op_desc_ptr);
+  } else {
+    SetTransposeOrder(input_format, output_format, FORMAT_INDEX_MAP, PERM_VALUE_VECTOR, op_desc_ptr);
+  }
 }
 } // namespace
 
@@ -101,7 +115,7 @@ TransNodeTransposeGenerator::~TransNodeTransposeGenerator() {}
 
 Status TransNodeTransposeGenerator::AddTransNode(ge::ComputeGraph &fused_graph, TransInfoPtr trans_info_ptr) {
   trans_info_ptr_ = trans_info_ptr;
-  TransformDimTo4(true);
+  TransformDimsWithFormat(true);
   /* output format and dtype of source node should be the same as permute op's
    * input format and dtype! */
   ge::Format out_format_new_node = trans_info_ptr->dst_in_primary_format;
