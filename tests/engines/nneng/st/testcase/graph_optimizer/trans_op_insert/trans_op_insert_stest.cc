@@ -1577,6 +1577,780 @@ TEST_F(STEST_FE_TRANSOP_INSERT, InsertPermuteNode6)
   EXPECT_EQ(count_node, 3);
 }
 
+TEST_F(STEST_FE_TRANSOP_INSERT, InsertTransposDNode_NCDHW)
+{
+  ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test_graph");
+
+  OpDescPtr src_x_op = std::make_shared<OpDesc>("X", "BatchA");
+  GeTensorDesc src_x_tensor_desc(GeShape({5,7}), ge::FORMAT_NCDHW, ge::DT_FLOAT);
+  src_x_tensor_desc.SetOriginFormat(ge::FORMAT_NCDHW);
+  src_x_op->AddOutputDesc(src_x_tensor_desc);
+  src_x_op->AddInputDesc(src_x_tensor_desc);
+  auto src_x_node = graph->AddNode(src_x_op);
+  ge::AttrUtils::SetInt(src_x_op, FE_IMPLY_TYPE, 6);
+
+  OpDescPtr src_w_op = std::make_shared<OpDesc>("W", "BatchA");
+  GeTensorDesc src_w_tensor_desc(GeShape({5,7}), ge::FORMAT_NCDHW, ge::DT_FLOAT);
+  src_w_tensor_desc.SetOriginFormat(ge::FORMAT_NDHWC);
+  src_w_op->AddOutputDesc(src_w_tensor_desc);
+  src_w_op->AddInputDesc(src_w_tensor_desc);
+  auto src_w_node = graph->AddNode(src_w_op);
+  ge::AttrUtils::SetInt(src_w_op, FE_IMPLY_TYPE, 6);
+
+  OpDescPtr src_b_op = std::make_shared<OpDesc>("B", "BatchA");
+  GeTensorDesc src_b_tensor_desc(GeShape({5,6,7}), ge::FORMAT_NCDHW, ge::DT_FLOAT);
+  src_b_tensor_desc.SetOriginFormat(ge::FORMAT_DHWCN);
+  src_b_op->AddOutputDesc(src_b_tensor_desc);
+  src_b_op->AddInputDesc(src_b_tensor_desc);
+  auto src_b_node = graph->AddNode(src_b_op);
+  ge::AttrUtils::SetInt(src_b_op, FE_IMPLY_TYPE, 6);
+
+  OpDescPtr src_c_op = std::make_shared<OpDesc>("C", "BatchA");
+  GeTensorDesc src_c_tensor_desc(GeShape({5,6,7,8,9}), ge::FORMAT_NCDHW, ge::DT_FLOAT);
+  src_c_tensor_desc.SetOriginFormat(ge::FORMAT_DHWNC);
+  src_c_op->AddOutputDesc(src_c_tensor_desc);
+  src_c_op->AddInputDesc(src_c_tensor_desc);
+  auto src_c_node = graph->AddNode(src_c_op);
+  ge::AttrUtils::SetInt(src_c_op, FE_IMPLY_TYPE, 6);
+
+  OpDescPtr dst_op = std::make_shared<OpDesc>("batchnorm", "BatchNormV9");
+  GeTensorDesc dst_x_tensor_desc(GeShape({1, 2, 3, 4, 5}), ge::FORMAT_NCDHW, ge::DT_FLOAT);
+  dst_x_tensor_desc.SetOriginFormat(ge::FORMAT_NCDHW);
+  GeTensorDesc dst_w_tensor_desc(GeShape({1, 2, 3, 4, 5}), ge::FORMAT_NDHWC, ge::DT_FLOAT);
+  dst_w_tensor_desc.SetOriginFormat(ge::FORMAT_NDHWC);
+  GeTensorDesc dst_b_tensor_desc(GeShape({1, 2, 3, 4, 5}), ge::FORMAT_DHWCN, ge::DT_FLOAT);
+  dst_b_tensor_desc.SetOriginFormat(ge::FORMAT_DHWCN);
+  GeTensorDesc dst_c_tensor_desc(GeShape({1, 2, 3, 4, 5}), ge::FORMAT_DHWNC, ge::DT_FLOAT);
+  dst_c_tensor_desc.SetOriginFormat(ge::FORMAT_DHWNC);
+
+  dst_op->AddInputDesc("x", dst_x_tensor_desc);
+  dst_op->AddInputDesc("w", dst_w_tensor_desc);
+  dst_op->AddInputDesc("b", dst_b_tensor_desc);
+  dst_op->AddInputDesc("c", dst_c_tensor_desc);
+  dst_op->AddOutputDesc(dst_x_tensor_desc);
+  auto dst_node = graph->AddNode(dst_op);
+  ge::AttrUtils::SetInt(dst_op, FE_IMPLY_TYPE, 6);
+  vector<bool> input_const_vector = {false};
+  dst_op->SetIsInputConst(input_const_vector);
+
+  GraphUtils::AddEdge(src_x_node->GetOutDataAnchor(0), dst_node->GetInDataAnchor(0));
+  GraphUtils::AddEdge(src_w_node->GetOutDataAnchor(0), dst_node->GetInDataAnchor(1));
+  GraphUtils::AddEdge(src_b_node->GetOutDataAnchor(0), dst_node->GetInDataAnchor(2));
+  GraphUtils::AddEdge(src_c_node->GetOutDataAnchor(0), dst_node->GetInDataAnchor(3));
+
+  TransNodeManager trans_op_insert(fe_ops_kernel_info_store_ptr_);
+  trans_op_insert.Initialize();
+  Status status = trans_op_insert.InsertAndMergeTransNodes(*(graph.get()));
+
+  ASSERT_EQ(fe::SUCCESS, status);
+  int count_node = 0;
+  int trans_count = 0;
+  int unsqueeze_count = 0;
+  vector<vector<int64_t>> trans_dim_result{{1,1,1,5,7}, {1,1,5,6,7}, {5,6,7,8,9}};
+
+  for (auto node : graph->GetDirectNode()) {
+    ASSERT_NE(node, nullptr);
+    count_node++;
+    if (node->GetType() == "TransposeD") {
+      EXPECT_EQ(node->GetOpDesc()->GetInputDescPtr(0)->GetShape().GetDims(), trans_dim_result[trans_count++]);
+      continue;
+    }
+    if (node->GetType() == "UnsqueezeV2") {
+      EXPECT_EQ(node->GetOpDesc()->GetOutputDescPtr(0)->GetShape().GetDims(), trans_dim_result[unsqueeze_count++]);
+      continue;
+    }
+  }
+  EXPECT_EQ(count_node, 10);
+}
+
+TEST_F(STEST_FE_TRANSOP_INSERT, InsertTransposDNode_NDHWC)
+{
+  ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test_graph");
+
+  OpDescPtr src_x_op = std::make_shared<OpDesc>("X", "BatchA");
+  GeTensorDesc src_x_tensor_desc(GeShape({5,7}), ge::FORMAT_NDHWC, ge::DT_FLOAT);
+  src_x_tensor_desc.SetOriginFormat(ge::FORMAT_NCDHW);
+  src_x_op->AddOutputDesc(src_x_tensor_desc);
+  src_x_op->AddInputDesc(src_x_tensor_desc);
+  auto src_x_node = graph->AddNode(src_x_op);
+  ge::AttrUtils::SetInt(src_x_op, FE_IMPLY_TYPE, 6);
+
+  OpDescPtr src_w_op = std::make_shared<OpDesc>("W", "BatchA");
+  GeTensorDesc src_w_tensor_desc(GeShape({5,7}), ge::FORMAT_NDHWC, ge::DT_FLOAT);
+  src_w_tensor_desc.SetOriginFormat(ge::FORMAT_NDHWC);
+  src_w_op->AddOutputDesc(src_w_tensor_desc);
+  src_w_op->AddInputDesc(src_w_tensor_desc);
+  auto src_w_node = graph->AddNode(src_w_op);
+  ge::AttrUtils::SetInt(src_w_op, FE_IMPLY_TYPE, 6);
+
+  OpDescPtr src_b_op = std::make_shared<OpDesc>("B", "BatchA");
+  GeTensorDesc src_b_tensor_desc(GeShape({5,6,7}), ge::FORMAT_NDHWC, ge::DT_FLOAT);
+  src_b_tensor_desc.SetOriginFormat(ge::FORMAT_DHWCN);
+  src_b_op->AddOutputDesc(src_b_tensor_desc);
+  src_b_op->AddInputDesc(src_b_tensor_desc);
+  auto src_b_node = graph->AddNode(src_b_op);
+  ge::AttrUtils::SetInt(src_b_op, FE_IMPLY_TYPE, 6);
+
+  OpDescPtr src_c_op = std::make_shared<OpDesc>("C", "BatchA");
+  GeTensorDesc src_c_tensor_desc(GeShape({5,6,7,8,9}), ge::FORMAT_NDHWC, ge::DT_FLOAT);
+  src_c_tensor_desc.SetOriginFormat(ge::FORMAT_DHWNC);
+  src_c_op->AddOutputDesc(src_c_tensor_desc);
+  src_c_op->AddInputDesc(src_c_tensor_desc);
+  auto src_c_node = graph->AddNode(src_c_op);
+  ge::AttrUtils::SetInt(src_c_op, FE_IMPLY_TYPE, 6);
+
+  OpDescPtr dst_op = std::make_shared<OpDesc>("batchnorm", "BatchNormV9");
+  GeTensorDesc dst_x_tensor_desc(GeShape({1, 2, 3, 4, 5}), ge::FORMAT_NCDHW, ge::DT_FLOAT);
+  dst_x_tensor_desc.SetOriginFormat(ge::FORMAT_NCDHW);
+  GeTensorDesc dst_w_tensor_desc(GeShape({1, 2, 3, 4, 5}), ge::FORMAT_NDHWC, ge::DT_FLOAT);
+  dst_w_tensor_desc.SetOriginFormat(ge::FORMAT_NDHWC);
+  GeTensorDesc dst_b_tensor_desc(GeShape({1, 2, 3, 4, 5}), ge::FORMAT_DHWCN, ge::DT_FLOAT);
+  dst_b_tensor_desc.SetOriginFormat(ge::FORMAT_DHWCN);
+  GeTensorDesc dst_c_tensor_desc(GeShape({1, 2, 3, 4, 5}), ge::FORMAT_DHWNC, ge::DT_FLOAT);
+  dst_c_tensor_desc.SetOriginFormat(ge::FORMAT_DHWNC);
+
+  dst_op->AddInputDesc("x", dst_x_tensor_desc);
+  dst_op->AddInputDesc("w", dst_w_tensor_desc);
+  dst_op->AddInputDesc("b", dst_b_tensor_desc);
+  dst_op->AddInputDesc("c", dst_c_tensor_desc);
+  dst_op->AddOutputDesc(dst_x_tensor_desc);
+  auto dst_node = graph->AddNode(dst_op);
+  ge::AttrUtils::SetInt(dst_op, FE_IMPLY_TYPE, 6);
+  vector<bool> input_const_vector = {false};
+  dst_op->SetIsInputConst(input_const_vector);
+
+  GraphUtils::AddEdge(src_x_node->GetOutDataAnchor(0), dst_node->GetInDataAnchor(0));
+  GraphUtils::AddEdge(src_w_node->GetOutDataAnchor(0), dst_node->GetInDataAnchor(1));
+  GraphUtils::AddEdge(src_b_node->GetOutDataAnchor(0), dst_node->GetInDataAnchor(2));
+  GraphUtils::AddEdge(src_c_node->GetOutDataAnchor(0), dst_node->GetInDataAnchor(3));
+
+  TransNodeManager trans_op_insert(fe_ops_kernel_info_store_ptr_);
+  trans_op_insert.Initialize();
+  Status status = trans_op_insert.InsertAndMergeTransNodes(*(graph.get()));
+
+  ASSERT_EQ(fe::SUCCESS, status);
+  int count_node = 0;
+  int trans_count = 0;
+  int unsqueeze_count = 0;
+  vector<vector<int64_t>> trans_dim_result{{1,1,1,5,7}, {1,1,5,6,7}, {5,6,7,8,9}};
+
+  for (auto node : graph->GetDirectNode()) {
+    ASSERT_NE(node, nullptr);
+    count_node++;
+    if (node->GetType() == "TransposeD") {
+      EXPECT_EQ(node->GetOpDesc()->GetInputDescPtr(0)->GetShape().GetDims(), trans_dim_result[trans_count++]);
+      continue;
+    }
+    if (node->GetType() == "UnsqueezeV2") {
+      EXPECT_EQ(node->GetOpDesc()->GetOutputDescPtr(0)->GetShape().GetDims(), trans_dim_result[unsqueeze_count++]);
+      continue;
+    }
+  }
+  EXPECT_EQ(count_node, 10);
+}
+
+TEST_F(STEST_FE_TRANSOP_INSERT, InsertTransposDNode_DHWCN)
+{
+  ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test_graph");
+
+  OpDescPtr src_x_op = std::make_shared<OpDesc>("X", "BatchA");
+  GeTensorDesc src_x_tensor_desc(GeShape({5,7}), ge::FORMAT_DHWCN, ge::DT_FLOAT);
+  src_x_tensor_desc.SetOriginFormat(ge::FORMAT_NCDHW);
+  src_x_op->AddOutputDesc(src_x_tensor_desc);
+  src_x_op->AddInputDesc(src_x_tensor_desc);
+  auto src_x_node = graph->AddNode(src_x_op);
+  ge::AttrUtils::SetInt(src_x_op, FE_IMPLY_TYPE, 6);
+
+  OpDescPtr src_w_op = std::make_shared<OpDesc>("W", "BatchA");
+  GeTensorDesc src_w_tensor_desc(GeShape({5,7}), ge::FORMAT_DHWCN, ge::DT_FLOAT);
+  src_w_tensor_desc.SetOriginFormat(ge::FORMAT_NDHWC);
+  src_w_op->AddOutputDesc(src_w_tensor_desc);
+  src_w_op->AddInputDesc(src_w_tensor_desc);
+  auto src_w_node = graph->AddNode(src_w_op);
+  ge::AttrUtils::SetInt(src_w_op, FE_IMPLY_TYPE, 6);
+
+  OpDescPtr src_b_op = std::make_shared<OpDesc>("B", "BatchA");
+  GeTensorDesc src_b_tensor_desc(GeShape({5,6,7}), ge::FORMAT_DHWCN, ge::DT_FLOAT);
+  src_b_tensor_desc.SetOriginFormat(ge::FORMAT_DHWCN);
+  src_b_op->AddOutputDesc(src_b_tensor_desc);
+  src_b_op->AddInputDesc(src_b_tensor_desc);
+  auto src_b_node = graph->AddNode(src_b_op);
+  ge::AttrUtils::SetInt(src_b_op, FE_IMPLY_TYPE, 6);
+
+  OpDescPtr src_c_op = std::make_shared<OpDesc>("C", "BatchA");
+  GeTensorDesc src_c_tensor_desc(GeShape({5,6,7,8,9}), ge::FORMAT_DHWCN, ge::DT_FLOAT);
+  src_c_tensor_desc.SetOriginFormat(ge::FORMAT_DHWNC);
+  src_c_op->AddOutputDesc(src_c_tensor_desc);
+  src_c_op->AddInputDesc(src_c_tensor_desc);
+  auto src_c_node = graph->AddNode(src_c_op);
+  ge::AttrUtils::SetInt(src_c_op, FE_IMPLY_TYPE, 6);
+
+  OpDescPtr dst_op = std::make_shared<OpDesc>("batchnorm", "BatchNormV9");
+  GeTensorDesc dst_x_tensor_desc(GeShape({1, 2, 3, 4, 5}), ge::FORMAT_NCDHW, ge::DT_FLOAT);
+  dst_x_tensor_desc.SetOriginFormat(ge::FORMAT_NCDHW);
+  GeTensorDesc dst_w_tensor_desc(GeShape({1, 2, 3, 4, 5}), ge::FORMAT_NDHWC, ge::DT_FLOAT);
+  dst_w_tensor_desc.SetOriginFormat(ge::FORMAT_NDHWC);
+  GeTensorDesc dst_b_tensor_desc(GeShape({1, 2, 3, 4, 5}), ge::FORMAT_DHWCN, ge::DT_FLOAT);
+  dst_b_tensor_desc.SetOriginFormat(ge::FORMAT_DHWCN);
+  GeTensorDesc dst_c_tensor_desc(GeShape({1, 2, 3, 4, 5}), ge::FORMAT_DHWNC, ge::DT_FLOAT);
+  dst_c_tensor_desc.SetOriginFormat(ge::FORMAT_DHWNC);
+
+  dst_op->AddInputDesc("x", dst_x_tensor_desc);
+  dst_op->AddInputDesc("w", dst_w_tensor_desc);
+  dst_op->AddInputDesc("b", dst_b_tensor_desc);
+  dst_op->AddInputDesc("c", dst_c_tensor_desc);
+  dst_op->AddOutputDesc(dst_x_tensor_desc);
+  auto dst_node = graph->AddNode(dst_op);
+  ge::AttrUtils::SetInt(dst_op, FE_IMPLY_TYPE, 6);
+  vector<bool> input_const_vector = {false};
+  dst_op->SetIsInputConst(input_const_vector);
+
+  GraphUtils::AddEdge(src_x_node->GetOutDataAnchor(0), dst_node->GetInDataAnchor(0));
+  GraphUtils::AddEdge(src_w_node->GetOutDataAnchor(0), dst_node->GetInDataAnchor(1));
+  GraphUtils::AddEdge(src_b_node->GetOutDataAnchor(0), dst_node->GetInDataAnchor(2));
+  GraphUtils::AddEdge(src_c_node->GetOutDataAnchor(0), dst_node->GetInDataAnchor(3));
+
+  TransNodeManager trans_op_insert(fe_ops_kernel_info_store_ptr_);
+  trans_op_insert.Initialize();
+  Status status = trans_op_insert.InsertAndMergeTransNodes(*(graph.get()));
+
+  ASSERT_EQ(fe::SUCCESS, status);
+  int count_node = 0;
+  int trans_count = 0;
+  int unsqueeze_count = 0;
+  vector<vector<int64_t>> trans_dim_result{{1,1,1,5,7}, {1,1,1,5,7}, {5,6,7,8,9}};
+
+  for (auto node : graph->GetDirectNode()) {
+    ASSERT_NE(node, nullptr);
+    count_node++;
+    if (node->GetType() == "TransposeD") {
+      EXPECT_EQ(node->GetOpDesc()->GetInputDescPtr(0)->GetShape().GetDims(), trans_dim_result[trans_count++]);
+      continue;
+    }
+    if (node->GetType() == "UnsqueezeV2") {
+      EXPECT_EQ(node->GetOpDesc()->GetOutputDescPtr(0)->GetShape().GetDims(), trans_dim_result[unsqueeze_count++]);
+      continue;
+    }
+  }
+  EXPECT_EQ(count_node, 10);
+}
+
+TEST_F(STEST_FE_TRANSOP_INSERT, InsertTransposDNode_DHWNC)
+{
+  ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test_graph");
+
+  OpDescPtr src_x_op = std::make_shared<OpDesc>("X", "BatchA");
+  GeTensorDesc src_x_tensor_desc(GeShape({5,7}), ge::FORMAT_DHWNC, ge::DT_FLOAT);
+  src_x_tensor_desc.SetOriginFormat(ge::FORMAT_NCDHW);
+  src_x_op->AddOutputDesc(src_x_tensor_desc);
+  src_x_op->AddInputDesc(src_x_tensor_desc);
+  auto src_x_node = graph->AddNode(src_x_op);
+  ge::AttrUtils::SetInt(src_x_op, FE_IMPLY_TYPE, 6);
+
+  OpDescPtr src_w_op = std::make_shared<OpDesc>("W", "BatchA");
+  GeTensorDesc src_w_tensor_desc(GeShape({5,7}), ge::FORMAT_DHWNC, ge::DT_FLOAT);
+  src_w_tensor_desc.SetOriginFormat(ge::FORMAT_NDHWC);
+  src_w_op->AddOutputDesc(src_w_tensor_desc);
+  src_w_op->AddInputDesc(src_w_tensor_desc);
+  auto src_w_node = graph->AddNode(src_w_op);
+  ge::AttrUtils::SetInt(src_w_op, FE_IMPLY_TYPE, 6);
+
+  OpDescPtr src_b_op = std::make_shared<OpDesc>("B", "BatchA");
+  GeTensorDesc src_b_tensor_desc(GeShape({5,6,7}), ge::FORMAT_DHWNC, ge::DT_FLOAT);
+  src_b_tensor_desc.SetOriginFormat(ge::FORMAT_DHWCN);
+  src_b_op->AddOutputDesc(src_b_tensor_desc);
+  src_b_op->AddInputDesc(src_b_tensor_desc);
+  auto src_b_node = graph->AddNode(src_b_op);
+  ge::AttrUtils::SetInt(src_b_op, FE_IMPLY_TYPE, 6);
+
+  OpDescPtr src_c_op = std::make_shared<OpDesc>("C", "BatchA");
+  GeTensorDesc src_c_tensor_desc(GeShape({5,6,7,8,9}), ge::FORMAT_DHWNC, ge::DT_FLOAT);
+  src_c_tensor_desc.SetOriginFormat(ge::FORMAT_DHWNC);
+  src_c_op->AddOutputDesc(src_c_tensor_desc);
+  src_c_op->AddInputDesc(src_c_tensor_desc);
+  auto src_c_node = graph->AddNode(src_c_op);
+  ge::AttrUtils::SetInt(src_c_op, FE_IMPLY_TYPE, 6);
+
+  OpDescPtr dst_op = std::make_shared<OpDesc>("batchnorm", "BatchNormV9");
+  GeTensorDesc dst_x_tensor_desc(GeShape({1, 2, 3, 4, 5}), ge::FORMAT_NCDHW, ge::DT_FLOAT);
+  dst_x_tensor_desc.SetOriginFormat(ge::FORMAT_NCDHW);
+  GeTensorDesc dst_w_tensor_desc(GeShape({1, 2, 3, 4, 5}), ge::FORMAT_NDHWC, ge::DT_FLOAT);
+  dst_w_tensor_desc.SetOriginFormat(ge::FORMAT_NDHWC);
+  GeTensorDesc dst_b_tensor_desc(GeShape({1, 2, 3, 4, 5}), ge::FORMAT_DHWCN, ge::DT_FLOAT);
+  dst_b_tensor_desc.SetOriginFormat(ge::FORMAT_DHWCN);
+  GeTensorDesc dst_c_tensor_desc(GeShape({1, 2, 3, 4, 5}), ge::FORMAT_DHWNC, ge::DT_FLOAT);
+  dst_c_tensor_desc.SetOriginFormat(ge::FORMAT_DHWNC);
+
+  dst_op->AddInputDesc("x", dst_x_tensor_desc);
+  dst_op->AddInputDesc("w", dst_w_tensor_desc);
+  dst_op->AddInputDesc("b", dst_b_tensor_desc);
+  dst_op->AddInputDesc("c", dst_c_tensor_desc);
+  dst_op->AddOutputDesc(dst_x_tensor_desc);
+  auto dst_node = graph->AddNode(dst_op);
+  ge::AttrUtils::SetInt(dst_op, FE_IMPLY_TYPE, 6);
+  vector<bool> input_const_vector = {false};
+  dst_op->SetIsInputConst(input_const_vector);
+
+  GraphUtils::AddEdge(src_x_node->GetOutDataAnchor(0), dst_node->GetInDataAnchor(0));
+  GraphUtils::AddEdge(src_w_node->GetOutDataAnchor(0), dst_node->GetInDataAnchor(1));
+  GraphUtils::AddEdge(src_b_node->GetOutDataAnchor(0), dst_node->GetInDataAnchor(2));
+  GraphUtils::AddEdge(src_c_node->GetOutDataAnchor(0), dst_node->GetInDataAnchor(3));
+
+  TransNodeManager trans_op_insert(fe_ops_kernel_info_store_ptr_);
+  trans_op_insert.Initialize();
+  Status status = trans_op_insert.InsertAndMergeTransNodes(*(graph.get()));
+
+  ASSERT_EQ(fe::SUCCESS, status);
+  int count_node = 0;
+  int trans_count = 0;
+  int unsqueeze_count = 0;
+  vector<vector<int64_t>> trans_dim_result{{1,1,1,5,7}, {1,1,1,5,7}, {1,1,5,6,7}};
+
+  for (auto node : graph->GetDirectNode()) {
+    ASSERT_NE(node, nullptr);
+    count_node++;
+    if (node->GetType() == "TransposeD") {
+      EXPECT_EQ(node->GetOpDesc()->GetInputDescPtr(0)->GetShape().GetDims(), trans_dim_result[trans_count++]);
+      continue;
+    }
+    if (node->GetType() == "UnsqueezeV2") {
+      EXPECT_EQ(node->GetOpDesc()->GetOutputDescPtr(0)->GetShape().GetDims(), trans_dim_result[unsqueeze_count++]);
+      continue;
+    }
+  }
+  EXPECT_EQ(count_node, 11);
+}
+
+TEST_F(STEST_FE_TRANSOP_INSERT, InsertTransposDNode_Squeeze_NCDHW)
+{
+  ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test_graph");
+
+  OpDescPtr src_x_op = std::make_shared<OpDesc>("X", "BatchA");
+  GeTensorDesc src_x_tensor_desc(GeShape({5,6,7}), ge::FORMAT_NCDHW, ge::DT_FLOAT);
+  src_x_tensor_desc.SetOriginFormat(ge::FORMAT_NCDHW);
+  src_x_op->AddOutputDesc(src_x_tensor_desc);
+  src_x_op->AddInputDesc(src_x_tensor_desc);
+  auto src_x_node = graph->AddNode(src_x_op);
+  ge::AttrUtils::SetInt(src_x_op, FE_IMPLY_TYPE, 6);
+
+  OpDescPtr src_w_op = std::make_shared<OpDesc>("W", "BatchA");
+  GeTensorDesc src_w_tensor_desc(GeShape({5,6,7}), ge::FORMAT_NCDHW, ge::DT_FLOAT);
+  src_w_tensor_desc.SetOriginFormat(ge::FORMAT_NDHWC);
+  src_w_op->AddOutputDesc(src_w_tensor_desc);
+  src_w_op->AddInputDesc(src_w_tensor_desc);
+  auto src_w_node = graph->AddNode(src_w_op);
+  ge::AttrUtils::SetInt(src_w_op, FE_IMPLY_TYPE, 6);
+
+  OpDescPtr src_b_op = std::make_shared<OpDesc>("B", "BatchA");
+  GeTensorDesc src_b_tensor_desc(GeShape({5,6,7}), ge::FORMAT_NCDHW, ge::DT_FLOAT);
+  src_b_tensor_desc.SetOriginFormat(ge::FORMAT_DHWCN);
+  src_b_op->AddOutputDesc(src_b_tensor_desc);
+  src_b_op->AddInputDesc(src_b_tensor_desc);
+  auto src_b_node = graph->AddNode(src_b_op);
+  ge::AttrUtils::SetInt(src_b_op, FE_IMPLY_TYPE, 6);
+
+  OpDescPtr src_c_op = std::make_shared<OpDesc>("C", "BatchA");
+  GeTensorDesc src_c_tensor_desc(GeShape({5,6,7,8,9}), ge::FORMAT_NCDHW, ge::DT_FLOAT);
+  src_c_tensor_desc.SetOriginFormat(ge::FORMAT_DHWNC);
+  src_c_op->AddOutputDesc(src_c_tensor_desc);
+  src_c_op->AddInputDesc(src_c_tensor_desc);
+  auto src_c_node = graph->AddNode(src_c_op);
+  ge::AttrUtils::SetInt(src_c_op, FE_IMPLY_TYPE, 6);
+
+  OpDescPtr dst_op = std::make_shared<OpDesc>("batchnorm", "BatchNormV9");
+  GeTensorDesc dst_x_tensor_desc(GeShape({1, 2}), ge::FORMAT_NCDHW, ge::DT_FLOAT);
+  dst_x_tensor_desc.SetOriginFormat(ge::FORMAT_NCDHW);
+  GeTensorDesc dst_w_tensor_desc(GeShape({1, 2}), ge::FORMAT_NDHWC, ge::DT_FLOAT);
+  dst_w_tensor_desc.SetOriginFormat(ge::FORMAT_NDHWC);
+  GeTensorDesc dst_b_tensor_desc(GeShape({1, 2}), ge::FORMAT_DHWCN, ge::DT_FLOAT);
+  dst_b_tensor_desc.SetOriginFormat(ge::FORMAT_DHWCN);
+  GeTensorDesc dst_c_tensor_desc(GeShape({1, 2}), ge::FORMAT_DHWNC, ge::DT_FLOAT);
+  dst_c_tensor_desc.SetOriginFormat(ge::FORMAT_DHWNC);
+
+  dst_op->AddInputDesc("x", dst_x_tensor_desc);
+  dst_op->AddInputDesc("w", dst_w_tensor_desc);
+  dst_op->AddInputDesc("b", dst_b_tensor_desc);
+  dst_op->AddInputDesc("c", dst_c_tensor_desc);
+  dst_op->AddOutputDesc(dst_x_tensor_desc);
+  auto dst_node = graph->AddNode(dst_op);
+  ge::AttrUtils::SetInt(dst_op, FE_IMPLY_TYPE, 6);
+  vector<bool> input_const_vector = {false};
+  dst_op->SetIsInputConst(input_const_vector);
+
+  GraphUtils::AddEdge(src_x_node->GetOutDataAnchor(0), dst_node->GetInDataAnchor(0));
+  GraphUtils::AddEdge(src_w_node->GetOutDataAnchor(0), dst_node->GetInDataAnchor(1));
+  GraphUtils::AddEdge(src_b_node->GetOutDataAnchor(0), dst_node->GetInDataAnchor(2));
+  GraphUtils::AddEdge(src_c_node->GetOutDataAnchor(0), dst_node->GetInDataAnchor(3));
+
+  TransNodeManager trans_op_insert(fe_ops_kernel_info_store_ptr_);
+  trans_op_insert.Initialize();
+  Status status = trans_op_insert.InsertAndMergeTransNodes(*(graph.get()));
+
+  ASSERT_EQ(fe::SUCCESS, status);
+  int count_node = 0;
+  int trans_count = 0;
+  int unsqueeze_count = 0;
+  vector<vector<int64_t>> trans_dim_result{{1,1,5,6,7}, {1,1,5,6,7}, {5,6,7,8,9}};
+  vector<vector<int64_t>> squeeze_dim_result{{1,5,6,7,1}, {5,6,7,1,1}, {7,8,9,5,6}};
+
+  for (auto node : graph->GetDirectNode()) {
+    ASSERT_NE(node, nullptr);
+    count_node++;
+    if (node->GetType() == "TransposeD") {
+      EXPECT_EQ(node->GetOpDesc()->GetInputDescPtr(0)->GetShape().GetDims(), trans_dim_result[trans_count++]);
+      continue;
+    }
+    if (node->GetType() == "SqueezeV2") {
+      EXPECT_EQ(node->GetOpDesc()->GetInputDescPtr(0)->GetShape().GetDims(), squeeze_dim_result[unsqueeze_count++]);
+      continue;
+    }
+  }
+  EXPECT_EQ(count_node, 11);
+}
+
+TEST_F(STEST_FE_TRANSOP_INSERT, InsertTransposDNode_Squeeze_NDHWC)
+{
+  ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test_graph");
+
+  OpDescPtr src_x_op = std::make_shared<OpDesc>("X", "BatchA");
+  GeTensorDesc src_x_tensor_desc(GeShape({5,6,7}), ge::FORMAT_NDHWC, ge::DT_FLOAT);
+  src_x_tensor_desc.SetOriginFormat(ge::FORMAT_NCDHW);
+  src_x_op->AddOutputDesc(src_x_tensor_desc);
+  src_x_op->AddInputDesc(src_x_tensor_desc);
+  auto src_x_node = graph->AddNode(src_x_op);
+  ge::AttrUtils::SetInt(src_x_op, FE_IMPLY_TYPE, 6);
+
+  OpDescPtr src_w_op = std::make_shared<OpDesc>("W", "BatchA");
+  GeTensorDesc src_w_tensor_desc(GeShape({5,6,7}), ge::FORMAT_NDHWC, ge::DT_FLOAT);
+  src_w_tensor_desc.SetOriginFormat(ge::FORMAT_NDHWC);
+  src_w_op->AddOutputDesc(src_w_tensor_desc);
+  src_w_op->AddInputDesc(src_w_tensor_desc);
+  auto src_w_node = graph->AddNode(src_w_op);
+  ge::AttrUtils::SetInt(src_w_op, FE_IMPLY_TYPE, 6);
+
+  OpDescPtr src_b_op = std::make_shared<OpDesc>("B", "BatchA");
+  GeTensorDesc src_b_tensor_desc(GeShape({5,6,7}), ge::FORMAT_NDHWC, ge::DT_FLOAT);
+  src_b_tensor_desc.SetOriginFormat(ge::FORMAT_DHWCN);
+  src_b_op->AddOutputDesc(src_b_tensor_desc);
+  src_b_op->AddInputDesc(src_b_tensor_desc);
+  auto src_b_node = graph->AddNode(src_b_op);
+  ge::AttrUtils::SetInt(src_b_op, FE_IMPLY_TYPE, 6);
+
+  OpDescPtr src_c_op = std::make_shared<OpDesc>("C", "BatchA");
+  GeTensorDesc src_c_tensor_desc(GeShape({5,6,7,8,9}), ge::FORMAT_NDHWC, ge::DT_FLOAT);
+  src_c_tensor_desc.SetOriginFormat(ge::FORMAT_DHWNC);
+  src_c_op->AddOutputDesc(src_c_tensor_desc);
+  src_c_op->AddInputDesc(src_c_tensor_desc);
+  auto src_c_node = graph->AddNode(src_c_op);
+  ge::AttrUtils::SetInt(src_c_op, FE_IMPLY_TYPE, 6);
+
+  OpDescPtr dst_op = std::make_shared<OpDesc>("batchnorm", "BatchNormV9");
+  GeTensorDesc dst_x_tensor_desc(GeShape({1, 2}), ge::FORMAT_NCDHW, ge::DT_FLOAT);
+  dst_x_tensor_desc.SetOriginFormat(ge::FORMAT_NCDHW);
+  GeTensorDesc dst_w_tensor_desc(GeShape({1, 2}), ge::FORMAT_NDHWC, ge::DT_FLOAT);
+  dst_w_tensor_desc.SetOriginFormat(ge::FORMAT_NDHWC);
+  GeTensorDesc dst_b_tensor_desc(GeShape({1, 2}), ge::FORMAT_DHWCN, ge::DT_FLOAT);
+  dst_b_tensor_desc.SetOriginFormat(ge::FORMAT_DHWCN);
+  GeTensorDesc dst_c_tensor_desc(GeShape({1, 2}), ge::FORMAT_DHWNC, ge::DT_FLOAT);
+  dst_c_tensor_desc.SetOriginFormat(ge::FORMAT_DHWNC);
+
+  dst_op->AddInputDesc("x", dst_x_tensor_desc);
+  dst_op->AddInputDesc("w", dst_w_tensor_desc);
+  dst_op->AddInputDesc("b", dst_b_tensor_desc);
+  dst_op->AddInputDesc("c", dst_c_tensor_desc);
+  dst_op->AddOutputDesc(dst_x_tensor_desc);
+  auto dst_node = graph->AddNode(dst_op);
+  ge::AttrUtils::SetInt(dst_op, FE_IMPLY_TYPE, 6);
+  vector<bool> input_const_vector = {false};
+  dst_op->SetIsInputConst(input_const_vector);
+
+  GraphUtils::AddEdge(src_x_node->GetOutDataAnchor(0), dst_node->GetInDataAnchor(0));
+  GraphUtils::AddEdge(src_w_node->GetOutDataAnchor(0), dst_node->GetInDataAnchor(1));
+  GraphUtils::AddEdge(src_b_node->GetOutDataAnchor(0), dst_node->GetInDataAnchor(2));
+  GraphUtils::AddEdge(src_c_node->GetOutDataAnchor(0), dst_node->GetInDataAnchor(3));
+
+  TransNodeManager trans_op_insert(fe_ops_kernel_info_store_ptr_);
+  trans_op_insert.Initialize();
+  Status status = trans_op_insert.InsertAndMergeTransNodes(*(graph.get()));
+
+  ASSERT_EQ(fe::SUCCESS, status);
+  int count_node = 0;
+  int trans_count = 0;
+  int unsqueeze_count = 0;
+  vector<vector<int64_t>> trans_dim_result{{1,1,5,6,7}, {1,1,5,6,7}, {5,6,7,8,9}};
+  vector<vector<int64_t>> squeeze_dim_result{{1,7,1,5,6}, {1,5,6,7,1}, {6,7,8,5,9}};
+
+  for (auto node : graph->GetDirectNode()) {
+    ASSERT_NE(node, nullptr);
+    count_node++;
+    if (node->GetType() == "TransposeD") {
+      EXPECT_EQ(node->GetOpDesc()->GetInputDescPtr(0)->GetShape().GetDims(), trans_dim_result[trans_count++]);
+      continue;
+    }
+    if (node->GetType() == "SqueezeV2") {
+      EXPECT_EQ(node->GetOpDesc()->GetInputDescPtr(0)->GetShape().GetDims(), squeeze_dim_result[unsqueeze_count++]);
+      continue;
+    }
+  }
+  EXPECT_EQ(count_node, 11);
+}
+
+TEST_F(STEST_FE_TRANSOP_INSERT, InsertTransposDNode_Squeeze_DHWCN)
+{
+  ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test_graph");
+
+  OpDescPtr src_x_op = std::make_shared<OpDesc>("X", "BatchA");
+  GeTensorDesc src_x_tensor_desc(GeShape({5,6,7}), ge::FORMAT_DHWCN, ge::DT_FLOAT);
+  src_x_tensor_desc.SetOriginFormat(ge::FORMAT_NCDHW);
+  src_x_op->AddOutputDesc(src_x_tensor_desc);
+  src_x_op->AddInputDesc(src_x_tensor_desc);
+  auto src_x_node = graph->AddNode(src_x_op);
+  ge::AttrUtils::SetInt(src_x_op, FE_IMPLY_TYPE, 6);
+
+  OpDescPtr src_w_op = std::make_shared<OpDesc>("W", "BatchA");
+  GeTensorDesc src_w_tensor_desc(GeShape({5,6,7}), ge::FORMAT_DHWCN, ge::DT_FLOAT);
+  src_w_tensor_desc.SetOriginFormat(ge::FORMAT_NDHWC);
+  src_w_op->AddOutputDesc(src_w_tensor_desc);
+  src_w_op->AddInputDesc(src_w_tensor_desc);
+  auto src_w_node = graph->AddNode(src_w_op);
+  ge::AttrUtils::SetInt(src_w_op, FE_IMPLY_TYPE, 6);
+
+  OpDescPtr src_b_op = std::make_shared<OpDesc>("B", "BatchA");
+  GeTensorDesc src_b_tensor_desc(GeShape({5,6,7}), ge::FORMAT_DHWCN, ge::DT_FLOAT);
+  src_b_tensor_desc.SetOriginFormat(ge::FORMAT_DHWCN);
+  src_b_op->AddOutputDesc(src_b_tensor_desc);
+  src_b_op->AddInputDesc(src_b_tensor_desc);
+  auto src_b_node = graph->AddNode(src_b_op);
+  ge::AttrUtils::SetInt(src_b_op, FE_IMPLY_TYPE, 6);
+
+  OpDescPtr src_c_op = std::make_shared<OpDesc>("C", "BatchA");
+  GeTensorDesc src_c_tensor_desc(GeShape({5,6,7,8,9}), ge::FORMAT_DHWCN, ge::DT_FLOAT);
+  src_c_tensor_desc.SetOriginFormat(ge::FORMAT_DHWNC);
+  src_c_op->AddOutputDesc(src_c_tensor_desc);
+  src_c_op->AddInputDesc(src_c_tensor_desc);
+  auto src_c_node = graph->AddNode(src_c_op);
+  ge::AttrUtils::SetInt(src_c_op, FE_IMPLY_TYPE, 6);
+
+  OpDescPtr dst_op = std::make_shared<OpDesc>("batchnorm", "BatchNormV9");
+  GeTensorDesc dst_x_tensor_desc(GeShape({1, 2}), ge::FORMAT_NCDHW, ge::DT_FLOAT);
+  dst_x_tensor_desc.SetOriginFormat(ge::FORMAT_NCDHW);
+  GeTensorDesc dst_w_tensor_desc(GeShape({1, 2}), ge::FORMAT_NDHWC, ge::DT_FLOAT);
+  dst_w_tensor_desc.SetOriginFormat(ge::FORMAT_NDHWC);
+  GeTensorDesc dst_b_tensor_desc(GeShape({1, 2}), ge::FORMAT_DHWCN, ge::DT_FLOAT);
+  dst_b_tensor_desc.SetOriginFormat(ge::FORMAT_DHWCN);
+  GeTensorDesc dst_c_tensor_desc(GeShape({1, 2}), ge::FORMAT_DHWNC, ge::DT_FLOAT);
+  dst_c_tensor_desc.SetOriginFormat(ge::FORMAT_DHWNC);
+
+  dst_op->AddInputDesc("x", dst_x_tensor_desc);
+  dst_op->AddInputDesc("w", dst_w_tensor_desc);
+  dst_op->AddInputDesc("b", dst_b_tensor_desc);
+  dst_op->AddInputDesc("c", dst_c_tensor_desc);
+  dst_op->AddOutputDesc(dst_x_tensor_desc);
+  auto dst_node = graph->AddNode(dst_op);
+  ge::AttrUtils::SetInt(dst_op, FE_IMPLY_TYPE, 6);
+  vector<bool> input_const_vector = {false};
+  dst_op->SetIsInputConst(input_const_vector);
+
+  GraphUtils::AddEdge(src_x_node->GetOutDataAnchor(0), dst_node->GetInDataAnchor(0));
+  GraphUtils::AddEdge(src_w_node->GetOutDataAnchor(0), dst_node->GetInDataAnchor(1));
+  GraphUtils::AddEdge(src_b_node->GetOutDataAnchor(0), dst_node->GetInDataAnchor(2));
+  GraphUtils::AddEdge(src_c_node->GetOutDataAnchor(0), dst_node->GetInDataAnchor(3));
+
+  TransNodeManager trans_op_insert(fe_ops_kernel_info_store_ptr_);
+  trans_op_insert.Initialize();
+  Status status = trans_op_insert.InsertAndMergeTransNodes(*(graph.get()));
+
+  ASSERT_EQ(fe::SUCCESS, status);
+  int count_node = 0;
+  int trans_count = 0;
+  int unsqueeze_count = 0;
+  vector<vector<int64_t>> trans_dim_result{{1,1,5,6,7}, {1,1,5,6,7}, {5,6,7,8,9}};
+  vector<vector<int64_t>> squeeze_dim_result{{7,6,1,1,5}, {7,1,1,5,6}, {5,6,7,9,8}};
+
+  for (auto node : graph->GetDirectNode()) {
+    ASSERT_NE(node, nullptr);
+    count_node++;
+    if (node->GetType() == "TransposeD") {
+      EXPECT_EQ(node->GetOpDesc()->GetInputDescPtr(0)->GetShape().GetDims(), trans_dim_result[trans_count++]);
+      continue;
+    }
+    if (node->GetType() == "SqueezeV2") {
+      EXPECT_EQ(node->GetOpDesc()->GetInputDescPtr(0)->GetShape().GetDims(), squeeze_dim_result[unsqueeze_count++]);
+      continue;
+    }
+  }
+  EXPECT_EQ(count_node, 11);
+}
+
+TEST_F(STEST_FE_TRANSOP_INSERT, InsertTransposDNode_Squeeze_DHWNC)
+{
+  ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test_graph");
+
+  OpDescPtr src_x_op = std::make_shared<OpDesc>("X", "BatchA");
+  GeTensorDesc src_x_tensor_desc(GeShape({5,6,7}), ge::FORMAT_DHWNC, ge::DT_FLOAT);
+  src_x_tensor_desc.SetOriginFormat(ge::FORMAT_NCDHW);
+  src_x_op->AddOutputDesc(src_x_tensor_desc);
+  src_x_op->AddInputDesc(src_x_tensor_desc);
+  auto src_x_node = graph->AddNode(src_x_op);
+  ge::AttrUtils::SetInt(src_x_op, FE_IMPLY_TYPE, 6);
+
+  OpDescPtr src_w_op = std::make_shared<OpDesc>("W", "BatchA");
+  GeTensorDesc src_w_tensor_desc(GeShape({5,6,7}), ge::FORMAT_DHWNC, ge::DT_FLOAT);
+  src_w_tensor_desc.SetOriginFormat(ge::FORMAT_NDHWC);
+  src_w_op->AddOutputDesc(src_w_tensor_desc);
+  src_w_op->AddInputDesc(src_w_tensor_desc);
+  auto src_w_node = graph->AddNode(src_w_op);
+  ge::AttrUtils::SetInt(src_w_op, FE_IMPLY_TYPE, 6);
+
+  OpDescPtr src_b_op = std::make_shared<OpDesc>("B", "BatchA");
+  GeTensorDesc src_b_tensor_desc(GeShape({5,6,7}), ge::FORMAT_DHWNC, ge::DT_FLOAT);
+  src_b_tensor_desc.SetOriginFormat(ge::FORMAT_DHWCN);
+  src_b_op->AddOutputDesc(src_b_tensor_desc);
+  src_b_op->AddInputDesc(src_b_tensor_desc);
+  auto src_b_node = graph->AddNode(src_b_op);
+  ge::AttrUtils::SetInt(src_b_op, FE_IMPLY_TYPE, 6);
+
+  OpDescPtr src_c_op = std::make_shared<OpDesc>("C", "BatchA");
+  GeTensorDesc src_c_tensor_desc(GeShape({5,6,7,8,9}), ge::FORMAT_DHWNC, ge::DT_FLOAT);
+  src_c_tensor_desc.SetOriginFormat(ge::FORMAT_DHWNC);
+  src_c_op->AddOutputDesc(src_c_tensor_desc);
+  src_c_op->AddInputDesc(src_c_tensor_desc);
+  auto src_c_node = graph->AddNode(src_c_op);
+  ge::AttrUtils::SetInt(src_c_op, FE_IMPLY_TYPE, 6);
+
+  OpDescPtr dst_op = std::make_shared<OpDesc>("batchnorm", "BatchNormV9");
+  GeTensorDesc dst_x_tensor_desc(GeShape({1, 2}), ge::FORMAT_NCDHW, ge::DT_FLOAT);
+  dst_x_tensor_desc.SetOriginFormat(ge::FORMAT_NCDHW);
+  GeTensorDesc dst_w_tensor_desc(GeShape({1, 2}), ge::FORMAT_NDHWC, ge::DT_FLOAT);
+  dst_w_tensor_desc.SetOriginFormat(ge::FORMAT_NDHWC);
+  GeTensorDesc dst_b_tensor_desc(GeShape({1, 2}), ge::FORMAT_DHWCN, ge::DT_FLOAT);
+  dst_b_tensor_desc.SetOriginFormat(ge::FORMAT_DHWCN);
+  GeTensorDesc dst_c_tensor_desc(GeShape({1, 2}), ge::FORMAT_DHWNC, ge::DT_FLOAT);
+  dst_c_tensor_desc.SetOriginFormat(ge::FORMAT_DHWNC);
+
+  dst_op->AddInputDesc("x", dst_x_tensor_desc);
+  dst_op->AddInputDesc("w", dst_w_tensor_desc);
+  dst_op->AddInputDesc("b", dst_b_tensor_desc);
+  dst_op->AddInputDesc("c", dst_c_tensor_desc);
+  dst_op->AddOutputDesc(dst_x_tensor_desc);
+  auto dst_node = graph->AddNode(dst_op);
+  ge::AttrUtils::SetInt(dst_op, FE_IMPLY_TYPE, 6);
+  vector<bool> input_const_vector = {false};
+  dst_op->SetIsInputConst(input_const_vector);
+
+  GraphUtils::AddEdge(src_x_node->GetOutDataAnchor(0), dst_node->GetInDataAnchor(0));
+  GraphUtils::AddEdge(src_w_node->GetOutDataAnchor(0), dst_node->GetInDataAnchor(1));
+  GraphUtils::AddEdge(src_b_node->GetOutDataAnchor(0), dst_node->GetInDataAnchor(2));
+  GraphUtils::AddEdge(src_c_node->GetOutDataAnchor(0), dst_node->GetInDataAnchor(3));
+
+  TransNodeManager trans_op_insert(fe_ops_kernel_info_store_ptr_);
+  trans_op_insert.Initialize();
+  Status status = trans_op_insert.InsertAndMergeTransNodes(*(graph.get()));
+
+  ASSERT_EQ(fe::SUCCESS, status);
+  int count_node = 0;
+  int trans_count = 0;
+  int unsqueeze_count = 0;
+  vector<vector<int64_t>> trans_dim_result{{1,1,5,6,7}, {1,1,5,6,7}, {1,1,5,6,7}};
+  vector<vector<int64_t>> squeeze_dim_result{{6,7,1,1,5}, {6,1,1,5,7}, {1,1,5,7,6}};
+
+  for (auto node : graph->GetDirectNode()) {
+    ASSERT_NE(node, nullptr);
+    count_node++;
+    if (node->GetType() == "TransposeD") {
+      EXPECT_EQ(node->GetOpDesc()->GetInputDescPtr(0)->GetShape().GetDims(), trans_dim_result[trans_count++]);
+      continue;
+    }
+    if (node->GetType() == "SqueezeV2") {
+      EXPECT_EQ(node->GetOpDesc()->GetInputDescPtr(0)->GetShape().GetDims(), squeeze_dim_result[unsqueeze_count++]);
+      continue;
+    }
+  }
+  EXPECT_EQ(count_node, 11);
+}
+
+TEST_F(STEST_FE_TRANSOP_INSERT, InsertTransposDNode_2DTransTo3D)
+{
+  ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test_graph");
+
+  OpDescPtr src_x_op = std::make_shared<OpDesc>("b", "B");
+  GeTensorDesc src_x_tensor_desc(GeShape({5,7}), ge::FORMAT_NCHW, ge::DT_FLOAT);
+  src_x_tensor_desc.SetOriginFormat(ge::FORMAT_NCHW);
+  src_x_op->AddOutputDesc(src_x_tensor_desc);
+  src_x_op->AddInputDesc(src_x_tensor_desc);
+  auto src_x_node = graph->AddNode(src_x_op);
+  ge::AttrUtils::SetInt(src_x_op, FE_IMPLY_TYPE, 6);
+
+  OpDescPtr dst_op = std::make_shared<OpDesc>("conv3d", "BatchNormV9");
+  GeTensorDesc dst_x_tensor_desc(GeShape({1, 2, 3, 4}), ge::FORMAT_NCDHW, ge::DT_FLOAT);
+  dst_x_tensor_desc.SetOriginFormat(ge::FORMAT_NCDHW);
+
+  dst_op->AddInputDesc("x", dst_x_tensor_desc);
+  dst_op->AddOutputDesc(dst_x_tensor_desc);
+  auto dst_node = graph->AddNode(dst_op);
+  ge::AttrUtils::SetInt(dst_op, FE_IMPLY_TYPE, 6);
+  vector<bool> input_const_vector = {false};
+  dst_op->SetIsInputConst(input_const_vector);
+
+  GraphUtils::AddEdge(src_x_node->GetOutDataAnchor(0), dst_node->GetInDataAnchor(0));
+
+  TransNodeManager trans_op_insert(fe_ops_kernel_info_store_ptr_);
+  trans_op_insert.Initialize();
+  Status status = trans_op_insert.InsertAndMergeTransNodes(*(graph.get()));
+
+  ASSERT_EQ(fe::SUCCESS, status);
+  int count_node = 0;
+  for (auto node : graph->GetDirectNode()) {
+    ASSERT_NE(node, nullptr);
+    count_node++;
+  }
+  EXPECT_EQ(count_node, 2);
+}
+
+TEST_F(STEST_FE_TRANSOP_INSERT, InsertTransposDNode_3DTransTo2D)
+{
+  ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test_graph");
+
+  OpDescPtr src_x_op = std::make_shared<OpDesc>("X", "BatchA");
+  GeTensorDesc src_x_tensor_desc(GeShape({5,7}), ge::FORMAT_DHWNC, ge::DT_FLOAT);
+  src_x_tensor_desc.SetOriginFormat(ge::FORMAT_NCDHW);
+  src_x_op->AddOutputDesc(src_x_tensor_desc);
+  src_x_op->AddInputDesc(src_x_tensor_desc);
+  auto src_x_node = graph->AddNode(src_x_op);
+  ge::AttrUtils::SetInt(src_x_op, FE_IMPLY_TYPE, 6);
+
+  OpDescPtr dst_op = std::make_shared<OpDesc>("conv2d", "Conv");
+  GeTensorDesc dst_x_tensor_desc(GeShape({1, 2, 3, 4}), ge::FORMAT_NCHW, ge::DT_FLOAT);
+  dst_x_tensor_desc.SetOriginFormat(ge::FORMAT_NCHW);
+
+  dst_op->AddInputDesc("x", dst_x_tensor_desc);
+  dst_op->AddOutputDesc(dst_x_tensor_desc);
+  auto dst_node = graph->AddNode(dst_op);
+  ge::AttrUtils::SetInt(dst_op, FE_IMPLY_TYPE, 6);
+  vector<bool> input_const_vector = {false};
+  dst_op->SetIsInputConst(input_const_vector);
+
+  GraphUtils::AddEdge(src_x_node->GetOutDataAnchor(0), dst_node->GetInDataAnchor(0));
+
+  TransNodeManager trans_op_insert(fe_ops_kernel_info_store_ptr_);
+  trans_op_insert.Initialize();
+  Status status = trans_op_insert.InsertAndMergeTransNodes(*(graph.get()));
+
+  ASSERT_EQ(fe::SUCCESS, status);
+  int count_node = 0;
+  for (auto node : graph->GetDirectNode()) {
+    ASSERT_NE(node, nullptr);
+    count_node++;
+    if (node->GetType() == "TransposeD") {
+      vector<int64_t> trans_dim_result({1,1,1,5,7});
+      EXPECT_EQ(node->GetOpDesc()->GetInputDescPtr(0)->GetShape().GetDims(), trans_dim_result);
+      continue;
+    }
+  }
+
+  EXPECT_EQ(count_node, 3);
+}
+
 /* 2D->NCHW->NHWC, reshape type of E is nc*/
 TEST_F(STEST_FE_TRANSOP_INSERT, InsertReshapeNode) {
   // src:cce op, dst:cce op

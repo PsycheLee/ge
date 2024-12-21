@@ -583,6 +583,414 @@ TEST_F(UTEST_fusion_engine_op_judge_unittest_conv3d, test_expand_dim_NCDHW){
   EXPECT_EQ(op4->GetOutputDesc(0).GetShape().GetDims(), dim_result6_d_4);
 }
 
+TEST_F(UTEST_fusion_engine_op_judge_unittest_conv3d, test_opjudge_update_shape_NCDHW){
+  ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test_graph_input");
+  OpDescPtr op1 = std::make_shared<OpDesc>("A1", "BatchNormV9");
+  // x w b c ac bc
+  // NCDHW
+  vector<int64_t> dim_input_x({44});
+  GeShape shape(dim_input_x);
+  GeTensorDesc tensor_x_desc(shape);
+  tensor_x_desc.SetOriginFormat(FORMAT_NCDHW);
+  tensor_x_desc.SetOriginShape(shape);
+  tensor_x_desc.SetFormat(FORMAT_NCDHW);
+  tensor_x_desc.SetDataType(DT_FLOAT);
+  op1->AddInputDesc("x", tensor_x_desc);
+
+  // NDHWC
+  vector<int64_t> dim_input_w({44, 55});
+  GeShape shape_2(dim_input_w);
+  GeTensorDesc tensor_desc_2(shape_2);
+  tensor_desc_2.SetOriginFormat(FORMAT_NCDHW);
+  tensor_desc_2.SetOriginShape(shape);
+  tensor_desc_2.SetFormat(FORMAT_NCDHW);
+  tensor_desc_2.SetDataType(DT_FLOAT);
+  op1->AddInputDesc("w", tensor_desc_2);
+
+  // DHWCN
+  vector<int64_t> dim_input_b({44, 55, 66});
+  GeShape shape_3(dim_input_b);
+  GeTensorDesc tensor_desc_3(shape_3);
+  tensor_desc_3.SetOriginFormat(FORMAT_NCDHW);
+  tensor_desc_3.SetOriginShape(shape);
+  tensor_desc_3.SetFormat(FORMAT_NCDHW);
+  tensor_desc_3.SetDataType(DT_FLOAT);
+  op1->AddInputDesc("b", tensor_desc_3);
+
+  // DHWNC
+  vector<int64_t> dim_input_c({44, 55, 66, 77});
+  GeShape shape_4(dim_input_c);
+  GeTensorDesc tensor_desc_4(shape_4);
+  tensor_desc_4.SetOriginFormat(FORMAT_NCDHW);
+  tensor_desc_4.SetOriginShape(shape);
+  tensor_desc_4.SetFormat(FORMAT_NCDHW);
+  tensor_desc_4.SetDataType(DT_FLOAT);
+  op1->AddInputDesc("c", tensor_desc_4);
+
+  // DHWNC
+  vector<int64_t> dim_input_ac({44, 55, 66, 77, 88});
+  GeShape shape_5(dim_input_ac);
+  GeTensorDesc tensor_desc_5(shape_5);
+  tensor_desc_5.SetOriginFormat(FORMAT_NCDHW);
+  tensor_desc_5.SetOriginShape(shape);
+  tensor_desc_5.SetFormat(FORMAT_NCDHW);
+  tensor_desc_5.SetDataType(DT_FLOAT);
+  op1->AddInputDesc("ac", tensor_desc_5);
+
+  // DHWNC
+  vector<int64_t> dim_input_bc({});
+  GeShape shape_6(dim_input_bc);
+  GeTensorDesc tensor_desc_6(shape_6);
+  tensor_desc_6.SetOriginFormat(FORMAT_NCDHW);
+  tensor_desc_6.SetOriginShape(shape);
+  tensor_desc_6.SetFormat(FORMAT_NCDHW);
+  tensor_desc_6.SetDataType(DT_FLOAT);
+  op1->AddInputDesc("bc", tensor_desc_6);
+
+  op1->AddOutputDesc("z", tensor_x_desc);
+  ge::AttrUtils::SetInt(op1, FE_IMPLY_TYPE, 6);
+  ge::NodePtr node_1 = graph->AddNode(op1);
+  Status ret1 = op_format_dtype_judge_ptr_->SetDtypeAndFormatByPrecisionMode(node_1, "tbe-custom");
+  ASSERT_EQ(ret1, fe::SUCCESS);
+
+  vector<int64_t> dim_result_x({44});
+  vector<int64_t> dim_result_w({1, 1, 44, 55, 1});
+  vector<int64_t> dim_result_b({44, 55, 66, 1, 1});
+  vector<int64_t> dim_result_c({55, 66, 77, 1, 44});
+  vector<int64_t> dim_result_ac({66, 77, 88, 44, 55});
+  vector<int64_t> dim_result_bc({});
+
+  EXPECT_EQ(ge::GetPrimaryFormat(op1->GetInputDesc(0).GetFormat()), FORMAT_NCDHW);
+  EXPECT_EQ(op1->GetInputDesc(0).GetDataType(), DT_FLOAT16);
+  EXPECT_EQ(op1->GetInputDesc(0).GetShape().GetDims(), dim_result_x);
+
+  EXPECT_EQ(ge::GetPrimaryFormat(op1->GetInputDesc(1).GetFormat()), FORMAT_NDHWC);
+  EXPECT_EQ(op1->GetInputDesc(1).GetDataType(), DT_FLOAT16);
+  EXPECT_EQ(op1->GetInputDesc(1).GetShape().GetDims(), dim_result_w);
+
+  EXPECT_EQ(ge::GetPrimaryFormat(op1->GetInputDesc(2).GetFormat()), FORMAT_DHWCN);
+  EXPECT_EQ(op1->GetInputDesc(2).GetDataType(), DT_FLOAT16);
+  EXPECT_EQ(op1->GetInputDesc(2).GetShape().GetDims(), dim_result_b);
+
+  EXPECT_EQ(ge::GetPrimaryFormat(op1->GetInputDesc(3).GetFormat()), FORMAT_DHWNC);
+  EXPECT_EQ(op1->GetInputDesc(3).GetDataType(), DT_FLOAT16);
+  EXPECT_EQ(op1->GetInputDesc(3).GetShape().GetDims(), dim_result_c);
+
+  EXPECT_EQ(ge::GetPrimaryFormat(op1->GetInputDesc(4).GetFormat()), FORMAT_DHWNC);
+  EXPECT_EQ(op1->GetInputDesc(4).GetDataType(), DT_FLOAT16);
+  EXPECT_EQ(op1->GetInputDesc(4).GetShape().GetDims(), dim_result_ac);
+
+  EXPECT_EQ(ge::GetPrimaryFormat(op1->GetInputDesc(5).GetFormat()), FORMAT_NCDHW);
+  EXPECT_EQ(op1->GetInputDesc(5).GetDataType(), DT_FLOAT16);
+  EXPECT_EQ(op1->GetInputDesc(5).GetShape().GetDims(), dim_result_bc);
+}
+
+TEST_F(UTEST_fusion_engine_op_judge_unittest_conv3d, test_opjudge_update_shape_NDHWC){
+  ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test_graph_input");
+  OpDescPtr op1 = std::make_shared<OpDesc>("A1", "BatchNormV9");
+  // x w b c ac bc
+  // NCDHW
+  vector<int64_t> dim_input_x({44});
+  GeShape shape(dim_input_x);
+  GeTensorDesc tensor_x_desc(shape);
+  tensor_x_desc.SetOriginFormat(FORMAT_NDHWC);
+  tensor_x_desc.SetOriginShape(shape);
+  tensor_x_desc.SetFormat(FORMAT_NDHWC);
+  tensor_x_desc.SetDataType(DT_FLOAT);
+  op1->AddInputDesc("x", tensor_x_desc);
+
+  // NDHWC
+  vector<int64_t> dim_input_w({44, 55});
+  GeShape shape_2(dim_input_w);
+  GeTensorDesc tensor_desc_2(shape_2);
+  tensor_desc_2.SetOriginFormat(FORMAT_NDHWC);
+  tensor_desc_2.SetOriginShape(shape);
+  tensor_desc_2.SetFormat(FORMAT_NDHWC);
+  tensor_desc_2.SetDataType(DT_FLOAT);
+  op1->AddInputDesc("w", tensor_desc_2);
+
+  // DHWCN
+  vector<int64_t> dim_input_b({44, 55, 66});
+  GeShape shape_3(dim_input_b);
+  GeTensorDesc tensor_desc_3(shape_3);
+  tensor_desc_3.SetOriginFormat(FORMAT_NDHWC);
+  tensor_desc_3.SetOriginShape(shape);
+  tensor_desc_3.SetFormat(FORMAT_NDHWC);
+  tensor_desc_3.SetDataType(DT_FLOAT);
+  op1->AddInputDesc("b", tensor_desc_3);
+
+  // DHWNC
+  vector<int64_t> dim_input_c({44, 55, 66, 77});
+  GeShape shape_4(dim_input_c);
+  GeTensorDesc tensor_desc_4(shape_4);
+  tensor_desc_4.SetOriginFormat(FORMAT_NDHWC);
+  tensor_desc_4.SetOriginShape(shape);
+  tensor_desc_4.SetFormat(FORMAT_NDHWC);
+  tensor_desc_4.SetDataType(DT_FLOAT);
+  op1->AddInputDesc("c", tensor_desc_4);
+
+  // DHWNC
+  vector<int64_t> dim_input_ac({44, 55, 66, 77, 88});
+  GeShape shape_5(dim_input_ac);
+  GeTensorDesc tensor_desc_5(shape_5);
+  tensor_desc_5.SetOriginFormat(FORMAT_NDHWC);
+  tensor_desc_5.SetOriginShape(shape);
+  tensor_desc_5.SetFormat(FORMAT_NDHWC);
+  tensor_desc_5.SetDataType(DT_FLOAT);
+  op1->AddInputDesc("ac", tensor_desc_5);
+
+  // DHWNC
+  vector<int64_t> dim_input_bc({});
+  GeShape shape_6(dim_input_bc);
+  GeTensorDesc tensor_desc_6(shape_6);
+  tensor_desc_6.SetOriginFormat(FORMAT_NDHWC);
+  tensor_desc_6.SetOriginShape(shape);
+  tensor_desc_6.SetFormat(FORMAT_NDHWC);
+  tensor_desc_6.SetDataType(DT_FLOAT);
+  op1->AddInputDesc("bc", tensor_desc_6);
+
+  op1->AddOutputDesc("z", tensor_x_desc);
+  ge::AttrUtils::SetInt(op1, FE_IMPLY_TYPE, 6);
+  ge::NodePtr node_1 = graph->AddNode(op1);
+  Status ret1 = op_format_dtype_judge_ptr_->SetDtypeAndFormatByPrecisionMode(node_1, "tbe-custom");
+  ASSERT_EQ(ret1, fe::SUCCESS);
+
+  vector<int64_t> dim_result_x({1, 44, 1, 1, 1});
+  vector<int64_t> dim_result_w({44, 55});
+  vector<int64_t> dim_result_b({1, 44, 55, 66, 1});
+  vector<int64_t> dim_result_c({44, 55, 66, 1, 77});
+  vector<int64_t> dim_result_ac({55, 66, 77, 44, 88});
+  vector<int64_t> dim_result_bc({});
+
+  EXPECT_EQ(ge::GetPrimaryFormat(op1->GetInputDesc(0).GetFormat()), FORMAT_NCDHW);
+  EXPECT_EQ(op1->GetInputDesc(0).GetDataType(), DT_FLOAT16);
+  EXPECT_EQ(op1->GetInputDesc(0).GetShape().GetDims(), dim_result_x);
+
+  EXPECT_EQ(ge::GetPrimaryFormat(op1->GetInputDesc(1).GetFormat()), FORMAT_NDHWC);
+  EXPECT_EQ(op1->GetInputDesc(1).GetDataType(), DT_FLOAT16);
+  EXPECT_EQ(op1->GetInputDesc(1).GetShape().GetDims(), dim_result_w);
+
+  EXPECT_EQ(ge::GetPrimaryFormat(op1->GetInputDesc(2).GetFormat()), FORMAT_DHWCN);
+  EXPECT_EQ(op1->GetInputDesc(2).GetDataType(), DT_FLOAT16);
+  EXPECT_EQ(op1->GetInputDesc(2).GetShape().GetDims(), dim_result_b);
+
+  EXPECT_EQ(ge::GetPrimaryFormat(op1->GetInputDesc(3).GetFormat()), FORMAT_DHWNC);
+  EXPECT_EQ(op1->GetInputDesc(3).GetDataType(), DT_FLOAT16);
+  EXPECT_EQ(op1->GetInputDesc(3).GetShape().GetDims(), dim_result_c);
+
+  EXPECT_EQ(ge::GetPrimaryFormat(op1->GetInputDesc(4).GetFormat()), FORMAT_DHWNC);
+  EXPECT_EQ(op1->GetInputDesc(4).GetDataType(), DT_FLOAT16);
+  EXPECT_EQ(op1->GetInputDesc(4).GetShape().GetDims(), dim_result_ac);
+
+  EXPECT_EQ(ge::GetPrimaryFormat(op1->GetInputDesc(5).GetFormat()), FORMAT_NDHWC);
+  EXPECT_EQ(op1->GetInputDesc(5).GetDataType(), DT_FLOAT16);
+  EXPECT_EQ(op1->GetInputDesc(5).GetShape().GetDims(), dim_result_bc);
+}
+
+TEST_F(UTEST_fusion_engine_op_judge_unittest_conv3d, test_opjudge_update_shape_DHWCN){
+  ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test_graph_input");
+  OpDescPtr op1 = std::make_shared<OpDesc>("A1", "BatchNormV9");
+  // x w b c ac bc
+  // NCDHW
+  vector<int64_t> dim_input_x({44});
+  GeShape shape(dim_input_x);
+  GeTensorDesc tensor_x_desc(shape);
+  tensor_x_desc.SetOriginFormat(FORMAT_DHWCN);
+  tensor_x_desc.SetOriginShape(shape);
+  tensor_x_desc.SetFormat(FORMAT_DHWCN);
+  tensor_x_desc.SetDataType(DT_FLOAT);
+  op1->AddInputDesc("x", tensor_x_desc);
+
+  // NDHWC
+  vector<int64_t> dim_input_w({44, 55});
+  GeShape shape_2(dim_input_w);
+  GeTensorDesc tensor_desc_2(shape_2);
+  tensor_desc_2.SetOriginFormat(FORMAT_DHWCN);
+  tensor_desc_2.SetOriginShape(shape);
+  tensor_desc_2.SetFormat(FORMAT_DHWCN);
+  tensor_desc_2.SetDataType(DT_FLOAT);
+  op1->AddInputDesc("w", tensor_desc_2);
+
+  // DHWCN
+  vector<int64_t> dim_input_b({44, 55, 66});
+  GeShape shape_3(dim_input_b);
+  GeTensorDesc tensor_desc_3(shape_3);
+  tensor_desc_3.SetOriginFormat(FORMAT_DHWCN);
+  tensor_desc_3.SetOriginShape(shape);
+  tensor_desc_3.SetFormat(FORMAT_DHWCN);
+  tensor_desc_3.SetDataType(DT_FLOAT);
+  op1->AddInputDesc("b", tensor_desc_3);
+
+  // DHWNC
+  vector<int64_t> dim_input_c({44, 55, 66, 77});
+  GeShape shape_4(dim_input_c);
+  GeTensorDesc tensor_desc_4(shape_4);
+  tensor_desc_4.SetOriginFormat(FORMAT_DHWCN);
+  tensor_desc_4.SetOriginShape(shape);
+  tensor_desc_4.SetFormat(FORMAT_DHWCN);
+  tensor_desc_4.SetDataType(DT_FLOAT);
+  op1->AddInputDesc("c", tensor_desc_4);
+
+  // DHWNC
+  vector<int64_t> dim_input_ac({44, 55, 66, 77, 88});
+  GeShape shape_5(dim_input_ac);
+  GeTensorDesc tensor_desc_5(shape_5);
+  tensor_desc_5.SetOriginFormat(FORMAT_DHWCN);
+  tensor_desc_5.SetOriginShape(shape);
+  tensor_desc_5.SetFormat(FORMAT_DHWCN);
+  tensor_desc_5.SetDataType(DT_FLOAT);
+  op1->AddInputDesc("ac", tensor_desc_5);
+
+  // DHWNC
+  vector<int64_t> dim_input_bc({});
+  GeShape shape_6(dim_input_bc);
+  GeTensorDesc tensor_desc_6(shape_6);
+  tensor_desc_6.SetOriginFormat(FORMAT_DHWCN);
+  tensor_desc_6.SetOriginShape(shape);
+  tensor_desc_6.SetFormat(FORMAT_DHWCN);
+  tensor_desc_6.SetDataType(DT_FLOAT);
+  op1->AddInputDesc("bc", tensor_desc_6);
+
+  op1->AddOutputDesc("z", tensor_x_desc);
+  ge::AttrUtils::SetInt(op1, FE_IMPLY_TYPE, 6);
+  ge::NodePtr node_1 = graph->AddNode(op1);
+  Status ret1 = op_format_dtype_judge_ptr_->SetDtypeAndFormatByPrecisionMode(node_1, "tbe-custom");
+  ASSERT_EQ(ret1, fe::SUCCESS);
+
+  vector<int64_t> dim_result_x({1, 44, 1, 1, 1});
+  vector<int64_t> dim_result_w({55, 1, 1, 1, 44});
+  vector<int64_t> dim_result_b({44, 55, 66});
+  vector<int64_t> dim_result_c({1, 44, 55, 77, 66});
+  vector<int64_t> dim_result_ac({44, 55, 66, 88, 77});
+  vector<int64_t> dim_result_bc({});
+
+  EXPECT_EQ(ge::GetPrimaryFormat(op1->GetInputDesc(0).GetFormat()), FORMAT_NCDHW);
+  EXPECT_EQ(op1->GetInputDesc(0).GetDataType(), DT_FLOAT16);
+  EXPECT_EQ(op1->GetInputDesc(0).GetShape().GetDims(), dim_result_x);
+
+  EXPECT_EQ(ge::GetPrimaryFormat(op1->GetInputDesc(1).GetFormat()), FORMAT_NDHWC);
+  EXPECT_EQ(op1->GetInputDesc(1).GetDataType(), DT_FLOAT16);
+  EXPECT_EQ(op1->GetInputDesc(1).GetShape().GetDims(), dim_result_w);
+
+  EXPECT_EQ(ge::GetPrimaryFormat(op1->GetInputDesc(2).GetFormat()), FORMAT_DHWCN);
+  EXPECT_EQ(op1->GetInputDesc(2).GetDataType(), DT_FLOAT16);
+  EXPECT_EQ(op1->GetInputDesc(2).GetShape().GetDims(), dim_result_b);
+
+  EXPECT_EQ(ge::GetPrimaryFormat(op1->GetInputDesc(3).GetFormat()), FORMAT_DHWNC);
+  EXPECT_EQ(op1->GetInputDesc(3).GetDataType(), DT_FLOAT16);
+  EXPECT_EQ(op1->GetInputDesc(3).GetShape().GetDims(), dim_result_c);
+
+  EXPECT_EQ(ge::GetPrimaryFormat(op1->GetInputDesc(4).GetFormat()), FORMAT_DHWNC);
+  EXPECT_EQ(op1->GetInputDesc(4).GetDataType(), DT_FLOAT16);
+  EXPECT_EQ(op1->GetInputDesc(4).GetShape().GetDims(), dim_result_ac);
+
+  EXPECT_EQ(ge::GetPrimaryFormat(op1->GetInputDesc(5).GetFormat()), FORMAT_DHWCN);
+  EXPECT_EQ(op1->GetInputDesc(5).GetDataType(), DT_FLOAT16);
+  EXPECT_EQ(op1->GetInputDesc(5).GetShape().GetDims(), dim_result_bc);
+}
+
+TEST_F(UTEST_fusion_engine_op_judge_unittest_conv3d, test_opjudge_update_shape_DHWNC){
+  ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test_graph_input");
+  OpDescPtr op1 = std::make_shared<OpDesc>("A1", "BatchNormV9");
+  // x w b c ac bc
+  // NCDHW
+  vector<int64_t> dim_input_x({44});
+  GeShape shape(dim_input_x);
+  GeTensorDesc tensor_x_desc(shape);
+  tensor_x_desc.SetOriginFormat(FORMAT_DHWNC);
+  tensor_x_desc.SetOriginShape(shape);
+  tensor_x_desc.SetFormat(FORMAT_DHWNC);
+  tensor_x_desc.SetDataType(DT_FLOAT);
+  op1->AddInputDesc("x", tensor_x_desc);
+
+  // NDHWC
+  vector<int64_t> dim_input_w({44, 55});
+  GeShape shape_2(dim_input_w);
+  GeTensorDesc tensor_desc_2(shape_2);
+  tensor_desc_2.SetOriginFormat(FORMAT_DHWNC);
+  tensor_desc_2.SetOriginShape(shape);
+  tensor_desc_2.SetFormat(FORMAT_DHWNC);
+  tensor_desc_2.SetDataType(DT_FLOAT);
+  op1->AddInputDesc("w", tensor_desc_2);
+
+  // DHWCN
+  vector<int64_t> dim_input_b({44, 55, 66});
+  GeShape shape_3(dim_input_b);
+  GeTensorDesc tensor_desc_3(shape_3);
+  tensor_desc_3.SetOriginFormat(FORMAT_DHWNC);
+  tensor_desc_3.SetOriginShape(shape);
+  tensor_desc_3.SetFormat(FORMAT_DHWNC);
+  tensor_desc_3.SetDataType(DT_FLOAT);
+  op1->AddInputDesc("b", tensor_desc_3);
+
+  // DHWNC
+  vector<int64_t> dim_input_c({44, 55, 66, 77});
+  GeShape shape_4(dim_input_c);
+  GeTensorDesc tensor_desc_4(shape_4);
+  tensor_desc_4.SetOriginFormat(FORMAT_DHWNC);
+  tensor_desc_4.SetOriginShape(shape);
+  tensor_desc_4.SetFormat(FORMAT_DHWNC);
+  tensor_desc_4.SetDataType(DT_FLOAT);
+  op1->AddInputDesc("c", tensor_desc_4);
+
+  // DHWNC
+  vector<int64_t> dim_input_ac({44, 55, 66, 77, 88});
+  GeShape shape_5(dim_input_ac);
+  GeTensorDesc tensor_desc_5(shape_5);
+  tensor_desc_5.SetOriginFormat(FORMAT_DHWNC);
+  tensor_desc_5.SetOriginShape(shape);
+  tensor_desc_5.SetFormat(FORMAT_DHWNC);
+  tensor_desc_5.SetDataType(DT_FLOAT);
+  op1->AddInputDesc("ac", tensor_desc_5);
+
+  // DHWNC
+  vector<int64_t> dim_input_bc({});
+  GeShape shape_6(dim_input_bc);
+  GeTensorDesc tensor_desc_6(shape_6);
+  tensor_desc_6.SetOriginFormat(FORMAT_DHWNC);
+  tensor_desc_6.SetOriginShape(shape);
+  tensor_desc_6.SetFormat(FORMAT_DHWNC);
+  tensor_desc_6.SetDataType(DT_FLOAT);
+  op1->AddInputDesc("bc", tensor_desc_6);
+
+  op1->AddOutputDesc("z", tensor_x_desc);
+  ge::AttrUtils::SetInt(op1, FE_IMPLY_TYPE, 6);
+  ge::NodePtr node_1 = graph->AddNode(op1);
+  Status ret1 = op_format_dtype_judge_ptr_->SetDtypeAndFormatByPrecisionMode(node_1, "tbe-custom");
+  ASSERT_EQ(ret1, fe::SUCCESS);
+
+  vector<int64_t> dim_result_x({1, 44, 1, 1, 1});
+  vector<int64_t> dim_result_w({44, 1, 1, 1, 55});
+  vector<int64_t> dim_result_b({1, 1, 44, 66, 55});
+  vector<int64_t> dim_result_c({44, 55, 66, 77});
+  vector<int64_t> dim_result_ac({44, 55, 66, 77, 88});
+  vector<int64_t> dim_result_bc({});
+
+  EXPECT_EQ(ge::GetPrimaryFormat(op1->GetInputDesc(0).GetFormat()), FORMAT_NCDHW);
+  EXPECT_EQ(op1->GetInputDesc(0).GetDataType(), DT_FLOAT16);
+  EXPECT_EQ(op1->GetInputDesc(0).GetShape().GetDims(), dim_result_x);
+
+  EXPECT_EQ(ge::GetPrimaryFormat(op1->GetInputDesc(1).GetFormat()), FORMAT_NDHWC);
+  EXPECT_EQ(op1->GetInputDesc(1).GetDataType(), DT_FLOAT16);
+  EXPECT_EQ(op1->GetInputDesc(1).GetShape().GetDims(), dim_result_w);
+
+  EXPECT_EQ(ge::GetPrimaryFormat(op1->GetInputDesc(2).GetFormat()), FORMAT_DHWCN);
+  EXPECT_EQ(op1->GetInputDesc(2).GetDataType(), DT_FLOAT16);
+  EXPECT_EQ(op1->GetInputDesc(2).GetShape().GetDims(), dim_result_b);
+
+  EXPECT_EQ(ge::GetPrimaryFormat(op1->GetInputDesc(3).GetFormat()), FORMAT_DHWNC);
+  EXPECT_EQ(op1->GetInputDesc(3).GetDataType(), DT_FLOAT16);
+  EXPECT_EQ(op1->GetInputDesc(3).GetShape().GetDims(), dim_result_c);
+
+  EXPECT_EQ(ge::GetPrimaryFormat(op1->GetInputDesc(4).GetFormat()), FORMAT_DHWNC);
+  EXPECT_EQ(op1->GetInputDesc(4).GetDataType(), DT_FLOAT16);
+  EXPECT_EQ(op1->GetInputDesc(4).GetShape().GetDims(), dim_result_ac);
+
+  EXPECT_EQ(ge::GetPrimaryFormat(op1->GetInputDesc(5).GetFormat()), FORMAT_DHWNC);
+  EXPECT_EQ(op1->GetInputDesc(5).GetDataType(), DT_FLOAT16);
+  EXPECT_EQ(op1->GetInputDesc(5).GetShape().GetDims(), dim_result_bc);
+}
+
 TEST_F(UTEST_fusion_engine_op_judge_unittest_conv3d, test_unknown_shape_01){
   ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test_graph_input");
   OpDescPtr op1 = std::make_shared<OpDesc>("Conv3D", "Conv3D");

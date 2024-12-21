@@ -24,6 +24,8 @@ namespace fe {
 namespace {
 const std::string kAssign = "Assign";
 const std::string kStageAddEgFreshTransInfo = "[GraphOptJdgInst][ShapeTrans][AddEgFreshTransInfo]";
+const std::unordered_set<ge::Format> kBaseFormatOf3D = {
+  ge::FORMAT_NCDHW, ge::FORMAT_NDHWC, ge::FORMAT_DHWCN, ge::FORMAT_DHWNC};
 }
 TransNodeBaseGenerator::TransNodeBaseGenerator(FEOpsKernelInfoStorePtr fe_ops_store_ptr, TransInfoPtr trans_info_ptr)
     : trans_info_ptr_(trans_info_ptr), fe_ops_store_info_ptr_(fe_ops_store_ptr) {}
@@ -281,8 +283,7 @@ void TransNodeBaseGenerator::RefreshSourceTransInfo(ge::NodePtr src_node) const 
   trans_info_ptr_->strategy_id = strategy_id;
 }
 
-Status TransNodeBaseGenerator::TransformDimTo4(bool increasing_flag) const {
-  ge::GeShape new_shape;
+Status TransNodeBaseGenerator::TransformDimsWithFormat(bool increasing_flag) const {
   if (increasing_flag) {
     if (trans_info_ptr_->src_out_shape.IsUnknownDimNum()) {
       FE_LOGD("The shape of output [%u] of op (name [%s] type [%s]) is unknown, do not need to pad shape to 4 dims.",
@@ -321,6 +322,13 @@ bool TransNodeBaseGenerator::TransNodeCheckAccuracySupported(const ge::OpDescPtr
 uint64_t TransNodeBaseGenerator::GetTransAtomicId() {
   static std::atomic<uint64_t> global_trans_atomic_id(0);
   return global_trans_atomic_id.fetch_add(1, std::memory_order_relaxed);
+}
+
+bool TransNodeBaseGenerator::Is3DFormat(const ge::Format &format) {
+  if (kBaseFormatOf3D.find(format) == kBaseFormatOf3D.end()) {
+    return false;
+  }
+  return true;
 }
 
 bool TransNodeBaseGenerator::TransNodeCheckSupportedByFormatTune(ge::ComputeGraph &fused_graph,
