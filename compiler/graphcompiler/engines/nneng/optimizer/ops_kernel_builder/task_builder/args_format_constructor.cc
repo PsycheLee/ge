@@ -10,6 +10,7 @@
 #include "args_format_constructor.h"
 #include "framework/common/types.h"
 #include "common/op_tensor_utils.h"
+#include "common/platform_utils.h"
 #include "common/aicore_util_types.h"
 #include "common/aicore_util_attr_define.h"
 #include "common/aicore_util_constants.h"
@@ -375,11 +376,10 @@ Status ArgsFormatConstructor::ConstructNodeArgsDesc() {
   std::string output_opt_mode;
   (void)ge::AttrUtils::GetStr(op_desc_, fe::kAttrOptionalOutputMode, output_opt_mode);
   is_output_gen_place_ = (output_opt_mode == fe::kGenPlaceholder);
-  uint32_t mode = 0;
-  (void) ge::AttrUtils::GetInt(op_desc_, kModeInArgsFirstField, mode);
-  bool inter_core_sync = false;
-  (void)ge::AttrUtils::GetBool(op_desc_, kAttrIntercoreSync, inter_core_sync);
-  need_sync_ = (mode == IS_MIX_FIRST_FIELD_MODE || inter_core_sync);
+  std::string core_type;
+  (void)ge::AttrUtils::GetStr(op_desc_, ATTR_NAME_CUBE_VECTOR_CORE_TYPE, core_type);
+  need_sync_ = (core_type == kCoreTypeMixEnhance) && (PlatformUtils::Instance().GetFftsMode() == FFTS_MODE_FFTS_PLUS);
+  need_sync_ |= op_desc_->HasAttr(ATTR_NAME_ALIAS_ENGINE_NAME);
   if (need_sync_) {
     FE_LOGD("Add ffts addr arg.");
     format_desc_.Append(ge::AddrType::FFTS_ADDR);

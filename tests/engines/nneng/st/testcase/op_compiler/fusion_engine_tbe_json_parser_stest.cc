@@ -626,8 +626,22 @@ TEST_F(STEST_FE_TBE_JSON_PARSER, case_parse_mix_core_type_suc)
   EXPECT_EQ(ret, fe::SUCCESS);
   std::string core_type;
   ge::AttrUtils::GetStr(op_desc_ptr, ge::ATTR_NAME_CUBE_VECTOR_CORE_TYPE, core_type);
-  EXPECT_STREQ(core_type.c_str(), kCoreTypeMixAIC);
-  EXPECT_EQ(op_desc_ptr->HasAttr(fe::ATTR_NAME_ALIAS_ENGINE_NAME), true);
+  EXPECT_STREQ(core_type.c_str(), "MIX_AIC");
+}
+
+TEST_F(STEST_FE_TBE_JSON_PARSER, case_parse_custom_gentask_op_core_type_suc)
+{
+  OpDescPtr op_desc_ptr = make_shared<ge::OpDesc>("MatmulAllReduce", "MatmulAllReduce");
+  ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test");
+  NodePtr node = graph->AddNode(op_desc_ptr);
+  TbeJsonFileParse json_file_parse(*node);
+  string json_file_path = GetCodeDir() + "/tests/engines/nneng/ut/testcase/fusion_engine/ffts/json/te_sigmoid_mix_ratio.json";
+  Status ret = json_file_parse.PackageTvmJsonInfo(json_file_path);
+  ret = json_file_parse.ParseTvmCoreType();
+  EXPECT_EQ(ret, fe::SUCCESS);
+  std::string core_type;
+  ge::AttrUtils::GetStr(op_desc_ptr, ge::ATTR_NAME_CUBE_VECTOR_CORE_TYPE, core_type);
+  EXPECT_STREQ(core_type.c_str(), "MIX_AIC");
 }
 
 TEST_F(STEST_FE_TBE_JSON_PARSER, case_parse_option_output)

@@ -44,13 +44,6 @@ Status MixL2TaskBuilder::FillContextData(const ge::NodePtr &node, const domi::Ff
   dst_ctx_def->set_non_tail_block_dim(src_ctx_def->non_tail_block_dim());
   dst_ctx_def->set_schem(src_ctx_def->schem());
   dst_ctx_def->set_args_format(src_ctx_def->args_format());
-  uint32_t mode = 0;
-  (void) ge::AttrUtils::GetInt(node->GetOpDesc(), kModeInArgsFirstField, mode);
-  bool inter_core_sync = false;
-  (void)ge::AttrUtils::GetBool(node->GetOpDesc(), kAttrIntercoreSync, inter_core_sync);
-  if (mode == fe::IS_MIX_FIRST_FIELD_MODE || inter_core_sync) {
-    dst_ctx_def->add_task_addr(0);
-  }
   for (int i = 0; i < src_ctx_def->task_addr_size(); ++i) {
     dst_ctx_def->add_task_addr(src_ctx_def->task_addr(i));
   }

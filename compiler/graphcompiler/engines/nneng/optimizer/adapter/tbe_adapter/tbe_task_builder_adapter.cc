@@ -779,7 +779,16 @@ Status TbeTaskBuilderAdapter::InitInputGenPlaceholder() {
 Status TbeTaskBuilderAdapter::InitInput() {
   const auto &op_type = op_desc_->GetType();
   const auto &op_name = op_desc_->GetName();
-
+  std::string core_type;
+  (void)ge::AttrUtils::GetStr(op_desc_, ATTR_NAME_CUBE_VECTOR_CORE_TYPE, core_type);
+  bool need_sync = (core_type == kCoreTypeMixEnhance) &&
+                   (PlatformUtils::Instance().GetFftsMode() == FFTS_MODE_FFTS_PLUS);
+  need_sync |= op_desc_->HasAttr(ATTR_NAME_ALIAS_ENGINE_NAME);
+  if (need_sync) {
+    FE_LOGD("Node[type=%s,name=%s]:Mix add sync addr.", op_type.c_str(), op_name.c_str());
+    input_addrs_.push_back(reinterpret_cast<void *>(0));
+    FeedArgsInfo(domi::ArgsInfo_ArgsType_INPUT, domi::ArgsInfo_ArgsFormat_DIRECT_ADDR, 0xFFFFU);
+  }
   std::string opt_mode;
   (void)ge::AttrUtils::GetStr(op_desc_, "optionalInputMode", opt_mode);
   if (opt_mode == "gen_placeholder") {
@@ -838,12 +847,6 @@ void TbeTaskBuilderAdapter::AppendGlobalData(vector<void *> &device_addrs) {
 }
 
 Status TbeTaskBuilderAdapter::Run(domi::TaskDef &task_def) {
-  domi::KernelDefWithHandle *kernel_def_with_handle = task_def.mutable_kernel_with_handle();
-  FE_CHECK_NOTNULL(kernel_def_with_handle);
-  for (auto &arg : kernel_args_info_) {
-    domi::ArgsInfo *arg_info = kernel_def_with_handle->add_args_info();
-    *arg_info = arg;
-  }
   const auto &op_type = op_desc_->GetType();
   const auto &op_name = op_desc_->GetName();
   FE_LOGD("Node[%s, %s]: start to run, input addrs size[%zu], output addrs size[%zu], input l1 addrs size[%zu].",
@@ -873,8 +876,24 @@ Status TbeTaskBuilderAdapter::Run(domi::TaskDef &task_def) {
                     op_name.c_str(), op_type.c_str(), ret);
     return FAILED;
   }
-
-  FE_LOGD("Node[type=%s,name=%s]: end to run.", op_type.c_str(), op_name.c_str());
+  if (task_def.type() == RT_MODEL_TASK_KERNEL) {
+    domi::KernelDef *kernel_def = task_def.mutable_kernel();
+    FE_CHECK_NOTNULL(kernel_def);
+    FE_LOGD("Node[%s, %s]:Task type[%d] append kernel", op_type.c_str(), op_name.c_str(), task_def.type());
+    for (auto &arg : kernel_args_info_) {
+      domi::ArgsInfo *arg_info = kernel_def->add_args_info();
+      *arg_info = arg;
+    }
+  } else {
+    domi::KernelDefWithHandle *kernel_def_with_handle = task_def.mutable_kernel_with_handle();
+    FE_CHECK_NOTNULL(kernel_def_with_handle);
+    FE_LOGD("Node[%s, %s]:Task type[%d] append kernel with handle", op_type.c_str(), op_name.c_str(), task_def.type());
+    for (auto &arg : kernel_args_info_) {
+      domi::ArgsInfo *arg_info = kernel_def_with_handle->add_args_info();
+      *arg_info = arg;
+    }
+  }
+  FE_LOGD("Node[%s, %s]: end to run.", op_type.c_str(), op_name.c_str());
   return SUCCESS;
 }
 }  // namespace fe
