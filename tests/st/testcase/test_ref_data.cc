@@ -1098,7 +1098,9 @@ TEST_F(RefDataSt, refdata_in_dynamic_graph_connect_knownshape_parittion) {
   std::vector<ge::Tensor> inputs;
   std::vector<ge::Tensor> outputs;
   ConstructInputOutputTensor(inputs, outputs);
+  dlog_setlevel(0,0,1);
   ret = session.RunGraphWithStreamAsync(graph_id, nullptr, inputs, outputs);
+  dlog_setlevel(0,3,1);
   EXPECT_EQ(ret, SUCCESS);
 
   // 6.校验结果

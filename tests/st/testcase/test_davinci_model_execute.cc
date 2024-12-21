@@ -2404,11 +2404,12 @@ TEST_F(DavinciModelTest, davinci_model_execute_with_aicpu_deploy_host) {
   EXPECT_TRUE(AttrUtils::SetInt(ge_model, MODEL_ATTR_TASK_GEN_HOST_SVM_BASE_ADDR, kMemoryHostSVMFeatureMapLogicBase));
 
   EXPECT_NE(ge_model, nullptr);
+  dlog_setlevel(0,0,1);
 
   {
     // Test LoadModelOnline
     GeRootModelPtr ge_root_model = MakeShared<GeRootModel>();
-  ge_root_model->Initialize(graph);
+    ge_root_model->Initialize(graph);
     auto flow_root_model = MakeShared<FlowModel>(graph);
     flow_root_model->AddSubModel(ge_root_model);
     ge_root_model->SetSubgraphInstanceNameToModel(graph->GetName(), ge_model);
@@ -2426,6 +2427,7 @@ TEST_F(DavinciModelTest, davinci_model_execute_with_aicpu_deploy_host) {
     EXPECT_EQ(model_executor.UnloadGraph(flow_root_model, graph_id), SUCCESS);
     EXPECT_EQ(model_executor.Finalize(), SUCCESS);
   }
+  dlog_setlevel(0,3,1);
 }
 
 TEST_F(DavinciModelTest, davinci_model_execute_with_aicpu_queue) {
@@ -4664,7 +4666,7 @@ TEST_F(DavinciModelTest, CalculateUpdateModelParamTiling_test) {
   uint32_t active_base_len = 512 * 8;
   uint32_t index_len = 32 * 1024;
   uint32_t block_dim{0};
-  mam.CalculateUpdateModelParamTiling(tiling, active_base_len, index_len, block_dim);
+  mam.CalculateUpdateModelParamTiling(active_base_len, index_len, block_dim, tiling);
   EXPECT_EQ(tiling.totalActiveBaseTblCnt, 1024);
   EXPECT_EQ(tiling.blockCnt, 2048);
   EXPECT_EQ(tiling.tileCnt, 2048);
@@ -4674,7 +4676,7 @@ TEST_F(DavinciModelTest, CalculateUpdateModelParamTiling_test) {
   EXPECT_EQ(tiling.lastTileNum, 1);
   EXPECT_EQ(block_dim, 4);
   index_len = 128 * 1024;
-  mam.CalculateUpdateModelParamTiling(tiling, active_base_len, index_len, block_dim);
+  mam.CalculateUpdateModelParamTiling(active_base_len, index_len, block_dim,tiling);
   EXPECT_EQ(tiling.totalActiveBaseTblCnt, 1024);
   EXPECT_EQ(tiling.blockCnt, 2368);
   EXPECT_EQ(tiling.tileCnt, 2368);

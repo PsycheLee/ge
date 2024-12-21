@@ -868,6 +868,18 @@ TEST_F(UtestGeApi, LoadGraph_with_graph_id) {
   EXPECT_EQ(GEFinalize(), SUCCESS);
 }
 
+TEST_F(UtestGeApi, Test_ExecuteGraphWithStreamWithGeProfilingEnable) {
+  std::map<std::string, std::string> options_init;
+  EXPECT_EQ(GEInitialize(options_init), SUCCESS);
+
+  Session session(options_init);
+
+  vector<gert::Tensor> inputs;
+  vector<gert::Tensor> outputs;
+  session.is_dump_to_std_enable_ = true;
+  EXPECT_EQ(session.ExecuteGraphWithStreamAsync(10, nullptr, inputs, outputs), FAILED);
+  EXPECT_EQ(GEFinalize(), SUCCESS);
+}
 
 TEST_F(UtestGeApi, Test_LoadGraphApi) {
   uint32_t graph_id = 1;
