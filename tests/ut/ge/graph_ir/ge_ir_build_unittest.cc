@@ -1458,14 +1458,10 @@ TEST(UtestIrBuild, aclgrphBuildInitializeCheckJitCompileTrue) {
 
 TEST(UtestIrBuild, check_dynamic_dims_input_shape_valid_test) {
   std::map<std::string, std::vector<int64_t>> shape_map;
-  std::string input_format;
   std::string dynamic_dims;
   std::vector<int64_t> shape = {1, 3, 224,224};
   shape_map.insert(map<std::string, std::vector<int64_t>>::value_type ("NCHW", shape));
-  auto ret = ge::CheckDynamicDimsInputShapeValid(shape_map, input_format, dynamic_dims);
-  EXPECT_EQ(ret, false);
-  input_format = "ND";
-  ret = ge::CheckDynamicDimsInputShapeValid(shape_map, input_format, dynamic_dims);
+  auto ret = ge::CheckDynamicDimsInputShapeValid(shape_map, dynamic_dims);
   EXPECT_EQ(ret, false);
 }
 
@@ -1748,16 +1744,6 @@ TEST(UtestIrCommon, CheckDynamicBatchSizeInputShapeValidTest) {
   std::string dynamic_batch_size = "1";
 
   bool ret = CheckDynamicBatchSizeInputShapeValid(shape_map, dynamic_batch_size);
-  EXPECT_EQ(ret, false);
-}
-
-TEST(UtestIrCommon, CheckDynamicDimsInputShapeValidTest) {
-  map<string, vector<int64_t>> shape_map;
-  shape_map.insert(std::pair<string, vector<int64_t>>("data", {}));
-  std::string input_format = "ND";
-  std::string dynamic_dims;
-
-  bool ret = CheckDynamicDimsInputShapeValid(shape_map, input_format, dynamic_dims);
   EXPECT_EQ(ret, false);
 }
 

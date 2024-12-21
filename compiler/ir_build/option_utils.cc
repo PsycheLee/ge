@@ -323,15 +323,7 @@ bool CheckDynamicImagesizeInputShapeValid(std::map<std::string, std::vector<int6
 }
 
 bool CheckDynamicDimsInputShapeValid(const std::map<std::string, std::vector<int64_t>> &shape_map,
-                                     std::string input_format, std::string &dynamic_dims) {
-  if (input_format != "ND") {
-    ErrorManager::GetInstance().ATCReportErrMessage(
-        "E10001", {"parameter", "value", "reason"},
-        {"--input_format", input_format.c_str(), "input_format must be ND when set dynamic_dims"});
-    GELOGE(ge::PARAM_INVALID, "[Check][DynamicDimsInputShape]--input_format must be ND when set dynamic_dims.");
-    return false;
-  }
-
+                                     std::string &dynamic_dims) {
   int32_t dynamic_dim = 0;
   for (auto &info_shapes : shape_map) {
     auto &shapes = info_shapes.second;
@@ -717,7 +709,7 @@ Status CheckDynamicInputParamValid(std::string &dynamic_batch_size, std::string 
     }
   }
   if (!dynamic_dims.empty()) {
-    if (!CheckDynamicDimsInputShapeValid(shape_map, input_format, dynamic_dims)) {
+    if (!CheckDynamicDimsInputShapeValid(shape_map, dynamic_dims)) {
       GELOGE(ge::PARAM_INVALID, "[Check][DynamicDimsInputShape]: %s of input shape: %s failed.", dynamic_dims.c_str(),
              input_shape.c_str());
       return ge::PARAM_INVALID;

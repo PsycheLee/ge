@@ -2365,7 +2365,8 @@ void KernelTaskInfo::InitDumpArgs(const size_t offset) {
   }
 
   if (!args_format_holder_.arg_descs.empty() && cust_to_relevant_offset_.empty()) {
-    dump_flag_ = RT_KERNEL_DEFAULT;
+    // tiling下沉的aicpu task不需要上报dump信息
+    dump_flag_ = (kernel_type_ == ccKernelType::CUST_AI_CPU) ? RT_KERNEL_CUSTOM_AICPU : RT_KERNEL_DEFAULT;
     return;
   }
 

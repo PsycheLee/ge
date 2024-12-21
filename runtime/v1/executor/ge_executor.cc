@@ -28,6 +28,7 @@
 #include "common/plugin/plugin_manager.h"
 #include "graph/opsproto_manager.h"
 #include "register/opp_so_manager.h"
+#include "register/op_lib_register_impl.h"
 #include "local_engine/engine/host_cpu_engine.h"
 #include "runtime/base.h"
 #include "runtime/config.h"
@@ -269,6 +270,7 @@ Status GeExecutor::Initialize(const std::map<std::string, std::string> &options)
   }
 
   GELOGI("Init GeExecutor begin.");
+  GE_ASSERT_GRAPH_SUCCESS(OpLibRegistry::GetInstance().PreProcessForCustomOp());
   OpTilingManager::GetInstance().LoadSo();
 
   const std::string path_base = GetModelPath();

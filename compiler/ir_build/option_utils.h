@@ -52,7 +52,7 @@ bool CheckDynamicImagesizeInputShapeValid(std::map<std::string, std::vector<int6
                                           const std::string &input_format, std::string &dynamic_image_size);
 
 bool CheckDynamicDimsInputShapeValid(const std::map<std::string, std::vector<int64_t>> &shape_map,
-                                     std::string input_format, std::string &dynamic_dims);
+                                     std::string &dynamic_dims);
 
 bool CheckAndParseDynamicDims(int32_t dynamic_dim_num, std::string &dynamic_dims);
 

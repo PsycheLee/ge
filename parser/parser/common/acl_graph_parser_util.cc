@@ -35,6 +35,7 @@
 #include "tbe_plugin_loader.h"
 #include "mmpa/mmpa_api.h"
 #include "register/opp_so_manager.h"
+#include "register/op_lib_register_impl.h"
 
 using google::protobuf::io::CodedInputStream;
 using google::protobuf::io::FileInputStream;
@@ -216,7 +217,7 @@ domi::Status AclGraphParserUtil::AclParserInitialize(const std::map<std::string,
     GELOGW("AclParserInitialize is called more than once");
     return SUCCESS;
   }
-
+  GE_ASSERT_GRAPH_SUCCESS(OpLibRegistry::GetInstance().PreProcessForCustomOp());
   // load custom op plugin
   TBEPluginLoader::Instance().LoadPluginSo(options);
 

@@ -901,7 +901,7 @@ Status PhysicalMemoryAllocator::Finalize(uint8_t *const va, size_t size) {
     }
 
     if (physical_memory.handle != nullptr) {
-      (void) rtFreePhysical(physical_memory.handle);
+      (void) rtFreePhysicalV2(physical_memory.handle);
       physical_memory.handle = nullptr;
       physical_memory_size_ -= page_size_;
       HP_LOGI("rtFreePhysical success pa_index:%zu, current physical memory size:%zu.",
@@ -950,7 +950,7 @@ Status PhysicalMemoryAllocator::MallocPhysical(const std::string &purpose, size_
 
   // 没有空闲内存尝试新分配
   rtDrvMemHandle_t *handle = nullptr;
-  if (rtMallocPhysical(&handle, page_size_, &prop_, 0U) != RT_ERROR_NONE) {
+  if (rtMallocPhysicalV2(&handle, page_size_, &prop_, 0U) != RT_ERROR_NONE) {
     REPORT_INNER_ERROR("E19999", "call rtMallocPhysical failed, size:%zu.", page_size_);
     GELOGE(FAILED, "call rtMallocPhysical failed, size:%zu.", page_size_);
     return FAILED;
@@ -998,7 +998,7 @@ Status PhysicalMemoryAllocator::MapMem(void *const va, size_t pa_index) {
     HP_LOGI("pa_index:%zu addr:%p has been mapped.", pa_index, *it);
     return SUCCESS;
   }
-  if (rtMapMem(va, page_size_, 0U, physical_memory.handle, 0U) != RT_ERROR_NONE) {
+  if (rtMapMemV2(va, page_size_, 0U, physical_memory.handle, 0U) != RT_ERROR_NONE) {
     REPORT_INNER_ERROR("E19999", "call rtMapMem failed, map_addr:%p.", va);
     GELOGE(FAILED, "call rtMapMem failed, map_addr:%p.", va);
     return FAILED;

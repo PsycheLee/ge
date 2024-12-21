@@ -39,6 +39,7 @@
 #include "graph/preprocess/root_graph_builder.h"
 #include "utils/file_utils.h"
 #include "register/optimization_option_registry.h"
+#include "register/op_lib_register_impl.h"
 
 namespace {
 using json = nlohmann::json;
@@ -1303,7 +1304,7 @@ static Status ConvertModelToJson(int32_t fwk_type, const std::string &model_file
     ret = ConvertOm(model_file.c_str(), json_file.c_str(), true);
     return ret;
   }
-
+  GE_ASSERT_GRAPH_SUCCESS(OpLibRegistry::GetInstance().PreProcessForCustomOp());
   // Need to save caffe.proto path
   SaveCustomCaffeProtoPath();
 
@@ -1687,7 +1688,7 @@ Status GenerateSingleOp(const std::string& json_file_path) {
     return FAILED;
   }
   GE_ASSERT_SUCCESS(CheckAllowHF32ParamValid(FLAGS_allow_hf32), "[Check][AllowHF32]failed!");
-
+  GE_ASSERT_GRAPH_SUCCESS(OpLibRegistry::GetInstance().PreProcessForCustomOp());
   std::map<std::string, std::string> options;
   // need to be changed when ge.ini plan is done
   SetEnvForSingleOp(options);
@@ -1765,6 +1766,7 @@ Status GenerateOmModel() {
                    "quotation marks (\") to enclose each argument such as out_nodes, input_shape, dynamic_image_size");
 
 #if !defined(__ANDROID__) && !defined(ANDROID)
+  GE_ASSERT_GRAPH_SUCCESS(OpLibRegistry::GetInstance().PreProcessForCustomOp());
   // Load custom operator Library
   LoadCustomOpLib(true);
   SaveCustomCaffeProtoPath();

@@ -30,6 +30,7 @@
 #include "graph/ge_tensor.h"
 #include "graph/opsproto_manager.h"
 #include "register/opp_so_manager.h"
+#include "register/op_lib_register_impl.h"
 #include "graph/passes/control_flow_and_stream/data_pass.h"
 #include "graph/passes/feature/net_output_pass.h"
 #include "graph/shape_refiner.h"
@@ -301,7 +302,7 @@ static graphStatus aclgrphBuildInitializeImpl(std::map<std::string, std::string>
   SetDefaultHostEnvOsAndHostEnvCpu(global_options[OPTION_HOST_ENV_OS], global_options[OPTION_HOST_ENV_CPU]);
   SetJitCompileTrue(global_options);
   SetBuildGraphModeOffline(global_options);
-  // check suppored global options
+  // check supported global options
   if (IrbuildCheckSupportedGlobalOptions(global_options) != GRAPH_SUCCESS) {
     GELOGW("[Check][Supported Global Options] falied!");
   }
@@ -325,7 +326,7 @@ static graphStatus aclgrphBuildInitializeImpl(std::map<std::string, std::string>
   }
   // print global option map
   ge::PrintOptionMap(global_options, "global option");
-
+  GE_ASSERT_GRAPH_SUCCESS(OpLibRegistry::GetInstance().PreProcessForCustomOp());
   LoadOpsProto();
   GE_ASSERT_SUCCESS(CustomPassHelper::Instance().Load());
 
