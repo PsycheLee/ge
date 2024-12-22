@@ -101,11 +101,7 @@ std::string GenCheckInputCoverFunc(uint32_t tiling_id, uint32_t input_idx,
   codes += "    uint64_t input_size = context->GetInputShape(" + std::to_string(input_idx) +
            ")->GetStorageShape().GetDimNum();\n";
   codes += "    uint32_t cover_cnt = 0;\n";
-  codes += "    bool *axis_map = new(std::nothrow) bool[input_size];\n";
-  codes += "    if (axis_map == nullptr) {\n";
-  codes += "      OP_LOGW(OP_NAME, \"Create axis_map for input " + std::to_string(input_idx) + " failed.\");\n";
-  codes += "      return false;\n";
-  codes += "    }\n";
+  codes += "    bool* axis_map = bool_space_;\n";
   codes += "    for (uint32_t i = 0; i < input_size; ++i) {\n";
   codes += "      axis_map[i] = false;\n";
   codes += "    }\n";
@@ -122,7 +118,6 @@ std::string GenCheckInputCoverFunc(uint32_t tiling_id, uint32_t input_idx,
   codes += "    for (uint32_t i = 0; i < input_size; ++i) {\n";
   codes += "      cover_cnt += axis_map[i] ? 1 : 0;\n";
   codes += "    }\n";
-  codes += "    delete[] axis_map;\n";
   codes += "    return cover_cnt == input_size;\n";
   codes += "  }\n";
   return codes;
@@ -330,15 +325,23 @@ Status ExtraInfoGenerator::WriteCheckCoverFunc(const ArgsManager &args_manager, 
   CodePrinter printer;
   std::string func_code;
   func_code += "  bool TilingVarsCoverCheck(gert::TilingContext *context) override {\n";
+  func_code += "    uint64_t input_size = 0;\n";
+  for (const auto pair : axis_map) {
+    func_code += "    input_size = Max(context->GetInputShape(" + std::to_string(pair.first) +
+           ")->GetStorageShape().GetDimNum(), input_size);\n";
+  }
+  func_code += "    bool_space_ = new bool[input_size];\n";
   for (const auto pair : axis_map) {
     printer.AddLine(GenCheckInputCoverFunc(tiling_id, pair.first, pair.second));
     func_code +=
         "    if (!CheckInput" + std::to_string(pair.first) + "Cover(context)) {\n";
     func_code += "      OP_LOGW(OP_NAME, \"Map for input " + std::to_string(pair.first) + " cannot cover all axis.\");\n";
+    func_code += "      delete[] bool_space_;\n";
     func_code += "      return false;\n";
     func_code += "    }\n";
   }
   func_code += "    OP_LOGD(OP_NAME, \"TilingVarsCoverCheck success.\");\n";
+  func_code += "    delete[] bool_space_;\n";
   func_code += "    return true;\n";
   func_code += "  }\n";
   printer.AddLine(func_code);

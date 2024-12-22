@@ -73,6 +73,8 @@ namespace att
     std::string GenAnnotation(FuncType func_type);
     std::string GenDiffAnnotation(FuncType func_type);
     std::string GetWeightedDiff(FuncType func_type);
+    std::string InitiateMemoryPool();
+    std::string GenMemoryPool();
     std::string InitiateValue();
     std::string InitiateDefInputs();
     std::string GenClassAnotataion();

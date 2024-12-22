@@ -791,50 +791,48 @@ std::string GeneralSolverGen::GenDTInit() {
 }
 
 std::string GeneralSolverGen::InitiateValue() {
-  std::string upper_expr;
-  std::string lower_expr;
-  std::string init_expr;
-  std::string update_last;
+  const uint32_t init_offset = 4;
+  std::vector<std::string> upper_expr;
+  std::vector<std::string> lower_expr;
+  std::vector<std::string> init_expr;
+  std::vector<std::string> update_last;
   std::string codes = "";
-  for (size_t i = 0u; i < search_args_.size(); i++) {
+  size_t num_var = search_args_.size();
+  for (size_t i = 0u; i < num_var; i++) {
     if (min_value_[search_args_[i]] == nullptr || max_value_[search_args_[i]] == nullptr) {
       continue;
     }
     if (fixed_args_.find(i) == fixed_args_.end()) {
-      if (i != 0) {
-        upper_expr += ", ";
-        lower_expr += ", ";
-        init_expr += ", ";
-        update_last += ", ";
-      }
       std::string max_value_str = "static_cast<uint64_t>(" + max_value_[search_args_[i]]->Str() + ")";
-      upper_expr += max_value_str;
-      lower_expr += "static_cast<uint64_t>(" + min_value_[search_args_[i]]->Str() + ")";
-      init_expr +=
-          init_value_.empty() ? max_value_str : ("static_cast<uint64_t>(" + init_value_[search_args_[i]]->Str() + ")");
-      update_last += innest_dim_[i] ? "true" : "false";
+      upper_expr.emplace_back(max_value_str);
+      lower_expr.emplace_back("static_cast<uint64_t>(" + min_value_[search_args_[i]]->Str() + ")");
+      init_expr.emplace_back(
+          init_value_.empty() ? max_value_str : ("static_cast<uint64_t>(" + init_value_[search_args_[i]]->Str() + ")"));
+      update_last.emplace_back(innest_dim_[i] ? "true" : "false");
     }
   }
-  codes += AddAnotationLine("(可修改参数) 待求解变量的初始值,算法趋向于求初始值附近的局部最优解\n", "    ");
-  codes += "    uint64_t init_vars[num_var] = {" + init_expr + "};\n";
-  codes += AddAnotationLine(
-      "(可修改参数) 待求解变量的上界,过大的上界将导致搜索范围与耗时增加,过小的上界更有可能获得较差的局部最优解\n",
-      "    ");
-  codes += "    uint64_t upper_bound[num_var] = {" + upper_expr + "};\n";
-  codes += AddAnotationLine(
-      "(可修改参数) 待求解变量的下界,过小的下界将导致搜索范围与耗时增加,过大的下界更有可能获得较差的局部最优解\n",
-      "    ");
-  codes += "    uint64_t lower_bound[num_var] = {" + lower_expr + "};\n";
+  codes += AddAnotationLine("可修改参数:待求解变量的上界,过大的上界将导致搜索范围与耗时增加,过小的上界更有可能获得较差的局部最优解\n", "    ");
+  for (size_t i = 0u; i < upper_expr.size(); i++) {
+    codes += "    uint_space[" + std::to_string(i) + "] = " + upper_expr[i] + ";\n";
+  }
+  codes += AddAnotationLine("可修改参数:待求解变量的下界,过小的下界将导致搜索范围与耗时增加,过大的下界更有可能获得较差的局部最优解\n", "    ");
+  for (size_t i = 0u; i < lower_expr.size(); i++) {
+    codes += "    uint_space[" + std::to_string(i + upper_expr.size()) + "] = " + lower_expr[i] + ";\n";
+  }
+  codes += AddAnotationLine("可修改参数:待求解变量的初始值,算法趋向于求初始值附近的局部最优解\n", "    ");
+  for (size_t i = 0u; i < init_expr.size(); i++) {
+    codes += "    uint_space[" + std::to_string(i + init_offset * upper_expr.size()) + "] = " + init_expr[i] + ";\n";
+  }
+  codes += "    uint64_t* upper_bound = uint_space;\n";
+  codes += "    uint64_t* lower_bound = uint_space + " + std::to_string(num_var) + ";\n";
+  codes += "    uint64_t* init_vars = uint_space + " + std::to_string(init_offset * num_var) + ";\n";
   if (open_dt_ && !training_) {
     codes += GenDTInit();
   }
-  codes += AddAnotationLine("(可修改参数) 最后更新的待求解变量,设置为true的对应变量会更接近初始值\n", "    ");
-  codes += "    bool update_last[num_var] = {" + update_last + "};\n";
-  codes += AddAnotationLine("初始化解的个数为0\n", "    ");
-  codes += "    int32_t solution_num = 0;\n";
-  codes += AddAnotationLine("为求解器的输出分配内存\n", "    ");
-  codes += "    uint64_t* solution = new(std::nothrow) uint64_t[num_var * cfg.top_num];\n";
-  codes += GenCheckNull("solution", "    ");
+  codes += AddAnotationLine("可修改参数:最后更新的待求解变量,设置为true的对应变量会更接近初始值\n", "    ");
+  for (size_t i = 0u; i < update_last.size(); i++) {
+    codes += "    bool_space[" + std::to_string(i) + "] = " + update_last[i] + ";\n";
+  }
   return codes;
 }
 
@@ -881,6 +879,67 @@ std::string GeneralSolverGen::InitiateDefInputs() {
   return codes;
 }
 
+std::string GeneralSolverGen::InitiateMemoryPool() {
+  std::string codes;
+  codes += "    size_t uint_size = 6 * num_var * sizeof(uint64_t);\n";
+  codes += "    size_t double_size = 2 * (num_leq + num_var) * sizeof(double);\n";
+  codes += "    size_t bool_size = 2 * num_var * sizeof(bool);\n";
+  codes += "    size_t VarVal_size = sizeof(VarVal) + (sizeof(uint64_t) * num_var);\n";
+  codes += "    size_t total_VarVal_size = (2 * cfg_top_num + 1) * VarVal_size;\n";
+  codes += "    size_t ret_size = num_var * cfg_top_num * sizeof(uint64_t);\n";
+  codes += "    size_t visited_size = num_var * cfg_iterations * sizeof(uint64_t);\n";
+  codes += "    void* memory_pool = malloc(uint_size + double_size + bool_size"
+                    " + sizeof(VarInfo) + sizeof(ConsInfo)"
+                    " + sizeof(Momentum) + total_VarVal_size + sizeof(Result)"
+                    " + ret_size + visited_size + sizeof(VisitedNode));\n";
+  codes += "    size_t offset_uint = 0;\n";
+  codes += "    size_t offset_double = offset_uint + uint_size;\n";
+  codes += "    size_t offset_bool = offset_double + double_size;\n";
+  codes += "    size_t offset_var_info = offset_bool + bool_size;\n";
+  codes += "    size_t offset_cons_info = offset_var_info + sizeof(VarInfo);\n";
+  codes += "    size_t offset_momentum = offset_cons_info + sizeof(ConsInfo);\n";
+  codes += "    size_t offset_varVal = offset_momentum + sizeof(Momentum);\n";
+  codes += "    size_t offset_temp = offset_varVal + VarVal_size;\n";
+  codes += "    size_t offset_solution = offset_temp + cfg_top_num * VarVal_size;\n";
+  codes += "    size_t offset_result = offset_solution + cfg_top_num * VarVal_size;\n";
+  codes += "    size_t offset_ret = offset_result + sizeof(Result);\n";
+  codes += "    size_t offset_visited = offset_ret + ret_size;\n";
+  codes += "    size_t offset_node = offset_ret + visited_size;\n";
+  return codes;
+}
+
+std::string GeneralSolverGen::GenMemoryPool() {
+  std::string codes;
+  codes += InitiateMemoryPool();
+  codes += "    uint64_t* uint_space = (uint64_t*)((char*)memory_pool + offset_uint);\n";
+  codes += "    double* double_space = (double*)((char*)memory_pool + offset_double);\n";
+  codes += "    bool* bool_space = (bool*)((char*)memory_pool + offset_bool);\n";
+  codes += InitiateValue();
+  codes += "    VarInfo* var_info = (VarInfo*)((char*)memory_pool + offset_var_info);\n";
+  codes += "    ConsInfo* cons_info = (ConsInfo*)((char*)memory_pool + offset_cons_info);\n";
+  codes += "    Momentum* momentum = (Momentum*)((char*)memory_pool + offset_momentum);\n";
+  codes += "    VarVal* varval;\n";
+  codes += "    size_t offset;\n";
+  codes += "    for (int i = 0; i < 2 * cfg_top_num + 1; i++) {\n";
+  codes += "        offset = offset_varVal + i * VarVal_size;\n";
+  codes += "        varval = (VarVal*)((char*)memory_pool + offset);\n";
+  codes += "        varval->var_num = num_var;\n";
+  codes += "        varval->vars = (uint64_t*)((char*)memory_pool + offset + sizeof(VarVal));\n";
+  codes += "    }\n";
+  codes += "    Result* result = (Result*)((char*)memory_pool + offset_result);\n";
+  codes += "    uint64_t* solution = (uint64_t*)((char*)memory_pool + offset_ret);\n";
+  codes += "    uint64_t* visited_head = (uint64_t*)((char*)memory_pool + offset_visited);\n";
+  codes += "    VisitedNode* visited_node = (VisitedNode*)((char*)memory_pool + offset_node);\n";
+  
+  codes += "    var_info->SetVarInfo(num_var, uint_space, bool_space);\n";
+  codes += "    cons_info->SetConsInfo(num_leq, double_space);\n";
+  codes += "    momentum->SetMomentum(num_var, num_leq, double_space, bool_space);\n";
+  codes += "    result->SetResult(cfg_top_num, num_var, (VarVal*)((char*)memory_pool + offset_varVal),"
+                    "((char*)memory_pool + offset_temp), ((char*)memory_pool + offset_solution));\n";
+  codes += "    visited_node->SetVisitedNode(num_var, visited_head);\n";
+  return codes;
+}
+
 bool GeneralSolverGen::CreateInput() {
   uint32_t idx = 0;
   std::string add_log;
@@ -908,16 +967,17 @@ bool GeneralSolverGen::CreateInput() {
   }
   invokeCodes_ += "    OP_LOGD(OP_NAME, \"The number of variable is %d(" + search_arg_str +
                   "), the number of constraints is %d.\", num_var, num_leq);\n";
-  invokeCodes_ += InitiateValue();
+  invokeCodes_ += AddAnotationLine("初始化解的个数为0\n", "    ");
+  invokeCodes_ += "    int32_t solution_num = 0;\n";
+  invokeCodes_ += GenMemoryPool();
   invokeCodes_ += AddAnotationLine("通用求解器的输入参数\n", "    ");
   invokeCodes_ += "    SolverInput input;\n";
-  invokeCodes_ += "    input.var_num = num_var;\n";
-  invokeCodes_ += "    input.leq_num = num_leq;\n";
   invokeCodes_ += "    input.corenum = corenum_;\n";
-  invokeCodes_ += "    input.cur_vars = init_vars;\n";
-  invokeCodes_ += "    input.upper_bound = upper_bound;\n";
-  invokeCodes_ += "    input.lower_bound = lower_bound;\n";
-  invokeCodes_ += "    input.update_last = update_last;\n";
+  invokeCodes_ += "    input.var_info = var_info;\n";
+  invokeCodes_ += "    input.cons_info = cons_info;\n";
+  invokeCodes_ += "    input.momentum = momentum;\n";
+  invokeCodes_ += "    input.result = result;\n";
+  invokeCodes_ += "    input.visited_node = visited_node;\n";
   invokeCodes_ += add_log;
   invokeCodes_ += "\n";
   return true;
@@ -940,16 +1000,14 @@ bool GeneralSolverGen::RunSolver(bool is_dt) {
       invokeCodes_ += "                output_tilings.emplace_back(solution[" + std::to_string(i) + "]);\n";
     }
   }
-  invokeCodes_ += "                delete[] solution;\n";
+  invokeCodes_ += "                free(memory_pool);\n";
   invokeCodes_ += "                OP_LOGD(OP_NAME, \"The solver executed successfully.\");\n";
   invokeCodes_ += "                return true;\n";
   invokeCodes_ += "            }\n";
   invokeCodes_ += "            OP_LOGW(OP_NAME, \"Failed to find any solution.\");\n";
   invokeCodes_ += "        }\n";
   invokeCodes_ += "    }\n";
-  invokeCodes_ += "    if (solution != nullptr) {\n";
-  invokeCodes_ += "        delete[] solution;\n";
-  invokeCodes_ += "    }\n";
+  invokeCodes_ += "    free(memory_pool);\n";
   return true;
 }
 

@@ -256,38 +256,78 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_02, test_create_input) {
   expect_codes += "    int32_t num_leq = 2;\n";
   expect_codes +=
       "    OP_LOGD(OP_NAME, \"The number of variable is %d(x0, x1), the number of constraints is %d.\", num_var, num_leq);\n";
-  expect_codes += "    // (可修改参数) 待求解变量的初始值,算法趋向于求初始值附近的局部最优解\n";
-  expect_codes +=
-      "    uint64_t init_vars[num_var] = {static_cast<uint64_t>((2 * a)), static_cast<uint64_t>((2 * a))};\n";
-  expect_codes +=
-      "    // (可修改参数) "
-      "待求解变量的上界,过大的上界将导致搜索范围与耗时增加,过小的上界更有可能获得较差的局部最优解\n";
-  expect_codes +=
-      "    uint64_t upper_bound[num_var] = {static_cast<uint64_t>((2 * a)), static_cast<uint64_t>((2 * a))};\n";
-  expect_codes +=
-      "    // (可修改参数) "
-      "待求解变量的下界,过小的下界将导致搜索范围与耗时增加,过大的下界更有可能获得较差的局部最优解\n";
-  expect_codes += "    uint64_t lower_bound[num_var] = {static_cast<uint64_t>(1), static_cast<uint64_t>(1)};\n";
-  expect_codes += "    // (可修改参数) 最后更新的待求解变量,设置为true的对应变量会更接近初始值\n";
-  expect_codes += "    bool update_last[num_var] = {true, false};\n";
   expect_codes += "    // 初始化解的个数为0\n";
   expect_codes += "    int32_t solution_num = 0;\n";
-  expect_codes += "    // 为求解器的输出分配内存\n";
-  expect_codes += "    uint64_t* solution = new(std::nothrow) uint64_t[num_var * cfg.top_num];\n";
-  expect_codes += "    if (solution == nullptr)\n";
-  expect_codes += "    {\n";
-  expect_codes += "        OP_LOGW(OP_NAME, \"Create solution failed.\");\n";
-  expect_codes += "        return false;\n";
+  expect_codes += "    size_t uint_size = 6 * num_var * sizeof(uint64_t);\n";
+  expect_codes += "    size_t double_size = 2 * (num_leq + num_var) * sizeof(double);\n";
+  expect_codes += "    size_t bool_size = 2 * num_var * sizeof(bool);\n";
+  expect_codes += "    size_t VarVal_size = sizeof(VarVal) + (sizeof(uint64_t) * num_var);\n";
+  expect_codes += "    size_t total_VarVal_size = (2 * cfg_top_num + 1) * VarVal_size;\n";
+  expect_codes += "    size_t ret_size = num_var * cfg_top_num * sizeof(uint64_t);\n";
+  expect_codes += "    size_t visited_size = num_var * cfg_iterations * sizeof(uint64_t);\n";
+  expect_codes += "    void* memory_pool = malloc(uint_size + double_size + bool_size"
+                      " + sizeof(VarInfo) + sizeof(ConsInfo) + sizeof(Momentum)"
+                      " + total_VarVal_size + sizeof(Result) + ret_size"
+                      " + visited_size + sizeof(VisitedNode));\n";
+  expect_codes += "    size_t offset_uint = 0;\n";
+  expect_codes += "    size_t offset_double = offset_uint + uint_size;\n";
+  expect_codes += "    size_t offset_bool = offset_double + double_size;\n";
+  expect_codes += "    size_t offset_var_info = offset_bool + bool_size;\n";
+  expect_codes += "    size_t offset_cons_info = offset_var_info + sizeof(VarInfo);\n";
+  expect_codes += "    size_t offset_momentum = offset_cons_info + sizeof(ConsInfo);\n";
+  expect_codes += "    size_t offset_varVal = offset_momentum + sizeof(Momentum);\n";
+  expect_codes += "    size_t offset_temp = offset_varVal + VarVal_size;\n";
+  expect_codes += "    size_t offset_solution = offset_temp + cfg_top_num * VarVal_size;\n";
+  expect_codes += "    size_t offset_result = offset_solution + cfg_top_num * VarVal_size;\n";
+  expect_codes += "    size_t offset_ret = offset_result + sizeof(Result);\n";
+  expect_codes += "    size_t offset_visited = offset_ret + ret_size;\n";
+  expect_codes += "    size_t offset_node = offset_ret + visited_size;\n";
+  expect_codes += "    uint64_t* uint_space = (uint64_t*)((char*)memory_pool + offset_uint);\n";
+  expect_codes += "    double* double_space = (double*)((char*)memory_pool + offset_double);\n";
+  expect_codes += "    bool* bool_space = (bool*)((char*)memory_pool + offset_bool);\n";
+  expect_codes += "    // 可修改参数:待求解变量的上界,过大的上界将导致搜索范围与耗时增加,过小的上界更有可能获得较差的局部最优解\n";
+  expect_codes += "    uint_space[0] = static_cast<uint64_t>((2 * a));\n";
+  expect_codes += "    uint_space[1] = static_cast<uint64_t>((2 * a));\n";
+  expect_codes += "    // 可修改参数:待求解变量的下界,过小的下界将导致搜索范围与耗时增加,过大的下界更有可能获得较差的局部最优解\n";
+  expect_codes += "    uint_space[2] = static_cast<uint64_t>(1);\n";
+  expect_codes += "    uint_space[3] = static_cast<uint64_t>(1);\n";
+  expect_codes += "    // 可修改参数:待求解变量的初始值,算法趋向于求初始值附近的局部最优解\n";
+  expect_codes += "    uint_space[8] = static_cast<uint64_t>((2 * a));\n";
+  expect_codes += "    uint_space[9] = static_cast<uint64_t>((2 * a));\n";
+  expect_codes += "    uint64_t* upper_bound = uint_space;\n";
+  expect_codes += "    uint64_t* lower_bound = uint_space + 2;\n";
+  expect_codes += "    uint64_t* init_vars = uint_space + 8;\n";
+  expect_codes += "    // 可修改参数:最后更新的待求解变量,设置为true的对应变量会更接近初始值\n";
+  expect_codes += "    bool_space[0] = true;\n";
+  expect_codes += "    bool_space[1] = false;\n";
+  expect_codes += "    VarInfo* var_info = (VarInfo*)((char*)memory_pool + offset_var_info);\n";
+  expect_codes += "    ConsInfo* cons_info = (ConsInfo*)((char*)memory_pool + offset_cons_info);\n";
+  expect_codes += "    Momentum* momentum = (Momentum*)((char*)memory_pool + offset_momentum);\n";
+  expect_codes += "    VarVal* varval;\n";
+  expect_codes += "    size_t offset;\n";
+  expect_codes += "    for (int i = 0; i < 2 * cfg_top_num + 1; i++) {\n";
+  expect_codes += "        offset = offset_varVal + i * VarVal_size;\n";
+  expect_codes += "        varval = (VarVal*)((char*)memory_pool + offset);\n";
+  expect_codes += "        varval->var_num = num_var;\n";
+  expect_codes += "        varval->vars = (uint64_t*)((char*)memory_pool + offset + sizeof(VarVal));\n";
   expect_codes += "    }\n";
+  expect_codes += "    Result* result = (Result*)((char*)memory_pool + offset_result);\n";
+  expect_codes += "    uint64_t* solution = (uint64_t*)((char*)memory_pool + offset_ret);\n";
+  expect_codes += "    uint64_t* visited_head = (uint64_t*)((char*)memory_pool + offset_visited);\n";
+  expect_codes += "    VisitedNode* visited_node = (VisitedNode*)((char*)memory_pool + offset_node);\n";
+  expect_codes += "    var_info->SetVarInfo(num_var, uint_space, bool_space);\n";
+  expect_codes += "    cons_info->SetConsInfo(num_leq, double_space);\n";
+  expect_codes += "    momentum->SetMomentum(num_var, num_leq, double_space, bool_space);\n";
+  expect_codes += "    result->SetResult(cfg_top_num, num_var, (VarVal*)((char*)memory_pool + offset_varVal),((char*)memory_pool + offset_temp), ((char*)memory_pool + offset_solution));\n";
+  expect_codes += "    visited_node->SetVisitedNode(num_var, visited_head);\n";
   expect_codes += "    // 通用求解器的输入参数\n";
   expect_codes += "    SolverInput input;\n";
-  expect_codes += "    input.var_num = num_var;\n";
-  expect_codes += "    input.leq_num = num_leq;\n";
   expect_codes += "    input.corenum = corenum_;\n";
-  expect_codes += "    input.cur_vars = init_vars;\n";
-  expect_codes += "    input.upper_bound = upper_bound;\n";
-  expect_codes += "    input.lower_bound = lower_bound;\n";
-  expect_codes += "    input.update_last = update_last;\n";
+  expect_codes += "    input.var_info = var_info;\n";
+  expect_codes += "    input.cons_info = cons_info;\n";
+  expect_codes += "    input.momentum = momentum;\n";
+  expect_codes += "    input.result = result;\n";
+  expect_codes += "    input.visited_node = visited_node;\n";
   expect_codes +=
       "    OP_LOGD(OP_NAME, \"x0->init value: %lu, range: [%lu, %lu].\", init_vars[0], lower_bound[0], "
       "upper_bound[0]);\n";
@@ -312,17 +352,14 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_02, test_run_solver) {
   expect_codes += "            OP_LOGD(OP_NAME, \"Intialization finished, start running the solver.\");\n";
   expect_codes += "            if (solver -> Run(solution_num, solution)) {\n";
   expect_codes += "                solver -> GetResult(solution_num, solution, tiling_data);\n";
-  expect_codes += "                delete[] solution;\n";
+  expect_codes += "                free(memory_pool);\n";
   expect_codes += "                OP_LOGD(OP_NAME, \"The solver executed successfully.\");\n";
   expect_codes += "                return true;\n";
   expect_codes += "            }\n";
   expect_codes += "            OP_LOGW(OP_NAME, \"Failed to find any solution.\");\n";
   expect_codes += "        }\n";
   expect_codes += "    }\n";
-  expect_codes += "    if (solution != nullptr) {\n";
-  expect_codes += "        delete[] solution;\n";
-  expect_codes += "    }\n";
-
+  expect_codes += "    free(memory_pool);\n";
   solver_->RunSolver();
   EXPECT_EQ(solver_->invokeCodes_, expect_codes);
 }

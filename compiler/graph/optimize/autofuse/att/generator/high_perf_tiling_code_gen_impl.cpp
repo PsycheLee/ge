@@ -271,12 +271,11 @@ Status HighPerfTilingCodeGenImpl::GenGetSetTilingImpl(const ModelInfo &model_inf
 }
 
 Status HighPerfTilingCodeGenImpl::GenFindPerfBetterTilingbyCaseId() {
-  tiling_func_.AddLine("bool FindPerfBetterTilingbyCaseId(uint32_t corenum, double &obj, TilingDataCopy &tmp_tiling, "
+  tiling_func_.AddLine("bool FindPerfBetterTilingbyCaseId(TilingCaseImpl *tilingCaseImplPtr, double &obj, TilingDataCopy &tmp_tiling, "
                  + config_.tiling_data_type_name + " &tiling_data"
                  + (config_.with_tiling_ctx ? ", gert::TilingContext *context" : "")
                  + ", uint32_t tilingCaseId) {");
   tiling_func_.AddLine("  double cur_obj;");
-  tiling_func_.AddLine("  TilingCaseImplPtr tilingCaseImplPtr = GetTilingImplPtr(tilingCaseId, corenum);");
   ATT_CHK_STATUS_RET(CheckImplPtr("  "), "Generate implptr check failed!");
   if (config_.with_tiling_ctx) {
     tiling_func_.AddLine("  if (tilingCaseImplPtr->GetTiling(tiling_data, context)) {");
@@ -307,29 +306,33 @@ Status HighPerfTilingCodeGenImpl::GenFindPerfBetterTilingbyCaseId() {
 
 Status HighPerfTilingCodeGenImpl::GenGetTilingbyCaseId() {
   int idx = 0;
-  std::string tilingkeys;
+  std::string malloc_size;
   for (const auto &model_info : tiling_model_info_) {
-    tilingkeys += (idx++ > 0 ? ", " : "") + std::to_string(model_info.tiling_case_id) + "u";
+    std::string cur_size = "sizeof(TilingCase" + std::to_string(model_info.tiling_case_id) + "Impl)";
+    malloc_size = (idx++ == 0) ? cur_size : ("Max(" + malloc_size + ", " + cur_size + ")");
   }
   tiling_func_.AddLine("  if (tilingCaseId == -1) {");
   tiling_func_.AddLine("    OP_LOGI(OP_NAME, \"The user didn't specify tilingCaseId, iterate all templates.\");");
   tiling_func_.AddLine("    TilingDataCopy tmp_tiling;");
-  tiling_func_.AddLine("    uint32_t tilingKeys[" + std::to_string(tiling_model_info_.size()) + "] = {"
-                 + tilingkeys + "};");
-  tiling_func_.AddLine("    for (const auto &tilingKey : tilingKeys) {");
-  if (config_.with_tiling_ctx) {
-    tiling_func_.AddLine("      ret = (FindPerfBetterTilingbyCaseId(corenum, obj, tmp_tiling, tiling_data"
-                 ", context, tilingKey) || ret);");
-  } else {
-    tiling_func_.AddLine("      ret = (FindPerfBetterTilingbyCaseId(corenum, obj, tmp_tiling, tiling_data, tilingKey) || ret);");
+  tiling_func_.AddLine("    void* memory = malloc(" + malloc_size + ");");
+  tiling_func_.AddLine("    TilingCaseImpl *tilingCaseImplPtr;");
+  for (const auto &model_info : tiling_model_info_) {
+    std::string tiling_id_str = std::to_string(model_info.tiling_case_id);
+    tiling_func_.AddLine("    tilingCaseImplPtr = new (memory) TilingCase" + std::to_string(model_info.tiling_case_id) + "Impl(corenum);");
+    if (config_.with_tiling_ctx) {
+      tiling_func_.AddLine("    ret = (FindPerfBetterTilingbyCaseId(tilingCaseImplPtr, obj, tmp_tiling, tiling_data"
+                  ", context, " + tiling_id_str + "u) || ret);");
+    } else {
+      tiling_func_.AddLine("    ret = (FindPerfBetterTilingbyCaseId(tilingCaseImplPtr, obj, tmp_tiling, tiling_data, " + tiling_id_str + "u) || ret);");
+    }
+    tiling_func_.AddLine("    OP_LOGD(OP_NAME, \"Finish calculating the tiling data for tilingCaseId " + tiling_id_str + ".\");");
+    tiling_func_.AddLine("    tilingCaseImplPtr->~TilingCaseImpl();");
   }
-  tiling_func_.AddLine("      OP_LOGD(OP_NAME, \"Finish calculating the tiling data for tilingCaseId %u.\""
-                ", tilingKey);");
-  tiling_func_.AddLine("    }");
   tiling_func_.AddLine("    if (ret) {");
   tiling_func_.AddLine("      OP_LOGI(OP_NAME, \"Among the templates, tiling case %u is the best choice.\""
                 ", tiling_data.get_tiling_key());");
   tiling_func_.AddLine("    }");
+  tiling_func_.AddLine("    free(memory);");
   tiling_func_.AddLine("  } else {");
   tiling_func_.AddLine("    OP_LOGI(OP_NAME, \"Calculating the tiling data for tilingCaseId %u.\", tilingCaseId);");
   tiling_func_.AddLine("    TilingCaseImplPtr tilingCaseImplPtr = GetTilingImplPtr(tilingCaseId, corenum);");

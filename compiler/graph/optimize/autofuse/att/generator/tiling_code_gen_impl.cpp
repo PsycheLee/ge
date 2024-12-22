@@ -385,6 +385,7 @@ Status TilingCodeGenImpl::GenTilingImplBaseClass() {
   }
   tiling_func_.AddLine("  virtual void TilingSummary(" + data_type + " &tiling_data) = 0;");
   tiling_func_.AddLine("  uint32_t corenum_;");
+  tiling_func_.AddLine("  bool* bool_space_{nullptr};");
   tiling_func_.AddLine("};");
   tiling_func_.AddLine("using TilingCaseImplPtr = std::shared_ptr<TilingCaseImpl>;");
   tiling_func_.AddLine("");
