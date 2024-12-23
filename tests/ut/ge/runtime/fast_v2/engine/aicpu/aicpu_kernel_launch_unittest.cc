@@ -88,9 +88,10 @@ TEST_F(AicpuKernelLaunchUT, test_FillLaunchArgs) {
   auto run_context = BuildKernelRunContext(1, 0);
   run_context.value_holder[0].Set(&args_handler, nullptr);
 
-  ge::ExtraOpInfo dump_unit;
-  ge::ExecutorExceptionDumpInfoWrapper wrapper(&dump_unit);
+  ExceptionDumpUint dump_unit;
+  ExecutorExceptionDumpInfoWrapper wrapper(&dump_unit);
   ASSERT_EQ(registry.FindKernelFuncs("BuildHostCCArgs")->exception_dump_info_filler(run_context, wrapper), ge::GRAPH_SUCCESS);
+  EXPECT_EQ(dump_unit.is_host_args, true);
 }
 
 TEST_F(AicpuKernelLaunchUT, test_create_and_destroy_session) {
