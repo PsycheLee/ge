@@ -92,6 +92,7 @@ graphengine:
       - README.en.md
       - base/common/types.cc
       - base/common/option_register.cc
+      - parser/parser/common/parser_types.cc
   llt:
     ut_check:true
     st_check:true
