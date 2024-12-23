@@ -178,14 +178,10 @@ TEST_F(UtestCmoAddrTaskInfo, kernel_task_info_update_args_aicpu) {
   uint8_t device_args[1024];
   task_info.args_ = device_args;
   task_info.args_io_addrs_updater_.v_mem_allocation_id_and_offset_.push_back({0, 0});
-  uint64_t* active_base_addr = (uint64_t*)malloc(8);
-  davinci_model.allocation_ids_to_active_base_addr_ = active_base_addr;
-  std::vector<uint64_t> allocation_ids_to_active_base_addr;
-  allocation_ids_to_active_base_addr.emplace_back(100);
+  davinci_model.allocation_ids_to_active_base_addr_.push_back(100);
   std::vector<uint64_t> args(1U, 0U);
-  EXPECT_EQ(task_info.UpdateHostArgs(allocation_ids_to_active_base_addr, args.data(), 128), SUCCESS);
+  EXPECT_EQ(task_info.UpdateHostArgs(davinci_model.allocation_ids_to_active_base_addr_, args.data(), 128), SUCCESS);
   EXPECT_EQ(args[0], 100);
-  free(active_base_addr);
 }
 
 TEST_F(UtestCmoAddrTaskInfo, parse_and_init_with_max_size_offset_success) {

@@ -2749,14 +2749,8 @@ TEST_F(UtestDavinciModel, NnExecute_multi_batch_with_gerttensor) {
   mem_allocation0.tensor_size = 64;
   mem_allocation0.logical_addr = 100;
 
-  MemAllocation mem_allocation1 = {};
-  mem_allocation0.data_size = 64;
-  mem_allocation0.tensor_size = 64;
-  mem_allocation0.logical_addr = 200;
-
   model.logical_mem_allocations_.clear();
   model.logical_mem_allocations_.emplace_back(mem_allocation0);
-  model.logical_mem_allocations_.emplace_back(mem_allocation1);
 
   EXPECT_EQ(model.UpdateAllNodeArgs(input_data, output_data,
             input_tensor, output_tensor), SUCCESS);
@@ -2786,20 +2780,14 @@ TEST_F(UtestDavinciModel, NnExecute_multi_batch_with_gerttensor) {
 
   input_data_kHost.blobs.emplace_back(input_datas_1);
   output_data_kHost.blobs.emplace_back(output_datas);
-  output_data_kHost.blobs[0].placement = 0; // host mem
-  input_data_kHost.blobs[0].placement = 0; // host mem
+  output_data_kHost.blobs[0].placement = 0; // dev mem
+  input_data_kHost.blobs[0].placement = 0; // dev mem
   model.output_indexes_to_copy_info_.clear();
   model.input_indexes_to_copy_info_.clear();
   model.output_indexes_to_copy_info_.emplace(0, mem_allocation_slice);
   model.input_indexes_to_copy_info_.emplace(0, mem_allocation_slice);
   EXPECT_EQ(model.UpdateAllNodeArgs(input_data_kHost, output_data_kHost,
             input_tensor, output_tensor), SUCCESS);
-  std::vector<GeTensor> input_ge_tensor;
-  std::vector<GeTensor> output_ge_tensor;
-  model.refreshable_input_index_and_allocation_ids_.emplace_back(std::make_pair(0,0));
-  model.refreshable_output_index_and_allocation_ids_.emplace_back(std::make_pair(0,1));
-  // EXPECT_EQ(model.UpdateAllNodeArgsByAddrRefreshOp(input_data_kHost, output_data_kHost,
-  //           input_ge_tensor, output_ge_tensor), 1343225857);
   input_data_kHost.blobs.emplace_back(input_datas);
   EXPECT_NE(model.UpdateAllNodeArgs(input_data_kHost, output_data_kHost,
             input_tensor, output_tensor), SUCCESS);
@@ -2919,45 +2907,28 @@ TEST_F(UtestDavinciModel, UpdateAllNodeArgs_with_frozen_input) {
 
   model.logical_mem_allocations_.clear();
   model.logical_mem_allocations_.emplace_back(mem_allocation0);
-  uint32_t ret_up = 0;
-  auto id_to_up = model.args_manager_.GetId2Policy();
-  
-  model.refreshable_input_index_and_allocation_ids_.clear();
-  model.refreshable_input_index_and_allocation_ids_.emplace_back(std::make_pair(0,1));
-  model.input_index_to_active_mem_base_addrs_[0] = PtrToValue(input_tensor[0].GetAddr());
-  model.output_index_to_active_mem_base_addrs_[0] = PtrToValue(output_tensor[0].GetAddr());
-  EXPECT_EQ(model.ConstructZeroCopyIoActiveBaseAddrs(model.refreshable_input_index_and_allocation_ids_,
-                                           {}, input_tensor, true, ret_up, id_to_up), SUCCESS);
-  input_tensor[0] = {{{1,4,4,8}, {1,4,4,8}},                // shape
-                            {ge::FORMAT_ND, ge::FORMAT_FRACTAL_NZ, {}},  // format
-                            gert::kOnHost,                                // placement
-                            ge::DT_INT32,                              // data type
-                            (void *) data_buf_1.get()};
-  model.allocation_ids_to_active_base_addr_[1] = 0x1;
-  EXPECT_EQ(model.ConstructZeroCopyIoActiveBaseAddrs(model.refreshable_input_index_and_allocation_ids_,
-                                           {}, input_tensor, true, ret_up, id_to_up), SUCCESS);
-  dlog_setlevel(GE_MODULE_NAME, 1, 0);
-  EXPECT_EQ(model.ConstructActiveMemBaseAddrsForKnownNode(ret_up, model.input_index_to_active_mem_base_addrs_,
+  EXPECT_EQ(model.ConstructZeroCopyIoActiveBaseAddrs(model.zero_copy_input_indexes_, model.input_index_to_allocation_ids_,
+                                           {}, input_tensor, true, model.input_index_to_active_mem_base_addrs_), SUCCESS);
+  EXPECT_EQ(model.ConstructActiveMemBaseAddrs(model.input_index_to_active_mem_base_addrs_,
                                               model.output_index_to_active_mem_base_addrs_), SUCCESS);
   
   model.input_index_to_allocation_ids_.clear();
   model.input_index_to_allocation_ids_.emplace_back(0);
   model.output_index_to_allocation_ids_.clear();
   model.output_index_to_allocation_ids_.emplace_back(0);
-  EXPECT_EQ(model.allocation_ids_to_active_base_addr_[1], PtrToValue(input_tensor[0].GetAddr()));
+  EXPECT_EQ(model.allocation_ids_to_active_base_addr_[0], PtrToValue(input_tensor[0].GetAddr()));
   
   model.input_index_to_active_mem_base_addrs_[0] = 0x1234;
-  EXPECT_EQ(model.ConstructActiveMemBaseAddrsForKnownNode(ret_up, model.input_index_to_active_mem_base_addrs_,
+  EXPECT_EQ(model.ConstructActiveMemBaseAddrs(model.input_index_to_active_mem_base_addrs_,
                                               model.output_index_to_active_mem_base_addrs_), SUCCESS);
-  EXPECT_EQ(model.allocation_ids_to_active_base_addr_[1], 0x1234);
+  EXPECT_EQ(model.allocation_ids_to_active_base_addr_[0], 0x1234);
 
   model.input_index_to_active_mem_base_addrs_[0] = 0x4321;
-  model.is_first_time_model_execute_ = true;
-  EXPECT_EQ(model.ConstructActiveMemBaseAddrsForKnownNode(ret_up, model.input_index_to_active_mem_base_addrs_,
+  model.is_skip_frozen_input_index_ = true;
+  EXPECT_EQ(model.ConstructActiveMemBaseAddrs(model.input_index_to_active_mem_base_addrs_,
                                               model.output_index_to_active_mem_base_addrs_), SUCCESS);
   // 只刷新了fm，不刷新input，frozen生效
-  // 先规避，后续更新用例
-  EXPECT_EQ(model.allocation_ids_to_active_base_addr_[0], 0);
+  EXPECT_EQ(model.allocation_ids_to_active_base_addr_[0], PtrToValue(PtrToPtr<uint8_t, void>(model.runtime_param_.fm_memory_infos[0].memory_base)));
   
   frozen_input_indexes.clear();
   frozen_input_indexes.insert(1);
@@ -2965,121 +2936,10 @@ TEST_F(UtestDavinciModel, UpdateAllNodeArgs_with_frozen_input) {
   EXPECT_EQ(model.zero_copy_input_indexes_no_frozen_.size(), 1);
   EXPECT_EQ(model.refreshable_input_index_no_frozen_and_allocation_ids_.size(), 1);
   model.input_index_to_active_mem_base_addrs_[0] = 0x1234;
-  EXPECT_EQ(model.ConstructActiveMemBaseAddrsForKnownNode(ret_up, model.input_index_to_active_mem_base_addrs_,
+  EXPECT_EQ(model.ConstructActiveMemBaseAddrs(model.input_index_to_active_mem_base_addrs_,
                                               model.output_index_to_active_mem_base_addrs_), SUCCESS);
-  EXPECT_EQ(model.allocation_ids_to_active_base_addr_[1], 0x1234);
-  model.allocation_ids_to_active_base_addr_[0] = 0x1234;
-  EXPECT_EQ(model.ConstructActiveMemBaseAddrsForKnownNode(ret_up, model.input_index_to_active_mem_base_addrs_,
-                                              model.output_index_to_active_mem_base_addrs_), SUCCESS);
-  EXPECT_EQ(model.allocation_ids_to_active_base_addr_[0], 0);
-  model.refreshable_output_index_and_allocation_ids_.emplace_back(std::make_pair(0,0));
-  EXPECT_EQ(model.ConstructActiveMemBaseAddrsForKnownNode(ret_up, model.input_index_to_active_mem_base_addrs_,
-                                              model.output_index_to_active_mem_base_addrs_), SUCCESS);
-  EXPECT_EQ(model.allocation_ids_to_active_base_addr_[0], 0);
-  dlog_setlevel(GE_MODULE_NAME, 3, 0);
-}
-
-TEST_F(UtestDavinciModel, UpdateAllNodeArgs_with_GeTensor) {
-  DavinciModel model(0, nullptr);
-  ComputeGraphPtr graph = MakeShared<ComputeGraph>("default");
-  ProfilingProperties::Instance().is_load_profiling_ = true;
-
-  GeModelPtr ge_model = MakeShared<GeModel>();
-  ge_model->SetGraph(graph);
-  AttrUtils::SetInt(ge_model, ATTR_MODEL_MEMORY_SIZE, 2560);
-  AttrUtils::SetInt(ge_model, ATTR_MODEL_STREAM_NUM, 1);
-
-  shared_ptr<domi::ModelTaskDef> model_task_def = MakeShared<domi::ModelTaskDef>();
-  ge_model->SetModelTaskDef(model_task_def);
-
-  GeTensorDesc tensor(GeShape({1,4,4,8}), FORMAT_NCHW, DT_FLOAT); // sizeof(float) * 1 * 4 * 4 * 8 = 512
-  TensorUtils::SetSize(tensor, 512);
-  {
-    OpDescPtr op_desc = CreateOpDesc("data", DATA);
-    std::string shapes = "2,2,-1";
-    (void)AttrUtils::SetStr(op_desc, ATTR_ALL_GEARS_INFO, shapes);
-    op_desc->AddInputDesc(tensor);
-    op_desc->AddOutputDesc(tensor);
-    op_desc->SetInputOffset({0});
-    op_desc->SetOutputOffset({0});
-    NodePtr node = graph->AddNode(op_desc);    // op_index = 0
-  }
-  {
-    OpDescPtr op_desc = CreateOpDesc("batch", DATA);
-    op_desc->AddInputDesc(tensor);
-    op_desc->AddOutputDesc(tensor);
-    op_desc->SetInputOffset({0});
-    op_desc->SetOutputOffset({0});
-    NodePtr node = graph->AddNode(op_desc);    // op_index = 0
-  }
-  {
-    OpDescPtr op_desc = CreateOpDesc("memcpy", MEMCPYASYNC);
-    op_desc->AddInputDesc(tensor);
-    op_desc->AddOutputDesc(tensor);
-    op_desc->SetInputOffset({512});
-    op_desc->SetOutputOffset({512});
-    NodePtr node = graph->AddNode(op_desc);
-
-    domi::TaskDef *task_def = model_task_def->add_task();
-    task_def->set_stream_id(0);
-    task_def->set_type(RT_MODEL_TASK_MEMCPY_ASYNC);
-    domi::MemcpyAsyncDef *memcpy_async = task_def->mutable_memcpy_async();
-    memcpy_async->set_src(1024);
-    memcpy_async->set_dst(1024);
-    memcpy_async->set_dst_max(512);
-    memcpy_async->set_count(1);
-    memcpy_async->set_kind(RT_MEMCPY_DEVICE_TO_DEVICE);
-    memcpy_async->set_op_index(op_desc->GetId());
-  }
-
-  {
-    OpDescPtr op_desc = CreateOpDesc("output", NETOUTPUT);
-    op_desc->AddInputDesc(tensor);
-    op_desc->SetInputOffset({2048});
-    op_desc->SetSrcName( { "memcpy" } );
-    op_desc->SetSrcIndex( { 0 } );
-    NodePtr node = graph->AddNode(op_desc);  // op_index = 3
-  }
-  dlog_setlevel(0,0,1);
-  model.Assign(ge_model);
-  EXPECT_EQ(model.Init(), SUCCESS);
-
-  model.is_online_infer_dynamic_ = true;
-  model.is_getnext_sink_dynamic_ = false;
-  GeTensorDesc tensor_output(GeShape({1,4,4,8}), FORMAT_NCHW, DT_FLOAT);
-  std::vector<GeTensor> ge_outputs;
-  GeTensor ge_output_tensor;
-  ge_output_tensor.SetTensorDesc(tensor_output);
-  ge_outputs.emplace_back(ge_output_tensor);
-
-  GeTensorDesc tensor_input(GeShape({1,4,4,8}), FORMAT_NCHW, DT_FLOAT);
-  std::vector<GeTensor> ge_inputs;
-  GeTensor ge_input_tensor;
-  ge_input_tensor.SetTensorDesc(tensor_input);
-  ge_inputs.emplace_back(ge_input_tensor);
-
-  GeTensorDesc tensor_input1(GeShape({1,4,4,8}), FORMAT_NCHW, DT_FLOAT);
-  GeTensor ge_input_tensor1;
-  ge_input_tensor1.SetTensorDesc(tensor_input1);
-  ge_inputs.emplace_back(ge_input_tensor1);
+  EXPECT_EQ(model.allocation_ids_to_active_base_addr_[0], 0x1234);
   
-  model.allocation_ids_to_active_base_addr_[0] = 0x1234;
-  model.allocation_ids_to_active_base_addr_[1] = 0x1234;
-  model.refreshable_input_index_and_allocation_ids_.emplace_back(std::make_pair(1,1));
-  EXPECT_EQ(model.UpdateAllNodeArgs({}, {},
-            ge_inputs, ge_outputs), SUCCESS);
-
-  InputData input_data;
-  OutputData output_data;
-  input_data.blobs.emplace_back(DataBuffer());
-  input_data.blobs.emplace_back(DataBuffer());
-  input_data.blobs[0].placement = kPlacementHost;
-  input_data.blobs[1].placement = kPlacementHost;
-  model.allocation_ids_to_active_base_addr_[1] = 0x1234;
-  model.refreshable_input_index_and_allocation_ids_.emplace_back(std::make_pair(1,1));
-  EXPECT_EQ(model.UpdateAllNodeArgs(input_data, output_data,
-            ge_inputs, ge_outputs), SUCCESS);
-  dlog_setlevel(0,3,1);
 }
 
 TEST_F(UtestDavinciModel, test_GetGeTensorBlobs) {
@@ -3103,89 +2963,6 @@ TEST_F(UtestDavinciModel, test_GetGeTensorBlobs) {
   InputData result_data;
   model.GetGeTensorBlobs(result_data, output_tensor);
   EXPECT_EQ(result_data.blobs.size(), 1);
-}
-
-TEST_F(UtestDavinciModel, InitAddrRefreshKernelBin_Test) {
-  DavinciModel model(0, nullptr);
-  ComputeGraphPtr graph = MakeShared<ComputeGraph>("default");
-
-  GeModelPtr ge_model = MakeShared<GeModel>();
-  ge_model->SetGraph(graph);
-  AttrUtils::SetInt(ge_model, ATTR_MODEL_MEMORY_SIZE, 2560);
-  AttrUtils::SetInt(ge_model, ATTR_MODEL_STREAM_NUM, 1);
-
-  shared_ptr<domi::ModelTaskDef> model_task_def = MakeShared<domi::ModelTaskDef>();
-  ge_model->SetModelTaskDef(model_task_def);
-
-  GeTensorDesc tensor(GeShape({1, 4, 4, 8}), FORMAT_NCHW, DT_FLOAT);  // sizeof(float) * 1 * 4 * 4 * 8 = 512
-  TensorUtils::SetSize(tensor, 512);
-  {
-    OpDescPtr op_desc = CreateOpDesc("data", DATA);
-    op_desc->AddInputDesc(tensor);
-    op_desc->AddOutputDesc(tensor);
-    op_desc->SetInputOffset({0});
-    op_desc->SetOutputOffset({0});
-    NodePtr node = graph->AddNode(op_desc);  // op_index = 0
-  }
-
-  {
-    OpDescPtr op_desc = CreateOpDesc("memcpy", MEMCPYASYNC);
-    op_desc->AddInputDesc(tensor);
-    op_desc->AddOutputDesc(tensor);
-    op_desc->SetInputOffset({512});
-    op_desc->SetOutputOffset({512});
-    NodePtr node = graph->AddNode(op_desc);
-
-    domi::TaskDef *task_def = model_task_def->add_task();
-    task_def->set_stream_id(0);
-    task_def->set_type(RT_MODEL_TASK_MEMCPY_ASYNC);
-    domi::MemcpyAsyncDef *memcpy_async = task_def->mutable_memcpy_async();
-    memcpy_async->set_src(1024);
-    memcpy_async->set_dst(1024);
-    memcpy_async->set_dst_max(512);
-    memcpy_async->set_count(1);
-    memcpy_async->set_kind(RT_MEMCPY_DEVICE_TO_DEVICE);
-    memcpy_async->set_op_index(op_desc->GetId());
-  }
-
-  {
-    OpDescPtr op_desc = CreateOpDesc("output", NETOUTPUT);
-    op_desc->AddInputDesc(tensor);
-    op_desc->SetInputOffset({2048});
-    op_desc->SetSrcName({"memcpy"});
-    op_desc->SetSrcIndex({0});
-    NodePtr node = graph->AddNode(op_desc);  // op_index = 3
-  }
-
-  model.Assign(ge_model);
-  std::string soc_version = "Ascend910B1";
-  std::string short_soc_version = "ascend910B";
-  std::string lib_path = "runtime/lib64";
-  std::string lib_path_null = "";
-  std::string lib_path_error = "runtime/lib64/UpdateModelParam";
-  EXPECT_EQ(model.InitAddrRefreshKernelBin(), SUCCESS);
-
-  char *path = (char *)lib_path.c_str();
-  char *path_null = (char *)lib_path_null.c_str();
-  char *path_error = (char *)lib_path_error.c_str();
-  
-  setenv("LD_LIBRARY_PATH", path_null, 1);
-  EXPECT_EQ(model.InitAddrRefreshKernelBin(), SUCCESS);
-  setenv("LD_LIBRARY_PATH", path_error, 1);
-  EXPECT_EQ(model.InitAddrRefreshKernelBin(), SUCCESS);
-  setenv("LD_LIBRARY_PATH", path, 1);
-  std::string save_path = lib_path + "/UpdateModelParam_ascend910B.o";
-  DEF_GRAPH(g1) {
-      CHAIN(NODE("cons1", "Const")->NODE("add1", "Add")->NODE("NetOutput", "NetOutput"));
-    };
-  ge::Graph graph_to_file = ToGeGraph(g1);
-  graph_to_file.SaveToFile(save_path.c_str());
-  
-  dlog_setlevel(0, 0, 1);
-  EXPECT_EQ(model.Init(), SUCCESS);
-  
-  EXPECT_EQ(model.InitAddrRefreshKernelBin(), SUCCESS);
-  dlog_setlevel(0, 3, 1);
 }
 
 TEST_F(UtestDavinciModel, test_GetGeTensorBlobsWithGertTensor) {
@@ -3458,7 +3235,6 @@ TEST_F(UtestDavinciModel, run_with_task_handle_input_data_fail) {
 
 TEST_F(UtestDavinciModel, NoNeedToCopyInputOutputWithGertTensor) {
   OutputData data;
-  dlog_setlevel(0,0,1);
   data.blobs.emplace_back(DataBuffer());
   DavinciModel davinci_model(0, nullptr);
   MemAllocationSlice mem_allocation_slice;
@@ -3494,24 +3270,8 @@ TEST_F(UtestDavinciModel, NoNeedToCopyInputOutputWithGertTensor) {
   mem_allocation_slice.data_size = 64;
   uint8_t buf[100];
   davinci_model.input_indexes_to_copy_info_.emplace(0, mem_allocation_slice);
-  //davinci_model.allocation_ids_to_active_base_addr_.emplace_back((uint64_t)buf);
-
-  // uint64_t* active_base_addr = (uint64_t*)malloc(100);
-  
-  std::vector<uint64_t> active_base_addr_vec;
-  for (size_t i = 0; i < davinci_model.logical_mem_allocations_.size(); i++) {
-    active_base_addr_vec.emplace_back(davinci_model.allocation_ids_to_active_base_addr_[i]);
-  }
-  active_base_addr_vec.emplace_back((uint64_t)buf);
-  davinci_model.allocation_ids_to_active_base_addr_ =
-    reinterpret_cast<uint64_t*>(static_cast<void*>(active_base_addr_vec.data()));
-  MemAllocation mem_allocation0 = {};
-  mem_allocation0.data_size = 32U;
-  mem_allocation0.tensor_size = 2;
-  mem_allocation0.logical_addr = 0x23;
-  davinci_model.logical_mem_allocations_.emplace_back(mem_allocation0);
+  davinci_model.allocation_ids_to_active_base_addr_.emplace_back((uint64_t)buf);
   EXPECT_EQ(davinci_model.CopyInputForNoZeroCopy(input_data2, davinci_model.input_indexes_to_copy_info_, tensor), SUCCESS);
-  dlog_setlevel(0,3,1);
 }
 
 TEST_F(UtestDavinciModel, Test_CheckRtStreamSynchronize) {
@@ -6074,8 +5834,7 @@ TEST_F(UtestDavinciModel, NnExecute_ffts_zcpy) {
   std::vector<GeTensor> output_tensor = {};
   EXPECT_EQ(model.NnExecute(stream, false, input_data, output_data,
             input_tensor, output_tensor), SUCCESS);
-  // 后续不再刷新这个表
-  EXPECT_EQ(model.input_index_to_active_mem_base_addrs_[0], 0);
+  EXPECT_EQ(model.input_index_to_active_mem_base_addrs_[0], PtrToValue(input_data.blobs[0].data));
   EXPECT_NE(model.output_index_to_active_mem_base_addrs_[0], PtrToValue(output_data.blobs[0].data));
 }
 
@@ -6234,20 +5993,7 @@ TEST_F(UtestDavinciModel, NoNeedToCopyInputOutput) {
   mem_allocation_slice.data_size = 64;
   uint8_t buf[100];
   davinci_model.input_indexes_to_copy_info_.emplace(0, mem_allocation_slice);
-  std::vector<uint64_t> active_base_addr_vec;
-  for (size_t i = 0; i < davinci_model.logical_mem_allocations_.size(); i++) {
-    active_base_addr_vec.emplace_back(davinci_model.allocation_ids_to_active_base_addr_[i]);
-  }
-  active_base_addr_vec.emplace_back((uint64_t)buf);
-  davinci_model.allocation_ids_to_active_base_addr_ =
-    reinterpret_cast<uint64_t*>(static_cast<void*>(active_base_addr_vec.data()));
-  
-  MemAllocation mem_allocation0 = {};
-  mem_allocation0.data_size = 32U;
-  mem_allocation0.tensor_size = 32;
-  mem_allocation0.logical_addr = 0x23;
-  davinci_model.logical_mem_allocations_.emplace_back(mem_allocation0);
-  //davinci_model.allocation_ids_to_active_base_addr_.emplace_back((uint64_t)buf);
+  davinci_model.allocation_ids_to_active_base_addr_.emplace_back((uint64_t)buf);
   EXPECT_EQ(davinci_model.CopyInputForNoZeroCopy(input_data2, davinci_model.input_indexes_to_copy_info_, tensor), SUCCESS);
 }
 
@@ -6481,8 +6227,7 @@ TEST_F(UtestDavinciModel, ChangeMemCpyTaskToAddr_failed_memcpy_inputoffset_empty
   BuildGraphRefdataToMemcpy(graph, model_task_def);
   auto memcpy_node = graph->FindFirstNodeMatchType(MEMCPYASYNC);
   memcpy_node->GetOpDesc()->SetInputOffset({});
-  
-  dlog_setlevel(0,0,1);
+
   model.Assign(ge_model);
   EXPECT_EQ(model.Init(), SUCCESS);
 
@@ -6491,7 +6236,6 @@ TEST_F(UtestDavinciModel, ChangeMemCpyTaskToAddr_failed_memcpy_inputoffset_empty
   EXPECT_EQ(static_cast<rtModelTaskType_t>(task_def1.type()), RT_MODEL_TASK_MEMCPY_ASYNC);
   const domi::MemcpyAsyncDef &memcpy_async1 = task_def1.memcpy_async();
   EXPECT_EQ(static_cast<tagRtMemcpyKind>(memcpy_async1.kind()), RT_MEMCPY_DEVICE_TO_DEVICE);
-  dlog_setlevel(0,3,1);
 }
 
 TEST_F(UtestDavinciModel, ChangeMemCpyTaskToAddr_failed_memcpy_inputoffset_not_right) {

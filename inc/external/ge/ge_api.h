@@ -462,7 +462,6 @@ class GE_FUNC_VISIBILITY Session {
 
  private:
   uint64_t sessionId_{0};
-  bool is_dump_to_std_enable_{false};
 };
 }  // namespace ge
 extern "C" {

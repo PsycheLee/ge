@@ -216,13 +216,8 @@ TEST_F(UtestMemcpyAddrAsyncTaskInfo, success_update_host_args) {
 
   // DavinciModel is null
   MemcpyAddrAsyncTaskInfo memcpy_addr_async_task_info;
-  
-  std::vector<uint64_t> active_base_addr;
-  active_base_addr.resize(model.logical_mem_allocations_.size());
-  for (size_t i = 0; i < model.logical_mem_allocations_.size(); i++) {
-    active_base_addr.emplace_back(model.allocation_ids_to_active_base_addr_[i]);
-  }
-  EXPECT_EQ(memcpy_addr_async_task_info.UpdateHostArgs(active_base_addr, nullptr, 0), SUCCESS);
+
+  EXPECT_EQ(memcpy_addr_async_task_info.UpdateHostArgs(model.allocation_ids_to_active_base_addr_, nullptr, 0), SUCCESS);
 }
 
 TEST_F(UtestMemcpyAddrAsyncTaskInfo, Distribute) {

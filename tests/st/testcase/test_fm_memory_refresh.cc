@@ -3280,8 +3280,7 @@ TEST_F(FmMemoryRefreshTest, data_input_output_reuse_mem_04) {
 
   std::vector<ge::Tensor> inputs;
   std::vector<ge::Tensor> outputs;
-  
-  dlog_setlevel(0,0,1);
+
   std::vector<int32_t> input_data_0(2 * 2 * 2 * 2, 0);
   TensorDesc desc_0(Shape({2, 2, 2, 2}));
   ge::Tensor input_tensor_0{desc_0};
@@ -3302,7 +3301,7 @@ TEST_F(FmMemoryRefreshTest, data_input_output_reuse_mem_04) {
   ge::diagnoseSwitch::DisableDumper();
   runtime_stub.Clear();
   EXPECT_EQ(SUCCESS, session.RunGraphWithStreamAsync(graph_id, nullptr, inputs, outputs));
-  dlog_setlevel(0,3,1);
+
   // check addr refresh
   uint64_t data1_addr = PtrToValue(input_data_1.data());
   std::cout << "======data1_addr:" << data1_addr << std::endl;
@@ -3341,8 +3340,7 @@ TEST_F(FmMemoryRefreshTest, data_input_output_reuse_mem_04) {
   uint64_t add2_out_addr = task_io_addr[5];
   // get add3 output addr
   uint64_t add3_out_addr = task_io_addr[8];
-  
-  // activemembase最后地址设为了UINT64_MAX；
+
   EXPECT_EQ(add1_out_addr, mul1_out_addr + 0x200);
   EXPECT_EQ(add2_out_addr, mul1_out_addr);
   EXPECT_EQ(add3_out_addr, mul1_out_addr + 0x200);
@@ -6093,110 +6091,6 @@ TEST_F(FmMemoryRefreshTest, GeMallocFixedMemoryByDefault_UpdateGraphFeatureMemor
   OpsKernelBuilderRegistry::GetInstance().Unregister("ops_kernel_info_hccl");
   runtime_stub.Clear();
 }
-
-
-TEST_F(FmMemoryRefreshTest, GeMallocFixedMemoryByDefault_UpdateGraphFeatureMemoryBase_addr_AfterLoad_Success) {
-  GertRuntimeStub runtime_stub;
-
-  //MockIoMemReuse  mock hccl task;
-  MockForGenerateTask("ops_kernel_info_hccl", GenerateTaskForHcomAllReduce);
-  std::map<AscendString, AscendString> options;
-  options.emplace(ge::OPTION_FEATURE_BASE_REFRESHABLE, "1");
-  options.emplace(ge::OPTION_CONST_LIFECYCLE, "graph");
-  options.emplace(ge::OPTION_GRAPH_RUN_MODE, "1");
-  Session session(options);
-  rtStream_t stream = (rtStream_t)0x1;
-
-  auto graph = BuildHcomGraphWithP2pAndHbmFixedMemory();
-  uint32_t graph_id = 1;
-  session.AddGraph(graph_id, graph);
-  dlog_setlevel(GE_MODULE_NAME, 1, 0);
-  auto ret = session.CompileGraph(graph_id);
-  EXPECT_EQ(ret, SUCCESS);
-  char ld_library_path_env[MMPA_MAX_PATH] = {};
-  (void)mmGetEnv("LD_LIBRARY_PATH", &(ld_library_path_env[0U]), static_cast<uint32_t>(MMPA_MAX_PATH));
-  std::string new_ld_library_path(ld_library_path_env);
-  new_ld_library_path = new_ld_library_path + ":" + "runtime/lib64";
-  char_t *kEnvAutoUseUcMemory = "LD_LIBRARY_PATH";
-  (void)mmSetEnv(kEnvAutoUseUcMemory, new_ld_library_path.c_str(), 1);
-  std::string base_path = "runtime/lib64";
-  std::string save_path = base_path + "/UpdateModelParam_ascend910B.o";
-  DEF_GRAPH(g1) {
-      CHAIN(NODE("cons1", "Const")->NODE("add1", "Add")->NODE("NetOutput", "NetOutput"));
-    };
-  ge::Graph graph_to_file = ToGeGraph(g1);
-  graph_to_file.SaveToFile(save_path.c_str());
-  options.emplace("ge.exec.frozenInputIndexes", "1000");
-  options.emplace("ge.socVersion", "Ascend910B1");
-  ret = session.LoadGraph(graph_id, options, stream);
-  EXPECT_EQ(ret, SUCCESS);
-
-  // get graph summary
-  const CompiledGraphSummaryPtr summary = session.GetCompiledGraphSummary(graph_id);
-  EXPECT_NE(summary, nullptr);
-  size_t fix_feature_size, feature_size;
-  EXPECT_EQ(SUCCESS, summary->GetFixedFeatureMemorySize(fix_feature_size));
-  EXPECT_EQ(SUCCESS, summary->GetFeatureMemorySize(feature_size));
-
-  const auto all_feature_memory =summary->GetAllFeatureMemoryTypeSize();
-  ASSERT_EQ(all_feature_memory.size(), 2U);
-  size_t hbm_fixed_feature_size = 0U;
-  size_t p2p_fixed_feature_size = 0U;
-  for (const auto &feature_mem : all_feature_memory) {
-    if (feature_mem->IsFixed() && (feature_mem->GetType() == MemoryType::MEMORY_TYPE_DEFAULT)) {
-      hbm_fixed_feature_size = feature_mem->GetSize();
-    }
-    if (feature_mem->IsFixed() && (feature_mem->GetType() == MemoryType::MEMORY_TYPE_P2P)) {
-      p2p_fixed_feature_size = feature_mem->GetSize();
-    }
-  }
-  ASSERT_NE(p2p_fixed_feature_size, 0U);
-  ASSERT_NE(hbm_fixed_feature_size, 0U);
-
-  
-  
-  std::vector<gert::Tensor> gert_inputs;
-  std::vector<gert::Tensor> gert_outputs;
-  gert_inputs.resize(2);
-  gert_outputs.resize(4);
-  std::vector<int32_t> input_data_1(1 * 2 * 3 * 4, 666);
-  gert_inputs[0] = {{{1,2,3,4}, {1,2,3,4}},                // shape
-                            {ge::FORMAT_ND, ge::FORMAT_FRACTAL_NZ, {}},  // format
-                            gert::kOnDeviceHbm,                                // placement
-                            ge::DT_INT32,                              // data type
-                            (void *) input_data_1.data()};
-
-  std::vector<int32_t> input_data_2(1 * 2 * 3 * 4, 666);
-  gert_inputs[1] = {{{1,2,3,4}, {1,2,3,4}},                // shape
-                            {ge::FORMAT_ND, ge::FORMAT_FRACTAL_NZ, {}},  // format
-                            gert::kOnDeviceHbm,                                // placement
-                            ge::DT_INT32,                              // data type
-                            (void *) input_data_2.data()};
-  
-  std::vector<int32_t> output_data(1 * 2 * 3 * 4, 666);
-  for (size_t i = 0; i < 4; i++) {
-    gert_outputs[i] = {{{1,2,3,4}, {1,2,3,4}},                // shape
-                          {ge::FORMAT_ND, ge::FORMAT_FRACTAL_NZ, {}},  // format
-                          gert::kOnDeviceHbm,                                // placement
-                          ge::DT_INT32,                              // data type
-                          (void *) output_data.data()};
-  }
-  runtime_stub.Clear();
-  runtime_stub.GetSlogStub().Clear();
-  EXPECT_EQ(SUCCESS, session.ExecuteGraphWithStreamAsync(graph_id, stream, gert_inputs, gert_outputs));
-  // auto find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("Malloc fixed_feature_memory success, type: RT_MEMORY_P2P_DDR.*");
-  // EXPECT_TRUE(find_log > 0);
-  // find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("IsNeedMallocFixedFeatureMemByType:fixed_feature_memory base is not set by user, return true, memory type: RT_MEMORY_P2P_DDR");
-  // EXPECT_TRUE(find_log > 0);
-  // find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("Malloc fixed_feature_memory success, type: RT_MEMORY_HBM.*");
-  // EXPECT_TRUE(find_log > 0);
-  // find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("graph_1 use p2p_fixed_mem_base");
-  // EXPECT_TRUE(find_log > 0);
-  dlog_setlevel(GE_MODULE_NAME, 3, 0);
-  remove(save_path.c_str());
-  runtime_stub.Clear();
-}
-
 /*
  * 用例描述: GE默认申请Fixed feature内存与UpdateGraphFeatureMemoryBase接口的组合场景，
  * 纯静态图，存在fixed feature memory，用户没有设置fixed地址，调用UpdateGraphFeatureMemoryBase接口，然后再RunGraph
@@ -6282,132 +6176,6 @@ TEST_F(FmMemoryRefreshTest, GeMallocFixedMemoryByDefault_UpdateGraphFeatureMemor
   EXPECT_FALSE(find_log > 0);
   dlog_setlevel(GE_MODULE_NAME, 3, 0);
   OpsKernelBuilderRegistry::GetInstance().Unregister("ops_kernel_info_hccl");
-  runtime_stub.Clear();
-}
-
-/*
- * 用例描述: GE默认申请Fixed feature内存与UpdateGraphFeatureMemoryBase接口的组合场景，使用AddrRefresh算子刷新model args table
- * 纯静态图，存在fixed feature memory，用户没有设置fixed地址，调用UpdateGraphFeatureMemoryBase接口，然后再RunGraph
-
- * 测试步骤：
- * 1. 构造静态图，图上有要求fixed地址的算子，同时包含hbm和p2p两种fixed内存类型
- * 2. 设option参数并编译
- * 3. 写入算子文件到指定路径
- * 4. UpdateGraphFeatureMemoryBase
- * 5. 图执行
- *
- * 预期结果：
- * 1. 通过summary拿到的P2p,hbm fixed feature memory size非0
- * 2. 调用UpdateGraphFeatureMemoryBase成功
- * 3. 模型执行成功
- * 3. 通过info日志校验执行过程中申请了p2p fixed内存, 没有申请hbm fixed内存，执行完成后释放了内存
- */
-TEST_F(FmMemoryRefreshTest, GeMallocFixedMemoryByDefault_UpdateGraphFeatureMemoryBase_WithAddrRefreshOp_BeforeLoad_Success) {
-  GertRuntimeStub runtime_stub;
-  rtStream_t stream = (rtStream_t)0x1;
-  //MockIoMemReuse  mock hccl task;
-  MockForGenerateTask("ops_kernel_info_hccl", GenerateTaskForHcomAllReduce);
-  std::map<AscendString, AscendString> options;
-  options.emplace(ge::OPTION_FEATURE_BASE_REFRESHABLE, "1");
-  options.emplace(ge::OPTION_CONST_LIFECYCLE, "graph");
-  options.emplace(ge::OPTION_GRAPH_RUN_MODE, "1");
-  Session session(options);
-
-  auto graph = BuildHcomGraphWithP2pAndHbmFixedMemory();
-  uint32_t graph_id = 1;
-  session.AddGraph(graph_id, graph);
-  dlog_setlevel(GE_MODULE_NAME, 1, 0);
-  auto ret = session.CompileGraph(graph_id);
-  EXPECT_EQ(ret, SUCCESS);
-   char ld_library_path_env[MMPA_MAX_PATH] = {};
-  (void)mmGetEnv("LD_LIBRARY_PATH", &(ld_library_path_env[0U]), static_cast<uint32_t>(MMPA_MAX_PATH));
-  std::string new_ld_library_path(ld_library_path_env);
-  new_ld_library_path = new_ld_library_path + ":" + "runtime/lib64";
-  char_t *kEnvAutoUseUcMemory = "LD_LIBRARY_PATH";
-  (void)mmSetEnv(kEnvAutoUseUcMemory, new_ld_library_path.c_str(), 1);
-  std::string base_path = "runtime/lib64";
-  std::string save_path = base_path + "/UpdateModelParam_ascend910B.o";
-  DEF_GRAPH(g1) {
-      CHAIN(NODE("cons1", "Const")->NODE("add1", "Add")->NODE("NetOutput", "NetOutput"));
-    };
-  ge::Graph graph_to_file = ToGeGraph(g1);
-  graph_to_file.SaveToFile(save_path.c_str());
-  options.emplace("ge.exec.frozenInputIndexes", "1000");
-  options.emplace("ge.socVersion", "Ascend910B1");
-  ret = session.LoadGraph(graph_id, options, stream);
-  EXPECT_EQ(ret, SUCCESS);
-
-  // get graph summary
-  const CompiledGraphSummaryPtr summary = session.GetCompiledGraphSummary(graph_id);
-  EXPECT_NE(summary, nullptr);
-  size_t fix_feature_size, feature_size;
-  EXPECT_EQ(SUCCESS, summary->GetFixedFeatureMemorySize(fix_feature_size));
-  EXPECT_EQ(SUCCESS, summary->GetFeatureMemorySize(feature_size));
-
-  const auto all_feature_memory =summary->GetAllFeatureMemoryTypeSize();
-  ASSERT_EQ(all_feature_memory.size(), 2U);
-  size_t hbm_fixed_feature_size = 0U;
-  size_t p2p_fixed_feature_size = 0U;
-  for (const auto &feature_mem : all_feature_memory) {
-    if (feature_mem->IsFixed() && (feature_mem->GetType() == MemoryType::MEMORY_TYPE_DEFAULT)) {
-      hbm_fixed_feature_size = feature_mem->GetSize();
-    }
-    if (feature_mem->IsFixed() && (feature_mem->GetType() == MemoryType::MEMORY_TYPE_P2P)) {
-      p2p_fixed_feature_size = feature_mem->GetSize();
-    }
-  }
-  ASSERT_NE(p2p_fixed_feature_size, 0U);
-  ASSERT_NE(hbm_fixed_feature_size, 0U);
-
-  std::vector<ge::Tensor> inputs;
-  std::vector<ge::Tensor> outputs;
-  ConstructInputOutputTensor(inputs, outputs, 4);
-  TensorDesc output_desc(Shape({1, 2, 3, 4}));
-  runtime_stub.Clear();
-  // 通过info日志检查执行过程的正确性
-  dlog_setlevel(GE_MODULE_NAME, 1, 0);
-  runtime_stub.GetSlogStub().Clear();
-
-  std::vector<uint8_t> feature_base(feature_size, 0);
-  EXPECT_EQ(session.UpdateGraphFeatureMemoryBase(graph_id, &feature_base[0], feature_size), SUCCESS);
-  
-  std::vector<gert::Tensor> gert_inputs;
-  std::vector<gert::Tensor> gert_outputs;
-  gert_inputs.resize(2);
-  gert_outputs.resize(4);
-  std::vector<int32_t> input_data_1(1 * 2 * 3 * 4, 666);
-  gert_inputs[0] = {{{1,2,3,4}, {1,2,3,4}},                // shape
-                            {ge::FORMAT_ND, ge::FORMAT_FRACTAL_NZ, {}},  // format
-                            gert::kOnDeviceHbm,                                // placement
-                            ge::DT_INT32,                              // data type
-                            (void *) input_data_1.data()};
-
-  std::vector<int32_t> input_data_2(1 * 2 * 3 * 4, 666);
-  gert_inputs[1] = {{{1,2,3,4}, {1,2,3,4}},                // shape
-                            {ge::FORMAT_ND, ge::FORMAT_FRACTAL_NZ, {}},  // format
-                            gert::kOnDeviceHbm,                                // placement
-                            ge::DT_INT32,                              // data type
-                            (void *) input_data_2.data()};
-  
-  std::vector<int32_t> output_data(1 * 2 * 3 * 4, 666);
-  for (size_t i = 0; i < 4; i++) {
-    gert_outputs[i] = {{{1,2,3,4}, {1,2,3,4}},                // shape
-                          {ge::FORMAT_ND, ge::FORMAT_FRACTAL_NZ, {}},  // format
-                          gert::kOnDeviceHbm,                                // placement
-                          ge::DT_INT32,                              // data type
-                          (void *) output_data.data()};
-  }
-  EXPECT_EQ(SUCCESS, session.ExecuteGraphWithStreamAsync(graph_id, stream, gert_inputs, gert_outputs));
-  auto find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("Malloc fixed_feature_memory success, type: RT_MEMORY_P2P_DDR.*");
-  // EXPECT_TRUE(find_log > 0);
-  find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("IsNeedMallocFixedFeatureMemByType:user set fixed_feature_memory base nullptr, return false, memory type: RT_MEMORY_HBM");
-  EXPECT_FALSE(find_log > 0);
-  find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("Malloc fixed_feature_memory success, type: RT_MEMORY_HBM.*");
-  EXPECT_FALSE(find_log > 0);
-  // find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("graph_1 use p2p_fixed_mem_base");
-  // EXPECT_TRUE(find_log > 0);
-  remove(save_path.c_str());
-  EXPECT_EQ(session.RemoveGraph(graph_id), SUCCESS);
   runtime_stub.Clear();
 }
 /*

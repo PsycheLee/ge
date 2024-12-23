@@ -13,7 +13,6 @@
 
 namespace {
 constexpr const char *kInvlaidSocVersion = "invalid_version";
-constexpr const char *kInvlaidInitSocVersion = "invalid_init_version";
 }
 
 fe::PlatformInfoManager& fe::PlatformInfoManager::Instance() {
@@ -81,9 +80,6 @@ uint32_t fe::PlatformInfoManager::UpdateRuntimePlatformInfosByDevice(
 }
 
 uint32_t fe::PlatformInfoManager::InitRuntimePlatformInfos(const string &soc_version) {
-  if (soc_version == kInvlaidInitSocVersion) {
-    return 1U;
-  }
   return 0U;
 }
 
@@ -108,10 +104,7 @@ std::string fe::PlatFormInfos::SaveToBuffer() {
   return "";
 }
 
-bool fe::PlatFormInfos::GetPlatformRes(std::string const&, std::string const& key, std::string &val) {
-  if (key == "Short_SoC_version") {
-    val = "Ascend910B";
-  }
+bool fe::PlatFormInfos::GetPlatformRes(std::string const&, std::string const&, std::string &) {
   return true;
 }
 

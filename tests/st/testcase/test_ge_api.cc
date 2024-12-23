@@ -476,16 +476,8 @@ void RunSession(bool compile, int threadId) {
       ge::diagnoseSwitch::DisableDumper();
       dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 1);
       runtime_stub.Clear();
-      setenv("GE_PROFILING_TO_STD_OUT", "1", 1); // Reset for it`s set in main.
       EXPECT_EQ(SUCCESS, session.ExecuteGraphWithStreamAsync(graph_id, nullptr, gert_inputs, gert_outputs));
-      unsetenv("GE_PROFILING_TO_STD_OUT");
-
-      ge::char_t current_path[MMPA_MAX_PATH] = {'\0'};
-      getcwd(current_path, MMPA_MAX_PATH);
-
-      std::string ge_profiling_path = current_path;
-      ge_profiling_path += "/ge_profiling_" + std::to_string(mmGetPid()) + ".txt";
-      EXPECT_EQ(mmAccess(ge_profiling_path.c_str()), EN_OK);
+      
       CHECK_GRAPH(PreRunAfterBuild) {
         args_checker = std::make_unique<ArgsChecker>(graph, graph_id, session.GetSessionId(), runtime_stub);
       };
@@ -1138,6 +1130,8 @@ TEST_F(GeApiTest, session_execute_invalid) {
   
   std::vector<ge::Tensor> ge_inputs;
   std::vector<ge::Tensor> ge_outputs;
+  inputs.resize(2);
+  outputs.resize(1);
   
   dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 1);
   // incorrect input
@@ -1302,13 +1296,12 @@ TEST_F(GeApiTest, pa_remapped_test_001) {
   ConstructInputOutputTensor(inputs, outputs, 2);
   TensorDesc output_desc(Shape({1, 2, 3, 4}));
   runtime_stub.Clear();
-  dlog_setlevel(0,0,1);
   EXPECT_EQ(SUCCESS, session.RunGraphWithStreamAsync(graph_id, nullptr, inputs, outputs));
 
   const auto model_id = GetModelIdByGraphId(graph_id, session);
   const auto davinci_model = ModelManager::GetInstance().GetModel(model_id);
   const auto allocator = davinci_model->GetLogicalMemAllocation();
-  
+
   for (size_t i = 0; i < allocator.size() - 1UL; i++) {
     if (allocator[i].type == ge::MemAllocation::Type::FEATURE_MAP ||
         allocator[i].type == ge::MemAllocation::Type::FIXED_FEATURE_MAP) {
@@ -1320,7 +1313,7 @@ TEST_F(GeApiTest, pa_remapped_test_001) {
     }
     std::cout << "allocator " << i << " : " << allocator[i].ToString() << std::endl;
   }
-  dlog_setlevel(0,3,1);
+
   OpsKernelBuilderRegistry::GetInstance().Unregister("ops_kernel_info_hccl");
   runtime_stub.Clear();
 }
@@ -1356,12 +1349,12 @@ TEST_F(GeApiTest, pa_remapped_test_002) {
   ConstructInputOutputTensor(inputs, outputs, 2);
   TensorDesc output_desc(Shape({1, 2, 3, 4}));
   runtime_stub.Clear();
-  dlog_setlevel(0,0,1);
   EXPECT_EQ(SUCCESS, session.RunGraphWithStreamAsync(graph_id, nullptr, inputs, outputs));
 
   const auto model_id = GetModelIdByGraphId(graph_id, session);
   const auto davinci_model = ModelManager::GetInstance().GetModel(model_id);
   const auto allocator = davinci_model->GetLogicalMemAllocation();
+
   for (size_t i = 0; i < allocator.size() - 1UL; i++) {
     if (allocator[i].type == ge::MemAllocation::Type::FEATURE_MAP ||
         allocator[i].type == ge::MemAllocation::Type::FIXED_FEATURE_MAP) {
@@ -1370,7 +1363,7 @@ TEST_F(GeApiTest, pa_remapped_test_002) {
     }
     std::cout << "allocator " << i << " : " << allocator[i].ToString() << std::endl;
   }
-  dlog_setlevel(0,3,1);
+
   OpsKernelBuilderRegistry::GetInstance().Unregister("ops_kernel_info_hccl");
   runtime_stub.Clear();
 }

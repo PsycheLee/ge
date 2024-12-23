@@ -511,7 +511,6 @@ Session::Session(const std::map<AscendString, AscendString> &options) {
   }
 
   sessionId_ = session_id;
-  is_dump_to_std_enable_ = profiling::ProfilingContext::IsDumpToStdEnabled();
   GELOGT(TRACE_STOP, "Session construct finished, session id is %lu", session_id);
 }
 
@@ -835,10 +834,6 @@ Status Session::RunGraphWithStreamAsync(uint32_t graph_id, void *stream, const s
 
 Status Session::ExecuteGraphWithStreamAsync(uint32_t graph_id, void *stream, const std::vector<gert::Tensor> &inputs,
                                         std::vector<gert::Tensor> &outputs) {
-  if (is_dump_to_std_enable_) {
-    gert::GlobalProfilingWrapper::GetInstance()->Record(gert::profiling::kUnknownName,
-      gert::profiling::kStaticGraphExecute, ExecutorEvent::kExecuteStart, std::chrono::system_clock::now());
-  }
   if (!g_ge_initialized) {
     GELOGE(GE_CLI_GE_NOT_INITIALIZED, "[Construct][Session]Failed because lack GEInitialize call before.");
     REPORT_INNER_ERROR("E19999", "Creating session failed because lack GEInitialize call before.");
@@ -853,10 +848,6 @@ Status Session::ExecuteGraphWithStreamAsync(uint32_t graph_id, void *stream, con
   ErrorManager::GetInstance().GenWorkStreamIdBySessionGraph(sessionId_, static_cast<uint64_t>(graph_id));
 
   const Status ret = inner_session->ExecuteGraphWithStreamAsync(graph_id, stream, inputs, outputs);
-  if (is_dump_to_std_enable_) {
-    gert::GlobalProfilingWrapper::GetInstance()->Record(gert::profiling::kUnknownName,
-      gert::profiling::kStaticGraphExecute, ExecutorEvent::kExecuteEnd, std::chrono::system_clock::now());
-  }
   GE_CHK_BOOL_RET_STATUS(ret == SUCCESS, FAILED,
                          "Execute graph with stream async failed, error code:%u, session_id:%lu, graph_id:%u, stream:%p.",
                          ret, sessionId_, graph_id, stream);
