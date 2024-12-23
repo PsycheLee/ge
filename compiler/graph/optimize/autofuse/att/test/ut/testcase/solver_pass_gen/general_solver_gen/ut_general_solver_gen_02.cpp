@@ -258,13 +258,13 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_02, test_create_input) {
       "    OP_LOGD(OP_NAME, \"The number of variable is %d(x0, x1), the number of constraints is %d.\", num_var, num_leq);\n";
   expect_codes += "    // 初始化解的个数为0\n";
   expect_codes += "    int32_t solution_num = 0;\n";
-  expect_codes += "    size_t uint_size = 6 * num_var * sizeof(uint64_t);\n";
-  expect_codes += "    size_t double_size = 2 * (num_leq + num_var) * sizeof(double);\n";
-  expect_codes += "    size_t bool_size = 2 * num_var * sizeof(bool);\n";
-  expect_codes += "    size_t VarVal_size = sizeof(VarVal) + (sizeof(uint64_t) * num_var);\n";
-  expect_codes += "    size_t total_VarVal_size = (2 * cfg_top_num + 1) * VarVal_size;\n";
-  expect_codes += "    size_t ret_size = num_var * cfg_top_num * sizeof(uint64_t);\n";
-  expect_codes += "    size_t visited_size = num_var * cfg_iterations * sizeof(uint64_t);\n";
+  expect_codes += "    size_t uint_size = 6 * static_cast<size_t>(num_var) * sizeof(uint64_t);\n";
+  expect_codes += "    size_t double_size = 2 * static_cast<size_t>(num_leq + num_var) * sizeof(double);\n";
+  expect_codes += "    size_t bool_size = 2 * static_cast<size_t>(num_var) * sizeof(bool);\n";
+  expect_codes += "    size_t VarVal_size = sizeof(VarVal) + (sizeof(uint64_t) * static_cast<size_t>(num_var));\n";
+  expect_codes += "    size_t total_VarVal_size = static_cast<size_t>(2 * cfg_top_num + 1) * VarVal_size;\n";
+  expect_codes += "    size_t ret_size = static_cast<size_t>(num_var * cfg_top_num) * sizeof(uint64_t);\n";
+  expect_codes += "    size_t visited_size = static_cast<size_t>(num_var * cfg_iterations) * sizeof(uint64_t);\n";
   expect_codes += "    void* memory_pool = malloc(uint_size + double_size + bool_size"
                       " + sizeof(VarInfo) + sizeof(ConsInfo) + sizeof(Momentum)"
                       " + total_VarVal_size + sizeof(Result) + ret_size"
@@ -305,7 +305,7 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_02, test_create_input) {
   expect_codes += "    Momentum* momentum = (Momentum*)((char*)memory_pool + offset_momentum);\n";
   expect_codes += "    VarVal* varval;\n";
   expect_codes += "    size_t offset;\n";
-  expect_codes += "    for (int i = 0; i < 2 * cfg_top_num + 1; i++) {\n";
+  expect_codes += "    for (uint64_t i = 0u; i < 2 * cfg_top_num + 1; i++) {\n";
   expect_codes += "        offset = offset_varVal + i * VarVal_size;\n";
   expect_codes += "        varval = (VarVal*)((char*)memory_pool + offset);\n";
   expect_codes += "        varval->var_num = num_var;\n";

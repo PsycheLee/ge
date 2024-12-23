@@ -296,7 +296,11 @@ Status TilingCodeGenImpl::GenTilingData(std::map<std::string, std::string> &tili
 Status TilingCodeGenImpl::GenGetTiling() {
   if (config_.with_tiling_ctx) {
     tiling_func_.AddLine("  bool GetTiling(" + config_.tiling_data_type_name + 
-        " &tiling_data, gert::TilingContext *context) {");
+        " &tiling_data, gert::TilingContext *context) {");    
+    tiling_func_.AddLine("    if (CheckContext(context) != true) {");
+    tiling_func_.AddLine("      OP_LOGW(OP_NAME, \"Check context failed.\");");
+    tiling_func_.AddLine("      return false;");
+    tiling_func_.AddLine("    }");
     tiling_func_.AddLine("    if (!GetShapeAttrsInfo(tiling_data, context)) {");
     tiling_func_.AddLine("      OP_LOGW(OP_NAME, \"Failed to get shape attrs.\");");
     tiling_func_.AddLine("      return false;");
@@ -329,13 +333,127 @@ Status TilingCodeGenImpl::GenGetTiling() {
   return SUCCESS;
 }
 
-Status TilingCodeGenImpl::GenCheckInputVars() {
-  std::vector<std::string> call_func = {"TilingVarsNumCheck", "TilingVarsDtypeCheck",
-      "TilingVarsFormatCheck", "TilingVarsShapeDimCheck", "TilingVarsShapeCheck", "TilingVarsCoverCheck"};
-  for (auto const func : call_func) {
-    tiling_func_.AddLine("  virtual bool " + func + "(gert::TilingContext *context) = 0;");
+Status TilingCodeGenImpl::GenCheckNumFunc() {
+  tiling_func_.AddLine("  bool TilingVarsNumCheck(gert::TilingContext *context) {");
+  tiling_func_.AddLine("    if (context->GetComputeNodeInfo()->GetInputsNum() != input_num_) {");
+  tiling_func_.AddLine("      OP_LOGW(OP_NAME, \"Expect input num is [%lu], current value is [%lu], invalid input num.\", input_num_, context->GetComputeNodeInfo()->GetInputsNum());");
+  tiling_func_.AddLine("      return false;");
+  tiling_func_.AddLine("    }");
+  tiling_func_.AddLine("    OP_LOGD(OP_NAME, \"TilingVarsNumCheck success.\");");
+  tiling_func_.AddLine("    return true;");
+  tiling_func_.AddLine("  }");
+  return SUCCESS;
+}
+
+Status TilingCodeGenImpl::GenCheckDtypeFunc() {
+  tiling_func_.AddLine("  bool TilingVarsDtypeCheck(gert::TilingContext *context) {");
+  tiling_func_.AddLine("    for (uint32_t i = 0; i < input_num_; i++) {");
+  tiling_func_.AddLine("      if (static_cast<uint32_t>(context->GetInputTensor(i)->GetDataType()) != input_dtype_[i]) {");
+  tiling_func_.AddLine("        OP_LOGW(OP_NAME, \"expect input_dtype_[%u] = [%u], current value is [%u], invalid input dtype.\", i, input_dtype_[i],"
+                        " context->GetInputTensor(i)->GetDataType());");
+  tiling_func_.AddLine("        return false;");
+  tiling_func_.AddLine("      }");
+  tiling_func_.AddLine("    }");
+  tiling_func_.AddLine("    OP_LOGD(OP_NAME, \"TilingVarsDtypeCheck success.\");");
+  tiling_func_.AddLine("    return true;");
+  tiling_func_.AddLine("  }");
+  return SUCCESS;
+}
+
+Status TilingCodeGenImpl::GenCheckFormatFunc() {
+  tiling_func_.AddLine("  bool TilingVarsFormatCheck(gert::TilingContext *context) {");
+  tiling_func_.AddLine("    for (uint32_t i = 0; i < input_num_; i++) {");
+  tiling_func_.AddLine("      if (static_cast<uint32_t>(context->GetInputTensor(i)->GetStorageFormat()) != input_format_[i]) {");
+  tiling_func_.AddLine("        OP_LOGW(OP_NAME, \"expect input_format_[%u] = [%u], current value is [%u], invalid input format.\", i, input_format_[i],"
+                        " context->GetInputTensor(i)->GetStorageFormat());");
+  tiling_func_.AddLine("        return false;");
+  tiling_func_.AddLine("      }");
+  tiling_func_.AddLine("    }");
+  tiling_func_.AddLine("    OP_LOGD(OP_NAME, \"TilingVarsFormatCheck success.\");");
+  tiling_func_.AddLine("    return true;");
+  tiling_func_.AddLine("  }");
+  return SUCCESS;
+}
+
+Status TilingCodeGenImpl::GenCheckShapeDimFunc() {
+  tiling_func_.AddLine("  bool TilingVarsShapeDimCheck(gert::TilingContext *context) {");
+  tiling_func_.AddLine("    uint32_t input_size;");
+  tiling_func_.AddLine("    for (uint32_t i = 0; i < input_num_; i++) {");
+  tiling_func_.AddLine("      input_size = context->GetInputTensor(i)->GetStorageShape().GetDimNum();");
+  tiling_func_.AddLine("      if (max_dim_[i] != 0 && input_size > max_dim_[i]) {");
+  tiling_func_.AddLine("        OP_LOGW(OP_NAME, \"expect input_size[%u] <= [%u], current value is [%u], invalid input size.\", i, max_dim_[i], input_size);");
+  tiling_func_.AddLine("        return false;");
+  tiling_func_.AddLine("      }");
+  tiling_func_.AddLine("      if (min_dim_[i] != 0 && input_size < min_dim_[i]) {");
+  tiling_func_.AddLine("        OP_LOGW(OP_NAME, \"expect input_size[%u] >= [%u], current value is [%u], invalid input size.\", i, min_dim_[i], input_size);");
+  tiling_func_.AddLine("        return false;");
+  tiling_func_.AddLine("      }");
+  tiling_func_.AddLine("    }");
+  tiling_func_.AddLine("    OP_LOGD(OP_NAME, \"TilingVarsShapeDimCheck success.\");");
+  tiling_func_.AddLine("    return true;");
+  tiling_func_.AddLine("  }");
+  return SUCCESS;
+}
+
+Status TilingCodeGenImpl::UpdateAttInfo(std::map<uint32_t, std::string> &dtype_map) {
+  for (const auto &model_info : tiling_model_info_) {
+    std::string idx_str;
+    ArgsManager args_manager(model_info);
+    for (const auto &optional_att : args_manager.GetOptionalAtts()) {
+      if (dtype_map.find(optional_att.first) == dtype_map.end()) {
+        dtype_map[optional_att.first] = optional_att.second.data_type;
+      }
+    }
   }
-  tiling_func_.AddLine("  virtual bool TilingAttrCheck(gert::TilingContext *context) = 0;");
+  return SUCCESS;
+}
+
+Status TilingCodeGenImpl::GenCheckAttr() {
+  std::string idx_str;
+  std::string key_str;
+  std::map<uint32_t, std::string> type_info;
+  tiling_func_.AddLine("  bool TilingAttrCheck(gert::TilingContext *context) {");
+  tiling_func_.AddLine("    auto attrs = context->GetAttrs();");
+  tiling_func_.AddLine("    if (attrs == nullptr) {");
+  tiling_func_.AddLine("      OP_LOGE(OP_NAME, \"Pointer context->GetAttrs() is null.\");");
+  tiling_func_.AddLine("      return false;");
+  tiling_func_.AddLine("    }");
+  uint32_t idx = 0;
+  ATT_CHK_STATUS_RET(UpdateAttInfo(type_info), "Update att info failed.");
+  for (const auto& pair : type_info) {
+    idx_str = std::to_string(idx++);
+    key_str = std::to_string(pair.first);
+    tiling_func_.AddLine("    auto att_ptr_" + key_str + " = attrs->GetAttrPointer<" + pair.second + ">(" + key_str + "U);");
+    tiling_func_.AddLine("    if (att_ptr_" + key_str + " == nullptr) {");
+    tiling_func_.AddLine("      OP_LOGW(OP_NAME, \"Attr for att_ptr is null.\");");
+    tiling_func_.AddLine("      return false;");
+    tiling_func_.AddLine("    }");
+    tiling_func_.AddLine("    int64_t att_" + key_str + " = static_cast<int64_t>(*att_ptr_" + key_str + ");");
+    tiling_func_.AddLine("    if (check_att_[" + idx_str + "] && (att_" + key_str + " < min_att_[" + idx_str + "] || att_" + key_str + " > max_att_[" + idx_str + "])) {");
+    tiling_func_.AddLine("      return false;");
+    tiling_func_.AddLine("    }");
+  }
+  tiling_func_.AddLine("    OP_LOGD(OP_NAME, \"TilingAttrCheck success.\");");
+  tiling_func_.AddLine("    return true;");
+  tiling_func_.AddLine("  }");
+  return SUCCESS;
+}
+
+Status TilingCodeGenImpl::GenPublicCheck() {
+  ATT_CHK_STATUS_RET(GenCheckNumFunc(), "Gen check input num func failed.");
+  ATT_CHK_STATUS_RET(GenCheckDtypeFunc(), "Gen check input dtype func failed.");
+  ATT_CHK_STATUS_RET(GenCheckFormatFunc(), "Gen check input format func failed.");
+  ATT_CHK_STATUS_RET(GenCheckShapeDimFunc(), "Gen check shape dim func failed.");
+  ATT_CHK_STATUS_RET(GenCheckAttr(), "Gen check attr func failed.");
+  return SUCCESS;
+}
+
+Status TilingCodeGenImpl::GenCheckInputVars() {
+  ATT_CHK_STATUS_RET(GenPublicCheck(), "Generate public check failed.");
+  std::vector<std::string> call_func = {"TilingVarsNumCheck", "TilingVarsDtypeCheck",
+      "TilingVarsFormatCheck", "TilingVarsShapeDimCheck"};
+  tiling_func_.AddLine("  virtual bool TilingVarsShapeCheck(gert::TilingContext *context) = 0;");
+  tiling_func_.AddLine("  virtual bool TilingVarsCoverCheck(gert::TilingContext *context) = 0;");
   tiling_func_.AddLine("  bool TilingInputVarsCheck(gert::TilingContext *context) {");
   for (auto const func : call_func) {
     tiling_func_.AddLine("    if (!" + func + "(context)) {");
@@ -355,6 +473,31 @@ Status TilingCodeGenImpl::GenCheckInputVars() {
   tiling_func_.AddLine("    }");
   tiling_func_.AddLine("    return true;");
   tiling_func_.AddLine("  }");
+  return SUCCESS;
+}
+
+Status TilingCodeGenImpl::GenProtectedVars() {
+  tiling_func_.AddLine("  uint32_t corenum_;");
+  if (config_.with_tiling_ctx) {
+    tiling_func_.AddLine("  uint32_t input_num_;");
+    size_t cur_size;
+    size_t input_num = 0;
+    std::map<uint32_t, std::string> type_info;
+    ATT_CHK_STATUS_RET(UpdateAttInfo(type_info), "Update att info failed.");
+    for (const auto &model_info : tiling_model_info_) {
+      ArgsManager args_manager(model_info);
+      cur_size = args_manager.GetInputAtts().size();;
+      input_num = cur_size > input_num ? cur_size : input_num;
+    }
+    tiling_func_.AddLine("  uint32_t input_dtype_[" + std::to_string(input_num) + "];");
+    tiling_func_.AddLine("  uint32_t input_format_[" + std::to_string(input_num) + "];");
+    tiling_func_.AddLine("  uint32_t max_dim_[" + std::to_string(input_num) + "];");
+    tiling_func_.AddLine("  uint32_t min_dim_[" + std::to_string(input_num) + "];");
+    tiling_func_.AddLine("  bool check_att_[" + std::to_string(type_info.size()) + "];");
+    tiling_func_.AddLine("  int64_t max_att_[" + std::to_string(type_info.size()) + "];");
+    tiling_func_.AddLine("  int64_t min_att_[" + std::to_string(type_info.size()) + "];");
+    tiling_func_.AddLine("  bool* bool_space_{nullptr};");
+  }
   return SUCCESS;
 }
 
@@ -384,8 +527,7 @@ Status TilingCodeGenImpl::GenTilingImplBaseClass() {
     }
   }
   tiling_func_.AddLine("  virtual void TilingSummary(" + data_type + " &tiling_data) = 0;");
-  tiling_func_.AddLine("  uint32_t corenum_;");
-  tiling_func_.AddLine("  bool* bool_space_{nullptr};");
+  ATT_CHK_STATUS_RET(GenProtectedVars(), "Generate protected vars failed.");
   tiling_func_.AddLine("};");
   tiling_func_.AddLine("using TilingCaseImplPtr = std::shared_ptr<TilingCaseImpl>;");
   tiling_func_.AddLine("");
@@ -647,6 +789,27 @@ Status TilingCodeGenImpl::GenDurationEndCode(const TilingFuncDurationType type, 
   return SUCCESS;
 }
 
+Status TilingCodeGenImpl::GenCheckParams(const ModelInfo &model_info) {
+  std::vector<std::string> impl_codes;
+  std::map<uint32_t, std::string> type_info;
+  ArgsManager args_manager(model_info);
+  const auto status = args_manager.Process(false);
+  if (!status) {
+    ATTLOGE(FAILED, "Args manager process failed.");
+    return FAILED;
+  }
+  ATT_CHK_STATUS_RET(extra_info_generator_.WriteInputNumParam(args_manager, impl_codes), "Gen input var failed.");
+  ATT_CHK_STATUS_RET(extra_info_generator_.WriteInputDtypeParam(args_manager, impl_codes), "Gen input dtype failed.");
+  ATT_CHK_STATUS_RET(extra_info_generator_.WriteInputFormatParam(args_manager, impl_codes), "Gen input format failed.");
+  ATT_CHK_STATUS_RET(extra_info_generator_.WriteInputShapeDimParam(args_manager, impl_codes), "Gen input shape dim failed.");
+  ATT_CHK_STATUS_RET(UpdateAttInfo(type_info), "Update att info failed.");
+  ATT_CHK_STATUS_RET(extra_info_generator_.WriteInputAttrParam(type_info, args_manager, impl_codes), "Gen att vars failed.");
+  for (const auto &code : impl_codes) {
+    tiling_func_.AddLine(code);
+  }
+  return SUCCESS;
+}
+
 Status TilingCodeGenImpl::GenGetShapeAttrsInfo(const ModelInfo &model_info) {
   std::vector<std::string> impl_codes;
   ArgsManager args_manager(model_info);
@@ -656,7 +819,6 @@ Status TilingCodeGenImpl::GenGetShapeAttrsInfo(const ModelInfo &model_info) {
     return FAILED;
   }
   ATT_CHK_STATUS_RET(extra_info_generator_.GenCtxCheck(args_manager, impl_codes), "Generate context check failed.");
-  ATT_CHK_STATUS_RET(extra_info_generator_.GenAttrCheck(args_manager, impl_codes), "Generate attr check failed.");
   ATT_CHK_STATUS_RET(extra_info_generator_.GenGetShapeAttr(args_manager, impl_codes), "Generate tiling back failed.");
   for (const auto &code : impl_codes) {
     tiling_func_.AddLine(code);
@@ -756,7 +918,11 @@ Status TilingCodeGenImpl::GenTilingCaseImpl(const ModelInfo &model_info) {
   std::string tiling_id = std::to_string(args_manager.GetTilingCaseId());
   tiling_func_.AddLine("class TilingCase" + tiling_id + "Impl : public TilingCaseImpl {");
   tiling_func_.AddLine(" public:");
-  tiling_func_.AddLine("  TilingCase" + tiling_id + "Impl(uint32_t corenum) : TilingCaseImpl(corenum) {}");
+  tiling_func_.AddLine("  TilingCase" + tiling_id + "Impl(uint32_t corenum) : TilingCaseImpl(corenum) {\n");
+  if (config_.with_tiling_ctx) {
+    ATT_CHK_STATUS_RET(GenCheckParams(model_info), "Generate check params failed.");
+  }
+  tiling_func_.AddLine("  }");
   tiling_func_.AddLine(" protected:");
   ATT_CHK_STATUS_RET(GenPreTiling(model_info), "Generate pretiling failed.");
   ATT_CHK_STATUS_RET(GenDoTiling(model_info), "Generate dotiling failed.");

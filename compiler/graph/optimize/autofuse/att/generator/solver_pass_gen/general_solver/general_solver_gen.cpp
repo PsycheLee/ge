@@ -881,13 +881,13 @@ std::string GeneralSolverGen::InitiateDefInputs() {
 
 std::string GeneralSolverGen::InitiateMemoryPool() {
   std::string codes;
-  codes += "    size_t uint_size = 6 * num_var * sizeof(uint64_t);\n";
-  codes += "    size_t double_size = 2 * (num_leq + num_var) * sizeof(double);\n";
-  codes += "    size_t bool_size = 2 * num_var * sizeof(bool);\n";
-  codes += "    size_t VarVal_size = sizeof(VarVal) + (sizeof(uint64_t) * num_var);\n";
-  codes += "    size_t total_VarVal_size = (2 * cfg_top_num + 1) * VarVal_size;\n";
-  codes += "    size_t ret_size = num_var * cfg_top_num * sizeof(uint64_t);\n";
-  codes += "    size_t visited_size = num_var * cfg_iterations * sizeof(uint64_t);\n";
+  codes += "    size_t uint_size = 6 * static_cast<size_t>(num_var) * sizeof(uint64_t);\n";
+  codes += "    size_t double_size = 2 * static_cast<size_t>(num_leq + num_var) * sizeof(double);\n";
+  codes += "    size_t bool_size = 2 * static_cast<size_t>(num_var) * sizeof(bool);\n";
+  codes += "    size_t VarVal_size = sizeof(VarVal) + (sizeof(uint64_t) * static_cast<size_t>(num_var));\n";
+  codes += "    size_t total_VarVal_size = static_cast<size_t>(2 * cfg_top_num + 1) * VarVal_size;\n";
+  codes += "    size_t ret_size = static_cast<size_t>(num_var * cfg_top_num) * sizeof(uint64_t);\n";
+  codes += "    size_t visited_size = static_cast<size_t>(num_var * cfg_iterations) * sizeof(uint64_t);\n";
   codes += "    void* memory_pool = malloc(uint_size + double_size + bool_size"
                     " + sizeof(VarInfo) + sizeof(ConsInfo)"
                     " + sizeof(Momentum) + total_VarVal_size + sizeof(Result)"
@@ -920,7 +920,7 @@ std::string GeneralSolverGen::GenMemoryPool() {
   codes += "    Momentum* momentum = (Momentum*)((char*)memory_pool + offset_momentum);\n";
   codes += "    VarVal* varval;\n";
   codes += "    size_t offset;\n";
-  codes += "    for (int i = 0; i < 2 * cfg_top_num + 1; i++) {\n";
+  codes += "    for (uint64_t i = 0u; i < 2 * cfg_top_num + 1; i++) {\n";
   codes += "        offset = offset_varVal + i * VarVal_size;\n";
   codes += "        varval = (VarVal*)((char*)memory_pool + offset);\n";
   codes += "        varval->var_num = num_var;\n";

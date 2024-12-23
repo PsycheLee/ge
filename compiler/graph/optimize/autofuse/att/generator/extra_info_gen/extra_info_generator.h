@@ -50,9 +50,6 @@ class ExtraInfoGenerator {
   // 用于校验ctx是否满足要求
   Status GenCtxCheck(const ArgsManager &args_manager, std::vector<std::string> &impl_code);
 
-  // 用于校验attr是否满足模板
-  Status GenAttrCheck(const ArgsManager &args_manager, std::vector<std::string> &impl_code);
-  
   // 用于获取input shape和attr
   Status GenGetShapeAttr(const ArgsManager &args_manager, std::vector<std::string> &impl_code);
   
@@ -64,11 +61,13 @@ class ExtraInfoGenerator {
 
   // 用于获取workspace数据
   Status GenWorkSpacePass(const ModelInfo &model_info, std::string &impl_code);
+ 
+  Status WriteInputNumParam(const ArgsManager &args_manager, std::vector<std::string> &def_func);
+  Status WriteInputDtypeParam(const ArgsManager &args_manager, std::vector<std::string> &def_func);
+  Status WriteInputFormatParam(const ArgsManager &args_manager, std::vector<std::string> &def_func);
+  Status WriteInputShapeDimParam(const ArgsManager &args_manager, std::vector<std::string> &def_func);
+  Status WriteInputAttrParam(const std::map<uint32_t, std::string> &dtype_info, const ArgsManager &args_manager, std::vector<std::string> &def_func);
  private:
-  Status WriteCheckNumFunc(const ArgsManager &args_manager, std::vector<std::string> &def_func);
-  Status WriteCheckDtypeFunc(const ArgsManager &args_manager, std::vector<std::string> &def_func);
-  Status WriteCheckFormatFunc(const ArgsManager &args_manager, std::vector<std::string> &def_func);
-  Status WriteCheckShapeDimFunc(const ArgsManager &args_manager, std::vector<std::string> &def_func);
   Status WriteCheckShapeFunc(const ArgsManager &args_manager, std::vector<std::string> &def_func);
   Status WriteCheckCoverFunc(const ArgsManager &args_manager, std::vector<std::string> &def_func);
   Status WriteAssignAttAndOutputSize(const ModelInfo &model_info, std::string &impl_code);
@@ -79,7 +78,7 @@ class ExtraInfoGenerator {
   const ExtraInfoConfig &config_;
   const std::vector<ModelInfo> &model_info_list_;
 };
-Status GetDimCheckCode(std::string &check_codes,
-                       std::map<std::string, std::map<uint32_t, std::vector<int64_t>>> axis_map);
+Status GenDimMap(const std::map<std::string, std::map<uint32_t, std::vector<int64_t>>> axis_map, 
+    std::map<uint32_t, uint32_t> &max_dim, std::map<uint32_t, uint32_t> &min_dim);
 }  // namespace att
 #endif  // ATT_EXRTA_INFO_GENERATOR_H_

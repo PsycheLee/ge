@@ -44,6 +44,8 @@ class TilingCodeGenImpl {
   Status GenDurationBeginCode(const TilingFuncDurationType type, const std::string &indent);
   Status GenDurationEndCode(const TilingFuncDurationType type, const std::string &indent);
 
+  // 构造公用的check函数
+  Status GenPublicCheck();
   // 对tiling context作校验
   Status GenCheckInputVars();
   // 由tiling context生成tiling data信息
@@ -99,6 +101,7 @@ class TilingCodeGenImpl {
   Status GenDurationClearCode(const std::string &indent);
   
   // -----------------------以下函数生成tilingdata------------------------
+  Status GenProtectedVars();
   Status GenBaseTilingData(std::map<std::string, std::string> &type_name_to_definition);
   Status GenHeaderCodes(std::string &tiling_data_codes);
   Status GenHeaderInclude();
@@ -108,6 +111,15 @@ class TilingCodeGenImpl {
   // -----------------------以下函数生成tilingimpl的基类------------------------
   Status GenGetTiling();
   Status GenTilingImplBaseClass();
+
+  //  -----------------------以下函数生成固定的check函数------------------------
+  Status UpdateAttInfo(std::map<uint32_t, std::string> &dtype_map);
+  Status GenCheckNumFunc();
+  Status GenCheckDtypeFunc();
+  Status GenCheckFormatFunc();
+  Status GenCheckShapeDimFunc();
+  Status GenCheckAttr();
+  Status GenCheckParams(const ModelInfo &model_info);
   
   // 生成公共框架代码，不同类型的求解器可以自行构建基类及求解器信息
   Status GenCommonFrameWork();

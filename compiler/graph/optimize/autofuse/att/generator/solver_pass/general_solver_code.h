@@ -644,9 +644,9 @@ static std::string GenGetResult() {
   std::string general_solver = "";
   general_solver += "bool Result::GetResult(int32_t &solution_num, uint64_t *solution)\n";
   general_solver += "{\n";
-  general_solver += "    for (uint32_t i = 0; i < solution_num_; i++)\n";
+  general_solver += "    for (uint32_t i = 0u; i < solution_num_; i++)\n";
   general_solver += "    {\n";
-  general_solver += "        for (int32_t j = 0; j < var_num_; j++) {\n";
+  general_solver += "        for (uint32_t j = 0u; j < var_num_; j++) {\n";
   general_solver += "            solution[i * var_num_ + j] = GetSolution(i)->vars[j];\n";
   general_solver += "        }\n";
   general_solver += "    }\n";

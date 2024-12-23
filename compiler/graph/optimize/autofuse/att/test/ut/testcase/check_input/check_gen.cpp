@@ -17,10 +17,11 @@ class CheckGenCheckUT : public ::testing::Test {
 };
 
 TEST_F(CheckGenCheckUT, GetDimCheckCode) {
-  std::string check_codes;
-  std::map<std::string, std::map<uint32_t, std::vector<int64_t>>> axis_map;
+  std::map<uint32_t, uint32_t> max_dim;
+  std::map<uint32_t, uint32_t> min_dim;
   std::map<uint32_t, std::vector<int64_t>> map_A;
   std::map<uint32_t, std::vector<int64_t>> map_B;
+  std::map<std::string, std::map<uint32_t, std::vector<int64_t>>> axis_map;
   map_A[0] = {0, -2};
   map_A[1] = {0, -2};
   map_A[2] = {INT64_MAX};
@@ -30,6 +31,7 @@ TEST_F(CheckGenCheckUT, GetDimCheckCode) {
   map_B[1] = {1, -3};
   map_B[2] = {0, -3};
   axis_map["B"] = map_B;
-  EXPECT_EQ(GetDimCheckCode(check_codes, axis_map), SUCCESS);
+  EXPECT_EQ(GenDimMap(axis_map, max_dim, min_dim), SUCCESS);
+  EXPECT_FALSE(max_dim.size() == 0);
 }
 }

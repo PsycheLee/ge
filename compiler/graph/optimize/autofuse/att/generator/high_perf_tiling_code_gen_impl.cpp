@@ -306,15 +306,15 @@ Status HighPerfTilingCodeGenImpl::GenFindPerfBetterTilingbyCaseId() {
 
 Status HighPerfTilingCodeGenImpl::GenGetTilingbyCaseId() {
   int idx = 0;
-  std::string malloc_size;
-  for (const auto &model_info : tiling_model_info_) {
-    std::string cur_size = "sizeof(TilingCase" + std::to_string(model_info.tiling_case_id) + "Impl)";
-    malloc_size = (idx++ == 0) ? cur_size : ("Max(" + malloc_size + ", " + cur_size + ")");
-  }
   tiling_func_.AddLine("  if (tilingCaseId == -1) {");
   tiling_func_.AddLine("    OP_LOGI(OP_NAME, \"The user didn't specify tilingCaseId, iterate all templates.\");");
   tiling_func_.AddLine("    TilingDataCopy tmp_tiling;");
-  tiling_func_.AddLine("    void* memory = malloc(" + malloc_size + ");");
+  tiling_func_.AddLine("    size_t malloc_size = 0;");
+  for (const auto &model_info : tiling_model_info_) {
+    tiling_func_.AddLine("    malloc_size = Max(malloc_size, sizeof(TilingCase"
+       + std::to_string(model_info.tiling_case_id) + "Impl));");
+  }
+  tiling_func_.AddLine("    void* memory = malloc(malloc_size);");
   tiling_func_.AddLine("    TilingCaseImpl *tilingCaseImplPtr;");
   for (const auto &model_info : tiling_model_info_) {
     std::string tiling_id_str = std::to_string(model_info.tiling_case_id);
