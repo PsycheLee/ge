@@ -4529,14 +4529,19 @@ ComputeGraphPtr MemConflictShareGraph::BuildWhileSplitGraph() {
     DEF_GRAPH(g) {
                 CHAIN(NODE("split1", SPLIT)->NODE("split2", SPLIT));
                 CHAIN(NODE("split1", SPLIT)->NODE("c", RELU)->NODE("while1", "While")->NODE("netoutput", NETOUTPUT));
-                CHAIN(NODE("split2", SPLIT)->NODE("a", CAST)->NODE("netoutput", NETOUTPUT));
+                CHAIN(NODE("split2", SPLIT)->NODE("acast", CAST)->NODE("netoutput", NETOUTPUT));
                 CHAIN(NODE("split2", SPLIT)->NODE("b", RELU)->NODE("netoutput", NETOUTPUT));
               };
     return ToComputeGraph(g);
   }();
   graph->SetName("main");
   ge::AttrUtils::SetInt(graph->FindNode("c")->GetOpDesc(), "index", 0);
-  AttrUtils::SetListListInt(graph->FindNode("a")->GetOpDesc(), ATTR_NAME_OUTPUT_INPLACE_ABILITY, {{0, 0}});
+  auto cast_node = graph->FindNode("acast");
+  cast_node->GetOpDesc()->MutableInputDesc(0)->SetDataType(DT_FLOAT16);
+  cast_node->GetOpDesc()->MutableInputDesc(0)->SetOriginDataType(DT_FLOAT16);
+  cast_node->GetOpDesc()->MutableOutputDesc(0)->SetDataType(DT_FLOAT);
+  cast_node->GetOpDesc()->MutableOutputDesc(0)->SetOriginDataType(DT_FLOAT);
+  AttrUtils::SetListListInt(cast_node->GetOpDesc(), ATTR_NAME_OUTPUT_INPLACE_ABILITY, {{0, 0}});
 
   AddWhileDummyCond(graph, "while1");
   AddWhileBodyWithOneNode(graph, "while1");
