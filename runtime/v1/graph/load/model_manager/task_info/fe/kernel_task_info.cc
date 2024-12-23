@@ -1214,8 +1214,12 @@ Status KernelTaskInfo::AssembleTilingSinkTensors(std::map<size_t, gert::AddrRefr
   io_addrs_.resize(addr_num);
   io_addr_mem_types_.resize(addr_num, kAbsoluteMemType);
   size_t tensor_cnt = 0UL;
+  const auto args = (task_type_ != RT_MODEL_TASK_PREPROCESS_KERNEL)
+                        ? PtrToValue(args_)
+                        : (PtrToValue(args_) + sizeof(aicpu::AicpuParamHead));
+  GELOGI("tiling sink task[%u] args[0x%lx] for [%s]", static_cast<uint32_t>(task_type_), args, op_desc_->GetNamePtr());
   for (auto tiling_idx : args_format_holder_.tiling_depends_input_idx) {
-    index_to_tensor[tiling_idx].device_addr = PtrToValue(args_) + rt_tensor_size * tensor_cnt + rt_tensor_offset;
+    index_to_tensor[tiling_idx].device_addr = args + rt_tensor_size * tensor_cnt + rt_tensor_offset;
     gert::Tensor *host_tensor =
         reinterpret_cast<gert::Tensor *>(PtrToValue(io_addrs_.data()) + rt_tensor_size * tensor_cnt + rt_tensor_offset);
     GE_ASSERT_NOTNULL(host_tensor);

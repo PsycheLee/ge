@@ -3775,4 +3775,16 @@ TEST_F(UtestKernelTaskInfo, InitPreprocessTask_dump_flag_Success) {
   EXPECT_EQ(kernel_task_info.dump_args_, nullptr);
 
 }
+
+TEST_F(UtestKernelTaskInfo, AssembleTilingSinkTensors_PreprocessKernel_Success) {
+  KernelTaskInfo kernel_task_info;
+  kernel_task_info.task_type_ = RT_MODEL_TASK_PREPROCESS_KERNEL;
+  kernel_task_info.kernel_type_ = ccKernelType::CUST_AI_CPU;
+  kernel_task_info.args_format_holder_.tiling_depends_input_idx.emplace_back(0);
+  kernel_task_info.op_desc_ = CreateOpDesc("relu", RELU);
+  kernel_task_info.args_ = 0x0;
+  std::map<size_t, gert::AddrRefreshedTensor> index_to_tensor;
+  EXPECT_NE(kernel_task_info.AssembleTilingSinkTensors(index_to_tensor), SUCCESS);
+  EXPECT_EQ(index_to_tensor[0].device_addr, 660);
+}
 }  // namespace ge
