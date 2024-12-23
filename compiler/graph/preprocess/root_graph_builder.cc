@@ -161,7 +161,7 @@ Status RootGraphBuilder::MakePartitionedCallNode(const ComputeGraphPtr &subgraph
   }
   auto partitioned_call_node = root_graph_->AddNode(partitioned_call_op);
   GE_ASSERT_NOTNULL(partitioned_call_node, "[Add][Node] %s to graph:%s failed.",
-                    partitioned_call_node->GetName().c_str(), root_graph_->GetName().c_str());
+                    partitioned_call_op->GetName().c_str(), root_graph_->GetName().c_str());
   GE_ASSERT_SUCCESS(partitioned_call_node->SetOwnerComputeGraph(root_graph_),
                     "[Set][OwnerComputeGraph] %s for node:%s failed.", root_graph_->GetName().c_str(),
                     partitioned_call_node->GetName().c_str());
@@ -358,7 +358,7 @@ Status RootGraphBuilder::CreateDataNode(const GeTensorDesc &input_desc, NodePtr 
   GE_ASSERT_SUCCESS(data_op->AddOutputDesc(input_desc),
                     "[Add][OutputDesc] to op:%s failed.", data_op->GetName().c_str());
   data_node = root_graph_->AddNode(data_op);
-  GE_ASSERT_NOTNULL(data_node, "[Add][Node] %s to subgraph:%s failed.", data_node->GetName().c_str(),
+  GE_ASSERT_NOTNULL(data_node, "[Add][Node] %s to subgraph:%s failed.", data_op->GetName().c_str(),
                     root_graph_->GetName().c_str());
   GE_ASSERT_SUCCESS(data_node->SetOwnerComputeGraph(root_graph_), "[Set][OwnerGraph] %s of data node:%s failed.",
                     root_graph_->GetName().c_str(), data_node->GetName().c_str());

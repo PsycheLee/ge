@@ -209,13 +209,11 @@ ge::Status NormalizeGeTensorOnComputeGraph(const ge::ComputeGraphPtr &compute_gr
     const auto &op_desc = node->GetOpDescBarePtr();
     GE_ASSERT_NOTNULL(op_desc);
     for (auto &input_desc : op_desc->GetAllInputsDescPtr()) {
-      GE_ASSERT_NOTNULL(input_desc, "Input desc %s of node %s is null", input_desc->GetName().c_str(),
-                        op_desc->GetNamePtr());
+      GE_ASSERT_NOTNULL(input_desc);
       ge::TensorAdapter::NormalizeGeTensorDesc(*input_desc);
     }
     for (auto &output_desc : op_desc->GetAllOutputsDescPtr()) {
-      GE_ASSERT_NOTNULL(output_desc, "Output desc %s of node %s is null", output_desc->GetName().c_str(),
-                        op_desc->GetNamePtr());
+      GE_ASSERT_NOTNULL(output_desc);
       ge::TensorAdapter::NormalizeGeTensorDesc(*output_desc);
     }
   }
