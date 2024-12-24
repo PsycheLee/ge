@@ -23,12 +23,16 @@ ge::Status LLMDataDistV2::LLMDataDistInitialize(const std::map<ge::AscendString,
     std::string role = iter->second.GetString();
     GELOGI("LLMDataDist role:%s.", role.c_str());
     GE_CHK_STATUS_RET(HcclAdapter::GetInstance().Initialize(), "HcclSoManager initialize failed.");
-
+    bool remote_cache_accessible = false;
+    GE_CHK_STATUS_RET(LLMUtils::ParseFlag(kLlmOptionEnableRemoteCacheAccessible,
+                                          options,
+                                          remote_cache_accessible),
+                      "Failed to parse option %s", kLlmOptionEnableRemoteCacheAccessible);
     cache_manager_ = ge::MakeUnique<CacheManager>();
     GE_CHECK_NOTNULL(cache_manager_);
     comm_entity_manager_ = ge::MakeUnique<CommEntityManager>();
     GE_CHECK_NOTNULL(comm_entity_manager_);
-    comm_link_mgr_ = ge::MakeUnique<CommLinkManager>(cluster_id_);
+    comm_link_mgr_ = ge::MakeUnique<CommLinkManager>(cluster_id_, remote_cache_accessible);
     GE_CHECK_NOTNULL(comm_link_mgr_);
     comm_link_mgr_->SetCommEntityManager(comm_entity_manager_.get());
     comm_link_mgr_->SetCacheManager(cache_manager_.get());
@@ -45,7 +49,8 @@ ge::Status LLMDataDistV2::LLMDataDistInitialize(const std::map<ge::AscendString,
     int32_t device_id = 0;
     GE_CHK_STATUS_RET(LLMUtils::ParserDeviceId(options, device_id), "Failed to get device id");
     GE_CHK_STATUS_RET(comm_link_mgr_->Initialize(device_id), "CommLinkManager initialize failed.");
-    GE_CHK_STATUS_RET(comm_entity_manager_->Initialize(), "CommEntityManager initialize failed.");
+    GE_CHK_STATUS_RET(comm_entity_manager_->Initialize(!remote_cache_accessible),
+                      "CommEntityManager initialize failed.");
     GE_CHK_STATUS_RET(data_cache_engine_->Initialize(options), "DataCacheEngine initialize failed.");
 
     LlmDatadistTimer::Instance().Init();

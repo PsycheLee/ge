@@ -24,6 +24,7 @@ constexpr const char *kHcclCommConfigInitName = "HcclCommConfigInit";
 constexpr const char *kHcclCommInitClusterInfoMemName = "HcclCommInitClusterInfoMemConfig";
 constexpr const char *kHcclCommDestroyName = "HcclCommDestroy";
 constexpr const char *kHcclBatchPutName = "HcclBatchPut";
+constexpr const char *kHcclBatchGetName = "HcclBatchGet";
 }  // namespace
 
 ge::Status HcclAdapter::Initialize() {
@@ -66,6 +67,9 @@ ge::Status HcclAdapter::LoadSo() {
 
   hccl_batch_put_func_ = reinterpret_cast<HcclBatchPutFunc>(mmDlsym(hetero_so_handle_, kHcclBatchPutName));
   GE_CHECK_NOTNULL(hccl_batch_put_func_, ",failed to get function:%s.", kHcclBatchPutName);
+
+  hccl_batch_get_func_ = reinterpret_cast<HcclBatchGetFunc>(mmDlsym(hetero_so_handle_, kHcclBatchGetName));
+  GE_CHECK_NOTNULL(hccl_batch_get_func_, ",failed to get function:%s.", kHcclBatchGetName);
 
   hccl_comm_init_cluster_info_mem_func_ =
       reinterpret_cast<HcclCommInitClusterInfoMemConfigFunc>(mmDlsym(so_handle_, kHcclCommInitClusterInfoMemName));
@@ -200,6 +204,15 @@ HcclResult HcclAdapter::HcclBatchPut(HcclComm comm, uint32_t remote_rank, HcclOn
   const auto end = std::chrono::steady_clock::now();
   StatisticManager::GetInstance().AddBatchPutCost(
       std::chrono::duration_cast<std::chrono::microseconds>(end - start).count());
+  return ret;
+}
+
+HcclResult HcclAdapter::HcclBatchGet(HcclComm comm,
+                                     uint32_t remote_rank,
+                                     HcclOneSideOpDesc *desc,
+                                     uint32_t desc_num,
+                                     rtStream_t stream) {
+  auto ret = hccl_batch_get_func_(comm, remote_rank, desc, desc_num, stream);
   return ret;
 }
 }  // namespace llm

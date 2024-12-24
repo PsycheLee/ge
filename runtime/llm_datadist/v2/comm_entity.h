@@ -23,6 +23,7 @@
 #include "v2/hccl_adapter.h"
 #include "v2/llm_mem_pool.h"
 #include "v2/statistic_manager.h"
+#include "v2/utils/cache_access_table.h"
 
 namespace llm {
 struct EntityInfo {
@@ -56,10 +57,10 @@ class CommEntity {
  public:
   CommEntity(uint64_t comm_id, uint64_t cluster_id, uint32_t rank_id, uint64_t local_cluster_id, uint32_t local_rank_id,
              HcclComm comm);
-  ge::Status Initialize();
+  ge::Status Initialize(bool remote_cache_accessible = false);
   ~CommEntity();
   void ClearReqFlag() const;
-  void SetInfo();
+  ge::Status SetInfo();
   bool CheckEntityInfo() const;
   ge::Status ProcessState();
   ge::Status ChangeState(FsmState next_state);
@@ -87,6 +88,7 @@ class CommEntity {
   void SetHostMemPool(LlmMemPool *host_mem_pool);
   LlmMemPool *GetHostMemPool() const;
   ge::Status BatchPutAsync(std::vector<HcclOneSideOpDesc> &op_descs, rtStream_t stream = nullptr);
+  ge::Status BatchGetAsync(std::vector<HcclOneSideOpDesc> &op_descs, rtStream_t stream = nullptr);
   SendStatisticInfo &GetSendStatisticInfo(rtStream_t stream = nullptr);
   RecvStatisticInfo &GetRecvStatisticInfo();
   void Dump() const;
@@ -106,6 +108,9 @@ class CommEntity {
   std::mutex &GetPullMutex();
   std::mutex &GetProcessMutex();
   void *GetTransferBuffer() const;
+  ge::Status SetRemoteAddresses();
+
+  CacheAccessTable &GetCacheAccessTable();
 
  private:
   std::mutex process_mutex_;
@@ -135,13 +140,14 @@ class CommEntity {
   std::unique_ptr<DataTransferJob> data_transfer_job_;
   std::chrono::steady_clock::time_point timeout_point_;
   std::pair<uint64_t, uint64_t> cache_key_to_remove_;
+  CacheAccessTable cache_access_table_;
   bool is_exchanged_mem_{false};
   std::mutex pull_mutex_;
 };
 
 class BufferedSender {
  public:
-  void Initialize(CommEntity &comm_entity, rtStream_t stream = nullptr);
+  void Initialize(CommEntity &comm_entity, rtStream_t stream = nullptr, bool put_or_get = true);
 
   ge::Status Put(void *local_addr, void *remote_addr, size_t size, bool flush = false);
 
@@ -151,6 +157,7 @@ class BufferedSender {
   std::vector<HcclOneSideOpDesc> op_descs_;
   CommEntity *comm_entity_ = nullptr;
   rtStream_t stream_ = nullptr;
+  bool put_or_get_ = true;
 };
 }  // namespace llm
 #endif  // CANN_GRAPH_ENGINE_RUNTIME_LLM_DATADIST_V2_ENTITY_H_

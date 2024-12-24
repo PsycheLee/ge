@@ -19,9 +19,9 @@ void DataCacheEngineTestContext::Finalize() {
   comm_entity_manager_.Finalize();
 }
 
-void DataCacheEngineTestContext::Initialize(size_t pool_size, bool use_host_pool) {
+void DataCacheEngineTestContext::Initialize(size_t pool_size, bool use_host_pool, bool use_batch_get) {
   if (comm_entity_ == nullptr) {
-    comm_entity_manager_.Initialize();
+    comm_entity_manager_.Initialize(!use_batch_get);
     EXPECT_EQ(comm_entity_manager_.CreateEntity(0, 0, 0, 0, 0, nullptr, comm_entity_), ge::SUCCESS);
     comm_entity_->SetCacheManager(&cache_manager_);
     cache_engine_.SetCommEntityManager(&comm_entity_manager_);
@@ -32,6 +32,9 @@ void DataCacheEngineTestContext::Initialize(size_t pool_size, bool use_host_pool
     options[llm::LLM_OPTION_SYNC_KV_CACHE_WAIT_TIME] = "100";
     if (use_host_pool) {
       options[llm::LLM_OPTION_HOST_MEM_POOL_CONFIG] = "{\"memory_size\": 102428800}";
+    }
+    if (use_batch_get) {
+      options[llm::kLlmOptionEnableRemoteCacheAccessible] = "1";
     }
     cache_engine_.Initialize(options);
   }
@@ -48,19 +51,31 @@ llm::DataCacheEngine &DataCacheEngineTestContext::CacheEngine() {
   return cache_engine_;
 }
 
-void DataCacheEngineTestContext::LinkEntities(CommEntity &src_comm_entity, CommEntity &dst_comm_entity) {
-  src_comm_entity.Initialize();
-  dst_comm_entity.Initialize();
-  std::vector<HcclMem> src_remote_mems(2);
-  src_remote_mems[0].addr = dst_comm_entity.GetReq();
-  src_remote_mems[0].size = 2 * 1024U * 1024U;
-  src_remote_mems[1].addr = dst_comm_entity.GetResp();
-  src_remote_mems[1].size = 2 * 1024U * 1024U;
-  std::vector<HcclMem> dst_remote_mems(2);
-  dst_remote_mems[0].addr = src_comm_entity.GetReq();
-  dst_remote_mems[0].size = 2 * 1024U * 1024U;
-  dst_remote_mems[1].addr = src_comm_entity.GetResp();
-  dst_remote_mems[1].size = 2 * 1024U * 1024U;
+void DataCacheEngineTestContext::LinkEntities(CommEntity &src_comm_entity,
+                                              CommEntity &dst_comm_entity,
+                                              bool remote_cache_accessible) {
+  src_comm_entity.Initialize(remote_cache_accessible);
+  dst_comm_entity.Initialize(remote_cache_accessible);
+  std::vector<HcclMem> src_remote_mems(3);
+  src_remote_mems[0].addr = dst_comm_entity.GetCacheManager()->GetCacheTableBufferAndSize().first;
+  src_remote_mems[0].size = dst_comm_entity.GetCacheManager()->GetCacheTableBufferAndSize().second;
+  std::vector<HcclMem> dst_remote_mems(3);
+  dst_remote_mems[0].addr = src_comm_entity.GetCacheManager()->GetCacheTableBufferAndSize().first;
+  dst_remote_mems[0].size = src_comm_entity.GetCacheManager()->GetCacheTableBufferAndSize().second;
+  if (!remote_cache_accessible) {
+    src_remote_mems[1].addr = dst_comm_entity.GetReq();
+    src_remote_mems[1].size = 2 * 1024U * 1024U;
+    src_remote_mems[1].type = HCCL_MEM_TYPE_HOST;
+    src_remote_mems[2].addr = dst_comm_entity.GetResp();
+    src_remote_mems[2].size = 2 * 1024U * 1024U;
+    src_remote_mems[2].type = HCCL_MEM_TYPE_HOST;
+    dst_remote_mems[1].addr = src_comm_entity.GetReq();
+    dst_remote_mems[1].size = 2 * 1024U * 1024U;
+    dst_remote_mems[1].type = HCCL_MEM_TYPE_HOST;
+    dst_remote_mems[2].addr = src_comm_entity.GetResp();
+    dst_remote_mems[2].size = 2 * 1024U * 1024U;
+    dst_remote_mems[2].type = HCCL_MEM_TYPE_HOST;
+  }
   src_comm_entity.GetRemoteMems() = src_remote_mems;
   dst_comm_entity.GetRemoteMems() = dst_remote_mems;
   src_comm_entity.SetInfo();
@@ -137,6 +152,22 @@ HcclResult HcclApiStub::HcclBatchPut(HcclComm comm,
   return HCCL_SUCCESS;
 }
 
+HcclResult HcclApiStub::HcclBatchGet(HcclComm comm,
+                                     uint32_t remoteRank,
+                                     HcclOneSideOpDesc *desc,
+                                     uint32_t descNum,
+                                     rtStream_t stream) {
+  GELOGI("remote_rank = %u, num_tasks = %u", remoteRank, descNum);
+  for (uint32_t i = 0; i < descNum; ++i) {
+    auto dst = desc[i].localAddr;
+    auto src = desc[i].remoteAddr;
+    auto size = desc[i].count;
+    GELOGI("memcpy: dst = %p, src = %p, size = %zu", dst, src, size);
+    (void) memcpy(dst, src, size);
+  }
+  return HCCL_SUCCESS;
+}
+
 HcclApiStub &HcclApiStub::GetInstance() {
   if (instance_ != nullptr) {
     return *instance_;
@@ -187,6 +218,10 @@ void *MockMmpaForHcclApi::DlSym(void *handle, const char *func_name) {
   } else if (std::string(func_name) == "HcclBatchPut") {
     auto ptr = &HcclBatchPut;
     GELOGI("HcclBatchPut addr:%lu", static_cast<uint64_t>(reinterpret_cast<uintptr_t>(ptr)));
+    return reinterpret_cast<void *>(ptr);
+  } else if (std::string(func_name) == "HcclBatchGet") {
+    auto ptr = &HcclBatchGet;
+    GELOGI("HcclBatchGGet addr:%lu", static_cast<uint64_t>(reinterpret_cast<uintptr_t>(ptr)));
     return reinterpret_cast<void *>(ptr);
   }
   return nullptr;

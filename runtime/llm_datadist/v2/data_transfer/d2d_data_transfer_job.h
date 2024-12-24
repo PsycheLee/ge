@@ -23,6 +23,7 @@ class D2DDataTransferJob : public DataTransferJob {
  public:
   ge::Status Initialize(const CacheEntry &cache_entry, CommEntity &comm_entity, uint64_t offset) override;
   ge::Status Process(bool &is_done) override;
+  ge::Status PullCache() override;
 
  private:
   ge::Status GenerateCacheTask(const CacheEntry &cache_entry, const TransferCacheReq &request, const uint64_t offset);

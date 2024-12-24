@@ -19,6 +19,7 @@ namespace llm {
 constexpr const char kMix[] = "Mix";
 constexpr const char kLlmOptionListenIp[] = "llm.ListenIp";
 constexpr const char kLlmOptionListenPort[] = "llm.ListenPort";
+constexpr const char kLlmOptionEnableRemoteCacheAccessible[] = "llm.EnableRemoteCacheAccessible";
 
 #pragma pack(push, 1)
 enum class RegisterMemoryStatus : uint32_t { OK = 0U, PREPARING = 1U, FAILED = 2U };

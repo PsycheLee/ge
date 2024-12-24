@@ -238,7 +238,7 @@ ge::Status LLMDataDist::Impl::RunModelDistribute(
 }
 
 ge::Status LLMDataDist::Impl::InitFlowService(const std::map<ge::AscendString, ge::AscendString> &options) {
-  enable_switch_role_ = LLMUtils::ParseEnableSwitchRole(options);
+  GE_CHK_STATUS_RET(LLMUtils::ParseFlag(LLM_OPTION_ENABLE_SWITCH_ROLE, options, enable_switch_role_));
   llm_flow_service_ = ge::MakeUnique<LlmFlowService>(role_, enable_switch_role_, cluster_id_);
   GE_CHECK_NOTNULL(llm_flow_service_);
   GE_CHK_STATUS_RET(llm_flow_service_->Initialize(options), "Failed to initialize LLM flow service");

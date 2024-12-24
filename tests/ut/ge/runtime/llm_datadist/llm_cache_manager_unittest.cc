@@ -81,6 +81,11 @@ HcclResult HcclBatchPut1(HcclComm comm, uint32_t remoteRank, HcclOneSideOpDesc *
                          rtStream_t stream) {
   return HcclResult::HCCL_SUCCESS;
 }
+HcclResult HcclBatchGet1(HcclComm comm, uint32_t remoteRank, HcclOneSideOpDesc *desc, uint32_t descNum,
+                         rtStream_t stream) {
+  *static_cast<uint64_t *>(desc->localAddr) = UINT64_MAX;
+  return HcclResult::HCCL_SUCCESS;
+}
 uintptr_t mock_handle = 0x8001;
 class MockMmpa : public MmpaStubApiGe {
  public:
@@ -120,6 +125,10 @@ class MockMmpa : public MmpaStubApiGe {
     } else if (std::string(func_name) == "HcclBatchPut") {
       auto ptr = &HcclBatchPut1;
       GELOGI("HcclBatchPut addr:%lu", static_cast<uint64_t>(reinterpret_cast<uintptr_t>(ptr)));
+      return reinterpret_cast<void *>(ptr);
+    } else if (std::string(func_name) == "HcclBatchGet") {
+      auto ptr = &HcclBatchGet1;
+      GELOGI("HcclBatchGet addr:%lu", static_cast<uint64_t>(reinterpret_cast<uintptr_t>(ptr)));
       return reinterpret_cast<void *>(ptr);
     }
     return nullptr;
@@ -167,6 +176,10 @@ class MockMmpaRegisterMemFail : public MmpaStubApiGe {
       auto ptr = &HcclBatchPut1;
       GELOGI("HcclBatchPut addr:%lu", static_cast<uint64_t>(reinterpret_cast<uintptr_t>(ptr)));
       return reinterpret_cast<void *>(ptr);
+    } else if (std::string(func_name) == "HcclBatchGet") {
+      auto ptr = &HcclBatchGet1;
+      GELOGI("HcclBatchGet addr:%lu", static_cast<uint64_t>(reinterpret_cast<uintptr_t>(ptr)));
+      return reinterpret_cast<void *>(ptr);
     }
     return nullptr;
   }
@@ -212,6 +225,10 @@ class MockMmpaMemNumNotSame : public MmpaStubApiGe {
     } else if (std::string(func_name) == "HcclBatchPut") {
       auto ptr = &HcclBatchPut1;
       GELOGI("HcclBatchPut addr:%lu", static_cast<uint64_t>(reinterpret_cast<uintptr_t>(ptr)));
+      return reinterpret_cast<void *>(ptr);
+    } else if (std::string(func_name) == "HcclBatchGet") {
+      auto ptr = &HcclBatchGet1;
+      GELOGI("HcclBatchGet addr:%lu", static_cast<uint64_t>(reinterpret_cast<uintptr_t>(ptr)));
       return reinterpret_cast<void *>(ptr);
     }
     return nullptr;
@@ -259,6 +276,10 @@ class MockMmpaLongTimeRegister : public MmpaStubApiGe {
     } else if (std::string(func_name) == "HcclBatchPut") {
       auto ptr = &HcclBatchPut1;
       GELOGI("HcclBatchPut addr:%lu", static_cast<uint64_t>(reinterpret_cast<uintptr_t>(ptr)));
+      return reinterpret_cast<void *>(ptr);
+    } else if (std::string(func_name) == "HcclBatchGet") {
+      auto ptr = &HcclBatchGet1;
+      GELOGI("HcclBatchGet addr:%lu", static_cast<uint64_t>(reinterpret_cast<uintptr_t>(ptr)));
       return reinterpret_cast<void *>(ptr);
     }
     return nullptr;

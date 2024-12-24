@@ -14,6 +14,7 @@
 #include "v2/data_transfer/data_transfer_job.h"
 #include "cache_manager.h"
 #include "v2/utils/sync_flag.h"
+#include "common/plugin/ge_util.h"
 
 namespace llm {
 namespace {
@@ -23,6 +24,11 @@ constexpr uint64_t kMetaNum = 2U;
 constexpr uint32_t kFlagSize = 8U;
 constexpr size_t kAlignment = 4096U;
 constexpr size_t kMaxOpDescNum = 64U;
+constexpr size_t kMinRemoteMemSize = 3U;
+
+ge::Status ConvertHcclErrorCode(HcclResult hccl_result) {
+  return hccl_result == HCCL_E_PARA ? ge::LLM_PARAM_INVALID  : ge::FAILED;
+}
 }  // namespace
 
 CommEntity::CommEntity(uint64_t comm_id, uint64_t cluster_id, uint32_t rank_id, uint64_t local_cluster_id,
@@ -40,11 +46,14 @@ CommEntity::CommEntity(uint64_t comm_id, uint64_t cluster_id, uint32_t rank_id, 
   desc_ = ss.str();
 }
 
-ge::Status CommEntity::Initialize() {
+ge::Status CommEntity::Initialize(bool remote_cache_accessible) {
   GE_CHK_RT_RET(rtMallocHost(&req_, kMetaNum * kDefaultMetaMemSize, GE_MODULE_NAME_U16));
   GE_CHK_RT_RET(rtMallocHost(&resp_, kMetaNum * kDefaultMetaMemSize, GE_MODULE_NAME_U16));
-  GE_CHK_RT_RET(rtMallocHost(&host_transfer_buffer_, kTransferBufferSize, GE_MODULE_NAME_U16));
-  GE_CHK_RT_RET(rtMalloc(&transfer_buffer_, kTransferBufferSize, RT_MEMORY_HBM, GE_MODULE_NAME_U16));
+  GE_CHK_STATUS_RET(cache_access_table_.Initialize(remote_cache_accessible));
+  if (!remote_cache_accessible) {
+    GE_CHK_RT_RET(rtMalloc(&transfer_buffer_, kTransferBufferSize, RT_MEMORY_HBM, GE_MODULE_NAME_U16));
+    GE_CHK_RT_RET(rtMallocHost(&host_transfer_buffer_, kTransferBufferSize, GE_MODULE_NAME_U16));
+  }
   return ge::SUCCESS;
 }
 
@@ -106,7 +115,21 @@ void CommEntity::ClearReqFlag() const {
   *ptr = 0;
 }
 
-void CommEntity::SetInfo() {
+ge::Status CommEntity::SetInfo() {
+  auto transfer_func = [this](void *remote, void *local, size_t size, int32_t timeout) -> ge::Status {
+    std::vector<HcclOneSideOpDesc> op_descs;
+    op_descs.emplace_back(HcclOneSideOpDesc{local, remote, size, HCCL_DATA_TYPE_UINT8});
+    GE_CHK_STATUS_RET(BatchGetAsync(op_descs, stream_));
+    GE_CHK_RT_RET(rtStreamSynchronizeWithTimeout(stream_, timeout));
+    return ge::SUCCESS;
+  };
+
+  auto remote_cache_accessible = (transfer_buffer_ == nullptr);
+  GE_CHK_BOOL_RET_STATUS((!remote_mems_.empty()), ge::LLM_LINK_FAILED, "remote mem num is 0.");
+  cache_access_table_.SetTransferFunc(transfer_func, remote_mems_[0U].addr);
+  GE_CHK_STATUS_RET(GetCacheAccessTable().CheckRemoteFlag(remote_cache_accessible),
+                    "Check remote flag failed, entity:%s", GetDesc().c_str());
+
   /**
    * receive area      send area
    * ----------------|-----------
@@ -130,13 +153,37 @@ void CommEntity::SetInfo() {
   info_.send_dev_buffer_resp_flag_ptr = static_cast<uint8_t *>(transfer_buffer_) + kDefaultMetaMemSize;
   info_.send_dev_buffer_resp_ptr = info_.send_dev_buffer_resp_flag_ptr + kFlagSize;
 
+  if (!remote_cache_accessible) {  // not remote_cache_accessible mode
+    GE_CHK_STATUS_RET(SetRemoteAddresses());
+  }
+  is_exchanged_mem_ = true;
+  return ge::SUCCESS;
+}
+
+ge::Status CommEntity::SetRemoteAddresses() {
+  constexpr size_t kIndexRemoteReq = 1U;
+  constexpr size_t kIndexRemoteResp = 2U;
+  GE_CHK_BOOL_RET_STATUS(remote_mems_.size() >= kMinRemoteMemSize, ge::LLM_LINK_FAILED,
+                         "remote mem num:%zu, expected min:%zu.", remote_mems_.size(), kMinRemoteMemSize);
+  const auto expected_size = 2 * kDefaultMetaMemSize;
+  GE_CHK_BOOL_RET_STATUS(
+      (remote_mems_[kIndexRemoteReq].type == HcclMemType::HCCL_MEM_TYPE_HOST) &&
+          (remote_mems_[kIndexRemoteReq].size == expected_size),
+      ge::LLM_LINK_FAILED, "Remote mem type:%d, size:%llu is not valid.",
+      remote_mems_[kIndexRemoteReq].type, remote_mems_[kIndexRemoteReq].size);
+  GE_CHK_BOOL_RET_STATUS(
+      (remote_mems_[kIndexRemoteResp].type == HcclMemType::HCCL_MEM_TYPE_HOST) &&
+          (remote_mems_[kIndexRemoteResp].size == expected_size),
+      ge::LLM_LINK_FAILED, "Remote mem type:%d, size:%llu is not valid.",
+      remote_mems_[kIndexRemoteResp].type, remote_mems_[kIndexRemoteResp].size);
+
   // only need remote receive area
   // no need check index here.
-  info_.remote_flag_ptr = remote_mems_[0U].addr;
+  info_.remote_flag_ptr = remote_mems_[kIndexRemoteReq].addr;
   info_.remote_req_ptr = ge::ValueToPtr(ge::PtrToValue(info_.remote_flag_ptr) + kFlagSize);
-  info_.remote_resp_flag_ptr = remote_mems_[1U].addr;
+  info_.remote_resp_flag_ptr = remote_mems_[kIndexRemoteResp].addr;
   info_.remote_resp_ptr = ge::ValueToPtr(ge::PtrToValue(info_.remote_resp_flag_ptr) + kFlagSize);
-  is_exchanged_mem_ = true;
+  return ge::SUCCESS;
 }
 
 bool CommEntity::CheckEntityInfo() const {
@@ -240,6 +287,24 @@ SendStatisticInfo &CommEntity::GetSendStatisticInfo(rtStream_t stream) {
   return send_statistic_infos_[stream_to_use];
 }
 
+ge::Status CommEntity::BatchGetAsync(std::vector<HcclOneSideOpDesc> &op_descs, rtStream_t stream) {
+  auto stream_to_use = stream != nullptr ? stream : stream_;
+  const auto start = std::chrono::steady_clock::now();
+  auto ret = HcclAdapter::GetInstance().HcclBatchGet(comm_, rank_id_, op_descs.data(), op_descs.size(), stream_to_use);
+  GE_CHK_BOOL_RET_STATUS(ret == HCCL_SUCCESS,
+                         ConvertHcclErrorCode(ret),
+                         "Failed to invoke HcclBatchGet, hccl_result = %d",
+                         static_cast<int32_t>(ret));
+  const auto end = std::chrono::steady_clock::now();
+  const auto cost = std::chrono::duration_cast<std::chrono::microseconds>(end - start).count();
+  GELOGI("HcclBatchGet success, num = %zu, cost = %ld", op_descs.size(), cost);;
+  StatisticManager::UpdateCost(
+      cost, recv_statistic_info_.batch_get_times, recv_statistic_info_.batch_get_min_cost,
+      recv_statistic_info_.batch_get_max_cost, recv_statistic_info_.batch_get_total_cost);
+  recv_statistic_info_.get_total_num += op_descs.size();
+  return ge::SUCCESS;
+}
+
 RecvStatisticInfo &CommEntity::GetRecvStatisticInfo() {
   return recv_statistic_info_;
 }
@@ -271,8 +336,22 @@ void CommEntity::Dump() const {
         send_statistic_info.second.req_info_put_times);
   }
 
-  GEEVENT("Comm entity info:desc[%s] Recv statistic info:req_info get time:%lu, sync_flag get time:%lu", desc_.c_str(),
-          recv_statistic_info_.req_info_get_times, recv_statistic_info_.sync_flag_get_times);
+  const uint64_t batch_get_avg_time =
+      recv_statistic_info_.batch_get_times == 0U
+      ? 0U
+      : recv_statistic_info_.batch_get_total_cost / recv_statistic_info_.batch_get_times;
+  const uint64_t pull_avg_time =
+      recv_statistic_info_.pull_times == 0U
+      ? 0U
+      : recv_statistic_info_.pull_total_cost / recv_statistic_info_.pull_times;
+  GEEVENT("Comm entity info:desc[%s] Recv statistic info:req_info get time:%lu, sync_flag get time:%lu, "
+          "HcclBatchGet [times:%lu, max:%lu us, min:%lu us, avg_cost:%lu us], "
+          "get info [total num:%lu, get times:%lu, max:%lu us, min:%lu us, avg_cost:%lu us]", desc_.c_str(),
+          recv_statistic_info_.req_info_get_times, recv_statistic_info_.sync_flag_get_times,
+          recv_statistic_info_.batch_get_times, recv_statistic_info_.batch_get_max_cost,
+          recv_statistic_info_.batch_get_min_cost, batch_get_avg_time,
+          recv_statistic_info_.pull_times, recv_statistic_info_.get_total_num, recv_statistic_info_.pull_max_cost,
+          recv_statistic_info_.pull_min_cost, pull_avg_time);
 }
 
 ge::Status CommEntity::SendRequest(const FillRequestFunc &fill_request_func, rtStream_t stream) {
@@ -382,9 +461,10 @@ void *CommEntity::GetTransferBuffer() const {
   return transfer_buffer_;
 }
 
-void BufferedSender::Initialize(CommEntity &comm_entity, rtStream_t stream) {
+void BufferedSender::Initialize(CommEntity &comm_entity, rtStream_t stream, bool put_or_get) {
   comm_entity_ = &comm_entity;
   stream_ = stream;
+  put_or_get_ = put_or_get;
   op_descs_.reserve(kMaxOpDescNum);
 }
 
@@ -403,12 +483,21 @@ ge::Status BufferedSender::Put(void *local_addr, void *remote_addr, size_t size,
 
 ge::Status BufferedSender::Flush() {
   if (!op_descs_.empty()) {
-    auto ret = comm_entity_->BatchPutAsync(op_descs_, stream_);
-    GE_CHK_BOOL_RET_STATUS(ret == HCCL_SUCCESS, ge::FAILED, "Failed to invoke HcclBatchPut, ret = %d",
-                           static_cast<int32_t>(ret));
-    GELOGI("Put success, buffer_num = %zu", op_descs_.size());
+    if (put_or_get_) {
+      auto ret = comm_entity_->BatchPutAsync(op_descs_, stream_);
+      GE_CHK_STATUS_RET(ret, "Failed to invoke HcclBatchPut");
+      GELOGI("BatchPut success, buffer_num = %zu", op_descs_.size());
+    } else {
+      auto ret = comm_entity_->BatchGetAsync(op_descs_, stream_);
+      GE_CHK_STATUS_RET(ret, "Failed to invoke HcclBatchGet");
+      GELOGI("BatchGet success, buffer_num = %zu", op_descs_.size());
+    }
     op_descs_.clear();
   }
   return ge::SUCCESS;
+}
+
+CacheAccessTable &CommEntity::GetCacheAccessTable() {
+  return cache_access_table_;
 }
 }  // namespace llm

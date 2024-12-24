@@ -251,6 +251,8 @@ TEST_F(DataCacheEngineTest, CopyCache_B2B) {
 
 TEST_F(DataCacheEngineTest, InitializeMemoryPool_Failed) {
   DataCacheEngine cache_engine;
+  CacheManager cache_manager;
+  cache_engine.SetCacheManager(&cache_manager);
   std::map<ge::AscendString, ge::AscendString> options;
   options[llm::LLM_OPTION_MEM_POOL_CONFIG] = "{}";
   EXPECT_EQ(cache_engine.Initialize(options), ge::LLM_PARAM_INVALID);
@@ -1111,6 +1113,33 @@ TEST_F(DataCacheEngineTest, PullCache_D2D_B2B) {
   pull_cache_param.decoder_blocks = {1, 2, 4, 6, 9};
 
   DataCacheEngineTestRunner test_runner;
+  test_runner.Initialize(src_cache_desc, dst_cache_desc, pull_cache_param);
+
+  std::vector<int32_t> pull_result(128 * 128);
+  ASSERT_EQ(test_runner.Run(pull_cache_param), ge::SUCCESS);
+
+  test_runner.GetCacheData(pull_result);
+  std::vector<int32_t> actual(&pull_result[128], &pull_result[128 + 4]);
+  EXPECT_EQ(actual, (std::vector<int32_t>{1, 2, 3, 4}));
+}
+
+TEST_F(DataCacheEngineTest, PullCache_D2D_B2B_BatchGet) {
+  llm::CacheDesc src_cache_desc{};
+  src_cache_desc.num_tensors = 8;
+  src_cache_desc.shape = {128, 128};
+  src_cache_desc.data_type = ge::DT_INT32;
+  src_cache_desc.placement = 1;
+  src_cache_desc.is_blocks = 1;
+
+  llm::CacheDesc dst_cache_desc = src_cache_desc;
+  dst_cache_desc.placement = 1;
+
+  llm::PullCacheParam pull_cache_param{};
+  pull_cache_param.size = -1;
+  pull_cache_param.prompt_blocks = {0, 1, 4, 5, 6};
+  pull_cache_param.decoder_blocks = {1, 2, 4, 6, 9};
+
+  DataCacheEngineTestRunner test_runner(2 * 1024 * 1024, false, true);
   test_runner.Initialize(src_cache_desc, dst_cache_desc, pull_cache_param);
 
   std::vector<int32_t> pull_result(128 * 128);

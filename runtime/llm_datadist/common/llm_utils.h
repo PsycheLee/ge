@@ -109,8 +109,6 @@ class LLMUtils {
 
   static ge::Status GetFolderPath(const std::string &file_path, std::string &folder_path);
 
-  static bool ParseEnableSwitchRole(const std::map<ge::AscendString, ge::AscendString> &options);
-
   static ge::Status ParseEnableBufCfg(const std::map<ge::AscendString, ge::AscendString> &options, bool &enable);
 
   static std::string DebugString(const CacheKey &cache_key);
@@ -137,6 +135,9 @@ class LLMUtils {
   static ge::Status FindContiguousBlockIndexPair(const std::vector<uint64_t> &src_blocks,
                                                  const std::vector<uint64_t> &dst_blocks,
                                                  std::vector<std::vector<std::pair<int64_t, int64_t>>> &result);
+  static ge::Status ParseFlag(const std::string &option_name,
+                              const std::map<ge::AscendString, ge::AscendString> &options,
+                              bool &enabled);
 };
 
 template <typename T>

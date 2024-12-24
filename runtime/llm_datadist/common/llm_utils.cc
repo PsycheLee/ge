@@ -593,18 +593,22 @@ ge::Status LLMUtils::GetFolderPath(const std::string &file_path, std::string &fo
   }
 }
 
-bool LLMUtils::ParseEnableSwitchRole(const std::map<ge::AscendString, ge::AscendString> &options) {
-  const auto iter = options.find(LLM_OPTION_ENABLE_SWITCH_ROLE);
+ge::Status LLMUtils::ParseFlag(const std::string &option_name,
+                               const std::map<ge::AscendString, ge::AscendString> &options,
+                               bool &enabled) {
+  enabled = false;
+  const auto iter = options.find(option_name.c_str());
   if (iter != options.cend()) {
     const std::string &value = iter->second.GetString();
     GE_ASSERT_TRUE((value == kEnableFlag) || (value == kDisableFlag),
                    "Option %s value (\"%s\") is invalid, should be \"0\" or \"1\"",
-                   LLM_OPTION_ENABLE_SWITCH_ROLE, value.c_str());
-    GELOGI("Option %s = %s", LLM_OPTION_ENABLE_SWITCH_ROLE, iter->second.GetString());
-    return iter->second == kEnableFlag;
+                   option_name.c_str(), value.c_str());
+    GELOGI("Option %s = %s", option_name.c_str(), iter->second.GetString());
+    enabled = (iter->second == kEnableFlag);
+    return ge::SUCCESS;
   }
-  GELOGI("Option %s not set", LLM_OPTION_ENABLE_SWITCH_ROLE);
-  return false;
+  GELOGI("Option %s not set", option_name.c_str());
+  return ge::SUCCESS;
 }
 
 ge::Status LLMUtils::ParseEnableBufCfg(const std::map<ge::AscendString, ge::AscendString> &options, bool &enable) {

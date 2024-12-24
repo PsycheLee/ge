@@ -95,7 +95,11 @@ void CommEntityManager::HandleCacheRequest() {
   }
 }
 
-ge::Status CommEntityManager::Initialize() {
+ge::Status CommEntityManager::Initialize(bool start_service) {
+  if (!start_service) {
+    GELOGI("No need to start FSM thread");
+    return ge::SUCCESS;
+  }
   GE_CHK_RT_RET(rtCtxGetCurrent(&rt_context_));
   cache_engine_thread_ = std::thread(&CommEntityManager::HandleCacheRequest, this);
   gert::ScalableConfig config{};

@@ -23,6 +23,9 @@ class DataTransferJob {
   // read request, parse parameters
   virtual ge::Status Initialize(const CacheEntry &cache_entry, CommEntity &comm_entity, uint64_t offset) = 0;
   virtual ge::Status Process(bool &is_done) = 0;
+  virtual ge::Status PullCache() {
+    return ge::UNSUPPORTED;
+  }
 };
 }  // namespace
 #endif  // CANN_GRAPH_ENGINE_RUNTIME_LLM_ENGINE_V2_DATA_TRANSFER_DATA_TRANSFER_JOB_H_

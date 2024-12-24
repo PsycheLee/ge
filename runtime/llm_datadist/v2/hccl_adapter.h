@@ -32,6 +32,8 @@ using HcclCommInitClusterInfoMemConfigFunc = HcclResult (*)(const char *cluster,
 using HcclCommDestroyFunc = HcclResult (*)(HcclComm comm);
 using HcclBatchPutFunc = HcclResult (*)(HcclComm comm, uint32_t remote_rank, HcclOneSideOpDesc *desc, uint32_t descNum,
                                         rtStream_t stream);
+using HcclBatchGetFunc = HcclResult (*)(HcclComm comm, uint32_t remote_rank, HcclOneSideOpDesc *desc, uint32_t descNum,
+                                        rtStream_t stream);
 class HcclAdapter {
  public:
   static HcclAdapter &GetInstance();
@@ -50,6 +52,8 @@ class HcclAdapter {
                                               HcclComm *comm);
   HcclResult HcclCommDestroy(HcclComm comm);
   HcclResult HcclBatchPut(HcclComm comm, uint32_t remote_rank, HcclOneSideOpDesc *desc, uint32_t desc_num,
+                          rtStream_t stream);
+  HcclResult HcclBatchGet(HcclComm comm, uint32_t remote_rank, HcclOneSideOpDesc *desc, uint32_t desc_num,
                           rtStream_t stream);
   HcclAdapter(const HcclAdapter &) = delete;
   HcclAdapter(const HcclAdapter &&) = delete;
@@ -70,6 +74,7 @@ class HcclAdapter {
   HcclCommInitClusterInfoMemConfigFunc hccl_comm_init_cluster_info_mem_func_{};
   HcclCommDestroyFunc hccl_comm_destroy_func_{};
   HcclBatchPutFunc hccl_batch_put_func_{};
+  HcclBatchGetFunc hccl_batch_get_func_{};
 };
 }  // namespace llm
 

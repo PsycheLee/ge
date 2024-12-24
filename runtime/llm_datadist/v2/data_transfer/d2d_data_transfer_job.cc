@@ -15,6 +15,7 @@
 #include "v2/statistic_manager.h"
 #include "v2/data_transfer/data_transfer_utils.h"
 #include "v2/data_transfer/d2d_data_transfer_job.h"
+#include "runtime/rt_error_codes.h"
 
 namespace llm {
 namespace {
@@ -68,6 +69,10 @@ ge::Status GetSendTask(const CacheEntry &cache_entry, const TransferCacheReq &re
   GE_CHK_BOOL_RET_STATUS(send_tasks.size() == total_num, ge::LLM_PARAM_INVALID,
                          "send task size:%zu, not match total num:%zu", send_tasks.size(), total_num);
   return ge::SUCCESS;
+}
+
+ge::Status ConvertRtError(rtError_t ret) {
+  return ret == ACL_ERROR_RT_STREAM_SYNC_TIMEOUT ? ge::LLM_TIMEOUT : ge::FAILED;
 }
 }  // namespace
 
@@ -129,5 +134,31 @@ ge::Status D2DDataTransferJob::GenerateSendTask(const CacheEntry &cache_entry, c
   // 解析本地地址上发送过来的cache info
   const TransferCacheReq &request = comm_entity_->GetRequest();
   return GenerateCacheTask(cache_entry, request, offset);
+}
+
+ge::Status D2DDataTransferJob::PullCache() {
+  const auto start = std::chrono::steady_clock::now();
+  BufferedSender buffered_sender;
+  buffered_sender.Initialize(*comm_entity_, comm_entity_->GetStream(), false);
+  GELOGI("task num = %zu", send_tasks_.size());
+  while (!send_tasks_.empty()) {
+    auto op_desc = send_tasks_.front();
+    send_tasks_.pop_front();
+    // local, remote is reversed in get mode
+    GE_CHK_STATUS_RET(buffered_sender.Put(op_desc.remoteAddr, op_desc.localAddr, op_desc.count));
+  }
+  GE_CHK_STATUS_RET(buffered_sender.Flush());
+  const auto ret = rtStreamSynchronizeWithTimeout(comm_entity_->GetStream(), comm_entity_->GetRequest().timeout_in_ms);
+  GE_CHK_BOOL_RET_STATUS(ret == RT_ERROR_NONE,
+                         ConvertRtError(ret),
+                         "Failed to sync stream, rt_ret = %d", ret);
+  const auto end = std::chrono::steady_clock::now();
+  const auto cost = static_cast<uint64_t>(
+      std::chrono::duration_cast<std::chrono::microseconds>(end - start).count());
+  GELOGI("sync stream success, cost = %ld", cost);
+  auto &recv_statistic_info = comm_entity_->GetRecvStatisticInfo();
+  StatisticManager::UpdateCost(cost, recv_statistic_info.pull_times, recv_statistic_info.pull_min_cost,
+                               recv_statistic_info.pull_max_cost, recv_statistic_info.pull_total_cost);
+  return ge::SUCCESS;
 }
 }  // namespace llm

@@ -56,9 +56,9 @@ class DataCacheEngineRunner {
  public:
   DataCacheEngineRunner() = default;
   ~DataCacheEngineRunner() = default;
-
   void LlmDatadistInitAndLink(const llm::CacheDesc &src_cache_desc, const llm::CacheDesc &dst_cache_desc,
-                              const llm::PullCacheParam &pull_cache_param, bool use_host_mem_pool = false) {
+                              const llm::PullCacheParam &pull_cache_param, bool use_host_mem_pool = false,
+                              bool enable_remote_cache_accessible = false) {
     std::map<ge::AscendString, ge::AscendString> default_options{
         {llm::LLM_OPTION_ROLE, llm::kDecoder},
         {OPTION_EXEC_DEVICE_ID, "0"},
@@ -67,7 +67,9 @@ class DataCacheEngineRunner {
     if (use_host_mem_pool) {
       default_options[llm::LLM_OPTION_HOST_MEM_POOL_CONFIG] = "{\"memory_size\": 102428800}";
     }
-
+    if (enable_remote_cache_accessible) {
+      default_options[llm::kLlmOptionEnableRemoteCacheAccessible] = "1";
+    }
     EXPECT_EQ(llm_data_dist_.LLMDataDistInitialize(default_options), ge::SUCCESS);
     EXPECT_EQ(llm_data_dist_.CheckCapacity(1024), ge::SUCCESS);
 
@@ -219,6 +221,11 @@ HcclResult HcclBatchPut1(HcclComm comm, uint32_t remoteRank, HcclOneSideOpDesc *
                          rtStream_t stream) {
   return HcclResult::HCCL_SUCCESS;
 }
+
+HcclResult HcclBatchGet(HcclComm comm, uint32_t remoteRank, HcclOneSideOpDesc *desc, uint32_t descNum,
+                        rtStream_t stream) {
+  return HcclResult::HCCL_SUCCESS;
+}
 class MockMmpaLongTimeRegister : public MmpaStubApiGe {
  public:
   void *DlOpen(const char *file_name, int32_t mode) override {
@@ -257,6 +264,10 @@ class MockMmpaLongTimeRegister : public MmpaStubApiGe {
     } else if (std::string(func_name) == "HcclBatchPut") {
       auto ptr = &HcclBatchPut1;
       GELOGI("HcclBatchPut addr:%lu", static_cast<uint64_t>(reinterpret_cast<uintptr_t>(ptr)));
+      return reinterpret_cast<void *>(ptr);
+    } else if (std::string(func_name) == "HcclBatchGet") {
+      auto ptr = &HcclBatchGet;
+      GELOGI("HcclBatchGet addr:%lu", static_cast<uint64_t>(reinterpret_cast<uintptr_t>(ptr)));
       return reinterpret_cast<void *>(ptr);
     }
     return nullptr;
@@ -591,6 +602,32 @@ TEST_F(DataCacheEngineSTest, PullDataCache_D2D_B2B) {
   std::vector<int32_t> pull_result(128 * 128);
   DataCacheEngineRunner data_cache_engine_runner;
   data_cache_engine_runner.LlmDatadistInitAndLink(src_cache_desc, dst_cache_desc, pull_cache_param);
+  data_cache_engine_runner.PullDataCache(pull_cache_param, pull_result);
+  data_cache_engine_runner.ReleaseResource();
+
+  std::vector<int32_t> actual(&pull_result[128], &pull_result[128 + 4]);
+  EXPECT_EQ(actual, (std::vector<int32_t>{1, 2, 3, 4}));
+}
+
+TEST_F(DataCacheEngineSTest, PullCache_D2D_B2B_BatchGet) {
+  llm::CacheDesc src_cache_desc{};
+  src_cache_desc.num_tensors = 8;
+  src_cache_desc.shape = {128, 128};
+  src_cache_desc.data_type = DT_INT32;
+  src_cache_desc.placement = 1;
+  src_cache_desc.is_blocks = 1;
+
+  llm::CacheDesc dst_cache_desc = src_cache_desc;
+  dst_cache_desc.placement = 1;
+
+  llm::PullCacheParam pull_cache_param{};
+  pull_cache_param.size = -1;
+  pull_cache_param.prompt_blocks = {0,1,4,5,6};
+  pull_cache_param.decoder_blocks = {1,2,4,6,9};
+
+  std::vector<int32_t> pull_result(128 * 128);
+  DataCacheEngineRunner data_cache_engine_runner;
+  data_cache_engine_runner.LlmDatadistInitAndLink(src_cache_desc, dst_cache_desc, pull_cache_param, false, true);
   data_cache_engine_runner.PullDataCache(pull_cache_param, pull_result);
   data_cache_engine_runner.ReleaseResource();
 
