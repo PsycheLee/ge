@@ -244,14 +244,14 @@ class RuntimeStub {
     return RT_ERROR_NONE;
   }
 
-  virtual rtError_t rtMallocPhysicalV2(rtDrvMemHandle_t** handle, size_t size, rtDrvMemProp_t* prop, uint64_t flags);
+  virtual rtError_t rtMallocPhysical(rtDrvMemHandle* handle, size_t size, rtDrvMemProp_t* prop, uint64_t flags);
 
-  virtual rtError_t rtFreePhysicalV2(rtDrvMemHandle_t* handle) {
+  virtual rtError_t rtFreePhysical(rtDrvMemHandle handle) {
     delete[] (uint8_t *)handle;
     return RT_ERROR_NONE;
   }
 
-  virtual rtError_t rtMapMemV2(void* devPtr, size_t size, size_t offset, rtDrvMemHandle_t* handle, uint64_t flags) {
+  virtual rtError_t rtMapMem(void* devPtr, size_t size, size_t offset, rtDrvMemHandle handle, uint64_t flags) {
     return RT_ERROR_NONE;
   }
 
