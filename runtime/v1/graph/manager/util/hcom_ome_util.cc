@@ -463,7 +463,8 @@ bool HcomOmeUtil::IsHCOMOp(const std::string &op_type) {
          (op_type == HCOMALLTOALL) || (op_type == HCOMREMOTELOOKUP) || (op_type == HCOMCOLLREMOTELOOKUP) ||
          (op_type == HCOMCOLLREMOTEUPDATE) || (op_type == HCOMGATHER) ||
          (op_type == HCOMCOLLREMOTELOOKUPPAIRED) || (op_type == HCOMCOLLREMOTEUPDATEPAIRED) ||
-         (op_type == HCOMCOLLREMOTELOOKUPUNIQUEDANDPAIRED);
+         (op_type == HCOMCOLLREMOTELOOKUPUNIQUEDANDPAIRED) ||
+         (op_type == HCOMALLGATHERV) || (op_type == HCOMREDUCESCATTERV);
 }
 
 bool HcomOmeUtil::IsHorovodOp(const std::string &op_type) {
