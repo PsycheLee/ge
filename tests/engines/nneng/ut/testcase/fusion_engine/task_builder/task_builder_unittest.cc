@@ -64,6 +64,7 @@
 #include "graph/detail/model_serialize_imp.h"
 #include "register/op_impl_registry_holder_manager.h"
 #include "register/op_ext_gentask_registry.h"
+#include "graph_optimizer/json_parser/tbe_json_parse.h"
 #undef private
 #undef protected
 
@@ -598,6 +599,10 @@ TEST_F(UTEST_TaskBuilder, op_open_interface_test){
   workspace_bytes = src_op->GetWorkspaceBytes();
   EXPECT_EQ(workspace_bytes.size(), 2);
   EXPECT_EQ(workspace_bytes[1], 44);
+  TbeJsonFileParse json_file_parse(*src_node);
+  string json_file_path = GetCodeDir() + "/tests/engines/nneng/ut/testcase/fusion_engine/ffts/json/te_sigmoid_mix_ratio.json";
+  ret = json_file_parse.PackageTvmJsonInfo(json_file_path);
+  json_file_parse.ProcMixCoreType();
 }
 
 TEST_F(UTEST_TaskBuilder, tiling_sink_fail)
