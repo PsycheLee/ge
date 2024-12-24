@@ -152,7 +152,7 @@ struct ActiveMemoryBlock {
 using ActiveMemorys = std::vector<ActiveMemoryBlock>;
 
 struct PhysicalMemoryInfo {
-  rtDrvMemHandle_t *handle = nullptr;
+  rtDrvMemHandle handle = nullptr;
   size_t ref_count = 0U;
   size_t index = 0U;
   size_t physical_map_count = 0U;
@@ -299,12 +299,12 @@ class ExpandableActiveMemoryAllocatorImp {
   }
 
   // index为0时转成handle会被当作空指针，这里需要+kHandleBase
-  rtDrvMemHandle_t *IndexToHanle(size_t index) const {
-    return reinterpret_cast<rtDrvMemHandle_t *>(ValueToPtr(index + kHandleBase));
+  rtDrvMemHandle IndexToHanle(size_t index) const {
+    return reinterpret_cast<rtDrvMemHandle>(ValueToPtr(index + kHandleBase));
   }
 
   // 内部代码互转能保证合法性
-  size_t HanleToIndex(const rtDrvMemHandle_t *const handle) const {
+  size_t HanleToIndex(const rtDrvMemHandle handle) const {
     return PtrToValue(handle) - kHandleBase;
   }
 

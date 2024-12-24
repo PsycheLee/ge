@@ -256,7 +256,7 @@ TEST_F(Runtime2AllocatorSystemTest, test_set_memory_pool_threshold) {
 TEST_F(Runtime2AllocatorSystemTest, expandable_memory_allocator_fail) {
   class MockRuntime : public ge::RuntimeStub {
    public:
-    rtError_t rtMallocPhysicalV2(rtDrvMemHandle_t** handle, size_t size, rtDrvMemProp_t* prop, uint64_t flags) {
+    rtError_t rtMallocPhysical(rtDrvMemHandle* handle, size_t size, rtDrvMemProp_t* prop, uint64_t flags) {
       static size_t cnt = 0U;
       ++cnt;
       if (cnt >= 3U) {
