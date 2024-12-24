@@ -19,6 +19,7 @@
 #include "proto/deployer.pb.h"
 #include "stub_models.h"
 #include "stub/heterogeneous_stub_env.h"
+#include "depends/mmpa/src/mmpa_stub.h"
 
 using namespace std;
 using namespace ::testing;
@@ -83,12 +84,21 @@ TEST_F(FlowRoutePlannerTest, ResolveFlowRoutePlan_LocalDeviceWithDummyQ) {
 }
 
 TEST_F(FlowRoutePlannerTest, TestResolveProxyPlan) {
+  class MockMmpaRealPath : public ge::MmpaStubApiGe {
+   public:
+    int32_t RealPath(const CHAR *path, CHAR *realPath, INT32 realPathLen) override {
+      strncpy(realPath, path, realPathLen);
+      return 0;
+    }
+  };
+  MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpaRealPath>());
   HeterogeneousStubEnv::ClearEnv();
   stub_env_.SetupAIServerEnv();
   auto deploy_plan = StubModels::BuildSingleModelDeployPlanWithProxy(0);
   DeployState deploy_state;
   deploy_state.SetDeployPlan(std::move(deploy_plan));
   ASSERT_EQ(FlowRoutePlanner::ResolveFlowRoutePlans(deploy_state), SUCCESS);
+  MmpaStub::GetInstance().Reset();
 }
 
 ///    NetOutput (4)       8->4(input_group)
