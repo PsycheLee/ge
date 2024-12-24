@@ -388,7 +388,7 @@ Status KernelTaskInfo::InitKernel(const domi::TaskDef &task_def, const PisToArgs
   if (!is_separately_clean_task_) {
     InitDumpArgs(io_addr_offset_);
   }
-  GELOGD("KernelTaskInfo init finish, result=%u.", ret);
+  GELOGD("KernelTaskInfo %s init finish, result=%u.", op_desc_->GetNamePtr(), ret);
   return ret;
 }
 
@@ -418,7 +418,7 @@ Status KernelTaskInfo::InitKernelWithHandle(const domi::TaskDef &task_def, const
   GE_CHK_STATUS_RET_NOLOG(InitTVMTask(kernel_def));
 
   InitDumpArgs(io_addr_offset_);
-  GELOGD("KernelTaskInfo init with handle finish.");
+  GELOGD("KernelTaskInfo %s init with handle finish.", op_desc_->GetNamePtr());
   return SUCCESS;
 }
 
