@@ -34,4 +34,21 @@ TEST_F(CheckGenCheckUT, GetDimCheckCode) {
   EXPECT_EQ(GenDimMap(axis_map, max_dim, min_dim), SUCCESS);
   EXPECT_FALSE(max_dim.size() == 0);
 }
+
+TEST_F(CheckGenCheckUT, CheckRequireCover) {
+  std::vector<std::vector<int64_t>> intervals;
+  intervals = {{0, -2}, {-1}};
+  EXPECT_FALSE(RequireCoverCheck(intervals));
+
+  intervals = {{0, -3}, {-1}};
+  EXPECT_TRUE(RequireCoverCheck(intervals));
+
+  intervals = {{0}, {1, 2}, {3, -4}, {-3, -2}, {-1}};
+  EXPECT_FALSE(RequireCoverCheck(intervals));
+  EXPECT_TRUE(GenCheckInputCoverFunc(0, intervals).size() == 0);
+
+  intervals = {{0}, {1, 2}, {-3, -2}, {-1 }};
+  EXPECT_TRUE(RequireCoverCheck(intervals));
+  EXPECT_FALSE(GenCheckInputCoverFunc(0, intervals).size() == 0);
+}
 }

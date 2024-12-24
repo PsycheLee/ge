@@ -723,7 +723,20 @@ bool GeneralSolverGen::GenMapVarVal() {
 
 bool GeneralSolverGen::GenInit() {
   implCodes_ += "bool GeneralSolver" + tiling_case_id_ + "::Init(const SolverInput &input) {\n";
-  implCodes_ += "    " + BaseTypeUtils::DumpHardware(HardwareDef::CORENUM) + " = input.corenum;\n";
+  std::set<std::string> arg_list;
+  for (const auto& arg : hardware_args_) {
+    arg_list.insert(arg->Str());
+  }
+  for (const auto& arg : input_args_) {
+    arg_list.insert(arg->Str());
+  }
+  for (const auto& pair : const_args_) {
+    arg_list.insert(pair.first->Str());
+  }
+  std::string block_arg = BaseTypeUtils::DumpHardware(HardwareDef::CORENUM);
+  if (arg_list.find(block_arg) != arg_list.end()) {
+    implCodes_ += "    " + block_arg + " = input.corenum;\n";
+  }
   implCodes_ += "    return GeneralSolver::Init(input);\n";
   implCodes_ += "}\n";
   return true;

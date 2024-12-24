@@ -80,5 +80,7 @@ class ExtraInfoGenerator {
 };
 Status GenDimMap(const std::map<std::string, std::map<uint32_t, std::vector<int64_t>>> axis_map, 
     std::map<uint32_t, uint32_t> &max_dim, std::map<uint32_t, uint32_t> &min_dim);
+bool RequireCoverCheck(std::vector<std::vector<int64_t>> intervals);
+std::string GenCheckInputCoverFunc(uint32_t input_idx, std::vector<std::vector<int64_t>> intervals);
 }  // namespace att
 #endif  // ATT_EXRTA_INFO_GENERATOR_H_

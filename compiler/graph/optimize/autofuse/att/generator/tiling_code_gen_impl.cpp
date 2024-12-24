@@ -453,7 +453,9 @@ Status TilingCodeGenImpl::GenCheckInputVars() {
   std::vector<std::string> call_func = {"TilingVarsNumCheck", "TilingVarsDtypeCheck",
       "TilingVarsFormatCheck", "TilingVarsShapeDimCheck"};
   tiling_func_.AddLine("  virtual bool TilingVarsShapeCheck(gert::TilingContext *context) = 0;");
-  tiling_func_.AddLine("  virtual bool TilingVarsCoverCheck(gert::TilingContext *context) = 0;");
+  tiling_func_.AddLine("  virtual bool TilingVarsCoverCheck(gert::TilingContext *context) {");
+  tiling_func_.AddLine("    return true;");
+  tiling_func_.AddLine("  }");
   tiling_func_.AddLine("  bool TilingInputVarsCheck(gert::TilingContext *context) {");
   for (auto const func : call_func) {
     tiling_func_.AddLine("    if (!" + func + "(context)) {");

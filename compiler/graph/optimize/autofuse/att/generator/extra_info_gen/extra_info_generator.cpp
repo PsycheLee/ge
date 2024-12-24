@@ -94,32 +94,106 @@ std::string GetInputIndex(int64_t axis_idx) {
   }
 }
 
-std::string GenCheckInputCoverFunc(uint32_t tiling_id, uint32_t input_idx,
-                                   std::vector<std::vector<int64_t>> intervals) {
-  std::string codes;
-  codes += "  bool CheckInput" + std::to_string(input_idx) + "Cover(gert::TilingContext *context) {\n";
-  codes += "    uint64_t input_size = context->GetInputShape(" + std::to_string(input_idx) +
-           ")->GetStorageShape().GetDimNum();\n";
-  codes += "    uint32_t cover_cnt = 0;\n";
-  codes += "    bool* axis_map = bool_space_;\n";
-  codes += "    for (uint32_t i = 0; i < input_size; ++i) {\n";
-  codes += "      axis_map[i] = false;\n";
-  codes += "    }\n";
+bool CheckFullLeftCover(int32_t value, std::vector<std::vector<int64_t>> intervals) {
+  if (value == 0) {
+    return true;
+  }
+  bool blank[value];
+  for (int32_t i = 0; i < value; ++i) {
+    blank[i] = false;
+  }
   for (const auto interval : intervals) {
-    if (interval.size() == 1u) {
-      codes += "    axis_map[" + GetInputIndex(interval[0]) + "] = true;\n";
-    } else {
-      codes +=
-          "    for (uint32_t i = " + GetInputIndex(interval[0]) + "; i <= " + GetInputIndex(interval[1]) + "; ++i) {\n";
-      codes += "      axis_map[i] = true;\n";
-      codes += "    }\n";
+    if (interval.size() == 2u && interval[0] >= 0 && interval[1] >= 0) {
+      for (int32_t i = interval[0]; i <= interval[1]; ++i) {
+        if (i < value) {
+          blank[i] = true;
+        }
+      }
+    } else if (interval.size() == 1u && interval[0] >= 0) {
+      if (interval[0] >= 0) {
+        if (interval[0] < value) {
+          blank[interval[0]] = true;
+        }
+      }
     }
   }
-  codes += "    for (uint32_t i = 0; i < input_size; ++i) {\n";
-  codes += "      cover_cnt += axis_map[i] ? 1 : 0;\n";
-  codes += "    }\n";
-  codes += "    return cover_cnt == input_size;\n";
-  codes += "  }\n";
+  for (int32_t i = 0; i < value; ++i) {
+    if (!blank[i]) {
+      return false;
+    }
+  }
+  return true;
+}
+
+bool CheckFullRightCover(int32_t value, std::vector<std::vector<int64_t>> intervals) {
+  if (value == -1) {
+    return true;
+  }
+  std::vector<std::vector<int64_t>> reverse_intervals;
+  for (const auto interval : intervals) {
+    if (interval.size() == 2u && interval[0] < 0 && interval[1] < 0) {
+      reverse_intervals.push_back({-interval[1] - 1, -interval[0] - 1});
+    } else if (interval.size() == 1u && interval[0] < 0) {
+      reverse_intervals.push_back({-interval[0] - 1});
+    }
+  }
+  return CheckFullLeftCover(-value - 1, reverse_intervals);
+}
+
+bool RequireCoverCheck(std::vector<std::vector<int64_t>> intervals) {
+  int32_t left_value = -1;
+  int32_t right_value = 1;
+  for (const auto interval : intervals) {
+    if (interval.size() == 2u && interval[0] >= 0 && interval[1] < 0) {
+      if (left_value == -1) {
+        left_value = interval[0];
+      } else {
+        left_value = left_value < interval[0] ? left_value : interval[0];
+      }
+      if (right_value == 1) {
+        right_value = interval[1];
+      } else {
+        right_value = right_value > interval[-1] ? right_value : interval[1];
+      }
+    }
+  }
+  if (left_value >= 0 && right_value < 0) {
+    if (CheckFullLeftCover(left_value, intervals) && CheckFullRightCover(right_value, intervals)) {
+      return false;
+    }
+  }
+  return true;
+}
+
+
+std::string GenCheckInputCoverFunc(uint32_t input_idx, std::vector<std::vector<int64_t>> intervals) {
+  std::string codes;
+  if (RequireCoverCheck(intervals)) {
+    codes += "  bool CheckInput" + std::to_string(input_idx) + "Cover(gert::TilingContext *context) {\n";
+    codes += "    return true;\n";
+    codes += "    uint64_t input_size = context->GetInputShape(" + std::to_string(input_idx) +
+           ")->GetStorageShape().GetDimNum();\n";
+    codes += "    uint32_t cover_cnt = 0;\n";
+    codes += "    bool* axis_map = bool_space_;\n";
+    codes += "    for (uint32_t i = 0; i < input_size; ++i) {\n";
+    codes += "      axis_map[i] = false;\n";
+    codes += "    }\n";
+    for (const auto interval : intervals) {
+      if (interval.size() == 1u) {
+        codes += "    axis_map[" + GetInputIndex(interval[0]) + "] = true;\n";
+      } else {
+        codes +=
+            "    for (uint32_t i = " + GetInputIndex(interval[0]) + "; i <= " + GetInputIndex(interval[1]) + "; ++i) {\n";
+        codes += "      axis_map[i] = true;\n";
+        codes += "    }\n";
+      }
+    }
+    codes += "    for (uint32_t i = 0; i < input_size; ++i) {\n";
+    codes += "      cover_cnt += axis_map[i] ? 1 : 0;\n";
+    codes += "    }\n";
+    codes += "    return cover_cnt == input_size;\n";
+    codes += "  }\n";
+  }
   return codes;
 }
 
@@ -303,29 +377,36 @@ Status ExtraInfoGenerator::WriteCheckCoverFunc(const ArgsManager &args_manager, 
   const uint32_t tiling_id = args_manager.GetTilingCaseId();
   auto axis_map = args_manager.GetAxisContinousMap();
   CodePrinter printer;
+  std::string impl_func;
+  std::string invoke_code;
   std::string func_code;
-  func_code += "  bool TilingVarsCoverCheck(gert::TilingContext *context) override {\n";
-  func_code += "    uint64_t input_size = 0;\n";
   for (const auto pair : axis_map) {
-    func_code += "    input_size = Max(context->GetInputShape(" + std::to_string(pair.first) +
-           ")->GetStorageShape().GetDimNum(), input_size);\n";
-  }
-  func_code += "    bool_space_ = new bool[input_size];\n";
-  for (const auto pair : axis_map) {
-    printer.AddLine(GenCheckInputCoverFunc(tiling_id, pair.first, pair.second));
-    func_code +=
+    impl_func = GenCheckInputCoverFunc(pair.first, pair.second);
+    if (impl_func.size() > 0) {
+      printer.AddLine(impl_func);
+      invoke_code +=
         "    if (!CheckInput" + std::to_string(pair.first) + "Cover(context)) {\n";
-    func_code += "      OP_LOGW(OP_NAME, \"Map for input " + std::to_string(pair.first) + " cannot cover all axis.\");\n";
-    func_code += "      delete[] bool_space_;\n";
-    func_code += "      return false;\n";
-    func_code += "    }\n";
+      invoke_code += "      OP_LOGW(OP_NAME, \"Map for input " + std::to_string(pair.first) + " cannot cover all axis.\");\n";
+      invoke_code += "      delete[] bool_space_;\n";
+      invoke_code += "      return false;\n";
+      invoke_code += "    }\n";
+    }
   }
-  func_code += "    OP_LOGD(OP_NAME, \"TilingVarsCoverCheck success.\");\n";
-  func_code += "    delete[] bool_space_;\n";
-  func_code += "    return true;\n";
-  func_code += "  }\n";
-  printer.AddLine(func_code);
-  def_func.emplace_back(printer.GetOutputStr());
+  if (invoke_code.size() > 0) {
+    func_code += "  bool TilingVarsCoverCheck(gert::TilingContext *context) override {\n";
+    func_code += "    uint64_t input_size = 0;\n";
+    for (const auto pair : axis_map) {
+      func_code += "    input_size = Max(context->GetInputShape(" + std::to_string(pair.first) +
+            ")->GetStorageShape().GetDimNum(), input_size);\n";
+    }
+    func_code += "    bool_space_ = new bool[input_size];\n";
+    func_code += invoke_code;
+    func_code += "    OP_LOGD(OP_NAME, \"TilingVarsCoverCheck success.\");\n";
+    func_code += "    delete[] bool_space_;\n";
+    func_code += "  }\n";
+    printer.AddLine(func_code);
+    def_func.emplace_back(printer.GetOutputStr());
+  }
   return SUCCESS;
 }
 
@@ -481,18 +562,22 @@ Status ExtraInfoGenerator::GenGetShapeAttr(const ArgsManager &args_manager, std:
   auto axis_map = args_manager.GetAxisMap();
   CodePrinter printer;
   std::string used_code;
+  std::vector<std::string> cover_codes;
   std::set<uint32_t> used_input_indexes = GetUsedInputIndexes(axis_map, true);
   const uint32_t tiling_id = args_manager.GetTilingCaseId();
+  ATT_CHK_STATUS_RET(WriteCheckCoverFunc(args_manager, cover_codes), "Gen check cover failed.");
   printer.AddLine("  bool GetShapeAttrsInfo(" + config_.tiling_data_type_name +
                     " &tiling_data, gert::TilingContext *context) {");
   printer.AddLine("    if (!TilingVarsShapeCheck(context)) {");
   printer.AddLine("      OP_LOGW(OP_NAME, \"TilingVarsShapeCheck failed.\");");
   printer.AddLine("      return false;");
   printer.AddLine("    }");
-  printer.AddLine("    if (!TilingVarsCoverCheck(context)) {");
-  printer.AddLine("      OP_LOGW(OP_NAME, \"TilingVarsCoverCheck failed.\");");
-  printer.AddLine("      return false;");
-  printer.AddLine("    }");
+  if (cover_codes.size() > 0) {
+    printer.AddLine("    if (!TilingVarsCoverCheck(context)) {");
+    printer.AddLine("      OP_LOGW(OP_NAME, \"TilingVarsCoverCheck failed.\");");
+    printer.AddLine("      return false;");
+    printer.AddLine("    }");
+  }
   printer.AddLine("    OP_LOGD(OP_NAME, \"Start setting axis size for " + std::to_string(tiling_id) + ".\");");
   for (const auto pair : axis_map) {
     for (const auto shape : pair.second) {

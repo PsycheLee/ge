@@ -38,14 +38,10 @@ bool TestCase(std::vector<int64_t> shapes) {
     
   const auto status = GetTiling(tilingData, 0u);
   if ((status)) {
-    std::cout << "singlecore_m1"<< " = " << tilingData.get_singlecore_m1() << std::endl;
-    std::cout << "base_m1"<< " = " << tilingData.get_base_m1() << std::endl;
     std::cout << "ub_m"<< " = " << tilingData.get_ub_m() << std::endl;
-    std::cout << "singlecore_m2"<< " = " << tilingData.get_singlecore_m2() << std::endl;
+    std::cout << "base_m1"<< " = " << tilingData.get_base_m1() << std::endl;
     std::cout << "base_m2"<< " = " << tilingData.get_base_m2() << std::endl;
-    std::cout << "singlecore_n1"<< " = " << tilingData.get_singlecore_n1() << std::endl;
     std::cout << "base_n1"<< " = " << tilingData.get_base_n1() << std::endl;
-    std::cout << "singlecore_n2"<< " = " << tilingData.get_singlecore_n2() << std::endl;
     std::cout << "base_n2"<< " = " << tilingData.get_base_n2() << std::endl;
     return true;
   }
@@ -55,6 +51,6 @@ bool TestCase(std::vector<int64_t> shapes) {
 
 int main() {
   bool ret = true;
-  ret &= TestCase({1024, 927, 5120, 5120});
+  ret &= TestCase({1939, 2560, 5120, 5120});
   return ret ? 0 : -1;
 }
