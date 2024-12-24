@@ -4083,7 +4083,6 @@ Status DavinciModel::CopyOutputDataLegacy(const OutputData &output_data) {
     return FAILED;
   }
 
-  size_t idx = 0U;
   const std::vector<DataBuffer> &blobs = output_data.blobs;
   for (const auto &output : output_data_info_) {
     const size_t output_idx = output.first;
@@ -4135,8 +4134,6 @@ Status DavinciModel::CopyOutputDataLegacy(const OutputData &output_data) {
     } else {
       GE_CHK_RT_RET(rtMemcpy(buffer.data, buffer.length, output_addr, copied_size, kind));
     }
-
-    idx++;
   }
   return SUCCESS;
 }
