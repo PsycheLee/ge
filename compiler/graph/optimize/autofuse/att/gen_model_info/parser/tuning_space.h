@@ -223,7 +223,7 @@ struct Container {
   {
     return coexist_tensors;
   }
-  virtual int32_t GetBufferNum() const = 0;
+  virtual int64_t GetBufferNum() const = 0;
   std::string name;
   int32_t container_id;
   Expr align;
@@ -235,29 +235,29 @@ using ContainerPtr = std::shared_ptr<Container>;
 
 struct Queue : public Container {
   explicit Queue(const std::string &name) : Container(name) {}
-  int32_t GetBufferNum() const
+  int64_t GetBufferNum() const
   {
     return buffer_num;
   }
-  int32_t buffer_num = 1;
+  int64_t buffer_num = 1L;
 };
 
 struct Buf : public Container {
   explicit Buf(const std::string &name) : Container(name) {}
-  int32_t GetBufferNum() const
+  int64_t GetBufferNum() const
   {
     return buffer_num;
   }
-  int32_t buffer_num = 1;
+  int64_t buffer_num = 1L;
 };
 
 struct GlobalCache : public Container {
   explicit GlobalCache(const std::string &name) : Container(name) {}
-  int32_t GetBufferNum() const
+  int64_t GetBufferNum() const
   {
     return buffer_num;
   }
-  int32_t buffer_num = 1;
+  int64_t buffer_num = 1L;
 };
 
 struct TuningSpace {
