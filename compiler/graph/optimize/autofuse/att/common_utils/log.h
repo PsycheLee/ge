@@ -25,6 +25,7 @@
 #include <securec.h>
 #include <sstream>
 #include <vector>
+#include "toolchain/slog.h"
 
 template <typename _Tp, typename... _Args>
 static inline std::shared_ptr<_Tp> MakeShared(_Args &&...__args) {
@@ -41,7 +42,6 @@ extern "C" {
 #define ATT_GET_ERROR_LOG_HEADER "[ATT][MODULE]"
 // 日志模块码需与日志模块对齐
 #define ATT_MODULE_NAME 46
-#define DlogRecord(model_id, level, fmt, ...)
 
 // 后续删除
 static inline uint64_t mmGetTaskId(void) {

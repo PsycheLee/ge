@@ -139,7 +139,7 @@ target_compile_options(att PRIVATE
         -fno-common
         -Wextra
         -Wfloat-equal
-        -fpermissive
+        -Werror
         )
 else()
 target_compile_options(att PRIVATE
