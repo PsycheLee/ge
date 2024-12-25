@@ -40,76 +40,6 @@ typedef struct _dcode_stub {
   int c_val;
 } DCODE_STUB;
 
-static DCODE_STUB module_id_name_stub[] =
-    {
-        SET_MOUDLE_ID_MAP_NAME(SLOG),
-        SET_MOUDLE_ID_MAP_NAME(IDEDD),
-        SET_MOUDLE_ID_MAP_NAME(IDEDH),
-        SET_MOUDLE_ID_MAP_NAME(HCCL),
-        SET_MOUDLE_ID_MAP_NAME(FMK),
-        SET_MOUDLE_ID_MAP_NAME(HIAIENGINE),
-        SET_MOUDLE_ID_MAP_NAME(DVPP),
-        SET_MOUDLE_ID_MAP_NAME(RUNTIME),
-        SET_MOUDLE_ID_MAP_NAME(CCE),
-#if (OS_TYPE == LINUX)
-        SET_MOUDLE_ID_MAP_NAME(HDC),
-#else
-        SET_MOUDLE_ID_MAP_NAME(HDCL),
-#endif
-        SET_MOUDLE_ID_MAP_NAME(DRV),
-        SET_MOUDLE_ID_MAP_NAME(MDCFUSION),
-        SET_MOUDLE_ID_MAP_NAME(MDCLOCATION),
-        SET_MOUDLE_ID_MAP_NAME(MDCPERCEPTION),
-        SET_MOUDLE_ID_MAP_NAME(MDCFSM),
-        SET_MOUDLE_ID_MAP_NAME(MDCCOMMON),
-        SET_MOUDLE_ID_MAP_NAME(MDCMONITOR),
-        SET_MOUDLE_ID_MAP_NAME(MDCBSWP),
-        SET_MOUDLE_ID_MAP_NAME(MDCDEFAULT),
-        SET_MOUDLE_ID_MAP_NAME(MDCSC),
-        SET_MOUDLE_ID_MAP_NAME(MDCPNC),
-        SET_MOUDLE_ID_MAP_NAME(MLL),
-        SET_MOUDLE_ID_MAP_NAME(DEVMM),
-        SET_MOUDLE_ID_MAP_NAME(KERNEL),
-        SET_MOUDLE_ID_MAP_NAME(LIBMEDIA),
-        SET_MOUDLE_ID_MAP_NAME(CCECPU),
-        SET_MOUDLE_ID_MAP_NAME(ASCENDDK),
-        SET_MOUDLE_ID_MAP_NAME(ROS),
-        SET_MOUDLE_ID_MAP_NAME(HCCP),
-        SET_MOUDLE_ID_MAP_NAME(ROCE),
-        SET_MOUDLE_ID_MAP_NAME(TEFUSION),
-        SET_MOUDLE_ID_MAP_NAME(PROFILING),
-        SET_MOUDLE_ID_MAP_NAME(DP),
-        SET_MOUDLE_ID_MAP_NAME(APP),
-        SET_MOUDLE_ID_MAP_NAME(TS),
-        SET_MOUDLE_ID_MAP_NAME(TSDUMP),
-        SET_MOUDLE_ID_MAP_NAME(AICPU),
-        SET_MOUDLE_ID_MAP_NAME(LP),
-        SET_MOUDLE_ID_MAP_NAME(TDT),
-        SET_MOUDLE_ID_MAP_NAME(FE),
-        SET_MOUDLE_ID_MAP_NAME(MD),
-        SET_MOUDLE_ID_MAP_NAME(MB),
-        SET_MOUDLE_ID_MAP_NAME(ME),
-        SET_MOUDLE_ID_MAP_NAME(IMU),
-        SET_MOUDLE_ID_MAP_NAME(IMP),
-        SET_MOUDLE_ID_MAP_NAME(GE),
-        SET_MOUDLE_ID_MAP_NAME(MDCFUSA),
-        SET_MOUDLE_ID_MAP_NAME(CAMERA),
-        SET_MOUDLE_ID_MAP_NAME(ASCENDCL),
-        SET_MOUDLE_ID_MAP_NAME(TEEOS),
-        SET_MOUDLE_ID_MAP_NAME(ISP),
-        SET_MOUDLE_ID_MAP_NAME(SIS),
-        SET_MOUDLE_ID_MAP_NAME(HSM),
-        SET_MOUDLE_ID_MAP_NAME(DSS),
-        SET_MOUDLE_ID_MAP_NAME(PROCMGR),
-        SET_MOUDLE_ID_MAP_NAME(BBOX),
-        SET_MOUDLE_ID_MAP_NAME(AIVECTOR),
-        SET_MOUDLE_ID_MAP_NAME(TBE),
-        SET_MOUDLE_ID_MAP_NAME(FV),
-        SET_MOUDLE_ID_MAP_NAME(MDCMAP),
-        SET_MOUDLE_ID_MAP_NAME(TUNE),
-        SET_MOUDLE_ID_MAP_NAME(OP),
-        {NULL, -1}
-    };
 //#if (OS_TYPE == LINUX)
 //extern void dlog_init(void);
 //void DlogErrorInner(int module_id, const char *fmt, ...);
@@ -147,7 +77,7 @@ void DlogRecord(int moduleId, int level, const char *fmt, ...) {
   if (iter != LOG_LEVEL_STR_MAP.end()) {
     level_str = iter->second;
   }
-  snprintf(msg, MSG_LENGTH_STUB,"[%s] [%s] ", module_id_name_stub[moduleId].c_name, level_str.c_str());
+  snprintf(msg, MSG_LENGTH_STUB,"[FE] [%s] ", level_str.c_str());
   va_list ap;
 
   va_start(ap,fmt);

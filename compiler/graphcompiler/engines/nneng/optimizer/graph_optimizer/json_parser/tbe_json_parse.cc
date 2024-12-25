@@ -53,12 +53,17 @@ bool IsCustomGenTaskOp(const ge::OpDescPtr &op_desc) {
   // 这些算子自行定义了gentask方法，依赖ffts+流程，注册关键字IMPL_OP_CT
   auto space_registry = gert::DefaultOpImplSpaceRegistry::GetInstance()
                             .GetDefaultSpaceRegistry(op_desc->GetOppImplVersion());
+  bool has_space_registry_func = false;
+  if (space_registry != nullptr) {
+    auto space_registry_func = space_registry->GetOpCtImpl(op_desc->GetType());
+    has_space_registry_func = space_registry_func != nullptr;
+  }
   auto register_func = OpExtGenTaskRegistry::GetInstance().FindRegisterFunc(op_desc->GetType());
-  if(space_registry == nullptr && register_func == nullptr) {
+  if(has_space_registry_func == false && register_func == nullptr) {
     return false;
   }
-  FE_LOGD("Op[%s,%s] is custom gen task op, space_registry[%d] register_func[%d], use ffts+", op_desc->GetNamePtr(),
-          op_desc->GetTypePtr(), space_registry != nullptr, register_func != nullptr);
+  FE_LOGI("Op[%s,%s] is custom gen task op, space_registry[%d] register_func[%d], use ffts+", op_desc->GetNamePtr(),
+          op_desc->GetTypePtr(), has_space_registry_func, register_func != nullptr);
   return true;
 }
 } // namespace
