@@ -69,8 +69,8 @@ Status StreamSwitchTaskInfo::Init(const domi::TaskDef &task_def, DavinciModel *c
   GE_ASSERT_SUCCESS(davinci_model_->DisableZeroCopy(input_ptr_));
   GE_ASSERT_SUCCESS(davinci_model_->DisableZeroCopy(value_ptr_));
 
-  GELOGI("InitStreamSwitchTaskInfo Init Success, cond:%d, trueStream:%p, trueStreamID:%u, datatype:%d.",
-         cond_, true_stream_, true_stream_id_, data_type_);
+  GELOGI("InitStreamSwitchTaskInfo %s init Success, cond:%d, trueStream:%p, trueStreamID:%u, datatype:%d.",
+         op_desc->GetNamePtr(), cond_, true_stream_, true_stream_id_, data_type_);
 
   return SUCCESS;
 }

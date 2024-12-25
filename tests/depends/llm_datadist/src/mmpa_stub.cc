@@ -13,11 +13,11 @@
 #include "v2/hccl_mem_comm.h"
 #include "runtime/rt.h"
 
-HcclMem hccl_mems[8];
+HcclMem hccl_mems[9];
 int cnt = 0;
 HcclResult HcclRegisterMem1(HcclComm comm, uint32_t remoteRank, int type, void *addr, uint64_t size,
                             HcclMemDesc *desc) {
-  if (cnt >= 8) {
+  if (cnt >= 9) {
     return HCCL_E_INTERNAL;
   }
   hccl_mems[cnt++] = {static_cast<HcclMemType>(type), addr, size};
@@ -35,7 +35,7 @@ HcclResult HcclExchangeMemDesc1(HcclComm comm, uint32_t remoteRank, HcclMemDescs
 }
 int access_cnt = 0;
 HcclResult HcclEnableMemAccess1(HcclComm comm, HcclMemDesc *remoteDesc, HcclMem *remoteMem) {
-  if (access_cnt >= 8) {
+  if (access_cnt >= 9) {
     return HCCL_E_INTERNAL;
   }
   *remoteMem = hccl_mems[access_cnt++];
@@ -64,6 +64,18 @@ HcclResult HcclBatchPut1(HcclComm comm, uint32_t remoteRank, HcclOneSideOpDesc *
 namespace ge {
 namespace {
 uintptr_t mock_handle = 0x8001;
+
+HcclResult HcclBatchGet(HcclComm comm, uint32_t remoteRank, HcclOneSideOpDesc *desc, uint32_t descNum,
+                        rtStream_t stream) {
+  GELOGI("remote_rank = %u, num_tasks = %u", remoteRank, descNum);
+  for (uint32_t i = 0; i < descNum; ++i) {
+    auto src = desc[i].localAddr;
+    auto dst = desc[i].remoteAddr;
+    auto size = desc[i].count;
+    (void) memcpy(src, dst, size);
+  }
+  return HCCL_SUCCESS;
+}
 }
 class MockMmpa : public MmpaStubApiGe {
  public:
@@ -103,6 +115,10 @@ class MockMmpa : public MmpaStubApiGe {
     } else if (std::string(func_name) == "HcclBatchPut") {
       auto ptr = &HcclBatchPut1;
       GELOGI("HcclBatchPut addr:%lu", static_cast<uint64_t>(reinterpret_cast<uintptr_t>(ptr)));
+      return reinterpret_cast<void *>(ptr);
+    } else if (std::string(func_name) == "HcclBatchGet") {
+      auto ptr = &HcclBatchGet;
+      GELOGI("HcclBatchGetaddr:%lu", static_cast<uint64_t>(reinterpret_cast<uintptr_t>(ptr)));
       return reinterpret_cast<void *>(ptr);
     }
     return nullptr;

@@ -30,7 +30,7 @@ class CommEntityManager {
  public:
   CommEntityManager() = default;
   ~CommEntityManager() = default;
-  ge::Status Initialize();
+  ge::Status Initialize(bool start_service = true);
   void Finalize();
   ge::Status CreateEntity(uint64_t comm_id, uint64_t cluster_id, uint32_t rank_id, uint64_t local_cluster_id,
                           uint32_t local_rank_id, HcclComm comm, EntityPtr &entity_ptr);

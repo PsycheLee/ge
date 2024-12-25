@@ -38,7 +38,8 @@ struct CommStatus {
 };
 class CommLinkManager {
  public:
-  explicit CommLinkManager(uint64_t cluster_id) : cluster_id_(cluster_id){};
+  explicit CommLinkManager(uint64_t cluster_id, bool remote_cache_accessible = false) :
+      cluster_id_(cluster_id), remote_cache_accessible_(remote_cache_accessible) {};
 
   ge::Status Initialize(const int32_t device_id);
 
@@ -73,6 +74,7 @@ class CommLinkManager {
   std::map<uint64_t, CommStatus> comm_to_status_{};
   int32_t device_id_{-1};
   rtContext_t rt_context_{nullptr};
+  bool remote_cache_accessible_;
   std::mutex mutex_;
 };
 }  // namespace llm

@@ -143,6 +143,7 @@ ge::Status CacheManager::RegisterCacheEntry(int64_t cache_id, const std::vector<
     std::lock_guard<std::mutex> lk(mu_);
     AddCacheIndices(cache_entry, cache_id, cache_keys);
     cache_id_to_entry_[cache_id] = std::move(cache_entry);
+    GE_CHK_STATUS_RET(UpdateCacheTable(), "Failed to update cache table");
   }
   return ge::SUCCESS;
 }
@@ -197,6 +198,8 @@ ge::Status CacheManager::Allocate(int64_t cache_id,
   (void)cache.per_device_tensor_addrs.emplace_back(std::move(tensor_addresses));
   GELOGI("[cache_id:%ld][Allocate] success, num_tensors = %u, shape = %s， placement = %u", cache_id,
          cache_desc.num_tensors, ge::ToString(cache_desc.shape).c_str(), cache_desc.placement);
+  std::lock_guard<std::mutex> lk(mu_);
+  GE_CHK_STATUS_RET(UpdateCacheTable(), "Failed to update cache table");
   return ge::SUCCESS;
 }
 
@@ -302,12 +305,14 @@ ge::Status CacheManager::Deallocate(int64_t cache_id) {
     }
     (void) cache_id_to_entry_.erase(it);
     GELOGI("[cache_id:%ld][Deallocate blocks cache] success", cache_id);
+    GE_CHK_STATUS_RET(UpdateCacheTable(), "Failed to update cache table");
     return ge::SUCCESS;
   }
   cache_entry.ext_ref_count = 0;
   if (cache_entry.id_to_batch_index_and_size.empty()) {
     (void) cache_id_to_entry_.erase(it);
     GELOGI("[cache_id:%ld][Deallocate] success", cache_id);
+    GE_CHK_STATUS_RET(UpdateCacheTable(), "Failed to update cache table");
   } else {
     GELOGI("[cache_id:%ld][Deallocate] delayed for that it is still referenced by %zu cache_key(s)",
            cache_id, cache_entry.id_to_batch_index_and_size.size());
@@ -365,6 +370,7 @@ ge::Status CacheManager::RemoveCacheKey(const DataCacheKey &data_cache_key, bool
     (void)cache_id_to_entry_.erase(cache_id);
     GELOGI("[cache_id:%ld][Deallocate] success", cache_id);
   }
+  GE_CHK_STATUS_RET(UpdateCacheTable(), "Failed to update cache table");
   return ge::SUCCESS;
 }
 
@@ -513,6 +519,24 @@ ge::Status CacheManager::EnsureCopyStream() {
   if (copy_stream_ == nullptr) {
     GE_CHK_RT_RET(rtStreamCreate(&copy_stream_, RT_STREAM_PRIORITY_DEFAULT));
   }
+  return ge::SUCCESS;
+}
+
+ge::Status CacheManager::SetAccessRemoteCache(bool access_remote_cache) {
+  enable_remote_cache_accessible_ = access_remote_cache;
+  GE_CHK_STATUS_RET(cache_access_table_updater_.Initialize(access_remote_cache));
+  return ge::SUCCESS;
+}
+
+std::pair<void *, size_t> CacheManager::GetCacheTableBufferAndSize() const {
+  return cache_access_table_updater_.GetDevBufferAndSize();
+}
+
+ge::Status CacheManager::UpdateCacheTable() {
+  if (!enable_remote_cache_accessible_) {
+    return ge::SUCCESS;
+  }
+  GE_CHK_RT_RET(cache_access_table_updater_.UpdateTableBuffer(cache_id_to_entry_, cache_key_to_id_));
   return ge::SUCCESS;
 }
 }  // namespace llm

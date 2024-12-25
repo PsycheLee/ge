@@ -76,7 +76,6 @@ KernelStatus ExecuteWithCache(void *ed) {
   PushFeedWatcherInQueue(cached_execution_data, execution_data, ready_queue);
 
   Node *node = nullptr;
-  size_t schedule_count = 0U;
   while ((node = reinterpret_cast<Node *>(PopQueue(ready_queue))) != nullptr) {
     KernelStatus ret = node->func(&node->context);
     if (ret != 0U) {
@@ -105,7 +104,6 @@ KernelStatus ExecuteWithCache(void *ed) {
         execution_data->node_indegrees[node_id] = cached_execution_data->node_frozen_indegrees[node_id];
       }
     }
-    ++schedule_count;
   }
 
   // add cache
@@ -147,7 +145,6 @@ KernelStatus ExecuteWithCacheWithCallback(int sub_graph_type, void *ed, Executor
 
   Node *node;
   es->callback(sub_graph_type, es->arg, kModelStart, nullptr, kStatusSuccess);
-  size_t schedule_count = 0U;
   while ((node = reinterpret_cast<Node *>(PopQueue(ready_queue))) != nullptr) {
     es->callback(sub_graph_type, es->arg, kExecuteStart, node, kStatusSuccess);
     KernelStatus ret = node->func(&node->context);
@@ -178,7 +175,6 @@ KernelStatus ExecuteWithCacheWithCallback(int sub_graph_type, void *ed, Executor
         execution_data->node_indegrees[node_id] = cached_execution_data->node_frozen_indegrees[node_id];
       }
     }
-    ++schedule_count;
   }
 
   // add cache

@@ -59,7 +59,7 @@ Status DvppTaskInfo::Init(const domi::TaskDef &task_def, DavinciModel *const dav
     GELOGE(INTERNAL_ERROR, "[Load][Task] fail, return ret:%u", result);
     return INTERNAL_ERROR;
   }
-  GELOGI("DvppTaskInfo Init Success");
+  GELOGI("DvppTaskInfo %s Init Success", op_desc->GetNamePtr());
   return SUCCESS;
 }
 

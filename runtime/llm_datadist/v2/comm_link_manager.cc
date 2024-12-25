@@ -21,7 +21,6 @@ constexpr uint64_t kDefaultMetaMemSize = 2U * 1024U * 1024U;
 constexpr uint64_t kSendBufferSize = 2U * 1024U * 1024U;
 constexpr uint32_t kMaxExchangeDescSize = 16U;
 constexpr int32_t kLinkTimeout = 3000;
-constexpr size_t kMinRemoteMemSize = 2U;
 constexpr int64_t kDefaultSleepTime = 1;
 constexpr uint32_t kMaxLinkNum = 512;
 }  // namespace
@@ -67,14 +66,6 @@ ge::Status CommLinkManager::ExchangeMem(const EntityPtr &entity, PrepareMemArg &
     }
     suc_exchange_num += exchange_num;
   }
-  GE_CHK_BOOL_RET_STATUS(remote_mems.size() >= kMinRemoteMemSize, ge::LLM_LINK_FAILED,
-                         "remote mem num:%zu, expected min:%zu.", remote_mems.size(), kMinRemoteMemSize);
-  GE_CHK_BOOL_RET_STATUS(
-      (remote_mems[0U].type == HcclMemType::HCCL_MEM_TYPE_HOST) && (remote_mems[0U].size == kDefaultMetaMemSize),
-      ge::LLM_LINK_FAILED, "Remote mem type:%d, size:%llu is not valid.", remote_mems[0U].type, remote_mems[0U].size);
-  GE_CHK_BOOL_RET_STATUS(
-      (remote_mems[1U].type == HcclMemType::HCCL_MEM_TYPE_HOST) && (remote_mems[1U].size == kDefaultMetaMemSize),
-      ge::LLM_LINK_FAILED, "Remote mem type:%d, size:%llu is not valid.", remote_mems[0U].type, remote_mems[0U].size);
   return ge::SUCCESS;
 }
 
@@ -90,13 +81,23 @@ bool CommLinkManager::CheckUnlink(PrepareMemArg &req) {
 ge::Status CommLinkManager::PrepareMemForRank(const EntityPtr &entity, PrepareMemArg &req, uint32_t remote_rank) {
   // register mem for all addrs
   auto mem_addrs = comm_entity_manager_->GetCommMemAddrs();
-  // register mem for sending req/resp
-  mem_addrs.emplace_back(CommAddr{entity->GetTransferBuffer(), kSendBufferSize, HcclMemType::HCCL_MEM_TYPE_DEVICE});
-  // register mem for receiving req/resp
-  (void)mem_addrs.insert(mem_addrs.begin(),
-                         CommAddr{entity->GetResp(), kDefaultMetaMemSize, HcclMemType::HCCL_MEM_TYPE_HOST});
-  (void)mem_addrs.insert(mem_addrs.begin(),
-                         CommAddr{entity->GetReq(), kDefaultMetaMemSize, HcclMemType::HCCL_MEM_TYPE_HOST});
+  const auto transfer_buffer_and_size = entity->GetCacheAccessTable().GetDevBufferAndSize();
+  (void) mem_addrs.insert(mem_addrs.begin(),
+                          CommAddr{transfer_buffer_and_size.first, transfer_buffer_and_size.second,
+                                   HcclMemType::HCCL_MEM_TYPE_DEVICE});
+  if (!remote_cache_accessible_) {
+    // register mem for sending req/resp
+    mem_addrs.emplace_back(CommAddr{entity->GetTransferBuffer(), kSendBufferSize, HcclMemType::HCCL_MEM_TYPE_DEVICE});
+    // register mem for receiving req/resp
+    (void)mem_addrs.insert(mem_addrs.begin(),
+                           CommAddr{entity->GetResp(), kDefaultMetaMemSize, HcclMemType::HCCL_MEM_TYPE_HOST});
+    (void)mem_addrs.insert(mem_addrs.begin(),
+                           CommAddr{entity->GetReq(), kDefaultMetaMemSize, HcclMemType::HCCL_MEM_TYPE_HOST});
+  }
+  const auto &buffer_and_size = cache_manager_->GetCacheTableBufferAndSize();
+  (void) mem_addrs.insert(mem_addrs.begin(),
+                          CommAddr{buffer_and_size.first, buffer_and_size.second, HcclMemType::HCCL_MEM_TYPE_DEVICE});
+
   auto &mem_desc_vec = entity->GetMemDescs();
   uint64_t total_mem_num = mem_addrs.size();
   GELOGI("PrepareMemForRank remote_rank:%u, total mem size:%zu", remote_rank, total_mem_num);
@@ -177,7 +178,7 @@ ge::Status CommLinkManager::PrepareMem(PrepareMemArg &req) {
       GE_CHK_BOOL_RET_STATUS(entity != nullptr, ge::FAILED, "CreateEntity failed.");
       GELOGI("Success to create comm entity:%s", entity->GetDesc().c_str());
       entity->SetCacheManager(cache_manager_);
-      GE_CHK_STATUS_RET(entity->Initialize());
+      GE_CHK_STATUS_RET(entity->Initialize(remote_cache_accessible_));
 
       // create stream
       rtStream_t stream = nullptr;
@@ -185,11 +186,10 @@ ge::Status CommLinkManager::PrepareMem(PrepareMemArg &req) {
           rtStreamCreateWithFlags(&stream, RT_STREAM_PRIORITY_DEFAULT, RT_STREAM_FAST_LAUNCH | RT_STREAM_FAST_SYNC));
       entity->SetStream(stream);
       entity->SetContext(rt_context_);
-
       // prepare mem
       uint32_t remote_rank = iter.second;
       GE_CHK_STATUS_RET(PrepareMemForRank(entity, req, remote_rank));
-      entity->SetInfo();
+      GE_CHK_STATUS_RET(entity->SetInfo());
       (void)new_entities.emplace_back(entity);
     }
   }

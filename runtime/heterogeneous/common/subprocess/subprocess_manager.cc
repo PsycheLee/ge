@@ -296,8 +296,17 @@ Status SubprocessManager::GetBinDir(std::string &bin_dir) {
   GELOGD("lib path = %s, lib_dir = %s", lib_path.c_str(), lib_dir.c_str());
   bin_dir = lib_dir + "/../bin";
   bin_dir = RealPath(bin_dir.c_str());
-  GE_CHK_BOOL_RET_STATUS(!bin_dir.empty(), FAILED, "Failed to get bin dir");
+  GE_CHK_BOOL_RET_STATUS(!bin_dir.empty(), FAILED, "Failed to get bin dir from lib dir:%s", lib_dir.c_str());
   GELOGI("bin dir = %s.", bin_dir.c_str());
+  return SUCCESS;
+}
+
+Status SubprocessManager::HasFlowGw(bool &has_flowgw) {
+  std::string bin_dir;
+  GE_CHK_STATUS_RET(GetBinDir(bin_dir), "Failed to get bin dir");
+  std::string flowgw_bin_dir;
+  GE_CHK_STATUS_RET(GetFlowGwBinDir(bin_dir, flowgw_bin_dir), "Failed to get flowgw bin dir");
+  has_flowgw = !flowgw_bin_dir.empty();
   return SUCCESS;
 }
 }  // namespace ge

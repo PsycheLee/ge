@@ -25,6 +25,8 @@ class DataTransferClient {
   ~DataTransferClient() = default;
   ge::Status PullCache(const CacheEntry &cache_entry, const CacheKey &cache_key, const PullCacheParam &pull_cache_param,
                        int32_t timeout_in_ms);
+  ge::Status PullCacheByGet(const CacheEntry &cache_entry, const CacheKey &cache_key,
+                            const PullCacheParam &pull_cache_param, int32_t timeout_in_ms);
 
  private:
   ge::Status PullCacheFromRemote(const TimePoint &start_time) const;
@@ -32,7 +34,7 @@ class DataTransferClient {
   ge::Status SynchronizeStreamTask(const TimePoint &start_time) const;
   ge::Status GetResponseInfo() const;
   ge::Status ConstructTransferInfo(const PullCacheParam &pull_cache_param, const CacheEntry &cache_entry,
-                                   const CacheKey &cache_key, int32_t timeout);
+                                   const CacheKey &cache_key, int32_t timeout, TransferCacheReq &request);
 
   CommEntity *comm_entity_;
   rtStream_t req_stream_{};

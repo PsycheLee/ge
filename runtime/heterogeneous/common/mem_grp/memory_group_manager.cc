@@ -128,6 +128,7 @@ Status MemoryGroupManager::SetRemoteGroupCacheConfig() {
 }
 
 void MemoryGroupManager::SetDefaultRemoteGroupCacheConfig() {
+  std::unique_lock<std::mutex> lk(group_cache_mutex_);
   remote_group_cache_alloc_size_ = kDefaultRemoteGroupCacheAllocSize;
   remote_group_cache_pool_list_ = {{kDefaultRemoteGroupCacheAllocSize, 0}};
 }
@@ -173,12 +174,15 @@ Status MemoryGroupManager::ParseRemoteGroupCacheConfig(const std::string &remote
   }
   GE_CHK_BOOL_RET_STATUS((group_size <= static_cast<uint64_t>(kUpperLimit)), FAILED,
                          "The sum of pool_size=[%lu] over limit value %ld.", group_size, kUpperLimit);
-  remote_group_cache_pool_list_.clear();
-  remote_group_cache_pool_list_.reserve(remote_group_cache_pool_list.size());
-  for (const auto &pool : remote_group_cache_pool_list) {
-    remote_group_cache_pool_list_.emplace_back(pool.first >> kBitShift1024, pool.second >> kBitShift1024);
+  {
+    std::unique_lock<std::mutex> lk(group_cache_mutex_);
+    remote_group_cache_pool_list_.clear();
+    remote_group_cache_pool_list_.reserve(remote_group_cache_pool_list.size());
+    for (const auto &pool : remote_group_cache_pool_list) {
+      remote_group_cache_pool_list_.emplace_back(pool.first >> kBitShift1024, pool.second >> kBitShift1024);
+    }
+    remote_group_cache_alloc_size_ = group_size >> kBitShift1024;
   }
-  remote_group_cache_alloc_size_ = group_size >> kBitShift1024;
   return SUCCESS;
 }
 
@@ -301,12 +305,17 @@ Status MemoryGroupManager::RemoteMemGroupInit(int32_t device_id,
       return SUCCESS;
     }
   }
+  std::unique_lock<std::mutex> group_cache_lk(group_cache_mutex_);
+  // copy config to reduce the range of lock
+  uint64_t remote_group_cache_alloc_size = remote_group_cache_alloc_size_;
+  std::vector<std::pair<uint64_t, uint32_t>> remote_group_cache_pool_list(remote_group_cache_pool_list_);
+  group_cache_lk.unlock();
 
   GE_CHK_STATUS_RET(
-      ProxyEventManager::CreateGroup(device_id, group_name, remote_group_cache_alloc_size_,
-                                     remote_group_cache_pool_list_),
+      ProxyEventManager::CreateGroup(device_id, group_name, remote_group_cache_alloc_size,
+                                     remote_group_cache_pool_list),
       "Failed to create remote group, device_id = %d, group name = %s, pre alloc size = %lu, cache pool size = %zu.",
-      device_id, group_name.c_str(), remote_group_cache_alloc_size_, remote_group_cache_pool_list_.size());
+      device_id, group_name.c_str(), remote_group_cache_alloc_size, remote_group_cache_pool_list.size());
 
   std::unique_lock<std::mutex> lk(mutex_);
   inited_groups_.emplace(group_name);

@@ -129,11 +129,21 @@ ge::Status DataCacheEngine::PullCache(int64_t cache_id, const CacheKey &cache_ke
   GE_CHK_RT_RET(rtCtxSetCurrent(entity->GetCurrentContext()));
   GE_CHK_BOOL_RET_STATUS(entity->CheckEntityInfo(), ge::LLM_NOT_YET_LINK,
                          "pull cache must wait until the query_register_mem_status return ok");
+  if (access_remote_cache_) {
+    DataTransferClient client(*entity, req_stream_);
+    GE_CHK_STATUS_RET(client.PullCacheByGet(cache_entry, cache_key, pull_cache_param, sync_cache_timeout_));
+    GELOGI("[PullCache] success, cache_id = %ld, num_tensors = %zu, stride = %lu, "
+           "pull_size = %ld, local_block_cnt = %zu, remote_block_cnt = %zu",
+           cache_id, cache_entry.cache_addrs.size(), cache_entry.stride,
+           pull_cache_param.size, pull_cache_param.decoder_blocks.size(), pull_cache_param.prompt_blocks.size());
+    return ge::SUCCESS;
+  }
   entity->ClearResponseFlags();
   if (cache_entry.placement == CachePlacement::HOST) {
     D2HDataTransferClient client(*entity, req_stream_);
     return client.PullCache(cache_entry, cache_key, pull_cache_param, sync_cache_timeout_);
   }
+
   DataTransferClient client(*entity, req_stream_);
   GE_CHK_STATUS_RET(client.PullCache(cache_entry, cache_key, pull_cache_param, sync_cache_timeout_),
                     "Failed to pull kv from remote cluster:%lu", cache_key.prompt_cluster_id);
@@ -152,6 +162,9 @@ ge::Status DataCacheEngine::SwapBlocks(const Cache &src, const Cache &dst, const
 }
 
 ge::Status DataCacheEngine::Initialize(const std::map<ge::AscendString, ge::AscendString> &options) {
+  GE_CHK_STATUS_RET(LLMUtils::ParseFlag(kLlmOptionEnableRemoteCacheAccessible, options, access_remote_cache_),
+                    "Failed to parse option %s", kLlmOptionEnableRemoteCacheAccessible);
+  GE_CHK_STATUS_RET(cache_manager_->SetAccessRemoteCache(access_remote_cache_));
   DecoderWaitTimeInfo wait_time_info{};
   GE_CHK_STATUS_RET(LLMUtils::ParserWaitTimeInfo(options, wait_time_info), "parser wait time info failed");
   sync_cache_timeout_ = wait_time_info.sync_kv_wait_time;

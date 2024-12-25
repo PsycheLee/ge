@@ -45,6 +45,14 @@ class UtConfigurations : public testing::Test {
 
 // host
 TEST_F(UtConfigurations, parse_server_info_success) {
+  class MockMmpaRealPath : public ge::MmpaStubApiGe {
+   public:
+    int32_t RealPath(const CHAR *path, CHAR *realPath, INT32 realPathLen) override {
+      memcpy_s(realPath, realPathLen, path, strlen(path));
+      return 0;
+    }
+  };
+  MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpaRealPath>());
   SetConfigEnv("RESOURCE_CONFIG_PATH", "valid/server/numa_config.json");
   EXPECT_EQ(Configurations().InitDeviceInformation(), SUCCESS);
   SetConfigEnv("RESOURCE_CONFIG_PATH", "valid/server/numa_config.json");

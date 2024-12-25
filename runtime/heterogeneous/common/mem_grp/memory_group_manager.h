@@ -170,6 +170,9 @@ class MemoryGroupManager {
   std::map<int32_t, std::mutex> device_mutexs_;
   std::set<std::string> inited_groups_;
   std::string remote_group_cache_config_;
+
+  // guard size and pool list
+  std::mutex group_cache_mutex_;
   // remote_group_cache_alloc_size is sum of remote_group_cache_pool_list pool size
   uint64_t remote_group_cache_alloc_size_ = 0UL;
   // pair first:pool size, pair second:pool

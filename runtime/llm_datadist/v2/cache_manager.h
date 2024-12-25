@@ -15,6 +15,7 @@
 #include "llm_datadist/llm_error_codes.h"
 #include "common.h"
 #include "v2/llm_mem_pool.h"
+#include "v2/utils/cache_access_table.h"
 
 namespace llm {
 using DataCacheKey = std::pair<uint64_t, uint64_t>;  // req id/prefix id, model id
@@ -45,6 +46,9 @@ class CacheManager {
   ge::Status CopyCacheForBlocks(const CacheEntry &src_cache_entry,
                                 const CacheEntry &dst_cache_entry,
                                 const CopyCacheParam &copy_cache_param);
+  ge::Status SetAccessRemoteCache(bool access_remote_cache);
+  std::pair<void *, size_t> GetCacheTableBufferAndSize() const;
+
  private:
   const CacheEntry *DoGetCacheEntry(int64_t cache_id) const;
   static CacheEntry CreateCacheEntry(const CacheDesc &cache_desc,
@@ -61,6 +65,7 @@ class CacheManager {
                                     uint64_t &copy_size);
   static rtMemcpyKind_t ResolveCopyKind(CachePlacement src_placement, CachePlacement dst_placement);
   ge::Status EnsureCopyStream();
+  ge::Status UpdateCacheTable();
 
   mutable std::mutex mu_;
   std::mutex copy_mu_;
@@ -72,6 +77,8 @@ class CacheManager {
   LlmMemPool *npu_mem_pool_ = nullptr;
   rtStream_t copy_stream_ = nullptr;
   LlmMemPool *host_mem_pool_ = nullptr;
+  CacheAccessTableUpdater cache_access_table_updater_;
+  bool enable_remote_cache_accessible_ = false;
 };
 }  // namespace llm
 

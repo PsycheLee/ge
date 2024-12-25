@@ -39,6 +39,8 @@ class HcclApiStub {
   virtual HcclResult HcclCommDestroy(HcclComm comm);
   virtual HcclResult HcclBatchPut(HcclComm comm, uint32_t remoteRank, HcclOneSideOpDesc *desc, uint32_t descNum,
                                   rtStream_t stream);
+  virtual HcclResult HcclBatchGet(HcclComm comm, uint32_t remoteRank, HcclOneSideOpDesc *desc, uint32_t descNum,
+                                  rtStream_t stream);
   static void SetStub(std::unique_ptr<HcclApiStub> instance);
 
  private:
@@ -93,6 +95,10 @@ class MockMmpaForHcclApi : public ge::MmpaStubApiGe {
                                  rtStream_t stream) {
     return HcclApiStub::GetInstance().HcclBatchPut(comm, remoteRank, desc, descNum, stream);
   }
+  static HcclResult HcclBatchGet(HcclComm comm, uint32_t remoteRank, HcclOneSideOpDesc *desc, uint32_t descNum,
+                                 rtStream_t stream) {
+    return HcclApiStub::GetInstance().HcclBatchGet(comm, remoteRank, desc, descNum, stream);
+  }
   static void HcclCommConfigInit(HcclCommConfig *config) {
   }
 };
@@ -116,13 +122,15 @@ class DataCacheEngineTestContext {
  public:
   void Finalize();
 
-  void Initialize(size_t pool_size = 102428800, bool use_host_pool = false);
+  void Initialize(size_t pool_size = 102428800, bool use_host_pool = false, bool use_batch_get = false);
 
   llm::CommEntity &GetCommEntry();
 
   llm::DataCacheEngine &CacheEngine();
 
-  static void LinkEntities(llm::CommEntity &src_comm_entity, llm::CommEntity &dst_comm_entity);
+  static void LinkEntities(llm::CommEntity &src_comm_entity,
+                           llm::CommEntity &dst_comm_entity,
+                           bool remote_cache_accessible = false);
 
  private:
   llm::DataCacheEngine cache_engine_;
@@ -133,11 +141,13 @@ class DataCacheEngineTestContext {
 
 class DataCacheEngineTestRunner {
  public:
-  explicit DataCacheEngineTestRunner(size_t pool_size = 2 * 1024 * 1024, bool use_host_pool = false) {
-    src_test_context_.Initialize(pool_size);
-    dst_test_context_.Initialize(pool_size, use_host_pool);
+  explicit DataCacheEngineTestRunner(size_t pool_size = 2 * 1024 * 1024, bool use_host_pool = false, bool use_batch_get = false) {
+    src_test_context_.Initialize(pool_size, false, use_batch_get);
+    dst_test_context_.Initialize(pool_size, use_host_pool, use_batch_get);
     alloc_host_mem_ = use_host_pool;
-    llm::DataCacheEngineTestContext::LinkEntities(src_test_context_.GetCommEntry(), dst_test_context_.GetCommEntry());
+    llm::DataCacheEngineTestContext::LinkEntities(src_test_context_.GetCommEntry(),
+                                                  dst_test_context_.GetCommEntry(),
+                                                  use_batch_get);
   }
 
   ~DataCacheEngineTestRunner() {

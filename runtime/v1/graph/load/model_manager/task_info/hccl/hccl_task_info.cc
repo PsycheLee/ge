@@ -366,7 +366,7 @@ Status HcclTaskInfo::Distribute() {
   if (ge_task.kernelHcclInfo.size() > kZeroIndex) {
     hccl_dump_infos_ = ge_task.kernelHcclInfo[kZeroIndex].hccl_dump_info;
   }
-  GELOGI("HcclTaskInfo Distribute Success.");
+  GELOGI("HcclTaskInfo %s(%s) Distribute Success.", hccl_op_desc_->GetNamePtr(), hccl_op_desc_->GetTypePtr());
   return SUCCESS;
 }
 

@@ -21,15 +21,28 @@
 #include "common/config/config_parser.h"
 #include "macro_utils/dt_public_unscope.h"
 #include "heterogeneous/common/utils/deploy_location.h"
+#include "depends/mmpa/src/mmpa_stub.h"
 
 using namespace std;
 namespace ge {
+class MockMmpaRealPath : public ge::MmpaStubApiGe {
+  public:
+  int32_t RealPath(const CHAR *path, CHAR *realPath, INT32 realPathLen) override {
+    strncpy(realPath, path, realPathLen);
+    return 0;
+  }
+};
+
 class UtConfigParser : public testing::Test {
  public:
   UtConfigParser() {}
  protected:
-  void SetUp() override {}
-  void TearDown() override {}
+  void SetUp() override {
+    MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpaRealPath>());
+  }
+  void TearDown() override {
+    MmpaStub::GetInstance().Reset();
+  }
   const std::string data_path = PathUtils::Join({EnvPath().GetAirBasePath(), "tests/ut/ge/runtime/data"});
 };
 

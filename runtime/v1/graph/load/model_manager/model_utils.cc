@@ -1012,7 +1012,7 @@ Status ModelUtils::GetRtAddress(const RuntimeParam &param, const uintptr_t logic
 
 Status ModelUtils::GetRtAddress(const RuntimeParam &param, const uintptr_t logic_addr, uint8_t *&mem_addr,
                                 uint64_t &mem_type) {
-  if (logic_addr == std::numeric_limits<uint64_t>::max()) {
+  if (logic_addr == std::numeric_limits<uintptr_t>::max()) {
     GELOGI("Got placeholder logic addr.");
     mem_addr = nullptr;
     return SUCCESS;

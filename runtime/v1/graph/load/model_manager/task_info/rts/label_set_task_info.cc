@@ -52,7 +52,7 @@ Status LabelSetTaskInfo::Init(const domi::TaskDef &task_def, DavinciModel *const
   }
   label_ = label_list[static_cast<size_t>(label_index)];
 
-  GELOGI("LabelSetTaskInfo Init success, label id:%u, label:%p.", label_index, label_);
+  GELOGI("LabelSetTaskInfo %s init success, label id:%u, label:%p.", op_desc->GetNamePtr(), label_index, label_);
   return SUCCESS;
 }
 

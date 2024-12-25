@@ -120,9 +120,24 @@ struct SendStatisticInfo {
 struct RecvStatisticInfo {
   uint64_t req_info_get_times = 0UL;
   uint64_t sync_flag_get_times = 0UL;
+
+  uint64_t batch_get_times = 0UL;
+  uint64_t batch_get_max_cost = 0UL;
+  uint64_t batch_get_min_cost = UINT64_MAX;
+  uint64_t batch_get_total_cost = 0UL;
+  uint64_t get_total_num = 0UL;
+  uint64_t pull_times = 0UL;
+  uint64_t pull_total_cost = 0UL;
+  uint64_t pull_max_cost = 0UL;
+  uint64_t pull_min_cost = UINT64_MAX;
+
   void Reset() {
     req_info_get_times = 0UL;
     sync_flag_get_times = 0UL;
+    batch_get_times = 0UL;
+    batch_get_max_cost = 0UL;
+    batch_get_min_cost = UINT64_MAX;
+    batch_get_total_cost = 0UL;
   }
 };
 
