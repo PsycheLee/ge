@@ -164,7 +164,7 @@ ge::Status DataCacheEngine::SwapBlocks(const Cache &src, const Cache &dst, const
 ge::Status DataCacheEngine::Initialize(const std::map<ge::AscendString, ge::AscendString> &options) {
   GE_CHK_STATUS_RET(LLMUtils::ParseFlag(kLlmOptionEnableRemoteCacheAccessible, options, access_remote_cache_),
                     "Failed to parse option %s", kLlmOptionEnableRemoteCacheAccessible);
-  GE_CHK_STATUS_RET(cache_manager_->SetAccessRemoteCache(access_remote_cache_));
+  GE_CHK_STATUS_RET(cache_manager_->Initialize(access_remote_cache_));
   DecoderWaitTimeInfo wait_time_info{};
   GE_CHK_STATUS_RET(LLMUtils::ParserWaitTimeInfo(options, wait_time_info), "parser wait time info failed");
   sync_cache_timeout_ = wait_time_info.sync_kv_wait_time;
@@ -181,6 +181,7 @@ ge::Status DataCacheEngine::Initialize(const std::map<ge::AscendString, ge::Asce
 }
 
 void DataCacheEngine::Finalize() const{
+  cache_manager_->Finalize();
   if (npu_pool_memory_ != nullptr) {
     GE_CHK_RT(rtFree(npu_pool_memory_));
   }

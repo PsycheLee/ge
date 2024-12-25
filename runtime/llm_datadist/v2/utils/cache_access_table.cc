@@ -89,10 +89,7 @@ void SharedDevBuffer::Unref() {
 }
 
 CacheAccessTableUpdater::~CacheAccessTableUpdater() {
-  if (dev_buffer_ != nullptr) {
-    GE_CHK_RT(rtFree(dev_buffer_));
-    dev_buffer_ = nullptr;
-  }
+  Finalize();
 }
 
 ge::Status CacheAccessTableUpdater::Initialize(bool enable) {
@@ -112,6 +109,13 @@ ge::Status CacheAccessTableUpdater::Initialize(bool enable) {
                            RT_MEMCPY_HOST_TO_DEVICE));
   }
   return ge::SUCCESS;
+}
+
+void CacheAccessTableUpdater::Finalize() {
+  if (dev_buffer_ != nullptr) {
+    GE_CHK_RT(rtFree(dev_buffer_));
+    dev_buffer_ = nullptr;
+  }
 }
 
 ge::Status CacheAccessTableUpdater::UpdateTableBuffer(const std::map<int64_t, CacheEntry> &cache_id_to_entry,

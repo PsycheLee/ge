@@ -34,6 +34,7 @@ class CacheAccessTableUpdater {
   ~CacheAccessTableUpdater();
 
   ge::Status Initialize(bool enable);
+  void Finalize();
   ge::Status UpdateTableBuffer(const std::map<int64_t, CacheEntry> &cache_id_to_entry,
                                std::map<std::pair<uint64_t, uint64_t>, int64_t> &cache_key_to_id);
   std::pair<void *, size_t> GetDevBufferAndSize() const;
