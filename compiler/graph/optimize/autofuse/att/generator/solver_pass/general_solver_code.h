@@ -803,9 +803,14 @@ static std::string GenSearchVars() {
   general_solver += "            left = mid + 1;\n";
   general_solver += "        }\n";
   general_solver += "    }\n";
-  general_solver += "    if (insert_vars) {\n";
-  general_solver += "        memmove(head + left * var_num, head + (left + 1) * var_num, (rec_num - left) * sizeof(uint64_t));\n";
-  general_solver += "        for (uint32_t i = 0; i < var_num; i++) {\n";
+  general_solver += "    if (left < rec_num && Cmp(left, vars) == 0) {\n";
+  general_solver += "        return true;\n";
+  general_solver += "    }\n";
+  general_solver += "    if (rec_num < cfg_iterations && insert_vars) {\n";
+  general_solver += "        for (uint32_t i = 0u; i < (rec_num - left) * var_num; ++i) {\n";
+  general_solver += "            head[(rec_num + 1) * var_num - i - 1] = head[rec_num * var_num - i - 1];\n";
+  general_solver += "        }\n";
+  general_solver += "        for (uint32_t i = 0u; i < var_num; i++) {\n";
   general_solver += "            head[left * var_num + i] = vars[i];\n";
   general_solver += "        }\n";
   general_solver += "        ++rec_num;\n";
