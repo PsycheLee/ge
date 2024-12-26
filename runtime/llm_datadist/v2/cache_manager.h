@@ -46,7 +46,7 @@ class CacheManager {
   ge::Status CopyCacheForBlocks(const CacheEntry &src_cache_entry,
                                 const CacheEntry &dst_cache_entry,
                                 const CopyCacheParam &copy_cache_param);
-  ge::Status SetAccessRemoteCache(bool access_remote_cache);
+  ge::Status Initialize(bool access_remote_cache);
   std::pair<void *, size_t> GetCacheTableBufferAndSize() const;
 
  private:

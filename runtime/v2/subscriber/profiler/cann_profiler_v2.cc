@@ -311,7 +311,7 @@ void CannProfilerV2::ReadDfxExtendInfo(const ge::ExecuteGraph *const execute_gra
   if (dfx_extend_infos == nullptr) {
     return;
   }
-  
+
   if (!ge::AttrUtils::GetZeroCopyBytes(execute_graph, "buffer", buffer)) {
     GELOGW("Failed to get node name buffer from compute graph");
     return;
@@ -320,7 +320,7 @@ void CannProfilerV2::ReadDfxExtendInfo(const ge::ExecuteGraph *const execute_gra
   if (node_name_bufferpool == nullptr) {
     return;
   }
-  
+
   for (size_t i = 0; i < dfx_extend_infos->GetNum(); ++i) {
     auto dfx_extend_info = dfx_extend_infos->Get<DfxExtendInfo>(i);
     if (dfx_extend_info == nullptr) {
@@ -712,6 +712,9 @@ ge::Status CannProfilerV2::InitInfoByExecutionNode(uint64_t name_hash, NodeIdent
   SetEngineType(kernel_type, dfx_extend_info, prof_extend_infos_[node_id]);
   name_hashes_to_node_addition_infos_[name_hash].node_basic_info.data.nodeBasicInfo.taskType =
       prof_extend_infos_[node_id].engine_type;
+
+  GELOGI("[Cann Profiling] node_id: %zu, name_hash: %llu, kernel_type: %s, engine_type: %u", node_id, name_hash,
+         kernel_type, prof_extend_infos_[node_id].engine_type);
   return ge::SUCCESS;
 }
 
@@ -799,6 +802,11 @@ ge::Status CannProfilerV2::RecordNodeBasicInfo(NodeIdentity node_id, uint64_t pr
   basic_info->threadId = static_cast<uint32_t>(tid);
   basic_info->data.nodeBasicInfo.taskType = prof_extend_infos_[node_id].engine_type;
   GE_ASSERT_MSPROF_OK(MsprofReportCompactInfo(true, basic_info, sizeof(MsprofCompactInfo)));
+  GELOGI("[Cann Profiling] node_id: %zu, type %u, threadId %u, opname %llu, taskType %u, opType %llu, "
+         "blockDim %u, opFlag %u.",
+         node_id, basic_info->type, basic_info->threadId, basic_info->data.nodeBasicInfo.opName,
+         basic_info->data.nodeBasicInfo.taskType, basic_info->data.nodeBasicInfo.opType,
+         basic_info->data.nodeBasicInfo.blockDim, basic_info->data.nodeBasicInfo.opFlag);
   return ge::SUCCESS;
 }
 
@@ -881,20 +889,22 @@ ge::Status CannProfilerV2::ReportMixLaunchKernel(const NodeIdentity node_id) {
 }
 
 ge::Status CannProfilerV2::DoProf(const Node *node) {
-if (davinci_model_node_ids_.count(node->node_id) > 0) {
+  GELOGI("[Cann Profiling] node_id: %zu.", node->node_id);
+  if (davinci_model_node_ids_.count(node->node_id) > 0) {
     const auto context = reinterpret_cast<const KernelContext *>(&node->context);
     GE_CHECK_NOTNULL(context);
-    auto davinci_model = context->MutableInputPointer<ge::DavinciModel>(
-      static_cast<int32_t>(gert::kernel::InputsCommon::kDavinciModel));
+    auto davinci_model =
+        context->MutableInputPointer<ge::DavinciModel>(static_cast<int32_t>(gert::kernel::InputsCommon::kDavinciModel));
     if ((davinci_model != nullptr) &&
-      davinci_model->GetReportedProfCount() != GlobalProfilingWrapper::GetInstance()->GetProfCount()) {
+        davinci_model->GetReportedProfCount() != GlobalProfilingWrapper::GetInstance()->GetProfCount()) {
       GELOGI("[Cann Profiling] ReportedProfCount %llu, ProfCount %llu.", davinci_model->GetReportedProfCount(),
-        GlobalProfilingWrapper::GetInstance()->GetProfCount());
+             GlobalProfilingWrapper::GetInstance()->GetProfCount());
       (void)davinci_model->ReportProfilingData();
       davinci_model->SetReportedProfCount(GlobalProfilingWrapper::GetInstance()->GetProfCount());
     }
     return ge::SUCCESS;
   }
+
   GE_ASSERT_TRUE(node->node_id < node_addition_infos_.size());
   const auto filler = exe_node_id_to_profiling_filler_[node->node_id];
   const auto wrapper_id = node_id_to_profiler_node_id_[node->node_id];
@@ -925,8 +935,8 @@ if (davinci_model_node_ids_.count(node->node_id) > 0) {
   // todo:这块代码应该被上面CannProfilingInfoWrapper的逻辑收编，当前避免影响性能先不修改
   const auto block_dim_input_idx = prof_extend_infos_[node->node_id].block_dim_input_idx;
   if (block_dim_input_idx != UINT32_MAX) {
-    const auto block_dim = *reinterpret_cast<const KernelContext *>(&node->context)
-        ->GetInputPointer<uint32_t>(block_dim_input_idx);
+    const auto block_dim =
+        *reinterpret_cast<const KernelContext *>(&node->context)->GetInputPointer<uint32_t>(block_dim_input_idx);
     exe_node_id_to_profiling_wrappers_[node->node_id].SetBlockDim(block_dim);
   }
 
@@ -935,6 +945,9 @@ if (davinci_model_node_ids_.count(node->node_id) > 0) {
   addition_info->api.endTime = prof_time;
   addition_info->api.threadId = tid;
   (void)MsprofReportApi(true, &addition_info->api);
+  GELOGI("[Cann Profiling] node_id: %zu, type %u, threadId %u, beginTime %llu, endTime %llu, itemId %llu.",
+         node->node_id, addition_info->api.type, addition_info->api.threadId, addition_info->api.beginTime,
+         addition_info->api.endTime, addition_info->api.itemId);
   for (const auto report_node_id : cur_launch_node_ids_) {
     GE_ASSERT_SUCCESS(DoProfByNodeId(report_node_id, prof_time, static_cast<uint32_t>(tid)));
   }

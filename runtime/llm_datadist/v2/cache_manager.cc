@@ -512,6 +512,7 @@ void CacheManager::Finalize() {
     GE_CHK_RT(rtStreamDestroy(copy_stream_));
     copy_stream_ = nullptr;
   }
+  cache_access_table_updater_.Finalize();
 }
 
 ge::Status CacheManager::EnsureCopyStream() {
@@ -522,7 +523,7 @@ ge::Status CacheManager::EnsureCopyStream() {
   return ge::SUCCESS;
 }
 
-ge::Status CacheManager::SetAccessRemoteCache(bool access_remote_cache) {
+ge::Status CacheManager::Initialize(bool access_remote_cache) {
   enable_remote_cache_accessible_ = access_remote_cache;
   GE_CHK_STATUS_RET(cache_access_table_updater_.Initialize(access_remote_cache));
   return ge::SUCCESS;
