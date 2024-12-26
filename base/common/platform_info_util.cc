@@ -50,6 +50,37 @@ std::string PlatformInfoUtil::GetJitCompileDefaultValue() {
   return default_value;
 }
 
+std::string PlatformInfoUtil::ParseShortSocVersion(std::string &soc_version) {
+  std::string default_value = "";
+  std::string short_soc_version;
+  fe::PlatFormInfos platform_infos;
+  fe::OptionalInfos optional_info;
+  if (soc_version.empty()) {
+    GELOGW("Invalid soc_version.");
+    return default_value;
+  }
+
+  if (fe::PlatformInfoManager::GeInstance().InitRuntimePlatformInfos(soc_version) != 0U) {
+    GELOGW("Initialize platform info failed. Soc version is: %s", soc_version.c_str());
+    return default_value;
+  }
+  if (fe::PlatformInfoManager::Instance().GetPlatformInfos(soc_version, platform_infos, optional_info) != 0) {
+    GELOGW("Unable to get platform infos. Soc version is: %s", soc_version.c_str());
+    return default_value;
+  }
+
+  if (!platform_infos.GetPlatformRes("version", "Short_SoC_version", short_soc_version) ||
+      short_soc_version.empty()) {
+    GELOGW("Soc version: %s, get short_soc_version failed.", soc_version.c_str());
+  } else {
+    std::transform(short_soc_version.begin(), short_soc_version.end(), short_soc_version.begin(), ::tolower);
+    GELOGI("Get short_soc_version:%s success.", short_soc_version.c_str());
+    return short_soc_version;
+  }
+
+  return default_value;
+}
+
 size_t PlatformInfoUtil::GetMemorySize() {
   std::string option_value;
   if (GetContext().GetOption(EVALUATE_GRAPH_RESOURCE_MODE, option_value) == GRAPH_SUCCESS) {

@@ -265,6 +265,7 @@ TEST_F(UtestKernelExTaskInfo, init_with_zero_copy) {
 TEST_F(UtestKernelExTaskInfo, init_for_known_node) {
   DavinciModel model(0, nullptr);
   model.SetFeatureBaseRefreshable(true);
+  uint64_t allocation_size = model.logical_mem_allocations_.size();
   model.runtime_param_.mem_size = 2048U;
   std::vector<uint8_t> memory_holder(model.runtime_param_.mem_size);
   model.runtime_param_.mem_base = reinterpret_cast<uintptr_t>(memory_holder.data());
@@ -313,8 +314,13 @@ TEST_F(UtestKernelExTaskInfo, init_for_known_node) {
     EXPECT_EQ(kernel_ex_task_info.Init(task_def, &model, args, persistant_workspace, iow_addrs), SUCCESS);
 
     uint8_t host_args[100] = {};
-    model.allocation_ids_to_active_base_addr_.emplace_back(0);
-    EXPECT_EQ(kernel_ex_task_info.UpdateHostArgs(model.allocation_ids_to_active_base_addr_, &host_args, 100), SUCCESS);
+    std::vector<uint64_t> active_base_addr;
+    active_base_addr.resize(allocation_size);
+    for (size_t i = 0; i < allocation_size; i++) {
+      active_base_addr.emplace_back(model.allocation_ids_to_active_base_addr_[i]);
+    }
+    active_base_addr.emplace_back(0);
+    EXPECT_EQ(kernel_ex_task_info.UpdateHostArgs(active_base_addr, &host_args, 100), SUCCESS);
 
     EXPECT_EQ(kernel_ex_task_info.UpdateDumpInfos(host_args, 100), SUCCESS);
     std::vector<TaskArgsRefreshInfo> infos;
