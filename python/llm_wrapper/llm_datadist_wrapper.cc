@@ -111,6 +111,8 @@ PullCacheParam LLMDataDistWrapper::UnpackPullCacheParam(const PullCacheParamTupl
   constexpr size_t kIndexDecoderBlocks = 3;
   constexpr size_t kIndexSrcTensorIndices = 4;
   constexpr size_t kIndexDstTensorIndices = 5;
+  constexpr size_t kIndexSrcCacheOffset = 6;
+  constexpr size_t kIndexDstCacheOffset = 7;
   PullCacheParam pull_cache_param{};
   pull_cache_param.size = std::get<kIndexSize>(pull_cache_param_tuple);
   pull_cache_param.batch_index = std::get<kIndexBatchIndex>(pull_cache_param_tuple);
@@ -118,6 +120,8 @@ PullCacheParam LLMDataDistWrapper::UnpackPullCacheParam(const PullCacheParamTupl
   pull_cache_param.decoder_blocks = std::get<kIndexDecoderBlocks>(pull_cache_param_tuple);
   pull_cache_param.src_tensor_indices = std::get<kIndexSrcTensorIndices>(pull_cache_param_tuple);
   pull_cache_param.dst_tensor_indices = std::get<kIndexDstTensorIndices>(pull_cache_param_tuple);
+  pull_cache_param.src_cache_offset = std::get<kIndexSrcCacheOffset>(pull_cache_param_tuple);
+  pull_cache_param.dst_cache_offset = std::get<kIndexDstCacheOffset>(pull_cache_param_tuple);
   return pull_cache_param;
 }
 

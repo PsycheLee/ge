@@ -131,7 +131,7 @@ class LlmCacheManagerSt(unittest.TestCase):
         dst_cache = cache_mgr.allocate_cache(cache_desc)
         cache_key = CacheKey(2, 1, 0)
         with self.assertRaises(LLMException) as ex:
-            cache_mgr.pull_cache(cache_key, dst_cache, 0, 4, range(1), range(1))
+            cache_mgr.pull_cache(cache_key, dst_cache, 0, 4, src_layer_range=range(1), dst_layer_range=range(1))
         self.assertEqual(ex.exception.status_code, LLMStatusCode.LLM_PARAM_INVALID)
         cache_mgr.pull_cache(cache_key, dst_cache, 0, 4)
         cache_mgr.deallocate_cache(dst_cache)

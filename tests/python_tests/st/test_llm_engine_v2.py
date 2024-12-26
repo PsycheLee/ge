@@ -126,7 +126,7 @@ class LlmEngineV2St(unittest.TestCase):
         print(f'kv_cache: {kv_cache}')
         with self.assertRaises(LLMException):
             kv_cache_manager.pull_cache(cache_key, dst_kv_cache, 0, -2)
-        kv_cache_manager.pull_cache(cache_key, dst_kv_cache)
+        kv_cache_manager.pull_cache(cache_key, dst_kv_cache, src_cache_offset=0, dst_cache_offset=0)
         cache_key_id = CacheKeyByIdAndIndex(cluster_id, kv_cache.cache_id, 0)
         kv_cache_manager.pull_cache(cache_key_id, dst_kv_cache, 0)
         kv_cache_manager.copy_cache(dst_kv_cache, kv_cache)
