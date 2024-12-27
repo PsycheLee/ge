@@ -312,7 +312,7 @@ void Add_Layer_Norm_Welford_BeforeAutofuseNewCg(AscGraph &graph, bool bias_broad
 
 // 看护一二三阶段构图合一流程
 // 36个tiling图对应61 + 64 + 64=189行代码左右
-TEST_F(TestGenAddLayerNormalModelInfoE2E, case1) {
+TEST_F(TestGenAddLayerNormalModelInfoE2E, test_36_graphs) {
   std::vector<ascir::AscGraph> graphs;
   const std::function<void(AscGraph &graph, bool bias_broad_cast, bool is_addtional_output, int dtype_index)> func_array[3] = 
     {ge::Add_Layer_Norm_Normal_BeforeAutofuseNewCg,
@@ -322,7 +322,7 @@ TEST_F(TestGenAddLayerNormalModelInfoE2E, case1) {
   for (int func_index = 0; func_index < 3; func_index++) {
     for (int bias_brc_index = 1; bias_brc_index < 3; bias_brc_index++) {
       for (int is_addtional_output_index = 0; is_addtional_output_index < 2; is_addtional_output_index++) {
-        for (int dtype_index = 1; dtype_index < 2; dtype_index++) {
+        for (int dtype_index = 1; dtype_index < 4; dtype_index++) {
           std::string name = std::string("graph_") + std::to_string(func_index) + "_" + std::to_string(bias_brc_index) +
             "_" + std::to_string(is_addtional_output_index);
           ascir::AscGraph graph(name.c_str());
