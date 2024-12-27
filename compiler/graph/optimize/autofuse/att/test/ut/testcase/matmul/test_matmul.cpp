@@ -1,0 +1,69 @@
+/**
+ * Copyright (c) Huawei Technologies Co., Ltd. 2024 All rights reserved.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+#include <iostream>
+#include <fstream>
+#include <string>
+#include <regex>
+#include "gtest/gtest.h"
+#include "matmul/stub_modelinfo.h"
+#include "gen_tiling_impl.h"
+#include "tiling_code_generator.h"
+
+using namespace att;
+class TestGenMatmulModelInfoE2E : public ::testing::Test {
+ public:
+  static void TearDownTestCase() {
+    std::cout << "Test end." << std::endl;
+  }
+  static void SetUpTestCase() {
+    std::cout << "Test begin." << std::endl;
+  }
+  void SetUp() override {
+    // Code here will be called immediately after the constructor (right
+    // before each test).
+  }
+
+  void TearDown() override {
+    // Code here will be called immediately after each test (right
+    // before the destructor).
+  }
+};
+
+TEST_F(TestGenMatmulModelInfoE2E, case1) {
+  TilingModelInfo modelInfos;
+  ModelInfo modelInfo = GenMatmulModelInfo();
+  modelInfos.emplace_back(modelInfo);
+  TilingCodeGenConfig config;
+  config.path = "./";
+  config.type = TilingImplType::HIGH_PERF;
+  config.gen_extra_infos = true;
+  config.tiling_data_type_name = "MMTilingData";
+  TilingCodeGenerator generator;
+  EXPECT_EQ(generator.GenTilingCode("Matmul", modelInfos, config), SUCCESS);
+  
+  auto ret = std::system("cp ../test/st/testcase/tiling_func_matmul_main.cpp ./ -f");
+  ret = std::system("cp ../test/st/testcase/op_log.h ./ -f");
+  ret = std::system("cp -r ../test/st/testcase/stub/tiling ./ -f");
+  ret = std::system("cp -r ../test/st/testcase/stub/register ./ -f");
+  EXPECT_EQ(ret, 0);
+
+  ret = std::system("g++ tiling_func_matmul_main.cpp tiling_func.cpp -I ./ -o tiling_func_main -Werror");
+  EXPECT_EQ(ret, 0);
+
+  ret = std::system("./tiling_func_main");
+  EXPECT_EQ(ret, 0);
+}

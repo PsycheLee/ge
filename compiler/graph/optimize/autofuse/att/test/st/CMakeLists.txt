@@ -7,30 +7,30 @@ set(CMAKE_BUILD_TYPE Debug)
 
 
 file(GLOB SOURCES
-    testcase/ffn/*.cpp
-    testcase/matmul/*.cpp
-    testcase/dtree/*.cpp
-    testcase/att_st_test/att_test.cpp
-    testcase/test_expr/*.cpp
-    testcase/dtree/*.cpp
-    testcase/solver_pass_gen/general_solver_gen/*.cpp
-    testcase/solver_pass_gen/l2_solver_gen/*.cpp
-    testcase/solver_pass_gen/l0_solver_gen/*.cpp
-    testcase/solver_pass/l0_solver/*.cpp
-    testcase/solver_pass/l2_solver/*.cpp
-    testcase/solver_pass/general_solver/*.cpp
-    testcase/solver_pass_manager/*.cpp
-    testcase/select_model/*.cpp
-    testcase/stub/*.cpp
-    testcase/utils_test/*.cpp
-    testcase/gen_model_info/*.cpp
-    testcase/gen_model_info/api_tiling_gen/*.cpp
-    testcase/e2e_st_test/*.cpp
-    testcase/check_input/*.cpp
-    testcase/test_log/*.cpp
-    testcase/decision_tree/*.cpp
-    testcase/add_layer_norm/*.cpp
-    testcase/decision_tree/*.cpp
+testcase/ffn/*.cpp
+testcase/matmul/*.cpp
+testcase/dtree/*.cpp
+testcase/att_st_test/att_test.cpp
+testcase/test_expr/*.cpp
+testcase/dtree/*.cpp
+testcase/solver_pass_gen/general_solver_gen/*.cpp
+testcase/solver_pass_gen/l2_solver_gen/*.cpp
+testcase/solver_pass_gen/l0_solver_gen/*.cpp
+testcase/solver_pass/l0_solver/*.cpp
+testcase/solver_pass/l2_solver/*.cpp
+testcase/solver_pass/general_solver/*.cpp
+testcase/solver_pass_manager/*.cpp
+testcase/select_model/*.cpp
+testcase/stub/*.cpp
+testcase/utils_test/*.cpp
+testcase/gen_model_info/*.cpp
+testcase/gen_model_info/api_tiling_gen/*.cpp
+testcase/e2e_st_test/*.cpp
+testcase/check_input/*.cpp
+testcase/test_log/*.cpp
+testcase/decision_tree/*.cpp
+testcase/add_layer_norm/*.cpp
+testcase/decision_tree/*.cpp
     )
 
 file(GLOB DEPENDS

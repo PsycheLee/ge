@@ -54,6 +54,7 @@ namespace att
   private:
     std::string GenClassDef();
     std::string GenSolverInvokeDoc();
+    std::string GetL2RelInputArg();
     Expr GetRelateL0Arg(const Expr &l2_arg);
     bool IsRepeatArgs(const Expr &arg) const;
     bool IsClashPossible() const;

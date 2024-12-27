@@ -19,6 +19,14 @@ namespace att
 {
   const uint32_t SUCCESS = 0;
   const uint32_t FAILED = 1;
+  bool L0TileSolverGen::CheckIsInnerMost(const Expr &arg) {
+    for (auto innermost_arg : innermost_args_) {
+      if (innermost_arg->Str() == arg->Str()) {
+        return true;
+      }
+    }
+    return false;
+  }
 
   std::string L0TileSolverGen::GenClassDef() {
     std::stringstream ss;
@@ -207,11 +215,13 @@ namespace att
         ATTLOGE(FAILED, "Get largest align failed");
         return SOLVER_GEN_ERROR;
       }
-      for (auto &arg : innermost_args_) {
-        if (arg->Str() == l0_arg->Str()) {
-          ss << "    " << l0_arg->Str() << ".is_innermost = true;\n";
-          break;
-        }
+      if (CheckIsInnerMost(l0_arg)) {
+        ss << "    " << l0_arg->Str() << ".is_innermost = true;\n";
+        ss << "    " << l0_arg->Str() << ".value = 256;\n";
+      } else if (max_align > arg_align_map_[l0_arg]) {
+        ss << "    " << l0_arg->Str() << ".value = 64;\n";
+      } else {
+        ss << "    " << l0_arg->Str() << ".value = 128;\n";
       }
       ss << "    " << l0_arg->Str() << ".prompt_align = " << std::to_string(max_align) << ";\n";
       ss << "    l0_input.l0_vars[" << std::to_string(i) << "] = " << l0_arg->Str() << ";\n";

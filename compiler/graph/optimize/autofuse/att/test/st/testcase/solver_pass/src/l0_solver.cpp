@@ -2,12 +2,18 @@
 #include <iostream>
 #include <memory.h>
 #ifdef DEBUG
-#define OP_LOG(log)
+#define OP_LOGI(...)
+#define OP_LOGW(...)
+#define OP_LOGE(...)
+#define OP_LOGD(...)
 do {
   std::cout << "[ERROR]" << log << std::endl;
 } while (0)
 #else
-#define OP_LOG(log)
+#define OP_LOGI(...)
+#define OP_LOGW(...)
+#define OP_LOGE(...)
+#define OP_LOGD(...)
 #endif
 namespace att {
 // L0Var的备选值的个数
@@ -417,30 +423,29 @@ void L0TileSolver::UpdateAlign() {
  */
 bool L0TileSolver::CheckInput() {
   if (input_.l0_vars == nullptr) {
-    OP_LOG("Input basevar is null");
+    OP_LOGW(OP_NAME, "Input basevar is null");
     return false;
   }
   if (input_.size == 0u) {
-    OP_LOG("Size is 0, no l0 arg to be solved");
+    OP_LOGW(OP_NAME, "Size is 0, no l0 arg to be solved");
     return false;
   }
   if (input_.size > MAX_L0_VAR_NUM) {
-    OP_LOG("L0 solver does not support more than 3 input args");
+    OP_LOGW(OP_NAME, "L0 solver does not support more than 3 input args");
     return false;
   }
   if (input_.core_num == 0) {
-    OP_LOG("Corenum is 0");
+    OP_LOGW(OP_NAME, "Corenum is 0");
     return false;
   }
   for (uint32_t i = 0u; i < input_.size; i++) {
     auto var = input_.l0_vars[i];
     if ((var.max_value == 0) || (var.align == 0) || (var.prompt_align == 0)) {
-      OP_LOG("Input [" + std::to_string(i) + "] exists 0");
+      OP_LOGW(OP_NAME, "Input [%u] exists 0", i);
       return false;
     }
     if (var.align > var.prompt_align) {
-      OP_LOG("Input [" + std::to_string(i) +
-              "] align is larger than prompt align");
+      OP_LOGW(OP_NAME, "Input [%u] align is larger than prompt align", i);
       return false;
     }
   }
@@ -488,12 +493,12 @@ void L0TileSolver::InitInput() {
  */
 bool L0TileSolver::CheckOutput() {
   if (output_ == nullptr) {
-    OP_LOG("Output is null");
+    OP_LOGW(OP_NAME, "Output is null");
     return false;
   }
   for (uint32_t i = 0u; i < input_.size; i++) {
     if (output_[i] == 0u) {
-      OP_LOG("Output [" + std::to_string(i) + "] is 0");
+      OP_LOGW(OP_NAME, "Output [%u] is 0", i);
       return false;
     }
   }
@@ -508,7 +513,7 @@ bool L0TileSolver::Run() {
   // 检查输入数据的有效性
   if (!CheckInput()) {
     // 如果输入检查失败，则记录一条错误日志，并返回 false
-    OP_LOG("Check input failed");
+    OP_LOGW(OP_NAME, "Check input failed");
     return false;
   }
 
@@ -528,13 +533,27 @@ bool L0TileSolver::Run() {
   // 根据比较函数对变量进行排序
   std::sort(sortedvars_, sortedvars_ + input_.size, L0VarCmp);
 
-  // 调用 IterativeRun 函数，传递参数 0 和 output_ 数组的指针
-  IterativeRun(0u, output_);
+  bool is_fast_mode = true;
+  for (uint32_t i=0u; i < input_.size; i++) {
+    auto &var = input_.l0_vars[i];
+    if ((var.value == 0u) || (var.value > var.max_value * UPPER_BOUND_RATIO)) {
+      is_fast_mode = false;
+      break;
+    }
+  }
+  if (is_fast_mode && CheckBufferUseValid()) {
+    for (uint32_t k=0u; k < input_.size; k++) {
+      output_[k] = input_.l0_vars[k].value;
+    }
+  } else {
+    // 调用 IterativeRun 函数，传递参数 0 和 output_ 数组的指针
+    IterativeRun(0u, output_);
+  }
 
   // 检查输出数据的有效性
   if (!CheckOutput()) {
     // 如果输出检查失败，则记录一条错误日志，并返回 false
-    OP_LOG("Check output failed");
+    OP_LOGW(OP_NAME, "Check output failed");
     return false;
   }
 

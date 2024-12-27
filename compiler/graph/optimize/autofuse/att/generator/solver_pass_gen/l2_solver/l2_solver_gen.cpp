@@ -62,46 +62,65 @@ namespace att
     return false;
   }
   
+  std::string L2TileSolverGen::GetL2RelInputArg() {
+    std::string l2_rel_input_arg = "";
+    for (const auto &arg : input_args_)
+    {
+      if (IsRepeatArgs(arg)) {
+        l2_rel_input_arg = arg->Str();
+      }
+    }
+    return l2_rel_input_arg;
+  }
+
   std::string L2TileSolverGen::GenClassDef() {
     std::stringstream ss;
     ss << AddAnotationLine("根据tiling case id创建对应的L2TileSolver子类\n");
     ss << "class " << tiling_case_id_ << "L2TileSolver : public L2TileSolver {\n";
     ss << "  public:\n";
+    auto l2_rel_input_arg = GetL2RelInputArg();
     ss << AddAnotationLine("构造函数，接受L2TileInput类型的参数 input\n", "    ");  
-    ss << "    explicit " << tiling_case_id_ << "L2TileSolver(L2TileInput &input, " + type_name_ + " &tiling_data) : "
-                                                "L2TileSolver(input), tiling_data_(tiling_data) {};\n";
+    ss << "    explicit " << tiling_case_id_ << "L2TileSolver(L2TileInput &input, " + type_name_ + " &tiling_data) : L2TileSolver(input) {\n";
+    if (l2_rel_input_arg != "") {
+      ss << "      " << l2_rel_input_arg << " =  tiling_data.get_" << l2_rel_input_arg << "();\n";
+    }
+    ss << "    };\n";
     ss << AddAnotationLine("成员函数声明\n", "    ");
     ss << "    uint64_t GetL2Use() override;\n";
     ss << "    bool IsClash(const uint32_t idx) override;\n";
-    for (auto const_var : const_vars_)
-    {
+    ss << "    uint32_t GetInitVal(uint32_t L2Size) override;\n";
+    for (auto const_var : const_vars_) {
       ss << "    uint32_t " << const_var.first->Str() << "{" << const_var.second << "};\n";
     }
-    ss << "    " + type_name_ + " tiling_data_;\n";
+    if (l2_rel_input_arg != "") {
+      ss << "    uint64_t " << l2_rel_input_arg << ";\n";
+    }
     ss << "};\n";
-
     std::string strs = "";
     strs += "对创建的L2TileSolver子类的成员函数GetL2Use进行定义，计算L2的可用内存大小\n";
     strs += "用input_存储输入数据，并将输入数据对应赋值给tilem_size, tilen_size, k_size\n";
     strs += "使用公式计算L2的可用内存大小l2_size\n";
     strs += "@return 返回L2可用内存的大小l2_size\n";
     ss << AddAnotationBlock(strs);
-
     ss << "uint64_t " << tiling_case_id_ << "L2TileSolver::GetL2Use() {\n";
-    for (size_t i = 0u; i < l2_args_.size(); i++)
-    {
+    for (size_t i = 0u; i < l2_args_.size(); i++) {
       ss << "  uint64_t " << l2_args_[i]->Str() << " = input_.l2_vars[" << std::to_string(i) << "].value;\n";
     }
-    for (size_t i = 0u; i < input_args_.size(); i++)
-    {
-      if (l2_use_->ContainVar(input_args_[i]))
-      {
-        ss << "  uint64_t " << input_args_[i]->Str() << " = tiling_data_.get_" << input_args_[i]->Str() << "();\n";
-      }
-    }
-
     ss << "  uint64_t l2_size = " << l2_use_->Str() << ";\n";
     ss << "  return l2_size;\n";
+    ss << "}\n";
+    ss << "uint32_t " << tiling_case_id_ << "L2TileSolver::GetInitVal(uint32_t L2Size) {\n";
+    if (l2_rel_input_arg != "") {
+      ss << "  uint64_t kSquare = " << l2_rel_input_arg << " * " << l2_rel_input_arg << ";\n"; 
+      ss << "  return (uint32_t)((std::sqrt(16 * kSquare + 8 * L2Size) - 4 * " << l2_rel_input_arg << ") / 4);\n";
+    } else {
+      ss << "  uint32_t max_val = 0u;\n";
+      ss << "  for (uint32_t i=0u; i < input_.size; i++) {\n";
+      ss << "    auto &var = input_.l2_vars[i];\n";
+      ss << "    max_val = var.max_value > max_val ? var.max_value : max_val;\n";
+      ss << "  }\n";
+      ss << " return max_val;\n";
+    }
     ss << "}\n";
     return ss.str();
   }
