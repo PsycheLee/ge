@@ -35,10 +35,27 @@ std::vector<std::string> PrintTilingData(const KernelContext *context) {
   if ((tiling_data == nullptr) || ((*tiling_data) == nullptr)) {
     return {};
   }
-  std::stringstream ss;
+  auto tiling_key = context->GetOutputPointer<uint64_t>(TilingContext::kOutputTilingKey);
+  auto atomic_clean_flag = context->GetOutputPointer<bool>(TilingContext::kOutputAtomicCleanFlag);
+  auto block_dim = context->GetOutputPointer<uint64_t>(TilingContext::kOutputBlockDim);
+  auto tiling_cond = context->GetOutputPointer<int32_t>(TilingContext::kOutputTilingCond);
   auto addr = (*tiling_data)->GetData();
   auto size = (*tiling_data)->GetDataSize();
-  ss << "TilingData size: " << size << " bytes, TilingData: ";
+
+  std::stringstream ss;
+  if (tiling_key != nullptr) {
+    ss << "Tiling key is " << *tiling_key << ", ";
+  }
+  if (atomic_clean_flag != nullptr) {
+    ss << "atomic clean flag is " << *atomic_clean_flag << ", ";
+  }
+  if (block_dim != nullptr) {
+    ss << "block_dim is " << *block_dim << ", ";
+  }
+  if (tiling_cond != nullptr) {
+    ss << "tiling_cond is " << *tiling_cond << ", ";
+  }
+  ss << "tilingData size: " << size << " bytes, TilingData: ";
   PrintHex(reinterpret_cast<uint8_t *>(addr), size, ss);
   return {ss.str()};
 }

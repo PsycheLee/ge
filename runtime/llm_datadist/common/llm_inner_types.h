@@ -102,6 +102,8 @@ struct PullCacheParam {
   std::vector<uint64_t> decoder_blocks;
   std::vector<uint64_t> src_tensor_indices;
   std::vector<uint64_t> dst_tensor_indices;
+  int64_t src_cache_offset = -1;
+  int64_t dst_cache_offset = -1;
 };
 
 struct TransferCacheConfig {
@@ -168,6 +170,9 @@ struct PullKvReqInfo {
   uint32_t prompt_block_count = 0U;
   uint32_t dst_tensor_index_count = 0U;
   uint32_t src_tensor_index_count = 0U;
+  uint32_t is_pull_with_offset = 0U;
+  uint64_t src_cache_offset = 0U;
+  uint64_t dst_cache_offset = 0U;
   uint64_t block_indices[];
 };
 

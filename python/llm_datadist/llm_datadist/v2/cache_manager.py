@@ -200,8 +200,7 @@ class CacheManager(object):
     def pull_blocks(self, src_cache_key: Union[CacheKey, CacheKeyByIdAndIndex, BlocksCacheKey],
                     dst_cache: Cache, src_blocks: Optional[Union[Tuple[int], List[int]]] = (),
                     dst_blocks: Union[Tuple[int], List[int]] = (),
-                    src_layer_range: Optional[range] = None,
-                    dst_layer_range: Optional[range] = None):
+                    **kwargs):
         """
         PA模式下拉取KV
         Args:
@@ -210,6 +209,8 @@ class CacheManager(object):
             src_blocks: prompt block列表
             dst_blocks: decoder block列表
         """
+        src_layer_range = kwargs.get("src_layer_range")
+        dst_layer_range = kwargs.get("dst_layer_range")
         check_isinstance("src_cache_key", src_cache_key, [CacheKey, CacheKeyByIdAndIndex, BlocksCacheKey])
         check_isinstance("dst_cache", dst_cache, Cache)
         check_isinstance("src_blocks", src_blocks, [list, tuple], int)
@@ -236,7 +237,7 @@ class CacheManager(object):
         log.info('[pull_blocks] start, target cache_id = %d, cache_key = %s',
                  dst_cache.cache_id, src_cache_key)
         src_tensor_indices, dst_tensor_indices = layer_range_to_tensor_indices(src_layer_range, dst_layer_range)
-        param = (-1, 0, src_blocks, dst_blocks, src_tensor_indices, dst_tensor_indices)
+        param = (-1, 0, src_blocks, dst_blocks, src_tensor_indices, dst_tensor_indices, -1, -1)
         ret = self._llm_datadist.pull_cache_v2(dst_cache.cache_id, packed_cache_key, param)
         handle_llm_status(ret, '[pull_blocks]', src_cache_key)
         log.info('[pull_blocks] success')
@@ -246,8 +247,7 @@ class CacheManager(object):
                    cache: Cache,
                    batch_index: int = 0,
                    size: int = -1,
-                   src_layer_range: Optional[range] = None,
-                   dst_layer_range: Optional[range] = None) -> None:
+                   **kwargs) -> None:
         """
         Args:
             cache_key: CacheKey或CacheKeyByIdAndIndex
@@ -257,6 +257,8 @@ class CacheManager(object):
         """
         raise_if_true(self._enable_remote_cache_accessible,
                       "pull_cache is not supported while enable_remote_cache_accessible is True")
+        src_layer_range = kwargs.get("src_layer_range")
+        dst_layer_range = kwargs.get("dst_layer_range")
         check_isinstance("cache_key", cache_key, [CacheKey, CacheKeyByIdAndIndex])
         check_isinstance("cache", cache, Cache)
         check_uint32("batch_index", batch_index)
@@ -279,7 +281,7 @@ class CacheManager(object):
         log.info('[pull_cache] start, cache_id = %d, batch_index = %d, size = %d, cache_key = %s',
                  cache.cache_id, batch_index, size, cache_key)
         src_tensor_indices, dst_tensor_indices = layer_range_to_tensor_indices(src_layer_range, dst_layer_range)
-        param = (size, batch_index, [], [], src_tensor_indices, dst_tensor_indices)
+        param = (size, batch_index, [], [], src_tensor_indices, dst_tensor_indices, -1, -1)
         ret = self._llm_datadist.pull_cache_v2(cache.cache_id, packed_cache_key, param)
         handle_llm_status(ret, '[pull_cache]', cache_key)
         log.info('[pull_cache] success')

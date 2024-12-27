@@ -42,6 +42,8 @@
 #include "common/error_tracking/error_tracking.h"
 #include "common/model/executor.h"
 #include "framework/runtime/model_rt_var_manager.h"
+#include "common/platform_info_util.h"
+
 
 namespace ge {
 namespace {
@@ -72,13 +74,16 @@ constexpr int32_t kDynamicOutInfoMinSize = 2; // 0 is output index, 1 is branch 
 constexpr int32_t kBase = 10;
 constexpr int32_t kDefaultTimeout = -1;
 const std::string kGetDynamicDimsName = "ascend_mbatch_get_dynamic_dims_node";
+const std::string kAddrRefreshOpPath = "/UpdateModelParam";
 const std::string kMultiBatchNodePostfix = "_ascend_mbatch_batch_";
+const std::string kAddrRefreshOpBinId = "UpdateModelParam";
 constexpr const char_t *kUndefinedOptype = "Undefined";
 constexpr const char_t *kStaticModelAddrFixed = "ge.exec.static_model_addr_fixed";
 constexpr const char* K_INPUT = "Input";
 constexpr const char* K_OUTPUT = "Output";
 constexpr int64_t kOverflowUserSize = INT64_MAX - kDataMemAlignSizeCompare;
 constexpr uint32_t kTilingSinkBlockDim = 0xFFFFFFFF;
+constexpr uint32_t kUpdatePolicyAllOneTime = 3U;
 
 const std::set<std::string> kIoNodeTypes { QUEUE_DATA, NETOUTPUT };
 
@@ -612,6 +617,8 @@ Status DavinciModel::BindModelStream() {
 
 // 对于纯静态图，在load阶段完成fm相关连的args刷新
 Status DavinciModel::UpdateStaticModelArgsByFm() {
+  // 首次刷新为all-one-time
+  uint32_t ret_up = kUpdatePolicyAllOneTime;
   if ((!input_queue_attrs_.empty()) || (!output_queue_attrs_.empty())) {
     GELOGI("Update cpu model args, model_id:%u", model_id_);
     args_manager_.InitDfxStage1Begin();
@@ -619,7 +626,7 @@ Status DavinciModel::UpdateStaticModelArgsByFm() {
     rtStream_t stream = nullptr;
     GE_CHK_RT_RET(rtStreamCreate(&stream, 0));
     GE_MAKE_GUARD_RTSTREAM(stream);
-    GE_ASSERT_SUCCESS(args_manager_.UpdateForExecute(allocation_ids_to_active_base_addr_, stream));
+    GE_ASSERT_SUCCESS(args_manager_.UpdateForExecute(ret_up, stream));
     args_manager_.InitDfxStatsticsEnd();
     args_manager_.PrintDfxStatistics();
     GE_CHK_RT_RET(rtStreamSynchronize(stream));
@@ -628,7 +635,7 @@ Status DavinciModel::UpdateStaticModelArgsByFm() {
     GELOGI("Update static model args, model_id: %u", model_id_);
     args_manager_.InitDfxStage1Begin();
     ConstructActiveMemBaseAddrs();
-    GE_ASSERT_SUCCESS(args_manager_.UpdateForExecute(allocation_ids_to_active_base_addr_, rt_model_stream_));
+    GE_ASSERT_SUCCESS(args_manager_.UpdateForExecute(ret_up, rt_model_stream_));
     args_manager_.InitDfxStatsticsEnd();
     args_manager_.PrintDfxStatistics();
   }
@@ -741,6 +748,71 @@ void DavinciModel::SetStaticModelShapeConfig() {
   }
 }
 
+Status DavinciModel::InitAddrRefreshKernelBin() {
+  std::string soc_version;
+  (void)ge::GetContext().GetOption(ge::SOC_VERSION, soc_version);
+  std::string short_soc_version =
+    ge::PlatformInfoUtil::ParseShortSocVersion(soc_version);
+  if (short_soc_version != "ascend910b" && short_soc_version != "ascend910_93") {
+    GELOGW("Short soc version do not support addrs refresh op. short soc_version is %s.",
+            short_soc_version.c_str());
+    return SUCCESS;
+  }
+  short_soc_version = short_soc_version == "ascend910b" ? "ascend910B" : short_soc_version;
+
+  const char* lib_path = getenv("LD_LIBRARY_PATH");
+  std::string env_path;
+  string addr_refresh_kernel_name;
+  if (lib_path  != nullptr) {
+    env_path = lib_path;
+    size_t mid = env_path.find("runtime/lib64");
+    if (mid == std::string::npos) {
+      GELOGW("LD_LIBRARY_PATH lack:runtime/lib64");
+      return SUCCESS;
+    } 
+
+    uint32_t diff;
+    if (env_path.find(":", mid) == std::string::npos) {
+      diff = env_path.length() - env_path.rfind(":", mid);
+    } else {
+      diff = env_path.find(":", mid) - env_path.rfind(":", mid);
+    }
+    env_path = env_path.substr(env_path.rfind(":", mid) + 1, diff - 1);
+    addr_refresh_kernel_name = env_path + kAddrRefreshOpPath + "_" + short_soc_version + ".o";
+  } else {
+    return SUCCESS;
+  }
+  if (logLevel_ <= DLOG_INFO) {
+    GELOGI("Davinci model add addr refresh kernel: %s", addr_refresh_kernel_name.c_str());
+  }
+  
+  uint8_t *buf = nullptr;
+  int32_t buf_len = 0U;
+  if (!ReadBytesFromBinaryFile(addr_refresh_kernel_name.c_str(), PtrToPtr<uint8_t *, char_t *>(&buf), buf_len)) {
+    GELOGW("Read Addr Refresh Op failed !!!");
+    return SUCCESS;
+  }
+  
+  GE_ASSERT_NOTNULL(buf);
+  std::vector<char> data(buf, PtrToPtr<void, uint8_t>(ValueToPtr(PtrToValue(buf) + static_cast<uint64_t>(buf_len))));
+  delete[] buf;
+  const TBEKernelPtr addr_refresh_kernel = MakeShared<OpKernelBin>(addr_refresh_kernel_name, std::move(data));
+  ge::OpDescPtr addr_refresh_op_desc = std::make_shared<OpDesc>(kAddrRefreshOpBinId, "Data");
+  (void)ge::AttrUtils::SetStr(addr_refresh_op_desc, ge::TVM_ATTR_NAME_MAGIC, "RT_DEV_BINARY_MAGIC_ELF_AIVEC");
+  (void)ge::AttrUtils::SetStr(addr_refresh_op_desc, ge::ATTR_NAME_KERNEL_BIN_ID, kAddrRefreshOpBinId);
+  (void)addr_refresh_op_desc->SetExtAttr(ge::OP_EXTATTR_NAME_TBE_KERNEL, addr_refresh_kernel);
+  GE_CHK_STATUS_RET_NOLOG(bin_kernel_handle_.RegisterStaticHandle(addr_refresh_op_desc, "", ge_model_->GetTBEKernelStore()));
+  
+  const std::string bin_handle_key = kAddrRefreshOpBinId + "_static_bin";
+
+  void *tmp_stub_func = nullptr;
+  GE_ASSERT_TRUE(rtGetFunctionByName(bin_handle_key.c_str(), &tmp_stub_func) == RT_ERROR_NONE,
+    "Failed to Get stub func by name.");
+  args_manager_.SetStubFunc(tmp_stub_func);
+  return SUCCESS;
+}
+
+
 Status DavinciModel::InitSpaceRegistry(const GeRootModelPtr &root_model) {
   if (space_registries_ != nullptr && space_registries_->at(static_cast<size_t>(OppImplVersion::kOpp)) != nullptr) {
     GELOGD("Space registry already exist.");
@@ -755,8 +827,9 @@ Status DavinciModel::InitSpaceRegistry(const GeRootModelPtr &root_model) {
 Status DavinciModel::Init(const ModelParam &param, void *outer_fm_mem) {
   InitModelProf(); // 优先初始化
   GELOGI("Priority is %d.", priority_);
-
+  logLevel_ = dlog_getlevel(GE_MODULE_NAME, nullptr);
   SetProfileTime(ModelProcStage::MODEL_LOAD_START, MsprofSysCycleTime());
+  is_dump_to_std_enable_ = profiling::ProfilingContext::IsDumpToStdEnabled();
   if ((priority_ < 0) || (priority_ > 7)) {
     GELOGE(FAILED, "[Check][Param] Priority must between 0-7, now is %d.", priority_);
     return PARAM_INVALID;
@@ -1832,7 +1905,8 @@ Status DavinciModel::GenMemAllocations(const std::map<uint32_t, OpDescPtr> &inde
   logical_mem_allocations_.emplace_back(not_change_mem_item);
   input_index_to_active_mem_base_addrs_.resize(input_index_to_allocation_ids_.size(), 0UL);
   output_index_to_active_mem_base_addrs_.resize(output_index_to_allocation_ids_.size(), 0UL);
-  allocation_ids_to_active_base_addr_.resize(logical_mem_allocations_.size());
+  allocation_ids_to_active_base_addr_ = args_manager_.GetActivateMemBaseAddrs(logical_mem_allocations_.size());
+  GE_CHECK_NOTNULL(allocation_ids_to_active_base_addr_);
   ConstructFixedFmActiveMemBase();
   return SUCCESS;
 }
@@ -3939,8 +4013,8 @@ Status DavinciModel::CopyOutputForNoZeroCopy(const std::vector<GeTensor> &output
       continue;
     }
 
-    GE_ASSERT_TRUE((id < allocation_ids_to_active_base_addr_.size()), "invalid id:%zu, active_allocations size:%zu",
-                   id, allocation_ids_to_active_base_addr_.size());
+    GE_ASSERT_TRUE((id < logical_mem_allocations_.size()), "invalid id:%zu, active_allocations size:%zu",
+                   id, logical_mem_allocations_.size());
     const void *const src_addr = ValueToPtr(allocation_ids_to_active_base_addr_[id] + offset);
     const auto kind = (buffer_placement == kPlaceHostData) ? RT_MEMCPY_DEVICE_TO_HOST : RT_MEMCPY_DEVICE_TO_DEVICE;
     if (logLevel_ <= DLOG_INFO) {
@@ -3992,8 +4066,8 @@ Status DavinciModel::CopyOutputForNoZeroCopy(const std::vector<gert::Tensor> &ou
       continue;
     }
 
-    GE_ASSERT_TRUE((id < allocation_ids_to_active_base_addr_.size()), "invalid id:%zu, active_allocations size:%zu",
-                   id, allocation_ids_to_active_base_addr_.size());
+    GE_ASSERT_TRUE((id < logical_mem_allocations_.size()), "invalid id:%zu, active_allocations size:%zu",
+                   id, logical_mem_allocations_.size());
     const void *const src_addr = ValueToPtr(allocation_ids_to_active_base_addr_[id] + offset);
     const auto kind = (buffer_placement == static_cast<uint32_t>(gert::kOnDeviceHbm)) ? RT_MEMCPY_DEVICE_TO_DEVICE : RT_MEMCPY_DEVICE_TO_HOST;
     if (logLevel_ <= DLOG_INFO) {
@@ -4487,10 +4561,15 @@ void DavinciModel::Run() {
 
     // 当前流程模型的所有输入都走强制拷贝, 此处只需刷新1次就可以
     args_manager_.InitDfxStage1Begin();
-    ConstructActiveMemBaseAddrs();
-    if (args_manager_.UpdateForExecute(allocation_ids_to_active_base_addr_, rt_model_stream_) != SUCCESS) {
-      GELOGE(FAILED, "UpdateForExecute, model_id:%u.", model_id_);
-      return;
+    if (!is_first_time_model_execute_) {
+      // 首次刷新为all-one-time
+      uint32_t ret_up = kUpdatePolicyAllOneTime;
+      ConstructActiveMemBaseAddrs();
+      if (args_manager_.UpdateForExecute(ret_up, rt_model_stream_) != SUCCESS) {
+        GELOGE(FAILED, "UpdateForExecute, model_id:%u.", model_id_);
+        return;
+      }
+      is_first_time_model_execute_ = true;
     }
     args_manager_.InitDfxStatsticsEnd();
     args_manager_.PrintDfxStatistics();
@@ -4714,8 +4793,10 @@ Status DavinciModel::UpdateKnownNodeArgs(const std::vector<uint64_t> &inputs,
     args_manager_.InitDfxStage1Begin();
   }
 
-  GE_ASSERT_SUCCESS(ConstructActiveMemBaseAddrs(inputs, outputs));
-  GE_ASSERT_SUCCESS(args_manager_.UpdateForExecute(allocation_ids_to_active_base_addr_, rt_model_stream_));
+  uint32_t ret_up = 0;
+  GE_ASSERT_SUCCESS(ConstructActiveMemBaseAddrsForKnownNode(ret_up, inputs, outputs));
+  GE_ASSERT_SUCCESS(args_manager_.UpdateForExecute(ret_up, rt_model_stream_));
+  
   if (known_node_) {
     args_manager_.InitDfxStatsticsEnd();
     args_manager_.PrintDfxStatistics(); // 动态shape的静态子图的地址更新耗时统计在此处打印
@@ -4725,6 +4806,8 @@ Status DavinciModel::UpdateKnownNodeArgs(const std::vector<uint64_t> &inputs,
 
 Status DavinciModel::InitTaskInfo(domi::ModelTaskDef &model_task_def) {
   GELOGI("InitTaskInfo in, task size %d", model_task_def.task().size());
+  GE_CHK_STATUS_RET(InitAddrRefreshKernelBin(),
+      "[Call][InitAddrRefreshKernelBin] failed, model_id: %u.", model_id_);
   GE_CHK_STATUS_RET(args_manager_.Init(model_task_def, &task_list_),
                     "model args manager init failed, model_id: %u.", model_id_);
   GELOGI("InitTaskInfo out");
@@ -5064,7 +5147,11 @@ Status DavinciModel::DistributeTask(const domi::ModelTaskDef &model_task_def) {
     // for profiling and data dump
     task_info->PostProcess(task_def);
   }
-
+  
+  if (model_task_def.task_size() != 0) {
+    args_manager_.GenModelArgsAaddrAfterDistributed();
+  }
+  
   // launch dump kernel to aicpu
   GE_CHK_STATUS_RET(data_dumper_.LoadDumpInfo(), "[Load][DumpInfo] failed, model_id: %u.", model_id_);
   GELOGI("DistributeTask out");
@@ -5567,9 +5654,9 @@ Status DavinciModel::CopyInputForNoZeroCopy(const std::vector<DataBuffer> &blobs
     GE_ASSERT_TRUE(CheckUserAndModelSize(static_cast<int64_t>(buffer_length),
                                          static_cast<int64_t>(data_size), K_INPUT));
 
-    GE_ASSERT_TRUE((id < allocation_ids_to_active_base_addr_.size()),
+    GE_ASSERT_TRUE((id < logical_mem_allocations_.size()),
                    "invalid user input id:%zu, active mem base size:%zu", id,
-                   allocation_ids_to_active_base_addr_.size());
+                   logical_mem_allocations_.size());
     void *const des_addr = ValueToPtr(allocation_ids_to_active_base_addr_[id] + offset);
     const auto kind = (buffer_placement == kPlaceHostData) ? RT_MEMCPY_HOST_TO_DEVICE_EX : RT_MEMCPY_DEVICE_TO_DEVICE;
     const auto src_len = buffer_length > data_size ? data_size : buffer_length;
@@ -5625,9 +5712,9 @@ Status DavinciModel::CopyInputForNoZeroCopy(const std::vector<DataBuffer> &blobs
     GE_ASSERT_TRUE(CheckUserAndModelSize(static_cast<int64_t>(buffer_length),
                                          static_cast<int64_t>(data_size), K_INPUT));
 
-    GE_ASSERT_TRUE((id < allocation_ids_to_active_base_addr_.size()),
+    GE_ASSERT_TRUE((id < logical_mem_allocations_.size()),
                    "invalid user input id:%zu, active mem base size:%zu", id,
-                   allocation_ids_to_active_base_addr_.size());
+                   logical_mem_allocations_.size());
     void *const des_addr = ValueToPtr(allocation_ids_to_active_base_addr_[id] + offset);
     const auto kind = (buffer_placement == kPlaceHostData) ? RT_MEMCPY_HOST_TO_DEVICE_EX : RT_MEMCPY_DEVICE_TO_DEVICE;
     const auto src_len = buffer_length > data_size ? data_size : buffer_length;
@@ -5648,17 +5735,19 @@ Status DavinciModel::CopyInputForNoZeroCopy(const std::vector<DataBuffer> &blobs
   return SUCCESS;
 }
 
-Status DavinciModel::ConstructZeroCopyIoActiveBaseAddrs(const std::vector<uint32_t> &indexes,
-                                                        const std::vector<uint32_t> &index_to_allocation_ids,
+Status DavinciModel::ConstructZeroCopyIoActiveBaseAddrs(std::vector<std::pair<uint32_t, uint32_t>> &refreshable_index_to_allocation_ids,
                                                         const std::vector<DataBuffer> &blobs,
                                                         const std::vector<GeTensor> &tensors,
-                                                        bool is_input, std::vector<uint64_t> &base_addrs) {
+                                                        bool is_input, uint32_t &ret_up,
+                                                        std::vector<uint32_t>& id_to_plicy) {
   bool isBlobsEmpty = false;
   if (blobs.size() == 0U) {
     isBlobsEmpty = true;
   }
-  for (const auto &io_idx : indexes) {
-    const uint32_t id = index_to_allocation_ids[io_idx];
+
+  for (const auto &item : refreshable_index_to_allocation_ids) {
+    const auto &io_idx = item.first;
+    const uint32_t id = item.second;
 
     uint64_t buffer_length = !isBlobsEmpty ? blobs.at(static_cast<size_t>(io_idx)).length :
         tensors.at(io_idx).GetData().size();
@@ -5682,31 +5771,40 @@ Status DavinciModel::ConstructZeroCopyIoActiveBaseAddrs(const std::vector<uint32
       } else {
         host_pls_output_indexes_to_copy_info_[io_idx] = {id, 0U, output_indexes_to_tensor_size_[io_idx]};
       }
-      base_addrs[io_idx]= logical_mem_allocations_[id].logical_addr;
+
+      if (allocation_ids_to_active_base_addr_[id] != logical_mem_allocations_[id].logical_addr) {
+        allocation_ids_to_active_base_addr_[id] = logical_mem_allocations_[id].logical_addr;
+        ret_up = std::max(ret_up, id_to_plicy[id]);
+      }
     } else {
-      base_addrs[io_idx]= ge::PtrToValue(data);
+      if (allocation_ids_to_active_base_addr_[id] != ge::PtrToValue(data)) {
+        allocation_ids_to_active_base_addr_[id] = ge::PtrToValue(data);
+        ret_up = std::max(ret_up, id_to_plicy[id]);
+      }
     }
     if (logLevel_ <= DLOG_INFO) {
       GELOGI("[%s] index:%u, user_addr:0x%lx, active_base_addr:0x%lx, pls:%s.", (is_input ? "Input" : "Output"), io_idx,
-            ge::PtrToValue(data), base_addrs[io_idx], ((pls == kPlaceHostData) ? "host" : "device"));
+            ge::PtrToValue(data), allocation_ids_to_active_base_addr_[id], ((pls == kPlaceHostData) ? "host" : "device"));
     }
   }
 
   return SUCCESS;
 }
 
-Status DavinciModel::ConstructZeroCopyIoActiveBaseAddrs(const std::vector<uint32_t> &indexes,
-                                                        const std::vector<uint32_t> &index_to_allocation_ids,
-                                                        const std::vector<DataBuffer> &blobs,
-                                                        const std::vector<gert::Tensor> &tensors,
-                                                        bool is_input, std::vector<uint64_t> &base_addrs) {
+Status DavinciModel::ConstructZeroCopyIoActiveBaseAddrs(const std::vector<std::pair<uint32_t, uint32_t>> &refreshable_index_to_allocation_ids,
+                                                 const std::vector<DataBuffer> &blobs,
+                                                 const std::vector<gert::Tensor> &tensors,
+                                                 bool is_input, uint32_t &ret_up,
+                                                 std::vector<uint32_t>& id_to_plicy) {
   bool isBlobsEmpty = false;
   if (blobs.size() == 0U) {
     isBlobsEmpty = true;
   }
-  for (const auto &io_idx : indexes) {
-    const uint32_t id = index_to_allocation_ids[io_idx];
-
+  
+  for (const auto& item : refreshable_index_to_allocation_ids) {
+    const auto &io_idx = item.first;
+    const uint32_t id = item.second;
+    GE_ASSERT_TRUE(io_idx < tensors.size());
     uint64_t buffer_length = !isBlobsEmpty ? blobs.at(static_cast<size_t>(io_idx)).length :
         tensors.at(io_idx).GetSize();
     uint32_t pls = !isBlobsEmpty ? blobs[io_idx].placement :
@@ -5732,17 +5830,39 @@ Status DavinciModel::ConstructZeroCopyIoActiveBaseAddrs(const std::vector<uint32
       } else {
         host_pls_output_indexes_to_copy_info_[io_idx] = {id, 0U, output_indexes_to_tensor_size_[io_idx]};
       }
-      base_addrs[io_idx]= logical_mem_allocations_[id].logical_addr;
+      if (allocation_ids_to_active_base_addr_[id] != logical_mem_allocations_[id].logical_addr) {
+        allocation_ids_to_active_base_addr_[id] = logical_mem_allocations_[id].logical_addr;
+        ret_up = std::max(ret_up, id_to_plicy[id]);
+      }
     } else {
-      base_addrs[io_idx]= ge::PtrToValue(data);
+      if (allocation_ids_to_active_base_addr_[id] != ge::PtrToValue(data)) {
+        allocation_ids_to_active_base_addr_[id] = ge::PtrToValue(data);
+        ret_up = std::max(ret_up, id_to_plicy[id]);
+      }
     }
     if (logLevel_ <= DLOG_INFO) {
       GELOGI("[%s] index:%u, user_addr:0x%lx, active_base_addr:0x%lx, pls:%s.", (is_input ? "Input" : "Output"), io_idx,
-            ge::PtrToValue(data), base_addrs[io_idx], ((pls == kPlaceHostData) ? "host" : "device"));
+            ge::PtrToValue(data), allocation_ids_to_active_base_addr_[id], ((pls == kPlaceHostData) ? "host" : "device"));
     }
   }
 
   return SUCCESS;
+}
+
+void DavinciModel::ConstructFmActiveMemBaseAddrs(uint32_t &ret_up, std::vector<uint32_t> &active_mem_base_id_to_plicy) {
+  for (const auto &it : refreshable_fm_index_and_allocation_ids_) {
+    if (allocation_ids_to_active_base_addr_[it.second] !=
+        PtrToValue(PtrToPtr<uint8_t, void>(runtime_param_.fm_memory_infos[it.first].memory_base))) {
+      allocation_ids_to_active_base_addr_[it.second] =
+        PtrToValue(PtrToPtr<uint8_t, void>(runtime_param_.fm_memory_infos[it.first].memory_base));
+      ret_up = std::max(ret_up, active_mem_base_id_to_plicy[it.second]);
+    }
+    
+    if (logLevel_ <= DLOG_INFO) {
+      GELOGI("[ActiveMemBase][FM], model_id:%u, id:%u, active mem base:0x%lx, fm_idx:%u.",
+            model_id_, it.second, allocation_ids_to_active_base_addr_[it.second], it.first);
+    }
+  }
 }
 
 Status DavinciModel::UpdateAllNodeArgs(const InputData &input_data, const OutputData &output_data,
@@ -5778,22 +5898,30 @@ Status DavinciModel::UpdateAllNodeArgs(const InputData &input_data, const Output
     return ACL_ERROR_GE_PARAM_INVALID;
   }
 
-  GE_ASSERT_SUCCESS(ConstructZeroCopyIoActiveBaseAddrs(
-    is_skip_frozen_input_index_ ? zero_copy_input_indexes_no_frozen_ :
-    zero_copy_input_indexes_,
-    input_index_to_allocation_ids_,
-    input_data.blobs,
-    input_tensor, true,
-    input_index_to_active_mem_base_addrs_));
+  uint32_t ret_up = 0;
+  std::vector<uint32_t>& active_mem_base_id_to_plicy = args_manager_.GetId2Policy();
+  if (!active_mem_base_id_to_plicy.empty()) {
+    GE_ASSERT_SUCCESS(ConstructZeroCopyIoActiveBaseAddrs(
+      is_first_time_model_execute_ ?
+        refreshable_input_index_no_frozen_and_allocation_ids_ : refreshable_input_index_and_allocation_ids_,
+      input_data.blobs, input_tensor, true, ret_up, active_mem_base_id_to_plicy));
+    
+    // 非首次刷新零拷贝地址后，使用不变的zero_copy_no_frozen
+    if (!is_first_time_model_execute_ && !zero_copy_input_indexes_no_frozen_.empty()
+        && !refreshable_input_index_no_frozen_and_allocation_ids_.empty()) {
+      is_first_time_model_execute_ = true;
+    }
 
-  GE_ASSERT_SUCCESS(ConstructZeroCopyIoActiveBaseAddrs(zero_copy_output_indexes_,
-                                                       output_index_to_allocation_ids_,
-                                                       output_data.blobs,
-                                                       output_tensor, false,
-                                                       output_index_to_active_mem_base_addrs_));
-  GE_ASSERT_SUCCESS(UpdateKnownNodeArgs(input_index_to_active_mem_base_addrs_,
-                                        output_index_to_active_mem_base_addrs_));
-
+    GE_ASSERT_SUCCESS(ConstructZeroCopyIoActiveBaseAddrs(refreshable_output_index_and_allocation_ids_,
+      output_data.blobs, output_tensor, false, ret_up, active_mem_base_id_to_plicy));
+    ConstructFmActiveMemBaseAddrs(ret_up, active_mem_base_id_to_plicy);
+    ret_up = allocation_ids_to_active_base_addr_[logical_mem_allocations_.size() - 1] == 0 ?
+      ret_up : std::max(ret_up, active_mem_base_id_to_plicy[logical_mem_allocations_.size() - 1]);
+    allocation_ids_to_active_base_addr_[logical_mem_allocations_.size() - 1] = 0;
+  }
+  if (ret_up > 0) {
+    GE_ASSERT_SUCCESS(args_manager_.UpdateForExecute(ret_up, rt_model_stream_));
+  }
   return SUCCESS;
 }
 
@@ -5828,20 +5956,25 @@ Status DavinciModel::UpdateAllNodeArgs(const InputData &input_data, const Output
           output_index_to_allocation_ids_.size(), output_tensor.size());
     return ACL_ERROR_GE_PARAM_INVALID;
   }
-
-  GE_ASSERT_SUCCESS(ConstructZeroCopyIoActiveBaseAddrs(zero_copy_input_indexes_,
-                                                       input_index_to_allocation_ids_,
-                                                       input_data.blobs,
-                                                       input_tensor, true,
-                                                       input_index_to_active_mem_base_addrs_));
-  GE_ASSERT_SUCCESS(ConstructZeroCopyIoActiveBaseAddrs(zero_copy_output_indexes_,
-                                                       output_index_to_allocation_ids_,
-                                                       output_data.blobs,
-                                                       output_tensor, false,
-                                                       output_index_to_active_mem_base_addrs_));
-  GE_ASSERT_SUCCESS(UpdateKnownNodeArgs(input_index_to_active_mem_base_addrs_,
-                                        output_index_to_active_mem_base_addrs_));
-
+  
+  uint32_t ret_up = 0;
+  std::vector<uint32_t>& active_mem_base_id_to_plicy = args_manager_.GetId2Policy();
+  if (!active_mem_base_id_to_plicy.empty()) {
+    GE_ASSERT_SUCCESS(ConstructZeroCopyIoActiveBaseAddrs(refreshable_input_index_and_allocation_ids_,
+                                                       input_data.blobs, input_tensor, true, ret_up,
+                                                       active_mem_base_id_to_plicy));
+    GE_ASSERT_SUCCESS(ConstructZeroCopyIoActiveBaseAddrs(refreshable_output_index_and_allocation_ids_,
+                                                        output_data.blobs, output_tensor, false, ret_up,
+                                                        active_mem_base_id_to_plicy));
+    ConstructFmActiveMemBaseAddrs(ret_up, active_mem_base_id_to_plicy);
+    if (allocation_ids_to_active_base_addr_[logical_mem_allocations_.size() - 1] != 0) {
+      allocation_ids_to_active_base_addr_[logical_mem_allocations_.size() - 1] = 0;
+      ret_up = std::max(ret_up, active_mem_base_id_to_plicy[logical_mem_allocations_.size() - 1]);
+    }
+  }
+  if (ret_up > 0) {
+    GE_ASSERT_SUCCESS(args_manager_.UpdateForExecute(ret_up, rt_model_stream_));
+  }
   return SUCCESS;
 }
 
@@ -5865,40 +5998,56 @@ void DavinciModel::FreeInnerFeatureMapMem() {
   return;
 }
 
-Status DavinciModel::ConstructActiveMemBaseAddrs(const std::vector<uint64_t> &inputs,
+Status DavinciModel::ConstructActiveMemBaseAddrsForKnownNode(uint32_t &ret_up,
+                                                 const std::vector<uint64_t> &inputs,
                                                  const std::vector<uint64_t> &outputs) {
+  std::vector<uint32_t> &active_mem_base_id_to_plicy = args_manager_.GetId2Policy();
   for (const auto &it : refreshable_fm_index_and_allocation_ids_) {
-    allocation_ids_to_active_base_addr_[it.second] =
+    if (allocation_ids_to_active_base_addr_[it.second] !=
+        PtrToValue(PtrToPtr<uint8_t, void>(runtime_param_.fm_memory_infos[it.first].memory_base))) {
+      allocation_ids_to_active_base_addr_[it.second] =
         PtrToValue(PtrToPtr<uint8_t, void>(runtime_param_.fm_memory_infos[it.first].memory_base));
-    if (logLevel_ <= DLOG_INFO) {
-      GELOGI("[ActiveMemBase][FM], model_id:%u, id:%u, active mem base:0x%lx, fm_idx:%u.",
-            model_id_, it.second, allocation_ids_to_active_base_addr_[it.second], it.first);
+      ret_up = std::max(ret_up, active_mem_base_id_to_plicy[it.second]);
+      if (logLevel_ <= DLOG_INFO) {
+        GELOGI("[ActiveMemBase][FM], model_id:%u, id:%u, active mem base:0x%lx, fm_idx:%u.",
+              model_id_, it.second, allocation_ids_to_active_base_addr_[it.second], it.first);
+      }
     }
   }
 
-  for (const auto &it : is_skip_frozen_input_index_ ? refreshable_input_index_no_frozen_and_allocation_ids_ :
+  for (const auto &it : is_first_time_model_execute_ ? refreshable_input_index_no_frozen_and_allocation_ids_ :
       refreshable_input_index_and_allocation_ids_) {
-    allocation_ids_to_active_base_addr_[it.second] = inputs[it.first];
-    if (logLevel_ <= DLOG_INFO) {
-      GELOGI("[ActiveMemBase][INPUT], model_id:%u, id:%u, active mem base:0x%lx, input_idx:%u.",
-            model_id_, it.second, inputs[it.first], it.first);
+    if (allocation_ids_to_active_base_addr_[it.second] != inputs[it.first]) {
+      allocation_ids_to_active_base_addr_[it.second] = inputs[it.first];
+      ret_up = std::max(ret_up, active_mem_base_id_to_plicy[it.second]);
+      if (logLevel_ <= DLOG_INFO) {
+        GELOGI("[ActiveMemBase][INPUT], model_id:%u, id:%u, active mem base:0x%lx, input_idx:%u.",
+              model_id_, it.second, inputs[it.first], it.first);
+      }
     }
   }
 
   // 非首次刷新零拷贝地址后，使用不变的zero_copy_no_frozen
-  if (!is_skip_frozen_input_index_ && !zero_copy_input_indexes_no_frozen_.empty()
+  if (!is_first_time_model_execute_ && !zero_copy_input_indexes_no_frozen_.empty()
       && !refreshable_input_index_no_frozen_and_allocation_ids_.empty()) {
-    is_skip_frozen_input_index_ = true;
+    is_first_time_model_execute_ = true;
   }
 
   for (const auto &it : refreshable_output_index_and_allocation_ids_) {
-    allocation_ids_to_active_base_addr_[it.second] = outputs[it.first];
-    if (logLevel_ <= DLOG_INFO) {
-      GELOGI("[ActiveMemBase][OUTPUT], model_id:%u, id:%u, active mem base:0x%lx, output_idx:%u",
-            model_id_, it.second, outputs[it.first], it.first);
+    if (allocation_ids_to_active_base_addr_[it.second] != outputs[it.first]) {
+      allocation_ids_to_active_base_addr_[it.second] = outputs[it.first];
+      ret_up = std::max(ret_up, active_mem_base_id_to_plicy[it.second]);
+      if (logLevel_ <= DLOG_INFO) {
+        GELOGI("[ActiveMemBase][OUTPUT], model_id:%u, id:%u, active mem base:0x%lx, output_idx:%u",
+              model_id_, it.second, outputs[it.first], it.first);
+      }
     }
   }
-
+  
+  if (allocation_ids_to_active_base_addr_[logical_mem_allocations_.size() - 1] != 0) {
+    allocation_ids_to_active_base_addr_[logical_mem_allocations_.size() - 1] = 0;
+    ret_up = std::max(ret_up, active_mem_base_id_to_plicy[logical_mem_allocations_.size() - 1]);
+  }
   return SUCCESS;
 }
 
@@ -6309,11 +6458,21 @@ Status DavinciModel::CheckRtStreamSynchronize(rtError_t rt_ret) {
   return SUCCESS;
 }
 
+void DavinciModel::RecordProfileTime() {
+  gert::GlobalProfilingWrapper::GetInstance()->Record(gert::profiling::kUnknownName,
+      gert::profiling::kDavinciModelCopyH2D, ExecutorEvent::kExecuteStart, davinci_model_stage_time_[kStageBeforeH2D]);
+  gert::GlobalProfilingWrapper::GetInstance()->Record(gert::profiling::kUnknownName,
+    gert::profiling::kDavinciModelCopyH2D, ExecutorEvent::kExecuteEnd, davinci_model_stage_time_[kStageBeforeRtExecute]);
+  gert::GlobalProfilingWrapper::GetInstance()->Record(gert::profiling::kUnknownName,
+    gert::profiling::kRtModelExecute, ExecutorEvent::kExecuteStart, davinci_model_stage_time_[kStageBeforeRtExecute]);
+  gert::GlobalProfilingWrapper::GetInstance()->Record(gert::profiling::kUnknownName,
+    gert::profiling::kRtModelExecute, ExecutorEvent::kExecuteEnd, davinci_model_stage_time_[kStageAfterRtExecute]);
+}
+
 Status DavinciModel::NnExecute(rtStream_t const stream, const bool async_mode,
                                const std::vector<gert::Tensor> &input_tensor,
                                std::vector<gert::Tensor> &output_tensor) {
   is_async_mode_ = async_mode;
-  logLevel_ = dlog_getlevel(GE_MODULE_NAME, nullptr);
   if (logLevel_ <= DLOG_INFO) {
     GELOGD("Model Run start, model id:%u, data index:%u, flag:%d.",
          model_id_, 0, static_cast<int32_t>(is_async_mode_));
@@ -6328,13 +6487,15 @@ Status DavinciModel::NnExecute(rtStream_t const stream, const bool async_mode,
 
   const bool is_prof_enabled = gert::GlobalProfilingWrapper::GetInstance()->IsEnabled(gert::ProfilingType::kTaskTime);
   GE_IF_BOOL_EXEC(is_prof_enabled, SetProfileTime(ModelProcStage::MODEL_PRE_PROC_START));
+  GE_IF_BOOL_EXEC(is_dump_to_std_enable_, davinci_model_stage_time_[kStageBeforeH2D] = std::chrono::system_clock::now());
 
   Status ret = CopyModelData(input_tensor, output_tensor);
   if (ret != SUCCESS) {
     GELOGE(ret, "[Copy][ModelData] failed. model id: %u", model_id_);
     return ret;
   }
-
+  
+  GE_IF_BOOL_EXEC(is_dump_to_std_enable_, davinci_model_stage_time_[kStageBeforeRtExecute] = std::chrono::system_clock::now());
   GE_IF_BOOL_EXEC(is_prof_enabled, SetProfileTime(ModelProcStage::MODEL_PRE_PROC_END));
   if (!task_list_.empty()) {
     // used for debug resource manager
@@ -6352,7 +6513,8 @@ Status DavinciModel::NnExecute(rtStream_t const stream, const bool async_mode,
     GE_IF_BOOL_EXEC(is_prof_enabled, SetProfileTime(ModelProcStage::MODEL_INFER_END));
     iterator_count_++;
   }
-
+  
+  GE_IF_BOOL_EXEC(is_dump_to_std_enable_, davinci_model_stage_time_[kStageAfterRtExecute] = std::chrono::system_clock::now());
   GE_IF_BOOL_EXEC(is_prof_enabled, SetProfileTime(ModelProcStage::MODEL_AFTER_PROC_START));
   ret = CopyOutputData(output_tensor);
   if (ret != SUCCESS) {
@@ -6368,6 +6530,7 @@ Status DavinciModel::NnExecute(rtStream_t const stream, const bool async_mode,
   if (is_online_infer_dynamic_ || has_no_tiling_output_) {
     UpdateOutputTensorShape(output_tensor);
   }
+  GE_IF_BOOL_EXEC(is_dump_to_std_enable_, RecordProfileTime());
   return SUCCESS;
 }
 

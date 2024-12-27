@@ -30,7 +30,7 @@ struct UpdateModelParamTilingData {
     uint32_t lastTailCnt;           // 最后一个block最后一个tile处理的数据量，以uint32为单位，必须256Byte对齐
     uint16_t tileNum;               // 每个block的循环次数
     uint16_t lastTileNum;           // 最后一个block的循环次数
-    uint32_t reserve0;
+    uint32_t lastTailCntOri;
     uint32_t reserve1;
 };
  

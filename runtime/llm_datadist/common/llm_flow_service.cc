@@ -65,6 +65,26 @@ ge::Status FillBlockIndices(const PullCacheParam &pull_cache_param, PullKvReqInf
   std::copy(pull_cache_param.src_tensor_indices.cbegin(), pull_cache_param.src_tensor_indices.cend(), src_indices);
   return ge::SUCCESS;
 }
+
+ge::Status FillPullKvReqInfo(const PullCacheParam &pull_cache_param, const CacheKey &cache_key,
+                             PullKvReqInfo *req_info) {
+  req_info->prompt_cluster_id = cache_key.prompt_cluster_id;
+  req_info->prompt_cache_id = cache_key.prompt_cache_id;
+  req_info->prompt_batch_index = cache_key.prompt_batch_index;
+  req_info->req_id = cache_key.req_id;
+  req_info->prefix_id = cache_key.prefix_id;
+  req_info->model_id = cache_key.model_id;
+  req_info->batch_index = pull_cache_param.batch_index;
+  req_info->block_len = pull_cache_param.size > 0 ? static_cast<uint64_t>(pull_cache_param.size) : 0UL;
+  GE_CHK_STATUS_RET(FillBlockIndices(pull_cache_param, req_info));
+  req_info->is_pull_with_offset =
+      ((pull_cache_param.src_cache_offset >= 0) || (pull_cache_param.dst_cache_offset >= 0));
+  req_info->src_cache_offset =
+      pull_cache_param.src_cache_offset > 0 ? static_cast<uint64_t>(pull_cache_param.src_cache_offset) : 0UL;
+  req_info->dst_cache_offset =
+      pull_cache_param.dst_cache_offset > 0 ? static_cast<uint64_t>(pull_cache_param.dst_cache_offset) : 0UL;
+  return ge::SUCCESS;
+}
 }  // namespace
 
 ge::Status LlmWorker::Initialize(const std::map<ge::AscendString, ge::AscendString> &options) {
@@ -587,17 +607,9 @@ ge::Status LlmFlowService::PullCache(int64_t cache_id,
   uint64_t tensor_size = sizeof(PullKvReqInfo) + num_block_indices * sizeof(uint64_t);
   std::vector<uint8_t> tensor_data(tensor_size);
   PullKvReqInfo *req_info = ge::PtrToPtr<uint8_t, PullKvReqInfo>(tensor_data.data());
-  req_info->prompt_cluster_id = cache_key.prompt_cluster_id;
-  req_info->prompt_cache_id = cache_key.prompt_cache_id;
-  req_info->prompt_batch_index = cache_key.prompt_batch_index;
-  req_info->req_id = cache_key.req_id;
-  req_info->prefix_id = cache_key.prefix_id;
-  req_info->model_id = cache_key.model_id;
   req_info->cache_id = cache_id;
-  req_info->batch_index = pull_cache_param.batch_index;
-  req_info->block_len = pull_cache_param.size > 0 ? static_cast<uint64_t>(pull_cache_param.size) : 0UL;
   req_info->timeout = sync_kv_wait_time_ * kMillsToMicros;
-  GE_CHK_STATUS_RET(FillBlockIndices(pull_cache_param, req_info));
+  GE_CHK_STATUS_RET(FillPullKvReqInfo(pull_cache_param, cache_key, req_info));
   ge::TensorDesc req_tensor_desc(ge::Shape(std::vector<int64_t>{static_cast<int64_t>(tensor_size)}), ge::FORMAT_ND,
                                  ge::DT_UINT8);
   ge::Tensor input_tensor(req_tensor_desc);

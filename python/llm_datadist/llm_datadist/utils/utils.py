@@ -70,6 +70,16 @@ def check_int64(arg_name, arg_value):
         raise ValueError(f"{arg_name}'s value is out of range,{arg_value} is not a int64 value.")
 
 
+def check_positive_or_set_default(arg_name, arg_value, default=-1):
+    if arg_value is not None:
+        check_int64(arg_name, arg_value)
+        if arg_value < 0:
+            raise ValueError(f"{arg_name}'s value:{arg_value} is invalid, should be >= 0")
+    else:
+        arg_value = default
+    return arg_value
+
+
 def check_int32(arg_name, arg_value):
     check_isinstance(arg_name, arg_value, [int], allow_none=False)
     if arg_value < _MIN_INT32 or arg_value > _MAX_INT32:

@@ -17,6 +17,7 @@
 
 #include <map>
 #include <memory>
+#include <cmath>
 #include <set>
 #include <string>
 #include <thread>
@@ -60,16 +61,19 @@
 #include "toolchain/prof_common.h"
 
 namespace ge {
+constexpr uint32_t kAddrRefreshOpParamOffset = 48U;
+constexpr uint32_t kAlign32B = 32;
 struct UpdateModelParamTilingData {
-  uint32_t totalActiveBaseTblCnt; // activeBase表包含的地址数量，以uint32为单位，必须32Byte对齐
-  uint32_t blockCnt;              // 每个block处理的数据量，以uint32为单位，必须8Byte对齐
-  uint32_t tileCnt;               // 每个tile处理的数据量，以uint32为单位，必须256Byte对齐
-  uint32_t tailCnt;               // 最后一个tile处理的数据量，以uint32为单位，必须256Byte对齐
-  uint32_t lastTailCnt;           // 最后一个block最后一个tile处理的数据量，以uint32为单位，必须256Byte对齐
-  uint32_t tileNum;               // 每个block的循环次数
-  uint32_t lastTileNum;           // 最后一个block的循环次数
-};
-
+    uint32_t totalActiveBaseTblCnt;
+    uint32_t blockCnt;
+    uint32_t tileCnt;
+    uint32_t tailCnt;
+    uint32_t lastTailCnt;
+    uint16_t tileNum;
+    uint16_t lastTileNum;
+    uint32_t lastTailCntOri;
+    uint32_t reserve_2;
+  };
 class ModelArgsManager {
  public:
   struct ModelArgPartition {
@@ -167,6 +171,16 @@ class ModelArgsManager {
     uint64_t stage_time_info[kStageMax]{};
   };
 
+  struct KernelLaunchOpArgs {
+    uint64_t model_offset_args_device_addr;
+    uint64_t model_index_args_device_addr;
+    uint64_t active_mem_base_device_addr;
+    uint64_t model_args_table_addr;
+    uint64_t workspace_addr;
+    uint64_t tiling_addr;
+    UpdateModelParamTilingData tiling_data;
+  };
+
  public:
   ModelArgsManager() : ModelArgsManager(nullptr) {}
   ~ModelArgsManager() noexcept;
@@ -178,16 +192,38 @@ class ModelArgsManager {
   Status Init(domi::ModelTaskDef &model_task_def, std::vector<TaskInfoPtr> *task_list_ptr);
   const std::vector<ModelArgs> &GetModelArgs() const;
   const FixedAddrBulk &GetFixedAddrBulk() const;
-  Status UpdateForExecute(const std::vector<uint64_t> &active_mem_base_addr,
-                          const rtStream_t stm = nullptr);  // todo 删掉默认值
-
+  Status UpdateForExecute(uint32_t &up, const rtStream_t stm = nullptr);  // todo 删掉默认值
+  void GenModelArgsAaddrAfterDistributed();
   Status OnTaskDistributed(const size_t task_index, const TaskInfo *task_info);
   void SetAllocationHitCount(const uint64_t fm_hit_count, const uint64_t model_io_hit_count) {
     fm_hit_count_ = fm_hit_count;
     model_io_hit_count_ = model_io_hit_count;
   }
-  Status CalculateUpdateModelParamTiling(UpdateModelParamTilingData &tiling, uint32_t active_base_len,
-                                         uint32_t index_len, uint32_t &block_dim) const;
+
+  std::vector<uint32_t>& GetId2Policy() {
+    return id_to_plicy_;
+  }
+
+  uint64_t* GetActivateMemBaseAddrs(uint64_t active_mem_base_addr_len) {
+    if (launched_args_unique_ptr_ == nullptr) {
+      // active mem base 4个8字节对齐
+      uint32_t active_mem_base_addr_len_align32b =  active_mem_base_addr_len > 0 ? 
+        ((active_mem_base_addr_len / sizeof(uint32_t)) + 1) * sizeof(uint32_t) : active_mem_base_addr_len;
+      launched_args_unique_ptr_ = ge::MakeUnique<uint8_t[]>(active_mem_base_addr_len_align32b * sizeof(uint64_t) + sizeof(KernelLaunchOpArgs));
+      kernel_launch_args_ptr_ = reinterpret_cast<KernelLaunchOpArgs*>(static_cast<void*>(launched_args_unique_ptr_.get()));
+      *(reinterpret_cast<uint64_t*>(static_cast<void*>(launched_args_unique_ptr_.get()))
+        + sizeof(KernelLaunchOpArgs) / sizeof(uint64_t) + active_mem_base_addr_len - 1) = 0xFFFFFFFFFFFFFFFFUL;
+    }
+    
+    return reinterpret_cast<uint64_t*>(static_cast<void*>(launched_args_unique_ptr_.get()))
+      + sizeof(KernelLaunchOpArgs) / sizeof(uint64_t);
+  }
+
+  void SetStubFunc(void* stub_func) {
+    stub_func_ = stub_func;
+  }
+
+  Status CalculateUpdateModelParamTiling(uint32_t active_base_len, uint32_t index_len, uint32_t &block_dim, UpdateModelParamTilingData &tiling);
   void InitDfx(bool enable_flag, std::string graph_name, uint32_t graph_id, uint32_t model_id, bool refreshable,
                bool known) {
     dfx_info_.enable_flag = enable_flag;
@@ -214,7 +250,8 @@ class ModelArgsManager {
   Status InitTaskInfoV2(domi::ModelTaskDef &model_task_def);
   void ChangeMemcpyTaskTypeToAddrIfNeed(domi::TaskDef *const task_def) const;
   Status AllocModelArgs(const ModelArgsLayoutPlannedResult &layout,
-                        std::vector<ModelArgs> &model_args) const;
+                        std::vector<ModelArgs> &model_args, std::vector<uint64_t> &model_args_len,
+                        ArgsPlacement &pls) const;
   Status ConstructUpdateData(const TaskNodeMap &task_node_map, const ModelArgsLayoutPlannedResult &layout,
                              const std::vector<TaskRunParam> &task_indexes_to_param,
                              std::vector<PisToArgs> &task_indexes_to_args);
@@ -230,7 +267,10 @@ class ModelArgsManager {
       const OneTaskUpdateData &one_task_update_data);
   Status AllocFixedAddrs(const TaskNodeMap &task_node_map,
                          const TaskArgsRefreshTypeClassifier::FixedAddrs &fixed_addrs);
-
+  Status GenAddrRefreshIndexAndOffset(uint64_t &offset_num);
+  void PrintKernelLaunchArgsDfxInfo(rtStream_t const stm); 
+  
+  Status GenKernelLaunchArgs(uint64_t &offset_num);
   Status ParseModelTaskDef(domi::ModelTaskDef &model_task_def, std::vector<TaskRunParam> &task_indexes_to_run_param,
                            TaskNodeMap &task_node_map);
   Status ConstructTaskInitParams(
@@ -249,7 +289,7 @@ class ModelArgsManager {
   Status ValidateTaskRunParam(const std::vector<TaskArgsDesc> &args_descs) const;
   Status TaskArgsVa2PaAssociatedWithModelIO(rtStream_t const stm) const;
   void GetStageTimeInfo(ModelArgsManagerStage stage);
-  ModelArgsManager::UpdatePolicy UpdateHostArgs(const std::vector<uint64_t> &active_mem_base_addr);
+  void UpdateHostArgs(uint64_t* active_mem_base_addr);
 
   Status GenModelArgsRefreshInfosForTask(std::vector<TaskArgsRefreshInfo> &infos,
                                          PisToArgs &pls_to_args, const NodePtr &node);
@@ -278,7 +318,18 @@ class ModelArgsManager {
   std::vector<uint64_t> last_bases_;
   std::vector<uint32_t> id_to_plicy_;
   std::vector<uint64_t> id_to_len_;
+  std::vector<uint64_t> model_args_len_;
+  std::unique_ptr<rtHostInputInfo_t> args_input_info_ptr_;
   bool need_dev_va_2_pa_{false};
+  rtArgsEx_t addr_update_op_args_{};
+  std::unique_ptr<uint8_t[]> launched_args_unique_ptr_;
+  KernelLaunchOpArgs* kernel_launch_args_ptr_{nullptr};
+  int8_t logLevel_ {DLOG_DEBUG};
+  uint32_t block_dim_{0};
+  void* stub_func_{nullptr};
+  std::vector<uint64_t> index_dingwei;
+  std::vector<uint64_t> offset_dingwei;
+  ArgsPlacement op_refresh_placement_{ArgsPlacement::kEnd};
 
   std::vector<std::vector<ModelArgsRefreshInfo>> allocation_ids_to_model_args_refresh_infos_addr_all;
   std::vector<std::vector<ModelArgsRefreshInfo>> allocation_ids_to_model_args_refresh_infos_addr_low_32bit;
@@ -287,6 +338,12 @@ class ModelArgsManager {
   std::vector<std::multiset<IowPaRemapInfo>> allocation_ids_to_iow_pa_remap_infos_;
   uint64_t pa_remap_match_support_num_{0UL};
   uint64_t pa_remap_match_nosupport_num_{0UL};
+  //  要刷新地址的device addr的host表
+  DeviceMemoryPtr model_args_device_offset_;
+  DeviceMemoryPtr model_args_device_index_;
+  //  要刷新地址的device addr的device表
+  DeviceMemoryPtr activate_mem_base_device_addrs_dev_;
+  DeviceMemoryPtr workspace_addr_device_;
 };
 
 rtMemType_t GetRtsMemoryType(const ArgsPlacement placement, const int64_t size);

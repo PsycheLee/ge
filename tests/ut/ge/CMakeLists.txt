@@ -532,7 +532,6 @@ set(GRAPH_DAVINCI_MODEL_SRC_FILES
 set(GRAPH_BUILD_COMMON_SRC_FILES
     "${AIR_CODE_DIR}/runner/client/ge_api.cc"
     "${AIR_CODE_DIR}/runner/common/plugin/tbe_plugin_manager.cc"
-    "${AIR_CODE_DIR}/runner/common/profiling/ge_runner_profiling.cc"
     "${AIR_CODE_DIR}/runner/session/inner_session.cc"
     "${AIR_CODE_DIR}/runner/session/session_manager.cc"
     "${AIR_CODE_DIR}/base/pne/manager/process_node_engine_manager.cc"
@@ -1471,7 +1470,6 @@ set(PROFILING_MNG_TEST_FILES
     "profiling/ge_profiling_manager_unittest.cc"
     "profiling/profiling_properties_unittest.cc"
     "profiling/profiling_init_unittest.cc"
-    "profiling/ge_runner_profilling_unittest.cc"
     "profiling/global_profiling_unittest.cc"
 )
 
