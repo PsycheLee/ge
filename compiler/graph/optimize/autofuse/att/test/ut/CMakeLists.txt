@@ -18,6 +18,7 @@ file(GLOB SOURCES
     testcase/solver_pass_gen/general_solver_gen/*.cpp
     testcase/solver_pass_gen/l2_solver_gen/*.cpp
     testcase/solver_pass_gen/l0_solver_gen/*.cpp
+    testcase/solver_pass_gen/axes_reorder_gen/*.cpp
     testcase/solver_pass/l0_solver/*.cpp
     testcase/solver_pass/l2_solver/*.cpp
     testcase/solver_pass/general_solver/*.cpp
