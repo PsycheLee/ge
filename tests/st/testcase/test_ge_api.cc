@@ -45,23 +45,6 @@ TEST_F(GeApiTest, ge_init_run_mode_train) {
   EXPECT_EQ(GEInitialize(options), SUCCESS);
   EXPECT_EQ(GEFinalize(), SUCCESS);
 }
-
-TEST_F(GeApiTest, GEInitializeWithStaticMemoryPolicy4_CheckFeatureBaseRefreshable) {
-  EXPECT_EQ(GEFinalize(), SUCCESS);
-  std::map<std::string, std::string> options;
-  options[STATIC_MEMORY_POLICY] = "4";
-  EXPECT_EQ(GEInitialize(options), SUCCESS);
-  std::string v;
-  GetThreadLocalContext().GetOption(OPTION_FEATURE_BASE_REFRESHABLE, v);
-  EXPECT_EQ(v, "1");
-  EXPECT_EQ(GEFinalize(), SUCCESS);
-
-  options[STATIC_MEMORY_POLICY] = "0";
-  options[OPTION_FEATURE_BASE_REFRESHABLE] = "0";
-  EXPECT_EQ(GEInitialize(options), SUCCESS);
-  EXPECT_EQ(GEFinalize(), SUCCESS);
-}
-
 TEST_F(GeApiTest, ge_init_run_mode_online_infer) {
   std::map<std::string, std::string> options;
   options[OPTION_EXEC_DEVICE_ID] = "0";

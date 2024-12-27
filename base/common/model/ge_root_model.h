@@ -29,7 +29,8 @@ struct FixedFeatureMemory {
     std::stringstream ss;
     ss << "rts memory type: " << MemTypeUtils::ToString(type) << ", addr: " << std::hex << addr << ", size: "
        << std::dec << size << ", user_alloc: " << user_alloc << ", ge_alloc: " << ge_alloc << ", block: "
-       << std::hex << block;
+       << std::hex << block << ", session_allocator: " << std::dec << is_session_allocator
+       << ", session_id: " << session_id;
     return ss.str();
   }
   rtMemType_t type;
@@ -37,6 +38,8 @@ struct FixedFeatureMemory {
   size_t size;
   bool user_alloc;
   bool ge_alloc;
+  bool is_session_allocator;
+  uint64_t session_id;
   MemBlock *block; // 外置allocator调用malloc返回MemBlock指针，释放内存时使用
 };
 

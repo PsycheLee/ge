@@ -31,7 +31,7 @@ Status GetP2pFixedFeatureMemorySize(const GeRootModel *ge_root_model, size_t &p2
     if (p2p_size > p2p_max_size) {
       p2p_max_size = p2p_size;
     }
-    GELOGI("model_name:%s p2p fixed_feature_memory size:%zu, p2p max size:%zu.",
+    GELOGI("[IMAS]model_name:%s p2p fixed_feature_memory size:%zu, p2p max size:%zu.",
            ge_model_temp->GetName().c_str(), p2p_size, p2p_max_size);
   }
   p2p_mem_size = p2p_max_size;
@@ -235,30 +235,24 @@ Status GeRootModel::CheckAndSetSpaceRegistry() {
 }
 
 bool GeRootModel::IsNeedMallocFixedFeatureMem() const {
-  /**
-   * 规避方案：设置STATIC_MEMORY_POLICY为4表示开启动态静态图内存复用，但是静态图中的HCCL算子默认情况下加载后虚拟地址和物理地址不能改变，
-   * 需要设置OPTION_FEATURE_BASE_REFRESHABLE为1，开启静态图的feature base刷新功能，开启后HCCL算子可支持地址刷新。
-   * 方案详述：正式方案是，多张静态图及所有动态图中的静态子图中的HCCL算子输入输出内存共享同一块内存。
-   * 细节：HCCL算子会被识别为fix优先内存，feature map内存分成2段，普通内存和fix优先内存。所有fix优先内存共享一块内存，内存总大小按需扩展。
-   * 正式方案不依赖OPTION_FEATURE_BASE_REFRESHABLE
-   * 正式方案计划：正式方案需求已在SEG会议评审，规划下一个迭代落入 版本
-   **/
-  if (VarManager::IsGeUseExtendSizeMemoryFull()) {
-    GELOGI("no need malloc fixed feature memory");
-    return false;
-  }
   bool is_unknown_shape = false;
   (void) CheckIsUnknownShape(is_unknown_shape);
   // 动态shape静态子图, 在init图中申请
   if (is_unknown_shape) {
     return false;
   }
+  if (VarManager::IsGeUseExtendSizeMemory(false)) {
+    GELOGI("enable extend memory, need to malloc fixed_feature_memory use session allocator, model_name: %s,"
+        " model_id: %u", GetModelName().c_str(), GetCurModelId());
+    return true;
+  }
   std::string is_refreshable;
   (void)GetContext().GetOption(OPTION_FEATURE_BASE_REFRESHABLE, is_refreshable);
   static const std::string kEnabled = "1";
-  // 如果用户没有设置feature base可刷新，则用户不能设置fix地址，ge也不需要申请fix内存
+  // 如果用户没有设置feature base可刷新，ge也不需要申请fix内存
   if (is_refreshable != kEnabled) {
-    GELOGI("feature base is not refreshable, return false");
+    GELOGI("feature base is not refreshable, return false, model_name: %s,"
+           " model_id: %u", GetModelName().c_str(), GetCurModelId());
     return false;
   }
   return true;
@@ -268,31 +262,38 @@ bool GeRootModel::IsNeedMallocFixedFeatureMem() const {
  * 如果用户设置了feature base可刷新，并且配置了正常的fix地址，Ge不再申请fix地址，need refresh为false。
  * 如果用户设置了feature base可刷新，没有配置fix地址，Ge需要兜底申请fix内存，need refresh为false。
  * 如果用户设置了feature base可刷新，并且配置了fix地址为nullptr，并且size也设置为0，Ge也不申请fix地址，并设置need refresh为true。
- * 如果用户没有设置feature base可刷新，则用户不能设置fix地址，ge也不需要申请fix内存，need refresha为false.
+ * 如果用户没有设置feature base可刷新，配置了staticMemoryPolicy=4/2，图间共用fix优先内存, ge申请fix内存，need refresha为false.
  */
 bool GeRootModel::IsNeedMallocFixedFeatureMemByType(const rtMemType_t rt_mem_type) const {
   const auto fixed_mem_iter = fixed_feature_mems_.find(rt_mem_type);
   // 没有配置fix地址, Ge需要兜底申请fix内存
   if (fixed_mem_iter == fixed_feature_mems_.end()) {
-    GELOGI("fixed_feature_memory base is not set by user, return true, memory type: %s",
-           MemTypeUtils::ToString(rt_mem_type).c_str());
+    GELOGI("fixed_feature_memory base is not set by user, return true, memory type: %s, model_name: %s, model_id: %u",
+           MemTypeUtils::ToString(rt_mem_type).c_str(), GetModelName().c_str(), GetCurModelId());
     return true;
   }
   // 配置了正常的fix地址，Ge不再申请fix地址
   if (fixed_mem_iter->second.addr != nullptr) {
-    GELOGI("fixed_feature_memory base[%p], return false, memory type: %s",
-           fixed_mem_iter->second.addr, MemTypeUtils::ToString(rt_mem_type).c_str());
+    GELOGI("fixed_feature_memory base[%p], return false, memory type: %s, model_name: %s, model_id: %u",
+           fixed_mem_iter->second.addr, MemTypeUtils::ToString(rt_mem_type).c_str(), GetModelName().c_str(),
+           GetCurModelId());
     return false;
   }
   // 配置了fix地址为nullptr，Ge也不申请fix地址
   if (fixed_mem_iter->second.user_alloc && (fixed_mem_iter->second.addr == nullptr)) {
-    GELOGI("user set fixed_feature_memory base nullptr, return false, memory type: %s",
-           MemTypeUtils::ToString(rt_mem_type).c_str());
+    GELOGI("user set fixed_feature_memory base nullptr, return false, memory type: %s, model_name: %s, model_id: %u",
+           MemTypeUtils::ToString(rt_mem_type).c_str(), GetModelName().c_str(), GetCurModelId());
     return false;
   }
-  GELOGI("fixed_feature_memory info: addr:%p, size:%zu, ge_alloc:%d, user_alloc:%d, memory type: %s, return false",
-         fixed_mem_iter->second.addr, fixed_mem_iter->second.size, fixed_mem_iter->second.ge_alloc,
-         fixed_mem_iter->second.user_alloc, MemTypeUtils::ToString(rt_mem_type).c_str());
+  if (VarManager::IsGeUseExtendSizeMemory(false)) {
+    GELOGI("enable extend memory, need to malloc fixed_feature_memory use session allocator, model_name: %s,"
+           " model_id: %u", GetModelName().c_str(), GetCurModelId());
+    return true;
+  }
+  GELOGI("fixed_feature_memory info: addr:%p, size:%zu, ge_alloc:%d, user_alloc:%d, memory type: %s, return false,"
+      "model_name: %s, model_id: %u", fixed_mem_iter->second.addr, fixed_mem_iter->second.size,
+      fixed_mem_iter->second.ge_alloc, fixed_mem_iter->second.user_alloc, MemTypeUtils::ToString(rt_mem_type).c_str(),
+      GetModelName().c_str(), GetCurModelId());
   return false;
 }
 
@@ -318,7 +319,7 @@ Status GeRootModel::GetSummaryFeatureMemory(std::vector<FeatureMemoryPtr> &all_f
     if (fixed_mem_size > hbm_fixed_feature_mem) {
       hbm_fixed_feature_mem = fixed_mem_size;
     }
-    GELOGI("model_name:%s hbm fixed_feature_memory size:%zu, hbm max size:%zu.",
+    GELOGI("[IMAS]model_name:%s hbm fixed_feature_memory size:%zu, hbm max size:%zu.",
            ge_model_temp->GetName().c_str(), fixed_mem_size, hbm_fixed_feature_mem);
     sub_mem_infos.clear();
   }

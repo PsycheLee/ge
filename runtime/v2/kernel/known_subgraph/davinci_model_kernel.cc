@@ -129,18 +129,6 @@ ge::Status GetValidFrozenIndicies(const std::string &frozen_inputs, const ge::Co
 }
 }
 bool IsNeedMallocFixedMemoryOnInitGraph(const void *fixed_feature_mem, const size_t fixed_size) {
-  /**
-   * 规避方案：动态图中静态子图的HCCL算子在init图中申请fixed内存，直到图卸载才释放，不能和其他动态图，其他纯静态图复用内存。
-   * 这块内存较大时会出现内存不足的情况。为了满足客户需求，现在临时方案中，当配置了动静图内存复用后，不在init图中申请fixed内存了。
-   * 方案详述：正式方案是，多张静态图及所有动态图中的静态子图中的HCCL算子输入输出内存共享同一块内存。
-   * 细节：HCCL算子会被识别为fix优先内存，feature map内存分成2段，普通内存和fix优先内存。所有fix优先内存共享一块内存，内存总大小按需扩展。
-   * 正式方案不依赖OPTION_FEATURE_BASE_REFRESHABLE
-   * 正式方案计划：正式方案需求已在SEG会议评审，规划下一个迭代落入 版本
-   **/
-  if (ge::VarManager::IsGeUseExtendSizeMemoryFull()) {
-    GELOGI("no need malloc fixed feature memory");
-    return false;
-  }
   return (fixed_feature_mem == nullptr) && (fixed_size > 0U);
 }
 
