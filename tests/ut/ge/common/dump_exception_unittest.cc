@@ -287,10 +287,15 @@ TEST_F(UTEST_dump_exception, dump_no_input_with_output_set) {
   ExceptionDumper exception_dumper;
   gert::GertRuntimeStub runtime_stub;
   dlog_setlevel(GE_MODULE_NAME, DLOG_INFO, 1);
+
+  // case1: dump mode: output, input will not dump
   exception_dumper.DumpExceptionInput(op_desc_info, "/", false, dump_properties);
+  EXPECT_FALSE(CheckLogExpected(runtime_stub.GetSlogStub().GetLogs(), "[Dump][Input] op"));
+  runtime_stub.GetSlogStub().Clear();
+
+  // case2: dump mode: output, workspace will not dump
   exception_dumper.DumpExceptionWorkspace(op_desc_info, "/", false, dump_properties);
-  EXPECT_TRUE(CheckLogExpected(runtime_stub.GetSlogStub().GetLogs(), "No need dump input"));
-  EXPECT_TRUE(CheckLogExpected(runtime_stub.GetSlogStub().GetLogs(), "No need dump workspace"));
+  EXPECT_FALSE(CheckLogExpected(runtime_stub.GetSlogStub().GetLogs(), "[Dump][Workspace] op"));
   dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
 }
 
@@ -323,10 +328,15 @@ TEST_F(UTEST_dump_exception, dump_no_output_with_input_set) {
   ExceptionDumper exception_dumper;
   gert::GertRuntimeStub runtime_stub;
   dlog_setlevel(GE_MODULE_NAME, DLOG_INFO, 1);
+
+  // case1: dump mode: input, Output will not dump
   exception_dumper.DumpExceptionOutput(op_desc_info, "/", false, dump_properties);
+  EXPECT_FALSE(CheckLogExpected(runtime_stub.GetSlogStub().GetLogs(), "[Dump][Output] op"));
+  runtime_stub.GetSlogStub().Clear();
+
+  // case1: dump mode: input, workspace will not dump
   exception_dumper.DumpExceptionWorkspace(op_desc_info, "/", false, dump_properties);
-  EXPECT_TRUE(CheckLogExpected(runtime_stub.GetSlogStub().GetLogs(), "No need dump output"));
-  EXPECT_TRUE(CheckLogExpected(runtime_stub.GetSlogStub().GetLogs(), "No need dump workspace"));
+  EXPECT_FALSE(CheckLogExpected(runtime_stub.GetSlogStub().GetLogs(), "[Dump][Workspace] op"));
   dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
 }
 
@@ -402,6 +412,10 @@ TEST_F(UTEST_dump_exception, dump_node_info_wrong) {
   dlog_setlevel(GE_MODULE_NAME, DLOG_INFO, 1);
   EXPECT_EQ(exception_dumper.DumpNodeInfo(op_desc_info, "/var", false, false, dump_properties), ge::SUCCESS);
   dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
+
+  // exception dump logs for tools analysis, don't modify!!!
+  EXPECT_EQ(exception_dumper.DumpNodeInfo(op_desc_info, "/var", true, false, dump_properties), ge::SUCCESS);
+  EXPECT_TRUE(CheckLogExpected(runtime_stub.GetSlogStub().GetLogs(), "[Dump][Exception] dump exception to file, file:"));
 }
 
 TEST_F(UTEST_dump_exception, SaveLiteException_mc2) {

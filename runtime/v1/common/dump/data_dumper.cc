@@ -866,12 +866,10 @@ Status DataDumper::GetDumpPath(std::string &dump_path) {
 }
 
 Status DataDumper::LoadDumpInfo() {
-  std::string dump_list_key;
-  PrintCheckLog(dump_list_key);
-  GELOGW("Dump model name is %s.", dump_list_key.c_str());
-  if (op_list_.empty()) {
-    GELOGD("op_list_ is empty");
-  }
+  std::string model_name;
+  PrintCheckLog(model_name);
+  GELOGI("model name %s, is_single_op_debug %d, op_list size %zu, model id %u", model_name.c_str(),
+         is_single_op_debug_, op_list_.size(), model_id_);
 
   toolkit::aicpu::dump::OpMappingInfo op_mapping_info;
   std::string dump_path = "";
@@ -881,8 +879,7 @@ Status DataDumper::LoadDumpInfo() {
   }
   op_mapping_info.set_dump_path(dump_path);
   if (!is_single_op_debug_) {
-    GELOGD("Set model name, model id and dump step for model.");
-    op_mapping_info.set_model_name(dump_list_key);
+    op_mapping_info.set_model_name(model_name);
     op_mapping_info.set_model_id(model_id_);
     op_mapping_info.set_dump_step(dump_properties_.GetDumpStep());
   }
@@ -924,7 +921,7 @@ Status DataDumper::ReLoadDumpInfo() {
     GELOGI("No information saved when loading model[%u].", model_id_);
     return SUCCESS;
   }
-  GELOGI("ReLoadDumpInfo enter, model id %u.", model_id_);
+  GELOGI("ReLoadDumpInfo model id %u.", model_id_);
 
   if (load_flag_) {
     GELOGW("Load the task for the same model[%u] more than once.", model_id_);
@@ -939,9 +936,9 @@ Status DataDumper::ReLoadDumpInfo() {
   }
   SetOpMappingLoopAddr(global_step_, loop_per_iter_, loop_cond_, op_mapping_info_);
   auto ret = UpdateOpMappingInfo();
-  GE_ASSERT_SUCCESS(ret, "[Execute][UpdateOpMappingInfo] failed, ret:%u", ret);
+  GE_ASSERT_SUCCESS(ret, "[Execute][UpdateOpMappingInfo] failed, ret:%u, model id %u", ret, model_id_);
   ret = ExecuteLoadDumpInfo(op_mapping_info_);
-  GE_ASSERT_SUCCESS(ret, "[Execute][ReLoadDumpInfo] failed, ret:%u", ret);
+  GE_ASSERT_SUCCESS(ret, "[Execute][ReLoadDumpInfo] failed, ret:%u, model id %u", ret, model_id_);
 
   return SUCCESS;
 }
@@ -950,6 +947,7 @@ Status DataDumper::UnloadDumpInfoByModel(uint32_t model_id) {
   toolkit::aicpu::dump::OpMappingInfo op_mapping_info;
   op_mapping_info.set_model_id(model_id);
   op_mapping_info.set_flag(kAicpuUnloadFlag);
+  GELOGI("UnloadDumpInfo model id %u.", model_id);
 
   std::string proto_str;
   const size_t proto_size = op_mapping_info.ByteSizeLong();
@@ -965,7 +963,6 @@ Status DataDumper::UnloadDumpInfoByModel(uint32_t model_id) {
   GE_ASSERT_TRUE(rtMemcpy(dev_mem_unload_for_model_, proto_size, proto_str.c_str(),
                           proto_size, RT_MEMCPY_HOST_TO_DEVICE) == RT_ERROR_NONE);
   GE_ASSERT_TRUE(rtDatadumpInfoLoad(dev_mem_unload_for_model_, static_cast<uint32_t>(proto_size)) == RT_ERROR_NONE);
-  GELOGI("Clear dump info for model %u successfully.", model_id);
   return SUCCESS;
 }
 

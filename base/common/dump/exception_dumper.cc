@@ -423,9 +423,9 @@ Status ExceptionDumper::DumpNodeInfo(const OpDescInfo &op_desc_info, const std::
   }
 
   if (is_exception) {
-    GELOGE(FAILED, "[Dump][Exception] dump exception to file, file: %s", dump_file_path.c_str());
+    GELOGE(FAILED, "[Dump][Exception] dump exception to file, file: %s", dump_file_path.c_str());  // for tools analysis
   } else {
-    GELOGI("[Dump][Exception] dump exception to file, file: %s", dump_file_path.c_str());
+    GELOGI("[Dump][NodeInfo] dump node info to file, file: %s", dump_file_path.c_str());
   }
 
   const uint64_t proto_size = dump_data.ByteSizeLong();
@@ -449,7 +449,7 @@ Status ExceptionDumper::DumpNodeInfo(const OpDescInfo &op_desc_info, const std::
                     "Dump exception output failed");
   GE_CHK_STATUS_RET(DumpExceptionWorkspace(op_desc_info, dump_file_path, is_exception, dump_properties),
                     "Dump exception workspace failed");
-  GELOGI("[Dump][Exception] Dump exception info SUCCESS");
+  GELOGI("[Dump][NodeInfo] Dump op[%s] info SUCCESS", op_name.c_str());
   return SUCCESS;
 }
 
@@ -588,14 +588,14 @@ Status ExceptionDumper::DumpDevMem(const ge::char_t *const file, const void *con
 
 Status ExceptionDumper::DumpExceptionInput(const OpDescInfo &op_desc_info, const std::string &dump_file,
                                            const bool is_exception, const ge::DumpProperties &dump_properties) const {
-  GELOGI("[Dump][ExceptionInput] Start to dump exception input");
   if ((!is_exception) && (dump_properties.GetDumpMode() == kDumpModeOutput)) {
-    GELOGI("[Dump][ExceptionInput] No need dump input");
     return SUCCESS;
   }
+
   const size_t all_size = op_desc_info.input_addrs.size();
   const size_t valid_size = op_desc_info.input_size.size();
   size_t cur_idx = 0U;
+  GELOGI("[Dump][Input] op[%s] num %zu-%zu", op_desc_info.op_name.c_str(), all_size, valid_size);
   for (size_t i = 0U; i < all_size; ++i) {
     void *addr = op_desc_info.input_addrs[i];
     if (addr == nullptr) {
@@ -604,28 +604,27 @@ Status ExceptionDumper::DumpExceptionInput(const OpDescInfo &op_desc_info, const
     GE_ASSERT_TRUE(cur_idx < valid_size);
     const uint64_t size = static_cast<uint64_t>(op_desc_info.input_size[cur_idx++]);
     Status ret;
+    GELOGI("[Dump][Input][%zu] addr %p, size %llu.", i, addr, size);
     if (!is_exception) {
       // host dump no need to copy from device to host
       ret = MemoryDumper::DumpToFile(dump_file.data(), addr, size);
     } else {
       ret = DumpDevMem(dump_file.data(), addr, size);
     }
-    GE_CHK_STATUS_RET(ret, "[Dump][ExceptionOutput] Dump the %zu output data of op [%s] failed",
-                      i, op_desc_info.op_name.c_str());
+    GE_CHK_STATUS_RET(ret, "[Dump][Input][%zu] failed, op[%s].", op_desc_info.op_name.c_str(), i);
   }
   return SUCCESS;
 }
 
 Status ExceptionDumper::DumpExceptionOutput(const OpDescInfo &op_desc_info, const std::string &dump_file,
                                             const bool is_exception, const ge::DumpProperties &dump_properties) const {
-  GELOGI("[Dump][ExceptionOutput] Start to dump exception output");
   if ((!is_exception) && (dump_properties.GetDumpMode() == kDumpModeInput)) {
-    GELOGI("[Dump][ExceptionInput] No need dump output");
     return SUCCESS;
   }
   const size_t all_size = op_desc_info.output_addrs.size();
   const size_t valid_size = op_desc_info.output_size.size();
   size_t cur_idx = 0U;
+  GELOGI("[Dump][Output] op[%s] num %zu-%zu", op_desc_info.op_name.c_str(), all_size, valid_size);
   for (size_t i = 0U; i < all_size; ++i) {
     void *addr = op_desc_info.output_addrs[i];
     if (addr == nullptr) {
@@ -634,44 +633,41 @@ Status ExceptionDumper::DumpExceptionOutput(const OpDescInfo &op_desc_info, cons
     GE_ASSERT_TRUE(cur_idx < valid_size);
     const uint64_t size = static_cast<uint64_t>(op_desc_info.output_size[cur_idx++]);
     Status ret;
+    GELOGI("[Dump][output][%zu] addr %p, size %llu.", i, addr, size);
     if (!is_exception) {
       // host dump no need to copy from device to host
       ret = MemoryDumper::DumpToFile(dump_file.data(), addr, size);
     } else {
       ret = DumpDevMem(dump_file.data(), addr, size);
     }
-    GE_CHK_STATUS_RET(ret, "[Dump][ExceptionInput] Dump the %zu input data of op [%s] failed",
-                      i, op_desc_info.op_name.c_str());
+    GE_CHK_STATUS_RET(ret, "[Dump][output][%zu] failed, op[%s].", op_desc_info.op_name.c_str(), i);
   }
   return SUCCESS;
 }
 
-Status ExceptionDumper::DumpExceptionWorkspace(const OpDescInfo &op_desc_info,
-                                               const std::string &dump_file, const bool is_exception,
+Status ExceptionDumper::DumpExceptionWorkspace(const OpDescInfo &op_desc_info, const std::string &dump_file,
+                                               const bool is_exception,
                                                const ge::DumpProperties &dump_properties) const {
-  GELOGI("[Dump][ExceptionInput] Start to dump exception workspace");
   if ((!is_exception) && (dump_properties.GetDumpMode() != kDumpModeAll)) {
-    GELOGI("[Dump][ExceptionInput] No need dump workspace");
     return SUCCESS;
   }
+
+  GELOGI("[Dump][Workspace] op[%s] num %zu", op_desc_info.op_name.c_str(), op_desc_info.space_addrs.size());
   for (size_t i = 0U; i < op_desc_info.space_addrs.size(); ++i) {
-    GELOGI("workspace_info addr&size=:%lx, %lu", PtrToValue(op_desc_info.space_addrs[i]),
-           op_desc_info.workspace_bytes[i]);
-    if (op_desc_info.space_addrs[i] == nullptr) {
+    void *addr = op_desc_info.space_addrs[i];
+    if (addr == nullptr) {
       continue;
     }
+    const uint64_t size = static_cast<uint64_t>(op_desc_info.workspace_bytes[i]);
+    Status ret;
+    GELOGI("[Dump][Workspace][%zu] addr %p, size %llu.", i, addr, size);
     if (!is_exception) {
       // host dump no need to copy from device to host
-      GE_CHK_STATUS_RET(MemoryDumper::DumpToFile(dump_file.data(), op_desc_info.space_addrs[i],
-                        static_cast<uint64_t>(op_desc_info.workspace_bytes[i])));
-      continue;
+      ret = MemoryDumper::DumpToFile(dump_file.data(), addr, size);
+    } else {
+      ret = DumpDevMem(dump_file.data(), addr, size);
     }
-    if (DumpDevMem(dump_file.data(), op_desc_info.space_addrs[i],
-                   static_cast<uint64_t>(op_desc_info.workspace_bytes[i])) != SUCCESS) {
-      GELOGE(PARAM_INVALID, "[Dump][ExceptionWorkspace] Dump the %zu workspace data of op [%s] failed",
-             i, op_desc_info.op_name.c_str());
-      return PARAM_INVALID;
-    }
+    GE_CHK_STATUS_RET(ret, "[Dump][Workspace][%zu] failed, op[%s].", op_desc_info.op_name.c_str(), i);
   }
   return SUCCESS;
 }

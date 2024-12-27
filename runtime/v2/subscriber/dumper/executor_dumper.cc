@@ -589,6 +589,7 @@ void ExecutorDumper::LoadDumpTaskForDavinciModels(const bool dump_enable) const 
 
 bool ExecutorDumper::IsDavinciModelExist() const {
   if (!ge::DumpManager::GetInstance().CheckIfAclDumpOpen()) {
+    GELOGI("[Dumper] acl dump is not open.");
     return false;
   }
   const auto execution_data = static_cast<const ExecutionData *>(
