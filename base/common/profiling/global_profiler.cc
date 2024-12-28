@@ -271,9 +271,6 @@ void GlobalProfilingWrapper::RegisterBuiltInString() {
   idx_to_str_[profiling::kRtEventDestroy] = "RT1_RtEventDestroy";
   idx_to_str_[profiling::kKernelGetAddrAndPrefCnt] = "RT1_KernelGetAddrAndPrefCnt";
   idx_to_str_[profiling::kStaticSingleOpCopyH2D] = "StaticSingleOpCopyH2D";
-  idx_to_str_[profiling::kStaticGraphExecute] = "kStaticGraphExecute";
-  idx_to_str_[profiling::kDavinciModelCopyH2D] = "kDavinciModelCopyH2D";
-  idx_to_str_[profiling::kRtModelExecute] = "kRtModelExecute";
   idx_to_str_[profiling::kUnknownName] = "UNKNOWNNAME";
   str_idx_ = static_cast<uint64_t>(profiling::kProfilingIndexEnd);
   is_builtin_string_registered_ = true;

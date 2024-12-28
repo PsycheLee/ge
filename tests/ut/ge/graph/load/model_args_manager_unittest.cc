@@ -557,62 +557,11 @@ TEST_F(ModelArgsManagerUT, UpdateForExecute_AllTaskInfoCalled_FirstTime) {
   ASSERT_EQ(mam.Init(*(model->GetModelTaskDefPtr()), &task_list), SUCCESS);
 
   rtStream_t stream = (rtStream_t)1;
-  std::vector<uint64_t> active_mem_base_addr = ActiveMemBaseFaker(2, 1).FmBaseIndex(0).ModelIoBaseIndex(1).Build();
-  uint64_t* active_mem_base_addr_temp = mam.GetActivateMemBaseAddrs(active_mem_base_addr.size());
-  for (size_t i = 0; i < active_mem_base_addr.size(); i++) {
-    active_mem_base_addr_temp[i] = active_mem_base_addr[i];
-  }
- 
-  uint32_t up = 3;
-  ASSERT_EQ(mam.UpdateForExecute(up, stream), SUCCESS);
+  ASSERT_EQ(mam.UpdateForExecute(ActiveMemBaseFaker(2, 1).FmBaseIndex(0).ModelIoBaseIndex(1).Build(), stream), SUCCESS);
 
   for (const auto &task_info : task_list) {
     ASSERT_EQ(reinterpret_cast<StubTaskInfo *>(task_info.get())->GetUpdateDumpInfosCalls().size(), 1UL);
   }
-  // todo 所有H2D的args拷贝地址、长度正确
-}
-
-TEST_F(ModelArgsManagerUT, UpdateForExecute_AllTaskInfoCalled_FirstTime_With_UpdateModelParamOp) {
-  gert::GertRuntimeStub runtime_stub;
-  runtime_stub.GetTaskInfoFactoryStub()
-      .StubTaskInfo<AicoreStubTaskInfo>(RT_MODEL_TASK_KERNEL)
-      .StubTaskInfo<DsaStubTaskInfo>(RT_MODEL_TASK_DSA_TASK)
-      .StubTaskInfo<RtsStubTaskInfo>(RT_MODEL_TASK_MEMCPY_ASYNC);
-  auto graph = gert::ShareGraph::BuildAiCoreRtsDsaToIdentityKnownShapeGraph();
-  graph->TopologicalSorting();
-  auto model_detail = gert::GeModelBuilder(graph)
-                          .AddTaskDef("add1", gert::AiCoreTaskDefFaker("add1"))
-                          .AddTaskDef("dsa1", gert::DsaCoreTaskDefFaker())
-                          .AddTaskDef("add2", gert::AiCoreTaskDefFaker("add2"))
-                          .AddTaskDef("id1", gert::RtsTaskDefFaker())
-                          .BuildDetail();
-  auto model = model_detail.model;
-  auto node_names_to_task_indexes = ConvertToNoeKey(graph, model_detail.task_indexes_to_node_id);
-
-  auto davinci_model = DavinciModelFaker()
-                           .SetFmRefreshable(false)
-                           .GeModel(model)
-                           .GenerateSymbolForTaskInfoFaker(&(runtime_stub.GetTaskInfoFactoryStub()))
-                           .Build();
-  std::set<std::string> temp;
-  davinci_model.get()->data_dumper_.dump_properties_.model_dump_properties_map_.emplace(DUMP_ALL_MODEL, temp);
-
-  ModelArgsManager mam(davinci_model.get());
-  std::vector<TaskInfoPtr> task_list;
-  mam.SetAllocationHitCount(1U, 1U);
-  std::string stub_func_str = "func_test";
-  mam.SetStubFunc(static_cast<void*>(const_cast<char*>(stub_func_str.c_str())));
-  ASSERT_EQ(mam.Init(*(model->GetModelTaskDefPtr()), &task_list), SUCCESS);
-
-  rtStream_t stream = (rtStream_t)1;
-  std::vector<uint64_t> active_mem_base_addr = ActiveMemBaseFaker(2, 1).FmBaseIndex(0).ModelIoBaseIndex(1).Build();
-  uint64_t* active_mem_base_addr_temp = mam.GetActivateMemBaseAddrs(active_mem_base_addr.size());
-  for (size_t i = 0; i < active_mem_base_addr.size(); i++) {
-    active_mem_base_addr_temp[i] = active_mem_base_addr[i];
-  }
- 
-  uint32_t up = 3;
-  ASSERT_EQ(mam.UpdateForExecute(up, stream), SUCCESS);
   // todo 所有H2D的args拷贝地址、长度正确
 }
 
@@ -648,14 +597,7 @@ TEST_F(ModelArgsManagerUT, UpdateForExecute_AllTaskInfoCalled_FirstTime_Version_
   ASSERT_EQ(mam.Init(*(model->GetModelTaskDefPtr()), &task_list), SUCCESS);
 
   rtStream_t stream = (rtStream_t)1;
-  std::vector<uint64_t> active_mem_base_addr = ActiveMemBaseFaker(2, 1).FmBaseIndex(0).ModelIoBaseIndex(1).Build();
-  uint64_t* active_mem_base_addr_temp = mam.GetActivateMemBaseAddrs(active_mem_base_addr.size());
-  for (size_t i = 0; i < active_mem_base_addr.size(); i++) {
-    active_mem_base_addr_temp[i] = active_mem_base_addr[i];
-  }
-  mam.update_version_ = 1;
-  uint32_t up = 0;
-  ASSERT_EQ(mam.UpdateForExecute(up, stream), SUCCESS);
+  ASSERT_EQ(mam.UpdateForExecute(ActiveMemBaseFaker(2, 1).FmBaseIndex(0).ModelIoBaseIndex(1).Build(), stream), SUCCESS);
 
   for (const auto &task_info : task_list) {
     ASSERT_EQ(reinterpret_cast<StubTaskInfo *>(task_info.get())->GetUpdateHostArgsCalls().size(), 1UL);
@@ -697,23 +639,16 @@ TEST_F(ModelArgsManagerUT, UpdateForExecute_AllTaskInfoCalled_FusionChanged) {
   ASSERT_EQ(mam.Init(*(model->GetModelTaskDefPtr()), &task_list), SUCCESS);
   mam.SetAllocationHitCount(1U, 1U);
   rtStream_t stream = (rtStream_t)1;
-  std::vector<uint64_t> active_mem_base_addr = ActiveMemBaseFaker(fusion_lengths.size(), fm_lengths.size(), 2, 1)
-                                 .FusionBaseIndex(0).FmBaseIndex(0).ModelIoBaseIndex(1).Build();
-  uint64_t* active_mem_base_addr_temp = mam.GetActivateMemBaseAddrs(active_mem_base_addr.size());
-  for (size_t i = 0; i < active_mem_base_addr.size(); i++) {
-    active_mem_base_addr_temp[i] = active_mem_base_addr[i];
-  }
-  
-  uint32_t ret_up = 3;
-  ASSERT_EQ(mam.UpdateForExecute(ret_up, stream),
+  ASSERT_EQ(mam.UpdateForExecute(ActiveMemBaseFaker(fusion_lengths.size(), fm_lengths.size(), 2, 1)
+                                 .FusionBaseIndex(0).FmBaseIndex(0).ModelIoBaseIndex(1).Build(),stream),
             SUCCESS);
 
   for (const auto &task_info : task_list) {
     ASSERT_EQ(reinterpret_cast<StubTaskInfo *>(task_info.get())->GetUpdateDumpInfosCalls().size(), 1UL);
   }
   // fm base changed
-  ret_up = 1;
-  ASSERT_EQ(mam.UpdateForExecute(ret_up, stream),
+  ASSERT_EQ(mam.UpdateForExecute(ActiveMemBaseFaker(fusion_lengths.size(), fm_lengths.size(), 2, 1)
+                                 .FusionBaseIndex(1).FmBaseIndex(0).ModelIoBaseIndex(1).Build(), stream),
             SUCCESS);
 
   // add1 will be updated in policies model-io,fm-and-model-io,all-one-time
@@ -758,27 +693,17 @@ TEST_F(ModelArgsManagerUT, UpdateForExecute_AllTaskInfoCalled_SubFmChanged) {
   ASSERT_EQ(mam.Init(*(model->GetModelTaskDefPtr()), &task_list), SUCCESS);
 
   rtStream_t stream = (rtStream_t)1;
-  std::vector<uint64_t> active_mem_base_addr1 = ActiveMemBaseFaker(fm_lengths.size(), 2, 1).FmBaseIndex(0).ModelIoBaseIndex(1).Build();
-  uint64_t* active_mem_base_addr_temp1 = mam.GetActivateMemBaseAddrs(active_mem_base_addr1.size());
-  for (size_t i = 0; i < active_mem_base_addr1.size(); i++) {
-    active_mem_base_addr_temp1[i] = active_mem_base_addr1[i];
-  }
-  
-  uint32_t up = 3;
-  ASSERT_EQ(mam.UpdateForExecute(up, stream), SUCCESS);
+  ASSERT_EQ(mam.UpdateForExecute(ActiveMemBaseFaker(fm_lengths.size(), 2, 1).FmBaseIndex(0).ModelIoBaseIndex(1).Build(),
+                                 stream),
+            SUCCESS);
 
   for (const auto &task_info : task_list) {
     ASSERT_EQ(reinterpret_cast<StubTaskInfo *>(task_info.get())->GetUpdateDumpInfosCalls().size(), 1UL);
   }
   // fm base changed
-  std::vector<uint64_t> active_mem_base_addr2 = ActiveMemBaseFaker(fm_lengths.size(), 2, 1).FmBaseIndex(1).ModelIoBaseIndex(1).Build();
-  uint64_t* active_mem_base_addr_temp2 = mam.GetActivateMemBaseAddrs(active_mem_base_addr2.size());
-  for (size_t i = 0; i < active_mem_base_addr2.size(); i++) {
-    active_mem_base_addr_temp2[i] = active_mem_base_addr2[i];
-  }
-  
-  up = 2;
-  ASSERT_EQ(mam.UpdateForExecute(up, stream), SUCCESS);
+  ASSERT_EQ(mam.UpdateForExecute(ActiveMemBaseFaker(fm_lengths.size(), 2, 1).FmBaseIndex(1).ModelIoBaseIndex(1).Build(),
+                                 stream),
+            SUCCESS);
   // 2 意味着被刷新了两次， 也就是这个算子的地址含有fm的地址
   EXPECT_EQ(GET_UPDATE_CALL_TIMES("add1"), 2UL);
   EXPECT_EQ(GET_UPDATE_CALL_TIMES("add2"), 2UL);
@@ -813,22 +738,15 @@ TEST_F(ModelArgsManagerUT, UpdateForExecute_OnlyModelIoCalled_IoChanged) {
 
   ModelArgsManager mam(davinci_model.get());
   std::vector<TaskInfoPtr> task_list;
-  dlog_setlevel(0,0,1);
   ASSERT_EQ(mam.Init(*(model->GetModelTaskDefPtr()), &task_list), SUCCESS);
   mam.SetAllocationHitCount(1U, 1U);
   rtStream_t stream = (rtStream_t)1;
-  std::vector<uint64_t> active_mem_base_addr = ActiveMemBaseFaker(2, 1).FmBaseIndex(0).ModelIoBaseIndex(1).Build();
-   uint64_t* active_mem_base_addr_temp = mam.GetActivateMemBaseAddrs(active_mem_base_addr.size());
-  for (size_t i = 0; i < active_mem_base_addr.size(); i++) {
-    active_mem_base_addr_temp[i] = active_mem_base_addr[i];
-  }
-  
-  uint32_t up = 1;
-  ASSERT_EQ(mam.UpdateForExecute(up, stream), SUCCESS);
+  ASSERT_EQ(mam.UpdateForExecute(ActiveMemBaseFaker(2, 1).FmBaseIndex(0).ModelIoBaseIndex(1).Build(), stream), SUCCESS);
 
   // model io addr changed
   CLEAR_ALL_TASK_INFO(task_list);
-  ASSERT_EQ(mam.UpdateForExecute(up, stream), SUCCESS);
+  std::vector<uint64_t> active_mem_base_addr = ActiveMemBaseFaker(2, 1).FmBaseIndex(0).ModelIoBaseIndex(2).Build();
+  ASSERT_EQ(mam.UpdateForExecute(active_mem_base_addr, stream), SUCCESS);
   EXPECT_EQ(GET_UPDATE_CALL_TIMES("add1"), 1UL);
   EXPECT_EQ(GET_UPDATE_CALL_TIMES("add2"), 1UL);
   EXPECT_EQ(GET_UPDATE_CALL_TIMES("id1"), 0UL);
@@ -836,9 +754,7 @@ TEST_F(ModelArgsManagerUT, UpdateForExecute_OnlyModelIoCalled_IoChanged) {
 
   // model io and fm does not change
   CLEAR_ALL_TASK_INFO(task_list);
-  
-  up = 0;
-  ASSERT_EQ(mam.UpdateForExecute(up, stream), SUCCESS);
+  ASSERT_EQ(mam.UpdateForExecute(active_mem_base_addr, stream), SUCCESS);
   EXPECT_EQ(GET_UPDATE_CALL_TIMES("add1"), 0UL);
   EXPECT_EQ(GET_UPDATE_CALL_TIMES("add2"), 0UL);
   EXPECT_EQ(GET_UPDATE_CALL_TIMES("id1"), 0UL);
@@ -846,16 +762,7 @@ TEST_F(ModelArgsManagerUT, UpdateForExecute_OnlyModelIoCalled_IoChanged) {
 
   // version == 1
   mam.update_version_ = 1U;
-  ASSERT_EQ(mam.UpdateForExecute(up, stream), SUCCESS);
-
-  // version == 3
-  mam.update_version_ = 3U;
-  up = 1;
-  ASSERT_EQ(mam.UpdateForExecute(up, stream), SUCCESS);
-
-  up = 0;
-  ASSERT_EQ(mam.UpdateForExecute(up, stream), SUCCESS);
-  dlog_setlevel(0,3,1);
+  ASSERT_EQ(mam.UpdateForExecute(active_mem_base_addr, stream), SUCCESS);
 }
 
 
@@ -889,23 +796,12 @@ TEST_F(ModelArgsManagerUT, UpdateForExecute_OnlyModelIoCalled_IoChanged_NoModelI
   ASSERT_EQ(mam.Init(*(model->GetModelTaskDefPtr()), &task_list), SUCCESS);
   mam.SetAllocationHitCount(1U, 0U);
   rtStream_t stream = (rtStream_t)1;
-  std::vector<uint64_t> active_mem_base_addr = ActiveMemBaseFaker(2, 1).FmBaseIndex(0).ModelIoBaseIndex(1).Build();
-  uint64_t* active_mem_base_addr_temp = mam.GetActivateMemBaseAddrs(active_mem_base_addr.size());
-  for (size_t i = 0; i < active_mem_base_addr.size(); i++) {
-    active_mem_base_addr_temp[i] = active_mem_base_addr[i];
-  }
-
-  uint32_t up = 0;
-  ASSERT_EQ(mam.UpdateForExecute(up, stream), SUCCESS);
+  ASSERT_EQ(mam.UpdateForExecute(ActiveMemBaseFaker(2, 1).FmBaseIndex(0).ModelIoBaseIndex(1).Build(), stream), SUCCESS);
 
   // model io addr changed and no model io hit
   CLEAR_ALL_TASK_INFO(task_list);
-  std::vector<uint64_t> active_mem_base_addr1 = ActiveMemBaseFaker(2, 1).FmBaseIndex(0).ModelIoBaseIndex(2).Build();
-  uint64_t* active_mem_base_addr_temp1 = mam.GetActivateMemBaseAddrs(active_mem_base_addr1.size());
-  for (size_t i = 0; i < active_mem_base_addr1.size(); i++) {
-    active_mem_base_addr_temp1[i] = active_mem_base_addr1[i];
-  }
-  ASSERT_EQ(mam.UpdateForExecute(up, stream), SUCCESS);
+  std::vector<uint64_t> active_mem_base_addr = ActiveMemBaseFaker(2, 1).FmBaseIndex(0).ModelIoBaseIndex(2).Build();
+  ASSERT_EQ(mam.UpdateForExecute(active_mem_base_addr, stream), SUCCESS);
   EXPECT_EQ(GET_UPDATE_CALL_TIMES("add1"), 0UL);
   EXPECT_EQ(GET_UPDATE_CALL_TIMES("add2"), 0UL);
   EXPECT_EQ(GET_UPDATE_CALL_TIMES("id1"), 0UL);
@@ -948,14 +844,7 @@ TEST_F(ModelArgsManagerUT, UpdateForExecute_SqeLaunchedCorrect_SqePlacementExist
   }
 
   rtStream_t stream = (rtStream_t)1;
-  std::vector<uint64_t> active_mem_base_addr = ActiveMemBaseFaker(2, 1).FmBaseIndex(0).ModelIoBaseIndex(1).Build();
-  uint64_t* active_mem_base_addr_temp = mam.GetActivateMemBaseAddrs(active_mem_base_addr.size());
-  for (size_t i = 0; i < active_mem_base_addr.size(); i++) {
-    active_mem_base_addr_temp[i] = active_mem_base_addr[i];
-  }
-  
-  uint32_t up = 3;
-  ASSERT_EQ(mam.UpdateForExecute(up, stream), SUCCESS);
+  ASSERT_EQ(mam.UpdateForExecute(ActiveMemBaseFaker(2, 1).FmBaseIndex(0).ModelIoBaseIndex(1).Build(), stream), SUCCESS);
 
   ASSERT_EQ(runtime_stub.GetRtsRuntimeStub().GetLaunchSqeUpdateTaskArgs().size(), 1);
 
@@ -997,14 +886,7 @@ TEST_F(ModelArgsManagerUT, Compatibility_PrintWarningMessage_WhenHistoryTaskInfo
       "104/0");
   runtime_stub.GetSlogStub().FindInfoLogEndsWith("Begin to allocate fixed addr.");
   rtStream_t stream = (rtStream_t)1;
-  std::vector<uint64_t> active_mem_base_addr = ActiveMemBaseFaker(2, 1).FmBaseIndex(0).ModelIoBaseIndex(1).Build();
-  uint64_t* active_mem_base_addr_temp = mam.GetActivateMemBaseAddrs(active_mem_base_addr.size());
-  for (size_t i = 0; i < active_mem_base_addr.size(); i++) {
-    active_mem_base_addr_temp[i] = active_mem_base_addr[i];
-  }
-  
-  uint32_t up = 0;
-  ASSERT_EQ(mam.UpdateForExecute(up, stream), SUCCESS);
+  ASSERT_EQ(mam.UpdateForExecute(ActiveMemBaseFaker(2, 1).FmBaseIndex(0).ModelIoBaseIndex(1).Build(), stream), SUCCESS);
 }
 
 TEST_F(ModelArgsManagerUT, GetRtsMemoryType_HostSvm) {
@@ -1066,142 +948,6 @@ TEST_F(ModelArgsManagerUT, GenModelArgsRefreshInfosForTask) {
   free(host);
 }
 
-TEST_F(ModelArgsManagerUT, GenAddrRefreshOpKernelLaunchArgsInfo_Test) {
-  gert::GertRuntimeStub runtime_stub;
-  runtime_stub.GetTaskInfoFactoryStub().StubTaskInfo<AicoreStubTaskInfo>(RT_MODEL_TASK_KERNEL);
-  auto graph = gert::ShareGraph::BuildTwoAddNodeKnownShapeGraph();
-  graph->TopologicalSorting();
-  auto model = gert::GeModelBuilder(graph)
-                   .AddTaskDef("add1", gert::AiCoreTaskDefFaker("add1"))
-                   .AddTaskDef("add2", gert::AiCoreTaskDefFaker("add2"))
-                   .Build();
-
-  auto davinci_model = DavinciModelFaker()
-                           .SetFmRefreshable(true)
-                           .GeModel(model)
-                           .GenerateSymbolForTaskInfoFaker(&(runtime_stub.GetTaskInfoFactoryStub()))
-                           .Build();
-  //davinci_model.init();
-  ModelArgsManager mam(davinci_model.get());
-  std::vector<TaskInfoPtr> task_list;
-  ASSERT_EQ(mam.Init(*(model->GetModelTaskDefPtr()), &task_list), SUCCESS);
-  dlog_setlevel(0,0,1);
-
-  TaskArgsRefreshInfo info_high_32_bit = {
-      0,
-      0,
-      0,
-      0,
-      ArgsPlacement::kArgsPlacementHbm,
-      ArgsFormatPolicy::kAddrHigh32Bit
-  };
-
-  TaskArgsRefreshInfo info_low_32_bit = {
-      0,
-      0x20,
-      0,
-      0x20,
-      ArgsPlacement::kArgsPlacementHbm,
-      ArgsFormatPolicy::kAddrLow32Bit
-  };
-
-  TaskArgsRefreshInfo info_all = {
-      1,
-      0x8,
-      1,
-      0x8,
-      ArgsPlacement::kArgsPlacementHbm,
-      ArgsFormatPolicy::kAddrAll
-  };
-
-  std::vector<TaskArgsRefreshInfo> infos;
-  infos.emplace_back(std::move(info_high_32_bit));
-  infos.emplace_back(std::move(info_low_32_bit));
-  infos.emplace_back(std::move(info_all));
-  mam.allocation_ids_to_model_args_refresh_infos_addr_all.resize(infos.size());
-  mam.allocation_ids_to_model_args_refresh_infos_addr_high_32bit.resize(infos.size());
-  mam.allocation_ids_to_model_args_refresh_infos_addr_low_32bit.resize(infos.size());
-  PisToArgs args;
-  args[0].dev_addr = mam.model_args_[0].model_args_device_addr.Get();
-  args[0U].host_addr = mam.model_args_[0].model_args_host_addr.get();
-  args[0].len = 1024;
-
-  auto node = BuildTestNode();
-  uint64_t offset_num = 5;
-  ASSERT_EQ(mam.GenModelArgsRefreshInfosForTask(infos, args, node), SUCCESS);
-  mam.model_args_len_[0] = 40;
-  //ASSERT_EQ(mam.GenAddrRefreshOpKernelLaunchArgsInfo(pls), SUCCESS);
-  ASSERT_EQ(mam.GenKernelLaunchArgs(offset_num), SUCCESS);
-  ASSERT_EQ(mam.GenAddrRefreshIndexAndOffset(offset_num), SUCCESS);
-  dlog_setlevel(0,3,1);
-}
-
-TEST_F(ModelArgsManagerUT, GenKernelLaunchArgs_with_300_modelio_Test) {
-  gert::GertRuntimeStub runtime_stub;
-  runtime_stub.GetTaskInfoFactoryStub().StubTaskInfo<AicoreStubTaskInfo>(RT_MODEL_TASK_KERNEL);
-  auto graph = gert::ShareGraph::BuildTwoAddNodeKnownShapeGraph();
-  graph->TopologicalSorting();
-  auto model = gert::GeModelBuilder(graph)
-                   .AddTaskDef("add1", gert::AiCoreTaskDefFaker("add1"))
-                   .AddTaskDef("add2", gert::AiCoreTaskDefFaker("add2"))
-                   .Build();
-
-  auto davinci_model = DavinciModelFaker()
-                           .SetFmRefreshable(true)
-                           .GeModel(model)
-                           .GenerateSymbolForTaskInfoFaker(&(runtime_stub.GetTaskInfoFactoryStub()))
-                           .Build();
-  //davinci_model.init();
-  ModelArgsManager mam(davinci_model.get());
-  std::vector<TaskInfoPtr> task_list;
-  ASSERT_EQ(mam.Init(*(model->GetModelTaskDefPtr()), &task_list), SUCCESS);
-
-  TaskArgsRefreshInfo info_high_32_bit = {
-      0,
-      0,
-      0,
-      0,
-      ArgsPlacement::kArgsPlacementHbm,
-      ArgsFormatPolicy::kAddrHigh32Bit
-  };
-
-  TaskArgsRefreshInfo info_low_32_bit = {
-      0,
-      0x4,
-      0,
-      0x4,
-      ArgsPlacement::kArgsPlacementHbm,
-      ArgsFormatPolicy::kAddrLow32Bit
-  };
-
-  TaskArgsRefreshInfo info_all = {
-      1,
-      0x8,
-      1,
-      0x8,
-      ArgsPlacement::kArgsPlacementHbm,
-      ArgsFormatPolicy::kAddrAll
-  };
-
-  std::vector<TaskArgsRefreshInfo> infos;
-  infos.emplace_back(std::move(info_high_32_bit));
-  infos.emplace_back(std::move(info_low_32_bit));
-  infos.emplace_back(std::move(info_all));
-  mam.allocation_ids_to_model_args_refresh_infos_addr_all.resize(infos.size());
-  mam.allocation_ids_to_model_args_refresh_infos_addr_high_32bit.resize(infos.size());
-  mam.allocation_ids_to_model_args_refresh_infos_addr_low_32bit.resize(infos.size());
-  PisToArgs args;
-  args[0].dev_addr = mam.model_args_[0].model_args_device_addr.Get();
-  args[0U].host_addr = mam.model_args_[0].model_args_host_addr.get();
-  args[0].len = 1024;
-
-  auto node = BuildTestNode();
-  uint64_t offset_num = 300;
-  mam.davinci_model_->logical_mem_allocations_.resize(300);
-  //ArgsPlacement pls = ArgsPlacement::kArgsPlacementHbm;
-  ASSERT_EQ(mam.GenKernelLaunchArgs(offset_num), SUCCESS);
-}
-
 TEST_F(ModelArgsManagerUT, GenAllocationToIowPaRemapInfos_TaskNoSupportPaRemap) {
   gert::GertRuntimeStub runtime_stub;
   runtime_stub.GetTaskInfoFactoryStub().StubTaskInfo<AicoreStubTaskInfo>(RT_MODEL_TASK_KERNEL);
@@ -1232,14 +978,8 @@ TEST_F(ModelArgsManagerUT, GenAllocationToIowPaRemapInfos_TaskNoSupportPaRemap) 
   ASSERT_EQ(mam.allocation_ids_to_iow_pa_remap_infos_[4].size(), 0UL); // absolute
 
   rtStream_t stream = (rtStream_t)1;
-  std::vector<uint64_t> active_mem_base_addr = ActiveMemBaseFaker(2, 1).FmBaseIndex(0).ModelIoBaseIndex(1).Build();
-  uint64_t* active_mem_base_addr_temp = mam.GetActivateMemBaseAddrs(active_mem_base_addr.size());
-  for (size_t i = 0; i < active_mem_base_addr.size(); i++) {
-    active_mem_base_addr_temp[i] = active_mem_base_addr[i];
-  }
-  
-  uint32_t up = 3;
-  ASSERT_EQ(mam.UpdateForExecute(up, stream), SUCCESS);
+  std::vector<uint64_t> active_mem_base_addr = ActiveMemBaseFaker(2, 1).FmBaseIndex(0).ModelIoBaseIndex(2).Build();
+  ASSERT_EQ(mam.UpdateForExecute(active_mem_base_addr, stream), SUCCESS);
 
   uint64_t va = mam.last_bases_[0]; //fm allocation
   uint64_t va_len = mam.id_to_len_[0];
@@ -1328,12 +1068,7 @@ TEST_F(ModelArgsManagerUT, PaRemapped_VaCrossOverWithNoTensor) {
   // absolute
   mam.last_bases_.emplace_back(0UL);
   mam.id_to_len_.emplace_back(0xFFFFFFFFFFFFFFFFUL);
-  
-  for (size_t i = 0; i < mam.last_bases_.size(); i++) {
-    auto active_mem_base_ptr =
-      mam.GetActivateMemBaseAddrs(mam.davinci_model_->GetLogicalMemAllocation().size());
-    active_mem_base_ptr[i] =  mam.last_bases_[i];
-  }
+
   // va [200, 300)
   std::vector<std::pair<uint64_t, uint64_t>> overlap_range;
   ASSERT_EQ(mam.PaRemapped(200, 0, 100, overlap_range), SUCCESS);
@@ -1392,12 +1127,7 @@ TEST_F(ModelArgsManagerUT, PaRemapped_VaRightCrossOver) {
   mam.allocation_ids_to_iow_pa_remap_infos_[0].insert({nullptr, 0U, 0UL, 30UL, PaRemapPolicy::KNoSupport});
   // tensor [230, 260)
   mam.allocation_ids_to_iow_pa_remap_infos_[0].insert({nullptr, 0U, 30UL, 30UL, PaRemapPolicy::KNoSupport});
-  
-  for (size_t i = 0; i < mam.last_bases_.size(); i++) {
-    auto active_mem_base_ptr =
-      mam.GetActivateMemBaseAddrs(mam.davinci_model_->GetLogicalMemAllocation().size());
-    active_mem_base_ptr[i] =  mam.last_bases_[i];
-  }
+
   // va [100, 250)
   std::vector<std::pair<uint64_t, uint64_t>> overlap_range;
   ASSERT_EQ(mam.PaRemapped(100, 0, 150, overlap_range), FAILED);
@@ -1453,12 +1183,6 @@ TEST_F(ModelArgsManagerUT, PaRemapped_VaAllCrossOver) {
   mam.allocation_ids_to_iow_pa_remap_infos_[0].insert({nullptr, 0U, 120UL, 40UL, PaRemapPolicy::KNoSupport});
   // tensor [250, 290)
   mam.allocation_ids_to_iow_pa_remap_infos_[0].insert({nullptr, 0U, 250UL, 40UL, PaRemapPolicy::KNoSupport});
-  
-  for (size_t i = 0; i < mam.last_bases_.size(); i++) {
-    auto active_mem_base_ptr =
-      mam.GetActivateMemBaseAddrs(mam.davinci_model_->GetLogicalMemAllocation().size());
-    active_mem_base_ptr[i] =  mam.last_bases_[i];
-  }
 
   // va [160, 250)
   std::vector<std::pair<uint64_t, uint64_t>> overlap_range;
@@ -1512,11 +1236,7 @@ TEST_F(ModelArgsManagerUT, PaRemapped_VaLeftCrossOverWithHalfOpen) {
   // tensor [190, 210)
   mam.allocation_ids_to_iow_pa_remap_infos_[0].insert({nullptr, 0U, 90UL, 20UL, PaRemapPolicy::KNoSupport});
 
-  for (size_t i = 0; i < mam.last_bases_.size(); i++) {
-    auto active_mem_base_ptr =
-      mam.GetActivateMemBaseAddrs(mam.davinci_model_->GetLogicalMemAllocation().size());
-    active_mem_base_ptr[i] =  mam.last_bases_[i];
-  }
+
   // va [180, 320)
   std::vector<std::pair<uint64_t, uint64_t>> overlap_range;
   ASSERT_EQ(mam.PaRemapped(180, 0, 140, overlap_range), FAILED);
@@ -1569,11 +1289,7 @@ TEST_F(ModelArgsManagerUT, PaRemapped_VaLeftCrossOver) {
   // tensor [190, 210)
   mam.allocation_ids_to_iow_pa_remap_infos_[0].insert({nullptr, 0U, 90UL, 20UL, PaRemapPolicy::KNoSupport});
 
-  for (size_t i = 0; i < mam.last_bases_.size(); i++) {
-    auto active_mem_base_ptr =
-      mam.GetActivateMemBaseAddrs(mam.davinci_model_->GetLogicalMemAllocation().size());
-    active_mem_base_ptr[i] =  mam.last_bases_[i];
-  }
+
   // va [170, 320)
   std::vector<std::pair<uint64_t, uint64_t>> overlap_range;
   ASSERT_EQ(mam.PaRemapped(170, 0, 150, overlap_range), FAILED);
@@ -1630,11 +1346,7 @@ TEST_F(ModelArgsManagerUT, PaRemapped_VaCrossOverWithMultiFm) {
   // tensor [420, 500)
   mam.allocation_ids_to_iow_pa_remap_infos_[1].insert({nullptr, 0U, 20UL, 80UL, PaRemapPolicy::KNoSupport});
 
-  for (size_t i = 0; i < mam.last_bases_.size(); i++) {
-    auto active_mem_base_ptr =
-      mam.GetActivateMemBaseAddrs(mam.davinci_model_->GetLogicalMemAllocation().size());
-    active_mem_base_ptr[i] =  mam.last_bases_[i];
-  }
+
   // va [170, 500)
   std::vector<std::pair<uint64_t, uint64_t>> overlap_range;
   ASSERT_EQ(mam.PaRemapped(170, 0, 330, overlap_range), FAILED);
@@ -1688,12 +1400,7 @@ TEST_F(ModelArgsManagerUT, PaRemapped_VaCrossOverWithAbsolute) {
 
   // tensor [500, 550)
   mam.allocation_ids_to_iow_pa_remap_infos_[1].insert({nullptr, 1U, 500UL, 50UL, PaRemapPolicy::KNoSupport});
-  
-  auto active_mem_base_ptr =
-    mam.GetActivateMemBaseAddrs(mam.davinci_model_->GetLogicalMemAllocation().size());
-  for (size_t i = 0; i < mam.last_bases_.size(); i++) {
-    active_mem_base_ptr[i] =  mam.last_bases_[i];
-  }
+
   // va [350, 600)
   std::vector<std::pair<uint64_t, uint64_t>> overlap_range;
   ASSERT_EQ(mam.PaRemapped(350, 0, 300, overlap_range), FAILED);
@@ -1747,11 +1454,6 @@ TEST_F(ModelArgsManagerUT, PaRemapped_VaAllCrossOverWithEmptyTensor) {
 
   // va [160, 250)
   std::vector<std::pair<uint64_t, uint64_t>> overlap_range;
-  auto active_mem_base_ptr =
-    mam.GetActivateMemBaseAddrs(mam.davinci_model_->GetLogicalMemAllocation().size());
-  for (size_t i = 0; i < mam.last_bases_.size(); i++) {
-    active_mem_base_ptr[i] =  mam.last_bases_[i];
-  }
   ASSERT_EQ(mam.PaRemapped(160, 0, 90, overlap_range), SUCCESS);
   ASSERT_EQ(overlap_range.size(), 1);
 };
@@ -1777,7 +1479,7 @@ TEST_F(ModelArgsManagerUT, CalculateUpdateModelParamTiling_test) {
   uint32_t active_base_len = 512 * 8;
   uint32_t index_len = 32 * 1024;
   uint32_t block_dim{0};
-  mam.CalculateUpdateModelParamTiling(active_base_len, index_len, block_dim, tiling);
+  mam.CalculateUpdateModelParamTiling(tiling, active_base_len, index_len, block_dim);
   EXPECT_EQ(tiling.totalActiveBaseTblCnt, 1024);
   EXPECT_EQ(tiling.blockCnt, 2048);
   EXPECT_EQ(tiling.tileCnt, 2048);
@@ -1787,7 +1489,7 @@ TEST_F(ModelArgsManagerUT, CalculateUpdateModelParamTiling_test) {
   EXPECT_EQ(tiling.lastTileNum, 1);
   EXPECT_EQ(block_dim, 4);
   index_len = 128 * 1024;
-  mam.CalculateUpdateModelParamTiling(active_base_len, index_len, block_dim, tiling);
+  mam.CalculateUpdateModelParamTiling(tiling, active_base_len, index_len, block_dim);
   EXPECT_EQ(tiling.totalActiveBaseTblCnt, 1024);
   EXPECT_EQ(tiling.blockCnt, 2368);
   EXPECT_EQ(tiling.tileCnt, 2368);

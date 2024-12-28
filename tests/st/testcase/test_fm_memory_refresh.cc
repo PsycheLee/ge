@@ -6760,7 +6760,6 @@ TEST_F(FmMemoryRefreshTest, GeMallocFixedMemoryByDefault_UpdateGraphFeatureMemor
   OpsKernelBuilderRegistry::GetInstance().Unregister("ops_kernel_info_hccl");
   runtime_stub.Clear();
 }
-
 /*
  * 用例描述: GE默认申请Fixed feature内存与UpdateGraphFeatureMemoryBase接口的组合场景，
  * 纯静态图，存在fixed feature memory，用户没有设置fixed地址，调用UpdateGraphFeatureMemoryBase接口，然后再RunGraph

@@ -111,13 +111,6 @@ struct ApiInfoWrapper {
   std::string op_name;
 };
 
-enum DavinciModelExecuteStage : size_t {
-    kStageBeforeH2D = 0,
-    kStageBeforeRtExecute = 1,
-    kStageAfterRtExecute = 2,
-    kStageEnd = 3,
-};
-
 enum class ExecuteMode : uint32_t {
   INITIALIZATION,
   SYNCHRONIZATION,
@@ -258,8 +251,6 @@ class DavinciModel {
 
   Status CheckRtStreamSynchronize(rtError_t rt_ret);
 
-  Status InitAddrRefreshKernelBin();
-
   /// @ingroup ge
   /// @brief Copy Input/Output/Feature mem to model for direct use.
   /// @param [in] const InputData &input_data: user input data info.
@@ -274,12 +265,12 @@ class DavinciModel {
   Status UpdateAllNodeArgs(const InputData &input_data, const OutputData &output_data,
                            const std::vector<gert::Tensor> &input_tensor,
                            const std::vector<gert::Tensor> &output_tensor);
-  
-  Status ConstructZeroCopyIoActiveBaseAddrs(const std::vector<std::pair<uint32_t, uint32_t>> &refreshable_index_to_allocation_ids,
+
+  Status ConstructZeroCopyIoActiveBaseAddrs(const std::vector<uint32_t> &indexes,
+                                            const std::vector<uint32_t> &index_to_allocation_ids,
                                             const std::vector<DataBuffer> &blobs,
                                             const std::vector<gert::Tensor> &tensors,
-                                            bool is_input, uint32_t &ret_up,
-                                            std::vector<uint32_t>& id_to_plicy); 
+                                            bool is_input, std::vector<uint64_t> &base_addrs);
 
   Status CopyInputForNoZeroCopy(const std::vector<DataBuffer> &blobs,
                                 const std::map<uint32_t, MemAllocationSlice> &copy_infos,
@@ -870,11 +861,6 @@ class DavinciModel {
   /// @brief Set copy only for No task feed NetOutput address.
   /// @return None.
   Status SetCopyOnlyOutput();
-  
-  /// @ingroup ge
-  /// @brief Record profiling time.
-  /// @return None.
-  void RecordProfileTime();
 
   /// @ingroup ge
   /// @brief Copy Input/Output/Feature mem to model for direct use.
@@ -884,11 +870,12 @@ class DavinciModel {
   Status CopyModelData(InputData &input_data, OutputData &output_data,
       const std::vector<GeTensor> &input_tensor, const std::vector<GeTensor> &output_tensor);
 
-  Status ConstructZeroCopyIoActiveBaseAddrs(std::vector<std::pair<uint32_t, uint32_t>> &refreshable_index_to_allocation_ids,
+  Status ConstructZeroCopyIoActiveBaseAddrs(const std::vector<uint32_t> &indexes,
+                                            const std::vector<uint32_t> &index_to_allocation_ids,
                                             const std::vector<DataBuffer> &blobs,
                                             const std::vector<GeTensor> &tensors,
-                                            bool is_input, uint32_t &ret_up,
-                                            std::vector<uint32_t>& id_to_plicy);
+                                            bool is_input,
+                                            std::vector<uint64_t> &base_addrs);
 
   Status UpdateAllNodeArgs(const InputData &input_data, const OutputData &output_data,
                            const std::vector<GeTensor> &input_tensor, const std::vector<GeTensor> &output_tensor);
@@ -898,12 +885,8 @@ class DavinciModel {
   Status CopyOutputForNoZeroCopy(const std::vector<GeTensor> &output_tensor,
                                  const std::vector<DataBuffer> &blobs,
                                  const std::map<uint32_t, MemAllocationSlice> &copy_infos);
-  Status ConstructActiveMemBaseAddrsForKnownNode(uint32_t &ret_up,
-    const std::vector<uint64_t> &inputs, const std::vector<uint64_t> &outputs);
-
+  Status ConstructActiveMemBaseAddrs(const std::vector<uint64_t> &inputs, const std::vector<uint64_t> &outputs);
   void ConstructActiveMemBaseAddrs();
-
-  void ConstructFmActiveMemBaseAddrs(uint32_t &ret_up, std::vector<uint32_t> &active_mem_base_id_to_plicy);
 
   void FreeInnerFeatureMapMem();
 
@@ -1511,7 +1494,7 @@ class DavinciModel {
   std::vector<MemAllocation> logical_mem_allocations_;
   uint64_t fm_hit_count_{0U};
   uint64_t model_io_hit_count_{0U};
-  uint64_t* allocation_ids_to_active_base_addr_;
+  std::vector<uint64_t> allocation_ids_to_active_base_addr_;
   std::vector<std::pair<uint32_t, uint32_t>> refreshable_input_index_and_allocation_ids_;
   std::vector<std::pair<uint32_t, uint32_t>> refreshable_output_index_and_allocation_ids_;
   std::vector<std::pair<uint32_t, uint32_t>> refreshable_input_index_no_frozen_and_allocation_ids_;
@@ -1526,7 +1509,7 @@ class DavinciModel {
   std::vector<uint32_t> zero_copy_input_indexes_;               // 保存零拷贝的input indexes
   std::vector<uint32_t> zero_copy_output_indexes_;              // 保存零拷贝的output indexes
   std::vector<uint32_t> zero_copy_input_indexes_no_frozen_;    // 保存执行时需要零拷贝的output indexes
-  bool is_first_time_model_execute_ = false;
+  bool is_skip_frozen_input_index_ = false;
 
   // for input fusion h2d copy
   std::shared_ptr<uint8_t> input_merge_copy_mem_base_;  // host buffer
@@ -1574,7 +1557,6 @@ class DavinciModel {
 
   bool is_platform_infos_launched_{false};
   void *platform_infos_addr_{nullptr};
-  bool is_dump_to_std_enable_ = false;
 
   struct ModelDevMemStatistic {
     uint64_t alloc_size;
@@ -1583,7 +1565,6 @@ class DavinciModel {
 
   ModelDevMemStatistic dev_mem_statistic_{};
   bool support_extend_memory_full_{false};
-  std::chrono::time_point<std::chrono::system_clock> davinci_model_stage_time_[kStageEnd]{};
 };
 }  // namespace ge
 #endif  // GE_GRAPH_LOAD_NEW_MODEL_MANAGER_DAVINCI_MODEL_H_

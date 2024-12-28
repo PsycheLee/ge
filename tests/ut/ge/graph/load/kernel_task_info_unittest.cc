@@ -1602,17 +1602,13 @@ TEST_F(UtestKernelTaskInfo, kernel_task_info_update_args_te) {
   kernel_task_info.kernel_type_ = ccKernelType::TE;
   kernel_task_info.davinci_model_ = &model;
   kernel_task_info.op_desc_ = CreateOpDesc("FrameworkOp", "FrameworkOp");
-  std::vector<uint64_t> active_base_addr;
-  active_base_addr.resize(model.logical_mem_allocations_.size());
-  for (size_t i = 0; i < model.logical_mem_allocations_.size(); i++) {
-    active_base_addr.emplace_back(model.allocation_ids_to_active_base_addr_[i]);
-  }
-  EXPECT_EQ(kernel_task_info.UpdateHostArgs(active_base_addr, nullptr, 0), SUCCESS);
+
+  EXPECT_EQ(kernel_task_info.UpdateHostArgs(model.allocation_ids_to_active_base_addr_, nullptr, 0), SUCCESS);
   model.SetFeatureBaseRefreshable(true);
-  EXPECT_EQ(kernel_task_info.UpdateHostArgs(active_base_addr, nullptr, 0), SUCCESS);
+  EXPECT_EQ(kernel_task_info.UpdateHostArgs(model.allocation_ids_to_active_base_addr_, nullptr, 0), SUCCESS);
   kernel_task_info.kernel_type_ = ccKernelType::AI_CPU;
   kernel_task_info.args_size_ = 8;
-  EXPECT_NE(kernel_task_info.UpdateHostArgs(active_base_addr, nullptr, 0), SUCCESS);
+  EXPECT_NE(kernel_task_info.UpdateHostArgs(model.allocation_ids_to_active_base_addr_, nullptr, 0), SUCCESS);
 }
 
 TEST_F(UtestKernelTaskInfo, kernel_task_info_update_args_aicpu) {
@@ -1628,17 +1624,12 @@ TEST_F(UtestKernelTaskInfo, kernel_task_info_update_args_aicpu) {
   rtMalloc(&kernel_task_info.args_, kernel_task_info.args_size_, RT_MEMORY_HBM, GE_MODULE_NAME_U16);
   kernel_task_info.args_io_addrs_updater_.v_mem_allocation_id_and_offset_.push_back({0,0});
   kernel_task_info.args_io_addrs_updater_.v_mem_allocation_id_and_offset_.push_back({1,1});
-  std::vector<uint64_t> active_base_addr;
-  active_base_addr.resize(model.logical_mem_allocations_.size());
-  for (size_t i = 0; i < model.logical_mem_allocations_.size(); i++) {
-    active_base_addr.emplace_back(model.allocation_ids_to_active_base_addr_[i]);
-  }
-  active_base_addr.push_back(100);
-  active_base_addr.push_back(200);
+  model.allocation_ids_to_active_base_addr_.push_back(100);
+  model.allocation_ids_to_active_base_addr_.push_back(200);
   std::vector<uint64_t> args(2U, 0U);
-  EXPECT_EQ(kernel_task_info.UpdateHostArgs(active_base_addr, args.data(), 128), SUCCESS);
+  EXPECT_EQ(kernel_task_info.UpdateHostArgs(model.allocation_ids_to_active_base_addr_, args.data(), 128), SUCCESS);
   model.SetFeatureBaseRefreshable(true);
-  EXPECT_EQ(kernel_task_info.UpdateHostArgs(active_base_addr, args.data(), 128), SUCCESS);
+  EXPECT_EQ(kernel_task_info.UpdateHostArgs(model.allocation_ids_to_active_base_addr_, args.data(), 128), SUCCESS);
   rtFree((void*)kernel_task_info.args_);
 }
 
@@ -1824,21 +1815,16 @@ TEST_F(UtestKernelTaskInfo, CopyNoncontinuousArgs_Invalid) {
   kernel_task_info.op_desc_ = CreateOpDesc("FrameworkOp", "FrameworkOp");
   kernel_task_info.args_size_ = 2 * sizeof(int64_t);
   kernel_task_info.args_addr_.resize(kernel_task_info.args_size_);
-  std::vector<uint64_t> active_base_addr;
-  active_base_addr.resize(model.logical_mem_allocations_.size());
-  for (size_t i = 0; i < model.logical_mem_allocations_.size(); i++) {
-    active_base_addr.emplace_back(model.allocation_ids_to_active_base_addr_[i]);
-  }
-  active_base_addr.push_back(12405233);
-  active_base_addr.push_back(12406543);
-  active_base_addr.push_back(12405409);
+  model.allocation_ids_to_active_base_addr_.push_back(12405233);
+  model.allocation_ids_to_active_base_addr_.push_back(12406543);
+  model.allocation_ids_to_active_base_addr_.push_back(12405409);
   MemAllocationAndOffset v1 = {0, 120};
   MemAllocationAndOffset v2 = {2, 0};
   kernel_task_info.args_io_addrs_updater_.v_mem_allocation_id_and_offset_.push_back(v1);
   kernel_task_info.args_io_addrs_updater_.v_mem_allocation_id_and_offset_.push_back(v2);
   std::vector<int64_t> host_args({0,0});
   uint16_t offset = 0;
-  auto ret = kernel_task_info.UpdateNoncontinuousArgs(offset, active_base_addr,
+  auto ret = kernel_task_info.UpdateNoncontinuousArgs(offset, model.allocation_ids_to_active_base_addr_,
       static_cast<void *>(host_args.data()), 2 * sizeof(int64_t));
   EXPECT_EQ(ret, SUCCESS);
 }
@@ -2138,8 +2124,7 @@ TEST_F(UtestKernelTaskInfo, soft_sync_op_tiling) {
   model.operator_list_[op_desc->GetId()] = operator_info;
   op_desc->SetWorkspace({1308});   // offset
   op_desc->SetWorkspaceBytes({150});    // length
-  
-  model.args_manager_.GetActivateMemBaseAddrs(model.logical_mem_allocations_.size());
+
   {
     EXPECT_EQ(model.InitTaskInfo(model_task_def), SUCCESS);
     EXPECT_EQ(model.DistributeTask(model_task_def), SUCCESS);
@@ -2324,8 +2309,7 @@ TEST_F(UtestKernelTaskInfo, No_soft_sync_op_with_2_tasks) {
   model.ge_model_->SetGraph(graph);
   auto operator_info = std::make_shared<Operator>(OpDescUtils::CreateOperatorFromNode(node));
   model.operator_list_[op_desc->GetId()] = operator_info;
-  
-  model.args_manager_.GetActivateMemBaseAddrs(model.logical_mem_allocations_.size());
+
   EXPECT_EQ(model.InitTaskInfo(model_task_def), SUCCESS);
   EXPECT_EQ(model.task_list_.size(), 2);
 
@@ -2427,8 +2411,7 @@ TEST_F(UtestKernelTaskInfo, static_shape_reuse_binary) {
   model.ge_model_->SetGraph(graph);
   auto operator_info = std::make_shared<Operator>(OpDescUtils::CreateOperatorFromNode(node));
   model.operator_list_[op_desc->GetId()] = operator_info;
-  
-  model.args_manager_.GetActivateMemBaseAddrs(model.logical_mem_allocations_.size());
+
   {
     EXPECT_EQ(model.InitTaskInfo(model_task_def), SUCCESS);
     EXPECT_EQ(model.DistributeTask(model_task_def), SUCCESS);
@@ -2517,8 +2500,7 @@ TEST_F(UtestKernelTaskInfo, static_shape_reuse_binary_with_ori_op_para_size) {
   model.ge_model_->SetGraph(graph);
   auto operator_info = std::make_shared<Operator>(OpDescUtils::CreateOperatorFromNode(node));
   model.operator_list_[op_desc->GetId()] = operator_info;
-  
-  model.args_manager_.GetActivateMemBaseAddrs(model.logical_mem_allocations_.size());
+
   {
     EXPECT_EQ(model.InitTaskInfo(model_task_def), SUCCESS);
     EXPECT_EQ(model.DistributeTask(model_task_def), SUCCESS);
@@ -2614,8 +2596,7 @@ TEST_F(UtestKernelTaskInfo, static_shape_reuse_binary_vectorcore) {
   model.ge_model_->SetGraph(graph);
   auto operator_info = std::make_shared<Operator>(OpDescUtils::CreateOperatorFromNode(node));
   model.operator_list_[op_desc->GetId()] = operator_info;
-   
-  model.args_manager_.GetActivateMemBaseAddrs(model.logical_mem_allocations_.size());
+
   {
     EXPECT_EQ(model.InitTaskInfo(model_task_def), SUCCESS);
     EXPECT_EQ(model.DistributeTask(model_task_def), SUCCESS);
@@ -2732,7 +2713,6 @@ TEST_F(UtestKernelTaskInfo, static_shape_reuse_binary_atomic) {
   kernel_task_info.davinci_model_ = &model;
   EXPECT_EQ(kernel_task_info.CopyTilingDataIfNeeded(), SUCCESS);
   EXPECT_TRUE(kernel_task_info.has_tiling_);
-  model.args_manager_.GetActivateMemBaseAddrs(model.logical_mem_allocations_.size());
   {
     EXPECT_EQ(model.InitTaskInfo(model_task_def), SUCCESS);
     EXPECT_EQ(model.DistributeTask(model_task_def), SUCCESS);
@@ -2842,21 +2822,16 @@ TEST_F(UtestKernelTaskInfo, CopyNoncontinuousArgs_Succes) {
   kernel_task_info.op_desc_ = CreateOpDesc("FrameworkOp", "FrameworkOp");
   kernel_task_info.args_addr_.resize(2 * sizeof(uint64_t));
   kernel_task_info.args_size_ = 2 * sizeof(uint64_t);
-  std::vector<uint64_t> active_base_addr;
-  active_base_addr.resize(model.logical_mem_allocations_.size());
-  for (size_t i = 0; i < model.logical_mem_allocations_.size(); i++) {
-    active_base_addr.emplace_back(model.allocation_ids_to_active_base_addr_[i]);
-  }
-  active_base_addr.push_back(12405233);
-  active_base_addr.push_back(12406543);
-  active_base_addr.push_back(12405409);
+  model.allocation_ids_to_active_base_addr_.push_back(12405233);
+  model.allocation_ids_to_active_base_addr_.push_back(12406543);
+  model.allocation_ids_to_active_base_addr_.push_back(12405409);
   MemAllocationAndOffset v1 = {0, 120};
   MemAllocationAndOffset v2 = {2, 0};
   kernel_task_info.args_io_addrs_updater_.v_mem_allocation_id_and_offset_.push_back(v1);
   kernel_task_info.args_io_addrs_updater_.v_mem_allocation_id_and_offset_.push_back(v2);
   std::vector<int64_t> host_args({0,0});
   uint16_t offset = 0;
-  auto ret = kernel_task_info.UpdateNoncontinuousArgs(offset, active_base_addr,
+  auto ret = kernel_task_info.UpdateNoncontinuousArgs(offset, model.allocation_ids_to_active_base_addr_,
       static_cast<void *>(host_args.data()), 2 * sizeof(int64_t));
   EXPECT_EQ(ret, SUCCESS);
 }

@@ -42,14 +42,11 @@ namespace {
   constexpr uint32_t kTilingFactor1 = 8U;
   constexpr uint32_t kTilingFactor2 = 2U;
   constexpr uint32_t kTilingFactor3 = 6U;
+  constexpr uint32_t kAlign32B = 32;
   constexpr uint32_t kAlign256B = 64;
   constexpr uint32_t kUBLen = 183 * 1024;
-  constexpr uint32_t kRtsLitePcieBarCopySize = 1024U;
-  constexpr uint32_t kKernelLaunchArgOffset2 = 16;
   constexpr uint32_t kBufferNum = 2;
   constexpr uint32_t kBufferFactor = 31;
-  constexpr uint32_t kUpdateVersionH2d = 2;
-  constexpr uint32_t kUpdateVersionKernelLaunch = 3;
   constexpr const ge::char_t *kCoreTypeAIV = "AIV";
 }
 namespace ge {
@@ -227,7 +224,6 @@ ModelArgsManager::~ModelArgsManager() noexcept = default;
 Status ModelArgsManager::Init(domi::ModelTaskDef &model_task_def, std::vector<TaskInfoPtr> *task_list_ptr) {
   GE_ASSERT_NOTNULL(task_list_ptr);
   task_list_ptr_ = task_list_ptr;
-  logLevel_ = dlog_getlevel(GE_MODULE_NAME, nullptr);
   return InitTaskInfoV2(model_task_def);
 }
 
@@ -284,13 +280,7 @@ Status ModelArgsManager::PaRemapped(const uint64_t va, const uint64_t new_pa, co
   uint64_t flag = kUnknown;
   GE_ASSERT_TRUE(((last_bases_.size()) > 0U && (id_to_len_.size() == last_bases_.size())),
     "len list size %zu, base list size %zu", id_to_len_.size(), last_bases_.size());
-  const size_t active_mem_base_len = last_bases_.size();
-  auto active_mem_base_addr = GetActivateMemBaseAddrs(active_mem_base_len);
-  for (size_t i = 0; i < active_mem_base_len; i++) {
-    if (last_bases_[i] != active_mem_base_addr[i]) {
-      last_bases_[i] = active_mem_base_addr[i];
-    }
-  }
+
   size_t absolute_mem_id = id_to_len_.size() - 1U;
   for (size_t id = 0U; id < id_to_len_.size(); id++) {
     std::pair<uint64_t, uint64_t> allocation_range(last_bases_[id], last_bases_[id] + id_to_len_[id]); // 左闭右开
@@ -369,8 +359,8 @@ Status ModelArgsManager::PaRemapped(const uint64_t va, const uint64_t new_pa, co
   }
 }
 
-Status ModelArgsManager::CalculateUpdateModelParamTiling(uint32_t active_base_len, uint32_t index_len,
-    uint32_t &block_dim, UpdateModelParamTilingData &tiling) {
+Status ModelArgsManager::CalculateUpdateModelParamTiling(UpdateModelParamTilingData &tiling, uint32_t active_base_len,
+                                                         uint32_t index_len, uint32_t &block_dim) const {
   GE_ASSERT_TRUE(CalculateBlockDim(index_len, block_dim) == SUCCESS, "CalculateBlockDim failed.");
   tiling.totalActiveBaseTblCnt = AlignUp(active_base_len, kAlign32B) / sizeof(uint32_t);
   uint32_t total_cnt = index_len / sizeof(uint32_t);
@@ -380,152 +370,14 @@ Status ModelArgsManager::CalculateUpdateModelParamTiling(uint32_t active_base_le
 
   tiling.blockCnt = AlignUp(MathCeil(total_cnt, block_dim), kAlign256B);
   block_dim = MathCeil(total_cnt, tiling.blockCnt);
-  
-  uint32_t last_block_cnt_ori = total_cnt - tiling.blockCnt * (block_dim - 1);
+
   uint32_t last_block_cnt = AlignUp(total_cnt - tiling.blockCnt * (block_dim - 1), kAlign256B);
-  tiling.tileNum = static_cast<uint16_t>(MathCeil(tiling.blockCnt, max_tile_cnt));
+  tiling.tileNum = MathCeil(tiling.blockCnt, max_tile_cnt);
   tiling.tileCnt = AlignUp(MathCeil(tiling.blockCnt, tiling.tileNum), kAlign256B);
-  tiling.lastTileNum = static_cast<uint16_t>(MathCeil(last_block_cnt, tiling.tileCnt));
+  tiling.lastTileNum = MathCeil(last_block_cnt, tiling.tileCnt);
 
   tiling.tailCnt = tiling.blockCnt - tiling.tileCnt * (tiling.tileNum - 1);
   tiling.lastTailCnt = last_block_cnt - tiling.tileCnt * (tiling.lastTileNum - 1);
-  tiling.lastTailCntOri = last_block_cnt_ori - tiling.tileCnt * (tiling.lastTileNum - 1);
-
-  return SUCCESS;
-}
-
-Status ModelArgsManager::GenAddrRefreshIndexAndOffset(uint64_t &offset_num) {
-  // 申请offset 和 index表的host地址
-  // index为uint32类型，offset为uint64，在算子侧统一uint32计算，因此index需要乘2获取正确的offset地址
-  uint8_t index_mutiples = sizeof(uint64_t) / sizeof(uint32_t);
-  auto model_args_host_offset = ge::MakeUnique<uint64_t[]>(static_cast<size_t>(offset_num));
-  auto model_args_host_index = ge::MakeUnique<uint32_t[]>(index_mutiples * static_cast<size_t>(offset_num));   
-  
-  // offset的device表
-  void *dev_offset = nullptr;
-  GE_ASSERT_RT_OK(rtMalloc(&dev_offset, static_cast<uint64_t>(offset_num) * sizeof(uint64_t),
-    GetRtsMemoryType(ArgsPlacement::kArgsPlacementHbm, static_cast<uint64_t>(offset_num) * sizeof(uint64_t)), GE_MODULE_NAME_U16));
-  model_args_device_offset_.Reset(PtrToValue(dev_offset));
-  
-  // index的device表
-  void *dev_index = nullptr;
-  GE_ASSERT_RT_OK(rtMalloc(&dev_index, static_cast<uint32_t>(offset_num) * sizeof(uint64_t),
-    GetRtsMemoryType(ArgsPlacement::kArgsPlacementHbm, static_cast<uint64_t>(offset_num) * sizeof(uint64_t)), GE_MODULE_NAME_U16));
-  model_args_device_index_.Reset(PtrToValue(dev_index));
-  
-  // 算子的workspace参数
-  void *workspace_addr = nullptr;
-  GE_ASSERT_RT_OK(rtMalloc(&workspace_addr, sizeof(uint64_t),
-    GetRtsMemoryType(ArgsPlacement::kArgsPlacementHbm, static_cast<uint64_t>(offset_num) * sizeof(uint64_t)), GE_MODULE_NAME_U16));
-  workspace_addr_device_.Reset(PtrToValue(workspace_addr));
-  std::set<uint64_t> io_index_set;
-
-  // index和offset的host表赋值，可刷新部分赋值
-  for (auto item : allocation_ids_to_model_args_refresh_infos_addr_all) {
-    for (const auto &info : item) {
-      GE_ASSERT_TRUE(info.device_args_addr % sizeof(uint64_t) == 0);
-      uint64_t io_index = (info.device_args_addr - model_args_[0].model_args_device_addr.Get()) / sizeof(uint64_t);
-      if (io_index <= offset_num) {
-        model_args_host_offset[io_index] = info.offset;
-        // index为uint32_t类型，且在算子侧，以uint8_t进行计算，也因此需要转换为uint8_t的index并压栈两次
-        // 
-        model_args_host_index[index_mutiples * io_index] = index_mutiples * info.id * sizeof(uint32_t);
-        model_args_host_index[index_mutiples * io_index + 1] = (index_mutiples * info.id + 1) * sizeof(uint32_t);
-        io_index_set.insert(io_index);
-      }
-    }
-  }
-
-  for (auto item : allocation_ids_to_model_args_refresh_infos_addr_low_32bit) {
-    for (const auto &info : item) {
-      GE_ASSERT_TRUE(info.device_args_addr % sizeof(uint64_t) == 0);
-      uint64_t io_index = (info.device_args_addr - model_args_[0].model_args_device_addr.Get()) / sizeof(uint64_t);
-      if (io_index <= offset_num) {
-        // index为uint32_t类型，且在算子侧，以uint8_t进行计算，也因此需要转换为uint8_t的index并压栈两次
-        model_args_host_index[index_mutiples * io_index] = index_mutiples * info.id * sizeof(uint32_t);
-        io_index_set.insert(io_index);
-      }
-    }
-  }
-
-  for (auto item : allocation_ids_to_model_args_refresh_infos_addr_high_32bit) {
-    for (const auto &info : item) {
-      uint64_t io_index = (info.device_args_addr - model_args_[0].model_args_device_addr.Get()) / sizeof(uint64_t);
-      if (io_index <= offset_num) {
-        model_args_host_offset[io_index] = info.offset;
-        // index压栈两次
-        model_args_host_index[index_mutiples * io_index + 1] = (index_mutiples * info.id + 1) * sizeof(uint32_t);
-      }
-    }
-  }
-  // index和offset的host表赋值，不可刷新部分赋值
-  for (size_t i = 0; i < offset_num; i++) {
-    if (io_index_set.count(i) == 0) {
-      model_args_host_index[index_mutiples * i] = index_mutiples * (allocation_ids_to_model_args_refresh_infos_addr_all.size() - 1) * sizeof(uint32_t);
-      model_args_host_index[index_mutiples * i + 1] = (index_mutiples * allocation_ids_to_model_args_refresh_infos_addr_all.size() - 1) * sizeof(uint32_t);
-      model_args_host_offset[i] = *(reinterpret_cast<uint64_t *>(model_args_[0].model_args_host_addr.get()) + i);
-    }
-  }
-  // 拷贝index和offset的device表
-  GE_ASSERT_RT_OK(rtMemcpy(ValueToPtr(model_args_device_offset_.Get()), offset_num * sizeof(uint64_t),
-      model_args_host_offset.get(), offset_num * sizeof(uint64_t), RT_MEMCPY_HOST_TO_DEVICE));
-  GE_ASSERT_RT_OK(rtMemcpy(ValueToPtr(model_args_device_index_.Get()), offset_num * sizeof(uint64_t),
-      model_args_host_index.get(), offset_num * sizeof(uint64_t), RT_MEMCPY_HOST_TO_DEVICE));
-  
-  // 补充args构成
-  kernel_launch_args_ptr_->model_offset_args_device_addr = model_args_device_offset_.Get();
-  kernel_launch_args_ptr_->model_index_args_device_addr =  model_args_device_index_.Get();
-  kernel_launch_args_ptr_->model_args_table_addr = model_args_[0].model_args_device_addr.Get();
-  kernel_launch_args_ptr_->workspace_addr = workspace_addr_device_.Get();
-  if (logLevel_ <= DLOG_DEBUG) {
-    for (size_t i = 0; i < offset_num; i++) {
-      GELOGD("Print GenAddrRefreshIndexAndOffset result, model args table Index is:%d, " 
-             "active mem base index is:%d, addr offset is:0x%lx", i,
-             model_args_host_index[index_mutiples * i] / sizeof(uint64_t), model_args_host_offset[i]);
-    }
-  }
-  return SUCCESS;
-}
-
-Status ModelArgsManager::GenKernelLaunchArgs(uint64_t &offset_num) {
-  // gen tiling data
-  uint64_t active_mem_base_addr_len = davinci_model_->GetLogicalMemAllocation().size() * sizeof(uint64_t);
-  uint32_t active_mem_base_addr_len_align32b = AlignUp(active_mem_base_addr_len, kAlign32B);
-  uint64_t args_size = active_mem_base_addr_len_align32b + sizeof(KernelLaunchOpArgs);
-  if (launched_args_unique_ptr_ == nullptr) {
-    GE_ASSERT_NOTNULL(GetActivateMemBaseAddrs(active_mem_base_addr_len / sizeof(uint64_t)));
-  }
-  
-  GE_ASSERT_SUCCESS(CalculateUpdateModelParamTiling(active_mem_base_addr_len_align32b, offset_num * sizeof(uint64_t),
-                                        block_dim_, kernel_launch_args_ptr_->tiling_data));
-  addr_update_op_args_.tilingDataOffset = kAddrRefreshOpParamOffset;
-  args_input_info_ptr_ = ge::MakeUnique<rtHostInputInfo_t>();
-  if (args_size <= kRtsLitePcieBarCopySize) {
-    // offset device addr | index device addr | active mem base device addr | model args table addr
-    // | workspace addr | tiling addr | tiling data host addr | active mem base host addr 
-    // kernel launch args
-    args_input_info_ptr_->addrOffset = kKernelLaunchArgOffset2;
-    args_input_info_ptr_->dataOffset = sizeof(KernelLaunchOpArgs);
-    addr_update_op_args_.hostInputInfoPtr = args_input_info_ptr_.get();
-    addr_update_op_args_.hostInputInfoNum = 1;
-    addr_update_op_args_.argsSize = args_size;
-  } else {
-    void *activate_mem_base_dev = nullptr;
-    // offset device addr | index device addr | active mem base device addr | model args table addr
-    // | workspace addr | tiling addr | tiling data host addr | active mem base host addr 
-    GE_ASSERT_RT_OK(rtMalloc(&activate_mem_base_dev, active_mem_base_addr_len_align32b,
-      GetRtsMemoryType(ArgsPlacement::kArgsPlacementHbm, active_mem_base_addr_len_align32b), GE_MODULE_NAME_U16));
-    activate_mem_base_device_addrs_dev_.Reset(PtrToValue(activate_mem_base_dev));
-    kernel_launch_args_ptr_->active_mem_base_device_addr = activate_mem_base_device_addrs_dev_.Get();
-    addr_update_op_args_.hostInputInfoNum = 0;
-    addr_update_op_args_.argsSize = sizeof(KernelLaunchOpArgs);
-  }
-  
-  addr_update_op_args_.args = static_cast<void*>(launched_args_unique_ptr_.get());
-  // tiling addr在的偏移地址
-  addr_update_op_args_.tilingAddrOffset = kAddrRefreshOpParamOffset - sizeof(uint64_t);
-  addr_update_op_args_.hasTiling = 1;
-  addr_update_op_args_.isNoNeedH2DCopy = 0;
 
   return SUCCESS;
 }
@@ -562,7 +414,9 @@ Status ModelArgsManager::InitTaskInfoV2(domi::ModelTaskDef &model_task_def) {
   ModelArgsLayoutPlannedResult planned_model_args_layout_result;
   GE_ASSERT_SUCCESS(ModelArgsLayoutPlanner(task_indexes_to_refresh_type, task_indexes_to_run_param)
                         .Plan(planned_model_args_layout_result, AddrUseFor::kAddrUseForArgs));
-  GE_ASSERT_SUCCESS(AllocModelArgs(planned_model_args_layout_result, model_args_, model_args_len_, op_refresh_placement_));
+
+  GE_ASSERT_SUCCESS(AllocModelArgs(planned_model_args_layout_result, model_args_));
+
   std::vector<PisToArgs> task_indexes_to_args;
   GE_ASSERT_SUCCESS(ConstructUpdateData(task_node_map, planned_model_args_layout_result, task_indexes_to_run_param,
                                         task_indexes_to_args));
@@ -656,14 +510,20 @@ Status ModelArgsManager::TaskArgsVa2PaAssociatedWithModelIO(rtStream_t const stm
   return SUCCESS;
 }
 
-void ModelArgsManager::UpdateHostArgs(uint64_t* active_mem_base_addr) {
+ModelArgsManager::UpdatePolicy ModelArgsManager::UpdateHostArgs(const std::vector<uint64_t> &active_mem_base_addr) {
   dfx_info_.update_addr_num = 0UL;
-  const size_t size = davinci_model_->GetLogicalMemAllocation().size();
+  if (SECUREC_UNLIKELY(!has_args_)) {
+    return kNoNeedUpdate;
+  }
+
+  uint32_t ret_up = static_cast<uint32_t>(kNoNeedUpdate);
+  const size_t size = active_mem_base_addr.size();
   for (size_t id = 0UL; id < size; id++) {
     if (active_mem_base_addr[id] == last_bases_[id]) {
       continue;
     }
 
+    ret_up = std::max(ret_up, id_to_plicy_[id]);
     for (const auto &info : allocation_ids_to_model_args_refresh_infos_addr_all[id]) {
       *(PtrToPtr<void, uint64_t>(info.host_args_addr)) = active_mem_base_addr[id] + info.offset;
       GELOGI("[Args][Updater] update model args refresh info:[%s], active addr:0x%llx.",
@@ -688,94 +548,15 @@ void ModelArgsManager::UpdateHostArgs(uint64_t* active_mem_base_addr) {
 
     last_bases_[id] = active_mem_base_addr[id];
   }
+
+  ModelArgsManager::UpdatePolicy update_policy = static_cast<ModelArgsManager::UpdatePolicy>(ret_up);
+  return ((model_io_hit_count_ == 0U) && (update_policy == kUpdateModelIo)) ? kNoNeedUpdate : update_policy;
 }
 
-void ModelArgsManager::GenModelArgsAaddrAfterDistributed() {
-  // 满足以下条件才用算子刷新
-  // 1、地址刷新算子已加载
-  // 2、只有一个placememt需要刷新且placememt有效(即只kernel launch一次算子)
-  if (stub_func_ != nullptr && model_args_.size() == 1 &&
-      op_refresh_placement_ == ArgsPlacement::kArgsPlacementHbm) {
-    uint64_t offset_num = model_args_len_[0] / sizeof(uint64_t);
-    if (offset_num > 0 && GenKernelLaunchArgs(offset_num) == SUCCESS &&
-        GenAddrRefreshIndexAndOffset(offset_num) == SUCCESS) {
-        update_version_ = kUpdateVersionKernelLaunch;
-      }
-  }
-  return;
-}
-
-void ModelArgsManager::PrintKernelLaunchArgsDfxInfo(rtStream_t const stm) {
-  uint64_t active_mem_base_addr_size = davinci_model_->GetLogicalMemAllocation().size();
-  uint64_t* active_mem_base_addr = GetActivateMemBaseAddrs(active_mem_base_addr_size);
-  for (size_t i = 0; i < active_mem_base_addr_size; i++) {
-    GELOGD("Print Kernel Launch Args, host active mem base Index is:%d, active mem base addr is:0x%lx",
-            i, active_mem_base_addr[i]);
-  }
-  
-  (void)rtStreamSynchronize(stm);
-  std::vector<uint64_t> model_args_device_addrs(model_args_len_[0] / sizeof(uint64_t), 0);
-  (void)rtMemcpy(model_args_device_addrs.data(), model_args_len_[0], ValueToPtr(model_args_[0].model_args_device_addr.Get()),
-                  model_args_len_[0], RT_MEMCPY_DEVICE_TO_HOST);
-  UpdateModelParamTilingData update_model_param_tiling_data_temp = {};
-  (void)rtMemcpy(static_cast<void*>(&update_model_param_tiling_data_temp), sizeof(UpdateModelParamTilingData),
-                 ValueToPtr(kernel_launch_args_ptr_->tiling_addr), sizeof(UpdateModelParamTilingData), RT_MEMCPY_DEVICE_TO_HOST);
-  GELOGD("Print device Tiling Data. tiling.totalActivateBaseTblCnt: %u, tiling.blockCnt:%u, tiling.tileCnt: %u , tiling.tileNum: %u, "
-    "tiling.tailCnt: %u, tiling.lastTileNum: %u, tiling.lastTailCnt: %u, block dim is %u.", 
-    update_model_param_tiling_data_temp.totalActiveBaseTblCnt,
-    update_model_param_tiling_data_temp.blockCnt, update_model_param_tiling_data_temp.tileCnt,
-    update_model_param_tiling_data_temp.tileNum, update_model_param_tiling_data_temp.tailCnt,
-    update_model_param_tiling_data_temp.lastTileNum, update_model_param_tiling_data_temp.lastTailCnt, block_dim_);
-  
-  std::vector<uint32_t> device_index_table;
-  std::vector<uint64_t> device_offset_table;
-  device_index_table.resize(model_args_len_[0] / sizeof(uint32_t));
-  device_offset_table.resize(model_args_len_[0] / sizeof(uint64_t));
-  (void)rtMemcpy(device_offset_table.data(), model_args_len_[0],
-                 ValueToPtr(kernel_launch_args_ptr_->model_offset_args_device_addr), model_args_len_[0], RT_MEMCPY_DEVICE_TO_HOST);
-  (void)rtMemcpy(device_index_table.data(), model_args_len_[0],
-                 ValueToPtr(kernel_launch_args_ptr_->model_index_args_device_addr), model_args_len_[0], RT_MEMCPY_DEVICE_TO_HOST);
-  for (size_t i = 0; i < model_args_len_[0] / sizeof(uint64_t); i++) {
-    GELOGD("Print device offset table. index:%ld, offset is:%ld, index is %d, %d.",
-          i, device_offset_table[i], device_index_table[2 * i], device_index_table[2 * i + 1]);
-  }
-
-  std::vector<uint64_t> device_active_mem_table;
-  device_active_mem_table.resize(active_mem_base_addr_size);
-  (void)rtMemcpy(device_active_mem_table.data(), active_mem_base_addr_size * sizeof(uint64_t),
-                 ValueToPtr(kernel_launch_args_ptr_->active_mem_base_device_addr), active_mem_base_addr_size * sizeof(uint64_t), RT_MEMCPY_DEVICE_TO_HOST);
-  for (size_t i = 0; i < active_mem_base_addr_size; i++) {
-    GELOGD("Print active mem base. index:%ld, value is:%ld.", i, device_active_mem_table[i]);
-  }
-  
-  GELOGD("Print kernelLaunch Op args is: model_offset_args_device_addr is:0x%lx, model_index_args_device_addr is:0x%lx,"
-         "active_mem_base_device_addr: 0x%lx, model_args_table_addr:0x%lx, workspace_addr:0x%lx, "
-         "tiling_addr:0x%lx", kernel_launch_args_ptr_->model_offset_args_device_addr,
-         kernel_launch_args_ptr_->model_index_args_device_addr, kernel_launch_args_ptr_->active_mem_base_device_addr,
-         kernel_launch_args_ptr_->model_args_table_addr, kernel_launch_args_ptr_->workspace_addr,
-         kernel_launch_args_ptr_->tiling_addr);
-
-  for (size_t j = 0; j < model_args_len_[0] / sizeof(uint64_t); j++) {
-    GELOGD("Print model args host table, model args index is:%d, model args addr is:0x%lx.",
-          j, *(reinterpret_cast<uint64_t*>(static_cast<void*>(model_args_[0].model_args_host_addr.get())) + j));
-    if (model_args_device_addrs[j] !=
-        *(reinterpret_cast<uint64_t*>(static_cast<void*>(model_args_[0].model_args_host_addr.get())) + j)) {
-      GELOGD("Print different args. Index: %ld, device addr is is :%ld, host addr is: %ld", j, model_args_device_addrs[j],
-        *(reinterpret_cast<uint64_t*>(static_cast<void*>(model_args_[0].model_args_host_addr.get())) + j));
-    }
-  }
-}
-
- Status ModelArgsManager::UpdateForExecute(uint32_t &up, rtStream_t const stm) {
+Status ModelArgsManager::UpdateForExecute(const std::vector<uint64_t> &active_mem_base_addr, rtStream_t const stm) {
   GetStageTimeInfo(kStageCalcUpdatePolicyBegin);
-  uint64_t active_mem_base_addr_len = davinci_model_->GetLogicalMemAllocation().size() * sizeof(uint64_t);
-  uint64_t* active_mem_base_addr = GetActivateMemBaseAddrs(active_mem_base_addr_len / sizeof(uint64_t));
-   if (update_version_ == 1) {
-    std::vector<uint64_t> active_mem_base_addr_vec;
-    for (size_t i = 0; i < davinci_model_->GetLogicalMemAllocation().size(); i++) {
-      active_mem_base_addr_vec.emplace_back(active_mem_base_addr[i]);
-    }
-    up_ = CalcUpdatePolicy(active_mem_base_addr_vec);
+  if (update_version_ == 1) {
+    up_ = CalcUpdatePolicy(active_mem_base_addr);
     GELOGI("Begin to update model args, policy %s, fm_hit_count 0x%lx, zero_copy_model_io_hit_count:0x%lx, va_2_pa:%d.",
           GetUpdatePolicyStr(up_), fm_hit_count_, model_io_hit_count_, static_cast<int32_t>(need_dev_va_2_pa_));
     GE_ASSERT_TRUE(up_ < kUpdatePolicyEnd);
@@ -792,55 +573,14 @@ void ModelArgsManager::PrintKernelLaunchArgsDfxInfo(rtStream_t const stm) {
                       GetUpdatePolicyStr(up_));
 
     for (const auto &update_data : model_update_data->update_datas) {
-      GE_ASSERT_SUCCESS(update_data.task_info->UpdateHostArgs(active_mem_base_addr_vec, update_data.host_args));
-    }
-  } else if (update_version_ == kUpdateVersionH2d) {
-    GetStageTimeInfo(kStageUpdateHostArgsBegin);
-    up_ = static_cast<ModelArgsManager::UpdatePolicy>(up);
-    if (SECUREC_UNLIKELY(!has_args_)) {
-      up_ = kNoNeedUpdate;
-    }
-    if (up_ != kNoNeedUpdate) {
-      UpdateHostArgs(active_mem_base_addr);
-    }
-    up_ = ((model_io_hit_count_ == 0U) && (up_ == kUpdateModelIo)) ? kNoNeedUpdate : up_;
-    if (logLevel_ <= DLOG_INFO) {
-      GELOGI("Begin to update model args, policy %s, fm_hit_count 0x%lx, model_io_hit_count:0x%lx, update_addr_num:%u, "
-           "va_2_pa:%d.", GetUpdatePolicyStr(up_), fm_hit_count_, model_io_hit_count_, dfx_info_.update_addr_num,
-           static_cast<int32_t>(need_dev_va_2_pa_));
-    }
-    
-    GE_ASSERT_TRUE(up_ < kUpdatePolicyEnd);
-    if (up_ == kNoNeedUpdate) {
-      if (need_dev_va_2_pa_ && (model_io_hit_count_ != 0UL)) {
-        GE_ASSERT_SUCCESS(TaskArgsVa2PaAssociatedWithModelIO(stm));
-      }
-      return SUCCESS;
-    }
-
-    // 更新dump info
-    if (davinci_model_->ModelNeedDump() ||            // data dump include L0
-        davinci_model_->IsDumpLayerOpModelEnable() || // data dump include L0
-        davinci_model_->GetOpDugReg() ||              // overflow dump include L0
-        gert::GlobalDumper::GetInstance()->IsEnable(gert::DumpType::kExceptionDump)) { // exception dump
-      auto &model_update_data = update_policies_to_model_data_[up_];
-      GE_ASSERT_NOTNULL(model_update_data, "Failed to update model args, policy %s does not exists",
-                        GetUpdatePolicyStr(up_));
-      for (const auto &update_data : model_update_data->update_datas) {
-        GE_ASSERT_SUCCESS(update_data.task_info->UpdateDumpInfos(update_data.host_args));
-      }
+      GE_ASSERT_SUCCESS(update_data.task_info->UpdateHostArgs(active_mem_base_addr, update_data.host_args));
     }
   } else {
-    up_ = static_cast<ModelArgsManager::UpdatePolicy>(up);
-    up_ = ((model_io_hit_count_ == 0U) && (up_ == kUpdateModelIo)) ? kNoNeedUpdate : up_;
-    if (SECUREC_UNLIKELY(!has_args_)) {
-      up_ = kNoNeedUpdate;
-    }
-    if (logLevel_ <= DLOG_INFO) {
-      GELOGI("Begin to update model args, policy %s, fm_hit_count 0x%lx, model_io_hit_count:0x%lx, update_addr_num:%u, "
-            "va_2_pa:%d.", GetUpdatePolicyStr(up_), fm_hit_count_, model_io_hit_count_, dfx_info_.update_addr_num,
-            static_cast<int32_t>(need_dev_va_2_pa_));
-    }
+    GetStageTimeInfo(kStageUpdateHostArgsBegin);
+    up_ = UpdateHostArgs(active_mem_base_addr);
+    GELOGI("Begin to update model args, policy %s, fm_hit_count 0x%lx, model_io_hit_count:0x%lx, update_addr_num:%u, "
+           "va_2_pa:%d.", GetUpdatePolicyStr(up_), fm_hit_count_, model_io_hit_count_, dfx_info_.update_addr_num,
+           static_cast<int32_t>(need_dev_va_2_pa_));
     GE_ASSERT_TRUE(up_ < kUpdatePolicyEnd);
     if (up_ == kNoNeedUpdate) {
       if (need_dev_va_2_pa_ && (model_io_hit_count_ != 0UL)) {
@@ -848,6 +588,7 @@ void ModelArgsManager::PrintKernelLaunchArgsDfxInfo(rtStream_t const stm) {
       }
       return SUCCESS;
     }
+
     // 更新dump info
     if (davinci_model_->ModelNeedDump() ||            // data dump include L0
         davinci_model_->IsDumpLayerOpModelEnable() || // data dump include L0
@@ -859,21 +600,6 @@ void ModelArgsManager::PrintKernelLaunchArgsDfxInfo(rtStream_t const stm) {
       for (const auto &update_data : model_update_data->update_datas) {
         GE_ASSERT_SUCCESS(update_data.task_info->UpdateDumpInfos(update_data.host_args));
       }
-    }
-    
-    uint32_t active_mem_base_addr_len_align32b = AlignUp(active_mem_base_addr_len, kAlign32B);
-    if (active_mem_base_addr_len_align32b >
-      kRtsLitePcieBarCopySize - kAddrRefreshOpParamOffset - sizeof(UpdateModelParamTilingData)) {
-      GE_ASSERT_RT_OK(rtMemcpyAsync(ValueToPtr(activate_mem_base_device_addrs_dev_.Get()), active_mem_base_addr_len_align32b,
-          static_cast<void*>(active_mem_base_addr), active_mem_base_addr_len_align32b, RT_MEMCPY_HOST_TO_DEVICE_EX, stm));
-    }
-
-    GE_CHK_RT_RET(rtKernelLaunchWithFlag(stub_func_, block_dim_,
-                                        &addr_update_op_args_, nullptr,
-                                        stm, 0));
-    if (logLevel_ <= DLOG_INFO) {
-      UpdateHostArgs(active_mem_base_addr);
-      PrintKernelLaunchArgsDfxInfo(stm);
     }
   }
 
@@ -881,21 +607,19 @@ void ModelArgsManager::PrintKernelLaunchArgsDfxInfo(rtStream_t const stm) {
   auto &model_update_data = update_policies_to_model_data_[up_];
   GE_ASSERT_NOTNULL(model_update_data, "Failed to update model args, policy %s does not exists",
                     GetUpdatePolicyStr(up_));
-  if (update_version_ != kUpdateVersionKernelLaunch) {
-    for (const auto &cp_data : model_update_data->h2d_copy_datas) {
-      if (davinci_model_->GetAsyncMode()) {
-        GE_ASSERT_RT_OK(rtMemcpyAsync(ValueToPtr(cp_data.device_addr), cp_data.len, cp_data.host_addr, cp_data.len,
-            RT_MEMCPY_HOST_TO_DEVICE_EX, stm));
-      } else {
-        GE_ASSERT_RT_OK(rtMemcpy(ValueToPtr(cp_data.device_addr), cp_data.len, cp_data.host_addr, cp_data.len,
-            RT_MEMCPY_HOST_TO_DEVICE));
-      }
-      if (need_dev_va_2_pa_) {
-        GE_ASSERT_RT_OK(rtDevVA2PA(cp_data.device_addr, cp_data.len, stm, davinci_model_->GetAsyncMode()));
-      }
+  for (const auto &cp_data : model_update_data->h2d_copy_datas) {
+    if (davinci_model_->GetAsyncMode()) {
+      GE_ASSERT_RT_OK(rtMemcpyAsync(ValueToPtr(cp_data.device_addr), cp_data.len, cp_data.host_addr, cp_data.len,
+          RT_MEMCPY_HOST_TO_DEVICE_EX, stm));
+    } else {
+      GE_ASSERT_RT_OK(rtMemcpy(ValueToPtr(cp_data.device_addr), cp_data.len, cp_data.host_addr, cp_data.len,
+          RT_MEMCPY_HOST_TO_DEVICE));
+    }
+    if (need_dev_va_2_pa_) {
+      GE_ASSERT_RT_OK(rtDevVA2PA(cp_data.device_addr, cp_data.len, stm, davinci_model_->GetAsyncMode()));
     }
   }
-  
+
   GetStageTimeInfo(kStageUpdateDsaSqeBegin);
   for (const auto &sqe_ud : model_update_data->seq_update_datas) {
     GE_ASSERT_RT_OK(
@@ -960,8 +684,7 @@ void ModelArgsManager::PrintDfxStatistics() {
 }
 
 Status ModelArgsManager::AllocModelArgs(const ModelArgsLayoutPlannedResult &layout,
-                                        std::vector<ModelArgs> &model_args, std::vector<uint64_t> &model_args_len,
-                                        ArgsPlacement &pls) const {
+                                        std::vector<ModelArgs> &model_args) const {
   model_args.reserve(static_cast<size_t>(ArgsPlacement::kEnd));
   for (size_t pli = 0; pli < static_cast<size_t>(ArgsPlacement::kEnd); ++pli) {
     int64_t len = 0;
@@ -995,8 +718,6 @@ Status ModelArgsManager::AllocModelArgs(const ModelArgsLayoutPlannedResult &layo
            davinci_model_->GetOmName().c_str());
 
     model_args.emplace_back(std::move(placed_model_args));
-    model_args_len.emplace_back(len);
-    pls = placed_model_args.placement;
   }
 
   return SUCCESS;
