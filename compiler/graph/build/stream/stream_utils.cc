@@ -478,4 +478,28 @@ Status StreamUtils::RefreshEventByReuseMap(
 
   return SUCCESS;
 }
+
+Status StreamUtils::TransUserStreamLabel(const ComputeGraphPtr &root_graph) {
+  GE_ASSERT_NOTNULL(root_graph);
+  for (const auto &node: root_graph->GetAllNodesPtr()) {
+    GE_ASSERT_NOTNULL(node);
+    std::string user_stream_label;
+    auto op_desc = node->GetOpDesc();
+    GE_ASSERT_NOTNULL(op_desc);
+    // todo use attr define after metadef submodule update
+    if (AttrUtils::GetStr(op_desc, "_user_stream_label", user_stream_label)) {
+      std::string inner_stream_label;
+      if (AttrUtils::GetStr(op_desc, ATTR_NAME_STREAM_LABEL,inner_stream_label)) {
+        GELOGI(
+          "Node %s(%s) has both user stream label %s and inner stream label: %s. User stream label will take effect.",
+          op_desc->GetNamePtr(), op_desc->GetTypePtr(), user_stream_label.c_str(), inner_stream_label.c_str());
+      }
+      GELOGI(
+        "Node %s(%s) has user stream label: %s. User stream label will take effect.",
+        op_desc->GetNamePtr(), op_desc->GetTypePtr(), user_stream_label.c_str());
+      AttrUtils::SetStr(node->GetOpDesc(), ATTR_NAME_STREAM_LABEL, user_stream_label);
+    }
+  }
+  return SUCCESS;
+}
 }  // namespace ge

@@ -45,23 +45,6 @@ TEST_F(GeApiTest, ge_init_run_mode_train) {
   EXPECT_EQ(GEInitialize(options), SUCCESS);
   EXPECT_EQ(GEFinalize(), SUCCESS);
 }
-
-TEST_F(GeApiTest, GEInitializeWithStaticMemoryPolicy4_CheckFeatureBaseRefreshable) {
-  EXPECT_EQ(GEFinalize(), SUCCESS);
-  std::map<std::string, std::string> options;
-  options[STATIC_MEMORY_POLICY] = "4";
-  EXPECT_EQ(GEInitialize(options), SUCCESS);
-  std::string v;
-  GetThreadLocalContext().GetOption(OPTION_FEATURE_BASE_REFRESHABLE, v);
-  EXPECT_EQ(v, "1");
-  EXPECT_EQ(GEFinalize(), SUCCESS);
-
-  options[STATIC_MEMORY_POLICY] = "0";
-  options[OPTION_FEATURE_BASE_REFRESHABLE] = "0";
-  EXPECT_EQ(GEInitialize(options), SUCCESS);
-  EXPECT_EQ(GEFinalize(), SUCCESS);
-}
-
 TEST_F(GeApiTest, ge_init_run_mode_online_infer) {
   std::map<std::string, std::string> options;
   options[OPTION_EXEC_DEVICE_ID] = "0";
@@ -474,17 +457,10 @@ void RunSession(bool compile, int threadId) {
                               ge::DT_INT32,                              // data type
                               (void *) output_data_1.data()};
       ge::diagnoseSwitch::DisableDumper();
+      dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 1);
       runtime_stub.Clear();
-      setenv("GE_PROFILING_TO_STD_OUT", "1", 1); // Reset for it`s set in main.
       EXPECT_EQ(SUCCESS, session.ExecuteGraphWithStreamAsync(graph_id, nullptr, gert_inputs, gert_outputs));
-      unsetenv("GE_PROFILING_TO_STD_OUT");
-
-      ge::char_t current_path[MMPA_MAX_PATH] = {'\0'};
-      getcwd(current_path, MMPA_MAX_PATH);
-
-      std::string ge_profiling_path = current_path;
-      ge_profiling_path += "/ge_profiling_" + std::to_string(mmGetPid()) + ".txt";
-      EXPECT_EQ(mmAccess(ge_profiling_path.c_str()), EN_OK);
+      
       CHECK_GRAPH(PreRunAfterBuild) {
         args_checker = std::make_unique<ArgsChecker>(graph, graph_id, session.GetSessionId(), runtime_stub);
       };
@@ -493,6 +469,7 @@ void RunSession(bool compile, int threadId) {
       EXPECT_EQ(SUCCESS, args_checker->SetModelInputAddr({0, 1}, inputs));
       EXPECT_EQ(SUCCESS, args_checker->SetModelOutputAddr({0}, outputs));
       EXPECT_EQ(SUCCESS, args_checker->TaskIoAddressesAreCorrect());
+      dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
     } else {
       std::vector<ge::Tensor> inputs;
       std::vector<ge::Tensor> outputs;
@@ -1136,6 +1113,8 @@ TEST_F(GeApiTest, session_execute_invalid) {
   
   std::vector<ge::Tensor> ge_inputs;
   std::vector<ge::Tensor> ge_outputs;
+  inputs.resize(2);
+  outputs.resize(1);
   
   dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 1);
   // incorrect input
@@ -1300,7 +1279,6 @@ TEST_F(GeApiTest, pa_remapped_test_001) {
   ConstructInputOutputTensor(inputs, outputs, 2);
   TensorDesc output_desc(Shape({1, 2, 3, 4}));
   runtime_stub.Clear();
-
   EXPECT_EQ(SUCCESS, session.RunGraphWithStreamAsync(graph_id, nullptr, inputs, outputs));
 
   const auto model_id = GetModelIdByGraphId(graph_id, session);

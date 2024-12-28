@@ -13,8 +13,9 @@
 
 namespace ge {
 Status NotSupportRefreshInputChecker(CheckFuncContext &context) {
-  if ((!context.graph_info.is_feature_map_refreshable) && (!context.graph_info.is_physical_memory_refreshable)) {
-    GELOGI("[MemConflict] feature map and physical memory is not refreshable."
+  if ((!context.graph_info.is_feature_map_refreshable) &&
+      (!MemLayoutConflictUtil::HasNotSupportPhysicalMemoryRefreshNode(context))) {
+    GELOGI("[MemConflict] feature map is not refreshable and does not have not-support-physical-memory-refresh node."
            " [%s][%s] and [%s][%s] do not need to insert identity.",
            context.node_a.node_->GetNamePtr(), CheckerLog::ToStr(context.type_a).c_str(),
            context.node_b.node_->GetNamePtr(), CheckerLog::ToStr(context.type_b).c_str());
@@ -71,5 +72,4 @@ REGISTER_FUNC(ANCHOR_ATTR_UNSUPPORTED_ADDRESS_REFRESH_OPERATOR_INPUT,
 REGISTER_FUNC(ANCHOR_ATTR_UNSUPPORTED_ADDRESS_REFRESH_OPERATOR_INPUT,
               ANCHOR_ATTR_NORMAL_OUTPUT,
               NotSupportRefreshInputChecker);
-
 }  // namespace ge

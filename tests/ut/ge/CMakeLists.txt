@@ -1305,6 +1305,7 @@ set(MULTI_PARTS_TEST_FILES
     "common/opdebug_register_unittest.cc"
     "graph/graph_rebuild_state_ctrl_unittest.cc"
     "graph/build/logical_stream_allocator_unittest.cc"
+    "graph/build/stream/stream_utils_unittest.cc"
     "graph/build/assign_sub_stream_pass_unittest.cc"
     "graph/build/assign_attached_stream_pass_unittest.cc"
     "graph/build/assign_attached_notify_pass_unittest.cc"

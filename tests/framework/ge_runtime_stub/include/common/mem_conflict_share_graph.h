@@ -193,20 +193,21 @@ class FeatureMapRefreshOptionGuarder {
   std::map<std::string, std::string> old_graph_options_;
 };
 
-class DynamicStaticGraphReuseMemoryOptionGuarder {
+class StaticMemoryPolicy4Guarder {
  public:
-  DynamicStaticGraphReuseMemoryOptionGuarder() {
+  StaticMemoryPolicy4Guarder() {
     old_graph_options_ = GetThreadLocalContext().GetAllGraphOptions();
     std::map<std::string, std::string> new_graph_options = old_graph_options_;
     new_graph_options[STATIC_MEMORY_POLICY] = "4";
     GetThreadLocalContext().SetGraphOption(new_graph_options);
   }
-  ~DynamicStaticGraphReuseMemoryOptionGuarder() {
+  ~StaticMemoryPolicy4Guarder() {
     GetThreadLocalContext().SetGraphOption(old_graph_options_);
   }
 
  private:
   std::map<std::string, std::string> old_graph_options_;
 };
+
 }  // namespace ge
 #endif  // AIR_CXX_MEM_CONFLICT_SHARE_GRAPH_H

@@ -96,6 +96,8 @@ class StreamUtils {
                                        std::map<NodePtr, std::vector<uint32_t>, NodeCompareKey> &node_to_send_events,
                                        std::map<NodePtr, std::vector<uint32_t>, NodeCompareKey> &node_to_recv_events);
 
+  static Status TransUserStreamLabel(const ComputeGraphPtr &root_graph);
+
  private:
   static std::mutex mutex_;
   static std::map<std::string, PriorityEnum> engine_priority_;

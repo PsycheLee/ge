@@ -690,6 +690,8 @@ Status GeExecutor::UnloadModel(const uint32_t model_id) {
     ExternalWeightManagerPool::Instance().RemoveManager(session_id);
     SessionMemAllocator<ExpandableActiveMemoryAllocator>::Instance().RemoveAllocator(session_id,
                                                                                      GetContext().DeviceId());
+    SessionMemAllocator<FixedBaseExpandableAllocator>::Instance().RemoveAllocator(session_id,
+                                                                                  GetContext().DeviceId());
     SessionMemAllocator<ActiveMemoryAllocator>::Instance().RemoveAllocator(session_id, GetContext().DeviceId());
   } else {
     const auto davinci_model = ModelManager::GetInstance().GetModel(model_id);
@@ -699,6 +701,8 @@ Status GeExecutor::UnloadModel(const uint32_t model_id) {
       gert::RtVarManagerPool::Instance().RemoveRtVarManager(session_id);
       ExternalWeightManagerPool::Instance().RemoveManager(session_id);
       SessionMemAllocator<ExpandableActiveMemoryAllocator>::Instance().RemoveAllocator(session_id,
+                                                                                       GetContext().DeviceId());
+      SessionMemAllocator<FixedBaseExpandableAllocator>::Instance().RemoveAllocator(session_id,
                                                                                        GetContext().DeviceId());
       SessionMemAllocator<ActiveMemoryAllocator>::Instance().RemoveAllocator(session_id, GetContext().DeviceId());
     }

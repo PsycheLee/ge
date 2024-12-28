@@ -65,12 +65,10 @@ public:
         uint16_t tileNum = (blockId == (blockNum - 1)) ? tiling.lastTileNum : tiling.tileNum;
         for (uint16_t i = 0; i < tileNum; i++) {
             uint32_t calCnt = tiling.tileCnt;
-            uint32_t gatherCnt = tiling.tileCnt;
             if (i == (tileNum - 1)) {
                 calCnt = (blockId == (blockNum - 1)) ? tiling.lastTailCnt : tiling.tailCnt;
-                gatherCnt = (blockId == (blockNum - 1)) ? tiling.lastTailCntOri : tiling.tailCnt;
             }
-            uint32_t halfCnt = gatherCnt / 0x2;
+            uint32_t halfCnt = calCnt / 0x2;
             // CopyIn
             AscendC::LocalTensor<uint32_t> indexLocal_ = inQueueIndex.AllocTensor<uint32_t>();
             AscendC::LocalTensor<int32_t> offsetLocal_ = inQueueOffset.AllocTensor<int32_t>();
@@ -85,14 +83,14 @@ public:
             AscendC::LocalTensor<int32_t> offsetLocal = inQueueOffset.DeQue<int32_t>();
             AscendC::LocalTensor<int32_t> modelArgsLocal = outQueueModelArgs.AllocTensor<int32_t>();
  
-            AscendC::Gather(modelArgsLocal, activeBaseLocal, indexLocal, 0, gatherCnt);
+            AscendC::Gather(modelArgsLocal, activeBaseLocal, indexLocal, 0, calCnt);
             inQueueIndex.EnQue(indexLocal);
             AscendC::LocalTensor<int32_t> indexLocal_tmp = inQueueIndex.DeQue<int32_t>();
-            AscendC::Add(modelArgsLocal, modelArgsLocal, offsetLocal, gatherCnt);
+            AscendC::Add(modelArgsLocal, modelArgsLocal, offsetLocal, calCnt);
  
-            AscendC::Adds(indexLocal_tmp, modelArgsLocal, adds_scalar, gatherCnt);
-            AscendC::Adds(offsetLocal, offsetLocal, adds_scalar, gatherCnt);
-            AscendC::Max(offsetLocal, indexLocal_tmp, offsetLocal, gatherCnt);
+            AscendC::Adds(indexLocal_tmp, modelArgsLocal, adds_scalar, calCnt);
+            AscendC::Adds(offsetLocal, offsetLocal, adds_scalar, calCnt);
+            AscendC::Max(offsetLocal, indexLocal_tmp, offsetLocal, calCnt);
  
             AscendC::LocalTensor<uint8_t> tempCompLocal = tempCompQueue.Get<uint8_t>();
             AscendC::Compare(tempCompLocal, indexLocal_tmp, offsetLocal, AscendC::CMPMODE::EQ, calCnt);
@@ -103,16 +101,16 @@ public:
  
             AscendC::LocalTensor<half> tempSelectLocal = tempSelectQueue.Get<half>();
             AscendC::Select(tempSelectLocal, tempShiftLocal, tempZeroLocal, one_scalar,
-                AscendC::SELMODE::VSEL_TENSOR_SCALAR_MODE, gatherCnt);
+                AscendC::SELMODE::VSEL_TENSOR_SCALAR_MODE, calCnt);
  
-            AscendC::Cast(indexLocal_tmp, tempSelectLocal, AscendC::RoundMode::CAST_RINT, gatherCnt);
-            AscendC::Add(modelArgsLocal, modelArgsLocal, indexLocal_tmp, gatherCnt);
+            AscendC::Cast(indexLocal_tmp, tempSelectLocal, AscendC::RoundMode::CAST_RINT, calCnt);
+            AscendC::Add(modelArgsLocal, modelArgsLocal, indexLocal_tmp, calCnt);
             inQueueIndex.FreeTensor(indexLocal_);
             inQueueOffset.FreeTensor(offsetLocal_);
             outQueueModelArgs.EnQue<int32_t>(modelArgsLocal);
             // CopyOut
             AscendC::LocalTensor<int32_t> modelArgsLocal_ = outQueueModelArgs.DeQue<int32_t>();
-            AscendC::DataCopy(modelArgsGm[i * tiling.tileCnt], modelArgsLocal_, gatherCnt);
+            AscendC::DataCopy(modelArgsGm[i * tiling.tileCnt], modelArgsLocal_, calCnt);
             outQueueModelArgs.FreeTensor(modelArgsLocal_);
         }
         inQueueActiveBase.FreeTensor(activeBaseLocal_);
