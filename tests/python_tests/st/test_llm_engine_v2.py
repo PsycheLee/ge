@@ -159,6 +159,7 @@ class LlmEngineV2St(unittest.TestCase):
         self.assertEqual(ret, LLMStatusCode.LLM_SUCCESS)
         ret, rets = llm_engine.unlink_clusters([cluster], 5000)
         self.assertEqual(ret, LLMStatusCode.LLM_SUCCESS)
+        llm_engine.check_link_status(1)
 
     def test_prompt_model(self):
         cluster_id = 0

@@ -885,6 +885,7 @@ ge::Status FlowGraphManager::ConstructFlowGraph(const std::vector<FlowDataInfo> 
   flow_graph_ = ge::MakeShared<ge::dflow::FlowGraph>((kFlowGraphNamePrefix + std::to_string(cluster_id_)).c_str());
   GE_CHECK_NOTNULL(flow_graph_);
   flow_graph_->SetInputs(inputs_operator).SetOutputs(outputs_operator);
+  flow_graph_->SetContainsNMappingNode(true);
   return ge::SUCCESS;
 }
 

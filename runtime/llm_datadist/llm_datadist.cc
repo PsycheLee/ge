@@ -33,6 +33,8 @@ class LLMDataDist::Impl {
   ge::Status AddLLMModel(const std::vector<ge::ModelBufferData> &model_buffer_datas,
                          const std::map<ge::AscendString, ge::AscendString> &options, uint64_t &model_id);
 
+  ge::Status CheckLinkStatus(uint64_t remote_cluster_id);
+
   ge::Status LinkClusters(const std::vector<ClusterInfo> &clusters, std::vector<ge::Status> &rets,
                           const int32_t timeout);
 
@@ -138,6 +140,16 @@ ge::Status LLMDataDist::Impl::AddLLMModel(
   (void) pending_model_buffer_datas_.emplace_back(model_buffer_datas);
   (void) model_options_.emplace_back(options);
   model_id = model_id_++;
+  return ge::SUCCESS;
+}
+
+ge::Status LLMDataDist::Impl::CheckLinkStatus(uint64_t remote_cluster_id){
+  GE_CHK_BOOL_RET_STATUS(is_initialized_.load(), ge::FAILED, "Llm datadist of cluster:%lu is not initialized.",
+                         cluster_id_);
+  GE_CHK_BOOL_RET_STATUS(role_ == kDecoder, ge::LLM_PARAM_INVALID,
+                         "[LLMDataDist] CheckLinkStatus can only be used by Decoder, current_role is %s, ",
+                         role_.c_str());
+  GE_CHK_STATUS_RET(llm_flow_service_->CheckLinkStatus(remote_cluster_id));
   return ge::SUCCESS;
 }
 
@@ -307,6 +319,11 @@ void LLMDataDist::LLMDataDistFinalize() {
   if (impl_ != nullptr) {
     impl_->LLMDataDistFinalize();
   }
+}
+
+ge::Status LLMDataDist::CheckLinkStatus(uint64_t remote_cluster_id){
+  GE_CHK_BOOL_RET_STATUS(impl_ != nullptr, ge::LLM_PARAM_INVALID, "impl is nullptr, check LLMDataDist construct");
+  return TransRetToLlmCodes((impl_->CheckLinkStatus(remote_cluster_id)));
 }
 
 ge::Status LLMDataDist::LinkClusters(const std::vector<ClusterInfo> &clusters, std::vector<ge::Status> &rets,

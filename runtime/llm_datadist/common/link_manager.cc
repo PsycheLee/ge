@@ -21,7 +21,6 @@ constexpr uint64_t kMillsToMicros = 1000UL;
 constexpr uint32_t kIpValidSize = 4U;
 constexpr uint32_t kIpRangeSize = 256U;
 constexpr int32_t kDefaultTimeout = 3000;
-constexpr int32_t kHostExtraTimeout = 30000;// match device timeout, 3000+3000, make sure device timeout first.
 std::string ToIp(uint32_t little_endian_decimal) {
   std::string ip;
   for (uint32_t i = 0U; i < kIpValidSize; ++i) {
@@ -77,9 +76,18 @@ void LinkManager::Initialize(const std::vector<uint32_t> &link_input_indices,
                              uint64_t cluster_id) {
   link_input_indices_ = link_input_indices;
   link_output_indices_ = link_output_indices;
+  unlink_input_indices_ = link_input_indices;
+  unlink_output_indices_ = link_output_indices;
   device_num_ = device_num;
   cluster_id_ = cluster_id;
 }
+
+void LinkManager::SetDifferentUnlinkIndices(const std::vector<uint32_t> &unlink_input_indices,
+                                            const std::vector<uint32_t> &unlink_output_indices) {
+  unlink_input_indices_ = unlink_input_indices;
+  unlink_output_indices_ = unlink_output_indices;
+}
+
 ge::Status LinkManager::PrepareLinkInfoTensors(const std::vector<ClusterInfo> &clusters,
                                                const LinkOperator operator_type, const size_t sliced_num,
                                                const int32_t timeout, bool force_flag) {
@@ -125,8 +133,8 @@ ge::Status LinkManager::PrepareLinkInfoTensors(const std::vector<ClusterInfo> &c
       inner_ip_info.remote_port = cluster.remote_ip_infos[j].port;
       GE_ASSERT_EOK(memcpy_s(ge::ValueToPtr(ip_infos_num_addr + sizeof(uint32_t) + j * sizeof(InnerIpInfo)),
                              sizeof(InnerIpInfo), &inner_ip_info, sizeof(InnerIpInfo)));
-      InnerIpInfo *ptr =
-          static_cast<InnerIpInfo *>(ge::ValueToPtr(ip_infos_num_addr + sizeof(uint32_t) + j * sizeof(InnerIpInfo)));
+      InnerIpInfo *ptr = ge::PtrToPtr<void, InnerIpInfo>(
+          ge::ValueToPtr(ip_infos_num_addr + sizeof(uint32_t) + j * sizeof(InnerIpInfo)));
       GELOGI("Link local ip:%u", ptr->local_ip);
       GELOGI("Link remote ip:%u", ptr->remote_ip);
     }
@@ -147,50 +155,53 @@ ge::Status LinkManager::ParseOutputRetStatus(const ge::Tensor &output, std::vect
   return ge::SUCCESS;
 }
 
-ge::Status LinkManager::LinkAsync(int32_t timeout) {
-  timeout = timeout < 0 ? kDefaultTimeout + kHostExtraTimeout : timeout + kHostExtraTimeout;
+ge::Status LinkManager::LinkOrUnlinkAsync(int32_t timeout, bool is_link) {
   ge::DataFlowInfo dataFlowInfo;
-  GELOGI("link_input_indices_ size:%zu, tensor size:%zu", link_input_indices_.size(), link_inputs_.size());
-  const auto ret = FeedInputs(kGraphId, link_input_indices_, link_inputs_, timeout);
+  auto input_indices = is_link ? link_input_indices_ : unlink_input_indices_;
+  GELOGI("input_indices_ size:%zu, tensor size:%zu", input_indices.size(), link_inputs_.size());
+  const auto ret = FeedInputs(kGraphId, input_indices, link_inputs_, timeout, is_link);
   GE_CHK_BOOL_RET_STATUS(ret == ge::SUCCESS, ret, "link or unlink feed data failed.");
-  GELOGI("link or unlink feed inputs successfully");
   return ge::SUCCESS;
 }
 
 ge::Status LinkManager::FeedInputs(const uint32_t graph_id,
                                    const std::vector<uint32_t> &indices,
                                    const std::vector<ge::Tensor> &inputs,
-                                   const int32_t timeout) {
-  ge::DataFlowInfo dataFlowInfo;
-  return GeApi::GetInstance().FeedDataFlowGraph(graph_id, indices, inputs, dataFlowInfo, timeout);
+                                   const int32_t timeout,
+                                   bool is_link) {
+  (void)is_link;
+  ge::DataFlowInfo data_flow_info;
+  return GeApi::GetInstance().FeedDataFlowGraph(graph_id, indices, inputs, data_flow_info, timeout);
 }
 
 ge::Status LinkManager::FetchOutputs(const uint32_t graph_id,
                                      const std::vector<uint32_t> &indices,
                                      std::vector<ge::Tensor> &outputs,
-                                     const int32_t timeout) {
+                                     int64_t timeout,
+                                     uint64_t transaction_id) {
+  (void)transaction_id;
   ge::DataFlowInfo flow_info;
   return GeApi::GetInstance().FetchDataFlowGraph(graph_id, indices, outputs, flow_info, timeout);
 }
 
-void LinkManager::HandleHostTimeout(ge::Status status, const std::vector<ge::Tensor> &outputs,
-                                    std::vector<ge::Status> &rets) const {
+void LinkManager::HandleFetchEmpty(ge::Status status, const std::vector<ge::Tensor> &outputs,
+                                   std::vector<ge::Status> &rets) const {
   // if link timeout happened in host, take it as not recoverable.
-  if ((status != ge::SUCCESS) && outputs.empty()) {
+  if (outputs.empty()) {
     for (size_t i = 0U; i < cluster_num_; ++i) {
-      rets[i] = ge::FAILED;
+      rets[i] = status;
     }
   }
 }
 
-ge::Status LinkManager::GetLinkResult(const std::vector<ClusterInfo> &clusters, int32_t timeout,
-                                      std::vector<ge::Status> &rets, std::vector<ClusterInfo> &need_rollback_clusters) {
-  timeout = timeout < 0 ? kDefaultTimeout + kHostExtraTimeout : timeout + kHostExtraTimeout;  // +3000 make sure device timeout first.
+ge::Status LinkManager::GetLinkResult(const std::vector<ClusterInfo> &clusters, int64_t timeout,
+                                      std::vector<ge::Status> &rets, std::vector<ClusterInfo> &need_rollback_clusters,
+                                      uint64_t transaction_id) {
   ge::DataFlowInfo flow_info;
   std::vector<ge::Tensor> outputs;
-  ge::Status ret = FetchOutputs(kGraphId, link_output_indices_, outputs, timeout);
   rets.resize(cluster_num_, ge::SUCCESS);
-  HandleHostTimeout(ret, outputs, rets);
+  ge::Status ret = FetchOutputs(kGraphId, link_output_indices_, outputs, timeout, transaction_id);
+  HandleFetchEmpty(ret, outputs, rets);
   GE_CHK_BOOL_RET_STATUS(ret == ge::SUCCESS, ret, "decoder graph fetch data failed.");
   // loop for device
   std::vector<size_t> rollback_indexes;
@@ -213,15 +224,14 @@ ge::Status LinkManager::GetLinkResult(const std::vector<ClusterInfo> &clusters, 
   return ret;
 }
 
-ge::Status LinkManager::GetUnLinkResult(int32_t timeout, std::vector<ge::Status> &rets) {
-  // +3000 make sure device timeout first.
-  timeout = timeout < 0 ? kDefaultTimeout + kHostExtraTimeout : timeout + kHostExtraTimeout;
+ge::Status LinkManager::GetUnLinkResult(int64_t timeout, std::vector<ge::Status> &rets, uint64_t transaction_id) {
   ge::DataFlowInfo flow_info;
   std::vector<ge::Tensor> outputs;
-  ge::Status ret = FetchOutputs(kGraphId, link_output_indices_, outputs, timeout);
+  ge::Status ret = FetchOutputs(kGraphId, unlink_input_indices_, outputs, timeout, transaction_id);
   rets.resize(cluster_num_, ge::SUCCESS);
-  HandleHostTimeout(ret, outputs, rets);
-  GE_CHK_BOOL_RET_STATUS(ret == ge::SUCCESS, ret, "decoder graph fetch data failed.");
+  HandleFetchEmpty(ret, outputs, rets);
+  GE_CHK_BOOL_RET_STATUS((ret == ge::SUCCESS) || (ret == ge::LLM_WAIT_PROC_TIMEOUT), ret,
+                         "decoder graph fetch data failed.");
   for (const auto &output : outputs) {
     std::vector<ge::Status> result;
     const auto status_ret = ParseOutputRetStatus(output, result);
@@ -250,14 +260,22 @@ ge::Status LinkManager::LinkClusters(const std::vector<ClusterInfo> &clusters, s
   const auto prepare_input_end = std::chrono::steady_clock::now();
   auto cost_in_us = std::chrono::duration_cast<std::chrono::microseconds>(prepare_input_end - link_start);
   GEEVENT("[LlmPerf] prepare link input tensor end, elapsed_us = %ld", cost_in_us.count());
-  ret = LinkAsync(timeout);
+  auto link_timeout = timeout < 0 ? kDefaultTimeout : timeout;
+  auto transaction_id = link_transaction_id_;
+  ret = LinkOrUnlinkAsync(link_timeout, true);
   GE_CHK_BOOL_RET_STATUS(ret == ge::SUCCESS, ret, "link feed input failed");
   const auto feed_end = std::chrono::steady_clock::now();
   cost_in_us = std::chrono::duration_cast<std::chrono::microseconds>(feed_end - prepare_input_end);
   GEEVENT("[LlmPerf] feed link input tensor end, elapsed_us = %ld", cost_in_us.count());
+  auto feed_time_cost = std::chrono::duration_cast<std::chrono::microseconds>(feed_end - link_start).count();
+  auto left_timeout = static_cast<int64_t>(link_timeout * kMillsToMicros);
+  GE_CHK_BOOL_RET_STATUS(feed_time_cost < left_timeout, ge::LLM_WAIT_PROC_TIMEOUT, "Feed timeout, cost:%ld, left:%ld.",
+                         feed_time_cost, left_timeout);
+  left_timeout -= feed_time_cost;
+
   std::vector<ge::Tensor> outputs;
   std::vector<ClusterInfo> need_rollback_clusters;
-  ret = GetLinkResult(clusters, timeout, rets, need_rollback_clusters);
+  ret = GetLinkResult(clusters, left_timeout, rets, need_rollback_clusters, transaction_id);
   GE_CHK_BOOL_RET_STATUS(ret == ge::SUCCESS, ret, "link fetch output failed");
   const auto link_end = std::chrono::steady_clock::now();
   cost_in_us = std::chrono::duration_cast<std::chrono::microseconds>(link_end - feed_end);
@@ -288,13 +306,21 @@ ge::Status LinkManager::UnlinkClusters(const std::vector<ClusterInfo> &clusters,
   const auto prepare_input_end = std::chrono::steady_clock::now();
   auto cost_in_us = std::chrono::duration_cast<std::chrono::microseconds>(prepare_input_end - unlink_start);
   GEEVENT("[LlmPerf] prepare unlink input tensor end, elapsed_us = %ld", cost_in_us.count());
-  ret = LinkAsync(timeout);
+  auto unlink_timeout = timeout < 0 ? kDefaultTimeout : timeout;
+  auto transaction_id = unlink_transaction_id_;
+  ret = LinkOrUnlinkAsync(unlink_timeout, false);
   GE_CHK_BOOL_RET_STATUS(ret == ge::SUCCESS, ret, "Unlink feed input failed");
   const auto feed_end = std::chrono::steady_clock::now();
   cost_in_us = std::chrono::duration_cast<std::chrono::microseconds>(feed_end - prepare_input_end);
   GEEVENT("[LlmPerf] feed unlink input tensor end, elapsed_us = %ld", cost_in_us.count());
+  auto feed_time_cost = std::chrono::duration_cast<std::chrono::microseconds>(feed_end - unlink_start).count();
+  auto left_timeout = static_cast<int64_t>(unlink_timeout * kMillsToMicros);
+  GE_CHK_BOOL_RET_STATUS(feed_time_cost < left_timeout, ge::LLM_WAIT_PROC_TIMEOUT, "Feed timeout, cost:%ld, left:%ld.",
+                         feed_time_cost, left_timeout);
+  left_timeout -= feed_time_cost;
+
   std::vector<ge::Tensor> outputs;
-  ret = GetUnLinkResult(timeout, rets);
+  ret = GetUnLinkResult(left_timeout, rets, transaction_id);
   GE_CHK_BOOL_RET_STATUS(ret == ge::SUCCESS, ret, "Unlink fetch output failed");
   const auto unlink_end = std::chrono::steady_clock::now();
   cost_in_us = std::chrono::duration_cast<std::chrono::microseconds>(unlink_end - feed_end);
