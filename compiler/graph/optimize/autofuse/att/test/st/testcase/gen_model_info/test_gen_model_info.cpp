@@ -481,7 +481,7 @@ TEST_F(TestGenModelInfo, OptionTest02) {
     options.emplace(kGenConfigType, "HighPerf");
     std::string op_name = "OpTest";
     bool res = GenTilingImpl(op_name, graphs, options);
-    EXPECT_EQ(res, true);
+    EXPECT_EQ(res, false);
 }
 
 TEST_F(TestGenModelInfo, OptionTest03) {

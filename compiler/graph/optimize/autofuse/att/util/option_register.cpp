@@ -11,80 +11,105 @@
  * limitations under the License.
  */
 #include "option_register.h"
+#include "base/att_const_values.h"
 
-void att::OptionRegister::RegisterOption(const std::string &name, const std::string &default_value, bool (*validate_func)(
-        const std::map<std::string, std::string>::iterator iter)) {
-    OptionInfo option;
-    option.name = name;
-    option.default_value = default_value;
-    option.validate_func = validate_func;
-    registered_options_.push_back(option);
-    registered_options_name_.insert(name);
+void att::OptionRegister::RegisterOption(const std::string &name, const std::string &default_value,
+                                         bool (*validate_func)(const std::string &value)) {
+  OptionInfo option;
+  option.name = name;
+  option.default_value = default_value;
+  option.validate_func = validate_func;
+  registered_options_.push_back(option);
+  registered_options_name_.insert(name);
 }
 
-bool att::OptionRegister::ValidateOptionAndSetDefaultValue(std::map <std::string, std::string> &options) {
-    // 检测是否有未注册的option
-    for (const auto &[key, value] : options) {
-        if (registered_options_name_.find(key) == registered_options_name_.cend()) {
-            ATTLOGE(FAILED, "Option validation failed for option '%s'. It is not registered.", key.c_str());
-            return false;
-        }
-    }
-    // 校验并设置默认值
-    for (auto const &registered_option : registered_options_) {
-        const auto iter = options.find(registered_option.name);
-        if (iter != options.cend()) {
-            // 开始校验
-            if (!registered_option.validate_func(iter)) {
-                return false;
-            }
-        } else if (registered_option.default_value != "") { // ""视为无默认值
-            // 设置默认值
-            options[registered_option.name] = registered_option.default_value;
-            ATTLOGW("setDefaultValue option[%s] = %s", registered_option.name.c_str(),
-                    options[registered_option.name].c_str());
-        }
-    }
-    return true;
+bool att::RegisterOptionsAndInitInnerOptions(std::map<std::string, std::string> &inner_options,
+                                             const std::map<std::string, std::string> &options,
+                                             const std::string &graphs_name) {
+  using namespace att;
+  OptionRegister option_register = OptionRegister();
+  // RegisterOption( option名称， option默认值（空字符串视为无默认值）， 校验函数 ）
+  // bool类型
+  option_register.RegisterOption(kGenTilingDataDef, kIsTrue, ValidateBoolOption);
+  option_register.RegisterOption(kOpenDT, kIsFalse, ValidateBoolOption);
+  option_register.RegisterOption(kDTDebug, kIsFalse, ValidateBoolOption);
+  option_register.RegisterOption(kWithTilingContext, kIsFalse, ValidateBoolOption);
+  option_register.RegisterOption(kHighPrecision, kIsFalse, ValidateBoolOption);
+  option_register.RegisterOption(kGenExtraInfo, kIsFalse, ValidateBoolOption);
+  // 路径信息
+  option_register.RegisterOption(kDumpDebugInfo, kRegisterNoDefault, ValidatePathOption);
+  option_register.RegisterOption(kOutputFilePath, kDefaultFilePath, ValidatePathOption);
+  // 命名信息
+  option_register.RegisterOption(kTilingDataTypeName, graphs_name + "TilingData", ValidateNotEmptyOption);
+  // 版本号
+  option_register.RegisterOption(kSocVersion, kRegisterNoDefault, ValidateNotEmptyOption);
+  // DurationLevel
+  option_register.RegisterOption(kDurationLevelName, kDurationLevelDefault, ValidateNotEmptyOption);
+  // SolverType
+  option_register.RegisterOption(kGenConfigType, kGenConfigTypeDefault, ValidateNotValidType);
+  return option_register.ValidateAndInitInnerOptions(inner_options, options);
 }
 
-bool att::ValidateBoolOption(const std::map<std::string, std::string>::iterator iter) {
-    if (iter->second != "0" && iter->second != "1") {
-        ATTLOGW("Invalid option[%s] = %s, set default value[0].", iter->first.c_str(), iter->second.c_str());
-        iter->second = "0";
+bool att::OptionRegister::ValidateAndInitInnerOptions(std::map<std::string, std::string> &inner_options,
+                                                      const std::map<std::string, std::string> &options) {
+  // 检测是否有未注册的option
+  for (const auto &[key, value] : options) {
+    if (registered_options_name_.find(key) == registered_options_name_.cend()) {
+      ATTLOGE(FAILED, "Option validation failed for option '%s'. It is not registered.", key.c_str());
+      return false;
     }
-    return true;
-}
-
-bool att::ValidatePathOption(const std::map<std::string, std::string>::iterator iter) {
-    if (iter->second.empty()) {
-        ATTLOGE(FAILED, "Invalid option[%s] is empty", iter->first.c_str());
-        return false;
-    }
-    constexpr char kValidChars[] = "[A-Za-z\\d/_.-]+";
-    std::regex e(kValidChars);
-    std::smatch sm;
-    if (!std::regex_match(iter->second, sm, e)){
+  }
+  // 校验并设置默认值
+  for (auto const &registered_option : registered_options_) {
+    const auto iter = options.find(registered_option.name);
+    if (iter != options.cend()) {
+      // 开始校验
+      if (!registered_option.validate_func(iter->second)) {
         ATTLOGE(FAILED, "Invalid option[%s] = %s.", iter->first.c_str(), iter->second.c_str());
         return false;
+      } else {
+        inner_options[registered_option.name] = iter->second;
+      }
+    } else if (registered_option.default_value != "") {  // ""视为无默认值
+      // 设置默认值
+      inner_options[registered_option.name] = registered_option.default_value;
+      ATTLOGI("SetDefaultValue inner_options[%s] = %s", registered_option.name.c_str(),
+              inner_options[registered_option.name].c_str());
     }
-    return true;
+  }
+  return true;
 }
 
-bool att::ValidateNotEmptyOption(const std::map<std::string, std::string>::iterator iter) {
-    if (iter->second.empty()) {
-        ATTLOGE(FAILED, "Invalid option[%s] = %s.", iter->first.c_str(), iter->second.c_str());
-        return false;
-    }
-    return true;
-}
-
-bool att::ValidateNotValidType(const std::map<std::string, std::string>::iterator iter) {
-    if (iter->second == "HighPerf") {
-        return true;
-    } else if (iter->second == "AxesReorder") {
-        return true;
-    }
-    ATTLOGE(FAILED, "Invalid type[%s].", iter->second.c_str());
+bool att::ValidateBoolOption(const std::string &value) {
+  if (value != "0" && value != "1") {
     return false;
+  }
+  return true;
+}
+
+bool att::ValidatePathOption(const std::string &value) {
+  if (value.empty()) {
+    return false;
+  }
+  constexpr char kValidChars[] = "[A-Za-z\\d/_.-]+";
+  std::regex e(kValidChars);
+  std::smatch sm;
+  if (!std::regex_match(value, sm, e)) {
+    return false;
+  }
+  return true;
+}
+
+bool att::ValidateNotEmptyOption(const std::string &value) {
+  if (value.empty()) {
+    return false;
+  }
+  return true;
+}
+
+bool att::ValidateNotValidType(const std::string &value) {
+  if (value != "HighPerf" && value != "AxesReorder") {
+    return false;
+  }
+  return true;
 }

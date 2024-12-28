@@ -19,7 +19,7 @@
 #include <string>
 #include "util/duration.h"
 #include "gen_model_info/test_fa_ascir_graph.h"
-#include "gen_tiling_impl.h"
+#include "util/option_register.h"
 #include "base/att_const_values.h"
 
 namespace att {
@@ -28,8 +28,7 @@ class OptionsUnitTest : public testing::Test {
   // 前处理：创建一个测试用的空文件
   void SetUp() override {}
   // 后处理：删除测试文件
-  void TearDown() override {
-  }
+  void TearDown() override {}
 };
 
 TEST_F(OptionsUnitTest, OptionTest01) {
@@ -46,60 +45,64 @@ TEST_F(OptionsUnitTest, OptionTest01) {
   options.emplace(kGenTilingDataDef, "1");
   options.emplace("invalidOption01", "xxx");
   std::string op_name = "OpTest";
-  bool res = GenTilingImpl(op_name, graphs, options);
+  std::map<std::string, std::string> inner_options;
+  bool res = RegisterOptionsAndInitInnerOptions(inner_options, options, graphs[0].GetName());
   EXPECT_EQ(res, false);
 }
 
 TEST_F(OptionsUnitTest, OptionTest02) {
-    std::vector<ge::AscGraph> graphs;
-    ge::AscGraph graph("graph");
-    att::FaBeforeAutoFuse(graph);
-    att::FaAfterScheduler(graph);
-    att::FaAfterQueBufAlloc(graph);
-    graphs.emplace_back(graph);
-    std::map<std::string, std::string> options;
-    options.emplace(kTilingDataTypeName, "NpuKernel0TilingData");
-    options.emplace(kOutputFilePath, kDefaultFilePath);
-    options.emplace(kDurationLevelName, "1");
-    options.emplace(kGenTilingDataDef, "2");
-    options.emplace(kGenConfigType, "HighPerf");
-    std::string op_name = "OpTest";
-    bool res = GenTilingImpl(op_name, graphs, options);
-    EXPECT_EQ(res, true);
+  std::vector<ge::AscGraph> graphs;
+  ge::AscGraph graph("graph");
+  att::FaBeforeAutoFuse(graph);
+  att::FaAfterScheduler(graph);
+  att::FaAfterQueBufAlloc(graph);
+  graphs.emplace_back(graph);
+  std::map<std::string, std::string> options;
+  options.emplace(kTilingDataTypeName, "NpuKernel0TilingData");
+  options.emplace(kOutputFilePath, kDefaultFilePath);
+  options.emplace(kDurationLevelName, "1");
+  options.emplace(kGenTilingDataDef, "2");
+  options.emplace(kGenConfigType, "HighPerf");
+  std::string op_name = "OpTest";
+  std::map<std::string, std::string> inner_options;
+  bool res = RegisterOptionsAndInitInnerOptions(inner_options, options, graphs[0].GetName());
+  EXPECT_EQ(res, false);
 }
 
 TEST_F(OptionsUnitTest, OptionTest03) {
-    std::vector<ge::AscGraph> graphs;
-    ge::AscGraph graph("graph");
-    att::FaBeforeAutoFuse(graph);
-    att::FaAfterScheduler(graph);
-    att::FaAfterQueBufAlloc(graph);
-    graphs.emplace_back(graph);
-    std::map<std::string, std::string> options;
-    options.emplace(kTilingDataTypeName, "");
-    options.emplace(kOutputFilePath, kDefaultFilePath);
-    options.emplace(kDurationLevelName, "1");
-    options.emplace(kGenTilingDataDef, "1");
-    options.emplace(kGenTilingDataDef, "1");
-    std::string op_name = "OpTest";
-    bool res = GenTilingImpl(op_name, graphs, options);
-    EXPECT_EQ(res, false);
+  std::vector<ge::AscGraph> graphs;
+  ge::AscGraph graph("graph");
+  att::FaBeforeAutoFuse(graph);
+  att::FaAfterScheduler(graph);
+  att::FaAfterQueBufAlloc(graph);
+  graphs.emplace_back(graph);
+  std::map<std::string, std::string> options;
+  options.emplace(kTilingDataTypeName, "");
+  options.emplace(kOutputFilePath, kDefaultFilePath);
+  options.emplace(kDurationLevelName, "1");
+  options.emplace(kGenTilingDataDef, "1");
+  options.emplace(kGenTilingDataDef, "1");
+  std::string op_name = "OpTest";
+  std::map<std::string, std::string> inner_options;
+  bool res = RegisterOptionsAndInitInnerOptions(inner_options, options, graphs[0].GetName());
+  EXPECT_EQ(res, false);
 }
 
 TEST_F(OptionsUnitTest, OptionTest04) {
-    std::vector<ge::AscGraph> graphs;
-    ge::AscGraph graph("graph");
-    att::FaBeforeAutoFuse(graph);
-    att::FaAfterScheduler(graph);
-    att::FaAfterQueBufAlloc(graph);
-    graphs.emplace_back(graph);
-    std::map<std::string, std::string> options;
-    options.emplace(kTilingDataTypeName, "NpuKernel0TilingData");
-    options.emplace(kDurationLevelName, "1");
-    options.emplace(kGenTilingDataDef, "1");
-    options.emplace(kOutputFilePath, "./$#@");
-    std::string op_name = "OpTest";
-    bool res = GenTilingImpl(op_name, graphs, options);
-    EXPECT_EQ(res, false);
+  std::vector<ge::AscGraph> graphs;
+  ge::AscGraph graph("graph");
+  att::FaBeforeAutoFuse(graph);
+  att::FaAfterScheduler(graph);
+  att::FaAfterQueBufAlloc(graph);
+  graphs.emplace_back(graph);
+  std::map<std::string, std::string> options;
+  options.emplace(kTilingDataTypeName, "NpuKernel0TilingData");
+  options.emplace(kDurationLevelName, "1");
+  options.emplace(kGenTilingDataDef, "1");
+  options.emplace(kOutputFilePath, "./$#@");
+  std::string op_name = "OpTest";
+  std::map<std::string, std::string> inner_options;
+  bool res = RegisterOptionsAndInitInnerOptions(inner_options, options, graphs[0].GetName());
+  EXPECT_EQ(res, false);
 }
-} //namespace
+}  // namespace att

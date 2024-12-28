@@ -21,32 +21,36 @@
 #include "common_utils/log.h"
 
 namespace att {
-    struct OptionInfo{
-        std::string name;
-        std::string default_value;
+struct OptionInfo {
+  std::string name;
+  std::string default_value;
 
-        bool (*validate_func)(const std::map<std::string, std::string>::iterator iter);
-    };
+  bool (*validate_func)(const std::string &value);
+};
 
-    class OptionRegister {
-    public:
-        void RegisterOption(const std::string &name, const std::string &default_value,
-                            bool (*validate_func)(const std::map<std::string, std::string>::iterator iter));
+class OptionRegister {
+ public:
+  void RegisterOption(const std::string &name, const std::string &default_value,
+                      bool (*validate_func)(const std::string &value));
 
-        bool ValidateOptionAndSetDefaultValue(std::map <std::string, std::string> &options);
+  bool ValidateAndInitInnerOptions(std::map<std::string, std::string> &inner_options,
+                                   const std::map<std::string, std::string> &options);
 
-    private:
-        std::vector <OptionInfo> registered_options_;
-        std::unordered_set <std::string> registered_options_name_;
-    };
+ private:
+  std::vector<OptionInfo> registered_options_;
+  std::unordered_set<std::string> registered_options_name_;
+};
 
-    bool ValidateBoolOption(const std::map<std::string, std::string>::iterator iter);
+bool ValidateBoolOption(const std::string &value);
 
-    bool ValidatePathOption(const std::map<std::string, std::string>::iterator iter);
+bool ValidatePathOption(const std::string &value);
 
-    bool ValidateNotEmptyOption(const std::map<std::string, std::string>::iterator iter);
-    
-    bool ValidateNotValidType(const std::map<std::string, std::string>::iterator iter);
-} //namespace att
+bool ValidateNotEmptyOption(const std::string &value);
+
+bool ValidateNotValidType(const std::string &value);
+bool RegisterOptionsAndInitInnerOptions(std::map<std::string, std::string> &inner_options,
+                                        const std::map<std::string, std::string> &options,
+                                        const std::string &graphs_name);
+}  // namespace att
 
 #endif  // ATT_OPTION_REGISTER_H_
