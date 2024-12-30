@@ -34,7 +34,7 @@ class UtestMemLayoutConflictNotSupportRefreshIn : public testing::Test {
  *     |
  *   switch
  */
-TEST_F(UtestMemLayoutConflictNotSupportRefreshIn, NotSupportRefreshInAndRtsSpecailIn_NotInsertIdentity_Success) {
+TEST_F(UtestMemLayoutConflictNotSupportRefreshIn, NotSupportRefreshInAndRtsSpecailIn_InsertIdentity_Success) {
   auto graph = MemConflictShareGraph::BuildNotSupportRefreshInAndRtsSpecialInGraph();
   MemLayoutConflictOptimizer mem_check_pass;
   ASSERT_EQ(mem_check_pass.Run(graph), GRAPH_SUCCESS);
@@ -168,7 +168,7 @@ TEST_F(UtestMemLayoutConflictNotSupportRefreshIn,
        NotSupportRefreshInAndNoramlOut_InsertIdentityWhenDynamicAndStaticGraphMemoryReuse_Success) {
   auto graph = MemConflictShareGraph::BuildNotSupportRefreshInAndNormalOutGraph();
   MemLayoutConflictOptimizer mem_check_pass;
-  StaticMemoryPolicy4Guarder reuse_guarder;
+  DynamicStaticGraphReuseMemoryOptionGuarder reuse_guarder;
   dlog_setlevel(GE_MODULE_NAME, 1, 0);
   ASSERT_EQ(mem_check_pass.Run(graph), GRAPH_SUCCESS);
   EXPECT_EQ(mem_check::ResultChecker::CheckIdentityBefore(graph, {{"switch"}}), GRAPH_SUCCESS);

@@ -108,10 +108,11 @@ std::unique_ptr<CachingMemAllocator> CachingMemAllocator::GetAllocator(const std
                                                                        const uint32_t device_id,
                                                                        const rtMemType_t rt_mem_type) {
   auto caching_allocator = ge::MakeUnique<CachingMemAllocator>(graph_name, device_id, rt_mem_type);
-  if ((caching_allocator != nullptr) && ge::ModelUtils::IsGeUseExtendSizeMemory(true)) {
+  if ((caching_allocator != nullptr) && (rt_mem_type == RT_MEMORY_HBM)
+      && ge::ModelUtils::IsGeUseExtendSizeMemory(true)) {
     auto allocator = caching_allocator->GetScalableAllocator();
     if (allocator != nullptr) {
-      allocator->InitExpandableAllocator(*caching_allocator, rt_mem_type);
+      allocator->InitExpandableAllocator(*caching_allocator);
     }
   }
   return caching_allocator;

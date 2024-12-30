@@ -38,8 +38,6 @@
 #include "graph/unfold/graph_unfolder.h"
 #include "graph/ge_context.h"
 #include "common/model/ge_root_model.h"
-#include "graph/manager/graph_var_manager.h"
-#include "graph_builder/bg_condition.h"
 
 namespace gert {
 namespace {
@@ -99,11 +97,11 @@ bool IsUseHbmFixedFeatureMemory(LoweringGlobalData &global_data) {
  * 2 如果用户将fix地址设置为nullptr，size也设置为0，Ge不申请fix内存
  * 3 如果用户没有设置fix地址，Ge申请fix地址
  */
-ge::Status MallocFixedFeatureMemOnInitRootIfNeed(LoweringGlobalData &global_data,
-                                                 const rtMemType_t mem_type,
-                                                 bg::ValueHolderPtr &fixed_mem,
-                                                 bg::ValueHolderPtr &fixed_mem_size,
-                                                 bg::ValueHolderPtr &fixed_tensor_data) {
+ge::Status MallocFixedFeatureMemIfNeed(LoweringGlobalData &global_data,
+                                       const rtMemType_t mem_type,
+                                       bg::ValueHolderPtr &fixed_mem,
+                                       bg::ValueHolderPtr &fixed_mem_size,
+                                       bg::ValueHolderPtr &fixed_tensor_data) {
   const void *user_set_fixed_addr = nullptr;
   size_t fixed_size = 0U;
   GetFixedFeatureMemory(global_data, mem_type, user_set_fixed_addr, fixed_size);
@@ -111,26 +109,18 @@ ge::Status MallocFixedFeatureMemOnInitRootIfNeed(LoweringGlobalData &global_data
   fixed_mem_size = bg::ValueHolder::CreateConst(&fixed_size, sizeof(size_t));
   GE_ASSERT_NOTNULL(fixed_mem);
   GE_ASSERT_NOTNULL(fixed_mem_size);
-  const auto placement = GetPlacement(mem_type);
 
-  // 没配置动静态图复用，存在这个类型的fixed feature memory，用户没有设置
-  auto builder = [&global_data, &fixed_mem_size, &placement]() -> std::vector<bg::ValueHolderPtr> {
+  // 存在这个类型的fixed feature memory，用户没有设置
+  auto builder = [&global_data, &fixed_size, &mem_type]() -> std::vector<bg::ValueHolderPtr> {
     auto init_outputs = bg::FrameSelector::OnInitRoot(
-        [&global_data, &fixed_mem_size, &placement]() -> std::vector<bg::ValueHolderPtr> {
-          const auto memory_holder = bg::AllocMem(placement, fixed_mem_size, global_data, bg::kMainStream);
+        [&global_data, &fixed_size, &mem_type]() -> std::vector<bg::ValueHolderPtr> {
+          const auto memory_size_holder = bg::ValueHolder::CreateConst(&fixed_size, sizeof(fixed_size));
+          const auto placement = GetPlacement(mem_type);
+          const auto memory_holder = bg::AllocMem(placement, memory_size_holder, global_data, bg::kMainStream);
           return {memory_holder};
         });
     return init_outputs;
   };
-
-  // 配置动静态图复用，使用session级allocator申请fix优先内存，如果用户注册了外置allocator，使用用户注册的allocator申请
-  const auto session_id_holder = bg::HolderOnInit(bg::GetSessionId(global_data));
-  auto session_mem_builder = [&session_id_holder, &global_data, &fixed_mem_size, &placement]()
-      -> std::vector<bg::ValueHolderPtr> {
-    const auto memory_holder = bg::AllocFixedFeatureMemory(session_id_holder, placement, fixed_mem_size, global_data);
-    return {memory_holder};
-  };
-
   // 只创建一个TensorData，不申请内存
   auto empty_builder = []() -> std::vector<bg::ValueHolderPtr> {
     auto init_outputs = bg::FrameSelector::OnInitRoot(
@@ -141,22 +131,12 @@ ge::Status MallocFixedFeatureMemOnInitRootIfNeed(LoweringGlobalData &global_data
     return init_outputs;
   };
   if (kernel::IsNeedMallocFixedMemoryOnInitGraph(user_set_fixed_addr, fixed_size)) {
-    if (ge::VarManager::IsGeUseExtendSizeMemoryFull()) {
-      auto init_outputs = global_data.GetOrCreateUniqueValueHolder("SessionFixedFeatureMemory_"
-                                                                   + std::to_string(mem_type),
-                                                                   session_mem_builder);
-      GE_ASSERT_TRUE(!init_outputs.empty());
-      fixed_tensor_data = init_outputs[0];
-      GELOGI("need to malloc fixed_feature_memory base by user allocator or session fixed base allocator. type: %s,"
-          " addr: %p, size: %zu", ge::MemTypeUtils::ToString(mem_type).c_str(), user_set_fixed_addr, fixed_size);
-    } else {
-      auto init_outputs = global_data.GetOrCreateUniqueValueHolder("FixedFeatureMemory_" + std::to_string(mem_type),
-                                                                   builder);
-      GE_ASSERT_TRUE(!init_outputs.empty());
-      fixed_tensor_data = init_outputs[0];
-      GELOGI("need to malloc fixed_feature_memory base by user allocator or inner allocator. type: %s, addr: %p,"
-          " size: %zu", ge::MemTypeUtils::ToString(mem_type).c_str(), user_set_fixed_addr, fixed_size);
-    }
+    auto init_outputs = global_data.GetOrCreateUniqueValueHolder("FixedFeatureMemory_" + std::to_string(mem_type),
+                                                                 builder);
+    GE_ASSERT_TRUE(!init_outputs.empty());
+    fixed_tensor_data = init_outputs[0];
+    GELOGI("need to malloc fixed_feature_memory base. type: %s, addr: %p, size: %zu",
+           ge::MemTypeUtils::ToString(mem_type).c_str(), user_set_fixed_addr, fixed_size);
   } else {
     auto init_outputs = global_data.GetOrCreateUniqueValueHolder("EmptyFixedFeatureMemory_"
                                                                      + std::to_string(mem_type), empty_builder);
@@ -168,20 +148,19 @@ ge::Status MallocFixedFeatureMemOnInitRootIfNeed(LoweringGlobalData &global_data
   return ge::SUCCESS;
 }
 
-ge::Status MallocFixedFeatureMemOnInitRootIfNeed(LoweringGlobalData &global_data,
+ge::Status MallocFixedFeatureMemIfNeed(LoweringGlobalData &global_data,
                                        std::vector<bg::ValueHolderPtr> &all_fixed_mem_holder) {
   all_fixed_mem_holder.resize(kP2pFixedTensorDataIndex + 1UL, nullptr);
   // RT_MEMORY_HBM fixed feature memory
-  GE_ASSERT_SUCCESS(MallocFixedFeatureMemOnInitRootIfNeed(global_data, RT_MEMORY_HBM,
-                                                          all_fixed_mem_holder[kHbmFixedAddrIndex],
-                                                          all_fixed_mem_holder[kHbmFixedSizeIndex],
-                                                          all_fixed_mem_holder[kHbmFixedTensorDataIndex]));
+  GE_ASSERT_SUCCESS(MallocFixedFeatureMemIfNeed(global_data, RT_MEMORY_HBM, all_fixed_mem_holder[kHbmFixedAddrIndex],
+                                                all_fixed_mem_holder[kHbmFixedSizeIndex],
+                                                all_fixed_mem_holder[kHbmFixedTensorDataIndex]));
 
   // RT_MEMORY_P2P_DDR fixed feature memory
-  GE_ASSERT_SUCCESS(MallocFixedFeatureMemOnInitRootIfNeed(global_data, RT_MEMORY_P2P_DDR,
-                                                          all_fixed_mem_holder[kP2pFixedAddrIndex],
-                                                          all_fixed_mem_holder[kP2pFixedSizeIndex],
-                                                          all_fixed_mem_holder[kP2pFixedTensorDataIndex]));
+  GE_ASSERT_SUCCESS(MallocFixedFeatureMemIfNeed(global_data, RT_MEMORY_P2P_DDR,
+                                                all_fixed_mem_holder[kP2pFixedAddrIndex],
+                                                all_fixed_mem_holder[kP2pFixedSizeIndex],
+                                                all_fixed_mem_holder[kP2pFixedTensorDataIndex]));
   return ge::SUCCESS;
 }
 
@@ -216,7 +195,7 @@ std::vector<bg::ValueHolderPtr> CreateDavinciModelOnInitRoot(const ge::ComputeGr
   (void)ge::GetContext().GetOption(kRootGraphFrozenInput, frozen_input);
   const auto frozen_holder = bg::ValueHolder::CreateConst(frozen_input.c_str(), frozen_input.size() + 1UL, true);
   std::vector<bg::ValueHolderPtr> fixed_holder;
-  GE_ASSERT_SUCCESS(MallocFixedFeatureMemOnInitRootIfNeed(global_data, fixed_holder));
+  GE_ASSERT_SUCCESS(MallocFixedFeatureMemIfNeed(global_data, fixed_holder));
 
   if (is_addr_fixed_opt.empty()) {
     return bg::ValueHolder::CreateDataOutput(

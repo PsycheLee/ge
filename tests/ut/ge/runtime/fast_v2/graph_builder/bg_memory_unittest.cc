@@ -18,7 +18,6 @@
 #include "graph/utils/attr_utils.h"
 #include "graph/debug/ge_attr_define.h"
 #include "common/share_graph.h"
-#include "graph_builder/bg_rt_session.h"
 
 namespace gert {
 using namespace bg;
@@ -182,40 +181,4 @@ TEST_F(BgMemoryUT, AllocOutputMemoryForVariable_WrongPlacement) {
 
   ASSERT_EQ(allocated_memories.size(), 0);
 }
-
-TEST_F(BgMemoryUT, AllocSessionFixedMemory_Success) {
-  auto graph = SingleNodeGraphBuilder("g", "Foo").NumInputs(3).NumOutputs(2).Build();
-  auto foo = graph->FindFirstNodeMatchType("Foo");
-  auto desc1 = foo->GetOpDesc()->MutableOutputDesc(0);
-  ge::AttrUtils::SetStr(desc1, ge::ASSIGN_VAR_NAME, "var_1");
-  auto desc2 = foo->GetOpDesc()->MutableOutputDesc(1);
-
-  ge::AttrUtils::SetBool(foo->GetOpDesc(), ge::ATTR_NAME_REFERENCE, true);
-  foo->GetOpDesc()->MutableInputDesc(1)->SetDataType(ge::DT_UNDEFINED); // Unfed optional input
-  foo->GetOpDesc()->MutableInputDesc(1)->SetFormat(ge::FORMAT_RESERVED);
-  ASSERT_NE(foo->GetOpDesc()->GetAllInputsSize(), foo->GetOpDesc()->GetInputsSize());
-
-  auto root_model = GeModelBuilder(graph).BuildGeRootModel();
-  auto global_data = GlobalDataFaker(root_model).Build();
-  bg::LowerConstDataNode(global_data);
-
-  LowerInput lower_input;
-  lower_input.global_data = &global_data;
-
-  auto session_id_holder = bg::FrameSelector::OnInitRoot(
-      [&global_data]() -> std::vector<bg::ValueHolderPtr> {
-        return {bg::GetSessionId(global_data)};
-      });
-
-  auto output_size_holder = bg::FrameSelector::OnInitRoot(
-      []() -> std::vector<bg::ValueHolderPtr> {
-        size_t output_size = 64;
-        return {bg::ValueHolder::CreateConst(&output_size, sizeof(output_size))};
-      });
-  auto allocated_memory =
-      bg::AllocFixedFeatureMemory(session_id_holder[0], TensorPlacement::kOnDeviceHbm,  output_size_holder[0], global_data);
-
-  ASSERT_NE(allocated_memory, nullptr);
-}
-
 }  // namespace gert

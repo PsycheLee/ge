@@ -53,10 +53,6 @@ DevMemValueHolderPtr AllocMem(TensorPlacement placement, const ValueHolderPtr &s
 DevMemValueHolderPtr AllocMemWithoutGuarder(TensorPlacement placement, const ValueHolderPtr &size_holder,
                                             LoweringGlobalData &global_data, const int64_t stream_id);
 DevMemValueHolderPtr AllocMemOnInit(TensorPlacement placement, size_t size, LoweringGlobalData &global_data);
-ValueHolderPtr AllocFixedFeatureMemory(const ValueHolderPtr &session_id_holder,
-                                       const TensorPlacement placement,
-                                       const ValueHolderPtr &size_holder,
-                                       LoweringGlobalData &global_data);
 // ffts memory
 ValueHolderPtr CreateFftsMemAllocator(const ValueHolderPtr &window_size, LoweringGlobalData &global_data);
 ValueHolderPtr RecycleFftsMems(const ValueHolderPtr &ffts_mem_allocator);

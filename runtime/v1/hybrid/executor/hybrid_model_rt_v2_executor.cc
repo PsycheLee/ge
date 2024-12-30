@@ -813,9 +813,6 @@ Status HybridModelRtV2Executor::Init(CallbackManager *const callback_manager) {
   model_args.external_stream_allocator = &(run_ctx_.dev_resource_allocator_.stream_allocator);
   model_args.external_event_allocator = &(run_ctx_.dev_resource_allocator_.event_allocator);
   model_args.external_notify_allocator = &(run_ctx_.dev_resource_allocator_.notify_allocator);
-  const auto allocators = allocator_manager_.GetAllocator(run_ctx_.graph_name_, model_args.stream);
-  GE_ASSERT_NOTNULL(allocators, "Failed get scalable allocators");
-  model_args.external_allocator = allocators;
   gert::ModelLoadArg load_args(&run_ctx_.session_);
   GE_ASSERT_GRAPH_SUCCESS(executor_->Load(model_args, load_args), "Failed load rt v2 model for graph %s",
                           name_.c_str());

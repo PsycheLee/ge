@@ -3841,7 +3841,7 @@ TEST_F(UtestGraphManagerTest, UpdateFeatureMemoryBase_invalid) {
 
   const auto &flow_model = graph_node->GetFlowModel();
   const auto &ge_root_model = std::dynamic_pointer_cast<GeRootModel>(flow_model->GetSubmodels().begin()->second);
-  ge_root_model->MutableFixedFeatureMemory().insert({RT_MEMORY_HBM, {RT_MEMORY_HBM, &mem, sizeof(mem), true, false, false, 0U, nullptr}});
+  ge_root_model->MutableFixedFeatureMemory().insert({RT_MEMORY_HBM, {RT_MEMORY_HBM, &mem, sizeof(mem), true, false, nullptr}});
   EXPECT_EQ(graph_manager.UpdateFeatureMemoryBase(graph_id, nullptr, 0), GE_GRAPH_UNSUPPORTED);
 
   graph_node->SetRunFlag(true);
@@ -3919,7 +3919,7 @@ TEST_F(UtestGraphManagerTest, SetFixedFeatureMemoryBase_invalid) {
   graph_node->SetCompiledFlag(true);
   EXPECT_EQ(graph_manager.SetFixedFeatureMemoryBase(graph_id, MemoryType::MEMORY_TYPE_DEFAULT, nullptr, 12), PARAM_INVALID);
 
-  ge_root_model->MutableFixedFeatureMemory().insert({RT_MEMORY_HBM, {RT_MEMORY_HBM, &mem, sizeof(mem), true, false, false, 0U, nullptr}});
+  ge_root_model->MutableFixedFeatureMemory().insert({RT_MEMORY_HBM, {RT_MEMORY_HBM, &mem, sizeof(mem), true, false, nullptr}});
   EXPECT_EQ(graph_manager.SetFixedFeatureMemoryBase(graph_id, MemoryType::MEMORY_TYPE_DEFAULT, &mem, sizeof(mem)), GE_GRAPH_REPEAT_OPERATION);
 
   graph_node->SetFeatureMemoryBase(&mem, sizeof(mem));
@@ -4070,7 +4070,7 @@ TEST_F(UtestGraphManagerTest, UpdateRefreshableFeatureMemoryBase_invalid) {
 
   const auto &flow_model = graph_node->GetFlowModel();
   const auto &ge_root_model = std::dynamic_pointer_cast<GeRootModel>(flow_model->GetSubmodels().begin()->second);
-  ge_root_model->MutableFixedFeatureMemory().insert({RT_MEMORY_HBM, {RT_MEMORY_HBM, &mem, sizeof(mem), true, false, false, 0U, nullptr}});
+  ge_root_model->MutableFixedFeatureMemory().insert({RT_MEMORY_HBM, {RT_MEMORY_HBM, &mem, sizeof(mem), true, false, nullptr}});
   EXPECT_EQ(graph_manager.UpdateRefreshableFeatureMemoryBase(graph_id, &mem, 0), PARAM_INVALID);
 
   graph_node->SetRunFlag(true);
@@ -4092,7 +4092,7 @@ TEST_F(UtestGraphManagerTest, UpdateRefreshableFeatureMemoryBase_success) {
   const auto &flow_model = graph_node->GetFlowModel();
   const auto &ge_root_model = std::dynamic_pointer_cast<GeRootModel>(flow_model->GetSubmodels().begin()->second);
   uint64_t fixmem = 0;
-  ge_root_model->MutableFixedFeatureMemory().insert({RT_MEMORY_HBM, {RT_MEMORY_HBM, &fixmem, sizeof(fixmem), true, false, false, 0U, nullptr}});
+  ge_root_model->MutableFixedFeatureMemory().insert({RT_MEMORY_HBM, {RT_MEMORY_HBM, &fixmem, sizeof(fixmem), true, false, nullptr}});
 
   std::vector<uint8_t> mem(1024, 0);
   EXPECT_EQ(graph_manager.UpdateRefreshableFeatureMemoryBase(graph_id, mem.data(), 1024), SUCCESS);
@@ -4126,7 +4126,7 @@ TEST_F(UtestGraphManagerTest, UpdateRefreshableFeatureMemoryBase_unrefreshable) 
   const auto &flow_model = graph_node->GetFlowModel();
   const auto &ge_root_model = std::dynamic_pointer_cast<GeRootModel>(flow_model->GetSubmodels().begin()->second);
   uint64_t fixmem = 0;
-  ge_root_model->MutableFixedFeatureMemory().insert({RT_MEMORY_HBM, {RT_MEMORY_HBM, &fixmem, sizeof(fixmem), true, false, false, 0U, nullptr}});
+  ge_root_model->MutableFixedFeatureMemory().insert({RT_MEMORY_HBM, {RT_MEMORY_HBM, &fixmem, sizeof(fixmem), true, false, nullptr}});
   std::vector<uint8_t> mem(1024, 0);
   EXPECT_EQ(graph_manager.UpdateRefreshableFeatureMemoryBase(graph_id, mem.data(), 1024), SUCCESS);
   auto queryed = graph_node->GetRefreshableFeatureMemoryBase();

@@ -44,7 +44,7 @@ class VISIBILITY_EXPORT ScalableAllocator : public MemoryPool {
   void PrintDetails(const int32_t level = DLOG_ERROR) override;
   ge::Status Finalize(bool no_log = false) override;
   ge::MemBlock *ConvertToRootBlock(ge::MemBlock *block) override;
-  void InitExpandableAllocator(ge::Allocator &allocator, const rtMemType_t memory_type = RT_MEMORY_HBM);
+  void InitExpandableAllocator(ge::Allocator &allocator);
   ge::Status InitFixSizedAllocator(ge::Allocator &allocator, void *base_addr, size_t size);
 
   size_t GetIdleSpanCountOfLayer(const SpanLayerId layer_id) const;
