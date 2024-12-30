@@ -1366,8 +1366,7 @@ std::string GetFusionNodesDescStr(const std::vector<ge::Node*> &fusion_nodes) {
   return desc_str;
 }
 
-void GetCoreTypeAndRatio(const int64_t cube_ratio, const int64_t vector_ratio,
-                         std::string &core_type, int32_t &ratio) {
+void GetCoreTypeAndRatio(const int64_t cube_ratio, const int64_t vector_ratio, int32_t &ratio) {
   string tmp_core_type;
   if (cube_ratio == 0) {
     ratio = 0;
@@ -1420,7 +1419,7 @@ Status UpdateMixByTilingKey(const ge::OpDescPtr &op_desc, const RunInfoPtr &tili
   int32_t ratio = 0;
   std::string core_type;
   (void)ge::AttrUtils::GetStr(op_desc, ATTR_NAME_CUBE_VECTOR_CORE_TYPE, core_type);
-  GetCoreTypeAndRatio(c_ratio_vec[i], v_ratio_vec[i], core_type, ratio);
+  GetCoreTypeAndRatio(c_ratio_vec[i], v_ratio_vec[i], ratio);
   ge::AttrUtils::SetStr(op_desc, ATTR_NAME_CUBE_VECTOR_CORE_TYPE, core_type);
   ge::AttrUtils::SetInt(op_desc, kTaskRadio, ratio);
   return SUCCESS;
