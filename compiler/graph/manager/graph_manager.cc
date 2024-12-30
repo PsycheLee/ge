@@ -219,35 +219,6 @@ ge::Status NormalizeGeTensorOnComputeGraph(const ge::ComputeGraphPtr &compute_gr
   }
   return ge::SUCCESS;
 }
-
-bool IsMemoryAndTypeSupport(const ge::GraphNodePtr &graph_node, const ge::MemoryType type, const void *const memory,
-    const size_t size, std::string &reason) {
-  const auto graph_id = graph_node->GetGraphId();
-  const bool address_null = (memory == nullptr) && (size == 0UL);
-  if ((type == ge::MemoryType::MEMORY_TYPE_P2P) && address_null) {
-    reason = "[Check][Memory] When the fixed memory type is MEMORY_TYPE_P2P, default behavior cannot be turned off,"
-             " graph_id:" + std::to_string(graph_id);
-    return false;
-  }
-
-  const auto queryed = graph_node->GetFeatureMemoryBase();
-  if ((queryed.first != nullptr) && (type == ge::MemoryType::MEMORY_TYPE_DEFAULT)) {
-    reason = "[Check][Memory] UpdateGraphFeatureMemoryBase has already been called, and SetGraphFixedFeatureMemoryBase"
-             " can not be called or SetGraphFixedFeatureMemoryBaseWithType can be called using the"
-             " MEMORY_TYPEDEFAULT parameter, please refer to the guide, graph_id:" + std::to_string(graph_id);
-    return false;
-  }
-
-  // 开启了动静态图复用，由于fixed feature memory不支持地址刷新，所以必须申请fixed优先内存，因此不能关闭默认行为
-  if (address_null && ge::VarManager::IsGeUseExtendSizeMemoryFull()) {
-    reason = "option ge.exec.staticMemoryPolicy or env GE_USE_STATIC_MEMORY is 4, the memory reuse for unknown and"
-        " known shape graph has been enabled. As fixed feature memory does not support address change, it is necessary"
-        " to malloc fixed prior memory, so the default behavior cannot be turned off, graph_id:"
-        + std::to_string(graph_id);
-    return false;
-  }
-  return true;
-}
 }  // namespace
 namespace ge {
 GraphManager::~GraphManager() {
@@ -4258,20 +4229,32 @@ Status GraphManager::SetFixedFeatureMemoryBase(uint32_t graph_id, MemoryType typ
     GELOGE(GE_GRAPH_GRAPH_IS_RUNNING, "[Check][RunFlag] Not allowed to set when running, graph_id:%u.", graph_id);
     return GE_GRAPH_GRAPH_IS_RUNNING;
   }
+  if (graph_node->GetLoadFlag()) {
+    GELOGE(GE_GRAPH_UNSUPPORTED,
+           "[Check][LoadFlag] Not allowed to set fix feature memory base after run graph, graph_id:%u.",
+           graph_id);
+    return GE_GRAPH_UNSUPPORTED;
+  }
+
+  const bool set_p2p_fixed_refreshable = (type == MemoryType::MEMORY_TYPE_P2P) && (memory == nullptr) && (size == 0UL);
+  if (set_p2p_fixed_refreshable) {
+    GELOGE(GE_GRAPH_UNSUPPORTED,
+           "[Check][Memory] When the fixed memory type is MEMORY_TYPE_P2P, default behavior cannot be turned off,"
+           " graph_id:%u.", graph_id);
+    return GE_GRAPH_UNSUPPORTED;
+  }
 
   if (!(graph_node->GetBuildFlag() && graph_node->GetCompiledFlag())) {
     GELOGE(GE_GRAPH_NOT_BUILT, "[Check][CompiledFlag] Graph needs to be compiled first, graph_id:%u.", graph_id);
     return GE_GRAPH_NOT_BUILT;
   }
-  if (graph_node->GetLoadFlag()) {
-    GELOGE(GE_GRAPH_UNSUPPORTED, "[Check][LoadFlag] Not allowed to set fix feature memory base after run graph,"
-           " graph_id: %u", graph_id);
-    return GE_GRAPH_UNSUPPORTED;
-  }
-  std::string reason;
-  if (!IsMemoryAndTypeSupport(graph_node, type, memory, size, reason)) {
-    GELOGE(GE_GRAPH_UNSUPPORTED, "%s", reason.c_str());
-    REPORT_INNER_ERROR("E19999", "%s", reason.c_str());
+
+  const auto queryed = graph_node->GetFeatureMemoryBase();
+  if ((queryed.first != nullptr) && (type == MemoryType::MEMORY_TYPE_DEFAULT)) {
+    GELOGE(GE_GRAPH_UNSUPPORTED,
+           "[Check][Memory] UpdateGraphFeatureMemoryBase has already been called, and SetGraphFixedFeatureMemoryBase"
+           " can not be called or SetGraphFixedFeatureMemoryBaseWithType can be called using the"
+           " MEMORY_TYPEDEFAULT parameter, please refer to the guide, graph_id:%u.", graph_id);
     return GE_GRAPH_UNSUPPORTED;
   }
 
@@ -4309,7 +4292,7 @@ Status GraphManager::SetFixedFeatureMemoryBase(uint32_t graph_id, MemoryType typ
   const auto &ge_root_model = std::dynamic_pointer_cast<GeRootModel>(flow_model->GetSubmodels().begin()->second);
   GE_ASSERT_NOTNULL(ge_root_model);
 
-  FixedFeatureMemory fixed_feature_mem{rt_mem_type, const_cast<void *>(memory), size, true, false, false, 0U, nullptr};
+  FixedFeatureMemory fixed_feature_mem{rt_mem_type, const_cast<void *>(memory), size, true, false, nullptr};
   ge_root_model->MutableFixedFeatureMemory().insert({rt_mem_type, fixed_feature_mem});
   GELOGI("Set graph fix feature memory base success, type:%s, memory:%p, size:%zu, graph_id:%u",
          MemTypeUtils::ToString(type).c_str(), memory, size, graph_id);

@@ -75,7 +75,6 @@ class ReuseChecker {
   SymbolToAnchors symbol_to_anchors_;
   DependencyAnalyzer deps_analyzer_;
   size_t max_offset_ = std::numeric_limits<size_t>::max();
-  size_t unique_index_ = 0U;
 
   // batch_lable, memory_type, offset
   std::map<std::string, std::map<int64_t, OffsetReuseNodes>> reuse_nodes_;

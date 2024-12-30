@@ -827,10 +827,10 @@ const std::string &ScalableAllocator::GetId() const {
   return allocator_id_with_type_;
 }
 
-void ScalableAllocator::InitExpandableAllocator(ge::Allocator &allocator, const rtMemType_t memory_type) {
+void ScalableAllocator::InitExpandableAllocator(ge::Allocator &allocator) {
   size_t virtual_memory_size = static_cast<size_t>(config_.page_mem_size_total_threshold - ge::kLargePageSize);
   const auto virtual_active_addr = device_allocator_.GetExpandableAllocator().ReserveVirtualMemory(virtual_memory_size,
-      device_allocator_.GetDeviceId(), memory_type);
+      device_allocator_.GetDeviceId());
   if (virtual_active_addr != nullptr) {
     const auto span = BlockAlloc(allocator, nullptr, virtual_active_addr, virtual_memory_size);
     if (span != nullptr) {

@@ -367,84 +367,6 @@ void ConstructInputWithBool(std::vector<ge::Tensor> &inputs) {
   input_tensor_2.SetData(reinterpret_cast<uint8_t *>(input_data_2.data()), input_data_2.size() * sizeof(int8_t));
   inputs.emplace_back(input_tensor_2);
 }
-
-Status CompileAndGetFixedSize(Session &session, uint32_t graph_id, size_t &hbm_fixed_feature_size,
-                              size_t &p2p_fixed_feature_size) {
-  auto ret = session.CompileGraph(graph_id);
-  EXPECT_EQ(ret, SUCCESS);
-
-  // get graph summary
-  const CompiledGraphSummaryPtr summary = session.GetCompiledGraphSummary(graph_id);
-  EXPECT_NE(summary, nullptr);
-  size_t fix_feature_size;
-  EXPECT_EQ(SUCCESS, summary->GetFixedFeatureMemorySize(fix_feature_size));
-
-  const auto all_feature_memory =summary->GetAllFeatureMemoryTypeSize();
-  EXPECT_EQ(all_feature_memory.size(), 2U);
-  for (const auto &feature_mem : all_feature_memory) {
-    if (feature_mem->IsFixed() && (feature_mem->GetType() == MemoryType::MEMORY_TYPE_DEFAULT)) {
-      hbm_fixed_feature_size = feature_mem->GetSize();
-    }
-    if (feature_mem->IsFixed() && (feature_mem->GetType() == MemoryType::MEMORY_TYPE_P2P)) {
-      p2p_fixed_feature_size = feature_mem->GetSize();
-    }
-  }
-  EXPECT_NE(p2p_fixed_feature_size, 0U);
-  EXPECT_NE(hbm_fixed_feature_size, 0U);
-  return SUCCESS;
-}
-
-Status SetModelVarSize(Session &session, uint32_t graph_id) {
-  ge::SessionManager *session_manager = GetSessionManager();
-  EXPECT_NE(session_manager, nullptr);
-  ge::SessionPtr inner_session = session_manager->GetSession(session.sessionId_);
-  EXPECT_NE(inner_session, nullptr);
-  const ge::GraphManager &graph_manager = inner_session->getGraphManagerObj(); // 当前无函数可以获取graph manager
-  GraphNodePtr graph_node = nullptr;
-  (void)graph_manager.GetGraphNode(graph_id, graph_node);
-  EXPECT_NE(graph_node, nullptr);
-  const auto &flow_model = graph_node->GetFlowModel();
-  EXPECT_NE(flow_model, nullptr);
-  const auto &ge_root_model = std::dynamic_pointer_cast<GeRootModel>(flow_model->GetSubmodels().begin()->second);
-  EXPECT_NE(ge_root_model, nullptr);
-  const auto &ge_model = ge_root_model->GetSubgraphInstanceNameToModel().begin()->second;
-  EXPECT_NE(ge_model, nullptr);
-  EXPECT_TRUE(AttrUtils::SetInt(ge_model, ATTR_MODEL_STREAM_NUM, 7));
-  EXPECT_TRUE(AttrUtils::SetInt(ge_model, ATTR_MODEL_VAR_SIZE, 1536));
-  VarManager::Instance(session.sessionId_)->SetVarMemAutoMalloc(false);
-  return SUCCESS;
-}
-
-void ConstructIOTensor(std::vector<ge::Tensor> &inputs,
-                                std::vector<ge::Tensor> &outputs) {
-  std::vector<int64_t> input_data_1(2 * 2, 0);
-  TensorDesc desc_1(Shape({2, 2}));
-  desc_1.SetPlacement(Placement::kPlacementDevice);
-  ge::Tensor input_tensor_1{desc_1};
-  input_tensor_1.SetData(reinterpret_cast<uint8_t *>(input_data_1.data()), input_data_1.size() * sizeof(int64_t));
-  inputs.emplace_back(input_tensor_1);
-
-  std::vector<int64_t> input_data_2(2 * 2, 0);
-  TensorDesc desc_2(Shape({2, 2}));
-  desc_2.SetPlacement(Placement::kPlacementDevice);
-  ge::Tensor input_tensor_2{desc_2};
-  input_tensor_2.SetData(reinterpret_cast<uint8_t *>(input_data_2.data()), input_data_2.size() * sizeof(int64_t));
-  inputs.emplace_back(input_tensor_2);
-
-  std::vector<uint8_t> output_data_1(128, 0xff);
-  TensorDesc output_desc_1(Shape({2, 2}));
-  output_desc_1.SetPlacement(Placement::kPlacementDevice);
-  ge::Tensor output_tensor_1{output_desc_1};
-  output_tensor_1.SetData(output_data_1.data(), output_data_1.size());
-  outputs.emplace_back(output_tensor_1);
-
-  std::vector<uint8_t> output_data_2(128, 0xff);
-  TensorDesc output_desc_2(Shape({2, 2}));
-  output_desc_2.SetPlacement(Placement::kPlacementDevice);
-  ge::Tensor output_tensor_2{output_desc_2};
-  output_tensor_2.SetData(output_data_2.data(), output_data_2.size());
-  outputs.emplace_back(output_tensor_2);
-}
 }
 
 using namespace gert;
@@ -5133,7 +5055,7 @@ Graph BuildHcomGraph1() {
  */
 TEST_F(FmMemoryRefreshTest, set_fixed_fm_memory_static_0001) {
   GertRuntimeStub runtime_stub;
-
+  //MockIoMemReuse  mock hccl task;
   MockForGenerateTask("ops_kernel_info_hccl", GenerateTaskForHcomAllReduce);
   std::map<AscendString, AscendString> options;
   options.emplace(ge::OPTION_FEATURE_BASE_REFRESHABLE, "1");
@@ -5494,7 +5416,7 @@ Graph BuildUnknownHcomGraphWithP2pAndHbmFixedMemory() {
 TEST_F(FmMemoryRefreshTest, UserNotSetFixedFeatureMemory_GeMallocHbmAndP2pFixedMemoryByDefault_Success) {
 
   GertRuntimeStub runtime_stub;
-
+  //MockIoMemReuse  mock hccl task;
   MockForGenerateTask("ops_kernel_info_hccl", GenerateTaskForHcomAllReduce);
   std::map<AscendString, AscendString> options;
   options.emplace(ge::OPTION_FEATURE_BASE_REFRESHABLE, "1");
@@ -5505,6 +5427,7 @@ TEST_F(FmMemoryRefreshTest, UserNotSetFixedFeatureMemory_GeMallocHbmAndP2pFixedM
   auto graph = BuildHcomGraphWithP2pAndHbmFixedMemory();
   uint32_t graph_id = 1;
   session.AddGraph(graph_id, graph);
+  dlog_setlevel(GE_MODULE_NAME, 1, 0);
   auto ret = session.CompileGraph(graph_id);
   EXPECT_EQ(ret, SUCCESS);
 
@@ -5538,9 +5461,9 @@ TEST_F(FmMemoryRefreshTest, UserNotSetFixedFeatureMemory_GeMallocHbmAndP2pFixedM
   dlog_setlevel(GE_MODULE_NAME, 1, 0);
   runtime_stub.GetSlogStub().Clear();
   EXPECT_EQ(SUCCESS, session.RunGraphWithStreamAsync(graph_id, nullptr, inputs, outputs));
-  auto find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("malloc fixed_feature_memory success, type: RT_MEMORY_P2P_DDR.*");
+  auto find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("Malloc fixed_feature_memory success, type: RT_MEMORY_P2P_DDR.*");
   EXPECT_TRUE(find_log > 0);
-  find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("malloc fixed_feature_memory success, type: RT_MEMORY_HBM.*");
+  find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("Malloc fixed_feature_memory success, type: RT_MEMORY_HBM.*");
   EXPECT_TRUE(find_log > 0);
   find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("graph_1 use p2p_fixed_mem_base");
   EXPECT_TRUE(find_log > 0);
@@ -5552,611 +5475,6 @@ TEST_F(FmMemoryRefreshTest, UserNotSetFixedFeatureMemory_GeMallocHbmAndP2pFixedM
   EXPECT_TRUE(find_log > 0);
   dlog_setlevel(GE_MODULE_NAME, 3, 0);
   OpsKernelBuilderRegistry::GetInstance().Unregister("ops_kernel_info_hccl");
-  runtime_stub.Clear();
-}
-
-/*
- * 用例描述:配置静态图复用，多张纯静态图，图中fix优先内存大小不一样，先加载小的，再加载大的，
- * 预期使用session级fix优先内存池，内存大小从小扩展到大
-
- * 测试步骤：
- * 1. 构造2张静态图，图上有要求fixed地址的算子，同时包含hbm和p2p两种fixed内存类型
- * 2. 编译
- * 3. 设置静态图复用，加载
- *4.卸载
- *
- * 预期结果：
- * 1. 使用session级fix优先内存池，内存从小扩展到大
- * 2. 模型执行成功
- * 3. 通过info日志校验执行过程中session级fix优先内存池从小扩展到大，卸载时释放了内存
- */
-TEST_F(FmMemoryRefreshTest, MultiStaticGraphWithFixedFeatureMemory_staticMemoryPolicy2_Success) {
-  GertRuntimeStub runtime_stub;
-
-  MockForGenerateTask("ops_kernel_info_hccl", GenerateTaskForHcomAllReduce);
-  std::map<AscendString, AscendString> options;
-  options.emplace(ge::OPTION_CONST_LIFECYCLE, "graph");
-  options.emplace(ge::OPTION_GRAPH_RUN_MODE, "1");
-  options.emplace("ge.exec.staticMemoryPolicy", "2");
-  Session session(options);
-  auto graph1 = BuildHcomGraphWithP2pAndHbmFixedMemory();
-  uint32_t graph_1_id = 1;
-  session.AddGraph(graph_1_id, graph1);
-  size_t graph_1_hbm_fixed_feature_size = 0U;
-  size_t graph_1_p2p_fixed_feature_size = 0U;
-  EXPECT_EQ(CompileAndGetFixedSize(session, graph_1_id, graph_1_hbm_fixed_feature_size, graph_1_p2p_fixed_feature_size), SUCCESS);
-
-  auto graph2 = BuildHcomGraphWithP2pAndHbmFixedMemory();
-  auto compute_graph = GraphUtilsEx::GetComputeGraph(graph2);
-  {
-    auto node = compute_graph->FindNode("hcom_1");
-    auto op_desc = node->GetOpDesc();
-    op_desc->SetWorkspaceBytes({10240, 10240});
-  }
-  {
-    auto node = compute_graph->FindNode("hcom_2");
-    auto op_desc = node->GetOpDesc();
-    op_desc->SetWorkspaceBytes({10240, 10240});
-  }
-  uint32_t graph_2_id = 2;
-  session.AddGraph(graph_2_id, graph2);
-  size_t graph_2_hbm_fixed_feature_size = 0U;
-  size_t graph_2_p2p_fixed_feature_size = 0U;
-  EXPECT_EQ(CompileAndGetFixedSize(session, graph_2_id, graph_2_hbm_fixed_feature_size, graph_2_p2p_fixed_feature_size), SUCCESS);
-
-  // graph1 run
-  std::vector<ge::Tensor> inputs;
-  std::vector<ge::Tensor> outputs;
-  ConstructInputOutputTensor(inputs, outputs, 4);
-  TensorDesc output_desc(Shape({1, 2, 3, 4}));
-  runtime_stub.Clear();
-  // 通过info日志检查执行过程的正确性
-  dlog_setlevel(GE_MODULE_NAME, 1, 0);
-  runtime_stub.GetSlogStub().Clear();
-  EXPECT_EQ(SUCCESS, session.RunGraphWithStreamAsync(graph_1_id, nullptr, inputs, outputs));
-  auto find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("get fixed_feature_memory success, type: RT_MEMORY_P2P_DDR, addr: ");
-  EXPECT_TRUE(find_log > 0);
-  find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("get fixed_feature_memory success, type: RT_MEMORY_HBM, addr: ");
-  EXPECT_TRUE(find_log > 0);
-  find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("graph_1 use p2p_fixed_mem_base");
-  EXPECT_TRUE(find_log > 0);
-
-  // graph2 run
-  runtime_stub.GetSlogStub().Clear();
-  EXPECT_EQ(SUCCESS, session.RunGraphWithStreamAsync(graph_2_id, nullptr, inputs, outputs));
-  find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("get fixed_feature_memory success, type: RT_MEMORY_P2P_DDR, addr: ");
-  EXPECT_TRUE(find_log > 0);
-  find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("get fixed_feature_memory success, type: RT_MEMORY_HBM, addr: ");
-  EXPECT_TRUE(find_log > 0);
-  find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("graph_2 use p2p_fixed_mem_base");
-  EXPECT_TRUE(find_log > 0);
-  // 加载第二张图，就不会创建物理内存池对象了
-  find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("CreateAllocator:Create PhysicalMemoryAllocator success device id:0, memory_type: 2");
-  EXPECT_FALSE(find_log > 0);
-  find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("CreateAllocator:Create PhysicalMemoryAllocator success device id:0, memory_type: 17");
-  EXPECT_FALSE(find_log > 0);
-
-  // graph1 unload
-  EXPECT_EQ(session.RemoveGraph(graph_1_id), SUCCESS);
-  find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("free fixed_feature_memory by session allocator, rts memory type: RT_MEMORY_HBM, addr");
-  EXPECT_TRUE(find_log > 0);
-  find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("free fixed_feature_memory by session allocator, rts memory type: RT_MEMORY_P2P_DDR, addr");
-  EXPECT_TRUE(find_log > 0);
-
-  // graph2 unload
-  runtime_stub.GetSlogStub().Clear();
-  EXPECT_EQ(session.RemoveGraph(graph_2_id), SUCCESS);
-  find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("free fixed_feature_memory by session allocator, rts memory type: RT_MEMORY_HBM, addr");
-  EXPECT_TRUE(find_log > 0);
-  find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("free fixed_feature_memory by session allocator, rts memory type: RT_MEMORY_P2P_DDR, addr");
-  EXPECT_TRUE(find_log > 0);
-  dlog_setlevel(GE_MODULE_NAME, 3, 0);
-  OpsKernelBuilderRegistry::GetInstance().Unregister("ops_kernel_info_hccl");
-  runtime_stub.Clear();
-}
-
-/*
- * 用例描述: 配置动静态图复用，多张动态图， 图中fix优先内存大小不一样，先加载大的，再加载小的，预期使用session级fix优先内存池，内存大小从小扩展到大
-
- * 测试步骤：
- * 1. 构造动态shape静态子图，图上有要求fixed地址的算子，同时包含hbm和p2p两种fixed内存类型
- * 2. 编译
- * 3. 设置动静态图复用，加载
- * 4.卸载
- *
- * 预期结果：
- * 1. 使用session级fix优先内存池
- * 2. 模型执行成功
- * 3. 通过info日志校验执行过程中session级fix优先内存池从小扩展到大，卸载时释放了内存
- */
-TEST_F(FmMemoryRefreshTest, MultiDynamicGraphWithFixedFeatureMemory_staticMemoryPolicy4_Success) {
-  GertRuntimeStub runtime_stub;
-  MockForGenerateTask("ops_kernel_info_hccl", GenerateTaskForHcomAllReduce);
-  MockForGenerateTask("aicpu_ascend_kernel", GenerateTaskForAicpu);
-  std::map<AscendString, AscendString> options;
-  options.emplace("ge.exec.staticMemoryPolicy", "4");
-  options.emplace(ge::OPTION_CONST_LIFECYCLE, "graph");
-  options.emplace(ge::OPTION_GRAPH_RUN_MODE, "1");
-  Session session(options);
-
-  auto graph = BuildUnknownHcomGraphWithP2pAndHbmFixedMemory();
-  uint32_t graph_1_id = 1;
-  session.AddGraph(graph_1_id, graph);
-  size_t graph_1_hbm_fixed_feature_size = 0U;
-  size_t graph_1_p2p_fixed_feature_size = 0U;
-  EXPECT_EQ(CompileAndGetFixedSize(session, graph_1_id, graph_1_hbm_fixed_feature_size, graph_1_p2p_fixed_feature_size), SUCCESS);
-  SetModelVarSize(session, graph_1_id);
-
-  auto graph2 = BuildUnknownHcomGraphWithP2pAndHbmFixedMemory();
-  auto compute_graph = GraphUtilsEx::GetComputeGraph(graph2);
-  for (auto &node : compute_graph->GetAllNodesPtr()) {
-    if (node->GetName() == "hcom_1") {
-      node->GetOpDescBarePtr()->SetWorkspaceBytes({10240});
-    }
-    if (node->GetName() == "hcom_1_p2p") {
-      node->GetOpDescBarePtr()->SetWorkspaceBytes({20480});
-    }
-  }
-  uint32_t graph_2_id = 2;
-  session.AddGraph(graph_2_id, graph2);
-  size_t graph_2_hbm_fixed_feature_size = 0U;
-  size_t graph_2_p2p_fixed_feature_size = 0U;
-  EXPECT_EQ(CompileAndGetFixedSize(session, graph_2_id, graph_2_hbm_fixed_feature_size, graph_2_p2p_fixed_feature_size), SUCCESS);
-  SetModelVarSize(session, graph_2_id);
-
-  std::vector<ge::Tensor> inputs;
-  std::vector<ge::Tensor> outputs;
-  ConstructIOTensor(inputs, outputs);
-
-  // 通过info日志检查执行过程的正确性
-  dlog_setlevel(GE_MODULE_NAME, 1, 0);
-
-  // run graph2
-  runtime_stub.GetSlogStub().Clear();
-  EXPECT_EQ(SUCCESS, session.RunGraphWithStreamAsync(graph_2_id, nullptr, inputs, outputs));
-  auto find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("MallocFixedFeatureMemOnInitRootIfNeed:need to malloc fixed_feature_memory base by user allocator or session fixed base allocator. type: RT_MEMORY_HBM");
-  EXPECT_TRUE(find_log > 0);
-  find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("MallocFixedFeatureMemOnInitRootIfNeed:need to malloc fixed_feature_memory base by user allocator or session fixed base allocator. type: RT_MEMORY_P2P_DDR");
-  EXPECT_TRUE(find_log > 0);
-  find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("graph_2 use p2p_fixed_mem_base");
-  EXPECT_TRUE(find_log > 0);
-  find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("KernelTrace.*DavinciModelCreate_.* fixed_feature_memory hbm_addr 0x.*, hbm_size .*, p2p_addr 0x");
-  EXPECT_TRUE(find_log > 0);
-  find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("KernelTrace.*AllocFixedFeatureMemory");
-  EXPECT_TRUE(find_log > 0);
-
-  // run graph1
-  runtime_stub.GetSlogStub().Clear();
-  EXPECT_EQ(SUCCESS, session.RunGraphWithStreamAsync(graph_1_id, nullptr, inputs, outputs));
-  find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("MallocFixedFeatureMemOnInitRootIfNeed:need to malloc fixed_feature_memory base by user allocator or session fixed base allocator. type: RT_MEMORY_HBM");
-  EXPECT_TRUE(find_log > 0);
-  find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("MallocFixedFeatureMemOnInitRootIfNeed:need to malloc fixed_feature_memory base by user allocator or session fixed base allocator. type: RT_MEMORY_P2P_DDR");
-  EXPECT_TRUE(find_log > 0);
-  find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("graph_1 use p2p_fixed_mem_base");
-  EXPECT_TRUE(find_log > 0);
-  find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("KernelTrace.*DavinciModelCreate_.* fixed_feature_memory hbm_addr 0x.*, hbm_size .*, p2p_addr 0x");
-  EXPECT_TRUE(find_log > 0);
-  // 加载第二张图，就不会创建物理内存池对象了
-  find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("CreateAllocator:Create PhysicalMemoryAllocator success device id:0, memory_type: 2");
-  EXPECT_FALSE(find_log > 0);
-  find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("CreateAllocator:Create PhysicalMemoryAllocator success device id:0, memory_type: 17");
-  EXPECT_FALSE(find_log > 0);
-  find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("KernelTrace.*AllocFixedFeatureMemory");
-  EXPECT_TRUE(find_log > 0);
-
-  // graph1 unload
-  runtime_stub.GetSlogStub().Clear();
-  EXPECT_EQ(session.RemoveGraph(graph_1_id), SUCCESS);
-  find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("KernelTrace.*FreeFixedFeatureMemory");
-  EXPECT_TRUE(find_log > 0);
-  find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("fixed_base_expandable_memory.* free, block");
-  EXPECT_TRUE(find_log > 0);
-  find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("ActiveMemoryAllocator::FreeMemory used_count =");
-  EXPECT_TRUE(find_log > 0);
-
-  // graph2 unload
-  runtime_stub.GetSlogStub().Clear();
-  EXPECT_EQ(session.RemoveGraph(graph_2_id), SUCCESS);
-  find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("KernelTrace.*FreeFixedFeatureMemory");
-  EXPECT_TRUE(find_log > 0);
-  find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("fixed_base_expandable_memory.* free, block");
-  EXPECT_TRUE(find_log > 0);
-  find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("ActiveMemoryAllocator::FreeMemory used_count =");
-  EXPECT_TRUE(find_log > 0);
-
-  dlog_setlevel(GE_MODULE_NAME, 3, 0);
-
-  OpsKernelBuilderRegistry::GetInstance().Unregister("ops_kernel_info_hccl");
-  OpsKernelBuilderRegistry::GetInstance().Unregister("aicpu_ascend_kernel");
-  runtime_stub.Clear();
-}
-
-/*
- * 用例描述: 配置动静态图复用，动态图+静态图， 图中fix优先内存大小不一样，先加载大的，再加载小的，预期使用session级fix优先内存池，内存大小从小扩展到大
-
- * 测试步骤：
- * 1. 构造动态shape静态子图 静态图，图上有要求fixed地址的算子，同时包含hbm和p2p两种fixed内存类型
- * 2. 编译
- * 3. 设置静静态图复用，加载
- * 4.卸载
- *
- * 预期结果：
- * 1. 使用session级fix优先内存池
- * 2. 模型执行成功
- * 3. 通过info日志校验执行过程中session级fix优先内存池从小扩展到大，卸载时释放了内存
- */
-TEST_F(FmMemoryRefreshTest, DynamicAndStaticGraphWithFixedFeatureMemory_staticMemoryPolicy4_Success) {
-  GertRuntimeStub runtime_stub;
-  MockForGenerateTask("ops_kernel_info_hccl", GenerateTaskForHcomAllReduce);
-  MockForGenerateTask("aicpu_ascend_kernel", GenerateTaskForAicpu);
-  std::map<AscendString, AscendString> options;
-  options.emplace("ge.exec.staticMemoryPolicy", "4");
-  options.emplace(ge::OPTION_CONST_LIFECYCLE, "graph");
-  options.emplace(ge::OPTION_GRAPH_RUN_MODE, "1");
-  Session session(options);
-
-  auto graph = BuildUnknownHcomGraphWithP2pAndHbmFixedMemory();
-  uint32_t graph_1_id = 1;
-  session.AddGraph(graph_1_id, graph);
-  size_t graph_1_hbm_fixed_feature_size = 0U;
-  size_t graph_1_p2p_fixed_feature_size = 0U;
-  EXPECT_EQ(CompileAndGetFixedSize(session, graph_1_id, graph_1_hbm_fixed_feature_size, graph_1_p2p_fixed_feature_size), SUCCESS);
-  SetModelVarSize(session, graph_1_id);
-
-  std::vector<ge::Tensor> inputs;
-  std::vector<ge::Tensor> outputs;
-  ConstructIOTensor(inputs, outputs);
-
-  // 通过info日志检查执行过程的正确性
-  dlog_setlevel(GE_MODULE_NAME, 1, 0);
-
-  // run graph1
-  runtime_stub.GetSlogStub().Clear();
-  EXPECT_EQ(SUCCESS, session.RunGraphWithStreamAsync(graph_1_id, nullptr, inputs, outputs));
-  auto find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("MallocFixedFeatureMemOnInitRootIfNeed:need to malloc fixed_feature_memory base by user allocator or session fixed base allocator. type: RT_MEMORY_HBM");
-  EXPECT_TRUE(find_log > 0);
-  find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("MallocFixedFeatureMemOnInitRootIfNeed:need to malloc fixed_feature_memory base by user allocator or session fixed base allocator. type: RT_MEMORY_P2P_DDR");
-  EXPECT_TRUE(find_log > 0);
-  find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("graph_1 use p2p_fixed_mem_base");
-  EXPECT_TRUE(find_log > 0);
-  find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("KernelTrace.*DavinciModelCreate_.* fixed_feature_memory hbm_addr 0x.*, hbm_size .*, p2p_addr 0x");
-  EXPECT_TRUE(find_log > 0);
-  find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("KernelTrace.*AllocFixedFeatureMemory");
-  EXPECT_TRUE(find_log > 0);
-
-  // run graph2
-  auto graph2 = BuildHcomGraphWithP2pAndHbmFixedMemory();
-  uint32_t graph_2_id = 2;
-  session.AddGraph(graph_2_id, graph2);
-  size_t graph_2_hbm_fixed_feature_size = 0U;
-  size_t graph_2_p2p_fixed_feature_size = 0U;
-  EXPECT_EQ(CompileAndGetFixedSize(session, graph_2_id, graph_2_hbm_fixed_feature_size, graph_2_p2p_fixed_feature_size), SUCCESS);
-
-  runtime_stub.GetSlogStub().Clear();
-  std::vector<ge::Tensor> graph_2_inputs;
-  std::vector<ge::Tensor> graph_2_outputs;
-  ConstructInputOutputTensor(graph_2_inputs, graph_2_outputs, 4);
-  EXPECT_EQ(SUCCESS, session.RunGraphWithStreamAsync(graph_2_id, nullptr, graph_2_inputs, graph_2_outputs));
-  find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("get fixed_feature_memory success, type: RT_MEMORY_P2P_DDR, addr: ");
-  EXPECT_TRUE(find_log > 0);
-  find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("get fixed_feature_memory success, type: RT_MEMORY_HBM, addr: ");
-  EXPECT_TRUE(find_log > 0);
-  find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("graph_2 use p2p_fixed_mem_base");
-  EXPECT_TRUE(find_log > 0);
-  // 加载第二张图，就不会创建物理内存池对象了
-  find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("CreateAllocator:Create PhysicalMemoryAllocator success device id:0, memory_type: 2");
-  EXPECT_FALSE(find_log > 0);
-  find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("CreateAllocator:Create PhysicalMemoryAllocator success device id:0, memory_type: 17");
-  EXPECT_FALSE(find_log > 0);
-
-  // graph1 unload
-  runtime_stub.GetSlogStub().Clear();
-  EXPECT_EQ(session.RemoveGraph(graph_1_id), SUCCESS);
-  find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("KernelTrace.*FreeFixedFeatureMemory");
-  EXPECT_TRUE(find_log > 0);
-
-  // graph2 unload
-  runtime_stub.GetSlogStub().Clear();
-  EXPECT_EQ(session.RemoveGraph(graph_2_id), SUCCESS);
-  find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("free fixed_feature_memory by session allocator, rts memory type: RT_MEMORY_HBM, addr");
-  EXPECT_TRUE(find_log > 0);
-  find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("free fixed_feature_memory by session allocator, rts memory type: RT_MEMORY_P2P_DDR, addr");
-  EXPECT_TRUE(find_log > 0);
-
-  dlog_setlevel(GE_MODULE_NAME, 3, 0);
-
-  OpsKernelBuilderRegistry::GetInstance().Unregister("ops_kernel_info_hccl");
-  OpsKernelBuilderRegistry::GetInstance().Unregister("aicpu_ascend_kernel");
-  runtime_stub.Clear();
-}
-
-/*
- * 用例描述: 多session用例，配置动静态图复用，动态图+静态图， 预期使用session级fix优先内存池，每个session一个
-
- * 测试步骤：
- * 1. 构造动态shape静态子图 静态图，图上有要求fixed地址的算子，同时包含hbm和p2p两种fixed内存类型
- * 2. 编译
- * 3. 设置静静态图复用，加载
- * 4.卸载
- *
- * 预期结果：
- * 1. 使用session级fix优先内存池，每个session一个
- * 2. 模型执行成功
- * 3. 通过info日志校验执行过程中有2个session级fix优先内存池
- */
-TEST_F(FmMemoryRefreshTest, MultiSessionDynamicAndStaticGraphWithFixedFeatureMemory_staticMemoryPolicy4_Success) {
-  GertRuntimeStub runtime_stub;
-  MockForGenerateTask("ops_kernel_info_hccl", GenerateTaskForHcomAllReduce);
-  MockForGenerateTask("aicpu_ascend_kernel", GenerateTaskForAicpu);
-  std::map<AscendString, AscendString> options;
-  options.emplace("ge.exec.staticMemoryPolicy", "4");
-  options.emplace(ge::OPTION_CONST_LIFECYCLE, "graph");
-  options.emplace(ge::OPTION_GRAPH_RUN_MODE, "1");
-  Session session(options);
-
-  auto graph = BuildUnknownHcomGraphWithP2pAndHbmFixedMemory();
-  uint32_t graph_1_id = 1;
-  session.AddGraph(graph_1_id, graph);
-  size_t graph_1_hbm_fixed_feature_size = 0U;
-  size_t graph_1_p2p_fixed_feature_size = 0U;
-  EXPECT_EQ(CompileAndGetFixedSize(session, graph_1_id, graph_1_hbm_fixed_feature_size, graph_1_p2p_fixed_feature_size), SUCCESS);
-  SetModelVarSize(session, graph_1_id);
-
-  std::vector<ge::Tensor> inputs;
-  std::vector<ge::Tensor> outputs;
-  ConstructIOTensor(inputs, outputs);
-
-  // 通过info日志检查执行过程的正确性
-  dlog_setlevel(GE_MODULE_NAME, 1, 0);
-
-  // run graph1
-  runtime_stub.GetSlogStub().Clear();
-  EXPECT_EQ(SUCCESS, session.RunGraphWithStreamAsync(graph_1_id, nullptr, inputs, outputs));
-  std::string reg = "create session allocator, typeid.* session_id: " + std::to_string(session.GetSessionId());
-  auto find_log = runtime_stub.GetSlogStub().FindInfoLogRegex(reg.c_str());
-  EXPECT_TRUE(find_log > 0);
-
-  // run graph2
-  Session session2(options);
-  auto graph2 = BuildHcomGraphWithP2pAndHbmFixedMemory();
-  uint32_t graph_2_id = 2;
-  session2.AddGraph(graph_2_id, graph2);
-  size_t graph_2_hbm_fixed_feature_size = 0U;
-  size_t graph_2_p2p_fixed_feature_size = 0U;
-  EXPECT_EQ(CompileAndGetFixedSize(session2, graph_2_id, graph_2_hbm_fixed_feature_size, graph_2_p2p_fixed_feature_size), SUCCESS);
-
-  runtime_stub.GetSlogStub().Clear();
-  std::vector<ge::Tensor> graph_2_inputs;
-  std::vector<ge::Tensor> graph_2_outputs;
-  ConstructInputOutputTensor(graph_2_inputs, graph_2_outputs, 4);
-  EXPECT_EQ(SUCCESS, session2.RunGraphWithStreamAsync(graph_2_id, nullptr, graph_2_inputs, graph_2_outputs));
-  reg = "create session allocator, typeid.* session_id: " + std::to_string(session2.GetSessionId());
-  find_log = runtime_stub.GetSlogStub().FindInfoLogRegex(reg.c_str());
-  EXPECT_TRUE(find_log > 0);
-
-  // graph1 unload
-  EXPECT_EQ(session.RemoveGraph(graph_1_id), SUCCESS);
-  // graph2 unload
-  EXPECT_EQ(session2.RemoveGraph(graph_2_id), SUCCESS);
-  dlog_setlevel(GE_MODULE_NAME, 3, 0);
-
-  OpsKernelBuilderRegistry::GetInstance().Unregister("ops_kernel_info_hccl");
-  OpsKernelBuilderRegistry::GetInstance().Unregister("aicpu_ascend_kernel");
-  runtime_stub.Clear();
-}
-
-/*
- * 用例描述: 开启动静态复用后，SetGraphFixedFeatureMemoryBase入参addr和size为0报错
-
- * 测试步骤：
- * 1. 构造动态shape静态子图 静态图，图上有要求fixed地址的算子
- * 2. 编译
- * 3. 调用SetGraphFixedFeatureMemoryBase
- *
- * 预期结果：
- * 1. SetGraphFixedFeatureMemoryBase接口报错
- */
-TEST_F(FmMemoryRefreshTest, staticMemoryPolicy4_SetGraphFixedFeatureMemoryBaseAddrSizeNull_Failed) {
-  GertRuntimeStub runtime_stub;
-  MockForGenerateTask("ops_kernel_info_hccl", GenerateTaskForHcomAllReduce);
-  MockForGenerateTask("aicpu_ascend_kernel", GenerateTaskForAicpu);
-  std::map<AscendString, AscendString> options;
-  options.emplace("ge.exec.staticMemoryPolicy", "4");
-  options.emplace(ge::OPTION_CONST_LIFECYCLE, "graph");
-  options.emplace(ge::OPTION_GRAPH_RUN_MODE, "1");
-  Session session(options);
-
-  auto graph = BuildUnknownHcomGraphWithP2pAndHbmFixedMemory();
-  uint32_t graph_1_id = 1;
-  session.AddGraph(graph_1_id, graph);
-  size_t graph_1_hbm_fixed_feature_size = 0U;
-  size_t graph_1_p2p_fixed_feature_size = 0U;
-  EXPECT_EQ(CompileAndGetFixedSize(session, graph_1_id, graph_1_hbm_fixed_feature_size, graph_1_p2p_fixed_feature_size), SUCCESS);
-  EXPECT_NE(session.SetGraphFixedFeatureMemoryBase(graph_1_id, nullptr, 0), SUCCESS);
-  dlog_setlevel(GE_MODULE_NAME, 3, 0);
-
-  OpsKernelBuilderRegistry::GetInstance().Unregister("ops_kernel_info_hccl");
-  OpsKernelBuilderRegistry::GetInstance().Unregister("aicpu_ascend_kernel");
-  runtime_stub.Clear();
-}
-
-/*
- * 用例描述: 配置动静态图复用，多张动态图和静态图，其中一张图用户自己设置了fix优先内存,预期这张图不使用session级fix优先内存池
-
- * 测试步骤：
- * 1. 构造动态shape静态子图和静态图，图上有要求fixed地址的算子
- * 2. 编译
- * 3. 设置fix优先内存地址，设置静态图复用，加载
- *4.卸载
- *
- * 预期结果：
- * 1. 对于用户设置了fix优先内存地址的图，GE 不再使用session级fix优先内存池
- * 2. 模型执行成功
- */
-TEST_F(FmMemoryRefreshTest, staticMemoryPolicy4_UserSetFixedFeatureMemory) {
-  GertRuntimeStub runtime_stub;
-  MockForGenerateTask("ops_kernel_info_hccl", GenerateTaskForHcomAllReduce);
-  MockForGenerateTask("aicpu_ascend_kernel", GenerateTaskForAicpu);
-  std::map<AscendString, AscendString> options;
-  options.emplace("ge.exec.staticMemoryPolicy", "4");
-  options.emplace(ge::OPTION_CONST_LIFECYCLE, "graph");
-  options.emplace(ge::OPTION_GRAPH_RUN_MODE, "1");
-  Session session(options);
-
-  auto graph = BuildUnknownHcomGraphWithP2pAndHbmFixedMemory();
-  uint32_t graph_1_id = 1;
-  session.AddGraph(graph_1_id, graph);
-  size_t graph_1_hbm_fixed_feature_size = 0U;
-  size_t graph_1_p2p_fixed_feature_size = 0U;
-  EXPECT_EQ(CompileAndGetFixedSize(session, graph_1_id, graph_1_hbm_fixed_feature_size, graph_1_p2p_fixed_feature_size), SUCCESS);
-  SetModelVarSize(session, graph_1_id);
-
-  std::vector<ge::Tensor> inputs;
-  std::vector<ge::Tensor> outputs;
-  ConstructIOTensor(inputs, outputs);
-
-  // 通过info日志检查执行过程的正确性
-  dlog_setlevel(GE_MODULE_NAME, 1, 0);
-
-  // run graph1
-  runtime_stub.GetSlogStub().Clear();
-  std::vector<uint8_t> user_alloc_hbm_fixed_feature_mem(graph_1_hbm_fixed_feature_size, 0);
-  session.SetGraphFixedFeatureMemoryBase(graph_1_id, &user_alloc_hbm_fixed_feature_mem[0], graph_1_hbm_fixed_feature_size);
-  std::vector<uint8_t> user_alloc_p2p_fixed_feature_mem(graph_1_p2p_fixed_feature_size, 0);
-  session.SetGraphFixedFeatureMemoryBaseWithType(graph_1_id, MemoryType::MEMORY_TYPE_P2P, &user_alloc_p2p_fixed_feature_mem[0], graph_1_p2p_fixed_feature_size);
-
-  EXPECT_EQ(SUCCESS, session.RunGraphWithStreamAsync(graph_1_id, nullptr, inputs, outputs));
-  std::string reg = "create session allocator, typeid.* session_id: " + std::to_string(session.GetSessionId());
-  auto find_log = runtime_stub.GetSlogStub().FindInfoLogRegex(reg.c_str());
-  EXPECT_FALSE(find_log > 0);
-  find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("MallocFixedFeatureMemOnInitRootIfNeed:no need to malloc fixed_feature_memory base. type: RT_MEMORY_HBM");
-  EXPECT_TRUE(find_log > 0);
-  find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("MallocFixedFeatureMemOnInitRootIfNeed:no need to malloc fixed_feature_memory base. type: RT_MEMORY_P2P_DDR");
-  EXPECT_TRUE(find_log > 0);
-
-  // run graph2
-  Session session2(options);
-  auto graph2 = BuildHcomGraphWithP2pAndHbmFixedMemory();
-  uint32_t graph_2_id = 2;
-  session2.AddGraph(graph_2_id, graph2);
-  size_t graph_2_hbm_fixed_feature_size = 0U;
-  size_t graph_2_p2p_fixed_feature_size = 0U;
-  EXPECT_EQ(CompileAndGetFixedSize(session2, graph_2_id, graph_2_hbm_fixed_feature_size, graph_2_p2p_fixed_feature_size), SUCCESS);
-
-  runtime_stub.GetSlogStub().Clear();
-  std::vector<ge::Tensor> graph_2_inputs;
-  std::vector<ge::Tensor> graph_2_outputs;
-  ConstructInputOutputTensor(graph_2_inputs, graph_2_outputs, 4);
-  EXPECT_EQ(SUCCESS, session2.RunGraphWithStreamAsync(graph_2_id, nullptr, graph_2_inputs, graph_2_outputs));
-  reg = "create session allocator, typeid.* session_id: " + std::to_string(session2.GetSessionId());
-  find_log = runtime_stub.GetSlogStub().FindInfoLogRegex(reg.c_str());
-  EXPECT_TRUE(find_log > 0);
-  find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("get fixed_feature_memory success, type: RT_MEMORY_P2P_DDR, addr: ");
-  EXPECT_TRUE(find_log > 0);
-  find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("get fixed_feature_memory success, type: RT_MEMORY_HBM, addr: ");
-  EXPECT_TRUE(find_log > 0);
-  find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("graph_2 use p2p_fixed_mem_base");
-  EXPECT_TRUE(find_log > 0);
-  // 加载第二张图，就不会创建物理内存池对象了
-  find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("CreateAllocator:Create PhysicalMemoryAllocator success device id:0, memory_type: 2");
-  EXPECT_FALSE(find_log > 0);
-  find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("CreateAllocator:Create PhysicalMemoryAllocator success device id:0, memory_type: 17");
-  EXPECT_FALSE(find_log > 0);
-
-  // graph1 unload
-  EXPECT_EQ(session.RemoveGraph(graph_1_id), SUCCESS);
-  // graph2 unload
-  EXPECT_EQ(session2.RemoveGraph(graph_2_id), SUCCESS);
-  dlog_setlevel(GE_MODULE_NAME, 3, 0);
-
-  OpsKernelBuilderRegistry::GetInstance().Unregister("ops_kernel_info_hccl");
-  OpsKernelBuilderRegistry::GetInstance().Unregister("aicpu_ascend_kernel");
-  runtime_stub.Clear();
-}
-
-/*
- * 用例描述: 配置动静态图复用，设置外置外置allocator，多张动态图和静态图，预期使用外置allocator申请fix优先内存
-
- * 测试步骤：
- * 1. 构造动态shape静态子图和静态图，图上有要求fixed地址的算子
- * 2. 编译
- * 3. 注册外置allocator，设置静态图复用，加载
- * 4. 卸载
- *
- * 预期结果：
- * 1. 使用外置allocator申请fix优先内存，GE 不再使用session级fix优先内存池
- * 2. 模型执行成功
- */
-TEST_F(FmMemoryRefreshTest, staticMemoryPolicy4_ExternalAllocator) {
-  GertRuntimeStub runtime_stub;
-  MockForGenerateTask("ops_kernel_info_hccl", GenerateTaskForHcomAllReduce);
-  MockForGenerateTask("aicpu_ascend_kernel", GenerateTaskForAicpu);
-  std::map<AscendString, AscendString> options;
-  options.emplace("ge.exec.staticMemoryPolicy", "4");
-  options.emplace(ge::OPTION_CONST_LIFECYCLE, "graph");
-  options.emplace(ge::OPTION_GRAPH_RUN_MODE, "1");
-  Session session(options);
-
-  rtStream_t stream = (rtStream_t)0x1;
-  std::shared_ptr<Allocator> external_allocator = MakeShared<ExternalAllocatorUtStub>();
-  EXPECT_EQ(SUCCESS, session.RegisterExternalAllocator(stream, external_allocator));
-
-  auto graph = BuildUnknownHcomGraphWithP2pAndHbmFixedMemory();
-  uint32_t graph_1_id = 1;
-  session.AddGraph(graph_1_id, graph);
-  size_t graph_1_hbm_fixed_feature_size = 0U;
-  size_t graph_1_p2p_fixed_feature_size = 0U;
-  EXPECT_EQ(CompileAndGetFixedSize(session, graph_1_id, graph_1_hbm_fixed_feature_size, graph_1_p2p_fixed_feature_size), SUCCESS);
-  SetModelVarSize(session, graph_1_id);
-
-  std::vector<ge::Tensor> inputs;
-  std::vector<ge::Tensor> outputs;
-  ConstructIOTensor(inputs, outputs);
-
-  // 通过info日志检查执行过程的正确性
-  dlog_setlevel(GE_MODULE_NAME, 1, 0);
-
-  // run graph1
-  runtime_stub.GetSlogStub().Clear();
-  EXPECT_EQ(SUCCESS, session.RunGraphWithStreamAsync(graph_1_id, stream, inputs, outputs));
-  auto find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("MallocFixedFeatureMemOnInitRootIfNeed:need to malloc fixed_feature_memory base by user allocator or session fixed base allocator. type: RT_MEMORY_HBM");
-  EXPECT_TRUE(find_log > 0);
-  find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("MallocFixedFeatureMemOnInitRootIfNeed:need to malloc fixed_feature_memory base by user allocator or session fixed base allocator. type: RT_MEMORY_P2P_DDR");
-  EXPECT_TRUE(find_log > 0);
-  find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("KernelTrace.*GetUserAllocatorOrFixedBaseAllocator_.*get external allocator");
-  EXPECT_TRUE(find_log > 0);
-  find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("KernelTrace.*GetUserAllocatorOrFixedBaseAllocator_.*ger or create fixed base expandable allocator");
-  EXPECT_TRUE(find_log > 0);
-
-  // run graph2
-  auto graph2 = BuildHcomGraphWithP2pAndHbmFixedMemory();
-  uint32_t graph_2_id = 2;
-  session.AddGraph(graph_2_id, graph2);
-  size_t graph_2_hbm_fixed_feature_size = 0U;
-  size_t graph_2_p2p_fixed_feature_size = 0U;
-  EXPECT_EQ(CompileAndGetFixedSize(session, graph_2_id, graph_2_hbm_fixed_feature_size, graph_2_p2p_fixed_feature_size), SUCCESS);
-
-  runtime_stub.GetSlogStub().Clear();
-  std::vector<ge::Tensor> graph_2_inputs;
-  std::vector<ge::Tensor> graph_2_outputs;
-  ConstructInputOutputTensor(graph_2_inputs, graph_2_outputs, 4);
-  EXPECT_EQ(SUCCESS, session.RunGraphWithStreamAsync(graph_2_id, stream, graph_2_inputs, graph_2_outputs));
-  auto reg = "create session allocator, typeid.* session_id: " + std::to_string(session.GetSessionId());
-  find_log = runtime_stub.GetSlogStub().FindInfoLogRegex(reg.c_str());
-  EXPECT_TRUE(find_log > 0);
-  find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("malloc .* bytes success using external allocator");
-  EXPECT_TRUE(find_log > 0);
-  find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("graph_2 use p2p_fixed_mem_base");
-  EXPECT_TRUE(find_log > 0);
-
-  // graph1 unload
-  EXPECT_EQ(session.RemoveGraph(graph_1_id), SUCCESS);
-  // graph2 unload
-  EXPECT_EQ(session.RemoveGraph(graph_2_id), SUCCESS);
-  dlog_setlevel(GE_MODULE_NAME, 3, 0);
-
-  OpsKernelBuilderRegistry::GetInstance().Unregister("ops_kernel_info_hccl");
-  OpsKernelBuilderRegistry::GetInstance().Unregister("aicpu_ascend_kernel");
   runtime_stub.Clear();
 }
 
@@ -6174,7 +5492,9 @@ TEST_F(FmMemoryRefreshTest, staticMemoryPolicy4_ExternalAllocator) {
  * 3. 通过info日志校验执行过程中申请了p2p  fixed内存，执行完成后释放了内存
  */
 TEST_F(FmMemoryRefreshTest, UserOnlySetHbmFixedFeatureMemory_GeMallocP2pFixedMemoryByDefault_Success) {
+
   GertRuntimeStub runtime_stub;
+  //MockIoMemReuse  mock hccl task;
   MockForGenerateTask("ops_kernel_info_hccl", GenerateTaskForHcomAllReduce);
   std::map<AscendString, AscendString> options;
   options.emplace(ge::OPTION_FEATURE_BASE_REFRESHABLE, "1");
@@ -6185,6 +5505,7 @@ TEST_F(FmMemoryRefreshTest, UserOnlySetHbmFixedFeatureMemory_GeMallocP2pFixedMem
   auto graph = BuildHcomGraphWithP2pAndHbmFixedMemory();
   uint32_t graph_id = 1;
   session.AddGraph(graph_id, graph);
+  dlog_setlevel(GE_MODULE_NAME, 1, 0);
   auto ret = session.CompileGraph(graph_id);
   EXPECT_EQ(ret, SUCCESS);
 
@@ -6221,7 +5542,7 @@ TEST_F(FmMemoryRefreshTest, UserOnlySetHbmFixedFeatureMemory_GeMallocP2pFixedMem
   dlog_setlevel(GE_MODULE_NAME, 1, 0);
   runtime_stub.GetSlogStub().Clear();
   EXPECT_EQ(SUCCESS, session.RunGraphWithStreamAsync(graph_id, nullptr, inputs, outputs));
-  auto find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("malloc fixed_feature_memory success, type: RT_MEMORY_P2P_DDR.*");
+  auto find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("Malloc fixed_feature_memory success, type: RT_MEMORY_P2P_DDR.*");
   EXPECT_TRUE(find_log > 0);
   find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("MallocFixedFeatureMemoryIfNeed:no need to malloc fixed_feature_memory base, type:RT_MEMORY_HBM");
   EXPECT_TRUE(find_log > 0);
@@ -6253,6 +5574,7 @@ TEST_F(FmMemoryRefreshTest, UserOnlySetHbmFixedFeatureMemory_GeMallocP2pFixedMem
  */
 TEST_F(FmMemoryRefreshTest, UnknownGraphUserNotSetFixedFeatureMemory_GeMallocHbmAndP2pFixedMemoryByDefault_Success) {
   GertRuntimeStub runtime_stub;
+  //MockIoMemReuse  mock hccl task;
   MockForGenerateTask("ops_kernel_info_hccl", GenerateTaskForHcomAllReduce);
   MockForGenerateTask("aicpu_ascend_kernel", GenerateTaskForAicpu);
   std::map<AscendString, AscendString> options;
@@ -6264,6 +5586,7 @@ TEST_F(FmMemoryRefreshTest, UnknownGraphUserNotSetFixedFeatureMemory_GeMallocHbm
   auto graph = BuildUnknownHcomGraphWithP2pAndHbmFixedMemory();
   uint32_t graph_id = 1;
   session.AddGraph(graph_id, graph);
+  dlog_setlevel(GE_MODULE_NAME, 1, 0);
   auto ret = session.CompileGraph(graph_id);
   EXPECT_EQ(ret, SUCCESS);
 
@@ -6340,9 +5663,9 @@ TEST_F(FmMemoryRefreshTest, UnknownGraphUserNotSetFixedFeatureMemory_GeMallocHbm
   dlog_setlevel(GE_MODULE_NAME, 0, 0);
   runtime_stub.GetSlogStub().Clear();
   EXPECT_EQ(SUCCESS, session.RunGraphWithStreamAsync(graph_id, nullptr, inputs, outputs));
-  auto find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("MallocFixedFeatureMemOnInitRootIfNeed:need to malloc fixed_feature_memory base by user allocator or inner allocator. type: RT_MEMORY_HBM");
+  auto find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("MallocFixedFeatureMemIfNeed:need to malloc fixed_feature_memory base. type: RT_MEMORY_HBM");
   EXPECT_TRUE(find_log > 0);
-  find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("MallocFixedFeatureMemOnInitRootIfNeed:need to malloc fixed_feature_memory base by user allocator or inner allocator. type: RT_MEMORY_P2P_DDR");
+  find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("MallocFixedFeatureMemIfNeed:need to malloc fixed_feature_memory base. type: RT_MEMORY_P2P_DDR");
   EXPECT_TRUE(find_log > 0);
   find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("graph_1 use p2p_fixed_mem_base");
   EXPECT_TRUE(find_log > 0);
@@ -6370,6 +5693,7 @@ TEST_F(FmMemoryRefreshTest, UnknownGraphUserNotSetFixedFeatureMemory_GeMallocHbm
  */
 TEST_F(FmMemoryRefreshTest, UnknownGraphUserOnlySetHbmFixedFeatureMemory_GeMallocP2pFixedMemoryByDefault_Success) {
   GertRuntimeStub runtime_stub;
+  //MockIoMemReuse  mock hccl task;
   MockForGenerateTask("ops_kernel_info_hccl", GenerateTaskForHcomAllReduce);
   MockForGenerateTask("aicpu_ascend_kernel", GenerateTaskForAicpu);
   std::map<AscendString, AscendString> options;
@@ -6381,6 +5705,7 @@ TEST_F(FmMemoryRefreshTest, UnknownGraphUserOnlySetHbmFixedFeatureMemory_GeMallo
   auto graph = BuildUnknownHcomGraphWithP2pAndHbmFixedMemory();
   uint32_t graph_id = 1;
   session.AddGraph(graph_id, graph);
+  dlog_setlevel(GE_MODULE_NAME, 1, 0);
   auto ret = session.CompileGraph(graph_id);
   EXPECT_EQ(ret, SUCCESS);
 
@@ -6460,9 +5785,9 @@ TEST_F(FmMemoryRefreshTest, UnknownGraphUserOnlySetHbmFixedFeatureMemory_GeMallo
   dlog_setlevel(GE_MODULE_NAME, 1, 0);
   runtime_stub.GetSlogStub().Clear();
   EXPECT_EQ(SUCCESS, session.RunGraphWithStreamAsync(graph_id, nullptr, inputs, outputs));
-  auto find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("MallocFixedFeatureMemOnInitRootIfNeed:need to malloc fixed_feature_memory base by user allocator or inner allocator. type: RT_MEMORY_P2P_DDR");
+  auto find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("MallocFixedFeatureMemIfNeed:need to malloc fixed_feature_memory base. type: RT_MEMORY_P2P_DDR");
   EXPECT_TRUE(find_log > 0);
-  find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("MallocFixedFeatureMemOnInitRootIfNeed:no need to malloc fixed_feature_memory base. type: RT_MEMORY_HBM");
+  find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("MallocFixedFeatureMemIfNeed:no need to malloc fixed_feature_memory base. type: RT_MEMORY_HBM");
   EXPECT_TRUE(find_log > 0);
   find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("graph_1 use p2p_fixed_mem_base");
   EXPECT_TRUE(find_log > 0);
@@ -6490,6 +5815,7 @@ TEST_F(FmMemoryRefreshTest, UnknownGraphUserOnlySetHbmFixedFeatureMemory_GeMallo
  */
 TEST_F(FmMemoryRefreshTest, UnknownGraphUserSetHbmFixedFeatureMemoryNullptr_GeMallocP2pFixedMemoryByDefault_Success) {
   GertRuntimeStub runtime_stub;
+  //MockIoMemReuse  mock hccl task;
   MockForGenerateTask("ops_kernel_info_hccl", GenerateTaskForHcomAllReduce);
   MockForGenerateTask("aicpu_ascend_kernel", GenerateTaskForAicpu);
   std::map<AscendString, AscendString> options;
@@ -6501,6 +5827,7 @@ TEST_F(FmMemoryRefreshTest, UnknownGraphUserSetHbmFixedFeatureMemoryNullptr_GeMa
   auto graph = BuildUnknownHcomGraphWithP2pAndHbmFixedMemory();
   uint32_t graph_id = 1;
   session.AddGraph(graph_id, graph);
+  dlog_setlevel(GE_MODULE_NAME, 1, 0);
   auto ret = session.CompileGraph(graph_id);
   EXPECT_EQ(ret, SUCCESS);
 
@@ -6580,9 +5907,9 @@ TEST_F(FmMemoryRefreshTest, UnknownGraphUserSetHbmFixedFeatureMemoryNullptr_GeMa
   dlog_setlevel(GE_MODULE_NAME, 1, 0);
   runtime_stub.GetSlogStub().Clear();
   EXPECT_EQ(SUCCESS, session.RunGraphWithStreamAsync(graph_id, nullptr, inputs, outputs));
-  auto find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("MallocFixedFeatureMemOnInitRootIfNeed:no need to malloc fixed_feature_memory base. type: RT_MEMORY_HBM");
+  auto find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("MallocFixedFeatureMemIfNeed:no need to malloc fixed_feature_memory base. type: RT_MEMORY_HBM");
   EXPECT_TRUE(find_log > 0);
-  find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("MallocFixedFeatureMemOnInitRootIfNeed:need to malloc fixed_feature_memory base by user allocator or inner allocator. type: RT_MEMORY_P2P_DDR");
+  find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("MallocFixedFeatureMemIfNeed:need to malloc fixed_feature_memory base. type: RT_MEMORY_P2P_DDR");
   EXPECT_TRUE(find_log > 0);
   find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("graph_1 use p2p_fixed_mem_base");
   EXPECT_TRUE(find_log > 0);
@@ -6611,6 +5938,7 @@ TEST_F(FmMemoryRefreshTest, UnknownGraphUserSetHbmFixedFeatureMemoryNullptr_GeMa
 TEST_F(FmMemoryRefreshTest, UserOnlySetHbmFixedFeatureMemoryNullptr_GeMallocP2pFixedMemoryByDefault_Success) {
 
   GertRuntimeStub runtime_stub;
+  //MockIoMemReuse  mock hccl task;
   MockForGenerateTask("ops_kernel_info_hccl", GenerateTaskForHcomAllReduce);
   std::map<AscendString, AscendString> options;
   options.emplace(ge::OPTION_FEATURE_BASE_REFRESHABLE, "1");
@@ -6621,6 +5949,7 @@ TEST_F(FmMemoryRefreshTest, UserOnlySetHbmFixedFeatureMemoryNullptr_GeMallocP2pF
   auto graph = BuildHcomGraphWithP2pAndHbmFixedMemory();
   uint32_t graph_id = 1;
   session.AddGraph(graph_id, graph);
+  dlog_setlevel(GE_MODULE_NAME, 1, 0);
   auto ret = session.CompileGraph(graph_id);
   EXPECT_EQ(ret, SUCCESS);
 
@@ -6656,11 +5985,11 @@ TEST_F(FmMemoryRefreshTest, UserOnlySetHbmFixedFeatureMemoryNullptr_GeMallocP2pF
   dlog_setlevel(GE_MODULE_NAME, 1, 0);
   runtime_stub.GetSlogStub().Clear();
   EXPECT_EQ(SUCCESS, session.RunGraphWithStreamAsync(graph_id, nullptr, inputs, outputs));
-  auto find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("malloc fixed_feature_memory success, type: RT_MEMORY_P2P_DDR.*");
+  auto find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("Malloc fixed_feature_memory success, type: RT_MEMORY_P2P_DDR.*");
   EXPECT_TRUE(find_log > 0);
   find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("IsNeedMallocFixedFeatureMemByType:user set fixed_feature_memory base nullptr, return false, memory type: RT_MEMORY_HBM");
   EXPECT_TRUE(find_log > 0);
-  find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("malloc fixed_feature_memory success, type: RT_MEMORY_HBM.*");
+  find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("Malloc fixed_feature_memory success, type: RT_MEMORY_HBM.*");
   EXPECT_FALSE(find_log > 0);
   find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("graph_1 use p2p_fixed_mem_base");
   EXPECT_TRUE(find_log > 0);
@@ -6694,6 +6023,7 @@ TEST_F(FmMemoryRefreshTest, UserOnlySetHbmFixedFeatureMemoryNullptr_GeMallocP2pF
  */
 TEST_F(FmMemoryRefreshTest, GeMallocFixedMemoryByDefault_UpdateGraphFeatureMemoryBase_AfterLoad_Success) {
   GertRuntimeStub runtime_stub;
+  //MockIoMemReuse  mock hccl task;
   MockForGenerateTask("ops_kernel_info_hccl", GenerateTaskForHcomAllReduce);
   std::map<AscendString, AscendString> options;
   options.emplace(ge::OPTION_FEATURE_BASE_REFRESHABLE, "1");
@@ -6704,6 +6034,7 @@ TEST_F(FmMemoryRefreshTest, GeMallocFixedMemoryByDefault_UpdateGraphFeatureMemor
   auto graph = BuildHcomGraphWithP2pAndHbmFixedMemory();
   uint32_t graph_id = 1;
   session.AddGraph(graph_id, graph);
+  dlog_setlevel(GE_MODULE_NAME, 1, 0);
   auto ret = session.CompileGraph(graph_id);
   EXPECT_EQ(ret, SUCCESS);
 
@@ -6738,11 +6069,11 @@ TEST_F(FmMemoryRefreshTest, GeMallocFixedMemoryByDefault_UpdateGraphFeatureMemor
   dlog_setlevel(GE_MODULE_NAME, 1, 0);
   runtime_stub.GetSlogStub().Clear();
   EXPECT_EQ(SUCCESS, session.RunGraphWithStreamAsync(graph_id, nullptr, inputs, outputs));
-  auto find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("malloc fixed_feature_memory success, type: RT_MEMORY_P2P_DDR.*");
+  auto find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("Malloc fixed_feature_memory success, type: RT_MEMORY_P2P_DDR.*");
   EXPECT_TRUE(find_log > 0);
   find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("IsNeedMallocFixedFeatureMemByType:fixed_feature_memory base is not set by user, return true, memory type: RT_MEMORY_P2P_DDR");
   EXPECT_TRUE(find_log > 0);
-  find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("malloc fixed_feature_memory success, type: RT_MEMORY_HBM.*");
+  find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("Malloc fixed_feature_memory success, type: RT_MEMORY_HBM.*");
   EXPECT_TRUE(find_log > 0);
   find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("graph_1 use p2p_fixed_mem_base");
   EXPECT_TRUE(find_log > 0);
@@ -6779,6 +6110,7 @@ TEST_F(FmMemoryRefreshTest, GeMallocFixedMemoryByDefault_UpdateGraphFeatureMemor
  */
 TEST_F(FmMemoryRefreshTest, GeMallocFixedMemoryByDefault_UpdateGraphFeatureMemoryBase_BeforeLoad_Success) {
   GertRuntimeStub runtime_stub;
+  //MockIoMemReuse  mock hccl task;
   MockForGenerateTask("ops_kernel_info_hccl", GenerateTaskForHcomAllReduce);
   std::map<AscendString, AscendString> options;
   options.emplace(ge::OPTION_FEATURE_BASE_REFRESHABLE, "1");
@@ -6789,6 +6121,7 @@ TEST_F(FmMemoryRefreshTest, GeMallocFixedMemoryByDefault_UpdateGraphFeatureMemor
   auto graph = BuildHcomGraphWithP2pAndHbmFixedMemory();
   uint32_t graph_id = 1;
   session.AddGraph(graph_id, graph);
+  dlog_setlevel(GE_MODULE_NAME, 1, 0);
   auto ret = session.CompileGraph(graph_id);
   EXPECT_EQ(ret, SUCCESS);
 
@@ -6827,11 +6160,11 @@ TEST_F(FmMemoryRefreshTest, GeMallocFixedMemoryByDefault_UpdateGraphFeatureMemor
   EXPECT_EQ(session.UpdateGraphFeatureMemoryBase(graph_id, &feature_base[0], feature_size), SUCCESS);
 
   EXPECT_EQ(SUCCESS, session.RunGraphWithStreamAsync(graph_id, nullptr, inputs, outputs));
-  auto find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("malloc fixed_feature_memory success, type: RT_MEMORY_P2P_DDR.*");
+  auto find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("Malloc fixed_feature_memory success, type: RT_MEMORY_P2P_DDR.*");
   EXPECT_TRUE(find_log > 0);
   find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("IsNeedMallocFixedFeatureMemByType:user set fixed_feature_memory base nullptr, return false, memory type: RT_MEMORY_HBM");
   EXPECT_FALSE(find_log > 0);
-  find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("malloc fixed_feature_memory success, type: RT_MEMORY_HBM.*");
+  find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("Malloc fixed_feature_memory success, type: RT_MEMORY_HBM.*");
   EXPECT_FALSE(find_log > 0);
   find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("graph_1 use p2p_fixed_mem_base");
   EXPECT_TRUE(find_log > 0);
@@ -6864,6 +6197,7 @@ TEST_F(FmMemoryRefreshTest, GeMallocFixedMemoryByDefault_UpdateGraphFeatureMemor
  */
 TEST_F(FmMemoryRefreshTest, GeMallocFixedMemoryByDefault_UpdateGraphRefreshableFeatureMemoryBase_Success) {
   GertRuntimeStub runtime_stub;
+  //MockIoMemReuse  mock hccl task;
   MockForGenerateTask("ops_kernel_info_hccl", GenerateTaskForHcomAllReduce);
   std::map<AscendString, AscendString> options;
   options.emplace(ge::OPTION_FEATURE_BASE_REFRESHABLE, "1");
@@ -6874,6 +6208,7 @@ TEST_F(FmMemoryRefreshTest, GeMallocFixedMemoryByDefault_UpdateGraphRefreshableF
   auto graph = BuildHcomGraphWithP2pAndHbmFixedMemory();
   uint32_t graph_id = 1;
   session.AddGraph(graph_id, graph);
+  dlog_setlevel(GE_MODULE_NAME, 1, 0);
   auto ret = session.CompileGraph(graph_id);
   EXPECT_EQ(ret, SUCCESS);
 
@@ -6908,11 +6243,11 @@ TEST_F(FmMemoryRefreshTest, GeMallocFixedMemoryByDefault_UpdateGraphRefreshableF
   dlog_setlevel(GE_MODULE_NAME, 1, 0);
   runtime_stub.GetSlogStub().Clear();
   EXPECT_EQ(SUCCESS, session.RunGraphWithStreamAsync(graph_id, nullptr, inputs, outputs));
-  auto find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("malloc fixed_feature_memory success, type: RT_MEMORY_P2P_DDR.*");
+  auto find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("Malloc fixed_feature_memory success, type: RT_MEMORY_P2P_DDR.*");
   EXPECT_TRUE(find_log > 0);
   find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("IsNeedMallocFixedFeatureMemByType:user set fixed_feature_memory base nullptr, return false, memory type: RT_MEMORY_HBM");
   EXPECT_FALSE(find_log > 0);
-  find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("malloc fixed_feature_memory success, type: RT_MEMORY_HBM.*");
+  find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("Malloc fixed_feature_memory success, type: RT_MEMORY_HBM.*");
   EXPECT_TRUE(find_log > 0);
   find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("graph_1 use p2p_fixed_mem_base");
   EXPECT_TRUE(find_log > 0);
@@ -6944,6 +6279,7 @@ TEST_F(FmMemoryRefreshTest, GeMallocFixedMemoryByDefault_UpdateGraphRefreshableF
  */
 TEST_F(FmMemoryRefreshTest, SetGraphFixedFeatureMemoryBaseWithType_P2pNullptr_NotSupport) {
   GertRuntimeStub runtime_stub;
+  //MockIoMemReuse  mock hccl task;
   MockForGenerateTask("ops_kernel_info_hccl", GenerateTaskForHcomAllReduce);
   std::map<AscendString, AscendString> options;
   options.emplace(ge::OPTION_FEATURE_BASE_REFRESHABLE, "1");
@@ -6979,6 +6315,7 @@ TEST_F(FmMemoryRefreshTest, SetGraphFixedFeatureMemoryBaseWithType_P2pNullptr_No
  */
 TEST_F(FmMemoryRefreshTest, GeMallocFixedMemoryByDefault_ExternalAllocator_Success) {
   GertRuntimeStub runtime_stub;
+  //MockIoMemReuse  mock hccl task;
   MockForGenerateTask("ops_kernel_info_hccl", GenerateTaskForHcomAllReduce);
   std::map<AscendString, AscendString> options;
   options.emplace(ge::OPTION_FEATURE_BASE_REFRESHABLE, "1");
@@ -6989,6 +6326,7 @@ TEST_F(FmMemoryRefreshTest, GeMallocFixedMemoryByDefault_ExternalAllocator_Succe
   auto graph = BuildHcomGraphWithP2pAndHbmFixedMemory();
   uint32_t graph_id = 1;
   session.AddGraph(graph_id, graph);
+  dlog_setlevel(GE_MODULE_NAME, 1, 0);
   auto ret = session.CompileGraph(graph_id);
   EXPECT_EQ(ret, SUCCESS);
 
@@ -7026,11 +6364,11 @@ TEST_F(FmMemoryRefreshTest, GeMallocFixedMemoryByDefault_ExternalAllocator_Succe
   std::shared_ptr<Allocator> external_allocator = MakeShared<ExternalAllocatorUtStub>();
   EXPECT_EQ(SUCCESS, session.RegisterExternalAllocator(stream, external_allocator));
   EXPECT_EQ(SUCCESS, session.RunGraphWithStreamAsync(graph_id, stream, inputs, outputs));
-  auto find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("malloc fixed_feature_memory success, type: RT_MEMORY_P2P_DDR.*");
+  auto find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("Malloc fixed_feature_memory success, type: RT_MEMORY_P2P_DDR.*");
   EXPECT_TRUE(find_log > 0);
   find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("IsNeedMallocFixedFeatureMemByType:user set fixed_feature_memory base nullptr, return false, memory type: RT_MEMORY_HBM");
   EXPECT_FALSE(find_log > 0);
-  find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("bytes success using external allocator");
+  find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("Malloc fixed_feature_memory success, type: RT_MEMORY_HBM.*");
   EXPECT_TRUE(find_log > 0);
   find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("graph_1 use p2p_fixed_mem_base");
   EXPECT_TRUE(find_log > 0);
@@ -7047,7 +6385,7 @@ TEST_F(FmMemoryRefreshTest, GeMallocFixedMemoryByDefault_ExternalAllocator_Succe
 
 TEST_F(FmMemoryRefreshTest, GeMallocFixedMemoryByDefault_ExternalAllocator_Success_by_load_executegraph) {
   GertRuntimeStub runtime_stub;
-
+  //MockIoMemReuse  mock hccl task;
   MockForGenerateTask("ops_kernel_info_hccl", GenerateTaskForHcomAllReduce);
   std::map<AscendString, AscendString> options;
   options.emplace(ge::OPTION_FEATURE_BASE_REFRESHABLE, "1");
@@ -7127,7 +6465,7 @@ TEST_F(FmMemoryRefreshTest, GeMallocFixedMemoryByDefault_ExternalAllocator_Succe
 
 TEST_F(FmMemoryRefreshTest, GeMallocFixedMemoryForExecute_ExternalAllocator_Success) {
   GertRuntimeStub runtime_stub;
-
+  //MockIoMemReuse  mock hccl task;
   MockForGenerateTask("ops_kernel_info_hccl", GenerateTaskForHcomAllReduce);
   std::map<AscendString, AscendString> options;
   options.emplace(ge::OPTION_FEATURE_BASE_REFRESHABLE, "1");
@@ -7139,6 +6477,7 @@ TEST_F(FmMemoryRefreshTest, GeMallocFixedMemoryForExecute_ExternalAllocator_Succ
   auto graph = BuildHcomGraphWithP2pAndHbmFixedMemory();
   uint32_t graph_id = 1;
   session.AddGraph(graph_id, graph);
+  dlog_setlevel(GE_MODULE_NAME, 1, 0);
   auto ret = session.CompileGraph(graph_id);
   EXPECT_EQ(ret, SUCCESS);
 
@@ -7215,11 +6554,11 @@ TEST_F(FmMemoryRefreshTest, GeMallocFixedMemoryForExecute_ExternalAllocator_Succ
                             ge::DT_INT32,                              // data type
                             nullptr};
   EXPECT_EQ(SUCCESS, session.ExecuteGraphWithStreamAsync(graph_id, stream, gert_inputs, gert_outputs));
-  auto find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("malloc fixed_feature_memory success, type: RT_MEMORY_P2P_DDR.*");
+  auto find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("Malloc fixed_feature_memory success, type: RT_MEMORY_P2P_DDR.*");
   EXPECT_TRUE(find_log > 0);
   find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("IsNeedMallocFixedFeatureMemByType:user set fixed_feature_memory base nullptr, return false, memory type: RT_MEMORY_HBM");
   EXPECT_FALSE(find_log > 0);
-  find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("bytes success using external allocator");
+  find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("Malloc fixed_feature_memory success, type: RT_MEMORY_HBM.*");
   EXPECT_TRUE(find_log > 0);
   find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("graph_1 use p2p_fixed_mem_base");
   EXPECT_TRUE(find_log > 0);
@@ -7250,7 +6589,7 @@ TEST_F(FmMemoryRefreshTest, GeMallocFixedMemoryForExecute_ExternalAllocator_Succ
  */
 TEST_F(FmMemoryRefreshTest, GeNotMallocFixedMemory_UserUpdateFeatureMemory) {
   GertRuntimeStub runtime_stub;
-
+  //MockIoMemReuse  mock hccl task;
   MockForGenerateTask("ops_kernel_info_hccl", GenerateTaskForHcomAllReduce);
   std::map<AscendString, AscendString> options;
   options.emplace(ge::OPTION_FEATURE_BASE_REFRESHABLE, "1");
@@ -7261,6 +6600,7 @@ TEST_F(FmMemoryRefreshTest, GeNotMallocFixedMemory_UserUpdateFeatureMemory) {
   auto graph = BuildHcomGraphWithP2pAndHbmFixedMemory();
   uint32_t graph_id = 1;
   session.AddGraph(graph_id, graph);
+  dlog_setlevel(GE_MODULE_NAME, 1, 0);
   auto ret = session.CompileGraph(graph_id);
   EXPECT_EQ(ret, SUCCESS);
 
@@ -7340,9 +6680,9 @@ TEST_F(FmMemoryRefreshTest, GeNotMallocFixedMemory_UserUpdateFeatureMemory) {
   EXPECT_EQ(SUCCESS, session.UpdateGraphFeatureMemoryBase(graph_id, &feature_base[0], feature_size));
   EXPECT_EQ(SUCCESS, session.RunGraphWithStreamAsync(graph_id, stream, inputs, outputs));
   EXPECT_EQ(SUCCESS, session.ExecuteGraphWithStreamAsync(graph_id, stream, gert_inputs, gert_outputs));
-  auto find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("malloc fixed_feature_memory success, type: RT_MEMORY_P2P_DDR.*");
+  auto find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("Malloc fixed_feature_memory success, type: RT_MEMORY_P2P_DDR.*");
   EXPECT_TRUE(find_log > 0);
-  find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("malloc fixed_feature_memory success, type: RT_MEMORY_HBM.*");
+  find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("Malloc fixed_feature_memory success, type: RT_MEMORY_HBM.*");
   EXPECT_FALSE(find_log > 0);
   find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("graph_1 use p2p_fixed_mem_base");
   EXPECT_TRUE(find_log > 0);
@@ -7371,7 +6711,7 @@ TEST_F(FmMemoryRefreshTest, GeNotMallocFixedMemory_UserUpdateFeatureMemory) {
 
 TEST_F(FmMemoryRefreshTest, UpdateGraphRefreshableFeatureMemoryBase_Failed_WhenUpdateGraphFeatureMemoryBase) {
   GertRuntimeStub runtime_stub;
-
+  //MockIoMemReuse  mock hccl task;
   MockForGenerateTask("ops_kernel_info_hccl", GenerateTaskForHcomAllReduce);
   std::map<AscendString, AscendString> options;
   options.emplace(ge::OPTION_FEATURE_BASE_REFRESHABLE, "1");
@@ -7418,7 +6758,7 @@ TEST_F(FmMemoryRefreshTest, UpdateGraphRefreshableFeatureMemoryBase_Failed_WhenU
 
 TEST_F(FmMemoryRefreshTest, UpdateGraphFeatureMemoryBase_Failed_WhenUpdateGraphRefreshableFeatureMemoryBase) {
   GertRuntimeStub runtime_stub;
-
+  //MockIoMemReuse  mock hccl task;
   MockForGenerateTask("ops_kernel_info_hccl", GenerateTaskForHcomAllReduce);
   std::map<AscendString, AscendString> options;
   options.emplace(ge::OPTION_FEATURE_BASE_REFRESHABLE, "1");
@@ -7504,7 +6844,7 @@ Graph BuildHcomGraph2() {
  */
 TEST_F(FmMemoryRefreshTest, set_fixed_fm_memory_static_0002) {
   GertRuntimeStub runtime_stub;
-
+  //MockIoMemReuse  mock hccl task;
   MockForGenerateTask("ops_kernel_info_hccl", GenerateTaskForHcomAllReduce);
   std::map<AscendString, AscendString> options;
   options.emplace(ge::OPTION_FEATURE_BASE_REFRESHABLE, "1");
@@ -7559,7 +6899,7 @@ TEST_F(FmMemoryRefreshTest, set_fixed_fm_memory_static_0002) {
  */
 TEST_F(FmMemoryRefreshTest, set_fixed_fm_memory_static_0003) {
   GertRuntimeStub runtime_stub;
-
+  //MockIoMemReuse  mock hccl task;
   MockForGenerateTask("ops_kernel_info_hccl", GenerateTaskForHcomAllReduce);
   std::map<AscendString, AscendString> options;
   options.emplace(ge::OPTION_FEATURE_BASE_REFRESHABLE, "1");
@@ -7608,7 +6948,7 @@ TEST_F(FmMemoryRefreshTest, set_fixed_fm_memory_static_0003) {
 
 TEST_F(FmMemoryRefreshTest, set_fixed_fm_memory_static_0004) {
   GertRuntimeStub runtime_stub;
-
+  //MockIoMemReuse  mock hccl task;
   MockForGenerateTask("ops_kernel_info_hccl", GenerateTaskForHcomAllReduce);
   std::map<AscendString, AscendString> options;
   options.emplace(ge::OPTION_FEATURE_BASE_REFRESHABLE, "1");
@@ -7713,7 +7053,7 @@ Graph BuildHcomGraph4() {
  */
 TEST_F(FmMemoryRefreshTest, set_fixed_fm_memory_static_0005) {
   GertRuntimeStub runtime_stub;
-
+  //MockIoMemReuse  mock hccl task;
   MockForGenerateTask("ops_kernel_info_hccl", GenerateTaskForHcomAllReduce);
   std::map<AscendString, AscendString> options;
   options.emplace(ge::OPTION_FEATURE_BASE_REFRESHABLE, "1");
@@ -7934,6 +7274,7 @@ Graph BuildHcomGraph3() {
  */
 TEST_F(FmMemoryRefreshTest, set_fixed_fm_memory_dynamic_0001) {
   GertRuntimeStub runtime_stub;
+  //MockIoMemReuse  mock hccl task;
   MockForGenerateTask("ops_kernel_info_hccl", GenerateTaskForHcomAllReduce);
   MockForGenerateTask("aicpu_ascend_kernel", GenerateTaskForAicpu);
   std::map<AscendString, AscendString> options;

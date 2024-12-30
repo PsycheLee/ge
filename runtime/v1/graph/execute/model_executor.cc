@@ -573,23 +573,10 @@ Status ModelExecutor::UpdateFeatureMemoryBase(const GraphNodePtr &graph_node, co
   return SUCCESS;
 }
 
-/*
- * 5种不申请fix优先内存的情况：
- * 1.动态图，不在这里申请，在init图中申请
- * 2.fix优先内存size为0，fixed_feature_mem->GetSize() == 0U
- * 3.用户设置了feature memory base，user_has_set_feature_memory_base为true
- * 4.用户关闭GE申请fix优先内存。GeRootModel::IsNeedMallocFixedFeatureMemByType
- * 5.没有配置staticMemoryPolicy=4/2，也没有配置了OPTION_FEATURE_BASE_REFRESHABLE=1
- *
- * 2种申请fix优先内存的情况：
- * 1.配置了staticMemoryPolicy=4/2，一定要申请fix优先内存。如果注册了外置allocator，用外置allocator申请；
- *   如果没注册，使用Session级内存池，图间共用fix优先内存。
- * 2.没有配置staticMemoryPolicy=4/2，但是配置了OPTION_FEATURE_BASE_REFRESHABLE=1，申请fix优先内存。
- *   如果注册了外置allocator，就用外置allocator，否则用普通的内存分配器。
- */
+// 申请fix feature内存
 Status ModelExecutor::MallocFixedFeatureMemoryIfNeed(const GraphNodePtr &graph_node,
                                                      const GeRootModelPtr &ge_root_model,
-                                                     const rtStream_t stream) const {
+                                                     const rtStream_t stream) {
   if (!ge_root_model->IsNeedMallocFixedFeatureMem()) {
     return SUCCESS;
   }
@@ -619,62 +606,29 @@ Status ModelExecutor::MallocFixedFeatureMemoryIfNeed(const GraphNodePtr &graph_n
       continue;
     }
 
-    GE_ASSERT_SUCCESS(MallocByDiffAllocator(session_id_, stream, fixed_feature_mem, rt_mem_type, ge_root_model));
-  }
-  return SUCCESS;
-}
-
-Status ModelExecutor::MallocByDiffAllocator(const uint64_t session_id,
-                                            const rtStream_t stream,
-                                            const FeatureMemoryPtr &fixed_feature_mem,
-                                            const rtMemType_t rt_mem_type,
-                                            const GeRootModelPtr &ge_root_model) {
-  void *addr = nullptr;
-  MemBlock *block = nullptr;
-  AllocatorPtr external_allocator = ExternalAllocatorManager::GetExternalAllocator(stream);
-  if ((external_allocator!= nullptr) && (fixed_feature_mem->GetType() == MemoryType::MEMORY_TYPE_DEFAULT)) {
-    block = external_allocator->Malloc(fixed_feature_mem->GetSize());
-    GE_ASSERT_NOTNULL(block, "malloc %zu bytes failed using external allocator", fixed_feature_mem->GetSize());
-    addr = block->GetAddr();
-    GE_ASSERT_NOTNULL(addr, "malloc %zu bytes failed using external allocator", fixed_feature_mem->GetSize());
-    GELOGI("malloc %zu bytes success using external allocator", addr, fixed_feature_mem->GetSize());
-    (void)ge_root_model->MutableFixedFeatureMemory().insert(
-        {rt_mem_type, {rt_mem_type, addr, fixed_feature_mem->GetSize(), false, true, false, 0, block}});
-    return SUCCESS;
-  }
-
-  if (VarManager::IsGeUseExtendSizeMemory(false)) {
-    auto session_allocator = SessionMemAllocator<FixedBaseExpandableAllocator>::Instance().
-        GetMemAllocator(session_id, GetContext().DeviceId(), rt_mem_type);
-    GE_ASSERT_NOTNULL(session_allocator);
-    GE_CHK_RT_RET(rtSetDevice(static_cast<int32_t>(GetContext().DeviceId())));
-    const auto mem_block = session_allocator->Malloc(fixed_feature_mem->GetSize());
-    GE_CHK_RT_RET(rtDeviceReset(static_cast<int32_t>(GetContext().DeviceId())));
-    if ((mem_block != nullptr) && (mem_block->GetAddr() != nullptr)) {
-      (void)ge_root_model->MutableFixedFeatureMemory().insert(
-          {rt_mem_type, {rt_mem_type, mem_block->GetAddr(), fixed_feature_mem->GetSize(), false, true, true,
-                         session_id, mem_block}});
-      GELOGI("get fixed_feature_memory success, type: %s, addr: %p, size: %zu, session_id: %llu, using session"
-          " allocator", MemTypeUtils::ToString(rt_mem_type).c_str(), mem_block->GetAddr(), fixed_feature_mem->GetSize(),
-          session_id);
-      return SUCCESS;
+    void *addr = nullptr;
+    MemBlock *block = nullptr;
+    AllocatorPtr external_allocator = ExternalAllocatorManager::GetExternalAllocator(stream);
+    if ((external_allocator!= nullptr) && (fixed_feature_mem->GetType() == MemoryType::MEMORY_TYPE_DEFAULT)) {
+      block = external_allocator->Malloc(fixed_feature_mem->GetSize());
+      GE_ASSERT_NOTNULL(block, "malloc %zu bytes failed using external allocator", fixed_feature_mem->GetSize());
+      addr = block->GetAddr();
+      GE_ASSERT_NOTNULL(addr, "malloc %zu bytes failed using external allocator", fixed_feature_mem->GetSize());
+      GELOGI("malloc %zu bytes success using external allocator", addr, fixed_feature_mem->GetSize());
     } else {
-      // 有些版本DRV不支持预留虚拟内存，需要再使用普通allocator申请内存
-      GELOGW("malloc %zu bytes failed using inner session allocator", fixed_feature_mem->GetSize());
+      const std::string purpose = MemTypeUtils::ToString(rt_mem_type) + " fixed feature base";
+      auto &mem_instance = MemManager::Instance().MemInstance(rt_mem_type);
+      GE_CHK_RT_RET(rtSetDevice(static_cast<int32_t>(GetContext().DeviceId())));
+      addr = mem_instance.MallocMemory(purpose,
+                                       fixed_feature_mem->GetSize(), GetContext().DeviceId());
+      GE_CHK_RT_RET(rtDeviceReset(static_cast<int32_t>(GetContext().DeviceId())));
+      GE_ASSERT_NOTNULL(addr, "malloc %zu bytes failed using inner allocator", fixed_feature_mem->GetSize());
     }
+    (void)ge_root_model->MutableFixedFeatureMemory().insert(
+        {rt_mem_type, {rt_mem_type, addr, fixed_feature_mem->GetSize(), false, true, block}});
+    GELOGI("Malloc fixed_feature_memory success, type: %s, addr: %p, size: %zu",
+           MemTypeUtils::ToString(rt_mem_type).c_str(), addr, fixed_feature_mem->GetSize());
   }
-
-  const std::string purpose = MemTypeUtils::ToString(rt_mem_type) + " fixed feature base";
-  auto &mem_instance = MemManager::Instance().MemInstance(rt_mem_type);
-  GE_CHK_RT_RET(rtSetDevice(static_cast<int32_t>(GetContext().DeviceId())));
-  addr = mem_instance.MallocMemory(purpose,
-                                   fixed_feature_mem->GetSize(), GetContext().DeviceId());
-  GE_CHK_RT_RET(rtDeviceReset(static_cast<int32_t>(GetContext().DeviceId())));
-  GE_ASSERT_NOTNULL(addr, "malloc %zu bytes failed using inner allocator", fixed_feature_mem->GetSize());
-  GELOGI("malloc fixed_feature_memory success, type: %s, addr: %p, size: %zu",
-         MemTypeUtils::ToString(rt_mem_type).c_str(), addr, fixed_feature_mem->GetSize());
-  (void)ge_root_model->MutableFixedFeatureMemory().insert(
-      {rt_mem_type, {rt_mem_type, addr, fixed_feature_mem->GetSize(), false, true, false, 0, block}});
   return SUCCESS;
 }
 
@@ -687,12 +641,8 @@ Status ModelExecutor::FreeFixedFeatureMemoryIfNeed(const GeRootModelPtr &ge_root
     }
     if (iter->second.block != nullptr) {
       iter->second.block->Free();
-      if (iter->second.is_session_allocator) {
-        GELOGI("free fixed_feature_memory by session allocator, %s", iter->second.ToString().c_str());
-      } else {
-        GELOGI("free fixed_feature_memory by external allocator success, addr: %p, size: %zu",
-               iter->second.addr, iter->second.size);
-      }
+      GELOGI("free fixed_feature_memory by external allocator success, addr: %p, size: %zu",
+             iter->second.addr, iter->second.size);
     } else {
       auto &mem_instance = MemManager::Instance().MemInstance(iter->second.type);
       GE_CHK_RT_RET(rtSetDevice(static_cast<int32_t>(GetContext().DeviceId())));

@@ -104,6 +104,21 @@ Status GELib::Initialize(const std::map<std::string, std::string> &options) {
   if ((options.find("ge.exec.rankId") != options.end()) && (options.find("ge.exec.rankTableFile") != options.end())) {
     new_options[ge::OPTION_EXEC_DEPLOY_MODE] = "0";
   }
+
+  /**
+   * 规避方案：设置STATIC_MEMORY_POLICY为4表示开启动态静态图内存复用，但是静态图中的HCCL算子默认情况下加载后虚拟地址和物理地址不能改变，
+   * 需要设置OPTION_FEATURE_BASE_REFRESHABLE为1，开启静态图的feature base刷新功能，开启后HCCL算子可支持地址刷新。
+   * 方案详述：正式方案是，多张静态图及所有动态图中的静态子图中的HCCL算子输入输出内存共享同一块内存。
+   * 细节：HCCL算子会被识别为fix优先内存，feature map内存分成2段，普通内存和fix优先内存。所有fix优先内存共享一块内存，内存总大小按需扩展。
+   * 正式方案不依赖OPTION_FEATURE_BASE_REFRESHABLE
+   * 正式方案计划：正式方案需求已在SEG会议评审，规划下一个迭代落入 版本
+   **/
+  const std::map<std::string, std::string>::const_iterator iter = options.find(STATIC_MEMORY_POLICY);
+  if (((iter != options.cend()) && (iter->second == "4")) || VarManager::IsGeUseExtendSizeMemoryFull()) {
+    new_options[OPTION_FEATURE_BASE_REFRESHABLE] = "1";
+    GELOGI("set option: %s, value: %s.", OPTION_FEATURE_BASE_REFRESHABLE,
+           new_options[OPTION_FEATURE_BASE_REFRESHABLE].c_str());
+  }
   Status ret = instancePtr_->SetRTSocVersion(new_options);
   if (ret != SUCCESS) {
     GELOGE(ret, "[Set][RTSocVersion]GeLib initial: SetRTSocVersion failed.");

@@ -299,13 +299,14 @@ void ReuseChecker::ConstructReuseNodesMap(OffsetReuseNodes &offset_reuse_nodes_m
 }
 
 size_t ReuseChecker::GetSymbolIndex(const Node *node_ptr, const uint32_t out_index) {
+  static size_t unique_index = 0U;
   NodeIndexIO node_index_io(node_ptr, out_index, kOut);
   const auto &symbol_str = anchor_to_symbol_[node_index_io.ToString()];
   auto iter = symbol_str_to_index_.find(symbol_str);
   if (iter == symbol_str_to_index_.end()) {
-    symbol_str_to_index_[symbol_str] = unique_index_;
-    ++unique_index_;
-    return unique_index_ - 1U;
+    symbol_str_to_index_[symbol_str] = unique_index;
+    ++unique_index;
+    return unique_index - 1U;
   } else {
     return iter->second;
   }

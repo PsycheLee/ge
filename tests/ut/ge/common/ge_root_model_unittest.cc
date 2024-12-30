@@ -173,38 +173,30 @@ TEST_F(UtestGeRootModel, IsNeedMallocFixedFeatureMemByType_ReturnTrue_IfNotSetFi
 TEST_F(UtestGeRootModel, IsNeedMallocFixedFeatureMemByType_ReturnTrue_NotSetHbmMemType) {
   GeRootModel ge_root_model;
   EXPECT_TRUE(ge_root_model.IsNeedMallocFixedFeatureMemByType(RT_MEMORY_HBM));
-  ge_root_model.MutableFixedFeatureMemory().insert({RT_MEMORY_HBM, {RT_MEMORY_HBM, nullptr, 0U, true, false, false, 0U, nullptr}});
+  ge_root_model.MutableFixedFeatureMemory().insert({RT_MEMORY_HBM, {RT_MEMORY_HBM, nullptr, 0U, true, false, nullptr}});
   EXPECT_TRUE(ge_root_model.IsNeedMallocFixedFeatureMemByType(RT_MEMORY_P2P_DDR));
 }
 
 TEST_F(UtestGeRootModel, IsNeedMallocFixedFeatureMemByType_ReturnFalse_IfSetFixedAddr) {
   GeRootModel ge_root_model;
-  ge_root_model.MutableFixedFeatureMemory().insert({RT_MEMORY_HBM, {RT_MEMORY_HBM, (void *)0x123, 0U, true, false, false, 0U, nullptr}});
+  ge_root_model.MutableFixedFeatureMemory().insert({RT_MEMORY_HBM, {RT_MEMORY_HBM, (void *)0x123, 0U, true, false, nullptr}});
   EXPECT_FALSE(ge_root_model.IsNeedMallocFixedFeatureMemByType(RT_MEMORY_HBM));
   EXPECT_TRUE(ge_root_model.IsNeedMallocFixedFeatureMemByType(RT_MEMORY_P2P_DDR));
 }
 
 TEST_F(UtestGeRootModel, IsNeedMallocFixedFeatureMemByType_ReturnFalse_IfUserSetNullFixedAddr) {
   GeRootModel ge_root_model;
-  ge_root_model.MutableFixedFeatureMemory().insert({RT_MEMORY_HBM, {RT_MEMORY_HBM, nullptr, 0U, true, false, false, 0U, nullptr}});
+  ge_root_model.MutableFixedFeatureMemory().insert({RT_MEMORY_HBM, {RT_MEMORY_HBM, nullptr, 0U, true, false, nullptr}});
   EXPECT_FALSE(ge_root_model.IsNeedMallocFixedFeatureMemByType(RT_MEMORY_HBM));
 
-  ge_root_model.MutableFixedFeatureMemory().insert({RT_MEMORY_P2P_DDR, {RT_MEMORY_P2P_DDR, nullptr, 0U, true, false, false, 0U, nullptr}});
+  ge_root_model.MutableFixedFeatureMemory().insert({RT_MEMORY_P2P_DDR, {RT_MEMORY_P2P_DDR, nullptr, 0U, true, false, nullptr}});
   EXPECT_FALSE(ge_root_model.IsNeedMallocFixedFeatureMemByType(RT_MEMORY_P2P_DDR));
 }
 
 TEST_F(UtestGeRootModel, IsNeedMallocFixedFeatureMemByType_ReturnFalseByDefault) {
   GeRootModel ge_root_model;
-  ge_root_model.MutableFixedFeatureMemory().insert({RT_MEMORY_HBM, {RT_MEMORY_HBM, nullptr, 0U, false, true, false, 0U, nullptr}});
+  ge_root_model.MutableFixedFeatureMemory().insert({RT_MEMORY_HBM, {RT_MEMORY_HBM, nullptr, 0U, false, true, nullptr}});
   EXPECT_FALSE(ge_root_model.IsNeedMallocFixedFeatureMemByType(RT_MEMORY_HBM));
-}
-
-TEST_F(UtestGeRootModel, IsNeedMallocFixedFeatureMemByType_ReturnTrue_IsGeUseExtendSizeMemory) {
-  GeRootModel ge_root_model;
-  ge_root_model.MutableFixedFeatureMemory().insert({RT_MEMORY_HBM, {RT_MEMORY_HBM, nullptr, 0U, false, true, false, 0U, nullptr}});
-  mmSetEnv("GE_USE_STATIC_MEMORY", "2", 1);
-  EXPECT_TRUE(ge_root_model.IsNeedMallocFixedFeatureMemByType(RT_MEMORY_HBM));
-  mmSetEnv("GE_USE_STATIC_MEMORY", "0", 1);
 }
 
 TEST_F(UtestGeRootModel, ModifySubgraphPtr) {
