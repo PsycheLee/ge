@@ -181,6 +181,7 @@ ge::Status DataCacheEngine::Initialize(const std::map<ge::AscendString, ge::Asce
 }
 
 void DataCacheEngine::Finalize() const{
+  GE_CHK_RT(rtCtxSetCurrent(rt_context_));
   cache_manager_->Finalize();
   if (npu_pool_memory_ != nullptr) {
     GE_CHK_RT(rtFree(npu_pool_memory_));
@@ -189,13 +190,13 @@ void DataCacheEngine::Finalize() const{
     GE_CHK_RT(rtFreeHost(host_pool_memory_));
   }
   if (req_stream_ != nullptr) {
-    (void)rtStreamDestroy(req_stream_);
+    GE_CHK_RT(rtStreamDestroy(req_stream_));
   }
   if (transfer_stream_ != nullptr) {
-    (void)rtStreamDestroy(transfer_stream_);
+    GE_CHK_RT(rtStreamDestroy(transfer_stream_));
   }
   if (device_id_ != -1) {
-    (void)rtDeviceReset(device_id_);
+    GE_CHK_RT(rtDeviceReset(device_id_));
   }
 }
 
