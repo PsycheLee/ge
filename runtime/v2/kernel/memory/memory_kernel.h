@@ -81,6 +81,21 @@ enum class GetAllocatorInputs {
   kPlacement,
   kExternalAllocator
 };
+
+enum class GerUserAllocatorOrFixedBaseAllocatorInputs {
+  kPlacement,
+  kSessionId,
+  kStream
+};
+
+enum class AllocFixedFeatureMemoryInputs {
+  kAllocator,
+  kSize
+};
+
+enum class FreeFixedFeatureMemoryInputs {
+  kGertTensorData
+};
 }
 }
 #endif  // AIR_CXX_RUNTIME_V2_KERNEL_MEMORY_MEMORY_KERNEL_H_

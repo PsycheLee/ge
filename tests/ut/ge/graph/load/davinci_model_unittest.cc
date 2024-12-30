@@ -6331,7 +6331,7 @@ TEST_F(UtestDavinciModel, static_graph_memory_extend) {
   EXPECT_EQ(model1.Init(), SUCCESS);
   EXPECT_EQ(model1.GetFmMemoryInfos().size(), 1);
   EXPECT_EQ(SessionMemAllocator<ActiveMemoryAllocator>::Instance()
-      .GetMemAllocator(model1.GetSessionId())->active_memorys_.size(), 1);
+      .GetMemAllocator(model1.GetSessionId(), 0)->active_memorys_.size(), 1);
 
   DavinciModel model2(0, nullptr);
   EXPECT_TRUE(AttrUtils::SetInt(ge_model, ATTR_MODEL_MEMORY_SIZE, 7168));
@@ -6349,7 +6349,7 @@ TEST_F(UtestDavinciModel, static_graph_memory_extend) {
   // test1, model2 reuse model1 feature map memory, extend 2048
   EXPECT_EQ(model2.GetFmMemoryInfos().size(), 3);
   auto allocator = SessionMemAllocator<ActiveMemoryAllocator>::Instance()
-      .GetMemAllocator(model2.GetSessionId());
+      .GetMemAllocator(model2.GetSessionId(), 0);
   EXPECT_EQ(allocator->active_memorys_.size(), 3);
   auto max_addr = std::max(allocator->active_memorys_[0].active_addr + allocator->active_memorys_[0].total_size,
                            allocator->active_memorys_[1].active_addr + allocator->active_memorys_[1].total_size);
@@ -6375,7 +6375,7 @@ TEST_F(UtestDavinciModel, static_graph_memory_extend) {
   EXPECT_EQ(model3.Init(), SUCCESS);
   EXPECT_EQ(model3.GetFmMemoryInfos().size(), 1);
   EXPECT_EQ(SessionMemAllocator<ActiveMemoryAllocator>::Instance()
-      .GetMemAllocator(model3.GetSessionId())->active_memorys_.size(), 3);
+      .GetMemAllocator(model3.GetSessionId(), 0)->active_memorys_.size(), 3);
   EXPECT_EQ(model3.GetFmMemoryInfos()[0].memory_base, model1.GetFmMemoryInfos()[0].memory_base);
 
   DavinciModel model4(0, nullptr);
@@ -6392,7 +6392,7 @@ TEST_F(UtestDavinciModel, static_graph_memory_extend) {
   EXPECT_EQ(model4.Init(), SUCCESS);
   EXPECT_EQ(model4.GetFmMemoryInfos().size(), 2);
   EXPECT_EQ(SessionMemAllocator<ActiveMemoryAllocator>::Instance()
-      .GetMemAllocator(model4.GetSessionId())->active_memorys_.size(), 4);
+      .GetMemAllocator(model4.GetSessionId(), 0)->active_memorys_.size(), 4);
   }
 
   graph_options[STATIC_MEMORY_POLICY] = "";
@@ -6427,7 +6427,7 @@ TEST_F(UtestDavinciModel, static_graph_memory_extend_fail) {
     EXPECT_EQ(model1.Init(), SUCCESS);
     EXPECT_EQ(model1.GetFmMemoryInfos().size(), 1);
     EXPECT_EQ(SessionMemAllocator<ActiveMemoryAllocator>::Instance()
-        .GetMemAllocator(model1.GetSessionId())->active_memorys_.size(), 1);
+        .GetMemAllocator(model1.GetSessionId(), 0)->active_memorys_.size(), 1);
 
     DavinciModel model2(0, nullptr);
     EXPECT_TRUE(AttrUtils::SetInt(ge_model, ATTR_MODEL_MEMORY_SIZE, 2103296));
@@ -6473,7 +6473,7 @@ TEST_F(UtestDavinciModel, static_graph_memory_no_extend) {
   EXPECT_EQ(model1.Init(), SUCCESS);
   EXPECT_EQ(model1.GetFmMemoryInfos().size(), 1); // error
   EXPECT_EQ(SessionMemAllocator<ActiveMemoryAllocator>::Instance()
-      .GetMemAllocator(model1.GetSessionId())->active_memorys_.size(), 2);
+      .GetMemAllocator(model1.GetSessionId(), 0)->active_memorys_.size(), 2);
 
   DavinciModel model2(0, nullptr);
   EXPECT_TRUE(AttrUtils::SetInt(ge_model, ATTR_MODEL_MEMORY_SIZE, 3072));
@@ -6489,7 +6489,7 @@ TEST_F(UtestDavinciModel, static_graph_memory_no_extend) {
 
   // test1, reuse model1 feature map memory
   EXPECT_EQ(SessionMemAllocator<ActiveMemoryAllocator>::Instance()
-      .GetMemAllocator(model2.GetSessionId())->active_memorys_.size(), 2);
+      .GetMemAllocator(model2.GetSessionId(), 0)->active_memorys_.size(), 2);
   EXPECT_EQ(model2.GetFmMemoryInfos().size(), 1);
   EXPECT_EQ(model2.GetFmMemoryInfos()[0].memory_base, model1.GetFmMemoryInfos()[0].memory_base);
 
@@ -6507,7 +6507,7 @@ TEST_F(UtestDavinciModel, static_graph_memory_no_extend) {
   EXPECT_EQ(model3.Init(), SUCCESS);
   EXPECT_EQ(model3.GetFmMemoryInfos().size(), 1);
   EXPECT_EQ(SessionMemAllocator<ActiveMemoryAllocator>::Instance()
-      .GetMemAllocator(model3.GetSessionId())->active_memorys_.size(), 2);
+      .GetMemAllocator(model3.GetSessionId(), 0)->active_memorys_.size(), 2);
   EXPECT_EQ(model3.GetFmMemoryInfos()[0].memory_base, model1.GetFmMemoryInfos()[0].memory_base);
   }
   graph_options[STATIC_MEMORY_POLICY] = "";
@@ -6533,7 +6533,7 @@ TEST_F(UtestDavinciModel, no_split_info_om) {
   EXPECT_EQ(model1.Init(), SUCCESS);
   EXPECT_EQ(model1.GetFmMemoryInfos().size(), 1);
   EXPECT_EQ(SessionMemAllocator<ActiveMemoryAllocator>::Instance()
-      .GetMemAllocator(model1.GetSessionId())->active_memorys_.size(), 2);
+      .GetMemAllocator(model1.GetSessionId(), 0)->active_memorys_.size(), 2);
 
   DavinciModel model2(0, nullptr);
   EXPECT_TRUE(AttrUtils::SetInt(ge_model, ATTR_MODEL_MEMORY_SIZE, 7168));
@@ -6545,7 +6545,7 @@ TEST_F(UtestDavinciModel, no_split_info_om) {
   // test1, model2 malloc feature map memory
   EXPECT_EQ(model2.GetFmMemoryInfos().size(), 1); // fm
   EXPECT_EQ(SessionMemAllocator<ActiveMemoryAllocator>::Instance()
-      .GetMemAllocator(model2.GetSessionId())->active_memorys_.size(), 3);
+      .GetMemAllocator(model2.GetSessionId(), 0)->active_memorys_.size(), 3);
   EXPECT_NE(model2.GetFmMemoryInfos()[0].memory_base, model1.GetFmMemoryInfos()[0].memory_base);
 
   DavinciModel model3(0, nullptr);
@@ -6557,7 +6557,7 @@ TEST_F(UtestDavinciModel, no_split_info_om) {
   EXPECT_EQ(model3.Init(), SUCCESS);
   EXPECT_EQ(model3.GetFmMemoryInfos().size(), 1);
   EXPECT_EQ(SessionMemAllocator<ActiveMemoryAllocator>::Instance()
-      .GetMemAllocator(model3.GetSessionId())->active_memorys_.size(), 3);
+      .GetMemAllocator(model3.GetSessionId(), 0)->active_memorys_.size(), 3);
   EXPECT_EQ(model3.GetFmMemoryInfos()[0].memory_base, model2.GetFmMemoryInfos()[0].memory_base);
   }
   graph_options[STATIC_MEMORY_POLICY] = "";
@@ -6589,7 +6589,7 @@ TEST_F(UtestDavinciModel, split_info_om_no_extend) {
   EXPECT_EQ(model1.Init(), SUCCESS);
   EXPECT_EQ(model1.GetFmMemoryInfos().size(), 1);
   EXPECT_EQ(SessionMemAllocator<ActiveMemoryAllocator>::Instance()
-      .GetMemAllocator(model1.GetSessionId())->active_memorys_.size(), 0);
+      .GetMemAllocator(model1.GetSessionId(), 0)->active_memorys_.size(), 0);
 
   DavinciModel model2(0, nullptr);
   EXPECT_TRUE(AttrUtils::SetInt(ge_model, ATTR_MODEL_MEMORY_SIZE, 7168));
@@ -6607,7 +6607,7 @@ TEST_F(UtestDavinciModel, split_info_om_no_extend) {
   // test1, model2 malloc feature map memory
   EXPECT_EQ(model2.GetFmMemoryInfos().size(), 1);
   EXPECT_EQ(SessionMemAllocator<ActiveMemoryAllocator>::Instance()
-      .GetMemAllocator(model2.GetSessionId())->active_memorys_.size(), 0);
+      .GetMemAllocator(model2.GetSessionId(), 0)->active_memorys_.size(), 0);
   EXPECT_NE(model2.GetFmMemoryInfos()[0].memory_base, model1.GetFmMemoryInfos()[0].memory_base);
 
   DavinciModel model3(0, nullptr);
@@ -6624,7 +6624,7 @@ TEST_F(UtestDavinciModel, split_info_om_no_extend) {
   EXPECT_EQ(model3.Init(), SUCCESS);
   EXPECT_EQ(model3.GetFmMemoryInfos().size(), 1);
   EXPECT_EQ(SessionMemAllocator<ActiveMemoryAllocator>::Instance()
-      .GetMemAllocator(model3.GetSessionId())->active_memorys_.size(), 0);
+      .GetMemAllocator(model3.GetSessionId(), 0)->active_memorys_.size(), 0);
   EXPECT_NE(model3.GetFmMemoryInfos()[0].memory_base, model1.GetFmMemoryInfos()[0].memory_base);
 }
 
@@ -6658,7 +6658,7 @@ TEST_F(UtestDavinciModel, static_graph_memory_outer_alloc) {
   EXPECT_EQ(model1.Init(param), SUCCESS);
   EXPECT_EQ(model1.GetFmMemoryInfos().size(), 1);
   EXPECT_EQ(SessionMemAllocator<ActiveMemoryAllocator>::Instance()
-    .GetMemAllocator(model1.GetSessionId())->active_memorys_.size(), 0);
+    .GetMemAllocator(model1.GetSessionId(), 0)->active_memorys_.size(), 0);
 
   rtFree(mem_base);
   }
