@@ -405,6 +405,9 @@ TEST_F(LLMDataDistV2Test, RunModel_SPMD) {
 }
 
 TEST_F(LLMDataDistV2Test, SafeFinalize) {
+  auto api_stub = new ge::DefaultGeApiStub();
+  llm::GeApi::instance_.reset(api_stub);
+
   ge::LlmEngineOptionBuilder builder;
   auto options = builder.Role(llm::RoleType::DECODER).NumStages(1).Build();
   llm::LLMDataDist llm_engine(0);

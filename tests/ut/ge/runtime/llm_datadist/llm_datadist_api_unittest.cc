@@ -15,7 +15,6 @@
 
 #include "llm_engine_test_helper.h"
 #include "llm_datadist/llm_datadist.h"
-#include "llm_datadist/common/llm_flow_service.h"
 #include "common/llm_ge_api.h"
 #include "cache_engine_stubs.h"
 #include "graph/ge_local_context.h"
@@ -33,26 +32,6 @@ using namespace ::testing;
 using ::testing::Invoke;
 using ::testing::Mock;
 namespace llm_datadist {
-class GeApiTimeoutStub : public llm::CacheEngineGeApi {
- public:
-  std::unique_ptr<GeApi> NewSession(const map<ge::AscendString, ge::AscendString> &options) override {
-    return ge::MakeUnique<GeApiTimeoutStub>();
-  }
-  ge::Status FetchDataFlowGraph(uint32_t graph_id, const std::vector<uint32_t> &indexes,
-                                std::vector<ge::Tensor> &outputs, ge::DataFlowInfo &info, int32_t timeout) override {
-    auto index = indexes[0];
-    if (first_times[index]) {
-      info.SetTransactionId(1000000);
-      first_times[index] = false;
-      outputs.emplace_back();
-    } else {
-      CacheEngineGeApi::FetchDataFlowGraph(graph_id, indexes, outputs, info, timeout);
-    }
-    return ge::SUCCESS;
-  }
- private:
-  std::vector<bool> first_times = std::vector<bool>(static_cast<int>(llm::FlowFuncType::kMax), true);
-};
 class LlmDataDistUTest : public ::testing::Test {
  protected:
   // 在测试类中设置一些准备工作，如果需要的话
@@ -93,7 +72,7 @@ class LlmDataDistUTest : public ::testing::Test {
                                                                  const std::string &deploy_cluster_info) {
     char_t numa_config_path[4096];
     if (role == "Prompt") {
-      (void) mmRealPath("../tests/st/testcase /llm_datadist/json_file/numa_config_prompt.json", numa_config_path, 4096);
+      (void) mmRealPath("../tests/st/testcase/llm_datadist/json_file/numa_config_prompt.json", numa_config_path, 4096);
     } else {
       (void) mmRealPath("../tests/st/testcase/llm_datadist/json_file/numa_config_decoder.json", numa_config_path, 4096);
     }
@@ -113,53 +92,6 @@ class LlmDataDistUTest : public ::testing::Test {
 };
 
 std::shared_ptr<std::map<std::string, ge::OpCreatorV2>> LlmDataDistUTest::backup_operator_creators_v2_;
-
-TEST_F(LlmDataDistUTest, TestIgnoreTransId) {
-  llm::GeApi::instance_ = std::make_unique<GeApiTimeoutStub>();
-  ASSERT_TRUE(llm::GeApi::instance_ != nullptr);
-  uint64_t prompt_cluster_id = 0U;
-  LlmDataDist llm_datadist(prompt_cluster_id, LlmRole::kDecoder);
-  std::map<AscendString, AscendString> options;
-  options[llm_datadist::OPTION_DEVICE_ID] = "1";
-  options["llm.BufPoolCfg"] = R"({
-"buf_pool_size": 1024
-})";
-  EXPECT_EQ(llm_datadist.Initialize(options), SUCCESS);
-
-  std::vector<ge::Status> rets;
-  std::vector<ClusterInfo> clusters;
-  ClusterInfo cluster_info;
-  IpInfo ip_info;
-  ip_info.ip = "127.0.0.1";
-  cluster_info.local_ip_infos = {ip_info};
-  cluster_info.remote_ip_infos = {ip_info};
-  clusters.emplace_back(cluster_info);
-  EXPECT_EQ(llm_datadist.LinkLlmClusters(clusters, rets), ge::SUCCESS);
-
-  CacheDesc tmp_kv_desc{};
-  tmp_kv_desc.num_tensors = 80;
-  tmp_kv_desc.data_type = DT_FLOAT16;
-  tmp_kv_desc.shape = {1, 256};
-  Cache tmp_cached_tensors;
-  CacheIndex cache_key{prompt_cluster_id, 1, 0};
-
-  CacheDesc kv_desc{};
-  kv_desc.num_tensors = 80;
-  kv_desc.data_type = DT_FLOAT16;
-  kv_desc.shape = {4, 256};
-  Cache cached_tensors;
-
-  EXPECT_EQ(llm_datadist.AllocateCache(tmp_kv_desc, tmp_cached_tensors), ge::SUCCESS);
-  EXPECT_EQ(llm_datadist.AllocateCache(kv_desc, cached_tensors), ge::SUCCESS);
-  llm::PullCacheParam pull_cache_param{};
-  pull_cache_param.prompt_blocks = {0LU, 1LU};
-  pull_cache_param.decoder_blocks = {2LU, 3LU};
-  EXPECT_EQ(llm_datadist.PullKvBlocks(cache_key,
-                                      tmp_cached_tensors,
-                                      pull_cache_param.prompt_blocks,
-                                      pull_cache_param.decoder_blocks), ge::SUCCESS);
-  llm_datadist.Finalize();
-}
 
 TEST_F(LlmDataDistUTest, InitializeSuccess) {
   LlmDataDist llm_datadist(0, LlmRole::kMix);

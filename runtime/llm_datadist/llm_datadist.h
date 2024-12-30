@@ -32,8 +32,6 @@ class LLMDataDist {
   ge::Status AddLLMModel(const std::vector<ge::ModelBufferData> &model_buffer_datas,
                          const std::map<ge::AscendString, ge::AscendString> &options, uint64_t &model_id);
 
-  ge::Status CheckLinkStatus(uint64_t remote_cluster_id);
-
   // @brief 进行device间建链
   // @param [in] clusters 需要建链的cluster信息
   // @param [in] timeout 超时时间，单位ms

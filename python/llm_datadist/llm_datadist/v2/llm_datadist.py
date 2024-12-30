@@ -437,16 +437,6 @@ class LLMDataDist(object):
             self._engine_config = EngineConfig.from_engine_options(self._role == LLMRole.PROMPT, self._engine_options)
         return self._engine_config.cluster_config
 
-
-    def check_link_status(self, remote_cluster_id: int):
-        self._check_is_inited()
-        self._check_is_not_cache_mgr_mode('check_link_status')
-        check_uint64("remote_cluster_id", remote_cluster_id)
-        ret = self._llm_datadist.check_link_status(remote_cluster_id)
-        handle_llm_status(ret, '[check_link_status]', f"remote_cluster_id is {remote_cluster_id}")
-        log.info('[check_link_status] success')
-
-
     def link_clusters(self, clusters: Union[List[LLMClusterInfo], Tuple[LLMClusterInfo]], timeout=3000):
         self._check_is_inited()
         self._check_is_not_cache_mgr_mode('link_clusters')

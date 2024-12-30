@@ -14,7 +14,6 @@
 
 #include "common/cache_engine.h"
 #include "llm_datadist.h"
-#include "llm_flow_service.h"
 
 namespace llm {
 class CacheEngineGeApi : public llm::GeApi {
@@ -53,7 +52,6 @@ class CacheEngineGeApi : public llm::GeApi {
   std::vector<ge::Tensor> cache_get_tensors_;
   class MockFlowNode;
   std::unique_ptr<MockFlowNode> udf_node_;
-  std::vector<uint64_t> transaction_ids_ = std::vector<uint64_t>(static_cast<size_t>(FlowFuncType::kMax), 1U);
 };
 }
 

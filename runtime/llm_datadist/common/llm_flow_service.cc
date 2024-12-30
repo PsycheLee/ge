@@ -8,7 +8,6 @@
  * ===================================================================================================================*/
 
 #include "common/llm_flow_service.h"
-#include "external/runtime/rt_error_codes.h"
 
 namespace llm {
 namespace {
@@ -109,73 +108,41 @@ ge::Status LlmWorker::LoadFlowFuncs(const FlowNodeDef &flow_node_def,
   // not loaded as udf func, LlmFlowService::BuildFlowNodeDef中固定在index = 3
   AddFuncDef(flow_node_def_, "GetCacheTensors", {}, {3});
   mutexes_ = std::vector<std::mutex>(flow_node_def_.flow_func_defs.size());
-  transaction_ids_ = std::vector<uint64_t>(flow_node_def_.flow_func_defs.size(), 1U);
   return ge::SUCCESS;
 }
 
-ge::Status LlmWorker::FeedInputData(const FlowFuncDef &flow_func_def, const std::vector<ge::Tensor> &inputs,
-                                    uint64_t transaction_id) const {
-  ge::DataFlowInfo data_flow_info;
-  data_flow_info.SetTransactionId(transaction_id);
-  const auto ret =
-      ge_api_->FeedDataFlowGraph(graph_id_, flow_func_def.input_indices, inputs, data_flow_info, timeout_);
-  GE_CHK_BOOL_RET_STATUS(ret != RT_ERROR_TO_GE_STATUS(ACL_ERROR_RT_QUEUE_FULL), ge::LLM_WAIT_PROC_TIMEOUT,
-                         "Feed timeout.");
-  GE_CHK_STATUS_RET(ret, "[%zu] [%s] Failed to feed inputs", device_index_, flow_func_def.func_name.c_str());
-  GELOGD("[%zu] [%s] Feed success", device_index_, flow_func_def.func_name.c_str());
-  return ge::SUCCESS;
-}
-
-ge::Status LlmWorker::RunFlowFunc(FlowFuncType flow_func_type, size_t flow_func_index,
-                                  const std::vector<ge::Tensor> &inputs, std::vector<ge::Tensor> &outputs,
+ge::Status LlmWorker::RunFlowFunc(size_t flow_func_index,
+                                  const std::vector<ge::Tensor> &inputs,
+                                  std::vector<ge::Tensor> &outputs,
                                   std::vector<std::chrono::steady_clock::time_point> &time_points) const {
   GE_CHK_BOOL_RET_STATUS(flow_func_index < flow_node_def_.flow_func_defs.size(), ge::INTERNAL_ERROR,
-                         "flow func index (%zu) out of range [0, %zu)", flow_func_index,
-                         flow_node_def_.flow_func_defs.size());
+                         "flow func index (%zu) out of range [0, %zu)",
+                         flow_func_index, flow_node_def_.flow_func_defs.size());
   const auto &flow_func_def = flow_node_def_.flow_func_defs[flow_func_index];
+  ge::DataFlowInfo data_flow_info;
   GELOGD("[%zu] [%s] Run flow func start", device_index_, flow_func_def.func_name.c_str());
-  auto feed_start = std::chrono::steady_clock::now();
+  auto timeout = timeout_;
+  if ((flow_func_index == pull_cache_index_) || (flow_func_index == transfer_cache_index_)) {
+    // 增加Dequeue超时，优先通过UDF FlowFunc超时，防止队列状态被破坏
+    timeout += kTimeoutOffset;
+  }
   std::lock_guard<std::mutex> lk(mutexes_[flow_func_index]);
-  auto transaction_id = transaction_ids_[flow_func_index]++;
-  bool has_input = !flow_func_def.input_indices.empty();
-  if (has_input) {
-    GE_CHK_STATUS_RET(FeedInputData(flow_func_def, inputs, transaction_id), "Feed input data failed.");
+  if (!flow_func_def.input_indices.empty()) {
+    const auto ret = ge_api_->FeedDataFlowGraph(graph_id_,
+                                                flow_func_def.input_indices,
+                                                inputs,
+                                                data_flow_info,
+                                                timeout);
+    GE_CHK_STATUS_RET(ret, "[%zu] [%s] Failed to feed inputs", device_index_, flow_func_def.func_name.c_str());
+    GELOGD("[%zu] [%s] Feed success", device_index_, flow_func_def.func_name.c_str());
   }
   time_points.emplace_back(std::chrono::steady_clock::now());  // feed end
-  auto feed_end = time_points.back();
-  auto feed_time_cost = std::chrono::duration_cast<std::chrono::microseconds>(feed_end - feed_start).count();
-  auto left_timeout = timeout_ * kMillsToMicros;
-  // feed cost time already over time limit.
-  GE_CHK_BOOL_RET_STATUS(feed_time_cost < left_timeout, ge::LLM_WAIT_PROC_TIMEOUT, "Feed timeout, cost:%ld, left:%ld.",
-                         feed_time_cost, left_timeout);
-  left_timeout -= static_cast<int32_t>(feed_time_cost);
-
-  auto last_time = feed_end;
-  while (true) {
-    ge::DataFlowInfo data_flow_info;
-    auto fetch_timeout = static_cast<int32_t>(left_timeout / kMillsToMicros);
-    const auto ret =
-        ge_api_->FetchDataFlowGraph(graph_id_, flow_func_def.output_indices, outputs, data_flow_info, fetch_timeout);
-    if (flow_func_type != FlowFuncType::kInitialize) {
-      GE_CHK_BOOL_RET_STATUS(ret != RT_ERROR_TO_GE_STATUS(ACL_ERROR_GE_MODEL_EXECUTE_TIMEOUT),
-                             ge::LLM_WAIT_PROC_TIMEOUT, "Fetch timeout.");
-    }
-    GE_CHK_STATUS_RET(ret, "[%zu] [%s] Failed to fetch outputs", device_index_, flow_func_def.func_name.c_str());
-    if (!has_input || (data_flow_info.GetTransactionId() == transaction_id)) {
-      break;
-    }
-    GEEVENT("Ignore invalid transaction id:%lu for func index:%zu", data_flow_info.GetTransactionId(), flow_func_index);
-    auto cur_time = std::chrono::steady_clock::now();
-    auto fetch_time_cost = std::chrono::duration_cast<std::chrono::microseconds>(cur_time - last_time).count();
-    last_time = cur_time;
-    // current fetch cost time already over time limit.
-    if (flow_func_type != FlowFuncType::kInitialize) {
-      GE_CHK_BOOL_RET_STATUS(fetch_time_cost < left_timeout, ge::LLM_WAIT_PROC_TIMEOUT, "Fetch timeout.");
-    } else {
-      GE_CHK_BOOL_RET_STATUS(fetch_time_cost < left_timeout, ge::FAILED, "Fetch timeout.");
-    }
-    left_timeout -= static_cast<int32_t>(fetch_time_cost);
-  }
+  const auto ret = ge_api_->FetchDataFlowGraph(graph_id_,
+                                               flow_func_def.output_indices,
+                                               outputs,
+                                               data_flow_info,
+                                               timeout);
+  GE_CHK_STATUS_RET(ret, "[%zu] [%s] Failed to fetch outputs", device_index_, flow_func_def.func_name.c_str());
   time_points.emplace_back(std::chrono::steady_clock::now());  // fetch end
   GELOGD("[%zu] [%s] Fetch output success", device_index_, flow_func_def.func_name.c_str());
   return ge::SUCCESS;
@@ -267,12 +234,6 @@ void LlmFlowService::SetLinkManagerIo(const std::string &role) {
     link_manager_.Initialize(cluster_flow_func_def.input_indices,
                              cluster_flow_func_def.output_indices,
                              deploy_info_.GetDeployedDeviceNum(), cluster_id_);
-    if (role == kDecoder) {
-      const auto unlink_flow_func_index = flow_func_indices_[static_cast<size_t>(FlowFuncType::kUnlink)];
-      const auto unlink_cluster_flow_func_def = flow_func_defs_[unlink_flow_func_index];
-      link_manager_.SetDifferentUnlinkIndices(unlink_cluster_flow_func_def.input_indices,
-                                              unlink_cluster_flow_func_def.output_indices);
-    }
   }
 }
 
@@ -384,26 +345,23 @@ FlowNodeDef LlmFlowService::BuildFlowNodeDef(const std::string &role) {
       {FlowFuncType::kTransfer, "_BuiltIn_cache_transfer_func"},
       {FlowFuncType::kSwitchRole, "_BuiltIn_switch_role_func"},
       {FlowFuncType::kInitialize, "_BuiltIn_initialize_func"},
-      {FlowFuncType::kCheckLink, "_BuiltIn_check_link_func"},
   };
 
-  // can not change kGetTensorSummary position which is 3, GetCacheTensors hard code to 3 in this file.
   std::vector<FlowFuncType> enabled_flow_funcs = {FlowFuncType::kAllocate, FlowFuncType::kDeallocate,
-                                                  FlowFuncType::kCopy, FlowFuncType::kGetTensorSummary,
-                                                  FlowFuncType::kUnlink};
+                                                  FlowFuncType::kCopy, FlowFuncType::kGetTensorSummary};
   if (enable_switch_role_) {
+    enabled_flow_funcs.emplace_back(FlowFuncType::kUnlink);
     enabled_flow_funcs.emplace_back(FlowFuncType::kUpdateLink);
     enabled_flow_funcs.emplace_back(FlowFuncType::kPull);
     enabled_flow_funcs.emplace_back(FlowFuncType::kRemoveIndex);
     enabled_flow_funcs.emplace_back(FlowFuncType::kSwitchRole);
     enabled_flow_funcs.emplace_back(FlowFuncType::kTransfer);
-    enabled_flow_funcs.emplace_back(FlowFuncType::kCheckLink);
   } else if (role == kPrompt) {
     enabled_flow_funcs.emplace_back(FlowFuncType::kRemoveIndex);
+    enabled_flow_funcs.emplace_back(FlowFuncType::kUnlink);
     enabled_flow_funcs.emplace_back(FlowFuncType::kTransfer);
   } else if (role == kDecoder) {
     enabled_flow_funcs.emplace_back(FlowFuncType::kPull);
-    enabled_flow_funcs.emplace_back(FlowFuncType::kCheckLink);
     enabled_flow_funcs.emplace_back(FlowFuncType::kUpdateLink);
   } else {
     // mix, do nothing
@@ -428,33 +386,31 @@ FlowNodeDef LlmFlowService::BuildFlowNodeDef(const std::string &role) {
 
 template<typename T>
 ge::Status LlmFlowService::RunFlowFunc(
-    FlowFuncType flow_func_type,
+    LlmFlowService::FlowFuncType flow_func_type,
     const std::vector<ge::Tensor> &inputs,
     const std::function<ge::Status(size_t, const std::vector<ge::Tensor> &, T &)> &output_handler,
     std::vector<TaskContext<T>> &per_device_task_context) const {
   per_device_task_context.resize(device_indices_.size());
   auto flow_func_index = flow_func_indices_[static_cast<size_t>(flow_func_type)];
   if (is_spmd_) {
-    return RunSingle(workers_.front(), std::make_pair(flow_func_type, flow_func_index), inputs, output_handler,
-                     per_device_task_context.front());
+    return RunSingle(workers_.front(), flow_func_index, inputs, output_handler, per_device_task_context.front());
   } else {
-    return RunMulti(flow_func_type, flow_func_index, inputs, output_handler, per_device_task_context);
+    return RunMulti(flow_func_index, inputs, output_handler, per_device_task_context);
   }
 }
 
 template<typename T>
 ge::Status LlmFlowService::RunSingle(
     const LlmWorker &worker,
-    std::pair<FlowFuncType, size_t> flow_func_type_and_index,
+    size_t flow_func_index,
     const std::vector<ge::Tensor> &inputs,
     const std::function<ge::Status(size_t, const std::vector<ge::Tensor> &, T &)> &output_handler,
     TaskContext<T> &task_context) const {
   std::vector<ge::Tensor> output_tensors;
   const auto device_index = worker.GetDeviceIndex();
-  GE_CHK_STATUS_RET(worker.RunFlowFunc(flow_func_type_and_index.first, flow_func_type_and_index.second, inputs,
-                                       output_tensors, task_context.time_points),
-                    "Failed to FunFlowFunc, device_index = %zu, logical_device_id = %s", device_index,
-                    worker.GetLogicalDeviceId().c_str());
+  GE_CHK_STATUS_RET(worker.RunFlowFunc(flow_func_index, inputs, output_tensors, task_context.time_points),
+                    "Failed to FunFlowFunc, device_index = %zu, logical_device_id = %s",
+                    device_index, worker.GetLogicalDeviceId().c_str());
   GE_CHK_STATUS_RET(output_handler(device_index, output_tensors, task_context.output),
                     "Failed to handle task_context tensors, device_index = %zu, logical_device_id = %s",
                     device_index, worker.GetLogicalDeviceId().c_str());
@@ -463,7 +419,6 @@ ge::Status LlmFlowService::RunSingle(
 
 template<typename T>
 ge::Status LlmFlowService::RunMulti(
-    FlowFuncType flow_func_type,
     size_t flow_func_index,
     const vector<ge::Tensor> &inputs,
     const std::function<ge::Status(size_t, const std::vector<ge::Tensor> &, T &)> &output_handler,
@@ -471,9 +426,8 @@ ge::Status LlmFlowService::RunMulti(
   std::vector<std::future<ge::Status>> futures;
   for (size_t i = 0U; i < workers_.size(); ++i) {
     auto fut = worker_pool_->commit(
-        [this, i, flow_func_type, flow_func_index, &inputs, &per_device_task_context, &output_handler]() -> ge::Status {
-          return RunSingle(workers_[i], std::make_pair(flow_func_type, flow_func_index), inputs, output_handler,
-                           per_device_task_context[i]);
+        [this, i, flow_func_index, &inputs, &per_device_task_context, &output_handler]() -> ge::Status {
+          return RunSingle(workers_[i], flow_func_index, inputs, output_handler, per_device_task_context[i]);
         });
     futures.emplace_back(std::move(fut));
   }
@@ -538,7 +492,7 @@ ge::Status LlmFlowService::InitializeUdf() const {
   std::vector<TaskContext<ge::Status>> unused(device_indices_.size());
   auto flow_func_index = flow_func_indices_[static_cast<size_t>(FlowFuncType::kInitialize)];
   // call RunMulti to run in sub-thread
-  const auto ret = RunMulti<ge::Status>(FlowFuncType::kInitialize, flow_func_index, input_tensors, LlmFlowService::ConvertToStatus, unused);
+  const auto ret = RunMulti<ge::Status>(flow_func_index, input_tensors, LlmFlowService::ConvertToStatus, unused);
   GE_CHK_STATUS(ret, "[Initialize] RunFlowFunc failed");
   return ret;
 }
@@ -813,24 +767,6 @@ ge::Status LlmFlowService::GetCacheTensors(int64_t cache_id,
   return ge::SUCCESS;
 }
 
-ge::Status LlmFlowService::CheckLinkStatus(uint64_t remote_cluster_id) {
-  uint64_t tensor_size = sizeof(CheckLinkReqInfo);
-  std::vector<uint8_t> tensor_data(tensor_size);
-  CheckLinkReqInfo *req_info = ge::PtrToPtr<uint8_t, CheckLinkReqInfo>(tensor_data.data());
-  req_info->dst_cluster_id = remote_cluster_id;
-  req_info->timeout = sync_kv_wait_time_ * kMillsToMicros;
-  ge::TensorDesc req_tensor_desc(ge::Shape(std::vector<int64_t>{static_cast<int64_t>(tensor_size)}), ge::FORMAT_ND,
-                                 ge::DT_UINT8);
-  ge::Tensor input_tensor(req_tensor_desc);
-  (void) input_tensor.SetData(std::move(tensor_data));
-  std::vector<ge::Tensor> input_tensors{input_tensor};
-  std::vector<TaskContext<ge::Status>> unused;
-  const auto ret =
-      RunFlowFunc<ge::Status>(FlowFuncType::kCheckLink, input_tensors, LlmFlowService::ConvertToStatus, unused);
-  GE_CHK_STATUS_RET(ret, "[remote_cluster_id:%lu][CheckLinkStatus] failed", remote_cluster_id);
-  return ge::SUCCESS;
-}
-
 ge::Status LlmFlowService::LinkClusters(const std::vector<ClusterInfo> &clusters, std::vector<ge::Status> &rets,
                                         const int32_t timeout) {
   const auto ret = main_pool_.commit([this, &clusters, &rets, timeout]() -> ge::Status {
@@ -893,20 +829,10 @@ ge::Status LlmFlowService::SwitchRole(const std::string &role, const std::map<st
 ge::Status SpmdLinkManager::FeedInputs(const uint32_t graph_id,
                                        const vector<uint32_t> &indices,
                                        const vector<ge::Tensor> &inputs,
-                                       const int32_t timeout,
-                                       bool is_link) {
-  auto ignore_transaction_id = all_ge_apis_.size() > 1U;
+                                       const int32_t timeout) {
   for (size_t i = 0U; i < all_ge_apis_.size(); ++i) {
     ge::DataFlowInfo data_flow_info;
-    if (!ignore_transaction_id) {
-      auto &trans_id = is_link ? link_transaction_id_ : unlink_transaction_id_;
-      GELOGI("Feed transaction id:%lu.", trans_id);
-      data_flow_info.SetTransactionId(trans_id);
-      trans_id++;
-    }
     const auto ret = all_ge_apis_[i]->FeedDataFlowGraph(graph_id, indices, inputs, data_flow_info, timeout);
-    GE_CHK_BOOL_RET_STATUS(ret != RT_ERROR_TO_GE_STATUS(ACL_ERROR_RT_QUEUE_FULL), ge::LLM_WAIT_PROC_TIMEOUT,
-                           "Feed timeout.");
     GE_CHK_STATUS_RET(ret, "Failed to feed input, device_index = %zu", i);
   }
   return ge::SUCCESS;
@@ -915,33 +841,13 @@ ge::Status SpmdLinkManager::FeedInputs(const uint32_t graph_id,
 ge::Status SpmdLinkManager::FetchOutputs(const uint32_t graph_id,
                                          const std::vector<uint32_t> &indices,
                                          std::vector<ge::Tensor> &outputs,
-                                         int64_t timeout,
-                                         uint64_t transaction_id) {
-  auto ignore_transaction_id = all_ge_apis_.size() > 1U;
-  auto last_time = std::chrono::steady_clock::now();
+                                         const int32_t timeout) {
   for (size_t i = 0U; i < all_ge_apis_.size(); ++i) {
-    while (true) {
-      ge::DataFlowInfo flow_info;
-      std::vector<ge::Tensor> one_outputs;
-      auto fetch_timeout = static_cast<int32_t>(timeout / kMillsToMicros);
-      auto ret = all_ge_apis_[i]->FetchDataFlowGraph(graph_id, indices, one_outputs, flow_info, fetch_timeout);
-      GE_CHK_BOOL_RET_STATUS(ret != RT_ERROR_TO_GE_STATUS(ACL_ERROR_GE_MODEL_EXECUTE_TIMEOUT), ge::LLM_WAIT_PROC_TIMEOUT,
-                             "Fetch timeout.");
-      GE_CHK_STATUS_RET(ret, "Failed to fetch input, device_index = %zu", i);
-      GE_CHK_BOOL_RET_STATUS(!one_outputs.empty(), ge::FAILED, "Fetch output is empty.");
-      if (ignore_transaction_id || (flow_info.GetTransactionId() == transaction_id)) {
-        outputs.emplace_back(std::move(one_outputs.front()));
-        break;
-      }
-      GEEVENT("Ignore invalid transaction id:%lu for index:%u", flow_info.GetTransactionId(), indices.front());
-      auto cur_time = std::chrono::steady_clock::now();
-      auto fetch_time_cost = std::chrono::duration_cast<std::chrono::microseconds>(cur_time - last_time).count();
-      last_time = cur_time;
-      // current fetch cost time already over time limit.
-      GE_CHK_BOOL_RET_STATUS(fetch_time_cost < timeout, ge::LLM_WAIT_PROC_TIMEOUT, "Fetch timeout, cost:%ld, left:%ld.",
-                             fetch_time_cost, timeout);
-      timeout -= static_cast<int32_t>(fetch_time_cost);
-    }
+    ge::DataFlowInfo data_flow_info;
+    std::vector<ge::Tensor> one_outputs;
+    const auto ret = all_ge_apis_[i]->FetchDataFlowGraph(graph_id, indices, one_outputs, data_flow_info, timeout);
+    GE_CHK_STATUS_RET(ret, "Failed to fetch input, device_index = %zu", i);
+    outputs.emplace_back(std::move(one_outputs.front()));
   }
   return ge::SUCCESS;
 }
