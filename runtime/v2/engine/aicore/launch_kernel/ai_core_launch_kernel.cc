@@ -239,7 +239,6 @@ struct ArgsSizeInfo
   uint32_t size;
   bool is_mix;
 };
-
 }  // namespace
 
 ge::graphStatus UpdateOverflowAddr(RtKernelLaunchArgsEx &args) {
@@ -275,7 +274,7 @@ bool UpdateL0WorkspaceInfo(const KernelContext *context, const gert::DfxExeArg* 
   return true;
 }
 
-ge::graphStatus CalcuArgsSizeInfo(const IoArgsInfo &io_args_info, const size_t io_num,
+static ge::graphStatus CalcuArgsSizeInfo(const IoArgsInfo &io_args_info, const size_t io_num,
     const KernelContext *context, const int32_t addr_start, ArgsSizeInfo &args_size_info) {
   const size_t io_arg_num = io_args_info.GetIoArgNum();
   for (size_t args_info_idx = 0U; args_info_idx < io_arg_num; ++args_info_idx) {
@@ -342,7 +341,7 @@ ge::graphStatus SaveAicoreL0ExceptionDump(const IoArgsInfo &io_args_info, const 
   return ge::GRAPH_SUCCESS;
 }
 
-ge::graphStatus UpdateEachArgsInfo(const KernelContext *context, const gert::IoArgsInfo &io_args_info,
+static ge::graphStatus UpdateEachArgsInfo(const KernelContext *context, const gert::IoArgsInfo &io_args_info,
                                    const int32_t &addr_start, const size_t &io_num, RtKernelLaunchArgsEx &args) {
   auto io_arg_num = io_args_info.GetIoArgNum();
   auto host_addr = args.GetArgsPointer<uint8_t>(RtKernelLaunchArgsEx::ArgsType::kHostInputData);
@@ -378,7 +377,6 @@ ge::graphStatus UpdateEachArgsInfo(const KernelContext *context, const gert::IoA
   }
   return ge::GRAPH_SUCCESS;
 }
-
 
 ge::graphStatus UpdateArgs(const KernelContext *context, const int32_t addr_start, RtKernelLaunchArgsEx &args) {
   // tiling_data地址共享，tiling-data已经在前面的tiling kernel中设置好了
