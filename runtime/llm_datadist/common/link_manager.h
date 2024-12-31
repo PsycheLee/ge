@@ -21,6 +21,8 @@ class LinkManager {
   virtual ~LinkManager() = default;
   void Initialize(const std::vector<uint32_t> &link_input_indices, const std::vector<uint32_t> &link_output_indices,
                   const size_t device_num, uint64_t cluster_id);
+  void SetDifferentUnlinkIndices(const std::vector<uint32_t> &unlink_input_indices,
+                                 const std::vector<uint32_t> &unlink_output_indices);
   ge::Status LinkClusters(const std::vector<ClusterInfo> &clusters, std::vector<ge::Status> &rets,
                           const int32_t timeout);
 
@@ -31,20 +33,25 @@ class LinkManager {
   virtual ge::Status FeedInputs(const uint32_t graph_id,
                                 const std::vector<uint32_t> &indices,
                                 const std::vector<ge::Tensor> &inputs,
-                                const int32_t timeout);
+                                const int32_t timeout,
+                                bool is_link);
   virtual ge::Status FetchOutputs(const uint32_t graph_id,
                                   const std::vector<uint32_t> &indices,
                                   std::vector<ge::Tensor> &outputs,
-                                  const int32_t timeout);
+                                  int64_t timeout,
+                                  uint64_t transaction_id);
+ protected:
+  uint64_t link_transaction_id_ = 1U;
+  uint64_t unlink_transaction_id_ = 1U;
  private:
   ge::Status PrepareLinkInfoTensors(const std::vector<ClusterInfo> &clusters, const LinkOperator operator_type,
                                     const size_t sliced_num, const int32_t timeout, bool force_flag);
-  ge::Status LinkAsync(int32_t timeout);
-  void HandleHostTimeout(ge::Status status, const std::vector<ge::Tensor> &outputs,
-                         std::vector<ge::Status> &rets) const;
-  ge::Status GetLinkResult(const std::vector<ClusterInfo> &clusters, int32_t timeout,
-                           std::vector<ge::Status> &rets, std::vector<ClusterInfo> &need_rollback_clusters);
-  ge::Status GetUnLinkResult(int32_t timeout, std::vector<ge::Status> &rets);
+  ge::Status LinkOrUnlinkAsync(int32_t timeout, bool is_link);
+  void HandleFetchEmpty(ge::Status status, const std::vector<ge::Tensor> &outputs, std::vector<ge::Status> &rets) const;
+  ge::Status GetLinkResult(const std::vector<ClusterInfo> &clusters, int64_t left_timeout,
+                           std::vector<ge::Status> &rets, std::vector<ClusterInfo> &need_rollback_clusters,
+                           uint64_t transaction_id);
+  ge::Status GetUnLinkResult(int64_t left_timeout, std::vector<ge::Status> &rets, uint64_t transaction_id);
   ge::Status ParseOutputRetStatus(const ge::Tensor &output, std::vector<ge::Status> &result) const;
   ge::Status CheckClusterInfo(const std::vector<ClusterInfo> &clusters, const size_t sliced_num) const;
 
@@ -52,6 +59,8 @@ class LinkManager {
   std::vector<ge::Tensor> link_inputs_;
   std::vector<uint32_t> link_input_indices_;
   std::vector<uint32_t> link_output_indices_;
+  std::vector<uint32_t> unlink_input_indices_;
+  std::vector<uint32_t> unlink_output_indices_;
   std::timed_mutex link_mtx_;
   size_t device_num_;
   uint64_t cluster_id_;

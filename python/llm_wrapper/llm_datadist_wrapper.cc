@@ -172,6 +172,10 @@ void LLMDataDistWrapper::Finalize() {
   }
 }
 
+ge::Status LLMDataDistWrapper::CheckLinkStatus(uint64_t remote_cluster_id) {
+  return llm_data_dist->CheckLinkStatus(remote_cluster_id);
+}
+
 std::pair<ge::Status, std::vector<ge::Status>> LLMDataDistWrapper::LinkClusters(
     const vector<ClusterInfoTuple> &clusters, int32_t timeout) {
   ge::Status ret = ge::FAILED;
