@@ -549,3 +549,38 @@ TEST_F(TestGenModelInfo, OptionTest05)
   ret = std::system("./tiling_func_main_fa");
   EXPECT_EQ(ret, 0);
 }
+
+TEST_F(TestGenModelInfo, case_axes_reorder)
+{
+  std::vector<ge::AscGraph> graphs;
+  std::string json_info;
+  std::string op_name = "OpTest";
+  std::vector<att::ModelInfo> model_info_list;
+
+  ge::AscGraph graph("graph");
+  FaBeforeAutoFuse(graph);
+  FaAfterScheduler(graph);
+  FaAfterQueBufAlloc(graph);
+  graphs.emplace_back(graph);
+
+  
+  std::map<std::string, std::string> options;
+  options[kOutputFilePath] = "./";
+  options[kGenConfigType] = "AxesReorder";
+  options[kTilingDataTypeName] = "TilingData";
+  options[kGenExtraInfo] = kIsTrue;
+  std::cout << json_info << std::endl;
+
+  EXPECT_TRUE(GenTilingImpl("FA", graphs, options));
+
+  auto ret = std::system("cp ../test/st/testcase/tiling_func_main_fa.cpp ./ -f");
+  ret = std::system("cp ../test/st/testcase/op_log.h ./ -f");
+  ret = std::system("cp -r ../test/st/testcase/stub/tiling ./ -f");
+  ret = std::system("cp -r ../test/st/testcase/stub/register ./ -f");
+  EXPECT_EQ(ret, 0);
+
+  ret = std::system("g++ tiling_func_main_fa.cpp tiling_func.cpp -I ./ -o tiling_func_main_fa");
+  EXPECT_EQ(ret, 0);
+
+  ret = std::system("./tiling_func_main_fa");
+}

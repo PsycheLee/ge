@@ -65,7 +65,12 @@ void ArgListReorderManager::GenArgInfo(const vector<AttAxisPtr> &arg_list, const
   for (const auto &arg : arg_list) {
     arg_map[arg->name] = arg;
   }
+  std::vector<std::string> regist_nodes = AxesPriorityReg::Instance().GetOpTypeList();
+  std::unordered_set<string> regist_nodes_set(regist_nodes.begin(), regist_nodes.end());
   for (auto &node : tuning_space_->node_infos) {
+    if (regist_nodes_set.find(node.node_type) == regist_nodes_set.end()) {
+      continue;
+    }
     uint32_t tensor_idx = 0U;
     const auto &tensors = is_input ? node.inputs : node.outputs;
     for (auto &tensor : tensors) {
@@ -145,7 +150,7 @@ vector<SubAxisPtr> ArgListReorderManager::GetSubAxis(const AxesPriority &priorit
       }
     }
   }
-  return sub_axes;  
+  return sub_axes;
 }
 
 //判断轴指针是否已存在
@@ -172,6 +177,17 @@ unordered_map<string, vector<pair<uint32_t, uint32_t>>> ArgListReorderManager::G
 bool ArgListReorderManager::AnalyzeAxis(const unordered_map<string, vector<pair<uint32_t, uint32_t>>> &arg_input, const unordered_map<string, vector<pair<uint32_t, uint32_t>>> &arg_output) {
   bool isReduce = false;
   bool isBroadcast = false;
+  //新增判断reduce轴和broadcast轴逻辑
+  for (auto &arg_input_ : arg_input) {
+    if (arg_output.find(arg_input_.first) == arg_output.end()) {
+      return true;
+    }
+  }
+  for (auto &arg_output_ : arg_output) {
+    if (arg_input.find(arg_output_.first) == arg_input.end()) {
+      return true;
+    }
+  }
   //遍历所有的node, 只要在任何一个node中是reduce轴，则该轴是reduce轴
   for (auto &arg_input_ : arg_input) {
     for (auto &node : tuning_space_->node_infos) {
@@ -249,7 +265,7 @@ bool ArgListReorderManager::CheckReduceCondition(const vector<ge::expression::Ex
   bool flag_input_output_repeat_equal = CheckRepeatEquality(repeat_input, repeat_output);
   if ((flag_repeat_reduce_input && flag_repeat_reduce_output) || (flag_stride_reduce_input && flag_stride_reduce_output && flag_input_output_repeat_equal)) {
     return true;
-  }  
+  }
   return false;
 }
 

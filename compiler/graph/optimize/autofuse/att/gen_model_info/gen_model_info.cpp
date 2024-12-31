@@ -27,6 +27,7 @@
 #include "api_tiling_gen/gen_api_tiling.h"
 #include "base/att_const_values.h"
 #include "util/thread_local_context.h"
+#include "gen_model_info/expr_gen/arg_list_reorder_manager.h"
 
 namespace att {
 constexpr uint32_t kPathMax = 4096U;
@@ -297,6 +298,10 @@ Status GenerateModelInfo(const std::vector<ge::AscGraph> &graph_list, std::vecto
     ATT_CHECK_NOTNULL(tuning_space, "Make tuning space failed.");
     GetThreadLocalContext().SetOption(options);
     ATT_CHK_STATUS_RET(GenerateModelInfo(graph, model_info, tuning_space, tiling_key), "General model info failed.");
+    if (options.find(kGenConfigType) != options.end() && (options.at(kGenConfigType) == "AxesReorder")) {
+      ArgListReorderManager arg_list_manager(tuning_space);
+      arg_list_manager.ReorderArgList(model_info.arg_list);
+    }
     if (options.find(kDumpDebugInfo) != options.end()) {
       SketchGenerator sketch_gen(graph, tuning_space);
       std::string sketch;

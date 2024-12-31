@@ -22,137 +22,81 @@
 
 namespace att {
 static const std::string matMul = "MatMul";
-static const std::string load = "Load";
-static const std::string cast = "Cast";
-static const std::string add = "Add";
-static const std::string muls = "Muls";
-static const std::string select = "Select";
 static const std::string flashsoftmax = "FlashSoftmax";
-static const std::string store = "Store";
-static const std::string dropout = "Dropout";
+static const std::string calcmeanslice = "CalcMeanSlice";
+static const std::string calcmean = "CalcMean";
+static const std::string reduction = "Reduction";
+static const std::string broadcast = "Broadcast";
+static const std::string storereduce = "Store_Reduction";
+static const std::string cast = "Cast";
+static const std::string abs = "Abs";
+static const std::string add = "Add";
+static const std::string sub = "Sub";
 static const std::string mul = "Mul";
 static const std::string div = "Div";
-static const std::string node0 = "node0";
-static const std::string node1 = "node1";
-static const std::string node2 = "node2";
+static const std::string exp = "Exp";
+static const std::string max = "Max";
+static const std::string sum = "Sum";
+static const std::string muls = "Muls";
+static const std::string where = "Where";
+static const std::string neg = "Neg";
+static const std::string rsqrt = "Rsqrt";
+static const std::string select = "Select";
+static const std::string dropout = "Dropout";
+static const std::string totype = "To_Type";
+static const std::string sigmoid = "Sigmoid";
+static const std::string constant = "Constant";
+static const std::string calcy = "CalcY";
+static const std::string calcrstd = "CalcRstd";
+static const std::string calcrstdslice = "CalcRstdSlice";
+static const std::string kVFWelfordPart1Update = "VFWelfordPart1Update";
+static const std::string kVFWelfordPart1Finalize = "VFWelfordPart1Finalize";
+static const std::string kVFCalcYWelford = "VFCalcYWelford";
+static const std::string load = "Load";
+static const std::string store = "Store";
 
 static AxesPriority GetMatmulAxesPriority() {
   AxesPriority mm_axes_priority;
   mm_axes_priority.emplace_back(std::make_tuple(true, 0, 1));
-  mm_axes_priority.emplace_back(std::make_tuple(true, 1, 1));
-  mm_axes_priority.emplace_back(std::make_tuple(true, 0, 0));
   return mm_axes_priority;
 }
 
-static AxesPriority GetLoadAxesPriority() {
-  AxesPriority load_axes_priority;
-  return load_axes_priority;
-}
-
-
-static AxesPriority GetCastAxesPriority() {
-  AxesPriority cast_axes_priority;
-  return cast_axes_priority;
-}
-
-static AxesPriority GetAddAxesPriority() {
-  AxesPriority add_axes_priority;
-  add_axes_priority.emplace_back(std::make_tuple(true, 0, 1));
-  add_axes_priority.emplace_back(std::make_tuple(true, 1, 1));
-  add_axes_priority.emplace_back(std::make_tuple(false, 0, 1));
-  return add_axes_priority;
-}
-
-static AxesPriority GetMulsAxesPriority() {
-  AxesPriority muls_axes_priority;
-  muls_axes_priority.emplace_back(std::make_tuple(true, 0, 1));
-  muls_axes_priority.emplace_back(std::make_tuple(false, 0, 1));
-  return muls_axes_priority;
-}
-
-static AxesPriority GetSelectAxesPriority() {
-  AxesPriority select_axes_priority;
-  select_axes_priority.emplace_back(std::make_tuple(true, 0, 1));
-  select_axes_priority.emplace_back(std::make_tuple(false, 0, 1));
-  return select_axes_priority;
-}
-
-static AxesPriority GetFlashSoftmaxAxesPriority() {
-  AxesPriority flashsoftmax_axes_priority;
-  flashsoftmax_axes_priority.emplace_back(std::make_tuple(true, 0, 1));
-  flashsoftmax_axes_priority.emplace_back(std::make_tuple(true, 1, 1));
-  flashsoftmax_axes_priority.emplace_back(std::make_tuple(true, 2, 1));
-  flashsoftmax_axes_priority.emplace_back(std::make_tuple(false, 0, 1));
-  flashsoftmax_axes_priority.emplace_back(std::make_tuple(false, 1, 1));
-  return flashsoftmax_axes_priority;
-}
-
-static AxesPriority GetStoreAxesPriority() {
-  AxesPriority store_axes_priority;
-  return store_axes_priority;
-}
-
-static AxesPriority GetDropoutAxesPriority() {
-  AxesPriority dropout_axes_priority;
-  dropout_axes_priority.emplace_back(std::make_tuple(true, 0, 1));
-  dropout_axes_priority.emplace_back(std::make_tuple(true, 1, 1));
-  dropout_axes_priority.emplace_back(std::make_tuple(false, 0, 1));
-  return dropout_axes_priority;
-}
-
-static AxesPriority GetMulAxesPriority() {
-  AxesPriority mul_axes_priority;
-  mul_axes_priority.emplace_back(std::make_tuple(true, 0, 1));
-  mul_axes_priority.emplace_back(std::make_tuple(true, 1, 1));
-  mul_axes_priority.emplace_back(std::make_tuple(false, 0, 1));
-  return mul_axes_priority;
-}
-
-static AxesPriority GetDivAxesPriority() {
-  AxesPriority div_axes_priority;
-  div_axes_priority.emplace_back(std::make_tuple(true, 0, 1));
-  div_axes_priority.emplace_back(std::make_tuple(true, 1, 1));
-  div_axes_priority.emplace_back(std::make_tuple(false, 0, 1));
-  return div_axes_priority;
-}
-
-static AxesPriority GetNode0AxesPriority()   //[a1t, k1, unreged0][k1, b1t, unreged1]
-{
-  AxesPriority node0_axes_priority;
-  node0_axes_priority.emplace_back(std::make_tuple(true, 0, 1));
-  node0_axes_priority.emplace_back(std::make_tuple(true, 1, 1));
-  node0_axes_priority.emplace_back(std::make_tuple(true, 0, 0));
-  return node0_axes_priority;
-}
-
-static AxesPriority GetNode1AxesPriority()   //[a1, b1]
-{
-  AxesPriority node1_axes_priority;
-  node1_axes_priority.emplace_back(std::make_tuple(true, 0, 1));
-  node1_axes_priority.emplace_back(std::make_tuple(true, 0, 0));
-  return node1_axes_priority;
-}
-
-static AxesPriority GetNode2AxesPriority()   //[a1tt, b1tt]
-{
-  AxesPriority node2_axes_priority;
-  node2_axes_priority.emplace_back(std::make_tuple(true, 0, 1));
-  node2_axes_priority.emplace_back(std::make_tuple(true, 0, 0));
-  return node2_axes_priority;
+static AxesPriority GetDefaultPriority() {
+  AxesPriority axes_priority;
+  return axes_priority;
 }
 
 REGISTER_AXES_PRIORITY(matMul, GetMatmulAxesPriority());
-REGISTER_AXES_PRIORITY(load, GetLoadAxesPriority());
-REGISTER_AXES_PRIORITY(cast, GetCastAxesPriority());
-REGISTER_AXES_PRIORITY(add, GetAddAxesPriority());
-REGISTER_AXES_PRIORITY(muls, GetMulsAxesPriority());
-REGISTER_AXES_PRIORITY(select, GetSelectAxesPriority());
-REGISTER_AXES_PRIORITY(flashsoftmax, GetFlashSoftmaxAxesPriority());
-REGISTER_AXES_PRIORITY(store, GetStoreAxesPriority());
-REGISTER_AXES_PRIORITY(dropout, GetDropoutAxesPriority());
-REGISTER_AXES_PRIORITY(mul, GetMulAxesPriority());
-REGISTER_AXES_PRIORITY(div, GetDivAxesPriority());
-REGISTER_AXES_PRIORITY(node0, GetNode0AxesPriority());
-REGISTER_AXES_PRIORITY(node1, GetNode1AxesPriority());
-REGISTER_AXES_PRIORITY(node2, GetNode2AxesPriority());
+REGISTER_AXES_PRIORITY(flashsoftmax, GetDefaultPriority());
+REGISTER_AXES_PRIORITY(calcmeanslice, GetDefaultPriority());
+REGISTER_AXES_PRIORITY(calcmean, GetDefaultPriority());
+REGISTER_AXES_PRIORITY(reduction, GetDefaultPriority());
+REGISTER_AXES_PRIORITY(broadcast, GetDefaultPriority());
+REGISTER_AXES_PRIORITY(storereduce, GetDefaultPriority());
+REGISTER_AXES_PRIORITY(max, GetDefaultPriority());
+REGISTER_AXES_PRIORITY(sum, GetDefaultPriority());
+REGISTER_AXES_PRIORITY(cast, GetDefaultPriority());
+REGISTER_AXES_PRIORITY(abs, GetDefaultPriority());
+REGISTER_AXES_PRIORITY(add, GetDefaultPriority());
+REGISTER_AXES_PRIORITY(sub, GetDefaultPriority());
+REGISTER_AXES_PRIORITY(mul, GetDefaultPriority());
+REGISTER_AXES_PRIORITY(div, GetDefaultPriority());
+REGISTER_AXES_PRIORITY(exp, GetDefaultPriority());
+REGISTER_AXES_PRIORITY(muls, GetDefaultPriority());
+REGISTER_AXES_PRIORITY(neg, GetDefaultPriority());
+REGISTER_AXES_PRIORITY(rsqrt, GetDefaultPriority());
+REGISTER_AXES_PRIORITY(where, GetDefaultPriority());
+REGISTER_AXES_PRIORITY(select, GetDefaultPriority());
+REGISTER_AXES_PRIORITY(dropout, GetDefaultPriority());
+REGISTER_AXES_PRIORITY(totype, GetDefaultPriority());
+REGISTER_AXES_PRIORITY(sigmoid, GetDefaultPriority());
+REGISTER_AXES_PRIORITY(constant, GetDefaultPriority());
+REGISTER_AXES_PRIORITY(calcy, GetDefaultPriority());
+REGISTER_AXES_PRIORITY(calcrstd, GetDefaultPriority());
+REGISTER_AXES_PRIORITY(calcrstdslice, GetDefaultPriority());
+REGISTER_AXES_PRIORITY(kVFWelfordPart1Update, GetDefaultPriority());
+REGISTER_AXES_PRIORITY(kVFWelfordPart1Finalize, GetDefaultPriority());
+REGISTER_AXES_PRIORITY(kVFCalcYWelford, GetDefaultPriority());
+REGISTER_AXES_PRIORITY(load, GetDefaultPriority());
+REGISTER_AXES_PRIORITY(store, GetDefaultPriority());
 } // namespace att

@@ -78,6 +78,7 @@ file(GLOB SOURCES
     ${TOP_DIR}/generator/tiling_data_gen/*.cpp
     ${TOP_DIR}/generator/decision_tree/*.cpp
     ${TOP_DIR}/util/*.cpp
+    ${TOP_DIR}/gen_model_info/axes_priority_reg/*.cpp
     ${TOP_DIR}/gen_model_info/api_perf_register/*.cpp
     ${TOP_DIR}/gen_model_info/expr_gen/*.cpp
     ${TOP_DIR}/gen_model_info/parser/*.cpp
