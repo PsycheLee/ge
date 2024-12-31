@@ -26,6 +26,7 @@
 #include "compiler/graph/build/graph_compile_summary_impl.h"
 #include "tests/ut/ge/graph/passes/graph_builder_utils.h"
 #include "base/common/model/external_allocator_manager.h"
+#include "graph/ge_context.h"
 
 using namespace std;
 
@@ -817,7 +818,7 @@ TEST_F(UtestModelExecutorTest, test_check_and_release_memory_with_fix_fm) {
   ge_root_model->SetModelId(1);
   ge_root_model->SetModelId(2);
   auto memory = malloc(10);
-  ge_root_model->MutableFixedFeatureMemory().insert({RT_MEMORY_HBM, {RT_MEMORY_HBM, memory, 10, true, false, nullptr}});
+  ge_root_model->MutableFixedFeatureMemory().insert({RT_MEMORY_HBM, {RT_MEMORY_HBM, memory, 10, true, false, false, 0U, nullptr}});
   graph_node->SetFlowModel(flow_root_model);
   graph_node->SetLoadFlag(true);
   ge_model->model_id_to_session_id_map_[1] = session_id;
@@ -956,7 +957,7 @@ TEST_F(UtestModelExecutorTest, test_check_and_release_memory_extend_size_static_
   EXPECT_FALSE(is_resuse);
 
   // malloc static memory, reuse static memroy
-  auto mem_instance = SessionMemAllocator<ActiveMemoryAllocator>::Instance().GetMemAllocator(0);
+  auto mem_instance = SessionMemAllocator<ActiveMemoryAllocator>::Instance().GetMemAllocator(0, 0);
   LogicalMemorys logical_memorys;
   logical_memorys.emplace_back(0, memory_size);
   std::vector<std::pair<uint8_t *, size_t>> mem_size;
@@ -1746,6 +1747,71 @@ TEST_F(UtestModelExecutorTest, MallocAndFreeFixedFeatureMemoryIfNeed_Success_Whe
 
   EXPECT_EQ(model_executor.FreeFixedFeatureMemoryIfNeed(ge_root_model), SUCCESS);
   EXPECT_TRUE(ge_root_model->GetFixedFeatureMemory().empty());
+}
+
+TEST_F(UtestModelExecutorTest, MallocAndFreeFixedFeatureMemoryIfNeed_Success_UseFixedBaseExpandableAllocator) {
+  mmSetEnv("GE_USE_STATIC_MEMORY", "4", 1);
+  GraphManager graph_manager;
+  GeModelPtr ge_model;
+  GraphNodePtr graph_node;
+  GeRootModelPtr ge_root_model;
+  GraphId graph_id = 1;
+  CreateSummaryCompiledModel(graph_node, ge_model, ge_root_model);
+  graph_manager.AddGraphNode(graph_id, graph_node);
+  graph_node->SetBuildFlag(true);
+  graph_node->SetCompiledFlag(true);
+
+  ModelExecutor model_executor;
+  uint64_t session_id = 12091530;
+  model_executor.AddGraphNode(graph_id, graph_node);
+  EXPECT_EQ(model_executor.Initialize({}, session_id), SUCCESS);
+
+  graph_manager.executor_ = &model_executor;
+  CompiledGraphSummaryPtr summary = nullptr;
+  EXPECT_EQ(graph_manager.GetCompiledGraphSummary(graph_id, summary), SUCCESS);
+  ASSERT_NE(summary, nullptr);
+
+  EXPECT_TRUE(ge_root_model->GetFixedFeatureMemory().empty());
+
+  EXPECT_EQ(model_executor.MallocFixedFeatureMemoryIfNeed(graph_node, ge_root_model, nullptr), SUCCESS);
+  auto all_fixed_feature_mem = ge_root_model->GetFixedFeatureMemory();
+  ASSERT_EQ(all_fixed_feature_mem.size(), 2U);
+
+  const auto hbm_iter = all_fixed_feature_mem.find(RT_MEMORY_HBM);
+  ASSERT_NE(hbm_iter, all_fixed_feature_mem.end());
+  EXPECT_NE(hbm_iter->second.addr, nullptr);
+  EXPECT_NE(hbm_iter->second.block, nullptr);
+  EXPECT_EQ(hbm_iter->second.size, 8);
+  EXPECT_TRUE(hbm_iter->second.ge_alloc);
+  EXPECT_FALSE(hbm_iter->second.user_alloc);
+
+  const auto p2p_iter = all_fixed_feature_mem.find(RT_MEMORY_P2P_DDR);
+  ASSERT_NE(p2p_iter, all_fixed_feature_mem.cend());
+  EXPECT_NE(p2p_iter->second.addr, nullptr);
+  EXPECT_NE(p2p_iter->second.block, nullptr);
+  EXPECT_EQ(p2p_iter->second.size, 1024);
+  EXPECT_TRUE(p2p_iter->second.ge_alloc);
+  EXPECT_FALSE(p2p_iter->second.user_alloc);
+
+  auto hbm_session_allocator = SessionMemAllocator<FixedBaseExpandableAllocator>::Instance().
+      GetMemAllocator(session_id, GetContext().DeviceId(), RT_MEMORY_HBM);
+  auto p2p_session_allocator = SessionMemAllocator<FixedBaseExpandableAllocator>::Instance().
+      GetMemAllocator(session_id, GetContext().DeviceId(), RT_MEMORY_P2P_DDR);
+
+  auto hbm_mem_block = hbm_session_allocator->Malloc(2048);
+  ASSERT_NE(hbm_mem_block, nullptr);
+  auto p2p_mem_block = p2p_session_allocator->Malloc(2048);
+  ASSERT_NE(p2p_mem_block, nullptr);
+
+  ASSERT_EQ(hbm_mem_block->GetAddr(), hbm_iter->second.addr);
+  ASSERT_EQ(p2p_mem_block->GetAddr(), p2p_iter->second.addr);
+
+  hbm_mem_block->Free();
+  p2p_mem_block->Free();
+
+  EXPECT_EQ(model_executor.FreeFixedFeatureMemoryIfNeed(ge_root_model), SUCCESS);
+  EXPECT_TRUE(ge_root_model->GetFixedFeatureMemory().empty());
+  mmSetEnv("GE_USE_STATIC_MEMORY", "0", 1);
 }
 
 TEST_F(UtestModelExecutorTest, MallocAndFreeFixedFeatureMemoryIfNeed_Success_WhenUserSetHbmFixedMem) {
