@@ -10,6 +10,7 @@
 #include "v2/cache_manager.h"
 #include <numeric>
 #include "runtime/rt.h"
+#include "common/llm_utils.h"
 #include "graph/utils/tensor_utils.h"
 #include "common/thread_pool.h"
 
@@ -112,6 +113,7 @@ bool CacheManager::GetCacheKey(const std::pair<int64_t, uint64_t> &cache_id_and_
   }
   return false;
 }
+
 bool CacheManager::GetCacheEntry(const int64_t cache_id, CacheEntry &cache_entry) const {
   std::lock_guard<std::mutex> lk(mu_);
   auto entry = DoGetCacheEntry(cache_id);
@@ -526,6 +528,7 @@ ge::Status CacheManager::EnsureCopyStream() {
 ge::Status CacheManager::Initialize(bool access_remote_cache) {
   enable_remote_cache_accessible_ = access_remote_cache;
   GE_CHK_STATUS_RET(cache_access_table_updater_.Initialize(access_remote_cache));
+  GE_CHK_RT_RET(rtCtxGetCurrent(&rt_context_));
   return ge::SUCCESS;
 }
 
@@ -537,6 +540,7 @@ ge::Status CacheManager::UpdateCacheTable() {
   if (!enable_remote_cache_accessible_) {
     return ge::SUCCESS;
   }
+  TemporaryRtContext with_context(rt_context_);
   GE_CHK_RT_RET(cache_access_table_updater_.UpdateTableBuffer(cache_id_to_entry_, cache_key_to_id_));
   return ge::SUCCESS;
 }

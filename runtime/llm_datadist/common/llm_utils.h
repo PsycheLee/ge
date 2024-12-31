@@ -16,6 +16,7 @@
 #include "ge/ge_api.h"
 #include "ge/ge_ir_build.h"
 #include "nlohmann/json.hpp"
+#include "runtime/context.h"
 #include "framework/pne/flow_model.h"
 #include "flow_graph/data_flow.h"
 #include "common/flow_graph_manager.h"
@@ -160,5 +161,14 @@ template <typename T>
 std::string ToString(const std::vector<T> &v) {
   return ge::ToString(v);
 }
+
+class TemporaryRtContext {
+ public:
+  explicit TemporaryRtContext(rtContext_t context);
+  ~TemporaryRtContext();
+
+ private:
+  rtContext_t prev_context_ = nullptr;
+};
 }  // namespace llm
 #endif  // AIR_RUNTIME_LLM_ENGINE_LLM_MANAGER_UTILS_H
