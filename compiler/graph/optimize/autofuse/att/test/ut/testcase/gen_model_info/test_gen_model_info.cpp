@@ -99,15 +99,15 @@ TEST_F(TestGenModelInfo, input_check_01)
   query.attr.sched.exec_order = 0;
   query.attr.sched.axis = {b.id, n.id, g.id};
   query.y.dtype = ge::DT_FLOAT16;
-  query.y.axis = {b.id, n.id, g.id};
-  query.y.repeats = {B, N, G};
+  *query.y.axis = {b.id, n.id, g.id};
+  *query.y.repeats = {B, N, G};
 
   Data key("key", graph);
   key.attr.sched.exec_order = 1;
   key.attr.sched.axis = {b.id, n.id, g.id};
   key.y.dtype = ge::DT_FLOAT16;
-  key.y.axis = {b.id, n.id, g.id};
-  key.y.repeats = {B, N, G};
+  *key.y.axis = {b.id, n.id, g.id};
+  *key.y.repeats = {B, N, G};
 
   query.index = 1;
   query.axis_continuous_map = {{1, 2}, {3}, {4}};
@@ -142,15 +142,15 @@ TEST_F(TestGenModelInfo, input_check_02)
   query.attr.sched.exec_order = 0;
   query.attr.sched.axis = {b.id, n.id, g.id};
   query.y.dtype = ge::DT_FLOAT16;
-  query.y.axis = {b.id, n.id, g.id};
-  query.y.repeats = {B, N, G};
+  *query.y.axis = {b.id, n.id, g.id};
+  *query.y.repeats = {B, N, G};
 
   Data key("key", graph);
   key.attr.sched.exec_order = 1;
   key.attr.sched.axis = {b.id, n.id, g.id};
   key.y.dtype = ge::DT_FLOAT16;
-  key.y.axis = {b.id, n.id, g.id};
-  key.y.repeats = {B, N, G};
+  *key.y.axis = {b.id, n.id, g.id};
+  *key.y.repeats = {B, N, G};
 
   query.index = 1;
   query.axis_continuous_map = {{1, 2}, {3}};
@@ -186,15 +186,15 @@ TEST_F(TestGenModelInfo, input_check_03)
   query.attr.sched.exec_order = 0;
   query.attr.sched.axis = {b.id, n.id, g.id};
   query.y.dtype = ge::DT_FLOAT16;
-  query.y.axis = {b.id, n.id, g.id};
-  query.y.repeats = {B, N, G};
+  *query.y.axis = {b.id, n.id, g.id};
+  *query.y.repeats = {B, N, G};
 
   Data key("key", graph);
   key.attr.sched.exec_order = 1;
   key.attr.sched.axis = {b.id, n.id, g.id};
   key.y.dtype = ge::DT_FLOAT16;
-  key.y.axis = {b.id, n.id, g.id};
-  key.y.repeats = {B, N, G};
+  *key.y.axis = {b.id, n.id, g.id};
+  *key.y.repeats = {B, N, G};
 
   query.index = 1;
   query.axis_continuous_map = {{1, 2}, {3}, {4}};
@@ -230,15 +230,15 @@ TEST_F(TestGenModelInfo, input_check_04)
   query.attr.sched.exec_order = 0;
   query.attr.sched.axis = {b.id, n.id, g.id};
   query.y.dtype = ge::DT_FLOAT16;
-  query.y.axis = {b.id, n.id, g.id};
-  query.y.repeats = {B, N, G};
+  *query.y.axis = {b.id, n.id, g.id};
+  *query.y.repeats = {B, N, G};
 
   Data key("key", graph);
   key.attr.sched.exec_order = 1;
   key.attr.sched.axis = {b.id, n.id, g.id};
   key.y.dtype = ge::DT_FLOAT16;
-  key.y.axis = {b.id, n.id, g.id};
-  key.y.repeats = {B, N, G};
+  *key.y.axis = {b.id, n.id, g.id};
+  *key.y.repeats = {B, N, G};
 
   query.index = 1;
   query.axis_continuous_map = {{1, 2, 3}, {3}, {4}};
@@ -274,15 +274,15 @@ TEST_F(TestGenModelInfo, input_check_05)
   query.attr.sched.exec_order = 0;
   query.attr.sched.axis = {b.id, n.id, g.id};
   query.y.dtype = ge::DT_FLOAT16;
-  query.y.axis = {b.id, n.id, g.id};
-  query.y.repeats = {B, N, G};
+  *query.y.axis = {b.id, n.id, g.id};
+  *query.y.repeats = {B, N, G};
 
   Data key("key", graph);
   key.attr.sched.exec_order = 1;
   key.attr.sched.axis = {b.id, n.id, g.id};
   key.y.dtype = ge::DT_FLOAT16;
-  key.y.axis = {b.id, n.id, g.id};
-  key.y.repeats = {B, N, G};
+  *key.y.axis = {b.id, n.id, g.id};
+  *key.y.repeats = {B, N, G};
 
   std::tuple<ge::AxisPtr, ge::AxisPtr> split = graph.TileSplit(b.id);
   auto bT = *(std::get<0>(split));
@@ -324,15 +324,15 @@ TEST_F(TestGenModelInfo, input_check_06)
   query.attr.sched.exec_order = 0;
   query.attr.sched.axis = {b.id, n.id, g.id};
   query.y.dtype = ge::DT_FLOAT16;
-  query.y.axis = {b.id, n.id, g.id};
-  query.y.repeats = {B, N, G};
+  *query.y.axis = {b.id, n.id, g.id};
+  *query.y.repeats = {B, N, G};
 
   Data key("key", graph);
   key.attr.sched.exec_order = 1;
   key.attr.sched.axis = {b.id, n.id, g.id};
   key.y.dtype = ge::DT_FLOAT16;
-  key.y.axis = {b.id, n.id, g.id};
-  key.y.repeats = {B, N, G};
+  *key.y.axis = {b.id, n.id, g.id};
+  *key.y.repeats = {B, N, G};
 
   query.index = 1;
   query.axis_continuous_map = {{1, 2}, {3}, {4}};

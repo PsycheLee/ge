@@ -47,54 +47,54 @@ void BuildOriginGraph(ge::AscGraph &graph) {
   input.attr.sched.exec_order = exec_order++;
   input.attr.sched.axis = elementwise_axis;
   input.y.dtype = ge::DT_FLOAT;
-  input.y.axis = elementwise_axis;
-  input.y.repeats = elementwise_repeat;
-  input.y.strides = elementwise_stride;
+  *input.y.axis = elementwise_axis;
+  *input.y.repeats = elementwise_repeat;
+  *input.y.strides = elementwise_stride;
 
   Load load1("load1");
   load1.attr.sched.exec_order = exec_order++;
   load1.attr.sched.axis = elementwise_axis;
   load1.y.dtype = ge::DT_FLOAT;
-  load1.y.axis = elementwise_axis;
-  load1.y.repeats = elementwise_repeat;
-  load1.y.strides = elementwise_stride;
+  *load1.y.axis = elementwise_axis;
+  *load1.y.repeats = elementwise_repeat;
+  *load1.y.strides = elementwise_stride;
   load1.x = input.y;
 
   TbufData mul_tmp_value("mul_tmp_value", graph);
   mul_tmp_value.attr.sched.exec_order = exec_order++;
   mul_tmp_value.attr.sched.axis = elementwise_axis;
   mul_tmp_value.y.dtype = ge::DT_FLOAT;
-  mul_tmp_value.y.axis = elementwise_axis;
-  mul_tmp_value.y.repeats = elementwise_repeat;
-  mul_tmp_value.y.strides = elementwise_stride;
+  *mul_tmp_value.y.axis = elementwise_axis;
+  *mul_tmp_value.y.repeats = elementwise_repeat;
+  *mul_tmp_value.y.strides = elementwise_stride;
 
   TbufData div_tmp_value("div_tmp_value", graph);
   div_tmp_value.attr.sched.exec_order = exec_order++;
   div_tmp_value.attr.sched.axis = elementwise_axis;
   div_tmp_value.y.dtype = ge::DT_FLOAT;
-  div_tmp_value.y.axis = elementwise_axis;
-  div_tmp_value.y.repeats = elementwise_repeat;
-  div_tmp_value.y.strides = elementwise_stride;
+  *div_tmp_value.y.axis = elementwise_axis;
+  *div_tmp_value.y.repeats = elementwise_repeat;
+  *div_tmp_value.y.strides = elementwise_stride;
 
   TbufData exp_tmp_value("exp_tmp_value", graph);
   exp_tmp_value.attr.sched.exec_order = exec_order++;
   exp_tmp_value.attr.sched.axis = elementwise_axis;
   exp_tmp_value.y.dtype = ge::DT_FLOAT;
-  exp_tmp_value.y.axis = elementwise_axis;
-  exp_tmp_value.y.repeats = elementwise_repeat;
-  exp_tmp_value.y.strides = elementwise_stride;
+  *exp_tmp_value.y.axis = elementwise_axis;
+  *exp_tmp_value.y.repeats = elementwise_repeat;
+  *exp_tmp_value.y.strides = elementwise_stride;
 
   VfCall1 vf_call1("vf_call1");
   vf_call1.attr.sched.exec_order = exec_order++;
   vf_call1.attr.sched.axis = elementwise_axis;
   vf_call1.y1.dtype = ge::DT_FLOAT;
-  vf_call1.y1.axis = elementwise_axis;
-  vf_call1.y1.repeats = elementwise_repeat;
-  vf_call1.y1.strides = elementwise_stride;
+  *vf_call1.y1.axis = elementwise_axis;
+  *vf_call1.y1.repeats = elementwise_repeat;
+  *vf_call1.y1.strides = elementwise_stride;
   vf_call1.y2.dtype = ge::DT_FLOAT;
-  vf_call1.y2.axis = elementwise_axis;
-  vf_call1.y2.repeats = elementwise_repeat;
-  vf_call1.y2.strides = elementwise_stride;
+  *vf_call1.y2.axis = elementwise_axis;
+  *vf_call1.y2.repeats = elementwise_repeat;
+  *vf_call1.y2.strides = elementwise_stride;
 
   vf_call1.x1 = input.y;
   vf_call1.x2 = mul_tmp_value.y;
@@ -105,34 +105,34 @@ void BuildOriginGraph(ge::AscGraph &graph) {
   vf_call2.attr.sched.exec_order = exec_order++;
   vf_call2.attr.sched.axis = elementwise_axis;
   vf_call2.y.dtype = ge::DT_FLOAT;
-  vf_call2.y.axis = elementwise_axis;
-  vf_call2.y.repeats = elementwise_repeat;
-  vf_call2.y.strides = elementwise_stride;
+  *vf_call2.y.axis = elementwise_axis;
+  *vf_call2.y.repeats = elementwise_repeat;
+  *vf_call2.y.strides = elementwise_stride;
 
   vf_call2.x1 = vf_call1.y1;
   vf_call2.x2 = vf_call1.y2;
   vf_call2.x3 = input.y;
   vf_call2.y.dtype = ge::DT_FLOAT;
-  vf_call2.y.axis = elementwise_axis;
-  vf_call2.y.repeats = elementwise_repeat;
-  vf_call2.y.strides = elementwise_stride;
+  *vf_call2.y.axis = elementwise_axis;
+  *vf_call2.y.repeats = elementwise_repeat;
+  *vf_call2.y.strides = elementwise_stride;
 
   Store store_vf_call("store_vf_call");
   store_vf_call.attr.sched.exec_order = exec_order++;
   store_vf_call.attr.sched.axis = elementwise_axis;
   store_vf_call.y.dtype = ge::DT_FLOAT;
-  store_vf_call.y.axis = elementwise_axis;
-  store_vf_call.y.repeats = elementwise_repeat;
-  store_vf_call.y.strides = elementwise_stride;
+  *store_vf_call.y.axis = elementwise_axis;
+  *store_vf_call.y.repeats = elementwise_repeat;
+  *store_vf_call.y.strides = elementwise_stride;
   store_vf_call.x = vf_call2.y;
 
   Output vf_call_output("vf_call_output");
   vf_call_output.x = store_vf_call.y;
   vf_call_output.attr.sched.exec_order = exec_order++;
   vf_call_output.y.dtype = ge::DT_FLOAT;
-  vf_call_output.y.axis = elementwise_axis;
-  vf_call_output.y.repeats = elementwise_repeat;
-  vf_call_output.y.strides = elementwise_stride;
+  *vf_call_output.y.axis = elementwise_axis;
+  *vf_call_output.y.repeats = elementwise_repeat;
+  *vf_call_output.y.strides = elementwise_stride;
 }
 /************************************************
  * 轴调度信息表达

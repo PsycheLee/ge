@@ -34,17 +34,17 @@ void BuildOriginGraph(ge::AscGraph &graph) {
   input.attr.sched.exec_order = exec_order++; // 设置调度顺序
   input.attr.sched.axis = elementwise_axis; // 设置调度轴
   input.y.dtype = ge::DT_FLOAT; // 设置类型
-  input.y.axis = elementwise_axis; // 设置节点轴信息
-  input.y.repeats = elementwise_repeat;
-  input.y.strides = elementwise_stride;
+  *input.y.axis = elementwise_axis; // 设置节点轴信息
+  *input.y.repeats = elementwise_repeat;
+  *input.y.strides = elementwise_stride;
   // 定义加载节点
   Load load1("load1");
   load1.attr.sched.exec_order = exec_order++;
   load1.attr.sched.axis = elementwise_axis;
   load1.y.dtype = ge::DT_FLOAT;
-  load1.y.axis = elementwise_axis;
-  load1.y.repeats = elementwise_repeat;
-  load1.y.strides = elementwise_stride;
+  *load1.y.axis = elementwise_axis;
+  *load1.y.repeats = elementwise_repeat;
+  *load1.y.strides = elementwise_stride;
   load1.x = input.y;
   /* 以上仅作为示例参考代码 */
 }

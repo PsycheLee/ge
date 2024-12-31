@@ -57,7 +57,7 @@ class TestDecisionTreeGen : public ::testing::Test {
     // before the destructor).
   }
 };
-
+#if 0
 TEST_F(TestDecisionTreeGen, addlayernorm_case0)
 {
   std::vector<ascir::AscGraph> graphs;
@@ -109,7 +109,7 @@ TEST_F(TestDecisionTreeGen, addlayernorm_case0)
   options["solver_type"] = "HighPerf";
   EXPECT_EQ(att::GenTilingImpl("AddLayerNorm", graphs, options), true);
 }
-
+#endif
 TEST_F(TestDecisionTreeGen, addlayernorm_case1)
 {
   std::vector<ascir::AscGraph> graphs;

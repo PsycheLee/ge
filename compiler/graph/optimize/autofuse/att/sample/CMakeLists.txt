@@ -156,6 +156,7 @@ target_link_libraries(code_gen PRIVATE
         ascir_custom_ops_headers
         symengine # depend on metadef
         att # depend on att source
+        c_sec
         )
 
 if(GEN_TARGET STREQUAL "code_with_ctx")

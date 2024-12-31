@@ -48,9 +48,9 @@ void FaBeforeAutoFuse(ge::AscGraph &graph, std::vector<std::vector<int64_t>> &ra
   query.attr.sched.exec_order = exec_order++;
   query.attr.sched.axis = bmm1ResAxis;
   query.y.dtype = ge::DT_FLOAT16;
-  query.y.axis = bmm1ResAxis;
-  query.y.repeats = {B, N, G, S1, ONE, D, ONE};
-  query.y.strides = {N*G*S1*D, G*S1*D, S1*D, D, ZERO, ONE, ZERO}; 
+  *query.y.axis = bmm1ResAxis;
+  *query.y.repeats = {B, N, G, S1, ONE, D, ONE};
+  *query.y.strides = {N*G*S1*D, G*S1*D, S1*D, D, ZERO, ONE, ZERO};
   query.index = 0;
   query.axis_continuous_map = {{0, 1}, {2}, {3}, {4}, {INT64_MAX}, {5}, {INT64_MAX}};
 
@@ -58,9 +58,9 @@ void FaBeforeAutoFuse(ge::AscGraph &graph, std::vector<std::vector<int64_t>> &ra
   key.attr.sched.exec_order = exec_order++;
   key.attr.sched.axis = bmm1ResAxis;
   key.y.dtype = ge::DT_FLOAT16;
-  key.y.axis = bmm1ResAxis;
-  key.y.repeats = {B, N, G, ONE, S2, D, ONE};
-  key.y.strides = {N*S1*D, S2*D, S2*D, ZERO, D, ONE, ZERO};
+  *key.y.axis = bmm1ResAxis;
+  *key.y.repeats = {B, N, G, ONE, S2, D, ONE};
+  *key.y.strides = {N*S1*D, S2*D, S2*D, ZERO, D, ONE, ZERO};
   key.index = 1;
   key.axis_continuous_map = {{0, 1}, {2}, {3}, {INT64_MAX}, {4}, {5}, {INT64_MAX}};
 
@@ -70,43 +70,43 @@ void FaBeforeAutoFuse(ge::AscGraph &graph, std::vector<std::vector<int64_t>> &ra
   bmm1.attr.sched.exec_order = exec_order++;
   bmm1.attr.sched.axis = bmm1ResAxis;
   bmm1.y.dtype = ge::DT_FLOAT;
-  bmm1.y.axis = bmm1ResAxis;
-  bmm1.y.repeats = bmm1ResRepeat;
-  bmm1.y.strides = bmm1ResStride;
+  *bmm1.y.axis = bmm1ResAxis;
+  *bmm1.y.repeats = bmm1ResRepeat;
+  *bmm1.y.strides = bmm1ResStride;
 
   Load load1("load1");
   load1.x = bmm1.y;
   load1.attr.sched.exec_order = exec_order++;
   load1.attr.sched.axis = bmm1ResAxis;
   load1.y.dtype = ge::DT_FLOAT;
-  load1.y.axis = bmm1ResAxis;
-  load1.y.repeats = vec1ResRepeat;
-  load1.y.strides = vec1ResStride;
+  *load1.y.axis = bmm1ResAxis;
+  *load1.y.repeats = vec1ResRepeat;
+  *load1.y.strides = vec1ResStride;
 
   Data pse("pse", graph);
   pse.attr.sched.exec_order = exec_order++;
   pse.y.dtype = ge::DT_FLOAT16;
-  pse.y.axis = bmm1ResAxis;
-  pse.y.repeats = vec1ResRepeat;
-  pse.y.strides = vec1ResStride;
+  *pse.y.axis = bmm1ResAxis;
+  *pse.y.repeats = vec1ResRepeat;
+  *pse.y.strides = vec1ResStride;
 
   Load loadPse("loadPse");
   loadPse.x = pse.y;
   loadPse.attr.sched.exec_order = exec_order++;
   loadPse.attr.sched.axis = bmm1ResAxis;
   loadPse.y.dtype = ge::DT_FLOAT16;
-  loadPse.y.axis = bmm1ResAxis;
-  loadPse.y.repeats = vec1ResRepeat;
-  loadPse.y.strides = vec1ResStride;
+  *loadPse.y.axis = bmm1ResAxis;
+  *loadPse.y.repeats = vec1ResRepeat;
+  *loadPse.y.strides = vec1ResStride;
 
   Cast castPse("castPse");
   castPse.x = loadPse.y;
   castPse.attr.sched.exec_order = exec_order++;
   castPse.attr.sched.axis = bmm1ResAxis;
   castPse.y.dtype = ge::DT_FLOAT;
-  castPse.y.axis = bmm1ResAxis;
-  castPse.y.repeats = vec1ResRepeat;
-  castPse.y.strides = vec1ResStride;
+  *castPse.y.axis = bmm1ResAxis;
+  *castPse.y.repeats = vec1ResRepeat;
+  *castPse.y.strides = vec1ResStride;
 
   ge::ascir_op::Add add1("add1");
   add1.x1 = load1.y;
@@ -114,9 +114,9 @@ void FaBeforeAutoFuse(ge::AscGraph &graph, std::vector<std::vector<int64_t>> &ra
   add1.attr.sched.exec_order = exec_order++;
   add1.attr.sched.axis = bmm1ResAxis;
   add1.y.dtype = ge::DT_FLOAT;
-  add1.y.axis = bmm1ResAxis;
-  add1.y.repeats = vec1ResRepeat;
-  add1.y.strides = vec1ResStride;
+  *add1.y.axis = bmm1ResAxis;
+  *add1.y.repeats = vec1ResRepeat;
+  *add1.y.strides = vec1ResStride;
 
   Data scaleValue("scaleValue", graph);
   scaleValue.attr.sched.exec_order = exec_order++;
@@ -128,25 +128,25 @@ void FaBeforeAutoFuse(ge::AscGraph &graph, std::vector<std::vector<int64_t>> &ra
   mul1.attr.sched.exec_order = exec_order++;
   mul1.attr.sched.axis = bmm1ResAxis;
   mul1.y.dtype = ge::DT_FLOAT;
-  mul1.y.axis = bmm1ResAxis;
-  mul1.y.repeats = vec1ResRepeat;
-  mul1.y.strides = vec1ResStride;
+  *mul1.y.axis = bmm1ResAxis;
+  *mul1.y.repeats = vec1ResRepeat;
+  *mul1.y.strides = vec1ResStride;
 
   Data attenMask("attenMask", graph);
   attenMask.attr.sched.exec_order = exec_order++;
   attenMask.y.dtype = ge::DT_UINT8;
-  attenMask.y.axis = bmm1ResAxis;
-  attenMask.y.repeats = {B, ONE, ONE, S1, S2, ONE, ONE};
-  attenMask.y.strides = {S1*S2, S1*S2, S1*S2, S2, ONE, ZERO, ZERO};
+  *attenMask.y.axis = bmm1ResAxis;
+  *attenMask.y.repeats = {B, ONE, ONE, S1, S2, ONE, ONE};
+  *attenMask.y.strides = {S1*S2, S1*S2, S1*S2, S2, ONE, ZERO, ZERO};
 
   Load loadAttenMask("loadAttenMask");
   loadAttenMask.x = attenMask.y;
   loadAttenMask.attr.sched.exec_order = exec_order++;
   loadAttenMask.attr.sched.axis = bmm1ResAxis;
   loadAttenMask.y.dtype = ge::DT_UINT8;
-  loadAttenMask.y.axis = bmm1ResAxis;
-  loadAttenMask.y.repeats = {B, ONE, ONE, S1, S2, ONE, ONE};
-  loadAttenMask.y.strides = {S1*S2, S1*S2, S1*S2, S2, ONE, ZERO, ZERO};
+  *loadAttenMask.y.axis = bmm1ResAxis;
+  *loadAttenMask.y.repeats = {B, ONE, ONE, S1, S2, ONE, ONE};
+  *loadAttenMask.y.strides = {S1*S2, S1*S2, S1*S2, S2, ONE, ZERO, ZERO};
 
   Select select("select");
   select.x1 = mul1.y;
@@ -154,25 +154,25 @@ void FaBeforeAutoFuse(ge::AscGraph &graph, std::vector<std::vector<int64_t>> &ra
   select.attr.sched.exec_order = exec_order++;
   select.attr.sched.axis = bmm1ResAxis;
   select.y.dtype = ge::DT_FLOAT;
-  select.y.axis = bmm1ResAxis;
-  select.y.repeats = vec1ResRepeat;
-  select.y.strides = vec1ResStride;
+  *select.y.axis = bmm1ResAxis;
+  *select.y.repeats = vec1ResRepeat;
+  *select.y.strides = vec1ResStride;
 
   TbufData softmaxExp("softmaxExp", graph);
   softmaxExp.attr.sched.exec_order = exec_order++;
   softmaxExp.attr.sched.axis = bmm1ResAxis;
   softmaxExp.y.dtype = ge::DT_FLOAT;
-  softmaxExp.y.axis = bmm1ResAxis;
-  softmaxExp.y.repeats = reduceResRepeat;
-  softmaxExp.y.strides = reduceResStride;
+  *softmaxExp.y.axis = bmm1ResAxis;
+  *softmaxExp.y.repeats = reduceResRepeat;
+  *softmaxExp.y.strides = reduceResStride;
 
   TbufData softmaxApiTmpBuf("softmaxApiTmpBuf", graph);
   softmaxApiTmpBuf.attr.sched.exec_order = exec_order++;
   softmaxApiTmpBuf.attr.sched.axis = bmm1ResAxis;
   softmaxApiTmpBuf.y.dtype = ge::DT_FLOAT;
-  softmaxApiTmpBuf.y.axis = bmm1ResAxis;
-  softmaxApiTmpBuf.y.repeats = {ONE, ONE, ONE, S1, S2, ONE, ONE};
-  softmaxApiTmpBuf.y.strides = {ZERO, ZERO, ZERO, S2, ONE, ZERO, ZERO};
+  *softmaxApiTmpBuf.y.axis = bmm1ResAxis;
+  *softmaxApiTmpBuf.y.repeats = {ONE, ONE, ONE, S1, S2, ONE, ONE};
+  *softmaxApiTmpBuf.y.strides = {ZERO, ZERO, ZERO, S2, ONE, ZERO, ZERO};
 
   FlashSoftmax flashSoftmax("flashSoftmax");
   flashSoftmax.x1 = select.y;
@@ -181,28 +181,28 @@ void FaBeforeAutoFuse(ge::AscGraph &graph, std::vector<std::vector<int64_t>> &ra
   flashSoftmax.attr.sched.exec_order = exec_order++;
   flashSoftmax.attr.sched.axis = bmm1ResAxis;
   flashSoftmax.y1.dtype = ge::DT_FLOAT;
-  flashSoftmax.y1.axis = bmm1ResAxis;
-  flashSoftmax.y1.repeats = vec1ResRepeat;
-  flashSoftmax.y1.strides = vec1ResStride;
+  *flashSoftmax.y1.axis = bmm1ResAxis;
+  *flashSoftmax.y1.repeats = vec1ResRepeat;
+  *flashSoftmax.y1.strides = vec1ResStride;
 
   flashSoftmax.y2.dtype = ge::DT_FLOAT;
-  flashSoftmax.y2.axis = bmm1ResAxis;
-  flashSoftmax.y2.repeats = {B, N, G, S1, S2, ONE, BL};
-  flashSoftmax.y2.strides = {N*G*S1*BL, G*S1*BL, S1*BL, BL, ZERO, ZERO, ONE};
+  *flashSoftmax.y2.axis = bmm1ResAxis;
+  *flashSoftmax.y2.repeats = {B, N, G, S1, S2, ONE, BL};
+  *flashSoftmax.y2.strides = {N*G*S1*BL, G*S1*BL, S1*BL, BL, ZERO, ZERO, ONE};
 
   flashSoftmax.y3.dtype = ge::DT_FLOAT;
-  flashSoftmax.y3.axis = bmm1ResAxis;
-  flashSoftmax.y3.repeats = {B, N, G, S1, S2, ONE, BL};
-  flashSoftmax.y3.strides = {N*G*S1*BL, G*S1*BL, S1*BL, BL, ZERO, ZERO, ONE};
+  *flashSoftmax.y3.axis = bmm1ResAxis;
+  *flashSoftmax.y3.repeats = {B, N, G, S1, S2, ONE, BL};
+  *flashSoftmax.y3.strides = {N*G*S1*BL, G*S1*BL, S1*BL, BL, ZERO, ZERO, ONE};
 
   Store storeSoftmaxMax("storeSoftmaxMax");
   storeSoftmaxMax.x = flashSoftmax.y3;
   storeSoftmaxMax.attr.sched.exec_order = exec_order++;
   storeSoftmaxMax.attr.sched.axis = bmm1ResAxis;
   storeSoftmaxMax.y.dtype = ge::DT_FLOAT;
-  storeSoftmaxMax.y.axis = bmm1ResAxis;
-  storeSoftmaxMax.y.repeats = {B, N, G, S1, S2, ONE, BL};
-  storeSoftmaxMax.y.strides = {N*G*S1*BL, G*S1*BL, S1*BL, BL, ZERO, ZERO, ONE};
+  *storeSoftmaxMax.y.axis = bmm1ResAxis;
+  *storeSoftmaxMax.y.repeats = {B, N, G, S1, S2, ONE, BL};
+  *storeSoftmaxMax.y.strides = {N*G*S1*BL, G*S1*BL, S1*BL, BL, ZERO, ZERO, ONE};
 
   Output softmaxMax("softmaxMax");
   softmaxMax.x = storeSoftmaxMax.y;
@@ -211,18 +211,18 @@ void FaBeforeAutoFuse(ge::AscGraph &graph, std::vector<std::vector<int64_t>> &ra
   Data dropMask("dropMask", graph);
   dropMask.attr.sched.exec_order = exec_order++;
   dropMask.y.dtype = ge::DT_UINT8;
-  dropMask.y.axis = bmm1ResAxis;
-  dropMask.y.repeats = vec1ResRepeat;
-  dropMask.y.strides = vec1ResStride;
+  *dropMask.y.axis = bmm1ResAxis;
+  *dropMask.y.repeats = vec1ResRepeat;
+  *dropMask.y.strides = vec1ResStride;
 
   Load loadDropMask("loadDropMask");
   loadDropMask.x = dropMask.y;
   loadDropMask.attr.sched.exec_order = exec_order++;
   loadDropMask.attr.sched.axis = bmm1ResAxis;
   loadDropMask.y.dtype = ge::DT_UINT8;
-  loadDropMask.y.axis = bmm1ResAxis;
-  loadDropMask.y.repeats = vec1ResRepeat;
-  loadDropMask.y.strides = vec1ResStride;
+  *loadDropMask.y.axis = bmm1ResAxis;
+  *loadDropMask.y.repeats = vec1ResRepeat;
+  *loadDropMask.y.strides = vec1ResStride;
 
   Dropout dropout("dropout");
   dropout.x1 = flashSoftmax.y1;
@@ -230,35 +230,35 @@ void FaBeforeAutoFuse(ge::AscGraph &graph, std::vector<std::vector<int64_t>> &ra
   dropout.attr.sched.exec_order = exec_order++;
   dropout.attr.sched.axis = bmm1ResAxis;
   dropout.y.dtype = ge::DT_FLOAT;
-  dropout.y.axis = bmm1ResAxis;
-  dropout.y.repeats = vec1ResRepeat;
-  dropout.y.strides = vec1ResStride;
+  *dropout.y.axis = bmm1ResAxis;
+  *dropout.y.repeats = vec1ResRepeat;
+  *dropout.y.strides = vec1ResStride;
 
   Cast castVec1Res("castVec1Res");
   castVec1Res.x = dropout.y;
   castVec1Res.attr.sched.exec_order = exec_order++;
   castVec1Res.attr.sched.axis = bmm1ResAxis;
   castVec1Res.y.dtype = ge::DT_FLOAT16;
-  castVec1Res.y.axis = bmm1ResAxis;
-  castVec1Res.y.repeats = vec1ResRepeat;
-  castVec1Res.y.strides = vec1ResStride;
+  *castVec1Res.y.axis = bmm1ResAxis;
+  *castVec1Res.y.repeats = vec1ResRepeat;
+  *castVec1Res.y.strides = vec1ResStride;
 
   Store storeVec1Res("storeVec1Res");
   storeVec1Res.x = castVec1Res.y;
   storeVec1Res.attr.sched.exec_order = exec_order++;
   storeVec1Res.attr.sched.axis = bmm1ResAxis;
   storeVec1Res.y.dtype = ge::DT_FLOAT16;
-  storeVec1Res.y.axis = bmm1ResAxis;
-  storeVec1Res.y.repeats = vec1ResRepeat;
-  storeVec1Res.y.strides = vec1ResStride;
+  *storeVec1Res.y.axis = bmm1ResAxis;
+  *storeVec1Res.y.repeats = vec1ResRepeat;
+  *storeVec1Res.y.strides = vec1ResStride;
 
   Data value("value", graph);
   value.attr.sched.exec_order = exec_order++;
   value.attr.sched.axis = bmm2ResAxis;
   value.y.dtype = ge::DT_FLOAT16;
-  value.y.axis = bmm2ResAxis;
-  value.y.repeats = {B, N, G, ONE, S2, D, ONE};
-  value.y.strides = {N*S2*D, S2*D, S2*D, ZERO, D, ONE, ZERO};
+  *value.y.axis = bmm2ResAxis;
+  *value.y.repeats = {B, N, G, ONE, S2, D, ONE};
+  *value.y.strides = {N*S2*D, S2*D, S2*D, ZERO, D, ONE, ZERO};
 
   MatMul bmm2("bmm2");
   bmm2.x1 = storeVec1Res.y;
@@ -266,35 +266,35 @@ void FaBeforeAutoFuse(ge::AscGraph &graph, std::vector<std::vector<int64_t>> &ra
   bmm2.attr.sched.exec_order = exec_order++;
   bmm2.attr.sched.axis = bmm2ResAxis;
   bmm2.y.dtype = ge::DT_FLOAT;
-  bmm2.y.axis = bmm2ResAxis;
-  bmm2.y.repeats = {B, N, G, S1, ONE, D, ONE};
-  bmm2.y.strides = {N*G*S1*D, G*S1*D, S1*D, D, ZERO, ONE, ZERO};
+  *bmm2.y.axis = bmm2ResAxis;
+  *bmm2.y.repeats = {B, N, G, S1, ONE, D, ONE};
+  *bmm2.y.strides = {N*G*S1*D, G*S1*D, S1*D, D, ZERO, ONE, ZERO};
 
   Load load2("load2");
   load2.x = bmm2.y;
   load2.attr.sched.exec_order = exec_order++;
   load2.attr.sched.axis = bmm2ResAxis;
   load2.y.dtype = ge::DT_FLOAT;
-  load2.y.axis = bmm2ResAxis;
-  load2.y.repeats = vec2ResRepeat;
-  load2.y.strides = vec2ResStride;
+  *load2.y.axis = bmm2ResAxis;
+  *load2.y.repeats = vec2ResRepeat;
+  *load2.y.strides = vec2ResStride;
 
   Workspace addResOut("addResOut", graph);
   addResOut.attr.sched.exec_order = exec_order++;
   addResOut.attr.sched.axis = bmm2ResAxis;
   addResOut.y.dtype = ge::DT_FLOAT;
-  addResOut.y.axis = bmm2ResAxis;
-  addResOut.y.repeats = vec2ResRepeat;
-  addResOut.y.strides = vec2ResStride;
+  *addResOut.y.axis = bmm2ResAxis;
+  *addResOut.y.repeats = vec2ResRepeat;
+  *addResOut.y.strides = vec2ResStride;
 
   Load loadAddResOut("loadAddResOut");
   loadAddResOut.x = addResOut.y;
   loadAddResOut.attr.sched.exec_order = exec_order++;
   loadAddResOut.attr.sched.axis = bmm2ResAxis;
   loadAddResOut.y.dtype = ge::DT_FLOAT;
-  loadAddResOut.y.axis = bmm2ResAxis;
-  loadAddResOut.y.repeats = vec2ResRepeat;
-  loadAddResOut.y.strides = vec2ResStride;
+  *loadAddResOut.y.axis = bmm2ResAxis;
+  *loadAddResOut.y.repeats = vec2ResRepeat;
+  *loadAddResOut.y.strides = vec2ResStride;
 
   ge::ascir_op::Mul mulRes("mulRes");
   mulRes.x1 = loadAddResOut.y;
@@ -302,9 +302,9 @@ void FaBeforeAutoFuse(ge::AscGraph &graph, std::vector<std::vector<int64_t>> &ra
   mulRes.attr.sched.exec_order = exec_order++;
   mulRes.attr.sched.axis = bmm2ResAxis;
   mulRes.y.dtype = ge::DT_FLOAT;
-  mulRes.y.axis = bmm2ResAxis;
-  mulRes.y.repeats = vec2ResRepeat;
-  mulRes.y.strides = vec2ResStride;
+  *mulRes.y.axis = bmm2ResAxis;
+  *mulRes.y.repeats = vec2ResRepeat;
+  *mulRes.y.strides = vec2ResStride;
 
   ge::ascir_op::Add addRes("addRes");
   addRes.x1 = load2.y;
@@ -312,9 +312,9 @@ void FaBeforeAutoFuse(ge::AscGraph &graph, std::vector<std::vector<int64_t>> &ra
   addRes.attr.sched.exec_order = exec_order++;
   addRes.attr.sched.axis = bmm2ResAxis;
   addRes.y.dtype = ge::DT_FLOAT;
-  addRes.y.axis = bmm2ResAxis;
-  addRes.y.repeats = vec2ResRepeat;
-  addRes.y.strides = vec2ResStride;
+  *addRes.y.axis = bmm2ResAxis;
+  *addRes.y.repeats = vec2ResRepeat;
+  *addRes.y.strides = vec2ResStride;
 
   ge::ascir_op::Div div("div");
   div.x1 = addRes.y;
@@ -322,35 +322,35 @@ void FaBeforeAutoFuse(ge::AscGraph &graph, std::vector<std::vector<int64_t>> &ra
   div.attr.sched.exec_order = exec_order++;
   div.attr.sched.axis = bmm2ResAxis;
   div.y.dtype = ge::DT_FLOAT;
-  div.y.axis = bmm2ResAxis;
-  div.y.repeats = vec2ResRepeat;
-  div.y.strides = vec2ResStride;
+  *div.y.axis = bmm2ResAxis;
+  *div.y.repeats = vec2ResRepeat;
+  *div.y.strides = vec2ResStride;
 
   Cast castBmm2Res("castBmm2Res");
   castBmm2Res.x = div.y;
   castBmm2Res.attr.sched.exec_order = exec_order++;
   castBmm2Res.attr.sched.axis = bmm2ResAxis;
   castBmm2Res.y.dtype = ge::DT_FLOAT16;
-  castBmm2Res.y.axis = bmm2ResAxis;
-  castBmm2Res.y.repeats = vec2ResRepeat;
-  castBmm2Res.y.strides = vec2ResStride;
+  *castBmm2Res.y.axis = bmm2ResAxis;
+  *castBmm2Res.y.repeats = vec2ResRepeat;
+  *castBmm2Res.y.strides = vec2ResStride;
 
   Store store("store");
   store.x = castBmm2Res.y;
   store.attr.sched.exec_order = exec_order++;
   store.attr.sched.axis = bmm2ResAxis;
   store.y.dtype = ge::DT_FLOAT16;
-  store.y.axis = bmm2ResAxis;
-  store.y.repeats = vec2ResRepeat;
-  store.y.strides = vec2ResStride;
+  *store.y.axis = bmm2ResAxis;
+  *store.y.repeats = vec2ResRepeat;
+  *store.y.strides = vec2ResStride;
 
   Output buf("buf");
   buf.x = store.y;
   buf.attr.sched.exec_order = exec_order++;
   buf.y.dtype = ge::DT_FLOAT16;
-  buf.y.axis = bmm2ResAxis;
-  buf.y.repeats = vec2ResRepeat;
-  buf.y.strides = vec2ResStride;
+  *buf.y.axis = bmm2ResAxis;
+  *buf.y.repeats = vec2ResRepeat;
+  *buf.y.strides = vec2ResStride;
 }
 
 void FaAfterSchedulerSplitBlockFirst(ge::AscGraph &graph) {

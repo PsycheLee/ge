@@ -53,17 +53,17 @@ void Add_Layer_Norm_Normal_BeforeAutofuseV2(AscGraph &graph, std::vector<std::ve
         auto biasLocal = Load("biasLocal", bias);
         auto mean = CalcMean("mean", x1Local, x2Local, biasLocal);
         std::get<0U>(mean).dtype = ge::DT_FLOAT;  // mean
-        std::get<0U>(mean).axis = {a.id, r.id, bl.id};
-        std::get<0U>(mean).repeats = {A, ONE, ONE};
-        std::get<0U>(mean).strides = {ONE, ZERO, ZERO};
+        *std::get<0U>(mean).axis = {a.id, r.id, bl.id};
+        *std::get<0U>(mean).repeats = {A, ONE, ONE};
+        *std::get<0U>(mean).strides = {ONE, ZERO, ZERO};
         std::get<1U>(mean).dtype = ge::DT_FLOAT16;  // x out
-        std::get<1U>(mean).axis = {a.id, r.id, bl.id};
-        std::get<1U>(mean).repeats = {A, R, ONE};
-        std::get<1U>(mean).strides = {R, ONE, ZERO};
+        *std::get<1U>(mean).axis = {a.id, r.id, bl.id};
+        *std::get<1U>(mean).repeats = {A, R, ONE};
+        *std::get<1U>(mean).strides = {R, ONE, ZERO};
         std::get<2U>(mean).dtype = ge::DT_FLOAT;  // x fp32
-        std::get<2U>(mean).axis = {a.id, r.id, bl.id};
-        std::get<2U>(mean).repeats = {A, R, ONE};
-        std::get<2U>(mean).strides = {R, ONE, ZERO};
+        *std::get<2U>(mean).axis = {a.id, r.id, bl.id};
+        *std::get<2U>(mean).repeats = {A, R, ONE};
+        *std::get<2U>(mean).strides = {R, ONE, ZERO};
 
         auto mean_out = Store("mean_out", std::get<0U>(mean));
         auto x_out = Store("x_out", std::get<1U>(mean));
@@ -71,13 +71,13 @@ void Add_Layer_Norm_Normal_BeforeAutofuseV2(AscGraph &graph, std::vector<std::ve
         // 这个可以进一步优化注册的推导函数，第一个输出的view信息与第一个输入的view信息一样，第二个输的出veiw信息与第二个输入的view信息一样，
         // 优化后预期就不需要手写这个了
         std::get<0U>(rstd).dtype = std::get<2U>(mean).dtype;  // x-mean
-        std::get<0U>(rstd).axis = std::get<2U>(mean).axis;
-        std::get<0U>(rstd).repeats = std::get<2U>(mean).repeats;
-        std::get<0U>(rstd).strides = std::get<2U>(mean).strides;
+        *std::get<0U>(rstd).axis = *std::get<2U>(mean).axis;
+        *std::get<0U>(rstd).repeats = *std::get<2U>(mean).repeats;
+        *std::get<0U>(rstd).strides = *std::get<2U>(mean).strides;
         std::get<1U>(rstd).dtype = std::get<0U>(mean).dtype;  // x-mean
-        std::get<1U>(rstd).axis = std::get<0U>(mean).axis;
-        std::get<1U>(rstd).repeats = std::get<0U>(mean).repeats;
-        std::get<1U>(rstd).strides = std::get<0U>(mean).strides;
+        *std::get<1U>(rstd).axis = *std::get<0U>(mean).axis;
+        *std::get<1U>(rstd).repeats = *std::get<0U>(mean).repeats;
+        *std::get<1U>(rstd).strides = *std::get<0U>(mean).strides;
 
         auto rstd_out = Store("rstd_out", std::get<1U>(rstd));
         auto betaLocal = Load("betaLocal", beta);
@@ -137,17 +137,17 @@ void Add_Layer_Norm_Slice_BeforeAutofuseV2(AscGraph &graph, std::vector<std::vec
       auto biasLocal = Load("biasLocal", bias);
       auto mean = CalcMeanSlice("mean", x1Local, x2Local, biasLocal);
       std::get<0U>(mean).dtype = ge::DT_FLOAT;  // mean
-      std::get<0U>(mean).axis = {a.id, r.id};
-      std::get<0U>(mean).repeats = {A, ONE};
-      std::get<0U>(mean).strides = {ONE, ONE};  // 应该是{ONE, ZERO}更合理，但是当改成{ONE, ZERO}结果不一样
+      *std::get<0U>(mean).axis = {a.id, r.id};
+      *std::get<0U>(mean).repeats = {A, ONE};
+      *std::get<0U>(mean).strides = {ONE, ONE};  // 应该是{ONE, ZERO}更合理，但是当改成{ONE, ZERO}结果不一样
       std::get<1U>(mean).dtype = ge::DT_FLOAT16;  // x out
-      std::get<1U>(mean).axis = {a.id, r.id};
-      std::get<1U>(mean).repeats = {A, R};
-      std::get<1U>(mean).strides = {R, ONE};
+      *std::get<1U>(mean).axis = {a.id, r.id};
+      *std::get<1U>(mean).repeats = {A, R};
+      *std::get<1U>(mean).strides = {R, ONE};
       std::get<2U>(mean).dtype = ge::DT_FLOAT;  // x fp32
-      std::get<2U>(mean).axis = {a.id, r.id};
-      std::get<2U>(mean).repeats = {A, R};
-      std::get<2U>(mean).strides = {R, ONE};
+      *std::get<2U>(mean).axis = {a.id, r.id};
+      *std::get<2U>(mean).repeats = {A, R};
+      *std::get<2U>(mean).strides = {R, ONE};
 
       auto mean_out = Store("mean_out", std::get<0U>(mean));
       auto x_out = Store("x_out", std::get<1U>(mean));
@@ -155,13 +155,13 @@ void Add_Layer_Norm_Slice_BeforeAutofuseV2(AscGraph &graph, std::vector<std::vec
       // 这个可以进一步优化注册的推导函数，第一个输出的view信息与第一个输入的view信息一样，第二个输的出veiw信息与第二个输入的view信息一样，
       // 优化后预期就不需要手写这个了
       std::get<0U>(rstd).dtype = std::get<2U>(mean).dtype;  // x-mean
-      std::get<0U>(rstd).axis = std::get<2U>(mean).axis;
-      std::get<0U>(rstd).repeats = std::get<2U>(mean).repeats;
-      std::get<0U>(rstd).strides = std::get<2U>(mean).strides;
+      *std::get<0U>(rstd).axis = *std::get<2U>(mean).axis;
+      *std::get<0U>(rstd).repeats = *std::get<2U>(mean).repeats;
+      *std::get<0U>(rstd).strides = *std::get<2U>(mean).strides;
       std::get<1U>(rstd).dtype = std::get<0U>(mean).dtype;  // mean-mean
-      std::get<1U>(rstd).axis = std::get<0U>(mean).axis;
-      std::get<1U>(rstd).repeats = std::get<0U>(mean).repeats;
-      std::get<1U>(rstd).strides = std::get<0U>(mean).strides;
+      *std::get<1U>(rstd).axis = *std::get<0U>(mean).axis;
+      *std::get<1U>(rstd).repeats = *std::get<0U>(mean).repeats;
+      *std::get<1U>(rstd).strides = *std::get<0U>(mean).strides;
 
       auto rstd_out = Store("rstd_out", std::get<1U>(rstd));
       auto betaLocal = Load("betaLocal", beta);
@@ -210,12 +210,12 @@ void Add_Layer_Norm_Welford_BeforeAutofuseV2(AscGraph &graph, std::vector<std::v
       auto x_fp32_out = Store("x_fp32_out", std::get<1U>(part1));
 
       auto part1Final = VFWelfordPart1Finalize("part1Final", std::get<2U>(part1), std::get<3U>(part1));
-      std::get<0U>(part1Final).axis = {a.id, r.id};
-      std::get<0U>(part1Final).repeats = {A, ONE};
-      std::get<0U>(part1Final).strides = {ONE, ONE};
-      std::get<1U>(part1Final).axis = {a.id, r.id};
-      std::get<1U>(part1Final).repeats = {A, ONE};
-      std::get<1U>(part1Final).strides = {ONE, ONE};
+      *std::get<0U>(part1Final).axis = {a.id, r.id};
+      *std::get<0U>(part1Final).repeats = {A, ONE};
+      *std::get<0U>(part1Final).strides = {ONE, ONE};
+      *std::get<1U>(part1Final).axis = {a.id, r.id};
+      *std::get<1U>(part1Final).repeats = {A, ONE};
+      *std::get<1U>(part1Final).strides = {ONE, ONE};
 
       auto mean_out = Store("mean_out", std::get<0U>(part1Final));
       auto rstd_out = Store("rstd_out", std::get<1U>(part1Final));

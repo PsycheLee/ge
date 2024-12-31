@@ -49,26 +49,26 @@ void OriGraphBasicBlock(ge::AscGraph &graph) {
   data.attr.sched.exec_order = exec_order++;
   data.attr.sched.axis = axis_list;
   data.y.dtype = ge::DT_FLOAT16;
-  data.y.axis = axis_list;
-  data.y.repeats = repeats;
-  data.y.strides = strides;
+  *data.y.axis = axis_list;
+  *data.y.repeats = repeats;
+  *data.y.strides = strides;
 
   Load load("load");
   load.x = data.y;
   load.attr.sched.exec_order = exec_order++;
   load.attr.sched.axis = axis_list;
   load.y.dtype = ge::DT_FLOAT16;
-  load.y.axis = axis_list;
-  load.y.repeats = repeats;
-  load.y.strides = strides;
+  *load.y.axis = axis_list;
+  *load.y.repeats = repeats;
+  *load.y.strides = strides;
 
   Output data_out("out");
   data_out.x = load.y;
   data_out.attr.sched.exec_order = exec_order++;
   data_out.y.dtype = ge::DT_FLOAT16;
-  data_out.y.axis = axis_list;
-  data_out.y.repeats = repeats;
-  data_out.y.strides = strides;
+  *data_out.y.axis = axis_list;
+  *data_out.y.repeats = repeats;
+  *data_out.y.strides = strides;
 }
 
 
@@ -124,35 +124,35 @@ void OriGraphReduceScalar(ge::AscGraph &graph) {
   data.attr.sched.exec_order = exec_order++;
   data.attr.sched.axis = axis_list;
   data.y.dtype = ge::DT_FLOAT16;
-  data.y.axis = axis_list;
-  data.y.repeats = repeats;
-  data.y.strides = strides;
+  *data.y.axis = axis_list;
+  *data.y.repeats = repeats;
+  *data.y.strides = strides;
 
   Load load("load");
   load.x = data.y;
   load.attr.sched.exec_order = exec_order++;
   load.attr.sched.axis = axis_list;
   load.y.dtype = ge::DT_FLOAT16;
-  load.y.axis = axis_list;
-  load.y.repeats = repeats;
-  load.y.strides = strides;
+  *load.y.axis = axis_list;
+  *load.y.repeats = repeats;
+  *load.y.strides = strides;
 
   Sum reduce_sum("reduce_sum");
   reduce_sum.x = load.y;
   reduce_sum.attr.sched.exec_order = exec_order++;
   reduce_sum.attr.sched.axis = axis_list;
   reduce_sum.y.dtype = ge::DT_FLOAT16;
-  reduce_sum.y.axis = axis_list;
-  reduce_sum.y.repeats = repeats;
-  reduce_sum.y.strides = {ONE, ZERO};
+  *reduce_sum.y.axis = axis_list;
+  *reduce_sum.y.repeats = repeats;
+  *reduce_sum.y.strides = {ONE, ZERO};
 
   Output data_out("out");
   data_out.x = reduce_sum.y;
   data_out.attr.sched.exec_order = exec_order++;
   data_out.y.dtype = ge::DT_FLOAT16;
-  data_out.y.axis = axis_list;
-  data_out.y.repeats = repeats;
-  data_out.y.strides = {ONE, ZERO};
+  *data_out.y.axis = axis_list;
+  *data_out.y.repeats = repeats;
+  *data_out.y.strides = {ONE, ZERO};
 }
 
 void ScheduleReduceScalar(ge::AscGraph &graph) {
@@ -215,35 +215,35 @@ void OriGraphBroadcast(ge::AscGraph &graph) {
   data.attr.sched.exec_order = exec_order++;
   data.attr.sched.axis = axis_list;
   data.y.dtype = ge::DT_FLOAT16;
-  data.y.axis = axis_list;
-  data.y.repeats = {s0, s1};
-  data.y.strides = init_strides;
+  *data.y.axis = axis_list;
+  *data.y.repeats = {s0, s1};
+  *data.y.strides = init_strides;
 
   Load load("load");
   load.x = data.y;
   load.attr.sched.exec_order = exec_order++;
   load.attr.sched.axis = axis_list;
   load.y.dtype = ge::DT_FLOAT16;
-  load.y.axis = axis_list;
-  load.y.repeats = {s0, s1};
-  load.y.strides = init_strides;
+  *load.y.axis = axis_list;
+  *load.y.repeats = {s0, s1};
+  *load.y.strides = init_strides;
 
   Broadcast broad("broad");
   broad.x = load.y;
   broad.attr.sched.exec_order = exec_order++;
   broad.attr.sched.axis = axis_list;
   broad.y.dtype = ge::DT_FLOAT16;
-  broad.y.axis = axis_list;
-  broad.y.repeats = repeats;
-  broad.y.strides = strides;
+  *broad.y.axis = axis_list;
+  *broad.y.repeats = repeats;
+  *broad.y.strides = strides;
 
   Output data_out("out");
   data_out.x = broad.y;
   data_out.attr.sched.exec_order = exec_order++;
   data_out.y.dtype = ge::DT_FLOAT16;
-  data_out.y.axis = axis_list;
-  data_out.y.repeats = repeats;
-  data_out.y.strides = strides;
+  *data_out.y.axis = axis_list;
+  *data_out.y.repeats = repeats;
+  *data_out.y.strides = strides;
 }
 
 void ScheduleBroadcast(ge::AscGraph &graph) {

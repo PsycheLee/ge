@@ -49,44 +49,44 @@ void AutoFuseBeforeAutoFuse(ge::AscGraph &graph) {
   data.attr.sched.exec_order = exec_order++;
   data.attr.sched.axis = axis_list;
   data.y.dtype = ge::DT_FLOAT16;
-  data.y.axis = axis_list;
-  data.y.repeats = repeats;
-  data.y.strides = init_strides;
+  *data.y.axis = axis_list;
+  *data.y.repeats = repeats;
+  *data.y.strides = init_strides;
 
   Load load("load");
   load.x = data.y;
   load.attr.sched.exec_order = exec_order++;
   load.attr.sched.axis = axis_list;
   load.y.dtype = ge::DT_FLOAT16;
-  load.y.axis = axis_list;
-  load.y.repeats = repeats;
-  load.y.strides = init_strides;
+  *load.y.axis = axis_list;
+  *load.y.repeats = repeats;
+  *load.y.strides = init_strides;
 
   Data data1("data1", graph);
   data1.attr.sched.exec_order = exec_order++;
   data1.attr.sched.axis = axis_list;
   data1.y.dtype = ge::DT_FLOAT16;
-  data1.y.axis = axis_list;
-  data1.y.repeats = repeats;
-  data1.y.strides = broad_strides;
+  *data1.y.axis = axis_list;
+  *data1.y.repeats = repeats;
+  *data1.y.strides = broad_strides;
 
   Load load1("load1");
   load1.x = data1.y;
   load1.attr.sched.exec_order = exec_order++;
   load1.attr.sched.axis = axis_list;
   load1.y.dtype = ge::DT_FLOAT16;
-  load1.y.axis = axis_list;
-  load1.y.repeats = repeats;
-  load1.y.strides = broad_strides;
+  *load1.y.axis = axis_list;
+  *load1.y.repeats = repeats;
+  *load1.y.strides = broad_strides;
 
   Broadcast bro("bro");
   bro.x = load.y;
   bro.attr.sched.exec_order = exec_order++;
   bro.attr.sched.axis = axis_list;
   bro.y.dtype = ge::DT_FLOAT16;
-  bro.y.axis = axis_list;
-  bro.y.repeats = repeats;
-  bro.y.strides = broad_strides;
+  *bro.y.axis = axis_list;
+  *bro.y.repeats = repeats;
+  *bro.y.strides = broad_strides;
 
   ge::ascir_op::Add add("add");
   add.x1 = bro.y;
@@ -94,26 +94,26 @@ void AutoFuseBeforeAutoFuse(ge::AscGraph &graph) {
   add.attr.sched.exec_order = exec_order++;
   add.attr.sched.axis = axis_list;
   add.y.dtype = ge::DT_FLOAT16;
-  add.y.axis = axis_list;
-  add.y.repeats = repeats;
-  add.y.strides = broad_strides;
+  *add.y.axis = axis_list;
+  *add.y.repeats = repeats;
+  *add.y.strides = broad_strides;
 
   Store store("store");
   store.x = add.y;
   store.attr.sched.exec_order = exec_order++;
   store.attr.sched.axis = axis_list;
   store.y.dtype = ge::DT_FLOAT16;
-  store.y.axis = axis_list;
-  store.y.repeats = repeats;
-  store.y.strides = broad_strides;
+  *store.y.axis = axis_list;
+  *store.y.repeats = repeats;
+  *store.y.strides = broad_strides;
 
   Output data_out("out");
   data_out.x = store.y;
   data_out.attr.sched.exec_order = exec_order++;
   data_out.y.dtype = ge::DT_FLOAT16;
-  data_out.y.axis = axis_list;
-  data_out.y.repeats = repeats;
-  data_out.y.strides = broad_strides;
+  *data_out.y.axis = axis_list;
+  *data_out.y.repeats = repeats;
+  *data_out.y.strides = broad_strides;
   std::cout << graph.GetAllAxis()[0]->id << std::endl;
   std::cout << graph.GetAllAxis()[0]->id << std::endl;
   std::cout << graph.GetAllAxis()[0]->id << std::endl;

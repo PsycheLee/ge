@@ -39,9 +39,9 @@ void MakeGraph0Normal(ge::AscGraph &graph) {
   x.attr.sched.axis = {z0.id, z1.id, z2.id};
 
   x.y.dtype = ge::DT_FLOAT16;
-  x.y.axis = {z0.id, z1.id, z2.id};
-  x.y.repeats = {s0, s1, s2};
-  x.y.strides = {s1 * s2, s2, ONE};
+  *x.y.axis = {z0.id, z1.id, z2.id};
+  *x.y.repeats = {s0, s1, s2};
+  *x.y.strides = {s1 * s2, s2, ONE};
 
   Load load("load");
   load.x = x.y;
@@ -49,35 +49,34 @@ void MakeGraph0Normal(ge::AscGraph &graph) {
   load.attr.sched.axis = {z0.id, z1.id, z2.id};
 
   load.y.dtype = ge::DT_FLOAT16;
-  load.y.axis = {z0.id, z1.id, z2.id};
-  load.y.repeats = {s0, s1, s2};
-  load.y.strides = {s1 * s2, s2, ONE};
+  *load.y.axis = {z0.id, z1.id, z2.id};
+  *load.y.repeats = {s0, s1, s2};
+  *load.y.strides = {s1 * s2, s2, ONE};
   Abs abs("abs");
   abs.x = load.y;
   abs.attr.sched.exec_order = 2;
   abs.attr.sched.axis = {z0.id, z1.id, z2.id};
 
   abs.y.dtype = ge::DT_FLOAT16;
-  abs.y.axis = {z0.id, z1.id, z2.id};
-  abs.y.repeats = {s0, s1, s2};
-
-  abs.y.strides = {s1 * s2, s2, ONE};
+  *abs.y.axis = {z0.id, z1.id, z2.id};
+  *abs.y.repeats = {s0, s1, s2};
+  *abs.y.strides = {s1 * s2, s2, ONE};
   Store store("store");
   store.x = abs.y;
   store.attr.sched.exec_order = 3;
   store.attr.sched.axis = {z0.id, z1.id, z2.id};
 
   store.y.dtype = ge::DT_FLOAT16;
-  store.y.axis = {z0.id, z1.id, z2.id};
-  store.y.repeats = {s0, s1, s2};
-  store.y.strides = {s1 * s2, s2, ONE};
+  *store.y.axis = {z0.id, z1.id, z2.id};
+  *store.y.repeats = {s0, s1, s2};
+  *store.y.strides = {s1 * s2, s2, ONE};
   Output y("y");
   y.x = store.y;
   y.attr.sched.exec_order = 4;
   y.attr.sched.axis = {z0.id, z1.id, z2.id};
 
   y.y.dtype = ge::DT_FLOAT16;
-  y.y.axis = {z0.id, z1.id, z2.id};
+  *y.y.axis = {z0.id, z1.id, z2.id};
 }
 
 void MakeGraph0ByCg(ge::AscGraph &graph) {
@@ -104,7 +103,7 @@ void MakeGraph0ByCg(ge::AscGraph &graph) {
           auto store = ascir::cg::Store("store", abs);
           auto y = ascir::cg::Output("y", store);  // 输出的dtype和view信息依赖用户自己设置
           y.dtype = ge::DT_FLOAT16;
-          y.axis = {z0.id, z1.id, z2.id};
+          *y.axis = {z0.id, z1.id, z2.id};
         }
       }
     }
