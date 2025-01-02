@@ -48,7 +48,8 @@ const vector<CommAddr> &CommEntityManager::GetCommMemAddrs() const {
 EntityPtr CommEntityManager::GetEntityByRemoteClusterId(const uint64_t remote_cluster_id) {
   std::lock_guard<std::mutex> lock(mutex_);
   for (const auto &entity_pair : entity_map_) {
-    if (entity_pair.second->GetClusterId() == remote_cluster_id) {
+    if ((entity_pair.second->GetCurState() != FsmState::FSM_DESTROYED_STATE) &&
+        (entity_pair.second->GetClusterId() == remote_cluster_id)) {
       return entity_pair.second;
     }
   }
@@ -64,6 +65,17 @@ std::vector<EntityPtr> CommEntityManager::QueryEntityByCommId(uint64_t comm_id) 
     }
   }
   return entities;
+}
+
+void CommEntityManager::DeleteEntities() {
+  std::lock_guard<std::mutex> lock(mutex_);
+  for (auto it = entity_map_.begin(); it != entity_map_.end();) {
+    if (it->second->GetCurState() == FsmState::FSM_DESTROYED_STATE) {
+      it = entity_map_.erase(it);
+      continue;
+    }
+    it++;
+  }
 }
 
 void CommEntityManager::HandleAllEntities() {

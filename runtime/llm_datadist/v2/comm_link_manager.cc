@@ -143,6 +143,10 @@ ge::Status CommLinkManager::DestroyRes(HcclComm comm, std::vector<EntityPtr> &co
     }
     entity->MarkEntityDestroyed();
   }
+  if (remote_cache_accessible_) {
+    GELOGI("Start delete entities.");
+    comm_entity_manager_->DeleteEntities();
+  }
   HcclResult ret = HcclAdapter::GetInstance().HcclCommDestroy(comm);
   GELOGI("Call HcclCommDestroy ret:%d", ret);
   GE_CHK_BOOL_EXEC(ret == HcclResult::HCCL_SUCCESS, unlink_ret = ge::LLM_UNLINK_FAILED);
