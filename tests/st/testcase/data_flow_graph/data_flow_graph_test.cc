@@ -1272,7 +1272,10 @@ TEST_F(DataFlowGraphTest, Build_with_cache_in_heterogeneous) {
   ASSERT_EQ(ret, SUCCESS);
   auto check_ret = CheckCacheResult("./build_cache_dir", "data_flow_graph_cache_key1", 1);
   EXPECT_EQ(check_ret, true);
-
+  // remove udf om file to simulate compile failed scenario
+  system("rm -rf ./build_cache_dir/data_flow_graph_cache_key1/pp0/pp0_release.om");
+  system("rm -rf ./build_cache_dir/data_flow_graph_cache_key1*.om");
+  system("rm -rf ./build_cache_dir/data_flow_graph_cache_key1*.idx");
   auto g2 = BuildDataFlowGraph();
   auto graph2 = GraphUtilsEx::CreateGraphFromComputeGraph(g2);
   session.AddGraph(2, graph2, graph_options);
