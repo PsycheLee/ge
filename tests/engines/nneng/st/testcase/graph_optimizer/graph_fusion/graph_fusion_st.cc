@@ -31,7 +31,8 @@
 #include "common/constants_define.h"
 #include "graph_optimizer/fusion_common/graph_node_map_util.h"
 #include "graph_optimizer/fe_graph_optimizer.h"
-#include "graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/quant_pass/aipp_quant_param_adjust_fusion_pass.h"
+#include "graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/quant_pass/quant_host_cpu_op_common.h"
+
 #undef protected
 #undef private
 
@@ -493,18 +494,6 @@ TEST_F(GRAPH_FUSION_ST, converage_13) {
   EXPECT_EQ(graph_id, "graph_id_100");
 }
 
-TEST_F(GRAPH_FUSION_ST, converage_19) {
-  ge::ComputeGraphPtr graph = std::make_shared<ge::ComputeGraph>("test");
-  ge::OpDescPtr op = std::make_shared<ge::OpDesc>("test_op", DATA);
-  std::string aipp_cfg_str = "sfsdf";
-  ge::AttrUtils::SetStr(op, kAippConfigPath, aipp_cfg_str);
-  auto node = graph->AddNode(op);
-  std::vector<int64_t> aipp_mean_vec = {};
-  AippQuantParamAdjust aipptest;
-  auto ret = aipptest.UpdateAippJsonStr(node, aipp_mean_vec);
-  EXPECT_EQ(ret, FAILED);
-}
-
 bool TestAippAttrValue(NamedAttrs &aipp_attr1)
 {
   int64_t value = 0;
@@ -531,50 +520,6 @@ TEST_F(GRAPH_FUSION_ST, converage_14) {
   NamedAttrs aipp_attr1;
   AttrUtils::GetNamedAttrs(op_desc, ATTR_NAME_AIPP, aipp_attr1);
   EXPECT_EQ(TestAippAttrValue(aipp_attr1), true);
-}
-TEST_F(GRAPH_FUSION_ST, converage_15) {
-  PlatformUtils::Instance().pm_item_vec_[static_cast<size_t>(PlatformUtils::PlatformInfoItem::IsaArchVersion)] = static_cast<int64_t>(ISAArchVersion::EN_ISA_ARCH_V100);
-  PlatformUtils::Instance().soc_version_ = "Ascend310P3";
-  ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test");
-  OpDescPtr op_desc_0 = std::make_shared<OpDesc>("aipp", "Aipp");
-  OpDescPtr op_desc_1 = std::make_shared<OpDesc>("quant", "AscendQuant");
-  vector<int64_t> dim{2, 16, 4, 4};
-  GeShape shape(dim);
-  GeTensorDesc out_desc(shape, ge::FORMAT_NCHW, DT_FLOAT);
-  op_desc_0->AddOutputDesc(out_desc);
-  op_desc_1->AddInputDesc(out_desc);
-  NodePtr node_0 = graph->AddNode(op_desc_0);
-  NodePtr node_1 = graph->AddNode(op_desc_1);
-  GraphUtils::AddEdge(node_0->GetOutDataAnchor(0), node_1->GetInDataAnchor(0));
-
-  nlohmann::json aipp_cfg_json;
-  aipp_cfg_json[std::get<0>(kAippKey[0])] = "12";
-  aipp_cfg_json[std::get<0>(kAippKey[1])] = "13";
-  aipp_cfg_json[std::get<0>(kAippKey[2])] = "14";
-  aipp_cfg_json[std::get<1>(kAippKey[0])] = "15";
-  aipp_cfg_json[std::get<1>(kAippKey[1])] = "16";
-  aipp_cfg_json[std::get<1>(kAippKey[2])] = "17";
-  std::string new_str = aipp_cfg_json.dump();
-  (void)ge::AttrUtils::SetStr(op_desc_0, kAippConfigPath, new_str);
-
-  AippQuantParamAdjust pass1;
-  vector<GraphPass*> passes = {&pass1};
-  (void)ge::AttrUtils::SetBool(op_desc_1, kAippQuantNeedAdjust, true);
-  Status status = PassManager::Run(*graph, passes);
-  EXPECT_EQ(fe::FAILED, status);
-  std::vector<int64_t> aipp_mean_vec = { 1, 2, 3};
-  ge::AttrUtils::SetListInt(op_desc_0, kAippQuantMeanVec, aipp_mean_vec);
-  status = PassManager::Run(*graph, passes);
-  EXPECT_EQ(fe::FAILED, status);
-  NamedAttrs aipp_attr;
-  ge::AttrUtils::SetNamedAttrs(op_desc_0, ge::ATTR_NAME_AIPP, aipp_attr);
-  status = PassManager::Run(*graph, passes);
-  EXPECT_EQ(fe::SUCCESS, status);
-  float tmp;
-  (void)ge::AttrUtils::GetFloat(op_desc_1, ATTR_SCALE, tmp);
-  EXPECT_FLOAT_EQ(tmp, 1);
-  (void)ge::AttrUtils::GetFloat(op_desc_1, ATTR_OFFSET, tmp);
-  EXPECT_FLOAT_EQ(tmp, 0);
 }
 
 TEST_F(GRAPH_FUSION_ST, converage_16) {

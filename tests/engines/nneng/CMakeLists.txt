@@ -166,10 +166,8 @@ set(FE_SRC_CC_LIST
         ${FE_ROOT_PATH}/optimizer/graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/refresh_cube_c0_fusion_pass.cc
         ${FE_ROOT_PATH}/optimizer/graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/depthwise_insert_transdata_fusion_pass.cc
         ${FE_ROOT_PATH}/optimizer/graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/conv_weight_compress_fusion_pass.cc
-        ${FE_ROOT_PATH}/optimizer/graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/conv_format_refresh_fusion_pass.cc
         ${FE_ROOT_PATH}/optimizer/graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/concat_tile_fusion_pass.cc
         ${FE_ROOT_PATH}/optimizer/graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/refresh_int64_to_int32_fusion_pass.cc
-        ${FE_ROOT_PATH}/optimizer/graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/psroipooling_fusion_pass.cc
         ${FE_ROOT_PATH}/optimizer/graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/swap_merge_cast_fusion_pass.cc
         ${FE_ROOT_PATH}/optimizer/graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/strided_slice_d_to_split_fusion_pass.cc
         ${FE_ROOT_PATH}/optimizer/graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/concat_c_optimize_fusion_pass.cc
@@ -183,31 +181,8 @@ set(FE_SRC_CC_LIST
         ${FE_ROOT_PATH}/optimizer/graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/node_optimize/common/node_optimize_utils.cc
         ${FE_ROOT_PATH}/optimizer/graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/node_optimize/common/node_optimize_utils.h
         ${FE_ROOT_PATH}/optimizer/graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/quant_pass/quant_host_cpu_op_common.cc
-        ${FE_ROOT_PATH}/optimizer/graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/quant_pass/tf_merge_conv2dbackpropinput_fusion_pass.cc
-        ${FE_ROOT_PATH}/optimizer/graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/quant_pass/tf_merge_weight_quant_fusion_pass.cc
         ${FE_ROOT_PATH}/optimizer/graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/quant_pass/cast_relu_cast_fusion_pass.cc
-        ${FE_ROOT_PATH}/optimizer/graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/quant_pass/tf_tag_no_const_folding_fusion_pass.cc
         ${FE_ROOT_PATH}/optimizer/graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/quant_pass/delete_no_const_folding_fusion_pass.cc
-        ${FE_ROOT_PATH}/optimizer/graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/quant_pass/aipp_quant_param_adjust_fusion_pass.cc
-        ${FE_ROOT_PATH}/optimizer/graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/quant_pass/bias_optimize_quant_rollback/avgpool_quant_process_fusion_pass.cc
-        ${FE_ROOT_PATH}/optimizer/graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/quant_pass/bias_optimize_quant_rollback/bias_optimize_quant_rollback_base.cc
-        ${FE_ROOT_PATH}/optimizer/graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/quant_pass/bias_optimize_quant_rollback/conv2d_quant_process_fusion_pass.cc
-        ${FE_ROOT_PATH}/optimizer/graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/quant_pass/bias_optimize_quant_rollback/conv3d_quant_process_fusion_pass.cc
-        ${FE_ROOT_PATH}/optimizer/graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/quant_pass/bias_optimize_quant_rollback/conv2dtd_quant_process_fusion_pass.cc
-        ${FE_ROOT_PATH}/optimizer/graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/quant_pass/bias_optimize_quant_rollback/deconvolution_quant_process_fusion_pass.cc
-        ${FE_ROOT_PATH}/optimizer/graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/quant_pass/bias_optimize_quant_rollback/dwconv2d_quant_process_fusion_pass.cc
-        ${FE_ROOT_PATH}/optimizer/graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/quant_pass/bias_optimize_quant_rollback/fc_quant_process_fusion_pass.cc
-        ${FE_ROOT_PATH}/optimizer/graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/quant_pass/bias_optimize_quant_rollback/group_conv2d_quant_process_fusion_pass.cc
-        ${FE_ROOT_PATH}/optimizer/graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/quant_pass/bias_optimize_quant_rollback/pooling_quant_process_fusion_pass.cc
-        ${FE_ROOT_PATH}/optimizer/graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/quant_pass/bias_optimize_quant_rollback/maxpool_quant_process_fusion_pass.cc
-        ${FE_ROOT_PATH}/optimizer/graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/quant_pass/bias_optimize_quant_rollback/quant_bias_optimize_switch_fusion_pass.cc
-        ${FE_ROOT_PATH}/optimizer/graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/quant_pass/requant_fusion_pass/v100_not_requant_fusion_pass.cc
-        ${FE_ROOT_PATH}/optimizer/graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/quant_pass/requant_fusion_pass/v100_requant_fusion_pass.cc
-        ${FE_ROOT_PATH}/optimizer/graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/quant_pass/requant_fusion_pass/v100_requant_util.cc
-        ${FE_ROOT_PATH}/optimizer/graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/quant_pass/requant_fusion_pass/v200_not_requant_fusion_pass.cc
-        ${FE_ROOT_PATH}/optimizer/graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/quant_pass/requant_fusion_pass/v200_requant_fusion_pass.cc
-        ${FE_ROOT_PATH}/optimizer/graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/quant_pass/requant_fusion_pass/v200_requant_util.cc
-        ${FE_ROOT_PATH}/optimizer/graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/quant_pass/requant_fusion_pass/split_quant_fusion_pass.cc
         ${FE_ROOT_PATH}/optimizer/graph_optimizer/heavy_format_propagation/heavy_format_propagation.cc
         ${FE_ROOT_PATH}/optimizer/graph_optimizer/heavy_format_propagation/heavy_format_selector.cc
         ${FE_ROOT_PATH}/optimizer/graph_optimizer/heavy_format_propagation/heavy_format_supportformats_updater.cc

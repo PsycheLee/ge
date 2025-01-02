@@ -24,16 +24,8 @@
 #include "common/constants_define.h"
 #include "graph_optimizer/fusion_common/graph_node_map_util.h"
 #include "graph_optimizer/fe_graph_optimizer.h"
-#include "graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/quant_pass/bias_optimize_quant_rollback/conv2d_quant_process_fusion_pass.h"
-#include "graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/quant_pass/aipp_quant_param_adjust_fusion_pass.h"
-#include "graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/quant_pass/tf_merge_conv2dbackpropinput_fusion_pass.h"
-#include "graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/quant_pass/bias_optimize_quant_rollback/avgpool_quant_process_fusion_pass.h"
-#include "graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/quant_pass/requant_fusion_pass/v100_not_requant_fusion_pass.h"
-#include "graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/quant_pass/requant_fusion_pass/v100_requant_fusion_pass.h"
-#include "graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/quant_pass/requant_fusion_pass/v200_not_requant_fusion_pass.h"
-#include "graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/quant_pass/requant_fusion_pass/v200_requant_fusion_pass.h"
 #include "graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/quant_pass/delete_no_const_folding_fusion_pass.h"
-
+#include "graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/quant_pass/quant_host_cpu_op_common.h"
 #undef protected
 #undef private
 
@@ -132,49 +124,6 @@ class GRAPH_FUSION_UT : public testing::Test {
 
 std::vector<FusionPassOrRule> SortGraphFusionFun() {
   std::vector<FusionPassOrRule> sorted_quant_pass_vec;
-  auto create_func = []() -> ::fe::GraphPass * { return new (std::nothrow) TfMergeConv2DBackpropInputFusionPass(); };
-  FusionPassRegistry::PassDesc pass_desc = {0, create_func};
-  fe::FusionPassOrRule pass_or_rule("TfMergeConv2DBackpropInputFusionPass", BUILT_IN_TF_MERGE_SUB_GRAPH_PASS,
-                                    PASS_METHOD, 4000, pass_desc);
-  sorted_quant_pass_vec.emplace_back(pass_or_rule);
-
-  auto create_func2 = []() -> ::fe::GraphPass * { return new (std::nothrow) AvgPoolQuantProcessFusionPass(); };
-  FusionPassRegistry::PassDesc pass_desc2 = {0, create_func2};
-  fe::FusionPassOrRule pass_or_rule2("AvgPoolQuantProcessFusionPass", BUILT_IN_QUANT_OPTIMIZATION_GRAPH_PASS,
-                                     PASS_METHOD, 4002, pass_desc2);
-  sorted_quant_pass_vec.emplace_back(pass_or_rule2);
-
-  auto create_func3 = []() -> ::fe::GraphPass * { return new (std::nothrow) V100RequantFusionPass(); };
-  FusionPassRegistry::PassDesc pass_desc3 = {0, create_func3};
-  fe::FusionPassOrRule pass_or_rule3("V100RequantFusionPass", BUILT_IN_EN_ISA_ARCH_EXC_V300_AND_V220_GRAPH_PASS,
-                                     PASS_METHOD, 4014, pass_desc3);
-  sorted_quant_pass_vec.emplace_back(pass_or_rule3);
-
-  auto create_func4 = []() -> ::fe::GraphPass * { return new (std::nothrow) V100NotRequantFusionPass(); };
-  FusionPassRegistry::PassDesc pass_desc4 = {0, create_func4};
-  fe::FusionPassOrRule pass_or_rule4("V100NotRequantFusionPass", BUILT_IN_EN_ISA_ARCH_V100_GRAPH_PASS,
-                                     PASS_METHOD, 4015, pass_desc4);
-  sorted_quant_pass_vec.emplace_back(pass_or_rule4);
-  auto create_func5 = []() -> ::fe::GraphPass * { return new (std::nothrow) AippQuantParamAdjust(); };
-  FusionPassRegistry::PassDesc pass_desc5 = {0, create_func5};
-  fe::FusionPassOrRule pass_or_rule5("AippQuantParamAdjust", BUILT_IN_EN_ISA_ARCH_V100_GRAPH_PASS,
-                                     PASS_METHOD, 4018, pass_desc5);
-  sorted_quant_pass_vec.emplace_back(pass_or_rule5);
-
-  auto create_func6 = []() -> ::fe::GraphPass * { return new (std::nothrow) V200RequantFusionPass(); };
-  FusionPassRegistry::PassDesc pass_desc6 = {0, create_func6};
-  fe::FusionPassOrRule pass_or_rule6("V200RequantFusionPass", BUILT_IN_EN_ISA_ARCH_V200_GRAPH_PASS,
-                                     PASS_METHOD, 4016, pass_desc6);
-  sorted_quant_pass_vec.emplace_back(pass_or_rule6);
-  auto create_func7 = []() -> ::fe::GraphPass * { return new (std::nothrow) V200NotRequantFusionPass(); };
-  FusionPassRegistry::PassDesc pass_desc7 = {0, create_func7};
-  fe::FusionPassOrRule pass_or_rule7("V200NotRequantFusionPass", BUILT_IN_EN_ISA_ARCH_V200_GRAPH_PASS,
-                                     PASS_METHOD, 4017, pass_desc7);
-  sorted_quant_pass_vec.emplace_back(pass_or_rule7);
-
-  fe::FusionPassOrRule pass_or_rule8("AippQuantParamAdjust", BUILT_IN_EN_ISA_ARCH_V200_GRAPH_PASS,
-                                     PASS_METHOD, 4018, pass_desc5);
-  sorted_quant_pass_vec.emplace_back(pass_or_rule8);
 
   auto create_func9 = []() -> ::fe::GraphPass * { return new (std::nothrow) DeleteNoConstFolding(); };
   FusionPassRegistry::PassDesc pass_desc9 = {0, create_func9};
@@ -645,18 +594,6 @@ TEST_F(GRAPH_FUSION_UT, converage_13) {
   EXPECT_EQ(graph_id, "graph_id_100");
 }
 
-TEST_F(GRAPH_FUSION_UT, converage_19) {
-  ge::ComputeGraphPtr graph = std::make_shared<ge::ComputeGraph>("test");
-  ge::OpDescPtr op = std::make_shared<ge::OpDesc>("test_op", DATA);
-  std::string aipp_cfg_str = "sfsdf";
-  ge::AttrUtils::SetStr(op, kAippConfigPath, aipp_cfg_str);
-  auto node = graph->AddNode(op);
-  std::vector<int64_t> aipp_mean_vec = {};
-  AippQuantParamAdjust aipptest;
-  auto ret = aipptest.UpdateAippJsonStr(node, aipp_mean_vec);
-  EXPECT_EQ(ret, FAILED);
-}
-
 TEST_F(GRAPH_FUSION_UT, converage_16) {
   std::unordered_set<string> types = {CONSTANT};
   bool matched = false;
@@ -712,50 +649,6 @@ TEST_F(GRAPH_FUSION_UT, converage_14) {
   NamedAttrs aipp_attr1;
   AttrUtils::GetNamedAttrs(op_desc, ATTR_NAME_AIPP, aipp_attr1);
   EXPECT_EQ(TestAippAttrValue(aipp_attr1), true);
-}
-TEST_F(GRAPH_FUSION_UT, converage_15) {
-  PlatformUtils::Instance().pm_item_vec_[static_cast<size_t>(PlatformUtils::PlatformInfoItem::IsaArchVersion)] = static_cast<int64_t>(ISAArchVersion::EN_ISA_ARCH_V100);
-  PlatformUtils::Instance().soc_version_ = "Ascend310P3";
-  ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test");
-  OpDescPtr op_desc_0 = std::make_shared<OpDesc>("aipp", "Aipp");
-  OpDescPtr op_desc_1 = std::make_shared<OpDesc>("quant", "AscendQuant");
-  vector<int64_t> dim{2, 16, 4, 4};
-  GeShape shape(dim);
-  GeTensorDesc out_desc(shape, ge::FORMAT_NCHW, DT_FLOAT);
-  op_desc_0->AddOutputDesc(out_desc);
-  op_desc_1->AddInputDesc(out_desc);
-  NodePtr node_0 = graph->AddNode(op_desc_0);
-  NodePtr node_1 = graph->AddNode(op_desc_1);
-  GraphUtils::AddEdge(node_0->GetOutDataAnchor(0), node_1->GetInDataAnchor(0));
-
-  nlohmann::json aipp_cfg_json;
-  aipp_cfg_json[std::get<0>(kAippKey[0])] = "12";
-  aipp_cfg_json[std::get<0>(kAippKey[1])] = "13";
-  aipp_cfg_json[std::get<0>(kAippKey[2])] = "14";
-  aipp_cfg_json[std::get<1>(kAippKey[0])] = "15";
-  aipp_cfg_json[std::get<1>(kAippKey[1])] = "16";
-  aipp_cfg_json[std::get<1>(kAippKey[2])] = "17";
-  std::string new_str = aipp_cfg_json.dump();
-  (void)ge::AttrUtils::SetStr(op_desc_0, kAippConfigPath, new_str);
-
-  AippQuantParamAdjust pass1;
-  vector<GraphPass*> passes = {&pass1};
-  (void)ge::AttrUtils::SetBool(op_desc_1, kAippQuantNeedAdjust, true);
-  Status status = PassManager::Run(*graph, passes);
-  EXPECT_EQ(fe::FAILED, status);
-  std::vector<int64_t> aipp_mean_vec = { 1, 2, 3};
-  ge::AttrUtils::SetListInt(op_desc_0, kAippQuantMeanVec, aipp_mean_vec);
-  status = PassManager::Run(*graph, passes);
-  EXPECT_EQ(fe::FAILED, status);
-  NamedAttrs aipp_attr;
-  ge::AttrUtils::SetNamedAttrs(op_desc_0, ge::ATTR_NAME_AIPP, aipp_attr);
-  status = PassManager::Run(*graph, passes);
-  EXPECT_EQ(fe::SUCCESS, status);
-  float tmp;
-  (void)ge::AttrUtils::GetFloat(op_desc_1, ATTR_SCALE, tmp);
-  EXPECT_FLOAT_EQ(tmp, 1);
-  (void)ge::AttrUtils::GetFloat(op_desc_1, ATTR_OFFSET, tmp);
-  EXPECT_FLOAT_EQ(tmp, 0);
 }
 
 TEST_F(GRAPH_FUSION_UT, converage_17) {
