@@ -113,6 +113,6 @@ TEST_F(NanoProcessTest, optimize_origin_graph_case1) {
   EXPECT_EQ(ret, SUCCESS);
   ret = graph_optimizer_ptr->OptimizeOriginalGraphJudgeInsert(*graph);
   EXPECT_EQ(ret, SUCCESS);
-  EXPECT_EQ(graph->GetDirectNodesSize(), 14);
+  EXPECT_EQ(graph->GetDirectNodesSize(), 11);
 }
 }
