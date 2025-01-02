@@ -22,6 +22,7 @@ constexpr const char kLlmOptionListenPort[] = "llm.ListenPort";
 constexpr const char kLlmOptionEnableRemoteCacheAccessible[] = "llm.EnableRemoteCacheAccessible";
 
 #pragma pack(push, 1)
+enum class LinkStatus : uint32_t { OK = 0U, FAILED = 1U };
 enum class RegisterMemoryStatus : uint32_t { OK = 0U, PREPARING = 1U, FAILED = 2U };
 struct DecoderReqInfo {
   uint64_t model_id;
@@ -153,6 +154,11 @@ struct CopyReqInfo {
   int64_t size = -1L;
   uint32_t copy_block_count;
   CopyBlockInfo copy_block_infos[];
+};
+
+struct CheckLinkReqInfo {
+  uint64_t dst_cluster_id = 0UL;
+  uint64_t timeout = 0UL;
 };
 
 struct PullKvReqInfo {

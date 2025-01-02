@@ -58,6 +58,7 @@ class LLMDataDistWrapper {
   static TransferCacheConfig UnpackTransferCacheConfig(const TransferCacheConfigTuple &transfer_cache_config_tuple);
   static TransferBlockConfig UnpackTransferBlockConfig(const TransferBlockConfigTuple &transfer_block_config_tuple);
 
+  static ge::Status CheckLinkStatus(uint64_t remote_cluster_id);
   static std::pair<ge::Status, std::vector<ge::Status>> LinkClusters(
       const std::vector<ClusterInfoTuple> &clusters,
       int32_t timeout);

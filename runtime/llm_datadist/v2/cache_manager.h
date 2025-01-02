@@ -13,6 +13,7 @@
 #include <map>
 #include <mutex>
 #include "llm_datadist/llm_error_codes.h"
+#include "runtime/context.h"
 #include "common.h"
 #include "v2/llm_mem_pool.h"
 #include "v2/utils/cache_access_table.h"
@@ -79,6 +80,7 @@ class CacheManager {
   LlmMemPool *host_mem_pool_ = nullptr;
   CacheAccessTableUpdater cache_access_table_updater_;
   bool enable_remote_cache_accessible_ = false;
+  rtContext_t rt_context_ = nullptr;
 };
 }  // namespace llm
 

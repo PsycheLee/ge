@@ -308,7 +308,8 @@ ge::Status CacheEngineGeApi::FeedDataFlowGraph(uint32_t graph_id,
                                                int32_t timeout) {
   auto index = indices[0];
   std::vector<ge::Tensor> outputs;
-  if (index == 5U || index == 8U || index == 6U || index == 10U || index == 7U) {  // link/unlink/switch_role
+  if (index == 4U || index == 8U || index == 6U || index == 10U || index == 7U || index == 9 || index == 11 ||
+      index == 12) {
     ge::Tensor output_tensor;
     int32_t input_tensor_data = 0;
     ge::TensorDesc desc(ge::Shape(std::vector<int64_t>{1}), ge::FORMAT_ND, ge::DT_INT32);
@@ -324,7 +325,7 @@ ge::Status CacheEngineGeApi::FeedDataFlowGraph(uint32_t graph_id,
     udf_node_->GetCache(inputs, cache_get_tensors_);
   } else if (index == 2U) {
     udf_node_->CopyCache(inputs, outputs);
-  } else if (index == 4U) {
+  } else if (index == 5U) {
     if (inputs[0].GetSize() == sizeof(PullKvReqInfo)) {
       udf_node_->PullCache(inputs, outputs);
     } else {
@@ -353,9 +354,11 @@ ge::Status CacheEngineGeApi::FetchDataFlowGraph(uint32_t graph_id,
   if (index == 3) {
     outputs = {cache_get_tensors_.back()};
     cache_get_tensors_.pop_back();
-    return ge::SUCCESS;
+  } else {
+    outputs = std::move(index_to_output_tensors_[index]);
   }
-  outputs = std::move(index_to_output_tensors_[index]);
+  info.SetTransactionId(transaction_ids_[index]);
+  transaction_ids_[index]++;
   return ge::SUCCESS;
 }
 

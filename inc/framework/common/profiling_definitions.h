@@ -73,6 +73,10 @@ enum {
   // model v2 executor
   kModel,
   kExecute,
+  // static graph executor
+  kStaticGraphExecute,
+  kDavinciModelCopyH2D,
+  kRtModelExecute,
   // Default
   kUnknownName,
   kProfilingIndexEnd

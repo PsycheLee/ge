@@ -24,6 +24,23 @@ struct TaskContext {
   std::vector<std::chrono::steady_clock::time_point> time_points;
 };
 
+enum class FlowFuncType : size_t {
+  kUpdateLink = 0,
+  kUnlink = 1,
+  kAllocate = 2,
+  kDeallocate = 3,
+  kGetTensorSummary = 4,
+  kGetTensor = 5,
+  kCopy = 6,
+  kRemoveIndex = 7,
+  kPull = 8,
+  kSwitchRole = 9,
+  kTransfer = 10,
+  kInitialize = 11,
+  kCheckLink = 12,
+  kMax = 13,
+};
+
 class LlmWorker {
  public:
   explicit LlmWorker(uint64_t cluster_id, size_t device_index, std::string logical_device_id)
@@ -36,7 +53,8 @@ class LlmWorker {
   ge::Status LoadFlowFuncs(const FlowNodeDef &flow_node_def,
                            const std::map<ge::AscendString, ge::AscendString> &options);
 
-  ge::Status RunFlowFunc(size_t flow_func_index,
+  ge::Status RunFlowFunc(FlowFuncType flow_func_type,
+                         size_t flow_func_index,
                          const std::vector<ge::Tensor> &inputs,
                          std::vector<ge::Tensor> &outputs,
                          std::vector<std::chrono::steady_clock::time_point> &time_points) const;
@@ -49,7 +67,10 @@ class LlmWorker {
   void SetTransferCacheIndex(size_t transfer_cache_index);
 
  private:
+  ge::Status FeedInputData(const FlowFuncDef &flow_func_def, const std::vector<ge::Tensor> &inputs,
+                           uint64_t transaction_id) const;
   mutable std::vector<std::mutex> mutexes_;
+  mutable std::vector<uint64_t> transaction_ids_;
   uint64_t cluster_id_;
   size_t device_index_;
   std::string logical_device_id_;
@@ -69,11 +90,13 @@ class SpmdLinkManager : public LinkManager {
   ge::Status FeedInputs(const uint32_t graph_id,
                         const vector<uint32_t> &indices,
                         const vector<ge::Tensor> &inputs,
-                        const int32_t timeout) override;
+                        const int32_t timeout,
+                        bool is_link) override;
   ge::Status FetchOutputs(const uint32_t graph_id,
                           const vector<uint32_t> &indices,
                           vector<ge::Tensor> &outputs,
-                          const int32_t timeout) override;
+                          int64_t timeout,
+                          uint64_t transaction_id) override;
  private:
   std::vector<GeApi *> all_ge_apis_;
 };
@@ -106,6 +129,7 @@ class LlmFlowService {
   ge::Status GetCacheTensors(int64_t cache_id,
                              std::vector<ge::Tensor> &outputs,
                              int32_t tensor_index) const;
+  ge::Status CheckLinkStatus(uint64_t remote_cluster_id);
   ge::Status LinkClusters(const std::vector<ClusterInfo> &clusters, std::vector<ge::Status> &rets,
                           const int32_t timeout);
 
@@ -115,22 +139,6 @@ class LlmFlowService {
   ge::Status SwitchRole(const std::string &role, const std::map<std::string, std::string> &options);
 
  private:
-  enum class FlowFuncType : size_t {
-    kUpdateLink = 0,
-    kUnlink = 1,
-    kAllocate = 2,
-    kDeallocate = 3,
-    kGetTensorSummary = 4,
-    kGetTensor = 5,
-    kCopy = 6,
-    kRemoveIndex = 7,
-    kPull = 8,
-    kSwitchRole = 9,
-    kTransfer = 10,
-    kInitialize = 11,
-    kMax = 12,
-  };
-
   FlowNodeDef BuildFlowNodeDef(const std::string &role);
   ge::Status LoadDataFlow(const FlowNodeDef &flow_node_def,
                           const std::map<ge::AscendString, ge::AscendString> &options);
@@ -140,19 +148,20 @@ class LlmFlowService {
 
   template<typename T>
   ge::Status RunSingle(const LlmWorker &worker,
-                       size_t flow_func_index,
+                       std::pair<FlowFuncType, size_t> flow_func_type_and_index,
                        const std::vector<ge::Tensor> &inputs,
                        const std::function<ge::Status(size_t, const std::vector<ge::Tensor> &, T &)> &output_handler,
                        TaskContext<T> &task_context) const;
 
   template<typename T>
-  ge::Status RunMulti(size_t flow_func_index,
+  ge::Status RunMulti(FlowFuncType flow_func_type,
+                      size_t flow_func_index,
                       const std::vector<ge::Tensor> &inputs,
                       const std::function<ge::Status(size_t, const std::vector<ge::Tensor> &, T &)> &output_handler,
                       std::vector<TaskContext<T>> &per_device_task_context) const;
 
   template<typename T>
-  ge::Status RunFlowFunc(LlmFlowService::FlowFuncType flow_func_type,
+  ge::Status RunFlowFunc(FlowFuncType flow_func_type,
                          const std::vector<ge::Tensor> &inputs,
                          const std::function<ge::Status(size_t, const std::vector<ge::Tensor> &, T &)> &output_handler,
                          std::vector<TaskContext<T>> &per_device_task_context) const;
