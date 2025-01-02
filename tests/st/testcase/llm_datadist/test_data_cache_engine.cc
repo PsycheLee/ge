@@ -14,6 +14,7 @@
 #include <gtest/gtest.h>
 #include <gmock/gmock.h>
 
+#include "llm_datadist/llm_error_codes.h"
 #include "llm_datadist_v2.h"
 #include "common/llm_ge_api.h"
 #include "graph/ge_local_context.h"
@@ -26,10 +27,9 @@
 #include "depends/mmpa/src/mmpa_stub.h"
 #include "depends/llm_datadist/src/data_cache_engine_test_helper.h"
 #include "runtime/llm_datadist/v2/llm_mem_pool.h"
+#include "rt_error_codes.h"
 
 #define private public
-#include "v2/data_transfer/h2d_data_transfer_job.h"
-#include "v2/data_transfer/d2h_data_transfer_job.h"
 #include "v2/data_transfer/d2d_data_transfer_job.h"
 #include "v2/data_cache_engine.h"
 #include "v2/comm_entity_manager.h"
@@ -276,6 +276,15 @@ class MockMmpaLongTimeRegister : public MmpaStubApiGe {
   int32_t DlClose(void *handle) override {
     return 0;
   }
+};
+
+class MockRuntime : public ge::RuntimeStub {
+ public:
+  rtError_t rtStreamSynchronizeWithTimeout(rtStream_t stm, int32_t timeout) override {
+    return count_++ == 1 ? ACL_ERROR_RT_STREAM_SYNC_TIMEOUT : RT_ERROR_NONE;
+  }
+
+  int32_t count_ = 0;
 };
 }  // namespace
 
@@ -628,6 +637,16 @@ TEST_F(DataCacheEngineSTest, PullCache_D2D_B2B_BatchGet) {
   std::vector<int32_t> pull_result(128 * 128);
   DataCacheEngineRunner data_cache_engine_runner;
   data_cache_engine_runner.LlmDatadistInitAndLink(src_cache_desc, dst_cache_desc, pull_cache_param, false, true);
+
+  llm::CacheKey cache_key{};
+  cache_key.prompt_cluster_id = 0;
+  cache_key.prompt_cache_id = 1;
+
+  ge::RuntimeStub::SetInstance(std::make_shared<MockRuntime>());
+  EXPECT_EQ(data_cache_engine_runner.GetLlmDataDist().PullCache(data_cache_engine_runner.GetDstCache().cache_id,
+                                                                cache_key,
+                                                                pull_cache_param), ge::LLM_TIMEOUT);
+  ge::RuntimeStub::Reset();
   data_cache_engine_runner.PullDataCache(pull_cache_param, pull_result);
   data_cache_engine_runner.ReleaseResource();
 

@@ -16,6 +16,7 @@
 #include "depends/llm_datadist/src/data_cache_engine_test_helper.h"
 #include "depends/runtime/src/runtime_stub.h"
 #include "utils/task_batcher.h"
+#include "runtime/rt_error_codes.h"
 
 namespace llm {
 class DataCacheEngineTest : public ::testing::Test {
@@ -31,6 +32,17 @@ class DataCacheEngineTest : public ::testing::Test {
     llm::MockMmpaForHcclApi::Reset();
   }
 };
+
+namespace {
+class MockRuntime : public ge::RuntimeStub {
+ public:
+  rtError_t rtStreamSynchronizeWithTimeout(rtStream_t stm, int32_t timeout) override {
+    return count_++ == 1 ? ACL_ERROR_RT_STREAM_SYNC_TIMEOUT : RT_ERROR_NONE;
+  }
+
+  int32_t count_ = 0;
+};
+}  // namespace
 
 TEST_F(DataCacheEngineTest, CacheOps) {
   CommEntityManager comm_entity_manager;
@@ -1142,9 +1154,12 @@ TEST_F(DataCacheEngineTest, PullCache_D2D_B2B_BatchGet) {
   DataCacheEngineTestRunner test_runner(2 * 1024 * 1024, false, true);
   test_runner.Initialize(src_cache_desc, dst_cache_desc, pull_cache_param);
 
-  std::vector<int32_t> pull_result(128 * 128);
+  ge::RuntimeStub::SetInstance(std::make_shared<MockRuntime>());
+  ASSERT_EQ(test_runner.Run(pull_cache_param), ge::LLM_TIMEOUT);
+  ge::RuntimeStub::Reset();
   ASSERT_EQ(test_runner.Run(pull_cache_param), ge::SUCCESS);
 
+  std::vector<int32_t> pull_result(128 * 128);
   test_runner.GetCacheData(pull_result);
   std::vector<int32_t> actual(&pull_result[128], &pull_result[128 + 4]);
   EXPECT_EQ(actual, (std::vector<int32_t>{1, 2, 3, 4}));
