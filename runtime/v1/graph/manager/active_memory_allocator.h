@@ -27,6 +27,8 @@
 #include "runtime/mem_allocator.h"
 #include "graph/manager/mem_manager.h"
 #include "common/util/mem_utils.h"
+#include "common/plugin/ge_util.h"
+#include "common/checker.h"
 
 // 提高日志级别判断性能
 #define HP_LOGD(fmt, ...)                                                                                       \
@@ -67,7 +69,7 @@ constexpr size_t kRatioBase = 100U;
 constexpr size_t kTheoryRatio = 99U;
 constexpr size_t kInvalidIndex = std::numeric_limits<size_t>::max();
 constexpr size_t kHandleBase = 1U;
-
+const std::string kFixedBasePurpose = "fixed_base_expandable_memory";
 class ActiveMemoryUtil {
  public:
   static std::string SizeToString(size_t size);
@@ -78,7 +80,7 @@ struct LogicalMemoryBlock {
   int64_t memory_size;
   uint8_t *active_addr;
   bool alloc;
-  uint64_t memory_type;
+  rtMemType_t memory_type;
   bool is_zero_copy;
 
   LogicalMemoryBlock(int64_t logical_addr_tmp, int64_t memory_size_tmp, bool alloc_tmp = true,
@@ -152,7 +154,7 @@ struct ActiveMemoryBlock {
 using ActiveMemorys = std::vector<ActiveMemoryBlock>;
 
 struct PhysicalMemoryInfo {
-  rtDrvMemHandle_t *handle = nullptr;
+  rtDrvMemHandle handle = nullptr;
   size_t ref_count = 0U;
   size_t index = 0U;
   size_t physical_map_count = 0U;
@@ -166,8 +168,9 @@ struct PhysicalMemoryInfo {
 // 会被多线程调用
 class PhysicalMemoryAllocator {
  public:
-  explicit PhysicalMemoryAllocator(uint32_t device_id)
-      : device_id_(device_id), ref_count_(0U), physical_memory_size_(0U) {}
+  explicit PhysicalMemoryAllocator(uint32_t device_id, rtMemType_t memory_type = RT_MEMORY_HBM)
+      : device_id_(device_id), memory_type_(memory_type), ref_count_(0U),
+        physical_memory_size_(0U) {}
   Status Initialize(size_t page_size, size_t max_page_count);
   Status Finalize(uint8_t *const va, size_t size);
   Status MallocPhysical(const std::string &purpose, size_t &pa_index, void *const va, bool reuse);
@@ -179,6 +182,7 @@ class PhysicalMemoryAllocator {
 
  private:
   uint32_t device_id_;
+  rtMemType_t memory_type_;
   size_t ref_count_;
   size_t page_size_;
   size_t physical_memory_size_;
@@ -195,11 +199,11 @@ class PhysicalMemoryAllocatorMgr {
   explicit PhysicalMemoryAllocatorMgr() = default;
   ~PhysicalMemoryAllocatorMgr() = default;
   static PhysicalMemoryAllocatorMgr &Instance();
-  std::shared_ptr<PhysicalMemoryAllocator> CreateAllocator(uint32_t device_id);
+  std::shared_ptr<PhysicalMemoryAllocator> CreateAllocator(uint32_t device_id, rtMemType_t memory_type = RT_MEMORY_HBM);
 
  private:
   std::recursive_mutex mutex_;
-  std::map<uint32_t, std::shared_ptr<PhysicalMemoryAllocator>> physical_memory_allocators_;
+  std::map<uint32_t, std::map<rtMemType_t, std::shared_ptr<PhysicalMemoryAllocator>>> physical_memory_allocators_;
 };
 
 class ExpandableActiveMemoryAllocatorImp {
@@ -243,7 +247,8 @@ class ExpandableActiveMemoryAllocatorImp {
                             const bool reduce_ref = true,
                             const bool release = true);
 
-  uint8_t *ReserveVirtualMemory(size_t &virtual_memory_size, const uint32_t device_id);
+  uint8_t *ReserveVirtualMemory(size_t &virtual_memory_size, const uint32_t device_id,
+                                const rtMemType_t memory_type = RT_MEMORY_HBM);
 
   void ReleaseVirtualMemory() noexcept;
 
@@ -299,12 +304,12 @@ class ExpandableActiveMemoryAllocatorImp {
   }
 
   // index为0时转成handle会被当作空指针，这里需要+kHandleBase
-  rtDrvMemHandle_t *IndexToHanle(size_t index) const {
-    return reinterpret_cast<rtDrvMemHandle_t *>(ValueToPtr(index + kHandleBase));
+  rtDrvMemHandle IndexToHanle(size_t index) const {
+    return reinterpret_cast<rtDrvMemHandle>(ValueToPtr(index + kHandleBase));
   }
 
   // 内部代码互转能保证合法性
-  size_t HanleToIndex(const rtDrvMemHandle_t *const handle) const {
+  size_t HanleToIndex(const rtDrvMemHandle handle) const {
     return PtrToValue(handle) - kHandleBase;
   }
 
@@ -329,8 +334,8 @@ class ExpandableActiveMemoryAllocatorImp {
 
 class ExpandableActiveMemoryAllocator : public ExpandableMemoryAllocator {
  public:
-  explicit ExpandableActiveMemoryAllocator(const uint32_t device_id)
-      : ExpandableMemoryAllocator(), device_id_(device_id),
+  explicit ExpandableActiveMemoryAllocator(const uint32_t device_id, const rtMemType_t memory_type = RT_MEMORY_HBM)
+      : ExpandableMemoryAllocator(), device_id_(device_id), memory_type_(memory_type),
         used_count_(0U),
         virtual_active_addr_(nullptr),
         virtual_memory_size_(0U),
@@ -365,12 +370,23 @@ class ExpandableActiveMemoryAllocator : public ExpandableMemoryAllocator {
     reuse_ = reuse;
   }
 
+  uint8_t *GetVirtualActiveAddress() const {
+    return virtual_active_addr_;
+  }
+  size_t GetUsedSize() const {
+    return used_memory_size_;
+  }
+  rtMemType_t GetMemType() const {
+    return memory_type_;
+  }
+
  private:
   Status MallocPhysicalMemoryAndMap(const std::string &purpose, const size_t memory_size);
 
  private:
   std::recursive_mutex mutex_;
   uint32_t device_id_;
+  rtMemType_t memory_type_;
   size_t used_count_;
   uint8_t *virtual_active_addr_;
   size_t virtual_memory_size_;
@@ -381,10 +397,40 @@ class ExpandableActiveMemoryAllocator : public ExpandableMemoryAllocator {
   bool reuse_;
 };
 
+class FixedBaseExpandableAllocator : public Allocator {
+ public:
+  explicit FixedBaseExpandableAllocator(const uint32_t device_id, const rtMemType_t memory_type = RT_MEMORY_HBM)
+      : ex_active_allocator_(device_id, memory_type) {}
+
+  ~FixedBaseExpandableAllocator() = default;
+
+  // forbidden copy
+  FixedBaseExpandableAllocator(const FixedBaseExpandableAllocator &) = delete;
+  FixedBaseExpandableAllocator &operator=(const FixedBaseExpandableAllocator &) & = delete;
+
+  // forbidden move
+  FixedBaseExpandableAllocator(const FixedBaseExpandableAllocator &&) = delete;
+  FixedBaseExpandableAllocator &operator=(const FixedBaseExpandableAllocator &&) & = delete;
+
+  MemBlock *Malloc(size_t size) override;
+
+  void Free(MemBlock *mem_block) override;
+
+  const uint8_t *GetAddress() const {
+    return ex_active_allocator_.GetVirtualActiveAddress();
+  }
+
+  size_t GetSize() const {
+    return ex_active_allocator_.GetUsedSize();
+  }
+ private:
+  ExpandableActiveMemoryAllocator ex_active_allocator_;
+};
+
 class ActiveMemoryAllocator {
  public:
-  explicit ActiveMemoryAllocator(const uint32_t device_id = 0U)
-      : memory_type_(RT_MEMORY_HBM), used_count_(0U), peak_size_(0U), maximum_active_addr_(nullptr),
+  explicit ActiveMemoryAllocator(const uint32_t device_id = 0U, const rtMemType_t memory_type = RT_MEMORY_HBM)
+      : memory_type_(memory_type), used_count_(0U), peak_size_(0U), maximum_active_addr_(nullptr),
         device_id_(device_id), memory_size_(0), support_extend_memory_full_(false),
         expandable_memory_allocator_(device_id) {}
 
@@ -456,24 +502,21 @@ class SessionMemAllocator {
   SessionMemAllocator(const SessionMemAllocator &&) = delete;
   SessionMemAllocator &operator=(const SessionMemAllocator &&) & = delete;
 
-  static SessionMemAllocator &Instance() {
-    static SessionMemAllocator session_allocator;
-    return session_allocator;
-  }
+  static SessionMemAllocator &Instance();
 
-  std::shared_ptr<T> GetMemAllocator(const uint64_t session_id, const uint32_t device_id = 0U) {
+  std::shared_ptr<T> GetMemAllocator(const uint64_t session_id, const uint32_t device_id,
+                                     const rtMemType_t memory_type = RT_MEMORY_HBM) {
     const std::lock_guard<std::mutex> lock(map_mutex_);
-    const auto iter = session_allocator_map_.find(session_id);
-    if (iter != session_allocator_map_.end()) {
-      return GetMemAllocator(device_id, iter->second);
+    auto &find_mem_allocator = session_allocator_map_[session_id][device_id][memory_type];
+    if (find_mem_allocator == nullptr) {
+      find_mem_allocator = std::make_shared<T>(device_id, memory_type);
+      GELOGI("create session allocator, typeid: %s, session_id: %llu, device_id: %lu, memory_type: %u",
+             typeid(T).name(), session_id, device_id, memory_type);
+    } else {
+      GELOGI("get session allocator, typeid: %s, session_id: %llu, device_id: %lu, memory_type: %u",
+             typeid(T).name(), session_id, device_id, memory_type);
     }
-
-    std::unordered_map<uint32_t, std::shared_ptr<T>> allocator_map;
-    const auto mem_allocator = GetMemAllocator(device_id, allocator_map);
-    if (mem_allocator != nullptr) {
-      session_allocator_map_[session_id] = std::move(allocator_map);
-    }
-    return mem_allocator;
+    return find_mem_allocator;
   }
 
   void RemoveAllocator(const uint64_t session_id, const uint32_t device_id) {
@@ -490,7 +533,8 @@ class SessionMemAllocator {
     if (iter->second.empty()) {
       session_allocator_map_.erase(iter);
     }
-    GELOGI("remove session allocator, session_id: %llu, device_id: %lu", session_id, device_id);
+    GELOGI("remove session allocator, typeid: %s, session_id: %llu, device_id: %lu",
+           typeid(T).name(), session_id, device_id);
   }
 
   void RemoveAllocator(const uint64_t session_id) {
@@ -500,27 +544,14 @@ class SessionMemAllocator {
       return;
     }
     session_allocator_map_.erase(iter);
-    GELOGI("remove session allocator, session_id: %llu", session_id);
-  }
-
- private:
-  std::shared_ptr<T> GetMemAllocator(const uint32_t device_id, std::unordered_map<uint32_t,
-                                     std::shared_ptr<T>> &allocator_map) const {
-    const auto iter = allocator_map.find(device_id);
-    if (iter != allocator_map.end()) {
-      return iter->second;
-    }
-
-    const auto mem_allocator = std::make_shared<T>(device_id);
-    if (mem_allocator != nullptr) {
-      allocator_map[device_id] = mem_allocator;
-    }
-    return mem_allocator;
+    GELOGI("remove session allocator, class: %s, session_id: %llu", typeid(T).name(), session_id);
   }
 
  private:
   std::mutex map_mutex_;
-  std::unordered_map<uint64_t, std::unordered_map<uint32_t, std::shared_ptr<T>>> session_allocator_map_;
+  // session_id, device_id, memory_type
+  std::unordered_map<uint64_t, std::unordered_map<uint32_t, std::unordered_map<uint64_t, std::shared_ptr<T>>>>
+      session_allocator_map_;
 };
 }  // namespace ge
 

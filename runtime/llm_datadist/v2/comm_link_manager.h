@@ -15,10 +15,15 @@
 #include "llm_datadist/llm_error_codes.h"
 #include "common/llm_inner_types.h"
 #include "common/blocking_queue.h"
+#include "common/thread_pool.h"
 #include "comm_entity_manager.h"
 #include "cache_manager.h"
 
 namespace llm {
+namespace {
+constexpr const char_t *kLinkThreadNamePrefix = "ge_llm_link";
+constexpr size_t kLinkThreadNum = 16U;
+}
 struct PrepareMemArg {
   uint64_t comm_id;
   HcclComm comm;
@@ -29,10 +34,12 @@ struct CommStatus {
   std::atomic_bool unlink_flag;
   std::atomic_bool prepare_mem_flag;
   RegisterMemoryStatus status;
+  std::future<ge::Status> task_fut;
 };
 class CommLinkManager {
  public:
-  explicit CommLinkManager(uint64_t cluster_id) : cluster_id_(cluster_id){};
+  explicit CommLinkManager(uint64_t cluster_id, bool remote_cache_accessible = false) :
+      cluster_id_(cluster_id), remote_cache_accessible_(remote_cache_accessible) {};
 
   ge::Status Initialize(const int32_t device_id);
 
@@ -43,24 +50,23 @@ class CommLinkManager {
 
   ge::Status QueryRegisterMemStatus(uint64_t comm_id, RegisterMemoryStatus &status);
 
-  void PrepareMemThread();
-
   void Finalize();
 
   void SetCommEntityManager(CommEntityManager *comm_entity_manager);
 
   void SetCacheManager(CacheManager *cache_manager);
 
+  static ge::Status PrepareMemTask(CommLinkManager *link_manager, PrepareMemArg request);
+
  private:
   bool CheckUnlink(PrepareMemArg &req);
   ge::Status PrepareMem(PrepareMemArg &req);
-  static ge::Status ExchangeMem(const EntityPtr &entity, PrepareMemArg &req, uint32_t remote_rank, uint64_t total_mem_num);
+  ge::Status ExchangeMem(const EntityPtr &entity, PrepareMemArg &req, uint32_t remote_rank, uint64_t total_mem_num);
   ge::Status PrepareMemForRank(const EntityPtr &entity, PrepareMemArg &req, uint32_t remote_rank);
   ge::Status DestroyRes(HcclComm comm, std::vector<EntityPtr> &comm_entities) const;
 
-  ge::BlockingQueue<PrepareMemArg> prepare_mem_queue_{};
   std::atomic_bool running_{true};
-  std::thread prepare_mem_thread_;
+  ge::ThreadPool thread_pool_{kLinkThreadNamePrefix, kLinkThreadNum};
   std::atomic_uint64_t comm_id_gen_{1UL};
   uint64_t cluster_id_;
   CommEntityManager *comm_entity_manager_{};
@@ -68,6 +74,7 @@ class CommLinkManager {
   std::map<uint64_t, CommStatus> comm_to_status_{};
   int32_t device_id_{-1};
   rtContext_t rt_context_{nullptr};
+  bool remote_cache_accessible_;
   std::mutex mutex_;
 };
 }  // namespace llm

@@ -7,13 +7,15 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#include "framework/common/profiling/ge_runner_profiling.h"
-#include "init/gelib.h"
+#ifndef INC_GE_MULTI_STREAM_SHARE_GRAPH_H
+#define INC_GE_MULTI_STREAM_SHARE_GRAPH_H
 
-bool IsInitialize() {
-  std::shared_ptr<ge::GELib> instance_ptr = ge::GELib::GetInstance();
-  if (instance_ptr == nullptr || instance_ptr->InitFlag() == false) {
-    return false;
-  }
-  return true;
-}
+#include <graph/graph.h>
+
+namespace ge {
+    struct MultiStreamShareGraph {
+        static Graph TwoNodeGraphWithUserStreamLabel();
+    };
+} // namespace ge
+
+#endif

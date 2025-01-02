@@ -60,7 +60,7 @@ Status LabelGotoExTaskInfo::Init(const domi::TaskDef &task_def, DavinciModel *co
   constexpr uint64_t branch_index = 0U;
   GE_CHK_RT_RET(rtMemcpy(index_value_, sizeof(uint64_t), &branch_index, sizeof(uint64_t), RT_MEMCPY_HOST_TO_DEVICE));
 
-  GELOGI("LabelGotoExTaskInfo Init Success, label id:%u", label_index);
+  GELOGI("LabelGotoExTaskInfo %s init Success, label id:%u", op_desc->GetNamePtr(), label_index);
   return SUCCESS;
 }
 

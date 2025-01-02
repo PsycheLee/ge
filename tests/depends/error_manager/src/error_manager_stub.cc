@@ -63,6 +63,7 @@ int FormatErrorMessage(char *str_dst, size_t dst_max, const char *format, ...) {
 
 void ReportInnerError(const char_t *file_name, const char_t *func, uint32_t line, const std::string error_code,
                       const char_t *format, ...) {
+  ErrorManager::GetInstance().ReportInterErrMessage(error_code, format);
   return;
 }
 }
@@ -72,6 +73,10 @@ void ReportInnerError(const char_t *file_name, const char_t *func, uint32_t line
     return instance;
   }
 
+int ErrorManager::Init() {
+  std::lock_guard<std::mutex> lock(mutex_);
+  error_message_process_.clear();
+}
   ///
   /// @brief init
   /// @param [in] path: current so path
@@ -90,7 +95,12 @@ void ReportInnerError(const char_t *file_name, const char_t *func, uint32_t line
   }
 
   std::string ErrorManager::GetErrorMessage() {
-    return std::string();
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (!error_message_process_.empty()) {
+      return error_message_process_.front().error_message;
+    } else {
+      return std::string();
+    }
   }
 
   std::vector<ErrorItem> ErrorManager::GetRawErrorMessages() {
@@ -101,9 +111,12 @@ void ReportInnerError(const char_t *file_name, const char_t *func, uint32_t line
     return std::string();
   }
 
-  int ErrorManager::ReportInterErrMessage(std::string error_code, const std::string &error_msg) {
-    return 0;
-  }
+int ErrorManager::ReportInterErrMessage(std::string error_code, const std::string &error_msg) {
+  std::lock_guard<std::mutex> lock(mutex_);
+  ErrorItem item = {error_code, error_msg};
+  error_message_process_.emplace_back(item);
+  return 0;
+}
 
   ///
   /// @brief output error message

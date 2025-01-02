@@ -69,7 +69,7 @@ Status DSATaskInfo::Init(const domi::TaskDef &task_def, DavinciModel *const davi
         hbm_args_refresh_flags_, {op_desc->GetName(), op_desc->GetType()}));
   }
 
-  GELOGI("DSATaskInfo Init Success, hbm_workspace_args is 0x%llx.", hbm_workspace_args_);
+  GELOGI("DSATaskInfo %s Init Success, hbm_workspace_args is 0x%llx.", op_desc->GetNamePtr(), hbm_workspace_args_);
   return SUCCESS;
 }
 
@@ -301,7 +301,8 @@ Status DSATaskInfo::Distribute() {
   const TaskProfGuarder prof_guarder(this);
   GE_CHK_RT_RET(ge::rtStarsTaskLaunchWithFlag(&dsa_sqe_, static_cast<uint32_t>(sizeof(dsa_sqe_)), stream_, dump_flag_));
   GE_CHK_RT_RET(rtModelGetTaskId(davinci_model_->GetRtModelHandle(), &task_id_, &stream_id_));
-  GELOGI("DSATaskInfo Distribute TaskId[%u], stream id [%u], dumpflag [%u] Success.", task_id_, stream_id_, dump_flag_);
+  GELOGI("DSATaskInfo %s Distribute TaskId[%u], stream id [%u], dumpflag [%u] Success.",
+         op_desc->GetNamePtr(), task_id_, stream_id_, dump_flag_);
 
   return SUCCESS;
 }

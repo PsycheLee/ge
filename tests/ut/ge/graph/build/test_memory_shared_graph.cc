@@ -1426,6 +1426,75 @@ ComputeGraphPtr BuildSubGraphWithDiffStream() {
 
 //     data
 //      |
+//      a
+//      |                +----------+
+//  partitioncall0-------|   data   |
+//      |                |    |     |
+//      e                |    b     |
+//      |                |    |     |
+//      f                |    c     |
+//      |                |    |     |
+//   netoutput           |    d     |
+//                       |    |     |
+//                       |netoutput1|
+//                       +----------+
+ComputeGraphPtr BuildKnownSubGraph() {
+  auto root_builder = block_mem_ut::GraphBuilder("root_graph");
+  const auto &data = root_builder.AddNode("data", DATA, 0, 1, 1, {1, 1, 44, 448});
+  const auto &a = root_builder.AddNode("a", ADD, 1, 1, 1, {1, 1, 44, 448});
+  const auto &partitioncall0 = root_builder.AddNode("partitioncall0", PARTITIONEDCALL, 1, 1, 1, {1, 1, 448, 448});
+  const auto &e = root_builder.AddNode("e", ADD, 1, 1, 1, {1, 1, 44, 448});
+  const auto &f = root_builder.AddNode("f", ADD, 1, 1, 1, {1, 1, 44, 448});
+  const auto &netout = root_builder.AddNode("NETOUTPUT", NETOUTPUT, 1, 0, 1, {1, 1, 44, 448});
+
+  data->GetOpDescBarePtr()->SetOpKernelLibName(kEngineNameGeLocal);
+  partitioncall0->GetOpDescBarePtr()->SetOpKernelLibName(kEngineNameGeLocal);
+  root_builder.AddDataEdge(data, 0, a, 0);
+  root_builder.AddDataEdge(a, 0, partitioncall0, 0);
+  root_builder.AddDataEdge(partitioncall0, 0, e, 0);
+  root_builder.AddDataEdge(e, 0, f, 0);
+  root_builder.AddDataEdge(f, 0, netout, 0);
+
+  const auto &root_graph = root_builder.GetGraph();
+  for (auto node : root_graph->GetDirectNode()) {
+    node->GetOpDesc()->SetStreamId(0);
+  }
+  // 1.build partitioncall_0 sub graph
+  //   data
+  //   b
+  //   c
+  //   d
+  //   netoutput1
+  auto p0_sub_builder = block_mem_ut::GraphBuilder("partitioncall0_sub");
+  const auto &partitioncall_0_data = p0_sub_builder.AddNode("partitioncall_0_data", DATA, 1, 1, 1, {1, 1, 48, 448});
+  const auto &b = p0_sub_builder.AddNode("b", ADD, 1, 1, 1, {1, 1, 448, 448});
+  const auto &c = p0_sub_builder.AddNode("c", ADD, 1, 1, 1, {1, 1, 448, 448});
+  const auto &d = p0_sub_builder.AddNode("d", ADD, 1, 1, 1, {1, 2, 448, 448});
+  const auto &partitioncall_0_netoutput = p0_sub_builder.AddNode("partitioncall_0_netoutput", NETOUTPUT, 1, 0, 1, {1, 1, 448, 448});
+  AttrUtils::SetInt(partitioncall_0_data->GetOpDesc(), "_parent_node_index", 0);
+  AttrUtils::SetInt(partitioncall_0_netoutput->GetOpDesc()->MutableInputDesc(0), "_parent_node_index", 0);
+  partitioncall_0_data->GetOpDescBarePtr()->SetOpKernelLibName(kEngineNameGeLocal);
+
+  // workspace memory size
+  p0_sub_builder.AddDataEdge(partitioncall_0_data, 0, b, 0);
+  p0_sub_builder.AddDataEdge(b, 0, c, 0);
+  p0_sub_builder.AddDataEdge(c, 0, d, 0);
+  p0_sub_builder.AddDataEdge(d, 0, partitioncall_0_netoutput, 0);
+  const auto &sub_graph0 = p0_sub_builder.GetGraph();
+  sub_graph0->SetParentNode(partitioncall0);
+  sub_graph0->SetParentGraph(root_graph);
+  partitioncall0->GetOpDesc()->AddSubgraphName("partitioncall_0");
+  partitioncall0->GetOpDesc()->SetSubgraphInstanceName(0, "partitioncall0_sub");
+
+  root_graph->AddSubGraph(sub_graph0);
+  root_graph->TopologicalSorting();
+  (void) AttrUtils::SetBool(root_graph, ATTR_NAME_DYNAMIC_SHAPE_PARTITIONED, true);
+  (void)AttrUtils::SetBool(root_graph, ATTR_NAME_GRAPH_UNKNOWN_FLAG, true);
+  return root_graph;
+}
+
+//     data
+//      |
 //      a (stream 2)
 //      +---------------+
 //      |               |

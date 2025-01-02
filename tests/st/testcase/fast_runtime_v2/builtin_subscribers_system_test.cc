@@ -430,7 +430,7 @@ class BuiltinSubscribersST : public bg::BgTest {
     ge::diagnoseSwitch::DisableProfiling();
     return model_executor;
   }
-  
+
     std::unique_ptr<ModelV2Executor> BuildAclnnExecutor(LoweringOption option={}) {
     std::unique_ptr<ModelV2Executor> model_executor;
     BuildAclnnExecutorInner(model_executor, option);
@@ -517,6 +517,7 @@ class BuiltinSubscribersST : public bg::BgTest {
 
   void TestNormalExceptionDump(){
     setenv("NPU_COLLECT_PATH_EXE", "dump", true);
+    setenv("ASCEND_SLOG_PRINT_TO_STDOUT", "1", true);
     ge::diagnoseSwitch::EnableExceptionDump();
     auto model_executor = BuildExecutor();
     RtSession session{ge::kInferSessionId};
@@ -549,6 +550,7 @@ class BuiltinSubscribersST : public bg::BgTest {
     // remove dump dir
     EXPECT_EQ(RemoveFileAndDirectory("./dump/"), 0);
     unsetenv("NPU_COLLECT_PATH_EXE");
+    unsetenv("ASCEND_SLOG_PRINT_TO_STDOUT");
     auto event_log = fakeRuntime.GetSlogStub().GetLogs();
     std::string expectd_log = "LogExceptionTvmOpInfo:[AIC_INFO] tiling_data:0x64 0x00 0x00 0x00 0x00 0x00 0x00 0x00";
     EXPECT_TRUE(CheckLogExpected(event_log, expectd_log));
@@ -731,7 +733,7 @@ TEST_F(BuiltinSubscribersST, DataDumpByOriginalName_Ok) {
   dump_properties.AddPropertyValue("LAYER_OP_MODEL_NEED_DUMP_AND_IT_IS_NOT_A_MODEL_NAME", {"add_ori1", "add_ori2"});
   dump_properties.SetDumpMode("all");
   ge::DumpManager::GetInstance().AddDumpProperties(ge::kInferSessionId, dump_properties);
-  
+
   std::vector<std::string> original_adds = {"add_ori1", "add_ori2"};
   ge::AttrUtils::SetListStr(op_desc, ge::ATTR_NAME_DATA_DUMP_ORIGIN_OP_NAMES, original_adds);
   const auto properties = ge::DumpManager::GetInstance().GetDumpProperties(ge::kInferSessionId);
@@ -2360,7 +2362,7 @@ TEST_F(BuiltinSubscribersST, HostDump_Ok) {
   auto event_log = stub.GetSlogStub().GetLogs();
   std::string expectd_log = "not in the dump step";
   EXPECT_FALSE(CheckLogExpected(event_log, expectd_log));
-  
+
   //  check turn off dumper
   ge::diagnoseSwitch::MutableDumper().SetEnableFlag(0);
   EXPECT_NE(model_executor->GetSubscribers().GetBuiltInSubscriber<HostExecutorDumper>(BuiltInSubscriberType::kHostDumper), nullptr);
@@ -2401,7 +2403,7 @@ TEST_F(BuiltinSubscribersST, HostDump_NotInStep ) {
   auto event_log = stub.GetSlogStub().GetLogs();
   std::string expectd_log = "not in the dump step";
   EXPECT_TRUE(CheckLogExpected(event_log, expectd_log));
-  
+
   //  check turn off dumper
   ge::diagnoseSwitch::MutableDumper().SetEnableFlag(0);
   EXPECT_NE(model_executor->GetSubscribers().GetBuiltInSubscriber<HostExecutorDumper>(BuiltInSubscriberType::kHostDumper), nullptr);

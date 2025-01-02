@@ -8,6 +8,7 @@
  * ===================================================================================================================*/
 
 #include "v2/data_transfer/data_transfer_client.h"
+#include "v2/data_transfer/d2d_data_transfer_job.h"
 #include "common/llm_utils.h"
 
 namespace llm {
@@ -103,8 +104,7 @@ ge::Status SetBufferInfo(const PullCacheParam &pull_cache_param, const CacheEntr
 
 ge::Status DataTransferClient::ConstructTransferInfo(const PullCacheParam &pull_cache_param,
                                                      const CacheEntry &cache_entry, const CacheKey &cache_key,
-                                                     int32_t timeout) {
-  auto &request = *ge::PtrToPtr<uint8_t, TransferCacheReq>(comm_entity_->GetEntityInfo().send_buffer_req_ptr);
+                                                     int32_t timeout, TransferCacheReq &request) {
   std::vector<std::vector<std::pair<int64_t, int64_t>>> contiguous_blocks_pair;
   uint32_t buffer_info_count = 0U;
   uint32_t is_pull_block = 0U;
@@ -211,9 +211,29 @@ ge::Status DataTransferClient::PullCache(const CacheEntry &cache_entry, const Ca
                                          const PullCacheParam &pull_cache_param, int32_t timeout_in_ms) {
   const auto start = std::chrono::steady_clock::now();
   timeout_in_ms_ = timeout_in_ms;
-  GE_CHK_STATUS_RET(ConstructTransferInfo(pull_cache_param, cache_entry, cache_key, timeout_in_ms));
+  auto &request = *ge::PtrToPtr<uint8_t, TransferCacheReq>(comm_entity_->GetEntityInfo().send_buffer_req_ptr);
+  GE_CHK_STATUS_RET(ConstructTransferInfo(pull_cache_param, cache_entry, cache_key, timeout_in_ms, request));
   GE_CHK_STATUS_RET(PullCacheFromRemote(start), "Failed to pull kv from remote cluster:%lu",
                     cache_key.prompt_cluster_id);
+  return ge::SUCCESS;
+}
+
+ge::Status DataTransferClient::PullCacheByGet(const CacheEntry &cache_entry, const CacheKey &cache_key,
+                                              const PullCacheParam &pull_cache_param, int32_t timeout_in_ms) {
+  auto &request = *ge::PtrToPtr<void, TransferCacheReq>(comm_entity_->GetEntityInfo().local_req_ptr);
+  GE_CHK_STATUS_RET(ConstructTransferInfo(pull_cache_param, cache_entry, cache_key, timeout_in_ms, request));
+  CacheEntry remote_cache_entry;
+  GE_CHK_STATUS_RET(comm_entity_->GetCacheAccessTable().FindCacheEntry(request, remote_cache_entry));
+  GE_CHK_BOOL_RET_STATUS((cache_entry.placement == CachePlacement::DEVICE) &&
+      (remote_cache_entry.placement == CachePlacement::DEVICE),
+                         ge::LLM_PARAM_INVALID,
+                         "only D2D transfer is supported in BatchGet mode, "
+                         "local_placement = %d, remote_placement = %d",
+                         static_cast<int32_t>(cache_entry.placement),
+                         static_cast<int32_t>(remote_cache_entry.placement));
+  D2DDataTransferJob job;
+  GE_CHK_STATUS_RET(job.Initialize(remote_cache_entry, *comm_entity_, 0U));
+  GE_CHK_STATUS_RET(job.PullCache(), "Failed to pull cache");
   return ge::SUCCESS;
 }
 }  // namespace llm

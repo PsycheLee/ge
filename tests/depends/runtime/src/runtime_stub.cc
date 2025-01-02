@@ -472,11 +472,11 @@ rtError_t RuntimeStub::rtCtxGetCurrentDefaultStream(rtStream_t *stream) {
   return  RT_ERROR_NONE;
 }
 
-rtError_t RuntimeStub::rtMallocPhysicalV2(rtDrvMemHandle_t** handle, size_t size, rtDrvMemProp_t* prop, uint64_t flags) {
+rtError_t RuntimeStub::rtMallocPhysical(rtDrvMemHandle* handle, size_t size, rtDrvMemProp_t* prop, uint64_t flags) {
   if (std::string(__FUNCTION__) == g_runtime_stub_mock) {
     return -1;
   }
-  *handle = (rtDrvMemHandle_t *) new uint8_t[8];
+  *handle = (rtDrvMemHandle) new uint8_t[8];
   return RT_ERROR_NONE;
 }
 
@@ -1857,16 +1857,16 @@ rtError_t rtReleaseMemAddress(void* devPtr) {
   return ge::RuntimeStub::GetInstance()->rtReleaseMemAddress(devPtr);
 }
 
-rtError_t rtMallocPhysicalV2(rtDrvMemHandle_t** handle, size_t size, rtDrvMemProp_t* prop, uint64_t flags) {
-  return ge::RuntimeStub::GetInstance()->rtMallocPhysicalV2(handle, size, prop, flags);
+rtError_t rtMallocPhysical(rtDrvMemHandle* handle, size_t size, rtDrvMemProp_t* prop, uint64_t flags) {
+  return ge::RuntimeStub::GetInstance()->rtMallocPhysical(handle, size, prop, flags);
 }
 
-rtError_t rtFreePhysicalV2(rtDrvMemHandle_t* handle) {
-  return ge::RuntimeStub::GetInstance()->rtFreePhysicalV2(handle);
+rtError_t rtFreePhysical(rtDrvMemHandle handle) {
+  return ge::RuntimeStub::GetInstance()->rtFreePhysical(handle);
 }
 
-rtError_t rtMapMemV2(void* devPtr, size_t size, size_t offset, rtDrvMemHandle_t* handle, uint64_t flags) {
-  return ge::RuntimeStub::GetInstance()->rtMapMemV2(devPtr, size, offset, handle, flags);
+rtError_t rtMapMem(void* devPtr, size_t size, size_t offset, rtDrvMemHandle handle, uint64_t flags) {
+  return ge::RuntimeStub::GetInstance()->rtMapMem(devPtr, size, offset, handle, flags);
 }
 
 rtError_t rtUnmapMem(void* devPtr) {

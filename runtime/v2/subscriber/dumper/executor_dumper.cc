@@ -503,6 +503,9 @@ ge::Status ExecutorDumper::InitDumpUnits() {
     if (IsOutputType(node->GetTypePtr())) {
       continue;
     }
+    // init exception dump unit for computer node
+    auto &extra_dump_unit = node_names_to_extra_units_[node->GetName()];
+    (void)extra_dump_unit;
     auto placed_lower_result =
         node->GetOpDescBarePtr()->TryGetExtAttr(kLoweringResult, PlacedLoweringResult(nullptr, LowerResult()));
     auto dump_unit = &node_names_to_dump_units_[node->GetName()];
@@ -586,6 +589,7 @@ void ExecutorDumper::LoadDumpTaskForDavinciModels(const bool dump_enable) const 
 
 bool ExecutorDumper::IsDavinciModelExist() const {
   if (!ge::DumpManager::GetInstance().CheckIfAclDumpOpen()) {
+    GELOGI("[Dumper] acl dump is not open.");
     return false;
   }
   const auto execution_data = static_cast<const ExecutionData *>(
@@ -953,25 +957,27 @@ ge::Status ExecutorDumper::SetDumpFlagForFfts(const std::string &kernel_type, co
   return ge::SUCCESS;
 }
 
-ge::Status ExecutorDumper::FillExtraOpInfo(const Node &node) {
+ge::Status ExecutorDumper::FillExtraDumpInfo(const Node &node) {
   const auto ctx = &node.context;
   const auto compute_node_info = static_cast<const ComputeNodeInfo *>(ctx->compute_node_info);
   if (compute_node_info == nullptr) {
     return ge::SUCCESS;
   }
+
+  const auto filler = exe_node_id_to_exception_dump_filler_[node.node_id];
+  if (filler == nullptr) {
+    return ge::SUCCESS;
+  }
+
   const auto node_name = compute_node_info->GetNodeName();
   const auto kernel_extend_info = static_cast<const KernelExtendInfo *>(node.context.kernel_extend_info);
   GE_ASSERT_NOTNULL(kernel_extend_info);
   const auto kernel_type = kernel_extend_info->GetKernelType();
   ge::Status ret = ge::SUCCESS;
-  const auto filler = exe_node_id_to_exception_dump_filler_[node.node_id];
-  if (filler != nullptr) {
-    ret = filler(reinterpret_cast<const KernelContext *>(ctx),
-                  static_cast<ExceptionDumpInfoWrapper &>(node_names_to_exception_dump_unit_wrappers_[node_name]));
-    GELOGD("Exception dump filler result %u, node %s, kernel %s.", ret, node_name, kernel_type);
-  }
-
+  ExecutorExceptionDumpInfoWrapper warpper(&node_names_to_extra_units_[node_name]);
+  ret = filler(reinterpret_cast<const KernelContext *>(ctx), static_cast<ExceptionDumpInfoWrapper &>(warpper));
   GE_ASSERT_SUCCESS(ret, "Dump filler failed, node %s, kernel %s.", node_name, kernel_type);
+  GELOGI("Exception dump filler, node %s, kernel %s.", node_name, kernel_type);
   return ret;
 }
 
@@ -981,20 +987,22 @@ ge::Status ExecutorDumper::FillDumpInfoByKernel(const Node &node) {
   if (compute_node_info == nullptr) {
     return ge::SUCCESS;
   }
+
+  const auto filler = exe_node_id_to_data_dump_filler_[node.node_id];
+  if (filler == nullptr) {
+    return ge::SUCCESS;
+  }
+
   const auto node_name = compute_node_info->GetNodeName();
   const auto kernel_extend_info = static_cast<const KernelExtendInfo *>(node.context.kernel_extend_info);
   GE_ASSERT_NOTNULL(kernel_extend_info);
   const auto kernel_type = kernel_extend_info->GetKernelType();
   ge::Status ret = ge::SUCCESS;
-  const auto filler = exe_node_id_to_data_dump_filler_[node.node_id];
-  if (filler != nullptr) {
-    ret = filler(reinterpret_cast<const KernelContext *>(ctx),
-                  static_cast<DataDumpInfoWrapper &>(node_names_to_dump_unit_wrappers_[node_name]));
-    GELOGD("Dump filler result %u, node %s, kernel %s.", ret, node_name, kernel_type);
-  }
-
+  ret = filler(reinterpret_cast<const KernelContext *>(ctx),
+               static_cast<DataDumpInfoWrapper &>(node_names_to_dump_unit_wrappers_[node_name]));
   GE_ASSERT_SUCCESS(ret, "Dump filler failed, node %s, kernel %s.", node_name, kernel_type);
-  return ret;
+  GELOGI("Dump filler, node %s, kernel %s.", node_name, kernel_type);
+  return ge::SUCCESS;
 }
 
 ge::Status ExecutorDumper::SetGlobalStepAddr() {
@@ -1082,28 +1090,25 @@ ge::Status ExecutorDumper::FillExceptionDumpInfoByKernel(const Node &node) {
 
   const KernelExtendInfo *ext_info = reinterpret_cast<const KernelExtendInfo *>(node.context.kernel_extend_info);
   GE_ASSERT_NOTNULL(ext_info);
-  auto extra_op_info = &node_names_to_extra_ops_[node_name];
-  node_names_to_exception_dump_unit_wrappers_[node_name] = ge::ExecutorExceptionDumpInfoWrapper(extra_op_info);
   GE_ASSERT_SUCCESS(FillDumpInfoByKernel(node));
-  GE_ASSERT_SUCCESS(FillExtraOpInfo(node));
-  return PrepareExceptionDump(ext_info->GetKernelType(), iter->second, *extra_op_info);
+  GE_ASSERT_SUCCESS(FillExtraDumpInfo(node));
+  return PrepareExceptionDump(ext_info->GetKernelType(), iter->second);
 }
 
-ge::Status ExecutorDumper::PrepareExceptionDump(const char *kernel_type, NodeDumpUnit &dump_unit,
-                                                ge::ExtraOpInfo &extra_dump_unit) {
+ge::Status ExecutorDumper::PrepareExceptionDump(const char *kernel_type, NodeDumpUnit &dump_unit) {
   if (!IsLaunchWithHandleNode(kernel_type) && !IsLaunchWithFlagNode(kernel_type) &&
       !IsAiCpuLaunchNode(kernel_type) && !IsUpdateContext(kernel_type)) {
     return ge::SUCCESS;
   }
-  auto dump_node = dump_unit.node;
-  if (dump_node == nullptr) {
+  auto compute_node = dump_unit.node;
+  if (compute_node == nullptr) {
     return ge::SUCCESS;
   }
-  const auto &op_desc = dump_node->GetOpDesc();
+  const auto &op_desc = compute_node->GetOpDesc();
   if (op_desc == nullptr) {
     return ge::SUCCESS;
   }
-  auto name = dump_node->GetName();
+  auto name = compute_node->GetName();
   GELOGD("[Dumper] Begin exception dump preparation for node %s", name.c_str());
   if ((dump_unit.input_addrs.size() != op_desc->GetAllInputsSize()) ||
       (dump_unit.output_addrs.size() != op_desc->GetAllOutputsDescSize())) {
@@ -1117,12 +1122,24 @@ ge::Status ExecutorDumper::PrepareExceptionDump(const char *kernel_type, NodeDum
 
   auto dumper = global_dumper_->MutableExceptionDumper();
   GE_ASSERT_NOTNULL(dumper);
+
+  auto& extra_dump_unit = node_names_to_extra_units_[name];
+  ge::ExtraOpInfo extra_op_info;
+  extra_op_info.tiling_data = std::move(extra_dump_unit.tiling_data);
+  extra_op_info.args_before_execute = std::move(extra_dump_unit.args_before_execute);
+  extra_op_info.args = extra_dump_unit.args;
+  extra_op_info.args_size = extra_dump_unit.args_size;
+  extra_op_info.tiling_key = extra_dump_unit.tiling_key;
+  extra_op_info.workspace_info = std::move(extra_dump_unit.workspace_info);
+  extra_op_info.is_host_args = extra_dump_unit.is_host_args;
+
   const auto processor_type = dump_unit.context_list.empty() ? ProcessorType::kNormal : ProcessorType::kFftsPlus;
   GE_ASSERT_SUCCESS(processors[static_cast<uint32_t>(processor_type)](op_desc_dump, dumper, dump_unit,
-                    extra_dump_unit));
-  extra_dump_unit.DebugLogString();
-  node_names_to_extra_ops_.erase(name);
-  node_names_to_exception_dump_unit_wrappers_.erase(name);
+                    extra_op_info));
+  extra_op_info.DebugLogString();
+
+  // reset dump info
+  extra_dump_unit.Clear();
   dump_unit.Clear();
   return ge::SUCCESS;
 }

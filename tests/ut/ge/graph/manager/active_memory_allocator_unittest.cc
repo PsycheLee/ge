@@ -70,3 +70,21 @@ TEST_F(UtestActiveMemoryAllocatorTest, RemoveAllocatorBySessionId_SessionIdAbsen
   auto allocator_new = SessionMemAllocator<ExpandableActiveMemoryAllocator>::Instance().GetMemAllocator(1, 0);
   EXPECT_TRUE(allocator_new == allocator_origin);
 }
+
+TEST_F(UtestActiveMemoryAllocatorTest, FixedBaseExpandableAllocator_AllocFreeSuccess) {
+  dlog_setlevel(GE_MODULE_NAME, 1, 0);
+  auto allocator = SessionMemAllocator<FixedBaseExpandableAllocator>::Instance().GetMemAllocator(1226, 0);
+  auto block1 = allocator->Malloc(32 * 1024 * 1024);
+  auto block2 = allocator->Malloc(50 * 1024 * 1024);
+  auto block3 = allocator->Malloc(40 * 1024 * 1024);
+  auto block4 = allocator->Malloc(60 * 1024 * 1024);
+  ASSERT_NE(block1, nullptr);
+  ASSERT_NE(block2, nullptr);
+  ASSERT_NE(block3, nullptr);
+  ASSERT_NE(block4, nullptr);
+  allocator->Free(block1);
+  allocator->Free(block2);
+  allocator->Free(block3);
+  allocator->Free(block4);
+  SessionMemAllocator<ExpandableActiveMemoryAllocator>::Instance().RemoveAllocator(1226);
+}

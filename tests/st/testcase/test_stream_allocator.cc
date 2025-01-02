@@ -7,6 +7,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
+#include <common/multi_stream_share_graph.h>
 #include <gtest/gtest.h>
 #include "external/ge/ge_api.h"
 #include "graph/debug/ge_attr_define.h"
@@ -1505,5 +1506,87 @@ TEST_F(STEST_stream_allocator, single_stream_with_partitionedcall) {
   };
   ge_env.Reset();
   ge_env.InstallDefault();
+}
+/**
+ *          data
+ *         /    \
+ *    trans1    cast
+ *  (test_label)  |
+ *        \      /
+ *        netoutput
+ * 测试场景：模拟构图指定stream label
+ * 校验点：
+ *    （1）最大的stream id是1
+ *     (2)两个transdata stream id不同
+ */
+TEST_F(STEST_stream_allocator, user_defined_stream_label_success) {
+  GeRunningEnvFaker().InstallDefault();
+  auto graph = MultiStreamShareGraph::TwoNodeGraphWithUserStreamLabel();
+  // new session & add graph
+  map<string, string> options;
+  options["ge.enableSingleStream"] = "false";
+  Status ret = ge::GELib::Initialize(options);
+  EXPECT_EQ(ret, SUCCESS);
+
+  Session session(options);
+  ret = session.AddGraph(0, graph, options);
+  EXPECT_EQ(ret, SUCCESS);
+  // build input tensor
+  std::vector<InputTensorInfo> inputs;
+  // build_graph through session
+  ret = session.BuildGraph(0, inputs);
+  EXPECT_EQ(ret, SUCCESS);
+
+  CHECK_GRAPH(PreRunAfterBuild) {
+    int64_t stream_id = 0;
+    int64_t trans1_stream_id = 0;
+    int64_t trans2_stream_id = 0;
+    for (const auto node : graph->GetDirectNodePtr()) {
+      auto op_desc = node->GetOpDesc();
+      if (op_desc->GetName() == "trans1") {
+        trans1_stream_id = op_desc->GetStreamId();
+      }
+      if (op_desc->GetName() == "cast") {
+        trans2_stream_id = op_desc->GetStreamId();
+      }
+      stream_id = std::max(op_desc->GetStreamId(), stream_id);
+    }
+    EXPECT_EQ(stream_id, 1);
+    EXPECT_NE(trans1_stream_id, trans2_stream_id);
+  };
+}
+
+/**
+  *  *          data
+   *         /    \
+   *    trans1    cast
+   *  (test_label)  |
+   *        \      /
+   *        netoutput
+   * 测试场景：构图指定stream label,同时开启单流选项
+   * 校验点：
+   *    （1）编译接口失败
+   *     (2) 打屏错误码提示两个配置冲突
+ */
+TEST_F(STEST_stream_allocator, UserDefinedStreamLabel_with_SingleStreamOption_failed) {
+  ErrorManager::GetInstance().Init();
+  auto graph = MultiStreamShareGraph::TwoNodeGraphWithUserStreamLabel();
+  // new session & add graph
+  map<string, string> options;
+  options["ge.enableSingleStream"] = "true";
+  Status ret = ge::GELib::Initialize(options);
+  EXPECT_EQ(ret, SUCCESS);
+
+  Session session(options);
+  ret = session.AddGraph(0, graph, options);
+  EXPECT_EQ(ret, SUCCESS);
+  // build input tensor
+  std::vector<InputTensorInfo> inputs;
+  // build_graph through session
+  ret = session.BuildGraph(0, inputs);
+  EXPECT_EQ(ret, FAILED); // Stream labels are not supported in SingleStream mode
+  // Check ErrorMsg Print in Screen
+  auto error_msg = ErrorManager::GetInstance().GetErrorMessage();
+  EXPECT_TRUE(error_msg.find("Stream labels are not supported in SingleStream mode") != std::string::npos);
 }
 }  // namespace ge

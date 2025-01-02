@@ -306,8 +306,8 @@ bool ConcatNotaskPass::CheckConcatDim(const ge::OpDescPtr &op_desc) const {
     ge::GeShape input_orinal_shape = input_tensor.GetOriginShape();
     gert::Shape src_shape;
     src_shape.SetDimNum(input_orinal_shape.GetDimNum());
-    for (size_t i = 0; i < src_shape.GetDimNum(); i++) {
-      src_shape[i] = input_orinal_shape.GetDim(i);
+    for (size_t j = 0; j < src_shape.GetDimNum(); j++) {
+      src_shape[j] = input_orinal_shape.GetDim(j);
     }
     PrintShape("src_shape", src_shape);
     int64_t reshape_type_mask = 0;

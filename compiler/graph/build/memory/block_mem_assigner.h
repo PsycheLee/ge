@@ -887,6 +887,7 @@ class BlockMemAssigner : public MemAssigner {
 
   void ParseGraphIoAllocMode();
   void ParseIoReuseMemOption();
+  Status InitIoReuseFlag();
   void AddMemoryStat(uint64_t memory_type, size_t real_size, size_t no_align_size, bool is_reuse_memory,
                      const ge::Node *const node);
   void MarkReuseZeroCopyBlockFlag(const NodePtr &n, MemoryBlock *const block, const uint32_t index) const;

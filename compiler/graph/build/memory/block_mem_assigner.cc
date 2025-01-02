@@ -1595,7 +1595,7 @@ BlockMemAssigner::BlockMemAssigner(const MemAssistInfo &mem_assist_info)
   }
 
   strict_reuse_zero_memory_mode_ = IsStrictReuseZeroMemoryMode();
-  ParseIoReuseMemOption();
+  (void)InitIoReuseFlag();
   ParseGraphIoAllocMode();
 
   std::string refreshable;
@@ -4207,6 +4207,25 @@ void BlockMemAssigner::ParseGraphIoAllocMode() {
   is_io_alloc_by_ge_in_run_graph_ = (alloc_mode == "ByGE");
   GELOGI("io_alloc_mode:%s, graph:%s.", (is_io_alloc_by_ge_in_run_graph_ ? "ByGE" : "ByApp"),
          compute_graph_->GetName().c_str());
+}
+
+Status BlockMemAssigner::InitIoReuseFlag() {
+  GE_ASSERT_NOTNULL(compute_graph_);
+  const auto root_graph = GraphUtils::FindRootGraph(compute_graph_);
+  GE_ASSERT_NOTNULL(root_graph);
+
+  // 动态shape静态子图输出内存复用
+  if (root_graph->GetGraphUnknownFlag()) {
+    const auto netoutput_node = compute_graph_->FindFirstNodeMatchType(NETOUTPUT);
+    GE_ASSERT_NOTNULL(netoutput_node);
+    const auto &netoutput_op_desc = netoutput_node->GetOpDesc();
+    GE_ASSERT_NOTNULL(netoutput_op_desc);
+    const size_t inputs_size = netoutput_op_desc->GetAllInputsSize();
+    output_index_to_reuse_mem_flag_.resize(inputs_size, true);
+    return SUCCESS;
+  }
+  ParseIoReuseMemOption();
+  return SUCCESS;
 }
 
 void BlockMemAssigner::ParseIoReuseMemOption() {

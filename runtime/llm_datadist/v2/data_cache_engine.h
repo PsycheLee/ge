@@ -57,6 +57,7 @@ class DataCacheEngine {
   int32_t sync_cache_timeout_{0};
   void *npu_pool_memory_{};
   size_t npu_pool_size_{};
+  bool access_remote_cache_ = false;
   std::unique_ptr<LlmMemPool> npu_mem_pool_{};
   rtStream_t transfer_stream_{nullptr};
   std::once_flag create_stream_once_flag_;

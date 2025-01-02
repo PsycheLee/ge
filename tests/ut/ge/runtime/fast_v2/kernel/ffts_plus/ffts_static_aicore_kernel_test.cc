@@ -265,7 +265,7 @@ TEST_F(FFTSStaAICoreKernelTestUT, test_StaticManualUpdateGeExceptionDumpInfo) {
   (void)memcpy_s(node_para.host_addr, node_para.size, rt_arg.get(), node_para.size);
   context.value_holder[static_cast<size_t>(ManualExceptionDumpKey::ARGS_PARA)].Set(&node_para, nullptr);
 
-  ExtraOpInfo dump_unit;
+  ExceptionDumpUint dump_unit;
   ExecutorExceptionDumpInfoWrapper wrapper(&dump_unit);
   ASSERT_NE(registry.FindKernelFuncs("StaticManualUpdateExceptionDumpInfo"), nullptr);
   auto ret = registry.FindKernelFuncs("StaticManualUpdateExceptionDumpInfo")->exception_dump_info_filler(context, wrapper);
@@ -360,7 +360,7 @@ TEST_F(FFTSStaAICoreKernelTestUT, test_StaticAutoUpdateGeExceptionDumpInfo) {
   (void)memcpy_s(node_para.host_addr, node_para.size, rt_arg.get(), node_para.size);
   context.value_holder[static_cast<size_t>(AutoExceptionDumpKey::ARGS_PARA)].Set(&node_para, nullptr);
 
-  ExtraOpInfo dump_unit;
+  ExceptionDumpUint dump_unit;
   ExecutorExceptionDumpInfoWrapper wrapper(&dump_unit);
   ASSERT_NE(registry.FindKernelFuncs("StaticAutoUpdateExceptionDumpInfo"), nullptr);
   auto ret = registry.FindKernelFuncs("StaticAutoUpdateExceptionDumpInfo")->exception_dump_info_filler(context, wrapper);

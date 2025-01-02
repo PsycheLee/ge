@@ -31,7 +31,7 @@ Status UpdatePCTaskInfo::Init(const domi::TaskDef &task_def, DavinciModel *const
 }
 
 Status UpdatePCTaskInfo::Distribute() {
-  GELOGI("UpdatePCTaskInfo Distribute Start.");
+  GELOGI("UpdatePCTaskInfo %s Distribute Start.", op_desc_->GetNamePtr());
   std::shared_ptr<TilingSinkTaskInfo> default_ptr = nullptr;
   std::shared_ptr<TilingSinkTaskInfo> sink_task_info = op_desc_->TryGetExtAttr(kTilingSinkTaskInfo, default_ptr);
   GE_ASSERT_NOTNULL(sink_task_info, "Sink task info is nullptr, please check if target task has been launched.");
@@ -49,7 +49,7 @@ Status UpdatePCTaskInfo::Distribute() {
   update_info_.tilingKeyAddr = reinterpret_cast<uint64_t *>(tiling_context_addr->tiling_key_addr);
 
   GE_CHK_RT_RET(rtModelTaskUpdate(sink_task_info->stream, sink_task_info->task_id, stream_, &update_info_));
-  GELOGI("UpdatePCTaskInfo Distribute Success.");
+  GELOGI("UpdatePCTaskInfo %s Distribute Success.", op_desc_->GetNamePtr());
   return SUCCESS;
 }
 

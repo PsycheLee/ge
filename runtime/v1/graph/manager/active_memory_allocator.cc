@@ -233,7 +233,8 @@ Status ActiveMemoryAllocator::MallocPhysicalMemory(const std::string &purpose,
         addr.first, addr.second, reuse_size));
     malloced_size += addr.second;
   }
-  GELOGI("ActiveMemoryAllocator::MallocPhysicalMemory memory_size:%zu device_id = %u ", malloced_size, device_id_);
+  GELOGI("ActiveMemoryAllocator::MallocPhysicalMemory memory_size:%zu device_id = %u memory_type = %u",
+         malloced_size, device_id_, memory_type_);
   return SUCCESS;
 }
 
@@ -244,8 +245,8 @@ void ActiveMemoryAllocator::Recycle(const std::vector<std::pair<uint8_t *, size_
     (void) expandable_memory_allocator_.GetPyhsicalMemoryAllocator().FreePhysicalMemory(addr.first, addr.second);
     freed_size += addr.second;
   }
-  GELOGI("ActiveMemoryAllocator::Recycle memory_size:%zu device_id = %u", freed_size, device_id_);
-  return;
+  GELOGI("ActiveMemoryAllocator::Recycle memory_size:%zu device_id = %u memory_type = %u",
+         freed_size, device_id_, memory_type_);
 }
 
 uint8_t *ExpandableActiveMemoryAllocator::MallocMemory(const std::string &purpose, int64_t memory_size,
@@ -294,7 +295,8 @@ Status ExpandableActiveMemoryAllocator::FreeMemory() {
       virtual_active_addr_ = nullptr;
     }
   }
-  GELOGI("ActiveMemoryAllocator::FreeMemory used_count = %zu device_id = %u", used_count_, device_id_);
+  GELOGI("ActiveMemoryAllocator::FreeMemory used_count = %zu device_id = %u memory_type = %u",
+         used_count_, device_id_, memory_type_);
   return SUCCESS;
 }
 
@@ -305,12 +307,14 @@ Status ExpandableActiveMemoryAllocator::MallocVirtualMemory(const size_t memory_
     size_t total_mem_size = 0U;
     GE_ASSERT_RT_OK(rtMemGetInfoEx(RT_MEMORYINFO_HBM, &free_mem, &total_mem_size));
     if (total_mem_size == 0U) {
-      GE_ASSERT_RT_OK(rtMemGetInfoEx(RT_MEMORYINFO_DDR, &free_mem, &total_mem_size));
+      rtMemInfoType_t mem_info_type = memory_type_ == RT_MEMORY_HBM ? RT_MEMORYINFO_DDR : RT_MEMORYINFO_DDR_P2P_HUGE;
+      GE_ASSERT_RT_OK(rtMemGetInfoEx(mem_info_type, &free_mem, &total_mem_size));
     }
     (void) free_mem;
     GE_ASSERT_TRUE(memory_size <= total_mem_size);
     virtual_memory_size_ = total_mem_size;
-    virtual_active_addr_ = active_memory_allocator_.ReserveVirtualMemory(virtual_memory_size_, device_id_);
+    virtual_active_addr_ = active_memory_allocator_.ReserveVirtualMemory(virtual_memory_size_, device_id_,
+                                                                         memory_type_);
     GE_WARN_ASSERT(virtual_active_addr_ != nullptr);
     active_memory_allocator_.SetReuse(reuse_);
   }
@@ -329,12 +333,33 @@ Status ExpandableActiveMemoryAllocator::MallocPhysicalMemoryAndMap(const std::st
   return SUCCESS;
 }
 
+MemBlock *FixedBaseExpandableAllocator::Malloc(size_t size) {
+  const auto ptr = ex_active_allocator_.MallocMemory(kFixedBasePurpose, static_cast<int64_t>(size),
+                                                                 false);
+  GE_ASSERT_NOTNULL(ptr, "malloc failed, [%s], size: %zu", kFixedBasePurpose.c_str(), size);
+  auto block = new (std::nothrow) MemBlock(*this, ptr, size);
+  GE_ASSERT_NOTNULL(block);
+  GELOGI("[%s] malloc, block: %p, addr: %p, size: %zu", kFixedBasePurpose.c_str(), block, ptr, size);
+  return block;
+}
+
+// 优先使用mem_block->Free()会首先减计数，减为0后，再调用本函数
+void FixedBaseExpandableAllocator::Free(MemBlock *mem_block) {
+  if (mem_block != nullptr) {
+    (void)ex_active_allocator_.FreeMemory();
+    GELOGI("[%s] free, block: %p, addr: %p, size: %zu", kFixedBasePurpose.c_str(), mem_block,
+           mem_block->GetAddr(), mem_block->GetSize());
+    delete mem_block;
+  }
+}
+
 ExpandableActiveMemoryAllocatorImp::~ExpandableActiveMemoryAllocatorImp() {
   ReleaseVirtualMemory();
 }
 
 uint8_t *ExpandableActiveMemoryAllocatorImp::ReserveVirtualMemory(size_t &virtual_memory_size,
-                                                                  const uint32_t device_id) {
+                                                                  const uint32_t device_id,
+                                                                  const rtMemType_t memory_type) {
   if (virtual_memory_addr_base_ != nullptr) {
     return virtual_memory_addr_base_;
   }
@@ -355,7 +380,7 @@ uint8_t *ExpandableActiveMemoryAllocatorImp::ReserveVirtualMemory(size_t &virtua
   pa_list_.reserve(memory_block_count);
   map_count_ = 0U;
 
-  physical_memory_allocator_ = PhysicalMemoryAllocatorMgr::Instance().CreateAllocator(device_id);
+  physical_memory_allocator_ = PhysicalMemoryAllocatorMgr::Instance().CreateAllocator(device_id, memory_type);
   GE_ASSERT_TRUE(physical_memory_allocator_ != nullptr);
 
   void *virtual_addr = nullptr;
@@ -367,8 +392,9 @@ uint8_t *ExpandableActiveMemoryAllocatorImp::ReserveVirtualMemory(size_t &virtua
   GE_ASSERT_SUCCESS(physical_memory_allocator_->Initialize(page_size_, memory_block_count));
 
   log_level_ = dlog_getlevel(GE_MODULE_NAME, nullptr);
-  GEEVENT("virtual_active_addr_base:%p virtual_memory_size:%s device_id:%u.",
-          virtual_memory_addr_base_, ActiveMemoryUtil::SizeToString(virtual_memory_size_).c_str(), device_id_);
+  GEEVENT("virtual_active_addr_base:%p virtual_memory_size:%s device_id:%u, memory_type:%u.",
+          virtual_memory_addr_base_, ActiveMemoryUtil::SizeToString(virtual_memory_size_).c_str(), device_id_,
+          memory_type);
   return virtual_memory_addr_base_;
 }
 
@@ -871,7 +897,7 @@ Status PhysicalMemoryAllocator::Initialize(size_t page_size, size_t max_page_cou
     prop_.devid = device_id_;
     prop_.module_id = GE_MODULE_NAME_U16;
     prop_.pg_type = 1U; // huge page
-    prop_.mem_type = 0U;
+    prop_.mem_type = memory_type_ == RT_MEMORY_HBM ? 0U : 3U; // 0: MEM_HBM_TYPE, 3: MEM_P2P_DDR_TYPE
     prop_.reserve = 0U;
     if (max_page_count > physical_memorys_.capacity()) {
       physical_memorys_.reserve(max_page_count);
@@ -901,7 +927,7 @@ Status PhysicalMemoryAllocator::Finalize(uint8_t *const va, size_t size) {
     }
 
     if (physical_memory.handle != nullptr) {
-      (void) rtFreePhysicalV2(physical_memory.handle);
+      (void) rtFreePhysical(physical_memory.handle);
       physical_memory.handle = nullptr;
       physical_memory_size_ -= page_size_;
       HP_LOGI("rtFreePhysical success pa_index:%zu, current physical memory size:%zu.",
@@ -949,8 +975,8 @@ Status PhysicalMemoryAllocator::MallocPhysical(const std::string &purpose, size_
   }
 
   // 没有空闲内存尝试新分配
-  rtDrvMemHandle_t *handle = nullptr;
-  if (rtMallocPhysicalV2(&handle, page_size_, &prop_, 0U) != RT_ERROR_NONE) {
+  rtDrvMemHandle handle = nullptr;
+  if (rtMallocPhysical(&handle, page_size_, &prop_, 0U) != RT_ERROR_NONE) {
     REPORT_INNER_ERROR("E19999", "call rtMallocPhysical failed, size:%zu.", page_size_);
     GELOGE(FAILED, "call rtMallocPhysical failed, size:%zu.", page_size_);
     return FAILED;
@@ -964,8 +990,8 @@ Status PhysicalMemoryAllocator::MallocPhysical(const std::string &purpose, size_
   physical_memorys_.emplace_back(std::move(malloc_physical_memory));
   physical_memory_size_ += page_size_;
   GE_PRINT_DYNAMIC_MEMORY(rtMalloc, ToMallocMemInfo(purpose, va, device_id_, GE_MODULE_NAME_U16).c_str(), page_size_);
-  HP_LOGI("rtMallocPhysical success pa_index:%zu, current physical memory size:%zu reuse:%d.", pa_index,
-          physical_memory_size_, reuse);
+  HP_LOGI("rtMallocPhysical success pa_index:%zu, current physical memory size:%zu reuse:%d, memory_type:%u.", pa_index,
+          physical_memory_size_, reuse, memory_type_);
   return SUCCESS;
 }
 
@@ -998,7 +1024,7 @@ Status PhysicalMemoryAllocator::MapMem(void *const va, size_t pa_index) {
     HP_LOGI("pa_index:%zu addr:%p has been mapped.", pa_index, *it);
     return SUCCESS;
   }
-  if (rtMapMemV2(va, page_size_, 0U, physical_memory.handle, 0U) != RT_ERROR_NONE) {
+  if (rtMapMem(va, page_size_, 0U, physical_memory.handle, 0U) != RT_ERROR_NONE) {
     REPORT_INNER_ERROR("E19999", "call rtMapMem failed, map_addr:%p.", va);
     GELOGE(FAILED, "call rtMapMem failed, map_addr:%p.", va);
     return FAILED;
@@ -1021,7 +1047,7 @@ Status PhysicalMemoryAllocator::UnmapMem(void *const va, size_t pa_index) {
 
 Status PhysicalMemoryAllocator::ReserveMemAddress(void **va, size_t size) const {
   GE_WARN_ASSERT(rtReserveMemAddress(va, size, 0U, nullptr, 1U) == RT_ERROR_NONE);
-  HP_LOGI("rtReserveMemAddress success va:%p size:%zu.", *va, size);
+  HP_LOGI("rtReserveMemAddress success va:%p size:%zu, device:%u, memory_type:%u.", *va, size, device_id_, memory_type_);
   return SUCCESS;
 }
 
@@ -1045,7 +1071,7 @@ Status PhysicalMemoryAllocator::ReleaseMemAddress(void *const va, size_t size) {
     }
   }
   GE_WARN_ASSERT(rtReleaseMemAddress(va) == RT_ERROR_NONE);
-  HP_LOGI("rtReleaseMemAddress success va:%p size:%zu.", va, size);
+  HP_LOGI("rtReleaseMemAddress success va:%p size:%zu, device:%u, memory_type:%u.", va, size, device_id_, memory_type_);
   return SUCCESS;
 }
 
@@ -1054,18 +1080,40 @@ PhysicalMemoryAllocatorMgr &PhysicalMemoryAllocatorMgr::Instance() {
   return instance;
 }
 
-std::shared_ptr<PhysicalMemoryAllocator> PhysicalMemoryAllocatorMgr::CreateAllocator(uint32_t device_id) {
+std::shared_ptr<PhysicalMemoryAllocator> PhysicalMemoryAllocatorMgr::CreateAllocator(uint32_t device_id,
+                                                                                     rtMemType_t memory_type) {
   const std::lock_guard<std::recursive_mutex> lock(mutex_);
-  auto it = physical_memory_allocators_.find(device_id);
-  if (it != physical_memory_allocators_.end()) {
-    GELOGI("Reuse PhysicalMemoryAllocator success device id:%u.", device_id);
-    return it->second;
+  auto type_it = physical_memory_allocators_.find(device_id);
+  if (type_it != physical_memory_allocators_.end()) {
+    auto it = type_it->second.find(memory_type);
+    if (it != type_it->second.end()) {
+      GELOGI("Reuse PhysicalMemoryAllocator success device id:%u, memory_type: %u", device_id, memory_type);
+      return it->second;
+    }
   }
 
-  auto allocator = ge::MakeShared<PhysicalMemoryAllocator>(device_id);
+  auto allocator = ge::MakeShared<PhysicalMemoryAllocator>(device_id, memory_type);
   GE_ASSERT_TRUE(allocator != nullptr);
-  physical_memory_allocators_[device_id] = allocator;
-  GELOGI("Create PhysicalMemoryAllocator success device id:%u.", device_id);
+  physical_memory_allocators_[device_id][memory_type] = allocator;
+  GELOGI("Create PhysicalMemoryAllocator success device id:%u, memory_type: %u", device_id, memory_type);
   return allocator;
+}
+
+template <>
+SessionMemAllocator<FixedBaseExpandableAllocator> &SessionMemAllocator<FixedBaseExpandableAllocator>::Instance() {
+  static SessionMemAllocator session_allocator;
+  return session_allocator;
+}
+
+template <>
+SessionMemAllocator<ActiveMemoryAllocator> &SessionMemAllocator<ActiveMemoryAllocator>::Instance() {
+  static SessionMemAllocator session_allocator;
+  return session_allocator;
+}
+
+template <>
+SessionMemAllocator<ExpandableActiveMemoryAllocator> &SessionMemAllocator<ExpandableActiveMemoryAllocator>::Instance() {
+  static SessionMemAllocator session_allocator;
+  return session_allocator;
 }
 }  // namespace ge

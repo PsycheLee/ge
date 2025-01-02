@@ -366,7 +366,7 @@ Status HcclTaskInfo::Distribute() {
   if (ge_task.kernelHcclInfo.size() > kZeroIndex) {
     hccl_dump_infos_ = ge_task.kernelHcclInfo[kZeroIndex].hccl_dump_info;
   }
-  GELOGI("HcclTaskInfo Distribute Success.");
+  GELOGI("HcclTaskInfo %s(%s) Distribute Success.", hccl_op_desc_->GetNamePtr(), hccl_op_desc_->GetTypePtr());
   return SUCCESS;
 }
 
@@ -584,14 +584,14 @@ Status HcclTaskInfo::GetTaskArgsRefreshInfos(std::vector<TaskArgsRefreshInfo> &i
 }
 
 bool HcclTaskInfo::IsReduceOp(const std::string &hccl_type) const {
-  return ((hccl_type == HCOMALLREDUCE) || (hccl_type == HCOMREDUCESCATTER) ||
+  return ((hccl_type == HCOMALLREDUCE) || (hccl_type == HCOMREDUCESCATTER) || (hccl_type == HCOMREDUCESCATTERV) ||
           (hccl_type == HVDCALLBACKALLREDUCE) || (hccl_type == HCOMREDUCE));
 }
 
 bool HcclTaskInfo::UpdateOutputAddr(const std::string &hccl_type) const {
   return ((hccl_type == HCOMALLGATHER) || (hccl_type == HCOMRECEIVE) || (hccl_type == HVDCALLBACKALLGATHER) ||
           (hccl_type == HCOMALLTOALLV) || (hccl_type == HCOMALLTOALLVC)  || (hccl_type == HCOMALLTOALL) ||
-          (hccl_type == HCOMREMOTELOOKUP) || (hccl_type == HCOMCOLLREMOTELOOKUP) ||
+          (hccl_type == HCOMREMOTELOOKUP) || (hccl_type == HCOMCOLLREMOTELOOKUP) || (hccl_type == HCOMALLGATHERV) ||
           (hccl_type == HCOMCOLLREMOTELOOKUPPAIRED) || (hccl_type == HCOMGATHER));
 }
 

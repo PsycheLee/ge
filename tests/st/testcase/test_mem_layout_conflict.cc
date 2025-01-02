@@ -2732,7 +2732,7 @@ TEST_F(MemLayoutConflictTest, Inplace_While_Success) {
   auto ret = session.BuildGraph(0, inputs);
   EXPECT_EQ(ret, SUCCESS);
   bool reuse_flag;
-  (void)TensorUtils::GetReuseInput(graph->FindNode("a")->GetOpDesc()->GetOutputDesc(0), reuse_flag);
+  (void)TensorUtils::GetReuseInput(graph->FindNode("acast")->GetOpDesc()->GetOutputDesc(0), reuse_flag);
   ASSERT_TRUE(reuse_flag);
 }
 } // namespace ge

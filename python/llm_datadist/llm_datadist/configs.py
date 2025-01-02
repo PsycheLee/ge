@@ -188,6 +188,7 @@ class LlmConfig(object):
         self._mem_pool_cfg = ""
         self._host_mem_pool_cfg = ""
         self._enable_cache_manager = False
+        self._enable_remote_cache_accessible = False
 
     def generate_options(self):
         """
@@ -219,6 +220,8 @@ class LlmConfig(object):
             self._options["llm.HostMemPoolConfig"] = str(self._host_mem_pool_cfg)
         if self.enable_cache_manager:
             self._options["llm.EnableCacheManager"] = "1"
+        if self.enable_remote_cache_accessible:
+            self._options["llm.EnableRemoteCacheAccessible"] = "1"
 
         # below is offline
         if self._cluster_info:
@@ -373,6 +376,15 @@ class LlmConfig(object):
     def enable_cache_manager(self, enable_cache_manager: bool):
         check_isinstance("enable_cache_manager", enable_cache_manager, [bool])
         self._enable_cache_manager = enable_cache_manager
+
+    @property
+    def enable_remote_cache_accessible(self):
+        return self._enable_remote_cache_accessible
+
+    @enable_remote_cache_accessible.setter
+    def enable_remote_cache_accessible(self, enable_remote_cache_accessible: bool):
+        check_isinstance("enable_remote_cache_accessible", enable_remote_cache_accessible, [bool])
+        self._enable_remote_cache_accessible = enable_remote_cache_accessible
 
     @property
     def mem_pool_cfg(self) -> str:

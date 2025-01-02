@@ -946,6 +946,8 @@ Status GraphBuilder::CalcDynShapeRootGraphDataSize(const ge::OpDescPtr &op_desc)
 
 Status GraphBuilder::SecondPartition(const ge::ComputeGraphPtr &comp_graph) {
   GE_TIMESTAMP_START(GraphPartition2);
+  // 二拆是流分配的入口，需要在此之前，将user stream label转储
+  GE_ASSERT_SUCCESS(StreamUtils::TransUserStreamLabel(comp_graph));
   auto ret = graph_partitioner_.Partition(comp_graph, EnginePartitioner::kSecondPartitioning);
   if (ret != SUCCESS) {
     GELOGE(ret, "[Call][Partition] for Graph Failed");

@@ -83,7 +83,7 @@ Status LabelSwitchByIndexTaskInfo::Init(const domi::TaskDef &task_def, DavinciMo
       args_ : ValueToPtr(persistent_workspace[static_cast<uint32_t>(pls)].dev_addr);
   GE_CHK_RT_RET(rtLabelListCpy(label_used.data(), static_cast<uint32_t>(label_used.size()), args_addr, args_size_));
 
-  GELOGI("LabelSwitchByIndexTaskInfo Init success, branch max: %u.", branch_max_);
+  GELOGI("LabelSwitchByIndexTaskInfo %s init success, branch max: %u.", op_desc->GetNamePtr(), branch_max_);
   return SUCCESS;
 }
 

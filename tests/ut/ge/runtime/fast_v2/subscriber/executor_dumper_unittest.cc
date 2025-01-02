@@ -1707,7 +1707,16 @@ TEST_F(ExecutorDumperUT, ExceptionDump_PrepareExceptionDumpSuccess_WithEmptyAddr
   auto fake_node = graph->AddNode(op_data);
   auto executor = BuildExecutorFromSingleNodeForDump();
   auto dumper = executor->GetSubscribers().MutableBuiltInSubscriber<ExecutorDumper>(BuiltInSubscriberType::kDumper);
-  dumper->node_names_to_extra_ops_["fake"] = ge::ExtraOpInfo();
+  dumper->node_names_to_extra_units_["fake"] = ExceptionDumpUint();
+  auto &exception_dump_unit = dumper->node_names_to_extra_units_["fake"];
+  exception_dump_unit.tiling_data = "-- tiling data --";
+  exception_dump_unit.args = 100U;
+  exception_dump_unit.args_before_execute = "args before execute: 0x000";
+  exception_dump_unit.is_host_args = true;
+  exception_dump_unit.tiling_key = 199U;
+  exception_dump_unit.workspace_info.emplace_back(std::pair(20U, 24));
+  exception_dump_unit.args_size = 1U;
+
   NodeDumpUnit dump_unit{};
   dump_unit.node = fake_node;
   dump_unit.input_addrs.resize(2, nullptr);
@@ -1717,8 +1726,16 @@ TEST_F(ExecutorDumperUT, ExceptionDump_PrepareExceptionDumpSuccess_WithEmptyAddr
   dump_unit.output_addrs.resize(1, nullptr);
   dump_unit.input_shapes.resize(2, nullptr);
   dump_unit.output_shapes.resize(1, nullptr);
-  EXPECT_EQ(dumper->PrepareExceptionDump("LaunchKernelWithHandle", dump_unit, dumper->node_names_to_extra_ops_["fake"]),
+  EXPECT_EQ(dumper->PrepareExceptionDump("LaunchKernelWithHandle", dump_unit),
             ge::SUCCESS);
+  // all field should be cleared
+  EXPECT_EQ(exception_dump_unit.tiling_data.empty(), true);
+  EXPECT_EQ(exception_dump_unit.args_before_execute.empty(), true);
+  EXPECT_EQ(exception_dump_unit.is_host_args, false);
+  EXPECT_EQ(exception_dump_unit.workspace_info.empty(), true);
+  EXPECT_EQ(exception_dump_unit.tiling_key, 0U);
+  EXPECT_EQ(exception_dump_unit.args, 0U);
+  EXPECT_EQ(exception_dump_unit.args_size, 0U);
 }
 
 TEST_F(ExecutorDumperUT, ExceptionDump_FillExtraInfoNoCore_WithEmptyComputeNodeInfo) {
@@ -2451,5 +2468,36 @@ TEST_F(ExecutorDumperUT, DoDataDump_WatchModeFailed) {
   dump_properties.SetDumpMode("all");
   ge::DumpManager::GetInstance().AddDumpProperties(ge::kInferSessionId, dump_properties);
   EXPECT_EQ(dumper->OnUpdateDumpUnit(kExecuteEnd, fake_node.node), ge::SUCCESS);
+}
+
+TEST_F(ExecutorDumperUT, ExecutorExceptionDumpInfoWrapperUT) {
+  ExceptionDumpUint unit;
+  ExecutorExceptionDumpInfoWrapper wrapper(&unit);
+  uint64_t tiling_data = 100;
+  uint32_t tiling_key = 101;
+  uint64_t host_args = 102;
+  uint64_t workspace = 103;
+  int64_t workspace_size = static_cast<int64_t>(sizeof(workspace));
+  wrapper.SetTilingData(reinterpret_cast<uintptr_t>(&tiling_data), sizeof(tiling_data));
+  wrapper.SetTilingKey(tiling_key);
+  wrapper.SetHostArgs(reinterpret_cast<uintptr_t>(&host_args), sizeof(host_args));
+  wrapper.AddWorkspace(reinterpret_cast<uintptr_t>(&workspace), workspace_size);
+
+  EXPECT_EQ(unit.is_host_args, true);
+  EXPECT_EQ(unit.args, reinterpret_cast<uintptr_t>(&host_args));
+  EXPECT_EQ(unit.args_size, sizeof(host_args));
+  EXPECT_EQ(unit.workspace_info.size(), 1U);
+  EXPECT_EQ(unit.workspace_info[0].first, reinterpret_cast<uintptr_t>(&workspace));
+  EXPECT_EQ(unit.workspace_info[0].second, workspace_size);
+  EXPECT_EQ(unit.tiling_key, tiling_key);
+
+  unit.Clear();
+  EXPECT_EQ(unit.tiling_data.empty(), true);
+  EXPECT_EQ(unit.args_before_execute.empty(), true);
+  EXPECT_EQ(unit.is_host_args, false);
+  EXPECT_EQ(unit.workspace_info.empty(), true);
+  EXPECT_EQ(unit.tiling_key, 0U);
+  EXPECT_EQ(unit.args, 0U);
+  EXPECT_EQ(unit.args_size, 0U);
 }
 }  // namespace gert

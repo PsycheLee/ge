@@ -16,6 +16,9 @@ namespace gert {
 namespace bg {
 namespace {
 const std::string kDavinciModelFinalizer = "DavinciModelFinalizer";
+bool IsFreeFixedFeatureMemory(const ge::FastNode *const node) {
+  return (strcmp(node->GetTypePtr(), "FreeFixedFeatureMemory") == 0);
+}
 }
 ValueHolderPtr DavinciModelFinalizer(const ValueHolderPtr &davinci_model_holder, LoweringGlobalData &global_data) {
   auto builder = []() -> std::vector<bg::ValueHolderPtr> {
@@ -34,6 +37,14 @@ ValueHolderPtr DavinciModelFinalizer(const ValueHolderPtr &davinci_model_holder,
   GELOGD("Success to add data edge from davinci_model %s to davinci_model_finalizer.",
          ValueHolderUtils::GetNodeNameBarePtr(davinci_model_holder));
 
+  const auto exe_graph = davinci_model_finalizer->GetExecuteGraph();
+  GE_ASSERT_NOTNULL(exe_graph);
+  const auto free_fixed_fm_nodes = exe_graph->GetAllNodes(IsFreeFixedFeatureMemory);
+  for (const auto free_node : free_fixed_fm_nodes) {
+    GE_ASSERT_NOTNULL(exe_graph->AddEdge(davinci_model_finalizer->GetFastNode(), ge::kControlEdgeIndex,
+                                         free_node, ge::kControlEdgeIndex));
+    GELOGI("success to add ctrl edge from davinci_model_finalizer to free node: %s", free_node->GetNamePtr());
+  }
   return davinci_model_finalizer;
 }
 }  // namespace bg

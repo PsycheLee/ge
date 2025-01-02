@@ -253,6 +253,30 @@ DevMemValueHolderPtr AllocMem(TensorPlacement placement, const ValueHolderPtr &s
   return out_addr;
 }
 
+ValueHolderPtr AllocFixedFeatureMemory(const ValueHolderPtr &session_id_holder,
+                                       const TensorPlacement placement,
+                                       const ValueHolderPtr &size_holder,
+                                       LoweringGlobalData &global_data) {
+  auto addr_vec = FrameSelector::OnInitRoot(
+      [&session_id_holder, &size_holder, &placement, &global_data]() -> std::vector<ValueHolderPtr> {
+        const auto placement_holder = bg::ValueHolder::CreateConst(&placement, sizeof(placement));
+        auto allocator_holder = bg::ValueHolder::CreateSingleDataOutput("GetUserAllocatorOrFixedBaseAllocator",
+            {placement_holder, session_id_holder, global_data.GetStreamById(kDefaultMainStreamId)});
+        GE_ASSERT_NOTNULL(allocator_holder);
+        auto out_addr = ValueHolder::CreateSingleDataOutput("AllocFixedFeatureMemory",
+                                                            {allocator_holder, size_holder});
+        return {out_addr};
+      });
+  GE_ASSERT_TRUE(!addr_vec.empty());
+  auto out_addr = addr_vec.front();
+  GE_ASSERT_NOTNULL(out_addr);
+  out_addr->SetPlacement(placement);
+  FrameSelector::OnDeInitRoot([&out_addr]() -> std::vector<ValueHolderPtr> {
+    return {ValueHolder::CreateVoidGuarder("FreeFixedFeatureMemory", out_addr, {})};
+  });
+  return out_addr;
+}
+
 DevMemValueHolderPtr AllocMemWithoutGuarder(TensorPlacement placement, const ValueHolderPtr &size_holder,
                                             LoweringGlobalData &global_data, const int64_t stream_id) {
   auto allocator_holder = global_data.GetOrCreateAllocator({placement, AllocatorUsage::kAllocNodeOutput});

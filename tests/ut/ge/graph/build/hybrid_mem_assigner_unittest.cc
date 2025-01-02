@@ -411,7 +411,7 @@ TEST_F(UtestHybridMemAssigner, ProcessInplace_while_conflict) {
   graph->TopologicalSorting();
   HybridMemAssigner hybridMemAssigner(graph);
 
-  auto node = graph->FindNode("a");
+  auto node = graph->FindNode("acast");
   auto op_desc = node->GetOpDesc();
   op_desc->AppendIrInput("x", kIrInputRequired);
   op_desc->AppendIrOutput("z1", kIrOutputRequired);

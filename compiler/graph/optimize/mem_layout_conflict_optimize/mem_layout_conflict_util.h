@@ -40,6 +40,10 @@ struct MemLayoutConflictUtil {
 
   static bool IsAddressRefreshable(const NodePtr &node);
 
+  static bool IsPhysicalAddressRefreshable(const NodePtr &node);
+
+  static bool HasNotSupportPhysicalMemoryRefreshNode(const CheckFuncContext &context) ;
+
   static bool IsStaticGraph(const ge::ComputeGraphPtr &graph);
 
   static bool IsConst(const NodePtr &node);

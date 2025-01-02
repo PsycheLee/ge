@@ -383,7 +383,7 @@ Status KernelExTaskInfo::AssembleWorkSpaceAddr(const domi::KernelExDef &kernel_d
 }
 
 Status KernelExTaskInfo::Distribute() {
-  GELOGI("KernelExTaskInfo Distribute Start.");
+  GELOGI("KernelExTaskInfo %s Distribute Start.", op_desc_->GetNamePtr());
 //  todo
   const TaskProfGuarder prof_guarder(this);
   // Use the 5th and 6th bits of dump_flag_ indicate the value of topic_type.
@@ -402,7 +402,8 @@ Status KernelExTaskInfo::Distribute() {
   GE_CHECK_NOTNULL(davinci_model_);
   GE_CHK_RT_RET(rtModelGetTaskId(davinci_model_->GetRtModelHandle(), &task_id_, &stream_id_));
 
-  GELOGI("KernelExTaskInfo Distribute Success. task id: %u, stream id: %u", task_id_, stream_id_);
+  GELOGI("KernelExTaskInfo %s Distribute Success. task id: %u, stream id: %u",
+         op_desc_->GetNamePtr(), task_id_, stream_id_);
   if (is_blocking_aicpu_op_) {
     if (DistributeWaitTaskForAicpuBlockingOp() != SUCCESS) {
       GELOGE(FAILED, "[Call][DistributeWaitTaskForAicpuBlockingOp] Call DistributeWaitTaskForAicpuBlockingOp failed");

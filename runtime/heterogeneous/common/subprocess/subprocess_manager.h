@@ -50,6 +50,7 @@ class SubprocessManager {
   void RegExcptHandleCallback(pid_t pid, std::function<void(const ProcStatus &)> callback);
   void UnRegExcptHandleCallback(pid_t pid);
   void Finalize();
+  static Status HasFlowGw(bool &has_flowgw);
 
   static std::vector<std::string> FormatArgs(const SubprocessConfig &subprocess_config);
  private:

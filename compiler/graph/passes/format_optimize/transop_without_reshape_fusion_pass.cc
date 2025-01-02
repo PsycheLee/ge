@@ -13,6 +13,7 @@
 #include <sstream>
 #include <string>
 #include <atomic>
+
 #include "common/plugin/ge_util.h"
 #include "framework/common/ge_inner_error_codes.h"
 #include "framework/common/types.h"
@@ -74,7 +75,7 @@ void TransOpWithoutReshapeFusionPass::SetRemainNode(
   }
 }
 
-bool TransOpWithoutReshapeFusionPass::FormatContinuousCheck(const OutDataAnchorPtr &out_anchor,
+bool TransOpWithoutReshapeFusionPass::IsFormatContinuous(const OutDataAnchorPtr &out_anchor,
                                                             const InDataAnchorPtr &in_anchor) const {
   if ((out_anchor == nullptr) || (in_anchor == nullptr) || (in_anchor->GetOwnerNode() == nullptr) ||
       (out_anchor->GetOwnerNode() == nullptr)) {
@@ -111,34 +112,51 @@ bool TransOpWithoutReshapeFusionPass::FormatContinuousCheck(const OutDataAnchorP
                   GELOGE(INTERNAL_ERROR, "[Check][Param] Param out_anchor corresponding tensor is nullptr");
                   return false);
   if (!ShapeEqualCheck(in_op_desc->GetShape(), out_op_desc->GetShape())) {
-    return false;
-  }
-
-  if ((in_op->GetType() == CAST)) {
-    if (TransOpUtil::IsPrecisionLoss(in_node)) {
-      return false;
-    }
-  }
-
-  if ((out_op->GetType() == CAST)) {
-    if (TransOpUtil::IsPrecisionLoss(out_owner_node)) {
-      return false;
-    }
-  }
-
-  if (in_op_desc->GetFormat() == FORMAT_ND) {
-    return false;
-  }
-
-  if (out_op_desc->GetFormat() == FORMAT_ND) {
+    GELOGD("Node %s(%s) output shape %s, node %s(%s) input shape %s, not continuous.", out_op->GetNamePtr(),
+           out_op->GetTypePtr(), out_op_desc->GetShape().ToString().c_str(), in_op->GetNamePtr(), in_op->GetTypePtr(),
+           in_op_desc->GetShape().ToString().c_str());
     return false;
   }
 
   if (in_op_desc->GetFormat() != out_op_desc->GetFormat()) {
+    GELOGD("Node %s(%s) output format %s, node %s(%s) input format %s, not continuous.", out_op->GetNamePtr(),
+           out_op->GetTypePtr(), TypeUtils::FormatToSerialString(out_op_desc->GetFormat()).c_str(), in_op->GetNamePtr(),
+           in_op->GetTypePtr(),
+           TypeUtils::FormatToSerialString(in_op_desc->GetFormat()).c_str());
     return false;
   }
 
-  return FusionFormatSupport(in_op_desc->GetFormat());
+  if (IsTransOp(in_node) && in_op->GetType() != CAST) {
+    if (in_op_desc->GetFormat() == FORMAT_ND) {
+      GELOGD("Node %s(%s) input format %s, not support fusion.", in_op->GetNamePtr(),
+             in_op->GetTypePtr(),
+             TypeUtils::FormatToSerialString(in_op_desc->GetFormat()).c_str());
+      return false;
+    }
+
+    if (!FusionFormatSupport(in_op_desc->GetFormat())) {
+      GELOGD("Node %s(%s) input format %s, not support fusion.", in_op->GetNamePtr(),
+             in_op->GetTypePtr(),
+             TypeUtils::FormatToSerialString(in_op_desc->GetFormat()).c_str());
+      return false;
+    }
+  }
+  return true;
+}
+
+bool TransOpWithoutReshapeFusionPass::HasPrecisionLoss(const OutDataAnchorPtr &out_anchor,
+                                                       const InDataAnchorPtr &in_anchor) const {
+  auto out_node = out_anchor->GetOwnerNode();
+  GE_ASSERT_NOTNULL(out_node);
+  auto in_node = in_anchor->GetOwnerNode();
+  GE_ASSERT_NOTNULL(in_node);
+  if (in_node->GetType() == CAST && TransOpUtil::IsPrecisionLoss(in_node)) {
+    return true;
+  }
+  if (out_node->GetType() == CAST && TransOpUtil::IsPrecisionLoss(out_node)) {
+    return true;
+  }
+  return false;
 }
 
 graphStatus TransOpWithoutReshapeFusionPass::GetSubGraphNodesInfo() {
@@ -160,6 +178,7 @@ graphStatus TransOpWithoutReshapeFusionPass::GetSubGraphNodesInfo() {
       auto in_node = in_anchor->GetOwnerNode();
       GE_CHECK_NOTNULL(in_node);
       if (in_node->GetType() == RESHAPE) {
+        GELOGD("Abandoned Fusion node %s type: RESHAPE", in_node->GetNamePtr());
         sub_graph_has_reshape_node[i] = true;
         break;
       }
@@ -170,6 +189,7 @@ graphStatus TransOpWithoutReshapeFusionPass::GetSubGraphNodesInfo() {
         // No need to fusion when input and output format is same or is unknown shape
         if ((input_format == output_format) ||
             ((NodeUtils::GetNodeUnknownShapeStatus(*in_node, is_unknown) == GRAPH_SUCCESS) && is_unknown)) {
+          GELOGD("Abandoned Fusion node %s(%s) is unknown shape.", in_node->GetNamePtr(), in_node->GetTypePtr());
           sub_graph_has_reshape_node[i] = true;
           break;
         }
@@ -177,7 +197,19 @@ graphStatus TransOpWithoutReshapeFusionPass::GetSubGraphNodesInfo() {
 
       auto out_anchor = iter->first;
       GE_CHECK_NOTNULL(out_anchor);
-      if (!FormatContinuousCheck(out_anchor, in_anchor)) {
+      auto out_node = out_anchor->GetOwnerNode();
+      GE_CHECK_NOTNULL(out_node);
+      if (!IsFormatContinuous(out_anchor, in_anchor)) {
+        GELOGD("Abandoned Fusion node %s(%s) and node %s(%s) format is uncontinuous or not support.",
+               out_node->GetNamePtr(),
+               out_node->GetTypePtr(), in_node->GetNamePtr(), in_node->GetTypePtr());
+        sub_graph_has_reshape_node[i] = true;
+        break;
+      }
+
+      if (HasPrecisionLoss(out_anchor, in_anchor)) {
+        GELOGD("Abandoned Fusion node %s(%s) and node %s(%s) has precision loss.", out_node->GetNamePtr(),
+               out_node->GetTypePtr(), in_node->GetNamePtr(), in_node->GetTypePtr());
         sub_graph_has_reshape_node[i] = true;
         break;
       }
@@ -797,7 +829,7 @@ graphStatus TransOpWithoutReshapeFusionPass::TransOpFuseHandle(const ComputeGrap
     return GRAPH_SUCCESS;
   }
 
-  if ((fusion_op_count != kInvalidFusionOpCount) && (fusion_op_count < transop_num_count_[index])) {
+  if ((fusion_op_count > 0) && (fusion_op_count < transop_num_count_[index])) {
     GeTensorDesc out_desc;
     GeTensorDesc in_desc;
     GetBeginOutDescAndEndInDesc(index, out_desc, in_desc);

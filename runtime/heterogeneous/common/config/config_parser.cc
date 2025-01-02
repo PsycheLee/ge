@@ -15,6 +15,7 @@
 #include "framework/common/debug/ge_log.h"
 #include "common/debug/log.h"
 #include "common/utils/process_utils.h"
+#include "common/subprocess/subprocess_manager.h"
 #include "json_parser.h"
 #include "common/utils/deploy_location.h"
 #include "deploy/resource/device_info.h"
@@ -331,7 +332,11 @@ Status ConfigParser::InitAllNodeConfig(const std::vector<ClusterConfig> &cluster
         const auto device_id = new_node.device_list[0].device_id;
         (void) rtGetDeviceCapability(device_id, RT_MODULE_TYPE_SYSTEM, FEATURE_TYPE_MEMQ_EVENT_CROSS_DEV,
                                      &support_host_flowgw);
-        GEEVENT("Check has host flowgw success, support_flowgw = %d.", support_host_flowgw);
+        bool has_flowgw = false;
+        GE_CHK_STATUS_RET(SubprocessManager::HasFlowGw(has_flowgw), "Failed to check has flowgw");
+        GEEVENT("Check has host flowgw success, support_flowgw = %d, has_flowgw = %d.",
+                support_host_flowgw, static_cast<int32_t>(has_flowgw));
+        support_host_flowgw = static_cast<int32_t>((support_host_flowgw != 0) && has_flowgw);
       }
       GE_CHK_STATUS_RET(CheckProtocolType(protocol), "Failed to check protocol.");
       GE_CHK_STATUS_RET(InitNodeResourceType(node_type_to_node_resource_type,

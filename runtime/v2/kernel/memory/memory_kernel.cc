@@ -29,6 +29,8 @@
 #include "exe_graph/runtime/gert_tensor_data.h"
 #include "runtime/gert_api.h"
 #include "exe_graph/runtime/tensor_data_utils.h"
+#include "common/model/external_allocator_manager.h"
+#include "graph/manager/active_memory_allocator.h"
 
 namespace gert {
 namespace kernel {
@@ -687,5 +689,84 @@ ge::graphStatus EmptyTensorData(KernelContext *context) {
 }
 
 REGISTER_KERNEL(EmptyTensorData).RunFunc(EmptyTensorData).OutputsCreator(AllocOutputTensorData);
+
+ge::graphStatus GetUserAllocatorOrFixedBaseAllocator(KernelContext *context) {
+  auto allocator_chain = context->GetOutput(0U);
+  GE_ASSERT_NOTNULL(allocator_chain);
+  const auto placement = context->GetInputValue<TensorPlacement>(
+      static_cast<size_t>(GerUserAllocatorOrFixedBaseAllocatorInputs::kPlacement));
+  GE_ASSERT_TRUE((placement == kOnDeviceHbm) || (placement == kOnDeviceP2p),
+                 "placement[%s] is invalid, only support %s and %s",
+                 GetPlacementStr(placement), GetPlacementStr(kOnDeviceHbm), GetPlacementStr(kOnDeviceP2p));
+  const rtMemType_t memory_type = placement == kOnDeviceHbm ? RT_MEMORY_HBM : RT_MEMORY_P2P_DDR;
+  const auto session_id_ptr = context->GetInputPointer<uint64_t>(
+      static_cast<size_t>(GerUserAllocatorOrFixedBaseAllocatorInputs::kSessionId));
+  GE_CHECK_NOTNULL(session_id_ptr);
+
+  /*
+   * 用户注册进来的allocator，还有HybridModelRtV2Executor中创建的allocator，凡是通过gert::ModelExecuteArg::external_allocator
+   * 传进来都会被认为是外置allocator。这里需要判断用户注册进来的allocator
+   *
+   * 优先使用用户注册的allocator
+   */
+  const auto stream = context->GetInputValue<rtStream_t>(static_cast<size_t>(
+      GerUserAllocatorOrFixedBaseAllocatorInputs::kStream));
+  if (stream != nullptr) {
+    const auto external_allocator = ge::ExternalAllocatorManager::GetExternalAllocator(stream);
+    if ((placement == kOnDeviceHbm) && (external_allocator != nullptr)) {
+      allocator_chain->Set(external_allocator.get(), nullptr);
+      KERNEL_TRACE("[MEM]get external allocator, skip create fixed base expandable allocator, stream: %p", stream);
+      return ge::GRAPH_SUCCESS;
+    }
+  }
+
+  // 使用固定地址，内存大小可扩展的allocator
+  int32_t device_id = 0;
+  rtGetDevice(&device_id);
+  ge::Allocator *allocator = ge::SessionMemAllocator<ge::FixedBaseExpandableAllocator>::Instance().GetMemAllocator(
+      *session_id_ptr, device_id, memory_type).get();
+  GE_ASSERT_NOTNULL(allocator);
+  allocator_chain->Set(allocator, nullptr);
+  KERNEL_TRACE("[MEM]ger or create fixed base expandable allocator, device_id: %d, session_id: %llu, placement: %s",
+               device_id, *session_id_ptr, GetPlacementStr(placement));
+  return ge::GRAPH_SUCCESS;
+}
+
+REGISTER_KERNEL(GetUserAllocatorOrFixedBaseAllocator).RunFunc(GetUserAllocatorOrFixedBaseAllocator);
+
+ge::graphStatus AllocFixedFeatureMemory(KernelContext *context) {
+  const auto tensor_size = context->GetInputValue<size_t>(static_cast<size_t>(AllocFixedFeatureMemoryInputs::kSize));
+  auto gert_tensor_data = context->GetOutputPointer<GertTensorData>(0U);
+  KERNEL_CHECK_NOTNULL(gert_tensor_data);
+
+  auto allocator = context->GetInputValue<ge::Allocator *>(
+      static_cast<int32_t>(AllocFixedFeatureMemoryInputs::kAllocator));
+  GE_ASSERT_NOTNULL(allocator);
+  auto mem_block = allocator->Malloc(tensor_size);
+  KERNEL_CHECK((mem_block != nullptr) && (mem_block->GetAddr() != nullptr), "allocator malloc %zu failed.",
+               tensor_size);
+  gert_tensor_data->MutableTensorData() = TensorUtils::ToTensorData(mem_block, mem_block->GetSize(), kOnDeviceHbm);
+  KERNEL_TRACE("[MEM] alloc fixed_feature_memory, block: %p, addr: %p, size %zu",
+               mem_block, mem_block->GetAddr(), tensor_size);
+  return ge::GRAPH_SUCCESS;
+}
+
+REGISTER_KERNEL(AllocFixedFeatureMemory)
+    .RunFunc(AllocFixedFeatureMemory)
+    .OutputsCreator(AllocOutputTensorData)
+    .ConcurrentCriticalSectionKey(kKernelUseMemory);
+
+ge::graphStatus FreeFixedFeatureMemory(KernelContext *context) {
+  auto gert_tensor_data = context->GetInputValue<GertTensorData *>(
+      static_cast<int32_t>(FreeFixedFeatureMemoryInputs::kGertTensorData));
+  GE_ASSERT_NOTNULL(gert_tensor_data);
+  KERNEL_TRACE("[MEM] free fixed_feature_memory, addr: %p", gert_tensor_data->GetAddr());
+  (void)gert_tensor_data->MutableTensorData().Free();
+  return ge::GRAPH_SUCCESS;
+}
+
+REGISTER_KERNEL(FreeFixedFeatureMemory)
+    .RunFunc(FreeFixedFeatureMemory)
+    .ConcurrentCriticalSectionKey(kKernelUseMemory);
 }  // namespace kernel
 }  // namespace gert

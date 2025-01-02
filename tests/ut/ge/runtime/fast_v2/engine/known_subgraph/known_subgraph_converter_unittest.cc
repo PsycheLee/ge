@@ -363,7 +363,7 @@ TEST_F(KnownSubgraphNodeConverterUT, KnownSubgraph_WithFixedFeatureMem_ConvertSu
   auto ge_root_model = builder.AddTaskDef("Add", AiCoreTaskDefFaker("AddStubBin").WithHandle()).BuildGeRootModel();
   uint64_t mem;
   ge_root_model->MutableFixedFeatureMemory().insert(
-      {RT_MEMORY_HBM, {RT_MEMORY_HBM, &mem, sizeof(mem), true, false, nullptr}});
+      {RT_MEMORY_HBM, {RT_MEMORY_HBM, &mem, sizeof(mem), true, false, false, 0U, nullptr}});
 
   auto space_registry = std::make_shared<gert::OpImplSpaceRegistry>();
   ASSERT_NE(space_registry, nullptr);
@@ -414,7 +414,7 @@ TEST_F(KnownSubgraphNodeConverterUT, KnownSubgraph_WithFixedFeatureMemory_AddrNu
   GeModelBuilder builder(graph);
   auto ge_root_model = builder.AddTaskDef("Add", AiCoreTaskDefFaker("AddStubBin").WithHandle()).BuildGeRootModel();
   ge_root_model->MutableFixedFeatureMemory().insert(
-      {RT_MEMORY_P2P_DDR, {RT_MEMORY_P2P_DDR, nullptr, 0U, true, false, nullptr}});
+      {RT_MEMORY_P2P_DDR, {RT_MEMORY_P2P_DDR, nullptr, 0U, true, false, false, 0U, nullptr}});
 
   auto space_registry = std::make_shared<gert::OpImplSpaceRegistry>();
   ASSERT_NE(space_registry, nullptr);
@@ -496,6 +496,58 @@ TEST_F(KnownSubgraphNodeConverterUT, KnownSubgraph_WithFixedFeatureMemory_AddrNu
 }
 
 /*
+ * 1 需要p2p fixed内存，用户没有指定，需要在init图中申请
+ * 2 hbm没有这个类型的fixed内存， 不需要在init图中申请
+ */
+TEST_F(KnownSubgraphNodeConverterUT, KnownSubgraph_WithFixedFeatureMemory_UseFixedBaseExpandableAllocator) {
+  mmSetEnv("GE_USE_STATIC_MEMORY", "4", 1);
+  auto graph = ShareGraph::BuildWithKnownSubgraph();
+  graph->TopologicalSorting();
+  GeModelBuilder builder(graph);
+  auto ge_root_model = builder.AddTaskDef("Add", AiCoreTaskDefFaker("AddStubBin").WithHandle()).BuildGeRootModel();
+
+  for (const auto &name_to_model : ge_root_model->GetSubgraphInstanceNameToModel()) {
+    const auto &ge_model_temp = name_to_model.second;
+
+    size_t p2p_size = 64;
+    (void)AttrUtils::SetInt(ge_model_temp, ATTR_MODEL_P2P_MEMORY_SIZE, p2p_size);
+  }
+
+  auto space_registry = std::make_shared<gert::OpImplSpaceRegistry>();
+  ASSERT_NE(space_registry, nullptr);
+  gert::DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(space_registry);
+
+  bg::ValueHolder::PopGraphFrame();  // 不需要BgTest自带的Frame
+  auto exe_graph = ModelConverter().ConvertGeModelToExecuteGraph(ge_root_model);
+  ASSERT_NE(exe_graph, nullptr);
+  ASSERT_EQ(3, exe_graph->GetDirectNodesSize());
+
+  auto init_graph =
+      ge::FastNodeUtils::GetSubgraphFromNode(ge::ExecuteGraphUtils::FindFirstNodeMatchType(exe_graph.get(), "Init"), 0);
+  ASSERT_NE(init_graph, nullptr);
+  auto deinit_graph =
+      ge::FastNodeUtils::GetSubgraphFromNode(ge::ExecuteGraphUtils::FindFirstNodeMatchType(exe_graph.get(), "DeInit"), 0);
+  ASSERT_NE(deinit_graph, nullptr);
+
+  EXPECT_NE(ge::ExecuteGraphUtils::FindFirstNodeMatchType(init_graph, "GetUserAllocatorOrFixedBaseAllocator"), nullptr);
+  EXPECT_NE(ge::ExecuteGraphUtils::FindFirstNodeMatchType(init_graph, "AllocFixedFeatureMemory"), nullptr);
+  EXPECT_NE(ge::ExecuteGraphUtils::FindFirstNodeMatchType(deinit_graph, "FreeFixedFeatureMemory"), nullptr);
+  EXPECT_EQ(GetNodeTypeCount(init_graph, "EmptyTensorData"), 1U);
+
+  GertRuntimeStub runtime_stub;
+  runtime_stub.GetKernelStub().StubTiling();
+
+  auto model_executor = ModelV2Executor::Create(exe_graph, ge_root_model);
+  ASSERT_NE(model_executor, nullptr);
+
+  EXPECT_EQ(model_executor->Load(), ge::GRAPH_SUCCESS);
+  EXPECT_EQ(model_executor->UnLoad(), ge::GRAPH_SUCCESS);
+  gert::DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(nullptr);
+  ge::GetThreadLocalContext().SetGraphOption({{}});
+  mmSetEnv("GE_USE_STATIC_MEMORY", "0", 1);
+}
+
+/*
  * 1 hbm 用户指定了地址， 不需要在init图中申请
  * 2 p2p 没有这个类型的fixed内存， 不需要在init图中申请
  */
@@ -505,7 +557,7 @@ TEST_F(KnownSubgraphNodeConverterUT, KnownSubgraph_WithFixedFeatureMemory_AddrNo
   GeModelBuilder builder(graph);
   auto ge_root_model = builder.AddTaskDef("Add", AiCoreTaskDefFaker("AddStubBin").WithHandle()).BuildGeRootModel();
   int8_t mem[64];
-  ge_root_model->MutableFixedFeatureMemory().insert({RT_MEMORY_HBM, {RT_MEMORY_HBM, &mem, 64, true, false, nullptr}});
+  ge_root_model->MutableFixedFeatureMemory().insert({RT_MEMORY_HBM, {RT_MEMORY_HBM, &mem, 64, true, false, false, 0U, nullptr}});
 
   for (const auto &name_to_model : ge_root_model->GetSubgraphInstanceNameToModel()) {
     const auto &ge_model_temp = name_to_model.second;

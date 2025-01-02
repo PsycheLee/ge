@@ -38,7 +38,6 @@ KernelStatus PriorityTopologicalExecute(void *arg) {
   }
 
   Node *node;
-  size_t schedule_count = 0;
   while ((node = (Node *) (PopQueue(execution_data->ready_queue))) != NULL) {
     KernelStatus ret = node->func(&node->context);
     if (ret != 0) {
@@ -53,7 +52,6 @@ KernelStatus PriorityTopologicalExecute(void *arg) {
         execution_data->node_indegrees[node_id] = execution_data->node_indegrees_backup[node_id];
       }
     }
-    ++schedule_count;
   }
   return kStatusSuccess;
 }
@@ -71,7 +69,6 @@ KernelStatus PriorityTopologicalExecuteWithCallback(int sub_graph_type, void *ar
 
   Node *node;
   es->callback(sub_graph_type, es->arg, kModelStart, NULL, kStatusSuccess);
-  size_t schedule_count = 0U;
   while ((node = (Node *)(PopQueue(execution_data->ready_queue))) != NULL) {
     es->callback(sub_graph_type, es->arg, kExecuteStart, node, kStatusSuccess);
     KernelStatus ret = node->func(&node->context);
@@ -89,7 +86,6 @@ KernelStatus PriorityTopologicalExecuteWithCallback(int sub_graph_type, void *ar
         execution_data->node_indegrees[node_id] = execution_data->node_indegrees_backup[node_id];
       }
     }
-    ++schedule_count;
   }
   es->callback(sub_graph_type, es->arg, kModelEnd, NULL, kStatusSuccess);
   return kStatusSuccess;

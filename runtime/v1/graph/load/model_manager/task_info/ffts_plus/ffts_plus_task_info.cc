@@ -398,7 +398,7 @@ Status FftsPlusTaskInfo::UpdateHostArgs(const std::vector<uint64_t> &active_mem_
 }
 
 Status FftsPlusTaskInfo::Distribute() {
-  GELOGI("FftsPlusTaskInfo Distribute Start.");
+  GELOGI("FftsPlusTaskInfo %s Distribute Start.", op_desc_->GetNamePtr());
   const TaskProfGuarder prof_guarder(this);
 
   // 只有mix l2算子支持l0 exception dump, ffts+场景不走该流程

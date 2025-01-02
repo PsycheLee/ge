@@ -1154,7 +1154,7 @@ TEST_F(CannProfilerUT, ProfilingForDfxExtendInfo) {
 
   auto executor = ModelV2Executor::Create(exe_graph, root_model);
   ASSERT_NE(executor, nullptr);
-  
+
   bg::BufferPool buffer_pool;
   bg::BufferPool dfx_extend_infos;
   size_t buffer_size;
@@ -1166,7 +1166,7 @@ TEST_F(CannProfilerUT, ProfilingForDfxExtendInfo) {
 
   const auto compute_graph =
       exe_graph->TryGetExtAttr("_compute_graph", std::make_shared<ge::ComputeGraph>("Invalid"));
-      
+
   const auto &nodes = compute_graph->GetAllNodes();
 
   for (size_t i = 0UL; i < nodes.size() - 2; ++i) {
@@ -1190,7 +1190,7 @@ TEST_F(CannProfilerUT, ProfilingForDfxExtendInfo) {
     (void)ge::AttrUtils::SetStr(op_desc, "_data_prof_name_vwrite back_idx", "test_wback");
     (void)ge::AttrUtils::SetInt(op_desc, "_data_prof_typewrite back_idx", 1);
   }
-  
+
   //最后一个节点，不设CMO属性
   const auto &node_last = nodes.at(nodes.size() - 1);
   const auto &op_desc_last = node_last->GetOpDesc();
@@ -1223,10 +1223,10 @@ TEST_F(CannProfilerUT, ProfilingForDfxExtendInfo) {
   ExeGraphSerializer(*frame).SetComputeGraph(compute_graph).SerializeDfxExtendInfo(dfx_extend_infos, buffer_pool);
   auto buffer = dfx_extend_infos.Serialize(buffer_size);
   ge::AttrUtils::SetZeroCopyBytes(exe_graph, "DfxExtendInfo", ge::Buffer::CopyFrom(buffer.get(), buffer_size));
-  
+
   buffer = buffer_pool.Serialize(buffer_size);
   ge::AttrUtils::SetZeroCopyBytes(exe_graph, "buffer", ge::Buffer::CopyFrom(buffer.get(), buffer_size));
-  
+
   ge::Buffer buffer_test;
   ge::AttrUtils::GetZeroCopyBytes(exe_graph, "DfxExtendInfo", buffer_test);
   auto dfx_extend_infos_test = reinterpret_cast<const ContinuousBuffer *>(buffer_test.GetData());
@@ -1249,9 +1249,9 @@ TEST_F(CannProfilerUT, ProfilingForDfxExtendInfo) {
   EXPECT_EQ(const_cast<DfxExtendInfo*>(dfx_extend_info_last_two)->GetCtxIdsNum(), 0);
   ASSERT_EQ(const_cast<DfxExtendInfo*>(dfx_extend_info_last_two)->GetCtxIdAddr(0), nullptr);
   ASSERT_EQ(const_cast<DfxExtendInfo*>(dfx_extend_info_last_two)->GetPreCmoCtxSizeAddr(), nullptr);
-  
 
-  
+
+
   EXPECT_EQ(profiler->InitForCannDevice(execution_data), ge::SUCCESS);
 
 for (size_t i = 0UL; i < nodes.size(); ++i) {
@@ -1415,5 +1415,57 @@ TEST_F(CannProfilerUT, InitProfiler_Aiv_SetEngineType) {
   profiler.SetEngineType("LaunchKernelWithHandle", reinterpret_cast<DfxExtendInfo *>(dfx_extend_info.get()),
                          prof_extend_info);
   EXPECT_EQ(prof_extend_info.engine_type, static_cast<uint32_t>(MSPROF_GE_TASK_TYPE_AIV));
+}
+
+TEST_F(CannProfilerUT, BaseExecutorProfiler_InitNameAndTypeWithHash) {
+  ExecutionData execution_data{};
+  std::vector<ProfExtendInfo> prof_extend_infos;
+  BaseExecutorProfiler profiler;
+  Node node{};
+  Node *nodes[] = {&node};
+  execution_data.base_ed.node_num = 1;
+  execution_data.base_ed.nodes = nodes;
+
+  // Test case 1: Success,  1 node and node.context.kernel_extend_info is null
+  profiler.InitNameAndTypeWithHash(execution_data, prof_extend_infos);
+
+  uint8_t holder1[sizeof(KernelExtendInfo)];
+  node.context.kernel_extend_info = holder1;
+  auto extend_info = reinterpret_cast<KernelExtendInfo *>(holder1);
+
+  // Test case 2: Failure, 1 node and node_id is invalid
+  node.node_id = 2;
+  EXPECT_NE(profiler.InitNameAndTypeWithHash(execution_data, prof_extend_infos), ge::SUCCESS);
+
+  // Test case 3: Success, 1 node and node.context.compute_node_info is null
+  const char *unknown_node_name = "UnknownNodeName";
+  const size_t invalid_hash_id = 0UL;
+  node.node_id = 0;
+  extend_info->SetKernelType("^INVALID^");
+  EXPECT_EQ(profiler.InitNameAndTypeWithHash(execution_data, prof_extend_infos), ge::SUCCESS);
+  EXPECT_EQ(prof_extend_infos[0].kernel_type_idx, invalid_hash_id);
+  EXPECT_EQ(prof_extend_infos[0].node_type_idx, MsprofGetHashId(unknown_node_name, strlen(unknown_node_name)));
+  EXPECT_EQ(prof_extend_infos[0].node_name_idx, MsprofGetHashId(unknown_node_name, strlen(unknown_node_name)));
+  EXPECT_EQ(prof_extend_infos[0].origin_name_hash_for_hash, UINT64_MAX);
+  prof_extend_infos.clear();
+
+  // Test case 4: Success, 1 node and node.context.compute_node_info is not null
+  const char *origin_name = "TestNode_1";
+  const char *node_name = "TestNode_1_AtomicClean";
+  const char *node_type = "NodeType_Test";
+  const char *kernel_type = "ModelExecute";
+  uint8_t holder2[sizeof(ComputeNodeInfo)];
+  auto compute_node_info = reinterpret_cast<ComputeNodeInfo *>(holder2);
+  compute_node_info->SetNodeType(node_type);
+  compute_node_info->SetNodeName(node_name);
+  extend_info->SetKernelType(kernel_type);
+  node.context.compute_node_info = holder2;
+
+  EXPECT_EQ(profiler.InitNameAndTypeWithHash(execution_data, prof_extend_infos), ge::SUCCESS);
+  EXPECT_EQ(prof_extend_infos[0].kernel_type_idx, MsprofGetHashId(kernel_type, strlen(kernel_type)));
+  EXPECT_EQ(prof_extend_infos[0].node_type_idx, MsprofGetHashId(node_type, strlen(node_type)));
+  EXPECT_EQ(prof_extend_infos[0].node_name_idx, MsprofGetHashId(node_name, strlen(node_name)));
+  EXPECT_EQ(prof_extend_infos[0].origin_name_hash_for_hash, MsprofGetHashId(origin_name, strlen(origin_name)));
+  prof_extend_infos.clear();
 }
 }  // namespace gert
