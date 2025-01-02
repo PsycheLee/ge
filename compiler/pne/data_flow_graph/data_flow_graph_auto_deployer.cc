@@ -12,6 +12,7 @@
 #include "framework/common/util.h"
 #include "framework/common/types.h"
 #include "common/checker.h"
+#include "common/string_util.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/ge_context.h"
 #include "graph/flow_graph/data_flow_attr_define.h"
@@ -26,23 +27,34 @@ constexpr const char *ATTR_NAME_DATA_FLOW_PROCESS_POINT_RELEASE_PKG = "_dflow_pr
 constexpr const char *ATTR_NAME_DATA_FLOW_COMPILER_RESULT = "_dflow_compiler_result";
 constexpr const char *ATTR_NAME_DATA_FLOW_HEAVY_LOAD = "_dflow_heavy_load";
 constexpr const char *ATTR_NAME_FLOW_ATTR_FLOW_NODE_ALIAS = "_flow_attr_flow_node_alias";
-// used for config deploy info by json, now it is in experiment.
-constexpr const char *OPTION_DATA_FLOW_DEPLOY_INFO_PATH = "ge.experiment.data_flow_deploy_info_path";
 constexpr const char *ATTR_NAME_DATA_FLOW_DEVICE_MEM_CFG = "_dflow_logic_device_memory_config";
 constexpr const char *ATTR_NAME_DATA_FLOW_DYNAMIC_SCHEDULE_CFG = "dynamic_schedule_enable";
+constexpr const char *ATTR_NAME_DATA_FLOW_INVOKE_DEPLOY_INFOS = "_invoke_deploy_infos";
+constexpr const char *ATTR_NAME_DATA_FLOW_SUB_DATA_FLOW_DEPLOY_INFOS = "_sub_data_flow_deploy_infos";
+constexpr const char *kDeployInfoFile = "deploy_info_file";
 }  // namespace
 
-Status DataFlowGraphAutoDeployer::AutoDeployDataFlowGraph(const DataFlowGraph &data_flow_graph) {
+Status DataFlowGraphAutoDeployer::AutoDeployDataFlowGraph(const DataFlowGraph &data_flow_graph,
+                                                          const std::string &deploy_info_path) {
   const auto &root_graph = data_flow_graph.GetRootGraph();
   GE_CHECK_NOTNULL(root_graph);
   std::map<std::string, std::pair<std::string, std::string>> deploy_logic_device_map;
+  // key:flow_node_name; value:vector of invoke names
+  std::map<std::string, std::vector<std::string>> invoke_deploy_map;
   // key device_id; value: std_mem && shared_mem
   std::map<std::string, std::pair<uint32_t, uint32_t>> device_id_to_mem_cfg;
   bool dynamic_schedule_enable = false;
-  GE_CHK_STATUS_RET(GetConfigDeployInfo(deploy_logic_device_map, device_id_to_mem_cfg, dynamic_schedule_enable),
+  std::string logic_device_id;
+  std::string redundant_logic_device_id;
+  GE_CHK_STATUS_RET(GetConfigDeployInfo(deploy_logic_device_map, device_id_to_mem_cfg, dynamic_schedule_enable,
+                                        invoke_deploy_map, deploy_info_path),
                                         "Get data flow config deploy info failed.");
   (void)root_graph->SetExtAttr(ATTR_NAME_DATA_FLOW_DEVICE_MEM_CFG, device_id_to_mem_cfg);
-  (void)AttrUtils::SetBool(root_graph, ATTR_NAME_DATA_FLOW_DYNAMIC_SCHEDULE_CFG, dynamic_schedule_enable);
+  if (data_flow_graph.IsRootDataFlow()) {
+    (void)AttrUtils::SetBool(root_graph, ATTR_NAME_DATA_FLOW_DYNAMIC_SCHEDULE_CFG, dynamic_schedule_enable);
+  }
+  (void)AttrUtils::GetStr(root_graph, ATTR_NAME_LOGIC_DEV_ID, logic_device_id);
+  (void)AttrUtils::GetStr(root_graph, ATTR_NAME_REDUNDANT_LOGIC_DEV_ID, redundant_logic_device_id);
   for (const NodePtr &node : root_graph->GetDirectNode()) {
     if (node->GetType() != FLOWNODE) {
       continue;
@@ -51,36 +63,25 @@ Status DataFlowGraphAutoDeployer::AutoDeployDataFlowGraph(const DataFlowGraph &d
     GE_CHECK_NOTNULL(op_desc);
     bool is_heavy_load = false;
     (void)AttrUtils::GetBool(op_desc, ATTR_NAME_DATA_FLOW_HEAVY_LOAD, is_heavy_load);
-    std::string deploy_node_name;
-    (void)AttrUtils::GetStr(op_desc, ATTR_NAME_FLOW_ATTR_FLOW_NODE_ALIAS, deploy_node_name);
-    if (deploy_node_name.empty()) {
-      deploy_node_name = node->GetName();
-    }
-    GELOGI("get deploy node name[%s] success.", deploy_node_name.c_str());
-    std::string logic_device_id;
+    std::string node_deploy_name;
+    (void)GetNodeDeployName(data_flow_graph, op_desc, node_deploy_name, 0);
     if (!deploy_logic_device_map.empty()) {
-      auto find_ret = deploy_logic_device_map.find(deploy_node_name);
+      auto find_ret = deploy_logic_device_map.find(node_deploy_name);
       if (find_ret == deploy_logic_device_map.end()) {
-        constexpr const char *kExtAttrDeployAffinityNode = "_data_flow_deploy_affinity_node";
-        std::string deploy_affinity_node = op_desc->TryGetExtAttr(kExtAttrDeployAffinityNode, std::string(""));
-        if (deploy_affinity_node.empty()) {
-          GELOGE(FAILED, "node[%s] deploy info is not configured", node->GetName().c_str());
-          return FAILED;
-        }
-        find_ret = deploy_logic_device_map.find(deploy_affinity_node);
-        if (find_ret == deploy_logic_device_map.end()) {
-          GELOGE(FAILED, "node[%s] deploy affinity node[%s] deploy info is not configured", node->GetName().c_str(),
-                 deploy_affinity_node.c_str());
-          return FAILED;
-        }
+        GELOGE(FAILED, "node[%s]'s deploy info is not configured, deploy name %s", node->GetName().c_str(),
+               node_deploy_name.c_str());
+        return FAILED;
       }
       logic_device_id = find_ret->second.first;
+      redundant_logic_device_id = find_ret->second.second;
+    }
+
+    if (!logic_device_id.empty() || !redundant_logic_device_id.empty()) {
       GE_CHK_BOOL_RET_STATUS(AttrUtils::SetStr(op_desc, ATTR_NAME_LOGIC_DEV_ID, logic_device_id), FAILED,
                              "set attr[%s] to node[%s] failed", ATTR_NAME_LOGIC_DEV_ID.c_str(),
                              node->GetName().c_str());
       GELOGI("set attr[%s] value[%s] for node[%s] success.", ATTR_NAME_LOGIC_DEV_ID.c_str(), logic_device_id.c_str(),
              node->GetName().c_str());
-      const auto redundant_logic_device_id = find_ret->second.second;
       GE_CHK_BOOL_RET_STATUS(AttrUtils::SetStr(op_desc, ATTR_NAME_REDUNDANT_LOGIC_DEV_ID,
                                                redundant_logic_device_id),
                              FAILED,
@@ -134,8 +135,76 @@ Status DataFlowGraphAutoDeployer::AutoDeployDataFlowGraph(const DataFlowGraph &d
     GE_CHK_BOOL_RET_STATUS(AttrUtils::SetNamedAttrs(op_desc, ATTR_NAME_DATA_FLOW_COMPILER_RESULT, compile_results),
                            FAILED, "Set node[%s]'s attr[%s] failed.", node->GetName().c_str(),
                            ATTR_NAME_DATA_FLOW_COMPILER_RESULT);
+    auto iter = invoke_deploy_map.find(node_deploy_name);
+    if (iter != invoke_deploy_map.end()) {
+      std::vector<std::string> invoke_deploy_infos;
+      const auto &invoke_names = iter->second;
+      (void)GetInvokeDeployInfos(invoke_names, deploy_logic_device_map, invoke_deploy_infos);
+      GE_CHK_BOOL_RET_STATUS(AttrUtils::SetListStr(op_desc, ATTR_NAME_DATA_FLOW_INVOKE_DEPLOY_INFOS,
+                             invoke_deploy_infos), FAILED,
+                             "set attr[%s] to node[%s] failed", ATTR_NAME_DATA_FLOW_INVOKE_DEPLOY_INFOS,
+                             node->GetName().c_str());
+      GELOGI("set attr[%s] size[%zu] for node[%s] success.", ATTR_NAME_DATA_FLOW_INVOKE_DEPLOY_INFOS,
+             invoke_deploy_infos.size(), node->GetName().c_str());
+    }
   }
 
+  return SUCCESS;
+}
+
+Status DataFlowGraphAutoDeployer::GetNodeDeployName(const DataFlowGraph &data_flow_graph,
+                                                    const OpDescPtr &op_desc,
+                                                    std::string &node_deploy_name,
+                                                    int32_t depth) {
+  constexpr int32_t kMaxDepth = 16;
+  if (depth >= kMaxDepth) {
+    GELOGE(FAILED, "Depth limit (%d) reached.", depth);
+    return FAILED;
+  }
+  constexpr const char *kExtAttrDeployAffinityNode = "_data_flow_deploy_affinity_node";
+  std::string node_affinity_name = op_desc->TryGetExtAttr(kExtAttrDeployAffinityNode, std::string(""));
+  if (!node_affinity_name.empty()) {
+    const auto &root_graph = data_flow_graph.GetRootGraph();
+    GE_CHECK_NOTNULL(root_graph);
+    const auto affinity_node = root_graph->FindNode(node_affinity_name);
+    GE_CHECK_NOTNULL(affinity_node);
+    return GetNodeDeployName(data_flow_graph, affinity_node->GetOpDesc(), node_deploy_name, depth + 1);
+  }
+
+  (void)AttrUtils::GetStr(op_desc, ATTR_NAME_FLOW_ATTR_FLOW_NODE_ALIAS, node_deploy_name);
+  if (!node_deploy_name.empty()) {
+    GELOGI("Get node[%s] deploy name[%s] success", op_desc->GetName().c_str(), node_deploy_name.c_str());
+    return SUCCESS;
+  }
+
+  node_deploy_name = op_desc->GetName();
+  const auto &root_graph = data_flow_graph.GetRootGraph();
+  GE_CHECK_NOTNULL(root_graph);
+  if (!data_flow_graph.IsRootDataFlow()) {
+    if (!StringUtils::StartWith(node_deploy_name, root_graph->GetName())) {
+      GELOGE(FAILED, "Data flow graph name %s is not the prefix of the node %s", root_graph->GetName().c_str(),
+             node_deploy_name.c_str());
+      return FAILED;
+    }
+    node_deploy_name.erase(0, root_graph->GetName().length() + 1);
+  }
+  GELOGI("Get deploy node deploy name[%s] success", node_deploy_name.c_str());
+  return SUCCESS;
+}
+
+Status DataFlowGraphAutoDeployer::GetInvokeDeployInfos(const std::vector<std::string> &invoke_names,
+           const std::map<std::string, std::pair<std::string, std::string>> &deploy_logic_device_map,
+           std::vector<std::string> &invoke_deploy_infos) {
+  for (const auto &invoke_name : invoke_names) {
+    auto find_ret = deploy_logic_device_map.find(invoke_name);
+    if (find_ret == deploy_logic_device_map.end()) {
+      GELOGW("Invoke subgraph[%s] deploy info is not found", invoke_name.c_str());
+      continue;
+    }
+
+    std::string deploy_info = invoke_name + "@" + find_ret->second.first + ";" + find_ret->second.second;
+    invoke_deploy_infos.emplace_back(deploy_info);
+  }
   return SUCCESS;
 }
 
@@ -402,12 +471,13 @@ Status DataFlowGraphAutoDeployer::GetExpandLogicDeviceIds(const std::string &ori
 Status DataFlowGraphAutoDeployer::GetDeployLogicDeviceFromBatchInfo(
     std::map<std::string, std::pair<std::string, std::string>> &deploy_logic_device_map,
     std::set<std::string> &logic_device_ids,
+    std::map<std::string, std::vector<std::string>> &invoke_deploy_map,
     const std::vector<CompileConfigJson::FlowNodeBatchDeployInfo> &batch_deploy_info_list,
-    const bool dynamic_schedule_enable, const std::string &deploy_info_path) {
+    const bool dynamic_schedule_enable) {
   for (const auto &batch_deploy_info : batch_deploy_info_list) {
     for (const auto &flow_node : batch_deploy_info.flow_node_list) {
       if (deploy_logic_device_map.count(flow_node) > 0U) {
-        GELOGE(FAILED, "flow_node_name[%s] repeat config in file[%s].", flow_node.c_str(), deploy_info_path.c_str());
+        GELOGE(FAILED, "flow_node_name[%s] repeat config.", flow_node.c_str());
         return FAILED;
       }
       auto &deploy_logic_device = deploy_logic_device_map[flow_node];
@@ -422,6 +492,18 @@ Status DataFlowGraphAutoDeployer::GetDeployLogicDeviceFromBatchInfo(
           deploy_logic_device.first.append(deploy_logic_device.second);
         }
       }
+      for (const auto &invoke_node : batch_deploy_info.invoke_deploy_infos) {
+        auto &invoke_deploy_device = deploy_logic_device_map[invoke_node.invoke_name];
+        if (!invoke_node.deploy_info_file.empty()) {
+          invoke_deploy_device.first = kDeployInfoFile;
+          invoke_deploy_device.second = invoke_node.deploy_info_file;
+        } else {
+          invoke_deploy_device.first = invoke_node.logic_device_list.empty() ? "" : invoke_node.logic_device_list;
+          invoke_deploy_device.second = invoke_node.redundant_logic_device_list.empty() ? "" :
+                                        invoke_node.redundant_logic_device_list;
+        }
+        invoke_deploy_map[flow_node].emplace_back(invoke_node.invoke_name);
+      }
     }
   }
   return SUCCESS;
@@ -429,37 +511,48 @@ Status DataFlowGraphAutoDeployer::GetDeployLogicDeviceFromBatchInfo(
 
 Status DataFlowGraphAutoDeployer::GetConfigDeployInfo(
   std::map<std::string, std::pair<std::string, std::string>> &deploy_logic_device_map,
-  std::map<std::string, std::pair<uint32_t, uint32_t>> &device_id_to_mem_cfg, bool &dynamic_schedule_enable) {
-  std::string deploy_info_path;
-  if (GetContext().GetOption(OPTION_DATA_FLOW_DEPLOY_INFO_PATH, deploy_info_path) != GRAPH_SUCCESS) {
-    GELOGD("data flow deploy info path option[%s] is not exist.", OPTION_DATA_FLOW_DEPLOY_INFO_PATH);
+  std::map<std::string, std::pair<uint32_t, uint32_t>> &device_id_to_mem_cfg, bool &dynamic_schedule_enable,
+  std::map<std::string, std::vector<std::string>> &invoke_deploy_map,
+  const std::string &deploy_info_str) {
+  // deploy_info_str: 1. kDeployInfoFile;file.json 2. logic_device_list;redundant_device_list
+  const auto pos = deploy_info_str.find_first_of(';');
+  if (deploy_info_str.empty() || (pos == std::string::npos)) {
+    GELOGD("Data flow deploy info path is not exist.");
     return SUCCESS;
   }
+  std::string deploy_info_file;
+  if ((deploy_info_str.substr(0U, pos) != kDeployInfoFile) || (pos == (deploy_info_str.length() - 1))) {
+    GELOGD("Data flow deploy info path is not valid");
+    return SUCCESS;
+  }
+  deploy_info_file = deploy_info_str.substr(pos + 1U);
+
   std::vector<CompileConfigJson::FlowNodeDeployInfo> deploy_info_list;
   std::vector<CompileConfigJson::FlowNodeBatchDeployInfo> batch_deploy_info_list;
   std::vector<CompileConfigJson::FlowNodeBatchMemCfg> mem_size_cfg;
+
   GE_CHK_STATUS_RET(
-      CompileConfigJson::ReadDeployInfoFromJsonFile(deploy_info_path, deploy_info_list,
+      CompileConfigJson::ReadDeployInfoFromJsonFile(deploy_info_file, deploy_info_list,
                                                     batch_deploy_info_list, mem_size_cfg, dynamic_schedule_enable),
-      "read deploy info json file failed, path=%s", deploy_info_path.c_str());
-  GELOGI("read deploy info from file[%s] success.", deploy_info_path.c_str());
+      "read deploy info json file failed, path=%s", deploy_info_file.c_str());
+  GELOGI("read deploy info from file[%s] success.", deploy_info_file.c_str());
+
   std::set<std::string> logic_device_ids;
   // expand and merge config.
   GE_CHK_STATUS_RET(ExpandRangeConfig(batch_deploy_info_list), "expand range config failed.");
   for (const auto &deploy_info : deploy_info_list) {
     if (deploy_logic_device_map.count(deploy_info.flow_node_name) > 0U) {
       GELOGE(FAILED, "flow_node_name[%s] repeat config in file[%s].", deploy_info.flow_node_name.c_str(),
-             deploy_info_path.c_str());
+             deploy_info_str.c_str());
       return FAILED;
     }
     deploy_logic_device_map[deploy_info.flow_node_name].first = deploy_info.logic_device_id;
     (void)logic_device_ids.insert(deploy_info.logic_device_id);
   }
   
-  GE_CHK_STATUS_RET(GetDeployLogicDeviceFromBatchInfo(deploy_logic_device_map, logic_device_ids,
-                                                      batch_deploy_info_list, dynamic_schedule_enable,
-                                                      deploy_info_path),
-                    "Get deploy logic device from batch info failed.");
+  GE_CHK_STATUS_RET(GetDeployLogicDeviceFromBatchInfo(deploy_logic_device_map, logic_device_ids, invoke_deploy_map,
+                                                      batch_deploy_info_list, dynamic_schedule_enable),
+                    "Get deploy logic device from batch info failed in file[%s].", deploy_info_str.c_str());
   GE_CHK_STATUS_RET(CheckAndProcessMemCfg(mem_size_cfg, logic_device_ids, device_id_to_mem_cfg),
                     "Check and process memory config failed.");
   return SUCCESS;
@@ -520,6 +613,48 @@ Status DataFlowGraphAutoDeployer::SetMemCfgRecord(const uint32_t &std_mem_size, 
   return SUCCESS;
 }
 
+Status DataFlowGraphAutoDeployer::ExpandDeployInfoStr(const std::string &deploy_info_str,
+                                                      bool is_sub_dataflow,
+                                                      std::string &resolved_logic_device_id_list,
+                                                      std::string &resolved_redundant_logic_device_id_list,
+                                                      bool &is_expand) {
+  if (deploy_info_str.empty()) {
+    return SUCCESS;
+  }
+
+  const auto deploy_infos = StringUtils::Split(deploy_info_str, ';');
+  std::string device_id_list;
+  std::string redundant_device_id_list;
+  if (!is_sub_dataflow && (deploy_infos[0] == kDeployInfoFile)) {
+    GELOGE(FAILED, "Get invalid config for setting deploy path[%s] for invoked nn.", deploy_info_str.c_str());
+    return FAILED;
+  }
+  if (deploy_infos[0] != kDeployInfoFile) {
+    device_id_list = deploy_infos[0];
+    redundant_device_id_list = deploy_infos[1];
+  }
+  if (!device_id_list.empty()) {
+    GE_CHK_STATUS_RET(GetExpandLogicDeviceIds(device_id_list,
+                                              resolved_logic_device_id_list),
+                      "GetExpandLogicDeviceIds failed, logic_device_list[%s]",
+                      device_id_list.c_str());
+    is_expand = true;
+  }
+  if (!redundant_device_id_list.empty()) {
+    GE_CHK_STATUS_RET(GetExpandLogicDeviceIds(redundant_device_id_list,
+                                              resolved_redundant_logic_device_id_list),
+                      "GetExpandLogicDeviceIds failed, redundant_logic_device_list[%s]",
+                      redundant_device_id_list.c_str());
+    is_expand = true;
+  }
+  GELOGI("Deploy info str %s logic devices list[%s] to [%s], redundant logic devices list[%s] to [%s]",
+         deploy_info_str.c_str(),
+         device_id_list.c_str(), resolved_logic_device_id_list.c_str(),
+         redundant_device_id_list.c_str(), resolved_redundant_logic_device_id_list.c_str());
+
+  return SUCCESS;
+}
+
 Status DataFlowGraphAutoDeployer::UpdateFlowNodeSubGraphDeployInfo(const OpDescPtr &flow_node_op_desc,
                                                                    const DataFlowGraph &graph) {
   GE_CHK_STATUS_RET_NOLOG(UpdateFlowNodeSubGraphDeployInfo(flow_node_op_desc, graph, false));
@@ -536,10 +671,21 @@ Status DataFlowGraphAutoDeployer::UpdateFlowNodeSubGraphDeployInfo(const OpDescP
   }
 
   std::string logic_device_id;
+  std::map<std::string, std::string> invoke_key_to_subgraph_name;
+  std::vector<std::string> subgraph_deploy_infos;
   if ((!AttrUtils::GetStr(flow_node_op_desc, attr_name, logic_device_id)) || logic_device_id.empty()) {
     GELOGD("flow node[%s] has not set logic device id, no need update, redundant flag[%d].",
       flow_node_op_desc->GetName().c_str(), static_cast<int32_t>(is_redundant));
     return SUCCESS;
+  }
+
+  (void)AttrUtils::GetListStr(flow_node_op_desc, ATTR_NAME_DATA_FLOW_INVOKE_DEPLOY_INFOS, subgraph_deploy_infos);
+  for (const auto &it : subgraph_deploy_infos) {
+    // invoke_name@deploy_info
+    const auto pos = it.find_first_of('@');
+    if (pos != std::string::npos) {
+      invoke_key_to_subgraph_name[it.substr(0U, pos)] = it.substr(pos + 1U);
+    }
   }
 
   const auto &node_loaded_models = graph.GetNodeLoadedModels();
@@ -567,11 +713,64 @@ Status DataFlowGraphAutoDeployer::UpdateFlowNodeSubGraphDeployInfo(const OpDescP
              logic_device_id.c_str(), subgraph->GetName().c_str(), assign_logic_device_id.c_str(),
              static_cast<int32_t>(is_redundant));
     }
+    if (!is_host && graph.IsInvokedGraph(subgraph->GetName())) {
+      // parent graph should be single instance
+      std::string subgraph_deploy_info = "";
+      const auto &invoke_key = graph.GetInvokedGraphKey(subgraph->GetName());
+      const auto &usr_invoke_key = graph.GetInvokedKeyOriginName(invoke_key);
+      auto iter = invoke_key_to_subgraph_name.find(usr_invoke_key);
+      if (iter != invoke_key_to_subgraph_name.end()) {
+        subgraph_deploy_info = iter->second;
+      }
+      GE_CHK_STATUS_RET(HandleInvokedSubgraph(subgraph, flow_node_op_desc->GetName(), subgraph_deploy_info,
+                        is_redundant, assign_logic_device_id), "handle subgraph [%s] deploy info failed",
+                        subgraph->GetName().c_str());
+    }
     GE_CHK_BOOL_RET_STATUS(AttrUtils::SetStr(subgraph, attr_name, assign_logic_device_id), FAILED,
                            "set attr[%s] to subgraph[%s] failed", attr_name.c_str(),
                            subgraph->GetName().c_str());
     GELOGI("set subgraph[%s] logic device id[%s], redundant flag[%d].",
            subgraph->GetName().c_str(), assign_logic_device_id.c_str(), static_cast<int32_t>(is_redundant));
+  }
+  return SUCCESS;
+}
+
+Status DataFlowGraphAutoDeployer::HandleInvokedSubgraph(const ComputeGraphPtr &subgraph, const std::string &op_name,
+                                                        const std::string &subgraph_deploy_info, bool is_redundant,
+                                                        std::string &assign_logic_device_id) {
+  const auto logic_dev_ids = StringUtils::Split(assign_logic_device_id, ',');
+  bool is_data_flow_graph = false;
+  (void)AttrUtils::GetBool(subgraph, dflow::ATTR_NAME_IS_DATA_FLOW_GRAPH, is_data_flow_graph);
+  if (is_data_flow_graph && (logic_dev_ids.size() > 1)) {
+    GELOGE(FAILED, "Subgraph[%s]'s parent node could not config multi instances", subgraph->GetName().c_str());
+    return FAILED;
+  }
+
+  std::string resolved_logic_device_id_list;
+  std::string resolved_redundant_logic_device_id_list;
+  bool is_expand = false;
+  GE_CHK_STATUS_RET(ExpandDeployInfoStr(subgraph_deploy_info, is_data_flow_graph, resolved_logic_device_id_list,
+                    resolved_redundant_logic_device_id_list, is_expand),
+                    "Get subgraph[%s] config deploy info failed.", subgraph->GetName().c_str());
+  if (is_data_flow_graph) {
+    GE_CHK_BOOL_RET_STATUS(AttrUtils::SetStr(subgraph, ATTR_NAME_DATA_FLOW_SUB_DATA_FLOW_DEPLOY_INFOS,
+                           subgraph_deploy_info), FAILED,
+                           "set attr[%s] to subgraph[%s] failed", ATTR_NAME_DATA_FLOW_SUB_DATA_FLOW_DEPLOY_INFOS,
+                           subgraph->GetName().c_str());
+    GELOGI("set subgraph[%s] attr[%s] value[%s] success.", subgraph->GetName().c_str(),
+           ATTR_NAME_DATA_FLOW_SUB_DATA_FLOW_DEPLOY_INFOS, subgraph_deploy_info.c_str());
+  }
+  
+  if (is_expand && !is_redundant) {
+    assign_logic_device_id = resolved_logic_device_id_list;
+    const auto nn_logic_dev_ids = StringUtils::Split(resolved_logic_device_id_list, ',');
+    if (!is_data_flow_graph && (logic_dev_ids.size() != nn_logic_dev_ids.size())) {
+      GELOGE(FAILED, "Parent node[%s] config nn[%s] num is not equal to parent flow node num",
+             op_name.c_str(), subgraph->GetName().c_str());
+      return FAILED;
+    }
+  } else if (is_expand && is_redundant) {
+    assign_logic_device_id = resolved_redundant_logic_device_id_list;
   }
   return SUCCESS;
 }

@@ -25,9 +25,11 @@ constexpr uint32_t kDataFlowGraphThreadPoolSize = 8U;
 class DataFlowGraph {
  public:
   explicit DataFlowGraph(const ComputeGraphPtr &compute_graph,
+                         const std::string &data_flow_scope = "",
                          const bool enable_cache = false,
                          const bool cache_manual_check = false)
       : root_graph_(compute_graph),
+        data_flow_scope_(data_flow_scope),
         enable_cache_(enable_cache),
         cache_manual_check_(cache_manual_check),
         thread_pool_("df_pre_load_", kDataFlowGraphThreadPoolSize, true) {}
@@ -66,6 +68,8 @@ class DataFlowGraph {
 
   const std::string &GetInvokedGraphKey(const std::string &graph_name) const;
 
+  const std::string &GetInvokedKeyOriginName(const std::string &invoke_key) const;
+
   const std::map<std::string, FlowModelPtr> &GetAllLoadedModels() const {
     return loaded_models_;
   }
@@ -86,9 +90,18 @@ class DataFlowGraph {
     return cache_manual_check_;
   }
 
+  bool IsRootDataFlow() const {
+    return data_flow_scope_.empty();
+  }
+
+  const std::string &GetDataFlowScope() const {
+    return data_flow_scope_;
+  }
+
   Status CommitPreprocessTask(const std::string &name, std::function<Status()> &task);
   Status GetInvokedModelFusionAttrs(const std::vector<std::string> &invoke_keys,
                                     std::string &invoked_model_attrs) const;
+
  private:
   friend class ProcessPointLoader;
   Status CheckGraph() const;
@@ -106,6 +119,7 @@ class DataFlowGraph {
 
   static bool NeedSkip(const std::string &op_type);
   ComputeGraphPtr root_graph_;
+  std::string data_flow_scope_;
   std::string graph_name_;
   // key: subgraph name, value: subgraph
   std::map<std::string, ComputeGraphPtr> subgraphs_;
@@ -123,6 +137,8 @@ class DataFlowGraph {
   std::map<std::string, std::string> invoked_graphs_;
   // key: invoked key, value:invoked by built in udf
   std::map<std::string, bool> invoked_by_built_in_;
+  // key: invoked key with scope, value:usr set invoked key
+  std::map<std::string, std::string> invoke_origins_;
   // key: subgraph name, value: build_options
   std::map<std::string, std::map<std::string, std::string>> graphs_build_options_;
 

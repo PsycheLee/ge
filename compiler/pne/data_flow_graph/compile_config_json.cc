@@ -447,11 +447,27 @@ void from_json(const nlohmann::json &json_buff, CompileConfigJson::FlowNodeDeplo
   json_buff.at("logic_device_id").get_to(deploy_info.logic_device_id);
 }
 
+void from_json(const nlohmann::json &json_buff, CompileConfigJson::InvokeDeployInfo &invoke_deploy_info) {
+  json_buff.at("invoke_name").get_to(invoke_deploy_info.invoke_name);
+  if (json_buff.contains("deploy_info_file")) {
+    json_buff.at("deploy_info_file").get_to(invoke_deploy_info.deploy_info_file);
+  }
+  if (json_buff.contains("logic_device_list")) {
+    json_buff.at("logic_device_list").get_to(invoke_deploy_info.logic_device_list);
+  }
+  if (json_buff.contains("redundant_logic_device_list")) {
+    json_buff.at("redundant_logic_device_list").get_to(invoke_deploy_info.redundant_logic_device_list);
+  }
+}
+
 void from_json(const nlohmann::json &json_buff, CompileConfigJson::FlowNodeBatchDeployInfo &batch_deploy_info) {
   json_buff.at("flow_node_list").get_to(batch_deploy_info.flow_node_list);
   json_buff.at("logic_device_list").get_to(batch_deploy_info.logic_device_list);
   if (json_buff.contains("redundant_logic_device_list")) {
     json_buff.at("redundant_logic_device_list").get_to(batch_deploy_info.redundant_logic_device_list);
+  }
+  if (json_buff.contains("invoke_list")) {
+    Assign(batch_deploy_info.invoke_deploy_infos, "invoke_list", json_buff);
   }
 }
 

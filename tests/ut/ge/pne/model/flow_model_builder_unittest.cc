@@ -1457,10 +1457,17 @@ TEST_F(FlowModelBuilderTest, BuildModel_DataFlowGraph_SUCCESS) {
   }
   pp2.set_compile_cfg_file(pp2_config_file);
 
+  auto pp3 = dataflow::ProcessPoint();
+  pp3.set_name("pp3");
+  pp3.set_type(dataflow::ProcessPoint_ProcessPointType_FLOW_GRAPH);
+
   pp1.set_name("invoked_graph_pp");
-  pp1.set_graphs(0, "invoked_graph_pp");
+  pp1.set_graphs(0 ,"invoked_graph_pp");
+  pp3.set_name("invoked_flow_graph_pp");
+  pp3.add_graphs("invoked_flow_graph_pp");
   auto invoke_pps = pp2.mutable_invoke_pps();
   (*invoke_pps)["invoked_graph_pp"] = pp1;
+  (*invoke_pps)["invoked_flow_graph_pp"] = pp3;
   std::string pp2_str;
   pp2.SerializeToString(&pp2_str);
   std::vector<std::string> pp2_attr{pp2_str};
@@ -1471,13 +1478,35 @@ TEST_F(FlowModelBuilderTest, BuildModel_DataFlowGraph_SUCCESS) {
   ASSERT_TRUE(AttrUtils::SetInt(op_desc2, ATTR_NAME_ESCHED_EVENT_PRIORITY, 0));
   DEF_GRAPH(invoked_graph_def) {
     auto data0 = OP_CFG("Data").InCnt(1).OutCnt(1).Attr(ATTR_NAME_INDEX, 0).TensorDesc(FORMAT_ND, DT_INT32, {1, 2, 3});
-    auto node0 = OP_CFG("FlowNode").InCnt(2).OutCnt(2).TensorDesc(FORMAT_ND, DT_INT32, {1, 2, 3});
+    auto data1 = OP_CFG("Data").InCnt(1).OutCnt(1).Attr(ATTR_NAME_INDEX, 1).TensorDesc(FORMAT_ND, DT_INT32, {1, 2, 3});
+    auto node0 = OP_CFG("FlowNode").InCnt(2).OutCnt(1).TensorDesc(FORMAT_ND, DT_INT32, {1, 2, 3});
     CHAIN(NODE("data0", data0)->EDGE(0, 0)->NODE("node0", node0));
+    CHAIN(NODE("data1", data1)->EDGE(0, 1)->NODE("node0", node0));
   };
   auto invoked_graph = GraphUtilsEx::GetComputeGraph(ToGeGraph(invoked_graph_def));
   (void)AttrUtils::SetStr(invoked_graph, ATTR_NAME_SESSION_GRAPH_ID, "xxxx");
-  invoked_graph->SetName("invoked_graph_pp_invoked");
-  auto invoked_node = invoked_graph->FindNode("node0");
+  (void)AttrUtils::SetBool(invoked_graph, dflow::ATTR_NAME_IS_DATA_FLOW_GRAPH, true);
+  auto pp4 = dataflow::ProcessPoint();
+  pp4.set_name("pp0");
+  pp4.set_type(dataflow::ProcessPoint_ProcessPointType_FUNCTION);
+  std::string pp4_config_file = "./pp4_config.json";
+  std::string target_bin_path1 = "./libxxx.so";
+  {
+    nlohmann::json pp4_cfg_json = {
+        {"workspace", "./temp"}, {"target_bin", "libxxx.so"},          {"input_num", 2},
+        {"output_num", 1},       {"cmakelist_path", "CMakeLists.txt"}, {"func_list", {{{"func_name", "func2"}}}}};
+    std::ofstream json_file(pp4_config_file);
+    json_file << pp4_cfg_json << std::endl;
+    std::ofstream target_bin1(target_bin_path1);
+    target_bin1 << target_bin_path1;
+  }
+  pp4.set_compile_cfg_file(pp4_config_file);
+  std::string pp4_str;
+  pp4.SerializeToString(&pp4_str);
+  std::vector<std::string> pp4_attr{pp4_str};
+
+  auto func_node0 = invoked_graph->FindNode("node0");
+  AttrUtils::SetListStr(func_node0->GetOpDesc(), dflow::ATTR_NAME_DATA_FLOW_PROCESS_POINTS, pp4_attr);
   DEF_GRAPH(sub_graph_def1) {
     auto data0 = OP_CFG("Data").InCnt(1).OutCnt(1).Attr(ATTR_NAME_INDEX, 0).TensorDesc(FORMAT_ND, DT_INT32, {1, 2, 3});
     auto data1 = OP_CFG("Data").InCnt(1).OutCnt(1).Attr(ATTR_NAME_INDEX, 1).TensorDesc(FORMAT_ND, DT_INT32, {1, 2, 3});
@@ -1488,17 +1517,14 @@ TEST_F(FlowModelBuilderTest, BuildModel_DataFlowGraph_SUCCESS) {
   };
   auto sub_graph1 = GraphUtilsEx::GetComputeGraph(ToGeGraph(sub_graph_def1));
   (void)AttrUtils::SetStr(sub_graph1, ATTR_NAME_SESSION_GRAPH_ID, "xxxx");
-  sub_graph1->SetParentNode(invoked_node);
-  sub_graph1->SetParentGraph(invoked_graph);
+  sub_graph1->SetParentNode(node2);
+  sub_graph1->SetParentGraph(root_graph);
   sub_graph1->SetName("invoked_graph_pp");
-  invoked_graph->AddSubgraph("invoked_graph_pp", sub_graph1);
   invoked_graph->SetParentNode(node2);
   invoked_graph->SetParentGraph(root_graph);
-  root_graph->AddSubgraph("invoked_graph_pp_invoked", invoked_graph);
+  invoked_graph->SetName("invoked_flow_graph_pp");
+  root_graph->AddSubgraph("invoked_flow_graph_pp", invoked_graph);
   root_graph->AddSubgraph("invoked_graph_pp", sub_graph1);
-  (void)node2->GetOpDesc()->AddSubgraphName("invoked_graph_pp_invoked");
-  (void)node2->GetOpDesc()->SetSubgraphInstanceName(0, "invoked_graph_pp_invoked");
-  invoked_graph->RemoveSubgraph("invoked_graph_pp");
 
   uint32_t graph_id = 1U;
   root_graph->SetGraphID(graph_id);
@@ -1527,7 +1553,9 @@ TEST_F(FlowModelBuilderTest, BuildModel_DataFlowGraph_SUCCESS) {
   remove(pp0_config_file.c_str());
   remove(pp1_config_file.c_str());
   remove(pp2_config_file.c_str());
+  remove(pp4_config_file.c_str());
   remove(target_bin_path.c_str());
+  remove(target_bin_path1.c_str());
 }
 
 TEST_F(FlowModelBuilderTest, BuildModel_Invoke_modelpp_SUCCESS) {

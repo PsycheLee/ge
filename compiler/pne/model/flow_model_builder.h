@@ -135,7 +135,8 @@ class FlowModelBuilder {
   Status BuildEmbeddingGraph(const FlowModelPtr &flow_model, ComputeGraphPtr &compute_graph) const;
 
   Status BuildDataFlowGraph(ComputeGraphPtr &root_graph, const std::map<std::string, std::string> &options,
-                            const FlowModelPtr &flow_model, const CacheParam &cache_param);
+                            const FlowModelPtr &flow_model, const CacheParam &cache_param,
+                            const std::pair<std::string, std::string> &scope_to_deploy);
   static Status RemoveDataFlowSubgraphs(const FlowModelPtr &flow_model, const CacheParam &cache_param);
   Status BuildFlowSubgraph(ComputeGraphPtr &graph, const std::vector<GeTensor> &input_tensors,
                            const std::map<std::string, std::string> &options, FlowModelPtr &flow_model);
@@ -149,7 +150,7 @@ class FlowModelBuilder {
   static std::string ToDeviceIdAndEngine(const std::vector<int32_t> &id_vec, const std::string &engine_type);
   static void DisableOptimizationsForTensorParallel();
   Status BuildDataFlowSubGraphs(const DataFlowGraph &data_flow_graph, const std::map<std::string, std::string> &options,
-                                const FlowModelPtr &flow_model);
+                                const FlowModelPtr &flow_model, const CacheParam &cache_param);
   static Status PostOfDataFlowSubGraphsBuild(const DataFlowGraph &data_flow_graph,
                                              std::vector<std::future<Status>> &vector_future,
                                              const std::vector<FlowModelPtr> &sub_flow_models,
@@ -168,6 +169,8 @@ class FlowModelBuilder {
   Status CacheSuspendInitNode(const GraphNodePtr &graph_node, FlowModelCache &flow_model_cache);
   Status CheckCacheGraphIoNodesWithGraphAdded(const ComputeGraphPtr &cached_graph,
                                               const ComputeGraphPtr &added_graph) const;
+  Status GetAllInvokedDataFlowDeployInfos(const DataFlowGraph &data_flow_graph,
+                                          std::map<std::string, std::pair<std::string, std::string>> &deploy_infos);
   bool is_flow_graph_ = false;
   bool is_fuzz_stage_ = false;
   bool enable_heterogeneous_ = false;
