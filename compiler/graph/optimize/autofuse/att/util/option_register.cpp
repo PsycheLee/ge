@@ -39,6 +39,7 @@ bool att::RegisterOptionsAndInitInnerOptions(std::map<std::string, std::string> 
   // 路径信息
   option_register.RegisterOption(kDumpDebugInfo, kRegisterNoDefault, ValidatePathOption);
   option_register.RegisterOption(kOutputFilePath, kDefaultFilePath, ValidatePathOption);
+  option_register.RegisterOption(kDTConfigPath, kRegisterNoDefault, ValidatePathOption);
   // 命名信息
   option_register.RegisterOption(kTilingDataTypeName, graphs_name + "TilingData", ValidateNotEmptyOption);
   // 版本号

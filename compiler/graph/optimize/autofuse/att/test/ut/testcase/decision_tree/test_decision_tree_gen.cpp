@@ -57,298 +57,6 @@ TEST_F(TestDecisionTreeGen, TrainerTest) {
   EXPECT_EQ(trainer.DoTraining(), SUCCESS);
 }
 
-
-TEST_F(TestDecisionTreeGen, DTGenTest1) {
-  std::vector<ascir::AscGraph> graphs;
-  std::string json_info;
-  std::vector<att::ModelInfo> model_info_list;
-
-  // dtype 固定fp16, 1000
-  // 固定需要输出x-out  100
-  // 分三个模板 normal(0)  slice(1) welford(5)
-  // 固定带bias，并且不需要broadcast 1
-
-  std::vector<std::vector<int64_t>> ranges = {{1, 512}, {1, 16384}};
-  // 1101
-  ascir::AscGraph graph_normal("graph_normal");
-  graph_normal.SetTilingKey(1101u);
-  ge::dt::Add_Layer_Norm_Normal_BeforeAutofuseV2(graph_normal, ranges);
-  ge::dt::Add_Layer_Norm_AfterSchedulerV2<0>(graph_normal);
-  ge::dt::Add_Layer_Norm_AfterQueBufAllocV2<0>(graph_normal);
-  graphs.emplace_back(graph_normal);
-
-  // 1111
-  ascir::AscGraph graph_slice("graph_slice");
-  graph_slice.SetTilingKey(1111u);
-  ge::dt::Add_Layer_Norm_Slice_BeforeAutofuseV2(graph_slice, ranges);
-  ge::dt::Add_Layer_Norm_AfterSchedulerV2<10>(graph_slice);
-  ge::dt::Add_Layer_Norm_AfterQueBufAllocV2<10>(graph_slice);
-  graphs.emplace_back(graph_slice);
-
-  // 1151
-  ascir::AscGraph graph_welford("graph_welford");
-  graph_welford.SetTilingKey(1151u);
-  ge::dt::Add_Layer_Norm_Welford_BeforeAutofuseV2(graph_welford, ranges);
-  ge::dt::Add_Layer_Norm_AfterSchedulerV2<50>(graph_welford);
-  ge::dt::Add_Layer_Norm_AfterQueBufAllocV2<50>(graph_welford);
-  graphs.emplace_back(graph_welford);
-
-  att::GenerateModelInfo(graphs, model_info_list);
-  att::MakeJson(model_info_list, json_info);
-  std::cout << json_info << std::endl;
-
-  TilingCodeGenConfig config;
-  config.path = "./";
-  config.type = TilingImplType::HIGH_PERF;
-  config.gen_extra_infos = true;
-  config.open_dt = true;
-  config.training_phase = true;
-  config.debug_mode = true;
-  config.high_precision = true;
-  
-  TilingCodeGenerator generator;
-  EXPECT_EQ(generator.GenTilingCode("AddLayerNorm", model_info_list, config), SUCCESS);
-  std::system("pwd");
-  auto ret = std::system(std::string("cp ").append(TOP_DIR).append("/test/st/testcase/op_log.h ./ -f").c_str());
-  ret = std::system(std::string("cp -r ").append(TOP_DIR).append("/test/st/testcase/stub/tiling ./ -f").c_str());
-  ret = std::system(std::string("cp -r ").append(TOP_DIR).append("/test/st/testcase/stub/register ./ -f").c_str());
-  EXPECT_EQ(ret, 0);
-
-  DecisionTreeGenerator dt_gen(model_info_list, config.path, config.debug_mode, config.high_precision);
-  EXPECT_EQ(dt_gen.GenDecisionTree(), SUCCESS);
-  config.debug_mode = false;
-  DecisionTreeGenerator dt_gen_no_debug(model_info_list, config.path, config.debug_mode, config.high_precision);
-  EXPECT_EQ(dt_gen_no_debug.GenDecisionTree(), SUCCESS);
-}
-
-TEST_F(TestDecisionTreeGen, DTGenTest2) {
-  std::vector<ascir::AscGraph> graphs;
-  std::string json_info;
-  std::vector<att::ModelInfo> model_info_list;
-
-  // dtype 固定fp16, 1000
-  // 固定需要输出x-out  100
-  // 分三个模板 normal(0)  slice(1) welford(5)
-  // 固定带bias，并且不需要broadcast 1
-
-  std::vector<std::vector<int64_t>> ranges = {{-1, -1}, {-1, -1}};
-  // 1101
-  ascir::AscGraph graph_normal("graph_normal");
-  graph_normal.SetTilingKey(1101u);
-  ge::dt::Add_Layer_Norm_Normal_BeforeAutofuseV2(graph_normal, ranges);
-  ge::dt::Add_Layer_Norm_AfterSchedulerV2<0>(graph_normal);
-  ge::dt::Add_Layer_Norm_AfterQueBufAllocV2<0>(graph_normal);
-  graphs.emplace_back(graph_normal);
-
-  // 1111
-  ascir::AscGraph graph_slice("graph_slice");
-  graph_slice.SetTilingKey(1111u);
-  ge::dt::Add_Layer_Norm_Slice_BeforeAutofuseV2(graph_slice, ranges);
-  ge::dt::Add_Layer_Norm_AfterSchedulerV2<10>(graph_slice);
-  ge::dt::Add_Layer_Norm_AfterQueBufAllocV2<10>(graph_slice);
-  graphs.emplace_back(graph_slice);
-
-  // 1151
-  ascir::AscGraph graph_welford("graph_welford");
-  graph_welford.SetTilingKey(1151u);
-  ge::dt::Add_Layer_Norm_Welford_BeforeAutofuseV2(graph_welford, ranges);
-  ge::dt::Add_Layer_Norm_AfterSchedulerV2<50>(graph_welford);
-  ge::dt::Add_Layer_Norm_AfterQueBufAllocV2<50>(graph_welford);
-  graphs.emplace_back(graph_welford);
-
-  att::GenerateModelInfo(graphs, model_info_list);
-  att::MakeJson(model_info_list, json_info);
-  std::cout << json_info << std::endl;
-
-  TilingCodeGenConfig config;
-  config.path = "./";
-  config.type = TilingImplType::HIGH_PERF;
-  config.gen_extra_infos = true;
-  config.open_dt = true;
-  config.training_phase = true;
-  config.debug_mode = true;
-  config.high_precision = true;
-
-  TilingCodeGenerator generator;
-  EXPECT_EQ(generator.GenTilingCode("AddLayerNorm", model_info_list, config), SUCCESS);
-  std::system("pwd");
-  auto ret = std::system(std::string("cp ").append(TOP_DIR).append("/test/st/testcase/op_log.h ./ -f").c_str());
-  ret = std::system(std::string("cp -r ").append(TOP_DIR).append("/test/st/testcase/stub/tiling ./ -f").c_str());
-  ret = std::system(std::string("cp -r ").append(TOP_DIR).append("/test/st/testcase/stub/register ./ -f").c_str());
-  EXPECT_EQ(ret, 0);
-
-  DecisionTreeGenerator dt_gen(model_info_list, config.path, config.debug_mode, config.high_precision);
-  EXPECT_EQ(dt_gen.GenDecisionTree(), SUCCESS);
-}
-
-TEST_F(TestDecisionTreeGen, DTGenTest3) {
-  std::vector<ascir::AscGraph> graphs;
-  std::string json_info;
-  std::vector<att::ModelInfo> model_info_list;
-
-  // dtype 固定fp16, 1000
-  // 固定需要输出x-out  100
-  // 分三个模板 normal(0)  slice(1) welford(5)
-  // 固定带bias，并且不需要broadcast 1
-
-  std::vector<std::vector<int64_t>> ranges = {{1, 512}, {1, 512}};
-  // 1101
-  ascir::AscGraph graph_normal("graph_normal");
-  graph_normal.SetTilingKey(1101u);
-  ge::dt::Add_Layer_Norm_Normal_BeforeAutofuseV2(graph_normal, ranges);
-  ge::dt::Add_Layer_Norm_AfterSchedulerV2<0>(graph_normal);
-  ge::dt::Add_Layer_Norm_AfterQueBufAllocV2<0>(graph_normal);
-  graphs.emplace_back(graph_normal);
-
-  // 1111
-  ascir::AscGraph graph_slice("graph_slice");
-  graph_slice.SetTilingKey(1111u);
-  ge::dt::Add_Layer_Norm_Slice_BeforeAutofuseV2(graph_slice, ranges);
-  ge::dt::Add_Layer_Norm_AfterSchedulerV2<10>(graph_slice);
-  ge::dt::Add_Layer_Norm_AfterQueBufAllocV2<10>(graph_slice);
-  graphs.emplace_back(graph_slice);
-
-  // 1151
-  ascir::AscGraph graph_welford("graph_welford");
-  graph_welford.SetTilingKey(1151u);
-  ge::dt::Add_Layer_Norm_Welford_BeforeAutofuseV2(graph_welford, ranges);
-  ge::dt::Add_Layer_Norm_AfterSchedulerV2<50>(graph_welford);
-  ge::dt::Add_Layer_Norm_AfterQueBufAllocV2<50>(graph_welford);
-  graphs.emplace_back(graph_welford);
-
-  att::GenerateModelInfo(graphs, model_info_list);
-  att::MakeJson(model_info_list, json_info);
-  std::cout << json_info << std::endl;
-
-  TilingCodeGenConfig config;
-  config.path = "./";
-  config.type = TilingImplType::HIGH_PERF;
-  config.gen_extra_infos = true;
-  config.open_dt = true;
-  config.training_phase = true;
-  config.debug_mode = true;
-  config.high_precision = true;
-
-  TilingCodeGenerator generator;
-  EXPECT_EQ(generator.GenTilingCode("AddLayerNorm", model_info_list, config), SUCCESS);
-  std::system("pwd");
-  auto ret = std::system(std::string("cp ").append(TOP_DIR).append("/test/st/testcase/op_log.h ./ -f").c_str());
-  ret = std::system(std::string("cp -r ").append(TOP_DIR).append("/test/st/testcase/stub/tiling ./ -f").c_str());
-  ret = std::system(std::string("cp -r ").append(TOP_DIR).append("/test/st/testcase/stub/register ./ -f").c_str());
-  EXPECT_EQ(ret, 0);
-
-  DecisionTreeGenerator dt_gen(model_info_list, config.path, config.debug_mode, config.high_precision);
-  EXPECT_EQ(dt_gen.GenDecisionTree(), SUCCESS);
-}
-
-
-TEST_F(TestDecisionTreeGen, DTGenTest4) {
-  std::vector<ascir::AscGraph> graphs;
-  std::string json_info;
-  std::vector<att::ModelInfo> model_info_list;
-
-  // dtype 固定fp16, 1000
-  // 固定需要输出x-out  100
-  // 分三个模板 normal(0)  slice(1) welford(5)
-  // 固定带bias，并且不需要broadcast 1
-
-  std::vector<std::vector<int64_t>> ranges = {{1, 256 * 1024+1}, {1, -1}};
-  // 1101
-  ascir::AscGraph graph_normal("graph_normal");
-  graph_normal.SetTilingKey(1101u);
-  ge::dt::Add_Layer_Norm_Normal_BeforeAutofuseV2(graph_normal, ranges);
-  ge::dt::Add_Layer_Norm_AfterSchedulerV2<0>(graph_normal);
-  ge::dt::Add_Layer_Norm_AfterQueBufAllocV2<0>(graph_normal);
-  graphs.emplace_back(graph_normal);
-
-  // 1111
-  ascir::AscGraph graph_slice("graph_slice");
-  graph_slice.SetTilingKey(1111u);
-  ge::dt::Add_Layer_Norm_Slice_BeforeAutofuseV2(graph_slice, ranges);
-  ge::dt::Add_Layer_Norm_AfterSchedulerV2<10>(graph_slice);
-  ge::dt::Add_Layer_Norm_AfterQueBufAllocV2<10>(graph_slice);
-  graphs.emplace_back(graph_slice);
-
-  // 1151
-  ascir::AscGraph graph_welford("graph_welford");
-  graph_welford.SetTilingKey(1151u);
-  ge::dt::Add_Layer_Norm_Welford_BeforeAutofuseV2(graph_welford, ranges);
-  ge::dt::Add_Layer_Norm_AfterSchedulerV2<50>(graph_welford);
-  ge::dt::Add_Layer_Norm_AfterQueBufAllocV2<50>(graph_welford);
-  graphs.emplace_back(graph_welford);
-
-  att::GenerateModelInfo(graphs, model_info_list);
-  att::MakeJson(model_info_list, json_info);
-  std::cout << json_info << std::endl;
-
-  TilingCodeGenConfig config;
-  config.path = "./";
-  config.type = TilingImplType::HIGH_PERF;
-  config.gen_extra_infos = true;
-  config.open_dt = true;
-  config.training_phase = true;
-  config.debug_mode = true;
-  config.high_precision = true;
-
-  TilingCodeGenerator generator;
-  EXPECT_EQ(generator.GenTilingCode("AddLayerNorm", model_info_list, config), SUCCESS);
-  std::system("pwd");
-  auto ret = std::system(std::string("cp ").append(TOP_DIR).append("/test/st/testcase/op_log.h ./ -f").c_str());
-  ret = std::system(std::string("cp -r ").append(TOP_DIR).append("/test/st/testcase/stub/tiling ./ -f").c_str());
-  ret = std::system(std::string("cp -r ").append(TOP_DIR).append("/test/st/testcase/stub/register ./ -f").c_str());
-  EXPECT_EQ(ret, 0);
-
-  DecisionTreeGenerator dt_gen(model_info_list, config.path, config.debug_mode);
-  EXPECT_EQ(dt_gen.GenDecisionTree(), FAILED);
-}
-
-
-TEST_F(TestDecisionTreeGen, DTGenTest5) {
-  std::vector<ge::AscGraph> graphs;
-  std::string json_info;
-  std::string op_name = "FA";
-  std::vector<att::ModelInfo> model_info_list;
-
-  ge::AscGraph graph("graph");
-  std::vector<std::vector<int64_t>> ranges = {{1, 100000}, {1, 100000}, {1, 100000}, {1, 100000}, {1, 100000}, {1, 100000}};
-  dt::FaBeforeAutoFuse(graph, ranges);
-  dt::FaAfterScheduler(graph);
-  dt::FaAfterQueBufAlloc(graph);
-  graphs.emplace_back(graph);
-  att::GenerateModelInfo(graphs, model_info_list);
-
-  TilingCodeGenConfig config;
-  config.path = "./";
-  config.type = TilingImplType::HIGH_PERF;
-  config.gen_extra_infos = true;
-  config.open_dt = true;
-  config.training_phase = true;
-  config.debug_mode = true;
-  
-  TilingCodeGenerator generator;
-  EXPECT_EQ(generator.GenTilingCode("FA", model_info_list, config), SUCCESS);
-  std::system("pwd");
-  auto ret = std::system(std::string("cp ").append(TOP_DIR).append("/test/st/testcase/op_log.h ./ -f").c_str());
-  ret = std::system(std::string("cp -r ").append(TOP_DIR).append("/test/st/testcase/stub/tiling ./ -f").c_str());
-  ret = std::system(std::string("cp -r ").append(TOP_DIR).append("/test/st/testcase/stub/register ./ -f").c_str());
-  EXPECT_EQ(ret, 0);
-
-  DecisionTreeGenerator dt_gen(model_info_list, config.path, config.debug_mode);
-  EXPECT_EQ(dt_gen.GenDecisionTree(), FAILED);
-  config.path = "./";
-  config.type = TilingImplType::HIGH_PERF;
-  config.gen_extra_infos = true;
-  config.open_dt = true;
-  config.training_phase = true;
-  config.debug_mode = false;
-  config.high_precision = true;
-  
-  EXPECT_EQ(generator.GenTilingCode("FA", model_info_list, config), SUCCESS);
-  DecisionTreeGenerator dt_gen_no_debug(model_info_list, config.path, config.debug_mode);
-  EXPECT_EQ(dt_gen_no_debug.GenDecisionTree(), FAILED);
-}
-
-
 TEST_F(TestDecisionTreeGen, fa_e2e)
 {
   std::vector<ge::AscGraph> graphs;
@@ -377,5 +85,319 @@ TEST_F(TestDecisionTreeGen, fa_e2e)
   options[kDTDebug] = kIsTrue;
   options[kHighPrecision] = kIsTrue;
   options[kGenConfigType] = "HighPerf";
+  EXPECT_EQ(att::GenTilingImpl(op_name, graphs, options), true);
+}
+TEST_F(TestDecisionTreeGen, fa_with_json)
+{
+  std::vector<ge::AscGraph> graphs;
+  std::string json_info;
+  std::string op_name = "FA";
+  std::vector<att::ModelInfo> model_info_list;
+
+  ge::AscGraph graph("graph");
+  std::vector<std::vector<int64_t>> ranges = {{1, 32}, {1, 20}, {1, 2}, {1, 8192}, {1, 8192}, {64, 128}};
+  dt::FaBeforeAutoFuse(graph, ranges);
+  dt::FaAfterScheduler(graph);
+  dt::FaAfterQueBufAlloc(graph);
+  graphs.emplace_back(graph);
+  att::GenerateModelInfo(graphs, model_info_list);
+  att::MakeJson(model_info_list, json_info);
+  std::cout << json_info << std::endl;
+
+  auto ret = std::system("cp ../test/st/testcase/tiling_func_main_fa.cpp ./ -f");
+  ret = std::system(std::string("cp ").append(TOP_DIR).append("/test/st/testcase/op_log.h ./ -f").c_str());
+  ret = std::system("cp -r ../test/st/testcase/stub/tiling ./ -f");
+  ret = std::system("cp -r ../test/st/testcase/stub/register ./ -f");
+  EXPECT_EQ(ret, 0);
+
+  std::map<std::string, std::string> options;
+  options[kGenExtraInfo] = kIsTrue;
+  options[kOpenDT] = kIsTrue;
+  options[kDTDebug] = kIsTrue;
+  options[kHighPrecision] = kIsTrue;
+  options["solver_type"] = "HighPerf";
+  ret = std::system(std::string("cp -r ").append(TOP_DIR).append("/test/ut/testcase/decision_tree/flash_attention.json ./ -f").c_str());
+  EXPECT_EQ(ret, 0);
+  options[kDTConfigPath] = "./flash_attention.json";
+  EXPECT_EQ(att::GenTilingImpl(op_name, graphs, options), true);
+}
+
+TEST_F(TestDecisionTreeGen, fa_with_json_error_tiling_key)
+{
+  std::vector<ge::AscGraph> graphs;
+  std::string json_info;
+  std::string op_name = "FA";
+  std::vector<att::ModelInfo> model_info_list;
+
+  ge::AscGraph graph("graph");
+  std::vector<std::vector<int64_t>> ranges = {{1, 32}, {1, 20}, {1, 2}, {1, 8192}, {1, 8192}, {64, 128}};
+  dt::FaBeforeAutoFuse(graph, ranges);
+  dt::FaAfterScheduler(graph);
+  dt::FaAfterQueBufAlloc(graph);
+  graphs.emplace_back(graph);
+  att::GenerateModelInfo(graphs, model_info_list);
+  att::MakeJson(model_info_list, json_info);
+  std::cout << json_info << std::endl;
+
+  auto ret = std::system("cp ../test/st/testcase/tiling_func_main_fa.cpp ./ -f");
+  ret = std::system(std::string("cp ").append(TOP_DIR).append("/test/st/testcase/op_log.h ./ -f").c_str());
+  ret = std::system("cp -r ../test/st/testcase/stub/tiling ./ -f");
+  ret = std::system("cp -r ../test/st/testcase/stub/register ./ -f");
+  EXPECT_EQ(ret, 0);
+
+  std::map<std::string, std::string> options;
+  options[kGenExtraInfo] = kIsTrue;
+  options[kOpenDT] = kIsTrue;
+  options[kDTDebug] = kIsTrue;
+  options[kHighPrecision] = kIsTrue;
+  options["solver_type"] = "HighPerf";
+  ret = std::system(std::string("cp -r ").append(TOP_DIR).append("/test/ut/testcase/decision_tree/flash_attention_2.json ./ -f").c_str());
+  EXPECT_EQ(ret, 0);
+  options[kDTConfigPath] = "./flash_attention_2.json";
+  EXPECT_EQ(att::GenTilingImpl(op_name, graphs, options), true);
+}
+
+TEST_F(TestDecisionTreeGen, fa_with_json_error_range)
+{
+  std::vector<ge::AscGraph> graphs;
+  std::string json_info;
+  std::string op_name = "FA";
+  std::vector<att::ModelInfo> model_info_list;
+
+  ge::AscGraph graph("graph");
+  std::vector<std::vector<int64_t>> ranges = {{1, 32}, {1, 20}, {1, 2}, {1, 8192}, {1, 8192}, {64, 128}};
+  dt::FaBeforeAutoFuse(graph, ranges);
+  dt::FaAfterScheduler(graph);
+  dt::FaAfterQueBufAlloc(graph);
+  graphs.emplace_back(graph);
+  att::GenerateModelInfo(graphs, model_info_list);
+  att::MakeJson(model_info_list, json_info);
+  std::cout << json_info << std::endl;
+
+  auto ret = std::system("cp ../test/st/testcase/tiling_func_main_fa.cpp ./ -f");
+  ret = std::system(std::string("cp ").append(TOP_DIR).append("/test/st/testcase/op_log.h ./ -f").c_str());
+  ret = std::system("cp -r ../test/st/testcase/stub/tiling ./ -f");
+  ret = std::system("cp -r ../test/st/testcase/stub/register ./ -f");
+  EXPECT_EQ(ret, 0);
+
+  std::map<std::string, std::string> options;
+  options[kGenExtraInfo] = kIsTrue;
+  options[kOpenDT] = kIsTrue;
+  options[kDTDebug] = kIsTrue;
+  options[kHighPrecision] = kIsTrue;
+  options["solver_type"] = "HighPerf";
+  ret = std::system(std::string("cp -r ").append(TOP_DIR).append("/test/ut/testcase/decision_tree/flash_attention_3.json ./ -f").c_str());
+  EXPECT_EQ(ret, 0);
+  options[kDTConfigPath] = "./flash_attention_3.json";
+  EXPECT_EQ(att::GenTilingImpl(op_name, graphs, options), true);
+}
+
+TEST_F(TestDecisionTreeGen, fa_with_json_error_align)
+{
+  std::vector<ge::AscGraph> graphs;
+  std::string json_info;
+  std::string op_name = "FA";
+  std::vector<att::ModelInfo> model_info_list;
+
+  ge::AscGraph graph("graph");
+  std::vector<std::vector<int64_t>> ranges = {{1, 32}, {1, 20}, {1, 2}, {1, 8192}, {1, 8192}, {64, 128}};
+  dt::FaBeforeAutoFuse(graph, ranges);
+  dt::FaAfterScheduler(graph);
+  dt::FaAfterQueBufAlloc(graph);
+  graphs.emplace_back(graph);
+  att::GenerateModelInfo(graphs, model_info_list);
+  att::MakeJson(model_info_list, json_info);
+  std::cout << json_info << std::endl;
+
+  auto ret = std::system("cp ../test/st/testcase/tiling_func_main_fa.cpp ./ -f");
+  ret = std::system(std::string("cp ").append(TOP_DIR).append("/test/st/testcase/op_log.h ./ -f").c_str());
+  ret = std::system("cp -r ../test/st/testcase/stub/tiling ./ -f");
+  ret = std::system("cp -r ../test/st/testcase/stub/register ./ -f");
+  EXPECT_EQ(ret, 0);
+
+  std::map<std::string, std::string> options;
+  options[kGenExtraInfo] = kIsTrue;
+  options[kOpenDT] = kIsTrue;
+  options[kDTDebug] = kIsTrue;
+  options[kHighPrecision] = kIsTrue;
+  options["solver_type"] = "HighPerf";
+  ret = std::system(std::string("cp -r ").append(TOP_DIR).append("/test/ut/testcase/decision_tree/flash_attention_4.json ./ -f").c_str());
+  EXPECT_EQ(ret, 0);
+  options[kDTConfigPath] = "./flash_attention_4.json";
+  EXPECT_EQ(att::GenTilingImpl(op_name, graphs, options), true);
+}
+
+TEST_F(TestDecisionTreeGen, fa_with_json_error_align_is_str)
+{
+  std::vector<ge::AscGraph> graphs;
+  std::string json_info;
+  std::string op_name = "FA";
+  std::vector<att::ModelInfo> model_info_list;
+
+  ge::AscGraph graph("graph");
+  std::vector<std::vector<int64_t>> ranges = {{1, 32}, {1, 20}, {1, 2}, {1, 8192}, {1, 8192}, {64, 128}};
+  dt::FaBeforeAutoFuse(graph, ranges);
+  dt::FaAfterScheduler(graph);
+  dt::FaAfterQueBufAlloc(graph);
+  graphs.emplace_back(graph);
+  att::GenerateModelInfo(graphs, model_info_list);
+  att::MakeJson(model_info_list, json_info);
+  std::cout << json_info << std::endl;
+
+  auto ret = std::system("cp ../test/st/testcase/tiling_func_main_fa.cpp ./ -f");
+  ret = std::system(std::string("cp ").append(TOP_DIR).append("/test/st/testcase/op_log.h ./ -f").c_str());
+  ret = std::system("cp -r ../test/st/testcase/stub/tiling ./ -f");
+  ret = std::system("cp -r ../test/st/testcase/stub/register ./ -f");
+  EXPECT_EQ(ret, 0);
+
+  std::map<std::string, std::string> options;
+  options[kGenExtraInfo] = kIsTrue;
+  options[kOpenDT] = kIsTrue;
+  options[kDTDebug] = kIsTrue;
+  options[kHighPrecision] = kIsTrue;
+  options["solver_type"] = "HighPerf";
+  ret = std::system(std::string("cp -r ").append(TOP_DIR).append("/test/ut/testcase/decision_tree/flash_attention_5.json ./ -f").c_str());
+  EXPECT_EQ(ret, 0);
+  options[kDTConfigPath] = "./flash_attention_5.json";
+  EXPECT_EQ(att::GenTilingImpl(op_name, graphs, options), true);
+}
+
+TEST_F(TestDecisionTreeGen, fa_with_json_error_range_overflow)
+{
+  std::vector<ge::AscGraph> graphs;
+  std::string json_info;
+  std::string op_name = "FA";
+  std::vector<att::ModelInfo> model_info_list;
+
+  ge::AscGraph graph("graph");
+  std::vector<std::vector<int64_t>> ranges = {{1, 32}, {1, 20}, {1, 2}, {1, 262145}, {1, 262145}, {64, 128}};
+  dt::FaBeforeAutoFuse(graph, ranges);
+  dt::FaAfterScheduler(graph);
+  dt::FaAfterQueBufAlloc(graph);
+  graphs.emplace_back(graph);
+  att::GenerateModelInfo(graphs, model_info_list);
+  att::MakeJson(model_info_list, json_info);
+  std::cout << json_info << std::endl;
+
+  auto ret = std::system("cp ../test/st/testcase/tiling_func_main_fa.cpp ./ -f");
+  ret = std::system(std::string("cp ").append(TOP_DIR).append("/test/st/testcase/op_log.h ./ -f").c_str());
+  ret = std::system("cp -r ../test/st/testcase/stub/tiling ./ -f");
+  ret = std::system("cp -r ../test/st/testcase/stub/register ./ -f");
+  EXPECT_EQ(ret, 0);
+
+  std::map<std::string, std::string> options;
+  options[kGenExtraInfo] = kIsTrue;
+  options[kOpenDT] = kIsTrue;
+  options[kDTDebug] = kIsTrue;
+  options[kHighPrecision] = kIsTrue;
+  options["solver_type"] = "HighPerf";
+  ret = std::system(std::string("cp -r ").append(TOP_DIR).append("/test/ut/testcase/decision_tree/flash_attention_6.json ./ -f").c_str());
+  EXPECT_EQ(ret, 0);
+  options[kDTConfigPath] = "./flash_attention_6.json";
+  EXPECT_EQ(att::GenTilingImpl(op_name, graphs, options), true);
+}
+
+TEST_F(TestDecisionTreeGen, fa_with_json_input_var_miss)
+{
+  std::vector<ge::AscGraph> graphs;
+  std::string json_info;
+  std::string op_name = "FA";
+  std::vector<att::ModelInfo> model_info_list;
+
+  ge::AscGraph graph("graph");
+  std::vector<std::vector<int64_t>> ranges = {{1, 32}, {1, 20}, {1, 2}, {1, 262145}, {1, 262145}, {64, 128}};
+  dt::FaBeforeAutoFuse(graph, ranges);
+  dt::FaAfterScheduler(graph);
+  dt::FaAfterQueBufAlloc(graph);
+  graphs.emplace_back(graph);
+  att::GenerateModelInfo(graphs, model_info_list);
+  att::MakeJson(model_info_list, json_info);
+  std::cout << json_info << std::endl;
+
+  auto ret = std::system("cp ../test/st/testcase/tiling_func_main_fa.cpp ./ -f");
+  ret = std::system(std::string("cp ").append(TOP_DIR).append("/test/st/testcase/op_log.h ./ -f").c_str());
+  ret = std::system("cp -r ../test/st/testcase/stub/tiling ./ -f");
+  ret = std::system("cp -r ../test/st/testcase/stub/register ./ -f");
+  EXPECT_EQ(ret, 0);
+
+  std::map<std::string, std::string> options;
+  options[kGenExtraInfo] = kIsTrue;
+  options[kOpenDT] = kIsTrue;
+  options[kDTDebug] = kIsTrue;
+  options[kHighPrecision] = kIsTrue;
+  options["solver_type"] = "HighPerf";
+  ret = std::system(std::string("cp -r ").append(TOP_DIR).append("/test/ut/testcase/decision_tree/flash_attention_7.json ./ -f").c_str());
+  EXPECT_EQ(ret, 0);
+  options[kDTConfigPath] = "./flash_attention_7.json";
+  EXPECT_EQ(att::GenTilingImpl(op_name, graphs, options), true);
+}
+
+TEST_F(TestDecisionTreeGen, fa_with_json_min_gt_max)
+{
+  std::vector<ge::AscGraph> graphs;
+  std::string json_info;
+  std::string op_name = "FA";
+  std::vector<att::ModelInfo> model_info_list;
+
+  ge::AscGraph graph("graph");
+  std::vector<std::vector<int64_t>> ranges = {{1, 32}, {1, 20}, {1, 2}, {1, 262145}, {1, 262145}, {64, 128}};
+  dt::FaBeforeAutoFuse(graph, ranges);
+  dt::FaAfterScheduler(graph);
+  dt::FaAfterQueBufAlloc(graph);
+  graphs.emplace_back(graph);
+  att::GenerateModelInfo(graphs, model_info_list);
+  att::MakeJson(model_info_list, json_info);
+  std::cout << json_info << std::endl;
+
+  auto ret = std::system("cp ../test/st/testcase/tiling_func_main_fa.cpp ./ -f");
+  ret = std::system(std::string("cp ").append(TOP_DIR).append("/test/st/testcase/op_log.h ./ -f").c_str());
+  ret = std::system("cp -r ../test/st/testcase/stub/tiling ./ -f");
+  ret = std::system("cp -r ../test/st/testcase/stub/register ./ -f");
+  EXPECT_EQ(ret, 0);
+
+  std::map<std::string, std::string> options;
+  options[kGenExtraInfo] = kIsTrue;
+  options[kOpenDT] = kIsTrue;
+  options[kDTDebug] = kIsTrue;
+  options[kHighPrecision] = kIsTrue;
+  options["solver_type"] = "HighPerf";
+  ret = std::system(std::string("cp -r ").append(TOP_DIR).append("/test/ut/testcase/decision_tree/flash_attention_8.json ./ -f").c_str());
+  EXPECT_EQ(ret, 0);
+  options[kDTConfigPath] = "./flash_attention_8.json";
+  EXPECT_EQ(att::GenTilingImpl(op_name, graphs, options), true);
+}
+
+TEST_F(TestDecisionTreeGen, fa_with_json_range_not_array)
+{
+  std::vector<ge::AscGraph> graphs;
+  std::string json_info;
+  std::string op_name = "FA";
+  std::vector<att::ModelInfo> model_info_list;
+
+  ge::AscGraph graph("graph");
+  std::vector<std::vector<int64_t>> ranges = {{1, 32}, {1, 20}, {1, 2}, {1, 8192}, {1, 8192}, {64, 128}};
+  dt::FaBeforeAutoFuse(graph, ranges);
+  dt::FaAfterScheduler(graph);
+  dt::FaAfterQueBufAlloc(graph);
+  graphs.emplace_back(graph);
+  att::GenerateModelInfo(graphs, model_info_list);
+  att::MakeJson(model_info_list, json_info);
+  std::cout << json_info << std::endl;
+
+  auto ret = std::system("cp ../test/st/testcase/tiling_func_main_fa.cpp ./ -f");
+  ret = std::system(std::string("cp ").append(TOP_DIR).append("/test/st/testcase/op_log.h ./ -f").c_str());
+  ret = std::system("cp -r ../test/st/testcase/stub/tiling ./ -f");
+  ret = std::system("cp -r ../test/st/testcase/stub/register ./ -f");
+  EXPECT_EQ(ret, 0);
+
+  std::map<std::string, std::string> options;
+  options[kGenExtraInfo] = kIsTrue;
+  options[kOpenDT] = kIsTrue;
+  options[kDTDebug] = kIsTrue;
+  options[kHighPrecision] = kIsTrue;
+  options["solver_type"] = "HighPerf";
+  ret = std::system(std::string("cp -r ").append(TOP_DIR).append("/test/ut/testcase/decision_tree/flash_attention_9.json ./ -f").c_str());
+  EXPECT_EQ(ret, 0);
+  options[kDTConfigPath] = "./flash_attention_9.json";
   EXPECT_EQ(att::GenTilingImpl(op_name, graphs, options), true);
 }

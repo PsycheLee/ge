@@ -31,6 +31,9 @@ testcase/test_log/*.cpp
 testcase/decision_tree/*.cpp
 testcase/add_layer_norm/*.cpp
 testcase/decision_tree/*.cpp
+testcase/decision_tree/samples/*.cpp
+testcase/decision_tree/graphs/add_layer_norm/*.cpp
+testcase/decision_tree/graphs/fa/*.cpp
     )
 
 file(GLOB DEPENDS

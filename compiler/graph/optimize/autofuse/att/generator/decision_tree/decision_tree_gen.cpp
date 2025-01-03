@@ -27,9 +27,10 @@
 #include "decision_tree/decision_tree_gen.h"
 
 namespace att {
+static const size_t TWO = 2;
 static const uint64_t max_sample_size = 50000;
-static const uint64_t max_sample_space_size = UINT32_MAX;
-static const uint64_t max_dim_size = 16384;
+static const uint64_t max_sample_space_size = UINT64_MAX;
+static const uint64_t max_dim_size = 256 * 1024;
 static const std::string input_shapes_file = "input_shapes.h";
 static const std::string tilingdata_base_header = "tilingdata_base.h";
 static const std::string tiling_context_header = "tiling_context.h";
@@ -123,14 +124,14 @@ void GetKnownDimSize(std::pair<int64_t, int64_t> &range, uint64_t &dim_size, uin
   }
 }
 
-Status CalUpperBound(std::vector<std::pair<Expr, std::pair<int64_t, int64_t>>> &input_vars_range, uint64_t &upper_bound,
-                     ArgsManager &args_manager) {
+Status CalUpperBound(std::vector<std::pair<Expr, std::tuple<int64_t, int64_t, int64_t>>> &input_vars_range, uint64_t &upper_bound) {
   uint64_t shape_range_size = 1u;
   uint64_t unknown_range_num = 0u;
   for (auto &input_var_range : input_vars_range) {
     auto &input_var = input_var_range.first;
-    auto &range = input_var_range.second;
-    auto align = std::max(16u, args_manager.GetVarAlignValue(input_var));
+    auto &range_tuple = input_var_range.second;
+    std::pair<int64_t, int64_t> range = {std::get<0>(range_tuple), std::get<1>(range_tuple)};
+    int64_t align = std::get<2>(range_tuple);
     if (align == 0u) {
       ATTLOGE(FAILED, "align is invalid.");
       return FAILED;
@@ -153,7 +154,7 @@ Status CalUpperBound(std::vector<std::pair<Expr, std::pair<int64_t, int64_t>>> &
       return FAILED;
     }
     if (max_sample_space_size / shape_range_size < dim_size) {
-      ATTLOGE(FAILED, "shape range is too large.");
+      ATTLOGE(FAILED, "shape range is too large, exceeds UINT64_MAX. Decision tree won't be effective in this scenario.");
       return FAILED;
     }
     shape_range_size *= dim_size;
@@ -166,13 +167,13 @@ Status CalUpperBound(std::vector<std::pair<Expr, std::pair<int64_t, int64_t>>> &
   return SUCCESS;
 }
 
-Status GenTrainShapeRange(std::vector<std::pair<Expr, std::pair<int64_t, int64_t>>> &input_vars_range,
-                          uint64_t upper_bound, uint64_t &shape_range_size, ArgsManager &args_manager,
-                          std::vector<std::tuple<uint64_t, uint64_t, uint64_t>> &train_shapes_range) {
+Status GenTrainShapeRange(std::vector<std::pair<Expr, std::tuple<int64_t, int64_t, int64_t>>>  &input_vars_range,
+                          uint64_t upper_bound, uint64_t &shape_range_size, std::vector<std::tuple<uint64_t, uint64_t, uint64_t>> &train_shapes_range) {
   for (auto &input_var_range : input_vars_range) {
     auto &input_var = input_var_range.first;
-    auto &range = input_var_range.second;
-    auto align = std::max(16u, args_manager.GetVarAlignValue(input_var));
+    auto &range_tuple = input_var_range.second;
+    std::pair<int64_t, int64_t> range = {std::get<0>(range_tuple), std::get<1>(range_tuple)};
+    int64_t align = std::get<2>(range_tuple);
     uint64_t dim_size = 1u;
     uint64_t min_val = 1u;
     uint64_t max_val = 1u;
@@ -219,6 +220,103 @@ void DecisionTreeGenerator::DumpShapes() {
   printer.AddLine(ss.str());
   printer.SaveToFile(tiling_func_path_ + input_shapes_file);
 }
+Status ReadConfigJson(json &config_json, const std::string &config_path) {
+  std::ifstream config_file(config_path);
+  if (!config_file.is_open()) {
+    ATTLOGE(FAILED, "config file failed to open.");
+    return FAILED;
+  }
+  try {
+    config_file >> config_json;
+  } catch (const std::exception &e) {
+    ATTLOGE(FAILED, "config json failed to parse. Please check the json file");
+    return FAILED;
+  }
+  return SUCCESS;
+}
+
+Status DecisionTreeGenerator::AddRange(Expr &input_var, json &train_range, std::vector<std::pair<Expr, std::tuple<int64_t, int64_t, int64_t>>> &train_vars_range,  std::pair<int64_t, int64_t> &range) {
+  if (!train_range.contains("range")) {
+    ATTLOGE(FAILED, "train range is missing.");
+    return FAILED;
+  }
+  if (!train_range.contains("align")) {
+    ATTLOGE(FAILED, "align is missing.");
+    return FAILED;
+  }
+  auto &range_pair = train_range.at("range");
+  if (!range_pair.is_array() || range_pair.size() != TWO) {
+    ATTLOGE(FAILED, "train range is invalid.");
+    return FAILED;
+  }
+  if (!train_range.at("align").is_number_integer()) {
+    ATTLOGE(FAILED, "align is invalid.");
+    return FAILED;
+  }
+  int64_t align = train_range.at("align");
+  align = std::max(align, static_cast<int64_t>(1));
+  int64_t min_val = range_pair[0];
+  int64_t max_val = range_pair[1];
+  if ((min_val > max_val) || (min_val <= 0) || (max_val <= 0)) {
+    ATTLOGE(FAILED, "Minval and maxval is invalid. Correct range must be given for effective training.");
+    return FAILED;
+  }
+  min_val = std::max(range.first, min_val);
+  if (range.second != -1) {
+    max_val = std::min(range.second, max_val);
+  }
+  if (max_val > static_cast<int64_t>(max_dim_size)) {
+    ATTLOGE(FAILED, "upper bound[%ld] of input var [%s] is larger than max dim size[%ld].", max_val, input_var->Str().c_str(), max_dim_size);
+  }
+  if (min_val > max_val) {
+    ATTLOGE(FAILED, "minval is larger than maxval.");
+    return FAILED;
+  }
+  if (align > static_cast<int64_t>(max_dim_size)) {
+    ATTLOGE(FAILED, "align is larger than max dim size.");
+    return FAILED;
+  }
+  std::pair<Expr, std::tuple<int64_t, int64_t, int64_t>> range_tuple = {input_var, {min_val, max_val, align}};
+  train_vars_range.emplace_back(range_tuple);
+  return SUCCESS;
+}
+
+Status DecisionTreeGenerator::UpdateRange(ArgsManager &args_manager, std::vector<std::pair<Expr, std::tuple<int64_t, int64_t, int64_t>>> &train_vars_range) {
+  json config_json;
+  auto input_vars_range = args_manager.GetInputVarsRange();
+  auto tiling_case_id = args_manager.GetTilingCaseId();
+  if (ReadConfigJson(config_json, config_path_) != SUCCESS) {
+    ATTLOGW("Read config json failed. Turn to default training process.");
+    for (auto &input_var_range : input_vars_range) {
+      auto &input_var = input_var_range.first;
+      auto &range = input_var_range.second;
+      auto align = std::max(1u, args_manager.GetVarAlignValue(input_var));
+      std::pair<Expr, std::tuple<int64_t, int64_t, int64_t>> default_range = {input_var, {range.first, range.second, static_cast<int64_t>(align)}};
+      train_vars_range.emplace_back(default_range);
+    }
+    return SUCCESS;
+  }
+  if (!config_json.contains(std::to_string(tiling_case_id))) {
+    ATTLOGE(FAILED, "config json failed to find tiling case id.");
+    return FAILED;
+  }
+  auto range_info = config_json.at(std::to_string(tiling_case_id));
+  for (auto &input_var_range : input_vars_range) {
+    auto &input_var = input_var_range.first;
+    auto &range = input_var_range.second;
+    if (!range_info.contains(input_var->Str())) {
+      auto align = std::max(1u, args_manager.GetVarAlignValue(input_var));
+      std::pair<Expr, std::tuple<int64_t, int64_t, int64_t>> default_range = {input_var, {range.first, range.second, static_cast<int64_t>(align)}};
+      train_vars_range.emplace_back(default_range);
+      continue;
+    } else {
+      if (AddRange(input_var, range_info.at(input_var->Str()), train_vars_range, range) != SUCCESS) {
+        return FAILED;
+      }
+    }
+  }
+  return SUCCESS;
+}
 
 Status DecisionTreeGenerator::SampleDataSet() {
   for (auto &model_info : model_info_list_) {
@@ -229,15 +327,19 @@ Status DecisionTreeGenerator::SampleDataSet() {
       ATTLOGE(FAILED, "Process model info failed.");
       return FAILED;
     }
-    auto input_vars_range = args_manager.GetInputVarsRange();
     std::vector<uint64_t> dim_sizes;
     uint64_t shape_range_size = 1u;
     uint64_t upper_bound = 1u;
-    if (CalUpperBound(input_vars_range, upper_bound, args_manager) != SUCCESS) {
+    std::vector<std::pair<Expr, std::tuple<int64_t, int64_t, int64_t>>> input_vars_range;
+    if (UpdateRange(args_manager, input_vars_range)) {
+      ATTLOGE(FAILED, "UpdateRange failed.");
+      return FAILED;
+    }
+    if (CalUpperBound(input_vars_range, upper_bound) != SUCCESS) {
       ATTLOGE(FAILED, "CalUpperBound failed.");
       return FAILED;
     }
-    if (GenTrainShapeRange(input_vars_range, upper_bound, shape_range_size, args_manager, train_shapes_range) !=
+    if (GenTrainShapeRange(input_vars_range, upper_bound, shape_range_size, train_shapes_range) !=
         SUCCESS) {
       ATTLOGE(FAILED, "GenTrainShapeRange failed.");
       return FAILED;

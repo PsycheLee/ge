@@ -62,15 +62,24 @@ static void InitialzeConfig(TilingCodeGenConfig &generator_config, std::map<std:
         generator_config.training_phase = true;
         generator_config.with_tiling_ctx = false;
         generator_config.gen_extra_infos = false;
-        generator_config.soc_version = (options.find(kSocVersion) != options.end() && options[kSocVersion] == "Ascend910D")
-                                       ? SocVersion::Ascend910D
-                                       : SocVersion::Ascend910B;
+        if (options.find(kSocVersion) != options.end()) {
+          if (options[kSocVersion] == "Ascend910D") {
+            generator_config.soc_version = SocVersion::Ascend910D;
+          } else if (options[kSocVersion] == "Ascend910B4"){
+            generator_config.soc_version = SocVersion::Ascend910B4;
+          } else {
+            generator_config.soc_version = SocVersion::Ascend910B2;
+          }
+        } else {
+          generator_config.soc_version = SocVersion::Ascend910B2;
+        }
     }
 }
 
 static bool GenDecisionTree(std::vector<ModelInfo> &model_info_list, TilingCodeGenerator &generator,
                             TilingCodeGenConfig &generator_config, const std::string &op_name, std::map<std::string, std::string> &options) {
-  DecisionTreeGenerator dt_gen(model_info_list, generator_config.path, generator_config.debug_mode, generator_config.high_precision);
+  std::string config_path = options[kDTConfigPath];
+  DecisionTreeGenerator dt_gen(model_info_list, generator_config.path, generator_config.debug_mode, generator_config.high_precision, config_path);
   if (dt_gen.GenDecisionTree() == FAILED) {
     ATTLOGE(FAILED, "Gen decision tree failed. Turn to original version.");
     generator_config.open_dt = false;
@@ -103,14 +112,14 @@ bool GenTilingImpl(const std::string &op_name, const std::vector<ge::AscGraph> &
     DurationInitGuard duration_init_guard(duration_level);
     std::vector<ModelInfo> model_info_list;
     if (GenerateModelInfo(graphs, model_info_list, inner_options) != SUCCESS) {
-      ATTLOGE_NO_RETURN("Get model info failed.");
+      ATTLOGE(FAILED, "Get model info failed.");
       return false;
     }
     TilingCodeGenConfig generator_config;
     InitialzeConfig(generator_config, inner_options);
     TilingCodeGenerator generator;
     if (generator.GenTilingCode(op_name, model_info_list, generator_config) != SUCCESS) {
-      ATTLOGE_NO_RETURN("Get tiling func failed.");
+      ATTLOGE(FAILED, "Get tiling func failed.");
       return false;
     }
     if (generator_config.open_dt && generator_config.training_phase) {
@@ -145,7 +154,7 @@ bool GenTilingImplAutoFuse(const std::string &op_name, const std::vector<ge::Asc
     }
     std::vector<ModelInfo> model_info_list;
     if (GenerateModelInfo(graphs, model_info_list, options) != SUCCESS) {
-      ATTLOGE_NO_RETURN("Get model info failed.");
+      ATTLOGE(FAILED, "Get model info failed.");
       return false;
     }
     TilingCodeGenConfig generator_config;
@@ -163,7 +172,7 @@ bool GenTilingImplAutoFuse(const std::string &op_name, const std::vector<ge::Asc
     TilingCodeGenerator generator;
     if ((generator.GenTilingCode(op_name, model_info_list, generator_config, tiling_res) != SUCCESS) ||
         (tiling_res.find(kTilingFuncIdentify) == tiling_res.end())) {
-      ATTLOGE_NO_RETURN("Get tiling func failed.");
+      ATTLOGE(FAILED, "Get tiling func failed.");
       return false;
     }
     tiling_func = tiling_res[kTilingFuncIdentify];

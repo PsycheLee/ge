@@ -340,6 +340,7 @@ TEST_F(TestGenAddLayerNormalModelInfoE2E, test_36_graphs) {
   options["with_tiling_context"] = "1";
   options["duration_level"] = "1";
   options["solver_type"] = "HighPerf";
+  options[kDumpDebugInfo] = "./";
   EXPECT_EQ(GenTilingImpl("AddLayerNorm", graphs, options), true);
   auto ret = std::system(std::string("cp -r ").append(TOP_DIR).append("/test/st/testcase/tiling_func ./ -f").c_str());
   EXPECT_EQ(ret, 0);

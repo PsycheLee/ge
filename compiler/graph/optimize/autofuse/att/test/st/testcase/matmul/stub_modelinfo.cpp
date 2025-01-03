@@ -4,7 +4,7 @@ namespace att {
 ModelInfo GenMatmulModelInfo() {
   ModelInfo model_info;
   Expr expr_corenum = CreateExpr("block_dim");
-  SymVarInfoPtr sym_corenum = std::make_shared<SymVarInfo>(expr_corenum);
+  SymConstInfoPtr sym_corenum = std::make_shared<SymConstInfo>(expr_corenum);
   AttAxisPtr core = std::make_shared<AttAxis>();
   core->name = "corenum";
   core->axis_pos = AxisPosition::ORIGIN;

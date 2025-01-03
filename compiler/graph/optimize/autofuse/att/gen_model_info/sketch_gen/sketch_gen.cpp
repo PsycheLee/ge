@@ -189,10 +189,7 @@ Status SketchGenerator::GenNodeInfo(ge::AscNodePtr &node, std::string &node_info
   auto node_info = node_info_map_[node->GetName()];
   ATTLOGD("Gen node[%s,%s] info, output size[%zu], node info output size[%zu]", node->GetNamePtr(), node->GetTypePtr(),
           node->outputs().size(), node_info.outputs.size());
-  for (size_t out_id = 0U; out_id < node->outputs().size(); out_id++) {
-    if (out_id >= node_info.outputs.size()) {
-      return FAILED;
-    }
+  for (size_t out_id = 0U; out_id < node_info.outputs.size(); out_id++) {
     auto &tensor_info = node_info.outputs[out_id];
     ss << tensor_info->name << " ";
 
@@ -218,7 +215,7 @@ Status SketchGenerator::GenNodeInfo(ge::AscNodePtr &node, std::string &node_info
       auto &container = container_id_map_[container_id];
       ss << container->name << "_" << BaseTypeUtils::DumpHardware(tensor_info->loc);
     }
-    if (out_id != node->outputs().size() - 1) {
+    if (out_id != node_info.outputs.size() - 1) {
       ss << ", ";
     }
   }

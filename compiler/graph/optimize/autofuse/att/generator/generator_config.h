@@ -29,7 +29,7 @@ enum class TilingImplType {
 
 struct TilingCodeGenConfig {
     TilingImplType type;
-    SocVersion soc_version{SocVersion::Ascend910B};
+    SocVersion soc_version{SocVersion::Ascend910B2};
     std::string path;
     std::string op_name;
     std::string tiling_data_type_name{"TilingData"};

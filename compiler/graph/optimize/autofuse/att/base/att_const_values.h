@@ -56,6 +56,7 @@ const std::string kDurationLevelDefault = "0";
 const std::string kSocVersion = "soc_version";
 const std::string kRegisterNoDefault = "";
 const std::string kGenConfigType = "solver_type";
+const std::string kDTConfigPath = "dt_config_path";
 const std::string kGenConfigTypeDefault = "UNKNOWN";
 }  // namespace att
 

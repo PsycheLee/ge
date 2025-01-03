@@ -1,6 +1,6 @@
 #include <iostream>
 #include <climits>
-#include "decision_tree/fa.h"
+#include "decision_tree/graphs/fa/fa.h"
 
 namespace att {
 using namespace ge::ascir_op;

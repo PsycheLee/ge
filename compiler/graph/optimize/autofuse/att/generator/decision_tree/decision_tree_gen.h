@@ -20,6 +20,7 @@
 #include <vector>
 #include <string>
 #include <algorithm>
+#include "nlohmann/json.hpp"
 #include "log.h"
 #include "error_code.h"
 #include "common_utils/error_code.h"
@@ -27,16 +28,18 @@
 #include "preprocess/args_manager.h"
 #include "base/att_const_values.h"
 
+using json = nlohmann::json;
 namespace att {
 typedef bool (*get_tiling_t)(std::vector<uint64_t>, std::vector<uint64_t> &, uint64_t);
 class DecisionTreeGenerator {
  public:
   DecisionTreeGenerator(const std::vector<ModelInfo> &model_info_list, const std::string &tiling_func_path,
-                        const bool &debug_mode, const bool high_precision = false)
+                        const bool &debug_mode, const bool high_precision = false, const std::string &config_path="")
       : model_info_list_(model_info_list),
         tiling_func_path_(tiling_func_path),
         debug_mode_(debug_mode),
-        high_precision_(high_precision) {}
+        high_precision_(high_precision),
+        config_path_(config_path) {}
   ~DecisionTreeGenerator() = default;
   // main entrance
   Status GenDecisionTree();
@@ -65,10 +68,13 @@ class DecisionTreeGenerator {
   Status StartTrainingProcess();
   // dump input shapes(only for debug)
   void DumpShapes();
+  Status AddRange(Expr &input_var, json &train_range, std::vector<std::pair<Expr, std::tuple<int64_t, int64_t, int64_t>>> &train_vars_range,  std::pair<int64_t, int64_t> &range);
+  Status UpdateRange(ArgsManager &args_manager, std::vector<std::pair<Expr, std::tuple<int64_t, int64_t, int64_t>>> &train_vars_range);
   std::vector<ModelInfo> model_info_list_;
   std::string tiling_func_path_;
   bool debug_mode_{false};
   bool high_precision_{false};
+  std::string config_path_;
   // key: tilingcaseid, value: trainingset
   std::map<uint64_t, std::vector<std::vector<uint64_t>>> tiling_case_2_trainset_;
 };
