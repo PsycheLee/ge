@@ -399,6 +399,91 @@ static ComputeGraphPtr BuildDataFlowGraphWithOneUDF() {
   return root_graph;
 }
 
+ComputeGraphPtr BuildFlowGraphWithUdfCallFlowGraph() {
+  DEF_GRAPH(flow_graph) {
+    auto data0 = OP_CFG("Data").InCnt(1).OutCnt(1).Attr(ATTR_NAME_INDEX, 0).TensorDesc(FORMAT_ND, DT_INT32, {1, 2, 3});
+    auto data1 = OP_CFG("Data").InCnt(1).OutCnt(1).Attr(ATTR_NAME_INDEX, 1).TensorDesc(FORMAT_ND, DT_INT32, {1, 2, 3});
+    auto node0 = OP_CFG("FlowNode").InCnt(2).OutCnt(1).TensorDesc(FORMAT_ND, DT_INT32, {1, 2, 3});
+    CHAIN(NODE("data0", data0)->EDGE(0, 0)->NODE("node0", node0));
+    CHAIN(NODE("data1", data1)->EDGE(0, 1)->NODE("node0", node0));
+  };
+
+  DEF_GRAPH(invoked_graph_def) {
+    auto data0 = OP_CFG("Data").InCnt(1).OutCnt(1).Attr(ATTR_NAME_INDEX, 0).TensorDesc(FORMAT_ND, DT_INT32, {1, 2, 3});
+    auto data1 = OP_CFG("Data").InCnt(1).OutCnt(1).Attr(ATTR_NAME_INDEX, 1).TensorDesc(FORMAT_ND, DT_INT32, {1, 2, 3});
+    auto node1 = OP_CFG("FlowNode").InCnt(2).OutCnt(1).TensorDesc(FORMAT_ND, DT_INT32, {1, 2, 3});
+    CHAIN(NODE("data0", data0)->EDGE(0, 0)->NODE("node1", node1));
+    CHAIN(NODE("data1", data1)->EDGE(0, 1)->NODE("node1", node1));
+  };
+  auto root_graph = ToComputeGraph(flow_graph);
+  (void)AttrUtils::SetBool(root_graph, dflow::ATTR_NAME_IS_DATA_FLOW_GRAPH, true);
+  (void)AttrUtils::SetStr(root_graph, ATTR_NAME_SESSION_GRAPH_ID, "xxxx");
+
+  dataflow::ProcessPoint pp0;
+  pp0.set_name("func_invoke_flow_graph_pp");
+  pp0.set_type(dataflow::ProcessPoint_ProcessPointType_FUNCTION);
+  std::string pp0_config_file = "./pp0_config.json";
+  {
+    nlohmann::json pp0_cfg_json = {{"workspace", "./temp"},
+                                   {"target_bin", "libxxx.so"},
+                                   {"input_num", 2},
+                                   {"output_num", 1},
+                                   {"cmakelist_path", "CMakeLists.txt"},
+                                   {"func_list",
+                                    {{{"func_name", "func1"}, {"inputs_index", {0}}, {"outputs_index", {0}}},
+                                     {{"func_name", "func2"}, {"inputs_index", {1}}, {"outputs_index", {0}}}}}};
+    std::ofstream json_file(pp0_config_file);
+    json_file << pp0_cfg_json << std::endl;
+  }
+  pp0.set_compile_cfg_file(pp0_config_file);
+
+  auto pp1 = dataflow::ProcessPoint();
+  pp1.set_name("pp1");
+  pp1.set_type(dataflow::ProcessPoint_ProcessPointType_FLOW_GRAPH);
+  pp1.set_name("invoked_flow_graph_pp");
+  pp1.add_graphs("invoked_flow_graph_pp");
+  auto invoke_pps = pp0.mutable_invoke_pps();
+  (*invoke_pps)["invoke_flow_graph_key"] = pp1;
+  std::string pp0_str;
+  pp0.SerializeToString(&pp0_str);
+  std::vector<std::string> pp0_attr{pp0_str};
+  auto node0 = root_graph->FindNode("node0");
+  auto op_desc0 = node0->GetOpDesc();
+  AttrUtils::SetListStr(op_desc0, dflow::ATTR_NAME_DATA_FLOW_PROCESS_POINTS, pp0_attr);
+  AttrUtils::SetInt(op_desc0, ATTR_NAME_ESCHED_EVENT_PRIORITY, 0);
+  auto invoked_graph = GraphUtilsEx::GetComputeGraph(ToGeGraph(invoked_graph_def));
+  (void)AttrUtils::SetStr(invoked_graph, ATTR_NAME_SESSION_GRAPH_ID, "xxxx");
+  (void)AttrUtils::SetBool(invoked_graph, dflow::ATTR_NAME_IS_DATA_FLOW_GRAPH, true);
+  auto pp2 = dataflow::ProcessPoint();
+  pp2.set_name("pp2");
+  pp2.set_type(dataflow::ProcessPoint_ProcessPointType_FUNCTION);
+  std::string pp2_config_file = "./pp2_config.json";
+  std::string target_bin_path = "./libxxx.so";
+  {
+    nlohmann::json pp2_cfg_json = {
+        {"workspace", "./temp"}, {"target_bin", "libxxx.so"},          {"input_num", 2},
+        {"output_num", 1},       {"cmakelist_path", "CMakeLists.txt"}, {"func_list", {{{"func_name", "func2"}}}}};
+    std::ofstream json_file(pp2_config_file);
+    json_file << pp2_cfg_json << std::endl;
+    std::ofstream target_bin(target_bin_path);
+    target_bin << target_bin_path;
+  }
+  pp2.set_compile_cfg_file(pp2_config_file);
+  std::string pp2_str;
+  pp2.SerializeToString(&pp2_str);
+  std::vector<std::string> pp2_attr{pp2_str};
+  auto func_node0 = invoked_graph->FindNode("node1");
+  AttrUtils::SetListStr(func_node0->GetOpDesc(), dflow::ATTR_NAME_DATA_FLOW_PROCESS_POINTS, pp2_attr);
+  invoked_graph->SetParentNode(node0);
+  invoked_graph->SetParentGraph(root_graph);
+  invoked_graph->SetName("invoked_flow_graph_pp");
+  root_graph->AddSubgraph("invoked_flow_graph_pp", invoked_graph);
+
+  uint32_t graph_id = 1U;
+  root_graph->SetGraphID(graph_id);
+  return root_graph;
+}
+
 static ComputeGraphPtr BuildDataFlowGraphWithoutUDFNodes() {
   DEF_GRAPH(flow_graph) {
     auto data0 = OP_CFG("Data").InCnt(1).OutCnt(1).Attr(ATTR_NAME_INDEX, 0).TensorDesc(FORMAT_ND, DT_INT32, {1, 2, 3});
@@ -1272,7 +1357,10 @@ TEST_F(DataFlowGraphTest, Build_with_cache_in_heterogeneous) {
   ASSERT_EQ(ret, SUCCESS);
   auto check_ret = CheckCacheResult("./build_cache_dir", "data_flow_graph_cache_key1", 1);
   EXPECT_EQ(check_ret, true);
-
+  // remove udf om file to simulate compile failed scenario
+  system("rm -rf ./build_cache_dir/data_flow_graph_cache_key1/pp0/pp0_release.om");
+  system("rm -rf ./build_cache_dir/data_flow_graph_cache_key1*.om");
+  system("rm -rf ./build_cache_dir/data_flow_graph_cache_key1*.idx");
   auto g2 = BuildDataFlowGraph();
   auto graph2 = GraphUtilsEx::CreateGraphFromComputeGraph(g2);
   session.AddGraph(2, graph2, graph_options);
@@ -1367,6 +1455,45 @@ TEST_F(DataFlowGraphTest, Build_with_deploy_info) {
   ge::ProcessNodeEngineRegisterar udf_engine_register __attribute__((unused)) (
       PNE_ID_UDF, []() -> ::ge::ProcessNodeEngine * { return new (std::nothrow) ge::UdfProcessNodeEngine(); });
   auto g1 = BuildDataFlowGraphWithOneUDF();
+  auto graph = GraphUtilsEx::CreateGraphFromComputeGraph(g1);
+  map<AscendString, AscendString> session_options = {};
+  map<AscendString, AscendString> graph_options = {{"ge.experiment.data_flow_deploy_info_path", file_name}};
+  std::vector<InputTensorInfo> inputs;
+  Session session(session_options);
+  session.AddGraph(1, graph, graph_options);
+  auto ret = session.BuildGraph(1, inputs);
+  ASSERT_EQ(ret, SUCCESS);
+  remove(file_name);
+}
+
+TEST_F(DataFlowGraphTest, Build_with_deploy_info_invoke_df) {
+  constexpr const char *file_name = "./st_data_flow_deploy_info.json";
+  std::ofstream json_file(file_name);
+  std::string content = R"(
+      {
+        "batch_deploy_info": [
+          {
+            "flow_node_list":["node0"],
+            "logic_device_list":"0:0:0:0",
+            "invoke_list":[
+              {
+                "invoke_name":"invoke_flow_graph_key",
+                "logic_device_list":"0:0:0:0",
+                "redundant_logic_device_list":"0:0:1:0"
+              }
+            ]
+          }
+        ]
+      })";
+  json_file << content << std::endl;
+  json_file.close();
+
+  mock_handle = (void *)0xffffffff;
+  std::map<std::string, std::string> options_runtime;
+  ASSERT_EQ(ExecutionRuntime::InitHeterogeneousRuntime(options_runtime), SUCCESS);
+  ge::ProcessNodeEngineRegisterar udf_engine_register __attribute__((unused)) (
+      PNE_ID_UDF, []() -> ::ge::ProcessNodeEngine * { return new (std::nothrow) ge::UdfProcessNodeEngine(); });
+  auto g1 = BuildFlowGraphWithUdfCallFlowGraph();
   auto graph = GraphUtilsEx::CreateGraphFromComputeGraph(g1);
   map<AscendString, AscendString> session_options = {};
   map<AscendString, AscendString> graph_options = {{"ge.experiment.data_flow_deploy_info_path", file_name}};

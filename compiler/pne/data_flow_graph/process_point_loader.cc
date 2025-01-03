@@ -46,6 +46,7 @@ constexpr const char *ATTR_NAME_DATA_FLOW_RUNNING_RESOURCE_INFO = "_dflow_runnin
 constexpr const char *ATTR_NAME_DATA_FLOW_RUNNABLE_RESOURCE = "_dflow_runnable_resource";
 constexpr const char *ATTR_NAME_DATA_FLOW_HEAVY_LOAD = "_dflow_heavy_load";
 constexpr const char *ATTR_NAME_DATA_FLOW_VISIBLE_DEVICE_ENABLE = "_dflow_visible_device_enable";
+constexpr const char *ATTR_NAME_DATA_FLOW_DATA_FLOW_SCOPE = "_dflow_data_flow_scope";
 
 
 Status ProcessPointLoader::LoadProcessPoint(const dataflow::ProcessPoint &process_point,
@@ -56,7 +57,8 @@ Status ProcessPointLoader::LoadProcessPoint(const dataflow::ProcessPoint &proces
          process_point.type());
   if (process_point.type() == dataflow::ProcessPoint_ProcessPointType_FUNCTION) {
     return LoadFunctionProcessPoint(process_point, data_flow_graph, node);
-  } else if (process_point.type() == dataflow::ProcessPoint_ProcessPointType_GRAPH) {
+  } else if (process_point.type() == dataflow::ProcessPoint_ProcessPointType_GRAPH ||
+             process_point.type() == dataflow::ProcessPoint_ProcessPointType_FLOW_GRAPH) {
     return LoadGraphProcessPoint(process_point, data_flow_graph, node);
   } else if (process_point.type() == dataflow::ProcessPoint_ProcessPointType_INNER) {
     // inner pp loader.
@@ -248,11 +250,14 @@ Status ProcessPointLoader::LoadInvokedProcessPoint(const dataflow::ProcessPoint 
                                                    const NodePtr &node,
                                                    bool is_built_in_flow_func) {
   auto invoke_pps = process_point.invoke_pps();
+  const auto graph_name = data_flow_graph.IsRootDataFlow() ? process_point.name()
+                              : data_flow_graph.GetDataFlowScope() + process_point.name();
   for (const auto &it : invoke_pps) {
     const auto &invoke_key = it.first;
     const auto &invoke_process_point = it.second;
     if ((invoke_process_point.type() == dataflow::ProcessPoint_ProcessPointType_GRAPH) ||
-        (invoke_process_point.type() == dataflow::ProcessPoint_ProcessPointType_INNER)) {
+        (invoke_process_point.type() == dataflow::ProcessPoint_ProcessPointType_INNER) ||
+        (invoke_process_point.type() == dataflow::ProcessPoint_ProcessPointType_FLOW_GRAPH)) {
       GE_CHK_STATUS_RET(LoadProcessPoint(it.second, data_flow_graph, node),
                         "Failed to load invoked process point[%s] for process point[%s].",
                         it.second.name().c_str(), process_point.name().c_str());
@@ -267,16 +272,19 @@ Status ProcessPointLoader::LoadInvokedProcessPoint(const dataflow::ProcessPoint 
              find_ret->second.c_str(), it.second.name().c_str());
       return FAILED;
     }
-    data_flow_graph.invokes_[process_point.name()].emplace_back(it.first);
-    data_flow_graph.invoked_keys_[it.second.name()] = it.first;
-    data_flow_graph.invoked_graphs_[it.first] = it.second.name();
-    data_flow_graph.invoked_by_built_in_[it.first] = is_built_in_flow_func;
+    const auto invoke_name = data_flow_graph.IsRootDataFlow() ? it.first
+                                                              : data_flow_graph.GetDataFlowScope() + it.first;
+    data_flow_graph.invokes_[graph_name].emplace_back(invoke_name);
+    data_flow_graph.invoked_keys_[it.second.name()] = invoke_name;
+    data_flow_graph.invoked_graphs_[invoke_name] = it.second.name();
+    data_flow_graph.invoked_by_built_in_[invoke_name] = is_built_in_flow_func;
+    data_flow_graph.invoke_origins_[invoke_name] = invoke_key;
     GELOGD("Load invoked graph process point[%s] for process point[%s] successfully, invoke_key=%s.",
-           it.second.name().c_str(), process_point.name().c_str(), invoke_key.c_str());
+           it.second.name().c_str(), process_point.name().c_str(), invoke_name.c_str());
   }
-  if (!data_flow_graph.invokes_[process_point.name()].empty()) {
+  if (!data_flow_graph.invokes_[graph_name].empty()) {
     GE_CHK_BOOL_RET_STATUS(AttrUtils::SetListStr(flow_func_desc, dflow::ATTR_NAME_FLOW_FUNC_INVOKE_KEYS,
-                                                 data_flow_graph.invokes_[process_point.name()]),
+                                                 data_flow_graph.invokes_[graph_name]),
                            FAILED, "Failed to set attr[%s] for op[%s].", dflow::ATTR_NAME_FLOW_FUNC_INVOKE_KEYS,
                            flow_func_desc->GetName().c_str());
   }
@@ -601,6 +609,8 @@ Status ProcessPointLoader::LoadUserFunctionProcessPoint(const dataflow::ProcessP
                     node->GetName().c_str());
   GE_CHK_STATUS_RET(SetUserFunctionProcessPointAttrs(func_pp_cfg, temp_graph, node, flow_func_desc),
                     "Failed to set user function process point attrs.");
+  GE_CHK_STATUS_RET(SetDataFlowScope(flow_func_desc, data_flow_graph.GetDataFlowScope()),
+                    "Failed to set data flow scope attr.");
   GE_CHK_STATUS_RET(LoadInvokedProcessPoint(process_point, data_flow_graph, flow_func_desc, node, func_pp_cfg.built_in_flow_func),
                     "Failed to load invoked graph process point for process point[%s].", process_point.name().c_str());
   data_flow_graph.subgraphs_[process_point.name()] = temp_graph;
@@ -612,7 +622,9 @@ Status ProcessPointLoader::LoadUserFunctionProcessPoint(const dataflow::ProcessP
 Status ProcessPointLoader::CreateFunctionProcessPointComputeGraph(const DataFlowGraph &data_flow_graph,
                                                                   const std::string &graph_name, uint32_t input_num,
                                                                   uint32_t output_num, ComputeGraphPtr &compute_graph) {
-  compute_graph = MakeShared<ComputeGraph>(graph_name);
+  const auto name = data_flow_graph.IsRootDataFlow() ? graph_name
+                                                     : data_flow_graph.GetDataFlowScope() + graph_name;
+  compute_graph = MakeShared<ComputeGraph>(name);
   GE_CHECK_NOTNULL(compute_graph);
   compute_graph->SetInputSize(input_num);
   compute_graph->SetOutputSize(output_num);
@@ -959,6 +971,16 @@ Status ProcessPointLoader::SetEschedPriorities(const ComputeGraphPtr &graph, con
   GE_CHK_STATUS_RET(SetEschedPriority(graph, op_desc, ATTR_NAME_ESCHED_EVENT_PRIORITY),
                     "Failed to set attr[%s] for op[%s], graph[%s].", ATTR_NAME_ESCHED_EVENT_PRIORITY.c_str(),
                     op_desc->GetName().c_str(), graph->GetName().c_str());
+  return SUCCESS;
+}
+
+Status ProcessPointLoader::SetDataFlowScope(const OpDescPtr &flow_func_desc, const std::string &data_flow_scope) {
+  GE_CHECK_NOTNULL(flow_func_desc);
+  GE_CHK_BOOL_RET_STATUS(AttrUtils::SetStr(flow_func_desc, ATTR_NAME_DATA_FLOW_DATA_FLOW_SCOPE, data_flow_scope),
+                         FAILED, "Failed to set attr[%s] for func[%s].", ATTR_NAME_DATA_FLOW_DATA_FLOW_SCOPE,
+                         flow_func_desc->GetNamePtr());
+  GELOGD("func[%s] attr[%s] is set to %s", flow_func_desc->GetNamePtr(), ATTR_NAME_DATA_FLOW_DATA_FLOW_SCOPE,
+         data_flow_scope.c_str());
   return SUCCESS;
 }
 }  // namespace ge

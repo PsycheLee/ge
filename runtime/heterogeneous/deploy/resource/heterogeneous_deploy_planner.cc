@@ -625,24 +625,6 @@ Status HeterogeneousDeployPlanner::PrepareTargetDevices(std::map<std::string, Pn
   // device selection is not supported yet, deploy to all given devices
   std::map<std::string, std::vector<std::pair<DeployPlan::DeviceInfo, bool>>> target_devices;
   GE_CHK_STATUS_RET_NOLOG(SelectTargetDevice(name_to_models, target_devices));
-  for (auto &it : target_devices) {
-    std::sort(it.second.begin(), it.second.end(),
-              [](const std::pair<DeployPlan::DeviceInfo, bool> &lhs,
-                 const std::pair<DeployPlan::DeviceInfo, bool> &rhs) -> bool {
-                return (lhs.first.GetDesc() < rhs.first.GetDesc());
-              });
-  }
-  std::map<std::string, std::map<std::string, std::vector<std::pair<DeployPlan::DeviceInfo,
-                                                                    bool>>>> sorted_target_devices;
-  for (const auto &it : target_devices) {
-    std::vector<DeployPlan::DeviceInfo> device_infos;
-    for (const auto &device_info : it.second) {
-      device_infos.emplace_back(device_info.first);
-    }
-    for (const auto &target_device : it.second) {
-      sorted_target_devices[it.first][target_device.first.GetKey()].emplace_back(target_device);
-    }
-  }
 
   // resolve target device after merging
   ModelRelation resolved_model_relation;
@@ -651,25 +633,23 @@ Status HeterogeneousDeployPlanner::PrepareTargetDevices(std::map<std::string, Pn
   resolved_model_relation.endpoints = model_relation.endpoints;
   resolved_model_relation.root_model_endpoint_info = model_relation.root_model_endpoint_info;
   resolved_model_relation.invoked_model_queue_infos = model_relation.invoked_model_queue_infos;
-  for (const auto &it : sorted_target_devices) {
+  for (const auto &it : target_devices) {
     const auto &model_name = it.first;
-    for (const auto &device_it : it.second) {
-      int32_t process_id = 0;
-      for (const auto &target_device : device_it.second) {
-        const bool is_redundant = target_device.second;
-        const auto model_instance_name = model_name + "@" + target_device.first.GetKey() + "@" +
-          std::to_string(process_id++) + "@" + std::to_string(is_redundant);
-        // add submodel
-        (deploy_plan_.GetModelDeployInfos())[model_name][model_instance_name] = {};
-        model_instance_to_models.emplace(model_instance_name, std::make_pair(name_to_models[model_name], is_redundant));
-        model_instance_locations.emplace(model_instance_name, target_device.first);
-        resolved_model_relation.submodel_endpoint_infos.emplace(model_instance_name,
-                                                                model_relation.submodel_endpoint_infos.at(model_name));
-        auto &model_queue_info = resolved_model_relation.submodel_endpoint_infos.at(model_instance_name);
-        model_queue_info.model_name = model_name;
-        device_deployed_model_num_[target_device.first]++;
-        GELOGI("Model[%s] emplace model instance[%s].", model_name.c_str(), model_instance_name.c_str());
-      }
+    int32_t process_id = 0;
+    for (const auto &target_device : it.second) {
+      const bool is_redundant = target_device.second;
+      const auto model_instance_name = model_name + "@" + std::to_string(process_id++) + "@" + target_device.first.GetKey() + "@" +
+        std::to_string(is_redundant);
+      // add submodel
+      (deploy_plan_.GetModelDeployInfos())[model_name][model_instance_name] = {};
+      model_instance_to_models.emplace(model_instance_name, std::make_pair(name_to_models[model_name], is_redundant));
+      model_instance_locations.emplace(model_instance_name, target_device.first);
+      resolved_model_relation.submodel_endpoint_infos.emplace(model_instance_name,
+                                                              model_relation.submodel_endpoint_infos.at(model_name));
+      auto &model_queue_info = resolved_model_relation.submodel_endpoint_infos.at(model_instance_name);
+      model_queue_info.model_name = model_name;
+      device_deployed_model_num_[target_device.first]++;
+      GELOGI("Model[%s] emplace model instance[%s].", model_name.c_str(), model_instance_name.c_str());
     }
   }
   name_to_models.clear();

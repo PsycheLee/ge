@@ -1028,16 +1028,20 @@ Status FlowModelCache::TryAddCacheForUdfGraph() const {
     GELOGE(FAILED, "Failed to read cache info from json file[%s], err msg[%s].", build_info_path_.c_str(), e.what());
     return FAILED;
   }
-
-  if (!cache_graph_info.empty()) {
-    GE_CHK_BOOL_RET_STATUS(root_graph_->SetExtAttr("_cache_graph_info_for_data_flow_cache", cache_graph_info), FAILED,
-                           "Failed to set cache graph info for graph[%s].", root_graph_->GetName().c_str());
-  }
   if (!om_file.empty()) {
     std::string split_om_data_base_dir;
     GE_CHK_STATUS_RET(GetSplitOmDataBaseDir(split_om_data_base_dir), "Get split om data file dir failed.");
+    if (!CheckFileExist(split_om_data_base_dir + om_file)) {
+      GELOGI("The cache om file[%s] is not exist. Graph [%s] need to be compile again.",
+             (split_om_data_base_dir + om_file).c_str(), root_graph_->GetName().c_str());
+      return SUCCESS;
+    }
     GE_CHK_BOOL_RET_STATUS(root_graph_->SetExtAttr("_cache_graph_udf_om_file", split_om_data_base_dir + om_file),
         FAILED, "Failed to set cache graph info for graph[%s].", root_graph_->GetName().c_str());
+  }
+  if (!cache_graph_info.empty()) {
+    GE_CHK_BOOL_RET_STATUS(root_graph_->SetExtAttr("_cache_graph_info_for_data_flow_cache", cache_graph_info), FAILED,
+                           "Failed to set cache graph info for graph[%s].", root_graph_->GetName().c_str());
   }
   return SUCCESS;
 }

@@ -721,14 +721,6 @@ void DeployPlannerBase::MarkMultiDeployedModels() {
                                                                                            device_info));
   }
 
-  for (auto &it : model_deploy_locations_) {
-    std::sort(it.second.begin(), it.second.end(),
-              [](const std::pair<std::string, DeployPlan::DeviceInfo> &lhs,
-                 const std::pair<std::string, DeployPlan::DeviceInfo> &rhs) -> bool {
-                return (lhs.second.GetDesc() < rhs.second.GetDesc());
-              });
-  }
-
   int32_t model_id = 1;
   for (const auto &it : model_instances) {
     model_name_to_id_[it.first] = model_id++;
@@ -771,12 +763,12 @@ bool DeployPlannerBase::CanConnectWithLocalQ(const DeployPlan::DeviceInfo &src_d
           (src_device_info.GetHcomDeviceId() == dst_device_info.GetHcomDeviceId()));
 }
 
-void DeployPlannerBase::AddTrimmingEdgesModelInstance(const std::string &src_model_instance_name,
-                                                      const std::string &dst_model_instance_name) {
+bool DeployPlannerBase::IsContainInvokedModel(const std::string &src_model_instance_name,
+                                              const std::string &dst_model_instance_name) {
   std::vector<std::string> model_instance_names;
   model_instance_names.push_back(src_model_instance_name);
   model_instance_names.push_back(dst_model_instance_name);
-  GELOGI("Try add instance(not invoked NN model), src model instance name[%s], dst model instance name[%s].",
+  GELOGI("Try find if containing invoked nn model, src model instance name[%s], dst model instance name[%s].",
          src_model_instance_name.c_str(), dst_model_instance_name.c_str());
   for (const auto &model_instance_name : model_instance_names) {
     auto &submodel_info = MutableSubmodelInfo(model_instance_name);
@@ -785,10 +777,15 @@ void DeployPlannerBase::AddTrimmingEdgesModelInstance(const std::string &src_mod
       (void)AttrUtils::GetBool(submodel_info.model->GetRootGraph(),
                                ATTR_NAME_DATA_FLOW_UDF_INVOKED_NN, is_invoked_model);
       if (is_invoked_model) {
-        return;
+        return true;
       }
     }
   }
+  return false;
+}
+
+void DeployPlannerBase::AddTrimmingEdgesModelInstance(const std::string &src_model_instance_name,
+                                                      const std::string &dst_model_instance_name) {
   deploy_plan_.trimmming_edges_model_instance_names_[src_model_instance_name].emplace_back(dst_model_instance_name);
   GELOGI("Added trimming edges model instance, src model instance name[%s], dst model instance name[%s].",
          src_model_instance_name.c_str(), dst_model_instance_name.c_str());
@@ -828,8 +825,9 @@ bool DeployPlannerBase::CheckSkipBinding(const std::string &src_model_instance_n
 
   size_t src_model_instance_index = 0U;
   size_t dst_model_instance_index = 0U;
+  const bool has_invoked = IsContainInvokedModel(src_model_instance_name, dst_model_instance_name);
   for (size_t i = 0U; i < src_model_location.size(); ++i) {
-    if (!CanConnectWithQ(src_model_location[i].second, dst_model_location[i].second)) {
+    if (!has_invoked && !CanConnectWithQ(src_model_location[i].second, dst_model_location[i].second)) {
       GELOGI("Model instances can not connect with queue.");
       return false;
     }
@@ -841,7 +839,7 @@ bool DeployPlannerBase::CheckSkipBinding(const std::string &src_model_instance_n
     }
   }
   auto skip_binding = src_model_instance_index != dst_model_instance_index;
-  if (!skip_binding) {
+  if (!skip_binding && !has_invoked) {
     // record model instance name in same device
     AddTrimmingEdgesModelInstance(src_model_instance_name, dst_model_instance_name);
   }

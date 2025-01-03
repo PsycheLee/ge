@@ -57,6 +57,16 @@ const std::string &DataFlowGraph::GetInvokedGraphKey(const std::string &graph_na
   return empty_ret;
 }
 
+const std::string &DataFlowGraph::GetInvokedKeyOriginName(const std::string &invoke_key) const {
+  const std::map<std::string, std::string>::const_iterator it = invoke_origins_.find(invoke_key);
+  if (it != invoke_origins_.cend()) {
+    return it->second;
+  }
+  GELOGW("The invoke key with scope[%s] does not has original invoke key.", invoke_key.c_str());
+  static std::string empty_ret;
+  return empty_ret;
+}
+
 bool DataFlowGraph::InvokedByBuiltIn(const std::string &invoke_key) const {
   const auto &it = invoked_by_built_in_.find(invoke_key);
   if (it != invoked_by_built_in_.cend()) {
@@ -120,7 +130,7 @@ Status DataFlowGraph::CheckAndFixDataFlowAttrs() const {
 
 Status DataFlowGraph::Initialize() {
   GE_CHECK_NOTNULL(root_graph_);
-  graph_name_ = root_graph_->GetName();
+  graph_name_ = data_flow_scope_.empty() ? root_graph_->GetName() : data_flow_scope_ + "/" + root_graph_->GetName();
   GE_TIMESTAMP_START(Initialize);
   GE_DUMP(root_graph_, "DataFlowGraph");
   GE_CHK_STATUS_RET(CheckAndFixDataFlowAttrs(), "Failed to check dataflow attrs for graph[%s].", graph_name_.c_str());

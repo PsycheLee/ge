@@ -476,6 +476,8 @@ class DeployPlannerBase {
   Status SetHeadNodeInfo();
   void AddTrimmingEdgesModelInstance(const std::string &src_model_instance_name,
                                      const std::string &dst_model_instance_name);
+  bool IsContainInvokedModel(const std::string &src_model_instance_name,
+                            const std::string &dst_model_instance_name);
   void BindDynamicSchedDevQueue(const int32_t src_endpoint_idx,
                                 const int32_t dst_endpoint_idx);
   Status BindDynamicSchedHostQueue(const DeployPlan::DeviceInfo &src_device_info,

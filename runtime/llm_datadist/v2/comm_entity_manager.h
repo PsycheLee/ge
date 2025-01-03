@@ -39,6 +39,7 @@ class CommEntityManager {
   EntityPtr GetEntityByRemoteClusterId(const uint64_t remote_cluster_id);
   std::vector<EntityPtr> QueryEntityByCommId(uint64_t comm_id);
   void Dump() const;
+  void DeleteEntities();
 
  private:
   void HandleCacheRequest();

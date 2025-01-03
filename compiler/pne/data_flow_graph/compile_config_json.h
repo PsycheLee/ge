@@ -75,10 +75,18 @@ class CompileConfigJson {
     std::string logic_device_id;
   };
 
+  struct InvokeDeployInfo {
+    std::string invoke_name;
+    std::string deploy_info_file;
+    std::string logic_device_list;
+    std::string redundant_logic_device_list;
+  };
+
   struct FlowNodeBatchDeployInfo {
     std::vector<std::string> flow_node_list;
     std::string logic_device_list;
     std::string redundant_logic_device_list;
+    std::vector<InvokeDeployInfo> invoke_deploy_infos;
   };
 
   struct FlowNodeBatchMemCfg {
@@ -115,6 +123,7 @@ void from_json(const nlohmann::json &json_buff, CompileConfigJson::FunctionDesc 
 void from_json(const nlohmann::json &json_buff, CompileConfigJson::GraphPpConfig &graph_pp_config);
 void from_json(const nlohmann::json &json_buff, CompileConfigJson::ModelPpConfig &model_pp_config);
 void from_json(const nlohmann::json &json_buff, CompileConfigJson::FlowNodeDeployInfo &deploy_info);
+void from_json(const nlohmann::json &json_buff, CompileConfigJson::InvokeDeployInfo &invoke_deploy_info);
 void from_json(const nlohmann::json &json_buff, CompileConfigJson::FlowNodeBatchDeployInfo &batch_deploy_info);
 void from_json(const nlohmann::json &json_buff, CompileConfigJson::TensorDescConfig &tensor_desc_config);
 void from_json(const nlohmann::json &json_buff, CompileConfigJson::FlowNodeBatchMemCfg &flow_node_batch_mem_cfg);

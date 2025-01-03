@@ -105,7 +105,7 @@ TEST_F(ProcessPointLoaderTest, LoadProcessPoint_SUCCESS) {
   }
   pp0.set_compile_cfg_file(pp0_config_file);
 
-  DataFlowGraph data_flow_graph(root_graph, true);
+  DataFlowGraph data_flow_graph(root_graph, "", true);
   auto node0_ptr = root_graph->FindNode("node0");
   ASSERT_TRUE(node0_ptr != nullptr);
   auto op_desc = node0_ptr->GetOpDesc();
@@ -227,7 +227,7 @@ TEST_F(ProcessPointLoaderTest, LoadFuncProcessPointFromCache_SUCCESS) {
     GetThreadLocalContext().SetGraphOption(options_back);
   }));
 
-  DataFlowGraph data_flow_graph(root_graph, true);
+  DataFlowGraph data_flow_graph(root_graph, "", true);
   auto node0_ptr = root_graph->FindNode("node0");
   ASSERT_TRUE(node0_ptr != nullptr);
   auto op_desc = node0_ptr->GetOpDesc();
@@ -301,7 +301,7 @@ TEST_F(ProcessPointLoaderTest, LoadProcessPoint_balance_attr_check) {
   }
   pp0.set_compile_cfg_file(pp0_config_file);
 
-  DataFlowGraph data_flow_graph(root_graph, true);
+  DataFlowGraph data_flow_graph(root_graph, "", true);
   auto node0_ptr = root_graph->FindNode("node0");
   ASSERT_TRUE(node0_ptr != nullptr);
   auto op_desc = node0_ptr->GetOpDesc();
@@ -314,7 +314,7 @@ TEST_F(ProcessPointLoaderTest, LoadProcessPoint_balance_attr_check) {
   ASSERT_TRUE(AttrUtils::SetBool(op_desc, dflow::ATTR_NAME_BALANCE_GATHER, false));
   EXPECT_EQ(ProcessPointLoader::LoadProcessPoint(pp0, data_flow_graph, node0_ptr), SUCCESS);
 
-  DataFlowGraph data_flow_graph1(root_graph, true);
+  DataFlowGraph data_flow_graph1(root_graph, "", true);
   ASSERT_TRUE(AttrUtils::SetBool(op_desc, dflow::ATTR_NAME_BALANCE_SCATTER, false));
   ASSERT_TRUE(AttrUtils::SetBool(op_desc, dflow::ATTR_NAME_BALANCE_GATHER, true));
   EXPECT_EQ(ProcessPointLoader::LoadProcessPoint(pp0, data_flow_graph1, node0_ptr), SUCCESS);
@@ -629,7 +629,7 @@ TEST_F(ProcessPointLoaderTest, LoadProcessPoint_succ_buf_cfg) {
   }
   pp0.set_compile_cfg_file(pp0_config_file);
 
-  DataFlowGraph data_flow_graph(root_graph, true);
+  DataFlowGraph data_flow_graph(root_graph, "", true);
   auto node0_ptr = root_graph->FindNode("node0");
   ASSERT_TRUE(node0_ptr != nullptr);
   EXPECT_EQ(ProcessPointLoader::LoadProcessPoint(pp0, data_flow_graph, node0_ptr), SUCCESS);
@@ -674,7 +674,7 @@ TEST_F(ProcessPointLoaderTest, LoadProcessPoint_failed_buf_cfg_normal_disorder) 
   }
   pp0.set_compile_cfg_file(pp0_config_file);
 
-  DataFlowGraph data_flow_graph(root_graph, true);
+  DataFlowGraph data_flow_graph(root_graph, "", true);
   auto node0_ptr = root_graph->FindNode("node0");
   ASSERT_TRUE(node0_ptr != nullptr);
   auto op_desc = node0_ptr->GetOpDesc();
@@ -722,7 +722,7 @@ TEST_F(ProcessPointLoaderTest, LoadProcessPoint_failed_buf_cfg_huge_disorder) {
   }
   pp0.set_compile_cfg_file(pp0_config_file);
 
-  DataFlowGraph data_flow_graph(root_graph, true);
+  DataFlowGraph data_flow_graph(root_graph, "", true);
   auto node0_ptr = root_graph->FindNode("node0");
   ASSERT_TRUE(node0_ptr != nullptr);
   auto op_desc = node0_ptr->GetOpDesc();
@@ -767,7 +767,7 @@ TEST_F(ProcessPointLoaderTest, LoadProcessPoint_failed_buf_cfg_blk_invalid) {
   }
   pp0.set_compile_cfg_file(pp0_config_file);
 
-  DataFlowGraph data_flow_graph(root_graph, true);
+  DataFlowGraph data_flow_graph(root_graph, "", true);
   auto node0_ptr = root_graph->FindNode("node0");
   ASSERT_TRUE(node0_ptr != nullptr);
   auto op_desc = node0_ptr->GetOpDesc();
@@ -812,7 +812,7 @@ TEST_F(ProcessPointLoaderTest, LoadProcessPoint_failed_buf_cfg_page_type_invalid
   }
   pp0.set_compile_cfg_file(pp0_config_file);
 
-  DataFlowGraph data_flow_graph(root_graph, true);
+  DataFlowGraph data_flow_graph(root_graph, "", true);
   auto node0_ptr = root_graph->FindNode("node0");
   ASSERT_TRUE(node0_ptr != nullptr);
   auto op_desc = node0_ptr->GetOpDesc();
@@ -872,14 +872,6 @@ TEST_F(ProcessPointLoaderTest, LoadProcessPoint_Failed_invoke_key_repeat) {
   pp1.add_graphs("pp1");
   pp0.set_type(dataflow::ProcessPoint_ProcessPointType_GRAPH);
   pp1.set_type(dataflow::ProcessPoint_ProcessPointType_GRAPH);
-  std::string graph_pp_config_file = "./graph_pp_config.json";
-  {
-    nlohmann::json graph_pp_cfg_json = {};
-    std::ofstream json_file(graph_pp_config_file);
-    json_file << graph_pp_cfg_json << std::endl;
-  }
-  pp0.set_compile_cfg_file(graph_pp_config_file);
-  pp1.set_compile_cfg_file(graph_pp_config_file);
 
   auto func_pp0 = dataflow::ProcessPoint();
   auto func_pp1 = dataflow::ProcessPoint();
@@ -909,6 +901,5 @@ TEST_F(ProcessPointLoaderTest, LoadProcessPoint_Failed_invoke_key_repeat) {
   EXPECT_EQ(ProcessPointLoader::LoadProcessPoint(func_pp0, data_flow_graph, node_ptr), SUCCESS);
   EXPECT_NE(ProcessPointLoader::LoadProcessPoint(func_pp1, data_flow_graph, node_ptr), SUCCESS);
   remove(func_config_file.c_str());
-  remove(graph_pp_config_file.c_str());
 }
 }  // namespace ge

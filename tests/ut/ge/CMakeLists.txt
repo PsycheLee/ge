@@ -2082,7 +2082,7 @@ set(LLM_ENGINE_TEST_FILES
         "test.cc"
         "runtime/llm_datadist/llm_engine_unitest.cc"
         "runtime/llm_datadist/llm_engine_v2_unittest.cc"
-        "runtime/llm_datadist/llm_cache_manager_unittest.cc"
+        "runtime/llm_datadist/llm_comm_link_manager_unittest.cc"
         "graph/passes/graph_builder_utils.cc"
         "graph/utils/buffer_pool_graph_builder.cc"
         "graph/bin_cache/node_compile_cache_module_unittest.cc"
