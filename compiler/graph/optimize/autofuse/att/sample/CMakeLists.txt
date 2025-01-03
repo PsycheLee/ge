@@ -28,9 +28,22 @@ project (SampleProject)
 # ======================================================================================================================
 add_compile_options(-std=c++17)
 add_definitions(-D_GLIBCXX_USE_CXX11_ABI=0)
+include(CMakePrintHelpers)
+string(TOLOWER ${CMAKE_SYSTEM_NAME} system_name_lower)
+if (NOT DEFINED CMAKE_INCLUDE_PATH)
+    set(CMAKE_INCLUDE_PATH
+            ${ASCEND_INSTALL_PATH}/${CMAKE_SYSTEM_PROCESSOR}-${system_name_lower}/include
+            )
+endif()
+if (NOT DEFINED CMAKE_LIBRARY_PATH)
+    set(CMAKE_LIBRARY_PATH
+            ${ASCEND_INSTALL_PATH}/${CMAKE_SYSTEM_PROCESSOR}-${system_name_lower}/
+            )
+endif()
 if (NOT DEFINED CMAKE_MODULE_PATH)
     set(CMAKE_MODULE_PATH
             ${ASCEND_3RD_LIB_PATH}/cmake/modules
+            ${CMAKE_CURRENT_LIST_DIR}/depends/cmake/modules
             )
 endif()
 if (NOT DEFINED CMAKE_PREFIX_PATH)
@@ -38,7 +51,6 @@ if (NOT DEFINED CMAKE_PREFIX_PATH)
             ${ASCEND_3RD_LIB_PATH}/symengine/lib/cmake/symengine
             )
 endif()
-include(CMakePrintHelpers)
 set(SAMPLE_PROJECT_PATH ${CMAKE_CURRENT_SOURCE_DIR})
 set(METADEF_DIR ${ATT_PROJECT_PATH}/base/metadef)
 message(STATUS "Using environment variable ATT_PROJECT_PATH: ${ATT_PROJECT_PATH}")
@@ -51,7 +63,10 @@ message(STATUS "Using environment variable METADEF_DIR: ${METADEF_DIR}")
 message(STATUS "Using environment variable:")
 cmake_print_variables(CMAKE_MODULE_PATH)
 cmake_print_variables(CMAKE_PREFIX_PATH)
+cmake_print_variables(CMAKE_INCLUDE_PATH)
+cmake_print_variables(CMAKE_LIBRARY_PATH)
 find_package(SymEngine CONFIG REQUIRED)
+find_package(securec MODULE REQUIRED)
 
 foreach(dir $ENV{LD_LIBRARY_PATH})
     file(TO_CMAKE_PATH "${dir}" dir)

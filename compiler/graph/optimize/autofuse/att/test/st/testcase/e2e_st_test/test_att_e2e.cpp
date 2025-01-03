@@ -28,10 +28,6 @@ class TestAttE2e : public ::testing::Test {
     std::cout << "Test begin." << std::endl;
   }
   void SetUp() override {
-#ifdef ASCEND_INSTALL_PATH
-    std::string build_cmd = "export LD_LIBRARY_PATH=" + std::string(ASCEND_INSTALL_PATH);
-    system(build_cmd.c_str());
-#endif
     auto ret = std::system("./test/sample/build.sh --build_type=clean");
     // Code here will be called immediately after the constructor (right
     // before each test).
@@ -85,6 +81,7 @@ std::string GetGenCodeCmd(const std::string &op_type) {
 #ifdef ASCEND_INSTALL_PATH
   build_cmd.append(" --ascend_install_path=").append(ASCEND_INSTALL_PATH);
 #endif
+  std::cout << "build_cmd=" << build_cmd << std::endl;
   return build_cmd;
 }
 
@@ -94,6 +91,7 @@ std::string GetGenCodeWithCtxCmd(const std::string &op_type) {
 #ifdef ASCEND_INSTALL_PATH
   build_cmd.append(" --ascend_install_path=").append(ASCEND_INSTALL_PATH);
 #endif
+  std::cout << "build_cmd=" << build_cmd << std::endl;
   return build_cmd;
 }
 
@@ -102,6 +100,7 @@ std::string GetGenDataCmd() {
 #ifdef ASCEND_INSTALL_PATH
   build_cmd.append(" --ascend_install_path=").append(ASCEND_INSTALL_PATH);
 #endif
+  std::cout << "build_cmd=" << build_cmd << std::endl;
   return build_cmd;
 }
 
