@@ -228,7 +228,7 @@ ge::Status LinkManager::GetLinkResult(const std::vector<ClusterInfo> &clusters, 
 ge::Status LinkManager::GetUnLinkResult(int64_t left_timeout, std::vector<ge::Status> &rets, uint64_t transaction_id) {
   ge::DataFlowInfo flow_info;
   std::vector<ge::Tensor> outputs;
-  ge::Status ret = FetchOutputs(kGraphId, unlink_input_indices_, outputs, left_timeout, transaction_id);
+  ge::Status ret = FetchOutputs(kGraphId, unlink_output_indices_, outputs, left_timeout, transaction_id);
   rets.resize(cluster_num_, ge::SUCCESS);
   HandleFetchEmpty(ret, outputs, rets);
   GE_CHK_BOOL_RET_STATUS((ret == ge::SUCCESS) || (ret == ge::LLM_WAIT_PROC_TIMEOUT), ret,
