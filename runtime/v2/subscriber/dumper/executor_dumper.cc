@@ -663,6 +663,11 @@ ExecutorDumper::~ExecutorDumper() {
   if (is_dumper_switch_reg_) {
     GlobalDumper::GetInstance()->UnregisterHandler(this);
   }
+
+  if (global_step_addr_ != 0U) {
+    GE_CHK_RT(rtFree(ge::ValueToPtr(static_cast<uint64_t>(global_step_addr_))));
+    global_step_addr_ = 0U;
+  }
 }
 
 ge::Status ExecutorDumper::SaveWorkSpaceAddrForAiCpuLaunchCCNode(const Node &node) {
@@ -1005,25 +1010,15 @@ ge::Status ExecutorDumper::FillDumpInfoByKernel(const Node &node) {
   return ge::SUCCESS;
 }
 
-ge::Status ExecutorDumper::SetGlobalStepAddr() {
-  if (ge::ValueToPtr(static_cast<uint64_t>(global_step_addr_)) != nullptr) {
-    GE_CHK_RT(rtFree(ge::ValueToPtr(static_cast<uint64_t>(global_step_addr_))));
-    global_step_addr_ = 0U;
-  }
+ge::Status ExecutorDumper::UpdateStepNum() {
   void *step_id = nullptr;
-  GE_CHK_RT_RET(rtMalloc(&step_id, sizeof(uint64_t), RT_MEMORY_HBM, GE_MODULE_NAME_U16));
-  GE_ASSERT_RT_OK(rtMemcpy(step_id, sizeof(uint64_t), &iteration_num_, sizeof(uint64_t), RT_MEMCPY_HOST_TO_DEVICE));
-  global_step_addr_ = static_cast<uintptr_t>(ge::PtrToValue(step_id));
-  GELOGI("Update global_step_addr: %u", iteration_num_);
-  need_free_global_step_addr_ = true;
-  return ge::SUCCESS;
-}
-
-ge::Status ExecutorDumper::DestroyGlobalStepResource() {
-  if (need_free_global_step_addr_) {
-    GE_CHK_RT(rtFree(ge::ValueToPtr(static_cast<uint64_t>(global_step_addr_))));
-    global_step_addr_ = 0U;
+  if (global_step_addr_ == 0U) {
+    GE_CHK_RT_RET(rtMalloc(&step_id, sizeof(uint64_t), RT_MEMORY_HBM, GE_MODULE_NAME_U16));
+    global_step_addr_ = static_cast<uintptr_t>(ge::PtrToValue(step_id));
   }
+  step_id = ge::ValueToPtr(static_cast<uint64_t>(global_step_addr_));
+  GELOGI("Update step, addr:%p, iteration_num:%zu", step_id, iteration_num_);
+  GE_ASSERT_RT_OK(rtMemcpy(step_id, sizeof(uint64_t), &iteration_num_, sizeof(uint64_t), RT_MEMCPY_HOST_TO_DEVICE));
   return ge::SUCCESS;
 }
 
@@ -1049,11 +1044,10 @@ ge::Status ExecutorDumper::DoStreamSyncAfterFftsTask(const Node *node) {
 ge::Status ExecutorDumper::DataDump(const Node *node, ExecutorEvent event) {
   if (event == ExecutorEvent::kModelStart) {
     SaveSessionId();
-    SetGlobalStepAddr();
+    UpdateStepNum();
     return Init();
   } else if (event == ExecutorEvent::kModelEnd) {
     CountIterNum();
-    DestroyGlobalStepResource();
     return ge::SUCCESS;
   }
 
@@ -1148,7 +1142,7 @@ ge::Status ExecutorDumper::ExceptionDump(const Node *node, ExecutorEvent event) 
   if (event == ExecutorEvent::kModelStart) {
     GE_ASSERT_SUCCESS(Init());
     SaveSessionId();
-    SetGlobalStepAddr();
+    UpdateStepNum();
     SaveExceptionDumperOfDavinciModels();
   }
   if (event == ExecutorEvent::kExecuteEnd && is_inited_) {
@@ -1156,7 +1150,6 @@ ge::Status ExecutorDumper::ExceptionDump(const Node *node, ExecutorEvent event) 
   }
   if (event == ExecutorEvent::kModelEnd) {
     CountIterNum();
-    DestroyGlobalStepResource();
   }
   return ge::SUCCESS;
 }
@@ -1344,13 +1337,12 @@ ge::Status ExecutorDumper::OverflowDump(const Node *node, ExecutorEvent event) {
   if (event == ExecutorEvent::kModelStart) {
     GE_ASSERT_SUCCESS(Init());
     GE_ASSERT_SUCCESS(SaveSessionId());
-    GE_ASSERT_SUCCESS(SetGlobalStepAddr());
+    GE_ASSERT_SUCCESS(UpdateStepNum());
     GE_ASSERT_SUCCESS(SaveRtStream());
     GE_ASSERT_SUCCESS(DumpOpDebug());
   }
   const auto &dump_properties = ge::DumpManager::GetInstance().GetDumpProperties(session_id_);
   if (!dump_properties.IsOpDebugOpen()) {
-    DestroyGlobalStepResource();
     REPORT_INNER_ERROR("E19999",
                        "[Overflow][Dumper]Processing overflow dump, while op debug status is not open, please check.");                                                                \
     GELOGE(ge::FAILED, "[Overflow][Dumper]Processing overflow dump, while op debug status is not open, please check.");
@@ -1367,7 +1359,6 @@ ge::Status ExecutorDumper::OverflowDump(const Node *node, ExecutorEvent event) {
   if (event == ExecutorEvent::kModelEnd) {
     ClearDumpUnits();
     CountIterNum();
-    DestroyGlobalStepResource();
     GE_ASSERT_SUCCESS(ClearDumpOpDebug());
     data_dumpers_.clear();
     op_debug_registers_.clear();
