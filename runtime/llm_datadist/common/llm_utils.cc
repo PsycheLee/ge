@@ -825,4 +825,17 @@ std::string LLMUtils::GenerateNumaConfig(int32_t device_id) {
 
   return ge::StringUtils::ReplaceAll(numa_config_template, "DEVICE_ID", std::to_string(device_id));
 }
+
+TemporaryRtContext::TemporaryRtContext(rtContext_t context) {
+  if (context != nullptr) {
+    (void) rtCtxGetCurrent(&prev_context_);
+    GE_CHK_RT(rtCtxSetCurrent(context));
+  }
+}
+
+TemporaryRtContext::~TemporaryRtContext() {
+  if (prev_context_ != nullptr) {
+    GE_CHK_STATUS(rtCtxSetCurrent(prev_context_));
+  }
+}
 }  // namespace llm

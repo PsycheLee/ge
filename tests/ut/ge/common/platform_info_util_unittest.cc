@@ -49,6 +49,15 @@ TEST_F(UtestPlatformInfoUtil, GetJitCompileDefaultValue) {
   stub.Reset();
 }
 
+TEST_F(UtestPlatformInfoUtil, ParseInvalidShortSocVersion) {
+  std::string invalid_soc_version = "invalid_version";
+  std::string invalid_init_soc_version = "invalid_init_version";
+  auto short_soc_version = ge::PlatformInfoUtil::ParseShortSocVersion(invalid_soc_version);
+  ASSERT_STREQ(short_soc_version.c_str(), "");
+  short_soc_version = ge::PlatformInfoUtil::ParseShortSocVersion(invalid_init_soc_version);
+  ASSERT_STREQ(short_soc_version.c_str(), "");
+}
+
 TEST_F(UtestPlatformInfoUtil, GetJitCompileDefaultValueGetSocVersionFailed) {
   ge::RuntimeStub stub;
   auto mock_runtime = std::shared_ptr<MockRuntimeFail>(new MockRuntimeFail());

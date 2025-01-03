@@ -968,6 +968,11 @@ TEST_F(UtestInnerSession, PaRemapped_Match) {
   model->args_manager_.allocation_ids_to_iow_pa_remap_infos_.resize(2);
   struct IowPaRemapInfo iow_pa_remap_info = {nullptr, 0U, 0, 60, PaRemapPolicy::KNoSupport};
   model->args_manager_.allocation_ids_to_iow_pa_remap_infos_[0].insert({nullptr, 0U, 0UL, 60UL, PaRemapPolicy::KNoSupport});
+  for (size_t i = 0; i < model->args_manager_.last_bases_.size(); i++) {
+    auto active_mem_base_ptr =
+      model->args_manager_.GetActivateMemBaseAddrs(model->args_manager_.davinci_model_->GetLogicalMemAllocation().size());
+    active_mem_base_ptr[i] =  model->args_manager_.last_bases_[i];
+  }
   ModelManager::GetInstance().InsertModel(model_id, model);
 
   EXPECT_EQ(inner_session.PaRemapped(100UL, 0UL, 150UL), FAILED);
