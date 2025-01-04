@@ -15,7 +15,7 @@
  */
 #include <vector>
 #include <iostream>
-#include "tiling_data.h"
+#include "FFN_tiling_data.h"
 using namespace optiling;
 bool TestCase(std::vector<int64_t> shapes) {
   int64_t maxTokens = shapes[0];

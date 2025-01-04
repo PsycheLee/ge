@@ -19,7 +19,7 @@
 #include "functional"
 #include "map"
 #include "checker.h"
-#include "tiling_data.h"
+#include "OpTest_tiling_data.h"
 #include "user_input_parser.h"
 #include "kernel_context_holder_builder.h"
 using namespace att;

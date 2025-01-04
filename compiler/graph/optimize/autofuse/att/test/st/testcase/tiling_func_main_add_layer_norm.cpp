@@ -15,7 +15,7 @@
  */
 
 #include <iostream>
-#include "tiling_data.h"
+#include "AddLayerNorm_tiling_data.h"
 using namespace optiling;
 
 void PrintResult(graph_normalTilingData& tilingData) {

@@ -212,13 +212,15 @@ TEST_F(TestDecisionTreeGen, addlayernorm_e2e_case1) {
   auto ret = std::system(std::string("cp -r ").append(TOP_DIR).append("/test/st/testcase/decision_tree/config_files/add_layer_norm_e2e.json ./ -f").c_str());
   EXPECT_EQ(ret, 0);
   options[kDTConfigPath] = "./add_layer_norm_e2e.json";
+  ret = std::system("rm -rf ./*_tiling_data.h");
+  EXPECT_EQ(ret, 0);
   EXPECT_EQ(att::GenTilingImpl("AddLayerNorm", graphs, options), true);
 
   ret = std::system(std::string("cp -r ").append(TOP_DIR).append("/test/st/testcase/tiling_func ./ -f").c_str());
   EXPECT_EQ(ret, 0);
   ret = std::system(std::string("cp ").append(TOP_DIR).append("/test/st/testcase/create_struct.cpp ./ -f").c_str());
   EXPECT_EQ(ret, 0);
-  ret = std::system("g++ create_struct.cpp -o create_struct");
+  ret = std::system("g++ -std=c++17 create_struct.cpp -o create_struct");
   EXPECT_EQ(ret, 0);
   ret = std::system("./create_struct");
   EXPECT_EQ(ret, 0);
@@ -227,11 +229,11 @@ TEST_F(TestDecisionTreeGen, addlayernorm_e2e_case1) {
       std::string("cp ").append(TOP_DIR).append("/test/st/testcase/op_log.h ./tiling_func/include/op_log.h -f").c_str());
   EXPECT_EQ(ret, 0);
 
-  ret = std::system("cp ./tiling_func.cpp ./tiling_func/src/ -f");
+  ret = std::system("cp ./AddLayerNorm_tiling_func.cpp ./tiling_func/src/ -f");
   EXPECT_EQ(ret, 0);
-  ret = std::system("cp ./decision_tree.h ./tiling_func/src/ -f");
+  ret = std::system("cp ./AddLayerNorm_decision_tree.h ./tiling_func/src/ -f");
   EXPECT_EQ(ret, 0);
-  ret = std::system("cp ./tiling_data.h ./tiling_func/include/ -f");
+  ret = std::system("cp ./AddLayerNorm_tiling_data.h ./tiling_func/include/ -f");
   EXPECT_EQ(ret, 0);
   ret = std::system("cp ./struct_info.h ./tiling_func/include/ -f");
   EXPECT_EQ(ret, 0);
@@ -307,13 +309,15 @@ TEST_F(TestDecisionTreeGen, addlayernorm_e2e_case2) {
   auto ret = std::system(std::string("cp -r ").append(TOP_DIR).append("/test/st/testcase/decision_tree/config_files/add_layer_norm_e2e.json ./ -f").c_str());
   EXPECT_EQ(ret, 0);
   options[kDTConfigPath] = "./add_layer_norm_e2e.json";
+  ret = std::system("rm -rf ./*_tiling_data.h");
+  EXPECT_EQ(ret, 0);
   EXPECT_EQ(att::GenTilingImpl("AddLayerNorm", graphs, options), true);
 
   ret = std::system(std::string("cp -r ").append(TOP_DIR).append("/test/st/testcase/tiling_func ./ -f").c_str());
   EXPECT_EQ(ret, 0);
   ret = std::system(std::string("cp ").append(TOP_DIR).append("/test/st/testcase/create_struct.cpp ./ -f").c_str());
   EXPECT_EQ(ret, 0);
-  ret = std::system("g++ create_struct.cpp -o create_struct");
+  ret = std::system("g++ -std=c++17 create_struct.cpp -o create_struct");
   EXPECT_EQ(ret, 0);
   ret = std::system("./create_struct");
   EXPECT_EQ(ret, 0);
@@ -322,11 +326,11 @@ TEST_F(TestDecisionTreeGen, addlayernorm_e2e_case2) {
       std::string("cp ").append(TOP_DIR).append("/test/st/testcase/op_log.h ./tiling_func/include/op_log.h -f").c_str());
   EXPECT_EQ(ret, 0);
 
-  ret = std::system("cp ./tiling_func.cpp ./tiling_func/src/ -f");
+  ret = std::system("cp ./AddLayerNorm_tiling_func.cpp ./tiling_func/src/ -f");
   EXPECT_EQ(ret, 0);
-  ret = std::system("cp ./decision_tree.h ./tiling_func/src/ -f");
+  ret = std::system("cp ./AddLayerNorm_decision_tree.h ./tiling_func/src/ -f");
   EXPECT_EQ(ret, 0);
-  ret = std::system("cp ./tiling_data.h ./tiling_func/include/ -f");
+  ret = std::system("cp ./AddLayerNorm_tiling_data.h ./tiling_func/include/ -f");
   EXPECT_EQ(ret, 0);
   ret = std::system("cp ./struct_info.h ./tiling_func/include/ -f");
   EXPECT_EQ(ret, 0);

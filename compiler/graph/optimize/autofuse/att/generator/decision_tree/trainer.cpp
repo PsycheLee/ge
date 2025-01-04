@@ -88,7 +88,7 @@ Status DecisionTreeTrainer::DoTraining() {
     }
   }
   GenMainCode();
-  std::ofstream out_file(tiling_func_path_ + dt_header_file);
+  std::ofstream out_file(tiling_func_path_  + op_name_ + "_" + dt_header_file);
   if (out_file.is_open()) {
     out_file << ss_.str();
     out_file.close();

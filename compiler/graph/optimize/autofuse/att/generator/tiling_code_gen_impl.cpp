@@ -872,11 +872,11 @@ Status TilingCodeGenImpl::GenMacroInclude() {
     tiling_func_.AddLine("#include \"op_log.h\"");
   }
   if(config_.open_dt && !config_.training_phase) {
-    tiling_func_.AddLine("#include \"decision_tree.h\"");
+    tiling_func_.AddLine("#include \"" + op_name_ + "_decision_tree.h\"");
   }
   if (config_.gen_tiling_data) {
     // 如果是自己生成的tilingdata定义，需要在实现里面include 该头文件
-    tiling_func_.AddLine("#include \"tiling_data.h\"");
+    tiling_func_.AddLine("#include \"" + op_name_ + "_tiling_data.h\"");
   }
   if (config_.with_tiling_ctx) {
     tiling_func_.AddLine("#include \"runtime2_util.h\"");

@@ -124,12 +124,14 @@ TEST_F(TestBaselineOperators, add_layer_norm_davinci) {
   auto ret = std::system(std::string("cp -r ").append(TOP_DIR).append("/test/st/testcase/decision_tree/config_files/add_layer_norm_e2e.json ./ -f").c_str());
   EXPECT_EQ(ret, 0);
   options[kDTConfigPath] = "./add_layer_norm_e2e.json";
+  ret = std::system("rm -rf ./*_tiling_data.h");
+  EXPECT_EQ(ret, 0);
   EXPECT_EQ(att::GenTilingImpl("AddLayerNorm", graphs, options), true);
   ret = std::system(std::string("cp -r ").append(TOP_DIR).append("/test/st/testcase/tiling_func ./ -f").c_str());
   EXPECT_EQ(ret, 0);
   ret = std::system(std::string("cp ").append(TOP_DIR).append("/test/st/testcase/create_struct.cpp ./ -f").c_str());
   EXPECT_EQ(ret, 0);
-  ret = std::system("g++ create_struct.cpp -o create_struct");
+  ret = std::system("g++ -std=c++17 create_struct.cpp -o create_struct");
   EXPECT_EQ(ret, 0);
   ret = std::system("./create_struct");
   EXPECT_EQ(ret, 0);
@@ -137,11 +139,11 @@ TEST_F(TestBaselineOperators, add_layer_norm_davinci) {
   ret = std::system(
       std::string("cp ").append(TOP_DIR).append("/test/st/testcase/op_log.h ./tiling_func/include/op_log.h -f").c_str());
   EXPECT_EQ(ret, 0);
-  ret = std::system("cp ./tiling_func.cpp ./tiling_func/src/ -f");
+  ret = std::system("cp ./AddLayerNorm_tiling_func.cpp ./tiling_func/src/ -f");
   EXPECT_EQ(ret, 0);
-  ret = std::system("cp ./decision_tree.h ./tiling_func/src/ -f");
+  ret = std::system("cp ./AddLayerNorm_decision_tree.h ./tiling_func/src/ -f");
   EXPECT_EQ(ret, 0);
-  ret = std::system("cp ./tiling_data.h ./tiling_func/include/ -f");
+  ret = std::system("cp ./AddLayerNorm_tiling_data.h ./tiling_func/include/ -f");
   EXPECT_EQ(ret, 0);
   ret = std::system("cp ./struct_info.h ./tiling_func/include/ -f");
   EXPECT_EQ(ret, 0);
@@ -172,12 +174,14 @@ TEST_F(TestBaselineOperators, add_layer_norm_910B2) {
   auto ret = std::system(std::string("cp -r ").append(TOP_DIR).append("/test/st/testcase/decision_tree/config_files/add_layer_norm_e2e.json ./ -f").c_str());
   EXPECT_EQ(ret, 0);
   options[kDTConfigPath] = "./add_layer_norm_e2e.json";
+  ret = std::system("rm -rf ./*_tiling_data.h");
+  EXPECT_EQ(ret, 0);
   EXPECT_EQ(att::GenTilingImpl("AddLayerNorm", graphs, options), true);
   ret = std::system(std::string("cp -r ").append(TOP_DIR).append("/test/st/testcase/tiling_func ./ -f").c_str());
   EXPECT_EQ(ret, 0);
   ret = std::system(std::string("cp ").append(TOP_DIR).append("/test/st/testcase/create_struct.cpp ./ -f").c_str());
   EXPECT_EQ(ret, 0);
-  ret = std::system("g++ create_struct.cpp -o create_struct");
+  ret = std::system("g++ -std=c++17 create_struct.cpp -o create_struct");
   EXPECT_EQ(ret, 0);
   ret = std::system("./create_struct");
   EXPECT_EQ(ret, 0);
@@ -185,11 +189,11 @@ TEST_F(TestBaselineOperators, add_layer_norm_910B2) {
   ret = std::system(
       std::string("cp ").append(TOP_DIR).append("/test/st/testcase/op_log.h ./tiling_func/include/op_log.h -f").c_str());
   EXPECT_EQ(ret, 0);
-  ret = std::system("cp ./tiling_func.cpp ./tiling_func/src/ -f");
+  ret = std::system("cp ./AddLayerNorm_tiling_func.cpp ./tiling_func/src/ -f");
   EXPECT_EQ(ret, 0);
-  ret = std::system("cp ./decision_tree.h ./tiling_func/src/ -f");
+  ret = std::system("cp ./AddLayerNorm_decision_tree.h ./tiling_func/src/ -f");
   EXPECT_EQ(ret, 0);
-  ret = std::system("cp ./tiling_data.h ./tiling_func/include/ -f");
+  ret = std::system("cp ./AddLayerNorm_tiling_data.h ./tiling_func/include/ -f");
   EXPECT_EQ(ret, 0);
   ret = std::system("cp ./struct_info.h ./tiling_func/include/ -f");
   EXPECT_EQ(ret, 0);
@@ -220,12 +224,14 @@ TEST_F(TestBaselineOperators, add_layer_norm_910B4) {
   auto ret = std::system(std::string("cp -r ").append(TOP_DIR).append("/test/st/testcase/decision_tree/config_files/add_layer_norm_e2e.json ./ -f").c_str());
   EXPECT_EQ(ret, 0);
   options[kDTConfigPath] = "./add_layer_norm_e2e.json";
+  ret = std::system("rm -rf ./*_tiling_data.h");
+  EXPECT_EQ(ret, 0);
   EXPECT_EQ(att::GenTilingImpl("AddLayerNorm", graphs, options), true);
   ret = std::system(std::string("cp -r ").append(TOP_DIR).append("/test/st/testcase/tiling_func ./ -f").c_str());
   EXPECT_EQ(ret, 0);
   ret = std::system(std::string("cp ").append(TOP_DIR).append("/test/st/testcase/create_struct.cpp ./ -f").c_str());
   EXPECT_EQ(ret, 0);
-  ret = std::system("g++ create_struct.cpp -o create_struct");
+  ret = std::system("g++ -std=c++17 create_struct.cpp -o create_struct");
   EXPECT_EQ(ret, 0);
   ret = std::system("./create_struct");
   EXPECT_EQ(ret, 0);
@@ -233,11 +239,11 @@ TEST_F(TestBaselineOperators, add_layer_norm_910B4) {
   ret = std::system(
       std::string("cp ").append(TOP_DIR).append("/test/st/testcase/op_log.h ./tiling_func/include/op_log.h -f").c_str());
   EXPECT_EQ(ret, 0);
-  ret = std::system("cp ./tiling_func.cpp ./tiling_func/src/ -f");
+  ret = std::system("cp ./AddLayerNorm_tiling_func.cpp ./tiling_func/src/ -f");
   EXPECT_EQ(ret, 0);
-  ret = std::system("cp ./decision_tree.h ./tiling_func/src/ -f");
+  ret = std::system("cp ./AddLayerNorm_decision_tree.h ./tiling_func/src/ -f");
   EXPECT_EQ(ret, 0);
-  ret = std::system("cp ./tiling_data.h ./tiling_func/include/ -f");
+  ret = std::system("cp ./AddLayerNorm_tiling_data.h ./tiling_func/include/ -f");
   EXPECT_EQ(ret, 0);
   ret = std::system("cp ./struct_info.h ./tiling_func/include/ -f");
   EXPECT_EQ(ret, 0);
@@ -271,7 +277,7 @@ TEST_F(TestBaselineOperators, ffn_910B2) {
   EXPECT_EQ(generator.GenTilingCode("FFN", modelInfos, config), SUCCESS);
   auto ret = std::system(std::string("cp -r ").append(TOP_DIR).append("/test/st/testcase/decision_tree/config_files/ffn.json ./ -f").c_str());
   EXPECT_EQ(ret, 0);
-  DecisionTreeGenerator dt_gen(modelInfos, config.path, config.debug_mode, config.high_precision, "./ffn.json");
+  DecisionTreeGenerator dt_gen(modelInfos, "FFN", config.path, config.debug_mode, config.high_precision, "./ffn.json");
   EXPECT_EQ(dt_gen.GenDecisionTree(), SUCCESS);
   config.open_dt = true;
   config.training_phase = false;
@@ -281,7 +287,7 @@ TEST_F(TestBaselineOperators, ffn_910B2) {
   ret = std::system("cp -r ../test/st/testcase/stub/tiling ./ -f");
   ret = std::system("cp -r ../test/st/testcase/stub/register ./ -f");
   EXPECT_EQ(ret, 0);
-  ret = std::system("g++ tiling_func_ffn_main.cpp tiling_func.cpp -I ./ -o tiling_func_main -Werror");
+  ret = std::system("g++ tiling_func_ffn_main.cpp FFN_tiling_func.cpp -I ./ -o tiling_func_main -Werror");
   EXPECT_EQ(ret, 0);
   ret = std::system("./tiling_func_main");
   EXPECT_EQ(ret, 0);
@@ -304,7 +310,7 @@ TEST_F(TestBaselineOperators, ffn_910B4) {
   EXPECT_EQ(generator.GenTilingCode("FFN", modelInfos, config), SUCCESS);
   auto ret = std::system(std::string("cp -r ").append(TOP_DIR).append("/test/st/testcase/decision_tree/config_files/ffn.json ./ -f").c_str());
   EXPECT_EQ(ret, 0);
-  DecisionTreeGenerator dt_gen(modelInfos, config.path, config.debug_mode, config.high_precision, "./ffn.json");
+  DecisionTreeGenerator dt_gen(modelInfos, "FFN", config.path, config.debug_mode, config.high_precision, "./ffn.json");
   EXPECT_EQ(dt_gen.GenDecisionTree(), SUCCESS);
   config.open_dt = true;
   config.training_phase = false;
@@ -314,7 +320,7 @@ TEST_F(TestBaselineOperators, ffn_910B4) {
   ret = std::system("cp -r ../test/st/testcase/stub/tiling ./ -f");
   ret = std::system("cp -r ../test/st/testcase/stub/register ./ -f");
   EXPECT_EQ(ret, 0);
-  ret = std::system("g++ tiling_func_ffn_main.cpp tiling_func.cpp -I ./ -o tiling_func_main -Werror");
+  ret = std::system("g++ tiling_func_ffn_main.cpp FFN_tiling_func.cpp -I ./ -o tiling_func_main -Werror");
   EXPECT_EQ(ret, 0);
   ret = std::system("./tiling_func_main");
   EXPECT_EQ(ret, 0);
@@ -337,7 +343,7 @@ TEST_F(TestBaselineOperators, matmul_910B2) {
   EXPECT_EQ(generator.GenTilingCode("Matmul", modelInfos, config), SUCCESS);
   auto ret = std::system(std::string("cp -r ").append(TOP_DIR).append("/test/st/testcase/decision_tree/config_files/matmul.json ./ -f").c_str());
   EXPECT_EQ(ret, 0);
-  DecisionTreeGenerator dt_gen(modelInfos, config.path, config.debug_mode, config.high_precision, "./matmul.json");
+  DecisionTreeGenerator dt_gen(modelInfos, "Matmul", config.path, config.debug_mode, config.high_precision, "./matmul.json");
   EXPECT_EQ(dt_gen.GenDecisionTree(), SUCCESS);
   EXPECT_EQ(generator.GenTilingCode("Matmul", modelInfos, config), SUCCESS);
   ret = std::system("cp ../test/st/testcase/tiling_func_matmul_main.cpp ./ -f");
@@ -345,7 +351,7 @@ TEST_F(TestBaselineOperators, matmul_910B2) {
   ret = std::system("cp -r ../test/st/testcase/stub/tiling ./ -f");
   ret = std::system("cp -r ../test/st/testcase/stub/register ./ -f");
   EXPECT_EQ(ret, 0);
-  ret = std::system("g++ tiling_func_matmul_main.cpp tiling_func.cpp -I ./ -o tiling_func_main -Werror");
+  ret = std::system("g++ tiling_func_matmul_main.cpp Matmul_tiling_func.cpp -I ./ -o tiling_func_main -Werror");
   EXPECT_EQ(ret, 0);
   ret = std::system("./tiling_func_main");
   EXPECT_EQ(ret, 0);
@@ -368,7 +374,7 @@ TEST_F(TestBaselineOperators, matmul_910B4) {
   EXPECT_EQ(generator.GenTilingCode("Matmul", modelInfos, config), SUCCESS);
   auto ret = std::system(std::string("cp -r ").append(TOP_DIR).append("/test/st/testcase/decision_tree/config_files/matmul.json ./ -f").c_str());
   EXPECT_EQ(ret, 0);
-  DecisionTreeGenerator dt_gen(modelInfos, config.path, config.debug_mode, config.high_precision, "./matmul.json");
+  DecisionTreeGenerator dt_gen(modelInfos, "Matmul", config.path, config.debug_mode, config.high_precision, "./matmul.json");
   EXPECT_EQ(dt_gen.GenDecisionTree(), SUCCESS);
   config.open_dt = true;
   config.training_phase = false;
@@ -378,7 +384,7 @@ TEST_F(TestBaselineOperators, matmul_910B4) {
   ret = std::system("cp -r ../test/st/testcase/stub/tiling ./ -f");
   ret = std::system("cp -r ../test/st/testcase/stub/register ./ -f");
   EXPECT_EQ(ret, 0);
-  ret = std::system("g++ tiling_func_matmul_main.cpp tiling_func.cpp -I ./ -o tiling_func_main -Werror");
+  ret = std::system("g++ tiling_func_matmul_main.cpp Matmul_tiling_func.cpp -I ./ -o tiling_func_main -Werror");
   EXPECT_EQ(ret, 0);
   ret = std::system("./tiling_func_main");
   EXPECT_EQ(ret, 0);

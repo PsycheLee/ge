@@ -33,9 +33,11 @@ namespace att {
 typedef bool (*get_tiling_t)(std::vector<uint64_t>, std::vector<uint64_t> &, uint64_t);
 class DecisionTreeGenerator {
  public:
-  DecisionTreeGenerator(const std::vector<ModelInfo> &model_info_list, const std::string &tiling_func_path,
-                        const bool &debug_mode, const bool high_precision = false, const std::string &config_path="")
+  DecisionTreeGenerator(const std::vector<ModelInfo> &model_info_list, const std::string &op_name,
+                        const std::string &tiling_func_path, const bool &debug_mode, const bool high_precision = false,
+                        const std::string &config_path = "")
       : model_info_list_(model_info_list),
+        op_name_(op_name),
         tiling_func_path_(tiling_func_path),
         debug_mode_(debug_mode),
         high_precision_(high_precision),
@@ -71,6 +73,7 @@ class DecisionTreeGenerator {
   Status AddRange(Expr &input_var, json &train_range, std::vector<std::pair<Expr, std::tuple<int64_t, int64_t, int64_t>>> &train_vars_range,  std::pair<int64_t, int64_t> &range);
   Status UpdateRange(ArgsManager &args_manager, std::vector<std::pair<Expr, std::tuple<int64_t, int64_t, int64_t>>> &train_vars_range);
   std::vector<ModelInfo> model_info_list_;
+  std::string op_name_;
   std::string tiling_func_path_;
   bool debug_mode_{false};
   bool high_precision_{false};

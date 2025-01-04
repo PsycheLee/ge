@@ -327,7 +327,7 @@ TEST_F(TestSchedule, case0) {
   ret = std::system("cp -r ../test/st/testcase/stub/register ./ -f");
   EXPECT_EQ(ret, 0);
 
-  ret = std::system("g++ tiling_func_main_special.cpp tiling_func.cpp -I ./ -o tiling_func_main_special -g");
+  ret = std::system("g++ tiling_func_main_special.cpp OpTest_tiling_func.cpp -I ./ -o tiling_func_main_special -g");
   EXPECT_EQ(ret, 0);
 
   ret = std::system("./tiling_func_main_special");

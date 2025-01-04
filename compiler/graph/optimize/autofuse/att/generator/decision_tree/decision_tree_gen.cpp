@@ -437,9 +437,8 @@ void DecisionTreeGenerator::DumpDependencyFiles() {
 }
 
 Status DecisionTreeGenerator::StartTrainingProcess() {
-  std::stringstream ss;
   DumpDependencyFiles();
-  std::string compile_so = "g++ -shared -fPIC -o  " + tiling_func_so + " " + kDefaultTilingFuncFileName + " -I ./";
+  std::string compile_so = "g++ -shared -fPIC -o  " + tiling_func_so + " " + op_name_ + "_" + kDefaultTilingFuncFileName + " -I ./";
   auto ret = std::system(compile_so.c_str());
   if (ret == -1) {
     return FAILED;
@@ -465,7 +464,7 @@ Status DecisionTreeGenerator::StartTrainingProcess() {
     ATTLOGE(FAILED, "Infer tiling failed.");
     return FAILED;
   }
-  DecisionTreeTrainer trainer(train_inputs_map, train_tilings_map, test_inputs_map, test_tilings_map, tiling_func_path_, debug_mode_,
+  DecisionTreeTrainer trainer(train_inputs_map, train_tilings_map, test_inputs_map, test_tilings_map, tiling_func_path_, op_name_, debug_mode_,
                               high_precision_);
   if (trainer.DoTraining() == FAILED) {
     ATTLOGE(FAILED, "do training failed.");

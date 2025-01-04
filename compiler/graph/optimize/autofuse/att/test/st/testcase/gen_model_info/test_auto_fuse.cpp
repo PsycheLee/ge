@@ -281,7 +281,7 @@ TEST_F(TestAutoFuse, case0)
   ret = std::system("cp -r ../test/st/testcase/stub/register ./ -f");
   EXPECT_EQ(ret, 0);
 
-  ret = std::system("g++ tiling_func_main_auto_fuse.cpp tiling_func.cpp -I ./ -o tiling_func_main_autofuse -g");
+  ret = std::system("g++ tiling_func_main_auto_fuse.cpp OpTest_tiling_func.cpp -I ./ -o tiling_func_main_autofuse -g");
   EXPECT_EQ(ret, 0);
 
   ret = std::system("./tiling_func_main_autofuse");

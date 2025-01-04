@@ -33,12 +33,13 @@ class DecisionTreeTrainer {
                       const std::map<uint64_t, std::vector<std::vector<uint64_t>>> &train_tilings_map,
                       const std::map<uint64_t, std::vector<std::vector<uint64_t>>> &test_inputs_map,
                       const std::map<uint64_t, std::vector<std::vector<uint64_t>>> &test_tilings_map,
-                      const std::string &tiling_func_path, const bool &debug_mode, const bool high_precision = false)
+                      const std::string &tiling_func_path, const std::string &op_name, const bool &debug_mode, const bool high_precision = false)
       : train_inputs_map_(train_inputs_map),
         train_tilings_map_(train_tilings_map),
         test_inputs_map_(test_inputs_map),
         test_tilings_map_(test_tilings_map),
         tiling_func_path_(tiling_func_path),
+        op_name_(op_name),
         debug_mode_(debug_mode),
         high_precision_(high_precision) {};
   ~DecisionTreeTrainer() {
@@ -82,6 +83,7 @@ class DecisionTreeTrainer {
   std::map<uint64_t, std::vector<DecisionTreeRegressor *>> dtrees_;
   std::stringstream ss_;
   std::string tiling_func_path_;
+  std::string op_name_;
   bool debug_mode_{false};
   // true: enable cache, false: disable cache
   bool high_precision_{false};

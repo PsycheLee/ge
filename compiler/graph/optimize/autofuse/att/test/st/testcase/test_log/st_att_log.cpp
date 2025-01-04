@@ -38,7 +38,7 @@ class TestAttLog : public ::testing::Test {
     std::system("cp ../test/st/testcase/op_log.h ./ -f");
     std::system("cp -r ../test/st/testcase/stub/tiling ./ -f");
     std::system("cp -r ../test/st/testcase/stub/register ./ -f");
-    std::system("g++ -DDEBUG tiling_func_attlog_main.cpp tiling_func.cpp -I ./ -o tiling_func_log_main");
+    std::system("g++ -DDEBUG tiling_func_attlog_main.cpp OpTest_tiling_func.cpp -I ./ -o tiling_func_log_main");
   }
 
   void TearDown() override {

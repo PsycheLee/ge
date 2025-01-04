@@ -1,17 +1,38 @@
 #include <regex>
 #include <string>
 #include <vector>
+#include <filesystem>
 #include <fstream>
 #include <iostream>
 
+namespace fs = std::filesystem;
+constexpr int32_t TILING_DATA_FILENAME_SUFFIX_LENGTH = 14;
+
 int main() {
+  std::string tiling_data_filename = "tiling_data.h";
+  try {
+    for (const auto &entry : fs::directory_iterator(".")) {
+      if (entry.is_regular_file()) {
+        std::string filename = entry.path().filename().string();
+        if (filename.size() >= TILING_DATA_FILENAME_SUFFIX_LENGTH &&
+            filename.substr(filename.size() - TILING_DATA_FILENAME_SUFFIX_LENGTH) == "_tiling_data.h") {
+          tiling_data_filename = filename;
+          break;
+        }
+      }
+    }
+  } catch (const fs::filesystem_error &e) {
+    std::cerr << "Filesystem error: " << e.what() << '\n';
+  } catch (const std::exception &e) {
+    std::cerr << "Standard exception: " << e.what() << '\n';
+  }
   std::string struct_name;
   std::string line;
   std::string content;
   std::string idx;
   std::string print_data;
   std::vector<std::string> pass_data;
-  std::ifstream file("tiling_data.h");
+  std::ifstream file(tiling_data_filename);
   std::regex pattern1("BEGIN_TILING_DATA_DEF\\(\\s*(.*?)\\s*\\)");
   std::regex pattern2("TILING_DATA_FIELD_DEF\\(\\s*(.*?)\\s*,\\s*(.*?)\\s*\\)");
   std::regex pattern3("TILING_DATA_FIELD_DEF_ARR\\(\\s*(.*?)\\s*,\\s*(.*?)\\s*,\\s*(.*?)\\s*\\)");

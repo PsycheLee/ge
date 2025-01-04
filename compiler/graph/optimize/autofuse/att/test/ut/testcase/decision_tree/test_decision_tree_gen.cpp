@@ -53,7 +53,7 @@ TEST_F(TestDecisionTreeGen, TrainerTest) {
   std::map<uint64_t, std::vector<std::vector<uint64_t>>> train_tilings_map = {{0, {{1, 2, 3}, {4, 5, 6}}}, {1, {{7, 8, 9}, {10, 11, 12}}}};
   std::map<uint64_t, std::vector<std::vector<uint64_t>>> test_inputs_map = {{0, {{1, 2, 3}, {4, 5, 6}}}, {1, {{7, 8, 9}, {10, 11, 12}}}};
   std::map<uint64_t, std::vector<std::vector<uint64_t>>> test_tilings_map = {{0, {{1, 2, 3}, {4, 5, 6}}}, {1, {{7, 8, 9}, {10, 11, 12}}}};
-  DecisionTreeTrainer trainer(train_inputs_map, train_tilings_map, test_inputs_map, test_tilings_map, "./", true);
+  DecisionTreeTrainer trainer(train_inputs_map, train_tilings_map, test_inputs_map, test_tilings_map, "./", "OpTest", true);
   EXPECT_EQ(trainer.DoTraining(), SUCCESS);
 }
 

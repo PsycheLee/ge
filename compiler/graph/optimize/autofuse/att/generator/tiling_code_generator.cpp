@@ -41,13 +41,13 @@ Status TilingCodeGenerator::GenTilingCode(const std::string &op_type, const Tili
     }
     tiling_dumper.AddLine(tiling_res.at(config.tiling_data_type_name));
     if (!config.path.empty()) {
-      tiling_dumper.SaveToFile(EnsureTrailingSlash(config.path) + kDefaultTilingDataFileName);
+      tiling_dumper.SaveToFile(EnsureTrailingSlash(config.path) + op_type + "_" + kDefaultTilingDataFileName);
     }
   }
   tiling_dumper.Reset();
   tiling_dumper.AddLine(tiling_res.at(kTilingFuncIdentify));
   if (!config.path.empty()) {
-    tiling_dumper.SaveToFile(EnsureTrailingSlash(config.path) + kDefaultTilingFuncFileName);
+    tiling_dumper.SaveToFile(EnsureTrailingSlash(config.path) + op_type + "_" + kDefaultTilingFuncFileName);
   }
   return SUCCESS;
 }

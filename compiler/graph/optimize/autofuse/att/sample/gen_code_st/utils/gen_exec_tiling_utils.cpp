@@ -62,7 +62,7 @@ void GenSTHead(const std::map<uint32_t, std::map<std::string, std::vector<std::s
   code_printer.AddInclude("functional");
   code_printer.AddInclude("map");
   code_printer.AddInclude("checker.h");
-  code_printer.AddInclude("tiling_data.h");
+  code_printer.AddInclude("OpTest_tiling_data.h");
   code_printer.AddInclude("user_input_parser.h");
   code_printer.AddInclude("struct_info.h");
   for (const auto &iter1 : keys_to_axes_names) {

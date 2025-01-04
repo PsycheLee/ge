@@ -63,7 +63,7 @@ TEST_F(SelectModelST, st_test_select_model) {
   std::system("cp ../test/st/testcase/op_log.h ./ -f");
   std::system("cp -r ../test/st/testcase/stub/tiling ./ -f");
   std::system("cp -r ../test/st/testcase/stub/register ./ -f");
-  std::system("g++ -DDEBUG tiling_func_select_main_fa.cpp tiling_func.cpp -I ./ -o tiling_func_select_main_fa");
+  std::system("g++ -DDEBUG tiling_func_select_main_fa.cpp OpTest_tiling_func.cpp -I ./ -o tiling_func_select_main_fa");
   auto ret = std::system("./tiling_func_select_main_fa > ./info.log");
   EXPECT_EQ(ret, 0);
 

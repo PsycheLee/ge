@@ -79,7 +79,7 @@ static void InitialzeConfig(TilingCodeGenConfig &generator_config, std::map<std:
 static bool GenDecisionTree(std::vector<ModelInfo> &model_info_list, TilingCodeGenerator &generator,
                             TilingCodeGenConfig &generator_config, const std::string &op_name, std::map<std::string, std::string> &options) {
   std::string config_path = options[kDTConfigPath];
-  DecisionTreeGenerator dt_gen(model_info_list, generator_config.path, generator_config.debug_mode, generator_config.high_precision, config_path);
+  DecisionTreeGenerator dt_gen(model_info_list, op_name, generator_config.path, generator_config.debug_mode, generator_config.high_precision, config_path);
   if (dt_gen.GenDecisionTree() == FAILED) {
     ATTLOGE(FAILED, "Gen decision tree failed. Turn to original version.");
     generator_config.open_dt = false;

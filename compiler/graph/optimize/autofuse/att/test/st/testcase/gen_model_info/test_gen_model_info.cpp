@@ -58,7 +58,7 @@ TEST_F(TestGenModelInfo, case0)
   ret = std::system("cp -r ../test/st/testcase/stub/register ./ -f");
   EXPECT_EQ(ret, 0);
 
-  ret = std::system("g++ tiling_func_main_fa.cpp tiling_func.cpp -I ./ -o tiling_func_main_fa");
+  ret = std::system("g++ tiling_func_main_fa.cpp OpTest_tiling_func.cpp -I ./ -o tiling_func_main_fa");
   EXPECT_EQ(ret, 0);
 
   ret = std::system("./tiling_func_main_fa");
@@ -87,7 +87,7 @@ TEST_F(TestGenModelInfo, case0_gen_tiling_impl)
   ret = std::system("cp -r ../test/st/testcase/stub/register ./ -f");
   EXPECT_EQ(ret, 0);
 
-  ret = std::system("g++ tiling_func_main_fa.cpp tiling_func.cpp -I ./ -o tiling_func_main_fa");
+  ret = std::system("g++ tiling_func_main_fa.cpp OpTest_tiling_func.cpp -I ./ -o tiling_func_main_fa");
   EXPECT_EQ(ret, 0);
 
   ret = std::system("./tiling_func_main_fa");
@@ -135,7 +135,7 @@ TEST_F(TestGenModelInfo, case2_axes_tiling_data_gen)
   auto ret = std::system("cp ../test/st/testcase/tiling_func_main_fa.cpp ./ -f");
   ret = std::system("cp ../test/st/testcase/op_log.h ./ -f");
   EXPECT_EQ(ret, 0);
-  ret = std::system("g++ tiling_func_main_fa.cpp tiling_func.cpp -I ./ -o tiling_func_main_fa");
+  ret = std::system("g++ tiling_func_main_fa.cpp OpTest_tiling_func.cpp -I ./ -o tiling_func_main_fa");
   EXPECT_EQ(ret, 0);
   ret = std::system("./tiling_func_main_fa");
 }
@@ -543,7 +543,7 @@ TEST_F(TestGenModelInfo, OptionTest05)
   ret = std::system("cp -r ../test/st/testcase/stub/register ./ -f");
   EXPECT_EQ(ret, 0);
 
-  ret = std::system("g++ tiling_func_main_fa.cpp tiling_func.cpp -I ./ -o tiling_func_main_fa");
+  ret = std::system("g++ tiling_func_main_fa.cpp OpTest_tiling_func.cpp -I ./ -o tiling_func_main_fa");
   EXPECT_EQ(ret, 0);
 
   ret = std::system("./tiling_func_main_fa");
@@ -579,7 +579,7 @@ TEST_F(TestGenModelInfo, case_axes_reorder)
   ret = std::system("cp -r ../test/st/testcase/stub/register ./ -f");
   EXPECT_EQ(ret, 0);
 
-  ret = std::system("g++ tiling_func_main_fa.cpp tiling_func.cpp -I ./ -o tiling_func_main_fa");
+  ret = std::system("g++ tiling_func_main_fa.cpp OpTest_tiling_func.cpp -I ./ -o tiling_func_main_fa");
   EXPECT_EQ(ret, 0);
 
   ret = std::system("./tiling_func_main_fa");
