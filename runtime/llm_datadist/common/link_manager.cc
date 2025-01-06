@@ -21,6 +21,7 @@ constexpr uint64_t kMillsToMicros = 1000UL;
 constexpr uint32_t kIpValidSize = 4U;
 constexpr uint32_t kIpRangeSize = 256U;
 constexpr int32_t kDefaultTimeout = 3000;
+constexpr int32_t kHostExtraTimeout = 3000;
 std::string ToIp(uint32_t little_endian_decimal) {
   std::string ip;
   for (uint32_t i = 0U; i < kIpValidSize; ++i) {
@@ -86,6 +87,7 @@ void LinkManager::SetDifferentUnlinkIndices(const std::vector<uint32_t> &unlink_
                                             const std::vector<uint32_t> &unlink_output_indices) {
   unlink_input_indices_ = unlink_input_indices;
   unlink_output_indices_ = unlink_output_indices;
+  need_extra_host_timeout_ = false;
 }
 
 ge::Status LinkManager::PrepareLinkInfoTensors(const std::vector<ClusterInfo> &clusters,
@@ -181,8 +183,10 @@ ge::Status LinkManager::FetchOutputs(const uint32_t graph_id,
                                      uint64_t transaction_id) {
   (void)transaction_id;
   ge::DataFlowInfo flow_info;
-  return GeApi::GetInstance().FetchDataFlowGraph(graph_id, indices, outputs, flow_info,
-                                                 static_cast<int32_t>(timeout / kMillsToMicros));
+  auto ret = GeApi::GetInstance().FetchDataFlowGraph(graph_id, indices, outputs, flow_info,
+                                                     static_cast<int32_t>(timeout / kMillsToMicros));
+  GE_CHK_BOOL_RET_STATUS(ret == ge::SUCCESS, ge::FAILED, "Fetch failed.");
+  return ret;
 }
 
 void LinkManager::HandleFetchEmpty(ge::Status status, const std::vector<ge::Tensor> &outputs,
@@ -262,6 +266,7 @@ ge::Status LinkManager::LinkClusters(const std::vector<ClusterInfo> &clusters, s
   auto cost_in_us = std::chrono::duration_cast<std::chrono::microseconds>(prepare_input_end - link_start);
   GEEVENT("[LlmPerf] prepare link input tensor end, elapsed_us = %ld", cost_in_us.count());
   auto link_timeout = timeout < 0 ? kDefaultTimeout : timeout;
+  link_timeout = need_extra_host_timeout_ ? (link_timeout + kHostExtraTimeout) : link_timeout;
   auto transaction_id = link_transaction_id_;
   ret = LinkOrUnlinkAsync(link_timeout, true);
   GE_CHK_BOOL_RET_STATUS(ret == ge::SUCCESS, ret, "link feed input failed");
@@ -308,6 +313,8 @@ ge::Status LinkManager::UnlinkClusters(const std::vector<ClusterInfo> &clusters,
   auto cost_in_us = std::chrono::duration_cast<std::chrono::microseconds>(prepare_input_end - unlink_start);
   GEEVENT("[LlmPerf] prepare unlink input tensor end, elapsed_us = %ld", cost_in_us.count());
   auto unlink_timeout = timeout < 0 ? kDefaultTimeout : timeout;
+  unlink_timeout = need_extra_host_timeout_ ? (unlink_timeout + kHostExtraTimeout) : unlink_timeout;
+
   auto transaction_id = unlink_transaction_id_;
   ret = LinkOrUnlinkAsync(unlink_timeout, false);
   GE_CHK_BOOL_RET_STATUS(ret == ge::SUCCESS, ret, "Unlink feed input failed");
