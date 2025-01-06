@@ -15,13 +15,12 @@
  */
 
 #include "arg_list_reorder_manager.h"
-using namespace std;
 namespace att {
-auto ONE = ge::expression::Expression::CreateExpression(1, "ONE");
-auto ZERO = ge::expression::Expression::CreateExpression(0, "ZERO");
+const auto ONE = ge::expression::Expression::CreateExpression(1, "ONE");
+const auto ZERO = ge::expression::Expression::CreateExpression(0, "ZERO");
 
-arg_info ArgListReorderManager::CreateArgInfo(const ArgInfoParams &params, uint32_t tensor_idx, uint32_t axis_idx) {
-  arg_info info;
+ArgInfo ArgListReorderManager::CreateArgInfo(const ArgInfoParams &params, uint32_t tensor_idx, uint32_t axis_idx) {
+  ArgInfo info;
   info.node_idx = AxesPriorityReg::Instance().GetNodePriority(params.node.node_type);
   info.node_name = params.node.name;
   info.axis = params.arg;
@@ -34,7 +33,7 @@ arg_info ArgListReorderManager::CreateArgInfo(const ArgInfoParams &params, uint3
     info.is_inner_axis = false;
   }
   bool is_regist_axis = false;
-  for (auto &regist_axis : params.regist_axis) {
+  for (const auto &regist_axis : params.regist_axis) {
     if (regist_axis->name == params.arg->name) {
       is_regist_axis = true;
     }
@@ -44,15 +43,15 @@ arg_info ArgListReorderManager::CreateArgInfo(const ArgInfoParams &params, uint3
 }
 
 //获取所有注册轴
-vector<SubAxisPtr> ArgListReorderManager::GetRegistAxis(vector<string> &op_type_list) {
+vector<SubAxisPtr> ArgListReorderManager::GetRegistAxis(const vector<string> &op_type_list) {
   vector<SubAxisPtr> regist_axis;
   vector<SubAxisPtr> regist_axis_pure;
-  for (auto &op_type : op_type_list) {
+  for (const auto &op_type : op_type_list) {
     auto priority = AxesPriorityReg::Instance().GetAxesPriority(op_type);
     auto sub_axis = GetSubAxis(priority, op_type);
     regist_axis.insert(regist_axis.end(), sub_axis.begin(), sub_axis.end());
   }
-  for (auto &axis : regist_axis) {
+  for (const auto &axis : regist_axis) {
     if (!ExistSubAxis(regist_axis_pure, axis)) {
       regist_axis_pure.emplace_back(axis);
     }
@@ -60,22 +59,22 @@ vector<SubAxisPtr> ArgListReorderManager::GetRegistAxis(vector<string> &op_type_
   return regist_axis_pure;
 }
 
-void ArgListReorderManager::GenArgInfo(const vector<AttAxisPtr> &arg_list, const vector<SubAxisPtr> &regist_axis, bool is_input, vector<arg_info> &arg_info_list) {
-  unordered_map<string, AttAxisPtr> arg_map;
+void ArgListReorderManager::GenArgInfo(const vector<AttAxisPtr> &arg_list, const vector<SubAxisPtr> &regist_axis, bool is_input, vector<ArgInfo> &arg_info_list) {
+  std::unordered_map<string, AttAxisPtr> arg_map;
   for (const auto &arg : arg_list) {
     arg_map[arg->name] = arg;
   }
   std::vector<std::string> regist_nodes = AxesPriorityReg::Instance().GetOpTypeList();
   std::unordered_set<string> regist_nodes_set(regist_nodes.begin(), regist_nodes.end());
-  for (auto &node : tuning_space_->node_infos) {
+  for (const auto &node : tuning_space_->node_infos) {
     if (regist_nodes_set.find(node.node_type) == regist_nodes_set.end()) {
       continue;
     }
     uint32_t tensor_idx = 0U;
     const auto &tensors = is_input ? node.inputs : node.outputs;
-    for (auto &tensor : tensors) {
+    for (const auto &tensor : tensors) {
       uint32_t axis_idx = 0U;
-      for (auto &axis : tensor->dim_info) {
+      for (const auto &axis : tensor->dim_info) {
         auto it = arg_map.find(axis->name);
         if (it != arg_map.end()) {
           ArgInfoParams params;
@@ -85,7 +84,7 @@ void ArgListReorderManager::GenArgInfo(const vector<AttAxisPtr> &arg_list, const
           params.arg = it->second;
           params.regist_axis = regist_axis;
           params.is_input_tensor = is_input;
-          arg_info info = CreateArgInfo(params, tensor_idx, axis_idx);
+          ArgInfo info = CreateArgInfo(params, tensor_idx, axis_idx);
           arg_info_list.emplace_back(info);
         }
         axis_idx++;
@@ -96,17 +95,13 @@ void ArgListReorderManager::GenArgInfo(const vector<AttAxisPtr> &arg_list, const
 }
 
 //获取轴排序需要的轴的信息(从tuning space中获取)
-void ArgListReorderManager::GetArgInfo(vector<AttAxisPtr> &arg_list) {
-  vector<arg_info> arg_info_input;
-  vector<arg_info> arg_info_output;
+void ArgListReorderManager::GetArgInfo(const vector<AttAxisPtr> &arg_list) {
   auto op_type_list = AxesPriorityReg::Instance().GetOpTypeList();
   //注册轴列表
   vector<SubAxisPtr> regist_axis = GetRegistAxis(op_type_list);
-  //生成arg_info信息
-  GenArgInfo(arg_list, regist_axis, true, arg_info_input);
-  GenArgInfo(arg_list, regist_axis, false, arg_info_output);
-  ArgListReorderManager::arg_info_input_ = arg_info_input;
-  ArgListReorderManager::arg_info_output_ = arg_info_output;
+  //生成ArgInfo信息
+  GenArgInfo(arg_list, regist_axis, true, arg_info_input_);
+  GenArgInfo(arg_list, regist_axis, false, arg_info_output_);
 }
 
 TensorPtr ArgListReorderManager::GetTensor(const vector<TensorPtr> &tensors, int32_t tensor_idx) {
@@ -136,9 +131,9 @@ vector<SubAxisPtr> ArgListReorderManager::GetSubAxis(const AxesPriority &priorit
   for (const auto &node : tuning_space_->node_infos) {
     if (node.node_type == op_type) {
       for (const auto &axis : priority) {
-        bool is_input = get<0>(axis);
-        int32_t tensor_idx = get<1>(axis);
-        int32_t axis_idx = get<2>(axis);
+        bool is_input = std::get<0>(axis);
+        int32_t tensor_idx = std::get<1>(axis);
+        int32_t axis_idx = std::get<2>(axis);
         SubAxisPtr sub_axis = nullptr;
         TensorPtr tensor = GetTensor(is_input ? node.inputs : node.outputs, tensor_idx);
         if (tensor) {
@@ -154,8 +149,8 @@ vector<SubAxisPtr> ArgListReorderManager::GetSubAxis(const AxesPriority &priorit
 }
 
 //判断轴指针是否已存在
-bool ArgListReorderManager::ExistSubAxis(vector<SubAxisPtr> &ori_sub_axes, SubAxisPtr &sub_axis) {
-  for (auto &axis : ori_sub_axes) {
+bool ArgListReorderManager::ExistSubAxis(const vector<SubAxisPtr> &ori_sub_axes, const SubAxisPtr &sub_axis) {
+  for (const auto &axis : ori_sub_axes) {
     if (sub_axis->name == axis->name) {
       return true;
     }
@@ -164,33 +159,33 @@ bool ArgListReorderManager::ExistSubAxis(vector<SubAxisPtr> &ori_sub_axes, SubAx
 }
 
 //获取轴在tensor中的位置信息 ：node_name tensor_idx axis_idx
-unordered_map<string, vector<pair<uint32_t, uint32_t>>> ArgListReorderManager::GetAxisArgInfo(AttAxisPtr &arg, const vector<arg_info> &arg_info) {
-  unordered_map<string, vector<pair<uint32_t, uint32_t>>> axis_arg_info;
+std::unordered_map<string, vector<pair<uint32_t, uint32_t>>> ArgListReorderManager::GetAxisArgInfo(const AttAxisPtr &arg, const vector<ArgInfo> &arg_info) {
+  std::unordered_map<string, vector<pair<uint32_t, uint32_t>>> axis_arg_info;
   for (const auto &arg_info_ : arg_info) {
     if (arg == arg_info_.axis) {
-      axis_arg_info[arg_info_.node_name].emplace_back(make_pair(arg_info_.tensor_idx, arg_info_.axis_idx));
+      axis_arg_info[arg_info_.node_name].emplace_back(std::make_pair(arg_info_.tensor_idx, arg_info_.axis_idx));
     }
   }
   return axis_arg_info;
 }
 
-bool ArgListReorderManager::AnalyzeAxis(const unordered_map<string, vector<pair<uint32_t, uint32_t>>> &arg_input, const unordered_map<string, vector<pair<uint32_t, uint32_t>>> &arg_output) {
+uint32_t ArgListReorderManager::AnalyzeAxis(const std::unordered_map<string, vector<pair<uint32_t, uint32_t>>> &arg_input, const std::unordered_map<string, vector<pair<uint32_t, uint32_t>>> &arg_output) {
   bool isReduce = false;
   bool isBroadcast = false;
   //新增判断reduce轴和broadcast轴逻辑
-  for (auto &arg_input_ : arg_input) {
+  for (const auto &arg_input_ : arg_input) {
     if (arg_output.find(arg_input_.first) == arg_output.end()) {
       return true;
     }
   }
-  for (auto &arg_output_ : arg_output) {
+  for (const auto &arg_output_ : arg_output) {
     if (arg_input.find(arg_output_.first) == arg_input.end()) {
       return true;
     }
   }
   //遍历所有的node, 只要在任何一个node中是reduce轴，则该轴是reduce轴
-  for (auto &arg_input_ : arg_input) {
-    for (auto &node : tuning_space_->node_infos) {
+  for (const auto &arg_input_ : arg_input) {
+    for (const auto &node : tuning_space_->node_infos) {
       if (arg_input_.first == node.name) {
         auto repeat_input = GetAxisRepeats(node.inputs, arg_input_.second);
         auto stride_input = GetAxisStrides(node.inputs, arg_input_.second);
@@ -201,23 +196,32 @@ bool ArgListReorderManager::AnalyzeAxis(const unordered_map<string, vector<pair<
       }
     }
   }
-  return (isReduce||isBroadcast);
+  if (isReduce) {
+    return 1U;
+  } else if (isBroadcast) {
+    return 2U;
+  }
+  return 0U;
 }
 
-vector<ge::expression::ExpressionPtr> ArgListReorderManager::GetAxisRepeats(vector<TensorPtr> &tensors, const vector<pair<uint32_t, uint32_t>> &axis_info) {
+vector<ge::expression::ExpressionPtr> ArgListReorderManager::GetAxisRepeats(const vector<TensorPtr> &tensors, const vector<pair<uint32_t, uint32_t>> &axis_info) {
   vector<ge::expression::ExpressionPtr> repeats;
-  for (const auto &arg : axis_info) {
-    auto tensor = tensors[arg.first];
-    repeats.emplace_back(tensor->repeat[arg.second]);
+  for (const auto &axis_info_ : axis_info) {
+    auto tensor = tensors[axis_info_.first];
+    if (tensor != nullptr) {
+      repeats.emplace_back(tensor->repeat[axis_info_.second]);
+    }
   }
   return repeats;
 }
 
-vector<ge::expression::ExpressionPtr> ArgListReorderManager::GetAxisStrides(vector<TensorPtr> &tensors, const vector<pair<uint32_t, uint32_t>> &axis_info) {
+vector<ge::expression::ExpressionPtr> ArgListReorderManager::GetAxisStrides(const vector<TensorPtr> &tensors, const vector<pair<uint32_t, uint32_t>> &axis_info) {
   vector<ge::expression::ExpressionPtr> strides;
-  for (const auto &arg : axis_info) {
-    auto tensor = tensors[arg.first];
-    strides.emplace_back(tensor->stride[arg.second]);
+  for (const auto &axis_info_ : axis_info) {
+    auto tensor = tensors[axis_info_.first];
+    if (tensor != nullptr) {
+      strides.emplace_back(tensor->stride[axis_info_.second]);
+    }
   }
   return strides;
 }
@@ -229,8 +233,8 @@ bool ArgListReorderManager::CheckRepeatEquality(const vector<ge::expression::Exp
   vector<ge::expression::ExpressionPtr> repeat_input_output;
   repeat_input_output.insert(repeat_input_output.end(), repeat_input.begin(), repeat_input.end());
   repeat_input_output.insert(repeat_input_output.end(), repeat_output.begin(), repeat_output.end());
-  for (auto &repeat_ : repeat_input_output) {
-    if (repeat_->Str() != repeat_input[0]->Str()) {
+  for (const auto &repeat_ : repeat_input_output) {
+    if (repeat_ != repeat_input[0]) {
       return false;
     }
   }
@@ -239,26 +243,26 @@ bool ArgListReorderManager::CheckRepeatEquality(const vector<ge::expression::Exp
 
 bool ArgListReorderManager::CheckReduceCondition(const vector<ge::expression::ExpressionPtr> &repeat_input, const vector<ge::expression::ExpressionPtr> &stride_input, const vector<ge::expression::ExpressionPtr> &repeat_output, const vector<ge::expression::ExpressionPtr> &stride_output) {
   bool flag_repeat_reduce_input = false;
-  for (auto &repeat_input_ : repeat_input) {
-    if (repeat_input_->Str() != ONE->Str()) {
+  for (const auto &repeat_input_ : repeat_input) {
+    if (repeat_input_ != ONE) {
       flag_repeat_reduce_input = true;
     }
   }
   bool flag_repeat_reduce_output = false;
-  for (auto &repeat_output_ : repeat_output) {
-    if (repeat_output_->Str() == ONE->Str()) {
+  for (const auto &repeat_output_ : repeat_output) {
+    if (repeat_output_ == ONE) {
       flag_repeat_reduce_output = true;
     }
   }
   bool flag_stride_reduce_input = false;
-  for (auto &stride_input_ : stride_input) {
-    if (stride_input_->Str() != ZERO->Str()) {
+  for (const auto &stride_input_ : stride_input) {
+    if (stride_input_ != ZERO) {
       flag_stride_reduce_input = true;
     }
   }
   bool flag_stride_reduce_output = false;
-  for (auto &stride_output_ : stride_output) {
-    if (stride_output_->Str() == ZERO->Str()) {
+  for (const auto &stride_output_ : stride_output) {
+    if (stride_output_ == ZERO) {
       flag_stride_reduce_output = true;
     }
   }
@@ -271,47 +275,44 @@ bool ArgListReorderManager::CheckReduceCondition(const vector<ge::expression::Ex
 
 bool ArgListReorderManager::CheckBroadcastCondition(const vector<ge::expression::ExpressionPtr> &repeat_input, const vector<ge::expression::ExpressionPtr> &stride_input, const vector<ge::expression::ExpressionPtr> &repeat_output, const vector<ge::expression::ExpressionPtr> &stride_output) {
   bool flag_repeat_broadcast_input = false;
-  for (auto &repeat_input_ : repeat_input) {
-    if (repeat_input_->Str() == ONE->Str()) {
+  for (const auto &repeat_input_ : repeat_input) {
+    if (repeat_input_ == ONE) {
       flag_repeat_broadcast_input = true;
     }
   }
   bool flag_repeat_broadcast_output = false;
-  for (auto &repeat_output_ : repeat_output) {
-    if (repeat_output_->Str() != ONE->Str()) {
+  for (const auto &repeat_output_ : repeat_output) {
+    if (repeat_output_ != ONE) {
       flag_repeat_broadcast_output = true;
     }
   }
   bool flag_stride_broadcast_input = false;
-  for (auto &stride_input_ : stride_input) {
-    if (stride_input_->Str() == ZERO->Str()) {
+  for (const auto &stride_input_ : stride_input) {
+    if (stride_input_ == ZERO) {
       flag_stride_broadcast_input = true;
     }
   }
   bool flag_stride_broadcast_output = false;
-  for (auto &stride_output_ : stride_output) {
-    if (stride_output_->Str() != ZERO->Str()) {
+  for (const auto &stride_output_ : stride_output) {
+    if (stride_output_ != ZERO) {
       flag_stride_broadcast_output = true;
     }
   }
   bool flag_input_output_repeat_equal = CheckRepeatEquality(repeat_input, repeat_output);
-  if ((flag_repeat_broadcast_input && flag_repeat_broadcast_output) || (flag_stride_broadcast_input && flag_stride_broadcast_output && flag_input_output_repeat_equal)) {
-    return true;
-  }
-  return false;
+  return (flag_repeat_broadcast_input && flag_repeat_broadcast_output) || (flag_stride_broadcast_input && flag_stride_broadcast_output && flag_input_output_repeat_equal);
 }
 
-//判断是否为reduce轴或broadcast轴
-bool ArgListReorderManager::IsReduceOrBroadcastAxis(AttAxisPtr &arg) {
+//判断是否为reduce轴或broadcast轴 1表示reduce轴 2表示broadcast轴 0表示非reduce轴且非broadcast轴
+uint32_t ArgListReorderManager::IsReduceOrBroadcastAxis(const AttAxisPtr &arg) {
   auto arg_input = GetAxisArgInfo(arg, arg_info_input_);
   auto arg_output = GetAxisArgInfo(arg, arg_info_output_);
   return AnalyzeAxis(arg_input, arg_output);
 }
 
 //判断是否为注册轴
-bool ArgListReorderManager::IsRegistAxis(AttAxisPtr &arg) {
-  vector<arg_info> arg_info = arg_info_input_;
-  for (auto &arg_info_ : arg_info) {
+bool ArgListReorderManager::IsRegistAxis(const AttAxisPtr &arg) {
+  vector<ArgInfo> arg_info = arg_info_input_;
+  for (const auto &arg_info_ : arg_info) {
     if (arg_info_.axis->name == arg->name) {
       if (arg_info_.is_regist_axis) {
         return true;
@@ -322,10 +323,10 @@ bool ArgListReorderManager::IsRegistAxis(AttAxisPtr &arg) {
 }
 
 //判断是否为最内轴：每个tensor里的最后一个为最内轴
-bool ArgListReorderManager::IsInnerAxis(AttAxisPtr &arg) {
-  vector<arg_info> arg_info = arg_info_input_;
+bool ArgListReorderManager::IsInnerAxis(const AttAxisPtr &arg) {
+  vector<ArgInfo> arg_info = arg_info_input_;
   arg_info.insert(arg_info.end(), arg_info_output_.begin(), arg_info_output_.end());
-  for (auto &arg_info_ : arg_info) {
+  for (const auto &arg_info_ : arg_info) {
     if (arg_info_.axis->name == arg->name) {
       if (arg_info_.is_inner_axis) {
         return true;
@@ -336,29 +337,28 @@ bool ArgListReorderManager::IsInnerAxis(AttAxisPtr &arg) {
 }
 
 //获取某个轴对应的最高优先级节点idx
-uint32_t ArgListReorderManager::FindNodeIdx(AttAxisPtr &arg) {
+uint32_t ArgListReorderManager::FindNodeIdx(const AttAxisPtr &arg) {
   uint32_t min_idx = UINT32_MAX;
-  for (auto &arg_info : arg_info_input_) {
+  for (const auto &arg_info : arg_info_input_) {
     if (arg_info.axis->name == arg->name) {
-        min_idx = min(min_idx, arg_info.node_idx);
+        min_idx = std::min(min_idx, arg_info.node_idx);
     }
   }
-  for (auto &arg_info : arg_info_output_) {
+  for (const auto &arg_info : arg_info_output_) {
     if (arg_info.axis->name == arg->name) {
-        min_idx = min(min_idx, arg_info.node_idx);
+        min_idx = std::min(min_idx, arg_info.node_idx);
     }
   }
   return min_idx;
 }
 
-uint32_t ArgListReorderManager::FindDepth(AttAxisPtr &arg, uint32_t depth) {
+uint32_t ArgListReorderManager::FindDepth(const AttAxisPtr &arg, uint32_t depth) {
   if (arg->from_axis.empty()) {
     return depth;
   } else {
     depth += 1;
-    uint32_t min_depth = UINT32_MAX;
     vector<uint32_t> depths;
-    for (auto &axis : arg->from_axis) {
+    for (const auto &axis : arg->from_axis) {
       uint32_t temp_depth = FindDepth(axis, depth);
       depths.emplace_back(temp_depth);
     }
@@ -367,52 +367,61 @@ uint32_t ArgListReorderManager::FindDepth(AttAxisPtr &arg, uint32_t depth) {
   }
 }
 
-//拓扑排序，求出每个轴的深度值，并添加到arg_info中
-map<uint32_t, vector<AttAxisPtr>> ArgListReorderManager::TopoSortAxis(vector<AttAxisPtr> &arg_list) {
+//拓扑排序，求出每个轴的深度值，并添加到ArgInfo中
+map<uint32_t, vector<AttAxisPtr>> ArgListReorderManager::TopoSortAxis(const vector<AttAxisPtr> &arg_list) {
   map<uint32_t, vector<AttAxisPtr>> AxisDepthMap;
-  uint32_t depth;
-  for (auto &arg : arg_list) {
-    depth = FindDepth(arg, 0U);
+  for (const auto &arg : arg_list) {
+    uint32_t depth = FindDepth(arg, 0U);
     AxisDepthMap[depth].emplace_back(arg);
   }
   return AxisDepthMap;
 }
 
+bool ArgListReorderManager::AxisCmp(AttAxisPtr &a, AttAxisPtr &b) {
+  //第二优先级
+  if ((IsReduceOrBroadcastAxis(a) || IsRegistAxis(a)) && (!IsReduceOrBroadcastAxis(b) && !IsRegistAxis(b))) {
+    ATTLOGI("[%s] is spacial axis and [%s] is not special axis, so [%s] > [%s]", a->name.c_str(), b->name.c_str(), a->name.c_str(), b->name.c_str());
+    return true;
+  } else if ((IsReduceOrBroadcastAxis(b) || IsRegistAxis(b)) && (!IsReduceOrBroadcastAxis(a) && !IsRegistAxis(a))) {
+    ATTLOGI("[%s] is spacial axis and [%s] is not special axis, so [%s] > [%s]", b->name.c_str(), a->name.c_str(), b->name.c_str(), a->name.c_str());
+    return false;
+  } else if ((IsReduceOrBroadcastAxis(a) == 1U) && (IsReduceOrBroadcastAxis(b) == 2U)) {
+    ATTLOGI("[%s] is reduce axis and [%s] is broadcast axis, so [%s] > [%s]", a->name.c_str(), b->name.c_str(), a->name.c_str(), b->name.c_str());
+    return true;
+  } else if ((IsReduceOrBroadcastAxis(b) == 1U) && (IsReduceOrBroadcastAxis(a) == 2U)) {
+    ATTLOGI("[%s] is reduce axis and [%s] is broadcast axis, so [%s] > [%s]", b->name.c_str(), a->name.c_str(), b->name.c_str(), a->name.c_str());
+    return false;
+  }
+  //第三优先级
+  else if (IsInnerAxis(a) && !IsInnerAxis(b)) {
+    ATTLOGI("[%s] is inner axis and [%s] is not inner axis, so [%s] > [%s]", a->name.c_str(), b->name.c_str(), a->name.c_str(), b->name.c_str());
+    return true;
+  } else if (IsInnerAxis(b) && !IsInnerAxis(a)) {
+    ATTLOGI("[%s] is inner axis and [%s] is not inner axis, so [%s] > [%s]", b->name.c_str(), a->name.c_str(), b->name.c_str(), a->name.c_str());
+    return false;
+  }
+  //第四优先级
+  else if (FindNodeIdx(a) < FindNodeIdx(b)) {
+    ATTLOGI("the node priority of [%s] is higher than the node priority of [%s], so [%s] > [%s]", a->name.c_str(), b->name.c_str(), a->name.c_str(), b->name.c_str());
+    return true;
+  } else if (FindNodeIdx(b) < FindNodeIdx(a)) {
+    ATTLOGI("the node priority of [%s] is higher than the node priority of [%s], so [%s] > [%s]", b->name.c_str(), a->name.c_str(), b->name.c_str(), a->name.c_str());
+    return false;
+  } else {
+    ATTLOGI("the node priority of [%s] is equal than the priority of [%s]", a->name.c_str(), b->name.c_str());
+    return a == b;
+  }
+}
+
 //轴排序函数-将有对应注册node的轴排序
-vector<AttAxisPtr> ArgListReorderManager::SortArgList(vector<AttAxisPtr> &arg_list) {
+vector<AttAxisPtr> ArgListReorderManager::SortArgList(const vector<AttAxisPtr> &arg_list) {
   //拓扑排序
   map<uint32_t, vector<AttAxisPtr>> AxisDepthMap = TopoSortAxis(arg_list);
   vector<AttAxisPtr> res;
   //根据轴的深度对轴进行分组排序
   for (auto &pair : AxisDepthMap) {
     sort(pair.second.begin(), pair.second.end(), [this](AttAxisPtr &a, AttAxisPtr &b) {
-    //第二优先级
-    if ((IsReduceOrBroadcastAxis(a) || IsRegistAxis(a)) && (!IsReduceOrBroadcastAxis(b) && !IsRegistAxis(b))) {
-      ATTLOGI("[%s] is spacial axis and [%s] is not special axis, so [%s] > [%s]", a->name.c_str(), b->name.c_str(), a->name.c_str(), b->name.c_str());
-      return true;
-    } else if ((IsReduceOrBroadcastAxis(b) || IsRegistAxis(b)) && (!IsReduceOrBroadcastAxis(a) && !IsRegistAxis(a))) {
-      ATTLOGI("[%s] is spacial axis and [%s] is not special axis, so [%s] > [%s]", b->name.c_str(), a->name.c_str(), b->name.c_str(), a->name.c_str());
-      return false;
-    }
-    //第三优先级
-    else if (IsInnerAxis(a) && !IsInnerAxis(b)) {
-      ATTLOGI("[%s] is inner axis and [%s] is not inner axis, so [%s] > [%s]", a->name.c_str(), b->name.c_str(), a->name.c_str(), b->name.c_str());
-      return true;
-    } else if (IsInnerAxis(b) && !IsInnerAxis(a)) {
-      ATTLOGI("[%s] is inner axis and [%s] is not inner axis, so [%s] > [%s]", b->name.c_str(), a->name.c_str(), b->name.c_str(), a->name.c_str());
-      return false;
-    }
-    //第四优先级
-    else if (FindNodeIdx(a) < FindNodeIdx(b)) {
-      ATTLOGI("the node priority of [%s] is higher than the node priority of [%s], so [%s] > [%s]", a->name.c_str(), b->name.c_str(), a->name.c_str(), b->name.c_str());
-      return true;
-    } else if (FindNodeIdx(b) < FindNodeIdx(a)) {
-      ATTLOGI("the node priority of [%s] is higher than the node priority of [%s], so [%s] > [%s]", b->name.c_str(), a->name.c_str(), b->name.c_str(), a->name.c_str());
-      return false;
-    } else {
-      ATTLOGI("the node priority of [%s] is equal than the priority of [%s]", a->name.c_str(), b->name.c_str());
-      return a == b;
-    }
+      return AxisCmp(a, b);
     });
     res.insert(res.end(), pair.second.begin(), pair.second.end());
   }
@@ -425,9 +434,9 @@ void ArgListReorderManager::ReorderArgList(vector<AttAxisPtr> &arg_list) {
   //将有对应注册node的轴和没有对应注册node的轴分开
   vector<AttAxisPtr> regist_node_arglist;
   vector<AttAxisPtr> unregist_node_arglist;
-  for (auto &arg : arg_list) {
+  for (const auto &arg : arg_list) {
     bool flag = false;
-    for (auto &arg_info : arg_info_input_) {
+    for (const auto &arg_info : arg_info_input_) {
       if (arg == arg_info.axis) {
         regist_node_arglist.emplace_back(arg);
         flag = true;

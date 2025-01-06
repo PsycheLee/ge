@@ -31,46 +31,24 @@ using AxesPriority = std::vector<std::tuple<IsInput, InputIdx, AxisIdx>>;
 
 class AxesPriorityReg {
 public:
-  static AxesPriorityReg &Instance()
-  {
-    static AxesPriorityReg axes_priority_reg;
-    return axes_priority_reg;
-  }
-
-  void RegisterAxesPriority(const std::string &op_type, const AxesPriority &priority)
-  {
-    op_type_list_.emplace_back(op_type);
-    op_priority_[op_type] = op_type_list_.size();
-    prioriy_container_[op_type] = priority;
-  }
-
-  AxesPriority GetAxesPriority(const std::string &op_type)
-  {
-    auto it = prioriy_container_.find(op_type);
-    return it->second;
-  }
-  uint32_t GetNodePriority(const std::string &op_type) 
-  {
-    auto it = op_priority_.find(op_type);
-    return it->second;
-  }
-  
-  std::vector<std::string> GetOpTypeList() {
-    return op_type_list_;
-  }
+  static AxesPriorityReg &Instance();
+  void RegisterAxesPriority(const std::string &op_type, const AxesPriority &priority);
+  AxesPriority GetAxesPriority(const std::string &op_type);
+  uint32_t GetNodePriority(const std::string &op_type);
+  const std::vector<std::string> &GetOpTypeList();
 
 private:
   AxesPriorityReg() = default;
   ~AxesPriorityReg() = default;
   std::vector<std::string> op_type_list_;
   std::map<std::string, int32_t> op_priority_;
-  std::unordered_map<std::string, AxesPriority> prioriy_container_;
+  std::unordered_map<std::string, AxesPriority> priority_container_;
 };
 
 class AxesPriorityRegister {
 public:
   AxesPriorityRegister(const std::string &op_type, const AxesPriority &priority)
-  {    
+  {
     AxesPriorityReg::Instance().RegisterAxesPriority(op_type, priority);
   }
   
@@ -80,4 +58,4 @@ public:
 #define REGISTER_AXES_PRIORITY(op_type, axes_priority) \
   AxesPriorityRegister reg_##op_type(op_type, axes_priority)
 } // namespace att
-#endif // EXPR_GEN_ARG_LIST_MANAGER_H_
+#endif // AXES_PRIORITY_REGISTER_AXES_PRIORITY_REG_H_

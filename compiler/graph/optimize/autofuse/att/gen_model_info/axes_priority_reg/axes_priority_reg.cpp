@@ -55,14 +55,46 @@ static const std::string kVFCalcYWelford = "VFCalcYWelford";
 static const std::string load = "Load";
 static const std::string store = "Store";
 
-static AxesPriority GetMatmulAxesPriority() {
-  AxesPriority mm_axes_priority;
+AxesPriorityReg &AxesPriorityReg::Instance() {
+  static AxesPriorityReg axes_priority_reg;
+  return axes_priority_reg;
+}
+
+void AxesPriorityReg::RegisterAxesPriority(const std::string &op_type, const AxesPriority &priority) {
+  op_type_list_.emplace_back(op_type);
+  op_priority_[op_type] = op_type_list_.size();
+  priority_container_[op_type] = priority;
+}
+
+AxesPriority AxesPriorityReg::GetAxesPriority(const std::string &op_type) {
+  auto it = priority_container_.find(op_type);
+  if (it == priority_container_.end()) {
+    AxesPriority priority;
+    return priority;
+  }
+  return it->second;
+}
+
+uint32_t AxesPriorityReg::GetNodePriority(const std::string &op_type) {
+  auto it = op_priority_.find(op_type);
+  if (it == op_priority_.end()) {
+    return -1;
+  }
+  return it->second;
+}
+
+const std::vector<std::string> &AxesPriorityReg::GetOpTypeList() {
+  return op_type_list_;
+}
+
+const AxesPriority &GetMatmulAxesPriority() {
+  static AxesPriority mm_axes_priority;
   mm_axes_priority.emplace_back(std::make_tuple(true, 0, 1));
   return mm_axes_priority;
 }
 
-static AxesPriority GetDefaultPriority() {
-  AxesPriority axes_priority;
+const AxesPriority &GetDefaultPriority() {
+  static AxesPriority axes_priority;
   return axes_priority;
 }
 
