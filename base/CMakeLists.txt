@@ -488,6 +488,7 @@ set(STUB_HEADER_LIST
     ${AIR_CODE_DIR}/base/common/plugin/runtime_plugin_loader.h
     ${AIR_CODE_DIR}/base/common/tbe_handle_store/bin_register_utils.h
     ${AIR_CODE_DIR}/base/local_engine/engine/host_cpu_engine.h
+    ${AIR_CODE_DIR}/base/common/platform_info_util.h
 )
 
 list(TRANSFORM STUB_HEADER_LIST
