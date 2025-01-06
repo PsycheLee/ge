@@ -165,6 +165,12 @@ if(DEFINED RUN_TEST)
         symengine
         Boost::boost
         json
+        ascend_ir
+        expression
+        graph_base
+        graph
+        exe_graph
+        error_manager
         )
     add_subdirectory(test)
 else()
@@ -172,6 +178,12 @@ else()
         symengine
         Boost::boost
         json
+        ascend_ir
+        expression
+        graph_base
+        graph
+        exe_graph
+        error_manager
     )
 endif()
 if (DEFINED RUN_TEST)
