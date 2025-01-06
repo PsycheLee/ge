@@ -13,6 +13,7 @@
 #include <vector>
 #include <memory>
 #include <mutex>
+#include "mmpa/mmpa_api.h"
 #include "runtime/rt.h"
 namespace ge {
 class RuntimeStub {
@@ -283,6 +284,18 @@ class RuntimeStub {
   static std::shared_ptr<RuntimeStub> instance_;
   static thread_local RuntimeStub *fake_instance_;
   size_t reserve_mem_size_ = 200UL * 1024UL * 1024UL;
+};
+
+class EnvGuard {
+public:
+  EnvGuard(const char *key, const char *value) : key_(key) {
+    mmSetEnv(key, value, 1);
+  }
+  ~EnvGuard() {
+    unsetenv(key_.c_str());
+  }
+private:
+  const std::string key_;
 };
 }  // namespace ge
 

@@ -13,6 +13,7 @@
 #include <string>
 #include "common/share_graph.h"
 #include "faker/global_data_faker.h"
+#include "faker/fake_value.h"
 #include "runtime/base.h"
 #include "external/ge/ge_api.h"
 #include "ge/ge_api_error_codes.h"
@@ -3058,13 +3059,13 @@ TEST_F(FmMemoryRefreshTest, data_input_output_reuse_mem_03) {
 
   std::vector<uint64_t>  task_io_addr;
   for (const auto &args : runtime_stub.GetRtsRuntimeStub().GetRtMemcpyRecords()) {
-    cout << "=== host args ===" << endl;
+    std::cout << "=== host args ===" << std::endl;
     uint64_t *host_args_base = (uint64_t *)args.src_address;
     for (size_t i = 0U; i < (args.copy_len / sizeof(uint64_t)); i++) {
       uint64_t io_addr = host_args_base[i];
       if (io_addr != 0U) {
         task_io_addr.emplace_back(io_addr);
-        cout << "io_addr: " << io_addr << endl;
+        std::cout << "io_addr: " << io_addr << std::endl;
       }
     }
   }
@@ -5185,7 +5186,7 @@ TEST_F(FmMemoryRefreshTest, set_fixed_fm_memory_static_0001) {
 
   std::vector<uint64_t>  task_io_addr;
   for (const auto &args : runtime_stub.GetRtsRuntimeStub().GetRtMemcpyRecords()) {
-    cout << "=== host args ===" << endl;
+    std::cout << "=== host args ===" << std::endl;
     uint64_t *host_args_base = (uint64_t *)args.src_address;
     if (host_args_base == nullptr) {
       continue;
@@ -5194,7 +5195,7 @@ TEST_F(FmMemoryRefreshTest, set_fixed_fm_memory_static_0001) {
       uint64_t io_addr = host_args_base[i];
       if (io_addr != 0U) {
         task_io_addr.emplace_back(io_addr);
-        cout << "io_addr: " << io_addr << endl;
+        std::cout << "io_addr: " << io_addr << std::endl;
       }
     }
   }
@@ -7663,7 +7664,7 @@ TEST_F(FmMemoryRefreshTest, set_fixed_fm_memory_static_0004) {
 
   std::vector<uint64_t>  task_io_addr;
   for (const auto &args : runtime_stub.GetRtsRuntimeStub().GetRtMemcpyRecords()) {
-    cout << "=== host args ===" << endl;
+    std::cout << "=== host args ===" << std::endl;
     uint64_t *host_args_base = (uint64_t *)args.src_address;
     if (host_args_base == nullptr) {
       continue;
@@ -7672,7 +7673,7 @@ TEST_F(FmMemoryRefreshTest, set_fixed_fm_memory_static_0004) {
       uint64_t io_addr = host_args_base[i];
       if (io_addr != 0U) {
         task_io_addr.emplace_back(io_addr);
-        cout << "io_addr: " << io_addr << endl;
+        std::cout << "io_addr: " << io_addr << std::endl;
       }
     }
   }
@@ -8023,5 +8024,148 @@ TEST_F(FmMemoryRefreshTest, set_fixed_fm_memory_dynamic_0001) {
   OpsKernelBuilderRegistry::GetInstance().Unregister("ops_kernel_info_hccl");
   OpsKernelBuilderRegistry::GetInstance().Unregister("aicpu_ascend_kernel");
   runtime_stub.Clear();
+}
+
+Graph BuildDataNetoutputGraph() {
+  auto data_0 = OP_CFG(DATA).InCnt(1).OutCnt(1).Attr(ATTR_NAME_INDEX, 0)
+                .TensorDesc(FORMAT_NCHW, DT_FLOAT, {64}).Build("_data_0");
+  auto output_0 = OP_CFG(NETOUTPUT).InCnt(1).OutCnt(1).Build("_output_0");
+
+  DEF_GRAPH(simple_d2o) {
+    CHAIN(NODE(data_0)->NODE(output_0));
+  };
+
+  return ToGeGraph(simple_d2o);
+}
+
+Status GenerateTaskForMemcpyAddrAsync(const Node &node, RunContext &run_context,
+                                      std::vector<domi::TaskDef> &tasks, std::string (*builder)(size_t)) {
+  if ((node.GetType() != MEMCPYADDRASYNC)) {
+    return SUCCESS;
+  }
+  const auto base = reinterpret_cast<uintptr_t>(run_context.dataMemBase);
+  const auto &op_desc = node.GetOpDesc();
+  domi::TaskDef &task_def = tasks.emplace_back();
+  task_def.set_type(RT_MODEL_TASK_MEMCPY_ADDR_ASYNC);
+
+  auto memcpy_async = task_def.mutable_memcpy_async();
+  memcpy_async->set_src(base + op_desc->GetInputOffset()[0]);
+  memcpy_async->set_dst(base + op_desc->GetOutputOffset()[0]);
+
+  int64_t isize, osize;
+  EXPECT_EQ(GRAPH_SUCCESS, TensorUtils::GetTensorSizeInBytes(op_desc->GetInputDesc(0), isize));
+  EXPECT_EQ(GRAPH_SUCCESS, TensorUtils::GetTensorSizeInBytes(op_desc->GetOutputDesc(0), osize));
+
+  memcpy_async->set_dst_max(osize);
+  memcpy_async->set_count(isize);
+  memcpy_async->set_op_index(op_desc->GetId());
+  memcpy_async->set_kind(RT_MEMCPY_ADDR_DEVICE_TO_DEVICE);
+  memcpy_async->set_args_format(builder(isize));
+  return SUCCESS;
+}
+
+Status GenerateTaskForMemcpyAddrAsync_NonDavid(const Node &node, RunContext &run_context,
+                                               std::vector<domi::TaskDef> &tasks) {
+  return GenerateTaskForMemcpyAddrAsync(node, run_context, tasks, [](size_t size) {
+    ArgsFormatDesc desc;
+    desc.Append(AddrType::PLACEHOLDER);
+    desc.Append(AddrType::PLACEHOLDER);
+    desc.Append(AddrType::INPUT_INSTANCE, 0);
+    desc.Append(AddrType::OUTPUT_INSTANCE, 0);
+    return desc.ToString();
+  });
+}
+
+Status GenerateTaskForMemcpyAddrAsync_David(const Node &node, RunContext &run_context,
+                                            std::vector<domi::TaskDef> &tasks) {
+  return GenerateTaskForMemcpyAddrAsync(node, run_context, tasks, [](size_t size) {
+    ArgsFormatDesc desc;
+    desc.Append(AddrType::PLACEHOLDER);
+    desc.Append(AddrType::PLACEHOLDER);
+    desc.Append(AddrType::PLACEHOLDER);
+    desc.Append(AddrType::PLACEHOLDER);
+    desc.Append(AddrType::INPUT_INSTANCE, 0);
+    desc.Append(AddrType::OUTPUT_INSTANCE, 0);
+    desc.AppendCustomValue(size, ArgsFormatWidth::BIT32);
+    desc.AppendPlaceholder(ArgsFormatWidth::BIT32);
+    desc.Append(AddrType::PLACEHOLDER);
+    return desc.ToString();
+  });
+}
+
+void EXPECT_CheckMemcpyAddrAsync(bool update_io) {
+  gert::GertRuntimeStub runtime_stub;
+  std::unique_ptr<ArgsChecker> args_checker;
+
+  std::map<AscendString, AscendString> options = {
+    { OPTION_BUILD_GRAPH_MODE, "offline" },
+  };
+  Session session(options);
+
+  EXPECT_EQ(SUCCESS, session.AddGraph(0, BuildDataNetoutputGraph()));
+  EXPECT_EQ(SUCCESS, session.CompileGraph(0));
+  EXPECT_EQ(SUCCESS, session.LoadGraph(0, options, nullptr));
+
+  std::vector<gert::Tensor> inputs = gert::FakeTensors({64}, 1).Steal();
+  std::vector<gert::Tensor> outputs = gert::FakeTensors({64}, 1).Steal();
+  EXPECT_EQ(SUCCESS, session.ExecuteGraphWithStreamAsync(0, nullptr, inputs, outputs));
+  CHECK_GRAPH(PreRunAfterBuild) {
+    args_checker = std::make_unique<ArgsChecker>(graph, 0, session.GetSessionId(), runtime_stub);
+  };
+
+  auto old_level = runtime_stub.GetSlogStub().GetLevel();
+  runtime_stub.GetSlogStub().SetLevel(DLOG_DEBUG);
+  EXPECT_EQ(SUCCESS, args_checker->SetModelInputAddr({0}, inputs));
+  EXPECT_EQ(SUCCESS, args_checker->SetModelOutputAddr({0}, outputs));
+  EXPECT_EQ(SUCCESS, args_checker->TaskIoAddressesAreCorrect());
+  runtime_stub.GetSlogStub().SetLevel(old_level);
+
+  if (!update_io) {
+    return;
+  }
+  runtime_stub.Clear();
+  args_checker->ClearAddrSegments();
+
+  std::vector<gert::Tensor> inputs2 = gert::FakeTensors({64}, 1).Steal();
+  std::vector<gert::Tensor> outputs2 = gert::FakeTensors({64}, 1).Steal();
+  EXPECT_EQ(SUCCESS, session.ExecuteGraphWithStreamAsync(0, nullptr, inputs2, outputs2));
+
+  runtime_stub.GetSlogStub().SetLevel(DLOG_DEBUG);
+  EXPECT_EQ(SUCCESS, args_checker->SetModelInputAddr({0}, inputs2));
+  EXPECT_EQ(SUCCESS, args_checker->SetModelOutputAddr({0}, outputs2));
+  EXPECT_EQ(SUCCESS, args_checker->TaskIoAddressesAreCorrect());
+  runtime_stub.GetSlogStub().SetLevel(old_level);
+}
+
+TEST_F(FmMemoryRefreshTest, memcpy_async_addr_non_david) {
+  auto env_capa = EnvGuard("SET_CAPA_VALUE", "mock_fail");
+  auto env_soc = EnvGuard("MOCK_SOC_VERSION", "Ascend910B");
+  MockForGenerateTask("RTSLib", GenerateTaskForMemcpyAddrAsync_NonDavid);
+
+  EXPECT_CheckMemcpyAddrAsync(false);
+}
+
+TEST_F(FmMemoryRefreshTest, memcpy_async_addr_david) {
+  auto env_capa = EnvGuard("SET_CAPA_VALUE", "mock_fail");
+  auto env_soc = EnvGuard("MOCK_SOC_VERSION", "Ascend910D");
+  MockForGenerateTask("RTSLib", GenerateTaskForMemcpyAddrAsync_David);
+
+  EXPECT_CheckMemcpyAddrAsync(false);
+}
+
+TEST_F(FmMemoryRefreshTest, memcpy_async_addr_non_david_update_io) {
+  auto env_capa = EnvGuard("SET_CAPA_VALUE", "mock_fail");
+  auto env_soc = EnvGuard("MOCK_SOC_VERSION", "Ascend910B");
+  MockForGenerateTask("RTSLib", GenerateTaskForMemcpyAddrAsync_NonDavid);
+
+  EXPECT_CheckMemcpyAddrAsync(true);
+}
+
+TEST_F(FmMemoryRefreshTest, memcpy_async_addr_david_update_io) {
+  auto env_capa = EnvGuard("SET_CAPA_VALUE", "mock_fail");
+  auto env_soc = EnvGuard("MOCK_SOC_VERSION", "Ascend910D");
+  MockForGenerateTask("RTSLib", GenerateTaskForMemcpyAddrAsync_David);
+
+  EXPECT_CheckMemcpyAddrAsync(true);
 }
 }  // namespace ge

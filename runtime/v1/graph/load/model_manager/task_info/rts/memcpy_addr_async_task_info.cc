@@ -10,192 +10,158 @@
 #include "graph/load/model_manager/task_info/rts/memcpy_addr_async_task_info.h"
 
 #include "runtime/mem.h"
+#include "lib_qos_manager.h"
+#include "graph/args_format_desc.h"
+#include "exec_runtime/execution_runtime.h"
 #include "graph/load/model_manager/davinci_model.h"
 #include "graph/load/model_manager/model_utils.h"
-#include "exec_runtime/execution_runtime.h"
-#include "lib_qos_manager.h"
-#include "common/runtime_api_wrapper.h"
 
 namespace {
-constexpr uint32_t kAlignedBytes = 64U;
-constexpr uint32_t kStarsSdmaSqeSize = 16U;
-}
+constexpr size_t kAlignment = 64U;
+} // anonymous namespace
 
 namespace ge {
 Status MemcpyAddrAsyncTaskInfo::ParseTaskRunParam(const domi::TaskDef &task_def, DavinciModel *const davinci_model,
                                                   TaskRunParam &task_run_param) {
-  GE_CHECK_NOTNULL(davinci_model);
+  GE_ASSERT_NOTNULL(davinci_model);
+  const auto &memcpy_async = task_def.memcpy_async();
+  op_desc_ = davinci_model->GetOpByIndex(memcpy_async.op_index());
+  GE_ASSERT_NOTNULL(op_desc_);
+
+  // TODO: RTS暂时不能从Torino分支回合，故为空args_format的场景提供默认值
+  const auto &format_str = !memcpy_async.args_format().empty() ? memcpy_async.args_format()
+                                                               : "{}{}{i_instance0*}{o_instance0*}";
+  GE_ASSERT_GRAPH_SUCCESS(ArgsFormatDesc::FromString(format_, op_desc_, format_str));
+  GELOGD("args format: %s", format_str.c_str());
+
+  dst_max_ = memcpy_async.dst_max();
+  count_ = memcpy_async.count();
+  kind_ = static_cast<rtMemcpyKind_t>(memcpy_async.kind());
+  GE_ASSERT_GRAPH_SUCCESS(format_.GetArgsSize(op_desc_, args_size_));
+  pls_ = (rtGetTsMemType(MEM_REQUEST_FEATURE_DEFAULT, args_size_ + kAlignment) & RT_MEMORY_TS) ?
+         ArgsPlacement::kArgsPlacementTs : ArgsPlacement::kArgsPlacementHbm;
+  GELOGI("size: %zu (with extra %zu alignment addend), placement: %d, dst_max: %lu, count: %lu, kind: %d",
+         args_size_, kAlignment, static_cast<int32_t>(pls_), dst_max_, count_, static_cast<int32_t>(kind_));
 
   uint8_t *src = nullptr;
   uint8_t *dst = nullptr;
   uint64_t src_mem_type = kFixMemType;
   uint64_t dst_mem_type = kFixMemType;
-  const auto &memcpy_async = task_def.memcpy_async();
-  const RuntimeParam &rts_param = davinci_model->GetRuntimeParam();
-  auto ret = ModelUtils::GetRtAddress(rts_param, static_cast<uintptr_t>(memcpy_async.src()), src, src_mem_type);
-  if (ret != SUCCESS) {
-    return ret;
-  }
+  const auto &rts_param = davinci_model->GetRuntimeParam();
 
-  ret = ModelUtils::GetRtAddress(rts_param, static_cast<uintptr_t>(memcpy_async.dst()), dst, dst_mem_type);
-  if (ret != SUCCESS) {
-    return ret;
-  }
+  GE_ASSERT_SUCCESS(ModelUtils::GetRtAddress(rts_param, memcpy_async.src(), src, src_mem_type));
+  GE_ASSERT_SUCCESS(ModelUtils::GetRtAddress(rts_param, memcpy_async.dst(), dst, dst_mem_type));
 
   task_run_param.parsed_input_addrs.push_back({PtrToValue(src), src_mem_type, true, {0U}});
   task_run_param.parsed_output_addrs.push_back({PtrToValue(dst), dst_mem_type, true, {0U}});
+  task_run_param.args_descs.push_back({static_cast<int64_t>(args_size_ + kAlignment), pls_});
+  return SUCCESS;
+}
 
-  constexpr uint64_t args_size = sizeof(rtMemcpyAddrInfo) + kAlignedBytes;
-  const uint32_t args_mem_type = rtGetTsMemType(MEM_REQUEST_FEATURE_DEFAULT, static_cast<uint32_t>(args_size));
-  pls_ = ((args_mem_type & RT_MEMORY_TS) == 0U)
-      ? ArgsPlacement::kArgsPlacementHbm : ArgsPlacement::kArgsPlacementTs;
-  GELOGI("args mem type:%u, args size:%lu, args placement:%d", args_mem_type, args_size, pls_);
-  task_run_param.args_descs.push_back({static_cast<int64_t>(args_size), pls_});
-
+Status MemcpyAddrAsyncTaskInfo::HandleZeroCopy(DavinciModel *const davinci_model, uintptr_t base,
+                                               uint64_t logic_addr) {
+  // AICPU scheduler cannot access TS memory.
+  if (ExecutionRuntime::IsInHeterogeneousExecutor() && pls_ == ArgsPlacement::kArgsPlacementTs) {
+    GE_ASSERT_SUCCESS(davinci_model->DisableZeroCopy(ValueToPtr(logic_addr)));
+  } else {
+    std::vector<uint64_t> addrs = {logic_addr};
+    davinci_model->SetZeroCopyAddr(op_desc_, addrs, addrs.data(), base, sizeof(uint64_t), 0, {});
+  }
   return SUCCESS;
 }
 
 Status MemcpyAddrAsyncTaskInfo::Init(const domi::TaskDef &task_def, DavinciModel *const davinci_model,
-                                     const PisToArgs &args, const PisToPersistentWorkspace &persistent_workspace,
+                                     const PisToArgs &args, const PisToPersistentWorkspace &,
                                      const IowAddrs &iow_addrs) {
-  GELOGI("MemcpyAddrAsyncTaskInfo Init Start");
-  (void)persistent_workspace;
-  GE_CHECK_NOTNULL(davinci_model);
-  davinci_model_ = davinci_model;
-  GE_CHK_STATUS_RET_NOLOG(SetStream(task_def.stream_id(), davinci_model_->GetStreamList()));
+  GE_ASSERT_NOTNULL(davinci_model);
+  GE_ASSERT_TRUE(!iow_addrs.input_logic_addrs.empty(), "Op:%s, empty input", op_desc_->GetName().c_str());
+  GE_ASSERT_TRUE(!iow_addrs.output_logic_addrs.empty(), "Op:%s, empty output", op_desc_->GetName().c_str());
+  GE_ASSERT_SUCCESS(SetStream(task_def.stream_id(), davinci_model->GetStreamList()));
 
-  const auto &memcpy_async = task_def.memcpy_async();
-  op_index_ = memcpy_async.op_index();
-  count_ = memcpy_async.count();
-  kind_ = memcpy_async.kind();
-  dst_max_ = memcpy_async.dst_max();
+  const auto &arg = args[static_cast<size_t>(pls_)];
+  size_t align_offset = (arg.dev_addr + kAlignment - 1) / kAlignment * kAlignment - arg.dev_addr;
+  device_args_aligned_ = arg.dev_addr + align_offset;
+  host_args_aligned_ = ValueToPtr(PtrToValue(arg.host_addr) + align_offset);
+  GELOGI("arg.dev_addr: %p, device_args_aligned: %p, arg.host_addr: %p, host_args_aligned: %p",
+         arg.dev_addr, device_args_aligned_, arg.host_addr, host_args_aligned_);
 
-  const OpDescPtr op_desc = davinci_model_->GetOpByIndex(op_index_);
-  if (op_desc == nullptr) {
-    REPORT_INNER_ERROR("E19999", "Can't get op_desc from davinci_model by index:%u", memcpy_async.op_index());
-    GELOGE(INTERNAL_ERROR, "[Get][Op] Task op index:%u out of range", memcpy_async.op_index());
-    return INTERNAL_ERROR;
+  // 此处假设RTS提供的args_format中输入与输出字段相邻排布，中间不能有其他字段
+  // 首个IO地址的偏移量将被记录，其与align_offset之和作为后续地址刷新的总偏移
+  // + ------------ + --------- + ------- + --- +
+  // | align_offset | io_offset | src|dst | ... |
+  // + ------------ + --------- + ------- + --- +
+  // |<-  aligned_io_offset_  ->|
+  std::vector<uint64_t> io_addrs;
+  std::vector<uint64_t> io_addr_mem_types;
+  size_t io_offset = 0;
+  bool io_encountered = false;
+  for (const auto &iter : format_) {
+    if ((iter.addr_type == AddrType::INPUT_INSTANCE || iter.addr_type == AddrType::OUTPUT_INSTANCE) &&
+        !io_encountered) {
+      GELOGI("align_offset: %zu, io_offset: %zu", align_offset, io_offset);
+      aligned_io_offset_ = align_offset + io_offset;
+      io_encountered = true;
+    }
+    if (iter.addr_type == AddrType::INPUT_INSTANCE) {
+      GE_ASSERT_TRUE(static_cast<size_t>(iter.ir_idx) < iow_addrs.input_logic_addrs.size());
+      io_addrs.push_back(iow_addrs.input_logic_addrs[iter.ir_idx].logic_addr);
+      io_addr_mem_types.push_back(iow_addrs.input_logic_addrs[iter.ir_idx].memory_type);
+      GE_ASSERT_SUCCESS(HandleZeroCopy(davinci_model, device_args_aligned_ + io_offset,
+                                       iow_addrs.input_logic_addrs[iter.ir_idx].logic_addr));
+    } else if (iter.addr_type == AddrType::OUTPUT_INSTANCE) {
+      GE_ASSERT_TRUE(static_cast<size_t>(iter.ir_idx) < iow_addrs.output_logic_addrs.size());
+      io_addrs.push_back(iow_addrs.output_logic_addrs[iter.ir_idx].logic_addr);
+      io_addr_mem_types.push_back(iow_addrs.output_logic_addrs[iter.ir_idx].memory_type);
+      GE_ASSERT_SUCCESS(HandleZeroCopy(davinci_model, device_args_aligned_ + io_offset,
+                                       iow_addrs.output_logic_addrs[iter.ir_idx].logic_addr));
+    }
+    GE_ASSERT_SUCCESS(ArgsFormatDesc::GetArgSize(op_desc_, iter, io_offset));
   }
 
-  GE_ASSERT_SUCCESS(SetArgsAlignProc(args, op_desc));
-
-  GE_ASSERT_TRUE((!(iow_addrs.input_logic_addrs.empty())),
-                 "[Check][Param] Op:%s, input logic addr list is empty.", op_desc->GetName().c_str());
-  GE_ASSERT_TRUE((!(iow_addrs.output_logic_addrs.empty())),
-                 "[Check][Param] Op:%s, output logic addr list is empty.", op_desc->GetName().c_str());
-
-  GE_CHK_STATUS_RET(SetIoAddrs(iow_addrs), "[Set][Addrs] failed, op:%s", op_desc->GetName().c_str());
-
-  GELOGI("MemcpyAddrAsyncTaskInfo, op %s, logic[0x%lx, 0x%lx], src:%p, dst:%p, max:%lu, count:%lu, args:%p",
-         op_desc->GetName().c_str(), memcpy_async.src(), memcpy_async.dst(), src_, dst_, dst_max_, count_,
-         device_args_align_);
-
-  // aicpu scheduler cannot access TS memory, and cannot modify address
-  const std::vector<void *> io_addrs{src_, dst_};
-  const bool loading_by_helper_executor = ExecutionRuntime::IsInHeterogeneousExecutor();
-  if (loading_by_helper_executor && ((args_mem_type_ & RT_MEMORY_TS) != 0U)) {
-    GE_ASSERT_SUCCESS(davinci_model_->DisableZeroCopy(src_));
-    GE_ASSERT_SUCCESS(davinci_model_->DisableZeroCopy(dst_));
-  } else {
-    const auto addrs = VPtrToValue(io_addrs);
-    constexpr uint64_t offset = offsetof(rtMemcpyAddrInfo, src);
-    davinci_model_->SetZeroCopyAddr(op_desc, addrs, io_addrs.data(),
-                                    static_cast<uintptr_t>(PtrToValue(device_args_align_) + offset),
-                                    sizeof(rtMemcpyAddrInfo) - offset, 0U, {});
-  }
-
-  GE_CHK_STATUS_RET(SetQosCfg(op_desc), "[Set][SetQosCfg] Fail for op:%s(%s)",
-                    op_desc->GetName().c_str(), op_desc->GetType().c_str());
-  GE_ASSERT_SUCCESS(args_io_addrs_updater_.Init(davinci_model_->GetLogicalMemAllocation(), io_addrs_,
-                    io_addr_mem_types_, {op_desc->GetName(), op_desc->GetType()}),
+  GE_CHK_STATUS_RET(SetQosCfg(op_desc_), "[Set][SetQosCfg] Fail for op:%s(%s)",
+                    op_desc_->GetName().c_str(), op_desc_->GetType().c_str());
+  GE_ASSERT_SUCCESS(args_io_addrs_updater_.Init(davinci_model->GetLogicalMemAllocation(), io_addrs,
+                                                io_addr_mem_types, {op_desc_->GetName(), op_desc_->GetType()}),
                     "args io addrs updater init failed.");
   return SUCCESS;
 }
 
-/*
-*  args format:
-*    sizeof(rtMemcpyAddrInfo)=32B             kAlignedBytes=64B
-*  |-------------------------------|----------------------------------------------------|
-*
-*  |---------------------|-resv0-|-resv0-|-resv0-|-resv0-|----src---|----dst---|--------|
-*
-*  |-----------------------args_io_align_offset----------|
-*  ^--args_ailgn_offset--^                               ^
-*  |                     |                               |
-*  host/dev           args_alingn_                     args_io_alingn_
-*  args base
-*
-*/
-Status MemcpyAddrAsyncTaskInfo::SetArgsAlignProc(const PisToArgs &args, const std::shared_ptr<OpDesc> &op_desc) {
-  constexpr uint64_t args_size = sizeof(rtMemcpyAddrInfo) + kAlignedBytes;
-  args_mem_type_ = rtGetTsMemType(MEM_REQUEST_FEATURE_DEFAULT, static_cast<uint32_t>(args_size));
-  const auto args_placement = ((args_mem_type_ & RT_MEMORY_TS) == 0U)
-      ? ArgsPlacement::kArgsPlacementHbm : ArgsPlacement::kArgsPlacementTs;
-
-  GELOGI("args mem type:%u, args placement:%d, args_size:%lu", args_mem_type_, args_placement, args_size);
-  GE_ASSERT_TRUE((args[static_cast<size_t>(args_placement)].dev_addr != 0U),
-                 "[Check][Param] Op:%s, args_placement:%d, dev addr is nullptr.",
-                 op_desc->GetName().c_str(), args_placement);
-  args_ = PtrToPtr<void, uint8_t>(ValueToPtr(args[static_cast<size_t>(args_placement)].dev_addr));
-  device_args_align_ = ValueToPtr(((PtrToValue(args_) / kAlignedBytes) + 1U) * kAlignedBytes);
-  args_align_offset_ = PtrToValue(device_args_align_) - PtrToValue(args_);
-  args_io_align_offset_ = args_align_offset_ + static_cast<uint64_t>(kStarsSdmaSqeSize);
-
-  const void *host_args = args[static_cast<size_t>(args_placement)].host_addr;
-  host_args_align_ = ValueToPtr(PtrToValue(host_args) + args_align_offset_);
-
-  GELOGI("args_align_offset:%lu, args_io_align_offset:%lu", args_align_offset_, args_io_align_offset_);
-  return SUCCESS;
-}
-
-Status MemcpyAddrAsyncTaskInfo::UpdateHostArgs(const std::vector<uint64_t> &active_mem_base_addr,
-                                               void *const host_args, const size_t host_args_max_len) {
-  const Status ret = args_io_addrs_updater_.SetArgIoAddrs(
-      active_mem_base_addr, ValueToPtr(PtrToValue(host_args) + args_io_align_offset_),
-      host_args_max_len - static_cast<size_t>(args_io_align_offset_));
-  GE_ASSERT_SUCCESS(ret, "args io addrs updater set args io addrs failed.");
-  GELOGI("MemcpyAddrAsyncTaskInfo::UpdateArgs success.");
-  return SUCCESS;
-}
-
 Status MemcpyAddrAsyncTaskInfo::GetTaskArgsRefreshInfos(std::vector<TaskArgsRefreshInfo> &infos) {
-  args_io_addrs_updater_.GenArgsRefreshInfos(infos, static_cast<uint64_t>(args_io_align_offset_), pls_);
+  args_io_addrs_updater_.GenArgsRefreshInfos(infos, aligned_io_offset_, pls_);
   return SUCCESS;
 }
 
 Status MemcpyAddrAsyncTaskInfo::Distribute() {
-  const OpDescPtr op_desc = davinci_model_->GetOpByIndex(op_index_);
-  GE_CHECK_NOTNULL(op_desc, " op_index: %u", op_index_);
   GELOGI("MemcpyAddrAsyncTaskInfo Distribute Start, op %s, dst_max:%lu, count:%lu, kind:%u",
-         op_desc->GetName().c_str(), dst_max_, count_, kind_);
-  SetTaskTag(op_desc->GetName().c_str());
+         op_desc_->GetName().c_str(), dst_max_, count_, kind_);
+  SetTaskTag(op_desc_->GetName().c_str());
 
-  const auto rt_ret = rtMemcpyAsyncPtr(device_args_align_, dst_max_, count_, static_cast<rtMemcpyKind_t>(kind_),
+  const auto rt_ret = rtMemcpyAsyncPtr(ValueToPtr(device_args_aligned_), dst_max_, count_, kind_,
                                        stream_, qosCfg_);
   if (rt_ret != RT_ERROR_NONE) {
     REPORT_CALL_ERROR("E19999", "Call rtMemcpyAsyncWithCfg failed, size:%" PRIu64 ",ret:%d", dst_max_, rt_ret);
     GELOGE(RT_FAILED, "[Call][rtMemcpyAsyncWithCfg] failed, size:%lu, ret:%d", dst_max_, rt_ret);
     return RT_ERROR_TO_GE_STATUS(rt_ret);
   }
-
-  GE_CHK_RT_RET(rtMemcpy(host_args_align_, kStarsSdmaSqeSize, device_args_align_, kStarsSdmaSqeSize,
+  GE_CHK_RT_RET(rtMemcpy(host_args_aligned_, args_size_, ValueToPtr(device_args_aligned_), args_size_,
                          RT_MEMCPY_DEVICE_TO_HOST));
-  return SUCCESS;
-}
 
-Status MemcpyAddrAsyncTaskInfo::SetIoAddrs(const IowAddrs &iow_addrs) {
-  src_ = ValueToPtr(iow_addrs.input_logic_addrs[0U].logic_addr);
-  io_addrs_.emplace_back(iow_addrs.input_logic_addrs[0U].logic_addr);
+  uintptr_t host_addr = PtrToValue(host_args_aligned_);
+  for (const auto &iter : format_) {
+    if (iter.addr_type == AddrType::CUSTOM_VALUE) {
+      uint64_t u64 = *reinterpret_cast<const uint64_t *>(iter.reserved);
+      if (iter.ir_idx == static_cast<int32_t>(ArgsFormatWidth::BIT32)) {
+        *reinterpret_cast<uint32_t *>(host_addr) = u64;
+      } else {
+        *reinterpret_cast<uint64_t *>(host_addr) = u64;
+      }
+      GELOGI("Write custom value[%lu] to host_addr[%p]", u64, host_addr);
+    }
+    GE_ASSERT_SUCCESS(ArgsFormatDesc::GetArgSize(op_desc_, iter, host_addr));
+  }
 
-  uint64_t src_mem_type = iow_addrs.input_logic_addrs[0U].memory_type;
-  io_addr_mem_types_.emplace_back(src_mem_type);
-
-  dst_ = ValueToPtr(iow_addrs.output_logic_addrs[0U].logic_addr);
-  io_addrs_.emplace_back(iow_addrs.output_logic_addrs[0U].logic_addr);
-
-  uint64_t dst_mem_type = iow_addrs.output_logic_addrs[0U].memory_type;
-  io_addr_mem_types_.emplace_back(dst_mem_type);
-
+  GELOGD("MemcpyAddrAsyncTaskInfo Distribute Success, op %s, dst_max:%lu, count:%lu, kind:%u",
+         op_desc_->GetNamePtr(), dst_max_, count_, kind_);
   return SUCCESS;
 }
 
