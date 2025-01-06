@@ -419,10 +419,6 @@ Status AscendGraphParser::ParseTensorDims(TensorPtr &tensor, ge::AscTensorAttr &
     auto axis_index = axis_index_iter->second;
     auto axis_repeat = tensor_attr.repeats[axis_index];
     auto axis_stride = tensor_attr.strides[axis_index];
-    // repeat == 1 && stride ==0 表示是一个无效轴， 需要跳过
-    if ((axis_repeat->Eq(CreateExpr(1))) && (axis_stride->Eq(CreateExpr(0)))) {
-      continue;
-    }
     tensor->repeat.emplace_back(axis_repeat);
     tensor->stride.emplace_back(axis_stride);
     tensor->dim_info.emplace_back(sub_axes_info_[axis_id]);
