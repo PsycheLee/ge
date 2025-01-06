@@ -325,10 +325,7 @@ uint64_t TransNodeBaseGenerator::GetTransAtomicId() {
 }
 
 bool TransNodeBaseGenerator::Is3DFormat(const ge::Format &format) {
-  if (kBaseFormatOf3D.find(format) == kBaseFormatOf3D.end()) {
-    return false;
-  }
-  return true;
+  return kBaseFormatOf3D.find(format) != kBaseFormatOf3D.end();
 }
 
 bool TransNodeBaseGenerator::TransNodeCheckSupportedByFormatTune(ge::ComputeGraph &fused_graph,

@@ -203,17 +203,17 @@ Status FFTSPlusGraphOptimizer::UnfoldPartitionCalledOp(ge::ComputeGraph& graph) 
 
 Status FFTSPlusGraphOptimizer::OptimizeOriginalGraph(ge::ComputeGraph& graph) {
   if (!init_flag_) {
-    REPORT_FFTS_ERROR("[GraphOpt][init] FEGraphOptimizer has not been initialized.");
+    REPORT_FFTS_ERROR("[GraphOpt][init] FftsPlusGraphOptimizer has not been initialized.");
     return FAILED;
   }
   auto ffts_ini_content = Configuration::Instance().GetFftsOptimizeEnable();
   if (ffts_ini_content == kFftsFlagAllSubgraph || ffts_ini_content == kFftsFlagDefault) {
     ge::AttrUtils::SetBool(graph, kFftsSwitch, true);
   }
-  DumpGraphAndOnnx(graph, "OptimizeOriginalGraph_FeTopoSortingAfter");
-  DumpSubGraphAndOnnx(graph, "OptimizeOriginalGraph_FeTopoSortingAfter_Subgraph");
-
-  FFTS_LOGI("Optimize original graph[%s] success, node_size:%zu.", graph.GetName().c_str(), graph.GetAllNodesSize());
+  DumpGraphAndOnnx(graph, "OptimizeOriginalGraph_FftsPlusSetAttrAfter");
+  DumpSubGraphAndOnnx(graph, "OptimizeOriginalGraph_FftsPlusSetAttrAfter_Subgraph");
+  FFTS_LOGI("FFTSPLUS Optimize original graph[%s] success, node_size:%zu.",
+            graph.GetName().c_str(), graph.GetAllNodesSize());
   return SUCCESS;
 }
 
