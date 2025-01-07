@@ -119,7 +119,7 @@ ge::Status LlmWorker::FeedInputData(const FlowFuncDef &flow_func_def, const std:
   data_flow_info.SetTransactionId(transaction_id);
   const auto ret =
       ge_api_->FeedDataFlowGraph(graph_id_, flow_func_def.input_indices, inputs, data_flow_info, timeout_);
-  GE_CHK_BOOL_RET_STATUS(ret != RT_ERROR_TO_GE_STATUS(ACL_ERROR_RT_QUEUE_FULL), ge::LLM_WAIT_PROC_TIMEOUT,
+  GE_CHK_BOOL_RET_STATUS(ret != RT_ERROR_TO_GE_STATUS(ACL_ERROR_GE_MODEL_EXECUTE_TIMEOUT), ge::LLM_WAIT_PROC_TIMEOUT,
                          "Feed timeout.");
   GE_CHK_STATUS_RET(ret, "[%zu] [%s] Failed to feed inputs", device_index_, flow_func_def.func_name.c_str());
   GELOGD("[%zu] [%s] Feed success", device_index_, flow_func_def.func_name.c_str());
@@ -905,7 +905,7 @@ ge::Status SpmdLinkManager::FeedInputs(const uint32_t graph_id,
       trans_id++;
     }
     const auto ret = all_ge_apis_[i]->FeedDataFlowGraph(graph_id, indices, inputs, data_flow_info, timeout);
-    GE_CHK_BOOL_RET_STATUS(ret != RT_ERROR_TO_GE_STATUS(ACL_ERROR_RT_QUEUE_FULL), ge::LLM_WAIT_PROC_TIMEOUT,
+    GE_CHK_BOOL_RET_STATUS(ret != RT_ERROR_TO_GE_STATUS(ACL_ERROR_GE_MODEL_EXECUTE_TIMEOUT), ge::LLM_WAIT_PROC_TIMEOUT,
                            "Feed timeout.");
     GE_CHK_STATUS_RET(ret, "Failed to feed input, device_index = %zu", i);
   }

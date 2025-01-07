@@ -797,7 +797,7 @@ std::string LLMUtils::GenerateNumaConfig(int32_t device_id) {
             {
               "item_id": DEVICE_ID,
               "device_id": DEVICE_ID,
-              "ipaddr": "127.0.0.1"
+              "ipaddr": "192.168.0.1"
             }
           ]
         }

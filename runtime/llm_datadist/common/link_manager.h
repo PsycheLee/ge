@@ -64,6 +64,7 @@ class LinkManager {
   std::timed_mutex link_mtx_;
   size_t device_num_;
   uint64_t cluster_id_;
+  bool need_extra_host_timeout_ = true;
 };
 }  // namespace llm
 #endif  // AIR_RUNTIME_LLM_ENGINE_COMMON_LINK_MANAGER_H_
