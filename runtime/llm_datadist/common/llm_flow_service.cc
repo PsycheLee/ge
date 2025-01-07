@@ -14,6 +14,7 @@ namespace llm {
 namespace {
 constexpr int64_t kMillsToMicros = 1000;
 constexpr int32_t kTimeoutOffset = 500;
+constexpr int32_t kInitializeTimeoutInMillis = 5000;
 
 void AddFuncDef(FlowNodeDef &flow_node_def,
                 const std::string &func_name,
@@ -197,14 +198,6 @@ GeApi *LlmWorker::GetGeApi() const {
   return ge_api_.get();
 }
 
-void LlmWorker::SetPullCacheIndex(size_t pull_cache_index) {
-  pull_cache_index_ = pull_cache_index;
-}
-
-void LlmWorker::SetTransferCacheIndex(size_t transfer_cache_index) {
-  transfer_cache_index_ = transfer_cache_index;
-}
-
 LlmFlowService::LlmFlowService(const std::string &role, bool enable_switch_role, uint64_t cluster_id)
     : role_(role), enable_switch_role_(enable_switch_role), cluster_id_(cluster_id) {
 }
@@ -241,7 +234,7 @@ ge::Status LlmFlowService::Initialize(const std::map<ge::AscendString, ge::Ascen
       return worker.Initialize(options);
     }).get();
     GE_CHK_STATUS_RET(ret, "Failed to init worker");
-    worker.SetTimeout(wait_time_info.sync_kv_wait_time);
+    worker.SetTimeout(kInitializeTimeoutInMillis);
     all_ge_apis.emplace_back(worker.GetGeApi());
     workers_.emplace_back(std::move(worker));
   }
@@ -251,11 +244,11 @@ ge::Status LlmFlowService::Initialize(const std::map<ge::AscendString, ge::Ascen
   flow_func_defs_ = flow_node_def.flow_func_defs;
   SetLinkManagerIo(role_);
   link_manager_.SetAllGeApis(all_ge_apis);
-  for (auto &worker : workers_) {
-    worker.SetPullCacheIndex(flow_func_indices_[static_cast<size_t>(FlowFuncType::kPull)]);
-    worker.SetTransferCacheIndex(flow_func_indices_[static_cast<size_t>(FlowFuncType::kTransfer)]);
-  }
+
   GE_CHK_STATUS_RET(InitializeUdf());
+  for (auto &worker : workers_) {
+    worker.SetTimeout(wait_time_info.sync_kv_wait_time);
+  }
   return ge::SUCCESS;
 }
 
@@ -676,7 +669,7 @@ ge::Status LlmFlowService::PullCache(int64_t cache_id,
   const auto &tp_end = is_spmd_ ? per_device_task_context.front().time_points.back() :
                                 std::chrono::steady_clock::now();
   GELOGI("[LlmPerf] Request[%lu] [Pull] ended, %s, cache_id = %ld, "
-      "num_tensors = %u, size = %ld, dst_tensor_indices = %s, src_tensor_indices = %s"
+      "num_tensors = %u, size = %ld, dst_tensor_indices = %s, src_tensor_indices = %s, "
       "feed_elapsed_us = %ld, total_elapsed_us = %ld",
       cache_key.req_id, LLMUtils::DebugString(cache_key).c_str(), cache_id,
       num_tensors, pull_cache_param.size, ge::ToString(pull_cache_param.dst_tensor_indices).c_str(),

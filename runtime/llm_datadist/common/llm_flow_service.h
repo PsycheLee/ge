@@ -63,8 +63,6 @@ class LlmWorker {
   const std::string &GetLogicalDeviceId() const;
   GeApi *GetGeApi() const;
   void SetTimeout(int32_t timeout);
-  void SetPullCacheIndex(size_t pull_cache_index);
-  void SetTransferCacheIndex(size_t transfer_cache_index);
 
  private:
   ge::Status FeedInputData(const FlowFuncDef &flow_func_def, const std::vector<ge::Tensor> &inputs,
@@ -77,8 +75,6 @@ class LlmWorker {
   uint32_t graph_id_ = 0U;
   std::unique_ptr<GeApi> ge_api_{};
   FlowNodeDef flow_node_def_{};
-  size_t pull_cache_index_{UINT32_MAX};
-  size_t transfer_cache_index_{UINT32_MAX};
   int32_t timeout_ = kDefaultSyncKvWaitTime;
 };
 
