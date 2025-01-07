@@ -2137,20 +2137,14 @@ void HeterogeneousModelExecutor::ClearFetchData() {
          output_queue_attrs_.size(), control_output_queue_attrs_.size(), replica_num_);
   for (uint32_t i = 0U; i < output_queue_attrs_.size(); i++) {
     const auto &queue_attr = output_queue_attrs_[i];
-    GeTensor output_tensor(*(output_tensor_desc_[i]));
-    ExchangeService::MsgInfo msg_info{};
     ExchangeService::ControlInfo control_info{};
     control_info.end_of_sequence_flag = false;
     control_info.timeout = 0;
-    control_info.msg_info = &msg_info;
     Status status = SUCCESS;
     uint32_t times = 0U;
     while (status != ACL_ERROR_RT_QUEUE_EMPTY) {
       times++;
-      status = exchange_service_->DequeueTensor(queue_attr.device_id,
-                                                queue_attr.queue_id,
-                                                output_tensor,
-                                                control_info);
+      status = exchange_service_->Dequeue(queue_attr.device_id, queue_attr.queue_id, nullptr, 0U, control_info);
       GELOGI("AbnormalDataClear, output queue[%zu], times=%u, ret=%u, device id =%d, queue id =%u",
           i, times, status, queue_attr.device_id, queue_attr.queue_id);
     }

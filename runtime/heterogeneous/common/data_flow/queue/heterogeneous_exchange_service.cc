@@ -684,7 +684,10 @@ Status HeterogeneousExchangeService::Dequeue(int32_t device_id, uint32_t queue_i
   HeterogeneousProfiler::Instance().RecordHeterogeneousProfilerEvent(ProfilerType::kStartPoint,
                                                                      ProfilerEvent::kMbufCopyToMem,
                                                                      device_id, queue_id);
-  GE_CHK_STATUS_RET_NOLOG(CopyMbufTo(m_buf, data, size, control_info));
+  // size 0 means no need to copy
+  if (size != 0U) {
+    GE_CHK_STATUS_RET_NOLOG(CopyMbufTo(m_buf, data, size, control_info));
+  }
   HeterogeneousProfiler::Instance().RecordHeterogeneousProfilerEvent(ProfilerType::kEndPoint,
                                                                      ProfilerEvent::kMbufCopyToMem,
                                                                      device_id, queue_id);
