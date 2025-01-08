@@ -127,6 +127,9 @@ static std::string GetL0Solver() {
   ss << "    if (output_ != nullptr) {\n";
   ss << "      delete[] output_;\n";
   ss << "    }\n";
+  ss << "    if (input_.l0_vars != nullptr) {\n";
+  ss << "      delete[] input_.l0_vars;\n";
+  ss << "    }\n";
   ss << "  }\n";
   ss << "  /**\n";
   ss << "   * 运行求解器\n";

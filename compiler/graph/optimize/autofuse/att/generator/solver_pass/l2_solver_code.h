@@ -88,6 +88,9 @@ ss << "    // 如果 total_blocknum_ 指针不为空，则释放其指向的内�
 ss << "    if (total_blocknum_!= nullptr) {\n";
 ss << "      delete[] total_blocknum_;\n";
 ss << "    }\n";
+ss << "    if (input_.l2_vars != nullptr) {\n";
+ss << "      delete[] input_.l2_vars;\n";
+ss << "    }\n";
 ss << "  }\n";
 ss << "  // Run() 成员函数，返回布尔值，可能用于指示某个操作的成功或失败\n";
 ss << "  bool Run();\n";
