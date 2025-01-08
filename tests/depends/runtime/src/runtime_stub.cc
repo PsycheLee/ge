@@ -1876,6 +1876,12 @@ rtError_t rtUnmapMem(void* devPtr) {
 rtError_t rtCtxGetCurrentDefaultStream(rtStream_t* stm) {
   return ge::RuntimeStub::GetInstance()->rtCtxGetCurrentDefaultStream(stm);
 }
+
+rtError_t rtStreamAbort(rtStream_t stm) {
+  (void) stm;
+  return RT_ERROR_NONE;
+}
+
 #ifdef __cplusplus
 }
 #endif

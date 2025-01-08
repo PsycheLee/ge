@@ -234,6 +234,10 @@ ge::Status CacheAccessTable::LoadFromBuffer(const uint8_t *buffer, size_t buffer
   auto *cache_indices = ge::PtrToPtr<uint8_t, CacheIndex>(buffer + cache_summary_offset);
   for (uint64_t i = 0U; i < header.num_cache_indices; ++i) {
     const auto &cache_index = cache_indices[i];
+    GE_CHK_BOOL_RET_STATUS(cache_id_to_entry_.find(cache_index.cache_id) != cache_id_to_entry_.cend(),
+                           ge::FAILED,
+                           "Cache access table is inconsistent, cache_id:%ld not found",
+                           cache_index.cache_id);
     auto cache_key = std::make_pair(cache_index.req_id, cache_index.model_id);
     GE_CHK_BOOL_RET_STATUS(cache_key_to_cache_id_.emplace(cache_key, cache_index.cache_id).second,
                            ge::LLM_PARAM_INVALID,

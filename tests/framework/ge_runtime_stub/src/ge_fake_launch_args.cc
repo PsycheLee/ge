@@ -44,6 +44,8 @@ void GeFakeLaunchArgs::Init(const rtArgsEx_t *args, rtSmDesc_t *smDesc) {
   args_ex_raw_ =
     reinterpret_cast<rtArgsEx_t *>(args_holder_.get() + sizeof(rtSmDesc_t)  + sizeof(rtArgsEx_t) + args->argsSize);
   memcpy(args_ex_raw_, args, sizeof(rtArgsEx_t));
+
+  args_addr_ = args->args;
 }
 
 GeFakeLaunchArgs::GeFakeLaunchArgs(const void *handle, uint32_t blockDim, rtArgsEx_t *args, rtSmDesc_t *smDesc,
@@ -78,7 +80,7 @@ GeFakeLaunchArgs::GeFakeLaunchArgs(const void *kernel_name, uint32_t block_dim, 
 GeFakeLaunchArgs::GeFakeLaunchArgs(uintptr_t *ctrl, uint32_t num, uint32_t type, std::unique_ptr<std::string> tag)
     : type_(type), tag_name_(std::move(tag)) {
   if (type == RT_GNL_CTRL_TYPE_MEMCPY_ASYNC_CFG) {
-    cpy_addr_ = *(reinterpret_cast<uintptr_t *>(ctrl) + 2);
+    args_addr_ = reinterpret_cast<void *>(*(ctrl + 2));
     return;
   }
 

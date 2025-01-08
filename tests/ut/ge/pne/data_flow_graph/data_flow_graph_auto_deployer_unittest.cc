@@ -16,10 +16,12 @@
 #include "graph/ge_local_context.h"
 #include "ge_graph_dsl/graph_dsl.h"
 #include "pne/data_flow_graph/data_flow_graph.h"
+#include "graph/flow_graph/data_flow_attr_define.h"
 
 using namespace testing;
 namespace ge {
 namespace {
+static const std::string kDeployInfoFilePrefix = "deploy_info_file;";
 Graph BuildSubGraph(const std::string &name) {
   DEF_GRAPH(tmp_graph_def) {
     auto data0 = OP_CFG("Data").InCnt(1).OutCnt(1).Attr(ATTR_NAME_INDEX, 0).TensorDesc(FORMAT_ND, DT_INT32, {1, 2, 3});
@@ -112,6 +114,81 @@ ComputeGraphPtr BuildFlowGraphWithOneGraphPoint() {
   return root_graph;
 }
 
+ComputeGraphPtr BuildFlowGraphWithUdfCallNnAndFlowGraph() {
+  DEF_GRAPH(flow_graph) {
+    auto data0 = OP_CFG("Data").InCnt(1).OutCnt(1).Attr(ATTR_NAME_INDEX, 0).TensorDesc(FORMAT_ND, DT_INT32, {1, 2, 3});
+    auto data1 = OP_CFG("Data").InCnt(1).OutCnt(1).Attr(ATTR_NAME_INDEX, 1).TensorDesc(FORMAT_ND, DT_INT32, {1, 2, 3});
+    auto node0 = OP_CFG("FlowNode").InCnt(2).OutCnt(1).TensorDesc(FORMAT_ND, DT_INT32, {1, 2, 3});
+    CHAIN(NODE("data0", data0)->EDGE(0, 0)->NODE("node0", node0));
+    CHAIN(NODE("data1", data1)->EDGE(0, 1)->NODE("node0", node0));
+  };
+
+  DEF_GRAPH(pp0_graph) {
+    auto data0 = OP_CFG("Data").InCnt(1).OutCnt(1).Attr(ATTR_NAME_INDEX, 0).TensorDesc(FORMAT_ND, DT_INT32, {1, 2, 3});
+    auto data1 = OP_CFG("Data").InCnt(1).OutCnt(1).Attr(ATTR_NAME_INDEX, 1).TensorDesc(FORMAT_ND, DT_INT32, {1, 2, 3});
+    auto add = OP_CFG("Add").InCnt(2).OutCnt(1).TensorDesc(FORMAT_ND, DT_INT32, {1, 2, 3});
+    CHAIN(NODE("data0", data0)->EDGE(0, 0)->NODE("Add", add));
+    CHAIN(NODE("data1", data1)->EDGE(0, 1)->NODE("Add", add));
+  };
+
+  DEF_GRAPH(pp1_graph) {
+    auto data0 = OP_CFG("Data").InCnt(1).OutCnt(1).Attr(ATTR_NAME_INDEX, 0).TensorDesc(FORMAT_ND, DT_INT32, {1, 2, 3});
+    auto data1 = OP_CFG("Data").InCnt(1).OutCnt(1).Attr(ATTR_NAME_INDEX, 1).TensorDesc(FORMAT_ND, DT_INT32, {1, 2, 3});
+    auto node1 = OP_CFG("FlowNode").InCnt(2).OutCnt(1).TensorDesc(FORMAT_ND, DT_INT32, {1, 2, 3});
+    CHAIN(NODE("data0", data0)->EDGE(0, 0)->NODE("node1", node1));
+    CHAIN(NODE("data1", data1)->EDGE(0, 1)->NODE("node1", node1));
+  };
+  auto root_graph = ToComputeGraph(flow_graph);
+  AttrUtils::SetBool(root_graph, dflow::ATTR_NAME_IS_DATA_FLOW_GRAPH, true);
+  auto pp0 = dataflow::ProcessPoint();
+  auto pp1 = dataflow::ProcessPoint();
+  pp0.set_name("pp0");
+  pp1.set_name("pp1");
+  pp0.add_graphs("pp0");
+  pp1.add_graphs("pp1");
+  pp0.set_type(dataflow::ProcessPoint_ProcessPointType_GRAPH);
+  pp1.set_type(dataflow::ProcessPoint_ProcessPointType_FLOW_GRAPH);
+  pp0.set_compile_cfg_file("");
+  pp1.set_compile_cfg_file("");
+  auto pp3 = dataflow::ProcessPoint();
+  pp3.set_name("pp3");
+  pp3.set_type(dataflow::ProcessPoint_ProcessPointType_FUNCTION);
+  std::string pp3_config_file = "./pp0_config.json";
+  {
+    nlohmann::json pp3_cfg_json = {{"input_num", 2},
+                                   {"output_num", 1},
+                                   {"built_in_flow_func", true},
+                                   {"func_list", {{{"func_name", "_BuiltIn_func"}}}},
+                                   {"running_resources_info", {{{"type", "cpu"}, {"num", 2}}}}};
+    std::ofstream json_file(pp3_config_file);
+    json_file << pp3_cfg_json << std::endl;
+  }
+  pp3.set_compile_cfg_file(pp3_config_file);
+  auto pp3_invoke_pps = pp3.mutable_invoke_pps();
+  (*pp3_invoke_pps)["invoke_graph_key"] = pp0;
+  (*pp3_invoke_pps)["invoke_flow_graph_key"] = pp1;
+  std::string pp3_str;
+  pp3.SerializeToString(&pp3_str);
+  std::vector<std::string> pp3_attr{pp3_str};
+  auto node0 = root_graph->FindNode("node0");
+  EXPECT_TRUE(node0 != nullptr);
+  AttrUtils::SetListStr(node0->GetOpDesc(), "_dflow_process_points", pp3_attr);
+
+  auto sub_graph_pp0 = ToComputeGraph(pp0_graph);
+  auto sub_graph_pp1 = ToComputeGraph(pp1_graph);
+  AttrUtils::SetBool(sub_graph_pp1, dflow::ATTR_NAME_IS_DATA_FLOW_GRAPH, true);
+  sub_graph_pp0->SetParentNode(node0);
+  sub_graph_pp0->SetParentGraph(root_graph);
+  sub_graph_pp0->SetName("pp0");
+  root_graph->AddSubgraph("pp0", sub_graph_pp0);
+  sub_graph_pp1->SetParentNode(node0);
+  sub_graph_pp1->SetParentGraph(root_graph);
+  sub_graph_pp1->SetName("pp1");
+  root_graph->AddSubgraph("pp1", sub_graph_pp1);
+  (void)AttrUtils::SetStr(root_graph, ATTR_NAME_SESSION_GRAPH_ID, "xxxx");
+  return root_graph;
+}
+
 ComputeGraphPtr BuildFlowGraphWithTwoGraphPoints() {
   DEF_GRAPH(flow_graph) {
     auto data0 = OP_CFG("Data").InCnt(1).OutCnt(1).Attr(ATTR_NAME_INDEX, 0).TensorDesc(FORMAT_ND, DT_INT32, {1, 2, 3});
@@ -190,7 +267,8 @@ class DataFlowGraphAutoDeployerTest : public Test {
 TEST_F(DataFlowGraphAutoDeployerTest, DataFlowGraphAutoDeployerSuccess) {
   DataFlowGraph data_flow_graph(BuildFlowGraphWithOneGraphPoint());
   EXPECT_EQ(data_flow_graph.Initialize(), SUCCESS);
-  EXPECT_EQ(DataFlowGraphAutoDeployer::AutoDeployDataFlowGraph(data_flow_graph), SUCCESS);
+  EXPECT_EQ(DataFlowGraphAutoDeployer::AutoDeployDataFlowGraph(data_flow_graph, ""), SUCCESS);
+  EXPECT_EQ(DataFlowGraphAutoDeployer::AutoDeployDataFlowGraph(data_flow_graph, "0:0:0:1;"), SUCCESS);
   EXPECT_EQ(DataFlowGraphAutoDeployer::UpdateFlowFuncDeployInfo(data_flow_graph), SUCCESS);
 }
 
@@ -214,7 +292,8 @@ TEST_F(DataFlowGraphAutoDeployerTest, DataFlowGraphAutoDeployer_with_deploy_conf
 
   std::map<std::string, std::string> graph_options = {{"ge.experiment.data_flow_deploy_info_path", cfg_file_name}};
   GetThreadLocalContext().SetGraphOption(graph_options);
-  EXPECT_EQ(DataFlowGraphAutoDeployer::AutoDeployDataFlowGraph(data_flow_graph), SUCCESS);
+  std::string cfg_path = kDeployInfoFilePrefix + cfg_file_name;
+  EXPECT_EQ(DataFlowGraphAutoDeployer::AutoDeployDataFlowGraph(data_flow_graph, cfg_path), SUCCESS);
   EXPECT_EQ(DataFlowGraphAutoDeployer::UpdateFlowFuncDeployInfo(data_flow_graph), SUCCESS);
   remove(cfg_file_name);
   const auto &subgraph_map = data_flow_graph.GetAllSubgraphs();
@@ -224,6 +303,172 @@ TEST_F(DataFlowGraphAutoDeployerTest, DataFlowGraphAutoDeployer_with_deploy_conf
   std::string logic_device_id;
   EXPECT_TRUE(AttrUtils::GetStr(subgraph, ATTR_NAME_LOGIC_DEV_ID, logic_device_id));
   EXPECT_EQ(logic_device_id, "0:0:0:0,0:0:1:0");
+}
+
+TEST_F(DataFlowGraphAutoDeployerTest, DataFlowGraphAutoDeployer_with_deploy_config_invoke) {
+  constexpr const char *cfg_file_name = "./deploy_info.json";
+  std::ofstream json_file(cfg_file_name);
+  std::string content = R"(
+      {
+        "batch_deploy_info": [
+          {
+            "flow_node_list":["node0"],
+            "logic_device_list":"0:0:0:0",
+            "invoke_list":[
+              {
+                "invoke_name":"invoke_graph_key",
+                "logic_device_list":"0:0:1:0",
+                "redundant_logic_device_list":"0:0:0:0"
+              },
+              {
+                "invoke_name":"invoke_flow_graph_key",
+                "deploy_info_file":"./deploy_info_invoke.json"
+              }
+            ]
+          }
+        ]
+      })";
+  json_file << content << std::endl;
+  json_file.close();
+
+  DataFlowGraph data_flow_graph(BuildFlowGraphWithUdfCallNnAndFlowGraph());
+  EXPECT_EQ(data_flow_graph.Initialize(), SUCCESS);
+
+  std::map<std::string, std::string> graph_options = {{"ge.experiment.data_flow_deploy_info_path", cfg_file_name}};
+  GetThreadLocalContext().SetGraphOption(graph_options);
+  std::string cfg_path = kDeployInfoFilePrefix + cfg_file_name;
+  EXPECT_EQ(DataFlowGraphAutoDeployer::AutoDeployDataFlowGraph(data_flow_graph, cfg_path), SUCCESS);
+  EXPECT_EQ(DataFlowGraphAutoDeployer::UpdateFlowFuncDeployInfo(data_flow_graph), SUCCESS);
+  remove(cfg_file_name);
+  const auto &subgraph_map = data_flow_graph.GetAllSubgraphs();
+  ASSERT_EQ(subgraph_map.size(), 3);
+  for (const auto &subgraph_iter : subgraph_map) {
+    const auto &subgraph = subgraph_iter.second;
+    std::string logic_device_id;
+    EXPECT_TRUE(AttrUtils::GetStr(subgraph, ATTR_NAME_LOGIC_DEV_ID, logic_device_id));
+    if (subgraph_iter.first == "pp0") {
+      EXPECT_EQ(logic_device_id, "0:0:1:0");
+    } else {
+      EXPECT_EQ(logic_device_id, "0:0:0:0");
+    }
+  }
+}
+
+TEST_F(DataFlowGraphAutoDeployerTest, DataFlowGraphAutoDeployer_with_deploy_config_invoke_multi_instance) {
+  constexpr const char *cfg_file_name = "./deploy_info;test.json";
+  std::ofstream json_file(cfg_file_name);
+  std::string content = R"(
+      {
+        "batch_deploy_info": [
+          {
+            "flow_node_list":["node0"],
+            "logic_device_list":"0:0:0~1:0",
+            "invoke_list":[
+              {
+                "invoke_name":"invoke_flow_graph_key",
+                "deploy_info_file":"./deploy_info_invoke.json"
+              }
+            ]
+          }
+        ]
+      })";
+  json_file << content << std::endl;
+  json_file.close();
+
+  DataFlowGraph data_flow_graph(BuildFlowGraphWithUdfCallNnAndFlowGraph());
+  EXPECT_EQ(data_flow_graph.Initialize(), SUCCESS);
+
+  std::string cfg_path = kDeployInfoFilePrefix + cfg_file_name;
+  EXPECT_EQ(DataFlowGraphAutoDeployer::AutoDeployDataFlowGraph(data_flow_graph, cfg_path), SUCCESS);
+  EXPECT_NE(DataFlowGraphAutoDeployer::UpdateFlowFuncDeployInfo(data_flow_graph), SUCCESS);
+  remove(cfg_file_name);
+}
+
+TEST_F(DataFlowGraphAutoDeployerTest, DataFlowGraphAutoDeployer_with_deploy_config_invoke_diff_num) {
+  constexpr const char *cfg_file_name = "./deploy_info.json";
+  std::ofstream json_file(cfg_file_name);
+  std::string content = R"(
+      {
+        "batch_deploy_info": [
+          {
+            "flow_node_list":["node0"],
+            "logic_device_list":"0:0:0:0",
+            "invoke_list":[
+              {
+                "invoke_name":"invoke_graph_key",
+                "logic_device_list":"0:0:1~2:0"
+              },
+              {
+                "invoke_name":"invoke_flow_graph_key",
+                "deploy_info_file":"./deploy_info_invoke.json"
+              }
+            ]
+          }
+        ]
+      })";
+  json_file << content << std::endl;
+  json_file.close();
+
+  DataFlowGraph data_flow_graph(BuildFlowGraphWithUdfCallNnAndFlowGraph());
+  EXPECT_EQ(data_flow_graph.Initialize(), SUCCESS);
+
+  std::string cfg_path = kDeployInfoFilePrefix + cfg_file_name;
+  EXPECT_EQ(DataFlowGraphAutoDeployer::AutoDeployDataFlowGraph(data_flow_graph, cfg_path), SUCCESS);
+  EXPECT_NE(DataFlowGraphAutoDeployer::UpdateFlowFuncDeployInfo(data_flow_graph), SUCCESS);
+  remove(cfg_file_name);
+}
+
+TEST_F(DataFlowGraphAutoDeployerTest, DataFlowGraphAutoDeployer_with_deploy_config_invoke_graph_error) {
+  constexpr const char *cfg_file_name = "./deploy_info.json";
+  std::ofstream json_file(cfg_file_name);
+  std::string content = R"(
+      {
+        "batch_deploy_info": [
+          {
+            "flow_node_list":["node0"],
+            "logic_device_list":"0:0:0:0",
+            "invoke_list":[
+              {
+                "invoke_name":"invoke_graph_key",
+                "deploy_info_file":"./deploy_info_invoke.json"
+              }
+            ]
+          }
+        ]
+      })";
+  json_file << content << std::endl;
+  json_file.close();
+
+  DataFlowGraph data_flow_graph(BuildFlowGraphWithUdfCallNnAndFlowGraph());
+  EXPECT_EQ(data_flow_graph.Initialize(), SUCCESS);
+
+  std::string cfg_path = kDeployInfoFilePrefix + cfg_file_name;
+  EXPECT_EQ(DataFlowGraphAutoDeployer::AutoDeployDataFlowGraph(data_flow_graph, cfg_path), SUCCESS);
+  EXPECT_NE(DataFlowGraphAutoDeployer::UpdateFlowFuncDeployInfo(data_flow_graph), SUCCESS);
+  remove(cfg_file_name);
+}
+
+TEST_F(DataFlowGraphAutoDeployerTest, DataFlowGraphAutoDeployer_invoke_graph_node_name_error) {
+  constexpr const char *cfg_file_name = "./deploy_info_test.json";
+  std::ofstream json_file(cfg_file_name);
+  std::string content = R"(
+      {
+        "batch_deploy_info": [
+          {
+            "flow_node_list":["node1"],
+            "logic_device_list":"0:0:0~1:0"
+          }
+        ]
+      })";
+  json_file << content << std::endl;
+  json_file.close();
+
+  DataFlowGraph data_flow_graph(BuildFlowGraphWithUdfCallNnAndFlowGraph(), "node3/");
+  EXPECT_EQ(data_flow_graph.Initialize(), SUCCESS);
+
+  std::string cfg_path = kDeployInfoFilePrefix + cfg_file_name;
+  EXPECT_NE(DataFlowGraphAutoDeployer::AutoDeployDataFlowGraph(data_flow_graph, cfg_path), SUCCESS);
+  remove(cfg_file_name);
 }
 
 TEST_F(DataFlowGraphAutoDeployerTest, DataFlowGraphAutoDeployer_with_redundant_deploy_config) {
@@ -246,9 +491,8 @@ TEST_F(DataFlowGraphAutoDeployerTest, DataFlowGraphAutoDeployer_with_redundant_d
   DataFlowGraph data_flow_graph(BuildFlowGraphWithOneGraphPoint());
   EXPECT_EQ(data_flow_graph.Initialize(), SUCCESS);
 
-  std::map<std::string, std::string> graph_options = {{"ge.experiment.data_flow_deploy_info_path", cfg_file_name}};
-  GetThreadLocalContext().SetGraphOption(graph_options);
-  EXPECT_EQ(DataFlowGraphAutoDeployer::AutoDeployDataFlowGraph(data_flow_graph), SUCCESS);
+  std::string cfg_path = kDeployInfoFilePrefix + cfg_file_name;
+  EXPECT_EQ(DataFlowGraphAutoDeployer::AutoDeployDataFlowGraph(data_flow_graph, cfg_path), SUCCESS);
   EXPECT_EQ(DataFlowGraphAutoDeployer::UpdateFlowFuncDeployInfo(data_flow_graph), SUCCESS);
   remove(cfg_file_name);
   const auto &subgraph_map = data_flow_graph.GetAllSubgraphs();
@@ -311,7 +555,8 @@ TEST_F(DataFlowGraphAutoDeployerTest, DataFlowGraphAutoDeployer_host_udf_call_nn
 
   std::map<std::string, std::string> graph_options = {{"ge.experiment.data_flow_deploy_info_path", cfg_file_name}};
   GetThreadLocalContext().SetGraphOption(graph_options);
-  EXPECT_EQ(DataFlowGraphAutoDeployer::AutoDeployDataFlowGraph(data_flow_graph), SUCCESS);
+  std::string cfg_path = kDeployInfoFilePrefix + cfg_file_name;
+  EXPECT_EQ(DataFlowGraphAutoDeployer::AutoDeployDataFlowGraph(data_flow_graph, cfg_path), SUCCESS);
   EXPECT_EQ(DataFlowGraphAutoDeployer::UpdateFlowFuncDeployInfo(data_flow_graph), SUCCESS);
   const auto &subgraph_map = data_flow_graph.GetAllSubgraphs();
   ASSERT_EQ(subgraph_map.size(), 2);
@@ -380,7 +625,8 @@ TEST_F(DataFlowGraphAutoDeployerTest, DataFlowGraphAutoDeployer_server_udf_call_
 
   std::map<std::string, std::string> graph_options = {{"ge.experiment.data_flow_deploy_info_path", cfg_file_name}};
   GetThreadLocalContext().SetGraphOption(graph_options);
-  EXPECT_EQ(DataFlowGraphAutoDeployer::AutoDeployDataFlowGraph(data_flow_graph), SUCCESS);
+  std::string cfg_path = kDeployInfoFilePrefix + cfg_file_name;
+  EXPECT_EQ(DataFlowGraphAutoDeployer::AutoDeployDataFlowGraph(data_flow_graph, cfg_path), SUCCESS);
   EXPECT_EQ(DataFlowGraphAutoDeployer::UpdateFlowFuncDeployInfo(data_flow_graph), SUCCESS);
   const auto &subgraph_map = data_flow_graph.GetAllSubgraphs();
   ASSERT_EQ(subgraph_map.size(), 2);
@@ -447,7 +693,8 @@ TEST_F(DataFlowGraphAutoDeployerTest, DataFlowGraphAutoDeployer_server_udf_call_
 
   std::map<std::string, std::string> graph_options = {{"ge.experiment.data_flow_deploy_info_path", cfg_file_name}};
   GetThreadLocalContext().SetGraphOption(graph_options);
-  EXPECT_NE(DataFlowGraphAutoDeployer::AutoDeployDataFlowGraph(data_flow_graph), SUCCESS);
+  std::string cfg_path = kDeployInfoFilePrefix + cfg_file_name;
+  EXPECT_NE(DataFlowGraphAutoDeployer::AutoDeployDataFlowGraph(data_flow_graph, cfg_path), SUCCESS);
 
   remove(cfg_file_name);
   remove(udf_pp_config);
@@ -490,7 +737,7 @@ TEST_F(DataFlowGraphAutoDeployerTest, DataFlowGraphAutoDeployer_server_heavy_loa
 
   std::map<std::string, std::string> graph_options = {};
   GetThreadLocalContext().SetGraphOption(graph_options);
-  EXPECT_NE(DataFlowGraphAutoDeployer::AutoDeployDataFlowGraph(data_flow_graph), SUCCESS);
+  EXPECT_NE(DataFlowGraphAutoDeployer::AutoDeployDataFlowGraph(data_flow_graph, kDeployInfoFilePrefix), SUCCESS);
   remove(udf_pp_config);
   remove(invoked_graph_pp_config);
   unsetenv("RESOURCE_CONFIG_PATH");
@@ -515,7 +762,8 @@ TEST_F(DataFlowGraphAutoDeployerTest, DataFlowGraphAutoDeployer_with_batch_deplo
   
   std::map<std::string, std::string> graph_options = {{"ge.experiment.data_flow_deploy_info_path", cfg_file_name}};
   GetThreadLocalContext().SetGraphOption(graph_options);
-  EXPECT_EQ(DataFlowGraphAutoDeployer::AutoDeployDataFlowGraph(data_flow_graph), SUCCESS);
+  std::string cfg_path = kDeployInfoFilePrefix + cfg_file_name;
+  EXPECT_EQ(DataFlowGraphAutoDeployer::AutoDeployDataFlowGraph(data_flow_graph, cfg_path), SUCCESS);
   EXPECT_EQ(DataFlowGraphAutoDeployer::UpdateFlowFuncDeployInfo(data_flow_graph), SUCCESS);
   remove(cfg_file_name);
   const auto &subgraph_map = data_flow_graph.GetAllSubgraphs();
@@ -555,7 +803,8 @@ TEST_F(DataFlowGraphAutoDeployerTest, DataFlowGraphAutoDeployer_with_both_deploy
   EXPECT_EQ(data_flow_graph.Initialize(), SUCCESS);
   std::map<std::string, std::string> graph_options = {{"ge.experiment.data_flow_deploy_info_path", cfg_file_name}};
   GetThreadLocalContext().SetGraphOption(graph_options);
-  EXPECT_EQ(DataFlowGraphAutoDeployer::AutoDeployDataFlowGraph(data_flow_graph), SUCCESS);
+  std::string cfg_path = kDeployInfoFilePrefix + cfg_file_name;
+  EXPECT_EQ(DataFlowGraphAutoDeployer::AutoDeployDataFlowGraph(data_flow_graph, cfg_path), SUCCESS);
   EXPECT_EQ(DataFlowGraphAutoDeployer::UpdateFlowFuncDeployInfo(data_flow_graph), SUCCESS);
   remove(cfg_file_name);
   const auto &subgraph_map = data_flow_graph.GetAllSubgraphs();
@@ -613,7 +862,8 @@ TEST_F(DataFlowGraphAutoDeployerTest, DataFlowGraphAutoDeployer_with_repeat_depl
 
   std::map<std::string, std::string> graph_options = {{"ge.experiment.data_flow_deploy_info_path", cfg_file_name}};
   GetThreadLocalContext().SetGraphOption(graph_options);
-  EXPECT_NE(DataFlowGraphAutoDeployer::AutoDeployDataFlowGraph(data_flow_graph), SUCCESS);
+  std::string cfg_path = kDeployInfoFilePrefix + cfg_file_name;
+  EXPECT_NE(DataFlowGraphAutoDeployer::AutoDeployDataFlowGraph(data_flow_graph, cfg_path), SUCCESS);
   remove(cfg_file_name);
 }
 
@@ -637,7 +887,8 @@ TEST_F(DataFlowGraphAutoDeployerTest, DataFlowGraphAutoDeployer_mis_part_flow_no
 
   std::map<std::string, std::string> graph_options = {{"ge.experiment.data_flow_deploy_info_path", cfg_file_name}};
   GetThreadLocalContext().SetGraphOption(graph_options);
-  EXPECT_NE(DataFlowGraphAutoDeployer::AutoDeployDataFlowGraph(data_flow_graph), SUCCESS);
+  std::string cfg_path = kDeployInfoFilePrefix + cfg_file_name;
+  EXPECT_NE(DataFlowGraphAutoDeployer::AutoDeployDataFlowGraph(data_flow_graph, cfg_path), SUCCESS);
   remove(cfg_file_name);
 }
 
@@ -715,7 +966,8 @@ TEST_F(DataFlowGraphAutoDeployerTest, DataFlowGraphAutoDeployer_mis_node_deploy_
 
   std::map<std::string, std::string> graph_options = {{"ge.experiment.data_flow_deploy_info_path", cfg_file_name}};
   GetThreadLocalContext().SetGraphOption(graph_options);
-  EXPECT_EQ(DataFlowGraphAutoDeployer::AutoDeployDataFlowGraph(data_flow_graph), SUCCESS);
+  std::string cfg_path = kDeployInfoFilePrefix + cfg_file_name;
+  EXPECT_EQ(DataFlowGraphAutoDeployer::AutoDeployDataFlowGraph(data_flow_graph,cfg_path), SUCCESS);
   remove(cfg_file_name);
 }
 
@@ -794,7 +1046,8 @@ TEST_F(DataFlowGraphAutoDeployerTest, DataFlowGraphAutoDeployer_affinity_node_mi
 
   std::map<std::string, std::string> graph_options = {{"ge.experiment.data_flow_deploy_info_path", cfg_file_name}};
   GetThreadLocalContext().SetGraphOption(graph_options);
-  EXPECT_NE(DataFlowGraphAutoDeployer::AutoDeployDataFlowGraph(data_flow_graph), SUCCESS);
+  std::string cfg_path = kDeployInfoFilePrefix + cfg_file_name;
+  EXPECT_NE(DataFlowGraphAutoDeployer::AutoDeployDataFlowGraph(data_flow_graph, cfg_path), SUCCESS);
   remove(cfg_file_name);
 }
 
@@ -824,7 +1077,8 @@ TEST_F(DataFlowGraphAutoDeployerTest, DataFlowGraphAutoDeployer_with_repeat_depl
 
   std::map<std::string, std::string> graph_options = {{"ge.experiment.data_flow_deploy_info_path", cfg_file_name}};
   GetThreadLocalContext().SetGraphOption(graph_options);
-  EXPECT_NE(DataFlowGraphAutoDeployer::AutoDeployDataFlowGraph(data_flow_graph), SUCCESS);
+  std::string cfg_path = kDeployInfoFilePrefix + cfg_file_name;
+  EXPECT_NE(DataFlowGraphAutoDeployer::AutoDeployDataFlowGraph(data_flow_graph, cfg_path), SUCCESS);
   remove(cfg_file_name);
 }
 
@@ -887,7 +1141,8 @@ TEST_F(DataFlowGraphAutoDeployerTest, DataFlowGraphAutoDeployer_deploy_config_no
 
   std::map<std::string, std::string> graph_options = {{"ge.experiment.data_flow_deploy_info_path", cfg_file_name}};
   GetThreadLocalContext().SetGraphOption(graph_options);
-  EXPECT_EQ(DataFlowGraphAutoDeployer::AutoDeployDataFlowGraph(data_flow_graph), FAILED);
+  std::string cfg_path = kDeployInfoFilePrefix + cfg_file_name;
+  EXPECT_EQ(DataFlowGraphAutoDeployer::AutoDeployDataFlowGraph(data_flow_graph, cfg_path), FAILED);
   remove(cfg_file_name);
 }
 
@@ -910,7 +1165,8 @@ TEST_F(DataFlowGraphAutoDeployerTest, DataFlowGraphAutoDeployer_batch_deploy_con
 
   std::map<std::string, std::string> graph_options = {{"ge.experiment.data_flow_deploy_info_path", cfg_file_name}};
   GetThreadLocalContext().SetGraphOption(graph_options);
-  EXPECT_EQ(DataFlowGraphAutoDeployer::AutoDeployDataFlowGraph(data_flow_graph), SUCCESS);
+  std::string cfg_path = kDeployInfoFilePrefix + cfg_file_name;
+  EXPECT_EQ(DataFlowGraphAutoDeployer::AutoDeployDataFlowGraph(data_flow_graph, cfg_path), SUCCESS);
   remove(cfg_file_name);
 }
 
@@ -933,7 +1189,8 @@ TEST_F(DataFlowGraphAutoDeployerTest, DataFlowGraphAutoDeployer_batch_deploy_con
 
   std::map<std::string, std::string> graph_options = {{"ge.experiment.data_flow_deploy_info_path", cfg_file_name}};
   GetThreadLocalContext().SetGraphOption(graph_options);
-  EXPECT_NE(DataFlowGraphAutoDeployer::AutoDeployDataFlowGraph(data_flow_graph), SUCCESS);
+  std::string cfg_path = kDeployInfoFilePrefix + cfg_file_name;
+  EXPECT_NE(DataFlowGraphAutoDeployer::AutoDeployDataFlowGraph(data_flow_graph, cfg_path), SUCCESS);
   remove(cfg_file_name);
 }
 
@@ -956,7 +1213,8 @@ TEST_F(DataFlowGraphAutoDeployerTest, DataFlowGraphAutoDeployer_batch_deploy_con
 
   std::map<std::string, std::string> graph_options = {{"ge.experiment.data_flow_deploy_info_path", cfg_file_name}};
   GetThreadLocalContext().SetGraphOption(graph_options);
-  EXPECT_NE(DataFlowGraphAutoDeployer::AutoDeployDataFlowGraph(data_flow_graph), SUCCESS);
+  std::string cfg_path = kDeployInfoFilePrefix + cfg_file_name;
+  EXPECT_NE(DataFlowGraphAutoDeployer::AutoDeployDataFlowGraph(data_flow_graph, cfg_path), SUCCESS);
   remove(cfg_file_name);
 }
 
@@ -979,7 +1237,8 @@ TEST_F(DataFlowGraphAutoDeployerTest, DataFlowGraphAutoDeployer_batch_deploy_con
 
   std::map<std::string, std::string> graph_options = {{"ge.experiment.data_flow_deploy_info_path", cfg_file_name}};
   GetThreadLocalContext().SetGraphOption(graph_options);
-  EXPECT_NE(DataFlowGraphAutoDeployer::AutoDeployDataFlowGraph(data_flow_graph), SUCCESS);
+  std::string cfg_path = kDeployInfoFilePrefix + cfg_file_name;
+  EXPECT_NE(DataFlowGraphAutoDeployer::AutoDeployDataFlowGraph(data_flow_graph, cfg_path), SUCCESS);
   remove(cfg_file_name);
 }
 
@@ -1002,7 +1261,8 @@ TEST_F(DataFlowGraphAutoDeployerTest, DataFlowGraphAutoDeployer_batch_deploy_con
 
   std::map<std::string, std::string> graph_options = {{"ge.experiment.data_flow_deploy_info_path", cfg_file_name}};
   GetThreadLocalContext().SetGraphOption(graph_options);
-  EXPECT_NE(DataFlowGraphAutoDeployer::AutoDeployDataFlowGraph(data_flow_graph), SUCCESS);
+  std::string cfg_path = kDeployInfoFilePrefix + cfg_file_name;
+  EXPECT_NE(DataFlowGraphAutoDeployer::AutoDeployDataFlowGraph(data_flow_graph, cfg_path), SUCCESS);
   remove(cfg_file_name);
 }
 
@@ -1025,7 +1285,8 @@ TEST_F(DataFlowGraphAutoDeployerTest, DataFlowGraphAutoDeployer_batch_deploy_con
 
   std::map<std::string, std::string> graph_options = {{"ge.experiment.data_flow_deploy_info_path", cfg_file_name}};
   GetThreadLocalContext().SetGraphOption(graph_options);
-  EXPECT_EQ(DataFlowGraphAutoDeployer::AutoDeployDataFlowGraph(data_flow_graph), SUCCESS);
+  std::string cfg_path = kDeployInfoFilePrefix + cfg_file_name;
+  EXPECT_EQ(DataFlowGraphAutoDeployer::AutoDeployDataFlowGraph(data_flow_graph, cfg_path), SUCCESS);
   remove(cfg_file_name);
 }
 
@@ -1048,7 +1309,8 @@ TEST_F(DataFlowGraphAutoDeployerTest, DataFlowGraphAutoDeployer_batch_deploy_con
 
   std::map<std::string, std::string> graph_options = {{"ge.experiment.data_flow_deploy_info_path", cfg_file_name}};
   GetThreadLocalContext().SetGraphOption(graph_options);
-  EXPECT_NE(DataFlowGraphAutoDeployer::AutoDeployDataFlowGraph(data_flow_graph), SUCCESS);
+  std::string cfg_path = kDeployInfoFilePrefix + cfg_file_name;
+  EXPECT_NE(DataFlowGraphAutoDeployer::AutoDeployDataFlowGraph(data_flow_graph, cfg_path), SUCCESS);
   remove(cfg_file_name);
 }
 
@@ -1071,7 +1333,8 @@ TEST_F(DataFlowGraphAutoDeployerTest, DataFlowGraphAutoDeployer_batch_deploy_con
 
   std::map<std::string, std::string> graph_options = {{"ge.experiment.data_flow_deploy_info_path", cfg_file_name}};
   GetThreadLocalContext().SetGraphOption(graph_options);
-  EXPECT_NE(DataFlowGraphAutoDeployer::AutoDeployDataFlowGraph(data_flow_graph), SUCCESS);
+  std::string cfg_path = kDeployInfoFilePrefix + cfg_file_name;
+  EXPECT_NE(DataFlowGraphAutoDeployer::AutoDeployDataFlowGraph(data_flow_graph, cfg_path), SUCCESS);
   remove(cfg_file_name);
 }
 
@@ -1094,7 +1357,8 @@ TEST_F(DataFlowGraphAutoDeployerTest, DataFlowGraphAutoDeployer_batch_deploy_con
 
   std::map<std::string, std::string> graph_options = {{"ge.experiment.data_flow_deploy_info_path", cfg_file_name}};
   GetThreadLocalContext().SetGraphOption(graph_options);
-  EXPECT_NE(DataFlowGraphAutoDeployer::AutoDeployDataFlowGraph(data_flow_graph), SUCCESS);
+  std::string cfg_path = kDeployInfoFilePrefix + cfg_file_name;
+  EXPECT_NE(DataFlowGraphAutoDeployer::AutoDeployDataFlowGraph(data_flow_graph, cfg_path), SUCCESS);
   remove(cfg_file_name);
 }
 
@@ -1117,7 +1381,7 @@ TEST_F(DataFlowGraphAutoDeployerTest, DataFlowGraphAutoDeployerFailed) {
   ge::AttrUtils::SetNamedAttrs(current_compile_result, "_dflow_runnable_resource", runnable_resources_info);
   compile_results.SetAttr("pp0", GeAttrValue::CreateFrom<ge::NamedAttrs>(current_compile_result));
   ge::AttrUtils::SetNamedAttrs(op_desc, "_dflow_compiler_result", compile_results);
-  EXPECT_EQ(DataFlowGraphAutoDeployer::AutoDeployDataFlowGraph(data_flow_graph), FAILED);
+  EXPECT_EQ(DataFlowGraphAutoDeployer::AutoDeployDataFlowGraph(data_flow_graph, kDeployInfoFilePrefix), FAILED);
   EXPECT_EQ(DataFlowGraphAutoDeployer::UpdateFlowFuncDeployInfo(data_flow_graph), FAILED);
 }
 
@@ -1157,7 +1421,8 @@ TEST_F(DataFlowGraphAutoDeployerTest, DataFlowGraphAutoDeployer_with_mem_limit) 
   DataFlowGraph data_flow_graph(BuildFlowGraphWithTwoGraphPoints());
   std::map<std::string, std::string> graph_options = {{"ge.experiment.data_flow_deploy_info_path", cfg_file_name}};
   GetThreadLocalContext().SetGraphOption(graph_options);
-  EXPECT_EQ(DataFlowGraphAutoDeployer::AutoDeployDataFlowGraph(data_flow_graph), SUCCESS);
+  std::string cfg_path = kDeployInfoFilePrefix + cfg_file_name;
+  EXPECT_EQ(DataFlowGraphAutoDeployer::AutoDeployDataFlowGraph(data_flow_graph, cfg_path), SUCCESS);
   remove(cfg_file_name);
   {
     const auto root_graph = data_flow_graph.GetRootGraph();
@@ -1219,7 +1484,8 @@ TEST_F(DataFlowGraphAutoDeployerTest, DataFlowGraphAutoDeployer_with_mem_limit_e
 
   std::map<std::string, std::string> graph_options = {{"ge.experiment.data_flow_deploy_info_path", cfg_file_name}};
   GetThreadLocalContext().SetGraphOption(graph_options);
-  EXPECT_EQ(DataFlowGraphAutoDeployer::AutoDeployDataFlowGraph(data_flow_graph), FAILED);
+  std::string cfg_path = kDeployInfoFilePrefix + cfg_file_name;
+  EXPECT_EQ(DataFlowGraphAutoDeployer::AutoDeployDataFlowGraph(data_flow_graph, cfg_path), FAILED);
   remove(cfg_file_name);
 
   std::ofstream json_file1(cfg_file_name);
@@ -1252,7 +1518,8 @@ TEST_F(DataFlowGraphAutoDeployerTest, DataFlowGraphAutoDeployer_with_mem_limit_e
       })";
   json_file1 << content << std::endl;
   json_file1.close();
-  EXPECT_EQ(DataFlowGraphAutoDeployer::AutoDeployDataFlowGraph(data_flow_graph), FAILED);
+  cfg_path = kDeployInfoFilePrefix + cfg_file_name;
+  EXPECT_EQ(DataFlowGraphAutoDeployer::AutoDeployDataFlowGraph(data_flow_graph, cfg_path), FAILED);
   remove(cfg_file_name);
 
   std::ofstream json_file2(cfg_file_name);
@@ -1285,7 +1552,8 @@ TEST_F(DataFlowGraphAutoDeployerTest, DataFlowGraphAutoDeployer_with_mem_limit_e
       })";
   json_file2 << content << std::endl;
   json_file2.close();
-  EXPECT_EQ(DataFlowGraphAutoDeployer::AutoDeployDataFlowGraph(data_flow_graph), FAILED);
+  cfg_path = kDeployInfoFilePrefix + cfg_file_name;
+  EXPECT_EQ(DataFlowGraphAutoDeployer::AutoDeployDataFlowGraph(data_flow_graph, cfg_path), FAILED);
   remove(cfg_file_name);
 
   std::ofstream json_file3(cfg_file_name);
@@ -1313,7 +1581,8 @@ TEST_F(DataFlowGraphAutoDeployerTest, DataFlowGraphAutoDeployer_with_mem_limit_e
       })";
   json_file3 << content << std::endl;
   json_file3.close();
-  EXPECT_EQ(DataFlowGraphAutoDeployer::AutoDeployDataFlowGraph(data_flow_graph), FAILED);
+  cfg_path = kDeployInfoFilePrefix + cfg_file_name;
+  EXPECT_EQ(DataFlowGraphAutoDeployer::AutoDeployDataFlowGraph(data_flow_graph, cfg_path), FAILED);
   remove(cfg_file_name);
 
   std::ofstream json_file4(cfg_file_name);
@@ -1346,7 +1615,8 @@ TEST_F(DataFlowGraphAutoDeployerTest, DataFlowGraphAutoDeployer_with_mem_limit_e
       })";
   json_file4 << content << std::endl;
   json_file4.close();
-  EXPECT_EQ(DataFlowGraphAutoDeployer::AutoDeployDataFlowGraph(data_flow_graph), FAILED);
+  cfg_path = kDeployInfoFilePrefix + cfg_file_name;
+  EXPECT_EQ(DataFlowGraphAutoDeployer::AutoDeployDataFlowGraph(data_flow_graph, cfg_path), FAILED);
   remove(cfg_file_name);
 }
 }  // namespace ge

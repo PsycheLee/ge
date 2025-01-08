@@ -11,7 +11,7 @@
 #define TESTCASE_DUMP_UTILS_DUMP_CONFIG_BUILDER_H
 
 #include <gtest/gtest.h>
-#include "mmpa/mmpa_api.h"
+#include "depends/runtime/src/runtime_stub.h"
 #include "framework/executor/ge_executor.h"
 
 namespace ge {
@@ -68,13 +68,6 @@ private:
 };
 
 class OverflowDumpConfigBuilder : public DumpConfigBuilder {
-public:
-  OverflowDumpConfigBuilder() {
-    mmSetEnv("SYNCSTREAM_OVERFLOW_RET", "aicore", 1);
-  }
-  ~OverflowDumpConfigBuilder() override {
-    unsetenv("SYNCSTREAM_OVERFLOW_RET");
-  }
 protected:
   DumpConfig Build() override {
     config_.dump_debug = "on";
@@ -86,6 +79,7 @@ public:
   OverflowDumpConfigBuilder &Step(std::string step) { step_ = std::move(step); return *this; }
 private:
   std::string step_;
+  EnvGuard env_guard_{"SYNCSTREAM_OVERFLOW_RET", "aicore"};
 };
 } // namespace ge
 

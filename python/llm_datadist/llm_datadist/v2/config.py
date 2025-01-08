@@ -114,7 +114,7 @@ class EngineConfig:
                                 {
                                     'item_id': device_id,
                                     'device_id': device_id,
-                                    'ipaddr': '127.0.0.1'
+                                    'ipaddr': '192.168.0.1'
                                 }
                             ]
                         }

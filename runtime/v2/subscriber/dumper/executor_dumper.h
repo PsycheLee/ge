@@ -235,8 +235,7 @@ private:
 
   void LoadDumpTaskForDavinciModels(const bool dump_enable) const;
   bool IsDavinciModelExist() const;
-  ge::Status SetGlobalStepAddr();
-  ge::Status DestroyGlobalStepResource();
+  ge::Status UpdateStepNum();
   ge::Status DoStreamSyncAfterFftsTask(const Node *node);
   bool IsSingleOpScene() const;
 
@@ -263,7 +262,6 @@ private:
   bool is_op_debug_reg_;
   bool is_dumper_switch_reg_{false};
   uintptr_t global_step_addr_{0U};
-  bool need_free_global_step_addr_{false};
 };
 }  // namespace gert
 #endif

@@ -24,6 +24,7 @@ HcclResult HcclRegisterMem1(HcclComm comm, uint32_t remoteRank, int type, void *
   return HcclResult::HCCL_SUCCESS;
 }
 HcclResult HcclDeregisterMem1(HcclComm comm, HcclMemDesc *desc) {
+  cnt--;
   return HcclResult::HCCL_SUCCESS;
 }
 HcclResult HcclExchangeMemDesc1(HcclComm comm, uint32_t remoteRank, HcclMemDescs *local, int timeout,
@@ -42,6 +43,7 @@ HcclResult HcclEnableMemAccess1(HcclComm comm, HcclMemDesc *remoteDesc, HcclMem 
   return HcclResult::HCCL_SUCCESS;
 }
 HcclResult HcclDisableMemAccess1(HcclComm comm, HcclMemDesc *remoteDesc) {
+  access_cnt--;
   return HcclResult::HCCL_SUCCESS;
 }
 HcclResult HcclCommInitClusterInfoMem1(const char *cluster, uint32_t rank, HcclCommConfig *config, HcclComm *comm) {

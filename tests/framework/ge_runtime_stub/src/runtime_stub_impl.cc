@@ -192,6 +192,27 @@ rtError_t RuntimeStubImpl::rtMemcpyAsync(void *dst, uint64_t dest_max, const voi
   return RuntimeStub::rtMemcpyAsync(dst, dest_max, src, count, kind, stream);
 }
 
+rtError_t RuntimeStubImpl::rtMemcpyAsyncPtr(void *memcpy_addr_info, uint64_t dst_max, uint64_t count,
+                                            rtMemcpyKind_t kind, rtStream_t stream, uint32_t qos_cfg) {
+  const std::lock_guard<std::mutex> lk(mtx_);
+  char soc_version[32] = {};
+  mmGetEnv("MOCK_SOC_VERSION", &soc_version[0], sizeof(soc_version));
+
+  // RTS demands the very memory is aligned to 64-byte boundary.
+  if (reinterpret_cast<uintptr_t>(memcpy_addr_info) & (64 - 1)) {
+    return -1;
+  }
+
+  // Simulate what RTS does.
+  constexpr uint64_t magic = 0xdeadbeef'deadbeef; // See MemcpyAddrAsyncArgsParser.
+  const auto u64 = strcmp(soc_version, "Ascend910D") == 0 ? std::vector<uint64_t>(8, magic)
+                                                          : std::vector<uint64_t>(4, magic);
+  memcpy(memcpy_addr_info, u64.data(), u64.size() * sizeof(uint64_t));
+
+  all_launch_args_.emplace_back(memcpy_addr_info, std::move(last_tag_));
+  return RuntimeStub::rtMemcpyAsyncPtr(memcpy_addr_info, dst_max, count, kind, stream, qos_cfg);
+}
+
 rtError_t RuntimeStubImpl::rtStreamSwitchEx(void *ptr, rtCondition_t condition, void *value_ptr, rtStream_t true_stream,
                                             rtStream_t stream, rtSwitchDataType_t data_type) {
   const std::lock_guard<std::mutex> lk(mtx_);
@@ -226,6 +247,13 @@ rtError_t RuntimeStubImpl::rtLaunchSqeUpdateTask(uint32_t streamId, uint32_t tas
   const std::lock_guard<std::mutex> lk(mtx_);
   all_launch_sqe_update_records_.emplace_back(ge::GeLaunchSqeUpdateTaskArgs{streamId, taskId, src, cnt, stm});
   stream_stub_.LaunchTaskToStream(TaskTypeOnStream::rtLaunchSqeUpdateTask, stm);
+  for (auto &launch_arg : all_launch_args_) {
+    if (launch_arg.GetStreamId() != streamId || launch_arg.GetTaskId() != taskId ||
+        launch_arg.GetType() != RT_GNL_CTRL_TYPE_STARS_TSK_FLAG) {
+      continue;
+    }
+    launch_arg.SetArgsAddr(src);
+  }
   return RT_ERROR_NONE;
 }
 

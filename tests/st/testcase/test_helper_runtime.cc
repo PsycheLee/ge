@@ -1082,9 +1082,6 @@ class ExchangeServiceMock : public ExchangeService {
   Status Peek(int32_t device_id, uint32_t queue_id, size_t &size) override {
     return 0;
   }
-  Status Dequeue(int32_t device_id, uint32_t queue_id, void *data, size_t size, ControlInfo &control_info) override {
-    return 0;
-  }
   Status DequeueMbufTensor(const int32_t device_id, const uint32_t queue_id, std::shared_ptr<AlignedPtr> &aligned_ptr,
                            const size_t size, ControlInfo &control_info) override {
     return 0;
@@ -1097,6 +1094,7 @@ class ExchangeServiceMock : public ExchangeService {
     return;
   }
   MOCK_METHOD4(DequeueMbuf, Status(int32_t, uint32_t, rtMbufPtr_t *, int32_t));
+  MOCK_METHOD5(Dequeue, Status(int32_t, uint32_t, void *, size_t, ControlInfo &));
   MOCK_METHOD5(Enqueue, Status(const int32_t, const uint32_t, const size_t,
       const ExchangeService::FillFunc &, const ExchangeService::ControlInfo &));
   uint32_t dequeue_tonsor_result = FAILED;
@@ -5561,7 +5559,8 @@ TEST_F(STEST_helper_runtime, TestProcManager) {
   pid_t pid = getpid();
   SubprocessManager::GetInstance().RegExcptHandleCallback(pid, func);
   EXPECT_EQ(SubprocessManager::GetInstance().Initialize(), SUCCESS);
-  usleep(10);  // 0.01ms, Wait for RunThread.
+  // 10ms, Wait for RunThread.
+  std::this_thread::sleep_for(std::chrono::milliseconds(10));
   SubprocessManager::GetInstance().run_flag_.store(false);
   if (SubprocessManager::GetInstance().watch_sub_proc_thread_.joinable()) {
     SubprocessManager::GetInstance().watch_sub_proc_thread_.join();
@@ -5577,7 +5576,8 @@ TEST_F(STEST_helper_runtime, TestProcManager) {
   MmpaStub::GetInstance().SetImpl(mock);
   SubprocessManager::GetInstance().RegExcptHandleCallback(pid, func);
   EXPECT_EQ(SubprocessManager::GetInstance().Initialize(), SUCCESS);
-  usleep(10);  // 0.01ms, Wait for RunThread.
+  // 10ms, Wait for RunThread.
+  std::this_thread::sleep_for(std::chrono::milliseconds(10));
   SubprocessManager::GetInstance().Finalize();
   SubprocessManager::GetInstance().UnRegExcptHandleCallback(pid);
 
@@ -8290,6 +8290,7 @@ TEST_F(STEST_helper_runtime, TestRedeployWithMulModelInstanceOnServer) {
   auto runtime_execution = (ExecutionRuntimeHeterogeneousMock4 *)ExecutionRuntime::GetInstance();
   auto &exchange_service = (ExchangeServiceMock &) runtime_execution->GetExchangeService();
   exchange_service.dequeue_tonsor_result = ACL_ERROR_RT_QUEUE_EMPTY;
+  EXPECT_CALL(exchange_service, Dequeue).WillRepeatedly(Return(ACL_ERROR_RT_QUEUE_EMPTY));
   EXPECT_CALL(exchange_service, DequeueMbuf).WillRepeatedly(Return(ACL_ERROR_RT_QUEUE_EMPTY));
   EXPECT_CALL(exchange_service, Enqueue).WillRepeatedly(Return(SUCCESS));
 
@@ -8382,6 +8383,7 @@ TEST_F(STEST_helper_runtime, TestRedeployWithProcessAbnormal) {
   auto &exchange_service = (ExchangeServiceMock &) runtime_execution->GetExchangeService();
   exchange_service.dequeue_tonsor_result = ACL_ERROR_RT_QUEUE_EMPTY;
   EXPECT_CALL(exchange_service, DequeueMbuf).WillRepeatedly(Return(ACL_ERROR_RT_QUEUE_EMPTY));
+  EXPECT_CALL(exchange_service, Dequeue).WillRepeatedly(Return(ACL_ERROR_RT_QUEUE_EMPTY));
   EXPECT_CALL(exchange_service, Enqueue).WillRepeatedly(Return(SUCCESS));
 
   ge::GetThreadLocalContext().SetSessionOption({{"ge.flowGraphMemMaxSize","123456789"}});
@@ -8479,6 +8481,7 @@ TEST_F(STEST_helper_runtime, TestRedeployWithOneModelInstanceOnServer) {
   auto &exchange_service = (ExchangeServiceMock &) runtime_execution->GetExchangeService();
   exchange_service.dequeue_tonsor_result = ACL_ERROR_RT_QUEUE_EMPTY;
   EXPECT_CALL(exchange_service, DequeueMbuf).WillRepeatedly(Return(ACL_ERROR_RT_QUEUE_EMPTY));
+  EXPECT_CALL(exchange_service, Dequeue).WillRepeatedly(Return(ACL_ERROR_RT_QUEUE_EMPTY));
   EXPECT_CALL(exchange_service, Enqueue).WillRepeatedly(Return(SUCCESS));
 
   ge::GetThreadLocalContext().SetSessionOption({{"ge.flowGraphMemMaxSize","123456789"}});

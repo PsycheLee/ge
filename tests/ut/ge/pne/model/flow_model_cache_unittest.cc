@@ -1027,6 +1027,7 @@ TEST_F(FlowModelCacheTest, save_and_load_flow_model_with_udf) {
   }
 }
 
+
 TEST_F(FlowModelCacheTest, save_and_load_flow_model_check_rang_id_and_priority) {
   SetCacheDirOption("./ut_cache_dir");
   SetGraphKeyOption("graph_key_flow_model_with_udf1");
@@ -1217,6 +1218,17 @@ TEST_F(FlowModelCacheTest, save_and_load_sub_flow_model) {
     EXPECT_EQ(ret, SUCCESS);
     check_ret = mmAccess("./ut_cache_dir/graph_key/graph2/buildinfo");
     EXPECT_EQ(check_ret, 0);
+
+    auto graph3 = FakeComputeGraph("graph3");
+    graph3->SetExtAttr<std::string>("_graph_info_for_data_flow_cache", "graph_info");
+    graph3->SetExtAttr<std::string>("_udf_om_file_for_data_flow_cache", "invalid.om");
+    AttrUtils::SetStr(*graph2, ATTR_NAME_PROCESS_NODE_ENGINE_ID, PNE_ID_UDF);
+    ret = flow_model_cache.InitSubmodelCache(graph3, "./ut_cache_dir", "graph_key");
+    EXPECT_EQ(ret, SUCCESS);
+    ret = flow_model_cache.TryCacheFlowModel(flow_model);
+    EXPECT_EQ(ret, SUCCESS);
+    check_ret = mmAccess("./ut_cache_dir/graph_key/graph2/buildinfo");
+    EXPECT_EQ(check_ret, 0);
   }
   {
     auto fake_graph = FakeComputeGraph("graph1");
@@ -1239,6 +1251,18 @@ TEST_F(FlowModelCacheTest, save_and_load_sub_flow_model) {
     ret = flow_model_cache_for_load.InitSubmodelCache(fake_graph2, "./ut_cache_dir", "graph_key");
     EXPECT_EQ(ret, SUCCESS);
     ret = flow_model_cache_for_load.TryLoadFlowModelFromCache(fake_graph2, load_flow_model);
+    EXPECT_EQ(ret, SUCCESS);
+    ASSERT_NE(load_flow_model, nullptr);
+    EXPECT_NE(load_flow_model->GetModelRelation(), nullptr);
+    ASSERT_EQ(load_flow_model->GetSubmodels().size(), 2);
+
+    auto fake_graph3 = FakeComputeGraph("graph3");
+    fake_graph3->SetExtAttr<std::string>("_graph_info_for_data_flow_cache", "graph_info");
+    AttrUtils::SetStr(*fake_graph3, ATTR_NAME_PROCESS_NODE_ENGINE_ID, PNE_ID_UDF);
+    AttrUtils::SetStr(*fake_graph3, ATTR_NAME_SESSION_GRAPH_ID, "100_99");
+    ret = flow_model_cache_for_load.InitSubmodelCache(fake_graph3, "./ut_cache_dir", "graph_key");
+    EXPECT_EQ(ret, SUCCESS);
+    ret = flow_model_cache_for_load.TryLoadFlowModelFromCache(fake_graph3, load_flow_model);
     EXPECT_EQ(ret, SUCCESS);
     ASSERT_NE(load_flow_model, nullptr);
     EXPECT_NE(load_flow_model->GetModelRelation(), nullptr);

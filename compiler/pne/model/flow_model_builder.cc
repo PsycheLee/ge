@@ -63,6 +63,8 @@ const char *const kShapeDataName = "ascend_mbatch_shape_data";
 const char *const kSubstrOfGetNextNosinkName = "IteratorGetNext";
 constexpr const char *kShardSuspendGraph = "_shard_suspend_graph";
 constexpr const char_t *kAttrNameInvokedModelFusionInputs = "_invoked_model_fusion_inputs";
+constexpr const char *ATTR_NAME_DATA_FLOW_SUB_DATA_FLOW_DEPLOY_INFOS = "_sub_data_flow_deploy_infos";
+constexpr const char *kDeployInfoFilePrefix = "deploy_info_file;";
 std::string GetInputStr(const std::map<int32_t, std::string> &inputs_info) {
   std::stringstream ss;
   for (const auto &info : inputs_info) {
@@ -303,7 +305,14 @@ Status FlowModelBuilder::BuildModel(ComputeGraphPtr &root_graph, const std::vect
     bool is_data_flow_graph = false;
     (void)AttrUtils::GetBool(root_graph, dflow::ATTR_NAME_IS_DATA_FLOW_GRAPH, is_data_flow_graph);
     if (is_data_flow_graph) {
-      GE_CHK_STATUS_RET_NOLOG(BuildDataFlowGraph(root_graph, options, flow_model, cache_param));
+      std::pair<std::string, std::string> scope_to_deploy_info;
+      std::string deploy_info_path;
+      if (GetContext().GetOption(OPTION_DATAFLOW_DEPLOY_INFO_PATH, deploy_info_path) != GRAPH_SUCCESS) {
+        GELOGD("data flow deploy info path option[%s] is not exist.", OPTION_DATAFLOW_DEPLOY_INFO_PATH);
+      } else {
+        scope_to_deploy_info = std::make_pair("", kDeployInfoFilePrefix + deploy_info_path);
+      }
+      GE_CHK_STATUS_RET_NOLOG(BuildDataFlowGraph(root_graph, options, flow_model, cache_param, scope_to_deploy_info));
     } else {
       ret = BuildHeterogeneousModel(root_graph, input_tensors, options, flow_model);
     }
@@ -405,6 +414,8 @@ Status FlowModelBuilder::MergeInvokedModel(const FlowModelPtr &flow_model, const
                                                  invoked_model_relation->submodel_endpoint_infos.end());
   model_relation->endpoints.insert(model_relation->endpoints.cend(), invoked_model_relation->endpoints.begin(),
                                    invoked_model_relation->endpoints.end());
+  model_relation->invoked_model_queue_infos.insert(invoked_model_relation->invoked_model_queue_infos.begin(),
+                                                 invoked_model_relation->invoked_model_queue_infos.end());
   ModelRelation::InvokedModelQueueInfo queue_info{
       invoked_model_relation->root_model_endpoint_info.input_endpoint_names,
       invoked_model_relation->root_model_endpoint_info.output_endpoint_names};
@@ -713,21 +724,48 @@ Status FlowModelBuilder::PostOfDataFlowSubGraphsBuild(const DataFlowGraph &data_
   return result;
 }
 
+Status FlowModelBuilder::GetAllInvokedDataFlowDeployInfos(const DataFlowGraph &data_flow_graph,
+           std::map<std::string, std::pair<std::string, std::string>> &deploy_infos) {
+  for (const auto &graph_pair : data_flow_graph.GetAllSubgraphs()) {
+    const auto &graph = graph_pair.second;
+    if (!data_flow_graph.IsInvokedGraph(graph->GetName())) {
+      continue;
+    }
+
+    bool is_data_flow_graph = false;
+    (void)AttrUtils::GetBool(graph, dflow::ATTR_NAME_IS_DATA_FLOW_GRAPH, is_data_flow_graph);
+    if (!is_data_flow_graph) {
+      continue;
+    }
+
+    std::string subgraph_infos;
+    (void)AttrUtils::GetStr(graph, ATTR_NAME_DATA_FLOW_SUB_DATA_FLOW_DEPLOY_INFOS, subgraph_infos);
+
+    const auto &parent_pp_name = data_flow_graph.IsRootDataFlow() ? graph->GetName() + "/"
+                                 : data_flow_graph.GetDataFlowScope() + "/" + graph->GetName() + "/";
+    // key: graph name, value: df scope to deploy info
+    deploy_infos[graph->GetName()] = std::make_pair(parent_pp_name, subgraph_infos);
+  }
+  return SUCCESS;
+}
+
 Status FlowModelBuilder::BuildDataFlowSubGraphs(const DataFlowGraph &data_flow_graph,
                                                 const std::map<std::string, std::string> &options,
-                                                const FlowModelPtr &flow_model) {
+                                                const FlowModelPtr &flow_model, const CacheParam &cache_param) {
   std::vector<std::future<Status>> vector_future;
   std::vector<FlowModelPtr> sub_flow_models(data_flow_graph.GetAllSubgraphs().size(), nullptr);
   const std::string cache_dir = FlowModelCache::GetCacheDirFromContext();
   const std::string graph_key = FlowModelCache::GetGraphKeyFromContext();
   size_t i = 0U;
+  std::map<std::string, std::pair<std::string, std::string>> invoked_deploy_infos;
+  GetAllInvokedDataFlowDeployInfos(data_flow_graph, invoked_deploy_infos);
   // use default 16 multi thread
-  constexpr uint32_t thread_num = 16U;
+  uint32_t thread_num = data_flow_graph.IsRootDataFlow() ? 16U : 1U;
   ThreadPool thread_pool("ge_hetc_bld", thread_num);
   for (const auto &graph_pair : data_flow_graph.GetAllSubgraphs()) {
     auto &sub_flow_model = sub_flow_models[i++];
-    auto func = [this, &data_flow_graph, &graph_pair, &options, &cache_dir, &graph_key,
-                 &sub_flow_model]() -> Status {
+    auto func = [this, &data_flow_graph, &graph_pair, &options, &cache_dir, &graph_key, &invoked_deploy_infos,
+                 &sub_flow_model, &cache_param]() -> Status {
       auto graph = graph_pair.second;
       const std::string graph_name = graph->GetName();
       std::string pne_id = PNE_ID_NPU;
@@ -757,9 +795,17 @@ Status FlowModelBuilder::BuildDataFlowSubGraphs(const DataFlowGraph &data_flow_g
             sub_flow_model->SetModelRelation(std::shared_ptr<ModelRelation>(sub_model_relation.release()));
           }
         } else {
-          const auto &subgraph_options = data_flow_graph.GetGraphBuildOptions(graph_name);
-          GE_CHK_STATUS_RET_NOLOG(this->BuildFlowSubgraph(graph, subgraph_options, sub_flow_model));
+          const auto iter_ret = invoked_deploy_infos.find(graph_name);
+          if (iter_ret != invoked_deploy_infos.end()) {
+            // is invoked flow graph
+            GE_CHK_STATUS_RET(BuildDataFlowGraph(graph, options, sub_flow_model, cache_param, iter_ret->second),
+                              "Failed to build data flow graph %s", graph_name.c_str());
+          } else {
+            const auto &subgraph_options = data_flow_graph.GetGraphBuildOptions(graph_name);
+            GE_CHK_STATUS_RET_NOLOG(this->BuildFlowSubgraph(graph, subgraph_options, sub_flow_model));
+          }
         }
+
         GE_CHK_STATUS_RET(ModelRelationFlattener::Flatten(sub_flow_model), "Failed to flatten flow model[%s].",
                           graph_name.c_str());
         GE_CHK_STATUS_RET(sub_flow_model_cache.TryCacheFlowModel(sub_flow_model), "Failed to cache flow model[%s].",
@@ -782,11 +828,12 @@ Status FlowModelBuilder::BuildDataFlowSubGraphs(const DataFlowGraph &data_flow_g
 
 Status FlowModelBuilder::BuildDataFlowGraph(ComputeGraphPtr &root_graph,
                                             const std::map<std::string, std::string> &options,
-                                            const FlowModelPtr &flow_model, const CacheParam &cache_param) {
+                                            const FlowModelPtr &flow_model, const CacheParam &cache_param,
+                                            const std::pair<std::string, std::string> &scope_to_deploy) {
   GE_TIMESTAMP_START(BuildDataFlowGraph);
-  DataFlowGraph data_flow_graph(root_graph, cache_param.enable_cache, cache_param.manual_check);
+  DataFlowGraph data_flow_graph(root_graph, scope_to_deploy.first, cache_param.enable_cache, cache_param.manual_check);
   GE_CHK_STATUS_RET_NOLOG(data_flow_graph.Initialize());
-  GE_CHK_STATUS_RET(DataFlowGraphAutoDeployer::AutoDeployDataFlowGraph(data_flow_graph),
+  GE_CHK_STATUS_RET(DataFlowGraphAutoDeployer::AutoDeployDataFlowGraph(data_flow_graph, scope_to_deploy.second),
                     "Auto deploy data flow graph[%s] failed.", data_flow_graph.GetName().c_str());
   GE_CHK_STATUS_RET(DataFlowGraphAutoDeployer::UpdateFlowFuncDeployInfo(data_flow_graph),
                     "Update data flow graph[%s]'s deploy info failed.", data_flow_graph.GetName().c_str());
@@ -805,7 +852,7 @@ Status FlowModelBuilder::BuildDataFlowGraph(ComputeGraphPtr &root_graph,
                     "Failed to merge data flow loaded models, graph: %s", root_graph->GetName().c_str());
   GE_CHK_BOOL_RET_STATUS(!data_flow_graph.GetAllSubgraphs().empty(), FAILED,
                          "The subgraphs is empty, please check your graph.");
-  GE_CHK_STATUS_RET(BuildDataFlowSubGraphs(data_flow_graph, options, flow_model),
+  GE_CHK_STATUS_RET(BuildDataFlowSubGraphs(data_flow_graph, options, flow_model, cache_param),
                     "Failed to build data flow graph[%s].", root_graph->GetName().c_str());
   const auto &logic_dev_id_to_mem_cfg = root_graph->TryGetExtAttr(ATTR_NAME_DATA_FLOW_DEVICE_MEM_CFG,
       std::map<std::string, std::pair<uint32_t, uint32_t>>());

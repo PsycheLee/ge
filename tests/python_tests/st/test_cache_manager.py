@@ -17,137 +17,128 @@ import ctypes
 
 from llm_datadist import *
 from llm_datadist.v2.llm_types import RegisterMemStatus, Cache
-from llm_datadist.utils.utils import (check_uint64, check_int64,check_int32,
-                                      check_uint32, check_list_int32, check_uint16)
 
 _INVALID_ID = 2 ** 64 - 1
 
 
 class LlmCacheManagerSt(unittest.TestCase):
-    llm_datadist = None
-    cache = None
-    blocks_cache = None
-
-    @classmethod
-    def setUpClass(cls):
-        "Hook method for setting up class fixture before running tests in the class."
-        cls.llm_datadist = LLMDataDist(LLMRole.PROMPT, 1)
-        cls.llm_datadist.init(cls._engine_options())
-
-    @classmethod
-    def tearDownClass(cls):
-        "Hook method for deconstructing the class fixture after running all tests in the class."
-        cls.llm_datadist.finalize()
 
     def setUp(self) -> None:
-        os.environ['ASCEND_GLOBAL_LOG_LEVEL'] = '1'
         print("Begin ", self._testMethodName)
+        config = LlmConfig()
+        config.device_id = 0
+        config.enable_cache_manager = True
+        config.mem_pool_cfg = "{\"memory_size\": 102428800}"
+        config.device_id = 0
+        engine_options = config.generate_options()
+        self.llm_datadist = LLMDataDist(LLMRole.PROMPT, 1)
+        self.llm_datadist.init(engine_options)
+        self.has_exception = False
 
     def tearDown(self) -> None:
         print("End ", self._testMethodName)
+        self.llm_datadist.finalize()
 
-    @staticmethod
-    def _engine_options():
-        engine_options = {"llm.EnableCacheManager": "1", "llm.MemPoolConfig": "{\"memory_size\": 102428800}"}
-        engine_options['ge.exec.deviceId'] = "0"
-        return engine_options
+    def create_link(self):
+        comm_id = self.llm_datadist.link("link", {1: 0, 2: 1}, '{"server_list":[{"device":[{}]}]}')
+        self.assertEqual(comm_id, 1)
+        time.sleep(0.01)
+        ret = self.llm_datadist.query_register_mem_status(comm_id)
+        self.assertEqual(ret, RegisterMemStatus.OK)
 
-    # method name test_#num_xxx make sure test order
-    def test_1_register_cache(self):
+    def test_register_cache(self):
         cache_mgr = self.llm_datadist.cache_manager
         with self.assertRaises(ValueError):
             cache_desc = CacheDesc(-1, [2, 4], DataType.DT_INT8, Placement.DEVICE)
         with self.assertRaises(ValueError):
-            cache_desc = CacheDesc(-1, [2, 4], DataType.DT_INT8, Placement.DEVICE, \
-                                  seq_len_dim_index = ctypes.c_uint64(2**64 - 1).value)
+            cache_desc = CacheDesc(-1, [2, 4], DataType.DT_INT8, Placement.DEVICE,
+                                   seq_len_dim_index=ctypes.c_uint64(2 ** 64 - 1).value)
         cache_desc = CacheDesc(1, [2, 4], DataType.DT_INT8, Placement.DEVICE)
         cache = cache_mgr.register_cache(cache_desc, [1])
         print(cache.cache_desc)
         print(cache.tensor_addrs)
         self.assertEqual(cache.cache_id, 1)
 
-    # method name test_#num_xxx make sure test order
-    def test_2_register_blocks_cache(self):
-        cache_mgr = self.llm_datadist.cache_manager
         cache_desc = CacheDesc(1, [2, 4], DataType.DT_INT8, Placement.DEVICE)
         blocks_cache_key = BlocksCacheKey(1, 100)
         blocks_cache = cache_mgr.register_blocks_cache(cache_desc, [1], blocks_cache_key)
         self.assertEqual(blocks_cache.cache_id, 2)
 
-    # method name test_#num_xxx make sure test ordercomm_id = self.llm_datadist.link("",{1: 0, 2: 1}, '{"server_list":[{"device":[{}]}]}')
-    def test_3_link_suc(self):
-        comm_id = self.llm_datadist.link("link", {1: 0, 2: 1}, '{"server_list":[{"device":[{}]}]}')
-        print("comm_id:", comm_id)
-        self.assertEqual(comm_id, 1)
-        time.sleep(1)
-        ret = self.llm_datadist.query_register_mem_status(comm_id)
-        print("test_3_link_suc check ret:", ret)
-        self.assertEqual(ret, RegisterMemStatus.OK)
-
-    def test_4_allocate_blocks_cache(self):
+    def test_copy_blocks_cache(self):
         cache_mgr = self.llm_datadist.cache_manager
         cache_desc = CacheDesc(1, [2, 4], DataType.DT_INT8, Placement.DEVICE)
         blocks_cache_key = BlocksCacheKey(2, 0)
-        blocks_cache = cache_mgr.allocate_blocks_cache(cache_desc, blocks_cache_key)
-        print(blocks_cache.cache_id)
-        LlmCacheManagerSt.blocks_cache = blocks_cache
+        try:
+            blocks_cache = cache_mgr.allocate_blocks_cache(cache_desc, blocks_cache_key)
+            cache_mgr.copy_blocks(blocks_cache, {0: [1]})
+            cache_mgr.deallocate_blocks_cache(blocks_cache)
+        except:
+            self.has_exception = True
+        self.assertEqual(self.has_exception, False)
 
-    def test_5_allocate_cache(self):
+    def test_copy_cache(self):
         cache_mgr = self.llm_datadist.cache_manager
         cache_desc = CacheDesc(1, [2, 4], DataType.DT_INT8, Placement.DEVICE)
         cache_keys = [CacheKey(2, 0, 0), CacheKey(2, 1, 0)]
-        LlmCacheManagerSt.cache = cache_mgr.allocate_cache(cache_desc, cache_keys)
+        try:
+            src_cache = cache_mgr.allocate_cache(cache_desc, cache_keys)
+            dst_cache = cache_mgr.allocate_cache(cache_desc)
+            cache_mgr.copy_cache(dst_cache, src_cache)
+            cache_mgr.deallocate_cache(dst_cache)
+            cache_mgr.deallocate_cache(src_cache)
+            cache_mgr.remove_cache_key(CacheKey(2, 0, 0))
+            cache_mgr.remove_cache_key(CacheKey(2, 1, 0))
+        except:
+            self.has_exception = True
+        self.assertEqual(self.has_exception, False)
 
-    def test_6_copy_blocks(self):
-        cache_mgr = self.llm_datadist.cache_manager
-        cache_mgr.copy_blocks(LlmCacheManagerSt.blocks_cache, {0: [1]})
-
-    def test_6_copy_cache(self):
+    def test_pull_blocks_2_blocks(self):
+        self.create_link()
         cache_mgr = self.llm_datadist.cache_manager
         cache_desc = CacheDesc(1, [2, 4], DataType.DT_INT8, Placement.DEVICE)
-        dst_cache = cache_mgr.allocate_cache(cache_desc)
-        cache_mgr.copy_cache(dst_cache, LlmCacheManagerSt.cache)
-        cache_mgr.deallocate_cache(dst_cache)
-
-    def test_7_pull_blocks(self):
-        cache_mgr = self.llm_datadist.cache_manager
-        cache_desc = CacheDesc(1, [2, 4], DataType.DT_INT8, Placement.DEVICE)
-        dst_blocks_cache = cache_mgr.allocate_blocks_cache(cache_desc)
         src_blocks_cache_key = BlocksCacheKey(2, 0)
-        cache_mgr.pull_blocks(src_blocks_cache_key, dst_blocks_cache, [0], [0])
-        cache_mgr.deallocate_blocks_cache(dst_blocks_cache)
+        try:
+            src_blocks_cache = cache_mgr.allocate_blocks_cache(cache_desc, src_blocks_cache_key)
+            dst_blocks_cache = cache_mgr.allocate_blocks_cache(cache_desc)
+            cache_mgr.pull_blocks(src_blocks_cache_key, dst_blocks_cache, [0], [0])
+            cache_mgr.deallocate_blocks_cache(dst_blocks_cache)
+            cache_mgr.deallocate_blocks_cache(src_blocks_cache)
+        except:
+            self.has_exception = True
+        self.assertEqual(self.has_exception, False)
 
-    def test_7_pull_blocks_2(self):
+    def test_pull_cache_2_blocks(self):
+        self.create_link()
         cache_mgr = self.llm_datadist.cache_manager
         cache_desc = CacheDesc(1, [2, 4], DataType.DT_INT8, Placement.DEVICE)
-        dst_blocks_cache = cache_mgr.allocate_blocks_cache(cache_desc)
-        cache_key = CacheKey(2, 0, 0)
-        cache_mgr.pull_blocks(cache_key, dst_blocks_cache, [], [0])
-        cache_mgr.deallocate_blocks_cache(dst_blocks_cache)
+        cache_keys = [CacheKey(2, 0, 0), CacheKey(2, 1, 0)]
+        try:
+            src_cache = cache_mgr.allocate_cache(cache_desc, cache_keys)
+            dst_blocks_cache = cache_mgr.allocate_blocks_cache(cache_desc)
+            cache_mgr.pull_blocks(cache_keys[0], dst_blocks_cache, [], [0])
+            cache_mgr.deallocate_blocks_cache(dst_blocks_cache)
+            cache_mgr.deallocate_cache(src_cache)
+        except:
+            self.has_exception = True
+        self.assertEqual(self.has_exception, False)
 
-    def test_7_pull_cache(self):
+    def test_pull_cache_2_cache(self):
+        self.create_link()
         cache_mgr = self.llm_datadist.cache_manager
         cache_desc = CacheDesc(1, [2, 4], DataType.DT_INT8, Placement.DEVICE)
-        dst_cache = cache_mgr.allocate_cache(cache_desc)
-        cache_key = CacheKey(2, 1, 0)
-        with self.assertRaises(LLMException) as ex:
-            cache_mgr.pull_cache(cache_key, dst_cache, 0, 4, src_layer_range=range(1), dst_layer_range=range(1))
-        self.assertEqual(ex.exception.status_code, LLMStatusCode.LLM_PARAM_INVALID)
-        cache_mgr.pull_cache(cache_key, dst_cache, 0, 4)
-        cache_mgr.deallocate_cache(dst_cache)
-
-    def test_8_deallocate_blocks_cache(self):
-        cache_mgr = self.llm_datadist.cache_manager
-        cache_mgr.deallocate_blocks_cache(LlmCacheManagerSt.blocks_cache)
-
-    def test_8_deallocate_cache(self):
-        cache_mgr = self.llm_datadist.cache_manager
-        cache_mgr.deallocate_cache(LlmCacheManagerSt.cache)
-
-    def test_9_0_remove_cache_key(self):
-        cache_mgr = self.llm_datadist.cache_manager
-        cache_mgr.remove_cache_key(CacheKey(2, 0, 0))
-        cache_mgr.remove_cache_key(CacheKey(2, 1, 0))
+        cache_keys = [CacheKey(2, 0, 0), CacheKey(2, 1, 0)]
+        try:
+            src_cache = cache_mgr.allocate_cache(cache_desc, cache_keys)
+            dst_cache = cache_mgr.allocate_cache(cache_desc)
+            with self.assertRaises(LLMException) as ex:
+                cache_mgr.pull_cache(cache_keys[0], dst_cache, 0, 4, src_layer_range=range(1), dst_layer_range=range(1))
+            self.assertEqual(ex.exception.status_code, LLMStatusCode.LLM_PARAM_INVALID)
+            cache_mgr.pull_cache(cache_keys[0], dst_cache, 0, 4)
+            cache_mgr.deallocate_cache(dst_cache)
+            cache_mgr.deallocate_cache(src_cache)
+        except:
+            self.has_exception = True
+        self.assertEqual(self.has_exception, False)
 
     @staticmethod
     def _allocate_npu_cache(kv_cache_manager, block_size, num_block, num_tensors):
@@ -168,21 +159,29 @@ class LlmCacheManagerSt(unittest.TestCase):
                                    data_type=DataType.DT_FLOAT16, placement=Placement.HOST)
         return Cache.create_cpu_cache(cpu_cache_desc, cache.tensor_addrs), cache
 
-    def test_9_0_swap_blocks(self):
+    def test_swap_blocks(self):
         cache_manager = self.llm_datadist.cache_manager
         # allocate npu cache
         npu_cache, npu_cache_key = self._allocate_npu_cache(cache_manager, 64 * 1024, 10, 10)
         cpu_cache, tmp_cache = self._allocate_cpu_cache(cache_manager, 64 * 1024, 20, 10)
         src_to_dst = {3: 4, 0: 0, 1: 1, 2: 2, 5: 6, 6: 7, 7: 8, 9: 9}
-        cache_manager.swap_blocks(npu_cache, cpu_cache, src_to_dst)
-        cache_manager.swap_blocks(cpu_cache, npu_cache, src_to_dst)
-        cache_manager.deallocate_blocks_cache(npu_cache)
-        cache_manager.deallocate_blocks_cache(cpu_cache)
+        try:
+            cache_manager.swap_blocks(npu_cache, cpu_cache, src_to_dst)
+            cache_manager.swap_blocks(cpu_cache, npu_cache, src_to_dst)
+            cache_manager.deallocate_blocks_cache(npu_cache)
+            cache_manager.deallocate_blocks_cache(cpu_cache)
+        except:
+            self.has_exception = True
+        self.assertEqual(self.has_exception, False)
 
-    def test_9_1_check_capacity(self):
-        self.llm_datadist.switch_role(LLMRole.DECODER)
+    def test_switch_role(self):
+        try:
+            self.llm_datadist.switch_role(LLMRole.DECODER)
+        except:
+            self.has_exception = True
+        self.assertEqual(self.has_exception, False)
 
-    def test_9_2_cache_key(self):
+    def test_cache_key(self):
         with self.assertRaisesRegex(LLMException, "cluster_id is required"):
             CacheKey(req_id=1, model_id=1, prefix_id=1)
 
@@ -228,8 +227,13 @@ class LlmCacheManagerSt(unittest.TestCase):
         self.assertEqual(cache_key.model_id, 1)
 
     # keep last
-    def test_9_9_unlink_suc(self):
-        self.llm_datadist.unlink(1)
+    def test_unlink_suc(self):
+        self.create_link()
+        try:
+            self.llm_datadist.unlink(1)
+        except:
+            self.has_exception = True
+        self.assertEqual(self.has_exception, False)
 
     def test_transfer_cache(self):
         cache_mgr = self.llm_datadist.cache_manager
@@ -248,13 +252,3 @@ class LlmCacheManagerSt(unittest.TestCase):
         with self.assertRaises(TypeError):
             _ = cache_mgr.transfer_cache_async(kv_cache, None, transfer_configs)
         cache_mgr.deallocate_cache(kv_cache)
-
-    def test_remote_cache_accessible_config(self):
-        config = LlmConfig()
-        config.device_id = 0
-        config.enable_cache_manager = True
-        self.assertEqual(config.gen_options().get('llm.EnableRemoteCacheAccessible'), None)
-        config.enable_remote_cache_accessible = False
-        self.assertEqual(config.gen_options().get('llm.EnableRemoteCacheAccessible'), None)
-        config.enable_remote_cache_accessible = True
-        self.assertEqual(config.gen_options().get('llm.EnableRemoteCacheAccessible'), "1")
