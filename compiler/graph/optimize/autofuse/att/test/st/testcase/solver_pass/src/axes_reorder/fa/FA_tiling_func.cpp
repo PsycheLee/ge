@@ -9,7 +9,7 @@
 #include <cstdint>
 #include <string>
 #include "op_log.h"
-#include "tiling_data.h"
+#include "FA_tiling_data.h"
 #define Max(a, b) ((double)(a) > (double)(b) ? (a) : (b))
 #define Min(a, b) ((double)(a) < (double)(b) ? (a) : (b))
 #define Log(a) (log((double)(a)))
@@ -60,12 +60,6 @@ class TilingCaseImpl {
   uint32_t corenum_;
 };
 using TilingCaseImplPtr = std::shared_ptr<TilingCaseImpl>;
-
-/*
-(可修改变量)用于控制轴排序求解器求解效率与质量的超参数
-*/
-static const double mc_fast_mode_ratio = 0.5;
-static const double accept_core_num_ratio = 0.8;
 
 /*
 ConstraintType:约束类型
@@ -140,63 +134,42 @@ protected:
   virtual bool CalUsedCoreNum(int32_t &used_core_num, bool &load_balance) = 0;
   AxesReorderSolverInput input_;
 private:
-  bool SetNextSmallerValue(TilingVariable *var, bool fast_mode);
-  bool SetNextBiggerValue(TilingVariable *var);
+  bool TuneNotailVar(TilingVariable *var);
   bool SatisfyCons(ConstraintType cons_type);
-  TilingVariable *CopyVars(TilingVariable **vars, uint32_t var_size);
+  bool SatisfyCons(TilingVariable *var, ConstraintType cons_type);
+  bool SatisfyMCCons();
+  bool InitLocalBufferVars();
+  bool InitMulticoreVars();
   bool MulticoreTiling();
   bool LocalBufTiling();
 };
 
-bool AxesReorderSolver::SetNextSmallerValue(TilingVariable *var, bool fast_mode = false) {
-  int32_t val = var->value;
-  int32_t align = var->align;
-  if (val == 1 || val == 0) {
-    return false;
+bool AxesReorderSolver::InitLocalBufferVars() {
+  for (uint32_t i = 0u; i < input_.local_buffer_vars_size; ++i) {
+    auto &var = input_.local_buffer_vars[i];
+    if (!var->SetValue(var->align)) {
+      OP_LOGW(OP_NAME, "Failed to init local buffer value.");
+      return false;
+    }
   }
-  if (fast_mode) {
-    val /= 2;
-    val = CeilDiv(val, align) * align;
-  } else {
-    val -= align;
-  }
-  if (var->notail) {
-    for (; val > 0; val -= align) {
-      if (var->notail_var->value % val != 0) {
-        continue;
-      }
-      break;
-    };
-  }
-  if (var == 0) {
-    return false;
-  } else {
-    var->value = val;
-    return true;
-  }
+  return true;
 }
 
-bool AxesReorderSolver::SetNextBiggerValue(TilingVariable *var) {
-  int32_t val = var->value;
-  int32_t align = var->align;
-  int32_t upper_bound = var->upper_bound(var->upper_bound_vars);
-  val += align;
-  if (var->notail) {
-    for (; val > 0; val += align) {
-      if (var->notail_var->value % val != 0) {
-        continue;
-      }
-      break;
-    };
+bool AxesReorderSolver::InitMulticoreVars() {
+  for (int32_t i = input_.pure_mc_vars_size - 1; i >= 0; --i) {
+    auto &var = input_.pure_mc_vars[i];
+    auto upper_bound_val = var->upper_bound(var->upper_bound_vars);
+    if (upper_bound_val == -1) {
+      return false;
+    }
+    upper_bound_val = CeilDiv(upper_bound_val, var->align) * var->align;
+    if (!var->SetValue(upper_bound_val)) {
+      OP_LOGW(OP_NAME, "Failed to init multicore value.");
+      return false;
+    }
   }
-  if (val > upper_bound) {
-    return false;
-  } else {
-    var->value = val;
-    return true;
-  }
+  return true;
 }
-
 bool AxesReorderSolver::SatisfyCons(ConstraintType cons_type) {
   for (uint32_t i = 0u; i < input_.all_cons_size; i++) {
     auto &cons = input_.all_cons[i];
@@ -210,117 +183,121 @@ bool AxesReorderSolver::SatisfyCons(ConstraintType cons_type) {
   return true;
 }
 
-TilingVariable *AxesReorderSolver::CopyVars(TilingVariable **vars, uint32_t var_size) {
-  TilingVariable *copy_vars = new TilingVariable[var_size];
-  for (uint32_t i = 0u; i < var_size; ++i) {
-    auto &var = vars[i];
-    TilingVariable copy_var = *var;
-    copy_vars[i] = copy_var;
-  }
-  return copy_vars;
-}
-
-bool AxesReorderSolver::MulticoreTiling() {
-  for (int32_t i = input_.pure_mc_vars_size - 1; i >= 0; --i) {
-    auto &var = input_.pure_mc_vars[i];
-    auto upper_bound_val = var->upper_bound(var->upper_bound_vars);
-    if (upper_bound_val == -1) {
+bool AxesReorderSolver::SatisfyCons(TilingVariable *var, ConstraintType cons_type) {
+  for (uint32_t j = 0; j < var->rel_cons_size; ++j) {
+    auto &cons = var->rel_cons[j];
+    if (cons->type != cons_type) {
+      continue;
+    }
+    if (cons->eval(cons->rel_tiling_vars, cons->rel_in_shapes, cons->rel_hw_spec) > 0) {
       return false;
     }
-    upper_bound_val = Max(var->align, (upper_bound_val / var->align * var->align));
-    if (!var->SetValue(upper_bound_val)) {
-      OP_LOGW(OP_NAME, "Failed to set value.");
-      return false;
-    }
-  }
-  int32_t max_used_core_num = -1;
-  bool max_load_balance = false;
-  int32_t used_core_num = 1;
-  bool load_balance = false;
-  if (!CalUsedCoreNum(used_core_num, load_balance)) {
-    return false;
-  }
-  TilingVariable *optimal_mc_vars;
-  if (static_cast<uint32_t>(used_core_num) <= input_.core_num && SatisfyCons(ConstraintType::MC_MIXED)) {
-    max_used_core_num = used_core_num;
-    max_load_balance = load_balance;
-    optimal_mc_vars = CopyVars(input_.pure_mc_vars, input_.pure_mc_vars_size);
-  }
-  for (uint32_t i = 0u; i < input_.pure_mc_vars_size; ++i) {
-    auto &var = input_.pure_mc_vars[i];
-    while (SetNextSmallerValue(var)) {
-      if (!CalUsedCoreNum(used_core_num, load_balance)) {
-        return false;
-      }
-      if (static_cast<uint32_t>(used_core_num) <= input_.core_num && SatisfyCons(ConstraintType::MC_MIXED)) {
-        if (used_core_num > max_used_core_num || (used_core_num == max_used_core_num && !max_load_balance && load_balance)) {
-          max_used_core_num = used_core_num;
-          max_load_balance = load_balance;
-          optimal_mc_vars = CopyVars(input_.pure_mc_vars, input_.pure_mc_vars_size);
-        }
-      }
-      if (static_cast<uint32_t>(used_core_num) > input_.core_num) {
-        break;
-      }
-    }
-  }
-  if (max_used_core_num == -1) {
-    OP_LOGW(OP_NAME, "Multicore tiling calculateion failed.");
-    return false;
-  }
-  for (uint32_t i = 0u; i < input_.pure_mc_vars_size; ++i) {
-    *input_.pure_mc_vars[i] = optimal_mc_vars[i];
   }
   return true;
 }
 
+bool AxesReorderSolver::SatisfyMCCons() {
+  int32_t used_core_num = input_.core_num + 1;
+  bool load_balance = false;
+  CalUsedCoreNum(used_core_num, load_balance);
+  return used_core_num <= input_.core_num; 
+}
+
+bool AxesReorderSolver::TuneNotailVar(TilingVariable *var) {
+  if (!var->notail) {
+    return true;
+  }
+  if (var->notail_var->value % var->value == 0) {
+    return true;
+  }
+  for (; var->value > 0; var->value -= var->align) {
+    if (var->notail_var->value % var->value != 0) {
+      continue;
+    }
+    break;
+  }
+  return var->value != 0;
+}
+
+bool AxesReorderSolver::MulticoreTiling() {
+  if (!InitMulticoreVars()) {
+    OP_LOGE(OP_NAME, "multicore tiling failed");
+    return false;
+  }
+  if (!SatisfyMCCons()) {
+    OP_LOGE(OP_NAME, "Multicore Tiling Calculation failed in the first check.");
+    return false;
+  }
+  for (int32_t i=input_.pure_mc_vars_size - 1; i >= 0; --i) {
+    auto &var = input_.pure_mc_vars[i];
+    int32_t boundary = var->align;
+    auto init_val = var->value;
+    var->SetValue(boundary);
+    if (!SatisfyMCCons()) {
+      var->SetValue(init_val);
+      int32_t last_boundary = -1;
+      int32_t last_val = -1;
+      while (!(last_boundary == boundary && last_val == var->value)) {
+        last_boundary = boundary;
+        last_val = var->value;
+        var->value = CeilDiv((boundary + var->value) / 2, var->align) * var->align;
+        if (!SatisfyMCCons()) {
+          boundary = var->value;
+          var->value = last_val;
+        }
+      }
+    }
+    while (!SatisfyCons(var, ConstraintType::MC_MIXED) && var->value != init_val) {
+      var->value += var->align;
+    }
+  }
+  if (!SatisfyMCCons() || !SatisfyCons(ConstraintType::MC_MIXED)) {
+    OP_LOGW(OP_NAME, "Multicore Tiling Calculation failed in the final check.");
+    return false;
+  }
+  return true;
+}
 bool AxesReorderSolver::LocalBufTiling() {
-  for (uint32_t i = 0u; i < input_.local_buffer_vars_size; ++i) {
-    auto &var = input_.local_buffer_vars[i];
-    var->SetValue(var->align);
+  if (!InitLocalBufferVars()) {
+    OP_LOGE(OP_NAME, "init local buffer failed");
+    return false;
+  }
+  if (!InitMulticoreVars()) {
+    OP_LOGE(OP_NAME, "multicore tiling failed");
+    return false;
   }
   if (!SatisfyCons(ConstraintType::LOCAL_BUFFER)) {
+    OP_LOGE(OP_NAME, "local buffer tiling failed in the initial check");
     return false;
   }
   for (uint32_t i = 0u; i < input_.local_buffer_vars_size; ++i) {
     auto &var = input_.local_buffer_vars[i];
-    auto tmp = var->value;
-    while (SetNextBiggerValue(var)) {
-      bool satisfy_all_rel_lb_cons = true;
-      for (uint32_t j = 0; j < var->rel_cons_size; ++j) {
-        auto &cons = var->rel_cons[j];
-        if (cons->type != ConstraintType::LOCAL_BUFFER) {
-          continue;
-        }
-        if (cons->eval(cons->rel_tiling_vars, cons->rel_in_shapes, cons->rel_hw_spec) > 0) {
-          satisfy_all_rel_lb_cons = false;
-          break;
-        }
-      }
-      if (!satisfy_all_rel_lb_cons) {
-        var->value = tmp;
-        break;
-      }
-      bool satisfy_all_rel_mix_cons = true;
-      for (uint32_t j = 0; j < var->rel_cons_size; ++j) {
-        auto &cons = var->rel_cons[j];
-        if (cons->type != ConstraintType::LB_MIXED) {
-          continue;
-        }
-        auto cons_val = cons->eval(cons->rel_tiling_vars, cons->rel_in_shapes, cons->rel_hw_spec);
-        ++var->value;
-        auto new_cons_val = cons->eval(cons->rel_tiling_vars, cons->rel_in_shapes, cons->rel_hw_spec);
-        --var->value;
-        if (cons_val > 0 && new_cons_val > cons_val) {
-          satisfy_all_rel_mix_cons = false;
-          break;
+    auto upper_bound = var->upper_bound(var->upper_bound_vars);
+    int32_t boundary = CeilDiv(upper_bound, var->align) * var->align;
+    int32_t init_val = var->value;
+    var->SetValue(boundary);
+    if (!SatisfyCons(var, ConstraintType::LOCAL_BUFFER)) {
+      var->SetValue(init_val);
+      int32_t last_boundary = -1;
+      int32_t last_val = -1;
+      while (!(last_boundary == boundary && last_val == var->value)) {
+        last_boundary = boundary;
+        last_val = var->value;
+        var->value = CeilDiv((boundary + var->value) / 2, var->align) * var->align;
+        if (!SatisfyCons(var, ConstraintType::LOCAL_BUFFER)) {
+          boundary = var->value;
+          var->value = last_val; 
         }
       }
-      if (!satisfy_all_rel_mix_cons) {
-        var->value = tmp;
-        break;
+    }
+    if (!TuneNotailVar(var)) {
+      return false;
+    }
+    while (!SatisfyCons(var, ConstraintType::LB_MIXED) && var->value != var->align) {
+      var->value -= var->align;
+      if (!TuneNotailVar(var)) {
+        return false;
       }
-      tmp = var->value;
     }
   }
   if (!SatisfyCons(ConstraintType::LOCAL_BUFFER) || !SatisfyCons(ConstraintType::LB_MIXED)) {
@@ -329,18 +306,19 @@ bool AxesReorderSolver::LocalBufTiling() {
   }
   return true;
 }
-
 bool AxesReorderSolver::Run() {
   if (!LocalBufTiling()) {
+    OP_LOGE(OP_NAME, "local buffer tiling failed");
     return false;
   }
+  OP_LOGI(OP_NAME, "local buffer tiling success");
   if (!MulticoreTiling()) {
+    OP_LOGE(OP_NAME, "multicore tiling failed");
     return false;
   }
+  OP_LOGI(OP_NAME, "multicore tiling success");
   return true;
 }
-
-
 class AxesReorderSolvercase0 : public AxesReorderSolver {
  public:
   explicit AxesReorderSolvercase0(const AxesReorderSolverInput input) : AxesReorderSolver(input) {}
@@ -703,26 +681,26 @@ class TilingCase0Impl : public TilingCaseImpl {
   }
 
   void UpdateAxesTilingData(TilingData& tiling_data) {
-    tiling_data.set_n_aligned_size((tiling_data.get_N() - 1) / 8 * 8 + 8);
     tiling_data.set_g_aligned_size((tiling_data.get_G() - 1) / 8 * 8 + 8);
-    tiling_data.set_s1_aligned_size((tiling_data.get_S1() - 1) / 8 * 8 + 8);
     tiling_data.set_s2_aligned_size((tiling_data.get_S2() - 1) / 8 * 8 + 8);
+    tiling_data.set_s1_aligned_size((tiling_data.get_S1() - 1) / 8 * 8 + 8);
     tiling_data.set_d_aligned_size((tiling_data.get_D() - 1) / 8 * 8 + 8);
+    tiling_data.set_n_aligned_size((tiling_data.get_N() - 1) / 8 * 8 + 8);
     tiling_data.set_b_aligned_size((tiling_data.get_B() - 1) / 8 * 8 + 8);
     tiling_data.set_bngs1Tb_loop_num((((ceiling((tiling_data.get_S1() / (tiling_data.get_s1t_size()))) * tiling_data.get_B() * tiling_data.get_G() * tiling_data.get_N()) + tiling_data.get_bngs1Tb_size()) - 1) / tiling_data.get_bngs1Tb_size());
-    tiling_data.set_s1t_loop_num(((tiling_data.get_S1() + tiling_data.get_s1t_size()) - 1) / tiling_data.get_s1t_size());
     tiling_data.set_s2t_loop_num(((tiling_data.get_S2() + tiling_data.get_s2t_size()) - 1) / tiling_data.get_s2t_size());
+    tiling_data.set_s1t_loop_num(((tiling_data.get_S1() + tiling_data.get_s1t_size()) - 1) / tiling_data.get_s1t_size());
     tiling_data.set_s1tt_loop_num(((tiling_data.get_s1t_size() + tiling_data.get_s1tt_size()) - 1) / tiling_data.get_s1tt_size());
     tiling_data.set_s1tt2_loop_num(((tiling_data.get_s1t_size() + tiling_data.get_s1tt2_size()) - 1) / tiling_data.get_s1tt2_size());
-    tiling_data.set_s2t_tail_size((tiling_data.get_S2() % tiling_data.get_s2t_size()) == 0 ? tiling_data.get_s2t_size() : (tiling_data.get_S2() % tiling_data.get_s2t_size()));
-    tiling_data.set_s1t_tail_size((tiling_data.get_S1() % tiling_data.get_s1t_size()) == 0 ? tiling_data.get_s1t_size() : (tiling_data.get_S1() % tiling_data.get_s1t_size()));
     tiling_data.set_s1tt_tail_size((tiling_data.get_s1t_size() % tiling_data.get_s1tt_size()) == 0 ? tiling_data.get_s1tt_size() : (tiling_data.get_s1t_size() % tiling_data.get_s1tt_size()));
+    tiling_data.set_s1t_tail_size((tiling_data.get_S1() % tiling_data.get_s1t_size()) == 0 ? tiling_data.get_s1t_size() : (tiling_data.get_S1() % tiling_data.get_s1t_size()));
     tiling_data.set_s1tt2_tail_size((tiling_data.get_s1t_size() % tiling_data.get_s1tt2_size()) == 0 ? tiling_data.get_s1tt2_size() : (tiling_data.get_s1t_size() % tiling_data.get_s1tt2_size()));
+    tiling_data.set_s2t_tail_size((tiling_data.get_S2() % tiling_data.get_s2t_size()) == 0 ? tiling_data.get_s2t_size() : (tiling_data.get_S2() % tiling_data.get_s2t_size()));
     tiling_data.set_bngs1Tb_tail_size(((ceiling((tiling_data.get_S1() / (tiling_data.get_s1t_size()))) * tiling_data.get_B() * tiling_data.get_G() * tiling_data.get_N()) % tiling_data.get_bngs1Tb_size()) == 0 ? tiling_data.get_bngs1Tb_size() : ((ceiling((tiling_data.get_S1() / (tiling_data.get_s1t_size()))) * tiling_data.get_B() * tiling_data.get_G() * tiling_data.get_N()) % tiling_data.get_bngs1Tb_size()));
-    tiling_data.set_s1t_tail_tile_s1tt_loop_num(((tiling_data.get_s1t_tail_size() + tiling_data.get_s1tt_size()) - 1) / tiling_data.get_s1tt_size());
     tiling_data.set_s1t_tail_tile_s1tt2_loop_num(((tiling_data.get_s1t_tail_size() + tiling_data.get_s1tt2_size()) - 1) / tiling_data.get_s1tt2_size());
-    tiling_data.set_s1t_tail_tile_s1tt_tail_size((tiling_data.get_s1t_tail_size() % tiling_data.get_s1tt_size()) == 0 ? tiling_data.get_s1tt_size() : (tiling_data.get_s1t_tail_size() % tiling_data.get_s1tt_size()));
+    tiling_data.set_s1t_tail_tile_s1tt_loop_num(((tiling_data.get_s1t_tail_size() + tiling_data.get_s1tt_size()) - 1) / tiling_data.get_s1tt_size());
     tiling_data.set_s1t_tail_tile_s1tt2_tail_size((tiling_data.get_s1t_tail_size() % tiling_data.get_s1tt2_size()) == 0 ? tiling_data.get_s1tt2_size() : (tiling_data.get_s1t_tail_size() % tiling_data.get_s1tt2_size()));
+    tiling_data.set_s1t_tail_tile_s1tt_tail_size((tiling_data.get_s1t_tail_size() % tiling_data.get_s1tt_size()) == 0 ? tiling_data.get_s1tt_size() : (tiling_data.get_s1t_tail_size() % tiling_data.get_s1tt_size()));
   }
 
   void SetBUF0(TilingData &tiling_data) {
