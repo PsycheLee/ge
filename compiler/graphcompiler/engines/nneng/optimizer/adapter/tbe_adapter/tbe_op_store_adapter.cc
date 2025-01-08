@@ -1963,8 +1963,8 @@ Status TbeOpStoreAdapter::UpdateTensorByMixPrecisionMode(const ge::NodePtr &node
 
   ge::DataType final_dtype;
   if (fp16_flag) {
-    FE_LOGI("Node %s is in white list and the mix precision switch is on. Change datatype to DT_FLOAT16.",
-             op_desc->GetName().c_str());
+    FE_LOGI("Node %s is in white list with mix precision switch on or precision_mode is force_fp16. \
+             Change datatype to DT_FLOAT16.", op_desc->GetName().c_str());
     final_dtype = ge::DT_FLOAT16;
   } else if (bf16_flag) {
     FE_LOGI("Node %s is in white list and the mix precision_bf16 switch is on. Change datatype to DT_BF16",
