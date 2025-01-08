@@ -290,14 +290,14 @@ class MockMmpaLongTimeRegister : public MmpaStubApiGe {
   }
 };
 }  // namespace
-class LLMCacheManagerTest : public ::testing::Test {
+class LLMCommLinkManagerUTest : public ::testing::Test {
  protected:
   void SetUp() override {}
   // 在测试类中进行清理工作，如果需要的话
   void TearDown() override {}
 };
 
-TEST_F(LLMCacheManagerTest, LINK_REGISTER_FAILED_AND_NOUNLINK) {
+TEST_F(LLMCommLinkManagerUTest, LINK_REGISTER_FAILED_AND_NOUNLINK) {
   MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpaRegisterMemFail>());
   LLMDataDistV2 llm_datadist(1U);
   std::map<ge::AscendString, ge::AscendString> options{};
@@ -331,7 +331,7 @@ TEST_F(LLMCacheManagerTest, LINK_REGISTER_FAILED_AND_NOUNLINK) {
   llm_datadist.LLMDataDistFinalize();
 }
 
-TEST_F(LLMCacheManagerTest, LinkAndUnlinkSuc) {
+TEST_F(LLMCommLinkManagerUTest, LinkAndUnlinkSuc) {
   MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpa>());
   LLMDataDistV2 llm_datadist(1U);
   std::map<ge::AscendString, ge::AscendString> options{};
@@ -366,7 +366,7 @@ TEST_F(LLMCacheManagerTest, LinkAndUnlinkSuc) {
   llm_datadist.LLMDataDistFinalize();
 }
 
-TEST_F(LLMCacheManagerTest, LinkWhenMemNumNotSame) {
+TEST_F(LLMCommLinkManagerUTest, LinkWhenMemNumNotSame) {
   MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpaMemNumNotSame>());
   LLMDataDistV2 llm_datadist(1U);
   std::map<ge::AscendString, ge::AscendString> options{};
@@ -403,7 +403,7 @@ TEST_F(LLMCacheManagerTest, LinkWhenMemNumNotSame) {
   llm_datadist.LLMDataDistFinalize();
 }
 
-TEST_F(LLMCacheManagerTest, UnlinkWhenPrepareNotFinished) {
+TEST_F(LLMCommLinkManagerUTest, UnlinkWhenLinkNotFinished) {
   MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpaLongTimeRegister>());
   LLMDataDistV2 llm_datadist(1U);
   std::map<ge::AscendString, ge::AscendString> options{};
@@ -437,7 +437,40 @@ TEST_F(LLMCacheManagerTest, UnlinkWhenPrepareNotFinished) {
   dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
 }
 
-TEST_F(LLMCacheManagerTest, LinkMultipleComm) {
+TEST_F(LLMCommLinkManagerUTest, FinalizeWhenLinkNotFinished) {
+  MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpaLongTimeRegister>());
+  LLMDataDistV2 llm_datadist(1U);
+  std::map<ge::AscendString, ge::AscendString> options{};
+  options["llm.Role"] = "Decoder";
+  EXPECT_EQ(llm_datadist.LLMDataDistInitialize(options), ge::SUCCESS);
+
+  CacheDesc cache_desc{};
+  cache_desc.num_tensors = 1U;
+  cache_desc.data_type = ge::DT_FLOAT;
+  cache_desc.shape = {2, 3};
+  cache_desc.placement = 1U;
+  Cache cache{};
+  (void)cache.per_device_tensor_addrs.emplace_back(std::vector<uint64_t>{0x8001U});
+  std::vector<CacheKey> cache_keys = {};
+  CacheKey cache_key{};
+  cache_key.is_allocate_blocks = true;
+  cache_key.model_id = 0;
+  cache_key.req_id = UINT64_MAX;
+  cache_keys.emplace_back(cache_key);
+  EXPECT_EQ(llm_datadist.RegisterCache(cache_desc, cache, cache_keys), ge::SUCCESS);
+
+  dlog_setlevel(GE_MODULE_NAME, DLOG_INFO, 1);
+  std::map<uint64_t, uint32_t> cluster2rank{{1, 0}, {2, 1}};
+  std::string rank_table;
+  uint64_t comm_id;
+  std::string cluster_name = "link";
+  EXPECT_EQ(llm_datadist.Link(cluster_name, cluster2rank, rank_table, comm_id), ge::SUCCESS);
+  std::this_thread::sleep_for(std::chrono::milliseconds(10));
+  llm_datadist.LLMDataDistFinalize();
+  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
+}
+
+TEST_F(LLMCommLinkManagerUTest, LinkMultipleComm) {
   dlog_setlevel(0, 1, 1);
   MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpa>());
   LLMDataDistV2 llm_datadist(1U);

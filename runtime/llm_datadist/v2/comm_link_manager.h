@@ -41,7 +41,7 @@ class CommLinkManager {
   explicit CommLinkManager(uint64_t cluster_id, bool remote_cache_accessible = false) :
       cluster_id_(cluster_id), remote_cache_accessible_(remote_cache_accessible) {};
 
-  ge::Status Initialize(const int32_t device_id);
+  ge::Status Initialize(int32_t device_id);
 
   ge::Status Link(std::string &cluster_name, const std::map<uint64_t, uint32_t> &cluster2rank, std::string &rank_table,
                   uint64_t &comm_id);
@@ -59,10 +59,13 @@ class CommLinkManager {
   static ge::Status PrepareMemTask(CommLinkManager *link_manager, PrepareMemArg request);
 
  private:
-  bool CheckUnlink(PrepareMemArg &req);
+  void FreeFlagGuard(PrepareMemArg &req);
+  void CheckUnlink(PrepareMemArg &req, bool &check_unlink_flag);
   ge::Status PrepareMem(PrepareMemArg &req);
-  ge::Status ExchangeMem(const EntityPtr &entity, PrepareMemArg &req, uint32_t remote_rank, uint64_t total_mem_num);
-  ge::Status PrepareMemForRank(const EntityPtr &entity, PrepareMemArg &req, uint32_t remote_rank);
+  ge::Status ExchangeMem(const EntityPtr &entity, PrepareMemArg &req, uint32_t remote_rank,
+                         uint64_t total_mem_num, bool &check_unlink_flag);
+  ge::Status PrepareMemForRank(const EntityPtr &entity, PrepareMemArg &req, uint32_t remote_rank,
+                               bool &check_unlink_flag);
   ge::Status DestroyRes(HcclComm comm, std::vector<EntityPtr> &comm_entities) const;
 
   std::atomic_bool running_{true};
@@ -75,7 +78,9 @@ class CommLinkManager {
   int32_t device_id_{-1};
   rtContext_t rt_context_{nullptr};
   bool remote_cache_accessible_;
+  // process mutex
   std::mutex mutex_;
+  std::mutex map_mutex_;
 };
 }  // namespace llm
 #endif  // CANN_GRAPH_ENGINE_RUNTIME_LLM_DATADIST_V2_LINK_MANAGER_H_
