@@ -2067,7 +2067,7 @@ Status ModelManager::LoadCustAicpuSo(const CustAICPUKernelPtr &aicpu_kernel, con
     return SUCCESS;
   }
   loaded = true;
-  GELOGD("LoadCustAicpuSo so name %s has been loaded.", so_name.c_str());
+  GELOGD("LoadCustAicpuSo so name %s has been loaded, resource id %lu.", so_name.c_str(), resource_id);
   return SUCCESS;
 }
 
