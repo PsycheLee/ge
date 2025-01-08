@@ -37,6 +37,8 @@ const std::string kPhonyConcatOp = "PhonyConcat";
 constexpr uint64_t kDefaultOpFusionMinNumber = 2;
 constexpr uint64_t kTfDebugModeOff = 0;
 constexpr uint64_t kTfDebugModeOn = 1;
+constexpr uint32_t kVariableOpCounts = 2;
+constexpr size_t kVariableSplitCounts = 4;
 const std::set<std::string> kBlackList = {"TensorListPushBack", "TensorListPopBack",
                                           "EmbeddingFeatureMappingTableSize", "EmbeddingFeatureMappingFind"};
 }
@@ -163,13 +165,66 @@ ge::Status TfOptimizer::OptimizeOriginalGraph(ge::ComputeGraph &graph,
   return ge::SUCCESS;
 }
 
+std::unordered_map<std::string, std::vector<ge::NodePtr>> TfOptimizer::RebuildTfNodeClusterMap(
+    const ge::ComputeGraph &graph,
+    std::unordered_map<std::string, std::vector<ge::NodePtr>> &tf_node_cluster_map) const {
+  uint32_t VariableExtCounts = 0U;
+  uint32_t AssignExtCounts = 0U;
+  uint32_t IdentityExtCounts = 0U;
+
+  for (const ge::NodePtr &cur_node : graph.GetDirectNode()) {
+    std::string op_type = cur_node->GetType();
+    if (op_type == "VariableExt") {
+      VariableExtCounts++;
+    } else if (op_type == "AssignExt") {
+      AssignExtCounts++;
+    } else if (op_type == "IdentityExt") {
+      IdentityExtCounts++;
+    }
+  }
+
+  AICPUE_LOGI("Rebuild Tf node cluster map op nums VariableExtCounts[%u], AssignExtCounts[%u], IdentityExtCounts[%u].",
+              VariableExtCounts, AssignExtCounts, IdentityExtCounts);
+
+  if ((tf_node_cluster_map.size() == 1U) && (VariableExtCounts == kVariableOpCounts) &&
+      (AssignExtCounts == kVariableOpCounts) && (IdentityExtCounts == kVariableOpCounts)) {
+    size_t added_node_counts = 0;
+    std::unordered_map<std::string, std::vector<ge::NodePtr>> new_tf_node_cluster_map;
+    for (auto &node_cluster_entry : tf_node_cluster_map) {
+      std::vector<ge::NodePtr> tf_node_cluster;
+      size_t cluster_size = node_cluster_entry.second.size();
+      if (cluster_size % kVariableSplitCounts != 0) {
+        return tf_node_cluster_map;
+      }
+
+      const std::string &node_cluster_name = node_cluster_entry.second[0]->GetName();
+      for (auto &curr_node : node_cluster_entry.second) {
+        added_node_counts++;
+        AICPUE_LOGI(
+            "Rebuild Tf node cluster size[%zu], added node counts[%zu], cluster name[%s] op[%s], op type[%s].",
+            cluster_size, added_node_counts, node_cluster_name.c_str(), curr_node->GetName().c_str(),
+            curr_node->GetType().c_str());
+
+        tf_node_cluster.push_back(curr_node);
+        if (added_node_counts % kVariableSplitCounts == 0) {
+          new_tf_node_cluster_map[tf_node_cluster[0]->GetName()] = std::move(tf_node_cluster);
+          tf_node_cluster.clear();
+        }
+      }
+    }
+    return new_tf_node_cluster_map;
+  }
+  return tf_node_cluster_map;
+}
+
 ge::Status TfOptimizer::OptimizeFusedGraph(ge::ComputeGraph &graph,
                                            const std::map<std::string, OpFullInfo> &all_op_info) const {
   std::string graph_name = graph.GetName();
   ge::TraceManager::GetInstance().SetTraceOwner(kModuleName, kTraceTfFusedOptimizer, graph_name);
   AICPU_CHECK_RES_WITH_LOG(TfTransposeGraph::GenerateTfTransposeGraph(graph),
                            "Call GenerateTfTransposeGraph function failed. graph[%s].", graph_name.c_str())
-  AICPU_CHECK_RES_WITH_LOG(TfVariableGraph::GenerateTfVariableGraph(graph),
+  bool have_insert_variable = false;
+  AICPU_CHECK_RES_WITH_LOG(TfVariableGraph::GenerateTfVariableGraph(graph, have_insert_variable),
                            "Call GenerateTfVariableGraph function failed. graph[%s].", graph_name.c_str())
   AICPU_CHECK_RES_WITH_LOG(TfBatchMatMulV2Graph::GenerateBatchMatMulV2Graph(graph),
                            "Call GenerateBatchMatMulV2Graph function failed. graph[%s].", graph_name.c_str())
@@ -196,6 +251,12 @@ ge::Status TfOptimizer::OptimizeFusedGraph(ge::ComputeGraph &graph,
   } else {
     AICPU_CHECK_RES_WITH_LOG(MarkNodeForFusion(graph, all_op_info, tf_node_cluster_map, tf_isolated_node_map),
                              "Call TfOptimizer::MarkNodeForFusion function failed. graph[%s].", graph_name.c_str())
+  }
+
+  AICPUE_LOGI("Optimize fused graph have insert variable[%d], tf node cluster map size[%zu].",
+              have_insert_variable, tf_node_cluster_map.size());
+  if (have_insert_variable) {
+    tf_node_cluster_map = RebuildTfNodeClusterMap(graph, tf_node_cluster_map);
   }
 
   // step2: update graph with new fused node
@@ -606,6 +667,9 @@ ge::Status TfOptimizer::FuseNodesForGraph(ge::ComputeGraph &graph, std::vector<g
     return ge::SUCCESS;
   }
 
+  std::string suffix = "After_Aicpu_Insert_Nodes_For_SubGraph";
+  GraphOptimizerUtils::DumpGraph(*sub_graph, suffix);
+
   // step3: link nodes in sub graph
   AICPU_CHECK_RES_WITH_LOG(LinkInnerAnchorsForSubGraph(graph, sub_graph_info.new_node_map),
       "Call TfOptimizer::LinkInnerAnchorsForSubGraph function failed, node cluster[%s].", node_cluster_name.c_str())
@@ -705,6 +769,9 @@ ge::Status TfOptimizer::FuseNodesForGraph(ge::ComputeGraph &graph, std::vector<g
       "Call LabelAttributesByScence function failed. node cluster[%s].", node_cluster_name.c_str())
   AICPU_CHECK_RES_WITH_LOG(CheckAndSetUnknowType(fused_node),
       "Call CheckAndSetUnknowType function failed. node cluster[%s].", node_cluster_name.c_str())
+  
+  suffix = "After_Aicpu_Fused_Nodes_For_SubGraph";
+  GraphOptimizerUtils::DumpGraph(*sub_graph, suffix);
   return ge::SUCCESS;
 }
 

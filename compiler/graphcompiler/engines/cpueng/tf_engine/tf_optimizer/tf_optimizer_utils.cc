@@ -144,7 +144,7 @@ ge::Status TfVariableGraph::InsertAssign(ge::OutDataAnchorPtr &src_anchor,
                                          const ge::InDataAnchorPtr &dst_anchor,
                                          const ge::NodePtr &node_ptr,
                                          ge::NodePtr &assign_node) {
-  AICPUE_LOGD("Enter InsertAssign Func.");
+  AICPUE_LOGI("Enter InsertAssign Func.");
   AICPU_CHECK_NOTNULL(src_anchor)
   AICPU_CHECK_NOTNULL(dst_anchor)
   AICPU_CHECK_NOTNULL(assign_node)
@@ -174,7 +174,7 @@ ge::Status TfVariableGraph::InsertAssign(ge::OutDataAnchorPtr &src_anchor,
 ge::Status TfVariableGraph::InsertIdentity(ge::OutDataAnchorPtr &src_anchor,
                                            const ge::InDataAnchorPtr &dst_anchor,
                                            ge::NodePtr &identity_node) {
-  AICPUE_LOGD("Enter InsertIdentity Func.");
+  AICPUE_LOGI("Enter InsertIdentity Func.");
   AICPU_CHECK_RES_WITH_LOG(ge::GraphUtils::RemoveEdge(src_anchor, dst_anchor),
       "Call ge::GraphUtils::RemoveEdge function failed to remove edge between op[%s] and op[%s]",
       src_anchor->GetOwnerNode()->GetName().c_str(),
@@ -199,7 +199,7 @@ ge::Status TfVariableGraph::CreateAndInsertVariable(ge::OutDataAnchorPtr &src_an
                                                     const ge::InDataAnchorPtr &dst_anchor,
                                                     ge::NodePtr &variable_node,
                                                     ge::ComputeGraph &graph) {
-  AICPUE_LOGD("Enter CreateAndInsertVariable Func.");
+  AICPUE_LOGI("Enter CreateAndInsertVariable Func.");
   const ge::NodePtr src_node = src_anchor->GetOwnerNode();
   AICPU_CHECK_NOTNULL(src_node)
   const ge::OpDescPtr src_op = src_node->GetOpDesc();
@@ -232,7 +232,7 @@ ge::Status TfVariableGraph::CreateAndInsertVariable(ge::OutDataAnchorPtr &src_an
 ge::Status TfVariableGraph::CreateAndInsertIdentity(ge::OutDataAnchorPtr &src_anchor,
                                                     const ge::InDataAnchorPtr &dst_anchor,
                                                     ge::ComputeGraph &graph) {
-  AICPUE_LOGD("Enter CreateAndInsertIdentity Func.");
+  AICPUE_LOGI("Enter CreateAndInsertIdentity Func.");
   const ge::NodePtr src_node = src_anchor->GetOwnerNode();
   AICPU_CHECK_NOTNULL(src_node)
   const ge::OpDescPtr src_op = src_node->GetOpDesc();
@@ -266,7 +266,7 @@ ge::Status TfVariableGraph::CreateAndInsertAssign(ge::OutDataAnchorPtr &src_anch
                                                   const ge::InDataAnchorPtr &dst_anchor,
                                                   const ge::NodePtr &node_ptr,
                                                   ge::ComputeGraph &graph) {
-  AICPUE_LOGD("Enter CreateAndInsertAssign Func.");
+  AICPUE_LOGI("Enter CreateAndInsertAssign Func.");
   const ge::NodePtr src_node = src_anchor->GetOwnerNode();
   AICPU_CHECK_NOTNULL(src_node)
   const ge::OpDescPtr src_op = src_node->GetOpDesc();
@@ -295,7 +295,7 @@ ge::Status TfVariableGraph::CreateAndInsertAssign(ge::OutDataAnchorPtr &src_anch
 }
 
 // generate tf graph
-ge::Status TfVariableGraph::GenerateTfVariableGraph(ge::ComputeGraph &graph) {
+ge::Status TfVariableGraph::GenerateTfVariableGraph(ge::ComputeGraph &graph, bool &have_insert_variable) {
   for (const ge::NodePtr &cur_node : graph.GetDirectNode()) {
     AICPU_CHECK_NOTNULL(cur_node)
     ge::OpDescPtr cur_op_desc_ptr = cur_node->GetOpDesc();
@@ -353,6 +353,7 @@ ge::Status TfVariableGraph::GenerateTfVariableGraph(ge::ComputeGraph &graph) {
               (void)ge::AttrUtils::SetInt(variable_node->GetOpDesc(), kAttrNameThreadScopeId,
                                           slice_info_ptr->thread_scope_id);
             }
+            have_insert_variable = true;
           }
         }
       }

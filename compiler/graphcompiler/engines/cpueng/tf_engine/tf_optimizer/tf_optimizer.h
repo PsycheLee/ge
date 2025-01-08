@@ -303,6 +303,16 @@ private:
   ge::Status SetExceptionAbortAttr(ge::NodePtr &node) const;
   bool IsTfDebugFusion(ge::OpDescPtr &op_desc) const;
 
+  /**
+   * Rebuild tf node cluster map
+   * @param graph compute graph
+   * @param tf_node_cluster_map original tf node cluster map
+   * @return unordered_map rebuild tf node cluster map
+  */
+  std::unordered_map<std::string, std::vector<ge::NodePtr>> RebuildTfNodeClusterMap(
+    const ge::ComputeGraph &graph,
+    std::unordered_map<std::string, std::vector<ge::NodePtr>> &tf_node_cluster_map) const;
+
  private:
 
   // singleton instance
