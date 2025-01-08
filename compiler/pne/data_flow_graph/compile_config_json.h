@@ -95,16 +95,21 @@ class CompileConfigJson {
     std::string logic_device_list;
   };
 
+  struct DeployConfigInfo {
+    std::vector<FlowNodeDeployInfo> deploy_info_list;
+    std::vector<FlowNodeBatchDeployInfo> batch_deploy_info_list;
+    std::vector<FlowNodeBatchMemCfg> mem_size_cfg;
+    bool dynamic_schedule_enable = false;
+    bool keep_logic_device_order = false;
+  };
+
   static Status ReadFunctionPpConfigFromJsonFile(const std::string &file_path, FunctionPpConfig &function_pp_config);
   static Status ReadGraphPpConfigFromJsonFile(const std::string &file_path, GraphPpConfig &graph_pp_config);
   static Status ReadModelPpConfigFromJsonFile(const std::string &file_path, ModelPpConfig &model_pp_config);
   static Status ReadToolchainFromJsonFile(const std::string &file_path,
                                           std::map<std::string, std::string> &toolchain_map);
   static Status ReadDeployInfoFromJsonFile(const std::string &file_path,
-                                           std::vector<FlowNodeDeployInfo> &deploy_info_list,
-                                           std::vector<FlowNodeBatchDeployInfo> &batch_deploy_info_list,
-                                           std::vector<FlowNodeBatchMemCfg> &mem_size_cfg,
-                                           bool &dynamic_schedule_enable);
+                                           DeployConfigInfo &deploy_conf);
   static Status GetResourceTypeFromNumaConfig(std::set<std::string> &resource_types);
   static bool IsDeviceSoc();
 

@@ -25,7 +25,8 @@ class DataFlowGraphAutoDeployer {
  private:
   static Status GetConfigDeployInfo(std::map<std::string, std::pair<std::string, std::string>> &deploy_logic_device_map,
                                     std::map<std::string, std::pair<uint32_t, uint32_t>> &device_id_to_mem_cfg,
-                                    bool &dynamic_schedule_enable, std::map<std::string, std::vector<std::string>> &invoke_deploy_map,
+                                    bool &dynamic_schedule_enable,
+                                    std::map<std::string, std::vector<std::string>> &invoke_deploy_map,
                                     const std::string &deploy_info_path);
   static Status GetDeployLogicDeviceFromBatchInfo(
       std::map<std::string, std::pair<std::string, std::string>> &deploy_logic_device_map,
@@ -34,6 +35,8 @@ class DataFlowGraphAutoDeployer {
       const std::vector<CompileConfigJson::FlowNodeBatchDeployInfo> &batch_deploy_info_list,
       const bool dynamic_schedule_enable);
   static Status GetExpandLogicDeviceIds(const std::string &origin_logic_device_id_list,
+                                        std::string &resolved_logic_device_id_list);
+  static Status GetSortedLogicDeviceIds(const std::string &origin_logic_device_id_list,
                                         std::string &resolved_logic_device_id_list);
   static Status CheckAndExpandLogicDeviceIds(const std::string &logic_device_id_list,
                                              std::vector<std::string> &expand_logic_device_id_list);

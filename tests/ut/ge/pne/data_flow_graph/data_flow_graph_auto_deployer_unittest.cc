@@ -310,6 +310,7 @@ TEST_F(DataFlowGraphAutoDeployerTest, DataFlowGraphAutoDeployer_with_deploy_conf
   std::ofstream json_file(cfg_file_name);
   std::string content = R"(
       {
+        "keep_logic_device_order":true,
         "batch_deploy_info": [
           {
             "flow_node_list":["node0"],
