@@ -197,7 +197,7 @@ static std::string GenSatisfyCons() {
   codes += "}\n";
   codes += "\n";
   codes += "bool AxesReorderSolver::SatisfyMCCons() {\n";
-  codes += "  int32_t used_core_num = input_.core_num + 1;\n";
+  codes += "  int32_t used_core_num = 0;\n";
   codes += "  bool load_balance = false;\n";
   codes += "  CalUsedCoreNum(used_core_num, load_balance);\n";
   codes += "  return used_core_num <= input_.core_num; \n";

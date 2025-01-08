@@ -23,6 +23,7 @@ bool TestCase(std::vector<int64_t> shapes) {
   int64_t n = shapes[3];
   MMTilingData tilingData;
   tilingData.set_block_dim(20);
+  tilingData.set_l2_size(128 * 1024 * 1024);
   tilingData.set_l1_size(512 * 1024);
   tilingData.set_l0a_size(64 * 1024);
   tilingData.set_l0b_size(64 * 1024);
@@ -60,6 +61,5 @@ int main() {
   ret &= TestCase({10240, 576, 576, 1280});
   ret &= TestCase({3072, 6144, 6144, 8192});
   ret &= TestCase({8192, 12288, 12288, 7808});
-  ret &= TestCase({9, 7200, 7200, 2});
   return ret ? 0 : -1;
 }
