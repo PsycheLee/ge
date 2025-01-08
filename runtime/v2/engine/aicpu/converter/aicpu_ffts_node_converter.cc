@@ -232,7 +232,9 @@ ge::graphStatus InitAicpuCtxUserData(const domi::FftsPlusTaskDef &task_def, cons
     auto res_holder = bg::ValueHolder::CreateSingleDataOutput("FFTSInitAicpuCtxUserData", inputs);
     // Ensure InitAicpuCtxUserData before Fe H2D Copy
     bg::ValueHolder::AddDependency(res_holder, update_task_info);
-    res_holder->RefFrom(lower_input.task_info);
+    if (res_holder != nullptr) {
+      res_holder->RefFrom(lower_input.task_info);
+    }
   }
   return ge::GRAPH_SUCCESS;
 }

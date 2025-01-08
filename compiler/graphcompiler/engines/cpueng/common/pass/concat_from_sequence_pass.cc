@@ -360,6 +360,8 @@ uint32_t BuildWhileSubGraph(ComputeGraphPtr &graph, const NodePtr &concatFromSeq
   auto sequence_at_op_desc = CreateSequenceAtDesc(sequence_at_name, concatFromSequence_output_data_type);
   GE_CHECK_NOTNULL(sequence_at_op_desc);
   NodePtr sequence_at_node = graph->AddNode(sequence_at_op_desc);
+  GE_CHECK_NOTNULL(const_node);
+  GE_CHECK_NOTNULL(sequence_at_node);
   if (GraphUtils::AddEdge(const_node->GetOutDataAnchor(0), sequence_at_node->GetInDataAnchor(1)) != GRAPH_SUCCESS) {
     AICPUE_LOGE("[Build][While]Add edge between const_node and sequence_at_node failed");
     return FAILED;
