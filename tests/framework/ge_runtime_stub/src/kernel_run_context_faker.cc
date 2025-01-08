@@ -241,11 +241,11 @@ void TilingContextFaker::UpdateInputs() {
     inputs.push_back(output_shape);
   }
   inputs.push_back(compile_info_);         // kInputsCompileInfo
-  inputs.push_back((void *)tiling_func_);  // kInputsTilingFunc
+  inputs.push_back(fwk_data_);  // kInputsTilingFunc
   base_faker_.Inputs(std::move(inputs));
 }
-TilingContextFaker &TilingContextFaker::TilingFunc(OpImplKernelRegistry::TilingKernelFunc tiling_func) {
-  tiling_func_ = tiling_func;
+TilingContextFaker &TilingContextFaker::TilingFwkData(void* fwk_data) {
+  fwk_data_ = fwk_data;
   UpdateInputs();
   return *this;
 }

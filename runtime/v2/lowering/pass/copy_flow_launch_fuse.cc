@@ -41,6 +41,11 @@ bool IsTargetLaunchNode(const ge::FastNode *const node) {
   return false;
 }
 
+bool IsTilingNode(const char *const node_type) {
+  return (strcmp(node_type, "Tiling") == 0) || (strcmp(node_type, "FallibleTiling") == 0) ||
+         (strcmp(node_type, "CacheableTiling") == 0);
+}
+
 const std::unordered_map<std::string, int32_t> kLaunchKernelNamesToIoAddrIndexes = {
     {"LaunchKernelWithFlag", static_cast<int32_t>(kernel::WithArgs::kIoAddrs)},
     {"AtomicLaunchKernelWithFlag", static_cast<int32_t>(kernel::WithAtomic::kIoAddrs)},
@@ -371,7 +376,7 @@ ge::graphStatus AddCtrlEdgeFromTilingNode(ge::FastNode *const copy_flow_launch_n
   std::set<ge::FastNode *> tilling_nodes;
   for (const auto src_node : kernel_launch_node->GetInDataNodes()) {
     GELOGD("src node name %s, src node type %s", src_node->GetNamePtr(), src_node->GetTypePtr());
-    if ((src_node->GetType() == "Tiling") || (src_node->GetType() == "FallibleTiling")) {
+    if (IsTilingNode(src_node->GetTypePtr())) {
       bool has_memcheck = false;
       for (const auto dst_node : src_node->GetAllOutNodes()) {
         // 一个tiling只有一个memcheck

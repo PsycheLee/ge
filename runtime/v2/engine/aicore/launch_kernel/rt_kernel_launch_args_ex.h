@@ -25,11 +25,11 @@ constexpr size_t kMaxHostInputDataLen = 128U;  // 64 aligned
 constexpr size_t kHostInputDataAlginSize = 32U;  // 32 alignd
 struct DynDesc {
   bool is_group_first{false};
-  uint32_t io_group_id;
-  uint32_t io_index;
-  uint32_t dyn_num;
-  uint32_t group_size;
-  uint32_t group_offset;
+  uint32_t io_group_id{0};
+  uint32_t io_index{0};
+  uint32_t dyn_num{0};
+  uint32_t group_size{0};
+  uint32_t group_offset{0};
   uint32_t ptr_offset{0};
 };
 struct DynDescInfo {

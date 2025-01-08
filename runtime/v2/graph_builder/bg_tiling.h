@@ -72,7 +72,7 @@ std::vector<ValueHolderPtr> FallibleTiling(const ge::NodePtr &node, const std::v
                                            const ValueHolderPtr &platform_info, LoweringGlobalData &global_data);
 
 /**
- * generate exe graph for AtomicClean node, the atomic clean node should has no outputs, inputs like:
+ * generate exe graph for AtomicClean node, the atomic clean node should have no outputs, inputs like:
  *       DynamicAtomicAddrClean(Attr: WorkspaceIndexes)
  *          /all-workspace      \outputs-to-clean
  *  Data(workspace)            Data(outputs-to-clean)
@@ -84,7 +84,6 @@ std::vector<ValueHolderPtr> FallibleTiling(const ge::NodePtr &node, const std::v
  * @param output_clean_sizes all output clean size holders in exe-graph
  * @return see TilingContext::TilingOutputIndex
  */
-
 std::vector<ValueHolderPtr> TilingForAtomic(const ge::NodePtr &atomic_node, const ValueHolderPtr &workspaces_size,
                                             const std::vector<ValueHolderPtr> &output_clean_sizes,
                                             LoweringGlobalData &global_data);

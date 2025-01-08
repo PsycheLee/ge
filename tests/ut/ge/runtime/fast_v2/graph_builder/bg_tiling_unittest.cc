@@ -166,7 +166,7 @@ LoweringGlobalData GlobalDataWithArgsInfo(const NodePtr &aicore_node, const Lowe
   LoweringGlobalData global_data;
   LoweringGlobalData::NodeCompileResult aicore_node_compile_result;
   auto task_defs = origin_global_data.FindCompiledResult(aicore_node)->GetTaskDefs();
-  if (task_defs.size() !=args_infos.size()) {
+  if (task_defs.size() != args_infos.size()) {
     GELOGE(ge::PARAM_INVALID,
            "task_defs.size()[%zu] must be equal to args_infos.size()[%zu], return origin global data instead.",
            task_defs.size(), args_infos.size());
@@ -202,19 +202,21 @@ class BgTilingUT : public BgTestAutoCreateFrame {
     }
     expect_from.emplace_back("TilingParse");
     expect_from.emplace_back(platform);
-    expect_from.emplace_back("InnerData");
+    // UT中未执行CEM，因此PrepareTilingFwkData还在main图上，需要将校验对象InnerData替换为PrepareTilingFwkData
+    expect_from.emplace_back("PrepareTilingFwkData");
     ASSERT_EQ(FastNodeTopoChecker(tiling_rets[0]).StrictConnectFrom(expect_from), "success");
     auto tiling_parse_node = ge::ExecuteGraphUtils::FindFirstNodeMatchType(exe_graph, "TilingParse");
     ASSERT_NE(tiling_parse_node, nullptr);
     ASSERT_EQ(FastNodeTopoChecker(tiling_parse_node).StrictConnectFrom({{"Const"}, {"Data"}, {"Const"}, {"Const"}}),
               "success");
-
-    auto find_tiling_func_node = ge::ExecuteGraphUtils::FindFirstNodeMatchType(init_frame_->GetExecuteGraph().get(), "FindTilingFunc");
+    auto find_tiling_func_node =
+        ge::ExecuteGraphUtils::FindFirstNodeMatchType(init_frame_->GetExecuteGraph().get(), "FindTilingFunc");
     ASSERT_NE(find_tiling_func_node, nullptr);
-    ASSERT_EQ(FastNodeTopoChecker(find_tiling_func_node).StrictConnectFrom({{"Const"}, {"GetSpaceRegistry"}}), "success");
-
-    // Check "FindTilingFunc" in init graph link to "Tiling" in main graph
-    ConnectFromInitToMain(find_tiling_func_node, 0, tiling_rets[0]->GetFastNode(), 5);
+    ASSERT_EQ(FastNodeTopoChecker(find_tiling_func_node).StrictConnectFrom({{"Const"}, {"GetSpaceRegistry"}}),
+              "success");
+    auto tiling_fwk_data_node = ge::ExecuteGraphUtils::FindFirstNodeMatchType(exe_graph, "PrepareTilingFwkData");
+    // Check "FindTilingFunc" in init graph link to "PrepareTilingFwkData" in main graph (ut only)
+    ConnectFromInitToMain(find_tiling_func_node, 0, tiling_fwk_data_node, 0);
   }
   void CompatibleTopoCorrect(ge::ExecuteGraph *exe_graph, const std::vector<ValueHolderPtr> &tiling_ret,
                              const std::vector<ValueHolderPtr> &io_shapes) {
@@ -231,8 +233,8 @@ class BgTilingUT : public BgTestAutoCreateFrame {
     EXPECT_EQ(
         FastNodeTopoChecker(tiling_parse_node)
             .StrictConnectFrom({{"CreateOpFromBuffer"},
-                                {"Const"}, //compile_info_json_holder
-                                {"Const"}, //compile_info_key_holder
+                                {"Const"},  // compile_info_json_holder
+                                {"Const"},  // compile_info_key_holder
                                 {"FindCompatibleTilingFunc",
                                  static_cast<size_t>(kernel::FindCompatibleTilingFuncOutputIndex::kTilingVersion)},
                                 {"FindCompatibleTilingFunc",
@@ -245,14 +247,16 @@ class BgTilingUT : public BgTestAutoCreateFrame {
         {"CreateOpFromBuffer"},
         {"CompatibleTilingParse", 0},
         {"FindCompatibleTilingFunc", static_cast<size_t>(kernel::FindCompatibleTilingFuncOutputIndex::kTilingVersion)},
-        {"FindCompatibleTilingFunc", static_cast<size_t>(kernel::FindCompatibleTilingFuncOutputIndex::kTilingFunc)}};
+        {"PrepareTilingFwkData", 0}};
     for (const auto &io_shape : io_shapes) {
       expect_tiling_node_from.emplace_back(io_shape);
     }
-
-    EXPECT_EQ(FastNodeTopoChecker(tiling_node)
-                  .StrictConnectFrom(expect_tiling_node_from),
-              "success");
+    EXPECT_EQ(FastNodeTopoChecker(tiling_node).StrictConnectFrom(expect_tiling_node_from), "success");
+    auto tiling_fwk_data_node = ge::ExecuteGraphUtils::FindFirstNodeMatchType(exe_graph, "PrepareTilingFwkData");
+    EXPECT_NE(tiling_fwk_data_node, nullptr);
+    std::vector<FastSrcNode> fwk_data_expect_nodes = {
+        {"FindCompatibleTilingFunc", static_cast<size_t>(kernel::FindCompatibleTilingFuncOutputIndex::kTilingFunc)}};
+    EXPECT_EQ(FastNodeTopoChecker(tiling_fwk_data_node).StrictConnectFrom(fwk_data_expect_nodes, true), "success");
   }
 
  protected:
@@ -281,7 +285,6 @@ class BgTilingUT : public BgTestAutoCreateFrame {
   std::unique_ptr<GraphFrame> de_init_frame_;
 };
 
-
 TEST_F(BgTilingUT, BgTiling_TopoCorrect) {
   auto in_shape0 = ValueHolder::CreateFeed(0);
   auto in_shape1 = ValueHolder::CreateFeed(1);
@@ -292,7 +295,7 @@ TEST_F(BgTilingUT, BgTiling_TopoCorrect) {
   auto add_node = graph->FindNode("Add");
   ASSERT_NE(add_node, nullptr);
   AddCompiledJson(add_node, false);
-auto root_model = GeModelBuilder(graph).BuildGeRootModel();
+  auto root_model = GeModelBuilder(graph).BuildGeRootModel();
   auto global_data = GlobalDataFaker(root_model).FakeWithHandleAiCore("Add", false).Build();
   bg::LowerConstDataNode(global_data);
   auto tiling_rets = Tiling(add_node, {in_shape0, in_shape1}, {out_shape}, platform, global_data);
@@ -303,10 +306,15 @@ auto root_model = GeModelBuilder(graph).BuildGeRootModel();
   ge::DumpGraph(exe_graph, "TilingUT");
 
   // check main 图中节点数量
-  ASSERT_EQ(ExeGraphSummaryChecker(exe_graph).StrictAllNodeTypes(
-                {{"Data", 6}, {"Tiling", 1}, {"TilingAppendDfxInfo", 1},
-                {"TilingParse", 1}, {"InnerData", 1}, {"SplitRtStreams", 1}, {"Const", 10},
-                {"CalcTensorSizeFromStorage", 1}}),
+  ASSERT_EQ(ExeGraphSummaryChecker(exe_graph).StrictAllNodeTypes({{"Data", 6},
+                                                                  {"Tiling", 1},
+                                                                  {"TilingAppendDfxInfo", 1},
+                                                                  {"TilingParse", 1},
+                                                                  {"InnerData", 1},
+                                                                  {"SplitRtStreams", 1},
+                                                                  {"Const", 10},
+                                                                  {"CalcTensorSizeFromStorage", 1},
+                                                                  {"PrepareTilingFwkData", 1}}),
             "success");
   ge::DumpGraph(init_frame_->GetExecuteGraph().get(), "TilingUTInit");
 
@@ -337,7 +345,7 @@ TEST_F(BgTilingUT, BgTiling_TopoCorrect_KnownWorkspace) {
   auto add_node = graph->FindNode("Add");
   ASSERT_NE(add_node, nullptr);
   AddCompiledJson(add_node, false);
-auto root_model = GeModelBuilder(graph).BuildGeRootModel();
+  auto root_model = GeModelBuilder(graph).BuildGeRootModel();
   auto global_data = GlobalDataFaker(root_model).FakeWithHandleAiCore("Add", false).Build();
   bg::LowerConstDataNode(global_data);
   auto op_desc = add_node->GetOpDesc();
@@ -352,10 +360,17 @@ auto root_model = GeModelBuilder(graph).BuildGeRootModel();
   ASSERT_NE(exe_graph, nullptr);
   ge::DumpGraph(exe_graph, "TilingUT");
 
-  ASSERT_EQ(ExeGraphSummaryChecker(exe_graph).StrictAllNodeTypes(
-                {{"Data", 6}, {"Tiling", 1}, {"TilingParse", 1}, {"InnerData", 1}, {"SplitRtStreams", 1}, {"Const", 11},
-                 {"TilingAppendWorkspace", 1}, {"TilingAppendDfxInfo", 1}, {"CalcTensorSizeFromStorage", 1}}),
-                 "success");
+  ASSERT_EQ(ExeGraphSummaryChecker(exe_graph).StrictAllNodeTypes({{"Data", 6},
+                                                                  {"Tiling", 1},
+                                                                  {"TilingParse", 1},
+                                                                  {"InnerData", 1},
+                                                                  {"SplitRtStreams", 1},
+                                                                  {"Const", 11},
+                                                                  {"TilingAppendWorkspace", 1},
+                                                                  {"TilingAppendDfxInfo", 1},
+                                                                  {"CalcTensorSizeFromStorage", 1},
+                                                                  {"PrepareTilingFwkData", 1}}),
+            "success");
   TilingTopoCorrect(exe_graph, tiling_rets, {in_shape0, in_shape1, out_shape}, platform);
   ASSERT_EQ(tiling_rets.size(), TilingContext::kOutputNum);
 }
@@ -370,7 +385,7 @@ TEST_F(BgTilingUT, BgTiling_TopoCorrect_FallibleTiling_MemCheck) {
   auto add_node = graph->FindNode("Add");
   ASSERT_NE(add_node, nullptr);
   AddCompiledJson(add_node, false);
-auto root_model = GeModelBuilder(graph).BuildGeRootModel();
+  auto root_model = GeModelBuilder(graph).BuildGeRootModel();
   auto global_data = GlobalDataFaker(root_model).FakeWithHandleAiCore("Add", false).Build();
   bg::LowerConstDataNode(global_data);
   auto op_desc = add_node->GetOpDesc();
@@ -385,9 +400,16 @@ auto root_model = GeModelBuilder(graph).BuildGeRootModel();
   ASSERT_NE(exe_graph, nullptr);
   DumpGraph(exe_graph, "TilingUT");
 
-  ASSERT_EQ(ExeGraphSummaryChecker(exe_graph).StrictAllNodeTypes(
-            {{"Data", 6}, {"TilingParse", 1}, {"InnerData", 1}, {"SplitRtStreams", 1}, {"Const", 10},
-             {"FallibleTiling", 1}, {"TilingAppendDfxInfo", 1}, {"CalcTensorSizeFromStorage", 1}}), "success");
+  ASSERT_EQ(ExeGraphSummaryChecker(exe_graph).StrictAllNodeTypes({{"Data", 6},
+                                                                  {"TilingParse", 1},
+                                                                  {"InnerData", 1},
+                                                                  {"SplitRtStreams", 1},
+                                                                  {"Const", 10},
+                                                                  {"FallibleTiling", 1},
+                                                                  {"TilingAppendDfxInfo", 1},
+                                                                  {"CalcTensorSizeFromStorage", 1},
+                                                                  {"PrepareTilingFwkData", 1}}),
+            "success");
   TilingTopoCorrect(exe_graph, tiling_rets, {in_shape0, in_shape1, out_shape}, platform);
   ASSERT_EQ(tiling_rets.size(), TilingContext::kOutputNum + 1);
 }
@@ -423,9 +445,16 @@ TEST_F(BgTilingUT, BgTiling_TopoCorrect_FallibleTiling_MemCheck2) {
   ASSERT_NE(exe_graph, nullptr);
   DumpGraph(exe_graph, "TilingUT");
 
-  ASSERT_EQ(ExeGraphSummaryChecker(exe_graph).StrictAllNodeTypes(
-            {{"Data", 6}, {"TilingParse", 1}, {"InnerData", 1}, {"SplitRtStreams", 1}, {"Const", 10},
-             {"FallibleTiling", 1}, {"TilingAppendDfxInfo", 1}, {"CalcTensorSizeFromStorage", 1}}), "success");
+  ASSERT_EQ(ExeGraphSummaryChecker(exe_graph).StrictAllNodeTypes({{"Data", 6},
+                                                                  {"TilingParse", 1},
+                                                                  {"InnerData", 1},
+                                                                  {"SplitRtStreams", 1},
+                                                                  {"Const", 10},
+                                                                  {"FallibleTiling", 1},
+                                                                  {"TilingAppendDfxInfo", 1},
+                                                                  {"CalcTensorSizeFromStorage", 1},
+                                                                  {"PrepareTilingFwkData", 1}}),
+            "success");
   TilingTopoCorrect(exe_graph, tiling_rets, {in_shape0, in_shape1, out_shape}, platform);
   ASSERT_EQ(tiling_rets.size(), TilingContext::kOutputNum + 1);
   options.clear();
@@ -463,9 +492,16 @@ TEST_F(BgTilingUT, BgTiling_TopoCorrect_FallibleTiling_MemCheck3) {
   ASSERT_NE(exe_graph, nullptr);
   DumpGraph(exe_graph, "TilingUT");
 
-  ASSERT_EQ(ExeGraphSummaryChecker(exe_graph).StrictAllNodeTypes(
-            {{"Data", 6}, {"TilingParse", 1}, {"InnerData", 1}, {"SplitRtStreams", 1}, {"Const", 10},
-             {"FallibleTiling", 1}, {"TilingAppendDfxInfo", 1}, {"CalcTensorSizeFromStorage", 1}}), "success");
+  ASSERT_EQ(ExeGraphSummaryChecker(exe_graph).StrictAllNodeTypes({{"Data", 6},
+                                                                  {"TilingParse", 1},
+                                                                  {"InnerData", 1},
+                                                                  {"SplitRtStreams", 1},
+                                                                  {"Const", 10},
+                                                                  {"FallibleTiling", 1},
+                                                                  {"TilingAppendDfxInfo", 1},
+                                                                  {"CalcTensorSizeFromStorage", 1},
+                                                                  {"PrepareTilingFwkData", 1}}),
+            "success");
   TilingTopoCorrect(exe_graph, tiling_rets, {in_shape0, in_shape1, out_shape}, platform);
   ASSERT_EQ(tiling_rets.size(), TilingContext::kOutputNum + 1);
   options.clear();
@@ -482,7 +518,7 @@ TEST_F(BgTilingUT, BgTiling_TopoCorrect_MemCheck) {
   auto add_node = graph->FindNode("Add");
   ASSERT_NE(add_node, nullptr);
   AddCompiledJson(add_node, false);
-auto root_model = GeModelBuilder(graph).BuildGeRootModel();
+  auto root_model = GeModelBuilder(graph).BuildGeRootModel();
   auto global_data = GlobalDataFaker(root_model).FakeWithHandleAiCore("Add", false).Build();
   bg::LowerConstDataNode(global_data);
   auto op_desc = add_node->GetOpDesc();
@@ -497,9 +533,17 @@ auto root_model = GeModelBuilder(graph).BuildGeRootModel();
   ASSERT_NE(exe_graph, nullptr);
   DumpGraph(exe_graph, "TilingUT");
 
-  ASSERT_EQ(ExeGraphSummaryChecker(exe_graph).StrictAllNodeTypes(
-            {{"Data", 6}, {"Tiling", 1}, {"TilingParse", 1}, {"InnerData", 1}, {"SplitRtStreams", 1}, {"Const", 11},
-            {"TilingAppendWorkspace", 1}, {"TilingAppendDfxInfo", 1}, {"CalcTensorSizeFromStorage", 1}}), "success");
+  ASSERT_EQ(ExeGraphSummaryChecker(exe_graph).StrictAllNodeTypes({{"Data", 6},
+                                                                  {"Tiling", 1},
+                                                                  {"TilingParse", 1},
+                                                                  {"InnerData", 1},
+                                                                  {"SplitRtStreams", 1},
+                                                                  {"Const", 11},
+                                                                  {"TilingAppendWorkspace", 1},
+                                                                  {"TilingAppendDfxInfo", 1},
+                                                                  {"CalcTensorSizeFromStorage", 1},
+                                                                  {"PrepareTilingFwkData", 1}}),
+            "success");
   TilingTopoCorrect(exe_graph, tiling_rets, {in_shape0, in_shape1, out_shape}, platform);
   ASSERT_EQ(tiling_rets.size(), TilingContext::kOutputNum);
 }
@@ -523,7 +567,7 @@ TEST_F(BgTilingUT, BgTiling_TopoCorrect_MemCheck2) {
   (void)ge::AttrUtils::SetStr(op_desc, "dynamicParamMode", "folded_with_desc");
   (void)ge::AttrUtils::SetListListInt(op_desc, "_dynamic_inputs_indexes", {{1}});
   (void)ge::AttrUtils::SetListListInt(op_desc, "_dynamic_outputs_indexes", {{0}});
-  std::shared_ptr<domi::ModelTaskDef> model_task_def= MakeShared<domi::ModelTaskDef>();
+  std::shared_ptr<domi::ModelTaskDef> model_task_def = MakeShared<domi::ModelTaskDef>();
   auto &task_def = *model_task_def->add_task();
 
   domi::FftsPlusTaskDef *ffts_plus_task_def = task_def.mutable_ffts_plus_task();
@@ -553,9 +597,16 @@ TEST_F(BgTilingUT, BgTiling_TopoCorrect_MemCheck2) {
   ASSERT_NE(exe_graph, nullptr);
   DumpGraph(exe_graph, "TilingUT");
 
-  ASSERT_EQ(ExeGraphSummaryChecker(exe_graph).StrictAllNodeTypes(
-            {{"Data", 4}, {"Tiling", 1}, {"TilingParse", 1}, {"InnerData", 1}, {"Const", 10},
-            {"TilingAppendWorkspace", 1}, {"TilingAppendDfxInfo", 1}, {"CalcTensorSizeFromStorage", 1}}), "success");
+  ASSERT_EQ(ExeGraphSummaryChecker(exe_graph).StrictAllNodeTypes({{"Data", 4},
+                                                                  {"Tiling", 1},
+                                                                  {"TilingParse", 1},
+                                                                  {"InnerData", 1},
+                                                                  {"Const", 10},
+                                                                  {"TilingAppendWorkspace", 1},
+                                                                  {"TilingAppendDfxInfo", 1},
+                                                                  {"CalcTensorSizeFromStorage", 1},
+                                                                  {"PrepareTilingFwkData", 1}}),
+            "success");
   TilingTopoCorrect(exe_graph, tiling_rets, {in_shape0, in_shape1, out_shape}, platform);
   ASSERT_EQ(tiling_rets.size(), TilingContext::kOutputNum);
 }
@@ -579,7 +630,7 @@ TEST_F(BgTilingUT, BgTiling_TopoCorrect_MemCheck3) {
   (void)ge::AttrUtils::SetStr(op_desc, "dynamicParamMode", "folded_with_desc");
   (void)ge::AttrUtils::SetListListInt(op_desc, "_dynamic_inputs_indexes", {{1}});
   (void)ge::AttrUtils::SetInt(op_desc, ge::ATTR_NAME_UNKNOWN_SHAPE_TYPE, 3);
-  std::shared_ptr<domi::ModelTaskDef> model_task_def= MakeShared<domi::ModelTaskDef>();
+  std::shared_ptr<domi::ModelTaskDef> model_task_def = MakeShared<domi::ModelTaskDef>();
   auto &task_def = *model_task_def->add_task();
   task_def.set_type(RT_MODEL_TASK_KERNEL);
   domi::KernelDef *kernel_def = task_def.mutable_kernel();
@@ -610,9 +661,16 @@ TEST_F(BgTilingUT, BgTiling_TopoCorrect_MemCheck3) {
   ASSERT_NE(exe_graph, nullptr);
   DumpGraph(exe_graph, "TilingUT");
 
-  ASSERT_EQ(ExeGraphSummaryChecker(exe_graph).StrictAllNodeTypes(
-                {{"Data", 4}, {"Tiling", 1}, {"TilingParse", 1}, {"InnerData", 1}, {"Const", 10},
-                 {"TilingAppendWorkspace", 1}, {"TilingAppendDfxInfo", 1}, {"CalcTensorSizeFromStorage", 1}}), "success");
+  ASSERT_EQ(ExeGraphSummaryChecker(exe_graph).StrictAllNodeTypes({{"Data", 4},
+                                                                  {"Tiling", 1},
+                                                                  {"TilingParse", 1},
+                                                                  {"InnerData", 1},
+                                                                  {"Const", 10},
+                                                                  {"TilingAppendWorkspace", 1},
+                                                                  {"TilingAppendDfxInfo", 1},
+                                                                  {"CalcTensorSizeFromStorage", 1},
+                                                                  {"PrepareTilingFwkData", 1}}),
+            "success");
   TilingTopoCorrect(exe_graph, tiling_rets, {in_shape0, in_shape1, out_shape}, platform);
   ASSERT_EQ(tiling_rets.size(), TilingContext::kOutputNum);
 }
@@ -635,7 +693,7 @@ TEST_F(BgTilingUT, BgTiling_TopoCorrect_MemCheck4) {
   op_desc->AppendIrOutput("output", kIrOutputRequired);
   (void)ge::AttrUtils::SetStr(op_desc, "dynamicParamMode", "folded_with_desc");
   (void)ge::AttrUtils::SetListListInt(op_desc, "_dynamic_inputs_indexes", {{1}});
-  std::shared_ptr<domi::ModelTaskDef> model_task_def= MakeShared<domi::ModelTaskDef>();
+  std::shared_ptr<domi::ModelTaskDef> model_task_def = MakeShared<domi::ModelTaskDef>();
   auto &task_def = *model_task_def->add_task();
   task_def.set_type(RT_MODEL_TASK_ALL_KERNEL);
   domi::KernelDefWithHandle *kernel_def = task_def.mutable_kernel_with_handle();
@@ -665,9 +723,16 @@ TEST_F(BgTilingUT, BgTiling_TopoCorrect_MemCheck4) {
   ASSERT_NE(exe_graph, nullptr);
   DumpGraph(exe_graph, "TilingUT");
 
-  ASSERT_EQ(ExeGraphSummaryChecker(exe_graph).StrictAllNodeTypes(
-                {{"Data", 4}, {"Tiling", 1}, {"TilingParse", 1}, {"InnerData", 1}, {"Const", 10},
-                 {"TilingAppendWorkspace", 1}, {"TilingAppendDfxInfo", 1}, {"CalcTensorSizeFromStorage", 1}}), "success");
+  ASSERT_EQ(ExeGraphSummaryChecker(exe_graph).StrictAllNodeTypes({{"Data", 4},
+                                                                  {"Tiling", 1},
+                                                                  {"TilingParse", 1},
+                                                                  {"InnerData", 1},
+                                                                  {"Const", 10},
+                                                                  {"TilingAppendWorkspace", 1},
+                                                                  {"TilingAppendDfxInfo", 1},
+                                                                  {"CalcTensorSizeFromStorage", 1},
+                                                                  {"PrepareTilingFwkData", 1}}),
+            "success");
   TilingTopoCorrect(exe_graph, tiling_rets, {in_shape0, in_shape1, out_shape}, platform);
   ASSERT_EQ(tiling_rets.size(), TilingContext::kOutputNum);
 }
@@ -690,7 +755,7 @@ TEST_F(BgTilingUT, BgTiling_TopoCorrect_MemCheck5) {
   op_desc->AppendIrOutput("output0", kIrOutputRequired);
   op_desc->AppendIrOutput("output1", kIrOutputRequired);
   (void)ge::AttrUtils::SetListListInt(op_desc, "_dynamic_inputs_indexes", {{1}});
-  std::shared_ptr<domi::ModelTaskDef> model_task_def= MakeShared<domi::ModelTaskDef>();
+  std::shared_ptr<domi::ModelTaskDef> model_task_def = MakeShared<domi::ModelTaskDef>();
   auto &task_def = *model_task_def->add_task();
   task_def.set_type(RT_MODEL_TASK_ALL_KERNEL);
   domi::KernelDefWithHandle *kernel_def = task_def.mutable_kernel_with_handle();
@@ -720,9 +785,16 @@ TEST_F(BgTilingUT, BgTiling_TopoCorrect_MemCheck5) {
   ASSERT_NE(exe_graph, nullptr);
   DumpGraph(exe_graph, "TilingUT");
 
-  ASSERT_EQ(ExeGraphSummaryChecker(exe_graph).StrictAllNodeTypes(
-                {{"Data", 4}, {"Tiling", 1}, {"TilingParse", 1}, {"InnerData", 1}, {"Const", 10},
-                 {"TilingAppendWorkspace", 1}, {"TilingAppendDfxInfo", 1}, {"CalcTensorSizeFromStorage", 1}}), "success");
+  ASSERT_EQ(ExeGraphSummaryChecker(exe_graph).StrictAllNodeTypes({{"Data", 4},
+                                                                  {"Tiling", 1},
+                                                                  {"TilingParse", 1},
+                                                                  {"InnerData", 1},
+                                                                  {"Const", 10},
+                                                                  {"TilingAppendWorkspace", 1},
+                                                                  {"TilingAppendDfxInfo", 1},
+                                                                  {"CalcTensorSizeFromStorage", 1},
+                                                                  {"PrepareTilingFwkData", 1}}),
+            "success");
   TilingTopoCorrect(exe_graph, tiling_rets, {in_shape0, in_shape1, out_shape}, platform);
   ASSERT_EQ(tiling_rets.size(), TilingContext::kOutputNum);
 }
@@ -737,7 +809,7 @@ TEST_F(BgTilingUT, BgTiling_JsonConstCorrect) {
   auto add_node = graph->FindNode("Add");
   ASSERT_NE(add_node, nullptr);
   AddCompiledJson(add_node, false);
-auto root_model = GeModelBuilder(graph).BuildGeRootModel();
+  auto root_model = GeModelBuilder(graph).BuildGeRootModel();
   auto global_data = GlobalDataFaker(root_model).FakeWithHandleAiCore("Add", false).Build();
   bg::LowerConstDataNode(global_data);
   auto tiling_rets = Tiling(add_node, {in_shape0, in_shape1}, {out_shape}, platform, global_data);
@@ -767,7 +839,8 @@ auto root_model = GeModelBuilder(graph).BuildGeRootModel();
   ASSERT_TRUE(ge::AttrUtils::GetZeroCopyBytes(type_const->GetOpDescBarePtr(), "value", type_buf));
   ASSERT_STREQ(reinterpret_cast<const char *>(type_buf.GetData()), "Add");
 
-  auto find_tiling_func_node = ge::ExecuteGraphUtils::FindFirstNodeMatchType(init_frame_->GetExecuteGraph().get(), "FindTilingFunc");
+  auto find_tiling_func_node =
+      ge::ExecuteGraphUtils::FindFirstNodeMatchType(init_frame_->GetExecuteGraph().get(), "FindTilingFunc");
   ASSERT_NE(find_tiling_func_node, nullptr);
   edge = find_tiling_func_node->GetInDataEdgeByIndex(0);
   ASSERT_NE(edge, nullptr);
@@ -786,7 +859,7 @@ TEST_F(BgTilingUT, BgTiling_Failed_NoCompileJson) {
   ASSERT_NE(graph, nullptr);
   auto add_node = graph->FindNode("Add");
   ASSERT_NE(add_node, nullptr);
-auto root_model = GeModelBuilder(graph).BuildGeRootModel();
+  auto root_model = GeModelBuilder(graph).BuildGeRootModel();
   auto global_data = GlobalDataFaker(root_model).FakeWithHandleAiCore("Add", false).Build();
   bg::LowerConstDataNode(global_data);
   auto tiling_rets = Tiling(add_node, {in_shape0, in_shape1}, {out_shape}, platform, global_data);
@@ -834,18 +907,20 @@ TEST_F(BgTilingUT, BgAtomicTiling_TopoCorrect) {
   auto tiling_node = ge::ExecuteGraphUtils::FindFirstNodeMatchType(exe_graph, "Tiling");
   ASSERT_NE(tiling_node, nullptr);
   ASSERT_EQ(FastNodeTopoChecker(tiling_node)
-                .StrictConnectFrom({ws_size, output_0_size, output_1_size, {"TilingParse"}, {"InnerData"}}),
+                .StrictConnectFrom({ws_size, output_0_size, output_1_size, {"TilingParse"}, {"PrepareTilingFwkData"}}),
             "success");
   auto tiling_parse_node = ge::ExecuteGraphUtils::FindFirstNodeMatchType(exe_graph, "TilingParse");
   ASSERT_NE(tiling_parse_node, nullptr);
-  ASSERT_EQ(FastNodeTopoChecker(tiling_parse_node).StrictConnectFrom({{"Const"}, {"InnerData"}, {"Const"}, {"Const"}}), "success");
+  ASSERT_EQ(FastNodeTopoChecker(tiling_parse_node).StrictConnectFrom({{"Const"}, {"InnerData"}, {"Const"}, {"Const"}}),
+            "success");
 
-  auto find_tiling_func_node = ge::ExecuteGraphUtils::FindFirstNodeMatchType(init_frame_->GetExecuteGraph().get(), "FindTilingFunc");
+  auto find_tiling_func_node =
+      ge::ExecuteGraphUtils::FindFirstNodeMatchType(init_frame_->GetExecuteGraph().get(), "FindTilingFunc");
   ASSERT_NE(find_tiling_func_node, nullptr);
   ASSERT_EQ(FastNodeTopoChecker(find_tiling_func_node).StrictConnectFrom({{"Const"}, {"GetSpaceRegistry"}}), "success");
-
+  auto tiling_fwk_data_node = ge::ExecuteGraphUtils::FindFirstNodeMatchType(exe_graph, "PrepareTilingFwkData");
   // atomic tiling 没有platform
-  ConnectFromInitToMain(find_tiling_func_node, 0, tiling_node, 4);
+  ConnectFromInitToMain(find_tiling_func_node, 0, tiling_fwk_data_node, 0);
 }
 TEST_F(BgTilingUT, BgAtomicTiling_JsonConstCorrect) {
   auto aac_node = BuildAtomicNode();
@@ -888,7 +963,8 @@ TEST_F(BgTilingUT, BgAtomicTiling_JsonConstCorrect) {
   ASSERT_TRUE(ge::AttrUtils::GetZeroCopyBytes(type_const->GetOpDescBarePtr(), "value", type_buf));
   ASSERT_STREQ(reinterpret_cast<const char *>(type_buf.GetData()), "DynamicAtomicAddrClean");
 
-  auto find_tiling_func_node = ge::ExecuteGraphUtils::FindFirstNodeMatchType(init_frame_->GetExecuteGraph().get(), "FindTilingFunc");
+  auto find_tiling_func_node =
+      ge::ExecuteGraphUtils::FindFirstNodeMatchType(init_frame_->GetExecuteGraph().get(), "FindTilingFunc");
   ASSERT_NE(find_tiling_func_node, nullptr);
   edge = find_tiling_func_node->GetInDataEdgeByIndex(0);
   ASSERT_NE(edge, nullptr);
@@ -942,7 +1018,7 @@ TEST_F(BgTilingUT, BgTiling_TopoCorrect_CompatibleTilingV4) {
   // mock tiling func v4
   optiling::OpTilingFuncRegistry(test_node->GetType(), StubOpTilingFuncV4, StubOpParseFuncV4);
 
-auto root_model = GeModelBuilder(graph).BuildGeRootModel();
+  auto root_model = GeModelBuilder(graph).BuildGeRootModel();
   auto global_data = GlobalDataFaker(root_model).Build();
   bg::LowerConstDataNode(global_data);
   LowerInput data_input = {{}, {}, &global_data};
@@ -986,7 +1062,7 @@ TEST_F(BgTilingUT, ConstructAutoTilingOk) {
   AttrUtils::SetStr(test_node->GetOpDesc(), optiling::COMPILE_INFO_JSON, "{ key : value}");
   AttrUtils::SetStr(test_node->GetOpDesc(), optiling::COMPILE_INFO_KEY, "{}");
 
-auto root_model = GeModelBuilder(graph).BuildGeRootModel();
+  auto root_model = GeModelBuilder(graph).BuildGeRootModel();
   auto global_data = GlobalDataFaker(root_model).Build();
   bg::LowerConstDataNode(global_data);
   LowerInput data_input = {{}, {}, &global_data};
@@ -1012,7 +1088,7 @@ TEST_F(BgTilingUT, GetFrameworkOpTypeUsingAutoTilingOk) {
   AttrUtils::SetStr(test_node->GetOpDesc(), optiling::COMPILE_INFO_JSON, "{ key : value}");
   AttrUtils::SetStr(test_node->GetOpDesc(), optiling::COMPILE_INFO_KEY, "{}");
 
-auto root_model = GeModelBuilder(graph).BuildGeRootModel();
+  auto root_model = GeModelBuilder(graph).BuildGeRootModel();
   auto global_data = GlobalDataFaker(root_model).Build();
   bg::LowerConstDataNode(global_data);
   LowerInput data_input = {{}, {}, &global_data};
@@ -1029,7 +1105,8 @@ auto root_model = GeModelBuilder(graph).BuildGeRootModel();
   ASSERT_EQ(tiling_ret.size(), TilingContext::kOutputNum);
   EXPECT_EQ(tiling_ret[0]->GetFastNode()->GetType(), "Tiling");
 
-  auto find_node = ge::ExecuteGraphUtils::FindFirstNodeMatchType(init_frame_->GetExecuteGraph().get(), "FindTilingFunc");
+  auto find_node =
+      ge::ExecuteGraphUtils::FindFirstNodeMatchType(init_frame_->GetExecuteGraph().get(), "FindTilingFunc");
   ASSERT_EQ(find_node->GetInDataNodes().size(), 2);
   auto node_type = *find_node->GetInDataNodes().begin();
   ASSERT_NE(node_type, nullptr);
@@ -1041,7 +1118,7 @@ auto root_model = GeModelBuilder(graph).BuildGeRootModel();
 
 TEST_F(BgTilingUT, GetInputNumUsingAllocRtArgOk) {
   auto graph = ShareGraph::AicoreGraph();
-auto root_model = GeModelBuilder(graph).BuildGeRootModel();
+  auto root_model = GeModelBuilder(graph).BuildGeRootModel();
   auto global_data = GlobalDataFaker(root_model).FakeWithHandleAiCore("Add", false).Build();
   bg::LowerConstDataNode(global_data);
   LowerInput data_input = {{}, {}, &global_data};
@@ -1360,7 +1437,7 @@ TEST_F(BgTilingUT, BgFallibleTiling_OutputsCountCorrect) {
   auto add_node = graph->FindNode("Add");
   ASSERT_NE(add_node, nullptr);
   AddCompiledJson(add_node, false);
-auto root_model = GeModelBuilder(graph).BuildGeRootModel();
+  auto root_model = GeModelBuilder(graph).BuildGeRootModel();
   auto global_data = GlobalDataFaker(root_model).FakeWithoutHandleAiCore("Add", false).Build();
   bg::LowerConstDataNode(global_data);
   auto tiling_rets = FallibleTiling(add_node, {in_shape0, in_shape1}, {out_shape}, platform, global_data);
@@ -1371,13 +1448,14 @@ auto root_model = GeModelBuilder(graph).BuildGeRootModel();
   ge::DumpGraph(exe_graph, "TilingUT");
 
   ASSERT_EQ(ExeGraphSummaryChecker(exe_graph).StrictAllNodeTypes({{"Data", 6},
-                                                          {"FallibleTiling", 1},
-                                                          {"TilingParse", 1},
-                                                          {"InnerData", 1},
-                                                          {"SplitRtStreams", 1},
-                                                          {"CalcTensorSizeFromStorage", 1},
-                                                          {"TilingAppendDfxInfo", 1},
-                                                          {"Const", 10}}),
+                                                                  {"FallibleTiling", 1},
+                                                                  {"TilingParse", 1},
+                                                                  {"InnerData", 1},
+                                                                  {"SplitRtStreams", 1},
+                                                                  {"CalcTensorSizeFromStorage", 1},
+                                                                  {"TilingAppendDfxInfo", 1},
+                                                                  {"Const", 10},
+                                                                  {"PrepareTilingFwkData", 1}}),
             "success");
   TilingTopoCorrect(exe_graph, tiling_rets, {in_shape0, in_shape1, out_shape}, platform);
   ASSERT_EQ(tiling_rets.size(), TilingContext::kOutputNum + 1);
@@ -1392,7 +1470,7 @@ TEST_F(BgTilingUT, BgFallibleTiling_OutputsCountCorrect_CompatibleV4) {
   // mock tiling func v4
   optiling::OpTilingFuncRegistry(test_node->GetType(), StubOpTilingFuncV4, StubOpParseFuncV4);
 
-auto root_model = GeModelBuilder(graph).BuildGeRootModel();
+  auto root_model = GeModelBuilder(graph).BuildGeRootModel();
   auto global_data = GlobalDataFaker(root_model).Build();
   LowerInput data_input = {{}, {}, &global_data};
   auto data1_ret = LoweringDataNode(graph->FindNode("data1"), data_input);
@@ -1428,7 +1506,7 @@ TEST_F(BgTilingUT, BgFallibleTiling_Failed_WhenInputsIsNullptr) {
   auto add_node = graph->FindNode("Add");
   ASSERT_NE(add_node, nullptr);
   AddCompiledJson(add_node, false);
-auto root_model = GeModelBuilder(graph).BuildGeRootModel();
+  auto root_model = GeModelBuilder(graph).BuildGeRootModel();
   auto global_data = GlobalDataFaker(root_model).Build();
   auto tiling_rets = FallibleTiling(nullptr, {in_shape0, in_shape1}, {out_shape}, platform, global_data);
   ASSERT_EQ(tiling_rets[0], nullptr);
