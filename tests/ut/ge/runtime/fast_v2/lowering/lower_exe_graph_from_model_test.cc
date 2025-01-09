@@ -148,7 +148,8 @@ TEST_F(LowerExeGraphFromModelUT, LowerFromGeModel) {
                                                         {"TilingParse", 7},
                                                         {"NoOp", 1},
                                                         {"CreateInitL2Allocator", 1},
-                                                        {"CreateL2Allocators", 1}};
+                                                        {"CreateL2Allocators", 1},
+                                                        {"PrepareTilingFwkData", 7}};
   EXPECT_EQ(GetNodeTypesToNum(init_graph), expect_init_graph_nodes)
             << PrintNodesDetail("Check init graph failed: ", GetNodeTypesToNum(init_graph), expect_init_graph_nodes);
 
@@ -161,7 +162,7 @@ TEST_F(LowerExeGraphFromModelUT, LowerFromGeModel) {
                                                         {"FreeBatchHbm", 7},
                                                         {"FreeMemory", 17},
                                                         {"InferShape", 9},
-                                                        {"InnerData", 143},
+                                                        {"InnerData", 148},
                                                         {"LaunchKernelWithFlag", 7},
                                                         {"CopyFlowLaunch", 3},
                                                         {"OutputData", 1},

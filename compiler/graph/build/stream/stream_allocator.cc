@@ -2155,7 +2155,7 @@ void StreamAllocator::DumpEvents(const EventType event_type,
         send_event_str += " " + to_string(send_event_id);
       }
       if (!send_event_str.empty()) {
-        GELOGI("node: %s, id: %ld, stream id :%ld, send %ss: %s.", node->GetName().c_str(), node->GetOpDesc()->GetId(),
+        GELOGI("node: %s, id: %ld, stream id :%ld, send %ss:%s.", node->GetName().c_str(), node->GetOpDesc()->GetId(),
                node->GetOpDesc()->GetStreamId(), GetEventTypeStr(event_type).c_str(), send_event_str.c_str());
       }
 
@@ -2164,7 +2164,7 @@ void StreamAllocator::DumpEvents(const EventType event_type,
         recv_event_str += " " + to_string(recv_event_id);
       }
       if (!recv_event_str.empty()) {
-        GELOGI("node: %s, id: %ld, stream id :%ld, recv %ss: %s.", node->GetName().c_str(), node->GetOpDesc()->GetId(),
+        GELOGI("node: %s, id: %ld, stream id :%ld, recv %ss:%s.", node->GetName().c_str(), node->GetOpDesc()->GetId(),
                node->GetOpDesc()->GetStreamId(), GetEventTypeStr(event_type).c_str(), recv_event_str.c_str());
       }
     }

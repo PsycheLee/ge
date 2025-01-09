@@ -307,10 +307,7 @@ Status CompileConfigJson::ReadCompileConfigJsonFile(const std::string &file_path
 }
 
 Status CompileConfigJson::ReadDeployInfoFromJsonFile(const std::string &file_path,
-                                                     std::vector<FlowNodeDeployInfo> &deploy_info_list,
-                                                     std::vector<FlowNodeBatchDeployInfo> &batch_deploy_info_list,
-                                                     std::vector<FlowNodeBatchMemCfg> &mem_size_cfg,
-                                                     bool &dynamic_schedule_enable) {
+                                                     DeployConfigInfo &deploy_conf) {
   std::ifstream file_stream(file_path);
   GE_CHK_BOOL_RET_STATUS(file_stream.is_open(), FAILED, "Failed to open deploy config file[%s].", file_path.c_str());
   nlohmann::json json_buff;
@@ -325,16 +322,22 @@ Status CompileConfigJson::ReadDeployInfoFromJsonFile(const std::string &file_pat
     bool with_deploy_info = false;
     bool with_batch_deploy_info = false;
     if (json_buff.contains("deploy_info")) {
-      deploy_info_list = json_buff["deploy_info"].get<std::vector<FlowNodeDeployInfo>>();
+      deploy_conf.deploy_info_list = json_buff["deploy_info"].get<std::vector<FlowNodeDeployInfo>>();
       with_deploy_info = true;
     }
     if (json_buff.contains("batch_deploy_info")) {
-      batch_deploy_info_list = json_buff["batch_deploy_info"].get<std::vector<FlowNodeBatchDeployInfo>>();
+      deploy_conf.batch_deploy_info_list = json_buff["batch_deploy_info"].get<std::vector<FlowNodeBatchDeployInfo>>();
       with_batch_deploy_info = true;
     }
     if (json_buff.contains("dynamic_schedule_enable")) {
-      dynamic_schedule_enable = json_buff["dynamic_schedule_enable"].get<bool>();
-      GEEVENT("read json file[%s], dynamic_schedule_enable = %u.", file_path.c_str(), dynamic_schedule_enable ? 1 : 0);
+      deploy_conf.dynamic_schedule_enable = json_buff["dynamic_schedule_enable"].get<bool>();
+      GEEVENT("read json file[%s], dynamic_schedule_enable = %u.", file_path.c_str(),
+              deploy_conf.dynamic_schedule_enable ? 1 : 0);
+    }
+    if (json_buff.contains("keep_logic_device_order")) {
+      deploy_conf.keep_logic_device_order = json_buff["keep_logic_device_order"].get<bool>();
+      GEEVENT("read json file[%s], keep_logic_device_order = %u.", file_path.c_str(),
+              deploy_conf.keep_logic_device_order ? 1 : 0);
     }
     if (!with_deploy_info && !with_batch_deploy_info) {
       GELOGE(FAILED, "deploy config file[%s] must contian \"deploy_info\" or \"batch_deploy_info\" node.",
@@ -342,13 +345,13 @@ Status CompileConfigJson::ReadDeployInfoFromJsonFile(const std::string &file_pat
       return FAILED;
     }
     if (json_buff.contains("deploy_mem_info")) {
-      mem_size_cfg = json_buff["deploy_mem_info"].get<std::vector<FlowNodeBatchMemCfg>>();
+      deploy_conf.mem_size_cfg = json_buff["deploy_mem_info"].get<std::vector<FlowNodeBatchMemCfg>>();
     }
   } catch (const nlohmann::json::exception &e) {
     GELOGE(FAILED, "Failed to read json file[%s] to vector, err msg: %s.", file_path.c_str(), e.what());
     return FAILED;
   }
-  GELOGD("read json file[%s] to vector success, size=%zu.", file_path.c_str(), deploy_info_list.size());
+  GELOGD("read json file[%s] to vector success, size=%zu.", file_path.c_str(), deploy_conf.deploy_info_list.size());
   return SUCCESS;
 }
 

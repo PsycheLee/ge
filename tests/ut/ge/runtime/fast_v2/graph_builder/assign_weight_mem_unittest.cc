@@ -19,11 +19,13 @@
 
 namespace gert {
 class AssignWeightMemUT : public testing::Test {
- private:
-
  protected:
-  void SetUp() {}
-  void TearDown() {}
+  void SetUp() override {
+    InitFrame();
+  }
+  void TearDown() override {
+    while (bg::ValueHolder::PopGraphFrame() != nullptr) {}
+  }
   void InitFrame() {
     bg::ValueHolder::PushGraphFrame();
     root_frame = bg::ValueHolder::GetCurrentFrame();
@@ -44,7 +46,6 @@ class AssignWeightMemUT : public testing::Test {
 };
 
 TEST_F(AssignWeightMemUT, GetOrCreateMemAssignerSuccess) {
-  InitFrame();
   auto graph = ShareGraph::BuildShapeToReshapeGraph();
 auto root_model = GeModelBuilder(graph).BuildGeRootModel();
   auto global_data = GlobalDataFaker(root_model).Build();

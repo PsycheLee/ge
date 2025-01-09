@@ -19,8 +19,7 @@
 #include "graph/any_value.h"
 #include "graph/node.h"
 #include "exe_graph/runtime/tiling_context.h"
-#include "register/op_impl_registry.h"
-#include "register/op_impl_kernel_registry.h"
+#include "kernel/common_kernel_impl/tiling.h"
 
 namespace gert {
 struct KernelRunContextHolder {
@@ -173,7 +172,7 @@ class TilingContextFaker {
   TilingContextFaker &CompileInfo(void *compile_info);
   TilingContextFaker &TilingData(void *tiling_data);
   TilingContextFaker &Workspace(ContinuousVector *workspace);
-  TilingContextFaker &TilingFunc(OpImplKernelRegistry::TilingKernelFunc tiling_func);
+  TilingContextFaker &TilingFwkData(void* fwk_data);
 
   KernelRunContextHolder Build() const;
 
@@ -187,9 +186,8 @@ class TilingContextFaker {
   std::vector<gert::StorageShape *> input_shapes_;
   std::vector<gert::StorageShape *> output_shapes_;
   std::vector<void *> outputs_ {TilingContext::kOutputNum};
-  OpImplKernelRegistry::TilingKernelFunc tiling_func_ = nullptr;
-
-  void *compile_info_;
+  void* fwk_data_ = nullptr;
+  void *compile_info_ = nullptr;
 };
 }  // namespace gert
 #endif  //AIR_CXX_TESTS_UT_GE_RUNTIME_V2_FAKER_KERNEL_RUN_CONTEXT_FACKER_H_

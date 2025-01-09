@@ -103,7 +103,8 @@ UINT32 StubFailedTiling(KernelContext *) {
 TEST_F(TilingUT, Tiling_Failed_WhenTilingFuncFailed) {
   auto run_context = BuildKernelRunContext(2, 5);
   auto tiling_data = TilingData::CreateCap(10);
-  run_context.value_holder[1].Set(reinterpret_cast<void *>(StubFailedTiling), nullptr);
+  kernel::TilingFwkData fwk_data = {.tiling_func = reinterpret_cast<void *>(StubFailedTiling)};
+  run_context.value_holder[1].Set(&fwk_data, nullptr);
   run_context.value_holder[5].Set(tiling_data.get(), nullptr);
   ASSERT_EQ(tiling->run_func(run_context), 0x01);
 }
@@ -364,31 +365,35 @@ TEST_F(TilingUT, test_build_outshape_data_success) {
   run_context.FreeValue(9);
 }
 TEST_F(TilingUT, FallibleTiling_ReturnSuccess_WhenTilingFuncFailed) {
+  kernel::TilingFwkData fwk_data = {.tiling_func = reinterpret_cast<void*>(FailedTilingFunc)};
   auto context_holder =
-      KernelRunContextFaker().KernelIONum(1, TilingContext::kOutputNum + 1).Inputs({(void *)FailedTilingFunc}).Build();
+      KernelRunContextFaker().KernelIONum(1, TilingContext::kOutputNum + 1).Inputs({&fwk_data}).Build();
   auto context = context_holder.GetContext<KernelContext>();
   ASSERT_EQ(kernel::FallibleTiling(context), ge::GRAPH_SUCCESS);
   ASSERT_EQ(*context->GetOutputPointer<uint32_t>(TilingContext::kOutputNum), 1U);
 }
 TEST_F(TilingUT, FallibleTiling_ReturnSuccess_WhenTilingFuncSuccess) {
+  kernel::TilingFwkData fwk_data = {.tiling_func = reinterpret_cast<void*>(SuccessTilingFunc)};
   auto context_holder =
-      KernelRunContextFaker().KernelIONum(1, TilingContext::kOutputNum + 1).Inputs({(void *)SuccessTilingFunc}).Build();
+      KernelRunContextFaker().KernelIONum(1, TilingContext::kOutputNum + 1).Inputs({&fwk_data}).Build();
   auto context = context_holder.GetContext<KernelContext>();
   ASSERT_EQ(kernel::FallibleTiling(context), ge::GRAPH_SUCCESS);
   ASSERT_EQ(*context->GetOutputPointer<uint32_t>(TilingContext::kOutputNum), 0U);
 }
 TEST_F(TilingUT, FallibleTiling_Failed_WhenInputNumWrong) {
+  kernel::TilingFwkData fwk_data = {.tiling_func = reinterpret_cast<void*>(SuccessTilingFunc)};
   auto context_holder =
-      KernelRunContextFaker().KernelIONum(1, TilingContext::kOutputNum).Inputs({(void *)SuccessTilingFunc}).Build();
+      KernelRunContextFaker().KernelIONum(1, TilingContext::kOutputNum).Inputs({&fwk_data}).Build();
   auto context = context_holder.GetContext<KernelContext>();
   ASSERT_NE(kernel::FallibleTiling(context), ge::GRAPH_SUCCESS);
 }
 TEST_F(TilingUT, Workspace_AlignTo512_Tiling) {
   auto workspace_holder = ContinuousVector::Create<size_t>(16);
   auto workspace = reinterpret_cast<TypedContinuousVector<size_t> *>(workspace_holder.get());
+  kernel::TilingFwkData fwk_data = {.tiling_func = reinterpret_cast<void*>(SuccessTilingFuncWithWorkspace)};
   auto context_holder = TilingContextFaker()
                             .NodeIoNum(1, 1)
-                            .TilingFunc(SuccessTilingFuncWithWorkspace)
+                            .TilingFwkData(&fwk_data)
                             .Workspace(reinterpret_cast<ContinuousVector *>(workspace))
                             .Build();
   auto context = context_holder.GetContext<KernelContext>();
