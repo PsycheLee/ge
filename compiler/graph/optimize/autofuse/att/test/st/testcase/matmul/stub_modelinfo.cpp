@@ -51,10 +51,6 @@ ModelInfo GenMatmulModelInfo() {
   basem->size = sym_basem;
   basem->orig_axis.push_back(m.get());
   basem->from_axis = {tilem.get()};
-  model_info.arg_list.emplace_back(m);
-  model_info.arg_list.emplace_back(tilem);
-  model_info.arg_list.emplace_back(basem);
-  
   // set n
   Expr expr_n = CreateExpr("n_size");
   Expr expr_tilen = CreateExpr("tilen_size");
@@ -94,9 +90,6 @@ ModelInfo GenMatmulModelInfo() {
   basen->orig_axis.push_back(n.get());
   basen->from_axis = {tilen.get()};
 
-  model_info.arg_list.emplace_back(n);
-  model_info.arg_list.emplace_back(tilen);
-  model_info.arg_list.emplace_back(basen);
 
   // setk
   Expr expr_k = CreateExpr("k_size");
@@ -151,10 +144,16 @@ ModelInfo GenMatmulModelInfo() {
   basek->orig_axis.push_back(k.get());
   basek->from_axis = {stepkb.get()};
 
-  model_info.arg_list.emplace_back(k);
+  model_info.arg_list.emplace_back(m);
+  model_info.arg_list.emplace_back(tilen);
+  model_info.arg_list.emplace_back(tilem);
   model_info.arg_list.emplace_back(stepka);
   model_info.arg_list.emplace_back(stepkb);
   model_info.arg_list.emplace_back(basek);
+  model_info.arg_list.emplace_back(basen);
+  model_info.arg_list.emplace_back(basem);
+  model_info.arg_list.emplace_back(n);
+  model_info.arg_list.emplace_back(k);
 
   Expr l0a_occupy =  Mul(Mul(Mul(expr_basem, expr_basek), CreateExpr(2)), CreateExpr(2));
   Expr l0b_occupy =  Mul(Mul(Mul(expr_basek, expr_basen), CreateExpr(2)), CreateExpr(2));

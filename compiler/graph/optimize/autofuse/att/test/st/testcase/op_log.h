@@ -5,6 +5,12 @@
 #include <cstdarg>
 #include <stdlib.h>
 
+#ifdef STUB_LOG
+#define OP_LOGD(...)
+#define OP_LOGI(...)
+#define OP_LOGE(...)
+#define OP_LOGW(...)
+#else
 void OP_LOGD(const std::string &op_name, const std::string &log, ...) {
   const char* SLOG_PRINT = std::getenv("ASCEND_SLOG_PRINT_TO_STDOUT");
   if (SLOG_PRINT != nullptr) {
@@ -83,4 +89,5 @@ void OP_LOGE(const std::string &op_name, const std::string &log, ...) {
     }
   }
 }
+#endif
 #endif

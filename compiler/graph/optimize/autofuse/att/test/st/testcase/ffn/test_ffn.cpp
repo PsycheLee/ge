@@ -83,7 +83,7 @@ TEST_F(TestGenFFNModelInfoE2E, axes_reorder) {
   ret = std::system("cp -r ../test/st/testcase/stub/tiling ./ -f");
   ret = std::system("cp -r ../test/st/testcase/stub/register ./ -f");
   EXPECT_EQ(ret, 0);
-  ret = std::system("g++ tiling_func_ffn_main.cpp FFN_tiling_func.cpp -I ./ -o tiling_func_main -Werror");
+  ret = std::system("g++ tiling_func_ffn_main.cpp FFN_tiling_func.cpp -I ./ -o tiling_func_main -Werror -DSTUB_LOG");
   EXPECT_EQ(ret, 0);
   ret = std::system("./tiling_func_main");
   EXPECT_EQ(ret, 0);

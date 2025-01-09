@@ -56,10 +56,6 @@ ModelInfo GenFFNModelInfo() {
   basem2->size = sym_basem2;
   basem2->orig_axis.push_back(maxTokens.get());
   basem2->from_axis = {maxTokens.get()};
-  model_info.arg_list.emplace_back(maxTokens);
-  model_info.arg_list.emplace_back(basem1);
-  model_info.arg_list.emplace_back(ubm);
-  model_info.arg_list.emplace_back(basem2);
 
   Expr expr_n1 = CreateExpr("N1");
   Expr expr_basen1 = CreateExpr("base_n1");
@@ -85,8 +81,6 @@ ModelInfo GenFFNModelInfo() {
   basen1->size = sym_basen1;
   basen1->orig_axis.push_back(n1.get());
   basen1->from_axis = {n1.get()};
-  model_info.arg_list.emplace_back(n1);
-  model_info.arg_list.emplace_back(basen1);
 
   Expr expr_k1 = CreateExpr("K1");
   SymVarInfoPtr sym_k1 = std::make_shared<SymVarInfo>(expr_k1);
@@ -97,7 +91,7 @@ ModelInfo GenFFNModelInfo() {
   k1->is_last = false;
   k1->is_node_innerest_dim = false;
   k1->size = sym_k1;
-  model_info.arg_list.emplace_back(k1);
+
 
   Expr expr_n2 = CreateExpr("N2");
   Expr expr_basen2 = CreateExpr("base_n2");
@@ -122,8 +116,6 @@ ModelInfo GenFFNModelInfo() {
   basen2->size = sym_basen2;
   basen2->orig_axis.push_back(n2.get());
   basen2->from_axis = {n2.get()};
-  model_info.arg_list.emplace_back(n2);
-  model_info.arg_list.emplace_back(basen2);
 
   Expr btbuf_occupy = Max((CreateExpr(4) * expr_basen1), (CreateExpr(4) * expr_basen2));
   Expr l0c_occupy = Max((CreateExpr(4) * expr_basen1 * expr_basem1), (CreateExpr(4) * expr_basen2 * expr_basem2));
@@ -180,7 +172,16 @@ ModelInfo GenFFNModelInfo() {
   model_info.tiling_case_id = 0;
   model_info.eq_exprs[g_father_to_child_no_tail].push_back(std::pair(expr_basem1, expr_ubm));
   model_info.output_size = 1;
-
+  
+  model_info.arg_list.emplace_back(maxTokens);
+  model_info.arg_list.emplace_back(basen1);
+  model_info.arg_list.emplace_back(basen2);
+  model_info.arg_list.emplace_back(n1);
+  model_info.arg_list.emplace_back(basem1);
+  model_info.arg_list.emplace_back(k1);
+  model_info.arg_list.emplace_back(n2);
+  model_info.arg_list.emplace_back(basem2);
+  model_info.arg_list.emplace_back(ubm);
   return model_info;
 }
 }  // namespace att

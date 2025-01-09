@@ -346,11 +346,11 @@ class TilingCase0Impl : public TilingCaseImpl {
     N2.value = tiling_data.get_N2();
     Variable maxTokens;
     maxTokens.value = tiling_data.get_maxTokens();
-    TilingVariable base_m1;
-    TilingVariable ub_m;
-    TilingVariable base_m2;
     TilingVariable base_n1;
     TilingVariable base_n2;
+    TilingVariable base_m1;
+    TilingVariable base_m2;
+    TilingVariable ub_m;
     int64_t l0c_size = tiling_data.get_l0c_size();
     Constraint cons0;
     auto cons0Eval = [](TilingVariable **rel_tiling_vars, Variable **rel_in_shapes, int32_t rel_hw_spec) {
@@ -400,57 +400,6 @@ class TilingCase0Impl : public TilingCaseImpl {
     cons2.rel_hw_spec = btbuf_size;
     cons2.type = ConstraintType::LOCAL_BUFFER;
     cons2.eval = cons2Eval;
-    base_m1.align = 8;
-    GetUpperBoundFuncPtr base_m1_upper_bound = [](Variable **parent_vars) {
-      int64_t upper_bound = 1;
-      int64_t maxTokens = parent_vars[0]->value;
-      if (maxTokens == -1) {
-        return static_cast<int64_t>(-1);
-      }
-      upper_bound *= maxTokens;
-      return upper_bound;
-    };
-    base_m1.upper_bound = base_m1_upper_bound;
-    base_m1.upper_bound_vars = new Variable * [1];
-    base_m1.upper_bound_vars_size = 1u;
-    base_m1.upper_bound_vars[0] = &maxTokens;
-    base_m1.rel_cons = new Constraint*[1];
-    base_m1.rel_cons_size = 1u;
-    base_m1.rel_cons[0] = &cons0;
-    ub_m.align = 8;
-    GetUpperBoundFuncPtr ub_m_upper_bound = [](Variable **parent_vars) {
-      int64_t upper_bound = 1;
-      int64_t base_m1 = parent_vars[0]->value;
-      if (base_m1 == -1) {
-        return static_cast<int64_t>(-1);
-      }
-      upper_bound *= base_m1;
-      return upper_bound;
-    };
-    ub_m.upper_bound = ub_m_upper_bound;
-    ub_m.upper_bound_vars = new Variable * [1];
-    ub_m.upper_bound_vars_size = 1u;
-    ub_m.upper_bound_vars[0] = &base_m1;
-    ub_m.rel_cons = new Constraint*[1];
-    ub_m.rel_cons_size = 1u;
-    ub_m.rel_cons[0] = &cons1;
-    base_m2.align = 8;
-    GetUpperBoundFuncPtr base_m2_upper_bound = [](Variable **parent_vars) {
-      int64_t upper_bound = 1;
-      int64_t maxTokens = parent_vars[0]->value;
-      if (maxTokens == -1) {
-        return static_cast<int64_t>(-1);
-      }
-      upper_bound *= maxTokens;
-      return upper_bound;
-    };
-    base_m2.upper_bound = base_m2_upper_bound;
-    base_m2.upper_bound_vars = new Variable * [1];
-    base_m2.upper_bound_vars_size = 1u;
-    base_m2.upper_bound_vars[0] = &maxTokens;
-    base_m2.rel_cons = new Constraint*[1];
-    base_m2.rel_cons_size = 1u;
-    base_m2.rel_cons[0] = &cons0;
     base_n1.align = 8;
     GetUpperBoundFuncPtr base_n1_upper_bound = [](Variable **parent_vars) {
       int64_t upper_bound = 1;
@@ -488,6 +437,57 @@ class TilingCase0Impl : public TilingCaseImpl {
     base_n2.rel_cons_size = 2u;
     base_n2.rel_cons[0] = &cons0;
     base_n2.rel_cons[1] = &cons2;
+    base_m1.align = 8;
+    GetUpperBoundFuncPtr base_m1_upper_bound = [](Variable **parent_vars) {
+      int64_t upper_bound = 1;
+      int64_t maxTokens = parent_vars[0]->value;
+      if (maxTokens == -1) {
+        return static_cast<int64_t>(-1);
+      }
+      upper_bound *= maxTokens;
+      return upper_bound;
+    };
+    base_m1.upper_bound = base_m1_upper_bound;
+    base_m1.upper_bound_vars = new Variable * [1];
+    base_m1.upper_bound_vars_size = 1u;
+    base_m1.upper_bound_vars[0] = &maxTokens;
+    base_m1.rel_cons = new Constraint*[1];
+    base_m1.rel_cons_size = 1u;
+    base_m1.rel_cons[0] = &cons0;
+    base_m2.align = 8;
+    GetUpperBoundFuncPtr base_m2_upper_bound = [](Variable **parent_vars) {
+      int64_t upper_bound = 1;
+      int64_t maxTokens = parent_vars[0]->value;
+      if (maxTokens == -1) {
+        return static_cast<int64_t>(-1);
+      }
+      upper_bound *= maxTokens;
+      return upper_bound;
+    };
+    base_m2.upper_bound = base_m2_upper_bound;
+    base_m2.upper_bound_vars = new Variable * [1];
+    base_m2.upper_bound_vars_size = 1u;
+    base_m2.upper_bound_vars[0] = &maxTokens;
+    base_m2.rel_cons = new Constraint*[1];
+    base_m2.rel_cons_size = 1u;
+    base_m2.rel_cons[0] = &cons0;
+    ub_m.align = 8;
+    GetUpperBoundFuncPtr ub_m_upper_bound = [](Variable **parent_vars) {
+      int64_t upper_bound = 1;
+      int64_t base_m1 = parent_vars[0]->value;
+      if (base_m1 == -1) {
+        return static_cast<int64_t>(-1);
+      }
+      upper_bound *= base_m1;
+      return upper_bound;
+    };
+    ub_m.upper_bound = ub_m_upper_bound;
+    ub_m.upper_bound_vars = new Variable * [1];
+    ub_m.upper_bound_vars_size = 1u;
+    ub_m.upper_bound_vars[0] = &base_m1;
+    ub_m.rel_cons = new Constraint*[1];
+    ub_m.rel_cons_size = 1u;
+    ub_m.rel_cons[0] = &cons1;
     AxesReorderSolverInput input;
     input.input_vars = new Variable*[4];
     input.input_vars_size = 4u;
@@ -497,11 +497,11 @@ class TilingCase0Impl : public TilingCaseImpl {
     input.input_vars[3] = &maxTokens;
     input.tiling_vars = new TilingVariable*[5];
     input.tiling_vars_size = 5u;
-    input.tiling_vars[0] = &base_m1;
-    input.tiling_vars[1] = &ub_m;
-    input.tiling_vars[2] = &base_m2;
-    input.tiling_vars[3] = &base_n1;
-    input.tiling_vars[4] = &base_n2;
+    input.tiling_vars[0] = &base_n1;
+    input.tiling_vars[1] = &base_n2;
+    input.tiling_vars[2] = &base_m1;
+    input.tiling_vars[3] = &base_m2;
+    input.tiling_vars[4] = &ub_m;
     input.all_cons_size = 3u;
     input.all_cons = new Constraint*[3];
     input.all_cons[0] = &cons0;
@@ -509,21 +509,21 @@ class TilingCase0Impl : public TilingCaseImpl {
     input.all_cons[2] = &cons2;
     input.local_buffer_vars_size = 5u;
     input.local_buffer_vars = new TilingVariable*[5];
-    input.local_buffer_vars[0] = &base_m1;
-    input.local_buffer_vars[1] = &ub_m;
-    input.local_buffer_vars[2] = &base_m2;
-    input.local_buffer_vars[3] = &base_n1;
-    input.local_buffer_vars[4] = &base_n2;
+    input.local_buffer_vars[0] = &base_n1;
+    input.local_buffer_vars[1] = &base_n2;
+    input.local_buffer_vars[2] = &base_m1;
+    input.local_buffer_vars[3] = &base_m2;
+    input.local_buffer_vars[4] = &ub_m;
     input.core_num = corenum_;
     AxesReorderSolvercase0* solver = new AxesReorderSolvercase0(input);
     if (!solver->Run()) {
         return false;
     }
-    tiling_data.set_base_m1(input.local_buffer_vars[0]->value);
-    tiling_data.set_ub_m(input.local_buffer_vars[1]->value);
-    tiling_data.set_base_m2(input.local_buffer_vars[2]->value);
-    tiling_data.set_base_n1(input.local_buffer_vars[3]->value);
-    tiling_data.set_base_n2(input.local_buffer_vars[4]->value);
+    tiling_data.set_base_n1(input.local_buffer_vars[0]->value);
+    tiling_data.set_base_n2(input.local_buffer_vars[1]->value);
+    tiling_data.set_base_m1(input.local_buffer_vars[2]->value);
+    tiling_data.set_base_m2(input.local_buffer_vars[3]->value);
+    tiling_data.set_ub_m(input.local_buffer_vars[4]->value);
     return true;
   }
 
@@ -567,14 +567,14 @@ class TilingCase0Impl : public TilingCaseImpl {
   void UpdateAxesTilingData(FFNTilingData& tiling_data) {
     tiling_data.set_ub_m_loop_num(((tiling_data.get_base_m1() + tiling_data.get_ub_m()) - 1) / tiling_data.get_ub_m());
     tiling_data.set_base_m1_loop_num(((tiling_data.get_maxTokens() + tiling_data.get_base_m1()) - 1) / tiling_data.get_base_m1());
-    tiling_data.set_base_m2_loop_num(((tiling_data.get_maxTokens() + tiling_data.get_base_m2()) - 1) / tiling_data.get_base_m2());
     tiling_data.set_base_n1_loop_num(((tiling_data.get_N1() + tiling_data.get_base_n1()) - 1) / tiling_data.get_base_n1());
     tiling_data.set_base_n2_loop_num(((tiling_data.get_N2() + tiling_data.get_base_n2()) - 1) / tiling_data.get_base_n2());
+    tiling_data.set_base_m2_loop_num(((tiling_data.get_maxTokens() + tiling_data.get_base_m2()) - 1) / tiling_data.get_base_m2());
     tiling_data.set_ub_m_tail_size((tiling_data.get_base_m1() % tiling_data.get_ub_m()) == 0 ? tiling_data.get_ub_m() : (tiling_data.get_base_m1() % tiling_data.get_ub_m()));
     tiling_data.set_base_m1_tail_size((tiling_data.get_maxTokens() % tiling_data.get_base_m1()) == 0 ? tiling_data.get_base_m1() : (tiling_data.get_maxTokens() % tiling_data.get_base_m1()));
-    tiling_data.set_base_m2_tail_size((tiling_data.get_maxTokens() % tiling_data.get_base_m2()) == 0 ? tiling_data.get_base_m2() : (tiling_data.get_maxTokens() % tiling_data.get_base_m2()));
     tiling_data.set_base_n1_tail_size((tiling_data.get_N1() % tiling_data.get_base_n1()) == 0 ? tiling_data.get_base_n1() : (tiling_data.get_N1() % tiling_data.get_base_n1()));
     tiling_data.set_base_n2_tail_size((tiling_data.get_N2() % tiling_data.get_base_n2()) == 0 ? tiling_data.get_base_n2() : (tiling_data.get_N2() % tiling_data.get_base_n2()));
+    tiling_data.set_base_m2_tail_size((tiling_data.get_maxTokens() % tiling_data.get_base_m2()) == 0 ? tiling_data.get_base_m2() : (tiling_data.get_maxTokens() % tiling_data.get_base_m2()));
     tiling_data.set_base_m1_tail_tile_ub_m_loop_num(((tiling_data.get_base_m1_tail_size() + tiling_data.get_ub_m()) - 1) / tiling_data.get_ub_m());
     tiling_data.set_base_m1_tail_tile_ub_m_tail_size((tiling_data.get_base_m1_tail_size() % tiling_data.get_ub_m()) == 0 ? tiling_data.get_ub_m() : (tiling_data.get_base_m1_tail_size() % tiling_data.get_ub_m()));
   }

@@ -346,13 +346,13 @@ class TilingCase1Impl : public TilingCaseImpl {
     n_size.value = tiling_data.get_n_size();
     Variable block_dim;
     block_dim.value = 0;
-    TilingVariable tilem_size;
-    TilingVariable basem_size;
     TilingVariable tilen_size;
-    TilingVariable basen_size;
+    TilingVariable tilem_size;
     TilingVariable stepka_size;
     TilingVariable stepkb_size;
     TilingVariable basek_size;
+    TilingVariable basen_size;
+    TilingVariable basem_size;
     int64_t l1_size = tiling_data.get_l1_size();
     Constraint cons0;
     auto cons0Eval = [](TilingVariable **rel_tiling_vars, Variable **rel_in_shapes, int32_t rel_hw_spec) {
@@ -481,43 +481,6 @@ class TilingCase1Impl : public TilingCaseImpl {
     cons7.rel_in_shapes[0] = &k_size;
     cons7.type = ConstraintType::LB_MIXED;
     cons7.eval = cons7Eval;
-    tilem_size.align = 16;
-    GetUpperBoundFuncPtr tilem_size_upper_bound = [](Variable **parent_vars) {
-      int64_t upper_bound = 1;
-      int64_t m_size = parent_vars[0]->value;
-      if (m_size == -1) {
-        return static_cast<int64_t>(-1);
-      }
-      upper_bound *= m_size;
-      return upper_bound;
-    };
-    tilem_size.upper_bound = tilem_size_upper_bound;
-    tilem_size.upper_bound_vars = new Variable * [1];
-    tilem_size.upper_bound_vars_size = 1u;
-    tilem_size.upper_bound_vars[0] = &m_size;
-    tilem_size.rel_cons = new Constraint*[2];
-    tilem_size.rel_cons_size = 2u;
-    tilem_size.rel_cons[0] = &cons1;
-    tilem_size.rel_cons[1] = &cons5;
-    basem_size.align = 16;
-    GetUpperBoundFuncPtr basem_size_upper_bound = [](Variable **parent_vars) {
-      int64_t upper_bound = 1;
-      int64_t tilem_size = parent_vars[0]->value;
-      if (tilem_size == -1) {
-        return static_cast<int64_t>(-1);
-      }
-      upper_bound *= tilem_size;
-      return upper_bound;
-    };
-    basem_size.upper_bound = basem_size_upper_bound;
-    basem_size.upper_bound_vars = new Variable * [1];
-    basem_size.upper_bound_vars_size = 1u;
-    basem_size.upper_bound_vars[0] = &tilem_size;
-    basem_size.rel_cons = new Constraint*[3];
-    basem_size.rel_cons_size = 3u;
-    basem_size.rel_cons[0] = &cons0;
-    basem_size.rel_cons[1] = &cons2;
-    basem_size.rel_cons[2] = &cons4;
     tilen_size.align = 16;
     GetUpperBoundFuncPtr tilen_size_upper_bound = [](Variable **parent_vars) {
       int64_t upper_bound = 1;
@@ -536,25 +499,24 @@ class TilingCase1Impl : public TilingCaseImpl {
     tilen_size.rel_cons_size = 2u;
     tilen_size.rel_cons[0] = &cons1;
     tilen_size.rel_cons[1] = &cons6;
-    basen_size.align = 16;
-    GetUpperBoundFuncPtr basen_size_upper_bound = [](Variable **parent_vars) {
+    tilem_size.align = 16;
+    GetUpperBoundFuncPtr tilem_size_upper_bound = [](Variable **parent_vars) {
       int64_t upper_bound = 1;
-      int64_t tilen_size = parent_vars[0]->value;
-      if (tilen_size == -1) {
+      int64_t m_size = parent_vars[0]->value;
+      if (m_size == -1) {
         return static_cast<int64_t>(-1);
       }
-      upper_bound *= tilen_size;
+      upper_bound *= m_size;
       return upper_bound;
     };
-    basen_size.upper_bound = basen_size_upper_bound;
-    basen_size.upper_bound_vars = new Variable * [1];
-    basen_size.upper_bound_vars_size = 1u;
-    basen_size.upper_bound_vars[0] = &tilen_size;
-    basen_size.rel_cons = new Constraint*[3];
-    basen_size.rel_cons_size = 3u;
-    basen_size.rel_cons[0] = &cons0;
-    basen_size.rel_cons[1] = &cons3;
-    basen_size.rel_cons[2] = &cons4;
+    tilem_size.upper_bound = tilem_size_upper_bound;
+    tilem_size.upper_bound_vars = new Variable * [1];
+    tilem_size.upper_bound_vars_size = 1u;
+    tilem_size.upper_bound_vars[0] = &m_size;
+    tilem_size.rel_cons = new Constraint*[2];
+    tilem_size.rel_cons_size = 2u;
+    tilem_size.rel_cons[0] = &cons1;
+    tilem_size.rel_cons[1] = &cons5;
     stepka_size.align = 256;
     GetUpperBoundFuncPtr stepka_size_upper_bound = [](Variable **parent_vars) {
       int64_t upper_bound = 1;
@@ -608,6 +570,44 @@ class TilingCase1Impl : public TilingCaseImpl {
     basek_size.rel_cons_size = 2u;
     basek_size.rel_cons[0] = &cons2;
     basek_size.rel_cons[1] = &cons3;
+    basen_size.align = 16;
+    GetUpperBoundFuncPtr basen_size_upper_bound = [](Variable **parent_vars) {
+      int64_t upper_bound = 1;
+      int64_t tilen_size = parent_vars[0]->value;
+      if (tilen_size == -1) {
+        return static_cast<int64_t>(-1);
+      }
+      upper_bound *= tilen_size;
+      return upper_bound;
+    };
+    basen_size.upper_bound = basen_size_upper_bound;
+    basen_size.upper_bound_vars = new Variable * [1];
+    basen_size.upper_bound_vars_size = 1u;
+    basen_size.upper_bound_vars[0] = &tilen_size;
+    basen_size.rel_cons = new Constraint*[3];
+    basen_size.rel_cons_size = 3u;
+    basen_size.rel_cons[0] = &cons0;
+    basen_size.rel_cons[1] = &cons3;
+    basen_size.rel_cons[2] = &cons4;
+    basem_size.align = 16;
+    GetUpperBoundFuncPtr basem_size_upper_bound = [](Variable **parent_vars) {
+      int64_t upper_bound = 1;
+      int64_t tilem_size = parent_vars[0]->value;
+      if (tilem_size == -1) {
+        return static_cast<int64_t>(-1);
+      }
+      upper_bound *= tilem_size;
+      return upper_bound;
+    };
+    basem_size.upper_bound = basem_size_upper_bound;
+    basem_size.upper_bound_vars = new Variable * [1];
+    basem_size.upper_bound_vars_size = 1u;
+    basem_size.upper_bound_vars[0] = &tilem_size;
+    basem_size.rel_cons = new Constraint*[3];
+    basem_size.rel_cons_size = 3u;
+    basem_size.rel_cons[0] = &cons0;
+    basem_size.rel_cons[1] = &cons2;
+    basem_size.rel_cons[2] = &cons4;
     AxesReorderSolverInput input;
     input.input_vars = new Variable*[4];
     input.input_vars_size = 4u;
@@ -617,13 +617,13 @@ class TilingCase1Impl : public TilingCaseImpl {
     input.input_vars[3] = &block_dim;
     input.tiling_vars = new TilingVariable*[7];
     input.tiling_vars_size = 7u;
-    input.tiling_vars[0] = &tilem_size;
-    input.tiling_vars[1] = &basem_size;
-    input.tiling_vars[2] = &tilen_size;
-    input.tiling_vars[3] = &basen_size;
-    input.tiling_vars[4] = &stepka_size;
-    input.tiling_vars[5] = &stepkb_size;
-    input.tiling_vars[6] = &basek_size;
+    input.tiling_vars[0] = &tilen_size;
+    input.tiling_vars[1] = &tilem_size;
+    input.tiling_vars[2] = &stepka_size;
+    input.tiling_vars[3] = &stepkb_size;
+    input.tiling_vars[4] = &basek_size;
+    input.tiling_vars[5] = &basen_size;
+    input.tiling_vars[6] = &basem_size;
     input.all_cons_size = 8u;
     input.all_cons = new Constraint*[8];
     input.all_cons[0] = &cons0;
@@ -636,25 +636,25 @@ class TilingCase1Impl : public TilingCaseImpl {
     input.all_cons[7] = &cons7;
     input.local_buffer_vars_size = 7u;
     input.local_buffer_vars = new TilingVariable*[7];
-    input.local_buffer_vars[0] = &tilem_size;
-    input.local_buffer_vars[1] = &basem_size;
-    input.local_buffer_vars[2] = &tilen_size;
-    input.local_buffer_vars[3] = &basen_size;
-    input.local_buffer_vars[4] = &stepka_size;
-    input.local_buffer_vars[5] = &stepkb_size;
-    input.local_buffer_vars[6] = &basek_size;
+    input.local_buffer_vars[0] = &tilen_size;
+    input.local_buffer_vars[1] = &tilem_size;
+    input.local_buffer_vars[2] = &stepka_size;
+    input.local_buffer_vars[3] = &stepkb_size;
+    input.local_buffer_vars[4] = &basek_size;
+    input.local_buffer_vars[5] = &basen_size;
+    input.local_buffer_vars[6] = &basem_size;
     input.core_num = corenum_;
     AxesReorderSolvercase1* solver = new AxesReorderSolvercase1(input);
     if (!solver->Run()) {
         return false;
     }
-    tiling_data.set_tilem_size(input.local_buffer_vars[0]->value);
-    tiling_data.set_basem_size(input.local_buffer_vars[1]->value);
-    tiling_data.set_tilen_size(input.local_buffer_vars[2]->value);
-    tiling_data.set_basen_size(input.local_buffer_vars[3]->value);
-    tiling_data.set_stepka_size(input.local_buffer_vars[4]->value);
-    tiling_data.set_stepkb_size(input.local_buffer_vars[5]->value);
-    tiling_data.set_basek_size(input.local_buffer_vars[6]->value);
+    tiling_data.set_tilen_size(input.local_buffer_vars[0]->value);
+    tiling_data.set_tilem_size(input.local_buffer_vars[1]->value);
+    tiling_data.set_stepka_size(input.local_buffer_vars[2]->value);
+    tiling_data.set_stepkb_size(input.local_buffer_vars[3]->value);
+    tiling_data.set_basek_size(input.local_buffer_vars[4]->value);
+    tiling_data.set_basen_size(input.local_buffer_vars[5]->value);
+    tiling_data.set_basem_size(input.local_buffer_vars[6]->value);
     return true;
   }
 
@@ -712,27 +712,27 @@ class TilingCase1Impl : public TilingCaseImpl {
 
   void UpdateAxesTilingData(MMTilingData& tiling_data) {
     tiling_data.set_tilen_loop_num(((tiling_data.get_n_size() + tiling_data.get_tilen_size()) - 1) / tiling_data.get_tilen_size());
-    tiling_data.set_stepka_loop_num(((tiling_data.get_k_size() + tiling_data.get_stepka_size()) - 1) / tiling_data.get_stepka_size());
-    tiling_data.set_stepkb_loop_num(((tiling_data.get_stepka_size() + tiling_data.get_stepkb_size()) - 1) / tiling_data.get_stepkb_size());
-    tiling_data.set_basek_loop_num(((tiling_data.get_stepkb_size() + tiling_data.get_basek_size()) - 1) / tiling_data.get_basek_size());
-    tiling_data.set_basen_loop_num(((tiling_data.get_tilen_size() + tiling_data.get_basen_size()) - 1) / tiling_data.get_basen_size());
     tiling_data.set_tilem_loop_num(((tiling_data.get_m_size() + tiling_data.get_tilem_size()) - 1) / tiling_data.get_tilem_size());
+    tiling_data.set_basek_loop_num(((tiling_data.get_stepkb_size() + tiling_data.get_basek_size()) - 1) / tiling_data.get_basek_size());
     tiling_data.set_basem_loop_num(((tiling_data.get_tilem_size() + tiling_data.get_basem_size()) - 1) / tiling_data.get_basem_size());
-    tiling_data.set_basen_tail_size((tiling_data.get_tilen_size() % tiling_data.get_basen_size()) == 0 ? tiling_data.get_basen_size() : (tiling_data.get_tilen_size() % tiling_data.get_basen_size()));
-    tiling_data.set_stepka_tail_size((tiling_data.get_k_size() % tiling_data.get_stepka_size()) == 0 ? tiling_data.get_stepka_size() : (tiling_data.get_k_size() % tiling_data.get_stepka_size()));
-    tiling_data.set_stepkb_tail_size((tiling_data.get_stepka_size() % tiling_data.get_stepkb_size()) == 0 ? tiling_data.get_stepkb_size() : (tiling_data.get_stepka_size() % tiling_data.get_stepkb_size()));
-    tiling_data.set_basek_tail_size((tiling_data.get_stepkb_size() % tiling_data.get_basek_size()) == 0 ? tiling_data.get_basek_size() : (tiling_data.get_stepkb_size() % tiling_data.get_basek_size()));
-    tiling_data.set_basem_tail_size((tiling_data.get_tilem_size() % tiling_data.get_basem_size()) == 0 ? tiling_data.get_basem_size() : (tiling_data.get_tilem_size() % tiling_data.get_basem_size()));
-    tiling_data.set_tilen_tail_size((tiling_data.get_n_size() % tiling_data.get_tilen_size()) == 0 ? tiling_data.get_tilen_size() : (tiling_data.get_n_size() % tiling_data.get_tilen_size()));
+    tiling_data.set_stepkb_loop_num(((tiling_data.get_stepka_size() + tiling_data.get_stepkb_size()) - 1) / tiling_data.get_stepkb_size());
+    tiling_data.set_stepka_loop_num(((tiling_data.get_k_size() + tiling_data.get_stepka_size()) - 1) / tiling_data.get_stepka_size());
+    tiling_data.set_basen_loop_num(((tiling_data.get_tilen_size() + tiling_data.get_basen_size()) - 1) / tiling_data.get_basen_size());
     tiling_data.set_tilem_tail_size((tiling_data.get_m_size() % tiling_data.get_tilem_size()) == 0 ? tiling_data.get_tilem_size() : (tiling_data.get_m_size() % tiling_data.get_tilem_size()));
+    tiling_data.set_basek_tail_size((tiling_data.get_stepkb_size() % tiling_data.get_basek_size()) == 0 ? tiling_data.get_basek_size() : (tiling_data.get_stepkb_size() % tiling_data.get_basek_size()));
+    tiling_data.set_tilen_tail_size((tiling_data.get_n_size() % tiling_data.get_tilen_size()) == 0 ? tiling_data.get_tilen_size() : (tiling_data.get_n_size() % tiling_data.get_tilen_size()));
+    tiling_data.set_stepkb_tail_size((tiling_data.get_stepka_size() % tiling_data.get_stepkb_size()) == 0 ? tiling_data.get_stepkb_size() : (tiling_data.get_stepka_size() % tiling_data.get_stepkb_size()));
+    tiling_data.set_basem_tail_size((tiling_data.get_tilem_size() % tiling_data.get_basem_size()) == 0 ? tiling_data.get_basem_size() : (tiling_data.get_tilem_size() % tiling_data.get_basem_size()));
+    tiling_data.set_stepka_tail_size((tiling_data.get_k_size() % tiling_data.get_stepka_size()) == 0 ? tiling_data.get_stepka_size() : (tiling_data.get_k_size() % tiling_data.get_stepka_size()));
+    tiling_data.set_basen_tail_size((tiling_data.get_tilen_size() % tiling_data.get_basen_size()) == 0 ? tiling_data.get_basen_size() : (tiling_data.get_tilen_size() % tiling_data.get_basen_size()));
     tiling_data.set_tilem_tail_tile_basem_loop_num(((tiling_data.get_tilem_tail_size() + tiling_data.get_basem_size()) - 1) / tiling_data.get_basem_size());
-    tiling_data.set_stepkb_tail_tile_basek_loop_num(((tiling_data.get_stepkb_tail_size() + tiling_data.get_basek_size()) - 1) / tiling_data.get_basek_size());
     tiling_data.set_tilen_tail_tile_basen_loop_num(((tiling_data.get_tilen_tail_size() + tiling_data.get_basen_size()) - 1) / tiling_data.get_basen_size());
     tiling_data.set_stepka_tail_tile_stepkb_loop_num(((tiling_data.get_stepka_tail_size() + tiling_data.get_stepkb_size()) - 1) / tiling_data.get_stepkb_size());
-    tiling_data.set_stepkb_tail_tile_basek_tail_size((tiling_data.get_stepkb_tail_size() % tiling_data.get_basek_size()) == 0 ? tiling_data.get_basek_size() : (tiling_data.get_stepkb_tail_size() % tiling_data.get_basek_size()));
-    tiling_data.set_tilem_tail_tile_basem_tail_size((tiling_data.get_tilem_tail_size() % tiling_data.get_basem_size()) == 0 ? tiling_data.get_basem_size() : (tiling_data.get_tilem_tail_size() % tiling_data.get_basem_size()));
-    tiling_data.set_stepka_tail_tile_stepkb_tail_size((tiling_data.get_stepka_tail_size() % tiling_data.get_stepkb_size()) == 0 ? tiling_data.get_stepkb_size() : (tiling_data.get_stepka_tail_size() % tiling_data.get_stepkb_size()));
+    tiling_data.set_stepkb_tail_tile_basek_loop_num(((tiling_data.get_stepkb_tail_size() + tiling_data.get_basek_size()) - 1) / tiling_data.get_basek_size());
     tiling_data.set_tilen_tail_tile_basen_tail_size((tiling_data.get_tilen_tail_size() % tiling_data.get_basen_size()) == 0 ? tiling_data.get_basen_size() : (tiling_data.get_tilen_tail_size() % tiling_data.get_basen_size()));
+    tiling_data.set_stepka_tail_tile_stepkb_tail_size((tiling_data.get_stepka_tail_size() % tiling_data.get_stepkb_size()) == 0 ? tiling_data.get_stepkb_size() : (tiling_data.get_stepka_tail_size() % tiling_data.get_stepkb_size()));
+    tiling_data.set_tilem_tail_tile_basem_tail_size((tiling_data.get_tilem_tail_size() % tiling_data.get_basem_size()) == 0 ? tiling_data.get_basem_size() : (tiling_data.get_tilem_tail_size() % tiling_data.get_basem_size()));
+    tiling_data.set_stepkb_tail_tile_basek_tail_size((tiling_data.get_stepkb_tail_size() % tiling_data.get_basek_size()) == 0 ? tiling_data.get_basek_size() : (tiling_data.get_stepkb_tail_size() % tiling_data.get_basek_size()));
   }
 
   void SetQ1(MMTilingData &tiling_data) {

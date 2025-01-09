@@ -1697,7 +1697,7 @@ TEST_F(TestGenAddLayerNormalModelInfo, case0)
   ret = std::system(std::string("cp -r ").append(TOP_DIR).append("/test/st/testcase/stub/register ./ -f").c_str());
   EXPECT_EQ(ret, 0);
 
-  ret = std::system("g++ tiling_func_main_add_layer_norm.cpp AddLayerNorm_tiling_func.cpp -o tiling_func_main_add_layer_norm -I ./");
+  ret = std::system("g++ tiling_func_main_add_layer_norm.cpp AddLayerNorm_tiling_func.cpp -o tiling_func_main_add_layer_norm -I ./ -DSTUB_LOG");
   EXPECT_EQ(ret, 0);
 
   ret = std::system("./tiling_func_main_add_layer_norm");
@@ -1753,7 +1753,7 @@ TEST_F(TestGenAddLayerNormalModelInfo, case_axes_reorder)
   ret = std::system(std::string("cp -r ").append(TOP_DIR).append("/test/st/testcase/stub/register ./ -f").c_str());
   EXPECT_EQ(ret, 0);
 
-  ret = std::system("g++ tiling_func_main_add_layer_norm.cpp AddLayerNorm_tiling_func.cpp -o tiling_func_main_add_layer_norm -I ./");
+  ret = std::system("g++ tiling_func_main_add_layer_norm.cpp AddLayerNorm_tiling_func.cpp -o tiling_func_main_add_layer_norm -I ./ -DSTUB_LOG");
   EXPECT_EQ(ret, 0);
 
   ret = std::system("./tiling_func_main_add_layer_norm");
