@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from threading import Thread
 from typing import Any, Dict, List, Optional, Union, Tuple
 from llm_datadist.utils import log
-from llm_datadist.utils.utils import check_isinstance, check_list_uint64, check_uint64
+from llm_datadist.utils.utils import check_isinstance, check_list_uint64, check_uint64, check_uint32
 from llm_datadist.configs import LLMReq
 from llm_datadist.status import LLMException, LLMStatusCode, raise_if_false, code_2_status, raise_if_true
 from llm_datadist.data_type import DataType, python_dtype_2_dwrapper_dtype
@@ -309,6 +309,12 @@ def transfer_cache_async(params: TransferCacheParameters,
 
 
 def layer_range_to_tensor_indices(src_layer_range: range, dst_layer_range: range):
+    check_isinstance("src_layer_range", src_layer_range, range)
+    check_isinstance("dst_layer_range", dst_layer_range, range)
+    raise_if_true((src_layer_range is not None) and (src_layer_range.step != 1),
+                  'param check failed, src_layer_range step must be 1.')
+    raise_if_true((dst_layer_range is not None) and (dst_layer_range.step != 1),
+                  'param check failed, dst_layer_range step must be 1.')
     src_layer_indices = [] if src_layer_range is None else list(src_layer_range)
     dst_layer_indices = [] if dst_layer_range is None else list(dst_layer_range)
 
@@ -316,12 +322,20 @@ def layer_range_to_tensor_indices(src_layer_range: range, dst_layer_range: range
     one_layer_tensor_num = 2
     src_tensor_indices = []
     if len(src_layer_indices) != 0:
+        raise_if_true(src_layer_indices[0] < 0, "src_layer_range is invalid, the start value:{0} is < 0",
+                      src_layer_indices[0])
+        check_uint32('src_layer_range', src_layer_indices[0])
+        check_uint32('src_layer_range', src_layer_indices[-1])
         src_tensor_start_index = src_layer_indices[0] * one_layer_tensor_num
         for i in range(len(src_layer_indices) * one_layer_tensor_num):
             src_tensor_indices.append(src_tensor_start_index + i)
 
     dst_tensor_indices = []
     if len(dst_layer_indices) != 0:
+        raise_if_true(dst_layer_indices[0] < 0, "dst_layer_range is invalid, the start value:{0} is < 0",
+                      dst_layer_indices[0])
+        check_uint32('dst_layer_range', dst_layer_indices[0])
+        check_uint32('dst_layer_range', dst_layer_indices[-1])
         dst_tensor_start_index = dst_layer_indices[0] * one_layer_tensor_num
         for i in range(len(dst_layer_indices) * one_layer_tensor_num):
             dst_tensor_indices.append(dst_tensor_start_index + i)
