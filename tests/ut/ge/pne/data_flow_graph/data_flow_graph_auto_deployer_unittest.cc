@@ -280,7 +280,7 @@ TEST_F(DataFlowGraphAutoDeployerTest, DataFlowGraphAutoDeployer_with_deploy_conf
         "deploy_info": [
           {
             "flow_node_name":"node0",
-            "logic_device_id":"0:0:0:0,0:0:1:0"
+            "logic_device_id":"0:0:1:0,0:0:0:0"
           }
         ]
       })";
@@ -480,7 +480,7 @@ TEST_F(DataFlowGraphAutoDeployerTest, DataFlowGraphAutoDeployer_with_redundant_d
         "batch_deploy_info": [
           {
             "flow_node_list":["node0"],
-            "logic_device_list":"0:0:0:0,0:0:1:0",
+            "logic_device_list":"0:0:1:0,0:0:0:0",
             "redundant_logic_device_list":"0:0:2:0"
           }
         ],

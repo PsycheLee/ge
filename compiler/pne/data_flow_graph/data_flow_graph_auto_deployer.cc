@@ -502,7 +502,7 @@ Status DataFlowGraphAutoDeployer::GetSortedLogicDeviceIds(const std::string &ori
     }
     resolved_logic_device_id_list.append(logic_device_id);
   }
-  GELOGI("logic device ist [%s] to [%s]", origin_logic_device_id_list.c_str(), resolved_logic_device_id_list.c_str());
+  GELOGI("logic device list [%s] to [%s]", origin_logic_device_id_list.c_str(), resolved_logic_device_id_list.c_str());
   return SUCCESS;
 }
 
@@ -591,14 +591,13 @@ Status DataFlowGraphAutoDeployer::GetConfigDeployInfo(
                                                       deploy_config.dynamic_schedule_enable),
                     "Get deploy logic device from batch info failed in file[%s].", deploy_info_str.c_str());
   if (!deploy_config.keep_logic_device_order) {
-    for (const auto &deploy_info : deploy_config.deploy_info_list) {
+    for (auto &deploy_logic_device : deploy_logic_device_map) {
       std::string resolved_logic_device_id_list;
-      GE_CHK_STATUS_RET(GetSortedLogicDeviceIds(deploy_logic_device_map[deploy_info.flow_node_name].first,
+      GE_CHK_STATUS_RET(GetSortedLogicDeviceIds(deploy_logic_device.second.first,
                         resolved_logic_device_id_list),
-                        "GetSortedLogicDeviceIds failed, flow node [%s], logic_device_list[%s]",
-                        deploy_info.flow_node_name.c_str(),
-                        deploy_logic_device_map[deploy_info.flow_node_name].first.c_str());
-      deploy_logic_device_map[deploy_info.flow_node_name].first = resolved_logic_device_id_list;
+                        "GetSortedLogicDeviceIds failed, logic_device_list[%s]",
+                        deploy_logic_device.second.first.c_str());
+      deploy_logic_device.second.first = resolved_logic_device_id_list;
     }
   }
   GE_CHK_STATUS_RET(CheckAndProcessMemCfg(deploy_config.mem_size_cfg, logic_device_ids, device_id_to_mem_cfg),
