@@ -2191,7 +2191,7 @@ Status GraphMemoryAssigner::CheckOffset() const {
         max_offset = type_2_offset.second.mem_offset_;
       }
     }
-    GELOGI("set max feature offset  %zu for memory reuse checker", max_offset);
+    GELOGI("set max feature offset %zu for memory reuse checker", max_offset);
     reuse_checker->SetMaxOffset(max_offset);
     GE_ASSERT_SUCCESS(reuse_checker->Check());
     mem_assigner_->ReuseCheckerDeInit();
