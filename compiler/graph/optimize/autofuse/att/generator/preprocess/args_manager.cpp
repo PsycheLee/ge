@@ -69,7 +69,7 @@ bool ArgsManager::ReplaceVars(ExprExprMap &replaced_vars, ExprExprMap &replaceme
   return true;
 }
 
-VarInfo &SetSizeInfo(VarInfo &info, const SymVarInfoPtr &var_info, const AttAxisPtr &arg_axis) {
+VarInfo &ArgsManager::SetSizeInfo(VarInfo &info, const SymVarInfoPtr &var_info, const AttAxis *arg_axis) {
   info.align = var_info->align;
   info.scopes = var_info->related_scope;
   if (var_info->max_value != nullptr) {
@@ -96,7 +96,7 @@ VarInfo &SetSizeInfo(VarInfo &info, const SymVarInfoPtr &var_info, const AttAxis
   return info;
 }
 
-VarInfo &SetInitSize(VarInfo &info, const bool is_last) {
+VarInfo &ArgsManager::SetInitSize(VarInfo &info, const bool is_last) {
   // const 初始值就是变量的值本身
   if (info.is_const_var) {
     info.init_value = CreateExpr(static_cast<int32_t>(info.const_value));
@@ -136,7 +136,7 @@ bool SplitVars(const AttAxisPtr &arg_axis, ExprInfoMap &var_infos) {
   return false;
 }
 
-VarInfo GetNaiveVarInfo(const AttAxisPtr &arg_axis) {
+VarInfo ArgsManager::GetNaiveVarInfo(const AttAxis *arg_axis) {
   // 内部接口，生成变量替换前的varInfo。arg_axis是否为空由外部判断。
   VarInfo info;
   if (arg_axis->size == nullptr) {
@@ -182,7 +182,7 @@ VarInfo GetNaiveVarInfo(const AttAxisPtr &arg_axis) {
   return info;
 }
 
-ExprInfoMap GetOrigVarInfos(const ModelInfo &model_info) {
+ExprInfoMap ArgsManager::GetOrigVarInfos(const ModelInfo &model_info) {
   ExprInfoMap expr_var_map;
   for (const auto &arg_axis : model_info.arg_list) {
     if ((arg_axis == nullptr) || (arg_axis->size == nullptr)) {
@@ -193,7 +193,7 @@ ExprInfoMap GetOrigVarInfos(const ModelInfo &model_info) {
     if (SplitVars(arg_axis, expr_var_map)) {
       continue;
     }
-    auto var_info = GetNaiveVarInfo(arg_axis);
+    auto var_info = GetNaiveVarInfo(arg_axis.get());
     expr_var_map.emplace(arg_axis->size->symbol_expr, var_info);
   }
   // 设置变量相关的等式与不等式
@@ -229,14 +229,14 @@ bool GetNewVarsInExpr(const Expr &expr, const ExprExprMap &new_expr_replacements
 }
 
 // 把表达式中的替换后变量替换成替换前的变量。例如new_B = B / max(16, 128*2^new_A) -> new_B = B / max(16, A)
-void ReplaceNewExpr(ExprExprMap &new_expr_replacements) {
+void ArgsManager::ReplaceNewExpr(ExprExprMap &new_expr_replacements) {
   for (auto &new_expr_replace : new_expr_replacements) {
     auto &new_var = new_expr_replace.first;
     auto &new_var_expr = new_expr_replace.second;
     std::vector<Expr> expr_args;
     while (GetNewVarsInExpr(new_var_expr, new_expr_replacements, expr_args)) {
       std::map<Expr, Expr> replace_vars;
-      for (auto arg : expr_args) {
+      for (const auto &arg : expr_args) {
         replace_vars.emplace(arg, new_expr_replacements[arg]);
       }
       new_var_expr = new_var_expr->Replace(replace_vars);

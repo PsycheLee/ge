@@ -148,7 +148,7 @@ std::string StrAlign(const std::string &var, const std::string &align) {
   return aligned_expr.str();
 }
 
-Status GetOneParentAxesTilingDataSize(const AttAxisPtr &parent_size, std::string &result) {
+Status GetOneParentAxesTilingDataSize(const AttAxis *parent_size, std::string &result) {
   std::unordered_set<std::string> parent_contain_vars;
   ATT_CHECK_NOTNULL(parent_size->size);
   ATT_CHECK_NOTNULL(parent_size->size->symbol_expr);
@@ -194,9 +194,9 @@ std::string GetSplitTailPrefix(const std::string &from_axis_name, const AttAxisP
   return tail_prefix;
 }
 
-bool IsAxis1DependAxis2(const AttAxisPtr &axis1, const AttAxisPtr &axis2) {
+bool IsAxis1DependAxis2(const AttAxis *axis1, const AttAxis *axis2) {
   std::unordered_set<AttAxisPtr> visited;
-  for (const auto &parent_axis : axis1->from_axis) {
+  for (const auto parent_axis : axis1->from_axis) {
     if (parent_axis->name == axis2->name) {
       return true;
     }
@@ -409,8 +409,9 @@ void AxesTilingDataGen::MakeSureParentAxesFirst() {
   for (const auto &axis : model_info_.arg_list) {
     ordered_axes.emplace_back(axis);
   }
-  std::sort(ordered_axes.begin(), ordered_axes.end(),
-            [](const AttAxisPtr &axis1, const AttAxisPtr &axis2) -> bool { return IsAxis1DependAxis2(axis1, axis2); });
+  std::sort(ordered_axes.begin(), ordered_axes.end(), [](const AttAxisPtr &axis1, const AttAxisPtr &axis2) -> bool {
+    return IsAxis1DependAxis2(axis1.get(), axis2.get());
+  });
   std::stringstream ss;
   for (const auto &ordered_axis : ordered_axes) {
     ordered_axes_names_.emplace_back(ordered_axis->name);

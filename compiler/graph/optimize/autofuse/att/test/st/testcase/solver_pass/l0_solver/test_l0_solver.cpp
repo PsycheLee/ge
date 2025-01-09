@@ -116,7 +116,6 @@ TEST_F(TestL0SolverSt, TEST_CASE_01)
   input.l0_vars[2] = K;
   input.size = 3;
   input.core_num = 24;
-  uint32_t *best_value = new uint32_t[input.size];
   solver = MockStL0TileSolver(input);
   solver.SetL0A(64 * 1024);
   solver.SetL0B(64 * 1024);
@@ -127,6 +126,7 @@ TEST_F(TestL0SolverSt, TEST_CASE_01)
   EXPECT_EQ(output[0], 16);
   EXPECT_EQ(output[1], 256);
   EXPECT_EQ(output[2], 64);
+  delete[] input.l0_vars;
 }
 
 TEST_F(TestL0SolverSt, TEST_CASE_02)
@@ -157,7 +157,6 @@ TEST_F(TestL0SolverSt, TEST_CASE_02)
   input.l0_vars[2] = K;
   input.size = 3;
   input.core_num = 24;
-  uint32_t *best_value = new uint32_t[input.size];
   solver = MockStL0TileSolver(input);
   solver.SetL0A(64 * 1024);
   solver.SetL0B(64 * 1024);
@@ -168,6 +167,7 @@ TEST_F(TestL0SolverSt, TEST_CASE_02)
   EXPECT_EQ(output[0], 128);
   EXPECT_EQ(output[1], 256);
   EXPECT_EQ(output[2], 64);
+  delete[] input.l0_vars;
 }
 
 
@@ -199,7 +199,6 @@ TEST_F(TestL0SolverSt, TEST_CASE_03)
   input.l0_vars[2] = K;
   input.size = 3;
   input.core_num = 24;
-  uint32_t *best_value = new uint32_t[input.size];
   solver = MockStL0TileSolver(input);
   solver.SetL0A(64 * 1024);
   solver.SetL0B(64 * 1024);
@@ -210,6 +209,7 @@ TEST_F(TestL0SolverSt, TEST_CASE_03)
   EXPECT_EQ(output[0], 16);
   EXPECT_EQ(output[1], 16);
   EXPECT_EQ(output[2], 16);
+  delete[] input.l0_vars;
 }
 
 TEST_F(TestL0SolverSt, TEST_CASE_04)
@@ -240,7 +240,6 @@ TEST_F(TestL0SolverSt, TEST_CASE_04)
   input.l0_vars[2] = K;
   input.size = 3;
   input.core_num = 24;
-  uint32_t *best_value = new uint32_t[input.size];
   solver = MockStL0TileSolver(input);
   solver.SetL0A(64 * 1024);
   solver.SetL0B(64 * 1024);
@@ -251,6 +250,7 @@ TEST_F(TestL0SolverSt, TEST_CASE_04)
   EXPECT_EQ(output[0], 16);
   EXPECT_EQ(output[1], 16);
   EXPECT_EQ(output[2], 16);
+  delete[] input.l0_vars;
 }
 
 TEST_F(TestL0SolverSt, TEST_CASE_05)
@@ -290,6 +290,7 @@ TEST_F(TestL0SolverSt, TEST_CASE_05)
   EXPECT_EQ(output[0], 128);
   EXPECT_EQ(output[1], 128);
   EXPECT_EQ(output[2], 128);
+  delete[] l0_input.l0_vars;
 }
 
 TEST_F(TestL0SolverSt, TEST_CASE_06)
@@ -320,7 +321,6 @@ TEST_F(TestL0SolverSt, TEST_CASE_06)
   input.l0_vars[2] = N;
   input.size = 3;
   input.core_num = 20;
-  uint32_t *best_value = new uint32_t[input.size];
   solver = MockStL0TileSolver(input);
   solver.SetL0A(64 * 1024);
   solver.SetL0B(64 * 1024);
@@ -331,6 +331,7 @@ TEST_F(TestL0SolverSt, TEST_CASE_06)
   EXPECT_EQ(output[0], 256);
   EXPECT_EQ(output[1], 128);
   EXPECT_EQ(output[2], 64);
+  delete[] input.l0_vars;
 }
 
 

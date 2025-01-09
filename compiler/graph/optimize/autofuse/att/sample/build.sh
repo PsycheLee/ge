@@ -136,6 +136,8 @@ gen_target() {
   if [ "$GEN_TARGET" == "code" ] || [ "$GEN_TARGET" == "code_with_ctx" ]; then
     echo "Generating code..."
     # 生成ST代码
+    # TTODO
+    export ASAN_OPTIONS=verify_asan_link_order=0
     make code_gen -j${THREAD_NUM}
     echo "make code_gen -j${THREAD_NUM}"
     chmod 777 *

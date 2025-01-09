@@ -43,11 +43,11 @@ TEST_F(TestArgListReorderManager, case0)
   Tensor Tensor02;
   std::shared_ptr<Tensor> tensor02 = std::make_shared<Tensor>(Tensor02);
   SubAxis subaxis_m;
-  std::shared_ptr<SubAxis> m = std::make_shared<SubAxis>(subaxis_m);
+  auto m = std::make_unique<SubAxis>(subaxis_m);
   SubAxis subaxis_k;
-  std::shared_ptr<SubAxis> k = std::make_shared<SubAxis>(subaxis_k);
+  auto k = std::make_unique<SubAxis>(subaxis_k);
   SubAxis subaxis_n;
-  std::shared_ptr<SubAxis> n = std::make_shared<SubAxis>(subaxis_n);
+  auto n = std::make_unique<SubAxis>(subaxis_n);
   auto M = ge::expression::Expression::CreateExpression("M");
   auto K = ge::expression::Expression::CreateExpression("K");
   auto N = ge::expression::Expression::CreateExpression("N");
@@ -60,15 +60,15 @@ TEST_F(TestArgListReorderManager, case0)
   k->name = "k";
   n->name = "n";
   tensor00->name = "MatMul_input_0";
-  tensor00->dim_info = {m, k};
+  tensor00->dim_info = {m.get(), k.get()};
   tensor00->repeat = {M, K};
   tensor00->stride = {MM, KK};
   tensor01->name = "MatMul_input_1";
-  tensor01->dim_info = {k, n};
+  tensor01->dim_info = {k.get(), n.get()};
   tensor01->repeat = {K, N};
   tensor01->stride = {KK, NN};
   tensor02->name = "MatMul_output_0";
-  tensor02->dim_info = {m, n, k};
+  tensor02->dim_info = {m.get(), n.get(), k.get()};
   tensor02->repeat = {M, N, ONE};
   tensor02->stride = {MM, NN, ZERO};
   MatMul.name = "MatMul";
@@ -89,9 +89,9 @@ TEST_F(TestArgListReorderManager, case0)
   Tensor Tensor11;
   std::shared_ptr<Tensor> tensor11 = std::make_shared<Tensor>(Tensor11);
   SubAxis subaxis_a;
-  std::shared_ptr<SubAxis> a = std::make_shared<SubAxis>(subaxis_a);
+  auto a = std::make_unique<SubAxis>(subaxis_a);
   SubAxis subaxis_b;
-  std::shared_ptr<SubAxis> b = std::make_shared<SubAxis>(subaxis_b);
+  auto b = std::make_unique<SubAxis>(subaxis_b);
   auto A = ge::expression::Expression::CreateExpression("A");
   auto B = ge::expression::Expression::CreateExpression("B");
   auto AA = ge::expression::Expression::CreateExpression("AA");
@@ -99,11 +99,11 @@ TEST_F(TestArgListReorderManager, case0)
   a->name = "a";
   b->name = "b";
   tensor10->name = "Load_input";
-  tensor10->dim_info = {a, b};
+  tensor10->dim_info = {a.get(), b.get()};
   tensor10->repeat = {A, B};
   tensor10->stride = {AA, BB};
   tensor11->name = "Load_output";
-  tensor11->dim_info = {a, b};
+  tensor11->dim_info = {a.get(), b.get()};
   tensor11->repeat = {A, B};
   tensor11->stride = {AA, BB};
   Load.name = "Load";
@@ -111,10 +111,13 @@ TEST_F(TestArgListReorderManager, case0)
   Load.inputs = {tensor10};
   Load.outputs = {tensor11};
 
-  TuningSpace tuning_space;
-  std::shared_ptr<TuningSpace> tuning_space_ = std::make_shared<TuningSpace>(tuning_space);
+  auto tuning_space_ = MakeShared<TuningSpace>();
   tuning_space_->node_infos = {MatMul, Load};
-  tuning_space_->sub_axes = {m, k, n, a, b};
+  tuning_space_->sub_axes.emplace_back(std::move(m));
+  tuning_space_->sub_axes.emplace_back(std::move(k));
+  tuning_space_->sub_axes.emplace_back(std::move(n));
+  tuning_space_->sub_axes.emplace_back(std::move(a));
+  tuning_space_->sub_axes.emplace_back(std::move(b));
   //End Define
 
   //Define Modelinfo

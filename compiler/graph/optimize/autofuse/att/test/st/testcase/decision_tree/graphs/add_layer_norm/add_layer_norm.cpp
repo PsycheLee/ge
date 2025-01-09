@@ -41,7 +41,7 @@ for aBO
         CalcY
         Store y
 */
-void Add_Layer_Norm_Normal_BeforeAutofuseNewCg(AscGraph &graph, bool bias_broad_cast = false) {
+void Add_Layer_Norm_Normal_BeforeAutofuseNewCg(AscGraph &graph, bool bias_broad_cast) {
   auto ONE = CreateExpr(1);
   auto ZERO = CreateExpr(0);
   // 定义轴的大小
@@ -114,7 +114,7 @@ for aBO
         CalcY
         Store y
 */
-void Add_Layer_Norm_Slice_BeforeAutofuseNewCg(AscGraph &graph, bool bias_broad_cast = false) {
+void Add_Layer_Norm_Slice_BeforeAutofuseNewCg(AscGraph &graph, bool bias_broad_cast) {
   auto ONE = CreateExpr(1);
   auto ZERO = CreateExpr(0);
   // 定义轴的大小
@@ -195,7 +195,7 @@ for aBO
         CalcY
         Store y
 */
-void Add_Layer_Norm_Welford_BeforeAutofuseNewCg(AscGraph &graph, bool bias_broad_cast = false) {
+void Add_Layer_Norm_Welford_BeforeAutofuseNewCg(AscGraph &graph, bool bias_broad_cast) {
   auto ONE = CreateExpr(1);
   auto ZERO = CreateExpr(0);
   // 定义轴的大小

@@ -18,6 +18,7 @@
 #include <cmath>
 #include <random>
 #include <dlfcn.h>
+#include "common/ge_common/util.h"
 #include "decision_tree/trainer.h"
 #include "code_printer.h"
 #include "decision_tree/header_file/tilingdata_base.h"
@@ -25,7 +26,6 @@
 #include "decision_tree/header_file/platform_ascendc.h"
 #include "decision_tree/header_file/tiling_api.h"
 #include "decision_tree/decision_tree_gen.h"
-
 namespace att {
 static const size_t TWO = 2;
 static const uint64_t max_sample_size = 50000;
@@ -365,27 +365,25 @@ Status DecisionTreeGenerator::SampleDataSet() {
   return SUCCESS;
 }
 
-Status DecisionTreeGenerator::InferTiling(void *handle, get_tiling_t &get_tiling,
+Status DecisionTreeGenerator::InferTiling(get_tiling_t &get_tiling,
                                           std::map<uint64_t, std::vector<std::vector<uint64_t>>> &train_inputs_map,
                                           std::map<uint64_t, std::vector<std::vector<uint64_t>>> &train_tilings_map,
                                           std::map<uint64_t, std::vector<std::vector<uint64_t>>> &test_inputs_map,
                                           std::map<uint64_t, std::vector<std::vector<uint64_t>>> &test_tilings_map) {
-  for (auto item : tiling_case_2_trainset_) {
+  for (const auto &item : tiling_case_2_trainset_) {
     auto tiling_case_id = item.first;
-    auto input_shapes = item.second;
+    const auto &input_shapes = item.second;
     if (input_shapes.empty()) {
-      dlclose(handle);
       ATTLOGE(FAILED, "input shapes is empty.");
       return FAILED;
     }
     std::vector<std::vector<uint64_t>> output_tilings;
     std::vector<std::vector<uint64_t>> train_inputs;
-    for (auto input_shape : input_shapes) {
+    for (const auto &input_shape : input_shapes) {
       std::vector<uint64_t> output_tiling;
       if (get_tiling(input_shape, output_tiling, tiling_case_id)) {
         train_inputs.emplace_back(input_shape);
         if (output_tiling.empty()) {
-          dlclose(handle);
           ATTLOGE(FAILED, "get tiling failed.");
           return FAILED;
         }
@@ -405,7 +403,6 @@ Status DecisionTreeGenerator::InferTiling(void *handle, get_tiling_t &get_tiling
       train_tilings_map.emplace(tiling_case_id, output_tilings);
     }
   }
-  dlclose(handle);
   return SUCCESS;
 }
 
@@ -438,7 +435,8 @@ void DecisionTreeGenerator::DumpDependencyFiles() {
 
 Status DecisionTreeGenerator::StartTrainingProcess() {
   DumpDependencyFiles();
-  std::string compile_so = "g++ -shared -fPIC -o  " + tiling_func_so + " " + op_name_ + "_" + kDefaultTilingFuncFileName + " -I ./";
+  std::string compile_so =
+      "g++ -shared -fPIC -o  " + tiling_func_so + " " + op_name_ + "_" + kDefaultTilingFuncFileName + " -I ./";
   auto ret = std::system(compile_so.c_str());
   if (ret == -1) {
     return FAILED;
@@ -450,7 +448,12 @@ Status DecisionTreeGenerator::StartTrainingProcess() {
     ATTLOGE(FAILED, "dlopen failed.");
     return FAILED;
   }
-  get_tiling_t get_tiling = (get_tiling_t)dlsym(handle, "GetTiling");
+  GE_MAKE_GUARD(close_handle, [handle]() {
+    if (handle != nullptr) {
+      dlclose(handle);
+    }
+  });
+  auto get_tiling = (get_tiling_t)dlsym(handle, "GetTiling");
   if (get_tiling == nullptr) {
     ATTLOGE(FAILED, "dlsym failed.");
     return FAILED;
@@ -459,7 +462,7 @@ Status DecisionTreeGenerator::StartTrainingProcess() {
   std::map<uint64_t, std::vector<std::vector<uint64_t>>> train_tilings_map;
   std::map<uint64_t, std::vector<std::vector<uint64_t>>> test_inputs_map;
   std::map<uint64_t, std::vector<std::vector<uint64_t>>> test_tilings_map;
-  if (InferTiling(handle, get_tiling, train_inputs_map, train_tilings_map, test_inputs_map, test_tilings_map) !=
+  if (InferTiling(get_tiling, train_inputs_map, train_tilings_map, test_inputs_map, test_tilings_map) !=
       SUCCESS) {
     ATTLOGE(FAILED, "Infer tiling failed.");
     return FAILED;

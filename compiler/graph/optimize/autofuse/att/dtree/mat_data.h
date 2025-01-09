@@ -313,7 +313,7 @@ class MatData {
       data_ = nullptr;
     }
     if (real_data_ != nullptr) {
-      delete real_data_;
+      delete[] real_data_;
       real_data_ = nullptr;
     }
   }

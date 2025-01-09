@@ -57,8 +57,8 @@ struct AttAxis {
   bool is_last;  // 原始轴的最内切分轴，用于设定轴的默认初始值
   bool is_node_innerest_dim;  // 是否是某个node的最内轴，用于决定轴的搜索优先级
   SymInfoPtr size;  // 用于表达轴的size
-  std::vector<std::shared_ptr<AttAxis>> orig_axis;  // 原始轴的信息
-  std::vector<std::shared_ptr<AttAxis>> from_axis;  // 父轴的信息
+  std::vector<AttAxis *> orig_axis;  // 原始轴的信息
+  std::vector<AttAxis *> from_axis;  // 父轴的信息
   std::map<uint32_t, std::vector<int64_t>> axis_continuous_map; // key:对应输入的索引，value：dim索引范围
 };
 
@@ -95,7 +95,7 @@ struct ModelInfo {
   std::map<std::string, std::vector<std::pair<Expr, Expr>>> eq_exprs;  // 用于描述等式约束,切分轴之间的整除约束key值为NO_TAIL
   std::map<std::string, std::vector<Expr>> leq_exprs;  // 用于描述不等式约束
   std::map<PipeType, Expr> objects;  // 用于描述目标表达式
-  std::vector<AttAxisPtr> arg_list;  // 用于描述轴以及轴size的信息
+  std::vector<AttAxisPtr> arg_list;  // 用于描述轴以及轴size的信息, owner att axis ptr
   std::map<std::string, Expr> container_exprs;
   std::map<std::string, Expr> tensor_exprs;
   GraphInputInfo graph_input_infos; // graph输入信息

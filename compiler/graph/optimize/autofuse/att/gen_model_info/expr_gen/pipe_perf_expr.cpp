@@ -22,8 +22,8 @@
 
 namespace att {
 // axis按原始轴分组
-std::map<std::vector<SubAxisPtr>, std::vector<SubAxisPtr>> GetAxisGroup(const std::vector<SubAxisPtr> &axis_list) {
-  std::map<std::vector<SubAxisPtr>, std::vector<SubAxisPtr>> axis_group;
+std::map<std::vector<SubAxis *>, std::vector<const SubAxis *>> GetAxisGroup(const std::vector<SubAxis *> &axis_list) {
+  std::map<std::vector<SubAxis *>, std::vector<const SubAxis *>> axis_group;
   for (const auto &axis : axis_list) {
     axis_group[axis->orig_axis].emplace_back(axis);
   }
@@ -31,10 +31,9 @@ std::map<std::vector<SubAxisPtr>, std::vector<SubAxisPtr>> GetAxisGroup(const st
 }
 
 // 不断向上合并子轴，直到没有公共父轴， 例如(s1tt, s1tT, s1T)->(s1), (s1tt, s1tT)->(s1t)
-void MergeSubAxis(const SubAxisPtr &root,
-                  const std::map<SubAxisPtr, std::vector<std::set<SubAxisPtr>>> &parent_to_childs,
-                  const std::set<SubAxisPtr> &nodes,
-                  std::vector<SubAxisPtr> &visited_orders) {
+void MergeSubAxis(const SubAxis *root,
+                  const std::map<const SubAxis *, std::vector<std::set<const SubAxis *>>> &parent_to_childs,
+                  const std::set<const SubAxis *> &nodes, std::vector<const SubAxis *> &visited_orders) {
   if (nodes.find(root) != nodes.end()) {
     visited_orders.emplace_back(root);
     return;
@@ -43,14 +42,14 @@ void MergeSubAxis(const SubAxisPtr &root,
     return;
   }
   for (const auto &child_group : parent_to_childs.at(root)) {
-    std::vector<SubAxisPtr> child_nodes;
+    std::vector<const SubAxis *> child_nodes;
     for (const auto &child : child_group) {
       MergeSubAxis(child, parent_to_childs, nodes, child_nodes);
     }
     if (child_nodes.empty()) {
       continue;
     }
-    std::set<SubAxisPtr> child_nodes_set(child_nodes.begin(), child_nodes.end());
+    std::set<const SubAxis *> child_nodes_set(child_nodes.begin(), child_nodes.end());
     if (child_nodes_set == child_group) {
       visited_orders.emplace_back(root);
     } else {
@@ -62,10 +61,10 @@ void MergeSubAxis(const SubAxisPtr &root,
 
 // 节点上的轴不是完整的，需要从图上补齐这一部分信息，例如s1->(s1T, s1t), 然后(b, n, g, s1T)->bngs1T
 // 节点上没有s1T这根轴
-void ModifyAxisTrees(const TuningSpacePtr &tuning_space, 
-                  std::map<SubAxisPtr, std::vector<std::set<SubAxisPtr>>> &parent_to_child_groups) {
-  std::map<SubAxisPtr, std::set<SubAxisPtr>> graph_axis_relations;
-  auto InsertAxisToChildGroups = [] (const SubAxisPtr &axis, std::vector<std::set<SubAxisPtr>> &child_groups) {
+void ModifyAxisTrees(const TuningSpacePtr &tuning_space,
+                     std::map<const SubAxis *, std::vector<std::set<const SubAxis *>>> &parent_to_child_groups) {
+  std::map<const SubAxis *, std::set<const SubAxis *>> graph_axis_relations;
+  auto InsertAxisToChildGroups = [](const SubAxis *axis, std::vector<std::set<const SubAxis *>> &child_groups) {
     for (auto &child_group : child_groups) {
       for (auto &child_axis : child_group) {
         auto axis_size = axis->repeat;
@@ -83,18 +82,18 @@ void ModifyAxisTrees(const TuningSpacePtr &tuning_space,
       continue;
     }
     for (auto &parent : sub_axis->parent_axis) {
-      graph_axis_relations[parent].insert(sub_axis);
+      graph_axis_relations[parent].insert(sub_axis.get());
     }
   }
-  for (auto &graph_axis_group : graph_axis_relations) {
+  for (const auto &graph_axis_group : graph_axis_relations) {
     if (parent_to_child_groups.find(graph_axis_group.first) == parent_to_child_groups.end()) {
       continue;
     }
-    std::set<SubAxisPtr> child_axes;
+    std::set<const SubAxis *> child_axes;
     for (auto &child_group : parent_to_child_groups[graph_axis_group.first]) {
       child_axes.insert(child_group.begin(), child_group.end());
     }
-    for (auto &axis : graph_axis_group.second) {
+    for (const auto &axis : graph_axis_group.second) {
       if (child_axes.count(axis) == 0U) {
         InsertAxisToChildGroups(axis, parent_to_child_groups[graph_axis_group.first]);
       }
@@ -105,10 +104,10 @@ void ModifyAxisTrees(const TuningSpacePtr &tuning_space,
 // 重建图上轴的父子关系，例如s1t.from = s1, s1T.from = s1t, s1t1.from = s1, s1T1.from = s1
 // 此时s1->{{s1T, s1t}, {s1T1, s1t1}}
 void PipePerfExpr::GetAxisTrees() {
-  std::map<std::string, std::map<SubAxisPtr, std::set<SubAxisPtr>>> node_parent_to_childs;
+  std::map<std::string, std::map<const SubAxis *, std::set<const SubAxis *>>> node_parent_to_childs;
   for (const auto& node : tuning_space_->node_infos) {
-    std::map<SubAxisPtr, std::set<SubAxisPtr>> parent_to_childs;
-    std::set<SubAxisPtr> node_axis(node.loop_axes.begin(), node.loop_axes.end());
+    std::map<const SubAxis *, std::set<const SubAxis *>> parent_to_childs;
+    std::set<const SubAxis *> node_axis(node.loop_axes.begin(), node.loop_axes.end());
     node_axis.insert(node.in_loop_axes.begin(), node.in_loop_axes.end());
     for (auto &sub_axis : node_axis) {
       if (sub_axis->parent_axis.size() > 1U) {
@@ -121,7 +120,7 @@ void PipePerfExpr::GetAxisTrees() {
     }
     node_parent_to_childs.emplace(node.name, parent_to_childs);
   }
-  std::map<SubAxisPtr, std::vector<std::set<SubAxisPtr>>> parent_to_child_groups;
+  std::map<const SubAxis *, std::vector<std::set<const SubAxis *>>> parent_to_child_groups;
   for (auto &parent_to_childs : node_parent_to_childs) {
     auto parent_to_child_group_map = parent_to_childs.second;
     for (auto &parent_to_child_group : parent_to_child_group_map) {
@@ -143,8 +142,8 @@ void PipePerfExpr::GetAxisTrees() {
   }
 }
 
-SubAxisPtr GetAxisTreeRoot(const ParentChildsMap &parent_childs) {
-  std::set<SubAxisPtr> child_axis;
+const SubAxis *GetAxisTreeRoot(const ParentChildsMap &parent_childs) {
+  std::set<const SubAxis *> child_axis;
   for (const auto &child_groups : parent_childs) {
     for (const auto &childs : child_groups.second) {
       child_axis.insert(childs.begin(), childs.end());
@@ -158,13 +157,13 @@ SubAxisPtr GetAxisTreeRoot(const ParentChildsMap &parent_childs) {
   return nullptr;
 }
 
-std::map<std::vector<SubAxisPtr>, std::vector<SubAxisPtr>> MergeTensorSubAxis(const OrigAxisTree axis_trees,
-                                                                              const TensorPtr &tensor) {
+std::map<std::vector<SubAxis *>, std::vector<const SubAxis *>> MergeTensorSubAxis(const OrigAxisTree &axis_trees,
+                                                                                  const TensorPtr &tensor) {
   auto tensor_axis_groups = GetAxisGroup(tensor->dim_info);
   for (auto &axis_group : tensor_axis_groups) {
     if (axis_trees.find(axis_group.first) != axis_trees.end()) {
-      std::vector<SubAxisPtr> new_axis_group;
-      std::set<SubAxisPtr> old_axis_set(axis_group.second.begin(), axis_group.second.end());
+      std::vector<const SubAxis *> new_axis_group;
+      std::set<const SubAxis *> old_axis_set(axis_group.second.begin(), axis_group.second.end());
       auto root = GetAxisTreeRoot(axis_trees.at(axis_group.first));
       if (root == nullptr) {
         root = axis_group.first.front();
@@ -180,9 +179,9 @@ std::map<std::vector<SubAxisPtr>, std::vector<SubAxisPtr>> MergeTensorSubAxis(co
 }
 
 // 用于判断emit_axis是否在cond_parents中，或者emit_axis的父轴是否在cond_parents中
-SubAxisPtr FindCoParent(const SubAxisPtr &emit_axis, const std::set<SubAxisPtr> &cond_parents) {
-  std::set<SubAxisPtr> visited_axis;
-  std::queue<SubAxisPtr> que;
+const SubAxis *FindCoParent(const SubAxis *emit_axis, const std::set<const SubAxis *> &cond_parents) {
+  std::set<const SubAxis *> visited_axis;
+  std::queue<const SubAxis *> que;
   que.push(emit_axis);
   while (!que.empty()) {
     auto axis = que.front();
@@ -203,9 +202,9 @@ SubAxisPtr FindCoParent(const SubAxisPtr &emit_axis, const std::set<SubAxisPtr> 
 
 // 同一个原始轴切分出来的指令发射轴范围必须要是tensor axis内，否则报错
 // 这里tensor Axis是还原切分前状态的，比如s1->(s1T, s1t), tensor axis = {s1T, s1t} -还原-> tensor axis = {s1}
-Status GetCoSubAxis(const std::vector<SubAxisPtr> &sched_axis, const std::vector<SubAxisPtr> &tensor_axis,
-                    std::vector<SubAxisPtr> &co_sub_axis) {
-  std::set<SubAxisPtr> tensor_axis_set(tensor_axis.begin(), tensor_axis.end());
+Status GetCoSubAxis(const std::vector<const SubAxis *> &sched_axis, const std::vector<const SubAxis *> &tensor_axis,
+                    std::vector<const SubAxis *> &co_sub_axis) {
+  std::set<const SubAxis *> tensor_axis_set(tensor_axis.begin(), tensor_axis.end());
   for (const auto &emit_axis : sched_axis) {
     auto co_axis = FindCoParent(emit_axis, tensor_axis_set);
     ATT_CHECK_NOTNULL(co_axis, "Emit loop axis[%s] is not in tensor axis.", emit_axis->name.c_str());
@@ -214,15 +213,15 @@ Status GetCoSubAxis(const std::vector<SubAxisPtr> &sched_axis, const std::vector
   return SUCCESS;
 }
 
-Status GetCoSubAxis(const OrigAxisTree &axis_trees, const std::vector<SubAxisPtr> &in_loop_axis,
-                    const TensorPtr &tensor, std::vector<std::vector<SubAxisPtr>> &co_sub_axis_groups) {
+Status GetCoSubAxis(const OrigAxisTree &axis_trees, const std::vector<SubAxis *> &in_loop_axis,
+                    const TensorPtr &tensor, std::vector<std::vector<const SubAxis *>> &co_sub_axis_groups) {
   auto in_loop_axis_group = GetAxisGroup(in_loop_axis);
   auto tenosr_axis_group = MergeTensorSubAxis(axis_trees, tensor);
   for (auto &in_loop_axis_pair : in_loop_axis_group) {
     if (tenosr_axis_group.find(in_loop_axis_pair.first) == tenosr_axis_group.end()) {
       continue;
     }
-    std::vector<SubAxisPtr> co_sub_axis;
+    std::vector<const SubAxis *> co_sub_axis;
     auto ret = GetCoSubAxis(in_loop_axis_pair.second, tenosr_axis_group[in_loop_axis_pair.first], co_sub_axis);
     ATT_CHK_STATUS_RET(ret, "Get co sub axis failed. tensor[%s]", tensor->ToString().c_str());
     co_sub_axis_groups.emplace_back(co_sub_axis);
@@ -230,9 +229,9 @@ Status GetCoSubAxis(const OrigAxisTree &axis_trees, const std::vector<SubAxisPtr
   return SUCCESS;
 }
 
-void GetContinusAxis(const std::map<SubAxisPtr, Expr> &axis_stride,
-                     SubAxisPtr &innerest_continus_axis,
-                     SubAxisPtr &outer_continus_axis) {
+void GetContinusAxis(const std::map<SubAxis *, Expr> &axis_stride,
+                     SubAxis *&innerest_continus_axis,
+                     SubAxis *&outer_continus_axis) {
   for (const auto &axis_stride_info : axis_stride) {
     if (axis_stride_info.second->Eq(CreateExpr(1))) {
       innerest_continus_axis = axis_stride_info.first;
@@ -253,11 +252,11 @@ void GetContinusAxis(const std::map<SubAxisPtr, Expr> &axis_stride,
 // 对轴进行排序
 // 需要注意两个场景：valid_axis = {s1t}, tensor_axis = {s1tT, s1tt}, 此时valid_axis对应的stride应该为s1tt的stride
 // 另一个场景是： valid_axis = {s1tt}, tensor_axis = {s1t}, 此时s1tt对应的stride为s1t的stride
-void GetAxisOrders(const std::vector<std::vector<SubAxisPtr>> &valid_axis,
+void GetAxisOrders(const std::vector<std::vector<const SubAxis *>> &valid_axis,
                    const TensorPtr &tensor,
-                   std::vector<std::vector<SubAxisPtr>> &axis_orders) {
+                   std::vector<std::vector<const SubAxis *>> &axis_orders) {
   // 找原始轴stride == 1 和 stride == 0
-  std::map<std::vector<SubAxisPtr>, Expr> tensor_axis_stride;
+  std::map<std::vector<SubAxis *>, Expr> tensor_axis_stride;
   for (size_t i = 0U; i < tensor->dim_info.size(); ++i) {
     auto orig_axis = tensor->dim_info[i]->orig_axis;
     if ((tensor_axis_stride.find(orig_axis) != tensor_axis_stride.end()) &&
@@ -267,7 +266,7 @@ void GetAxisOrders(const std::vector<std::vector<SubAxisPtr>> &valid_axis,
     }
     tensor_axis_stride[orig_axis] = tensor->stride[i];
   }
-  std::vector<std::vector<SubAxisPtr>> special_axis_group;
+  std::vector<std::vector<const SubAxis *>> special_axis_group;
   for (const auto &axis_group : valid_axis) {
     if (!axis_group.empty()) {
       auto innerest_axis = axis_group.back();
@@ -288,15 +287,14 @@ void GetAxisOrders(const std::vector<std::vector<SubAxisPtr>> &valid_axis,
     }
   }
   axis_orders.insert(axis_orders.end(), special_axis_group.begin(), special_axis_group.end());
-  return;
 }
 
-Status GetTensorShapeInfo(const OrigAxisTree &axis_trees, const std::vector<SubAxisPtr> &sched_axis,
+Status GetTensorShapeInfo(const OrigAxisTree &axis_trees, const std::vector<SubAxis *> &sched_axis,
                           const TensorPtr &tensor, TensorShapeInfo &tensor_shape_info) {
-  std::vector<std::vector<SubAxisPtr>> co_sub_axis_groups;
+  std::vector<std::vector<const SubAxis *>> co_sub_axis_groups;
   ATT_CHK_STATUS_RET(GetCoSubAxis(axis_trees, sched_axis, tensor, co_sub_axis_groups),
                      "Get sched and tensor co_range failed.");
-  std::vector<std::vector<SubAxisPtr>> reordered_axis_groups;
+  std::vector<std::vector<const SubAxis *>> reordered_axis_groups;
   GetAxisOrders(co_sub_axis_groups, tensor, reordered_axis_groups);
   for (auto &axis_group : reordered_axis_groups) {
     Expr axis_extent = CreateExpr(1);

@@ -43,9 +43,9 @@ ArgInfo ArgListReorderManager::CreateArgInfo(const ArgInfoParams &params, uint32
 }
 
 //获取所有注册轴
-vector<SubAxisPtr> ArgListReorderManager::GetRegistAxis(const vector<string> &op_type_list) {
-  vector<SubAxisPtr> regist_axis;
-  vector<SubAxisPtr> regist_axis_pure;
+vector<SubAxis *> ArgListReorderManager::GetRegistAxis(const vector<string> &op_type_list) {
+  vector<SubAxis *> regist_axis;
+  vector<SubAxis *> regist_axis_pure;
   for (const auto &op_type : op_type_list) {
     auto priority = AxesPriorityReg::Instance().GetAxesPriority(op_type);
     auto sub_axis = GetSubAxis(priority, op_type);
@@ -59,13 +59,14 @@ vector<SubAxisPtr> ArgListReorderManager::GetRegistAxis(const vector<string> &op
   return regist_axis_pure;
 }
 
-void ArgListReorderManager::GenArgInfo(const vector<AttAxisPtr> &arg_list, const vector<SubAxisPtr> &regist_axis, bool is_input, vector<ArgInfo> &arg_info_list) {
+void ArgListReorderManager::GenArgInfo(const vector<AttAxisPtr> &arg_list, const vector<SubAxis *> &regist_axis,
+                                       bool is_input, vector<ArgInfo> &arg_info_list) {
   std::unordered_map<string, AttAxisPtr> arg_map;
   for (const auto &arg : arg_list) {
     arg_map[arg->name] = arg;
   }
   std::vector<std::string> regist_nodes = AxesPriorityReg::Instance().GetOpTypeList();
-  std::unordered_set<string> regist_nodes_set(regist_nodes.begin(), regist_nodes.end());
+  std::unordered_set<std::string> regist_nodes_set(regist_nodes.begin(), regist_nodes.end());
   for (const auto &node : tuning_space_->node_infos) {
     if (regist_nodes_set.find(node.node_type) == regist_nodes_set.end()) {
       continue;
@@ -84,8 +85,7 @@ void ArgListReorderManager::GenArgInfo(const vector<AttAxisPtr> &arg_list, const
           params.arg = it->second;
           params.regist_axis = regist_axis;
           params.is_input_tensor = is_input;
-          ArgInfo info = CreateArgInfo(params, tensor_idx, axis_idx);
-          arg_info_list.emplace_back(info);
+          arg_info_list.emplace_back(CreateArgInfo(params, tensor_idx, axis_idx));
         }
         axis_idx++;
       }
@@ -96,15 +96,14 @@ void ArgListReorderManager::GenArgInfo(const vector<AttAxisPtr> &arg_list, const
 
 //获取轴排序需要的轴的信息(从tuning space中获取)
 void ArgListReorderManager::GetArgInfo(const vector<AttAxisPtr> &arg_list) {
-  auto op_type_list = AxesPriorityReg::Instance().GetOpTypeList();
   //注册轴列表
-  vector<SubAxisPtr> regist_axis = GetRegistAxis(op_type_list);
+  vector<SubAxis *> regist_axis = GetRegistAxis(AxesPriorityReg::Instance().GetOpTypeList());
   //生成ArgInfo信息
   GenArgInfo(arg_list, regist_axis, true, arg_info_input_);
   GenArgInfo(arg_list, regist_axis, false, arg_info_output_);
 }
 
-TensorPtr ArgListReorderManager::GetTensor(const vector<TensorPtr> &tensors, int32_t tensor_idx) {
+TensorPtr ArgListReorderManager::GetTensor(const vector<TensorPtr> &tensors, const int32_t tensor_idx) {
   int32_t size = tensors.size();
   if (tensor_idx == -1) {
     return size > 0 ?  tensors[size-1] : nullptr;
@@ -114,7 +113,7 @@ TensorPtr ArgListReorderManager::GetTensor(const vector<TensorPtr> &tensors, int
   return nullptr;
 }
 
-SubAxisPtr ArgListReorderManager::GetSubAxisFromTensor(const TensorPtr &tensor, int32_t axis_idx) {
+SubAxis *ArgListReorderManager::GetSubAxisFromTensor(const TensorPtr &tensor, int32_t axis_idx) {
   auto dims = tensor->dim_info;
   int32_t dim_size = dims.size();
   if (axis_idx == -1) {
@@ -126,15 +125,15 @@ SubAxisPtr ArgListReorderManager::GetSubAxisFromTensor(const TensorPtr &tensor, 
 }
 
 //获取某一node的所有注册轴
-vector<SubAxisPtr> ArgListReorderManager::GetSubAxis(const AxesPriority &priority, const string &op_type) {
-  vector<SubAxisPtr> sub_axes;
+vector<SubAxis *> ArgListReorderManager::GetSubAxis(const AxesPriority &priority, const string &op_type) {
+  vector<SubAxis *> sub_axes;
   for (const auto &node : tuning_space_->node_infos) {
     if (node.node_type == op_type) {
       for (const auto &axis : priority) {
         bool is_input = std::get<0>(axis);
         int32_t tensor_idx = std::get<1>(axis);
         int32_t axis_idx = std::get<2>(axis);
-        SubAxisPtr sub_axis = nullptr;
+        SubAxis *sub_axis = nullptr;
         TensorPtr tensor = GetTensor(is_input ? node.inputs : node.outputs, tensor_idx);
         if (tensor) {
           sub_axis = GetSubAxisFromTensor(tensor, axis_idx);
@@ -149,7 +148,7 @@ vector<SubAxisPtr> ArgListReorderManager::GetSubAxis(const AxesPriority &priorit
 }
 
 //判断轴指针是否已存在
-bool ArgListReorderManager::ExistSubAxis(const vector<SubAxisPtr> &ori_sub_axes, const SubAxisPtr &sub_axis) {
+bool ArgListReorderManager::ExistSubAxis(const vector<SubAxis *> &ori_sub_axes, const SubAxis *sub_axis) {
   for (const auto &axis : ori_sub_axes) {
     if (sub_axis->name == axis->name) {
       return true;
@@ -352,7 +351,7 @@ uint32_t ArgListReorderManager::FindNodeIdx(const AttAxisPtr &arg) {
   return min_idx;
 }
 
-uint32_t ArgListReorderManager::FindDepth(const AttAxisPtr &arg, uint32_t depth) {
+uint32_t ArgListReorderManager::FindDepth(const AttAxis *arg, uint32_t depth) {
   if (arg->from_axis.empty()) {
     return depth;
   } else {
@@ -371,8 +370,7 @@ uint32_t ArgListReorderManager::FindDepth(const AttAxisPtr &arg, uint32_t depth)
 map<uint32_t, vector<AttAxisPtr>> ArgListReorderManager::TopoSortAxis(const vector<AttAxisPtr> &arg_list) {
   map<uint32_t, vector<AttAxisPtr>> AxisDepthMap;
   for (const auto &arg : arg_list) {
-    uint32_t depth = FindDepth(arg, 0U);
-    AxisDepthMap[depth].emplace_back(arg);
+    AxisDepthMap[FindDepth(arg.get(), 0U)].emplace_back(arg);
   }
   return AxisDepthMap;
 }

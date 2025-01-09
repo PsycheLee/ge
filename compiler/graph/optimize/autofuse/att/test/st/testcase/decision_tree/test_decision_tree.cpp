@@ -50,6 +50,7 @@ class TestDecisionTreeGen : public ::testing::Test {
   void SetUp() override {
     // Code here will be called immediately after the constructor (right
     // before each test).
+    system("rm -rf tiling_func/");
   }
 
   void TearDown() override {

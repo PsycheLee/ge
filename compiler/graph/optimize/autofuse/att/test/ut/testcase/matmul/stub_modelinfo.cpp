@@ -40,8 +40,8 @@ ModelInfo GenMatmulModelInfo() {
   tilem->is_last = false;
   tilem->is_node_innerest_dim = true;
   tilem->size = sym_tilem;
-  tilem->orig_axis.push_back(m);
-  tilem->from_axis = {m};
+  tilem->orig_axis.push_back(m.get());
+  tilem->from_axis = {m.get()};
 
   basem->name = "basem";
   basem->axis_pos = AxisPosition::INNER;
@@ -49,8 +49,8 @@ ModelInfo GenMatmulModelInfo() {
   basem->is_last = true;
   basem->is_node_innerest_dim = false;
   basem->size = sym_basem;
-  basem->orig_axis.push_back(m);
-  basem->from_axis = {tilem};
+  basem->orig_axis.push_back(m.get());
+  basem->from_axis = {tilem.get()};
   model_info.arg_list.emplace_back(m);
   model_info.arg_list.emplace_back(tilem);
   model_info.arg_list.emplace_back(basem);
@@ -82,8 +82,8 @@ ModelInfo GenMatmulModelInfo() {
   tilen->is_last = false;
   tilen->is_node_innerest_dim = true;
   tilen->size = sym_tilen;
-  tilen->orig_axis.push_back(n);
-  tilen->from_axis = {n};
+  tilen->orig_axis.push_back(n.get());
+  tilen->from_axis = {n.get()};
 
   basen->name = "basen";
   basen->axis_pos = AxisPosition::INNER;
@@ -91,8 +91,8 @@ ModelInfo GenMatmulModelInfo() {
   basen->is_last = true;
   basen->is_node_innerest_dim = true;
   basen->size = sym_basen;
-  basen->orig_axis.push_back(n);
-  basen->from_axis = {tilen};
+  basen->orig_axis.push_back(n.get());
+  basen->from_axis = {tilen.get()};
 
   model_info.arg_list.emplace_back(n);
   model_info.arg_list.emplace_back(tilen);
@@ -128,8 +128,8 @@ ModelInfo GenMatmulModelInfo() {
   stepka->is_last = false;
   stepka->is_node_innerest_dim = true;
   stepka->size = sym_stepka;
-  stepka->orig_axis.push_back(k);
-  stepka->from_axis = {k};
+  stepka->orig_axis.push_back(k.get());
+  stepka->from_axis = {k.get()};
 
   AttAxisPtr stepkb = std::make_shared<AttAxis>();
   stepkb->name = "stepkb";
@@ -138,8 +138,8 @@ ModelInfo GenMatmulModelInfo() {
   stepkb->is_last = false;
   stepkb->is_node_innerest_dim = true;
   stepkb->size = sym_stepkb;
-  stepkb->orig_axis.push_back(k);
-  stepkb->from_axis = {stepka};
+  stepkb->orig_axis.push_back(k.get());
+  stepkb->from_axis = {stepka.get()};
 
   AttAxisPtr basek = std::make_shared<AttAxis>();
   basek->name = "basek";
@@ -148,8 +148,8 @@ ModelInfo GenMatmulModelInfo() {
   basek->is_last = true;
   basek->is_node_innerest_dim = false;
   basek->size = sym_basek;
-  basek->orig_axis.push_back(k);
-  basek->from_axis = {stepkb};
+  basek->orig_axis.push_back(k.get());
+  basek->from_axis = {stepkb.get()};
 
   model_info.arg_list.emplace_back(k);
   model_info.arg_list.emplace_back(stepka);

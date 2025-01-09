@@ -74,8 +74,9 @@ Status GenerateTilingExpr::GetCoreConstraint(std::map<HardwareDef, Expr> &hardwa
   return SUCCESS;
 }
 
-Status GenerateTilingExpr::MakeArg(const SubAxisPtr &sub_axis,
-                                   std::map<SubAxisPtr, std::set<HardwareDef>> related_scopes, AttAxisPtr &arg_info) {
+Status GenerateTilingExpr::MakeArg(const SubAxis *sub_axis,
+                                   std::map<const SubAxis *, std::set<HardwareDef>> related_scopes,
+                                   AttAxisPtr &arg_info) {
   arg_info->name = sub_axis->name;
   arg_info->axis_pos = sub_axis->axis_type;
   arg_info->is_node_innerest_dim = sub_axis->is_node_innerest_dim;
@@ -113,26 +114,26 @@ Status GenerateTilingExpr::MakeArg(const SubAxisPtr &sub_axis,
 }
 
 Status GenerateTilingExpr::GetSubAxisArgs(std::vector<AttAxisPtr> &arg_lists) {
-  std::map<SubAxisPtr, AttAxisPtr> relation;
+  std::map<SubAxis *, AttAxisPtr> relation;
   for (const auto &sub_axis : tuning_space_->sub_axes) {
     auto arg_info = MakeShared<AttAxis>();
     ATT_CHECK_NOTNULL(arg_info, "Create att axis failed.");
-    ATT_CHK_STATUS_RET(MakeArg(sub_axis, tuning_space_->related_scopes, arg_info), "Make arg info failed.");
-    relation[sub_axis] = arg_info;
+    ATT_CHK_STATUS_RET(MakeArg(sub_axis.get(), tuning_space_->related_scopes, arg_info), "Make arg info failed.");
+    relation[sub_axis.get()] = arg_info;
     arg_lists.emplace_back(arg_info);
   }
   // 构造轴依赖关系
-  for (auto iter : relation) {
+  for (const auto &iter : relation) {
     for (auto axis : iter.first->orig_axis) {
       auto att = relation.find(axis);
       if (att != relation.end()) {
-        iter.second->orig_axis.emplace_back(att->second);
+        iter.second->orig_axis.emplace_back(att->second.get());
       }
     }
     for (auto axis : iter.first->parent_axis) {
       auto att = relation.find(axis);
       if (att != relation.end()) {
-        iter.second->from_axis.emplace_back(att->second);
+        iter.second->from_axis.emplace_back(att->second.get());
       }
     }
   }

@@ -36,8 +36,8 @@ ModelInfo GenFFNModelInfo() {
   basem1->is_last = false;
   basem1->is_node_innerest_dim = false;
   basem1->size = sym_basem1;
-  basem1->orig_axis.push_back(maxTokens);
-  basem1->from_axis = {maxTokens};
+  basem1->orig_axis.push_back(maxTokens.get());
+  basem1->from_axis = {maxTokens.get()};
   
   ubm->name = "ub_m";
   ubm->axis_pos = AxisPosition::INNER;
@@ -45,8 +45,8 @@ ModelInfo GenFFNModelInfo() {
   ubm->is_last = true;
   ubm->is_node_innerest_dim = false;
   ubm->size = sym_ubm;
-  ubm->orig_axis.push_back(maxTokens);
-  ubm->from_axis = {basem1};
+  ubm->orig_axis.push_back(maxTokens.get());
+  ubm->from_axis = {basem1.get()};
   
   basem2->name = "base_m2";
   basem2->axis_pos = AxisPosition::INNER;
@@ -54,8 +54,8 @@ ModelInfo GenFFNModelInfo() {
   basem2->is_last = true;
   basem2->is_node_innerest_dim = false;
   basem2->size = sym_basem2;
-  basem2->orig_axis.push_back(maxTokens);
-  basem2->from_axis = {maxTokens};
+  basem2->orig_axis.push_back(maxTokens.get());
+  basem2->from_axis = {maxTokens.get()};
   model_info.arg_list.emplace_back(maxTokens);
   model_info.arg_list.emplace_back(basem1);
   model_info.arg_list.emplace_back(ubm);
@@ -83,8 +83,8 @@ ModelInfo GenFFNModelInfo() {
   basen1->is_last = true;
   basen1->is_node_innerest_dim = true;
   basen1->size = sym_basen1;
-  basen1->orig_axis.push_back(n1);
-  basen1->from_axis = {n1};
+  basen1->orig_axis.push_back(n1.get());
+  basen1->from_axis = {n1.get()};
   model_info.arg_list.emplace_back(n1);
   model_info.arg_list.emplace_back(basen1);
 
@@ -120,8 +120,8 @@ ModelInfo GenFFNModelInfo() {
   basen2->is_last = true;
   basen2->is_node_innerest_dim = true;
   basen2->size = sym_basen2;
-  basen2->orig_axis.push_back(n2);
-  basen2->from_axis = {n2};
+  basen2->orig_axis.push_back(n2.get());
+  basen2->from_axis = {n2.get()};
   model_info.arg_list.emplace_back(n2);
   model_info.arg_list.emplace_back(basen2);
 

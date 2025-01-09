@@ -78,6 +78,7 @@ TEST_F(TestL2SolverSt, TEST_CASE_01)
   EXPECT_NE(output, nullptr);
   EXPECT_EQ(output[0], 7552);
   EXPECT_EQ(output[1], 7680);
+  delete[] input.l2_vars;
 }
 
 TEST_F(TestL2SolverSt, TEST_CASE_02)
@@ -103,6 +104,7 @@ TEST_F(TestL2SolverSt, TEST_CASE_02)
   EXPECT_NE(output, nullptr);
   EXPECT_EQ(output[0], 128);
   EXPECT_EQ(output[1], 256);
+  delete[] input.l2_vars;
 }
 
 TEST_F(TestL2SolverSt, TEST_CASE_03)
@@ -128,4 +130,5 @@ TEST_F(TestL2SolverSt, TEST_CASE_03)
   EXPECT_NE(output, nullptr);
   EXPECT_EQ(output[0], 128);
   EXPECT_EQ(output[1], 1024);
+  delete[] input.l2_vars;
 }

@@ -87,7 +87,7 @@ struct SparseArg {
 };
 
 struct SubAxis;
-using SubAxisPtr = std::shared_ptr<SubAxis>;
+using SubAxisPtr = std::unique_ptr<SubAxis>;
 
 struct SubAxis {
   std::string ToString() const
@@ -103,8 +103,8 @@ struct SubAxis {
        << ", axis_type: " << AxisType2Str.at(axis_type);
     ss << ", repeat: " << ((repeat != nullptr) ? repeat->Str() : "");
     ss << ", orig_axis_name: ";
-    for (auto &name : orig_axis_name) {
-      ss << name << ",";
+    for (const auto &n : orig_axis_name) {
+      ss << n << ",";
     }
     ss << ", parent_axis_name: ";
     for (auto &axis : parent_axis) {
@@ -129,8 +129,8 @@ struct SubAxis {
   //轴关联信息
   std::vector<std::string> orig_axis_name; // 原始轴信息
   // 上面两个信息是否和下面的有重复定义
-  std::vector<SubAxisPtr> orig_axis;
-  std::vector<SubAxisPtr> parent_axis;
+  std::vector<SubAxis *> orig_axis;
+  std::vector<SubAxis *> parent_axis;
 
   // sparse信息
   SparseInfo sparse_group; // 记录axis是否属于属于哪几个sparsegroup
@@ -195,10 +195,10 @@ struct Tensor {
   std::string owner_node; // 所属的node_name
   std::string node_type; // 就是对应node的type
   std::string data_type; // 数据类型
-  std::vector<SubAxisPtr> dim_info; // 内存大小
+  std::vector<SubAxis *> dim_info; // 内存大小
   std::vector<Expr> repeat; // tensor向量轴的repeat
   std::vector<Expr> stride; // tensor向量轴的stride
-  std::vector<SubAxisPtr> ori_dim_info; // tensor 非向量轴且是block inner的轴
+  std::vector<SubAxis *> ori_dim_info; // tensor 非向量轴且是block inner的轴
   std::vector<Expr> ori_repeat; // ori_dim_info repeat
   std::vector<Expr> ori_stride; // ori_dim_info stride, stride可能是0
   std::vector<int32_t> orig_idx; // 向量轴对应原始轴index（位置信息）
@@ -212,8 +212,8 @@ struct NodeInfo {
   std::string trans_config; // 预留
   std::vector<TensorPtr> inputs; // node 输入tensor
   std::vector<TensorPtr> outputs; // node 输出tensor
-  std::vector<SubAxisPtr> loop_axes; // node loop size
-  std::vector<SubAxisPtr> in_loop_axes; // 节点指令发射涉及的范围
+  std::vector<SubAxis *> loop_axes; // node loop size
+  std::vector<SubAxis *> in_loop_axes; // 节点指令发射涉及的范围
   uint32_t depth = 1U; // node 输出tensor mem队列深度最大值
 };
 
@@ -265,8 +265,8 @@ struct TuningSpace {
   std::vector<ContainerPtr> global_containers; // 所有gm上的信息
   std::vector<SubAxisPtr> sub_axes; // 所有轴信息
   std::vector<NodeInfo> node_infos; // 所有ascir api信息
-  std::vector<std::vector<SubAxisPtr>> block_dims; // block outer轴大小
-  std::map<SubAxisPtr, std::set<HardwareDef>> related_scopes; // 向量轴涉及多少mem 类型
+  std::vector<std::vector<SubAxis *>> block_dims; // block outer轴大小
+  std::map<const SubAxis *, std::set<HardwareDef>> related_scopes; // 向量轴涉及多少mem 类型
   GraphInputInfo graph_input_infos; // graph输入信息
 };
 using TuningSpacePtr = std::shared_ptr<TuningSpace>;

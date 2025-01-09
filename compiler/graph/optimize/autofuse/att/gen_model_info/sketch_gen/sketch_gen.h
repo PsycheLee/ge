@@ -48,10 +48,10 @@ private:
   std::map<size_t, ge::AscNodePtr> exc_order_node_;
   std::map<std::string, NodeInfo> node_info_map_;
   std::map<int32_t, ContainerPtr> container_id_map_;
-  std::map<std::string, SubAxisPtr> sub_axis_map_;
-  std::map<SubAxisPtr, std::vector<SubAxisPtr>> split_relation_map_;
-  std::map<SubAxisPtr, std::vector<SubAxisPtr>> merge_relation_map_;
-  std::vector<SubAxisPtr> orig_axes_;
+  std::map<std::string, SubAxis *> sub_axis_map_;
+  std::map<SubAxis *, std::vector<SubAxis *>> split_relation_map_;
+  std::map<SubAxis *, std::vector<SubAxis *>> merge_relation_map_;
+  std::vector<SubAxis *> orig_axes_;
   TuningSpacePtr tuning_space_;
   CodePrinter sketch_printer_;
 };

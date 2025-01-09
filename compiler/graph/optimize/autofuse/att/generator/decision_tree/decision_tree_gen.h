@@ -57,7 +57,7 @@ class DecisionTreeGenerator {
                         uint64_t cur_idx, std::vector<std::vector<uint64_t>> &train_shapes,
                         std::vector<uint64_t> tmp_shape);
   // infer tiling labels for trainset/testset
-  Status InferTiling(void *handle, get_tiling_t &get_tiling,
+  Status InferTiling(get_tiling_t &get_tiling,
                      std::map<uint64_t, std::vector<std::vector<uint64_t>>> &train_inputs_map,
                      std::map<uint64_t, std::vector<std::vector<uint64_t>>> &train_tilings_map,
                      std::map<uint64_t, std::vector<std::vector<uint64_t>>> &test_inputs_map,

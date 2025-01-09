@@ -193,6 +193,11 @@ private:
      const ExprExprMap ori_to_new_vars_map, const ExprExprMap local_new_expr_replacements, VarInfo &new_var_info);
   Expr GetNewExprMaxValueReplaced(const Expr &ori_expr, const Expr &max_value);
   Expr GetNewExprInitValueReplaced(const Expr& new_init_value);
+  static VarInfo &SetSizeInfo(VarInfo &info, const SymVarInfoPtr &var_info, const AttAxis *arg_axis);
+  static VarInfo &SetInitSize(VarInfo &info, const bool is_last);
+  static VarInfo GetNaiveVarInfo(const AttAxis *arg_axis);
+  static ExprInfoMap GetOrigVarInfos(const ModelInfo &model_info);
+  static void ReplaceNewExpr(ExprExprMap &new_expr_replacements);
   bool replacement_done_{false};
   ExprInfoMap vars_infos_;
   std::map<HardwareDef, Expr> hardware_cons_;  // 硬件相关约束
@@ -206,14 +211,5 @@ private:
   std::map<Expr, Expr> ori_var_align_values_;
   ExprExprMap replaced_var_init_values_;
 };
-
-#ifdef RUN_TEST
-VarInfo &SetSizeInfo(VarInfo &info, const SymVarInfoPtr &var_info,
-                     const AttAxisPtr &arg_axis);
-VarInfo &SetInitSize(VarInfo &info, const bool is_last);
-VarInfo GetNaiveVarInfo(const AttAxisPtr &arg_axis);
-ExprInfoMap GetOrigVarInfos(const ModelInfo &model_info);
-void ReplaceNewExpr(ExprExprMap &new_expr_replacements);
-#endif
 }  // namespace att
 #endif  // ATT_CODE_GEN_PREPROCESS_ARGS_MANAGER_H_

@@ -24,8 +24,8 @@
 #include "error_code.h"
 
 namespace att {
-using ParentChildsMap = std::map<SubAxisPtr, std::vector<std::set<SubAxisPtr>>>;
-using OrigAxisTree = std::map<std::vector<SubAxisPtr>, ParentChildsMap>;
+using ParentChildsMap = std::map<const SubAxis *, std::vector<std::set<const SubAxis *>>>;
+using OrigAxisTree = std::map<std::vector<SubAxis *>, ParentChildsMap>;
 class PipePerfExpr {
 public:
   explicit PipePerfExpr(const TuningSpacePtr &tuning_space) : tuning_space_(tuning_space) {}

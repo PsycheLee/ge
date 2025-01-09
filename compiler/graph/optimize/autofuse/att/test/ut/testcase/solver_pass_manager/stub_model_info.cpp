@@ -47,8 +47,8 @@ ModelInfo CreateModelInfo(const uint32_t m_align)
   tilem->is_last = false;
   tilem->is_node_innerest_dim = true;
   tilem->size = sym_tilem;
-  tilem->orig_axis.push_back(m);
-  tilem->from_axis = {m};
+  tilem->orig_axis.push_back(m.get());
+  tilem->from_axis = {m.get()};
 
   stepm->name = "stepm";
   stepm->axis_pos = AxisPosition::INNER;
@@ -56,8 +56,8 @@ ModelInfo CreateModelInfo(const uint32_t m_align)
   stepm->is_last = false;
   stepm->is_node_innerest_dim = true;
   stepm->size = sym_stepm;
-  stepm->orig_axis.push_back(m);
-  stepm->from_axis = {tilem};
+  stepm->orig_axis.push_back(m.get());
+  stepm->from_axis = {tilem.get()};
 
   basem->name = "basem";
   basem->axis_pos = AxisPosition::INNER;
@@ -65,8 +65,8 @@ ModelInfo CreateModelInfo(const uint32_t m_align)
   basem->is_last = true;
   basem->is_node_innerest_dim = true;
   basem->size = sym_basem;
-  basem->orig_axis.push_back(m);
-  basem->from_axis = {stepm};
+  basem->orig_axis.push_back(m.get());
+  basem->from_axis = {stepm.get()};
   model_info.arg_list.emplace_back(m);
   model_info.arg_list.emplace_back(tilem);
   model_info.arg_list.emplace_back(stepm);
@@ -117,8 +117,8 @@ ModelInfo CreateModelInfo(const uint32_t m_align)
   tilen->is_last = false;
   tilen->is_node_innerest_dim = true;
   tilen->size = sym_tilen;
-  tilen->orig_axis.push_back(n);
-  tilen->from_axis = {n};
+  tilen->orig_axis.push_back(n.get());
+  tilen->from_axis = {n.get()};
 
   stepn->name = "stepn";
   stepn->axis_pos = AxisPosition::INNER;
@@ -126,8 +126,8 @@ ModelInfo CreateModelInfo(const uint32_t m_align)
   stepn->is_last = false;
   stepn->is_node_innerest_dim = true;
   stepn->size = sym_stepn;
-  stepn->orig_axis.push_back(n);
-  stepn->from_axis = {tilen};
+  stepn->orig_axis.push_back(n.get());
+  stepn->from_axis = {tilen.get()};
 
   basen->name = "basen";
   basen->axis_pos = AxisPosition::INNER;
@@ -135,8 +135,8 @@ ModelInfo CreateModelInfo(const uint32_t m_align)
   basen->is_last = true;
   basen->is_node_innerest_dim = true;
   basen->size = sym_basen;
-  basen->orig_axis.push_back(n);
-  basen->from_axis = {stepn};
+  basen->orig_axis.push_back(n.get());
+  basen->from_axis = {stepn.get()};
 
 
   model_info.arg_list.emplace_back(n);

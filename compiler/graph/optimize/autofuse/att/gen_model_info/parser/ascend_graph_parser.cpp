@@ -174,7 +174,7 @@ Status AscendGraphParser::CreateSubAxisInfo(const ge::AscGraph &graph) {
   for (auto &axis_info : graph.GetAllAxis()) {
     ATT_CHECK_NOTNULL(axis_info, "Get sub axes failed.");
     if (sub_axes_info_.find(axis_info->id) == sub_axes_info_.end()) {
-      SubAxisPtr sub_axis_ptr = MakeShared<SubAxis>();
+      SubAxisPtr sub_axis_ptr = std::make_unique<SubAxis>();
       ATT_CHECK_NOTNULL(sub_axis_ptr, "Create sub axes failed.");
       ParserSubAxis(axis_info, graph, sub_axis_ptr);
       if (orig_axes_info_.find(axis_info->id) != orig_axes_info_.end()) {
@@ -185,7 +185,7 @@ Status AscendGraphParser::CreateSubAxisInfo(const ge::AscGraph &graph) {
         }
       }
       sub_axis_ptr->orig_axis_name = orig_name;
-      sub_axes_info_[axis_info->id] = sub_axis_ptr;
+      sub_axes_info_[axis_info->id] = std::move(sub_axis_ptr);
       orig_name.clear();
     }
   }
@@ -196,7 +196,6 @@ Status AscendGraphParser::CreateSubAxisInfo(const ge::AscGraph &graph) {
     }
   }
   //  BindMulticore属性传递到原始轴
-  int64_t origin_axis;
   for (auto &axis_info : graph.GetAllAxis()) {
     ATT_CHECK_NOTNULL(axis_info, "Get sub axes failed.");
     if (sub_axes_info_[axis_info->id]->is_bind_multi_core) {
@@ -236,12 +235,12 @@ void AscendGraphParser::MakeSubAxisRelation(void) {
     if (orig_axes_info_.find(sub.first) != orig_axes_info_.end()) {
       for (auto &axis_id : orig_axes_info_[sub.first]) {
         if (sub_axes_info_.find(axis_id) != sub_axes_info_.end()) {
-          sub.second->orig_axis.emplace_back(sub_axes_info_[axis_id]);
+          sub.second->orig_axis.emplace_back(sub_axes_info_[axis_id].get());
         }
       }
       for (auto &axis_id : parent_axes_info_[sub.first]) {
         if (sub_axes_info_.find(axis_id) != sub_axes_info_.end()) {
-          sub.second->parent_axis.emplace_back(sub_axes_info_[axis_id]);
+          sub.second->parent_axis.emplace_back(sub_axes_info_[axis_id].get());
         }
       }
     }
@@ -331,7 +330,7 @@ Status AscendGraphParser::ParseTensorMemInfo(const ge::AscTensorAttr &ascir_tens
   if (container != nullptr) {
     for (const auto &axis_id : ascir_tensor_info.vectorized_axis) {
       for (const auto &buf_scope : container->buf_location) {
-        tuning_space_->related_scopes[sub_axes_info_[axis_id]].insert(buf_scope);
+        tuning_space_->related_scopes[sub_axes_info_[axis_id].get()].insert(buf_scope);
       }
     }
   }
@@ -421,7 +420,7 @@ Status AscendGraphParser::ParseTensorDims(TensorPtr &tensor, ge::AscTensorAttr &
     auto axis_stride = tensor_attr.strides[axis_index];
     tensor->repeat.emplace_back(axis_repeat);
     tensor->stride.emplace_back(axis_stride);
-    tensor->dim_info.emplace_back(sub_axes_info_[axis_id]);
+    tensor->dim_info.emplace_back(sub_axes_info_[axis_id].get());
     if (tensor->orig_idx.size() < tensor->repeat.size()) {
       tensor->orig_idx.emplace_back(axis_index);
     }
@@ -471,7 +470,7 @@ Status AscendGraphParser::GetTensorAttrs(const ge::AscNodePtr &node, const Tenso
 }
 
 Status AscendGraphParser::SetAxisPriority(const ge::AscGraph &graph) {
-  std::vector<SubAxisPtr> dims;
+  std::vector<SubAxis *> dims;
   for (auto &node : tuning_space_->node_infos) {
     auto dim_size = 0U;
     for (auto &input : node.inputs) {
@@ -686,14 +685,14 @@ Status AscendGraphParser::ConvertNodeInfos(const ge::AscNodePtr &ge_node, const 
 
   for (const auto &axis_info : attrs.sched_axis_info) {
     if (sub_axes_info_.find(axis_info->id) != sub_axes_info_.end()) {
-      node_info.loop_axes.emplace_back(sub_axes_info_[axis_info->id]);
+      node_info.loop_axes.emplace_back(sub_axes_info_[axis_info->id].get());
     }
   }
   auto vectorized_axis_ids = GetNodeVectorizedAxis(ge_node, loop_axis);
   for (const auto &axis_info : vectorized_axis_ids) {
     auto sub_axis_iter = sub_axes_info_.find(axis_info);
     if (sub_axis_iter != sub_axes_info_.end()) {
-      node_info.in_loop_axes.emplace_back(sub_axis_iter->second);
+      node_info.in_loop_axes.emplace_back(sub_axis_iter->second.get());
     }
   }
   tuning_space_->node_infos.emplace_back(node_info);
@@ -731,7 +730,7 @@ Status AscendGraphParser::ParserBlockDimInfo(const ge::AscGraph &graph) {
       continue;
     }
     block_info = graph_sched_info_[node].block_out_dim_info;
-    if (block_info.size() == 0U) {
+    if (block_info.empty()) {
       continue;
     }
     std::sort(block_info.begin(), block_info.end());
@@ -741,10 +740,10 @@ Status AscendGraphParser::ParserBlockDimInfo(const ge::AscGraph &graph) {
     visited.emplace_back(block_info);
   }
   for (auto &block_ids : visited) {
-    std::vector<SubAxisPtr> sub_axes;
+    std::vector<SubAxis *> sub_axes;
     for (auto &block_id : block_ids) {
       ATT_CHECK_NOTNULL(sub_axes_info_[block_id], "Get sub axis info failed.");
-      sub_axes.emplace_back(sub_axes_info_[block_id]);
+      sub_axes.emplace_back(sub_axes_info_[block_id].get());
     }
     tuning_space_->block_dims.emplace_back(sub_axes);
   }
@@ -772,10 +771,10 @@ void AscendGraphParser::ParserOptionalInfos(const ge::AscGraph &graph) {
 Status AscendGraphParser::CheckGraphInputInfos() {
   uint32_t axis_map_num = 0U;
   uint32_t origin_var_axis_num = 0U;
-  for (auto &axis : tuning_space_->sub_axes) {
-    if ((axis->axis_type == AxisPosition::ORIGIN) && (axis->repeat->GetExprType() !=  ge::expression::EXPR_CONSTANT)) {
+  for (auto &[key, axis] : sub_axes_info_) {
+    if ((axis->axis_type == AxisPosition::ORIGIN) && (axis->repeat->GetExprType() != ge::expression::EXPR_CONSTANT)) {
       origin_var_axis_num++;
-      if (axis->axis_continuous_map.size() != 0U) {
+      if (!axis->axis_continuous_map.empty()) {
         axis_map_num++;
       } else {
         ATTLOGI("Axis [%s] not set input map info.", axis->name.c_str());
@@ -873,10 +872,6 @@ Status AscendGraphParser::ConvertToTuningSpace(const ge::AscGraph &graph) {
     ATT_CHK_STATUS_RET(ConvertNodeInfos(node, sched_attrs, graph), "Parse node info failed.");
   }
 
-  for (auto sub_axis : sub_axes_info_) {
-    tuning_space_->sub_axes.emplace_back(sub_axis.second);
-  }
-
 #ifdef OPEN_SPARSE
   // sparse场景
   GetAxisInfoForSparse();
@@ -889,9 +884,9 @@ Status AscendGraphParser::ConvertToTuningSpace(const ge::AscGraph &graph) {
   ParserOptionalInfos(graph);
   ATT_CHK_STATUS_RET(ParserGraphInputInfos(graph), "Parser graph input info failed.");
   ATT_CHK_STATUS_RET(CheckGraphInputInfos(), "Graph input info setting failed.");
-
-  for (const auto &axis_info : sub_axes_info_) {
-    ATTLOGI("Axis id[%lu], info [%s]", axis_info.first, axis_info.second->ToString().c_str());
+  for (auto &[key, sub_axis_ptr] : sub_axes_info_) {
+    ATTLOGI("Axis id[%lu], info [%s]", key, sub_axis_ptr->ToString().c_str());
+    tuning_space_->sub_axes.emplace_back(std::move(sub_axis_ptr));
   }
   return SUCCESS;
 }

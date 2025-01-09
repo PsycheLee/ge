@@ -111,7 +111,7 @@ TEST_F(TestAscendGraphParser, BasicSubAxisParsing)
   att::TuningSpacePtr tuning_space = MakeShared<att::TuningSpace>();
   EXPECT_NE(tuning_space, nullptr);
   att::AscendGraphParser parser(tuning_space);
-  SubAxisPtr sub_axis_ptr = std::make_shared<SubAxis>();
+  auto sub_axis_ptr = std::make_unique<SubAxis>();
   EXPECT_NE(sub_axis_ptr, nullptr);
 
   EXPECT_GE(graph->GetAllAxis().size(), 1);
@@ -136,34 +136,36 @@ TEST_F(TestAscendGraphParser, BasicPrioritySetting)
   node1.node_type = "Load";
   node1.inputs.push_back(std::make_shared<Tensor>());
   node1.outputs.push_back(std::make_shared<Tensor>());
-  node1.inputs[0]->dim_info.push_back(std::make_shared<SubAxis>());
-  node1.outputs[0]->dim_info.push_back(std::make_shared<SubAxis>());
+  auto sub_axis1 = std::make_unique<SubAxis>();
+  auto sub_axis2 = std::make_unique<SubAxis>();
+  node1.inputs[0]->dim_info.emplace_back(sub_axis1.get());
+  node1.outputs[0]->dim_info.emplace_back(sub_axis2.get());
   parser.tuning_space_->node_infos.push_back(node1);
 
   NodeInfo node2;
   node2.node_type = "Store";
   node2.inputs.push_back(std::make_shared<Tensor>());
   node2.outputs.push_back(std::make_shared<Tensor>());
-  node2.inputs[0]->dim_info.push_back(std::make_shared<SubAxis>());
-  node2.outputs[0]->dim_info.push_back(std::make_shared<SubAxis>());
+  node2.inputs[0]->dim_info.emplace_back(sub_axis1.get());
+  node2.outputs[0]->dim_info.emplace_back(sub_axis2.get());
   parser.tuning_space_->node_infos.push_back(node2);
   parser.orig_axes_info_[1] = {2};
   parser.orig_axes_info_[2] = {3};
 
-  SubAxisPtr sub_axis_ptr1 = std::make_shared<SubAxis>();
+  auto sub_axis_ptr1 = std::make_unique<SubAxis>();
   sub_axis_ptr1->name = "sub_axis1";
-  parser.sub_axes_info_[1] = sub_axis_ptr1;
-  SubAxisPtr sub_axis_ptr2 = std::make_shared<SubAxis>();
+  parser.sub_axes_info_[1] = std::move(sub_axis_ptr1);
+  auto sub_axis_ptr2 = std::make_unique<SubAxis>();
   sub_axis_ptr2->name = "sub_axis2";
-  parser.sub_axes_info_[2] = sub_axis_ptr2;
-  SubAxisPtr sub_axis_ptr3 = std::make_shared<SubAxis>();
+  parser.sub_axes_info_[2] = std::move(sub_axis_ptr2);
+  auto sub_axis_ptr3 = std::make_unique<SubAxis>();
   sub_axis_ptr3->name = "sub_axis3";
-  parser.sub_axes_info_[3] = sub_axis_ptr3;
+  parser.sub_axes_info_[3] = std::move(sub_axis_ptr3);
 
   parser.SetAxisPriority(graph1);
-  EXPECT_FALSE(sub_axis_ptr1->is_last);
-  EXPECT_FALSE(sub_axis_ptr2->is_last);
-  EXPECT_FALSE(sub_axis_ptr3->is_last);
+  EXPECT_FALSE(parser.sub_axes_info_[1]->is_last);
+  EXPECT_FALSE(parser.sub_axes_info_[2]->is_last);
+  EXPECT_FALSE(parser.sub_axes_info_[3]->is_last);
 }
 
 TEST_F(TestAscendGraphParser, BasicAssemble)

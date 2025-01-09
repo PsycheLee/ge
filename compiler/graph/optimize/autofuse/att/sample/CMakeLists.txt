@@ -28,6 +28,8 @@ project (SampleProject)
 # ======================================================================================================================
 add_compile_options(-std=c++17)
 add_definitions(-D_GLIBCXX_USE_CXX11_ABI=0)
+set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -O0 -g -fsanitize=address -fsanitize=leak -fsanitize-recover=address")
+set(CMAKE_SHARED_LINKER_FLAGS "${CMAKE_SHARED_LINKER_FLAGS} -fsanitize=address -fsanitize=leak -fsanitize-recover=address")
 include(CMakePrintHelpers)
 string(TOLOWER ${CMAKE_SYSTEM_NAME} system_name_lower)
 if (NOT DEFINED CMAKE_INCLUDE_PATH)

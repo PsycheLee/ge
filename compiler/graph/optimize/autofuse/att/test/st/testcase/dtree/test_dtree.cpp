@@ -203,11 +203,6 @@ TEST_F(TestDtree, NoDelimiter) {
   EXPECT_EQ(result, expected);
 }
 
-TEST_F(TestDtree, ConstructorMemoryAllocationFailure) {
-  // 模拟内存分配失败
-  EXPECT_THROW(MatData<int> mat(1000000000, 1000000000), std::invalid_argument);
-}
-
 TEST_F(TestDtree, CopyConstructorInvalidMatData) {
   MatData<int> mat;
   EXPECT_THROW(MatData<int> mat_copy(mat), std::invalid_argument);

@@ -39,9 +39,9 @@ struct ArgInfo {
 struct ArgInfoParams {
   NodeInfo node;
   TensorPtr tensor;
-  SubAxisPtr axis;
+  SubAxis *axis;
   AttAxisPtr arg;
-  vector<SubAxisPtr> regist_axis;
+  vector<SubAxis *> regist_axis;
   bool is_input_tensor;
 };
 
@@ -55,26 +55,38 @@ private:
   uint32_t IsReduceOrBroadcastAxis(const AttAxisPtr &arg);
   bool IsRegistAxis(const AttAxisPtr &arg);
   bool IsInnerAxis(const AttAxisPtr &arg);
-  bool ExistSubAxis(const vector<SubAxisPtr> &ori_sub_axes, const SubAxisPtr &sub_axis);
-  vector<SubAxisPtr> GetSubAxis(const AxesPriority &priority, const string &op_type);
-  vector<SubAxisPtr> GetRegistAxis(const vector<string> &op_type_list);
-  TensorPtr GetTensor(const vector<TensorPtr> &tensors, int32_t tensor_idx);
-  SubAxisPtr GetSubAxisFromTensor(const TensorPtr &tensor, int32_t axis_idx);
+  bool ExistSubAxis(const vector<SubAxis *> &ori_sub_axes, const SubAxis *sub_axis);
+  vector<SubAxis *> GetSubAxis(const AxesPriority &priority, const string &op_type);
+  vector<SubAxis *> GetRegistAxis(const vector<string> &op_type_list);
+  TensorPtr GetTensor(const vector<TensorPtr> &tensors, const int32_t tensor_idx);
+  SubAxis *GetSubAxisFromTensor(const TensorPtr &tensor, int32_t axis_idx);
   ArgInfo CreateArgInfo(const ArgInfoParams &params, uint32_t tensor_idx, uint32_t axis_idx);
   void GetArgInfo(const vector<AttAxisPtr> &arg_list);
-  void GenArgInfo(const vector<AttAxisPtr> &arg_list, const vector<SubAxisPtr> &regist_axis, bool is_input, vector<ArgInfo> &arg_info_list);
-  std::unordered_map<string, vector<pair<uint32_t, uint32_t>>> GetAxisArgInfo(const AttAxisPtr &arg, const vector<ArgInfo> &arg_info);
-  vector<ge::expression::ExpressionPtr> GetAxisRepeats(const vector<TensorPtr> &tensors, const vector<pair<uint32_t, uint32_t>> &axis_info);
-  vector<ge::expression::ExpressionPtr> GetAxisStrides(const vector<TensorPtr> &tensors, const vector<pair<uint32_t, uint32_t>> &axis_info);
-  uint32_t AnalyzeAxis(const std::unordered_map<string, vector<pair<uint32_t, uint32_t>>> &arg_input, const std::unordered_map<string, vector<pair<uint32_t, uint32_t>>> &arg_output);
-  bool CheckRepeatEquality(const vector<ge::expression::ExpressionPtr>& repeat_input, const vector<ge::expression::ExpressionPtr>& repeat_output);
-  bool CheckReduceCondition(const vector<ge::expression::ExpressionPtr> &repeat_input, const vector<ge::expression::ExpressionPtr> &stride_input, const vector<ge::expression::ExpressionPtr> &repeat_output, const vector<ge::expression::ExpressionPtr> &stride_output);
-  bool CheckBroadcastCondition(const vector<ge::expression::ExpressionPtr> &repeat_input, const vector<ge::expression::ExpressionPtr> &stride_input, const vector<ge::expression::ExpressionPtr> &repeat_output, const vector<ge::expression::ExpressionPtr> &stride_output);
+  void GenArgInfo(const vector<AttAxisPtr> &arg_list, const vector<SubAxis *> &regist_axis, bool is_input,
+                  vector<ArgInfo> &arg_info_list);
+  std::unordered_map<string, vector<pair<uint32_t, uint32_t>>> GetAxisArgInfo(const AttAxisPtr &arg,
+                                                                              const vector<ArgInfo> &arg_info);
+  vector<ge::expression::ExpressionPtr> GetAxisRepeats(const vector<TensorPtr> &tensors,
+                                                       const vector<pair<uint32_t, uint32_t>> &axis_info);
+  vector<ge::expression::ExpressionPtr> GetAxisStrides(const vector<TensorPtr> &tensors,
+                                                       const vector<pair<uint32_t, uint32_t>> &axis_info);
+  uint32_t AnalyzeAxis(const std::unordered_map<string, vector<pair<uint32_t, uint32_t>>> &arg_input,
+                       const std::unordered_map<string, vector<pair<uint32_t, uint32_t>>> &arg_output);
+  bool CheckRepeatEquality(const vector<ge::expression::ExpressionPtr> &repeat_input,
+                           const vector<ge::expression::ExpressionPtr> &repeat_output);
+  bool CheckReduceCondition(const vector<ge::expression::ExpressionPtr> &repeat_input,
+                            const vector<ge::expression::ExpressionPtr> &stride_input,
+                            const vector<ge::expression::ExpressionPtr> &repeat_output,
+                            const vector<ge::expression::ExpressionPtr> &stride_output);
+  bool CheckBroadcastCondition(const vector<ge::expression::ExpressionPtr> &repeat_input,
+                               const vector<ge::expression::ExpressionPtr> &stride_input,
+                               const vector<ge::expression::ExpressionPtr> &repeat_output,
+                               const vector<ge::expression::ExpressionPtr> &stride_output);
   vector<AttAxisPtr> SortArgList(const vector<AttAxisPtr> &arg_list);
   map<uint32_t, vector<AttAxisPtr>> TopoSortAxis(const vector<AttAxisPtr> &arg_list);
   bool AxisCmp(AttAxisPtr &a, AttAxisPtr &b);
   uint32_t FindNodeIdx(const AttAxisPtr &arg);
-  uint32_t FindDepth(const AttAxisPtr &arg, uint32_t depth);
+  uint32_t FindDepth(const AttAxis *arg, uint32_t depth);
   vector<ArgInfo> arg_info_input_;
   vector<ArgInfo> arg_info_output_;
   TuningSpacePtr tuning_space_;

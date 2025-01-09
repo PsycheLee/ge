@@ -50,7 +50,7 @@ private:
   Status GetCoreConstraint(std::map<HardwareDef, Expr> &hardware_cons);
 
   // 创建一个model info的轴
-  Status MakeArg(const SubAxisPtr &sub_axis, std::map<SubAxisPtr, std::set<HardwareDef>> related_scopes,
+  Status MakeArg(const SubAxis *sub_axis, std::map<const SubAxis *, std::set<HardwareDef>> related_scopes,
                  AttAxisPtr &arg_info);
 
   // 获取所有轴信息

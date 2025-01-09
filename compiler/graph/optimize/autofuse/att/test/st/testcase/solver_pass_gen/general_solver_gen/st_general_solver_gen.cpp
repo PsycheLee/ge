@@ -57,7 +57,9 @@ class ST_GENERAL_SOLVER_GEN : public ::testing::Test {
     solver_->FixRange(0, 1, 5);
   }
 
-  void TearDown() override {}
+  void TearDown() override {
+    delete solver_;
+  }
   GeneralSolverGen *solver_;
 };
 

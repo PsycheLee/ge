@@ -46,20 +46,20 @@ TEST_F(ArgsManagerUtest, test_set_size_info)
   ori_axis1->name = "stepm";
   AttAxisPtr ori_axis2 = std::make_shared<AttAxis>();
   ori_axis2->name = "tilem";
-  info = SetSizeInfo(info, sym_var, axis);
+  info = ArgsManager::SetSizeInfo(info, sym_var, axis.get());
   EXPECT_TRUE(*info.max_value == *(CreateExpr(1)));
-  axis->orig_axis.emplace_back(ori_axis1);
-  info = SetSizeInfo(info, sym_var, axis);
+  axis->orig_axis.emplace_back(ori_axis1.get());
+  info = ArgsManager::SetSizeInfo(info, sym_var, axis.get());
   EXPECT_TRUE(*info.max_value == *(CreateExpr(1)));
   axis->orig_axis.clear();
   ori_axis1->size = sym_var1;
-  axis->orig_axis.emplace_back(ori_axis1);
-  info = SetSizeInfo(info, sym_var, axis);
+  axis->orig_axis.emplace_back(ori_axis1.get());
+  info = ArgsManager::SetSizeInfo(info, sym_var, axis.get());
   EXPECT_TRUE(info.max_value != nullptr);
   EXPECT_TRUE(*info.max_value == *(CreateExpr("stepm_size")));
   ori_axis2->size = sym_var2;
-  axis->orig_axis.emplace_back(ori_axis2);
-  info = SetSizeInfo(info, sym_var, axis);
+  axis->orig_axis.emplace_back(ori_axis2.get());
+  info = ArgsManager::SetSizeInfo(info, sym_var, axis.get());
   EXPECT_TRUE(info.max_value != nullptr);
   EXPECT_TRUE(*info.max_value == *(Mul(CreateExpr("stepm_size"), CreateExpr("tilem_size"))));
 }
@@ -69,16 +69,16 @@ TEST_F(ArgsManagerUtest, test_set_init_info)
   VarInfo info;
   info.is_const_var = true;
   info.const_value = 1u;
-  info = SetInitSize(info, false);
+  info = ArgsManager::SetInitSize(info, false);
   EXPECT_TRUE(*info.init_value == *(CreateExpr(1)));
-  info = SetInitSize(info, true);
+  info = ArgsManager::SetInitSize(info, true);
   EXPECT_TRUE(*info.init_value == *(CreateExpr(1)));
   info.is_const_var = false;
   info.max_value = CreateExpr("m");
   info.align = 16u;
-  info = SetInitSize(info, false);
+  info = ArgsManager::SetInitSize(info, false);
   EXPECT_TRUE(*info.init_value == *(CreateExpr(16)));
-  info = SetInitSize(info, true);
+  info = ArgsManager::SetInitSize(info, true);
   EXPECT_TRUE(*info.init_value == *(CreateExpr("m")));
 }
 
@@ -117,8 +117,8 @@ ModelInfo StubModelInfo()
   tilem->is_last = false;
   tilem->is_node_innerest_dim = true;
   tilem->size = sym_tilem;
-  tilem->orig_axis.push_back(m);
-  tilem->from_axis = {m};
+  tilem->orig_axis.push_back(m.get());
+  tilem->from_axis = {m.get()};
 
   stepm->name = "stepm";
   stepm->axis_pos = AxisPosition::INNER;
@@ -126,8 +126,8 @@ ModelInfo StubModelInfo()
   stepm->is_last = false;
   stepm->is_node_innerest_dim = true;
   stepm->size = sym_stepm;
-  stepm->orig_axis.push_back(m);
-  stepm->from_axis = {tilem};
+  stepm->orig_axis.push_back(m.get());
+  stepm->from_axis = {tilem.get()};
 
   basem->name = "basem";
   basem->axis_pos = AxisPosition::INNER;
@@ -135,8 +135,8 @@ ModelInfo StubModelInfo()
   basem->is_last = true;
   basem->is_node_innerest_dim = true;
   basem->size = sym_basem;
-  basem->orig_axis.push_back(m);
-  basem->from_axis = {stepm};
+  basem->orig_axis.push_back(m.get());
+  basem->from_axis = {stepm.get()};
   model_info.arg_list.emplace_back(m);
   model_info.arg_list.emplace_back(tilem);
   model_info.arg_list.emplace_back(stepm);
@@ -167,7 +167,7 @@ TEST_F(ArgsManagerUtest, test_set_ori_exprs)
 {
   ModelInfo info = StubModelInfo();
   ArgsManager args_manager(info);
-  args_manager.vars_infos_ = GetOrigVarInfos(info);
+  args_manager.vars_infos_ = ArgsManager::GetOrigVarInfos(info);
   args_manager.SetOrigExprs();
   EXPECT_EQ(args_manager.hardware_cons_.size(), 5u);
   EXPECT_EQ(args_manager.cut_leq_cons_.size(), 1u);
@@ -178,7 +178,7 @@ TEST_F(ArgsManagerUtest, test_replace_vars)
 {
   ModelInfo info = StubModelInfo();
   ArgsManager args_manager(info);
-  args_manager.vars_infos_ = GetOrigVarInfos(info);
+  args_manager.vars_infos_ = ArgsManager::GetOrigVarInfos(info);
   args_manager.SetOrigExprs();
   ExprExprMap replaced_vars;
   ExprExprMap replacements;
@@ -297,7 +297,7 @@ TEST_F(ArgsManagerUtest, test_do_var_replace_success)
 TEST_F(ArgsManagerUtest, test_get_orig_var_info)
 {
   ModelInfo info = StubModelInfo();
-  auto expr_infos = GetOrigVarInfos(info);
+  auto expr_infos = ArgsManager::GetOrigVarInfos(info);
   EXPECT_EQ(expr_infos.size(), 4);
   auto m_info = expr_infos[CreateExpr("m_size")];
   EXPECT_EQ(m_info.cut_eq_cons.size(), 0);
@@ -318,46 +318,46 @@ TEST_F(ArgsManagerUtest, test_naive_var_info)
   ModelInfo model_info;
   ArgsManager args_manager(model_info);
   AttAxisPtr axis = std::make_shared<AttAxis>();
-  auto info = GetNaiveVarInfo(axis);
+  auto info = ArgsManager::GetNaiveVarInfo(axis.get());
   EXPECT_TRUE(info.scopes.empty());
   SymVarInfoPtr var_size = std::make_shared<SymVarInfo>(CreateExpr("m"));
   SymConstInfoPtr const_size = std::make_shared<SymConstInfo>(CreateExpr("m"));
   const_size->const_value = 16u;
   axis->size = var_size;
-  // MOCK_METHOD3(SetSizeInfo).stubs().will(invoke(StubSetSizeInfo));
-  // MOCK_METHOD2(SetInitSize).stubs().will(invoke(StubSetInitSize));
-  info = GetNaiveVarInfo(axis);
+  // MOCK_METHOD3(ArgsManager::SetSizeInfo).stubs().will(invoke(StubSetSizeInfo));
+  // MOCK_METHOD2(ArgsManager::SetInitSize).stubs().will(invoke(StubSetInitSize));
+  info = ArgsManager::GetNaiveVarInfo(axis.get());
   EXPECT_FALSE(info.do_search);
   axis->axis_pos = AxisPosition::ORIGIN;
   axis->size = var_size;
-  info = GetNaiveVarInfo(axis);
+  info = ArgsManager::GetNaiveVarInfo(axis.get());
   EXPECT_FALSE(info.do_search);
   EXPECT_TRUE(info.is_input_var);
   axis->axis_pos = AxisPosition::INNER;
   axis->size = var_size;
-  info = GetNaiveVarInfo(axis);
+  info = ArgsManager::GetNaiveVarInfo(axis.get());
   EXPECT_TRUE(info.do_search);
   EXPECT_TRUE(info.from_axis_size.empty());
   axis->size = const_size;
-  info = GetNaiveVarInfo(axis);
+  info = ArgsManager::GetNaiveVarInfo(axis.get());
   EXPECT_TRUE(info.is_const_var);
   EXPECT_EQ(info.const_value, 16u);
   EXPECT_FALSE(info.do_search);
 
-  auto parent_axis = std::make_shared<AttAxis>();
+  auto parent_axis = std::make_unique<AttAxis>();
   parent_axis->name = "ori_m";
   parent_axis->axis_pos = AxisPosition::ORIGIN;
-  axis->from_axis.emplace_back(parent_axis);
-  info = GetNaiveVarInfo(axis);
+  axis->from_axis.emplace_back(parent_axis.get());
+  info = ArgsManager::GetNaiveVarInfo(axis.get());
   EXPECT_TRUE(info.from_axis_size.empty());
   axis->from_axis[0]->size = std::make_shared<SymVarInfo>(CreateExpr("ori_m_size"));
-  info = GetNaiveVarInfo(axis);
+  info = ArgsManager::GetNaiveVarInfo(axis.get());
   EXPECT_EQ(info.from_axis_size[0]->Str(), "ori_m_size");
   EXPECT_TRUE(info.orig_axis_size.empty());
   axis->orig_axis = axis->from_axis;
-  info = GetNaiveVarInfo(axis);
+  info = ArgsManager::GetNaiveVarInfo(axis.get());
   EXPECT_EQ(info.orig_axis_size[0]->Str(), "ori_m_size");
-  info = GetNaiveVarInfo(axis->from_axis[0]);
+  info = ArgsManager::GetNaiveVarInfo(axis->from_axis[0]);
   EXPECT_EQ(info.orig_axis_size[0]->Str(), "ori_m_size");
 }
 
@@ -691,7 +691,7 @@ TEST_F(ArgsManagerUtest, test_replace_new_expr)
   Expr new_stepm_expr = Log(CreateExpr(2), Div(stepm, new_m));
   new_expr_replacements.emplace(new_m, new_m_expr);
   new_expr_replacements.emplace(new_stepm, new_stepm_expr);
-  ReplaceNewExpr(new_expr_replacements);
+  ArgsManager::ReplaceNewExpr(new_expr_replacements);
   EXPECT_FALSE(new_expr_replacements[new_stepm]->ContainVar(new_m));
   for (auto expr : new_expr_replacements) {
     dumps(expr.first->Str() + "---------" + expr.second->Str());

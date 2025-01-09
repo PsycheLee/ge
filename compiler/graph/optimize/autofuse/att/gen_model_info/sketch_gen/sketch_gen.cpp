@@ -24,17 +24,17 @@ namespace att {
 void SketchGenerator::PreProcess() {
   for (auto &sub_axis : tuning_space_->sub_axes) {
     auto &axis_name = sub_axis->name;
-    sub_axis_map_[axis_name] = sub_axis;
+    sub_axis_map_[axis_name] = sub_axis.get();
     auto &parent_axes = sub_axis->parent_axis;
-    if (parent_axes.size() == 0) {
-      orig_axes_.emplace_back(sub_axis);
+    if (parent_axes.empty()) {
+      orig_axes_.emplace_back(sub_axis.get());
     } else if (parent_axes.size() > 1) {
       for (auto &parent_axis : parent_axes) {
-        merge_relation_map_[sub_axis].emplace_back(parent_axis);
+        merge_relation_map_[sub_axis.get()].emplace_back(parent_axis);
       }
     } else if(parent_axes.size() == 1) {
       auto &parent_axis = parent_axes[0];
-      split_relation_map_[parent_axis].emplace_back(sub_axis);
+      split_relation_map_[parent_axis].emplace_back(sub_axis.get());
     }
   }
   for (auto &ax : graph_.GetAllAxis()) {

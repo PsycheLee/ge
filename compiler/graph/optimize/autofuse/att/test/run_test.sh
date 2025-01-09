@@ -128,7 +128,7 @@ build_att() {
   cmake_generate_make "${BUILD_PATH}" "${CMAKE_ARGS}"
 
   if [[ "X$ENABLE_ATT_UT" = "Xon" ]]; then
-      make att_ut
+      make att_ut -j${THREAD_NUM}
       if [ 0 -ne $? ]; then
         echo "execute command: cmake && make failed."
         return 1
@@ -136,7 +136,7 @@ build_att() {
   fi
   if [[ "X$ENABLE_ATT_ST" = "Xon" ]]; then
       echo "LD_LIBRARY_PATH=$LD_LIBRARY_PATH"
-      make att_st
+      make att_st -j${THREAD_NUM}
       if [ 0 -ne $? ]; then
         echo "execute command: cmake && make failed."
         return 1

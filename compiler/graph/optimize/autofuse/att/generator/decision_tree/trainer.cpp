@@ -52,7 +52,7 @@ void DecisionTreeTrainer::BuildDT(const std::vector<std::vector<uint64_t>> &inpu
     for (size_t i = 0; i < input_features.GetCols(); i++) {
       features.push_back("cols_" + std::to_string(i));
     }
-    std::string dt_str = tree->Serialize(*tree, features);
+    std::string dt_str = att::DecisionTreeRegressor::Serialize(*tree, features);
     trees.emplace_back(tree);
     dt_strs.emplace_back(dt_str);
     idx++;
@@ -82,7 +82,8 @@ Status DecisionTreeTrainer::DoTraining() {
     dt_map_.emplace(tiling_case_id, dt_strs);
   }
   if (debug_mode_) {
-    DecisionTreeEvaluator eval(dtrees_, train_inputs_map_, train_tilings_map_, test_inputs_map_, test_tilings_map_, tiling_func_path_);
+    DecisionTreeEvaluator eval(dtrees_, train_inputs_map_, train_tilings_map_, test_inputs_map_, test_tilings_map_,
+                               tiling_func_path_);
     if (eval.Evaluate() != SUCCESS) {
       ATTLOGW("Eval decision tree failed");
     }
@@ -125,7 +126,7 @@ void DecisionTreeTrainer::GenEntranceFunc(uint64_t out_tilings_num) {
   ss_ << "  return false;\n}\n";
 }
 void DecisionTreeTrainer::GenMainCode() {
-  for (auto item : dt_map_) {
+  for (const auto &item : dt_map_) {
     ss_ << "namespace tilingcase" << item.first << " {\n";
     auto input_features = train_inputs_map_[item.first];
     ss_ << "constexpr std::size_t INPUT_LENGTH = " << input_features[0].size() << ";\n";
@@ -134,7 +135,7 @@ void DecisionTreeTrainer::GenMainCode() {
       GenCache(train_inputs_map_[item.first], train_tilings_map_[item.first]);
     }
     uint64_t idx = 0;
-    for (auto dt_str : item.second) {
+    for (const auto &dt_str : item.second) {
       ss_ << "static inline uint64_t DTVar" << idx++
           << "(const std::array<uint64_t, INPUT_LENGTH> &feature_vector) {\n";
       ss_ << "  " << dt_str << "\n";

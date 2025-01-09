@@ -76,6 +76,7 @@ TEST_F(TestL2SolverGen, TEST_CASE_01)
   std::string invoke_code = solver_gen->GenSolverFuncInvoke();
   EXPECT_NE(impl_code, "");
   EXPECT_NE(invoke_code, "");
+  delete solver_gen;
 }
 
 TEST_F(TestL2SolverGen, TEST_CASE_02)
@@ -125,4 +126,5 @@ TEST_F(TestL2SolverGen, TEST_CASE_02)
   std::string invoke_code = solver_gen->GenSolverFuncInvoke();
   EXPECT_NE(impl_code, "");
   EXPECT_NE(invoke_code, "");
+  delete solver_gen;
 }
