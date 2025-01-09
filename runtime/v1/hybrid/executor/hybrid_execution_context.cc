@@ -11,7 +11,7 @@
 
 #include <atomic>
 
-#include "graph/load/model_manager/model_manager.h"
+#include "common/dump/dump_manager.h"
 #include "graph/ge_context.h"
 #include "external/runtime/rt_error_codes.h"
 
@@ -123,7 +123,7 @@ Status GraphExecutionContext::DumpExceptionInfo(const std::vector<rtExceptionInf
 }
 
 bool GraphExecutionContext::IsDumpEnabled() const {
-  return dump_properties.IsDumpOpen() || ModelManager::GetInstance().IsDumpExceptionOpen() ||
+  return dump_properties.IsDumpOpen() || DumpManager::GetInstance().IsDumpExceptionOpen() ||
          dump_properties.IsOpDebugOpen();
 }
 }  // namespace hybrid

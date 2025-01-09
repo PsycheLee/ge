@@ -19,8 +19,8 @@
 #include "hybrid/executor/hybrid_model_executor.h"
 #include "hybrid/executor/worker/execution_engine.h"
 #include "hybrid/executor/subgraph_executor.h"
-#include "graph/load/model_manager/model_manager.h"
 #include "common/profiling/profiling_properties.h"
+#include "common/dump/dump_manager.h"
 
 using namespace std;
 using namespace testing;
@@ -137,7 +137,8 @@ TEST_F(UtestExecutionEngine, ExecuteAsync_without_callback_and_kernel_task) {
   SubgraphExecutor executor(hybrid_model.GetRootGraphItem(), &execution_context);
   executor.InitCallback(node_state, callback);
   ExecutionEngine execution_engine;
-  ModelManager::GetInstance().dump_exception_flag_ = true;
+  std::map<std::string, std::string> run_options = {{"ge.exec.enable_exception_dump", "1"}};
+  DumpManager::GetInstance().Init(run_options);
 
   const char_t *const kEnvRecordPath = "CONSTANT_FOLDING_PASS_9";
   char_t record_path[MMPA_MAX_PATH] = "mock_fail";
@@ -167,6 +168,7 @@ TEST_F(UtestExecutionEngine, ExecuteAsync_without_callback_and_kernel_task) {
   GeShape ge_shape({16, 16});
   GeTensorDesc desc(ge_shape);
   EXPECT_EQ(shape_infer_engine.UpdateShapeAndValue(graph_item.GetNodeItem(), &tensor_value, &desc), SUCCESS);
+  DumpManager::GetInstance().Finalize();
 }
 
 TEST_F(UtestExecutionEngine, NodeDoneCallback_SaveDumpOpInfo) {
@@ -198,7 +200,8 @@ TEST_F(UtestExecutionEngine, NodeDoneCallback_SaveDumpOpInfo) {
   SubgraphExecutor executor(hybrid_model.GetRootGraphItem(), &execution_context);
   executor.InitCallback(node_state, callback);
   ExecutionEngine execution_engine;
-  ModelManager::GetInstance().dump_exception_flag_ = true;
+  std::map<std::string, std::string> run_options = {{"ge.exec.enable_exception_dump", "1"}};
+  DumpManager::GetInstance().Init(run_options);
 
   const char_t *const kEnvRecordPath = "CONSTANT_FOLDING_PASS_9";
   char_t record_path[MMPA_MAX_PATH] = "mock_fail";
@@ -216,4 +219,5 @@ TEST_F(UtestExecutionEngine, NodeDoneCallback_SaveDumpOpInfo) {
   const auto op_info = node_done_callback.graph_context_->exception_dumper.MutableOpDescInfo(0, 0);
   ASSERT_NE(op_info, nullptr);
   EXPECT_EQ(op_info->op_name, "Add");
+  DumpManager::GetInstance().Finalize();
 }

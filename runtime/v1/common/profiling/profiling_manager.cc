@@ -22,6 +22,7 @@
 #include "runtime/dev.h"
 #include "mmpa/mmpa_api.h"
 #include "graph/load/model_manager/model_manager.h"
+#include "common/global_variables/diagnose_switch.h"
 
 namespace {
 constexpr int32_t kMaxDeviceNum = 256;

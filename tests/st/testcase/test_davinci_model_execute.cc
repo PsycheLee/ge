@@ -51,6 +51,7 @@
 #include "runtime/rt_error_codes.h"
 #include "framework/ge_runtime_stub/include/common/dump_checker.h"
 #include "common/helper/model_parser_base.h"
+#include "common/global_variables/diagnose_switch.h"
 
 using namespace std;
 using namespace testing;
@@ -4048,6 +4049,7 @@ TEST_F(DavinciModelTest, DavinciModelExecute_LiteException_Ok) {
   InitProfilerTaskDef(graph, *model_task_def);
   InitModelExitTaskDef(graph, *model_task_def);
 
+  DumpManager::GetInstance().Init({{"ge.exec.enable_exception_dump", "2"}});
   DumpProperties dump_properties;
   dump_properties.SetDumpMode("all");
   dump_properties.AddPropertyValue(DUMP_ALL_MODEL, {});
@@ -4058,7 +4060,6 @@ TEST_F(DavinciModelTest, DavinciModelExecute_LiteException_Ok) {
   SetGeModelAttrs(ge_model);
   EXPECT_NE(ge_model, nullptr);
   DumpStub::GetInstance().Clear();
-  ModelManager::GetInstance().EnableExceptionDump({{"ge.exec.enable_exception_dump", "2"}});
   gert::GlobalDumper::GetInstance()->SetEnableFlags(
       gert::BuiltInSubscriberUtil::BuildEnableFlags<gert::DumpType>({gert::DumpType::kLiteExceptionDump}));
   {
@@ -4118,6 +4119,7 @@ TEST_F(DavinciModelTest, DavinciModelExecute_LiteException_Ok) {
   EXPECT_EQ(ge::DumpStub::GetInstance().GetUnits()[11][0], 12);
   EXPECT_EQ(ge::DumpStub::GetInstance().GetUnits()[11][1], 4);
   gert::GlobalDumper::GetInstance()->SetEnableFlags(0);
+  DumpManager::GetInstance().Finalize();
 }
 
 TEST_F(DavinciModelTest, sample_davinci_model_end_sequence) {

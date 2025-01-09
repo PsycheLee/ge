@@ -10,12 +10,12 @@
 #include "hybrid/executor/worker/execution_engine.h"
 #include "hybrid/node_executor/node_executor.h"
 #include "hybrid/executor/worker/shape_inference_engine.h"
-#include "graph/load/model_manager/model_manager.h"
 #include "common/profiling/profiling_properties.h"
 #include "common/profiling/profiling_manager.h"
 #include "common/profiling_definitions.h"
 #include "graph/ge_context.h"
 #include "external/runtime/rt_error_codes.h"
+#include "common/dump/dump_manager.h"
 
 namespace ge {
 namespace hybrid {
@@ -311,7 +311,7 @@ Status NodeDoneCallback::OnNodeDone() {
     GE_CHK_STATUS_RET(DumpDynamicNode(), "[Call][DumpDynamicNode] Failed.");
   }
 
-  if (ModelManager::GetInstance().IsDumpExceptionOpen()) {
+  if (DumpManager::GetInstance().IsDumpExceptionOpen()) {
     GE_CHK_STATUS_RET(SaveDumpOpInfo(), "[Save][DumpOpInfo] Failed to dump op info.");
   }
 

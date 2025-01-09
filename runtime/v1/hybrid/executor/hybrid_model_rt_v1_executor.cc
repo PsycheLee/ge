@@ -11,7 +11,6 @@
 #include "graph/ge_context.h"
 #include "graph/runtime_inference_context.h"
 #include "graph/utils/tensor_utils.h"
-#include "graph/load/model_manager/model_manager.h"
 #include "common/dump/dump_manager.h"
 #include "common/profiling/profiling_manager.h"
 #include "common/profiling_definitions.h"
@@ -176,7 +175,7 @@ Status HybridModelRtV1Executor::Execute(ExecuteArgs &args) {
     args.is_eos = true;
   } else {
     if (ret != ge::SUCCESS) {
-      const auto exception_infos = ModelManager::GetInstance().GetExceptionInfos();
+      const auto exception_infos = DumpManager::GetInstance().GetExceptionInfos();
       if (!exception_infos.empty()) {
         HYBRID_CHK_STATUS_RET(context_.DumpExceptionInfo(exception_infos),
                               "[Execute][GraphInternal] Dump exception info failed.");

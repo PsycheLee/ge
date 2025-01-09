@@ -15,8 +15,9 @@
 #include <securec.h>
 #include "depends/runtime/src/runtime_stub.h"
 #include "framework/runtime/subscriber/global_profiler.h"
-
+#include "common/global_variables/diagnose_switch.h"
 #include "macro_utils/dt_public_scope.h"
+
 constexpr uint64_t PROF_TRAINING_TRACE = 0x00000040ULL;
 constexpr uint64_t PROF_MODEL_EXECUTE_MASK        = 0x0000001000000ULL;
 constexpr uint64_t PROF_OP_DETAIL_MASK            = 0x0000080000000ULL;
