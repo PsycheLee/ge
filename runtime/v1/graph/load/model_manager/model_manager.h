@@ -394,6 +394,8 @@ class ModelManager {
   Status LoadBuiltinAicpuSoAndUpdateSoName(const uint32_t device_id, std::string &so_name);
   Status LaunchBuiltinAicpuSo(const uint32_t device_id);
   Status ClearBuiltinAicpuSo(const uint32_t device_id);
+  Status InitOpMasterDeviceSo(const uint32_t &model_id, const GeRootModelPtr &ge_root_model);
+  void GenModelId(uint32_t &id);
  private:
   /// @ingroup domi_ome
   /// @brief constructor
@@ -411,8 +413,6 @@ class ModelManager {
   /// @ingroup domi_ome
   /// @brief delete model from model manager set
   Status DeleteModel(const uint32_t id);
-
-  void GenModelId(uint32_t &id);
 
   static Status HandleDumpCommand(const Command &cmd_info);
   static Status HandleProfModelSubscribeCommand(const Command &cmd_info);
@@ -450,7 +450,6 @@ class ModelManager {
                                const std::shared_ptr<RunArgs> &args);
   Status ExternalAllocatorMalloc(const GraphId graph_id, const uint32_t model_id, const GraphNodePtr &graph_node,
                                  const rtStream_t stream);
-  Status InitOpMasterDeviceSo(const uint32_t &model_id, const GeRootModelPtr &ge_root_model);
   const std::map<std::string, AICPUKernelHolder> CollectWorkingBuiltinAicpuSo(const std::string &kernel_name,
                                                                               const uint32_t device_id);
   Status LoadBuiltinAicpuSo(const KernelBinPtr &aicpu_kernel, const uint32_t device_id, const std::string &so_name);

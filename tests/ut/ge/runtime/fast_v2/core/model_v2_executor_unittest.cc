@@ -29,10 +29,15 @@
 #include "graph/ge_context.h"
 #include "graph/utils/graph_dump_utils.h"
 #include "framework/runtime/model_rt_var_manager.h"
+#include "graph/load/model_manager/model_manager.h"
 
 // using namespace ge;
 namespace gert {
 namespace {
+const char_t *const kEnvName = "ASCEND_OPP_PATH";
+const char_t *const kBuiltIn = "built-in";
+const char_t *const kVendors = "vendors";
+const char_t *const kOpMasterDeviceLib = "/op_impl/ai_core/tbe/op_master_device/lib/";
 LowerResult LoweringFoo(const ge::NodePtr &node, const LowerInput &lower_input) {
   auto rt_session = bg::GetRtSession(*lower_input.global_data);
   auto ret = bg::DevMemValueHolder::CreateSingleDataOutput("GetTestSessionId", {rt_session},
@@ -67,6 +72,64 @@ ge::graphStatus CreateGetSessionIdTensorDataAtHost(const ge::FastNode *node, Ker
   //tensor->SetPlacement(kOnHost);
   session_id_chain->SetWithDefaultDeleter<uint8_t[]>(out_data.release());
   return ge::GRAPH_SUCCESS;
+}
+
+static ge::GeRootModelPtr ConstructGeRootModel(
+    const std::vector<std::pair<ge::ccKernelType, const std::string>> &kernel_type_so_names) {
+  ge::ComputeGraphPtr graph = std::make_shared<ge::ComputeGraph>("graph");
+  ge::GeRootModelPtr ge_root_model = std::make_shared<ge::GeRootModel>();
+  EXPECT_EQ(ge_root_model->Initialize(graph), ge::SUCCESS);
+  ge::GeModelPtr ge_model = std::make_shared<ge::GeModel>();
+  ge_root_model->SetSubgraphInstanceNameToModel("graph", ge_model);
+  ge_model->SetGraph(graph);
+
+  domi::ModelTaskDef model_task_def;
+  std::shared_ptr<domi::ModelTaskDef> model_task_def_ptr = make_shared<domi::ModelTaskDef>(model_task_def);
+  for (const auto &item : kernel_type_so_names) {
+    domi::TaskDef *task_def = model_task_def_ptr->add_task();
+    ge_model->SetModelTaskDef(model_task_def_ptr);
+    task_def->set_type(RT_MODEL_TASK_PREPROCESS_KERNEL);
+
+    domi::KernelDef *kernel_def = task_def->mutable_kernel();
+    kernel_def->set_so_name(item.second);
+    domi::KernelContext *context = kernel_def->mutable_context();
+    context->set_kernel_type(static_cast<uint32_t>(item.first));
+    context->set_op_index(1);
+  }
+  return ge_root_model;
+}
+
+static void ConstructOpMasterDeviceSo(
+    const std::string &opp_path, const size_t built_in_num, const size_t cust_num, const bool &is_cust_same,
+    std::vector<std::pair<ge::ccKernelType, const std::string>> &kernel_type_so_names) {
+  for (size_t i = 0UL; i < built_in_num; ++i) {
+    std::string inner_op_master = opp_path + kBuiltIn + kOpMasterDeviceLib;
+    system(("mkdir -p " + inner_op_master).c_str());
+    inner_op_master += std::to_string(i) + "-Ascend-V7.6-libopmaster.so";
+    system(("touch " + inner_op_master).c_str());
+    system(("echo 'Ascend-V7.6-libopmaster' > " + inner_op_master).c_str());
+    kernel_type_so_names.emplace_back(ge::ccKernelType::AI_CPU, inner_op_master);
+  }
+
+  std::string vendor_names = "vendor=";
+  for (size_t i = 0UL; i < cust_num; ++i) {
+    std::string vendor_name = "cust-" + std::to_string(i);
+    std::string inner_op_master = opp_path + kVendors + "/" + vendor_name + kOpMasterDeviceLib;
+    system(("mkdir -p " + inner_op_master).c_str());
+    inner_op_master += "libcust_opmaster.so";
+    system(("touch " + inner_op_master).c_str());
+    if (is_cust_same) {
+      system(("echo 'Ascend-V7.6-libopmaster' > " + inner_op_master).c_str());
+    } else {
+      system(("echo " + std::to_string(i) + " > " + inner_op_master).c_str());
+    }
+    vendor_names.append(vendor_name + ",");
+    kernel_type_so_names.emplace_back(ge::ccKernelType::CUST_AI_CPU, inner_op_master);
+  }
+
+  std::string vendor_config = opp_path + kVendors + "/config.ini";
+  system(("touch " + vendor_config).c_str());
+  system(("echo " + vendor_names + " > " + vendor_config).c_str());
 }
 } // namespace
 
@@ -768,5 +831,37 @@ TEST_F(ExecutorUnitTest, LoadExecutorFromModelDataWithRollbackSingleStream) {
   ASSERT_EQ(executor->GetModelDesc().GetReusableEventNum(), 0);
   unsetenv("MOCK_AVAIL_STREAM_NUM");
   ASSERT_EQ(rts_stub.GetAllRtStreams().size(), 0);
+}
+
+TEST_F(ExecutorUnitTest, LoadExecutorFromModelData_InitOpMasterDeviceSo_Success) {
+  std::string opp_path = __FILE__;
+  std::vector<std::pair<ge::ccKernelType, const std::string>> kernel_type_so_names;
+
+  opp_path = opp_path.substr(0, opp_path.rfind("/") + 1) + "/test_tmp/";
+  mmSetEnv(kEnvName, opp_path.c_str(), 1);
+  ConstructOpMasterDeviceSo(opp_path, 1, 1, true, kernel_type_so_names);
+
+  ge::ModelBufferData model;
+  ge::GeRootModelPtr ge_root_model = ConstructGeRootModel(kernel_type_so_names);
+
+  EXPECT_EQ(ge_root_model->CheckAndSetNeedSoInOM(), ge::SUCCESS);
+  EXPECT_EQ(ge_root_model->GetSoInOmFlag(), 0x4000);
+
+  std::string output_file = opp_path + "/output.om";
+  ge::ModelHelper model_helper;
+  model_helper.SetSaveMode(false);
+  EXPECT_EQ(model_helper.SaveToOmRootModel(ge_root_model, output_file, model, false), ge::SUCCESS);
+
+  ge::ModelData model_data;
+  model_data.model_data = reinterpret_cast<void *>(model.data.get());
+  model_data.model_len = model.length;
+  ge::graphStatus error_code;
+  auto executor = gert::LoadExecutorFromModelData(model_data, error_code);
+  EXPECT_EQ(executor, nullptr);
+
+  std::string so_name = kernel_type_so_names.back().second;
+  EXPECT_NE(ge::ModelManager::GetInstance().LoadCustAicpuSoAndUpdateSoName(0, so_name), ge::SUCCESS);
+  EXPECT_EQ(so_name, "");
+  system(("rm -rf " + opp_path).c_str());
 }
 }  // namespace gert
