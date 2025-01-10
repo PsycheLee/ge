@@ -31,6 +31,7 @@
 #include "init_ge.h"
 #include "utils/mock_ops_kernel_builder.h"
 #include "inc/external/register/register_custom_pass.h"
+#include "common/global_variables/diagnose_switch.h"
 
 namespace ge {
 class GeApiTest : public testing::Test {
@@ -918,7 +919,7 @@ TEST_F(GeApiTest, test_ExecuteGraphWithStreamAsync) {
   ge::diagnoseSwitch::DisableDumper();
   runtime_stub.Clear();
   EXPECT_EQ(SUCCESS, session.ExecuteGraphWithStreamAsync(graph_id, nullptr, gert_inputs, gert_outputs));
-  
+
   rtStream_t stream = (void *)0x123;
   EXPECT_EQ(SUCCESS, session.ExecuteGraphWithStreamAsync(graph_id, stream, gert_inputs, gert_outputs));
   runtime_stub.Clear();
@@ -1106,7 +1107,7 @@ TEST_F(GeApiTest, session_execute_invalid) {
 
   auto graph = BuildAddGraph();
   uint32_t graph_id = 1;
-  
+
   session.AddGraph(graph_id, graph);
 
   auto ret = session.CompileGraph(graph_id);
@@ -1116,10 +1117,10 @@ TEST_F(GeApiTest, session_execute_invalid) {
   std::vector<gert::Tensor> outputs;
   inputs.resize(7);
   outputs.resize(6);
-  
+
   std::vector<ge::Tensor> ge_inputs;
   std::vector<ge::Tensor> ge_outputs;
-  
+
   dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 1);
   // incorrect input
   EXPECT_NE(SUCCESS, session.RunGraphWithStreamAsync(graph_id, nullptr, ge_inputs, ge_outputs));
@@ -1131,12 +1132,12 @@ TEST_F(GeApiTest, session_execute_invalid) {
   auto graph2 = BuildAddGraph();
   EXPECT_EQ(session.AddGraph(6 , graph2), SUCCESS);
   EXPECT_NE(SUCCESS, session.RunGraphWithStreamAsync(6, nullptr, ge_inputs, invalid_ge_outputs));
-  
+
   // 空tensor输入
   std::vector<gert::Tensor> empty_inputs;
   std::vector<gert::Tensor> empty_outputs;
   EXPECT_NE(SUCCESS, session.ExecuteGraphWithStreamAsync(graph_id, nullptr, empty_inputs, empty_outputs));
-  
+
   // 构造与图model io size不同的tensor
   inputs.resize(5);
   outputs.resize(5);

@@ -18,6 +18,8 @@
 #include "ge_local_context.h"
 #include "depends/profiler/src/dump_stub.h"
 #include "session/inner_session.h"
+#include "common/global_variables/diagnose_switch.h"
+#include "runtime_stub.h"
 
 namespace ge {
 namespace {
@@ -448,5 +450,91 @@ TEST_F(UTEST_dump_manager, dump_op_debug_enable) {
     dump_config.dump_path = "/test";
     auto ret = DumpManager::GetInstance().SetDumpConf(dump_config);
     EXPECT_EQ(ret, ge::SUCCESS);
+}
+
+TEST_F(UTEST_dump_manager, InitL0ExceptionDump_Ok_ByOption) {
+  ge::diagnoseSwitch::DisableDumper();
+  gert::GlobalDumper::GetInstance()->SetEnableFlags(0);
+
+  // enable l0 exception dump
+  std::map<std::string, std::string> run_options = {{"ge.exec.enable_exception_dump", "2"},
+                                                    {"ge.exec.dumpPath", "./"}};
+  DumpManager::GetInstance().Init(run_options);
+  EXPECT_TRUE(gert::GlobalDumper::GetInstance()->IsEnable(gert::DumpType::kLiteExceptionDump));
+  EXPECT_FALSE(gert::GlobalDumper::GetInstance()->IsEnable(gert::DumpType::kExceptionDump));
+  EXPECT_FALSE(DumpManager::GetInstance().IsDumpExceptionOpen());
+  gert::GlobalDumper::GetInstance()->SetEnableFlags(0);
+  DumpManager::GetInstance().Finalize();
+}
+
+TEST_F(UTEST_dump_manager, InitL1ExceptionDump_Ok_ByOption) {
+  ge::diagnoseSwitch::DisableDumper();
+  gert::GlobalDumper::GetInstance()->SetEnableFlags(0);
+
+  // enable l1 exception dump
+  std::map<std::string, std::string> run_options = {{"ge.exec.enable_exception_dump", "1"}};
+  DumpManager::GetInstance().Init(run_options);
+  EXPECT_TRUE(gert::GlobalDumper::GetInstance()->IsEnable(gert::DumpType::kExceptionDump));
+  EXPECT_FALSE(gert::GlobalDumper::GetInstance()->IsEnable(gert::DumpType::kLiteExceptionDump));
+  EXPECT_TRUE(DumpManager::GetInstance().IsDumpExceptionOpen());
+  gert::GlobalDumper::GetInstance()->SetEnableFlags(0);
+  DumpManager::GetInstance().Finalize();
+}
+
+TEST_F(UTEST_dump_manager, InitException_Fail_ByInvalidOption) {
+  ge::diagnoseSwitch::DisableDumper();
+  gert::GlobalDumper::GetInstance()->SetEnableFlags(0);
+
+  // invalie option
+  std::map<std::string, std::string> run_options = {{"ge.exec.enable_exception_dump", "3"}};
+  DumpManager::GetInstance().Init(run_options);
+  EXPECT_FALSE(gert::GlobalDumper::GetInstance()->IsEnable(gert::DumpType::kExceptionDump));
+  EXPECT_FALSE(gert::GlobalDumper::GetInstance()->IsEnable(gert::DumpType::kLiteExceptionDump));
+  EXPECT_FALSE(DumpManager::GetInstance().IsDumpExceptionOpen());
+  gert::GlobalDumper::GetInstance()->SetEnableFlags(0);
+  DumpManager::GetInstance().Finalize();
+}
+
+TEST_F(UTEST_dump_manager, InitL1ExceptionDump_By_NPU_COLLECT_PATH) {
+  ge::diagnoseSwitch::DisableDumper();
+  const char_t *const kEnvName = "NPU_COLLECT_PATH";
+  mmSetEnv(kEnvName, "valid_path", 1);
+  gert::GlobalDumper::GetInstance()->SetEnableFlags(0);
+  std::map<std::string, std::string> run_options;
+  DumpManager::GetInstance().Init(run_options);
+  EXPECT_TRUE(gert::GlobalDumper::GetInstance()->IsEnable(gert::DumpType::kExceptionDump));
+  EXPECT_FALSE(gert::GlobalDumper::GetInstance()->IsEnable(gert::DumpType::kLiteExceptionDump));
+  EXPECT_TRUE(DumpManager::GetInstance().IsDumpExceptionOpen());
+  unsetenv(kEnvName);
+  gert::GlobalDumper::GetInstance()->SetEnableFlags(0);
+  DumpManager::GetInstance().Finalize();
+}
+
+TEST_F(UTEST_dump_manager, InitL1ExceptionDump_By_NPU_COLLECT_PATH_EXE) {
+  ge::diagnoseSwitch::DisableDumper();
+  const char_t *const kEnvName = "NPU_COLLECT_PATH_EXE";
+  mmSetEnv(kEnvName, "valid_path", 1);
+  gert::GlobalDumper::GetInstance()->SetEnableFlags(0);
+  std::map<std::string, std::string> run_options;
+  DumpManager::GetInstance().Init(run_options);
+  EXPECT_TRUE(gert::GlobalDumper::GetInstance()->IsEnable(gert::DumpType::kExceptionDump));
+  EXPECT_FALSE(gert::GlobalDumper::GetInstance()->IsEnable(gert::DumpType::kLiteExceptionDump));
+  EXPECT_TRUE(DumpManager::GetInstance().IsDumpExceptionOpen());
+  unsetenv(kEnvName);
+  gert::GlobalDumper::GetInstance()->SetEnableFlags(0);
+  DumpManager::GetInstance().Finalize();
+}
+
+TEST_F(UTEST_dump_manager, testGetExceptionInfos) {
+  const auto &ex = DumpManager::GetInstance().GetExceptionInfos();
+  EXPECT_EQ(ex.size(), 0);
+
+  rtExceptionInfo rt_exception_info;
+  DumpManager::GetInstance().AddExceptionInfo(rt_exception_info);
+  const auto &exInfos = DumpManager::GetInstance().GetExceptionInfos();
+  EXPECT_EQ(exInfos.size(), 1);
+  g_runtime_stub_mock = "rtCtxGetCurrent";
+  DumpManager::GetInstance().ExceptionCallback(&rt_exception_info);
+  g_runtime_stub_mock = "";
 }
 }  // namespace ge

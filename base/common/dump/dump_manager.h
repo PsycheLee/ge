@@ -14,25 +14,54 @@
 
 #include "common/dump/dump_properties.h"
 #include "framework/common/ge_types.h"
+#include "runtime/rt.h"
 
 namespace ge {
 class DumpManager {
  public:
   static DumpManager &GetInstance();
+  Status Init(const std::map<std::string, std::string> &run_options);
+  Status Finalize();
 
   Status SetDumpConf(const DumpConfig &dump_config);
   DumpProperties GetDumpProperties(const uint64_t session_id);
-  const std::map<uint64_t, DumpProperties> &GetDumpPropertiesMap() const { return dump_properties_map_; }
+  const std::map<uint64_t, DumpProperties> &GetDumpPropertiesMap() const {
+    return dump_properties_map_;
+  }
   void AddDumpProperties(const uint64_t session_id, const DumpProperties &dump_properties);
   void RemoveDumpProperties(const uint64_t session_id);
   static bool GetCfgFromOption(const std::map<std::string, std::string> &options_all, DumpConfig &dump_cfg);
   void SetDumpWorkerId(const uint64_t session_id, const std::string &worker_id);
   void SetDumpOpSwitch(const uint64_t session_id, const std::string &op_switch);
-  bool CheckDumpFlag() const {return dump_flag_;}
+  bool CheckDumpFlag() const {
+    return dump_flag_;
+  }
   Status RegisterCallBackFunc(const std::string &func, const std::function<Status(const DumpProperties &)> &callback);
-  bool CheckIfAclDumpOpen() const {return if_acl_dump_set_;}
+  bool CheckIfAclDumpOpen() const {
+    return if_acl_dump_set_;
+  }
   bool CheckIfAclDumpSet();
   void ClearAclDumpSet();
+
+  bool IsDumpExceptionOpen() const {
+    return l1_exception_dump_flag_;
+  }
+
+  const std::vector<rtExceptionInfo> &GetExceptionInfos() const {
+    return exception_infos_;
+  }
+
+  void ClearExceptionInfos() {
+    const std::lock_guard<std::mutex> lk(exception_infos_mutex_);
+    exception_infos_.clear();
+  }
+
+  void AddExceptionInfo(const rtExceptionInfo &exception_data) {
+    const std::lock_guard<std::mutex> lk(exception_infos_mutex_);
+    exception_infos_.emplace_back(exception_data);
+  }
+
+  static void ExceptionCallback(rtExceptionInfo *const exception_data);
 
  private:
   bool CheckHasNpuCollectPath() const;
@@ -52,6 +81,13 @@ class DumpManager {
   // enable dump from acl with session_id 0
   std::map<uint64_t, DumpProperties> infer_dump_properties_map_;
   std::map<std::string, std::function<Status(const DumpProperties &)>> callback_map_;
+
+  std::string npu_collect_path_;
+  bool l1_exception_dump_flag_ = false;
+  bool l0_exception_dump_flag_ = false;
+
+  std::mutex exception_infos_mutex_;
+  std::vector<rtExceptionInfo> exception_infos_;
 };
 }  // namespace ge
 #endif  // GE_COMMON_DUMP_DUMP_MANAGER_H_

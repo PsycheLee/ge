@@ -13,10 +13,10 @@
 #include "graph/utils/tensor_utils.h"
 #include "external/graph/types.h"
 #include "graph/debug/ge_attr_define.h"
-#include "graph/load/model_manager/model_manager.h"
 #include "hybrid/executor/hybrid_execution_context.h"
 #include "hybrid/executor/subgraph_executor.h"
 #include "common/profiling/profiling_manager.h"
+#include "common/dump/dump_manager.h"
 
 namespace ge {
 namespace hybrid {
@@ -556,7 +556,7 @@ TensorValue *TaskContext::GetVariable(const std::string &name) const {
 bool TaskContext::IsDumpEnabled() const {
   const DumpProperties &dump_properties = GetDumpProperties();
   return dump_properties.IsDumpOpen() || dump_properties.IsOpDebugOpen() ||
-         ModelManager::GetInstance().IsDumpExceptionOpen();
+         DumpManager::GetInstance().IsDumpExceptionOpen();
 }
 
 Status TaskContext::TryExecuteCallback(const function<void()> &callback_fun) const {
@@ -586,7 +586,7 @@ Status TaskContext::Synchronize() const {
 
 Status TaskContext::SaveProfilingTaskDescInfo(const std::string &task_type, const uint32_t block_dim,
                                               const std::string &op_type) {
-  if (ModelManager::GetInstance().IsDumpExceptionOpen() || ProfilingManager::Instance().ProfilingModelLoadOn() ||
+  if (DumpManager::GetInstance().IsDumpExceptionOpen() || ProfilingManager::Instance().ProfilingModelLoadOn() ||
       ProfilingProperties::Instance().ProfilingSubscribeOn()) {
     GE_CHK_RT_RET(rtGetTaskIdAndStreamID(&task_id_, &stream_id_)); // must be called after Launch kernel
     GELOGD("Get Node[%s] task id: %u, stream id: %u.", GetNodeName(), task_id_, stream_id_);

@@ -266,6 +266,7 @@ target_link_libraries(ge_common_base
     PRIVATE
         intf_pub
         msprof_headers
+        adump_headers
         runtime_headers
         datagw_headers
         static_mmpa
@@ -278,6 +279,7 @@ target_link_libraries(ge_common_base
         slog
         platform
         exe_graph
+        ascend_dump
         -Wl,--as-needed
         json
         $<$<NOT:$<STREQUAL:${TARGET_SYSTEM_NAME},Android>>:-lrt>
@@ -329,12 +331,14 @@ target_link_libraries(ge_common_static PRIVATE
     intf_pub
     slog_headers
     msprof_headers
+    adump_headers
     runtime_headers
     mmpa_headers
     metadef_headers
     datagw_headers
     ascend_protobuf_static
     json
+    ascend_dump
     c_sec
     $<$<NOT:$<STREQUAL:${TARGET_SYSTEM_NAME},Android>>:-lrt>
     -ldl

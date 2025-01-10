@@ -1229,8 +1229,8 @@ TEST_F(FftsPlusTest, ffts_plus_graph_load_with_exceptiondump) {
   exception_info.expandInfo.u.fftsPlusInfo.contextId = 0;
   exception_info.expandInfo.u.fftsPlusInfo.threadId = 2;
 
-  ModelManager::GetInstance().AddExceptionInfo(exception_info);
-  const auto &exception_infos = ModelManager::GetInstance().GetExceptionInfos();
+  DumpManager::GetInstance().AddExceptionInfo(exception_info);
+  const auto &exception_infos = DumpManager::GetInstance().GetExceptionInfos();
   const auto davinci_model = ModelManager::GetInstance().GetModel(ge_root_model->GetModelId());
   davinci_model->DumpExceptionInfo(exception_infos);
   unsetenv(kEnvRecordPath);
@@ -1811,7 +1811,7 @@ TEST_F(FftsPlusTest, ffts_plus_graph_load_with_level1update) {
   exception_info.expandInfo.u.fftsPlusInfo.contextId = 0;
   exception_info.expandInfo.u.fftsPlusInfo.threadId = 2;
 
-  ModelManager::GetInstance().AddExceptionInfo(exception_info);
+  DumpManager::GetInstance().AddExceptionInfo(exception_info);
   const auto davinci_model = ModelManager::GetInstance().GetModel(ge_root_model->GetModelId());
   ASSERT_NE(davinci_model, nullptr);
   davinci_model->SetFeatureBaseRefreshable(true);

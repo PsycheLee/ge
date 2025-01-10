@@ -22,6 +22,7 @@
 #include "kernel/memory/external_allocator.h"
 #include "runtime/mem.h"
 #include "graph/utils/graph_utils.h"
+#include "graph/load/model_manager/model_manager.h"
 
 namespace gert {
 namespace {
@@ -48,6 +49,17 @@ ge::graphStatus LoadToModelV2ExecutorBuilder(const ge::ModelData &model_data, co
     root_model->SetRootGraph(root_graph);
     root_model->SetSubgraphInstanceNameToModel(root_graph->GetName(), root_ge_model);
   }
+
+  uint32_t model_id = 0U;
+  ge::ModelManager::GetInstance().GenModelId(model_id);
+  root_model->SetCurModelId(model_id);
+  GELOGI("Current id of hybrid model %s is %u.", root_model->GetModelName().c_str(), root_model->GetCurModelId());
+  for (auto &named_model : root_model->GetSubgraphInstanceNameToModel()) {
+    GE_ASSERT_NOTNULL(named_model.second, "Compiled model of graph %s is nullptr", named_model.first.c_str());
+    named_model.second->SetModelId(model_id);
+  }
+  GE_ASSERT_SUCCESS(ge::ModelManager::GetInstance().InitOpMasterDeviceSo(model_id, root_model),
+                    "Init model [%u] op master device failed", model_id);
 
   auto graph = ModelConverter().ConvertGeModelToExecuteGraph(root_model, option, stream_allocator, event_allocator,
                                                              notify_allocator);

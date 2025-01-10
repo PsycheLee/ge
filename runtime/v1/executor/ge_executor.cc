@@ -41,6 +41,7 @@
 #include "common/ge_model_inout_types.h"
 #include "common/error_tracking/error_tracking.h"
 #include "framework/runtime/model_rt_var_manager.h"
+#include "common/dump/dump_manager.h"
 
 namespace {
 constexpr size_t kDynamicBatchSizeVecSize = 1U;
@@ -300,7 +301,7 @@ Status GeExecutor::Initialize(const std::map<std::string, std::string> &options)
     return status;
   }
 
-  status = ModelManager::GetInstance().EnableExceptionDump(options);
+  status = DumpManager::GetInstance().Init(options);
   if (status != SUCCESS) {
     return status;
   }
@@ -334,6 +335,7 @@ Status GeExecutor::FinalizeEx() {
   HostMemManager::Instance().Finalize();
 
   MemManager::Instance().Finalize();
+  DumpManager::GetInstance().Finalize();
 
   GELOGI("Uninit GeExecutor begin.");
   is_inited_.store(false);

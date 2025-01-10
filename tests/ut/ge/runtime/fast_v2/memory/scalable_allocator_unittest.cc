@@ -1743,6 +1743,114 @@ TEST_F(ScaleAllocatorTest, expandable_memory_allocator_recycle_partial) {
   ge::GetThreadLocalContext().SetGraphOption(graph_options);
 }
 
+TEST_F(ScaleAllocatorTest, expandable_memory_allocator_paindex_selfreuse) {
+  std::map<std::string, std::string> graph_options;
+  graph_options[ge::STATIC_MEMORY_POLICY] = "3";
+  ge::GetThreadLocalContext().SetGraphOption(graph_options);
+  size_t alloc_size = 8U * 1024U * 1024U;
+  auto caching_allocator = memory::CachingMemAllocator::GetAllocator();
+  auto scalable_allocator = caching_allocator->GetScalableAllocator();
+
+  // step1 malloc 3 pa, free, recycle; malloc 1 pa not free
+  /*
+   *     ┌────┐ ┌──────────────────┐
+   * va  │occu│ │span1 free        │
+   *     └─▲──┘ └──▲─────▲──────▲──┘
+   *       │       │     │      │
+   *       │       │     │      │
+   *     ┌─┴──┐ ┌──┼─┐ ┌─┼──┐ ┌─┼──┐
+   * pa  │ 3  │ │  2 │ │ 1  │ │ 0  │
+   *     └────┘ └────┘ └────┘ └────┘
+   */
+  GELOGI("==========================span1 malloc 24M begin");
+  auto span1 = caching_allocator->Malloc(alloc_size * 3);
+  GELOGI("==========================span1 malloc 24M success");
+  auto occupy1 = caching_allocator->Malloc(alloc_size);
+  ASSERT_EQ(scalable_allocator->device_allocator_.GetOccupiedSize(), alloc_size * 4);
+  GELOGI("==========================span1 free 24M begin");
+  span1->Free();
+  GELOGI("==========================span1 free 24M success");
+  GELOGI("==========================scalable_allocator begin recycle");
+  scalable_allocator->Recycle(); // put pa0/1/2 to pool
+  GELOGI("==========================scalable_allocator begin success");
+
+  // step2 malloc 5 pa
+  /*
+   *
+   *          ┌────────────────────────────────┐ ┌────┐ ┌──────────────────┐
+   *  va      │ span2 occupy 5 pa              │ │occu│ │span1 free        │
+   *          └──▲─────▲──────▲───────▲─────▲──┘ └─▲──┘ └──▲─────▲──────▲──┘
+   *             │     │      │       │     └──────┼───────┼─────┼──────┼
+   *             │     │      │       └────────────┼───────┼─────┼      │
+   *             │     │      └────────────────────┼───────┼     │      │
+   *             │     └────────────────────┐      │       │     │      │
+   *             └───────────────────▲      │      │       │     │      │
+   *                                 │      │      │       │     │      │
+   *                                 │      │      │       │     │      │
+   *                                 │      │      │       │     │      │
+   *                                 │      │      │       │     │      │
+   *                                 │      │      │       │     │      │
+   *                               ┌─┼──┐ ┌─┼──┐ ┌─┼──┐ ┌──┼─┐ ┌─┼──┐ ┌─┼──┐
+   *   pa                          │ 5  │ │ 4  │ │ 3  │ │  2 │ │ 1  │ │ 0  │
+   *                               └────┘ └────┘ └────┘ └────┘ └────┘ └────┘
+   */
+  GELOGI("==========================span2 malloc 40M begin");
+  auto span2 = caching_allocator->Malloc(alloc_size * 5); // MallocPhysical:get from pool pa_index:0.
+  GELOGI("==========================span2 malloc 40M success");
+  ASSERT_EQ(scalable_allocator->device_allocator_.GetOccupiedSize(), alloc_size * 6); // span2 + occupy1
+
+  // step3 malloc new_span1, will reuse span1
+  /* before fix (get from pool not do physical_memory.ref_count++;)
+   *
+   *       ┌────────────────────────────────┐ ┌────┐ ┌──────────────────┐
+   *  va   │ span2 free                     │ │occu│ │new span1         │
+   *       └──▲─────▲──────▲───────▲─────▲──┘ └─▲──┘ └──▲─────▲──────▲──┘
+   *          │     │      │       │     └──────┼───────┼─────┼──────┼
+   *          │     │      │       └────────────┼───────┼─────┼      │
+   *          │     │      └────────────────────┼───────┼     │      │
+   *          │     └────────────────────┐      │       │     │      │
+   *          └───────────────────▲      │      │       │     │      │
+   *                              │      │      │       │     │      │
+   *                              │      │      │       │     │      │
+   *                              │      │      │       │     │      │
+   *                              │      │      │       │     │      │
+   *                              │      │      │       │     │      │
+   *                            ┌─┼──┐ ┌─┼──┐ ┌─┼──┐ ┌──┼─┐ ┌─┼──┐ ┌─┼──┐
+   *   pa                       │ 5  │ │ 4  │ │ 3  │ │  2 │ │ 1  │ │ 0  │
+   *                            └────┘ └────┘ └────┘ └────┘ └────┘ └────┘
+   *
+   *  after fix
+   *
+   *                ┌────────────────────────────────┐   ┌────┐   ┌──────────────────┐
+   *    va          │span2 ccupy 5 pa                │   │    │   │                  │
+   *                │                                │   │occu│   │new span1         │
+   *                └─▲──────▲───────▲─────▲──────▲──┘   └─▲──┘   └─▲──────▲─────▲───┘
+   *                  │      │       │     │      │        │        │      │     │
+   *                  │      │       │     │      │        │        │      │     │
+   *                  │      │       │     │      │        │        │      │     │
+   *                ┌─┼──┐ ┌─┼──┐ ┌──┼─┐ ┌─┼──┐ ┌─┼──┐   ┌─┼──┐   ┌─┼──┐ ┌─┼──┐ ┌┴───┐
+   *     pa         │ 5  │ │ 4  │ │  2 │ │ 1  │ │ 0  │   │ 3  │   │ 8  │ │ 7  │ │ 6  │
+   *                └────┘ └────┘ └────┘ └────┘ └────┘   └────┘   └────┘ └────┘ └────┘
+   */
+  GELOGI("==========================new_span1 malloc 24M begin");
+  auto new_span1 = caching_allocator->Malloc(alloc_size * 3); // MallocPhysical:reuse self pa_index:0.
+  GELOGI("==========================new_span1 malloc 24M success");
+  auto physical_memorys = scalable_allocator->device_allocator_.GetExpandableAllocator()
+      .GetPhysicalMemoryAllocator().physical_memorys_;
+  // key checkpoints
+  ASSERT_EQ(physical_memorys.size(), 9); // before fix, size is 6
+
+  // release
+  span2->Free();
+  new_span1->Free();
+  occupy1->Free();
+  scalable_allocator->Recycle();
+  scalable_allocator->Finalize(false);
+  caching_allocator.reset(nullptr);
+  graph_options[ge::STATIC_MEMORY_POLICY] = "0";
+  ge::GetThreadLocalContext().SetGraphOption(graph_options);
+}
+
 TEST_F(ScaleAllocatorTest, expandable_memory_allocator_physical_malloc_fail) {
   class MockRuntime : public ge::RuntimeStub {
    public:

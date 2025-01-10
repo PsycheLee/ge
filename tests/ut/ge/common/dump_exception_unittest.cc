@@ -14,17 +14,18 @@
 #include "hybrid/model/graph_item.h"
 #include "hybrid/executor/subgraph_context.h"
 #include "hybrid/executor/node_state.h"
-#include "graph/load/model_manager/model_manager.h"
 #include "common/dump/exception_dumper.h"
 #include "common/debug/log.h"
 #include "common/ge_inner_error_codes.h"
 #include "macro_utils/dt_public_unscope.h"
-
+#include "common/global_variables/diagnose_switch.h"
 #include "framework/ge_runtime_stub/include/stub/gert_runtime_stub.h"
 #include "common/debug/ge_log.h"
 #include "common/sgt_slice_type.h"
 #include "common/dump/dump_utils.h"
 #include "depends/profiler/src/dump_stub.h"
+#include "common/dump/dump_manager.h"
+
 namespace ge {
 class UTEST_dump_exception : public testing::Test {
  protected:
@@ -76,9 +77,10 @@ TEST_F(UTEST_dump_exception, SaveProfilingTaskDescInfo_fail) {
   hybrid::FrameState frame_state = hybrid::FrameState();
   hybrid::NodeState node_state(node_item, &subgraph_context, frame_state);
   auto task_context = hybrid::TaskContext::Create(&node_state, &subgraph_context);
-  ModelManager::GetInstance().dump_exception_flag_ = true;
+  DumpManager::GetInstance().Init({{"ge.exec.enable_exception_dump", "1"}});
   task_context->task_id_ = 999;
   EXPECT_EQ(task_context->SaveProfilingTaskDescInfo("test", 1, "test"), -1);
+  DumpManager::GetInstance().Finalize();
 }
 
 TEST_F(UTEST_dump_exception, save_dump_op_info_success) {
