@@ -532,7 +532,7 @@ TEST_F(UtestGEDBGTest, GeParseDbgCaseWithDumpProcessMemcpyFail) {
   outBUff = malloc(len);
   memcpy(outBUff, file, len);
   std::string fileName;
-  fileName.append("./concat_nano").append(".dbg");
+  fileName.append("../tests/test_c/ut/testcase/data/concat_nano").append(".dbg");
   FILE *f = fopen(fileName.c_str(), "wb+");
   fwrite((uint8_t *)outBUff, len, sizeof(char), f);
   fclose(f);
