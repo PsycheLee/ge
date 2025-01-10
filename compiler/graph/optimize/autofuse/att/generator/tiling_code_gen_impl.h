@@ -52,6 +52,8 @@ class TilingCodeGenImpl {
   Status GenGetShapeAttrsInfo(const ModelInfo &model_info);
   // 生成输入判断合法性的逻辑
   Status GenCheckIsCapable(const ModelInfo &model_info);
+  // 生成硬件信息的日志语句
+  Status GenHardwareSummary(const ModelInfo &model_info);
   
   // 生成求解器的基类
   virtual Status GenSolverBaseClass() = 0;

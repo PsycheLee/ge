@@ -27,6 +27,12 @@ bool CheckExist(const std::vector<Expr> &args, const Expr &check_arg) {
   return false;
 }
 
+void AxesReorderSolverGen::SetInputAlign(const std::map<Expr, uint32_t> &input_align) {
+  for (const auto &pair : input_align) {
+    input_align_[pair.first] = pair.second;
+  }
+}
+
 std::string AxesReorderSolverGen::ObtainRelatedVars(Expr &expr) {
   std::string codes;
   std::vector<Expr> all_args = expr->GetPrimaryArgs();
@@ -230,7 +236,12 @@ std::string AxesReorderSolverGen::InitiateArgs() {
   std::string strs = "";
   for (const auto &arg : input_args_) {
     strs += "    Variable " + arg->GetName() + ";\n";
-    strs += "    " + arg->GetName() + ".value = tiling_data.get_" + arg->GetName() + "();\n";
+    if (arg != nullptr && input_align_[arg] != 1) {
+      std::string input_align = std::to_string(input_align_[arg]);
+      strs += "    " + arg->GetName() + ".value = (tiling_data.get_" + arg->GetName() + "() + " + input_align + " - 1) / " + input_align + " * " + input_align + ";\n";
+    } else {
+      strs += "    " + arg->GetName() + ".value = tiling_data.get_" + arg->GetName() + "();\n";
+    }
   }
   for (const auto &pair : const_vars_map_) {
     strs += "    Variable " + pair.first->GetName() + ";\n";

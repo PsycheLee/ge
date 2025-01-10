@@ -87,6 +87,7 @@ Status HighPerfTilingCodeGenImpl::GenDoTiling(const ModelInfo &model_info) {
   const auto codes = solver_pass_manager.GenFuncPass();
   tiling_func_.AddLine(codes.first);
   tiling_func_.AddLine("  bool DoTiling(" + config_.tiling_data_type_name + " &tiling_data) {");
+  ATT_CHK_STATUS_RET(TilingCodeGenImpl::GenHardwareSummary(model_info), "Generate hardware summary failed.");
   tiling_func_.AddLine(codes.second);
   tiling_func_.AddLine("    return true;");
   tiling_func_.AddLine("  }");
@@ -319,6 +320,7 @@ Status HighPerfTilingCodeGenImpl::GenGetTilingbyCaseId() {
   for (const auto &model_info : tiling_model_info_) {
     std::string tiling_id_str = std::to_string(model_info.tiling_case_id);
     tiling_func_.AddLine("    tilingCaseImplPtr = new (memory) TilingCase" + std::to_string(model_info.tiling_case_id) + "Impl(corenum);");
+    tiling_func_.AddLine("    OP_LOGD(OP_NAME, \"Calculating the tiling data for tilingCaseId " + tiling_id_str + ".\");");
     if (config_.with_tiling_ctx) {
       tiling_func_.AddLine("    ret = (FindPerfBetterTilingbyCaseId(tilingCaseImplPtr, obj, tmp_tiling, tiling_data"
                   ", context, " + tiling_id_str + "u) || ret);");
@@ -334,7 +336,7 @@ Status HighPerfTilingCodeGenImpl::GenGetTilingbyCaseId() {
   tiling_func_.AddLine("    }");
   tiling_func_.AddLine("    free(memory);");
   tiling_func_.AddLine("  } else {");
-  tiling_func_.AddLine("    OP_LOGI(OP_NAME, \"Calculating the tiling data for tilingCaseId %u.\", tilingCaseId);");
+  tiling_func_.AddLine("    OP_LOGD(OP_NAME, \"Calculating the tiling data for tilingCaseId %u.\", tilingCaseId);");
   tiling_func_.AddLine("    TilingCaseImplPtr tilingCaseImplPtr = GetTilingImplPtr(tilingCaseId, corenum);");
   ATT_CHK_STATUS_RET(CheckImplPtr("    "), "Generate implptr check failed!");
   ATT_CHK_STATUS_RET(GenDurationBeginCode(TilingFuncDurationType::TILING_FUNC_DURATION_DOTILING, "    "),
@@ -344,6 +346,7 @@ Status HighPerfTilingCodeGenImpl::GenGetTilingbyCaseId() {
   } else {
     tiling_func_.AddLine("    ret = tilingCaseImplPtr->GetTiling(tiling_data);");
   }
+  tiling_func_.AddLine("    OP_LOGD(OP_NAME, \"Finish calculating the tiling data for tilingCaseId %u.\", tilingCaseId);");
   ATT_CHK_STATUS_RET(GenDurationEndCode(TilingFuncDurationType::TILING_FUNC_DURATION_DOTILING, "    "),
     "Generate end code!");
   tiling_func_.AddLine("  }");

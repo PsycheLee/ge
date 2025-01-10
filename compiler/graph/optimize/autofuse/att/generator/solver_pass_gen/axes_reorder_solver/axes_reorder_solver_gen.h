@@ -69,6 +69,7 @@ namespace att {
     void SetArgAlignMap(const std::map<Expr, uint32_t, ExprCmp> &arg_align_map) {
       arg_align_map_ = arg_align_map;
     }
+    void SetInputAlign(const std::map<Expr, uint32_t> &input_align);
     void SetTotalCutCons(const std::vector<Expr> &total_cut_cons) { total_cut_cons_ = total_cut_cons; }
     void SetFromAxesMap(const std::map<Expr, std::vector<Expr>, ExprCmp> &from_axes_map) { from_axes_map_ = from_axes_map; }
     void SetVarPriority(const std::map<Expr, uint32_t, ExprCmp> &priority) { priority_map_ = priority; }
@@ -102,6 +103,7 @@ namespace att {
     std::vector<Expr> const_args_;
     std::vector<Expr> total_cut_cons_;
     std::vector<Expr> local_buffer_tiling_vars_;
+    std::map<Expr, uint32_t, ExprCmp> input_align_;
     std::map<Expr, uint32_t, ExprCmp> const_vars_map_;
     std::map<Expr, uint32_t, ExprCmp> arg_align_map_;
     std::map<HardwareDef, Expr> hardware_use_map_;

@@ -119,6 +119,13 @@ PipeType GetPipeType(const std::string &op_type) {
   return EvalCosts::Instance().GetPipeType(op_type);
 }
 
+/*
+Copy算子的性能公式：
+  1. 计算数据大小：data_size = tensor的元素数 * data_type_size
+  2. 计算cycles：cycles = data_size / 算子所对应的带宽，带宽值参见kBandwidthMap
+  3. 计算weight：weight = 256 / (尾轴的元素数 - 1)
+  4. 计算性能公式：perf = weight * cycles
+*/
 std::map<PipeType, Expr> Copy(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
                               const std::vector<TensorShapeInfo> &output_shapes,
                               const std::map<HardwareDef, Expr> &left_space) {
@@ -150,6 +157,13 @@ std::map<PipeType, Expr> Copy(const std::string &op_type, const std::vector<Tens
   return perf;
 }
 
+/*
+CopyGMtoL1算子的性能公式：
+  1. 计算数据大小：data_size = tensor的元素数 * data_type_size
+  2. 计算cycles：cycles = data_size / 算子所对应的带宽 + 头开销(kNd2NzStartCost)
+  3. 计算weight：weight = 256 / (尾轴的元素数 - 1)
+  4. 计算性能公式：perf = weight * cycles
+*/
 std::map<PipeType, Expr> CopyGMtoL1(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
                                     const std::vector<TensorShapeInfo> &output_shapes,
                                     const std::map<HardwareDef, Expr> &left_space) {
@@ -176,6 +190,13 @@ std::map<PipeType, Expr> CopyGMtoL1(const std::string &op_type, const std::vecto
   return perf;
 }
 
+/*
+CopyFromL1算子的性能公式：
+  1. 计算数据大小：data_size = tensor的元素数 * data_type_size
+  2. 计算cycles：cycles = data_size / 算子所对应的带宽 + 头开销(kMte1StartCost)
+  3. 计算weight：weight = 256 / (尾轴的元素数 - 1)
+  4. 计算性能公式：perf = weight * cycles
+*/
 std::map<PipeType, Expr> CopyFromL1(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
                                     const std::vector<TensorShapeInfo> &output_shapes,
                                     const std::map<HardwareDef, Expr> &left_space) {
@@ -202,6 +223,12 @@ std::map<PipeType, Expr> CopyFromL1(const std::string &op_type, const std::vecto
   return perf;
 }
 
+/*
+Cube算子的性能公式：
+  1. 计算cycles_a：cycles_a = ceiling(a[0] / 16) * ceiling(a[1] / 16)
+  2. 计算cycles_b：cycles_b = ceiling(b[0] / 16) * ceiling(b[1] / 16)
+  3. 计算性能公式：perf = cycles_a * cycles_b
+*/
 std::map<PipeType, Expr> CubeCompute(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
                                      const std::vector<TensorShapeInfo> &output_shapes,
                                      const std::map<HardwareDef, Expr> &left_space) {
@@ -228,6 +255,13 @@ std::map<PipeType, Expr> CubeCompute(const std::string &op_type, const std::vect
   return perf;
 }
 
+/*
+Vector算子的性能公式：
+  1. 计算数据大小：data_size = 输入输出中dim更大的那个tensor的元素数 * data_type_size
+  2. 计算cycles：cycles = data_size / 128, 这里的128被视作带宽
+  3. 计算weight：weight = 256 / (尾轴的元素数 - 1)
+  4. 计算性能公式：perf = cycles * weight
+*/
 std::map<PipeType, Expr> VectorCompute(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
                                        const std::vector<TensorShapeInfo> &output_shapes,
                                        const std::map<HardwareDef, Expr> &left_space) {
@@ -256,6 +290,10 @@ std::map<PipeType, Expr> VectorCompute(const std::string &op_type, const std::ve
   return perf;
 }
 
+/*
+Sigmoid算子的性能公式：
+  Sigmoid算子被视作调用了3次Vector算子，所以性能公式为Vector算子性能公式的3倍
+*/
 std::map<PipeType, Expr> Sigmoid(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
                                  const std::vector<TensorShapeInfo> &output_shapes,
                                  const std::map<HardwareDef, Expr> &left_space) {
@@ -265,6 +303,11 @@ std::map<PipeType, Expr> Sigmoid(const std::string &op_type, const std::vector<T
   return perf;
 }
 
+/*
+Matmul算子的性能公式：
+  a.使用查表法，查询不同input shape对应的matmul性能
+  b.(当且仅当编译选项FORMULAS_PERF打开时) 保留的通用性能公式，目前不采用这套方案
+*/
 std::map<PipeType, Expr> MatmulCompute(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
                                        const std::vector<TensorShapeInfo> &output_shapes,
                                        const std::map<HardwareDef, Expr> &left_space) {
@@ -333,6 +376,12 @@ std::map<PipeType, Expr> MatmulCompute(const std::string &op_type, const std::ve
   return perf;
 }
 
+/*
+Add算子的性能公式：
+  1. cycles = 输入的一个tensor的元素数 / t
+  2. weight = a / (尾轴的元素数 + b) + c
+  3. perf = cycles * weight + h
+*/
 std::map<PipeType, Expr> AddCompute(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
                                     const std::vector<TensorShapeInfo> &output_shapes,
                                     const std::map<HardwareDef, Expr> &left_space) {
@@ -360,6 +409,12 @@ std::map<PipeType, Expr> AddCompute(const std::string &op_type, const std::vecto
   return perf;
 }
 
+/*
+Muls算子的性能公式：
+  1. cycles = 输入的一个tensor的元素数 / t
+  2. weight = a / (尾轴的元素数 + b) + c
+  3. perf = cycles * weight + h
+*/
 std::map<PipeType, Expr> MulsCompute(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
                                      const std::vector<TensorShapeInfo> &output_shapes,
                                      const std::map<HardwareDef, Expr> &left_space) {
@@ -387,6 +442,12 @@ std::map<PipeType, Expr> MulsCompute(const std::string &op_type, const std::vect
   return perf;
 }
 
+/*
+Mul算子的性能公式：
+  1. cycles = 输入的一个tensor的元素数 / t
+  2. weight = a / (尾轴的元素数 + b) + c
+  3. perf = cycles * weight + h
+*/
 std::map<PipeType, Expr> MulCompute(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
                                     const std::vector<TensorShapeInfo> &output_shapes,
                                     const std::map<HardwareDef, Expr> &left_space) {
@@ -414,6 +475,12 @@ std::map<PipeType, Expr> MulCompute(const std::string &op_type, const std::vecto
   return perf;
 }
 
+/*
+Dropout算子的性能公式：
+  1. cycles = 输入的一个tensor的元素数 / t
+  2. weight = a / (尾轴的元素数 + b) + c
+  3. perf = cycles * weight + h
+*/
 std::map<PipeType, Expr> DropoutCompute(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
                                         const std::vector<TensorShapeInfo> &output_shapes,
                                         const std::map<HardwareDef, Expr> &left_space) {
@@ -441,6 +508,12 @@ std::map<PipeType, Expr> DropoutCompute(const std::string &op_type, const std::v
   return perf;
 }
 
+/*
+Select算子的性能公式：
+  1. cycles = 输入的一个tensor的元素数 / t
+  2. weight = a / (尾轴的元素数 + b) + c
+  3. perf = cycles * weight + h
+*/
 std::map<PipeType, Expr> SelectCompute(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
                                        const std::vector<TensorShapeInfo> &output_shapes,
                                        const std::map<HardwareDef, Expr> &left_space) {
@@ -468,6 +541,12 @@ std::map<PipeType, Expr> SelectCompute(const std::string &op_type, const std::ve
   return perf;
 }
 
+/*
+Div算子的性能公式：
+  1. cycles = 输入的一个tensor的元素数 / t
+  2. weight = a / (尾轴的元素数 + b) + c
+  3. perf = cycles * weight + h
+*/
 std::map<PipeType, Expr> DivCompute(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
                                     const std::vector<TensorShapeInfo> &output_shapes,
                                     const std::map<HardwareDef, Expr> &left_space) {
@@ -495,6 +574,10 @@ std::map<PipeType, Expr> DivCompute(const std::string &op_type, const std::vecto
   return perf;
 }
 
+/*
+Cast算子的性能公式：
+  返回常数值18
+*/
 std::map<PipeType, Expr> CastCompute(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
                                      const std::vector<TensorShapeInfo> &output_shapes,
                                      const std::map<HardwareDef, Expr> &left_space) {
@@ -504,6 +587,12 @@ std::map<PipeType, Expr> CastCompute(const std::string &op_type, const std::vect
   return perf;
 }
 
+/*
+Softmax算子的性能公式：
+  1. cycles = 输入的一个tensor的元素数 / t
+  2. weight = a / (尾轴的元素数 + b) + c
+  3. perf = cycles * weight + h
+*/
 std::map<PipeType, Expr> SoftmaxFlashV2(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
                                         const std::vector<TensorShapeInfo> &output_shapes,
                                         const std::map<HardwareDef, Expr> &left_space) {
@@ -531,6 +620,13 @@ std::map<PipeType, Expr> SoftmaxFlashV2(const std::string &op_type, const std::v
   return perf;
 }
 
+/*
+Loadapi的性能公式：
+  1. cycles = 输入的一个tensor的元素数 / t
+  2. weight = a / (尾轴的元素数 + b) + c
+  3. perf = cycles * weight + h
+  其中t, a, b, c, h根据输入的position及输出的datatype改变
+*/
 std::map<PipeType, Expr> LoadApi(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
                                  const std::vector<TensorShapeInfo> &output_shapes,
                                  const std::map<HardwareDef, Expr> &left_space) {
@@ -612,6 +708,13 @@ std::map<PipeType, Expr> LoadApi(const std::string &op_type, const std::vector<T
   return perf;
 }
 
+/*
+Storeapi的性能公式：
+  1. cycles = 输入的一个tensor的元素数 / t
+  2. weight = a / (尾轴的元素数 + b) + c
+  3. perf = cycles * weight + h
+  其中t, a, b, c, h根据输入的datatype改变
+*/
 std::map<PipeType, Expr> StoreApi(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
                                   const std::vector<TensorShapeInfo> &output_shapes,
                                   const std::map<HardwareDef, Expr> &left_space) {

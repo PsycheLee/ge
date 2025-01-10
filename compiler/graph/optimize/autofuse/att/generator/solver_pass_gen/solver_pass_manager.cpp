@@ -151,7 +151,7 @@ GeneralSolverGen SolverPassManager::GenGeneralSolverGen(bool open_dt, bool train
   solver_gen.SetBufferCons(args_manager_.GetTotalHardwareCons());
   solver_gen.SetInputArgs(args_manager_.GetInputVars());
   solver_gen.SetCutCons(args_manager_.GetTotalCutCons());
-  solver_gen.SetInputAlign(GetInputsAlign());
+  solver_gen.SetInputAlign(GetInputsAlign(true));
   solver_gen.SetMaxValue(max_value);
   solver_gen.SetMinValue(min_value);
   solver_gen.SetInnestDim(args_manager_.GetNodeInnerestDimSizes());
@@ -387,18 +387,25 @@ bool SolverPassManager::IsNeedSolver(std::vector<ArgsManager> args_managers, Sol
   return false;
 }
 
-std::map<Expr, uint32_t> SolverPassManager::GetInputsAlign() {
+std::map<Expr, uint32_t> SolverPassManager::GetInputsAlign(bool do_replace) {
   uint32_t align_value;
   std::vector<Expr> ancestors;
   std::map<Expr, uint32_t> input_align;
   std::vector<Expr> input_args = args_manager_.GetInputVars();
-  std::map<Expr, Expr> search_args = args_manager_.GetExprRelations();
+  std::vector<Expr> search_args;
+  if (do_replace) {
+    for (const auto &pair : args_manager_.GetExprRelations()) {
+      search_args.push_back(pair.first);
+    }
+  } else {
+    search_args = args_manager_.GetSearchableVars();
+  }
   for (const auto &arg : input_args) {
     input_align[arg] = 1;
   }
-  for (const auto &pair : search_args) {
-    ancestors = args_manager_.GetAncestor(pair.first);
-    align_value = args_manager_.GetVarAlignValue(pair.first);
+  for (const auto &arg : search_args) {
+    ancestors = args_manager_.GetAncestor(arg);
+    align_value = args_manager_.GetVarAlignValue(arg);
     for (const auto &ancestor : ancestors) {
       if (input_align.find(ancestor) != input_align.end()) {
         if (align_value > input_align[ancestor]) {
@@ -442,6 +449,7 @@ AxesReorderSolverGen SolverPassManager::GenAxesReorderGen() {
   solver_gen.SetBufferUseAlg(args_manager_.GetTotalHardwareCons());
   solver_gen.SetConstArgs(const_vars_map);
   solver_gen.SetInputArgs(args_manager_.GetInputVars());
+  solver_gen.SetInputAlign(GetInputsAlign(false));
   solver_gen.SetFromAxesMap(from_axes_map);
   solver_gen.SetVarPriority(args_manager_.GetAxesPriority());
   solver_gen.Arrange();

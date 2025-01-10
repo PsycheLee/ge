@@ -803,7 +803,8 @@ static std::string GenSearchVars() {
   general_solver += "            left = mid + 1;\n";
   general_solver += "        }\n";
   general_solver += "    }\n";
-  general_solver += "    if (left < rec_num && Cmp(left, vars) == 0) {\n";
+  general_solver += "    uint32_t uleft = static_cast<uint32_t>(left);\n";
+  general_solver += "    if (uleft < rec_num && Cmp(uleft, vars) == 0) {\n";
   general_solver += "        return true;\n";
   general_solver += "    }\n";
   general_solver += "    if (rec_num < cfg_iterations && insert_vars) {\n";
@@ -895,22 +896,19 @@ static std::string GenGetLocality() {
   general_solver += AddAnotationBlock(strs);
   general_solver += "Locality GeneralSolver::GetLocality(int32_t idx, UpdateDirection update_direction)\n";
   general_solver += "{\n";
-  general_solver += "    UpdateDirection cur_direction = GetDescent(var_info_->cur_vars, idx, FuncInfo::LEQ);\n";
-  general_solver += "    if (CheckValid())\n";
-  general_solver += "    {\n";
+  general_solver += "    if (CheckValid()) {\n";
   general_solver += "        return Locality::GLOBALVALID;\n";
-  general_solver += "    }\n";
-  general_solver += "    else if (CheckLocalValid(cons_info_->leqs, idx))\n";
-  general_solver += "    {\n";
+  general_solver += "    } else if (CheckLocalValid(cons_info_->leqs, idx)) {\n";
   general_solver += "        return Locality::LOCALVALID;\n";
-  general_solver += "    }\n";
-  general_solver += "    else if (GetValue(update_direction) * GetValue(cur_direction) < 0)\n";
-  general_solver += "    {\n";
+  general_solver += "    } else {\n";
+  general_solver += "        UpdateDirection cur_direction = GetDescent(var_info_->cur_vars, idx, FuncInfo::LEQ);\n";
+  general_solver += "        if (GetValue(update_direction) * GetValue(cur_direction) < 0) {\n";
   general_solver +=
-      "        return (var_info_->cur_vars[idx] != var_info_->history_vars[idx]) ? Locality::CROSSREGION : "
+      "            return (var_info_->cur_vars[idx] != var_info_->history_vars[idx]) ? Locality::CROSSREGION : "
       "Locality::REJECT;\n";
-  general_solver += "    }\n";
+  general_solver += "        }\n";
   general_solver += "    return Locality::INVALID;\n";
+  general_solver += "    }\n";
   general_solver += "}\n";
   general_solver += "\n";
   return general_solver;
@@ -998,10 +996,8 @@ static std::string GenGetFineLoc() {
   general_solver += "            rec_locality = GetLocality(idx, update_direction);\n";
   general_solver += "            if (rec_locality > Locality::CROSSREGION) {\n";
   general_solver += "                update_value = var_info_->cur_vars[idx] + GetValue(update_direction) * step;\n";
-  general_solver += "            } else {\n";
-  general_solver += "                update_value = var_info_->cur_vars[idx];\n";
+  general_solver += "                UpdateCurVarVal(update_value, idx);\n";
   general_solver += "            }\n";
-  general_solver += "            UpdateCurVarVal(update_value, idx);\n";
   general_solver += "        }\n";
   general_solver += "        cur_locality = GetLocality(idx, update_direction);\n";
   general_solver += "    }\n";
@@ -1096,15 +1092,13 @@ static std::string GenUpdateLocalityMomentum() {
   general_solver +=
       "void GeneralSolver::UpdateMomentum(int32_t idx, double update_value, Locality cur_locality, Locality &best_locality)\n";
   general_solver += "{\n";
-  general_solver += "    if (!visited_node_->SearchVars(var_info_->cur_vars, false))\n";
+  general_solver += "    if (cur_locality != Locality::GLOBALVALID || !visited_node_->SearchVars(var_info_->cur_vars, false))\n";
   general_solver += "    {\n";
-  general_solver += "        if (cur_locality < best_locality)\n";
-  general_solver += "        {\n";
+  general_solver += "        if (cur_locality < best_locality) {\n";
   general_solver += "            ResetMomentum();\n";
   general_solver += "            best_locality = cur_locality;\n";
   general_solver += "        }\n";
-  general_solver += "        if (cur_locality == best_locality)\n";
-  general_solver += "        {\n";
+  general_solver += "        if (cur_locality == best_locality) {\n";
   general_solver += "            var_info_->target_val[idx] = var_info_->cur_vars[idx];\n";
   general_solver += "            momentum_info_->is_valid[idx] = true;\n";
   general_solver += "            momentum_info_->cur_value[idx] = update_value;\n";
@@ -1631,7 +1625,7 @@ static std::string GenTryTune() {
   general_solver += "            UpdateCurVarVal(var_info_->rec_vars[idx], idx);\n";
   general_solver += "        }\n";
   general_solver += "    }\n";
-  general_solver += "    return cur_priority >= TunePriority::NORMAL;\n";
+  general_solver += "    return cur_priority < TunePriority::NORMAL;\n";
   general_solver += "}\n";
   general_solver += "\n";
   return general_solver;
@@ -1660,7 +1654,7 @@ static std::string GenFineTune() {
   general_solver += "    for (int32_t idx = 0; idx < var_info_->var_num; idx++)\n";
   general_solver += "    {\n";
   general_solver +=
-      "        if (TryTune(idx, UpdateDirection::POSITIVE, init_obj, init_cons, best_priority) || "
+      "        if (!TryTune(idx, UpdateDirection::POSITIVE, init_obj, init_cons, best_priority) || "
       "!solver_config_.simple_ver)\n";
   general_solver += "        {\n";
   general_solver += "            TryTune(idx, UpdateDirection::NEGATIVE, init_obj, init_cons, best_priority);\n";
