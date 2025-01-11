@@ -60,7 +60,7 @@ class Duration {
     }
     ATTEVENT("Duration record: name[%s], total_count[%lu], total_time[%lu], max_time[%lu], min_time[%lu], average_time[%lu].",
       name_.c_str(), total_count_, total_time_, max_time_, min_time_,
-      static_cast<uint64_t>(total_count_ / total_count_));
+      static_cast<uint64_t>(total_time_ / total_count_));
   }
 
   void Clear() {

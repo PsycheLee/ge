@@ -135,15 +135,12 @@ void to_json(nlohmann::json &j, const SymInfoPtr &arg) {
     value_range = var_arg->value_range;
     symbol_expr = arg->symbol_expr == nullptr ? "" : arg->symbol_expr->Str();
   }
-  if (max_value == nullptr) {
-    ATTLOGW("json info null.");
-    return;
-  }
+  const std::string max_value_str = (max_value == nullptr) ? "null" : max_value->Str();
   j = nlohmann::json{
       {"type", (type == kConstType) ? "const" : "var"},
       {"symbol_expr", symbol_expr},
       {"const_value", const_value},
-      {"expr_max_value", max_value},
+      {"expr_max_value", max_value_str},
       {"related_scope", related_scope},
       {"align", align},
       {"min_value", value_range.first},
