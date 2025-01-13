@@ -408,25 +408,26 @@ ge::Status InitOutputsForMixL2(const ge::NodePtr &node, const std::vector<bg::De
   }
   GELOGD("Node [%s:%s] need gen output place holder", op_desc->GetNamePtr(), op_desc->GetTypePtr());
   size_t all_output_size = 0;
+  size_t node_anchors_size = node->GetAllOutDataAnchorsSize();
   (void)ge::AttrUtils::GetInt(op_desc, kOpKernelAllOutputSize, all_output_size);
-  FE_ASSERT_TRUE(all_output_size >= node->GetAllOutDataAnchorsSize());
+  FE_ASSERT_TRUE(all_output_size >= node_anchors_size);
   int32_t tmp_val = 1;
   auto empty_shape = bg::ValueHolder::CreateConst(&tmp_val, sizeof(tmp_val));
   size_t index = 0;
-  size_t anchor_index = 0;
-  for (const auto &anchor : node->GetAllOutDataAnchorsPtr()) {
-    if ((anchor == nullptr) || (anchor->GetPeerInDataNodesSize() == 0)) {
+  for (size_t anchor_index = 0;anchor_index < node_anchors_size;anchor_index++) {
+    int32_t calc_type = 0;
+    auto output_desc_ptr = op_desc->MutableOutputDesc(anchor_index);
+    (void)ge::AttrUtils::GetInt(output_desc_ptr, ge::ATTR_NAME_MEMORY_SIZE_CALC_TYPE, calc_type);
+    if (calc_type == static_cast<int32_t>(ge::MemorySizeCalcType::ALWAYS_EMPTY)) {
       AddEmptyTensorData(node, placed_output_addrs);
       placed_output_shapes.emplace_back(empty_shape);
       GELOGD("Output anchor [%zu] is suspend.", anchor_index);
-      anchor_index++;
       continue;
     }
     GELOGD("Output anchor [%zu] is not optional.", anchor_index);
     placed_output_addrs.emplace_back(output_addrs[index]);
     placed_output_shapes.emplace_back(output_shapes[index]);
     index++;
-    anchor_index++;
   }
   size_t append_size = all_output_size - placed_output_addrs.size();
   for (size_t i = 0; i < append_size; ++i) {

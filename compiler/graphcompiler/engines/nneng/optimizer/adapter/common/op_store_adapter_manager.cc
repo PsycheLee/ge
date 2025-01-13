@@ -47,7 +47,7 @@ OpStoreAdapterManager &OpStoreAdapterManager::Instance(const std::string &engine
   if (iter != ops_store_adapter_map.end()) {
     return iter->second;
   }
-  FE_LOGD("Engine name %s is not found, using the default instance.", engine_name.c_str());
+  FE_LOGD("Engine name [%s] is not found, using the default instance.", engine_name.c_str());
   return ops_store_adapter_map.begin()->second;
 }
 
