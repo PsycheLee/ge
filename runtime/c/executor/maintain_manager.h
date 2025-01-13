@@ -17,12 +17,12 @@
 extern "C" {
 #endif
 void *CreatModelDbgHandle(void);
-Status LoadModelPreProcess(rtMdlLoad_t *mdlLoad, size_t taskDescSize, char *dbgFilePath,
+Status LoadModelPreProcess(rtMdlLoad_t *mdlLoad, size_t taskDescSize, char *modelName,
                            void *dbgHandle);
 void StepIdConuterPlus(void *dbgHandle);
 void DataFreeLoadDumpInfo(void *dbgHandle);
 bool GetProfEnable(void);
-Status LoadModelPostProcess(uint32_t modelId, char *om, uint64_t *stepIdAddr, void *dbgHandle);
+Status LoadModelPostProcess(uint32_t modelId, char *modelName, uint64_t *stepIdAddr, void *dbgHandle);
 #ifdef __cplusplus
 }
 #endif

@@ -209,6 +209,10 @@ void LaunchTfMemcpyTask(const ge::NodePtr &node, bg::ValueHolderPtr& ordered_hol
 void LaunchCCMemcpyTask(const ge::NodePtr &node, bg::ValueHolderPtr& ordered_holder,
                         LoweringGlobalData &global_data, NodeOutput &node_output) {
   auto compile_result = global_data.FindCompiledResult(node);
+  if (compile_result == nullptr) {
+    GELOGE(ge::PARAM_INVALID, "get compile result failed");
+    return;
+  }
   auto &task_def = compile_result->task_defs.back();
   auto &kernel_def = task_def.kernel();
   auto session_id = bg::GetSessionId(global_data);

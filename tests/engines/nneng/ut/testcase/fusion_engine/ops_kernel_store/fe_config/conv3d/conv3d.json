@@ -115,5 +115,51 @@
             "paramType":"required",
             "shape":"all"
         }
+    },
+    "BatchNormV9":{
+        "input0":{
+            "dtype":"float16",
+            "format":"NCDHW",
+            "name":"x",
+            "paramType":"required"
+        },
+        "input1":{
+            "dtype":"float16",
+            "format":"NDHWC",
+            "name":"w",
+            "paramType":"required"
+        },
+        "input2":{
+            "dtype":"float16",
+            "format":"DHWCN",
+            "name":"b",
+            "paramType":"optional"
+        },
+        "input3":{
+            "dtype":"float16",
+            "format":"DHWNC",
+            "name":"c",
+            "paramType":"optional"
+        },
+        "input4":{
+            "dtype":"float16",
+            "format":"DHWNC",
+            "name":"ac",
+            "paramType":"optional"
+        },
+        "input5":{
+            "dtype":"float16",
+            "format":"DHWNC",
+            "name":"bc",
+            "paramType":"optional"
+        },
+        "output0":{
+            "dtype":"float16",
+            "format":"NCDHW",
+            "name":"z",
+            "needCompile":"false",
+            "paramType":"required",
+            "shape":"all"
+        }
     }
 }

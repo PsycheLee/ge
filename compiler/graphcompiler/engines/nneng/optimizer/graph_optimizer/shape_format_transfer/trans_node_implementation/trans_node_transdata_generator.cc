@@ -65,7 +65,7 @@ Status TransNodeTransdataGenerator::AddTransNode(ge::ComputeGraph &fused_graph, 
    * Thas requires we do Permute and Cast before TransData. */
   trans_info_ptr_ = trans_info_ptr;
 
-  TransformDimTo4(true);
+  TransformDimsWithFormat(true);
   ge::Format out_format_new_node = trans_info_ptr->dst_in_primary_format;
   auto out_sub_format = trans_info_ptr->dst_in_sub_format;
 

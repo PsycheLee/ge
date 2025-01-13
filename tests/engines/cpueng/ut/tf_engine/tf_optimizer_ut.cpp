@@ -907,6 +907,133 @@ TEST(TfGraphOptimizer, RefInsert_Succeed)
     ASSERT_EQ(SUCCESS, ret);
 }
 
+TEST(TfGraphOptimizer, RebuildTfNodeClusterMap_Succeed)
+{
+    TfOptimizer MyTfOptimizer;
+    map<string, string> myOptions;
+    myOptions[ge::SOC_VERSION] = "Ascend910";
+    ASSERT_EQ(Initialize(myOptions), SUCCESS);
+    map<string, GraphOptimizerPtr> myGraphOptimizers;
+    GetGraphOptimizerObjs(myGraphOptimizers);
+    ASSERT_NE(myGraphOptimizers["aicpu_tf_optimizer"], nullptr);
+    ASSERT_EQ(myGraphOptimizers["aicpu_tf_optimizer"]->Initialize(myOptions, nullptr), SUCCESS);
+
+    shared_ptr<ComputeGraph> graphPtr = make_shared<ComputeGraph>("test_graph");
+    OpDescPtr opDescPtr = make_shared<OpDesc>("placeholder", "PlaceHolder");
+
+    vector<int64_t> tensorShape1 = {2,1,3,4};
+    GeTensorDesc tensorDesc1(GeShape(tensorShape1), FORMAT_NCHW, DT_INT32);
+    tensorDesc1.SetOriginFormat(FORMAT_NCHW);
+    tensorDesc1.SetOriginShape(GeShape(tensorShape1));
+
+    opDescPtr->AddOutputDesc("z", tensorDesc1);
+    auto node1 = graphPtr->AddNode(opDescPtr);
+    OpDescPtr OpDescPtr1 = make_shared<OpDesc>("cast", "Cast");
+
+    OpDescPtr1->AddOutputDesc("z", tensorDesc1);
+    auto node2 = graphPtr->AddNode(OpDescPtr1);
+    node2->AddLinkFrom(node1);
+    OpDescPtr OpDescPtr2 = make_shared<OpDesc>("end", "End");
+    OpDescPtr1->AddOutputDesc("z", tensorDesc1);
+    auto node3 = graphPtr->AddNode(OpDescPtr2);
+    node3->AddLinkFrom(node2);
+
+    OpDescPtr opDescPtr4 = make_shared<OpDesc>("placeholder", "PlaceHolder");
+
+    vector<int64_t> tensorShape4 = {2,1,3,4};
+    GeTensorDesc tensorDesc4(GeShape(tensorShape4), FORMAT_NCHW, DT_INT32);
+    tensorDesc4.SetOriginFormat(FORMAT_NCHW);
+    tensorDesc4.SetOriginShape(GeShape(tensorShape4));
+
+    opDescPtr4->AddOutputDesc("z", tensorDesc4);
+    auto node4 = graphPtr->AddNode(opDescPtr4);
+    OpDescPtr OpDescPtr5 = make_shared<OpDesc>("cast", "Cast");
+
+    OpDescPtr5->AddOutputDesc("z", tensorDesc4);
+    auto node5 = graphPtr->AddNode(OpDescPtr5);
+    node5->AddLinkFrom(node4);
+    OpDescPtr OpDescPtr6 = make_shared<OpDesc>("end", "End");
+    OpDescPtr5->AddOutputDesc("z", tensorDesc4);
+    auto node6 = graphPtr->AddNode(OpDescPtr6);
+    node6->AddLinkFrom(node5);
+
+    ComputeGraph &graph = *(graphPtr.get());
+
+    OutDataAnchorPtr dataSrcAnchor1 = node1->GetOutDataAnchor(0);
+    InDataAnchorPtr dataDstAnchor1 = node2->GetInDataAnchor(0);
+    NodePtr variableNode1;
+    NodePtr assignNode1;
+    NodePtr identityNode1;
+    GeTensorDesc tensorDesc2(GeShape(tensorShape1), FORMAT_ND, DT_INT32);
+    GeTensorDesc tensorDesc3(GeShape(tensorShape1), FORMAT_ND, DT_INT32);
+    GeTensorDesc tensorDesc8(GeShape(tensorShape1), FORMAT_ND, DT_INT32);
+
+    Status ret = TfVariableGraph::CreateVariable(tensorDesc2, graph, variableNode1);
+    ret = TfVariableGraph::InsertVariable(dataSrcAnchor1, dataDstAnchor1, variableNode1);
+
+    ASSERT_EQ(SUCCESS, ret);
+
+    ret = TfVariableGraph::CreateAssign(tensorDesc2, tensorDesc3, tensorDesc8, graph, assignNode1);
+    ret = TfVariableGraph::InsertAssign(dataSrcAnchor1, dataDstAnchor1, variableNode1, assignNode1);
+
+    ASSERT_EQ(SUCCESS, ret);
+
+    OutDataAnchorPtr srcAnchor3 = node2->GetOutDataAnchor(0);
+    InDataAnchorPtr dstAnchor3 = node3->GetInDataAnchor(0);
+
+    ret = TfVariableGraph::CreateIdentity(tensorDesc2, tensorDesc3, graph, identityNode1);
+    ret = TfVariableGraph::InsertIdentity(srcAnchor3, dstAnchor3, identityNode1);
+
+    ASSERT_EQ(SUCCESS, ret);
+
+    OutDataAnchorPtr dataSrcAnchor2 = node4->GetOutDataAnchor(0);
+    InDataAnchorPtr dataDstAnchor2 = node5->GetInDataAnchor(0);
+    NodePtr variableNode2;
+    NodePtr assignNode2;
+    NodePtr identityNode2;
+    GeTensorDesc tensorDesc5(GeShape(tensorShape1), FORMAT_ND, DT_INT32);
+    GeTensorDesc tensorDesc6(GeShape(tensorShape1), FORMAT_ND, DT_INT32);
+    GeTensorDesc tensorDesc7(GeShape(tensorShape1), FORMAT_ND, DT_INT32);
+
+    ret = TfVariableGraph::CreateVariable(tensorDesc5, graph, variableNode2);
+    ret = TfVariableGraph::InsertVariable(dataSrcAnchor2, dataDstAnchor2, variableNode2);
+
+    ASSERT_EQ(SUCCESS, ret);
+
+    ret = TfVariableGraph::CreateAssign(tensorDesc5, tensorDesc6, tensorDesc7, graph, assignNode2);
+    ret = TfVariableGraph::InsertAssign(dataSrcAnchor2, dataDstAnchor2, variableNode2, assignNode2);
+
+    ASSERT_EQ(SUCCESS, ret);
+
+    OutDataAnchorPtr dataSrcAnchor5 = node5->GetOutDataAnchor(0);
+    InDataAnchorPtr dataDstAnchor5 = node6->GetInDataAnchor(0);
+
+    ret = TfVariableGraph::CreateIdentity(tensorDesc5, tensorDesc6, graph, identityNode2);
+    ret = TfVariableGraph::InsertIdentity(dataSrcAnchor5, dataDstAnchor5, identityNode2);
+
+    ASSERT_EQ(SUCCESS, ret);
+
+    std::vector<ge::NodePtr> tf_node_cluster;
+    tf_node_cluster.emplace_back(variableNode1);
+    tf_node_cluster.emplace_back(assignNode1);
+    tf_node_cluster.emplace_back(node2);
+    tf_node_cluster.emplace_back(identityNode1);
+    tf_node_cluster.emplace_back(variableNode2);
+    tf_node_cluster.emplace_back(assignNode2);
+    tf_node_cluster.emplace_back(node5);
+    tf_node_cluster.emplace_back(identityNode2);
+
+    std::vector<ge::NodePtr> tmp_tf_node_cluster;
+    tmp_tf_node_cluster.assign(tf_node_cluster.begin(), tf_node_cluster.end());
+
+    std::unordered_map<std::string, std::vector<ge::NodePtr>> tf_node_cluster_map;
+    tf_node_cluster_map["mytestop"] = tmp_tf_node_cluster;
+    ASSERT_EQ(1, tf_node_cluster_map.size());
+
+    tf_node_cluster_map = MyTfOptimizer.RebuildTfNodeClusterMap(graph, tf_node_cluster_map);
+    ASSERT_EQ(2, tf_node_cluster_map.size());
+}
+
 TEST(TfGraphOptimizer, Optimize_FuseNodesForGraph_SUCCESS)
 {
     TfOptimizer TfOptimizer;

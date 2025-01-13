@@ -43,7 +43,7 @@ class TransNodeBaseGenerator {
    * classes because different trans-nodes have different attributes. */
   virtual Status AddTransNode(ge::ComputeGraph &fused_graph, TransInfoPtr trans_info_ptr) = 0;
 
-  Status TransformDimTo4(bool increasing_flag) const;
+  Status TransformDimsWithFormat(bool increasing_flag) const;
 
   virtual Status SetTensorDescInfo(ge::OpDescPtr &op_desc_ptr) const;
 
@@ -63,6 +63,8 @@ class TransNodeBaseGenerator {
   bool TransNodeCheckAccuracySupported(const ge::OpDescPtr &op_desc_ptr, bool real_query) const;
 
   static uint64_t GetTransAtomicId();
+  
+  static bool Is3DFormat(const ge::Format &format);
 
   bool TransNodeCheckSupportedByFormatTune(ge::ComputeGraph &fused_graph, const ge::OpDescPtr &op_desc_ptr);
  private:

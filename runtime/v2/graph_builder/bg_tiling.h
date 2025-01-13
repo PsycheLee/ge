@@ -117,6 +117,7 @@ ValueHolderPtr CreateComputeNodeDescNode(const ge::NodePtr &compute_node, const 
   }
   const auto op_desc = compute_node->GetOpDescBarePtr();
   GE_ASSERT_NOTNULL(op_desc);
+  // 这里在有占位的场景下已经不准确了，但是不影响，已经统一到argsformat里了
   node_desc->input_num = compute_node->GetInDataNodesAndAnchors().size();
   node_desc->output_num = compute_node->GetAllOutDataAnchorsSize();
   node_desc->workspace_cap = op_desc->GetWorkspaceBytes().size();

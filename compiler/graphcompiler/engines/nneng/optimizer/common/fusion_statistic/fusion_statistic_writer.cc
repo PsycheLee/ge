@@ -18,6 +18,7 @@
 #include <cstdlib>
 #include <iostream>
 #include <sstream>
+#include "common/fe_utils.h"
 
 namespace fe {
 namespace {
@@ -48,6 +49,7 @@ void FusionStatisticWriter::ClearHistoryFile() {
 }
 
 void FusionStatisticWriter::WriteAllFusionInfoToJsonFile() {
+  FE_TIMECOST_START(FusionStatisticWriter);
   json all_fusion_info_json_data;
   SaveAllFusionInfoToJson(all_fusion_info_json_data);
   std::string temp_file_name = ConstructTempFileName();
@@ -72,6 +74,7 @@ void FusionStatisticWriter::WriteAllFusionInfoToJsonFile() {
             temp_file_path.c_str(), fusion_result_path_.c_str(), strerror(errno), errno);
     return;
   }
+  FE_TIMECOST_END(FusionStatisticWriter, "FusionStatisticWriter.WriteAllFusionInfoToJsonFile");
 }
 
 void FusionStatisticWriter::GetFusionResultFilePath() {

@@ -61,7 +61,6 @@ graphengine:
       - tests/parser
       - tests/python_tests
       - tests/st
-      - tests/test_c
       - tests/ut
       - tests/CMakeLists.txt
       - tests/run_test.sh

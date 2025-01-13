@@ -27,7 +27,7 @@ Status TransNodeUnsqueezeV2Generator::AddTransNode(ge::ComputeGraph &fused_graph
   auto src_out_shape_dim = trans_info_ptr->src_out_shape.GetDimNum();
   auto dst_in_shape_dim = trans_info_ptr->dst_in_shape.GetDimNum();
   /*
-   * Now we only support 1,2,3D to 4D. UnsqueezeV2 op requires
+   * Now we support 1,2,3D to 4D and 1,2,3,4D to 5D. UnsqueezeV2 op requires
    * programmer to elucidate how to shape will change.
    * e.g. To unsqueeze 2D(NH) -> 4D(NCHW), we will add dimension c,
    * w to 2D op and shape of c,w is 1.
@@ -35,7 +35,8 @@ Status TransNodeUnsqueezeV2Generator::AddTransNode(ge::ComputeGraph &fused_graph
    */
   auto dst_in_primary_format = trans_info_ptr->dst_in_primary_format;
   bool is_dst_shape_dim_expected = false;
-  if (dst_in_primary_format == ge::FORMAT_NDC1HWC0) {
+  // support 3D format
+  if (dst_in_primary_format == ge::FORMAT_NDC1HWC0 || Is3DFormat(dst_in_primary_format)) {
     is_dst_shape_dim_expected = src_out_shape_dim <= NCHW_DIMENSION_NUM;
   } else {
     is_dst_shape_dim_expected = src_out_shape_dim <= LOW_DIMENSION_NUM_THD;

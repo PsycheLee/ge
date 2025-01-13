@@ -34,7 +34,7 @@ Status TransNodeSqueezeV2Generator::AddTransNode(ge::ComputeGraph &fused_graph, 
    * So 4D(NCHW) becomes 2D(NH).
    */
   bool is_dst_shape_dim_expected = false;
-  if ((src_out_primary_format == ge::FORMAT_NCDHW) || (src_out_primary_format == ge::FORMAT_NDHWC)) {
+  if (Is3DFormat(src_out_primary_format)) {
     is_dst_shape_dim_expected = dst_in_shape_dim <= NCHW_DIMENSION_NUM;
   } else {
     is_dst_shape_dim_expected = dst_in_shape_dim <= LOW_DIMENSION_NUM_THD;

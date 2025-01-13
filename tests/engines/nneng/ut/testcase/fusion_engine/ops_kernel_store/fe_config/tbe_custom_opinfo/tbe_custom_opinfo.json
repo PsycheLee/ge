@@ -4675,5 +4675,55 @@
         "aclnnSupport":{
             "value":""
         }
+    },
+    "BatchNormV9":{
+        "input0":{
+            "dtype":"float16",
+            "format":"NCDHW",
+            "name":"x",
+            "paramType":"required"
+        },
+        "input1":{
+            "dtype":"float16",
+            "format":"NDHWC",
+            "name":"w",
+            "paramType":"required"
+        },
+        "input2":{
+            "dtype":"float16",
+            "format":"DHWCN",
+            "name":"b",
+            "paramType":"optional"
+        },
+        "input3":{
+            "dtype":"float16",
+            "format":"DHWNC",
+            "name":"c",
+            "paramType":"optional"
+        },
+        "output0":{
+            "dtype":"float16",
+            "format":"NCDHW",
+            "name":"z",
+            "needCompile":"false",
+            "paramType":"required",
+            "shape":"all"
+        }
+    },
+    "BatchA":{
+        "input0":{
+            "dtype":"float16,float16,float16,float16",
+            "format":"NCDHW,NDHWC,DHWCN,DHWNC",
+            "name":"x",
+            "paramType":"required"
+        },
+        "output0":{
+            "dtype":"float16,float16,float16,float16",
+            "format":"NCDHW,NDHWC,DHWCN,DHWNC",
+            "name":"z",
+            "needCompile":"false",
+            "paramType":"required",
+            "shape":"all"
+        }
     }
 }

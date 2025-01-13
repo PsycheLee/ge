@@ -19,7 +19,7 @@
 #define private public
 #define protected public
 #include "ops_kernel_store/fe_ops_kernel_info_store.h"
-
+#include "adapter/common/op_store_adapter_manager.h"
 #include "graph/ge_tensor.h"
 #include "fusion_manager/fusion_manager.h"
 #include "adapter/tbe_adapter/tbe_op_store_adapter.h"
@@ -908,4 +908,9 @@ TEST_F(FormatDtypeSelectorManagerBroadcastUTest, op_broadcast_selector_partscala
   Status result = format_dtype_querier.GetSupportFormatAndDtype(op_kernel_info_ptr, node,
                                                              false, format_dtype_info);
   EXPECT_EQ(fe::SUCCESS, result);
+}
+
+TEST_F(FormatDtypeSelectorManagerBroadcastUTest, coverage_03) {
+  const std::string name = "CpuEngine";
+  OpStoreAdapterManager::Instance(name);
 }

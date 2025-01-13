@@ -340,16 +340,11 @@ ge::Status RtKernelLaunchArgsEx::InitIoArgsInfo(const ArgsInfosDesc &args_info_d
     FE_ASSERT_NOTNULL(args_info);
     bool is_input = args_info->arg_type == ArgsInfosDesc::ArgsInfo::ArgsInfoType::INPUT;
     auto arg_num = static_cast<size_t>(args_info->arg_size);
-    if (args_info->start_index == -1) {
+    GELOGD("Args_info init, idx[%zu], start_index:%d.", arg_idx, args_info->start_index);
+    if (args_info->start_index == -1 || args_info->start_index == 0xFFFF) {
       auto arg_offset = args_input_addr_offset + real_arg_idx * sizeof(TensorAddress);
-      IoArgsInfo::IoArg io_arg = {static_cast<size_t>(arg_offset),
-                                  -1,
-                                  arg_num,
-                                  is_input,
-                                  false,
-                                  args_info->folded_first,
-                                  args_info->dyn_desc,
-                                  args_info->data_size};
+      IoArgsInfo::IoArg io_arg = {static_cast<size_t>(arg_offset), args_info->start_index, arg_num, is_input, false,
+                                  args_info->folded_first, args_info->dyn_desc, args_info->data_size};
       io_args_info_.SetIoArgByIndex(arg_idx, io_arg);
       ++real_arg_idx;
       continue;
@@ -472,7 +467,8 @@ ge::graphStatus CalcDynamicArg(const ge::NodePtr &node, std::vector<std::vector<
                                std::vector<ArgsInfosDesc::ArgsInfo> &args_infos, size_t &pre_size) {
   size_t args_size = args_infos.size();
   size_t in_num = args_size - node->GetAllOutDataAnchorsSize();
-  GELOGD("In args size[%zu] with all size[%zu].", in_num, args_size);
+  GELOGD("In args size[%zu] with all size[%zu]. ", in_num, args_size);
+  int64_t offset = (args_infos[0].start_index == 0xFFFF) ? 1 : 0;
   for (const auto &dyn_v : dyn_in_vv) {
     size_t dyn_num = dyn_v.size();
     GELOGD("Node[%s]'s %s dynamic group size is %zu.", node->GetNamePtr(), is_input ? "Input" : "Output", dyn_num);
@@ -483,6 +479,7 @@ ge::graphStatus CalcDynamicArg(const ge::NodePtr &node, std::vector<std::vector<
                                          : node->GetOpDescBarePtr()->MutableOutputDesc(index);
       FE_ASSERT_NOTNULL(tensor_desc);
       index = is_input ? index : (index + in_num);
+      index += offset;
       if (static_cast<size_t>(index) >= args_size) {
         GELOGE(ge::FAILED, "Index %ld over args_info size %zu.", index, args_infos.size());
         return ge::GRAPH_FAILED;
@@ -503,6 +500,7 @@ ge::graphStatus CalcDynamicArg(const ge::NodePtr &node, std::vector<std::vector<
     for (size_t j = 0; j < dyn_num; ++j) {
       auto index = dyn_v[j];
       auto arg_index = is_input ? index : (index + in_num);
+      arg_index += offset;
       auto &dyn_desc = args_infos[arg_index].dyn_desc;
       dyn_desc.is_group_first = (j == 0);
       dyn_desc.io_index = index;

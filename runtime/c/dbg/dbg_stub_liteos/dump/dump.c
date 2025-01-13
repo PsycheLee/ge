@@ -17,10 +17,10 @@ void *DbgCreateModelHandle(void) {
   return NULL;
 }
 
-Status DbgDumpPreProcess(rtMdlLoad_t *mdlLoad, size_t taskDescSize, char *dbgFilePath, void *dbgHandle) {
+Status DbgDumpPreProcess(rtMdlLoad_t *mdlLoad, size_t taskDescSize, char *modelName, void *dbgHandle) {
   (void)mdlLoad;
   (void)taskDescSize;
-  (void)dbgFilePath;
+  (void)modelName;
   (void)dbgHandle;
   return SUCCESS;
 }

@@ -18,9 +18,10 @@ class TfVariableGraph {
   /**
    * Generate the graph after inserte CacheUpdate node
    * @param graph Compute graph
+   * @param have_insert_variable whether have insert variable op
    * @return status whether this operation success
    */
-  static ge::Status GenerateTfVariableGraph(ge::ComputeGraph &graph);
+  static ge::Status GenerateTfVariableGraph(ge::ComputeGraph &graph, bool &have_insert_variable);
 
  private:
   /**

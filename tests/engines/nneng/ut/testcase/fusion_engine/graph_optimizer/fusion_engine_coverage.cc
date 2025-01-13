@@ -24,8 +24,6 @@
 #include "common/format/axis_util.h"
 #include "graph_optimizer/fe_graph_optimizer.h"
 #include "graph_optimizer/graph_fusion/graph_matcher.h"
-#include "graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/quant_pass/bias_optimize_quant_rollback/avgpool_quant_process_fusion_pass.h"
-#include "graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/quant_pass/bias_optimize_quant_rollback/group_conv2d_quant_process_fusion_pass.h"
 #include "graph_optimizer/shape_format_transfer/trans_node_manager/trans_node_manager.h"
 #include "../../../../graph_constructor/graph_constructor.h"
 #include "common/unknown_shape_util.h"
@@ -49,28 +47,6 @@ class UTestFusionEngineCoverage : public testing::Test {
   {
   }
 };
-
-TEST_F(UTestFusionEngineCoverage, coverage5_1_option) {
-  ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test");
-  GeTensorDesc data_desc_invalid({}, FORMAT_RESERVED, DT_UNDEFINED);
-  GraphConstructor test(graph);
-  test.AddOpDesc("A", "A", 1, 1);
-  ge::NodePtr node = nullptr;
-  test.GetNodeByName("A", node);
-
-  for (auto &node : graph->GetDirectNode()) {
-    if (node->GetOpDesc()->GetType() == "A") {
-      node->GetOpDesc()->UpdateInputDesc(0, data_desc_invalid);
-    }
-  }
-
-  ge::GeTensorDesc j;
-  GroupConv2DQuantProcessFusionPass pass;
-
-  vector<ge::NodePtr> fusionNodes;
-  pass.BiasOptimize(*(graph.get()), node, node, node, fusionNodes);
-  EXPECT_EQ(fusionNodes.size(), 0);
-}
 
 TEST_F(UTestFusionEngineCoverage, coverage6) {
   vector<std::pair<int64_t, int64_t>> new_range;

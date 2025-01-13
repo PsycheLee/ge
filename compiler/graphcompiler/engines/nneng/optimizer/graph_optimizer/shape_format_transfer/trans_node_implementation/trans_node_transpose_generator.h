@@ -33,6 +33,19 @@ const std::vector<std::vector<std::vector<int64_t>>> PERM_VALUE_VECTOR = {
     {{3, 2, 0, 1}, {3, 0, 1, 2}, {}, {3, 0, 1, 2}},
     {{3, 0, 1, 2}, {3, 1, 2, 0}, {1, 2, 0, 3}, {}}};
 
+const std::map<ge::Format, uint32_t> FORMAT_3D_INDEX_MAP = {
+    {ge::FORMAT_NCDHW, 0}, {ge::FORMAT_NDHWC, 1}, {ge::FORMAT_DHWCN, 2}, {ge::FORMAT_DHWNC, 3}};
+/* First row:  NCDHW->NCDHW, NCDHW->NDHWC, NCDHW->DHWCN, NCDHW->DHWNC;
+ * Second row: NDHWC->NCDHW, NHCW->NDHWC, NDHWC->DHWCN, NDHWC->DHWNC;
+ * Third row:  DHWCN->NCDHW, DHWCN->NDHWC, DHWCN->DHWCN, DHWCN->DHWNC;
+ * Fourth row: DHWNC->NCDHW, DHWNC->NDHWC, DHWNC->DHWCN, DHWNC->DHWNC;
+ */
+const std::vector<std::vector<std::vector<int64_t>>> PERM_VALUE_3D_VECTOR = {
+    {{}, {0, 2, 3, 4, 1}, {2, 3, 4, 1, 0}, {2, 3, 4, 0, 1}},
+    {{0, 4, 1, 2, 3}, {}, {1, 2, 3, 4, 0}, {1, 2, 3, 0, 4}},
+    {{4, 3, 0, 1, 2}, {4, 0, 1, 2, 3}, {}, {0, 1, 2, 4, 3}},
+    {{3, 4, 0, 1, 2}, {3, 0, 1, 2, 4}, {0, 1, 2, 4, 3}, {}}};
+
 /** @brief class of generating Trans-node Transpose. Provide function of setting
 * unique attrs and tensors for Transpose op.
 * @version 1.0 */

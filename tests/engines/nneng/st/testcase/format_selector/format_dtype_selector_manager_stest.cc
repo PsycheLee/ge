@@ -1556,3 +1556,8 @@ TEST_F(FormatDtypeSelectorManagerSTest, broadcast_check_newshape_support_5) {
   bool ret = broadcast_format_pr.CheckShapeWithSubformatSupportBroadcast(input_shape);
   EXPECT_EQ(ret, true);
 }
+
+TEST_F(FormatDtypeSelectorManagerSTest, coverage_03) {
+  const std::string name = "CpuEngine";
+  OpStoreAdapterManager::Instance(name);
+}

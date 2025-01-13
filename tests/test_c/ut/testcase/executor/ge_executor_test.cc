@@ -135,7 +135,7 @@ void *CreatModelDbgHandleMock() {
   return NULL;
 }
 
-Status LoadModelPreProcessMock(void *taskDescBaseAddr, char *dbgFilePath, void *dbgHandle) {
+Status LoadModelPreProcessMock(void *taskDescBaseAddr, char *modelName, void *dbgHandle) {
   return SUCCESS;
 }
 
@@ -686,7 +686,7 @@ TEST_F(UtestGEExecutorTest, GeExecutorCase2LoadModelFromData) {
   GeFinalize();
 }
 
-Status LoadModelPreProcessMock1(void *taskDescBaseAddr, char *dbgFilePath, void *dbgHandle) {
+Status LoadModelPreProcessMock1(void *taskDescBaseAddr, char *modelName, void *dbgHandle) {
   return ACL_ERROR_GE_MEMORY_OPERATE_FAILED;
 }
 

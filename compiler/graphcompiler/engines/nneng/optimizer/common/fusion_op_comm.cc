@@ -1025,6 +1025,8 @@ ge::OpDescPtr FusionOpComm::SetTBEFusionOp(const vector<ge::NodePtr> &fus_nodeli
       return nullptr;
     }
   }
+  SetInt64AttrToFusionOp(fus_nodelist, fus_opdef, kModeInArgsFirstField);
+  SetBoolAttrToFusionOp(fus_nodelist, fus_opdef, kAttrIntercoreSync);
   SetInt64AttrToFusionOp(fus_nodelist, fus_opdef, ge::TVM_ATTR_NAME_BLOCKDIM);
   SetBoolAttrToFusionOp(fus_nodelist, fus_opdef, NEED_RE_PRECOMPILE);
   SetBoolAttrToFusionOp(fus_nodelist, fus_opdef, ge::ATTR_N_BATCH_SPILT);

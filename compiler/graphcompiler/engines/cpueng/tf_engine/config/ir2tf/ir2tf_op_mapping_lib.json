@@ -6504,6 +6504,36 @@
             }
         ]
       },
+      {   
+	    "srcOpType":"LeakyRelu",
+        "dstOpType":"LeakyRelu",
+        "attrsMapDesc":[
+            {
+                "srcFieldName":"",
+                "dstFieldName":"T",
+                "parserExpress":"input_0"
+            },
+            {
+                "srcFieldName":"negative_slope",
+                "dstFieldName":"alpha",
+                "parserExpress":""
+            }
+        ],
+        "inputRefMapDesc":[
+            {
+                "srcInOutputName":"x",
+                "dstInOutputName":"features",
+                "isRef":false
+            }
+           ],
+          "outputRefDesc":[
+            {
+                "srcInOutputName":"y",
+                "dstInOutputName":"activations",
+                "isRef":false
+            }
+          ]
+      },
       {
         "srcOpType":"Relu",
         "dstOpType":"Relu",

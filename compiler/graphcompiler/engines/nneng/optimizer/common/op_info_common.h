@@ -305,8 +305,7 @@ bool GetIsSingleOpFlag(const ge::ComputeGraph& graph, bool &isSingleFlag);
 
 void SetIsSingleOpFlag(ge::ComputeGraph& graph, const bool &isSingleFlag);
 
-void GetCoreTypeAndRatio(const int64_t cube_ratio, const int64_t vector_ratio,
-                         std::string &core_type, int32_t &ratio);
+void GetCoreTypeAndRatio(const int64_t cube_ratio, const int64_t vector_ratio, int32_t &ratio);
 
 Status UpdateMixByTilingKey(const ge::OpDescPtr &op_desc, const RunInfoPtr &tiling_info);
 

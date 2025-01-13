@@ -73,18 +73,18 @@ TEST_F(UtestGEExecutorLiteOSTest, GeDbgStaticProfEnable) {
 TEST_F(UtestGEExecutorLiteOSTest, GeDbgStaticPreProcess) {
   rtMdlLoad_t *mdlLoad = nullptr;
   size_t taskDescSize = 0;
-  char *dbgFilePath = nullptr;
+  char *modelName = nullptr;
   void *dbgHandle = nullptr;
-  Status ret = LoadModelPreProcess(mdlLoad, taskDescSize, dbgFilePath, dbgHandle);
+  Status ret = LoadModelPreProcess(mdlLoad, taskDescSize, modelName, dbgHandle);
   ASSERT_EQ(ret, SUCCESS);
 }
 
 TEST_F(UtestGEExecutorLiteOSTest, GeDbgStaticPostProcess) {
   uint32_t modelId = 0;
-  char *om = 0;
+  char *modelName = 0;
   uint64_t *stepIdAddr = nullptr;
   void *dbgHandle = nullptr;
-  Status ret = LoadModelPostProcess(modelId, om, stepIdAddr, dbgHandle);
+  Status ret = LoadModelPostProcess(modelId, modelName, stepIdAddr, dbgHandle);
   ASSERT_EQ(ret, SUCCESS);
 }
 

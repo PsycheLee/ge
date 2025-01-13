@@ -23,6 +23,8 @@
 #include "graph/tuning_utils.h"
 #include "register/graph_optimizer/fusion_common/unknown_shape_utils.h"
 #include "ops_store/ops_kernel_manager.h"
+#include "register/op_impl_space_registry.h"
+#include "register/op_ext_gentask_registry.h"
 
 namespace fe {
 namespace {
@@ -42,6 +44,27 @@ bool IsThirdClassOp(const ge::OpDescPtr &op_desc) {
   int32_t unknown_shape_type_val = 0;
   (void) ge::AttrUtils::GetInt(op_desc, ge::ATTR_NAME_UNKNOWN_SHAPE_TYPE, unknown_shape_type_val);
   return static_cast<ge::UnknowShapeOpType>(unknown_shape_type_val) == ge::DEPEND_SHAPE_RANGE;
+}
+
+bool IsCustomGenTaskOp(const ge::OpDescPtr &op_desc) {
+  if (op_desc == nullptr) {
+    return false;
+  }
+  // 这些算子自行定义了gentask方法，依赖ffts+流程，注册关键字IMPL_OP_CT
+  auto space_registry = gert::DefaultOpImplSpaceRegistry::GetInstance()
+                            .GetDefaultSpaceRegistry(op_desc->GetOppImplVersion());
+  bool has_space_registry_func = false;
+  if (space_registry != nullptr) {
+    auto space_registry_func = space_registry->GetOpCtImpl(op_desc->GetType());
+    has_space_registry_func = space_registry_func != nullptr;
+  }
+  auto register_func = OpExtGenTaskRegistry::GetInstance().FindRegisterFunc(op_desc->GetType());
+  if(has_space_registry_func == false && register_func == nullptr) {
+    return false;
+  }
+  FE_LOGI("Op[%s,%s] is custom gen task op, space_registry[%d] register_func[%d], use ffts+", op_desc->GetNamePtr(),
+          op_desc->GetTypePtr(), has_space_registry_func, register_func != nullptr);
+  return true;
 }
 } // namespace
 
@@ -255,6 +278,11 @@ Status TbeJsonFileParse::ParseTvmOldCoreType() {
 }
 
 void TbeJsonFileParse::ProcMixCoreType() {
+  bool ffts_node = false;
+  (void)ge::AttrUtils::GetBool(op_desc_, kTypeFFTSPlus, ffts_node);
+  if (!ffts_node && !IsCustomGenTaskOp(op_desc_)) {
+    return;
+  }
   FE_LOGD("Op[%s] is MIX core type.", op_desc_->GetNamePtr());
   attr_prefix_ = kTbeMixEnhancedPrefix;
   (void)SetRelatedNodesListStr(kKernelNamesPrefix, {kTbeMixEnhancedPrefix});
@@ -264,7 +292,6 @@ void TbeJsonFileParse::ProcMixCoreType() {
     (void)SetRelatedNodesStr(ATTR_NAME_CUBE_VECTOR_CORE_TYPE, kCoreTypeMixAIC);
   }
   (void)SetRelatedNodesBool(kMixEnhancedKernel, true);
-  bool ffts_node = false;
   (void)ge::AttrUtils::GetBool(op_desc_, kTypeFFTSPlus, ffts_node);
   if (!ffts_node) {
     (void)SetRelatedNodesStr(ATTR_NAME_ALIAS_ENGINE_NAME, "ffts_plus");
@@ -288,6 +315,7 @@ Status TbeJsonFileParse::ParseTvmCoreType() {
     (void)SetRelatedNodesStr(ATTR_NAME_CUBE_VECTOR_CORE_TYPE, iter->second);
     FE_LOGD("Set core type attr[%s] for op[%s].", iter->second.c_str(), op_desc_->GetNamePtr());
   } else if (core_type == kCoreTypeMixEnhance) {
+    (void)SetRelatedNodesStr(ATTR_NAME_CUBE_VECTOR_CORE_TYPE, kCoreTypeMixEnhance);
     ProcMixCoreType();
   }
   return SUCCESS;
