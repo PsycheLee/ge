@@ -31,13 +31,13 @@ bool GetProfEnable(void) {
   return DbgGetprofEnable();
 }
 
-Status LoadModelPostProcess(uint32_t modelId, char *om, uint64_t *stepIdAddr, void *dbgHandle) {
-  return DbgLoadModelPostProcess(modelId, om, stepIdAddr, dbgHandle);
+Status LoadModelPostProcess(uint32_t modelId, char *modelName, uint64_t *stepIdAddr, void *dbgHandle) {
+  return DbgLoadModelPostProcess(modelId, modelName, stepIdAddr, dbgHandle);
 }
 
-Status LoadModelPreProcess(rtMdlLoad_t *mdlLoad, size_t taskDescSize, char *dbgFilePath,
+Status LoadModelPreProcess(rtMdlLoad_t *mdlLoad, size_t taskDescSize, char *modelName,
                            void *dbgHandle) {
-  return DbgDumpPreProcess(mdlLoad, taskDescSize, dbgFilePath, dbgHandle);
+  return DbgDumpPreProcess(mdlLoad, taskDescSize, modelName, dbgHandle);
 }
 
 void StepIdConuterPlus(void *dbgHandle) {

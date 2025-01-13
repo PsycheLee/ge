@@ -81,10 +81,11 @@ struct TilingCompatibleKernelTest : public testing::Test {
     uint64_t tiling_version = static_cast<uint64_t>(kernel::TilingVersion::kV3);
     static int x = 1024;
     void *info = &x;
+    kernel::TilingFwkData fwk_data = {.tiling_func = reinterpret_cast<void*>(func)};
     auto run_context = KernelRunContextFaker()
                            .NodeIoNum(1, 1)
                            .KernelIONum(6, TilingContext::kOutputNum)
-                           .Inputs({&op, info, (void *)tiling_version, (void *)func, &input_shape, &output_shape})
+                           .Inputs({&op, info, (void *)tiling_version, &fwk_data, &input_shape, &output_shape})
                            .IrInputNum(1)
                            .NodeInputTd(0, ge::DT_FLOAT16, ge::FORMAT_NCHW, ge::FORMAT_NCHW)
                            .NodeOutputTd(0, ge::DT_FLOAT16, ge::FORMAT_NCHW, ge::FORMAT_NCHW)
@@ -120,10 +121,11 @@ struct TilingCompatibleKernelTest : public testing::Test {
     static int x = 1024;
     void *info = &x;
 
+    kernel::TilingFwkData fwk_data = {.tiling_func = reinterpret_cast<void *>(func)};
     auto run_context = KernelRunContextFaker()
                            .NodeIoNum(1, 1)
                            .KernelIONum(6, TilingContext::kOutputNum + 1)
-                           .Inputs({&op, info, (void *)tiling_version, (void *)func, &input_shape, &output_shape})
+                           .Inputs({&op, info, (void *)tiling_version, &fwk_data, &input_shape, &output_shape})
                            .IrInputNum(1)
                            .NodeInputTd(0, ge::DT_FLOAT16, ge::FORMAT_NCHW, ge::FORMAT_NCHW)
                            .NodeOutputTd(0, ge::DT_FLOAT16, ge::FORMAT_NCHW, ge::FORMAT_NCHW)
@@ -350,13 +352,14 @@ TEST_F(TilingCompatibleKernelTest, test_tiling_func_v4_success) {
   std::string op_compile_info_json = "{}";
   uint64_t tiling_version = static_cast<uint64_t>(kernel::TilingVersion::kV4);
   optiling::CompileInfoPtr info = std::make_shared<StubCompileInfoJson>("testStubOpParseFuncV4");
+  kernel::TilingFwkData fwk_data = {.tiling_func = reinterpret_cast<void *>(StubOpTilingFuncV4OnRun)};
   // build context inputs
 
   auto run_context =
       gert::KernelRunContextFaker()
           .NodeIoNum(1, 1)
           .KernelIONum(6, TilingContext::kOutputNum)
-          .Inputs({&op, &info, (void *)tiling_version, (void *)StubOpTilingFuncV4OnRun, &input_shape, &output_shape})
+          .Inputs({&op, &info, (void *)tiling_version, &fwk_data, &input_shape, &output_shape})
           .IrInputNum(1)
           .NodeInputTd(0, ge::DT_FLOAT16, ge::FORMAT_NCHW, ge::FORMAT_NCHW)
           .NodeOutputTd(0, ge::DT_FLOAT16, ge::FORMAT_NCHW, ge::FORMAT_NCHW)

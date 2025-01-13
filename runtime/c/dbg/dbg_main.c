@@ -25,8 +25,8 @@ Status DbgDeInit(void) {
   return SUCCESS;
 }
 
-Status DbgLoadModelPostProcess(uint32_t modelId, char *om, uint64_t *stepIdAddr, void *dbgHandle) {
-  Status ret = DbgProfReportDataProcess(modelId, om);
+Status DbgLoadModelPostProcess(uint32_t modelId, char *modelName, uint64_t *stepIdAddr, void *dbgHandle) {
+  Status ret = DbgProfReportDataProcess(modelId, modelName);
   if (ret != SUCCESS) {
     return ACL_ERROR_GE_PARAM_INVALID;
   }

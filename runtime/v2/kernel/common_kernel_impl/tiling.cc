@@ -18,6 +18,8 @@
 #include "common/dump/kernel_tracing_utils.h"
 #include "common/op_tiling/tiling_dfx.h"
 #include "adump_api.h"
+#include "mmpa/mmpa_api.h"
+#include "kernel/tiling_cache.h"
 
 namespace gert {
 namespace kernel {
@@ -29,6 +31,10 @@ constexpr size_t kIsMemCheckEnableOffset = 3UL;
 constexpr size_t kIsArgsExceptionOffset = 4UL;
 constexpr size_t kArgsSizeListOffset = 5UL;
 constexpr size_t kArgsIndexToIoIndexOffset = 6UL;
+
+// 每个算子的最大缓存数和老化阈值
+constexpr size_t kTilingCacheSizePerOp = 24UL;
+constexpr size_t kTilingCacheEvictNum = 8UL;
 
 std::vector<std::string> PrintTilingData(const KernelContext *context) {
   const auto tiling_data = context->GetOutputPointer<TilingData *>(TilingContext::kOutputTilingData);
@@ -214,14 +220,15 @@ ge::graphStatus TilingProc(KernelContext *context, ge::graphStatus &tiling_func_
   if (tiling_data != nullptr) {
     tiling_data->SetDataSize(0);
   }
-  auto tiling_fun = context->GetInputValue<KernelRegistry::KernelFunc>(input_num - 1);
-  GE_ASSERT_NOTNULL(tiling_fun);
-  tiling_func_result = tiling_fun(context);
+  const auto tiling_fwk_data = context->GetInputPointer<TilingFwkData>(input_num - 1);
+  GE_ASSERT_NOTNULL(tiling_fwk_data);
+  const auto tiling_func = reinterpret_cast<KernelRegistry::KernelFunc>(tiling_fwk_data->tiling_func);
+  GE_ASSERT_NOTNULL(tiling_func);
+  tiling_func_result = tiling_func(context);
   if (tiling_func_result == ge::GRAPH_SUCCESS) {
     return AlignWorkspaceSizes(context);
-  } else {
-    return ge::GRAPH_SUCCESS;
   }
+  return ge::GRAPH_SUCCESS;
 }
 
 ge::graphStatus FillTilingInfo(const KernelContext *context, ExceptionDumpInfoWrapper &wrapper) {
@@ -243,6 +250,129 @@ REGISTER_KERNEL(Tiling)
     .OutputsCreator(BuildTilingOutputs)
     .ExceptionDumpInfoFiller(FillTilingInfo)
     .TracePrinter(PrintTilingData);
+
+ge::graphStatus ApplyTilingCache(KernelContext *context, const TilingCacheValue &buffer) {
+  const auto tiling_context = reinterpret_cast<gert::TilingContext *>(context);
+  tiling_context->SetBlockDim(buffer.block_dim);
+  tiling_context->SetLocalMemorySize(buffer.local_mem_size);
+  tiling_context->SetTilingKey(buffer.tiling_key);
+  tiling_context->SetNeedAtomic(buffer.atomic_clean_flag);
+  tiling_context->SetTilingCond(buffer.tiling_cond);
+
+  // 应用缓存时, tiling_context中的workspace_sizes_num为0, 此处使用GetWorkspaceSizes接口更好
+  const auto cached_workspace_sizes =
+      reinterpret_cast<TypedContinuousVector<size_t> *>(buffer.workspace_sizes_holder.get());
+  const size_t workspace_size_num = cached_workspace_sizes->GetSize();
+  auto workspace_sizes = tiling_context->GetWorkspaceSizes(workspace_size_num);
+  GE_ASSERT_NOTNULL(workspace_sizes);
+  for (size_t i = 0U; i < workspace_size_num; ++i) {
+    workspace_sizes[i] = cached_workspace_sizes->GetData()[i];
+  }
+
+  const auto tiling_data = tiling_context->GetRawTilingData();
+  GE_ASSERT_NOTNULL(tiling_data);
+  const auto cached_tiling_data = reinterpret_cast<TilingData *>(buffer.tiling_data_holder.get());
+  GE_ASSERT_TRUE(cached_tiling_data->GetDataSize() <= tiling_data->GetCapacity());
+  GE_ASSERT_EOK(memcpy_s(tiling_data->GetData(), tiling_data->GetCapacity(), cached_tiling_data->GetData(),
+                         cached_tiling_data->GetDataSize()));
+  tiling_data->SetDataSize(cached_tiling_data->GetDataSize());
+  return ge::GRAPH_SUCCESS;
+}
+
+ge::graphStatus AddTilingCache(KernelContext *context, const TilingCacheKey &key,
+                               TilingCacheManager &tiling_cache_mgr) {
+  if (!key.IsValid()) {
+    return ge::GRAPH_SUCCESS;
+  }
+  const auto tiling_context = reinterpret_cast<TilingContext *>(context);
+  TilingCacheValue new_cache{};
+  new_cache.atomic_clean_flag = tiling_context->NeedAtomic();
+  new_cache.tiling_cond = tiling_context->GetTilingCond();
+  new_cache.local_mem_size = tiling_context->GetLocalMemorySize();
+  new_cache.block_dim = tiling_context->GetBlockDim();
+  new_cache.tiling_key = tiling_context->GetTilingKey();
+
+  // ContinuousVector对象和数据内存连续，按照workspaces_sizes实际数量创建缓存，workspace_size_num最大是16
+  const auto src_workspace_sizes =
+      context->GetOutputPointer<gert::TypedContinuousVector<size_t>>(gert::TilingContext::kOutputWorkspace);
+  GE_ASSERT_NOTNULL(src_workspace_sizes);
+  const size_t workspace_size_num = src_workspace_sizes->GetSize();
+  auto dst_workspace_sizes_holder = ContinuousVector::Create<size_t>(workspace_size_num);
+  GE_ASSERT_NOTNULL(dst_workspace_sizes_holder);
+  const auto dst_workspace_sizes = reinterpret_cast<TypedContinuousVector<size_t> *>(dst_workspace_sizes_holder.get());
+  GE_ASSERT_SUCCESS(dst_workspace_sizes->SetSize(workspace_size_num));
+  for (size_t i = 0; i < workspace_size_num; ++i) {
+    dst_workspace_sizes->MutableData()[i] = src_workspace_sizes->GetData()[i];
+  }
+  new_cache.workspace_sizes_holder = std::move(dst_workspace_sizes_holder);
+
+  // tiling_data完整拷贝, 注意内部data_指针的有效性, tilingData的data_指向args中ArgsType::kTilingData地址
+  const auto src_tiling_data = tiling_context->GetRawTilingData();
+  GE_ASSERT_NOTNULL(src_tiling_data);
+  auto dst_tiling_data_holder = gert::TilingData::CreateCap(src_tiling_data->GetCapacity());
+  GE_ASSERT_NOTNULL(dst_tiling_data_holder);
+  const auto dst_tiling_data = reinterpret_cast<gert::TilingData *>(dst_tiling_data_holder.get());
+  GE_ASSERT_EOK(memcpy_s(dst_tiling_data->GetData(), dst_tiling_data->GetCapacity(), src_tiling_data->GetData(),
+                         src_tiling_data->GetDataSize()));
+  dst_tiling_data->SetDataSize(src_tiling_data->GetDataSize());
+  new_cache.tiling_data_holder = std::move(dst_tiling_data_holder);
+  tiling_cache_mgr.AddNewCache(key, std::move(new_cache));
+  return ge::GRAPH_SUCCESS;
+}
+
+ge::graphStatus CacheableTilingProc(KernelContext *context, ge::graphStatus &tiling_func_result) {
+  auto input_num = context->GetInputNum();
+  if (input_num < 1) {
+    GELOGE(ge::GRAPH_PARAM_INVALID, "[TilingCache] para check failed input_num %" PRId64 "", input_num);
+    return ge::GRAPH_FAILED;
+  }
+  const auto cacheable_fwk_data = context->MutableInputPointer<CacheableTilingFwkData>(input_num - 1);
+  GE_ASSERT_NOTNULL(cacheable_fwk_data);
+  auto &tiling_cache_mgr = cacheable_fwk_data->tiling_cache_mgr;
+
+  const auto extend_context = reinterpret_cast<const ExtendedKernelContext *>(context);
+  const auto compute_node_info = extend_context->GetComputeNodeInfo();
+  GE_ASSERT_NOTNULL(compute_node_info);
+  const auto input_shape_num = compute_node_info->GetInputsNum();
+  HashBuffer hash_buf;
+  for (size_t i = 0UL; i < input_shape_num; ++i) {
+    const auto input_shape = context->GetInputPointer<StorageShape>(i);
+    GE_ASSERT_NOTNULL(input_shape);
+    hash_buf.AddParamToBuf(input_shape->GetStorageShape());
+  }
+  const auto cache_key = hash_buf.GetTilingCacheKey();
+  const TilingCache *tiling_cache = tiling_cache_mgr.TryFetchCache(cache_key);
+
+  if (tiling_cache != nullptr) {
+    GE_ASSERT_SUCCESS(ApplyTilingCache(context, tiling_cache->GetTilingCacheValue()));
+    tiling_func_result = ge::GRAPH_SUCCESS;
+  } else {
+    const auto tiling_func = reinterpret_cast<KernelRegistry::KernelFunc>(cacheable_fwk_data->fwk_data.tiling_func);
+    GE_ASSERT_NOTNULL(tiling_func);
+    const auto tiling_data = reinterpret_cast<TilingContext *>(context)->GetRawTilingData();
+    if (tiling_data != nullptr) {
+      tiling_data->SetDataSize(0);
+    }
+    tiling_func_result = tiling_func(context);
+    if (tiling_func_result == ge::GRAPH_SUCCESS) {
+      GE_ASSERT_SUCCESS(AlignWorkspaceSizes(context));
+      GE_ASSERT_SUCCESS(AddTilingCache(context, hash_buf.GetTilingCacheKey(), tiling_cache_mgr));
+    }
+  }
+  return ge::GRAPH_SUCCESS;
+}
+
+ge::graphStatus CacheableTiling(KernelContext *context) {
+  ge::graphStatus tiling_func_result;
+  GE_ASSERT_SUCCESS(CacheableTilingProc(context, tiling_func_result));
+  return tiling_func_result;
+}
+REGISTER_KERNEL(CacheableTiling)
+    .RunFunc(CacheableTiling)
+    .OutputsCreator(BuildTilingOutputs)
+    .ExceptionDumpInfoFiller(FillTilingInfo)
+    .TracePrinter(PrintTilingData);
+
 
 ge::graphStatus FallibleTiling(KernelContext *context) {
   auto result = context->GetOutputPointer<uint32_t>(TilingContext::kTilingStatus);
@@ -525,5 +655,59 @@ ge::graphStatus TilingAppendDfxInfo(KernelContext *context) {
 REGISTER_KERNEL(TilingAppendDfxInfo)
     .RunFunc(TilingAppendDfxInfo)
     .OutputsCreator(BuildTilingOutputsAppendDfxInfo);
+
+ge::graphStatus InitTilingFwkData(KernelContext *context, TilingFwkData &fwk_data) {
+  const auto tiling_func = context->GetInputValue<void *>(static_cast<size_t>(TilingFwkDataInput::kTilingFunc));
+  GE_ASSERT_NOTNULL(tiling_func);
+  fwk_data.tiling_func = tiling_func;
+  return ge::GRAPH_SUCCESS;
+}
+
+ge::graphStatus PrepareTilingFwkData(KernelContext *context) {
+  const auto tiling_fwk_data = context->GetOutputPointer<TilingFwkData>(0UL);
+  GE_ASSERT_NOTNULL(tiling_fwk_data);
+  GE_ASSERT_SUCCESS(InitTilingFwkData(context, *tiling_fwk_data));
+  return ge::GRAPH_SUCCESS;
+}
+
+ge::graphStatus BuildTilingFwkDataOutput(const ge::FastNode *node, KernelContext *context) {
+  (void)node;
+  auto fwk_data_av = context->GetOutput(0UL);
+  GE_ASSERT_NOTNULL(fwk_data_av);
+  auto fwk_data_ptr = new (std::nothrow) TilingFwkData{nullptr, {0}};
+  GE_ASSERT_NOTNULL(fwk_data_ptr);
+  fwk_data_av->SetWithDefaultDeleter(fwk_data_ptr);
+  return ge::GRAPH_SUCCESS;
+}
+
+REGISTER_KERNEL(PrepareTilingFwkData)
+    .RunFunc(PrepareTilingFwkData)
+    .OutputsCreator(BuildTilingFwkDataOutput);
+
+ge::graphStatus PrepareCacheableTilingFwkData(KernelContext *context) {
+  const auto tiling_fwk_data = context->GetOutputPointer<CacheableTilingFwkData>(0UL);
+  GE_ASSERT_NOTNULL(tiling_fwk_data);
+  GE_ASSERT_SUCCESS(InitTilingFwkData(context, tiling_fwk_data->fwk_data));
+  return ge::GRAPH_SUCCESS;
+}
+
+ge::graphStatus BuildCacheableTilingFwkDataOutput(const ge::FastNode *node, KernelContext *context) {
+  (void)node;
+  auto fwk_data_av = context->GetOutput(0UL);
+  GE_ASSERT_NOTNULL(fwk_data_av);
+
+  std::unique_ptr<TilingCacheStrategy> tiling_cache_strategy(
+      new (std::nothrow) TilingCacheLruStrategy(kTilingCacheSizePerOp, kTilingCacheEvictNum));
+  GE_ASSERT_NOTNULL(tiling_cache_strategy);
+  auto fwk_data_ptr =
+      new (std::nothrow) CacheableTilingFwkData{{nullptr, {0}}, TilingCacheManager(std::move(tiling_cache_strategy))};
+  GE_ASSERT_NOTNULL(fwk_data_ptr);
+  fwk_data_av->SetWithDefaultDeleter(fwk_data_ptr);
+  return ge::GRAPH_SUCCESS;
+}
+
+REGISTER_KERNEL(PrepareCacheableTilingFwkData)
+    .RunFunc(PrepareCacheableTilingFwkData)
+    .OutputsCreator(BuildCacheableTilingFwkDataOutput);
 }  // namespace kernel
 }  // namespace gert

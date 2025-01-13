@@ -207,19 +207,14 @@ class KvCacheManager(object):
         check_isinstance("decoder_kv_cache", decoder_kv_cache, KvCache)
         check_isinstance("prompt_blocks", prompt_blocks, list, int)
         check_isinstance("decoder_blocks", decoder_blocks, list, int)
-        check_isinstance("src_layer_range", src_layer_range, range)
-        check_isinstance("dst_layer_range", dst_layer_range, range)
-        raise_if_true((src_layer_range is not None) and (src_layer_range.step != 1),
-                      'param check failed, src_layer_range step must be 1.')
-        raise_if_true((dst_layer_range is not None) and (dst_layer_range.step != 1),
-                      'param check failed, dst_layer_range step must be 1.')
         raise_if_true(self._is_cpu_cache(decoder_kv_cache), "Only support device cache")
         raise_if_false(len(prompt_blocks) > 0, "prompt_blocks can not be empty.")
         raise_if_false(len(decoder_blocks) > 0, "decoder_blocks can not be empty.")
         raise_if_false(len(prompt_blocks) == len(decoder_blocks),
                        "Param prompt_blocks and decoder_blocks size should be same.")
-        log.info('[pull_blocks] start, target cache_id = %d, cache_key = %s',
-                 decoder_kv_cache.cache_id, prompt_cache_key)
+        log.info('[pull_blocks] start, target cache_id = %d, cache_key = %s, '
+                 'src_layer_range = %s, dst_layer_range = %s',
+                 decoder_kv_cache.cache_id, prompt_cache_key, src_layer_range, dst_layer_range)
         src_tensor_indices, dst_tensor_indices = layer_range_to_tensor_indices(src_layer_range, dst_layer_range)
         param = (-1, 0, prompt_blocks, decoder_blocks, src_tensor_indices, dst_tensor_indices, -1, -1)
         ret = self._llm_engine.pull_cache(decoder_kv_cache.cache_id, pack_block_cache_key(prompt_cache_key),
@@ -268,12 +263,6 @@ class KvCacheManager(object):
         raise_if_true(self._is_cpu_cache(kv_cache), "Only support device cache")
         check_int64("size", size)
         check_uint32("batch_index", batch_index)
-        check_isinstance("src_layer_range", src_layer_range, range)
-        check_isinstance("dst_layer_range", dst_layer_range, range)
-        raise_if_true((src_layer_range is not None) and (src_layer_range.step != 1),
-                      'param check failed, src_layer_range step must be 1.')
-        raise_if_true((dst_layer_range is not None) and (dst_layer_range.step != 1),
-                      'param check failed, dst_layer_range step must be 1.')
         raise_if_false(size == -1 or size > 0,
                        '[pull_cache] param check failed, size ({0}) is invalid, should be = -1 or > 0', size)
         src_cache_offset = check_positive_or_set_default("src_cache_offset", src_cache_offset)
@@ -283,8 +272,10 @@ class KvCacheManager(object):
             packed_cache_key = pack_cache_key(cache_key)
         else:
             packed_cache_key = pack_cache_key_by_id(cache_key)
-        log.info('[pull_cache] start, cache_id = %d, batch_index = %d, size = %d, cache_key = %s',
-                 kv_cache.cache_id, batch_index, size, cache_key)
+        log.info('[pull_cache] start, cache_id = %d, batch_index = %d, size = %d, cache_key = %s, '
+                 'src_layer_range = %s, dst_layer_range = %s, src_cache_offset = %d, dst_cache_offset = %d',
+                 kv_cache.cache_id, batch_index, size, cache_key, src_layer_range, dst_layer_range,
+                 src_cache_offset, dst_cache_offset)
         src_tensor_indices, dst_tensor_indices = layer_range_to_tensor_indices(src_layer_range, dst_layer_range)
         param = (size, batch_index, [], [], src_tensor_indices, dst_tensor_indices, src_cache_offset, dst_cache_offset)
         ret = self._llm_engine.pull_cache(kv_cache.cache_id, packed_cache_key, param)

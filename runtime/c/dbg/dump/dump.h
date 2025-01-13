@@ -16,7 +16,7 @@
 extern "C" {
 #endif
 GE_FUNC_VISIBILITY Status DbgDumpInit(const char *cfg);
-GE_FUNC_VISIBILITY Status DbgDumpPreProcess(rtMdlLoad_t *mdlLoad, size_t taskDescSize, char *dbgFilePath,
+GE_FUNC_VISIBILITY Status DbgDumpPreProcess(rtMdlLoad_t *mdlLoad, size_t taskDescSize, char *modelName,
                                             void *dbgHandle);
 GE_FUNC_VISIBILITY Status DbgDumpPostProcess(uint32_t modelId, uint64_t *stepIdAddr, void *dbgHandle);
 GE_FUNC_VISIBILITY Status DbgDumpDeInit(void);

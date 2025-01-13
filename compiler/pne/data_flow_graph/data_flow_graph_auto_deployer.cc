@@ -468,6 +468,44 @@ Status DataFlowGraphAutoDeployer::GetExpandLogicDeviceIds(const std::string &ori
   return SUCCESS;
 }
 
+Status DataFlowGraphAutoDeployer::GetSortedLogicDeviceIds(const std::string &origin_logic_device_id_list,
+                                                          std::string &resolved_logic_device_id_list) {
+  std::vector<std::vector<std::string>> device_id_list;
+  const auto logic_dev_id_list = StringUtils::Split(origin_logic_device_id_list, ',');
+  device_id_list.reserve(logic_dev_id_list.size());
+  for (const auto &logic_device_id : logic_dev_id_list) {
+    const auto device_id_vector = StringUtils::Split(logic_device_id, ':');
+    device_id_list.emplace_back(device_id_vector);
+  }
+  std::sort(device_id_list.begin(), device_id_list.end(),
+            [](std::vector<std::string> &a, std::vector<std::string> &b) {
+              for (size_t i = 0; i < a.size() && i < b.size(); i++) {
+                if (a[i].length() != b[i].length()) {
+                  return (a[i].length() < b[i].length());
+                } else if (a[i] != b[i]) {
+                  return (a[i] < b[i]);
+                }
+              }
+              return (a.size() < b.size());
+            });
+
+  for (const auto &device_id : device_id_list) {
+    std::string logic_device_id;
+    for (const auto &id : device_id) {
+      if (!logic_device_id.empty()) {
+        logic_device_id.append(":");
+      }
+      logic_device_id.append(id);
+    }
+    if (!resolved_logic_device_id_list.empty()) {
+      resolved_logic_device_id_list.append(",");
+    }
+    resolved_logic_device_id_list.append(logic_device_id);
+  }
+  GELOGI("logic device list [%s] to [%s]", origin_logic_device_id_list.c_str(), resolved_logic_device_id_list.c_str());
+  return SUCCESS;
+}
+
 Status DataFlowGraphAutoDeployer::GetDeployLogicDeviceFromBatchInfo(
     std::map<std::string, std::pair<std::string, std::string>> &deploy_logic_device_map,
     std::set<std::string> &logic_device_ids,
@@ -527,20 +565,18 @@ Status DataFlowGraphAutoDeployer::GetConfigDeployInfo(
   }
   deploy_info_file = deploy_info_str.substr(pos + 1U);
 
-  std::vector<CompileConfigJson::FlowNodeDeployInfo> deploy_info_list;
-  std::vector<CompileConfigJson::FlowNodeBatchDeployInfo> batch_deploy_info_list;
-  std::vector<CompileConfigJson::FlowNodeBatchMemCfg> mem_size_cfg;
+  CompileConfigJson::DeployConfigInfo deploy_config;
 
   GE_CHK_STATUS_RET(
-      CompileConfigJson::ReadDeployInfoFromJsonFile(deploy_info_file, deploy_info_list,
-                                                    batch_deploy_info_list, mem_size_cfg, dynamic_schedule_enable),
+      CompileConfigJson::ReadDeployInfoFromJsonFile(deploy_info_file, deploy_config),
       "read deploy info json file failed, path=%s", deploy_info_file.c_str());
   GELOGI("read deploy info from file[%s] success.", deploy_info_file.c_str());
+  dynamic_schedule_enable = deploy_config.dynamic_schedule_enable;
 
   std::set<std::string> logic_device_ids;
   // expand and merge config.
-  GE_CHK_STATUS_RET(ExpandRangeConfig(batch_deploy_info_list), "expand range config failed.");
-  for (const auto &deploy_info : deploy_info_list) {
+  GE_CHK_STATUS_RET(ExpandRangeConfig(deploy_config.batch_deploy_info_list), "expand range config failed.");
+  for (const auto &deploy_info : deploy_config.deploy_info_list) {
     if (deploy_logic_device_map.count(deploy_info.flow_node_name) > 0U) {
       GELOGE(FAILED, "flow_node_name[%s] repeat config in file[%s].", deploy_info.flow_node_name.c_str(),
              deploy_info_str.c_str());
@@ -551,9 +587,20 @@ Status DataFlowGraphAutoDeployer::GetConfigDeployInfo(
   }
   
   GE_CHK_STATUS_RET(GetDeployLogicDeviceFromBatchInfo(deploy_logic_device_map, logic_device_ids, invoke_deploy_map,
-                                                      batch_deploy_info_list, dynamic_schedule_enable),
+                                                      deploy_config.batch_deploy_info_list,
+                                                      deploy_config.dynamic_schedule_enable),
                     "Get deploy logic device from batch info failed in file[%s].", deploy_info_str.c_str());
-  GE_CHK_STATUS_RET(CheckAndProcessMemCfg(mem_size_cfg, logic_device_ids, device_id_to_mem_cfg),
+  if (!deploy_config.keep_logic_device_order) {
+    for (auto &deploy_logic_device : deploy_logic_device_map) {
+      std::string resolved_logic_device_id_list;
+      GE_CHK_STATUS_RET(GetSortedLogicDeviceIds(deploy_logic_device.second.first,
+                        resolved_logic_device_id_list),
+                        "GetSortedLogicDeviceIds failed, logic_device_list[%s]",
+                        deploy_logic_device.second.first.c_str());
+      deploy_logic_device.second.first = resolved_logic_device_id_list;
+    }
+  }
+  GE_CHK_STATUS_RET(CheckAndProcessMemCfg(deploy_config.mem_size_cfg, logic_device_ids, device_id_to_mem_cfg),
                     "Check and process memory config failed.");
   return SUCCESS;
 }

@@ -33,6 +33,7 @@
 #include "exe_graph/runtime/tensor.h"
 #include "easy_graph/builder/graph_dsl.h"
 #include "ge_graph_dsl/graph_dsl.h"
+#include "common/global_variables/diagnose_switch.h"
 
 namespace ge {
 namespace {
@@ -553,7 +554,7 @@ TEST_F(ExternalAllocatorGraphTest, malloc_const_feature_addr_refresh_op_success_
     };
   ge::Graph graph_to_file = ToGeGraph(g1);
   graph_to_file.SaveToFile(save_path.c_str());
-  
+
   const CompiledGraphSummaryPtr summary = session.GetCompiledGraphSummary(graph_id);
   EXPECT_NE(summary, nullptr);
   size_t weight_size, feature_size;
@@ -600,7 +601,7 @@ TEST_F(ExternalAllocatorGraphTest, malloc_const_feature_addr_refresh_op_success_
                             gert::kOnDeviceHbm,                                // placement
                             ge::DT_INT32,                              // data type
                             (void *) input_data_2.data()};
-  
+
   std::vector<int32_t> output_data(1 * 2 * 3 * 4, 666);
   gert_outputs[0] = {{{1,2,3,4}, {1,2,3,4}},                // shape
                         {ge::FORMAT_ND, ge::FORMAT_FRACTAL_NZ, {}},  // format

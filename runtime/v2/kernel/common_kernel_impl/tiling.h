@@ -15,6 +15,8 @@
 #include "exe_graph/runtime/continuous_vector.h"
 #include "exe_graph/runtime/dfx_info_filler.h"
 #include "graph/fast_graph/fast_node.h"
+#include "register/op_impl_kernel_registry.h"
+#include "kernel/tiling_cache.h"
 
 namespace gert {
 namespace kernel {
@@ -53,7 +55,7 @@ enum class CompatibleTilingInputIndex {
   kOp,
   kCompileInfo,
   kTilingVersion,
-  kTilingFun,
+  kTilingFwkData,
   // add new output definitions here
   kTilingFuncInputNum
 };
@@ -69,6 +71,22 @@ enum class TilingVersion {
   kV4,
   // add new output definitions here
   kInvalidVersion
+};
+
+enum class TilingFwkDataInput {
+  kTilingFunc,
+  kNum,
+};
+
+// TilingFrameworkDataInput是TilingContext的最后一个输入，后续不对外呈现的输入请在此添加
+struct TilingFwkData {
+  void *tiling_func;
+  uint8_t reserved[8];
+};
+
+struct CacheableTilingFwkData {
+  TilingFwkData fwk_data;
+  TilingCacheManager tiling_cache_mgr;
 };
 
 inline ge::graphStatus BuildTilingOutputs(const ge::FastNode *node, KernelContext *context) {

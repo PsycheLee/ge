@@ -31,9 +31,9 @@
 #include "register/op_impl_space_registry.h"
 #include "register/op_impl_registry_holder_manager.h"
 #include "pne/model/flow_model_om_loader.h"
-#include "adump_api.h"
 #include "framework/runtime/rt_session.h"
 #include "common/op_so_store/op_so_store_utils.h"
+#include "common/global_variables/diagnose_switch.h"
 
 namespace ge {
 namespace {
@@ -64,7 +64,6 @@ const std::string kUnloadBuiltinSo = "RunAicpuPreprocessUnloadSoLaunch";
 const std::string kLibAicpuExtendKernelsSo = "libaicpu_extend_kernels.so";
 const std::string kTriggerFile = "exec_record_trigger";
 const char_t *const kEnvNpuCollectPath = "NPU_COLLECT_PATH";
-constexpr const char_t *kExceptionDumpPath = "NPU_COLLECT_PATH_EXE";
 const std::string kRecordFilePrefix = "exec_record_";
 const std::string kPathSeparator = "/";
 constexpr const char_t *const kReloadDumpFuncName = "Load";
@@ -603,14 +602,12 @@ ModelManager::~ModelManager() {
   heterogeneous_model_map_.clear();
   model_aicpu_kernel_.clear();
   sess_id_to_device_ids_.clear();
-  exception_infos_.clear();
   cust_aicpu_so_.clear();
   cust_op_master_so_names_to_bin_.clear();
   cust_op_master_so_names_to_unique_name_.clear();
   cust_op_master_so_datas_to_name_.clear();
   builtin_aicpu_so_.clear();
   built_in_op_master_so_names_to_bin_.clear();
-  dump_exception_flag_ = false;
   ClearMonitorThread();
 }
 
@@ -859,10 +856,7 @@ Status ModelManager::Unload(const uint32_t model_id) {
   if (!domi::GetContext().is_online_model) {
     (void)MsprofUnsetDeviceIdByGeModelIdx(model_id, 0U);
   }
-  {
-    const std::lock_guard<std::mutex> lk(exception_infos_mutex_);
-    exception_infos_.clear();
-  }
+  DumpManager::GetInstance().ClearExceptionInfos();
   ProfilingManager::Instance().RemoveFromGraphIdMap(model_id);
   return SUCCESS;
 }
@@ -2067,7 +2061,7 @@ Status ModelManager::LoadCustAicpuSo(const CustAICPUKernelPtr &aicpu_kernel, con
     return SUCCESS;
   }
   loaded = true;
-  GELOGD("LoadCustAicpuSo so name %s has been loaded.", so_name.c_str());
+  GELOGD("LoadCustAicpuSo so name %s has been loaded, resource id %lu.", so_name.c_str(), resource_id);
   return SUCCESS;
 }
 
@@ -2479,51 +2473,6 @@ Status ModelManager::GetOpDescInfo(const uint32_t device_id, const uint32_t stre
   GELOGE(FAILED, "can not find exception info from device_id %u, stream_id %u, task_id %u, please check these params",
          device_id, stream_id, task_id);
   return FAILED;
-}
-
-Status ModelManager::EnableByEnv() {
-  char_t record_path[MMPA_MAX_PATH]{};
-  if (((mmGetEnv(kExceptionDumpPath, &record_path[0U], static_cast<uint32_t>(MMPA_MAX_PATH)) == EN_OK) ||
-       (mmGetEnv(kEnvNpuCollectPath, &record_path[0U], static_cast<uint32_t>(MMPA_MAX_PATH)) == EN_OK)) &&
-      (record_path[0U] != '\0')) {
-    dump_exception_flag_ = true;
-    diagnoseSwitch::EnableExceptionDump();
-    GE_CHK_RT_RET(rtRegTaskFailCallbackByModule("ExceptionDump", &ExceptionCallback));
-  }
-  return SUCCESS;
-}
-
-Status ModelManager::EnableByOptions(const std::map<std::string, std::string> &run_options) {
-  const auto iter = run_options.find(OPTION_EXEC_ENABLE_EXCEPTION_DUMP);
-  if (iter != run_options.end()) {
-    GELOGI("Find option enable_exeception_dump is %s", iter->second.c_str());
-    if (iter->second == "1") {
-      dump_exception_flag_ = true;
-      diagnoseSwitch::EnableExceptionDump();
-      GE_CHK_RT_RET(rtRegTaskFailCallbackByModule("ExceptionDump", &ExceptionCallback));
-    } else if (iter->second == "2") {
-      diagnoseSwitch::EnableLiteExceptionDump();
-      Adx::DumpConfig config;
-      config.dumpStatus = "on";
-      GE_ASSERT_RT_OK(Adx::AdumpSetDumpConfig(Adx::DumpType::ARGS_EXCEPTION, config));
-    } else {
-      GELOGI("Option enable exception dump is %s", iter->second.c_str());
-      return SUCCESS;
-    }
-  } else {
-    GELOGI("Not find option enable exception dump");
-    return SUCCESS;
-  }
-  return SUCCESS;
-}
-
-Status ModelManager::EnableExceptionDump(const std::map<std::string, std::string> &run_options) {
-  GE_ASSERT_SUCCESS(EnableByEnv());
-  if (dump_exception_flag_) {
-    return SUCCESS;
-  }
-  GE_ASSERT_SUCCESS(EnableByOptions(run_options));
-  return SUCCESS;
 }
 
 Status ModelManager::LaunchKernelCheckAicpuOp(const std::vector<std::string> &aicpu_optype_list,

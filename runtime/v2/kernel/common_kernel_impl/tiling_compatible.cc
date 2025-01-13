@@ -231,8 +231,10 @@ REGISTER_KERNEL(CompatibleTilingParse).RunFunc(CompatibleTilingParse);
 
 ge::graphStatus TilingV4(const KernelContext *const context, const ge::Operator &op,
                          optiling::OpRunInfoV2 &op_run_info) {
-  auto tiling_func_index = static_cast<size_t>(CompatibleTilingInputIndex::kTilingFun);
-  auto tiling_func = context->GetInputValue<TilingFuncV4>(tiling_func_index);
+  auto tiling_fwk_data_index = static_cast<size_t>(CompatibleTilingInputIndex::kTilingFwkData);
+  auto tiling_fwk_data = context->GetInputPointer<TilingFwkData>(tiling_fwk_data_index);
+  GE_ASSERT_NOTNULL(tiling_fwk_data);
+  auto tiling_func = reinterpret_cast<TilingFuncV4>(tiling_fwk_data->tiling_func);
   GE_ASSERT_NOTNULL(tiling_func);
   auto compile_info_index = static_cast<size_t>(CompatibleTilingInputIndex::kCompileInfo);
   auto compile_info = context->GetInputPointer<optiling::CompileInfoBase*>(compile_info_index);
@@ -250,8 +252,10 @@ ge::graphStatus TilingV4(const KernelContext *const context, const ge::Operator 
 
 ge::graphStatus TilingV3(const KernelContext *const context, const ge::Operator &op,
                          optiling::OpRunInfoV2 &op_run_info) {
-  auto tiling_func_index = static_cast<size_t>(CompatibleTilingInputIndex::kTilingFun);
-  auto tiling_func = context->GetInputValue<TilingFuncV3>(tiling_func_index);
+  auto tiling_fwk_data_index = static_cast<size_t>(CompatibleTilingInputIndex::kTilingFwkData);
+  auto tiling_fwk_data = context->GetInputPointer<TilingFwkData>(tiling_fwk_data_index);
+  GE_ASSERT_NOTNULL(tiling_fwk_data);
+  auto tiling_func = reinterpret_cast<TilingFuncV3>(tiling_fwk_data->tiling_func);
   GE_ASSERT_NOTNULL(tiling_func);
   auto compile_info_index = static_cast<size_t>(CompatibleTilingInputIndex::kCompileInfo);
   auto compile_info = context->GetInputValue<void *>(compile_info_index);

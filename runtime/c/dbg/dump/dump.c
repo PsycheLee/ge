@@ -19,6 +19,9 @@
 #include "framework/executor_c/ge_log.h"
 #include "external/ge/ge_error_codes.h"
 #include "dump.h"
+
+const char *DBG_FILE_SUFFIX = ".dbg";
+
 Status DbgDumpInit(const char *cfg) {
   Status ret = DumpConfigInit(cfg);
   if (ret != SUCCESS) {
@@ -68,34 +71,41 @@ static void DbgFreeResource(ModelDbgHandle *modelDbgHandle) {
   mmFree(modelDbgHandle);
 }
 
-Status DbgDumpPreProcess(rtMdlLoad_t *mdlLoad, size_t taskDescSize, char *dbgFilePath, void *dbgHandle) {
+Status DbgDumpPreProcess(rtMdlLoad_t *mdlLoad, size_t taskDescSize, char *modelName, void *dbgHandle) {
   if (!GetDumpEnableFlag()) {
     return SUCCESS;
   }
-  if ((dbgHandle == NULL) || (dbgFilePath == NULL)) {
+  if ((dbgHandle == NULL) || (modelName == NULL)) {
     return ACL_ERROR_GE_MEMORY_ALLOCATION;
   }
   ModelDbgHandle *modelDbgHandle = (ModelDbgHandle *)dbgHandle;
   modelDbgHandle->taskDescBaseAddr = mdlLoad->taskDescBaseAddr;
   modelDbgHandle->totalTaskNum = mdlLoad->totalTaskNum;
   modelDbgHandle->taskDescSize = taskDescSize;
-  uint32_t pathLen = strlen(dbgFilePath);
-  uint32_t dbgLen = strlen(".dbg");
-  uint32_t totalLen = pathLen + dbgLen;
-  char *dbgFileNamePath  = (char *)mmMalloc(totalLen + 1);
-  if (dbgFileNamePath == NULL) {
+  char *dumpPath = GetDumpPath();
+  uint32_t pathLen = strlen(dumpPath);
+  if (dumpPath[pathLen - 1] != '/') {
+    pathLen += 1;
+  }
+  uint32_t nameLen = strlen(modelName);
+  uint32_t suffixLen = strlen(DBG_FILE_SUFFIX);
+  uint32_t totalLen = pathLen + nameLen + suffixLen + 1; // '\0'
+  char *dbgFileName  = (char *)mmMalloc(totalLen);
+  if (dbgFileName == NULL) {
     return ACL_ERROR_GE_MEMORY_ALLOCATION;
   }
-  errno_t pathRet = memcpy_s(dbgFileNamePath, pathLen, dbgFilePath, pathLen);
-  errno_t dbgRet = strcpy_s(dbgFileNamePath + pathLen, dbgLen + 1, ".dbg");
-  bool result = ((pathRet != EOK) || (dbgRet != EOK));
+  dbgFileName[pathLen - 1] = '/';
+  errno_t pathRet = memcpy_s(dbgFileName, totalLen, dumpPath, pathLen - 1);
+  errno_t nameRet = memcpy_s(dbgFileName + pathLen, totalLen - pathLen, modelName, nameLen);
+  errno_t suffixRet = strcpy_s(dbgFileName + pathLen + nameLen, totalLen - pathLen - nameLen, DBG_FILE_SUFFIX);
+  bool result = ((pathRet != EOK) || (nameRet != EOK) || (suffixRet != EOK));
   if (result) {
-    mmFree(dbgFileNamePath);
+    mmFree(dbgFileName);
     return ACL_ERROR_GE_MEMORY_OPERATE_FAILED;
   }
-  uint8_t *dumpFileContent = ParseDbgFile(dbgFileNamePath, modelDbgHandle);
-  mmFree(dbgFileNamePath);
-  dbgFileNamePath = NULL;
+  uint8_t *dumpFileContent = ParseDbgFile(dbgFileName, modelDbgHandle);
+  mmFree(dbgFileName);
+  dbgFileName = NULL;
   if (dumpFileContent == NULL) {
     return ACL_ERROR_GE_INTERNAL_ERROR;
   }

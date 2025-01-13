@@ -21,7 +21,6 @@
 
 #include "cce/fwk_adpt_struct.h"
 #include "common/dump/dump_properties.h"
-#include "common/global_variables/diagnose_switch.h"
 #include "common/model/ge_root_model.h"
 #include "common/model/executor.h"
 #include "common/context/ome_context.h"
@@ -38,7 +37,6 @@
 #include "graph/load/model_manager/heterogeneous_model_executor.h"
 #include "hybrid/hybrid_davinci_model.h"
 #include "mmpa/mmpa_api.h"
-#include "runtime/subscriber/global_dumper.h"
 #include "runtime/context.h"
 #include "runtime/rt.h"
 #include "framework/runtime/rt_session.h"
@@ -181,7 +179,7 @@ class ModelManager {
   /// @param [in] outputs  model outputs
   Status ExecuteModel(const uint32_t model_id, const rtStream_t stream, const bool async_mode,
                       const std::vector<GeTensor> &input_tensor, std::vector<GeTensor> &output_tensor);
-  
+
   Status ExecuteModelAsync(const uint32_t model_id, const rtStream_t stream, const bool async_mode,
                            const std::vector<GeTensor> &input_tensor,
                            std::vector<GeTensor> &output_tensor);
@@ -324,31 +322,6 @@ class ModelManager {
   Status GetOpDescInfo(const uint32_t device_id, const uint32_t stream_id, const uint32_t task_id,
                        OpDescInfo &desc_info) const;
 
-  Status EnableExceptionDump(const std::map<std::string, std::string> &run_options);
-
-  const std::vector<rtExceptionInfo> &GetExceptionInfos() const { return exception_infos_; }
-
-  void AddExceptionInfo(const rtExceptionInfo &exception_data) {
-    const std::lock_guard<std::mutex> lk(exception_infos_mutex_);
-    exception_infos_.emplace_back(exception_data);
-  }
-
-  static void ExceptionCallback(rtExceptionInfo *const exception_data) {
-    rtContext_t current_ctx = nullptr;
-    bool is_create = false;
-    if (rtCtxGetCurrent(&current_ctx) != RT_ERROR_NONE) {
-      GE_CHK_RT(rtCtxCreate(&current_ctx, RT_CTX_NORMAL_MODE, static_cast<int32_t>(exception_data->deviceid)));
-      is_create = true;
-    }
-    ModelManager::GetInstance().AddExceptionInfo(*exception_data);
-    gert::GlobalDumper::GetInstance()->AddExceptionInfo(*exception_data);
-    if (is_create && (rtCtxGetCurrent(&current_ctx) == RT_ERROR_NONE)) {
-      GE_CHK_RT(rtCtxDestroy(current_ctx));
-    }
-  }
-
-  bool IsDumpExceptionOpen() const { return dump_exception_flag_; }
-
   bool IsSocketClose() const { return is_socket_close_; }
 
   void SetSocketCloseStatus(const bool status) { is_socket_close_ = status; }
@@ -394,6 +367,8 @@ class ModelManager {
   Status LoadBuiltinAicpuSoAndUpdateSoName(const uint32_t device_id, std::string &so_name);
   Status LaunchBuiltinAicpuSo(const uint32_t device_id);
   Status ClearBuiltinAicpuSo(const uint32_t device_id);
+  Status InitOpMasterDeviceSo(const uint32_t &model_id, const GeRootModelPtr &ge_root_model);
+  void GenModelId(uint32_t &id);
  private:
   /// @ingroup domi_ome
   /// @brief constructor
@@ -411,8 +386,6 @@ class ModelManager {
   /// @ingroup domi_ome
   /// @brief delete model from model manager set
   Status DeleteModel(const uint32_t id);
-
-  void GenModelId(uint32_t &id);
 
   static Status HandleDumpCommand(const Command &cmd_info);
   static Status HandleProfModelSubscribeCommand(const Command &cmd_info);
@@ -441,8 +414,6 @@ class ModelManager {
   void SetDumpProperties(const std::shared_ptr<DavinciModel> &davinci_model);
 
   static void getDevMsgCallback(const char_t *const msg, const uint32_t len);
-  Status EnableByEnv();
-  Status EnableByOptions(const std::map<std::string, std::string> &run_options);
   static bool HasLogicalDeviceId(const FlowModelPtr &flow_model);
   void GenDataInputOutputData(const uint32_t model_id, const std::vector<Tensor> &inputs, InputData &input_data,
                               OutputData &output_data);
@@ -450,7 +421,6 @@ class ModelManager {
                                const std::shared_ptr<RunArgs> &args);
   Status ExternalAllocatorMalloc(const GraphId graph_id, const uint32_t model_id, const GraphNodePtr &graph_node,
                                  const rtStream_t stream);
-  Status InitOpMasterDeviceSo(const uint32_t &model_id, const GeRootModelPtr &ge_root_model);
   const std::map<std::string, AICPUKernelHolder> CollectWorkingBuiltinAicpuSo(const std::string &kernel_name,
                                                                               const uint32_t device_id);
   Status LoadBuiltinAicpuSo(const KernelBinPtr &aicpu_kernel, const uint32_t device_id, const std::string &so_name);
@@ -462,9 +432,7 @@ class ModelManager {
   std::map<std::string, std::vector<uint64_t>> model_aicpu_kernel_;
   uint32_t max_model_id_ = 0U;
   std::recursive_mutex map_mutex_;
-  std::mutex exception_infos_mutex_;
   std::map<uint64_t, std::set<uint32_t>> sess_id_to_device_ids_;
-  std::vector<rtExceptionInfo> exception_infos_;
   std::mutex cust_aicpu_mutex_;
   std::map<uintptr_t, std::map<std::string, AICPUKernelHolder>> cust_aicpu_so_;
   std::mutex builtin_aicpu_mutex_;
@@ -472,7 +440,6 @@ class ModelManager {
 
   std::mutex dump_properties_mutex_;
   DumpProperties dump_properties_;
-  bool dump_exception_flag_ = false;
   bool is_socket_close_ = false;
 
   std::mutex monitor_mtx_;

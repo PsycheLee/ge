@@ -39,6 +39,7 @@
 #include "graph/ge_local_context.h"
 #include "graph/ge_global_options.h"
 #include "utils/synchronizer.h"
+#include "common/global_variables/diagnose_switch.h"
 
 extern ge::SessionManager *GetSessionManager();
 namespace ge {

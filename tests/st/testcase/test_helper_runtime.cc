@@ -1320,7 +1320,7 @@ static void StartServer(ge::GrpcServer &grpc_server) {
 
 class MockRuntimeForSharedContent : public RuntimeStub {
  public:
-  rtError_t rtMemGrpQuery(const rtMemGrpQueryInput_t *input, rtMemGrpQueryOutput_t *output) {
+  rtError_t rtMemGrpQuery(rtMemGrpQueryInput_t * const input, rtMemGrpQueryOutput_t *output) {
     return 1;
   }
 
@@ -3484,7 +3484,7 @@ TEST_F(STEST_helper_runtime, TestDeployUdfModelOnNpu) {
       response_.set_error_code(0);
       response_.set_error_message("success !!");
     }
-    rtError_t rtMemGrpQuery(const rtMemGrpQueryInput_t *input, rtMemGrpQueryOutput_t *output) {
+    rtError_t rtMemGrpQuery(rtMemGrpQueryInput_t * const input, rtMemGrpQueryOutput_t *output) {
       return 1;
     }
     rtError_t rtMemQueueDeQueueBuff(int32_t device, uint32_t qid, rtMemQueueBuff_t *outBuf, int32_t timeout) {
@@ -6179,7 +6179,7 @@ TEST_F(STEST_helper_runtime, TestDeployWithFlowOnServerWithSharedContent) {
 TEST_F(STEST_helper_runtime, TestDeployWithFlowOnServer) {
   class MockRuntimeForServer : public MockRuntime {
    public:
-    rtError_t rtMemGrpQuery(const rtMemGrpQueryInput_t *input, rtMemGrpQueryOutput_t *output)
+    rtError_t rtMemGrpQuery(rtMemGrpQueryInput_t * const input, rtMemGrpQueryOutput_t *output)
     {
       return 1;
     }
@@ -8205,7 +8205,7 @@ TEST_F(STEST_helper_runtime, TestDynamicSchedWithExternalFlow) {
 TEST_F(STEST_helper_runtime, TestDynamicSchedDeployWithFlowOnServer) {
   class MockRuntimeForServer : public MockRuntime {
    public:
-    rtError_t rtMemGrpQuery(const rtMemGrpQueryInput_t *input, rtMemGrpQueryOutput_t *output)
+    rtError_t rtMemGrpQuery(rtMemGrpQueryInput_t * const input, rtMemGrpQueryOutput_t *output)
     {
       return 1;
     }
@@ -8272,7 +8272,7 @@ TEST_F(STEST_helper_runtime, TestDynamicSchedDeployWithFlowOnServer) {
 TEST_F(STEST_helper_runtime, TestRedeployWithMulModelInstanceOnServer) {
   class MockRuntimeForServer : public MockRuntime {
    public:
-    rtError_t rtMemGrpQuery(const rtMemGrpQueryInput_t *input, rtMemGrpQueryOutput_t *output)
+    rtError_t rtMemGrpQuery(rtMemGrpQueryInput_t * const input, rtMemGrpQueryOutput_t *output)
     {
       return 1;
     }
@@ -8364,7 +8364,7 @@ TEST_F(STEST_helper_runtime, TestRedeployWithMulModelInstanceOnServer) {
 TEST_F(STEST_helper_runtime, TestRedeployWithProcessAbnormal) {
   class MockRuntimeForServer : public MockRuntime {
    public:
-    rtError_t rtMemGrpQuery(const rtMemGrpQueryInput_t *input, rtMemGrpQueryOutput_t *output)
+    rtError_t rtMemGrpQuery(rtMemGrpQueryInput_t * const input, rtMemGrpQueryOutput_t *output)
     {
       return 1;
     }
@@ -8462,7 +8462,7 @@ TEST_F(STEST_helper_runtime, TestRedeployWithProcessAbnormal) {
 TEST_F(STEST_helper_runtime, TestRedeployWithOneModelInstanceOnServer) {
   class MockRuntimeForServer : public MockRuntime {
    public:
-    rtError_t rtMemGrpQuery(const rtMemGrpQueryInput_t *input, rtMemGrpQueryOutput_t *output)
+    rtError_t rtMemGrpQuery(rtMemGrpQueryInput_t * const input, rtMemGrpQueryOutput_t *output)
     {
       return 1;
     }

@@ -1,0 +1,206 @@
+/* Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ * ===================================================================================================================*/
+
+#include "tiling_cache.h"
+
+#include "graph/debug/ge_log.h"
+#include "graph/utils/hash_utils.h"
+#include "exe_graph/runtime/data_dependent_interpreter.h"
+
+namespace {
+// should ensure buf is not null
+size_t InnerHashFunc(const uint8_t *buf, const size_t len) {
+  size_t seed = ge::HashUtils::MultiHash();
+  for (size_t i = 0; i < len; i++) {
+    seed = ge::HashUtils::HashCombine(seed, buf[i]);
+  }
+  return seed;
+}
+}  // namespace
+
+namespace gert {
+const ge::char_t HashBuffer::sep_ = ',';
+thread_local HashBuffer* HashBuffer::occupier_ = nullptr;
+thread_local size_t HashBuffer::offset_ = 0UL;
+thread_local uint8_t HashBuffer::hash_buf_[kMaxHashBufSize];
+
+HashBuffer::HashBuffer() {
+  // 在同一个作用域内, 只有第一个实例可以使用,
+  if (occupier_ == nullptr) {
+    occupier_ = this;
+    offset_ = 0UL;
+  }
+}
+
+HashBuffer::~HashBuffer() {
+  if (occupier_ == this) {
+    occupier_ = nullptr;
+  }
+}
+
+void HashBuffer::AddParamToBuf(const Shape &shape) {
+  if (occupier_ != this) {
+    return;
+  }
+  const auto dim_num = shape.GetDimNum();
+  if (offset_ + dim_num * sizeof(int64_t) > kMaxHashBufSize) {
+    offset_ = kInvalidHashBufOffset;
+    return;
+  }
+  for (size_t i = 0; i < dim_num; i++) {
+    const int64_t dim = shape.GetDim(i);
+    const auto ret = memcpy_s(&hash_buf_[offset_], kMaxHashBufSize - offset_, &dim, sizeof(int64_t));
+    if (ret != EOK) {
+      GELOGW("Failed to add param to hash buffer, offset %zu, size %zu", offset_, sizeof(int64_t));
+      offset_ = kInvalidHashBufOffset;
+      return;
+    }
+    offset_ += sizeof(int64_t);
+  }
+  AddSeparator();
+}
+
+TilingCacheKey HashBuffer::GetTilingCacheKey() const {
+  if (occupier_ != this) {
+    return {nullptr, 0};
+  }
+  return {hash_buf_, offset_};
+}
+
+void HashBuffer::AddSeparator() {
+  if (offset_ + 1 > kMaxHashBufSize) {
+    offset_ = kInvalidHashBufOffset;
+    return;
+  }
+  hash_buf_[offset_] = sep_;
+  ++offset_;
+}
+
+bool TilingCacheKey::IsValid() const {
+  return (buf != nullptr) && (len > 0) && (len <= kMaxHashBufSize);
+}
+
+bool TilingCacheKey::operator==(const TilingCacheKey &other) const {
+  return (len == other.len) && (std::memcmp(buf, other.buf, len) == 0);
+}
+
+size_t TilingCacheKeyHash::operator()(const TilingCacheKey &key) const {
+  return InnerHashFunc(key.buf, key.len);
+}
+
+TilingCache::TilingCache(const TilingCacheKey &key, TilingCacheValue value) {
+  InitCacheKey(key);
+  cache_value_ = std::move(value);
+}
+
+TilingCache::TilingCache(TilingCache &&other) noexcept {
+  cache_key_ = other.cache_key_;
+  cache_value_ = std::move(other.cache_value_);
+  // reset old TilingCache object
+  other.cache_key_ = {};
+  other.cache_value_ = {};
+}
+
+TilingCache &TilingCache::operator=(TilingCache &&other) noexcept {
+  if (this != &other) {
+    ReleaseCacheKey();
+    cache_key_ = other.cache_key_;
+    cache_value_ = std::move(other.cache_value_);
+    other.cache_key_ = {};
+    other.cache_value_ = {};
+  }
+  return *this;
+}
+
+TilingCache::~TilingCache() {
+  ReleaseCacheKey();
+}
+
+TilingCacheKey TilingCache::GetTilingCacheKey() const {
+  return cache_key_;
+}
+
+const TilingCacheValue &TilingCache::GetTilingCacheValue() const {
+  return cache_value_;
+}
+
+void TilingCache::InitCacheKey(const TilingCacheKey &key) {
+  cache_key_.len = key.len;
+  cache_key_.buf = new (std::nothrow) uint8_t[cache_key_.len];
+  if (cache_key_.buf == nullptr) {
+    GELOGW("Failed to create buffer for cache_key_");
+    return;
+  }
+  auto ret = memcpy_s(cache_key_.buf, cache_key_.len, key.buf, key.len);
+  if (ret != EOK) {
+    GELOGW("Failed to copy hash buffer");
+    ReleaseCacheKey();
+  }
+}
+
+void TilingCache::ReleaseCacheKey() {
+  if (cache_key_.buf != nullptr) {
+    delete[] cache_key_.buf;
+    cache_key_.buf = nullptr;
+  }
+  cache_key_.len = 0;
+}
+
+void TilingCacheManager::AddNewCache(const TilingCacheKey &key, TilingCacheValue value) {
+  // move语义会清空原value的key, 此处new_cache_key不能为引用
+  TilingCache new_cache(key, std::move(value));
+  const auto new_cache_key = new_cache.GetTilingCacheKey();
+  cache_strategy_->Put(new_cache_key, std::move(new_cache));
+}
+
+const TilingCache *TilingCacheManager::TryFetchCache(const TilingCacheKey &key) const {
+  if (!key.IsValid()) {
+    return nullptr;
+  }
+  return cache_strategy_->Get(key);
+}
+
+bool TilingCacheManager::Exist(const TilingCacheKey &key) const {
+  return cache_strategy_->Exist(key);
+}
+
+bool TilingCacheUtils::IsTilingCacheEnabled() {
+  // 等环境默认打开后，缓存为局部静态常量，默认关闭阶段UT没法改开关
+  const char *enable_tiling_cache_env = std::getenv("ENABLE_TILING_CACHE");
+  if (enable_tiling_cache_env != nullptr) {
+    if (strcmp(enable_tiling_cache_env, "1") == 0) {
+      GELOGD("[TilingCache]Enable CacheableTiling, ENABLE_TILING_CACHE = %s", enable_tiling_cache_env);
+      return true;
+    }
+  }
+  return false;
+}
+
+// 值依赖的算子暂时不支持Tiling缓存
+bool TilingCacheUtils::IsOpSupportTilingCache(const ge::NodePtr &node, LoweringGlobalData &global_data) {
+  DataDependentInterpreter ddi(node->GetOpDesc(), global_data.GetSpaceRegistries());
+  const size_t input_size = node->GetInDataNodesSize();
+  for (size_t i = 0; i < input_size; ++i) {
+    bool is_data_dependent = false;
+    auto ret = ddi.IsDataDependent(static_cast<int32_t>(i), is_data_dependent);
+    GE_ASSERT_TRUE(ret == ge::SUCCESS);
+    bool is_tiling_dependent = false;
+    if (!is_data_dependent) {
+      ret = ddi.IsTilingInputDataDependent(static_cast<int32_t>(i), is_tiling_dependent);
+      GE_ASSERT_TRUE(ret == ge::SUCCESS);
+    }
+    GELOGD("Node:%s, input:%zu, data/tiling depend flag:%d/%d.", node->GetName().c_str(), i, is_data_dependent,
+           is_tiling_dependent);
+    if (is_data_dependent || is_tiling_dependent) {
+      return false;
+    }
+  }
+  return true;
+}
+}  // namespace gert

@@ -215,12 +215,6 @@ class CacheManager(object):
         check_isinstance("dst_cache", dst_cache, Cache)
         check_isinstance("src_blocks", src_blocks, [list, tuple], int)
         check_isinstance("dst_blocks", dst_blocks, [list, tuple], int)
-        check_isinstance("src_layer_range", src_layer_range, range)
-        check_isinstance("dst_layer_range", dst_layer_range, range)
-        raise_if_true((src_layer_range is not None) and (src_layer_range.step != 1),
-                      'param check failed, src_layer_range step must be 1.')
-        raise_if_true((dst_layer_range is not None) and (dst_layer_range.step != 1),
-                      'param check failed, dst_layer_range step must be 1.')
         raise_if_false(dst_cache.is_blocks_cache, 'param check failed, dst_cache should be blocks cache.')
         raise_if_false(len(dst_blocks) > 0, "dst_blocks can not be empty.")
         if isinstance(src_cache_key, BlocksCacheKey):
@@ -234,8 +228,9 @@ class CacheManager(object):
             packed_cache_key = pack_cache_key(src_cache_key) if isinstance(src_cache_key, CacheKey) \
                 else pack_cache_key_by_id(src_cache_key)
         raise_if_false(self._is_memory_prepared, "you should check whether memory is prepared or not firstly.")
-        log.info('[pull_blocks] start, target cache_id = %d, cache_key = %s',
-                 dst_cache.cache_id, src_cache_key)
+        log.info('[pull_blocks] start, target cache_id = %d, cache_key = %s, '
+                 'src_layer_range = %s, dst_layer_range = %s',
+                 dst_cache.cache_id, src_cache_key, src_layer_range, dst_layer_range)
         src_tensor_indices, dst_tensor_indices = layer_range_to_tensor_indices(src_layer_range, dst_layer_range)
         param = (-1, 0, src_blocks, dst_blocks, src_tensor_indices, dst_tensor_indices, -1, -1)
         ret = self._llm_datadist.pull_cache_v2(dst_cache.cache_id, packed_cache_key, param)
@@ -263,12 +258,6 @@ class CacheManager(object):
         check_isinstance("cache", cache, Cache)
         check_uint32("batch_index", batch_index)
         check_int64("size", size)
-        check_isinstance("src_layer_range", src_layer_range, range)
-        check_isinstance("dst_layer_range", dst_layer_range, range)
-        raise_if_true((src_layer_range is not None) and (src_layer_range.step != 1),
-                      'param check failed, src_layer_range step must be 1.')
-        raise_if_true((dst_layer_range is not None) and (dst_layer_range.step != 1),
-                      'param check failed, dst_layer_range step must be 1.')
         raise_if_true(cache.is_blocks_cache, 'param check failed, cache can not be blocks cache.')
         raise_if_false(size == -1 or size > 0,
                        '[pull_cache] param check failed, size ({0}) is invalid, should be = -1 or > 0', size)
@@ -278,8 +267,9 @@ class CacheManager(object):
             packed_cache_key = pack_cache_key(cache_key)
         else:
             packed_cache_key = pack_cache_key_by_id(cache_key)
-        log.info('[pull_cache] start, cache_id = %d, batch_index = %d, size = %d, cache_key = %s',
-                 cache.cache_id, batch_index, size, cache_key)
+        log.info('[pull_cache] start, cache_id = %d, batch_index = %d, size = %d, cache_key = %s, '
+                 'src_layer_range = %s, dst_layer_range = %s',
+                 cache.cache_id, batch_index, size, cache_key, src_layer_range, dst_layer_range)
         src_tensor_indices, dst_tensor_indices = layer_range_to_tensor_indices(src_layer_range, dst_layer_range)
         param = (size, batch_index, [], [], src_tensor_indices, dst_tensor_indices, -1, -1)
         ret = self._llm_datadist.pull_cache_v2(cache.cache_id, packed_cache_key, param)

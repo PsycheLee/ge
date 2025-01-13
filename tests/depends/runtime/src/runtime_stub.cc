@@ -1543,7 +1543,7 @@ rtError_t rtGetIsHeterogenous(int32_t *heterogeneous) {
   return ge::RuntimeStub::GetInstance()->rtGetIsHeterogenous(heterogeneous);
 }
 
-rtError_t rtMemGrpQuery(const rtMemGrpQueryInput_t *input, rtMemGrpQueryOutput_t *output)
+rtError_t rtMemGrpQuery(rtMemGrpQueryInput_t * const input, rtMemGrpQueryOutput_t *output)
 {
   return ge::RuntimeStub::GetInstance()->rtMemGrpQuery(input, output);
 }

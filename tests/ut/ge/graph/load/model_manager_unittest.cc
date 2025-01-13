@@ -1167,7 +1167,7 @@ TEST_F(UtestModelManagerModelManager, test_execute_model2) {
 
   mm.ExecuteModel(model_id, stream, async_mode, input_data, input_desc, output_data,
                   output_desc, input_tensor, output_tensor);
-  
+
   std::vector<gert::Tensor> gert_input_tensor;
   std::vector<gert::Tensor> gert_output_tensor;
   gert_input_tensor.resize(1);
@@ -1186,7 +1186,7 @@ TEST_F(UtestModelManagerModelManager, test_ExternalAllocatorMalloc) {
   rtStream_t stream = (void*)0x111;
   ExternalAllocatorManager::SetExternalAllocator(stream, external_allocator);
   EXPECT_EQ(ExternalAllocatorManager::GetExternalAllocator(stream), external_allocator);
-  
+
   GraphNodePtr graph_node = MakeShared<GraphNode>(0);
   graph_node->SetFeatureBaseRefreshable(true);
   graph_node->SetAppRefreshConstMemoryFlag();
@@ -1410,24 +1410,6 @@ TEST_F(UtestModelManagerModelManager, HandleProfStartCommand_Invalid) {
   delete[] (uint8_t *)data.model_data;
 }
 
-TEST_F(UtestModelManagerModelManager, testHeadFile) {
-  ModelManager mm;
-  std::vector<rtExceptionInfo> ex;
-  ex = mm.GetExceptionInfos();
-  EXPECT_EQ(ex.size(), 0);
-
-  rtExceptionInfo rt_exception_info;
-  mm.AddExceptionInfo(rt_exception_info);
-  ex = mm.GetExceptionInfos();
-  EXPECT_EQ(ex.size(), 1);
-
-  ModelManager::ExceptionCallback(&rt_exception_info);
-
-  bool status = true;
-  mm.SetSocketCloseStatus(status);
-  EXPECT_TRUE(mm.is_socket_close_);
-}
-
 TEST_F(UtestModelManagerModelManager, TestLoadModelWithoutQ) {
   auto root_graph = std::make_shared<ComputeGraph>("root-graph");
   auto root_model = std::make_shared<GeRootModel>();
@@ -1451,18 +1433,6 @@ TEST_F(UtestModelManagerModelManager, TestLoadModelWithoutQ) {
   ASSERT_EQ(model_manager.LoadModelWithoutQ(model_id, root_model, 0), INTERNAL_ERROR);
 }
 
-TEST_F(UtestModelManagerModelManager, testEnableExceptionDump) {
-  const char_t * const kEnvRecordPath = "NPU_COLLECT_PATH";
-  char_t npu_collect_path[MMPA_MAX_PATH] = "valid_path";
-  mmSetEnv(kEnvRecordPath, &npu_collect_path[0U], MMPA_MAX_PATH);
-
-  ModelManager mm;
-  std::map<std::string, std::string> run_options;
-  Status ret = mm.EnableExceptionDump(run_options);
-  EXPECT_EQ(ret, 0);
-  unsetenv(kEnvRecordPath);
-}
-
 TEST_F(UtestModelManagerModelManager, GetRootGrpahAndFlowModelNullptr) {
   auto flow_model = std::make_shared<FlowModel>();
   ModelManager mm;
@@ -1472,39 +1442,6 @@ TEST_F(UtestModelManagerModelManager, GetRootGrpahAndFlowModelNullptr) {
   auto executor = MakeShared<HeterogeneousModelExecutor>(flow_model, deploy_result);
   mm.heterogeneous_model_map_[100] = executor;
   EXPECT_EQ(mm.GetFlowModelByModelId(100), flow_model);
-}
-
-TEST_F(UtestModelManagerModelManager, EnableLiteException_Ok_ByOption) {
-  ge::diagnoseSwitch::DisableDumper();
-  gert::GlobalDumper::GetInstance()->SetEnableFlags(0);
-  std::map<std::string, std::string> run_options = {{"ge.exec.enable_exception_dump", "2"},
-                                                    {"ge.exec.dumpPath", "./"}};
-  ModelManager::GetInstance().EnableExceptionDump(run_options);
-  EXPECT_TRUE(gert::GlobalDumper::GetInstance()->IsEnable(gert::DumpType::kLiteExceptionDump));
-  EXPECT_FALSE(gert::GlobalDumper::GetInstance()->IsEnable(gert::DumpType::kExceptionDump));
-  ModelManager::GetInstance().dump_exception_flag_ = false;
-  gert::GlobalDumper::GetInstance()->SetEnableFlags(0);
-}
-
-TEST_F(UtestModelManagerModelManager, EnableException_Ok_ByOption) {
-  ge::diagnoseSwitch::DisableDumper();
-  gert::GlobalDumper::GetInstance()->SetEnableFlags(0);
-  std::map<std::string, std::string> run_options = {{"ge.exec.enable_exception_dump", "1"}};
-  ModelManager::GetInstance().EnableExceptionDump(run_options);
-  EXPECT_TRUE(gert::GlobalDumper::GetInstance()->IsEnable(gert::DumpType::kExceptionDump));
-  EXPECT_FALSE(gert::GlobalDumper::GetInstance()->IsEnable(gert::DumpType::kLiteExceptionDump));
-  ModelManager::GetInstance().dump_exception_flag_ = false;
-  gert::GlobalDumper::GetInstance()->SetEnableFlags(0);
-}
-
-TEST_F(UtestModelManagerModelManager, EnableException_Fail_ByInvalidOption) {
-  gert::GlobalDumper::GetInstance()->SetEnableFlags(0);
-  std::map<std::string, std::string> run_options = {{"ge.exec.enable_exception_dump", "3"}};
-  ModelManager::GetInstance().EnableExceptionDump(run_options);
-  EXPECT_FALSE(gert::GlobalDumper::GetInstance()->IsEnable(gert::DumpType::kExceptionDump));
-  EXPECT_FALSE(gert::GlobalDumper::GetInstance()->IsEnable(gert::DumpType::kLiteExceptionDump));
-  ModelManager::GetInstance().dump_exception_flag_ = false;
-  gert::GlobalDumper::GetInstance()->SetEnableFlags(0);
 }
 
 TEST_F(UtestModelManagerModelManager, register_for_dump) {
@@ -1719,7 +1656,7 @@ TEST_F(UtestModelManagerModelManager, MallocFeatureMemory_fixed_mem_has_been_set
 //   davinci_model->sub_model_id_ = 1;
 //   ModelManager::GetInstance().InsertModel(model_id, davinci_model);
 //   EXPECT_TRUE(ModelManager::GetInstance().GetModel(model_id) != nullptr);
-  
+
 //   graph_node->SetFeatureBaseRefreshable(true);
 //   EXPECT_EQ(MallocFeatureMemory(graph_id, model_id, graph_node, nullptr), SUCCESS);
 //   ModelManager::GetInstance().model_map_.clear();
@@ -1944,11 +1881,11 @@ TEST_F(UtestModelManagerModelManager, MallocFeatureMemory_with_FeatureMemoryBase
   davinci_model->sub_model_id_ = 1;
   ModelManager::GetInstance().InsertModel(model_id, davinci_model);
   EXPECT_TRUE(ModelManager::GetInstance().GetModel(model_id) != nullptr);
-  
+
   std::vector<uint8_t> mem(1024, 0);
   EXPECT_EQ(graph_manager.UpdateRefreshableFeatureMemoryBase(graph_id, mem.data(), 1024), SUCCESS);
   EXPECT_EQ(MallocFeatureMemory(graph_id, model_id, graph_node, external_allocator), SUCCESS);
-  
+
   //  graph is load
   graph_node->SetLoadFlag(true);
   graph_node->SetFeatureBaseRefreshable(false);
@@ -1976,15 +1913,15 @@ TEST_F(UtestModelManagerModelManager, test_execute_model3) {
   graph_node->SetComputeGraph(compute_graph);
   graph_node->SetFeatureBaseRefreshable(true);
   graph_node->SetAppRefreshFeatureMemoryFlag();
-  
+
   EXPECT_NE(mm.ExecuteModelWithStreamAsync(model_id, graph_node, input_tensor,
     output_tensor, stream), SUCCESS);
-  
+
   std::vector<gert::Tensor> gert_input_tensor;
   std::vector<gert::Tensor> gert_output_tensor;
   gert_input_tensor.resize(1);
   gert_output_tensor.resize(1);
-  
+
   EXPECT_NE(mm.ExecuteModelWithStreamAsync(model_id, graph_node, gert_input_tensor,
     gert_output_tensor, stream), SUCCESS);
 }
@@ -1994,7 +1931,7 @@ TEST_F(UtestModelManagerModelManager, CalcTensorSizeByShape_string) {
   std::vector<int64_t> shape = {1, 1, 224, 224};
   GeShape ge_shape(shape);
   size_t ret_tensor_size;
-  
+
 
   EXPECT_EQ(CalcTensorSizeByShape(ge_shape, ge::DT_STRING, ret_tensor_size), SUCCESS);
 }

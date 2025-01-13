@@ -201,7 +201,7 @@ TEST_F(HostInputsProcFuseUT, TestTwoAicoreGraph) {
                                         {"FreeBatchHbm", 2},
                                         {"FreeMemory", 5},
                                         {"InferShape", 2},
-                                        {"InnerData", 45},
+                                        {"InnerData", 46},
                                         {"LaunchKernelWithHandle", 2},
                                         {"SplitRtStreams", 1},
                                         {"CopyFlowLaunch", 2},

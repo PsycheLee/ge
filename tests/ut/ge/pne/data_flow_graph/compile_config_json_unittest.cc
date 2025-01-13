@@ -202,16 +202,12 @@ TEST_F(CompileConfigJsonTest, ReadDeployInfoFromJsonFile) {
       })";
   json_file << content << std::endl;
   json_file.close();
-  std::vector<CompileConfigJson::FlowNodeDeployInfo> deploy_info_list;
-  std::vector<CompileConfigJson::FlowNodeBatchDeployInfo> batch_deploy_info_list;
-  std::vector<CompileConfigJson::FlowNodeBatchMemCfg> mem_size_cfg;
-  bool dynamic_schedule_enable = false;
-  EXPECT_EQ(CompileConfigJson::ReadDeployInfoFromJsonFile(file_name, deploy_info_list,
-      batch_deploy_info_list, mem_size_cfg, dynamic_schedule_enable), SUCCESS);
+  CompileConfigJson::DeployConfigInfo deploy_config;
+  EXPECT_EQ(CompileConfigJson::ReadDeployInfoFromJsonFile(file_name, deploy_config), SUCCESS);
   remove(file_name);
-  EXPECT_EQ(deploy_info_list.size(), 2);
-  EXPECT_TRUE(batch_deploy_info_list.empty());
-  for (const auto &deploy_info:deploy_info_list) {
+  EXPECT_EQ(deploy_config.deploy_info_list.size(), 2);
+  EXPECT_TRUE(deploy_config.batch_deploy_info_list.empty());
+  for (const auto &deploy_info:deploy_config.deploy_info_list) {
     if (deploy_info.flow_node_name == "node1") {
       EXPECT_EQ(deploy_info.logic_device_id, "0:1:0,0:1:1");
     } else if (deploy_info.flow_node_name == "node2") {
@@ -246,18 +242,14 @@ TEST_F(CompileConfigJsonTest, ReadDeployInfoFromJsonFile_batch_config) {
       })";
   json_file << content << std::endl;
   json_file.close();
-  std::vector<CompileConfigJson::FlowNodeDeployInfo> deploy_info_list;
-  std::vector<CompileConfigJson::FlowNodeBatchDeployInfo> batch_deploy_info_list;
-  std::vector<CompileConfigJson::FlowNodeBatchMemCfg> mem_size_cfg;
-  bool dynamic_schedule_enable = false;
-  EXPECT_EQ(CompileConfigJson::ReadDeployInfoFromJsonFile(file_name, deploy_info_list,
-      batch_deploy_info_list, mem_size_cfg, dynamic_schedule_enable), SUCCESS);
+  CompileConfigJson::DeployConfigInfo deploy_config;
+  EXPECT_EQ(CompileConfigJson::ReadDeployInfoFromJsonFile(file_name, deploy_config), SUCCESS);
   remove(file_name);
-  EXPECT_TRUE(deploy_info_list.empty());
-  EXPECT_EQ(batch_deploy_info_list.size(), 3);
-  EXPECT_EQ(dynamic_schedule_enable, true);
+  EXPECT_TRUE(deploy_config.deploy_info_list.empty());
+  EXPECT_EQ(deploy_config.batch_deploy_info_list.size(), 3);
+  EXPECT_EQ(deploy_config.dynamic_schedule_enable, true);
   std::map<std::string, std::pair<std::string, std::string>> deploy_map;
-  for (const auto &batch_deploy_info : batch_deploy_info_list) {
+  for (const auto &batch_deploy_info : deploy_config.batch_deploy_info_list) {
     for (const auto &flow_node : batch_deploy_info.flow_node_list) {
       deploy_map.emplace(flow_node,
         std::make_pair(batch_deploy_info.logic_device_list,
@@ -323,17 +315,13 @@ TEST_F(CompileConfigJsonTest, ReadDeployInfoFromJsonFile_both_config) {
       })";
   json_file << content << std::endl;
   json_file.close();
-  std::vector<CompileConfigJson::FlowNodeDeployInfo> deploy_info_list;
-  std::vector<CompileConfigJson::FlowNodeBatchDeployInfo> batch_deploy_info_list;
-  std::vector<CompileConfigJson::FlowNodeBatchMemCfg> mem_size_cfg;
-  bool dynamic_schedule_enable = true;
-  EXPECT_EQ(CompileConfigJson::ReadDeployInfoFromJsonFile(file_name, deploy_info_list,
-      batch_deploy_info_list, mem_size_cfg, dynamic_schedule_enable), SUCCESS);
+  CompileConfigJson::DeployConfigInfo deploy_config;
+  EXPECT_EQ(CompileConfigJson::ReadDeployInfoFromJsonFile(file_name, deploy_config), SUCCESS);
   remove(file_name);
-  EXPECT_EQ(deploy_info_list.size(), 2);
-  EXPECT_EQ(batch_deploy_info_list.size(), 3);
-  EXPECT_EQ(dynamic_schedule_enable, false);
-  for (const auto &deploy_info:deploy_info_list) {
+  EXPECT_EQ(deploy_config.deploy_info_list.size(), 2);
+  EXPECT_EQ(deploy_config.batch_deploy_info_list.size(), 3);
+  EXPECT_EQ(deploy_config.dynamic_schedule_enable, false);
+  for (const auto &deploy_info:deploy_config.deploy_info_list) {
     if (deploy_info.flow_node_name == "node1") {
       EXPECT_EQ(deploy_info.logic_device_id, "0:0:1:0,0:0:1:1");
     } else if (deploy_info.flow_node_name == "node2") {
@@ -343,12 +331,12 @@ TEST_F(CompileConfigJsonTest, ReadDeployInfoFromJsonFile_both_config) {
     }
   }
   std::map<std::string, std::string> deploy_map;
-  for (const auto &batch_deploy_info : batch_deploy_info_list) {
+  for (const auto &batch_deploy_info : deploy_config.batch_deploy_info_list) {
     for (const auto &flow_node : batch_deploy_info.flow_node_list) {
       deploy_map.emplace(flow_node, batch_deploy_info.logic_device_list);
     }
   }
-  EXPECT_EQ(mem_size_cfg.size(), 2);
+  EXPECT_EQ(deploy_config.mem_size_cfg.size(), 2);
   EXPECT_EQ(deploy_map.size(), 5);
   EXPECT_EQ(deploy_map["node11"], "0:0:0:1,0:0:1:0~1");
   EXPECT_EQ(deploy_map["node12"], "0:0:0:1,0:0:1:0~1");
@@ -363,12 +351,8 @@ TEST_F(CompileConfigJsonTest, ReadDeployInfoFromJsonFile_no_config) {
   std::string content = R"({})";
   json_file << content << std::endl;
   json_file.close();
-  std::vector<CompileConfigJson::FlowNodeDeployInfo> deploy_info_list;
-  std::vector<CompileConfigJson::FlowNodeBatchDeployInfo> batch_deploy_info_list;
-  std::vector<CompileConfigJson::FlowNodeBatchMemCfg> mem_size_cfg;
-  bool dynamic_schedule_enable = false;
-  EXPECT_NE(CompileConfigJson::ReadDeployInfoFromJsonFile(file_name, deploy_info_list,
-      batch_deploy_info_list, mem_size_cfg, dynamic_schedule_enable), SUCCESS);
+  CompileConfigJson::DeployConfigInfo deploy_config;
+  EXPECT_NE(CompileConfigJson::ReadDeployInfoFromJsonFile(file_name, deploy_config), SUCCESS);
   remove(file_name);
 }
 
@@ -390,12 +374,8 @@ TEST_F(CompileConfigJsonTest, ReadDeployInfoFromJsonFile_json_invalid) {
       })";
   json_file << content << std::endl;
   json_file.close();
-  std::vector<CompileConfigJson::FlowNodeDeployInfo> deploy_info_list;
-  std::vector<CompileConfigJson::FlowNodeBatchDeployInfo> batch_deploy_info_list;
-  std::vector<CompileConfigJson::FlowNodeBatchMemCfg> mem_size_cfg;
-  bool dynamic_schedule_enable = false;
-  EXPECT_NE(CompileConfigJson::ReadDeployInfoFromJsonFile(file_name, deploy_info_list,
-      batch_deploy_info_list, mem_size_cfg, dynamic_schedule_enable), SUCCESS);
+  CompileConfigJson::DeployConfigInfo deploy_config;
+  EXPECT_NE(CompileConfigJson::ReadDeployInfoFromJsonFile(file_name, deploy_config), SUCCESS);
   remove(file_name);
 }
 
@@ -417,12 +397,8 @@ TEST_F(CompileConfigJsonTest, ReadDeployInfoFromJsonFile_config_failed) {
       })";
   json_file << content << std::endl;
   json_file.close();
-  std::vector<CompileConfigJson::FlowNodeDeployInfo> deploy_info_list;
-  std::vector<CompileConfigJson::FlowNodeBatchDeployInfo> batch_deploy_info_list;
-  std::vector<CompileConfigJson::FlowNodeBatchMemCfg> mem_size_cfg;
-  bool dynamic_schedule_enable = false;
-  EXPECT_NE(CompileConfigJson::ReadDeployInfoFromJsonFile(file_name, deploy_info_list,
-      batch_deploy_info_list, mem_size_cfg, dynamic_schedule_enable), SUCCESS);
+  CompileConfigJson::DeployConfigInfo deploy_config;
+  EXPECT_NE(CompileConfigJson::ReadDeployInfoFromJsonFile(file_name, deploy_config), SUCCESS);
   remove(file_name);
 }
 

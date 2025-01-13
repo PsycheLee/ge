@@ -28,7 +28,7 @@ class GeApiStub : public ge::DefaultGeApiStub {
   }
 };
 }  // namespace
-class LLMDataDistV2Test : public ::testing::Test {
+class LLMDatadistV2UTest : public ::testing::Test {
  protected:
   void SetUp() override {
     api_stub_ = new GeApiStub();
@@ -42,12 +42,12 @@ class LLMDataDistV2Test : public ::testing::Test {
 
   GeApiStub *api_stub_ = nullptr;
 };
-TEST_F(LLMDataDistV2Test, TEST_FINALIZE_WHEN_NOT_INITILIZED) {
+TEST_F(LLMDatadistV2UTest, TEST_FINALIZE_WHEN_NOT_INITILIZED) {
   LLMDataDist llm_engine(0);
   EXPECT_NO_THROW(llm_engine.LLMDataDistFinalize());
 }
 
-TEST_F(LLMDataDistV2Test, Prompt_With_buf_cfg_success) {
+TEST_F(LLMDatadistV2UTest, Prompt_With_buf_cfg_success) {
   ge::LlmEngineOptionBuilder builder;
   auto options = builder.Role(llm::RoleType::PROMPT).NumStages(1).Build();
   LLMDataDist llm_engine(0);
@@ -55,7 +55,7 @@ TEST_F(LLMDataDistV2Test, Prompt_With_buf_cfg_success) {
   EXPECT_EQ(llm_engine.LLMDataDistInitialize(options), ge::SUCCESS);
 }
 
-TEST_F(LLMDataDistV2Test, Prompt_With_buf_cfg_format_invalid) {
+TEST_F(LLMDatadistV2UTest, Prompt_With_buf_cfg_format_invalid) {
   ge::LlmEngineOptionBuilder builder;
   auto options = builder.Role(llm::RoleType::PROMPT).NumStages(1).Build();
   LLMDataDist llm_engine(0);
@@ -63,7 +63,7 @@ TEST_F(LLMDataDistV2Test, Prompt_With_buf_cfg_format_invalid) {
   EXPECT_EQ(llm_engine.LLMDataDistInitialize(options), ge::LLM_PARAM_INVALID);
 }
 
-TEST_F(LLMDataDistV2Test, Prompt_With_buf_cfg_disorder) {
+TEST_F(LLMDatadistV2UTest, Prompt_With_buf_cfg_disorder) {
   ge::LlmEngineOptionBuilder builder;
   auto options = builder.Role(llm::RoleType::PROMPT).NumStages(1).Build();
   LLMDataDist llm_engine(0);
@@ -73,7 +73,7 @@ TEST_F(LLMDataDistV2Test, Prompt_With_buf_cfg_disorder) {
   EXPECT_EQ(llm_engine.LLMDataDistInitialize(options), ge::LLM_PARAM_INVALID);
 }
 
-TEST_F(LLMDataDistV2Test, Prompt_With_buf_cfg_blk_invalid) {
+TEST_F(LLMDatadistV2UTest, Prompt_With_buf_cfg_blk_invalid) {
   ge::LlmEngineOptionBuilder builder;
   auto options = builder.Role(llm::RoleType::PROMPT).NumStages(1).Build();
   LLMDataDist llm_engine(0);
@@ -83,7 +83,7 @@ TEST_F(LLMDataDistV2Test, Prompt_With_buf_cfg_blk_invalid) {
   EXPECT_EQ(llm_engine.LLMDataDistInitialize(options), ge::LLM_PARAM_INVALID);
 }
 
-TEST_F(LLMDataDistV2Test, Prompt_With_buf_cfg_buf_size_invalid) {
+TEST_F(LLMDatadistV2UTest, Prompt_With_buf_cfg_buf_size_invalid) {
   ge::LlmEngineOptionBuilder builder;
   auto options = builder.Role(llm::RoleType::PROMPT).NumStages(1).Build();
   LLMDataDist llm_engine(0);
@@ -93,7 +93,7 @@ TEST_F(LLMDataDistV2Test, Prompt_With_buf_cfg_buf_size_invalid) {
   EXPECT_EQ(llm_engine.LLMDataDistInitialize(options), ge::LLM_PARAM_INVALID);
 }
 
-TEST_F(LLMDataDistV2Test, Decoder_LinkUnlinkClusters) {
+TEST_F(LLMDatadistV2UTest, Decoder_LinkUnlinkClusters) {
   ge::LlmEngineOptionBuilder builder;
   auto options = builder.Role(llm::RoleType::DECODER).NumStages(1).Build();
   LLMDataDist llm_engine(0);
@@ -110,7 +110,7 @@ TEST_F(LLMDataDistV2Test, Decoder_LinkUnlinkClusters) {
   EXPECT_EQ(llm_engine.UnlinkClusters(clusters, rets, -1), ge::SUCCESS);
 }
 
-TEST_F(LLMDataDistV2Test, Prompt_UnlinkClusters) {
+TEST_F(LLMDatadistV2UTest, Prompt_UnlinkClusters) {
   ge::LlmEngineOptionBuilder builder;
   auto options = builder.Role(llm::RoleType::PROMPT).NumStages(1).Build();
   LLMDataDist llm_engine(0);
@@ -126,7 +126,7 @@ TEST_F(LLMDataDistV2Test, Prompt_UnlinkClusters) {
   EXPECT_EQ(llm_engine.UnlinkClusters(clusters, rets, -1), ge::SUCCESS);
 }
 
-TEST_F(LLMDataDistV2Test, Prompt_MultiDevices) {
+TEST_F(LLMDatadistV2UTest, Prompt_MultiDevices) {
   ge::LlmEngineOptionBuilder builder;
   auto options = builder.Role(llm::RoleType::PROMPT).NumStages(1).Build();
   LLMDataDist llm_engine(0);
@@ -165,7 +165,7 @@ TEST_F(LLMDataDistV2Test, Prompt_MultiDevices) {
   llm_engine.LLMDataDistFinalize();
 }
 
-TEST_F(LLMDataDistV2Test, Prompt_SingleDevices) {
+TEST_F(LLMDatadistV2UTest, Prompt_SingleDevices) {
   ge::LlmEngineOptionBuilder builder;
   setenv("HCCL_RDMA_TC", "236", 1);
   setenv("HCCL_RDMA_SL", "5", 1);
@@ -204,7 +204,7 @@ TEST_F(LLMDataDistV2Test, Prompt_SingleDevices) {
   unsetenv("HCCL_RDMA_SL");
 }
 
-TEST_F(LLMDataDistV2Test, Decoder_MultiDevices) {
+TEST_F(LLMDatadistV2UTest, Decoder_MultiDevices) {
   ge::LlmEngineOptionBuilder builder;
   auto options = builder.Role(llm::RoleType::DECODER).NumStages(1).Build();
 
@@ -248,7 +248,7 @@ TEST_F(LLMDataDistV2Test, Decoder_MultiDevices) {
   EXPECT_EQ(llm_engine.DeallocateCache(cached_tensors_40.cache_id), ge::SUCCESS);
 }
 
-TEST_F(LLMDataDistV2Test, Decoder_SingleDevices) {
+TEST_F(LLMDatadistV2UTest, Decoder_SingleDevices) {
   ge::LlmEngineOptionBuilder builder;
   auto options = builder.Role(llm::RoleType::DECODER).NumStages(1).Build();
   LLMDataDist llm_engine(0);
@@ -300,7 +300,7 @@ TEST_F(LLMDataDistV2Test, Decoder_SingleDevices) {
   EXPECT_EQ(llm_engine.DeallocateCache(cached_tensors_40.cache_id), ge::SUCCESS);
 }
 
-TEST_F(LLMDataDistV2Test, Decoder_CopyAndPullBlocks) {
+TEST_F(LLMDatadistV2UTest, Decoder_CopyAndPullBlocks) {
   ge::LlmEngineOptionBuilder builder;
   auto options = builder.Role(llm::RoleType::DECODER).NumStages(1).Build();
   LLMDataDist llm_engine(0LU);
@@ -331,7 +331,7 @@ TEST_F(LLMDataDistV2Test, Decoder_CopyAndPullBlocks) {
   EXPECT_EQ(llm_engine.DeallocateCache(prompt_kv_cache.cache_id), ge::SUCCESS);
 }
 
-TEST_F(LLMDataDistV2Test, RunModel) {
+TEST_F(LLMDatadistV2UTest, RunModel) {
   auto bs = 2;
   auto seq_len = 256;
   std::vector<std::vector<int64_t>>
@@ -372,7 +372,7 @@ TEST_F(LLMDataDistV2Test, RunModel) {
   EXPECT_EQ(llm_engine.RunModelDistribute(device_id_to_inputs, outputs), ge::SUCCESS);
 }
 
-TEST_F(LLMDataDistV2Test, RunModel_SPMD) {
+TEST_F(LLMDatadistV2UTest, RunModel_SPMD) {
   dlog_setlevel(0, 0, 1);
   auto bs = 2;
   auto seq_len = 256;
@@ -404,7 +404,7 @@ TEST_F(LLMDataDistV2Test, RunModel_SPMD) {
   EXPECT_EQ(model_id, 0U);
 }
 
-TEST_F(LLMDataDistV2Test, SafeFinalize) {
+TEST_F(LLMDatadistV2UTest, SafeFinalize) {
   ge::LlmEngineOptionBuilder builder;
   auto options = builder.Role(llm::RoleType::DECODER).NumStages(1).Build();
   llm::LLMDataDist llm_engine(0);
@@ -423,7 +423,7 @@ TEST_F(LLMDataDistV2Test, SafeFinalize) {
   llm::GeApi::GetInstance().SafeFinalize();
 }
 
-TEST_F(LLMDataDistV2Test, SwitchRoleFailed_OptionNotEnabled) {
+TEST_F(LLMDatadistV2UTest, SwitchRoleFailed_OptionNotEnabled) {
   ge::LlmEngineOptionBuilder builder;
   auto options = builder.Role(llm::RoleType::DECODER).NumStages(1).Build();
   llm::LLMDataDist llm_engine(0);
@@ -432,7 +432,7 @@ TEST_F(LLMDataDistV2Test, SwitchRoleFailed_OptionNotEnabled) {
   EXPECT_NE(llm_engine.SwitchRole("Decoder", {}), ge::SUCCESS);
 }
 
-TEST_F(LLMDataDistV2Test, SwitchRoleFailed_LackRequiredOption) {
+TEST_F(LLMDatadistV2UTest, SwitchRoleFailed_LackRequiredOption) {
   ge::LlmEngineOptionBuilder builder;
   auto options = builder.Role(llm::RoleType::DECODER).NumStages(1).Build();
   llm::LLMDataDist llm_engine(0);
@@ -442,7 +442,7 @@ TEST_F(LLMDataDistV2Test, SwitchRoleFailed_LackRequiredOption) {
   EXPECT_NE(llm_engine.SwitchRole("Prompt", {}), ge::SUCCESS);
 }
 
-TEST_F(LLMDataDistV2Test, SwitchRoleSuccess) {
+TEST_F(LLMDatadistV2UTest, SwitchRoleSuccess) {
   ge::LlmEngineOptionBuilder builder;
   auto options = builder.Role(llm::RoleType::DECODER).NumStages(1).Build();
   llm::LLMDataDist llm_engine(0);
@@ -459,7 +459,7 @@ TEST_F(LLMDataDistV2Test, SwitchRoleSuccess) {
   EXPECT_EQ(llm_engine.SwitchRole("Decoder", {}), ge::SUCCESS);
 }
 
-TEST_F(LLMDataDistV2Test, Init_WithDeviceIdAndRankId) {
+TEST_F(LLMDatadistV2UTest, Init_WithDeviceIdAndRankId) {
   ge::LlmEngineOptionBuilder builder;
   llm::LLMDataDist llm_engine(0);
   std::map<AscendString, AscendString> options {
@@ -471,7 +471,7 @@ TEST_F(LLMDataDistV2Test, Init_WithDeviceIdAndRankId) {
   EXPECT_EQ(llm_engine.LLMDataDistInitialize(options), ge::SUCCESS);
 }
 
-TEST_F(LLMDataDistV2Test, Init_WithDeviceId) {
+TEST_F(LLMDatadistV2UTest, Init_WithDeviceId) {
   ge::LlmEngineOptionBuilder builder;
   llm::LLMDataDist llm_engine(0);
   std::map<AscendString, AscendString> options {
@@ -482,7 +482,7 @@ TEST_F(LLMDataDistV2Test, Init_WithDeviceId) {
   EXPECT_EQ(llm_engine.LLMDataDistInitialize(options), ge::SUCCESS);
 }
 
-TEST_F(LLMDataDistV2Test, SwapBlocks) {
+TEST_F(LLMDatadistV2UTest, SwapBlocks) {
   ge::LlmEngineOptionBuilder builder;
   auto options = builder.Role(llm::RoleType::PROMPT).NumStages(1).Build();
 
@@ -520,7 +520,7 @@ TEST_F(LLMDataDistV2Test, SwapBlocks) {
   EXPECT_EQ(llm_engine.DeallocateCache(cached_tensors_2.cache_id), ge::SUCCESS);
 }
 
-TEST_F(LLMDataDistV2Test, SwapBlocksFailed) {
+TEST_F(LLMDatadistV2UTest, SwapBlocksFailed) {
   ge::LlmEngineOptionBuilder builder;
   auto options = builder.Role(llm::RoleType::PROMPT).NumStages(1).Build();
 
@@ -538,7 +538,7 @@ TEST_F(LLMDataDistV2Test, SwapBlocksFailed) {
   EXPECT_EQ(llm_engine.SwapBlocks(cached_tensors, cached_tensors, 123, 0, block_mapping), ge::LLM_DEVICE_OUT_OF_MEMORY);
 }
 
-TEST_F(LLMDataDistV2Test, SwapBlocksFailed1) {
+TEST_F(LLMDatadistV2UTest, SwapBlocksFailed1) {
   ge::LlmEngineOptionBuilder builder;
   auto options = builder.Role(llm::RoleType::PROMPT).NumStages(1).Build();
 

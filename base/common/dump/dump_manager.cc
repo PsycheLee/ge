@@ -9,13 +9,15 @@
 
 #include "common/dump/dump_manager.h"
 #include "common/ge_inner_attrs.h"
-
 #include "common/global_variables/diagnose_switch.h"
 #include "external/graph/types.h"
 #include "framework/common/debug/ge_log.h"
 #include "framework/common/debug/log.h"
 #include "framework/common/types.h"
 #include "mmpa/mmpa_api.h"
+#include "adump_api.h"
+#include "common/checker.h"
+#include "runtime/subscriber/global_dumper.h"
 
 namespace ge {
 namespace {
@@ -32,9 +34,70 @@ constexpr const char_t *const kReloadDumpFuncName = "Load";
 constexpr const char_t *const kUnloadDumpFuncName = "Unload";
 }  // namespace
 
+void DumpManager::ExceptionCallback(rtExceptionInfo *const exception_data) {
+  rtContext_t current_ctx = nullptr;
+  bool is_create = false;
+  GELOGI("exception callback, streamid=%u, taskid=%u", exception_data->streamid, exception_data->taskid);
+  if (rtCtxGetCurrent(&current_ctx) != RT_ERROR_NONE) {
+    GE_CHK_RT(rtCtxCreate(&current_ctx, RT_CTX_NORMAL_MODE, static_cast<int32_t>(exception_data->deviceid)));
+    is_create = true;
+  }
+  DumpManager::GetInstance().AddExceptionInfo(*exception_data);
+  gert::GlobalDumper::GetInstance()->AddExceptionInfo(*exception_data);
+  if (is_create) {
+    GE_CHK_RT(rtCtxDestroy(current_ctx));
+  }
+}
+
 DumpManager &DumpManager::GetInstance() {
   static DumpManager instance;
   return instance;
+}
+
+Status DumpManager::Init(const std::map<std::string, std::string> &run_options) {
+  Adx::DumpConfig config;
+  char_t record_path[MMPA_MAX_PATH]{};
+  if (((mmGetEnv(kEnvNpuCollectPath, &record_path[0U], static_cast<uint32_t>(MMPA_MAX_PATH)) == EN_OK) ||
+       (mmGetEnv(kExceptionDumpPath, &record_path[0U], static_cast<uint32_t>(MMPA_MAX_PATH)) == EN_OK)) &&
+      (record_path[0U] != '\0')) {
+    npu_collect_path_ = record_path;
+    GELOGI("get nup collect path: %s", npu_collect_path_.c_str());
+  }
+  std::string enable_exception_dump;
+  const auto iter = run_options.find(OPTION_EXEC_ENABLE_EXCEPTION_DUMP);
+  if (iter != run_options.end()) {
+    enable_exception_dump = iter->second;
+    GELOGI("get ge.exec.enable_exception_dump: %s", enable_exception_dump.c_str());
+  }
+
+  if (!npu_collect_path_.empty() || enable_exception_dump == "1") {
+    GE_CHK_RT_RET(rtRegTaskFailCallbackByModule("ExceptionDump", &ExceptionCallback));
+    l1_exception_dump_flag_ = true;
+    diagnoseSwitch::EnableExceptionDump();
+    GELOGI("L1 exception dump is enabled");
+    return SUCCESS;
+  }
+
+  // l0 exception, adump get ASCEND_WORK_PATH from env or use ./
+  if (enable_exception_dump == "2") {
+    config.dumpStatus = "on";
+    GE_ASSERT_TRUE((Adx::AdumpSetDumpConfig(Adx::DumpType::ARGS_EXCEPTION, config) == Adx::ADUMP_SUCCESS),
+                   "call AdumpSetDumpConfig to enable l0 exception dump failed");
+    l0_exception_dump_flag_ = true;
+    diagnoseSwitch::EnableLiteExceptionDump();
+    GELOGI("L0 exception dump is enabled");
+    return SUCCESS;
+  }
+  GELOGI("exception dump is not enabled");
+  return SUCCESS;
+}
+
+Status DumpManager::Finalize() {
+  l0_exception_dump_flag_ = false;
+  l1_exception_dump_flag_ = false;
+  npu_collect_path_.clear();
+  GELOGI("DumpManager Finalize.");
+  return SUCCESS;
 }
 
 Status DumpManager::RegisterCallBackFunc(const std::string &func,
