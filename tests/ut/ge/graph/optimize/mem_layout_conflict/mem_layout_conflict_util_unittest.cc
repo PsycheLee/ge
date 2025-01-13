@@ -138,4 +138,22 @@ TEST_F(UtestMemLayoutConflictUtil, Get_case_conflict_anchors_success) {
 
   EXPECT_TRUE(MemLayoutConflictUtil::IsCtrlNodeSubgraphExistMemConflictSymbol(graph));
 }
+
+TEST_F(UtestMemLayoutConflictUtil, HasNotSupportPhysicalMemoryRefreshNode_return_false) {
+  auto graph = MemConflictShareGraph::BuildUserOutAndNotSupportRefreshInByRefGraph();
+  auto hcombroadcast = graph->FindNode("hcombroadcast");
+  ASSERT_NE(hcombroadcast, nullptr);
+  auto a = graph->FindNode("a");
+  ASSERT_NE(a, nullptr);
+
+  NodeIndexIO node_a{a, 0, IOType::kOut};
+  NodeIndexIO node_hcom{hcombroadcast, 0, IOType::kIn};
+  SmallVector<AnchorAttribute, ATTR_BIT_MAX_LEN> type_a(ANCHOR_ATTR_NORMAL_OUTPUT);
+  SmallVector<AnchorAttribute, ATTR_BIT_MAX_LEN> type_b(ANCHOR_ATTR_UNSUPPORTED_ADDRESS_REFRESH_OPERATOR_INPUT);
+  GraphInfo graph_info;
+  graph_info.is_physical_memory_refreshable = true;
+  std::set<AnchorPtr> result;
+  CheckFuncContext context{node_a, node_hcom, 0, 0, type_a, type_b, {node_a, node_hcom}, graph_info, result};
+  EXPECT_FALSE(MemLayoutConflictUtil::HasNotSupportPhysicalMemoryRefreshNode(context));
+}
 } // namespace ge

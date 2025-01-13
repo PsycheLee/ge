@@ -361,7 +361,7 @@ bool MemLayoutConflictUtil::HasNotSupportPhysicalMemoryRefreshNode(const CheckFu
   if (!context.graph_info.is_physical_memory_refreshable) {
     return false;
   }
-  return IsPhysicalAddressRefreshable(context.node_a.node_) || IsPhysicalAddressRefreshable(context.node_b.node_);
+  return (!IsPhysicalAddressRefreshable(context.node_a.node_)) || (!IsPhysicalAddressRefreshable(context.node_b.node_));
 }
 
 bool MemLayoutConflictUtil::IsStaticGraph(const ge::ComputeGraphPtr &graph) {
