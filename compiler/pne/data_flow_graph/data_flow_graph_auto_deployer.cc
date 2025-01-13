@@ -506,6 +506,42 @@ Status DataFlowGraphAutoDeployer::GetSortedLogicDeviceIds(const std::string &ori
   return SUCCESS;
 }
 
+Status DataFlowGraphAutoDeployer::GetDeployLogicDeviceForInvoke(
+    std::map<std::string, std::pair<std::string, std::string>> &deploy_logic_device_map,
+    std::map<std::string, std::vector<std::string>> &invoke_deploy_map,
+    const std::vector<CompileConfigJson::InvokeDeployInfo> &invoke_deploy_infos,
+    const std::string &flow_node_name, const bool dynamic_schedule_enable) {
+  for (const auto &invoke_node : invoke_deploy_infos) {
+    auto &invoke_deploy_device = deploy_logic_device_map[invoke_node.invoke_name];
+    if (invoke_node.logic_device_list.empty() && !invoke_node.redundant_logic_device_list.empty()) {
+      GELOGE(FAILED, "invoke_name[%s] config error for setting redundant dev without logic device list.",
+             invoke_node.invoke_name.c_str());
+      return FAILED;
+    }
+    if (!invoke_node.deploy_info_file.empty() && !invoke_node.logic_device_list.empty()) {
+      GELOGE(FAILED, "invoke_name[%s] config error for setting logic device list and deploy path at the same time.",
+             invoke_node.invoke_name.c_str());
+      return FAILED;
+    }
+    if (!invoke_node.deploy_info_file.empty()) {
+      invoke_deploy_device.first = kDeployInfoFile;
+      invoke_deploy_device.second = invoke_node.deploy_info_file;
+    } else {
+      invoke_deploy_device.first = invoke_node.logic_device_list.empty() ? "" : invoke_node.logic_device_list;
+      if (dynamic_schedule_enable) {
+        invoke_deploy_device.second = invoke_node.redundant_logic_device_list.empty() ? "" :
+                                      invoke_node.redundant_logic_device_list;
+        if (!invoke_node.redundant_logic_device_list.empty()) {
+          invoke_deploy_device.first.append(",");
+          invoke_deploy_device.first.append(invoke_deploy_device.second);
+        }
+      }
+    }
+    invoke_deploy_map[flow_node_name].emplace_back(invoke_node.invoke_name);
+  }
+  return SUCCESS;
+}
+
 Status DataFlowGraphAutoDeployer::GetDeployLogicDeviceFromBatchInfo(
     std::map<std::string, std::pair<std::string, std::string>> &deploy_logic_device_map,
     std::set<std::string> &logic_device_ids,
@@ -530,18 +566,9 @@ Status DataFlowGraphAutoDeployer::GetDeployLogicDeviceFromBatchInfo(
           deploy_logic_device.first.append(deploy_logic_device.second);
         }
       }
-      for (const auto &invoke_node : batch_deploy_info.invoke_deploy_infos) {
-        auto &invoke_deploy_device = deploy_logic_device_map[invoke_node.invoke_name];
-        if (!invoke_node.deploy_info_file.empty()) {
-          invoke_deploy_device.first = kDeployInfoFile;
-          invoke_deploy_device.second = invoke_node.deploy_info_file;
-        } else {
-          invoke_deploy_device.first = invoke_node.logic_device_list.empty() ? "" : invoke_node.logic_device_list;
-          invoke_deploy_device.second = invoke_node.redundant_logic_device_list.empty() ? "" :
-                                        invoke_node.redundant_logic_device_list;
-        }
-        invoke_deploy_map[flow_node].emplace_back(invoke_node.invoke_name);
-      }
+      GE_CHK_STATUS_RET(GetDeployLogicDeviceForInvoke(deploy_logic_device_map, invoke_deploy_map,
+                        batch_deploy_info.invoke_deploy_infos, flow_node, dynamic_schedule_enable),
+                        "GetDeployLogicDeviceForInvoke failed for node[%s].", flow_node.c_str());
     }
   }
   return SUCCESS;
@@ -712,15 +739,21 @@ Status DataFlowGraphAutoDeployer::UpdateFlowNodeSubGraphDeployInfo(const OpDescP
 Status DataFlowGraphAutoDeployer::UpdateFlowNodeSubGraphDeployInfo(const OpDescPtr &flow_node_op_desc,
                                                                    const DataFlowGraph &graph,
                                                                    bool is_redundant) {
+  std::string logic_device_list;
+  std::string redundant_logic_device_list;
+  (void)AttrUtils::GetStr(flow_node_op_desc, ATTR_NAME_LOGIC_DEV_ID, logic_device_list);
+  (void)AttrUtils::GetStr(flow_node_op_desc, ATTR_NAME_REDUNDANT_LOGIC_DEV_ID, redundant_logic_device_list);
+
   std::string attr_name = ATTR_NAME_LOGIC_DEV_ID;
+  std::string logic_device_id = logic_device_list;
   if (is_redundant) {
     attr_name = ATTR_NAME_REDUNDANT_LOGIC_DEV_ID;
+    logic_device_id = redundant_logic_device_list;
   }
 
-  std::string logic_device_id;
   std::map<std::string, std::string> invoke_key_to_subgraph_name;
   std::vector<std::string> subgraph_deploy_infos;
-  if ((!AttrUtils::GetStr(flow_node_op_desc, attr_name, logic_device_id)) || logic_device_id.empty()) {
+  if (logic_device_id.empty()) {
     GELOGD("flow node[%s] has not set logic device id, no need update, redundant flag[%d].",
       flow_node_op_desc->GetName().c_str(), static_cast<int32_t>(is_redundant));
     return SUCCESS;
@@ -761,7 +794,10 @@ Status DataFlowGraphAutoDeployer::UpdateFlowNodeSubGraphDeployInfo(const OpDescP
              static_cast<int32_t>(is_redundant));
     }
     if (!is_host && graph.IsInvokedGraph(subgraph->GetName())) {
-      // parent graph should be single instance
+      const auto logic_dev_ids = StringUtils::Split(logic_device_list, ',');
+      const auto redundant_logic_dev_ids = StringUtils::Split(redundant_logic_device_list, ',');
+      const auto logic_dev_num = redundant_logic_device_list.empty() ? logic_dev_ids.size()
+                                 : logic_dev_ids.size() - redundant_logic_dev_ids.size();
       std::string subgraph_deploy_info = "";
       const auto &invoke_key = graph.GetInvokedGraphKey(subgraph->GetName());
       const auto &usr_invoke_key = graph.GetInvokedKeyOriginName(invoke_key);
@@ -769,9 +805,9 @@ Status DataFlowGraphAutoDeployer::UpdateFlowNodeSubGraphDeployInfo(const OpDescP
       if (iter != invoke_key_to_subgraph_name.end()) {
         subgraph_deploy_info = iter->second;
       }
-      GE_CHK_STATUS_RET(HandleInvokedSubgraph(subgraph, flow_node_op_desc->GetName(), subgraph_deploy_info,
-                        is_redundant, assign_logic_device_id), "handle subgraph [%s] deploy info failed",
-                        subgraph->GetName().c_str());
+      GE_CHK_STATUS_RET(HandleInvokedSubgraph(subgraph, logic_dev_num, subgraph_deploy_info,
+                        is_redundant, assign_logic_device_id), "handle subgraph [%s] deploy info failed for node[%s]",
+                        subgraph->GetName().c_str(), flow_node_op_desc->GetName().c_str());
     }
     GE_CHK_BOOL_RET_STATUS(AttrUtils::SetStr(subgraph, attr_name, assign_logic_device_id), FAILED,
                            "set attr[%s] to subgraph[%s] failed", attr_name.c_str(),
@@ -782,13 +818,12 @@ Status DataFlowGraphAutoDeployer::UpdateFlowNodeSubGraphDeployInfo(const OpDescP
   return SUCCESS;
 }
 
-Status DataFlowGraphAutoDeployer::HandleInvokedSubgraph(const ComputeGraphPtr &subgraph, const std::string &op_name,
+Status DataFlowGraphAutoDeployer::HandleInvokedSubgraph(const ComputeGraphPtr &subgraph, const size_t logic_dev_num,
                                                         const std::string &subgraph_deploy_info, bool is_redundant,
                                                         std::string &assign_logic_device_id) {
-  const auto logic_dev_ids = StringUtils::Split(assign_logic_device_id, ',');
   bool is_data_flow_graph = false;
   (void)AttrUtils::GetBool(subgraph, dflow::ATTR_NAME_IS_DATA_FLOW_GRAPH, is_data_flow_graph);
-  if (is_data_flow_graph && (logic_dev_ids.size() > 1)) {
+  if (is_data_flow_graph && (logic_dev_num > 1)) {
     GELOGE(FAILED, "Subgraph[%s]'s parent node could not config multi instances", subgraph->GetName().c_str());
     return FAILED;
   }
@@ -811,9 +846,12 @@ Status DataFlowGraphAutoDeployer::HandleInvokedSubgraph(const ComputeGraphPtr &s
   if (is_expand && !is_redundant) {
     assign_logic_device_id = resolved_logic_device_id_list;
     const auto nn_logic_dev_ids = StringUtils::Split(resolved_logic_device_id_list, ',');
-    if (!is_data_flow_graph && (logic_dev_ids.size() != nn_logic_dev_ids.size())) {
-      GELOGE(FAILED, "Parent node[%s] config nn[%s] num is not equal to parent flow node num",
-             op_name.c_str(), subgraph->GetName().c_str());
+    const auto nn_redundant_logic_dev_ids = StringUtils::Split(resolved_redundant_logic_device_id_list, ',');
+    const auto nn_logic_dev_num = resolved_redundant_logic_device_id_list.empty() ? nn_logic_dev_ids.size()
+                                  : nn_logic_dev_ids.size() - nn_redundant_logic_dev_ids.size();
+    if (!is_data_flow_graph && (logic_dev_num != nn_logic_dev_num)) {
+      GELOGE(FAILED, "Config nn[%s]'s instance num is not equal to parent flow node's instance num",
+             subgraph->GetName().c_str());
       return FAILED;
     }
   } else if (is_expand && is_redundant) {
