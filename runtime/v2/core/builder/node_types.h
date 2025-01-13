@@ -136,13 +136,15 @@ inline bool IsModelOutZeroCopyEnabledAllocNode(const char *const node_type) {
 
 inline bool IsAllocNode(const char *const node_type) {
   static std::vector<const char *> kAllocKernels = {"AllocMemory",   "AllocMemHbm",     "AllocMemHost",
-                                                    "AllocBatchHbm", "AllocateFftsMem", "AllocateBatchFftsMems"};
+                                                    "AllocBatchHbm", "AllocateFftsMem", "AllocateBatchFftsMems",
+                                                    "AllocFixedFeatureMemory"};
   auto func = [&node_type](const char *const type) { return (strcmp(node_type, type) == 0); };
   return std::any_of(kAllocKernels.begin(), kAllocKernels.end(), func);
 }
 inline bool IsFreeNode(const char *const node_type) {
   static std::vector<const char *> kFreeKernels = {"FreeMemory",       "FreeMemHbm",  "FreeBatchHbm",
-                                                   "FreeTensorMemory", "FreeFftsMem", "FreeBatchFftsMems"};
+                                                   "FreeTensorMemory", "FreeFftsMem", "FreeBatchFftsMems",
+                                                   "FreeFixedFeatureMemory"};
   auto func = [&node_type](const char *const type) { return (strcmp(node_type, type) == 0); };
   return std::any_of(kFreeKernels.begin(), kFreeKernels.end(), func);
 }

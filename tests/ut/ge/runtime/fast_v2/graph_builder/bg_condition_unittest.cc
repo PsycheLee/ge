@@ -771,6 +771,54 @@ TEST_F(ConditionUT, If_InnerDataWithGuarderOutside) {
   EXPECT_EQ(guarder_type_outside, "FreeMemory");
 }
 
+TEST_F(ConditionUT, If_InnerDataWithGuarderOutside_FreeFixedFeatureMemory) {
+  auto data0 = ValueHolder::CreateFeed(0);
+  auto data1 = ValueHolder::CreateFeed(1);
+  ValueHolder::CreateVoidGuarder("FreeFixedFeatureMemory", data1, {});
+
+  auto holder = If<ValueHolder>(
+      data0,
+      [&]() -> std::vector<ValueHolderPtr> {
+        auto foo1 = ValueHolder::CreateSingleDataOutput("Foo", {data1});
+        return {foo1, data1};
+      },
+      [&]() -> std::vector<ValueHolderPtr> {
+        auto bar1 = ValueHolder::CreateSingleDataOutput("Bar", {data1});
+        return {bar1, data1};
+      });
+
+  auto frame = ValueHolder::PopGraphFrame(holder, {});
+  ASSERT_NE(frame, nullptr);
+  auto graph = frame->GetExecuteGraph().get();
+  ASSERT_NE(graph, nullptr);
+
+  auto if_node = ge::ExecuteGraphUtils::FindFirstNodeMatchType(graph, "If");
+  ASSERT_NE(if_node, nullptr);
+
+  // else graph
+  auto else_graph = ge::FastNodeUtils::GetSubgraphFromNode(if_node, 2);
+  ASSERT_NE(else_graph, nullptr);
+  ASSERT_EQ(ExeGraphSummaryChecker(else_graph)
+                .StrictAllNodeTypes({{"InnerData", 1}, {"Bar", 1}, {"IdentityAddr", 1}, {"InnerNetOutput", 1}}),
+            "success");
+  ASSERT_EQ(FastNodeTopoChecker(ge::ExecuteGraphUtils::FindFirstNodeMatchType(else_graph, "InnerNetOutput"))
+                .InChecker()
+                .DataFromByType("Bar")
+                .DataFromByType("InnerData")
+                .Result(),
+            "success");
+  ASSERT_EQ(FastNodeTopoChecker(ge::ExecuteGraphUtils::FindFirstNodeMatchType(else_graph, "InnerNetOutput"))
+                .InChecker()
+                .DataFromByType("IdentityAddr")
+                .DataFromByType("InnerData")
+                .Result(),
+            "success");
+  auto inner_data = ge::ExecuteGraphUtils::FindFirstNodeMatchType(else_graph, "InnerData");
+  std::string guarder_type_outside;
+  (void) ge::AttrUtils::GetStr(inner_data->GetOpDescBarePtr(), kNodeWithGuarderOutside, guarder_type_outside);
+  EXPECT_EQ(guarder_type_outside, "FreeFixedFeatureMemory");
+}
+
 TEST_F(ConditionUT, If_InnerDataWithGuarderOutside_With_Subgraph_Nesting) {
   auto data0 = ValueHolder::CreateFeed(0);
   auto data1 = ValueHolder::CreateFeed(1);
