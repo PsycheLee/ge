@@ -595,19 +595,17 @@ std::string GeneralSolverGen::GetWeightedDiff(FuncType func_type) {
   }
   for (const auto &pair : buffer_cost_) {
     idx = std::to_string(leq_map_[pair.first]);
-    implCodes_ += "    double " + pair.first + "_cost = GetSmooth" + pair.first + "Cost(vars);\n";
     if (func_type == FuncType::LEQ) {
-      implCodes_ += "    " + pair.first + "_cost *= weight[" + idx + "] > 0 ? weight[" + idx + "] : 0;\n";
+      implCodes_ += "    double " + pair.first + "_cost = weight[" + idx + "] > 0 ? " + "GetSmooth" + pair.first + "Cost(vars) * weight[" + idx + "] : 0;\n";
     } else {
-      implCodes_ += "    " + pair.first + "_cost *= weight[" + idx + "] < 0 ? weight[" + idx + "] : 0;\n";
+      implCodes_ += "    double " + pair.first + "_cost = weight[" + idx + "] < 0 ? " + "GetSmooth" + pair.first + "Cost(vars) * weight[" + idx + "] : 0;\n";
     }
     ret_exprs.emplace_back(pair.first + "_cost");
   }
   if (func_type == FuncType::LEQ) {
     for (const auto &pair : leq_cost_) {
       idx = std::to_string(leq_map_[pair.first]);
-      implCodes_ += "    double " + pair.first + " = " + GetSmoothString(pair.second->Str()) + ";\n";
-      implCodes_ += "    " + pair.first + " *= weight[" + idx + "] > 0 ? weight[" + idx + "] : 0;\n";
+        implCodes_ += "    double " + pair.first + " = weight[" + idx + "] > 0 ? " + GetSmoothString(pair.second->Str()) + " * weight[" + idx + "] : 0;\n";
       ret_exprs.emplace_back(pair.first);
     }
   }
