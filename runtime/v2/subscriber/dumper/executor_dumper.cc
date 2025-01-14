@@ -558,14 +558,13 @@ ge::Status ExecutorDumper::InitByGraphType(SubExeGraphType type) {
 }
 
 void ExecutorDumper::LoadDumpTaskForDavinciModels(const bool dump_enable) const {
-  if (!ge::DumpManager::GetInstance().CheckIfAclDumpOpen()) {
-    return;
-  }
   const auto execution_data = static_cast<const ExecutionData *>(
       extend_info_->executor->GetExeGraphExecutor(kMainExeGraph)->GetExecutionData());
-  if (execution_data == nullptr) {
+  if (!has_davinci_models_ || execution_data == nullptr) {
     return;
   }
+
+  const auto &dump_properties = ge::DumpManager::GetInstance().GetDumpProperties(session_id_);
   for (size_t i = 0UL; i < execution_data->base_ed.node_num; ++i) {
     auto kernel_context = reinterpret_cast<KernelContext *>(&execution_data->base_ed.nodes[i]->context);
     const auto kernel_extend_info = static_cast<const KernelExtendInfo *>(kernel_context->GetKernelExtend());
@@ -575,23 +574,16 @@ void ExecutorDumper::LoadDumpTaskForDavinciModels(const bool dump_enable) const 
 
     GELOGI("[Dumper] Recognize davinci model in rt2, dump_enable %d.", dump_enable);
     auto davinci_model = kernel_context->MutableInputPointer<ge::DavinciModel>(
-      static_cast<int32_t>(gert::kernel::InputsCommon::kDavinciModel));
+        static_cast<int32_t>(gert::kernel::InputsCommon::kDavinciModel));
     if (davinci_model == nullptr) {
       continue;
     }
-
-    // reload task when set dump, unload task when finalize dump
-    const auto &dump_properties = ge::DumpManager::GetInstance().GetDumpProperties(session_id_);
     davinci_model->SetDumpProperties(dump_properties);
     dump_enable ? davinci_model->ReLoadDumpInfo() : davinci_model->UnloadDumpInfo();
   }
 }
 
 bool ExecutorDumper::IsDavinciModelExist() const {
-  if (!ge::DumpManager::GetInstance().CheckIfAclDumpOpen()) {
-    GELOGI("[Dumper] acl dump is not open.");
-    return false;
-  }
   const auto execution_data = static_cast<const ExecutionData *>(
       extend_info_->executor->GetExeGraphExecutor(kMainExeGraph)->GetExecutionData());
   if (execution_data == nullptr) {
@@ -647,10 +639,13 @@ ExecutorDumper::ExecutorDumper(const std::shared_ptr<const SubscriberExtendInfo>
     GELOGE(ge::FAILED, "Exe graph is nullptr, dumper will do nothing.");
     return;
   }
-  if (IsDavinciModelExist()) { // only davinci_model need to do op_mapping_info load/unload
+
+  has_davinci_models_ = IsDavinciModelExist();
+  if (has_davinci_models_) {  // only davinci_model need to do op_mapping_info load/unload
     GlobalDumper::GetInstance()->RegisterHandler(this, {this, ExecutorDumper::OnExecutorDumperSwitch});
     is_dumper_switch_reg_ = true;
   }
+
   if (global_dumper_->IsEnableSubscribeDump()) {
     if (Init() != ge::SUCCESS) {
       GELOGE(ge::FAILED, "Init dumper failed, dumper does nothing.");
@@ -1279,57 +1274,62 @@ ge::Status ExecutorDumper::OnUpdateDumpUnit(ExecutorEvent event, const Node &nod
 
 ge::Status ExecutorDumper::DumpOpDebug() {
   const auto &dump_properties = ge::DumpManager::GetInstance().GetDumpProperties(session_id_);
-  if (dump_properties.IsOpDebugOpen()) {
-    GELOGD("OpDebug is open in RT2.0");
-    const uint32_t op_debug_mode = dump_properties.GetOpDebugMode();
-    for (size_t i = 0U; i < streams_->GetSize(); ++i) {
-      auto rt_stream = *(reinterpret_cast<const rtStream_t *>(streams_->GetData()) + i);
-      auto data_dumper = std::make_shared<ge::DataDumper>(nullptr);
-      data_dumpers_.emplace_back(data_dumper);
-      auto op_debug_register = std::make_shared<ge::OpdebugRegister>();
-      op_debug_registers_.emplace_back(op_debug_register);
-      GE_CHK_STATUS_RET(op_debug_register->RegisterDebugForStream(rt_stream, op_debug_mode, *data_dumper));
-
-      data_dumper->SetDumpProperties(dump_properties);
-      data_dumper->SetModelName(extend_info_->model_name);
-      data_dumper->SetModelId(extend_info_->model_id);
-      GELOGD("[Overflow][Dumper]model name[%s], model id[%u].", extend_info_->model_name.c_str(),
-             extend_info_->model_id);
-      int32_t device_id = 0;
-      GE_CHK_RT_RET(rtGetDevice(&device_id));
-      GE_ASSERT_TRUE(device_id >= 0);
-      data_dumper->SetDeviceId(static_cast<uint32_t>(device_id));
-
-      if (IsSingleOpScene()) {
-        data_dumper->SetSingleOpDebug();
-      } else {
-        data_dumper->SetLoopAddr(global_step_addr_, 0U, 0U);
-      }
-
-      GE_CHK_STATUS_RET(data_dumper->LoadDumpInfo(), "[Invoke][LoadDumpInfo] failed in hybrid engine, model_id = %u.",
-                        extend_info_->model_id);
-    }
-    is_op_debug_reg_ = true;
-    GE_ASSERT_TRUE(data_dumpers_.size() == streams_->GetSize());
-    GE_ASSERT_TRUE(op_debug_registers_.size() == streams_->GetSize());
-    GELOGD("Dump op debug SUCCESS in RT2.0");
+  if (!dump_properties.IsOpDebugOpen()) {
+    return ge::SUCCESS;
   }
+
+  GELOGD("OpDebug is open in RT2.0");
+  LoadDumpTaskForDavinciModels(true);
+  const uint32_t op_debug_mode = dump_properties.GetOpDebugMode();
+  for (size_t i = 0U; i < streams_->GetSize(); ++i) {
+    auto rt_stream = *(reinterpret_cast<const rtStream_t *>(streams_->GetData()) + i);
+    auto data_dumper = std::make_shared<ge::DataDumper>(nullptr);
+    data_dumpers_.emplace_back(data_dumper);
+    auto op_debug_register = std::make_shared<ge::OpdebugRegister>();
+    op_debug_registers_.emplace_back(op_debug_register);
+    GE_CHK_STATUS_RET(op_debug_register->RegisterDebugForStream(rt_stream, op_debug_mode, *data_dumper));
+
+    data_dumper->SetDumpProperties(dump_properties);
+    data_dumper->SetModelName(extend_info_->model_name);
+    data_dumper->SetModelId(extend_info_->model_id);
+    GELOGD("[Overflow][Dumper]model name[%s], model id[%u].", extend_info_->model_name.c_str(), extend_info_->model_id);
+    int32_t device_id = 0;
+    GE_CHK_RT_RET(rtGetDevice(&device_id));
+    GE_ASSERT_TRUE(device_id >= 0);
+    data_dumper->SetDeviceId(static_cast<uint32_t>(device_id));
+
+    if (IsSingleOpScene()) {
+      data_dumper->SetSingleOpDebug();
+    } else {
+      data_dumper->SetLoopAddr(global_step_addr_, 0U, 0U);
+    }
+
+    GE_CHK_STATUS_RET(data_dumper->LoadDumpInfo(), "[Invoke][LoadDumpInfo] failed in hybrid engine, model_id = %u.",
+                      extend_info_->model_id);
+  }
+  is_op_debug_reg_ = true;
+  GE_ASSERT_TRUE(data_dumpers_.size() == streams_->GetSize());
+  GE_ASSERT_TRUE(op_debug_registers_.size() == streams_->GetSize());
+  GELOGD("Dump op debug SUCCESS in RT2.0");
   return ge::SUCCESS;
 }
 
 ge::Status ExecutorDumper::ClearDumpOpDebug() {
-  if (is_op_debug_reg_) {
-    GE_ASSERT_TRUE(streams_->GetSize() == data_dumpers_.size());
-    GE_ASSERT_TRUE(op_debug_registers_.size() == streams_->GetSize());
-    for (size_t i = 0U; i < streams_->GetSize(); ++i) {
-      auto rt_stream = *(reinterpret_cast<const rtStream_t *>(streams_->GetData()) + i);
-      op_debug_registers_[i]->UnregisterDebugForStream(rt_stream);
-      if (!IsDavinciModelExist()) {
-        // Unload dump info by model_id when there is no static subgraph in model
-        GE_ASSERT_SUCCESS(data_dumpers_[i]->UnloadDumpInfoByModel(extend_info_->model_id));
-      }
-    }
+  if (!is_op_debug_reg_) {
+    return ge::SUCCESS;
   }
+
+  LoadDumpTaskForDavinciModels(false);
+  GE_ASSERT_TRUE(streams_->GetSize() == data_dumpers_.size());
+  GE_ASSERT_TRUE(op_debug_registers_.size() == streams_->GetSize());
+  for (size_t i = 0U; i < streams_->GetSize(); ++i) {
+    auto rt_stream = *(reinterpret_cast<const rtStream_t *>(streams_->GetData()) + i);
+    op_debug_registers_[i]->UnregisterDebugForStream(rt_stream);
+    // Unload dump info by model_id when there is no static subgraph in model
+    GE_ASSERT_SUCCESS(data_dumpers_[i]->UnloadDumpInfoByModel(extend_info_->model_id));
+  }
+  data_dumpers_.clear();
+  op_debug_registers_.clear();
   return ge::SUCCESS;
 }
 
@@ -1360,8 +1360,6 @@ ge::Status ExecutorDumper::OverflowDump(const Node *node, ExecutorEvent event) {
     ClearDumpUnits();
     CountIterNum();
     GE_ASSERT_SUCCESS(ClearDumpOpDebug());
-    data_dumpers_.clear();
-    op_debug_registers_.clear();
   }
   return ge::SUCCESS;
 }

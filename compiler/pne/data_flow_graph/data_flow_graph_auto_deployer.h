@@ -28,6 +28,11 @@ class DataFlowGraphAutoDeployer {
                                     bool &dynamic_schedule_enable,
                                     std::map<std::string, std::vector<std::string>> &invoke_deploy_map,
                                     const std::string &deploy_info_path);
+  static Status GetDeployLogicDeviceForInvoke(
+    std::map<std::string, std::pair<std::string, std::string>> &deploy_logic_device_map,
+    std::map<std::string, std::vector<std::string>> &invoke_deploy_map,
+    const std::vector<CompileConfigJson::InvokeDeployInfo> &invoke_deploy_infos,
+    const std::string &flow_node_name, const bool dynamic_schedule_enable);
   static Status GetDeployLogicDeviceFromBatchInfo(
       std::map<std::string, std::pair<std::string, std::string>> &deploy_logic_device_map,
       std::set<std::string> &logic_device_ids,
@@ -69,7 +74,7 @@ class DataFlowGraphAutoDeployer {
   static Status GetInvokeDeployInfos(const std::vector<std::string> &invoke_names,
                     const std::map<std::string, std::pair<std::string, std::string>> &deploy_logic_device_map,
                     std::vector<std::string> &invoke_deploy_infos);
-  static Status HandleInvokedSubgraph(const ComputeGraphPtr &subgraph, const std::string &op_name,
+  static Status HandleInvokedSubgraph(const ComputeGraphPtr &subgraph, const size_t logic_dev_num,
                                       const std::string &subgraph_deploy_info, bool is_redundant,
                                       std::string &assign_logic_device_id);
 };

@@ -1471,15 +1471,17 @@ TEST_F(DataFlowGraphTest, Build_with_deploy_info_invoke_df) {
   std::ofstream json_file(file_name);
   std::string content = R"(
       {
+        "dynamic_schedule_enable": true,
         "batch_deploy_info": [
           {
             "flow_node_list":["node0"],
             "logic_device_list":"0:0:0:0",
+            "redundant_logic_device_list":"0:0:1~2:0",
             "invoke_list":[
               {
                 "invoke_name":"invoke_flow_graph_key",
-                "logic_device_list":"0:0:0:0",
-                "redundant_logic_device_list":"0:0:1:0"
+                "logic_device_list":"0:0:1:0",
+                "redundant_logic_device_list":"0:0:2:0"
               }
             ]
           }
@@ -1502,6 +1504,47 @@ TEST_F(DataFlowGraphTest, Build_with_deploy_info_invoke_df) {
   session.AddGraph(1, graph, graph_options);
   auto ret = session.BuildGraph(1, inputs);
   ASSERT_EQ(ret, SUCCESS);
+  remove(file_name);
+}
+
+TEST_F(DataFlowGraphTest, Build_with_deploy_info_invoke_df_error) {
+  constexpr const char *file_name = "./st_data_flow_deploy_info.json";
+  std::ofstream json_file(file_name);
+  std::string content = R"(
+      {
+        "dynamic_schedule_enable": true,
+        "batch_deploy_info": [
+          {
+            "flow_node_list":["node0"],
+            "logic_device_list":"0:0:0~1:0",
+            "redundant_logic_device_list":"0:0:2~3:0",
+            "invoke_list":[
+              {
+                "invoke_name":"invoke_flow_graph_key",
+                "deploy_info_file":"./data_flow_deploy_info_df.json",
+                "redundant_logic_device_list":"0:0:2:0"
+              }
+            ]
+          }
+        ]
+      })";
+  json_file << content << std::endl;
+  json_file.close();
+
+  mock_handle = (void *)0xffffffff;
+  std::map<std::string, std::string> options_runtime;
+  ASSERT_EQ(ExecutionRuntime::InitHeterogeneousRuntime(options_runtime), SUCCESS);
+  ge::ProcessNodeEngineRegisterar udf_engine_register __attribute__((unused)) (
+      PNE_ID_UDF, []() -> ::ge::ProcessNodeEngine * { return new (std::nothrow) ge::UdfProcessNodeEngine(); });
+  auto g1 = BuildFlowGraphWithUdfCallFlowGraph();
+  auto graph = GraphUtilsEx::CreateGraphFromComputeGraph(g1);
+  map<AscendString, AscendString> session_options = {};
+  map<AscendString, AscendString> graph_options = {{"ge.experiment.data_flow_deploy_info_path", file_name}};
+  std::vector<InputTensorInfo> inputs;
+  Session session(session_options);
+  session.AddGraph(1, graph, graph_options);
+  auto ret = session.BuildGraph(1, inputs);
+  ASSERT_NE(ret, SUCCESS);
   remove(file_name);
 }
 

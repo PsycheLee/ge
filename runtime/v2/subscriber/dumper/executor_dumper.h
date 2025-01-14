@@ -262,6 +262,7 @@ private:
   bool is_op_debug_reg_;
   bool is_dumper_switch_reg_{false};
   uintptr_t global_step_addr_{0U};
+  bool has_davinci_models_{false};
 };
 }  // namespace gert
 #endif
