@@ -448,7 +448,8 @@ TEST_F(UTEST_TaskBuilder, fill_taskdef_after_gentask_1)
   ge::NodePtr node = CreateNormalNode(1);
   domi::TaskDef task_def = {};
   task_def.set_type(static_cast<uint32_t>(RT_MODEL_TASK_ALL_KERNEL));
-  Status status = task_builder.FillTaskDefAfterGenTask(node->GetOpDesc(), task_def);
+  std::string args_format = "";
+  Status status = task_builder.FillTaskDefAfterGenTask(node->GetOpDesc(), task_def, args_format);
   EXPECT_EQ(status, ACL_ERROR_RT_PARAM_INVALID);
 }
 
@@ -459,7 +460,8 @@ TEST_F(UTEST_TaskBuilder, fill_taskdef_after_gentask_2)
   FillNodeParaType(node);
   domi::TaskDef task_def = {};
   task_def.set_type(static_cast<uint32_t>(RT_MODEL_TASK_ALL_KERNEL));
-  Status status = task_builder.FillTaskDefAfterGenTask(node->GetOpDesc(), task_def);
+  std::string args_format = "";
+  Status status = task_builder.FillTaskDefAfterGenTask(node->GetOpDesc(), task_def, args_format);
   EXPECT_EQ(status, fe::SUCCESS);
 }
 
