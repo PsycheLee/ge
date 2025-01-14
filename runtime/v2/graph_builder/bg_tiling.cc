@@ -346,7 +346,7 @@ ValueHolderPtr GetOrCreateTilingFunc(const std::string &type_str, ge::OppImplVer
 
 // 0130前整改此函数，Tiling输入拆分为公共输入和FwkData两部分
 void BuildTilingInputs(const ge::NodePtr &node, std::vector<ValueHolderPtr> &tiling_input,
-                       LoweringGlobalData &global_data, const bool is_cacheable) {
+                       LoweringGlobalData &global_data, const bool is_cacheable, const size_t &data_dependency) {
   std::string type;
   if (ge::GetOriginalType(node, type) != ge::SUCCESS) {
     GELOGE(ge::FAILED, "Failed to get original type from %s(%s).", node->GetName().c_str(), node->GetType().c_str());
@@ -355,7 +355,11 @@ void BuildTilingInputs(const ge::NodePtr &node, std::vector<ValueHolderPtr> &til
   // 调用处保证不为空
   ge::OppImplVersion opp_impl_version = node->GetOpDesc()->GetOppImplVersion();
   const auto tiling_func = GetOrCreateTilingFunc(type, opp_impl_version, global_data);
-  AppendTilingFrameworkData(tiling_input, {tiling_func}, is_cacheable);
+  std::vector<ValueHolderPtr> fwk_data_inputs = {tiling_func};
+  if (is_cacheable) {
+    fwk_data_inputs.emplace_back(bg::ValueHolder::CreateConst(&data_dependency, sizeof(data_dependency)));
+  }
+  AppendTilingFrameworkData(tiling_input, fwk_data_inputs, is_cacheable);
 }
 
 ge::Status BuildTilingAppendMemCheckArgsSize(const ge::NodePtr &node, const std::string &args_format_str,
@@ -596,11 +600,12 @@ std::vector<ValueHolderPtr> Tiling(const ge::NodePtr &node, const std::vector<Va
     tiling_input.emplace_back(compile_info);
     tiling_input.emplace_back(platform_info);
     std::vector<ValueHolderPtr> tiling_ret;
-    if (TilingCacheUtils::IsTilingCacheEnabled() && TilingCacheUtils::IsOpSupportTilingCache(node, global_data)) {
-      BuildTilingInputs(node, tiling_input, global_data, true);
+    size_t data_dependency = 0U;
+    if (TilingCacheUtils::IsOpSupportTilingCache(node, global_data, data_dependency)) {
+      BuildTilingInputs(node, tiling_input, global_data, true, data_dependency);
       tiling_ret = ValueHolder::CreateDataOutput("CacheableTiling", tiling_input, TilingContext::kOutputNum);
     } else {
-      BuildTilingInputs(node, tiling_input, global_data, false);
+      BuildTilingInputs(node, tiling_input, global_data, false, 0U);
       tiling_ret = ValueHolder::CreateDataOutput("Tiling", tiling_input, TilingContext::kOutputNum);
     }
 
@@ -642,7 +647,7 @@ std::vector<ValueHolderPtr> FallibleTiling(const ge::NodePtr &node, const std::v
     tiling_input.insert(tiling_input.cend(), output_shapes.cbegin(), output_shapes.cend());
     tiling_input.emplace_back(compile_info);
     tiling_input.emplace_back(platform_info);
-    BuildTilingInputs(node, tiling_input, global_data, false);
+    BuildTilingInputs(node, tiling_input, global_data, false, 0U);
     auto tiling_ret = ValueHolder::CreateDataOutput("FallibleTiling", tiling_input, TilingContext::kFallibleOutputNum);
 
     std::vector<ValueHolderPtr> input_vec;

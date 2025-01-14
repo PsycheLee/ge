@@ -53,6 +53,10 @@ void HashBuffer::AddParamToBuf(const Shape &shape) {
     offset_ = kInvalidHashBufOffset;
     return;
   }
+  AddStorageShapeToBuf(shape, dim_num);
+}
+
+void HashBuffer::AddStorageShapeToBuf(const Shape &shape, const size_t &dim_num) {
   for (size_t i = 0; i < dim_num; i++) {
     const int64_t dim = shape.GetDim(i);
     const auto ret = memcpy_s(&hash_buf_[offset_], kMaxHashBufSize - offset_, &dim, sizeof(int64_t));
@@ -63,6 +67,33 @@ void HashBuffer::AddParamToBuf(const Shape &shape) {
     }
     offset_ += sizeof(int64_t);
   }
+  AddSeparator();
+}
+
+void HashBuffer::AddParamToBuf(const Tensor &tensor) {
+  if (occupier_ != this) {
+    return;
+  }
+  const auto& storage_shape = tensor.GetStorageShape();
+  const auto dim_num = storage_shape.GetDimNum();
+  const auto param_size = offset_ + dim_num * sizeof(int64_t) + tensor.GetSize();
+  if (param_size > kMaxHashBufSize || tensor.GetAddr() == nullptr ||
+      !TensorPlacementUtils::IsOnHost(tensor.GetPlacement())) {
+    offset_ = kInvalidHashBufOffset;
+    return;
+  }
+  AddStorageShapeToBuf(storage_shape, dim_num);
+  if (offset_ == kInvalidHashBufOffset) {
+    return;
+  }
+
+  const auto ret = memcpy_s(&hash_buf_[offset_], kMaxHashBufSize - offset_, tensor.GetAddr(), tensor.GetSize());
+  if (ret != EOK) {
+    GELOGW("Failed to add param to hash buffer, offset %zu, size %zu", offset_, tensor.GetSize());
+    offset_ = kInvalidHashBufOffset;
+    return;
+  }
+  offset_ += tensor.GetSize();
   AddSeparator();
 }
 
@@ -183,7 +214,11 @@ bool TilingCacheUtils::IsTilingCacheEnabled() {
 }
 
 // 值依赖的算子暂时不支持Tiling缓存
-bool TilingCacheUtils::IsOpSupportTilingCache(const ge::NodePtr &node, LoweringGlobalData &global_data) {
+bool TilingCacheUtils::IsOpSupportTilingCache(const ge::NodePtr &node, LoweringGlobalData &global_data, size_t &data_dependency) {
+  if (!TilingCacheUtils::IsTilingCacheEnabled()) {
+    return false;
+  }
+  data_dependency = 0U;
   DataDependentInterpreter ddi(node->GetOpDesc(), global_data.GetSpaceRegistries());
   const size_t input_size = node->GetInDataNodesSize();
   for (size_t i = 0; i < input_size; ++i) {
@@ -198,7 +233,10 @@ bool TilingCacheUtils::IsOpSupportTilingCache(const ge::NodePtr &node, LoweringG
     GELOGD("Node:%s, input:%zu, data/tiling depend flag:%d/%d.", node->GetName().c_str(), i, is_data_dependent,
            is_tiling_dependent);
     if (is_data_dependent || is_tiling_dependent) {
-      return false;
+      if (input_size >= sizeof(data_dependency) * kByteBitCount) {
+        return false;
+      }
+      data_dependency |= (static_cast<size_t>(1) << i);
     }
   }
   return true;
