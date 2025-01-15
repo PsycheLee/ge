@@ -72,7 +72,6 @@ TEST_F(UtestActiveMemoryAllocatorTest, RemoveAllocatorBySessionId_SessionIdAbsen
 }
 
 TEST_F(UtestActiveMemoryAllocatorTest, FixedBaseExpandableAllocator_AllocFreeSuccess) {
-  dlog_setlevel(GE_MODULE_NAME, 1, 0);
   auto allocator = SessionMemAllocator<FixedBaseExpandableAllocator>::Instance().GetMemAllocator(1226, 0);
   auto block1 = allocator->Malloc(32 * 1024 * 1024);
   auto block2 = allocator->Malloc(50 * 1024 * 1024);

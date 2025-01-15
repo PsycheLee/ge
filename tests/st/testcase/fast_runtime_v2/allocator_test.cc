@@ -19,7 +19,7 @@
 #include "runtime/model_v2_executor.h"
 #include "common/bg_test.h"
 #include "runtime/dev.h"
-#include "kernel/memory/caching_mem_allocator.h"
+
 #include "stub/gert_runtime_stub.h"
 #include "op_impl/less_important_op_impl.h"
 #include "op_impl/transdata/trans_data_positive_source_tc_1010.h"
@@ -29,6 +29,8 @@
 #include "register/op_tiling/op_tiling_constants.h"
 #include "check/executor_statistician.h"
 #include "graph/ge_local_context.h"
+#include "macro_utils/dt_public_scope.h"
+#include "kernel/memory/caching_mem_allocator.h"
 
 using namespace ge;
 namespace gert {
@@ -547,6 +549,100 @@ TEST_F(Runtime2AllocatorSystemTest, expandable_memory_allocator_hole_12M) {
   caching_allocator.reset(nullptr);
   graph_options[ge::STATIC_MEMORY_POLICY] = "0";
   ge::GetThreadLocalContext().SetGraphOption(graph_options);
+}
+
+TEST_F(Runtime2AllocatorSystemTest, expandable_memory_allocator_add_page_record_failed) {
+  dlog_setlevel(GE_MODULE_NAME, 1, 0); // 为了能走到pa va检查
+  std::map<std::string, std::string> graph_options;
+  graph_options[ge::STATIC_MEMORY_POLICY] = "3";
+  ge::GetThreadLocalContext().SetGraphOption(graph_options);
+  size_t alloc_size = 8U * 1024U * 1024U;
+  auto caching_allocator = memory::CachingMemAllocator::GetAllocator(10086);
+  auto scalable_allocator = caching_allocator->GetScalableAllocator();
+
+  // step1 malloc 3 pa, free
+  /*
+   *     ┌──────────────────┐
+   * va  │span1 free        │
+   *     └──▲─────▲──────▲──┘
+   *        │     │      │
+   *        │     │      │
+   *     ┌──┼─┐ ┌─┼──┐ ┌─┼──┐
+   * pa  │  2 │ │ 1  │ │ 0  │
+   *     └────┘ └────┘ └────┘
+   */
+  GELOGI("==========================span1 malloc 24M begin");
+  auto span1 = caching_allocator->Malloc(alloc_size * 3);
+  GELOGI("==========================span1 malloc 24M success");
+  GELOGI("==========================span1 free 24M begin");
+  span1->Free();
+  GELOGI("==========================span1 free 24M success");
+
+  // step2 Injection error
+  auto &physical_allocator = scalable_allocator->device_allocator_.GetExpandableAllocator()
+      .GetPhysicalMemoryAllocator();
+  ge::PageRecord error_page_record{(const uint8_t *)0x123, 0U, alloc_size, (const uint8_t *)0x123, alloc_size};
+  physical_allocator.AddPageRecord(0, error_page_record);
+
+  gert::GertRuntimeStub runtime_stub;
+  runtime_stub.GetSlogStub().Clear();
+  auto new_span1 = caching_allocator->Malloc(alloc_size * 3);
+  ASSERT_EQ(new_span1, nullptr);
+  runtime_stub.GetSlogStub().FindErrorLogEndsWith("ProcPageRecord: ErrorNo: 4294967295(failed) virtual and physical page mapping check failed");
+
+  // release
+  scalable_allocator->Recycle();
+  scalable_allocator->Finalize(false);
+  caching_allocator.reset(nullptr);
+  graph_options[ge::STATIC_MEMORY_POLICY] = "0";
+  ge::GetThreadLocalContext().SetGraphOption(graph_options);
+  dlog_setlevel(GE_MODULE_NAME, 3, 0); // 为了能走到pa va检查
+}
+
+TEST_F(Runtime2AllocatorSystemTest, expandable_memory_allocator_ProcPageRecordByPaList_failed) {
+  dlog_setlevel(GE_MODULE_NAME, 1, 0); // 为了能走到pa va检查
+  std::map<std::string, std::string> graph_options;
+  graph_options[ge::STATIC_MEMORY_POLICY] = "3";
+  ge::GetThreadLocalContext().SetGraphOption(graph_options);
+  size_t alloc_size = 8U * 1024U * 1024U;
+  auto caching_allocator = memory::CachingMemAllocator::GetAllocator(10086);
+  auto scalable_allocator = caching_allocator->GetScalableAllocator();
+
+  auto span1 = caching_allocator->Malloc(alloc_size);
+  // va |1111|
+  ASSERT_NE(span1, nullptr);
+
+  auto span2 = caching_allocator->Malloc(alloc_size);
+  // va |2222|1111|
+  ASSERT_NE(span2, nullptr);
+
+  auto span3 = caching_allocator->Malloc(alloc_size);
+  ASSERT_NE(span3, nullptr);
+  // va |3333|2222|1111|
+
+  span3->Free();
+  span1->Free();
+  // va |----|2222|----|
+
+  // Injection error
+  auto &physical_allocator = scalable_allocator->device_allocator_.GetExpandableAllocator()
+      .GetPhysicalMemoryAllocator();
+  ge::PageRecord error_page_record{(const uint8_t *)0x123, 0U, alloc_size, (const uint8_t *)0x123, alloc_size};
+  physical_allocator.AddPageRecord(0, error_page_record);
+
+  gert::GertRuntimeStub runtime_stub;
+  runtime_stub.GetSlogStub().Clear();
+  auto span4 = caching_allocator->Malloc(alloc_size * 2U);
+  ASSERT_EQ(span4, nullptr);
+  runtime_stub.GetSlogStub().FindErrorLogEndsWith("ProcPageRecordByPaList: ErrorNo: 4294967295(failed) virtual and physical page mapping check failed");
+
+  scalable_allocator->Recycle();
+  span2->Free();
+  scalable_allocator->Finalize(false);
+  caching_allocator.reset(nullptr);
+  graph_options[ge::STATIC_MEMORY_POLICY] = "0";
+  ge::GetThreadLocalContext().SetGraphOption(graph_options);
+  dlog_setlevel(GE_MODULE_NAME, 3, 0); // 为了能走到pa va检查
 }
 
 }  // namespace gert
