@@ -1704,4 +1704,37 @@ TEST_F(UtestGeApi, Session_export_compile_stat_invalid) {
   GetThreadLocalContext().SetGraphOption({});
   GetThreadLocalContext().GetOo().Initialize({}, OptionRegistry::GetInstance().GetRegisteredOptTable());
 }
+
+namespace {
+  class AbnormalRtsStub : public RuntimeStub {
+  public:
+    rtError_t rtCtxCreate(rtContext_t *ctx, uint32_t flags, int32_t device) override {
+      return 1; // failed
+    }
+  };
+} // namespace
+  /**
+   * 若session创建失败，确保session manager没有残留的未成功创建的session
+   */
+TEST_F(UtestGeApi, CreateSessionFailed) {
+  auto rts_stub = std::make_shared<AbnormalRtsStub>();
+  RuntimeStub::Install(rts_stub.get());
+
+  GEFinalize();
+  std::map<std::string, std::string> options;
+  EXPECT_EQ(GEInitialize(options), SUCCESS);
+
+  Session sess1(options); // rt create context failed
+  EXPECT_EQ(sess1.GetSessionId(), 0);
+  Graph tmp_graph;
+  EXPECT_NE(sess1.AddGraph(1, tmp_graph), SUCCESS);
+  EXPECT_EQ(SessionUtils::NumSessions(), 0);
+
+  Session sess2(options);  // rt create context failed
+  EXPECT_EQ(sess2.GetSessionId(), 0);
+  EXPECT_NE(sess1.AddGraph(2, tmp_graph), SUCCESS);
+  EXPECT_EQ(SessionUtils::NumSessions(), 0);
+
+  RuntimeStub::UnInstall(rts_stub.get());
+}
 }  // namespace ge

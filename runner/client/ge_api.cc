@@ -118,6 +118,38 @@ ge::SessionManager *GetSessionManager() {
 }
 
 namespace ge {
+namespace {
+  void ConstructSession(const std::map<std::string, std::string> &options, SessionId &session_id) {
+    ErrorManager::GetInstance().SetStage(error_message::kInitialize, error_message::kOther);
+    GELOGT(TRACE_INIT, "Session Constructor start");
+    ErrorManager::GetInstance().GenWorkStreamIdDefault();
+    // check init status
+    session_id = 0U;
+    if (!g_ge_initialized) {
+      GELOGE(GE_CLI_GE_NOT_INITIALIZED, "Construct session failed because lack GEInitialize call before.");
+      REPORT_INNER_ERROR("E19999", "Construct session failed because lack GEInitialize call before.");
+      return;
+    }
+    // call Initialize
+    if (GEAPICheckSupportedSessionOptions(options) != SUCCESS) {
+      GELOGW("[Check][Param] Check supported options failed.");
+    }
+    uint64_t tmp_session_id = 0UL;
+    const Status ret = g_session_manager->CreateSession(options, tmp_session_id);
+    // failed guarder, should call GE_DISMISS_GUARD if success
+    GE_DISMISSABLE_GUARD(create_failed,
+                         ([tmp_session_id]() {g_session_manager->DestroySession(tmp_session_id);}));
+    if (ret != SUCCESS) {
+      GELOGE(ret, "Construct session failed, error code:%u.", ret);
+      REPORT_CALL_ERROR("E19999", "Construct session failed, error code:%u.", ret);
+      return;
+    }
+
+    session_id = tmp_session_id;
+    GE_DISMISS_GUARD(create_failed);
+    GELOGT(TRACE_STOP, "Session construct finished, session id is %lu", session_id);
+  }
+} // namespace
 size_t SessionUtils::NumSessions() {
   std::lock_guard<std::mutex> lock(g_ge_release_mutex);
   return g_session_manager != nullptr ? g_session_manager->NumSessions() : 0U;
@@ -447,46 +479,16 @@ Status GetModelDistributeDesc(const void *data, const uint64_t length, ModelDist
   return SUCCESS;
 }
 
+  namespace {
+
+}
+
 // Initialize session，which calls innerSession
 Session::Session(const std::map<std::string, std::string> &options) {
-  ErrorManager::GetInstance().SetStage(error_message::kInitialize, error_message::kOther);
-  GELOGT(TRACE_INIT, "Start to construct session.");
-  ErrorManager::GetInstance().GenWorkStreamIdDefault();
-  // check init status
-  sessionId_ = 0UL;
-  if (!g_ge_initialized) {
-    GELOGE(GE_CLI_GE_NOT_INITIALIZED, "Construct session failed because lack GEInitialize call before.");
-    REPORT_INNER_ERROR("E19999", "Construct session failed because lack GEInitialize call before.");
-    return;
-  }
-
-  if (GEAPICheckSupportedSessionOptions(options) != SUCCESS) {
-    GELOGW("[Check][Param] Check supported options failed.");
-  }
-  uint64_t session_id = 0UL;
-  const Status ret = g_session_manager->CreateSession(options, session_id);
-  if (ret != SUCCESS) {
-    GELOGE(ret, "Construct session failed, error code:%u.", ret);
-    REPORT_CALL_ERROR("E19999", "Construct session failed, error code:%u.", ret);
-    return;
-  }
-
-  sessionId_ = session_id;
-  GELOGT(TRACE_STOP, "Session construct finished, session id is %lu", session_id);
+  ConstructSession(options, sessionId_);
 }
 
 Session::Session(const std::map<AscendString, AscendString> &options) {
-  ErrorManager::GetInstance().SetStage(error_message::kInitialize, error_message::kOther);
-  GELOGT(TRACE_INIT, "Session Constructor start");
-  ErrorManager::GetInstance().GenWorkStreamIdDefault();
-  // check init status
-  sessionId_ = 0U;
-  if (!g_ge_initialized) {
-    GELOGE(GE_CLI_GE_NOT_INITIALIZED, "Construct session failed because lack GEInitialize call before.");
-    REPORT_INNER_ERROR("E19999", "Construct session failed because lack GEInitialize call before.");
-    return;
-  }
-  // call Initialize
   std::map<std::string, std::string> str_options;
   for (auto &option : options) {
     if (option.first.GetLength() == 0) {
@@ -498,20 +500,7 @@ Session::Session(const std::map<AscendString, AscendString> &options) {
     const std::string &val = option.second.GetString();
     str_options[key] = val;
   }
-
-  if (GEAPICheckSupportedSessionOptions(str_options) != SUCCESS) {
-    GELOGW("[Check][Param] Check supported options failed.");
-  }
-  uint64_t session_id = 0UL;
-  const Status ret = g_session_manager->CreateSession(str_options, session_id);
-  if (ret != SUCCESS) {
-    GELOGE(ret, "Construct session failed, error code:%u.", ret);
-    REPORT_CALL_ERROR("E19999", "Construct session failed, error code:%u.", ret);
-    return;
-  }
-
-  sessionId_ = session_id;
-  GELOGT(TRACE_STOP, "Session construct finished, session id is %lu", session_id);
+  ConstructSession(str_options, sessionId_);
 }
 
 // session destructor
