@@ -1725,11 +1725,10 @@ static std::string GenDTStrategy() {
 }
 
 static std::string GenRun(bool open_dt=false) {
-  std::string general_solver = "";
+  std::string general_solver;
   general_solver += RunAnotation();
   general_solver += "bool GeneralSolver::Run(int32_t &solution_num, uint64_t *solutions)\n";
   general_solver += "{\n";
-  general_solver += "    Node* cur_node;\n";
   general_solver += "    uint64_t iter = 1;\n";
   general_solver += "    has_feasible_ = false;\n";
   general_solver += "    while (iter <= solver_config_.iterations)\n";

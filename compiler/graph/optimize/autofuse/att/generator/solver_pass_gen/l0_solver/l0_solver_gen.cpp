@@ -17,10 +17,8 @@
 
 namespace att
 {
-  const uint32_t SUCCESS = 0;
-  const uint32_t FAILED = 1;
   bool L0TileSolverGen::CheckIsInnerMost(const Expr &arg) {
-    for (auto innermost_arg : innermost_args_) {
+    for (const auto &innermost_arg : innermost_args_) {
       if (innermost_arg->Str() == arg->Str()) {
         return true;
       }

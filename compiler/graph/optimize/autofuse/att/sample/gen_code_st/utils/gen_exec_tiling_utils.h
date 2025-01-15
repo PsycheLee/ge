@@ -22,13 +22,24 @@
 #include "graph/ascend_ir/ascend_ir.h"
 #include "depends/common/error_code.h"
 namespace att {
+constexpr char kTilingDataEntrance[] = "tiling_data";
+constexpr char kTilingContextEntrance[] = "tiling_context";
+struct InputArgs {
+  std::string output_path{"./"};
+  std::string tiling_entrance{"tiling_data"};
+  std::string op_name{"OpTest"};
+};
 class GenExecTilingUtils {
  public:
+  static Status GenExecFunc(std::vector<ge::AscGraph> &graphs, const InputArgs &input_args);
+ private:
   static Status GenInputJson(std::vector<ge::AscGraph> &graphs,
                              const std::string &output_path);
   static Status GenExecFunc(std::vector<ge::AscGraph> &graphs,
+                            const std::string &op_name,
                             const std::string &output_path);
-  static Status GenContextEntranceExecFunc(std::vector<ge::AscGraph> &graphs, const std::string &output_path);
+  static Status GenContextEntranceExecFunc(std::vector<ge::AscGraph> &graphs, const std::string &op_name,
+                                           const std::string &output_path);
 };
 }  // namespace att
 

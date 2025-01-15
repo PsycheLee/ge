@@ -176,17 +176,11 @@ target_link_libraries(code_gen PRIVATE
         c_sec
         )
 
-if(GEN_TARGET STREQUAL "code_with_ctx")
-    file(GLOB SAMPLE_PROJECT_DATA_GEN_SOURCE
-            ${SAMPLE_PROJECT_PATH}/gen_data_st/*.cpp
-            ${SAMPLE_PROJECT_PATH}/depends/fake/*.cpp
-            ${ATT_PROJECT_PATH}/test/st/testcase/check_input/stub_node.cpp
-            )
-else()
-    file(GLOB SAMPLE_PROJECT_DATA_GEN_SOURCE
-            ${SAMPLE_PROJECT_PATH}/gen_data_st/*.cpp
-            )
-endif()
+file(GLOB SAMPLE_PROJECT_DATA_GEN_SOURCE
+        ${SAMPLE_PROJECT_PATH}/gen_data_st/*.cpp
+        ${SAMPLE_PROJECT_PATH}/depends/fake/*.cpp
+        ${ATT_PROJECT_PATH}/test/st/testcase/check_input/stub_node.cpp
+        )
 
 add_executable(gen_struct
         ${SAMPLE_PROJECT_PATH}/depends/binary/create_struct.cpp
@@ -218,17 +212,11 @@ target_include_directories(data_gen PRIVATE
         ${ATT_PROJECT_PATH}/test/st/testcase
         )
 # tiling context depend on platform, need to mock platform and c_sec
-if(GEN_TARGET STREQUAL "code_with_ctx")
-    target_link_libraries(data_gen PRIVATE
-            graph_base
-            graph
-            error_manager
-            exe_graph
-            register
-            c_sec
-            )
-else()
-    target_link_libraries(data_gen PRIVATE
-            register
-            )
-endif()
+target_link_libraries(data_gen PRIVATE
+        graph_base
+        graph
+        error_manager
+        exe_graph
+        register
+        c_sec
+        )

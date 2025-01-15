@@ -16,6 +16,7 @@
 #include "extra_info_gen/extra_info_generator.h"
 #include <set>
 #include <iostream>
+#include <regex>
 #include "code_printer.h"
 #include "generator_utils/tilingdata_gen_utils.h"
 #include "tiling_data_gen/tiling_data_generator.h"
@@ -25,10 +26,11 @@
 
 namespace att {
 // ------------------------------以下为tilingfunc实现------------------------------
-std::set<uint32_t> GetUsedInputIndexes(const std::map<std::string, std::map<uint32_t, std::vector<int64_t>>> axis_map, bool retain_first_shape = false) {
+std::set<uint32_t> GetUsedInputIndexes(const std::map<std::string, std::map<uint32_t, std::vector<int64_t>>> &axis_map,
+                                       bool retain_first_shape = false) {
   std::set<uint32_t> ret;
-  for (const auto pair : axis_map) {
-    for (const auto shape : pair.second) {
+  for (const auto &pair : axis_map) {
+    for (const auto &shape : pair.second) {
       for (const auto item : shape.second) {
         if (item < 0) {
           ret.insert(shape.first);
@@ -211,6 +213,12 @@ inline std::vector<std::string> GetVarsValidCond(
   return std::move(var_cond);
 }
 
+bool IsValidVariableName(const std::string& name) {
+  // 正则表达式模式：变量名必须以字母或下划线开始，后面可以跟字母、数字或下划线
+  std::regex pattern("^[a-zA-Z_][a-zA-Z0-9_]*$");
+  return std::regex_match(name, pattern);
+}
+
 Status ExtraInfoGenerator::WriteInputNumParam(const ArgsManager &args_manager, std::vector<std::string> &def_func) {
   uint32_t var_num = args_manager.GetInputAtts().size();
   std::string input_num = "   input_num_ = " + std::to_string(var_num) + ";\n";
@@ -219,22 +227,22 @@ Status ExtraInfoGenerator::WriteInputNumParam(const ArgsManager &args_manager, s
 }
 
 Status ExtraInfoGenerator::WriteInputDtypeParam(const ArgsManager &args_manager, std::vector<std::string> &def_func) {
-  auto input_atts = args_manager.GetInputAtts();
-  uint32_t idx = 0;
+  const auto &input_atts = args_manager.GetInputAtts();
   std::string input_dtype;
-  for (size_t i = 0; i < input_atts.size(); ++i) {
-    input_dtype += "   input_dtype_[" + std::to_string(i) + "] = " + std::to_string(input_atts[i].data_type) + ";\n";
+  for (const auto &input_att : input_atts) {
+    input_dtype += "   input_dtype_[" + std::to_string(input_att.first) +
+                   "] = " + std::to_string(input_att.second.data_type) + ";\n";
   }
   def_func.emplace_back(input_dtype);
   return SUCCESS;
 }
 
 Status ExtraInfoGenerator::WriteInputFormatParam(const ArgsManager &args_manager, std::vector<std::string> &def_func) {
-  auto input_atts = args_manager.GetInputAtts();
-  uint32_t idx = 0;
+  const auto &input_atts = args_manager.GetInputAtts();
   std::string input_format;
-  for (size_t i = 0; i < input_atts.size(); ++i) {
-    input_format += "   input_format_[" + std::to_string(i) + "] = " + std::to_string(input_atts[i].format) + ";\n";
+  for (const auto &input_att : input_atts) {
+    input_format += "   input_format_[" + std::to_string(input_att.first) +
+                    "] = " + std::to_string(input_att.second.format) + ";\n";
   }
   def_func.emplace_back(input_format);
   return SUCCESS;
@@ -333,7 +341,6 @@ Status ExtraInfoGenerator::WriteInputAttrParam(const std::map<uint32_t, std::str
 }
 
 Status ExtraInfoGenerator::WriteCheckShapeFunc(const ArgsManager &args_manager, std::vector<std::string> &def_func) {
-  const uint32_t tiling_id = args_manager.GetTilingCaseId();
   auto axis_map = args_manager.GetAxisMap();
   CodePrinter printer;
   std::string var_name;
@@ -341,12 +348,13 @@ Status ExtraInfoGenerator::WriteCheckShapeFunc(const ArgsManager &args_manager, 
   std::set<uint32_t> used_input_indexes = GetUsedInputIndexes(axis_map);
   bool is_first;
   printer.AddLine("  bool TilingVarsShapeCheck(gert::TilingContext *context) override {");
-  for (const auto pair : axis_map) {
+  for (const auto &pair : axis_map) {
     if (pair.second.size() > 1) {
       var_name = pair.first + "_size";
+      ATT_ASSERT_TRUE(IsValidVariableName(var_name));
       used_codes += "    int64_t " + var_name + " = 1;\n";
       is_first = true;
-      for (const auto shape : pair.second) {
+      for (const auto &shape : pair.second) {
         used_codes += GetCurSize(shape.first, shape.second);
         if (is_first) {
           used_codes += "    " + var_name + " = cur_size;\n";
@@ -361,7 +369,7 @@ Status ExtraInfoGenerator::WriteCheckShapeFunc(const ArgsManager &args_manager, 
       }
     }
   }
-  if (used_codes.size() > 0) {
+  if (!used_codes.empty()) {
     printer.AddLine("    int64_t cur_size;");
     printer.AddLine(GetInputSize(used_input_indexes, args_manager));;
     printer.AddLine(used_codes);
@@ -392,10 +400,10 @@ Status ExtraInfoGenerator::WriteCheckCoverFunc(const ArgsManager &args_manager, 
       invoke_code += "    }\n";
     }
   }
-  if (invoke_code.size() > 0) {
+  if (!invoke_code.empty()) {
     func_code += "  bool TilingVarsCoverCheck(gert::TilingContext *context) override {\n";
     func_code += "    uint64_t input_size = 0;\n";
-    for (const auto pair : axis_map) {
+    for (const auto &pair : axis_map) {
       func_code += "    input_size = Max(context->GetInputShape(" + std::to_string(pair.first) +
             ")->GetStorageShape().GetDimNum(), input_size);\n";
     }
@@ -403,6 +411,7 @@ Status ExtraInfoGenerator::WriteCheckCoverFunc(const ArgsManager &args_manager, 
     func_code += invoke_code;
     func_code += "    OP_LOGD(OP_NAME, \"TilingVarsCoverCheck success.\");\n";
     func_code += "    delete[] bool_space_;\n";
+    func_code += "    return true;\n";
     func_code += "  }\n";
     printer.AddLine(func_code);
     def_func.emplace_back(printer.GetOutputStr());
@@ -550,7 +559,6 @@ const ModelInfo *ExtraInfoGenerator::GetModelInfo(const uint32_t tiling_key) con
 }
 Status ExtraInfoGenerator::GenCtxCheck(const ArgsManager &args_manager, std::vector<std::string> &impl_codes) {
   if (config_.with_tiling_ctx) {
-    const uint32_t tiling_id = args_manager.GetTilingCaseId();
     CodePrinter printer;
     ATT_CHK_STATUS_RET(WriteCheckShapeFunc(args_manager, impl_codes), "Gen check shape failed.");
     ATT_CHK_STATUS_RET(WriteCheckCoverFunc(args_manager, impl_codes), "Gen check cover failed.");
@@ -572,15 +580,15 @@ Status ExtraInfoGenerator::GenGetShapeAttr(const ArgsManager &args_manager, std:
   printer.AddLine("      OP_LOGW(OP_NAME, \"TilingVarsShapeCheck failed.\");");
   printer.AddLine("      return false;");
   printer.AddLine("    }");
-  if (cover_codes.size() > 0) {
+  if (!cover_codes.empty()) {
     printer.AddLine("    if (!TilingVarsCoverCheck(context)) {");
     printer.AddLine("      OP_LOGW(OP_NAME, \"TilingVarsCoverCheck failed.\");");
     printer.AddLine("      return false;");
     printer.AddLine("    }");
   }
   printer.AddLine("    OP_LOGD(OP_NAME, \"Start setting axis size for " + std::to_string(tiling_id) + ".\");");
-  for (const auto pair : axis_map) {
-    for (const auto shape : pair.second) {
+  for (const auto &pair : axis_map) {
+    for (const auto &shape : pair.second) {
       if (shape.second.size() == 1u) {
         used_code += "    uint32_t " + pair.first + "_size = context->GetInputShape(" + std::to_string(shape.first) +
                        ")->GetStorageShape().GetDim(" + GetIdx(shape.first, shape.second[0]) + ");\n";
@@ -597,7 +605,7 @@ Status ExtraInfoGenerator::GenGetShapeAttr(const ArgsManager &args_manager, std:
       break;
     }
   }
-  if (used_code.size() > 0u) {
+  if (!used_code.empty()) {
     printer.AddLine(GetInputSize(used_input_indexes, args_manager));
     printer.AddLine(used_code);
   }

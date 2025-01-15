@@ -17,8 +17,6 @@
 
 namespace att
 {
-  const uint32_t SUCCESS = 0;
-  const uint32_t FAILED = 1;
   bool L2TileSolverGen::IsRepeatArgs(const Expr &arg) const
   {
     if (arg == nullptr) {

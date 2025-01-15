@@ -807,7 +807,7 @@ std::string GeneralSolverGen::InitiateValue() {
   std::vector<std::string> lower_expr;
   std::vector<std::string> init_expr;
   std::vector<std::string> update_last;
-  std::string codes = "";
+  std::string codes;
   size_t num_var = search_args_.size();
   for (size_t i = 0u; i < num_var; i++) {
     if (min_value_[search_args_[i]] == nullptr || max_value_[search_args_[i]] == nullptr) {

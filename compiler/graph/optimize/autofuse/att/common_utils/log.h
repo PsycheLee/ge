@@ -25,6 +25,7 @@
 #include <securec.h>
 #include <sstream>
 #include <vector>
+#include "common_utils/error_code.h"
 #include "toolchain/slog.h"
 
 template <typename _Tp, typename... _Args>
@@ -169,6 +170,9 @@ struct AttErrorResult {
   template <typename T>
   operator T() const {
     return T();
+  }
+  operator att::Status() const {
+    return att::PARAM_INVALID;
   }
 };
 

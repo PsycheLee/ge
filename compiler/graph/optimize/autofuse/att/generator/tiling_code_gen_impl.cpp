@@ -459,7 +459,7 @@ Status TilingCodeGenImpl::GenCheckInputVars() {
   tiling_func_.AddLine("    return true;");
   tiling_func_.AddLine("  }");
   tiling_func_.AddLine("  bool TilingInputVarsCheck(gert::TilingContext *context) {");
-  for (auto const func : call_func) {
+  for (auto const &func : call_func) {
     tiling_func_.AddLine("    if (!" + func + "(context)) {");
     tiling_func_.AddLine("      OP_LOGW(OP_NAME, \"" + func + " failed.\");");
     tiling_func_.AddLine("      return false;");
@@ -638,7 +638,7 @@ Status TilingCodeGenImpl::GenTilingSummary(const ModelInfo &model_info) {
   }
   tiling_func_.AddLine("  void TilingSummary(" + config_.tiling_data_type_name + " &tiling_data) {");
   for (const auto &arg : args_manager.GetSearchableVars()) {
-    tiling_func_.AddLine("    OP_LOGI(OP_NAME, \"Set " + arg->Str() + " to %u.\", tiling_data.get_"
+    tiling_func_.AddLine("    OP_LOGI(OP_NAME, \"The value of " + arg->Str() + " is %u.\", tiling_data.get_"
          + arg->Str() + "());");
   }
   for (const auto &pair : args_manager.GetTotalHardwareCons()) {

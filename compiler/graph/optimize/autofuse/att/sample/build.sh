@@ -115,7 +115,11 @@ execute_data_gen() {
   cp data_gen ${SAMPLE_PATH}"/"${ST_PROJECT_RELATIVE_PATH}
   echo "cd ${SAMPLE_PATH}/${ST_PROJECT_RELATIVE_PATH}"
   cd ${SAMPLE_PATH}"/"${ST_PROJECT_RELATIVE_PATH}
-  ./data_gen input_shapes.json | tee st_data_output.log
+  export ASCEND_SLOG_PRINT_TO_STDOUT=1
+  echo "ASCEND_SLOG_PRINT_TO_STDOUT=1"
+  export ASCEND_GLOBAL_LOG_LEVEL=${ASCEND_GLOBAL_LOG_LEVEL}
+  echo "ASCEND_GLOBAL_LOG_LEVEL=${ASCEND_GLOBAL_LOG_LEVEL}"
+  ./data_gen input_shapes.json
   if [ $? != 0 ];then
     echo "Execute data_gen failed, please check output log."
     exit 1
@@ -143,11 +147,11 @@ gen_target() {
     chmod 777 *
     echo "chmod 777 *"
     if [ "$GEN_TARGET" == "code" ]; then
-      echo "./code_gen ./"
-      ./code_gen ./
+      echo "./code_gen tiling_data ./ $EXAMPLE"
+      ./code_gen tiling_data ./ $EXAMPLE
     else
-      echo "./code_gen tiling_context ./"
-      ./code_gen tiling_context ./
+      echo "./code_gen tiling_context ./ $EXAMPLE"
+      ./code_gen tiling_context ./ $EXAMPLE
     fi
     if [ $? != 0 ];then
       echo "Execute code_gen failed, please check output log."
@@ -225,7 +229,7 @@ checkopts() {
     ASCEND_INSTALL_PATH="/home/jenkins/Ascend/ascend-toolkit/latest"
   fi
   # Process the options
-  parsed_args=$(getopt -a -o j:hv -l help,ascend_install_path:,ascend_3rd_lib_path:,build_type:,target:,example: -- "$@") || {
+  parsed_args=$(getopt -a -o j:hv -l help,ascend_install_path:,ascend_3rd_lib_path:,build_type:,target:,example:,log: -- "$@") || {
     usage
     exit 1
   }
@@ -250,6 +254,10 @@ checkopts() {
       --ascend_3rd_lib_path)
         ASCEND_3RD_LIB_PATH="$(realpath $2)"
         echo "ASCEND_3RD_LIB_PATH="$(realpath $2)""
+        shift 2
+        ;;
+      --log)
+        ASCEND_GLOBAL_LOG_LEVEL="$(realpath $2)"
         shift 2
         ;;
       --example)

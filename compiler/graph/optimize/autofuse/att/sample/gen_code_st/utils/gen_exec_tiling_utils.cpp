@@ -25,7 +25,7 @@
 namespace att {
 namespace {
 constexpr char kTilingDataType[] = "TilingData";
-constexpr char kTilingFuncStName[] = "exec_tiling_func.cpp";
+constexpr char kTilingFuncStName[] = "tiling_func_main.cpp";
 bool g_need_hbm = false;
 constexpr int32_t kInvalidIndex = -1;
 inline std::string GetTilingDataType(const std::string &graph_name) {
@@ -56,13 +56,14 @@ void GenLicense(CodePrinter &code_printer) {
   code_printer.AddLine(" */");
 }
 
-void GenSTHead(const std::map<uint32_t, std::map<std::string, std::vector<std::string>>> &keys_to_axes_names,
+void GenSTHead(const std::string &op_name,
+               const std::map<uint32_t, std::map<std::string, std::vector<std::string>>> &keys_to_axes_names,
                CodePrinter &code_printer) {
   GenLicense(code_printer);
   code_printer.AddInclude("functional");
   code_printer.AddInclude("map");
   code_printer.AddInclude("checker.h");
-  code_printer.AddInclude("OpTest_tiling_data.h");
+  code_printer.AddInclude(op_name + "_tiling_data.h");
   code_printer.AddInclude("user_input_parser.h");
   code_printer.AddInclude("struct_info.h");
   for (const auto &iter1 : keys_to_axes_names) {
@@ -73,7 +74,7 @@ void GenSTHead(const std::map<uint32_t, std::map<std::string, std::vector<std::s
   }
   code_printer.AddInclude("kernel_context_holder_builder.h");
   code_printer.AddLine("namespace optiling {");
-  code_printer.AddLine("  extern ge::graphStatus GetCtxTiling(gert::TilingContext *context);");
+  code_printer.AddLine("  extern ge::graphStatus GetCtxTiling(gert::TilingContext *context, int32_t tilingCaseId);");
   code_printer.AddLine("}");
   code_printer.AddLine("using namespace att;");
 }
@@ -312,12 +313,13 @@ Status GenExecTilingUtils::GenInputJson(std::vector<ge::AscGraph> &graphs,
 }
 
 Status GenExecTilingUtils::GenExecFunc(std::vector<ge::AscGraph> &graphs,
+                                       const std::string &op_name,
                                        const std::string &output_path) {
   CodePrinter code_printer;
   // TTODO only support one graph
   g_need_hbm = NeedHbm(graphs[0]);
   const auto &keys_to_axes_names = GetKeysToOriginalAxisNames(graphs);
-  GenSTHead(keys_to_axes_names, code_printer);
+  GenSTHead(op_name, keys_to_axes_names, code_printer);
   GenSetTilingAxisFunc(keys_to_axes_names, code_printer);
   GenGetSettingFunc(keys_to_axes_names, code_printer);
   GenMainFunc(keys_to_axes_names, code_printer);
@@ -330,13 +332,16 @@ std::map<int32_t, std::pair<ge::DataType, ge::Format>> GetInputs(const ge::AscGr
   std::map<int32_t, std::pair<ge::DataType, ge::Format>> input_dtype_and_format;
   for (const auto &node : graph.GetInputNodes()) {
     const auto &output_tensor = node->outputs[0U];
-    ge::GeAttrValue attr_value;
-    int64_t index_value = -1;
-    (void)node->GetOpDesc()->GetAttr("index", attr_value);
-    attr_value.GetValue<int64_t>(index_value);
+    auto data_attr_group = node->GetOpDesc()->GetOrCreateAttrsGroup<ge::AscDataNodeAttr>();
+    if (data_attr_group == nullptr) {
+      ATTLOGE(FAILED, "Get data_attr_group for node %s failed.", node->GetNamePtr());
+      return {};
+    }
+    int64_t index_value = data_attr_group->index;
     if (static_cast<int32_t>(index_value) == kInvalidIndex) {
       continue;
     }
+    ATTLOGD("Got data node[%s] index_value[%ld]", node->GetName().c_str(), index_value);
     input_dtype_and_format[input_num] = {output_tensor.dtype, output_tensor.format};
     input_num++;
   }
@@ -417,8 +422,8 @@ void GenMainWithCtx(const ge::AscGraph &graph, CodePrinter &code_printer) {
     code_printer.AddLine(GetPrivateAttrs(id, option_map));
   }
   code_printer.AddLine("      .Build();");
-  code_printer.AddLine("  gert::TilingContext *ctx = reinterpret_cast<gert::TilingContext *>(holder.context_);");
-  code_printer.AddLine("  if (optiling::GetCtxTiling(ctx) == ge::GRAPH_SUCCESS) {");
+  code_printer.AddLine("  auto *ctx = reinterpret_cast<gert::TilingContext *>(holder.context_);");
+  code_printer.AddLine("  if (optiling::GetCtxTiling(ctx, -1) == ge::GRAPH_SUCCESS) {");
   code_printer.AddLine("    ATTLOGI(\"Get tiling info successfully, you can print some data what you want to see.\");");
   code_printer.AddLine("    // TODO 用户可根据期望获取的数据，打印不同输出的值");
   code_printer.AddLine("    GET_TILING_DATA(tmpTiling, ctx->GetRawTilingData()->GetData());");
@@ -434,14 +439,30 @@ void GenMainWithCtx(const ge::AscGraph &graph, CodePrinter &code_printer) {
 }
 
 Status GenExecTilingUtils::GenContextEntranceExecFunc(std::vector<ge::AscGraph> &graphs,
+                                                      const std::string &op_name,
                                                       const std::string &output_path) {
   CodePrinter code_printer;
-  GenSTHead({}, code_printer);
+  GenSTHead(op_name, {}, code_printer);
   ST_ASSERT_TRUE(graphs.size() <= 1,
                  "Gen execute tiling func with tiling context only support one AscendGraph, graphs[%zu].",
                  graphs.size());
   GenMainWithCtx(graphs.front(), code_printer);
   code_printer.SaveToFile(output_path + kTilingFuncStName);
+  return SUCCESS;
+}
+
+Status GenExecTilingUtils::GenExecFunc(std::vector<ge::AscGraph> &graphs, const InputArgs &input_args) {
+  if (input_args.tiling_entrance == kTilingDataEntrance) {
+    ST_ASSERT_SUCCESS(GenExecTilingUtils::GenInputJson(graphs, input_args.output_path),
+                      "Gen input json failed, output_path[%s].", input_args.output_path.c_str());
+    ST_ASSERT_SUCCESS(GenExecTilingUtils::GenExecFunc(graphs, input_args.op_name, input_args.output_path),
+                      "Gen tiling st failed, op_name[%s], output_path[%s].", input_args.op_name.c_str(),
+                      input_args.output_path.c_str());
+  } else {
+    ST_ASSERT_SUCCESS(
+        GenExecTilingUtils::GenContextEntranceExecFunc(graphs, input_args.op_name, input_args.output_path),
+        "Gen execute func with tiling context failed, output_path[%s].", input_args.output_path.c_str());
+  }
   return SUCCESS;
 }
 }  // namespace att

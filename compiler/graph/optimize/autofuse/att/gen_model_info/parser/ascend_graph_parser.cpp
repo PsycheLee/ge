@@ -814,10 +814,11 @@ Status AscendGraphParser::ParserGraphInputInfos(const ge::AscGraph &graph) {
     int32_t format = -1;
     ATT_CHK_STATUS_RET(ParserInputNodeAttr(node, index, axis_continuous_map, format), "parser input node %s failed",
                        node->GetNamePtr());
-
     if (axis_continuous_map.empty()) {
       continue;
     }
+    ATT_ASSERT_TRUE(index >= 0, "Get input %s index %d failed, please set input index in ascend graph",
+                    node->GetNamePtr(), index);
     auto &input_atts = tuning_space_->graph_input_infos.input_atts;
     if (input_atts.find(index) != input_atts.end()) {
       ATTLOGE(FAILED, "Input node [%s] have same index [%d].", node->GetName().c_str(), index);
@@ -834,7 +835,7 @@ Status AscendGraphParser::ParserGraphInputInfos(const ge::AscGraph &graph) {
               sched_axis.size(), axis_continuous_map.size());
       return FAILED;
     }
-    InputTensor tensor_info;
+    InputTensor tensor_info{};
     tensor_info.data_type = static_cast<int32_t>(output_tensor.dtype);
     tensor_info.format = format;
     input_atts[static_cast<uint32_t>(index)] = tensor_info;

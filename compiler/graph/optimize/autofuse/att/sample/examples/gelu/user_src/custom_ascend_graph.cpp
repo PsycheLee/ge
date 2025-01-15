@@ -47,9 +47,12 @@ void BuildOriginGraph(ge::AscGraph &graph) {
   input.attr.sched.exec_order = exec_order++;
   input.attr.sched.axis = elementwise_axis;
   input.y.dtype = ge::DT_FLOAT;
+  input.format = ge::FORMAT_ND;
   *input.y.axis = elementwise_axis;
   *input.y.repeats = elementwise_repeat;
   *input.y.strides = elementwise_stride;
+  input.index = 0;
+  input.axis_continuous_map = {{0, -1}};
 
   Load load1("load1");
   load1.attr.sched.exec_order = exec_order++;
@@ -112,7 +115,6 @@ void BuildOriginGraph(ge::AscGraph &graph) {
   vf_call2.x1 = vf_call1.y1;
   vf_call2.x2 = vf_call1.y2;
   vf_call2.x3 = input.y;
-  vf_call2.y.dtype = ge::DT_FLOAT;
   *vf_call2.y.axis = elementwise_axis;
   *vf_call2.y.repeats = elementwise_repeat;
   *vf_call2.y.strides = elementwise_stride;

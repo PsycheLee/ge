@@ -18,10 +18,8 @@
 #define DLOG_WARN  0x2      // warning level id
 #define DLOG_ERROR 0x3      // error level id
 
-static std::map<int, std::string> log_level_map {{DLOG_ERROR, "[ERROR]"},
-                                                 {DLOG_WARN, "[WARN]"},
-                                                 {DLOG_INFO, "[INFO]"},
-                                                 {DLOG_DEBUG, "[DEBUG]"}};
+const char *g_open_log = std::getenv("ASCEND_SLOG_PRINT_TO_STDOUT");
+const char *g_log_level = std::getenv("ASCEND_GLOBAL_LOG_LEVEL");
 
 #define __DO_PRINT(LEVEL)                            \
   do {                                               \
@@ -36,5 +34,15 @@ static std::map<int, std::string> log_level_map {{DLOG_ERROR, "[ERROR]"},
 
 void DlogRecord(int moduleId, int level, const char *fmt, ...);
 void DlogRecord(int moduleId, int level, const char *fmt, ...) {
+  static std::map<int, std::string> log_level_map {{DLOG_ERROR, "[ERROR]"},
+                                                   {DLOG_WARN, "[WARN]"},
+                                                   {DLOG_INFO, "[INFO]"},
+                                                   {DLOG_DEBUG, "[DEBUG]"}};
+  if (g_log_level == nullptr) {
+    return;
+  }
+  if (std::atoi(g_log_level) > level) {
+    return;
+  }
   __DO_PRINT(level);
 }

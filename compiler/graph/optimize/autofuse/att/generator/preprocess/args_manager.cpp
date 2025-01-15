@@ -364,7 +364,7 @@ bool ArgsManager::DoVarsReplace() {
 void ArgsManager::SetOrigExprs() {
   hardware_cons_ = model_info_.hardware_cons;
   objs_ = model_info_.objects;
-  for (auto var_info : vars_infos_) {
+  for (const auto &var_info : vars_infos_) {
     if (var_info.second.is_input_var == false) {
       ori_var_init_values_[var_info.first] = GetDefaultInitValue(var_info.first);
       ori_var_max_values_[var_info.first] = GetMaxValue(var_info.first);
@@ -592,11 +592,10 @@ const std::map<uint32_t, InputTensor> &ArgsManager::GetInputAtts() const {
 }
 
 std::map<std::string, std::map<uint32_t, std::vector<int64_t>>> ArgsManager::GetAxisMap() const {
-  std::map<uint32_t, std::vector<int64_t>> valid_axis_map;
   std::map<std::string, std::map<uint32_t, std::vector<int64_t>>> ret;
   for (const auto &arg_axis : model_info_.arg_list) {
-    valid_axis_map.clear();
-    for (const auto pair : arg_axis->axis_continuous_map) {
+    std::map<uint32_t, std::vector<int64_t>> valid_axis_map;
+    for (const auto &pair : arg_axis->axis_continuous_map) {
       if (pair.second.size() == 1 && pair.second[0] == INT64_MAX) {
         continue;
       }
@@ -610,7 +609,7 @@ std::map<std::string, std::map<uint32_t, std::vector<int64_t>>> ArgsManager::Get
 std::map<uint32_t, std::vector<std::vector<int64_t>>> ArgsManager::GetAxisContinousMap() const {
   std::map<uint32_t, std::vector<std::vector<int64_t>>> ret;
   for (const auto &arg_axis : model_info_.arg_list) {
-    for (const auto pair : arg_axis->axis_continuous_map) {
+    for (const auto &pair : arg_axis->axis_continuous_map) {
       if (pair.second[0] == INT64_MAX) {
         continue;
       }

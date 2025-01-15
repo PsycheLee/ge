@@ -67,8 +67,7 @@ void SetSpaceRegistry(int64_t head_num_val) {
 
 bool GetContextHolder(gert::KernelContextHolder &context_holder, int64_t head_num_val,
                       std::vector<ge::GeShape> input_shapes, std::vector<ge::Format> input_formats,
-                      std::vector<ge::DataType> input_datatypes) {
-  SetSpaceRegistry(head_num_val);
+                      std::vector<ge::DataType> input_datatypes) {SetSpaceRegistry(head_num_val);
   uint64_t input_num = input_shapes.size();
   if (input_num != input_formats.size() || input_num != input_datatypes.size()) {
     return false;
@@ -97,7 +96,7 @@ bool GetContextHolder(gert::KernelContextHolder &context_holder, int64_t head_nu
   auto op = ge::OpDescUtils::CreateOperatorFromNode(bar_node->shared_from_this());
 
   context_holder = builder.CompileInfo(const_cast<char *>(op_compile_info_json.c_str()))
-                       .PlatformInfo(reinterpret_cast<void *>(&platform_infos))
-                       .Build(op);
+      .PlatformInfo(reinterpret_cast<void *>(&platform_infos))
+      .Build(op);
   return true;
 }
