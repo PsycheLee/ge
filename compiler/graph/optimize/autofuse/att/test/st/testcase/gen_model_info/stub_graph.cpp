@@ -608,7 +608,7 @@ void FaAfterSchedulerSplitBlockFirst(ge::AscGraph &graph) {
   bmm2->attr.sched.loop_axis = s2T.id;
   bmm2->outputs[0].vectorized_axis = {s1t.id, s2t.id, d};
 
-  split = graph.TileSplit(s1t.id, "s1tt2", "s1tT2");
+  split = graph.TileSplit(s1t.id, "s1tT2", "s1tt2");
   auto s1Vec2tT = *(std::get<0>(split));
   auto s1Vec2tt = *(std::get<1>(split));
   vector<int64_t> vec2VectorizedAxis{s1Vec2tt.id, d, s2t.id};
@@ -935,7 +935,7 @@ void FaAfterScheduler(ge::AscGraph &graph) {
   bmm2->attr.sched.loop_axis = s2T.id;
   bmm2->outputs[0].vectorized_axis = {s1t.id, s2t.id, d};
 
-  split = graph.TileSplit(s1t.id, "s1tt2", "s1tT2");
+  split = graph.TileSplit(s1t.id, "s1tT2", "s1tt2");
   auto s1Vec2tT = *(std::get<0>(split));
   auto s1Vec2tt = *(std::get<1>(split));
   vector<int64_t> vec2VectorizedAxis{s1Vec2tt.id, d, s2t.id};

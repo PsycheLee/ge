@@ -299,8 +299,8 @@ void Add_Layer_Norm_Normal_AfterScheduler(ascir::HintGraph &graph) {
   auto r = graph.FindAxis(1)->id;
   auto bl = graph.FindAxis(2)->id;
 
-  auto [aBO, aBI] = graph.BlockSplit(a, "nbo", "nbi");   // AB Ab
-  auto [aBIO, aBII] = graph.TileSplit(aBI->id, "nio", "nii");  // AbT Abt
+  auto [aBO, aBI] = graph.BlockSplit(a, "nbi", "nbo");   // AB Ab
+  auto [aBIO, aBII] = graph.TileSplit(aBI->id, "nii", "nio");  // AbT Abt
   // graph.UpdateAxisAlign(aBI.id, 1u);
   // graph.UpdateAxisAlign(aBII.id, 8u);
   auto x1 = graph.FindNode("x1");
@@ -824,8 +824,8 @@ void Add_Layer_Norm_Slice_AfterScheduler(ascir::HintGraph &graph) {
   auto a = graph.FindAxis(0)->id;
   auto r = graph.FindAxis(1)->id;
 
-  auto [aBO, aBI] = graph.BlockSplit(a, "sbo", "sbi");
-  auto [rO, rI] = graph.TileSplit(r, "sio", "sii");
+  auto [aBO, aBI] = graph.BlockSplit(a, "sbi", "sbo");
+  auto [rO, rI] = graph.TileSplit(r, "sii", "sio");
 //  graph.UpdateAxisAlign(rI->id, 16); // 这个接口现在没了直接赋值就好了
   rI->align = 16;
   auto x1 = graph.FindNode("x1");
@@ -1336,8 +1336,8 @@ void Add_Layer_Norm_Welford_AfterScheduler(ascir::HintGraph &graph) {
   auto a = graph.FindAxis(0)->id;
   auto r = graph.FindAxis(1)->id;
 
-  auto [aBO, aBI] = graph.BlockSplit(a, "wbo", "wbi");
-  auto [rO, rI] = graph.TileSplit(r, "wio", "wii");
+  auto [aBO, aBI] = graph.BlockSplit(a, "wbi", "wbo");
+  auto [rO, rI] = graph.TileSplit(r, "wii", "wio");
 
   auto x1 = graph.FindNode("x1");
   graph.ApplySplit(x1,aBO->id, aBI->id);

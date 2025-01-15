@@ -262,7 +262,7 @@ void Add_Layer_Norm_AfterSchedulerV2(AscGraph &graph) {
   std::vector<int64_t> vectorized_axis;
   std::vector<int64_t> vectorized_axis_fix;  // 需要二次修正的tensor的向量化轴
   if constexpr (TILING_ENUM == 0) {
-    auto [aBO, aBI] = graph.BlockSplit(a, "nbo", "nbi");         // AB Ab
+    auto [aBO, aBI] = graph.BlockSplit(a, "nbi", "nbo");         // AB Ab
     auto [aBIO, aBII] = graph.TileSplit(aBI->id, "nio", "nii");  // AbT Abt
     split_axises.push_back({aBO, aBI});
     split_axises.push_back({aBIO, aBII});
@@ -270,8 +270,8 @@ void Add_Layer_Norm_AfterSchedulerV2(AscGraph &graph) {
     vectorized_axis = {aBII->id, r};
     vectorized_axis_fix = {r};
   } else if constexpr (TILING_ENUM == 10) {
-    auto [aBO, aBI] = graph.BlockSplit(a, "sbo", "sbi");
-    auto [rO, rI] = graph.TileSplit(r, "sio", "sii");
+    auto [aBO, aBI] = graph.BlockSplit(a, "sbi", "sbo");
+    auto [rO, rI] = graph.TileSplit(r, "sii", "sio");
     rI->align = 16;
     split_axises.push_back({aBO, aBI});
     split_axises.push_back({rO, rI});
@@ -279,8 +279,8 @@ void Add_Layer_Norm_AfterSchedulerV2(AscGraph &graph) {
     vectorized_axis = {rI->id};
     vectorized_axis_fix = {rO->id, rI->id};
   } else if constexpr (TILING_ENUM == 50) {
-    auto [aBO, aBI] = graph.BlockSplit(a, "wbo", "wbi");
-    auto [rO, rI] = graph.TileSplit(r, "wio", "wii");
+    auto [aBO, aBI] = graph.BlockSplit(a, "wbi", "wbo");
+    auto [rO, rI] = graph.TileSplit(r, "wii", "wio");
     split_axises.push_back({aBO, aBI});
     split_axises.push_back({rO, rI});
     loop_axis = rO->id;

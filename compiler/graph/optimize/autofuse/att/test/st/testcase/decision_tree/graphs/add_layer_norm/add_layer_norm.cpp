@@ -53,8 +53,8 @@ void Add_Layer_Norm_Normal_BeforeAutofuseNewCg(AscGraph &graph, bool bias_broad_
   auto r = graph.CreateAxis("R", R);
   auto bl = graph.CreateAxis("BL", BL);
   // 切分轴
-  auto [aBO, aBI] = graph.BlockSplit(a.id, "nbo", "nbi");      // AB Ab
-  auto [aBIO, aBII] = graph.TileSplit(aBI->id, "nio", "nii");  // AbT Abt
+  auto [aBO, aBI] = graph.BlockSplit(a.id, "nbi", "nbo");      // AB Ab
+  auto [aBIO, aBII] = graph.TileSplit(aBI->id, "nii", "nio");  // AbT Abt
   aBI->align = 1;
   aBII->align = 1;
   // 是否需要输出x
@@ -124,8 +124,8 @@ void Add_Layer_Norm_Slice_BeforeAutofuseNewCg(AscGraph &graph, bool bias_broad_c
   auto a = graph.CreateAxis("A", A);
   auto r = graph.CreateAxis("R", R);
   // 轴变化
-  auto [aBO, aBI] = graph.BlockSplit(a.id, "sbo", "sbi");
-  auto [rO, rI] = graph.TileSplit(r.id, "sio", "sii");
+  auto [aBO, aBI] = graph.BlockSplit(a.id, "sbi", "sbo");
+  auto [rO, rI] = graph.TileSplit(r.id, "sii", "sio");
   aBI->align = 1;
   rI->align = 16;
   // 是否需要输出x
@@ -205,8 +205,8 @@ void Add_Layer_Norm_Welford_BeforeAutofuseNewCg(AscGraph &graph, bool bias_broad
   auto a = graph.CreateAxis("A", A);
   auto r = graph.CreateAxis("R", R);
   // 轴变化
-  auto [aBO, aBI] = graph.BlockSplit(a.id, "wbo", "wbi");
-  auto [rO, rI] = graph.TileSplit(r.id, "wio", "wii");
+  auto [aBO, aBI] = graph.BlockSplit(a.id, "wbi", "wbo");
+  auto [rO, rI] = graph.TileSplit(r.id, "wii", "wio");
   aBI->align = 1;
   rI->align = 1;
   // 是否需要输出x
