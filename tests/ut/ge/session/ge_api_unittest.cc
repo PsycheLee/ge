@@ -181,8 +181,15 @@ TEST_F(UtestGeApi, ge_initialize_fail) {
   std::map<std::string, std::string> options = {
     {"ge.optionInvalid", "Invalid"}
   };
+
+  gert::GertRuntimeStub runtime_stub;
+  runtime_stub.GetSlogStub().Clear();
+  dlog_setlevel(GE_MODULE_NAME, 2, 0);
   auto ret = GEInitialize(options);
   ASSERT_EQ(ret, SUCCESS);
+  auto find_log = runtime_stub.GetSlogStub().FindWarnLogEndsWith("unsupported option(ge.optionInvalid) by global level, Please check!");
+  EXPECT_TRUE(find_log > -1);
+  dlog_setlevel(GE_MODULE_NAME, 3, 0);
 }
 
 TEST_F(UtestGeApi, execute_graph_with_stream) {
@@ -452,7 +459,13 @@ TEST_F(UtestGeApi, ge_session_test_fail) {
   Session session1(options);
   std::map<AscendString, AscendString> ascend_options = {
     {AscendString("ge.optionInvalid"), AscendString("invalid")}};
+  gert::GertRuntimeStub runtime_stub;
+  runtime_stub.GetSlogStub().Clear();
+  dlog_setlevel(GE_MODULE_NAME, 2, 1);
   Session session2(ascend_options);
+  auto find_log = runtime_stub.GetSlogStub().FindWarnLogEndsWith("unsupported option(ge.optionInvalid) by session level, Please check!");
+  EXPECT_TRUE(find_log >= -1);
+  dlog_setlevel(GE_MODULE_NAME, 3, 0);
 }
 
 TEST_F(UtestGeApi, AddGraph_test) {
@@ -496,10 +509,17 @@ TEST_F(UtestGeApi, AddGraph_test_fail) {
   (void)session.AddGraph(graph_id, graph, option);
   std::map<AscendString, AscendString> ascend_options = {
     {AscendString("ge.optionInvalid"), AscendString("invalid")}};
+
+  gert::GertRuntimeStub runtime_stub;
+  runtime_stub.GetSlogStub().Clear();
+  dlog_setlevel(GE_MODULE_NAME, 2, 0);
   (void)session.AddGraph(graph_id, graph, ascend_options);
   (void)session.AddGraphWithCopy(graph_id, graph, ascend_options);
   (void)session.LoadGraph(graph_id, options, "");
   EXPECT_EQ(GEFinalize(), SUCCESS);
+  auto find_log = runtime_stub.GetSlogStub().FindWarnLogEndsWith("unsupported option(ge.optionInvalid) by graph level, Please check!");
+  EXPECT_TRUE(find_log > -1);
+  dlog_setlevel(GE_MODULE_NAME, 3, 0);
 }
 
 TEST_F(UtestGeApi, CheckOptionsValid_Invalid_JobId_test) {

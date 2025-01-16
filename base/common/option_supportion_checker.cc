@@ -908,30 +908,30 @@ const std::set<std::string> graph_options = {OPTION_EXEC_DEVICE_ID,
 };
 
 static Status CheckSupportedOptions(const std::map<std::string, std::string> &input_options,
-  const std::set<std::string> &supported_options) {
+  const std::set<std::string> &supported_options, const std::string &level) {
   bool find = false;
   for (const auto &element : input_options) {
     if (supported_options.count(element.first) <= 0) {
-        GELOGW("[Check][Options] unsupported option(%s), Please check!",
-          element.first.c_str());
+        GELOGW("[Check][Options] unsupported option(%s) by %s level, Please check!",
+          element.first.c_str(), level.c_str());
         find = true;
     }
   }
   return find ? FAILED : SUCCESS;
 }
 Status IrbuildCheckSupportedGlobalOptions(const std::map<std::string, std::string> &input_options) {
-    return CheckSupportedOptions(input_options, ir_option::ir_builder_global_options);
+    return CheckSupportedOptions(input_options, ir_option::ir_builder_global_options, "global");
 }
 
 Status GEAPICheckSupportedGlobalOptions(const std::map<std::string, std::string> &input_options) {
-    return CheckSupportedOptions(input_options, ge_init_global_options);
+    return CheckSupportedOptions(input_options, ge_init_global_options, "global");
 }
 
 Status GEAPICheckSupportedSessionOptions(const std::map<std::string, std::string> &input_options) {
-    return CheckSupportedOptions(input_options, session_options);
+    return CheckSupportedOptions(input_options, session_options, "session");
 }
 
 Status GEAPICheckSupportedGraphOptions(const std::map<std::string, std::string> &input_options) {
-    return CheckSupportedOptions(input_options, graph_options);
+    return CheckSupportedOptions(input_options, graph_options, "graph");
 }
 }
