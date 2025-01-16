@@ -2027,6 +2027,20 @@ ComputeGraphPtr MemConflictShareGraph::BuildNotSupportRefreshInAndNormalOutGraph
 }
 
 /*
+ *    add
+ *     |
+ *   hcom
+ */
+ComputeGraphPtr MemConflictShareGraph::BuildPhysicalRefreshableInAndNormalOutGraph() {
+  DEF_GRAPH(g1) {
+                  CHAIN(NODE("add", ADD)->EDGE(0, 0)->NODE("hcom", HCOMALLREDUCE));
+                };
+  auto graph = ToComputeGraph(g1);
+  SetEngine(graph, {"hcom"}, kEngineNameHccl);
+  return graph;
+}
+
+/*
  * unknown graph
  *      op1
  *       |               known sub graph

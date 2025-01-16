@@ -169,9 +169,22 @@ TEST_F(UtestMemLayoutConflictNotSupportRefreshIn,
   auto graph = MemConflictShareGraph::BuildNotSupportRefreshInAndNormalOutGraph();
   MemLayoutConflictOptimizer mem_check_pass;
   StaticMemoryPolicy4Guarder reuse_guarder;
-  dlog_setlevel(GE_MODULE_NAME, 1, 0);
   ASSERT_EQ(mem_check_pass.Run(graph), GRAPH_SUCCESS);
   EXPECT_EQ(mem_check::ResultChecker::CheckIdentityBefore(graph, {{"switch"}}), GRAPH_SUCCESS);
+}
+
+/*
+ *    add
+ *     |
+ *   hcom
+ */
+TEST_F(UtestMemLayoutConflictNotSupportRefreshIn,
+       NotSupportRefreshInAndNoramlOut_NotInsertIdentityWhenDynamicAndStaticGraphMemoryReuse_Success) {
+  auto graph = MemConflictShareGraph::BuildPhysicalRefreshableInAndNormalOutGraph();
+  MemLayoutConflictOptimizer mem_check_pass;
+  StaticMemoryPolicy4Guarder reuse_guarder;
+  ASSERT_EQ(mem_check_pass.Run(graph), GRAPH_SUCCESS);
+  EXPECT_EQ(mem_check::ResultChecker::CheckIdentityNum(graph, 0), GRAPH_SUCCESS);
 }
 
 /*

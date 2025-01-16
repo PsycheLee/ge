@@ -618,28 +618,10 @@ Status ModelBuilder::BuildModelDef(ge::Model &model) {
                    REPORT_INNER_ERROR("E19999", "Set Attr:%s in model failed", ATTR_NAME_SWITCH_FOR_L1_FUSION.c_str());
                    GELOGE(FAILED, "[Set][Attr] %s in model failed.", ATTR_NAME_SWITCH_FOR_L1_FUSION.c_str());
                    return FAILED);
-  const DumpProperties &dump_properties = DumpManager::GetInstance().GetDumpProperties(session_id_);
-  bool is_op_debug = dump_properties.IsOpDebugOpen();
-  if (is_op_debug) {
-    if (!ge::AttrUtils::SetBool(&model, ATTR_OP_DEBUG_FLAG, is_op_debug)) {
-      REPORT_INNER_ERROR("E19999", "Set Attr:%s in model failed", ATTR_OP_DEBUG_FLAG.c_str());
-      GELOGE(FAILED, "[Set][Attr] %s in model failed", ATTR_OP_DEBUG_FLAG.c_str());
-      return FAILED;
-    }
-    uint32_t op_debug_mode = dump_properties.GetOpDebugMode();
-    GELOGI("Get op debug mode:%d", op_debug_mode);
-    if (!ge::AttrUtils::SetInt(&model, ATTR_OP_DEBUG_MODE, op_debug_mode)) {
-      REPORT_INNER_ERROR("E19999", "Set Attr:%s in model failed", ATTR_OP_DEBUG_MODE.c_str());
-      GELOGE(FAILED, "[Set][Attr] %s in model failed", ATTR_OP_DEBUG_MODE.c_str());
-      return FAILED;
-    }
-  }
+
   model.SetName(compute_graph_->GetName());
   model.SetGraph(compute_graph_);
-
-  GELOGI("weight_offset_: %zu", weight_offset_);
-
-  GELOGI("Set event num: %ld, notify_num: %ld.", event_num_, notify_num_);
+  GELOGI("Set event num: %ld, notify_num: %ld, weight_offset: %zu.", event_num_, notify_num_, weight_offset_);
 
   if (Params::Instance() == nullptr) {
     return FAILED;
@@ -1155,7 +1137,7 @@ Status ModelBuilder::BuildModelForGetTask(ge::Model &model) {
   GE_TIMESTAMP_EVENT_END(OptimizeStreamedWholeGraph, "GraphBuilder::OptimizeStreamedWholeGraph");
 
   GE_CHK_STATUS_RET(SaveSoftSyncOpWeight(), "[Save][Weights] Failed! graph:%s", compute_graph_->GetName().c_str());
-  
+
   GE_TIMESTAMP_START(MergeWeights);
   GE_CHK_STATUS_RET(MergeWeights(), "[Merge][Weights] Failed! graph:%s", compute_graph_->GetName().c_str());
   GE_TIMESTAMP_EVENT_END(MergeWeights, "GraphBuilder::MergeWeights");

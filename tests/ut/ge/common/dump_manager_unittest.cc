@@ -20,6 +20,7 @@
 #include "session/inner_session.h"
 #include "common/global_variables/diagnose_switch.h"
 #include "runtime_stub.h"
+#include "runtime/rt_error_codes.h"
 
 namespace ge {
 namespace {
@@ -536,5 +537,8 @@ TEST_F(UTEST_dump_manager, testGetExceptionInfos) {
   g_runtime_stub_mock = "rtCtxGetCurrent";
   DumpManager::GetInstance().ExceptionCallback(&rt_exception_info);
   g_runtime_stub_mock = "";
+
+  rt_exception_info.retcode = ACL_ERROR_RT_OVER_FLOW;
+  DumpManager::GetInstance().ExceptionCallback(&rt_exception_info);
 }
 }  // namespace ge
