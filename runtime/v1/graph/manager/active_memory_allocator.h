@@ -153,6 +153,29 @@ struct ActiveMemoryBlock {
 
 using ActiveMemorys = std::vector<ActiveMemoryBlock>;
 
+// for vapa check
+struct PageRecord {
+  std::string ToString() const {
+    std::stringstream ss;
+    ss << "map_va: 0x" << std::hex << reinterpret_cast<uintptr_t>(map_va)
+       << ", head_offset: " << std::dec << head_offset << ", using_size: " << using_size
+       << ", malloc_addr: 0x" << std::hex << reinterpret_cast<uintptr_t>(malloc_addr)
+       << ", malloc_size: " << std::dec << malloc_size;
+    return ss.str();
+  }
+  const uint8_t *map_va;       // page mapped va
+  size_t head_offset;          // for head page,  head_offset = malloc_addr - map_va; otherwise, head_offset = 0
+  size_t using_size;           // for head/tail page, using_size <= page_size; otherwise, using_size = page_size
+  const uint8_t *malloc_addr;  // for dfx
+  size_t malloc_size;          // for dfx
+};
+using VaRecordTable = std::vector<PageRecord>;
+
+enum class PageRecordAction {
+  kAdd,
+  kDel,
+};
+
 struct PhysicalMemoryInfo {
   rtDrvMemHandle handle = nullptr;
   size_t ref_count = 0U;
@@ -163,6 +186,7 @@ struct PhysicalMemoryInfo {
   bool is_physical_recycle = false;
   size_t last_pa_index = kInvalidIndex; //上次分配的物理内存在物理内存池里的index
   std::set<void *> map_addrs;
+  VaRecordTable va_record_table; // for va pa check
 };
 
 // 会被多线程调用
@@ -179,6 +203,9 @@ class PhysicalMemoryAllocator {
   Status UnmapMem(void *const va, size_t pa_index);
   Status ReserveMemAddress(void **va, size_t size) const;
   Status ReleaseMemAddress(void *const va, size_t size);
+  // for va pa check
+  Status AddPageRecord(const size_t pa_index, const PageRecord &malloced_va);
+  void DelPageRecord(const size_t pa_index, const PageRecord &malloced_va);
 
  private:
   uint32_t device_id_;
@@ -216,7 +243,8 @@ class ExpandableActiveMemoryAllocatorImp {
         page_size_bits_(page_size_bits),
         page_size_(1U << page_size_bits_),
         page_size_mask_(page_size_ - 1U),
-        reuse_(true) {}
+        reuse_(true),
+        vapa_check_failed_(false) {}
 
   ~ExpandableActiveMemoryAllocatorImp();
 
@@ -295,6 +323,11 @@ class ExpandableActiveMemoryAllocatorImp {
                                      size_t &reuse_size);
   void ReleasePhysicalMemory(PhysicalMemoryInfo &physical_memory);
 
+  // check pa va map
+  Status ProcPageRecord(const uint8_t *const malloc_addr, const size_t malloc_size, const PageRecordAction &action);
+  Status ProcPageRecordByPaList(const uint8_t *const malloc_addr, const std::vector<size_t> &pa_list,
+                                const PageRecordAction &action);
+
   inline bool NeedAllocPa(size_t index_begin) const {
     return (physical_memorys_[index_begin].handle == nullptr);
   }
@@ -330,6 +363,7 @@ class ExpandableActiveMemoryAllocatorImp {
   size_t theory_size_ = 0U;
   size_t theory_min_size_ = 0U;
   bool reuse_;
+  bool vapa_check_failed_; // CachingMemAllocator::AllocateWithTryRecycle会重试，重试立即失败。
 };
 
 class ExpandableActiveMemoryAllocator : public ExpandableMemoryAllocator {
