@@ -19,6 +19,9 @@
 #include "api_perf_register/ascendc_api_perf.h"
 
 namespace att {
+constexpr char kKernelInitBuffer[] = "KERNEL_INIT_BUFFER";
+constexpr int32_t kKernelInitBufferSize = 8 * 1024;
+constexpr int32_t kDefaultUBAlignSize = 32;
 const std::unordered_map<HardwareDef, std::string> kScope2Str = {
     {HardwareDef::L1, "L1"},   {HardwareDef::UB, "UB"},
     {HardwareDef::L0A, "L0A"}, {HardwareDef::L0B, "L0B"},
@@ -103,6 +106,10 @@ Status BufOccupyExpr::GetBufferOccupInContainer(std::unordered_map<HardwareDef, 
       ATTLOGD("Get scope [%d] occupy : [%s]", static_cast<int32_t>(scope), buffer_occup[scope]->Str().c_str());
     }
   }
+  auto init_buffer_expr = CreateExpr(kKernelInitBufferSize + kDefaultUBAlignSize);
+  container_exprs[kKernelInitBuffer] = init_buffer_expr;
+  SummaryBufferOccup(buffer_occup, HardwareDef::UB, init_buffer_expr);
+  ATTLOGD("Add init buffer 8KB+32B(default ub aligned size) occupy for UB");
   return SUCCESS;
 }
 

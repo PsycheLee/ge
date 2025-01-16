@@ -250,11 +250,11 @@ Status HighPerfTilingCodeGenImpl::GenGetSetTilingImpl(const ModelInfo &model_inf
   for (const auto &arg : args_manager.GetSearchableVars()) {
     set_codes += "    to_tiling.set_" + arg->Str() + "(from_tiling.get_" + arg->Str() + "());\n";
   }
+  auto corenum = BaseTypeUtils::DumpHardware(HardwareDef::CORENUM);
+  set_codes += "    to_tiling.set_" + corenum + "(from_tiling.get_" + corenum + "());\n";
   if (config_.gen_extra_infos) {
     std::string additional_code;
     ATT_CHK_STATUS_RET(GenExtraParamCode(model_info, additional_code), "Gen ExtraParamCode failed.");
-    auto corenum = BaseTypeUtils::DumpHardware(HardwareDef::CORENUM);
-    set_codes += "    to_tiling.set_" + corenum + "(from_tiling.get_" + corenum + "());\n";
     set_codes += additional_code;
     if (config_.with_tiling_ctx) {
       set_codes += "    to_tiling.set_workspaceSize(from_tiling.get_workspaceSize());\n";
