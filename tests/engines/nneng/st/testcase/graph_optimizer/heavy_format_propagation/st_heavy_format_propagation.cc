@@ -1474,7 +1474,7 @@ TEST_F(STEST_fusion_engine_heavy_format_distribution, heavy_format_distribution_
     }
     if (node->GetType() == "L2Loss") {
       auto opdesc = node->GetOpDesc();
-      EXPECT_EQ(ge::FORMAT_NC1HWC0, ge::GetPrimaryFormat(opdesc->GetInputDesc(0).GetFormat()));
+      EXPECT_EQ(ge::FORMAT_NCHW, ge::GetPrimaryFormat(opdesc->GetInputDesc(0).GetFormat()));
       EXPECT_EQ(ge::FORMAT_ND, opdesc->GetOutputDesc(0).GetFormat());
       EXPECT_EQ(ge::DT_FLOAT16, opdesc->GetOutputDesc(0).GetDataType());
       EXPECT_EQ(scalar, opdesc->GetOutputDesc(0).GetShape().GetDims());

@@ -108,7 +108,7 @@ void SetCDimReshapeValue(ge::GeTensorDesc &tensor_desc, te::TbeOpTensor &tensor)
   (void)ge::AttrUtils::GetInt(tensor_desc, fe::ATTR_NAME_RESHAPE_CXVALUE, c_dim);
   if (c_dim == -1) {
     c_dim = GetAxisValueByName('C', tensor_desc);
-    FE_LOGD("cdim = -1 not come from reshape and value exist for 5hd or 4d = %lld,", c_dim);
+    FE_LOGD("cdim = -1 not come from reshape and cdim value %lld exist for 5hd or 4d.", c_dim);
   }
   tensor.SetCAxisValue(c_dim);
   return;
