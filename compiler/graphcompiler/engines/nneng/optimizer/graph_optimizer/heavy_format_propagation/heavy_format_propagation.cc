@@ -84,53 +84,6 @@ Status CheckScalarOrResult(ge::ConstGeTensorDescPtr current_tensor, const Tensor
   return SUCCESS;
 }
 
-static bool IsDtypeSensitiveOpForHeavyFormatConsistentWithOriFormat(const TensorInfoPtr &tensor_info_ptr) {
-  auto op_desc_ptr = tensor_info_ptr->op_desc_ptr;
-  if (op_desc_ptr == nullptr || op_desc_ptr->GetInputDescPtr(0) == nullptr ||
-      op_desc_ptr->GetOutputDescPtr(0) == nullptr) {
-    return false;
-  }
-  return (IsDtypeSensitiveOp(op_desc_ptr->GetType()) &&
-          (kDtypeSensitiveOpNotHeavy.count(op_desc_ptr->GetInputDescPtr(0)->GetDataType()) > 0 ||
-           kDtypeSensitiveOpNotHeavy.count(op_desc_ptr->GetOutputDescPtr(0)->GetDataType()) > 0));
-}
-
-/* In current stage: HWCN and NC1HWC0, NHWC and FRACTAL_Z are two
- * inconsistent cases. */
-bool IsHeavyFormatConsistentWithOriFormat(const ge::GeTensorDescPtr &current_tensor,
-                                          const TensorInfoPtr &tensor_info_ptr) {
-  if (current_tensor->GetOriginFormat() == ge::FORMAT_HWCN && tensor_info_ptr->heavy_format == ge::FORMAT_NC1HWC0) {
-    return false;
-  }
-  if (current_tensor->GetOriginFormat() == ge::FORMAT_ND) {
-    if (tensor_info_ptr->heavy_format == ge::FORMAT_NC1HWC0 || tensor_info_ptr->heavy_format == ge::FORMAT_NDC1HWC0) {
-      return false;
-    }
-  }
-  if (current_tensor->GetOriginFormat() == ge::FORMAT_NHWC && tensor_info_ptr->heavy_format == ge::FORMAT_FRACTAL_Z) {
-    return false;
-  }
-  if (tensor_info_ptr->heavy_format == ge::FORMAT_FRACTAL_NZ) {
-    if (current_tensor->GetOriginShape().GetDimNum() < MINIMUM_NZ_SHAPE_DIM_NUM &&
-        !current_tensor->GetOriginShape().IsUnknownDimNum()) {
-      return false;
-    }
-  }
-  if (current_tensor->GetDataType() == ge::DT_INT64) {
-    return false;
-  }
-  if (current_tensor->GetOriginFormat() == ge::FORMAT_ND) {
-    if (tensor_info_ptr->heavy_format == ge::FORMAT_FRACTAL_Z &&
-        current_tensor->GetOriginShape().GetDimNum() > MINIMUM_NZ_SHAPE_DIM_NUM) {
-      return false;
-    }
-  }
-  if (IsDtypeSensitiveOpForHeavyFormatConsistentWithOriFormat(tensor_info_ptr)) {
-    return false;
-  }
-  return true;
-}
-
 Status GetCurrentTensor(const ge::NodePtr &current_node, const TensorInfoPtr &tensor_info_ptr,
                         ge::ConstGeTensorDescPtr &current_tensor) {
   if (tensor_info_ptr->is_input) {
@@ -330,27 +283,6 @@ Status HeavyFormatPropagation::SetInferFormat(const TensorInfoPtr &tensor_info_p
             tensor_info_ptr->sub_format);
     return GRAPH_OPTIMIZER_STOP_TRAVERSING_OTHER_ANCHORS;
   }
-  /* Here a abnormal case will show up due to we stop propagation through all
-   * inconsistent edges. The case is :
-   *       input0(NCHW)     input1(ND)
-   *              \        /
-   *               \      /
-   *                \    /
-   *                 \  /
-   *                  op
-   *                  |
-   *                 Conv2D
-   * The first input will be inferred as 5HD and the second will still be ND.
-   * We consider if op is a normal op if the original format is NCHW and ND,
-   * it supports 5HD and ND as two inputs. If op is function op, it is also support two
-   * inputs as 5HD and ND. */
-  if (!IsHeavyFormatConsistentWithOriFormat(current_tensor, tensor_info_ptr)) {
-    FE_LOGD("Original format %u is not consistent with heavy_format %s, sub_format %d.",
-            current_tensor->GetOriginFormat(), FormatToStr(tensor_info_ptr->heavy_format).c_str(),
-            tensor_info_ptr->sub_format);
-    return FAILED;
-  }
-
   /* For normal nodes we will always set the INFER_FORMAT attribute, because each node can only be visited once.
    * For sub-graph net-output, we will not set this attribute, because we allow this node being propagated
    * repeatedly. And sub-graph data will not go into this function. */
@@ -390,7 +322,6 @@ Status HeavyFormatPropagation::GetFormatAndDtypeFromOpKernel(const ge::NodePtr &
   if (GetCurrentTensor(current_node, tensor_info_ptr, current_tensor) != SUCCESS) {
     return FAILED;
   }
-
   vector<ge::Format> format_vec;
   if (format_dtype_querier_ptr_->GetSupportFormats(op_kernel_info_ptr, input_or_output_info,
                                                    current_node, format_vec) != SUCCESS) {
@@ -403,7 +334,6 @@ Status HeavyFormatPropagation::GetFormatAndDtypeFromOpKernel(const ge::NodePtr &
             current_node->GetType().c_str());
     return FAILED;
   }
-
   tensor_info_ptr->heavy_format = format_vec.at(tensor_info_ptr->format_index);
   if (tensor_info_ptr->heavy_format == ge::FORMAT_ND) {
     tensor_info_ptr->heavy_format = static_cast<ge::Format>(ge::GetPrimaryFormat(current_tensor->GetFormat()));
@@ -2188,7 +2118,8 @@ Status HeavyFormatPropagation::PropagateSubDataBackwards(const NodeInfoPtr &curr
   }
   tensor_info_ptr->heavy_format = curr_node_info->propagation_info.heavy_format;
   tensor_info_ptr->sub_format = curr_node_info->propagation_info.sub_format;
-  if (!IsHeavyFormatConsistentWithOriFormat(current_tensor, tensor_info_ptr)) {
+  if (!HeavyFormatSelector::IsHeavyFormatConsistentWithOriFormat(current_tensor, tensor_info_ptr->heavy_format,
+      current_node->GetOpDesc())) {
     FE_LOGD("Original format %u is not consistent with heavy format %u.", current_tensor->GetOriginFormat(),
             tensor_info_ptr->heavy_format);
     return FAILED;
