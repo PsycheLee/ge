@@ -94,6 +94,7 @@ file(GLOB SAMPLE_PROJECT_CODE_GEN_SOURCES
 
 set(COMMON_COMPILE_OPTIONS
         -fPIC
+        -Werror
         -fno-common
         -Wextra
         -Wfloat-equal
