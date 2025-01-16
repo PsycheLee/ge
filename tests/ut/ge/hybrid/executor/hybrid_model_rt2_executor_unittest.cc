@@ -1624,7 +1624,14 @@ TEST_F(UtestHybridRt2Executor, ExecuteOnlineModel_RecycleAfterExecute) {
 
   input_tensors.resize(2U, scalar_host_tensor);
   output_tensors[0].SetData(nullptr, 0U);
+  GertRuntimeStub runtime_stub;
+  // 通过info日志检查执行过程的正确性
+  dlog_setlevel(GE_MODULE_NAME, 1, 0);
+  runtime_stub.GetSlogStub().Clear();
   ret = executor_rt_v2.ExecuteOnlineModel(inputs, &output_data, nullptr);
+  auto find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("rts_allocator_.* Free:Free block device_id:0 theory_size_:0 theory_min_size_");
+  EXPECT_TRUE(find_log > 0);
+  dlog_setlevel(GE_MODULE_NAME, 3, 0);
   EXPECT_EQ(ret, SUCCESS);
   RuntimeStub::Reset();
 }

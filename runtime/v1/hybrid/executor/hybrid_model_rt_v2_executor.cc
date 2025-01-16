@@ -841,19 +841,17 @@ Status HybridModelRtV2Executor::HandleResult(const Status exec_ret,
                                              HybridModelExecutor::ExecuteArgs &args,
                                              OutputData *const output_data,
                                              std::shared_ptr<ModelListener> listener) const {
-  GELOGD("Start to handle result. model id = %u, data index = %u, execution ret = %u", model_id_, data_id, exec_ret);
+  GELOGI("Start to handle result. model id = %u, data index = %u, execution ret = %u", model_id_, data_id, exec_ret);
   std::vector<ge::Tensor> output_tensor_info_list;
   if (args.is_eos) {
-    args.outputs.clear();
-    GE_ASSERT_SUCCESS(AllocatorRecycle(stream_));
+    RecycleOutputs(args, stream_);
     GELOGI("End of sequence, model id = %u.", model_id_);
     GE_CHK_STATUS_RET_NOLOG(OnComputeDone(data_id, END_OF_SEQUENCE, output_tensor_info_list, listener));
     return SUCCESS;
   }
 
   if (exec_ret != SUCCESS) {
-    args.outputs.clear();
-    GE_ASSERT_SUCCESS(AllocatorRecycle(stream_));
+    RecycleOutputs(args, stream_);
     GELOGE(exec_ret, "[Check][Param:Status] failed to execute graph. model_id = %u", model_id_);
     REPORT_INNER_ERROR("E19999", "failed to execute graph. model_id = %u", model_id_);
     return OnComputeDone(data_id, INTERNAL_ERROR, output_tensor_info_list, listener);
@@ -862,15 +860,24 @@ Status HybridModelRtV2Executor::HandleResult(const Status exec_ret,
   GE_CHECK_NOTNULL(output_data);
   const auto ret = CopyOutputs(args, output_data, output_tensor_info_list);
   if (ret != SUCCESS) {
-    args.outputs.clear();
-    GE_ASSERT_SUCCESS(AllocatorRecycle(stream_));
+    RecycleOutputs(args, stream_);
     (void)OnComputeDone(data_id, INTERNAL_ERROR, output_tensor_info_list, listener);
     return INTERNAL_ERROR;
   }
-  args.outputs.clear();
-  GE_ASSERT_SUCCESS(AllocatorRecycle(stream_));
-  GELOGD("Executed graph successfully, model id = %u, data_index = %u.", model_id_, data_id);
+  if (output_tensor_info_list.empty() ||
+      (output_tensor_info_list.front().GetPlacement() != ge::Placement::kPlacementDevice)) {
+    RecycleOutputs(args, stream_);
+  }
+  GELOGI("Executed graph successfully, model id = %u, data_index = %u.", model_id_, data_id);
   return OnComputeDone(data_id, SUCCESS, output_tensor_info_list, listener);
+}
+
+Status HybridModelRtV2Executor::RecycleOutputs(HybridModelExecutor::ExecuteArgs &args, const rtStream_t stream) const {
+  GELOGI("recycle outputs. graph %s, stream: %p", name_.c_str(), stream);
+  args.outputs.clear();
+  StepDone();
+  GE_ASSERT_SUCCESS(AllocatorRecycle(stream_));
+  return SUCCESS;
 }
 
 Status HybridModelRtV2Executor::AllocatorRecycle(const rtStream_t stream) const {
@@ -881,6 +888,7 @@ Status HybridModelRtV2Executor::AllocatorRecycle(const rtStream_t stream) const 
     if (allocator != nullptr) {
       auto mem_synchronizer = dynamic_cast<gert::memory::MemSynchronizer*>(allocator);
       if (mem_synchronizer != nullptr) {
+        GELOGI("caching memory allocator recycle. graph %s, stream: %p", name_.c_str(), stream);
         mem_synchronizer->Recycle();
       }
     }
@@ -1226,6 +1234,7 @@ Status HybridModelRtV2Executor::Execute(const InputData &input_data, ExecuteArgs
   GE_ASSERT_SUCCESS(DoRtStreamSyncWithTimeout(model_args.stream));
   GELOGI("Execute sync rt v2 model for graph %s succeed", name_.c_str());
   if (mem_synchronizer != nullptr) {
+    GELOGI("start to recycle memory. graph %s, stream: %p", name_.c_str(), model_args.stream);
     mem_synchronizer->Recycle();
   }
   args.outputs.clear();
@@ -1254,11 +1263,11 @@ Status HybridModelRtV2Executor::Execute(const InputData &input_data, ExecuteArgs
   return ge::SUCCESS;
 }
 
-Status HybridModelRtV2Executor::StepDone() {
+Status HybridModelRtV2Executor::StepDone() const {
   const static gert::TensorData kClearedTensorData;
   for (auto &output : rt_outputs_) {
     // MutableTensorData().Free() is not enough as it maybe not owned the output memory
-    GELOGD("Clear model output holder with block %p", output->GetAddr());
+    GELOGI("Clear model output holder with block %p", output->GetAddr());
     output->MutableTensorData().ShareFrom(kClearedTensorData);
   }
   return ge::SUCCESS;
