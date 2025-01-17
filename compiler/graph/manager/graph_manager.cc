@@ -890,7 +890,8 @@ Status GraphManager::PreRunOptimizeOriginalGraph(const GraphNodePtr &graph_node,
   GE_CHECK_NOTNULL(graph_node);
   GE_CHECK_NOTNULL(compute_graph);
 
-  GE_ASSERT_SUCCESS(RunCustomPass(graph_node->GetGraph()), "[Run][CustomPass] failed.");
+  GE_ASSERT_SUCCESS(RunCustomPass(graph_node->GetGraph()),
+                    "[Run][CustomPass] in BeforeInferShape stage failed.");
   CompilerStages &stages = GetCompilerStages(graph_node->GetGraphId());
   GM_RUN_AND_DUMP_PERF("InitPreparation", stages.preparer.PrepareInit, graph_node,
                        session_id, graph_rebuild_state_ctrl_.get(), &resource_context_mgr_);
@@ -1068,8 +1069,8 @@ Status GraphManager::RunCustomPass(ConstGraphPtr const_graph) const {
   GE_TIMESTAMP_START(RunCustomPass);
   GraphPtr graph = std::const_pointer_cast<Graph>(const_graph);
   CustomPassContext context;
-  GE_CHK_STATUS_RET(CustomPassHelper::Instance().Run(graph, context), "[Call][Run] for Graph[%s] fail.",
-                    comp_graph->GetName().c_str());
+  GE_CHK_STATUS_RET(CustomPassHelper::Instance().Run(graph, context, CustomPassStage::kBeforeInferShape),
+                    "Run custom pass for graph [%s] failed.", comp_graph->GetName().c_str());
   GE_TIMESTAMP_END(RunCustomPass, "GraphManager::RunCustomPass");
   GE_DUMP(comp_graph, "RunCustomPassEnd");
   return SUCCESS;
