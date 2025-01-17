@@ -2734,14 +2734,14 @@ Status GraphManager::OptimizeStage1(ge::ComputeGraphPtr &compute_graph) {
   for (auto &it : constant_folding_pass.GetOpConstantFoldingPerfStatistic()) {
     GE_CHK_STATUS_RET(CheckUint64AddOverflow(op_constant_folding_cost, it.second.second));
     op_constant_folding_cost += it.second.second;
-    GELOGI("The time cost of %s constant folding is [%lu] micro second, calls is %lu.",
+    GELOGI("The time cost of %s constant folding is [%lu] micro seconds, calls is %lu.",
            it.first.c_str(), it.second.second, it.second.first);
   }
-  GEEVENT("[GEPERFTRACE] The time cost of extern constant folding is [%lu] micro second.", op_constant_folding_cost);
+  GEEVENT("[GEPERFTRACE] The time cost of extern constant folding is [%lu] micro seconds.", op_constant_folding_cost);
   for (auto &it : constant_folding_pass.GetGeConstantFoldingPerfStatistic()) {
     GE_CHK_STATUS_RET(CheckUint64AddOverflow(op_constant_folding_cost, it.second.second));
     op_constant_folding_cost += it.second.second;
-    GELOGI("The time cost of %s constant folding is [%lu] micro second, calls is %lu.",
+    GELOGI("The time cost of %s constant folding is [%lu] micro seconds, calls is %lu.",
            it.first.c_str(), it.second.second, it.second.first);
   }
 

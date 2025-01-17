@@ -124,7 +124,7 @@ Status DNNEngineManager::Initialize(const std::map<std::string, std::string> &op
     const uint64_t start = ge::GetCurrentTimestamp();
     status = iter->second->Initialize(options);
     const uint64_t end = ge::GetCurrentTimestamp();
-    GEEVENT("[GEPERFTRACE] The time cost of DNNEngineManager::Initialize[%s] is [%lu] micro second.",
+    GEEVENT("[GEPERFTRACE] The time cost of DNNEngineManager::Initialize[%s] is [%lu] micro seconds.",
             (iter->first).c_str(), (end - start));
     if (status != SUCCESS) {
       GELOGE(status, "[Init][Engine]Failed, engine %s", (iter->first).c_str());
@@ -220,7 +220,7 @@ void DNNEngineManager::InitPerformanceStatistic() {
 void DNNEngineManager::LogCheckSupportCost() const {
   std::lock_guard<std::mutex> lock(mutex_);
   for (auto &it : checksupport_cost_) {
-    GEEVENT("The time cost of %s::CheckSupported is [%lu] micro second.", it.first.c_str(), it.second);
+    GEEVENT("The time cost of %s::CheckSupported is [%lu] micro seconds.", it.first.c_str(), it.second);
   }
 }
 
