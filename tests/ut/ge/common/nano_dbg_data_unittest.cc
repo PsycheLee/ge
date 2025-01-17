@@ -389,7 +389,7 @@ TEST_F(UTEST_nano_dbg_data, AddDbg) {
 ///     |
 ///    add1  add2
 ///     |    /
-///     var1 
+///     var1
 ///
 ComputeGraphPtr BuildSuspendedGraph() {
   auto builder = ut::GraphBuilder("g1");
@@ -469,6 +469,70 @@ TEST_F(UTEST_nano_dbg_data, DbgSuspended) {
   task2->mutable_kernel_with_handle()->set_block_dim(10);
   task2->mutable_kernel_with_handle()->mutable_context()->set_op_index(add2_op->GetId());
 
+  ge_model->SetModelTaskDef(model_task);
+
+  std::unordered_map<int64_t, uint32_t> zerocopy_info;
+  zerocopy_info[0x10] = 0;
+  zerocopy_info[0x12] = 8;
+  NanoDbgData dbg(ge_model, zerocopy_info);
+  auto ret = dbg.Init();
+  EXPECT_EQ(ret, ge::SUCCESS);
+}
+
+///
+///  net_output  net_output
+///     |        /
+///      splitv
+///        |
+///       data
+///
+ComputeGraphPtr BuildOneInputMultiOutputGraph() {
+  auto builder = ut::GraphBuilder("g1");
+  auto data = builder.AddNode("data", DATA, 0, 1);
+  auto splitv = builder.AddNode("splitv", SPLITV, 1, 2);
+  auto net_output0 = builder.AddNode("net_output0", NETOUTPUT, 1, 0);
+  auto net_output1 = builder.AddNode("net_output1", NETOUTPUT, 1, 0);
+
+  builder.AddDataEdge(data, 0, splitv, 0);
+  builder.AddDataEdge(splitv, 0, net_output0, 0);
+  builder.AddDataEdge(splitv, 1, net_output1, 0);
+  return builder.GetGraph();
+}
+
+TEST_F(UTEST_nano_dbg_data, DbgOneInputMultiOutput) {
+  auto graph = BuildOneInputMultiOutputGraph();
+  auto splitv = graph->FindNode("splitv")->GetOpDesc();
+  EXPECT_NE(splitv, nullptr);
+
+  std::vector<uint64_t> task_addr_offset{10, 10};
+
+  (void)splitv->SetExtAttr("task_addr_offset", task_addr_offset);
+  splitv->SetInputOffset({2048});
+  splitv->SetOutputOffset({2048, 2048});
+
+  auto input_desc = splitv->MutableInputDesc(0);
+  int64_t input_size = 8;
+  AttrUtils::SetInt(input_desc, ATTR_NAME_INPUT_ORIGIN_SIZE, input_size);
+  input_desc->SetShape(GeShape());
+  input_desc->SetDataType(DT_INT64);
+  TensorUtils::SetSize(*input_desc, 64);
+
+  for (int i = 0; i < 2; i++) {
+    auto output_desc = splitv->MutableOutputDesc(i);
+    output_desc->SetShape(GeShape());
+    output_desc->SetOriginShape(GeShape());
+    output_desc->SetDataType(DT_INT64);
+    TensorUtils::SetSize(*output_desc, 64);
+  }
+
+  GeModelPtr ge_model = std::make_shared<GeModel>();
+  ge_model->SetGraph(graph);
+
+  std::shared_ptr<domi::ModelTaskDef> model_task = std::make_shared<domi::ModelTaskDef>();
+  domi::TaskDef *task1 = model_task->add_task();
+  task1->set_type(RT_MODEL_TASK_ALL_KERNEL);
+  task1->mutable_kernel_with_handle()->set_block_dim(10);
+  task1->mutable_kernel_with_handle()->mutable_context()->set_op_index(splitv->GetId());
   ge_model->SetModelTaskDef(model_task);
 
   std::unordered_map<int64_t, uint32_t> zerocopy_info;
