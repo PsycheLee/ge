@@ -256,6 +256,7 @@ class LlmConfig(object):
     def device_id(self, device_id):
         check_isinstance("device_id", device_id, int)
         raise_if_false(device_id >= 0, "device_id should be greater than or equal to zero.")
+        check_int32('device_id', device_id)
         self._device_id = device_id
 
     @property
@@ -351,7 +352,10 @@ class LlmConfig(object):
     @sync_kv_timeout.setter
     def sync_kv_timeout(self, sync_kv_timeout):
         check_isinstance("sync_kv_timeout", sync_kv_timeout, [int, str])
+        if isinstance(sync_kv_timeout, str):
+            raise_if_false(sync_kv_timeout.isdigit(), "sync_kv_timeout must be digit.")
         raise_if_false(int(sync_kv_timeout) > 0, "sync_kv_timeout should be greater than zero.")
+        check_int32('sync_kv_timeout', int(sync_kv_timeout))
         self._sync_kv_timeout = sync_kv_timeout
 
     @process_request_timeout.setter

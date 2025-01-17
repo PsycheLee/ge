@@ -310,6 +310,7 @@ class LLMDataDist(object):
         :param rank_table:
         :return: comm id
         """
+        self._check_is_inited()
         self._check_is_cache_mgr_mode('link')
         check_isinstance("comm_name", comm_name, str, allow_none=False)
         raise_if_true(len(comm_name) == 0, "comm_name can not be empty")
@@ -339,6 +340,7 @@ class LLMDataDist(object):
         :param comm_id:
         :return:
         """
+        self._check_is_inited()
         self._check_is_cache_mgr_mode('unlink')
         check_isinstance('comm_id', comm_id, int)
         check_uint64("comm_id", comm_id)
@@ -350,6 +352,7 @@ class LLMDataDist(object):
         :param comm_id:
         :return:
         """
+        self._check_is_inited()
         self._check_is_cache_mgr_mode('query_register_mem_status')
         check_isinstance('comm_id', comm_id, int)
         check_uint64("comm_id", comm_id)
@@ -520,6 +523,7 @@ class LLMDataDist(object):
         return role_mapping[role]
 
     def check_capacity(self, seq_len: int) -> CapacityState:
+        self._check_is_inited()
         self._check_is_not_cache_mgr_mode('check_capacity')
         check_isinstance("seq_len", seq_len, int)
         raise_if_false(self._role == LLMRole.PROMPT, 'check_capacity must be called in prompt role')
