@@ -36,6 +36,7 @@
 #include "graph/build/model_builder.h"
 #include "macro_utils/dt_public_unscope.h"
 #include "test_memory_shared_graph.h"
+#include "stub/gert_runtime_stub.h"
 
 using namespace std;
 using namespace testing;
@@ -1868,7 +1869,10 @@ TEST_F(UtestGraphMemAssigner, static_graph_split) {
   EXPECT_EQ(mem_assigner.AssignMemory(builder.mem_type_to_mem_offset_, builder.zero_copy_mem_size_), SUCCESS);
   builder.sub_mem_offsets_ = mem_assigner.GetSubMemOffsets();
   ge::Model model;
+  gert::GertRuntimeStub runtime_stub;
+  runtime_stub.GetSlogStub().NoConsoleOut().SetLevelInfo();
   EXPECT_EQ(builder.BuildModelDef(model), SUCCESS);
+  EXPECT_NE(runtime_stub.GetSlogStub().FindLog(DLOG_INFO, "weight_offset_:"), -1);  // logs for test case
   std::vector<std::vector<int64_t>> sub_mem_offsets;
   ge::AttrUtils::GetListListInt(&model, ATTR_MODEL_SUB_MEMORY_INFO, sub_mem_offsets);
   EXPECT_EQ(sub_mem_offsets.size(), 4U);
