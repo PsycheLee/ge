@@ -41,6 +41,11 @@ uint8_t *Malloc(const std::string &purpose, const rtMemType_t memory_type, const
 static bool CompareSize(const ge::LogicalMemoryBlock &left, const ge::LogicalMemoryBlock &right) {
   return left.memory_size > right.memory_size;
 }
+
+bool HasIntersection(const ge::PageRecord &left, const ge::PageRecord &right) {
+  return (left.head_offset < (right.head_offset + right.using_size)) &&
+      (right.head_offset < (left.head_offset + left.using_size));
+}
 }
 
 namespace ge {
@@ -490,7 +495,7 @@ Status ExpandableActiveMemoryAllocatorImp::MallocPhysicalMemory(uint8_t *const v
     const std::vector<size_t> &pa_list, bool need_map) {
   const size_t pa_list_size = pa_list.size();
   GELOGI("pa_list_size:%zu index_begin:%zu index_end:%zu", pa_list_size, pa_list.front(), pa_list.back());
-
+  GE_ASSERT_TRUE(!vapa_check_failed_, "ProcPageRecord failed during the last call, return failed immediately");
   auto unmap_func = [&pa_list, virtual_memory_addr, this](const size_t index) {
     for (size_t i = 0U; i < index; ++i) {
       auto &physical_memory = physical_memorys_[pa_list[i]];
@@ -533,6 +538,15 @@ Status ExpandableActiveMemoryAllocatorImp::MallocPhysicalMemory(uint8_t *const v
       PutToFreeList(physical_memory);
     }
     return PHYSICAL_MEM_USING;
+  }
+  if (ProcPageRecordByPaList(virtual_memory_addr, pa_list, PageRecordAction::kAdd) != SUCCESS) {
+    unmap_func(pa_list_size);
+    (void)ProcPageRecordByPaList(virtual_memory_addr, pa_list, PageRecordAction::kDel);
+    vapa_check_failed_ = true;
+    REPORT_INNER_ERROR("E19999", "malloc failed. virtual_memory_addr: %p, pa_list_size: %zu",
+                       virtual_memory_addr, pa_list_size);
+    GELOGE(FAILED, "malloc failed. virtual_memory_addr: %p, pa_list_size: %zu", virtual_memory_addr, pa_list_size);
+    return FAILED;
   }
   return SUCCESS;
 }
@@ -688,6 +702,7 @@ Status ExpandableActiveMemoryAllocatorImp::MallocPhysicalMemory(const std::strin
   if (!IsValidVirtualAddr(virtual_memory_addr)) {
     return SUCCESS;
   }
+  GE_ASSERT_TRUE(!vapa_check_failed_, "ProcPageRecord failed during the last call, return failed immediately");
   size_t index_begin = 0U;
   size_t index_end = 0U;
   size_t end_remain_size = 0U;
@@ -739,6 +754,8 @@ Status ExpandableActiveMemoryAllocatorImp::MallocPhysicalMemory(const std::strin
   if (recycle && (recycle_count > 0U)) {
     return ProcessNewVa(index_end, end_remain_size, new_va_count, reuse_size);
   }
+  GE_ASSERT_SUCCESS(ProcPageRecord(virtual_memory_addr, virtual_memory_size, PageRecordAction::kAdd), "malloc failed,"
+                    " virtual_memory_addr: %p, virtual_memory_size: %zu", virtual_memory_addr, virtual_memory_size);
   return SUCCESS;
 }
 
@@ -749,6 +766,7 @@ Status ExpandableActiveMemoryAllocatorImp::FreePhysicalMemory(uint8_t *const vir
   size_t pa_list_size = pa_list.size();
   GELOGI("pa_list_size:%zu index_begin:%zu index_end:%zu reduce_ref:%d release:%d",
          pa_list_size, pa_list.front(), pa_list.back(), reduce_ref, release);
+  GE_ASSERT_SUCCESS(ProcPageRecordByPaList(virtual_memory_addr, pa_list, PageRecordAction::kDel));
   for (size_t index = 0U; index < pa_list_size; ++index) {
     const auto malloc_index = pa_list[index];
     auto &physical_memory = physical_memorys_[malloc_index];
@@ -779,6 +797,75 @@ Status ExpandableActiveMemoryAllocatorImp::FreePhysicalMemory(uint8_t *const vir
   return SUCCESS;
 }
 
+Status ExpandableActiveMemoryAllocatorImp::ProcPageRecord(const uint8_t *const malloc_addr,
+                                                          const size_t malloc_size,
+                                                          const PageRecordAction &action) {
+  // only check vapa when info/debug level
+  if (log_level_ > DLOG_INFO) {
+    return SUCCESS;
+  }
+  size_t index_begin;
+  size_t index_end;
+  size_t end_remain_size;
+  GE_ASSERT_SUCCESS(GetIndex(malloc_addr, malloc_size, index_begin, index_end, end_remain_size));
+  (void)end_remain_size;
+
+  // 检查失败需要释放内存，删除记录
+  ge::ScopeGuard guarder([this, malloc_addr, malloc_size, index_end, index_begin]() {
+    for (auto i = static_cast<int64_t>(index_end); i > static_cast<int64_t>(index_begin); --i) {
+      ReleasePhysicalMemory(physical_memorys_[i]);
+    }
+    // 释放回收的空洞对应的物理内存
+    for (const auto idx : pa_list_) {
+      ReleasePhysicalMemory(physical_memorys_[idx]);
+    }
+    (void)ProcPageRecord(malloc_addr, malloc_size, PageRecordAction::kDel);
+    vapa_check_failed_ = true;
+  });
+
+  for (auto index = index_begin; index <= index_end; ++index) {
+    const uint8_t *const map_addr = virtual_memory_addr_base_ + (index << page_size_bits_);
+    const auto head_offset = (index == index_begin) ? (PtrToValue(malloc_addr) - PtrToValue(map_addr)) : 0U;
+    const auto using_size = (index == index_end) ?
+        (PtrToValue(malloc_addr) + malloc_size - PtrToValue(map_addr) - head_offset) : (page_size_ - head_offset);
+    PageRecord page_record{map_addr, static_cast<size_t>(head_offset), static_cast<size_t>(using_size),
+                           malloc_addr, malloc_size};
+    if (action == PageRecordAction::kAdd) {
+      GE_ASSERT_SUCCESS(physical_memory_allocator_->AddPageRecord(HanleToIndex(physical_memorys_[index].handle),
+          page_record), "virtual and physical page mapping check failed, base: %p, page_size_: %zu, index_begin: %zu,"
+          " index_end: %zu, index: %zu",  virtual_memory_addr_base_, page_size_, index_begin, index_end, index);
+    } else {
+      physical_memory_allocator_->DelPageRecord(HanleToIndex(physical_memorys_[index].handle), page_record);
+    }
+  }
+  guarder.Dismiss();
+  return SUCCESS;
+}
+
+Status ExpandableActiveMemoryAllocatorImp::ProcPageRecordByPaList(const uint8_t *const malloc_addr,
+                                                                  const std::vector<size_t> &pa_list,
+                                                                  const PageRecordAction &action) {
+  // only check vapa when info/debug level
+  if (log_level_ > DLOG_INFO) {
+    return SUCCESS;
+  }
+  const size_t pa_list_size = pa_list.size();
+  const auto malloc_size = pa_list_size << page_size_bits_;
+  for (size_t index = 0U; index < pa_list_size; ++index) {
+    const auto &phys_mem = physical_memorys_[pa_list[index]];
+    const uint8_t *const map_addr = malloc_addr + (index << page_size_bits_);
+    PageRecord page_record{map_addr, 0U, page_size_, malloc_addr, malloc_size};
+    if (action == PageRecordAction::kAdd) {
+      GE_ASSERT_SUCCESS(physical_memory_allocator_->AddPageRecord(HanleToIndex(phys_mem.handle), page_record),
+          "virtual and physical page mapping check failed, page_size_: %zu, pa_list_size: %zu, index: %zu",
+          page_size_, pa_list_size, index);
+    } else {
+      physical_memory_allocator_->DelPageRecord(HanleToIndex(phys_mem.handle), page_record);
+    }
+  }
+  return SUCCESS;
+}
+
 Status ExpandableActiveMemoryAllocatorImp::FreePhysicalMemory(const uint8_t *const virtual_memory_addr,
                                                               const size_t virtual_memory_size,
                                                               const bool reduce_ref,
@@ -786,6 +873,7 @@ Status ExpandableActiveMemoryAllocatorImp::FreePhysicalMemory(const uint8_t *con
   if (!IsValidVirtualAddr(virtual_memory_addr)) {
     return SUCCESS;
   }
+  GE_ASSERT_SUCCESS(ProcPageRecord(virtual_memory_addr, virtual_memory_size, PageRecordAction::kDel));
   size_t index_begin = 0U;
   size_t index_end = 0U;
   size_t end_remain_size = 0U;
@@ -1012,6 +1100,38 @@ Status PhysicalMemoryAllocator::FreePhysical(size_t pa_index) {
             physical_memory.in_free_list, physical_memory.ref_count);
   }
   return SUCCESS;
+}
+
+Status PhysicalMemoryAllocator::AddPageRecord(const size_t pa_index, const PageRecord &page_record) {
+  const std::lock_guard<std::recursive_mutex> lock(mutex_);
+  GE_ASSERT_TRUE(pa_index < physical_memorys_.size(), "pa_index: %zu, physical_memorys_ size: %zu",
+                 pa_index, physical_memorys_.size());
+  auto &va_record_table = physical_memorys_[pa_index].va_record_table;
+  if (!va_record_table.empty()) {
+    const auto &first_record = *va_record_table.begin();
+    GE_ASSERT_TRUE(first_record.map_va == page_record.map_va, "pa_index[%zu] is using. using va info: %s, new va info: "
+                   "%s", pa_index, first_record.ToString().c_str(), page_record.ToString().c_str());
+    for (const auto &using_va : va_record_table) {
+      GE_ASSERT_TRUE(!HasIntersection(using_va, page_record), "va intersection, pa_index[%zu]. using va info: %s, "
+          "new va info: %s", pa_index, using_va.ToString().c_str(), page_record.ToString().c_str());
+    }
+  }
+  va_record_table.emplace_back(page_record);
+  return SUCCESS;
+}
+
+void PhysicalMemoryAllocator::DelPageRecord(const size_t pa_index, const PageRecord &page_record) {
+  const std::lock_guard<std::recursive_mutex> lock(mutex_);
+  if (pa_index < physical_memorys_.size()) {
+    auto &va_record_table = physical_memorys_[pa_index].va_record_table;
+    for (auto iter = va_record_table.begin(); iter < va_record_table.end(); ++iter) {
+      if ((iter->head_offset == page_record.head_offset) &&
+          (iter->using_size == page_record.using_size)) {
+        va_record_table.erase(iter);
+        return;
+      }
+    }
+  }
 }
 
 Status PhysicalMemoryAllocator::MapMem(void *const va, size_t pa_index) {
