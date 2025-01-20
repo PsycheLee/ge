@@ -30,6 +30,7 @@ class LlmCacheManagerSt(unittest.TestCase):
         config.enable_cache_manager = True
         config.mem_pool_cfg = "{\"memory_size\": 102428800}"
         config.device_id = 0
+        config.sync_kv_timeout = "3000"
         engine_options = config.generate_options()
         self.llm_datadist = LLMDataDist(LLMRole.PROMPT, 1)
         self.llm_datadist.init(engine_options)

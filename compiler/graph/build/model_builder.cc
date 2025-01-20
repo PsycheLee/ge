@@ -621,7 +621,7 @@ Status ModelBuilder::BuildModelDef(ge::Model &model) {
 
   model.SetName(compute_graph_->GetName());
   model.SetGraph(compute_graph_);
-  GELOGI("Set event num: %ld, notify_num: %ld, weight_offset: %zu.", event_num_, notify_num_, weight_offset_);
+  GELOGI("weight_offset_: %zu event_num: %ld notify_num: %ld.", weight_offset_, event_num_, notify_num_);
 
   if (Params::Instance() == nullptr) {
     return FAILED;

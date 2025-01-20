@@ -32,6 +32,7 @@
 #include "utils/mock_ops_kernel_builder.h"
 #include "inc/external/register/register_custom_pass.h"
 #include "common/global_variables/diagnose_switch.h"
+#include "array_ops.h"
 
 namespace ge {
 class GeApiTest : public testing::Test {
@@ -1473,5 +1474,62 @@ TEST_F(GeApiTest, pa_remapped_test_005) {
   EXPECT_EQ(ret, FAILED);
   OpsKernelBuilderRegistry::GetInstance().Unregister("ops_kernel_info_hccl");
   runtime_stub.Clear();
+}
+
+TEST_F(GeApiTest, RunGraphAsync_RunCustomPass_AfterInferShape_Success) {
+  auto MyCustomPass = [](ge::GraphPtr &graph, CustomPassContext &context) -> Status {
+    for (auto n : graph->GetDirectNode()) {
+      AscendString type;
+      n.GetType(type);
+      if (type != ADD) {
+        continue;
+      }
+      auto id_op = op::Identity("identity");
+      auto id_node = graph->AddNodeByOp(id_op);
+      graph->AddDataEdge(n, 0, id_node, 0);
+
+      TensorDesc td;
+      n.GetOutputDesc(0U, td);
+      id_op.UpdateInputDesc(0U, td);
+      id_op.InferShapeAndType();
+    }
+    return SUCCESS;
+  };
+  REGISTER_CUSTOM_PASS("TestCustomPassAfterInferShape")
+      .CustomPassFn(MyCustomPass)
+      .Stage(CustomPassStage::kAfterInferShape);
+  GertRuntimeStub runtime_stub;
+  const char_t *kKeyLog = "Run custom pass [TestCustomPassAfterInferShape] success";
+  const char_t *kKeyStageLog = "Starting custom pass [TestCustomPassAfterInferShape] in stage [1]";
+
+  REGISTER_CUSTOM_PASS("TestCustomPassBeforeInferShape")
+      .CustomPassFn([](ge::GraphPtr &graph, CustomPassContext &context) -> Status { return SUCCESS; });
+  const char_t *kKeyLog1 = "Run custom pass [TestCustomPassBeforeInferShape] success";
+  const char_t *kKeyStageLog1 = "Starting custom pass [TestCustomPassBeforeInferShape] in stage [0]";
+
+  auto add1 = OP_CFG(ADD).TensorDesc(FORMAT_NCHW, DT_FLOAT, {1, 1, 224, 224});
+  auto data1 = OP_CFG(DATA).TensorDesc(FORMAT_NCHW, DT_FLOAT, {1, 1, 224, 224});
+  auto data2 = OP_CFG(DATA).TensorDesc(FORMAT_NCHW, DT_FLOAT, {1, 1, 224, 224});
+  DEF_GRAPH(g1) {
+    CHAIN(NODE("data_1", data1)->EDGE(0, 0)->NODE("add_1", add1));
+    CHAIN(NODE("data_2", data2)->EDGE(0, 1)->NODE("add_1", add1));
+  };
+  auto graph = ToGeGraph(g1);
+
+  std::map<AscendString, AscendString> options;
+  Session session(options);
+  GraphId graph_id = 1;
+  EXPECT_EQ(session.AddGraph(graph_id, graph, options), SUCCESS);
+
+  std::vector<ge::Tensor> inputs;
+  std::vector<ge::Tensor> outputs;
+  runtime_stub.GetSlogStub().SetLevelDebug();
+  EXPECT_EQ(session.RunGraph(graph_id, inputs, outputs), FAILED);
+  ASSERT_TRUE(runtime_stub.GetSlogStub().FindLog(DLOG_DEBUG, kKeyLog) >= 0);
+  ASSERT_TRUE(runtime_stub.GetSlogStub().FindLog(DLOG_DEBUG, kKeyStageLog) >= 0);
+  ASSERT_TRUE(runtime_stub.GetSlogStub().FindLog(DLOG_DEBUG, kKeyLog1) >= 0);
+  ASSERT_TRUE(runtime_stub.GetSlogStub().FindLog(DLOG_DEBUG, kKeyStageLog1) >= 0);
+  EXPECT_EQ(graph.GetAllNodes().size(), 4UL);
+  runtime_stub.GetSlogStub().Clear();
 }
 }  // namespace ge
