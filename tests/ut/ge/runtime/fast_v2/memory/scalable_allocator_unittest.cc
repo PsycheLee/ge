@@ -62,12 +62,8 @@ struct ScaleAllocatorTest : public testing::Test {
       //allocator.reset(new ScalableAllocator{caching_allocator->span_allocator_, caching_allocator->rts_mem_allocator_});
       ge::RuntimeStub::Reset();
     }
-    // 为了能走到pa va检查
-    dlog_setlevel(GE_MODULE_NAME, 1, 0);
   }
   void TearDown() {
-    // 为了能走到pa va检查
-    dlog_setlevel(GE_MODULE_NAME, 3, 0);
   }
 
   timespec interval(const timespec &start, const timespec &end) {
@@ -1043,6 +1039,8 @@ TEST_F(ScaleAllocatorTest, expandable_memory_allocator) {
   size_t alloc_size = 15U * 1024U * 1024U;
   auto caching_allocator = memory::CachingMemAllocator::GetAllocator();
   auto scalable_allocator = caching_allocator->GetScalableAllocator();
+  // open va pa check
+  caching_allocator->GetScalableAllocator()->device_allocator_.GetExpandableAllocator().log_level_ = 1;
 
   auto span1 = caching_allocator->Malloc(alloc_size);
   ASSERT_NE(span1, nullptr);
@@ -1088,6 +1086,8 @@ TEST_F(ScaleAllocatorTest, expandable_memory_allocator_recycle) {
   size_t alloc_size = 15U * 1024U * 1024U;
   auto caching_allocator = memory::CachingMemAllocator::GetAllocator();
   auto scalable_allocator = caching_allocator->GetScalableAllocator();
+  // open va pa check
+  caching_allocator->GetScalableAllocator()->device_allocator_.GetExpandableAllocator().log_level_ = 1;
 
   auto span1 = caching_allocator->Malloc(alloc_size);
   ASSERT_NE(span1, nullptr);
@@ -1120,6 +1120,8 @@ TEST_F(ScaleAllocatorTest, expandable_memory_allocator_merge_ref_count_test) {
   size_t alloc_size = 1024U * 1024U;
   auto caching_allocator = memory::CachingMemAllocator::GetAllocator();
   auto scalable_allocator = caching_allocator->GetScalableAllocator();
+  // open va pa check
+  caching_allocator->GetScalableAllocator()->device_allocator_.GetExpandableAllocator().log_level_ = 1;
 
   auto span1 = caching_allocator->Malloc(alloc_size);
   ASSERT_NE(span1, nullptr);
@@ -1154,6 +1156,8 @@ TEST_F(ScaleAllocatorTest, expandable_memory_allocator_reuse_ref_count_test) {
   size_t alloc_size = 1024U * 1024U;
   auto caching_allocator = memory::CachingMemAllocator::GetAllocator();
   auto scalable_allocator = caching_allocator->GetScalableAllocator();
+  // open va pa check
+  caching_allocator->GetScalableAllocator()->device_allocator_.GetExpandableAllocator().log_level_ = 1;
 
   auto span1 = caching_allocator->Malloc(alloc_size);
   ASSERT_NE(span1, nullptr);
@@ -1201,6 +1205,8 @@ TEST_F(ScaleAllocatorTest, expandable_memory_allocator_fail) {
   size_t alloc_size = 10U * 2U * 1024U * 1024U;
   auto caching_allocator = memory::CachingMemAllocator::GetAllocator();
   auto scalable_allocator = caching_allocator->GetScalableAllocator();
+  // open va pa check
+  caching_allocator->GetScalableAllocator()->device_allocator_.GetExpandableAllocator().log_level_ = 1;
 
   auto span1 = caching_allocator->Malloc(alloc_size);
   ASSERT_EQ(span1, nullptr);
@@ -1219,6 +1225,8 @@ TEST_F(ScaleAllocatorTest, expandable_memory_allocator_hole_12M) {
   size_t alloc_size = 12U * 1024U * 1024U;
   auto caching_allocator = memory::CachingMemAllocator::GetAllocator();
   auto scalable_allocator = caching_allocator->GetScalableAllocator();
+  // open va pa check
+  caching_allocator->GetScalableAllocator()->device_allocator_.GetExpandableAllocator().log_level_ = 1;
 
   auto span1 = caching_allocator->Malloc(alloc_size);
   // va |--11|1111|
@@ -1282,6 +1290,8 @@ TEST_F(ScaleAllocatorTest, expandable_memory_allocator_hole_2M) {
   size_t alloc_size = 2U * 1024U * 1024U;
   auto caching_allocator = memory::CachingMemAllocator::GetAllocator();
   auto scalable_allocator = caching_allocator->GetScalableAllocator();
+  // open va pa check
+  caching_allocator->GetScalableAllocator()->device_allocator_.GetExpandableAllocator().log_level_ = 1;
 
   auto span1 = caching_allocator->Malloc(alloc_size);
   // va |---1|
@@ -1320,6 +1330,8 @@ TEST_F(ScaleAllocatorTest, expandable_memory_allocator_hole_12M_and_2M) {
   size_t alloc_size = 12U * 1024U * 1024U;
   auto caching_allocator = memory::CachingMemAllocator::GetAllocator();
   auto scalable_allocator = caching_allocator->GetScalableAllocator();
+  // open va pa check
+  caching_allocator->GetScalableAllocator()->device_allocator_.GetExpandableAllocator().log_level_ = 1;
 
   auto span1 = caching_allocator->Malloc(alloc_size);
   // va |--11|1111|
@@ -1381,6 +1393,8 @@ TEST_F(ScaleAllocatorTest, expandable_memory_allocator_hole_8M) {
   size_t alloc_size = 8U * 1024U * 1024U;
   auto caching_allocator = memory::CachingMemAllocator::GetAllocator();
   auto scalable_allocator = caching_allocator->GetScalableAllocator();
+  // open va pa check
+  caching_allocator->GetScalableAllocator()->device_allocator_.GetExpandableAllocator().log_level_ = 1;
 
   auto span1 = caching_allocator->Malloc(alloc_size);
   // va |1111|
@@ -1479,6 +1493,8 @@ TEST_F(ScaleAllocatorTest, expandable_memory_allocator_hole_oom) {
   size_t alloc_size = 8U * 1024U * 1024U;
   auto caching_allocator = memory::CachingMemAllocator::GetAllocator();
   auto scalable_allocator = caching_allocator->GetScalableAllocator();
+  // open va pa check
+  caching_allocator->GetScalableAllocator()->device_allocator_.GetExpandableAllocator().log_level_ = 1;
 
   auto span1 = caching_allocator->Malloc(alloc_size);
   // va |1111|
@@ -1562,6 +1578,8 @@ TEST_F(ScaleAllocatorTest, expandable_memory_allocator_hole_map_fail) {
   size_t alloc_size = 8U * 1024U * 1024U;
   auto caching_allocator = memory::CachingMemAllocator::GetAllocator();
   auto scalable_allocator = caching_allocator->GetScalableAllocator();
+  // open va pa check
+  caching_allocator->GetScalableAllocator()->device_allocator_.GetExpandableAllocator().log_level_ = 1;
 
   auto span1 = caching_allocator->Malloc(alloc_size);
   // va |1111|
@@ -1595,6 +1613,8 @@ TEST_F(ScaleAllocatorTest, expandable_memory_allocator_recycle_full) {
   size_t alloc_size = 8U * 1024U * 1024U;
   auto caching_allocator = memory::CachingMemAllocator::GetAllocator();
   auto scalable_allocator = caching_allocator->GetScalableAllocator();
+  // open va pa check
+  caching_allocator->GetScalableAllocator()->device_allocator_.GetExpandableAllocator().log_level_ = 1;
 
   auto span1 = caching_allocator->Malloc(alloc_size);
   // va |1111|
@@ -1693,6 +1713,8 @@ TEST_F(ScaleAllocatorTest, expandable_memory_allocator_recycle_partial) {
   size_t alloc_size = 8U * 1024U * 1024U;
   auto caching_allocator = memory::CachingMemAllocator::GetAllocator();
   auto scalable_allocator = caching_allocator->GetScalableAllocator();
+  // open va pa check
+  caching_allocator->GetScalableAllocator()->device_allocator_.GetExpandableAllocator().log_level_ = 1;
 
   auto span1 = caching_allocator->Malloc(alloc_size);
   // va |1111|
@@ -1755,6 +1777,8 @@ TEST_F(ScaleAllocatorTest, expandable_memory_allocator_paindex_selfreuse) {
   size_t alloc_size = 8U * 1024U * 1024U;
   auto caching_allocator = memory::CachingMemAllocator::GetAllocator();
   auto scalable_allocator = caching_allocator->GetScalableAllocator();
+  // open va pa check
+  caching_allocator->GetScalableAllocator()->device_allocator_.GetExpandableAllocator().log_level_ = 1;
 
   // step1 malloc 3 pa, free, recycle; malloc 1 pa not free
   /*
@@ -1863,6 +1887,8 @@ TEST_F(ScaleAllocatorTest, expandable_memory_allocator_add_page_record_failed) {
   size_t alloc_size = 8U * 1024U * 1024U;
   auto caching_allocator = memory::CachingMemAllocator::GetAllocator();
   auto scalable_allocator = caching_allocator->GetScalableAllocator();
+  // open va pa check
+  caching_allocator->GetScalableAllocator()->device_allocator_.GetExpandableAllocator().log_level_ = 1;
 
   // step1 malloc 3 pa, free
   /*
@@ -1909,6 +1935,8 @@ TEST_F(ScaleAllocatorTest, expandable_memory_allocator_ProcPageRecordByPaList_fa
   size_t alloc_size = 8U * 1024U * 1024U;
   auto caching_allocator = memory::CachingMemAllocator::GetAllocator();
   auto scalable_allocator = caching_allocator->GetScalableAllocator();
+  // open va pa check
+  caching_allocator->GetScalableAllocator()->device_allocator_.GetExpandableAllocator().log_level_ = 1;
 
   auto span1 = caching_allocator->Malloc(alloc_size);
   // va |1111|
@@ -1953,6 +1981,8 @@ TEST_F(ScaleAllocatorTest, expandable_memory_allocator_ProcPageRecordByPaList_Se
   size_t alloc_size = 8U * 1024U * 1024U;
   auto caching_allocator = memory::CachingMemAllocator::GetAllocator();
   auto scalable_allocator = caching_allocator->GetScalableAllocator();
+  // open va pa check
+  caching_allocator->GetScalableAllocator()->device_allocator_.GetExpandableAllocator().log_level_ = 1;
 
   auto span1 = caching_allocator->Malloc(alloc_size);
   // va |1111|
@@ -2015,6 +2045,8 @@ TEST_F(ScaleAllocatorTest, expandable_memory_allocator_physical_malloc_fail) {
   size_t alloc_size = 8U * 1024U * 1024U;
   auto caching_allocator = memory::CachingMemAllocator::GetAllocator();
   auto scalable_allocator = caching_allocator->GetScalableAllocator();
+  // open va pa check
+  caching_allocator->GetScalableAllocator()->device_allocator_.GetExpandableAllocator().log_level_ = 1;
 
   auto span1 = caching_allocator->Malloc(alloc_size);
   // va |1111|
@@ -2047,6 +2079,8 @@ TEST_F(ScaleAllocatorTest, expandable_memory_allocator_physical_memory_free) {
   size_t alloc_size = 8U * 1024U * 1024U;
   auto caching_allocator = memory::CachingMemAllocator::GetAllocator();
   auto scalable_allocator = caching_allocator->GetScalableAllocator();
+  // open va pa check
+  caching_allocator->GetScalableAllocator()->device_allocator_.GetExpandableAllocator().log_level_ = 1;
 
   auto span1 = caching_allocator->Malloc(alloc_size);
   // va |1111|
@@ -2087,6 +2121,8 @@ TEST_F(ScaleAllocatorTest, expandable_memory_allocator_free_after_recycle) {
   size_t alloc_size = 8U * 1024U * 1024U;
   auto caching_allocator = memory::CachingMemAllocator::GetAllocator();
   auto scalable_allocator = caching_allocator->GetScalableAllocator();
+  // open va pa check
+  caching_allocator->GetScalableAllocator()->device_allocator_.GetExpandableAllocator().log_level_ = 1;
 
   auto span1 = caching_allocator->Malloc(alloc_size);
   // va |1111|
@@ -2163,6 +2199,8 @@ TEST_F(ScaleAllocatorTest, static_and_dynamic_memory_full_reuse) {
   auto caching_allocator = memory::CachingMemAllocator::GetAllocator();
   auto scalable_allocator = caching_allocator->GetScalableAllocator();
   auto mem_allocator = ge::SessionMemAllocator<ge::ActiveMemoryAllocator>::Instance().GetMemAllocator(1, 0);
+  // open va pa check
+  caching_allocator->GetScalableAllocator()->device_allocator_.GetExpandableAllocator().log_level_ = 1;
 
   ge::LogicalMemorys logical_memorys;
   logical_memorys.emplace_back(0, 2U * 1024U * 1024U);
@@ -2217,6 +2255,8 @@ TEST_F(ScaleAllocatorTest, static_and_dynamic_memory_no_reuse) {
   auto caching_allocator = memory::CachingMemAllocator::GetAllocator();
   auto scalable_allocator = caching_allocator->GetScalableAllocator();
   auto mem_allocator = ge::SessionMemAllocator<ge::ActiveMemoryAllocator>::Instance().GetMemAllocator(1, 0);
+  // open va pa check
+  caching_allocator->GetScalableAllocator()->device_allocator_.GetExpandableAllocator().log_level_ = 1;
 
   ge::LogicalMemorys logical_memorys;
   logical_memorys.emplace_back(0, alloc_size * 2);
@@ -2252,6 +2292,8 @@ TEST_F(ScaleAllocatorTest, static_and_dynamic_memory_part_reuse) {
   auto caching_allocator = memory::CachingMemAllocator::GetAllocator();
   auto scalable_allocator = caching_allocator->GetScalableAllocator();
   auto mem_allocator = ge::SessionMemAllocator<ge::ActiveMemoryAllocator>::Instance().GetMemAllocator(1, 0);
+  // open va pa check
+  caching_allocator->GetScalableAllocator()->device_allocator_.GetExpandableAllocator().log_level_ = 1;
 
   ge::LogicalMemorys logical_memorys;
   logical_memorys.emplace_back(0, 2 * 1024 * 1024);

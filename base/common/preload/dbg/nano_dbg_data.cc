@@ -378,7 +378,7 @@ void NanoDbgData::GenMemType(const int64_t id, const ge::NodePtr &node) {
   size = node->GetAllOutDataAnchorsSize();
   for (size_t i = 0UL; i < size; i++) {
     const auto out_anchor = node->GetOutDataAnchor(i);
-    const auto output_desc_ptr = op_desc->GetInputDescPtr(i);
+    const auto output_desc_ptr = op_desc->GetOutputDescPtr(i);
     if ((out_anchor != nullptr) && (output_desc_ptr != nullptr)) {
       if (out_anchor->GetPeerInDataAnchors().empty()) {
         GELOGD("GenMemType for node[%s], id[%d], size[%zu] output index[%zu] suspended", node->GetName().c_str(), id, size, i);

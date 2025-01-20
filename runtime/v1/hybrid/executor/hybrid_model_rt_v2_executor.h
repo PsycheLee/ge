@@ -127,7 +127,7 @@ class HybridModelRtV2Executor : public HybridModelExecutor {
   bool NeedBuildDeviceTensorAsOutput() const override;
   Status BuildDeviceTensor(TensorValue &output_tensor, GeTensorDesc &ge_tensor_desc, const int64_t output_size,
                            std::vector<ge::Tensor> &outputs) const override;
-  Status StepDone();
+  Status StepDone() const;
   GraphExecutionContext* GetContext() override {
     return &context_;
   }
@@ -139,7 +139,7 @@ class HybridModelRtV2Executor : public HybridModelExecutor {
   Status PostProcResult(std::vector<GeTensor> &outputs) const;
   Status InitCtx();
   Status AllocatorRecycle(const rtStream_t stream) const;
-
+  Status RecycleOutputs(HybridModelExecutor::ExecuteArgs &args, const rtStream_t stream) const;
   class RunCtx {
     friend class HybridModelRtV2Executor;
 
