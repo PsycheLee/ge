@@ -1001,7 +1001,7 @@ void DavinciModel::UpdateTaskTypeStat(const uint32_t task_type, const uint64_t s
 void DavinciModel::PrintfModelProfOfModelLoad() {
   // 打印一条加载所需总时间, GraphLoader是日志关键字
   mdl_prof_.init_end = ge::GetCurrentTimestamp();
-  GEEVENT("[GEPERFTRACE] The time cost of GraphLoader::DavinciModel::Init is [%" PRIu64 "] micro second, "
+  GEEVENT("[GEPERFTRACE] The time cost of GraphLoader::DavinciModel::Init is [%" PRIu64 "] micro seconds, "
           "name[%s]model_id[%u]graph_id[%u].", (mdl_prof_.init_end - mdl_prof_.init_begin), name_.c_str(), model_id_,
           runtime_param_.graph_id);
 
@@ -1010,12 +1010,12 @@ void DavinciModel::PrintfModelProfOfModelLoad() {
   }
 
   for (auto &it : mdl_prof_.stage_to_timestamp) {
-      GEEVENT("[GEPERFTRACE] The time cost of GraphLoader::%s is [%lu] micro second.",
+      GEEVENT("[GEPERFTRACE] The time cost of GraphLoader::%s is [%lu] micro seconds.",
               GetModelProfStageStr(it.first), it.second);
   }
 
   for (auto &it : mdl_prof_.task_type_to_distribute_time) {
-      GEEVENT("[GEPERFTRACE] The time cost of GraphLoader::Distribute of task_type[%u] is [%lu] micro second,"
+      GEEVENT("[GEPERFTRACE] The time cost of GraphLoader::Distribute of task_type[%u] is [%lu] micro seconds,"
       " task_num:%lu.", it.first, it.second, mdl_prof_.task_type_to_distribute_num[it.first]);
   }
 }

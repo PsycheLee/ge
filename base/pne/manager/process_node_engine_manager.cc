@@ -59,7 +59,7 @@ Status ProcessNodeEngineManager::Initialize(const std::map<std::string, std::str
     const uint64_t start = ge::GetCurrentTimestamp();
     const Status init_status = iter->second->Initialize(options);
     const uint64_t end = ge::GetCurrentTimestamp();
-    GEEVENT("[GEPERFTRACE] The time cost of ProcessNodeEngineManager::Initialize[%s] is [%lu] micro second.",
+    GEEVENT("[GEPERFTRACE] The time cost of ProcessNodeEngineManager::Initialize[%s] is [%lu] micro seconds.",
             (iter->first).c_str(), (end - start));
     if (init_status != SUCCESS) {
       GELOGE(init_status, "[Init][Engine]Failed, ProcessNodeEngine:%s", (iter->first).c_str());
