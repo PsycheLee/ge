@@ -908,7 +908,7 @@ Status OnnxModelParser::ModelParseToGraph(const ge::onnx::ModelProto &onnx_model
   auto opset_import = onnx_model.opset_import();
   for (auto it : opset_import) {
     domain_verseion_[it.domain()] = it.version();
-    GELOGI("Domain: %s, Version: %ld ", it.domain().c_str(), it.version());
+    GELOGI("Domain:[%s], Version:[%ld].", it.domain().c_str(), it.version());
   }
   std::string root_graph_name = ParserUtils::GetGraphName(root_graph).empty() ? "default_graph" :
       ParserUtils::GetGraphName(root_graph);
@@ -987,7 +987,7 @@ Status OnnxModelParser::ModelParseToGraphImpl(bool is_subgraph, ge::onnx::GraphP
     ge::onnx::TensorProto initializer_tensor = onnx_graph.initializer(i);
     if (!initializer_tensor.name().empty()) {
       initializer_name_tensor[initializer_tensor.name()] = initializer_tensor;
-      GELOGI("Initializer name: %s .", initializer_tensor.name().c_str());
+      GELOGI("Initializer name:[%s].", initializer_tensor.name().c_str());
     }
   }
 
