@@ -824,8 +824,12 @@ Status ProcessPointLoader::LoadGraphProcessPoint(const dataflow::ProcessPoint &p
   temp_graph->SetName(process_point.name());
   GE_CHK_STATUS_RET(AddSubGraphsToProcessPointGraph(data_flow_graph.root_graph_, temp_graph),
                     "Failed to add subgraphs to process point graph:%s", temp_graph->GetName().c_str());
-  // to avoid graph node same, add pp name prefix to node
-  AddPrefixForGraphNodeName(temp_graph, process_point.name());
+  bool is_data_flow_graph = false;
+  (void)AttrUtils::GetBool(temp_graph, dflow::ATTR_NAME_IS_DATA_FLOW_GRAPH, is_data_flow_graph);
+  if (!is_data_flow_graph) {
+    // to avoid graph node same, add pp name prefix to node
+    AddPrefixForGraphNodeName(temp_graph, process_point.name());
+  }
   if (!graph_pp_cfg.inputs_tensor_desc_config.empty()) {
     GE_CHK_STATUS_RET(UpdateGraphInputsDesc(graph_pp_cfg, temp_graph), "Failed to update graph[%s] inputs desc.",
                       temp_graph->GetName().c_str());
