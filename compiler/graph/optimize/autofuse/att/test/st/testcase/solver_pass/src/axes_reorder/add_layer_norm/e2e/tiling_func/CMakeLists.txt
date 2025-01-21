@@ -32,6 +32,7 @@ set(CMAKE_VERBOSE_MAKEFILE ON)
 
 set(COMMON_COMPILE_OPTIONS
         -fPIC
+        -Werror
         -lc
         -fno-common
         -Wextra

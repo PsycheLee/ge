@@ -1372,7 +1372,7 @@ static std::string GenSearchLoc() {
   general_solver +=
       "bool GeneralSolver::SearchLoc(const UpdateInfo &update_info, uint64_t &step, double &cur_obj, TunePriority &cur_priority)\n";
   general_solver += "{\n";
-  general_solver += "    TunePriority rec_priority;\n";
+  general_solver += "    TunePriority rec_priority{TunePriority::REFUSE};\n";
   general_solver += "    int32_t idx = update_info.idx;\n";
   general_solver += "    if ((idx < 0) || (idx >= var_info_->var_num)) {\n";
   general_solver += "        OP_LOGE(OP_NAME, \"idx = %d, var_info_->var_num = %d, idx illegal.\", idx, var_info_->var_num);\n";

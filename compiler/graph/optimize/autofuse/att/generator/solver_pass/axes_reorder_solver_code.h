@@ -200,7 +200,7 @@ static std::string GenSatisfyCons() {
   codes += "  int32_t used_core_num = 0;\n";
   codes += "  bool load_balance = false;\n";
   codes += "  CalUsedCoreNum(used_core_num, load_balance);\n";
-  codes += "  return used_core_num <= input_.core_num; \n";
+  codes += "  return used_core_num <= static_cast<int32_t>(input_.core_num); \n";
   codes += "}\n";
   codes += "\n";
   return codes;
