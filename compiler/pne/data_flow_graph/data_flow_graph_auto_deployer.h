@@ -24,19 +24,19 @@ class DataFlowGraphAutoDeployer {
 
  private:
   static Status GetConfigDeployInfo(std::map<std::string, std::pair<std::string, std::string>> &deploy_logic_device_map,
-                                    std::map<std::string, std::pair<uint32_t, uint32_t>> &device_id_to_mem_cfg,
-                                    bool &dynamic_schedule_enable,
-                                    std::map<std::string, std::vector<std::string>> &invoke_deploy_map,
-                                    const std::string &deploy_info_path);
+    std::map<std::string, std::pair<uint32_t, uint32_t>> &device_id_to_mem_cfg,
+    bool &dynamic_schedule_enable,
+    std::map<std::string, std::vector<std::pair<std::string, std::string>>> &invoke_deploy_map,
+    const std::string &deploy_info_path);
   static Status GetDeployLogicDeviceForInvoke(
     std::map<std::string, std::pair<std::string, std::string>> &deploy_logic_device_map,
-    std::map<std::string, std::vector<std::string>> &invoke_deploy_map,
+    std::map<std::string, std::vector<std::pair<std::string, std::string>>> &invoke_deploy_map,
     const std::vector<CompileConfigJson::InvokeDeployInfo> &invoke_deploy_infos,
     const std::string &flow_node_name, const bool dynamic_schedule_enable);
   static Status GetDeployLogicDeviceFromBatchInfo(
       std::map<std::string, std::pair<std::string, std::string>> &deploy_logic_device_map,
       std::set<std::string> &logic_device_ids,
-      std::map<std::string, std::vector<std::string>> &invoke_deploy_map,
+      std::map<std::string, std::vector<std::pair<std::string, std::string>>> &invoke_deploy_map,
       const std::vector<CompileConfigJson::FlowNodeBatchDeployInfo> &batch_deploy_info_list,
       const bool dynamic_schedule_enable);
   static Status GetExpandLogicDeviceIds(const std::string &origin_logic_device_id_list,
@@ -71,7 +71,7 @@ class DataFlowGraphAutoDeployer {
                                     std::string &resolved_redundant_logic_device_id_list, bool &is_expand);
   static Status GetNodeDeployName(const DataFlowGraph &data_flow_graph, const OpDescPtr &op_desc,
                                   std::string &node_deploy_name, int32_t depth);
-  static Status GetInvokeDeployInfos(const std::vector<std::string> &invoke_names,
+  static Status GetInvokeDeployInfos(const std::vector<std::pair<std::string, std::string>> &invoke_names,
                     const std::map<std::string, std::pair<std::string, std::string>> &deploy_logic_device_map,
                     std::vector<std::string> &invoke_deploy_infos);
   static Status HandleInvokedSubgraph(const ComputeGraphPtr &subgraph, const size_t logic_dev_num,
