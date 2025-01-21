@@ -328,7 +328,7 @@ Status GEPass::Run(const NamesToPass &names_to_passes) {
 
   const auto ret = RunPassesOneGraph(filtered_names_to_passes);
   for (const auto &name_to_pass : filtered_names_to_passes) {
-    GEEVENT("[GEPERFTRACE] The time cost of %s is [%lu] micro second, call num is [%lu]", name_to_pass.first.c_str(),
+    GEEVENT("[GEPERFTRACE] The time cost of %s is [%lu] micro seconds, call num is [%lu]", name_to_pass.first.c_str(),
             name_to_pass.second->MutablePerf().time_cost_, name_to_pass.second->MutablePerf().call_num_);
   }
   return ret;

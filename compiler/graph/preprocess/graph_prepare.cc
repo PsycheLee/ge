@@ -1215,6 +1215,11 @@ Status UpdateDynamicInputShapeRange(const int64_t index,
   GE_CHK_GRAPH_STATUS_RET(graph_ret, "[Update][InputDesc] fail, graph ret: %u", graph_ret);
   graph_ret = op->UpdateOutputDesc(0, desc);
   GE_CHK_GRAPH_STATUS_RET(graph_ret, "[Update][OutputDesc] fail, graph ret: %u", graph_ret);
+  GELOGI("[AfterUpdate]Data [%s] with shape[%s], origin_shape[%s], format[%s], origin_format[%s], dtype[%s].",
+         op->GetNamePtr(), desc.GetShape().ToString().c_str(), desc.GetOriginShape().ToString().c_str(),
+         TypeUtils::FormatToSerialString(desc.GetFormat()).c_str(),
+         TypeUtils::FormatToSerialString(desc.GetOriginFormat()).c_str(),
+         TypeUtils::DataTypeToSerialString(desc.GetDataType()).c_str());
   return SUCCESS;
 }
 
@@ -1580,6 +1585,13 @@ Status GraphPrepare::UpdateDataInputOutputDesc(int64_t index, const OpDescPtr &o
     return SUCCESS;
   }
 
+  const auto &ori_desc = op->GetOutputDesc(0U);
+  GELOGI("[BeforeUpdate]Data [%s] with shape[%s], origin_shape[%s], format[%s], origin_format[%s], dtype[%s].",
+         op->GetNamePtr(), ori_desc.GetShape().ToString().c_str(), ori_desc.GetOriginShape().ToString().c_str(),
+         TypeUtils::FormatToSerialString(ori_desc.GetFormat()).c_str(),
+         TypeUtils::FormatToSerialString(ori_desc.GetOriginFormat()).c_str(),
+         TypeUtils::DataTypeToSerialString(ori_desc.GetDataType()).c_str());
+
   graphStatus graph_ret = op->UpdateInputDesc(0, desc);
   if (graph_ret != GRAPH_SUCCESS) {
     REPORT_CALL_ERROR("E19999", "Update input desc of op:%s(%s) failed, index:0", op->GetName().c_str(),
@@ -1597,6 +1609,11 @@ Status GraphPrepare::UpdateDataInputOutputDesc(int64_t index, const OpDescPtr &o
            op->GetType().c_str());
     return graph_ret;
   }
+  GELOGI("[AfterUpdate]Data [%s] with shape[%s], origin_shape[%s], format[%s], origin_format[%s], dtype[%s].",
+         op->GetNamePtr(), desc.GetShape().ToString().c_str(), desc.GetOriginShape().ToString().c_str(),
+         TypeUtils::FormatToSerialString(desc.GetFormat()).c_str(),
+         TypeUtils::FormatToSerialString(desc.GetOriginFormat()).c_str(),
+         TypeUtils::DataTypeToSerialString(desc.GetDataType()).c_str());
   return SUCCESS;
 }
 

@@ -66,6 +66,7 @@ class CacheManager(object):
         """
         check_isinstance("cache_desc", cache_desc, CacheDesc)
         check_isinstance("blocks_cache_key", blocks_cache_key, BlocksCacheKey)
+        raise_if_false(cache_desc.num_tensors > 0, "num_tensors should be bigger than zero.")
         raise_if_false((self._enabled_mem_pool and cache_desc.placement == Placement.DEVICE) or (
                     self._enable_host_mem_pool and cache_desc.placement == Placement.HOST),
                        'you should config memory pool firstly and then set placement that matches it.')
@@ -99,6 +100,7 @@ class CacheManager(object):
         """
         check_isinstance("cache_desc", cache_desc, CacheDesc)
         check_isinstance("cache_keys", cache_keys, [list, tuple], CacheKey)
+        raise_if_false(cache_desc.num_tensors > 0, "num_tensors should be bigger than zero.")
         raise_if_false((self._enabled_mem_pool and cache_desc.placement == Placement.DEVICE) or (
                 self._enable_host_mem_pool and cache_desc.placement == Placement.HOST),
                        'you should config memory pool firstly and then set placement that matches it.')

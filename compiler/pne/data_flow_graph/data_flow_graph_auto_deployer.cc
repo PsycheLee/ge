@@ -178,16 +178,6 @@ Status DataFlowGraphAutoDeployer::GetNodeDeployName(const DataFlowGraph &data_fl
   }
 
   node_deploy_name = op_desc->GetName();
-  const auto &root_graph = data_flow_graph.GetRootGraph();
-  GE_CHECK_NOTNULL(root_graph);
-  if (!data_flow_graph.IsRootDataFlow()) {
-    if (!StringUtils::StartWith(node_deploy_name, root_graph->GetName())) {
-      GELOGE(FAILED, "Data flow graph name %s is not the prefix of the node %s", root_graph->GetName().c_str(),
-             node_deploy_name.c_str());
-      return FAILED;
-    }
-    node_deploy_name.erase(0, root_graph->GetName().length() + 1);
-  }
   GELOGI("Get deploy node deploy name[%s] success", node_deploy_name.c_str());
   return SUCCESS;
 }

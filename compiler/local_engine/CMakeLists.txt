@@ -176,6 +176,7 @@ target_link_libraries(ge_local_opskernel_builder PRIVATE
     register
     graph
     graph_base
+    ge_common_base
     -Wl,--as-needed
 )
 
