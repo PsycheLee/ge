@@ -131,7 +131,7 @@ void L2FusionHandler::DisplayL2DataInfo(const string &title, const L2DataMap &in
     page_size = l2.l2_buffer_size / l2.page_num;
   }
   for (auto it = data.cbegin(); it != data.cend(); ++it) {
-    FE_LOGD("%s: data_in_l2_id = %d, if_input = %u, data_size = %7d, l2_page_n = %lu", title.c_str(),
+    FE_LOGD("%s: data_in_l2_id = %u, if_input = %u, data_size = %7u, l2_page_n = %lu", title.c_str(),
             it->second.l2Index, (uint32_t)(input.count(it->first)),
             l2ctrl.data[it->second.l2Index].L2_data_section_size, it->second.l2PageNum);
     FE_LOGD("l2AddrO = %lu, ddr_addr_key = %lu, ddr_addr = %lu, offset = %2u, l2_load_to_ddr = %u",

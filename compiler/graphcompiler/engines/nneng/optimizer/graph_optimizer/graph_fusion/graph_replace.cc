@@ -467,7 +467,7 @@ void GraphReplace::SetDataDumpAttr(const GraphMatchResult &match_result) const {
     }
 
     const auto graph_input_anchor = dynamic_pointer_cast<ge::InDataAnchor>(*(outer_output_set.cbegin()));
-    if (graph_input_anchor == nullptr) {
+    if (graph_input_anchor == nullptr || graph_input_anchor->GetPeerOutAnchor() == nullptr) {
       continue;
     }
     // Get fusion node output anchor idx
@@ -724,6 +724,7 @@ Status GraphReplace::ReplaceInputDataAnchors(const FusionRuleNodePtr &rule_node,
     dst_anchor = fusion_node->GetInDataAnchor(input_index);
     // Because the output anchor can correspond to multiple inputs, we can
     // directly add edges
+    FE_CHECK_NOTNULL(peer_node);
     if (ge::GraphUtils::AddEdge(src_anchor, dst_anchor) == ge::GRAPH_FAILED) {
       REPORT_FE_ERROR("[GraphOpt][RunFusionRule][RplInDataAncr] add edge from node[%s] to node[%s] error",
                       peer_node->GetName().c_str(), fusion_node->GetName().c_str());
@@ -821,6 +822,7 @@ Status GraphReplace::ReplaceOutputAnchors(const FusionRuleNodePtr &rule_node, ge
 }
 
 Status GraphReplace::LinkOuterOutputEdges(ge::AnchorPtr src_anchor, const set<ge::AnchorPtr> &outer_anchors) const {
+  FE_CHECK_NOTNULL(src_anchor);
   for (ge::AnchorPtr const &outer_anchor : outer_anchors) {
     // outer_anchor maybe control input anchor or data input anchor
     if (ge::GraphUtils::AddEdge(src_anchor, outer_anchor) == ge::GRAPH_FAILED) {
@@ -1066,6 +1068,7 @@ bool GraphReplace::CheckShape(ge::OutDataAnchorPtr out_anchor, ge::InDataAnchorP
   return true;
 }
 bool GraphReplace::CheckDataType(ge::OutDataAnchorPtr out_anchor, ge::InDataAnchorPtr peer_in_anchor) const {
+  FE_CHECK_NOTNULL(out_anchor);
   auto peer_node = peer_in_anchor->GetOwnerNode();
   auto node = out_anchor->GetOwnerNode();
   auto opdesc = node->GetOpDesc();

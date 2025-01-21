@@ -72,7 +72,7 @@ Status FftsTaskBuilder::GenerateFFTSPlusCtx(const ge::Node &node, const ge::RunC
   context_.weightMemBase = context.weightMemBase;
   context_.weightBufferHost = context.weightsBuffer;
   auto op_desc = node.GetOpDesc();
-  FE_LOGD("Start to generate FFTSPlus Ctx, node %s, dataMemSize %ld, weightMemSize %ld.",
+  FE_LOGD("Start to generate FFTSPlus Ctx, node %s, dataMemSize %lu, weightMemSize %lu.",
           node.GetName().c_str(), context.dataMemSize, context.weightMemSize);
   FftsPlusCtxDefPtr ctx = nullptr;
   FE_MAKE_SHARED(ctx = std::make_shared<domi::FftsPlusCtxDef>(), return FAILED);
@@ -228,7 +228,7 @@ Status FftsTaskBuilder::GenManualAICAIVCtxDef(const ge::OpDescPtr &op_desc, Ffts
   aic_aiv_ctx_def->add_kernel_name(attr_kernel_name);
 
   GenMemSetCtxDef(op_desc);
-  FE_LOGD("aic_aiv_ctx_def FillContextData SUCCESS. Op:%s, optype:%s, block_dim:%u, size:%u, attr_kernel_name:%s",
+  FE_LOGD("aic_aiv_ctx_def FillContextData SUCCESS. Op:%s, optype:%s, block_dim:%u, size:%d, attr_kernel_name:%s",
           op_desc->GetName().c_str(), op_desc->GetType().c_str(), static_cast<uint32_t>(block_dim),
           aic_aiv_ctx_def->task_addr_size(), attr_kernel_name.c_str());
   return SUCCESS;

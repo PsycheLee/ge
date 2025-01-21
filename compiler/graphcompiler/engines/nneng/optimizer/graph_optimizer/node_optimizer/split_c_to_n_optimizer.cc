@@ -22,6 +22,9 @@ bool SplitCToNOptimizer::CheckSplitDim(const ge::OpDescPtr &op_desc) const {
   int64_t split_dim = -1;
   (void)ge::AttrUtils::GetInt(op_desc, SPLIT_DIM, split_dim);
   ge::GeTensorDescPtr input_tensor = op_desc->MutableInputDesc(0);
+  if(input_tensor == nullptr){
+    return false;
+  }
   ge::GeShape input_orinal_shape_shape = input_tensor->GetOriginShape();
 
   if (split_dim < 0) {
@@ -54,6 +57,9 @@ bool SplitCToNOptimizer::MeetAlignmentConditionFromNCHWTo5HD(const ge::OpDescPtr
 
 bool SplitCToNOptimizer::MeetDimNumConditionFromNDToNZ(const ge::OpDescPtr &op_desc) const {
   ge::GeTensorDescPtr input_tensor = op_desc->MutableInputDesc(0);
+  if(input_tensor == nullptr){
+    return false;
+  }
   ge::GeShape input_orinal_shape_shape = input_tensor->GetOriginShape();
   if (input_orinal_shape_shape.GetDimNum() < kInputShapeLimit) {
     return false;

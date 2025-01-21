@@ -1009,7 +1009,7 @@ Status GraphComm::CreateFunctionOpSubGraph(const ge::NodePtr &function_node,
        connection. */
     builder.AddNode(node->GetOpDesc());
 
-    FE_LOGD("Begin re-establish connection of node[name:%s]. out data size is %d.",
+    FE_LOGD("Begin re-establish connection of node[name:%s]. out data size is %u.",
             node->GetName().c_str(), node->GetAllOutDataAnchorsSize());
     (void)EstablishConnection(node, node_name_set, builder);
   }

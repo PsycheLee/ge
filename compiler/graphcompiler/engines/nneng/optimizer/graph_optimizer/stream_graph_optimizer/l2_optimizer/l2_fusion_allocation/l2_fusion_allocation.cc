@@ -93,14 +93,18 @@ Status L2FusionAllocation::AllocateData(const L2BufferInfo &l2_buffer_info,
 void L2FusionAllocation::EraseStandingDataAllocCountMapZero(const std::map<uint64_t, size_t> &count_map,
                                                             TensorL2AllocMap &tensor_l2_alloc_map) {
   for (auto it = tensor_l2_alloc_map.cbegin(); it != tensor_l2_alloc_map.cend();) {
-    auto iter = count_map.find(it->first);
-    if (iter != count_map.cend() && iter->second == 0) {
-      FE_LOGD("countMap[%lu] is 0, need to erase it.", it->first);
-      it = tensor_l2_alloc_map.erase(it);
-    } else {
-      FE_LOGD("countMap[%lu] is %zu, no need to erase it.", it->first, iter->second);
-      ++it;
+    const auto iter = count_map.find(it->first);
+    if(iter != count_map.cend()) {
+      if(iter->second == 0) {
+        FE_LOGD("countMap[%lu] is 0, need to erase it.", it->first);
+        it = tensor_l2_alloc_map.erase(it);
+        continue;
+      }
+      else{
+        FE_LOGD("countMap[%lu] is %zu, no need to erase it.", it->first, iter->second);
+      }
     }
+    ++it;
   }
 }
 

@@ -835,6 +835,7 @@ Status OpSliceUtil::SetSlidingWindowDeconvSliceInfo(ge::OpDescPtr op_desc_ptr,
  */
 Status OpSliceUtil::SetCubeMatmulSliceInfo(ge::OpDescPtr op_desc_ptr, std::vector<AxisSplitMap>& axis_split_maps,
                                            const bool& sup_sw) {
+  FE_CHECK_NOTNULL(op_desc_ptr->GetInputDescPtr(0));
   auto input_format = static_cast<ge::Format>(ge::GetPrimaryFormat(op_desc_ptr->GetInputDescPtr(0)->GetFormat()));
   if (input_format == ge::FORMAT_NC1HWC0) {
     AxisSplitMap axis_split_map_cut_m;

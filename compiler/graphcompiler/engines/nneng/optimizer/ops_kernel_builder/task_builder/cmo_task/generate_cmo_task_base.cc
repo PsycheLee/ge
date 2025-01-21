@@ -37,6 +37,7 @@ Status GenerateCMOTaskBase::ParseTensorInfo(const CmoAttr &cmo_attr, TaskArgs &t
       return FAILED;
     }
     ge::GeTensorDescPtr tensor_desc_ptr = cmo_attr.node->GetOpDesc()->MutableInputDesc(cmo_attr.object_index);
+    FE_CHECK_NOTNULL(tensor_desc_ptr);
     if (OpTensorUtils::CalcTensorSize(*tensor_desc_ptr, 1, tensor_size) != SUCCESS) {
       FE_LOGW("Node[%s] tensor size is out of range.", cmo_attr.node->GetName().c_str());
       return FAILED;

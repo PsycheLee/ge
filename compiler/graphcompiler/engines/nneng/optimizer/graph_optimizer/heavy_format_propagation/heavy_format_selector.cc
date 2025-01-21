@@ -379,6 +379,9 @@ bool HeavyFormatSelector::IsHeavyFormatConsistentWithOriFormat(const ge::GeTenso
                                                                const ge::Format &heavy_format,
                                                                const ge::DataType &dst_dtype,
                                                                const ge::OpDescPtr &op_desc_ptr) {
+  if (current_tensor == nullptr) {
+    return false;
+  }
   if (current_tensor->GetOriginFormat() == ge::FORMAT_HWCN && heavy_format == ge::FORMAT_NC1HWC0) {
     FE_LOGD("Node[%s, %s] ori format HWCN is inconsistent with heavy format 5HD.",
             op_desc_ptr->GetNamePtr(), op_desc_ptr->GetTypePtr());

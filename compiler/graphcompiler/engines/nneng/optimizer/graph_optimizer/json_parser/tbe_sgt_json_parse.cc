@@ -95,7 +95,7 @@ Status TbeSgtJsonFileParse::ParseBatchBindOnly() {
     }
 
     batch_bind_only_vec.push_back(static_cast<bool>(batch_bind_only));
-    FE_LOGD("Op[%s] Parse batch_bind_only[%u].", op_desc_->GetName().c_str(), batch_bind_only);
+    FE_LOGD("Op[%s] Parse batch_bind_only[%d].", op_desc_->GetName().c_str(), batch_bind_only);
   }
 
   if (!ge::AttrUtils::SetListBool(op_desc_, ge::TVM_ATTR_NAME_THREAD_N_BATCH_SPLIT, batch_bind_only_vec)) {

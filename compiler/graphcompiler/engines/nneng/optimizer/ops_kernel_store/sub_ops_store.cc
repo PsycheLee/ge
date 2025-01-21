@@ -646,7 +646,7 @@ bool SubOpsStore::CheckAllTensorsParamType(const ge::NodePtr &node, bool is_inpu
     if ((tensor_info->GetParamType() == REQUIRED) && (counter != 1)) {
       reason_oss << "the quantity of required input[" << tensor_info->GetName() << "] is not one";
       reason = reason_oss.str();
-      FE_LOGD("%s [%u] which named [%s] is required but its quantity is [%d] instead of 1. node is [%s] [%s])",
+      FE_LOGD("%s [%d] which named [%s] is required but its quantity is [%d] instead of 1. node is [%s] [%s])",
               IS_INPUT_TO_STRING(is_input), index, tensor_info->GetName().c_str(), counter, op_desc.GetName().c_str(),
               op_desc.GetType().c_str());
       return false;
@@ -654,7 +654,7 @@ bool SubOpsStore::CheckAllTensorsParamType(const ge::NodePtr &node, bool is_inpu
     if ((tensor_info->GetParamType() == DYNAMIC) && (counter == 0)) {
       reason_oss << "the quantity of dynamic input[" << tensor_info->GetName() << "] should be larger than zero";
       reason = reason_oss.str();
-      FE_LOGD("%s [%u] which named [%s] is dynamic but its quantity is 0 (should be larger than 0). node is [%s] [%s])",
+      FE_LOGD("%s [%d] which named [%s] is dynamic but its quantity is 0 (should be larger than 0). node is [%s] [%s])",
               IS_INPUT_TO_STRING(is_input), index, tensor_info->GetName().c_str(), op_desc.GetName().c_str(),
               op_desc.GetType().c_str());
       return false;

@@ -54,6 +54,7 @@ Status OpDtypeSelectionStrategyAllowFp32ToFp16::Run(SelectionBasicInfo &basic_in
   FE_LOGD("Op[name=%s,type=%s]: match dtype for tensor %u in AllowFp32ToFp16, forbidden_type is %u.",
           cur_op_desc_name.c_str(), cur_op_desc_type.c_str(), basic_info.index, static_cast<uint32_t>(forbidden_dtype));
 
+  FE_CHECK_NOTNULL(basic_info.cur_tensor_desc);
   ge::DataType origin_dtype = basic_info.cur_tensor_desc->GetDataType();
   vector<ge::DataType> input_or_output_dtype_vec;
   if (format_dtype_querier_ptr_->GetSupportDataTypes(basic_info.op_kernel_info_ptr, basic_info.tensor_kernel_info_ptr,

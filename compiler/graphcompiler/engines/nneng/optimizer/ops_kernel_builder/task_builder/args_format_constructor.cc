@@ -127,7 +127,7 @@ Status ArgsFormatConstructor::ConstructInArgsDescByOps(const std::vector<std::pa
     }
     FE_CHECK(ir_index >= ir_input_2_range.size(), FE_LOGW("Ir index[%zu] over range.", ir_index), return FAILED);
     auto &range = ir_input_2_range[ir_index];
-    FE_LOGD("Input[%zu]/IR_idx[%zu] with name[%s]/type[%d] and range[%zu/%zu].", in_idx, ir_index,
+    FE_LOGD("Input[%zu]/IR_idx[%zu] with name[%s]/type[%u] and range[%zu/%zu].", in_idx, ir_index,
             input_name.c_str(), input_type, range.first, range.second);
     if (input_type == static_cast<uint32_t>(OpParamType::REQUIRED)) {
       if (range.second == 0) {
@@ -223,7 +223,7 @@ Status ArgsFormatConstructor::ConstructOutArgsDescByOps(const std::vector<std::p
     }
     FE_CHECK(ir_index >= ir_out_2_range.size(), FE_LOGW("Ir index[%zu] over range.", ir_index), return FAILED);
     auto &range = ir_out_2_range[ir_index];
-    FE_LOGD("Output[%zu]/IR_idx[%zu] with name[%s]/type[%d] and range[%zu/%zu].", out_idx, ir_index,
+    FE_LOGD("Output[%zu]/IR_idx[%zu] with name[%s]/type[%u] and range[%zu/%zu].", out_idx, ir_index,
             output_name.c_str(), output_type, range.first, range.second);
     if (output_type == static_cast<uint32_t>(OpParamType::REQUIRED)) {
       if (range.second == 0) {
@@ -379,7 +379,7 @@ Status ArgsFormatConstructor::ConstructNodeArgsDesc() {
   std::string core_type;
   (void)ge::AttrUtils::GetStr(op_desc_, ATTR_NAME_CUBE_VECTOR_CORE_TYPE, core_type);
   need_sync_ = (core_type == kCoreTypeMixEnhance) && (PlatformUtils::Instance().GetFftsMode() == FFTS_MODE_FFTS_PLUS);
-  need_sync_ |= op_desc_->HasAttr(ATTR_NAME_ALIAS_ENGINE_NAME);
+  need_sync_ = need_sync_ || (op_desc_->HasAttr(ATTR_NAME_ALIAS_ENGINE_NAME));
   if (need_sync_) {
     FE_LOGD("Add ffts addr arg.");
     format_desc_.Append(ge::AddrType::FFTS_ADDR);
