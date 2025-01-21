@@ -223,6 +223,7 @@ Configuration::Configuration(const string &engine_name)
       enable_first_layer_quantization_(false),
       op_store_priority_count_(0),
       mem_reuse_dist_threshold_(MEM_REUSE_DIST_THRESHOLD),
+      ai_core_compress_ratio_(0),
       cust_dtypes_parser_(nullptr),
       impl_mode_parser_(nullptr),
       mix_list_parser_(nullptr),
@@ -1868,7 +1869,7 @@ int64_t Configuration::GetConfigParamValueFromContext(CONFIG_PARAM config_param_
       std::map<string, int64_t> param_map = std::get<2>(item->second);
       const auto iter_value = param_map.find(param_value);
       if (iter_value != param_map.cend()) {
-        FE_LOGD("The value of param[%s] after conversion is %lu from context", param_key.c_str(), iter_value->second);
+        FE_LOGD("The value of param[%s] after conversion is %ld from context", param_key.c_str(), iter_value->second);
         return iter_value->second;
       } else {
         FE_LOGW("The value[%s] of param[%s] is invalid from context.", param_value.c_str(), param_key.c_str());

@@ -49,7 +49,7 @@ Status GenerateOpExtTask(const ge::Node &node, std::vector<domi::TaskDef> &task_
     domi::TaskDef task;
     FE_CHECK(task.ParseFromArray(serialize_task.data(), serialize_task.size()) != true,
              FE_LOGE("Parse pb failed."), return FAILED);
-    FE_LOGD("After gen task emplace type:%d.", task.type());
+    FE_LOGD("After gen task emplace type:%u.", task.type());
     task_defs.emplace_back(std::move(task));
   }
   return SUCCESS;

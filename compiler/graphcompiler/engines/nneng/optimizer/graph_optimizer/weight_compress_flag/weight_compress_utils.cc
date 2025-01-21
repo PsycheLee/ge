@@ -32,7 +32,7 @@ bool ReadWeightConfig() {
     FE_LOGD("ReadWeightConfig Fail to get platform info by current soc version.");
     return false;
   }
-  FE_LOGD("ReadWeightConfig platform sparsity flag = %d.", platform_info.ai_core_spec.sparsity);
+  FE_LOGD("ReadWeightConfig platform sparsity flag = %u.", platform_info.ai_core_spec.sparsity);
   if (platform_info.ai_core_spec.sparsity == ENABLE_SPARSITY) {
     return true;
   }

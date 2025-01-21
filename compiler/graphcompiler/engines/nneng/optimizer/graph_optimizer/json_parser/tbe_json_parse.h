@@ -121,7 +121,7 @@ class TbeJsonFileParse {
 
   Status SetAtomicInfo(std::vector<int64_t> &parameters_index, AtomicInitInfo &atomic_init_info);
 
-  void SetAtomicInitInfo(bool &output_index_flag, bool &workspace_atomic_flag,
+  void SetAtomicInitInfo(const bool &output_index_flag, bool &workspace_atomic_flag,
                          std::vector<int64_t> &output_index, std::vector<int64_t> &workspace_index,
                          AtomicInitInfo &atomic_init_info);
 

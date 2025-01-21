@@ -27,7 +27,7 @@ OpDtypeSelectionStrategyAllowMixPrecisionBase::OpDtypeSelectionStrategyAllowMixP
 OpDtypeSelectionStrategyAllowMixPrecisionBase::~OpDtypeSelectionStrategyAllowMixPrecisionBase() {}
 
 bool OpDtypeSelectionStrategyAllowMixPrecisionBase::IsOpFp16Bf16Fp32Cast(const ge::NodePtr &cur_node_ptr,
-                                                                         const uint32_t &fahter_out_anchor_index) {
+                                                                         const uint32_t &father_out_anchor_index) {
   ge::OpDescPtr cur_op_desc_ptr = cur_node_ptr->GetOpDesc();
   string op_type = cur_op_desc_ptr->GetType();
   if (op_type == CAST) {
@@ -37,8 +37,11 @@ bool OpDtypeSelectionStrategyAllowMixPrecisionBase::IsOpFp16Bf16Fp32Cast(const g
     /* If Cast is in black list, we cannot jump over it. So we return false to
      * consider it as normal Cast. */
     if (ret == SUCCESS && precision_policy != BLACK) {
-      auto father_output_desc = cur_op_desc_ptr->GetOutputDescPtr(fahter_out_anchor_index);
+      auto father_output_desc = cur_op_desc_ptr->GetOutputDescPtr(father_out_anchor_index);
       auto father_input_desc = cur_op_desc_ptr->GetInputDescPtr(0);
+      if(father_input_desc == nullptr || father_output_desc == nullptr) {
+        return false;
+      }
       ge::DataType fahter_out_dtype = father_output_desc->GetDataType();
       ge::DataType fahter_in_dtype = father_input_desc->GetDataType();
       bool check_father_io_dtype = false;
@@ -237,6 +240,7 @@ Status OpDtypeSelectionStrategyAllowMixPrecisionBase::RunForOpInGrayList(FormatD
 
   /* 2. Match all supported data type with father's output data type. */
   auto father_output_desc = father_op_desc->GetOutputDescPtr(father_out_anchor_index);
+  FE_CHECK_NOTNULL(father_output_desc);
   ge::DataType father_output_dtype = father_output_desc->GetDataType();
   vector<ge::DataType> op_kernel_dtype_vec;
   if (format_dtype_querier_ptr_->GetSupportDataTypes(basic_info.op_kernel_info_ptr, basic_info.tensor_kernel_info_ptr,

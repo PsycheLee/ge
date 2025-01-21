@@ -26,6 +26,9 @@ Status OpFormatSelectionStrategyDefaultMode::Run(FormatDtypeSelectionBasicInfo &
   ge::OpDescPtr cur_op_desc_ptr = basic_info.node->GetOpDesc();
   std::string cur_op_desc_name = cur_op_desc_ptr->GetName();
   std::string cur_op_desc_type = cur_op_desc_ptr->GetType();
+  if (!basic_info.cur_tensor_desc) {
+    return FAILED;
+  }
   ge::Format cur_origin_format = GetCurOpOriginFormat(*(basic_info.cur_tensor_desc));
   FE_LOGD("Op[name=%s,type=%s]: match the origin format and dtype for tensor %d %u.", cur_op_desc_name.c_str(),
           cur_op_desc_type.c_str(), basic_info.is_input, basic_info.index);

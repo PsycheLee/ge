@@ -278,9 +278,11 @@ MatchInfo(MatchInfo &&m_info_param)  noexcept {
   matched_output_nodes =  std::move(m_info_param.matched_output_nodes);
   black_list =  std::move(m_info_param.black_list);
   head_desc =  m_info_param.head_desc;
+  m_info_param.head_desc = nullptr;
   head_node = std::move(m_info_param.head_node);
 
   pattern =  m_info_param.pattern;
+  m_info_param.pattern = nullptr;
   repetitive_times =  std::move(m_info_param.repetitive_times);
 }
 

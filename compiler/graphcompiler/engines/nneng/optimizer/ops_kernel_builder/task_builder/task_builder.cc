@@ -178,7 +178,7 @@ Status GenerateStaMixTask(const ge::Node &node, string &core_type, domi::TaskDef
   uint32_t ai_core_num = core_num_v[static_cast<size_t>(CoreNumType::AI_CORE)];
   uint32_t vec_core_num = core_num_v[static_cast<size_t>(CoreNumType::VECTOR_CORE)];
   if (block_dim <= ai_core_num && ratio == 0) {
-    FE_LOGD("Mix block dim[%u] less than ai core num[%u], go normal mode.", block_dim, ai_core_num);
+    FE_LOGD("Mix block dim[%ld] less than ai core num[%u], go normal mode.", block_dim, ai_core_num);
     return SUCCESS;
   }
   auto mix_para = CalcMixTaskParaByType(core_type, block_dim, ai_core_num, vec_core_num, all_core_num, ratio);

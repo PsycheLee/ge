@@ -229,7 +229,7 @@ Status TbeJsonFileParse::ParseBatchBindOnly() {
     return FAILED;
   }
 
-  FE_LOGD("Op[%s], Parse batch_bind_only[%u].", op_desc_->GetName().c_str(), batch_bind_only);
+  FE_LOGD("Op[%s], Parse batch_bind_only[%d].", op_desc_->GetName().c_str(), batch_bind_only);
   if (!SetRelatedNodesBool(ge::ATTR_N_BATCH_SPILT, batch_bind_only)) {
     REPORT_FE_ERROR("[SubGraphOpt][ParseJson][ParseBtcBindOnly] Set attr _is_n_batch_split for node[%s] failed.",
                     op_desc_->GetName().c_str());
@@ -388,7 +388,7 @@ Status TbeJsonFileParse::ParseTvmInterCoreSync() {
     return FAILED;
   }
 
-  FE_LOGD("Op[%s] Parse IntercoreSync[%u].", op_desc_->GetName().c_str(), inter_core_sync);
+  FE_LOGD("Op[%s] Parse IntercoreSync[%d].", op_desc_->GetName().c_str(), inter_core_sync);
   if (!SetRelatedNodesBool(kAttrIntercoreSync, static_cast<bool>(inter_core_sync))) {
     return FAILED;
   }
@@ -535,7 +535,7 @@ Status TbeJsonFileParse::SetAtomicInfo(std::vector<int64_t> &parameters_index, A
   return SUCCESS;
 }
 
-void TbeJsonFileParse::SetAtomicInitInfo(bool &output_index_flag, bool &workspace_atomic_flag,
+void TbeJsonFileParse::SetAtomicInitInfo(const bool &output_index_flag, bool &workspace_atomic_flag,
                                          std::vector<int64_t> &output_index, std::vector<int64_t> &workspace_index,
                                          AtomicInitInfo &atomic_init_info) {
   (void)SetRelatedNodesInt(TBE_OP_ATOMIC_WORKSPACE_FLAG, static_cast<int>(workspace_atomic_flag));
@@ -677,7 +677,7 @@ Status TbeJsonFileParse::ParseOptionalOutputMode() {
     return FAILED;
   }
   FE_LOGD("[SubGraphOpt][ParseJson][ParseOptionalOutputMode] set attr optionalOutputMode[val: %s] for op[%s:%s]",
-          opt_output_mode.c_str(), op_desc_->GetNamePtr(), op_desc_->GetNamePtr(), op_desc_->GetTypePtr());
+          opt_output_mode.c_str(), op_desc_->GetNamePtr(), op_desc_->GetTypePtr());
   SetRelatedNodesStr(kAttrOptionalOutputMode, opt_output_mode);
   int64_t imply_type = -1;
   if (!ge::AttrUtils::GetInt(op_desc_, FE_IMPLY_TYPE, imply_type)) {

@@ -76,7 +76,7 @@ const std::map<PlatformUtils::PlatformInfoItem, PlatformUtils::PmItemParseFunc> 
         {PlatformUtils::PlatformInfoItem::HardwareCoreSync, &PlatformUtils::ParseHardwareCoreSync}
 };
 
-PlatformUtils::PlatformUtils() : is_init_(false) {}
+PlatformUtils::PlatformUtils() : is_init_(false), ai_core_num_(0) {}
 
 PlatformUtils::~PlatformUtils() {}
 

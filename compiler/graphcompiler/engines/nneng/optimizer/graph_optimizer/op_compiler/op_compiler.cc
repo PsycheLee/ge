@@ -965,7 +965,7 @@ Status OpCompiler::PreCompileThreadOp(ge::ComputeGraph &graph, bool &sgt_flag) {
       ge::graphStatus ret = ge::OpDescUtilsEx::InferDataSlice(op_desc_ptr);
       vector<int64_t> input_size_;
       ge::AttrUtils::GetListInt(op_desc_ptr, "input_size", input_size_);
-      FE_LOGD("After inferDataSlice, ret: %d, op[name:%s, type:%s] input_size_: %s.", ret,
+      FE_LOGD("After inferDataSlice, ret: %u, op[name:%s, type:%s] input_size_: %s.", ret,
               op_desc_ptr->GetName().c_str(), op_type.c_str(), StringUtils::IntegerVecToString(input_size_).c_str());
 
       Status status = PreCompileThreadOpHelper(node, op_desc_ptr, old_op_desc, session_graph_id, graph);
@@ -993,6 +993,7 @@ Status OpCompiler::SetMemoryTypeForOutput(const ge::NodePtr &node, const OpKerne
   size_t out_data_anchors_size = node->GetAllOutDataAnchors().size();
   for (size_t i = 0; i < out_data_anchors_size; ++i) {
     auto out_anchor = node->GetOutDataAnchor(i);
+    FE_CHECK_NOTNULL(out_anchor);
     size_t peer_in_data_nodes = out_anchor->GetPeerInDataNodesSize();
     if (peer_in_data_nodes != 0) {
       continue;

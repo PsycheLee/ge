@@ -66,6 +66,7 @@ Status SubDataFormatDtypeUpdate::UpdateDtype(ge::NodePtr node_ptr) {
     return FAILED;
   }
 
+  FE_CHECK_NOTNULL(pre_out_data_anchor_ptr);
   ge::NodePtr pre_node_ptr = pre_out_data_anchor_ptr->GetOwnerNode();
   FE_CHECK_NOTNULL(pre_node_ptr);
   ge::OpDescPtr pre_op_desc_ptr = pre_node_ptr->GetOpDesc();

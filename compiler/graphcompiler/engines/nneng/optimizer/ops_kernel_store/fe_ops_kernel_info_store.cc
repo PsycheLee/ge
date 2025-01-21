@@ -58,6 +58,10 @@ uint64_t GenerateHashKey(const ge::OpDescPtr &op_desc_ptr) {
    * (bit 24 to 31), 8 bits of attribute src_format (bit 32 to 39) and 8 bits
    * attribute dst_format (bbit 40 to 47). The last 16 bits is reserved. */
 
+  if(op_desc_ptr->GetInputDescPtr(0) == nullptr || op_desc_ptr->GetOutputDescPtr(0) == nullptr){
+    FE_LOGE("op_desc_ptr's input desc ptr or output desc ptr is nullptr.");
+    return -1;
+  }
   uint64_t input0_format = static_cast<uint64_t>(ge::GetPrimaryFormat(op_desc_ptr->GetInputDescPtr(0)->GetFormat()));
   uint64_t input0_data_type = static_cast<uint64_t>(op_desc_ptr->GetInputDescPtr(0)->GetDataType());
   uint64_t output0_format = static_cast<uint64_t>(ge::GetPrimaryFormat(op_desc_ptr->GetOutputDescPtr(0)->GetFormat()));
@@ -403,7 +407,7 @@ bool FEOpsKernelInfoStore::CheckSupportedByOpsStore(const ge::NodePtr &node, con
   return false;
 }
 
-Status FEOpsKernelInfoStore::GetNotSupportedReasonByAttr(uint64_t &reason, std::ostringstream &reason_oss) const {
+Status FEOpsKernelInfoStore::GetNotSupportedReasonByAttr(const uint64_t &reason, std::ostringstream &reason_oss) const {
   const std::vector<FEOpsStoreInfo> &fe_ops_store_info_vec = Configuration::Instance(engine_name_).GetOpsStoreInfo();
   for (auto &ops_store : fe_ops_store_info_vec) {
     uint64_t offset_num = static_cast<uint64_t>(ops_store.op_impl_type << 2);

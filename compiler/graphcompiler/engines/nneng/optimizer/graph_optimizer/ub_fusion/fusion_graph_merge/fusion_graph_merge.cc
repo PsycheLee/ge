@@ -625,13 +625,13 @@ Status FusionGraphMerge::SetL2NameAndIndex(const L2FusionInfoPtr &originl2_info,
         output_index_temp = index_map->second;
       } else {
         FE_LOGD(
-            "Can not find fusion outindex in map, orgin node %s, index %d, "
+            "Can not find fusion outindex in map, orgin node %s, index %u, "
             "fusion node %s.",
             orgin_name.c_str(), i, fusion_node->GetName().c_str());
       }
       fusion_l2_info->l2_info.node_name[i] = name_temp;
       fusion_l2_info->l2_info.output_index[i] = output_index_temp;
-      FE_LOGD("data index %d, node_name %s, outputindex %d.", i, name_temp.c_str(), output_index_temp);
+      FE_LOGD("data index %u, node_name %s, outputindex %u.", i, name_temp.c_str(), output_index_temp);
     } else {
       fusion_l2_info->l2_info.node_name[i] = originl2_info->l2_info.node_name[i];
       fusion_l2_info->l2_info.output_index[i] = originl2_info->l2_info.output_index[i];
@@ -1256,7 +1256,7 @@ void FusionGraphMerge::UpdateL1Attr(ge::OpDescPtr op_desc_ptr, const string &att
   if (ge::AttrUtils::GetListInt(op_desc_ptr, attr_key, attr_value_vec)) {
     FE_LOGD("The [%s] of op[%s, %s] is %s.", attr_key.c_str(), op_desc_ptr->GetName().c_str(),
             op_desc_ptr->GetType().c_str(), StringUtils::IntegerVecToString(attr_value_vec).c_str());
-    FE_LOGD("The input index of fused op is %d. The input index of fusion op is %d", anchor_index, tensor_desc_index);
+    FE_LOGD("The input index of fused op is %u. The input index of fusion op is %u", anchor_index, tensor_desc_index);
     if (anchor_index < attr_value_vec.size()) {
       target_vec[tensor_desc_index] = attr_value_vec[anchor_index];
     }
@@ -1463,13 +1463,13 @@ Status FusionGraphMerge::SetL2NameAndIndexForUnfusNode(L2FusionInfoPtr &originl2
         output_index_temp = index_map->second;
       } else {
         FE_LOGD(
-            "Can not find fusion outindex in map, orgin node %s, index %d, "
+            "Can not find fusion outindex in map, orgin node %s, index %u, "
             "fusion node %s.",
             orgin_name.c_str(), i, fusion_node->GetName().c_str());
       }
       originl2_info->l2_info.node_name[i] = name_temp;
       originl2_info->l2_info.output_index[i] = output_index_temp;
-      FE_LOGD("data index %d, node_name %s, outputindex %d.", i, name_temp.c_str(), output_index_temp);
+      FE_LOGD("data index %u, node_name %s, outputindex %u.", i, name_temp.c_str(), output_index_temp);
     }
   }
   return SUCCESS;
@@ -1678,6 +1678,7 @@ Status FusionGraphMerge::CalcStridedWriteOutSize(const ge::NodePtr &fus_node_ptr
   }
   auto strided_opdesc = strided_node->GetOpDesc();
   /* stridedwrite node output format is NC1HWC0, so we deal it according to this format */
+  FE_CHECK_NOTNULL(strided_opdesc->GetInputDescPtr(0));
   auto primary_format = static_cast<ge::Format>(ge::GetPrimaryFormat(strided_opdesc->GetInputDescPtr(0)->GetFormat()));
   if (primary_format != ge::FORMAT_NC1HWC0) {
     REPORT_FE_ERROR(
@@ -1846,7 +1847,7 @@ void FusionGraphMerge::CreateOriginalFusionOpGraph(ge::NodePtr &fus_node_ptr, ve
       std::uint32_t fusion_idx = std::static_pointer_cast<ge::DataAnchor>(iter_vec->second)->GetIdx();
       ge::NodePtr src_node = std::static_pointer_cast<ge::DataAnchor>(iter_vec->first)->GetOwnerNode();
       ge::NodePtr fusion_node = std::static_pointer_cast<ge::DataAnchor>(iter_vec->second)->GetOwnerNode();
-      FE_LOGD("srcIdx is %d, fusion_idx is %d. src_node is : %s, fusion_node is : %s.", src_idx, fusion_idx,
+      FE_LOGD("srcIdx is %u, fusion_idx is %u. src_node is : %s, fusion_node is : %s.", src_idx, fusion_idx,
               src_node->GetName().c_str(), fusion_node->GetName().c_str());
       // add relation: input index of new graph to input index of original graph.
       std::vector<std::string> input_node_names{src_node->GetName()};
@@ -1877,7 +1878,7 @@ void FusionGraphMerge::CreateOriginalFusionOpGraph(ge::NodePtr &fus_node_ptr, ve
       std::uint32_t fusion_idx = std::static_pointer_cast<ge::DataAnchor>(iter_vec->second.second)->GetIdx();
       ge::NodePtr src_node = std::static_pointer_cast<ge::DataAnchor>(iter_vec->second.first)->GetOwnerNode();
       ge::NodePtr fusion_node = std::static_pointer_cast<ge::DataAnchor>(iter_vec->second.second)->GetOwnerNode();
-      FE_LOGD("out src_idx is %d, out fusion_idx is %d outputmapping_idx is %d. src_node is : %s, fusion_node is : %s",
+      FE_LOGD("out src_idx is %u, out fusion_idx is %u outputmapping_idx is %u. src_node is : %s, fusion_node is : %s",
               src_idx, fusion_idx, output_mapping_index, src_node->GetName().c_str(), fusion_node->GetName().c_str());
       // add relation: output index of new graph to output index of original graph.
       std::vector<std::string> input_node_names{src_node->GetName()};

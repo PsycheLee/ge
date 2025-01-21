@@ -218,6 +218,10 @@ void StridedReadOptimizer::MoveQuantBeforeSplit(ge::ComputeGraph &graph, const g
                                                      node->GetInDataAnchor(0), new_quant_node);
   // update shape&dtype
   ge::OpDescPtr op_desc = node->GetOpDesc();
+  if(op_desc->MutableInputDesc(0) == nullptr || new_move_quant->MutableInputDesc(0) == nullptr ||
+     new_move_quant->MutableOutputDesc(0) == nullptr) {
+       return;
+  }
   ge::GeShape shape = op_desc->MutableInputDesc(0)->GetShape();
   ge::GeShape origin_shape = op_desc->MutableInputDesc(0)->GetOriginShape();
   new_move_quant->MutableInputDesc(0)->SetShape(shape);

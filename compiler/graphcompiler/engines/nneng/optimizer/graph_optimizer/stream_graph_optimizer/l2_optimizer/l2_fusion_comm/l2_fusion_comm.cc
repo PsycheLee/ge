@@ -76,6 +76,7 @@ Status L2FusionComm::GetGraphDataSize(const ge::NodePtr &node, const size_t &ten
     // dual type, we need get the related size
     for (size_t i = 0; i < node->GetAllInDataAnchors().size(); ++i) {
       auto in_data_anchor = node->GetInDataAnchor(i);
+      FE_CHECK_NOTNULL(in_data_anchor);
       auto peer_out_data_anchor = in_data_anchor->GetPeerOutAnchor();
       if (peer_out_data_anchor == nullptr) {
         continue;
