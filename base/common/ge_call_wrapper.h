@@ -22,14 +22,14 @@
 #define GE_TIMESTAMP_END(stage, stage_name)                                           \
   do {                                                                                \
     const uint64_t endUsec_##stage = ge::GetCurrentTimestamp();                       \
-    GELOGI("[GEPERFTRACE] The time cost of %s is [%lu] micro second.", (stage_name),  \
+    GELOGI("[GEPERFTRACE] The time cost of %s is [%lu] micro seconds.", (stage_name),  \
             (endUsec_##stage - startUsec_##stage));                                   \
   } while (false)
 
 #define GE_TIMESTAMP_EVENT_END(stage, stage_name)                                     \
   do {                                                                                \
     const uint64_t endUsec_##stage = ge::GetCurrentTimestamp();                       \
-    GEEVENT("[GEPERFTRACE] The time cost of %s is [%lu] micro second.", (stage_name), \
+    GEEVENT("[GEPERFTRACE] The time cost of %s is [%lu] micro seconds.", (stage_name), \
             (endUsec_##stage - startUsec_##stage));                                   \
   } while (false)
 
@@ -38,7 +38,7 @@
   do {                                                                                  \
     if (flag) {                                                                         \
       const uint64_t endUsec_##stage = ge::GetCurrentTimestamp();                       \
-      GEEVENT("[GEPERFTRACE] The time cost of %s is [%lu] micro second.", (stage_name), \
+      GEEVENT("[GEPERFTRACE] The time cost of %s is [%lu] micro seconds.", (stage_name), \
               (endUsec_##stage - startUsec_##stage));                                   \
     }                                                                                   \
   } while (false)
@@ -55,11 +55,11 @@
   call_num_of##stage++
 
 #define GE_TIMESTAMP_CALLNUM_END(stage, stage_name)                                                                \
-  GELOGI("[GEPERFTRACE] The time cost of %s is [%lu] micro second, call num is %lu", (stage_name), time_of##stage, \
+  GELOGI("[GEPERFTRACE] The time cost of %s is [%lu] micro seconds, call num is %lu", (stage_name), time_of##stage, \
           call_num_of##stage)
 
 #define GE_TIMESTAMP_CALLNUM_EVENT_END(stage, stage_name)                                                           \
-  GEEVENT("[GEPERFTRACE] The time cost of %s is [%lu] micro second, call num is %lu", (stage_name), time_of##stage, \
+  GEEVENT("[GEPERFTRACE] The time cost of %s is [%lu] micro seconds, call num is %lu", (stage_name), time_of##stage, \
           call_num_of##stage)
 
 #define RETURN_IF_ERROR_WITH_TIMESTAMP_NAME(var_name, prefix, func, ...)  \
@@ -105,7 +105,7 @@ class FuncPerfScope {
   }
   ~FuncPerfScope() {
     const auto end = std::chrono::high_resolution_clock::now();
-    GEEVENT("[GEPERFTRACE] The time cost of %s::%s is [%lu] micro second.", message1_, message2_,
+    GEEVENT("[GEPERFTRACE] The time cost of %s::%s is [%lu] micro seconds.", message1_, message2_,
             std::chrono::duration_cast<std::chrono::microseconds>(end - start_).count());
   }
 

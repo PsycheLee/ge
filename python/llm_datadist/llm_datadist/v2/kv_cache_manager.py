@@ -81,6 +81,7 @@ class KvCacheManager(object):
         """
         check_isinstance("cache_desc", cache_desc, CacheDesc)
         check_isinstance("blocks_cache_key", blocks_cache_key, BlocksCacheKey)
+        raise_if_false(cache_desc.num_tensors > 0, "num_tensors should be bigger than zero.")
         raise_if_false(cache_desc.placement == Placement.DEVICE, "Only support allocate device cache")
         if self._role == LLMRole.DECODER:
             raise_if_false(blocks_cache_key is None, 'blocks_cache_key is not supported by DECODER')
@@ -140,6 +141,7 @@ class KvCacheManager(object):
         """
         check_isinstance("cache_desc", cache_desc, CacheDesc)
         check_isinstance("cache_keys", cache_keys, [list, tuple], CacheKey)
+        raise_if_false(cache_desc.num_tensors > 0, "num_tensors should be bigger than zero.")
         raise_if_false(cache_desc.placement == Placement.DEVICE, "Only support allocate device cache")
         log.info('[allocate_cache] start, cache_desc = %s, cache_keys = %s', cache_desc, cache_keys)
         if self._role != LLMRole.PROMPT:

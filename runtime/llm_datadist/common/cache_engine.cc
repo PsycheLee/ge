@@ -10,6 +10,7 @@
 #include "common/ge_common/debug/log.h"
 #include "common/swap_impl.h"
 #include "common/cache_engine.h"
+#include "graph/utils/type_utils.h"
 
 namespace llm {
 namespace {
@@ -31,9 +32,9 @@ ge::Status CacheEngine::Allocate(const CacheDesc &cache_desc,
                          ge::ToString(cache_desc.shape).c_str(), cache_desc.shape.size());
   cache.cache_id = cache_id;
   const auto ret = llm_flow_service_->Allocate(cache_desc, cache_keys, cache);
-  GE_CHK_STATUS(ret, "[cache_id:%ld][Allocate] failed, num_tensors = %u, shape = %s, dtype = %d",
+  GE_CHK_STATUS(ret, "[cache_id:%ld][Allocate] failed, num_tensors = %u, shape = %s, dtype = %s",
                 cache_id, cache_desc.num_tensors, ge::ToString(cache_desc.shape).c_str(),
-                static_cast<int32_t>(cache_desc.data_type));
+                ge::TypeUtils::DataTypeToSerialString(cache_desc.data_type).c_str());
   GE_CHK_STATUS_RET_NOLOG(ret);
   {
     std::lock_guard<std::mutex> lk(mu_);

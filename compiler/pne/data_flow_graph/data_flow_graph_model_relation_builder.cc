@@ -71,7 +71,8 @@ Status DataFlowGraphModelRelationBuilder::DoBuildForFlowNode(
   for (const auto &out_data_anchor : node->GetAllOutDataAnchors()) {
     GE_CHECK_NOTNULL(out_data_anchor);
     const int32_t output_idx = out_data_anchor->GetIdx();
-    const std::string queue_name = node->GetName() + ":" + std::to_string(output_idx);
+    const std::string queue_name = data_flow_graph.GetDataFlowScope() + node->GetName() + ":"
+                                   + std::to_string(output_idx);
     bool is_dummy = out_data_anchor->GetPeerInDataAnchors().empty();
     if (is_dummy) {
       GELOGI("Output queue[%s] is dummy.", queue_name.c_str());

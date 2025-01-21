@@ -310,6 +310,7 @@ Status LlmDataDist::LlmDataDistImpl::AllocateCache(const CacheDesc &cache_desc, 
   GE_CHK_BOOL_RET_STATUS(cache_desc.placement == CachePlacement::kDevice,
                          LLM_PARAM_INVALID,
                          "only device cache is supported");
+  GE_CHK_BOOL_RET_STATUS(cache_desc.num_tensors > 0, LLM_PARAM_INVALID, "num_tensors should be bigger than zero.");
   llm::CacheDesc internal_cache_desc{};
   internal_cache_desc.num_tensors = cache_desc.num_tensors;
   internal_cache_desc.data_type = static_cast<ge::DataType>(cache_desc.data_type);

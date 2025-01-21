@@ -149,7 +149,7 @@ Status OpsKernelManager::InitOpKernelInfoStores(const std::map<std::string, std:
     const uint64_t start = ge::GetCurrentTimestamp();
     Status ret = it.second->Initialize(options);
     const uint64_t end = ge::GetCurrentTimestamp();
-    GEEVENT("[GEPERFTRACE] The time cost of InitOpKernelInfoStores::Initialize[%s] is [%lu] micro second.",
+    GEEVENT("[GEPERFTRACE] The time cost of InitOpKernelInfoStores::Initialize[%s] is [%lu] micro seconds.",
             (it.first.c_str()), (end - start));
     if (ret != SUCCESS) {
       GELOGE(GE_OPS_KERNEL_STORE_INIT_FAILED,
@@ -170,7 +170,7 @@ void OpsKernelManager::InitOpsKernelInfo() {
     const uint64_t start = ge::GetCurrentTimestamp();
     it.second->GetAllOpsKernelInfo(op_infos);
     const uint64_t end = ge::GetCurrentTimestamp();
-    GEEVENT("[GEPERFTRACE] The time cost of InitOpsKernelInfo::GetAllOpsKernelInfo[%s] is [%lu] micro second.",
+    GEEVENT("[GEPERFTRACE] The time cost of InitOpsKernelInfo::GetAllOpsKernelInfo[%s] is [%lu] micro seconds.",
             (it.first.c_str()), (end - start));
     for (const auto &op_info_it : op_infos) {
       auto op_info_copy = op_info_it.second;
@@ -241,7 +241,7 @@ Status OpsKernelManager::InitGraphOptimizers(const std::map<std::string, std::st
       return GE_OPS_GRAPH_OPTIMIZER_INIT_FAILED;
     }
     const uint64_t end = ge::GetCurrentTimestamp();
-    GEEVENT("[GEPERFTRACE] The time cost of InitGraphOptimizers::Initialize[%s] is [%lu] micro second.",
+    GEEVENT("[GEPERFTRACE] The time cost of InitGraphOptimizers::Initialize[%s] is [%lu] micro seconds.",
             (it.first.c_str()), (end - start));
   }
   return SUCCESS;
@@ -361,7 +361,7 @@ void OpsKernelManager::ClassifyGraphOptimizers() {
       continue;
     }
     const uint64_t end = ge::GetCurrentTimestamp();
-    GEEVENT("[GEPERFTRACE] The time cost of ClassifyGraphOptimizers::GetAttributes[%s] is [%lu] micro second.",
+    GEEVENT("[GEPERFTRACE] The time cost of ClassifyGraphOptimizers::GetAttributes[%s] is [%lu] micro seconds.",
             (item.first.c_str()), (end - start));
     if (composite_engines_.find(attrs.engineName) != composite_engines_.end()) {
       GELOGI("Engine of optimizer %s is %s, which is composited.", item.first.c_str(), attrs.engineName.c_str());

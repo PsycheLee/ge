@@ -537,6 +537,43 @@ TEST_F(UtestGraphPreproces, test_update_input_fail) {
   EXPECT_NE(stub.GetSlogStub().FindLog(DLOG_DEBUG, "Option ge.exec.dataInputsShapeRange's readable name"), -1);
 }
 
+TEST_F(UtestGraphPreproces, test_UpdateInput_WithLog_Success) {
+  ge::GraphPrepare graph_prepare;
+  gert::GertRuntimeStub stub;
+  stub.GetSlogStub().SetLevel(DLOG_INFO);
+  stub.GetSlogStub().Clear();
+  graph_prepare.compute_graph_ = BuildGraph6();
+  ge::GeTensorDesc tensor1;
+  tensor1.SetFormat(ge::FORMAT_NCHW);
+  tensor1.SetShape(ge::GeShape({3, 12, 5, 5}));
+  tensor1.SetDataType(ge::DT_FLOAT);
+  GeTensor input1(tensor1);
+  ge::GeTensorDesc tensor2;
+  tensor2.SetFormat(ge::FORMAT_NCHW);
+  tensor2.SetShape(ge::GeShape());
+  tensor2.SetDataType(ge::DT_FLOAT);
+  GeTensor input2(tensor2);
+  std::vector<GeTensor> user_input = {input1, input2};
+  std::map<string, string> graph_option = {{"ge.exec.dynamicGraphExecuteMode", "dynamic_execute"},
+                                           {"ge.exec.dataInputsShapeRange", "[3,1~20,2~10,5],[]"}};
+  const char_t *kBeforeLog =
+      "[BeforeUpdate]Data [input1] with shape[3,-1,-1,5], origin_shape[], format[NCHW], origin_format[ND], "
+      "dtype[DT_FLOAT].";
+  const char_t *kAfterUpdateLog =
+      "[AfterUpdate]Data [input1] with shape[3,12,5,5], origin_shape[3,12,5,5], format[NCHW], origin_format[ND], "
+      "dtype[DT_FLOAT].";
+  const char_t *kAfterUpdateDynamicLog =
+      "[AfterUpdate]Data [input1] with shape[3,-1,-1,5], origin_shape[3,-1,-1,5], format[NCHW], origin_format[ND], "
+      "dtype[DT_FLOAT].";
+
+  auto ret = graph_prepare.UpdateInput(user_input, graph_option);
+  EXPECT_EQ(ret, ge::SUCCESS);
+  EXPECT_NE(stub.GetSlogStub().FindLog(DLOG_INFO, kBeforeLog), -1);
+  EXPECT_NE(stub.GetSlogStub().FindLog(DLOG_INFO, kAfterUpdateLog), -1);
+  EXPECT_NE(stub.GetSlogStub().FindLog(DLOG_INFO, kAfterUpdateDynamicLog), -1);
+  stub.GetSlogStub().Clear();
+}
+
 TEST_F(UtestGraphPreproces, test_check_user_input) {
   ge::GraphPrepare graph_prepare;
   graph_prepare.compute_graph_ = BuildGraph1();
