@@ -219,7 +219,7 @@ class HeavyFormatSelector {
                                     const std::vector<IndexNameMap>& tensor_map, int32_t& most_suitable_index);
 
   static bool IsHeavyFormatConsistentWithOriFormat(const ge::GeTensorDescPtr &current_tensor,
-                                                   const ge::Format &heavy_format, const ge::OpDescPtr &op_desc_ptr);
+      const ge::Format &heavy_format, const ge::DataType &dst_dtype, const ge::OpDescPtr &op_desc_ptr);
  private:
   /* For specifc input or output (which the heavy format is distributed from),
    * we need to ensure its format is exactly the same as the heavy format.

@@ -2686,8 +2686,13 @@ TEST_F(UTEST_fusion_engine_heavy_format_distribution, is_heavy_format_consistent
   GeTensorDescPtr conv_tensor_desc = std::make_shared<GeTensorDesc>(GeShape({3, 1, 6, 16}), ge::FORMAT_NHWC, ge::DT_FLOAT16);
   conv_tensor_desc->SetOriginShape(GeShape({3, 4, 5, 6}));
   conv_tensor_desc->SetOriginFormat(ge::FORMAT_NHWC);
-  bool bres = HeavyFormatSelector::IsHeavyFormatConsistentWithOriFormat(conv_tensor_desc, ge::FORMAT_FRACTAL_Z, conv_o_p);
+  bool bres = HeavyFormatSelector::IsHeavyFormatConsistentWithOriFormat(conv_tensor_desc, ge::FORMAT_FRACTAL_Z, ge::DT_FLOAT16, conv_o_p);
   EXPECT_EQ(bres, false);
-  bres = HeavyFormatSelector::IsHeavyFormatConsistentWithOriFormat(conv_tensor_desc, ge::FORMAT_FRACTAL_NZ, conv_o_p);
+  bres = HeavyFormatSelector::IsHeavyFormatConsistentWithOriFormat(conv_tensor_desc, ge::FORMAT_FRACTAL_NZ, ge::DT_FLOAT16, conv_o_p);
   EXPECT_EQ(bres, true);
+  GeTensorDescPtr conv_tensor_desc1 = std::make_shared<GeTensorDesc>(GeShape({3, 1, 6, 16}), ge::FORMAT_NHWC, ge::DT_INT64);
+  conv_tensor_desc1->SetOriginShape(GeShape({3, 4, 5, 6}));
+  conv_tensor_desc1->SetOriginFormat(ge::FORMAT_NHWC);
+  bres = HeavyFormatSelector::IsHeavyFormatConsistentWithOriFormat(conv_tensor_desc1, ge::FORMAT_FRACTAL_NZ, ge::DT_FLOAT16, conv_o_p);
+  EXPECT_EQ(bres, false);
 }

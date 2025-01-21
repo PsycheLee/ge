@@ -2119,7 +2119,7 @@ Status HeavyFormatPropagation::PropagateSubDataBackwards(const NodeInfoPtr &curr
   tensor_info_ptr->heavy_format = curr_node_info->propagation_info.heavy_format;
   tensor_info_ptr->sub_format = curr_node_info->propagation_info.sub_format;
   if (!HeavyFormatSelector::IsHeavyFormatConsistentWithOriFormat(current_tensor, tensor_info_ptr->heavy_format,
-      current_node->GetOpDesc())) {
+      current_tensor->GetDataType(), current_node->GetOpDesc())) {
     FE_LOGD("Original format %u is not consistent with heavy format %u.", current_tensor->GetOriginFormat(),
             tensor_info_ptr->heavy_format);
     return FAILED;
