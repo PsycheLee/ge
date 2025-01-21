@@ -102,9 +102,17 @@ Status HeavyFormatSelector::CalcFormatScore(const ge::OpDesc::Vistor<ge::GeTenso
       return FAILED;
     }
 
-    if (kernel_format_index >= kernel_formats.size()) {
-      FE_LOGW("Format index %u is larger than kernel size %zu. %s", kernel_format_index, kernel_formats.size(),
-              op_desc_ptr->GetName().c_str());
+    vector<ge::DataType> kernel_data_types;
+    if (format_dtype_querier_ptr_->GetSupportDataTypes(op_kernel_info_ptr, tensor_info, node,
+                                                       kernel_data_types) != SUCCESS) {
+      REPORT_FE_ERROR("[GraphOptJdgInst][FmtPropagate][CalFmtScore] Failed to get the support data_types for node %s.",
+                      op_desc_ptr->GetName().c_str());
+      return FAILED;
+    }
+    if (kernel_format_index >= kernel_formats.size() || kernel_format_index >= kernel_data_types.size()) {
+      FE_LOGW("Node[%s, %s] Format index %u is larger than kernel format size %zu or kernel dtype size %zu.",
+              op_desc_ptr->GetNamePtr(), op_desc_ptr->GetTypePtr(), kernel_format_index, kernel_formats.size(),
+              kernel_data_types.size());
       return FAILED;
     }
   /* Here a abnormal case will show up due to we stop propagation through all
@@ -121,14 +129,16 @@ Status HeavyFormatSelector::CalcFormatScore(const ge::OpDesc::Vistor<ge::GeTenso
    * We consider if op is a normal op if the original format is NCHW and ND,
    * it supports 5HD and ND as two inputs. If op is function op, it is also support two
    * inputs as 5HD and ND. */
-    if (!IsHeavyFormatConsistentWithOriFormat(tensor, kernel_formats.at(kernel_format_index), op_desc_ptr)) {
-        FE_LOGW("Original format %u is not consistent with heavy format %u, format_index[%zu] will be erased .",
-                tensor->GetOriginFormat(), heavy_format_info.expected_heavy_format, index);
+    auto kernel_dst_format = kernel_formats.at(kernel_format_index);
+    auto kernel_dst_dtype = kernel_data_types.at(kernel_format_index);
+    if (!IsHeavyFormatConsistentWithOriFormat(tensor, kernel_dst_format, kernel_dst_dtype, op_desc_ptr)) {
+        FE_LOGW("Original format %u is not consistent with kernel dst format %u, format_index[%zu] will be erased .",
+                tensor->GetOriginFormat(), kernel_dst_format, index);
         return UNSUPPORT_FORMAT;
     }
     uint64_t format_score = static_cast<uint64_t>(GetFormatScore(
         heavy_format_info.expected_heavy_format, real_sub_format, tensor->GetOriginFormat(),
-        kernel_formats.at(kernel_format_index), kernel_sub_formats));
+        kernel_dst_format, kernel_sub_formats));
     FE_UINT64_ADDCHECK(score, format_score);
     score += format_score;
     if (format_score == static_cast<uint64_t>(FormatScore::SUB_FORMAT_MISMATCH_SCORE)) {
@@ -367,6 +377,7 @@ bool HeavyFormatSelector::IsDtypeSensitiveOpForHeavyFormatConsistentWithOriForma
  * inconsistent cases. */
 bool HeavyFormatSelector::IsHeavyFormatConsistentWithOriFormat(const ge::GeTensorDescPtr &current_tensor,
                                                                const ge::Format &heavy_format,
+                                                               const ge::DataType &dst_dtype,
                                                                const ge::OpDescPtr &op_desc_ptr) {
   if (current_tensor->GetOriginFormat() == ge::FORMAT_HWCN && heavy_format == ge::FORMAT_NC1HWC0) {
     FE_LOGD("Node[%s, %s] ori format HWCN is inconsistent with heavy format 5HD.",
@@ -393,8 +404,9 @@ bool HeavyFormatSelector::IsHeavyFormatConsistentWithOriFormat(const ge::GeTenso
       return false;
     }
   }
-  if (current_tensor->GetDataType() == ge::DT_INT64) {
-    FE_LOGD("Node[%s, %s] dtype int64 is unsupported.",
+  auto cur_dtype = current_tensor->GetDataType();
+  if (cur_dtype == ge::DT_INT64 && cur_dtype != dst_dtype) {
+    FE_LOGD("Node[%s, %s] dtype int64 unsupport propagation.",
             op_desc_ptr->GetNamePtr(), op_desc_ptr->GetTypePtr());
     return false;
   }
