@@ -94,6 +94,8 @@ class GraphPrepare {
   void TypeConversionOfConstant() const;
   bool IsDynamicDims(const NodePtr &input_node) const;
   Status UpdateUninitializedOriginShape(const NodePtr &input_node) const;
+  Status RunCustomPass() const;
+  Status InferFormatStage2() const;
   ge::ComputeGraphPtr compute_graph_;
   GraphManagerOptions options_;
   uint64_t session_id_ = 0;

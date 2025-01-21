@@ -89,6 +89,9 @@
 #include "checker/graph_lint.h"
 #include "graph/utils/op_type_utils.h"
 #include "exe_graph/runtime/expand_dims_type.h"
+#include "register/register_custom_pass.h"
+#include "register/custom_pass_helper.h"
+#include "register/custom_pass_context_impl.h"
 
 namespace ge {
 namespace {
@@ -1747,6 +1750,26 @@ Status GraphPrepare::TryDoAipp() {
   return SUCCESS;
 }
 
+Status GraphPrepare::RunCustomPass() const {
+  GE_TIMESTAMP_START(RunCustomPass);
+  CustomPassContext context;
+  auto graph = GraphUtilsEx::CreateGraphPtrFromComputeGraph(compute_graph_);
+  GE_ASSERT_SUCCESS(CustomPassHelper::Instance().Run(graph, context, CustomPassStage::kAfterInferShape),
+                    "Run custom pass for graph [%s] failed.", compute_graph_->GetName().c_str());
+  GE_TIMESTAMP_END(RunCustomPass, "RunCustomPass_AfterInferShape");
+  GE_DUMP(compute_graph_, "RunCustomPass_AfterInferShape");
+  return SUCCESS;
+}
+
+Status GraphPrepare::InferFormatStage2() const {
+  GE_TIMESTAMP_START(InferOriginFormat2);
+  GE_ASSERT_GRAPH_SUCCESS(GraphUtilsEx::InferOriginFormat(compute_graph_),
+                          "[Call][InferOriginFormat] Prepare Graph inferformat failed.");
+  GE_TIMESTAMP_END(InferOriginFormat2, "GraphPrepare::InferOriginFormat2");
+  GE_DUMP(compute_graph_, "after_second_inferformat");
+  return SUCCESS;
+}
+
 Status GraphPrepare::FormatAndShapeProcess() {
   GE_TIMESTAMP_START(InferOriginFormat1);
   Status ret = GraphUtilsEx::InferOriginFormat(compute_graph_);
@@ -1765,14 +1788,6 @@ Status GraphPrepare::FormatAndShapeProcess() {
     return GE_GRAPH_INFERSHAPE_FAILED;
   }
   GE_TIMESTAMP_END(InferShapeForPreprocess, "GraphPrepare::InferShapeForPreprocess");
-
-  GE_TIMESTAMP_START(InferOriginFormat2);
-  ret = GraphUtilsEx::InferOriginFormat(compute_graph_);
-  GE_TIMESTAMP_END(InferOriginFormat2, "GraphPrepare::InferOriginFormat2");
-  if (ret != SUCCESS) {
-    GELOGE(ret, "[Call][InferOriginFormat] Prepare Graph inferformat failed");
-    return ret;
-  }
   return ret;
 }
 
@@ -2004,6 +2019,8 @@ Status GraphPrepare::PrepareDynShape() {
   auto compute_graph = compute_graph_;
   PP_RUN_AND_DUMP_PERF("ProcessBeforeInfershape", ProcessBeforeInfershape);
   PP_RUN_AND_DUMP_PERF("InferFormatAndShape", FormatAndShapeProcess);
+  GE_ASSERT_SUCCESS(RunCustomPass());
+  GE_ASSERT_SUCCESS(InferFormatStage2());
   PP_RUN_AND_DUMP_PERF("CtrlFlowPreProcess", CtrlFlowPreProcess);
   PP_RUN_AND_DUMP_PERF("GetDynamicOutputShape", multibatch::GetDynamicOutputShape, compute_graph_);
   PP_RUN_AND_DUMP_PERF("ProcessAippStage2", InsertAippOpUtil::Instance().UpdateDataNodeByAipp, compute_graph_);
