@@ -79,7 +79,8 @@ Status CheckKeyValid(const std::vector<ge::AscGraph> &graph_list) {
     bool set_key = (graph_list[0].GetTilingKey() >= 0);
     for (auto &graph : graph_list) {
       if (set_key != (graph.GetTilingKey() >= 0)) {
-        ATTLOGE(FAILED, "If the user has set tiling_case_id for a graph, the tiling_case_id of all graphs must be set.");
+        ATTLOGE(FAILED,
+                "If the user has set tiling_case_id for a graph, the tiling_case_id of all graphs must be set.");
         return FAILED;
       }
     }
@@ -302,7 +303,9 @@ Status GenerateModelInfo(const std::vector<ge::AscGraph> &graph_list, std::vecto
       SketchGenerator sketch_gen(graph, tuning_space);
       std::string sketch;
       std::string sketch_file_name = "sketch_" + std::to_string(tiling_key);
-      ATT_CHK_STATUS_RET(sketch_gen.GenSketch(sketch, options.at(kDumpDebugInfo) + sketch_file_name),
+      ATT_CHK_STATUS_RET(sketch_gen.GenSketch(sketch, options.at(kDumpDebugInfo).back() == '/'
+                                                          ? options.at(kDumpDebugInfo) + sketch_file_name
+                                                          : options.at(kDumpDebugInfo) + "/" + sketch_file_name),
                          "Generate sketch failed.");
     }
     if ((options.find(kGenExtraInfo)) != options.end() && (options.at(kGenExtraInfo) == kIsTrue)) {
@@ -317,7 +320,8 @@ Status GenerateModelInfo(const std::vector<ge::AscGraph> &graph_list, std::vecto
     return FAILED;
   }
   if (options.find(kDumpDebugInfo) != options.end()) {
-    DumpModelInfo(model_info_list, options.at(kDumpDebugInfo));
+    DumpModelInfo(model_info_list, options.at(kDumpDebugInfo).back() == '/' ? options.at(kDumpDebugInfo)
+                                                                            : options.at(kDumpDebugInfo) + "/");
   }
   return SUCCESS;
 }

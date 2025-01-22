@@ -41,11 +41,11 @@ bool att::RegisterOptionsAndInitInnerOptions(std::map<std::string, std::string> 
   option_register.RegisterOption(kOutputFilePath, kDefaultFilePath, ValidatePathOption);
   option_register.RegisterOption(kDTConfigPath, kRegisterNoDefault, ValidatePathOption);
   // 命名信息
-  option_register.RegisterOption(kTilingDataTypeName, graphs_name + "TilingData", ValidateNotEmptyOption);
+  option_register.RegisterOption(kTilingDataTypeName, graphs_name + "TilingData", ValidateIdentifierName);
   // 版本号
   option_register.RegisterOption(kSocVersion, kRegisterNoDefault, ValidateNotEmptyOption);
   // DurationLevel
-  option_register.RegisterOption(kDurationLevelName, kDurationLevelDefault, ValidateNotEmptyOption);
+  option_register.RegisterOption(kDurationLevelName, kDurationLevelDefault, ValidateNotNegativeNumber);
   // SolverType
   option_register.RegisterOption(kGenConfigType, kGenConfigTypeDefault, ValidateNotValidType);
   return option_register.ValidateAndInitInnerOptions(inner_options, options);
@@ -104,6 +104,23 @@ bool att::ValidatePathOption(const std::string &value) {
 bool att::ValidateNotEmptyOption(const std::string &value) {
   if (value.empty()) {
     return false;
+  }
+  return true;
+}
+
+bool att::ValidateIdentifierName(const std::string &value) {
+  std::regex identifierRegex("^[a-zA-Z_][a-zA-Z0-9_]*$");
+  return std::regex_match(value, identifierRegex);
+}
+
+bool att::ValidateNotNegativeNumber(const std::string &value) {
+  if (value.empty() || value[0] == '-') {
+    return false;
+  }
+  for (char c : value) {
+    if (!std::isdigit(c)) {
+      return false;
+    }
   }
   return true;
 }

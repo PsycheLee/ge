@@ -550,6 +550,71 @@ TEST_F(TestGenModelInfo, OptionTest05)
   EXPECT_EQ(ret, 0);
 }
 
+TEST_F(TestGenModelInfo, OptionTest06) {
+  std::vector<ge::AscGraph> graphs;
+  ge::AscGraph graph("graph");
+  att::FaBeforeAutoFuse(graph);
+  att::FaAfterScheduler(graph);
+  att::FaAfterQueBufAlloc(graph);
+  graphs.emplace_back(graph);
+  std::map<std::string, std::string> options;
+  options.emplace(kTilingDataTypeName, "*_ttt");
+  options.emplace(kDurationLevelName, "1");
+  options.emplace(kGenTilingDataDef, "1");
+  options.emplace(kOutputFilePath, "./$#@");
+  std::string op_name = "OpTest";
+  bool res = GenTilingImpl(op_name, graphs, options);
+  EXPECT_EQ(res, false);
+}
+
+TEST_F(TestGenModelInfo, OptionTest07) {
+  std::vector<ge::AscGraph> graphs;
+  ge::AscGraph graph("graph");
+  att::FaBeforeAutoFuse(graph);
+  att::FaAfterScheduler(graph);
+  att::FaAfterQueBufAlloc(graph);
+  graphs.emplace_back(graph);
+  std::map<std::string, std::string> options;
+  options.emplace(kTilingDataTypeName, "");
+  options.emplace(kDurationLevelName, "1");
+  options.emplace(kGenTilingDataDef, "1");
+  std::string op_name = "OpTest";
+  bool res = GenTilingImpl(op_name, graphs, options);
+  EXPECT_EQ(res, false);
+}
+
+TEST_F(TestGenModelInfo, OptionTest08) {
+  std::vector<ge::AscGraph> graphs;
+  ge::AscGraph graph("graph");
+  att::FaBeforeAutoFuse(graph);
+  att::FaAfterScheduler(graph);
+  att::FaAfterQueBufAlloc(graph);
+  graphs.emplace_back(graph);
+  std::map<std::string, std::string> options;
+  options.emplace(kDurationLevelName, "-1");
+  options.emplace(kGenTilingDataDef, "1");
+  std::string op_name = "OpTest";
+  std::map<std::string, std::string> inner_options;
+  bool res = GenTilingImpl(op_name, graphs, options);
+  EXPECT_EQ(res, false);
+}
+
+TEST_F(TestGenModelInfo, OptionTest09) {
+  std::vector<ge::AscGraph> graphs;
+  ge::AscGraph graph("graph");
+  att::FaBeforeAutoFuse(graph);
+  att::FaAfterScheduler(graph);
+  att::FaAfterQueBufAlloc(graph);
+  graphs.emplace_back(graph);
+  std::map<std::string, std::string> options;
+  options.emplace(kDurationLevelName, "");
+  options.emplace(kGenTilingDataDef, "1");
+  std::string op_name = "OpTest";
+  std::map<std::string, std::string> inner_options;
+  bool res = GenTilingImpl(op_name, graphs, options);
+  EXPECT_EQ(res, false);
+}
+
 TEST_F(TestGenModelInfo, case_axes_reorder)
 {
   std::vector<ge::AscGraph> graphs;

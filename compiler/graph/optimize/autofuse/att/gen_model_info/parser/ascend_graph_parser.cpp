@@ -161,9 +161,7 @@ Status AscendGraphParser::ParserSchedInfo(const ge::AscGraph &graph) {
     auto exe_order = node->attr.sched.exec_order;
     exc_order_node_[exe_order] = node;
 
-    struct ScheduleAttr sched_info = {
-        axes, block_dim, exe_order, node->attr.sched.loop_axis
-    };
+    struct ScheduleAttr sched_info = {axes, block_dim, exe_order, node->attr.sched.loop_axis};
     graph_sched_info_.emplace(node, std::move(sched_info));
   }
   return SUCCESS;
@@ -363,7 +361,8 @@ void AscendGraphParser::ParseTensorOrigIdx(TensorPtr &tensor) {
   }
 }
 
-void AscendGraphParser::SetContinuesStrides(TensorPtr &tensor, ge::AscTensorAttr &tensor_attr, const ge::AscGraph &graph) {
+void AscendGraphParser::SetContinuesStrides(TensorPtr &tensor, ge::AscTensorAttr &tensor_attr,
+                                            const ge::AscGraph &graph) {
   ATTLOGD("tensor [%s] repeat size : %zu", tensor->name.c_str(), tensor->repeat.size());
   if (!tensor_attr.vectorized_strides.empty()) {
     tensor->stride.clear();
@@ -578,8 +577,8 @@ Status AscendGraphParser::ParserNodeOutputInfos(const ge::AscNodePtr &ge_node, c
       tensor->loc = HardwareDef::UB;
     }
 
-    ATT_CHK_STATUS_RET(GetTensorAxes(tensor, output_tensor, graph),
-                       "Get tensor size[%s] failed.", tensor->name.c_str());
+    ATT_CHK_STATUS_RET(GetTensorAxes(tensor, output_tensor, graph), "Get tensor size[%s] failed.",
+                       tensor->name.c_str());
     ATT_CHK_STATUS_RET(GetTensorAttrs(ge_node, tensor, out_id, false), "Get node[%s] output [%zu] attrs failed.",
                        node_info.name.c_str(), out_id);
 
@@ -619,8 +618,8 @@ Status AscendGraphParser::ParserNodeInputInfos(const ge::AscNodePtr &ge_node, co
     ATTLOGD("Get node [%s] input[%zu] datatype [%s] name[%s]", node_info.name.c_str(), in_id,
             DtypeToStr(data_type).c_str(), tensor->name.c_str());
     // 取vectorized axis作为tensor dim, 认为vectorized axis的size才会占用local buffer
-    ATT_CHK_STATUS_RET(GetTensorAxes(tensor, ge_node->inputs[in_id], graph),
-                       "Get tensor size[%s] failed.", tensor->name.c_str());
+    ATT_CHK_STATUS_RET(GetTensorAxes(tensor, ge_node->inputs[in_id], graph), "Get tensor size[%s] failed.",
+                       tensor->name.c_str());
 
     // 只有data类型的输入 tensor才有mem信息
     auto peer_out = ge_node->GetInDataAnchor(in_id)->GetPeerOutAnchor();
@@ -678,10 +677,8 @@ Status AscendGraphParser::ConvertNodeInfos(const ge::AscNodePtr &ge_node, const 
 
   int64_t loop_axis = attrs.loop_axis_id;
 
-  ATT_CHK_STATUS_RET(ParserNodeOutputInfos(ge_node, graph, loop_axis, node_info),
-                     "Parser node output info failed.");
-  ATT_CHK_STATUS_RET(ParserNodeInputInfos(ge_node, graph, node_info),
-                     "Parser node input info failed.");
+  ATT_CHK_STATUS_RET(ParserNodeOutputInfos(ge_node, graph, loop_axis, node_info), "Parser node output info failed.");
+  ATT_CHK_STATUS_RET(ParserNodeInputInfos(ge_node, graph, node_info), "Parser node input info failed.");
 
   for (const auto &axis_info : attrs.sched_axis_info) {
     if (sub_axes_info_.find(axis_info->id) != sub_axes_info_.end()) {
@@ -827,7 +824,7 @@ Status AscendGraphParser::ParserGraphInputInfos(const ge::AscGraph &graph) {
     auto &output_tensor = node->outputs[0U];
     auto sched_axis =
         (node->attr.sched.initial_axis.size()) == 0 ? node->attr.sched.axis : node->attr.sched.initial_axis;
-    if (sched_axis.empty()) { // 输入节点没有切分的场景
+    if (sched_axis.empty()) {  // 输入节点没有切分的场景
       sched_axis = output_tensor.axis;
     }
     if (sched_axis.size() != axis_continuous_map.size()) {
@@ -987,7 +984,9 @@ Status AscendGraphParser::GraphParser(const ge::AscGraph &graph) {
   if (GetThreadLocalContext().GetOption(kDumpDebugInfo, dump_debug_info) != SUCCESS) {
     return SUCCESS;
   }
-  std::ofstream tuning_space_file(dump_debug_info + "tuning_space.json", std::ios::trunc);
+  std::ofstream tuning_space_file(dump_debug_info.back() == '/' ? dump_debug_info + "tuning_space.json"
+                                                                : dump_debug_info + "/" + "tuning_space.json",
+                                  std::ios::trunc);
   if (tuning_space_file.is_open()) {
     tuning_space_file << TuningSpacePrint();
     tuning_space_file.close();
@@ -1000,7 +999,7 @@ std::string AscendGraphParser::TuningSpacePrint(const NodeInfo &node_info) {
   Expr size = CreateExpr(1U);
   for (auto &loop_axis : node_info.loop_axes) {
     size = Mul(size, loop_axis->repeat);
-  } 
+  }
   std::string loop_times = (size != nullptr) ? size->Str() : "";
   oss << "NodeInfo{\n";
   oss << "name: \"" << node_info.name << "\", ";
