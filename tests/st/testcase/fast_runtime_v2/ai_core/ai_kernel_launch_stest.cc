@@ -19,6 +19,7 @@
 #include "faker/kernel_run_context_facker.h"
 #include "register/kernel_registry.h"
 #include "runtime/rt_ffts_plus.h"
+#include "graph/op_kernel_bin.h"
 #include "graph_builder/bg_tiling.h"
 #include "exe_graph/runtime/gert_tensor_data.h"
 #include "common/dump/exception_dumper.h"
@@ -39,6 +40,8 @@ extern ge::graphStatus AiCoreLaunchMixKernelWithFlag(KernelContext *context);
 }
 namespace {
 using ComputeNodeDesc = RtKernelLaunchArgsEx::ComputeNodeDesc;
+using CustAICPUKernelPtr = std::shared_ptr<ge::OpKernelBin>;
+
 void CreateDefaultArgsInfo(ArgsInfosDesc::ArgsInfo *args_info, size_t input_num, size_t output_num) {
   auto node_io_num = input_num + output_num;
   for (size_t idx = 0U; idx < node_io_num; ++idx) {
@@ -753,6 +756,18 @@ TEST_F(AiKernelLaunchST, test_AiCoreLaunchMixKernelWithHandle_run_mix_fail) {
   ProfNodeAdditionInfo info;
   CannProfilingInfoWrapper prof_info(&info);
   registry.FindKernelFuncs("LaunchMixKernelWithHandle")->profiling_info_filler(context.WithHandle(), prof_info);
+}
+
+TEST_F(AiKernelLaunchST, test_LaunchAicpuCustKernel_success) {
+  auto run_context = BuildKernelRunContext(2, 1);
+  std::string key = "cust_aicpu";
+  const char cust_bin[] = "aicpu_cust_bin";
+  std::vector<char> buffer(cust_bin, cust_bin + strlen(cust_bin));
+  CustAICPUKernelPtr aicpu_kernel_ptr = std::make_shared<ge::OpKernelBin>(key, move(buffer));
+  std::string cust_so_name = "libcust_aicpu_kernels.so";
+  run_context.value_holder[0].Set(aicpu_kernel_ptr.get(), nullptr);
+  run_context.value_holder[1].Set(cust_so_name.data(), nullptr);
+  ASSERT_EQ(registry.FindKernelFuncs("LaunchAicpuCustKernel")->run_func(run_context), ge::GRAPH_SUCCESS);
 }
 
 TEST_F(AiKernelLaunchST, AiCoreLaunchKernelWithHandle_need_shapebuffer_success) {
