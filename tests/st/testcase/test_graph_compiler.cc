@@ -2043,6 +2043,20 @@ TEST_F(GraphCompilerTest, initialize_valid_SyncTimeout) {
   EXPECT_EQ(ge::GetContext().EventSyncTimeout(), 200);
 }
 
+TEST_F(GraphCompilerTest, initialize_aicore_num) {
+  const char *const kVectorcoreNum = "ge.vectorcoreNum";
+  std::map<std::string, std::string> options;
+  options.insert({ge::AICORE_NUM, "2|3"});
+  GELib::Initialize(options);
+  std::string aicore_num;
+  ge::GetContext().GetOption(ge::AICORE_NUM, aicore_num);
+  EXPECT_STREQ(aicore_num.c_str(), "2");
+
+  std::string vector_core_num;
+  ge::GetContext().GetOption(kVectorcoreNum, vector_core_num);
+  EXPECT_STREQ(vector_core_num.c_str(), "3");
+}
+
 TEST_F(GraphCompilerTest, initialize_invalid_SyncTimeout) {
   std::map<std::string, std::string> options;
   options.insert({ge::OPTION_EXEC_STREAM_SYNC_TIMEOUT, "123456789987654321"});

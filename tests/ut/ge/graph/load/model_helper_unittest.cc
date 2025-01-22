@@ -1003,6 +1003,21 @@ TEST_F(UtestModelHelper, GetHardwareInfo_no_device) {
   g_runtime_stub_mock = "";
 }
 
+TEST_F(UtestModelHelper, GetHardwareInfo_device0) {
+  g_runtime_stub_mock = "rtGetDevice2";
+  const char *const kVectorcoreNum = "ge.vectorcoreNum";
+
+  std::map<std::string, std::string> options;
+  options[AICORE_NUM] = "2";
+  options[kVectorcoreNum] = "2";
+  options[SOC_VERSION] = "Ascend910";
+  ModelHelper model_helper;
+  EXPECT_EQ(model_helper.GetHardwareInfo(options), SUCCESS);
+
+  EXPECT_NE(options.size(), 0);
+  g_runtime_stub_mock = "";
+}
+
 TEST_F(UtestModelHelper, GetSoBinData_upgraded_opp_success) {
   std::vector<std::string> paths;
   gert::CreateBuiltInSplitAndUpgradedSo(paths);

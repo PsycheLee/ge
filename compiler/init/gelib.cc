@@ -40,6 +40,7 @@ const int32_t kDefaultDeviceIdForTrain = 0;
 const int32_t kDefaultDeviceIdForInfer = -1;
 const char *const kGlobalOptionFpCeilingModeDefault = "2";
 const char *const kFpCeilingMode = "ge.fpCeilingMode";
+const char *const kVectorcoreNum = "ge.vectorcoreNum";
 
 void SetJitCompileDefaultValue(std::map<std::string, std::string> &options) {
   if (options.find(JIT_COMPILE) != options.cend()) {
@@ -81,6 +82,27 @@ void SetSyncTimeout(std::map<std::string, std::string> &options) {
 void SetOptionNameMap(std::map<std::string, std::string> &options) {
   if (options.find(ge::OPTION_NAME_MAP) != options.end()) {
     (void)ge::GetContext().SetOptionNameMap(options[ge::OPTION_NAME_MAP]);
+  }
+}
+
+void parseAicoreNumOption(std::map<std::string, std::string> &options) {
+  auto it = options.find(AICORE_NUM);
+  if (it != options.end()) {
+    std::string aicore_num_option_str = it->second;
+    if (aicore_num_option_str.empty()) {
+      return;
+    }
+    if (aicore_num_option_str.find('|') == std::string::npos) {
+      GELOGW("Invalid format for ge.aicoreNum: %s. Expected format: aicore_num|vectorcore_num.", aicore_num_option_str.c_str());
+      return;
+    }
+    GELOGI("origin ge.aicoreNum in options, value: %s.", aicore_num_option_str.c_str());
+    size_t delimiter_pos = aicore_num_option_str.find('|');
+    std::string aicore_num_str = aicore_num_option_str.substr(0, delimiter_pos);
+    std::string vectorcore_num_str = aicore_num_option_str.substr(delimiter_pos + 1);
+
+    options[AICORE_NUM] = aicore_num_str;
+    options[kVectorcoreNum] = vectorcore_num_str;
   }
 }
 }  // namespace
@@ -175,6 +197,9 @@ Status GELib::InnerInitialize(std::map<std::string, std::string> &options) {
     GELOGW("multi initializations");
     return SUCCESS;
   }
+
+  // parse ge.aicoreNum
+  parseAicoreNumOption(options);
 
   const std::string path_base = GetModelPath();
   ErrorManager::GetInstance().SetStage(error_message::kInitialize, error_message::kSystemInit);

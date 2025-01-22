@@ -17,6 +17,7 @@
 #include "init/gelib.h"
 #include "framework/omg/ge_init.h"
 #include "macro_utils/dt_public_unscope.h"
+#include "graph/ge_global_options.h"
 
 using namespace std;
 using namespace testing;
@@ -41,6 +42,53 @@ TEST_F(UtestGeLib, InnerInitialize) {
     std::map<std::string, std::string> options;
     p1->init_flag_ = true;
     EXPECT_EQ(p1->InnerInitialize(options), SUCCESS);
+}
+
+TEST_F(UtestGeLib, InnerInitialize_aicore_num) {
+  auto p1 = std::make_shared<GELib>();
+  std::map<std::string, std::string> options;
+  options[AICORE_NUM] = "2|2";
+  options[SOC_VERSION] = "Ascend910";
+  p1->init_flag_ = false;
+  EXPECT_EQ(p1->InnerInitialize(options), SUCCESS);
+
+  auto &global_options = GetMutableGlobalOptions();
+  auto it = global_options.find(ge::AICORE_NUM);
+  EXPECT_NE(it, global_options.end());
+  if (it != global_options.end()) {
+    EXPECT_EQ(it->second == "2", true);
+  }
+  string aicore_num_option_str;
+  (void)GetThreadLocalContext().GetOption(ge::AICORE_NUM, aicore_num_option_str);
+  EXPECT_EQ(aicore_num_option_str == "2", true);
+}
+
+TEST_F(UtestGeLib, InnerInitialize_aicore_num_invalid) {
+  auto p1 = std::make_shared<GELib>();
+  std::map<std::string, std::string> options;
+
+  // parse failed
+  options[AICORE_NUM] = "2|i";
+  options[SOC_VERSION] = "Ascend910";
+  p1->init_flag_ = false;
+  EXPECT_EQ(p1->InnerInitialize(options), SUCCESS);
+
+  // wrong format
+  options[AICORE_NUM] = "20";
+  options[SOC_VERSION] = "Ascend910";
+  p1->init_flag_ = false;
+  EXPECT_EQ(p1->InnerInitialize(options), SUCCESS);
+
+  // not greater than 0
+  options[AICORE_NUM] = "0|20";
+  options[SOC_VERSION] = "Ascend910";
+  p1->init_flag_ = false;
+  EXPECT_EQ(p1->InnerInitialize(options), SUCCESS);
+
+  options[AICORE_NUM] = "2|-2";
+  options[SOC_VERSION] = "Ascend910";
+  p1->init_flag_ = false;
+  EXPECT_EQ(p1->InnerInitialize(options), SUCCESS);
 }
 
 TEST_F(UtestGeLib, SystemInitialize) {
