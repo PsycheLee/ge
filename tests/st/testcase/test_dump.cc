@@ -317,7 +317,7 @@ TEST_F(DumpTest, BuildTaskInfoForPrint_success) {
   EXPECT_EQ(data_dumper.LoadDumpInfo(), SUCCESS);
   data_dumper.UnloadDumpInfo();
 
-  std::vector<std::pair<uintptr_t, int64_t>> space_addr = {{static_cast<uintptr_t>(23333), 0}};
+  std::vector<uint64_t> space_addr = {23333U};
   data_dumper.SetWorkSpaceAddrForPrint(op_desc, space_addr);
   EXPECT_EQ(data_dumper.LoadDumpInfo(), SUCCESS);
   data_dumper.UnloadDumpInfo();

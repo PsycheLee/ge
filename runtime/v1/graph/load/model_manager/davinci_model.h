@@ -200,11 +200,11 @@ class DavinciModel {
   bool IsArgsUpdateByDeviceAicpu() const {
     return ((!input_queue_attrs_.empty()) || (!output_queue_attrs_.empty()));
   }
-  
+
   bool GetForbiddenStreamFlag() {
     return is_forbidden_stream_;
   }
-  
+
   void SetInputFusionOffsets(const std::vector<int32_t> &fusion_offsets);
 
   /// @ingroup ge
@@ -278,12 +278,12 @@ class DavinciModel {
   Status UpdateAllNodeArgs(const InputData &input_data, const OutputData &output_data,
                            const std::vector<gert::Tensor> &input_tensor,
                            const std::vector<gert::Tensor> &output_tensor);
-  
+
   Status ConstructZeroCopyIoActiveBaseAddrs(const std::vector<std::pair<uint32_t, uint32_t>> &refreshable_index_to_allocation_ids,
                                             const std::vector<DataBuffer> &blobs,
                                             const std::vector<gert::Tensor> &tensors,
                                             bool is_input, uint32_t &ret_up,
-                                            std::vector<uint32_t>& id_to_plicy); 
+                                            std::vector<uint32_t>& id_to_plicy);
 
   Status CopyInputForNoZeroCopy(const std::vector<DataBuffer> &blobs,
                                 const std::map<uint32_t, MemAllocationSlice> &copy_infos,
@@ -570,10 +570,12 @@ class DavinciModel {
 
   void SaveFftsPlusProfilingTask(const domi::TaskDef &task_def, const TaskInfo &task_info);
 
-  void SaveFftsExtraOpInfo(const domi::FftsPlusCtxDef &ctx_def, const OpDescPtr &op_desc, const TaskInfo &task_info,
-                           const std::pair<uintptr_t, size_t> &args,
-                           const std::map<uint64_t, uint64_t> &cust_to_relevant_offset, ExtraOpInfo &extra_dump_info);
+  void SaveFftsExceptionDumpInfo(const domi::FftsPlusCtxDef &ctx_def, const OpDescPtr &op_desc,
+                                 const TaskInfo &task_info, const std::pair<uintptr_t, size_t> &args,
+                                 const std::map<uint64_t, uint64_t> &cust_to_relevant_offset);
   void SaveFftsDfxInfo(const domi::FftsPlusCtxDef &ctx_def, const OpDescPtr &op_desc, const TaskInfo &task_info);
+
+  void SaveExceptionDumpInfo(const OpDescPtr &op_desc, const TaskInfo &task_info);
 
   void SaveDumpTask(const OpDescInfoId &id, const shared_ptr<OpDesc> &op_desc, const uintptr_t args,
                     const FirstLevelAddressInfo &first_level_address_info = {false, {}},
@@ -582,7 +584,7 @@ class DavinciModel {
   }
 
   void SavePrintDumpTask(const OpDescInfoId &id, const shared_ptr<OpDesc> &op_desc, const uintptr_t args,
-                    const FirstLevelAddressInfo &first_level_address_info = {false, {}}) {
+                         const FirstLevelAddressInfo &first_level_address_info = {false, {}}) {
     data_dumper_.SavePrintDumpTask(id, op_desc, args, first_level_address_info);
   }
 
@@ -590,12 +592,14 @@ class DavinciModel {
     data_dumper_.SaveLayerOpInfoOnWatcherMode(op_info);
   }
 
-  void SaveWorkInfo(const shared_ptr<OpDesc> &op_desc, std::vector<std::pair<uintptr_t, int64_t>> &space_addr) {
-    data_dumper_.SetWorkSpaceAddr(op_desc, space_addr);
+  void SaveWorkInfo(const shared_ptr<OpDesc> &op_desc) {
+    const auto workspace_addrs = ModelUtils::GetWorkspaceDataAddrsValue(runtime_param_, op_desc);
+    data_dumper_.SetWorkSpaceAddr(op_desc, workspace_addrs);
   }
 
-  void SavePrintWorkInfo(const shared_ptr<OpDesc> &op_desc, std::vector<std::pair<uintptr_t, int64_t>> &space_addr) {
-    data_dumper_.SetWorkSpaceAddrForPrint(op_desc, space_addr);
+  void SavePrintWorkInfo(const shared_ptr<OpDesc> &op_desc) {
+    const auto workspace_addrs = ModelUtils::GetWorkspaceDataAddrsValue(runtime_param_, op_desc);
+    data_dumper_.SetWorkSpaceAddrForPrint(op_desc, workspace_addrs);
   }
 
   Status DumpExceptionInfo(const std::vector<rtExceptionInfo> &exception_infos) {
@@ -874,7 +878,7 @@ class DavinciModel {
   /// @brief Set copy only for No task feed NetOutput address.
   /// @return None.
   Status SetCopyOnlyOutput();
-  
+
   /// @ingroup ge
   /// @brief Record profiling time.
   /// @return None.

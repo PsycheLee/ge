@@ -68,10 +68,8 @@ class DataDumper {
 
   void SetL1FusionAddr(const uintptr_t addr) { l1_fusion_addr_ = addr; };
 
-  void SetWorkSpaceAddr(const std::shared_ptr<OpDesc> &op_desc,
-                        std::vector<std::pair<uintptr_t, int64_t>> &space_addr);
-  void SetWorkSpaceAddrForPrint(const std::shared_ptr<OpDesc> &op_desc,
-                                std::vector<std::pair<uintptr_t, int64_t>> &space_addr);
+  void SetWorkSpaceAddr(const std::shared_ptr<OpDesc> &op_desc, const std::vector<uint64_t> &space_addr);
+  void SetWorkSpaceAddrForPrint(const std::shared_ptr<OpDesc> &op_desc, const std::vector<uint64_t> &space_addr);
   void SetLoopAddr(const uintptr_t global_step, const uintptr_t loop_per_iter, const uintptr_t loop_cond);
 
   void SaveDumpInput(const std::shared_ptr<Node> &node);
