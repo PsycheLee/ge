@@ -39,8 +39,10 @@
 #include "graph/manager/active_memory_allocator.h"
 #include "graph/build/memory/var_mem_assign_util.h"
 #include "common/share_graph.h"
+#include "common/mem_conflict_share_graph.h"
 #include "depends/runtime/src/runtime_stub.h"
 #include "external/runtime/rt_error_codes.h"
+#include "stub/gert_runtime_stub.h"
 
 using namespace std;
 
@@ -6960,6 +6962,83 @@ TEST_F(UtestDavinciModel, static_graph_memory_fixed_sub_memory_infos) {
   std::vector<uint8_t> mem(2048, 0);
   size_t used_size = 0U;
   EXPECT_EQ(model.UpdateHbmFmMemBases((uintptr_t)(mem.data()), 2048, used_size), SUCCESS);
+}
+
+TEST_F(UtestDavinciModel, multi_davinci_model_load_unload) {
+  StaticMemoryPolicy4Guarder guarder;
+  gert::GertRuntimeStub runtime_stub;
+  dlog_setlevel(GE_MODULE_NAME, 1, 0); // enable pa va check
+  {
+    // graph 1
+    ComputeGraphPtr graph1 = MakeShared<ComputeGraph>("default");
+    GeModelPtr ge_model1 = MakeShared<GeModel>();
+    ge_model1->SetGraph(graph1);
+
+    EXPECT_TRUE(AttrUtils::SetInt(ge_model1, ATTR_MODEL_MEMORY_SIZE, 5120));
+    EXPECT_TRUE(AttrUtils::SetInt(ge_model1, ATTR_MODEL_ZERO_COPY_MEMORY_SIZE, 0));
+    std::vector<std::vector<int64_t>> sub_memory_infos;
+    sub_memory_infos.push_back({RT_MEMORY_HBM, 0, 5120});
+    sub_memory_infos.push_back({RT_MEMORY_HBM, 5120, 1024});
+    (void) AttrUtils::SetListListInt(ge_model1, ATTR_MODEL_SUB_MEMORY_INFO, sub_memory_infos);
+    const auto model_def = MakeShared<domi::ModelTaskDef>();
+    ge_model1->SetModelTaskDef(model_def);
+
+    // extend size statis memory
+    DavinciModel model1(0, nullptr);
+    model1.Assign(ge_model1);
+    ModelParam param1{};
+    EXPECT_EQ(model1.Init(param1), SUCCESS);
+
+    // graph 2
+    ComputeGraphPtr graph2 = MakeShared<ComputeGraph>("default");
+    GeModelPtr ge_model2 = MakeShared<GeModel>();
+    ge_model2->SetGraph(graph2);
+
+    EXPECT_TRUE(AttrUtils::SetInt(ge_model2, ATTR_MODEL_MEMORY_SIZE, 512));
+    EXPECT_TRUE(AttrUtils::SetInt(ge_model2, ATTR_MODEL_ZERO_COPY_MEMORY_SIZE, 0));
+    std::vector<std::vector<int64_t>> sub_memory_infos2;
+    sub_memory_infos2.push_back({RT_MEMORY_HBM, 0, 512});
+    sub_memory_infos2.push_back({RT_MEMORY_HBM, 512, 512});
+    (void) AttrUtils::SetListListInt(ge_model2, ATTR_MODEL_SUB_MEMORY_INFO, sub_memory_infos2);
+    const auto model_def2 = MakeShared<domi::ModelTaskDef>();
+    ge_model2->SetModelTaskDef(model_def2);
+
+    // extend size statis memory
+    DavinciModel model2(0, nullptr);
+    model2.Assign(ge_model2);
+    ModelParam param2{};
+    runtime_stub.GetSlogStub().Clear();
+    EXPECT_EQ(model2.Init(param2), SUCCESS);
+    auto find = runtime_stub.GetSlogStub().FindLog(3, "virtual and physical page mapping check failed");
+    EXPECT_TRUE(find == -1);
+
+    // graph3
+    ComputeGraphPtr graph3 = MakeShared<ComputeGraph>("default");
+    GeModelPtr ge_model3 = MakeShared<GeModel>();
+    ge_model3->SetGraph(graph3);
+
+    EXPECT_TRUE(AttrUtils::SetInt(ge_model3, ATTR_MODEL_MEMORY_SIZE, 6656));
+    EXPECT_TRUE(AttrUtils::SetInt(ge_model3, ATTR_MODEL_ZERO_COPY_MEMORY_SIZE, 0));
+    std::vector<std::vector<int64_t>> sub_memory_infos3;
+    sub_memory_infos3.push_back({RT_MEMORY_HBM, 0, 512});
+    sub_memory_infos3.push_back({RT_MEMORY_HBM, 512, 512});
+    sub_memory_infos3.push_back({RT_MEMORY_HBM, 1024, 5120});
+    sub_memory_infos3.push_back({RT_MEMORY_HBM, 6144, 512});
+    sub_memory_infos3.push_back({RT_MEMORY_HBM, 512, 512});
+    (void) AttrUtils::SetListListInt(ge_model3, ATTR_MODEL_SUB_MEMORY_INFO, sub_memory_infos3);
+    const auto model_def3 = MakeShared<domi::ModelTaskDef>();
+    ge_model3->SetModelTaskDef(model_def3);
+
+    // extend size statis memory
+    DavinciModel model3(0, nullptr);
+    model3.Assign(ge_model3);
+    ModelParam param3{};
+    runtime_stub.GetSlogStub().Clear();
+    EXPECT_EQ(model3.Init(param3), SUCCESS);
+    find = runtime_stub.GetSlogStub().FindLog(3, "virtual and physical page mapping check failed");
+    EXPECT_TRUE(find == -1);
+  }
+  dlog_setlevel(GE_MODULE_NAME, 3, 0);
 }
 
 TEST_F(UtestDavinciModel, expandable_memory_allocator) {

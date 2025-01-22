@@ -1112,8 +1112,10 @@ Status PhysicalMemoryAllocator::AddPageRecord(const size_t pa_index, const PageR
     GE_ASSERT_TRUE(first_record.map_va == page_record.map_va, "pa_index[%zu] is using. using va info: %s, new va info: "
                    "%s", pa_index, first_record.ToString().c_str(), page_record.ToString().c_str());
     for (const auto &using_va : va_record_table) {
-      GE_ASSERT_TRUE(!HasIntersection(using_va, page_record), "va intersection, pa_index[%zu]. using va info: %s, "
-          "new va info: %s", pa_index, using_va.ToString().c_str(), page_record.ToString().c_str());
+      if (using_va.head_offset != page_record.head_offset) {
+        GE_ASSERT_TRUE(!HasIntersection(using_va, page_record), "va intersection, pa_index[%zu]. using va info: %s, "
+            "new va info: %s", pa_index, using_va.ToString().c_str(), page_record.ToString().c_str());
+      }
     }
   }
   va_record_table.emplace_back(page_record);

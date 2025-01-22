@@ -466,6 +466,39 @@ TEST_F(DataFlowGraphAutoDeployerTest, DataFlowGraphAutoDeployer_with_deploy_conf
   remove(cfg_file_name);
 }
 
+TEST_F(DataFlowGraphAutoDeployerTest, DataFlowGraphAutoDeployer_with_deploy_config_invoke_repeat_invoke) {
+  constexpr const char *cfg_file_name = "./deploy_info;test.json";
+  std::ofstream json_file(cfg_file_name);
+  std::string content = R"(
+      {
+        "batch_deploy_info": [
+          {
+            "flow_node_list":["node0","node1"],
+            "logic_device_list":"0:0:0:0",
+            "invoke_list":[
+              {
+                "invoke_name":"invoke_flow_graph_key",
+                "deploy_info_file":"./deploy_info_invoke.json"
+              },
+              {
+                "invoke_name":"invoke_flow_graph_key",
+                "logic_device_list":"0:0:1:0"
+              }
+            ]
+          }
+        ]
+      })";
+  json_file << content << std::endl;
+  json_file.close();
+
+  DataFlowGraph data_flow_graph(BuildFlowGraphWithUdfCallNnAndFlowGraph());
+  EXPECT_EQ(data_flow_graph.Initialize(), SUCCESS);
+
+  std::string cfg_path = kDeployInfoFilePrefix + cfg_file_name;
+  EXPECT_NE(DataFlowGraphAutoDeployer::AutoDeployDataFlowGraph(data_flow_graph, cfg_path), SUCCESS);
+  remove(cfg_file_name);
+}
+
 TEST_F(DataFlowGraphAutoDeployerTest, DataFlowGraphAutoDeployer_with_deploy_config_invoke_multi_instance) {
   constexpr const char *cfg_file_name = "./deploy_info;test.json";
   std::ofstream json_file(cfg_file_name);

@@ -36,6 +36,7 @@ constexpr const char OPTION_ENABLE_SET_ROLE[] = "llm.EnableSwitchRole";
 // status codes
 constexpr Status LLM_SUCCESS = 0x0U;
 constexpr Status LLM_FAILED = 0xFFFFFFFFU;
+constexpr Status LLM_WAIT_PROC_TIMEOUT = 0x5010B001U;
 constexpr Status LLM_KV_CACHE_NOT_EXIST = 0x5010B002U;
 constexpr Status LLM_PARAM_INVALID = 0x5010B005U;
 constexpr Status LLM_NOT_YET_LINK = 0x5010B007U;
