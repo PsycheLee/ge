@@ -8442,7 +8442,7 @@ TEST_F(STEST_helper_runtime, TestRedeployWithProcessAbnormal) {
     deploy_context.AddAbnormalSubmodelInstanceName(3, "model3");
     NodeConfig node_config;
     deploy_context.AddAbnormalNodeConfig(node_config);;
-    DeployPlan::DeviceInfo device_info(0, 0, 1);
+    DeployPlan::DeviceInfo device_info(1, 0, 0);
     deploy_context.AddAbnormalDeviceInfo(device_info);
   }
   std::this_thread::sleep_for(std::chrono::milliseconds(1000));
@@ -9169,16 +9169,15 @@ TEST_F(STEST_helper_runtime, ClearModelExceptionData_mul_device) {
   map<std::string, std::vector<uint32_t>> device_to_rank_ids;
   device_to_rank_ids["0:0:0:0"] = {0};
   device_to_rank_ids["0:0:1:0"] = {1};
+  device_to_rank_ids["0:0:1:0"] = {0};
   flow_model->SetDeviceToRankIds(device_to_rank_ids);
   DeployResult deploy_result;
   MasterModelDeployer model_deployer;
   ASSERT_EQ(model_deployer.DeployModel(flow_model, {}, {}, deploy_result), SUCCESS);
 
   std::vector<DeployPlan::DeviceInfo> device_infos;
-  for (auto node : model_deployer.deployed_models_.begin()->second.deployed_remote_nodes) {
-    DeployPlan::DeviceInfo device_info(0, node, 1);
-    device_infos.push_back(device_info);
-  }
+  DeployPlan::DeviceInfo device_info(1, 0, 0);
+  device_infos.push_back(device_info);
 
   ASSERT_EQ(model_deployer.abnormal_status_handler_.ClearModelExceptionData(0, device_infos), SUCCESS);
   ASSERT_EQ(model_deployer.abnormal_status_handler_.ClearModelExceptionData(1, device_infos), SUCCESS);

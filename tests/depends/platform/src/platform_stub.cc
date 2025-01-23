@@ -44,6 +44,7 @@ uint32_t fe::PlatformInfoManager::GetPlatformInfo(const std::string SoCVersion,
                                                 "Ascend910B3", "Ascend910B4"};
   const bool jit_compile = (socSet.find(SoCVersion) != socSet.cend()) ? false : true;
   platform_info.soc_info.ai_core_cnt = 32;
+  platform_info.soc_info.vector_core_cnt = 32;
   platform_info.software_spec.jit_compile_default_value = jit_compile;
   platform_info.software_spec.jit_compile_mode = AUTO;
   return 0U;

@@ -328,4 +328,21 @@ TEST_F(HeterogeneousExchangeDeployerTest, UpdateExceptionRoutes) {
   ASSERT_EQ(MockHeterogeneousExchangeDeployer::UpdateExceptionRoutes(exchange_route,
       client_manager_, devices), SUCCESS);
 }
+
+TEST_F(HeterogeneousExchangeDeployerTest, DeleteExceptionGroup) {
+  auto exchange_plan = BuildExchangePlanSimple2PG();
+  MockHeterogeneousExchangeDeployer exchange_deployer(mock_exchange_service_, exchange_plan, client_manager_);
+  EXPECT_CALL(exchange_deployer, CreateTag).WillRepeatedly(Return(SUCCESS));
+  EXPECT_CALL(exchange_deployer, BindRoute).WillRepeatedly(Return(SUCCESS));
+
+  ExchangeRoute exchange_route;
+  ASSERT_EQ(exchange_deployer.Deploy(exchange_route), SUCCESS);
+  FlowGwClient::ExceptionDeviceInfo device;
+  device.node_id = 1;
+  device.device_id = 1;
+  device.device_type = 0;
+  std::vector<FlowGwClient::ExceptionDeviceInfo> devices;
+  devices.emplace_back(device);
+  MockHeterogeneousExchangeDeployer::DeleteExceptionGroup(exchange_route, devices);
+}
 }  // namespace ge

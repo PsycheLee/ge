@@ -1304,6 +1304,7 @@ TEST_F(UtestGeExecutor, execute_graph_sync_multi) {
   map<string, string> options;
   options[GRAPH_MEMORY_MAX_SIZE] = "1048576";
   VarManager::Instance(0)->SetMemoryMallocSize(options, 1024UL * 1024UL * 1024UL);
+  const char *const kVectorcoreNum = "ge.vectorcoreNum";
 
   ComputeGraphPtr graph = std::make_shared<ComputeGraph>("default");
 
@@ -1396,6 +1397,10 @@ TEST_F(UtestGeExecutor, execute_graph_sync_multi) {
     model->SetId(0);
 
     model->Assign(ge_model);
+    auto graph_options = GetThreadLocalContext().GetAllGraphOptions();
+    graph_options[ge::AICORE_NUM] = "1";
+    graph_options[kVectorcoreNum] = "1";
+    GetThreadLocalContext().SetGraphOption(graph_options);
     EXPECT_EQ(model->Init(), SUCCESS);
 
     EXPECT_EQ(model->input_addrs_list_.size(), 1);
@@ -1438,7 +1443,7 @@ TEST_F(UtestGeExecutor, execute_graph_sync_multi) {
 
   {
     const auto ge_root_model = MakeShared<GeRootModel>();
-  EXPECT_EQ(ge_root_model->Initialize(graph), SUCCESS);
+    EXPECT_EQ(ge_root_model->Initialize(graph), SUCCESS);
     ge_root_model->SetModelId(0);
     ge_root_model->SetModelId(1);
     EXPECT_EQ(graph_executer.ExecuteGraph(0, ge_root_model, input_tensor, output_tensor), SUCCESS);
@@ -1447,7 +1452,7 @@ TEST_F(UtestGeExecutor, execute_graph_sync_multi) {
   {
     graph->DelAttr(ATTR_NAME_DEPLOY_INFO);
     const auto ge_root_model = MakeShared<GeRootModel>();
-  EXPECT_EQ(ge_root_model->Initialize(graph), SUCCESS);
+    EXPECT_EQ(ge_root_model->Initialize(graph), SUCCESS);
     ge_root_model->SetModelId(1);
     EXPECT_EQ(graph_executer.ExecuteGraph(0, ge_root_model, input_tensor, output_tensor), GRAPH_SUCCESS);
   }

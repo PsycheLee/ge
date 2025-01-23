@@ -188,13 +188,13 @@ Status FlowGwClientManager::UpdateExceptionRoutes(
   std::map<size_t, std::vector<std::pair<const ExchangeEndpoint *,
                                          const ExchangeEndpoint *>>> index_to_routes;
   for (size_t i = 0U; i < exception_routes.size(); ++i) {
-    FlowGwClient::RouteDeviceInfo device_info = {};
-    device_info.src_device_id = exception_routes[i].first->device_id;
-    device_info.dst_device_id = exception_routes[i].second->device_id;
-    device_info.src_device_type = exception_routes[i].first->device_type;
-    device_info.dst_device_type = exception_routes[i].second->device_type;
+    FlowGwClient::RouteDeviceInfo exception_device_info = {};
+    exception_device_info.src_device_id = exception_routes[i].first->device_id;
+    exception_device_info.dst_device_id = exception_routes[i].second->device_id;
+    exception_device_info.src_device_type = exception_routes[i].first->device_type;
+    exception_device_info.dst_device_type = exception_routes[i].second->device_type;
     size_t client_index = 0U;
-    GE_CHK_STATUS_RET(SelectTargetClientIndex(device_info, client_index),
+    GE_CHK_STATUS_RET(SelectTargetClientIndex(exception_device_info, client_index),
                       "[UpdateExceptionRoutes] Failed to select target client index.");
     GELOGI("[UpdateExceptionRoutes] find exception route client index, src endpoint = %s, dst endpoint = %s,"
            " client_index = %d.",

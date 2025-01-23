@@ -134,13 +134,12 @@ void DataDumper::SaveOpDebugId(const uint32_t task_id, const uint32_t stream_id,
   is_op_debug_ = is_op_debug;
 }
 
-void DataDumper::SetWorkSpaceAddr(const std::shared_ptr<OpDesc> &op_desc,
-                                  std::vector<std::pair<uintptr_t, int64_t>> &space_addr) {
+void DataDumper::SetWorkSpaceAddr(const std::shared_ptr<OpDesc> &op_desc, const std::vector<uint64_t> &space_addr) {
   for (size_t i = 0U; i < op_list_.size(); ++i) {
     if (op_list_[i].op->GetId() == op_desc->GetId()) {
       for (size_t j = 0U; j < space_addr.size(); ++j) {
-        GELOGI("workspace_info size[%lu] and addr[0x%llx]", space_addr.size(), space_addr[j].first);
-        op_list_[i].space_addr.emplace_back(space_addr[j].first);
+        GELOGI("workspace_info[%zu] addr[0x%llx]", j, space_addr[j]);
+        op_list_[i].space_addr.emplace_back(space_addr[j]);
       }
       break;
     }
@@ -148,12 +147,12 @@ void DataDumper::SetWorkSpaceAddr(const std::shared_ptr<OpDesc> &op_desc,
 }
 
 void DataDumper::SetWorkSpaceAddrForPrint(const std::shared_ptr<OpDesc> &op_desc,
-                                          std::vector<std::pair<uintptr_t, int64_t>> &space_addr) {
+                                          const std::vector<uint64_t> &space_addr) {
   for (size_t i = 0U; i < op_print_list_.size(); ++i) {
     if (op_print_list_[i].op->GetId() == op_desc->GetId()) {
       for (size_t j = 0U; j < space_addr.size(); ++j) {
-        GELOGI("workspace_info size[%lu] and addr[0x%llx]", space_addr.size(), space_addr[j].first);
-        op_print_list_[i].space_addr.emplace_back(space_addr[j].first);
+        GELOGI("workspace_info[%zu] addr[0x%llx]", j, space_addr[j]);
+        op_print_list_[i].space_addr.emplace_back(space_addr[j]);
       }
       break;
     }

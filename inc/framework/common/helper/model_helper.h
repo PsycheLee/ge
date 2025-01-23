@@ -71,8 +71,14 @@ class GE_FUNC_VISIBILITY ModelHelper : public ModelSaveHelper {
   Status GetHardwareInfo(std::map<std::string, std::string> &options) const;
   Status HandleDeviceInfo(fe::PlatFormInfos &platform_infos) const;
   static Status InitRuntimePlatform();
+
+  void UpdateCoreCount(const std::string &key, const std::string &context_key, int64_t platform_count,
+                       int64_t &core_num_rts, uint32_t &platform_info_count, const std::map<std::string, std::string> &options) const;
+
   Status GetPlatformInfo(int32_t device_id, const std::string &soc_version, fe::PlatformInfo &platform_info,
                          int32_t &virtual_type) const;
+  Status GetPlatformInfo(int32_t device_id, const std::string &soc_version, fe::PlatformInfo &platform_info,
+                         int32_t &virtual_type, std::map<std::string, std::string> &options) const;
   Status SetPlatformInfos(const std::string &soc_version, const fe::PlatformInfo &platform_info,
                           fe::PlatFormInfos &platform_infos) const;
 

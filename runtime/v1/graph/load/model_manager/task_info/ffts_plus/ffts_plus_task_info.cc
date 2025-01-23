@@ -553,23 +553,20 @@ void FftsPlusTaskInfo::PostProcess(const domi::TaskDef &task_def) {
       dump_args = FindDumpArgs(op_name);
       args_size = ffts_flus_args_helper_->GetCtxArgsSize(static_cast<int32_t>(ctx_def.context_id()));
     }
-    ExtraOpInfo extra_dump_info;
-    davinci_model_->SaveFftsExtraOpInfo(ctx_def, op_desc,  *this, std::make_pair(dump_args, args_size),
-                                        ffts_flus_args_helper_->GetCustToRelevantOffset(), extra_dump_info);
-    davinci_model_->SaveFftsDfxInfo(ctx_def, op_desc, *this);
-    GELOGD(
-        "ffts exception dump, ctx id:%u, ctx type:%u, op index:%u, op name:%s, "
-        "task id:%u, stream id:%u, args_size:[%zu]",
-        context_id, ctx_type, ctx_def.op_index(), op_name.c_str(), task_id_, stream_id_, args_size);
 
-    SavePrintOrDumpTask(op_desc, ctx_def, extra_dump_info, dump_args);
+    davinci_model_->SaveFftsExceptionDumpInfo(ctx_def, op_desc, *this, std::make_pair(dump_args, args_size),
+                                              ffts_flus_args_helper_->GetCustToRelevantOffset());
+    davinci_model_->SaveFftsDfxInfo(ctx_def, op_desc, *this);
+    SavePrintOrDumpTask(op_desc, ctx_def, dump_args);
+    GELOGD("ffts dump, ctx id:%u, ctx type:%u, op index:%u, op name:%s, task id:%u, stream id:%u, args_size:[%zu]",
+           context_id, ctx_type, ctx_def.op_index(), op_name.c_str(), task_id_, stream_id_, args_size);
   }
 
   davinci_model_->SaveFftsPlusProfilingTask(task_def, *this);
 }
 
 void FftsPlusTaskInfo::SavePrintOrDumpTask(const OpDescPtr &op_desc, const domi::FftsPlusCtxDef &ctx_def,
-                                           ExtraOpInfo &extra_dump_info, const uintptr_t &dump_args) {
+                                           const uintptr_t &dump_args) {
   bool need_dump = OpNeedDump(op_desc);
   bool need_print = davinci_model_->OpNeedPrint(op_desc);
   if (!need_dump && !need_print) {
@@ -605,15 +602,18 @@ void FftsPlusTaskInfo::SavePrintOrDumpTask(const OpDescPtr &op_desc, const domi:
       GELOGW("Op %s will not be dumped because of invalid arg address.", op_desc->GetName().c_str());
       continue;
     }
+
     if (need_dump) {
       davinci_model_->SaveDumpTask({task_id_, stream_id_, context_id, static_cast<uint32_t>(slice_idx)}, op_desc,
           arg_addr, first_level_address_info, ffts_flus_args_helper_->GetCustToRelevantOffset());
     }
+
     if (need_print) {
       davinci_model_->SavePrintDumpTask({task_id_, stream_id_, context_id, static_cast<uint32_t>(slice_idx)}, op_desc,
           arg_addr, first_level_address_info);
-      davinci_model_->SavePrintWorkInfo(op_desc, extra_dump_info.workspace_info);
+      davinci_model_->SavePrintWorkInfo(op_desc);
     }
+
     GELOGD("Save ctx op %s, ctx id:%u, ctx type:%u, op index:%u, task id:%u, stream id:%u, thread id:%u",
            op_desc->GetName().c_str(), context_id, ctx_type, ctx_def.op_index(), task_id_, stream_id_, slice_idx);
   }

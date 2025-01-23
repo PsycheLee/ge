@@ -2159,10 +2159,12 @@ TEST_F(GeExecutorTest, run_with_task_0_iterator) {
       return 0;
     }
   };
-
+  const char *const kVectorcoreNum = "ge.vectorcoreNum";
   shared_ptr<ModelListener> g_local_call_back(new DModelListener());
   std::map<std::string, std::string> graph_options;
   graph_options[STATIC_MEMORY_POLICY] = "4";
+  graph_options[AICORE_NUM] = "2";
+  graph_options[kVectorcoreNum] = "2";
   GetThreadLocalContext().SetGraphOption(graph_options);
   {
     ComputeGraphPtr graph = MakeShared<ComputeGraph>("default");
@@ -2212,6 +2214,7 @@ TEST_F(GeExecutorTest, run_with_task_0_iterator) {
     EXPECT_EQ(model.ModelRunStop(), SUCCESS);
   }
   graph_options[STATIC_MEMORY_POLICY] = "";
+  graph_options[AICORE_NUM] = "";
   GetThreadLocalContext().SetGraphOption(graph_options);
 }
 } // namespace ge

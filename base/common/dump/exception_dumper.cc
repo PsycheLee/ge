@@ -202,6 +202,14 @@ void ExceptionDumper::SaveDumpOpInfoHelper(const OpDescPtr &op, const ExtraOpInf
   op_desc_info.tiling_data = extra_op_info.tiling_data;
   op_desc_info.node_info = extra_op_info.node_info;
   op_desc_info.cust_to_relevant_offset_ = extra_op_info.cust_to_relevant_offset_;
+
+  GELOGI(
+      "[Save][OpExceptionInfo] op[%s] dev_id: %u, stream_id: %u, task_id: %u, context_id: %u, thread_id: %u, "
+      "args: %#lx, args_size: %zu, tiling_key: %u.",
+      op_desc_info.op_name.c_str(), op_desc_info.id.device_id, op_desc_info.id.stream_id, op_desc_info.id.task_id,
+      op_desc_info.id.context_id, op_desc_info.id.thread_id, static_cast<uint64_t>(op_desc_info.args),
+      op_desc_info.args_size, op_desc_info.tiling_key);
+
   const std::lock_guard<std::mutex> lock(mutex_);
   ++op_desc_info_idx_;
   if (op_desc_info_.size() < kMaxOpDescInfoNum) {
@@ -262,9 +270,7 @@ void ExceptionDumper::SaveOpDescInfo(const OpDescPtr &op, const OpDescInfoId &id
     GELOGW("[Save][OpExceptionInfo] op desc ptr is null.");
     return;
   }
-  GELOGI("[Save][OpExceptionInfo] Start to save dump op [%s] info of task_id: %u, stream_id: %u, context_id: %u, "
-         "thread_id: %u, dev_id: %u", op->GetName().c_str(), id.task_id, id.stream_id, id.context_id, id.thread_id,
-         id.device_id);
+
   op_desc_info.op_name = op->GetName();
   op_desc_info.op_type = op->GetType();
   op_desc_info.id.task_id = id.task_id;

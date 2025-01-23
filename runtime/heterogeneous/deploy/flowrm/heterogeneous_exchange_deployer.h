@@ -68,7 +68,7 @@ class HeterogeneousExchangeDeployer {
   ExchangeRoute *MutableRoute();
   static Status UpdateExceptionRoutes(ExchangeRoute &deployed,
                                       FlowGwClientManager &client_manager,
-                                      const std::vector<FlowGwClient::ExceptionDeviceInfo> &devices);
+                                      const std::vector<FlowGwClient::ExceptionDeviceInfo> &exception_devices);
 
  private:
   Status CreateHcomHandles();
@@ -101,10 +101,9 @@ class HeterogeneousExchangeDeployer {
 
   static bool CheckExceptionBind(ExchangeEndpoint *endpoint,
                                  const std::vector<FlowGwClient::ExceptionDeviceInfo> &devices,
-                                 std::vector<const ExchangeEndpoint *> &del_endpoints,
-                                 ExchangeRoute &deployed);
-  void UpdateCommonInfo(ExchangeEndpoint &endpoint,
-                        const deployer::EndpointDesc &endpoint_desc);
+                                 std::vector<const ExchangeEndpoint *> &del_endpoints, ExchangeRoute &deployed);
+  void UpdateCommonInfo(ExchangeEndpoint &endpoint, const deployer::EndpointDesc &endpoint_desc);
+  static void DeleteExceptionGroup(ExchangeRoute &deployed, const std::vector<FlowGwClient::ExceptionDeviceInfo> &devices);
   ExchangeService &exchange_service_;
   deployer::FlowRoutePlan route_plan_;
   bool pre_deployed_ = false;
