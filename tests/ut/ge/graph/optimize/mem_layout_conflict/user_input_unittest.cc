@@ -236,6 +236,28 @@ TEST_F(UtestMemLayoutConflictUserInput, UserInAndNotSupportRefreshOutByRef_Featu
   EXPECT_EQ(mem_check::ResultChecker::CheckIdentityBefore(graph, {{"swt"}}), GRAPH_SUCCESS);
 }
 /*
+ *   data        data
+ *    |           |
+ *   hcom  ==>  identity
+ *    |           |
+ *    a          hcom
+ *    |           |
+ *  netoutput     a
+ *                |
+ *             netoutput
+ *  StaticMemoryPolicy4场景下
+ *  校验hcom后面不插入identity.
+ *  data后面插入identity
+ */
+TEST_F(UtestMemLayoutConflictUserInput, UserInAndNotSupportRefreshOutByRef_StaticMemoryPolicy4_Success) {
+  auto graph = MemConflictShareGraph::BuildUserInAndNotSupportRefreshOutByRefWithHcomGraph();
+  MemLayoutConflictOptimizer mem_check_pass;
+  StaticMemoryPolicy4Guarder guarder;
+  ASSERT_EQ(mem_check_pass.Run(graph), GRAPH_SUCCESS);
+  EXPECT_EQ(mem_check::ResultChecker::CheckIdentityNum(graph, 1), GRAPH_SUCCESS);
+  EXPECT_EQ(mem_check::ResultChecker::CheckIdentityBefore(graph, {{"hcom"}}), GRAPH_SUCCESS);
+}
+/*
  *                      data
  *                       |
  *    data    swt      identity    swt

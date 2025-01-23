@@ -25,6 +25,7 @@ struct MemConflictShareGraph {
   static ComputeGraphPtr BuildUserInAndNormalOutWithSubGraph();
   static ComputeGraphPtr BuildUserInAndNotSupportRefreshInGraph();
   static ComputeGraphPtr BuildUserInAndNotSupportRefreshOutByRefGraph();
+  static ComputeGraphPtr BuildUserInAndNotSupportRefreshOutByRefWithHcomGraph();
   static ComputeGraphPtr BuildUserInAndNotSupportRefreshOutByRefGraph2();
   static ComputeGraphPtr BuildUserInAndNotSupportRefreshOutByContinuousInGraph();
   static ComputeGraphPtr BuildUserInAndRtsSpecialInGraph();
@@ -48,9 +49,10 @@ struct MemConflictShareGraph {
   static ComputeGraphPtr BuildUserOutAndRefdataGraph();
   static ComputeGraphPtr BuildUserOutAndConstOutGraphWithSubGraph();
   static ComputeGraphPtr BuildUserOutAndConstOutGraphInSubgraph();
-  static ComputeGraphPtr BuildUserOutAndNotSupportRefreshOutGraph();
+  static ComputeGraphPtr BuildUserOutAndNotSupportRefreshOutWithSubgraphDataGraph();
   static ComputeGraphPtr BuildUserOutAndNotSupportRefreshInGraph();
   static ComputeGraphPtr BuildUserOutAndNotSupportRefreshInByRefGraph();
+  static ComputeGraphPtr BuildUserOutAndNotSupportRefreshOutOneOutMultiRefGraph();
   static ComputeGraphPtr BuildUserOutAndNotSupportRefreshOutByRefGraph();
   static ComputeGraphPtr BuildUserOutAndRtsSpecialInGraph();
   static ComputeGraphPtr BuildUserOutAndRtsSpecialOutGraph();

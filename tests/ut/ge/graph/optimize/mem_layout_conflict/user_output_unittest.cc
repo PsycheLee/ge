@@ -240,7 +240,7 @@ TEST_F(UtestMemLayoutConflictUserOutput, UserOutAndImmutableInSubgraph_NotInserI
  *                       +-----------+
  */
 TEST_F(UtestMemLayoutConflictUserOutput, UserOutAndNotSupportRefreshOutputInSubgraph_InserIdentity_Success) {
-  auto graph = MemConflictShareGraph::BuildUserOutAndNotSupportRefreshOutGraph();
+  auto graph = MemConflictShareGraph::BuildUserOutAndNotSupportRefreshOutWithSubgraphDataGraph();
   MemLayoutConflictOptimizer mem_check_pass;
   ASSERT_EQ(mem_check_pass.Run(graph), GRAPH_SUCCESS);
   EXPECT_EQ(mem_check::ResultChecker::CheckIdentityBefore(graph, {{"netoutput"}, {"switch"}}), GRAPH_SUCCESS);
@@ -318,6 +318,36 @@ TEST_F(UtestMemLayoutConflictUserOutput, OutAndHcomBroadcast_FeatureMapBaseNotRe
   EXPECT_EQ(mem_check::ResultChecker::CheckIdentityBefore(graph, {{"netoutput"}}), GRAPH_SUCCESS);
   EXPECT_EQ(mem_check::ResultChecker::CheckIdentityNum(graph, 1), GRAPH_SUCCESS);
 }
+
+/*
+ *    a
+ *    |
+ * hcombroadcast 输入不支持地址刷新，输出不支持地址刷新，且输出引用输入
+ *    |
+ *  Netoutput
+ *
+ *   ||
+ *   \/
+ *    a
+ *    |
+ * hcombroadcast 输入不支持地址刷新，输出不支持地址刷新，且输出引用输入
+ *    |
+ *  identity
+ *    |
+ *  Netoutput
+ *  物理地址不可刷新
+ *  校验点：
+ *  1 hcombroadcast 前不能插入拷贝。
+ *  2 hcombroadcast 后面得插入拷贝。
+ */
+TEST_F(UtestMemLayoutConflictUserOutput, OutAndHcomBroadcast_StaticMemoryPolicy4_Success) {
+  auto graph = MemConflictShareGraph::BuildUserOutAndNotSupportRefreshInByRefGraph();
+  MemLayoutConflictOptimizer mem_check_pass;
+  StaticMemoryPolicy4Guarder guarder;
+  ASSERT_EQ(mem_check_pass.Run(graph), GRAPH_SUCCESS);
+  EXPECT_EQ(mem_check::ResultChecker::CheckIdentityBefore(graph, {{"netoutput"}}), GRAPH_SUCCESS);
+  EXPECT_EQ(mem_check::ResultChecker::CheckIdentityNum(graph, 1), GRAPH_SUCCESS);
+}
 /*
  *    op1
  *     +--hcombroadcast (p2p input)
@@ -351,7 +381,7 @@ TEST_F(UtestMemLayoutConflictUserOutput, UserOutAndRtsSpecialIn_InserIdentity_Su
  *              b
  */
 TEST_F(UtestMemLayoutConflictUserOutput, UserOutAndNotSupportRefreshOutByRef_FeatureMapBaseNotRefreshable_Success) {
-  auto graph = MemConflictShareGraph::BuildUserOutAndNotSupportRefreshOutByRefGraph();
+  auto graph = MemConflictShareGraph::BuildUserOutAndNotSupportRefreshOutOneOutMultiRefGraph();
   MemLayoutConflictOptimizer mem_check_pass;
   ASSERT_EQ(mem_check_pass.Run(graph), GRAPH_SUCCESS);
   EXPECT_EQ(mem_check::ResultChecker::CheckIdentityBefore(graph, {{"netoutput"}}), GRAPH_SUCCESS);
@@ -366,12 +396,33 @@ TEST_F(UtestMemLayoutConflictUserOutput, UserOutAndNotSupportRefreshOutByRef_Fea
  *              b
  */
 TEST_F(UtestMemLayoutConflictUserOutput, UserOutAndNotSupportRefreshOutByRef_FeatureMapBaseRefreshable_Success) {
-  auto graph = MemConflictShareGraph::BuildUserOutAndNotSupportRefreshOutByRefGraph();
+  auto graph = MemConflictShareGraph::BuildUserOutAndNotSupportRefreshOutOneOutMultiRefGraph();
   MemLayoutConflictOptimizer mem_check_pass;
   FeatureMapRefreshOptionGuarder guarder;
   ASSERT_EQ(mem_check_pass.Run(graph), GRAPH_SUCCESS);
   EXPECT_EQ(mem_check::ResultChecker::CheckIdentityBefore(graph, {{"swt"}, {"b"}}), GRAPH_SUCCESS);
   EXPECT_EQ(mem_check::ResultChecker::CheckIdentityNum(graph, 2U), GRAPH_SUCCESS);
+}
+
+/*
+ *                                a
+ *                              /  \
+ *          a             identity  \
+ *         / \               /       \
+ * netoutput hcom ===>   netoutput   hcom
+ *             \                       \
+ *              b                      b
+ *
+ * StaticMemoryPolicy4，会给hcom算子分配fixed内存，所以hcom和a的输出间没有冲突。
+ * 此时在netoutput前面或者在hcom前面插入identity都可以解决问题，并且也没有多插入identity
+ */
+TEST_F(UtestMemLayoutConflictUserOutput, UserOutAndNotSupportRefreshOutByRef_StaticMemoryPolicy4_Success) {
+  auto graph = MemConflictShareGraph::BuildUserOutAndNotSupportRefreshOutByRefGraph();
+  MemLayoutConflictOptimizer mem_check_pass;
+  StaticMemoryPolicy4Guarder guarder;
+  ASSERT_EQ(mem_check_pass.Run(graph), GRAPH_SUCCESS);
+  EXPECT_EQ(mem_check::ResultChecker::CheckIdentityBefore(graph, {{"netoutput"}}), GRAPH_SUCCESS);
+  EXPECT_EQ(mem_check::ResultChecker::CheckIdentityNum(graph, 1U), GRAPH_SUCCESS);
 }
 /*
  *   hcomallreduce (p2p output)
