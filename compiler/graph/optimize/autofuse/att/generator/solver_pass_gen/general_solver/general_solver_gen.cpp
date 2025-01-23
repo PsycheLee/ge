@@ -915,7 +915,7 @@ std::string GeneralSolverGen::InitiateMemoryPool() {
   codes += "    size_t offset_result = offset_solution + cfg_top_num * VarVal_size;\n";
   codes += "    size_t offset_ret = offset_result + sizeof(Result);\n";
   codes += "    size_t offset_visited = offset_ret + ret_size;\n";
-  codes += "    size_t offset_node = offset_ret + visited_size;\n";
+  codes += "    size_t offset_node = offset_visited + visited_size;\n";
   return codes;
 }
 

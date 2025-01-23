@@ -281,7 +281,7 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_02, test_create_input) {
   expect_codes += "    size_t offset_result = offset_solution + cfg_top_num * VarVal_size;\n";
   expect_codes += "    size_t offset_ret = offset_result + sizeof(Result);\n";
   expect_codes += "    size_t offset_visited = offset_ret + ret_size;\n";
-  expect_codes += "    size_t offset_node = offset_ret + visited_size;\n";
+  expect_codes += "    size_t offset_node = offset_visited + visited_size;\n";
   expect_codes += "    uint64_t* uint_space = (uint64_t*)((char*)memory_pool + offset_uint);\n";
   expect_codes += "    double* double_space = (double*)((char*)memory_pool + offset_double);\n";
   expect_codes += "    bool* bool_space = (bool*)((char*)memory_pool + offset_bool);\n";
