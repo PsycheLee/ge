@@ -70,6 +70,7 @@ target_link_libraries(atc_static PRIVATE
         davinci_executor
         gert
         exe_graph
+        lowering
         register
         c_sec
         graph

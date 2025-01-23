@@ -92,6 +92,7 @@ target_link_libraries(gert PRIVATE
         ascend_protobuf
         c_sec
         exe_graph
+        lowering
         ascend_dump
         ge_executor_shared # known_subgraph use davinci model
         davinci_executor

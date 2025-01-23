@@ -279,6 +279,7 @@ target_link_libraries(ge_common_base
         slog
         platform
         exe_graph
+        lowering
         ascend_dump
         -Wl,--as-needed
         json

@@ -146,6 +146,7 @@ target_link_libraries(fe PRIVATE
         platform
         slog
         exe_graph
+        lowering
         graph
         ge_common
 #        graph_base
