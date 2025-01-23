@@ -212,6 +212,7 @@ target_link_libraries(fe_ut PRIVATE
         $<BUILD_INTERFACE:atrace_headers>
         atrace_stub
         exe_graph
+        lowering
         graph
 #        graph_base
         register

@@ -126,6 +126,6 @@ TEST_F(TilingCacheUt, TilingCache_Ok_MultipleHashBufferInstance) {
   EXPECT_EQ(key_other.buf, nullptr);
   EXPECT_EQ(key_other.len, 0);
   const auto key_ok = hash_buf_ok.GetTilingCacheKey();
-  EXPECT_EQ(key_ok, key_ok_expected);
+  EXPECT_TRUE(key_ok == key_ok_expected);
 }
 }

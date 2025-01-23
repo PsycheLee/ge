@@ -15,7 +15,7 @@ endif()
 set(_cmake_targets_defined "")
 set(_cmake_targets_not_defined "")
 set(_cmake_expected_targets "")
-foreach(_cmake_expected_target IN ITEMS exe_graph error_manager graph graph_base flow_graph register rt2_registry_static metadef_headers)
+foreach(_cmake_expected_target IN ITEMS exe_graph lowering error_manager graph graph_base flow_graph register rt2_registry_static metadef_headers)
   list(APPEND _cmake_expected_targets "${_cmake_expected_target}")
   if(TARGET "${_cmake_expected_target}")
     list(APPEND _cmake_targets_defined "${_cmake_expected_target}")
@@ -50,6 +50,8 @@ cmake_print_variables(metadef_RUNTIME_PREFIX)
 cmake_print_variables(metadef_PREFIX)
 
 add_library(exe_graph SHARED IMPORTED)
+
+add_library(lowering SHARED IMPORTED)
 
 add_library(error_manager SHARED IMPORTED)
 
@@ -112,9 +114,16 @@ endif()
 
 set_property(TARGET exe_graph APPEND PROPERTY IMPORTED_CONFIGURATIONS DEBUG)
 set_target_properties(exe_graph PROPERTIES
-  IMPORTED_LINK_DEPENDENT_LIBRARIES_DEBUG "c_sec;slog;ascend_protobuf;graph;register"
+  IMPORTED_LINK_DEPENDENT_LIBRARIES_DEBUG "c_sec;slog"
   IMPORTED_LOCATION_DEBUG "${metadef_COMPILER_PREFIX}/lib64/libexe_graph.so"
   IMPORTED_SONAME_DEBUG "libexe_graph.so"
+)
+
+set_property(TARGET lowering APPEND PROPERTY IMPORTED_CONFIGURATIONS DEBUG)
+set_target_properties(lowering PROPERTIES
+  IMPORTED_LINK_DEPENDENT_LIBRARIES_DEBUG "c_sec;slog;ascend_protobuf;graph;register"
+  IMPORTED_LOCATION_DEBUG "${metadef_COMPILER_PREFIX}/lib64/liblowering.so"
+  IMPORTED_SONAME_DEBUG "liblowering.so"
 )
 
 set_property(TARGET error_manager APPEND PROPERTY IMPORTED_CONFIGURATIONS DEBUG)
