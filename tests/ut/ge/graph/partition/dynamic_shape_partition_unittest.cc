@@ -37,7 +37,6 @@
 #include "depends/slog/src/slog_stub.h"
 #include <set>
 
-
 namespace ge {
 namespace {
 // todo 把注册做成stub的庄能力，不影响其他流程
@@ -1106,8 +1105,8 @@ TEST_F(UtestDynamicShapePartition, special_process_resource_op)
 TEST_F(UtestDynamicShapePartition, merge_known_shape_first_success) {
   auto dyn_1 = OP_CFG(PACK);
   auto dyn_2 = OP_CFG(ADD);
-  auto static_1 = OP_CFG(RELU);
-  auto static_2 = OP_CFG(RELU);
+  auto static_1 = OP_CFG(RELU).Attr("_user_stream_label", "11");
+  auto static_2 = OP_CFG(RELU).Attr("_user_stream_label", "22");
   auto static_3 = OP_CFG(RELU);
   auto static_4 = OP_CFG(RELU);
   auto static_5 = OP_CFG(RELU);
