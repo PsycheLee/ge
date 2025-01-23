@@ -230,7 +230,8 @@ ge::Status NormalProcessor(const ge::OpDescPtr &op_desc, ge::ExceptionDumper *du
     int32_t device_id = 0;
     GE_CHK_RT_RET(rtGetTaskIdAndStreamID(&task_id, &stream_id));
     GE_CHK_RT_RET(rtGetDevice(&device_id));
-    dumper->SaveDumpOpInfo(op_desc, extra_dump_unit, task_id, stream_id, device_id);
+    ge::OpDescInfoId id(task_id, stream_id, device_id);
+    dumper->SaveDumpOpInfo(op_desc, extra_dump_unit, id, true);
   }
   return ge::SUCCESS;
 }
@@ -255,7 +256,7 @@ ge::Status FftsPlusProcessor(const ge::OpDescPtr &op_desc, ge::ExceptionDumper *
       extra_dump_unit.output_addrs.emplace_back(reinterpret_cast<void *>(addr.address));
       extra_dump_unit.output_sizes.emplace_back(addr.size);
     }
-    dumper->SaveDumpOpInfo(op_desc, extra_dump_unit, id);
+    dumper->SaveDumpOpInfo(op_desc, extra_dump_unit, id, true);
   }
   return ge::SUCCESS;
 }

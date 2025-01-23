@@ -72,7 +72,7 @@ Status DumpManager::Init(const std::map<std::string, std::string> &run_options) 
        (mmGetEnv(kExceptionDumpPath, &record_path[0U], static_cast<uint32_t>(MMPA_MAX_PATH)) == EN_OK)) &&
       (record_path[0U] != '\0')) {
     npu_collect_path_ = record_path;
-    GELOGI("get nup collect path: %s", npu_collect_path_.c_str());
+    GELOGI("get npu collect path: %s", npu_collect_path_.c_str());
   }
   std::string enable_exception_dump;
   const auto iter = run_options.find(OPTION_EXEC_ENABLE_EXCEPTION_DUMP);

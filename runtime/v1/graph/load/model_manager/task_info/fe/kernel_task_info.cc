@@ -435,8 +435,9 @@ Status KernelTaskInfo::InitKernelByContext(const domi::TaskDef &task_def, const 
     return PARAM_INVALID;
   }
 
-  GELOGD("KernelTaskInfo init start, is_skt_enable: %d.", static_cast<int32_t>(davinci_model_->IsSuperKernelEnable()));
   kernel_type_ = static_cast<ccKernelType>(context.kernel_type());
+  GELOGD("KernelTaskInfo init start, is_skt_enable: %d, kernel_type: %d.",
+         static_cast<int32_t>(davinci_model_->IsSuperKernelEnable()), static_cast<int32_t>(kernel_type_));
   (void)AttrUtils::GetBool(op_desc_, ATTR_N_BATCH_SPILT, is_n_batch_spilt_);
   GELOGD("node[%s] is_n_batch_spilt %d", op_desc_->GetName().c_str(), static_cast<int32_t>(is_n_batch_spilt_));
   (void)AttrUtils::GetInt(op_desc_, ATTR_NAME_FUSION_GROUP_KEY, group_key_);

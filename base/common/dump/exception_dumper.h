@@ -91,9 +91,9 @@ class ExceptionDumper {
   ExceptionDumper() noexcept = default;
   ~ExceptionDumper();
 
-  void SaveDumpOpInfo(const OpDescPtr &op, const ExtraOpInfo &extra_op_info, const OpDescInfoId &id);
-  void SaveDumpOpInfo(const OpDescPtr &op, const ExtraOpInfo &extra_op_info, const uint32_t task_id,
-                      const uint32_t stream_id, const int32_t dev_id);
+  // is_dynamic  dynamic op or single op,
+  // if true, OpInfo will be saved in aging mode: the later ones may overwrite the earlier ones.
+  void SaveDumpOpInfo(const OpDescPtr &op, const ExtraOpInfo &extra_op_info, const OpDescInfoId &id, bool is_dynamic);
   void SaveInputOutputInfo(const bool is_input, const OpDescPtr &op, OpDescInfo &op_desc_info) const;
   Status DumpExceptionInfo(const std::vector<rtExceptionInfo> &exception_infos);
   void LogExceptionTvmOpInfo(const OpDescInfo &op_desc_info) const;
@@ -123,7 +123,7 @@ class ExceptionDumper {
                              const bool is_exception, const ge::DumpProperties &dump_properties) const;
   Status DumpExceptionWorkspace(const OpDescInfo &op_desc_info, const std::string &dump_file,
                                 const bool is_exception, const ge::DumpProperties &dump_properties) const;
-  void SaveDumpOpInfoHelper(const OpDescPtr &op, const ExtraOpInfo &extra_op_info, const OpDescInfoId &id);
+
   std::mutex mutex_;
   std::vector<OpDescInfo> op_desc_info_;
   size_t op_desc_info_idx_{0UL};

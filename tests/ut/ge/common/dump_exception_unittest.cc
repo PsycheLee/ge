@@ -97,7 +97,8 @@ TEST_F(UTEST_dump_exception, save_dump_op_info_success) {
   op_desc->AddInputDesc(tensor);
   op_desc->AddOutputDesc(invalid_tensor);
   op_desc->AddOutputDesc(tensor);
-  EXPECT_NO_THROW(exception_dumper.SaveDumpOpInfo(op_desc, extra_op_info, task_id, stream_id, 0));
+  ge::OpDescInfoId id(task_id, stream_id, 0);
+  EXPECT_NO_THROW(exception_dumper.SaveDumpOpInfo(op_desc, extra_op_info, id, false));
 }
 
 TEST_F(UTEST_dump_exception, save_dump_op_info_success_with_ctx) {
@@ -105,7 +106,7 @@ TEST_F(UTEST_dump_exception, save_dump_op_info_success_with_ctx) {
   OpDescInfoId id(1, 233, 1, 1);
   ExtraOpInfo extra_op_info;
   ExceptionDumper exception_dumper;
-  EXPECT_NO_THROW(exception_dumper.SaveDumpOpInfo(op_desc, extra_op_info, id));
+  EXPECT_NO_THROW(exception_dumper.SaveDumpOpInfo(op_desc, extra_op_info, id, false));
 }
 
 TEST_F(UTEST_dump_exception, SaveDumpInfo_Ok_CountReachesUpperBound) {
@@ -117,7 +118,8 @@ TEST_F(UTEST_dump_exception, SaveDumpInfo_Ok_CountReachesUpperBound) {
   OpDescPtr op_desc_1 = std::make_shared<OpDesc>("GatherV2", "GatherV2");
   uint32_t task_id_1 = 3;
   uint32_t stream_id_1 = 999;
-  exception_dumper.SaveDumpOpInfo(op_desc_1, extra_op_info, task_id_1, stream_id_1, 0);
+  ge::OpDescInfoId id(task_id_1, stream_id_1, 0);
+  exception_dumper.SaveDumpOpInfo(op_desc_1, extra_op_info, id, false);
   auto actual_task_id = exception_dumper.op_desc_info_[1].id.task_id;
   auto actual_stream_id = exception_dumper.op_desc_info_[1].id.stream_id;
   EXPECT_EQ(actual_stream_id, stream_id_1);
@@ -226,7 +228,7 @@ TEST_F(UTEST_dump_exception, SaveDumpInfo_Ok_WithWorkspace) {
                                   {reinterpret_cast<uintptr_t>(nullptr), 4}};
   ExceptionDumper exception_dumper{};
   OpDescInfoId id(3, 999, 1, 1);
-  exception_dumper.SaveDumpOpInfo(op_desc, extra_op_info, id);
+  exception_dumper.SaveDumpOpInfo(op_desc, extra_op_info, id, false);
   rtExceptionInfo exception_info{3, 999};
   exception_info.expandInfo.type = RT_EXCEPTION_FFTS_PLUS;
   exception_info.expandInfo.u.fftsPlusInfo.contextId = 1;
