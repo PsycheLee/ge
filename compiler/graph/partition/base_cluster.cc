@@ -22,6 +22,7 @@
 #include "framework/common/types.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/utils/graph_utils.h"
+#include "graph/utils/node_utils.h"
 #include "graph/utils/op_desc_utils.h"
 #include "graph/utils/op_type_utils.h"
 #include "graph/partition/base_partitioner.h"
@@ -29,6 +30,17 @@
 namespace ge {
 thread_local size_t ge::BaseCluster::unique_id_ = 0;
 using ClusterPtr = std::shared_ptr<BaseCluster>;
+
+namespace {
+  NodePtr AddPartitionedCallKeepTopo(const ComputeGraphPtr &compute_graph,
+                                     const std::vector<NodePtr> &ori_nodes, const OpDescPtr &partitioned_call_op) {
+    auto min_id_node = NodeUtils::GetNodeWithMinimalId(ori_nodes);
+    GE_ASSERT_NOTNULL(min_id_node);
+    auto ret_nodes = compute_graph->InsertNodes(min_id_node, {partitioned_call_op});
+    GE_ASSERT_TRUE(!ret_nodes.empty());
+    return ret_nodes[0];
+  }
+} // namespace
 PartitionNodeAttrNameManager &PartitionNodeAttrNameManager::GetInstance() {
   static PartitionNodeAttrNameManager instance;
   return instance;
@@ -476,9 +488,7 @@ Status BaseCluster::BuildPartitionFrame() {
   GE_CHK_STATUS_RET(BuildPartitionNodes(partitioned_op),
                     "[Call][SetSubgraphInstanceName] for op:%s failed, index:0, name:%s.",
                     partitioned_op->GetName().c_str(), subgraph_->GetName().c_str());
-  const auto partition_node_vec = graph->FuseNodeKeepTopo(nodes_, {partitioned_op});
-  GE_ASSERT_TRUE(!partition_node_vec.empty());
-  partition_node_ = partition_node_vec.front();
+  partition_node_ = AddPartitionedCallKeepTopo(graph, nodes_, partitioned_op);
   GE_ASSERT_NOTNULL(partition_node_, "[Add][Node] %s to graph:%s failed.", partitioned_op->GetName().c_str(),
                     graph->GetName().c_str());
   GE_CHK_GRAPH_STATUS_RET(partition_node_->SetOwnerComputeGraph(graph),

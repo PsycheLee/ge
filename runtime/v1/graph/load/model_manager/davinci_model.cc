@@ -5231,7 +5231,7 @@ void DavinciModel::SaveFftsExceptionDumpInfo(const domi::FftsPlusCtxDef &ctx_def
 
   const OpDescInfoId id(task_info.GetTaskID(), task_info.GetStreamId(), UINT32_MAX, GetThreadId(ctx_def),
                         GetDeviceId());
-  exception_dumper_.SaveDumpOpInfo(op_desc, extra_dump_info, id);
+  exception_dumper_.SaveDumpOpInfo(op_desc, extra_dump_info, id, false);
 }
 
 bool DavinciModel::OpNeedDump(const OpDescPtr &op_desc) {
@@ -5271,8 +5271,8 @@ void DavinciModel::SaveExceptionDumpInfo(const OpDescPtr &op_desc, const TaskInf
   InitExceptionDumpInfo(op_desc, task_info.GetArgs(), task_info.GetArgSize(), task_info.GetCustToRelevantOffset(),
                         extra_dump_info);
   task_info.GetTilingKeyAndData(extra_dump_info.tiling_key, extra_dump_info.tiling_data);
-  exception_dumper_.SaveDumpOpInfo(op_desc, extra_dump_info, task_info.GetTaskID(), task_info.GetStreamId(),
-                                   GetDeviceId());
+  ge::OpDescInfoId id(task_info.GetTaskID(), task_info.GetStreamId(), GetDeviceId());
+  exception_dumper_.SaveDumpOpInfo(op_desc, extra_dump_info, id, false);
 }
 
 void DavinciModel::SaveDfxInfo(const uint32_t op_idx, const domi::TaskDef &task_def, const TaskInfo &task_info) {

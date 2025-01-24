@@ -294,8 +294,8 @@ Status NodeDoneCallback::SaveDumpOpInfo() {
 
   const uint32_t stream_id = context_->GetStreamId();
   const uint32_t task_id = context_->GetTaskId();
-  graph_context_->exception_dumper.SaveDumpOpInfo(op_desc, extra_op_info, task_id, stream_id,
-                                                  graph_context_->model->GetDeviceId());
+  ge::OpDescInfoId id(task_id, stream_id, graph_context_->model->GetDeviceId());
+  graph_context_->exception_dumper.SaveDumpOpInfo(op_desc, extra_op_info, id, true);
   return SUCCESS;
 }
 
