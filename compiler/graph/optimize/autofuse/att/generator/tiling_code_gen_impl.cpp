@@ -892,6 +892,7 @@ Status TilingCodeGenImpl::GenMacroInclude() {
     tiling_func_.AddLine("#define OP_LOGW(...)");
     tiling_func_.AddLine("#define OP_LOGE(...)");
     tiling_func_.AddLine("#define OP_LOGI(...)");
+    tiling_func_.AddLine("#define OP_EVENT(...)");
   } else {
     tiling_func_.AddLine("#include \"op_log.h\"");
   }

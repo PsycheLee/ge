@@ -154,7 +154,7 @@ std::string DurationGenCommonCode() {
     "\n" \
     "  void Print() {\n" \
     "    if (total_count_ == 0ULL) return;\n" \
-    "    OP_LOGI(OP_NAME, \"Duration record: name[%s], total_count[%lu], total_time[%lu], " \
+    "    OP_EVENT(OP_NAME, \"Duration record: name[%s], total_count[%lu], total_time[%lu], " \
     "max_time[%lu], min_time[%lu], average_time[%lu].\",\n" \
     "      name_.c_str(), total_count_, total_time_, max_time_, min_time_,\n" \
     "      static_cast<uint64_t>(total_count_ / total_count_));\n" \
