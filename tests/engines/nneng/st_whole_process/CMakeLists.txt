@@ -93,6 +93,7 @@ target_link_libraries(fe_st_whole_process PRIVATE
         $<BUILD_INTERFACE:atrace_headers>
         atrace_stub
         exe_graph
+        lowering
         graph
         register
         ge_runner_pkg

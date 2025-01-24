@@ -160,7 +160,7 @@ TEST_F(UtestDataDumper, BuildTaskInfoForPrint_success) {
   EXPECT_EQ(data_dumper.LoadDumpInfo(), SUCCESS);
   data_dumper.UnloadDumpInfo();
 
-  std::vector<std::pair<uintptr_t, int64_t>> space_addr = {{static_cast<uintptr_t>(23333), 0}};
+  std::vector<uint64_t> space_addr = {23333U};
   data_dumper.SetWorkSpaceAddrForPrint(op_desc, space_addr);
   EXPECT_EQ(data_dumper.LoadDumpInfo(), SUCCESS);
   data_dumper.UnloadDumpInfo();
@@ -188,7 +188,7 @@ TEST_F(UtestDataDumper, DumpWorkspace_success) {
   inner_dump_info.op = op_desc;
   (void)data_dumper.DumpOutputWithTask(inner_dump_info, task);
   data_dumper.SaveDumpTask({0, 0, 0, 0}, op_desc, 0);
-  std::vector<std::pair<uintptr_t, int64_t>> space_addr = {{static_cast<uintptr_t>(23333), 0}};
+  std::vector<uint64_t> space_addr = {23333U};
   data_dumper.SetWorkSpaceAddr(op_desc, space_addr);
   EXPECT_EQ(data_dumper.LoadDumpInfo(), SUCCESS);
   data_dumper.UnloadDumpInfo();

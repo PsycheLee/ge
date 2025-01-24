@@ -39,8 +39,8 @@ Status DataFlowGraphAutoDeployer::AutoDeployDataFlowGraph(const DataFlowGraph &d
   const auto &root_graph = data_flow_graph.GetRootGraph();
   GE_CHECK_NOTNULL(root_graph);
   std::map<std::string, std::pair<std::string, std::string>> deploy_logic_device_map;
-  // key:flow_node_name; value:vector of invoke names
-  std::map<std::string, std::vector<std::string>> invoke_deploy_map;
+  // key:flow_node_name; value:vector of <flow node invoke name, invoke name> pairs
+  std::map<std::string, std::vector<std::pair<std::string, std::string>>> invoke_deploy_map;
   // key device_id; value: std_mem && shared_mem
   std::map<std::string, std::pair<uint32_t, uint32_t>> device_id_to_mem_cfg;
   bool dynamic_schedule_enable = false;
@@ -182,18 +182,16 @@ Status DataFlowGraphAutoDeployer::GetNodeDeployName(const DataFlowGraph &data_fl
   return SUCCESS;
 }
 
-Status DataFlowGraphAutoDeployer::GetInvokeDeployInfos(const std::vector<std::string> &invoke_names,
+Status DataFlowGraphAutoDeployer::GetInvokeDeployInfos(
+           const std::vector<std::pair<std::string, std::string>> &invoke_names,
            const std::map<std::string, std::pair<std::string, std::string>> &deploy_logic_device_map,
            std::vector<std::string> &invoke_deploy_infos) {
   for (const auto &invoke_name : invoke_names) {
-    auto find_ret = deploy_logic_device_map.find(invoke_name);
-    if (find_ret == deploy_logic_device_map.end()) {
-      GELOGW("Invoke subgraph[%s] deploy info is not found", invoke_name.c_str());
-      continue;
+    auto find_ret = deploy_logic_device_map.find(invoke_name.first);
+    if (find_ret != deploy_logic_device_map.end()) {
+      std::string deploy_info = invoke_name.second + "@" + find_ret->second.first + ";" + find_ret->second.second;
+      invoke_deploy_infos.emplace_back(deploy_info);
     }
-
-    std::string deploy_info = invoke_name + "@" + find_ret->second.first + ";" + find_ret->second.second;
-    invoke_deploy_infos.emplace_back(deploy_info);
   }
   return SUCCESS;
 }
@@ -498,21 +496,32 @@ Status DataFlowGraphAutoDeployer::GetSortedLogicDeviceIds(const std::string &ori
 
 Status DataFlowGraphAutoDeployer::GetDeployLogicDeviceForInvoke(
     std::map<std::string, std::pair<std::string, std::string>> &deploy_logic_device_map,
-    std::map<std::string, std::vector<std::string>> &invoke_deploy_map,
+    std::map<std::string, std::vector<std::pair<std::string, std::string>>> &invoke_deploy_map,
     const std::vector<CompileConfigJson::InvokeDeployInfo> &invoke_deploy_infos,
     const std::string &flow_node_name, const bool dynamic_schedule_enable) {
   for (const auto &invoke_node : invoke_deploy_infos) {
-    auto &invoke_deploy_device = deploy_logic_device_map[invoke_node.invoke_name];
+    std::vector<std::pair<std::string, std::string>> flow_node_invoke = invoke_deploy_map[flow_node_name];
+    const auto node_invoke_name = flow_node_name + "/" + invoke_node.invoke_name;
+    auto iter = std::find_if(flow_node_invoke.begin(), flow_node_invoke.end(),
+                             [&node_invoke_name](const std::pair<std::string, std::string> &pair) {
+                              return pair.first == node_invoke_name;
+                             });
+    if (iter != flow_node_invoke.end()) {
+      GELOGE(FAILED, "invoke[%s]  repeat config on node [%s]",
+             invoke_node.invoke_name.c_str(), flow_node_name.c_str());
+      return FAILED;
+    }
     if (invoke_node.logic_device_list.empty() && !invoke_node.redundant_logic_device_list.empty()) {
-      GELOGE(FAILED, "invoke_name[%s] config error for setting redundant dev without logic device list.",
-             invoke_node.invoke_name.c_str());
+      GELOGE(FAILED, "invoke[%s] config error for setting redundant dev without logic device list on node %s",
+             invoke_node.invoke_name.c_str(), flow_node_name.c_str());
       return FAILED;
     }
     if (!invoke_node.deploy_info_file.empty() && !invoke_node.logic_device_list.empty()) {
-      GELOGE(FAILED, "invoke_name[%s] config error for setting logic device list and deploy path at the same time.",
-             invoke_node.invoke_name.c_str());
+      GELOGE(FAILED, "invoke[%s] config error for setting logic device list and deploy path simultaneously on node %s",
+             invoke_node.invoke_name.c_str(), flow_node_name.c_str());
       return FAILED;
     }
+    auto &invoke_deploy_device = deploy_logic_device_map[node_invoke_name];
     if (!invoke_node.deploy_info_file.empty()) {
       invoke_deploy_device.first = kDeployInfoFile;
       invoke_deploy_device.second = invoke_node.deploy_info_file;
@@ -527,7 +536,7 @@ Status DataFlowGraphAutoDeployer::GetDeployLogicDeviceForInvoke(
         }
       }
     }
-    invoke_deploy_map[flow_node_name].emplace_back(invoke_node.invoke_name);
+    invoke_deploy_map[flow_node_name].emplace_back(std::make_pair(node_invoke_name, invoke_node.invoke_name));
   }
   return SUCCESS;
 }
@@ -535,7 +544,7 @@ Status DataFlowGraphAutoDeployer::GetDeployLogicDeviceForInvoke(
 Status DataFlowGraphAutoDeployer::GetDeployLogicDeviceFromBatchInfo(
     std::map<std::string, std::pair<std::string, std::string>> &deploy_logic_device_map,
     std::set<std::string> &logic_device_ids,
-    std::map<std::string, std::vector<std::string>> &invoke_deploy_map,
+    std::map<std::string, std::vector<std::pair<std::string, std::string>>> &invoke_deploy_map,
     const std::vector<CompileConfigJson::FlowNodeBatchDeployInfo> &batch_deploy_info_list,
     const bool dynamic_schedule_enable) {
   for (const auto &batch_deploy_info : batch_deploy_info_list) {
@@ -567,7 +576,7 @@ Status DataFlowGraphAutoDeployer::GetDeployLogicDeviceFromBatchInfo(
 Status DataFlowGraphAutoDeployer::GetConfigDeployInfo(
   std::map<std::string, std::pair<std::string, std::string>> &deploy_logic_device_map,
   std::map<std::string, std::pair<uint32_t, uint32_t>> &device_id_to_mem_cfg, bool &dynamic_schedule_enable,
-  std::map<std::string, std::vector<std::string>> &invoke_deploy_map,
+  std::map<std::string, std::vector<std::pair<std::string, std::string>>> &invoke_deploy_map,
   const std::string &deploy_info_str) {
   // deploy_info_str: 1. kDeployInfoFile;file.json 2. logic_device_list;redundant_device_list
   const auto pos = deploy_info_str.find_first_of(';');

@@ -15,9 +15,11 @@
 #include "external/ge/ge_api_error_codes.h"
 #include "exe_graph/runtime/tensor_data.h"
 #include "graph/op_desc.h"
+#include "graph/op_kernel_bin.h"
 #include "common/tbe_handle_store/kernel_store.h"
 #include "exe_graph/runtime/gert_tensor_data.h"
 #include "runtime/base.h"
+#include "runtime/context.h"
 
 namespace gert {
 class AicpuResourceManager {
@@ -42,6 +44,8 @@ class AicpuResourceManager {
   ge::graphStatus PopTensor(const std::string &op_name, const rtStream_t stream, const GertTensorData *handle_data);
   void ClearTensors();
 
+  ge::graphStatus HasLoadedCustAicpuSo(const std::string &so_name, bool &loaded);
+
  private:
   ge::graphStatus CheckOrCreateHandle(const std::string &op_name, const rtStream_t stream,
                                       const GertTensorData *handle_data);
@@ -54,6 +58,9 @@ class AicpuResourceManager {
 
   std::map<uint64_t, std::deque<GertTensorData>> tensors_;
   std::map<std::string, uint64_t> handles_;
+
+  std::mutex cust_aicpu_so_mutex_;
+  std::map<uintptr_t, std::string> cust_aicpu_context_so_;
 };
 } // namespace gert
 #endif // AIR_CXX_RUNTIME_V2_KERNEL_LAUNCH_KERNEL_AICPU_AICPU_RESOURCE_MANAGER_H_

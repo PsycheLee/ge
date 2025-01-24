@@ -284,7 +284,7 @@ if ((CMAKE_BUILD_TYPE MATCHES GCOV) OR ENABLE_GE_DT)
 else ()
     # build air run package
     if (BUILD_METADEF)
-        add_dependencies(select_targets graph graph_base register exe_graph)
+        add_dependencies(select_targets graph graph_base register exe_graph lowering)
     endif()
 
     add_dependencies(select_targets fmk_parser parser_common _caffe_parser fmk_onnx_parser)

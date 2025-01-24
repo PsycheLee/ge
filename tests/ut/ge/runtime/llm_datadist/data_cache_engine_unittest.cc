@@ -1434,7 +1434,7 @@ TEST_F(DataCacheEngineTest, PullCache_D2D_C2C_ByKey) {
 
 TEST_F(DataCacheEngineTest, LlmDataDistV2ApiTest) {
   llm::HcclAdapter::GetInstance().Finalize();
-  llm::LLMDataDistV2 llm_data_dist(1);
+  llm::LLMDataDistV2 llm_data_dist(2);
   std::map<ge::AscendString, ge::AscendString> default_options{
       {llm::LLM_OPTION_ROLE, llm::kDecoder},
       {ge::OPTION_EXEC_DEVICE_ID, "0"},

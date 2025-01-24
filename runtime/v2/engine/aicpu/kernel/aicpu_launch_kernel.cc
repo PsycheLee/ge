@@ -48,6 +48,8 @@ constexpr size_t kTensorListPushBackDataIdx = 2;
 constexpr size_t kTensorListPushBackOutputHandleIdx = 3;
 constexpr size_t kTensorListPopBackInputHandleIdx = 1;
 
+using CustAICPUKernelPtr = std::shared_ptr<ge::OpKernelBin>;
+
 enum class AllocHostCpuOutputMemoryInputs {
   kSize,
   kAllocator
@@ -251,8 +253,20 @@ ge::graphStatus AicpuLaunchCCKernel(KernelContext *context) {
 }
 REGISTER_KERNEL(AicpuLaunchCCKernel).RunFunc(AicpuLaunchCCKernel).TracePrinter(PrintCCLaunchArgs);
 
+struct SharedPtrNoDeleter {
+    void operator()(ge::OpKernelBin*) {}
+};
+
 ge::graphStatus LaunchAicpuCustKernel(KernelContext *context) {
   GE_ASSERT_NOTNULL(context);
+  const auto aicpu_kernel_holder = context->GetInputValue<ge::OpKernelBin*>(0U);
+  GE_ASSERT_NOTNULL(aicpu_kernel_holder);
+  const CustAICPUKernelPtr aicpu_kernel(aicpu_kernel_holder, SharedPtrNoDeleter());
+  GE_ASSERT_NOTNULL(aicpu_kernel);
+  auto so_name = context->GetInputValue<char *>(static_cast<size_t>(1));
+  bool loaded = false;
+  ge::ModelManager::GetInstance().LoadCustAicpuSo(aicpu_kernel, so_name, loaded);
+  GELOGI("launch aicpu cust kernel loaded=%d.", loaded);
   ge::ModelManager::GetInstance().LaunchCustAicpuSo();
   return SUCCESS;
 }

@@ -32,7 +32,7 @@ class LlmCacheManagerSt(unittest.TestCase):
         config.device_id = 0
         config.sync_kv_timeout = "3000"
         engine_options = config.generate_options()
-        self.llm_datadist = LLMDataDist(LLMRole.PROMPT, 1)
+        self.llm_datadist = LLMDataDist(LLMRole.PROMPT, 3)
         self.llm_datadist.init(engine_options)
         self.has_exception = False
 
@@ -41,7 +41,7 @@ class LlmCacheManagerSt(unittest.TestCase):
         self.llm_datadist.finalize()
 
     def create_link(self):
-        comm_id = self.llm_datadist.link("link", {1: 0, 2: 1}, '{"server_list":[{"device":[{}]}]}')
+        comm_id = self.llm_datadist.link("link", {3: 0, 2: 1}, '{"server_list":[{"device":[{}]}]}')
         self.assertEqual(comm_id, 1)
         time.sleep(0.01)
         ret = self.llm_datadist.query_register_mem_status(comm_id)

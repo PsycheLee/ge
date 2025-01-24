@@ -467,11 +467,11 @@ Status HeterogeneousExchangeDeployer::Undeploy(ExchangeService &exchange_service
 bool HeterogeneousExchangeDeployer::CheckExceptionEndpoint(const ExchangeEndpoint *endpoint,
     const std::vector<FlowGwClient::ExceptionDeviceInfo> &devices) {
   std::vector<FlowGwClient::ExceptionDeviceInfo> endpoint_devices;
-  FlowGwClient::ExceptionDeviceInfo exception_device;
-  exception_device.node_id = endpoint->node_id;
-  exception_device.device_id = endpoint->device_id;
-  exception_device.device_type = endpoint->device_type;
-  endpoint_devices.emplace_back(exception_device);
+  FlowGwClient::ExceptionDeviceInfo exception_device_info;
+  exception_device_info.node_id = endpoint->node_id;
+  exception_device_info.device_id = endpoint->device_id;
+  exception_device_info.device_type = endpoint->device_type;
+  endpoint_devices.emplace_back(exception_device_info);
   // tag需要考虑本device和对端device
   if (endpoint->type == ExchangeEndpointType::kEndpointTypeTag) {
     FlowGwClient::ExceptionDeviceInfo peer_endpoint_device;
@@ -530,9 +530,30 @@ bool HeterogeneousExchangeDeployer::CheckExceptionBind(ExchangeEndpoint *endpoin
   return false;
 }
 
+void HeterogeneousExchangeDeployer::DeleteExceptionGroup(
+    ExchangeRoute &deployed, const std::vector<FlowGwClient::ExceptionDeviceInfo> &devices) {
+  for (auto it = deployed.groups_.begin(); it != deployed.groups_.end();) {
+    const auto &endpoint = deployed.endpoints_[it->first];
+    bool need_del = false;
+    for (const auto &device : devices) {
+      if ((endpoint->node_id == device.node_id) && (endpoint->device_id == device.device_id) &&
+          (endpoint->device_type == device.device_type)) {
+        need_del = true;
+        break;
+      }
+    }
+    GELOGD("[UpdateExceptionRoutes] group id = %d is need delete (%d)", it->first, need_del);
+    if (need_del) {
+      it = deployed.groups_.erase(it);
+    } else {
+      ++it;
+    }
+  }
+}
+
 Status HeterogeneousExchangeDeployer::UpdateExceptionRoutes(ExchangeRoute &deployed,
     FlowGwClientManager &client_manager,
-    const std::vector<FlowGwClient::ExceptionDeviceInfo> &devices) {
+    const std::vector<FlowGwClient::ExceptionDeviceInfo> &exception_devices) {
   std::vector<const ExchangeEndpoint *> del_endpoints;
   std::vector<std::pair<const ExchangeEndpoint *, const ExchangeEndpoint *>> exception_routes;
   for (auto it = deployed.queue_routes_.begin(); it != deployed.queue_routes_.end();) {
@@ -540,9 +561,9 @@ Status HeterogeneousExchangeDeployer::UpdateExceptionRoutes(ExchangeRoute &deplo
     GE_CHECK_NOTNULL(src);
     auto dst =  deployed.MutableEndpoint(it->second->index);
     GE_CHECK_NOTNULL(dst);
-    auto src_is_exception = CheckExceptionBind(src, devices, del_endpoints, deployed);
-    auto dst_is_exception = CheckExceptionBind(dst, devices, del_endpoints, deployed);
-    GELOGI("[UpdateExceptionRoutes] check route end, src endpoint = %s, dst endpoint = %s,"
+    auto src_is_exception = CheckExceptionBind(src, exception_devices, del_endpoints, deployed);
+    auto dst_is_exception = CheckExceptionBind(dst, exception_devices, del_endpoints, deployed);
+    GELOGI("[UpdateExceptionRoutes] check exception route end, src endpoint = %s, dst endpoint = %s,"
            " src is excepion = %d, dst is exception = %d, src is del = %d, dst is del = %d.",
            src->DebugString().c_str(), dst->DebugString().c_str(), src_is_exception, dst_is_exception,
            src->is_del, dst->is_del);
@@ -562,7 +583,7 @@ Status HeterogeneousExchangeDeployer::UpdateExceptionRoutes(ExchangeRoute &deplo
       ++it;
     }
   }
-
+  DeleteExceptionGroup(deployed, exception_devices);
   if (exception_routes.size() != 0U) {
     client_manager.UpdateExceptionRoutes(exception_routes, deployed.endpoints_);
   }

@@ -772,7 +772,7 @@ Status DavinciModel::InitAddrRefreshKernelBin() {
     if (mid == std::string::npos) {
       GELOGW("LD_LIBRARY_PATH lack:runtime/lib64");
       return SUCCESS;
-    } 
+    }
 
     uint32_t diff;
     if (env_path.find(":", mid) == std::string::npos) {
@@ -788,14 +788,14 @@ Status DavinciModel::InitAddrRefreshKernelBin() {
   if (logLevel_ <= DLOG_INFO) {
     GELOGI("Davinci model add addr refresh kernel: %s", addr_refresh_kernel_name.c_str());
   }
-  
+
   uint8_t *buf = nullptr;
   int32_t buf_len = 0U;
   if (!ReadBytesFromBinaryFile(addr_refresh_kernel_name.c_str(), PtrToPtr<uint8_t *, char_t *>(&buf), buf_len)) {
     GELOGW("Read Addr Refresh Op failed !!!");
     return SUCCESS;
   }
-  
+
   GE_ASSERT_NOTNULL(buf);
   std::vector<char> data(buf, PtrToPtr<void, uint8_t>(ValueToPtr(PtrToValue(buf) + static_cast<uint64_t>(buf_len))));
   delete[] buf;
@@ -805,7 +805,7 @@ Status DavinciModel::InitAddrRefreshKernelBin() {
   (void)ge::AttrUtils::SetStr(addr_refresh_op_desc, ge::ATTR_NAME_KERNEL_BIN_ID, kAddrRefreshOpBinId);
   (void)addr_refresh_op_desc->SetExtAttr(ge::OP_EXTATTR_NAME_TBE_KERNEL, addr_refresh_kernel);
   GE_CHK_STATUS_RET_NOLOG(bin_kernel_handle_.RegisterStaticHandle(addr_refresh_op_desc, "", ge_model_->GetTBEKernelStore()));
-  
+
   const std::string bin_handle_key = kAddrRefreshOpBinId + "_static_bin";
 
   void *tmp_stub_func = nullptr;
@@ -3121,7 +3121,7 @@ Status DavinciModel::GenNoFrozenInputIndexes(
         }
       }
     }
-    
+
     if (logLevel_ <= DLOG_DEBUG) {
       std::string input_indexes_nofrozen = "";
       std::string refreshable_ids_nofrozen_str = "";
@@ -3139,7 +3139,7 @@ Status DavinciModel::GenNoFrozenInputIndexes(
       GELOGI("[Gen][RefreshableFrozenInputIndexes], refreshable_input_index_no_frozen_and_allocation_ids is: %s",
              refreshable_ids_nofrozen_str.c_str());
     }
-    
+
     return SUCCESS;
   }
 
@@ -4802,7 +4802,7 @@ Status DavinciModel::UpdateKnownNodeArgs(const std::vector<uint64_t> &inputs,
   uint32_t ret_up = 0;
   GE_ASSERT_SUCCESS(ConstructActiveMemBaseAddrsForKnownNode(ret_up, inputs, outputs));
   GE_ASSERT_SUCCESS(args_manager_.UpdateForExecute(ret_up, rt_model_stream_));
-  
+
   if (known_node_) {
     args_manager_.InitDfxStatsticsEnd();
     args_manager_.PrintDfxStatistics(); // 动态shape的静态子图的地址更新耗时统计在此处打印
@@ -5153,11 +5153,11 @@ Status DavinciModel::DistributeTask(const domi::ModelTaskDef &model_task_def) {
     // for profiling and data dump
     task_info->PostProcess(task_def);
   }
-  
+
   if (model_task_def.task_size() != 0) {
     args_manager_.GenModelArgsAaddrAfterDistributed();
   }
-  
+
   // launch dump kernel to aicpu
   GE_CHK_STATUS_RET(data_dumper_.LoadDumpInfo(), "[Load][DumpInfo] failed, model_id: %u.", model_id_);
   GELOGI("DistributeTask out");
@@ -5205,18 +5205,21 @@ void DavinciModel::InitExceptionDumpInfo(const OpDescPtr &op_desc, uintptr_t arg
     }
   }
   extra_dump_info.cust_to_relevant_offset_ = cust_to_relevant_offset;
-  if (gert::GlobalDumper::GetInstance()->IsEnable(gert::DumpType::kExceptionDump)) {
-    extra_dump_info.RecordArgsBefore();
-  }
+  extra_dump_info.RecordArgsBefore();
 }
 
-void DavinciModel::SaveFftsExtraOpInfo(const domi::FftsPlusCtxDef &ctx_def, const OpDescPtr &op_desc,
-                                       const TaskInfo &task_info, const std::pair<uintptr_t, size_t> &args,
-                                       const std::map<uint64_t, uint64_t> &cust_to_relevant_offset,
-                                       ExtraOpInfo &extra_dump_info) {
+void DavinciModel::SaveFftsExceptionDumpInfo(const domi::FftsPlusCtxDef &ctx_def, const OpDescPtr &op_desc,
+                                             const TaskInfo &task_info, const std::pair<uintptr_t, size_t> &args,
+                                             const std::map<uint64_t, uint64_t> &cust_to_relevant_offset) {
   if (args.first == 0UL) {
     return;
   }
+
+  if (!gert::GlobalDumper::GetInstance()->IsEnable(gert::DumpType::kExceptionDump)) {
+    return;
+  }
+
+  ExtraOpInfo extra_dump_info;
   InitExceptionDumpInfo(op_desc, args.first, args.second, cust_to_relevant_offset, extra_dump_info);
 
   std::shared_ptr<optiling::utils::OpRunInfo> tiling_info = nullptr;
@@ -5228,7 +5231,7 @@ void DavinciModel::SaveFftsExtraOpInfo(const domi::FftsPlusCtxDef &ctx_def, cons
 
   const OpDescInfoId id(task_info.GetTaskID(), task_info.GetStreamId(), UINT32_MAX, GetThreadId(ctx_def),
                         GetDeviceId());
-  exception_dumper_.SaveDumpOpInfo(op_desc, extra_dump_info, id);
+  exception_dumper_.SaveDumpOpInfo(op_desc, extra_dump_info, id, false);
 }
 
 bool DavinciModel::OpNeedDump(const OpDescPtr &op_desc) {
@@ -5259,6 +5262,19 @@ bool DavinciModel::OpNeedPrint(const OpDescPtr &op_desc) const {
   return true;
 }
 
+void DavinciModel::SaveExceptionDumpInfo(const OpDescPtr &op_desc, const TaskInfo &task_info) {
+  if (!gert::GlobalDumper::GetInstance()->IsEnable(gert::DumpType::kExceptionDump)) {
+    return;
+  }
+
+  ExtraOpInfo extra_dump_info{};
+  InitExceptionDumpInfo(op_desc, task_info.GetArgs(), task_info.GetArgSize(), task_info.GetCustToRelevantOffset(),
+                        extra_dump_info);
+  task_info.GetTilingKeyAndData(extra_dump_info.tiling_key, extra_dump_info.tiling_data);
+  ge::OpDescInfoId id(task_info.GetTaskID(), task_info.GetStreamId(), GetDeviceId());
+  exception_dumper_.SaveDumpOpInfo(op_desc, extra_dump_info, id, false);
+}
+
 void DavinciModel::SaveDfxInfo(const uint32_t op_idx, const domi::TaskDef &task_def, const TaskInfo &task_info) {
   const OpDescPtr &op_desc = GetOpByIndex(op_idx);
   if (op_desc == nullptr) {
@@ -5281,19 +5297,17 @@ void DavinciModel::SaveDfxInfo(const uint32_t op_idx, const domi::TaskDef &task_
     SaveLayerOpInfoOnWatcherMode(op_info);
   }
 
-  ExtraOpInfo extra_dump_info{};
-  InitExceptionDumpInfo(op_desc, task_info.GetArgs(), task_info.GetArgSize(), task_info.GetCustToRelevantOffset(),
-                        extra_dump_info);
   if (GetAiCpuCustFlag()) {
-    SaveWorkInfo(op_desc, extra_dump_info.workspace_info);
+    SaveWorkInfo(op_desc);
   }
+
   if (OpNeedPrint(op_desc)) {
     SavePrintDumpTask({task_info.GetTaskID(), task_info.GetStreamId(), 0U, 0U}, op_desc, task_info.GetDumpArgs(), {});
-    SavePrintWorkInfo(op_desc, extra_dump_info.workspace_info);
+    SavePrintWorkInfo(op_desc);
   }
-  task_info.GetTilingKeyAndData(extra_dump_info.tiling_key, extra_dump_info.tiling_data);
-  exception_dumper_.SaveDumpOpInfo(op_desc, extra_dump_info, task_info.GetTaskID(), task_info.GetStreamId(),
-                                   GetDeviceId());
+
+  // save task info for exception dump
+  SaveExceptionDumpInfo(op_desc, task_info);
   // save task info for profiling
   SaveProfilingTaskDescInfo(op_desc, task_info, task_def);
 }
@@ -5806,7 +5820,7 @@ Status DavinciModel::ConstructZeroCopyIoActiveBaseAddrs(const std::vector<std::p
   if (blobs.size() == 0U) {
     isBlobsEmpty = true;
   }
-  
+
   for (const auto& item : refreshable_index_to_allocation_ids) {
     const auto &io_idx = item.first;
     const uint32_t id = item.second;
@@ -5863,7 +5877,7 @@ void DavinciModel::ConstructFmActiveMemBaseAddrs(uint32_t &ret_up, std::vector<u
         PtrToValue(PtrToPtr<uint8_t, void>(runtime_param_.fm_memory_infos[it.first].memory_base));
       ret_up = std::max(ret_up, active_mem_base_id_to_plicy[it.second]);
     }
-    
+
     if (logLevel_ <= DLOG_INFO) {
       GELOGI("[ActiveMemBase][FM], model_id:%u, id:%u, active mem base:0x%lx, fm_idx:%u.",
             model_id_, it.second, allocation_ids_to_active_base_addr_[it.second], it.first);
@@ -5911,7 +5925,7 @@ Status DavinciModel::UpdateAllNodeArgs(const InputData &input_data, const Output
       is_first_time_model_execute_ ?
         refreshable_input_index_no_frozen_and_allocation_ids_ : refreshable_input_index_and_allocation_ids_,
       input_data.blobs, input_tensor, true, ret_up, active_mem_base_id_to_plicy));
-    
+
     // 非首次刷新零拷贝地址后，使用不变的zero_copy_no_frozen
     if (!is_first_time_model_execute_ && !zero_copy_input_indexes_no_frozen_.empty()
         && !refreshable_input_index_no_frozen_and_allocation_ids_.empty()) {
@@ -5962,7 +5976,7 @@ Status DavinciModel::UpdateAllNodeArgs(const InputData &input_data, const Output
           output_index_to_allocation_ids_.size(), output_tensor.size());
     return ACL_ERROR_GE_PARAM_INVALID;
   }
-  
+
   uint32_t ret_up = 0;
   std::vector<uint32_t>& active_mem_base_id_to_plicy = args_manager_.GetId2Policy();
   if (!active_mem_base_id_to_plicy.empty()) {
@@ -6049,7 +6063,7 @@ Status DavinciModel::ConstructActiveMemBaseAddrsForKnownNode(uint32_t &ret_up,
       }
     }
   }
-  
+
   if (allocation_ids_to_active_base_addr_[logical_mem_allocations_.size() - 1] != 0) {
     allocation_ids_to_active_base_addr_[logical_mem_allocations_.size() - 1] = 0;
     ret_up = std::max(ret_up, active_mem_base_id_to_plicy[logical_mem_allocations_.size() - 1]);
@@ -6500,7 +6514,7 @@ Status DavinciModel::NnExecute(rtStream_t const stream, const bool async_mode,
     GELOGE(ret, "[Copy][ModelData] failed. model id: %u", model_id_);
     return ret;
   }
-  
+
   GE_IF_BOOL_EXEC(is_dump_to_std_enable_, davinci_model_stage_time_[kStageBeforeRtExecute] = std::chrono::system_clock::now());
   GE_IF_BOOL_EXEC(is_prof_enabled, SetProfileTime(ModelProcStage::MODEL_PRE_PROC_END));
   if (!task_list_.empty()) {
@@ -6519,7 +6533,7 @@ Status DavinciModel::NnExecute(rtStream_t const stream, const bool async_mode,
     GE_IF_BOOL_EXEC(is_prof_enabled, SetProfileTime(ModelProcStage::MODEL_INFER_END));
     iterator_count_++;
   }
-  
+
   GE_IF_BOOL_EXEC(is_dump_to_std_enable_, davinci_model_stage_time_[kStageAfterRtExecute] = std::chrono::system_clock::now());
   GE_IF_BOOL_EXEC(is_prof_enabled, SetProfileTime(ModelProcStage::MODEL_AFTER_PROC_START));
   ret = CopyOutputData(output_tensor);
@@ -6532,7 +6546,7 @@ Status DavinciModel::NnExecute(rtStream_t const stream, const bool async_mode,
   if (!task_list_.empty() && is_prof_enabled) {
     SinkTimeProfile(0, iterator_count_ - 1UL);
   }
-  
+
   if (is_online_infer_dynamic_ || has_no_tiling_output_) {
     UpdateOutputTensorShape(output_tensor);
   }

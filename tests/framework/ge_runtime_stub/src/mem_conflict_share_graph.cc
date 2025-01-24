@@ -301,6 +301,24 @@ ComputeGraphPtr MemConflictShareGraph::BuildUserInAndNotSupportRefreshOutByRefGr
 /*
  *   data
  *    |
+ *   hcom
+ *    |
+ *    a
+ *    |
+ *  netoutput
+ */
+ComputeGraphPtr MemConflictShareGraph::BuildUserInAndNotSupportRefreshOutByRefWithHcomGraph() {
+  DEF_GRAPH(g1) {
+                  CHAIN(NODE("data", DATA)->NODE("hcom", HCOMBROADCAST)->NODE("a", RELU)->NODE("netoutput", NETOUTPUT));
+                };
+  auto graph = ToComputeGraph(g1);
+  SetEngine(graph, {"hcom"}, kEngineNameHccl);
+  SetOutReuseInput(graph, "hcom");
+  return graph;
+};
+/*
+ *   data
+ *    |
  *   swt1
  *    |
  *   swt2
@@ -1429,7 +1447,7 @@ ComputeGraphPtr MemConflictShareGraph::BuildUserOutAndConstOutGraphInSubgraph() 
  *                       | netoutput |
  *                       +-----------+
  */
-ComputeGraphPtr MemConflictShareGraph::BuildUserOutAndNotSupportRefreshOutGraph() {
+ComputeGraphPtr MemConflictShareGraph::BuildUserOutAndNotSupportRefreshOutWithSubgraphDataGraph() {
   const auto sub_data = OP_CFG(DATA).ParentNodeIndex(0);
   DEF_GRAPH(sub_1) {
                      CHAIN(NODE("data", sub_data)->NODE("op3", ADD)->NODE("switch", STREAMSWITCH)
@@ -1481,12 +1499,31 @@ ComputeGraphPtr MemConflictShareGraph::BuildUserOutAndNotSupportRefreshInByRefGr
  *             \
  *              b
  */
-ComputeGraphPtr MemConflictShareGraph::BuildUserOutAndNotSupportRefreshOutByRefGraph() {
+ComputeGraphPtr MemConflictShareGraph::BuildUserOutAndNotSupportRefreshOutOneOutMultiRefGraph() {
   DEF_GRAPH(g1) {
                   CHAIN(NODE("a", ADD)->NODE("swt", STREAMSWITCH)->NODE("b", ADD));
                   CHAIN(NODE("a", ADD)->EDGE(0, 0)->NODE("netoutput", NETOUTPUT));
                 };
   auto graph = ToComputeGraph(g1);
+  graph->SetGraphUnknownFlag(false);
+  return graph;
+}
+
+/*
+ *          a
+ *         / \
+ * netoutput hcom
+ *             \
+ *              b
+ */
+ComputeGraphPtr MemConflictShareGraph::BuildUserOutAndNotSupportRefreshOutByRefGraph() {
+  DEF_GRAPH(g1) {
+                  CHAIN(NODE("a", ADD)->NODE("hcom", HCOMBROADCAST)->NODE("b", ADD));
+                  CHAIN(NODE("a", ADD)->EDGE(0, 0)->NODE("netoutput", NETOUTPUT));
+                };
+  auto graph = ToComputeGraph(g1);
+  SetEngine(graph, {"hcom"}, kEngineNameHccl);
+  SetOutReuseInput(graph, "hcom");
   graph->SetGraphUnknownFlag(false);
   return graph;
 }

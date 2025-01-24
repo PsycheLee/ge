@@ -178,8 +178,8 @@ static void *GetArgsAddrByIOIndex(const std::map<uint64_t, uint64_t> &relevant_o
 
 ExceptionDumper::~ExceptionDumper() = default;
 
-void ExceptionDumper::SaveDumpOpInfoHelper(const OpDescPtr &op, const ExtraOpInfo &extra_op_info,
-                                           const OpDescInfoId &id) {
+void ExceptionDumper::SaveDumpOpInfo(const OpDescPtr &op, const ExtraOpInfo &extra_op_info, const OpDescInfoId &id,
+                                     bool is_dynamic) {
   OpDescInfo op_desc_info;
   SaveOpDescInfo(op, id, op_desc_info);
   if ((!extra_op_info.input_sizes.empty()) && (op_desc_info.input_size.size() == extra_op_info.input_sizes.size())) {
@@ -202,6 +202,15 @@ void ExceptionDumper::SaveDumpOpInfoHelper(const OpDescPtr &op, const ExtraOpInf
   op_desc_info.tiling_data = extra_op_info.tiling_data;
   op_desc_info.node_info = extra_op_info.node_info;
   op_desc_info.cust_to_relevant_offset_ = extra_op_info.cust_to_relevant_offset_;
+
+  GELOGI(
+      "[Save][OpExceptionInfo] op[%s] dev_id: %u, stream_id: %u, task_id: %u, context_id: %u, thread_id: %u, "
+      "args: %#lx, args_size: %zu, tiling_key: %u, is_host_args:%d, dynamic %d.",
+      op_desc_info.op_name.c_str(), op_desc_info.id.device_id, op_desc_info.id.stream_id, op_desc_info.id.task_id,
+      op_desc_info.id.context_id, op_desc_info.id.thread_id, static_cast<uint64_t>(op_desc_info.args),
+      op_desc_info.args_size, op_desc_info.tiling_key, static_cast<int32_t>(op_desc_info.is_host_args),
+      static_cast<int32_t>(is_dynamic));
+
   const std::lock_guard<std::mutex> lock(mutex_);
   ++op_desc_info_idx_;
   if (op_desc_info_.size() < kMaxOpDescInfoNum) {
@@ -209,15 +218,6 @@ void ExceptionDumper::SaveDumpOpInfoHelper(const OpDescPtr &op, const ExtraOpInf
   } else {
     op_desc_info_[op_desc_info_idx_ % kMaxOpDescInfoNum] = op_desc_info;
   }
-}
-
-void ExceptionDumper::SaveDumpOpInfo(const OpDescPtr &op, const ExtraOpInfo &extra_op_info, const OpDescInfoId &id) {
-  SaveDumpOpInfoHelper(op, extra_op_info, id);
-}
-
-void ExceptionDumper::SaveDumpOpInfo(const OpDescPtr &op, const ExtraOpInfo &extra_op_info, const uint32_t task_id,
-                                     const uint32_t stream_id, const int32_t dev_id) {
-  SaveDumpOpInfoHelper(op, extra_op_info, OpDescInfoId(task_id, stream_id, dev_id));
 }
 
 void ExceptionDumper::SaveInputOutputInfo(const bool is_input, const OpDescPtr &op, OpDescInfo &op_desc_info) const {
@@ -262,22 +262,20 @@ void ExceptionDumper::SaveOpDescInfo(const OpDescPtr &op, const OpDescInfoId &id
     GELOGW("[Save][OpExceptionInfo] op desc ptr is null.");
     return;
   }
-  GELOGI("[Save][OpExceptionInfo] Start to save dump op [%s] info of task_id: %u, stream_id: %u, context_id: %u, "
-         "thread_id: %u, dev_id: %u", op->GetName().c_str(), id.task_id, id.stream_id, id.context_id, id.thread_id,
-         id.device_id);
+
   op_desc_info.op_name = op->GetName();
   op_desc_info.op_type = op->GetType();
   op_desc_info.id.task_id = id.task_id;
   op_desc_info.id.stream_id = id.stream_id;
   op_desc_info.id.device_id = id.device_id;
   op_desc_info.all_attrs = AttrUtils::GetAllAttrsStr(op);
+
   // Maybe can not get current_context_id from attribute, default value should be a INVALID value
-  op_desc_info.id.context_id = UINT32_MAX;
-  if (id.context_id != UINT32_MAX) {
-    op_desc_info.id.context_id = id.context_id;
-  } else {
+  op_desc_info.id.context_id = id.context_id;
+  if (id.context_id == UINT32_MAX) {
     (void)AttrUtils::GetInt(op, "current_context_id", op_desc_info.id.context_id);
   }
+
   op_desc_info.id.thread_id = id.thread_id;
   (void)AttrUtils::GetInt(op, ATTR_NAME_IMPLY_TYPE, op_desc_info.imply_type);
   (void)AttrUtils::GetInt(op, TVM_ATTR_NAME_BLOCKDIM, op_desc_info.block_dim);

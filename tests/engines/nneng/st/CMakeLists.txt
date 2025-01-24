@@ -195,6 +195,7 @@ target_link_libraries(fe_st PRIVATE
         -Wl,--no-as-needed
         -lrt -ldl -lpthread -lgcov
         exe_graph
+        lowering
         graph
 #        graph_base
         $<BUILD_INTERFACE:atrace_headers>

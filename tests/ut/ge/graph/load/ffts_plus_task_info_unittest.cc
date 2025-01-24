@@ -3301,6 +3301,8 @@ TEST_F(UtestFftsPlusTaskInfo, success_dump_ffts_plus_cmo_ctx) {
 }
 
 TEST_F(UtestFftsPlusTaskInfo, success_dump_ffts_plus_mixaiv_ctx) {
+  gert::GlobalDumper::GetInstance()->SetEnableFlags(
+      gert::BuiltInSubscriberUtil::BuildEnableFlags<gert::DumpType>({gert::DumpType::kExceptionDump}));
   DavinciModel davinci_model(0, nullptr);
   domi::TaskDef task_def;
   FftsPlusTaskInfo task_info;
@@ -3363,6 +3365,7 @@ TEST_F(UtestFftsPlusTaskInfo, success_dump_ffts_plus_mixaiv_ctx) {
   EXPECT_EQ(davinci_model.exception_dumper_.op_desc_info_[0UL].args_size, 48UL);
   task_info.Release();
   EXPECT_FALSE(davinci_model.data_dumper_.op_list_.empty());
+  gert::GlobalDumper::GetInstance()->SetEnableFlags(0UL);
 }
 
 TEST_F(UtestFftsPlusTaskInfo, success_dump_ffts_plus_mixaic_ctx) {

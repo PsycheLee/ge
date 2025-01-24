@@ -125,8 +125,9 @@ TEST_F(STEST_exception_dumper, save_dump_info_and_get_exception_info) {
   extra_dump_info.input_addrs = {nullptr};
   extra_dump_info.output_addrs = {nullptr};
   extra_dump_info.tiling_data = "test test test";
-  exception_dumper.SaveDumpOpInfo(op_desc, extra_dump_info, 1, 2, 4);
-  exception_dumper.SaveDumpOpInfo(op_desc, extra_dump_info, 1, 2, 2);
+  ge::OpDescInfoId id(1, 2, 4);
+  exception_dumper.SaveDumpOpInfo(op_desc, extra_dump_info, id, true);
+  exception_dumper.SaveDumpOpInfo(op_desc, extra_dump_info, id, true);
   rtExceptionInfo exception_info = {1, 2, 3, 4, 5};
   std::vector<rtExceptionInfo> exception_infos = { exception_info };
   gert::GertRuntimeStub runtime_stub;
@@ -161,8 +162,8 @@ TEST_F(STEST_exception_dumper, save_dump_info_and_get_exception_info_ffts_plus) 
   extra_dump_info.tiling_data = "test test test";
   OpDescInfoId op_id1{1, 2, 3, 5, 4};
   OpDescInfoId op_id2{1, 2, 3, 5, 2};
-  exception_dumper.SaveDumpOpInfo(op_desc, extra_dump_info, op_id1);
-  exception_dumper.SaveDumpOpInfo(op_desc, extra_dump_info, op_id2);
+  exception_dumper.SaveDumpOpInfo(op_desc, extra_dump_info, op_id1, true);
+  exception_dumper.SaveDumpOpInfo(op_desc, extra_dump_info, op_id2, true);
   rtExceptionInfo exception_info = {1, 2, 3, 4, 5};
   exception_info.expandInfo.type = RT_EXCEPTION_FFTS_PLUS;
   exception_info.expandInfo.u.fftsPlusInfo.contextId = 3;
@@ -179,7 +180,7 @@ TEST_F(STEST_exception_dumper, save_dump_info_and_get_exception_info_ffts_plus) 
 TEST_F(STEST_exception_dumper, dump_exception_info_to_long_path) {
   const char_t * const kEnvRecordPath = "NPU_COLLECT_PATH";
   char_t npu_collect_path[MMPA_MAX_PATH] = "valid_path";
-  
+
   mmSetEnv(kEnvRecordPath, &npu_collect_path[0U], MMPA_MAX_PATH);
   rtExceptionInfo exception_info = {1, 2, 3, 4, 5};
   std::vector<rtExceptionInfo> exception_infos = { exception_info };

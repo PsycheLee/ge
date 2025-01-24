@@ -767,7 +767,7 @@ TEST_F(DataCacheEngineSTest, CopyCache_B2B) {
 
   llm::Cache src_cache;
   llm::Cache dst_cache;
-  llm::CacheKey src_cache_key;
+  llm::CacheKey src_cache_key{};
   src_cache_key.is_allocate_blocks = true;
   llm::CacheKey dst_cache_key = src_cache_key;
   dst_cache_key.req_id = 1;

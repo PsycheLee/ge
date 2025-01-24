@@ -81,8 +81,8 @@ Status OpTask::SaveExceptionDumpInfo() {
     extra_op_info.args_before_execute = ss.str();
     int32_t dev_id = 0;
     GE_CHK_RT_RET(rtGetDevice(&dev_id));
-    gert::GlobalDumper::GetInstance()->MutableExceptionDumper()->SaveDumpOpInfo(op_desc_, extra_op_info, task_id_,
-                                                                                stream_id_, dev_id);
+    ge::OpDescInfoId id(task_id_, stream_id_, dev_id);
+    gert::GlobalDumper::GetInstance()->MutableExceptionDumper()->SaveDumpOpInfo(op_desc_, extra_op_info, id, true);
   }
   return SUCCESS;
 }
