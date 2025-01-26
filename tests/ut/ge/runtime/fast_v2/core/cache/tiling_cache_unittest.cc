@@ -11,6 +11,11 @@
 #include <vector>
 #include "kernel/cache_strategy.h"
 #include "kernel/tiling_cache.h"
+#include "kernel/memory/caching_mem_allocator.h"
+#include "framework/ge_runtime_stub/include/faker/ge_model_builder.h"
+#include "faker/global_data_faker.h"
+#include "faker/node_faker.h"
+#include "exe_graph/lowering/value_holder.h"
 
 namespace gert {
 class TilingCacheUt : public testing::Test {
@@ -116,16 +121,121 @@ TEST_F(TilingCacheUt, TilingCache_Fail_CacheLenExceeds) {
 TEST_F(TilingCacheUt, TilingCache_Ok_MultipleHashBufferInstance) {
   HashBuffer hash_buf_ok;
   HashBuffer hash_buf_other;
+  auto allocator = memory::CachingMemAllocator::GetAllocator();
+  auto mem_block = allocator->Malloc(1 * 2 * 3 * 4 * 2);
+  Tensor tensor = {{{1, 2, 3, 4}, {1, 2, 3, 4}}, {}, kOnHost, {}, const_cast<void *>(mem_block->GetAddr())};
+
   hash_buf_ok.AddParamToBuf({1,2,3,4});
+  hash_buf_ok.AddParamToBuf(tensor);
   const auto key_ok_expected = hash_buf_ok.GetTilingCacheKey();
   EXPECT_EQ(key_ok_expected.IsValid(), true);
   // 第二个实例无法增加参数, 不影响第一个实例使用
   hash_buf_other.AddParamToBuf({1,2,3,4});
+  hash_buf_other.AddParamToBuf(tensor);
   const auto key_other = hash_buf_other.GetTilingCacheKey();
   EXPECT_EQ(key_other.IsValid(), false);
   EXPECT_EQ(key_other.buf, nullptr);
   EXPECT_EQ(key_other.len, 0);
   const auto key_ok = hash_buf_ok.GetTilingCacheKey();
   EXPECT_TRUE(key_ok == key_ok_expected);
+
+  mem_block->Free();
+}
+
+TEST_F(TilingCacheUt, TilingCache_Ok_AddTensorDataToHashBuffer) {
+  HashBuffer hash_buf;
+  auto allocator = memory::CachingMemAllocator::GetAllocator();
+  auto mem_block = allocator->Malloc(1 * 2 * 3 * 4 * 2);
+  Tensor tensor1 = {{{1, 2, 3, 4}, {1, 2, 3, 4}}, {}, kOnHost, {}, const_cast<void *>(mem_block->GetAddr())};
+  hash_buf.AddParamToBuf(tensor1);
+  EXPECT_EQ(hash_buf.GetTilingCacheKey().IsValid(), true);
+
+  // Case for when tensor placement is not on host
+  tensor1.SetPlacement(kOnDeviceHbm);
+  hash_buf.AddParamToBuf(tensor1);
+  EXPECT_EQ(hash_buf.GetTilingCacheKey().len, kInvalidHashBufOffset);
+  EXPECT_EQ(hash_buf.GetTilingCacheKey().IsValid(), false);
+
+  // case for when tensor size exceeds the upper bound
+  tensor1.SetPlacement(kOnHost);
+  tensor1.SetSize(kMaxHashBufSize);
+  hash_buf.AddParamToBuf(tensor1);
+  EXPECT_EQ(hash_buf.GetTilingCacheKey().len, kInvalidHashBufOffset);
+  EXPECT_EQ(hash_buf.GetTilingCacheKey().IsValid(), false);
+
+  // free memory
+  mem_block->Free();
+
+  // case for when tensor data's address is nullptr
+  Tensor tensor2 = {{{1, 2, 3, 4}, {1, 2, 3, 4}}, {}, kOnHost, {}, 0};
+  hash_buf.AddParamToBuf(tensor2);
+  EXPECT_EQ(hash_buf.GetTilingCacheKey().IsValid(), false);
+}
+
+TEST_F(TilingCacheUt, TilingCache_Ok_CheckDataDependentOperator) {
+  setenv("ENABLE_TILING_CACHE", "1", 1);
+  IMPL_OP(DDIT02).InputsDataDependency({0, 2});
+  bg::ValueHolder::PushGraphFrame();
+
+  auto ub_graph = std::make_shared<ge::ComputeGraph>("ub_graph");
+  auto data0 = ComputeNodeFaker(ub_graph)
+                   .NameAndType("Data0", "Data")
+                   .IoNum(0, 1)
+                   .Build();
+
+  std::vector<std::string> inputNames;
+  inputNames.reserve(3);
+  for (int i = 0; i < 3; i++) {
+    inputNames.emplace_back("x" + std::to_string(i));
+  }
+  auto ddit02 =
+      ComputeNodeFaker(ub_graph).NameAndType("Test", "DDIT02").IoNum(3, 1).InputNames(inputNames).Build();
+  ddit02->GetOpDesc()->SetOpInferDepends({"x0", "x3"});
+
+  for (int i = 0; i < 3; i++) {
+    EXPECT_EQ(ge::GraphUtils::AddEdge(data0->GetOutDataAnchor(0), ddit02->GetInDataAnchor(i)), ge::GRAPH_SUCCESS);
+  }
+
+  auto root_model = GeModelBuilder(ub_graph).BuildGeRootModel();
+  LoweringGlobalData global_data = GlobalDataFaker(root_model).Build();
+
+  size_t data_dependency = 0U;
+  EXPECT_EQ(TilingCacheUtils::IsOpSupportTilingCache(ddit02, global_data, data_dependency), true);
+  EXPECT_EQ(data_dependency, 5U);
+
+  while (bg::ValueHolder::PopGraphFrame() != nullptr) {}
+  unsetenv("ENABLE_TILING_CACHE");
+}
+
+TEST_F(TilingCacheUt, TilingCache_Ok_CheckDataDependentOperatorOutOfRange) {
+  setenv("ENABLE_TILING_CACHE", "1", 1);
+  IMPL_OP(DDIT02).InputsDataDependency({0, 64});
+  bg::ValueHolder::PushGraphFrame();
+
+  auto ub_graph = std::make_shared<ge::ComputeGraph>("ub_graph");
+  auto data0 = ComputeNodeFaker(ub_graph).NameAndType("Data0", "Data").IoNum(0, 1).Build();
+
+  std::vector<std::string> inputNames;
+  inputNames.reserve(65);
+  for (int i = 0; i < 65; i++) {
+    inputNames.emplace_back("x" + std::to_string(i));
+  }
+  auto ddit02 = ComputeNodeFaker(ub_graph).NameAndType("Test", "DDIT02").IoNum(65, 1).InputNames(inputNames).Build();
+  ddit02->GetOpDesc()->SetOpInferDepends({"x0", "x64"});
+
+  for (int i = 0; i < 65; i++) {
+    EXPECT_EQ(ge::GraphUtils::AddEdge(data0->GetOutDataAnchor(0), ddit02->GetInDataAnchor(i)), ge::GRAPH_SUCCESS);
+  }
+
+  auto root_model = GeModelBuilder(ub_graph).BuildGeRootModel();
+  LoweringGlobalData global_data = GlobalDataFaker(root_model).Build();
+
+  size_t data_dependency = 0U;
+  EXPECT_EQ(TilingCacheUtils::IsOpSupportTilingCache(ddit02, global_data, data_dependency), false);
+  EXPECT_EQ(data_dependency, 0U);
+
+  while (bg::ValueHolder::PopGraphFrame() != nullptr) {
+  }
+  unsetenv("ENABLE_TILING_CACHE");
 }
 }

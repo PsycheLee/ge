@@ -198,4 +198,110 @@ TEST_F(TilingCacheSt, PriorityTopologicalExecute_Ok_EnableTilingCache) {
   runtime_stub.Clear();
   rtStreamDestroy(stream);
 }
+
+TEST_F(TilingCacheSt, DataDependentNodes_Ok_EnableTilingCache) {
+  auto graph = ShareGraph::AicoreWithRtsDebugOverflowGraph();
+  graph->TopologicalSorting();
+  GeModelBuilder builder(graph);
+  auto ge_root_model =
+      builder.AddTaskDef("ReduceSum", AiCoreTaskDefFaker("ReduceSumStubBin").WithHandle()).BuildGeRootModel();
+
+  bg::ValueHolder::PopGraphFrame();  // 不需要BgTest自带的Frame
+  auto exe_graph = ModelConverter().ConvertGeModelToExecuteGraph(ge_root_model);
+
+  ASSERT_NE(exe_graph, nullptr);
+  ge::DumpGraph(exe_graph.get(), "E2EReduceSumGraph");
+
+  GertRuntimeStub runtime_stub;
+  runtime_stub.GetKernelStub().SetUp("FindTilingFunc", FakeFindTilingFunc);
+
+  auto model_executor = ModelV2Executor::Create(exe_graph, ge_root_model);
+  ASSERT_NE(model_executor, nullptr);
+  auto ess = StartExecutorStatistician(model_executor);
+  EXPECT_EQ(model_executor->Load(), ge::GRAPH_SUCCESS);
+
+  auto input0 = TensorFaker().Placement(kOnDeviceHbm).DataType(ge::DT_FLOAT16).Format(ge::FORMAT_ND).Shape({}).Build();
+  auto input1 = TensorFaker().Placement(kOnHost).DataType(ge::DT_INT32).Format(ge::FORMAT_ND).Shape({0}).Build();
+  auto input2 = TensorFaker().Placement(kOnDeviceHbm).DataType(ge::DT_INT32).Format(ge::FORMAT_ND).Shape({8}).Build();
+  auto input3 = TensorFaker().Placement(kOnDeviceHbm).DataType(ge::DT_INT32).Format(ge::FORMAT_ND).Shape({8}).Build();
+  auto inputs = std::vector<Tensor *>({input0.GetTensor(), input1.GetTensor(), input2.GetTensor(), input3.GetTensor()});
+  auto outputs = FakeTensors({}, 4);
+
+  rtStream_t stream;
+  ASSERT_EQ(rtStreamCreate(&stream, static_cast<int32_t>(RT_STREAM_PRIORITY_DEFAULT)), RT_ERROR_NONE);
+  auto i3 = FakeValue<uint64_t>(reinterpret_cast<uint64_t>(stream));
+
+  // 第一次执行, 全部走TilingFunc
+  ess->Clear();
+  ASSERT_EQ(model_executor->Execute({i3.value}, inputs.data(), inputs.size(),
+                                    reinterpret_cast<Tensor **>(outputs.GetAddrList()), outputs.size()),
+            ge::GRAPH_SUCCESS);
+  EXPECT_EQ(TilingCacheSt::tiling_func_call_times, 1UL);
+  EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType("ReduceSum", "CacheableTiling"), 1);
+
+  // 第二次执行, 所有节点使用缓存，TilingFunc调用次数为0
+  ess->Clear();
+  TilingCacheSt::tiling_func_call_times.store(0UL);
+  ASSERT_EQ(model_executor->Execute({i3.value}, inputs.data(), inputs.size(),
+                                    reinterpret_cast<Tensor **>(outputs.GetAddrList()), outputs.size()),
+            ge::GRAPH_SUCCESS);
+  EXPECT_EQ(TilingCacheSt::tiling_func_call_times, 0UL);
+
+  ASSERT_EQ(model_executor->UnLoad(), ge::GRAPH_SUCCESS);
+  runtime_stub.Clear();
+  rtStreamDestroy(stream);
+}
+
+TEST_F(TilingCacheSt, DataDependentNodes_Ok_EnableTilingCacheFail) {
+  auto graph = ShareGraph::AicoreWithRtsDebugOverflowGraph();
+  graph->TopologicalSorting();
+  GeModelBuilder builder(graph);
+  auto ge_root_model =
+      builder.AddTaskDef("ReduceSum", AiCoreTaskDefFaker("ReduceSumStubBin").WithHandle()).BuildGeRootModel();
+
+  bg::ValueHolder::PopGraphFrame();  // 不需要BgTest自带的Frame
+  auto exe_graph = ModelConverter().ConvertGeModelToExecuteGraph(ge_root_model);
+
+  ASSERT_NE(exe_graph, nullptr);
+  ge::DumpGraph(exe_graph.get(), "E2EReduceSumGraph");
+
+  GertRuntimeStub runtime_stub;
+  runtime_stub.GetKernelStub().SetUp("FindTilingFunc", FakeFindTilingFunc);
+
+  auto model_executor = ModelV2Executor::Create(exe_graph, ge_root_model);
+  ASSERT_NE(model_executor, nullptr);
+  auto ess = StartExecutorStatistician(model_executor);
+  EXPECT_EQ(model_executor->Load(), ge::GRAPH_SUCCESS);
+
+  auto input0 = TensorFaker().Placement(kOnDeviceHbm).DataType(ge::DT_FLOAT16).Format(ge::FORMAT_ND).Shape({8192}).Build();
+  auto input1 = TensorFaker().Placement(kOnHost).DataType(ge::DT_INT32).Format(ge::FORMAT_ND).Shape({8192}).Build();
+  auto input2 = TensorFaker().Placement(kOnDeviceHbm).DataType(ge::DT_INT32).Format(ge::FORMAT_ND).Shape({8192}).Build();
+  auto input3 = TensorFaker().Placement(kOnDeviceHbm).DataType(ge::DT_INT32).Format(ge::FORMAT_ND).Shape({8192}).Build();
+  auto inputs = std::vector<Tensor *>({input0.GetTensor(), input1.GetTensor(), input2.GetTensor(), input3.GetTensor()});
+  auto outputs = FakeTensors({}, 4);
+
+  rtStream_t stream;
+  ASSERT_EQ(rtStreamCreate(&stream, static_cast<int32_t>(RT_STREAM_PRIORITY_DEFAULT)), RT_ERROR_NONE);
+  auto i3 = FakeValue<uint64_t>(reinterpret_cast<uint64_t>(stream));
+
+  // 第一次执行, 全部走TilingFunc
+  ess->Clear();
+  ASSERT_EQ(model_executor->Execute({i3.value}, inputs.data(), inputs.size(),
+                                    reinterpret_cast<Tensor **>(outputs.GetAddrList()), outputs.size()),
+            ge::GRAPH_SUCCESS);
+  EXPECT_EQ(TilingCacheSt::tiling_func_call_times, 1UL);
+  EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType("ReduceSum", "CacheableTiling"), 1);
+
+  // 第二次执行, 由于长度超过，没有缓存上，调用tiling func次数仍然为1
+  ess->Clear();
+  TilingCacheSt::tiling_func_call_times.store(0UL);
+  ASSERT_EQ(model_executor->Execute({i3.value}, inputs.data(), inputs.size(),
+                                    reinterpret_cast<Tensor **>(outputs.GetAddrList()), outputs.size()),
+            ge::GRAPH_SUCCESS);
+  EXPECT_EQ(TilingCacheSt::tiling_func_call_times, 1UL);
+
+  ASSERT_EQ(model_executor->UnLoad(), ge::GRAPH_SUCCESS);
+  runtime_stub.Clear();
+  rtStreamDestroy(stream);
+}
 }
