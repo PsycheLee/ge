@@ -716,7 +716,7 @@ ge::Status LlmFlowService::TransferCache(const llm::TransferCacheConfig &transfe
   const auto &tp_end = is_spmd_ ? per_device_task_context.front().time_points.back() : std::chrono::steady_clock::now();
   GELOGI(
       "[LlmPerf] [Transfer] ended, cache_id = %ld, layer_index = %lu, cluster_id = %lu,"
-      "num_tensors = %u, size = %ld, feed_elapsed_us = %ld, total_elapsed_us = %ld",
+      "feed_elapsed_us = %ld, total_elapsed_us = %ld.",
       transfer_config.src_cache_id, transfer_config.layer_index, transfer_config.cluster_id,
       std::chrono::duration_cast<std::chrono::microseconds>(feed_end - tp_start).count(),
       std::chrono::duration_cast<std::chrono::microseconds>(tp_end - tp_start).count());
