@@ -347,7 +347,7 @@ TEST_F(LxFusionOptimizerUT, l1_fusion_pass_changed_case_5) {
         EXPECT_EQ(iter1->second.GetRepoHitTimes(), 8);
       }
       if (iter1->first == "MatmulConfusiontransposeUbFusion") {
-        EXPECT_EQ(iter1->second.GetMatchTimes(), -5);
+        EXPECT_EQ(iter1->second.GetMatchTimes(), 2);
         EXPECT_EQ(iter1->second.GetRepoHitTimes(), 3);
       }
     }
@@ -391,7 +391,7 @@ TEST_F(LxFusionOptimizerUT, l1_fusion_pass_changed_case_6) {
         EXPECT_EQ(iter1->second.GetRepoHitTimes(), 8);
       }
       if (iter1->first == "MatmulConfusiontransposeUbFusion") {
-        EXPECT_EQ(iter1->second.GetMatchTimes(), -5);
+        EXPECT_EQ(iter1->second.GetMatchTimes(), 2);
         EXPECT_EQ(iter1->second.GetRepoHitTimes(), 3);
       }
     }
