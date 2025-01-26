@@ -484,9 +484,9 @@ Status ModelArgsManager::GenAddrRefreshIndexAndOffset(uint64_t &offset_num) {
   kernel_launch_args_ptr_->model_index_args_device_addr =  model_args_device_index_.Get();
   kernel_launch_args_ptr_->model_args_table_addr = model_args_[0].model_args_device_addr.Get();
   kernel_launch_args_ptr_->workspace_addr = workspace_addr_device_.Get();
-  if (logLevel_ <= DLOG_DEBUG) {
+  if (logLevel_ <= DLOG_INFO) {
     for (size_t i = 0; i < offset_num; i++) {
-      GELOGD("Print GenAddrRefreshIndexAndOffset result, model args table Index is:%d, " 
+      GELOGI("Print GenAddrRefreshIndexAndOffset result, model args table Index is:%d, " 
              "active mem base index is:%d, addr offset is:0x%lx", i,
              model_args_host_index[index_mutiples * i] / sizeof(uint64_t), model_args_host_offset[i]);
     }
@@ -712,7 +712,7 @@ void ModelArgsManager::GenModelArgsAaddrAfterDistributed() {
   return;
 }
 
-void ModelArgsManager::PrintKernelLaunchArgsDfxInfo(rtStream_t const stm) {
+Status ModelArgsManager::PrintKernelLaunchArgsDfxInfo(rtStream_t const stm) {
   uint64_t active_mem_base_addr_size = davinci_model_->GetLogicalMemAllocation().size();
   uint64_t* active_mem_base_addr = GetActivateMemBaseAddrs(active_mem_base_addr_size);
   for (size_t i = 0; i < active_mem_base_addr_size; i++) {
@@ -720,7 +720,7 @@ void ModelArgsManager::PrintKernelLaunchArgsDfxInfo(rtStream_t const stm) {
             i, active_mem_base_addr[i]);
   }
   
-  (void)rtStreamSynchronize(stm);
+  GE_CHK_RT_RET(rtStreamSynchronize(stm));
   std::vector<uint64_t> model_args_device_addrs(model_args_len_[0] / sizeof(uint64_t), 0);
   (void)rtMemcpy(model_args_device_addrs.data(), model_args_len_[0], ValueToPtr(model_args_[0].model_args_device_addr.Get()),
                   model_args_len_[0], RT_MEMCPY_DEVICE_TO_HOST);
@@ -771,6 +771,7 @@ void ModelArgsManager::PrintKernelLaunchArgsDfxInfo(rtStream_t const stm) {
         *(reinterpret_cast<uint64_t*>(static_cast<void*>(model_args_[0].model_args_host_addr.get())) + j));
     }
   }
+  return SUCCESS;
 }
 
 Status ModelArgsManager::ReportKernelLaunchOpProfilingData(const uint64_t begin_time) const {
@@ -917,9 +918,9 @@ Status ModelArgsManager::ReportKernelLaunchOpProfilingData(const uint64_t begin_
                                         &addr_update_op_args_, nullptr,
                                         stm, 0));
     GE_IF_BOOL_EXEC(l0_prof_enable, ReportKernelLaunchOpProfilingData(kernel_launch_prof_begin_time));
-    if (logLevel_ <= DLOG_INFO) {
+    if (dfx_info_.get_model_args_device_table_flag && logLevel_ <= DLOG_INFO) {
       UpdateHostArgs(active_mem_base_addr);
-      PrintKernelLaunchArgsDfxInfo(stm);
+      GE_ASSERT_SUCCESS(PrintKernelLaunchArgsDfxInfo(stm));
     }
   }
 

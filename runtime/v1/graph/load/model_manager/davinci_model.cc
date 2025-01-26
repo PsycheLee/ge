@@ -889,7 +889,7 @@ Status DavinciModel::Init(const ModelParam &param, void *outer_fm_mem) {
          compute_graph->GetName().c_str());
 
   args_manager_.InitDfx(mdl_prof_.enable_flag, compute_graph->GetName(), runtime_param_.graph_id, model_id_,
-                        feature_base_refreshable_, known_node_);
+                        feature_base_refreshable_, known_node_, mdl_prof_.get_model_args_device_table_flag);
 
   GE_CHK_STATUS_RET_NOLOG(InitWeightMem(param.mem_base, param.weight_base, param.weight_size));
   GE_CHK_STATUS_RET_NOLOG(InitFixedFeatureMap(param.fixed_mem_base, param.fixed_mem_size));
@@ -954,13 +954,13 @@ Status DavinciModel::Init(const ModelParam &param, void *outer_fm_mem) {
 
 void DavinciModel::InitModelProf() {
   mdl_prof_.init_begin = ge::GetCurrentTimestamp();
-
   char_t davinci_model_profiling[128]{};
   auto ret = mmGetEnv("GE_DAVINCI_MODEL_PROFILING", static_cast<char_t *>(davinci_model_profiling),
                       sizeof(davinci_model_profiling));
   mdl_prof_.enable_flag = ((ret == EN_OK) && strcmp(davinci_model_profiling, "1") == 0);
-
-  GELOGI("Init davinci_model profiler flag:%d.", static_cast<int32_t>(mdl_prof_.enable_flag));
+  mdl_prof_.get_model_args_device_table_flag = ((ret == EN_OK) && strcmp(davinci_model_profiling, "2") == 0);
+  GELOGI("Init davinci_model profiler flag:%d, get device model args table flag:%d.",
+    static_cast<int32_t>(mdl_prof_.enable_flag), static_cast<int32_t>(mdl_prof_.get_model_args_device_table_flag));
 }
 void DavinciModel::GetCurTimestamp(uint64_t &cur_time) {
   if (!mdl_prof_.enable_flag) {

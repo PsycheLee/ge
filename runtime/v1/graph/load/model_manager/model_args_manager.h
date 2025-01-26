@@ -162,6 +162,7 @@ class ModelArgsManager {
 
   struct ModelArgsDfxInfo {
     bool enable_flag = false;
+    bool get_model_args_device_table_flag = false;
     std::string graph_name;
     uint32_t graph_id = 0U;
     uint32_t model_id = 0U;
@@ -226,13 +227,14 @@ class ModelArgsManager {
 
   Status CalculateUpdateModelParamTiling(uint32_t active_base_len, uint32_t index_len, uint32_t &block_dim, UpdateModelParamTilingData &tiling);
   void InitDfx(bool enable_flag, std::string graph_name, uint32_t graph_id, uint32_t model_id, bool refreshable,
-               bool known) {
+               bool known, bool get_model_args_device_table_flag) {
     dfx_info_.enable_flag = enable_flag;
     dfx_info_.graph_name = graph_name;
     dfx_info_.graph_id = graph_id;
     dfx_info_.model_id = model_id;
     dfx_info_.fm_refreshable = refreshable;
     dfx_info_.known = known;
+    dfx_info_.get_model_args_device_table_flag = get_model_args_device_table_flag;
   }
   void InitDfxStage1Begin();
   void InitDfxStatsticsEnd();
@@ -269,7 +271,7 @@ class ModelArgsManager {
   Status AllocFixedAddrs(const TaskNodeMap &task_node_map,
                          const TaskArgsRefreshTypeClassifier::FixedAddrs &fixed_addrs);
   Status GenAddrRefreshIndexAndOffset(uint64_t &offset_num);
-  void PrintKernelLaunchArgsDfxInfo(rtStream_t const stm); 
+  Status PrintKernelLaunchArgsDfxInfo(rtStream_t const stm); 
   
   Status GenKernelLaunchArgs(uint64_t &offset_num);
   Status ParseModelTaskDef(domi::ModelTaskDef &model_task_def, std::vector<TaskRunParam> &task_indexes_to_run_param,

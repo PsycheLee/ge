@@ -135,6 +135,7 @@ enum ModelProfStage : int32_t {
 
 struct DavinciModelProf {
   bool enable_flag = false;
+  bool get_model_args_device_table_flag = false;
   uint64_t init_begin;
   uint64_t init_end;
   // 以下定义数据记录受环境变量控制
