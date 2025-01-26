@@ -189,7 +189,10 @@ ge::graphStatus TilingAppendWorkspace(KernelContext *context) {
     ws_data[i] = tiling_workspaces[i];
   }
   for (size_t i = tiling_ws->GetSize(); i < known_ws->GetSize(); ++i) {
-    ws_data[i] = known_workspaces[i];
+    int64_t workspace_size = known_workspaces[i];
+    workspace_size = (workspace_size == -1) ? 0 : workspace_size;
+    GE_ASSERT(workspace_size >= 0);
+    ws_data[i] = workspace_size;
   }
 
   return ge::GRAPH_SUCCESS;

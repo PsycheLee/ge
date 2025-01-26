@@ -2824,7 +2824,7 @@ TEST_F(GraphCompilerTest, test_build_memory_invalid_workspace) {
   auto node = compute_graph->FindNode("hcom_1");
   auto op_desc = node->GetOpDesc();
   op_desc->SetWorkspace({0,0});
-  op_desc->SetWorkspaceBytes({-1,32});
+  op_desc->SetWorkspaceBytes({-2,32});
 
   map<AscendString, AscendString> options;
   Session session(options);
@@ -2834,6 +2834,38 @@ TEST_F(GraphCompilerTest, test_build_memory_invalid_workspace) {
   auto ret = session.BuildGraph(1, inputs);
 
   EXPECT_EQ(ret, FAILED);
+}
+
+TEST_F(GraphCompilerTest, test_build_memory_valid_neg1_workspace) {
+  vector<std::string> engine_list = {"AIcoreEngine"};
+  auto hcom = OP_CFG(HCOMALLREDUCE);
+  auto data1 = OP_CFG(DATA);
+  auto data2 = OP_CFG(DATA);
+  auto data3 = OP_CFG("Print");
+  auto data4 = OP_CFG("Print");
+
+  DEF_GRAPH(g1) {
+    CHAIN(NODE("data_1", data1)->EDGE(0, 0)->NODE("hcom_1", hcom));
+    CHAIN(NODE("data_2", data2)->EDGE(0, 1)->NODE("hcom_1", hcom));
+    CHAIN(NODE("hcom_1", hcom)->EDGE(0, 0)->NODE("data_3", data3));
+    CHAIN(NODE("hcom_1", hcom)->EDGE(1, 0)->NODE("data_4", data4));
+  };
+
+  auto graph = ToGeGraph(g1);
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+  auto node = compute_graph->FindNode("hcom_1");
+  auto op_desc = node->GetOpDesc();
+  op_desc->SetWorkspace({0,0});
+  op_desc->SetWorkspaceBytes({-1,32});
+
+  map<AscendString, AscendString> options;
+  Session session(options);
+  session.AddGraph(1, graph, options);
+
+  std::vector<InputTensorInfo> inputs;
+  auto ret = session.BuildGraph(1, inputs);
+
+  EXPECT_EQ(ret, SUCCESS);
 }
 
 /*

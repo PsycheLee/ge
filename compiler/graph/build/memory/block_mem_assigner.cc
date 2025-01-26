@@ -4371,7 +4371,7 @@ void BlockMemAssigner::GetNodeWorkSpaceSize(const NodePtr &node, std::vector<int
   }
   std::vector<int64_t> workspace_byte_nums = node->GetOpDescBarePtr()->GetWorkspaceBytes();
   for (int64_t byte_size : workspace_byte_nums) {
-    if (byte_size < 0) {
+    if ((byte_size < 0) && (byte_size != -1)) {
       // 后面校验range时会返回流程失败，这里只是补充日志
       GELOGE(FAILED, "[Check][Workspace]workspace_size:%ld is invalid, "
                      "maybe it is unknown shape node, Node_name:%s",
@@ -4382,6 +4382,7 @@ void BlockMemAssigner::GetNodeWorkSpaceSize(const NodePtr &node, std::vector<int
       workspace_memory.emplace_back(byte_size);
       return;
     }
+    byte_size = (byte_size < 0) ? 0 : byte_size;
     workspace_memory.emplace_back(byte_size);
     total_size += byte_size;
     GELOGI("node[%s] workspace_byte_nums:%zu, push back size:%ld", node->GetOpDescBarePtr()->GetNamePtr(),
