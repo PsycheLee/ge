@@ -374,7 +374,7 @@ bool TeStubApi::DynamicShapeRangeCheck(const TbeOpInfo &tbeOpInfo, bool &isSuppo
 * @param [out] opPatternVec op_pattern list, key is op_type, value is pattern(Elewise/func/...).
 * @return [out] bool        succ or fail
 */
-bool TeStubApi::QueryOpPattern(std::vector<std::pair<std::string, std::string>>& opPatternVec) {
+bool TeStubApi::QueryOpPattern(const std::vector<std::pair<std::string, std::string>>& opPatternVec) {
   return true;
 }
 } // namespace te
