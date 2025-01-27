@@ -28,6 +28,7 @@
 #include "runtime/subscriber/global_dumper.h"
 #include "graph/utils/execute_graph_utils.h"
 #include "graph/utils/graph_dump_utils.h"
+#include "graph/ge_local_context.h"
 
 extern std::string g_qos_manager_stub_mock;
 
@@ -1116,6 +1117,57 @@ TEST_F(AicoreNodeConverterUT, AicoreEmptyTensorTest6) {
   auto execute_graph = bg::ValueHolder::PopGraphFrame(ConvertDevMemValueHoldersToValueHolders(add_ret.out_addrs), add_ret.order_holders)->GetExecuteGraph();
   ASSERT_NE(execute_graph, nullptr);
   DumpGraph(execute_graph.get(), "GeneralAiCoreExe");
+}
+
+TEST_F(AicoreNodeConverterUT, AicoreEmptyTensorTest7) {
+  const auto back_options = ge::GetThreadLocalContext().GetAllGlobalOptions();
+  auto new_options = back_options;
+  new_options[ge::OPTION_ALL_TENSOR_NOT_EMPTY] = "1";
+  ge::GetThreadLocalContext().SetGlobalOption(new_options);
+
+  auto graph = ShareGraph::AicoreGraph();
+  auto root_model = GeModelBuilder(graph).BuildGeRootModel();
+  auto global_data = GlobalDataFaker(root_model).FakeWithHandleAiCore("Add", false).Build();
+  bg::LowerConstDataNode(global_data);
+  LowerInput data_input = {{}, {}, &global_data};
+
+  auto data1_ret = LoweringDataNode(graph->FindNode("data1"), data_input);
+  auto data2_ret = LoweringDataNode(graph->FindNode("data2"), data_input);
+  ASSERT_TRUE(data1_ret.result.IsSuccess());
+  ASSERT_TRUE(data2_ret.result.IsSuccess());
+
+  LowerInput add_input = {{data1_ret.out_shapes[0], data2_ret.out_shapes[0]},
+                          {data1_ret.out_addrs[0], data2_ret.out_addrs[0]},
+                          &global_data};
+
+  auto add_node = graph->FindNode("add1");
+  std::vector<std::pair<int64_t, int64_t>> shape_range = {{1, 10}, {1, 10}, {0, 10}, {1, 10}};
+  for (auto &output_tensor : add_node->GetOpDesc()->GetAllOutputsDescPtr()) {
+    output_tensor->SetShapeRange(shape_range);
+  }
+
+  auto add_ret = LoweringAiCoreNode(add_node, add_input);
+  ASSERT_TRUE(add_ret.result.IsSuccess());
+  ASSERT_EQ(add_ret.out_addrs.size(), 1);
+  ASSERT_EQ(add_ret.out_shapes.size(), 1);
+  ASSERT_EQ(add_ret.order_holders.size(), 1);
+
+  auto exe_graph = add_ret.out_addrs[0]->GetFastNode()->GetExtendInfo()->GetOwnerGraphBarePtr();
+  ASSERT_NE(exe_graph, nullptr);
+  // graph compare
+
+  FastNode * check_shape_node = nullptr;
+  for (auto &node : exe_graph->GetAllNodes()) {
+    if (node->GetType() == "CheckOutputShapesEmpty") {
+      check_shape_node = node;
+      break;
+    }
+  }
+  ASSERT_EQ(check_shape_node, nullptr);
+
+  auto execute_graph = bg::ValueHolder::PopGraphFrame(ConvertDevMemValueHoldersToValueHolders(add_ret.out_addrs), add_ret.order_holders)->GetExecuteGraph();
+  ASSERT_NE(execute_graph, nullptr);
+  DumpGraph(execute_graph.get(), "GeneralNoEmptyTensorAiCoreExe");
 }
 
 TEST_F(AicoreNodeConverterUT, ConvertGeneralAicoreWithHandleNodeHostCache) {

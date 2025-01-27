@@ -26,6 +26,8 @@
 #include "exe_graph/runtime/gert_tensor_data.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/utils/graph_utils.h"
+#include "graph/ge_context.h"
+#include "graph/ge_error_codes.h"
 #include "register/op_tiling/op_tiling_constants.h"
 #include "register/op_tiling_info.h"
 #include "graph/def_types.h"
@@ -39,6 +41,7 @@
 #include "graph/load/model_manager/model_utils.h"
 #include "register/graph_optimizer/fusion_common/unknown_shape_utils.h"
 #include "exe_graph/lowering/value_holder_utils.h"
+#include "ge/ge_api_types.h"
 namespace gert {
 namespace {
 struct ProcArgs {
@@ -131,7 +134,18 @@ bool IsSingleOpScene(const ge::NodePtr &node) {
   return (is_single_op_scene && is_single_op_graph);
 }
 
+bool IsAllTensorNotEmpty() {
+  std::string all_tensor_not_empty_option;
+  if (ge::GetContext().GetOption(ge::OPTION_ALL_TENSOR_NOT_EMPTY, all_tensor_not_empty_option) == ge::GRAPH_SUCCESS) {
+    return all_tensor_not_empty_option == "1";
+  }
+  return false;
+}
+
 bool NeedCheckEmptyOutput(const ge::NodePtr &node) {
+  if (IsAllTensorNotEmpty()) {
+    return false;
+  }
   size_t output_num = static_cast<size_t>(node->GetOpDesc()->GetAllOutputsDescSize());
   if (output_num == 0) {
     return false;

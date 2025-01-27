@@ -3969,7 +3969,7 @@ TEST_F(UtestMemoryAssignerTest, InvalidWorkSpace) {
   const auto call_desc = call_node->GetOpDesc();
   EXPECT_NE(call_desc, nullptr);
   std::vector<int64_t> workspace_bytes;
-  workspace_bytes.push_back(-1);
+  workspace_bytes.push_back(-2);
   call_desc->SetWorkspaceBytes(workspace_bytes);
   UpdateGraphTensorSize(graph);
   graph->TopologicalSorting();
@@ -3977,4 +3977,30 @@ TEST_F(UtestMemoryAssignerTest, InvalidWorkSpace) {
   map<uint64_t, size_t> mem_offset;
   size_t zero_memory_size = 0U;
   EXPECT_EQ(memory_assigner.AssignMemory(mem_offset, zero_memory_size), GRAPH_FAILED);
+}
+
+TEST_F(UtestMemoryAssignerTest, ValidWorkSpaceNeg1) {
+  const map<string, string> options{{"ge.hardwareInfo", "memory_size:102400"}};
+  GetThreadLocalContext().SetGraphOption(options);
+  DEF_GRAPH(g1) {
+    CHAIN(NODE("_arg_0", DATA)
+              ->NODE("A", "some")
+              ->NODE("B", "some")
+              ->NODE("C", "some")
+              ->NODE("Node_Output", NETOUTPUT));
+  };
+  ComputeGraphPtr graph = ToComputeGraph(g1);
+  const auto call_node = graph->FindNode("B");
+  EXPECT_NE(call_node, nullptr);
+  const auto call_desc = call_node->GetOpDesc();
+  EXPECT_NE(call_desc, nullptr);
+  std::vector<int64_t> workspace_bytes;
+  workspace_bytes.push_back(-1);
+  call_desc->SetWorkspaceBytes(workspace_bytes);
+  UpdateGraphTensorSize(graph);
+  graph->TopologicalSorting();
+  MemoryAssigner memory_assigner(graph);
+  map<uint64_t, size_t> mem_offset;
+  size_t zero_memory_size = 0U;
+  EXPECT_EQ(memory_assigner.AssignMemory(mem_offset, zero_memory_size), GRAPH_SUCCESS);
 }

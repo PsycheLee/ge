@@ -189,7 +189,10 @@ ge::graphStatus TilingAppendWorkspace(KernelContext *context) {
     ws_data[i] = tiling_workspaces[i];
   }
   for (size_t i = tiling_ws->GetSize(); i < known_ws->GetSize(); ++i) {
-    ws_data[i] = known_workspaces[i];
+    int64_t workspace_size = known_workspaces[i];
+    workspace_size = (workspace_size == -1) ? 0 : workspace_size;
+    GE_ASSERT(workspace_size >= 0);
+    ws_data[i] = workspace_size;
   }
 
   return ge::GRAPH_SUCCESS;
@@ -329,6 +332,7 @@ ge::graphStatus CacheableTilingProc(KernelContext *context, ge::graphStatus &til
   const auto cacheable_fwk_data = context->MutableInputPointer<CacheableTilingFwkData>(input_num - 1);
   GE_ASSERT_NOTNULL(cacheable_fwk_data);
   auto &tiling_cache_mgr = cacheable_fwk_data->tiling_cache_mgr;
+  auto &data_dependency = cacheable_fwk_data->data_dependency;
 
   const auto extend_context = reinterpret_cast<const ExtendedKernelContext *>(context);
   const auto compute_node_info = extend_context->GetComputeNodeInfo();
@@ -336,9 +340,15 @@ ge::graphStatus CacheableTilingProc(KernelContext *context, ge::graphStatus &til
   const auto input_shape_num = compute_node_info->GetInputsNum();
   HashBuffer hash_buf;
   for (size_t i = 0UL; i < input_shape_num; ++i) {
-    const auto input_shape = context->GetInputPointer<StorageShape>(i);
-    GE_ASSERT_NOTNULL(input_shape);
-    hash_buf.AddParamToBuf(input_shape->GetStorageShape());
+    if ((data_dependency & (static_cast<size_t>(1) << i)) != 0U) {
+      auto input_tensor = context->GetInputPointer<Tensor>(i);
+      GE_ASSERT_NOTNULL(input_tensor);
+      hash_buf.AddParamToBuf(*input_tensor);
+    } else {
+      auto input_shape = context->GetInputPointer<StorageShape>(i);
+      GE_ASSERT_NOTNULL(input_shape);
+      hash_buf.AddParamToBuf(input_shape->GetStorageShape());
+    }
   }
   const auto cache_key = hash_buf.GetTilingCacheKey();
   const TilingCache *tiling_cache = tiling_cache_mgr.TryFetchCache(cache_key);
@@ -688,6 +698,8 @@ ge::graphStatus PrepareCacheableTilingFwkData(KernelContext *context) {
   const auto tiling_fwk_data = context->GetOutputPointer<CacheableTilingFwkData>(0UL);
   GE_ASSERT_NOTNULL(tiling_fwk_data);
   GE_ASSERT_SUCCESS(InitTilingFwkData(context, tiling_fwk_data->fwk_data));
+  const auto data_dependency = context->GetInputValue<size_t>(static_cast<size_t>(CacheableTilingFwkDataInput::kDataDependency));
+  tiling_fwk_data->data_dependency = data_dependency;
   return ge::GRAPH_SUCCESS;
 }
 
@@ -700,7 +712,7 @@ ge::graphStatus BuildCacheableTilingFwkDataOutput(const ge::FastNode *node, Kern
       new (std::nothrow) TilingCacheLruStrategy(kTilingCacheSizePerOp, kTilingCacheEvictNum));
   GE_ASSERT_NOTNULL(tiling_cache_strategy);
   auto fwk_data_ptr =
-      new (std::nothrow) CacheableTilingFwkData{{nullptr, {0}}, TilingCacheManager(std::move(tiling_cache_strategy))};
+      new (std::nothrow) CacheableTilingFwkData{{nullptr, {0}}, TilingCacheManager(std::move(tiling_cache_strategy)), 0UL};
   GE_ASSERT_NOTNULL(fwk_data_ptr);
   fwk_data_av->SetWithDefaultDeleter(fwk_data_ptr);
   return ge::GRAPH_SUCCESS;

@@ -861,6 +861,10 @@ TEST_F(ModelArgsManagerUT, UpdateForExecute_OnlyModelIoCalled_IoChanged) {
           {gert::ProfilingType::kTaskTime, gert::ProfilingType::kDevice}));
   ASSERT_EQ(mam.UpdateForExecute(up, stream), SUCCESS);
   gert::GlobalProfilingWrapper::GetInstance()->SetEnableFlags(0);
+  
+  // print dfx info
+  mam.dfx_info_.get_model_args_device_table_flag = true;
+  ASSERT_EQ(mam.UpdateForExecute(up, stream), SUCCESS);
 
   up = 0;
   ASSERT_EQ(mam.UpdateForExecute(up, stream), SUCCESS);

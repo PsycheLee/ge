@@ -1768,4 +1768,57 @@ TEST_F(GraphExecutorWithKernelUnitTest, check_model_output_manager_not_null_succ
   graph = ShareGraph::BuildAddToUnSqueezeGraph();
   CheckModelOutputManagerIsNull(graph, 2);
 }
+
+TEST_F(GraphExecutorWithKernelUnitTest, Test_With_Empty_Tensor_Success) {
+  // build compute graph
+  auto graph = ShareGraph::BuildNoOpGraph();
+  ASSERT_NE(graph, nullptr);
+  graph->TopologicalSorting();
+  // convert to exe_graph
+  auto root_model = GeModelBuilder(graph).BuildGeRootModel();
+  auto global_data = GlobalDataFaker(root_model).FakeWithHandleAiCore("Add", false, false).Build();
+  ModelDescHolder model_desc_holder = ModelDescHolderFaker().Build();
+  model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry());
+  auto graph_convert = GraphConverter().SetModelDescHolder(&model_desc_holder);
+  auto exe_graph = graph_convert.ConvertComputeGraphToExecuteGraph(graph, global_data);
+  ASSERT_NE(exe_graph, nullptr);
+  ge::DumpGraph(exe_graph.get(), "NoOpGraphWithBgIf");
+  FastNode * check_shape_node = nullptr;
+  for (auto &node : exe_graph->GetAllNodes()) {
+    if (node->GetType() == "CheckOutputShapesEmpty") {
+      check_shape_node = node;
+      break;
+    }
+  }
+  ASSERT_NE(check_shape_node, nullptr);
+}
+
+TEST_F(GraphExecutorWithKernelUnitTest, Test_No_Empty_Tensor_Success) {
+  const auto back_options = ge::GetThreadLocalContext().GetAllGlobalOptions();
+  auto new_options = back_options;
+  new_options[ge::OPTION_ALL_TENSOR_NOT_EMPTY] = "1";
+  ge::GetThreadLocalContext().SetGlobalOption(new_options);
+
+  // build compute graph
+  auto graph = ShareGraph::BuildNoOpGraph();
+  ASSERT_NE(graph, nullptr);
+  graph->TopologicalSorting();
+  // convert to exe_graph
+  auto root_model = GeModelBuilder(graph).BuildGeRootModel();
+  auto global_data = GlobalDataFaker(root_model).FakeWithHandleAiCore("Add", false, false).Build();
+  ModelDescHolder model_desc_holder = ModelDescHolderFaker().Build();
+  model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry());
+  auto graph_convert = GraphConverter().SetModelDescHolder(&model_desc_holder);
+  auto exe_graph = graph_convert.ConvertComputeGraphToExecuteGraph(graph, global_data);
+  ASSERT_NE(exe_graph, nullptr);
+  ge::DumpGraph(exe_graph.get(), "NoOpGraphWithoutBgIf");
+  FastNode * check_shape_node = nullptr;
+  for (auto &node : exe_graph->GetAllNodes()) {
+    if (node->GetType() == "CheckOutputShapesEmpty") {
+      check_shape_node = node;
+      break;
+    }
+  }
+  ASSERT_EQ(check_shape_node, nullptr);
+}
 }  // namespace gert
