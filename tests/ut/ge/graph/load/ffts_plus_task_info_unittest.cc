@@ -3300,9 +3300,9 @@ TEST_F(UtestFftsPlusTaskInfo, success_dump_ffts_plus_cmo_ctx) {
   EXPECT_TRUE(davinci_model.data_dumper_.op_list_.empty());
 }
 
+// aclmdlCreateAndGetOpDesc will call GetOpDescInfo on exception occurs, even the L1 exception dump is not enabled.
 TEST_F(UtestFftsPlusTaskInfo, success_dump_ffts_plus_mixaiv_ctx) {
-  gert::GlobalDumper::GetInstance()->SetEnableFlags(
-      gert::BuiltInSubscriberUtil::BuildEnableFlags<gert::DumpType>({gert::DumpType::kExceptionDump}));
+  gert::GlobalDumper::GetInstance()->SetEnableFlags(0UL);  // disable l1 exception
   DavinciModel davinci_model(0, nullptr);
   domi::TaskDef task_def;
   FftsPlusTaskInfo task_info;
@@ -3360,12 +3360,12 @@ TEST_F(UtestFftsPlusTaskInfo, success_dump_ffts_plus_mixaiv_ctx) {
   args[0U].host_addr = g_host;
   args[0U].dev_addr = PtrToValue(g_dev);
   EXPECT_EQ(task_info.Init(task_def, &davinci_model, args), SUCCESS);
+
   task_info.PostProcess(task_def);
   EXPECT_EQ(davinci_model.exception_dumper_.op_desc_info_.size(), 1UL);
   EXPECT_EQ(davinci_model.exception_dumper_.op_desc_info_[0UL].args_size, 48UL);
   task_info.Release();
   EXPECT_FALSE(davinci_model.data_dumper_.op_list_.empty());
-  gert::GlobalDumper::GetInstance()->SetEnableFlags(0UL);
 }
 
 TEST_F(UtestFftsPlusTaskInfo, success_dump_ffts_plus_mixaic_ctx) {

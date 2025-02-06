@@ -5205,17 +5205,15 @@ void DavinciModel::InitExceptionDumpInfo(const OpDescPtr &op_desc, uintptr_t arg
     }
   }
   extra_dump_info.cust_to_relevant_offset_ = cust_to_relevant_offset;
-  extra_dump_info.RecordArgsBefore();
+  if (gert::GlobalDumper::GetInstance()->IsEnable(gert::DumpType::kExceptionDump)) {
+    extra_dump_info.RecordArgsBefore();
+  }
 }
 
 void DavinciModel::SaveFftsExceptionDumpInfo(const domi::FftsPlusCtxDef &ctx_def, const OpDescPtr &op_desc,
                                              const TaskInfo &task_info, const std::pair<uintptr_t, size_t> &args,
                                              const std::map<uint64_t, uint64_t> &cust_to_relevant_offset) {
   if (args.first == 0UL) {
-    return;
-  }
-
-  if (!gert::GlobalDumper::GetInstance()->IsEnable(gert::DumpType::kExceptionDump)) {
     return;
   }
 
@@ -5263,10 +5261,6 @@ bool DavinciModel::OpNeedPrint(const OpDescPtr &op_desc) const {
 }
 
 void DavinciModel::SaveExceptionDumpInfo(const OpDescPtr &op_desc, const TaskInfo &task_info) {
-  if (!gert::GlobalDumper::GetInstance()->IsEnable(gert::DumpType::kExceptionDump)) {
-    return;
-  }
-
   ExtraOpInfo extra_dump_info{};
   InitExceptionDumpInfo(op_desc, task_info.GetArgs(), task_info.GetArgSize(), task_info.GetCustToRelevantOffset(),
                         extra_dump_info);
