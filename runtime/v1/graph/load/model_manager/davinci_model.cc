@@ -178,10 +178,8 @@ void InitMemoryInfo(const OpDescPtr &op_desc, uint64_t &input_mem_size, uint64_t
   weight_mem_size = static_cast<uint64_t>(std::accumulate(weight_size.begin(), weight_size.end(), 0));
 }
 
-MsprofGeTaskType GetProfilingTaskType(const OpDescPtr &op_desc, const domi::TaskDef &task_def) {
-  std::string cube_vector_core_type;
-  if (AttrUtils::GetStr(op_desc, ATTR_NAME_CUBE_VECTOR_CORE_TYPE, cube_vector_core_type) &&
-      cube_vector_core_type == kTaskTypeAiv) {
+MsprofGeTaskType GetProfilingTaskType(const OpDescPtr &op_desc, const domi::TaskDef &task_def, std::string &core_type) {
+  if (AttrUtils::GetStr(op_desc, ATTR_NAME_CUBE_VECTOR_CORE_TYPE, core_type) && core_type == kTaskTypeAiv) {
     return MSPROF_GE_TASK_TYPE_AIV;
   }
 
@@ -4873,12 +4871,13 @@ void DavinciModel::SaveProfilingTaskDescInfo(const OpDescPtr &op_desc, const Tas
     }
   }
 
-  const MsprofGeTaskType task_type = GetProfilingTaskType(op_desc, task_def);
+  std::string core_type;
+  const MsprofGeTaskType task_type = GetProfilingTaskType(op_desc, task_def, core_type);
   if (task_type == MSPROF_GE_TASK_TYPE_INVALID) {
     return;
   }
-  GELOGI("Save task info of op name %s, op type %s, task type %u.",
-         op_desc->GetName().c_str(), op_desc->GetType().c_str(), static_cast<uint32_t>(task_type));
+  GELOGI("Save task info of op name %s, op type %s, task type %u, core type %s.", op_desc->GetName().c_str(),
+         op_desc->GetType().c_str(), static_cast<uint32_t>(task_type), core_type.c_str());
   NodeBasicInfoWrapper node_basic_info{};
   node_basic_info.op_name = op_desc->GetName();
   node_basic_info.op_type = op_desc->GetType();
@@ -4960,10 +4959,8 @@ Status DavinciModel::SaveProfilingInfoByContext(const domi::FftsPlusCtxDef &ctx_
     prof_op_desc = op_desc;
   }
 
-  gert::GlobalProfilingWrapper::BuildContextIdInfo(
-      prof_api.end_time, {ctx_def.context_id()},
-      MsprofGetHashId(ctx_node_basic_info.op_name.c_str(), ctx_node_basic_info.op_name.length()),
-      ctx_node_basic_info.op_name, context_id_infos_);
+  gert::GlobalProfilingWrapper::BuildContextIdInfo(prof_api.end_time, {ctx_def.context_id()},
+                                                   ctx_node_basic_info.op_name, context_id_infos_);
   SaveNodeBasicProfInfo(prof_op_desc, ctx_node_basic_info, prof_api, block_dim, it->second);
   if (!ffts_flag) {
     SaveNodeApiProfInfo(ctx_node_basic_info.op_name, prof_api);
