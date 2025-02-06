@@ -33,6 +33,13 @@ constexpr const char_t *const kEnvNpuCollectPath = "NPU_COLLECT_PATH";
 constexpr const char_t *const kExceptionDumpPath = "NPU_COLLECT_PATH_EXE";
 constexpr const char_t *const kReloadDumpFuncName = "Load";
 constexpr const char_t *const kUnloadDumpFuncName = "Unload";
+
+// exception dump options
+const std::string kDumpExceptionLite = "lite_exception";  // former name of l0 exception dump
+const std::string kDumpExceptionLiteWithShape = "lite_exception_with_shape";
+const std::string kDumpExceptionBrief = "aic_err_brief_dump";    // l0 exception dump
+const std::string kDumpExceptionNorm = "aic_err_norm_dump";      // l1 exception dump
+const std::string kDumpExceptionDetail = "aic_err_detail_dump";  // npu coredump
 }  // namespace
 
 void DumpManager::ExceptionCallback(rtExceptionInfo *const exception_data) {
@@ -190,18 +197,31 @@ bool DumpManager::CheckHasNpuCollectPath() const {
   return false;
 }
 
-bool DumpManager::SetL0ExceptionDump(const DumpConfig &dump_config) const {
-  if ((CheckHasNpuCollectPath()) || (dump_config.dump_exception == kDumpEnable)) {
-    GELOGI("Only do l1 exception dump");
+bool DumpManager::SetExceptionDump(const DumpConfig &dump_config) {
+  if ((CheckHasNpuCollectPath()) || (dump_config.dump_exception == kDumpEnable) ||
+      (dump_config.dump_exception == kDumpExceptionNorm)) {
+    GELOGI("L1 exception dump is enabled");
     diagnoseSwitch::EnableExceptionDump();
     return true;
   }
-  if (dump_config.dump_exception == kLiteExceptionDumpEnable) {
-    GELOGI("Only do l0 exception dump");
+
+  // for npu coredump mode, ge open l0 exception dump
+  if (dump_config.dump_exception == kDumpExceptionDetail) {
+    l0_exception_dump_flag_ = true;
+    diagnoseSwitch::EnableLiteExceptionDump();
+    GELOGI("Npu core exception dump is enabled");
+    return true;
+  }
+
+  if ((dump_config.dump_exception == kDumpExceptionBrief) || (dump_config.dump_exception == kDumpExceptionLite) ||
+      (dump_config.dump_exception == kDumpExceptionLiteWithShape) ||
+      (dump_config.dump_exception == kLiteExceptionDumpEnable)) {
+    l0_exception_dump_flag_ = true;
+    GELOGI("L0 exception dump is enabled");
     diagnoseSwitch::EnableLiteExceptionDump();
     return true;
   }
-  GELOGI("Do not enable exception dump by acl.");
+  GELOGI("exception dump is not enabled.");
   return false;
 }
 
@@ -300,7 +320,7 @@ Status DumpManager::SetDumpConf(const DumpConfig &dump_config) {
     return SUCCESS;
   }
   const bool is_acl_open_before = if_acl_dump_set_;
-  const bool is_exception_dump_open = SetL0ExceptionDump(dump_config);
+  const bool is_exception_dump_open = SetExceptionDump(dump_config);
   SetDumpDebugConf(dump_config, dump_properties);
   GE_CHK_STATUS_RET(SetNormalDumpConf(dump_config, dump_properties), "[Init][DumpConf] failed when dump status is on.");
   if (!is_exception_dump_open) {
