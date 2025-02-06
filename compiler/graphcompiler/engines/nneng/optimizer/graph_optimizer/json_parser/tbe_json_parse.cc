@@ -200,7 +200,7 @@ Status TbeJsonFileParse::ParseTvmBlockDim() {
   if (block_dim == -1) {
     block_dim = 1;
   }
-  FE_LOGD("Op[%s], ParseTvmBlockDim: %d", op_desc_->GetName().c_str(), block_dim);
+  FE_LOGD("Op[%s], ParseTvmBlockDim: %d.", op_desc_->GetName().c_str(), block_dim);
   SetRelatedNodesInt(ge::TVM_ATTR_NAME_BLOCKDIM, block_dim);
   return SUCCESS;
 }
@@ -635,7 +635,7 @@ Status TbeJsonFileParse::ParseOptionalInputMode() {
   if (opt_input_mode.empty()) {
     opt_input_mode = kNoPlaceholder;
   }
-  FE_LOGI("[SubGraphOpt][ParseJson][ParseOptionalInputMode] set attr optionalInputMode[val: %s] for node[%s]",
+  FE_LOGI("[SubGraphOpt][ParseJson][ParseOptionalInputMode] set attr optionalInputMode[val: %s] for node[%s].",
           opt_input_mode.c_str(), op_desc_->GetName().c_str());
   SetRelatedNodesStr(kAttrOptionalInputMode, opt_input_mode);
   if (opt_input_mode == kGenPlaceholder) {
@@ -709,7 +709,7 @@ Status TbeJsonFileParse::ParseDynamicParamMode() {
   if (dy_input_mode.empty()) {
     return SUCCESS;
   }
-  FE_LOGI("[SubGraphOpt][ParseJson][ParseDynamicInputMode] Set attr dynamicInputMode[val: %s] for node[%s]",
+  FE_LOGI("[SubGraphOpt][ParseJson][ParseDynamicInputMode] Set attr dynamicInputMode[val: %s] for node[%s].",
           dy_input_mode.c_str(), op_desc_->GetName().c_str());
   SetRelatedNodesStr(kAttrDynamicParamMode, dy_input_mode);
   return SUCCESS;
@@ -831,7 +831,7 @@ Status TbeJsonFileParse::ParseOpParaSize() {
   }
   int64_t op_para_size = 0;
   (void)json_parser_impl_->ParseJsonAttr(false, kKeyOpParaSize, op_para_size, op_para_size);
-  FE_LOGD("Op[%s] Parse OpParaSize: %ld", op_desc_->GetNamePtr(), op_para_size);
+  FE_LOGD("Op[%s] Parse OpParaSize: %ld.", op_desc_->GetNamePtr(), op_para_size);
   (void)SetRelatedNodesInt(OP_PARA_SIZE, op_para_size);
 
   uint64_t ori_op_para_size = 0;

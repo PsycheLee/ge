@@ -121,7 +121,7 @@ Status GetInputIndexNameMap(const ge::OpDesc &op_desc, const OpKernelInfo &op_ke
   auto input_desc_size = op_desc.GetAllInputsSize();
   for (size_t i = 0; i < input_desc_size; i++) {
     std::string op_desc_input_name = op_desc.GetInputNameByIndex(i);
-    FE_LOGD("Op[name:%s,type:%s] op desc index is %zu, desc name is %s",
+    FE_LOGD("Op[name:%s,type:%s] op desc index is %zu, desc name is %s.",
             op_desc.GetName().c_str(),
             op_desc.GetType().c_str(), i, op_desc_input_name.c_str());
     bool has_found = false;
@@ -170,6 +170,8 @@ Status GetOutputIndexNameMap(const ge::OpDesc &op_desc, const OpKernelInfo &op_k
   }
   for (size_t i = 0; i < op_desc.GetAllOutputsDescSize(); i++) {
     std::string op_desc_output_name = op_desc.GetOutputNameByIndex(i);
+    FE_LOGD("Op[name:%s,type:%s] op desc index is %zu, desc name is %s.",
+            op_desc.GetName().c_str(), op_desc.GetType().c_str(), i, op_desc_output_name.c_str());
     bool has_found = false;
     auto output0_op_kernel_info = output_info[0];
     if (output_size_in_op_kernel == 1 && output_info[0]->GetParamType() == DYNAMIC) {
@@ -257,7 +259,7 @@ bool GetInputOutputNameMap(const ge::NodePtr &node, const OpKernelInfoPtr &op_ke
   }
 
   if (GetOutputIndexNameMap(op_desc, *(op_kernel_info_ptr.get()), output_map) != SUCCESS) {
-    reason.reason = "the outputsin op desc and outputs in op information library are not matched";
+    reason.reason = "the outputs in op desc and outputs in op information library are not matched";
     reason.reason_id = static_cast<uint64_t>(OpNotSupportedReasonID::EN_OUTPUTS_NUM_NOT_MATCH);
     FE_LOGW("[ChkSpt][GetOutputName]Failed to GetOutputIndexNameMap for op %s.", op_desc.GetName().c_str());
     return false;
@@ -323,7 +325,7 @@ Status GetShapeAccordingToFormat(ShapeAndFormat &shape_and_format) {
   shape_and_format.new_shape = shape_and_format.old_shape;
   if (static_cast<ge::Format>(ge::GetPrimaryFormat(shape_and_format.old_format)) ==
       static_cast<ge::Format>(ge::GetPrimaryFormat(shape_and_format.new_format))) {
-    FE_LOGD("Origin formt and formt is same, no need to transfer shape.");
+    FE_LOGD("Origin format and format is same, no need to transfer shape.");
     return SUCCESS;
   }
   if (shape_and_format.old_shape.IsUnknownDimNum()) {
@@ -524,7 +526,7 @@ bool NeedIgnoreOp(const ge::NodePtr &node, const bool use_op_type) {
   bool stc_tiling_depend = false;
   (void)ge::AttrUtils::GetBool(node->GetOpDesc(), kDynamicTilingDependOp, stc_tiling_depend);
   if (stc_to_dyn_soft_sync || stc_tiling_depend) {
-    FE_LOGD("Node [%s] is soft sync or moe op, not support fusion.", node->GetName().c_str());
+    FE_LOGD("Node [%s] is soft sync or stc_tiling_depend op, not support fusion.", node->GetName().c_str());
     return true;
   }
   return false;
@@ -775,7 +777,7 @@ bool GetDimValueByFormatAndShape(const ge::Format &format, const ge::GeShape &sh
   }
 
   if (static_cast<size_t>(dim_index) >= shape.GetDimNum()) {
-    FE_LOGW("Axis index[%u] of format[%s] and axis[%s] shoule be large than shape size[%zu].",
+    FE_LOGW("Axis index[%u] of format[%s] and axis[%s] should be larger than shape size[%zu].",
             dim_index, FormatToStr(format).c_str(), axis.c_str(), shape.GetDimNum());
     return false;
   }
@@ -1257,7 +1259,7 @@ bool IsSingleOpGraphWithCache(ge::ComputeGraph& graph) {
   }
   is_single_flag = IsSingleOpGraph(graph);
   SetIsSingleOpFlag(graph, is_single_flag);
-  FE_LOGD("Graph[%s] true single op flag is %d", graph.GetName().c_str(), is_single_flag);
+  FE_LOGD("Graph[%s] single op flag is %d.", graph.GetName().c_str(), is_single_flag);
   return is_single_flag;
 }
 
@@ -1551,11 +1553,11 @@ Status TilingForSoftSyncOp(const ge::NodePtr &node, PlatFormInfos &platform_info
     FE_CHECK_NOTNULL(temp_tiling_info);
     platform_infos.SetCoreNum(vir_type);
     if (GetRunInfoFromGe(node, platform_infos, temp_tiling_info) != SUCCESS) {
-      FE_LOGE("SoftSyncOp[%s] get runinfo from ge with core_num[%u] failed.", node->GetName().c_str(), vir_type);
+      FE_LOGE("SoftSyncOp[%s] get runinfo from ge with vir_type[%u] failed.", node->GetName().c_str(), vir_type);
       return FAILED;
     }
     if (UpdateTilingResult(tiling_info, temp_tiling_info) != SUCCESS) {
-      FE_LOGE("SoftSyncOp[%s] update tiling result with core_num[%u] failed.", node->GetName().c_str(), vir_type);
+      FE_LOGE("SoftSyncOp[%s] update tiling result with vir_type[%u] failed.", node->GetName().c_str(), vir_type);
       return FAILED;
     }
   }

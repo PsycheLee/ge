@@ -121,7 +121,7 @@ Status FFTSGraphPartition::SetThreadInfo(const ge::NodePtr &node, uint32_t threa
   FFTS_MAKE_SHARED(slice_info_ptr = std::make_shared<ThreadSliceMap>(fftsInfo), return FAILED);
   (void)op_desc_ptr->SetExtAttr(kAttrSgtStructInfo, slice_info_ptr);
 
-  FFTS_LOGD("Set node %s to FFTS+ subgraph Id:%u", node->GetName().c_str(), thread_id);
+  FFTS_LOGD("Set node %s to FFTS+ subgraph id:%u.", node->GetName().c_str(), thread_id);
   (void)ge::AttrUtils::SetInt(op_desc_ptr, ge::ATTR_NAME_THREAD_SCOPE_ID, thread_id);
   (void)ge::AttrUtils::SetBool(op_desc_ptr, kTypeFFTSPlus, true);
   (void)ge::AttrUtils::SetInt(op_desc_ptr, kThreadMode, false);

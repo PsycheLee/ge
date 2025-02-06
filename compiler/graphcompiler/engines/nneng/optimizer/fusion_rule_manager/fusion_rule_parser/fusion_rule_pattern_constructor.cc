@@ -622,7 +622,7 @@ Status FusionRulePatternConstructor::DumpInfo(FusionRulePatternPtr pattern) {
       return INTERNAL_ERROR;
     }
     if (DumpAttr(node) != SUCCESS) {
-      REPORT_FE_ERROR("[GraphOpt][FusionRuleInit][DumpInfo] Dump node:%s input info failed.",
+      REPORT_FE_ERROR("[GraphOpt][FusionRuleInit][DumpInfo] Dump node:%s attr info failed.",
                       node->GetNodeName().c_str());
       return INTERNAL_ERROR;
     }

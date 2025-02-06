@@ -166,7 +166,7 @@ Status FormatDtypeSelectorBase::SaveDynamicFormatDtype(const FormatDtypeInfo &fo
             op_type.c_str(), EXT_DYNAMIC_FORMAT.c_str());
     if (!op_desc->SetExtAttr(EXT_DYNAMIC_FORMAT, format_dtype_info.format_map)) {
       REPORT_FE_ERROR(
-          "[GraphOptJdgInst][SvDymcFmtDty][name %s,type %s]: fail to set the format_map to the attribute  [%s].",
+          "[GraphOptJdgInst][SvDymcFmtDty][name %s,type %s]: fail to set the format_map to the attribute [%s].",
           op_name.c_str(), op_type.c_str(), EXT_DYNAMIC_FORMAT.c_str());
       return FAILED;
     }
@@ -177,7 +177,7 @@ Status FormatDtypeSelectorBase::SaveDynamicFormatDtype(const FormatDtypeInfo &fo
             op_type.c_str(), EXT_DYNAMIC_SUB_FORMAT.c_str());
     if (!op_desc->SetExtAttr(EXT_DYNAMIC_SUB_FORMAT, format_dtype_info.sub_format_map)) {
       REPORT_FE_ERROR(
-          "[GraphOptJdgInst][SvDymcFmtDty][name %s,type %s]: fail to set the sub_format_map to the attribute  [%s].",
+          "[GraphOptJdgInst][SvDymcFmtDty][name %s,type %s]: fail to set the sub_format_map to the attribute [%s].",
           op_name.c_str(), op_type.c_str(), EXT_DYNAMIC_SUB_FORMAT.c_str());
       return FAILED;
     }
@@ -189,7 +189,7 @@ Status FormatDtypeSelectorBase::SaveDynamicFormatDtype(const FormatDtypeInfo &fo
     if (!op_desc->SetExtAttr(EXT_DYNAMIC_DATATYPE, format_dtype_info.data_type_map)) {
       REPORT_FE_ERROR(
           "[GraphOptJdgInst][SvDymcFmtDty][name %s,type %s]: fail to set the data_type_map to the attribute [%s].",
-          op_name.c_str(), op_type.c_str(), EXT_DYNAMIC_FORMAT.c_str());
+          op_name.c_str(), op_type.c_str(), EXT_DYNAMIC_DATATYPE.c_str());
       return FAILED;
     }
   }

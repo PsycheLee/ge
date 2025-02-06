@@ -58,8 +58,8 @@ Status OutDynamicTaskBuilder::FillDynamicDataCtx(const size_t &out_anchor_index,
     RecordNewCtxIdList(data_ctx_id_list, write_back_ctx_id_list, ffts_plus_task_def, context_type, 1);
 
     if (context_id_list.size() != kDynamicWindowSize) {
-      REPORT_FFTS_ERROR("[DataTaskBuilder][GenContextDef][FillDynamicInvalidAndWriteBackCtx] Node: %s context_id_list \
-                        size is not equal to kDynamicWindowSize: %zu", node->GetName().c_str(), kDynamicWindowSize);
+      REPORT_FFTS_ERROR("[DataTaskBuilder][GenContextDef][FillDynamicInvalidAndWriteBackCtx] Node: %s context_id_list "
+                        "size is not equal to kDynamicWindowSize: %zu.", node->GetName().c_str(), kDynamicWindowSize);
       return FAILED;
     }
 

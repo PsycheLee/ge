@@ -884,7 +884,7 @@ Status OpCompiler::PreCompileThreadOp(ge::ComputeGraph &graph, bool &sgt_flag) {
       return SUCCESS;
     }
     sgt_flag = true;
-    FE_LOGD("start to do pre compile thread op, sgt_flag: %d", sgt_flag);
+    FE_LOGD("Start to do pre compile thread op, sgt_flag: %d.", sgt_flag);
     ge::OpDescPtr old_op_desc = ge::AttrUtils::CopyOpDesc(op_desc_ptr);
     FE_CHECK_NOTNULL(old_op_desc);
     string op_name = op_desc_ptr->GetName();
@@ -900,7 +900,7 @@ Status OpCompiler::PreCompileThreadOp(ge::ComputeGraph &graph, bool &sgt_flag) {
     FE_CHECK((slice_info_ptr->input_tensor_slice.size() != slice_info_ptr->output_tensor_slice.size()),
              REPORT_FE_ERROR("[Compile][PreCompThreadOp] Slice input and output size is not equal."), return FAILED);
     auto slice_size = slice_info_ptr->input_tensor_slice.size();
-    FE_LOGD("slice_size: %zu", slice_size);
+    FE_LOGD("slice_size: %zu.", slice_size);
     for (size_t i = 0; i < slice_size; i++) {
       if (i != 0 && i != (slice_size - 1)) {
         continue;
@@ -1015,16 +1015,16 @@ Status OpCompiler::SetMemoryTypeForOutput(const ge::NodePtr &node, const OpKerne
     }
     OpParamType param_type = out_info->GetParamType();
     if (param_type == OpParamType::OPTIONAL) {
-      FE_LOGI("Node[type=%s,name=%s]: success to set the attribute %s to %d for the output %s.", op_type.c_str(),
-              op_name.c_str(), ge::ATTR_NAME_MEMORY_SIZE_CALC_TYPE.c_str(),
-              static_cast<int32_t>(ge::MemorySizeCalcType::ALWAYS_EMPTY),
-              out_info->GetName().c_str());
       auto output_desc_ptr = op_desc->MutableOutputDesc(i);
       if (output_desc_ptr == nullptr) {
         continue;
       }
       (void)ge::AttrUtils::SetInt(output_desc_ptr, ge::ATTR_NAME_MEMORY_SIZE_CALC_TYPE,
                                   static_cast<int64_t>(ge::MemorySizeCalcType::ALWAYS_EMPTY));
+      FE_LOGI("Node[type=%s,name=%s]: success to set the attribute %s to %d for the output %s.", op_type.c_str(),
+              op_name.c_str(), ge::ATTR_NAME_MEMORY_SIZE_CALC_TYPE.c_str(),
+              static_cast<int32_t>(ge::MemorySizeCalcType::ALWAYS_EMPTY),
+              out_info->GetName().c_str());
     }
   }
   return SUCCESS;
@@ -1315,7 +1315,7 @@ Status OpCompiler::CompileOp(ge::ComputeGraph& graph,
 
   ret = ParseJsonAndCompressOp(graph, compile_info.compile_ret_map, nodes_be_compiled);
   if (ret != SUCCESS) {
-    REPORT_FE_ERROR("[SubGraphOpt][Compile][CompOp] AfterCompileOp failed, graph[%s].", graph.GetName().c_str());
+    REPORT_FE_ERROR("[SubGraphOpt][Compile][CompOp] ParseJsonAndCompressOp fail, graph[%s].", graph.GetName().c_str());
     return ret;
   }
 
@@ -1671,11 +1671,11 @@ void OpCompiler::GetNodesNeedRePrcmpl(const Vistor<ge::NodePtr> &all_nodes,
         need_re_compile_scope_id.emplace(scope_id);
         /* fusion nodes will be emplaced into nodes_be_compiled in the following step.
          * Here only count all possible scope-ids. */
-        FE_LOGD("Node %s need re-pe-compile and compile. We need to find all nodes with its scope id %ld.",
+        FE_LOGD("Node %s need re-precompile and compile. We need to find all nodes with its scope id %ld.",
                 node->GetName().c_str(), scope_id);
       } else {
         nodes_be_compiled.emplace_back(node);
-        FE_LOGD("Single Node %s need re-pe-compile and compile.", node->GetName().c_str());
+        FE_LOGD("Single Node %s need re-precompile and compile.", node->GetName().c_str());
       }
     }
   }

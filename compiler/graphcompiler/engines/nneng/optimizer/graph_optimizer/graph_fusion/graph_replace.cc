@@ -163,7 +163,7 @@ Status GraphReplace::ReplaceGraph(vector<GraphMatchResult> &match_results, const
     // Post fusion process, eg. record original name, output anchor map
     PostFusion(match_result, fusion_rule_pattern.GetRuleName());
 
-    FE_LOGD("fusion rule name[%s] No. [%zu] time fusion Success", fusion_rule_pattern.GetRuleName().c_str(), (i + 1));
+    FE_LOGD("Fusion rule name[%s] No.[%zu] time fusion success.", fusion_rule_pattern.GetRuleName().c_str(), (i + 1));
     effect_times++;
   }
   // get effect times

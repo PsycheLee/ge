@@ -53,7 +53,7 @@ Status GraphComm::Initialize() {
 bool GraphComm::IsTuningMode() const {
   std::string build_mode;
   (void)ge::GetContext().GetOption("ge.buildMode", build_mode);
-  FE_LOGD("Get cur build mode:%s", build_mode.c_str());
+  FE_LOGD("Get cur build mode:%s.", build_mode.c_str());
   return (build_mode == "tuning");
 }
 
@@ -79,7 +79,7 @@ Status GraphComm::GetFusionNodeEdgeList(vector<ge::NodePtr> &fus_nodelist,
     int cnt = 0;
     for (auto &in_edge : in_edges) {
       ++cnt;
-      FE_LOGD("Node name = %s, cnt = %d", node->GetName().c_str(), cnt);
+      FE_LOGD("Node name = %s, cnt = %d.", node->GetName().c_str(), cnt);
       graph_comm_impl_ptr_->PutEdgeToFusionDataFlowVec(in_edge, in_edge.second, in_edge.first,
                                                        fus_input_edge_list);
     }
@@ -109,7 +109,7 @@ Status GraphComm::GetFusionNodeEdgeList(vector<ge::NodePtr> &fus_nodelist,
       graph_comm_impl_ptr_->PutEdgeToFusionDataFlowVec(out_edge, out_edge.first, out_edge.second, fus_output_edge_list);
     }
   }
-  FE_LOGD("Get InputListSize:%zu, OutputListSize:%zu", fus_input_edge_list.size(), fus_output_edge_list.size());
+  FE_LOGD("Get InputListSize:%zu, OutputListSize:%zu.", fus_input_edge_list.size(), fus_output_edge_list.size());
   return SUCCESS;
 }
 
@@ -152,7 +152,7 @@ Status GraphComm::GetFusionNodeCtrlEdgeList(vector<ge::NodePtr> &fus_nodelist,
                                                        fus_output_ctrl_edge_list);
     }
   }
-  FE_LOGD("Get InputListSize:%zu, OutputListSize:%zu", fus_input_ctrl_edge_list.size(),
+  FE_LOGD("Get InputListSize:%zu, OutputListSize:%zu.", fus_input_ctrl_edge_list.size(),
           fus_output_ctrl_edge_list.size());
   return SUCCESS;
 }
@@ -273,7 +273,7 @@ Status GraphComm::GetNodeDataFlowMap(
 
       // update old node name and anchor
       (void)flow_map.insert(std::make_pair(node_data.first, anchor_ptr));
-      FE_LOGD("node:%s, idx:%d, type:%d, fusopidx:%zu", node_data.first.c_str(), anchor_idx, map_type, i);
+      FE_LOGD("node:%s, idx:%d, type:%d, fusopidx:%zu.", node_data.first.c_str(), anchor_idx, map_type, i);
     }
     fus_dataflow_list.push_back(flow_map);
   }
@@ -376,7 +376,7 @@ Status GraphComm::CopyOutDataEdges(const ge::NodePtr &src_node,
         // if not find, dst_node is other node in origraph,
         // src_node is output_edge_node, break.
         if (dst_node == nullptr) {
-          FE_LOGD("dstNode not find in fusion_graph. name:%s, type:%s, peer_name:%s, peer_type:%s",
+          FE_LOGD("dstNode not find in fusion_graph. name:%s, type:%s, peer_name:%s, peer_type:%s.",
               node->GetName().c_str(), node->GetType().c_str(), peer_in_anchor->GetOwnerNode()->GetName().c_str(),
               peer_in_anchor->GetOwnerNode()->GetType().c_str());
           break;
@@ -390,7 +390,7 @@ Status GraphComm::CopyOutDataEdges(const ge::NodePtr &src_node,
           return FAILED;
         }
 
-        FE_LOGD("Add Data Edge Success. src_name:%s, dst_name:%s, idx:%d", src_node->GetName().c_str(),
+        FE_LOGD("Add Data Edge Success. src_name:%s, dst_name:%s, idx:%d.", src_node->GetName().c_str(),
                 dst_node->GetName().c_str(), out_anchor->GetIdx());
       }
     }
@@ -407,7 +407,7 @@ Status GraphComm::CopyControlEdges(const ge::NodePtr &src_node,
     if (peer_in_anchor) {
       ge::NodePtr dst_node = fusion_graph->FindNode(peer_in_anchor->GetOwnerNode()->GetName());
       if (dst_node == nullptr) {
-        FE_LOGI("control dst_node not find in fusion_graph. name:%s, type:%s, peer_name:%s, peer_type:%s",
+        FE_LOGI("control dst_node not find in fusion_graph. name:%s, type:%s, peer_name:%s, peer_type:%s.",
             node->GetName().c_str(), node->GetType().c_str(), peer_in_anchor->GetOwnerNode()->GetName().c_str(),
             peer_in_anchor->GetOwnerNode()->GetType().c_str());
         break;
@@ -419,7 +419,7 @@ Status GraphComm::CopyControlEdges(const ge::NodePtr &src_node,
                         node->GetName().c_str(), node->GetType().c_str());
         return FAILED;
       }
-      FE_LOGD("Add Control Edge Success. src_name:%s, dst_name:%s", node->GetName().c_str(),
+      FE_LOGD("Add Control Edge Success. src_name:%s, dst_name:%s.", node->GetName().c_str(),
               dst_node->GetName().c_str());
     }
   }
@@ -911,7 +911,7 @@ Status GraphComm::AddOuterDataEdgeInputs(const vector<fe::FusionDataFlow> &input
   uint32_t index = 0;
   for (auto &input_edge : input_edge_list) {
     if (input_edge.edge.first == nullptr) {
-      FE_LOGD("input_edge.first is null, it means null optional input");
+      FE_LOGD("input_edge.first is null, it means null optional input.");
       continue;
     }
     FE_CHECK(input_edge.edge.second == nullptr, FE_LOGE("input_data_edge.second is null"), return FAILED);
@@ -919,7 +919,7 @@ Status GraphComm::AddOuterDataEdgeInputs(const vector<fe::FusionDataFlow> &input
     std::int32_t fusion_idx = input_edge.edge.second->GetIdx();
     ge::NodePtr src_node = input_edge.edge.first->GetOwnerNode();
     ge::NodePtr fusion_node = input_edge.edge.second->GetOwnerNode();
-    FE_LOGD("srcIdx is %d, fusion_idx is %d. src_node is : %s, fusion_node is : %s.", src_idx, fusion_idx,
+    FE_LOGD("srcIdx is %d, fusion_idx is %d. src_node is %s, fusion_node is %s.", src_idx, fusion_idx,
             src_node->GetName().c_str(), fusion_node->GetName().c_str());
     // add relation: input index of new graph to input index of original graph.
     std::vector<std::string> ffts_node_names{fusion_node->GetName()};
@@ -949,7 +949,7 @@ Status GraphComm::AddOuterCtrlEdgeOutputs(const vector<fe::FusionDataFlow> &outp
 
 Status GraphComm::AddOuterDataEdgeOutputs(const vector<fe::FusionDataFlow> &output_edge_list,
                                           ge::CompleteGraphBuilder &builder) const {
-  FE_LOGD("data edge size is %zu", output_edge_list.size());
+  FE_LOGD("data edge size is %zu.", output_edge_list.size());
   std::map<uint32_t, uint32_t> output_mapping;
   std::unordered_set<ge::AnchorPtr> sub_output;
   uint32_t output_index = 0;
@@ -964,7 +964,7 @@ Status GraphComm::AddOuterDataEdgeOutputs(const vector<fe::FusionDataFlow> &outp
       std::int32_t fusion_idx = output_edge.edge.second->GetIdx();
       ge::NodePtr src_node = output_edge.edge.first->GetOwnerNode();
       ge::NodePtr fusion_node = output_edge.edge.second->GetOwnerNode();
-      FE_LOGD("out src_idx is %d, out fusion_idx is %d. src_node is : %s, fusion_node is : %s",
+      FE_LOGD("out src_idx is %d, out fusion_idx is %d. src_node is %s, fusion_node is %s.",
               src_idx, fusion_idx, src_node->GetName().c_str(), fusion_node->GetName().c_str());
       // add relation: output index of new graph to output index of original graph.
       builder.AddOutput(src_node->GetName(), static_cast<uint32_t>(src_idx));
@@ -999,7 +999,7 @@ Status GraphComm::CreateFunctionOpSubGraph(const ge::NodePtr &function_node,
     sub_graph_name += function_graph_suffix;
   }
 
-  FE_LOGD("Function_node: %s, sub graph name is %s", function_node->GetName().c_str(), sub_graph_name.c_str());
+  FE_LOGD("Function_node: %s, sub graph name is %s.", function_node->GetName().c_str(), sub_graph_name.c_str());
   ge::CompleteGraphBuilder builder(sub_graph_name, false);
 
   for (auto &node : node_vec) {
@@ -1028,7 +1028,7 @@ Status GraphComm::CreateFunctionOpSubGraph(const ge::NodePtr &function_node,
   string err_msg;
   auto sub_graph = builder.Build(status, err_msg);
   if (status != ge::GRAPH_SUCCESS) {
-    REPORT_FE_ERROR("Build graph not success. status is : %u, err_msg is : %s.", status, err_msg.c_str());
+    REPORT_FE_ERROR("Build graph not success. status is %u, err_msg is %s.", status, err_msg.c_str());
     return FAILED;
   }
 
@@ -1069,7 +1069,7 @@ ge::NodePtr GraphComm::TransSingleSubGraph(ge::ComputeGraph &graph, std::vector<
     node_set.emplace(node);
   }
 
-  FE_LOGD("TransSingleSubGraph enter");
+  FE_LOGD("TransSingleSubGraph enter.");
 
   if (GetFusionNodeEdgeList(node_vec, node_set, input_edge_list, output_edge_list) != SUCCESS) {
     FE_LOGE("GetFusionNodeEdgeList failed.");

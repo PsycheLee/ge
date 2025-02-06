@@ -165,7 +165,7 @@ Status DataTaskBuilder::GenAutoDataCtxDef(const ge::NodePtr &node, domi::FftsPlu
     }
 
     curr_num += param_nontail_tail.size();
-    FFTS_LOGD("curr_num is %zu, data_ctx_params size is %zu", curr_num, param_nontail_tail.size());
+    FFTS_LOGD("curr_num is %zu, param_nontail_tail size is %zu.", curr_num, param_nontail_tail.size());
 
     std::vector<std::vector<DataContextParam>> data_ctx_params;
     ThreadSliceMapPtr slice_info_ptr = nullptr;

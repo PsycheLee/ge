@@ -72,7 +72,7 @@ void CountNdInput(const UpdateInfo &update_info, ge::Format &ori_format,
 }
 
 Status PadNDToOtherFormat(const UpdateInfo &update_info, const ge::Format &op_kernel_format, ge::Format &ori_format) {
-  FE_LOGD("Before pad ND to other format, node name: %s, op_kernel_format: %d, orin_format: %d",
+  FE_LOGD("Before pad ND to other format, node name: %s, op_kernel_format: %d, ori_format: %d.",
           update_info.node_ptr->GetName().c_str(), op_kernel_format, ori_format);
   if (op_kernel_format == ge::FORMAT_NC1HWC0 && update_info.is_input &&
       update_info.op_input_or_output_desc.GetOriginFormat() == ge::FORMAT_ND) {
@@ -93,7 +93,7 @@ Status PadNDToOtherFormat(const UpdateInfo &update_info, const ge::Format &op_ke
       }
     }
   }
-  FE_LOGD("After pad ND to other format, node name: %s, op_kernel_format: %d, orin_format: %d",
+  FE_LOGD("After pad ND to other format, node name: %s, op_kernel_format: %d, ori_format: %d.",
           update_info.node_ptr->GetName().c_str(), op_kernel_format, ori_format);
   return SUCCESS;
 }

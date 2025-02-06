@@ -352,7 +352,7 @@ Status FormatDtypeOpCustomizeSelector::ParseJsonStr(const ge::NodePtr &node, con
       vector<ge::DataType> data_type_vec;
       if (ConvertFormatDtype(format_vec_str, sub_format_vec_str, data_type_vec_str,
           format_size_of_first_input_or_output, format_vec, sub_format_vec, data_type_vec) != SUCCESS) {
-        REPORT_FE_ERROR("[GenFormat][ParseFmtJson][Op %s]: tendot %s: fail to convert from json [%s].",
+        REPORT_FE_ERROR("[GenFormat][ParseFmtJson][Op %s], tensor_name %s: fail to convert from json [%s].",
                         op_desc->GetName().c_str(), name_key.c_str(), json_str.c_str());
         return FAILED;
       }

@@ -148,7 +148,7 @@ Status ArgsFormatConstructor::ConstructInArgsDescByOps(const std::vector<std::pa
       dy_ir_idx = ir_index;
       if (range.second == 0 || (range.second > in_num)) {
         // if dynamic is 0 need gen place holder, here need append INPUT desc
-        FE_LOGW("Op[%s]Dy Input[%zu] size[%zu] invalid.", op_desc_->GetNamePtr(), ir_index, range.second);
+        FE_LOGW("Op[%s] Dy Input[%zu] size[%zu] invalid.", op_desc_->GetNamePtr(), ir_index, range.second);
         return FAILED;
       }
       AddDynamicDesc(range, ir_index, true);

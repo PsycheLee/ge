@@ -29,7 +29,7 @@ bool BroadcastProcessFractalZ::CheckPartNonScalarInputs(const FormatProccessInpu
       return false;
     }
     if (input_shape.IsUnknownShape()) {
-      FE_LOGD("The dim_value of the input_shape[%s] is dynaminc.", GetShapeDims(input_shape).c_str());
+      FE_LOGD("The dim_value of the input_shape[%s] is dynamic.", GetShapeDims(input_shape).c_str());
       return false;
     }
     // axis N should be NI aligned
@@ -63,7 +63,7 @@ bool BroadcastProcessFractalZ::CheckAllNonScalarInputs(const FormatProccessArgs 
       return false;
     }
     if (input_shapes[i].IsUnknownShape()) {
-      FE_LOGD("The dim_value of the input_shape[%zu] value[%s] is dynaminc.", i, GetShapeDims(input_shapes[i]).c_str());
+      FE_LOGD("The dim_value of the input_shape[%zu] value[%s] is dynamic.", i, GetShapeDims(input_shapes[i]).c_str());
       return false;
     }
   }

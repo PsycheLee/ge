@@ -31,7 +31,7 @@ bool SplitCToNOptimizer::CheckSplitDim(const ge::OpDescPtr &op_desc) const {
     FE_LOGD("Split_dim[%ld] is negative number, change it to positive.", split_dim);
     split_dim = static_cast<int64_t>(input_orinal_shape_shape.GetDimNum()) + split_dim;
   }
-  FE_LOGD("GetRealSplitDim start node: %s, positive split dim: %ld, input original shape size: %zu",
+  FE_LOGD("GetRealSplitDim start node: %s, positive split dim: %ld, input original shape size: %zu.",
           op_desc->GetName().c_str(), split_dim, input_orinal_shape_shape.GetDimNum());
   return split_dim == 1;
 }
@@ -145,7 +145,7 @@ bool SplitCToNOptimizer::NeedSkip(const ge::ComputeGraph &graph, const ge::NodeP
 }
 
 Status SplitCToNOptimizer::SetFusionVirtualOp(const ge::ComputeGraph &graph) const {
-  FE_LOGD("start to do SplitCToNOptimizer");
+  FE_LOGD("start to do SplitCToNOptimizer.");
   ge::ComputeGraph::Vistor<ge::NodePtr> nodes = graph.GetDirectNode();
   for (auto &node : nodes) {
     ge::OpDescPtr op_desc = node->GetOpDesc();
@@ -154,20 +154,20 @@ Status SplitCToNOptimizer::SetFusionVirtualOp(const ge::ComputeGraph &graph) con
     bool is_no_task = false;
     (void)ge::AttrUtils::GetBool(op_desc, ge::ATTR_NAME_NOTASK, is_no_task);
     if (is_no_task) {
-      FE_LOGD("node:[%s] has been set no_task attribute, need to skip", node_name.c_str());
+      FE_LOGD("node:[%s] has been set no_task attribute, need to skip.", node_name.c_str());
       continue;
     }
     if (NeedSkip(graph, node, op_desc)) {
-      FE_LOGD("node:[%s] need to skip", node_name.c_str());
+      FE_LOGD("node:[%s] need to skip.", node_name.c_str());
       continue;
     }
-    FE_LOGD("node[%s] start to set attribute", node->GetName().c_str());
+    FE_LOGD("node[%s] start to set attribute.", node->GetName().c_str());
     (void)ge::AttrUtils::SetBool(op_desc, ge::ATTR_NAME_NOTASK, true);
     (void)ge::AttrUtils::SetBool(op_desc, ge::ATTR_NAME_NOPADDING_CONTINUOUS_OUTPUT, true);
     (void)ge::AttrUtils::SetBool(op_desc, ge::ATTR_NAME_OUTPUT_REUSE_INPUT, true);
     (void)ge::AttrUtils::SetInt(op_desc, ge::ATTR_NAME_REUSE_INPUT_ON_DIM_INDEX, 0);
   }
-  FE_LOGD("end to do SplitCToNOptimizer");
+  FE_LOGD("end to do SplitCToNOptimizer.");
   return fe::SUCCESS;
 }
 }

@@ -97,7 +97,7 @@ Status HeavyFormatSelector::CalcFormatScore(const ge::OpDesc::Vistor<ge::GeTenso
     if (format_dtype_querier_ptr_->GetSupportFormatSubFormat(op_kernel_info_ptr, tensor_info, node,
                                                              kernel_formats, kernel_sub_formats,
                                                              real_sub_format) != SUCCESS) {
-      REPORT_FE_ERROR("[GraphOptJdgInst][FmtPropagate][CalFmtScore] Failed to get format ans sub_format for node %s.",
+      REPORT_FE_ERROR("[GraphOptJdgInst][FmtPropagate][CalFmtScore] Failed to get sub_format for node %s.",
                       op_desc_ptr->GetName().c_str());
       return FAILED;
     }
@@ -223,7 +223,7 @@ Status HeavyFormatSelector::Match(const OpKernelInfoPtr &op_kernel_info_ptr,
   for (size_t index = 0; index < all_tensors.size(); ++index) {
     auto &tensor = all_tensors.at(index);
     if (index >= input_and_output_kernel_[in_or_out].size()) {
-      FE_LOGW("Output tensor index %zu is larger than kernel size %zu. %s", index,
+      FE_LOGW("Output tensor index %zu is larger than kernel size %zu. Op %s.", index,
               input_and_output_kernel_[in_or_out].size(), op_desc_ptr->GetName().c_str());
       return FAILED;
     }
@@ -276,7 +276,7 @@ Status HeavyFormatSelector::MatchDtypeForAllInputAndOutput(const OpKernelInfoPtr
     return ret;
   }
 
-  FE_LOGD("After matching dtype, matched index is %s for node %s",
+  FE_LOGD("After matching dtype, matched index is %s for node %s.",
           StringUtils::IntegerVecToString(matched_index_).c_str(),
           current_node->GetName().c_str());
   return SUCCESS;
@@ -319,14 +319,14 @@ Status HeavyFormatSelector::SearchHeavyFormatInKernel(const OpKernelInfoPtr &op_
   InputOrOutputInfoPtr input_or_output_info;
   if (heavy_format_info.is_input) {
     if (static_cast<size_t>(heavy_format_info.anchor_index) >= input_and_output_kernel_[INPUT_INDEX].size()) {
-      FE_LOGW("Input tensor idx %u is larger than kernel size %zu. %s", heavy_format_info.anchor_index,
+      FE_LOGW("Input tensor idx %u is larger than kernel size %zu. Op %s.", heavy_format_info.anchor_index,
               input_and_output_kernel_[INPUT_INDEX].size(), op_desc_ptr->GetName().c_str());
       return FAILED;
     }
     input_or_output_info = input_and_output_kernel_[INPUT_INDEX].at(heavy_format_info.anchor_index);
   } else {
     if (static_cast<size_t>(heavy_format_info.anchor_index) >= input_and_output_kernel_[OUTPUT_INDEX].size()) {
-      FE_LOGW("Output tensor idx %u is larger than kernel size %zu. %s", heavy_format_info.anchor_index,
+      FE_LOGW("Output tensor idx %u is larger than kernel size %zu. Op %s.", heavy_format_info.anchor_index,
               input_and_output_kernel_[OUTPUT_INDEX].size(), op_desc_ptr->GetName().c_str());
       return FAILED;
     }
@@ -357,7 +357,7 @@ Status HeavyFormatSelector::SearchHeavyFormatInKernel(const OpKernelInfoPtr &op_
     }
   }
 
-  FE_LOGD("Format index %s is qualified for node %s",
+  FE_LOGD("Format index %s is qualified for node %s.",
           StringUtils::IntegerVecToString(matched_index_).c_str(), op_desc_ptr->GetName().c_str());
   return SUCCESS;
 }

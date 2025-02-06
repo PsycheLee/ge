@@ -113,7 +113,7 @@ Status TensorComputeUtil::CalcTensorSize(ge::GeTensorDesc &tensor_desc, int64_t 
 
   int64_t element_cnt;
   if (GetElementCountByMultiply(tensor_desc, element_cnt) != SUCCESS) {
-    REPORT_FE_ERROR("[SubGraphOpt][CalcTensorSize] Fail to calculate tensor size.");
+    REPORT_FE_ERROR("[SubGraphOpt][CalcTensorSize] Fail to get element count.");
     return FAILED;
   }
   ge::DataType data_type = tensor_desc.GetDataType();

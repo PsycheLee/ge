@@ -402,7 +402,7 @@ Status FuzzyGeneralize::CorrectCAxisByOriginalFormat(const ge::Format &origin_fo
     std::vector<std::pair<int64_t, int64_t>> range;
     (void)tensor_desc->GetOriginShapeRange(range);
     ge::GeShape shape = tensor_desc->GetOriginShape();
-    FE_LOGD("[GraphOpt][Prepare][Generalize] Before corrent C axis, c_idx[%zu], ori_shape[%s], shape[%s], range[%s].",
+    FE_LOGD("[GraphOpt][Prepare][Generalize] Before correct C axis, c_idx[%zu], ori_shape[%s], shape[%s], range[%s].",
             c_idx, ShapeToString(ori_shape.GetDims()).c_str(), ShapeToString(shape.GetDims()).c_str(),
             RangeToString(range).c_str());
     if (c_idx >= range.size()) {
@@ -419,10 +419,10 @@ Status FuzzyGeneralize::CorrectCAxisByOriginalFormat(const ge::Format &origin_fo
     (void)tensor_desc->SetOriginShapeRange(range);
     ge::GeTensorDescPtr out_tensor_desc = input_node->GetOpDesc()->MutableOutputDesc(0);
     UpdateTensorDesc(tensor_desc, out_tensor_desc);
-    FE_LOGD("[GraphOpt][Prepare][Generalize] After corrent C axis, shape is %s, range is %s.",
+    FE_LOGD("[GraphOpt][Prepare][Generalize] After correct C axis, shape is %s, range is %s.",
             ShapeToString(shape.GetDims()).c_str(), RangeToString(range).c_str());
   } else {
-    FE_LOGW("[GraphOpt][Prepare][Generalize] format size of node[%s] is bigger then 4.", input_node->GetNamePtr());
+    FE_LOGW("[GraphOpt][Prepare][Generalize] format size of node[%s] is bigger than 4.", input_node->GetNamePtr());
     return FAILED;
   }
 
@@ -816,7 +816,7 @@ Status FuzzyGeneralize::GeneralizeGraph(ge::ComputeGraph &graph) {
   ret = InitOriginalGraphInfos(graph);
   if (ret != SUCCESS) {
     FE_LOGW(
-        "[GraphOpt][Prepare][InitOriginalGraphInfos] Graph[%s]: fail to initiazlize range_decent infos.",
+        "[GraphOpt][Prepare][InitOriginalGraphInfos] Graph[%s]: fail to initialize range_decent infos.",
         graph_name.c_str());
     return FAILED;
   }
@@ -884,7 +884,7 @@ Status FuzzyGeneralize::CalDecentSteps(const ge::NodePtr &external_node, const g
     } else {
       step_temp = static_cast<double>(shape_range[idx].second - shape_dim) / static_cast<double>(TOTAL_DECENT_TIMES);
     }
-    FE_LOGD("[GraphOpt][Prepare][CalDecentSteps]idx %zu, %lf.", idx, step_temp);
+    FE_LOGD("[GraphOpt][Prepare][CalDecentSteps]idx %zu, step_temp %lf.", idx, step_temp);
     decent_steps_[op_name].emplace_back(step_temp);
   }
 
@@ -1051,7 +1051,7 @@ Status FuzzyGeneralize::GraphPreprocessing(const ge::ComputeGraph &graph,
     NodeGeneralInfoPtr node_info_ptr = nullptr;
     node_ptr->GetOpDesc()->DelAttr(ATTR_NAME_UNKNOWN_SHAPE);
     FE_MAKE_SHARED(node_info_ptr = std::make_shared<NodeGeneralInfo>(node_info), return FAILED);
-    FE_LOGD("[GraphOpt][Prepare][GraphPreprocessing] Ready to process current node[%s], .",
+    FE_LOGD("[GraphOpt][Prepare][GraphPreprocessing] Ready to process current node[%s].",
             node_ptr->GetName().c_str());
 
     if (CheckIsExternalNode(node_ptr)) {
@@ -1067,7 +1067,7 @@ Status FuzzyGeneralize::GraphPreprocessing(const ge::ComputeGraph &graph,
 
     if (GetCurNodeInfo(node_ptr, op_store_adapter, node_info_ptr) != SUCCESS) {
       FE_LOGW(
-          "[GraphOpt][Prepare][GraphPreprocessing] Graph[%s]: fail to get current node[%s] info .",
+          "[GraphOpt][Prepare][GraphPreprocessing] Graph[%s]: fail to get current node[%s] info.",
           graph.GetName().c_str(), node_ptr->GetName().c_str());
       return FAILED;
     }

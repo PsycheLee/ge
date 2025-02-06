@@ -69,7 +69,7 @@ int64_t GetMicroSecondTime() {
 void LogErrorMessage(std::string error_code, const std::map<std::string, std::string> &args_map) {
   int result = ErrorManager::GetInstance().ReportErrMessage(error_code, args_map);
 
-  FFTS_LOGE_IF(result != 0, "Faild to call ErrorManager::GetInstance(). ReportErrMessage");
+  FFTS_LOGE_IF(result != 0, "Faild to call ErrorManager::GetInstance().ReportErrMessage.");
 }
 
 std::string RealPath(const std::string &path) {
@@ -78,7 +78,7 @@ std::string RealPath(const std::string &path) {
     return "";
   }
   if (path.size() >= PATH_MAX) {
-    FFTS_LOGI("file path %s is too long! ", path.c_str());
+    FFTS_LOGI("file path %s is too long!", path.c_str());
     return "";
   }
 
@@ -189,7 +189,7 @@ bool IsPhonyOp(const ge::OpDescPtr &op_desc_ptr) {
 Status IsNoEdge(const ge::NodePtr &parant_node, const ge::NodePtr &child_node) {
   for (auto &out_node : parant_node->GetOutAllNodes()) {
     if (out_node == child_node) {
-       FFTS_LOGD("out_node %s, child_node:%s,  success",
+       FFTS_LOGD("out_node %s, child_node:%s.",
                  out_node->GetOpDesc()->GetName().c_str(), child_node->GetOpDesc()->GetName().c_str());
       return false;
     }
@@ -340,7 +340,7 @@ void PrintNode(const ge::NodePtr &node) {
   if (node == nullptr) {
     return;
   }
-  FFTS_LOGD("Node name = %s, type  = %s", node->GetName().c_str(), node->GetType().c_str());
+  FFTS_LOGD("Node name = %s, type = %s.", node->GetName().c_str(), node->GetType().c_str());
   FFTS_LOGD("===============================printcurrentnode end=================================");
 }
 
@@ -353,7 +353,7 @@ void PrintNodeAttrExtNode(const ge::NodePtr &node, std::string attrname) {
     return;
   }
   ge::OpDescPtr op_desc = node->GetOpDesc();
-  FFTS_LOGD("Node name = %s, type  = %s attrname = %s", node->GetName().c_str(), node->GetType().c_str(),
+  FFTS_LOGD("Node name = %s, type = %s attrname = %s.", node->GetName().c_str(), node->GetType().c_str(),
             attrname.c_str());
   ge::NodePtr attrnode = nullptr;
   attrnode = op_desc->TryGetExtAttr(attrname, attrnode);
@@ -374,7 +374,7 @@ void PrintNodeAttrExtNodes(const ge::NodePtr &node, std::string attrname) {
     return;
   }
   ge::OpDescPtr op_desc = node->GetOpDesc();
-  FFTS_LOGD("Node name = %s, type  = %s attrname = %s", node->GetName().c_str(), node->GetType().c_str(),
+  FFTS_LOGD("Node name = %s, type = %s attrname = %s.", node->GetName().c_str(), node->GetType().c_str(),
             attrname.c_str());
   std::shared_ptr<std::vector<ge::NodePtr>> attrnodes = nullptr;
   attrnodes = op_desc->TryGetExtAttr(attrname, attrnodes);
@@ -395,7 +395,7 @@ Status UnfoldPartionCallOnlyOneDepth(ge::ComputeGraph& graph, const std::string 
     if (node->GetType() != node_type) {
       continue;
     }
-    FFTS_LOGD("UnfoldPartionCallOnlyOneDepth node_name  = %s", node->GetName().c_str());
+    FFTS_LOGD("UnfoldPartionCallOnlyOneDepth node_name = %s.", node->GetName().c_str());
     auto func_graph = node->GetOwnerComputeGraph();
     FFTS_CHECK_NOTNULL(func_graph);
     ge::ComputeGraphPtr src_graph = func_graph->TryGetExtAttr("part_src_graph", ge::ComputeGraphPtr());

@@ -76,9 +76,9 @@ bool CheckTwoDimsEquivalent(const std::vector<int64_t> &dims1, const std::vector
   if (dims1 == dims2) {
     return true;
   } else if (op_type == TRANSDATA) {
-    FE_LOGD("Check two Transdata equivalent. Dims1 = %s, dims2 = %s", StringUtils::IntegerVecToString(dims1).c_str(),
+    FE_LOGD("Check two Transdata equivalent. Dims1 = %s, dims2 = %s.", StringUtils::IntegerVecToString(dims1).c_str(),
             StringUtils::IntegerVecToString(dims2).c_str());
-    FE_LOGD("Original format = %u and original dtype = %u", original_format, original_data_type);
+    FE_LOGD("Original format = %u and original dtype = %u.", original_format, original_data_type);
     size_t size_of_dims1 = dims1.size();
     size_t size_of_dims2 = dims2.size();
     size_t axis_c_unsigned;
@@ -374,7 +374,7 @@ Status TransNodeMerging::MergeAllTransOps(ge::ComputeGraph &fused_graph,
     }
 
     if (!IsTransOpType(node->GetOpDesc()->GetType())) {
-      FE_LOGD("Merge trans op from normal op[%s, %s] backwards", node->GetNamePtr(), node->GetTypePtr());
+      FE_LOGD("Merge trans op from normal op[%s, %s] backwards.", node->GetNamePtr(), node->GetTypePtr());
       for (auto &in_anchor : node->GetAllInDataAnchors()) {
         if (in_anchor == nullptr || in_anchor->GetPeerOutAnchor() == nullptr ||
             in_anchor->GetPeerOutAnchor()->GetOwnerNode() == nullptr) {

@@ -56,7 +56,7 @@ Status OpCompilerNormal::PreCompileProcess(ge::ComputeGraph& graph, bool &sgt_fl
                     graph.GetName().c_str());
     return ret;
   }
-  FE_LOGI("Finish PreCompileProcess graph %s. Ffts sgt flag is %u", graph.GetName().c_str(), sgt_flag);
+  FE_LOGI("Finish PreCompileProcess graph %s. Ffts sgt flag is %u.", graph.GetName().c_str(), sgt_flag);
   return SUCCESS;
 }
 
@@ -106,7 +106,7 @@ Status OpCompilerNormal::RunCompileProcess(ge::ComputeGraph& graph) {
   /* Compile first to get a completely same graph as tuinng step which will lead us find
    * a optimization strategy. */
   FE_LOGD("Compile op to ensure the whole graph successfully compiled.");
-  FE_LOGD("Total size is [%zu]", nodes_be_compiled.size());
+  FE_LOGD("Nodes_be_compiled total size is [%zu].", nodes_be_compiled.size());
   ret = CompileOpOnly(compile_info);
   if (ret != SUCCESS) {
     return ret;
@@ -127,7 +127,7 @@ Status OpCompilerNormal::RunCompileProcess(ge::ComputeGraph& graph) {
       return FAILED;
     }
   }
-  FE_LOGD("Finish optimizing the graph[%s] by lxfusion. LxFusion optimize result[%d]",
+  FE_LOGD("Finish optimizing the graph[%s] by lxfusion. LxFusion optimize result[%d].",
           graph.GetName().c_str(), static_cast<int32_t>(buffer_ret));
   // pre compile op which l1fusion or l2fusion changed
   compile_info.compile_strategy = CompileStrategy::COMPILE_STRATEGY_OP_SPEC;

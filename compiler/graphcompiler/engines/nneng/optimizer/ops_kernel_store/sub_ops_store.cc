@@ -81,7 +81,7 @@ void SubOpsStore::SetSubStoreInfo(const FEOpsStoreInfo &sub_store_info) { sub_st
 
 Status SubOpsStore::InitializeSubStore() {
   if (init_flag_) {
-    FE_LOGD("SubOpsStore has already been initialized,directly return.");
+    FE_LOGD("SubOpsStore has already been initialized, directly return.");
     return SUCCESS;
   }
 
@@ -100,7 +100,7 @@ Status SubOpsStore::InitializeSubStore() {
 Status SubOpsStore::FinalizeSubStore() {
   FE_LOGD("Finalizing the SubOpsKernelInfoStore begin.");
   if (!init_flag_) {
-    FE_LOGD("SubOpsStore has not been initialized, Finalize is not allowed,directly return.");
+    FE_LOGD("SubOpsStore has not been initialized, Finalize is not allowed, directly return.");
     return SUCCESS;
   }
 
@@ -323,7 +323,7 @@ bool SubOpsStore::CheckFormatSupported(const ge::NodePtr &node, ge::ConstGeTenso
     return true;
   }
 
-  FE_LOGD("The format in tensor [named %s, index %u] of node %s is %s",
+  FE_LOGD("The format in tensor [named %s, index %u] of node %s is %s.",
           input_or_output_info_ptr->GetName().c_str(), tensor_index,
           node->GetName().c_str(), FormatToStr(desc_format).c_str());
   for (auto &op_info_format : support_formats) {
@@ -368,7 +368,7 @@ bool SubOpsStore::CheckSubformatSupported(const ge::NodePtr &node, int64_t group
     return true;
   }
   uint32_t tensor_index = input_or_output_info_ptr->GetIndex();
-  FE_LOGD("[ChkSpt][FEChk][ChkSubfmtSpt] The subformat support in tensor [named %s, index %u] of node %s is %s",
+  FE_LOGD("[ChkSpt][FEChk][ChkSubfmtSpt] The subformat support in tensor [named %s, index %u] of node %s is %s.",
           input_or_output_info_ptr->GetName().c_str(), tensor_index, node->GetName().c_str(),
           StringUtils::IntegerVecToString(support_sub_format_vec).c_str());
   if (std::find(support_sub_format_vec.begin(), support_sub_format_vec.end(), static_cast<uint32_t>(groups)) ==
@@ -537,7 +537,7 @@ bool SubOpsStore::CheckAttrSupport(const ge::NodePtr &node, const OpKernelInfo &
   // get all attributes information from op kernel
   const vector<AttrInfoPtr> &attrs_info = op_kernel_info.GetVecAttrInfo();
   if (attrs_info.empty()) {
-    FE_LOGD("The Op: [%s] contains no Attritbue.", op_desc.GetName().c_str());
+    FE_LOGD("The Op: [%s] contains no attribute.", op_desc.GetName().c_str());
     return true;
   }
 
@@ -644,17 +644,19 @@ bool SubOpsStore::CheckAllTensorsParamType(const ge::NodePtr &node, bool is_inpu
       }
     }
     if ((tensor_info->GetParamType() == REQUIRED) && (counter != 1)) {
-      reason_oss << "the quantity of required input[" << tensor_info->GetName() << "] is not one";
+      reason_oss << "the quantity of required " << IS_INPUT_TO_STRING(is_input);
+      reason_oss <<  "[" << tensor_info->GetName() << "] is not one";
       reason = reason_oss.str();
-      FE_LOGD("%s [%d] which named [%s] is required but its quantity is [%d] instead of 1. node is [%s] [%s])",
+      FE_LOGD("%s [%d] which named [%s] is required but its quantity is [%d] instead of 1. node is [%s] [%s].",
               IS_INPUT_TO_STRING(is_input), index, tensor_info->GetName().c_str(), counter, op_desc.GetName().c_str(),
               op_desc.GetType().c_str());
       return false;
     }
     if ((tensor_info->GetParamType() == DYNAMIC) && (counter == 0)) {
-      reason_oss << "the quantity of dynamic input[" << tensor_info->GetName() << "] should be larger than zero";
+      reason_oss << "the quantity of dynamic " << IS_INPUT_TO_STRING(is_input);
+      reason_oss << "[" << tensor_info->GetName() << "] should be larger than zero";
       reason = reason_oss.str();
-      FE_LOGD("%s [%d] which named [%s] is dynamic but its quantity is 0 (should be larger than 0). node is [%s] [%s])",
+      FE_LOGD("%s [%d] which named [%s] is dynamic but its quantity is 0 (should be larger than 0). node is [%s] [%s]",
               IS_INPUT_TO_STRING(is_input), index, tensor_info->GetName().c_str(), op_desc.GetName().c_str(),
               op_desc.GetType().c_str());
       return false;
@@ -900,7 +902,7 @@ bool SubOpsStore::CheckSingleTensorSupportedAccurateMode(const ge::NodePtr &node
     reason_oss << "the detail info of " << input_or_output << " [" << name
                << "] of this op is not found in op information library";
     info.reason = reason_oss.str();
-    FE_LOGW("Get %s kernel info of Op (name [%s] type [%s] not success!", input_or_output.c_str(),
+    FE_LOGW("Get %s kernel info of Op (name [%s] type [%s]) not success!", input_or_output.c_str(),
             op_desc.GetName().c_str(), op_desc.GetType().c_str());
     return false;
   }

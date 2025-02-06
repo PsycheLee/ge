@@ -353,7 +353,7 @@ Status TbeJsonFileParseImpl::ParseTvmJsonList(std::vector<KeyJsonList> &json_lis
 *  @return  SUCCESS or FAILED
 */
 Status TbeJsonFileParseImpl::Initialize(const std::string &json_file_path) {
-  FE_LOGD("Start to parse op_json_file %s", json_file_path.c_str());
+  FE_LOGD("Start to parse op_json_file %s.", json_file_path.c_str());
   if (ReadJsonFile(json_file_path, json_handle_) != SUCCESS) {
     FE_LOGE("ReadJsonFile failed.");
     return FAILED;
@@ -404,7 +404,7 @@ Status TbeJsonFileParseImpl::ParseTvmTaskRatio(int32_t &cube_ratio, int32_t &vec
   if (task_ratio.empty()) {
     return SUCCESS;
   }
-  FE_LOGD("Parse TvmTaskRatio:[%s]", task_ratio.c_str());
+  FE_LOGD("Parse TvmTaskRatio:[%s].", task_ratio.c_str());
   if (task_ratio == kDynRatioTilingKey) {
     dyn_ratio = true;
     cube_ratio = kTmpMixRation;

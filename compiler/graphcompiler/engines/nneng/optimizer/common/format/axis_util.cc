@@ -161,7 +161,7 @@ Status AxisUtil::GetOriginAxisAttribute(const ge::OpDesc& op_desc, const ge::GeS
     if (axis_index_vec[i] < 0) {
         axis_index_vec[i] = axis_index_vec[i] + shape.GetDimNum();
     }
-    FE_LOGD("Reduce op [%s] axis value is : %ld.", op_desc.GetName().c_str(), axis_index_vec[i]);
+    FE_LOGD("Reduce op [%s] axis value is %ld.", op_desc.GetName().c_str(), axis_index_vec[i]);
   }
   return SUCCESS;
 }

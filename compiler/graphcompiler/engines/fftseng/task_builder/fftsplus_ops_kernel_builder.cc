@@ -215,7 +215,7 @@ Status FFTSPlusOpsKernelBuilder::InitLibPath() {
     lib_path_ = RealPath(so_path);
     int32_t pos = lib_path_.rfind('/');
     if (pos < 0) {
-      REPORT_FFTS_ERROR("[FFTSPlusOpsKernelBuilder][Init][InitLibPath] The path of so file dose not contain /.");
+      REPORT_FFTS_ERROR("[FFTSPlusOpsKernelBuilder][Init][InitLibPath] The path of so file does not contain /.");
       return FAILED;
     }
 
@@ -1039,7 +1039,7 @@ Status FFTSPlusOpsKernelBuilder::GenerateTask(const ge::Node &node, ge::RunConte
   if (status != SUCCESS) {
     return status;
   }
-  FFTS_LOGD("FFTSPlusOpsKernelBuilder GenerateTask node name:%s, node type:%s, readynum:%lu, totalnumber:%lu",
+  FFTS_LOGD("FFTSPlusOpsKernelBuilder GenerateTask node name:%s, node type:%s, readynum:%lu, totalnumber:%lu.",
             node.GetName().c_str(), node.GetType().c_str(), ready_context_num, total_context_number);
   status = base_mode_ptr->GenSubGraphTaskDef(memset_nodes, sub_graph_nodes, task_def);
   if (status != SUCCESS) {
@@ -1047,8 +1047,8 @@ Status FFTSPlusOpsKernelBuilder::GenerateTask(const ge::Node &node, ge::RunConte
               node.GetName().c_str(), node.GetType().c_str(), status);
     return status;
   }
-  FFTS_LOGD("FFTSPlusOpsKernelBuilder After GenSubGraphTaskDef node name:%s, node type:%s, readynum:%lu,"
-      "totalnumber:%lu", node.GetName().c_str(), node.GetType().c_str(), ready_context_num, total_context_number);
+  FFTS_LOGD("FFTSPlusOpsKernelBuilder After GenSubGraphTaskDef node name:%s, node type:%s, readynum:%lu, "
+      "totalnumber:%lu.", node.GetName().c_str(), node.GetType().c_str(), ready_context_num, total_context_number);
 
   status = TimelineLayoutOptimize(ready_context_num, node, task_def);
   if (status != SUCCESS) {
@@ -1083,7 +1083,7 @@ Status FFTSPlusOpsKernelBuilder::GenerateTask(const ge::Node &node, ge::RunConte
   ffts_plus_task_def->set_op_index(op_desc->GetId());
   task_def_real->set_stream_id(op_desc->GetStreamId());
   task_defs.push_back(*task_def_real);
-  FFTS_LOGD("FFTSPlusOpsKernelBuilder GenerateTask node name:%s,type:%s, id:%ld, readynum:%lu, stream:%ld success",
+  FFTS_LOGD("FFTSPlusOpsKernelBuilder GenerateTask node name:%s, type:%s, id:%ld, readynum:%lu, stream:%ld success.",
       node.GetName().c_str(), node.GetType().c_str(), op_desc->GetId(), ready_context_num, op_desc->GetStreamId());
   if (GenerateExtTask(node, context, task_defs) != SUCCESS) {
     return FAILED;
@@ -1170,7 +1170,7 @@ Status FFTSPlusOpsKernelBuilder::GenSubGraphSqeDef(domi::TaskDef &task_def, cons
   domi::FftsPlusSqeDef* ffts_plus_sqe = ffts_plus_task_def->mutable_ffts_plus_sqe();
   FFTS_CHECK_NOTNULL(ffts_plus_sqe);
   for (size_t i = 0; i < gen_ctx_size; i++) {
-    FFTS_LOGD("Gen subGraph [%s] sqe def, context_id: %zu, context: %s .",
+    FFTS_LOGD("Gen subGraph [%s] sqe def, context_id: %zu, context: %s.",
         ConvSqeTypeToStr(ffts_plus_task_def->mutable_ffts_plus_ctx(static_cast<int>(i))->context_type()).c_str(),
         i, ffts_plus_task_def->mutable_ffts_plus_ctx(static_cast<int>(i))->DebugString().c_str());
   }

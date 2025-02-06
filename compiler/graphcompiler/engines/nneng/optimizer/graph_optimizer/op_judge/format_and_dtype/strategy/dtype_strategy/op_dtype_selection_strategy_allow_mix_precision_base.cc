@@ -57,7 +57,7 @@ bool OpDtypeSelectionStrategyAllowMixPrecisionBase::IsOpFp16Bf16Fp32Cast(const g
         return true;
       }
     }
-    FE_LOGD("Father of %s is BLACK Cast", cur_op_desc_ptr->GetName().c_str());
+    FE_LOGD("Father of %s is BLACK Cast.", cur_op_desc_ptr->GetName().c_str());
   }
   return false;
 }
@@ -127,7 +127,7 @@ Status OpDtypeSelectionStrategyAllowMixPrecisionBase::RunForOpInWhiteList(Format
     if (ret != SUCCESS) {
       /* We allow the node in white list using fp32, so here we just report
        * a warning log and return success. */
-      FE_LOGW("[GraphOpt][DtypeJdg][MixedPrecision%s][Op %s type %s]is in white list but it doesn't support %s!",
+      FE_LOGW("[GraphOpt][DtypeJdg][MixedPrecision%s][Op %s type %s] is in white list but it doesn't support %s!",
               mix_precision_type_.c_str(), cur_op_desc_ptr->GetName().c_str(), cur_op_desc_ptr->GetType().c_str(),
               mix_precision_type_.c_str());
       return SUCCESS;

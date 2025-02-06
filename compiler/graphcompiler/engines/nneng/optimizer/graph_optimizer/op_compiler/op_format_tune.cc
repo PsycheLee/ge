@@ -35,7 +35,7 @@ Status OpCompilerFormatTune::SetTuneFormatReq(ge::ComputeGraph& graph) {
   if (aoe_type.find("op_format") == std::string::npos) {
     return SUCCESS;
   }
-  FE_LOGD("Start to get format solutionspace");
+  FE_LOGD("Start to get format solutionspace.");
   auto nodes = graph.GetDirectNode();
   for (auto &node : nodes) {
     if (IsRootGraphData(node->GetType()) || node->GetType() == CONSTANT || node->GetType() == CONSTANTOP ||
@@ -87,7 +87,7 @@ bool OpCompilerFormatTune::HasTuneFormatSwitch(const ge::NodePtr &node, const Op
       return false;
     }
     if (input_infos.at(input_info_index)->GetTuneFormatSwitch()) {
-      FE_LOGD("node[%s] input[%zu] need tuneformat", node->GetName().c_str(), input_info_index);
+      FE_LOGD("node[%s] input[%zu] need tuneformat.", node->GetName().c_str(), input_info_index);
       input_tuneformat_index_vec.emplace_back(input_info_index);
     }
   }
@@ -97,7 +97,7 @@ bool OpCompilerFormatTune::HasTuneFormatSwitch(const ge::NodePtr &node, const Op
       return false;
     }
     if (output_infos.at(output_info_index)->GetTuneFormatSwitch()) {
-      FE_LOGD("node[%s] output[%zu] need tuneformat", node->GetName().c_str(), output_info_index);
+      FE_LOGD("node[%s] output[%zu] need tuneformat.", node->GetName().c_str(), output_info_index);
               output_tuneformat_index_vec.emplace_back(output_info_index);
     }
   }
@@ -349,7 +349,7 @@ Status OpCompilerFormatTune::GetFormatTuneKnowledge(ge::NodePtr &node, nlohmann:
 }
 
 Status OpCompilerFormatTune::UpdataFormatAndShapeByFormatTune(FormatTuneInfo &fomat_tune_info) {
-  FE_LOGD("Start UpdataFormatAndShapeByFormatTune");
+  FE_LOGD("Start UpdataFormatAndShapeByFormatTune.");
   ge::OpDescPtr op_desc = fomat_tune_info.node->GetOpDesc();
   FE_CHECK_NOTNULL(op_desc);
   OpKernelInfoPtr op_kernel_info_ptr =

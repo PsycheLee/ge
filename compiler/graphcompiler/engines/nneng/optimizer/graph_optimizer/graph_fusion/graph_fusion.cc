@@ -234,7 +234,7 @@ Status GetPeerInTransdata(ge::ComputeGraph &graph, const ge::NodePtr &cast, cons
     FE_CHECK(peer_in_trans == nullptr, FE_LOGW("Cast %s's peer input is null.", cast_name.c_str()), return FAILED);
 
     if (peer_in_trans->GetType() != TRANSDATA) {
-      FE_LOGD("Cast %s’s output is not TransData.", cast_name.c_str());
+      FE_LOGD("Cast %s's output is not TransData.", cast_name.c_str());
       return FAILED;
     } else {
       if (IsSuccessorTwoContinuousReformat(peer_in_trans)) {
@@ -296,7 +296,7 @@ bool IsCastOptimizable(ge::ComputeGraph &graph, ge::NodePtr cast, CastOptimizati
     return CheckCastSpecicalDtypeIsOptimizable(special_cast_dtype, trans_data_output->GetFormat());
   } else if (type == CastOptimizationType::OPTIMIZE_WITH_TRANSDATA_IN_FRONT) {
     if (input_node->GetType() != TRANSDATA || input_node->GetOutDataNodesSize() > 1) {
-      FE_LOGD("Cast %s's input is not TransData.", cast_name.c_str());
+      FE_LOGD("Cast %s's input is not TransData or out_data_node.size > 1.", cast_name.c_str());
       return false;
     }
     transdata = input_node;
@@ -557,7 +557,7 @@ Status FuseCastWhenTransDataAtTail(ge::ComputeGraph &graph, ge::NodePtr cast) {
   }
 
   if (cast2->GetOutAllNodes().size() != 1) {
-    FE_LOGD("Font Cast %s has more than one user.", cast2->GetName().c_str());
+    FE_LOGD("Front cast %s has more than one user.", cast2->GetName().c_str());
     return SUCCESS;
   }
 
@@ -669,8 +669,8 @@ Status HandleTransDataAtTail(ge::NodePtr transdata, ge::NodePtr cast) {
   }
   ge::DataType cast_in_dtype = cast_input->GetDataType();
   const ge::GeShape &trans_data_out_shape = trans_data_output->GetShape();
-  FE_LOGD("%u %u %u %u", trans_data_out_format, cast_in_dtype, trans_data_input->GetFormat(),
-          cast_output->GetDataType());
+  FE_LOGD("trans_data_out_format[%u], cast_in_dtype[%u], trans_data_input_format[%u], cast_output_dtype[%u].",
+           trans_data_out_format, cast_in_dtype, trans_data_input->GetFormat(), cast_output->GetDataType());
 
   /* 1. change data type of TransData and change format of Cast. */
   trans_data_input->SetDataType(cast_in_dtype);
@@ -690,8 +690,8 @@ Status HandleTransDataAtTail(ge::NodePtr transdata, ge::NodePtr cast) {
   cast_input->SetShape(trans_data_out_shape);
   cast_output->SetShape(trans_data_out_shape);
 
-  FE_LOGD("%u %u %u %u", trans_data_out_format, cast_in_dtype, trans_data_input->GetFormat(),
-          cast_output->GetDataType());
+  FE_LOGD("trans_data_out_format[%u], cast_in_dtype[%u], trans_data_input_format[%u], cast_output_dtype[%u].",
+           trans_data_out_format, cast_in_dtype, trans_data_input->GetFormat(), cast_output->GetDataType());
   /* 3. Switch two op in graph. */
   return SwitchTwoNode(cast, transdata);
 }
@@ -852,7 +852,7 @@ Status GraphFusion::FusionEachGraph(ge::ComputeGraph &graph) {
   int64_t run_count = 0;
   for (const FusionPassOrRule &pass_or_rule : sorted_graph_fusion_vec) {
     if (!fusion_priority_mgr_ptr_->GetFusionSwitchInCompileLevel(pass_or_rule.name)) {
-      FE_LOGI("Graph fusion Pass[%s]is close in current oo level.", pass_or_rule.name.c_str());
+      FE_LOGI("Graph fusion Pass[%s] is close in current oo level.", pass_or_rule.name.c_str());
       continue;
     }
     FE_TIMECOST_START(RunOnePassFusion);
@@ -906,7 +906,7 @@ Status GraphFusion::FusionEachPruningPass(ge::ComputeGraph &graph) {
       continue;
     }
     if (!fusion_priority_mgr_ptr_->GetFusionSwitchInCompileLevel(pass_or_rule.name)) {
-      FE_LOGI("Graph fusion Prun Pass[%s]is close in current oo level.", pass_or_rule.name.c_str());
+      FE_LOGI("Graph fusion Prun Pass[%s] is close in current oo level.", pass_or_rule.name.c_str());
       continue;
     }
     FE_TIMECOST_START(RunOnePassFusion);
@@ -978,7 +978,7 @@ Status GraphFusion::ComputeTensorSize(ge::NodePtr &cast, ge::NodePtr &transdata)
     FE_CHECK_NOTNULL(op_desc_ptr);
     status = TensorSizeCalculator::CalculateOpTensorSize(cast);
     if (status != SUCCESS) {
-      REPORT_FE_ERROR("[SubGraphOpt][CalcTensorSize][CalcRunPara] Fail to calculate running parameters of op [%s, %s].",
+      REPORT_FE_ERROR("[SubGraphOpt][CalcTensorSize][CalcRunPara] Fail to calculate tensor size of op [%s, %s].",
                       op_desc_ptr->GetName().c_str(), op_desc_ptr->GetType().c_str());
       return status;
     }
@@ -988,7 +988,7 @@ Status GraphFusion::ComputeTensorSize(ge::NodePtr &cast, ge::NodePtr &transdata)
     FE_CHECK_NOTNULL(op_desc_ptr);
     status = TensorSizeCalculator::CalculateOpTensorSize(transdata);
     if (status != SUCCESS) {
-      REPORT_FE_ERROR("[SubGraphOpt][CalcTensorSize][CalcRunPara] Fail to calculate running parameters of op [%s, %s].",
+      REPORT_FE_ERROR("[SubGraphOpt][CalcTensorSize][CalcRunPara] Fail to calculate tensor size of op [%s, %s].",
                       op_desc_ptr->GetName().c_str(), op_desc_ptr->GetType().c_str());
       return status;
     }
@@ -1020,7 +1020,7 @@ Status GraphFusion::SetContinuousDtypeForSingleNode(ge::NodePtr &node) const {
     return SUCCESS;
   }
 
-  FE_LOGD("Set continuous dtype for %s", node->GetName().c_str());
+  FE_LOGD("Set continuous dtype for %s.", node->GetName().c_str());
   for (size_t i = 0; i < op_desc->GetAllOutputsDescSize(); ++i) {
     int64_t format_continuous = 0;
     auto tensor = op_desc->MutableOutputDesc(i);
@@ -1210,7 +1210,7 @@ Status GraphFusion::RunBuiltInFusionByType(ge::ComputeGraph &graph, GraphFusionP
   // 1. get all create_fns
   for (const FusionPassOrRule &pass_or_rule : sorted_graph_fusion_vec) {
     if (!fusion_priority_mgr_ptr_->GetFusionSwitchInCompileLevel(pass_or_rule.name)) {
-      FE_LOGI("Graph fusion Pass[%s]is close in current oo level.", pass_or_rule.name.c_str());
+      FE_LOGI("Graph fusion Pass[%s] is close in current oo level.", pass_or_rule.name.c_str());
       continue;
     }
     auto pass_type_curr = static_cast<GraphFusionPassType>(pass_or_rule.type);
@@ -1255,7 +1255,7 @@ uint32_t GraphFusion::JudgeQuantMode(const ge::ComputeGraph &graph) const {
   ISAArchVersion isa_arch_version = PlatformUtils::Instance().GetIsaArchVersion();
   if (isa_arch_version == ISAArchVersion::EN_ISA_ARCH_V100 || isa_arch_version == ISAArchVersion::EN_ISA_ARCH_V300 ||
       isa_arch_version == ISAArchVersion::EN_ISA_ARCH_V350) {
-    FE_LOGD("IsaArchVersion is V100 or V300.");
+    FE_LOGD("IsaArchVersion is V100 or V300 or V350.");
     return SUCCESS;
   }
   for (auto &node : graph.GetAllNodes()) {
@@ -1329,7 +1329,7 @@ void GraphFusion::MapPassByType(std::map<GraphFusionPassType, std::vector<Fusion
   // map quant pass by type
   for (const FusionPassOrRule &pass_or_rule : sorted_graph_fusion_vec) {
     if (!fusion_priority_mgr_ptr_->GetFusionSwitchInCompileLevel(pass_or_rule.name)) {
-      FE_LOGI("Graph fusion Pass[%s]is close in current oo level.", pass_or_rule.name.c_str());
+      FE_LOGI("Graph fusion Pass[%s] is close in current oo level.", pass_or_rule.name.c_str());
       continue;
     }
     auto pass_type_curr = static_cast<GraphFusionPassType>(pass_or_rule.type);

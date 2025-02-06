@@ -43,12 +43,12 @@ Status OpDtypeRiseMatcher::FindSuitableDtype(const vector<ge::DataType> &op_kern
     auto op_kernel_dtype = op_kernel_dtype_vec[index_rise];
     auto op_kernel_dtype_iter = DATATYPE_PRIORITY_MAP_AMPLIFIED.find(op_kernel_dtype);
     if (op_kernel_dtype_iter == DATATYPE_PRIORITY_MAP_AMPLIFIED.end()) {
-      FE_LOGD("The dtype %u in the op kernel is invalid, index [%u]", op_kernel_dtype, index_rise);
+      FE_LOGD("The dtype %u in the op kernel is invalid, index [%u].", op_kernel_dtype, index_rise);
       continue;
     }
 
     if (dtype_float_flag && (op_kernel_dtype == forbidden_dtype || op_kernel_dtype == ge::DT_DOUBLE)) {
-      FE_LOGD("The dtype %u in the op kernel is forbidden,can not use it", op_kernel_dtype);
+      FE_LOGD("The dtype %u in the op kernel is forbidden, can not use it.", op_kernel_dtype);
       continue;
     }
     // 1. the priority gap between the exptected data type and the op_kernel data type

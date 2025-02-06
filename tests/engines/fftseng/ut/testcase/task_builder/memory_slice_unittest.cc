@@ -47,6 +47,25 @@ TEST_F(MemorySliceUTest, GenerateDataCtxParam_failed) {
   EXPECT_EQ(ffts::FAILED, ret);
 }
 
+TEST_F(MemorySliceUTest, GenerateDataCtxParam_failed1) {
+  ge::GeTensorDescPtr tensor_desc = std::make_shared<ge::GeTensorDesc>();
+  vector<int64_t> dim = {1, 1};
+  GeShape shape(dim);
+  tensor_desc->SetShape(shape);
+  tensor_desc->SetFormat(FORMAT_NC1HWC0);
+  tensor_desc->SetDataType(DT_FLOAT);
+  DimRange range1 = {-1, -1};
+  DimRange range2 = {-1, -1};
+  std::vector<DimRange> slice;
+  slice.emplace_back(range1);
+  slice.emplace_back(range2);
+  ge::DataType dtype;
+  int64_t burst_len;
+  std::vector<DataContextParam> data_ctx;
+  Status ret = MemorySlice::GenerateDataCtxParam(shape.GetDims(), slice, DT_FLOAT, burst_len, data_ctx);
+  EXPECT_EQ(ffts::FAILED, ret);
+}
+
 TEST_F(MemorySliceUTest, GenerateDataCtxTypeErr) {
   ge::GeTensorDescPtr tensor_desc = std::make_shared<ge::GeTensorDesc>();
   vector<int64_t> dim1 = {4, 4, 4};

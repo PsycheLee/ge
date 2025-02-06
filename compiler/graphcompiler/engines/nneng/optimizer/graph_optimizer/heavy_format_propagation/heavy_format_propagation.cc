@@ -195,7 +195,7 @@ void CorrectFmtAgnosticType(const ge::OpDescPtr &op_desc_ptr) {
         op_desc_ptr->GetInputDescPtr(0)->GetDataType() == ge::DT_INT64) ||
        (op_desc_ptr->GetOutputDescPtr(0) != nullptr &&
         op_desc_ptr->GetOutputDescPtr(0)->GetDataType() == ge::DT_INT64))) {
-    FE_LOGI("Cast %s contains int64 input or output, we do not allow it"
+    FE_LOGI("Cast %s contains int64 input or output, we do not allow it "
             "as format agnostic op.", op_desc_ptr->GetName().c_str());
     (void)ge::AttrUtils::SetInt(op_desc_ptr, FORMAT_AGNOSTIC, static_cast<int64_t>(
       FormatSelectionType::FORMAT_DEPENDS_ON_OP_KERNEL_INFO));
@@ -283,7 +283,7 @@ Status HeavyFormatPropagation::SetInferFormat(const TensorInfoPtr &tensor_info_p
     FE_LOGD("%s %d of Op %s has been propagated! Its infer format is %ld.",
             IS_INPUT_TO_STRING(tensor_info_ptr->is_input), tensor_info_ptr->anchor_index,
             tensor_info_ptr->op_desc_ptr->GetName().c_str(), infer_format);
-    FE_LOGD("Current heavy_format is %s, sub_format is %d", FormatToStr(tensor_info_ptr->heavy_format).c_str(),
+    FE_LOGD("Current heavy_format is %s, sub_format is %d.", FormatToStr(tensor_info_ptr->heavy_format).c_str(),
             tensor_info_ptr->sub_format);
     return GRAPH_OPTIMIZER_STOP_TRAVERSING_OTHER_ANCHORS;
   }
@@ -623,7 +623,7 @@ void HeavyFormatPropagation::AddNodeInfoToQueue(NodeInfoPtr &node_info, std::deq
   if (node_info->format_selection == FormatSelectionType::FORMAT_DEPENDS_ON_OP_KERNEL_INFO) {
     ret = SetOpKernelAndTensorMap(node_info);
     if (ret != SUCCESS) {
-      FE_LOGW("Cannot propagate througth next node %s. It index is %d, heavy_format is %s, sub_format is %d.",
+      FE_LOGW("Cannot propagate through next node %s. It index is %d, heavy_format is %s, sub_format is %d.",
               node_info->current_node->GetName().c_str(), node_info->anchor_index_of_curr_node,
               FormatToStr(node_info->propagation_info.heavy_format).c_str(), node_info->propagation_info.sub_format);
     } else {
@@ -1237,7 +1237,7 @@ Status HeavyFormatPropagation::GetPeerOutFormat(const vector<int64_t> &input_non
     }
 
     if (in_data_anchor->GetPeerOutAnchor() == nullptr) {
-      REPORT_FE_ERROR("[GraphOptJdgInst][FmtPropagate][UpdAllTypeIn] Input anchor %u of %s 's out anchor is nullptr!",
+      REPORT_FE_ERROR("[GraphOptJdgInst][FmtPropagate][UpdAllTypeIn] Input anchor %u of %s's out anchor is nullptr!",
                       in_anchor_index, node_name.c_str());
       return FAILED;
     }
@@ -1248,7 +1248,7 @@ Status HeavyFormatPropagation::GetPeerOutFormat(const vector<int64_t> &input_non
      * will never be inferred as heavy format(5HD or Fz). */
     auto owner_node = peer_out_anchor->GetOwnerNode();
     if (owner_node == nullptr) {
-      REPORT_FE_ERROR("[GraphOptJdgInst][FmtPropagate][UpdAllTypeIn] Input anchor %u of %s 's owner_node is nullptr!",
+      REPORT_FE_ERROR("[GraphOptJdgInst][FmtPropagate][UpdAllTypeIn] Input anchor %u of %s's owner_node is nullptr!",
                       in_anchor_index, node_name.c_str());
       return FAILED;
     }
@@ -1262,7 +1262,7 @@ Status HeavyFormatPropagation::GetPeerOutFormat(const vector<int64_t> &input_non
     // get peer out anchor format & shape of other way op
     auto ouput_desc = owner_node->GetOpDesc()->MutableOutputDesc(peer_out_idx);
     if (ouput_desc == nullptr) {
-      REPORT_FE_ERROR("[GraphOptJdgInst][FmtPropagate][UpdAllTypeIn] Ouput_desc %u of %s 's out anchor is nullptr!",
+      REPORT_FE_ERROR("[GraphOptJdgInst][FmtPropagate][UpdAllTypeIn] Ouput_desc %u of %s's out anchor is nullptr!",
                       in_anchor_index, node_name.c_str());
       continue;
     }
@@ -1689,7 +1689,7 @@ Status HeavyFormatPropagation::GetNextNodesInfoForwards(std::deque<NodeInfoPtr> 
     std::vector<ge::OutDataAnchorPtr> vec_out_data_anchors;
     (void)FeGraphUtils::GetNextSubDatasOutAnchors(reflections, vec_out_data_anchors);
 
-    FE_LOGD("Propagate forward to Function op, next_node:%s, inanchorIdx:%d, data out anchors:%zu",
+    FE_LOGD("Propagate forward to Function op, next_node:%s, inanchorIdx:%d, data out anchors:%zu.",
             next_node->GetName().c_str(), peer_in_data_anchor->GetIdx(), vec_out_data_anchors.size());
     for (auto &peer_out_anchor : vec_out_data_anchors) {
       ge::NodePtr data_next_node = peer_out_anchor->GetOwnerNode();
@@ -1700,7 +1700,7 @@ Status HeavyFormatPropagation::GetNextNodesInfoForwards(std::deque<NodeInfoPtr> 
                          next_node_queue);
     }
   } else {
-    FE_LOGD("Add node %s into queue with reshape type %s", next_node->GetName().c_str(),
+    FE_LOGD("Add node %s into queue with reshape type %s.", next_node->GetName().c_str(),
             last_node_info->propagation_info.reshape_type.c_str());
     NodeInfoPtr next_node_info;
     CreateNextNodeInfo(next_node, last_node_info, tensor_info_ptr->heavy_format, tensor_info_ptr->sub_format,
@@ -1810,7 +1810,7 @@ Status HeavyFormatPropagation::PropagateNormalNodeForwards(const NodeInfoPtr &cu
       tensor_info_ptr->heavy_format = curr_node_info->propagation_info.heavy_format;
       tensor_info_ptr->sub_format = curr_node_info->propagation_info.sub_format;
       tensor_info_ptr->c0_format = curr_node_info->propagation_info.c0_format;
-      FE_LOGD("op[name:%s,type:%s]: use heavy_format: %s, sub_format: %d", node_name.c_str(),
+      FE_LOGD("op[name:%s,type:%s]: use heavy_format: %s, sub_format: %d.", node_name.c_str(),
               op_desc_ptr->GetType().c_str(), FormatToStr(tensor_info_ptr->heavy_format).c_str(),
               tensor_info_ptr->sub_format);
     } else if (format_index == -1) {
@@ -2243,7 +2243,7 @@ Status HeavyFormatPropagation::SetReshapeType(const ge::OpDescPtr &op_desc_ptr,
     }
 
     if (!prop_reshape_empty) {
-      FE_LOGD("Op[name:%s,type:%s] has reshape type : %s. op pattern is %d. ", op_desc_ptr->GetName().c_str(),
+      FE_LOGD("Op[name:%s,type:%s] has reshape type is %s. op pattern is %d. ", op_desc_ptr->GetName().c_str(),
               op_desc_ptr->GetType().c_str(), tensor_info_ptr->propagation_info.reshape_type.c_str(),
               op_kernel_info_ptr->GetOpPattern());
       return SUCCESS;

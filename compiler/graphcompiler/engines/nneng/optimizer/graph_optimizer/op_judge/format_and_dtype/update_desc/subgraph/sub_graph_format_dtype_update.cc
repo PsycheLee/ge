@@ -27,7 +27,7 @@ void SubGraphFormatDtypeUpdate::UpdateFormat(ge::NodePtr node_ptr, const int &in
     auto cur_sub_format = ge::GetSubFormat(cur_format);
     auto new_format = static_cast<ge::Format>(ge::GetFormatFromSub(tensor_desc.GetOriginFormat(), cur_sub_format));
     FE_LOGD(
-        "Graph[%s]Op[%s]: update the %s %d, cur_format=[%s], "
+        "Graph[%s] Op[%s]: update the %s %d, cur_format=[%s], "
         "curShape=[%s], new_format=[%s], new_shape=[%s].",
         graph_name.c_str(), node_name.c_str(), input_or_output.c_str(), index,
         ge::TypeUtils::FormatToSerialString(cur_format).c_str(), GetShapeDims(cur_shape).c_str(),
@@ -50,7 +50,7 @@ Status SubGraphFormatDtypeUpdate::UpdateDtypeOfRelatedEdges(const ge::GeTensorDe
   // 1. find the reflections
   ge::RefCell key(node_ptr->GetName(), node_ptr, in_out_flag, index);
   string input_or_output_str = in_out_flag == ge::NODE_IN ? STR_INPUT_LOWERCASE : STR_OUTPUT_LOWERCASE;
-  FE_LOGD("LookUpKey: the %s %d of Graph[%s]Op[%s].", input_or_output_str.c_str(), index, graph_name.c_str(),
+  FE_LOGD("LookUpKey: the %s %d of Graph[%s] Op[%s].", input_or_output_str.c_str(), index, graph_name.c_str(),
           node_name.c_str());
   std::unordered_set<ge::RefCell, ge::RefCellHash> reflections;
   auto status = reflection_builder_ptr_->LookUpRefRelations(key, reflections);
@@ -84,7 +84,7 @@ Status SubGraphFormatDtypeUpdate::UpdateDtypeOfRelatedEdges(
     string node_name = node_ptr->GetName();
 
     string input_or_output = cell.in_out == ge::NODE_IN ? STR_INPUT_LOWERCASE : STR_OUTPUT_LOWERCASE;
-    FE_LOGD("Relations: the %s %d of Graph[%s]Op[%s].", input_or_output.c_str(), cell.in_out_idx, graph_name.c_str(),
+    FE_LOGD("Relations: the %s %d of Graph[%s] Op[%s].", input_or_output.c_str(), cell.in_out_idx, graph_name.c_str(),
             node_name.c_str());
 
     // 1. get the input or output desc
@@ -98,7 +98,7 @@ Status SubGraphFormatDtypeUpdate::UpdateDtypeOfRelatedEdges(
     if (cur_dtype != new_dtype) {
       desc.SetDataType(new_dtype);
       FE_LOGD(
-          "Graph[%s]Op[%s]: update the %s %d desc, "
+          "Graph[%s] Op[%s]: update the %s %d desc, "
           "curDtype=[%s], new_dtype=[%s].",
           graph_name.c_str(), node_name.c_str(), input_or_output.c_str(), index,
           ge::TypeUtils::DataTypeToSerialString(cur_dtype).c_str(),
@@ -108,7 +108,7 @@ Status SubGraphFormatDtypeUpdate::UpdateDtypeOfRelatedEdges(
     // 3. set the attribute for the tensor desc
     if (!relation_update_info.attr_name.empty()) {
       FE_LOGD(
-          "Graph[%s]Op[%s]: update the %s %d desc, the value "
+          "Graph[%s] Op[%s]: update the %s %d desc, the value "
           "of the attribute %s is %d.",
           graph_name.c_str(), node_name.c_str(), input_or_output.c_str(), index, relation_update_info.attr_name.c_str(),
           relation_update_info.attr_value);

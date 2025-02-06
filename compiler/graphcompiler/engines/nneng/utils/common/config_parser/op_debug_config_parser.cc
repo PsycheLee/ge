@@ -45,7 +45,7 @@ Status OpDebugConfigParser::InitializeFromOptions(const std::map<std::string, st
   if (real_path.empty()) {
     ErrorMessageDetail err_msg(EM_INPUT_OPTION_INVALID, {real_path, kOpDebugConfig, "real_path is not null"});
     ReportErrorMessage(err_msg);
-    FE_LOGE("op_debug_config real_path is null");
+    FE_LOGE("op_debug_config real_path is null.");
     return FAILED;
   }
   FE_LOGI("The real path of config is %s.", real_path.c_str());
@@ -194,7 +194,7 @@ void OpDebugConfigParser::SetOpDebugConfigEnv(const std::string &env)
 {
   if (op_debug_config_.empty() && !env.empty()) {
       op_debug_config_ = "dump_bin,dump_cce,dump_loc,ccec_g";
-      FE_LOGD("The op_debug_config is empty and env[%s] is not empty, set op_debug_config_ value to [%s]",
+      FE_LOGD("The op_debug_config is empty and env[%s] is not empty, set op_debug_config_ value to [%s].",
               env.c_str(), op_debug_config_.c_str());
   }
 }

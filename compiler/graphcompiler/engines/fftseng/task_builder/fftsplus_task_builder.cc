@@ -265,7 +265,7 @@ Status FFTSPlusTaskBuilder::UpdateSuccList(uint32_t succ_id, uint32_t curr_id,
   domi::FftsPlusCtxDef* ffts_plus_ctx = ffts_plus_task_def->mutable_ffts_plus_ctx(curr_id);
   FFTS_CHECK_NOTNULL(ffts_plus_ctx);
   uint32_t type = ffts_plus_ctx->context_type();
-  FFTS_LOGD("current type:%u want to add succ_id: %u in curr_id: %u 's ctx.", type, succ_id, curr_id);
+  FFTS_LOGD("current type:%u want to add succ_id: %u in curr_id: %u's ctx.", type, succ_id, curr_id);
   switch (type) {
     case RT_CTX_TYPE_AT_START:
       AddOneId(ffts_plus_task_def, succ_id, ffts_plus_ctx->mutable_at_start_ctx(), thread_id, is_auto);
@@ -418,7 +418,7 @@ Status FFTSPlusTaskBuilder::FillProducersInfoForLabelX(const ge::NodePtr &node,
     }
     return FillCommonProducersInfo(node, pred_cnt, ffts_plus_context);
   } else if (node_type == "LabelGoto" || node_type == "LabelGotoEx") {
-    FFTS_LOGD("deal with Producers labelgoto");
+    FFTS_LOGD("deal with Producers labelgoto/LabelGotoEx.");
     PrintNode(node);
     return FillCommonProducersInfo(node, pred_cnt, ffts_plus_context);
   } else if (node_type == "LabelSwitchByIndex") {
@@ -537,7 +537,7 @@ void FFTSPlusTaskBuilder::FillManualCustomersInfoForLabelSet(const ge::NodePtr &
     for (const auto &up_node : (*label_outgraph_out_nodes)) {
       FFTS_CHECK(up_node == nullptr, FFTS_LOGW("up_node is nullptr"), return);
       ge::OpDescPtr up_op_desc = up_node->GetOpDesc();
-      FFTS_LOGD("label_outgraph_out_nodes ");
+      FFTS_LOGD("label_outgraph_out_nodes.");
       PrintNode(node);
       FillManualCustomersInfoCommon(up_node, up_op_desc, sub_ffts_plus_context_elem);
     }
@@ -565,7 +565,7 @@ void FFTSPlusTaskBuilder::FillManualCustomersInfoForLabelSwitch(const ge::NodePt
       (void)ge::AttrUtils::GetInt(up_node->GetOpDesc(), kContextId, success_list_contextid);
       FFTS_LOGD("Out node name:%s, node type:%s, context_id:%u", up_node->GetName().c_str(),
                 up_node->GetType().c_str(), success_list_contextid);
-      FFTS_LOGD(" list jumplabel_context_id = %u", success_list_contextid);
+      FFTS_LOGD("List jumplabel_context_id = %u.", success_list_contextid);
       sub_ffts_plus_context_elem.succ_list.emplace_back(success_list_contextid);
     }
   }

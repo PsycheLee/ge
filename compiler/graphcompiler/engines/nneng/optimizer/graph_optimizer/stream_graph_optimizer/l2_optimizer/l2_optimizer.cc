@@ -32,7 +32,7 @@ Status L2Optimizer::UpdateInputForL2Fusion(const ge::ComputeGraph &stream_graph)
       FE_CHECK_NOTNULL(in_anchor);
       auto peer_out_anchor = in_anchor->GetPeerOutAnchor();
       if (peer_out_anchor == nullptr) {
-        FE_LOGD("peer_out_anchor is empty");
+        FE_LOGD("peer_out_anchor is empty.");
         continue;
       }
       auto input_node = peer_out_anchor->GetOwnerNode();
@@ -53,7 +53,7 @@ Status L2Optimizer::UpdateInputForL2Fusion(const ge::ComputeGraph &stream_graph)
       auto iter = input_l2_info->output.find(idx);
       // input node this output does not alloc l2 address.
       if (iter == input_l2_info->output.end()) {
-        FE_LOGD("L2 info : output[%d] of node[%s] is not found.", idx, input_node->GetName().c_str());
+        FE_LOGD("L2 info output[%d] of node[%s] is not found.", idx, input_node->GetName().c_str());
         ++input_idx;
         continue;
       }
@@ -121,7 +121,7 @@ Status L2Optimizer::UpdateDDRForL2Fusion(const ge::ComputeGraph &stream_graph, u
       l2_info->l2_info.l2ctrl.data[input.l2Index].L2_mirror_addr = mem_base + input_vector[i];
       processed_l2_index.push_back(input.l2Index);
       l2_info->input.erase(i);
-      FE_LOGD("node:%s input which index is %zu set ddr :0x%lx successfully.", node->GetName().c_str(), i,
+      FE_LOGD("node:%s input which index is %zu set ddr: 0x%lx successfully.", node->GetName().c_str(), i,
               mem_base + input_vector[i]);
     }
 
@@ -136,7 +136,7 @@ Status L2Optimizer::UpdateDDRForL2Fusion(const ge::ComputeGraph &stream_graph, u
       l2_info->l2_info.l2ctrl.data[output.l2Index].L2_mirror_addr = mem_base + output_vector[i];
       processed_l2_index.push_back(output.l2Index);
       l2_info->output.erase(i);
-      FE_LOGD("node:%s output which index is %zu set ddr :0x%lx successfully.", node->GetName().c_str(), i,
+      FE_LOGD("node:%s output which index is %zu set ddr: 0x%lx successfully.", node->GetName().c_str(), i,
               mem_base + output_vector[i]);
     }
 
@@ -148,7 +148,7 @@ Status L2Optimizer::UpdateDDRForL2Fusion(const ge::ComputeGraph &stream_graph, u
             vector<int64_t> output = node_ptr->GetOpDesc()->GetOutputOffset();
             uint8_t output_index = l2_info->l2_info.output_index[i];
             l2_info->l2_info.l2ctrl.data[i].L2_mirror_addr = mem_base + output[output_index];
-            FE_LOGD("node:%s output which index is %u set ddr :0x%lx success.", node_ptr->GetName().c_str(), i,
+            FE_LOGD("node:%s output which index is %u set ddr: 0x%lx success.", node_ptr->GetName().c_str(), i,
                     mem_base + output[output_index]);
           }
         }
@@ -171,7 +171,7 @@ Status L2Optimizer::GetL2DataAlloc(ge::ComputeGraph &stream_graph, uint64_t mem_
   // l2 buffer
   if ((CheckL2BufferFusionStrategy(stream_graph) && Configuration::Instance(engine_name_).IsEnableL2Buffer() &&
        build_mode_value != ge::BUILD_MODE_TUNING)) {
-    FE_LOGD("L2 buffer enable. build mode is %s, graph_name: %s",
+    FE_LOGD("L2 buffer enable. build mode is %s, graph_name: %s.",
             build_mode_value.c_str(), stream_graph.GetName().c_str());
     TaskL2InfoMap l2_info_map;
     FE_CHECK(L2FusionHandler::GetL2DataAlloc(mem_base, stream_graph, l2_info_map) != fe::SUCCESS,

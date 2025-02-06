@@ -137,7 +137,7 @@ Status OpFormatDtypeJudge::JudgeByNode(ge::NodePtr node_ptr) {
   OpImplType op_imply_type = static_cast<OpImplType>(imply_type);
   FEOpsStoreInfo op_store_info;
   if (Configuration::Instance(engine_name_).GetOpStoreInfoByImplType(op_imply_type, op_store_info) != SUCCESS) {
-    FE_LOGW("Engine[%s]Op[name=%s,type=%s]: get the op store info by imply_type %ld failed.", engine_name_.c_str(),
+    FE_LOGW("Engine[%s] Op[name=%s,type=%s]: get the op store info by imply_type %ld failed.", engine_name_.c_str(),
             op_name.c_str(), op_type.c_str(), op_imply_type);
     return SUCCESS;
   }
@@ -528,7 +528,7 @@ Status OpFormatDtypeJudge::InitMatchedIndexByCustomDtype(const ge::NodePtr &node
     }
   }
   if (matched_index_vec.empty()) {
-    FE_LOGE("After filter dtyps by customize dtypes, the supported dtypes of op[%s, %s] is empty.",
+    FE_LOGE("After filter dtypes by customize dtypes, the supported dtypes of op[%s, %s] is empty.",
             op_desc_ptr->GetName().c_str(), op_desc_ptr->GetType().c_str());
     return FAILED;
   }
@@ -744,7 +744,7 @@ void OpFormatDtypeJudge::RecordNDNZFormatIndex(const InputOrOutputInfoPtr &tenso
     return;
   }
   RecordFormatFilterIndex(matched_index_vec, kernel_format_vec, filter_format_type, false, filter_index);
-  FE_LOGD("After filter tensor %s format index for ndnz index is %s",
+  FE_LOGD("After filter tensor %s format index for ndnz index is %s.",
           tensor_info->GetUniqueName().c_str(), StringUtils::IntegerVecToString(filter_index).c_str());
   return;
 }
@@ -1015,7 +1015,7 @@ Status OpFormatDtypeJudge::GetOutputDtypeIndex(const ge::NodePtr &node_ptr, cons
   const string &op_name = op_desc_ptr->GetName();
   const string &op_type = op_desc_ptr->GetType();
   uint32_t output_size = op_desc_ptr->GetOutputsSize();
-  FE_LOGD("Op[name=%s,type=%s]: the output size is %u", op_name.c_str(), op_type.c_str(), output_size);
+  FE_LOGD("Op[name=%s,type=%s]: the output size is %u.", op_name.c_str(), op_type.c_str(), output_size);
   /* For output the sequence of tensor index is just the same as the original
    * sequence */
   std::map<uint32_t, int> prio_index_map;

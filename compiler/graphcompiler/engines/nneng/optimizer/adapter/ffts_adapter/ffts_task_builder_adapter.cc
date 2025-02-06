@@ -234,7 +234,7 @@ Status FftsTaskBuilderAdapter::HandleAnchorData(size_t &input_index, const size_
     return FAILED;
   }
 
-  FE_LOGI("Print Input Addr is offset of Op name: %s, Op Type: %s : [%ld:%lu].",
+  FE_LOGI("Print weight_offset and weight_mem_base of op_name[%s], op_type[%s]: [%ld:%lu].",
           op_desc_->GetName().c_str(), op_desc_->GetType().c_str(), weight_offset,
           context_.weightMemBase);
 
@@ -260,7 +260,7 @@ Status FftsTaskBuilderAdapter::InitInput() {
   if (input_offsets.empty()) {
     vector<int64_t> input_offset_zero(op_desc_->GetInputsSize(), 0);
     input_offsets.swap(input_offset_zero);
-    FE_LOGD("Node[%s, %s]: input_offset_zero is %zu", op_type.c_str(), op_name.c_str(), input_offsets.size());
+    FE_LOGD("Node[%s, %s]: input_offset_size is %zu.", op_type.c_str(), op_name.c_str(), input_offsets.size());
   }
 
   size_t input_index = 0;
@@ -316,7 +316,7 @@ Status FftsTaskBuilderAdapter::InitOutput() {
   if (output_offsets.empty()) {
     vector<int64_t> output_offset_zero(output_num, 0);
     output_offsets.swap(output_offset_zero);
-    FE_LOGD("Node[type=%s,name=%s]: output_offset_zero=%zu", op_desc_->GetType().c_str(), op_desc_->GetName().c_str(),
+    FE_LOGD("Node[type=%s,name=%s]: output_offset_size=%zu.", op_desc_->GetType().c_str(), op_desc_->GetName().c_str(),
             output_offsets.size());
   }
 
@@ -346,7 +346,7 @@ Status FftsTaskBuilderAdapter::InitOutput() {
             output_offset);
   }
 
-  FE_LOGD("Node [type=%s,name=%s]: init output.", op_desc_->GetType().c_str(), op_desc_->GetName().c_str());
+  FE_LOGD("Node[type=%s,name=%s]: init output.", op_desc_->GetType().c_str(), op_desc_->GetName().c_str());
   return SUCCESS;
 }
 

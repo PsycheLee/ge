@@ -177,7 +177,7 @@ bool DsaTaskBuilder::GetInputDataType(const ge::Node &node, uint32_t input_idx, 
 
   auto input_desc_ptr = desc_ptr->MutableInputDesc(input_idx);
   if (input_desc_ptr == nullptr) {
-    REPORT_FE_ERROR("[GenTask][GetInputDataType][node_name %s] get output desc failed.", node.GetName().c_str());
+    REPORT_FE_ERROR("[GenTask][GetInputDataType][node_name %s] get input desc failed.", node.GetName().c_str());
     return false;
   }
 

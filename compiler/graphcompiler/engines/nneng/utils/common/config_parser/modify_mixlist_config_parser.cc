@@ -88,7 +88,7 @@ Status ModifyMixlistConfigParser::InitializeFromOptions(const std::map<std::stri
     FE_LOGD("The value of param[modify_mixlist] is not configured in ge.option.");
     return SUCCESS;
   }
-  FE_LOGD("The value of param[modify_mixlist] is [%s]", iter->second.c_str());
+  FE_LOGD("The value of param[modify_mixlist] is [%s].", iter->second.c_str());
   if (modify_mixlist_path_ == iter->second) {
     FE_LOGD("The modify mixlist file path is the same with the path on last time.");
     return SUCCESS;
@@ -102,7 +102,7 @@ Status ModifyMixlistConfigParser::InitializeFromContext(const std::string &combi
     FE_LOGD("The modify mixlist file path is empty.");
     return SUCCESS;
   }
-  FE_LOGD("The value of param[modify_mixlist] is [%s]", combined_params_key.c_str());
+  FE_LOGD("The value of param[modify_mixlist] is [%s].", combined_params_key.c_str());
   if (modify_mixlist_path_ == combined_params_key) {
     FE_LOGD("The modify mixlist file path is the same with the path on last time.");
     return SUCCESS;
@@ -176,7 +176,7 @@ Status ModifyMixlistConfigParser::LoadModifyMixlistJson(const std::string &modif
       }
     }
   } catch (const std::exception &e) {
-    FE_LOGE("[GraphOpt][Init][LoadJson] Fail to convfile [%s] to json, error message is [%s].",
+    FE_LOGE("[GraphOpt][Init][LoadJson] Fail to conv file [%s] to json, error message is [%s].",
             modify_mixlist_path.c_str(), e.what());
     return FAILED;
   }

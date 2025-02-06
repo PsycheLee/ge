@@ -884,7 +884,7 @@ Status TbeOpStoreAdapter::SetTaskToTeFusion(CompileTaskPara &task_para,
     task_para.task_num++;
     uint64_t taskId = GetAtomicId();
     task_para.task_scope_id_map.insert(std::make_pair(taskId, iter.first));
-    FE_LOGD("%lu, taskId %lu , scope_id %ld, set compile %s task.", GetCurThreadId(), taskId, iter.first,
+    FE_LOGD("%lu, taskId %lu, scope_id %ld, set compile %s task.", GetCurThreadId(), taskId, iter.first,
             iter.second.empty() ? "none" : iter.second[0]->GetName().c_str());
     // set compile task
     if (SetTeTask(iter.second, taskId, buff_fus_to_del_nodes, compile_strategy, is_fusion_check) != SUCCESS) {
@@ -2019,7 +2019,7 @@ bool TbeOpStoreAdapter::AssembleTbeByMixPrecisionMode(const ge::NodePtr &node,
   op_info.SetDynamicImpl(is_dynamic_impl);
   op_info.SetNode(node);
   if (tbe_info_assembler_ptr_->AssembleTbeInfo(node, op_kernel_info_ptr, engine_name_, op_info) != SUCCESS) {
-    REPORT_FE_ERROR("[GraphOpt][CheckSupport][AssembleTbeInfo] Failed to Assemble tbe info for node %s tpye %s.",
+    REPORT_FE_ERROR("[GraphOpt][CheckSupport][AssembleTbeInfo] Failed to Assemble tbe info for node %s type %s.",
                     op_name.c_str(), op_type.c_str());
     return false;
   }
@@ -2206,7 +2206,7 @@ Status TbeOpStoreAdapter::GetDynamicPromoteType(const ge::NodePtr &node, const O
 
   te::TbeOpInfo op_info(op_desc_ptr->GetName(), op_dsl_file_path, op_desc_ptr->GetType(), engine_name_);
   if (tbe_info_assembler_ptr_->AssembleTbeInfo(node, op_kernel_info_ptr, engine_name_, op_info) != SUCCESS) {
-    REPORT_FE_ERROR("[GraphOpt][CheckSupport][AssembleTbeInfo] Failed to Assemble tbe info for node %s tpye %s.",
+    REPORT_FE_ERROR("[GraphOpt][CheckSupport][AssembleTbeInfo] Failed to Assemble tbe info for node %s type %s.",
                     op_desc_ptr->GetNamePtr(), op_desc_ptr->GetTypePtr());
     return FAILED;
   }
@@ -2358,7 +2358,7 @@ Status TbeOpStoreAdapter::GetSgtSliceTaskRollbackNode(CompileTaskPara &task_para
       for (auto &op : all_nodes_in_one_task) {
         if (del_nodes.find(op->shared_from_this()) == del_nodes.end()) {
           del_nodes.insert(op->shared_from_this());
-          FE_LOGD("Delete op name : %s, type : %s.", op->GetOpDesc()->GetName().c_str(), op->GetType().c_str());
+          FE_LOGD("Delete op name: %s, type: %s.", op->GetOpDesc()->GetName().c_str(), op->GetType().c_str());
         }
       }
       task_itr = failed_tasks.erase(task_itr);
@@ -2637,7 +2637,7 @@ Status TbeOpStoreAdapter::SetTbeOpSliceInfo(const ge::NodePtr &node_ptr, OpKerne
 
   te::TbeOpInfo op_info(op_name, op_dsl_file_path, op_type, engine_name_);
   if (tbe_info_assembler_ptr_->AssembleTbeInfo(node_ptr, op_kernel_info_ptr, engine_name_, op_info) != SUCCESS) {
-    REPORT_FE_ERROR("[GraphOpt][CheckSupport][AssembleTbeInfo] Failed to Assemble tbe info for node %s tpye %s.",
+    REPORT_FE_ERROR("[GraphOpt][CheckSupport][AssembleTbeInfo] Failed to Assemble tbe info for node %s type %s.",
                     op_name.c_str(), op_type.c_str());
     return SUCCESS;
   }

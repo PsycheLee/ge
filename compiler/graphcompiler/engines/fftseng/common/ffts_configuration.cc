@@ -109,7 +109,7 @@ Status Configuration::InitLibPath() {
 
     lib_path_ = lib_path_.substr(0, pos + 1);
   }
-  FFTS_LOGD("The real path of libffts is: %s", lib_path_.c_str());
+  FFTS_LOGD("The real path of libffts is: %s.", lib_path_.c_str());
   return SUCCESS;
 }
 
@@ -125,8 +125,7 @@ Status Configuration::LoadConfigFile() {
 
   std::ifstream ifs(config_file_real_path);
   if (!ifs.is_open()) {
-    FFTS_LOGW("[GraphOpt][InitOpsPath] Open configuration file failed. The file does not exist or has been \
-                    opened.");
+    FFTS_LOGW("[GraphOpt][InitOpsPath] Open configuration file failed. The file does not exist or has been opened.");
     return FAILED;
   }
 
@@ -184,11 +183,11 @@ uint32_t Configuration::GetFftsMergeLimitHBMRatio() {
           FFTS_LOGW("The value[%s] of env[%s] is invaild.", hbm_ratio_str.c_str(), kFFTSHBMLimitRatio);
         }
       }
-      FFTS_LOGI("GetFftsMergeLimitHBMRatio hbm ratio:%u", hbm_ratio_);
+      FFTS_LOGI("GetFftsMergeLimitHBMRatio hbm ratio:%u.", hbm_ratio_);
       return hbm_ratio_;
     }
   } else {
-    FFTS_LOGI("GetFftsMergeLimitHBMRatio hbm has value, ratio:%u", hbm_ratio_);
+    FFTS_LOGI("GetFftsMergeLimitHBMRatio hbm has value, ratio:%u.", hbm_ratio_);
   }
   return hbm_ratio_;
 }
@@ -200,7 +199,7 @@ std::string Configuration::GetFftsOptimizeEnable() {
     char enable_ascend_enhance[MMPA_MAX_PATH] = {};
     if ((mmGetEnv(kAscendEnhanceEnable, &enable_ascend_enhance[0],
                   static_cast<uint32_t>(sizeof(enable_ascend_enhance))) == EN_OK)) {
-      FFTS_LOGI("enable_ascend_enhance is %c", enable_ascend_enhance[0]);
+      FFTS_LOGI("enable_ascend_enhance is %c.", enable_ascend_enhance[0]);
       if (enable_ascend_enhance[0] == '1') {
         runmode_ = kFftsFlagAllSubgraph;
       } else if (enable_ascend_enhance[0] == '2') {
@@ -208,7 +207,7 @@ std::string Configuration::GetFftsOptimizeEnable() {
       }
     }
   } else {
-    FFTS_LOGD("Runmode switch already has value [%s]", runmode_.c_str());
+    FFTS_LOGD("Runmode switch already has value [%s].", runmode_.c_str());
   }
   if (runmode_ != kNoFFTS) {
     std::string opt_val;

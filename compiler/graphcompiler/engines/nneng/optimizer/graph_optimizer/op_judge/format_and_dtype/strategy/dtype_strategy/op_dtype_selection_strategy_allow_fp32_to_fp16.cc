@@ -34,7 +34,7 @@ void OpDtypeSelectionStrategyAllowFp32ToFp16::ProcessReduceMatch(const vector<ge
         op_dtype_reduce_matcher_ptr_->Match(op_kernel_dtype_vec, origin_dtype, basic_info.matched_index_vec,
                                             forbidden_dtype);
     if (match_origin_dtype_res == SUCCESS) {
-      FE_LOGD("Op[name=%s,type=%s]: set the attr %s in AllowFp32ToFp16 mode", cur_op_desc_name.c_str(),
+      FE_LOGD("Op[name=%s,type=%s]: set the attr %s in AllowFp32ToFp16 mode.", cur_op_desc_name.c_str(),
               cur_op_desc_type.c_str(), kForceFp32ToFp16.c_str());
       (void)ge::AttrUtils::SetBool(cur_op_desc_ptr, kForceFp32ToFp16, true);
     }
