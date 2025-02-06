@@ -66,7 +66,6 @@ DumpManager &DumpManager::GetInstance() {
 }
 
 Status DumpManager::Init(const std::map<std::string, std::string> &run_options) {
-  Adx::DumpConfig config;
   char_t record_path[MMPA_MAX_PATH]{};
   if (((mmGetEnv(kEnvNpuCollectPath, &record_path[0U], static_cast<uint32_t>(MMPA_MAX_PATH)) == EN_OK) ||
        (mmGetEnv(kExceptionDumpPath, &record_path[0U], static_cast<uint32_t>(MMPA_MAX_PATH)) == EN_OK)) &&
@@ -81,17 +80,21 @@ Status DumpManager::Init(const std::map<std::string, std::string> &run_options) 
     GELOGI("get ge.exec.enable_exception_dump: %s", enable_exception_dump.c_str());
   }
 
+  Adx::DumpConfig config;
+  config.dumpStatus = "on";
   if (!npu_collect_path_.empty() || enable_exception_dump == "1") {
     GE_CHK_RT_RET(rtRegTaskFailCallbackByModule("ExceptionDump", &ExceptionCallback));
+    config.dumpPath = npu_collect_path_;
+    GE_ASSERT_TRUE((Adx::AdumpSetDumpConfig(Adx::DumpType::EXCEPTION, config) == Adx::ADUMP_SUCCESS),
+                   "call AdumpSetDumpConfig to enable l1 exception dump failed");
     l1_exception_dump_flag_ = true;
     diagnoseSwitch::EnableExceptionDump();
-    GELOGI("L1 exception dump is enabled");
+    GELOGI("L1 exception dump is enabled, dump path is %s", npu_collect_path_.c_str());
     return SUCCESS;
   }
 
   // l0 exception, adump get ASCEND_WORK_PATH from env or use ./
   if (enable_exception_dump == "2") {
-    config.dumpStatus = "on";
     GE_ASSERT_TRUE((Adx::AdumpSetDumpConfig(Adx::DumpType::ARGS_EXCEPTION, config) == Adx::ADUMP_SUCCESS),
                    "call AdumpSetDumpConfig to enable l0 exception dump failed");
     l0_exception_dump_flag_ = true;
