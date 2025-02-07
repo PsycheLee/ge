@@ -1120,10 +1120,10 @@ TEST_F(AicoreNodeConverterUT, AicoreEmptyTensorTest6) {
 }
 
 TEST_F(AicoreNodeConverterUT, AicoreEmptyTensorTest7) {
-  const auto back_options = ge::GetThreadLocalContext().GetAllGlobalOptions();
+  const auto back_options = ge::GetThreadLocalContext().GetAllGraphOptions();
   auto new_options = back_options;
   new_options[ge::OPTION_ALL_TENSOR_NOT_EMPTY] = "1";
-  ge::GetThreadLocalContext().SetGlobalOption(new_options);
+  ge::GetThreadLocalContext().SetGraphOption(new_options);
 
   auto graph = ShareGraph::AicoreGraph();
   auto root_model = GeModelBuilder(graph).BuildGeRootModel();
@@ -1156,13 +1156,7 @@ TEST_F(AicoreNodeConverterUT, AicoreEmptyTensorTest7) {
   ASSERT_NE(exe_graph, nullptr);
   // graph compare
 
-  FastNode * check_shape_node = nullptr;
-  for (auto &node : exe_graph->GetAllNodes()) {
-    if (node->GetType() == "CheckOutputShapesEmpty") {
-      check_shape_node = node;
-      break;
-    }
-  }
+  FastNode * check_shape_node = ExecuteGraphUtils::FindFirstNodeMatchType(exe_graph, "CheckOutputShapesEmpty");
   ASSERT_EQ(check_shape_node, nullptr);
 
   auto execute_graph = bg::ValueHolder::PopGraphFrame(ConvertDevMemValueHoldersToValueHolders(add_ret.out_addrs), add_ret.order_holders)->GetExecuteGraph();

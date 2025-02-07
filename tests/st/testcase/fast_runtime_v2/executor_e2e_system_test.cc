@@ -1783,21 +1783,19 @@ TEST_F(GraphExecutorWithKernelUnitTest, Test_With_Empty_Tensor_Success) {
   auto exe_graph = graph_convert.ConvertComputeGraphToExecuteGraph(graph, global_data);
   ASSERT_NE(exe_graph, nullptr);
   ge::DumpGraph(exe_graph.get(), "NoOpGraphWithBgIf");
-  FastNode * check_shape_node = nullptr;
-  for (auto &node : exe_graph->GetAllNodes()) {
-    if (node->GetType() == "CheckOutputShapesEmpty") {
-      check_shape_node = node;
-      break;
-    }
-  }
+  auto main_node = ExecuteGraphUtils::FindFirstNodeMatchType(exe_graph.get(), "Main");
+  ASSERT_NE(main_node, nullptr);
+  auto main_graph = FastNodeUtils::GetSubgraphFromNode(main_node, 0);
+  ASSERT_NE(main_graph, nullptr);
+  FastNode * check_shape_node = ExecuteGraphUtils::FindFirstNodeMatchType(main_graph, "CheckOutputShapesEmpty");
   ASSERT_NE(check_shape_node, nullptr);
 }
 
 TEST_F(GraphExecutorWithKernelUnitTest, Test_No_Empty_Tensor_Success) {
-  const auto back_options = ge::GetThreadLocalContext().GetAllGlobalOptions();
+  const auto back_options = ge::GetThreadLocalContext().GetAllGraphOptions();
   auto new_options = back_options;
   new_options[ge::OPTION_ALL_TENSOR_NOT_EMPTY] = "1";
-  ge::GetThreadLocalContext().SetGlobalOption(new_options);
+  ge::GetThreadLocalContext().SetGraphOption(new_options);
 
   // build compute graph
   auto graph = ShareGraph::BuildNoOpGraph();
@@ -1811,14 +1809,12 @@ TEST_F(GraphExecutorWithKernelUnitTest, Test_No_Empty_Tensor_Success) {
   auto graph_convert = GraphConverter().SetModelDescHolder(&model_desc_holder);
   auto exe_graph = graph_convert.ConvertComputeGraphToExecuteGraph(graph, global_data);
   ASSERT_NE(exe_graph, nullptr);
-  ge::DumpGraph(exe_graph.get(), "NoOpGraphWithoutBgIf");
-  FastNode * check_shape_node = nullptr;
-  for (auto &node : exe_graph->GetAllNodes()) {
-    if (node->GetType() == "CheckOutputShapesEmpty") {
-      check_shape_node = node;
-      break;
-    }
-  }
+  ge::DumpGraph(exe_graph.get(), "NoOpGraphWithBgIf");
+  auto main_node = ExecuteGraphUtils::FindFirstNodeMatchType(exe_graph.get(), "Main");
+  ASSERT_NE(main_node, nullptr);
+  auto main_graph = FastNodeUtils::GetSubgraphFromNode(main_node, 0);
+  ASSERT_NE(main_graph, nullptr);
+  FastNode * check_shape_node = ExecuteGraphUtils::FindFirstNodeMatchType(main_graph, "CheckOutputShapesEmpty");
   ASSERT_EQ(check_shape_node, nullptr);
 }
 }  // namespace gert
