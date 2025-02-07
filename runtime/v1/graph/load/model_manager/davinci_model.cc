@@ -101,6 +101,9 @@ constexpr const char *kModelProfStageStr[kMdlProfStageNameEnd + 1] = {
     "unknown"};
 
 const std::string kPurpose("feature map,used for op input and output");
+const std::string kCoreTypeMix = "MIX";
+const std::string kAttrTaskRatio = "_task_ratio";
+const std::string kAttrIsAiv = "_mix_is_aiv";
 
 const char *GetModelProfStageStr(ModelProfStage stage_name) {
   if (stage_name > kMdlProfStageNameEnd) {
@@ -181,6 +184,12 @@ void InitMemoryInfo(const OpDescPtr &op_desc, uint64_t &input_mem_size, uint64_t
 MsprofGeTaskType GetProfilingTaskType(const OpDescPtr &op_desc, const domi::TaskDef &task_def, std::string &core_type) {
   if (AttrUtils::GetStr(op_desc, ATTR_NAME_CUBE_VECTOR_CORE_TYPE, core_type) && core_type == kTaskTypeAiv) {
     return MSPROF_GE_TASK_TYPE_AIV;
+  }
+
+  if (core_type == kCoreTypeMix) {
+    bool is_mix_aiv = false;
+    (void)AttrUtils::GetBool(op_desc, kAttrIsAiv, is_mix_aiv);
+    return is_mix_aiv ? MSPROF_GE_TASK_TYPE_MIX_AIV : MSPROF_GE_TASK_TYPE_MIX_AIC;
   }
 
   const auto model_task_type = static_cast<rtModelTaskType_t>(task_def.type());
@@ -4876,14 +4885,21 @@ void DavinciModel::SaveProfilingTaskDescInfo(const OpDescPtr &op_desc, const Tas
   if (task_type == MSPROF_GE_TASK_TYPE_INVALID) {
     return;
   }
-  GELOGI("Save task info of op name %s, op type %s, task type %u, core type %s.", op_desc->GetName().c_str(),
-         op_desc->GetType().c_str(), static_cast<uint32_t>(task_type), core_type.c_str());
+
+  // mix op, report context_id to 0
+  if (core_type == kCoreTypeMix) {
+    gert::GlobalProfilingWrapper::BuildContextIdInfo(prof_api.end_time, {0}, op_desc->GetName(), context_id_infos_);
+  }
+
+  uint32_t block_dim = GetBlockDim(static_cast<rtModelTaskType_t>(task_def.type()), task_def, op_desc);
+  GELOGI("Save task info of op name %s, op type %s, task type %u, core type %s, block dim %u",
+         op_desc->GetName().c_str(), op_desc->GetType().c_str(), static_cast<uint32_t>(task_type), core_type.c_str(),
+         block_dim);
+
   NodeBasicInfoWrapper node_basic_info{};
   node_basic_info.op_name = op_desc->GetName();
   node_basic_info.op_type = op_desc->GetType();
-  SaveNodeBasicProfInfo(op_desc, node_basic_info, prof_api,
-                        GetBlockDim(static_cast<rtModelTaskType_t>(task_def.type()), task_def, op_desc),
-                        static_cast<uint32_t>(task_type));
+  SaveNodeBasicProfInfo(op_desc, node_basic_info, prof_api, block_dim, static_cast<uint32_t>(task_type));
   SaveNodeApiProfInfo(node_basic_info.op_name, prof_api);
 
   if (task_type == MSPROF_GE_TASK_TYPE_HCCL) {
@@ -5032,6 +5048,18 @@ uint32_t DavinciModel::GetBlockDim(const rtModelTaskType_t type, const domi::Tas
     kernel_type = static_cast<ccKernelType>(context.kernel_type());
     block_dim = task_def.kernel_with_handle().block_dim();
   }
+
+  // mix op
+  std::string core_type;
+  uint32_t task_ratio = 0;
+  if (AttrUtils::GetStr(op_desc, ATTR_NAME_CUBE_VECTOR_CORE_TYPE, core_type) && (core_type == kCoreTypeMix) &&
+      AttrUtils::GetInt(op_desc, kAttrTaskRatio, task_ratio)) {
+    GELOGI("Op %s is mix, kernel type: %d, block dim: %u, task ratio: %u", op_desc->GetName().c_str(),
+           static_cast<uint32_t>(kernel_type), block_dim, task_ratio);
+    // 针对mix算子，低16位为主加速器blockdim，高16位为从加速器的ratio值，由工具解析
+    block_dim = ((block_dim & 0xFFFFU) | (task_ratio << 16U));
+  }
+
   (void)ge::AttrUtils::GetBool(op_desc, ATTR_NAME_DYNAMIC_TILING_DEPEND_OP, is_tiling_depend);
   if (is_tiling_depend && ModelUtils::IsAICoreKernel(kernel_type)) {
     GELOGD("Op %s is tiling dependent, set block dim to maximum value.", op_desc->GetName().c_str());

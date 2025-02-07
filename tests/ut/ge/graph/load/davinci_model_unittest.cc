@@ -2912,7 +2912,7 @@ TEST_F(UtestDavinciModel, UpdateAllNodeArgs_with_frozen_input) {
   model.GenNoFrozenInputIndexes(frozen_input_indexes);
   EXPECT_EQ(model.zero_copy_input_indexes_no_frozen_.size(), 0);
   EXPECT_EQ(model.refreshable_input_index_no_frozen_and_allocation_ids_.size(), 0);
-  
+
 
   MemAllocation mem_allocation0 = {};
   mem_allocation0.data_size = 512;
@@ -2923,7 +2923,7 @@ TEST_F(UtestDavinciModel, UpdateAllNodeArgs_with_frozen_input) {
   model.logical_mem_allocations_.emplace_back(mem_allocation0);
   uint32_t ret_up = 0;
   auto id_to_up = model.args_manager_.GetId2Policy();
-  
+
   model.refreshable_input_index_and_allocation_ids_.clear();
   model.refreshable_input_index_and_allocation_ids_.emplace_back(std::make_pair(0,1));
   model.input_index_to_active_mem_base_addrs_[0] = PtrToValue(input_tensor[0].GetAddr());
@@ -2941,13 +2941,13 @@ TEST_F(UtestDavinciModel, UpdateAllNodeArgs_with_frozen_input) {
   dlog_setlevel(GE_MODULE_NAME, 1, 0);
   EXPECT_EQ(model.ConstructActiveMemBaseAddrsForKnownNode(ret_up, model.input_index_to_active_mem_base_addrs_,
                                               model.output_index_to_active_mem_base_addrs_), SUCCESS);
-  
+
   model.input_index_to_allocation_ids_.clear();
   model.input_index_to_allocation_ids_.emplace_back(0);
   model.output_index_to_allocation_ids_.clear();
   model.output_index_to_allocation_ids_.emplace_back(0);
   EXPECT_EQ(model.allocation_ids_to_active_base_addr_[1], PtrToValue(input_tensor[0].GetAddr()));
-  
+
   model.input_index_to_active_mem_base_addrs_[0] = 0x1234;
   EXPECT_EQ(model.ConstructActiveMemBaseAddrsForKnownNode(ret_up, model.input_index_to_active_mem_base_addrs_,
                                               model.output_index_to_active_mem_base_addrs_), SUCCESS);
@@ -2960,7 +2960,7 @@ TEST_F(UtestDavinciModel, UpdateAllNodeArgs_with_frozen_input) {
   // 只刷新了fm，不刷新input，frozen生效
   // 先规避，后续更新用例
   EXPECT_EQ(model.allocation_ids_to_active_base_addr_[0], 0);
-  
+
   frozen_input_indexes.clear();
   frozen_input_indexes.insert(1);
   model.GenNoFrozenInputIndexes(frozen_input_indexes);
@@ -3064,7 +3064,7 @@ TEST_F(UtestDavinciModel, UpdateAllNodeArgs_with_GeTensor) {
   GeTensor ge_input_tensor1;
   ge_input_tensor1.SetTensorDesc(tensor_input1);
   ge_inputs.emplace_back(ge_input_tensor1);
-  
+
   model.allocation_ids_to_active_base_addr_[0] = 0x1234;
   model.allocation_ids_to_active_base_addr_[1] = 0x1234;
   model.refreshable_input_index_and_allocation_ids_.emplace_back(std::make_pair(1,1));
@@ -3169,14 +3169,14 @@ TEST_F(UtestDavinciModel, InitAddrRefreshKernelBin_Test) {
   // set extend size static memory option
   std::map<std::string, std::string> graph_options;
   graph_options.emplace(make_pair(ge::SOC_VERSION, soc_version));
-  
+
 
   EXPECT_EQ(model.InitAddrRefreshKernelBin(), SUCCESS);
 
   char *path = (char *)lib_path.c_str();
   char *path_null = (char *)lib_path_null.c_str();
   char *path_error = (char *)lib_path_error.c_str();
-  
+
   setenv("LD_LIBRARY_PATH", path_null, 1);
   EXPECT_EQ(model.InitAddrRefreshKernelBin(), SUCCESS);
   GetThreadLocalContext().SetGraphOption(graph_options);
@@ -3189,10 +3189,10 @@ TEST_F(UtestDavinciModel, InitAddrRefreshKernelBin_Test) {
     };
   ge::Graph graph_to_file = ToGeGraph(g1);
   graph_to_file.SaveToFile(save_path.c_str());
-  
-  
+
+
   EXPECT_EQ(model.Init(), SUCCESS);
-  
+
   EXPECT_EQ(model.InitAddrRefreshKernelBin(), SUCCESS);
   dlog_setlevel(0, 3, 1);
 }
@@ -3506,7 +3506,7 @@ TEST_F(UtestDavinciModel, NoNeedToCopyInputOutputWithGertTensor) {
   //davinci_model.allocation_ids_to_active_base_addr_.emplace_back((uint64_t)buf);
 
   // uint64_t* active_base_addr = (uint64_t*)malloc(100);
-  
+
   std::vector<uint64_t> active_base_addr_vec;
   for (size_t i = 0; i < davinci_model.logical_mem_allocations_.size(); i++) {
     active_base_addr_vec.emplace_back(davinci_model.allocation_ids_to_active_base_addr_[i]);
@@ -3976,6 +3976,66 @@ TEST_F(UtestDavinciModel, save_profile_task_info_vector) {
   EXPECT_EQ(model.node_basic_infos_[1].node_basic_info.data.nodeBasicInfo.blockDim, 15);
   EXPECT_FALSE(model.node_basic_infos_.empty());
 
+  EXPECT_EQ(model.ReportProfilingData(), SUCCESS);
+}
+
+TEST_F(UtestDavinciModel, save_profile_task_info_mix) {
+  DavinciModel model(0, nullptr);
+  model.SetId(1);
+  domi::ModelTaskDef model_task_def;
+  rtStream_t stream = nullptr;
+  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
+  model.stream_list_ = { stream };
+  std::shared_ptr<KernelTaskInfo> vector_task_info = MakeShared<KernelTaskInfo>();
+  vector_task_info->task_id_ = 0;
+  vector_task_info->prof_api_.begin_time = 1;
+  vector_task_info->prof_api_.end_time = 2;
+  model.task_list_.push_back(vector_task_info);
+  OpDescPtr op_desc = CreateOpDesc("test", PARTITIONEDCALL);
+  GeTensorDesc tensor(GeShape(), FORMAT_NCHW, DT_FLOAT);
+  op_desc->AddInputDesc(tensor);
+  op_desc->AddOutputDesc(tensor);
+  model.op_list_[0] = op_desc;
+  uint32_t op_impl_mode = 0x40;
+  uint32_t task_ratio = 2;
+  (void)AttrUtils::SetInt(op_desc, "_op_impl_mode_enum", op_impl_mode);
+  (void)AttrUtils::SetStr(op_desc, ATTR_NAME_CUBE_VECTOR_CORE_TYPE, "MIX");
+  (void)AttrUtils::SetInt(op_desc, "_task_ratio", task_ratio);
+
+  // task 0, core type MIX_AIC
+  domi::TaskDef *task1 = model_task_def.add_task();
+  task1->mutable_kernel()->set_block_dim(7);
+  task1->stream_id_ = 0;
+  task1->set_type(RT_MODEL_TASK_VECTOR_KERNEL);
+  model.SaveProfilingTaskDescInfo(op_desc, *vector_task_info, *task1);
+
+  // task 1, change core type to MIX_AIV by set MIX_IS_AIV to true,
+  (void)AttrUtils::SetBool(op_desc, "_mix_is_aiv", true);
+  std::shared_ptr<KernelTaskInfo> vector_task_info2 = MakeShared<KernelTaskInfo>();
+  vector_task_info2->task_id_ = 0;
+  vector_task_info2->prof_api_.begin_time = 1;
+  vector_task_info2->prof_api_.end_time = 2;
+  model.task_list_.push_back(vector_task_info2);
+  domi::TaskDef *task2 = model_task_def.add_task();
+  task2->stream_id_ = 0;
+  task2->set_type(RT_MODEL_TASK_VECTOR_ALL_KERNEL);
+  task2->mutable_kernel_with_handle()->set_block_dim(15);
+  model.SaveProfilingTaskDescInfo(op_desc, *vector_task_info2, *task2);
+
+  EXPECT_EQ(model.task_desc_info_.size(), 2UL);
+  EXPECT_EQ(model.node_basic_infos_.size(), 2UL);
+  EXPECT_EQ(model.node_basic_infos_[0].node_basic_info.data.nodeBasicInfo.blockDim, 7 | (task_ratio << 16U));
+  EXPECT_EQ(model.node_basic_infos_[1].node_basic_info.data.nodeBasicInfo.blockDim, 15 | (task_ratio << 16U));
+  EXPECT_EQ(model.node_basic_infos_[0].node_basic_info.data.nodeBasicInfo.taskType, MSPROF_GE_TASK_TYPE_MIX_AIC);
+  EXPECT_EQ(model.node_basic_infos_[1].node_basic_info.data.nodeBasicInfo.taskType, MSPROF_GE_TASK_TYPE_MIX_AIV);
+  EXPECT_FALSE(model.node_basic_infos_.empty());
+
+  EXPECT_EQ(model.context_id_infos_.size(), 2UL);
+  const auto &context_id_info =
+      reinterpret_cast<MsprofContextIdInfo *>(model.context_id_infos_[0].context_id_info.data);
+  EXPECT_EQ(context_id_info->ctxIdNum, 1);
+  EXPECT_EQ(context_id_info->ctxIds[0], 0);  // only 1 context id, and it's 0.
   EXPECT_EQ(model.ReportProfilingData(), SUCCESS);
 }
 
@@ -6250,7 +6310,7 @@ TEST_F(UtestDavinciModel, NoNeedToCopyInputOutput) {
   active_base_addr_vec.emplace_back((uint64_t)buf);
   davinci_model.allocation_ids_to_active_base_addr_ =
     reinterpret_cast<uint64_t*>(static_cast<void*>(active_base_addr_vec.data()));
-  
+
   MemAllocation mem_allocation0 = {};
   mem_allocation0.data_size = 32U;
   mem_allocation0.tensor_size = 32;
@@ -6490,7 +6550,7 @@ TEST_F(UtestDavinciModel, ChangeMemCpyTaskToAddr_failed_memcpy_inputoffset_empty
   BuildGraphRefdataToMemcpy(graph, model_task_def);
   auto memcpy_node = graph->FindFirstNodeMatchType(MEMCPYASYNC);
   memcpy_node->GetOpDesc()->SetInputOffset({});
-  
+
   dlog_setlevel(0,0,1);
   model.Assign(ge_model);
   EXPECT_EQ(model.Init(), SUCCESS);
