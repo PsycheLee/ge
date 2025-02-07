@@ -37,7 +37,7 @@ Status L2FusionComm::CalcTensorSize(const ge::GeTensorDesc &tensor_desc, int64_t
 
   int64_t element_cnt;
   FE_CHECK(TensorComputeUtil::GetElementCountByMultiply(tensor_desc, element_cnt) != SUCCESS,
-           REPORT_FE_ERROR("[StreamOpt][L2Opt][CaclTensorSize] Fail to calculate tensor size."), return FAILED);
+           REPORT_FE_ERROR("[StreamOpt][L2Opt][CaclTensorSize] Fail to get element count."), return FAILED);
   ge::DataType data_type = tensor_desc.GetDataType();
   int32_t output_real_calc_flag = 0;
   FE_CHECK(
@@ -131,10 +131,10 @@ void L2FusionComm::DisplayTensorL2AllocInfo(const TensorL2AllocMap &input, rtL2C
                                             const TensorL2AllocMap &tensor_alloc_map) {
   int64_t page_size = L2_SIZE / PAGE_NUM;
   for (auto it = tensor_alloc_map.cbegin(); it != tensor_alloc_map.cend(); ++it) {
-    FE_LOGD("Data_id = %lu, data_in_l2_id = %d, if_input = %u, data_size = %u",
+    FE_LOGD("Data_id = %lu, data_in_l2_id = %d, if_input = %u, data_size = %u.",
             it->first, it->second.data_in_l2_id, (uint32_t)(input.count(it->first)),
             l2ctrl.data[it->second.data_in_l2_id].L2_data_section_size);
-    FE_LOGD("l2PageN = %lu, l2_addr0 = %lu, l2Addr=%lu, ddr_addr_key = %lu, ddr_addr = %lu", it->second.l2PageNum,
+    FE_LOGD("l2PageN = %lu, l2_addr0 = %lu, l2Addr=%lu, ddr_addr_key = %lu, ddr_addr = %lu.", it->second.l2PageNum,
             it->second.data_in_l2_addr - (l2ctrl.data[it->second.data_in_l2_id].L2_page_offset_base) * page_size,
             it->second.data_in_l2_addr, it->first, l2ctrl.data[it->second.data_in_l2_id].L2_mirror_addr);
     FE_LOGD("offset = %2u, prev_offset = %2d", (uint32_t)l2ctrl.data[it->second.data_in_l2_id].L2_page_offset_base,

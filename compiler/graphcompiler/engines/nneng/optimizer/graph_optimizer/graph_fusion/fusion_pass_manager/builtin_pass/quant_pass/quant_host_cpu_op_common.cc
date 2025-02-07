@@ -84,7 +84,7 @@ Status CreateNewRequantHostCpuOp(const string &op_type, const ge::NodePtr &dequa
   if (ge::GraphUtils::AddEdge(requant_host_cpu_output_anchor, dequant_input_anchor) != ge::GRAPH_SUCCESS) {
     REPORT_FE_ERROR(
         "[GraphOpt][Quant][CrtNewRqtHsCpuOp] Add Edge between new host cpu op %s and dequant scale %s failed.",
-        dequant_node->GetName().c_str(), requant_node->GetName().c_str());
+        requant_node->GetName().c_str(), dequant_node->GetName().c_str());
     return FAILED;
   }
   // aipp + quant + conv2d: new modify deq_scale as q_scale

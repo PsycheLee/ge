@@ -171,7 +171,7 @@ Status AutoTheadTaskBuilder::GenFftsPlusContextId(ge::ComputeGraph &sgt_graph,
     }
   }
   window_size = window_size > 0xFFFF ? kDefaultWindowSize : window_size;
-  FFTS_LOGD("Auto mode, current windown size: %d.", window_size);
+  FFTS_LOGD("Auto mode, current window size: %d.", window_size);
   ready_context_num = 1;
   // auto theading
   vector<uint32_t> at_start_ctx_id_list;
@@ -248,8 +248,8 @@ Status AutoTheadTaskBuilder::GenInLabelAtStartCtxDef(const ge::NodePtr &node,
   vector<uint32_t> at_start_ctx_id_list;
   (void)ge::AttrUtils::GetListInt(op_desc, kAutoAtStartCtxIdList, at_start_ctx_id_list);
   if (!ge::AttrUtils::GetInt(op_desc, kAutoInlabelCtxId, in_label_ctx_id) || (at_start_ctx_id_list.empty())) {
-    REPORT_FFTS_ERROR("[GenerateTask][GenSubGraphTaskDef][GenInLabelAtStartCtxDef] Node %s has no in_label or at_start \
-                      context id", node->GetName().c_str());
+    REPORT_FFTS_ERROR("[GenerateTask][GenSubGraphTaskDef][GenInLabelAtStartCtxDef] Node %s has no in_label or at_start"
+                      " context id.", node->GetName().c_str());
     return FAILED;
   }
   FFTS_CHECK_NOTNULL(ffts_plus_task_def);
@@ -295,8 +295,8 @@ Status AutoTheadTaskBuilder::GenOutLabelAtEndCtxDef(const ge::NodePtr &node,
   (void)ge::AttrUtils::GetInt(op_desc, kAutoOutlabelCtxId, out_label_ctx_id);
 
   if (at_end_ctx_id_list.empty() || (at_end_pre_cnt == 0) || (out_label_ctx_id == 0)) {
-    REPORT_FFTS_ERROR("[GenerateTask][GenSubGraphTaskDef][GenOutLabelAtEndCtxDef] Node %s has no out_label, at_end \
-                      context id and at_end_pre_cnt", node->GetName().c_str());
+    REPORT_FFTS_ERROR("[GenerateTask][GenSubGraphTaskDef][GenOutLabelAtEndCtxDef] Node %s has no out_label, at_end "
+                      "context id and at_end_pre_cnt.", node->GetName().c_str());
     return FAILED;
   }
   FFTS_CHECK_NOTNULL(ffts_plus_task_def);
@@ -406,8 +406,8 @@ Status AutoTheadTaskBuilder::AddSuccListInCtx(domi::FftsPlusTaskDef *ffts_plus_t
       output_context_id_list.size() != context_id_list.size()) {
     return FAILED;
   }
-  FFTS_LOGD("Curren node don't need to write_back, start to add first at_end[%u] to first current context's[%u] \
-            successor_list.", output_context_id_list[0], context_id_list[0]);
+  FFTS_LOGD("Current node don't need to write_back, start to add first at_end[%u] to first current context's[%u] "
+            "successor_list.", output_context_id_list[0], context_id_list[0]);
   std::vector<uint32_t> atomic_ctx_id_vec;
   (void)ge::AttrUtils::GetListInt(out_node->GetOpDesc(), kAtomicCtxIdList, atomic_ctx_id_vec);
   size_t window_size = output_context_id_list.size();
@@ -617,8 +617,8 @@ Status AutoTheadTaskBuilder::GenSubGraphTaskDef(std::vector<ge::NodePtr> &memset
     vector<uint32_t> at_end_ctx_id_list;
     ge::AttrUtils::GetListInt(op_desc, kAutoAtEndCtxIdList, at_end_ctx_id_list);
 
-    FFTS_LOGD("Current sub_node name is: %s, at_start_ctx_id_list size: %zu, context_id_list size: %zu, \
-              at_end_ctx_id_list size: %zu.", sub_node->GetName().c_str(), at_start_ctx_id_list.size(),
+    FFTS_LOGD("Current sub_node name is: %s, at_start_ctx_id_list size: %zu, context_id_list size: %zu, "
+              "at_end_ctx_id_list size: %zu.", sub_node->GetName().c_str(), at_start_ctx_id_list.size(),
               context_id_list.size(), at_end_ctx_id_list.size());
     // fill at_start's succ_list
     FFTSPlusTaskBuilderPtr task_builder = nullptr;

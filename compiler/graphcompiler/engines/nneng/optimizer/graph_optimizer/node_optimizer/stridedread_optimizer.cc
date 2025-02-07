@@ -68,7 +68,7 @@ void UpdateTensorDesc(ge::GeTensorDescPtr &tensor_desc, const ge::DataType &data
 }  // namespace
 
 void StridedReadOptimizer::SetAttrForSplit(const ge::NodePtr &node, const ge::OpDescPtr &op_desc) const {
-  FE_LOGD("Node[%s] start to set split attribute", node->GetName().c_str());
+  FE_LOGD("Node[%s] start to set split attribute.", node->GetName().c_str());
   (void)ge::AttrUtils::SetBool(op_desc, ge::ATTR_NAME_NOTASK, true);
   (void)ge::AttrUtils::SetBool(op_desc, ge::ATTR_NAME_OUTPUT_REUSE_INPUT, true);
   (void)ge::AttrUtils::SetBool(op_desc, ge::ATTR_NAME_NOPADDING_CONTINUOUS_OUTPUT, true);

@@ -28,7 +28,7 @@ Status CMOIdGenStrategy::Finalize() {
 uint16_t CMOIdGenStrategy::GenerateCMOId(const ge::Node &node) {
   std::lock_guard<std::mutex> lock_guard(cmo_id_mutex_);
   int64_t topo_id = node.GetOpDesc()->GetId();
-  FE_LOGD("Begin to generate cmo id for node[name:%s, type:%s]", node.GetName().c_str(), node.GetType().c_str());
+  FE_LOGD("Begin to generate cmo id for node[name:%s, type:%s].", node.GetName().c_str(), node.GetType().c_str());
   auto iter = reuse_cmo_id_map_.begin();
   while (iter != reuse_cmo_id_map_.end()) {
     if (topo_id > iter->second) {

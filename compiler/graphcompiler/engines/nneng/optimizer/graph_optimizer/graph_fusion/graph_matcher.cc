@@ -294,7 +294,7 @@ bool GraphMatcher::MatchOriginNodeInPeers(FusionRuleAnchorPtr rule_anchor, ge::A
 
   const vector<FusionRuleAnchorPtr> peer_rule_anchors = GetPeerAnchorsNotInFusionGraph(rule_anchor);
   if (peer_rule_anchors.size() != DEFAULT_ANCHOR_NUM) {
-    FE_LOGW("ruel peer count of input must be %lu, rule[%s], rule node[%s].", DEFAULT_ANCHOR_NUM,
+    FE_LOGW("Rule peer count of input must be %lu, rule[%s], rule node[%s].", DEFAULT_ANCHOR_NUM,
             rule_->GetRuleName().c_str(), rule_anchor->GetOwnerNode()->GetNodeName().c_str());
     return false;
   }

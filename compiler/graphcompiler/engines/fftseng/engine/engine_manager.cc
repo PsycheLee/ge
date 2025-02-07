@@ -46,7 +46,7 @@ Status EngineManager::Initialize(const map<string, string> &options, const std::
   FFTS_CHECK_NOTNULL(ffts_plus_graph_opt_);
   Status ret = ffts_plus_graph_opt_->Initialize(options, nullptr);
   if (ret != SUCCESS) {
-    REPORT_FFTS_ERROR("[EngineMngr][Init] FFTSPlusGraphOptimizer init failed ");
+    REPORT_FFTS_ERROR("[EngineMngr][Init] FFTSPlusGraphOptimizer init failed.");
     return GRAPH_OPTIMIZER_INIT_FAILED;
   }
   Configuration &config = Configuration::Instance();

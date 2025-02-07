@@ -301,7 +301,7 @@ bool BufferFusionPassRunner::CheckPatternOpTypeMatch(ge::NodePtr node, const Buf
       break;
   }
 
-  FE_LOGD("Node[%s, %s] shape is:%s and pattern rule is:%s", node->GetName().c_str(),
+  FE_LOGD("Node[%s, %s] shape is %s and pattern rule is %s.", node->GetName().c_str(),
           node->GetType().c_str(), (is_dyn_op ? "Dynamic" : "Static"),
           (kShapeTypeRuleToStr.find(shape_type_rule) != kShapeTypeRuleToStr.end() ?
             kShapeTypeRuleToStr.find(shape_type_rule)->second.c_str() : "Unknown"));
@@ -431,7 +431,7 @@ BufferFusionOpDesc *BufferFusionPassRunner::GetMatchedNormalDesc(
   std::string node_name = node->GetName();
 
   for (auto out_desc : descs) {
-    FE_LOGD("Check whether desc %s and node %s are matched. Usage: %d",
+    FE_LOGD("Check whether desc %s and node %s are matched. Usage: %d.",
             out_desc->desc_name.c_str(), node->GetName().c_str(), usage[out_desc]);
     int32_t pattern_type_index = kInvalidShapeRuleTypeIndex;
     if (!IsOpTypeExist(node, out_desc, pattern_type_index)) {
@@ -446,13 +446,13 @@ BufferFusionOpDesc *BufferFusionPassRunner::GetMatchedNormalDesc(
         lower_prior_desc = out_desc;
         continue;
       }
-      FE_LOGD("Match node [name:%s, desc:%s]", node_name.c_str(), out_desc->desc_name.c_str());
+      FE_LOGD("Match node [name:%s, desc:%s].", node_name.c_str(), out_desc->desc_name.c_str());
       return out_desc;
     }
   }
 
   if (lower_prior_desc != nullptr) {
-    FE_LOGD("Match node [name:%s, desc:%s]", node_name.c_str(), lower_prior_desc->desc_name.c_str());
+    FE_LOGD("Match node [name:%s, desc:%s].", node_name.c_str(), lower_prior_desc->desc_name.c_str());
   }
   return lower_prior_desc;
 }
@@ -750,7 +750,7 @@ bool BufferFusionPassRunner::SkipNodeForNormalDesc(BufferFusionOpDesc *out_desc,
   bool input_match = out_desc == m_info.head_desc || out_desc->ignore_input_num ||
                       node->GetInDataNodes().size() == out_desc->inputs.size() || IsOutputNode(out_desc->types);
   if (!input_match) {
-    FE_LOGD("node size not same with desc, node name=[%s], input cnt=[%zu], desc inputsize=[%zu]",
+    FE_LOGD("node size not same with desc, node name=[%s], input cnt=[%zu], desc inputsize=[%zu].",
         node_name.c_str(), node->GetInDataNodes().size(), out_desc->inputs.size());
     return true;
   }
@@ -1055,7 +1055,7 @@ Status BufferFusionPassRunner::MatchEachPattern(const ge::ComputeGraph &graph, B
     vector<ge::NodePtr> fusion_nodes;
     Status status = GetFusionNodesByMapping(node_g, mapping, fusion_nodes);
     if (status != SUCCESS && status != NOT_CHANGED) {
-      REPORT_FE_ERROR("[SubGraphOpt][UB][RunOnePtn] Pass[%s]Pattern[%s]: Failed to get fusion nodes because %u.",
+      REPORT_FE_ERROR("[SubGraphOpt][UB][RunOnePtn] Pass[%s] Pattern[%s] Failed to get fusion nodes because %u.",
                       GetPassName().c_str(), pattern_name.c_str(), status);
       return FAILED;
     }

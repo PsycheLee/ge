@@ -41,7 +41,7 @@ Status SubOpInfoStore::Initialize(const std::string &engine_name) {
 
   std::string cfg_real_path = GetRealPath(ops_store_info_.cfg_file_path);
   if (cfg_real_path.empty()) {
-    FE_LOGW("The config file[%s] of op information library[%s] is not existed. ",
+    FE_LOGW("The config file[%s] of op information library[%s] is not existed.",
             ops_store_info_.cfg_file_path.c_str(), ops_store_info_.fe_ops_store_name.c_str());
     return OP_STORE_CFG_FILE_NOT_EXIST;
   }
@@ -142,7 +142,7 @@ Status SubOpInfoStore::LoadOpJsonFile(const std::string &json_file_path) {
       op_content_map_.emplace(std::make_pair(op_type, op_content));
     }
   } catch (const std::exception &e) {
-    REPORT_FE_ERROR("[GraphOpt][Init][LoadOpJsonFile] Fail to convfile[%s] to Json.Error message is %s",
+    REPORT_FE_ERROR("[GraphOpt][Init][LoadOpJsonFile] Fail to conv file[%s] to Json. Error message is %s.",
                     json_file_path.c_str(), e.what());
     return OP_SUB_STORE_ILLEGAL_JSON;
   }

@@ -182,7 +182,7 @@ FE_DEF_ERRORNO_OP_KERNEL_STORE(OP_KERNEL_INFO_NULL_PTR, 16, "Param is null ptr!"
 FE_DEF_ERRORNO_OP_KERNEL_STORE(OP_SUB_STORE_PLGUIN_INIT_FAILED, 17,
                                "Failed to init plugin tbe sub op store!");  // 0x338011
 FE_DEF_ERRORNO_OP_KERNEL_STORE(OP_SUB_STORE_ILLEGAL_JSON, 18,
-                               "Illeal json file, fail to parse json file!");  // 0x338018
+                               "Illegal json file, fail to parse json file!");  // 0x338018
 
 /** Task Builder error code define */
 FE_DEF_ERRORNO_TASK_BUILDER(TASK_BUILDER_CREATE_ADAPTER_FAILED, 0, "Create task builder adapter failed!"); // 0x03390000
@@ -198,25 +198,25 @@ FE_DEF_ERRORNO_GRAPH_MATCHER(GRAPH_MATCHER_GET_RULE_OUTPUT_NODE_FAILED, 0,
                              "Get rule output node failed!");  // 0x033A0000
 /** Graph replace error code define */
 FE_DEF_ERRORNO_GRAPH_REPLACE(GRAPH_REPLACE_CREATE_FUSION_NODES_FAILED, 0,
-                             "Graph Replace:Update attributes failed!");  // 0x033B0000
+                             "Graph Replace:Create fusion nodes failed!");  // 0x033B0000
 FE_DEF_ERRORNO_GRAPH_REPLACE(GRAPH_REPLACE_UPDATE_ATTR_FAILED, 1,
                              "Graph Replace:Update attributes failed!");  // 0x033B0001
 FE_DEF_ERRORNO_GRAPH_REPLACE(GRAPH_REPLACE_REPLACE_INPUT_FAILED, 2,
-                             "Graph Replace:Replace sub_graph failed!");  // 0x033B0002
+                             "Graph Replace:Replace input failed!");  // 0x033B0002
 FE_DEF_ERRORNO_GRAPH_REPLACE(GRAPH_REPLACE_REPLACE_OUTPUT_FAILED, 3,
-                             "Graph Replace:Replace sub_graph failed!");  // 0x033B0003
+                             "Graph Replace:Replace output failed!");  // 0x033B0003
 FE_DEF_ERRORNO_GRAPH_REPLACE(GRAPH_REPLACE_DELETE_NODE_FAILED, 4,
-                             "Graph Replace:Replace sub_graph failed!");  // 0x033B0004
+                             "Graph Replace:Delete node failed!");  // 0x033B0004
 FE_DEF_ERRORNO_GRAPH_REPLACE(GRAPH_REPLACE_CHECKSUPPORTED_FAILED, 5,
-                             "Graph Replace:Replace sub_graph failed!");  // 0x033B0005
+                             "Graph Replace:Check supported failed!");  // 0x033B0005
 
 FE_DEF_ERRORNO_FUSION_RULE_PARSER(ILLEGAL_JSON, 0,
-                                  "Illeal json expression, parse fusion rule "
+                                  "Illegal json expression, parse fusion rule "
                                   "from json failed!");  // 0x033C0000
 FE_DEF_ERRORNO_FUSION_RULE_PARSER(INVALID_RULE, 1,
                                   "Exist FEOpKernelStore not supported op in fusion rule!");  // 0x033C0000
 FE_DEF_ERRORNO_FUSION_RULE_PARSER(ILLEGAL_RULE, 2,
-                                  "Illeal fusion rule structure, topological check failed!");  // 0x033C0002
+                                  "Illegal fusion rule structure, topological check failed!");  // 0x033C0002
 
 FE_DEF_ERRORNO_OP_STORE_ADAPTER(OP_STORE_ADAPTER_MANAGER_INIT_FAILED, 0,
                                 "Failed to init op store adapter manager.");  // 0x033D0000

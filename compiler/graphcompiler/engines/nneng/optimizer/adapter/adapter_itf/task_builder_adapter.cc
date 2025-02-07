@@ -113,7 +113,7 @@ Status TaskBuilderAdapter::InitOutput() {
   if (output_offsets.empty()) {
     vector<int64_t> output_offset_zero(output_num, 0);
     output_offsets.swap(output_offset_zero);
-    FE_LOGD("Node[type=%s,name=%s]: output_offset_zero=%zu", op_desc_->GetType().c_str(), op_desc_->GetName().c_str(),
+    FE_LOGD("Node[type=%s,name=%s]: output_offset_size=%zu.", op_desc_->GetType().c_str(), op_desc_->GetName().c_str(),
             output_offsets.size());
   }
 
@@ -206,7 +206,7 @@ Status TaskBuilderAdapter::InitWorkspace() {
             return FAILED;
         }
         data_mem_base = mem_base_iter->second;
-        FE_LOGD("Op[name=%s] workspace mem_type_list[%zu] : %x, data_mem_size: %llu, data_mem_base: %p",
+        FE_LOGD("Op[name=%s] workspace mem_type_list[%zu]: %x, data_mem_size: %llu, data_mem_base: %p.",
                 op_desc_->GetName().c_str(), i, mem_type_list[i], data_mem_size, data_mem_base);
       }
       Status status = CheckOffsetAndSize(workspace_offset, static_cast<uint64_t>(workspace_size), data_mem_size);

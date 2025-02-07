@@ -59,7 +59,7 @@ Status FusionManager::InitBinKernelInfoStore(const std::string &engine_name) con
     return SUCCESS;
   }
   BinaryKernelInfo &bin_kernel_info = BinaryKernelInfo::Instance();
-  FE_LOGD("[FusionMngr][InitBinKernelInfoStore]::Start to init binary kernel info by path %s", bin_cfg_file.c_str());
+  FE_LOGD("[FusionMngr][InitBinKernelInfoStore]Start to init binary kernel info by path %s.", bin_cfg_file.c_str());
   return bin_kernel_info.Initialize(bin_cfg_file);
 }
 
@@ -197,7 +197,7 @@ Status FusionManager::Finalize() {
     return SUCCESS;
   }
 
-  FE_LOGW("already Finalized,directly return.");
+  FE_LOGW("Already Finalized, directly return.");
   return SUCCESS;
 }
 

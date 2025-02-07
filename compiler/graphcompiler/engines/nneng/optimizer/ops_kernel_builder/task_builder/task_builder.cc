@@ -354,7 +354,7 @@ Status TaskBuilder::GenTaskForOneNode(const ge::Node &node, TaskBuilderContext &
     if (DoGenerateTask(*memset_node, task_context, mem_set_task_def) != SUCCESS) {
       REPORT_FE_ERROR("[GenTask][MemsetGen][Node %s, type %s] generate task failed!",
                       memset_node->GetName().c_str(), memset_node->GetType().c_str());
-      FE_LOGE("op:%s is memset op, generate task failed", memset_node->GetName().c_str());
+      FE_LOGE("op:%s is memset op, generate task failed.", memset_node->GetName().c_str());
       return FAILED;
     }
     task_defs.push_back(mem_set_task_def);
@@ -418,7 +418,7 @@ Status TaskBuilder::GenerateOpArgsFormat(const ge::OpDescPtr &op_desc, std::stri
     return FAILED;
   }
   args_format_str = args_construct.GetArgsFormatString();
-  FE_LOGD("Node[%s][%s] gen args format %s", op_desc->GetNamePtr(), op_desc->GetTypePtr(), args_format_str.c_str());
+  FE_LOGD("Node[%s][%s] gen args format %s.", op_desc->GetNamePtr(), op_desc->GetTypePtr(), args_format_str.c_str());
   return SUCCESS;
 }
 
@@ -472,7 +472,7 @@ TaskBuilderAdapterPtr TaskBuilder::CreateTaskAdapter(const ge::Node &node, TaskB
   ge::OpDescPtr op_desc = node.GetOpDesc();
   int64_t imply_type = -1;
   if (!ge::AttrUtils::GetInt(op_desc, FE_IMPLY_TYPE, imply_type)) {
-    REPORT_FE_ERROR("[GenTask][CreateTaskAdapter][Node %s type %s] Get op imply_type failed, imply_type[%ld]]",
+    REPORT_FE_ERROR("[GenTask][CreateTaskAdapter][Node %s type %s] Get op imply_type failed, imply_type[%ld].",
                     op_desc->GetName().c_str(), op_desc->GetType().c_str(), imply_type);
     return nullptr;
   }
@@ -504,7 +504,7 @@ void TaskBuilder::SetSlowContextSwitchAttr(const ge::OpDescPtr &op_desc) {
     return;
   }
   (void)ge::AttrUtils::SetBool(op_desc, kAttrSlowContextSwitch, true);
-  FE_LOGD("Set slow context switch for op[%s, %s]", op_desc->GetName().c_str(), op_desc->GetType().c_str());
+  FE_LOGD("Set slow context switch for op[%s, %s].", op_desc->GetName().c_str(), op_desc->GetType().c_str());
 
   std::vector<int64_t> output_mem_types;
   if (ge::AttrUtils::GetListInt(op_desc, ge::ATTR_NAME_OUTPUT_MEM_TYPE_LIST, output_mem_types)) {

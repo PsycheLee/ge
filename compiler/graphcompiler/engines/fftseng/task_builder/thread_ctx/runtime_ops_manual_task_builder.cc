@@ -169,7 +169,7 @@ Status RuntimeOpsTaskBuilder::FillCaseSwitchContext(const ge::NodePtr &node, dom
   if (sub_ffts_plus_context.empty()) {
     return FAILED;
   }
-  FFTS_LOGD("FillCaseSwitchContext Op[%s, optype[%s]", op_desc->GetName().c_str(), op_desc->GetType().c_str());
+  FFTS_LOGD("FillCaseSwitchContext Op[%s, optype[%s]].", op_desc->GetName().c_str(), op_desc->GetType().c_str());
 
   domi::FftsPlusCaseSwitchCtxDef *case_switch_ctx_def_ptr = ctx_def_ptr->mutable_case_switch_ctx();
   FFTS_CHECK_NOTNULL(case_switch_ctx_def_ptr);
@@ -205,7 +205,7 @@ Status RuntimeOpsTaskBuilder::FillCaseSwitchContext(const ge::NodePtr &node, dom
       return FAILED;
     }
     case_switch_ctx_def->set_load_addr0_base(data_base);
-    FFTS_LOGD("FillCaseSwitchContext case_switch_ctx_def_ptr->load_addr0_base()[%llu]", data_base);
+    FFTS_LOGD("FillCaseSwitchContext data_base[%llu].", data_base);
   }
   return status;
 }
@@ -221,7 +221,7 @@ Status RuntimeOpsTaskBuilder::FillCaseSwitchContextData(const domi::FftsPlusCase
   case_switch_ctx_def->set_ar_prot(case_switch_ctx_def_ptr->ar_prot());
   case_switch_ctx_def->set_va(case_switch_ctx_def_ptr->va());
   case_switch_ctx_def->set_load_addr0_base(case_switch_ctx_def_ptr->load_addr0_base());
-  FFTS_LOGD("FillCaseSwitchContext case_switch_ctx_def_ptr->load_addr0_base()[%llu]",
+  FFTS_LOGD("FillCaseSwitchContext load_addr0_base[%llu].",
             case_switch_ctx_def_ptr->load_addr0_base());
   case_switch_ctx_def->set_ld0_en(case_switch_ctx_def_ptr->ld0_en());
   case_switch_ctx_def->set_load_addr0_offset(case_switch_ctx_def_ptr->load_addr0_offset());
@@ -237,7 +237,7 @@ Status RuntimeOpsTaskBuilder::FillCondSwitchContext(const ge::NodePtr &node, dom
   if (sub_ffts_plus_context.empty()) {
     return FAILED;
   }
-  FFTS_LOGD("FillCondSwitchContext Op[%s, optype[%s]", op_desc->GetName().c_str(), op_desc->GetType().c_str());
+  FFTS_LOGD("FillCondSwitchContext Op[%s, optype[%s]].", op_desc->GetName().c_str(), op_desc->GetType().c_str());
 
   domi::FftsPlusCondSwitchCtxDef *cond_switch_ctx_def_ptr = ctx_def_ptr->mutable_cond_switch_ctx();
   FFTS_CHECK_NOTNULL(cond_switch_ctx_def_ptr);
@@ -297,7 +297,7 @@ Status RuntimeOpsTaskBuilder::GetSwitchInputDataAddr(const ge::NodePtr &node, ui
     FFTS_LOGD("RuntimeOpsTaskBuilder contextptr is null ");
     return FAILED;
 } else {
-    FFTS_LOGD("RuntimeOpsTaskBuilder contextptr isnt null weightbase = %u datamembase = %u",
+    FFTS_LOGD("RuntimeOpsTaskBuilder contextptr isn't null weightbase = %u datamembase = %u.",
               contextptr->weightMemBase, contextptr->dataMemBase);
   }
   auto op_type = op_desc->GetType();

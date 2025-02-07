@@ -30,7 +30,7 @@ void OpFormatMatcher::FilterFormatIndex(const ge::NodePtr &node, const OpKernelI
   }
 
   if (KFeFormatModeFilterOp.count(node->GetType()) != 0) {
-    FE_LOGD("node[%s:%s] has filtered format index", node->GetName().c_str(), node->GetType().c_str());
+    FE_LOGD("node[%s:%s] has filtered format index.", node->GetName().c_str(), node->GetType().c_str());
     return;
   }
 

@@ -50,7 +50,7 @@ FE_DEF_ERRORNO_OP_KERNEL_STORE(OP_KERNEL_INFO_NULL_PTR, 16, "Param is null ptr!"
 FE_DEF_ERRORNO_OP_KERNEL_STORE(OP_SUB_STORE_PLGUIN_INIT_FAILED, 17,
                                "Failed to init plugin tbe sub op store!");  // 0x338011
 FE_DEF_ERRORNO_OP_KERNEL_STORE(OP_SUB_STORE_ILLEGAL_JSON, 18,
-                               "Illeal json file, fail to parse json file!");  // 0x338018
+                               "Illegal json file, fail to parse json file!");  // 0x338018
 
 }  // namespace fe
 

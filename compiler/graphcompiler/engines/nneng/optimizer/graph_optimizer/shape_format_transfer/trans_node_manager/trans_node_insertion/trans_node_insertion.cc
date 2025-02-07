@@ -199,9 +199,9 @@ void TransNodeInsertion::FillTransInfo(const ge::InDataAnchorPtr &dst_anchor, co
   global_trans_info_ptr_->dst_in_shape = global_trans_info_ptr_->dst_in_tensor_desc_ptr->GetShape();
   global_trans_info_ptr_->dst_in_range = GetShapeRange(*global_trans_info_ptr_->dst_in_tensor_desc_ptr);
 
-  FE_LOGD("Dst node name %s type %s, Dtype1 = %s dst_anchor_index %u", dst_node->GetName().c_str(),
+  FE_LOGD("Dst node name %s type %s, Dtype1 = %s dst_anchor_index %u.", dst_node->GetName().c_str(),
           dst_node->GetType().c_str(), DTypeToStr(global_trans_info_ptr_->dst_in_data_type).c_str(), dst_anchor_index);
-  FE_LOGD("Src node name %s type %s, Dtype1 = %s dst_anchor_index %u", src_node->GetName().c_str(),
+  FE_LOGD("Src node name %s type %s, Dtype1 = %s src_anchor_index %u.", src_node->GetName().c_str(),
           src_node->GetType().c_str(), DTypeToStr(global_trans_info_ptr_->src_out_data_type).c_str(), src_anchor_index);
 
   global_trans_info_ptr_->src_op_desc_type = global_trans_info_ptr_->src_op_desc->GetType();
@@ -320,7 +320,7 @@ Status TransNodeInsertion::InsertTransNodes(ge::ComputeGraph &fused_graph, ge::N
       continue;
     }
 
-    FE_LOGD("Edge: src:%s, src_index:%d, dst:%s, dst_index: %d", src_op_desc->GetName().c_str(), src_anchor->GetIdx(),
+    FE_LOGD("Edge: src:%s, src_index:%d, dst:%s, dst_index:%d.", src_op_desc->GetName().c_str(), src_anchor->GetIdx(),
             dst_op_desc->GetName().c_str(), dst_anchor->GetIdx());
 
     ConcecutivePrinciple use_concecutive_principle = ConcecutivePrinciple::kConcecutive;
@@ -618,7 +618,7 @@ Status TransNodeInsertion::InsertTransOpByOriginalFormat(ge::ComputeGraph &fused
   for (uint32_t i = 0; i < combination_size; i++) {
     auto strategy_index = (combination_size - 1) - i;
     auto strategy_vector = strategy_vector_combination[strategy_index];
-    FE_LOGD("Step %zu from format %s to format %s", strategy_index,
+    FE_LOGD("Step %zu from format %s to format %s.", strategy_index,
             FormatToStr(trans_info_front_and_end_[strategy_index]->src_out_primary_format).c_str(),
             FormatToStr(trans_info_front_and_end_[strategy_index]->dst_in_primary_format).c_str());
     for (auto transnode_idx : strategy_vector) {

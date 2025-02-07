@@ -83,7 +83,7 @@ const std::map<OpPattern, std::string> kOpPatternStrMap = {
 void SetTbeTensorValueRange(const ge::OpDesc &op_desc, const ge::GeTensorDesc &tensor_desc,
                             te::TbeOpTensor &tbe_tensor) {
   std::vector<std::pair<int64_t, int64_t>> value_range = GetValueRange(tensor_desc);
-  FE_LOGD("[SubGraphOpt][SetTbeTensor][SetTValueRange] Value range of op [name : %s, type : %s] is [%s].",
+  FE_LOGD("[SubGraphOpt][SetTbeTensor][SetTValueRange] Value range of op [name:%s, type:%s] is [%s].",
           op_desc.GetName().c_str(), op_desc.GetType().c_str(), ShapeRangeToStr(value_range).c_str());
   tbe_tensor.SetValueRange(value_range);
 }
@@ -1119,7 +1119,7 @@ Status TbeInfoAssembler::FeedOutputsToTbeOpInfo(const ge::Node *node, IndexNameM
                          specific_output_index_vec_in_op_desc) != SUCCESS) {
       REPORT_FE_ERROR(
           "[SubGraphOpt][PreCompileOp][FeedOutputs] Node[%s, %s]: fail to get output name %s.",
-          output_name_in_op_kernel.c_str(), op->GetName().c_str(), op->GetType().c_str());
+          op->GetName().c_str(), op->GetType().c_str(), output_name_in_op_kernel.c_str());
       return FAILED;
     }
     auto size_of_this_output = specific_output_index_vec_in_op_desc.size();
@@ -1138,7 +1138,7 @@ Status TbeInfoAssembler::FeedOutputsToTbeOpInfo(const ge::Node *node, IndexNameM
         if (ret != SUCCESS) {
           return ret;
         }
-        FE_LOGD("get attr l1 userinfo, l1 info size %zu, input size %zu.", memery_type_vec_size, output_size);
+        FE_LOGD("get attr l1 userinfo, l1 info size %zu, output size %zu.", memery_type_vec_size, output_size);
 
         if (memery_type_vec_size == output_size) {
           output_tensor.SetAddrType(memery_type_vec[index_in_opdesc]);
@@ -1369,13 +1369,13 @@ Status TbeInfoAssembler::FeedFlagInt64ToTbeOpInfo(const ge::Node *node, te::TbeO
   auto op_desc = node->GetOpDesc();
   bool flag = false;
   if (UnknownShapeUtils::IsUnknownShapeOp(*op_desc)) {
-    FE_LOGD("[node : %s] is UnKnownShape", node->GetName().c_str());
+    FE_LOGD("[node: %s] is UnKnownShape.", node->GetName().c_str());
     op_info.SetFlagUseInt64(true);
   } else {
     (void)JudgeShapeToSetFlag(op_desc, true, op_info, flag);
     (void)JudgeShapeToSetFlag(op_desc, false, op_info, flag);
   }
-  FE_LOGD("[node : %s] AssembleTbeInfo FlagUseInt64 : %d", node->GetName().c_str(), op_info.GetFlagUseInt64());
+  FE_LOGD("[node: %s] AssembleTbeInfo FlagUseInt64: %d.", node->GetName().c_str(), op_info.GetFlagUseInt64());
   return SUCCESS;
 }
 
@@ -1496,7 +1496,7 @@ void TbeInfoAssembler::SetOpDynamicRank(const OpKernelInfoPtr &op_kernel_info_pt
           kDynamicRankTypeMap.find(op_kernel_info_ptr->GetDynamicRankType());
   if (it != kDynamicRankTypeMap.cend()) {
     op_info.SetDynamicRankType(it->second);
-    FE_LOGD("[AssembleTbeInfo] Dynamic rand has been set to[%d]", it->second);
+    FE_LOGD("[AssembleTbeInfo] Dynamic_rank_type has been set to[%d].", it->second);
   }
 }
 
@@ -1579,13 +1579,13 @@ bool TbeInfoAssembler::SetOutputRealIndexInplaceAttr(const vector<vector<int64_t
     // check ir index to real index
     auto output_it = output_ir_real_index.find(output_ir_indx);
     if (output_it == output_ir_real_index.end()) {
-      FE_LOGW("the current out ir idex[%u] is invalid", output_ir_indx);
+      FE_LOGW("The current out ir index[%u] is invalid.", output_ir_indx);
       return false;
     }
 
     auto input_it = input_ir_real_index.find(input_ir_indx);
     if (input_it == input_ir_real_index.end()) {
-      FE_LOGW("the current input ir idex[%u] is invalid", input_ir_indx);
+      FE_LOGW("The current input ir index[%u] is invalid.", input_ir_indx);
       return false;
     }
 
@@ -1594,14 +1594,14 @@ bool TbeInfoAssembler::SetOutputRealIndexInplaceAttr(const vector<vector<int64_t
     for (size_t i = 0; i < output_it->second.second; i++) {
       output_real_idex.emplace_back(output_it->second.first + i);
     }
-    FE_LOGD("The output ir_idex is[%lld], trans to real_index is [%s]",
+    FE_LOGD("The output ir_index is[%lld], trans to real_index is [%s].",
             output_ir_indx, StringUtils::IntegerVecToString(output_real_idex).c_str());
 
     std::vector<size_t> input_real_idex;
     for (size_t i = 0; i < input_it->second.second; i++) {
       input_real_idex.emplace_back(input_it->second.first + i);
     }
-    FE_LOGD("The input ir_idex[%lld], trans to real_index is [%s]", 
+    FE_LOGD("The input ir_index[%lld], trans to real_index is [%s].", 
             input_ir_indx, StringUtils::IntegerVecToString(input_real_idex).c_str());
     TransIOIrIndxToRealIndex(output_real_idex, input_real_idex, real_output_inplace);
   }
@@ -1642,7 +1642,7 @@ void TbeInfoAssembler::SetInplaceAttr(const ge::OpDescPtr &op_desc, const IndexN
       }
     }
   }
-  FE_LOGD("Node [%s, %s] set inplace addr success.", op_desc->GetName().c_str(), op_desc->GetType().c_str());
+  FE_LOGD("Node [%s, %s] set inplace attr success.", op_desc->GetName().c_str(), op_desc->GetType().c_str());
   (void)op_desc->SetExtAttr(kRelationReusedParam, relation_map_ptr);
 }
 
@@ -1869,7 +1869,7 @@ Status TbeInfoAssembler::AssembleTbeInfo(ge::Node *node, const OpKernelInfoPtr &
 
   if (FeedFlagInt64ToTbeOpInfo(node, tbe_op_info) != SUCCESS) {
     REPORT_FE_ERROR(
-        "[SubGraphOpt][PreCompileOp][AssembleInput] Node[%s, %s]:: AssembleTbeInfo FeedFlagInt64ToTbeOpInfo failed.",
+        "[SubGraphOpt][PreCompileOp][AssembleInput] Node[%s, %s] AssembleTbeInfo FeedFlagInt64ToTbeOpInfo failed.",
         op->GetName().c_str(), op->GetType().c_str());
     return FAILED;
   }

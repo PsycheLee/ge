@@ -75,7 +75,7 @@ static Status ParseInputInfoFromOp(const ge::Node *node, const ge::OpDescPtr &op
       }
       if (dynamic_input_end_idx[i] >= node->GetOpDesc()->GetAllInputsSize()) {
         REPORT_FE_ERROR(
-            "[SubGraphOpt][Compile][ParInInfoFromOp] Node[%s, %s]: the end number is more than it's output size",
+            "[SubGraphOpt][Compile][ParInInfoFromOp] Node[%s, %s]: the end number is more than it's input size.",
             op_desc_ptr->GetName().c_str(), op_desc_ptr->GetType().c_str());
         return FAILED;
       }
@@ -164,7 +164,7 @@ static Status ParseOutputInfoFromOp(const ge::Node *node, const ge::OpDescPtr &o
         op_output_tensor_info.op_param_type = OPTIONAL;
       }
     }
-    FE_LOGD("Node[Name:%s,Type:%s]'s input index is:%d, input type is:%d.", op_desc_ptr->GetName().c_str(),
+    FE_LOGD("Node[Name:%s,Type:%s]'s outut index is %d, param type is %d.", op_desc_ptr->GetName().c_str(),
             op_desc_ptr->GetType().c_str(), op_output_tensor_info.index, op_output_tensor_info.op_param_type);
     op_output_tensor_struct.push_back(op_output_tensor_info);
   }
@@ -205,7 +205,7 @@ static Status ParseOutputInfoFromOp(const ge::Node *node, const ge::OpDescPtr &o
         if (j == dynamic_output_end_idx[i]) {
           op_output_tensor_struct[i].is_last_dynamic_tensor = true;
         }
-        FE_LOGD("Update node[Name:%s,Type:%s]'s input index %d to input type %d, is the last dynamic input? %d",
+        FE_LOGD("Update node[Name:%s,Type:%s]'s output index %d to param type %d, is_last_dynamic_input: %d.",
                 op_desc_ptr->GetName().c_str(), op_desc_ptr->GetType().c_str(), op_output_tensor_struct[i].index,
                 op_output_tensor_struct[i].op_param_type, op_output_tensor_struct[i].is_last_dynamic_tensor);
       }
@@ -320,13 +320,13 @@ Status TbeSingleOpInfoAssembler::FeedFlagInt64ToTbeOpInfo(const ge::Node *node, 
   auto op_desc = node->GetOpDesc();
   bool flag = false;
   if (UnknownShapeUtils::IsUnknownShapeOp(*op_desc)) {
-    FE_LOGD("[node : %s] is UnKnownShape", node->GetName().c_str());
+    FE_LOGD("[node: %s] is UnKnownShape.", node->GetName().c_str());
     op_info.SetFlagUseInt64(true);
   } else {
     (void)tbe_info_assembler_ptr_->JudgeShapeToSetFlag(op_desc, true, op_info, flag);
     (void)tbe_info_assembler_ptr_->JudgeShapeToSetFlag(op_desc, false, op_info, flag);
   }
-  FE_LOGD("[node : %s] TbeSingleOpInfoAssembler FlagUseInt64 : %d", node->GetName().c_str(), op_info.GetFlagUseInt64());
+  FE_LOGD("[node: %s] TbeSingleOpInfoAssembler FlagUseInt64: %d.", node->GetName().c_str(), op_info.GetFlagUseInt64());
   return SUCCESS;
 }
 
@@ -342,29 +342,29 @@ Status TbeSingleOpInfoAssembler::AssembleSingleTbeInfo(ge::Node *node, te::TbeOp
   FE_LOGD("Op[%s, %s]: tbe_op_info.opFileName=[%s].", node->GetNamePtr(), node->GetTypePtr(), opFileName.c_str());
   vector<OpTensorStruct> op_input_tensor_struct;
   if (ParseInputInfoFromOp(node, op_desc_ptr, op_input_tensor_struct) != SUCCESS) {
-    REPORT_FE_ERROR("[SubGraphOpt][Compile][AssmSingleTbeInfo] Fail to get _unregst_oppath of node[%s]",
+    REPORT_FE_ERROR("[SubGraphOpt][Compile][AssmSingleTbeInfo] Fail to ParseInputInfoFromOp of node[%s].",
                     op_desc_ptr->GetName().c_str());
     return FAILED;
   }
   if (FeedInputInfoToSingleTbeInfo(op_desc_ptr, op_input_tensor_struct, tbe_op_info) != SUCCESS) {
-    REPORT_FE_ERROR("[SubGraphOpt][Compile][AssmSingleTbeInfo] Fail to get _unregst_oppath of node[%s]",
+    REPORT_FE_ERROR("[SubGraphOpt][Compile][AssmSingleTbeInfo] Fail to FeedInputInfoToSingleTbeInfo of node[%s].",
                     op_desc_ptr->GetName().c_str());
     return FAILED;
   }
   vector<OpTensorStruct> op_output_tensor_struct;
   if (ParseOutputInfoFromOp(node, op_desc_ptr, op_output_tensor_struct) != SUCCESS) {
-    REPORT_FE_ERROR("[SubGraphOpt][Compile][AssmSingleTbeInfo] Fail to get _unregst_oppath of node[%s]",
+    REPORT_FE_ERROR("[SubGraphOpt][Compile][AssmSingleTbeInfo] Fail to ParseOutputInfoFromOp of node[%s].",
                     op_desc_ptr->GetName().c_str());
     return FAILED;
   }
   if (FeedOutputInfoToSingleTbeInfo(op_desc_ptr, op_output_tensor_struct, tbe_op_info) != SUCCESS) {
-    REPORT_FE_ERROR("[SubGraphOpt][Compile][AssmSingleTbeInfo] Fail to get _unregst_oppath of node[%s]",
+    REPORT_FE_ERROR("[SubGraphOpt][Compile][AssmSingleTbeInfo] Fail to FeedOutputInfoToSingleTbeInfo of node[%s].",
                     op_desc_ptr->GetName().c_str());
     return FAILED;
   }
   if (op_desc_ptr->HasAttr(ge::ATTR_NAME_UNREGST_ATTRLIST)) {
     if (FeedAttrsToSingleTbeOpInfo(op_desc_ptr, tbe_op_info) != SUCCESS) {
-      REPORT_FE_ERROR("[SubGraphOpt][Compile][AssmSingleTbeInfo] Fail to get _unregst_oppath of node[%s]",
+      REPORT_FE_ERROR("[SubGraphOpt][Compile][AssmSingleTbeInfo] Fail to FeedAttrsToSingleTbeOpInfo of node[%s].",
                       op_desc_ptr->GetName().c_str());
       return FAILED;
     }

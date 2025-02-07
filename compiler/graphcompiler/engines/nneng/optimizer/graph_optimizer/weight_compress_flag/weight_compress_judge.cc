@@ -93,7 +93,7 @@ Status WeightCompressJudge::PreConstFolding(ge::OptimizeUtility *const optimize_
   std::vector<ge::NodePtr> const_folding_nodes = {};
   kRecursiveCnt = 0;
   if (!GetConstFoldingNodes(host_in_node, const_folding_nodes)) {
-    REPORT_FE_ERROR("[GraphOpt][WtCmpsJudge][PreConstFolding] Fail to get const fodling nodes between weight node"
+    REPORT_FE_ERROR("[GraphOpt][WtCmpsJudge][PreConstFolding] Fail to get const folding nodes between weight node"
                     " and node[%s, %s].", host_node->GetName().c_str(), host_node->GetType().c_str());
     return FAILED;
   }

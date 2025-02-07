@@ -73,15 +73,15 @@ Status DimensionMerge(const std::vector<int64_t> &shape,
     int64_t slice_low = slice[i_reverse].lower;
     int64_t slice_high = slice[i_reverse].higher;
     if (slice_low < 0 || slice_high <= slice_low) {
-      REPORT_FFTS_ERROR("[GenTsk][DataTsk][DimMerge] slice_low %ld is < 0.", slice_low);
+      REPORT_FFTS_ERROR("[GenTsk][DataTsk][DimMerge]slice_low %ld is < 0 or > slize_high %ld.", slice_low, slice_high);
       return FAILED;
     }
 
     FFTS_LOGD("before block is: dim {%ld, %ld, %ld}, dim_stride {%ld, %ld, %ld}."
-              "slice low = %ld"
-              "ori dim = %ld"
-              "blk.offset = %ld."
-              "stride = %ld",
+              "slice low = %ld, "
+              "ori dim = %ld, "
+              "blk.offset = %ld, "
+              "stride = %ld.",
               blk.dim[0U], blk.dim[1U], blk.dim[2U],
               blk.dim_stride[0U], blk.dim_stride[1U], blk.dim_stride[2U],
               slice_low, dim, blk.offset, stride);
@@ -106,10 +106,10 @@ Status DimensionMerge(const std::vector<int64_t> &shape,
       accumulation *= dim;
     }
     FFTS_LOGD("after block is: dim {%ld, %ld, %ld}, dim_stride {%ld, %ld, %ld}."
-              "slice low = %ld"
-              "ori dim = %ld"
-              "blk.offset = %ld."
-              "stride = %ld",
+              "slice low = %ld, "
+              "ori dim = %ld, "
+              "blk.offset = %ld, "
+              "stride = %ld.",
               blk.dim[0U], blk.dim[1U], blk.dim[2U],
               blk.dim_stride[0U], blk.dim_stride[1U], blk.dim_stride[2U],
               slice_low, dim, blk.offset, stride);

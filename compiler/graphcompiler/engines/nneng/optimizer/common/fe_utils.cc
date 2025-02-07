@@ -196,7 +196,7 @@ void SaveErrorMessage(const std::string &graph_name, const std::map<std::string,
   std::lock_guard<std::mutex> lock_guard(g_report_error_msg_mutex);
   int result = ErrorManager::GetInstance().ReportMstuneCompileFailedMsg(graph_name, args_map);
 
-  FE_LOGE_IF(result != 0, "Faild to call ErrorManager::GetInstance(). SaveErrMessage");
+  FE_LOGE_IF(result != 0, "Faild to call ErrorManager::GetInstance().SaveErrMessage.");
 }
 
 bool IsHeavyOp(ge::OpDescPtr op_desc_ptr) {

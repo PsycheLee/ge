@@ -207,6 +207,8 @@ constexpr char kAttrIntercoreSync[] = "_inter_core_sync";
 
 constexpr char const * kMixEnhancedKernel = "_mix_with_enhanced_kernel";
 
+constexpr char const * kMixIsAiv= "_mix_is_aiv";
+
 extern const std::string kKernelName;
 
 extern const std::string kOpPattern;

@@ -42,7 +42,7 @@ void ErrorMessageDetail::ModifyArgsByErrorCode() {
     FE_LOGW("get readable name by option %s result is empty", arg_list[index].c_str());
     return;
   }
-  FE_LOGD("original name %s readable name %s for error_code %s", arg_list[index].c_str(), arg.c_str(),
+  FE_LOGD("original name %s readable name %s for error_code %s.", arg_list[index].c_str(), arg.c_str(),
           error_code.c_str());
   arg_list[index] = arg;
 }
@@ -57,7 +57,7 @@ void ErrorMessageDetail::ToParamMap(std::map<std::string, std::string> &args_map
   
   for (size_t i = 0; i < arg_size; ++i) {
     args_map[iter->second[i]] = arg_list[i];
-    FE_LOGD("error_code: %s add key: %s args: %s to args_map", error_code.c_str(), iter->second[i].c_str(),
+    FE_LOGD("error_code: %s add key: %s args: %s to args_map.", error_code.c_str(), iter->second[i].c_str(),
             arg_list[i].c_str());
   }
   return;
@@ -69,7 +69,7 @@ void ReportErrorMessage(ErrorMessageDetail &error_detail) {
   error_detail.ToParamMap(args_map);
   int result = ErrorManager::GetInstance().ReportErrMessage(error_detail.GetErrorCode(), args_map);
   if (result != 0) {
-    FE_LOGE("Faild to call ErrorManager::GetInstance(). ReportErrMessage");
+    FE_LOGE("Faild to call ErrorManager::GetInstance().ReportErrMessage.");
   }
   return;
 }

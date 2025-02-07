@@ -281,8 +281,6 @@ Status SuperkernelTaskBuilder::FillupFusionTask(const ge::OpDescPtr &op_desc, do
           attr_val_kernel_name.c_str(), op_desc->GetName().c_str(), op_desc->GetType().c_str());
   kernel_def->clear_args();
   kernel_def->clear_args_size();
-  FE_LOGD("Set kernel_name[%s] for the kernel_def of node[%s, %s].",
-          attr_val_kernel_name.c_str(), op_desc->GetName().c_str(), op_desc->GetType().c_str());
   return SUCCESS;
 }
 }

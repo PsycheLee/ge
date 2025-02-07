@@ -189,12 +189,12 @@ inline Status CheckFzNCHWTrans(const TransInfoPtr &trans_info_ptr) {
   /* FFRACTAL_Z  --> NCHW  condition is C==1 && N == groups && groups > 1*/
   int64_t groups = static_cast<int64_t>(trans_info_ptr->src_out_sub_format);
   if (groups <= 1) {
-    FE_LOGD("Groups is %ld.", groups);
+    FE_LOGD("Groups %ld is <= 1.", groups);
     return FAILED;
   }
 
   if (trans_info_ptr->src_out_data_type != ge::DT_FLOAT16 && trans_info_ptr->src_out_data_type != ge::DT_FLOAT) {
-    FE_LOGD("Data type is %s.", DTypeToStr(trans_info_ptr->src_out_data_type).c_str());
+    FE_LOGD("Dtype %s shoud be fp16/fp32.", DTypeToStr(trans_info_ptr->src_out_data_type).c_str());
     return FAILED;
   }
 

@@ -478,7 +478,7 @@ Status OpKernelInfoConstructor::ParseInputAndOutputFromOpContent(const OpContent
     if (InitializeInputAndOutput(op_kernel_info->GetOpPattern(), op_kernel_info->op_type_, input_pos->second,
                                  input_idx++, input_info_ptr, dtype_and_format_size_of_first_input,
                                  op_kernel_info) != SUCCESS) {
-      REPORT_FE_ERROR("[InitOpInfoLib][InitOpKernel]  Op %s input_desc_info %s initialize failed.",
+      REPORT_FE_ERROR("[InitOpInfoLib][InitOpKernel] Op %s input_desc_info %s initialize failed.",
                       op_kernel_info->op_type_.c_str(), input_index.c_str());
       return FAILED;
     }
@@ -493,7 +493,7 @@ Status OpKernelInfoConstructor::ParseInputAndOutputFromOpContent(const OpContent
     }
     string output_name;
     if (GetStrFromOpContent(op_content, output_index, STR_NAME, output_name) != SUCCESS) {
-      REPORT_FE_ERROR("[InitOpInfoLib][InitOpKernel]  Op %s get OutputName %s failed.",
+      REPORT_FE_ERROR("[InitOpInfoLib][InitOpKernel] Op %s get OutputName %s failed.",
                       op_kernel_info->op_type_.c_str(), output_index.c_str());
       return FAILED;
     }
@@ -875,7 +875,7 @@ Status OpKernelInfoConstructor::InitDtypeAndFormat(const map<string, string> &ma
   size_t dtype_size = dtype_str_vec.size();
   if (dtype_size != format_size) {
     REPORT_FE_ERROR(
-        "[GraphOpt][InitDtypeAndFormat]:InitDtypeAndFormat:: inconsistent format size [%zu] and dtype size [%zu]!",
+        "[GraphOpt][InitDtypeAndFormat][InitDtypeAndFormat] Inconsistent format size [%zu] and dtype size [%zu]!",
         format_size, dtype_size);
     return FAILED;
   }
@@ -1008,7 +1008,7 @@ Status OpKernelInfoConstructor::ConvertListListAttrValue(const OpContent &op_con
   Status status = GetStrFromOpContent(op_content, attr_name, key_name, value);
   if (status != SUCCESS) {
     if (key_name == STR_VALUE) {
-      REPORT_FE_ERROR("[InitOpInfoLib][InitOpKernel] Op [%s] Get ListList attr[%s:%s] value faild.",
+      REPORT_FE_ERROR("[InitOpInfoLib][InitOpKernel] Op [%s] Get ListList attr[%s:%s] value failed.",
                       op_content.op_type_.c_str(), attr_name.c_str(), key_name.c_str());
       return FAILED;
     } else {
@@ -1021,7 +1021,7 @@ Status OpKernelInfoConstructor::ConvertListListAttrValue(const OpContent &op_con
     list_list_attr_vec.emplace_back(vector<vector<T>>());
     vector<vector<T>> &value_list = list_list_attr_vec.back();
     if (ConvertVecListStr2VecNumber(value_str_list, value_list) != SUCCESS) {
-      REPORT_FE_ERROR("[InitOpInfoLib][InitOpKernel] Op [%s] Convert attr[%s:%s] value faild.",
+      REPORT_FE_ERROR("[InitOpInfoLib][InitOpKernel] Op [%s] Convert attr[%s:%s] value failed.",
                       op_content.op_type_.c_str(), attr_name.c_str(), key_name.c_str());
       return FAILED;
     }
@@ -1065,7 +1065,7 @@ Status OpKernelInfoConstructor::ConvertListAttrValue(const OpContent &op_content
   Status status = GetStrFromOpContent(op_content, attr_name, key_name, value);
   if (status != SUCCESS) {
     if (key_name == STR_VALUE) {
-      REPORT_FE_ERROR("[InitOpInfoLib][InitOpKernel] Op [%s] Get ListList attr[%s:%s] value faild.",
+      REPORT_FE_ERROR("[InitOpInfoLib][InitOpKernel] Op [%s] Get ListList attr[%s:%s] value failed.",
                       op_content.op_type_.c_str(), attr_name.c_str(), key_name.c_str());
       return FAILED;
     } else {
@@ -1078,7 +1078,7 @@ Status OpKernelInfoConstructor::ConvertListAttrValue(const OpContent &op_content
     list_attr_vec.emplace_back(vector<T>());
     vector<T> &value_list = list_attr_vec.back();
     if (ConvertVecStr2VecNumber(value_str, value_list) != SUCCESS) {
-      REPORT_FE_ERROR("[InitOpInfoLib][InitOpKernel] Op [%s] Convert attr[%s:%s] value faild.",
+      REPORT_FE_ERROR("[InitOpInfoLib][InitOpKernel] Op [%s] Convert attr[%s:%s] value failed.",
                       op_content.op_type_.c_str(), attr_name.c_str(), key_name.c_str());
       return FAILED;
     }

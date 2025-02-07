@@ -3538,6 +3538,24 @@ TEST_F(FFTSPlusOpsKernelBuilderUTest, SAME_SUB_STREAM_ID_GEN_TASK_SUCCESS)
   EXPECT_EQ(aic_aiv_ctx_def->pred_cnt_, 2);
 }
 
+TEST_F(FFTSPlusOpsKernelBuilderUTest, GenInLabelAtStartCtxDefFail)
+{
+  domi::TaskDef task_def;
+  domi::FftsPlusTaskDef *ffts_plus_task_def = task_def.mutable_ffts_plus_task();
+  auto builder = ut::ComputeGraphBuilder("test");
+  auto sub_node = builder.AddNode("mix_node", "mix_node", 1, 0);
+  ge::ComputeGraphPtr tmp_graph = std::make_shared<ge::ComputeGraph>("OpCompileGraph");
+  ge::OpDescPtr memset_op_desc_ptr =  make_shared<ge::OpDesc>("memset_node", fe::MEMSET_OP_TYPE);
+  ge::NodePtr memset_node = tmp_graph->AddNode(memset_op_desc_ptr, sub_node->GetOpDesc()->GetId());
+  ThreadSliceMap thread_slice_map;
+  const uint32_t kAutoMode = 1U;
+  ThreadSliceMapPtr thread_slice_map_ptr = std::make_shared<ThreadSliceMap>(thread_slice_map);
+  thread_slice_map_ptr->thread_mode = kAutoMode;
+  memset_node->GetOpDesc()->SetExtAttr(kAttrSgtStructInfo, thread_slice_map_ptr);
+  Status ret = ffts_plus_auto_mode_ptr->GenInLabelAtStartCtxDef(memset_node, ffts_plus_task_def);
+  EXPECT_EQ(ffts::FAILED, ret);
+}
+
 TEST_F(FFTSPlusOpsKernelBuilderUTest, UpdateContextForRemoveDuplicate)
 {
   domi::TaskDef task_def;

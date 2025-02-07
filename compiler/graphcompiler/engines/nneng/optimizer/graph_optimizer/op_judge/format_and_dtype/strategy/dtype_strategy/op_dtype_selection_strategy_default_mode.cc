@@ -44,7 +44,7 @@ Status OpDtypeSelectionStrategyDefaultMode::Run(FormatDtypeSelectionBasicInfo& b
           cur_op_desc_name.c_str(), origin_dtype, precision_mode);
   Status match_origin_dtype_res = op_dtype_rise_matcher_ptr_->Match(input_or_output_dtype_vec, origin_dtype,
                                                                     basic_info.matched_index_vec, forbidden_dtype);
-  FE_LOGD("After matching, size of vec is %zu", basic_info.matched_index_vec.size());
+  FE_LOGD("After matching, size of vec is %zu.", basic_info.matched_index_vec.size());
   if (match_origin_dtype_res != SUCCESS) {
     FE_LOGD("[GraphOpt][DtypeJdg][DefaultMode][%s, %s] Precision loss is not allowed. Origin data type is [%s].",
             cur_op_desc_name.c_str(), cur_op_desc_type.c_str(),

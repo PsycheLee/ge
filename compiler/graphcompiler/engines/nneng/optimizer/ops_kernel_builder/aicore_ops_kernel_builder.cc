@@ -101,10 +101,10 @@ static Status CalcAutoThreadParam(const ge::NodePtr nodePtr) {
 
 Status AICoreOpsKernelBuilder::CalcOpRunningParam(ge::Node &node) {
   ge::OpDescPtr op_desc_ptr = node.GetOpDesc();
-  FE_LOGD("Begin to calculate input and output size of op [%s].", op_desc_ptr->GetName().c_str());
+  FE_LOGD("Begin to calculate running parameters of op [%s].", op_desc_ptr->GetName().c_str());
 
   if (TensorSizeCalculator::CalculateOpTensorSize(node.shared_from_this()) != SUCCESS) {
-    REPORT_FE_ERROR("[GenTask][CalcOpRunningParam][Node %s, type %s] Fail to calculate running parameters.",
+    REPORT_FE_ERROR("[GenTask][CalcOpRunningParam][Node %s, type %s] Fail to calculate op tensor size.",
                     op_desc_ptr->GetName().c_str(), op_desc_ptr->GetType().c_str());
     return FAILED;
   }

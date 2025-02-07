@@ -505,7 +505,7 @@ Status TbeTaskBuilderAdapter::CheckInputAndOutputSize() {
     }
   }
   bool ret = ge::AttrUtils::GetInt(op_desc_, ge::ATTR_NAME_GET_TENSOR_ACTUAL_SIZE, output_real_calc_flag);
-  FE_LOGD("Get tensor_actual_size : [%d],[%d]", output_real_calc_flag, ret);
+  FE_LOGD("Output_real_calc_flag: [%d], ret: [%d].", output_real_calc_flag, ret);
   for (size_t i = 0; i < op_desc_->GetAllOutputsDescSize(); i++) {
     ge::GeTensorDescPtr tensorDescPtr = op_desc_->MutableOutputDesc(i);
     if (tensorDescPtr == nullptr) {
@@ -611,12 +611,12 @@ Status TbeTaskBuilderAdapter::HandleAnchorWeight(const size_t &anchor_index) {
   if (weight_offset < kMaxWeightOffset) {
     input_addrs_.push_back(context_.weightMemBase + weight_offset);
   } else {
-    FE_LOGI("Print Input Addr is offset of Op name: %s, Op Type: %s, wight offset is too big.",
+    FE_LOGI("Print Input Addr is offset of op name: %s, op type: %s, weight offset is too big.",
             op_desc_->GetName().c_str(), op_desc_->GetType().c_str());
     input_addrs_.push_back(reinterpret_cast<void *>(reinterpret_cast<intptr_t>(weight_offset)));
   }
 
-  FE_LOGI("Name:%s, index:%zu, weightOffset : %lu.", op_desc_->GetName().c_str(), anchor_index, weight_offset);
+  FE_LOGI("Name: %s, index: %zu, weightOffset: %lu.", op_desc_->GetName().c_str(), anchor_index, weight_offset);
   return SUCCESS;
 }
 
@@ -679,7 +679,7 @@ Status TbeTaskBuilderAdapter::GetInputIndexOffsetInfos(InputIndexOffsetInfo &ind
   if (input_offsets.empty()) {
     vector<int64_t> input_offset_zero(op_desc_->GetInputsSize(), 0);
     input_offsets.swap(input_offset_zero);
-    FE_LOGD("Node[type=%s,name=%s]: input_offset_zero:%zu", op_type.c_str(), op_name.c_str(), input_offsets.size());
+    FE_LOGD("Node[type=%s,name=%s]: input_offset_size:%zu.", op_type.c_str(), op_name.c_str(), input_offsets.size());
   }
 
   index_offset_info.input_offsets = input_offsets;

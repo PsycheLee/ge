@@ -104,7 +104,7 @@ FFTSPlusTaskBuilderPtr TheadTaskBuilder::GetTaskBuilder(TaskBuilderType task_bui
 
 Status TheadTaskBuilder::GenerateDataTaskDef(const ge::NodePtr &node, domi::FftsPlusTaskDef *ffts_plus_task_def,
                                              const ModeType &mode_type) const {
-  FFTS_LOGD("Current ffts plus mode type is : %d.", static_cast<int>(mode_type));
+  FFTS_LOGD("Current ffts plus mode type is %d.", static_cast<int>(mode_type));
   if (mode_type == ModeType::MANUAL_MODE_TYPE) {
     PrefetchTaskBuilder prefetch;
     OutTaskBuilder invalid(CACHE_OPERATION::INVALIDATE);
