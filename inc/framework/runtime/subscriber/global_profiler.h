@@ -191,8 +191,7 @@ class VISIBILITY_EXPORT GlobalProfilingWrapper {
   static void BuildApiInfo(const std::pair<uint64_t, uint64_t> &prof_time, const uint32_t api_type,
                            const uint64_t item_id, MsprofApi &api);
   static void BuildContextIdInfo(const uint64_t prof_time, const std::vector<uint32_t> &context_ids,
-                                 const size_t op_name, const std::string &op_name_str,
-                                 std::vector<ContextIdInfoWrapper> &infos);
+                                 const std::string &op_name, std::vector<ContextIdInfoWrapper> &infos);
 
   static ge::Status ReportGraphIdMap(const uint64_t prof_time, const uint32_t tid,
                                      const std::pair<uint32_t, uint32_t> graph_id_and_model_id, const bool is_aging,

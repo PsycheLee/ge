@@ -33,6 +33,13 @@ constexpr const char_t *const kEnvNpuCollectPath = "NPU_COLLECT_PATH";
 constexpr const char_t *const kExceptionDumpPath = "NPU_COLLECT_PATH_EXE";
 constexpr const char_t *const kReloadDumpFuncName = "Load";
 constexpr const char_t *const kUnloadDumpFuncName = "Unload";
+
+// exception dump options
+const std::string kDumpExceptionLite = "lite_exception";  // former name of l0 exception dump
+const std::string kDumpExceptionLiteWithShape = "lite_exception_with_shape";
+const std::string kDumpExceptionBrief = "aic_err_brief_dump";    // l0 exception dump
+const std::string kDumpExceptionNorm = "aic_err_norm_dump";      // l1 exception dump
+const std::string kDumpExceptionDetail = "aic_err_detail_dump";  // npu coredump
 }  // namespace
 
 void DumpManager::ExceptionCallback(rtExceptionInfo *const exception_data) {
@@ -66,7 +73,6 @@ DumpManager &DumpManager::GetInstance() {
 }
 
 Status DumpManager::Init(const std::map<std::string, std::string> &run_options) {
-  Adx::DumpConfig config;
   char_t record_path[MMPA_MAX_PATH]{};
   if (((mmGetEnv(kEnvNpuCollectPath, &record_path[0U], static_cast<uint32_t>(MMPA_MAX_PATH)) == EN_OK) ||
        (mmGetEnv(kExceptionDumpPath, &record_path[0U], static_cast<uint32_t>(MMPA_MAX_PATH)) == EN_OK)) &&
@@ -81,17 +87,21 @@ Status DumpManager::Init(const std::map<std::string, std::string> &run_options) 
     GELOGI("get ge.exec.enable_exception_dump: %s", enable_exception_dump.c_str());
   }
 
+  Adx::DumpConfig config;
+  config.dumpStatus = "on";
   if (!npu_collect_path_.empty() || enable_exception_dump == "1") {
     GE_CHK_RT_RET(rtRegTaskFailCallbackByModule("ExceptionDump", &ExceptionCallback));
+    config.dumpPath = npu_collect_path_;
+    GE_ASSERT_TRUE((Adx::AdumpSetDumpConfig(Adx::DumpType::EXCEPTION, config) == Adx::ADUMP_SUCCESS),
+                   "call AdumpSetDumpConfig to enable l1 exception dump failed");
     l1_exception_dump_flag_ = true;
     diagnoseSwitch::EnableExceptionDump();
-    GELOGI("L1 exception dump is enabled");
+    GELOGI("L1 exception dump is enabled, dump path is %s", npu_collect_path_.c_str());
     return SUCCESS;
   }
 
   // l0 exception, adump get ASCEND_WORK_PATH from env or use ./
   if (enable_exception_dump == "2") {
-    config.dumpStatus = "on";
     GE_ASSERT_TRUE((Adx::AdumpSetDumpConfig(Adx::DumpType::ARGS_EXCEPTION, config) == Adx::ADUMP_SUCCESS),
                    "call AdumpSetDumpConfig to enable l0 exception dump failed");
     l0_exception_dump_flag_ = true;
@@ -187,18 +197,31 @@ bool DumpManager::CheckHasNpuCollectPath() const {
   return false;
 }
 
-bool DumpManager::SetL0ExceptionDump(const DumpConfig &dump_config) const {
-  if ((CheckHasNpuCollectPath()) || (dump_config.dump_exception == kDumpEnable)) {
-    GELOGI("Only do l1 exception dump");
+bool DumpManager::SetExceptionDump(const DumpConfig &dump_config) {
+  if ((CheckHasNpuCollectPath()) || (dump_config.dump_exception == kDumpEnable) ||
+      (dump_config.dump_exception == kDumpExceptionNorm)) {
+    GELOGI("L1 exception dump is enabled");
     diagnoseSwitch::EnableExceptionDump();
     return true;
   }
-  if (dump_config.dump_exception == kLiteExceptionDumpEnable) {
-    GELOGI("Only do l0 exception dump");
+
+  // for npu coredump mode, ge open l0 exception dump
+  if (dump_config.dump_exception == kDumpExceptionDetail) {
+    l0_exception_dump_flag_ = true;
+    diagnoseSwitch::EnableLiteExceptionDump();
+    GELOGI("Npu core exception dump is enabled");
+    return true;
+  }
+
+  if ((dump_config.dump_exception == kDumpExceptionBrief) || (dump_config.dump_exception == kDumpExceptionLite) ||
+      (dump_config.dump_exception == kDumpExceptionLiteWithShape) ||
+      (dump_config.dump_exception == kLiteExceptionDumpEnable)) {
+    l0_exception_dump_flag_ = true;
+    GELOGI("L0 exception dump is enabled");
     diagnoseSwitch::EnableLiteExceptionDump();
     return true;
   }
-  GELOGI("Do not enable exception dump by acl.");
+  GELOGI("exception dump is not enabled.");
   return false;
 }
 
@@ -297,7 +320,7 @@ Status DumpManager::SetDumpConf(const DumpConfig &dump_config) {
     return SUCCESS;
   }
   const bool is_acl_open_before = if_acl_dump_set_;
-  const bool is_exception_dump_open = SetL0ExceptionDump(dump_config);
+  const bool is_exception_dump_open = SetExceptionDump(dump_config);
   SetDumpDebugConf(dump_config, dump_properties);
   GE_CHK_STATUS_RET(SetNormalDumpConf(dump_config, dump_properties), "[Init][DumpConf] failed when dump status is on.");
   if (!is_exception_dump_open) {

@@ -139,19 +139,73 @@ TEST_F(UTEST_dump_manager, get_cfg_from_option) {
 }
 
 TEST_F(UTEST_dump_manager, EnableExceptionDump_Ok_ByDumpConfig) {
+  gert::GlobalDumper::GetInstance()->SetEnableFlags(0);
   DumpConfig dump_config;
   dump_config.dump_exception = "1";
-  DumpManager::GetInstance().SetL0ExceptionDump(dump_config);
+  DumpManager::GetInstance().SetExceptionDump(dump_config);
   EXPECT_TRUE(gert::GlobalDumper::GetInstance()->IsEnable(gert::DumpType::kExceptionDump));
   gert::GlobalDumper::GetInstance()->SetEnableFlags(0);
+  DumpManager::GetInstance().Finalize();
 }
 
 TEST_F(UTEST_dump_manager, EnableLiteException_Ok_ByDumpConfig) {
+  gert::GlobalDumper::GetInstance()->SetEnableFlags(0);
   DumpConfig dump_config;
   dump_config.dump_exception = "2";
-  DumpManager::GetInstance().SetL0ExceptionDump(dump_config);
+  DumpManager::GetInstance().SetExceptionDump(dump_config);
   EXPECT_TRUE(gert::GlobalDumper::GetInstance()->IsEnable(gert::DumpType::kLiteExceptionDump));
   gert::GlobalDumper::GetInstance()->SetEnableFlags(0);
+  DumpManager::GetInstance().Finalize();
+}
+
+TEST_F(UTEST_dump_manager, Enable_lite_exception_with_shape_Exception_Ok_ByDumpConfig) {
+  gert::GlobalDumper::GetInstance()->SetEnableFlags(0);
+  DumpConfig dump_config;
+  dump_config.dump_exception = "lite_exception_with_shape";
+  DumpManager::GetInstance().SetExceptionDump(dump_config);
+  EXPECT_TRUE(gert::GlobalDumper::GetInstance()->IsEnable(gert::DumpType::kLiteExceptionDump));
+  gert::GlobalDumper::GetInstance()->SetEnableFlags(0);
+  DumpManager::GetInstance().Finalize();
+}
+
+TEST_F(UTEST_dump_manager, Enable_lite_exception_Exception_Ok_ByDumpConfig) {
+  gert::GlobalDumper::GetInstance()->SetEnableFlags(0);
+  DumpConfig dump_config;
+  dump_config.dump_exception = "lite_exception";
+  DumpManager::GetInstance().SetExceptionDump(dump_config);
+  EXPECT_TRUE(gert::GlobalDumper::GetInstance()->IsEnable(gert::DumpType::kLiteExceptionDump));
+  gert::GlobalDumper::GetInstance()->SetEnableFlags(0);
+  DumpManager::GetInstance().Finalize();
+}
+
+TEST_F(UTEST_dump_manager, Enable_aic_err_brief_dump_Exception_Ok_ByDumpConfig) {
+  gert::GlobalDumper::GetInstance()->SetEnableFlags(0);
+  DumpConfig dump_config;
+  dump_config.dump_exception = "aic_err_brief_dump";
+  DumpManager::GetInstance().SetExceptionDump(dump_config);
+  EXPECT_TRUE(gert::GlobalDumper::GetInstance()->IsEnable(gert::DumpType::kLiteExceptionDump));
+  gert::GlobalDumper::GetInstance()->SetEnableFlags(0);
+  DumpManager::GetInstance().Finalize();
+}
+
+TEST_F(UTEST_dump_manager, Enable_aic_err_norm_dump_Exception_Ok_ByDumpConfig) {
+  gert::GlobalDumper::GetInstance()->SetEnableFlags(0);
+  DumpConfig dump_config;
+  dump_config.dump_exception = "aic_err_norm_dump";
+  DumpManager::GetInstance().SetExceptionDump(dump_config);
+  EXPECT_TRUE(gert::GlobalDumper::GetInstance()->IsEnable(gert::DumpType::kExceptionDump));
+  gert::GlobalDumper::GetInstance()->SetEnableFlags(0);
+  DumpManager::GetInstance().Finalize();
+}
+
+TEST_F(UTEST_dump_manager, Enable_aic_err_detail_dump_Exception_Ok_ByDumpConfig) {
+  gert::GlobalDumper::GetInstance()->SetEnableFlags(0);
+  DumpConfig dump_config;
+  dump_config.dump_exception = "aic_err_detail_dump";
+  DumpManager::GetInstance().SetExceptionDump(dump_config);
+  EXPECT_TRUE(gert::GlobalDumper::GetInstance()->IsEnable(gert::DumpType::kLiteExceptionDump));
+  gert::GlobalDumper::GetInstance()->SetEnableFlags(0);
+  DumpManager::GetInstance().Finalize();
 }
 
 TEST_F(UTEST_dump_manager, test_is_exception_dump_open_log) {
