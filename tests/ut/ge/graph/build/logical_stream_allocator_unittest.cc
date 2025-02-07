@@ -26,7 +26,6 @@
 #include "graph/utils/graph_utils.h"
 #include "graph/debug/ge_attr_define.h"
 #include "depends/mmpa/src/mmpa_stub.h"
-
 using namespace std;
 
 namespace ge {
@@ -318,9 +317,8 @@ class UtestLogicalStreamAllocator : public testing::Test {
   bool ExpectStreamEq(SubGraphInfoPtr subgraph, int64_t expect) { return GetStream(subgraph) == expect; }
 
   bool ExpectStreamNe(SubGraphInfoPtr subgraph, int64_t expect) { return GetStream(subgraph) != expect; }
-  Status AssignLogicalStreams(Graph2SubGraphInfoList &subgraph_map, vector<EngineConfPtr> &confs,
-                              std::map<std::string, int> &max_parallel_num, ComputeGraphPtr &whole_graph,
-                              bool enable_single_stream = false) {
+
+  static Status PrepareSchedulerConf(Graph2SubGraphInfoList &subgraph_map, std::vector<EngineConfPtr> &confs) {
     SchedulerConf scheduler_conf;
     if (confs.empty()) {
       for (const auto &subgraph_pair : subgraph_map) {
@@ -344,10 +342,16 @@ class UtestLogicalStreamAllocator : public testing::Test {
       EngineConfPtr conf = item.second;
       conf->scheduler_id = "scheduler";
     }
-
-    map<string, SchedulerConf> scheduler_confs;
-    scheduler_confs["scheduler"] = scheduler_conf;
-    LogicalStreamAllocator allocator(scheduler_confs, max_parallel_num);
+    auto instance_ptr = ge::GELib::GetInstance();
+    EXPECT_NE(instance_ptr, nullptr);
+    instance_ptr->DNNEngineManagerObj().schedulers_["scheduler"] = scheduler_conf;
+    return SUCCESS;
+  }
+  Status AssignLogicalStreams(Graph2SubGraphInfoList &subgraph_map, vector<EngineConfPtr> &confs,
+                              std::map<std::string, int> &max_parallel_num, ComputeGraphPtr &whole_graph,
+                              bool enable_single_stream = false) {
+    PrepareSchedulerConf(subgraph_map, confs);
+    LogicalStreamAllocator allocator(max_parallel_num);
     allocator.EnableSingleStream(enable_single_stream);
     int64_t total_stream_num = 0;
     int64_t main_stream_num = 0;
