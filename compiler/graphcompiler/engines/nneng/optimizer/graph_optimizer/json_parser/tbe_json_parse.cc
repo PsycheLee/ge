@@ -205,6 +205,23 @@ Status TbeJsonFileParse::ParseTvmBlockDim() {
   return SUCCESS;
 }
 
+Status TbeJsonFileParse::ParseLocalMemSize() {
+  int64_t local_mem_size = 0;
+  if (json_parser_impl_->ParseJsonAttr(false, kKeyLocalMemSize, local_mem_size, local_mem_size) == FAILED) {
+    REPORT_FE_ERROR("[SubGraphOpt][ParseJson][ParseLocalMemSize] get the local mem size for node[%s] failed.",
+                    op_desc_->GetNamePtr());
+    return FAILED;
+  }
+  if (local_mem_size <= 0 || local_mem_size > static_cast<int64_t>(std::numeric_limits<uint32_t>::max())) {
+    FE_LOGD("Op[%s], local_mem_size[%ld] is invalid", op_desc_->GetNamePtr(), local_mem_size);
+    return SUCCESS;
+  }
+  uint32_t real_size = static_cast<uint32_t>(local_mem_size);
+  FE_LOGD("Op[%s], local memory size: %u.", op_desc_->GetNamePtr(), real_size);
+  SetRelatedNodesInt(kLocalMemorySize, real_size);
+  return SUCCESS;
+}
+
 Status TbeJsonFileParse::ParseScheduleMode() {
   int64_t schedule_mode = 0;
   (void)json_parser_impl_->ParseJsonAttr(false, kKeyScheduleMode, static_cast<int64_t>(0), schedule_mode);
@@ -278,6 +295,11 @@ Status TbeJsonFileParse::ParseTvmOldCoreType() {
 }
 
 void TbeJsonFileParse::ProcMixCoreType() {
+  bool is_mix_aic = true;
+  if ((cube_ratio_ == 0) || (vector_ratio_ != 0 && cube_ratio_ > vector_ratio_)) {
+    (void)SetRelatedNodesBool(kMixIsAiv, true); // for mix profiling
+    is_mix_aic = false;
+  }
   bool ffts_node = false;
   (void)ge::AttrUtils::GetBool(op_desc_, kTypeFFTSPlus, ffts_node);
   if (!ffts_node && !IsCustomGenTaskOp(op_desc_)) {
@@ -286,7 +308,7 @@ void TbeJsonFileParse::ProcMixCoreType() {
   FE_LOGD("Op[%s] is MIX core type.", op_desc_->GetNamePtr());
   attr_prefix_ = kTbeMixEnhancedPrefix;
   (void)SetRelatedNodesListStr(kKernelNamesPrefix, {kTbeMixEnhancedPrefix});
-  if ((cube_ratio_ == 0) || (vector_ratio_ != 0 && cube_ratio_ > vector_ratio_)) {
+  if (!is_mix_aic) {
     (void)SetRelatedNodesStr(ATTR_NAME_CUBE_VECTOR_CORE_TYPE, kCoreTypeMixAIV);
   } else {
     (void)SetRelatedNodesStr(ATTR_NAME_CUBE_VECTOR_CORE_TYPE, kCoreTypeMixAIC);

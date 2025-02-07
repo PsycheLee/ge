@@ -75,7 +75,8 @@ class TbeJsonFileParse {
       {kKeyDynamicParamMode, &TbeJsonFileParse::ParseDynamicParamMode},
       {kKeyKBHit, &TbeJsonFileParse::ParseOpKBHitrate},
       {kKeyCompileResult, &TbeJsonFileParse::ParseCompileResult},
-      {kKeyDfxOption, &TbeJsonFileParse::ParseOpDfxOptions}
+      {kKeyDfxOption, &TbeJsonFileParse::ParseOpDfxOptions},
+      {kKeyLocalMemSize, &TbeJsonFileParse::ParseLocalMemSize}
   };
   size_t total_param_size_{0};
   TbeJsonFileParse& operator=(const TbeJsonFileParse& op) {
@@ -112,6 +113,7 @@ class TbeJsonFileParse {
   Status ParseOpKBHitrate();
   Status ParseCompileResult();
   Status ParseOpDfxOptions();
+  Status ParseLocalMemSize();
   void ProcMixCoreType();
   void GetWorkspaceAtomicFlagAndOutputIndexFlag(const std::vector<int64_t> &parameters_index,
                                                 const NodeBaseInfo &node_info,

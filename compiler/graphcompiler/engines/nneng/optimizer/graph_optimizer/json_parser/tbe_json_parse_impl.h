@@ -93,6 +93,7 @@ constexpr char kKeyCompileResult[] = "compileResult";
 constexpr char kKeyScheduleMode[] = "schedule_mode";
 constexpr char kKeyDebugOptions[] = "debugOptions";
 constexpr char kKeyDebugBufSize[] = "debugBufSize";
+constexpr char kKeyLocalMemSize[] = "localMemorySize";
 constexpr char kMetaData[] = "metaData";
 constexpr char kKernelBinId[] = "kernelBinId";
 constexpr char kBinFile[] = "BinFile";

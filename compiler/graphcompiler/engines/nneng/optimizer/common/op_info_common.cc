@@ -1368,7 +1368,7 @@ std::string GetFusionNodesDescStr(const std::vector<ge::Node*> &fusion_nodes) {
   return desc_str;
 }
 
-void GetCoreTypeAndRatio(const int64_t cube_ratio, const int64_t vector_ratio,
+void GetCoreTypeAndRatio(const ge::OpDescPtr &op_desc, const int64_t cube_ratio, const int64_t vector_ratio,
                          std::string &core_type, int32_t &ratio) {
   string tmp_core_type;
   if (cube_ratio == 0) {
@@ -1380,6 +1380,7 @@ void GetCoreTypeAndRatio(const int64_t cube_ratio, const int64_t vector_ratio,
   } else if (cube_ratio > vector_ratio) {
     ratio = static_cast<int32_t>(cube_ratio / vector_ratio);
     tmp_core_type = kCoreTypeMixAIV;
+    (void)ge::AttrUtils::SetBool(op_desc, kMixIsAiv, true);
   } else {
     ratio = static_cast<int32_t>(vector_ratio / cube_ratio);
     tmp_core_type = kCoreTypeMixAIC;
@@ -1426,7 +1427,7 @@ Status UpdateMixByTilingKey(const ge::OpDescPtr &op_desc, const RunInfoPtr &tili
   int32_t ratio = 0;
   std::string core_type;
   (void)ge::AttrUtils::GetStr(op_desc, ATTR_NAME_CUBE_VECTOR_CORE_TYPE, core_type);
-  GetCoreTypeAndRatio(c_ratio_vec[i], v_ratio_vec[i], core_type, ratio);
+  GetCoreTypeAndRatio(op_desc, c_ratio_vec[i], v_ratio_vec[i], core_type, ratio);
   ge::AttrUtils::SetStr(op_desc, ATTR_NAME_CUBE_VECTOR_CORE_TYPE, core_type);
   ge::AttrUtils::SetInt(op_desc, kTaskRadio, ratio);
   return SUCCESS;
@@ -1479,6 +1480,7 @@ void SetTilingResult(const ge::OpDescPtr &op_desc, const RunInfoPtr &tiling_info
   (void)ge::AttrUtils::SetStr(op_desc, kAttrTilingDataStr, tiling_info->GetAllTilingData().str());
   (void)ge::AttrUtils::SetInt(op_desc, ge::TVM_ATTR_NAME_BLOCKDIM, tiling_info->GetBlockDim());
   (void)ge::AttrUtils::SetInt(op_desc, kAttrScheduleMode, tiling_info->GetScheduleMode());
+  (void)ge::AttrUtils::SetInt(op_desc, kLocalMemorySize, tiling_info->GetLocalMemorySize());
   FE_LOGD("Set attr block dim[%u] and schedule mode[%u] for op[%s, %s].",
           tiling_info->GetBlockDim(), tiling_info->GetScheduleMode(),
           op_desc->GetNamePtr(), op_desc->GetTypePtr());

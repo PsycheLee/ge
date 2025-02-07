@@ -317,5 +317,6 @@ const int32_t DHWNC_DIM_N = 3;
 const int32_t DHWNC_DIM_C = 4;
 
 const uint32_t NCHW_DIMENSION_NUM = 4;
+constexpr const char* kLocalMemorySize = "local_memory_size";
 }  // namespace fe
 #endif  // FUSION_ENGINE_INC_COMMON_AICORE_UTIL_CONSTANTS_H_

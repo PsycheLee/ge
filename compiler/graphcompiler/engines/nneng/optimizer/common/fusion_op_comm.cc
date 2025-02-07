@@ -1001,6 +1001,7 @@ ge::OpDescPtr FusionOpComm::SetTBEFusionOp(const vector<ge::NodePtr> &fus_nodeli
   // set json infos to fusion op
   SetStrPathToFusionOp(fus_nodelist, fus_opdef, ge::ATTR_NAME_OP_FILE_PATH);
   SetBoolAttrToFusionOp(fus_nodelist, fus_opdef, AIPP_CONV_FLAG);
+  SetBoolAttrToFusionOp(fus_nodelist, fus_opdef, kMixIsAiv);
   SetStrAttrToFusionOp(fus_nodelist, fus_opdef, ge::TVM_ATTR_NAME_MAGIC);
   SetStrAttrToFusionOp(fus_nodelist, fus_opdef, FUSION_OP_SLICE_INFO);
   SetStrAttrToFusionOp(fus_nodelist, fus_opdef, ge::ATTR_NAME_ENGINE_NAME_FOR_LX);
@@ -1009,6 +1010,7 @@ ge::OpDescPtr FusionOpComm::SetTBEFusionOp(const vector<ge::NodePtr> &fus_nodeli
   SetStrAttrToFusionOp(fus_nodelist, fus_opdef, ge::ATTR_NAME_OM_BINARY_PATH);
   SetStrAttrToFusionOp(fus_nodelist, fus_opdef, kAttrKernelBinId);
   SetInt64AttrToFusionOp(fus_nodelist, fus_opdef, kAttrScheduleMode);
+  SetInt64AttrToFusionOp(fus_nodelist, fus_opdef, kLocalMemorySize);
   SetGroupIdToFusionOp(fus_nodelist, fus_opdef, engine_name);
   std::string core_type;
   (void)ge::AttrUtils::GetStr(fus_opdef, fe::ATTR_NAME_CUBE_VECTOR_CORE_TYPE, core_type);
