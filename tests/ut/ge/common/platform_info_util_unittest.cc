@@ -52,10 +52,13 @@ TEST_F(UtestPlatformInfoUtil, GetJitCompileDefaultValue) {
 TEST_F(UtestPlatformInfoUtil, ParseInvalidShortSocVersion) {
   std::string invalid_soc_version = "invalid_version";
   std::string invalid_init_soc_version = "invalid_init_version";
+  std::string test_instance_constant_soc_version = "test_instance_constant_soc_version";
   auto short_soc_version = ge::PlatformInfoUtil::ParseShortSocVersion(invalid_soc_version);
   ASSERT_STREQ(short_soc_version.c_str(), "");
   short_soc_version = ge::PlatformInfoUtil::ParseShortSocVersion(invalid_init_soc_version);
   ASSERT_STREQ(short_soc_version.c_str(), "");
+  short_soc_version = ge::PlatformInfoUtil::ParseShortSocVersion(test_instance_constant_soc_version);
+  ASSERT_STREQ(short_soc_version.c_str(), "ascend910b");
 }
 
 TEST_F(UtestPlatformInfoUtil, GetJitCompileDefaultValueGetSocVersionFailed) {

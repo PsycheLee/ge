@@ -65,6 +65,11 @@ uint32_t fe::PlatformInfoManager::GetPlatformInfos(const std::string SoCVersion,
   if (SoCVersion == kInvlaidSocVersion) {
     return 1U;
   }
+
+  if (SoCVersion == "test_instance_constant_soc_version" && !runtime_init_flag_) {
+    // test for GeInstance or Instance
+    return 1U;
+  }
   return 0U;
 }
 
@@ -84,6 +89,11 @@ uint32_t fe::PlatformInfoManager::UpdateRuntimePlatformInfosByDevice(
 uint32_t fe::PlatformInfoManager::InitRuntimePlatformInfos(const string &soc_version) {
   if (soc_version == kInvlaidInitSocVersion) {
     return 1U;
+  }
+
+  if (soc_version == "test_instance_constant_soc_version") {
+    // test for GeInstance or Instance
+    runtime_init_flag_ = true;;
   }
   return 0U;
 }
