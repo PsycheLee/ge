@@ -53,6 +53,8 @@ class KvCacheManager {
   std::string BatchStateToString() const;
 
   ge::Status AllocateBlock(const LLMReq &llm_req, uint64_t model_id);
+  void FillPullKvReqInfo(const LLMReq &llm_req, const int32_t timeout_in_ms, const uint64_t model_id,
+                         PullKvReqInfo *sync_req_info);
 
   int32_t timeout_in_sec_ = 0;
   std::vector<int32_t> batch_sizes_;
