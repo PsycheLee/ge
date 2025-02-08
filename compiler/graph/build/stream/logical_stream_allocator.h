@@ -180,8 +180,7 @@ class LogicalStreamAllocator {
   using Context = LogicalStreamPass::Context;
 
  public:
-  LogicalStreamAllocator(const std::map<std::string, SchedulerConf> &scheduler_confs,
-                         const std::map<std::string, int32_t> &max_parallel_num);
+  explicit LogicalStreamAllocator(const std::map<std::string, int32_t> &max_parallel_num);
   LogicalStreamAllocator(const LogicalStreamAllocator &) = delete;
   LogicalStreamAllocator &operator=(const LogicalStreamAllocator &) = delete;
   ~LogicalStreamAllocator() = default;
@@ -198,7 +197,6 @@ class LogicalStreamAllocator {
   Status RunPasses(const ComputeGraphPtr &graph, const std::vector<SubgraphPtr> &subgraphs);
   void RefreshContinuousStreams(const ComputeGraphPtr &graph);
 
-  const std::map<std::string, SchedulerConf> &scheduler_confs_;
   const std::map<std::string, int32_t> &max_parallel_num_;
   Context context_;
 };

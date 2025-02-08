@@ -164,29 +164,7 @@ Status TBEPluginLoader::GetOppPluginVendors(const std::string &vendors_config, s
 }
 
 void TBEPluginLoader::GetPluginPathFromCustomOppPath(const std::string &sub_path, std::string &plugin_path) {
-  GELOGI("Start to get plugin path from ASCEND_CUSTOM_OPP_PATH schedule.");
-  plugin_path = "";
-  const char *const custom_opp_path_env = std::getenv("ASCEND_CUSTOM_OPP_PATH");
-  if (custom_opp_path_env == nullptr) {
-    GELOGI("env ASCEND_CUSTOM_OPP_PATH is not defined.");
-    return;
-  }
-  const std::string custom_opp_path = custom_opp_path_env;
-  if (custom_opp_path.empty()) {
-    GELOGW("env ASCEND_CUSTOM_OPP_PATH is defined but it's empty.");
-    return;
-  }
-  GELOGI("value of env ASCEND_CUSTOM_OPP_PATH is %s.", custom_opp_path.c_str());
-  std::vector<std::string> custom_paths = StringUtils::Split(custom_opp_path, ':');
-  for (const auto &custom_path : custom_paths) {
-    if ((!custom_path.empty()) && (mmIsDir((custom_path + "/" + sub_path).c_str()) == EN_OK)) {
-      plugin_path += custom_path + "/" + sub_path + ":";
-      GELOGI("custom_path '%s' is valid.", custom_path.c_str());
-    } else {
-      GELOGI("custom_path '%s' is invalid, which is skipped.", custom_path.c_str());
-    }
-  }
-  GELOGI("Run GetPluginPathFromCustomOppPath finished, current plugin_path is %s.", plugin_path.c_str());
+  PluginManager::GetPluginPathFromCustomOppPath(sub_path, plugin_path);
 }
 
 Status TBEPluginLoader::GetOppPluginPathOld(const std::string &opp_path,

@@ -700,9 +700,9 @@ Status FftsGraphSkipAssignStreamPass::Run(ComputeGraphPtr graph, const std::vect
   return SUCCESS;
 }
 
-LogicalStreamAllocator::LogicalStreamAllocator(const std::map<std::string, SchedulerConf> &scheduler_confs,
-                                               const std::map<std::string, int32_t> &max_parallel_num)
-    : scheduler_confs_(scheduler_confs), max_parallel_num_(max_parallel_num) {}
+LogicalStreamAllocator::LogicalStreamAllocator(const std::map<std::string, int32_t> &max_parallel_num)
+  : max_parallel_num_(max_parallel_num) {
+}
 
 void LogicalStreamAllocator::EnableSingleStream(bool enable) { context_.enable_single_stream = enable; }
 
@@ -711,7 +711,7 @@ void LogicalStreamAllocator::EnableHcomParallel(bool enable) { context_.enable_h
 Status LogicalStreamAllocator::Assign(const ComputeGraphPtr &root_graph, const Graph2SubGraphInfoList &subgraph_map,
                                       int64_t &total_stream_num, int64_t &main_stream_num) {
   GE_CHECK_NOTNULL(root_graph);
-  const auto engine_confs = StreamUtils::ConvertEngineConfsFormat(scheduler_confs_);
+  const auto engine_confs = StreamUtils::GetEngineConfs();
 
   Status status = DoAssign(root_graph, subgraph_map, engine_confs);
   if (status != SUCCESS) {

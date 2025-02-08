@@ -320,8 +320,7 @@ Status StreamAllocator::AssignLogicalStreams(const std::map<std::string, int32_t
     return FAILED;
   }
 
-  const std::map<std::string, SchedulerConf> &scheduler_confs = gelib->DNNEngineManagerObj().GetSchedulers();
-  LogicalStreamAllocator logical_allocator(scheduler_confs, max_parallel_num);
+  LogicalStreamAllocator logical_allocator(max_parallel_num);
   logical_allocator.EnableSingleStream(enable_single_stream_);
   logical_allocator.EnableHcomParallel(hcom_parallel);
 
