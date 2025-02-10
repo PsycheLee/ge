@@ -1363,6 +1363,158 @@ ComputeGraphPtr BuildSingleNoPaddingContinuousConnectContinuousInputNode() {
   graph->TopologicalSorting();
   return graph;
 }
+/*
+ *          a(0)---ctrl
+ *          |       |
+ *          b(1)    |
+ *          |      c(2) (stream 1)
+ *          d(3)  /
+ *           \   /
+ *         PhonyConcat(4)
+ *            |
+ *            g(5)
+ *  topo id: b is smaller than c
+ *  size: a/PhonyConcat 8M, b/d 4M, others 2k
+ */
+ComputeGraphPtr BuildNoPaddingContinuousMultiInputDiffStream() {
+  DEF_GRAPH(g1) {
+    CHAIN(NODE("a", CAST)->NODE("b", CAST)->NODE("d", CAST)->NODE("PhonyConcat", PHONYCONCAT)->NODE("g", CAST));
+    CHAIN(NODE("a", CAST)->Ctrl()->NODE("c", CAST)->NODE("PhonyConcat", PHONYCONCAT));
+  };
+
+  auto graph = ToComputeGraph(g1);
+  graph->TopologicalSortingGraph();
+  graph->FindNode("b")->GetOpDesc()->SetId(1);
+  graph->FindNode("c")->GetOpDesc()->SetId(2);
+  for (auto n : graph->GetDirectNode()) {
+    std::cout << n->GetName() << " ";
+  }
+  std::cout << std::endl;
+  auto pc_node = graph->FindNode("PhonyConcat");
+  (void)ge::AttrUtils::SetBool(pc_node->GetOpDesc(), ATTR_NAME_NOPADDING_CONTINUOUS_INPUT, true);
+  (void)ge::AttrUtils::SetBool(pc_node->GetOpDesc(), ATTR_NAME_OUTPUT_REUSE_INPUT, true);
+  (void)ge::AttrUtils::SetInt(pc_node->GetOpDesc(), ge::ATTR_NAME_REUSE_INPUT_ON_DIM_INDEX, 0);
+
+  for (auto &node : graph->GetAllNodes()) {
+    int64_t out_tensor_size = 2 * 1024;
+    int64_t in_tensor_size = 2 * 1024;
+    if (node->GetName() == "a" || node->GetName() == "PhonyConcat") {
+      out_tensor_size = 8 * 1024 * 1024;
+    }
+    if (node->GetName() == "c" || node->GetName() == "d") {
+      out_tensor_size = 4 * 1024 * 1024;
+      // 设置d/e节点的输入shape和data type
+      node->GetOpDescBarePtr()->MutableOutputDesc(0)->SetDataType(ge::DT_FLOAT);
+      node->GetOpDescBarePtr()->MutableOutputDesc(0)->SetShape(ge::GeShape({1, 1024, 1024}));
+    }
+    for (size_t i = 0U; i < node->GetAllOutDataAnchorsSize(); ++i) {
+      auto out_tensor = node->GetOpDescBarePtr()->MutableOutputDesc(i);
+      TensorUtils::SetSize(*out_tensor, out_tensor_size);
+    }
+    if (node->GetName() == "b" || node->GetName() == "g") {
+      in_tensor_size = 8 * 1024 * 1024;
+    }
+    // 设置PhonyConcat节点的输入shape和data type
+    if (node->GetName() == "PhonyConcat") {
+      in_tensor_size = 4 * 1024 * 1024;
+      for (size_t i = 0U; i < node->GetAllInDataAnchorsSize(); ++i) {
+        auto in_tensor = node->GetOpDescBarePtr()->MutableInputDesc(i);
+        in_tensor->SetDataType(ge::DT_FLOAT);
+        in_tensor->SetShape(ge::GeShape({1, 1024, 1024}));
+      }
+      node->GetOpDescBarePtr()->MutableOutputDesc(0)->SetDataType(ge::DT_FLOAT);
+      node->GetOpDescBarePtr()->MutableOutputDesc(0)->SetShape(ge::GeShape({2, 1024, 1024}));
+    }
+    for (size_t i = 0U; i < node->GetAllInDataAnchorsSize(); ++i) {
+      auto in_tensor = node->GetOpDescBarePtr()->MutableInputDesc(i);
+      TensorUtils::SetSize(*in_tensor, in_tensor_size);
+    }
+    if (node->GetName() == "c") {
+      node->GetOpDesc()->SetStreamId(1);
+    } else {
+      node->GetOpDesc()->SetStreamId(0);
+    }
+  }
+
+  return graph;
+}
+
+/*
+ *(stream 1)a(0)   b(1)
+ *          |     / \
+ *          |  ctrl  |
+ *          | /      /
+ *          c(2)    /
+ *          |      /
+ *          d(3)  /
+ *           \  /
+ *         PhonyConcat(4)
+ *            |
+ *            g(5)
+ *  topo id: b is smaller than c
+ *  size: a/PhonyConcat 8M, b/d 4M, others 2k
+ */
+ComputeGraphPtr BuildNoPaddingContinuousAndMultiStreamGraph() {
+  DEF_GRAPH(g1) {
+                  CHAIN(NODE("a", CAST)->NODE("c", CAST)->NODE("d", CAST)->NODE("PhonyConcat", PHONYCONCAT)->NODE("g", CAST));
+                  CHAIN(NODE("b", CAST)->Ctrl()->NODE("c", CAST));
+                  CHAIN(NODE("b", CAST)->NODE("PhonyConcat", PHONYCONCAT));
+                };
+
+  auto graph = ToComputeGraph(g1);
+  graph->TopologicalSortingGraph();
+  for (auto n : graph->GetDirectNode()) {
+    std::cout << n->GetName() << " ";
+  }
+  std::cout << std::endl;
+  auto pc_node = graph->FindNode("PhonyConcat");
+  (void)ge::AttrUtils::SetBool(pc_node->GetOpDesc(), ATTR_NAME_NOPADDING_CONTINUOUS_INPUT, true);
+  (void)ge::AttrUtils::SetBool(pc_node->GetOpDesc(), ATTR_NAME_OUTPUT_REUSE_INPUT, true);
+  (void)ge::AttrUtils::SetInt(pc_node->GetOpDesc(), ge::ATTR_NAME_REUSE_INPUT_ON_DIM_INDEX, 0);
+
+  for (auto &node : graph->GetAllNodes()) {
+    int64_t out_tensor_size = 2 * 1024;
+    int64_t in_tensor_size = 2 * 1024;
+    if (node->GetName() == "a" || node->GetName() == "PhonyConcat") {
+      out_tensor_size = 8 * 1024 * 1024;
+    }
+    if (node->GetName() == "b" || node->GetName() == "d") {
+      out_tensor_size = 4 * 1024 * 1024;
+      // 设置d/e节点的输入shape和data type
+      node->GetOpDescBarePtr()->MutableOutputDesc(0)->SetDataType(ge::DT_FLOAT);
+      node->GetOpDescBarePtr()->MutableOutputDesc(0)->SetShape(ge::GeShape({1, 1024, 1024}));
+    }
+    for (size_t i = 0U; i < node->GetAllOutDataAnchorsSize(); ++i) {
+      auto out_tensor = node->GetOpDescBarePtr()->MutableOutputDesc(i);
+      TensorUtils::SetSize(*out_tensor, out_tensor_size);
+    }
+    if (node->GetName() == "c" || node->GetName() == "g") {
+      in_tensor_size = 8 * 1024 * 1024;
+    }
+    // 设置PhonyConcat节点的输入shape和data type
+    if (node->GetName() == "PhonyConcat") {
+      in_tensor_size = 4 * 1024 * 1024;
+      for (size_t i = 0U; i < node->GetAllInDataAnchorsSize(); ++i) {
+        auto in_tensor = node->GetOpDescBarePtr()->MutableInputDesc(i);
+        in_tensor->SetDataType(ge::DT_FLOAT);
+        in_tensor->SetShape(ge::GeShape({1, 1024, 1024}));
+      }
+      node->GetOpDescBarePtr()->MutableOutputDesc(0)->SetDataType(ge::DT_FLOAT);
+      node->GetOpDescBarePtr()->MutableOutputDesc(0)->SetShape(ge::GeShape({2, 1024, 1024}));
+    }
+    for (size_t i = 0U; i < node->GetAllInDataAnchorsSize(); ++i) {
+      auto in_tensor = node->GetOpDescBarePtr()->MutableInputDesc(i);
+      TensorUtils::SetSize(*in_tensor, in_tensor_size);
+    }
+    if (node->GetName() == "a") {
+      node->GetOpDesc()->SetStreamId(1);
+    } else {
+      node->GetOpDesc()->SetStreamId(0);
+    }
+  }
+
+  return graph;
+}
 //     data
 //      |
 //      a (stream 0)
@@ -1538,6 +1690,86 @@ ComputeGraphPtr BuildSingleOutputConnectMultiStreamAndRefNode() {
   ref_node->GetOpDescBarePtr()->UpdateOutputName(output_name_idx);
 
   root_graph->TopologicalSorting();
+  return root_graph;
+}
+
+//     data
+//      |
+//      a (stream 2)
+//      +---------------+-------------------+
+//      |               |                   |
+//      b (stream 1)  RefNode (stream 0)   RefNode2 (stream 2)
+//      |               |                   |
+//      |               c (stream 0)        e (stream 2)
+//      |               |                   |
+//      |               d (stream 0)       ctrl
+//      |               |                   |
+//      +---------------+-------------------+
+//      f (stream 2)
+//      |
+//   netoutput
+//
+// topo order: data(0) a(1) b(2) RefNode(3) c(4) d(5) RefNode2(6) e(7) f(8) NETOUTPUT(9)
+//
+ComputeGraphPtr BuildSingleOutputConnectMultiStreamAndRefNode2() {
+  auto root_builder = block_mem_ut::GraphBuilder("root_graph");
+  const auto &data = root_builder.AddNode("data", DATA, 0, 1, 1, {1, 1, 44, 448});
+  const auto &a = root_builder.AddNode("a", ADD, 1, 1, 1, {1, 1, 44, 448});
+  const auto &b = root_builder.AddNode("b", ADD, 1, 1, 1, {1, 1, 448, 448});
+  const auto &ref_node = root_builder.AddNode("RefNode", ADD, 1, 1, 1, {1, 1, 448, 448});
+  const auto &c = root_builder.AddNode("c", ADD, 1, 1, 1, {1, 1, 44, 448});
+  const auto &d = root_builder.AddNode("d", ADD, 1, 1, 1, {1, 1, 44, 448});
+  const auto &ref_node2 = root_builder.AddNode("RefNode2", ADD, 1, 1, 1, {1, 1, 448, 448});
+  const auto &e = root_builder.AddNode("e", ADD, 1, 1, 1, {1, 1, 44, 448});
+  const auto &f = root_builder.AddNode("f", ADD, 1, 1, 1, {1, 1, 44, 448});
+  const auto &netout = root_builder.AddNode("NETOUTPUT", NETOUTPUT, 1, 0, 1, {1, 1, 44, 448});
+
+  data->GetOpDescBarePtr()->SetOpKernelLibName(kEngineNameGeLocal);
+  root_builder.AddDataEdge(data, 0, a, 0);
+  root_builder.AddDataEdge(a, 0, b, 0);
+  root_builder.AddDataEdge(a, 0, ref_node, 0);
+  root_builder.AddDataEdge(a, 0, ref_node2, 0);
+  root_builder.AddDataEdge(ref_node, 0, c, 0);
+  root_builder.AddDataEdge(ref_node2, 0, e, 0);
+  root_builder.AddDataEdge(c, 0, d, 0);
+  root_builder.AddDataEdge(b, 0, f, 0);
+  root_builder.AddDataEdge(f, 0, netout, 0);
+
+  root_builder.AddControlEdge(e, f);
+  root_builder.AddControlEdge(d, f);
+
+  // 为了保证topo排序时，b ref_node ref_nodes2
+  root_builder.AddControlEdge(b, ref_node);
+  root_builder.AddControlEdge(d, ref_node2);
+
+  const auto &root_graph = root_builder.GetGraph();
+  for (auto node : root_graph->GetDirectNode()) {
+    node->GetOpDesc()->SetStreamId(0);
+  }
+  a->GetOpDesc()->SetStreamId(2);
+  f->GetOpDesc()->SetStreamId(2);
+  e->GetOpDesc()->SetStreamId(2);
+  ref_node2->GetOpDesc()->SetStreamId(2);
+  b->GetOpDesc()->SetStreamId(1);
+
+  AttrUtils::SetBool(ref_node->GetOpDesc(), ATTR_NAME_REFERENCE, true);
+  auto input_name = ref_node->GetOpDescBarePtr()->GetInputNameByIndex(0);
+  std::map<std::string, uint32_t> output_name_idx;
+  output_name_idx.insert(std::make_pair(input_name, 0));
+  ref_node->GetOpDescBarePtr()->UpdateOutputName(output_name_idx);
+
+  AttrUtils::SetBool(ref_node2->GetOpDesc(), ATTR_NAME_REFERENCE, true);
+  auto input_name2 = ref_node2->GetOpDescBarePtr()->GetInputNameByIndex(0);
+  std::map<std::string, uint32_t> output_name_idx2;
+  output_name_idx2.insert(std::make_pair(input_name2, 0));
+  ref_node2->GetOpDescBarePtr()->UpdateOutputName(output_name_idx2);
+
+  root_graph->TopologicalSorting();
+  std::cout << "topo sort: " << std::endl;
+  for (auto n : root_graph->GetDirectNode()) {
+    std::cout << n->GetName() << "(" << n->GetOpDesc()->GetId() << ") ";
+  }
+  std::cout << std::endl;
   return root_graph;
 }
 

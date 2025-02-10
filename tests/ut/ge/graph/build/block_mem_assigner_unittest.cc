@@ -54,6 +54,16 @@ ge::OpDescPtr CreateOpWithWsSize(const string &name, int64_t wsByte, const strin
   }
   return op_def;
 }
+
+bool CheckIntersection(const std::vector<int64_t> &left_range, const std::vector<int64_t> &right_range) {
+  if (left_range.empty() || right_range.empty()) {
+    return false;
+  }
+  if (left_range[0] > right_range[1] || left_range[1] < right_range[0]) {
+    return false;
+  }
+  return true;
+}
 }
 class UtestBlockMemAssigner : public testing::Test {
  protected:
@@ -649,6 +659,56 @@ TEST_F(UtestBlockMemAssigner, SingleOutputConnectMultiStreamAndRefNode_CheckBloc
         EXPECT_EQ(block->NodeTypeIndexList().back().out_stream_count_, 2U);
         EXPECT_EQ(block->GetLifeEnd(0), kMaxLifeTime);
         EXPECT_EQ(block->GetLifeEnd(1), kMaxLifeTime);
+        has_checked = true;
+      }
+    }
+  }
+  EXPECT_TRUE(has_checked);
+}
+
+//     data
+//      |
+//      a (stream 2)
+//      +---------------+-------------------+
+//      |               |                   |
+//      b (stream 1)  RefNode (stream 0)   RefNode2 (stream 2)
+//      |               |                   |
+//      |               c (stream 0)        e (stream 2) (a的终点错误的找到e，正确的应该找到f，f作为流1，流0回到流2的终点)
+//      |               |                   |
+//      |               d (stream 0)       ctrl
+//      |               |                   |
+//      +---------------+-------------------+
+//      f (stream 2)
+//      |
+//   netoutput
+//
+// 与上面用例的区别在于多了一个RefNode2，并且RefNode2的stream与a是相同的。
+//
+// 要解决的问题: 在问题代码中，ReleaseMemory时，a所在block最后一个节点是RefNode2, e去释放a的block时，不会走到need_process_diff_stream的分支中，导致a的block的GetLifeEnd函数拿到的life_end是错误的。应该是f，实际时e。
+//
+TEST_F(UtestBlockMemAssigner, SingleOutputConnectMultiStreamAndRefNode_LastRefNodeSameStream_CheckBlockOutStreamCount) {
+  ge::ComputeGraphPtr graph = BuildSingleOutputConnectMultiStreamAndRefNode2();
+  MemAssistInfo mem_assist_info;
+  mem_assist_info.compute_graph = graph;
+  auto ret = GraphUtils::GetRefMapping(graph, mem_assist_info.symbol_to_anchors,
+                                       mem_assist_info.anchor_to_symbol);
+  EXPECT_EQ(ret, SUCCESS);
+  std::vector<int64_t> ranges;
+  BinaryBlockMemAssigner assigner(mem_assist_info);
+  assigner.SetReuseStrategy(ReuseStrategy{false, true, false, true});
+  assigner.GetMemoryRanges(ranges);
+  assigner.AssignMemoryWithReuse(ranges);
+  const auto blocks = assigner.GetMemoryBlocks();
+  bool has_checked = false;
+  assigner.SetOpMemOffset(false);
+  auto f = graph->FindNode("f");
+  for (const auto block : blocks) {
+    for (const auto &node : block->node_type_index_list_) {
+      if (node.mem_type_ != kOutput) {
+        continue;
+      }
+      if (node.node_->GetOpDesc()->GetName() == "a") {
+        EXPECT_EQ(block->GetLifeEnd(2), f->GetOpDesc()->GetId());
         has_checked = true;
       }
     }
@@ -1363,6 +1423,99 @@ TEST_F(UtestBlockMemAssigner, SingleNoPaddingContinuousConnectContinuousNode) {
   }
   EXPECT_TRUE(has_checked);
 }
+
+/*
+ *          a(0)---ctrl
+ *          |       |
+ *          b(1)    |
+ *          |      c(2) (stream 1)
+ *          d(3)  /
+ *           \   /
+ *         PhonyConcat(4)
+ *            |
+ *            g(5)
+ *  topo id: b is smaller than c
+ *  size: a/PhonyConcat 8M, b/d 4M, others 2k
+ *  预期a和d不复用，d所在block的same_stream_标记为false，以前就修改了，可以看  UtestMemoryAssignerTest, DiffMergeInputNodesNotReuse
+ */
+TEST_F(UtestBlockMemAssigner, NoPaddingContinuousInput_MultiInputDiffStream) {
+  auto graph = BuildNoPaddingContinuousMultiInputDiffStream();
+  MemAssistInfo mem_assist_info;
+  mem_assist_info.compute_graph = graph;
+  auto ret = GraphUtils::GetRefMapping(graph, mem_assist_info.symbol_to_anchors,
+                                       mem_assist_info.anchor_to_symbol);
+  EXPECT_EQ(ret, SUCCESS);
+  BlockMemAssigner::PreparationForAssign(mem_assist_info);
+  std::vector<int64_t> ranges;
+  BinaryBlockMemAssigner assigner(mem_assist_info);
+  assigner.SetReuseStrategy(ReuseStrategy{false, false, false, true});
+  dlog_setlevel(GE_MODULE_NAME, 0, 0);
+  assigner.GetMemoryRanges(ranges);
+  assigner.AssignMemoryWithReuse(ranges);
+  const auto blocks = assigner.GetMemoryBlocks();
+  assigner.SetOpMemOffset(false);
+
+  auto a = graph->FindNode("a");
+  auto d = graph->FindNode("d");
+  ASSERT_NE(a, nullptr);
+  ASSERT_NE(d, nullptr);
+  auto a_out_offsets = a->GetOpDesc()->GetOutputOffset();
+  auto d_out_offsets = d->GetOpDesc()->GetOutputOffset();
+  ASSERT_EQ(a_out_offsets.size(), 1);
+  ASSERT_EQ(d_out_offsets.size(), 1);
+
+  auto reuse = CheckIntersection({a_out_offsets.at(0), a_out_offsets.at(0) + 8 * 1024 * 1024}, {d_out_offsets.at(0), d_out_offsets.at(0) + 4 * 1024 * 1024});
+  std::cout << "z_out_offset: " << a_out_offsets.at(0) << " , e_out_offset: " << d_out_offsets.at(0) << std::endl;
+  EXPECT_FALSE(reuse);
+}
+
+/*
+ *(stream 1)a(0)   b(1)
+ *          |     / \
+ *          |  ctrl  |
+ *          | /      /
+ *          c(2)    /
+ *          |      /
+ *          d(3)  /
+ *           \  /
+ *         PhonyConcat(4)
+ *            |
+ *            g(5)
+ *  topo id: b is smaller than c
+ *  size: a/PhonyConcat 8M, b/d 4M, others 2k
+ *  看护多流+NoPadding连续输入叠加场景内存复用。该场景未发现问题，原本怀疑d的生命周期起点是3，比c（2）要大，会导致d和a的复用，
+ *  但是经过实测发现a和d没有复用，且d的生命周期起点已经标记为1（b）了。
+ */
+TEST_F(UtestBlockMemAssigner, NoPaddingContinuousInputAndMultiStream_FirstInputNotSmallestTopoId_SameSizeReuse) {
+  auto graph = BuildNoPaddingContinuousAndMultiStreamGraph();
+  MemAssistInfo mem_assist_info;
+  mem_assist_info.compute_graph = graph;
+  auto ret = GraphUtils::GetRefMapping(graph, mem_assist_info.symbol_to_anchors,
+                                       mem_assist_info.anchor_to_symbol);
+  EXPECT_EQ(ret, SUCCESS);
+  BlockMemAssigner::PreparationForAssign(mem_assist_info);
+  std::vector<int64_t> ranges;
+  BinaryBlockMemAssigner assigner(mem_assist_info);
+  assigner.SetReuseStrategy(ReuseStrategy{false, false, false, true});
+  assigner.GetMemoryRanges(ranges);
+  assigner.AssignMemoryWithReuse(ranges);
+  const auto blocks = assigner.GetMemoryBlocks();
+  assigner.SetOpMemOffset(false);
+
+  auto a = graph->FindNode("a");
+  auto d = graph->FindNode("d");
+  ASSERT_NE(a, nullptr);
+  ASSERT_NE(d, nullptr);
+  auto a_out_offsets = a->GetOpDesc()->GetOutputOffset();
+  auto d_out_offsets = d->GetOpDesc()->GetOutputOffset();
+  ASSERT_EQ(a_out_offsets.size(), 1);
+  ASSERT_EQ(d_out_offsets.size(), 1);
+
+  auto reuse = CheckIntersection({a_out_offsets.at(0), a_out_offsets.at(0) + 8 * 1024 * 1024}, {d_out_offsets.at(0), d_out_offsets.at(0) + 4 * 1024 * 1024});
+  std::cout << "z_out_offset: " << a_out_offsets.at(0) << " , e_out_offset: " << d_out_offsets.at(0) << std::endl;
+  EXPECT_FALSE(reuse);
+}
+
 /*
  *  data1  data2
  *     \    /
