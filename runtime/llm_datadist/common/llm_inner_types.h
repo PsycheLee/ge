@@ -133,6 +133,12 @@ struct CopyCacheParam {
   std::vector<std::pair<uint64_t, uint64_t>> copy_block_infos;
 };
 
+struct SwapBlockParam {
+  const uint64_t block_size;
+  const uint32_t type;
+  const std::vector<std::pair<int64_t, int64_t>> &block_mapping;
+};
+
 struct SwapCacheParam {
   uint32_t src_batch_index = 0U;
   uint32_t dst_batch_index = 0U;

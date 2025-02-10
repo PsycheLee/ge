@@ -424,13 +424,27 @@ class KvCache(object):
         return self.__str__()
 
     @classmethod
-    def create_cpu_cache(cls, cache_desc: CacheDesc, addrs: List[int]):
+    def create_cpu_cache(cls, cache_desc: CacheDesc, addrs: Union[List[int], List[List[int]]]):
         check_isinstance('cache_desc', cache_desc, CacheDesc)
-        check_isinstance('addrs', addrs, list, int)
         raise_if_false(cache_desc.placement == Placement.HOST, "cache_desc placement must be HOST")
-        raise_if_false(cache_desc.num_tensors == len(addrs),
-                       f"cache_desc num_tensors:{cache_desc.num_tensors} not equal addrs num:{len(addrs)}")
-        return cls(-1, cache_desc, [addrs], None)
+        check_isinstance('addrs', addrs, list)
+        raise_if_false(len(addrs) > 0, "addrs length should be bigger than zero.")
+        last_type = type(addrs[0])
+        for addr in addrs:
+            check_isinstance('the internal element of addrs', addr, [list, int])
+            if isinstance(addr, list):
+                check_isinstance('the internal element of addrs', addr, list, int)
+                raise_if_false(cache_desc.num_tensors == len(addr),
+                               f"cache_desc num_tensors:{cache_desc.num_tensors} "
+                               f"should be equal to size of the internal element of addrs:{len(addr)}")
+            raise_if_false(isinstance(addr, last_type),
+                           'the type of the internal element of addrs should be consistent.')
+            last_type = type(addr)
+        if last_type == int:
+            raise_if_false(cache_desc.num_tensors == len(addrs),
+                           f"cache_desc num_tensors:{cache_desc.num_tensors} "
+                           f"should be equal to size of addrs:{len(addrs)}")
+        return cls(-1, cache_desc, [addrs] if last_type == int else addrs, None)
 
 
 class ModelRunner(ABC):

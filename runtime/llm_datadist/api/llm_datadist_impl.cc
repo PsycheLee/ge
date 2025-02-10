@@ -19,7 +19,6 @@
 #include "llm_common.h"
 #include "nlohmann/json.hpp"
 #include "tensor_utils.h"
-#include "swap_impl.h"
 #include "runtime/rt.h"
 
 namespace llm_datadist {
@@ -73,7 +72,7 @@ llm::CacheKey ToCacheKey(const CacheIndex &src_cache_index, bool dst_is_cache) {
   return cache_key;
 }
 
-Status ToCacheEntry(const Cache &cache, llm::CacheEntry &cache_entry) {
+Status ToCacheEntry(const Cache &cache, llm::CacheEntry &cache_entry, size_t device_num) {
   cache_entry.batch_size = cache.cache_desc.shape.empty() ? 1U : cache.cache_desc.shape.front();
   cache_entry.num_blocks = cache_entry.batch_size;
   int64_t tensor_size = -1;
@@ -89,25 +88,33 @@ Status ToCacheEntry(const Cache &cache, llm::CacheEntry &cache_entry) {
   GE_CHK_BOOL_RET_STATUS(tensor_size > 0, LLM_PARAM_INVALID,
                          "empty tensor is not supported, shape = %s",
                          ge::ToString(cache.cache_desc.shape).c_str());
-  GE_CHK_BOOL_RET_STATUS(cache.tensor_addrs.size() == cache.cache_desc.num_tensors,
-                         LLM_PARAM_INVALID,
-                         "cache.tensor_addrs.size() = %zu while cache.cache_desc.num_tensors = %u",
-                         cache.tensor_addrs.size(), cache.cache_desc.num_tensors);
+  auto expect_num = cache.cache_desc.num_tensors * device_num;
+  GE_CHK_BOOL_RET_STATUS(
+      cache.tensor_addrs.size() == expect_num, LLM_PARAM_INVALID,
+      "cache.tensor_addrs.size():%zu should be equal to cache.cache_desc.num_tensors:%u multiplied by device num:%zu",
+      cache.tensor_addrs.size(), cache.cache_desc.num_tensors, device_num);
   cache_entry.tensor_size = static_cast<uint64_t>(tensor_size);
   cache_entry.stride = cache_entry.tensor_size / cache_entry.batch_size;  // non-empty tensor checked
   cache_entry.placement = static_cast<llm::CachePlacement>(cache.cache_desc.placement);
-  cache_entry.cache_addrs.reserve(cache.cache_desc.num_tensors);
-  for (uint32_t i = 0; i < cache.cache_desc.num_tensors; ++i) {
+  cache_entry.cache_addrs.reserve(expect_num);
+  for (uint32_t i = 0U; i < expect_num; ++i) {
     std::shared_ptr<void> tensor_addr(ge::ValueToPtr(cache.tensor_addrs[i]), [](void *) -> void {});
     cache_entry.cache_addrs.emplace_back(std::move(tensor_addr));
   }
   return LLM_SUCCESS;
 }
 
-llm::Cache ToLlmCache(const Cache &cache) {
+llm::Cache ToLlmCache(const Cache &cache, size_t device_num) {
   llm::Cache llm_cache;
   llm_cache.cache_id = cache.cache_id;
-  llm_cache.per_device_tensor_addrs.emplace_back(cache.tensor_addrs);
+  llm_cache.per_device_tensor_addrs.resize(device_num);
+  auto per_device_num = cache.tensor_addrs.size() / device_num;
+  for (size_t device_index = 0U; device_index < device_num; ++device_index) {
+    auto begin = device_index * per_device_num;
+    for (size_t i = 0U; i < per_device_num; ++i) {
+      llm_cache.per_device_tensor_addrs[device_index].emplace_back(cache.tensor_addrs[begin + i]);
+    }
+  }
   return llm_cache;
 }
 }  // namespace
@@ -161,21 +168,18 @@ class LlmDataDist::LlmDataDistImpl {
 
  private:
   Status InitNumaConfig(std::map<AscendString, AscendString> &options);
-  static Status ParseDeviceId(std::map<AscendString, AscendString> &options, int32_t &device_id);
   static Status ParseBufConfig(std::map<AscendString, AscendString> &options);
   Status SwapKvBlocks(const Cache &src_cache,
                       const Cache &dst_cache,
                       const std::vector<uint64_t> &src_blocks,
                       const std::vector<std::vector<uint64_t>> &dst_blocks_list,
-                      uint64_t block_size) const;
+                      uint64_t block_size);
 
   std::mutex mutex_;
   llm::LLMDataDist llm_data_dist_;
   LlmRole role_;
   uint64_t cluster_id_;
-  int32_t device_id_ = -1;
-  rtContext_t rt_context_ = nullptr;
-  llm::CacheManager cache_manager_;
+  std::vector<int32_t> device_ids_;
 };
 
 Status LlmDataDist::LlmDataDistImpl::Initialize(const std::map<AscendString, AscendString> &options) {
@@ -186,64 +190,58 @@ Status LlmDataDist::LlmDataDistImpl::Initialize(const std::map<AscendString, Asc
                          LLM_PARAM_INVALID,
                          "Invalid role: %d",
                          static_cast<int32_t>(role_));
+  GE_DISMISSABLE_GUARD(clear_guard, [this]() {
+    device_ids_.clear();
+  });
+  GE_CHK_STATUS_RET(llm::LLMUtils::ParseDeviceId(options, device_ids_, llm_datadist::OPTION_DEVICE_ID),
+                    "Failed to get device_id from options");
+  GE_CHK_BOOL_RET_STATUS(!device_ids_.empty(), ge::LLM_PARAM_INVALID, "option %s can not be empty.",
+                         llm_datadist::OPTION_DEVICE_ID);
   auto init_options = options;
-  int32_t device_id = -1;
-  GE_CHK_STATUS_RET(ParseDeviceId(init_options, device_id), "Failed to get device_id from options");
-  GE_CHK_BOOL_RET_STATUS(rtSetDevice(device_id) == RT_ERROR_NONE,
-                         LLM_FAILED,
-                         "Failed to set device, device_id = %d",
-                         device_id);
-  device_id_ = device_id;
-  GE_CHK_BOOL_RET_STATUS(rtCtxGetCurrent(&rt_context_) == RT_ERROR_NONE,
-                         LLM_FAILED,
-                         "Failed to get rt context");
-  const auto it_cluster_info = options.find(llm::LLM_OPTION_CLUSTER_INFO);
+  // set ge.exec.deviceId
+  init_options[ge::OPTION_EXEC_DEVICE_ID] = init_options[llm_datadist::OPTION_DEVICE_ID];
+  if (init_options.find(ge::OPTION_SESSION_DEVICE_ID) == init_options.end()) {
+    // ensure array index before.
+    init_options[ge::OPTION_SESSION_DEVICE_ID] = to_string(device_ids_[0U]).c_str();
+  }
+  const auto it_cluster_info = init_options.find(llm::LLM_OPTION_CLUSTER_INFO);
   init_options[llm::LLM_OPTION_ROLE] = role_str.c_str();
-  if (it_cluster_info == options.cend()) {
+  if (it_cluster_info == init_options.cend()) {
     bool need_listen_ip = role_ == LlmRole::kPrompt;
-    GE_CHK_STATUS_RET(llm::LLMUtils::GenerateClusterInfo(cluster_id_, need_listen_ip, init_options),
+    GE_CHK_STATUS_RET(llm::LLMUtils::GenerateClusterInfo(cluster_id_, need_listen_ip, device_ids_.size(), init_options),
                       "Failed to generate cluster info");
   }
-  const auto it_numa_config = options.find(ge::RESOURCE_CONFIG_PATH);
-  if (it_numa_config == options.cend()) {
+  const auto it_numa_config = init_options.find(ge::RESOURCE_CONFIG_PATH);
+  if (it_numa_config == init_options.cend()) {
     GE_CHK_STATUS_RET(InitNumaConfig(init_options), "Failed to generate numa config");
   }
   GE_CHK_STATUS_RET(ParseBufConfig(init_options), "Failed to parse buf config");
-  return llm_data_dist_.LLMDataDistInitialize(init_options);
+  GE_CHK_STATUS_RET(llm_data_dist_.LLMDataDistInitialize(init_options), "Failed to initialize LLMDataDist.");
+  GE_DISMISS_GUARD(clear_guard);
+  return ge::SUCCESS;
 }
 
 void LlmDataDist::LlmDataDistImpl::Finalize() {
   llm_data_dist_.LLMDataDistFinalize();
-  cache_manager_.Finalize();
-  if (device_id_ != -1) {
-    GE_CHK_RT(rtDeviceReset(device_id_));
-    device_id_ = -1;
-  }
+  device_ids_.clear();
 }
 
 Status LlmDataDist::LlmDataDistImpl::InitNumaConfig(std::map<AscendString, AscendString> &options) {
-  const auto numa_config_str = llm::LLMUtils::GenerateNumaConfig(device_id_);
+  const auto numa_config_str = llm::LLMUtils::GenerateNumaConfig(device_ids_);
   std::stringstream ss;
-  ss << "stub_numa_config_" << static_cast<int32_t>(role_) << "_" << device_id_ << ".json";
+  ss << "stub_numa_config_" << static_cast<int32_t>(role_) << "_";
+  for (size_t i = 0; i < device_ids_.size(); ++i) {
+    ss << device_ids_[i];
+    if (i != device_ids_.size() - 1U) {
+      ss << "_";
+    }
+  }
+  ss << ".json";
   const auto path = ss.str();
   GE_CHK_STATUS_RET(ge::FileSaver::SaveToFile(path, numa_config_str.data(), numa_config_str.size()),
                     "Failed to write numa_config.json to path: %s", path.c_str());
   options[ge::RESOURCE_CONFIG_PATH] = path.c_str();
   GELOGI("numa_config save to %s", path.c_str());
-  return LLM_SUCCESS;
-}
-
-Status LlmDataDist::LlmDataDistImpl::ParseDeviceId(std::map<AscendString, AscendString> &options,
-                                                   int32_t &device_id) {
-  const auto it = options.find(OPTION_DEVICE_ID);
-  GE_CHK_BOOL_RET_STATUS(it != options.cend(), LLM_PARAM_INVALID, "option %s not set", OPTION_DEVICE_ID);
-  GE_CHK_STATUS_RET(llm::LLMUtils::ToNumber(it->second.GetString(), device_id),
-                    "Failed to parse device id to int32, %s = %s", OPTION_DEVICE_ID, it->second.GetString());
-  GE_CHK_BOOL_RET_STATUS(device_id >= 0, LLM_PARAM_INVALID, "Invalid device_id: %s", it->second.GetString());
-  options[ge::OPTION_EXEC_DEVICE_ID] = it->second.GetString();
-  options[ge::OPTION_SESSION_DEVICE_ID] = it->second.GetString();
-  (void) options.erase(it);
-  GELOGI("Parse device success, device_id = %d", device_id);
   return LLM_SUCCESS;
 }
 
@@ -321,7 +319,9 @@ Status LlmDataDist::LlmDataDistImpl::AllocateCache(const CacheDesc &cache_desc, 
   llm::Cache internal_cache{};
   GE_CHK_STATUS_RET_NOLOG(llm_data_dist_.AllocateCache(internal_cache_desc, internal_cache));
   cache.cache_id = internal_cache.cache_id;
-  cache.tensor_addrs = std::move(internal_cache.per_device_tensor_addrs.front());
+  for (const auto &device_addrs : internal_cache.per_device_tensor_addrs) {
+    cache.tensor_addrs.insert(cache.tensor_addrs.end(), device_addrs.begin(), device_addrs.end());
+  }
   cache.cache_desc = cache_desc;
   return LLM_SUCCESS;
 }
@@ -339,13 +339,12 @@ Status LlmDataDist::LlmDataDistImpl::CopyKvBlocks(const Cache &src_cache,
   GE_CHK_BOOL_RET_STATUS((!dst_blocks_list.empty()), LLM_PARAM_INVALID, "dst_blocks_list is empty");
   llm::CacheEntry src_cache_entry{};
   llm::CacheEntry dst_cache_entry{};
-  GE_CHK_STATUS_RET(ToCacheEntry(src_cache, src_cache_entry), "Failed to check src cache");
-  GE_CHK_STATUS_RET(ToCacheEntry(dst_cache, dst_cache_entry), "Failed to check dst cache");
+  GE_CHK_STATUS_RET(ToCacheEntry(src_cache, src_cache_entry, device_ids_.size()), "Failed to check src cache");
+  GE_CHK_STATUS_RET(ToCacheEntry(dst_cache, dst_cache_entry, device_ids_.size()), "Failed to check dst cache");
   GE_CHK_BOOL_RET_STATUS(src_cache_entry.stride == dst_cache_entry.stride,
                          LLM_PARAM_INVALID,
                          "block size mismatches, src = %lu, dst = %lu",
                          src_cache_entry.stride, dst_cache_entry.stride);
-  GE_CHK_RT_RET(rtCtxSetCurrent(rt_context_));
   if (src_cache.cache_desc.placement == dst_cache.cache_desc.placement) {
     GE_CHK_BOOL_RET_STATUS(src_cache.cache_desc.placement != CachePlacement::kHost, LLM_PARAM_INVALID,
                            "H2H copy is not supported");
@@ -363,9 +362,8 @@ Status LlmDataDist::LlmDataDistImpl::CopyKvBlocks(const Cache &src_cache,
       for (size_t k = 0U; k < src_blocks.size(); ++k) {
         copy_cache_param.copy_block_infos.emplace_back(src_blocks[k], dst_blocks[k]);
       }
-      GE_CHK_STATUS_RET(cache_manager_.CopyCacheForBlocks(src_cache_entry,
-                                                          dst_cache_entry,
-                                                          copy_cache_param));
+      GE_CHK_STATUS_RET(llm_data_dist_.CopyCache(src_cache_entry, dst_cache_entry, copy_cache_param, device_ids_),
+                        "[Copy][%ld->%ld] failed", src_cache.cache_id, dst_cache.cache_id);
       GELOGI("dst_block_index = %zu copy blocks success", src_cache.cache_id, dst_cache.cache_id, i);
     }
   } else {
@@ -379,13 +377,18 @@ Status LlmDataDist::LlmDataDistImpl::SwapKvBlocks(const Cache &src_cache,
                                                   const Cache &dst_cache,
                                                   const vector<uint64_t> &src_blocks,
                                                   const vector<std::vector<uint64_t>> &dst_blocks_list,
-                                                  uint64_t block_size) const {
-  constexpr int32_t kSwapIn = 0;
-  constexpr int32_t kSwapOut = 1;
+                                                  uint64_t block_size) {
+  constexpr uint32_t kSwapIn = 0;
+  constexpr uint32_t kSwapOut = 1;
   auto swap_type = src_cache.cache_desc.placement == CachePlacement::kHost ? kSwapIn : kSwapOut;
-  llm::SwapImpl swap_impl(device_id_);
-  llm::Cache src_llm_cache = ToLlmCache(src_cache);
-  llm::Cache dst_llm_cache = ToLlmCache(dst_cache);
+  GE_CHK_BOOL_RET_STATUS(src_cache.tensor_addrs.size() % device_ids_.size() == 0, ge::LLM_PARAM_INVALID,
+                         "Param invalid, tensor_addrs size:%zu of src cache should be a multiple of device num:%zu.",
+                         src_cache.tensor_addrs.size(), device_ids_.size());
+  GE_CHK_BOOL_RET_STATUS(dst_cache.tensor_addrs.size() % device_ids_.size() == 0, ge::LLM_PARAM_INVALID,
+                         "Param invalid, tensor_addrs size:%zu of src cache should be a multiple of device num:%zu.",
+                         dst_cache.tensor_addrs.size(), device_ids_.size());
+  llm::Cache src_llm_cache = ToLlmCache(src_cache, device_ids_.size());
+  llm::Cache dst_llm_cache = ToLlmCache(dst_cache, device_ids_.size());
   std::vector<std::pair<int64_t, int64_t>> block_mapping;
   block_mapping.reserve(src_blocks.size() * dst_blocks_list.size());
   for (size_t i = 0U; i < dst_blocks_list.size(); ++i) {
@@ -399,7 +402,7 @@ Status LlmDataDist::LlmDataDistImpl::SwapKvBlocks(const Cache &src_cache,
       block_mapping.emplace_back(src_blocks[k], dst_blocks[k]);
     }
   }
-  const auto ret = swap_impl.SwapBlocks(src_llm_cache, dst_llm_cache, block_size, swap_type, block_mapping);
+  const auto ret = llm_data_dist_.SwapBlocks(src_llm_cache, dst_llm_cache, block_size, swap_type, block_mapping);
   GE_CHK_BOOL_RET_STATUS(ret == LLM_SUCCESS, ret, "invoke SwapBlocks failed");
   return LLM_SUCCESS;
 }
@@ -416,8 +419,8 @@ Status LlmDataDist::LlmDataDistImpl::CopyKvCache(const Cache &src_cache,
   GE_CHK_BOOL_RET_STATUS(src_cache.cache_desc.placement != CachePlacement::kHost, LLM_PARAM_INVALID,
                          "[Copy][%ld->%ld] failed, neither H2D nor H2H copy is not supported",
                          src_cache.cache_id, dst_cache.cache_id);
-  GE_CHK_STATUS_RET(ToCacheEntry(src_cache, src_cache_entry), "Failed to check src cache");
-  GE_CHK_STATUS_RET(ToCacheEntry(dst_cache, dst_cache_entry), "Failed to check dst cache");
+  GE_CHK_STATUS_RET(ToCacheEntry(src_cache, src_cache_entry, device_ids_.size()), "Failed to check src cache");
+  GE_CHK_STATUS_RET(ToCacheEntry(dst_cache, dst_cache_entry, device_ids_.size()), "Failed to check dst cache");
   GE_CHK_BOOL_RET_STATUS((size == -1) || (size > 0),
                          LLM_PARAM_INVALID,
                          "size must > 0 or == -1, but size = %ld",
@@ -430,10 +433,7 @@ Status LlmDataDist::LlmDataDistImpl::CopyKvCache(const Cache &src_cache,
   copy_cache_param.offset = offset;
   copy_cache_param.size = size;
   copy_cache_param.mbuf_involved = true;
-  GE_CHK_RT_RET(rtCtxSetCurrent(rt_context_));
-  GE_CHK_STATUS_RET(cache_manager_.CopyCacheForContinuous(src_cache_entry,
-                                                          dst_cache_entry,
-                                                          copy_cache_param),
+  GE_CHK_STATUS_RET(llm_data_dist_.CopyCache(src_cache_entry, dst_cache_entry, copy_cache_param, device_ids_),
                     "[Copy][%ld->%ld] failed", src_cache.cache_id, dst_cache.cache_id);
   GELOGI("[CopyKvBlocks][%ld->%ld] success", src_cache.cache_id, dst_cache.cache_id);
   return LLM_SUCCESS;

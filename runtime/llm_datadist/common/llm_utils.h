@@ -119,11 +119,15 @@ class LLMUtils {
 
   static ge::Status ParserDeviceId(const std::map<ge::AscendString, ge::AscendString> &options, int32_t &device_id);
 
+  static ge::Status ParseDeviceId(const std::map<ge::AscendString, ge::AscendString> &options,
+                                  std::vector<int32_t> &device_ids, const char *option);
+
   static ge::Status GenerateClusterInfo(uint64_t cluster_id,
                                         bool need_listen_ip,
+                                        size_t device_num,
                                         std::map<ge::AscendString, ge::AscendString> &options);
 
-  static std::string GenerateNumaConfig(int32_t device_id);
+  static std::string GenerateNumaConfig(std::vector<int32_t> &device_ids);
 
   static ge::Status ParseListenIpInfo(const std::map<ge::AscendString, ge::AscendString> &options,
                                       uint32_t &ip_int,
@@ -139,6 +143,10 @@ class LLMUtils {
   static ge::Status ParseFlag(const std::string &option_name,
                               const std::map<ge::AscendString, ge::AscendString> &options,
                               bool &enabled);
+ private:
+  static ge::Status ParseListenIpInfo(const std::string &option,
+                                      uint32_t &ip_int,
+                                      uint32_t &port);
 };
 
 template <typename T>

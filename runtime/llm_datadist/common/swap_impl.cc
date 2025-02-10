@@ -228,20 +228,23 @@ ge::Status SwapImpl::SwapOutBlocks(const std::vector<uintptr_t> &src_addrs, cons
 }
 
 ge::Status SwapImpl::SwapBlocks(const Cache &src, const Cache &dst, const uint64_t block_size, const uint32_t type,
-                                const std::vector<std::pair<int64_t, int64_t>> &block_mapping) const {
-  GE_CHK_STATUS_RET(CheckParam(src, dst), "check param failed");
+                                const std::vector<std::pair<int64_t, int64_t>> &block_mapping,
+                                size_t device_index) const {
+  // validate per_device_tensor_addrs has device_index size before in llm_datadist.cc.
   const auto &src_addrs = src.per_device_tensor_addrs;
   const auto &dst_addrs = dst.per_device_tensor_addrs;
+  GE_CHK_BOOL_RET_STATUS((src_addrs[device_index].size() == dst_addrs[device_index].size()), ge::LLM_PARAM_INVALID,
+                         "src adrrs size:%zu not equal dst addrs size:%zu", src_addrs[device_index].size(),
+                         dst_addrs[device_index].size());
   GELOGI("Begin swap blocks, cache num:%zu, swap block num:%zu", src_addrs.front().size(), block_mapping.size());
   GE_CHK_RT_RET(rtSetDevice(device_id_));
   GE_MAKE_GUARD(reset_device, [this]() { GE_CHK_RT(rtDeviceReset(device_id_)); });
   if (type == kSwapOut) {
-    GE_CHK_STATUS_RET(SwapOutBlocks(src_addrs.front(), dst_addrs.front(), block_size, block_mapping),
+    GE_CHK_STATUS_RET(SwapOutBlocks(src_addrs[device_index], dst_addrs[device_index], block_size, block_mapping),
                       "swap out blocks failed");
   } else {
-    GE_CHK_STATUS_RET(SwapInBlocks(src_addrs.front(), dst_addrs.front(), block_size, block_mapping));
+    GE_CHK_STATUS_RET(SwapInBlocks(src_addrs[device_index], dst_addrs[device_index], block_size, block_mapping));
   }
-
   return ge::SUCCESS;
 }
 

@@ -54,6 +54,9 @@ class LLMDataDist::Impl {
   ge::Status TransferCache(uint64_t task_id, const TransferCacheConfig &transfer_cache_config,
                            const TransferBlockConfig &transfer_block_config);
 
+  ge::Status CopyCache(const CacheEntry &src_cache_entry, const CacheEntry &dst_cache_entry,
+                       const CopyCacheParam &copy_cache_param, const std::vector<int32_t> &device_ids);
+
   ge::Status CopyCache(const CopyCacheParam &copy_cache_param);
 
   ge::Status GetCacheTensors(int64_t cache_id, std::vector<ge::Tensor> &outputs, int32_t tensor_index);
@@ -75,6 +78,7 @@ class LLMDataDist::Impl {
   std::string role_;
   bool enable_switch_role_ = false;
   std::atomic<bool> is_initialized_{false};
+  std::vector<int32_t> device_ids_;
 
   std::vector<std::vector<ge::ModelBufferData>> pending_model_buffer_datas_;
   std::vector<std::map<ge::AscendString, ge::AscendString>> model_options_;
@@ -215,6 +219,22 @@ ge::Status LLMDataDist::Impl::CopyCache(const CopyCacheParam &copy_cache_param) 
   return cache_engine_->CopyCache(copy_cache_param);
 }
 
+ge::Status LLMDataDist::Impl::CopyCache(const CacheEntry &src_cache_entry,
+                                        const CacheEntry &dst_cache_entry,
+                                        const CopyCacheParam &copy_cache_param,
+                                        const std::vector<int32_t> &device_ids) {
+  GE_CHK_BOOL_RET_STATUS(is_initialized_.load(std::memory_order::memory_order_relaxed),
+                         ge::FAILED,
+                         "Llm datadist of cluster:%lu is not initialized.", cluster_id_);
+  GE_CHK_BOOL_RET_STATUS(src_cache_entry.cache_addrs.size() % device_ids_.size() == 0, ge::LLM_PARAM_INVALID,
+                         "Param invalid, tensor_addrs size:%zu of src cache should be a multiple of device num:%zu.",
+                         src_cache_entry.cache_addrs.size(), device_ids_.size());
+  GE_CHK_BOOL_RET_STATUS(dst_cache_entry.cache_addrs.size() % device_ids_.size() == 0, ge::LLM_PARAM_INVALID,
+                         "Param invalid, tensor_addrs size:%zu of dst cache should be a multiple of device num:%zu.",
+                         dst_cache_entry.cache_addrs.size(), device_ids_.size());
+  return llm_flow_service_->CopyCache(src_cache_entry, dst_cache_entry, copy_cache_param, device_ids);
+}
+
 ge::Status LLMDataDist::Impl::RemoveCacheKey(const CacheKey &cache_key) {
   GE_CHK_BOOL_RET_STATUS(is_initialized_.load(std::memory_order::memory_order_relaxed),
                          ge::FAILED,
@@ -253,13 +273,15 @@ ge::Status LLMDataDist::Impl::InitFlowService(const std::map<ge::AscendString, g
   GE_CHK_STATUS_RET(LLMUtils::ParseFlag(LLM_OPTION_ENABLE_SWITCH_ROLE, options, enable_switch_role_));
   llm_flow_service_ = ge::MakeUnique<LlmFlowService>(role_, enable_switch_role_, cluster_id_);
   GE_CHECK_NOTNULL(llm_flow_service_);
-  GE_CHK_STATUS_RET(llm_flow_service_->Initialize(options), "Failed to initialize LLM flow service");
+  GE_CHK_STATUS_RET(LLMUtils::ParseDeviceId(options, device_ids_, ge::OPTION_EXEC_DEVICE_ID),
+                    "Failed to get device id");
+  if (device_ids_.empty()) {
+    device_ids_.emplace_back(0U);
+  }
+  GE_CHK_STATUS_RET(llm_flow_service_->Initialize(options, device_ids_), "Failed to initialize LLM flow service");
 
   cache_engine_ = ge::MakeUnique<CacheEngine>(llm_flow_service_.get());
   GE_CHECK_NOTNULL(cache_engine_);
-  int32_t device_id = 0;
-  GE_CHK_STATUS_RET(LLMUtils::ParserDeviceId(options, device_id), "Failed to get device id");
-  cache_engine_->SetSwapDeviceId(device_id);
   offline_model_manager_ = ge::MakeUnique<OfflineModelManager>(cluster_id_, options);
   GE_CHECK_NOTNULL(offline_model_manager_);
   for (size_t i = 0U; i < pending_model_buffer_datas_.size(); ++i) {
@@ -285,6 +307,8 @@ ge::Status LLMDataDist::Impl::SwitchRole(const std::string &role, const std::map
                          ge::LLM_FEATURE_NOT_ENABLED,
                          "Option %s not enabled",
                          LLM_OPTION_ENABLE_SWITCH_ROLE);
+  GE_CHK_BOOL_RET_STATUS(device_ids_.size() <= 1U, ge::LLM_FEATURE_NOT_ENABLED,
+                         "Switch role is not supported when device num bigger than one.");
   GE_CHK_STATUS_RET(llm_flow_service_->SwitchRole(role, options), "Failed to switch role");
   GEEVENT("role switched from %s to %s", role_.c_str(), role.c_str());
   role_ = role;
@@ -296,7 +320,14 @@ ge::Status LLMDataDist::Impl::SwapBlocks(const Cache &src, const Cache &dst, con
                                          const std::vector<std::pair<int64_t, int64_t>> &block_mapping) {
   GE_CHK_BOOL_RET_STATUS(is_initialized_.load(std::memory_order::memory_order_relaxed), ge::FAILED,
                          "Llm datadist of cluster:%lu is not initialized.", cluster_id_);
-  return cache_engine_->SwapBlocks(src, dst, block_size, type, block_mapping);
+  GE_CHK_BOOL_RET_STATUS(src.per_device_tensor_addrs.size() == device_ids_.size(), ge::LLM_PARAM_INVALID,
+                         "Param invalid, per_device_tensor_addrs size:%zu of src cache should be equal to device num:%zu.",
+                         src.per_device_tensor_addrs.size(), device_ids_.size());
+  GE_CHK_BOOL_RET_STATUS(dst.per_device_tensor_addrs.size() == device_ids_.size(), ge::LLM_PARAM_INVALID,
+                         "Param invalid, per_device_tensor_addrs size:%zu of dst cache should be equal to device num:%zu.",
+                         dst.per_device_tensor_addrs.size(), device_ids_.size());
+  SwapBlockParam swap_param{block_size, type, block_mapping};
+  return llm_flow_service_->SwapBlocks(src, dst, swap_param, device_ids_);
 }
 
 // LLMDataDist start
@@ -366,6 +397,12 @@ ge::Status LLMDataDist::TransferCache(uint64_t task_id, const TransferCacheConfi
                                       const TransferBlockConfig &transfer_block_config) {
   GE_CHK_BOOL_RET_STATUS(impl_ != nullptr, ge::LLM_PARAM_INVALID, "impl is nullptr, check LLMDataDist construct");
   return TransRetToLlmCodes(impl_->TransferCache(task_id, transfer_cache_config, transfer_block_config));
+}
+
+ge::Status LLMDataDist::CopyCache(const CacheEntry &src_cache_entry, const CacheEntry &dst_cache_entry,
+                                  const CopyCacheParam &copy_cache_param, const std::vector<int32_t> &device_ids) {
+  GE_CHK_BOOL_RET_STATUS(impl_ != nullptr, ge::LLM_PARAM_INVALID, "impl is nullptr, check LLMDataDist construct");
+  return TransRetToLlmCodes(impl_->CopyCache(src_cache_entry, dst_cache_entry, copy_cache_param, device_ids));
 }
 
 ge::Status LLMDataDist::CopyCache(const CopyCacheParam &copy_cache_param) {
