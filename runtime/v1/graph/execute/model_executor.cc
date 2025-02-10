@@ -745,6 +745,12 @@ Status ModelExecutor::ModelLoad(const FlowModelPtr &flow_model, const GraphNodeP
     GE_TIMESTAMP_EVENT_END(LoadModelOnline, "GraphLoader::LoadModelOnline");
   }
   if (ret != SUCCESS) {
+    if (!IsNeedHeterogeneousLoad(flow_model)) {
+      const auto ge_root_model = std::dynamic_pointer_cast<GeRootModel>(flow_model->GetSubmodels().begin()->second);
+      if (ge_root_model != nullptr) {
+        (void)FreeFixedFeatureMemoryIfNeed(ge_root_model);
+      }
+    }
     GELOGE(ret, "[Load][ModelOnline] Failed, model_id:%u", model_id);
     graph_node->SetRunFlag(false);
     return ret;

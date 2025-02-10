@@ -1814,6 +1814,46 @@ TEST_F(UtestModelExecutorTest, MallocAndFreeFixedFeatureMemoryIfNeed_Success_Use
   mmSetEnv("GE_USE_STATIC_MEMORY", "0", 1);
 }
 
+TEST_F(UtestModelExecutorTest, FreeFixedFeatureMemory_WhenLoadFailed) {
+  ModelExecutor model_executor;
+  EXPECT_EQ(model_executor.Initialize({}, 0), SUCCESS);
+  model_executor.StartRunThread();
+
+  Graph graph("test_graph");
+  auto compute_graph = MakeShared<ComputeGraph>("test_graph");
+  compute_graph->SetGraphUnknownFlag(true);
+  GeRootModelPtr ge_root_model = MakeShared<GeRootModel>();
+  EXPECT_EQ(ge_root_model->Initialize(compute_graph), SUCCESS);
+  auto flow_root_compute_graph = MakeShared<ComputeGraph>("test_graph");
+  flow_root_compute_graph->SetAllSubgraphs({compute_graph});
+  auto flow_root_model = MakeShared<FlowModel>(flow_root_compute_graph);
+  flow_root_model->AddSubModel(ge_root_model, "pne_npu");
+
+  GraphId graph_id = 1;
+  GraphNodePtr graph_node = MakeShared<ge::GraphNode>(graph_id);
+  graph_node->SetFlowModel(flow_root_model);
+  graph_node->SetLoadFlag(true);
+  graph_node->SetAsync(true);
+
+  const std::string purpose = MemTypeUtils::ToString(RT_MEMORY_HBM) + " fixed feature base";
+  auto &mem_instance = MemManager::Instance().MemInstance(RT_MEMORY_HBM);
+  auto addr = mem_instance.MallocMemory(purpose,
+                                        8 * 1024 * 1024, GetContext().DeviceId());
+  ASSERT_NE(addr, nullptr);
+  (void)ge_root_model->MutableFixedFeatureMemory().insert(
+      {RT_MEMORY_HBM, {RT_MEMORY_HBM, addr, 8 * 1024 * 1024, false, true, false, 0, nullptr}});
+
+  // GeModel is null, DavinciModel::Assign will return FAILED
+  EXPECT_EQ(model_executor.LoadGraph(flow_root_model, graph_node), PARAM_INVALID);  // GeModel is null
+
+  // 加载失败后，这里的内存被释放
+  EXPECT_TRUE(ge_root_model->MutableFixedFeatureMemory().empty());
+  EXPECT_EQ(model_executor.UnloadGraph(flow_root_model, graph_id), SUCCESS);
+
+  EXPECT_EQ(model_executor.Finalize(), SUCCESS);
+  unsetenv(kEnvGeuseStaticMemory);
+}
+
 TEST_F(UtestModelExecutorTest, MallocAndFreeFixedFeatureMemoryIfNeed_Success_WhenUserSetHbmFixedMem) {
   GraphManager graph_manager;
   GeModelPtr ge_model;
