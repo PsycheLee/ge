@@ -232,7 +232,7 @@ TEST_F(TilingCacheUt, TilingCache_Ok_CheckDataDependentOperatorOutOfRange) {
 
   size_t data_dependency = 0U;
   EXPECT_EQ(TilingCacheUtils::IsOpSupportTilingCache(ddit02, global_data, data_dependency), false);
-  EXPECT_EQ(data_dependency, 0U);
+  EXPECT_TRUE(data_dependency == 0U);
 
   while (bg::ValueHolder::PopGraphFrame() != nullptr) {
   }
