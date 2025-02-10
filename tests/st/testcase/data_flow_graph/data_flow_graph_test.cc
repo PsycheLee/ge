@@ -438,9 +438,9 @@ ComputeGraphPtr BuildFlowGraphWithUdfCallFlowGraph() {
   pp0.set_compile_cfg_file(pp0_config_file);
 
   auto pp1 = dataflow::ProcessPoint();
-  pp1.set_name("pp1");
+  std::string pp1_name(128, 'x');
+  pp1.set_name(pp1_name);
   pp1.set_type(dataflow::ProcessPoint_ProcessPointType_FLOW_GRAPH);
-  pp1.set_name("invoked_flow_graph_pp");
   pp1.add_graphs("invoked_flow_graph_pp");
   auto invoke_pps = pp0.mutable_invoke_pps();
   (*invoke_pps)["invoke_flow_graph_key"] = pp1;
@@ -455,7 +455,8 @@ ComputeGraphPtr BuildFlowGraphWithUdfCallFlowGraph() {
   (void)AttrUtils::SetStr(invoked_graph, ATTR_NAME_SESSION_GRAPH_ID, "xxxx");
   (void)AttrUtils::SetBool(invoked_graph, dflow::ATTR_NAME_IS_DATA_FLOW_GRAPH, true);
   auto pp2 = dataflow::ProcessPoint();
-  pp2.set_name("pp2");
+  std::string pp2_name(128, 'i');
+  pp2.set_name(pp2_name);
   pp2.set_type(dataflow::ProcessPoint_ProcessPointType_FUNCTION);
   std::string pp2_config_file = "./pp2_config.json";
   std::string target_bin_path = "./libxxx.so";

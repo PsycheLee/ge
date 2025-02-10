@@ -15,6 +15,7 @@
 #include <sstream>
 #include <cctype>
 #include <sys/file.h>
+#include <openssl/sha.h>
 #include "common/plugin/ge_util.h"
 #include "common/checker.h"
 #include "common/model/model_deploy_resource.h"
@@ -568,6 +569,16 @@ std::string UdfModelBuilder::GenNormalizeModelName(const std::string &model_name
       ss << element;
     }
   }
-  return ss.str() + "_release";
+  std::string result = ss.str() + "_release";
+  if (result.size() + strlen(".tar.gz") > NAME_MAX) {
+    uint8_t sha256[SHA256_DIGEST_LENGTH];
+    (void)SHA256(reinterpret_cast<const uint8_t *>(result.c_str()), static_cast<std::size_t>(result.size()), sha256);
+    std::stringstream shass;
+    for (const auto byte : sha256) { // 使用范围for循环
+        shass << std::hex << static_cast<int32_t>(byte);
+    }
+    result = shass.str() + "_release";
+  }
+  return result;
 }
 }  // namespace ge

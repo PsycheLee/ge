@@ -59,6 +59,11 @@ class FlowModelBuilder {
     bool manual_check;
     bool debug_mode;
   };
+  struct DataFlowGraphParam {
+    std::string df_scope;
+    std::string deploy_info;
+    uint32_t df_depth;
+  };
   static Status AllocateRankId(const ComputeGraphPtr &compute_graph,
                                std::map<std::string, std::vector<uint32_t>> &dev_id_and_engine_to_rank_ids,
                                std::map<tp::DeviceIndex, std::vector<int32_t>> &device_mapping,
@@ -136,7 +141,7 @@ class FlowModelBuilder {
 
   Status BuildDataFlowGraph(ComputeGraphPtr &root_graph, const std::map<std::string, std::string> &options,
                             const FlowModelPtr &flow_model, const CacheParam &cache_param,
-                            const std::pair<std::string, std::string> &scope_to_deploy);
+                            const DataFlowGraphParam &scope_to_deploy);
   static Status RemoveDataFlowSubgraphs(const FlowModelPtr &flow_model, const CacheParam &cache_param);
   Status BuildFlowSubgraph(ComputeGraphPtr &graph, const std::vector<GeTensor> &input_tensors,
                            const std::map<std::string, std::string> &options, FlowModelPtr &flow_model);
@@ -170,7 +175,8 @@ class FlowModelBuilder {
   Status CheckCacheGraphIoNodesWithGraphAdded(const ComputeGraphPtr &cached_graph,
                                               const ComputeGraphPtr &added_graph) const;
   Status GetAllInvokedDataFlowDeployInfos(const DataFlowGraph &data_flow_graph,
-                                          std::map<std::string, std::pair<std::string, std::string>> &deploy_infos);
+                                          std::map<std::string, DataFlowGraphParam> &deploy_infos);
+  static Status CheckInvokedDataFlowDepth(uint32_t depth);
   bool is_flow_graph_ = false;
   bool is_fuzz_stage_ = false;
   bool enable_heterogeneous_ = false;
