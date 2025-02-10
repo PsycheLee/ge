@@ -49,6 +49,7 @@ class DeployPlan {
     static const DeviceInfo &ExternalDevice();
     static bool IsExternal(const DeviceInfo &device_info);
     bool WithProxy() const;
+    DeviceInfo ProxyDevice() const;
     int32_t GetType() const;
     int32_t GetNodeId() const;
     int32_t GetDeviceId() const;
@@ -59,6 +60,15 @@ class DeployPlan {
     void SetHcomDeviceId(int32_t hcom_device_id);
     int32_t GetOsId() const;
     void SetOsId(int32_t os_id);
+    void SetSupportFlowgw(bool support_flowgw) {
+      support_flowgw_ = support_flowgw;
+    }
+    bool SupportFlowgw() const {
+      return support_flowgw_;
+    }
+    void SetProxyDeviceId(int32_t proxy_device_id) {
+      proxy_device_id_ = proxy_device_id;
+    }
 
     bool operator<(const DeviceInfo& other) const {
       if (node_id_ != other.node_id_) {
@@ -79,6 +89,7 @@ class DeployPlan {
     int32_t proxy_device_id_ = -1;
     int32_t hcom_device_id_ = 0;
     int32_t os_id_ = 0;
+    bool support_flowgw_ = true;
   };
 
   struct ExtendedIndexInfo {
@@ -357,6 +368,10 @@ class DeployPlannerBase {
                                    const std::string &invoke_key,
                                    const std::string &fusion_inputs);
   void MarkMultiDeployedModels();
+  Status AdjustEnqueueDevices();
+  Status AdjustEnqueueDevice(DeployPlan::QueueInfo &src_endpoint,
+                             const std::map<ModelQueueIndex, std::vector<DeployPlan::QueueInfo>> &dst_endpoints);
+  Status AdjustDequeueDevice(DeployPlan::QueueInfo &dst_endpoint, const std::vector<int32_t> &src_endpoint_indices);
   Status ResolveDataFlows();
   Status ResolveModelInputs(const std::string &model_instance_name,
                             const ModelRelation::ModelEndpointInfo &model_endpoint_info);
