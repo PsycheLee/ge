@@ -19,7 +19,6 @@
 #include "executor_error_code.h"
 #include "framework/runtime/gert_const_types.h"
 #include "core/executor/sequential/execution_data/sequential_execution_data.h"
-#include "subscriber/profiler/cann_profiler.h"
 #include "register/op_impl_registry_holder_manager.h"
 #include "graph/debug/ge_attr_define.h"
 #include "framework/common/op/ge_op_utils.h"

@@ -23,7 +23,6 @@
 #include "faker/global_data_faker.h"
 #include "lowering/graph_converter.h"
 #include "runtime/model_v2_executor.h"
-#include "subscriber/profiler/cann_profiler.h"
 #include "subscriber/profiler/cann_host_profiler.h"
 #include "subscriber/profiler/ge_host_profiler.h"
 #include "common/global_variables/diagnose_switch.h"

@@ -19,7 +19,6 @@
 #include "runtime/model_v2_executor.h"
 #include "subscriber/dumper/executor_dumper.h"
 #include "subscriber/dumper/host_executor_dumper.h"
-#include "subscriber/profiler/cann_profiler.h"
 #include "subscriber/profiler/cann_profiler_v2.h"
 #include "subscriber/profiler/ge_host_profiler.h"
 #include "subscriber/tracer/executor_tracer.h"
@@ -57,7 +56,7 @@ class ExecutorSubscribersSchedulerUT : public bg::BgTest {
 };
 TEST_F(ExecutorSubscribersSchedulerUT, AddProfiler_Ok) {
   ExecutorSubscribersScheduler ess;
-  EXPECT_EQ(ess.GetBuiltInSubscriber<CannProfiler>(BuiltInSubscriberType::kCannProfilerV2), nullptr);
+  EXPECT_EQ(ess.GetBuiltInSubscriber<CannProfilerV2>(BuiltInSubscriberType::kCannProfilerV2), nullptr);
   ess.AddBuiltIn<CannProfilerV2>(BuiltInSubscriberType::kCannProfilerV2, 1UL, nullptr, kSubExeGraphTypeEnd, kEnableFunc);
   EXPECT_EQ(ess.GetSize(), 1UL);
   EXPECT_EQ(ess.GetBuiltInSubscriber<GeHostProfiler>(BuiltInSubscriberType::kGeProfiling), nullptr);
@@ -80,7 +79,7 @@ TEST_F(ExecutorSubscribersSchedulerUT, AddDumper_Ok) {
 
 TEST_F(ExecutorSubscribersSchedulerUT, AddBuiltInSubscriber_Failed_OutOfBounds) {
   ExecutorSubscribersScheduler ess;
-  ess.AddBuiltIn<CannProfiler>(BuiltInSubscriberType::kNum, 1UL, nullptr, kSubExeGraphTypeEnd, kEnableFunc);
+  ess.AddBuiltIn<CannProfilerV2>(BuiltInSubscriberType::kNum, 1UL, nullptr, kSubExeGraphTypeEnd, kEnableFunc);
   EXPECT_EQ(ess.GetSize(), 0UL);
 }
 TEST_F(ExecutorSubscribersSchedulerUT, SetMultiple_Ok) {
