@@ -54,16 +54,23 @@ class TilingCodeGenImpl {
   Status GenCheckIsCapable(const ModelInfo &model_info);
   // 生成硬件信息的日志语句
   Status GenHardwareSummary(const ModelInfo &model_info);
-  
+  // 生成目标函数
+  Status GenGetObj(const ModelInfo &model_info);
   // 生成求解器的基类
   virtual Status GenSolverBaseClass() = 0;
   // 生成由solver_pass_gen构造的求解器子类
   virtual Status GenSolverTiling(const ModelInfo &model_info) = 0;
   // 调用求解器的函数
   virtual Status GenDoTiling(const ModelInfo &model_info) = 0;
+  // 寻找最优模板
+  virtual Status GenFindPerfBetterTilingbyCaseId();
   // 多模板情况下算法的模板选择逻辑
-  virtual Status GenGetTilingKey() = 0;
-
+  virtual Status GenGetTilingKey();
+  // 根据caseid生成选择逻辑
+  virtual Status GenGetTilingbyCaseId();
+  //该函数用于构造tiling data的set与get内容
+  virtual Status GenExtraParamCode(const ModelInfo &model_info, std::string &pass_code);
+  virtual Status GenGetSetTilingImpl(const ModelInfo &model_info);
   // 在tiling data头文件中生成外部函数的定义
   virtual Status GenExternFuncDef();
   // 生成宏函数与include信息

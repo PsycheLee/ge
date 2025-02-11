@@ -20,23 +20,19 @@
 #include "tiling_code_gen_impl.h"
 #include "high_perf_tiling_code_gen_impl.h"
 namespace att {
-class AxesReorderTilingCodeGenImpl : public HighPerfTilingCodeGenImpl {
+class AxesReorderTilingCodeGenImpl : public TilingCodeGenImpl {
  public:
   explicit AxesReorderTilingCodeGenImpl(const std::string &op_name, const TilingCodeGenConfig &config, const TilingModelInfo &model_infos)
-      : HighPerfTilingCodeGenImpl(op_name, config, model_infos) {}
+      : TilingCodeGenImpl(op_name, config, model_infos) {}
 
  protected:
   Status GenSolverBaseClass() override;
   Status GenTilingImplPublicFunc() override;
   Status GenSolverTiling(const ModelInfo &model_info) override;
   Status GenDoTiling(const ModelInfo &model_info) override;
-  Status GenGetTilingKey() override;
   Status GenToolFuncs() override;
   Status GenExtraEvalFunc(const ModelInfo &model_info) override;
   Status GenExtraSummaryInfo(const ArgsManager &args_manager) override;
-
- private:
-  Status GenGetTilingbyCaseId();
 };
 }
 #endif

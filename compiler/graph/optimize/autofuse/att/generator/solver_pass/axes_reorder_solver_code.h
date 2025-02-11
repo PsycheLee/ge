@@ -102,6 +102,7 @@ static std::string GenAxesReorderSolverInput() {
   codes += "  uint32_t pure_mc_vars_size = 0u;\n";
   codes += "  uint32_t local_buffer_vars_size = 0u;\n";
   codes += "  uint32_t all_cons_size = 0u;\n";
+  codes += "  double THRESHOLD = 0.8f;\n";
   codes += "  Variable **input_vars = nullptr;\n";
   codes += "  TilingVariable **tiling_vars = nullptr;\n";
   codes += "  TilingVariable **pure_mc_vars = nullptr;\n";
@@ -131,8 +132,84 @@ static std::string GenAxesReorderSolver() {
   codes += "  bool InitMulticoreVars();\n";
   codes += "  bool MulticoreTiling();\n";
   codes += "  bool LocalBufTiling();\n";
+  codes += "  bool TuneMulticore();\n";
+  codes += "  bool MulticoreTunable();\n";
+  codes += "  bool LBVarTunable(TilingVariable *var);\n";
   codes += "};\n";
   codes += "\n";
+  return codes;
+}
+
+static std::string GenMulticoreTunable() {
+  std::string codes = "";
+  codes += "bool AxesReorderSolver::MulticoreTunable() {\n";
+  codes += "  int32_t used_core_num;\n";
+  codes += "  bool load_balance;\n";
+  codes += "  int32_t max_core_num = input_.core_num;\n";
+  codes += "  CalUsedCoreNum(used_core_num, load_balance);\n";
+  codes += "  return used_core_num < static_cast<int32_t>(input_.THRESHOLD * max_core_num);\n";
+  codes += "}\n";
+  return codes;
+}
+
+static std::string GenLBVarTunable() {
+  std::string codes = "";
+  codes +="bool AxesReorderSolver::LBVarTunable(TilingVariable *var) {\n";
+  codes +="  bool contain_lb = false;\n";
+  codes +="  bool contain_mc_mixed = false;\n";
+  codes +="  for (uint32_t i=0u; i < var->rel_cons_size; ++i) {\n";
+  codes +="    auto &rel_cons = var->rel_cons[i];\n";
+  codes +="    if (rel_cons->type == ConstraintType::LOCAL_BUFFER) {\n";
+  codes +="     contain_lb = true;\n";
+  codes +="    }\n";
+  codes +="    if (rel_cons->type == ConstraintType::MC_MIXED) {\n";
+  codes +="     contain_mc_mixed = true;\n";
+  codes +="    }\n";
+  codes +="  }\n";
+  codes +="  return contain_lb && contain_mc_mixed;\n";
+  codes +="}\n";
+  codes +="\n";
+  return codes;
+}
+
+static std::string GenTuneMulticore() {
+  std::string codes = "";
+  codes +="bool AxesReorderSolver::TuneMulticore() {\n";
+  codes +="  if (!MulticoreTunable()) {\n";
+  codes +="    return true;\n";
+  codes +="  }\n";
+  codes +="  for (int32_t i = input_.local_buffer_vars_size - 1; i >= 0; --i) {\n";
+  codes +="    auto &var = input_.local_buffer_vars[i];\n";
+  codes +="    if (LBVarTunable(var)) {\n";
+  codes +="      int32_t boundary = var->align;\n";
+  codes +="      int32_t last_boundary = -1;\n";
+  codes +="      int32_t last_val = -1;\n";
+  codes +="      while (!(last_boundary == boundary && last_val == var->value) && var->value != var->align) {\n";
+  codes +="        last_boundary = boundary;\n";
+  codes +="        last_val = var->value;\n";
+  codes +="        var->value = CeilDiv((boundary + var->value) / 2, var->align) * var->align;\n";
+  codes +="        if (!TuneNotailVar(var)) {\n";
+  codes +="          return false;\n";
+  codes +="        }\n";
+  codes +="        while (!SatisfyCons(var, ConstraintType::LB_MIXED) && var->value != var->align) {\n";
+  codes +="          var->value -= var->align;\n";
+  codes +="          if (!TuneNotailVar(var)) {\n";
+  codes +="            return false;\n";
+  codes +="          }\n";
+  codes +="        }\n";
+  codes +="        if (!MulticoreTiling()) {\n";
+  codes +="          return false;\n";
+  codes +="        }\n";
+  codes +="        if (!MulticoreTunable()) {\n";
+  codes +="          boundary = var->value;\n";
+  codes +="          var->value = last_val;\n";
+  codes +="        }\n";
+  codes +="      }\n";
+  codes +="    }\n";
+  codes +="  }\n";
+  codes +="  return true;\n";
+  codes +="}\n";
+  codes +="\n";
   return codes;
 }
 
@@ -231,11 +308,11 @@ static std::string GenMulticoreTiling() {
   std::string codes = "";
   codes += "bool AxesReorderSolver::MulticoreTiling() {\n";
   codes += "  if (!InitMulticoreVars()) {\n";
-  codes += "    OP_LOGE(OP_NAME, \"multicore tiling failed\");\n";
+  codes += "    OP_LOGW(OP_NAME, \"multicore tiling failed\");\n";
   codes += "    return false;\n";
   codes += "  }\n";
   codes += "  if (!SatisfyMCCons()) {\n";
-  codes += "    OP_LOGE(OP_NAME, \"Multicore Tiling Calculation failed in the first check.\");\n";
+  codes += "    OP_LOGW(OP_NAME, \"Multicore Tiling Calculation failed in the first check.\");\n";
   codes += "    return false;\n";
   codes += "  }\n";
   codes += "  for (int32_t i=input_.pure_mc_vars_size - 1; i >= 0; --i) {\n";
@@ -273,15 +350,15 @@ static std::string GenLocalBufTiling() {
   std::string codes = "";
   codes += "bool AxesReorderSolver::LocalBufTiling() {\n";
   codes += "  if (!InitLocalBufferVars()) {\n";
-  codes += "    OP_LOGE(OP_NAME, \"init local buffer failed\");\n";
+  codes += "    OP_LOGW(OP_NAME, \"init local buffer failed\");\n";
   codes += "    return false;\n";
   codes += "  }\n";
   codes += "  if (!InitMulticoreVars()) {\n";
-  codes += "    OP_LOGE(OP_NAME, \"multicore tiling failed\");\n";
+  codes += "    OP_LOGW(OP_NAME, \"multicore tiling failed\");\n";
   codes += "    return false;\n";
   codes += "  }\n";
   codes += "  if (!SatisfyCons(ConstraintType::LOCAL_BUFFER)) {\n";
-  codes += "    OP_LOGE(OP_NAME, \"local buffer tiling failed in the initial check\");\n";
+  codes += "    OP_LOGW(OP_NAME, \"local buffer tiling failed in the initial check\");\n";
   codes += "    return false;\n";
   codes += "  }\n";
   codes += "  for (uint32_t i = 0u; i < input_.local_buffer_vars_size; ++i) {\n";
@@ -325,14 +402,18 @@ static std::string GenAxesReorderRun() {
   std::string codes = "";
   codes += "bool AxesReorderSolver::Run() {\n";
   codes += "  if (!LocalBufTiling()) {\n";
-  codes += "    OP_LOGE(OP_NAME, \"local buffer tiling failed\");\n";
+  codes += "    OP_LOGW(OP_NAME, \"local buffer tiling failed\");\n";
   codes += "    return false;\n";
   codes += "  }\n";
   codes += "  OP_LOGI(OP_NAME, \"local buffer tiling success\");\n";
   codes += "  if (!MulticoreTiling()) {\n";
-  codes += "    OP_LOGE(OP_NAME, \"multicore tiling failed\");\n";
+  codes += "    OP_LOGW(OP_NAME, \"multicore tiling failed\");\n";
   codes += "    return false;\n";
   codes += "  }\n";
+  codes +="  if (!TuneMulticore()) {\n";
+  codes +="    OP_LOGW(OP_NAME, \"tune multicore tiling failed\");\n";
+  codes +="    return false;\n";
+  codes +="  }\n";
   codes += "  OP_LOGI(OP_NAME, \"multicore tiling success\");\n";
   codes += "  return true;\n";
   codes += "}\n";
@@ -348,6 +429,9 @@ static std::string GetAxesSolverSolver() {
   general_solver += GenTilingVariable();
   general_solver += GenAxesReorderSolverInput();
   general_solver += GenAxesReorderSolver();
+  general_solver += GenMulticoreTunable();
+  general_solver += GenLBVarTunable();
+  general_solver += GenTuneMulticore();
   general_solver += GenInitAllVars();
   general_solver += GenSatisfyCons();
   general_solver += GenTuneNoTailVar();

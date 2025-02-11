@@ -49,6 +49,7 @@ struct AxesReorderSolverInput {
   uint32_t pure_mc_vars_size = 0u;
   uint32_t local_buffer_vars_size = 0u;
   uint32_t all_cons_size = 0u;
+  double THRESHOLD = 0.8f;
   Variable **input_vars = nullptr;
   TilingVariable **tiling_vars = nullptr;
   TilingVariable **pure_mc_vars = nullptr;
@@ -73,96 +74,65 @@ private:
   bool InitMulticoreVars();
   bool MulticoreTiling();
   bool LocalBufTiling();
+  bool TuneMulticore();
+  bool MulticoreTunable();
+  bool LBVarTunable(TilingVariable *var);
 };
 
-bool AxesReorderSolver::SatisfyCons(ConstraintType cons_type) {
-  for (uint32_t i = 0u; i < input_.all_cons_size; i++) {
-    auto &cons = input_.all_cons[i];
-    if (cons->type != cons_type) {
-      continue;
-    }
-    if (cons->eval(cons->rel_tiling_vars, cons->rel_in_shapes, cons->rel_hw_spec) > 0) {
-      return false;
-    }
-  }
-  return true;
-}
-
-bool AxesReorderSolver::SatisfyCons(TilingVariable *var, ConstraintType cons_type) {
-  for (uint32_t j = 0; j < var->rel_cons_size; ++j) {
-    auto &cons = var->rel_cons[j];
-    if (cons->type != cons_type) {
-      continue;
-    }
-    if (cons->eval(cons->rel_tiling_vars, cons->rel_in_shapes, cons->rel_hw_spec) > 0) {
-      return false;
-    }
-  }
-  return true;
-}
-
-bool AxesReorderSolver::SatisfyMCCons() {
-  int32_t used_core_num = input_.core_num + 1;
-  bool load_balance = false;
+bool AxesReorderSolver::MulticoreTunable() {
+  int32_t used_core_num;
+  bool load_balance;
+  int32_t max_core_num = input_.core_num;
   CalUsedCoreNum(used_core_num, load_balance);
-  return used_core_num <= input_.core_num; 
+  return used_core_num < static_cast<int32_t>(input_.THRESHOLD * max_core_num);
 }
-
-bool AxesReorderSolver::TuneNotailVar(TilingVariable *var) {
-  if (!var->notail) {
-    return true;
-  }
-  if (var->notail_var->value % var->value == 0) {
-    return true;
-  }
-  for (; var->value > 0; var->value -= var->align) {
-    if (var->notail_var->value % var->value != 0) {
-      continue;
+bool AxesReorderSolver::LBVarTunable(TilingVariable *var) {
+  bool contain_lb = false;
+  bool contain_mc_mixed = false;
+  for (uint32_t i=0u; i < var->rel_cons_size; ++i) {
+    auto &rel_cons = var->rel_cons[i];
+    if (rel_cons->type == ConstraintType::LOCAL_BUFFER) {
+     contain_lb = true;
     }
-    break;
+    if (rel_cons->type == ConstraintType::MC_MIXED) {
+     contain_mc_mixed = true;
+    }
   }
-  return var->value != 0;
+  return contain_lb && contain_mc_mixed;
 }
 
-bool AxesReorderSolver::MulticoreTiling() {
-  if (!InitMulticoreVars()) {
-    OP_LOGE(OP_NAME, "multicore tiling failed");
-    return false;
+bool AxesReorderSolver::TuneMulticore() {
+  if (!MulticoreTunable()) {
+    return true;
   }
-  if (!SatisfyMCCons()) {
-    OP_LOGE(OP_NAME, "Multicore Tiling Calculation failed in the first check.");
-    return false;
-  }
-  for (int32_t i=input_.pure_mc_vars_size - 1; i >= 0; --i) {
-    auto &var = input_.pure_mc_vars[i];
-    int32_t boundary = var->align;
-    auto init_val = var->value;
-    var->SetValue(boundary);
-    if (!SatisfyMCCons()) {
-      var->SetValue(init_val);
+  for (int32_t i = input_.local_buffer_vars_size - 1; i >= 0; --i) {
+    auto &var = input_.local_buffer_vars[i];
+    if (LBVarTunable(var)) {
+      int32_t boundary = var->align;
       int32_t last_boundary = -1;
       int32_t last_val = -1;
-      while (!(last_boundary == boundary && last_val == var->value)) {
+      while (!(last_boundary == boundary && last_val == var->value) && var->value != var->align) {
         last_boundary = boundary;
         last_val = var->value;
         var->value = CeilDiv((boundary + var->value) / 2, var->align) * var->align;
-        if (!SatisfyMCCons()) {
+        if (!TuneNotailVar(var)) {
+          return false;
+        }
+        while (!SatisfyCons(var, ConstraintType::LB_MIXED) && var->value != var->align) {
+          var->value -= var->align;
+          if (!TuneNotailVar(var)) {
+            return false;
+          }
+        }
+        if (!MulticoreTiling()) {
+          return false;
+        }
+        if (!MulticoreTunable()) {
           boundary = var->value;
           var->value = last_val;
         }
       }
     }
-    while (!SatisfyCons(var, ConstraintType::MC_MIXED)) {
-      if (var->value == init_val) {
-        OP_LOGE(OP_NAME, "can't satisfy mc mixed constraint");
-        return false;
-      }
-      var->value += var->align;
-    }
-  }
-  if (!SatisfyMCCons() || !SatisfyCons(ConstraintType::MC_MIXED)) {
-    OP_LOGW(OP_NAME, "Multicore Tiling Calculation failed in the final check.");
-    return false;
   }
   return true;
 }
@@ -193,18 +163,104 @@ bool AxesReorderSolver::InitMulticoreVars() {
   }
   return true;
 }
+bool AxesReorderSolver::SatisfyCons(ConstraintType cons_type) {
+  for (uint32_t i = 0u; i < input_.all_cons_size; i++) {
+    auto &cons = input_.all_cons[i];
+    if (cons->type != cons_type) {
+      continue;
+    }
+    if (cons->eval(cons->rel_tiling_vars, cons->rel_in_shapes, cons->rel_hw_spec) > 0) {
+      return false;
+    }
+  }
+  return true;
+}
 
+bool AxesReorderSolver::SatisfyCons(TilingVariable *var, ConstraintType cons_type) {
+  for (uint32_t j = 0; j < var->rel_cons_size; ++j) {
+    auto &cons = var->rel_cons[j];
+    if (cons->type != cons_type) {
+      continue;
+    }
+    if (cons->eval(cons->rel_tiling_vars, cons->rel_in_shapes, cons->rel_hw_spec) > 0) {
+      return false;
+    }
+  }
+  return true;
+}
+
+bool AxesReorderSolver::SatisfyMCCons() {
+  int32_t used_core_num = 0;
+  bool load_balance = false;
+  CalUsedCoreNum(used_core_num, load_balance);
+  return used_core_num <= static_cast<int32_t>(input_.core_num); 
+}
+
+bool AxesReorderSolver::TuneNotailVar(TilingVariable *var) {
+  if (!var->notail) {
+    return true;
+  }
+  if (var->notail_var->value % var->value == 0) {
+    return true;
+  }
+  for (; var->value > 0; var->value -= var->align) {
+    if (var->notail_var->value % var->value != 0) {
+      continue;
+    }
+    break;
+  }
+  return var->value != 0;
+}
+
+bool AxesReorderSolver::MulticoreTiling() {
+  if (!InitMulticoreVars()) {
+    OP_LOGW(OP_NAME, "multicore tiling failed");
+    return false;
+  }
+  if (!SatisfyMCCons()) {
+    OP_LOGW(OP_NAME, "Multicore Tiling Calculation failed in the first check.");
+    return false;
+  }
+  for (int32_t i=input_.pure_mc_vars_size - 1; i >= 0; --i) {
+    auto &var = input_.pure_mc_vars[i];
+    int32_t boundary = var->align;
+    auto init_val = var->value;
+    var->SetValue(boundary);
+    if (!SatisfyMCCons()) {
+      var->SetValue(init_val);
+      int32_t last_boundary = -1;
+      int32_t last_val = -1;
+      while (!(last_boundary == boundary && last_val == var->value)) {
+        last_boundary = boundary;
+        last_val = var->value;
+        var->value = CeilDiv((boundary + var->value) / 2, var->align) * var->align;
+        if (!SatisfyMCCons()) {
+          boundary = var->value;
+          var->value = last_val;
+        }
+      }
+    }
+    while (!SatisfyCons(var, ConstraintType::MC_MIXED) && var->value != init_val) {
+      var->value += var->align;
+    }
+  }
+  if (!SatisfyMCCons() || !SatisfyCons(ConstraintType::MC_MIXED)) {
+    OP_LOGW(OP_NAME, "Multicore Tiling Calculation failed in the final check.");
+    return false;
+  }
+  return true;
+}
 bool AxesReorderSolver::LocalBufTiling() {
   if (!InitLocalBufferVars()) {
-    OP_LOGE(OP_NAME, "init local buffer failed");
+    OP_LOGW(OP_NAME, "init local buffer failed");
     return false;
   }
   if (!InitMulticoreVars()) {
-    OP_LOGE(OP_NAME, "multicore tiling failed");
+    OP_LOGW(OP_NAME, "multicore tiling failed");
     return false;
   }
   if (!SatisfyCons(ConstraintType::LOCAL_BUFFER)) {
-    OP_LOGE(OP_NAME, "local buffer tiling failed in the initial check");
+    OP_LOGW(OP_NAME, "local buffer tiling failed in the initial check");
     return false;
   }
   for (uint32_t i = 0u; i < input_.local_buffer_vars_size; ++i) {
@@ -228,18 +284,11 @@ bool AxesReorderSolver::LocalBufTiling() {
       }
     }
     if (!TuneNotailVar(var)) {
-      OP_LOGE(OP_NAME, "tune notail var failed");
       return false;
     }
-    
-    while (!SatisfyCons(var, ConstraintType::LB_MIXED)) {
-      if (var->value == var->align) {
-        OP_LOGE(OP_NAME, "can not satisfy lb mixed cons");
-        return false;
-      }
+    while (!SatisfyCons(var, ConstraintType::LB_MIXED) && var->value != var->align) {
       var->value -= var->align;
       if (!TuneNotailVar(var)) {
-        OP_LOGE(OP_NAME, "tune notail var failed");
         return false;
       }
     }
@@ -250,14 +299,21 @@ bool AxesReorderSolver::LocalBufTiling() {
   }
   return true;
 }
+
+
+
 bool AxesReorderSolver::Run() {
   if (!LocalBufTiling()) {
-    OP_LOGE(OP_NAME, "local buffer tiling failed");
+    OP_LOGW(OP_NAME, "local buffer tiling failed");
     return false;
   }
   OP_LOGI(OP_NAME, "local buffer tiling success");
   if (!MulticoreTiling()) {
-    OP_LOGE(OP_NAME, "multicore tiling failed");
+    OP_LOGW(OP_NAME, "multicore tiling failed");
+    return false;
+  }
+  if (!TuneMulticore()) {
+    OP_LOGW(OP_NAME, "tune multicore tiling failed");
     return false;
   }
   OP_LOGI(OP_NAME, "multicore tiling success");

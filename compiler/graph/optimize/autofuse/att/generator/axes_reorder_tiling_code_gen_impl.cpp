@@ -37,39 +37,13 @@ Status AxesReorderTilingCodeGenImpl::GenSolverTiling(const ModelInfo &model_info
 Status AxesReorderTilingCodeGenImpl::GenDoTiling(const ModelInfo &model_info) {
   ArgsManager args_manager(model_info);
   SolverPassManager solver_pass_manager(args_manager, args_manager.GetTilingCaseId(), config_.tiling_data_type_name, config_.open_dt, config_.training_phase);
+  GenGetSetTilingImpl(model_info);
   const auto codes = solver_pass_manager.GenAxesReorderFunc();
   tiling_func_.AddLine(codes.first);
   tiling_func_.AddLine("  bool DoTiling(" + config_.tiling_data_type_name + " &tiling_data) {");
   tiling_func_.AddLine(codes.second);
   tiling_func_.AddLine("    return true;");
   tiling_func_.AddLine("  }");
-  tiling_func_.AddLine("");
-  return SUCCESS;
-}
-
-Status AxesReorderTilingCodeGenImpl::GenGetTilingKey() {
-  std::string params = config_.tiling_data_type_name + " &tiling_data"
-          + (config_.with_tiling_ctx ? ", gert::TilingContext *context" : "") + ", int32_t tilingCaseId = -1";
-  tiling_func_.AddLine("bool GetTilingKey(" + params + ") {");
-  auto corenum = BaseTypeUtils::DumpHardware(HardwareDef::CORENUM);
-  tiling_func_.AddLine("  uint32_t corenum = tiling_data.get_" + corenum + "();");
-  tiling_func_.AddLine("  if (tilingCaseId == -1) {");
-  ATT_CHK_STATUS_RET(GenGetTilingbyCaseId(), "Gen GetTilingbyCaseId failed.");
-  tiling_func_.AddLine("  } else {");
-  tiling_func_.AddLine("    OP_LOGI(OP_NAME, \"Calculating the tiling data for tilingCaseId %u.\", tilingCaseId);");
-  tiling_func_.AddLine("    TilingCaseImplPtr tilingCaseImplPtr = GetTilingImplPtr(tilingCaseId, corenum);");
-  ATT_CHK_STATUS_RET(CheckImplPtr("    "), "Generate implptr check failed!");
-  if (config_.with_tiling_ctx) {
-    tiling_func_.AddLine("    if (tilingCaseImplPtr->GetTiling(tiling_data, context)) {");
-  } else {
-    tiling_func_.AddLine("    if (tilingCaseImplPtr->GetTiling(tiling_data)) {");
-  }
-  tiling_func_.AddLine("      tiling_data.set_tiling_key(tilingCaseId);");
-  tiling_func_.AddLine("      return true;");
-  tiling_func_.AddLine("    }");
-  tiling_func_.AddLine("  }");
-  tiling_func_.AddLine("  return false;");
-  tiling_func_.AddLine("}");
   tiling_func_.AddLine("");
   return SUCCESS;
 }
@@ -81,42 +55,20 @@ Status AxesReorderTilingCodeGenImpl::GenToolFuncs() {
   tiling_func_.AddLine("    int32_t res = a / b;");
   tiling_func_.AddLine("    return (res * b == a) ? res : (res + 1);");
   tiling_func_.AddLine("}");
+  ATT_CHK_STATUS_RET(TilingCodeGenImpl::GenStructCopyDef(), "Generate struct copy.");
   return SUCCESS;
 }
 
 Status AxesReorderTilingCodeGenImpl::GenTilingImplPublicFunc() {
+  std::string data_type = config_.tiling_data_type_name;
   ATT_CHK_STATUS_RET(TilingCodeGenImpl::GenTilingImplPublicFunc(), "Generate tiling public func failed.");
-  return SUCCESS;
-}
-
-Status AxesReorderTilingCodeGenImpl::GenGetTilingbyCaseId() {
-  int idx = 0;
-  std::string tilingkeys;
-  for (const auto &model_info : tiling_model_info_) {
-    tilingkeys += (idx++ > 0 ? ", " : "") + std::to_string(model_info.tiling_case_id) + "u";
-  }
-  tiling_func_.AddLine("    OP_LOGI(OP_NAME, \"The user didn't specify tilingCaseId, iterate all templates.\");");
-  tiling_func_.AddLine("    uint32_t tilingKeys[" + std::to_string(tiling_model_info_.size()) + "] = {"
-                 + tilingkeys + "};");
-  tiling_func_.AddLine("    for (const auto &tilingKey : tilingKeys) {");
-  tiling_func_.AddLine("      TilingCaseImplPtr tilingCaseImplPtr = GetTilingImplPtr(tilingKey, corenum);");
-  ATT_CHK_STATUS_RET(CheckImplPtr("      "), "Generate implptr check failed!");
-  if (config_.with_tiling_ctx) {
-    tiling_func_.AddLine("      if (tilingCaseImplPtr->GetTiling(tiling_data, context)) {");
-  } else {
-    tiling_func_.AddLine("      if (tilingCaseImplPtr->GetTiling(tiling_data)) {");
-  }
-  tiling_func_.AddLine("        OP_LOGD(OP_NAME, \"Finish calculating the tiling data for tilingCaseId %u.\""
-                ", tilingKey);");
-  tiling_func_.AddLine("        tiling_data.set_tiling_key(tilingKey);");
-  tiling_func_.AddLine("        return true;");
-  tiling_func_.AddLine("      }");
-  tiling_func_.AddLine("    }");
-  tiling_func_.AddLine("    OP_LOGE(OP_NAME, \"No solution found in all templates.\");");
+  tiling_func_.AddLine("  virtual void GetTilingData(TilingDataCopy &from_tiling, " + data_type + " &to_tiling) {};");
+  tiling_func_.AddLine("  virtual void SetTilingData(" + data_type + " &from_tiling, TilingDataCopy &to_tiling) {};");
   return SUCCESS;
 }
 
 Status AxesReorderTilingCodeGenImpl::GenExtraEvalFunc(const ModelInfo &model_info) {
+  ATT_CHK_STATUS_RET(GenGetObj(model_info), "Generate GetObj failed.");
   return SUCCESS;
 }
 

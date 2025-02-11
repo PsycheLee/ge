@@ -42,16 +42,7 @@ class HighPerfTilingCodeGenImpl : public TilingCodeGenImpl {
  private:
   // -----------------------以下函数生成评估函数---------------------------
   Status GenPipeTypeObj(const ModelInfo &model_info);
-  Status GenGetObj(const ModelInfo &model_info);
 
-  //该函数用于构造tiling data的set与get内容
-  Status GenExtraParamCode(const ModelInfo &model_info, std::string &pass_code);
-  Status GenGetSetTilingImpl(const ModelInfo &model_info);
-
-  // 以下函数为多模板选择函数的补充
-  Status GenFindPerfBetterTilingbyCaseId();
-  Status GenGetTilingbyCaseId();
-  
   //该函数用于生成extra tiling的相关参数
   Status GenOptionParamCode(const ModelInfo &model_info);
   Status GenExtraTilingFuncImpl(const ModelInfo &model_info);
