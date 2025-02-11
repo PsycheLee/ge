@@ -628,6 +628,38 @@ TEST_F(UtestModelManagerModelManager, test_cust_aicpu_repeated_launch) {
   EXPECT_EQ(mm.cust_aicpu_so_[resource_id]["op1"].launch_count, 0UL);
 }
 
+TEST_F(UtestModelManagerModelManager, test_launch_custom_aicpu_platform_infos) {
+  auto &mm = ModelManager::GetInstance();
+  DavinciModel model(0, nullptr);
+  ModelHelper model_helper;
+  model_helper.HandleDeviceInfo(model.platform_infos_);
+
+  void *cust_platform_infos_addr = nullptr;
+  EXPECT_EQ(model.cust_platform_infos_addr_, nullptr);
+  EXPECT_EQ(model.LaunchCustPlatformInfos(), SUCCESS);
+  EXPECT_EQ(model.LoadCustPlatformInfos(cust_platform_infos_addr), SUCCESS);
+  EXPECT_NE(model.cust_platform_infos_addr_, nullptr);
+  EXPECT_EQ(model.LoadCustPlatformInfos(cust_platform_infos_addr), SUCCESS);
+  EXPECT_NE(model.cust_platform_infos_addr_, nullptr);
+
+  uintptr_t resource_id = 1;    // for rtCtxGetCurrent stub.
+  std::string so_name = "b.so";
+  std::vector<char> kernel_bin(256);
+  auto &cust_resource_001 = mm.cust_aicpu_so_[resource_id];
+  auto tbe_kernel1 = std::shared_ptr<OpKernelBin>(new OpKernelBin("a.so", std::move(kernel_bin)));
+  cust_resource_001["a.so"] = {tbe_kernel1, 0UL};
+  auto tbe_kernel2 = std::shared_ptr<OpKernelBin>(new OpKernelBin(so_name, std::move(kernel_bin)));
+  cust_resource_001[so_name] = {tbe_kernel2, 1UL};
+  EXPECT_EQ(mm.GetPlatformInfosSoName(so_name), SUCCESS);
+  EXPECT_EQ(mm.cust_aicpu_so_[resource_id].size(), 2UL);
+  std::unique_ptr<char[]> so_bin = std::unique_ptr<char[]>(new (std::nothrow) char[so_name.length()]);
+  (void) memcpy_s(so_bin.get(), so_name.length(), so_name.data(), so_name.length());
+  OpSoBinPtr op_so_bin = std::make_shared<OpSoBin>(so_name, "", std::move(so_bin), so_name.length());
+  mm.cust_op_master_so_names_to_bin_[so_name] = op_so_bin;
+  EXPECT_EQ(mm.cust_op_master_so_names_to_bin_.size(), 1UL);
+  EXPECT_EQ(model.LaunchCustPlatformInfos(), SUCCESS);
+}
+
 TEST_F(UtestModelManagerModelManager, test_launch_kernel_builtin_aicpu) {
   ModelManager mm;
 

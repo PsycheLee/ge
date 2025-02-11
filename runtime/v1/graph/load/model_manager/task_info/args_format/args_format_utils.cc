@@ -58,11 +58,8 @@ Status ArgsFormatUtils::GetHcomHiddenInputs(const OpDescPtr &op_desc, const Davi
 
 //  |--tiling_data--|--workspace--|--tiling_context--|
 Status ArgsFormatUtils::SinkTilingContext(const NodePtr &node, DavinciModel &davinci_model,
-                                          std::map<size_t, gert::AddrRefreshedTensor> &index_to_tensor) {
-  // init platform info on device
-  void *platform_infos_addr{nullptr};
-  GE_ASSERT_SUCCESS(davinci_model.LaunchPlatformInfos(platform_infos_addr));
-
+                                          std::map<size_t, gert::AddrRefreshedTensor> &index_to_tensor,
+                                          void *platform_infos_addr) {
   size_t total_plain_size{0UL};
 
   const size_t device_tiling_size = gert::DeviceTilingContextBuilder::CalcTotalTiledSize(node->GetOpDesc());

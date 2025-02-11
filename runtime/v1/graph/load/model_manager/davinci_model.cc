@@ -77,6 +77,7 @@ const std::string kGetDynamicDimsName = "ascend_mbatch_get_dynamic_dims_node";
 const std::string kAddrRefreshOpPath = "/UpdateModelParam";
 const std::string kMultiBatchNodePostfix = "_ascend_mbatch_batch_";
 const std::string kAddrRefreshOpBinId = "UpdateModelParam";
+const std::string kAicpuCustLoadPlatformInfo = "LoadCustPlatform";
 constexpr const char_t *kUndefinedOptype = "Undefined";
 constexpr const char_t *kStaticModelAddrFixed = "ge.exec.static_model_addr_fixed";
 constexpr const char* K_INPUT = "Input";
@@ -225,6 +226,11 @@ struct PlatformInfosLaunchArgs {
   uint64_t proto_len{0UL};
   uint64_t platform_infos_addr{0UL};
 };
+
+struct LoadCustPlatformInfosArgs {
+  uint64_t args{0UL};
+  uint64_t args_size{0UL};
+};
 }  // namespace
 
 DavinciModel::DavinciModel(const int32_t priority, const std::shared_ptr<ModelListener> &listener)
@@ -334,6 +340,10 @@ void DavinciModel::DestroyResources() {
 
   if (platform_infos_addr_ != nullptr) {
     (void)rtFree(platform_infos_addr_);
+  }
+
+  if (cust_platform_infos_addr_ != nullptr) {
+    (void)rtFree(cust_platform_infos_addr_);
   }
 
   has_finalized_ = true;
@@ -672,6 +682,8 @@ Status DavinciModel::DoTaskSink() {
 
   auto &model_mgr = ModelManager::GetInstance();
   GE_CHK_STATUS_RET(model_mgr.LaunchCustAicpuSo(), "[Launch][CustAicpuSo] failed, model_id: %u.", model_id_);
+
+  GE_CHK_STATUS_RET(LaunchCustPlatformInfos(), "[Launch][CustPlatform] failed, model_id: %u.", model_id_);
   GE_CHK_STATUS_RET(model_mgr.LaunchBuiltinAicpuSo(device_id_),
                     "[Launch][BuiltinAicpuSo] failed, model_id: %u.", model_id_);
   GE_CHK_STATUS_RET(model_mgr.CheckAicpuOpList(ge_model_), "[Check][AicpuOpList] failed, model_id: %u.", model_id_);
@@ -7747,31 +7759,86 @@ uint32_t DavinciModel::GetStreamFlagById(uint32_t stream_id) const {
 }
 
 //  |platform_infos|serialized_proto|launch_args|
+Status DavinciModel::LoadPlatformInfos(void *&platform_infos_addr, size_t &copy_size) {
+  const std::string serialized_str = platform_infos_.SaveToBuffer();
+  const size_t serialized_size = serialized_str.length() + 1UL; // '\0'
+  copy_size = sizeof(platform_infos_) + serialized_size;
+  const size_t launched_size = sizeof(PlatformInfosLaunchArgs);
+  const size_t total_size = copy_size + launched_size;
+  std::unique_ptr<uint8_t[]> host_addr = ge::MakeUnique<uint8_t[]>(total_size);
+  GE_ASSERT_NOTNULL(host_addr);
+  GE_ASSERT_EOK(memset_s(host_addr.get(), total_size, 0, total_size), "Failed to memset host context buffer.");
+  GE_CHK_RT_RET(rtMalloc(&platform_infos_addr, total_size, RT_MEMORY_HBM, GE_MODULE_NAME_U16));
+  GE_ASSERT_EOK(memcpy_s(&host_addr[sizeof(platform_infos_)], serialized_size, serialized_str.data(), serialized_size));
+
+  PlatformInfosLaunchArgs *args = reinterpret_cast<PlatformInfosLaunchArgs *>(&host_addr[copy_size]);
+  GE_ASSERT_NOTNULL(args);
+  args->proto_ptr = PtrToValue(platform_infos_addr) + sizeof(platform_infos_);
+  args->proto_len = serialized_str.length();
+  args->platform_infos_addr = PtrToValue(platform_infos_addr);
+
+  GE_CHK_RT_RET(rtMemcpy(platform_infos_addr, total_size, host_addr.get(), total_size, RT_MEMCPY_HOST_TO_DEVICE));
+  return SUCCESS;
+}
+
+Status DavinciModel::LoadCustPlatformInfos(void *&cust_platform_infos_addr) {
+  if (cust_platform_infos_addr_ != nullptr) {
+    cust_platform_infos_addr = cust_platform_infos_addr_;
+    return SUCCESS;
+  }
+  GE_CHK_STATUS_RET(LoadPlatformInfos(cust_platform_infos_addr_, cust_platform_copy_size_),
+                    "Failed to load platform infos");
+  cust_platform_infos_addr = cust_platform_infos_addr_;
+  GELOGI("Succeed to load cust platform infos.");
+  return SUCCESS;
+}
+
+Status DavinciModel::LaunchCustPlatformInfos() {
+  GELOGD("Start to load custom platform infos.");
+  if (cust_platform_infos_addr_ == nullptr) {
+    GELOGD("custom platform infos is not loaded.");
+    return SUCCESS;
+  }
+  auto &model_mgr = ModelManager::GetInstance();
+  std::string so_name;
+  GE_CHK_STATUS_RET(model_mgr.GetPlatformInfosSoName(so_name), "Failed to get platform infos so");
+  GE_ASSERT_TRUE(!so_name.empty(), "do not find so for launching custom platform infos.");
+
+  rtStream_t stream = nullptr;
+  const std::function<void()> callback = [&stream]() {
+    if (stream != nullptr) {
+      GE_CHK_RT(rtStreamDestroy(stream));
+    }
+  };
+  GE_MAKE_GUARD(release, callback);
+  GE_CHK_RT_RET(rtStreamCreate(&stream, 0));
+  LoadCustPlatformInfosArgs load_args = {};
+  load_args.args = PtrToValue(cust_platform_infos_addr_) + cust_platform_copy_size_;
+  load_args.args_size = static_cast<uint64_t>(sizeof(PlatformInfosLaunchArgs));
+
+  rtArgsEx_t args_info = {};
+  args_info.args = const_cast<void *>(static_cast<void *>(&load_args));
+  args_info.argsSize = static_cast<uint32_t>(sizeof(LoadCustPlatformInfosArgs));
+  args_info.isNoNeedH2DCopy = 0U;
+  GE_CHK_RT_RET(rtCpuKernelLaunchWithFlag(so_name.c_str(), kAicpuCustLoadPlatformInfo.c_str(), 1U, &args_info, nullptr,
+                                          stream, RT_KERNEL_CUSTOM_AICPU));
+  GELOGI("Launch custom platform infos: so_name[%s], kernel_name[%s], stream[%lu].", so_name.c_str(),
+         kAicpuCustLoadPlatformInfo.c_str(), PtrToValue(stream));
+  GE_CHK_RT_RET(rtStreamSynchronize(stream));
+  GELOGI("Succeed to launch custom platform info task.");
+  return SUCCESS;
+}
+
 Status DavinciModel::LaunchPlatformInfos(void *&platform_infos_addr) {
   if (is_platform_infos_launched_) {
     platform_infos_addr = platform_infos_addr_;
     return SUCCESS;
   }
 
-  const std::string serialized_str = platform_infos_.SaveToBuffer();
-  const size_t serialized_size = serialized_str.length() + 1UL;  // '\0'
-  const size_t copy_size = sizeof(platform_infos_) + serialized_size;
-  const size_t launched_size = sizeof(PlatformInfosLaunchArgs);
-  const size_t total_size = copy_size + launched_size;
-  std::unique_ptr<uint8_t[]> host_addr = ge::MakeUnique<uint8_t[]>(total_size);
-  GE_ASSERT_NOTNULL(host_addr);
-  GE_ASSERT_EOK(memset_s(host_addr.get(), total_size, 0, total_size), "Failed to memset host context buffer.");
-  GE_CHK_RT_RET(rtMalloc(&platform_infos_addr_, static_cast<uint64_t>(total_size), RT_MEMORY_HBM, GE_MODULE_NAME_U16));
-  GE_ASSERT_EOK(memcpy_s(&host_addr[sizeof(platform_infos_)], serialized_size, serialized_str.data(), serialized_size));
-
-  PlatformInfosLaunchArgs *args = reinterpret_cast<PlatformInfosLaunchArgs *>(&host_addr[copy_size]);
-  GE_ASSERT_NOTNULL(args);
-  args->proto_ptr = PtrToValue(platform_infos_addr_) + sizeof(platform_infos_);
-  args->proto_len = serialized_str.length();
-  args->platform_infos_addr = PtrToValue(platform_infos_addr_);
-
-  GE_CHK_RT_RET(rtMemcpy(platform_infos_addr_, total_size, host_addr.get(), total_size, RT_MEMCPY_HOST_TO_DEVICE));
+  size_t copy_size = 0U;
+  GE_CHK_STATUS_RET(LoadPlatformInfos(platform_infos_addr_, copy_size), "Failed to load platform infos");
   // rtcpulaunch
+  const size_t launched_size = sizeof(PlatformInfosLaunchArgs);
   void *const args_addr = ValueToPtr(PtrToValue(platform_infos_addr_) + copy_size);
   GE_ASSERT_RT_OK(rtAicpuInfoLoad(args_addr, launched_size), "Init device platform info failed.");
 
