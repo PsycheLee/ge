@@ -38,6 +38,7 @@ constexpr const size_t kMaxBufCfgNum = 64UL;
 constexpr const uint32_t kNormalPageAtomicValue = 4 * 1024;
 constexpr const uint32_t kHugePageAtomicValue = 2 * 1024 * 1024;
 constexpr const uint32_t kMaxBlkSize = 2 * 1024 * 1024;
+constexpr uint32_t kMaxPpNameLen = 128U;
 }  // namespace
 
 namespace ge {
@@ -55,6 +56,11 @@ Status ProcessPointLoader::LoadProcessPoint(const dataflow::ProcessPoint &proces
   GE_CHECK_NOTNULL(node);
   GELOGI("load process point[%s] on node[%s], type=%d", process_point.name().c_str(), node->GetNamePtr(),
          process_point.type());
+  if (process_point.name().length() > kMaxPpNameLen) {
+    GELOGE(PARAM_INVALID, "node[%s] process point name[%s] length is too long, over %u.", node->GetName().c_str(),
+           process_point.name().c_str(), kMaxPpNameLen);
+    return PARAM_INVALID;
+  }
   if (process_point.type() == dataflow::ProcessPoint_ProcessPointType_FUNCTION) {
     return LoadFunctionProcessPoint(process_point, data_flow_graph, node);
   } else if (process_point.type() == dataflow::ProcessPoint_ProcessPointType_GRAPH ||

@@ -399,7 +399,7 @@ static ComputeGraphPtr BuildDataFlowGraphWithOneUDF() {
   return root_graph;
 }
 
-ComputeGraphPtr BuildFlowGraphWithUdfCallFlowGraph() {
+ComputeGraphPtr BuildFlowGraphWithUdfCallFlowGraph(const std::string &flow_graph_pp_name) {
   DEF_GRAPH(flow_graph) {
     auto data0 = OP_CFG("Data").InCnt(1).OutCnt(1).Attr(ATTR_NAME_INDEX, 0).TensorDesc(FORMAT_ND, DT_INT32, {1, 2, 3});
     auto data1 = OP_CFG("Data").InCnt(1).OutCnt(1).Attr(ATTR_NAME_INDEX, 1).TensorDesc(FORMAT_ND, DT_INT32, {1, 2, 3});
@@ -438,8 +438,7 @@ ComputeGraphPtr BuildFlowGraphWithUdfCallFlowGraph() {
   pp0.set_compile_cfg_file(pp0_config_file);
 
   auto pp1 = dataflow::ProcessPoint();
-  std::string pp1_name(128, 'x');
-  pp1.set_name(pp1_name);
+  pp1.set_name(flow_graph_pp_name);
   pp1.set_type(dataflow::ProcessPoint_ProcessPointType_FLOW_GRAPH);
   pp1.add_graphs("invoked_flow_graph_pp");
   auto invoke_pps = pp0.mutable_invoke_pps();
@@ -1496,7 +1495,8 @@ TEST_F(DataFlowGraphTest, Build_with_deploy_info_invoke_df) {
   ASSERT_EQ(ExecutionRuntime::InitHeterogeneousRuntime(options_runtime), SUCCESS);
   ge::ProcessNodeEngineRegisterar udf_engine_register __attribute__((unused)) (
       PNE_ID_UDF, []() -> ::ge::ProcessNodeEngine * { return new (std::nothrow) ge::UdfProcessNodeEngine(); });
-  auto g1 = BuildFlowGraphWithUdfCallFlowGraph();
+  std::string pp1_name(128, 'x');
+  auto g1 = BuildFlowGraphWithUdfCallFlowGraph(pp1_name);
   auto graph = GraphUtilsEx::CreateGraphFromComputeGraph(g1);
   map<AscendString, AscendString> session_options = {};
   map<AscendString, AscendString> graph_options = {{"ge.experiment.data_flow_deploy_info_path", file_name}};
@@ -1537,7 +1537,8 @@ TEST_F(DataFlowGraphTest, Build_with_deploy_info_invoke_df_error) {
   ASSERT_EQ(ExecutionRuntime::InitHeterogeneousRuntime(options_runtime), SUCCESS);
   ge::ProcessNodeEngineRegisterar udf_engine_register __attribute__((unused)) (
       PNE_ID_UDF, []() -> ::ge::ProcessNodeEngine * { return new (std::nothrow) ge::UdfProcessNodeEngine(); });
-  auto g1 = BuildFlowGraphWithUdfCallFlowGraph();
+  std::string pp1_name(128, 'x');
+  auto g1 = BuildFlowGraphWithUdfCallFlowGraph(pp1_name);
   auto graph = GraphUtilsEx::CreateGraphFromComputeGraph(g1);
   map<AscendString, AscendString> session_options = {};
   map<AscendString, AscendString> graph_options = {{"ge.experiment.data_flow_deploy_info_path", file_name}};
@@ -1580,7 +1581,50 @@ TEST_F(DataFlowGraphTest, Build_with_deploy_info_invoke_invoke_repeat_error) {
   ASSERT_EQ(ExecutionRuntime::InitHeterogeneousRuntime(options_runtime), SUCCESS);
   ge::ProcessNodeEngineRegisterar udf_engine_register __attribute__((unused)) (
       PNE_ID_UDF, []() -> ::ge::ProcessNodeEngine * { return new (std::nothrow) ge::UdfProcessNodeEngine(); });
-  auto g1 = BuildFlowGraphWithUdfCallFlowGraph();
+  std::string pp1_name(128, 'x');
+  auto g1 = BuildFlowGraphWithUdfCallFlowGraph(pp1_name);
+  auto graph = GraphUtilsEx::CreateGraphFromComputeGraph(g1);
+  map<AscendString, AscendString> session_options = {};
+  map<AscendString, AscendString> graph_options = {{"ge.experiment.data_flow_deploy_info_path", file_name}};
+  std::vector<InputTensorInfo> inputs;
+  Session session(session_options);
+  session.AddGraph(1, graph, graph_options);
+  auto ret = session.BuildGraph(1, inputs);
+  ASSERT_NE(ret, SUCCESS);
+  remove(file_name);
+}
+
+TEST_F(DataFlowGraphTest, Build_with_deploy_info_invoke_flow_graph_pp_over_length) {
+  constexpr const char *file_name = "./st_data_flow_deploy_info.json";
+  std::ofstream json_file(file_name);
+  std::string content = R"(
+      {
+        "dynamic_schedule_enable": true,
+        "batch_deploy_info": [
+          {
+            "flow_node_list":["node0"],
+            "logic_device_list":"0:0:0:0",
+            "redundant_logic_device_list":"0:0:1~2:0",
+            "invoke_list":[
+              {
+                "invoke_name":"invoke_flow_graph_key",
+                "logic_device_list":"0:0:1:0",
+                "redundant_logic_device_list":"0:0:2:0"
+              }
+            ]
+          }
+        ]
+      })";
+  json_file << content << std::endl;
+  json_file.close();
+
+  mock_handle = (void *)0xffffffff;
+  std::map<std::string, std::string> options_runtime;
+  ASSERT_EQ(ExecutionRuntime::InitHeterogeneousRuntime(options_runtime), SUCCESS);
+  ge::ProcessNodeEngineRegisterar udf_engine_register __attribute__((unused)) (
+      PNE_ID_UDF, []() -> ::ge::ProcessNodeEngine * { return new (std::nothrow) ge::UdfProcessNodeEngine(); });
+  std::string pp1_name(129, 'x');
+  auto g1 = BuildFlowGraphWithUdfCallFlowGraph(pp1_name);
   auto graph = GraphUtilsEx::CreateGraphFromComputeGraph(g1);
   map<AscendString, AscendString> session_options = {};
   map<AscendString, AscendString> graph_options = {{"ge.experiment.data_flow_deploy_info_path", file_name}};
