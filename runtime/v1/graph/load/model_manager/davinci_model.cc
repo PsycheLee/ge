@@ -246,6 +246,8 @@ DavinciModel::~DavinciModel() noexcept {
   // static model has not finalized
   if (!has_finalized_) {
     GELOGI("Davinci model: %u starts to finalize.", model_id_);
+    // clear exception dump info before stream release
+    exception_dumper_.Clear();
     UnbindTaskSinkStream();
     DestroyStream();
     DestroyResources();
@@ -271,7 +273,6 @@ void DavinciModel::DestroyResources() {
   ClearTaskAddrs();
 
   (void)ModelManager::GetInstance().ClearBuiltinAicpuSo(device_id_);
-  gert::GlobalDumper::GetInstance()->RemoveInnerExceptionDumpers(&exception_dumper_);
   ProfilingManager::Instance().RemoveUnloadedModelId(model_id_);
   if (!known_node_) {
     ErrorTracking::GetInstance().ClearUnloadedModelOpdescInfo(model_id_);
@@ -952,8 +953,7 @@ Status DavinciModel::Init(const ModelParam &param, void *outer_fm_mem) {
   }
 
   SetProfileTime(ModelProcStage::MODEL_LOAD_END);
-  // save exception dumper
-  gert::GlobalDumper::GetInstance()->SaveInnerExceptionDumpers(&exception_dumper_);
+
   // collect profiling for ge
   if (gert::GlobalProfilingWrapper::GetInstance()->IsEnabled(gert::ProfilingType::kTaskTime)) {
     GE_CHK_STATUS_RET(ReportProfilingData(), "[Report][ProfilingData] failed, model_id: %u.", model_id_);

@@ -861,7 +861,7 @@ Status ModelManager::Unload(const uint32_t model_id) {
   if (!domi::GetContext().is_online_model) {
     (void)MsprofUnsetDeviceIdByGeModelIdx(model_id, 0U);
   }
-  DumpManager::GetInstance().ClearExceptionInfos();
+
   ProfilingManager::Instance().RemoveFromGraphIdMap(model_id);
   return SUCCESS;
 }

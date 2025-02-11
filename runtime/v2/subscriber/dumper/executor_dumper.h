@@ -192,7 +192,6 @@ class ExecutorDumper {
 
   ge::Status DoDataDump(NodeDumpUnit &dump_unit, const ge::DumpProperties &dump_properties,
                         const Node *exe_node = nullptr);
-  void SaveExceptionDumperOfDavinciModels();
 
   static ge::Status OnExecutorDumperSwitch(void *ins, uint64_t enable_flags);
 protected:
@@ -263,6 +262,7 @@ private:
   bool is_dumper_switch_reg_{false};
   uintptr_t global_step_addr_{0U};
   bool has_davinci_models_{false};
+  ge::ExceptionDumper exception_dumper_;
 };
 }  // namespace gert
 #endif

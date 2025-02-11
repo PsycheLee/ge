@@ -47,20 +47,6 @@ class DumpManager {
     return l1_exception_dump_flag_;
   }
 
-  const std::vector<rtExceptionInfo> &GetExceptionInfos() const {
-    return exception_infos_;
-  }
-
-  void ClearExceptionInfos() {
-    const std::lock_guard<std::mutex> lk(exception_infos_mutex_);
-    exception_infos_.clear();
-  }
-
-  void AddExceptionInfo(const rtExceptionInfo &exception_data) {
-    const std::lock_guard<std::mutex> lk(exception_infos_mutex_);
-    exception_infos_.emplace_back(exception_data);
-  }
-
   static void ExceptionCallback(rtExceptionInfo *const exception_data);
 
  private:
@@ -85,9 +71,6 @@ class DumpManager {
   std::string npu_collect_path_;
   bool l1_exception_dump_flag_ = false;
   bool l0_exception_dump_flag_ = false;
-
-  std::mutex exception_infos_mutex_;
-  std::vector<rtExceptionInfo> exception_infos_;
 };
 }  // namespace ge
 #endif  // GE_COMMON_DUMP_DUMP_MANAGER_H_

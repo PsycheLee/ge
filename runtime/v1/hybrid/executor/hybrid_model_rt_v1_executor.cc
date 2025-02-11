@@ -175,11 +175,6 @@ Status HybridModelRtV1Executor::Execute(ExecuteArgs &args) {
     args.is_eos = true;
   } else {
     if (ret != ge::SUCCESS) {
-      const auto exception_infos = DumpManager::GetInstance().GetExceptionInfos();
-      if (!exception_infos.empty()) {
-        HYBRID_CHK_STATUS_RET(context_.DumpExceptionInfo(exception_infos),
-                              "[Execute][GraphInternal] Dump exception info failed.");
-      }
       GELOGE(ret, "[Invoke][ExecuteGraphInternal] Failed, ret:%u.", ret);
       return ret;
     }

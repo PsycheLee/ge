@@ -603,10 +603,6 @@ class DavinciModel {
     data_dumper_.SetWorkSpaceAddrForPrint(op_desc, workspace_addrs);
   }
 
-  Status DumpExceptionInfo(const std::vector<rtExceptionInfo> &exception_infos) {
-    return exception_dumper_.DumpExceptionInfo(exception_infos);
-  }
-
   void DumperShrink() {
     data_dumper_.DumpShrink();
   }

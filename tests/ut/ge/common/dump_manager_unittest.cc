@@ -579,20 +579,4 @@ TEST_F(UTEST_dump_manager, InitL1ExceptionDump_By_NPU_COLLECT_PATH_EXE) {
   gert::GlobalDumper::GetInstance()->SetEnableFlags(0);
   DumpManager::GetInstance().Finalize();
 }
-
-TEST_F(UTEST_dump_manager, testGetExceptionInfos) {
-  const auto &ex = DumpManager::GetInstance().GetExceptionInfos();
-  EXPECT_EQ(ex.size(), 0);
-
-  rtExceptionInfo rt_exception_info;
-  DumpManager::GetInstance().AddExceptionInfo(rt_exception_info);
-  const auto &exInfos = DumpManager::GetInstance().GetExceptionInfos();
-  EXPECT_EQ(exInfos.size(), 1);
-  g_runtime_stub_mock = "rtCtxGetCurrent";
-  DumpManager::GetInstance().ExceptionCallback(&rt_exception_info);
-  g_runtime_stub_mock = "";
-
-  rt_exception_info.retcode = ACL_ERROR_RT_OVER_FLOW;
-  DumpManager::GetInstance().ExceptionCallback(&rt_exception_info);
-}
 }  // namespace ge

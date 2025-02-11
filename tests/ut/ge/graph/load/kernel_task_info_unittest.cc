@@ -2138,7 +2138,7 @@ TEST_F(UtestKernelTaskInfo, soft_sync_op_tiling) {
   model.operator_list_[op_desc->GetId()] = operator_info;
   op_desc->SetWorkspace({1308});   // offset
   op_desc->SetWorkspaceBytes({150});    // length
-  
+
   model.args_manager_.GetActivateMemBaseAddrs(model.logical_mem_allocations_.size());
   {
     EXPECT_EQ(model.InitTaskInfo(model_task_def), SUCCESS);
@@ -2324,7 +2324,7 @@ TEST_F(UtestKernelTaskInfo, No_soft_sync_op_with_2_tasks) {
   model.ge_model_->SetGraph(graph);
   auto operator_info = std::make_shared<Operator>(OpDescUtils::CreateOperatorFromNode(node));
   model.operator_list_[op_desc->GetId()] = operator_info;
-  
+
   model.args_manager_.GetActivateMemBaseAddrs(model.logical_mem_allocations_.size());
   EXPECT_EQ(model.InitTaskInfo(model_task_def), SUCCESS);
   EXPECT_EQ(model.task_list_.size(), 2);
@@ -2427,7 +2427,7 @@ TEST_F(UtestKernelTaskInfo, static_shape_reuse_binary) {
   model.ge_model_->SetGraph(graph);
   auto operator_info = std::make_shared<Operator>(OpDescUtils::CreateOperatorFromNode(node));
   model.operator_list_[op_desc->GetId()] = operator_info;
-  
+
   model.args_manager_.GetActivateMemBaseAddrs(model.logical_mem_allocations_.size());
   {
     EXPECT_EQ(model.InitTaskInfo(model_task_def), SUCCESS);
@@ -2517,7 +2517,7 @@ TEST_F(UtestKernelTaskInfo, static_shape_reuse_binary_with_ori_op_para_size) {
   model.ge_model_->SetGraph(graph);
   auto operator_info = std::make_shared<Operator>(OpDescUtils::CreateOperatorFromNode(node));
   model.operator_list_[op_desc->GetId()] = operator_info;
-  
+
   model.args_manager_.GetActivateMemBaseAddrs(model.logical_mem_allocations_.size());
   {
     EXPECT_EQ(model.InitTaskInfo(model_task_def), SUCCESS);
@@ -2614,7 +2614,7 @@ TEST_F(UtestKernelTaskInfo, static_shape_reuse_binary_vectorcore) {
   model.ge_model_->SetGraph(graph);
   auto operator_info = std::make_shared<Operator>(OpDescUtils::CreateOperatorFromNode(node));
   model.operator_list_[op_desc->GetId()] = operator_info;
-   
+
   model.args_manager_.GetActivateMemBaseAddrs(model.logical_mem_allocations_.size());
   {
     EXPECT_EQ(model.InitTaskInfo(model_task_def), SUCCESS);
@@ -2797,7 +2797,6 @@ TEST_F(UtestKernelTaskInfo, KernelTaskInit_SaveExceptionInfo_EnableExceptionDump
   model.op_list_[op_desc->GetId()] = op_desc;
   const auto operator_info = std::make_shared<Operator>(OpDescUtils::CreateOperatorFromOpDesc(op_desc));
   model.operator_list_[op_desc->GetId()] = operator_info;
-  gert::GlobalDumper::GetInstance()->SaveInnerExceptionDumpers(&model.exception_dumper_);
   op_desc->SetWorkspace({1308});   // offset
   op_desc->SetWorkspaceBytes({150});    // length
   KernelTaskInfo kernel_task_info;

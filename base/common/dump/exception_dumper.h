@@ -88,7 +88,9 @@ struct ExtraOpInfo {
 
 class ExceptionDumper {
  public:
-  ExceptionDumper() noexcept = default;
+  // auto_register = true, register the dumper to the global dumper
+  // and the dumper will be called on aic exception occur.
+  explicit ExceptionDumper(bool auto_register = true);
   ~ExceptionDumper();
 
   // is_dynamic  dynamic op or single op,
@@ -127,6 +129,7 @@ class ExceptionDumper {
   std::mutex mutex_;
   std::vector<OpDescInfo> op_desc_info_;
   size_t op_desc_info_idx_{0UL};
+  bool is_registered_{false};
 };
 }  // namespace ge
 

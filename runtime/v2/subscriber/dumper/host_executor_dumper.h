@@ -15,7 +15,6 @@
 #include <mutex>
 #include "common/dump/dump_manager.h"
 #include "common/dump/dump_op.h"
-#include "common/dump/exception_dumper.h"
 #include "core/builder/node_types.h"
 #include "core/execution_data.h"
 #include "exe_graph/runtime/context_extend.h"

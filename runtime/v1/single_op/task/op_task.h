@@ -36,7 +36,6 @@
 #include "single_op/stream_resource.h"
 #include "platform/platform_info.h"
 #include "register/op_impl_space_registry.h"
-#include "common/dump/exception_dumper.h"
 #include "mmpa/mmpa_api.h"
 #include "toolchain/prof_api.h"
 #include "framework/runtime/subscriber/global_dumper.h"

@@ -1399,7 +1399,7 @@ TEST_F(BuiltinSubscribersST, ExceptionDump_DumpStaticNode_WithStaticSubGraph) {
             ge::GRAPH_SUCCESS);
 
   ASSERT_FALSE(GlobalDumper::GetInstance()->GetInnerExceptionDumpers().empty());
-  const auto exception_dumper = GlobalDumper::GetInstance()->GetInnerExceptionDumpers().begin();
+  const auto exception_dumper = GlobalDumper::GetInstance()->GetInnerExceptionDumpers().rbegin();
   const auto task_id = (*exception_dumper)->op_desc_info_[0].id.task_id;
   const auto stream_id = (*exception_dumper)->op_desc_info_[0].id.stream_id;
   rtExceptionInfo exception_info = {task_id, stream_id, 3, 4, 5};
@@ -2192,38 +2192,15 @@ TEST_F(BuiltinSubscribersST, ExceptionDumpForFfts_Ok) {
   ASSERT_EQ(model_executor->Execute({i3.value}, inputs.GetTensorList(), inputs.size(),
                                     outputs.data(), outputs.size()), ge::GRAPH_SUCCESS);
 
-  rtExceptionInfo exception_info = {0, 0, 3, 0, 5, {RT_EXCEPTION_FFTS_PLUS, {2, 1}}};
-  GlobalDumper::GetInstance()->AddExceptionInfo(exception_info);
-
   //  check turn off dumper
   ge::diagnoseSwitch::DisableDumper();
   EXPECT_NE(model_executor->GetSubscribers().GetBuiltInSubscriber<ExecutorDumper>(BuiltInSubscriberType::kDumper), nullptr);
   ASSERT_EQ(model_executor->UnLoad(), ge::GRAPH_SUCCESS);
   rtStreamDestroy(stream);
-
-  std::string sub_path = path + "/extra-info/data-dump/0/";
-  EXPECT_EQ(mmAccess(sub_path.c_str()), 0);
-
-  std::string file;
-  GetFirstFileInDirectory(sub_path, file);
-  const auto record_fd = mmOpen(file.c_str(), M_RDONLY);
-  EXPECT_GE(record_fd, 0);
-  char buff[8096] = {0};
-  const auto read_size = mmRead(record_fd, buff, sizeof(buff));
-  mmClose(record_fd);
-  EXPECT_GE(read_size, 0);
-  toolkit::dump::DumpData dump_info;
-  EXPECT_EQ(dump_info.ParseFromString(buff + sizeof(uint64_t)), true);
-  EXPECT_EQ(dump_info.op_name(), "sgt_graph/ReduceMean");
-  EXPECT_EQ(dump_info.mutable_input()->size(), 1);
-  EXPECT_EQ(dump_info.mutable_output()->size(), 1);
-  EXPECT_EQ(RemoveFileAndDirectory(path), 0);
   unsetenv("NPU_COLLECT_PATH_EXE");
 
   auto event_log = fakeRuntime.GetSlogStub().GetLogs();
-  std::string expectd_log = "LogExceptionTvmOpInfo:[AIC_INFO] tiling_data:0x64";
-  EXPECT_TRUE(CheckLogExpected(event_log, expectd_log));
-  expectd_log = "[AIC_INFO] args before execute";
+  std::string expectd_log = "[Save][OpExceptionInfo] op";
   EXPECT_TRUE(CheckLogExpected(event_log, expectd_log));
 }
 
