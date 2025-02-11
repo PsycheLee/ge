@@ -26,6 +26,7 @@
 #include "faker/space_registry_faker.h"
 #include "common/path_utils.h"
 #include "external/ge/framework/common/taskdown_common.h"
+#include "stub/gert_runtime_stub.h"
 
 #include "proto/task.pb.h"
 
@@ -1127,5 +1128,20 @@ TEST_F(UtestModelHelper, SaveOpMasterDevice_WithSpaceRegistry_Success) {
 TEST_F(UtestModelHelper, SaveOpMasterDevice_So_Name_Invalid) {
   GeRootModelPtr ge_root_model = ConstructGeRootModel(false, RT_MODEL_TASK_PREPROCESS_KERNEL, ccKernelType::AI_CPU);
   EXPECT_NE(ge_root_model->CheckAndSetNeedSoInOM(), SUCCESS);
+}
+
+TEST_F(UtestModelHelper, CheckOsCpuInfoAndOppVersion_Success) {
+  ModelHelper model_helper;
+  std::vector<char> data;
+  data.resize(256);
+  ModelFileHeader *file_header = reinterpret_cast<ModelFileHeader *>(data.data());
+  file_header->need_check_os_cpu_info = static_cast<uint8_t>(OsCpuInfoCheckTyep::NO_CHECK);
+  model_helper.file_header_ = file_header;
+  model_helper.is_unknown_shape_model_ = true;
+  gert::GertRuntimeStub stub;
+  stub.GetSlogStub().Clear();
+  stub.GetSlogStub().SetLevelDebug();
+  EXPECT_EQ(model_helper.CheckOsCpuInfoAndOppVersion(), SUCCESS);
+  ASSERT_TRUE(stub.GetSlogStub().FindLog(DLOG_DEBUG, "Check opp version[] success") >= 0);
 }
 }  // namespace ge

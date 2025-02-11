@@ -29,19 +29,12 @@ class CacheEngine {
   ge::Status GetCacheTensors(int64_t cache_id,
                              std::vector<ge::Tensor> &outputs,
                              int32_t tensor_index);
-  ge::Status SwapBlocks(const Cache &src, const Cache &dst, const uint64_t block_size, const uint32_t type,
-                        const std::vector<std::pair<int64_t, int64_t>> &block_mapping) const;
-
-  void SetSwapDeviceId(const int32_t device_id) {
-    device_id_ = device_id;
-  }
 
  private:
   std::mutex mu_;
   std::atomic_int64_t cache_id_gen_{1};
   LlmFlowService *llm_flow_service_;
   std::map<int64_t, CacheDesc> cache_id_to_desc_;
-  int32_t device_id_{0};
 };
 }  // namespace llm
 

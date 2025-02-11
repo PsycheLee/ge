@@ -808,6 +808,9 @@ Status ModelManager::DeleteModel(const uint32_t id) {
     return SUCCESS;
   }
 
+  // 使用临时变量延长davinci model对象的生命周期，在lk析构后再做davinci model对象的析构，较少时间占用锁资源
+  std::shared_ptr<DavinciModel> davinci_model_delay_destruction;
+  std::shared_ptr<hybrid::HybridDavinciModel> hybrid_davinci_model_delay_destruction;
   // These two pointers are used to unbind erase() and model destruction process.
   {
     const std::lock_guard<std::recursive_mutex> lk(map_mutex_);
@@ -817,6 +820,7 @@ Status ModelManager::DeleteModel(const uint32_t id) {
       const std::string model_key = std::to_string(session_id) + "_" + std::to_string(id)  + "_" +
                                     std::to_string(it->second->SubModelId());
       (void)model_aicpu_kernel_.erase(model_key);
+      davinci_model_delay_destruction = it->second;
       (void)model_map_.erase(it);
       gert::OpImplRegistryHolderManager::GetInstance().UpdateOpImplRegistries();
       return SUCCESS;
@@ -824,6 +828,7 @@ Status ModelManager::DeleteModel(const uint32_t id) {
 
     const auto hybrid_model_it = hybrid_model_map_.find(id);
     if (hybrid_model_it != hybrid_model_map_.end()) {
+      hybrid_davinci_model_delay_destruction = hybrid_model_it->second;
       (void)hybrid_model_map_.erase(hybrid_model_it);
     } else {
       REPORT_INNER_ERROR("E19999", "model_id:%u not exist in model_map, check invalid", id);

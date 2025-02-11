@@ -1054,6 +1054,7 @@ Status KernelTaskInfo::ParseArgsFormat() {
   (void)OpDescUtils::GetIrInputInstanceDescRange(op_desc_, args_format_holder_.ir_input_2_range);
   (void)OpDescUtils::GetIrOutputDescRange(op_desc_, args_format_holder_.ir_output_2_range);
   auto &arg_descs = args_format_holder_.arg_descs;
+  auto input_descs = op_desc_->GetAllInputsDescPtr();
   for (const auto &arg_format : arg_descs) {
     if (arg_format.addr_type == AddrType::INPUT_DESC) {
       GE_ASSERT(arg_format.ir_idx >= 0 &&
@@ -1061,9 +1062,10 @@ Status KernelTaskInfo::ParseArgsFormat() {
       const auto &ir_range = args_format_holder_.ir_input_2_range[static_cast<size_t>(arg_format.ir_idx)];
       std::vector<int64_t> shape_info{0};  // placeholder for offset
       for (size_t idx = 0UL; idx < ir_range.second; ++idx) {
-        auto input_desc = op_desc_->MutableInputDesc(static_cast<uint32_t>(ir_range.first + idx));
-        GE_ASSERT_NOTNULL(input_desc);
-        AppendShapeDesc(*input_desc, shape_info);
+        const size_t instance_idx = static_cast<size_t>(ir_range.first + idx);
+        GE_ASSERT_TRUE(instance_idx < input_descs.size(), "Instance index [%zu] is out of range, max_size:[%zu].",
+                       instance_idx, input_descs.size());
+        AppendShapeDesc(*input_descs.at(instance_idx), shape_info);
       }
       shape_info[0UL] = static_cast<int64_t>(shape_info.size() * sizeof(uintptr_t));
       args_format_holder_.level1_addr_cnt += ir_range.second + shape_info.size();

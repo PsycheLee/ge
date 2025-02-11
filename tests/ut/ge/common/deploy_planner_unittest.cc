@@ -336,9 +336,10 @@ TEST_F(DeployPlannerTest, GetEndpointFullName) {
   std::string empty_endpoint_name;
   ModelQueueIndex q_idx{"model_name", "", 0};
   DeployPlan::QueueInfo endpoint_info;
+  endpoint_info.model_instance_name = "model_ins_name";
   endpoint_info.device_info = DeployPlan::DeviceInfo(NPU, 1, 1);
   auto full_name_0 = deploy_planner.GetEndpointFullName(endpoint_info, q_idx);
-  auto found = full_name_0.find("model_name:0_FROM_@0_1_1");
+  auto found = full_name_0.find("model_ins_name:0_FROM_@0_1_1");
   EXPECT_NE(found, std::string::npos);
 
   std::string endpoint_name_1 = std::string(128 - full_name_0.length(), '0');
@@ -355,7 +356,7 @@ TEST_F(DeployPlannerTest, GetEndpointFullName) {
   std::string endpoint_name_4 = std::string(127 - full_name_0.length(), '0');
   endpoint_info.name = endpoint_name_4;
   auto full_name_4 = deploy_planner.GetEndpointFullName(endpoint_info, q_idx);
-  found = full_name_4.find("model_name:0_FROM_" + std::string(127 - full_name_0.length(), '0') + "@0_1_1");
+  found = full_name_4.find("model_ins_name:0_FROM_" + std::string(127 - full_name_0.length(), '0') + "@0_1_1");
   EXPECT_NE(found, std::string::npos);
   EXPECT_EQ(full_name_4.length(), 127);
 }

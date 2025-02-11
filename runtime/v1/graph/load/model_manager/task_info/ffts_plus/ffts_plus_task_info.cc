@@ -168,15 +168,17 @@ Status FftsPlusTaskInfo::InitShapeInfosArgs(const domi::FftsPlusCtxDef &ctx_def)
   if (!ffts_flus_args_helper_->CheckAndGetArgsFormats(ctx_def.op_index(), holder)) {
     return SUCCESS;
   }
+  auto input_descs = op_desc->GetAllInputsDescPtr();
   for (const auto &arg_desc : holder.arg_descs) {
     if (arg_desc.addr_type == AddrType::INPUT_DESC) {
       std::vector<int64_t> shape_info{0};  // placeholder for offset
       GE_ASSERT((arg_desc.ir_idx >= 0) && (static_cast<size_t>(arg_desc.ir_idx) < holder.ir_input_2_range.size()));
       const auto &ir_range = holder.ir_input_2_range[static_cast<size_t>(arg_desc.ir_idx)];
       for (size_t idx = 0UL; idx < ir_range.second; ++idx) {
-        auto input_desc = op_desc->MutableInputDesc(static_cast<uint32_t>(ir_range.first + idx));
-        GE_ASSERT_NOTNULL(input_desc);
-        AppendShapeDesc(*input_desc, shape_info);
+        const size_t instance_idx = static_cast<size_t>(ir_range.first + idx);
+        GE_ASSERT_TRUE(instance_idx < input_descs.size(), "Instance index [%zu] is out of range, max_size:[%zu].",
+                       instance_idx, input_descs.size());
+        AppendShapeDesc(*input_descs.at(instance_idx), shape_info);
       }
       shape_info[0UL] = static_cast<int64_t>(shape_info.size() * sizeof(uintptr_t));
       for (size_t idx = 0UL; idx < shape_info.size(); idx++) {

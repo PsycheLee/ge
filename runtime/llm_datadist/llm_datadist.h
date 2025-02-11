@@ -14,6 +14,7 @@
 #include "llm_datadist/llm_engine_types.h"
 #include "llm_datadist/llm_error_codes.h"
 #include "common/llm_inner_types.h"
+#include "v2/common.h"
 
 namespace llm {
 class LLMDataDist {
@@ -66,6 +67,9 @@ class LLMDataDist {
 
   ge::Status TransferCache(uint64_t task_id, const TransferCacheConfig &transfer_cache_config,
                            const TransferBlockConfig &transfer_block_config);
+
+  ge::Status CopyCache(const CacheEntry &src_cache_entry, const CacheEntry &dst_cache_entry,
+                       const CopyCacheParam &copy_cache_param, const std::vector<int32_t> &device_ids);
 
   ge::Status CopyCache(const CopyCacheParam &copy_cache_param);
 

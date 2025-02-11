@@ -666,6 +666,27 @@ class LlmEngineV2St(unittest.TestCase):
         kv_cache_manager.swap_blocks(npu_cache, cpu_cache, src_to_dst)
         kv_cache_manager.swap_blocks(cpu_cache, npu_cache, src_to_dst)
 
+    def test_create_cpu_cache_failed(self):
+        cluster_id = 0
+        llm_engine = LLMDataDist(LLMRole.PROMPT, cluster_id)
+        llm_config = LLMConfig()
+        llm_config.device_id = 0
+        llm_config.listen_ip_info = "0.0.0.0:26000"
+        llm_config.ge_options = {"ge.flowGraphMemMaxSize": "10240"}
+        init_options = llm_config.generate_options()
+        llm_engine.init(init_options)
+
+        has_err = False
+        try:
+            cpu_cache_desc = CacheDesc(num_tensors=1, shape=[1, 1],
+                                       data_type=DataType.DT_FLOAT16, placement=Placement.HOST)
+            KvCache.create_cpu_cache(cpu_cache_desc, [[1], 1])
+        except LLMException as ex:
+            self.assertEqual("should be consistent" in ex.__str__(), True)
+            has_err = True
+        self.assertEqual(has_err, True)
+
+
     def test_copy_blocks_validate(self):
         cluster_id = 0
         llm_datadist = LLMDataDist(LLMRole.DECODER, cluster_id)
@@ -841,3 +862,13 @@ class LlmEngineV2St(unittest.TestCase):
         kv_cache = cache_mgr.allocate_cache(cache_desc)
         cache_mgr.deallocate_cache(kv_cache)
         llm_engine.finalize()
+
+    def test_multiple_devices(self):
+        llm_config = LLMConfig()
+        llm_config.device_id = [1, 2]
+        llm_config.listen_ip_info = "127.0.0.1:26000;127.0.0.1:26000"
+        engine_options = llm_config.generate_options()
+        print("engine_options:", engine_options)
+        prompt_engine = LLMDataDist(LLMRole.PROMPT, 0)
+        prompt_engine.init(engine_options)
+        print(engine_options['llm.ClusterInfo'])

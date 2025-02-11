@@ -101,6 +101,7 @@ class FlowModelCache {
  private:
   static Status SaveFlowModelToGeRootModel(const FlowModelPtr &flow_model, const std::string &cache_file_name);
   static bool IsMatchFileName(const std::string &str);
+  static std::string GenNormalizeName(const std::string &name);
   static bool CheckFileExist(const std::string &file_path);
   static Status CreateIndexFile(const std::string &index_file);
   Status ReadIndex(const std::string &index_file, std::vector<CacheFileIndex> &cache_file_list) const;

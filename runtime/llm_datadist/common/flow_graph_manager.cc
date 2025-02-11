@@ -206,8 +206,18 @@ const std::vector<uint32_t> &DeployInfo::GetRankIds() const {
 
 ge::Status DeployInfo::ParseDeviceToRankId(const std::map<ge::AscendString, ge::AscendString> &options) {
   rank_ids_.resize(logical_device_ids_.size(), UINT32_MAX);
-
-  if ((!cache_engine_mode_) || (options.find(ge::OPTION_EXEC_DEVICE_ID) == options.cend())) {
+  bool is_multiple_devices = !cache_engine_mode_;
+  if (!is_multiple_devices) {
+    const auto it = options.find(ge::OPTION_EXEC_DEVICE_ID);
+    is_multiple_devices = (it == options.cend());
+    if (!is_multiple_devices) {
+      std::vector<int32_t> device_ids;
+      GE_CHK_STATUS_RET(LLMUtils::ParseDeviceId(options, device_ids, ge::OPTION_EXEC_DEVICE_ID),
+                        "Failed to parse device id: %s", it->second.GetString());
+      is_multiple_devices = (device_ids.size() > 1U);
+    }
+  }
+  if (is_multiple_devices) {
     // generate rank id from 0
     std::iota(rank_ids_.begin(), rank_ids_.end(), 0U);
   } else {
@@ -949,12 +959,13 @@ ge::Status FlowGraphManager::PrepareFlowGraphInfo(
 }
 
 ge::Status FlowGraphManager::ConstructFlowGraph(const FlowNodeDef &flow_node_def,
-                                                const std::map<ge::AscendString, ge::AscendString> &options) {
+                                                const std::map<ge::AscendString, ge::AscendString> &options,
+                                                const std::vector<int32_t> &device_ids) {
   deploy_info_.SetCacheEngineMode(cache_engine_mode_);
   GE_CHK_STATUS_RET(deploy_info_.ParserDeployInfo(options, cluster_id_));
   std::map<std::string, ge::dflow::FlowOperator> flow_nodes;
   std::vector<ge::dflow::FlowOperator> outputs_operator;
-  GE_CHK_STATUS_RET(GenerateUniquePathStr(flow_node_def, options));
+  GE_CHK_STATUS_RET(GenerateUniquePathStr(flow_node_def, device_ids));
   const std::string &compile_config_file = std::string("./invoke_func") + unique_path_str_ + ".json";
   ProcessPointCompileConfig process_point_compile_config = ProcessPointCompileConfig(
       flow_node_def.NumInputs(), flow_node_def.NumOutputs());
@@ -1041,17 +1052,20 @@ ge::Status FlowGraphManager::GetKvTensorSizes(std::set<uint32_t> &kv_tensor_size
 }
 
 ge::Status FlowGraphManager::GenerateUniquePathStr(const FlowNodeDef &flow_node_def,
-                                                   const std::map<ge::AscendString, ge::AscendString> &options) {
-  uint32_t index = flow_node_def.logical_device_index;
-  const auto it = options.find(ge::OPTION_EXEC_DEVICE_ID);
-  if (it != options.cend()) {
-    GE_CHK_STATUS_RET(LLMUtils::ToNumber(it->second.GetString(), index), "%s is invalid, value = %s",
-                      ge::OPTION_EXEC_DEVICE_ID, it->second.GetString());
+                                                   const std::vector<int32_t> &device_ids) {
+  std::stringstream ss;
+  ss << (flow_node_def.is_prompt ? "_prompt_" : "_decoder_") << std::to_string(cluster_id_) << "_";
+  if (device_ids.empty()) {
+    ss << flow_node_def.logical_device_index;
+  } else {
+    for (size_t i = 0U; i < device_ids.size(); ++i) {
+      ss << device_ids[i];
+      if (i != device_ids.size() - 1U) {
+        ss << "_";
+      }
+    }
   }
-  unique_path_str_ += (flow_node_def.is_prompt ? "_prompt_" : "_decoder_");
-  unique_path_str_ += std::to_string(cluster_id_);
-  unique_path_str_ += "_";
-  unique_path_str_ += to_string(index);
+  unique_path_str_ = ss.str();
   return ge::SUCCESS;
 }
 }  // namespace llm

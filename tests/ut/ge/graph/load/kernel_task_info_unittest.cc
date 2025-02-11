@@ -2973,6 +2973,7 @@ TEST_F(UtestKernelTaskInfo, ifa_with_args_format_graph_load_and_success) {
     auto data_3 = OP_CFG(DATA).Attr(ATTR_NAME_PARENT_NODE_INDEX, 3);  // value0
     auto data_4 = OP_CFG(DATA).Attr(ATTR_NAME_PARENT_NODE_INDEX, 4);  // value1
     auto data_5 = OP_CFG(DATA).Attr(ATTR_NAME_PARENT_NODE_INDEX, 5);  // attention_mask
+    auto data_6 = OP_CFG(DATA).Attr(ATTR_NAME_PARENT_NODE_INDEX, 6);  // fake0
     auto ifa = OP_CFG("IncreFlashAttention_T")
                    .Attr(ATTR_NAME_IMPLY_TYPE, static_cast<int64_t>(domi::ImplyType::TVM))
                    .Attr(ATTR_NAME_CUBE_VECTOR_CORE_TYPE, "AIV")
@@ -2983,6 +2984,7 @@ TEST_F(UtestKernelTaskInfo, ifa_with_args_format_graph_load_and_success) {
     CHAIN(NODE("_arg_3", data_3)->EDGE(0, 3)->NODE("ifa", ifa));
     CHAIN(NODE("_arg_4", data_4)->EDGE(0, 4)->NODE("ifa", ifa));
     CHAIN(NODE("_arg_5", data_5)->EDGE(0, 6)->NODE("ifa", ifa));
+    CHAIN(NODE("_arg_6", data_6)->EDGE(0, 7)->NODE("ifa", ifa));
     CHAIN(NODE("ifa", ifa)->EDGE(1, 1)->NODE("Node_Output", NETOUTPUT));
   };
 
@@ -3023,14 +3025,16 @@ TEST_F(UtestKernelTaskInfo, ifa_with_args_format_graph_load_and_success) {
   op_desc->UpdateInputDesc(3, scalar_desc);
   op_desc->UpdateInputDesc(4, scalar_desc);
   op_desc->UpdateInputDesc("attention_mask", desc);
+  op_desc->AddDynamicInputDescByIndex("fake", 1, 6);
+  op_desc->UpdateInputDesc(3, scalar_desc);
 
-  op_desc->SetInputOffset({1000, 2000, 3000, 4000, 5000, 6000});
+  op_desc->SetInputOffset({1000, 2000, 3000, 4000, 5000, 7000, 8000});
   op_desc->SetOutputOffset({11000, 12000});
   op_desc->SetWorkspace({7000});
   op_desc->SetWorkspaceBytes({512});
 
-  op_desc->MutableAllInputName() = {{"query", 0},  {"k0", 1},     {"k1", 2},
-                                    {"value0", 3}, {"value1", 4}, {"attention_mask", 5}};
+  op_desc->MutableAllInputName() = {{"query", 0},          {"k0", 1},   {"k1", 2}, {"value0", 3}, {"value1", 4},
+                                    {"attention_mask", 5}, {"fake0", 6}};
   op_desc->MutableAllOutputName() = {{"attention_out0", 0}, {"attention_out1", 1}};
 
   op_desc->AppendIrInput("query", IrInputType::kIrInputRequired);
@@ -3039,6 +3043,7 @@ TEST_F(UtestKernelTaskInfo, ifa_with_args_format_graph_load_and_success) {
   op_desc->AppendIrInput("padding_mask", IrInputType::kIrInputOptional);
   op_desc->AppendIrInput("attention_mask", IrInputType::kIrInputOptional);
   op_desc->AppendIrInput("seq_lens", IrInputType::kIrInputOptional);
+  op_desc->AppendIrInput("fake", IrInputType::kIrInputDynamic);
   op_desc->AppendIrOutput("attention_out", IrOutputType::kIrOutputDynamic);
 
   auto run_info = std::make_shared<optiling::utils::OpRunInfo>(0, false, 0);
@@ -3060,8 +3065,8 @@ TEST_F(UtestKernelTaskInfo, ifa_with_args_format_graph_load_and_success) {
   aicore_context.set_kernel_type(static_cast<int32_t>(ccKernelType::AI_CPU_KFC));
   aicore_context.set_op_id(ifa_node->GetOpDescBarePtr()->GetId());
   aicore_context.set_op_index(ifa_node->GetOpDescBarePtr()->GetId());
-  aicore_context.set_args_format("{i0}{i_desc1}{i_desc2}{i4}{o_desc0}{ws0}{t}");
-  aicore_context.set_args_count(7);
+  aicore_context.set_args_format("{i0}{i_desc1}{i_desc2}{i4}{i_desc6}{o_desc0}{ws0}{t}");
+  aicore_context.set_args_count(8);
 
   size_t aicpu_args_size = 128UL;
   const std::vector<uint8_t> args_info(aicpu_args_size, 0);
@@ -3110,14 +3115,14 @@ TEST_F(UtestKernelTaskInfo, ifa_with_args_format_graph_load_and_success) {
   TaskRunParam task_run_param = {};
   EXPECT_EQ(kernel_task_info.ParseTaskRunParam(ifa_task, &model, task_run_param), SUCCESS);
   PisToArgs args;
-  int64_t host_data[512] = {0};
-  args[0].dev_addr = (uint64_t)malloc(512);
+  int64_t host_data[640] = {0};
+  args[0].dev_addr = (uint64_t)malloc(640);
   args[0].host_addr = host_data;
-  args[0].len = 512;
+  args[0].len = 640;
   PisToPersistentWorkspace persistant_workspace;
-  int64_t persist_dev[512] = {0};
+  int64_t persist_dev[640] = {0};
   persistant_workspace[0].dev_addr = reinterpret_cast<uint64_t>(persist_dev);
-  persistant_workspace[0].len = 512;
+  persistant_workspace[0].len = 640;
   IowAddrs iow_addrs = {std::move(task_run_param.parsed_input_addrs), std::move(task_run_param.parsed_output_addrs),
                         std::move(task_run_param.parsed_workspace_addrs)};
 
@@ -3126,7 +3131,7 @@ TEST_F(UtestKernelTaskInfo, ifa_with_args_format_graph_load_and_success) {
   EXPECT_EQ(kernel_task_info.Distribute(), SUCCESS);
 
   auto cust_to_relevant = kernel_task_info.cust_to_relevant_offset_;
-  std::map<uint64_t, uint64_t> golden = {{0, 0}, {1, 18}, {2, 19}, {3, 25}, {4, 26}, {5, 3}, {6, 32}, {7, 33}};
+  std::map<uint64_t, uint64_t> golden = {{0, 0}, {1, 19}, {2, 20}, {3, 26}, {4, 27}, {5, 3}, {6, 31}, {7, 37}, {8, 38}};
   EXPECT_EQ(golden, cust_to_relevant);
 
   free((void*)args[0].dev_addr);

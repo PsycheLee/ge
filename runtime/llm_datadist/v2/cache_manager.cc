@@ -391,15 +391,18 @@ ge::Status CacheManager::CopyCache(const CopyCacheParam &copy_cache_param) {
                          "num_tensors mismatches, src_tensor_num = %zu, dst_tensor_num = %zu",
                          src_cache_entry.cache_addrs.size(), dst_cache_entry.cache_addrs.size());
   if (copy_cache_param.copy_block_infos.empty()) {
-    return CopyCacheForContinuous(src_cache_entry, dst_cache_entry, copy_cache_param);
+    return CopyCacheForContinuous(src_cache_entry, dst_cache_entry, copy_cache_param,
+                                  src_cache_entry.cache_addrs.size());
   } else {
-    return CopyCacheForBlocks(src_cache_entry, dst_cache_entry, copy_cache_param);
+    return CopyCacheForBlocks(src_cache_entry, dst_cache_entry, copy_cache_param, src_cache_entry.cache_addrs.size());
   }
 }
 
 ge::Status CacheManager::CopyCacheForContinuous(const CacheEntry &src_cache_entry,
                                                 const CacheEntry &dst_cache_entry,
-                                                const CopyCacheParam &copy_cache_param) {
+                                                const CopyCacheParam &copy_cache_param,
+                                                size_t per_device_addr_num,
+                                                size_t device_index) {
   const auto src_id = copy_cache_param.src_cache_id;
   const auto dst_id = copy_cache_param.dst_cache_id;
   uint64_t copy_size;
@@ -408,13 +411,14 @@ ge::Status CacheManager::CopyCacheForContinuous(const CacheEntry &src_cache_entr
   auto src_offset = src_cache_entry.stride * copy_cache_param.src_batch_index + copy_cache_param.offset;
   auto dst_offset = dst_cache_entry.stride * copy_cache_param.dst_batch_index + copy_cache_param.offset;
   GELOGI("[Copy][%ld->%ld] start", src_id, dst_id);
-  EnsureCopyStream();
+  EnsureCopyStream(device_index);
   const auto copy_kind = ResolveCopyKind(src_cache_entry.placement, dst_cache_entry.placement);
-  CopyJob copy_job(copy_stream_, copy_cache_param.mbuf_involved);
-  for (size_t i = 0U; i < src_cache_entry.cache_addrs.size(); ++i) {
-    auto src_addr = ge::PtrToPtr<void, uint8_t>(src_cache_entry.cache_addrs[i].get()) + src_offset;
+  CopyJob copy_job(copy_streams_[device_index], copy_cache_param.mbuf_involved);
+  auto begin = device_index * per_device_addr_num;
+  for (size_t i = 0U; i < per_device_addr_num; ++i) {
+    auto src_addr = ge::PtrToPtr<void, uint8_t>(src_cache_entry.cache_addrs[begin + i].get()) + src_offset;
     auto dst_max = dst_cache_entry.stride - copy_cache_param.offset;
-    auto dst_addr = ge::PtrToPtr<void, uint8_t>(dst_cache_entry.cache_addrs[i].get()) + dst_offset;
+    auto dst_addr = ge::PtrToPtr<void, uint8_t>(dst_cache_entry.cache_addrs[begin + i].get()) + dst_offset;
     GE_CHK_STATUS_RET(copy_job.AddCopyTask(dst_addr, dst_max, src_addr, copy_size, copy_kind),
                       "[Copy][%ld->%ld] invoke rtMemcpy failed, index = %zu",
                       src_id,
@@ -424,14 +428,16 @@ ge::Status CacheManager::CopyCacheForContinuous(const CacheEntry &src_cache_entr
   GE_CHK_STATUS_RET(copy_job.GetResult(), "[Copy][%ld->%ld] invoke rtStreamSynchronize failed", src_id, dst_id);
   GELOGI("[Copy][%ld->%ld] success, num_tensors = %zu, src_batch_index = %u, "
          "dst_batch_index = %u, offset = %lu, size = %ld",
-         src_id, dst_id, src_cache_entry.cache_addrs.size(), copy_cache_param.src_batch_index,
+         src_id, dst_id, per_device_addr_num, copy_cache_param.src_batch_index,
          copy_cache_param.dst_batch_index, copy_cache_param.offset, copy_cache_param.size);
   return ge::SUCCESS;
 }
 
 ge::Status CacheManager::CopyCacheForBlocks(const CacheEntry &src_cache_entry,
                                             const CacheEntry &dst_cache_entry,
-                                            const CopyCacheParam &copy_cache_param) {
+                                            const CopyCacheParam &copy_cache_param,
+                                            size_t per_device_addr_num,
+                                            size_t device_index) {
   const auto src_id = copy_cache_param.src_cache_id;
   const auto dst_id = copy_cache_param.dst_cache_id;
   GE_CHK_BOOL_RET_STATUS(src_cache_entry.stride == dst_cache_entry.stride, ge::FAILED,
@@ -439,12 +445,13 @@ ge::Status CacheManager::CopyCacheForBlocks(const CacheEntry &src_cache_entry,
                          src_id, dst_id, src_cache_entry.stride, dst_cache_entry.stride);
   const auto block_size = src_cache_entry.stride;
   GELOGI("[Copy][%ld->%ld] start", src_id, dst_id);
-  EnsureCopyStream();
-  CopyJob copy_job(copy_stream_, copy_cache_param.mbuf_involved);
+  EnsureCopyStream(device_index);
+  CopyJob copy_job(copy_streams_[device_index], copy_cache_param.mbuf_involved);
   const auto copy_kind = ResolveCopyKind(src_cache_entry.placement, dst_cache_entry.placement);
-  for (size_t i = 0U; i < src_cache_entry.cache_addrs.size(); ++i) {
-    auto src_addr_base = ge::PtrToPtr<void, uint8_t>(src_cache_entry.cache_addrs[i].get());
-    auto dst_addr_base = ge::PtrToPtr<void, uint8_t>(dst_cache_entry.cache_addrs[i].get());
+  auto begin = device_index * per_device_addr_num;
+  for (size_t i = 0U; i < per_device_addr_num; ++i) {
+    auto src_addr_base = ge::PtrToPtr<void, uint8_t>(src_cache_entry.cache_addrs[begin + i].get());
+    auto dst_addr_base = ge::PtrToPtr<void, uint8_t>(dst_cache_entry.cache_addrs[begin + i].get());
     for (auto &block_index_pair : copy_cache_param.copy_block_infos) {
       const auto src_block_index = block_index_pair.first;
       const auto dst_block_index = block_index_pair.second;
@@ -460,7 +467,7 @@ ge::Status CacheManager::CopyCacheForBlocks(const CacheEntry &src_cache_entry,
   }
   GE_CHK_STATUS_RET(copy_job.GetResult(), "[Copy][%ld->%ld] invoke rtStreamSynchronize failed", src_id, dst_id);
   GELOGI("[Copy][%ld->%ld] success, num_tensors = %zu, num_blocks = %zu",
-         src_id, dst_id, src_cache_entry.cache_addrs.size(), copy_cache_param.copy_block_infos.size());
+         src_id, dst_id, per_device_addr_num, copy_cache_param.copy_block_infos.size());
   return ge::SUCCESS;
 }
 
@@ -509,19 +516,31 @@ rtMemcpyKind_t CacheManager::ResolveCopyKind(CachePlacement src_placement, Cache
          ((dst_placement == CachePlacement::HOST) ? RT_MEMCPY_DEVICE_TO_HOST : RT_MEMCPY_DEVICE_TO_DEVICE);
 }
 
-void CacheManager::Finalize() {
-  if (copy_stream_ != nullptr) {
-    GE_CHK_RT(rtStreamDestroy(copy_stream_));
-    copy_stream_ = nullptr;
+void CacheManager::DestroyCopyStreams() {
+  for (auto &copy_stream_ : copy_streams_){
+    if (copy_stream_ != nullptr) {
+      GE_CHK_RT(rtStreamDestroy(copy_stream_));
+      copy_stream_ = nullptr;
+    }
   }
+  copy_streams_.clear();
+}
+
+void CacheManager::Finalize() {
+  DestroyCopyStreams();
   cache_access_table_updater_.Finalize();
 }
 
-ge::Status CacheManager::EnsureCopyStream() {
+ge::Status CacheManager::EnsureCopyStream(size_t device_index) {
   std::lock_guard<std::mutex> lk(copy_mu_);
-  if (copy_stream_ == nullptr) {
-    GE_CHK_RT_RET(rtStreamCreate(&copy_stream_, RT_STREAM_PRIORITY_DEFAULT));
+  if (copy_streams_[device_index] == nullptr) {
+    GE_CHK_RT_RET(rtStreamCreate(&copy_streams_[device_index], RT_STREAM_PRIORITY_DEFAULT));
   }
+  return ge::SUCCESS;
+}
+
+ge::Status CacheManager::InitCopyStreams(size_t device_num) {
+  copy_streams_.resize(device_num);
   return ge::SUCCESS;
 }
 
@@ -529,6 +548,7 @@ ge::Status CacheManager::Initialize(bool access_remote_cache) {
   enable_remote_cache_accessible_ = access_remote_cache;
   GE_CHK_STATUS_RET(cache_access_table_updater_.Initialize(access_remote_cache));
   GE_CHK_RT_RET(rtCtxGetCurrent(&rt_context_));
+  copy_streams_.resize(1U);
   return ge::SUCCESS;
 }
 

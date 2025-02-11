@@ -1558,6 +1558,139 @@ TEST_F(FlowModelBuilderTest, BuildModel_DataFlowGraph_SUCCESS) {
   remove(target_bin_path1.c_str());
 }
 
+TEST_F(FlowModelBuilderTest, BuildModel_DataFlowGraph_FAILED) {
+
+  {
+    auto &global_options_mutex = GetGlobalOptionsMutex();
+    const std::lock_guard<std::mutex> lock(global_options_mutex);
+    auto &global_options = GetMutableGlobalOptions();
+    global_options[OPTION_NUMA_CONFIG] =
+        R"({"cluster":[{"cluster_nodes":[{"is_local":true, "item_list":[{"item_id":0}], "node_id":0, "node_type":"ATLAS300"}]}],"item_def":[{"aic_type":"[DAVINCI_V100:10]","item_type":"","memory":"[DDR:80GB]","resource_type":"Ascend"}],"node_def":[{"item_type":"","links_mode":"TCP:128Gb","node_type":"ATLAS300","resource_type":"X86","support_links":"[ROCE]"}]})";
+  }
+  DEF_GRAPH(flow_graph) {
+    auto data0 = OP_CFG("Data").InCnt(1).OutCnt(1).Attr(ATTR_NAME_INDEX, 0).TensorDesc(FORMAT_ND, DT_INT32, {1, 2, 3});
+    auto node0 = OP_CFG("FlowNode").InCnt(1).OutCnt(1).TensorDesc(FORMAT_ND, DT_INT32, {1, 2, 3});
+    auto net_output = OP_CFG("NetOutput").InCnt(1).OutCnt(1).TensorDesc(FORMAT_ND, DT_INT32, {1, 2, 3});
+    CHAIN(NODE("data0", data0)->EDGE(0, 0)->NODE("node0", node0)->EDGE(0, 0)->NODE("net_output", net_output));
+  };
+  auto root_graph = ToComputeGraph(flow_graph);
+  EXPECT_EQ(AttrUtils::SetBool(root_graph, dflow::ATTR_NAME_IS_DATA_FLOW_GRAPH, true), true);
+  (void)AttrUtils::SetStr(root_graph, ATTR_NAME_SESSION_GRAPH_ID, "xxxx");
+  auto pp0 = dataflow::ProcessPoint();
+  pp0.set_name("pp0");
+  pp0.set_type(dataflow::ProcessPoint_ProcessPointType_FUNCTION);
+  std::string pp0_config_file = "./pp0_config.json";
+  std::string target_bin_path = "./libxxx.so";
+  {
+    nlohmann::json pp0_cfg_json = {
+        {"workspace", "./temp"}, {"target_bin", "libxxx.so"},          {"input_num", 1},
+        {"output_num", 1},       {"cmakelist_path", "CMakeLists.txt"},
+        {"func_list", {{{"func_name", "func1"}, {"inputs_index", {0}}, {"outputs_index", {0}}}}}};
+    std::ofstream json_file(pp0_config_file);
+    json_file << pp0_cfg_json << std::endl;
+    std::ofstream target_bin(target_bin_path);
+    target_bin << target_bin_path;
+  }
+  pp0.set_compile_cfg_file(pp0_config_file);
+  auto pp1 = dataflow::ProcessPoint();
+  pp1.set_name("pp1");
+  pp1.set_type(dataflow::ProcessPoint_ProcessPointType_FLOW_GRAPH);
+
+  pp1.set_name("invoked_flow_graph_pp");
+  pp1.add_graphs("invoked_flow_graph_pp");
+  auto invoke_pps = pp0.mutable_invoke_pps();
+  (*invoke_pps)["invoked_flow_graph_pp"] = pp1;
+  std::string pp0_str;
+  pp0.SerializeToString(&pp0_str);
+  std::vector<std::string> pp0_attr{pp0_str};
+  auto node0 = root_graph->FindNode("node0");
+  auto op_desc0 = node0->GetOpDesc();
+  AttrUtils::SetListStr(op_desc0, dflow::ATTR_NAME_DATA_FLOW_PROCESS_POINTS, pp0_attr);
+  ASSERT_TRUE(AttrUtils::SetInt(op_desc0, ATTR_NAME_ESCHED_EVENT_PRIORITY, 0));
+  ASSERT_TRUE(AttrUtils::SetInt(op_desc0, ATTR_NAME_ESCHED_EVENT_PRIORITY, 0));
+
+  auto sub_graph = ToComputeGraph(flow_graph);
+  (void)AttrUtils::SetStr(sub_graph, ATTR_NAME_SESSION_GRAPH_ID, "xxxx");
+  (void)AttrUtils::SetBool(sub_graph, dflow::ATTR_NAME_IS_DATA_FLOW_GRAPH, true);
+  auto dep1_node0 = sub_graph->FindNode("node0");
+  AttrUtils::SetListStr(dep1_node0->GetOpDesc(), dflow::ATTR_NAME_DATA_FLOW_PROCESS_POINTS, pp0_attr);
+
+  auto sub_graph1 = ToComputeGraph(flow_graph);
+  (void)AttrUtils::SetStr(sub_graph1, ATTR_NAME_SESSION_GRAPH_ID, "xxxx");
+  (void)AttrUtils::SetBool(sub_graph1, dflow::ATTR_NAME_IS_DATA_FLOW_GRAPH, true);
+  auto dep2_node0 = sub_graph1->FindNode("node0");
+  AttrUtils::SetListStr(dep2_node0->GetOpDesc(), dflow::ATTR_NAME_DATA_FLOW_PROCESS_POINTS, pp0_attr);
+
+  auto sub_graph2 = ToComputeGraph(flow_graph);
+  (void)AttrUtils::SetStr(sub_graph2, ATTR_NAME_SESSION_GRAPH_ID, "xxxx");
+  (void)AttrUtils::SetBool(sub_graph2, dflow::ATTR_NAME_IS_DATA_FLOW_GRAPH, true);
+  auto dep3_node0 = sub_graph2->FindNode("node0");
+  AttrUtils::SetListStr(dep3_node0->GetOpDesc(), dflow::ATTR_NAME_DATA_FLOW_PROCESS_POINTS, pp0_attr);
+
+  auto sub_graph3 = ToComputeGraph(flow_graph);
+  (void)AttrUtils::SetStr(sub_graph3, ATTR_NAME_SESSION_GRAPH_ID, "xxxx");
+  (void)AttrUtils::SetBool(sub_graph3, dflow::ATTR_NAME_IS_DATA_FLOW_GRAPH, true);
+  auto dep4_node0 = sub_graph3->FindNode("node0");
+  AttrUtils::SetListStr(dep4_node0->GetOpDesc(), dflow::ATTR_NAME_DATA_FLOW_PROCESS_POINTS, pp0_attr);
+
+  auto sub_graph4 = ToComputeGraph(flow_graph);
+  (void)AttrUtils::SetStr(sub_graph4, ATTR_NAME_SESSION_GRAPH_ID, "xxxx");
+  (void)AttrUtils::SetBool(sub_graph4, dflow::ATTR_NAME_IS_DATA_FLOW_GRAPH, true);
+  auto dep5_node0 = sub_graph4->FindNode("node0");
+  AttrUtils::SetListStr(dep5_node0->GetOpDesc(), dflow::ATTR_NAME_DATA_FLOW_PROCESS_POINTS, pp0_attr);
+
+  sub_graph4->SetParentNode(dep4_node0);
+  sub_graph4->SetParentGraph(sub_graph3);
+  sub_graph4->SetName("invoked_flow_graph_pp");
+  sub_graph3->AddSubgraph("invoked_flow_graph_pp", sub_graph4);
+
+  sub_graph3->SetParentNode(dep3_node0);
+  sub_graph3->SetParentGraph(sub_graph2);
+  sub_graph3->SetName("invoked_flow_graph_pp");
+  sub_graph2->AddSubgraph("invoked_flow_graph_pp", sub_graph3);
+
+  sub_graph2->SetParentNode(dep2_node0);
+  sub_graph2->SetParentGraph(sub_graph1);
+  sub_graph2->SetName("invoked_flow_graph_pp");
+  sub_graph1->AddSubgraph("invoked_flow_graph_pp", sub_graph2);
+
+  sub_graph1->SetParentNode(dep1_node0);
+  sub_graph1->SetParentGraph(sub_graph);
+  sub_graph1->SetName("invoked_flow_graph_pp");
+  sub_graph->AddSubgraph("invoked_flow_graph_pp", sub_graph1);
+
+  sub_graph->SetParentNode(node0);
+  sub_graph->SetParentGraph(root_graph);
+  sub_graph->SetName("invoked_flow_graph_pp");
+  root_graph->AddSubgraph("invoked_flow_graph_pp", sub_graph);
+
+  uint32_t graph_id = 1U;
+  root_graph->SetGraphID(graph_id);
+
+  GraphManager graph_manager;
+  graph_manager.graph_rebuild_state_ctrl_ = MakeShared<GraphRebuildStateCtrl>();
+  EXPECT_EQ(graph_manager.AddGraphForBuild(graph_id, root_graph, {}), SUCCESS);
+
+  auto npu_engine = std::make_shared<NPUProcessNodeEngine>();
+  npu_engine->SetImpl(std::make_shared<MockNpuEngineImpl>(&graph_manager));
+  FlowModelBuilder flow_model_builder;
+  GraphPrepare graph_prepare;
+  flow_model_builder.Initialize({root_graph}, &graph_prepare, nullptr);
+  flow_model_builder.enable_heterogeneous_ = true;
+  flow_model_builder.process_node_engines_[PNE_ID_NPU] = npu_engine;
+  flow_model_builder.process_node_engines_[PNE_ID_UDF] = std::make_shared<UdfProcessNodeEngine>();
+  map<string, string> options;
+  EXPECT_EQ(ge::GELib::Initialize(options), SUCCESS);
+
+  auto graph_node = std::make_shared<GraphNode>(graph_id);
+  graph_node->SetComputeGraph(root_graph);
+  graph_node->SetGraph(GraphUtilsEx::CreateGraphPtrFromComputeGraph(root_graph));
+  FlowModelPtr flow_model;
+  EXPECT_NE(flow_model_builder.BuildModel(graph_node, {}, flow_model), SUCCESS);
+  remove(pp0_config_file.c_str());
+  remove(target_bin_path.c_str());
+}
+
 TEST_F(FlowModelBuilderTest, BuildModel_Invoke_modelpp_SUCCESS) {
 
   {

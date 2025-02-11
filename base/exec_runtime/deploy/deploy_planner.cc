@@ -195,6 +195,10 @@ bool DeployPlan::DeviceInfo::WithProxy() const {
   return (GetType() == static_cast<int32_t>(CPU)) && (GetProxyDeviceId() != -1);
 }
 
+DeployPlan::DeviceInfo DeployPlan::DeviceInfo::ProxyDevice() const {
+  return DeployPlan::DeviceInfo(static_cast<int32_t>(NPU), node_id_, proxy_device_id_);
+}
+
 DeployPlan::DeviceInfo::DeviceInfo(const int32_t type, const int32_t node_id, const int32_t device_id) noexcept
     : DeviceInfo(type, node_id, device_id, (type == static_cast<int32_t>(CPU)) ? -1 : device_id) {}
 
@@ -430,6 +434,7 @@ Status DeployPlannerBase::ParseModelRelation() {
   GE_CHK_STATUS_RET(ResolveEnqueueFusion(), "Failed to resolve enqueue fusion");
   GE_CHK_STATUS_RET(ResolveInvokedFusion(), "Failed to resolve invoked fusion");
   GE_CHK_STATUS_RET(ResolveDataFlows(), "Failed to resolve flow relations");
+  GE_CHK_STATUS_RET(AdjustEnqueueDevices(), "Failed to adjust enqueue devices");
   LogDataFlow();
   GE_CHK_STATUS_RET(ResolveReusableQueues(), "Failed to resolve reusable queues");
   GE_CHK_STATUS_RET(AssignDequeueQueues(), "Failed to assign dequeue queues");
@@ -924,6 +929,7 @@ Status DeployPlannerBase::ResolveModelInputs(const std::string &model_instance_n
 
       auto &dst_endpoint_groups = endpoint_pairs_[src_endpoint_index];
       auto queue_info = BuildQueueInfo(*endpoint, model_instance_name);
+      GE_CHK_STATUS_RET(AdjustDequeueDevice(queue_info, src_endpoint_indices), "Failed to adjust dequeue device");
       queue_info.name = GetEndpointFullName(queue_info, model_queue_id);
       relation_dst_to_src_[queue_info.name].emplace(src_endpoint_index);
       dst_endpoint_groups[model_queue_id].emplace_back(std::move(queue_info));
@@ -931,6 +937,93 @@ Status DeployPlannerBase::ResolveModelInputs(const std::string &model_instance_n
              src_endpoint.model_instance_name.c_str(), model_endpoint_info.model_name.c_str(), model_queue_id.id,
              submodel_info.device_info.GetDesc().c_str(), model_queue_id.invoke_key.c_str());
     }
+  }
+  return SUCCESS;
+}
+
+Status DeployPlannerBase::AdjustDequeueDevice(DeployPlan::QueueInfo &dst_endpoint,
+                                              const std::vector<int32_t> &src_endpoint_indices) {
+  if (!dst_endpoint.device_info.WithProxy()) {
+    return SUCCESS;
+  }
+
+  // prioritizing the use of local queues
+  if (dst_endpoint.device_info.SupportFlowgw()) {
+    return SUCCESS;
+  }
+
+  std::map<DeployPlan::DeviceInfo, size_t> local_device_used;
+  for (auto src_endpoint_index : src_endpoint_indices) {
+    const auto &src_endpoint = deploy_plan_.queues_[static_cast<size_t>(src_endpoint_index)];
+    if (src_endpoint.device_info.GetNodeId() == dst_endpoint.device_info.GetNodeId()) {
+      local_device_used[src_endpoint.device_info]++;
+    }
+  }
+
+  // The fault recovery scenario relies on overloading devices with multiple instances, use overloaded devices
+  if ((!IsMultiDeployed(dst_endpoint.model_instance_name)) &&
+      (local_device_used.size() == 1U) &&
+      (local_device_used.begin()->first.GetType() == static_cast<int32_t>(NPU))) {
+    GELOGI("Adjust queue[%s] device from [%s] to [%s]",
+           dst_endpoint.name.c_str(),
+           dst_endpoint.device_info.GetDesc().c_str(), local_device_used.begin()->first.GetDesc().c_str());
+    dst_endpoint.device_info = local_device_used.begin()->first;
+    return SUCCESS;
+  }
+
+  // no flowgw use proxy queue default
+  dst_endpoint.device_info = dst_endpoint.device_info.ProxyDevice();
+  return SUCCESS;
+}
+
+Status DeployPlannerBase::AdjustEnqueueDevice(
+    DeployPlan::QueueInfo &src_endpoint,
+    const std::map<ModelQueueIndex, std::vector<DeployPlan::QueueInfo>> &dst_endpoints) {
+  if (!src_endpoint.device_info.WithProxy()) {
+    return SUCCESS;
+  }
+
+  // prioritizing the use of local queues
+  if (src_endpoint.device_info.SupportFlowgw()) {
+    return SUCCESS;
+  }
+
+  std::map<DeployPlan::DeviceInfo, size_t> local_device_used;
+  for (const auto &dst_loc_and_queue_info : dst_endpoints) {
+    for (const auto &dst_queue_info : dst_loc_and_queue_info.second) {
+      if (src_endpoint.device_info.GetNodeId() == dst_queue_info.device_info.GetNodeId()) {
+        local_device_used[dst_queue_info.device_info]++;
+      }
+    }
+  }
+
+  // The fault recovery scenario relies on overloading devices with multiple instances, use overloaded devices
+  if ((!IsMultiDeployed(src_endpoint.model_instance_name)) &&
+      (local_device_used.size() == 1U) &&
+      (local_device_used.begin()->first.GetType() == static_cast<int32_t>(NPU))) {
+    GELOGI("Adjust queue[%s] device from [%s] to [%s]",
+           src_endpoint.name.c_str(),
+           src_endpoint.device_info.GetDesc().c_str(), local_device_used.begin()->first.GetDesc().c_str());
+    src_endpoint.device_info = local_device_used.begin()->first;
+    return SUCCESS;
+  }
+
+  // no flowgw use proxy queue default
+  src_endpoint.device_info = src_endpoint.device_info.ProxyDevice();
+  return SUCCESS;
+}
+
+Status DeployPlannerBase::AdjustEnqueueDevices() {
+  for (const auto &endpoint_pair : endpoint_pairs_) {
+    const auto src_endpoint_idx = endpoint_pair.first;
+    auto &src_endpoint = deploy_plan_.queues_[src_endpoint_idx];
+    GE_CHK_STATUS_RET(AdjustEnqueueDevice(src_endpoint, endpoint_pair.second), "Failed to adjust enqueue device");
+  }
+
+  for (const auto &endpoint_pair : deploy_plan_.dynamic_sched_plan_.endpoint_pairs_) {
+    const auto src_endpoint_idx = endpoint_pair.first;
+    auto &src_endpoint = deploy_plan_.queues_[src_endpoint_idx];
+    GE_CHK_STATUS_RET(AdjustEnqueueDevice(src_endpoint, endpoint_pair.second), "Failed to adjust dynamic enqueue device");
   }
   return SUCCESS;
 }
@@ -1256,9 +1349,7 @@ Status DeployPlannerBase::PrepareDiffNodeRelation(const int32_t src_endpoint_idx
   auto dst_queue_index = dst_endpoint_idx;
   if (src_queue_info.device_info.WithProxy()) {
     auto proxy_queue_info = queue_info;
-    proxy_queue_info.device_info = DeployPlan::DeviceInfo(static_cast<int32_t>(NPU),
-                                                          src_queue_info.device_info.GetNodeId(),
-                                                          src_queue_info.device_info.GetProxyDeviceId());
+    proxy_queue_info.device_info = src_queue_info.device_info.ProxyDevice();
     int32_t mapping_index = 0;
     GE_CHK_STATUS_RET(GetOrCreateMappingEntry(src_endpoint_idx, proxy_queue_info, mapping_index),
                       "Failed to create mapping entity.");
@@ -1289,9 +1380,7 @@ Status DeployPlannerBase::PrepareDiffNodeRelation(const int32_t src_endpoint_idx
 
   auto dst_queue_info = queue_info;
   if (queue_info.device_info.WithProxy()) {
-    dst_queue_info.device_info = DeployPlan::DeviceInfo(static_cast<int32_t>(NPU),
-                                                        queue_info.device_info.GetNodeId(),
-                                                        queue_info.device_info.GetProxyDeviceId());
+    dst_queue_info.device_info = queue_info.device_info.ProxyDevice();
   }
 
   std::pair<int32_t, int32_t> tag_pair;
@@ -1348,6 +1437,8 @@ Status DeployPlannerBase::PrepareSameNodeRelation(const int32_t src_endpoint_idx
            dst_endpoint_idx, ToEndpointDesc(dst_endpoint_idx).c_str(),
            model_queue_loc.model_name.c_str(), model_queue_loc.id);
   } else if (queue_info.device_info.WithProxy()) {
+    // src in device, route must sched by dev flowgw,
+    // because one to multi relationships need to be scheduled by the same flowgw
     int32_t mapping_index = 0;
     GE_CHK_STATUS_RET(GetOrCreateMappingEntry(dst_endpoint_idx, src_queue_info, mapping_index),
                       "Failed to create mapping entity.");
@@ -1631,10 +1722,7 @@ DeployPlan::QueueInfo DeployPlannerBase::BuildQueueInfo(const Endpoint &queue_de
   } else if (QueueNodeUtils::GetIsStatus(queue_def)) {
     // all status queue use device queue
     if (queue_info.device_info.WithProxy()) {
-      auto device_info = DeployPlan::DeviceInfo(static_cast<int32_t>(NPU),
-                                                queue_info.device_info.GetNodeId(),
-                                                queue_info.device_info.GetProxyDeviceId());
-      queue_info.device_info = device_info;
+      queue_info.device_info = queue_info.device_info.ProxyDevice();
     }
     queue_info.queue_action = DeployPlan::QueueAction::kStatus;
   } else if (QueueNodeUtils::GetIsSched(queue_def)) {
@@ -1863,7 +1951,7 @@ std::string DeployPlannerBase::GenShortName(const std::string &name) {
 std::string DeployPlannerBase::GetEndpointFullName(const DeployPlan::QueueInfo &endpoint_info,
                                                    const ModelQueueIndex &model_queue_index) {
   std::stringstream ss;
-  ss << model_queue_index.model_name << ":" << model_queue_index.id << "_FROM_" << endpoint_info.name << "@"
+  ss << endpoint_info.model_instance_name << ":" << model_queue_index.id << "_FROM_" << endpoint_info.name << "@"
      << endpoint_info.device_info.GetDesc() << "_T" << std::to_string(plan_id_gen_);
   const auto &name = ss.str();
   if (name.length() <= kMaxQueueNameLen) {
@@ -2306,6 +2394,7 @@ Status DeployPlannerBase::ResolveModelDynamicInputs(const std::string &model_ins
       const auto &src_endpoint = deploy_plan_.queues_[static_cast<size_t>(src_endpoint_index)];
       auto &dst_endpoint_groups = deploy_plan_.dynamic_sched_plan_.endpoint_pairs_[src_endpoint_index];
       auto queue_info = BuildQueueInfo(*endpoint, model_instance_name);
+      GE_CHK_STATUS_RET(AdjustDequeueDevice(queue_info, src_endpoint_indices), "Failed to adjust dequeue device");
       queue_info.name = GetEndpointFullName(queue_info, model_queue_id);
       relation_dst_to_src_[queue_info.name].emplace(src_endpoint_index);
       dst_endpoint_groups[model_queue_id].emplace_back(std::move(queue_info));
@@ -2417,9 +2506,7 @@ Status DeployPlannerBase::BindDynamicSchedHostQueue(const DeployPlan::DeviceInfo
                                                     int32_t &dst_endpoint_idx) {
   if (src_device_info.WithProxy()) {
     auto src_proxy_queue_info = deploy_plan_.queues_[src_endpoint_idx];
-    src_proxy_queue_info.device_info = DeployPlan::DeviceInfo(static_cast<int32_t>(NPU),
-                                                              src_device_info.GetNodeId(),
-                                                              src_device_info.GetProxyDeviceId());
+    src_proxy_queue_info.device_info = src_device_info.ProxyDevice();
     int32_t proxy_index = -1;
     GE_CHK_STATUS_RET_NOLOG(CreateEndpointInfo(src_proxy_queue_info, proxy_index));
     deploy_plan_.queue_bindings_.emplace_back(src_endpoint_idx, proxy_index);
@@ -2430,9 +2517,7 @@ Status DeployPlannerBase::BindDynamicSchedHostQueue(const DeployPlan::DeviceInfo
   }
   if (dst_device_info.WithProxy()) {
     auto dst_proxy_queue_info = deploy_plan_.queues_[dst_endpoint_idx];
-    dst_proxy_queue_info.device_info = DeployPlan::DeviceInfo(static_cast<int32_t>(NPU),
-                                                              dst_device_info.GetNodeId(),
-                                                              dst_device_info.GetProxyDeviceId());
+    dst_proxy_queue_info.device_info = dst_device_info.ProxyDevice();
     entry_info.device_info = dst_proxy_queue_info.device_info;
     int32_t proxy_index = -1;
     GE_CHK_STATUS_RET_NOLOG(CreateEndpointInfo(dst_proxy_queue_info, proxy_index));

@@ -23,7 +23,6 @@
 #include "common/fake_node_helper.h"
 #include "core/model_v2_executor_unittest.h"
 #include "stub/gert_runtime_stub.h"
-#include "subscriber/profiler/cann_profiler.h"
 #include "runtime/model_v2_executor.h"
 #include "hybrid/executor/hybrid_model_rt_v2_executor.h"
 #include "lowering/model_converter.h"
@@ -181,44 +180,6 @@ void TestReportTaskMemory() {
 }
 }  // namespace
 
-TEST_F(CannProfilerUT, SetEnableType_Ok_SingleType) {
-  auto profiler = std::make_unique<CannProfiler>(nullptr);
-  ASSERT_NE(profiler, nullptr);
-  GlobalProfilingWrapper::GetInstance()->SetEnableFlags(
-      BuiltInSubscriberUtil::BuildEnableFlags<ProfilingType>({ProfilingType::kDevice}));
-  EXPECT_FALSE(profiler->IsEnabled(ProfilingType::kCannHost));
-  EXPECT_TRUE(profiler->IsEnabled(ProfilingType::kDevice));
-  GlobalProfilingWrapper::GetInstance()->SetEnableFlags(
-      BuiltInSubscriberUtil::BuildEnableFlags<ProfilingType>({ProfilingType::kCannHost}));
-  EXPECT_TRUE(profiler->IsEnabled(ProfilingType::kCannHost));
-  EXPECT_FALSE(profiler->IsEnabled(ProfilingType::kDevice));
-}
-
-TEST_F(CannProfilerUT, SetEnableType_Ok_AllType) {
-  auto profiler = std::make_unique<CannProfiler>(nullptr);
-  ASSERT_NE(profiler, nullptr);
-  GlobalProfilingWrapper::GetInstance()->SetEnableFlags(0UL);
-  EXPECT_FALSE(profiler->IsEnabled(ProfilingType::kCannHost));
-  EXPECT_FALSE(profiler->IsEnabled(ProfilingType::kDevice));
-  GlobalProfilingWrapper::GetInstance()->SetEnableFlags(
-      BuiltInSubscriberUtil::BuildEnableFlags<ProfilingType>({ProfilingType::kAll}));
-  EXPECT_TRUE(profiler->IsEnabled(ProfilingType::kCannHost));
-  EXPECT_TRUE(profiler->IsEnabled(ProfilingType::kDevice));
-}
-
-TEST_F(CannProfilerUT, SetEnableType_Failed_OutofBounds) {
-  auto profiler = std::make_unique<CannProfiler>(nullptr);
-  ASSERT_NE(profiler, nullptr);
-  GlobalProfilingWrapper::GetInstance()->SetEnableFlags(
-      BuiltInSubscriberUtil::BuildEnableFlags<ProfilingType>({ProfilingType::kAll}));
-  EXPECT_TRUE(profiler->IsEnabled(ProfilingType::kCannHost));
-  EXPECT_TRUE(profiler->IsEnabled(ProfilingType::kDevice));
-
-  // out of bounds
-  EXPECT_FALSE(profiler->IsEnabled(ProfilingType::kNum));
-  EXPECT_FALSE(profiler->IsEnabled(ProfilingType::kAll));
-}
-
 TEST_F(CannProfilerUT, InitCannHost_Ok) {
   ge::diagnoseSwitch::EnableProfiling({ProfilingType::kCannHost});
   GertRuntimeStub stub;
@@ -250,13 +211,7 @@ TEST_F(CannProfilerUT, InitCannDevice_Ok) {
                               outputs.size()),
             ge::GRAPH_SUCCESS);
   ASSERT_EQ(executor->UnLoad(), ge::GRAPH_SUCCESS);
-  auto profiler =
-      executor->GetSubscribers().MutableBuiltInSubscriber<CannProfilerV2>(BuiltInSubscriberType::kCannProfilerV2);
-  EXPECT_TRUE(profiler->is_device_prof_inited_);
-  auto profiler_v1 = std::unique_ptr<CannProfiler>(new (std::nothrow) CannProfiler(profiler->GetExtendInfo()));
   ge::diagnoseSwitch::EnableProfiling({ProfilingType::kDevice});
-  profiler_v1->Init();
-  EXPECT_TRUE(profiler_v1->is_device_prof_inited_);
   rtStreamDestroy(stream);
 }
 

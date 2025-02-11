@@ -16,6 +16,9 @@
 #include "common/flow_graph_manager.h"
 #include "common/link_manager.h"
 #include "common/llm_utils.h"
+#include "v2/common.h"
+#include "v2/cache_manager.h"
+#include "runtime/rt.h"
 
 namespace llm {
 template<typename T>
@@ -51,7 +54,8 @@ class LlmWorker {
   void Finalize();
 
   ge::Status LoadFlowFuncs(const FlowNodeDef &flow_node_def,
-                           const std::map<ge::AscendString, ge::AscendString> &options);
+                           const std::map<ge::AscendString, ge::AscendString> &options,
+                           const std::vector<int32_t> &device_ids);
 
   ge::Status RunFlowFunc(FlowFuncType flow_func_type,
                          size_t flow_func_index,
@@ -106,7 +110,8 @@ class LlmFlowService {
   LlmFlowService(const std::string &role, bool enable_switch_role, uint64_t cluster_id);
   ~LlmFlowService() = default;
 
-  ge::Status Initialize(const std::map<ge::AscendString, ge::AscendString> &options);
+  ge::Status Initialize(const std::map<ge::AscendString, ge::AscendString> &options,
+                        const std::vector<int32_t> &device_ids);
   void Finalize();
 
   ge::Status InitializeUdf() const;
@@ -121,6 +126,12 @@ class LlmFlowService {
                        uint32_t num_tensors) const;
   ge::Status TransferCache(const TransferCacheConfig &transfer_cache_config,
                            const TransferBlockConfig &transfer_block_config) const;
+  ge::Status SwapBlocks(const Cache &src, const Cache &dst, const SwapBlockParam &swap_param,
+                        const std::vector<int32_t> &device_ids);
+  ge::Status CopyCache(const CacheEntry &src_cache_entry,
+                       const CacheEntry &dst_cache_entry,
+                       const CopyCacheParam &copy_cache_param,
+                       const std::vector<int32_t> &device_ids);
   ge::Status CopyCache(const CopyCacheParam &copy_cache_param) const;
   ge::Status GetCacheTensors(int64_t cache_id,
                              std::vector<ge::Tensor> &outputs,
@@ -193,6 +204,8 @@ class LlmFlowService {
   SpmdLinkManager link_manager_;
   int32_t sync_kv_wait_time_ = 1000;
   mutable std::mutex get_cache_mu_;
+  llm::CacheManager cache_manager_;
+  std::vector<int32_t> device_ids_;
 };
 }  // namespace llm
 #endif  // AIR_RUNTIME_LLM_ENGINE_COMMON_LLM_FLOW_SERVICE_H

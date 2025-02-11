@@ -23,7 +23,6 @@
 #include "common/fake_node_helper.h"
 #include "runtime/fast_v2/core/model_v2_executor_unittest.h"
 #include "stub/gert_runtime_stub.h"
-#include "subscriber/profiler/cann_profiler.h"
 #include "runtime/model_v2_executor.h"
 #include "hybrid/executor/hybrid_model_rt_v2_executor.h"
 #include "lowering/model_converter.h"

@@ -17,8 +17,6 @@
 #include "common/ge_common/string_util.h"
 #include "common/helper/model_helper.h"
 #include "framework/common/debug/ge_log.h"
-#include "framework/pne/flow_model.h"
-#include "framework/pne/flow_model_helper.h"
 #include "framework/common/util.h"
 #include "graph/utils/graph_utils.h"
 #include "graph/utils/tensor_adapter.h"
@@ -735,16 +733,61 @@ ge::Status LLMUtils::IpToInt(const std::string &ip, uint32_t &ip_int) {
   return ge::SUCCESS;
 }
 
+ge::Status LLMUtils::ParseDeviceId(const std::map<ge::AscendString, ge::AscendString> &options,
+                                   std::vector<int32_t> &device_ids, const char *option) {
+  const auto it = options.find(option);
+  if (it == options.end()) {
+    GELOGW("%s is not set, default value is 0.", option);
+    return ge::SUCCESS;
+  }
+  GE_CHK_BOOL_RET_STATUS(it->second.GetLength() > 0UL, ge::LLM_PARAM_INVALID, "option %s can not be empty.", option);
+  const auto items = ge::StringUtils::Split(it->second.GetString(), ';');
+  GE_CHK_BOOL_RET_STATUS(!items.empty(), ge::LLM_PARAM_INVALID, "option %s can not be empty.", option);
+  for (const auto &item : items) {
+    int32_t device_id = -1;
+    GE_CHK_STATUS_RET(llm::LLMUtils::ToNumber(item, device_id),
+                      "%s:%s is invalid, it should be composed of numbers, separated by semicolons.", option,
+                      it->second.GetString());
+    GE_CHK_BOOL_RET_STATUS(device_id >= 0, ge::LLM_PARAM_INVALID, "Invalid device_id: %s", it->second.GetString());
+    GELOGI("Parse device success, device_id = %d", device_id);
+    device_ids.emplace_back(device_id);
+  }
+  return ge::SUCCESS;
+}
+
 ge::Status LLMUtils::GenerateClusterInfo(uint64_t cluster_id,
                                          bool need_listen_ip,
+                                         size_t device_num,
                                          std::map<ge::AscendString, ge::AscendString> &options) {
   std::stringstream ss;
-  ss << "{\"cluster_id\": " << cluster_id << R"(, "logic_device_id": ["0:0:0:0"])";
+  ss << "{\"cluster_id\": " << cluster_id << ", \"logic_device_id\": [";
+  for (size_t i = 0; i < device_num; ++i) {
+    ss << "\"0:0:" << i <<":0\"";
+    if (i != (device_num - 1U)) {
+      ss << ", ";
+    }
+  }
+  ss << "]";
   if (need_listen_ip) {
-    uint32_t ip = 0;
-    uint32_t port = 0;
-    GE_CHK_STATUS_RET(ParseListenIpInfo(options, ip, port), "Failed to parse listen ip info");
-    ss << R"(, "listen_ip_info": [{"ip": )" << ip << ", \"port\": " << port << "}]";
+    auto it = options.find(llm_datadist::OPTION_LISTEN_IP_INFO);
+    GE_CHK_BOOL_RET_STATUS(it != options.cend(), ge::LLM_PARAM_INVALID, "option llm.ListenIpInfo not set");
+    GELOGI("Option %s = %s", llm_datadist::OPTION_LISTEN_IP_INFO, it->second.GetString());
+    const auto ip_infos = ge::StringUtils::Split(it->second.GetString(), ';');
+    GE_CHK_BOOL_RET_STATUS(ip_infos.size() == device_num, ge::LLM_PARAM_INVALID,
+                           "ip info num:%zu in llm.ListenIpInfo is not equal to device num:%zu", ip_infos.size(),
+                           device_num);
+    ss << ", \"listen_ip_info\": [";
+    for (size_t i = 0; i < ip_infos.size(); ++i) {
+      const auto &ip_info = ip_infos[i];
+      uint32_t ip = 0;
+      uint32_t port = 0;
+      GE_CHK_STATUS_RET(ParseListenIpInfo(ip_info, ip, port), "Failed to parse listen ip info");
+      ss << "{\"ip\": " << ip << ", \"port\": " << port << "}";
+      if (i != (device_num - 1)) {
+        ss << ", ";
+      }
+    }
+    ss << "]";
   }
   ss << "}";
   const auto &cluster_config = ss.str();
@@ -756,29 +799,39 @@ ge::Status LLMUtils::GenerateClusterInfo(uint64_t cluster_id,
 ge::Status LLMUtils::ParseListenIpInfo(const map<ge::AscendString, ge::AscendString> &options,
                                        uint32_t &ip_int,
                                        uint32_t &port) {
-  constexpr size_t kValidItemNum = 2U;
   auto it = options.find(llm_datadist::OPTION_LISTEN_IP_INFO);
   GE_CHK_BOOL_RET_STATUS(it != options.cend(), ge::LLM_PARAM_INVALID, "option llm.ListenIpInfo not set");
   GELOGI("Option %s = %s", llm_datadist::OPTION_LISTEN_IP_INFO, it->second.GetString());
-  const auto ip_and_port = ge::StringUtils::Split(it->second.GetString(), ':');
-  GE_CHK_BOOL_RET_STATUS(ip_and_port.size() == kValidItemNum,
-                         ge::LLM_PARAM_INVALID,
-                         "llm.ListenIpInfo is invalid: %s, expect ${ip}:${port}",
-                         it->second.GetString());
-  GE_CHK_STATUS_RET(IpToInt(ip_and_port.front(), ip_int), "IP is invalid: %s, option_val = %s",
-                    ip_and_port[0].c_str(), it->second.GetString());
+  std::string option_str(it->second.GetString());
+  GE_CHK_STATUS_RET(ParseListenIpInfo(option_str, ip_int, port));
+  return ge::SUCCESS;
+}
+
+ge::Status LLMUtils::ParseListenIpInfo(const std::string &option, uint32_t &ip_int, uint32_t &port) {
+  constexpr size_t kValidItemNum = 2U;
+  const auto ip_and_port = ge::StringUtils::Split(option, ':');
+  GE_CHK_BOOL_RET_STATUS(ip_and_port.size() == kValidItemNum, ge::LLM_PARAM_INVALID,
+                         "llm.ListenIpInfo is invalid: %s, expect ${ip}:${port}", option.c_str());
+  GE_CHK_STATUS_RET(IpToInt(ip_and_port.front(), ip_int), "IP is invalid: %s, option_val = %s", ip_and_port[0].c_str(),
+                    option.c_str());
   int64_t port_val = -1;
-  GE_CHK_STATUS_RET(ToNumber(ip_and_port.back(), port_val),
-                    "port is invalid: %s, option_val = %s",
-                    ip_and_port[1].c_str(), it->second.GetString());
-  GE_CHK_BOOL_RET_STATUS((port_val >= 0) && (port_val <= UINT32_MAX),
-                         ge::LLM_PARAM_INVALID,
-                         "port is invalid: %s, option_val = %s", ip_and_port[1].c_str(), it->second.GetString());
+  GE_CHK_STATUS_RET(ToNumber(ip_and_port.back(), port_val), "port is invalid: %s, option_val = %s",
+                    ip_and_port[1].c_str(), option.c_str());
+  GE_CHK_BOOL_RET_STATUS((port_val >= 0) && (port_val <= UINT32_MAX), ge::LLM_PARAM_INVALID,
+                         "port is invalid: %s, option_val = %s", ip_and_port[1].c_str(), option.c_str());
   port = static_cast<uint32_t>(port_val);
   return ge::SUCCESS;
 }
 
-std::string LLMUtils::GenerateNumaConfig(int32_t device_id) {
+std::string LLMUtils::GenerateNumaConfig(std::vector<int32_t> &device_ids) {
+  std::stringstream ss;
+  for (size_t i = 0; i < device_ids.size(); ++i) {
+    const auto &device_id = device_ids[i];
+    ss << "{\"item_id\":" << device_id << ", \"device_id\":" << device_id << R"(, "ipaddr": "192.168.0.1"})";
+    if (i != (device_ids.size() - 1)) {
+      ss << ", ";
+    }
+  }
   const auto numa_config_template = R"(
 {
   "cluster": [
@@ -791,14 +844,10 @@ std::string LLMUtils::GenerateNumaConfig(int32_t device_id) {
           "port": -1,
           "is_local": true,
           "data_panel": {
-            "avail_ports": "65534~65535"
+            "avail_ports": "65000~65535"
           },
           "item_list": [
-            {
-              "item_id": DEVICE_ID,
-              "device_id": DEVICE_ID,
-              "ipaddr": "192.168.0.1"
-            }
+            ITEM_LISTS
           ]
         }
       ]
@@ -823,7 +872,7 @@ std::string LLMUtils::GenerateNumaConfig(int32_t device_id) {
 }
 )";
 
-  return ge::StringUtils::ReplaceAll(numa_config_template, "DEVICE_ID", std::to_string(device_id));
+  return ge::StringUtils::ReplaceAll(numa_config_template, "ITEM_LISTS", ss.str());
 }
 
 TemporaryRtContext::TemporaryRtContext(rtContext_t context) {

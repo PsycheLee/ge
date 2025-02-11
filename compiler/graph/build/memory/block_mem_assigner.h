@@ -260,6 +260,7 @@ class MemoryBlock {
         post_reuse_flag_(true),
         is_fixed_addr_prior_(false),
         diff_stream_prior_(false),
+        used_by_diff_streams_(false),
         block_size_(block_size),
         head_offset_(0U),
         tail_offset_(0U),
@@ -490,6 +491,7 @@ class MemoryBlock {
   bool post_reuse_flag_;
   bool is_fixed_addr_prior_;
   bool diff_stream_prior_;
+  bool used_by_diff_streams_;
  private:
   size_t block_size_;
   std::vector<size_t> real_size_list_;
