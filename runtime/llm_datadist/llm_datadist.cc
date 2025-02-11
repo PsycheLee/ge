@@ -86,7 +86,6 @@ class LLMDataDist::Impl {
   std::mutex mutex_;
   std::unique_ptr<LlmFlowService> llm_flow_service_;
   std::unique_ptr<CacheEngine> cache_engine_;
-  std::unique_ptr<OfflineModelManager> offline_model_manager_;
 };
 
 ge::Status LLMDataDist::Impl::LLMDataDistInitialize(const std::map<ge::AscendString, ge::AscendString> &options) {
@@ -133,8 +132,8 @@ ge::Status LLMDataDist::Impl::AddLLMModel(
     const map<ge::AscendString, ge::AscendString> &options, uint64_t &model_id) {
   std::lock_guard<std::mutex> lock(mutex_);
   // case1. already initialized, load model
-  if (offline_model_manager_ != nullptr) {
-    GE_CHK_STATUS_RET(offline_model_manager_->LoadModel(model_id_, model_buffer_datas, options),
+  if (llm_flow_service_ != nullptr) {
+    GE_CHK_STATUS_RET(llm_flow_service_->LoadModel(model_id_, model_buffer_datas, options),
                       "Failed to load model");
     model_id = model_id_++;
     return ge::SUCCESS;
@@ -282,8 +281,6 @@ ge::Status LLMDataDist::Impl::InitFlowService(const std::map<ge::AscendString, g
 
   cache_engine_ = ge::MakeUnique<CacheEngine>(llm_flow_service_.get());
   GE_CHECK_NOTNULL(cache_engine_);
-  offline_model_manager_ = ge::MakeUnique<OfflineModelManager>(cluster_id_, options);
-  GE_CHECK_NOTNULL(offline_model_manager_);
   for (size_t i = 0U; i < pending_model_buffer_datas_.size(); ++i) {
     auto &model_define = pending_model_buffer_datas_[i];
     auto &model_options = model_options_[i];
@@ -291,7 +288,7 @@ ge::Status LLMDataDist::Impl::InitFlowService(const std::map<ge::AscendString, g
     if ((!model_define.empty()) ||
         (model_options.find(LLM_OPTION_OM_CACHE_PATH) != model_options.cend())) {
       const auto model_id = static_cast<uint32_t>(i);
-      GE_CHK_STATUS_RET(offline_model_manager_->LoadModel(model_id, model_define, model_options),
+      GE_CHK_STATUS_RET(llm_flow_service_->LoadModel(model_id, model_define, model_options),
                         "Failed to load model, model_index = %zu", i);
       GELOGI("offline models loaded successfully, model_index = %zu", i);
     }

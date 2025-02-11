@@ -258,6 +258,7 @@ ge::Status LlmFlowService::Initialize(const std::map<ge::AscendString, ge::Ascen
     worker.SetTimeout(wait_time_info.sync_kv_wait_time);
   }
   cache_manager_.InitCopyStreams(device_ids_.size());
+  offline_model_manager_ = ge::MakeUnique<OfflineModelManager>(cluster_id_, options);
   return ge::SUCCESS;
 }
 
@@ -975,6 +976,8 @@ ge::Status SpmdLinkManager::FetchOutputs(const uint32_t graph_id,
       ge::DataFlowInfo flow_info;
       std::vector<ge::Tensor> one_outputs;
       auto fetch_timeout = static_cast<int32_t>(timeout / kMillsToMicros);
+      GE_CHK_BOOL_RET_STATUS(fetch_timeout >= 1, ge::LLM_WAIT_PROC_TIMEOUT, "fetch_timeout:%d is smaller than one.",
+                             fetch_timeout);
       auto ret = all_ge_apis_[i]->FetchDataFlowGraph(graph_id, indices, one_outputs, flow_info, fetch_timeout);
       GE_CHK_BOOL_RET_STATUS(ret != RT_ERROR_TO_GE_STATUS(ACL_ERROR_GE_MODEL_EXECUTE_TIMEOUT), ge::LLM_WAIT_PROC_TIMEOUT,
                              "Fetch timeout.");
@@ -999,5 +1002,16 @@ ge::Status SpmdLinkManager::FetchOutputs(const uint32_t graph_id,
 
 void SpmdLinkManager::SetAllGeApis(const vector<GeApi *> &all_ge_apis) {
   all_ge_apis_ = all_ge_apis;
+}
+
+ge::Status LlmFlowService::LoadModel(uint32_t model_id, const std::vector<ge::ModelBufferData> &model_buffer_datas,
+                                     const std::map<ge::AscendString, ge::AscendString> &model_options) {
+  const auto ret = main_pool_
+                       .commit([this, model_id, &model_buffer_datas, &model_options]() -> ge::Status {
+                         return offline_model_manager_->LoadModel(model_id, model_buffer_datas, model_options);
+                       })
+                       .get();
+  GE_CHK_STATUS_RET(ret, "link clusters failed");
+  return ret;
 }
 }  // namespace llm
