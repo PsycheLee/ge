@@ -28,6 +28,7 @@ ge::NodePtr BuildAtomicNode(const ge::NodePtr &origin_node, const bg::AtomicLowe
                             std::vector<bg::ValueHolderPtr> &output_clean_sizes,
                             std::vector<bg::DevMemValueHolderPtr> &output_clean_addrs, ge::ComputeGraphPtr &graph);
 bool NeedCheckEmptyOutput(const ge::NodePtr &node);
+bool IsAllTensorNotEmpty();
 bool IsSingleOpScene(const ge::NodePtr &node);
 DfxExeArg GetOpDfxExeArg(const ge::NodePtr &node);
 ge::Status AddDataNodeForAtomic(ge::ComputeGraphPtr &graph, ge::NodePtr &clean_node, size_t output_size);

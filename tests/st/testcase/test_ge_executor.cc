@@ -350,9 +350,12 @@ void BuildSampleGraph(ComputeGraphPtr &graph, uint32_t &mem_offset) {
   {
     const auto &no = graph->FindNode("cond/pow");
     EXPECT_TRUE(AttrUtils::SetListInt(no->GetOpDesc(), ATTR_NAME_OUTPUT_MEM_TYPE_LIST, { RT_MEMORY_L1 }));
+    EXPECT_TRUE(AttrUtils::SetStr(no->GetOpDesc(), ATTR_NAME_CUBE_VECTOR_CORE_TYPE, "MIX"));
+    EXPECT_TRUE(AttrUtils::SetInt(no->GetOpDesc(), "_task_ratio", 2));
     const auto &ni = graph->FindNode("cond/sub");
     EXPECT_TRUE(AttrUtils::SetListInt(ni->GetOpDesc(), ATTR_NAME_INPUT_MEM_TYPE_LIST, { RT_MEMORY_L1, RT_MEMORY_HBM }));
   }
+
   {
     const auto &no = graph->FindNode("Less_Cast");
     EXPECT_TRUE(AttrUtils::SetListInt(no->GetOpDesc(), ATTR_NAME_OUTPUT_MEM_TYPE_LIST, { RT_MEMORY_TS }));

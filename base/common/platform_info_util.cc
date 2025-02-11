@@ -64,7 +64,7 @@ std::string PlatformInfoUtil::ParseShortSocVersion(std::string &soc_version) {
     GELOGW("Initialize platform info failed. Soc version is: %s", soc_version.c_str());
     return default_value;
   }
-  if (fe::PlatformInfoManager::Instance().GetPlatformInfos(soc_version, platform_infos, optional_info) != 0) {
+  if (fe::PlatformInfoManager::GeInstance().GetPlatformInfos(soc_version, platform_infos, optional_info) != 0) {
     GELOGW("Unable to get platform infos. Soc version is: %s", soc_version.c_str());
     return default_value;
   }

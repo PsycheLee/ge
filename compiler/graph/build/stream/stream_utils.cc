@@ -66,22 +66,6 @@ Status StreamUtils::ConvertSubgraphs(const ComputeGraphPtr &graph, const Graph2S
   return SUCCESS;
 }
 
-std::map<std::string, EngineConfPtr> StreamUtils::ConvertEngineConfsFormat(
-    const std::map<std::string, SchedulerConf> &scheduler_confs) {
-  std::map<std::string, EngineConfPtr> engine_confs;
-  for (const auto &item : scheduler_confs) {
-    const SchedulerConf &scheduler = item.second;
-    for (const auto &engine_pair : scheduler.cal_engines) {
-      EngineConfPtr engine_conf = engine_pair.second;
-      if (engine_conf != nullptr) {
-        engine_confs[engine_pair.first] = engine_conf;
-        GELOGI("Add engine: %s.", engine_pair.first.c_str());
-      }
-    }
-  }
-  return engine_confs;
-}
-
 SubgraphPtr StreamUtils::GetTopPrioritySubgraph(const std::set<SubgraphPtr> &subgraphs) {
   if (subgraphs.empty()) {
     return nullptr;
@@ -111,7 +95,19 @@ std::map<std::string, EngineConfPtr> StreamUtils::GetEngineConfs() {
   }
   const auto &scheduler_confs = gelib->DNNEngineManagerObj().GetSchedulers();
   GELOGD("scheduler_confs size: %zu.", scheduler_confs.size());
-  return ConvertEngineConfsFormat(scheduler_confs);
+
+  std::map<std::string, EngineConfPtr> engine_confs;
+  for (const auto &item : scheduler_confs) {
+    const SchedulerConf &scheduler = item.second;
+    for (const auto &engine_pair : scheduler.cal_engines) {
+      EngineConfPtr engine_conf = engine_pair.second;
+      if (engine_conf != nullptr) {
+        engine_confs[engine_pair.first] = engine_conf;
+        GELOGI("Add engine: %s.", engine_pair.first.c_str());
+      }
+    }
+  }
+  return engine_confs;
 }
 
 const std::map<std::string, PriorityEnum> &StreamUtils::GetEnginePriority() {

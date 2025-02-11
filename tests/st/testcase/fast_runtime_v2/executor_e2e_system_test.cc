@@ -1768,4 +1768,53 @@ TEST_F(GraphExecutorWithKernelUnitTest, check_model_output_manager_not_null_succ
   graph = ShareGraph::BuildAddToUnSqueezeGraph();
   CheckModelOutputManagerIsNull(graph, 2);
 }
+
+TEST_F(GraphExecutorWithKernelUnitTest, Test_With_Empty_Tensor_Success) {
+  // build compute graph
+  auto graph = ShareGraph::BuildNoOpGraph();
+  ASSERT_NE(graph, nullptr);
+  graph->TopologicalSorting();
+  // convert to exe_graph
+  auto root_model = GeModelBuilder(graph).BuildGeRootModel();
+  auto global_data = GlobalDataFaker(root_model).FakeWithHandleAiCore("Add", false, false).Build();
+  ModelDescHolder model_desc_holder = ModelDescHolderFaker().Build();
+  model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry());
+  auto graph_convert = GraphConverter().SetModelDescHolder(&model_desc_holder);
+  auto exe_graph = graph_convert.ConvertComputeGraphToExecuteGraph(graph, global_data);
+  ASSERT_NE(exe_graph, nullptr);
+  ge::DumpGraph(exe_graph.get(), "NoOpGraphWithBgIf");
+  auto main_node = ExecuteGraphUtils::FindFirstNodeMatchType(exe_graph.get(), "Main");
+  ASSERT_NE(main_node, nullptr);
+  auto main_graph = FastNodeUtils::GetSubgraphFromNode(main_node, 0);
+  ASSERT_NE(main_graph, nullptr);
+  FastNode * check_shape_node = ExecuteGraphUtils::FindFirstNodeMatchType(main_graph, "CheckOutputShapesEmpty");
+  ASSERT_NE(check_shape_node, nullptr);
+}
+
+TEST_F(GraphExecutorWithKernelUnitTest, Test_No_Empty_Tensor_Success) {
+  const auto back_options = ge::GetThreadLocalContext().GetAllGraphOptions();
+  auto new_options = back_options;
+  new_options[ge::OPTION_ALL_TENSOR_NOT_EMPTY] = "1";
+  ge::GetThreadLocalContext().SetGraphOption(new_options);
+
+  // build compute graph
+  auto graph = ShareGraph::BuildNoOpGraph();
+  ASSERT_NE(graph, nullptr);
+  graph->TopologicalSorting();
+  // convert to exe_graph
+  auto root_model = GeModelBuilder(graph).BuildGeRootModel();
+  auto global_data = GlobalDataFaker(root_model).FakeWithHandleAiCore("Add", false, false).Build();
+  ModelDescHolder model_desc_holder = ModelDescHolderFaker().Build();
+  model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry());
+  auto graph_convert = GraphConverter().SetModelDescHolder(&model_desc_holder);
+  auto exe_graph = graph_convert.ConvertComputeGraphToExecuteGraph(graph, global_data);
+  ASSERT_NE(exe_graph, nullptr);
+  ge::DumpGraph(exe_graph.get(), "NoOpGraphWithBgIf");
+  auto main_node = ExecuteGraphUtils::FindFirstNodeMatchType(exe_graph.get(), "Main");
+  ASSERT_NE(main_node, nullptr);
+  auto main_graph = FastNodeUtils::GetSubgraphFromNode(main_node, 0);
+  ASSERT_NE(main_graph, nullptr);
+  FastNode * check_shape_node = ExecuteGraphUtils::FindFirstNodeMatchType(main_graph, "CheckOutputShapesEmpty");
+  ASSERT_EQ(check_shape_node, nullptr);
+}
 }  // namespace gert

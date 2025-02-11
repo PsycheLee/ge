@@ -716,9 +716,8 @@ TEST_F(UtestAssignAttachedStreamPass, Case3_With_SubGraph) {
   const auto graph = CreateGraph3();
   const auto graph2 = CreateGraph3("g2");
   const auto root_graph = CreateGraphWithSubgraphs({graph, graph2});
-  const std::map<std::string, SchedulerConf> scheduler_confs;
   const std::map<std::string, int32_t> max_parallel_num;
-  const auto &passes = MakeShared<LogicalStreamAllocator>(scheduler_confs, max_parallel_num);
+  const auto &passes = MakeShared<LogicalStreamAllocator>(max_parallel_num);
   EXPECT_NE(passes, nullptr);
   int64_t total_stream_num = 0;
   int64_t main_stream_num = 0;
@@ -927,9 +926,8 @@ TEST_F(UtestAssignAttachedStreamPass, Case3_With_SubGraph_V2) {
   const auto graph = CreateGraph3_V2();
   const auto graph2 = CreateGraph3_V2("g2");
   const auto root_graph = CreateGraphWithSubgraphs_V2({graph, graph2});
-  const std::map<std::string, SchedulerConf> scheduler_confs;
   const std::map<std::string, int32_t> max_parallel_num;
-  const auto &passes = MakeShared<LogicalStreamAllocator>(scheduler_confs, max_parallel_num);
+  const auto &passes = MakeShared<LogicalStreamAllocator>(max_parallel_num);
   EXPECT_NE(passes, nullptr);
   int64_t total_stream_num = 0;
   int64_t main_stream_num = 0;

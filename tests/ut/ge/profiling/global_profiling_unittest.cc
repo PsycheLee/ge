@@ -230,10 +230,9 @@ TEST_F(GlobalProfilingUT, ProfilerReport_BuildContextIdInfo_Ok) {
   std::vector<uint32_t> context_ids(100, 6);
   uint64_t prof_time = 1;
   std::vector<ContextIdInfoWrapper> infos{};
-  GlobalProfilingWrapper::BuildContextIdInfo(prof_time, context_ids, 999, "test", infos);
+  GlobalProfilingWrapper::BuildContextIdInfo(prof_time, context_ids, "test", infos);
   auto info = infos[0];
   EXPECT_EQ(info.context_id_info.dataLen, context_ids.size() * (sizeof(uint32_t) / sizeof(uint8_t)));
-  EXPECT_EQ(*reinterpret_cast<uint64_t *>(&info.context_id_info.data[0]), 999);
   EXPECT_EQ(*reinterpret_cast<uint32_t *>(&info.context_id_info.data[8]), kMaxContextIdNum);
   EXPECT_EQ(*reinterpret_cast<uint32_t *>(&info.context_id_info.data[12]), context_ids[0]);
   EXPECT_EQ(*reinterpret_cast<uint32_t *>(&info.context_id_info.data[16]), context_ids[1]);

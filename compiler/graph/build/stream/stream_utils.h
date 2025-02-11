@@ -44,9 +44,6 @@ class StreamUtils {
                                  const std::map<std::string, EngineConfPtr> &engine_confs,
                                  const std::map<std::string, int32_t> &max_parallel_num,
                                  std::vector<SubgraphPtr> &subgraphs);
-
-  static std::map<std::string, EngineConfPtr> ConvertEngineConfsFormat(
-      const std::map<std::string, SchedulerConf> &scheduler_confs);
   static SubgraphPtr GetTopPrioritySubgraph(const std::set<SubgraphPtr> &subgraphs);
   static std::map<std::string, EngineConfPtr> GetEngineConfs();
   static const std::map<std::string, PriorityEnum> &GetEnginePriority();

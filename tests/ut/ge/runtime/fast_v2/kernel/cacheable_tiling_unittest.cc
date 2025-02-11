@@ -14,6 +14,7 @@
 #include "register/kernel_registry.h"
 #include "kernel/tiling_cache.h"
 #include "graph/utils/math_util.h"
+#include "kernel/memory/caching_mem_allocator.h"
 
 namespace gert {
 namespace kernel {
@@ -258,6 +259,70 @@ TEST_F(CacheableTilingUt, PrepareCacheableTilingFwkData_Ok) {
   const auto cacheable_fwk_data = context->GetOutputPointer<CacheableTilingFwkData>(0UL);
   ASSERT_NE(cacheable_fwk_data, nullptr);
   EXPECT_EQ(cacheable_fwk_data->fwk_data.tiling_func, reinterpret_cast<void *>(StubTilingFuncSuccEmpty));
+}
+
+TEST_F(CacheableTilingUt, PrepareCacheableTilingFwkDataForDataDependency_Ok) {
+  uint64_t data_dependency = 10UL;
+  auto run_context =
+      KernelRunContextFaker()
+          .KernelIONum(2UL, 1UL)
+          .Inputs({reinterpret_cast<void *>(StubTilingFuncSuccEmpty), reinterpret_cast<void *>(data_dependency)})
+          .Build();
+  EXPECT_EQ(kf_prepare_cacheable_fwk_data->outputs_creator(nullptr, run_context), ge::GRAPH_SUCCESS);
+  EXPECT_EQ(kf_prepare_cacheable_fwk_data->run_func(run_context), ge::GRAPH_SUCCESS);
+  auto context = run_context.GetContext<KernelContext>();
+  const auto cacheable_fwk_data = context->GetOutputPointer<CacheableTilingFwkData>(0UL);
+  ASSERT_NE(cacheable_fwk_data, nullptr);
+  EXPECT_EQ(cacheable_fwk_data->data_dependency, data_dependency);
+}
+
+TEST_F(CacheableTilingUt, CacheableTiling_Ok_DataDependentTilingResultAddedAndFetched) {
+  auto allocator = memory::CachingMemAllocator::GetAllocator();
+  auto mem_block1 = allocator->Malloc(2 * 3 * 2);
+  auto mem_block2 = allocator->Malloc(3 * 4 * 2);
+  auto mem_block3 = allocator->Malloc(2 * 4 * 2);
+  // 准备输入输出Shape
+  gert::Tensor in_tensor1 = {{{2, 3}, {2, 3}}, {}, kOnHost, {}, const_cast<void *>(mem_block1->GetAddr())};
+  gert::Tensor in_tensor2 = {{{3, 4}, {3, 4}}, {}, kOnHost, {}, const_cast<void *>(mem_block2->GetAddr())};
+  gert::Tensor out_tensor = {{{2, 4}, {2, 4}}, {}, kOnHost, {}, const_cast<void *>(mem_block3->GetAddr())};
+  // 准备TilingCacheManager, 两次执行过程共享manager
+  std::unique_ptr<TilingCacheStrategy> cache_strategy(new (std::nothrow)
+                                                          TilingCacheLruStrategy(kCacheSizeUt, kEvictNumUt));
+  ASSERT_NE(cache_strategy, nullptr);
+  TilingFwkData fwk_data = {.tiling_func = reinterpret_cast<void *>(StubTilingFuncFail)};
+  CacheableTilingFwkData cacheable_fwk_data = {.fwk_data = fwk_data,
+                                               .tiling_cache_mgr = TilingCacheManager(std::move(cache_strategy)),
+                                               .data_dependency = 3UL};
+  const auto execute_kernel_and_check = [&](KernelRegistry::KernelFunc stub_func) {
+    const TilingFwkData fwk_data = {.tiling_func = reinterpret_cast<void *>(stub_func)};
+    cacheable_fwk_data.fwk_data = fwk_data;
+    auto td_output_holder = TilingData::CreateCap(1024UL);
+    auto run_context = KernelRunContextFaker()
+                           .NodeIoNum(2UL, 1UL)
+                           .IrInputNum(2UL)
+                           .KernelIONum(6UL, TilingContext::kOutputNum)
+                           .Inputs({&in_tensor1, &in_tensor2, &out_tensor, nullptr, nullptr, &cacheable_fwk_data})
+                           .Build();
+    run_context.value_holder[6UL + TilingContext::kOutputTilingData].Set(td_output_holder.get(), nullptr);
+    ASSERT_EQ(kf_cacheable_tiling->outputs_creator(nullptr, run_context), ge::GRAPH_SUCCESS);
+    ASSERT_EQ(kf_cacheable_tiling->run_func(run_context), ge::GRAPH_SUCCESS);
+    // tiling_func调用成功,缓存Tiling结果,其中workspace中缓存的是调用AlignWorkspaceSizes对齐后的结果
+    HashBuffer hash_buf;
+    hash_buf.AddParamToBuf(in_tensor1);
+    hash_buf.AddParamToBuf(in_tensor2);
+    const auto tiling_cache = cacheable_fwk_data.tiling_cache_mgr.TryFetchCache(hash_buf.GetTilingCacheKey());
+    ASSERT_NE(tiling_cache, nullptr);
+    CheckTilingValue(tiling_cache->GetTilingCacheValue());
+  };
+
+  // 第一次执行, 没有缓存, 调用TilingFunc
+  execute_kernel_and_check(StubTilingFuncSucc);
+  // 重置context中的TilingData, tiling_func无动作, 第二次执行命中缓存
+  execute_kernel_and_check(StubTilingFuncSuccEmpty);
+
+  mem_block1->Free();
+  mem_block2->Free();
+  mem_block3->Free();
 }
 }  // namespace kernel
 }  // namespace gert

@@ -43,7 +43,7 @@ class LlmCacheManagerSt(unittest.TestCase):
     def create_link(self):
         comm_id = self.llm_datadist.link("link", {3: 0, 2: 1}, '{"server_list":[{"device":[{}]}]}')
         self.assertEqual(comm_id, 1)
-        time.sleep(0.01)
+        time.sleep(0.1)
         ret = self.llm_datadist.query_register_mem_status(comm_id)
         self.assertEqual(ret, RegisterMemStatus.OK)
 

@@ -404,21 +404,21 @@ void GlobalProfilingWrapper::BuildApiInfo(const std::pair<uint64_t, uint64_t> &p
 }
 
 void GlobalProfilingWrapper::BuildContextIdInfo(const uint64_t prof_time, const std::vector<uint32_t> &context_ids,
-                                                const size_t op_name, const std::string &op_name_str,
-                                                std::vector<ContextIdInfoWrapper> &infos) {
+                                                const std::string &op_name, std::vector<ContextIdInfoWrapper> &infos) {
   const size_t index = context_ids.size() / kMaxContextIdNum;
+  const auto op_name_hash = MsprofGetHashId(op_name.c_str(), op_name.length());
   for (size_t i = 0UL; i < index; ++i) {
     ContextIdInfoWrapper info{};
-    info.op_name = op_name_str;
-    reinterpret_cast<MsprofContextIdInfo *>(info.context_id_info.data)->opName = op_name;
+    info.op_name = op_name;
+    reinterpret_cast<MsprofContextIdInfo *>(info.context_id_info.data)->opName = op_name_hash;
     BuildSingleContextIdInfo(prof_time, context_ids, i, kMaxContextIdNum, info.context_id_info);
     infos.emplace_back(info);
   }
 
   const size_t remain_index = context_ids.size() % kMaxContextIdNum;
   ContextIdInfoWrapper info{};
-  info.op_name = op_name_str;
-  reinterpret_cast<MsprofContextIdInfo *>(info.context_id_info.data)->opName = op_name;
+  info.op_name = op_name;
+  reinterpret_cast<MsprofContextIdInfo *>(info.context_id_info.data)->opName = op_name_hash;
   BuildSingleContextIdInfo(prof_time, context_ids, index, remain_index, info.context_id_info);
   infos.emplace_back(info);
 }
@@ -477,17 +477,14 @@ ge::Status GlobalProfilingWrapper::ReportTaskMemoryInfo(const std::string &model
     memory_info_data->addr = record_memory_info.addr;
     memory_info_data->totalAllocateMemory = record_memory_info.total_allocate_memory;
     memory_info_data->totalReserveMemory = record_memory_info.total_reserve_memory;
-    GELOGD("[ReportTaskMemoryInfo]Report memory info: node_id: %llu, "
+    GELOGD(
+        "[ReportTaskMemoryInfo]Report memory info: node_id: %llu, "
         "addr: %llu, size: %lld, total allocate size: %llu, total reserve size: %lld"
         "time stamp: %llu",
-        memory_info_data->nodeId, memory_info_data->addr,
-        memory_info_data->size,
-        memory_info_data->totalAllocateMemory,
-        memory_info_data->totalReserveMemory,
-        task_memory_info.timeStamp);
+        memory_info_data->nodeId, memory_info_data->addr, memory_info_data->size, memory_info_data->totalAllocateMemory,
+        memory_info_data->totalReserveMemory, task_memory_info.timeStamp);
     GE_ASSERT_MSPROF_OK(
-        MsprofReportAdditionalInfo(true, &task_memory_info,
-                                   static_cast<uint32_t>(sizeof(MsprofAdditionalInfo))));
+        MsprofReportAdditionalInfo(true, &task_memory_info, static_cast<uint32_t>(sizeof(MsprofAdditionalInfo))));
   }
   return ge::SUCCESS;
 }
@@ -633,8 +630,7 @@ void GlobalProfilingWrapper::BuildFusionOpInfo(const ProfFusionMemSize &mem_size
 }
 
 static ge::Status ReportOneLogicStreamInfo(const std::pair<uint32_t, std::set<uint32_t>> &ids_pair,
-                                           const uint64_t timestamp, const uint32_t tid,
-                                           const uint16_t aging_flag) {
+                                           const uint64_t timestamp, const uint32_t tid, const uint16_t aging_flag) {
   const size_t info_count = (ids_pair.second.size() + static_cast<size_t>(MSPROF_PHYSIC_STREAM_ID_MAX_NUM) - 1UL) /
                             static_cast<size_t>(MSPROF_PHYSIC_STREAM_ID_MAX_NUM);
   std::vector<MsprofAdditionalInfo> logic_stream_infos{info_count, MsprofAdditionalInfo{}};
@@ -661,7 +657,7 @@ static ge::Status ReportOneLogicStreamInfo(const std::pair<uint32_t, std::set<ui
           physic_stream_id[index * static_cast<size_t>(MSPROF_PHYSIC_STREAM_ID_MAX_NUM) + i];
     }
     GE_ASSERT_MSPROF_OK(MsprofReportAdditionalInfo(aging_flag, &logic_stream_info,
-                                                    static_cast<uint32_t>(sizeof(MsprofAdditionalInfo))));
+                                                   static_cast<uint32_t>(sizeof(MsprofAdditionalInfo))));
   }
   return ge::SUCCESS;
 };
@@ -735,7 +731,7 @@ void ProfilerRegistry::SaveRegistryType(const std::string &type, const bool laun
   }
 }
 
-ProfilerRegistry& ProfilerRegistry::GetInstance() {
+ProfilerRegistry &ProfilerRegistry::GetInstance() {
   static ProfilerRegistry prof_registry;
   return prof_registry;
 }

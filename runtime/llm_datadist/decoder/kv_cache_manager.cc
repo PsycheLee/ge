@@ -60,19 +60,9 @@ void KvCacheManager::Initialize(const std::vector<ModelDesc> &model_desces,
          ToString(batch_sizes_).c_str());
 }
 
-ge::Status KvCacheManager::PullKv(const LLMReq &llm_req, const int32_t timeout_in_ms, uint64_t model_id) {
-  const auto &paged_attention_options = all_paged_attention_options_[model_id];
-  if (paged_attention_options->enable) {
-    const auto ret = AllocateBlock(llm_req, model_id);
-    GE_CHK_STATUS_RET(ret, "Request[%lu] allocate block failed, ret = %u", llm_req.GetReqId());
-  }
-  const auto req_id = llm_req.GetReqId();
-  auto max_block_num_per_seq = static_cast<uint64_t>(std::ceil(
-      static_cast<ge::float32_t>(paged_attention_options->max_seq_len) / paged_attention_options->block_size));
-  uint64_t len = sizeof(PullKvReqInfo) + max_block_num_per_seq * sizeof(uint64_t);
-  PullKvReqInfo* sync_req_info = (PullKvReqInfo*)malloc(len);
-  GE_CHECK_NOTNULL(sync_req_info);
-  sync_req_info->req_id = req_id;
+void KvCacheManager::FillPullKvReqInfo(const LLMReq &llm_req, const int32_t timeout_in_ms, const uint64_t model_id,
+                                       PullKvReqInfo *sync_req_info) {
+  sync_req_info->req_id = llm_req.GetReqId();
   sync_req_info->model_id = model_id;
   sync_req_info->cache_id = -1;
   sync_req_info->batch_index = 0;
@@ -87,8 +77,27 @@ ge::Status KvCacheManager::PullKv(const LLMReq &llm_req, const int32_t timeout_i
   }
   sync_req_info->block_count = idx;
   sync_req_info->prompt_block_count = 0U;
+  sync_req_info->is_pull_with_offset = 0U;
+  sync_req_info->src_cache_offset = 0U;
+  sync_req_info->dst_cache_offset = 0U;
+}
+
+ge::Status KvCacheManager::PullKv(const LLMReq &llm_req, const int32_t timeout_in_ms, uint64_t model_id) {
+  const auto &paged_attention_options = all_paged_attention_options_[model_id];
+  if (paged_attention_options->enable) {
+    const auto ret = AllocateBlock(llm_req, model_id);
+    GE_CHK_STATUS_RET(ret, "Request[%lu] allocate block failed, ret = %u", llm_req.GetReqId());
+  }
+  const auto req_id = llm_req.GetReqId();
+  auto max_block_num_per_seq = static_cast<uint64_t>(std::ceil(
+      static_cast<ge::float32_t>(paged_attention_options->max_seq_len) / paged_attention_options->block_size));
+  uint64_t len = sizeof(PullKvReqInfo) + max_block_num_per_seq * sizeof(uint64_t);
+  PullKvReqInfo* sync_req_info = (PullKvReqInfo*)malloc(len);
+  GE_CHECK_NOTNULL(sync_req_info);
+  FillPullKvReqInfo(llm_req, timeout_in_ms, model_id, sync_req_info);
   pull_kv_inputs_.front().SetShapeDim(0U, static_cast<int64_t>(len));
   pull_kv_inputs_.front().SetData(ge::PtrToPtr<PullKvReqInfo, uint8_t>(sync_req_info), len);
+  ge::ScopeGuard guarder([&sync_req_info]() { free(sync_req_info); });
   GELOGD("Request[%lu] Feed push KV request start, prompt_cluster_id = %lu", req_id, llm_req.GetPromptClusterId());
   ge::DataFlowInfo data_flow_info;
   const auto tp_start = std::chrono::steady_clock::now();
@@ -97,7 +106,6 @@ ge::Status KvCacheManager::PullKv(const LLMReq &llm_req, const int32_t timeout_i
   GE_CHK_STATUS_RET(ret, "Request [%lu] Failed to feed push kv request, prompt_cluster_id = %lu",
                     req_id, llm_req.GetPromptClusterId());
 
-  ge::ScopeGuard guarder([&sync_req_info]() { free(sync_req_info); });
   const auto tp_feed_end = std::chrono::steady_clock::now();
   auto cost_in_us = std::chrono::duration_cast<std::chrono::microseconds>(tp_feed_end - tp_start);
   GEEVENT("[LlmPerf] Request [%lu] Feed PushKV ended, prompt_cluster_id = %lu, elapsed_us = %ld",

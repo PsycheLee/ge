@@ -67,7 +67,7 @@ class DumpManager {
   bool CheckHasNpuCollectPath() const;
   bool NeedDoDump(const DumpConfig &dump_config, DumpProperties &dump_properties);
   void SetDumpDebugConf(const DumpConfig &dump_config, DumpProperties &dump_properties);
-  bool SetL0ExceptionDump(const DumpConfig &dump_config) const;
+  bool SetExceptionDump(const DumpConfig &dump_config);
   Status SetDumpPath(const DumpConfig &dump_config, DumpProperties &dump_properties) const;
   Status SetNormalDumpConf(const DumpConfig &dump_config, DumpProperties &dump_properties);
   void SetDumpList(const DumpConfig &dump_config, DumpProperties &dump_properties) const;

@@ -38,6 +38,8 @@ class HashBuffer {
   HashBuffer();
   ~HashBuffer();
   void AddParamToBuf(const Shape &shape);
+  void AddParamToBuf(const Tensor &tensor);
+  void AddStorageShapeToBuf(const Shape &shape, const size_t &dim_num);
   TilingCacheKey GetTilingCacheKey() const;
 
  private:
@@ -96,8 +98,9 @@ class TilingCacheManager {
 
 class TilingCacheUtils {
  public:
+  static constexpr size_t kByteBitCount = 8U;
   static bool IsTilingCacheEnabled();
-  static bool IsOpSupportTilingCache(const ge::NodePtr &node, LoweringGlobalData &global_data);
+  static bool IsOpSupportTilingCache(const ge::NodePtr &node, LoweringGlobalData &global_data, size_t &data_dependency);
 };
 }  // namespace gert
 
