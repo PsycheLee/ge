@@ -1178,7 +1178,19 @@ Status KernelTaskInfo::AssembleTilingContextArgs(const ArgDesc &arg_desc,
         GE_ASSERT_NOTNULL(const_node);
         auto node = std::const_pointer_cast<Node>(const_node);
         GE_ASSERT_NOTNULL(node);
-        GE_ASSERT_SUCCESS(ArgsFormatUtils::SinkTilingContext(node, *davinci_model_, index_to_tensor));
+
+        // init platform info on device
+        void *platform_infos_addr{nullptr};
+        if (kernel_type_ == ccKernelType::CUST_AI_CPU) {
+          GE_ASSERT_SUCCESS(davinci_model_->LoadCustPlatformInfos(platform_infos_addr));
+        } else {
+          GE_ASSERT_SUCCESS(davinci_model_->LaunchPlatformInfos(platform_infos_addr));
+        }
+        GE_ASSERT_NOTNULL(platform_infos_addr, "Please check platform_infos_addr.");
+        GELOGD("platform_infos_addr = %lu", reinterpret_cast<uint64_t>(platform_infos_addr));
+
+        GE_ASSERT_SUCCESS(ArgsFormatUtils::SinkTilingContext(node, *davinci_model_, index_to_tensor,
+                          platform_infos_addr));
         tiling_context_addr = op_desc_->TryGetExtAttr(kTilingContextAddrs, default_ctx_ptr);
         GE_ASSERT_NOTNULL(tiling_context_addr, "Failed to sink tiling context.");
       }

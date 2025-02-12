@@ -25,7 +25,6 @@
 namespace ge {
 namespace {
 constexpr const char *kModelPpFusionInputs = "INVOKED_MODEL_FUSION_INPUTS";
-constexpr uint32_t kMaxPpNameLen = 128U;
 }
 const std::vector<std::string> &DataFlowGraph::GetInvokeKeys(const std::string &graph_name) const {
   const std::map<std::string, std::vector<std::string>>::const_iterator it = invokes_.find(graph_name);
@@ -405,11 +404,6 @@ Status DataFlowGraph::InitializeFlowNode(const NodePtr &node) {
                            pp.c_str(), node_name.c_str());
     GELOGD("The process point[%s] debug string: { %s }", process_point.name().c_str(),
            process_point.DebugString().c_str());
-    if (process_point.name().length() > kMaxPpNameLen) {
-      GELOGE(PARAM_INVALID, "node[%s] process point name[%s] length is too long, over %u.", node_name.c_str(),
-             process_point.name().c_str(), kMaxPpNameLen);
-      return PARAM_INVALID;
-    }
     GE_CHK_STATUS_RET(ProcessPointLoader::LoadProcessPoint(process_point, *this, node),
                       "Failed to load process point[%s] of node[%s].", process_point.name().c_str(),
                       node->GetName().c_str());

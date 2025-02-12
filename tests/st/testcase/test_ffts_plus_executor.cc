@@ -1228,11 +1228,7 @@ TEST_F(FftsPlusTest, ffts_plus_graph_load_with_exceptiondump) {
   exception_info.expandInfo.type = RT_EXCEPTION_FFTS_PLUS;
   exception_info.expandInfo.u.fftsPlusInfo.contextId = 0;
   exception_info.expandInfo.u.fftsPlusInfo.threadId = 2;
-
-  DumpManager::GetInstance().AddExceptionInfo(exception_info);
-  const auto &exception_infos = DumpManager::GetInstance().GetExceptionInfos();
-  const auto davinci_model = ModelManager::GetInstance().GetModel(ge_root_model->GetModelId());
-  davinci_model->DumpExceptionInfo(exception_infos);
+  gert::GlobalDumper::GetInstance()->AddExceptionInfo(exception_info);
   unsetenv(kEnvRecordPath);
   remove("valid_path");
 
@@ -1804,14 +1800,6 @@ TEST_F(FftsPlusTest, ffts_plus_graph_load_with_level1update) {
   model_executor.StartRunThread();
   EXPECT_EQ(model_executor.LoadGraph(flow_root_model, graph_node), SUCCESS);
 
-  rtExceptionInfo exception_info;
-  exception_info.taskid = 0;
-  exception_info.streamid = 0;
-  exception_info.expandInfo.type = RT_EXCEPTION_FFTS_PLUS;
-  exception_info.expandInfo.u.fftsPlusInfo.contextId = 0;
-  exception_info.expandInfo.u.fftsPlusInfo.threadId = 2;
-
-  DumpManager::GetInstance().AddExceptionInfo(exception_info);
   const auto davinci_model = ModelManager::GetInstance().GetModel(ge_root_model->GetModelId());
   ASSERT_NE(davinci_model, nullptr);
   davinci_model->SetFeatureBaseRefreshable(true);

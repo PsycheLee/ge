@@ -54,7 +54,6 @@ struct GraphExecutionContext {
   Status InitProfiler() const;
   Status GetStatus() const;
   Status Synchronize(const rtStream_t rt_stream);
-  Status DumpExceptionInfo(const std::vector<rtExceptionInfo> &exception_infos);
   bool IsDumpEnabled() const;
 
   uint64_t session_id = 0U;

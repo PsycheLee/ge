@@ -60,7 +60,6 @@ void DumpManager::ExceptionCallback(rtExceptionInfo *const exception_data) {
     GE_CHK_RT(rtCtxCreate(&current_ctx, RT_CTX_NORMAL_MODE, static_cast<int32_t>(exception_data->deviceid)));
     is_create = true;
   }
-  DumpManager::GetInstance().AddExceptionInfo(*exception_data);
   gert::GlobalDumper::GetInstance()->AddExceptionInfo(*exception_data);
   if (is_create) {
     GE_CHK_RT(rtCtxDestroy(current_ctx));

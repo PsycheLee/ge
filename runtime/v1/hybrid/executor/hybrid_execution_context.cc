@@ -99,29 +99,6 @@ Status GraphExecutionContext::Synchronize(const rtStream_t rt_stream) {
   return RT_FAILED;
 }
 
-Status GraphExecutionContext::DumpExceptionInfo(const std::vector<rtExceptionInfo> &exception_infos) {
-  if (exception_infos.empty()) {
-    GELOGI("[Dump][ExceptionInfo] Exception info is null.");
-    return SUCCESS;
-  }
-  GELOGI("[Dump][ExceptionInfo] Start to search dynamic op info and to dump.");
-  const bool is_dump_exception_from_dynamic_graph = (exception_dumper.DumpExceptionInfo(exception_infos) == SUCCESS);
-  GELOGI("[Dump][ExceptionInfo] Start to search static op info and to dump.");
-  bool is_dump_exception_from_static_graph = false;
-  for (const auto &iter : davinci_model) {
-    if (iter != nullptr) {
-      if (iter->DumpExceptionInfo(exception_infos) == SUCCESS) {
-        is_dump_exception_from_static_graph = true;
-      }
-    }
-  }
-  if ((!is_dump_exception_from_dynamic_graph) && (!is_dump_exception_from_static_graph)) {
-    GELOGE(FAILED, "[Dump][ExceptionInfo] Dump op exception info failed.");
-    return FAILED;
-  }
-  return SUCCESS;
-}
-
 bool GraphExecutionContext::IsDumpEnabled() const {
   return dump_properties.IsDumpOpen() || DumpManager::GetInstance().IsDumpExceptionOpen() ||
          dump_properties.IsOpDebugOpen();

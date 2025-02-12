@@ -176,7 +176,19 @@ static void *GetArgsAddrByIOIndex(const std::map<uint64_t, uint64_t> &relevant_o
 }
 }  // namespace
 
-ExceptionDumper::~ExceptionDumper() = default;
+// auto_register: true, register to global dumper and the global dumper will call it when exception happens.
+ExceptionDumper::ExceptionDumper(bool auto_register) {
+  if (auto_register) {
+    gert::GlobalDumper::GetInstance()->RegisterExceptionDumpers(this);
+    is_registered_ = true;
+  }
+};
+
+ExceptionDumper::~ExceptionDumper() {
+  if (is_registered_) {
+    gert::GlobalDumper::GetInstance()->UnregisterExceptionDumpers(this);
+  }
+};
 
 void ExceptionDumper::SaveDumpOpInfo(const OpDescPtr &op, const ExtraOpInfo &extra_op_info, const OpDescInfoId &id,
                                      bool is_dynamic) {

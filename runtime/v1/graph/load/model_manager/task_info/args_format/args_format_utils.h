@@ -35,7 +35,8 @@ class ArgsFormatUtils {
   static Status GetHcomHiddenInputs(const OpDescPtr &op_desc, const DavinciModel &davinci_model,
                                     std::vector<void *> &hidden_addrs);
   static Status SinkTilingContext(const NodePtr &node, DavinciModel &davinci_model,
-                                  std::map<size_t, gert::AddrRefreshedTensor> &index_to_tensor);
+                                  std::map<size_t, gert::AddrRefreshedTensor> &index_to_tensor,
+                                  void *platform_infos_addr);
 };
 }  // namespace ge
 #endif  // AIR_CXX_ARGS_FORMAT_UTILS_H

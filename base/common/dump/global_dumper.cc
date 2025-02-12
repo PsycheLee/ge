@@ -14,7 +14,7 @@
 
 namespace gert {
 namespace {
-ge::ExceptionDumper g_exception_dumper{};
+ge::ExceptionDumper g_exception_dumper{false};  // not register to global dumper
 }
 
 GlobalDumper *GlobalDumper::GetInstance() {

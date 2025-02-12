@@ -20,6 +20,7 @@
 #include "depends/mmpa/src/mmpa_stub.h"
 #include "framework/ge_runtime_stub/include/stub/gert_runtime_stub.h"
 #include "common/debug/ge_log.h"
+#include "runtime/subscriber/global_dumper.h"
 
 namespace ge {
 namespace {
@@ -219,4 +220,12 @@ TEST_F(STEST_exception_dumper, dump_exception_info_to_long_path) {
   dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
 }
 
+TEST_F(STEST_exception_dumper, dump_exception_constructor) {
+  ExceptionDumper exception_dumper;
+  EXPECT_EQ(exception_dumper.is_registered_, true);
+  EXPECT_EQ(gert::GlobalDumper::GetInstance()->GetInnerExceptionDumpers().count(&exception_dumper), 1);
+  ExceptionDumper exception_dumper1{false};
+  EXPECT_EQ(exception_dumper1.is_registered_, false);
+  EXPECT_EQ(gert::GlobalDumper::GetInstance()->GetInnerExceptionDumpers().count(&exception_dumper1), 0);
+}
 }  // namespace ge

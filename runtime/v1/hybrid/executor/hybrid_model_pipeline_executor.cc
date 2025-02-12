@@ -428,13 +428,7 @@ Status HybridModelPipelineExecutor::Execute(ExecuteArgs &args) {
     }
 
     ret = stage_executors_[i]->Synchronize();
-
     if (ret != SUCCESS) {
-      const auto exception_infos = DumpManager::GetInstance().GetExceptionInfos();
-      if (!exception_infos.empty()) {
-        HYBRID_CHK_STATUS_RET(context_.DumpExceptionInfo(exception_infos),
-                              "[Execute][GraphInternal] Dump exception info failed.");
-      }
       GELOGE(ret, "[Invoke][Synchronize] failed for [Executor: %zu].", i);
       REPORT_CALL_ERROR("E19999", "[Executor: %zu] failed to Synchronize result.", i);
       has_error = true;
