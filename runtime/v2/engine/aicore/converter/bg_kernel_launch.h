@@ -26,6 +26,7 @@ struct CommonLaunchArg {
   ge::NodePtr node;
   LoweringGlobalData *global_data;
   ValueHolderPtr dfx_holder;
+  ValueHolderPtr rt_arg;
 };
 
 struct AtomicLoweringArg {

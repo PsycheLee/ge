@@ -87,8 +87,7 @@ ge::graphStatus CopyTensorToDevice(KernelContext *context, const size_t copy_ind
 }
 
 ge::graphStatus CopyFlowLaunch(KernelContext *context) {
-  GE_ASSERT_TRUE(context->GetOutputNum() >= static_cast<size_t>(CopyFlowLaunchOutputs::kAddress));
-  auto output_num = context->GetOutputNum() - static_cast<size_t>(CopyFlowLaunchOutputs::kAddress);
+  auto output_num = context->GetOutputNum();
   if (static_cast<size_t>(CopyFlowLaunchInputs::kAddrAndLengthStart) + (output_num * kSizeOfCopyToDevice) !=
       context->GetInputNum()) {
     GELOGE(ge::GRAPH_FAILED, "input num is not matched, input start %zu, output num %zu, total input num %zu",
@@ -104,7 +103,7 @@ ge::graphStatus CopyFlowLaunch(KernelContext *context) {
     return ge::GRAPH_FAILED;
   }
 
-  auto args = context->GetOutputPointer<gert::RtKernelLaunchArgsEx>(static_cast<size_t>(CopyFlowLaunchOutputs::kRtArg));
+  auto args = context->MutableInputPointer<gert::RtKernelLaunchArgsEx>(static_cast<size_t>(CopyFlowLaunchInputs::kRtArg));
   GE_CHECK_NOTNULL(args);
   // 更新host input data的offset，从图上保证先做tiling，然后 CopyFlowLaunch 进行随路拷贝
   GE_ASSERT_SUCCESS(args->UpdateMergedCopyInfo());

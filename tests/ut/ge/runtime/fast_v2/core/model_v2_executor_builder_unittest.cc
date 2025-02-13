@@ -21,6 +21,7 @@
 #include "stub/gert_runtime_stub.h"
 #include "framework/runtime/executor_option/multi_thread_executor_option.h"
 #include "graph/utils/graph_dump_utils.h"
+#include "kernel/common_kernel_impl/tiling.h"
 
 namespace gert {
 class ModelV2ExecutorBuilderUT : public bg::BgTest {
@@ -128,18 +129,23 @@ TEST_F(ModelV2ExecutorBuilderUT, RefsHasTheSameAddr) {
 
   auto launch_nodes = ModelV2ExecutorTestHelper::GetNodesByKernelType(execution_data, "LaunchKernelWithHandle");
   ASSERT_EQ(launch_nodes.size(), 1);
-  auto launch_node = launch_nodes[0];
 
   // zero copy tiling-data
   EXPECT_NE(ModelV2ExecutorTestHelper::GetOutChain(tiling_node, TilingContext::kOutputTilingData), nullptr);
   EXPECT_EQ(
-      ModelV2ExecutorTestHelper::GetOutChain(tiling_node, TilingContext::kOutputTilingData),
-      ModelV2ExecutorTestHelper::GetOutChain(alloc_node, static_cast<size_t>(AllocLaunchArgOutputs::kTilingDataBase)));
+      ModelV2ExecutorTestHelper::GetOutChain(tiling_node, TilingContext::kOutputTilingData)->GetValue<void *>(),
+      ModelV2ExecutorTestHelper::GetOutChain(alloc_node, static_cast<size_t>(AllocLaunchArgOutputs::kTilingDataBase))
+          ->GetValue<void *>());
 
   // zero copy args
-  EXPECT_NE(ModelV2ExecutorTestHelper::GetOutChain(launch_node, 0), nullptr);
-  EXPECT_EQ(ModelV2ExecutorTestHelper::GetOutChain(launch_node, 0),
-            ModelV2ExecutorTestHelper::GetOutChain(alloc_node, static_cast<size_t>(AllocLaunchArgOutputs::kRtArg)));
+  EXPECT_NE(
+      ModelV2ExecutorTestHelper::GetOutChain(tiling_node, static_cast<size_t>(kernel::TilingExOutputIndex::kRtArg)),
+      nullptr);
+  EXPECT_EQ(
+      ModelV2ExecutorTestHelper::GetOutChain(tiling_node, static_cast<size_t>(kernel::TilingExOutputIndex::kRtArg))
+          ->GetValue<void *>(),
+      ModelV2ExecutorTestHelper::GetOutChain(alloc_node, static_cast<size_t>(AllocLaunchArgOutputs::kRtArg))
+          ->GetValue<void *>());
 }
 
 TEST_F(ModelV2ExecutorBuilderUT, BuildFromFrameworkOpSingleNodeGraph) {

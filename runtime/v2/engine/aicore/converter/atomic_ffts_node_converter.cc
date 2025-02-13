@@ -104,15 +104,15 @@ std::vector<bg::ValueHolderPtr> FFTSAtomicTiling(const ge::NodePtr &ori_node, co
   auto ret = CalculateAtomicOutputSize(ori_node, clean_node, lower_args, shape_size, tail_shape_size);
   FE_ASSERT_TRUE(ret == ge::GRAPH_SUCCESS);
   auto work_size = lower_args.tiling_ret[TilingContext::kOutputWorkspace];
-  std::vector<bg::ValueHolderPtr> tiling_ret = bg::TilingForAtomic(
-      clean_node, work_size, shape_size, *(lower_input.global_data));
+  std::vector<bg::ValueHolderPtr> tiling_ret =
+      bg::TilingForAtomicLegacy(clean_node, work_size, shape_size, *(lower_input.global_data));
   CHECK_HOLDERS_ALL_OK_RET(tiling_ret, static_cast<size_t>(TilingContext::kOutputNum), return {});
   tiling_ret[TilingContext::kOutputTilingData]->RefFrom(
       lower_args.launch_arg[static_cast<size_t>(AllocFFTSArgOutputs::kAtomTilingDataBase)]);
   work_size = lower_args.tiling_ret[static_cast<size_t>(TilingContext::kOutputNum) +
                                     static_cast<size_t>(TilingContext::kOutputWorkspace)];
-  std::vector<bg::ValueHolderPtr> tail_tiling_ret = bg::TilingForAtomic(
-      clean_node, work_size, tail_shape_size, *(lower_input.global_data));
+  std::vector<bg::ValueHolderPtr> tail_tiling_ret =
+      bg::TilingForAtomicLegacy(clean_node, work_size, tail_shape_size, *(lower_input.global_data));
   tail_tiling_ret[TilingContext::kOutputTilingData]->RefFrom(
       lower_args.launch_arg[static_cast<size_t>(AllocFFTSArgOutputs::kAtomTailTilingDataBase)]);
   CHECK_HOLDERS_ALL_OK_RET(tail_tiling_ret, static_cast<size_t>(TilingContext::kOutputNum), return {});
@@ -163,8 +163,8 @@ ge::graphStatus AtomicNodeTiling(const ge::NodePtr &node, const FFTSLowerInput &
       pro_arg.need_ctr_edge.emplace_back(tiling_ret[TilingContext::kOutputNum + TilingContext::kOutputTilingData]);
     } else if (lower_args.tiling_ret.size() == static_cast<size_t>(TilingContext::kOutputNum)) {
       // dynamic not slice (mixl2)
-      auto tiling_ret = bg::TilingForAtomic(clean_node, lower_args.tiling_ret[TilingContext::kOutputWorkspace],
-                                            pro_arg.output_clean_sizes, *(lower_input.global_data));
+      auto tiling_ret = bg::TilingForAtomicLegacy(clean_node, lower_args.tiling_ret[TilingContext::kOutputWorkspace],
+                                                  pro_arg.output_clean_sizes, *(lower_input.global_data));
       CHECK_HOLDERS_ALL_OK_RET(tiling_ret, static_cast<size_t>(TilingContext::kOutputNum), return ge::GRAPH_FAILED);
       tiling_ret[TilingContext::kOutputTilingData]->RefFrom(
           lower_args.launch_arg[static_cast<size_t>(AllocFFTSArgOutputs::kAtomTilingDataBase)]);

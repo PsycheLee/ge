@@ -15,6 +15,7 @@
 #include "kernel/tiling_cache.h"
 #include "graph/utils/math_util.h"
 #include "kernel/memory/caching_mem_allocator.h"
+#include "common/tiling_fwk_data_helper.h"
 
 namespace gert {
 namespace kernel {
@@ -55,7 +56,12 @@ const TilingCacheValue &GetExpectTilingValue() {
                                                 .block_dim = 16UL,
                                                 .tiling_key = 1234UL,
                                                 .workspace_sizes_holder = CreateWorkspaceSizesWithDummyData(4UL),
-                                                .tiling_data_holder = CreateTilingDataWithDummyData(1024UL)};
+                                                .launch_arg_holder = CreateLaunchArg()};
+  const auto dummy_td_holder = CreateTilingDataWithDummyData(256UL);
+  const auto dummy_td = reinterpret_cast<TilingData *>(dummy_td_holder.get());
+  auto &expect_td = reinterpret_cast<RtKernelLaunchArgsEx *>(expect_value.launch_arg_holder.get())->GetTilingData();
+  std::memcpy(expect_td.GetData(), dummy_td->GetData(), dummy_td->GetDataSize());
+  expect_td.SetDataSize(dummy_td->GetDataSize());
   return expect_value;
 }
 
@@ -76,11 +82,13 @@ void CheckTilingValue(const TilingCacheValue &tiling_value) {
     EXPECT_EQ(ws->GetData()[i], aligned_workspace_size);
   }
   // 校验点2: 缓存中的tilingData必须大小和内容一致
-  const auto td = reinterpret_cast<TypedContinuousVector<size_t> *>(tiling_value.tiling_data_holder.get());
-  const auto expect_td = reinterpret_cast<TypedContinuousVector<size_t> *>(expect_value.tiling_data_holder.get());
-  ASSERT_EQ(td->GetSize(), expect_td->GetSize());
-  ASSERT_EQ(td->GetCapacity(), expect_td->GetCapacity());
-  EXPECT_EQ(std::memcmp(td->GetData(), expect_td->GetData(), expect_td->GetSize()), 0);
+  auto arg = reinterpret_cast<RtKernelLaunchArgsEx *>(expect_value.launch_arg_holder.get());
+  ASSERT_NE(arg, nullptr);
+  const auto &td = arg->GetTilingData();
+  const auto &expect_td = reinterpret_cast<RtKernelLaunchArgsEx *>(expect_value.launch_arg_holder.get())->GetTilingData();
+  ASSERT_EQ(td.GetDataSize(), expect_td.GetDataSize());
+  ASSERT_EQ(td.GetCapacity(), expect_td.GetCapacity());
+  EXPECT_EQ(std::memcmp(td.GetData(), expect_td.GetData(), expect_td.GetDataSize()), 0);
 }
 
 UINT32 StubTilingFuncFail(KernelContext *context) {
@@ -102,7 +110,7 @@ UINT32 StubTilingFuncSucc(KernelContext *context) {
   tiling_context->SetLocalMemorySize(expect_tiling_value.local_mem_size);
   tiling_context->SetTilingKey(expect_tiling_value.tiling_key);
   GE_ASSERT_NOTNULL(expect_tiling_value.workspace_sizes_holder);
-  GE_ASSERT_NOTNULL(expect_tiling_value.tiling_data_holder);
+  GE_ASSERT_NOTNULL(expect_tiling_value.launch_arg_holder);
   // 拷贝workspace sizes
   const auto expect_ws =
       reinterpret_cast<TypedContinuousVector<size_t> *>(expect_tiling_value.workspace_sizes_holder.get());
@@ -112,25 +120,36 @@ UINT32 StubTilingFuncSucc(KernelContext *context) {
   // 拷贝tilingData
   auto td_data = tiling_context->GetRawTilingData();
   GE_ASSERT_NOTNULL(td_data);
-  auto expect_td = reinterpret_cast<TilingData *>(expect_tiling_value.tiling_data_holder.get());
-  std::memcpy(td_data->GetData(), expect_td->GetData(), 1024UL);
-  td_data->SetDataSize(1024UL);
+  const auto &expect_td = reinterpret_cast<RtKernelLaunchArgsEx *>(expect_tiling_value.launch_arg_holder.get())->GetTilingData();
+  std::memcpy(td_data->GetData(), expect_td.GetData(), expect_td.GetDataSize());
+  td_data->SetDataSize(expect_td.GetDataSize());
   return ge::GRAPH_SUCCESS;
 }
 }  // namespace
 
 class CacheableTilingUt : public testing::Test {
  public:
-  void SetUp() override {}
-  void TearDown() override {}
+  void SetUp() override {
+    fake_launch_arg_holder = CreateLaunchArg();
+    fake_launch_arg = reinterpret_cast<RtKernelLaunchArgsEx *>(fake_launch_arg_holder.get());
+  }
+  void TearDown() override {
+    fake_launch_arg_holder.reset();
+    fake_launch_arg = nullptr;
+  }
 
- protected:
+ public:
   static const KernelRegistry::KernelFuncs *kf_cacheable_tiling;
+  static const KernelRegistry::KernelFuncs *kf_cacheable_fallible_tiling;
   static const KernelRegistry::KernelFuncs *kf_prepare_fwk_data;
   static const KernelRegistry::KernelFuncs *kf_prepare_cacheable_fwk_data;
+  std::unique_ptr<uint8_t[]> fake_launch_arg_holder;
+  RtKernelLaunchArgsEx *fake_launch_arg{nullptr};
 };
 const KernelRegistry::KernelFuncs *CacheableTilingUt::kf_cacheable_tiling =
     KernelRegistry::GetInstance().FindKernelFuncs("CacheableTiling");
+const KernelRegistry::KernelFuncs *CacheableTilingUt::kf_cacheable_fallible_tiling =
+    KernelRegistry::GetInstance().FindKernelFuncs("CacheableFallibleTiling");
 const KernelRegistry::KernelFuncs *CacheableTilingUt::kf_prepare_fwk_data =
     KernelRegistry::GetInstance().FindKernelFuncs("PrepareTilingFwkData");
 const KernelRegistry::KernelFuncs *CacheableTilingUt::kf_prepare_cacheable_fwk_data =
@@ -157,21 +176,19 @@ TEST_F(CacheableTilingUt, CacheableTiling_Fail_CallTilingFuncFailed) {
   std::unique_ptr<TilingCacheStrategy> cache_strategy(new (std::nothrow)
                                                           TilingCacheLruStrategy(kCacheSizeUt, kEvictNumUt));
   ASSERT_NE(cache_strategy, nullptr);
-  TilingFwkData fwk_data = {.tiling_func = reinterpret_cast<void *>(StubTilingFuncFail)};
+  TilingFwkData fwk_data = {.tiling_func = reinterpret_cast<void *>(StubTilingFuncFail), .launch_arg = fake_launch_arg};
   CacheableTilingFwkData cacheable_fwk_data = {.fwk_data = fwk_data,
                                                .tiling_cache_mgr = TilingCacheManager(std::move(cache_strategy))};
   // 准备Tiling的输出
   auto workspace_sizes_holder = CreateWorkspaceSizesWithDummyData(16UL);
   ASSERT_NE(workspace_sizes_holder, nullptr);
-  auto tiling_data_holder = CreateTilingDataWithDummyData(64UL);
-  ASSERT_NE(tiling_data_holder, nullptr);
   auto run_context = KernelRunContextFaker()
                          .NodeIoNum(2UL, 1UL)
                          .IrInputNum(2UL)
-                         .KernelIONum(6UL, TilingContext::kOutputNum)
+                         .KernelIONum(6UL, static_cast<size_t>(TilingExOutputIndex::kNum))
                          .Inputs({&in_shape1, &in_shape2, &out_shape, nullptr, nullptr, &cacheable_fwk_data})
-                         .Outputs({nullptr, nullptr, nullptr, tiling_data_holder.get(), workspace_sizes_holder.get(),
-                                   nullptr, nullptr, nullptr})
+                         .Outputs({nullptr, nullptr, nullptr, nullptr, workspace_sizes_holder.get(),
+                                   nullptr, nullptr, nullptr, nullptr})
                          .Build();
   ASSERT_EQ(kf_cacheable_tiling->run_func(run_context), ge::GRAPH_FAILED);
   // tiling_func调用失败不做缓存
@@ -206,20 +223,18 @@ TEST_F(CacheableTilingUt, CacheableTiling_Ok_TilingResultAddedAndFetched) {
   std::unique_ptr<TilingCacheStrategy> cache_strategy(new (std::nothrow)
                                                           TilingCacheLruStrategy(kCacheSizeUt, kEvictNumUt));
   ASSERT_NE(cache_strategy, nullptr);
-  TilingFwkData fwk_data = {.tiling_func = reinterpret_cast<void *>(StubTilingFuncFail)};
+  TilingFwkData fwk_data = {.tiling_func = reinterpret_cast<void *>(StubTilingFuncFail), .launch_arg = fake_launch_arg};
   CacheableTilingFwkData cacheable_fwk_data = {.fwk_data = fwk_data,
                                                .tiling_cache_mgr = TilingCacheManager(std::move(cache_strategy))};
   const auto execute_kernel_and_check = [&](KernelRegistry::KernelFunc stub_func) {
-    const TilingFwkData fwk_data = {.tiling_func = reinterpret_cast<void *>(stub_func)};
+    const TilingFwkData fwk_data = {.tiling_func = reinterpret_cast<void *>(stub_func), .launch_arg = fake_launch_arg};
     cacheable_fwk_data.fwk_data = fwk_data;
-    auto td_output_holder = TilingData::CreateCap(1024UL);
     auto run_context = KernelRunContextFaker()
                            .NodeIoNum(2UL, 1UL)
                            .IrInputNum(2UL)
-                           .KernelIONum(6UL, TilingContext::kOutputNum)
+                           .KernelIONum(6UL, static_cast<size_t>(TilingExOutputIndex::kNum))
                            .Inputs({&in_shape1, &in_shape2, &out_shape, nullptr, nullptr, &cacheable_fwk_data})
                            .Build();
-    run_context.value_holder[6UL + TilingContext::kOutputTilingData].Set(td_output_holder.get(), nullptr);
     ASSERT_EQ(kf_cacheable_tiling->outputs_creator(nullptr, run_context), ge::GRAPH_SUCCESS);
     ASSERT_EQ(kf_cacheable_tiling->run_func(run_context), ge::GRAPH_SUCCESS);
     // tiling_func调用成功,缓存Tiling结果,其中workspace中缓存的是调用AlignWorkspaceSizes对齐后的结果
@@ -238,8 +253,10 @@ TEST_F(CacheableTilingUt, CacheableTiling_Ok_TilingResultAddedAndFetched) {
 }
 
 TEST_F(CacheableTilingUt, PrepareTilingFwkData_Ok) {
-  auto run_context =
-      KernelRunContextFaker().KernelIONum(1UL, 1UL).Inputs({reinterpret_cast<void *>(StubTilingFuncSuccEmpty)}).Build();
+  auto run_context = KernelRunContextFaker()
+                         .KernelIONum(1UL, 1UL)
+                         .Inputs({reinterpret_cast<void *>(StubTilingFuncSuccEmpty), fake_launch_arg})
+                         .Build();
   EXPECT_EQ(kf_prepare_fwk_data->outputs_creator(nullptr, run_context), ge::GRAPH_SUCCESS);
   EXPECT_EQ(kf_prepare_fwk_data->run_func(run_context), ge::GRAPH_SUCCESS);
   auto context = run_context.GetContext<KernelContext>();
@@ -251,7 +268,7 @@ TEST_F(CacheableTilingUt, PrepareTilingFwkData_Ok) {
 TEST_F(CacheableTilingUt, PrepareCacheableTilingFwkData_Ok) {
   auto run_context = KernelRunContextFaker()
                          .KernelIONum(2UL, 1UL)
-                         .Inputs({reinterpret_cast<void *>(StubTilingFuncSuccEmpty)})
+                         .Inputs({reinterpret_cast<void *>(StubTilingFuncSuccEmpty), fake_launch_arg})
                          .Build();
   EXPECT_EQ(kf_prepare_cacheable_fwk_data->outputs_creator(nullptr, run_context), ge::GRAPH_SUCCESS);
   EXPECT_EQ(kf_prepare_cacheable_fwk_data->run_func(run_context), ge::GRAPH_SUCCESS);
@@ -263,11 +280,11 @@ TEST_F(CacheableTilingUt, PrepareCacheableTilingFwkData_Ok) {
 
 TEST_F(CacheableTilingUt, PrepareCacheableTilingFwkDataForDataDependency_Ok) {
   uint64_t data_dependency = 10UL;
-  auto run_context =
-      KernelRunContextFaker()
-          .KernelIONum(2UL, 1UL)
-          .Inputs({reinterpret_cast<void *>(StubTilingFuncSuccEmpty), reinterpret_cast<void *>(data_dependency)})
-          .Build();
+  auto run_context = KernelRunContextFaker()
+                         .KernelIONum(2UL, 1UL)
+                         .Inputs({reinterpret_cast<void *>(StubTilingFuncSuccEmpty),
+                                  reinterpret_cast<void *>(fake_launch_arg), reinterpret_cast<void *>(data_dependency)})
+                         .Build();
   EXPECT_EQ(kf_prepare_cacheable_fwk_data->outputs_creator(nullptr, run_context), ge::GRAPH_SUCCESS);
   EXPECT_EQ(kf_prepare_cacheable_fwk_data->run_func(run_context), ge::GRAPH_SUCCESS);
   auto context = run_context.GetContext<KernelContext>();
@@ -289,21 +306,21 @@ TEST_F(CacheableTilingUt, CacheableTiling_Ok_DataDependentTilingResultAddedAndFe
   std::unique_ptr<TilingCacheStrategy> cache_strategy(new (std::nothrow)
                                                           TilingCacheLruStrategy(kCacheSizeUt, kEvictNumUt));
   ASSERT_NE(cache_strategy, nullptr);
-  TilingFwkData fwk_data = {.tiling_func = reinterpret_cast<void *>(StubTilingFuncFail)};
+  TilingFwkData fwk_data = {.tiling_func = reinterpret_cast<void *>(StubTilingFuncFail), .launch_arg = fake_launch_arg};
   CacheableTilingFwkData cacheable_fwk_data = {.fwk_data = fwk_data,
                                                .tiling_cache_mgr = TilingCacheManager(std::move(cache_strategy)),
                                                .data_dependency = 3UL};
   const auto execute_kernel_and_check = [&](KernelRegistry::KernelFunc stub_func) {
-    const TilingFwkData fwk_data = {.tiling_func = reinterpret_cast<void *>(stub_func)};
+    const TilingFwkData fwk_data = {.tiling_func = reinterpret_cast<void *>(stub_func), .launch_arg = fake_launch_arg};
     cacheable_fwk_data.fwk_data = fwk_data;
     auto td_output_holder = TilingData::CreateCap(1024UL);
     auto run_context = KernelRunContextFaker()
                            .NodeIoNum(2UL, 1UL)
                            .IrInputNum(2UL)
-                           .KernelIONum(6UL, TilingContext::kOutputNum)
+                           .KernelIONum(6UL, static_cast<size_t>(TilingExOutputIndex::kNum))
                            .Inputs({&in_tensor1, &in_tensor2, &out_tensor, nullptr, nullptr, &cacheable_fwk_data})
                            .Build();
-    run_context.value_holder[6UL + TilingContext::kOutputTilingData].Set(td_output_holder.get(), nullptr);
+
     ASSERT_EQ(kf_cacheable_tiling->outputs_creator(nullptr, run_context), ge::GRAPH_SUCCESS);
     ASSERT_EQ(kf_cacheable_tiling->run_func(run_context), ge::GRAPH_SUCCESS);
     // tiling_func调用成功,缓存Tiling结果,其中workspace中缓存的是调用AlignWorkspaceSizes对齐后的结果
@@ -323,6 +340,21 @@ TEST_F(CacheableTilingUt, CacheableTiling_Ok_DataDependentTilingResultAddedAndFe
   mem_block1->Free();
   mem_block2->Free();
   mem_block3->Free();
+}
+
+TEST_F(CacheableTilingUt, CacheableFallibleTiling_ok_TilingFuncSucc) {
+  kernel::TilingFwkData fwk_data = {.tiling_func = reinterpret_cast<void *>(StubTilingFuncSuccEmpty),
+                                    .launch_arg = fake_launch_arg};
+  auto context_holder =
+      KernelRunContextFaker()
+          .KernelIONum(1, static_cast<size_t>(kernel::FallibleTilingExOutputIndex::kFallibleOutputNum))
+          .Inputs({&fwk_data})
+          .Build();
+  auto context = context_holder.GetContext<KernelContext>();
+  ASSERT_EQ(kf_cacheable_fallible_tiling->run_func(context), ge::GRAPH_SUCCESS);
+  ASSERT_EQ(
+      *context->GetOutputPointer<uint32_t>(static_cast<size_t>(kernel::FallibleTilingExOutputIndex::kTilingStatus)),
+      0U);
 }
 }  // namespace kernel
 }  // namespace gert

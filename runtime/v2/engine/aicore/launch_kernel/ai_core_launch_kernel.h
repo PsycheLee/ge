@@ -22,6 +22,7 @@ enum class InputCommon {
   kIoNum,
   kScheduleMode,
   kDfxArgs,
+  kRtArg,
   kNum
 };
 enum class WithHandle {

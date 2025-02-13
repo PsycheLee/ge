@@ -255,7 +255,8 @@ class BgTilingUT : public BgTestAutoCreateFrame {
     auto tiling_fwk_data_node = ge::ExecuteGraphUtils::FindFirstNodeMatchType(exe_graph, "PrepareTilingFwkData");
     EXPECT_NE(tiling_fwk_data_node, nullptr);
     std::vector<FastSrcNode> fwk_data_expect_nodes = {
-        {"FindCompatibleTilingFunc", static_cast<size_t>(kernel::FindCompatibleTilingFuncOutputIndex::kTilingFunc)}};
+        {"FindCompatibleTilingFunc", static_cast<size_t>(kernel::FindCompatibleTilingFuncOutputIndex::kTilingFunc)},
+        {"AllocLaunchArg", static_cast<size_t>(AllocLaunchArgOutputs::kRtArg)}};
     EXPECT_EQ(FastNodeTopoChecker(tiling_fwk_data_node).StrictConnectFrom(fwk_data_expect_nodes, true), "success");
   }
 
@@ -273,6 +274,9 @@ class BgTilingUT : public BgTestAutoCreateFrame {
     de_init_frame_ = ValueHolder::PopGraphFrame();
 
     ValueHolder::PushGraphFrame(main, "Main");
+    auto launch_arg_output =
+        bg::ValueHolder::CreateDataOutput("AllocLaunchArg", {}, static_cast<size_t>(AllocLaunchArgOutputs::kNum));
+    fake_launch_arg_ = launch_arg_output[static_cast<size_t>(AllocLaunchArgOutputs::kRtArg)];
   }
 
   void TearDown() override {
@@ -283,6 +287,7 @@ class BgTilingUT : public BgTestAutoCreateFrame {
 
   std::unique_ptr<GraphFrame> init_frame_;
   std::unique_ptr<GraphFrame> de_init_frame_;
+  ValueHolderPtr fake_launch_arg_;
 };
 
 TEST_F(BgTilingUT, BgTiling_TopoCorrect) {
@@ -298,7 +303,7 @@ TEST_F(BgTilingUT, BgTiling_TopoCorrect) {
   auto root_model = GeModelBuilder(graph).BuildGeRootModel();
   auto global_data = GlobalDataFaker(root_model).FakeWithHandleAiCore("Add", false).Build();
   bg::LowerConstDataNode(global_data);
-  auto tiling_rets = Tiling(add_node, {in_shape0, in_shape1}, {out_shape}, platform, global_data);
+  auto tiling_rets = Tiling(add_node, {in_shape0, in_shape1}, {out_shape}, {platform, global_data, fake_launch_arg_});
   auto frame = ValueHolder::PopGraphFrame();
   ASSERT_NE(frame, nullptr);
   auto exe_graph = frame->GetExecuteGraph().get();
@@ -314,7 +319,8 @@ TEST_F(BgTilingUT, BgTiling_TopoCorrect) {
                                                                   {"SplitRtStreams", 1},
                                                                   {"Const", 10},
                                                                   {"CalcTensorSizeFromStorage", 1},
-                                                                  {"PrepareTilingFwkData", 1}}),
+                                                                  {"PrepareTilingFwkData", 1},
+                                                                  {"AllocLaunchArg", 1}}),
             "success");
   ge::DumpGraph(init_frame_->GetExecuteGraph().get(), "TilingUTInit");
 
@@ -332,7 +338,7 @@ TEST_F(BgTilingUT, BgTiling_TopoCorrect) {
             "success");
   // check topo连接关系，包括子图内部以及子图之间
   TilingTopoCorrect(exe_graph, tiling_rets, {in_shape0, in_shape1, out_shape}, platform);
-  ASSERT_EQ(tiling_rets.size(), TilingContext::kOutputNum);
+  ASSERT_EQ(tiling_rets.size(), static_cast<size_t>(kernel::TilingExOutputIndex::kNum));
 }
 
 TEST_F(BgTilingUT, BgTiling_TopoCorrect_KnownWorkspace) {
@@ -353,7 +359,7 @@ TEST_F(BgTilingUT, BgTiling_TopoCorrect_KnownWorkspace) {
   op_desc->SetWorkspaceBytes({4, 8});
   AttrUtils::SetStr(op_desc, ATTR_NAME_ALIAS_ENGINE_NAME, "mix_l2");
 
-  auto tiling_rets = Tiling(add_node, {in_shape0, in_shape1}, {out_shape}, platform, global_data);
+  auto tiling_rets = Tiling(add_node, {in_shape0, in_shape1}, {out_shape}, {platform, global_data, fake_launch_arg_});
   auto frame = ValueHolder::PopGraphFrame();
   ASSERT_NE(frame, nullptr);
   auto exe_graph = frame->GetExecuteGraph().get();
@@ -369,10 +375,11 @@ TEST_F(BgTilingUT, BgTiling_TopoCorrect_KnownWorkspace) {
                                                                   {"TilingAppendWorkspace", 1},
                                                                   {"TilingAppendDfxInfo", 1},
                                                                   {"CalcTensorSizeFromStorage", 1},
-                                                                  {"PrepareTilingFwkData", 1}}),
+                                                                  {"PrepareTilingFwkData", 1},
+                                                                  {"AllocLaunchArg", 1}}),
             "success");
   TilingTopoCorrect(exe_graph, tiling_rets, {in_shape0, in_shape1, out_shape}, platform);
-  ASSERT_EQ(tiling_rets.size(), TilingContext::kOutputNum);
+  ASSERT_EQ(tiling_rets.size(), static_cast<size_t>(kernel::TilingExOutputIndex::kNum));
 }
 
 TEST_F(BgTilingUT, BgTiling_TopoCorrect_FallibleTiling_MemCheck) {
@@ -393,7 +400,8 @@ TEST_F(BgTilingUT, BgTiling_TopoCorrect_FallibleTiling_MemCheck) {
   op_desc->SetWorkspaceBytes({4, 8});
   AttrUtils::SetStr(op_desc, ATTR_NAME_ALIAS_ENGINE_NAME, "mix_l2");
   ge::AttrUtils::SetBool(op_desc, "_memcheck", true);
-  auto tiling_rets = FallibleTiling(add_node, {in_shape0, in_shape1}, {out_shape}, platform, global_data);
+  auto tiling_rets =
+      FallibleTiling(add_node, {in_shape0, in_shape1}, {out_shape}, {platform, global_data, fake_launch_arg_});
   auto frame = ValueHolder::PopGraphFrame();
   ASSERT_NE(frame, nullptr);
   auto exe_graph = frame->GetExecuteGraph().get();
@@ -408,10 +416,11 @@ TEST_F(BgTilingUT, BgTiling_TopoCorrect_FallibleTiling_MemCheck) {
                                                                   {"FallibleTiling", 1},
                                                                   {"TilingAppendDfxInfo", 1},
                                                                   {"CalcTensorSizeFromStorage", 1},
-                                                                  {"PrepareTilingFwkData", 1}}),
+                                                                  {"PrepareTilingFwkData", 1},
+                                                                  {"AllocLaunchArg", 1}}),
             "success");
   TilingTopoCorrect(exe_graph, tiling_rets, {in_shape0, in_shape1, out_shape}, platform);
-  ASSERT_EQ(tiling_rets.size(), TilingContext::kOutputNum + 1);
+  ASSERT_EQ(tiling_rets.size(), static_cast<size_t>(kernel::FallibleTilingExOutputIndex::kFallibleOutputNum));
 }
 
 TEST_F(BgTilingUT, BgTiling_TopoCorrect_FallibleTiling_MemCheck2) {
@@ -438,7 +447,8 @@ TEST_F(BgTilingUT, BgTiling_TopoCorrect_FallibleTiling_MemCheck2) {
   RTS_STUB_RETURN_VALUE(rtGetDeviceCapability, rtError_t, RT_ERROR_NONE);
   RTS_STUB_OUTBOUND_VALUE(rtGetDeviceCapability, int32_t, value, RT_DEV_CAP_SUPPORT);
 
-  auto tiling_rets = FallibleTiling(add_node, {in_shape0, in_shape1}, {out_shape}, platform, global_data);
+  auto tiling_rets =
+      FallibleTiling(add_node, {in_shape0, in_shape1}, {out_shape}, {platform, global_data, fake_launch_arg_});
   auto frame = ValueHolder::PopGraphFrame();
   ASSERT_NE(frame, nullptr);
   auto exe_graph = frame->GetExecuteGraph().get();
@@ -453,10 +463,11 @@ TEST_F(BgTilingUT, BgTiling_TopoCorrect_FallibleTiling_MemCheck2) {
                                                                   {"FallibleTiling", 1},
                                                                   {"TilingAppendDfxInfo", 1},
                                                                   {"CalcTensorSizeFromStorage", 1},
-                                                                  {"PrepareTilingFwkData", 1}}),
+                                                                  {"PrepareTilingFwkData", 1},
+                                                                  {"AllocLaunchArg", 1}}),
             "success");
   TilingTopoCorrect(exe_graph, tiling_rets, {in_shape0, in_shape1, out_shape}, platform);
-  ASSERT_EQ(tiling_rets.size(), TilingContext::kOutputNum + 1);
+  ASSERT_EQ(tiling_rets.size(), static_cast<size_t>(kernel::FallibleTilingExOutputIndex::kFallibleOutputNum));
   options.clear();
   ge::GetThreadLocalContext().SetGlobalOption(options);
 }
@@ -485,7 +496,8 @@ TEST_F(BgTilingUT, BgTiling_TopoCorrect_FallibleTiling_MemCheck3) {
   RTS_STUB_RETURN_VALUE(rtGetDeviceCapability, rtError_t, RT_ERROR_NONE);
   RTS_STUB_OUTBOUND_VALUE(rtGetDeviceCapability, int32_t, value, RT_AICPU_BLOCKING_OP_NOT_SUPPORT);
 
-  auto tiling_rets = FallibleTiling(add_node, {in_shape0, in_shape1}, {out_shape}, platform, global_data);
+  auto tiling_rets =
+      FallibleTiling(add_node, {in_shape0, in_shape1}, {out_shape}, {platform, global_data, fake_launch_arg_});
   auto frame = ValueHolder::PopGraphFrame();
   ASSERT_NE(frame, nullptr);
   auto exe_graph = frame->GetExecuteGraph().get();
@@ -500,10 +512,11 @@ TEST_F(BgTilingUT, BgTiling_TopoCorrect_FallibleTiling_MemCheck3) {
                                                                   {"FallibleTiling", 1},
                                                                   {"TilingAppendDfxInfo", 1},
                                                                   {"CalcTensorSizeFromStorage", 1},
-                                                                  {"PrepareTilingFwkData", 1}}),
+                                                                  {"PrepareTilingFwkData", 1},
+                                                                  {"AllocLaunchArg", 1}}),
             "success");
   TilingTopoCorrect(exe_graph, tiling_rets, {in_shape0, in_shape1, out_shape}, platform);
-  ASSERT_EQ(tiling_rets.size(), TilingContext::kOutputNum + 1);
+  ASSERT_EQ(tiling_rets.size(), static_cast<size_t>(kernel::FallibleTilingExOutputIndex::kFallibleOutputNum));
   options.clear();
   ge::GetThreadLocalContext().SetGlobalOption(options);
 }
@@ -526,7 +539,7 @@ TEST_F(BgTilingUT, BgTiling_TopoCorrect_MemCheck) {
   op_desc->SetWorkspaceBytes({4, 8});
   AttrUtils::SetStr(op_desc, ATTR_NAME_ALIAS_ENGINE_NAME, "mix_l2");
   ge::AttrUtils::SetBool(op_desc, "_memcheck", true);
-  auto tiling_rets = Tiling(add_node, {in_shape0, in_shape1}, {out_shape}, platform, global_data);
+  auto tiling_rets = Tiling(add_node, {in_shape0, in_shape1}, {out_shape}, {platform, global_data, fake_launch_arg_});
   auto frame = ValueHolder::PopGraphFrame();
   ASSERT_NE(frame, nullptr);
   auto exe_graph = frame->GetExecuteGraph().get();
@@ -542,10 +555,11 @@ TEST_F(BgTilingUT, BgTiling_TopoCorrect_MemCheck) {
                                                                   {"TilingAppendWorkspace", 1},
                                                                   {"TilingAppendDfxInfo", 1},
                                                                   {"CalcTensorSizeFromStorage", 1},
-                                                                  {"PrepareTilingFwkData", 1}}),
+                                                                  {"PrepareTilingFwkData", 1},
+                                                                  {"AllocLaunchArg", 1}}),
             "success");
   TilingTopoCorrect(exe_graph, tiling_rets, {in_shape0, in_shape1, out_shape}, platform);
-  ASSERT_EQ(tiling_rets.size(), TilingContext::kOutputNum);
+  ASSERT_EQ(tiling_rets.size(), static_cast<size_t>(kernel::TilingExOutputIndex::kNum));
 }
 
 TEST_F(BgTilingUT, BgTiling_TopoCorrect_MemCheck2) {
@@ -590,7 +604,7 @@ TEST_F(BgTilingUT, BgTiling_TopoCorrect_MemCheck2) {
   op_desc->SetWorkspaceBytes({4, 8});
   ge::AttrUtils::SetStr(op_desc, ATTR_NAME_ALIAS_ENGINE_NAME, "mix_l2");
   ge::AttrUtils::SetBool(op_desc, "_memcheck", true);
-  auto tiling_rets = Tiling(add_node, {in_shape0, in_shape1}, {out_shape}, platform, global_data);
+  auto tiling_rets = Tiling(add_node, {in_shape0, in_shape1}, {out_shape}, {platform, global_data, fake_launch_arg_});
   auto frame = ValueHolder::PopGraphFrame();
   ASSERT_NE(frame, nullptr);
   auto exe_graph = frame->GetExecuteGraph().get();
@@ -605,10 +619,11 @@ TEST_F(BgTilingUT, BgTiling_TopoCorrect_MemCheck2) {
                                                                   {"TilingAppendWorkspace", 1},
                                                                   {"TilingAppendDfxInfo", 1},
                                                                   {"CalcTensorSizeFromStorage", 1},
-                                                                  {"PrepareTilingFwkData", 1}}),
+                                                                  {"PrepareTilingFwkData", 1},
+                                                                  {"AllocLaunchArg", 1}}),
             "success");
   TilingTopoCorrect(exe_graph, tiling_rets, {in_shape0, in_shape1, out_shape}, platform);
-  ASSERT_EQ(tiling_rets.size(), TilingContext::kOutputNum);
+  ASSERT_EQ(tiling_rets.size(), static_cast<size_t>(kernel::TilingExOutputIndex::kNum));
 }
 
 TEST_F(BgTilingUT, BgTiling_TopoCorrect_MemCheck3) {
@@ -654,7 +669,7 @@ TEST_F(BgTilingUT, BgTiling_TopoCorrect_MemCheck3) {
 
   op_desc->SetWorkspaceBytes({4, 8});
   ge::AttrUtils::SetBool(op_desc, "_memcheck", true);
-  auto tiling_rets = Tiling(add_node, {in_shape0, in_shape1}, {out_shape}, platform, global_data);
+  auto tiling_rets = Tiling(add_node, {in_shape0, in_shape1}, {out_shape}, {platform, global_data, fake_launch_arg_});
   auto frame = ValueHolder::PopGraphFrame();
   ASSERT_NE(frame, nullptr);
   auto exe_graph = frame->GetExecuteGraph().get();
@@ -669,10 +684,11 @@ TEST_F(BgTilingUT, BgTiling_TopoCorrect_MemCheck3) {
                                                                   {"TilingAppendWorkspace", 1},
                                                                   {"TilingAppendDfxInfo", 1},
                                                                   {"CalcTensorSizeFromStorage", 1},
-                                                                  {"PrepareTilingFwkData", 1}}),
+                                                                  {"PrepareTilingFwkData", 1},
+                                                                  {"AllocLaunchArg", 1}}),
             "success");
   TilingTopoCorrect(exe_graph, tiling_rets, {in_shape0, in_shape1, out_shape}, platform);
-  ASSERT_EQ(tiling_rets.size(), TilingContext::kOutputNum);
+  ASSERT_EQ(tiling_rets.size(), static_cast<size_t>(kernel::TilingExOutputIndex::kNum));
 }
 
 TEST_F(BgTilingUT, BgTiling_TopoCorrect_MemCheck4) {
@@ -716,7 +732,7 @@ TEST_F(BgTilingUT, BgTiling_TopoCorrect_MemCheck4) {
 
   op_desc->SetWorkspaceBytes({4, 8});
   ge::AttrUtils::SetBool(op_desc, "_memcheck", true);
-  auto tiling_rets = Tiling(add_node, {in_shape0, in_shape1}, {out_shape}, platform, global_data);
+  auto tiling_rets = Tiling(add_node, {in_shape0, in_shape1}, {out_shape}, {platform, global_data, fake_launch_arg_});
   auto frame = ValueHolder::PopGraphFrame();
   ASSERT_NE(frame, nullptr);
   auto exe_graph = frame->GetExecuteGraph().get();
@@ -731,10 +747,11 @@ TEST_F(BgTilingUT, BgTiling_TopoCorrect_MemCheck4) {
                                                                   {"TilingAppendWorkspace", 1},
                                                                   {"TilingAppendDfxInfo", 1},
                                                                   {"CalcTensorSizeFromStorage", 1},
-                                                                  {"PrepareTilingFwkData", 1}}),
+                                                                  {"PrepareTilingFwkData", 1},
+                                                                  {"AllocLaunchArg", 1}}),
             "success");
   TilingTopoCorrect(exe_graph, tiling_rets, {in_shape0, in_shape1, out_shape}, platform);
-  ASSERT_EQ(tiling_rets.size(), TilingContext::kOutputNum);
+  ASSERT_EQ(tiling_rets.size(), static_cast<size_t>(kernel::TilingExOutputIndex::kNum));
 }
 
 TEST_F(BgTilingUT, BgTiling_TopoCorrect_MemCheck5) {
@@ -778,7 +795,7 @@ TEST_F(BgTilingUT, BgTiling_TopoCorrect_MemCheck5) {
 
   op_desc->SetWorkspaceBytes({4, 8});
   ge::AttrUtils::SetBool(op_desc, "_memcheck", true);
-  auto tiling_rets = Tiling(add_node, {in_shape0, in_shape1}, {out_shape}, platform, global_data);
+  auto tiling_rets = Tiling(add_node, {in_shape0, in_shape1}, {out_shape}, {platform, global_data, fake_launch_arg_});
   auto frame = ValueHolder::PopGraphFrame();
   ASSERT_NE(frame, nullptr);
   auto exe_graph = frame->GetExecuteGraph().get();
@@ -793,10 +810,11 @@ TEST_F(BgTilingUT, BgTiling_TopoCorrect_MemCheck5) {
                                                                   {"TilingAppendWorkspace", 1},
                                                                   {"TilingAppendDfxInfo", 1},
                                                                   {"CalcTensorSizeFromStorage", 1},
-                                                                  {"PrepareTilingFwkData", 1}}),
+                                                                  {"PrepareTilingFwkData", 1},
+                                                                  {"AllocLaunchArg", 1}}),
             "success");
   TilingTopoCorrect(exe_graph, tiling_rets, {in_shape0, in_shape1, out_shape}, platform);
-  ASSERT_EQ(tiling_rets.size(), TilingContext::kOutputNum);
+  ASSERT_EQ(tiling_rets.size(), static_cast<size_t>(kernel::TilingExOutputIndex::kNum));
 }
 
 TEST_F(BgTilingUT, BgTiling_JsonConstCorrect) {
@@ -812,7 +830,7 @@ TEST_F(BgTilingUT, BgTiling_JsonConstCorrect) {
   auto root_model = GeModelBuilder(graph).BuildGeRootModel();
   auto global_data = GlobalDataFaker(root_model).FakeWithHandleAiCore("Add", false).Build();
   bg::LowerConstDataNode(global_data);
-  auto tiling_rets = Tiling(add_node, {in_shape0, in_shape1}, {out_shape}, platform, global_data);
+  auto tiling_rets = Tiling(add_node, {in_shape0, in_shape1}, {out_shape}, {platform, global_data, fake_launch_arg_});
   auto frame = ValueHolder::PopGraphFrame();
   ASSERT_NE(frame, nullptr);
   auto exe_graph = frame->GetExecuteGraph().get();
@@ -862,8 +880,8 @@ TEST_F(BgTilingUT, BgTiling_Failed_NoCompileJson) {
   auto root_model = GeModelBuilder(graph).BuildGeRootModel();
   auto global_data = GlobalDataFaker(root_model).FakeWithHandleAiCore("Add", false).Build();
   bg::LowerConstDataNode(global_data);
-  auto tiling_rets = Tiling(add_node, {in_shape0, in_shape1}, {out_shape}, platform, global_data);
-  ASSERT_EQ(tiling_rets.size(), TilingContext::kOutputNum);
+  auto tiling_rets = Tiling(add_node, {in_shape0, in_shape1}, {out_shape}, {platform, global_data, fake_launch_arg_});
+  ASSERT_EQ(tiling_rets.size(), static_cast<size_t>(kernel::TilingExOutputIndex::kNum));
   for (const auto &tiling_ret : tiling_rets) {
     ASSERT_EQ(tiling_ret, nullptr);
   }
@@ -876,8 +894,8 @@ TEST_F(BgTilingUT, BgTiling_Failed_NodeIsNullptr) {
   LoweringGlobalData global_data;
   global_data.SetSpaceRegistry(SpaceRegistryFaker().Build());
   bg::LowerConstDataNode(global_data);
-  auto tiling_rets = Tiling(nullptr, {in_shape0, in_shape1}, {out_shape}, platform, global_data);
-  ASSERT_EQ(tiling_rets.size(), TilingContext::kOutputNum);
+  auto tiling_rets = Tiling(nullptr, {in_shape0, in_shape1}, {out_shape}, {platform, global_data, fake_launch_arg_});
+  ASSERT_EQ(tiling_rets.size(), static_cast<size_t>(kernel::TilingExOutputIndex::kNum));
   for (const auto &tiling_ret : tiling_rets) {
     ASSERT_EQ(tiling_ret, nullptr);
   }
@@ -890,17 +908,18 @@ TEST_F(BgTilingUT, BgAtomicTiling_TopoCorrect) {
   auto ws_size = ValueHolder::CreateFeed(0);
   auto output_0_size = ValueHolder::CreateFeed(1);
   auto output_1_size = ValueHolder::CreateFeed(2);
+  auto launch_arg = ValueHolder::CreateFeed(3);
   LoweringGlobalData global_data;
   global_data.SetSpaceRegistry(SpaceRegistryFaker().Build());
   bg::LowerConstDataNode(global_data);
-  auto tiling_rets = TilingForAtomic(aac_node, ws_size, {output_0_size, output_1_size}, global_data);
+  auto tiling_rets = TilingForAtomic(aac_node, ws_size, {output_0_size, output_1_size}, launch_arg, global_data);
   auto frame = ValueHolder::PopGraphFrame();
   ASSERT_NE(frame, nullptr);
   auto exe_graph = frame->GetExecuteGraph().get();
   ASSERT_NE(exe_graph, nullptr);
 
   // todo exe graph summary check
-  ASSERT_EQ(tiling_rets.size(), TilingContext::kOutputNum);
+  ASSERT_EQ(tiling_rets.size(), static_cast<size_t>(kernel::TilingExOutputIndex::kNum));
   for (const auto &tiling_ret : tiling_rets) {
     ASSERT_NE(tiling_ret, nullptr);
   }
@@ -929,11 +948,11 @@ TEST_F(BgTilingUT, BgAtomicTiling_JsonConstCorrect) {
   auto ws_size = ValueHolder::CreateFeed(0);
   auto output_0_size = ValueHolder::CreateFeed(1);
   auto output_1_size = ValueHolder::CreateFeed(2);
-
+  auto launch_arg = ValueHolder::CreateFeed(3);
   LoweringGlobalData global_data;
   global_data.SetSpaceRegistry(SpaceRegistryFaker().Build());
   bg::LowerConstDataNode(global_data);
-  auto tiling_rets = TilingForAtomic(aac_node, ws_size, {output_0_size, output_1_size}, global_data);
+  auto tiling_rets = TilingForAtomic(aac_node, ws_size, {output_0_size, output_1_size}, launch_arg, global_data);
   auto frame = ValueHolder::PopGraphFrame();
   ASSERT_NE(frame, nullptr);
   auto exe_graph = frame->GetExecuteGraph().get();
@@ -981,12 +1000,12 @@ TEST_F(BgTilingUT, BgAtomicTiling_Failed_NoCompileJson) {
   auto ws_size = ValueHolder::CreateFeed(0);
   auto output_0_size = ValueHolder::CreateFeed(1);
   auto output_1_size = ValueHolder::CreateFeed(2);
-
+  auto launch_arg = ValueHolder::CreateFeed(3);
   LoweringGlobalData global_data;
   global_data.SetSpaceRegistry(SpaceRegistryFaker().Build());
   bg::LowerConstDataNode(global_data);
-  auto tiling_rets = TilingForAtomic(aac_node, ws_size, {output_0_size, output_1_size}, global_data);
-  ASSERT_EQ(tiling_rets.size(), TilingContext::kOutputNum);
+  auto tiling_rets = TilingForAtomic(aac_node, ws_size, {output_0_size, output_1_size}, launch_arg, global_data);
+  ASSERT_EQ(tiling_rets.size(), static_cast<size_t>(kernel::TilingExOutputIndex::kNum));
   for (const auto &tiling_ret : tiling_rets) {
     ASSERT_EQ(tiling_ret, nullptr);
   }
@@ -998,12 +1017,12 @@ TEST_F(BgTilingUT, BgAtomicTiling_Failed_InvalidJonsFormat) {
   auto ws_size = ValueHolder::CreateFeed(0);
   auto output_0_size = ValueHolder::CreateFeed(1);
   auto output_1_size = ValueHolder::CreateFeed(2);
-
+  auto launch_arg = ValueHolder::CreateFeed(3);
   LoweringGlobalData global_data;
   global_data.SetSpaceRegistry(SpaceRegistryFaker().Build());
   bg::LowerConstDataNode(global_data);
-  auto tiling_rets = TilingForAtomic(aac_node, ws_size, {output_0_size, output_1_size}, global_data);
-  ASSERT_EQ(tiling_rets.size(), TilingContext::kOutputNum);
+  auto tiling_rets = TilingForAtomic(aac_node, ws_size, {output_0_size, output_1_size}, launch_arg, global_data);
+  ASSERT_EQ(tiling_rets.size(), static_cast<size_t>(kernel::TilingExOutputIndex::kNum));
   for (const auto &tiling_ret : tiling_rets) {
     ASSERT_EQ(tiling_ret, nullptr);
   }
@@ -1032,12 +1051,12 @@ TEST_F(BgTilingUT, BgTiling_TopoCorrect_CompatibleTilingV4) {
   auto platform = AppendCoreTypeToPlatform(test_node, data_input.global_data);
   // use data2_out_shape as output_shapes of add_node
   auto tiling_ret = Tiling(test_node, {data1_ret.out_shapes[0], data2_ret.out_shapes[0]}, {data2_ret.out_shapes[0]},
-                           platform, global_data);
+                           {platform, global_data, fake_launch_arg_});
   auto frame = ValueHolder::PopGraphFrame();
   ASSERT_NE(frame, nullptr);
   auto exe_graph = frame->GetExecuteGraph().get();
   ASSERT_NE(exe_graph, nullptr);
-  ASSERT_EQ(tiling_ret.size(), TilingContext::kOutputNum);
+  ASSERT_EQ(tiling_ret.size(), static_cast<size_t>(kernel::TilingExOutputIndex::kNum));
   EXPECT_EQ(tiling_ret[0]->GetFastNode()->GetType(), "CompatibleTiling");
 
   // check topo
@@ -1076,8 +1095,8 @@ TEST_F(BgTilingUT, ConstructAutoTilingOk) {
   auto platform = AppendCoreTypeToPlatform(test_node, data_input.global_data);
   // use data2_out_shape as output_shapes of add_node
   auto tiling_ret = Tiling(test_node, {data1_ret.out_shapes[0], data2_ret.out_shapes[0]}, {data2_ret.out_shapes[0]},
-                           platform, global_data);
-  ASSERT_EQ(tiling_ret.size(), TilingContext::kOutputNum);
+                           {platform, global_data, fake_launch_arg_});
+  ASSERT_EQ(tiling_ret.size(), static_cast<size_t>(kernel::TilingExOutputIndex::kNum));
   EXPECT_EQ(tiling_ret[0]->GetFastNode()->GetType(), "Tiling");
 }
 
@@ -1101,8 +1120,8 @@ TEST_F(BgTilingUT, GetFrameworkOpTypeUsingAutoTilingOk) {
   auto platform = AppendCoreTypeToPlatform(test_node, data_input.global_data);
   // use data2_out_shape as output_shapes of add_node
   auto tiling_ret = Tiling(test_node, {data1_ret.out_shapes[0], data2_ret.out_shapes[0]}, {data2_ret.out_shapes[0]},
-                           platform, *(data_input.global_data));
-  ASSERT_EQ(tiling_ret.size(), TilingContext::kOutputNum);
+                           {platform, *(data_input.global_data), fake_launch_arg_});
+  ASSERT_EQ(tiling_ret.size(), static_cast<size_t>(kernel::TilingExOutputIndex::kNum));
   EXPECT_EQ(tiling_ret[0]->GetFastNode()->GetType(), "Tiling");
 
   auto find_node =
@@ -1460,7 +1479,8 @@ TEST_F(BgTilingUT, BgFallibleTiling_OutputsCountCorrect) {
   auto root_model = GeModelBuilder(graph).BuildGeRootModel();
   auto global_data = GlobalDataFaker(root_model).FakeWithoutHandleAiCore("Add", false).Build();
   bg::LowerConstDataNode(global_data);
-  auto tiling_rets = FallibleTiling(add_node, {in_shape0, in_shape1}, {out_shape}, platform, global_data);
+  auto tiling_rets =
+      FallibleTiling(add_node, {in_shape0, in_shape1}, {out_shape}, {platform, global_data, fake_launch_arg_});
   auto frame = ValueHolder::PopGraphFrame();
   ASSERT_NE(frame, nullptr);
   auto exe_graph = frame->GetExecuteGraph().get();
@@ -1475,10 +1495,11 @@ TEST_F(BgTilingUT, BgFallibleTiling_OutputsCountCorrect) {
                                                                   {"CalcTensorSizeFromStorage", 1},
                                                                   {"TilingAppendDfxInfo", 1},
                                                                   {"Const", 10},
-                                                                  {"PrepareTilingFwkData", 1}}),
+                                                                  {"PrepareTilingFwkData", 1},
+                                                                  {"AllocLaunchArg", 1}}),
             "success");
   TilingTopoCorrect(exe_graph, tiling_rets, {in_shape0, in_shape1, out_shape}, platform);
-  ASSERT_EQ(tiling_rets.size(), TilingContext::kOutputNum + 1);
+  ASSERT_EQ(tiling_rets.size(), static_cast<size_t>(kernel::FallibleTilingExOutputIndex::kFallibleOutputNum));
 }
 
 TEST_F(BgTilingUT, BgFallibleTiling_OutputsCountCorrect_CompatibleV4) {
@@ -1503,13 +1524,13 @@ TEST_F(BgTilingUT, BgFallibleTiling_OutputsCountCorrect_CompatibleV4) {
   auto platform = AppendCoreTypeToPlatform(test_node, data_input.global_data);
   // use data2_out_shape as output_shapes of add_node
   auto tiling_ret = FallibleTiling(test_node, {data1_ret.out_shapes[0], data2_ret.out_shapes[0]},
-                                   {data2_ret.out_shapes[0]}, platform, *(data_input.global_data));
+                                   {data2_ret.out_shapes[0]}, {platform, *(data_input.global_data), fake_launch_arg_});
   auto frame = ValueHolder::PopGraphFrame();
   ASSERT_NE(frame, nullptr);
   auto exe_graph = frame->GetExecuteGraph().get();
   ASSERT_NE(exe_graph, nullptr);
 
-  ASSERT_EQ(tiling_ret.size(), TilingContext::kOutputNum + 1);
+  ASSERT_EQ(tiling_ret.size(), static_cast<size_t>(kernel::FallibleTilingExOutputIndex::kFallibleOutputNum));
   EXPECT_EQ(tiling_ret[0]->GetFastNode()->GetType(), "FallibleCompatibleTiling");
 
   // check topo
@@ -1528,8 +1549,55 @@ TEST_F(BgTilingUT, BgFallibleTiling_Failed_WhenInputsIsNullptr) {
   AddCompiledJson(add_node, false);
   auto root_model = GeModelBuilder(graph).BuildGeRootModel();
   auto global_data = GlobalDataFaker(root_model).Build();
-  auto tiling_rets = FallibleTiling(nullptr, {in_shape0, in_shape1}, {out_shape}, platform, global_data);
+  auto tiling_rets =
+      FallibleTiling(nullptr, {in_shape0, in_shape1}, {out_shape}, {platform, global_data, fake_launch_arg_});
   ASSERT_EQ(tiling_rets[0], nullptr);
+}
+
+TEST_F(BgTilingUT, BgTilingLegacy_Ok_CompatibleTilingV4) {
+    std::string node_type = "bg_node_with_tiling_v4";
+  auto graph = BuildTwoInputsGraph(node_type);
+  auto test_node = graph->FindNode(node_type);
+  AttrUtils::SetStr(test_node->GetOpDesc(), optiling::COMPILE_INFO_JSON, "{ key : value}");
+  AttrUtils::SetStr(test_node->GetOpDesc(), optiling::COMPILE_INFO_KEY, "{}");
+  // mock tiling func v4
+  optiling::OpTilingFuncRegistry(test_node->GetType(), StubOpTilingFuncV4, StubOpParseFuncV4);
+
+  auto root_model = GeModelBuilder(graph).BuildGeRootModel();
+  auto global_data = GlobalDataFaker(root_model).Build();
+  bg::LowerConstDataNode(global_data);
+  LowerInput data_input = {{}, {}, &global_data};
+  auto data1_ret = LoweringDataNode(graph->FindNode("data1"), data_input);
+  auto data2_ret = LoweringDataNode(graph->FindNode("data2"), data_input);
+
+  ASSERT_EQ(data1_ret.out_shapes.size(), 1);
+  ASSERT_EQ(data2_ret.out_shapes.size(), 1);
+
+  auto add_out_shape = test_node->GetOpDesc()->GetOutputDesc(0).GetShape();
+  auto platform = AppendCoreTypeToPlatform(test_node, data_input.global_data);
+  // 1. tiling input node is null
+  auto tiling_ret = TilingLegacy(nullptr, {data1_ret.out_shapes[0], data2_ret.out_shapes[0]}, {data2_ret.out_shapes[0]},
+                                 platform, global_data);
+  ASSERT_EQ(tiling_ret.size(), TilingContext::kOutputNum);
+  EXPECT_EQ(tiling_ret[0], nullptr);
+  // 2. build tiling successfully
+  tiling_ret = TilingLegacy(test_node, {data1_ret.out_shapes[0], data2_ret.out_shapes[0]},
+                                 {data2_ret.out_shapes[0]}, platform, global_data);
+  auto frame = ValueHolder::PopGraphFrame();
+  ASSERT_NE(frame, nullptr);
+  auto exe_graph = frame->GetExecuteGraph().get();
+  ASSERT_NE(exe_graph, nullptr);
+  ASSERT_EQ(tiling_ret.size(), TilingContext::kOutputNum);
+  EXPECT_EQ(tiling_ret[0]->GetFastNode()->GetType(), "CompatibleTilingLegacy");
+
+  // check data
+  auto find_tiling_node = ge::ExecuteGraphUtils::FindFirstNodeMatchType(exe_graph, "FindCompatibleTilingFunc");
+  ASSERT_NE(find_tiling_node, nullptr);
+  auto exe_node_type = FastNodeTopoChecker(find_tiling_node).InChecker().DataFromByType("Const").GetFastNode();
+  ge::Buffer buffer;
+  ASSERT_TRUE(ExeGraphComparer::GetAttr(exe_node_type, buffer));
+  ASSERT_NE(buffer.GetData(), nullptr);
+  EXPECT_STREQ(reinterpret_cast<char *>(buffer.GetData()), node_type.c_str());
 }
 }  // namespace bg
 }  // namespace gert

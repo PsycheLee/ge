@@ -163,7 +163,9 @@ bool RtKernelLaunchArgsEx::CalcTotalSize(const RtKernelLaunchArgsEx::ComputeNode
 }
 
 bool RtKernelLaunchArgsEx::Init(const RtKernelLaunchArgsEx::ComputeNodeDesc &node_desc,
-                                const ArgsInfosDesc &args_info_desc, const RtKernelLaunchArgsEx::ArgsDesc &args_desc) {
+                                const ArgsInfosDesc &args_info_desc, const RtKernelLaunchArgsEx::ArgsDesc &args_desc,
+                                const size_t total_size) {
+  total_size_ = total_size;
   FE_ASSERT_SUCCESS(ParseMergedCopyInfoFromArgsInfo(args_info_desc, back_fill_secondary_addr_num_, merged_copy_size_));
   host_input_data_size_ = merged_copy_size_;
   FE_ASSERT_EOK(memcpy_s(&node_desc_, sizeof(node_desc_), &node_desc, sizeof(node_desc)));
@@ -217,11 +219,37 @@ std::unique_ptr<uint8_t[]> RtKernelLaunchArgsEx::Create(const RtKernelLaunchArgs
   if (holder == nullptr) {
     return nullptr;
   }
-  if (!reinterpret_cast<RtKernelLaunchArgsEx *>(holder.get())->Init(node_desc, args_info_desc, args_desc)) {
+  auto launch_arg = reinterpret_cast<RtKernelLaunchArgsEx *>(holder.get());
+  if (!launch_arg->Init(node_desc, args_info_desc, args_desc, total_size)) {
     return nullptr;
   }
   return holder;
 }
+
+std::unique_ptr<uint8_t[]> RtKernelLaunchArgsEx::MakeCopy() {
+  auto new_arg_holder = ge::MakeUnique<uint8_t[]>(total_size_);
+  FE_ASSERT_NOTNULL(new_arg_holder);
+  FE_ASSERT_EOK(memcpy_s(new_arg_holder.get(), total_size_, GetBase(), total_size_));
+  auto& new_arg = *reinterpret_cast<RtKernelLaunchArgsEx *>(new_arg_holder.get());
+  const auto args_info_num = new_arg.args_info_desc_.GetArgsInfoNum();
+  new_arg.io_args_info_.Init(args_info_num, new_arg.data);
+  // 1. update base, base.argsSize, base.hasTiling will be updated before launch
+  // The offset of kHostInputData will be updated in CopyFlowLaunch, the current offset may be incorrect
+  new_arg.base.args = new_arg.data + new_arg.io_args_info_.GetIoArgSize();
+  new_arg.base.hostInputInfoPtr = new_arg.GetArgsPointer<rtHostInputInfo_t>(ArgsType::kHostInputInfo);
+  new_arg.base.hostInputInfoNum = new_arg.back_fill_secondary_addr_num_;
+  // offsets are guaranteed not to overflow in Init
+  new_arg.base.tilingAddrOffset = new_arg.args_desc_.offsets[static_cast<uint32_t>(ArgsType::kTilingDataAddr)];
+  new_arg.base.tilingDataOffset = new_arg.args_desc_.offsets[static_cast<uint32_t>(ArgsType::kTilingData)];
+  *new_arg.GetArgsPointer<TensorAddress>(ArgsType::kTilingDataAddr) = nullptr;
+  FE_ASSERT_SUCCESS(new_arg.InitHostInputInfoByDynamicIo());
+  // 2. update tilingData
+  new_arg.tilingData.Init(new_arg.node_desc_.max_tiling_data, new_arg.GetArgsPointer<void>(ArgsType::kTilingData));
+  new_arg.tilingData.SetDataSize(tilingData.GetDataSize());
+
+  return new_arg_holder;
+}
+
 ge::graphStatus RtKernelLaunchArgsEx::UpdateMergedCopyInfo() {
   base.hostInputInfoNum = GetBackFillSecondaryAddrNum();
   host_input_data_size_ = GetMergedCopySize();

@@ -780,8 +780,8 @@ TEST_F(MixL2LoweringST, lowering_static_mix_l2_moe_success) {
   std::vector<uint32_t> atomic_ctx_id_vec = {0};
   (void)ge::AttrUtils::SetListInt(node->GetOpDesc(), kAtomicCtxIdList, atomic_ctx_id_vec);
   _check_kernel_map.clear();
-  _check_kernel_map.emplace("CONV2D_T", "Tiling");
-  _check_kernel_map.emplace("DynamicAtomicAddrClean", "Tiling");
+  _check_kernel_map.emplace("CONV2D_T", "TilingLegacy");
+  _check_kernel_map.emplace("DynamicAtomicAddrClean", "TilingLegacy");
   _check_kernel_map.emplace("CONV2D_T", "FFTSUpdateMixL2Args");
   OpImplRegistryHolderPtr registry_holder = make_shared<OpImplRegistryHolder>();
   registry_holder->GetTypesToImpl()["CONV2D_T"].tiling = TilingTestSuccess;
@@ -868,7 +868,7 @@ TEST_F(MixL2LoweringST, lowering_mix_l2_dynamic_new_kernel_success) {
   DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry()->AddRegistry(registry_holder);
   (void)ge::AttrUtils::SetBool(node->GetOpDesc(), kUnknownShapeFromFe, true);
   _check_kernel_map.clear();
-  _check_kernel_map.emplace("IFA_T", "Tiling");
+  _check_kernel_map.emplace("IFA_T", "TilingLegacy");
   _check_kernel_map.emplace("IFA_T", "FFTSUpdateMixL2Args");
   (void)ge::AttrUtils::SetStr(node->GetOpDesc(), kAttrDynamicParamMode, kFoldedWithDesc);
   std::vector<std::vector<int64_t>> dyn_in_vv = {{2,3}, {4,5,6}};
@@ -920,7 +920,7 @@ TEST_F(MixL2LoweringST, lowering_mix_l2_dynamic_new_kernel_with_host_cache_succe
   DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry()->AddRegistry(registry_holder);
   (void)ge::AttrUtils::SetBool(node->GetOpDesc(), kUnknownShapeFromFe, true);
   _check_kernel_map.clear();
-  _check_kernel_map.emplace("IFA_T", "Tiling");
+  _check_kernel_map.emplace("IFA_T", "TilingLegacy");
   _check_kernel_map.emplace("IFA_T", "FFTSUpdateMixL2Args");
   (void)ge::AttrUtils::SetStr(node->GetOpDesc(), kAttrDynamicParamMode, kFoldedWithDesc);
   std::vector<std::vector<int64_t>> dyn_in_vv = {{2,3}, {4,5,6}};
@@ -974,7 +974,7 @@ TEST_F(MixL2LoweringST, lowering_mix_l2_dynamic_new_kernel_success1) {
   DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry()->AddRegistry(registry_holder);
   (void)ge::AttrUtils::SetBool(node->GetOpDesc(), kUnknownShapeFromFe, true);
   _check_kernel_map.clear();
-  _check_kernel_map.emplace("IFA_T", "Tiling");
+  _check_kernel_map.emplace("IFA_T", "TilingLegacy");
   _check_kernel_map.emplace("IFA_T", "FFTSUpdateMixL2Args");
   _check_kernel_map.emplace("IFA_T", "ExpandDfxWorkspaceSize");
   (void)ge::AttrUtils::SetStr(node->GetOpDesc(), kAttrDynamicParamMode, kFoldedWithDesc);

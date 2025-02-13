@@ -16,12 +16,12 @@ constexpr const ge::char_t *kCopyFlowLaunch = "CopyFlowLaunch";
 enum class CopyFlowLaunchInputs {
   kInputsNum,
   kInputsIndex,
+  kRtArg,
   kStream,
   kAllocator,
   kAddrAndLengthStart
 };
 enum class CopyFlowLaunchOutputs {
-  kRtArg,  // RefFrom AllocLaunchArgOutputs::kRtArg
   kAddress,
   kNum
 };

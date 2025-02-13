@@ -1112,7 +1112,7 @@ TEST_F(HostCacheTest, ffts_subgraph_cache_hit) {
   ess->PrintExecutionSummary();
   EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType("CONV2D_T", "FFTSNodeThread"), 1);
   EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType("ADD_T", "InferShape"), 1);
-  EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType("ADD_T", "Tiling"), 1);
+  EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType("ADD_T", "TilingLegacy"), 1);
 
   ess->Clear();
   ASSERT_EQ(model_executor->Execute({stream_value.value}, inputs.GetTensorList(), inputs.size(), outputs.data(),
@@ -1121,7 +1121,7 @@ TEST_F(HostCacheTest, ffts_subgraph_cache_hit) {
   ess->PrintExecutionSummary();
   EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType("CONV2D_T", "FFTSNodeThread"), 1);
   EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType("ADD_T", "InferShape"), 1);
-  EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType("ADD_T", "Tiling"), 1);
+  EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType("ADD_T", "TilingLegacy"), 1);
 
   ess->Clear();
   ASSERT_EQ(model_executor->Execute({stream_value.value}, inputs.GetTensorList(), inputs.size(), outputs.data(),
@@ -1129,7 +1129,7 @@ TEST_F(HostCacheTest, ffts_subgraph_cache_hit) {
             ge::GRAPH_SUCCESS);
   ess->PrintExecutionSummary();
   EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType("ADD_T", "InferShape"), 0);
-  EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType("ADD_T", "Tiling"), 1);
+  EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType("ADD_T", "TilingLegacy"), 1);
 
   Shape expect_out_shape = {4, 4, 4, 4};
   EXPECT_EQ(outputs.data()[0]->GetShape().GetStorageShape(), expect_out_shape);

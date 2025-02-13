@@ -29,6 +29,7 @@ std::vector<ValueHolderPtr> BuildLaunchCommonHead(const CommonLaunchArg &launch_
   inputs.emplace_back(ValueHolder::CreateConst(&io_num, sizeof(io_num)));
   inputs.emplace_back(launch_arg.schedule_mode);
   inputs.emplace_back(launch_arg.dfx_holder);
+  inputs.emplace_back(launch_arg.rt_arg);
   return inputs;
 }
 enum class CoreNumType {
@@ -121,9 +122,9 @@ ValueHolderPtr LaunchKernelWithHandle(const CommonLaunchArg &launch_arg,
   inputs.insert(inputs.cend(), launch_arg.output_shapes.cbegin(), launch_arg.output_shapes.cend());
   auto ret = BuildLaunchCommonTail(launch_arg, inputs);
   if (ret) {
-    return ValueHolder::CreateSingleDataOutput("LaunchMixKernelWithHandle", inputs);
+    return ValueHolder::CreateVoid<ValueHolder>("LaunchMixKernelWithHandle", inputs);
   } else {
-    return ValueHolder::CreateSingleDataOutput("LaunchKernelWithHandle", inputs);
+    return ValueHolder::CreateVoid<ValueHolder>("LaunchKernelWithHandle", inputs);
   }
 }
 
@@ -138,9 +139,9 @@ ValueHolderPtr LaunchKernelWithFlag(const CommonLaunchArg &launch_arg,
   inputs.insert(inputs.cend(), launch_arg.output_shapes.cbegin(), launch_arg.output_shapes.cend());
   auto ret = BuildLaunchCommonTail(launch_arg, inputs);
   if (ret) {
-    return ValueHolder::CreateSingleDataOutput("LaunchMixKernelWithFlag", inputs);
+    return ValueHolder::CreateVoid<ValueHolder>("LaunchMixKernelWithFlag", inputs);
   } else {
-    return ValueHolder::CreateSingleDataOutput("LaunchKernelWithFlag", inputs);
+    return ValueHolder::CreateVoid<ValueHolder>("LaunchKernelWithFlag", inputs);
   }
 }
 
@@ -153,7 +154,7 @@ ValueHolderPtr AtomicLaunchKernelWithFlag(const CommonLaunchArg &launch_arg,
   inputs.emplace_back(clean_workspace_indexes);
   inputs.insert(inputs.cend(), clean_output_addrs.cbegin(), clean_output_addrs.cend());
   inputs.emplace_back(clean_workspace_addrs);
-  return ValueHolder::CreateSingleDataOutput("AtomicLaunchKernelWithFlag", inputs);
+  return ValueHolder::CreateVoid<ValueHolder>("AtomicLaunchKernelWithFlag", inputs);
 }
 
 ValueHolderPtr LaunchFFTSPlusTaskNoCopy(const ValueHolderPtr &stream, bg::ValueHolderPtr task_info_para,
@@ -162,7 +163,7 @@ ValueHolderPtr LaunchFFTSPlusTaskNoCopy(const ValueHolderPtr &stream, bg::ValueH
   if (workspaces_addr != nullptr) {
     inputs.emplace_back(workspaces_addr);
   }
-  return ValueHolder::CreateVoid<bg::ValueHolder>("LaunchFFTSPlusTaskNoCopy", inputs);
+  return ValueHolder::CreateVoid<ValueHolder>("LaunchFFTSPlusTaskNoCopy", inputs);
 }
 
 ValueHolderPtr LaunchStarsKernel(const ValueHolderPtr &sqe_addr,

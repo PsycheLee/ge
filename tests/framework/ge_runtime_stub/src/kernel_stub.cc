@@ -13,11 +13,26 @@
 #include "stub/ge_fake_launch_args.h"
 #include "exe_graph/runtime/tiling_context.h"
 #include "stub/converter_stub.h"
+#include "kernel/common_kernel_impl/tiling.h"
+
 namespace gert {
 namespace {
 UINT32 FakeTiling(gert::KernelContext *context) {
+  const auto input_num = context->GetInputNum();
+  GE_ASSERT(input_num > 1);
+  auto fwk_data = context->GetInputPointer<kernel::TilingFwkData>(input_num - 1);
+  GE_ASSERT_NOTNULL(fwk_data);
+  auto launch_arg = fwk_data->launch_arg;
+  GE_ASSERT_NOTNULL(launch_arg);
+  auto tiling_data_av = context->GetOutput(TilingContext::kOutputTilingData);
+  GE_ASSERT_NOTNULL(tiling_data_av);
+  auto launch_arg_av = context->GetOutput(static_cast<size_t>(kernel::TilingExOutputIndex::kRtArg));
+  GE_ASSERT_NOTNULL(launch_arg_av);
+  tiling_data_av->Set(&launch_arg->GetTilingData(), nullptr);
+  launch_arg_av->Set(launch_arg, nullptr);
   auto tiling_context = reinterpret_cast<gert::TilingContext *>(context);
   auto tiling_data = tiling_context->GetTilingData<uint64_t>();
+  GE_ASSERT_NOTNULL(tiling_data);
   tiling_context->SetTilingKey(0);
   tiling_context->SetBlockDim(32);
   auto workspaces = tiling_context->GetWorkspaceSizes(1);

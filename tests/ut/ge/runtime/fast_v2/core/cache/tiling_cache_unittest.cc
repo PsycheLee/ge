@@ -118,6 +118,19 @@ TEST_F(TilingCacheUt, TilingCache_Fail_CacheLenExceeds) {
   EXPECT_EQ(hash_buf.GetTilingCacheKey().IsValid(), false);
 }
 
+TEST_F(TilingCacheUt, TilingCache_Ok_HashBufferWithTailBlock) {
+  auto allocator = memory::CachingMemAllocator::GetAllocator();
+  std::vector<int8_t> td = {1};
+  Tensor tensor = {{{1}, {1}}, {}, kOnHost, ge::DT_INT8, td.data()};
+  HashBuffer hash_buf;
+  hash_buf.AddParamToBuf(tensor);
+  auto key = hash_buf.GetTilingCacheKey();
+  EXPECT_EQ(key.IsValid(), true);
+  EXPECT_EQ(key.len, 25);
+  TilingCacheKeyHash hasher;
+  (void)hasher(key);
+}
+
 TEST_F(TilingCacheUt, TilingCache_Ok_MultipleHashBufferInstance) {
   HashBuffer hash_buf_ok;
   HashBuffer hash_buf_other;
