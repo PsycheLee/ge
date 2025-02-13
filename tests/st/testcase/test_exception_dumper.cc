@@ -127,8 +127,8 @@ TEST_F(STEST_exception_dumper, save_dump_info_and_get_exception_info) {
   extra_dump_info.output_addrs = {nullptr};
   extra_dump_info.tiling_data = "test test test";
   ge::OpDescInfoId id(1, 2, 4);
-  exception_dumper.SaveDumpOpInfo(op_desc, extra_dump_info, id, true);
-  exception_dumper.SaveDumpOpInfo(op_desc, extra_dump_info, id, true);
+  exception_dumper.SaveDumpOpInfo(op_desc, extra_dump_info, id, false);
+  exception_dumper.SaveDumpOpInfo(op_desc, extra_dump_info, id, false);
   rtExceptionInfo exception_info = {1, 2, 3, 4, 5};
   std::vector<rtExceptionInfo> exception_infos = { exception_info };
   gert::GertRuntimeStub runtime_stub;
@@ -163,8 +163,8 @@ TEST_F(STEST_exception_dumper, save_dump_info_and_get_exception_info_ffts_plus) 
   extra_dump_info.tiling_data = "test test test";
   OpDescInfoId op_id1{1, 2, 3, 5, 4};
   OpDescInfoId op_id2{1, 2, 3, 5, 2};
-  exception_dumper.SaveDumpOpInfo(op_desc, extra_dump_info, op_id1, true);
-  exception_dumper.SaveDumpOpInfo(op_desc, extra_dump_info, op_id2, true);
+  exception_dumper.SaveDumpOpInfo(op_desc, extra_dump_info, op_id1, false);
+  exception_dumper.SaveDumpOpInfo(op_desc, extra_dump_info, op_id2, false);
   rtExceptionInfo exception_info = {1, 2, 3, 4, 5};
   exception_info.expandInfo.type = RT_EXCEPTION_FFTS_PLUS;
   exception_info.expandInfo.u.fftsPlusInfo.contextId = 3;

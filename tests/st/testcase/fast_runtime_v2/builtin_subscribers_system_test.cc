@@ -536,25 +536,17 @@ class BuiltinSubscribersST : public bg::BgTest {
                                       reinterpret_cast<Tensor **>(outputs.GetAddrList()), outputs.size()),
               ge::GRAPH_SUCCESS);
 
-    // trigger exception dump
-    rtExceptionInfo exception_info = {0, 0, 3, 0, 5};
-    GlobalDumper::GetInstance()->AddExceptionInfo(exception_info);
+    Adx::OperatorInfo info;
+    EXPECT_TRUE(ge::DumpStub::GetInstance().GetOpInfo(0, 0, 0, info));  // deviceId 0, streamId 0, taskId 0
+
     //  check turn off dumper
     ge::diagnoseSwitch::DisableDumper();
     EXPECT_NE(model_executor->GetSubscribers().GetBuiltInSubscriber<ExecutorDumper>(BuiltInSubscriberType::kDumper), nullptr);
     ASSERT_EQ(model_executor->UnLoad(), ge::GRAPH_SUCCESS);
     rtStreamDestroy(stream);
-    // file exist
-    EXPECT_EQ(mmAccess("./dump/"), 0);
-    // remove dump dir
-    EXPECT_EQ(RemoveFileAndDirectory("./dump/"), 0);
     unsetenv("NPU_COLLECT_PATH_EXE");
     unsetenv("ASCEND_SLOG_PRINT_TO_STDOUT");
-    auto event_log = fakeRuntime.GetSlogStub().GetLogs();
-    std::string expectd_log = "LogExceptionTvmOpInfo:[AIC_INFO] tiling_data:0x64 0x00 0x00 0x00 0x00 0x00 0x00 0x00";
-    EXPECT_TRUE(CheckLogExpected(event_log, expectd_log));
-    expectd_log = "[AIC_INFO] args before execute";
-    EXPECT_TRUE(CheckLogExpected(event_log, expectd_log));
+    ge::DumpStub::GetInstance().ClearOpInfos();
   }
   memory::CachingMemAllocator caching_mem_allocator_{0};
   memory::SingleStreamL2Allocator single_stream_l2_allocator_{&caching_mem_allocator_};
@@ -1295,18 +1287,15 @@ TEST_F(BuiltinSubscribersST, ExceptionDump_Workspace_Ok) {
                                     reinterpret_cast<Tensor **>(outputs.GetAddrList()), outputs.size()),
             ge::GRAPH_SUCCESS);
 
-  // trigger exception dump
-  rtExceptionInfo exception_info = {0, 0, 3, 4, 5};
-  GlobalDumper::GetInstance()->AddExceptionInfo(exception_info);
+  Adx::OperatorInfo info;
+  EXPECT_TRUE(ge::DumpStub::GetInstance().GetOpInfo(0, 0, 0, info));  // deviceId 0, streamId 0, taskId 0
+
   //  check turn off dumper
   ge::diagnoseSwitch::DisableDumper();
   EXPECT_NE(model_executor->GetSubscribers().GetBuiltInSubscriber<ExecutorDumper>(BuiltInSubscriberType::kDumper), nullptr);
   ASSERT_EQ(model_executor->UnLoad(), ge::GRAPH_SUCCESS);
   rtStreamDestroy(stream);
-  // file exist
-  EXPECT_EQ(mmAccess("./dump/"), 0);
-  // remove dump dir
-  EXPECT_EQ(RemoveFileAndDirectory("./dump/"), 0);
+  ge::DumpStub::GetInstance().ClearOpInfos();
   unsetenv("NPU_COLLECT_PATH_EXE");
 }
 
@@ -1331,18 +1320,11 @@ TEST_F(BuiltinSubscribersST, ExceptionDump_Host_Ok) {
   reinterpret_cast<Tensor **>(outputs.GetAddrList()), outputs.size()),
   ge::GRAPH_SUCCESS);
 
-  // trigger exception dump
-  rtExceptionInfo exception_info = {0, 0, 3, 4, 5};
-  GlobalDumper::GetInstance()->AddExceptionInfo(exception_info);
-  //  check turn off dumper
+  Adx::OperatorInfo info;
+  EXPECT_TRUE(ge::DumpStub::GetInstance().GetOpInfo(0, 0, 0, info));  // deviceId 0, streamId 0, taskId 0
   ge::diagnoseSwitch::DisableDumper();
-  EXPECT_NE(model_executor->GetSubscribers().GetBuiltInSubscriber<ExecutorDumper>(BuiltInSubscriberType::kDumper), nullptr);
-  ASSERT_EQ(model_executor->UnLoad(), ge::GRAPH_SUCCESS);
   rtStreamDestroy(stream);
-  // file exist
-  EXPECT_EQ(mmAccess("./dump/"), 0);
-  // remove dump dir
-  EXPECT_EQ(RemoveFileAndDirectory("./dump/"), 0);
+  ge::DumpStub::GetInstance().ClearOpInfos();
   unsetenv("NPU_COLLECT_PATH_EXE");
 }
 
@@ -1382,6 +1364,8 @@ TEST_F(BuiltinSubscribersST, ExceptionDump_DumpStaticNode_WithStaticSubGraph) {
   auto faker = GlobalDataFaker(ge_root_model);
   auto model_executor = BuildModelV2ExecutorWithStaticSubGraph(ge_root_model, faker, graph);
   ASSERT_NE(model_executor, nullptr);
+
+  ge::DumpStub::GetInstance().ClearOpInfos();
   ge::diagnoseSwitch::EnableExceptionDump();
   RtSession session{ge::kInferSessionId};
   ModelLoadArg load_arg(&session, {nullptr, 0});
@@ -1398,18 +1382,10 @@ TEST_F(BuiltinSubscribersST, ExceptionDump_DumpStaticNode_WithStaticSubGraph) {
                                     reinterpret_cast<Tensor **>(outputs.GetAddrList()), outputs.size()),
             ge::GRAPH_SUCCESS);
 
-  ASSERT_FALSE(GlobalDumper::GetInstance()->GetInnerExceptionDumpers().empty());
-  const auto exception_dumper = GlobalDumper::GetInstance()->GetInnerExceptionDumpers().rbegin();
-  const auto task_id = (*exception_dumper)->op_desc_info_[0].id.task_id;
-  const auto stream_id = (*exception_dumper)->op_desc_info_[0].id.stream_id;
-  rtExceptionInfo exception_info = {task_id, stream_id, 3, 4, 5};
-  GlobalDumper::GetInstance()->AddExceptionInfo(exception_info);
+  EXPECT_FALSE(ge::DumpStub::GetInstance().GetOpInfos().empty());
   ASSERT_EQ(model_executor->UnLoad(), ge::GRAPH_SUCCESS);
   rtStreamDestroy(stream);
-  // file exist
-  EXPECT_EQ(mmAccess("./dump/"), 0);
-  // remove dump dir
-  EXPECT_EQ(RemoveFileAndDirectory("./dump/"), 0);
+  ge::DumpStub::GetInstance().ClearOpInfos();
   ge::diagnoseSwitch::DisableDumper();
   unsetenv("NPU_COLLECT_PATH_EXE");
 }
@@ -2200,7 +2176,7 @@ TEST_F(BuiltinSubscribersST, ExceptionDumpForFfts_Ok) {
   unsetenv("NPU_COLLECT_PATH_EXE");
 
   auto event_log = fakeRuntime.GetSlogStub().GetLogs();
-  std::string expectd_log = "[Save][OpExceptionInfo] op";
+  std::string expectd_log = "[Add][OpExceptionInfo]";
   EXPECT_TRUE(CheckLogExpected(event_log, expectd_log));
 }
 

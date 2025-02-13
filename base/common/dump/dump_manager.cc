@@ -89,7 +89,6 @@ Status DumpManager::Init(const std::map<std::string, std::string> &run_options) 
   Adx::DumpConfig config;
   config.dumpStatus = "on";
   if (!npu_collect_path_.empty() || enable_exception_dump == "1") {
-    GE_CHK_RT_RET(rtRegTaskFailCallbackByModule("ExceptionDump", &ExceptionCallback));
     config.dumpPath = npu_collect_path_;
     GE_ASSERT_TRUE((Adx::AdumpSetDumpConfig(Adx::DumpType::EXCEPTION, config) == Adx::ADUMP_SUCCESS),
                    "call AdumpSetDumpConfig to enable l1 exception dump failed");

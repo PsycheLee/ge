@@ -12,13 +12,24 @@
 #include <vector>
 #include <memory>
 #include <mutex>
+#include <map>
+
+#include "adump_api.h"
+#include "exe_graph/runtime/tensor.h"
+
 namespace ge {
 enum class DumpType : int32_t {
-    OPERATOR = 0x01,
-    EXCEPTION = 0x02,
-    ARGS_EXCEPTION = 0x03,
-    OP_OVERFLOW = 0x04
+  OPERATOR = 0x01,
+  EXCEPTION = 0x02,
+  ARGS_EXCEPTION = 0x03,
+  OP_OVERFLOW = 0x04,
+  AIC_ERR_DETAIL_DUMP = 0x05  // COREDUMP mode
 };
+
+std::string AdxGetAdditionalInfo(const Adx::OperatorInfo &info, const std::string key);
+std::string AdxGetTilingKey(const Adx::OperatorInfo &info);
+bool AdxGetArgsInfo(const Adx::OperatorInfo &info, void *&addr, uint64_t &length);
+bool AdxGetWorkspaceInfo(const Adx::OperatorInfo &info, uint32_t index, void *&addr, uint64_t &length);
 
 class DumpStub {
  public:
@@ -30,10 +41,10 @@ class DumpStub {
       units_.emplace_back(unit);
     }
     atomic_index = units_.size();
-    return units_[units_.size()-1].data();
+    return units_[units_.size() - 1].data();
   }
 
-  void* GetByIndex(const uint64_t atomic_index) {
+  void *GetByIndex(const uint64_t atomic_index) {
     return units_[atomic_index].data();
   }
 
@@ -42,10 +53,10 @@ class DumpStub {
     std::vector<uint64_t> unit(space, 0UL);
     units_dynamic_.emplace_back(unit);
     atomic_index = units_dynamic_.size();
-    return units_dynamic_[units_dynamic_.size()-1].data();
+    return units_dynamic_[units_dynamic_.size() - 1].data();
   }
 
-  void* GetDynamicByIndex(const uint64_t atomic_index) {
+  void *GetDynamicByIndex(const uint64_t atomic_index) {
     return units_dynamic_[atomic_index].data();
   }
 
@@ -54,10 +65,10 @@ class DumpStub {
     std::vector<uint64_t> unit(space, 0UL);
     units_static_.emplace_back(unit);
     atomic_index = units_static_.size();
-    return units_static_[units_static_.size()-1].data();
+    return units_static_[units_static_.size() - 1].data();
   }
 
- void* GetStaicByIndex(const uint64_t atomic_index) {
+  void *GetStaicByIndex(const uint64_t atomic_index) {
     return units_static_[atomic_index].data();
   }
 
@@ -82,15 +93,69 @@ class DumpStub {
     return units_static_;
   }
 
+  void AddOpInfo(const Adx::OperatorInfo &op_info);
+
+  const std::vector<Adx::OperatorInfo> &GetOpInfos() {
+    std::lock_guard<std::mutex> lk(mu_);
+    return dump_op_infos_;
+  }
+
+  bool GetOpInfo(uint32_t device_id, uint32_t stream_id, uint32_t task_id, Adx::OperatorInfo &info) {
+    std::lock_guard<std::mutex> lk(mu_);
+    for (const auto &op_info : dump_op_infos_) {
+      if ((op_info.deviceId == device_id) && (op_info.streamId == stream_id) && (op_info.taskId == task_id)) {
+        info = op_info;
+        return true;
+      }
+    }
+    return false;
+  }
+
+  bool DelOpInfo(uint32_t device_id, uint32_t stream_id) {
+    bool is_found = false;
+    for (auto iter = dump_op_infos_.begin(); iter != dump_op_infos_.end();) {
+      if ((iter->deviceId == device_id) && (iter->streamId == stream_id)) {
+        iter = dump_op_infos_.erase(iter);
+        is_found = true;
+      } else {
+        ++iter;
+      }
+    }
+    return is_found;
+  }
+
+  void ClearOpInfos() {
+    std::lock_guard<std::mutex> lk(mu_);
+    dump_op_infos_.clear();
+    dump_op_tensors_.clear();
+  }
+
+  void SetFuncRet(const std::string &fun_name, int32_t ret) {
+    stub_func_ret_[fun_name] = ret;
+  }
+
+  void ClearFuncRet() {
+    stub_func_ret_.clear();
+  }
+
+  int GetFuncRet(const std::string &fun_name, int default_ret = 0) {
+    auto iter = stub_func_ret_.find(fun_name);
+    if (iter != stub_func_ret_.end()) {
+      return iter->second;
+    }
+    return default_ret;
+  }
+
  private:
   DumpStub() = default;
   std::mutex mu_;
   std::vector<std::vector<uint64_t>> units_;
   std::vector<std::vector<uint64_t>> units_dynamic_;
   std::vector<std::vector<uint64_t>> units_static_;
+  std::vector<Adx::OperatorInfo> dump_op_infos_;            // for exception dump
+  std::vector<std::vector<gert::Tensor>> dump_op_tensors_;  // for exception dump
+  std::map<std::string, int32_t> stub_func_ret_;
 };
-}
-
-
+}  // namespace ge
 
 #endif  // DUMP_STUB_H_
