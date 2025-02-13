@@ -72,6 +72,7 @@
 #include "framework/ge_runtime_stub/include/stub/gert_runtime_stub.h"
 #include "depends/profiler/src/profiling_test_util.h"
 #include "graph/manager/host_mem_manager.h"
+#include "register/register_custom_pass.h"
 
 namespace ge {
 namespace {
@@ -1166,7 +1167,39 @@ void LoadDynamicGraph(ModelBufferData &model_buffer_data, uint32_t &model_id) {
   model_data.model_len = model_buffer_data.length;
   EXPECT_EQ(ge_executor.LoadModelFromData(model_id, model_data, nullptr, 0, nullptr, 0), SUCCESS);
 }
+namespace {
+  Status DynamicGraphWithAicpuPass(const ConstGraphPtr &graph, StreamPassContext &context) {
+    AscendString graph_name;
+    graph->GetName(graph_name);
+    if (graph_name != "DynamicGraphWithAicpu_1") {
+      return SUCCESS;
+    }
+    std::cout << "before current max stream id is "<< context.GetCurrMaxStreamId()<< std::endl;
+    for (auto n : graph->GetDirectNode()) {
+      AscendString name;
+      n.GetName(name);
+      if (name != "unique") {
+        continue;
+      }
+      context.SetStreamId(n, context.AllocateNextStreamId());
+    }
+    std::cout << "after current max stream id is "<< context.GetCurrMaxStreamId()<< std::endl;
+    return SUCCESS;
+  }
+} // namespace
 
+/**
+ *
+  ┌────────┐  (0,0)   ┌─────────┐  (0,0)   ┌────────┐  (0,0)   ┌─────────────┐  (0,1)   ┌─────────┐
+  │ _arg_0 │ ───────> │   neg   │ ───────> │ unique │ ───────> │ Node_Output │ <─────── │ const_0 │
+  └────────┘          └─────────┘          └────────┘          └─────────────┘          └─────────┘
+                        ∧                                        ∧
+                        │ (0,1)                                  │ (0,2)
+                        │                                        │
+                      ┌─────────┐                              ┌─────────────┐
+                      │ getnext │                              │   const_1   │
+                      └─────────┘                              └─────────────┘
+*/
 Graph BuildDynamicGraphWithAicpu() {
   GeTensorDesc tensor_desc(GeShape{});
   GeTensor tensor(tensor_desc);
@@ -1516,6 +1549,42 @@ TEST_F(DynamicGraphTest, TestDynamicOnlineTraining) {
   Graph graph = BuildDynamicGraphWithAicpu();
   EXPECT_ExecuteDynamicOnlineTrain(graph, {}, options);
   unsetenv("ENABLE_DYNAMIC_SHAPE_MULTI_STREAM");
+}
+/** 动态shape模型，支持自定义流pass接入修改unique的stream id，使其单独分流*/
+TEST_F(DynamicGraphTest, TestDynamicOnlineTraining_WithCustomPass) {
+  setenv("ENABLE_DYNAMIC_SHAPE_MULTI_STREAM", "1", 0);
+  REGISTER_CUSTOM_PASS("DynamicGraphWithAicpuPass")
+   .CustomAllocateStreamPassFn(DynamicGraphWithAicpuPass)
+   .Stage(CustomPassStage::kAfterAssignLogicStream);
+
+  MockForGenerateTask("AIcoreEngine", GenerateTaskForStaticAicore);
+  MockForGenerateTask("DNN_VM_AICPU", GenerateTaskForAicpuDependRange);
+  GeTensorDesc tensor_desc(GeShape{});
+  GeTensor tensor(tensor_desc);
+
+  GeTensorDesc tensor_desc_1(GeShape(std::vector<int64_t>({1})), FORMAT_ND, DT_STRING);
+  std::vector<uint8_t> string_buffer(24, 0);
+  GeTensor tensor_1(tensor_desc_1);
+  tensor_1.SetData(std::move(string_buffer));
+
+  std::map<std::string, std::string> options;
+  Graph graph = BuildDynamicGraphWithAicpu();
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+  compute_graph->SetName("DynamicGraphWithAicpu");
+  DUMP_GRAPH_WHEN("AfterAssignStreamsForDynamicShapeGraph");
+  EXPECT_ExecuteDynamicOnlineTrain(graph, {}, options);
+  unsetenv("ENABLE_DYNAMIC_SHAPE_MULTI_STREAM");
+  CHECK_GRAPH(AfterAssignStreamsForDynamicShapeGraph) {
+    auto unique = graph->FindNode("unique");
+    EXPECT_NE(unique, nullptr);
+    EXPECT_EQ(unique->GetOpDesc()->GetStreamId(), 3);
+    std::vector<int64_t> receve_id;
+    std::vector<int64_t> send_id;
+    AttrUtils::GetListInt(unique->GetOpDesc(), ATTR_NAME_RECV_EVENT_IDS, receve_id);
+    AttrUtils::GetListInt(unique->GetOpDesc(), ATTR_NAME_SEND_EVENT_IDS, send_id);
+    EXPECT_EQ(send_id.size(), 1);
+    EXPECT_EQ(receve_id.size(), 1);
+  };
 }
 
 TEST_F(DynamicGraphTest, TestDynamicOnlineTraining_ac_parallel_enable) {

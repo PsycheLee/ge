@@ -1312,6 +1312,7 @@ set(MULTI_PARTS_TEST_FILES
     "graph/build/assign_attached_event_pass_unittest.cc"
     "graph/build/stream_allocator_unittest.cc"
     "graph/build/dynamic_stream_allocator_unittest.cc"
+    "graph/build/stream/custom_stream_pass_unittest.cc"
     "graph/build/model_builder_unittest.cc"
     "graph/build/mem_assigner_unittest.cc"
     "graph/build/graph_mem_assigner_unittest.cc"

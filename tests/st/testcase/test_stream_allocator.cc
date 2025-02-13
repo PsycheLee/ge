@@ -9,6 +9,8 @@
 
 #include <common/multi_stream_share_graph.h>
 #include <gtest/gtest.h>
+#include <register/register_custom_pass.h>
+
 #include "external/ge/ge_api.h"
 #include "graph/debug/ge_attr_define.h"
 #include "external/graph/operator_reg.h"
@@ -83,6 +85,25 @@ Graph BuildCmoGraph() {
   cmo->GetOpDesc()->SetOpKernelLibName("RTSLib");
   cmo->GetOpDesc()->SetOpEngineName("DNN_VM_RTS");
   return graph;
+}
+
+Status BuildHCCLGraphStreamPass(const ConstGraphPtr &graph, StreamPassContext &context) {
+  AscendString graph_name;
+  graph->GetName(graph_name);
+  if (graph_name != "BuildHCCLGraphStreamPass_0") {
+    return SUCCESS;
+  }
+  std::cout << "before current max stream id is " << context.GetCurrMaxStreamId() << std::endl;
+  for (auto n: graph->GetDirectNode()) {
+    AscendString name;
+    n.GetName(name);
+    if (name != "hcom1") {
+      continue;
+    }
+    context.SetStreamId(n, 1);
+  }
+  std::cout << "after current max stream id is " << context.GetCurrMaxStreamId() << std::endl;
+  return SUCCESS;
 }
 
 /**
@@ -872,10 +893,41 @@ TEST_F(STEST_stream_allocator, hcom_nodes_independent_stream) {
     EXPECT_NE(hcom1, nullptr);
     auto stream_id = hcom1->GetOpDesc()->GetStreamId();
     EXPECT_EQ(stream_id, 0);
+    EXPECT_EQ(hcom1->GetInControlNodesSize(), 1);
+    EXPECT_EQ(hcom1->GetInControlNodes().at(0)->GetType(), "Recv"); // hcom的跨流等待节点
     auto relu1 = graph->FindNode("relu1");
     EXPECT_NE(relu1, nullptr);
     stream_id = relu1->GetOpDesc()->GetStreamId();
     EXPECT_EQ(stream_id, 2);
+  };
+}
+
+ /** 纯静态模型，支持自定义流pass接入修改hcom1的stream id，使其随前序节点的流*/
+TEST_F(STEST_stream_allocator, hcom_nodes_independent_stream_custom_pass) {
+  REGISTER_CUSTOM_PASS("BuildHCCLGraphStreamPass")
+   .CustomAllocateStreamPassFn(BuildHCCLGraphStreamPass)
+   .Stage(CustomPassStage::kAfterAssignLogicStream);
+  auto graph = BuildHCCLGraph();
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+  compute_graph->SetName("BuildHCCLGraphStreamPass");
+  map<string, string> options;
+  options["ge.hcomParallel"] = "1";
+
+  Session session(options);
+  auto ret = session.AddGraph(0, graph, options);
+  EXPECT_EQ(ret, SUCCESS);
+  // build input tensor
+  std::vector<InputTensorInfo> inputs;
+  // build_graph through session
+  ret = session.BuildGraph(0, inputs);
+  EXPECT_EQ(ret, SUCCESS);
+
+  CHECK_GRAPH(PreRunAfterBuild) {
+    auto hcom1 = graph->FindNode("hcom1");
+    EXPECT_NE(hcom1, nullptr);
+    auto stream_id = hcom1->GetOpDesc()->GetStreamId();
+    EXPECT_EQ(stream_id, 1);
+    EXPECT_EQ(hcom1->GetInControlNodesSize(), 0); // hcom无跨流等待节点
   };
 }
 

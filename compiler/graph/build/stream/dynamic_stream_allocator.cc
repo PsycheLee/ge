@@ -88,7 +88,6 @@ Status DynamicStreamAllocator::GetAcParallelEnableConfig() {
 
   GELOGI("ac_parallel_enable: %s.", ac_parallel_enable.c_str());
   ac_parallel_enable_ = (ac_parallel_enable == "1");
-
   return SUCCESS;
 }
 
@@ -107,6 +106,7 @@ Status DynamicStreamAllocator::AssignStreams(const ComputeGraphPtr &root_graph,
 
   GE_ASSERT_SUCCESS(RefreshContinuousStreams(root_graph));
 
+  GE_ASSERT_SUCCESS(StreamUtils::RunCustomStreamPass(root_graph, stream_num_));
   return SUCCESS;
 }
 
