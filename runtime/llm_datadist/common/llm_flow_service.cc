@@ -285,6 +285,7 @@ void LlmFlowService::Finalize() {
   for (size_t i = 0U; i < workers_.size(); ++i) {
     auto &worker = workers_[i];
     auto fut = worker_pool_->commit([this, i, &worker]() -> void {
+      cache_manager_.DestroyCopyStream(i);
       worker.Finalize();
       if (i < device_ids_.size()) {
         GE_CHK_RT(rtDeviceReset(device_ids_[i]));
@@ -301,7 +302,6 @@ void LlmFlowService::Finalize() {
   GE_CHK_STATUS(ret, "Failed to invoke GEFinalize");
   worker_pool_.reset();
   main_pool_.Destroy();
-  cache_manager_.DestroyCopyStreams();
   GELOGI("LLM flow service finalized");
 }
 

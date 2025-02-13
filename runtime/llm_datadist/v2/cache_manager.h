@@ -54,7 +54,7 @@ class CacheManager {
   ge::Status Initialize(bool access_remote_cache);
   std::pair<void *, size_t> GetCacheTableBufferAndSize() const;
   ge::Status InitCopyStreams(size_t device_num);
-  void DestroyCopyStreams();
+  void DestroyCopyStream(size_t device_index);
 
 private:
   const CacheEntry *DoGetCacheEntry(int64_t cache_id) const;

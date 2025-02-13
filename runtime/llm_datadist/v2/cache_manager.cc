@@ -516,18 +516,15 @@ rtMemcpyKind_t CacheManager::ResolveCopyKind(CachePlacement src_placement, Cache
          ((dst_placement == CachePlacement::HOST) ? RT_MEMCPY_DEVICE_TO_HOST : RT_MEMCPY_DEVICE_TO_DEVICE);
 }
 
-void CacheManager::DestroyCopyStreams() {
-  for (auto &copy_stream_ : copy_streams_){
-    if (copy_stream_ != nullptr) {
-      GE_CHK_RT(rtStreamDestroy(copy_stream_));
-      copy_stream_ = nullptr;
-    }
+void CacheManager::DestroyCopyStream(size_t device_index) {
+  if (device_index < copy_streams_.size() && (copy_streams_[device_index] != nullptr)) {
+    GE_CHK_RT(rtStreamDestroy(copy_streams_[device_index]));
+    copy_streams_[device_index] = nullptr;
   }
-  copy_streams_.clear();
 }
 
 void CacheManager::Finalize() {
-  DestroyCopyStreams();
+  DestroyCopyStream(0U);
   cache_access_table_updater_.Finalize();
 }
 
