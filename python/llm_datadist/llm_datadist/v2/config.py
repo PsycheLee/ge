@@ -94,9 +94,12 @@ class EngineConfig:
         return cls(is_prompt, cluster_config)
 
     @staticmethod
-    def gen_numa_config(device_id: int, deploy_res_path: str) -> str:
+    def gen_numa_config(device_id, deploy_res_path: str) -> str:
         node_type = 'FakeNodeType'
         item_type = 'FakeItemType'
+        item_list = []
+        for dev_id in device_id.split(";"):
+            item_list.append({'item_id': int(dev_id), 'device_id': int(dev_id), 'ipaddr': '192.168.0.1'})
         numa_config = {
             'cluster': [
                 {
@@ -108,15 +111,9 @@ class EngineConfig:
                             'port': -1,
                             'is_local': True,
                             'data_panel': {
-                                'avail_ports': '65534~65535'
+                                'avail_ports': '65000~65535'
                             },
-                            'item_list': [
-                                {
-                                    'item_id': device_id,
-                                    'device_id': device_id,
-                                    'ipaddr': '192.168.0.1'
-                                }
-                            ]
+                            'item_list': item_list
                         }
                     ],
                 }
@@ -147,19 +144,26 @@ class EngineConfig:
     def gen_cluster_info_if_not_exist(cluster_id: int, role: LLMRole, engine_options: Dict[str, str]) -> None:
         if 'llm.ClusterInfo' in engine_options:
             return
+        device_num = len(engine_options["ge.exec.deviceId"].split(";"))
         cluster_info = {
             'cluster_id': cluster_id,
-            'logic_device_id': ['0:0:0:0']
+            'logic_device_id': [f'0:0:{i}:0' for i in range(device_num)]
         }
         if role == LLMRole.PROMPT:
             raise_if_false('llm.listenIpInfo' in engine_options,
                            'neither llm.ClusterInfo nor llm.listenIp was specified')
             listen_ip_info = engine_options['llm.listenIpInfo']
             check_isinstance('listen_ip_info', listen_ip_info, [str])
-            ip_and_port = listen_ip_info.split(':')
-            raise_if_false(len(ip_and_port) == 2,
-                           f'llm.listenIpInfo "{ip_and_port}" is invalid, format should be "ip:port"')
-            cluster_info['listen_ip_info'] = [{'ip': ip_and_port[0], 'port': int(ip_and_port[1])}]
+            sub_ip_infos = listen_ip_info.split(";")
+            raise_if_false(len(sub_ip_infos) == device_num,
+                           f'listen ip info num:{len(sub_ip_infos)} in '
+                           f'llm.listenIpInfo is not equal to device num:{device_num}.')
+            cluster_info['listen_ip_info'] = []
+            for sub_ip_info in sub_ip_infos:
+                ip_and_port = sub_ip_info.split(':')
+                raise_if_false(len(ip_and_port) == 2,
+                               f'llm.listenIpInfo "{ip_and_port}" is invalid, format should be "ip:port"')
+                cluster_info['listen_ip_info'].append({'ip': ip_and_port[0], 'port': int(ip_and_port[1])})
         llm_config = LlmConfig()
         llm_config.cluster_info = json.dumps(cluster_info)
         converted_options = llm_config.gen_options()
@@ -172,10 +176,16 @@ class EngineConfig:
                            'neither llm.ClusterInfo nor ge.exec.deviceId was specified')
             device_id = engine_options['ge.exec.deviceId']
             check_isinstance('ge.exec.deviceId', device_id, [str])
-            raise_if_false(device_id.isdigit(), f'ge.exec.deviceId is invalid, value = "{device_id}"')
+            for dev_id in device_id.split(";"):
+                raise_if_false(dev_id.isdigit(),
+                               f'ge.exec.deviceId is invalid, value="{device_id}",'
+                               f' it should be composed of numbers, separated by semicolons.')
+            raise_if_false(len(device_id.split(";")) > 0, f'ge.exec.deviceId is invalid, value="{device_id}",'
+                                                          f' At least one device id is required.')
             deploy_res_path = engine_options.get('llm.deployResPath', None)
-            numa_config_str = EngineConfig.gen_numa_config(int(device_id), deploy_res_path)
-            numa_config_path = os.path.realpath(f'stub_numa_config_{role.name.lower()}_{device_id}.json')
+            numa_config_str = EngineConfig.gen_numa_config(device_id, deploy_res_path)
+            numa_config_path = os.path.realpath(
+                f'stub_numa_config_{role.name.lower()}_{"_".join(device_id.split(";"))}.json')
             with open(numa_config_path, 'w') as f:
                 f.write(numa_config_str)
         engine_options['ge.resourceConfigPath'] = numa_config_path

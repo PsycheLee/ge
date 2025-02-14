@@ -83,12 +83,13 @@ class VISIBILITY_EXPORT GlobalDumper {
     return exception_dumpers_;
   }
 
+  // this api is for test
   void ClearInnerExceptionDumpers() {
     std::lock_guard<std::mutex> lk(mutex_);
     exception_dumpers_.clear();
   }
 
-  void SaveInnerExceptionDumpers(ge::ExceptionDumper *exception_dumper) {
+  void RegisterExceptionDumpers(ge::ExceptionDumper *exception_dumper) {
     std::lock_guard<std::mutex> lk(mutex_);
     const auto ret = exception_dumpers_.insert(exception_dumper);
     if (!ret.second) {
@@ -96,7 +97,7 @@ class VISIBILITY_EXPORT GlobalDumper {
     }
   }
 
-  void RemoveInnerExceptionDumpers(ge::ExceptionDumper *exception_dumper) {
+  void UnregisterExceptionDumpers(ge::ExceptionDumper *exception_dumper) {
     std::lock_guard<std::mutex> lk(mutex_);
     (void)exception_dumpers_.erase(exception_dumper);
   }

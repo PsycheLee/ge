@@ -60,7 +60,6 @@ void DumpManager::ExceptionCallback(rtExceptionInfo *const exception_data) {
     GE_CHK_RT(rtCtxCreate(&current_ctx, RT_CTX_NORMAL_MODE, static_cast<int32_t>(exception_data->deviceid)));
     is_create = true;
   }
-  DumpManager::GetInstance().AddExceptionInfo(*exception_data);
   gert::GlobalDumper::GetInstance()->AddExceptionInfo(*exception_data);
   if (is_create) {
     GE_CHK_RT(rtCtxDestroy(current_ctx));
@@ -90,7 +89,6 @@ Status DumpManager::Init(const std::map<std::string, std::string> &run_options) 
   Adx::DumpConfig config;
   config.dumpStatus = "on";
   if (!npu_collect_path_.empty() || enable_exception_dump == "1") {
-    GE_CHK_RT_RET(rtRegTaskFailCallbackByModule("ExceptionDump", &ExceptionCallback));
     config.dumpPath = npu_collect_path_;
     GE_ASSERT_TRUE((Adx::AdumpSetDumpConfig(Adx::DumpType::EXCEPTION, config) == Adx::ADUMP_SUCCESS),
                    "call AdumpSetDumpConfig to enable l1 exception dump failed");

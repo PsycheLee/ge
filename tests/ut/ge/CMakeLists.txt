@@ -1312,6 +1312,7 @@ set(MULTI_PARTS_TEST_FILES
     "graph/build/assign_attached_event_pass_unittest.cc"
     "graph/build/stream_allocator_unittest.cc"
     "graph/build/dynamic_stream_allocator_unittest.cc"
+    "graph/build/stream/custom_stream_pass_unittest.cc"
     "graph/build/model_builder_unittest.cc"
     "graph/build/mem_assigner_unittest.cc"
     "graph/build/graph_mem_assigner_unittest.cc"
@@ -1997,6 +1998,7 @@ target_link_libraries(ut_libge_distinct_load_utest
     -Wl,--whole-archive
     ge_common_base
     gert gert_op_impl ge_single_op ge_davinci_model ge_build_common ge_prepare_common ge_pass_common ge_ut_common ge_ut_common_format ge_graph_dsl ge_runtime_stub
+    profiler_stub
     -Wl,--no-whole-archive
     ge_running_env GTest::gtest GTest::gtest_main GTest::gmock GTest::gmock_main ${COMMON_SHARED_LIBRARIES} -lrt -ldl -lpthread -lgcov
 )

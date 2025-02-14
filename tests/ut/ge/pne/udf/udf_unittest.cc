@@ -399,6 +399,12 @@ TEST_F(UdfModelBuilderTest, Get_normalize_name) {
   EXPECT_NE(normalize_name.find("_release"), std::string::npos);
 }
 
+TEST_F(UdfModelBuilderTest, Get_normalize_name_over_length) {
+  std::string model_name(260, 'x');
+  const auto normalize_name = UdfModelBuilder::GetInstance().GenNormalizeModelName(model_name);
+  EXPECT_LT(normalize_name.size(), 255);
+}
+
 TEST_F(UdfModelBuilderTest, Gen_release_for_buitlin_model) {
   ComputeGraphPtr compute_graph = BuildBuiltInUdfComputeGraph();
   UdfModel udf_model{compute_graph};

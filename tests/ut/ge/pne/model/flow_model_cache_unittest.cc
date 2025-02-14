@@ -1209,14 +1209,14 @@ TEST_F(FlowModelCacheTest, save_and_load_sub_flow_model) {
     auto check_ret = mmAccess("./ut_cache_dir/graph_key/graph1/graph1.om");
     EXPECT_EQ(check_ret, 0);
     
-    auto graph2 = FakeComputeGraph("graph2");
+    auto graph2 = FakeComputeGraph("graph2/test");
     graph2->SetExtAttr<std::string>("_graph_info_for_data_flow_cache", "graph_info");
     AttrUtils::SetStr(*graph2, ATTR_NAME_PROCESS_NODE_ENGINE_ID, PNE_ID_UDF);
     ret = flow_model_cache.InitSubmodelCache(graph2, "./ut_cache_dir", "graph_key");
     EXPECT_EQ(ret, SUCCESS);
     ret = flow_model_cache.TryCacheFlowModel(flow_model);
     EXPECT_EQ(ret, SUCCESS);
-    check_ret = mmAccess("./ut_cache_dir/graph_key/graph2/buildinfo");
+    check_ret = mmAccess("./ut_cache_dir/graph_key/graph22ftest/buildinfo");
     EXPECT_EQ(check_ret, 0);
 
     auto graph3 = FakeComputeGraph("graph3");
@@ -1227,7 +1227,7 @@ TEST_F(FlowModelCacheTest, save_and_load_sub_flow_model) {
     EXPECT_EQ(ret, SUCCESS);
     ret = flow_model_cache.TryCacheFlowModel(flow_model);
     EXPECT_EQ(ret, SUCCESS);
-    check_ret = mmAccess("./ut_cache_dir/graph_key/graph2/buildinfo");
+    check_ret = mmAccess("./ut_cache_dir/graph_key/graph3/buildinfo");
     EXPECT_EQ(check_ret, 0);
   }
   {
@@ -1244,7 +1244,7 @@ TEST_F(FlowModelCacheTest, save_and_load_sub_flow_model) {
     EXPECT_NE(load_flow_model->GetModelRelation(), nullptr);
     ASSERT_EQ(load_flow_model->GetSubmodels().size(), 2);
     
-    auto fake_graph2 = FakeComputeGraph("graph2");
+    auto fake_graph2 = FakeComputeGraph("graph2/test");
     fake_graph2->SetExtAttr<std::string>("_graph_info_for_data_flow_cache", "graph_info");
     AttrUtils::SetStr(*fake_graph2, ATTR_NAME_PROCESS_NODE_ENGINE_ID, PNE_ID_UDF);
     AttrUtils::SetStr(*fake_graph2, ATTR_NAME_SESSION_GRAPH_ID, "100_99");

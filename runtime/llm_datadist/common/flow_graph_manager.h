@@ -272,7 +272,8 @@ class FlowGraphManager {
   ge::Status BuildFlowGraph(const std::map<ge::AscendString, ge::AscendString> &options, GeApi *ge_api = nullptr);
 
   ge::Status ConstructFlowGraph(const FlowNodeDef &flow_node_def,
-                                const std::map<ge::AscendString, ge::AscendString> &options);
+                                const std::map<ge::AscendString, ge::AscendString> &options,
+                                const std::vector<int32_t> &device_ids);
 
   const std::vector<NnModelIoInfo> &GetNnModelIoInfos() const {
     return nn_model_io_infos_;
@@ -344,7 +345,7 @@ class FlowGraphManager {
                                          const std::map<ge::AscendString, ge::AscendString> &options,
                                          std::vector<std::string> &flow_model_paths, size_t model_index) const;
   ge::Status GenerateUniquePathStr(const FlowNodeDef &flow_node_def,
-                                   const std::map<ge::AscendString, ge::AscendString> &options);
+                                   const std::vector<int32_t> &device_ids);
 
   uint64_t cluster_id_;
   bool cache_engine_mode_ = false;

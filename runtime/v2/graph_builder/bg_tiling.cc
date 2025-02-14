@@ -41,6 +41,13 @@
 namespace gert {
 namespace bg {
 namespace {
+struct TilingAppendDfxInfoInputs {
+  const std::vector<ValueHolderPtr> &input_shapes;
+  const std::vector<ValueHolderPtr> &output_shapes;
+  ValueHolderPtr tiling_data;
+  ValueHolderPtr workspace_sizes;
+  LoweringGlobalData &global_data;
+};
 // 若算子注册了老tiling, 没注册新tiling话，走兼容模式
 // autotiling自动走新模式
 bool NeedTilingCompatible(const ge::NodePtr &node, const gert::OpImplSpaceRegistryPtr &space_registry_ptr) {
@@ -237,17 +244,6 @@ ge::Status ParseIoNumFromArgsInfo(const vector<ArgsInfo> &args_infos, size_t &in
   return ge::SUCCESS;
 }
 
-void AppendTilingFrameworkData(std::vector<ValueHolderPtr> &inputs, const std::vector<ValueHolderPtr> &fwk_data_inputs,
-                               const bool is_cacheable) {
-  ValueHolderPtr tiling_fwk_data;
-  if (is_cacheable) {
-    tiling_fwk_data = bg::ValueHolder::CreateSingleDataOutput("PrepareCacheableTilingFwkData", fwk_data_inputs);
-  } else {
-    tiling_fwk_data = bg::ValueHolder::CreateSingleDataOutput("PrepareTilingFwkData", fwk_data_inputs);
-  }
-  inputs.emplace_back(tiling_fwk_data);
-}
-
 std::vector<ValueHolderPtr> BuildFindCompatibleTilingFunc(const ge::NodePtr &node) {
   const auto &node_type = ValueHolder::CreateConst(node->GetTypePtr(), node->GetType().size() + 1, true);
   auto find_tiling_func_out_num = static_cast<size_t>(kernel::FindCompatibleTilingFuncOutputIndex::kFindFuncOutputNum);
@@ -295,10 +291,10 @@ ValueHolderPtr BuildCompatibleTilingParse(const ge::NodePtr &node, const ValueHo
  */
 std::vector<ValueHolderPtr> BuildCompatibleTilingInputs(const ge::NodePtr &node,
                                                         const std::vector<ValueHolderPtr> &input_shapes,
-                                                        const std::vector<ValueHolderPtr> &output_shapes) {
-  // 1.FindTilingFunc
-  auto tiling_found_ret = BuildFindCompatibleTilingFunc(node);
-
+                                                        const std::vector<ValueHolderPtr> &output_shapes,
+                                                        const std::vector<ValueHolderPtr> &tiling_func_ret,
+                                                        const ValueHolderPtr &fwk_data) {
+  // CreateOp
   auto op_buffer_vec = CompatibleUtils::BuildOpDescBufferConst(node);
   constexpr size_t kOpBufferNum = 2U;
   if (op_buffer_vec.size() != kOpBufferNum) {
@@ -306,23 +302,23 @@ std::vector<ValueHolderPtr> BuildCompatibleTilingInputs(const ge::NodePtr &node,
   }
   const auto &op_holder = ValueHolder::CreateSingleDataOutput("CreateOpFromBuffer", op_buffer_vec);
 
-  // 2.TilingParse
-  const auto &compile_info = BuildCompatibleTilingParse(node, op_holder, tiling_found_ret);
+  // TilingParse
+  const auto &compile_info = BuildCompatibleTilingParse(node, op_holder, tiling_func_ret);
   if (compile_info == nullptr) {
     return {};
   }
-
-  // 3.Tiling, inputs order
-  // op buffer, compile info, tiling_version, TilingFwkData(tiling_func, ...), all_inputs, all outputs
-  auto build_compatible_tiling_inputs = [&input_shapes, &output_shapes, &op_holder, &compile_info,
-                                         &tiling_found_ret]() {
+  /* Tiling, inputs order
+   * op buffer, compile info, tiling_version, TilingFwkData(tiling_func, ...), all_inputs, all outputs
+   * 此处为了兼容FFTS, 提供了Legacy实现, legacy实现的kTilingFwkData输入实际为tiling_func
+   */
+  auto build_compatible_tiling_inputs = [&input_shapes, &output_shapes, &op_holder, &compile_info, &fwk_data,
+                                         &tiling_func_ret]() {
     const auto kTilingVersionIndex = static_cast<size_t>(kernel::FindCompatibleTilingFuncOutputIndex::kTilingVersion);
-    const auto kTilingFuncIndex = static_cast<size_t>(kernel::FindCompatibleTilingFuncOutputIndex::kTilingFunc);
     std::vector<ValueHolderPtr> tiling_inputs;
     tiling_inputs.emplace_back(op_holder);
     tiling_inputs.emplace_back(compile_info);
-    tiling_inputs.emplace_back(tiling_found_ret[kTilingVersionIndex]);
-    AppendTilingFrameworkData(tiling_inputs, {tiling_found_ret[kTilingFuncIndex]}, false);
+    tiling_inputs.emplace_back(tiling_func_ret[kTilingVersionIndex]);
+    tiling_inputs.emplace_back(fwk_data);
     tiling_inputs.insert(tiling_inputs.cend(), input_shapes.cbegin(), input_shapes.cend());
     tiling_inputs.insert(tiling_inputs.cend(), output_shapes.cbegin(), output_shapes.cend());
     return tiling_inputs;
@@ -344,22 +340,42 @@ ValueHolderPtr GetOrCreateTilingFunc(const std::string &type_str, ge::OppImplVer
   return tiling_func;
 }
 
-// 0130前整改此函数，Tiling输入拆分为公共输入和FwkData两部分
-void BuildTilingInputs(const ge::NodePtr &node, std::vector<ValueHolderPtr> &tiling_input,
-                       LoweringGlobalData &global_data, const bool is_cacheable, const size_t &data_dependency) {
+std::vector<ValueHolderPtr> BuildTilingCommonInputs(const ge::NodePtr &node,
+                                                    const std::vector<ValueHolderPtr> &input_shapes,
+                                                    const std::vector<ValueHolderPtr> &output_shapes,
+                                                    const TilingLowerInput &lower_inputs) {
+  std::vector<ValueHolderPtr> tiling_input{input_shapes};
+  tiling_input.insert(tiling_input.cend(), output_shapes.cbegin(), output_shapes.cend());
+  const auto &compile_info = ParseCompileInfo(node, lower_inputs.platform_info, lower_inputs.global_data);
+  tiling_input.emplace_back(compile_info);
+  tiling_input.emplace_back(lower_inputs.platform_info);
+  return tiling_input;
+}
+
+ge::Status BuildTilingFwkDataInputs(const ge::NodePtr &node, const TilingLowerInput &lower_input,
+                                    std::vector<ValueHolderPtr> &tiling_input) {
   std::string type;
-  if (ge::GetOriginalType(node, type) != ge::SUCCESS) {
-    GELOGE(ge::FAILED, "Failed to get original type from %s(%s).", node->GetName().c_str(), node->GetType().c_str());
-    return;
-  }
+  GE_ASSERT_SUCCESS(ge::GetOriginalType(node, type), "Failed to get original type from %s(%s).",
+                    node->GetName().c_str(), node->GetType().c_str());
   // 调用处保证不为空
   ge::OppImplVersion opp_impl_version = node->GetOpDesc()->GetOppImplVersion();
-  const auto tiling_func = GetOrCreateTilingFunc(type, opp_impl_version, global_data);
-  std::vector<ValueHolderPtr> fwk_data_inputs = {tiling_func};
-  if (is_cacheable) {
-    fwk_data_inputs.emplace_back(bg::ValueHolder::CreateConst(&data_dependency, sizeof(data_dependency)));
-  }
-  AppendTilingFrameworkData(tiling_input, fwk_data_inputs, is_cacheable);
+  const auto tiling_func = GetOrCreateTilingFunc(type, opp_impl_version, lower_input.global_data);
+  tiling_input.emplace_back(
+      bg::ValueHolder::CreateSingleDataOutput("PrepareTilingFwkData", {tiling_func, lower_input.launch_arg}));
+  return ge::SUCCESS;
+}
+
+ge::Status BuildCacheableTilingFwkDataInputs(const ge::NodePtr &node, const TilingLowerInput &lower_input,
+                                       const size_t &data_dependency, std::vector<ValueHolderPtr> &tiling_input) {
+  std::string type;
+  GE_ASSERT_SUCCESS(ge::GetOriginalType(node, type), "Failed to get original type from %s(%s).",
+                    node->GetName().c_str(), node->GetType().c_str());
+  ge::OppImplVersion opp_impl_version = node->GetOpDesc()->GetOppImplVersion();
+  const auto tiling_func = GetOrCreateTilingFunc(type, opp_impl_version, lower_input.global_data);
+  const auto data_dependency_holder = bg::ValueHolder::CreateConst(&data_dependency, sizeof(data_dependency));
+  tiling_input.emplace_back(bg::ValueHolder::CreateSingleDataOutput(
+      "PrepareCacheableTilingFwkData", {tiling_func, lower_input.launch_arg, data_dependency_holder}));
+  return ge::SUCCESS;
 }
 
 ge::Status BuildTilingAppendMemCheckArgsSize(const ge::NodePtr &node, const std::string &args_format_str,
@@ -485,10 +501,7 @@ void CheckThirdClassOp(const ge::NodePtr &node, std::vector<int64_t> &out_args_s
 
 ge::Status BuildTilingAppendDfxInfo(const ge::NodePtr &node,
                                     std::vector<ValueHolderPtr> &input_vec,
-                                    const std::vector<ValueHolderPtr> &input_shapes,
-                                    const std::vector<ValueHolderPtr> &output_shapes,
-                                    const std::vector<ValueHolderPtr> &tiling_ret,
-                                    LoweringGlobalData &global_data) {
+                                    const TilingAppendDfxInfoInputs &dfx_inputs) {
   GELOGD("[Tiling] Start build TilingAppendDfxInfo kernel");
   const auto op_desc = node->GetOpDescBarePtr();
 
@@ -506,20 +519,20 @@ ge::Status BuildTilingAppendDfxInfo(const ge::NodePtr &node,
   (void)ge::AttrUtils::GetInt(op_desc, "ori_op_para_size", ori_op_param_size);
 
   // 1.input_shapes
-  input_vec.insert(input_vec.cend(), input_shapes.cbegin(), input_shapes.cend());
+  input_vec.insert(input_vec.cend(), dfx_inputs.input_shapes.cbegin(), dfx_inputs.input_shapes.cend());
 
   // 2.output_shapes
-  input_vec.insert(input_vec.cend(), output_shapes.cbegin(), output_shapes.cend());
+  input_vec.insert(input_vec.cend(), dfx_inputs.output_shapes.cbegin(), dfx_inputs.output_shapes.cend());
 
   // 3.output_sizes
-  auto output_shapes_sizes = CalcInputOutputTensorSize(false, false, node, output_shapes);
+  auto output_shapes_sizes = CalcInputOutputTensorSize(false, false, node, dfx_inputs.output_shapes);
   input_vec.insert(input_vec.cend(), output_shapes_sizes.cbegin(), output_shapes_sizes.cend());
 
   // 4.tiling_data
-  input_vec.emplace_back(tiling_ret[TilingContext::kOutputTilingData]);
+  input_vec.emplace_back(dfx_inputs.tiling_data);
 
   // 5.workspace
-  input_vec.emplace_back(tiling_ret[TilingContext::kOutputWorkspace]);
+  input_vec.emplace_back(dfx_inputs.workspace_sizes);
 
   // 6.ori_op_param_size
   size_t tiling_ori_param_size = static_cast<size_t>(ori_op_param_size);
@@ -535,7 +548,7 @@ ge::Status BuildTilingAppendDfxInfo(const ge::NodePtr &node,
                          sizeof(bool), false));
 
   // 获取args_size_list 和 args_index_to_io_index
-  auto compile_result = global_data.FindCompiledResult(node);
+  auto compile_result = dfx_inputs.global_data.FindCompiledResult(node);
   GE_IF_BOOL_EXEC(compile_result == nullptr, GELOGW("Node[%s] get compile result null", node->GetNamePtr());
                   return ge::UNSUPPORTED);
   std::string args_format_str;
@@ -552,10 +565,10 @@ ge::Status BuildTilingAppendDfxInfo(const ge::NodePtr &node,
       optiling::TilingDfx::GetArgsSizeWithArgsFormat(op_desc_ptr, args_descs, args_size_list, args_idx_to_io_idx));
   } else {
     GELOGI("OP [%s] not has formatted args_format. input_shapes size [%zu], out_shape size [%zu]",
-      op_desc->GetNamePtr(),input_shapes.size(), output_shapes.size());
+      op_desc->GetNamePtr(),dfx_inputs.input_shapes.size(), dfx_inputs.output_shapes.size());
     GE_ASSERT_SUCCESS(
       optiling::TilingDfx::GetArgsSizeWithoutArgsFormat(
-        input_shapes.size(), output_shapes.size(), args_size_list, args_idx_to_io_idx));
+        dfx_inputs.input_shapes.size(), dfx_inputs.output_shapes.size(), args_size_list, args_idx_to_io_idx));
   }
   CheckThirdClassOp(node, args_size_list);
 
@@ -583,86 +596,96 @@ ge::Status BuildTilingAppendDfxInfo(const ge::NodePtr &node,
  */
 std::vector<ValueHolderPtr> Tiling(const ge::NodePtr &node, const std::vector<ValueHolderPtr> &input_shapes,
                                    const std::vector<ValueHolderPtr> &output_shapes,
-                                   const ValueHolderPtr &platform_info, LoweringGlobalData &global_data) {
+                                   const TilingLowerInput &lower_inputs) {
+  constexpr auto tiling_output_num = static_cast<size_t>(kernel::TilingExOutputIndex::kNum);
   if ((node == nullptr) || (node->GetOpDescBarePtr() == nullptr)) {
-    return {TilingContext::kOutputNum, nullptr};
+    return {static_cast<size_t>(kernel::TilingExOutputIndex::kNum), nullptr};
   }
   // To compatible with old version tiling_fun, build differnt exe graph for tiling
-  if (NeedTilingCompatible(node, global_data.GetSpaceRegistry(node->GetOpDesc()->GetOppImplVersion()))) {
+  if (NeedTilingCompatible(node, lower_inputs.global_data.GetSpaceRegistry(node->GetOpDesc()->GetOppImplVersion()))) {
     GELOGD("Node %s type %s only support compatible tiling. Try turns to tiling on compatible version.",
            node->GetNamePtr(), node->GetTypePtr());
-    const auto &inputs = BuildCompatibleTilingInputs(node, input_shapes, output_shapes);
-    return bg::ValueHolder::CreateDataOutput("CompatibleTiling", inputs, TilingContext::kOutputNum);
-  } else {
-    const auto &compile_info = ParseCompileInfo(node, platform_info, global_data);
-    std::vector<ValueHolderPtr> tiling_input{input_shapes};
-    tiling_input.insert(tiling_input.cend(), output_shapes.cbegin(), output_shapes.cend());
-    tiling_input.emplace_back(compile_info);
-    tiling_input.emplace_back(platform_info);
-    std::vector<ValueHolderPtr> tiling_ret;
-    size_t data_dependency = 0U;
-    if (TilingCacheUtils::IsOpSupportTilingCache(node, global_data, data_dependency)) {
-      BuildTilingInputs(node, tiling_input, global_data, true, data_dependency);
-      tiling_ret = ValueHolder::CreateDataOutput("CacheableTiling", tiling_input, TilingContext::kOutputNum);
-    } else {
-      BuildTilingInputs(node, tiling_input, global_data, false, 0U);
-      tiling_ret = ValueHolder::CreateDataOutput("Tiling", tiling_input, TilingContext::kOutputNum);
-    }
-
-    const auto op_desc = node->GetOpDescBarePtr();
-    const auto known_workspace = op_desc->GetWorkspaceBytes();
-    if (!known_workspace.empty()) {
-      GELOGD("Node: %s has known workspace info.", op_desc->GetNamePtr());
-      tiling_ret[TilingContext::kOutputWorkspace] = ValueHolder::CreateSingleDataOutput(
-          "TilingAppendWorkspace", {tiling_ret[TilingContext::kOutputWorkspace], CreateContVecHolder(known_workspace)});
-    }
-
-    std::vector<ValueHolderPtr> input_vec;
-    const auto ret =
-        BuildTilingAppendDfxInfo(node, input_vec, input_shapes, output_shapes, tiling_ret, global_data);
-    if ((ret == ge::SUCCESS) && (input_vec.size() > 0U)) {
-      tiling_ret[TilingContext::kOutputWorkspace] =
-          ValueHolder::CreateSingleDataOutput("TilingAppendDfxInfo", input_vec);
-    }
-    return tiling_ret;
+    const auto tiling_func_ret = BuildFindCompatibleTilingFunc(node);
+    const auto kTilingFuncIndex = static_cast<size_t>(kernel::FindCompatibleTilingFuncOutputIndex::kTilingFunc);
+    const auto fwk_data = ValueHolder::CreateSingleDataOutput(
+        "PrepareTilingFwkData", {tiling_func_ret[kTilingFuncIndex], lower_inputs.launch_arg});
+    const auto &inputs = BuildCompatibleTilingInputs(node, input_shapes, output_shapes, tiling_func_ret, fwk_data);
+    return bg::ValueHolder::CreateDataOutput("CompatibleTiling", inputs, tiling_output_num);
   }
+  std::vector<ValueHolderPtr> tiling_input = BuildTilingCommonInputs(node, input_shapes, output_shapes, lower_inputs);
+
+  std::vector<ValueHolderPtr> tiling_ret;
+  size_t data_dependency = 0U;
+  if (TilingCacheUtils::IsOpSupportTilingCache(node, lower_inputs.global_data, data_dependency)) {
+    GE_ASSERT_SUCCESS(BuildCacheableTilingFwkDataInputs(node, lower_inputs, data_dependency, tiling_input));
+    tiling_ret = ValueHolder::CreateDataOutput("CacheableTiling", tiling_input, tiling_output_num);
+  } else {
+    GE_ASSERT_SUCCESS(BuildTilingFwkDataInputs(node, lower_inputs, tiling_input));
+    tiling_ret = ValueHolder::CreateDataOutput("Tiling", tiling_input, tiling_output_num);
+  }
+
+  const auto op_desc = node->GetOpDescBarePtr();
+  const auto known_workspace = op_desc->GetWorkspaceBytes();
+  if (!known_workspace.empty()) {
+    GELOGD("Node: %s has known workspace info.", op_desc->GetNamePtr());
+    tiling_ret[TilingContext::kOutputWorkspace] = ValueHolder::CreateSingleDataOutput(
+        "TilingAppendWorkspace", {tiling_ret[TilingContext::kOutputWorkspace], CreateContVecHolder(known_workspace)});
+  }
+
+  std::vector<ValueHolderPtr> input_vec;
+  const auto ret = BuildTilingAppendDfxInfo(node, input_vec,
+                                            {input_shapes, output_shapes, tiling_ret[TilingContext::kOutputTilingData],
+                                             tiling_ret[TilingContext::kOutputWorkspace], lower_inputs.global_data});
+  if ((ret == ge::SUCCESS) && (input_vec.size() > 0U)) {
+    tiling_ret[TilingContext::kOutputWorkspace] = ValueHolder::CreateSingleDataOutput("TilingAppendDfxInfo", input_vec);
+  }
+  return tiling_ret;
 }
+
 std::vector<ValueHolderPtr> FallibleTiling(const ge::NodePtr &node, const std::vector<ValueHolderPtr> &input_shapes,
                                            const std::vector<ValueHolderPtr> &output_shapes,
-                                           const ValueHolderPtr &platform_info, LoweringGlobalData &global_data) {
+                                           const TilingLowerInput &lower_inputs) {
+  constexpr auto fallible_output_num = static_cast<size_t>(kernel::FallibleTilingExOutputIndex::kFallibleOutputNum);
   if (node == nullptr || (node->GetOpDescBarePtr() == nullptr)) {
-    return {TilingContext::kOutputNum, nullptr};
+    return {fallible_output_num, nullptr};
   }
-  // To compatible with old version tiling_fun, build differnt exe graph for tiling
+  // To compatible with old version tiling_fun, build different exe graph for tiling
   GE_ASSERT_NOTNULL(node->GetOpDesc());
   ge::OppImplVersion opp_impl_version = node->GetOpDesc()->GetOppImplVersion();
-  if (NeedTilingCompatible(node, global_data.GetSpaceRegistry(opp_impl_version))) {
+  if (NeedTilingCompatible(node, lower_inputs.global_data.GetSpaceRegistry(opp_impl_version))) {
     GELOGD("Node %s type %s only support compatible tiling. Try turns to tiling on compatible version.",
            node->GetNamePtr(), node->GetTypePtr());
-    const auto &inputs = BuildCompatibleTilingInputs(node, input_shapes, output_shapes);
-    return bg::ValueHolder::CreateDataOutput("FallibleCompatibleTiling", inputs, TilingContext::kFallibleOutputNum);
-  } else {
-    const auto &compile_info = ParseCompileInfo(node, platform_info, global_data);
-    std::vector<ValueHolderPtr> tiling_input{input_shapes};
-    tiling_input.insert(tiling_input.cend(), output_shapes.cbegin(), output_shapes.cend());
-    tiling_input.emplace_back(compile_info);
-    tiling_input.emplace_back(platform_info);
-    BuildTilingInputs(node, tiling_input, global_data, false, 0U);
-    auto tiling_ret = ValueHolder::CreateDataOutput("FallibleTiling", tiling_input, TilingContext::kFallibleOutputNum);
-
-    std::vector<ValueHolderPtr> input_vec;
-    const auto ret = BuildTilingAppendDfxInfo(node, input_vec, input_shapes, output_shapes, tiling_ret, global_data);
-    if ((ret == ge::SUCCESS) && (input_vec.size() > 0U)) {
-      tiling_ret[TilingContext::kOutputWorkspace] =
-          ValueHolder::CreateSingleDataOutput("TilingAppendDfxInfo", input_vec);
-    }
-    return tiling_ret;
+    const auto tiling_func_ret = BuildFindCompatibleTilingFunc(node);
+    const auto kTilingFuncIndex = static_cast<size_t>(kernel::FindCompatibleTilingFuncOutputIndex::kTilingFunc);
+    const auto fwk_data = ValueHolder::CreateSingleDataOutput(
+        "PrepareTilingFwkData", {tiling_func_ret[kTilingFuncIndex], lower_inputs.launch_arg});
+    const auto inputs = BuildCompatibleTilingInputs(node, input_shapes, output_shapes, tiling_func_ret, fwk_data);
+    return bg::ValueHolder::CreateDataOutput("FallibleCompatibleTiling", inputs, fallible_output_num);
   }
+  std::vector<ValueHolderPtr> tiling_input = BuildTilingCommonInputs(node, input_shapes, output_shapes, lower_inputs);
+  std::vector<ValueHolderPtr> tiling_ret;
+  size_t data_dependency = 0U;
+  if (TilingCacheUtils::IsOpSupportTilingCache(node, lower_inputs.global_data, data_dependency)) {
+    GE_ASSERT_SUCCESS(BuildCacheableTilingFwkDataInputs(node, lower_inputs, data_dependency, tiling_input));
+    tiling_ret = ValueHolder::CreateDataOutput("CacheableFallibleTiling", tiling_input, fallible_output_num);
+  } else {
+    GE_ASSERT_SUCCESS(BuildTilingFwkDataInputs(node, lower_inputs, tiling_input));
+    tiling_ret = ValueHolder::CreateDataOutput("FallibleTiling", tiling_input, fallible_output_num);
+  }
+
+  std::vector<ValueHolderPtr> input_vec;
+  const auto ret = BuildTilingAppendDfxInfo(node, input_vec,
+                                            {input_shapes, output_shapes, tiling_ret[TilingContext::kOutputTilingData],
+       tiling_ret[TilingContext::kOutputWorkspace], lower_inputs.global_data});
+  if ((ret == ge::SUCCESS) && (input_vec.size() > 0U)) {
+    tiling_ret[TilingContext::kOutputWorkspace] = ValueHolder::CreateSingleDataOutput("TilingAppendDfxInfo", input_vec);
+  }
+  return tiling_ret;
 }
 
 std::vector<ValueHolderPtr> TilingForAtomic(const ge::NodePtr &atomic_node, const ValueHolderPtr &workspaces_size,
                                             const std::vector<ValueHolderPtr> &output_clean_sizes,
-                                            LoweringGlobalData &global_data) {
+                                            const ValueHolderPtr &launch_arg, LoweringGlobalData &global_data) {
   const auto &compile_info = ParseAtomicCompileInfo(atomic_node, global_data);
   std::vector<ValueHolderPtr> inputs;
   inputs.emplace_back(workspaces_size);
@@ -680,8 +703,80 @@ std::vector<ValueHolderPtr> TilingForAtomic(const ge::NodePtr &atomic_node, cons
   } else {
     tiling_func = GetOrCreateTilingFunc("DynamicAtomicAddrClean", opp_impl_version, global_data);
   }
-  AppendTilingFrameworkData(inputs, {tiling_func}, false);
-  return ValueHolder::CreateDataOutput("Tiling", inputs, TilingContext::kOutputNum);
+  inputs.emplace_back(ValueHolder::CreateSingleDataOutput("PrepareTilingFwkData", {tiling_func, launch_arg}));
+  return ValueHolder::CreateDataOutput("Tiling", inputs, static_cast<size_t>(kernel::TilingExOutputIndex::kNum));
+}
+
+// Legacy Tiling lowering function for ffts, which will be deprecated in the future
+std::vector<ValueHolderPtr> TilingLegacy(const ge::NodePtr &node, const std::vector<ValueHolderPtr> &input_shapes,
+                                         const std::vector<ValueHolderPtr> &output_shapes,
+                                         const ValueHolderPtr &platform_info, LoweringGlobalData &global_data) {
+  if ((node == nullptr) || (node->GetOpDescBarePtr() == nullptr)) {
+    return {TilingContext::kOutputNum, nullptr};
+  }
+  // To compatible with old version tiling_fun, build differnt exe graph for tiling
+  if (NeedTilingCompatible(node, global_data.GetSpaceRegistry(node->GetOpDesc()->GetOppImplVersion()))) {
+    GELOGD("Node %s type %s only support compatible tiling. Try turns to tiling on compatible version.",
+           node->GetNamePtr(), node->GetTypePtr());
+    const auto tiling_func_ret = BuildFindCompatibleTilingFunc(node);
+    const auto kTilingFuncIndex = static_cast<size_t>(kernel::FindCompatibleTilingFuncOutputIndex::kTilingFunc);
+    const auto inputs = BuildCompatibleTilingInputs(node, input_shapes, output_shapes, tiling_func_ret,
+                                                    tiling_func_ret[kTilingFuncIndex]);
+    return bg::ValueHolder::CreateDataOutput("CompatibleTilingLegacy", inputs, TilingContext::kOutputNum);
+  }
+
+  std::vector<ValueHolderPtr> tiling_input{input_shapes};
+  tiling_input.insert(tiling_input.cend(), output_shapes.cbegin(), output_shapes.cend());
+  const auto &compile_info = ParseCompileInfo(node, platform_info, global_data);
+  tiling_input.emplace_back(compile_info);
+  tiling_input.emplace_back(platform_info);
+  std::string type;
+  GE_ASSERT_SUCCESS(ge::GetOriginalType(node, type), "Failed to get original type from %s(%s).",
+                    node->GetName().c_str(), node->GetType().c_str());
+  ge::OppImplVersion opp_impl_version = node->GetOpDesc()->GetOppImplVersion();
+  const auto tiling_func = GetOrCreateTilingFunc(type, opp_impl_version, global_data);
+  tiling_input.emplace_back(tiling_func);
+  auto tiling_ret = ValueHolder::CreateDataOutput("TilingLegacy", tiling_input, TilingContext::kOutputNum);
+
+  const auto op_desc = node->GetOpDescBarePtr();
+  const auto known_workspace = op_desc->GetWorkspaceBytes();
+  if (!known_workspace.empty()) {
+    GELOGD("Node: %s has known workspace info.", op_desc->GetNamePtr());
+    tiling_ret[TilingContext::kOutputWorkspace] = ValueHolder::CreateSingleDataOutput(
+        "TilingAppendWorkspace", {tiling_ret[TilingContext::kOutputWorkspace], CreateContVecHolder(known_workspace)});
+  }
+  std::vector<ValueHolderPtr> input_vec;
+  const auto ret = BuildTilingAppendDfxInfo(node, input_vec,
+                                            {input_shapes, output_shapes, tiling_ret[TilingContext::kOutputTilingData],
+                                             tiling_ret[TilingContext::kOutputWorkspace], global_data});
+  if ((ret == ge::SUCCESS) && (input_vec.size() > 0U)) {
+    tiling_ret[TilingContext::kOutputWorkspace] = ValueHolder::CreateSingleDataOutput("TilingAppendDfxInfo", input_vec);
+  }
+  return tiling_ret;
+}
+
+std::vector<ValueHolderPtr> TilingForAtomicLegacy(const ge::NodePtr &atomic_node, const ValueHolderPtr &workspaces_size,
+                                                  const std::vector<ValueHolderPtr> &output_clean_sizes,
+                                                  LoweringGlobalData &global_data) {
+  const auto &compile_info = ParseAtomicCompileInfo(atomic_node, global_data);
+  std::vector<ValueHolderPtr> inputs;
+  inputs.emplace_back(workspaces_size);
+  for (const auto &output_clean_size : output_clean_sizes) {
+    inputs.emplace_back(output_clean_size);
+  }
+  inputs.emplace_back(compile_info);
+  GE_ASSERT_NOTNULL(atomic_node);
+  GE_ASSERT_NOTNULL(atomic_node->GetOpDesc());
+  ge::OppImplVersion opp_impl_version = atomic_node->GetOpDesc()->GetOppImplVersion();
+
+  ValueHolderPtr tiling_func = nullptr;
+  if (atomic_node->GetType() == "MemSet") {
+    tiling_func = GetOrCreateTilingFunc("MemSet", opp_impl_version, global_data);
+  } else {
+    tiling_func = GetOrCreateTilingFunc("DynamicAtomicAddrClean", opp_impl_version, global_data);
+  }
+  inputs.emplace_back(tiling_func);
+  return ValueHolder::CreateDataOutput("TilingLegacy", inputs, TilingContext::kOutputNum);
 }
 }  // namespace bg
 }  // namespace gert

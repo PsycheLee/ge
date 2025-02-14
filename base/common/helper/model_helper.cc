@@ -1012,8 +1012,8 @@ Status ModelHelper::CheckOsCpuInfoAndOppVersion() {
     std::string version;
     (void) ge::AttrUtils::GetStr(*(model_.get()), ATTR_MODEL_OPP_VERSION, version);
     std::string cur_version;
-    GE_CHK_STATUS_RET(GetOppVersion(cur_version), "[Get][opp version] failed.");
-    if (version.compare(cur_version) != 0) {
+    // opp_kernel独立升级之后，单算子动态shape离线模型记录的opp_version和算子实际选择的不同，不做强校验
+    if ((GetOppVersion(cur_version) == SUCCESS) && (version.compare(cur_version) != 0)) {
       REPORT_INNER_ERROR("E19999", "The opp version of the model does not match the current opp run package,"
                          "Model is[%s], opp run package is[%s], try to convert the om again!",
                          version.c_str(), cur_version.c_str());

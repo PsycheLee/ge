@@ -29,6 +29,12 @@ constexpr char const *kMaxAtomicCleanTilingSize = "atomic_op_para_size";
 const std::string kGlobalWorkspaceSize = "globalworkspace_size";
 constexpr int kRequiredIoNum = 1U;
 
+struct TilingLowerInput {
+  ValueHolderPtr platform_info;
+  LoweringGlobalData &global_data;
+  ValueHolderPtr launch_arg;
+};
+
 void DebugForArgsInfo(const ge::NodePtr &compute_node, const std::vector<ArgsInfo> &args_infos,
                       size_t received_args_info_num);
 ge::Status ParseIoNumFromArgsInfo(const std::vector<ArgsInfo> &args_infos, size_t &input_args_info_num,
@@ -66,10 +72,10 @@ ge::Status GetOrCreateArgsInfos(std::vector<ArgsInfo> &args_infos, size_t receiv
 
 std::vector<ValueHolderPtr> Tiling(const ge::NodePtr &node, const std::vector<ValueHolderPtr> &input_shapes,
                                    const std::vector<ValueHolderPtr> &output_shapes,
-                                   const ValueHolderPtr &platform_info, LoweringGlobalData &global_data);
+                                   const TilingLowerInput &lower_inputs);
 std::vector<ValueHolderPtr> FallibleTiling(const ge::NodePtr &node, const std::vector<ValueHolderPtr> &input_shapes,
                                            const std::vector<ValueHolderPtr> &output_shapes,
-                                           const ValueHolderPtr &platform_info, LoweringGlobalData &global_data);
+                                           const TilingLowerInput &lower_inputs);
 
 /**
  * generate exe graph for AtomicClean node, the atomic clean node should have no outputs, inputs like:
@@ -86,7 +92,15 @@ std::vector<ValueHolderPtr> FallibleTiling(const ge::NodePtr &node, const std::v
  */
 std::vector<ValueHolderPtr> TilingForAtomic(const ge::NodePtr &atomic_node, const ValueHolderPtr &workspaces_size,
                                             const std::vector<ValueHolderPtr> &output_clean_sizes,
-                                            LoweringGlobalData &global_data);
+                                            const ValueHolderPtr &launch_arg, LoweringGlobalData &global_data);
+
+// Legacy Tiling lowering function for ffts, which will be deprecated in the future
+std::vector<ValueHolderPtr> TilingLegacy(const ge::NodePtr &node, const std::vector<ValueHolderPtr> &input_shapes,
+                                         const std::vector<ValueHolderPtr> &output_shapes,
+                                         const ValueHolderPtr &platform_info, LoweringGlobalData &global_data);
+std::vector<ValueHolderPtr> TilingForAtomicLegacy(const ge::NodePtr &atomic_node, const ValueHolderPtr &workspaces_size,
+                                                  const std::vector<ValueHolderPtr> &output_clean_sizes,
+                                                  LoweringGlobalData &global_data);
 
 template <typename T>
 ValueHolderPtr CreateComputeNodeDescNode(const ge::NodePtr &compute_node, const T &kernel_def,

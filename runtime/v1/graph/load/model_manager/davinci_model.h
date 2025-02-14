@@ -603,10 +603,6 @@ class DavinciModel {
     data_dumper_.SetWorkSpaceAddrForPrint(op_desc, workspace_addrs);
   }
 
-  Status DumpExceptionInfo(const std::vector<rtExceptionInfo> &exception_infos) {
-    return exception_dumper_.DumpExceptionInfo(exception_infos);
-  }
-
   void DumperShrink() {
     data_dumper_.DumpShrink();
   }
@@ -821,6 +817,9 @@ class DavinciModel {
   bool IsStaticAddrFixed() const {
     return is_static_model_addr_fixed_;
   }
+  Status LoadPlatformInfos(void *&platform_infos_addr, size_t &copy_size);
+  Status LoadCustPlatformInfos(void *&cust_platform_infos_addr);
+  Status LaunchCustPlatformInfos();
   Status LaunchPlatformInfos(void *&platform_infos_addr);
 
   Status PaRemapped(const uint64_t va, const uint64_t new_pa, const uint64_t len,
@@ -1584,6 +1583,9 @@ class DavinciModel {
   bool is_platform_infos_launched_{false};
   void *platform_infos_addr_{nullptr};
   bool is_dump_to_std_enable_ = false;
+
+  void *cust_platform_infos_addr_{nullptr};
+  size_t cust_platform_copy_size_ = 0U;
 
   struct ModelDevMemStatistic {
     uint64_t alloc_size;

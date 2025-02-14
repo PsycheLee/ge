@@ -584,33 +584,11 @@ Status HeterogeneousDeployPlanner::AssignSubmodelsQueueDeviceInfo(const std::str
                                                                queue_device_info.GetDeviceId(),
                                                                queue_device_info.GetType());
     GE_CHECK_NOTNULL(device);
-    if (!device->SupportFlowgw()) {
-      if (queue_device_info.GetProxyDeviceId() != -1) {
-        queue_device_info = DeployPlan::DeviceInfo(NPU,
-                                                   queue_device_info.GetNodeId(),
-                                                   queue_device_info.GetProxyDeviceId());
-      } else {
-        auto head_npu_device = ResourceManager::GetInstance().GetHeadNpuDeviceInfo(queue_device_info.GetNodeId());
-        if (head_npu_device != nullptr) {
-          queue_device_info = DeployPlan::DeviceInfo(NPU,
-                                                     queue_device_info.GetNodeId(),
-                                                     head_npu_device->GetDeviceId());
-        }
-      }
-    } else {
-      if (queue_device_info.GetProxyDeviceId() != -1) {
-        queue_device_info = DeployPlan::DeviceInfo(queue_device_info.GetType(),
-                                                   queue_device_info.GetNodeId(),
-                                                   queue_device_info.GetDeviceId(),
-                                                   queue_device_info.GetProxyDeviceId());
-      } else {
-        auto head_npu_device = ResourceManager::GetInstance().GetHeadNpuDeviceInfo(queue_device_info.GetNodeId());
-        if (head_npu_device != nullptr) {
-          queue_device_info = DeployPlan::DeviceInfo(queue_device_info.GetType(),
-                                                     queue_device_info.GetNodeId(),
-                                                     queue_device_info.GetDeviceId(),
-                                                     head_npu_device->GetDeviceId());
-        }
+    queue_device_info.SetSupportFlowgw(device->SupportFlowgw());
+    if (queue_device_info.GetProxyDeviceId() == -1) {
+      auto head_npu_device = ResourceManager::GetInstance().GetHeadNpuDeviceInfo(queue_device_info.GetNodeId());
+      if (head_npu_device != nullptr) {
+        queue_device_info.SetProxyDeviceId(head_npu_device->GetDeviceId());
       }
     }
   }
@@ -772,21 +750,10 @@ void HeterogeneousDeployPlanner::SelectHeadAndTailDevice(DeployPlan::DeviceInfo 
                                                              default_device_info.GetDeviceId(),
                                                              default_device_info.GetType());
   if (device != nullptr) {
-    if (!device->SupportFlowgw()) {
-      auto head_npu_device = ResourceManager::GetInstance().GetHeadNpuDeviceInfo(default_device_info.GetNodeId());
-      if (head_npu_device != nullptr) {
-        default_device_info = DeployPlan::DeviceInfo(NPU,
-                                                     head_npu_device->GetNodeId(),
-                                                     head_npu_device->GetDeviceId());
-      }
-    } else {
-      auto head_npu_device = ResourceManager::GetInstance().GetHeadNpuDeviceInfo(0);
-      if (head_npu_device != nullptr) {
-        default_device_info = DeployPlan::DeviceInfo(default_device_info.GetType(),
-                                                     default_device_info.GetNodeId(),
-                                                     default_device_info.GetDeviceId(),
-                                                     head_npu_device->GetDeviceId());
-      }
+    default_device_info.SetSupportFlowgw(device->SupportFlowgw());
+    auto head_npu_device = ResourceManager::GetInstance().GetHeadNpuDeviceInfo(default_device_info.GetNodeId());
+    if (head_npu_device != nullptr) {
+      default_device_info.SetProxyDeviceId(head_npu_device->GetDeviceId());
     }
   }
   device_info = default_device_info;

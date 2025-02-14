@@ -115,10 +115,7 @@ Status FlowModelCache::InitSubmodelCache(const ComputeGraphPtr &root_graph,
   root_graph_ = root_graph;
   session_id_ = root_graph->GetSessionID();
   graph_id_ = root_graph->GetGraphID();
-  std::string graph_name = root_graph->GetName();
-  GE_CHK_BOOL_RET_STATUS(IsMatchFileName(graph_name), FAILED,
-                         "The graph name[%s] can't be used as file name, should match pattern[%s].",
-                         graph_name.c_str(), kFileNamePattern);
+  std::string graph_name = GenNormalizeName(root_graph->GetName());
   sub_cache_dir = sub_cache_dir + "/" + graph_name + "/";
   GE_CHK_STATUS_RET(CreateDir(sub_cache_dir), "Failed to create dir[%s].", sub_cache_dir.c_str());
   cache_index_.cache_file_name = sub_cache_dir + graph_name + "_root.om";
@@ -802,6 +799,18 @@ Status FlowModelCache::SaveFlowModelToGeRootModel(const FlowModelPtr &flow_model
 bool FlowModelCache::IsMatchFileName(const std::string &str) {
   const std::regex file_name_regex(kFileNamePattern);
   return std::regex_match(str, file_name_regex);
+}
+
+std::string FlowModelCache::GenNormalizeName(const std::string &name) {
+  std::stringstream ss;
+  for (const char &element : name) {
+    if ((!isalpha(element)) && (!isdigit(element)) && (element != '_') && (element != '-')) {
+      ss << std::hex << static_cast<uint32_t>(element);
+    } else {
+      ss << element;
+    }
+  }
+  return ss.str();
 }
 
 bool FlowModelCache::CheckFileExist(const std::string &file_path) {

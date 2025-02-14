@@ -524,4 +524,104 @@ TEST_F(LlmDataDistUTest, StatusCodes) {
   EXPECT_EQ(LLM_TIMEOUT, ge::LLM_TIMEOUT);
   EXPECT_EQ(LLM_LINK_BUSY, ge::LLM_LINK_BUSY);
 }
+
+TEST_F(LlmDataDistUTest, MultipleDevicesCopyKvCaches) {
+  uint64_t prompt_cluster_id = 0U;
+  LlmDataDist llm_datadist(prompt_cluster_id, LlmRole::kDecoder);
+  std::map<AscendString, AscendString> options;
+  options[llm_datadist::OPTION_DEVICE_ID] = "1;2";
+  options["llm.BufPoolCfg"] = R"({
+"buf_pool_size": 1024
+})";
+  EXPECT_EQ(llm_datadist.Initialize(options), SUCCESS);
+
+  CacheDesc kv_desc{};
+  kv_desc.num_tensors = 40;
+  kv_desc.data_type = DT_INT32;
+  kv_desc.shape = {4, 16};
+  Cache src_cache;
+  src_cache.cache_desc = kv_desc;
+  src_cache.cache_desc.placement = CachePlacement::kDevice;
+  Cache dst_cache;
+  dst_cache.cache_desc = kv_desc;
+  auto src_buffers = std::vector<std::vector<int32_t>>(80, std::vector<int32_t>(4 * 16, 0));
+  auto dst_buffers = std::vector<std::vector<int32_t>>(80, std::vector<int32_t>(4 * 16, 0));
+  for (uint32_t i = 0; i < src_buffers.size(); ++i) {
+    src_cache.tensor_addrs.emplace_back(reinterpret_cast<uintptr_t>(src_buffers[i].data()));
+    dst_cache.tensor_addrs.emplace_back(reinterpret_cast<uintptr_t>(dst_buffers[i].data()));
+  }
+
+  for (size_t i = 0; i < src_buffers.size(); ++i) {
+    std::iota(src_buffers[i].begin(), src_buffers[i].end(), 0);
+  }
+  EXPECT_EQ(llm_datadist.CopyKvCache(src_cache, dst_cache, 0, 1), ge::SUCCESS);
+  for (size_t i = 0; i < src_buffers.size(); ++i) {
+    for (size_t j = 0; j < 16; ++j) {
+      EXPECT_EQ(dst_buffers[i][16 + j], j);
+    }
+  }
+  llm_datadist.Finalize();
+}
+
+TEST_F(LlmDataDistUTest, MultipleDevicesSwapKvBlocks) {
+  uint64_t prompt_cluster_id = 0U;
+  LlmDataDist llm_datadist(prompt_cluster_id, LlmRole::kDecoder);
+  std::map<AscendString, AscendString> options;
+  options[llm_datadist::OPTION_DEVICE_ID] = "1;2";
+  options["llm.BufPoolCfg"] = R"({
+"buf_pool_size": 1024
+})";
+  EXPECT_EQ(llm_datadist.Initialize(options), SUCCESS);
+
+  CacheDesc kv_desc{};
+  kv_desc.num_tensors = 40;
+  kv_desc.data_type = DT_INT32;
+  kv_desc.shape = {4, 16};
+  Cache src_cache;
+  src_cache.cache_desc = kv_desc;
+  src_cache.cache_desc.placement = CachePlacement::kDevice;
+  Cache dst_cache;
+  dst_cache.cache_desc = kv_desc;
+  auto src_buffers = std::vector<std::vector<int32_t>>(80, std::vector<int32_t>(4 * 16, 0));
+  auto dst_buffers = std::vector<std::vector<int32_t>>(80, std::vector<int32_t>(4 * 16, 0));
+  for (uint32_t i = 0; i < src_buffers.size(); ++i) {
+    src_cache.tensor_addrs.emplace_back(reinterpret_cast<uintptr_t>(src_buffers[i].data()));
+    dst_cache.tensor_addrs.emplace_back(reinterpret_cast<uintptr_t>(dst_buffers[i].data()));
+  }
+  for (size_t i = 0; i < src_buffers.size(); ++i) {
+    std::iota(src_buffers[i].begin(), src_buffers[i].end(), 0);
+  }
+  EXPECT_EQ(llm_datadist.CopyKvBlocks(src_cache, dst_cache, {0, 1}, {{0, 1}}), ge::SUCCESS);
+  for (size_t i = 0; i < src_buffers.size(); ++i) {
+    for (size_t j = 0; j < 32; ++j) {
+      EXPECT_EQ(dst_buffers[i][j], j);
+    }
+  }
+  llm_datadist.Finalize();
+}
+
+TEST_F(LlmDataDistUTest, MultipleDeviceAllocate) {
+  uint64_t prompt_cluster_id = 0U;
+  LlmDataDist llm_datadist(prompt_cluster_id, LlmRole::kPrompt);
+  std::map<AscendString, AscendString> options;
+  options[llm_datadist::OPTION_DEVICE_ID] = "1;2";
+  options[llm_datadist::OPTION_LISTEN_IP_INFO] = "127.0.0.1:26000;127.0.0.1:26000";
+  options[OPTION_BUF_POOL_CFG] = R"({
+"buf_cfg":[{"total_size":2097152,"blk_size":256,"max_buf_size":8192}],
+"buf_pool_size": 1024
+})";
+  EXPECT_EQ(llm_datadist.Initialize(options), SUCCESS);
+
+  CacheDesc kv_desc{};
+  kv_desc.num_tensors = 80;
+  kv_desc.data_type = DT_FLOAT16;
+  kv_desc.shape = {1, 256};
+  Cache cached_tensors;
+  std::vector<llm::CacheKey> cache_keys;
+  cache_keys.emplace_back(llm::CacheKey{0, 1, 0});
+  EXPECT_EQ(llm_datadist.AllocateCache(kv_desc, cached_tensors), ge::SUCCESS);
+  EXPECT_EQ(cached_tensors.tensor_addrs.size(), 2 * kv_desc.num_tensors);
+  EXPECT_EQ(llm_datadist.DeallocateCache(cached_tensors.cache_id), ge::SUCCESS);
+  llm_datadist.Finalize();
+}
 }  // namespace llm_datadist

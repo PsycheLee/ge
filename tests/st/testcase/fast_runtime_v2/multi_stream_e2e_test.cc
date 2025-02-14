@@ -636,6 +636,7 @@ TEST_F(GraphExecutorMultiStreamSystemTest, Case05_TwoStream_RefMemAccessCrossStr
                                     {"InnerData"},
                                     {"Tiling"},
                                     {"InnerData"},
+                                    {"Tiling"},
                                     {"AccessMemCrossStream"}, // input 0
                                     {"AccessMemCrossStream"},  // input 1
                                     {"AccessMemCrossStream"}, // output 0 ref input 0

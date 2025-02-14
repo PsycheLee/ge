@@ -9,7 +9,7 @@
 
 #include <memory>
 #include "adx_datadump_server.h"
-#include "adump_api.h"
+
 #include "dump_stub.h"
 
 namespace ge {
@@ -17,11 +17,78 @@ DumpStub &DumpStub::GetInstance() {
   static DumpStub dump_stub;
   return dump_stub;
 }
+
+void DumpStub::AddOpInfo(const Adx::OperatorInfo &info) {
+  std::lock_guard<std::mutex> lk(mu_);
+  dump_op_infos_.emplace_back(info);
+  dump_op_tensors_.emplace_back(std::vector<gert::Tensor>());
+  auto &tensors = dump_op_tensors_.back();
+  auto &op_info = dump_op_infos_.back();
+  tensors.resize(op_info.tensorInfos.size());
+
+  for (size_t i = 0; i < op_info.tensorInfos.size(); ++i) {
+    auto &tensor = tensors[i];
+    auto tensor_ptr = op_info.tensorInfos[i].tensor;
+    tensor.GetShape() = tensor_ptr->GetShape();
+    tensor.SetDataType(tensor_ptr->GetDataType());
+    tensor.MutableFormat() = tensor_ptr->GetFormat();
+    tensor.SetPlacement(tensor_ptr->GetPlacement());
+    tensor.MutableTensorData().SetAddr(tensor_ptr->GetAddr(), nullptr);
+    tensor.MutableTensorData().SetSize(tensor_ptr->GetSize());
+    op_info.tensorInfos[i].tensor = &tensors[i];
+  }
 }
 
-int AdxDataDumpServerUnInit() { return 0; }
+std::string AdxGetAdditionalInfo(const Adx::OperatorInfo &info, const std::string key) {
+  const auto &iter = info.additionalInfo.find(key);
+  if (iter != info.additionalInfo.end()) {
+    return iter->second;
+  }
+  return "";
+}
 
-int AdxDataDumpServerInit() { return 0; }
+std::string AdxGetTilingKey(const Adx::OperatorInfo &info) {
+  return AdxGetAdditionalInfo(info, Adx::DUMP_ADDITIONAL_TILING_KEY);
+}
+
+bool AdxGetArgsInfo(const Adx::OperatorInfo &info, void *&addr, uint64_t &length) {
+  if (info.deviceInfos.size() == 0) {
+    return false;
+  }
+
+  for (const auto &device_info : info.deviceInfos) {
+    if (device_info.name == Adx::DEVICE_INFO_NAME_ARGS) {
+      addr = device_info.addr;
+      length = device_info.length;
+      return true;
+    }
+  }
+  return false;
+}
+
+bool AdxGetWorkspaceInfo(const Adx::OperatorInfo &info, uint32_t index, void *&addr, uint64_t &length) {
+  uint32_t i = 0;
+  for (const auto &tensorInfo : info.tensorInfos) {
+    if (tensorInfo.type == Adx::TensorType::WORKSPACE) {
+      if (i == index) {
+        addr = tensorInfo.tensor->GetAddr();
+        length = tensorInfo.tensor->GetSize();
+        return true;
+      }
+      ++i;
+    }
+  }
+  return false;
+}
+}  // namespace ge
+
+int AdxDataDumpServerUnInit() {
+  return 0;
+}
+
+int AdxDataDumpServerInit() {
+  return 0;
+}
 
 namespace Adx {
 void *AdumpGetSizeInfoAddr(uint32_t space, uint32_t &atomicIndex) {
@@ -30,15 +97,15 @@ void *AdumpGetSizeInfoAddr(uint32_t space, uint32_t &atomicIndex) {
 }
 
 int32_t AdumpSetDumpConfig(DumpType dumpType, const DumpConfig &dumpConfig) {
-  (void) dumpType;
-  (void) dumpConfig;
+  (void)dumpType;
+  (void)dumpConfig;
   return 0;
 }
 void AdumpPrintWorkSpace(const void *work_addr, const size_t work_size, rtStream_t stream, const char *opType) {
-  (void) work_addr;
-  (void) work_size;
-  (void) stream;
-  (void) opType;
+  (void)work_addr;
+  (void)work_size;
+  (void)stream;
+  (void)opType;
   return;
 }
 
@@ -52,16 +119,24 @@ void *AdumpGetDFXInfoAddrForDynamic(uint32_t space, uint64_t &atomicIndex) {
   return ge::DumpStub::GetInstance().GetDynamic(space, atomicIndex);
 }
 
- bool AdumpIsDumpEnable(DumpType dumpType) {
-   (void)dumpType;
-   return true;
- }
-
- bool AdumpIsDumpEnable(DumpType dumpType, uint64_t &dumpSwitch) {
-   (void)dumpType;
-   dumpSwitch = 0x4;
-   return true;
- }
-
+bool AdumpIsDumpEnable(DumpType dumpType) {
+  (void)dumpType;
+  return true;
 }
 
+bool AdumpIsDumpEnable(DumpType dumpType, uint64_t &dumpSwitch) {
+  (void)dumpType;
+  dumpSwitch = 0x4;
+  return true;
+}
+
+int32_t AdumpAddExceptionOperatorInfo(const OperatorInfo &opInfo) {
+  ge::DumpStub::GetInstance().AddOpInfo(opInfo);
+  return ge::DumpStub::GetInstance().GetFuncRet("AdumpAddExceptionOperatorInfo", 0);
+}
+
+int32_t AdumpDelExceptionOperatorInfo(uint32_t deviceId, uint32_t streamId) {
+  bool is_found = ge::DumpStub::GetInstance().DelOpInfo(deviceId, streamId);
+  return is_found ? ge::DumpStub::GetInstance().GetFuncRet("AdumpDelExceptionOperatorInfo", 0) : -1;
+}
+}  // namespace Adx

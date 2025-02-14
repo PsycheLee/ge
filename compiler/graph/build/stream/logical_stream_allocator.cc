@@ -729,6 +729,10 @@ Status LogicalStreamAllocator::Assign(const ComputeGraphPtr &root_graph, const G
   }
 
   RefreshContinuousStreams(root_graph);
+  if (!context_.enable_single_stream) {
+    // stream id从0开始分配，next_stream就是当前图上最大stream id
+    GE_ASSERT_SUCCESS(StreamUtils::RunCustomStreamPass(root_graph, context_.next_stream));
+  }
   main_stream_num = context_.next_stream;
   // AssignAttachedStreamPass应该放在最后, 因为在分配attached从流之前，主流需要保证分配完成
   const auto &assign_attached_stream_pass = MakeShared<AssignAttachedStreamPass>();

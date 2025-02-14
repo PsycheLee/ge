@@ -185,8 +185,8 @@ class TilingContextFaker {
   KernelRunContextFaker base_faker_;
   std::vector<gert::StorageShape *> input_shapes_;
   std::vector<gert::StorageShape *> output_shapes_;
-  std::vector<void *> outputs_ {TilingContext::kOutputNum};
-  void* fwk_data_ = nullptr;
+  std::vector<void *> outputs_{static_cast<size_t>(kernel::TilingExOutputIndex::kNum)};
+  void *fwk_data_ = nullptr;
   void *compile_info_ = nullptr;
 };
 }  // namespace gert

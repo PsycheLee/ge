@@ -278,9 +278,9 @@ target_link_libraries(ge_common_base
         error_manager
         slog
         platform
+        ascend_dump
         exe_graph
         lowering
-        ascend_dump
         -Wl,--as-needed
         json
         $<$<NOT:$<STREQUAL:${TARGET_SYSTEM_NAME},Android>>:-lrt>

@@ -3771,10 +3771,13 @@ void BlockMemAssigner::ReleaseMemory(MemoryBlock *const to_release, std::vector<
     return;
   }
   int64_t max_life_time = life_time_;
-  bool need_process_diff_stream = (to_release->stream_id_ != stream_id) &&
-                                  (to_release->NodeTypeIndexList().back().mem_type_ != kWorkspace);
+  if (!to_release->used_by_diff_streams_) {
+    to_release->used_by_diff_streams_ = (to_release->stream_id_ != stream_id) &&
+                                        (to_release->NodeTypeIndexList().back().mem_type_ != kWorkspace);
+  }
+
   int64_t max_node_life_time_by_symbol = life_time_;
-  if (need_process_diff_stream) {
+  if (to_release->used_by_diff_streams_) {
     const auto &node_type_index_list = to_release->NodeTypeIndexList();
     const auto &node_type_index_iter =
         std::find_if(node_type_index_list.rbegin(), node_type_index_list.rend(),
@@ -3827,6 +3830,7 @@ void BlockMemAssigner::ReleaseMemory(MemoryBlock *const to_release, std::vector<
   }
   reusable_memory.emplace_back(to_release);
   to_release->ClearOutStreamLifeInfo();
+  to_release->used_by_diff_streams_ = false;
   GELOGD("Put block:%s to pool stream:%ld max life time:%ld", GetName(*to_release, true).c_str(),
          to_release->stream_id_, max_life_time);
 }

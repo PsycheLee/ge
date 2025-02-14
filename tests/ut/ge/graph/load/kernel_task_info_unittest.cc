@@ -2138,7 +2138,7 @@ TEST_F(UtestKernelTaskInfo, soft_sync_op_tiling) {
   model.operator_list_[op_desc->GetId()] = operator_info;
   op_desc->SetWorkspace({1308});   // offset
   op_desc->SetWorkspaceBytes({150});    // length
-  
+
   model.args_manager_.GetActivateMemBaseAddrs(model.logical_mem_allocations_.size());
   {
     EXPECT_EQ(model.InitTaskInfo(model_task_def), SUCCESS);
@@ -2324,7 +2324,7 @@ TEST_F(UtestKernelTaskInfo, No_soft_sync_op_with_2_tasks) {
   model.ge_model_->SetGraph(graph);
   auto operator_info = std::make_shared<Operator>(OpDescUtils::CreateOperatorFromNode(node));
   model.operator_list_[op_desc->GetId()] = operator_info;
-  
+
   model.args_manager_.GetActivateMemBaseAddrs(model.logical_mem_allocations_.size());
   EXPECT_EQ(model.InitTaskInfo(model_task_def), SUCCESS);
   EXPECT_EQ(model.task_list_.size(), 2);
@@ -2427,7 +2427,7 @@ TEST_F(UtestKernelTaskInfo, static_shape_reuse_binary) {
   model.ge_model_->SetGraph(graph);
   auto operator_info = std::make_shared<Operator>(OpDescUtils::CreateOperatorFromNode(node));
   model.operator_list_[op_desc->GetId()] = operator_info;
-  
+
   model.args_manager_.GetActivateMemBaseAddrs(model.logical_mem_allocations_.size());
   {
     EXPECT_EQ(model.InitTaskInfo(model_task_def), SUCCESS);
@@ -2517,7 +2517,7 @@ TEST_F(UtestKernelTaskInfo, static_shape_reuse_binary_with_ori_op_para_size) {
   model.ge_model_->SetGraph(graph);
   auto operator_info = std::make_shared<Operator>(OpDescUtils::CreateOperatorFromNode(node));
   model.operator_list_[op_desc->GetId()] = operator_info;
-  
+
   model.args_manager_.GetActivateMemBaseAddrs(model.logical_mem_allocations_.size());
   {
     EXPECT_EQ(model.InitTaskInfo(model_task_def), SUCCESS);
@@ -2614,7 +2614,7 @@ TEST_F(UtestKernelTaskInfo, static_shape_reuse_binary_vectorcore) {
   model.ge_model_->SetGraph(graph);
   auto operator_info = std::make_shared<Operator>(OpDescUtils::CreateOperatorFromNode(node));
   model.operator_list_[op_desc->GetId()] = operator_info;
-   
+
   model.args_manager_.GetActivateMemBaseAddrs(model.logical_mem_allocations_.size());
   {
     EXPECT_EQ(model.InitTaskInfo(model_task_def), SUCCESS);
@@ -2763,11 +2763,13 @@ TEST_F(UtestKernelTaskInfo, test_SetQosCfg) {
   kernel_task_info2.op_desc_ = op_desc;
   EXPECT_NE(kernel_task_info2.SetQosCfg(), SUCCESS);
 }
+
 TEST_F(UtestKernelTaskInfo, KernelTaskInit_SaveExceptionInfo_EnableExceptionDump) {
   gert::GlobalDumper::GetInstance()->MutableExceptionDumper()->Clear();
   gert::GlobalDumper::GetInstance()->ClearInnerExceptionDumpers();
   gert::GlobalDumper::GetInstance()->SetEnableFlags(
       gert::BuiltInSubscriberUtil::EnableBit<gert::DumpType>(gert::DumpType::kExceptionDump));
+  ge::DumpStub::GetInstance().ClearOpInfos();
   DavinciModel model(0, nullptr);
   model.runtime_param_.mem_size = 10000UL;
   std::vector<uint8_t> memory_holder(model.runtime_param_.mem_size);
@@ -2797,7 +2799,6 @@ TEST_F(UtestKernelTaskInfo, KernelTaskInit_SaveExceptionInfo_EnableExceptionDump
   model.op_list_[op_desc->GetId()] = op_desc;
   const auto operator_info = std::make_shared<Operator>(OpDescUtils::CreateOperatorFromOpDesc(op_desc));
   model.operator_list_[op_desc->GetId()] = operator_info;
-  gert::GlobalDumper::GetInstance()->SaveInnerExceptionDumpers(&model.exception_dumper_);
   op_desc->SetWorkspace({1308});   // offset
   op_desc->SetWorkspaceBytes({150});    // length
   KernelTaskInfo kernel_task_info;
@@ -2819,17 +2820,107 @@ TEST_F(UtestKernelTaskInfo, KernelTaskInit_SaveExceptionInfo_EnableExceptionDump
   model.SaveDfxInfo(op_desc->GetId(), task_def, kernel_task_info);
   auto &exception_dump = *(gert::GlobalDumper::GetInstance()->GetInnerExceptionDumpers().begin());
   EXPECT_EQ(exception_dump, &model.exception_dumper_);
+
+  const auto &op_info = ge::DumpStub::GetInstance().GetOpInfos()[0];
   auto input_addrs = ModelUtils::GetInputAddrs(model.runtime_param_, op_desc);
+  EXPECT_EQ(op_info.tensorInfos[0].tensor->GetAddr(), input_addrs[0]);
+  EXPECT_EQ(op_info.tensorInfos[1].tensor->GetAddr(), input_addrs[1]);
+
   EXPECT_EQ(exception_dump->op_desc_info_[0].input_addrs[0], input_addrs[0]);
   EXPECT_EQ(exception_dump->op_desc_info_[0].input_addrs[1], input_addrs[1]);
-  EXPECT_EQ(exception_dump->op_desc_info_[0].workspace_bytes[0], ModelUtils::GetWorkspaceSize(op_desc)[0]);
-  EXPECT_EQ(exception_dump->op_desc_info_[0].space_addrs[0],
-            ModelUtils::GetWorkspaceDataAddrs(model.runtime_param_, op_desc)[0]);
-  const auto expected_log = "args before execute:";
-  EXPECT_TRUE(exception_dump->op_desc_info_[0].args_before_execute.find(expected_log) != std::string::npos);
+
+  // check workspace
+  void *addr;
+  uint64_t size;
+  EXPECT_TRUE(ge::AdxGetWorkspaceInfo(op_info, 0, addr, size));
+  EXPECT_EQ(size, ModelUtils::GetWorkspaceSize(op_desc)[0]);
+  EXPECT_EQ(addr, ModelUtils::GetWorkspaceDataAddrs(model.runtime_param_, op_desc)[0]);
+
+  // check args
+  EXPECT_TRUE(AdxGetArgsInfo(op_info, addr, size));
+
   task_def.clear_kernel();
   model.runtime_param_.mem_base = 0U;
   gert::GlobalDumper::GetInstance()->SetEnableFlags(0);
+  ge::DumpStub::GetInstance().ClearOpInfos();
+  free(ValueToPtr(args[0].dev_addr));
+  dlog_setlevel(GE_MODULE_NAME, DLOG_EVENT, 1);
+}
+
+// exception dump is disbale, and op info will saved by ge and don't send to adump
+TEST_F(UtestKernelTaskInfo, KernelTaskInit_SaveExceptionInfo_WithoutEnableExceptionDump) {
+  gert::GlobalDumper::GetInstance()->MutableExceptionDumper()->Clear();
+  gert::GlobalDumper::GetInstance()->ClearInnerExceptionDumpers();
+  gert::GlobalDumper::GetInstance()->SetEnableFlags(0);
+  ge::DumpStub::GetInstance().ClearOpInfos();
+
+  DavinciModel model(0, nullptr);
+  model.runtime_param_.mem_size = 10000UL;
+  std::vector<uint8_t> memory_holder(model.runtime_param_.mem_size);
+  model.runtime_param_.mem_base = reinterpret_cast<uintptr_t>(memory_holder.data());
+  MemAllocation fm_mem_allocation = {0, static_cast<uint64_t>(model.runtime_param_.mem_base),
+                                     model.runtime_param_.mem_size, ge::MemAllocation::Type::FEATURE_MAP, 0U};
+  model.logical_mem_allocations_.emplace_back(fm_mem_allocation);
+
+  rtStream_t stream = nullptr;
+  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
+  model.stream_list_.push_back(stream);
+  const auto op_desc = CreateOpDesc("relu", RELU, 2, 1);
+  op_desc->SetInputOffset({10,10});
+  domi::ModelTaskDef model_task_def;
+  domi::TaskDef &task_def = *model_task_def.add_task();
+  domi::KernelDef *kernel_def = task_def.mutable_kernel();
+  kernel_def->mutable_context()->set_kernel_type(static_cast<uint32_t>(ccKernelType::TE));
+  kernel_def->mutable_context()->set_op_index(op_desc->GetId());
+  kernel_def->mutable_context()->mutable_origin_op_index()->Clear();
+  uint16_t offset = 16U;
+  kernel_def->mutable_context()->set_args_offset(&offset, sizeof(uint16_t));
+  std::vector<char> args_info(64U, '0');
+  kernel_def->set_args_size(args_info.size());
+  kernel_def->set_args(args_info.data(), args_info.size());
+
+  model.op_list_[op_desc->GetId()] = op_desc;
+  const auto operator_info = std::make_shared<Operator>(OpDescUtils::CreateOperatorFromOpDesc(op_desc));
+  model.operator_list_[op_desc->GetId()] = operator_info;
+  op_desc->SetWorkspace({1308});   // offset
+  op_desc->SetWorkspaceBytes({150});    // length
+  KernelTaskInfo kernel_task_info;
+  TaskRunParam task_run_param = {};
+  EXPECT_EQ(kernel_task_info.ParseTaskRunParam(task_def, &model, task_run_param), SUCCESS);
+  PisToArgs args;
+  args[0].dev_addr = (uint64_t)malloc(1024);
+  const PisToPersistentWorkspace persistant_workspace = {};
+  IowAddrs iow_addrs = {std::move(task_run_param.parsed_input_addrs), std::move(task_run_param.parsed_output_addrs),
+                        std::move(task_run_param.parsed_workspace_addrs)};
+  EXPECT_EQ(kernel_task_info.Init(task_def, &model, args, persistant_workspace, iow_addrs), SUCCESS);
+  kernel_task_info.args_ex_.args = kernel_task_info.args_;
+  kernel_task_info.args_ex_.argsSize = kernel_task_info.args_size_;
+  dlog_setlevel(GE_MODULE_NAME, DLOG_INFO, 1);
+  const std::string kOpDfxOptions = "_op_dfx_options";
+  const std::string kOpDfxPrintf = "printf";
+  std::vector<std::string> dfx_opts{kOpDfxPrintf};
+  ge::AttrUtils::SetListStr(op_desc, kOpDfxOptions, dfx_opts);
+  model.SaveDfxInfo(op_desc->GetId(), task_def, kernel_task_info);
+  auto &exception_dump = *(gert::GlobalDumper::GetInstance()->GetInnerExceptionDumpers().begin());
+  EXPECT_EQ(exception_dump, &model.exception_dumper_);
+
+  EXPECT_FALSE(exception_dump->op_desc_info_.empty());
+  EXPECT_TRUE(ge::DumpStub::GetInstance().GetOpInfos().empty());
+
+  // get op info form ge local
+  auto input_addrs = ModelUtils::GetInputAddrs(model.runtime_param_, op_desc);
+  EXPECT_EQ(exception_dump->op_desc_info_[0].input_addrs[0], input_addrs[0]);
+  EXPECT_EQ(exception_dump->op_desc_info_[0].input_addrs[1], input_addrs[1]);
+
+  EXPECT_EQ(exception_dump->op_desc_info_[0].workspace_bytes[0], ModelUtils::GetWorkspaceSize(op_desc)[0]);
+  EXPECT_EQ(exception_dump->op_desc_info_[0].space_addrs[0],
+            ModelUtils::GetWorkspaceDataAddrs(model.runtime_param_, op_desc)[0]);
+
+  task_def.clear_kernel();
+  model.runtime_param_.mem_base = 0U;
+  gert::GlobalDumper::GetInstance()->SetEnableFlags(0);
+
   free(ValueToPtr(args[0].dev_addr));
   dlog_setlevel(GE_MODULE_NAME, DLOG_EVENT, 1);
 }
@@ -2973,6 +3064,7 @@ TEST_F(UtestKernelTaskInfo, ifa_with_args_format_graph_load_and_success) {
     auto data_3 = OP_CFG(DATA).Attr(ATTR_NAME_PARENT_NODE_INDEX, 3);  // value0
     auto data_4 = OP_CFG(DATA).Attr(ATTR_NAME_PARENT_NODE_INDEX, 4);  // value1
     auto data_5 = OP_CFG(DATA).Attr(ATTR_NAME_PARENT_NODE_INDEX, 5);  // attention_mask
+    auto data_6 = OP_CFG(DATA).Attr(ATTR_NAME_PARENT_NODE_INDEX, 6);  // fake0
     auto ifa = OP_CFG("IncreFlashAttention_T")
                    .Attr(ATTR_NAME_IMPLY_TYPE, static_cast<int64_t>(domi::ImplyType::TVM))
                    .Attr(ATTR_NAME_CUBE_VECTOR_CORE_TYPE, "AIV")
@@ -2983,6 +3075,7 @@ TEST_F(UtestKernelTaskInfo, ifa_with_args_format_graph_load_and_success) {
     CHAIN(NODE("_arg_3", data_3)->EDGE(0, 3)->NODE("ifa", ifa));
     CHAIN(NODE("_arg_4", data_4)->EDGE(0, 4)->NODE("ifa", ifa));
     CHAIN(NODE("_arg_5", data_5)->EDGE(0, 6)->NODE("ifa", ifa));
+    CHAIN(NODE("_arg_6", data_6)->EDGE(0, 7)->NODE("ifa", ifa));
     CHAIN(NODE("ifa", ifa)->EDGE(1, 1)->NODE("Node_Output", NETOUTPUT));
   };
 
@@ -3023,14 +3116,16 @@ TEST_F(UtestKernelTaskInfo, ifa_with_args_format_graph_load_and_success) {
   op_desc->UpdateInputDesc(3, scalar_desc);
   op_desc->UpdateInputDesc(4, scalar_desc);
   op_desc->UpdateInputDesc("attention_mask", desc);
+  op_desc->AddDynamicInputDescByIndex("fake", 1, 6);
+  op_desc->UpdateInputDesc(3, scalar_desc);
 
-  op_desc->SetInputOffset({1000, 2000, 3000, 4000, 5000, 6000});
+  op_desc->SetInputOffset({1000, 2000, 3000, 4000, 5000, 7000, 8000});
   op_desc->SetOutputOffset({11000, 12000});
   op_desc->SetWorkspace({7000});
   op_desc->SetWorkspaceBytes({512});
 
-  op_desc->MutableAllInputName() = {{"query", 0},  {"k0", 1},     {"k1", 2},
-                                    {"value0", 3}, {"value1", 4}, {"attention_mask", 5}};
+  op_desc->MutableAllInputName() = {{"query", 0},          {"k0", 1},   {"k1", 2}, {"value0", 3}, {"value1", 4},
+                                    {"attention_mask", 5}, {"fake0", 6}};
   op_desc->MutableAllOutputName() = {{"attention_out0", 0}, {"attention_out1", 1}};
 
   op_desc->AppendIrInput("query", IrInputType::kIrInputRequired);
@@ -3039,6 +3134,7 @@ TEST_F(UtestKernelTaskInfo, ifa_with_args_format_graph_load_and_success) {
   op_desc->AppendIrInput("padding_mask", IrInputType::kIrInputOptional);
   op_desc->AppendIrInput("attention_mask", IrInputType::kIrInputOptional);
   op_desc->AppendIrInput("seq_lens", IrInputType::kIrInputOptional);
+  op_desc->AppendIrInput("fake", IrInputType::kIrInputDynamic);
   op_desc->AppendIrOutput("attention_out", IrOutputType::kIrOutputDynamic);
 
   auto run_info = std::make_shared<optiling::utils::OpRunInfo>(0, false, 0);
@@ -3060,8 +3156,8 @@ TEST_F(UtestKernelTaskInfo, ifa_with_args_format_graph_load_and_success) {
   aicore_context.set_kernel_type(static_cast<int32_t>(ccKernelType::AI_CPU_KFC));
   aicore_context.set_op_id(ifa_node->GetOpDescBarePtr()->GetId());
   aicore_context.set_op_index(ifa_node->GetOpDescBarePtr()->GetId());
-  aicore_context.set_args_format("{i0}{i_desc1}{i_desc2}{i4}{o_desc0}{ws0}{t}");
-  aicore_context.set_args_count(7);
+  aicore_context.set_args_format("{i0}{i_desc1}{i_desc2}{i4}{i_desc6}{o_desc0}{ws0}{t}");
+  aicore_context.set_args_count(8);
 
   size_t aicpu_args_size = 128UL;
   const std::vector<uint8_t> args_info(aicpu_args_size, 0);
@@ -3110,14 +3206,14 @@ TEST_F(UtestKernelTaskInfo, ifa_with_args_format_graph_load_and_success) {
   TaskRunParam task_run_param = {};
   EXPECT_EQ(kernel_task_info.ParseTaskRunParam(ifa_task, &model, task_run_param), SUCCESS);
   PisToArgs args;
-  int64_t host_data[512] = {0};
-  args[0].dev_addr = (uint64_t)malloc(512);
+  int64_t host_data[640] = {0};
+  args[0].dev_addr = (uint64_t)malloc(640);
   args[0].host_addr = host_data;
-  args[0].len = 512;
+  args[0].len = 640;
   PisToPersistentWorkspace persistant_workspace;
-  int64_t persist_dev[512] = {0};
+  int64_t persist_dev[640] = {0};
   persistant_workspace[0].dev_addr = reinterpret_cast<uint64_t>(persist_dev);
-  persistant_workspace[0].len = 512;
+  persistant_workspace[0].len = 640;
   IowAddrs iow_addrs = {std::move(task_run_param.parsed_input_addrs), std::move(task_run_param.parsed_output_addrs),
                         std::move(task_run_param.parsed_workspace_addrs)};
 
@@ -3126,7 +3222,7 @@ TEST_F(UtestKernelTaskInfo, ifa_with_args_format_graph_load_and_success) {
   EXPECT_EQ(kernel_task_info.Distribute(), SUCCESS);
 
   auto cust_to_relevant = kernel_task_info.cust_to_relevant_offset_;
-  std::map<uint64_t, uint64_t> golden = {{0, 0}, {1, 18}, {2, 19}, {3, 25}, {4, 26}, {5, 3}, {6, 32}, {7, 33}};
+  std::map<uint64_t, uint64_t> golden = {{0, 0}, {1, 19}, {2, 20}, {3, 26}, {4, 27}, {5, 3}, {6, 31}, {7, 37}, {8, 38}};
   EXPECT_EQ(golden, cust_to_relevant);
 
   free((void*)args[0].dev_addr);

@@ -9,6 +9,7 @@
 
 #include "common/llm_flow_service.h"
 #include "external/runtime/rt_error_codes.h"
+#include "swap_impl.h"
 
 namespace llm {
 namespace {
@@ -100,11 +101,12 @@ void LlmWorker::Finalize() {
 }
 
 ge::Status LlmWorker::LoadFlowFuncs(const FlowNodeDef &flow_node_def,
-                                    const std::map<ge::AscendString, ge::AscendString> &options) {
+                                    const std::map<ge::AscendString, ge::AscendString> &options,
+                                    const std::vector<int32_t> &device_ids) {
   GELOGI("Load flow funcs start, device_index = %zu", device_index_);
   FlowGraphManager flow_graph_manager(cluster_id_);
   flow_graph_manager.SetCacheEngineMode(true);
-  GE_CHK_STATUS_RET(flow_graph_manager.ConstructFlowGraph(flow_node_def, options));
+  GE_CHK_STATUS_RET(flow_graph_manager.ConstructFlowGraph(flow_node_def, options, device_ids));
   GE_CHK_STATUS_RET(flow_graph_manager.BuildFlowGraph({}, ge_api_.get()));
   flow_node_def_ = flow_node_def;
   // not loaded as udf func, LlmFlowService::BuildFlowNodeDef中固定在index = 3
@@ -117,7 +119,7 @@ ge::Status LlmWorker::LoadFlowFuncs(const FlowNodeDef &flow_node_def,
 ge::Status LlmWorker::FeedInputData(const FlowFuncDef &flow_func_def, const std::vector<ge::Tensor> &inputs,
                                     uint64_t transaction_id) const {
   ge::DataFlowInfo data_flow_info;
-  data_flow_info.SetTransactionId(transaction_id);
+ data_flow_info.SetTransactionId(transaction_id);
   const auto ret =
       ge_api_->FeedDataFlowGraph(graph_id_, flow_func_def.input_indices, inputs, data_flow_info, timeout_);
   GE_CHK_BOOL_RET_STATUS(ret != RT_ERROR_TO_GE_STATUS(ACL_ERROR_GE_MODEL_EXECUTE_TIMEOUT), ge::LLM_WAIT_PROC_TIMEOUT,
@@ -202,7 +204,9 @@ LlmFlowService::LlmFlowService(const std::string &role, bool enable_switch_role,
     : role_(role), enable_switch_role_(enable_switch_role), cluster_id_(cluster_id) {
 }
 
-ge::Status LlmFlowService::Initialize(const std::map<ge::AscendString, ge::AscendString> &options) {
+ge::Status LlmFlowService::Initialize(const std::map<ge::AscendString, ge::AscendString> &options,
+                                      const std::vector<int32_t> &device_ids) {
+  device_ids_ = device_ids;
   deploy_info_.SetCacheEngineMode(true);
   GE_CHK_STATUS_RET(deploy_info_.ParserDeployInfo(options, cluster_id_), "Failed to parse deploy info");
   DecoderWaitTimeInfo wait_time_info{};
@@ -230,7 +234,11 @@ ge::Status LlmFlowService::Initialize(const std::map<ge::AscendString, ge::Ascen
   std::vector<GeApi *> all_ge_apis;
   for (const size_t device_index : device_indices_) {
     LlmWorker worker(cluster_id_, device_index, logical_device_ids[device_index]);
-    ret = worker_pool_->commit([&worker, &options]() -> ge::Status {
+    ret = worker_pool_->commit([device_index, this, &worker, &options]() -> ge::Status {
+      if (device_index < device_ids_.size()) {
+        GE_CHK_BOOL_RET_STATUS(rtSetDevice(device_ids_[device_index]) == RT_ERROR_NONE, ge::FAILED,
+                               "Failed to set device, device id = %d", device_ids_[device_index]);
+      }
       return worker.Initialize(options);
     }).get();
     GE_CHK_STATUS_RET(ret, "Failed to init worker");
@@ -249,6 +257,8 @@ ge::Status LlmFlowService::Initialize(const std::map<ge::AscendString, ge::Ascen
   for (auto &worker : workers_) {
     worker.SetTimeout(wait_time_info.sync_kv_wait_time);
   }
+  cache_manager_.InitCopyStreams(device_ids_.size());
+  offline_model_manager_ = ge::MakeUnique<OfflineModelManager>(cluster_id_, options);
   return ge::SUCCESS;
 }
 
@@ -272,9 +282,14 @@ void LlmFlowService::SetLinkManagerIo(const std::string &role) {
 void LlmFlowService::Finalize() {
   // 在线程池中执行，防止在主线程SetDevice，否则可能会影响torch_npu场景
   std::vector<std::future<void>> futures;
-  for (auto &worker : workers_) {
-    auto fut = worker_pool_->commit([&worker]() -> void {
+  for (size_t i = 0U; i < workers_.size(); ++i) {
+    auto &worker = workers_[i];
+    auto fut = worker_pool_->commit([this, i, &worker]() -> void {
+      cache_manager_.DestroyCopyStream(i);
       worker.Finalize();
+      if (i < device_ids_.size()) {
+        GE_CHK_RT(rtDeviceReset(device_ids_[i]));
+      }
     });
     futures.emplace_back(std::move(fut));
   }
@@ -335,7 +350,7 @@ ge::Status LlmFlowService::LoadDataFlow(const FlowNodeDef &flow_node_def,
         SetFunctionPpInitParam(node_def, pp);
         return pp;
       };
-      GE_CHK_STATUS_RET(workers_[i].LoadFlowFuncs(node_def, options));
+      GE_CHK_STATUS_RET(workers_[i].LoadFlowFuncs(node_def, options, device_ids_));
       return ge::SUCCESS;
     });
     futures.emplace_back(std::move(fut));
@@ -723,6 +738,50 @@ ge::Status LlmFlowService::TransferCache(const llm::TransferCacheConfig &transfe
   return ge::SUCCESS;
 }
 
+ge::Status LlmFlowService::SwapBlocks(const Cache &src, const Cache &dst, const SwapBlockParam &swap_param,
+                                      const std::vector<int32_t> &device_ids) {
+  GE_CHK_BOOL_RET_STATUS(device_ids.size() == workers_.size(),
+                         ge::FAILED, "Device id num is not equal to workers num.");
+  std::vector<std::future<ge::Status>> futures;
+  for (size_t i = 0U; i < workers_.size(); ++i) {
+    auto fut = worker_pool_->commit(
+        [i, &src, &dst, &swap_param, &device_ids]() -> ge::Status {
+          llm::SwapImpl swap_impl(device_ids[i]);
+          return swap_impl.SwapBlocks(src, dst, swap_param.block_size, swap_param.type, swap_param.block_mapping, i);
+        });
+    futures.emplace_back(std::move(fut));
+  }
+  GE_CHK_STATUS_RET(GetAndCheckFutures(futures), "Failed to run flow func in all devices");
+  return ge::SUCCESS;
+}
+
+ge::Status LlmFlowService::CopyCache(const CacheEntry &src_cache_entry, const CacheEntry &dst_cache_entry,
+                                     const CopyCacheParam &copy_cache_param, const std::vector<int32_t> &device_ids) {
+  GE_CHK_BOOL_RET_STATUS(device_ids.size() == workers_.size(),
+                         ge::FAILED, "Device id num is not equal to workers num.");
+  std::vector<std::future<ge::Status>> futures;
+  auto per_device_addr_num = src_cache_entry.cache_addrs.size() / device_ids.size();
+  for (size_t i = 0U; i < workers_.size(); ++i) {
+    auto fut =
+        worker_pool_->commit([this, i, &src_cache_entry, &dst_cache_entry, &per_device_addr_num, &copy_cache_param,
+                              &device_ids]() -> ge::Status {
+          if (copy_cache_param.copy_block_infos.empty()) {
+            GE_CHK_STATUS_RET(cache_manager_.CopyCacheForContinuous(src_cache_entry, dst_cache_entry, copy_cache_param,
+                                                                    per_device_addr_num, i),
+                              "Copy cache in device:%d failed.", device_ids[i]);
+          } else {
+            GE_CHK_STATUS_RET(cache_manager_.CopyCacheForBlocks(src_cache_entry, dst_cache_entry, copy_cache_param,
+                                                                per_device_addr_num, i),
+                              "Copy cache in device:%d failed.", device_ids[i]);
+          }
+          return ge::SUCCESS;
+        });
+    futures.emplace_back(std::move(fut));
+  }
+  GE_CHK_STATUS_RET(GetAndCheckFutures(futures), "Failed to run flow func in all devices");
+  return ge::SUCCESS;
+}
+
 ge::Status LlmFlowService::CopyCache(const CopyCacheParam &copy_cache_param) const {
   uint64_t tensor_size = sizeof(CopyReqInfo) + copy_cache_param.copy_block_infos.size() * sizeof(CopyBlockInfo);
   std::vector<uint8_t> tensor_data(tensor_size);
@@ -917,6 +976,8 @@ ge::Status SpmdLinkManager::FetchOutputs(const uint32_t graph_id,
       ge::DataFlowInfo flow_info;
       std::vector<ge::Tensor> one_outputs;
       auto fetch_timeout = static_cast<int32_t>(timeout / kMillsToMicros);
+      GE_CHK_BOOL_RET_STATUS(fetch_timeout >= 1, ge::LLM_WAIT_PROC_TIMEOUT, "fetch_timeout:%d is smaller than one.",
+                             fetch_timeout);
       auto ret = all_ge_apis_[i]->FetchDataFlowGraph(graph_id, indices, one_outputs, flow_info, fetch_timeout);
       GE_CHK_BOOL_RET_STATUS(ret != RT_ERROR_TO_GE_STATUS(ACL_ERROR_GE_MODEL_EXECUTE_TIMEOUT), ge::LLM_WAIT_PROC_TIMEOUT,
                              "Fetch timeout.");
@@ -941,5 +1002,16 @@ ge::Status SpmdLinkManager::FetchOutputs(const uint32_t graph_id,
 
 void SpmdLinkManager::SetAllGeApis(const vector<GeApi *> &all_ge_apis) {
   all_ge_apis_ = all_ge_apis;
+}
+
+ge::Status LlmFlowService::LoadModel(uint32_t model_id, const std::vector<ge::ModelBufferData> &model_buffer_datas,
+                                     const std::map<ge::AscendString, ge::AscendString> &model_options) {
+  const auto ret = main_pool_
+                       .commit([this, model_id, &model_buffer_datas, &model_options]() -> ge::Status {
+                         return offline_model_manager_->LoadModel(model_id, model_buffer_datas, model_options);
+                       })
+                       .get();
+  GE_CHK_STATUS_RET(ret, "link clusters failed");
+  return ret;
 }
 }  // namespace llm

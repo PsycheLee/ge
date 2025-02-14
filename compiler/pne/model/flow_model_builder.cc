@@ -305,14 +305,14 @@ Status FlowModelBuilder::BuildModel(ComputeGraphPtr &root_graph, const std::vect
     bool is_data_flow_graph = false;
     (void)AttrUtils::GetBool(root_graph, dflow::ATTR_NAME_IS_DATA_FLOW_GRAPH, is_data_flow_graph);
     if (is_data_flow_graph) {
-      std::pair<std::string, std::string> scope_to_deploy_info;
-      std::string deploy_info_path;
+      std::string deploy_info_path = "";
       if (GetContext().GetOption(OPTION_DATAFLOW_DEPLOY_INFO_PATH, deploy_info_path) != GRAPH_SUCCESS) {
         GELOGD("data flow deploy info path option[%s] is not exist.", OPTION_DATAFLOW_DEPLOY_INFO_PATH);
       } else {
-        scope_to_deploy_info = std::make_pair("", kDeployInfoFilePrefix + deploy_info_path);
+        deploy_info_path = kDeployInfoFilePrefix + deploy_info_path;
       }
-      GE_CHK_STATUS_RET_NOLOG(BuildDataFlowGraph(root_graph, options, flow_model, cache_param, scope_to_deploy_info));
+      DataFlowGraphParam df_param = {"", deploy_info_path, 0};
+      GE_CHK_STATUS_RET_NOLOG(BuildDataFlowGraph(root_graph, options, flow_model, cache_param, df_param));
     } else {
       ret = BuildHeterogeneousModel(root_graph, input_tensors, options, flow_model);
     }
@@ -725,7 +725,7 @@ Status FlowModelBuilder::PostOfDataFlowSubGraphsBuild(const DataFlowGraph &data_
 }
 
 Status FlowModelBuilder::GetAllInvokedDataFlowDeployInfos(const DataFlowGraph &data_flow_graph,
-           std::map<std::string, std::pair<std::string, std::string>> &deploy_infos) {
+           std::map<std::string, DataFlowGraphParam> &deploy_infos) {
   for (const auto &graph_pair : data_flow_graph.GetAllSubgraphs()) {
     const auto &graph = graph_pair.second;
     if (!data_flow_graph.IsInvokedGraph(graph->GetName())) {
@@ -742,9 +742,18 @@ Status FlowModelBuilder::GetAllInvokedDataFlowDeployInfos(const DataFlowGraph &d
     (void)AttrUtils::GetStr(graph, ATTR_NAME_DATA_FLOW_SUB_DATA_FLOW_DEPLOY_INFOS, subgraph_infos);
 
     const auto &parent_pp_name = data_flow_graph.IsRootDataFlow() ? graph->GetName() + "/"
-                                 : data_flow_graph.GetDataFlowScope() + "/" + graph->GetName() + "/";
+                                 : data_flow_graph.GetDataFlowScope() + graph->GetName() + "/";
     // key: graph name, value: df scope to deploy info
-    deploy_infos[graph->GetName()] = std::make_pair(parent_pp_name, subgraph_infos);
+    deploy_infos[graph->GetName()] = {parent_pp_name, subgraph_infos, data_flow_graph.GetDataFlowDepth() + 1};
+  }
+  return SUCCESS;
+}
+
+Status FlowModelBuilder::CheckInvokedDataFlowDepth(uint32_t depth) {
+  constexpr uint32_t kMaxDepth = 4U;
+  if (depth > kMaxDepth) {
+    GELOGE(FAILED, "Dataflow graph depth is over 4.");
+    return FAILED;
   }
   return SUCCESS;
 }
@@ -757,7 +766,7 @@ Status FlowModelBuilder::BuildDataFlowSubGraphs(const DataFlowGraph &data_flow_g
   const std::string cache_dir = FlowModelCache::GetCacheDirFromContext();
   const std::string graph_key = FlowModelCache::GetGraphKeyFromContext();
   size_t i = 0U;
-  std::map<std::string, std::pair<std::string, std::string>> invoked_deploy_infos;
+  std::map<std::string, DataFlowGraphParam> invoked_deploy_infos;
   GetAllInvokedDataFlowDeployInfos(data_flow_graph, invoked_deploy_infos);
   // use default 16 multi thread
   uint32_t thread_num = data_flow_graph.IsRootDataFlow() ? 16U : 1U;
@@ -798,6 +807,8 @@ Status FlowModelBuilder::BuildDataFlowSubGraphs(const DataFlowGraph &data_flow_g
           const auto iter_ret = invoked_deploy_infos.find(graph_name);
           if (iter_ret != invoked_deploy_infos.end()) {
             // is invoked flow graph
+            GE_CHK_STATUS_RET(CheckInvokedDataFlowDepth(iter_ret->second.df_depth),
+                              "Failed to build data flow graph %s", graph_name.c_str());
             GE_CHK_STATUS_RET(BuildDataFlowGraph(graph, options, sub_flow_model, cache_param, iter_ret->second),
                               "Failed to build data flow graph %s", graph_name.c_str());
           } else {
@@ -829,11 +840,12 @@ Status FlowModelBuilder::BuildDataFlowSubGraphs(const DataFlowGraph &data_flow_g
 Status FlowModelBuilder::BuildDataFlowGraph(ComputeGraphPtr &root_graph,
                                             const std::map<std::string, std::string> &options,
                                             const FlowModelPtr &flow_model, const CacheParam &cache_param,
-                                            const std::pair<std::string, std::string> &scope_to_deploy) {
+                                            const DataFlowGraphParam &df_param) {
   GE_TIMESTAMP_START(BuildDataFlowGraph);
-  DataFlowGraph data_flow_graph(root_graph, scope_to_deploy.first, cache_param.enable_cache, cache_param.manual_check);
+  DataFlowGraph data_flow_graph(root_graph, df_param.df_scope, cache_param.enable_cache,
+                                cache_param.manual_check, df_param.df_depth);
   GE_CHK_STATUS_RET_NOLOG(data_flow_graph.Initialize());
-  GE_CHK_STATUS_RET(DataFlowGraphAutoDeployer::AutoDeployDataFlowGraph(data_flow_graph, scope_to_deploy.second),
+  GE_CHK_STATUS_RET(DataFlowGraphAutoDeployer::AutoDeployDataFlowGraph(data_flow_graph, df_param.deploy_info),
                     "Auto deploy data flow graph[%s] failed.", data_flow_graph.GetName().c_str());
   GE_CHK_STATUS_RET(DataFlowGraphAutoDeployer::UpdateFlowFuncDeployInfo(data_flow_graph),
                     "Update data flow graph[%s]'s deploy info failed.", data_flow_graph.GetName().c_str());

@@ -204,8 +204,12 @@ class LlmConfig(object):
         if self.listen_ip_info:
             self._options["llm.listenIpInfo"] = str(self.listen_ip_info)
         if self.device_id is not None:
-            self._options["ge.exec.deviceId"] = str(self.device_id)
-            self._options["ge.session_device_id"] = str(self.device_id)
+            if isinstance(self.device_id, int):
+                self._options["ge.exec.deviceId"] = str(self.device_id)
+                self._options["ge.session_device_id"] = str(self.device_id)
+            else:
+                self._options["ge.session_device_id"] = str(self.device_id[0])
+                self._options["ge.exec.deviceId"] = ";".join([str(dev) for dev in self.device_id])
         if self.sync_kv_timeout is not None:
             self._options["llm.SyncKvCacheWaitTime"] = str(self.sync_kv_timeout)
         if self.hcom_cluster_config:
@@ -254,9 +258,14 @@ class LlmConfig(object):
 
     @device_id.setter
     def device_id(self, device_id):
-        check_isinstance("device_id", device_id, int)
-        raise_if_false(device_id >= 0, "device_id should be greater than or equal to zero.")
-        check_int32('device_id', device_id)
+        if isinstance(device_id, list) or isinstance(device_id, tuple):
+            check_isinstance("device_id", device_id, [list, tuple], int)
+            [raise_if_false(dev_id >= 0, "device_id should be greater than or equal to zero.") for dev_id in device_id]
+            [check_int32('device_id', dev_id) for dev_id in device_id]
+        else:
+            check_isinstance("device_id", device_id, int)
+            raise_if_false(device_id >= 0, "device_id should be greater than or equal to zero.")
+            check_int32('device_id', device_id)
         self._device_id = device_id
 
     @property

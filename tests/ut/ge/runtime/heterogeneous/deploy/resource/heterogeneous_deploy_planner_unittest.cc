@@ -1675,10 +1675,12 @@ TEST_F(HeterogeneousDeployPlannerTest, TestBuildPlanForHeavyLoadUdf) {
   const auto &submodels = deploy_plan.GetSubmodels();
   EXPECT_EQ(submodels.size(), 1);
   DeployPlan::DeviceInfo expect_device_info(CPU, 0, 0, 1);
-  DeployPlan::DeviceInfo expect_queue_device_info(NPU, 0, 1, 1);
+  DeployPlan::DeviceInfo expect_proxy_device_info(NPU, 0, 1, 1);
   const auto &submodel_info = submodels.cbegin()->second;
   EXPECT_EQ(submodel_info.device_info.GetKey(), expect_device_info.GetKey());
-  EXPECT_EQ(submodel_info.queue_device_info.GetKey(), expect_queue_device_info.GetKey());
+  EXPECT_EQ(submodel_info.queue_device_info.GetProxyDeviceId(), 1);
+  EXPECT_EQ(submodel_info.queue_device_info.WithProxy(), true);
+  EXPECT_EQ(submodel_info.queue_device_info.ProxyDevice().GetKey(), expect_proxy_device_info.GetKey());
   // recover
   ResourceManager::GetInstance().device_info_list_ = std::move(device_info_list);
   ResourceManager::GetInstance().device_info_map_ = std::move(device_info_map);

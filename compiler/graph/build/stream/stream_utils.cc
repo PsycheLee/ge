@@ -9,9 +9,15 @@
 
 #include "stream_utils.h"
 
+#include "graph/utils/node_adapter.h"
+#include "register/custom_pass_helper.h"
+#include "graph/utils/graph_utils_ex.h"
+#include "common/ge_call_wrapper.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/ge_context.h"
 #include "init/gelib.h"
+#include "register/register_custom_pass.h"
+#include "register/custom_pass_context_impl.h"
 
 namespace {
 constexpr const ge::char_t *const kTrueStr = "true";
@@ -496,6 +502,23 @@ Status StreamUtils::TransUserStreamLabel(const ComputeGraphPtr &root_graph) {
       AttrUtils::SetStr(node->GetOpDesc(), ATTR_NAME_STREAM_LABEL, user_stream_label);
     }
   }
+  return SUCCESS;
+}
+
+Status StreamUtils::RunCustomStreamPass(const ComputeGraphPtr &root_graph, int64_t &curr_max_stream_id) {
+  GE_DUMP(root_graph, "RunCustomPass_BeforeAssignLogicStream_" + root_graph->GetName());
+  auto graph = GraphUtilsEx::CreateGraphPtrFromComputeGraph(root_graph);
+  const int64_t origin_max_stream_id = curr_max_stream_id - 1;
+  StreamPassContext context(origin_max_stream_id);
+  GE_TIMESTAMP_START(RunCustomStreamPass);
+  GE_ASSERT_SUCCESS(CustomPassHelper::Instance().Run(graph, context, CustomPassStage::kAfterAssignLogicStream),
+                    "Run allocate stream pass for graph [%s] failed, reason: %s.", root_graph->GetName().c_str(),
+                    context.GetErrorMessage().GetString());
+  GE_TIMESTAMP_END(RunCustomStreamPass, "RunCustomPass_AfterAssignLogicStream");
+  GE_DUMP(root_graph, "RunCustomPass_AfterAssignLogicStream_" +root_graph->GetName());
+  const int64_t new_stream_num = context.GetCurrMaxStreamId() - origin_max_stream_id;
+  GE_ASSERT_TRUE(new_stream_num >= 0);
+  curr_max_stream_id += new_stream_num;
   return SUCCESS;
 }
 }  // namespace ge

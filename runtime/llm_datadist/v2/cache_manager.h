@@ -43,14 +43,20 @@ class CacheManager {
   void SetHostMemPool(LlmMemPool *llm_mem_pool);
   ge::Status CopyCacheForContinuous(const CacheEntry &src_cache_entry,
                                     const CacheEntry &dst_cache_entry,
-                                    const CopyCacheParam &copy_cache_param);
+                                    const CopyCacheParam &copy_cache_param,
+                                    size_t per_device_addr_num,
+                                    size_t device_index = 0U);
   ge::Status CopyCacheForBlocks(const CacheEntry &src_cache_entry,
                                 const CacheEntry &dst_cache_entry,
-                                const CopyCacheParam &copy_cache_param);
+                                const CopyCacheParam &copy_cache_param,
+                                size_t per_device_addr_num,
+                                size_t device_index = 0U);
   ge::Status Initialize(bool access_remote_cache);
   std::pair<void *, size_t> GetCacheTableBufferAndSize() const;
+  ge::Status InitCopyStreams(size_t device_num);
+  void DestroyCopyStream(size_t device_index);
 
- private:
+private:
   const CacheEntry *DoGetCacheEntry(int64_t cache_id) const;
   static CacheEntry CreateCacheEntry(const CacheDesc &cache_desc,
                                      std::vector<uintptr_t> &addrs,
@@ -65,7 +71,7 @@ class CacheManager {
                                     const CopyCacheParam &copy_cache_param,
                                     uint64_t &copy_size);
   static rtMemcpyKind_t ResolveCopyKind(CachePlacement src_placement, CachePlacement dst_placement);
-  ge::Status EnsureCopyStream();
+  ge::Status EnsureCopyStream(size_t device_index);
   ge::Status UpdateCacheTable();
 
   mutable std::mutex mu_;
@@ -76,7 +82,7 @@ class CacheManager {
   std::map<DataCacheKey, int64_t> prefix_key_to_id_;
   std::map<std::pair<int64_t, uint32_t>, DataCacheKey> cache_id_and_batch_id_to_cache_key_;
   LlmMemPool *npu_mem_pool_ = nullptr;
-  rtStream_t copy_stream_ = nullptr;
+  std::vector<rtStream_t> copy_streams_;
   LlmMemPool *host_mem_pool_ = nullptr;
   CacheAccessTableUpdater cache_access_table_updater_;
   bool enable_remote_cache_accessible_ = false;

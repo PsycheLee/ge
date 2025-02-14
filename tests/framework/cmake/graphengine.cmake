@@ -72,6 +72,7 @@ list(REMOVE_ITEM METADEF_SRCS
     "${METADEF_DIR}/graph/ascend_ir/generator/generator.cc"
     "${METADEF_DIR}/graph/expression/expression.cc"
     "${METADEF_DIR}/graph/expression/expression_impl.cc"
+    "${METADEF_DIR}/graph/expression/expr_parser.cc"
 )
 
 file(GLOB_RECURSE METADEF_REGISTER_SRCS CONFIGURE_DEPENDS

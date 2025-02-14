@@ -20,7 +20,7 @@ struct FlowMsg {
 
 using CacheIndex = std::pair<int64_t, uint32_t>;
 
-struct CacheEntry {
+struct StubCacheEntry {
   size_t batch_num = 1;
   size_t ref_count = 1;
   std::vector<std::shared_ptr<FlowMsg>> tensors;
@@ -29,7 +29,7 @@ struct CacheEntry {
   std::map<int64_t, std::pair<int64_t, size_t>> id_to_offset_and_size;
 };
 
-class CacheManager {
+class MyCacheManager {
  public:
   ge::Status AllocateCache(const AllocateCacheReqInfo &req_info,
                            std::back_insert_iterator<std::vector<uint64_t>> address_inserter);
@@ -38,7 +38,7 @@ class CacheManager {
 
   ge::Status ReleaseCache(const CacheIndex &cache_index, bool is_prefix);
 
-  const CacheEntry *GetCacheEntry(int64_t cache_id) {
+  const StubCacheEntry *GetStubCacheEntry(int64_t cache_id) {
     const auto it = cache_id_to_entry_.find(cache_id);
     if (it != cache_id_to_entry_.cend()) {
       return &it->second;
@@ -46,12 +46,12 @@ class CacheManager {
     return nullptr;
   }
 
-  const CacheEntry *GetCacheEntry(CacheIndex cache_index, bool is_prefix);
+  const StubCacheEntry *GetStubCacheEntry(CacheIndex cache_index, bool is_prefix);
 
  private:
   static std::shared_ptr<FlowMsg> DoAllocate(const std::vector<int64_t> &shape, ge::DataType data_type);
   std::mutex mu_;
-  std::map<int64_t, CacheEntry> cache_id_to_entry_;
+  std::map<int64_t, StubCacheEntry> cache_id_to_entry_;
   std::map<CacheIndex, int64_t> cache_index_to_id_;
   std::map<CacheIndex, int64_t> prefix_index_to_id_;
 };
@@ -70,15 +70,15 @@ class CacheEngineGeApi::MockFlowNode {
   ge::Status CopyCache(const std::vector<ge::Tensor> &inputs, std::vector<ge::Tensor> &outputs);
 
  private:
-  CacheManager cache_manager_;
+  MyCacheManager cache_manager_;
 };
 
-ge::Status CacheManager::AllocateCache(const AllocateCacheReqInfo &req_info,
+ge::Status MyCacheManager::AllocateCache(const AllocateCacheReqInfo &req_info,
                                        std::back_insert_iterator<std::vector<uint64_t>> address_inserter) {
   // do allocate
   std::vector<int64_t> shape(req_info.dims, req_info.dims + req_info.num_dims);
   auto dtype = static_cast<ge::DataType>(req_info.dtype);
-  CacheEntry cache_entry;
+  StubCacheEntry cache_entry;
   cache_entry.tensors.resize(req_info.num_tensors);
   for (size_t i = 0U; i < req_info.num_tensors; ++i) {
     auto cache_tensor = DoAllocate(shape, dtype);
@@ -106,7 +106,7 @@ ge::Status CacheManager::AllocateCache(const AllocateCacheReqInfo &req_info,
   return ge::SUCCESS;
 }
 
-ge::Status CacheManager::DeallocateCache(int64_t cache_id) {
+ge::Status MyCacheManager::DeallocateCache(int64_t cache_id) {
   const auto it = cache_id_to_entry_.find(cache_id);
   if (it == cache_id_to_entry_.cend()) {
     GELOGD("already deallocated");
@@ -120,23 +120,23 @@ ge::Status CacheManager::DeallocateCache(int64_t cache_id) {
   return ge::SUCCESS;
 }
 
-const CacheEntry *CacheManager::GetCacheEntry(CacheIndex cache_index, bool is_prefix) {
+const StubCacheEntry *MyCacheManager::GetStubCacheEntry(CacheIndex cache_index, bool is_prefix) {
   auto &indexToId = is_prefix ? prefix_index_to_id_ : cache_index_to_id_;
   const auto it = indexToId.find(cache_index);
   if (it == indexToId.cend()) {
     return nullptr;
   }
-  return GetCacheEntry(it->second);
+  return GetStubCacheEntry(it->second);
 }
 
-std::shared_ptr<FlowMsg> CacheManager::DoAllocate(const vector<int64_t> &shape, ge::DataType data_type) {
+std::shared_ptr<FlowMsg> MyCacheManager::DoAllocate(const vector<int64_t> &shape, ge::DataType data_type) {
   int64_t tensor_size_per_batch = -1;
   ge::TensorUtils::CalcTensorMemSize(ge::GeShape(shape), ge::FORMAT_ND, data_type, tensor_size_per_batch);
   auto flow_msg = std::make_shared<FlowMsg>(tensor_size_per_batch / sizeof(int32_t));
   return flow_msg;
 }
 
-ge::Status CacheManager::ReleaseCache(const CacheIndex &cache_index, bool is_prefix) {
+ge::Status MyCacheManager::ReleaseCache(const CacheIndex &cache_index, bool is_prefix) {
   auto &indexToId = is_prefix ? prefix_index_to_id_ : cache_index_to_id_;
   const auto cache_id_it = indexToId.find(cache_index);
   GE_CHK_BOOL_RET_STATUS(cache_id_it != indexToId.cend(), ge::PARAM_INVALID, "cache index not exist");
@@ -207,16 +207,16 @@ ge::Status CacheEngineGeApi::MockFlowNode::PullCache(const vector<ge::Tensor> &i
   const auto &tensor = inputs[0];
   GE_ASSERT_TRUE(tensor.GetSize() == sizeof(PullKvReqInfo));
   const auto *req_info = reinterpret_cast<const PullKvReqInfo *>(tensor.GetData());
-  const CacheEntry *src_cache_entry = nullptr;
+  const StubCacheEntry *src_cache_entry = nullptr;
   bool is_prefix = (req_info->prefix_id != UINT64_MAX);
   auto real_req_id = (is_prefix ? req_info->prefix_id : req_info->req_id);
   CacheIndex cache_index;
   if (req_info->prompt_cache_id != -1) {
-    src_cache_entry = cache_manager_.GetCacheEntry(req_info->cache_id);
+    src_cache_entry = cache_manager_.GetStubCacheEntry(req_info->cache_id);
   } else {
     cache_index = std::make_pair(real_req_id, req_info->model_id);
     GELOGI("PullCache is prefix:%d, req id:%lu, prefix id:%lu.", is_prefix, req_info->req_id, req_info->prefix_id);
-    src_cache_entry = cache_manager_.GetCacheEntry(cache_index, is_prefix);
+    src_cache_entry = cache_manager_.GetStubCacheEntry(cache_index, is_prefix);
   }
 
   ge::TensorDesc output_desc(ge::Shape({1L}), ge::FORMAT_ND, ge::DT_UINT32);
@@ -229,7 +229,7 @@ ge::Status CacheEngineGeApi::MockFlowNode::PullCache(const vector<ge::Tensor> &i
     return ge::LLM_KV_CACHE_NOT_EXIST;
   }
 
-  auto dst_cache_entry = cache_manager_.GetCacheEntry(req_info->cache_id);
+  auto dst_cache_entry = cache_manager_.GetStubCacheEntry(req_info->cache_id);
   if (dst_cache_entry == nullptr) {
     GELOGE(ge::LLM_PARAM_INVALID, "dst cache entry not found");
     auto ret = 2;
@@ -278,8 +278,8 @@ ge::Status CacheEngineGeApi::MockFlowNode::CopyCache(const vector<ge::Tensor> &i
   ge::Tensor output_tensor(output_desc);
   const auto &tensor = inputs[0];
   const auto *req_info = reinterpret_cast<const CopyCacheParam *>(tensor.GetData());
-  auto src_cache_entry = cache_manager_.GetCacheEntry(req_info->src_cache_id);
-  auto dst_cache_entry = cache_manager_.GetCacheEntry(req_info->dst_cache_id);
+  auto src_cache_entry = cache_manager_.GetStubCacheEntry(req_info->src_cache_id);
+  auto dst_cache_entry = cache_manager_.GetStubCacheEntry(req_info->dst_cache_id);
   if (dst_cache_entry == nullptr || src_cache_entry == nullptr) {
     GELOGE(ge::LLM_PARAM_INVALID, "src or dst cache entry not found");
     auto ret = ge::LLM_PARAM_INVALID;

@@ -808,6 +808,9 @@ Status ModelManager::DeleteModel(const uint32_t id) {
     return SUCCESS;
   }
 
+  // 使用临时变量延长davinci model对象的生命周期，在lk析构后再做davinci model对象的析构，较少时间占用锁资源
+  std::shared_ptr<DavinciModel> davinci_model_delay_destruction;
+  std::shared_ptr<hybrid::HybridDavinciModel> hybrid_davinci_model_delay_destruction;
   // These two pointers are used to unbind erase() and model destruction process.
   {
     const std::lock_guard<std::recursive_mutex> lk(map_mutex_);
@@ -817,6 +820,7 @@ Status ModelManager::DeleteModel(const uint32_t id) {
       const std::string model_key = std::to_string(session_id) + "_" + std::to_string(id)  + "_" +
                                     std::to_string(it->second->SubModelId());
       (void)model_aicpu_kernel_.erase(model_key);
+      davinci_model_delay_destruction = it->second;
       (void)model_map_.erase(it);
       gert::OpImplRegistryHolderManager::GetInstance().UpdateOpImplRegistries();
       return SUCCESS;
@@ -824,6 +828,7 @@ Status ModelManager::DeleteModel(const uint32_t id) {
 
     const auto hybrid_model_it = hybrid_model_map_.find(id);
     if (hybrid_model_it != hybrid_model_map_.end()) {
+      hybrid_davinci_model_delay_destruction = hybrid_model_it->second;
       (void)hybrid_model_map_.erase(hybrid_model_it);
     } else {
       REPORT_INNER_ERROR("E19999", "model_id:%u not exist in model_map, check invalid", id);
@@ -856,7 +861,7 @@ Status ModelManager::Unload(const uint32_t model_id) {
   if (!domi::GetContext().is_online_model) {
     (void)MsprofUnsetDeviceIdByGeModelIdx(model_id, 0U);
   }
-  DumpManager::GetInstance().ClearExceptionInfos();
+
   ProfilingManager::Instance().RemoveFromGraphIdMap(model_id);
   return SUCCESS;
 }
@@ -2176,6 +2181,32 @@ Status ModelManager::ClearAicpuSo() {
 Status ModelManager::LaunchCustAicpuSo() {
   GE_CHK_STATUS_RET(LaunchKernelCustAicpuSo(kBatchLoadBuf),
                     "[Call][LaunchKernelCustAicpuSo] launch cust op so failed.");
+  return SUCCESS;
+}
+
+Status ModelManager::GetPlatformInfosSoName(std::string &so_name) {
+  // get current context
+  rtContext_t rt_cur_ctx = nullptr;
+  GE_CHK_RT_RET(rtCtxGetCurrent(&rt_cur_ctx));
+  const uintptr_t resource_id = static_cast<uintptr_t>(PtrToValue(rt_cur_ctx));
+  std::vector<std::string> v_so_name;
+  {
+    const std::lock_guard<std::mutex> lk(cust_aicpu_mutex_);
+    for (auto &it : cust_aicpu_so_[resource_id]) {
+      if (it.second.launch_count > 0) {
+        v_so_name.emplace_back(it.first);
+      }
+    }
+  }
+  {
+    const std::lock_guard<std::mutex> opmaster_lk(op_master_device_mutex_);
+    for (auto &it : v_so_name) {
+      if (cust_op_master_so_names_to_bin_.find(it) != cust_op_master_so_names_to_bin_.end()) {
+        so_name = it;
+        break;
+      }
+    }
+  }
   return SUCCESS;
 }
 

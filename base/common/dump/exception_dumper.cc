@@ -37,6 +37,9 @@
 #include "graph/serialization/attr_serializer_registry.h"
 #include "framework/runtime/subscriber/global_dumper.h"
 
+#include "adump_opinfo_builder.h"
+#include "exe_graph/runtime/tensor.h"
+
 namespace ge {
 namespace {
 constexpr const char_t *kEnvCollectPath = "NPU_COLLECT_PATH";
@@ -174,12 +177,154 @@ static void *GetArgsAddrByIOIndex(const std::map<uint64_t, uint64_t> &relevant_o
   }
   return target_addr;
 }
+
+void InitGertTensor(gert::Tensor &tensor, const GeTensorDescPtr &tensor_desc, const void *addr, size_t size) {
+  tensor.SetDataType(tensor_desc->GetDataType());
+
+  // init shape
+  if (tensor_desc->IsOriginShapeInitialized()) {
+    std::vector<int64_t> dims = tensor_desc->GetOriginShape().GetDims();
+    for (size_t i = 0U; i < dims.size(); i++) {
+      tensor.MutableOriginShape().AppendDim(dims[i]);
+    }
+  }
+
+  std::vector<int64_t> dims = tensor_desc->GetShape().GetDims();
+  for (size_t i = 0U; i < dims.size(); i++) {
+    tensor.MutableStorageShape().AppendDim(dims[i]);
+  }
+
+  // init format
+  tensor.SetStorageFormat(tensor_desc->GetFormat());
+  tensor.SetOriginFormat(tensor_desc->GetOriginFormat());
+  tensor.SetExpandDimsType(gert::ExpandDimsType(tensor_desc->GetExpandDimsRule().c_str()));
+
+  tensor.SetPlacement((tensor_desc->GetPlacement() == ge::kPlacementHost) ? gert::TensorPlacement::kOnHost
+                                                                          : gert::TensorPlacement::kOnDeviceHbm);
+  tensor.MutableTensorData().SetAddr(addr, nullptr);
+  tensor.MutableTensorData().SetSize(size);
+}
+
+Status PrepareInputTensor(const OpDescPtr &op, const ExtraOpInfo &extra_op_info,
+                          std::vector<Adx::TensorInfo> &tensor_infos, std::vector<gert::Tensor> &input_tensors) {
+  size_t size = extra_op_info.input_addrs.size();
+  input_tensors.resize(size);
+  for (size_t i = 0U; i < size; ++i) {
+    const auto tensor_desc = op->MutableInputDesc(static_cast<uint32_t>(i));
+    if (tensor_desc == nullptr) {
+      continue;
+    }
+
+    uint64_t args_offset = i;
+    const auto &iter = extra_op_info.cust_to_relevant_offset_.find(args_offset);
+    if (iter != extra_op_info.cust_to_relevant_offset_.cend()) {
+      args_offset = iter->second;
+    }
+
+    int64_t tensor_size;
+    if (TensorUtils::GetTensorSizeInBytes(*tensor_desc, tensor_size) != SUCCESS) {
+      GELOGW("calc tensor size failed, op %s, input %u", op->GetName().c_str(), i);
+      continue;
+    }
+
+    auto &tensor = input_tensors[i];
+    InitGertTensor(tensor, tensor_desc, extra_op_info.input_addrs[i], static_cast<size_t>(tensor_size));
+
+    Adx::TensorInfo tensor_info;
+    tensor_info.tensor = &tensor;
+    tensor_info.type = Adx::TensorType::INPUT;
+    tensor_info.addrType = Adx::AddressType::TRADITIONAL;
+    tensor_info.argsOffSet = static_cast<uint32_t>(args_offset);
+    tensor_infos.emplace_back(tensor_info);
+
+    GELOGI("input[%u] addr %p, size %zu, argsOffSet %u", i, extra_op_info.input_addrs[i], tensor_size, args_offset);
+  }
+  return ge::SUCCESS;
+}
+
+Status PrepareOutputTensor(const OpDescPtr &op, const ExtraOpInfo &extra_op_info,
+                           std::vector<Adx::TensorInfo> &tensor_infos, std::vector<gert::Tensor> &output_tensors) {
+  const auto input_num = op->GetAllInputsSize();
+  size_t size = extra_op_info.output_addrs.size();
+  output_tensors.resize(size);
+
+  for (size_t i = 0U; i < size; ++i) {
+    const auto tensor_desc = op->MutableOutputDesc(static_cast<uint32_t>(i));
+    if (tensor_desc == nullptr) {
+      continue;
+    }
+
+    int64_t tensor_size;
+    if (TensorUtils::GetTensorSizeInBytes(*tensor_desc, tensor_size) != SUCCESS) {
+      GELOGW("calc tensor size failed, op %s, output %u", op->GetName().c_str(), i);
+      continue;
+    }
+
+    uint64_t args_offset = input_num + i;
+    const auto &iter = extra_op_info.cust_to_relevant_offset_.find(args_offset);
+    if (iter != extra_op_info.cust_to_relevant_offset_.cend()) {
+      args_offset = iter->second;
+    }
+
+    auto &tensor = output_tensors[i];
+    InitGertTensor(tensor, tensor_desc, extra_op_info.output_addrs[i], static_cast<size_t>(tensor_size));
+
+    Adx::TensorInfo tensor_info;
+    tensor_info.tensor = &tensor;
+    tensor_info.type = Adx::TensorType::OUTPUT;
+    tensor_info.addrType = Adx::AddressType::TRADITIONAL;
+    tensor_info.argsOffSet = args_offset;
+    tensor_infos.emplace_back(tensor_info);
+    GELOGI("output[%u] addr %p, size %ld, argsOffSet %u", i, extra_op_info.output_addrs[i], tensor_size, args_offset);
+  }
+  return ge::SUCCESS;
+}
+
+Status PrepareWorkspaceTensor(const ExtraOpInfo &extra_op_info, std::vector<Adx::TensorInfo> &tensor_infos,
+                              std::vector<gert::Tensor> &workspace_tensors) {
+  size_t size = extra_op_info.workspace_info.size();
+  workspace_tensors.resize(size);
+  for (size_t i = 0U; i < size; ++i) {
+    const int64_t workspace_size = extra_op_info.workspace_info[i].second;
+    void *workspace_addr = reinterpret_cast<void *>(extra_op_info.workspace_info[i].first);
+    auto &tensor = workspace_tensors[i];
+    tensor.SetDataType(DT_UINT8);
+    tensor.MutableOriginShape().AppendDim(workspace_size);
+    tensor.MutableStorageShape().AppendDim(workspace_size);
+    tensor.SetStorageFormat(ge::FORMAT_ND);
+    tensor.SetOriginFormat(ge::FORMAT_ND);
+    tensor.SetPlacement(gert::TensorPlacement::kOnDeviceHbm);
+    tensor.MutableTensorData().SetAddr(workspace_addr, nullptr);
+    tensor.MutableTensorData().SetSize(workspace_size);
+
+    Adx::TensorInfo tensor_info;
+    tensor_info.tensor = &tensor;
+    tensor_info.type = Adx::TensorType::WORKSPACE;
+    tensor_info.addrType = Adx::AddressType::TRADITIONAL;
+    tensor_infos.emplace_back(tensor_info);
+    GELOGI("workspace[%u] addr %p, size %ld", i, workspace_addr, workspace_size);
+  }
+  return ge::SUCCESS;
+}
 }  // namespace
 
-ExceptionDumper::~ExceptionDumper() = default;
+// auto_register: true, register to global dumper and the global dumper will call it when exception happens.
+ExceptionDumper::ExceptionDumper(bool auto_register) {
+  if (auto_register) {
+    gert::GlobalDumper::GetInstance()->RegisterExceptionDumpers(this);
+    is_registered_ = true;
+  }
+};
 
-void ExceptionDumper::SaveDumpOpInfo(const OpDescPtr &op, const ExtraOpInfo &extra_op_info, const OpDescInfoId &id,
-                                     bool is_dynamic) {
+ExceptionDumper::~ExceptionDumper() {
+  if (is_registered_) {
+    gert::GlobalDumper::GetInstance()->UnregisterExceptionDumpers(this);
+  }
+};
+
+void ExceptionDumper::SaveDumpOpInfoLocal(const OpDescPtr &op, const ExtraOpInfo &extra_op_info, const OpDescInfoId &id,
+                                          bool is_dynamic) {
+  (void)is_dynamic;
   OpDescInfo op_desc_info;
   SaveOpDescInfo(op, id, op_desc_info);
   if ((!extra_op_info.input_sizes.empty()) && (op_desc_info.input_size.size() == extra_op_info.input_sizes.size())) {
@@ -205,11 +350,10 @@ void ExceptionDumper::SaveDumpOpInfo(const OpDescPtr &op, const ExtraOpInfo &ext
 
   GELOGI(
       "[Save][OpExceptionInfo] op[%s] dev_id: %u, stream_id: %u, task_id: %u, context_id: %u, thread_id: %u, "
-      "args: %#lx, args_size: %zu, tiling_key: %u, is_host_args:%d, dynamic %d.",
+      "args: %#lx, args_size: %zu, tiling_key: %u, is_host_args:%d.",
       op_desc_info.op_name.c_str(), op_desc_info.id.device_id, op_desc_info.id.stream_id, op_desc_info.id.task_id,
       op_desc_info.id.context_id, op_desc_info.id.thread_id, static_cast<uint64_t>(op_desc_info.args),
-      op_desc_info.args_size, op_desc_info.tiling_key, static_cast<int32_t>(op_desc_info.is_host_args),
-      static_cast<int32_t>(is_dynamic));
+      op_desc_info.args_size, op_desc_info.tiling_key, static_cast<int32_t>(op_desc_info.is_host_args));
 
   const std::lock_guard<std::mutex> lock(mutex_);
   ++op_desc_info_idx_;
@@ -217,6 +361,99 @@ void ExceptionDumper::SaveDumpOpInfo(const OpDescPtr &op, const ExtraOpInfo &ext
     op_desc_info_.emplace_back(std::move(op_desc_info));
   } else {
     op_desc_info_[op_desc_info_idx_ % kMaxOpDescInfoNum] = op_desc_info;
+  }
+}
+
+void ExceptionDumper::SaveOpInfoToAdump(const OpDescPtr &op, const ExtraOpInfo &extra_op_info, const OpDescInfoId &id,
+                                        bool is_dynamic) {
+  uint32_t block_dim = 0;
+  std::string dev_func;
+  std::string tvm_magic;
+  uint32_t imply_type = 0;
+  std::string tiling_key = std::to_string(extra_op_info.tiling_key);
+  std::string kernal_info = extra_op_info.node_info + "/" + tiling_key;
+  const auto op_file_path = op->TryGetExtAttr(ATTR_NAME_OP_FILE_PATH, std::string("./kernel_meta"));
+  std::vector<void *> workspace_addrs;
+  std::vector<int64_t> workspace_sizes;
+  uint32_t context_id = id.context_id;
+
+  // holders keep a tensor used by Adx::TensorInfo
+  std::vector<gert::Tensor> input_holder;
+  std::vector<gert::Tensor> output_holder;
+  std::vector<gert::Tensor> workspace_holder;
+
+  std::vector<Adx::TensorInfo> input_tensor_infos;
+  std::vector<Adx::TensorInfo> output_tensor_infos;
+  std::vector<Adx::TensorInfo> workspace_tensor_infos;
+
+  (void)AttrUtils::GetInt(op, TVM_ATTR_NAME_BLOCKDIM, block_dim);
+  (void)AttrUtils::GetStr(op, op->GetName() + "_kernelname", "_kernelname", dev_func);
+  (void)AttrUtils::GetStr(op, TVM_ATTR_NAME_MAGIC, tvm_magic);
+  (void)AttrUtils::GetInt(op, ATTR_NAME_IMPLY_TYPE, imply_type);
+
+  for (size_t i = 0U; i < extra_op_info.workspace_info.size(); ++i) {
+    workspace_addrs.emplace_back(reinterpret_cast<void *>(extra_op_info.workspace_info[i].first));
+    workspace_sizes.emplace_back(extra_op_info.workspace_info[i].second);
+  }
+
+  if (context_id == UINT32_MAX) {
+    (void)AttrUtils::GetInt(op, "current_context_id", context_id);
+  }
+
+  PrepareInputTensor(op, extra_op_info, input_tensor_infos, input_holder);
+  PrepareOutputTensor(op, extra_op_info, output_tensor_infos, output_holder);
+  PrepareWorkspaceTensor(extra_op_info, workspace_tensor_infos, workspace_holder);
+
+  AdumpOpInfoBuilder builder(op->GetName(), op->GetType(), is_dynamic);
+  builder.Task(static_cast<uint32_t>(id.device_id), id.stream_id, id.task_id, context_id)
+      .AdditionInfo(Adx::DUMP_ADDITIONAL_BLOCK_DIM, std::to_string(block_dim))
+      .AdditionInfo(Adx::DUMP_ADDITIONAL_TILING_KEY, tiling_key)
+      .AdditionInfo(Adx::DUMP_ADDITIONAL_TILING_DATA, extra_op_info.tiling_data)
+      .AdditionInfo(Adx::DUMP_ADDITIONAL_IMPLY_TYPE, std::to_string(imply_type))
+      .AdditionInfo(Adx::DUMP_ADDITIONAL_ALL_ATTRS, AttrUtils::GetAllAttrsStr(op))
+      .AdditionInfo(Adx::DUMP_ADDITIONAL_IS_HOST_ARGS, extra_op_info.is_host_args ? "true" : "false")
+      .AdditionInfo(Adx::DUMP_ADDITIONAL_NODE_INFO, extra_op_info.node_info)
+      .AdditionInfo(Adx::DUMP_ADDITIONAL_DEV_FUNC, dev_func)
+      .AdditionInfo(Adx::DUMP_ADDITIONAL_TVM_MAGIC, tvm_magic)
+      .AdditionInfo(Adx::DUMP_ADDITIONAL_OP_FILE_PATH, op_file_path)
+      .AdditionInfo(Adx::DUMP_ADDITIONAL_KERNEL_INFO, kernal_info)
+      .AdditionInfo(Adx::DUMP_ADDITIONAL_WORKSPACE_BYTES, ToString(workspace_sizes).c_str())
+      .AdditionInfo(Adx::DUMP_ADDITIONAL_WORKSPACE_ADDRS, ToString(workspace_addrs).c_str())
+      .TersorInfo(input_tensor_infos)
+      .TersorInfo(output_tensor_infos)
+      .TersorInfo(workspace_tensor_infos);
+
+  if (!extra_op_info.is_host_args) {
+    builder.DeviceInfo(Adx::DEVICE_INFO_NAME_ARGS, reinterpret_cast<void *>(extra_op_info.args),
+                       extra_op_info.args_size);
+  }
+
+  GELOGI(
+      "[Add][OpExceptionInfo] op[%s] dev_id: %u, stream_id: %u, task_id: %u, context_id: %u, thread_id: %u, "
+      "args: %#lx, args_size: %zu, tiling_key: %u, is_host_args:%d, dynamic %d.",
+      op->GetName().c_str(), id.device_id, id.stream_id, id.task_id, id.context_id, id.thread_id, extra_op_info.args,
+      extra_op_info.args_size, extra_op_info.tiling_key, extra_op_info.is_host_args, is_dynamic);
+
+  const Adx::OperatorInfo &info = builder.Build();
+  auto adx_ret = Adx::AdumpAddExceptionOperatorInfo(info);
+  if (adx_ret != Adx::ADUMP_SUCCESS) {
+    GELOGW("call AdumpAddExceptionOperatorInfo failed, op[%s], dev_id %d, stream_id %u, task_id %u, is_dynamic: %s",
+           op->GetName().c_str(), id.device_id, id.stream_id, id.task_id, is_dynamic ? "true" : "false");
+    return;
+  }
+
+  const std::lock_guard<std::mutex> lock(mutex_);
+  devid_stream_saved_.insert({id.device_id, id.stream_id});
+}
+
+void ExceptionDumper::SaveDumpOpInfo(const OpDescPtr &op, const ExtraOpInfo &extra_op_info, const OpDescInfoId &id,
+                                     bool is_dynamic) {
+  // always save op info for static graph in ge local
+  if (!is_dynamic) {
+    SaveDumpOpInfoLocal(op, extra_op_info, id, is_dynamic);
+  }
+  if (gert::GlobalDumper::GetInstance()->IsEnable(gert::DumpType::kExceptionDump)) {
+    SaveOpInfoToAdump(op, extra_op_info, id, is_dynamic);
   }
 }
 
@@ -683,5 +920,15 @@ OpDescInfo *ExceptionDumper::MutableOpDescInfo(const uint32_t task_id, const uin
 void ExceptionDumper::Reset(ExtraOpInfo &extra_op_info) {
   extra_op_info.input_addrs.clear();
   extra_op_info.output_addrs.clear();
+}
+
+void ExceptionDumper::Clear() {
+  const std::lock_guard<std::mutex> lock(mutex_);
+  op_desc_info_.clear();
+  for (const auto &iter : devid_stream_saved_) {
+    auto adx_ret = Adx::AdumpDelExceptionOperatorInfo(iter.first, iter.second);
+    GELOGI("[Del][OpExceptionInfo] dev_id: %d, stream_id: %u, adx ret: %d.", iter.first, iter.second, adx_ret);
+  }
+  devid_stream_saved_.clear();
 }
 }  // namespace ge

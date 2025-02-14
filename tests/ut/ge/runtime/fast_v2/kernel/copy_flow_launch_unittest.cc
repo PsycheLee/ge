@@ -25,6 +25,7 @@
 #include "checker/memory_profiling_log_matcher.h"
 #include "core/utils/tensor_utils.h"
 #include "kernel/memory/single_stream_l2_allocator.h"
+#include "common/tiling_fwk_data_helper.h"
 
 namespace gert {
 struct CopyFlowLaunchKernelTest : public testing::Test {
@@ -33,45 +34,6 @@ struct CopyFlowLaunchKernelTest : public testing::Test {
   KernelRegistry &registry = KernelRegistry::GetInstance();
 };
 namespace {
-using ComputeNodeDesc = RtKernelLaunchArgsEx::ComputeNodeDesc;
-void CreateDefaultArgsInfo(ArgsInfosDesc::ArgsInfo *args_info, size_t input_num, size_t output_num) {
-  auto node_io_num = input_num + output_num;
-  for (size_t idx = 0U; idx < node_io_num; ++idx) {
-    int32_t start_index = (idx < input_num) ? idx : (idx - input_num);
-    auto arg_type = (idx < input_num) ? ArgsInfosDesc::ArgsInfo::ArgsInfoType::INPUT
-                                      : ArgsInfosDesc::ArgsInfo::ArgsInfoType::OUTPUT;
-    args_info[idx].Init(arg_type, ArgsInfosDesc::ArgsInfo::ArgsInfoFormat::DIRECT_ADDR, start_index, 1U);
-  }
-}
-std::unique_ptr<uint8_t[]> CreateDefaultArgsInfoDesc(size_t input_num, size_t output_num) {
-  const size_t args_info_num = input_num + output_num;
-  ArgsInfosDesc::ArgsInfo args_info[args_info_num];
-  CreateDefaultArgsInfo(args_info, input_num, output_num);
-  size_t total_size = 0U;
-  const size_t args_info_size = args_info_num * sizeof(ArgsInfosDesc::ArgsInfo);
-  auto args_info_desc_holder = ArgsInfosDesc::Create(args_info_size, total_size);
-  auto args_info_desc = reinterpret_cast<ArgsInfosDesc *>(args_info_desc_holder.get());
-  if (args_info_size > 0) {
-    GELOGD("Copy args info to compute node extended desc mem, size:%lld", args_info_size);
-    if (memcpy_s(args_info_desc->MutableArgsInfoBase(), args_info_desc->GetArgsInfoSize(), args_info, args_info_size) != EOK) {
-      return nullptr;
-    }
-  }
-  args_info_desc->Init(input_num, output_num, input_num, output_num);
-  return args_info_desc_holder;
-}
-std::unique_ptr<uint8_t[]> CreateKernelLaunchArgs(size_t input_num, size_t output_num) {
-  ComputeNodeDesc node_des = {.input_num = input_num,
-                              .output_num = output_num,
-                              .workspace_cap = 8,
-                              .max_tiling_data = 128,
-                              .need_shape_buffer = false,
-                              .need_overflow = false,
-                              .compiled_args_size = 0};
-  auto args_info_desc_holder = CreateDefaultArgsInfoDesc(input_num, output_num);
-  auto args_info_desc = reinterpret_cast<ArgsInfosDesc *>(args_info_desc_holder.get());
-  return RtKernelLaunchArgsEx::Create(node_des, *args_info_desc);
-}
 int64_t GetOffset(void *addr1, void *addr2) {
   auto value2 = reinterpret_cast<size_t>(addr2);
   auto value1 = reinterpret_cast<size_t>(addr1);
@@ -111,7 +73,7 @@ std::unique_ptr<uint8_t[]> GetContinuousVector2DByVector2D(const std::vector<std
 // input 0 host 输入，input 1 device 输入，1 随路拷贝
 TEST_F(CopyFlowLaunchKernelTest, CopyFlowLaunch_1H1D) {
   auto tensor_holder1 = TensorFaker().Placement(kOnHost).Shape({}).DataType(ge::DT_INT32).Value<int32_t>({2}).Build();
-  auto shape1 = tensor_holder1.GetTensor()->GetShape();
+  auto shape1 = tensor_holder1.GetTensor()->GetShape();/**/
   auto data_type1 = tensor_holder1.GetTensor()->GetDataType();
   auto size1 = ge::RoundUp(ge::GetSizeInBytes(shape1.GetStorageShape().GetShapeSize(), data_type1), 512);
 
@@ -119,7 +81,7 @@ TEST_F(CopyFlowLaunchKernelTest, CopyFlowLaunch_1H1D) {
   auto shape2 = tensor_holder2.GetTensor()->GetShape();
   auto data_type2 = tensor_holder2.GetTensor()->GetDataType();
   auto size2 = ge::RoundUp(ge::GetSizeInBytes(shape2.GetStorageShape().GetShapeSize(), data_type2), 512);
-  auto outputs = OutputsHolder::Fake(3);
+  auto outputs = OutputsHolder::Fake(2);
 
   std::vector<std::vector<int32_t>> host_inputs_addr_index = {{0}, {1}};
   size_t cvv_total_size = 0U;
@@ -127,23 +89,22 @@ TEST_F(CopyFlowLaunchKernelTest, CopyFlowLaunch_1H1D) {
   // 这里指的是addr 的input out 个数，和 CopyFlowLaunch 输入输出有区别
   size_t input_num = 2;
   size_t output_num = 2;
+  std::unique_ptr<uint8_t[]> launch_args = CreateLaunchArg(input_num, output_num);
   GertTensorData input_tensor_data1;
   TensorUtils::RefTdToGtd(tensor_holder1.GetTensor()->GetTensorData(), -1, input_tensor_data1);
   GertTensorData input_tensor_data2;
   TensorUtils::RefTdToGtd(tensor_holder2.GetTensor()->GetTensorData(), -1, input_tensor_data2);
-  auto context_holder =
-      KernelRunContextFaker()
-          .KernelIONum(12, 3)
-          .Inputs(std::vector<void *>({reinterpret_cast<void *>(input_num),
-                                       reinterpret_cast<void *>(const_index_data.get()), reinterpret_cast<void *>(0x11),
-                                       &single_stream_l2_allocator_, &input_tensor_data1, reinterpret_cast<void *>(size1),
-                                       &shape1, reinterpret_cast<void *>(data_type1), &input_tensor_data2,
-                                       reinterpret_cast<void *>(size2), &shape2, reinterpret_cast<void *>(data_type2)}))
-          .Outputs(outputs.pointer)
-          .Build();
+  auto context_holder = KernelRunContextFaker()
+                            .KernelIONum(13, 2)
+                            .Inputs(std::vector<void *>(
+                                {reinterpret_cast<void *>(input_num), reinterpret_cast<void *>(const_index_data.get()),
+                                 reinterpret_cast<void *>(launch_args.get()), reinterpret_cast<void *>(0x11),
+                                 &single_stream_l2_allocator_, &input_tensor_data1, reinterpret_cast<void *>(size1),
+                                 &shape1, reinterpret_cast<void *>(data_type1), &input_tensor_data2,
+                                 reinterpret_cast<void *>(size2), &shape2, reinterpret_cast<void *>(data_type2)}))
+                            .Outputs(outputs.pointer)
+                            .Build();
 
-  std::unique_ptr<uint8_t[]> launch_args = CreateKernelLaunchArgs(input_num, output_num);
-  context_holder.value_holder[12].Set(launch_args.get(), nullptr);
   auto run_context = context_holder.GetContext<KernelContext>();
   auto funcs = KernelRegistry::GetInstance().FindKernelFuncs(kernel::kCopyFlowLaunch);
   ASSERT_NE(funcs, nullptr);
@@ -160,8 +121,8 @@ TEST_F(CopyFlowLaunchKernelTest, CopyFlowLaunch_1H1D) {
   EXPECT_EQ(tensor_data2->GetSize(), tensor_holder2.GetTensor()->GetSize());
   EXPECT_EQ(tensor_data2->GetPlacement(), kOnDeviceHbm);
 
-  auto args = run_context->GetOutputPointer<gert::RtKernelLaunchArgsEx>(
-      static_cast<size_t>(kernel::CopyFlowLaunchOutputs::kRtArg));
+  auto args = run_context->MutableInputPointer<gert::RtKernelLaunchArgsEx>(
+      static_cast<size_t>(kernel::CopyFlowLaunchInputs::kRtArg));
   ASSERT_NE(args, nullptr);
   EXPECT_EQ(args->GetBase()->hostInputInfoNum, 1);
   EXPECT_EQ(args->GetBase()->hostInputInfoPtr[0].dataOffset,
@@ -185,7 +146,7 @@ TEST_F(CopyFlowLaunchKernelTest, CopyFlowLaunch_2H) {
   auto shape2 = tensor_holder2.GetTensor()->GetShape();
   auto data_type2 = tensor_holder2.GetTensor()->GetDataType();
   auto size2 = ge::RoundUp(ge::GetSizeInBytes(shape2.GetStorageShape().GetShapeSize(), data_type2), 512);
-  auto outputs = OutputsHolder::Fake(3);
+  auto outputs = OutputsHolder::Fake(2);
 
   std::vector<std::vector<int32_t>> host_inputs_addr_index = {{0}, {1}};
   size_t cvv_total_size = 0U;
@@ -193,23 +154,22 @@ TEST_F(CopyFlowLaunchKernelTest, CopyFlowLaunch_2H) {
   // 这里指的是addr 的input out 个数，和 CopyFlowLaunch 输入输出有区别
   size_t input_num = 2;
   size_t output_num = 2;
+  std::unique_ptr<uint8_t[]> launch_args = CreateLaunchArg(input_num, output_num);
   GertTensorData input_tensor_data1;
   TensorUtils::RefTdToGtd(tensor_holder1.GetTensor()->GetTensorData(), -1, input_tensor_data1);
   GertTensorData input_tensor_data2;
   TensorUtils::RefTdToGtd(tensor_holder2.GetTensor()->GetTensorData(), -1, input_tensor_data2);
-  auto context_holder =
-      KernelRunContextFaker()
-          .KernelIONum(12, 3)
-          .Inputs(std::vector<void *>({reinterpret_cast<void *>(input_num),
-                                       reinterpret_cast<void *>(const_index_data.get()), reinterpret_cast<void *>(0x11),
-                                       &single_stream_l2_allocator_, &input_tensor_data1, reinterpret_cast<void *>(size1),
-                                       &shape1, reinterpret_cast<void *>(data_type1), &input_tensor_data2,
-                                       reinterpret_cast<void *>(size2), &shape2, reinterpret_cast<void *>(data_type2)}))
-          .Outputs(outputs.pointer)
-          .Build();
+  auto context_holder = KernelRunContextFaker()
+                            .KernelIONum(13, 2)
+                            .Inputs(std::vector<void *>(
+                                {reinterpret_cast<void *>(input_num), reinterpret_cast<void *>(const_index_data.get()),
+                                 reinterpret_cast<void *>(launch_args.get()), reinterpret_cast<void *>(0x11),
+                                 &single_stream_l2_allocator_, &input_tensor_data1, reinterpret_cast<void *>(size1),
+                                 &shape1, reinterpret_cast<void *>(data_type1), &input_tensor_data2,
+                                 reinterpret_cast<void *>(size2), &shape2, reinterpret_cast<void *>(data_type2)}))
+                            .Outputs(outputs.pointer)
+                            .Build();
 
-  std::unique_ptr<uint8_t[]> launch_args = CreateKernelLaunchArgs(input_num, output_num);
-  context_holder.value_holder[12].Set(launch_args.get(), nullptr);
   auto run_context = context_holder.GetContext<KernelContext>();
   auto funcs = KernelRegistry::GetInstance().FindKernelFuncs(kernel::kCopyFlowLaunch);
   ASSERT_NE(funcs, nullptr);
@@ -219,8 +179,8 @@ TEST_F(CopyFlowLaunchKernelTest, CopyFlowLaunch_2H) {
   ASSERT_EQ(funcs->outputs_creator(nullptr, run_context), ge::GRAPH_SUCCESS);
   EXPECT_EQ(funcs->run_func(run_context), ge::GRAPH_SUCCESS);
 
-  auto args = run_context->GetOutputPointer<gert::RtKernelLaunchArgsEx>(
-      static_cast<size_t>(kernel::CopyFlowLaunchOutputs::kRtArg));
+  auto args = run_context->MutableInputPointer<gert::RtKernelLaunchArgsEx>(
+      static_cast<size_t>(kernel::CopyFlowLaunchInputs::kRtArg));
   ASSERT_NE(args, nullptr);
   EXPECT_EQ(args->GetBase()->hostInputInfoNum, 2);
   EXPECT_EQ(args->GetBase()->hostInputInfoPtr[0].dataOffset,
@@ -248,7 +208,7 @@ TEST_F(CopyFlowLaunchKernelTest, CopyFlowLaunch_2Host3Inputs) {
   auto shape2 = tensor_holder2.GetTensor()->GetShape();
   auto data_type2 = tensor_holder2.GetTensor()->GetDataType();
   auto size2 = ge::RoundUp(ge::GetSizeInBytes(shape2.GetStorageShape().GetShapeSize(), data_type2), 512);
-  auto outputs = OutputsHolder::Fake(3);
+  auto outputs = OutputsHolder::Fake(2);
 
   std::vector<std::vector<int32_t>> host_inputs_addr_index = {{0}, {1, 2}};
   size_t cvv_total_size = 0U;
@@ -256,23 +216,22 @@ TEST_F(CopyFlowLaunchKernelTest, CopyFlowLaunch_2Host3Inputs) {
   // 这里指的是addr 的input out 个数，和 CopyFlowLaunch 输入输出有区别
   size_t input_num = 2;
   size_t output_num = 2;
+  std::unique_ptr<uint8_t[]> launch_args = CreateLaunchArg(input_num + 1, output_num);
   GertTensorData input_tensor_data1;
   TensorUtils::RefTdToGtd(tensor_holder1.GetTensor()->GetTensorData(), -1, input_tensor_data1);
   GertTensorData input_tensor_data2;
   TensorUtils::RefTdToGtd(tensor_holder2.GetTensor()->GetTensorData(), -1, input_tensor_data2);
-  auto context_holder =
-      KernelRunContextFaker()
-          .KernelIONum(12, 3)
-          .Inputs(std::vector<void *>({reinterpret_cast<void *>(input_num),
-                                       reinterpret_cast<void *>(const_index_data.get()), reinterpret_cast<void *>(0x11),
-                                       &single_stream_l2_allocator_, &input_tensor_data1, reinterpret_cast<void *>(size1),
-                                       &shape1, reinterpret_cast<void *>(data_type1), &input_tensor_data2,
-                                       reinterpret_cast<void *>(size2), &shape2, reinterpret_cast<void *>(data_type2)}))
-          .Outputs(outputs.pointer)
-          .Build();
+  auto context_holder = KernelRunContextFaker()
+                            .KernelIONum(13, 2)
+                            .Inputs(std::vector<void *>(
+                                {reinterpret_cast<void *>(input_num), reinterpret_cast<void *>(const_index_data.get()),
+                                 reinterpret_cast<void *>(launch_args.get()), reinterpret_cast<void *>(0x11),
+                                 &single_stream_l2_allocator_, &input_tensor_data1, reinterpret_cast<void *>(size1),
+                                 &shape1, reinterpret_cast<void *>(data_type1), &input_tensor_data2,
+                                 reinterpret_cast<void *>(size2), &shape2, reinterpret_cast<void *>(data_type2)}))
+                            .Outputs(outputs.pointer)
+                            .Build();
 
-  std::unique_ptr<uint8_t[]> launch_args = CreateKernelLaunchArgs(input_num + 1, output_num);
-  context_holder.value_holder[12].Set(launch_args.get(), nullptr);
   auto run_context = context_holder.GetContext<KernelContext>();
   auto funcs = KernelRegistry::GetInstance().FindKernelFuncs(kernel::kCopyFlowLaunch);
   ASSERT_NE(funcs, nullptr);
@@ -282,8 +241,8 @@ TEST_F(CopyFlowLaunchKernelTest, CopyFlowLaunch_2Host3Inputs) {
   ASSERT_EQ(funcs->outputs_creator(nullptr, run_context), ge::GRAPH_SUCCESS);
   EXPECT_EQ(funcs->run_func(run_context), ge::GRAPH_SUCCESS);
 
-  auto args = run_context->GetOutputPointer<gert::RtKernelLaunchArgsEx>(
-      static_cast<size_t>(kernel::CopyFlowLaunchOutputs::kRtArg));
+  auto args = run_context->MutableInputPointer<gert::RtKernelLaunchArgsEx>(
+      static_cast<size_t>(kernel::CopyFlowLaunchInputs::kRtArg));
   ASSERT_NE(args, nullptr);
   EXPECT_EQ(args->GetBase()->hostInputInfoNum, 3);
   EXPECT_EQ(args->GetBase()->hostInputInfoPtr[0].dataOffset,
@@ -316,7 +275,7 @@ TEST_F(CopyFlowLaunchKernelTest, CopyFlowLaunch_2H_1) {
   auto shape2 = tensor_holder2.GetTensor()->GetShape();
   auto data_type2 = tensor_holder2.GetTensor()->GetDataType();
   auto size2 = ge::RoundUp(ge::GetSizeInBytes(shape2.GetStorageShape().GetShapeSize(), data_type2), 512);
-  auto outputs = OutputsHolder::Fake(3);
+  auto outputs = OutputsHolder::Fake(2);
 
   std::vector<std::vector<int32_t>> host_inputs_addr_index = {{0}, {1}};
   size_t cvv_total_size = 0U;
@@ -324,23 +283,22 @@ TEST_F(CopyFlowLaunchKernelTest, CopyFlowLaunch_2H_1) {
   // 这里指的是addr 的input out 个数，和 CopyFlowLaunch 输入输出有区别
   size_t input_num = 2;
   size_t output_num = 2;
+  std::unique_ptr<uint8_t[]> launch_args = CreateLaunchArg(input_num, output_num);
   GertTensorData input_tensor_data1;
   TensorUtils::RefTdToGtd(tensor_holder1.GetTensor()->GetTensorData(), -1, input_tensor_data1);
   GertTensorData input_tensor_data2;
   TensorUtils::RefTdToGtd(tensor_holder2.GetTensor()->GetTensorData(), -1, input_tensor_data2);
-  auto context_holder =
-      KernelRunContextFaker()
-          .KernelIONum(12, 3)
-          .Inputs(std::vector<void *>({reinterpret_cast<void *>(input_num),
-                                       reinterpret_cast<void *>(const_index_data.get()), reinterpret_cast<void *>(0x11),
-                                       &single_stream_l2_allocator_, &input_tensor_data1, reinterpret_cast<void *>(size1),
-                                       &shape1, reinterpret_cast<void *>(data_type1), &input_tensor_data2,
-                                       reinterpret_cast<void *>(size2), &shape2, reinterpret_cast<void *>(data_type2)}))
-          .Outputs(outputs.pointer)
-          .Build();
+  auto context_holder = KernelRunContextFaker()
+                            .KernelIONum(13, 2)
+                            .Inputs(std::vector<void *>(
+                                {reinterpret_cast<void *>(input_num), reinterpret_cast<void *>(const_index_data.get()),
+                                 reinterpret_cast<void *>(launch_args.get()), reinterpret_cast<void *>(0x11),
+                                 &single_stream_l2_allocator_, &input_tensor_data1, reinterpret_cast<void *>(size1),
+                                 &shape1, reinterpret_cast<void *>(data_type1), &input_tensor_data2,
+                                 reinterpret_cast<void *>(size2), &shape2, reinterpret_cast<void *>(data_type2)}))
+                            .Outputs(outputs.pointer)
+                            .Build();
 
-  std::unique_ptr<uint8_t[]> launch_args = CreateKernelLaunchArgs(input_num, output_num);
-  context_holder.value_holder[12].Set(launch_args.get(), nullptr);
   auto run_context = context_holder.GetContext<KernelContext>();
   auto funcs = KernelRegistry::GetInstance().FindKernelFuncs(kernel::kCopyFlowLaunch);
   ASSERT_NE(funcs, nullptr);
@@ -362,8 +320,8 @@ TEST_F(CopyFlowLaunchKernelTest, CopyFlowLaunch_2H_1) {
             0);
   EXPECT_EQ(tensor_data2->GetPlacement(), kOnDeviceHbm);
 
-  auto args = run_context->GetOutputPointer<gert::RtKernelLaunchArgsEx>(
-      static_cast<size_t>(kernel::CopyFlowLaunchOutputs::kRtArg));
+  auto args = run_context->MutableInputPointer<gert::RtKernelLaunchArgsEx>(
+      static_cast<size_t>(kernel::CopyFlowLaunchInputs::kRtArg));
   ASSERT_NE(args, nullptr);
   EXPECT_EQ(args->GetBase()->hostInputInfoNum, 1);
 
@@ -385,7 +343,7 @@ TEST_F(CopyFlowLaunchKernelTest, CopyFlowLaunch_2H_2) {
   auto shape2 = tensor_holder2.GetTensor()->GetShape();
   auto data_type2 = tensor_holder2.GetTensor()->GetDataType();
   auto size2 = ge::RoundUp(ge::GetSizeInBytes(shape2.GetStorageShape().GetShapeSize(), data_type2), 512);
-  auto outputs = OutputsHolder::Fake(3);
+  auto outputs = OutputsHolder::Fake(2);
 
   std::vector<std::vector<int32_t>> host_inputs_addr_index = {{0}, {1}};
   size_t cvv_total_size = 0U;
@@ -393,23 +351,22 @@ TEST_F(CopyFlowLaunchKernelTest, CopyFlowLaunch_2H_2) {
   // 这里指的是addr 的input out 个数，和 CopyFlowLaunch 输入输出有区别
   size_t input_num = 2;
   size_t output_num = 2;
+  std::unique_ptr<uint8_t[]> launch_args = CreateLaunchArg(input_num, output_num);
   GertTensorData input_tensor_data1;
   TensorUtils::RefTdToGtd(tensor_holder1.GetTensor()->GetTensorData(), -1, input_tensor_data1);
   GertTensorData input_tensor_data2;
   TensorUtils::RefTdToGtd(tensor_holder2.GetTensor()->GetTensorData(), -1, input_tensor_data2);
-  auto context_holder =
-      KernelRunContextFaker()
-          .KernelIONum(12, 3)
-          .Inputs(std::vector<void *>({reinterpret_cast<void *>(input_num),
-                                       reinterpret_cast<void *>(const_index_data.get()), reinterpret_cast<void *>(0x11),
-                                       &single_stream_l2_allocator_, &input_tensor_data1, reinterpret_cast<void *>(size1),
-                                       &shape1, reinterpret_cast<void *>(data_type1), &input_tensor_data2,
-                                       reinterpret_cast<void *>(size2), &shape2, reinterpret_cast<void *>(data_type2)}))
-          .Outputs(outputs.pointer)
-          .Build();
+  auto context_holder = KernelRunContextFaker()
+                            .KernelIONum(12, 3)
+                            .Inputs(std::vector<void *>(
+                                {reinterpret_cast<void *>(input_num), reinterpret_cast<void *>(const_index_data.get()),
+                                 reinterpret_cast<void *>(launch_args.get()), reinterpret_cast<void *>(0x11),
+                                 &single_stream_l2_allocator_, &input_tensor_data1, reinterpret_cast<void *>(size1),
+                                 &shape1, reinterpret_cast<void *>(data_type1), &input_tensor_data2,
+                                 reinterpret_cast<void *>(size2), &shape2, reinterpret_cast<void *>(data_type2)}))
+                            .Outputs(outputs.pointer)
+                            .Build();
 
-  std::unique_ptr<uint8_t[]> launch_args = CreateKernelLaunchArgs(input_num, output_num);
-  context_holder.value_holder[12].Set(launch_args.get(), nullptr);
   auto run_context = context_holder.GetContext<KernelContext>();
   auto funcs = KernelRegistry::GetInstance().FindKernelFuncs(kernel::kCopyFlowLaunch);
   ASSERT_NE(funcs, nullptr);
@@ -431,8 +388,8 @@ TEST_F(CopyFlowLaunchKernelTest, CopyFlowLaunch_2H_2) {
             0);
   EXPECT_EQ(tensor_data1->GetPlacement(), kOnDeviceHbm);
 
-  auto args = run_context->GetOutputPointer<gert::RtKernelLaunchArgsEx>(
-      static_cast<size_t>(kernel::CopyFlowLaunchOutputs::kRtArg));
+  auto args = run_context->MutableInputPointer<gert::RtKernelLaunchArgsEx>(
+      static_cast<size_t>(kernel::CopyFlowLaunchInputs::kRtArg));
   ASSERT_NE(args, nullptr);
   EXPECT_EQ(args->GetBase()->hostInputInfoNum, 1);
   context_holder.FreeAll();
@@ -449,7 +406,7 @@ TEST_F(CopyFlowLaunchKernelTest, NoCopyFlowLaunch_2H) {
   auto shape2 = tensor_holder2.GetTensor()->GetShape();
   auto data_type2 = tensor_holder2.GetTensor()->GetDataType();
   auto size2 = ge::RoundUp(ge::GetSizeInBytes(shape2.GetStorageShape().GetShapeSize(), data_type2), 512);
-  auto outputs = OutputsHolder::Fake(3);
+  auto outputs = OutputsHolder::Fake(2);
 
   std::vector<std::vector<int32_t>> host_inputs_addr_index = {{0}, {1}};
   size_t cvv_total_size = 0U;
@@ -457,23 +414,22 @@ TEST_F(CopyFlowLaunchKernelTest, NoCopyFlowLaunch_2H) {
   // 这里指的是addr 的input out 个数，和 CopyFlowLaunch 输入输出有区别
   size_t input_num = 2;
   size_t output_num = 2;
+  std::unique_ptr<uint8_t[]> launch_args = CreateLaunchArg(input_num, output_num);
   GertTensorData input_tensor_data1;
   TensorUtils::RefTdToGtd(tensor_holder1.GetTensor()->GetTensorData(), -1, input_tensor_data1);
   GertTensorData input_tensor_data2;
   TensorUtils::RefTdToGtd(tensor_holder2.GetTensor()->GetTensorData(), -1, input_tensor_data2);
-  auto context_holder =
-      KernelRunContextFaker()
-          .KernelIONum(12, 3)
-          .Inputs(std::vector<void *>({reinterpret_cast<void *>(input_num),
-                                       reinterpret_cast<void *>(const_index_data.get()), reinterpret_cast<void *>(0x11),
-                                       &single_stream_l2_allocator_, &input_tensor_data1, reinterpret_cast<void *>(size1),
-                                       &shape1, reinterpret_cast<void *>(data_type1), &input_tensor_data2,
-                                       reinterpret_cast<void *>(size2), &shape2, reinterpret_cast<void *>(data_type2)}))
-          .Outputs(outputs.pointer)
-          .Build();
+  auto context_holder = KernelRunContextFaker()
+                            .KernelIONum(13, 2)
+                            .Inputs(std::vector<void *>(
+                                {reinterpret_cast<void *>(input_num), reinterpret_cast<void *>(const_index_data.get()),
+                                 reinterpret_cast<void *>(launch_args.get()), reinterpret_cast<void *>(0x11),
+                                 &single_stream_l2_allocator_, &input_tensor_data1, reinterpret_cast<void *>(size1),
+                                 &shape1, reinterpret_cast<void *>(data_type1), &input_tensor_data2,
+                                 reinterpret_cast<void *>(size2), &shape2, reinterpret_cast<void *>(data_type2)}))
+                            .Outputs(outputs.pointer)
+                            .Build();
 
-  std::unique_ptr<uint8_t[]> launch_args = CreateKernelLaunchArgs(input_num, output_num);
-  context_holder.value_holder[12].Set(launch_args.get(), nullptr);
   auto run_context = context_holder.GetContext<KernelContext>();
   auto funcs = KernelRegistry::GetInstance().FindKernelFuncs(kernel::kCopyFlowLaunch);
   ASSERT_NE(funcs, nullptr);
@@ -500,8 +456,8 @@ TEST_F(CopyFlowLaunchKernelTest, NoCopyFlowLaunch_2H) {
             0);
   EXPECT_EQ(tensor_data2->GetPlacement(), kOnDeviceHbm);
 
-  auto args = run_context->GetOutputPointer<gert::RtKernelLaunchArgsEx>(
-      static_cast<size_t>(kernel::CopyFlowLaunchOutputs::kRtArg));
+  auto args = run_context->MutableInputPointer<gert::RtKernelLaunchArgsEx>(
+      static_cast<size_t>(kernel::CopyFlowLaunchInputs::kRtArg));
   ASSERT_NE(args, nullptr);
   EXPECT_EQ(args->GetBase()->hostInputInfoNum, 0);
   context_holder.FreeAll();
@@ -522,7 +478,8 @@ TEST_F(CopyFlowLaunchKernelTest, NoCopyFlowLaunch_1H1D) {
   // 这里指的是addr 的input out 个数，和 OptimizeHostInputs 输入输出有区别
   size_t input_num = 2;
   size_t output_num = 2;
-  auto outputs = OutputsHolder::Fake(3);
+  auto outputs = OutputsHolder::Fake(2);
+  std::unique_ptr<uint8_t[]> launch_args = CreateLaunchArg(input_num, output_num);
 
   std::vector<std::vector<int32_t>> host_inputs_addr_index = {{0}, {1}};
   size_t cvv_total_size = 0U;
@@ -531,18 +488,17 @@ TEST_F(CopyFlowLaunchKernelTest, NoCopyFlowLaunch_1H1D) {
   TensorUtils::RefTdToGtd(tensor_holder1.GetTensor()->GetTensorData(), -1, input_tensor_data1);
   GertTensorData input_tensor_data2;
   TensorUtils::RefTdToGtd(tensor_holder2.GetTensor()->GetTensorData(), -1, input_tensor_data2);
-  auto context_holder =
-      KernelRunContextFaker()
-          .KernelIONum(12, 3)
-          .Inputs(std::vector<void *>({reinterpret_cast<void *>(input_num),
-                                       reinterpret_cast<void *>(const_index_data.get()), reinterpret_cast<void *>(0x11),
-                                       &single_stream_l2_allocator_, &input_tensor_data1, reinterpret_cast<void *>(size1),
-                                       &shape1, reinterpret_cast<void *>(data_type1), &input_tensor_data2,
-                                       reinterpret_cast<void *>(size2), &shape2, reinterpret_cast<void *>(data_type2)}))
-          .Outputs(outputs.pointer)
-          .Build();
-  std::unique_ptr<uint8_t[]> launch_args = CreateKernelLaunchArgs(input_num, output_num);
-  context_holder.value_holder[12].Set(launch_args.get(), nullptr);
+  auto context_holder = KernelRunContextFaker()
+                            .KernelIONum(13, 2)
+                            .Inputs(std::vector<void *>(
+                                {reinterpret_cast<void *>(input_num), reinterpret_cast<void *>(const_index_data.get()),
+                                 reinterpret_cast<void *>(launch_args.get()), reinterpret_cast<void *>(0x11),
+                                 &single_stream_l2_allocator_, &input_tensor_data1, reinterpret_cast<void *>(size1),
+                                 &shape1, reinterpret_cast<void *>(data_type1), &input_tensor_data2,
+                                 reinterpret_cast<void *>(size2), &shape2, reinterpret_cast<void *>(data_type2)}))
+                            .Outputs(outputs.pointer)
+                            .Build();
+
   auto run_context = context_holder.GetContext<KernelContext>();
   auto funcs = KernelRegistry::GetInstance().FindKernelFuncs(kernel::kCopyFlowLaunch);
   ASSERT_NE(funcs, nullptr);
@@ -566,8 +522,8 @@ TEST_F(CopyFlowLaunchKernelTest, NoCopyFlowLaunch_1H1D) {
   EXPECT_EQ(tensor_data2->GetSize(), tensor_holder2.GetTensor()->GetSize());
   EXPECT_EQ(tensor_data2->GetPlacement(), kOnDeviceHbm);
 
-  auto args = run_context->GetOutputPointer<gert::RtKernelLaunchArgsEx>(
-      static_cast<size_t>(kernel::CopyFlowLaunchOutputs::kRtArg));
+  auto args = run_context->MutableInputPointer<gert::RtKernelLaunchArgsEx>(
+      static_cast<size_t>(kernel::CopyFlowLaunchInputs::kRtArg));
   ASSERT_NE(args, nullptr);
   EXPECT_EQ(args->GetBase()->hostInputInfoNum, 0);
   context_holder.FreeAll();
@@ -588,7 +544,8 @@ TEST_F(CopyFlowLaunchKernelTest, NoCopyFlowLaunch_2D) {
   // 这里指的是addr 的input out 个数，和 OptimizeHostInputs 输入输出有区别
   size_t input_num = 2;
   size_t output_num = 2;
-  auto outputs = OutputsHolder::Fake(3);
+  auto outputs = OutputsHolder::Fake(2);
+  std::unique_ptr<uint8_t[]> launch_args = CreateLaunchArg(input_num, output_num);
 
   std::vector<std::vector<int32_t>> host_inputs_addr_index = {{0}, {1}};
   size_t cvv_total_size = 0U;
@@ -597,18 +554,17 @@ TEST_F(CopyFlowLaunchKernelTest, NoCopyFlowLaunch_2D) {
   TensorUtils::RefTdToGtd(tensor_holder1.GetTensor()->GetTensorData(), -1, input_tensor_data1);
   GertTensorData input_tensor_data2;
   TensorUtils::RefTdToGtd(tensor_holder2.GetTensor()->GetTensorData(), -1, input_tensor_data2);
-  auto context_holder =
-      KernelRunContextFaker()
-          .KernelIONum(12, 3)
-          .Inputs(std::vector<void *>({reinterpret_cast<void *>(input_num),
-                                       reinterpret_cast<void *>(const_index_data.get()), reinterpret_cast<void *>(0x11),
-                                       &single_stream_l2_allocator_, &input_tensor_data1, reinterpret_cast<void *>(size1),
-                                       &shape1, reinterpret_cast<void *>(data_type1), &input_tensor_data2,
-                                       reinterpret_cast<void *>(size2), &shape2, reinterpret_cast<void *>(data_type2)}))
-          .Outputs(outputs.pointer)
-          .Build();
-  std::unique_ptr<uint8_t[]> launch_args = CreateKernelLaunchArgs(input_num, output_num);
-  context_holder.value_holder[12].Set(launch_args.get(), nullptr);
+  auto context_holder = KernelRunContextFaker()
+                            .KernelIONum(13, 2)
+                            .Inputs(std::vector<void *>(
+                                {reinterpret_cast<void *>(input_num), reinterpret_cast<void *>(const_index_data.get()),
+                                 reinterpret_cast<void *>(launch_args.get()), reinterpret_cast<void *>(0x11),
+                                 &single_stream_l2_allocator_, &input_tensor_data1, reinterpret_cast<void *>(size1),
+                                 &shape1, reinterpret_cast<void *>(data_type1), &input_tensor_data2,
+                                 reinterpret_cast<void *>(size2), &shape2, reinterpret_cast<void *>(data_type2)}))
+                            .Outputs(outputs.pointer)
+                            .Build();
+
   auto run_context = context_holder.GetContext<KernelContext>();
   auto funcs = KernelRegistry::GetInstance().FindKernelFuncs(kernel::kCopyFlowLaunch);
   ASSERT_NE(funcs, nullptr);
@@ -630,8 +586,8 @@ TEST_F(CopyFlowLaunchKernelTest, NoCopyFlowLaunch_2D) {
   EXPECT_EQ(tensor_data2->GetSize(), tensor_holder2.GetTensor()->GetSize());
   EXPECT_EQ(tensor_data2->GetPlacement(), kOnDeviceHbm);
 
-  auto args = run_context->GetOutputPointer<gert::RtKernelLaunchArgsEx>(
-      static_cast<size_t>(kernel::CopyFlowLaunchOutputs::kRtArg));
+  auto args = run_context->MutableInputPointer<gert::RtKernelLaunchArgsEx>(
+      static_cast<size_t>(kernel::CopyFlowLaunchInputs::kRtArg));
   ASSERT_NE(args, nullptr);
   EXPECT_EQ(args->GetBase()->hostInputInfoNum, 0);
   context_holder.FreeAll();
@@ -684,17 +640,20 @@ TEST_F(CopyFlowLaunchKernelTest, CopyFlowLaunch_3H3D) {
   // 这里指的是addr 的input out 个数，和 CopyFlowLaunchInputs 输入输出有区别
   size_t input_num = 6;
   size_t output_num = 6;
-  auto outputs = OutputsHolder::Fake(output_num + 1);
+  auto outputs = OutputsHolder::Fake(output_num);
+  std::unique_ptr<uint8_t[]> launch_args = CreateLaunchArg(input_num, output_num);
 
   std::vector<std::vector<int32_t>> host_inputs_addr_index = {{0}, {1}, {2}, {3}, {4}, {5}};
   size_t cvv_total_size = 0U;
   auto const_index_data = GetContinuousVector2DByVector2D(host_inputs_addr_index, cvv_total_size);
-
+  const size_t kernel_input_num =
+      static_cast<size_t>(kernel::CopyFlowLaunchInputs::kAddrAndLengthStart) + 4 * output_num;
   auto context_holder = KernelRunContextFaker()
-                            .KernelIONum(28, output_num + 1)
+                            .KernelIONum(kernel_input_num, output_num)
                             .Inputs(std::vector<void *>({
                                 reinterpret_cast<void *>(input_num),
                                 reinterpret_cast<void *>(const_index_data.get()),
+                                reinterpret_cast<void *>(launch_args.get()),
                                 reinterpret_cast<void *>(0x11),
                                 &single_stream_l2_allocator_,
                                 &input_tensor_data1,
@@ -724,8 +683,7 @@ TEST_F(CopyFlowLaunchKernelTest, CopyFlowLaunch_3H3D) {
                             }))
                             .Outputs(outputs.pointer)
                             .Build();
-  std::unique_ptr<uint8_t[]> launch_args = CreateKernelLaunchArgs(input_num, output_num);
-  context_holder.value_holder[28].Set(launch_args.get(), nullptr);
+
   auto run_context = context_holder.GetContext<KernelContext>();
   auto funcs = KernelRegistry::GetInstance().FindKernelFuncs(kernel::kCopyFlowLaunch);
   ASSERT_NE(funcs, nullptr);
@@ -754,8 +712,8 @@ TEST_F(CopyFlowLaunchKernelTest, CopyFlowLaunch_3H3D) {
   EXPECT_EQ(tensor_data6->GetSize(), tensor_holder6.GetTensor()->GetSize());
   EXPECT_EQ(tensor_data6->GetPlacement(), kOnDeviceHbm);
 
-  auto args = run_context->GetOutputPointer<gert::RtKernelLaunchArgsEx>(
-      static_cast<size_t>(kernel::CopyFlowLaunchOutputs::kRtArg));
+  auto args = run_context->MutableInputPointer<gert::RtKernelLaunchArgsEx>(
+      static_cast<size_t>(kernel::CopyFlowLaunchInputs::kRtArg));
   ASSERT_NE(args, nullptr);
   EXPECT_EQ(args->GetBase()->hostInputInfoNum, 3);
 
@@ -775,12 +733,14 @@ TEST_F(CopyFlowLaunchKernelTest, CopyFlowLaunch_3H3D) {
 
 // 1 host输入，满足随路拷贝条件，datatype为DT_INT8, 输入size不满足4字节对齐，可以正常随路拷贝
 TEST_F(CopyFlowLaunchKernelTest, CopyFlowLaunch_HostNotAlign4Byte) {
-  // 这里构造输入host tensor, shape为{3}，不满足4字节对齐，同时tensordata构造了4个字节，用于最终校验是否会按照实际shape拷贝
-  auto tensor_holder1 = TensorFaker().Placement(kOnHost).Shape({3}).DataType(ge::DT_INT8).Value<char>({'1', '2', '3', '4'}).Build();
+  // 这里构造输入host tensor,
+  // shape为{3}，不满足4字节对齐，同时tensordata构造了4个字节，用于最终校验是否会按照实际shape拷贝
+  auto tensor_holder1 =
+      TensorFaker().Placement(kOnHost).Shape({3}).DataType(ge::DT_INT8).Value<char>({'1', '2', '3', '4'}).Build();
   auto shape1 = tensor_holder1.GetTensor()->GetShape();
   auto data_type1 = tensor_holder1.GetTensor()->GetDataType();
   auto size1 = ge::RoundUp(ge::GetSizeInBytes(shape1.GetStorageShape().GetShapeSize(), data_type1), 32);
-  auto outputs = OutputsHolder::Fake(2);
+  auto outputs = OutputsHolder::Fake(1);
 
   std::vector<std::vector<int32_t>> host_inputs_addr_index = {{0}};
   size_t cvv_total_size = 0U;
@@ -788,20 +748,19 @@ TEST_F(CopyFlowLaunchKernelTest, CopyFlowLaunch_HostNotAlign4Byte) {
   // 这里指的是addr 的input out 个数，和 CopyFlowLaunch 输入输出有区别
   size_t input_num = 1;
   size_t output_num = 1;
+  std::unique_ptr<uint8_t[]> launch_args = CreateLaunchArg(input_num, output_num);
   GertTensorData input_tensor_data1;
   TensorUtils::RefTdToGtd(tensor_holder1.GetTensor()->GetTensorData(), -1, input_tensor_data1);
-  auto context_holder =
-      KernelRunContextFaker()
-          .KernelIONum(8, 2)
-          .Inputs(std::vector<void *>({reinterpret_cast<void *>(input_num),
-                                       reinterpret_cast<void *>(const_index_data.get()), reinterpret_cast<void *>(0x11),
-                                       &single_stream_l2_allocator_, &input_tensor_data1, reinterpret_cast<void *>(size1),
-                                       &shape1, reinterpret_cast<void *>(data_type1)}))
-          .Outputs(outputs.pointer)
-          .Build();
+  auto context_holder = KernelRunContextFaker()
+                            .KernelIONum(9, 1)
+                            .Inputs(std::vector<void *>(
+                                {reinterpret_cast<void *>(input_num), reinterpret_cast<void *>(const_index_data.get()),
+                                 reinterpret_cast<void *>(launch_args.get()), reinterpret_cast<void *>(0x11),
+                                 &single_stream_l2_allocator_, &input_tensor_data1, reinterpret_cast<void *>(size1),
+                                 &shape1, reinterpret_cast<void *>(data_type1)}))
+                            .Outputs(outputs.pointer)
+                            .Build();
 
-  std::unique_ptr<uint8_t[]> launch_args = CreateKernelLaunchArgs(input_num, output_num);
-  context_holder.value_holder[8].Set(launch_args.get(), nullptr);
   auto run_context = context_holder.GetContext<KernelContext>();
   auto funcs = KernelRegistry::GetInstance().FindKernelFuncs(kernel::kCopyFlowLaunch);
   ASSERT_NE(funcs, nullptr);
@@ -811,8 +770,8 @@ TEST_F(CopyFlowLaunchKernelTest, CopyFlowLaunch_HostNotAlign4Byte) {
   ASSERT_EQ(funcs->outputs_creator(nullptr, run_context), ge::GRAPH_SUCCESS);
   EXPECT_EQ(funcs->run_func(run_context), ge::GRAPH_SUCCESS);
 
-  auto args = run_context->GetOutputPointer<gert::RtKernelLaunchArgsEx>(
-      static_cast<size_t>(kernel::CopyFlowLaunchOutputs::kRtArg));
+  auto args = run_context->MutableInputPointer<gert::RtKernelLaunchArgsEx>(
+      static_cast<size_t>(kernel::CopyFlowLaunchInputs::kRtArg));
   ASSERT_NE(args, nullptr);
   EXPECT_EQ(args->GetBase()->hostInputInfoNum, 1);
   EXPECT_EQ(args->GetBase()->hostInputInfoPtr[0].dataOffset,

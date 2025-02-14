@@ -27,9 +27,11 @@ class DataFlowGraph {
   explicit DataFlowGraph(const ComputeGraphPtr &compute_graph,
                          const std::string &data_flow_scope = "",
                          const bool enable_cache = false,
-                         const bool cache_manual_check = false)
+                         const bool cache_manual_check = false,
+                         const uint32_t data_flow_depth = 0U)
       : root_graph_(compute_graph),
         data_flow_scope_(data_flow_scope),
+        data_flow_depth_(data_flow_depth),
         enable_cache_(enable_cache),
         cache_manual_check_(cache_manual_check),
         thread_pool_("df_pre_load_", kDataFlowGraphThreadPoolSize, true) {}
@@ -98,6 +100,10 @@ class DataFlowGraph {
     return data_flow_scope_;
   }
 
+  uint32_t GetDataFlowDepth() const {
+    return data_flow_depth_;
+  }
+
   Status CommitPreprocessTask(const std::string &name, std::function<Status()> &task);
   Status GetInvokedModelFusionAttrs(const std::vector<std::string> &invoke_keys,
                                     std::string &invoked_model_attrs) const;
@@ -120,6 +126,7 @@ class DataFlowGraph {
   static bool NeedSkip(const std::string &op_type);
   ComputeGraphPtr root_graph_;
   std::string data_flow_scope_;
+  uint32_t data_flow_depth_;
   std::string graph_name_;
   // key: subgraph name, value: subgraph
   std::map<std::string, ComputeGraphPtr> subgraphs_;

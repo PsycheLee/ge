@@ -17,8 +17,6 @@
 #include "register/op_tiling/op_tiling_utils.h"
 #include "common/checker.h"
 #include "compatible_utils.h"
-#include "graph/compute_graph.h"
-#include "common/util/mem_utils.h"
 #include "graph/utils/math_util.h"
 #include "external/ge/ge_error_codes.h"
 
@@ -61,6 +59,8 @@ ge::Shape ConvertRtShapeToGeShape(const gert::Shape &src_shape) {
   }
   return ge::Shape(shape_dims);
 }
+}  // namespace
+
 ge::graphStatus UpdateIOShapeToOp(KernelContext *context, ge::Operator &op) {
   auto tiling_context = reinterpret_cast<TilingContext *>(context);
   size_t input_num = 0U;
@@ -96,7 +96,6 @@ ge::graphStatus UpdateIOShapeToOp(KernelContext *context, ge::Operator &op) {
   }
   return ge::GRAPH_SUCCESS;
 }
-}  // namespace
 
 ge::graphStatus FindCompatibleTilingFunc(KernelContext *context) {
   auto node_type = context->GetInputValue<char *>(0);
@@ -230,14 +229,11 @@ ge::graphStatus CompatibleTilingParse(KernelContext *context) {
 REGISTER_KERNEL(CompatibleTilingParse).RunFunc(CompatibleTilingParse);
 
 ge::graphStatus TilingV4(const KernelContext *const context, const ge::Operator &op,
-                         optiling::OpRunInfoV2 &op_run_info) {
-  auto tiling_fwk_data_index = static_cast<size_t>(CompatibleTilingInputIndex::kTilingFwkData);
-  auto tiling_fwk_data = context->GetInputPointer<TilingFwkData>(tiling_fwk_data_index);
-  GE_ASSERT_NOTNULL(tiling_fwk_data);
-  auto tiling_func = reinterpret_cast<TilingFuncV4>(tiling_fwk_data->tiling_func);
+                         const TilingFwkData &tiling_fwk_data, optiling::OpRunInfoV2 &op_run_info) {
+  auto tiling_func = reinterpret_cast<TilingFuncV4>(tiling_fwk_data.tiling_func);
   GE_ASSERT_NOTNULL(tiling_func);
   auto compile_info_index = static_cast<size_t>(CompatibleTilingInputIndex::kCompileInfo);
-  auto compile_info = context->GetInputPointer<optiling::CompileInfoBase*>(compile_info_index);
+  auto compile_info = context->GetInputPointer<optiling::CompileInfoBase *>(compile_info_index);
   GE_ASSERT_NOTNULL(compile_info);
   auto op_desc = ge::OpDescUtils::GetOpDescFromOperator(op);
   GE_ASSERT_NOTNULL(op_desc);
@@ -251,11 +247,8 @@ ge::graphStatus TilingV4(const KernelContext *const context, const ge::Operator 
 }
 
 ge::graphStatus TilingV3(const KernelContext *const context, const ge::Operator &op,
-                         optiling::OpRunInfoV2 &op_run_info) {
-  auto tiling_fwk_data_index = static_cast<size_t>(CompatibleTilingInputIndex::kTilingFwkData);
-  auto tiling_fwk_data = context->GetInputPointer<TilingFwkData>(tiling_fwk_data_index);
-  GE_ASSERT_NOTNULL(tiling_fwk_data);
-  auto tiling_func = reinterpret_cast<TilingFuncV3>(tiling_fwk_data->tiling_func);
+                         const TilingFwkData &tiling_fwk_data, optiling::OpRunInfoV2 &op_run_info) {
+  auto tiling_func = reinterpret_cast<TilingFuncV3>(tiling_fwk_data.tiling_func);
   GE_ASSERT_NOTNULL(tiling_func);
   auto compile_info_index = static_cast<size_t>(CompatibleTilingInputIndex::kCompileInfo);
   auto compile_info = context->GetInputValue<void *>(compile_info_index);
@@ -291,6 +284,7 @@ ge::graphStatus UpdateTilingOutputsToContext(const optiling::OpRunInfoV2 &op_run
   std::string tiling_data = op_run_info.GetAllTilingData().str();
   auto tiling_data_in_context = tiling_context->GetRawTilingData();
   GE_ASSERT_NOTNULL(tiling_data_in_context);
+  tiling_data_in_context->SetDataSize(0);
   auto tiling_data_base = tiling_data_in_context->GetData();
   GE_ASSERT_TRUE(tiling_data_in_context->GetCapacity() > tiling_data_in_context->GetDataSize());
   auto left = tiling_data_in_context->GetCapacity() - tiling_data_in_context->GetDataSize();
@@ -313,7 +307,7 @@ ge::graphStatus UpdateTilingOutputsToContext(const optiling::OpRunInfoV2 &op_run
 // inputs[1] op buffer size
 // inputs[2] compile info
 // inputs[3] tiling version
-// inputs[4] tiling func
+// inputs[4] TilingFwkData
 // inputs[5, 5+n) input shapes
 // inputs[5+n,m) output shapes
 
@@ -323,11 +317,10 @@ ge::graphStatus InnerCompatibleTiling(KernelContext *context, ge::graphStatus &t
     GELOGE(ge::GRAPH_PARAM_INVALID, "[Tiling] para check failed input_num %ld", input_num);
     return ge::GRAPH_FAILED;
   }
-
-  auto tiling_data = reinterpret_cast<TilingContext *>(context)->GetRawTilingData();
-  if (tiling_data != nullptr) {
-    tiling_data->SetDataSize(0);
-  }
+  const auto tiling_fwk_data =
+      context->GetInputPointer<TilingFwkData>(static_cast<size_t>(CompatibleTilingInputIndex::kTilingFwkData));
+  GE_ASSERT_NOTNULL(tiling_fwk_data);
+  RefreshOutputAddr(context, tiling_fwk_data->launch_arg);
   // unserialize operator
   auto op = context->GetInputValue<ge::Operator *>(static_cast<size_t>(CompatibleTilingInputIndex::kOp));
   GE_ASSERT_NOTNULL(op);
@@ -344,10 +337,8 @@ ge::graphStatus InnerCompatibleTiling(KernelContext *context, ge::graphStatus &t
       auto shape_tensor = infer_shape_context->GetInputTensor(index + input_start_pos);
       return KernelCompatibleUtils::ConvertRTTensorToGeTensor(shape_tensor, tensor, tensor_holder);
     };
-
     ge::OpDescUtils::SetCallbackGetConstInputFuncToOperator(*op, callback);
   }
-
   // update input/output shape on operator
   GE_CHK_STATUS_RET_NOLOG(UpdateIOShapeToOp(context, *op));
   std::vector<int32_t> indexes;
@@ -357,9 +348,9 @@ ge::graphStatus InnerCompatibleTiling(KernelContext *context, ge::graphStatus &t
   auto tiling_version = context->GetInputValue<size_t>(tiling_version_index);
   optiling::OpRunInfoV2 op_run_info;
   if (tiling_version == static_cast<uint64_t>(TilingVersion::kV4)) {
-    tiling_func_result = TilingV4(context, *op, op_run_info);
+    tiling_func_result = TilingV4(context, *op, *tiling_fwk_data, op_run_info);
   } else if (tiling_version == static_cast<uint64_t>(TilingVersion::kV3)) {
-    tiling_func_result = TilingV3(context, *op, op_run_info);
+    tiling_func_result = TilingV3(context, *op, *tiling_fwk_data, op_run_info);
   } else {
     GELOGE(ge::GRAPH_FAILED, "Failed to tiling parse, not support v3 or v4.");
     return ge::GRAPH_FAILED;
@@ -381,7 +372,7 @@ REGISTER_KERNEL(CompatibleTiling).RunFunc(CompatibleTiling).OutputsCreator(Build
     .ExceptionDumpInfoFiller(FillTilingInfo);
 
 ge::graphStatus FallibleCompatibleTiling(KernelContext *context) {
-  auto result = context->GetOutputPointer<uint32_t>(TilingContext::kTilingStatus);
+  auto result = context->GetOutputPointer<uint32_t>(static_cast<size_t>(FallibleTilingExOutputIndex::kTilingStatus));
   if (result == nullptr) {
     return ge::GRAPH_FAILED;
   }

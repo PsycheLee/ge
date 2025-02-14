@@ -26,7 +26,6 @@
 #include "common/context/local_context.h"
 #include "common/context/ome_context.h"
 #include "common/dump/data_dumper.h"
-#include "common/dump/exception_dumper.h"
 #include "common/dump/opdebug_register.h"
 #include "common/opskernel/ge_task_info.h"
 #include "device_memory_ptr.h"
@@ -209,14 +208,14 @@ class ModelArgsManager {
   uint64_t* GetActivateMemBaseAddrs(uint64_t active_mem_base_addr_len) {
     if (launched_args_unique_ptr_ == nullptr) {
       // active mem base 4个8字节对齐
-      uint32_t active_mem_base_addr_len_align32b =  active_mem_base_addr_len > 0 ? 
+      uint32_t active_mem_base_addr_len_align32b =  active_mem_base_addr_len > 0 ?
         ((active_mem_base_addr_len / sizeof(uint32_t)) + 1) * sizeof(uint32_t) : active_mem_base_addr_len;
       launched_args_unique_ptr_ = ge::MakeUnique<uint8_t[]>(active_mem_base_addr_len_align32b * sizeof(uint64_t) + sizeof(KernelLaunchOpArgs));
       kernel_launch_args_ptr_ = reinterpret_cast<KernelLaunchOpArgs*>(static_cast<void*>(launched_args_unique_ptr_.get()));
       *(reinterpret_cast<uint64_t*>(static_cast<void*>(launched_args_unique_ptr_.get()))
         + sizeof(KernelLaunchOpArgs) / sizeof(uint64_t) + active_mem_base_addr_len - 1) = 0xFFFFFFFFFFFFFFFFUL;
     }
-    
+
     return reinterpret_cast<uint64_t*>(static_cast<void*>(launched_args_unique_ptr_.get()))
       + sizeof(KernelLaunchOpArgs) / sizeof(uint64_t);
   }
@@ -271,8 +270,8 @@ class ModelArgsManager {
   Status AllocFixedAddrs(const TaskNodeMap &task_node_map,
                          const TaskArgsRefreshTypeClassifier::FixedAddrs &fixed_addrs);
   Status GenAddrRefreshIndexAndOffset(uint64_t &offset_num);
-  Status PrintKernelLaunchArgsDfxInfo(rtStream_t const stm); 
-  
+  Status PrintKernelLaunchArgsDfxInfo(rtStream_t const stm);
+
   Status GenKernelLaunchArgs(uint64_t &offset_num);
   Status ParseModelTaskDef(domi::ModelTaskDef &model_task_def, std::vector<TaskRunParam> &task_indexes_to_run_param,
                            TaskNodeMap &task_node_map);

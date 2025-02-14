@@ -304,6 +304,8 @@ class ModelManager {
 
   Status ClearAicpuSo();
 
+  Status GetPlatformInfosSoName(std::string &so_name);
+
   Status LaunchKernelCustAicpuSo(const std::string &kernel_name);
 
   Status LaunchKernelCheckAicpuOp(const std::vector<std::string> &aicpu_optype_list,

@@ -158,9 +158,6 @@ ge::Status UpdateAddrsForExceptionDump(const NodeDumpUnit &dump_unit, const bool
   return ge::SUCCESS;
 }
 
-bool IsDavinciModelCreate(const char *const kernel_type) {
-  return (strcmp(kernel_type, "DavinciModelCreate") == 0);
-}
 bool IsDavinciModelExecute(const char *const kernel_type) {
   return (strcmp(kernel_type, "DavinciModelExecute") == 0);
 }
@@ -1110,9 +1107,6 @@ ge::Status ExecutorDumper::PrepareExceptionDump(const char *kernel_type, NodeDum
   dump_unit.UpdateInputShapes(op_desc_dump);
   dump_unit.UpdateOutputShapes(op_desc_dump);
 
-  auto dumper = global_dumper_->MutableExceptionDumper();
-  GE_ASSERT_NOTNULL(dumper);
-
   auto& extra_dump_unit = node_names_to_extra_units_[name];
   ge::ExtraOpInfo extra_op_info;
   extra_op_info.tiling_data = std::move(extra_dump_unit.tiling_data);
@@ -1124,7 +1118,7 @@ ge::Status ExecutorDumper::PrepareExceptionDump(const char *kernel_type, NodeDum
   extra_op_info.is_host_args = extra_dump_unit.is_host_args;
 
   const auto processor_type = dump_unit.context_list.empty() ? ProcessorType::kNormal : ProcessorType::kFftsPlus;
-  GE_ASSERT_SUCCESS(processors[static_cast<uint32_t>(processor_type)](op_desc_dump, dumper, dump_unit,
+  GE_ASSERT_SUCCESS(processors[static_cast<uint32_t>(processor_type)](op_desc_dump, &exception_dumper_, dump_unit,
                     extra_op_info));
   extra_op_info.DebugLogString();
 
@@ -1139,11 +1133,12 @@ ge::Status ExecutorDumper::ExceptionDump(const Node *node, ExecutorEvent event) 
     GE_ASSERT_SUCCESS(Init());
     SaveSessionId();
     UpdateStepNum();
-    SaveExceptionDumperOfDavinciModels();
   }
+
   if (event == ExecutorEvent::kExecuteEnd && is_inited_) {
     (void)FillExceptionDumpInfoByKernel(*node);
   }
+
   if (event == ExecutorEvent::kModelEnd) {
     CountIterNum();
   }
@@ -1177,32 +1172,12 @@ ge::Status ExecutorDumper::SaveRtStream() {
   return ge::SUCCESS;
 }
 
-void ExecutorDumper::SaveExceptionDumperOfDavinciModels() {
-  GELOGI("[Dumper] Save inner davinci model exception dumpers.");
-  const auto execution_data = static_cast<const ExecutionData *>(
-      extend_info_->executor->GetExeGraphExecutor(kInitExeGraph)->GetExecutionData());
-  if (execution_data == nullptr) {
-    return;
-  }
-  for (size_t i = 0UL; i < execution_data->base_ed.node_num; ++i) {
-    auto kernel_context = reinterpret_cast<KernelContext *>(&execution_data->base_ed.nodes[i]->context);
-    const auto kernel_extend_info = static_cast<const KernelExtendInfo *>(kernel_context->GetKernelExtend());
-    if (!IsDavinciModelCreate(kernel_extend_info->GetKernelType())) {
-      continue;
-    }
-    auto davinci_model = kernel_context->GetOutputPointer<ge::DavinciModel>(0UL);
-    if (davinci_model == nullptr) {
-      continue;
-    }
-    const auto exception_dumper = davinci_model->MutableExceptionDumper();
-    global_dumper_->SaveInnerExceptionDumpers(exception_dumper);
-  }
-}
 void ExecutorDumper::ClearDumpUnits() {
   for (auto &node_name_and_dump_unit : node_names_to_dump_units_) {
     node_name_and_dump_unit.second.Clear();
   }
 }
+
 ge::Status ExecutorDumper::SetOverflowDumpFlag(ExecutorEvent event, const Node &node) {
   GE_ASSERT_NOTNULL(node.context.kernel_extend_info);
   const auto kernel_type = reinterpret_cast<const KernelExtendInfo *>(node.context.kernel_extend_info)->GetKernelType();

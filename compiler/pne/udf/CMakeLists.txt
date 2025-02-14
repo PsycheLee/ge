@@ -82,6 +82,7 @@ target_link_libraries(udf_compiler PRIVATE
     json
     -lrt
     -ldl
+    crypto_static
 )
 
 install(TARGETS udf_compiler OPTIONAL

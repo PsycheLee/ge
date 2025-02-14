@@ -20,7 +20,6 @@
 #include "faker/global_data_faker.h"
 #include "lowering/graph_converter.h"
 #include "runtime/model_v2_executor.h"
-#include "subscriber/profiler/cann_profiler.h"
 #include "subscriber/profiler/cann_host_profiler.h"
 #include "subscriber/profiler/ge_host_profiler.h"
 #include "common/global_variables/diagnose_switch.h"
@@ -1093,11 +1092,7 @@ TEST_F(CannProfilerST, InitCannProfilingV1_Ok) {
                                     outputs.size()),
             ge::GRAPH_SUCCESS);
   ASSERT_EQ(executor->UnLoad(), ge::GRAPH_SUCCESS);
-  auto profiler =
-      executor->GetSubscribers().MutableBuiltInSubscriber<CannProfilerV2>(BuiltInSubscriberType::kCannProfilerV2);
-  auto profiler_v1 = std::unique_ptr<CannProfiler>(new (std::nothrow) CannProfiler(profiler->GetExtendInfo()));
   ge::diagnoseSwitch::EnableProfiling({ProfilingType::kDevice});
-  profiler_v1->Init();
   rtStreamDestroy(stream);
 }
 

@@ -75,7 +75,8 @@ TEST_F(DataFlowGraphTest, Initialize_SUCCESS) {
   (void)AttrUtils::SetInt(root_graph, dflow::ATTR_NAME_DATA_FLOW_INPUTS_ALIGN_TIMEOUT, 30 * 1000);
   (void)AttrUtils::SetBool(root_graph, dflow::ATTR_NAME_DATA_FLOW_INPUTS_ALIGN_DROPOUT, true);
   auto pp0 = dataflow::ProcessPoint();
-  pp0.set_name("pp0");
+  std::string pp_name(128, 'x');
+  pp0.set_name(pp_name);
   pp0.set_type(dataflow::ProcessPoint_ProcessPointType_FUNCTION);
   std::string pp0_config_file = "./pp0_config.json";
   {
@@ -201,6 +202,38 @@ TEST_F(DataFlowGraphTest, Initialize_FAILED) {
   AttrUtils::SetListStr(node0->GetOpDesc(), dflow::ATTR_NAME_DATA_FLOW_PROCESS_POINTS, pp0_attr);
   DataFlowGraph data_flow_graph(root_graph);
   EXPECT_EQ(data_flow_graph.Initialize(), FAILED);
+  remove(pp0_config_file.c_str());
+}
+
+TEST_F(DataFlowGraphTest, Initialize_failed_as_pp_name_over_length) {
+  DEF_GRAPH(flow_graph) {
+    auto data0 = OP_CFG("Data").InCnt(1).OutCnt(1).Attr(ATTR_NAME_INDEX, 0).TensorDesc(FORMAT_ND, DT_INT32, {1, 2, 3});
+    auto node0 = OP_CFG("FlowNode").InCnt(2).OutCnt(1).TensorDesc(FORMAT_ND, DT_INT32, {1, 2, 3});
+    CHAIN(NODE("data0", data0)->EDGE(0, 0)->NODE("node0", node0));
+    CHAIN(NODE("data0", data0)->EDGE(0, 1)->NODE("node0", node0));
+  };
+  auto root_graph = ToComputeGraph(flow_graph);
+  (void)AttrUtils::SetStr(root_graph, ATTR_NAME_SESSION_GRAPH_ID, "xxxx");
+  auto pp0 = dataflow::ProcessPoint();
+  std::string pp_name(129, 'x');
+  pp0.set_name(pp_name);
+  pp0.set_type(dataflow::ProcessPoint_ProcessPointType_FUNCTION);
+  std::string pp0_config_file = "./pp0_config.json";
+  {
+    nlohmann::json pp0_cfg_json = {
+        {"workspace", "./temp"}, {"target_bin", "libxxx.so"},          {"input_num", 1},
+        {"output_num", 1},       {"cmakelist_path", "CMakeLists.txt"}, {"func_list", {{{"func_name", "func1"}}}}};
+    std::ofstream json_file(pp0_config_file);
+    json_file << pp0_cfg_json << std::endl;
+  }
+  pp0.set_compile_cfg_file(pp0_config_file);
+  std::string pp0_str;
+  pp0.SerializeToString(&pp0_str);
+  std::vector<std::string> pp0_attr{pp0_str};
+  auto node0 = root_graph->FindNode("node0");
+  AttrUtils::SetListStr(node0->GetOpDesc(), dflow::ATTR_NAME_DATA_FLOW_PROCESS_POINTS, pp0_attr);
+  DataFlowGraph data_flow_graph(root_graph);
+  EXPECT_EQ(data_flow_graph.Initialize(), PARAM_INVALID);
   remove(pp0_config_file.c_str());
 }
 
