@@ -42,6 +42,8 @@
 #include "register/graph_optimizer/fusion_common/unknown_shape_utils.h"
 #include "exe_graph/lowering/value_holder_utils.h"
 #include "ge/ge_api_types.h"
+#include "kernel/common_kernel_impl/tiling.h"
+
 namespace gert {
 namespace {
 struct ProcArgs {
@@ -523,10 +525,9 @@ static bg::ValueHolderPtr LaunchAtomic(const ge::NodePtr &node, const LowerInput
            atomic_op_desc->GetName().c_str());
     return nullptr;
   }
-  std::vector<bg::ValueHolderPtr> atomic_tiling_ret = bg::TilingForAtomic(
-      atomic_node, atomic_lowering_arg.workspaces_size, output_clean_sizes, *(lower_input.global_data));
-  atomic_tiling_ret[TilingContext::kOutputTilingData]->RefFrom(
-      rt_arg[static_cast<size_t>(AllocLaunchArgOutputs::kTilingDataBase)]);
+  std::vector<bg::ValueHolderPtr> atomic_tiling_ret =
+      bg::TilingForAtomic(atomic_node, atomic_lowering_arg.workspaces_size, output_clean_sizes,
+                          rt_arg[static_cast<size_t>(AllocLaunchArgOutputs::kRtArg)], *(lower_input.global_data));
 
   // 2. alloc memory
   auto atomic_workspaces_addr = bg::AllocWorkspaceMem(kOnDeviceHbm, atomic_tiling_ret[TilingContext::kOutputWorkspace],
@@ -550,11 +551,21 @@ static bg::ValueHolderPtr LaunchAtomic(const ge::NodePtr &node, const LowerInput
   DfxExeArg dfx_exe_arg = GetOpDfxExeArg(atomic_node);
   auto dfx_holder = bg::ValueHolder::CreateConst(&dfx_exe_arg, sizeof(dfx_exe_arg));
   auto launch_arg = bg::AtomicLaunchKernelWithFlag(
-      {lower_input.global_data->GetStream(), atomic_bin, atomic_tiling_ret[TilingContext::kOutputBlockDim],
-       atomic_tiling_ret[TilingContext::kOutputScheduleMode], atomic_workspaces_addr, shapebuffer_addr, qos, {}, {},
-       atomic_node, lower_input.global_data, dfx_holder}, CreateVectorHolder(workspace_indexes), output_clean_addrs,
-       atomic_lowering_arg.workspaces_addrs);
-  launch_arg->RefFrom(rt_arg[static_cast<size_t>(AllocLaunchArgOutputs::kRtArg)]);
+      {lower_input.global_data->GetStream(),
+       atomic_bin,
+       atomic_tiling_ret[TilingContext::kOutputBlockDim],
+       atomic_tiling_ret[TilingContext::kOutputScheduleMode],
+       atomic_workspaces_addr,
+       shapebuffer_addr,
+       qos,
+       {},
+       {},
+       atomic_node,
+       lower_input.global_data,
+       dfx_holder,
+       atomic_tiling_ret[static_cast<size_t>(kernel::TilingExOutputIndex::kRtArg)]},
+      CreateVectorHolder(workspace_indexes), output_clean_addrs, atomic_lowering_arg.workspaces_addrs);
+
   // 6. free memory, add dependency
   auto free_holder = bg::FreeWorkspaceMem(kOnDeviceHbm, atomic_workspaces_addr);
   bg::ValueHolder::AddDependency(launch_arg, free_holder);
@@ -612,10 +623,23 @@ static bg::ValueHolderPtr LaunchStaticAtomic(const ge::NodePtr &node, const Lowe
   const bg::ValueHolderPtr &stream = lower_input.global_data->GetStream();
   DfxExeArg dfx_exe_arg = GetOpDfxExeArg(atomic_node);
   auto dfx_holder = bg::ValueHolder::CreateConst(&dfx_exe_arg, sizeof(dfx_exe_arg));
-  auto launch_arg = bg::AtomicLaunchKernelWithFlag({stream, atomic_bin, block_dim, schedule_mode, workspaces_addr,
-       shapebuffer_addr, qos, {}, {}, atomic_node, lower_input.global_data, dfx_holder},
-       CreateVectorHolder(workspace_indexes), output_clean_addrs, atomic_lowering_arg.workspaces_addrs);
-  launch_arg->RefFrom(rt_arg[static_cast<size_t>(AllocLaunchArgOutputs::kRtArg)]);
+  // todo 看着没有Tiling, 暂时先传rt_arg
+  auto launch_arg = bg::AtomicLaunchKernelWithFlag({stream,
+                                                    atomic_bin,
+                                                    block_dim,
+                                                    schedule_mode,
+                                                    workspaces_addr,
+                                                    shapebuffer_addr,
+                                                    qos,
+                                                    {},
+                                                    {},
+                                                    atomic_node,
+                                                    lower_input.global_data,
+                                                    dfx_holder,
+                                                    rt_arg[static_cast<size_t>(AllocLaunchArgOutputs::kRtArg)]},
+                                                   CreateVectorHolder(workspace_indexes), output_clean_addrs,
+                                                   atomic_lowering_arg.workspaces_addrs);
+
   return launch_arg;
 }
 
@@ -704,12 +728,24 @@ static std::vector<bg::DevMemValueHolderPtr> AicoreProcWithHandle(const ge::Node
   DfxExeArg dfx_exe_arg = GetOpDfxExeArg(node);
   auto dfx_holder = bg::ValueHolder::CreateConst(&dfx_exe_arg, sizeof(dfx_exe_arg));
   auto launch_arg_ref = bg::LaunchKernelWithHandle(
-      {lower_input.global_data->GetStream(), node_bin, proc_arg.tiling_ret[TilingContext::kOutputBlockDim],
-       proc_arg.tiling_ret[TilingContext::kOutputScheduleMode], workspaces_addr, shapebuffer_addr, qos,
-       lower_input.input_shapes, output_shapes, node, lower_input.global_data, dfx_holder},
+      {
+          lower_input.global_data->GetStream(),
+          node_bin,
+          proc_arg.tiling_ret[TilingContext::kOutputBlockDim],
+          proc_arg.tiling_ret[TilingContext::kOutputScheduleMode],
+          workspaces_addr,
+          shapebuffer_addr,
+          qos,
+          lower_input.input_shapes,
+          output_shapes,
+          node,
+          lower_input.global_data,
+          dfx_holder,
+          proc_arg.tiling_ret[static_cast<size_t>(kernel::TilingExOutputIndex::kRtArg)],
+      },
       proc_arg.tiling_ret[TilingContext::kOutputTilingKey], node_info_holder, lower_input.input_addrs, output_addrs);
   FE_ASSERT_NOTNULL(launch_arg_ref);
-  launch_arg_ref->RefFrom(proc_arg.launch_arg[static_cast<size_t>(AllocLaunchArgOutputs::kRtArg)]);
+
   if (EnableHostCache()) {
     EnsureAddDependencyOnce(proc_arg.launch_arg[static_cast<size_t>(AllocLaunchArgOutputs::kRtArg)], launch_arg_ref);
   }
@@ -742,17 +778,20 @@ static std::vector<bg::DevMemValueHolderPtr> LoweringWithHandleProc(const ge::No
   std::vector<bg::DevMemValueHolderPtr> output_addrs;
   auto platform_info = bg::AppendCoreTypeToPlatform(node, lower_input.global_data);
   if (!NodeSupportRollback(node)) {
-    proc_arg.tiling_ret =
-        bg::Tiling(node, lower_input.input_shapes, output_shapes, platform_info, *(lower_input.global_data));
-    CHECK_HOLDERS_ALL_OK_RET(proc_arg.tiling_ret, static_cast<size_t>(TilingContext::kOutputNum), return {});
+    proc_arg.tiling_ret = bg::Tiling(node, lower_input.input_shapes, output_shapes,
+                                     {platform_info, *(lower_input.global_data),
+                                      proc_arg.launch_arg[static_cast<size_t>(AllocLaunchArgOutputs::kRtArg)]});
+    CHECK_HOLDERS_ALL_OK_RET(proc_arg.tiling_ret, static_cast<size_t>(kernel::TilingExOutputIndex::kNum), return {});
     output_addrs = AicoreProcWithHandle(node, lower_input, output_shapes, proc_arg);
   } else {
     GELOGD("Lowering with rollback aicpu.");
-    proc_arg.tiling_ret =
-        bg::FallibleTiling(node, lower_input.input_shapes, output_shapes, platform_info, *(lower_input.global_data));
-    CHECK_HOLDERS_ALL_OK_RET(proc_arg.tiling_ret, static_cast<size_t>(TilingContext::kFallibleOutputNum), return {});
+    proc_arg.tiling_ret = bg::FallibleTiling(node, lower_input.input_shapes, output_shapes,
+                                             {platform_info, *(lower_input.global_data),
+                                              proc_arg.launch_arg[static_cast<size_t>(AllocLaunchArgOutputs::kRtArg)]});
+    CHECK_HOLDERS_ALL_OK_RET(proc_arg.tiling_ret,
+                             static_cast<size_t>(kernel::FallibleTilingExOutputIndex::kFallibleOutputNum), return {});
     output_addrs = bg::If<bg::DevMemValueHolder>(
-        proc_arg.tiling_ret[static_cast<size_t>(gert::TilingContext::kTilingStatus)],
+        proc_arg.tiling_ret[static_cast<size_t>(kernel::FallibleTilingExOutputIndex::kTilingStatus)],
         [&node, &lower_input, &output_shapes, &proc_arg]() -> std::vector<bg::ValueHolderPtr> {
           auto result = AicoreProcWithHandle(node, lower_input, output_shapes, proc_arg);
           std::vector<bg::ValueHolderPtr> ret(result.begin(), result.end());
@@ -773,8 +812,7 @@ static std::vector<bg::DevMemValueHolderPtr> LoweringWithHandleProc(const ge::No
   }
   FE_ASSERT_TRUE(!proc_arg.tiling_ret.empty());
   FE_ASSERT_NOTNULL(proc_arg.tiling_ret[TilingContext::kOutputTilingData]);
-  proc_arg.tiling_ret[TilingContext::kOutputTilingData]->RefFrom(
-      proc_arg.launch_arg[static_cast<size_t>(AllocLaunchArgOutputs::kTilingDataBase)]);
+
   if (EnableHostCache()) {
     EnsureAddDependencyOnce(proc_arg.launch_arg[static_cast<size_t>(AllocLaunchArgOutputs::kTilingDataBase)],
                             proc_arg.tiling_ret[TilingContext::kOutputTilingData]);
@@ -867,10 +905,11 @@ static std::vector<bg::DevMemValueHolderPtr> AicoreProcWithFlag(const ge::NodePt
   auto launch_holder = bg::LaunchKernelWithFlag(
       {lower_input.global_data->GetStream(), bin, proc_arg.tiling_ret[TilingContext::kOutputBlockDim],
        proc_arg.tiling_ret[TilingContext::kOutputScheduleMode], workspaces_addr, shapebuffer_addr, qos,
-       lower_input.input_shapes, output_shapes, node, lower_input.global_data, dfx_holder}, lower_input.input_addrs,
-      output_addrs);
+       lower_input.input_shapes, output_shapes, node, lower_input.global_data, dfx_holder,
+       proc_arg.tiling_ret[static_cast<size_t>(kernel::TilingExOutputIndex::kRtArg)]},
+      lower_input.input_addrs, output_addrs);
   FE_ASSERT_NOTNULL(launch_holder);
-  launch_holder->RefFrom(proc_arg.launch_arg[static_cast<size_t>(AllocLaunchArgOutputs::kRtArg)]);
+
   if (EnableHostCache()) {
     EnsureAddDependencyOnce(proc_arg.launch_arg[static_cast<size_t>(AllocLaunchArgOutputs::kRtArg)], launch_holder);
   }
@@ -894,9 +933,11 @@ static std::vector<bg::DevMemValueHolderPtr> AicoreProcWithFlag(const ge::NodePt
 }
 
 static std::vector<bg::ValueHolderPtr> WithFlagTilingProc(const ge::NodePtr &node, const LowerInput &lower_input,
-    const std::vector<bg::ValueHolderPtr> &output_shapes, const bg::ValueHolderPtr &platform_info) {
-  if(!node->GetOpDesc()->HasAttr(optiling::COMPILE_INFO_JSON)) {
-    std::vector<bg::ValueHolderPtr> ret_v(static_cast<size_t>(TilingContext::kOutputNum), nullptr);
+                                                          const std::vector<bg::ValueHolderPtr> &output_shapes,
+                                                          const bg::ValueHolderPtr &platform_info,
+                                                          const ProcArgs &proc_arg) {
+  if (!node->GetOpDesc()->HasAttr(optiling::COMPILE_INFO_JSON)) {
+    std::vector<bg::ValueHolderPtr> ret_v(static_cast<size_t>(kernel::TilingExOutputIndex::kNum), nullptr);
     const std::vector<int64_t> workspace_bytes = node->GetOpDesc()->GetWorkspaceBytes();
     auto work_space_holder = bg::CreateContVecHolder(workspace_bytes);
     FE_ASSERT_NOTNULL(work_space_holder);
@@ -911,9 +952,13 @@ static std::vector<bg::ValueHolderPtr> WithFlagTilingProc(const ge::NodePtr &nod
     auto sche_holder = bg::ValueHolder::CreateConst(&schedule_mode, sizeof(schedule_mode));
     FE_ASSERT_NOTNULL(sche_holder);
     ret_v[TilingContext::kOutputScheduleMode] = sche_holder;
+    ret_v[static_cast<size_t>(kernel::TilingExOutputIndex::kRtArg)] =
+        proc_arg.launch_arg[static_cast<size_t>(AllocLaunchArgOutputs::kRtArg)];
     return ret_v;
   }
-  return bg::Tiling(node, lower_input.input_shapes, output_shapes, platform_info, *(lower_input.global_data));
+  return bg::Tiling(node, lower_input.input_shapes, output_shapes,
+                    {platform_info, *(lower_input.global_data),
+                     proc_arg.launch_arg[static_cast<size_t>(AllocLaunchArgOutputs::kRtArg)]});
 }
 
 static std::vector<bg::DevMemValueHolderPtr> LoweringWithFlagProc(const ge::NodePtr &node, const LowerInput &lower_input,
@@ -923,15 +968,17 @@ static std::vector<bg::DevMemValueHolderPtr> LoweringWithFlagProc(const ge::Node
   std::vector<bg::DevMemValueHolderPtr> output_addrs;
   auto platform_info = bg::AppendCoreTypeToPlatform(node, lower_input.global_data);
   if (!NodeSupportRollback(node)) {
-    proc_arg.tiling_ret = WithFlagTilingProc(node, lower_input, output_shapes, platform_info);
+    proc_arg.tiling_ret = WithFlagTilingProc(node, lower_input, output_shapes, platform_info, proc_arg);
     output_addrs = AicoreProcWithFlag(node, lower_input, output_shapes, proc_arg);
   } else {
     GELOGD("Lowering with rollback aicpu.");
-    proc_arg.tiling_ret =
-        bg::FallibleTiling(node, lower_input.input_shapes, output_shapes, platform_info, *(lower_input.global_data));
-    CHECK_HOLDERS_ALL_OK_RET(proc_arg.tiling_ret, static_cast<size_t>(TilingContext::kFallibleOutputNum), return {});
+    proc_arg.tiling_ret = bg::FallibleTiling(node, lower_input.input_shapes, output_shapes,
+                                             {platform_info, *(lower_input.global_data),
+                                              proc_arg.launch_arg[static_cast<size_t>(AllocLaunchArgOutputs::kRtArg)]});
+    CHECK_HOLDERS_ALL_OK_RET(proc_arg.tiling_ret,
+                             static_cast<size_t>(kernel::FallibleTilingExOutputIndex::kFallibleOutputNum), return {});
     output_addrs = bg::If<bg::DevMemValueHolder>(
-        proc_arg.tiling_ret[static_cast<size_t>(gert::TilingContext::kTilingStatus)],
+        proc_arg.tiling_ret[static_cast<size_t>(kernel::FallibleTilingExOutputIndex::kTilingStatus)],
         [&node, &lower_input, &output_shapes, &proc_arg]() -> std::vector<bg::ValueHolderPtr> {
           auto result = AicoreProcWithFlag(node, lower_input, output_shapes, proc_arg);
           std::vector<bg::ValueHolderPtr> ret(result.begin(), result.end());
@@ -955,8 +1002,7 @@ static std::vector<bg::DevMemValueHolderPtr> LoweringWithFlagProc(const ge::Node
     return output_addrs;
   }
   FE_ASSERT_NOTNULL(proc_arg.tiling_ret[TilingContext::kOutputTilingData]);
-  proc_arg.tiling_ret[TilingContext::kOutputTilingData]->RefFrom(
-      proc_arg.launch_arg[static_cast<size_t>(AllocLaunchArgOutputs::kTilingDataBase)]);
+
   if (EnableHostCache()) {
     EnsureAddDependencyOnce(proc_arg.launch_arg[static_cast<size_t>(AllocLaunchArgOutputs::kTilingDataBase)],
                             proc_arg.tiling_ret[TilingContext::kOutputTilingData]);
@@ -1048,12 +1094,15 @@ LowerResult LoweringStaticAicoreNode(const ge::NodePtr &node, const LowerInput &
   bg::ValueHolderPtr schedule_mode = nullptr;
   bool sta_tiling_depend = false;
   (void)ge::AttrUtils::GetBool(op_desc, ge::ATTR_NAME_DYNAMIC_TILING_DEPEND_OP, sta_tiling_depend);
+  // 此处会判断是否有Tiling, 若有则LaunchKernel的args来自Tiling, 否则来自AllocLaunchArg
+  bg::ValueHolderPtr tiling_input_launch_arg = launch_arg[static_cast<size_t>(AllocLaunchArgOutputs::kRtArg)];
   if (node->GetOpDesc()->HasAttr(kStaticToDynamicSoftSyncOp) || sta_tiling_depend) {
     auto platform_info = bg::AppendCoreTypeToPlatform(node, lower_input.global_data);
-    auto tiling_ret =
-        bg::Tiling(node, lower_input.input_shapes, output_shapes, platform_info, *(lower_input.global_data));
-    tiling_ret[TilingContext::kOutputTilingData]->RefFrom(
-        launch_arg[static_cast<size_t>(AllocLaunchArgOutputs::kTilingDataBase)]);
+    auto tiling_ret = bg::Tiling(
+        node, lower_input.input_shapes, output_shapes,
+        {platform_info, *(lower_input.global_data), launch_arg[static_cast<size_t>(AllocLaunchArgOutputs::kRtArg)]});
+
+    tiling_input_launch_arg = tiling_ret[static_cast<size_t>(kernel::TilingExOutputIndex::kRtArg)];
     if (EnableHostCache()) {
       EnsureAddDependencyOnce(launch_arg[static_cast<size_t>(AllocLaunchArgOutputs::kTilingDataBase)],
                               tiling_ret[TilingContext::kOutputTilingData]);
@@ -1088,9 +1137,9 @@ LowerResult LoweringStaticAicoreNode(const ge::NodePtr &node, const LowerInput &
   // 6. launch
   auto launch_holder = bg::LaunchKernelWithFlag(
       {lower_input.global_data->GetStream(), bin, block_dim, schedule_mode, workspaces_addr, shapebuffer_addr, qos,
-       lower_input.input_shapes, output_shapes, node, lower_input.global_data, dfx_holder}, lower_input.input_addrs,
-      output_addrs);
-  launch_holder->RefFrom(launch_arg[static_cast<size_t>(AllocLaunchArgOutputs::kRtArg)]);
+       lower_input.input_shapes, output_shapes, node, lower_input.global_data, dfx_holder, tiling_input_launch_arg},
+      lower_input.input_addrs, output_addrs);
+
   if (EnableHostCache()) {
     EnsureAddDependencyOnce(launch_arg[static_cast<size_t>(AllocLaunchArgOutputs::kRtArg)], launch_holder);
   }

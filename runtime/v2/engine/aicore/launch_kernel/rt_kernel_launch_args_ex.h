@@ -353,6 +353,8 @@ struct RtKernelLaunchArgsEx {
 
   static std::unique_ptr<uint8_t[]> Create(const ComputeNodeDesc &node_desc, const ArgsInfosDesc &args_info_desc);
 
+  std::unique_ptr<uint8_t[]> MakeCopy();
+
   size_t GetBackFillSecondaryAddrNum() const {
     return back_fill_secondary_addr_num_;
   }
@@ -368,10 +370,12 @@ struct RtKernelLaunchArgsEx {
   size_t GetWorkspaceCap() const {
     return node_desc_.workspace_cap;
   }
+
  private:
   static bool CalcTotalSize(const ComputeNodeDesc &node_desc, const ArgsInfosDesc &args_info_desc, ArgsDesc &args_desc,
                             size_t &total_size);
-  bool Init(const ComputeNodeDesc &node_desc, const ArgsInfosDesc &args_info_desc, const ArgsDesc &args_desc);
+  bool Init(const ComputeNodeDesc &node_desc, const ArgsInfosDesc &args_info_desc, const ArgsDesc &args_desc,
+            const size_t total_size);
   ge::Status InitIoArgsInfo(const ArgsInfosDesc &args_info_desc, const ComputeNodeDesc &node_desc);
   ge::Status InitHostInputInfoByDynamicIo();
 
@@ -385,6 +389,7 @@ struct RtKernelLaunchArgsEx {
   size_t host_input_data_size_;
   size_t back_fill_secondary_addr_num_;  // 需要回刷的地址数量
   size_t merged_copy_size_;   // 需要合并拷贝的动态TensorList
+  size_t total_size_;
   uint8_t data[8]; // data layout: | IoArgsInfo::io_arg_data_ | rtArgsEx_t::args
 };
 static_assert(std::is_standard_layout<RtKernelLaunchArgsEx>::value, "The class RtKernelLaunchArgsEx must be a POD");

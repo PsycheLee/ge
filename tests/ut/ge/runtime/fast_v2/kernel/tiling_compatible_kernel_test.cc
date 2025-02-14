@@ -19,6 +19,7 @@
 #include "graph/utils/op_desc_utils.h"
 #include "graph/buffer.h"
 #include "graph_builder/bg_compatible_utils.h"
+#include "common/tiling_fwk_data_helper.h"
 
 namespace gert {
 namespace kernel {
@@ -53,10 +54,14 @@ struct TilingCompatibleKernelTest : public testing::Test {
     tiling = KernelRegistry::GetInstance().FindKernelFuncs("Tiling");
     tilingParse = KernelRegistry::GetInstance().FindKernelFuncs("TilingParse");
     findTilingFunc = KernelRegistry::GetInstance().FindKernelFuncs("FindTilingFunc");
+    fake_launch_arg_holder = CreateLaunchArg();
+    fake_launch_arg = reinterpret_cast<RtKernelLaunchArgsEx *>(fake_launch_arg_holder.get());
   }
   const KernelRegistry::KernelFuncs *tiling;
   const KernelRegistry::KernelFuncs *tilingParse;
   const KernelRegistry::KernelFuncs *findTilingFunc;
+  std::unique_ptr<uint8_t[]> fake_launch_arg_holder;
+  RtKernelLaunchArgsEx *fake_launch_arg;
 
   void RunTilingAndCheck(V3TilingFunc func, TilingChecker checker) {
     StorageShape input_shape{{1, 2, 2, 256}, {1, 2, 2, 256}};
@@ -76,21 +81,18 @@ struct TilingCompatibleKernelTest : public testing::Test {
     auto ws_size = reinterpret_cast<ContinuousVector *>(workspace_size_holder.get());
 
     // auto run_context = BuildKernelRunContext(6, 5);
-    auto param = gert::TilingData::CreateCap(2048);
-    std::string op_compile_info_json = "{}";
     uint64_t tiling_version = static_cast<uint64_t>(kernel::TilingVersion::kV3);
     static int x = 1024;
     void *info = &x;
-    kernel::TilingFwkData fwk_data = {.tiling_func = reinterpret_cast<void*>(func)};
+    kernel::TilingFwkData fwk_data = {.tiling_func = reinterpret_cast<void *>(func), .launch_arg = fake_launch_arg};
     auto run_context = KernelRunContextFaker()
                            .NodeIoNum(1, 1)
-                           .KernelIONum(6, TilingContext::kOutputNum)
+                           .KernelIONum(6, static_cast<size_t>(kernel::TilingExOutputIndex::kNum))
                            .Inputs({&op, info, (void *)tiling_version, &fwk_data, &input_shape, &output_shape})
                            .IrInputNum(1)
                            .NodeInputTd(0, ge::DT_FLOAT16, ge::FORMAT_NCHW, ge::FORMAT_NCHW)
                            .NodeOutputTd(0, ge::DT_FLOAT16, ge::FORMAT_NCHW, ge::FORMAT_NCHW)
                            .Build();
-    run_context.GetContext<KernelContext>()->GetOutput(TilingContext::kOutputTilingData)->Set(param.get(), nullptr);
     run_context.GetContext<KernelContext>()->GetOutput(TilingContext::kOutputWorkspace)->Set(ws_size, nullptr);
 
     auto tiling_func_v1 = KernelRegistry::GetInstance().FindKernelFuncs("CompatibleTiling");
@@ -121,10 +123,10 @@ struct TilingCompatibleKernelTest : public testing::Test {
     static int x = 1024;
     void *info = &x;
 
-    kernel::TilingFwkData fwk_data = {.tiling_func = reinterpret_cast<void *>(func)};
+    kernel::TilingFwkData fwk_data = {.tiling_func = reinterpret_cast<void *>(func), .launch_arg = fake_launch_arg};
     auto run_context = KernelRunContextFaker()
                            .NodeIoNum(1, 1)
-                           .KernelIONum(6, TilingContext::kOutputNum + 1)
+                           .KernelIONum(6, static_cast<size_t>(kernel::TilingExOutputIndex::kNum) + 1)
                            .Inputs({&op, info, (void *)tiling_version, &fwk_data, &input_shape, &output_shape})
                            .IrInputNum(1)
                            .NodeInputTd(0, ge::DT_FLOAT16, ge::FORMAT_NCHW, ge::FORMAT_NCHW)
@@ -348,23 +350,20 @@ TEST_F(TilingCompatibleKernelTest, test_tiling_func_v4_success) {
   auto ws_size = reinterpret_cast<ContinuousVector *>(workspace_size_holder.get());
 
   // auto run_context = BuildKernelRunContext(6, 5);
-  auto param = gert::TilingData::CreateCap(2048);
-  std::string op_compile_info_json = "{}";
   uint64_t tiling_version = static_cast<uint64_t>(kernel::TilingVersion::kV4);
   optiling::CompileInfoPtr info = std::make_shared<StubCompileInfoJson>("testStubOpParseFuncV4");
-  kernel::TilingFwkData fwk_data = {.tiling_func = reinterpret_cast<void *>(StubOpTilingFuncV4OnRun)};
+  kernel::TilingFwkData fwk_data = {.tiling_func = reinterpret_cast<void *>(StubOpTilingFuncV4OnRun),
+                                    .launch_arg = fake_launch_arg};
   // build context inputs
-
   auto run_context =
       gert::KernelRunContextFaker()
           .NodeIoNum(1, 1)
-          .KernelIONum(6, TilingContext::kOutputNum)
+          .KernelIONum(6, static_cast<size_t>(kernel::TilingExOutputIndex::kNum))
           .Inputs({&op, &info, (void *)tiling_version, &fwk_data, &input_shape, &output_shape})
           .IrInputNum(1)
           .NodeInputTd(0, ge::DT_FLOAT16, ge::FORMAT_NCHW, ge::FORMAT_NCHW)
           .NodeOutputTd(0, ge::DT_FLOAT16, ge::FORMAT_NCHW, ge::FORMAT_NCHW)
           .Build();
-  run_context.GetContext<KernelContext>()->GetOutput(TilingContext::kOutputTilingData)->Set(param.get(), nullptr);
   run_context.GetContext<KernelContext>()->GetOutput(TilingContext::kOutputWorkspace)->Set(ws_size, nullptr);
 
   auto tiling_func_v1 = KernelRegistry::GetInstance().FindKernelFuncs("CompatibleTiling");
@@ -408,13 +407,17 @@ TEST_F(TilingCompatibleKernelTest, Tiling_Failed_WhenFuncFailed) {
 TEST_F(TilingCompatibleKernelTest, FallibleTiling_ReturnSuccess_WhenTilingFuncFailed) {
   RunFallibleTilingAndCheck(FailedOpTilingFuncV3, [&](ge::graphStatus result, KernelContext *context) {
     ASSERT_EQ(result, ge::GRAPH_SUCCESS);
-    ASSERT_EQ(*context->GetOutputPointer<uint32_t>(TilingContext::kOutputNum), 1);
+    ASSERT_EQ(
+        *context->GetOutputPointer<uint32_t>(static_cast<size_t>(kernel::FallibleTilingExOutputIndex::kTilingStatus)),
+        1);
   });
 }
 TEST_F(TilingCompatibleKernelTest, FallibleTiling_ReturnSuccess_WhenTilingFuncSuccess) {
   RunFallibleTilingAndCheck(StubOpTilingFuncV3, [&](ge::graphStatus result, KernelContext *context) {
     ASSERT_EQ(result, ge::GRAPH_SUCCESS);
-    ASSERT_EQ(*context->GetOutputPointer<uint32_t>(TilingContext::kOutputNum), 0);
+    ASSERT_EQ(
+        *context->GetOutputPointer<uint32_t>(static_cast<size_t>(kernel::FallibleTilingExOutputIndex::kTilingStatus)),
+        0);
   });
 }
 }  // namespace gert

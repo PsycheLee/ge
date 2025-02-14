@@ -1500,12 +1500,12 @@ TEST_F(GeApiTest, RunGraphAsync_RunCustomPass_AfterInferShape_Success) {
       .Stage(CustomPassStage::kAfterInferShape);
   GertRuntimeStub runtime_stub;
   const char_t *kKeyLog = "Run custom pass [TestCustomPassAfterInferShape] success";
-  const char_t *kKeyStageLog = "Starting custom pass [TestCustomPassAfterInferShape] in stage [1]";
+  const char_t *kKeyStageLog = "Starting custom pass [TestCustomPassAfterInferShape] in stage [AfterInferShape]";
 
   REGISTER_CUSTOM_PASS("TestCustomPassBeforeInferShape")
       .CustomPassFn([](ge::GraphPtr &graph, CustomPassContext &context) -> Status { return SUCCESS; });
   const char_t *kKeyLog1 = "Run custom pass [TestCustomPassBeforeInferShape] success";
-  const char_t *kKeyStageLog1 = "Starting custom pass [TestCustomPassBeforeInferShape] in stage [0]";
+  const char_t *kKeyStageLog1 = "Starting custom pass [TestCustomPassBeforeInferShape] in stage [BeforeInferShape]";
 
   auto add1 = OP_CFG(ADD).TensorDesc(FORMAT_NCHW, DT_FLOAT, {1, 1, 224, 224});
   auto data1 = OP_CFG(DATA).TensorDesc(FORMAT_NCHW, DT_FLOAT, {1, 1, 224, 224});

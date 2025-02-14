@@ -73,17 +73,16 @@ LowerResult LoweringOpTiling(const ge::NodePtr &node, const LowerInput &lower_in
   bg::ValueHolder::GetCurrentFrame()->SetCurrentComputeNode(tiling_node);
   auto output_shapes = bg::InferStorageShape(tiling_node, lower_input.input_shapes, *(lower_input.global_data));
   auto platform_info = bg::AppendCoreTypeToPlatform(node, lower_input.global_data);
-  auto tiling_ret =
-      bg::Tiling(tiling_node, lower_input.input_shapes, output_shapes, platform_info, *(lower_input.global_data));
-  tiling_ret[TilingContext::kOutputTilingData]->RefFrom(
-      launch_arg[static_cast<size_t>(AllocLaunchArgOutputs::kTilingDataBase)]);
+  auto tiling_ret = bg::Tiling(
+      tiling_node, lower_input.input_shapes, output_shapes,
+      {platform_info, *(lower_input.global_data), launch_arg[static_cast<size_t>(AllocLaunchArgOutputs::kRtArg)]});
   bg::ValueHolder::GetCurrentFrame()->SetCurrentComputeNode(current_node);
 
   lower_ret.out_shapes = bg::ValueHolder::CreateDataOutput("BuildOpTilingOutputShape", tiling_ret, kOpTilingOutputSize);
   const int64_t logic_stream_id = op_desc->GetStreamId();
   auto stream_id_holder = bg::ValueHolder::CreateConst(&logic_stream_id, sizeof(logic_stream_id));
   GE_ASSERT_TRUE(IsValidHolder(stream_id_holder));
-  // 此处保证tiling_ret最后一个元素是gert_allocator
+  // 此处保证tiling_ret最后一个元素是stream_id
   tiling_ret.emplace_back(stream_id_holder);
   lower_ret.out_addrs = bg::DevMemValueHolder::CreateDataOutput("BuildOpTilingUnmanagedTensorData", tiling_ret,
                                                                 kOpTilingOutputSize, logic_stream_id);

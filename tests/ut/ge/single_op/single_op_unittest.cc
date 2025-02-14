@@ -28,6 +28,7 @@
 #include "framework/runtime/mem_allocator.h"
 #include "macro_utils/dt_public_unscope.h"
 #include "framework/ge_runtime_stub/include/faker/fake_allocator.h"
+#include "depends/profiler/src/dump_stub.h"
 
 using namespace std;
 using namespace ge;
@@ -737,7 +738,7 @@ TEST_F(UtestSingleOp, test_UpdateArgTable) {
 
   tbe_task->arg_size_ = 16;
   EXPECT_NE(tbe_task->UpdateArgTable(param), ACL_ERROR_GE_INTERNAL_ERROR);   // ??
-  
+
   delete tbe_task;
 }
 
@@ -1237,22 +1238,35 @@ TEST_F(UtestSingleOp, TbeTask_SaveExceptionDumpInfo_EnableExceptionDump) {
   param.runtime_param.mem_size = 1000;
   task->UpdateArgTable(param);
   gert::GlobalDumper::GetInstance()->MutableExceptionDumper()->Clear();
-  gert::GlobalDumper::GetInstance()->SetEnableFlags(gert::BuiltInSubscriberUtil::EnableBit<gert::DumpType>(gert::DumpType::kExceptionDump));
+  ge::DumpStub::GetInstance().ClearOpInfos();
+  ge::DumpStub::GetInstance().SetFuncRet("AdumpAddExceptionOperatorInfo", -1);
+  ge::diagnoseSwitch::EnableExceptionDump();
   dlog_setlevel(GE_MODULE_NAME, DLOG_INFO, 1);
   EXPECT_EQ(task->SaveExceptionDumpInfo(), SUCCESS);
+
+  // dynamic op, no op_desc saved
   auto op_desc_info = gert::GlobalDumper::GetInstance()->MutableExceptionDumper()->op_desc_info_;
-  EXPECT_EQ(op_desc_info[0].args, reinterpret_cast<uintptr_t>(task->args_ex_.args));
+  EXPECT_EQ(op_desc_info.size(), 0U);
+
+  // args check
+  const auto &op_info = DumpStub::GetInstance().GetOpInfos()[0];
+  EXPECT_EQ(AdxGetAdditionalInfo(op_info, "is_host_args"), "true");
+
+  // io addr check
   uintptr_t *arg_base = nullptr;
   size_t arg_num = 0UL;
   task->GetIoAddr(arg_base, arg_num);
-  EXPECT_EQ(op_desc_info[0].input_addrs[0], reinterpret_cast<void *>(*arg_base));
+  EXPECT_EQ(op_info.tensorInfos[0].tensor->GetAddr(), reinterpret_cast<void *>(*arg_base));
   ++arg_base;
-  EXPECT_EQ(op_desc_info[0].input_addrs[1], reinterpret_cast<void *>(*arg_base));
+  EXPECT_EQ(op_info.tensorInfos[1].tensor->GetAddr(), reinterpret_cast<void *>(*arg_base));
   ++arg_base;
-  EXPECT_EQ(op_desc_info[0].output_addrs[0], reinterpret_cast<void *>(*arg_base));
-  EXPECT_TRUE(op_desc_info[0].args_before_execute.find("args before execute:") != std::string::npos);
+  EXPECT_EQ(op_info.tensorInfos[2].tensor->GetAddr(), reinterpret_cast<void *>(*arg_base));
+
   delete task;
   dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
+  DumpStub::GetInstance().ClearOpInfos();
+  ge::DumpStub::GetInstance().ClearFuncRet();
+  ge::diagnoseSwitch::DisableDumper();
 }
 
 TEST_F(UtestSingleOp, AiCpuTask_SaveExceptionDumpInfo_EnableExceptionDump) {
@@ -1281,27 +1295,39 @@ TEST_F(UtestSingleOp, AiCpuTask_SaveExceptionDumpInfo_EnableExceptionDump) {
   task->io_addr_host_.push_back(ptr3);
   task->io_addr_host_.push_back(ptr4);
 
+  ge::DumpStub::GetInstance().ClearOpInfos();
   gert::GlobalDumper::GetInstance()->MutableExceptionDumper()->Clear();
-  gert::GlobalDumper::GetInstance()->SetEnableFlags(gert::BuiltInSubscriberUtil::EnableBit<gert::DumpType>(gert::DumpType::kExceptionDump));
+  ge::diagnoseSwitch::EnableExceptionDump();
   dlog_setlevel(GE_MODULE_NAME, DLOG_INFO, 1);
   EXPECT_EQ(task->SaveExceptionDumpInfo(), SUCCESS);
+
+  // dynamic op, no op_desc saved
   auto op_desc_info = gert::GlobalDumper::GetInstance()->MutableExceptionDumper()->op_desc_info_;
-  EXPECT_EQ(op_desc_info[0].args, reinterpret_cast<uintptr_t>(task->args_));
+  EXPECT_EQ(op_desc_info.size(), 0U);
+
+  // args check
+  const auto &op_info = DumpStub::GetInstance().GetOpInfos()[0];
+  EXPECT_EQ(AdxGetAdditionalInfo(op_info, "is_host_args"), "true");
+
+  // io addr check
   uintptr_t *arg_base = nullptr;
   size_t arg_num = 0UL;
   task->GetIoAddr(arg_base, arg_num);
-  EXPECT_EQ(op_desc_info[0].input_addrs[0], reinterpret_cast<void *>(*arg_base));
+  EXPECT_EQ(op_info.tensorInfos[0].tensor->GetAddr(), reinterpret_cast<void *>(*arg_base));
   ++arg_base;
-  EXPECT_EQ(op_desc_info[0].input_addrs[1], reinterpret_cast<void *>(*arg_base));
+  EXPECT_EQ(op_info.tensorInfos[1].tensor->GetAddr(), reinterpret_cast<void *>(*arg_base));
   ++arg_base;
-  EXPECT_EQ(op_desc_info[0].output_addrs[0], reinterpret_cast<void *>(*arg_base));
-  EXPECT_TRUE(op_desc_info[0].args_before_execute.find("args before execute") != std::string::npos);
+  EXPECT_EQ(op_info.tensorInfos[2].tensor->GetAddr(), reinterpret_cast<void *>(*arg_base));
+
   delete[] ptr1;
   delete[] ptr2;
   delete[] ptr3;
   delete[] ptr4;
   delete task;
+
   dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
+  DumpStub::GetInstance().ClearOpInfos();
+  ge::diagnoseSwitch::DisableDumper();
 }
 
 TEST_F(UtestSingleOp, SingleOp_MallocMemAndFreeOk_WithExternalAllocator) {

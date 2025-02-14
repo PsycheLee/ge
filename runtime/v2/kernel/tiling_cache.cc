@@ -15,17 +15,26 @@
 
 namespace {
 // should ensure buf is not null
-size_t InnerHashFunc(const uint8_t *buf, const size_t len) {
+size_t InnerHashFunc(const uint8_t *const buf, const size_t len) {
+  constexpr size_t block_len = sizeof(int64_t);
+  const auto *block_ptr = static_cast<const int64_t *>(static_cast<const void *>(&buf[0]));
+  const size_t num_block = len / block_len;
   size_t seed = ge::HashUtils::MultiHash();
-  for (size_t i = 0; i < len; i++) {
-    seed = ge::HashUtils::HashCombine(seed, buf[i]);
+  for (size_t i = 0; i < num_block; i++) {
+    seed = ge::HashUtils::HashCombine(seed, block_ptr[i]);
+  }
+  // process tail block, because the size of a block is 8
+  const auto *tail_block = &(buf[num_block * block_len]);
+  const size_t tail_len = static_cast<uint64_t>(len) & (block_len - 1);
+  for (size_t i = 0; i < tail_len; i++) {
+    seed = ge::HashUtils::HashCombine(seed, tail_block[i]);
   }
   return seed;
 }
 }  // namespace
 
 namespace gert {
-const ge::char_t HashBuffer::sep_ = ',';
+const int64_t HashBuffer::sep_ = 0x2323232323232323;
 thread_local HashBuffer* HashBuffer::occupier_ = nullptr;
 thread_local size_t HashBuffer::offset_ = 0UL;
 thread_local uint8_t HashBuffer::hash_buf_[kMaxHashBufSize];
@@ -57,14 +66,8 @@ void HashBuffer::AddParamToBuf(const Shape &shape) {
 }
 
 void HashBuffer::AddStorageShapeToBuf(const Shape &shape, const size_t &dim_num) {
-  for (size_t i = 0; i < dim_num; i++) {
-    const int64_t dim = shape.GetDim(i);
-    const auto ret = memcpy_s(&hash_buf_[offset_], kMaxHashBufSize - offset_, &dim, sizeof(int64_t));
-    if (ret != EOK) {
-      GELOGW("Failed to add param to hash buffer, offset %zu, size %zu", offset_, sizeof(int64_t));
-      offset_ = kInvalidHashBufOffset;
-      return;
-    }
+  for (size_t i = 0; i < dim_num; ++i) {
+    *static_cast<int64_t *>(static_cast<void *>(&hash_buf_[offset_])) = shape.GetDim(i);
     offset_ += sizeof(int64_t);
   }
   AddSeparator();
@@ -98,19 +101,16 @@ void HashBuffer::AddParamToBuf(const Tensor &tensor) {
 }
 
 TilingCacheKey HashBuffer::GetTilingCacheKey() const {
-  if (occupier_ != this) {
-    return {nullptr, 0};
-  }
-  return {hash_buf_, offset_};
+  return (occupier_ == this) ? TilingCacheKey{hash_buf_, offset_} : TilingCacheKey{nullptr, 0};
 }
 
 void HashBuffer::AddSeparator() {
-  if (offset_ + 1 > kMaxHashBufSize) {
+  if (offset_ + sizeof(sep_) > kMaxHashBufSize) {
     offset_ = kInvalidHashBufOffset;
     return;
   }
-  hash_buf_[offset_] = sep_;
-  ++offset_;
+  *static_cast<int64_t *>(static_cast<void *>(&hash_buf_[offset_])) = sep_;
+  offset_ += sizeof(sep_);
 }
 
 bool TilingCacheKey::IsValid() const {
@@ -213,9 +213,9 @@ bool TilingCacheUtils::IsTilingCacheEnabled() {
   return false;
 }
 
-// 值依赖的算子暂时不支持Tiling缓存
-bool TilingCacheUtils::IsOpSupportTilingCache(const ge::NodePtr &node, LoweringGlobalData &global_data, size_t &data_dependency) {
-  if (!TilingCacheUtils::IsTilingCacheEnabled()) {
+bool TilingCacheUtils::IsOpSupportTilingCache(const ge::NodePtr &node, LoweringGlobalData &global_data,
+                                              size_t &data_dependency) {
+  if (!IsTilingCacheEnabled()) {
     return false;
   }
   data_dependency = 0U;

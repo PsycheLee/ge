@@ -217,6 +217,7 @@ TEST_F(EquivalentDataEdgesUT, MultiGraphs) {
        ge::ExecuteGraphUtils::FindNodeFromAllNodes(root_graph.get(), "Main")->GetExtendInfo()->GetInputSymbol(0U)});
 }
 
+/* TilingData和LaunchArgs不再使用RefFrom输出, 替换为图上连边的表达
 TEST_F(EquivalentDataEdgesUT, RefOk) {
   // todo这里用了端到端用例构造ref场景，后面考虑换成手动构造，保证用例的稳定性
   auto compute_graph = ShareGraph::BuildSingleNodeGraph();
@@ -261,6 +262,7 @@ TEST_F(EquivalentDataEdgesUT, RefOk) {
                    launch_node->GetExtendInfo()->GetOutputSymbol(0U),
                    optimize_host_inputs_node->GetExtendInfo()->GetOutputSymbol(0U)});
 }
+*/
 
 TEST_F(EquivalentDataEdgesUT, InnerDataLinkToNetOutput) {
   bg::ValueHolder::PushGraphFrame();

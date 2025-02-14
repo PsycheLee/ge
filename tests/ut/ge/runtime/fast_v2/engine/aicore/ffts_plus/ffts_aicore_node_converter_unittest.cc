@@ -1065,7 +1065,7 @@ TEST_F(FFTSAicoreNodeConverterUT, ConstructUbFusionNodeInferShapeOk) {
 
   auto exe_graph = conv_ret.out_addrs[0]->GetFastNode()->GetExtendInfo()->GetOwnerGraphBarePtr();
   ASSERT_NE(exe_graph, nullptr);
-  auto conv_tiling = ge::ExecuteGraphUtils::FindFirstNodeMatchType(exe_graph, "Tiling");
+  auto conv_tiling = ge::ExecuteGraphUtils::FindFirstNodeMatchType(exe_graph, "TilingLegacy");
   ASSERT_NE(conv_tiling, nullptr);
   auto relu_infershape = conv_tiling->GetInDataNodes().at(1);
   // check relu infershape as input of conv_tiling.

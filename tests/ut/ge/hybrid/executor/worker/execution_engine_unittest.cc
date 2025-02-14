@@ -21,6 +21,7 @@
 #include "hybrid/executor/subgraph_executor.h"
 #include "common/profiling/profiling_properties.h"
 #include "common/dump/dump_manager.h"
+#include "depends/profiler/src/dump_stub.h"
 
 using namespace std;
 using namespace testing;
@@ -212,12 +213,15 @@ TEST_F(UtestExecutionEngine, NodeDoneCallback_SaveDumpOpInfo) {
 
   unsetenv(kEnvRecordPath);
 
+  ge::DumpStub::GetInstance().ClearOpInfos();
   NodeDoneCallback node_done_callback(&execution_context, node_state->GetTaskContext());
   node_done_callback.context_->execution_context_->dump_properties.model_dump_properties_map_.clear();
   node_done_callback.context_->execution_context_->dump_properties.AddPropertyValue(DUMP_ALL_MODEL, {});
   EXPECT_EQ(node_done_callback.SaveDumpOpInfo(), SUCCESS);
-  const auto op_info = node_done_callback.graph_context_->exception_dumper.MutableOpDescInfo(0, 0);
-  ASSERT_NE(op_info, nullptr);
-  EXPECT_EQ(op_info->op_name, "Add");
+
+  ASSERT_NE(ge::DumpStub::GetInstance().GetOpInfos().size(), 0U);
+  const auto &op_info = ge::DumpStub::GetInstance().GetOpInfos()[0];
+  EXPECT_EQ(op_info.opName, "Add");
+  ge::DumpStub::GetInstance().ClearOpInfos();
   DumpManager::GetInstance().Finalize();
 }

@@ -268,7 +268,8 @@ struct AiKernelLaunchContext {
   }
 
   KernelContext *WithFlag(uint64_t block_dim = 1) {
-    size_t in_num = 9 + io_num + io_num;
+    constexpr auto fixed_input_num = static_cast<size_t>(kernel::WithArgs::kIoAddrs);
+    size_t in_num = fixed_input_num + io_num + io_num;
     if (is_mix_vec) {
       in_num += 4;
       t_block_dim = block_dim;
@@ -280,19 +281,18 @@ struct AiKernelLaunchContext {
     }
     for (size_t i = 0; i < io_num; i++) {
       tensor_datas[i] = {tensor_addr, 0U, kTensorPlacementEnd, -1};
-      context.value_holder[i + 9].Set(&tensor_datas[i], nullptr);
-      context.value_holder[i + 9 + io_num].Set(&store_shape, nullptr);
+      context.value_holder[i + fixed_input_num].Set(&tensor_datas[i], nullptr);
+      context.value_holder[i + fixed_input_num + io_num].Set(&store_shape, nullptr);
     }
-    context.value_holder[in_num].Set(launch_args.get(), nullptr);
     if (is_mix_vec) {
       mix_args.mix_type = kernel::MixType::MIX_AICORE;
       mix_args.all_core_num = 15;
       mix_args.ai_core_num = 8;
       mix_args.vec_core_num = 7;
-      context.value_holder[9 + io_num + io_num + 0].Set(&mix_args, nullptr);
-      context.value_holder[9 + io_num + io_num + 1].Set(sub_stream, nullptr);
-      context.value_holder[9 + io_num + io_num + 2].Set(rt_notify1, nullptr);
-      context.value_holder[9 + io_num + io_num + 3].Set(rt_notify2, nullptr);
+      context.value_holder[fixed_input_num + io_num + io_num + 0].Set(&mix_args, nullptr);
+      context.value_holder[fixed_input_num + io_num + io_num + 1].Set(sub_stream, nullptr);
+      context.value_holder[fixed_input_num + io_num + io_num + 2].Set(rt_notify1, nullptr);
+      context.value_holder[fixed_input_num + io_num + io_num + 3].Set(rt_notify2, nullptr);
     }
     return context;
   }
@@ -330,51 +330,54 @@ struct AiKernelLaunchContext {
   }
 
   KernelContext *WithHandle(uint64_t block_dim = 1) {
-    size_t in_num = 11 + io_num + io_num;
+    constexpr auto fixed_input_num = static_cast<size_t>(kernel::WithHandle::kIoAddrs);
+    size_t in_num = fixed_input_num + io_num + io_num;
     if (is_mix_vec) {
       in_num += 4;
       t_block_dim = block_dim;
     }
     context = BuildKernelRunContext(in_num, 1);
     InitCommonInput(io_num);
-    context.value_holder[9].Set(reinterpret_cast<void *>(dev_fun), nullptr);
-    context.value_holder[10].Set(const_cast<char *>(node_info.c_str()), nullptr);
+    context.value_holder[static_cast<size_t>(kernel::WithHandle::kTilingKey)].Set(reinterpret_cast<void *>(dev_fun),
+                                                                                  nullptr);
+    context.value_holder[static_cast<size_t>(kernel::WithHandle::kNodeInfo)].Set(const_cast<char *>(node_info.c_str()),
+                                                                                 nullptr);
     if (io_num > MAX_IO_NUM) {
       return context;
     }
     for (size_t i = 0; i < io_num; i++) {
       tensor_datas[i] = {tensor_addr, 0U, kTensorPlacementEnd, -1};
-      context.value_holder[i + 11].Set(reinterpret_cast<void *>(&tensor_datas[i]), nullptr);
-      context.value_holder[i + 11 + io_num].Set(&store_shape, nullptr);
+      context.value_holder[i + fixed_input_num].Set(reinterpret_cast<void *>(&tensor_datas[i]), nullptr);
+      context.value_holder[i + fixed_input_num + io_num].Set(&store_shape, nullptr);
     }
-    context.value_holder[in_num].Set(launch_args.get(), nullptr);
     if (is_mix_vec) {
       mix_args.mix_type = kernel::MixType::MIX_VECTOR_CORE;
       mix_args.all_core_num = 15;
       mix_args.ai_core_num = 8;
       mix_args.vec_core_num = 7;
-      context.value_holder[11 + io_num + io_num + 0].Set(&mix_args, nullptr);
-      context.value_holder[11 + io_num + io_num + 1].Set(sub_stream, nullptr);
-      context.value_holder[11 + io_num + io_num + 2].Set(rt_notify1, nullptr);
-      context.value_holder[11 + io_num + io_num + 3].Set(rt_notify2, nullptr);
+      context.value_holder[fixed_input_num + io_num + io_num + 0].Set(&mix_args, nullptr);
+      context.value_holder[fixed_input_num + io_num + io_num + 1].Set(sub_stream, nullptr);
+      context.value_holder[fixed_input_num + io_num + io_num + 2].Set(rt_notify1, nullptr);
+      context.value_holder[fixed_input_num + io_num + io_num + 3].Set(rt_notify2, nullptr);
     }
     return context;
   }
 
   KernelContext *WithAtomicFlag() {
-    context = BuildKernelRunContext(10 + output_num_ + 1, 1);
+    constexpr auto fixed_input_num = static_cast<size_t>(kernel::WithAtomic::kIoAddrs);
+    context = BuildKernelRunContext(fixed_input_num + output_num_ + 1, 1);
     InitCommonInput(output_num_);
-    context.value_holder[9].Set(reinterpret_cast<void *>(clean_ws_index.get()), nullptr);
+    context.value_holder[static_cast<size_t>(kernel::WithAtomic::kWorkspaceIndex)].Set(
+        reinterpret_cast<void *>(clean_ws_index.get()), nullptr);
     if (output_num_ > MAX_IO_NUM) {
       return context;
     }
     for (size_t i = 0; i < output_num_; i++) {
       tensor_datas[i] = {tensor_addr, 0U, kTensorPlacementEnd, -1};
-      context.value_holder[10 + i].Set(reinterpret_cast<void *>(&tensor_datas[i]), nullptr);
+      context.value_holder[fixed_input_num + i].Set(reinterpret_cast<void *>(&tensor_datas[i]), nullptr);
     }
 
-    context.value_holder[10 + output_num_].Set(clean_work_space.get(), nullptr);
-    context.value_holder[10 + output_num_ + 1].Set(launch_args.get(), nullptr);
+    context.value_holder[fixed_input_num + output_num_].Set(clean_work_space.get(), nullptr);
     return context;
   }
 
@@ -388,6 +391,7 @@ struct AiKernelLaunchContext {
     context.value_holder[6].Set(reinterpret_cast<void *>(add_num), nullptr);
     context.value_holder[7].Set(reinterpret_cast<void *>(schem), nullptr);
     context.value_holder[8].Set(reinterpret_cast<void *>(&dfx_arg), nullptr);
+    context.value_holder[9].Set(reinterpret_cast<void *>(launch_args.get()), nullptr);
   }
 
   gert::memory::CachingMemAllocator stub_allocator{0, 1};
@@ -398,8 +402,8 @@ struct AiKernelLaunchContext {
 
   uint64_t t_block_dim;
   uint64_t schem;
-  gert::DfxExeArg dfx_arg;
   uint64_t dev_fun;
+  gert::DfxExeArg dfx_arg;
   uint64_t io_num;
   uint64_t output_num_;
   rtTaskCfgInfo_t cfg;
@@ -419,9 +423,9 @@ struct AiKernelLaunchContext {
   std::unique_ptr<uint8_t[]> launch_args;
   std::unique_ptr<uint8_t[]> clean_ws_index;
   kernel::MixCoreArgs mix_args;
-  rtStream_t sub_stream = reinterpret_cast<void *>(0x13);
-  rtNotify_t rt_notify1 = reinterpret_cast<void *>(0x13);
-  rtNotify_t rt_notify2 = reinterpret_cast<void *>(0x13);
+  rtStream_t sub_stream = reinterpret_cast<void *>(0x11);
+  rtNotify_t rt_notify1 = reinterpret_cast<void *>(0x11);
+  rtNotify_t rt_notify2 = reinterpret_cast<void *>(0x11);
 };
 
 TEST_F(AiKernelLaunchUT, test_ai_AiCoreLaunchKernelWithHandle_run_success) {

@@ -172,7 +172,7 @@ std::vector<bg::ValueHolderPtr> FFTSTiling(const ge::NodePtr &node, const FFTSLo
   inputs.emplace_back(thread_ret[static_cast<size_t>(kernel::ThreadOutKey::OUT_SHAPES)]);
   inputs.emplace_back(thread_ret[static_cast<size_t>(kernel::ThreadOutKey::ORI_OUT_SHAPES)]);
   auto out_shapes = bg::ValueHolder::CreateDataOutput("UpdateFFTSTilingShape", inputs, output_size);
-  auto tiling_ret = bg::Tiling(node, in_shapes, out_shapes, platform_info, *(lower_input.global_data));
+  auto tiling_ret = bg::TilingLegacy(node, in_shapes, out_shapes, platform_info, *(lower_input.global_data));
   CHECK_HOLDERS_ALL_OK_RET(tiling_ret, static_cast<size_t>(TilingContext::kOutputNum), return {});
   bg::ValueHolder::AddDependency(launch_arg[static_cast<size_t>(AllocFFTSArgOutputs::kTilingDataBase)],
                                  tiling_ret[TilingContext::kOutputTilingData]);
@@ -200,7 +200,8 @@ std::vector<bg::ValueHolderPtr> FFTSTiling(const ge::NodePtr &node, const FFTSLo
         inputs_lambda.emplace_back(thread_ret[static_cast<size_t>(kernel::ThreadOutKey::LAST_OUT_SHAPES)]);
         inputs_lambda.emplace_back(thread_ret[static_cast<size_t>(kernel::ThreadOutKey::LAST_ORI_OUT_SHAPES)]);
         auto last_out_shapes = bg::ValueHolder::CreateDataOutput("UpdateFFTSTilingShape", inputs_lambda, output_size);
-        auto tiling_ret_lambda = bg::Tiling(node, last_in_shapes, last_out_shapes, platform_info, *(lower_input.global_data));
+        auto tiling_ret_lambda =
+            bg::TilingLegacy(node, last_in_shapes, last_out_shapes, platform_info, *(lower_input.global_data));
         CHECK_HOLDERS_ALL_OK_RET(tiling_ret_lambda, static_cast<size_t>(TilingContext::kOutputNum), return {});
         bg::ValueHolder::AddDependency(launch_arg[static_cast<size_t>(AllocFFTSArgOutputs::kTailTilingDataBase)],
                                        tiling_ret_lambda[TilingContext::kOutputTilingData]);

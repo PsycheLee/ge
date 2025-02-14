@@ -46,7 +46,7 @@ class HashBuffer {
   static void AddSeparator();
 
  private:
-  static const ge::char_t sep_;
+  static const int64_t sep_;
   thread_local static HashBuffer *occupier_;
   thread_local static size_t offset_;
   thread_local static uint8_t hash_buf_[kMaxHashBufSize];
@@ -59,7 +59,7 @@ struct TilingCacheValue {
   uint64_t block_dim;
   uint64_t tiling_key;
   std::unique_ptr<uint8_t[]> workspace_sizes_holder;
-  std::unique_ptr<uint8_t[]> tiling_data_holder;
+  std::unique_ptr<uint8_t[]> launch_arg_holder;
 };
 
 class TilingCache {

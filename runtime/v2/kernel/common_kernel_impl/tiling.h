@@ -16,7 +16,9 @@
 #include "exe_graph/runtime/dfx_info_filler.h"
 #include "graph/fast_graph/fast_node.h"
 #include "register/op_impl_kernel_registry.h"
+#include "register/op_tiling_registry.h"
 #include "kernel/tiling_cache.h"
+#include "engine/aicore/launch_kernel/rt_kernel_launch_args_ex.h"
 
 namespace gert {
 namespace kernel {
@@ -27,6 +29,12 @@ ge::graphStatus FallibleTiling(KernelContext *context);
 ge::graphStatus TilingAppendWorkspace(KernelContext *context);
 ge::graphStatus TilingAppendMemCheck(KernelContext *context);
 ge::graphStatus FillTilingInfo(const KernelContext *context, ExceptionDumpInfoWrapper &wrapper);
+std::vector<std::string> PrintTilingData(const KernelContext *context);
+ge::graphStatus RefreshOutputAddr(KernelContext *context, RtKernelLaunchArgsEx *launch_arg);
+ge::graphStatus AlignWorkspaceSizes(KernelContext *context);
+ge::graphStatus UpdateIOShapeToOp(KernelContext *context, ge::Operator &op);
+ge::graphStatus UpdateTilingOutputsToContext(const optiling::OpRunInfoV2 &op_run_info, KernelContext *context);
+
  /*
  * outputs, find tiling func v1的outputs以如下顺序排列：
  * outputs[0]: tiling-version
@@ -73,8 +81,20 @@ enum class TilingVersion {
   kInvalidVersion
 };
 
+enum class TilingExOutputIndex {
+  kRtArg = TilingContext::kOutputNum,
+  kNum,
+};
+
+enum class FallibleTilingExOutputIndex {
+  kRtArg = TilingContext::kOutputNum,
+  kTilingStatus,
+  kFallibleOutputNum,
+};
+
 enum class TilingFwkDataInput {
   kTilingFunc,
+  kRtArg,
   kNum,
 };
 
@@ -85,7 +105,7 @@ enum class CacheableTilingFwkDataInput {
 // TilingFrameworkDataInput是TilingContext的最后一个输入，后续不对外呈现的输入请在此添加
 struct TilingFwkData {
   void *tiling_func;
-  uint8_t reserved[8];
+  RtKernelLaunchArgsEx *launch_arg;
 };
 
 struct CacheableTilingFwkData {

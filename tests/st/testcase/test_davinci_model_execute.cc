@@ -1626,7 +1626,7 @@ TEST_F(DavinciModelTest, davinci_model_execute_exception_dumpok) {
 
   {
     GeRootModelPtr ge_root_model = MakeShared<GeRootModel>();
-  ge_root_model->Initialize(graph);
+    ge_root_model->Initialize(graph);
     auto flow_root_model = MakeShared<FlowModel>(graph);
     flow_root_model->AddSubModel(ge_root_model);
     ge_root_model->SetSubgraphInstanceNameToModel(graph->GetName(), ge_model);
@@ -1642,8 +1642,6 @@ TEST_F(DavinciModelTest, davinci_model_execute_exception_dumpok) {
     model_executor.StartRunThread();
     EXPECT_EQ(model_executor.LoadGraph(flow_root_model, graph_node), SUCCESS);
     rtExceptionInfo exception_info = {0, 0, 3, 4, 5};
-    auto exception_dumper = *gert::GlobalDumper::GetInstance()->GetInnerExceptionDumpers().begin();
-    exception_dumper->op_desc_info_[0].imply_type = static_cast<uint64_t>(domi::ImplyType::TVM);
     gert::GlobalDumper::GetInstance()->AddExceptionInfo(exception_info);
 
     EXPECT_EQ(model_executor.UnloadGraph(flow_root_model, graph_id), SUCCESS);

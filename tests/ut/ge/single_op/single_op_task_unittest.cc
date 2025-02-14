@@ -35,6 +35,7 @@
 #include "depends/runtime/src/runtime_stub.h"
 #include "common/dump/kernel_tracing_utils.h"
 #include "common/global_variables/diagnose_switch.h"
+#include "depends/profiler/src/dump_stub.h"
 
 using namespace std;
 using namespace testing;
@@ -360,20 +361,19 @@ TEST_F(UtestSingleOpTask, TestSoftSyncExecute_SaveExceptionDumper_WithExceptionD
   stream_resource->allocator_ = &stream_resource->internal_allocator_;
   tbe_task.stream_resource_ = stream_resource.get();
 
+  ge::DumpStub::GetInstance().ClearOpInfos();
   rtStream_t stream;
   ASSERT_EQ(rtStreamCreate(&stream, 0), RT_ERROR_NONE);
 
   EXPECT_EQ(tbe_task.LaunchKernel(stream), 0);
   tbe_task.PostProcess(stream);
-  EXPECT_FALSE(gert::GlobalDumper::GetInstance()->MutableExceptionDumper()->op_desc_info_.empty());
-  EXPECT_EQ(gert::GlobalDumper::GetInstance()->MutableExceptionDumper()->op_desc_info_[0].tiling_key, 666U);
-  std::stringstream ss;
-  ss << "args before execute: ";
-  gert::PrintHex(
-      reinterpret_cast<void **>(tbe_task.args_.get()),
-      gert::GlobalDumper::GetInstance()->MutableExceptionDumper()->op_desc_info_[0].args_size / sizeof(void *), ss);
-  EXPECT_EQ(gert::GlobalDumper::GetInstance()->MutableExceptionDumper()->op_desc_info_[0].args_before_execute,
-            ss.str());
+  EXPECT_FALSE(ge::DumpStub::GetInstance().GetOpInfos().empty());
+  const auto &op_info = ge::DumpStub::GetInstance().GetOpInfos()[0];
+  std::string tiling_key = AdxGetTilingKey(op_info);
+  EXPECT_EQ(tiling_key, "666");
+  EXPECT_EQ(AdxGetAdditionalInfo(op_info, "is_host_args"), "true");
+
+  ge::DumpStub::GetInstance().ClearOpInfos();
   rtStreamDestroy(stream);
   ge::diagnoseSwitch::DisableDumper();
 }

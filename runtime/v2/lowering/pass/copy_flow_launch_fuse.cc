@@ -24,6 +24,8 @@
 #include "common/plugin/ge_util.h"
 #include "common/ge_call_wrapper.h"
 #include "core/builder/node_types.h"
+#include "kernel/common_kernel_impl/tiling.h"
+#include "kernel/common_kernel_impl/copy_flow_launch.h"
 
 namespace gert {
 namespace bg {
@@ -39,11 +41,6 @@ bool IsTargetLaunchNode(const ge::FastNode *const node) {
     }
   }
   return false;
-}
-
-bool IsTilingNode(const char *const node_type) {
-  return (strcmp(node_type, "Tiling") == 0) || (strcmp(node_type, "FallibleTiling") == 0) ||
-         (strcmp(node_type, "CacheableTiling") == 0);
 }
 
 const std::unordered_map<std::string, int32_t> kLaunchKernelNamesToIoAddrIndexes = {
@@ -161,18 +158,19 @@ ge::graphStatus FindCopyNodes(ge::FastNode *const kernel_launch_node, std::vecto
 ge::graphStatus AddInputDesc(const ge::OpDescPtr &op_desc, const std::vector<CopyNode> &copy_nodes) {
   GE_ASSERT_SUCCESS(op_desc->AddInputDesc(ge::GeTensorDesc()));  // CopyFlowLaunchInputs::kInputsNum
   GE_ASSERT_SUCCESS(op_desc->AddInputDesc(ge::GeTensorDesc()));  // CopyFlowLaunchInputs::kInputsIndex
+  GE_ASSERT_SUCCESS(op_desc->AddInputDesc(ge::GeTensorDesc()));  // CopyFlowLaunchInputs::kRtArg from Tiling
 
-  // CopyFlowLaunchInputs::kStream, CopyFlowLaunchInputs::kAllocator
+  // CopyFlowLaunchInputs::kStream, CopyFlowLaunchInputs::kAllocator from MakeSureTensorAtDevice
   const auto src_op_desc = copy_nodes[0].copy_node->GetOpDescBarePtr();
   GE_ASSERT_NOTNULL(src_op_desc);
-  int32_t input_addr_start = static_cast<int32_t>(kernel::MakeSureTensorAtDeviceInputs::kAddrAndLengthStart);
+  const auto input_addr_start = static_cast<int32_t>(kernel::MakeSureTensorAtDeviceInputs::kAddrAndLengthStart);
   for (int32_t i = 0; i < input_addr_start; ++i) {
     auto in_data_edge = copy_nodes[0].copy_node->GetInDataEdgeByIndex(i);
     GE_ASSERT_NOTNULL(in_data_edge);
     GE_ASSERT_SUCCESS(op_desc->AddInputDesc(src_op_desc->GetInputDesc(in_data_edge->dst_input)));
   }
 
-  // kAddrAndLengthStart
+  // CopyFlowLaunchInputs::kAddrAndLengthStart
   for (const auto &proc_node : copy_nodes) {
     auto copy_node = proc_node.copy_node;
     const auto copy_op_desc = copy_node->GetOpDescBarePtr();
@@ -183,8 +181,8 @@ ge::graphStatus AddInputDesc(const ge::OpDescPtr &op_desc, const std::vector<Cop
              copy_node_in_data_size, static_cast<uint32_t>(kernel::MakeSureTensorAtDeviceInputs::kAddrAndLengthStart));
       return ge::GRAPH_FAILED;
     }
-    for (size_t i = input_addr_start; i < copy_node_in_data_size; ++i) {
-      auto in_data_edge = copy_node->GetInDataEdgeByIndex(i);
+    for (uint32_t i = input_addr_start; i < copy_node_in_data_size; ++i) {
+      auto in_data_edge = copy_node->GetInDataEdgeByIndex(static_cast<int32_t>(i));
       GE_ASSERT_NOTNULL(in_data_edge);
       GE_ASSERT_SUCCESS(op_desc->AddInputDesc(copy_op_desc->GetInputDesc(in_data_edge->dst_input)));
     }
@@ -192,21 +190,7 @@ ge::graphStatus AddInputDesc(const ge::OpDescPtr &op_desc, const std::vector<Cop
   return ge::GRAPH_SUCCESS;
 }
 
-ge::graphStatus AddOutputDesc(const ge::OpDescPtr &op_desc, const std::vector<CopyNode> &copy_nodes) {
-  // CopyFlowLaunchOutputs::kRtArg, RefFrom AllocLaunchArgOutputs::kRtArg
-  GE_ASSERT_SUCCESS(op_desc->AddOutputDesc(ge::GeTensorDesc()));
-  auto kernel_launch_node = copy_nodes[0].consumer_launch_node;
-  const auto kernel_launch_op_desc = kernel_launch_node->GetOpDescBarePtr();
-  GE_ASSERT_NOTNULL(kernel_launch_op_desc);
-  std::string src_node_name;
-  int32_t src_index = 0;
-  GE_ASSERT_TRUE(ge::AttrUtils::GetStr(kernel_launch_op_desc->GetOutputDesc(0), kRefFromNode, src_node_name));
-  GE_ASSERT_TRUE(ge::AttrUtils::GetInt(kernel_launch_op_desc->GetOutputDesc(0), kRefFromIndex, src_index));
-  auto td = op_desc->MutableOutputDesc(static_cast<uint32_t>(kernel::CopyFlowLaunchOutputs::kRtArg));
-  GE_ASSERT_NOTNULL(td);
-  GE_ASSERT_TRUE(ge::AttrUtils::SetStr(td, kRefFromNode, src_node_name));
-  GE_ASSERT_TRUE(ge::AttrUtils::SetInt(td, kRefFromIndex, src_index));
-
+ge::graphStatus AddOutputDesc(const ge::OpDescPtr &op_desc, const std::vector<CopyNode> &copy_nodes)  {
   // CopyFlowLaunchOutputs::kAddress
   for (const auto &proc_node : copy_nodes) {
     auto copy_node = proc_node.copy_node;
@@ -227,14 +211,13 @@ ge::FastNode *CreateCopyFlowLaunchNode(ge::ExecuteGraph *const graph, const std:
     return nullptr;
   }
 
-  // a copy node may has multi launch node consumer
+  // a copy node may have multiple launch node consumer
   // copy flow launch node should flow launch node, so name it by launch node name
   std::string fused_node_name = "CopyFlowLaunch_To_" + copy_nodes[0].consumer_launch_node->GetName();
   auto dst_op_desc = ge::MakeShared<ge::OpDesc>(fused_node_name, kernel::kCopyFlowLaunch);
   GE_ASSERT_NOTNULL(dst_op_desc);
   GE_ASSERT_SUCCESS(AddInputDesc(dst_op_desc, copy_nodes));
   GE_ASSERT_SUCCESS(AddOutputDesc(dst_op_desc, copy_nodes));
-
   return graph->AddNode(dst_op_desc);
 }
 
@@ -371,35 +354,36 @@ ge::graphStatus ReplaceCopyFlowLaunchNode(const ge::FastNode *launch_node, CopyN
   return ge::GRAPH_SUCCESS;
 }
 
-ge::graphStatus AddCtrlEdgeFromTilingNode(ge::FastNode *const copy_flow_launch_node,
+ge::graphStatus AddEdgeFromTilingNode(ge::FastNode *const copy_flow_launch_node,
                                           const ge::FastNode *const kernel_launch_node) {
-  std::set<ge::FastNode *> tilling_nodes;
+  std::set<ge::FastNode *> memcheck_nodes;
   for (const auto src_node : kernel_launch_node->GetInDataNodes()) {
     GELOGD("src node name %s, src node type %s", src_node->GetNamePtr(), src_node->GetTypePtr());
     if (IsTilingNode(src_node->GetTypePtr())) {
-      bool has_memcheck = false;
       for (const auto dst_node : src_node->GetAllOutNodes()) {
         // 一个tiling只有一个memcheck
         // 当开启oom工具时，TilingAppendDfxInfo会向tilingData中拼一块memcheck内存
         // 需要保证随路拷贝在TilingAppendDfxInfo之后执行
         if (dst_node->GetType() == "TilingAppendDfxInfo") {
-          tilling_nodes.emplace(dst_node);
-          has_memcheck = true;
-          break;
+          memcheck_nodes.emplace(dst_node);
         }
-      }
-      if (!has_memcheck) {
-        tilling_nodes.emplace(src_node);
       }
     }
   }
+  const auto graph = copy_flow_launch_node->GetExtendInfo()->GetOwnerGraphBarePtr();
+  GE_ASSERT_NOTNULL(graph);
+  const auto launch_arg_in_edge =
+      kernel_launch_node->GetInDataEdgeByIndex(static_cast<size_t>(kernel::InputCommon::kRtArg));
+  GE_ASSERT_NOTNULL(launch_arg_in_edge);
+  // Tiling has one data edge to CopyFlowLaunch
+  GE_ASSERT_NOTNULL(graph->AddEdge(launch_arg_in_edge->src, launch_arg_in_edge->src_output, copy_flow_launch_node,
+                                   static_cast<size_t>(kernel::CopyFlowLaunchInputs::kRtArg)));
 
-  for (const auto tilling_node : tilling_nodes) {
-    GELOGD("link from src node name %s, src node type %s", tilling_node->GetNamePtr(), tilling_node->GetTypePtr());
-    auto graph = copy_flow_launch_node->GetExtendInfo()->GetOwnerGraphBarePtr();
-    GE_ASSERT_NOTNULL(graph);
+  // TilingAppendDfxInfo needs additional control edge
+  for (const auto memcheck_node : memcheck_nodes) {
+    GELOGD("link from src node name %s, src node type %s", memcheck_node->GetNamePtr(), memcheck_node->GetTypePtr());
     GE_ASSERT_NOTNULL(
-        graph->AddEdge(tilling_node, ge::kControlEdgeIndex, copy_flow_launch_node, ge::kControlEdgeIndex));
+        graph->AddEdge(memcheck_node, ge::kControlEdgeIndex, copy_flow_launch_node, ge::kControlEdgeIndex));
   }
 
   return ge::GRAPH_SUCCESS;
@@ -483,8 +467,7 @@ ge::graphStatus FuseCopyNodes(ge::FastNode *const launch_node, std::vector<CopyN
     GE_ASSERT_SUCCESS(
         ReplaceCopyFlowLaunchNode(launch_node, copy_node, copy_flow_launch_node, input_index, output_index));
   }
-
-  GE_ASSERT_SUCCESS(AddCtrlEdgeFromTilingNode(copy_flow_launch_node, copy_nodes[0].consumer_launch_node));
+  GE_ASSERT_SUCCESS(AddEdgeFromTilingNode(copy_flow_launch_node, copy_nodes[0].consumer_launch_node));
   changed = true;
   return ge::GRAPH_SUCCESS;
 }

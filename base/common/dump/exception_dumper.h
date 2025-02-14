@@ -23,6 +23,9 @@
 #include "runtime/mem.h"
 #include "common/ge_common/util.h"
 
+#include <set>
+#include <utility>
+
 namespace ge {
 struct ExtraOpInfo {
   std::string node_info;
@@ -111,10 +114,7 @@ class ExceptionDumper {
                       const bool is_exception, const bool is_ffts_plus,
                       const ge::DumpProperties &dump_properties) const;
 
-  void Clear() {
-    const std::lock_guard<std::mutex> lock(mutex_);
-    op_desc_info_.clear();
-  }
+  void Clear();
 
  private:
   void RefreshAddrs(OpDescInfo &op_desc_info) const;
@@ -126,10 +126,20 @@ class ExceptionDumper {
   Status DumpExceptionWorkspace(const OpDescInfo &op_desc_info, const std::string &dump_file,
                                 const bool is_exception, const ge::DumpProperties &dump_properties) const;
 
+  // is_dynamic: dynamic op or single op,
+  // if true, OpInfo will be saved in aging mode: the later ones may overwrite the earlier ones.
+  void SaveDumpOpInfoLocal(const OpDescPtr &op, const ExtraOpInfo &extra_op_info, const OpDescInfoId &id,
+                           bool is_dynamic);
+  void SaveOpInfoToAdump(const OpDescPtr &op, const ExtraOpInfo &extra_op_info, const OpDescInfoId &id,
+                         bool is_dynamic = false);
+
   std::mutex mutex_;
   std::vector<OpDescInfo> op_desc_info_;
   size_t op_desc_info_idx_{0UL};
   bool is_registered_{false};
+
+  // device_id and stream_id of op saved by adump, for Clear() to notify adump to release op infos
+  std::set<std::pair<int32_t, uint32_t>> devid_stream_saved_;
 };
 }  // namespace ge
 

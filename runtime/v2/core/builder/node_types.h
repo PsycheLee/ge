@@ -152,7 +152,11 @@ inline bool IsInitNode(const char *const node_type) {
   return (strcmp(node_type, "Init") == 0);
 }
 inline bool IsTilingNode(const char *const node_type) {
-  return (strcmp(node_type, "Tiling") == 0) || (strcmp(node_type, "CompatibleTiling") == 0);
+  static std::vector<const char *> kTilingKernels = {"Tiling",           "FallibleTiling",
+                                                     "CompatibleTiling", "FallibleCompatibleTiling",
+                                                     "CacheableTiling",  "CacheableFallibleTiling"};
+  auto func = [&node_type](const char *const type) { return (strcmp(node_type, type) == 0); };
+  return std::any_of(kTilingKernels.begin(), kTilingKernels.end(), func);
 }
 inline bool IsTilingAppendWorkspace(const char *const node_type) {
   return (strcmp(node_type, "TilingAppendWorkspace") == 0);

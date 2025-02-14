@@ -143,7 +143,7 @@ std::string PrintIoAddresses(const RtKernelLaunchArgsEx *args) {
 std::string PrintWorkspaceAddress(const KernelContext *context) {
   std::stringstream ss;
   auto workspace = context->GetInputPointer<ContinuousVector>(static_cast<int32_t>(InputCommon::kWorkspaceAddr));
-  auto args = context->GetOutputPointer<RtKernelLaunchArgsEx>(0);
+  auto args = context->GetInputPointer<RtKernelLaunchArgsEx>(static_cast<size_t>(InputCommon::kRtArg));
   auto count = workspace->GetSize();
   auto current_address = args->GetArgsPointer<TensorAddress>(RtKernelLaunchArgsEx::ArgsType::kWorkspacesAddr);
   if (count > 0) {
@@ -195,7 +195,7 @@ std::vector<std::string> PrintLaunchArgs(const KernelContext *context) {
   FE_ASSERT_NOTNULL(block_dim);
   auto cfg = context->GetInputPointer<rtTaskCfgInfo_t>(static_cast<size_t>(InputCommon::kCfg));
   FE_ASSERT_NOTNULL(cfg);
-  const auto args = context->GetOutputPointer<RtKernelLaunchArgsEx>(0);
+  auto args = context->GetInputPointer<RtKernelLaunchArgsEx>(static_cast<size_t>(InputCommon::kRtArg));
   FE_ASSERT_NOTNULL(args);
   std::vector<std::string> msgs;
   std::stringstream ss;
@@ -475,7 +475,7 @@ ge::graphStatus AicoreHandleUpdateGeExceptionDumpInfo(const KernelContext *conte
   }
 
   // args
-  auto args = context->GetOutputPointer<RtKernelLaunchArgsEx>(0);
+  auto args = context->GetInputPointer<RtKernelLaunchArgsEx>(static_cast<size_t>(InputCommon::kRtArg));
   FE_ASSERT_NOTNULL(args);
   uintptr_t args_addr = reinterpret_cast<uintptr_t>(
                         args->GetArgsPointer<TensorAddress>(RtKernelLaunchArgsEx::ArgsType::kArgsInputsAddr));
@@ -618,7 +618,7 @@ ge::graphStatus AiCoreLaunchKernelWithHandle(KernelContext *context) {
   auto cfg = context->MutableInputPointer<rtTaskCfgInfo_t>(static_cast<size_t>(InputCommon::kCfg));
   FE_ASSERT_NOTNULL(cfg);
   auto schedule_mode = context->GetInputValue<uint32_t>(static_cast<uint32_t>(InputCommon::kScheduleMode));
-  auto args = context->GetOutputPointer<RtKernelLaunchArgsEx>(0);
+  auto args = context->MutableInputPointer<RtKernelLaunchArgsEx>(static_cast<size_t>(InputCommon::kRtArg));
   FE_ASSERT_NOTNULL(args);
   cfg->schemMode = static_cast<uint8_t>(schedule_mode & k2BitsMask);
   int32_t addr_start = static_cast<int32_t>(WithHandle::kIoAddrs);
@@ -647,7 +647,7 @@ ge::graphStatus AiCoreLaunchMixKernelWithHandle(KernelContext *context) {
   auto node_info = context->GetInputStrPointer(static_cast<int32_t>(WithHandle::kNodeInfo));
   FE_ASSERT_NOTNULL(node_info);
   auto schedule_mode = context->GetInputValue<uint32_t>(static_cast<uint32_t>(InputCommon::kScheduleMode));
-  auto args = context->GetOutputPointer<RtKernelLaunchArgsEx>(0);
+  auto args = context->MutableInputPointer<RtKernelLaunchArgsEx>(static_cast<size_t>(InputCommon::kRtArg));
   FE_ASSERT_NOTNULL(args);
   cfg->schemMode = static_cast<uint8_t>(schedule_mode & k2BitsMask);
   int32_t addr_start = static_cast<int32_t>(WithHandle::kIoAddrs);
@@ -684,7 +684,7 @@ ge::graphStatus AiCoreLaunchKernelWithFlag(KernelContext *context) {
   FE_ASSERT_NOTNULL(handle);
   auto schedule_mode = context->GetInputValue<uint32_t>(static_cast<uint32_t>(InputCommon::kScheduleMode));
   cfg->schemMode = static_cast<uint8_t>(schedule_mode & k2BitsMask);
-  auto args = context->GetOutputPointer<RtKernelLaunchArgsEx>(0);
+  auto args = context->MutableInputPointer<RtKernelLaunchArgsEx>(static_cast<size_t>(InputCommon::kRtArg));
   FE_ASSERT_NOTNULL(args);
   int32_t addr_start = static_cast<int32_t>(WithArgs::kIoAddrs);
   FE_RETURN_IF_ERROR(UpdateArgs(context, addr_start, *args));
@@ -704,7 +704,7 @@ ge::graphStatus AiCoreLaunchMixKernelWithFlag(KernelContext *context) {
   FE_ASSERT_NOTNULL(cfg);
   auto schedule_mode = context->GetInputValue<uint32_t>(static_cast<uint32_t>(InputCommon::kScheduleMode));
   cfg->schemMode = static_cast<uint8_t>(schedule_mode & k2BitsMask);
-  auto args = context->GetOutputPointer<RtKernelLaunchArgsEx>(0);
+  auto args = context->MutableInputPointer<RtKernelLaunchArgsEx>(static_cast<size_t>(InputCommon::kRtArg));
   FE_ASSERT_NOTNULL(args);
   int32_t addr_start = static_cast<int32_t>(WithArgs::kIoAddrs);
   FE_RETURN_IF_ERROR(UpdateArgs(context, addr_start, *args));
@@ -734,9 +734,8 @@ ge::graphStatus AtomicAiCoreLaunchKernelWithFlag(KernelContext *context) {
   auto cfg = context->MutableInputPointer<rtTaskCfgInfo_t>(static_cast<size_t>(InputCommon::kCfg));
   FE_ASSERT_NOTNULL(cfg);
   cfg->schemMode = static_cast<uint8_t>(schedule_mode & k2BitsMask);
-  auto args = context->GetOutputPointer<RtKernelLaunchArgsEx>(0);
+  auto args = context->MutableInputPointer<RtKernelLaunchArgsEx>(static_cast<size_t>(InputCommon::kRtArg));
   FE_ASSERT_NOTNULL(args);
-
   FE_RETURN_IF_ERROR(UpdateAtomicArgs(context, static_cast<int32_t>(WithAtomic::kIoAddrs), *args));
   FE_CHK_RT_RET(rtKernelLaunchWithFlagV2(handle, *block_dim, args->GetBase(), nullptr, stream, 0U, cfg));
   return ge::GRAPH_SUCCESS;

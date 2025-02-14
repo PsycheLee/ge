@@ -1039,10 +1039,14 @@ TEST_F(SingleOpTest, TestMixl2StaticOp_SaveExceptionDumpInfo_WithExceptionDumpOn
   AttrUtils::SetStr(op_desc, ATTR_NAME_ALIAS_ENGINE_NAME, "mix_l2");
   ge::diagnoseSwitch::EnableExceptionDump();
   gert::GlobalDumper::GetInstance()->MutableExceptionDumper()->Clear();
+  ge::DumpStub::GetInstance().ClearOpInfos();
+
   EXPECT_EQ(RunStaticTestCast(op_desc), SUCCESS);
-  EXPECT_FALSE(gert::GlobalDumper::GetInstance()->MutableExceptionDumper()->op_desc_info_.empty());
-  auto &op_desc_info = gert::GlobalDumper::GetInstance()->MutableExceptionDumper()->op_desc_info_[0];
-  EXPECT_EQ(op_desc_info.tiling_key, 666U);
+
+  const auto &op_info = DumpStub::GetInstance().GetOpInfos()[0];
+  std::string tiling_key = AdxGetTilingKey(op_info);
+  EXPECT_EQ(tiling_key, "666");
+  ge::DumpStub::GetInstance().ClearOpInfos();
   ge::diagnoseSwitch::DisableDumper();
 }
 
@@ -1539,13 +1543,6 @@ TEST_F(SingleOpTest, StaticAicore_SaveExceptionDumpInfo_EnableExceptionDump) {
       gert::BuiltInSubscriberUtil::BuildEnableFlags<gert::DumpType>({gert::DumpType::kExceptionDump}));
   setenv("NPU_COLLECT_PATH_EXE", "dump", true);
   EXPECT_EQ(RunStaticTestCast(op_desc), SUCCESS);
-  auto saved_op_desc_info = gert::GlobalDumper::GetInstance()->MutableExceptionDumper()->op_desc_info_[0];
-  rtExceptionInfo exception_info{};
-  exception_info.taskid = saved_op_desc_info.id.task_id;
-  exception_info.streamid = saved_op_desc_info.id.stream_id;
-  gert::GlobalDumper::GetInstance()->AddExceptionInfo(exception_info);
-  EXPECT_EQ(mmAccess("./dump/"), 0);
-  EXPECT_EQ(RemoveFileAndDirectory("./dump/"), 0);
   unsetenv("NPU_COLLECT_PATH_EXE");
   gert::GlobalDumper::GetInstance()->SetEnableFlags(0);
 }
