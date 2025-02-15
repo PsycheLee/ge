@@ -26,6 +26,7 @@
 #include "graph/utils/tensor_adapter.h"
 #include "slog/toolchain/slog.h"
 #include "depends/mmpa/src/mmpa_stub.h"
+#include "external/runtime/rt_error_codes.h"
 
 using namespace std;
 using namespace ge;
@@ -33,10 +34,10 @@ using namespace ::testing;
 using ::testing::Invoke;
 using ::testing::Mock;
 namespace llm_datadist {
-class GeApiTimeoutStub : public llm::CacheEngineGeApi {
+class GeApiIgnoreTransIdStub : public llm::CacheEngineGeApi {
  public:
   std::unique_ptr<GeApi> NewSession(const map<ge::AscendString, ge::AscendString> &options) override {
-    return ge::MakeUnique<GeApiTimeoutStub>();
+    return ge::MakeUnique<GeApiIgnoreTransIdStub>();
   }
   ge::Status FetchDataFlowGraph(uint32_t graph_id, const std::vector<uint32_t> &indexes,
                                 std::vector<ge::Tensor> &outputs, ge::DataFlowInfo &info, int32_t timeout) override {
@@ -52,6 +53,42 @@ class GeApiTimeoutStub : public llm::CacheEngineGeApi {
   }
  private:
   std::vector<bool> first_times = std::vector<bool>(static_cast<int>(llm::FlowFuncType::kMax), true);
+};
+class GeApiLinkTimeoutStub : public llm::CacheEngineGeApi {
+ public:
+  std::unique_ptr<GeApi> NewSession(const map<ge::AscendString, ge::AscendString> &options) override {
+    return ge::MakeUnique<GeApiLinkTimeoutStub>();
+  }
+  ge::Status FetchDataFlowGraph(uint32_t graph_id, const std::vector<uint32_t> &indexes,
+                                std::vector<ge::Tensor> &outputs, ge::DataFlowInfo &info, int32_t timeout) override {
+    if (indexes[0] == 7) {
+      return RT_ERROR_TO_GE_STATUS(ACL_ERROR_GE_MODEL_EXECUTE_TIMEOUT);
+    } else {
+      CacheEngineGeApi::FetchDataFlowGraph(graph_id, indexes, outputs, info, timeout);
+    }
+    return ge::SUCCESS;
+  }
+};
+class GeApiLinkOneClusterTimeoutStub : public llm::CacheEngineGeApi {
+ public:
+  std::unique_ptr<GeApi> NewSession(const map<ge::AscendString, ge::AscendString> &options) override {
+    return ge::MakeUnique<GeApiLinkOneClusterTimeoutStub>();
+  }
+  ge::Status FetchDataFlowGraph(uint32_t graph_id, const std::vector<uint32_t> &indexes,
+                                std::vector<ge::Tensor> &outputs, ge::DataFlowInfo &info, int32_t timeout) override {
+    if (indexes[0] == 7) {
+      ge::Tensor output_tensor;
+      std::vector<int32_t> vec(2, 0);
+      vec[0] = 1;
+      ge::TensorDesc desc(ge::Shape(std::vector<int64_t>{2}), ge::FORMAT_ND, ge::DT_INT32);
+      output_tensor.SetTensorDesc(desc);
+      output_tensor.SetData(reinterpret_cast<uint8_t *>(vec.data()), 2 * sizeof(int32_t));
+      outputs.push_back(output_tensor);
+    } else {
+      CacheEngineGeApi::FetchDataFlowGraph(graph_id, indexes, outputs, info, timeout);
+    }
+    return ge::SUCCESS;
+  }
 };
 class LlmDataDistUTest : public ::testing::Test {
  protected:
@@ -115,7 +152,7 @@ class LlmDataDistUTest : public ::testing::Test {
 std::shared_ptr<std::map<std::string, ge::OpCreatorV2>> LlmDataDistUTest::backup_operator_creators_v2_;
 
 TEST_F(LlmDataDistUTest, TestIgnoreTransId) {
-  llm::GeApi::instance_ = std::make_unique<GeApiTimeoutStub>();
+  llm::GeApi::instance_ = std::make_unique<GeApiIgnoreTransIdStub>();
   ASSERT_TRUE(llm::GeApi::instance_ != nullptr);
   uint64_t prompt_cluster_id = 0U;
   LlmDataDist llm_datadist(prompt_cluster_id, LlmRole::kDecoder);
@@ -622,6 +659,54 @@ TEST_F(LlmDataDistUTest, MultipleDeviceAllocate) {
   EXPECT_EQ(llm_datadist.AllocateCache(kv_desc, cached_tensors), ge::SUCCESS);
   EXPECT_EQ(cached_tensors.tensor_addrs.size(), 2 * kv_desc.num_tensors);
   EXPECT_EQ(llm_datadist.DeallocateCache(cached_tensors.cache_id), ge::SUCCESS);
+  llm_datadist.Finalize();
+}
+
+TEST_F(LlmDataDistUTest, OneDeviceHostTimeoutOfMultipleDevicesLink) {
+  llm::GeApi::instance_ = std::make_unique<GeApiLinkTimeoutStub>();
+  uint64_t prompt_cluster_id = 0U;
+  LlmDataDist llm_datadist(prompt_cluster_id, LlmRole::kDecoder);
+  std::map<AscendString, AscendString> options;
+  options[llm_datadist::OPTION_DEVICE_ID] = "1;2";
+  EXPECT_EQ(llm_datadist.Initialize(options), SUCCESS);
+
+  std::vector<ge::Status> rets;
+  std::vector<ClusterInfo> clusters;
+  ClusterInfo cluster_info;
+  IpInfo ip_info;
+  ip_info.ip = "127.0.0.1";
+  cluster_info.local_ip_infos = {ip_info, ip_info};
+  cluster_info.remote_ip_infos = {ip_info, ip_info};
+  clusters.emplace_back(cluster_info);
+  clusters.emplace_back(cluster_info);
+  EXPECT_EQ(llm_datadist.LinkLlmClusters(clusters, rets), ge::LLM_WAIT_PROC_TIMEOUT);
+  EXPECT_EQ(rets.size(), 2);
+  EXPECT_EQ(rets[0], ge::LLM_WAIT_PROC_TIMEOUT);
+  EXPECT_EQ(rets[1], ge::LLM_WAIT_PROC_TIMEOUT);
+  llm_datadist.Finalize();
+}
+
+TEST_F(LlmDataDistUTest, OneClusterTimeoutOfMultipleDevicesLink) {
+  llm::GeApi::instance_ = std::make_unique<GeApiLinkOneClusterTimeoutStub>();
+  uint64_t prompt_cluster_id = 0U;
+  LlmDataDist llm_datadist(prompt_cluster_id, LlmRole::kDecoder);
+  std::map<AscendString, AscendString> options;
+  options[llm_datadist::OPTION_DEVICE_ID] = "1;2";
+  EXPECT_EQ(llm_datadist.Initialize(options), SUCCESS);
+
+  std::vector<ge::Status> rets;
+  std::vector<ClusterInfo> clusters;
+  ClusterInfo cluster_info;
+  IpInfo ip_info;
+  ip_info.ip = "127.0.0.1";
+  cluster_info.local_ip_infos = {ip_info, ip_info};
+  cluster_info.remote_ip_infos = {ip_info, ip_info};
+  clusters.emplace_back(cluster_info);
+  clusters.emplace_back(cluster_info);
+  EXPECT_EQ(llm_datadist.LinkLlmClusters(clusters, rets), ge::LLM_LINK_FAILED);
+  EXPECT_EQ(rets.size(), 2);
+  EXPECT_EQ(rets[0], ge::LLM_WAIT_PROC_TIMEOUT);
+  EXPECT_EQ(rets[1], ge::SUCCESS);
   llm_datadist.Finalize();
 }
 }  // namespace llm_datadist

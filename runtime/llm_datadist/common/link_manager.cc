@@ -22,6 +22,7 @@ constexpr uint32_t kIpValidSize = 4U;
 constexpr uint32_t kIpRangeSize = 256U;
 constexpr int32_t kDefaultTimeout = 3000;
 constexpr int32_t kHostExtraTimeout = 3000;
+constexpr int64_t kFetchExtraTimeInMicros = 100000;
 std::string ToIp(uint32_t little_endian_decimal) {
   std::string ip;
   for (uint32_t i = 0U; i < kIpValidSize; ++i) {
@@ -194,6 +195,7 @@ void LinkManager::HandleFetchEmpty(ge::Status status, const std::vector<ge::Tens
   // if link timeout happened in host, take it as not recoverable.
   if ((status != ge::SUCCESS) && outputs.empty()) {
     for (size_t i = 0U; i < cluster_num_; ++i) {
+      GELOGI("Set ret to %u when fetch result is empty.", status);
       rets[i] = status;
     }
   }
@@ -218,6 +220,7 @@ ge::Status LinkManager::GetLinkResult(const std::vector<ClusterInfo> &clusters, 
       if (std::find(rollback_indexes.begin(), rollback_indexes.end(), i) != rollback_indexes.end()) {
         continue;
       }
+      // when multiple devices, rets[i] = last device ret.
       rets[i] = device_link_rets[i];
       if ((rets[i] == ge::LLM_LINK_FAILED) || (rets[i] == ge::LLM_WAIT_PROC_TIMEOUT) ||
           (rets[i] == ge::LLM_NOTIFY_PROMPT_UNLINK_FAILED)) {
@@ -274,14 +277,14 @@ ge::Status LinkManager::LinkClusters(const std::vector<ClusterInfo> &clusters, s
   cost_in_us = std::chrono::duration_cast<std::chrono::microseconds>(feed_end - prepare_input_end);
   GEEVENT("[LlmPerf] feed link input tensor end, elapsed_us = %ld", cost_in_us.count());
   auto feed_time_cost = std::chrono::duration_cast<std::chrono::microseconds>(feed_end - link_start).count();
-  auto left_timeout = static_cast<int64_t>(link_timeout * kMillsToMicros);
-  GE_CHK_BOOL_RET_STATUS(feed_time_cost < left_timeout, ge::LLM_WAIT_PROC_TIMEOUT, "Feed timeout, cost:%ld, left:%ld.",
-                         feed_time_cost, left_timeout);
-  left_timeout -= feed_time_cost;
+  auto timeout_in_micros = static_cast<int64_t>(link_timeout * kMillsToMicros);
+  GE_CHK_BOOL_RET_STATUS(feed_time_cost < timeout_in_micros, ge::LLM_WAIT_PROC_TIMEOUT,
+                         "Feed timeout, cost:%ld, left:%ld.", feed_time_cost, timeout_in_micros);
 
   std::vector<ge::Tensor> outputs;
   std::vector<ClusterInfo> need_rollback_clusters;
-  ret = GetLinkResult(clusters, left_timeout, rets, need_rollback_clusters, transaction_id);
+  // make sure device timeout first.
+  ret = GetLinkResult(clusters, timeout_in_micros + kFetchExtraTimeInMicros, rets, need_rollback_clusters, transaction_id);
   GE_CHK_BOOL_RET_STATUS(ret == ge::SUCCESS, ret, "link fetch output failed");
   const auto link_end = std::chrono::steady_clock::now();
   cost_in_us = std::chrono::duration_cast<std::chrono::microseconds>(link_end - feed_end);
@@ -322,13 +325,12 @@ ge::Status LinkManager::UnlinkClusters(const std::vector<ClusterInfo> &clusters,
   cost_in_us = std::chrono::duration_cast<std::chrono::microseconds>(feed_end - prepare_input_end);
   GEEVENT("[LlmPerf] feed unlink input tensor end, elapsed_us = %ld", cost_in_us.count());
   auto feed_time_cost = std::chrono::duration_cast<std::chrono::microseconds>(feed_end - unlink_start).count();
-  auto left_timeout = static_cast<int64_t>(unlink_timeout * kMillsToMicros);
-  GE_CHK_BOOL_RET_STATUS(feed_time_cost < left_timeout, ge::LLM_WAIT_PROC_TIMEOUT, "Feed timeout, cost:%ld, left:%ld.",
-                         feed_time_cost, left_timeout);
-  left_timeout -= feed_time_cost;
+  auto time_out_in_micros = static_cast<int64_t>(unlink_timeout * kMillsToMicros);
+  GE_CHK_BOOL_RET_STATUS(feed_time_cost < time_out_in_micros, ge::LLM_WAIT_PROC_TIMEOUT, "Feed timeout, cost:%ld, left:%ld.",
+                         feed_time_cost, time_out_in_micros);
 
   std::vector<ge::Tensor> outputs;
-  ret = GetUnLinkResult(left_timeout, rets, transaction_id);
+  ret = GetUnLinkResult(time_out_in_micros + kFetchExtraTimeInMicros, rets, transaction_id);
   GE_CHK_BOOL_RET_STATUS(ret == ge::SUCCESS, ret, "Unlink fetch output failed");
   const auto unlink_end = std::chrono::steady_clock::now();
   cost_in_us = std::chrono::duration_cast<std::chrono::microseconds>(unlink_end - feed_end);
