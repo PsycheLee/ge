@@ -52,7 +52,7 @@ class DataCacheEngine {
   int32_t device_id_{-1};
   CommEntityManager *comm_entity_manager_{};
   CacheManager *cache_manager_{};
-  rtStream_t req_stream_{};
+  rtStream_t req_stream_{nullptr};
   rtContext_t rt_context_{nullptr};
   int32_t sync_cache_timeout_{0};
   void *npu_pool_memory_{};
