@@ -318,6 +318,7 @@ ExceptionDumper::ExceptionDumper(bool auto_register) {
 
 ExceptionDumper::~ExceptionDumper() {
   if (is_registered_) {
+    is_registered_ = false;
     gert::GlobalDumper::GetInstance()->UnregisterExceptionDumpers(this);
   }
 };
