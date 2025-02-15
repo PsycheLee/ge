@@ -27,6 +27,9 @@ bool DimensionComputePass::NeedIgnorePass(const NodePtr &node) {
     GELOGI("Cur node %s is potential empty const, ignore pass.", node->GetName().c_str());
     return true;
   }
+  if (folding_pass::IsDoNotConstantFolding(node)) {
+    return true;
+  }
   return false;
 }
 

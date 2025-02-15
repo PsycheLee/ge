@@ -187,4 +187,20 @@ TEST_F(UtestGraphPassesDimensionComputePass, TestComputeNotFold) {
     delete name_to_pass.second;
   }
 }
+
+TEST_F(UtestGraphPassesDimensionComputePass, Don_Not_Constat_Folding) {
+  auto graph = BuildGraph1();
+  auto op_node = graph->FindNode("shapeYes1");
+  (void)AttrUtils::SetBool(op_node->GetOpDesc(), ATTR_NAME_DO_NOT_CONSTANT_FOLDING, true);
+  NamesToPass names_to_pass;
+  names_to_pass.push_back( {"DimensionComputePass", new DimensionComputePass});
+  GEPass pass(graph);
+  EXPECT_EQ(pass.Run(names_to_pass), SUCCESS);
+  EXPECT_EQ(graph->GetAllNodesSize(), 3);
+  EXPECT_NE(graph->FindNode("shapeYes1"), nullptr);
+
+  for (auto &name_to_pass : names_to_pass) {
+    delete name_to_pass.second;
+  }
+}
 }  // namespace ge

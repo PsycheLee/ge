@@ -26,6 +26,7 @@
 #include "graph/debug/ge_attr_define.h"
 #include "graph/utils/constant_utils.h"
 #include "graph/utils/op_type_utils.h"
+#include "common/checker.h"
 
 namespace ge {
 namespace folding_pass {
@@ -51,6 +52,17 @@ shared_ptr<Kernel> GetKernelByType(const NodePtr &node) {
 bool IsNoNeedConstantFolding(const NodePtr &node) {
   auto node_desc = node->GetOpDesc();
   return node_desc == nullptr || node_desc->HasAttr(ATTR_NO_NEED_CONSTANT_FOLDING);
+}
+
+bool IsDoNotConstantFolding(const NodePtr &node) {
+  GE_ASSERT_NOTNULL(node->GetOpDesc());
+  bool value = false;
+  (void)AttrUtils::GetBool(node->GetOpDesc(), ATTR_NAME_DO_NOT_CONSTANT_FOLDING, value);
+  if (value) {
+    GELOGI("attr[%s] of the node[%s] is set to true, will not be constant folded.",
+           ATTR_NAME_DO_NOT_CONSTANT_FOLDING.c_str(), node->GetNamePtr());
+  }
+  return value;
 }
 }  // namespace folding_pass
 

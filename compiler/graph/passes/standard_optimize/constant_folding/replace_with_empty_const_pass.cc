@@ -79,6 +79,10 @@ bool ReplaceWithEmptyConstPass::NeedIgnorePass(const NodePtr &node) {
   if (is_inserted_by_ge) {
     return true;
   }
+
+  if (folding_pass::IsDoNotConstantFolding(node)) {
+    return true;
+  }
   return false;
 }
 
