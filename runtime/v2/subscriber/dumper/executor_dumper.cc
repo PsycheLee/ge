@@ -1107,6 +1107,9 @@ ge::Status ExecutorDumper::PrepareExceptionDump(const char *kernel_type, NodeDum
   dump_unit.UpdateInputShapes(op_desc_dump);
   dump_unit.UpdateOutputShapes(op_desc_dump);
 
+  auto dumper = global_dumper_->MutableExceptionDumper();
+  GE_ASSERT_NOTNULL(dumper);
+
   auto& extra_dump_unit = node_names_to_extra_units_[name];
   ge::ExtraOpInfo extra_op_info;
   extra_op_info.tiling_data = std::move(extra_dump_unit.tiling_data);
@@ -1118,7 +1121,7 @@ ge::Status ExecutorDumper::PrepareExceptionDump(const char *kernel_type, NodeDum
   extra_op_info.is_host_args = extra_dump_unit.is_host_args;
 
   const auto processor_type = dump_unit.context_list.empty() ? ProcessorType::kNormal : ProcessorType::kFftsPlus;
-  GE_ASSERT_SUCCESS(processors[static_cast<uint32_t>(processor_type)](op_desc_dump, &exception_dumper_, dump_unit,
+  GE_ASSERT_SUCCESS(processors[static_cast<uint32_t>(processor_type)](op_desc_dump, dumper, dump_unit,
                     extra_op_info));
   extra_op_info.DebugLogString();
 
