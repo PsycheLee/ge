@@ -730,7 +730,7 @@ Status LogicalStreamAllocator::Assign(const ComputeGraphPtr &root_graph, const G
 
   RefreshContinuousStreams(root_graph);
   if (!context_.enable_single_stream) {
-    // stream id从0开始分配，next_stream就是当前图上最大stream id
+    // stream id从0开始分配，next_stream为stream_num， (next_stream - 1)为当前图上最大stream id
     GE_ASSERT_SUCCESS(StreamUtils::RunCustomStreamPass(root_graph, context_.next_stream));
   }
   main_stream_num = context_.next_stream;

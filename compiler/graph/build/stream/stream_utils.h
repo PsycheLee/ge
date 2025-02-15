@@ -95,7 +95,7 @@ class StreamUtils {
 
   static Status TransUserStreamLabel(const ComputeGraphPtr &root_graph);
 
-  static Status RunCustomStreamPass(const ComputeGraphPtr &root_graph, int64_t &curr_max_stream_id);
+  static Status RunCustomStreamPass(const ComputeGraphPtr &root_graph, int64_t &next_stream_id);
 
  private:
   static std::mutex mutex_;
