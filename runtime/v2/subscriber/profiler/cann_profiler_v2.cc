@@ -254,8 +254,17 @@ void CannProfilerV2::Init() {
 }
 
 void CannProfilerV2::InitNodeContextInfo(const ge::OpDescPtr &op_desc) {
+  bool have_context_id = false;
+  bool is_fftsplus_task = false;
   std::vector<uint32_t> op_ctx_id_vec;
-  if (!ge::AttrUtils::GetListInt(op_desc, kContextIdList, op_ctx_id_vec)) {
+  if ((ge::AttrUtils::GetBool(op_desc, "_is_fftsplus_task", is_fftsplus_task) && is_fftsplus_task)) {
+    op_ctx_id_vec.emplace_back(0);  // mix l2 kernel launch by aic launch, need context id 0 to match pmu data
+    have_context_id = true;
+  } else {
+    have_context_id = ge::AttrUtils::GetListInt(op_desc, kContextIdList, op_ctx_id_vec);
+  }
+
+  if (!have_context_id) {
     return;
   }
 
@@ -284,18 +293,26 @@ void CannProfilerV2::InitNodeContextInfo(const ge::OpDescPtr &op_desc) {
     context_data->ctxIds[index] = op_ctx_id_vec[index];
   }
 
-  std::string core_type;
-  u_int32_t ctx_type;
-  (void)ge::AttrUtils::GetStr(op_desc, ge::ATTR_NAME_CUBE_VECTOR_CORE_TYPE, core_type);
-  const auto core_type_iter = core_type_to_task_types.find(core_type);
-  if (core_type_iter != core_type_to_task_types.cend()) {
-    prof_extend_infos_[node_id].engine_type = core_type_iter->second;
-  } else if (ge::AttrUtils::GetInt(op_desc, "_ffts_prof_ctx_type", ctx_type)) {
-    const auto ctx_type_iter = ctx_type_to_task_types.find(static_cast<rtFftsPlusContextType_t>(ctx_type));
-    if (ctx_type_iter != ctx_type_to_task_types.end()) {
-      prof_extend_infos_[node_id].engine_type = ctx_type_iter->second;
+  if (is_fftsplus_task) {
+    bool is_mix_aiv = false;
+    (void)ge::AttrUtils::GetBool(op_desc, "_mix_is_aiv", is_mix_aiv);
+    prof_extend_infos_[node_id].engine_type = (is_mix_aiv ? MSPROF_GE_TASK_TYPE_MIX_AIV : MSPROF_GE_TASK_TYPE_MIX_AIC);
+  } else {
+    std::string core_type;
+    u_int32_t ctx_type;
+    (void)ge::AttrUtils::GetStr(op_desc, ge::ATTR_NAME_CUBE_VECTOR_CORE_TYPE, core_type);
+    const auto core_type_iter = core_type_to_task_types.find(core_type);
+    if (core_type_iter != core_type_to_task_types.cend()) {
+      prof_extend_infos_[node_id].engine_type = core_type_iter->second;
+    } else if (ge::AttrUtils::GetInt(op_desc, "_ffts_prof_ctx_type", ctx_type)) {
+      const auto ctx_type_iter = ctx_type_to_task_types.find(static_cast<rtFftsPlusContextType_t>(ctx_type));
+      if (ctx_type_iter != ctx_type_to_task_types.end()) {
+        prof_extend_infos_[node_id].engine_type = ctx_type_iter->second;
+      }
     }
   }
+  GELOGI("[Cann Profiling] Op(%s) prof task type:%u, is_fftsplus_task:%d.", op_desc->GetName().c_str(),
+         prof_extend_infos_[node_id].engine_type, static_cast<int32_t>(is_fftsplus_task));
 }
 
 // 反序列化零拷贝DfxExtendInfo内容

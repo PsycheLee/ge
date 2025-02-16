@@ -708,7 +708,9 @@ Status DataDumper::DumpInput(const InnerDumpInfo &inner_dump_info, toolkit::aicp
 }
 
 void DataDumper::DumpContext(const InnerDumpInfo &inner_dump_info, toolkit::aicpu::dump::Task &task) {
-  if (inner_dump_info.op->HasAttr("current_context_id")) {
+  bool is_fftsplus_task = false;
+  if (inner_dump_info.op->HasAttr("current_context_id") ||
+      (AttrUtils::GetBool(inner_dump_info.op, "_is_fftsplus_task", is_fftsplus_task) && is_fftsplus_task)) {
     toolkit::aicpu::dump::Context ffts_context;
     ffts_context.set_context_id(inner_dump_info.context_id);
     ffts_context.set_thread_id(inner_dump_info.thread_id);
@@ -728,10 +730,12 @@ void DataDumper::DumpContext(const InnerDumpInfo &inner_dump_info, toolkit::aicp
       dbg_ss << "[output addr: 0x" << &(std::hex) << output.address << ", size: 0x" << output.size << "]";
     }
     task.mutable_context()->Add(std::move(ffts_context));
-    GELOGD("Op %s add context with task id %u steam id %u context id %u thread id %u, "
-        "input num %u, output num %u, address info %s", inner_dump_info.op->GetName().c_str(),
-        inner_dump_info.task_id, inner_dump_info.stream_id, inner_dump_info.context_id, inner_dump_info.thread_id,
-        context_.input.size(), context_.output.size(), dbg_ss.str().c_str());
+    GELOGD(
+        "Op %s add context with task id %u steam id %u context id %u thread id %u, input num %u, output num %u, "
+        "address info %s, is_fftsplus_task %d",
+        inner_dump_info.op->GetName().c_str(), inner_dump_info.task_id, inner_dump_info.stream_id,
+        inner_dump_info.context_id, inner_dump_info.thread_id, context_.input.size(), context_.output.size(),
+        dbg_ss.str().c_str(), static_cast<int32_t>(is_fftsplus_task));
   }
   context_.input.clear();
   context_.output.clear();
@@ -1058,10 +1062,12 @@ void DataDumper::InitAicpuDumpTask(const InnerDumpInfo &dump_info, toolkit::aicp
   task.set_stream_id(dump_info.stream_id);
   task.mutable_op()->set_op_name(op_desc->GetName());
   task.mutable_op()->set_op_type(op_desc->GetType());
-  if (op_desc->HasAttr("current_context_id")) {
+  bool is_fftsplus_task = false;
+  if (op_desc->HasAttr("current_context_id") ||
+      (AttrUtils::GetBool(op_desc, "_is_fftsplus_task", is_fftsplus_task) && is_fftsplus_task)) {
     task.set_task_type(toolkit::aicpu::dump::Task::FFTSPLUS);
     task.set_context_id(dump_info.context_id);
-    GELOGD("Set task type[FFTSPLUS] and context id[%u] for op[%s]", dump_info.context_id, op_desc->GetName().c_str());
+    GELOGD("op[%s] set task type[FFTSPLUS], context id[%u]", op_desc->GetName().c_str(), dump_info.context_id);
     std::string ffts_str;
     if (AttrUtils::GetStr(op_desc, ffts::kAttrSgtJsonInfo, ffts_str) && (!ffts_str.empty())) {
       toolkit::aicpu::dump::OpAttr op_attr;
@@ -1075,7 +1081,8 @@ void DataDumper::InitAicpuDumpTask(const InnerDumpInfo &dump_info, toolkit::aicp
 Status DataDumper::BuildTaskInfo(toolkit::aicpu::dump::OpMappingInfo &op_mapping_info) {
   for (const auto &op_iter : op_list_) {
     const auto &op_desc = op_iter.op;
-    GELOGD("Op %s in model begin to add task in op_mapping_info.", op_desc->GetName().c_str());
+    GELOGI("Op %s add task to op_mapping_info, stream_id: %u, task_id:%u.", op_desc->GetName().c_str(),
+           op_iter.stream_id, op_iter.task_id);
     toolkit::aicpu::dump::Task task;
     InitAicpuDumpTask(op_iter, task);
 
