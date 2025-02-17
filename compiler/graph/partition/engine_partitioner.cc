@@ -181,6 +181,7 @@ Status ge::EnginePartitioner::MergeOverflowAttr(const ge::ComputeGraphPtr &sub_g
 Status ge::EnginePartitioner::MergeAfterSubGraphOptimization(ge::ComputeGraphPtr &output_merged_compute_graph,
                                                              const ge::ComputeGraphPtr &original_compute_graph,
                                                              EnginePartitioner::Mode mode) {
+  current_mode_ = mode;
   // Assign engine for each node in the graph
   DNNEngineManager::GetInstance().InitPerformanceStatistic();
   (void)mode;
@@ -676,10 +677,12 @@ Status ge::EnginePartitioner::Initialize(const ge::ComputeGraphPtr &compute_grap
     GE_CHECK_NOTNULL(node->GetOpDesc());
     // node opdesc has been checked before
     (void)AttrUtils::GetStr(node->GetOpDesc(), ATTR_NAME_STREAM_LABEL, temp_stream);
+    std::string temp_user_stream;
+    (void)AttrUtils::GetStr(node->GetOpDesc(), public_attr::USER_STREAM_LABEL, temp_user_stream);
     ClusterPtr new_cluster;
     // data like node without input should be handle specific
     if (HasNoInput(node) && IsDataLike(node)) {
-      ClusterPtr cluster = MakeShared<Cluster>(temp_index, kEngineDefaultData, temp_stream);
+      ClusterPtr cluster = MakeShared<Cluster>(temp_index, kEngineDefaultData, temp_stream, temp_user_stream);
       new_cluster = cluster;
     } else {
       if (node_engine_map.count(node) == 0) {
@@ -693,7 +696,7 @@ Status ge::EnginePartitioner::Initialize(const ge::ComputeGraphPtr &compute_grap
       }
       GE_ASSERT_TRUE(node_engine_map.count(node) > 0, "Failed to find node:%s(%s) in node engine map, mode:%d",
                      node->GetName().c_str(), node->GetType().c_str(), static_cast<int32_t>(graph_info_.mode_));
-      ClusterPtr cluster = MakeShared<Cluster>(temp_index, node_engine_map.at(node), temp_stream);
+      ClusterPtr cluster = MakeShared<Cluster>(temp_index, node_engine_map.at(node), temp_stream, temp_user_stream);
       new_cluster = cluster;
     }
     GE_ASSERT_NOTNULL(new_cluster, "[Allocate][Cluster] failed, index:%zu", temp_index);
@@ -801,6 +804,12 @@ bool ge::EnginePartitioner::IsMergeable(size_t parent_cluster, size_t child_clus
   if ((graph_info_.clusters_[parent_cluster] == nullptr) || (graph_info_.clusters_[parent_cluster]->nodes_.empty()) ||
       (graph_info_.clusters_[child_cluster] == nullptr) || (graph_info_.clusters_[child_cluster]->nodes_.empty())) {
     return false;
+  }
+  if ((current_mode_ == Mode::kSecondPartitioning) &&
+      !graph_info_.clusters_[parent_cluster]->user_stream_label_.empty() &&
+      (graph_info_.clusters_[parent_cluster]->user_stream_label_ ==
+       graph_info_.clusters_[child_cluster]->user_stream_label_)) {
+    return true;
   }
   // Check if parent_cluster,child_cluster has same engine or stream label
   if ((graph_info_.clusters_[parent_cluster]->engine_name_ != graph_info_.clusters_[child_cluster]->engine_name_) ||
@@ -1070,6 +1079,7 @@ bool ge::EnginePartitioner::HasSecondPath(size_t src, size_t dst, size_t upper_b
 }
 
 Status ge::EnginePartitioner::Partition(const ge::ComputeGraphPtr &compute_graph, Mode mode) {
+  current_mode_ = mode;
   GE_CHECK_NOTNULL(compute_graph);
   GE_CHK_STATUS_RET(compute_graph->TopologicalSorting(), "TopologicalSorting for graph:%s failed",
                     compute_graph->GetName().c_str());

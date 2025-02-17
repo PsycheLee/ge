@@ -10,6 +10,8 @@
 #ifndef INC_82B0A0F961034EDDAF89F4D4CC1D3074_H
 #define INC_82B0A0F961034EDDAF89F4D4CC1D3074_H
 
+#include <common/types.h>
+
 #include "graph/compute_graph.h"
 #include "graph/utils/graph_utils.h"
 #include "exe_graph/runtime/shape.h"
@@ -193,7 +195,7 @@ struct ShareGraph {
   static ge::ComputeGraphPtr BuildAiCoreRtsDsaToIdentityKnownShapeGraph();
   static ge::ComputeGraphPtr BuildGraphHasLabelSwitch();
   static ge::Graph BuildHcomGraph();
-  static ge::Graph BuildHcomGraphWithTwoOutputs();
+  static ge::Graph BuildHcomGraphWithTwoOutputs(const std::string hcom_node_type = ge::HCOMALLGATHER);
   static ge::Graph BuildIoReuseMemGraph();
   static ge::Graph BuildHcomGraphWithRefData();
   static ge::Graph MultiBatchGraph();

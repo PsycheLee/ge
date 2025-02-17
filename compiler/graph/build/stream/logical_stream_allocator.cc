@@ -20,6 +20,11 @@
 namespace {
 constexpr const char_t *kHcomParallelGroupName = "-1";
 constexpr const char_t kNewStreamId[] = "NewStreamId";
+
+bool HasUserStreamLabel(const ge::NodePtr &node) {
+  GE_ASSERT_NOTNULL(node->GetOpDesc());
+  return ge::AttrUtils::HasAttr(node->GetOpDesc(), ge::public_attr::USER_STREAM_LABEL);
+}
 }  // namespace
 namespace ge {
 LogicalStreamPass::LogicalStreamPass(const std::string &name) : name_(name) {}
@@ -414,7 +419,9 @@ Status UpdateForParallelGroupPass::Run(ComputeGraphPtr graph, const std::vector<
       GE_CHECK_NOTNULL(op_desc);
       if (op_desc->HasAttr(ATTR_NAME_PARALLEL_GROUP)) {
         int64_t op_desc_stream_id = op_desc->GetStreamId();
-        stream_op_map[op_desc_stream_id].push_back(node);
+        if (!HasUserStreamLabel(node)) {
+          stream_op_map[op_desc_stream_id].push_back(node);
+        }
       }
     }
   }
@@ -627,6 +634,9 @@ Status AllReduceParallelPass::Run(ComputeGraphPtr graph, const std::vector<Subgr
 
   for (const NodePtr &node : graph->GetDirectNode()) {
     if (!IsHcomNode(node->GetType()) || (GetFusion(node) <= 0)) {
+      continue;
+    }
+    if (HasUserStreamLabel(node)) {
       continue;
     }
 
