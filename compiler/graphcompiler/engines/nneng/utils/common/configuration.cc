@@ -448,7 +448,7 @@ Status Configuration::InitConfigParamFromOptions(const std::map<string, string> 
       FE_LOGD("The value of param[%s] is [%s].", param_key.c_str(), iter->second.c_str());
     }
   }
-  for (const std::pair<CONFIG_STR_PARAM, string> &item : kConfigStrParamMap) {
+  for (const auto &item : kConfigStrParamMap) {
     const auto iter = options.find(item.second);
     if (iter != options.cend() && !iter->second.empty()) {
       config_str_param_vec_[static_cast<size_t>(item.first)] = iter->second;
@@ -486,7 +486,7 @@ Status Configuration::InitConfigParamFromContext() {
     }
     config_param_vec_[static_cast<size_t>(item.first)] = iter_value->second;
   }
-  for (const std::pair<CONFIG_STR_PARAM, string> &item : kConfigStrParamMap) {
+  for (const auto &item : kConfigStrParamMap) {
     string param_value;
     ge::graphStatus ret = ge::GetContext().GetOption(item.second, param_value);
     if (ret == ge::GRAPH_SUCCESS) {
