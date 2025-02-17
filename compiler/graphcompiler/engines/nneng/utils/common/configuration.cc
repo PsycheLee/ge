@@ -32,6 +32,7 @@
 #include "graph/tuning_utils.h"
 #include "graph/ge_local_context.h"
 #include "framework/common/ge_types.h"
+#include "external/register/register_base.h"
 namespace fe {
 namespace {
 enum OpStoreInfoIndex {
@@ -608,7 +609,7 @@ Status Configuration::InitLibPath() {
 }
 
 void Configuration::InitCustomOpStore() {
-  const std::string &custom_opp_path = env_str_param_vec_[static_cast<size_t>(ENV_STR_PARAM::AscendCustomOppPath)];
+  const std::string custom_opp_path = aclGetCustomOpLibPath();
   if (custom_opp_path.empty()) {
     FE_LOGD("ascend custom opp path is empty.");
     return;
