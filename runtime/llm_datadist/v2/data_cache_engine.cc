@@ -129,6 +129,9 @@ ge::Status DataCacheEngine::PullCache(int64_t cache_id, const CacheKey &cache_ke
   GE_CHK_RT_RET(rtCtxSetCurrent(entity->GetCurrentContext()));
   GE_CHK_BOOL_RET_STATUS(entity->CheckEntityInfo(), ge::LLM_NOT_YET_LINK,
                          "pull cache must wait until the query_register_mem_status return ok");
+  GE_MAKE_GUARD(stream, [this]() -> void {
+    GE_CHK_RT(rtStreamAbort(req_stream_));
+  });
   if (access_remote_cache_) {
     DataTransferClient client(*entity, req_stream_);
     GE_CHK_STATUS_RET(client.PullCacheByGet(cache_entry, cache_key, pull_cache_param, sync_cache_timeout_));

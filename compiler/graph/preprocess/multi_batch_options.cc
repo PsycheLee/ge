@@ -722,11 +722,14 @@ bool CheckDynamicImageSizeShape(const std::vector<int64_t> &shape, const std::st
   if (input_format == "NCHW") {
     height = shape[NCHW_DIM_H];
     width = shape[NCHW_DIM_W];
-  }
-
-  if (input_format == "NHWC") {
+  } else if (input_format == "NHWC") {
     height = shape[NHWC_DIM_H];
     width = shape[NHWC_DIM_W];
+  } else {
+    std::string reason = "when set --dynamic_image_size, input format only support NCHW and NHWC";
+    ErrorManager::GetInstance().ATCReportErrMessage("E10003", {"parameter", "value", "reason"},
+                                                    {"input_format", input_format, reason});
+    GELOGE(ge::PARAM_INVALID, "when set --dynamic_image_size, input format only support NCHW and NHWC.");
   }
 
   if (height == kDynmaicDims && width == kDynmaicDims &&

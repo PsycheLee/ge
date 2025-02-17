@@ -40,6 +40,23 @@ const std::string kDumpExceptionLiteWithShape = "lite_exception_with_shape";
 const std::string kDumpExceptionBrief = "aic_err_brief_dump";    // l0 exception dump
 const std::string kDumpExceptionNorm = "aic_err_norm_dump";      // l1 exception dump
 const std::string kDumpExceptionDetail = "aic_err_detail_dump";  // npu coredump
+
+const std::set<std::string> kExceptionDumps = {
+  kDumpExceptionLite,   kDumpExceptionLiteWithShape, kDumpExceptionBrief, kDumpExceptionNorm,
+  kDumpExceptionDetail, kLiteExceptionDumpEnable,    kDumpEnable};
+
+static bool IsExceptionDumpOpen(const ge::DumpConfig &dump_config) {
+  return kExceptionDumps.find(dump_config.dump_exception) != kExceptionDumps.end();
+}
+
+static bool IsDebugDumpOpen(const ge::DumpConfig &dump_config) {
+  return (dump_config.dump_debug == kDumpOn);
+}
+
+static bool IsDataDumpOpen(const ge::DumpConfig &dump_config) {
+  return (((dump_config.dump_status == kDeviceDumpOn) || (dump_config.dump_status == kDumpOn)) &&
+          !IsExceptionDumpOpen(dump_config));
+}
 }  // namespace
 
 void DumpManager::ExceptionCallback(rtExceptionInfo *const exception_data) {
@@ -175,9 +192,9 @@ bool DumpManager::NeedDoDump(const DumpConfig &dump_config, DumpProperties &dump
 }
 
 void DumpManager::SetDumpDebugConf(const DumpConfig &dump_config, DumpProperties &dump_properties) {
-  if (dump_config.dump_debug == kDumpOn) {
+  if (IsDebugDumpOpen(dump_config)) {
     GELOGI("Only do overflow detection, dump debug is %s, dump step is %s.", dump_config.dump_debug.c_str(),
-            dump_config.dump_step.c_str());
+           dump_config.dump_step.c_str());
     dump_properties.InitInferOpDebug();
     dump_properties.SetOpDebugMode(kAllOverFlow);
     dump_properties.SetDumpStep(dump_config.dump_step);
@@ -252,9 +269,8 @@ Status DumpManager::SetNormalDumpConf(const DumpConfig &dump_config, DumpPropert
     dump_properties.AddPropertyValue(DUMP_ALL_MODEL, {});
     dump_status = kDumpOn;
   }
-  if (dump_status == kDumpOn &&
-      dump_config.dump_exception != kLiteExceptionDumpEnable &&
-      dump_config.dump_exception != kDumpEnable) {
+
+  if ((dump_status == kDumpOn) && !IsExceptionDumpOpen(dump_config)) {
     GELOGI("Only do normal dump process, dump status is %s", dump_config.dump_status.c_str());
     dump_properties.SetDumpStatus(dump_status);
     const std::string dump_op_switch = dump_config.dump_op_switch;
@@ -324,7 +340,7 @@ Status DumpManager::SetDumpConf(const DumpConfig &dump_config) {
   if (!is_exception_dump_open) {
     GE_CHK_STATUS_RET(SetDumpPath(dump_config, dump_properties), "[Init][DumpPath] failed.");
     infer_dump_properties_map_[kInferSessionId] = dump_properties;
-  } else if (CheckHasNpuCollectPath() && (dump_config.dump_exception != kLiteExceptionDumpEnable)) {
+  } else if (CheckHasNpuCollectPath() && (!IsExceptionDumpOpen(dump_config))) {
     GELOGE(PARAM_INVALID, "It's not support to open Data dump and open L1 exception dump by env at once.");
     REPORT_INNER_ERROR("E19999", "It's not support to open Data dump and open L1 exception dump by env at once.");
     return PARAM_INVALID;
@@ -337,10 +353,9 @@ Status DumpManager::SetDumpConf(const DumpConfig &dump_config) {
     GELOGW("Set dump by options and acl simultaneously, will use the acl setting.");
   }
   dump_flag_ = true;
-  if ((dump_config.dump_status == kDumpOn || dump_config.dump_status == kDeviceDumpOn) &&
-      dump_config.dump_exception != kLiteExceptionDumpEnable && dump_config.dump_exception != kDumpEnable) {
+  if (IsDataDumpOpen(dump_config)) {
     diagnoseSwitch::EnableDataDump();
-  } else if (dump_config.dump_debug == kDumpOn) {
+  } else if (IsDebugDumpOpen(dump_config)) {
     diagnoseSwitch::EnableOverflowDump();
   }
   return SUCCESS;

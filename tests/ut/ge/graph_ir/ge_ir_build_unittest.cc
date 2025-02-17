@@ -351,6 +351,16 @@ TEST(UtestIrCommon, check_dynamic_image_size_fail) {
   EXPECT_EQ(ret, false);
 }
 
+TEST(UtestIrCommon, check_dynamic_image_size_and_input_format_fail) {
+  map<string, vector<int64_t>> shape_map;
+  shape_map["input1"] = {8, 3, -1, -1};
+  string input_format = "ND";
+  string dynamic_image_size = "64,64;128,128;";
+
+  bool ret = CheckDynamicImagesizeInputShapeValid(shape_map, input_format, dynamic_image_size);
+  EXPECT_EQ(ret, false);
+}
+
 TEST(UtestIrCommon, check_input_format_failed) {
   std::string format = "invalid";
   Status ret = CheckInputFormat(format);
