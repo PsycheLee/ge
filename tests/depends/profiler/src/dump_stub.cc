@@ -39,6 +39,25 @@ void DumpStub::AddOpInfo(const Adx::OperatorInfo &info) {
   }
 }
 
+int32_t DumpStub::SetDumpConfig(Adx::DumpType dump_type, const Adx::DumpConfig &dump_config) {
+  std::lock_guard<std::mutex> lk(mu_);
+  const auto ret = ge::DumpStub::GetInstance().GetFuncRet("AdumpDelExceptionOperatorInfo", 0);
+  if (ret != 0) {
+    return ret;
+  }
+
+  // remove
+  if (dump_config.dumpStatus != "on") {
+    if (dump_configs_.find(dump_type) != dump_configs_.end()) {
+      dump_configs_.erase(dump_type);
+    }
+    return 0;
+  }
+
+  dump_configs_[dump_type] = dump_config;
+  return 0;
+}
+
 std::string AdxGetAdditionalInfo(const Adx::OperatorInfo &info, const std::string key) {
   const auto &iter = info.additionalInfo.find(key);
   if (iter != info.additionalInfo.end()) {
@@ -97,9 +116,7 @@ void *AdumpGetSizeInfoAddr(uint32_t space, uint32_t &atomicIndex) {
 }
 
 int32_t AdumpSetDumpConfig(DumpType dumpType, const DumpConfig &dumpConfig) {
-  (void)dumpType;
-  (void)dumpConfig;
-  return 0;
+  return ge::DumpStub::GetInstance().SetDumpConfig(dumpType, dumpConfig);
 }
 void AdumpPrintWorkSpace(const void *work_addr, const size_t work_size, rtStream_t stream, const char *opType) {
   (void)work_addr;
