@@ -19,6 +19,7 @@
 #include "common/aicore_util_attr_define.h"
 #include "common/op_tensor_utils.h"
 #include "common/fe_context_utils.h"
+#include "common/platform_utils.h"
 #include "graph/op_kernel_bin.h"
 #include "graph/tuning_utils.h"
 #include "register/graph_optimizer/fusion_common/unknown_shape_utils.h"
@@ -303,7 +304,10 @@ void TbeJsonFileParse::ProcMixCoreType() {
   bool ffts_node = false;
   (void)ge::AttrUtils::GetBool(op_desc_, kTypeFFTSPlus, ffts_node);
   if (!ffts_node && !IsCustomGenTaskOp(op_desc_)) {
-    return;
+    if (PlatformUtils::Instance().GetFftsMode() == FFTS_MODE_FFTS_PLUS) {
+      (void)SetRelatedNodesBool(kFftsplusTask, true); // for mix profiling
+    }
+    return; // return core_type=MIX
   }
   FE_LOGD("Op[%s] is MIX core type.", op_desc_->GetNamePtr());
   attr_prefix_ = kTbeMixEnhancedPrefix;
