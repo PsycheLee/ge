@@ -199,8 +199,7 @@ void InitGertTensor(gert::Tensor &tensor, const GeTensorDescPtr &tensor_desc, co
   tensor.SetOriginFormat(tensor_desc->GetOriginFormat());
   tensor.SetExpandDimsType(gert::ExpandDimsType(tensor_desc->GetExpandDimsRule().c_str()));
 
-  tensor.SetPlacement((tensor_desc->GetPlacement() == ge::kPlacementHost) ? gert::TensorPlacement::kOnHost
-                                                                          : gert::TensorPlacement::kOnDeviceHbm);
+  tensor.SetPlacement(gert::TensorPlacement::kOnDeviceHbm);
   tensor.MutableTensorData().SetAddr(addr, nullptr);
   tensor.MutableTensorData().SetSize(size);
 }
@@ -422,12 +421,8 @@ void ExceptionDumper::SaveOpInfoToAdump(const OpDescPtr &op, const ExtraOpInfo &
       .AdditionInfo(Adx::DUMP_ADDITIONAL_WORKSPACE_ADDRS, ToString(workspace_addrs).c_str())
       .TersorInfo(input_tensor_infos)
       .TersorInfo(output_tensor_infos)
-      .TersorInfo(workspace_tensor_infos);
-
-  if (!extra_op_info.is_host_args) {
-    builder.DeviceInfo(Adx::DEVICE_INFO_NAME_ARGS, reinterpret_cast<void *>(extra_op_info.args),
-                       extra_op_info.args_size);
-  }
+      .TersorInfo(workspace_tensor_infos)
+      .DeviceInfo(Adx::DEVICE_INFO_NAME_ARGS, reinterpret_cast<void *>(extra_op_info.args), extra_op_info.args_size);
 
   const Adx::OperatorInfo &info = builder.Build();
   GELOGI(
