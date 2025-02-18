@@ -151,12 +151,12 @@ ge::Status LlmWorker::RunFlowFunc(FlowFuncType flow_func_type, size_t flow_func_
   // feed cost time already over time limit.
   GE_CHK_BOOL_RET_STATUS(feed_time_cost < left_timeout, ge::LLM_WAIT_PROC_TIMEOUT, "Feed timeout, cost:%ld, left:%ld.",
                          feed_time_cost, left_timeout);
-  left_timeout -= static_cast<int32_t>(feed_time_cost);
 
   auto last_time = feed_end;
   while (true) {
     ge::DataFlowInfo data_flow_info;
     auto fetch_timeout = static_cast<int32_t>(left_timeout / kMillsToMicros);
+    GE_CHK_BOOL_RET_STATUS(fetch_timeout >= 1, ge::LLM_WAIT_PROC_TIMEOUT, "Fetch timeout.");
     const auto ret =
         ge_api_->FetchDataFlowGraph(graph_id_, flow_func_def.output_indices, outputs, data_flow_info, fetch_timeout);
     if (flow_func_type != FlowFuncType::kInitialize) {
@@ -971,20 +971,22 @@ ge::Status SpmdLinkManager::FetchOutputs(const uint32_t graph_id,
                                          uint64_t transaction_id) {
   auto ignore_transaction_id = all_ge_apis_.size() > 1U;
   auto last_time = std::chrono::steady_clock::now();
+  std::vector<ge::Tensor> output_tensors;
   for (size_t i = 0U; i < all_ge_apis_.size(); ++i) {
+    GELOGI("Fetch outputs of device index:%zu", i);
+    auto fetch_timeout = timeout;
     while (true) {
       ge::DataFlowInfo flow_info;
       std::vector<ge::Tensor> one_outputs;
-      auto fetch_timeout = static_cast<int32_t>(timeout / kMillsToMicros);
-      GE_CHK_BOOL_RET_STATUS(fetch_timeout >= 1, ge::LLM_WAIT_PROC_TIMEOUT, "fetch_timeout:%d is smaller than one.",
-                             fetch_timeout);
-      auto ret = all_ge_apis_[i]->FetchDataFlowGraph(graph_id, indices, one_outputs, flow_info, fetch_timeout);
-      GE_CHK_BOOL_RET_STATUS(ret != RT_ERROR_TO_GE_STATUS(ACL_ERROR_GE_MODEL_EXECUTE_TIMEOUT), ge::LLM_WAIT_PROC_TIMEOUT,
-                             "Fetch timeout.");
+      auto timeout_in_millis = static_cast<int32_t>(fetch_timeout / kMillsToMicros);
+      GE_CHK_BOOL_RET_STATUS(timeout_in_millis >= 1, ge::LLM_WAIT_PROC_TIMEOUT, "Fetch timeout.");
+      auto ret = all_ge_apis_[i]->FetchDataFlowGraph(graph_id, indices, one_outputs, flow_info, timeout_in_millis);
+      GE_CHK_BOOL_RET_STATUS(ret != RT_ERROR_TO_GE_STATUS(ACL_ERROR_GE_MODEL_EXECUTE_TIMEOUT),
+                             ge::LLM_WAIT_PROC_TIMEOUT, "Fetch timeout.");
       GE_CHK_STATUS_RET(ret, "Failed to fetch input, device_index = %zu", i);
       GE_CHK_BOOL_RET_STATUS(!one_outputs.empty(), ge::FAILED, "Fetch output is empty.");
       if (ignore_transaction_id || (flow_info.GetTransactionId() == transaction_id)) {
-        outputs.emplace_back(std::move(one_outputs.front()));
+        output_tensors.emplace_back(std::move(one_outputs.front()));
         break;
       }
       GEEVENT("Ignore invalid transaction id:%lu for index:%u", flow_info.GetTransactionId(), indices.front());
@@ -992,11 +994,12 @@ ge::Status SpmdLinkManager::FetchOutputs(const uint32_t graph_id,
       auto fetch_time_cost = std::chrono::duration_cast<std::chrono::microseconds>(cur_time - last_time).count();
       last_time = cur_time;
       // current fetch cost time already over time limit.
-      GE_CHK_BOOL_RET_STATUS(fetch_time_cost < timeout, ge::LLM_WAIT_PROC_TIMEOUT, "Fetch timeout, cost:%ld, left:%ld.",
-                             fetch_time_cost, timeout);
-      timeout -= static_cast<int32_t>(fetch_time_cost);
+      GE_CHK_BOOL_RET_STATUS(fetch_time_cost < fetch_timeout, ge::LLM_WAIT_PROC_TIMEOUT,
+                             "Fetch timeout, cost:%ld, left:%ld.", fetch_time_cost, fetch_timeout);
+      fetch_timeout -= fetch_time_cost;
     }
   }
+  outputs = std::move(output_tensors);
   return ge::SUCCESS;
 }
 
