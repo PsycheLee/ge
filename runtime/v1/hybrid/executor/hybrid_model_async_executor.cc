@@ -22,6 +22,7 @@
 #include "common/profiling_definitions.h"
 #include "exec_runtime/execution_runtime.h"
 #include "common/checker.h"
+#include "common/ge_common/util.h"
 #include "exec_runtime/execution_runtime.h"
 
 namespace ge {
@@ -44,6 +45,14 @@ Status CheckBlockingOp(const ComputeGraphPtr &graph, bool &has_blocking_op) {
   }
   has_blocking_op = false;
   return SUCCESS;
+}
+
+ge::graphStatus GetGraphMaxParallelModeNum(int32_t &max_parallel_num) {
+  std::string opt = "0";
+  (void)GetContext().GetOption(GRAPH_MAX_PARALLEL_MODEL_NUM, opt);
+  GE_ASSERT_SUCCESS(ge::ConvertToInt32(opt, max_parallel_num), "option %s, value %s is not int",
+                    GetContext().GetReadableName(GRAPH_MAX_PARALLEL_MODEL_NUM).c_str(), opt.c_str());
+  return ge::GRAPH_SUCCESS;
 }
 }  // namespace
 std::map<uint32_t, HybridModelAsyncExecutor::DefaultStreamGuarder> HybridModelAsyncExecutor::default_stream_by_dev_;
@@ -185,7 +194,12 @@ Status HybridModelAsyncExecutor::Init(const rtStream_t stream) {
     bool has_blocking_op = false;
     GE_CHECK_NOTNULL(model_);
     GE_CHK_STATUS_RET(CheckBlockingOp(model_->root_graph_, has_blocking_op));
-    const bool use_second_stream = ((!domi::GetContext().is_online_model) || has_blocking_op);
+    // 如果用户设置多实例并行，则这里需要为每个实例单独创建stream
+    int32_t max_parallel_num = 0;
+    GE_ASSERT_SUCCESS(GetGraphMaxParallelModeNum(max_parallel_num));
+    const bool use_new_stream_for_parallel = (max_parallel_num > 1);
+    const bool use_second_stream =
+        ((!domi::GetContext().is_online_model) || has_blocking_op || use_new_stream_for_parallel);
     if (!use_second_stream) {
       auto &default_stream_guarder = GetDefaultStreamGuarder();
       const std::lock_guard<std::mutex> lk(default_stream_guarder.mu);
