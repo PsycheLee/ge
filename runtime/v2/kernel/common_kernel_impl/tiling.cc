@@ -286,8 +286,9 @@ ge::graphStatus ApplyTilingCache(KernelContext *context, const TilingCacheValue 
   for (size_t i = 0U; i < workspace_size_num; ++i) {
     workspace_sizes[i] = cached_workspace_sizes->GetData()[i];
   }
-  GE_ASSERT_SUCCESS(
-      RefreshOutputAddr(context, reinterpret_cast<RtKernelLaunchArgsEx *>(buffer.launch_arg_holder.get())));
+  const auto cached_launch_arg = reinterpret_cast<RtKernelLaunchArgsEx *>(buffer.launch_arg_holder.get());
+  cached_launch_arg->GetTilingData().SetDataSize(buffer.ori_tiling_data_size);
+  GE_ASSERT_SUCCESS(RefreshOutputAddr(context, cached_launch_arg));
   return ge::GRAPH_SUCCESS;
 }
 
@@ -305,6 +306,7 @@ ge::graphStatus AddTilingCache(KernelContext *context, const TilingCacheKey &key
   new_cache.local_mem_size = tiling_context->GetLocalMemorySize();
   new_cache.block_dim = tiling_context->GetBlockDim();
   new_cache.tiling_key = tiling_context->GetTilingKey();
+  new_cache.ori_tiling_data_size = launch_arg->GetTilingData().GetDataSize();
 
   // ContinuousVector对象和数据内存连续，按照workspaces_sizes实际数量创建缓存，workspace_size_num最大是16
   const auto src_workspace_sizes =

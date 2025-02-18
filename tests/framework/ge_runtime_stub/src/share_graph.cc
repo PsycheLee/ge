@@ -9430,10 +9430,10 @@ ge::Graph ShareGraph::BuildHcomGraph() {
 ///         a  b
 ///         \  \
 ///      netoutput
-ge::Graph ShareGraph::BuildHcomGraphWithTwoOutputs() {
+ge::Graph ShareGraph::BuildHcomGraphWithTwoOutputs(const std::string hcom_node_type) {
   std::vector<int64_t> shape{1, 2, 3, 4};
   auto data_1 = OP_CFG(DATA).TensorDesc(FORMAT_NCHW, DT_INT32, shape).InCnt(1).OutCnt(1).Build("data_1");
-  auto hcom_1 = OP_CFG(HCOMALLGATHER)
+  auto hcom_1 = OP_CFG(hcom_node_type)
                     .TensorDesc(FORMAT_NCHW, DT_INT32, shape)
                     .InCnt(1)
                     .OutCnt(2)

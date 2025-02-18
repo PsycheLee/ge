@@ -931,6 +931,38 @@ TEST_F(STEST_stream_allocator, hcom_nodes_independent_stream_custom_pass) {
   };
 }
 
+  /** 纯静态模型，支持自定义stream label修改hcom1的stream，使其随前序节点的流*/
+TEST_F(STEST_stream_allocator, hcom_nodes_independent_stream_user_stream_label) {
+  auto graph = BuildHCCLGraph();
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+  auto hcom1 = compute_graph->FindNode("hcom1");
+  auto relu1 = compute_graph->FindNode("relu1");
+  AttrUtils::SetStr(hcom1->GetOpDesc(), public_attr::USER_STREAM_LABEL, "stream1");
+  AttrUtils::SetStr(relu1->GetOpDesc(), public_attr::USER_STREAM_LABEL, "stream1");
+
+  map<string, string> options;
+  options["ge.hcomParallel"] = "1";
+
+  Session session(options);
+  auto ret = session.AddGraph(0, graph, options);
+  EXPECT_EQ(ret, SUCCESS);
+  // build input tensor
+  std::vector<InputTensorInfo> inputs;
+  // build_graph through session
+  ret = session.BuildGraph(0, inputs);
+  EXPECT_EQ(ret, SUCCESS);
+
+  CHECK_GRAPH(PreRunAfterBuild) {
+    auto hcom1 = graph->FindNode("hcom1");
+    EXPECT_NE(hcom1, nullptr);
+    auto relu1 = graph->FindNode("relu1");
+    EXPECT_NE(hcom1, nullptr);
+    auto hcom1_stream_id = hcom1->GetOpDesc()->GetStreamId();
+    auto relu1_stream_id = relu1->GetOpDesc()->GetStreamId();
+    EXPECT_EQ(hcom1_stream_id, relu1_stream_id);
+  };
+}
+
 TEST_F(STEST_stream_allocator, hcom_nodes_independent_stream_fail) {
   auto graph = BuildHCCLGraph();
   map<string, string> options;

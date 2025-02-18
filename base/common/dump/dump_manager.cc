@@ -31,6 +31,7 @@ constexpr const char_t *const kDeviceDumpOn = "device_on";
 constexpr uint32_t kAllOverFlow = 3U;
 constexpr const char_t *const kEnvNpuCollectPath = "NPU_COLLECT_PATH";
 constexpr const char_t *const kExceptionDumpPath = "NPU_COLLECT_PATH_EXE";
+constexpr const char_t *const kAscendWorkPath = "ASCEND_WORK_PATH";
 constexpr const char_t *const kReloadDumpFuncName = "Load";
 constexpr const char_t *const kUnloadDumpFuncName = "Unload";
 
@@ -89,13 +90,37 @@ DumpManager &DumpManager::GetInstance() {
 }
 
 Status DumpManager::Init(const std::map<std::string, std::string> &run_options) {
-  char_t record_path[MMPA_MAX_PATH]{};
-  if (((mmGetEnv(kEnvNpuCollectPath, &record_path[0U], static_cast<uint32_t>(MMPA_MAX_PATH)) == EN_OK) ||
-       (mmGetEnv(kExceptionDumpPath, &record_path[0U], static_cast<uint32_t>(MMPA_MAX_PATH)) == EN_OK)) &&
-      (record_path[0U] != '\0')) {
-    npu_collect_path_ = record_path;
+  const char_t *env = std::getenv(kEnvNpuCollectPath);
+  if (env == nullptr) {
+    env = std::getenv(kExceptionDumpPath);
+  }
+
+  if (env != nullptr) {
+    npu_collect_path_ = env;
     GELOGI("get npu collect path: %s", npu_collect_path_.c_str());
   }
+
+  Adx::DumpConfig config;
+  config.dumpStatus = "on";
+
+  // enable norm exception dump by npu_collect_path
+  if (!npu_collect_path_.empty()) {
+    config.dumpPath = npu_collect_path_;
+    GE_ASSERT_TRUE((Adx::AdumpSetDumpConfig(Adx::DumpType::EXCEPTION, config) == Adx::ADUMP_SUCCESS),
+                   "call AdumpSetDumpConfig to enable norm exception dump failed");
+    l1_exception_dump_flag_ = true;
+    diagnoseSwitch::EnableExceptionDump();
+    GELOGI("Enable norm exception dump by env, dump path is %s", npu_collect_path_.c_str());
+    return SUCCESS;
+  }
+
+  env = std::getenv(kAscendWorkPath);
+  if (env != nullptr) {
+    ascend_work_path_ = env;
+    GELOGI("get ASCEND_WORK_PATH: %s", ascend_work_path_.c_str());
+  }
+
+  // enable exception from options
   std::string enable_exception_dump;
   const auto iter = run_options.find(OPTION_EXEC_ENABLE_EXCEPTION_DUMP);
   if (iter != run_options.end()) {
@@ -103,27 +128,27 @@ Status DumpManager::Init(const std::map<std::string, std::string> &run_options) 
     GELOGI("get ge.exec.enable_exception_dump: %s", enable_exception_dump.c_str());
   }
 
-  Adx::DumpConfig config;
-  config.dumpStatus = "on";
-  if (!npu_collect_path_.empty() || enable_exception_dump == "1") {
-    config.dumpPath = npu_collect_path_;
+  if (enable_exception_dump == "1") {
+    config.dumpPath = ascend_work_path_;
     GE_ASSERT_TRUE((Adx::AdumpSetDumpConfig(Adx::DumpType::EXCEPTION, config) == Adx::ADUMP_SUCCESS),
-                   "call AdumpSetDumpConfig to enable l1 exception dump failed");
+                   "call AdumpSetDumpConfig to enable norm exception dump failed");
     l1_exception_dump_flag_ = true;
     diagnoseSwitch::EnableExceptionDump();
-    GELOGI("L1 exception dump is enabled, dump path is %s", npu_collect_path_.c_str());
+    GELOGI("Enable norm exception dump by ge option, dump path is %s", ascend_work_path_.c_str());
     return SUCCESS;
   }
 
   // l0 exception, adump get ASCEND_WORK_PATH from env or use ./
   if (enable_exception_dump == "2") {
+    config.dumpPath = ascend_work_path_;
     GE_ASSERT_TRUE((Adx::AdumpSetDumpConfig(Adx::DumpType::ARGS_EXCEPTION, config) == Adx::ADUMP_SUCCESS),
-                   "call AdumpSetDumpConfig to enable l0 exception dump failed");
+                   "call AdumpSetDumpConfig to enable brief exception dump failed");
     l0_exception_dump_flag_ = true;
     diagnoseSwitch::EnableLiteExceptionDump();
-    GELOGI("L0 exception dump is enabled");
+    GELOGI("Enable brief exception dump by ge option, dump path is %s", ascend_work_path_.c_str());
     return SUCCESS;
   }
+
   GELOGI("exception dump is not enabled");
   return SUCCESS;
 }
@@ -132,6 +157,7 @@ Status DumpManager::Finalize() {
   l0_exception_dump_flag_ = false;
   l1_exception_dump_flag_ = false;
   npu_collect_path_.clear();
+  ascend_work_path_.clear();
   GELOGI("DumpManager Finalize.");
   return SUCCESS;
 }
@@ -215,7 +241,7 @@ bool DumpManager::CheckHasNpuCollectPath() const {
 bool DumpManager::SetExceptionDump(const DumpConfig &dump_config) {
   if ((CheckHasNpuCollectPath()) || (dump_config.dump_exception == kDumpEnable) ||
       (dump_config.dump_exception == kDumpExceptionNorm)) {
-    GELOGI("L1 exception dump is enabled");
+    GELOGI("Enable norm exception dump.");
     diagnoseSwitch::EnableExceptionDump();
     return true;
   }
@@ -224,7 +250,7 @@ bool DumpManager::SetExceptionDump(const DumpConfig &dump_config) {
   if (dump_config.dump_exception == kDumpExceptionDetail) {
     l0_exception_dump_flag_ = true;
     diagnoseSwitch::EnableLiteExceptionDump();
-    GELOGI("Npu core exception dump is enabled");
+    GELOGI("Enable detail exception dump.");
     return true;
   }
 
@@ -232,7 +258,7 @@ bool DumpManager::SetExceptionDump(const DumpConfig &dump_config) {
       (dump_config.dump_exception == kDumpExceptionLiteWithShape) ||
       (dump_config.dump_exception == kLiteExceptionDumpEnable)) {
     l0_exception_dump_flag_ = true;
-    GELOGI("L0 exception dump is enabled");
+    GELOGI("Enable brief exception dump.");
     diagnoseSwitch::EnableLiteExceptionDump();
     return true;
   }

@@ -69,6 +69,8 @@ class DumpManager {
   std::map<std::string, std::function<Status(const DumpProperties &)>> callback_map_;
 
   std::string npu_collect_path_;
+  std::string ascend_work_path_;
+
   bool l1_exception_dump_flag_ = false;
   bool l0_exception_dump_flag_ = false;
 };
