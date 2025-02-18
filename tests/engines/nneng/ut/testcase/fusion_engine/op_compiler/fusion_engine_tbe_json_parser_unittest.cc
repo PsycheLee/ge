@@ -24,6 +24,7 @@
 #include "ops_store/op_kernel_info.h"
 #include "ops_store/sub_op_info_store.h"
 #include "ops_store/ops_kernel_manager.h"
+#include "platform/platform_info.h"
 #undef protected
 #undef private
 
@@ -932,4 +933,16 @@ TEST_F(UTEST_FE_TBE_JSON_PARSER, test_simt_ubsize_case2) {
   uint32_t real_size = 0;
   ge::AttrUtils::GetInt(op_desc_ptr, kLocalMemorySize, real_size);
   EXPECT_EQ(real_size, 0);
+}
+
+TEST_F(UTEST_FE_TBE_JSON_PARSER, test_mix_aicore_fftsplus_task) {
+  OpDescPtr op_desc_ptr = make_shared<ge::OpDesc>("ReduceMeanD", "ReduceMeanD");
+  ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test");
+  ge::AttrUtils::SetStr(op_desc_ptr, "tvm_magic", "RT_DEV_BINARY_MAGIC_ELF");
+  NodePtr node = graph->AddNode(op_desc_ptr);
+  TbeJsonFileParse json_file_parse(*node);
+  string json_file_path = GetCodeDir() + "/tests/engines/nneng/ut/testcase/fusion_engine/ffts/json/te_sigmoid_mix_ratio.json";
+  Status ret = json_file_parse.PackageTvmJsonInfo(json_file_path);
+  PlatformUtils::Instance().pm_item_vec_[static_cast<size_t>(PlatformUtils::PlatformInfoItem::FftsMode)] = static_cast<int64_t>(FFTS_MODE_FFTS_PLUS);
+  json_file_parse.ProcMixCoreType();
 }

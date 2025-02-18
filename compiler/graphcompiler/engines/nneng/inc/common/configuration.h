@@ -15,6 +15,7 @@
 #include <mutex>
 #include <string>
 #include <vector>
+#include <array>
 #include "register/graph_optimizer/graph_optimize_register_error_codes.h"
 #include "common/aicore_util_types.h"
 #include "common/base_config_parser.h"

@@ -209,6 +209,8 @@ constexpr char const * kMixEnhancedKernel = "_mix_with_enhanced_kernel";
 
 constexpr char const * kMixIsAiv= "_mix_is_aiv";
 
+constexpr char const * kFftsplusTask = "_is_fftsplus_task";
+
 extern const std::string kKernelName;
 
 extern const std::string kOpPattern;

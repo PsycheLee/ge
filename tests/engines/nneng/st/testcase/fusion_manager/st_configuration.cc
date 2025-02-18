@@ -1146,7 +1146,7 @@ TEST_F(configuration_st, init_custom_opp_path_2)
   EXPECT_EQ(config.GetBinaryPathMap().size(), 2);
   FEOpsStoreInfo op_store_info;
   EXPECT_EQ(config.GetOpStoreInfoByImplType(EN_IMPL_CUSTOM_TBE, op_store_info), SUCCESS);
-  EXPECT_EQ(op_store_info.priority, 0);
+  EXPECT_EQ(op_store_info.priority, 1);
   EXPECT_NE(op_store_info.cfg_file_path, "");
   EXPECT_NE(op_store_info.op_impl_file_path, "");
   unsetenv("ASCEND_CUSTOM_OPP_PATH");

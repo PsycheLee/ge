@@ -284,7 +284,7 @@ Status PlatformUtils::InitPlatformInfoParameters() {
   FE_LOGD("Ai core num of [%s] is [%u].", soc_version_.c_str(), ai_core_num_);
 
   // init cfg item from platform
-  for (const std::pair<PlatformInfoItem, PmItemParseFunc> &item_pair : kPmItemParseFuncMap) {
+  for (const auto &item_pair : kPmItemParseFuncMap) {
     pm_item_vec_[static_cast<size_t>(item_pair.first)] = item_pair.second(platform_infos);
   }
 
