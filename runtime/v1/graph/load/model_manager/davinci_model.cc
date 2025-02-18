@@ -4581,6 +4581,7 @@ void DavinciModel::Run() {
       }
     }
     if (MallocPhysicalMemory() != SUCCESS) {
+      OnComputeDoneWithResultCallback(args, current_data.index, INTERNAL_ERROR, outputs);
       return;
     }
 
@@ -4595,6 +4596,7 @@ void DavinciModel::Run() {
       }
       if (args_manager_.UpdateForExecute(ret_up, rt_model_stream_) != SUCCESS) {
         GELOGE(FAILED, "UpdateForExecute, model_id:%u.", model_id_);
+        OnComputeDoneWithResultCallback(args, current_data.index, INTERNAL_ERROR, outputs);
         return;
       }
       is_first_time_model_execute_ = true;

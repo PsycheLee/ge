@@ -42,6 +42,8 @@
 #include "common/mem_conflict_share_graph.h"
 #include "depends/runtime/src/runtime_stub.h"
 #include "external/runtime/rt_error_codes.h"
+#include "graph/load/model_manager/model_args_manager.h"
+#include "graph/manager/active_memory_allocator.h"
 #include "stub/gert_runtime_stub.h"
 
 using namespace std;
@@ -569,15 +571,20 @@ class OpsKernelInfoStoreStub : public OpsKernelInfoStore {
   Status UnloadTask(GETaskInfo &task) { return SUCCESS; }
 };
 
+namespace {
 class DModelListener : public ModelListener {
  public:
   DModelListener(){};
+  ~DModelListener() = default;
   uint32_t OnComputeDone(uint32_t model_id, uint32_t data_index, uint32_t result, std::vector<Tensor> &outputs) {
+    complete_flag_ = true;
     return 0;
   }
+  bool complete_flag_{false};
 };
-
 shared_ptr<ModelListener> g_local_call_back(new DModelListener());
+}
+
 class UtestDavinciModel : public testing::Test {
  protected:
   void SetUp() {
@@ -3518,6 +3525,93 @@ TEST_F(UtestDavinciModel, run_with_task) {
   EXPECT_EQ(model.ModelRunStop(), SUCCESS);
   graph_options[STATIC_MEMORY_POLICY] = "";
   GetThreadLocalContext().SetGraphOption(graph_options);
+}
+
+TEST_F(UtestDavinciModel, run_with_task_UpdateForExecute_failed) {
+  std::map<std::string, std::string> graph_options;
+  graph_options[STATIC_MEMORY_POLICY] = "4";
+  GetThreadLocalContext().SetGraphOption(graph_options);
+  DavinciModel model(0, nullptr);
+  model.SetId(1);
+  model.isGraphLevelSat_ = true;
+
+  InputData input_data;
+  OutputData output_data;
+  auto data = MakeShared<InputDataWrapper>(input_data, output_data);
+  model.data_inputer_.Push(data);
+  model.data_inputer_.Push(data);
+  shared_ptr<DModelListener> listener = make_shared<DModelListener>();
+  model.listener_ = listener;
+  domi::ModelTaskDef model_task_def;
+  domi::TaskDef *task = model_task_def.add_task();
+  task->set_type(RT_MODEL_TASK_PROFILER_TRACE);
+  task->stream_id_ = 0;
+  rtStream_t stream = nullptr;
+  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
+  model.stream_list_ = { stream };
+  TaskInfoPtr task_info = MakeShared<ProfilerTraceTaskInfo>();
+  model.task_list_.push_back(task_info);
+  model.has_output_node_ = true;
+  OpDescPtr op_desc = std::make_shared<OpDesc>("test", "test");
+  std::vector<int64_t> input_offset;
+  input_offset.emplace_back(0);
+  GeTensorDesc tensor(GeShape({1,4,4,8}), FORMAT_NCHW, DT_FLOAT);
+  op_desc->AddInputDesc(tensor);
+  op_desc->SetInputOffset(input_offset);
+  model.InitOutputTensorInfo(op_desc);
+
+  model.args_manager_.update_policies_to_model_data_[3] = nullptr;
+  model.args_manager_.has_args_ =true;
+  EXPECT_EQ(model.ModelRunStart(), SUCCESS);
+  sleep(5);
+  EXPECT_EQ(model.ModelRunStop(), SUCCESS);
+  graph_options[STATIC_MEMORY_POLICY] = "";
+  GetThreadLocalContext().SetGraphOption(graph_options);
+  EXPECT_TRUE(listener->complete_flag_);
+}
+
+TEST_F(UtestDavinciModel, run_with_task_MallocPhysicalMemory_fail) {
+  DavinciModel model(0, nullptr);
+  model.SetId(1);
+  model.isGraphLevelSat_ = true;
+  model.support_extend_memory_full_ = true;
+  InputData input_data;
+  OutputData output_data;
+  auto data = MakeShared<InputDataWrapper>(input_data, output_data);
+  model.data_inputer_.Push(data);
+  shared_ptr<DModelListener> listener(new DModelListener());
+  model.listener_ = listener;
+  domi::ModelTaskDef model_task_def;
+  domi::TaskDef *task = model_task_def.add_task();
+  task->set_type(RT_MODEL_TASK_PROFILER_TRACE);
+  task->stream_id_ = 0;
+  rtStream_t stream = nullptr;
+  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
+  model.stream_list_ = { stream };
+  TaskInfoPtr task_info = MakeShared<ProfilerTraceTaskInfo>();
+  model.task_list_.push_back(task_info);
+  model.is_online_infer_dynamic_ = true;
+  model.is_getnext_sink_dynamic_ = false;
+
+  // 构造MallocPhysicalMemory失败
+  model.is_first_execute_ = false;
+  model.active_memorys_.push_back(std::make_pair(reinterpret_cast<uint8_t *>(110),20));
+  auto mem_allocator =
+      SessionMemAllocator<ActiveMemoryAllocator>::Instance().GetMemAllocator(model.session_id_, model.GetDeviceId());
+  mem_allocator->expandable_memory_allocator_.active_memory_allocator_.virtual_memory_addr_base_ =
+    reinterpret_cast<uint8_t *>(100);
+  mem_allocator->expandable_memory_allocator_.active_memory_allocator_.virtual_memory_size_ = 50;
+  mem_allocator->expandable_memory_allocator_.active_memory_allocator_.vapa_check_failed_ = true;
+  EXPECT_EQ(model.ModelRunStart(), SUCCESS);
+  sleep(5);
+  EXPECT_EQ(model.ModelRunStop(), SUCCESS);
+  EXPECT_TRUE(listener->complete_flag_);
+  mem_allocator->expandable_memory_allocator_.active_memory_allocator_.virtual_memory_addr_base_ =
+    reinterpret_cast<uint8_t *>(0);
+  mem_allocator->expandable_memory_allocator_.active_memory_allocator_.virtual_memory_size_ = 0;
+  mem_allocator->expandable_memory_allocator_.active_memory_allocator_.vapa_check_failed_ = false;
 }
 
 TEST_F(UtestDavinciModel, run_with_task_handle_input_data_fail) {
