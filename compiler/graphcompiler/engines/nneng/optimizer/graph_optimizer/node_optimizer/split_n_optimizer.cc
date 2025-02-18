@@ -34,7 +34,7 @@ void SplitNOptimizer::GetRealSplitDimFromOriginalFormatToFormat(const ge::OpDesc
     FE_LOGD("Split_dim[%ld] is nagtive number, change it to positive.", split_dim);
     split_dim = static_cast<int64_t>(input_orinal_shape_shape.GetDimNum()) + split_dim;
   }
-  FE_LOGD("GetRealSplitDim start node: %s, positive split dim: %ld, input original shape size: %zu",
+  FE_LOGD("GetRealSplitDim start node: %s, positive split dim: %ld, input original shape size: %zu.",
           op_desc->GetName().c_str(), split_dim, input_orinal_shape_shape.GetDimNum());
 
   bool condition_nd_fractalz = input_orinal_format == FORMAT_ND && input_format == FORMAT_FRACTAL_NZ;
@@ -53,7 +53,7 @@ void SplitNOptimizer::GetRealSplitDimFromOriginalFormatToFormat(const ge::OpDesc
     FE_LOGD("meet condition_nchw_to_hwcn: %d, change split to %d.", condition_nchw_hwcn, kRealDimNchwToHwcn);
     split_dim = kRealDimNchwToHwcn;
   }
-  FE_LOGD("GetRealSplitDim end node:%s, splitdim: %ld", op_desc->GetName().c_str(), split_dim);
+  FE_LOGD("GetRealSplitDim end node:%s, splitdim: %ld.", op_desc->GetName().c_str(), split_dim);
 }
 
 bool SplitNOptimizer::InputCheck(ge::NodePtr split_node) const {
@@ -202,23 +202,23 @@ bool SplitNOptimizer::NeedSkip(const ge::NodePtr &node, const ge::OpDescPtr &op_
 }
 
 Status SplitNOptimizer::SetFusionVirtualOp(const ge::ComputeGraph &graph) const {
-  FE_LOGD("start to do SplitNOptimizer");
+  FE_LOGD("start to do SplitNOptimizer.");
   ge::ComputeGraph::Vistor<ge::NodePtr> nodes = graph.GetDirectNode();
   for (auto &node : nodes) {
     ge::OpDescPtr op_desc = node->GetOpDesc();
     FE_CHECK_NOTNULL(op_desc);
     string node_name = op_desc->GetName();
     if (NeedSkip(node, op_desc)) {
-      FE_LOGD("node:[%s] need to skip", node_name.c_str());
+      FE_LOGD("node:[%s] need to skip.", node_name.c_str());
       continue;
     }
-    FE_LOGD("node[%s] start to set attribute", node->GetName().c_str());
+    FE_LOGD("node[%s] start to set attribute.", node->GetName().c_str());
     (void)ge::AttrUtils::SetBool(op_desc, ge::ATTR_NAME_NOTASK, true);
     (void)ge::AttrUtils::SetBool(op_desc, ge::ATTR_NAME_NOPADDING_CONTINUOUS_OUTPUT, true);
     (void)ge::AttrUtils::SetBool(op_desc, ge::ATTR_NAME_OUTPUT_REUSE_INPUT, true);
     (void)ge::AttrUtils::SetInt(op_desc, ge::ATTR_NAME_REUSE_INPUT_ON_DIM_INDEX, 0);
   }
-  FE_LOGD("end to do SplitNOptimizer");
+  FE_LOGD("end to do SplitNOptimizer.");
   return fe::SUCCESS;
 }
 }  // namespace fe

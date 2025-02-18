@@ -84,7 +84,7 @@ Status OpAxisUpdateDesc::SetAxisAttributeValue(ge::OpDesc &op_desc, ge::Format &
   } else {
     // 5HD,6HD,6D,FZ
     if (origin_format == ge::FORMAT_ND) {
-      FE_LOGD("Reduce op [%s] origin format equals current format, does not need to change axis.",
+      FE_LOGD("Reduce op [%s] origin format is ND, does not need to change axis.",
               op_desc.GetName().c_str());
       return SUCCESS;
     }
@@ -168,7 +168,7 @@ ge::GeShape OpAxisUpdateDesc::GetFractalZNewShape(const ge::GeShape &origin_shap
   int64_t c0 = GetC0ValByDataType(current_data_type);
   Status status = AxisUtil::GetAxisValueByOriginFormat(origin_format, origin_shape.GetDims(), c0, axis_value, nd_value);
   if (status != SUCCESS) {
-    FE_LOGW("Failed to get the original shape: origin format is %s, origin shape is %s.",
+    FE_LOGW("Failed to get axis value by ori_format, origin format is %s, origin shape is %s.",
             ge::TypeUtils::FormatToSerialString(origin_format).c_str(), GetShapeDims(origin_shape).c_str());
     return origin_shape;
   }

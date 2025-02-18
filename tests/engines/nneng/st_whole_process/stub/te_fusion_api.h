@@ -64,7 +64,7 @@ class TeStubApi {
                                       std::vector<size_t> &upperLimitedInputIndexs,
                                       std::vector<size_t> &lowerLimitedInputIndexs);
 
-  virtual bool QueryOpPattern(std::vector<std::pair<std::string, std::string>>& opPatternVec);
+  virtual bool QueryOpPattern(const std::vector<std::pair<std::string, std::string>>& opPatternVec);
   std::map<uint64_t, vector<FinComTask>> tasks_;
 };
 

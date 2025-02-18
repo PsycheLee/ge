@@ -334,7 +334,7 @@ void FeGraphUtils::ProcessPartitionedCall(const std::string &name, std::string &
       FE_CHECK(net_output_node == nullptr, FE_LOGW("GetSubgraph Failed"), return);
       int32_t parent_node_anchor_index;
       if (!ge::AttrUtils::GetInt(node->GetOpDesc(), "anchorIndex", parent_node_anchor_index)) {
-        FE_LOGW("The place holde  [%s] anchorIndex get fail.", name.c_str());
+        FE_LOGW("Node[%s] anchorIndex get fail.", name.c_str());
         return;
       }
       auto in_node = ge::NodeUtils::GetInDataNodeByIndex(*net_output_node, parent_node_anchor_index);
@@ -377,7 +377,7 @@ void FeGraphUtils::IsNodeSpecificType(const std::unordered_set<string> &types,
       if (really_parent_node != nullptr) {
         node = really_parent_node;
         type = really_parent_node->GetType();
-        FE_LOGD("Parent node:%s type:%s really parent node:%s type:%s", parent_node->GetName().c_str(),
+        FE_LOGD("Parent node:%s type:%s really parent node:%s type:%s.", parent_node->GetName().c_str(),
                 parent_node->GetType().c_str(), really_parent_node->GetName().c_str(),
                 really_parent_node->GetType().c_str());
       }
@@ -497,7 +497,7 @@ void FeGraphUtils::GetPrecisionModeFromGraph(const ge::ComputeGraph& graph, fe::
   (void)ge::AttrUtils::GetInt(graph, "graph_precision_mode", precision_mode_num);
   if (precision_mode_num < 0 || precision_mode_num > static_cast<int>(fe::PrecisionMode::ENUM_UNDEFINED)) {
     FEContextUtils::GetPrecisionMode(precision_mode);
-    FE_LOGD("[GraphOptJdgInst][GetPrecisionModeFromGraph] The precision mode enum %d from graph is invalid.",
+    FE_LOGD("[GraphOptJdgInst][GetPrecisionModeFromGraph] The precision mode num %d from graph is invalid.",
             precision_mode_num);
     return;
   }

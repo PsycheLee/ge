@@ -140,7 +140,7 @@ class FEOpsKernelInfoStore : public ge::OpsKernelInfoStore, public std::enable_s
   bool CheckSupportedByOpsStore(const ge::NodePtr &node, const CheckSupportMode &check_mode,
                                 CheckSupportParam &check_param, OpImplType &impl_type) const;
 
-  Status GetNotSupportedReasonByAttr(uint64_t &reason, std::ostringstream &reason_oss) const;
+  Status GetNotSupportedReasonByAttr(const uint64_t &reason, std::ostringstream &reason_oss) const;
 
   Status SetDynamicCustomOpStoreInfo(ge::ComputeGraph &graph);
 

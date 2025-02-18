@@ -229,7 +229,7 @@ Status OpSetter::SetOpDescAttr(const OpKernelInfoPtr &op_kernel_info_ptr, const 
                     attr_name.c_str());
     return FAILED;
   }
-  FE_LOGD("Op[name=%s,type=%s]: succeed to get the attribute [%s], value is %d", op_name.c_str(), op_type.c_str(),
+  FE_LOGD("Op[name=%s,type=%s]: succeed to get the attribute [%s], value is %d.", op_name.c_str(), op_type.c_str(),
           attr_name.c_str(), value);
 
   if (!ge::AttrUtils::SetBool(op_desc_ptr, ge_attr_name, value)) {
@@ -270,7 +270,7 @@ void OpSetter::SetOpImplModeByNode(const ge::NodePtr &node_ptr) const {
   auto iter = kOpImplStrToInt.find(op_impl_mode);
   if (iter != kOpImplStrToInt.end()) {
     (void)ge::AttrUtils::SetInt(op_desc_ptr, OP_IMPL_MODE_ENUM, iter->second);
-    FE_LOGD("op[name=%s, type=%s] set op attr _op_impl_mode_enum 0x%llx with op_impl_mode %s",
+    FE_LOGD("op[name=%s, type=%s] set op attr _op_impl_mode_enum 0x%llx with op_impl_mode %s.",
             op_desc_ptr->GetNamePtr(), op_desc_ptr->GetTypePtr(), iter->second, op_impl_mode.c_str());
   }
 }
@@ -289,7 +289,7 @@ void OpSetter::SetOpCustomImplModeByNode(const ge::NodePtr &node_ptr) const {
   auto iter = kOpImplStrToInt.find(op_impl_mode);
   if (iter != kOpImplStrToInt.end()) {
     (void)ge::AttrUtils::SetInt(op_desc_ptr, OP_CUSTOM_IMPL_MODE_ENUM, iter->second);
-    FE_LOGD("op[name=%s, type=%s] set op attr _op_custom_impl_mode_enum 0x%llx with op_impl_mode %s",
+    FE_LOGD("op[name=%s, type=%s] set op attr _op_custom_impl_mode_enum 0x%llx with op_impl_mode %s.",
             op_desc_ptr->GetNamePtr(), op_desc_ptr->GetTypePtr(), iter->second, op_impl_mode.c_str());
   }
 }

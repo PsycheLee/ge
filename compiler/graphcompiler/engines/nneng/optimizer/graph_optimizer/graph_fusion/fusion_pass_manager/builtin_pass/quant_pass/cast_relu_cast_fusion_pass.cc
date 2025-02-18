@@ -49,17 +49,17 @@ Status CastReluCastFusionPass::Fusion(ge::ComputeGraph &graph, Mapping &mapping,
                                       vector<ge::NodePtr> &new_nodes) {
   (void)new_nodes;
   ge::NodePtr cast_Node0 = GetNodeFromMapping(kPatternCast0, mapping);
-  FE_CHECK(cast_Node0 == nullptr, REPORT_FE_ERROR("cast_Node0 is null,fusion failed."),
+  FE_CHECK(cast_Node0 == nullptr, REPORT_FE_ERROR("cast_Node0 is null, fusion failed."),
            return NOT_CHANGED);
   ge::OpDescPtr cast_desc0 = cast_Node0->GetOpDesc();
-  FE_CHECK(cast_desc0 == nullptr, REPORT_FE_ERROR("cast_Node0's Desc is null,fusion failed."),
+  FE_CHECK(cast_desc0 == nullptr, REPORT_FE_ERROR("cast_Node0's Desc is null, fusion failed."),
            return NOT_CHANGED);
 
   ge::NodePtr relu_Node = GetNodeFromMapping(kPatternRelu, mapping);
-  FE_CHECK(relu_Node == nullptr, REPORT_FE_ERROR("relu_Node is null,fusion failed."),
+  FE_CHECK(relu_Node == nullptr, REPORT_FE_ERROR("relu_Node is null, fusion failed."),
            return NOT_CHANGED);
   ge::OpDescPtr relu_desc = relu_Node->GetOpDesc();
-  FE_CHECK(cast_desc0 == nullptr, REPORT_FE_ERROR("relu_Node's Desc is null,fusion failed."),
+  FE_CHECK(cast_desc0 == nullptr, REPORT_FE_ERROR("relu_Node's Desc is null, fusion failed."),
            return NOT_CHANGED);
 
   auto relu_input = relu_desc->MutableInputDesc(0);
@@ -75,10 +75,10 @@ Status CastReluCastFusionPass::Fusion(ge::ComputeGraph &graph, Mapping &mapping,
   }
 
   ge::NodePtr cast_Node1 = GetNodeFromMapping(kPatternCast1, mapping);
-  FE_CHECK(cast_Node1 == nullptr, REPORT_FE_ERROR("cast_Node1 is null,fusion failed."),
+  FE_CHECK(cast_Node1 == nullptr, REPORT_FE_ERROR("cast_Node1 is null, fusion failed."),
            return NOT_CHANGED);
   ge::OpDescPtr cast_desc1 = cast_Node1->GetOpDesc();
-  FE_CHECK(cast_desc0 == nullptr, REPORT_FE_ERROR("cast_Node1's Desc is null,fusion failed."),
+  FE_CHECK(cast_desc0 == nullptr, REPORT_FE_ERROR("cast_Node1's Desc is null, fusion failed."),
            return NOT_CHANGED);
 
   auto cast0_input = cast_desc0->MutableInputDesc(0);
@@ -106,7 +106,7 @@ Status CastReluCastFusionPass::Fusion(ge::ComputeGraph &graph, Mapping &mapping,
   if (relu_out_data_anchor->GetPeerInDataAnchors().size() > 1) {
     for (auto node : relu_Node->GetOutAllNodes()) {
       if (node->GetType() != "Cast") {
-        FE_LOGD("The  output anchor of Relu node has not Cast node,name is [%s] Type is [%s].",
+        FE_LOGD("The output anchor of Relu node has not cast node, name is [%s] type is [%s].",
                 node->GetName().c_str(), node->GetType().c_str());
         return NOT_CHANGED;
       }

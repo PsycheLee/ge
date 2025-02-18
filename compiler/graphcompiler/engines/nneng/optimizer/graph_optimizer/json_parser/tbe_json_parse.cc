@@ -19,6 +19,7 @@
 #include "common/aicore_util_attr_define.h"
 #include "common/op_tensor_utils.h"
 #include "common/fe_context_utils.h"
+#include "common/platform_utils.h"
 #include "graph/op_kernel_bin.h"
 #include "graph/tuning_utils.h"
 #include "register/graph_optimizer/fusion_common/unknown_shape_utils.h"
@@ -200,8 +201,25 @@ Status TbeJsonFileParse::ParseTvmBlockDim() {
   if (block_dim == -1) {
     block_dim = 1;
   }
-  FE_LOGD("Op[%s], ParseTvmBlockDim: %d", op_desc_->GetName().c_str(), block_dim);
+  FE_LOGD("Op[%s], ParseTvmBlockDim: %d.", op_desc_->GetName().c_str(), block_dim);
   SetRelatedNodesInt(ge::TVM_ATTR_NAME_BLOCKDIM, block_dim);
+  return SUCCESS;
+}
+
+Status TbeJsonFileParse::ParseLocalMemSize() {
+  int64_t local_mem_size = 0;
+  if (json_parser_impl_->ParseJsonAttr(false, kKeyLocalMemSize, local_mem_size, local_mem_size) == FAILED) {
+    REPORT_FE_ERROR("[SubGraphOpt][ParseJson][ParseLocalMemSize] get the local mem size for node[%s] failed.",
+                    op_desc_->GetNamePtr());
+    return FAILED;
+  }
+  if (local_mem_size <= 0 || local_mem_size > static_cast<int64_t>(std::numeric_limits<uint32_t>::max())) {
+    FE_LOGD("Op[%s], local_mem_size[%ld] is invalid", op_desc_->GetNamePtr(), local_mem_size);
+    return SUCCESS;
+  }
+  uint32_t real_size = static_cast<uint32_t>(local_mem_size);
+  FE_LOGD("Op[%s], local memory size: %u.", op_desc_->GetNamePtr(), real_size);
+  SetRelatedNodesInt(kLocalMemorySize, real_size);
   return SUCCESS;
 }
 
@@ -229,7 +247,7 @@ Status TbeJsonFileParse::ParseBatchBindOnly() {
     return FAILED;
   }
 
-  FE_LOGD("Op[%s], Parse batch_bind_only[%u].", op_desc_->GetName().c_str(), batch_bind_only);
+  FE_LOGD("Op[%s], Parse batch_bind_only[%d].", op_desc_->GetName().c_str(), batch_bind_only);
   if (!SetRelatedNodesBool(ge::ATTR_N_BATCH_SPILT, batch_bind_only)) {
     REPORT_FE_ERROR("[SubGraphOpt][ParseJson][ParseBtcBindOnly] Set attr _is_n_batch_split for node[%s] failed.",
                     op_desc_->GetName().c_str());
@@ -278,15 +296,23 @@ Status TbeJsonFileParse::ParseTvmOldCoreType() {
 }
 
 void TbeJsonFileParse::ProcMixCoreType() {
+  bool is_mix_aic = true;
+  if ((cube_ratio_ == 0) || (vector_ratio_ != 0 && cube_ratio_ > vector_ratio_)) {
+    (void)SetRelatedNodesBool(kMixIsAiv, true); // for mix profiling
+    is_mix_aic = false;
+  }
   bool ffts_node = false;
   (void)ge::AttrUtils::GetBool(op_desc_, kTypeFFTSPlus, ffts_node);
   if (!ffts_node && !IsCustomGenTaskOp(op_desc_)) {
-    return;
+    if (PlatformUtils::Instance().GetFftsMode() == FFTS_MODE_FFTS_PLUS) {
+      (void)SetRelatedNodesBool(kFftsplusTask, true); // for mix profiling
+    }
+    return; // return core_type=MIX
   }
   FE_LOGD("Op[%s] is MIX core type.", op_desc_->GetNamePtr());
   attr_prefix_ = kTbeMixEnhancedPrefix;
   (void)SetRelatedNodesListStr(kKernelNamesPrefix, {kTbeMixEnhancedPrefix});
-  if ((cube_ratio_ == 0) || (vector_ratio_ != 0 && cube_ratio_ > vector_ratio_)) {
+  if (!is_mix_aic) {
     (void)SetRelatedNodesStr(ATTR_NAME_CUBE_VECTOR_CORE_TYPE, kCoreTypeMixAIV);
   } else {
     (void)SetRelatedNodesStr(ATTR_NAME_CUBE_VECTOR_CORE_TYPE, kCoreTypeMixAIC);
@@ -388,7 +414,7 @@ Status TbeJsonFileParse::ParseTvmInterCoreSync() {
     return FAILED;
   }
 
-  FE_LOGD("Op[%s] Parse IntercoreSync[%u].", op_desc_->GetName().c_str(), inter_core_sync);
+  FE_LOGD("Op[%s] Parse IntercoreSync[%d].", op_desc_->GetName().c_str(), inter_core_sync);
   if (!SetRelatedNodesBool(kAttrIntercoreSync, static_cast<bool>(inter_core_sync))) {
     return FAILED;
   }
@@ -535,7 +561,7 @@ Status TbeJsonFileParse::SetAtomicInfo(std::vector<int64_t> &parameters_index, A
   return SUCCESS;
 }
 
-void TbeJsonFileParse::SetAtomicInitInfo(bool &output_index_flag, bool &workspace_atomic_flag,
+void TbeJsonFileParse::SetAtomicInitInfo(const bool &output_index_flag, bool &workspace_atomic_flag,
                                          std::vector<int64_t> &output_index, std::vector<int64_t> &workspace_index,
                                          AtomicInitInfo &atomic_init_info) {
   (void)SetRelatedNodesInt(TBE_OP_ATOMIC_WORKSPACE_FLAG, static_cast<int>(workspace_atomic_flag));
@@ -635,7 +661,7 @@ Status TbeJsonFileParse::ParseOptionalInputMode() {
   if (opt_input_mode.empty()) {
     opt_input_mode = kNoPlaceholder;
   }
-  FE_LOGI("[SubGraphOpt][ParseJson][ParseOptionalInputMode] set attr optionalInputMode[val: %s] for node[%s]",
+  FE_LOGI("[SubGraphOpt][ParseJson][ParseOptionalInputMode] set attr optionalInputMode[val: %s] for node[%s].",
           opt_input_mode.c_str(), op_desc_->GetName().c_str());
   SetRelatedNodesStr(kAttrOptionalInputMode, opt_input_mode);
   if (opt_input_mode == kGenPlaceholder) {
@@ -677,7 +703,7 @@ Status TbeJsonFileParse::ParseOptionalOutputMode() {
     return FAILED;
   }
   FE_LOGD("[SubGraphOpt][ParseJson][ParseOptionalOutputMode] set attr optionalOutputMode[val: %s] for op[%s:%s]",
-          opt_output_mode.c_str(), op_desc_->GetNamePtr(), op_desc_->GetNamePtr(), op_desc_->GetTypePtr());
+          opt_output_mode.c_str(), op_desc_->GetNamePtr(), op_desc_->GetTypePtr());
   SetRelatedNodesStr(kAttrOptionalOutputMode, opt_output_mode);
   int64_t imply_type = -1;
   if (!ge::AttrUtils::GetInt(op_desc_, FE_IMPLY_TYPE, imply_type)) {
@@ -709,7 +735,7 @@ Status TbeJsonFileParse::ParseDynamicParamMode() {
   if (dy_input_mode.empty()) {
     return SUCCESS;
   }
-  FE_LOGI("[SubGraphOpt][ParseJson][ParseDynamicInputMode] Set attr dynamicInputMode[val: %s] for node[%s]",
+  FE_LOGI("[SubGraphOpt][ParseJson][ParseDynamicInputMode] Set attr dynamicInputMode[val: %s] for node[%s].",
           dy_input_mode.c_str(), op_desc_->GetName().c_str());
   SetRelatedNodesStr(kAttrDynamicParamMode, dy_input_mode);
   return SUCCESS;
@@ -831,7 +857,7 @@ Status TbeJsonFileParse::ParseOpParaSize() {
   }
   int64_t op_para_size = 0;
   (void)json_parser_impl_->ParseJsonAttr(false, kKeyOpParaSize, op_para_size, op_para_size);
-  FE_LOGD("Op[%s] Parse OpParaSize: %ld", op_desc_->GetNamePtr(), op_para_size);
+  FE_LOGD("Op[%s] Parse OpParaSize: %ld.", op_desc_->GetNamePtr(), op_para_size);
   (void)SetRelatedNodesInt(OP_PARA_SIZE, op_para_size);
 
   uint64_t ori_op_para_size = 0;

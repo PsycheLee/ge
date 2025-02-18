@@ -58,6 +58,10 @@ uint64_t GenerateHashKey(const ge::OpDescPtr &op_desc_ptr) {
    * (bit 24 to 31), 8 bits of attribute src_format (bit 32 to 39) and 8 bits
    * attribute dst_format (bbit 40 to 47). The last 16 bits is reserved. */
 
+  if(op_desc_ptr->GetInputDescPtr(0) == nullptr || op_desc_ptr->GetOutputDescPtr(0) == nullptr){
+    FE_LOGE("op_desc_ptr's input desc ptr or output desc ptr is nullptr.");
+    return -1;
+  }
   uint64_t input0_format = static_cast<uint64_t>(ge::GetPrimaryFormat(op_desc_ptr->GetInputDescPtr(0)->GetFormat()));
   uint64_t input0_data_type = static_cast<uint64_t>(op_desc_ptr->GetInputDescPtr(0)->GetDataType());
   uint64_t output0_format = static_cast<uint64_t>(ge::GetPrimaryFormat(op_desc_ptr->GetOutputDescPtr(0)->GetFormat()));
@@ -228,7 +232,7 @@ Status FEOpsKernelInfoStore::GetOpKernel(const std::string &op_type, const FEOps
 }
 
 void FEOpsKernelInfoStore::GetOpKernelInfoPtr(const ge::NodePtr &node_ptr, OpKernelInfoPtr &op_kernel_ptr) const {
-  FE_LOGD("node[%s, %s] begin to get input param type by op store.",
+  FE_LOGD("node[%s, %s] begin to get kernel info by op store.",
           node_ptr->GetNamePtr(), node_ptr->GetTypePtr());
   const std::vector<FEOpsStoreInfo> &fe_ops_store_info_vec = Configuration::Instance(engine_name_).GetOpsStoreInfo();
   std::ostringstream reason_oss;
@@ -398,12 +402,12 @@ bool FEOpsKernelInfoStore::CheckSupportedByOpsStore(const ge::NodePtr &node, con
     check_param.unsupport_reason.reason = reason_oss.str() + check_param.unsupport_reason.reason;
   }
 
-  FE_LOGI("This op[%s, %s] is not supported. Reason:%s", node->GetNamePtr(), node->GetTypePtr(),
+  FE_LOGI("This op[%s, %s] is not supported. Reason:%s.", node->GetNamePtr(), node->GetTypePtr(),
           check_param.unsupport_reason.reason.c_str());
   return false;
 }
 
-Status FEOpsKernelInfoStore::GetNotSupportedReasonByAttr(uint64_t &reason, std::ostringstream &reason_oss) const {
+Status FEOpsKernelInfoStore::GetNotSupportedReasonByAttr(const uint64_t &reason, std::ostringstream &reason_oss) const {
   const std::vector<FEOpsStoreInfo> &fe_ops_store_info_vec = Configuration::Instance(engine_name_).GetOpsStoreInfo();
   for (auto &ops_store : fe_ops_store_info_vec) {
     uint64_t offset_num = static_cast<uint64_t>(ops_store.op_impl_type << 2);
@@ -520,7 +524,7 @@ Status FEOpsKernelInfoStore::StoreCheckSuportResultForTransNodes(const ge::OpDes
 
   CheckSuportResult check_suport_result = {result, fe_impl_type, ge_impl_type};
   checksupport_cache_.emplace(std::make_pair(hash_key, check_suport_result));
-  FE_LOGD("Store op %s's {hash key %lx, result %u, impl_type %ld, %ld}into cache.", op_desc_ptr->GetNamePtr(),
+  FE_LOGD("Store op %s's {hash key %lx, result %u, impl_type %ld, %ld} into cache.", op_desc_ptr->GetNamePtr(),
           hash_key, result, fe_impl_type, ge_impl_type);
   return SUCCESS;
 }
@@ -746,7 +750,7 @@ Status FEOpsKernelInfoStore::CompileSetAtomicMemSetWorkSpace(ge::NodePtr &node_p
     int64_t tensor_size = 0;
     (void)ge::TensorUtils::GetSize(node_ptr->GetOpDesc()->GetOutputDesc(idx), tensor_size);
     memset_workspace_info.work_space_bytes.push_back(tensor_size);
-    FE_LOGD("Get op:%s, idx:%u, tensor_size:%ld", node_ptr->GetNamePtr(), idx, tensor_size);
+    FE_LOGD("Get op:%s, idx:%u, tensor_size:%ld.", node_ptr->GetNamePtr(), idx, tensor_size);
   }
 
   std::map<string, std::map<int64_t, int64_t>> sub_node_workspace_info;
@@ -849,7 +853,7 @@ Status FEOpsKernelInfoStore::SetWorkSpaceForAtomicMemSet(const MemsetWorkspaceIn
     FE_CHECK_NOTNULL(memset_node);
     memset_nodes.push_back(memset_node);
     op_desc_ptr->SetExtAttr(ATTR_NAME_MEMSET_NODE, memset_node);
-    FE_LOGD("Create memset op:%s for op:%s, work_space_vec_num:%zu",
+    FE_LOGD("Create memset op:%s for op:%s, work_space_vec_num:%zu.",
             name.c_str(), node->GetNamePtr(), memset_workspace_info.work_space.size());
     ge::ComputeGraphPtr owner_graph = node->GetOwnerComputeGraph();
     if (owner_graph == nullptr) {
@@ -948,7 +952,7 @@ Status FEOpsKernelInfoStore::CompileAndSetKernelNameForMemSet(const vector<ge::N
       if (ge::AttrUtils::GetStr(memset_node->GetOpDesc(), kAttrKernelBinId, kernel_bin_id)) {
         (void)ge::AttrUtils::SetStr(op_desc_ptr, kAttrMemsetKernelBinId, kernel_bin_id);
       }
-      FE_LOGD("Memset node[%s] bin id[%s]", op_desc_ptr->GetNamePtr(), kernel_bin_id.c_str());
+      FE_LOGD("Memset node[%s] bin id[%s].", op_desc_ptr->GetNamePtr(), kernel_bin_id.c_str());
     }
   }
   return SUCCESS;
@@ -1032,7 +1036,7 @@ Status FEOpsKernelInfoStore::PrePareCompileParameter(
   if (IsTbe(impl_type)) {
     string session_graph_id;
     if (!ge::AttrUtils::GetStr(node->GetOpDesc(), ge::ATTR_NAME_SESSION_GRAPH_ID, session_graph_id)) {
-      FE_LOGW("%s get session_graph_id failed", node->GetNamePtr());
+      FE_LOGW("%s get session_graph_id failed.", node->GetNamePtr());
     }
 
     PreCompileNodePara pre_comp_node_para = {node.get(), op_kernel_info_ptr, op_store_info.fe_ops_store_name,
@@ -1345,7 +1349,7 @@ Status FEOpsKernelInfoStore::SetAtomicOpAttr(ge::OpDescPtr &op_desc, bool &atomi
             op_desc->GetType().c_str());
     return FAILED;
   }
-  FE_LOGD("Set op[name:%s, type:%s] output index and workspace info, outputsize:%zu", op_desc->GetNamePtr(),
+  FE_LOGD("Set op[name:%s, type:%s] output index and workspace info, outputsize:%zu.", op_desc->GetNamePtr(),
           op_desc->GetTypePtr(), output_index.size());
   return SUCCESS;
 }
@@ -1490,7 +1494,7 @@ bool FEOpsKernelInfoStore::IsExistInTBECustom(const ge::NodePtr &node_ptr) {
 Status FEOpsKernelInfoStore::GetDynamicCustomOpStoreInfoByNode(const ge::NodePtr &node_ptr,
                                                                vector<std::string> &json_files,
                                                                SubOpInfoStorePtr &sub_dyna_custom_ops_store_ptr) {
-  FE_LOGD("GetDynamicCustomOpStoreInfo for node[%s, %s]", node_ptr->GetNamePtr(), node_ptr->GetTypePtr());
+  FE_LOGD("GetDynamicCustomOpStoreInfo for node[%s, %s].", node_ptr->GetNamePtr(), node_ptr->GetTypePtr());
   std::string op_name = node_ptr->GetName();
 
   // if node's op_store_path attr not exist or value is empty, return
@@ -1687,16 +1691,16 @@ Status FEOpsKernelInfoStore::FuzzCompileOp(vector<ge::NodePtr> &node_vec) {
   for (const auto &node_ptr : node_vec) {
     ge::OpDescPtr op_desc = node_ptr->GetOpDesc();
     if (!ge::AttrUtils::HasAttr(op_desc, kAttrNameOriginalFusionGraph)) {
-      FE_LOGD("Node[name:%s] is single op", op_desc->GetNamePtr());
+      FE_LOGD("Node[name:%s] is single op.", op_desc->GetNamePtr());
       ret = FuzzGeneralAndCompileSingleOp(node_ptr);
     } else {
-      FE_LOGD("Node[name:%s] is fusion op", op_desc->GetNamePtr());
+      FE_LOGD("Node[name:%s] is fusion op.", op_desc->GetNamePtr());
       ret = FuzzGeneralAndCompileFusionOp(node_ptr);
     }
     if (ret != SUCCESS) {
       return ret;
     }
-    FE_LOGD("Node[name:%s] fuzz compile success", op_desc->GetName().c_str());
+    FE_LOGD("Node[name:%s] fuzz compile success.", op_desc->GetName().c_str());
   }
   return SUCCESS;
 }
@@ -1735,7 +1739,7 @@ void FEOpsKernelInfoStore::UpdateTensorShapeAndRange(const ge::OpDescPtr &op_des
     int64_t main_type = GetMainImplType<int64_t>(impl_type);
     ge::GeShape new_shape;
     std::vector<std::pair<int64_t, int64_t>> new_shape_range;
-    FE_LOGD("node name[%s] before shape:%s, shape range:%s", op_desc->GetName().c_str(),
+    FE_LOGD("node name[%s] before shape:%s, shape range:%s.", op_desc->GetName().c_str(),
             ShapeToString(tensor_desc->GetShape().GetDims()).c_str(), RangeToString(shape_range).c_str());
     ShapeAndFormat input_shape_and_format_info = {tensor_desc->GetOriginShape(),
                                                   new_shape,
@@ -1756,7 +1760,7 @@ void FEOpsKernelInfoStore::UpdateTensorShapeAndRange(const ge::OpDescPtr &op_des
     (void)RangeTransferAccordingToFormat::GetRangeAccordingToFormat(input_range_and_format_info);
     tensor_desc->SetShape(input_shape_and_format_info.new_shape);
     tensor_desc->SetShapeRange(input_range_and_format_info.new_range);
-    FE_LOGD("node name[%s] after shape:%s, shape range:%s", op_desc->GetName().c_str(),
+    FE_LOGD("node name[%s] after shape:%s, shape range:%s.", op_desc->GetName().c_str(),
             ShapeToString(tensor_desc->GetShape().GetDims()).c_str(),
             RangeToString(input_range_and_format_info.new_range).c_str());
   }
@@ -1962,7 +1966,7 @@ void FEOpsKernelInfoStore::CopyTensorDesc(const ge::GeTensorDescPtr &src, const 
   src->GetShapeRange(src_shape_range);
   dst->SetOriginShapeRange(ori_src_shape_range);
   dst->SetShapeRange(src_shape_range);
-  FE_LOGD("Ori Shape is:%s, shape is:%s, Ori Range is:%s, range is:%s",
+  FE_LOGD("Ori Shape is:%s, shape is:%s, Ori Range is %s, range is %s.",
           ShapeToString(ori_src_shape.GetDims()).c_str(), ShapeToString(src_shape.GetDims()).c_str(),
           RangeToString(ori_src_shape_range).c_str(), RangeToString(src_shape_range).c_str());
 }

@@ -644,16 +644,17 @@ TEST_F(STEST_FE_TBE_JSON_PARSER, case_parse_custom_gentask_op_core_type_suc)
   EXPECT_STREQ(core_type.c_str(), "MIX");
 }
 
-TEST_F(STEST_FE_TBE_JSON_PARSER, case_parse_option_output)
-{
+TEST_F(STEST_FE_TBE_JSON_PARSER, case_parse_option_output) {
   OpDescPtr op_desc_ptr = make_shared<ge::OpDesc>("conv2d", "Conv2D");
   ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test");
   NodePtr node = graph->AddNode(op_desc_ptr);
   TbeJsonFileParse json_file_parse(*node);
-  string json_file_path = GetCodeDir() + "/tests/engines/nneng/ut/testcase/fusion_engine/op_compiler/json/mix_aic_optional.json";
+  string json_file_path =
+      GetCodeDir() + "/tests/engines/nneng/ut/testcase/fusion_engine/op_compiler/json/mix_aic_optional.json";
   Status ret = json_file_parse.PackageTvmJsonInfo(json_file_path);
 
-  json_file_path = GetCodeDir() + "/tests/engines/nneng/ut/testcase/fusion_engine/op_compiler/json/mix_aic_optional_output.json";
+  json_file_path =
+      GetCodeDir() + "/tests/engines/nneng/ut/testcase/fusion_engine/op_compiler/json/mix_aic_optional_output.json";
   ret = json_file_parse.PackageTvmJsonInfo(json_file_path);
   ret = json_file_parse.ParseOptionalOutputMode();
   EXPECT_EQ(ret, fe::FAILED);
@@ -667,4 +668,19 @@ TEST_F(STEST_FE_TBE_JSON_PARSER, case_parse_option_output)
   EXPECT_EQ(opt_output_mode, kGenPlaceholder);
   (void)ge::AttrUtils::GetInt(json_file_parse.op_desc_, "_op_kernel_all_output_size", all_output_size);
   EXPECT_EQ(all_output_size, 0);
+}
+
+TEST_F(STEST_FE_TBE_JSON_PARSER, test_simt_ubsize_case1) {
+  OpDescPtr op_desc_ptr = make_shared<ge::OpDesc>("sigmod", "sigmod");
+  ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test");
+  NodePtr node = graph->AddNode(op_desc_ptr);
+  TbeJsonFileParse json_file_parse(*node);
+  string json_file_path = GetCodeDir() +
+                          "/tests/engines/nneng/ut/testcase/fusion_engine/op_compiler/json/te_simt_ub_size.json";
+  string bin_file_path;
+  Status ret = json_file_parse.PackageTvmJsonInfo(json_file_path);
+  EXPECT_EQ(ret, fe::SUCCESS);
+  uint32_t real_size = 0;
+  ge::AttrUtils::GetInt(op_desc_ptr, kLocalMemorySize, real_size);
+  EXPECT_EQ(real_size, 2334);
 }

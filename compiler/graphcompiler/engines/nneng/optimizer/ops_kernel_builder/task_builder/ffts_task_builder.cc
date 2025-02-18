@@ -72,7 +72,7 @@ Status FftsTaskBuilder::GenerateFFTSPlusCtx(const ge::Node &node, const ge::RunC
   context_.weightMemBase = context.weightMemBase;
   context_.weightBufferHost = context.weightsBuffer;
   auto op_desc = node.GetOpDesc();
-  FE_LOGD("Start to generate FFTSPlus Ctx, node %s, dataMemSize %ld, weightMemSize %ld.",
+  FE_LOGD("Start to generate FFTSPlus Ctx, node %s, dataMemSize %lu, weightMemSize %lu.",
           node.GetName().c_str(), context.dataMemSize, context.weightMemSize);
   FftsPlusCtxDefPtr ctx = nullptr;
   FE_MAKE_SHARED(ctx = std::make_shared<domi::FftsPlusCtxDef>(), return FAILED);
@@ -147,7 +147,7 @@ Status FftsTaskBuilder::GenCtxParamAndCtxType(const ge::Node &node, ffts::TaskBu
   int32_t block_dim = 0;
   (void)ge::AttrUtils::GetInt(op_desc, ge::TVM_ATTR_NAME_BLOCKDIM, block_dim);
   uint32_t thread_dim = (slice_info_ptr != nullptr) ? slice_info_ptr->slice_instance_num : 1;
-  FE_LOGD("Gen ctx type, Node[%s %s]'s core type: %s, block dim: %d, thread dim: %u",
+  FE_LOGD("Gen ctx type, Node[%s %s]'s core type: %s, block dim: %d, thread dim: %u.",
           op_desc->GetName().c_str(), op_desc->GetType().c_str(), core_type.c_str(), block_dim, thread_dim);
   return GetCtxTypeByCoreType(op_desc, core_type, ctx_type, auto_mode, is_dynamic);
 }
@@ -228,7 +228,7 @@ Status FftsTaskBuilder::GenManualAICAIVCtxDef(const ge::OpDescPtr &op_desc, Ffts
   aic_aiv_ctx_def->add_kernel_name(attr_kernel_name);
 
   GenMemSetCtxDef(op_desc);
-  FE_LOGD("aic_aiv_ctx_def FillContextData SUCCESS. Op:%s, optype:%s, block_dim:%u, size:%u, attr_kernel_name:%s",
+  FE_LOGD("aic_aiv_ctx_def FillContextData SUCCESS. Op:%s, optype:%s, block_dim:%u, size:%d, attr_kernel_name:%s",
           op_desc->GetName().c_str(), op_desc->GetType().c_str(), static_cast<uint32_t>(block_dim),
           aic_aiv_ctx_def->task_addr_size(), attr_kernel_name.c_str());
   return SUCCESS;
@@ -492,7 +492,7 @@ Status FftsTaskBuilder::GenDynamicMixAICAIVCtxDef(const ge::OpDescPtr &op_desc, 
 }
 
 Status FftsTaskBuilder::GenMixL2CtxDef(const ge::OpDescPtr &op_desc, FftsPlusCtxDefPtr ctx) {
-  FE_LOGD("Node[%s] fill Mixl2 context date.", op_desc->GetName().c_str());
+  FE_LOGD("Node[%s] fill Mixl2 context data.", op_desc->GetName().c_str());
   domi::FftsPlusMixAicAivCtxDef *mix_aic_aiv_ctx_def = ctx->mutable_mix_aic_aiv_ctx();
   FE_CHECK_NOTNULL(mix_aic_aiv_ctx_def);
 

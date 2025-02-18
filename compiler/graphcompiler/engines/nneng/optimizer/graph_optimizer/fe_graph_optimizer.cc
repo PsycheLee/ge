@@ -164,7 +164,7 @@ Status FEGraphOptimizer::Initialize(const std::map<string, string>& options,
 
   init_flag_ = true;
   optimize_utility_ = optimize_utility;
-  FE_LOGD("Begin to init FEGraphOptimizer in engine[%s]", graph_optimizer_attr_.engineName.c_str());
+  FE_LOGD("Begin to init FEGraphOptimizer in engine[%s].", graph_optimizer_attr_.engineName.c_str());
   // initialize op compiler
   FE_CHECK(ops_kernel_info_store_ptr_ == nullptr, FE_LOGE("[GraphOpt][Init] opsKernelInfoStorePtr_ is null."),
            return FAILED);
@@ -304,7 +304,7 @@ Status FEGraphOptimizer::OptimizeOriginalGraph(ge::ComputeGraph& graph) {
     op_setter_ptr_->SetOpImplMode(graph);
   }
   FE_TIMECOST_START(OptimizeOriginalGraph);
-  FE_LOGD("Begin to optimize original graph[%s], in engine[%s], node_size:%zu", graph.GetName().c_str(),
+  FE_LOGD("Begin to optimize original graph[%s], in engine[%s], node_size:%zu.", graph.GetName().c_str(),
           graph_optimizer_attr_.engineName.c_str(), graph.GetAllNodesSize());
 
   FE_TIMECOST_START(PruningPassFusion);
@@ -424,7 +424,7 @@ Status FEGraphOptimizer::InsertTransNodesForAllGraph(ge::ComputeGraph& graph,
 
   FeGraphUtils::DumpGraphAndOnnx(graph, "OptimizeOriginalGraph_FeInsertTransNodeAfter");
 
-  FE_LOGI("Insert format and dtype transfer op to original graph successfully. graph[%s]", graph.GetName().c_str());
+  FE_LOGI("Insert format and dtype transfer op to original graph successfully. graph[%s].", graph.GetName().c_str());
 
   for (auto& subgraph : graph.GetAllSubgraphs()) {
     ret = trans_node_mgr_ptr->InsertAndMergeTransNodes(*(subgraph.get()));
@@ -469,7 +469,7 @@ Status FEGraphOptimizer::GraphFusionBeforeTransnodesInsertion(ge::ComputeGraph& 
 #define FGO_RUN_AND_DUMP_WITH_EVENT(need_dump, name, func, ...)                                              \
   do {                                                                                                       \
     if (IsProcessBlockedByFusionSwitchCfg(name)) {                                                           \
-      FE_LOGI("Process[%s] has been blocked by fusionSwitchCfg,", name);                                     \
+      FE_LOGI("Process[%s] has been blocked by fusionSwitchCfg.", name);                                     \
     } else {                                                                                                 \
       if (need_dump) {                                                                                       \
         FE_RUN_AND_DUMP(FEGraphOptimizer, "OptimizeOriginalGraph_" name "After", func, __VA_ARGS__);         \
@@ -535,7 +535,7 @@ Status FEGraphOptimizer::OptimizeOriginalGraphJudgeInsert(ge::ComputeGraph& grap
   FE_MAKE_SHARED(reflection_builder_ptr = std::make_shared<ge::RefRelations>(),
                  return GRAPH_OPTIMIZER_MAKE_SHARED_FAILED);
   ops_kernel_info_store_ptr_->SetCheckSupportedStaticFlag(false);
-  FE_LOGD("Begin to judge insert graph[%s], in engine[%s]", graph.GetName().c_str(),
+  FE_LOGD("Begin to judge insert graph[%s], in engine[%s].", graph.GetName().c_str(),
           graph_optimizer_attr_.engineName.c_str());
 
   FE_MAKE_SHARED(op_format_dtype_judge_ptr = std::make_shared<OpFormatDtypeJudge>(
@@ -807,7 +807,7 @@ Status FEGraphOptimizer::ConvertPartitionCalledOp(ge::ComputeGraph& graph) {
   FE_MAKE_SHARED(graph_comm_ptr = std::make_shared<fe::GraphComm>(AI_CORE_NAME, fe_lock_ptr_), return FAILED);
   FE_CHECK(graph_comm_ptr == nullptr, FE_LOGE("graphCommPtr is nullptr."), return FAILED);
   if (graph_comm_ptr->ConvertFixpipePartitionCalledOp(graph, PlatformUtils::Instance().GetFftsMode()) != SUCCESS) {
-    REPORT_FE_ERROR("[GraphOptJdgInst][ConvertPartitionCalledOp] trans fixpipe to func op failed, grpah [%s].",
+    REPORT_FE_ERROR("[GraphOptJdgInst][ConvertPartitionCalledOp] trans fixpipe to func op failed, graph [%s].",
                     graph.GetName().c_str());
     return FAILED;
   }
@@ -856,7 +856,7 @@ Status FEGraphOptimizer::CheckAndSetAtomicAttr(const ge::OpDescPtr &op_desc, boo
                         op_desc->GetName().c_str());
         return fe::FAILED;
       }
-      FE_LOGD("finish set tbe op [%s] workspace atomic info", op_desc->GetName().c_str());
+      FE_LOGD("finish set tbe op [%s] workspace atomic info.", op_desc->GetName().c_str());
       atomic_node_flag = true;
     } else {
       FE_LOGD("Op [%s] has no workspace atomic info.", op_desc->GetName().c_str());
@@ -955,7 +955,7 @@ Status FEGraphOptimizer::SplitOptimizer(ge::ComputeGraph& graph,
     return SUCCESS;
   }
   if (need_set_virtual_op && !is_memory_discontinuous) {
-    FE_LOGD("split_optimizer to set FusionVirtualOp");
+    FE_LOGD("split_optimizer to set FusionVirtualOp.");
     ret = split_n_optimizer_ptr_->SetFusionVirtualOp(graph);
     if (ret != SUCCESS) {
       FE_LOGD("OptimizeOriginalGraphJudgeInsertSplit set fusion_virtual_op failed, graph [%s].",
@@ -965,7 +965,7 @@ Status FEGraphOptimizer::SplitOptimizer(ge::ComputeGraph& graph,
     FE_LOGD("split_c_to_n_optimizer to set FusionVirtualOp");
     (void)split_c_to_n_optimizer_ptr_->SetFusionVirtualOp(graph);
   } else {
-    FE_LOGD("Fusion virtual op set switch is off for graph %s. is_memory_discontinuous:%d",
+    FE_LOGD("Fusion virtual op set switch is off for graph %s. is_memory_discontinuous:%d.",
             graph.GetName().c_str(), is_memory_discontinuous);
   }
   return SUCCESS;
@@ -1676,7 +1676,7 @@ Status FEGraphOptimizer::OptimizeStreamGraph(ge::ComputeGraph& stream_graph, con
   // write fusion info to file
   string context_graph_id = "";
   FeGraphUtils::GetGraphIdFromAttr(stream_graph, context_graph_id);
-  FE_LOGD("stream sessionId %lu graph_id %s", context.sessionId, context_graph_id.c_str());
+  FE_LOGD("stream sessionId %lu graph_id %s.", context.sessionId, context_graph_id.c_str());
 
   if (!init_flag_) {
     FE_LOGW("OptimizeStreamGraph is not allowed, initialize first is necessary.");
@@ -1785,7 +1785,7 @@ Status FEGraphOptimizer::GetAttributes(ge::GraphOptimizerAttribute& attrs) const
 Status FEGraphOptimizer::OptimizeWholeGraph(ge::ComputeGraph& graph) {
   std::string build_mode = FEContextUtils::GetBuildMode();
   if (build_mode != ge::BUILD_MODE_TUNING) {
-    FE_LOGD("Get build mode:%s, no need to restore ext_attr sub_node_workspace_info",
+    FE_LOGD("Get build mode:%s, no need to restore ext_attr sub_node_workspace_info.",
             build_mode.c_str());
     return SUCCESS;
   }

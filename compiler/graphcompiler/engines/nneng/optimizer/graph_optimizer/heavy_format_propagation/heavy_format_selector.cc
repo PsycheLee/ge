@@ -8,10 +8,13 @@
  * ===================================================================================================================*/
 
 #include "heavy_format_selector.h"
+#include <sstream>
 #include "common/math_util.h"
 
 namespace fe {
 namespace {
+const uint32_t UNSUPPORT_FORMAT = 64;
+
 bool CheckSubformatSupport(const vector<uint32_t> &kernel_sub_formats, const uint32_t &real_sub_format) {
   bool no_need_check_support = std::find(kernel_sub_formats.begin(), kernel_sub_formats.end(),
       SUPPORT_ALL_SUB_FORMAT) != kernel_sub_formats.end();
@@ -51,7 +54,7 @@ int32_t GetLargestElement(std::vector<T> vec) {
   T max = 0;
   int32_t matched_index = INVALID_KERNEL_INDEX;
   for (size_t i = 0; i < vec.size(); ++i) {
-    if (vec.at(i) >= max) {
+    if (vec.at(i) > max) {
       max = vec.at(i);
       matched_index = static_cast<int32_t>(i);
     }
@@ -94,19 +97,48 @@ Status HeavyFormatSelector::CalcFormatScore(const ge::OpDesc::Vistor<ge::GeTenso
     if (format_dtype_querier_ptr_->GetSupportFormatSubFormat(op_kernel_info_ptr, tensor_info, node,
                                                              kernel_formats, kernel_sub_formats,
                                                              real_sub_format) != SUCCESS) {
-      REPORT_FE_ERROR("[GraphOptJdgInst][FmtPropagate][CalFmtScore] Failed to get format ans sub_format for node %s.",
+      REPORT_FE_ERROR("[GraphOptJdgInst][FmtPropagate][CalFmtScore] Failed to get sub_format for node %s.",
                       op_desc_ptr->GetName().c_str());
       return FAILED;
     }
 
-    if (kernel_format_index >= kernel_formats.size()) {
-      FE_LOGW("Format index %u is larger than kernel size %zu. %s", kernel_format_index, kernel_formats.size(),
-              op_desc_ptr->GetName().c_str());
+    vector<ge::DataType> kernel_data_types;
+    if (format_dtype_querier_ptr_->GetSupportDataTypes(op_kernel_info_ptr, tensor_info, node,
+                                                       kernel_data_types) != SUCCESS) {
+      REPORT_FE_ERROR("[GraphOptJdgInst][FmtPropagate][CalFmtScore] Failed to get the support data_types for node %s.",
+                      op_desc_ptr->GetName().c_str());
       return FAILED;
+    }
+    if (kernel_format_index >= kernel_formats.size() || kernel_format_index >= kernel_data_types.size()) {
+      FE_LOGW("Node[%s, %s] Format index %u is larger than kernel format size %zu or kernel dtype size %zu.",
+              op_desc_ptr->GetNamePtr(), op_desc_ptr->GetTypePtr(), kernel_format_index, kernel_formats.size(),
+              kernel_data_types.size());
+      return FAILED;
+    }
+  /* Here a abnormal case will show up due to we stop propagation through all
+   * inconsistent edges. The case is :
+   *       input0(NCHW)     input1(ND)
+   *              \        /
+   *               \      /
+   *                \    /
+   *                 \  /
+   *                  op
+   *                  |
+   *                 Conv2D
+   * The first input will be inferred as 5HD and the second will still be ND.
+   * We consider if op is a normal op if the original format is NCHW and ND,
+   * it supports 5HD and ND as two inputs. If op is function op, it is also support two
+   * inputs as 5HD and ND. */
+    auto kernel_dst_format = kernel_formats.at(kernel_format_index);
+    auto kernel_dst_dtype = kernel_data_types.at(kernel_format_index);
+    if (!IsHeavyFormatConsistentWithOriFormat(tensor, kernel_dst_format, kernel_dst_dtype, op_desc_ptr)) {
+        FE_LOGW("Original format %u is not consistent with kernel dst format %u, format_index[%zu] will be erased .",
+                tensor->GetOriginFormat(), kernel_dst_format, index);
+        return UNSUPPORT_FORMAT;
     }
     uint64_t format_score = static_cast<uint64_t>(GetFormatScore(
         heavy_format_info.expected_heavy_format, real_sub_format, tensor->GetOriginFormat(),
-        kernel_formats.at(kernel_format_index), kernel_sub_formats));
+        kernel_dst_format, kernel_sub_formats));
     FE_UINT64_ADDCHECK(score, format_score);
     score += format_score;
     if (format_score == static_cast<uint64_t>(FormatScore::SUB_FORMAT_MISMATCH_SCORE)) {
@@ -153,19 +185,23 @@ Status HeavyFormatSelector::GetMostSuitableFormatIndex(const fe::OpKernelInfoPtr
     uint64_t score = 0;
     Status in_ret = CalcFormatScore(all_input_tensor, op_kernel_info_ptr, current_node, kernel_format_index,
                                     heavy_format_info, INPUT_INDEX, score);
-    if (in_ret != SUCCESS) {
+    if (in_ret == FAILED) {
       return FAILED;
     }
-
+    if (in_ret == UNSUPPORT_FORMAT) {
+      score_record_vec.emplace_back(0);
+      continue;
+    }
     in_ret = CalcFormatScore(all_output_tensor, op_kernel_info_ptr, current_node, kernel_format_index,
                              heavy_format_info, OUTPUT_INDEX, score);
-    if (in_ret != SUCCESS) {
+    if (in_ret == FAILED) {
       return FAILED;
     }
-
-    if (score != 0) {
-      score_record_vec.emplace_back(score);
+    if (in_ret == UNSUPPORT_FORMAT) {
+      score_record_vec.emplace_back(0);
+      continue;
     }
+    score_record_vec.emplace_back(score);
   }
 
   FE_LOGD("The score is %s", StringUtils::IntegerVecToString(score_record_vec).c_str());
@@ -187,7 +223,7 @@ Status HeavyFormatSelector::Match(const OpKernelInfoPtr &op_kernel_info_ptr,
   for (size_t index = 0; index < all_tensors.size(); ++index) {
     auto &tensor = all_tensors.at(index);
     if (index >= input_and_output_kernel_[in_or_out].size()) {
-      FE_LOGW("Output tensor index %zu is larger than kernel size %zu. %s", index,
+      FE_LOGW("Output tensor index %zu is larger than kernel size %zu. Op %s.", index,
               input_and_output_kernel_[in_or_out].size(), op_desc_ptr->GetName().c_str());
       return FAILED;
     }
@@ -240,7 +276,7 @@ Status HeavyFormatSelector::MatchDtypeForAllInputAndOutput(const OpKernelInfoPtr
     return ret;
   }
 
-  FE_LOGD("After matching dtype, matched index is %s for node %s",
+  FE_LOGD("After matching dtype, matched index is %s for node %s.",
           StringUtils::IntegerVecToString(matched_index_).c_str(),
           current_node->GetName().c_str());
   return SUCCESS;
@@ -283,14 +319,14 @@ Status HeavyFormatSelector::SearchHeavyFormatInKernel(const OpKernelInfoPtr &op_
   InputOrOutputInfoPtr input_or_output_info;
   if (heavy_format_info.is_input) {
     if (static_cast<size_t>(heavy_format_info.anchor_index) >= input_and_output_kernel_[INPUT_INDEX].size()) {
-      FE_LOGW("Input tensor idx %u is larger than kernel size %zu. %s", heavy_format_info.anchor_index,
+      FE_LOGW("Input tensor idx %u is larger than kernel size %zu. Op %s.", heavy_format_info.anchor_index,
               input_and_output_kernel_[INPUT_INDEX].size(), op_desc_ptr->GetName().c_str());
       return FAILED;
     }
     input_or_output_info = input_and_output_kernel_[INPUT_INDEX].at(heavy_format_info.anchor_index);
   } else {
     if (static_cast<size_t>(heavy_format_info.anchor_index) >= input_and_output_kernel_[OUTPUT_INDEX].size()) {
-      FE_LOGW("Output tensor idx %u is larger than kernel size %zu. %s", heavy_format_info.anchor_index,
+      FE_LOGW("Output tensor idx %u is larger than kernel size %zu. Op %s.", heavy_format_info.anchor_index,
               input_and_output_kernel_[OUTPUT_INDEX].size(), op_desc_ptr->GetName().c_str());
       return FAILED;
     }
@@ -321,8 +357,75 @@ Status HeavyFormatSelector::SearchHeavyFormatInKernel(const OpKernelInfoPtr &op_
     }
   }
 
-  FE_LOGD("Format index %s is qualified for node %s",
+  FE_LOGD("Format index %s is qualified for node %s.",
           StringUtils::IntegerVecToString(matched_index_).c_str(), op_desc_ptr->GetName().c_str());
   return SUCCESS;
+}
+
+bool HeavyFormatSelector::IsDtypeSensitiveOpForHeavyFormatConsistentWithOriFormat(
+    const ge::OpDescPtr &op_desc_ptr) {
+  if (op_desc_ptr == nullptr || op_desc_ptr->GetInputDescPtr(0) == nullptr ||
+      op_desc_ptr->GetOutputDescPtr(0) == nullptr) {
+    return false;
+  }
+  return (IsDtypeSensitiveOp(op_desc_ptr->GetType()) &&
+          (kDtypeSensitiveOpNotHeavy.count(op_desc_ptr->GetInputDescPtr(0)->GetDataType()) > 0 ||
+           kDtypeSensitiveOpNotHeavy.count(op_desc_ptr->GetOutputDescPtr(0)->GetDataType()) > 0));
+}
+
+/* In current stage: HWCN and NC1HWC0, NHWC and FRACTAL_Z are two
+ * inconsistent cases. */
+bool HeavyFormatSelector::IsHeavyFormatConsistentWithOriFormat(const ge::GeTensorDescPtr &current_tensor,
+                                                               const ge::Format &heavy_format,
+                                                               const ge::DataType &dst_dtype,
+                                                               const ge::OpDescPtr &op_desc_ptr) {
+  if (current_tensor == nullptr) {
+    return false;
+  }
+  if (current_tensor->GetOriginFormat() == ge::FORMAT_HWCN && heavy_format == ge::FORMAT_NC1HWC0) {
+    FE_LOGD("Node[%s, %s] ori format HWCN is inconsistent with heavy format 5HD.",
+            op_desc_ptr->GetNamePtr(), op_desc_ptr->GetTypePtr());
+    return false;
+  }
+  if (current_tensor->GetOriginFormat() == ge::FORMAT_ND) {
+    if (heavy_format == ge::FORMAT_NC1HWC0 || heavy_format == ge::FORMAT_NDC1HWC0) {
+      FE_LOGD("Node[%s, %s] ori format ND is inconsistent with heavy format 5HD.",
+              op_desc_ptr->GetNamePtr(), op_desc_ptr->GetTypePtr());
+      return false;
+    }
+  }
+  if (current_tensor->GetOriginFormat() == ge::FORMAT_NHWC && heavy_format == ge::FORMAT_FRACTAL_Z) {
+    FE_LOGD("Node[%s, %s] ori format NHWC is inconsistent with heavy format FZ.",
+            op_desc_ptr->GetNamePtr(), op_desc_ptr->GetTypePtr());
+    return false;
+  }
+  if (heavy_format == ge::FORMAT_FRACTAL_NZ) {
+    if (current_tensor->GetOriginShape().GetDimNum() < MINIMUM_NZ_SHAPE_DIM_NUM &&
+        !current_tensor->GetOriginShape().IsUnknownDimNum()) {
+      FE_LOGD("Node[%s, %s] ori shape dim num is inconsistent with heavy format NZ.",
+              op_desc_ptr->GetNamePtr(), op_desc_ptr->GetTypePtr());
+      return false;
+    }
+  }
+  auto cur_dtype = current_tensor->GetDataType();
+  if (cur_dtype == ge::DT_INT64 && cur_dtype != dst_dtype) {
+    FE_LOGD("Node[%s, %s] dtype int64 unsupport propagation.",
+            op_desc_ptr->GetNamePtr(), op_desc_ptr->GetTypePtr());
+    return false;
+  }
+  if (current_tensor->GetOriginFormat() == ge::FORMAT_ND) {
+    if (heavy_format == ge::FORMAT_FRACTAL_Z &&
+        current_tensor->GetOriginShape().GetDimNum() > MINIMUM_NZ_SHAPE_DIM_NUM) {
+      FE_LOGD("Node[%s, %s] ori format ND is inconsistent with heavy format FZ when shape dim is bigger than 2.",
+              op_desc_ptr->GetNamePtr(), op_desc_ptr->GetTypePtr());
+      return false;
+    }
+  }
+  if (IsDtypeSensitiveOpForHeavyFormatConsistentWithOriFormat(op_desc_ptr)) {
+    FE_LOGD("Node[%s, %s] is dtype sensitive op, which is unsupported.",
+            op_desc_ptr->GetNamePtr(), op_desc_ptr->GetTypePtr());
+    return false;
+  }
+  return true;
 }
 }  // namespace fe

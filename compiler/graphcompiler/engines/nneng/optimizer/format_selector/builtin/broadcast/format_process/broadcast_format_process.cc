@@ -48,7 +48,7 @@ Status BroadcastFormatProcess::Process(const ge::OpDesc &op_desc, const FormatPr
 
   // 1. check the origin format
   if (!CheckOriginFormat(input_formats, input_shapes)) {
-    FE_LOGW("Op[name%s,optype[%s]]:  all inputs are different in format.", op_name.c_str(), op_type.c_str());
+    FE_LOGW("Op[name%s,optype[%s]]: all inputs are different in format.", op_name.c_str(), op_type.c_str());
     return FAILED;
   }
 
@@ -330,7 +330,7 @@ bool BroadcastFormatProcess::CheckNewShapeSupportBroadcast(const ge::OpDesc &op_
   vector<ge::GeShape> new_shapes;
   bool is_no_need_check_flag = input_formats.empty() || input_dtypes.empty() || input_shapes.empty();
   if (is_no_need_check_flag) {
-    FE_LOGD("[GraphOpt][GenBuiltInFmt][ChkNewShpSupotBrdcst] input agrs empty.");
+    FE_LOGD("[GraphOpt][GenBuiltInFmt][ChkNewShpSupotBrdcst] input args empty.");
     return false;
   }
   auto input_desc_num = input_formats.size();

@@ -45,7 +45,7 @@ void L2FusionRtl2ctrl::SetDataL2ctrl(uint32_t max_data_num, TensorL2AllocMap &da
   for (auto it = data.cbegin(); it != data.cend(); ++it) {
     uint32_t data_id = it->second.data_in_l2_id;
     if (data_id >= max_data_num) {
-      FE_LOGD("Data Id is %d, larger than or equal max data number, which is %d", data_id, max_data_num);
+      FE_LOGD("Data Id is %u, larger than or equal max data number, which is %u", data_id, max_data_num);
       return;
     }
 
@@ -65,7 +65,7 @@ void L2FusionRtl2ctrl::SetOutputDataL2ctrl(uint32_t max_data_num, TensorL2AllocM
   for (TensorL2AllocMap::iterator it = data.begin(); it != data.end(); ++it) {
     uint32_t data_id = it->second.data_in_l2_id;
     if (data_id >= max_data_num) {
-      FE_LOGD("Data Id is %d, larger than or equal max data number: %d", data_id, max_data_num);
+      FE_LOGD("Data Id is %u, larger than or equal max data number: %u", data_id, max_data_num);
       return;
     }
     if (standing.find(it->first) == standing.end() && it->second.occupy_data_id < 0) {

@@ -21,6 +21,7 @@
 #include "sys/stat.h"
 #include "inc/ffts_type.h"
 #include "common/fe_log.h"
+#include "common/fe_gentask_utils.h"
 #include "runtime/rt_model.h"
 #include "external/runtime/rt_error_codes.h"
 #include "graph/ge_tensor.h"
@@ -30,6 +31,7 @@
 #include "graph/utils/attr_utils.h"
 #include "graph/utils/tensor_utils.h"
 #include "graph/utils/graph_utils.h"
+#include "graph/utils/args_format_desc_utils.h"
 #include "graph/compute_graph.h"
 #include "register/op_ext_calc_param_registry.h"
 #include "common/util/op_info_util.h"
@@ -448,7 +450,8 @@ TEST_F(UTEST_TaskBuilder, fill_taskdef_after_gentask_1)
   ge::NodePtr node = CreateNormalNode(1);
   domi::TaskDef task_def = {};
   task_def.set_type(static_cast<uint32_t>(RT_MODEL_TASK_ALL_KERNEL));
-  Status status = task_builder.FillTaskDefAfterGenTask(node->GetOpDesc(), task_def);
+  std::string args_format = "";
+  Status status = task_builder.FillTaskDefAfterGenTask(node->GetOpDesc(), task_def, args_format);
   EXPECT_EQ(status, ACL_ERROR_RT_PARAM_INVALID);
 }
 
@@ -459,7 +462,8 @@ TEST_F(UTEST_TaskBuilder, fill_taskdef_after_gentask_2)
   FillNodeParaType(node);
   domi::TaskDef task_def = {};
   task_def.set_type(static_cast<uint32_t>(RT_MODEL_TASK_ALL_KERNEL));
-  Status status = task_builder.FillTaskDefAfterGenTask(node->GetOpDesc(), task_def);
+  std::string args_format = "";
+  Status status = task_builder.FillTaskDefAfterGenTask(node->GetOpDesc(), task_def, args_format);
   EXPECT_EQ(status, fe::SUCCESS);
 }
 
@@ -632,6 +636,249 @@ TEST_F(UTEST_TaskBuilder, tiling_sink_fail)
   REGISTER_NODE_EXT_CALC_PARAM("A", tilingSinkFail);
   ret = aicore_ops_kernel_builder_ptr->CalcExtOpRunningParam(*src_node);
   EXPECT_EQ(fe::FAILED, ret);
+}
+
+TEST_F(UTEST_TaskBuilder, tiling_sink_calc_param){
+  ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test");
+  OpDescPtr src_op = std::make_shared<OpDesc>("FIA", "FIA");
+  GeTensorDesc src_tensor_desc(GeShape({1, 2, 3, 3, 2}), ge::FORMAT_NC1HWC0, ge::DT_FLOAT16);
+  src_tensor_desc.SetOriginShape(GeShape({6, 11, 3, 13}));
+  src_tensor_desc.SetOriginFormat(ge::FORMAT_NHWC);
+  ge::AttrUtils::SetInt(src_op, fe::FE_IMPLY_TYPE, 6);
+  ge::AttrUtils::SetStr(src_op, "tvm_magic", "RT_DEV_BINARY_MAGIC_ELF");
+  src_op->AddOutputDesc(src_tensor_desc);
+  src_op->AddOutputDesc(src_tensor_desc);
+  src_op->SetWorkspace({1});
+  src_op->SetWorkspaceBytes({1});
+  src_op->AddInputDesc(src_tensor_desc);
+  (void)ge::AttrUtils::SetStr(src_op, fe::ATTR_NAME_CUBE_VECTOR_CORE_TYPE, "AIC");
+  (void)ge::AttrUtils::SetListInt(src_op, TBE_OP_ATOMIC_OUTPUT_INDEX, {1, 0});
+  (void)ge::AttrUtils::SetListInt(src_op, TBE_OP_ATOMIC_WORKSPACE_INDEX, {1});
+  OpExtGenTaskRegistry::GetInstance().names_to_register_func_.clear();
+  auto src_node = graph->AddNode(src_op);
+  SetOpDecSize(src_node);
+  IMPL_OP_CT(FIA).CalcOpParam(CalcParamKernelFunc).GenerateTask(GenTaskKernelFunc);
+  auto space_registry = std::make_shared<gert::OpImplSpaceRegistry>();
+  auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
+  auto funcs = gert::OpCtImplRegistry::GetInstance().GetOpImpl("FIA");
+  auto &ct_impl = registry_holder->GetTypesToCtImpl();
+  ct_impl["FIA"] = *funcs;
+  space_registry->AddRegistry(registry_holder);
+  gert::DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(space_registry);
+  bool proc_flag = false;
+  Status ret = aicore_ops_kernel_builder_ptr->CalcTilingSinkRunningParam(true, *src_node, proc_flag);
+  proc_flag = false;
+  IMPL_OP(FIA).TilingInputsDataDependency({1}, {gert::TilingPlacement::TILING_ON_HOST, gert::TilingPlacement::TILING_ON_AICPU});
+  ret = aicore_ops_kernel_builder_ptr->CalcTilingSinkRunningParam(true, *src_node, proc_flag);
+  proc_flag = false;
+  ge::AttrUtils::SetInt(src_op, fe::FE_IMPLY_TYPE, 2);
+  ret = aicore_ops_kernel_builder_ptr->CalcTilingSinkRunningParam(true, *src_node, proc_flag);
+  proc_flag = true;
+  ret = aicore_ops_kernel_builder_ptr->CalcTilingSinkRunningParam(true, *src_node, proc_flag);
+}
+
+TEST_F(UTEST_TaskBuilder, tiling_sink_gen_task_fail){
+  ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test");
+  OpDescPtr src_op = std::make_shared<OpDesc>("FIA", "FIA");
+  GeTensorDesc src_tensor_desc(GeShape({1, 2, 3, 3, 2}), ge::FORMAT_NC1HWC0, ge::DT_FLOAT16);
+  src_tensor_desc.SetOriginShape(GeShape({6, 11, 3, 13}));
+  src_tensor_desc.SetOriginFormat(ge::FORMAT_NHWC);
+  ge::AttrUtils::SetInt(src_op, fe::FE_IMPLY_TYPE, 6);
+  ge::AttrUtils::SetStr(src_op, "tvm_magic", "RT_DEV_BINARY_MAGIC_ELF");
+  src_op->AddOutputDesc(src_tensor_desc);
+  src_op->AddOutputDesc(src_tensor_desc);
+  src_op->SetWorkspace({1});
+  src_op->SetWorkspaceBytes({1});
+  src_op->AddInputDesc(src_tensor_desc);
+  (void)ge::AttrUtils::SetStr(src_op, fe::ATTR_NAME_CUBE_VECTOR_CORE_TYPE, "MIX");
+  (void)ge::AttrUtils::SetListInt(src_op, TBE_OP_ATOMIC_OUTPUT_INDEX, {1, 0});
+  (void)ge::AttrUtils::SetListInt(src_op, TBE_OP_ATOMIC_WORKSPACE_INDEX, {1});
+  OpExtGenTaskRegistry::GetInstance().names_to_register_func_.clear();
+
+  auto src_node = graph->AddNode(src_op);
+  SetOpDecSize(src_node);
+  IMPL_OP_CT(FIA).CalcOpParam(CalcParamKernelFunc).GenerateTask(GenTaskKernelFunc);
+  auto space_registry = std::make_shared<gert::OpImplSpaceRegistry>();
+  auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
+  auto funcs = gert::OpCtImplRegistry::GetInstance().GetOpImpl("FIA");
+  auto &ct_impl = registry_holder->GetTypesToCtImpl();
+  ct_impl["FIA"] = *funcs;
+  space_registry->AddRegistry(registry_holder);
+  gert::DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(space_registry);
+  Status ret = aicore_ops_kernel_builder_ptr->CalcExtOpRunningParam(*src_node);
+  EXPECT_EQ(fe::SUCCESS, ret);
+  auto workspace_bytes = src_op->GetWorkspaceBytes();
+  EXPECT_EQ(workspace_bytes.size(), 1);
+  EXPECT_EQ(workspace_bytes[0], 22);
+  std::vector<domi::TaskDef> tasks;
+  ret = aicore_ops_kernel_builder_ptr->GenerateTask(*src_node, context_, tasks);
+  EXPECT_NE(tasks.size(), 0);
+  bool reg_flag = false;
+  ret = fe::GenerateOpExtTask(*src_node, true, tasks, reg_flag);
+  EXPECT_NE(tasks.size(), 0);
+  // custom op
+  ge::AttrUtils::SetInt(src_op, fe::FE_IMPLY_TYPE, 2);
+  ret = fe::GenerateOpExtTask(*src_node, true, tasks, reg_flag);
+  EXPECT_NE(tasks.size(), 0);
+
+  gert::ExeResGenerationCtxBuilder exe_ctx_builder;
+  auto res_ptr_holder = exe_ctx_builder.CreateOpExeContext(*src_node);
+  auto op_exe_res_ctx = reinterpret_cast<gert::ExeResGenerationContext *>(res_ptr_holder->context_);
+  ParamDef param;
+
+  domi::TaskDef task_def_new;
+  domi::TaskDef *task_def_real = &task_def_new;
+  domi::FftsPlusTaskDef *ffts_plus_task_def = task_def_real->mutable_ffts_plus_task();
+  task_def_real->set_type(RT_MODEL_TASK_FFTS_PLUS_TASK);
+  ffts_plus_task_def->set_op_index(1);
+  task_def_real->set_stream_id(1);
+  ge::ArgsFormatDescUtils args_desc_util;
+  vector<ge::ArgDesc> arg_descs;
+  args_desc_util.Append(arg_descs, ge::AddrType::WORKSPACE);
+  args_desc_util.Append(arg_descs, ge::AddrType::TILING_FFTS);
+  const std::string args_format = args_desc_util.ToString(arg_descs);
+  auto kernel_def = task_def_real->mutable_kernel();
+  auto mutable_context = kernel_def->mutable_context();
+  mutable_context->set_args_format(args_format);
+  tasks.push_back(*task_def_real);
+  ret = GenerateTaskForSinkOp(op_exe_res_ctx, param, tasks);
+  EXPECT_NE(tasks.size(), 0);
+}
+
+TEST_F(UTEST_TaskBuilder, tiling_sink_gen_task_310p_suc){
+  ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test");
+  OpDescPtr src_op = std::make_shared<OpDesc>("FIA", "FIA");
+  GeTensorDesc src_tensor_desc(GeShape({1, 2, 3, 3, 2}), ge::FORMAT_NC1HWC0, ge::DT_FLOAT16);
+  src_tensor_desc.SetOriginShape(GeShape({6, 11, 3, 13}));
+  src_tensor_desc.SetOriginFormat(ge::FORMAT_NHWC);
+  ge::AttrUtils::SetInt(src_op, fe::FE_IMPLY_TYPE, 6);
+  ge::AttrUtils::SetStr(src_op, "tvm_magic", "RT_DEV_BINARY_MAGIC_ELF");
+  src_op->AddOutputDesc(src_tensor_desc);
+  src_op->AddOutputDesc(src_tensor_desc);
+  src_op->SetWorkspace({1});
+  src_op->SetWorkspaceBytes({1});
+  src_op->AddInputDesc(src_tensor_desc);
+  (void)ge::AttrUtils::SetStr(src_op, fe::ATTR_NAME_CUBE_VECTOR_CORE_TYPE, "MIX");
+  (void)ge::AttrUtils::SetListInt(src_op, TBE_OP_ATOMIC_OUTPUT_INDEX, {1, 0});
+  (void)ge::AttrUtils::SetListInt(src_op, TBE_OP_ATOMIC_WORKSPACE_INDEX, {1});
+  OpExtGenTaskRegistry::GetInstance().names_to_register_func_.clear();
+
+  auto src_node = graph->AddNode(src_op);
+  SetOpDecSize(src_node);
+  IMPL_OP_CT(FIA).CalcOpParam(CalcParamKernelFunc).GenerateTask(GenTaskKernelFunc);
+  auto space_registry = std::make_shared<gert::OpImplSpaceRegistry>();
+  auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
+  auto funcs = gert::OpCtImplRegistry::GetInstance().GetOpImpl("FIA");
+  auto &ct_impl = registry_holder->GetTypesToCtImpl();
+  ct_impl["FIA"] = *funcs;
+  space_registry->AddRegistry(registry_holder);
+  gert::DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(space_registry);
+  Status ret = aicore_ops_kernel_builder_ptr->CalcExtOpRunningParam(*src_node);
+  EXPECT_EQ(fe::SUCCESS, ret);
+  auto workspace_bytes = src_op->GetWorkspaceBytes();
+  EXPECT_EQ(workspace_bytes.size(), 1);
+  EXPECT_EQ(workspace_bytes[0], 22);
+  std::vector<domi::TaskDef> tasks;
+  ret = aicore_ops_kernel_builder_ptr->GenerateTask(*src_node, context_, tasks);
+  EXPECT_NE(tasks.size(), 0);
+  bool reg_flag = false;
+  ret = fe::GenerateOpExtTask(*src_node, true, tasks, reg_flag);
+  EXPECT_NE(tasks.size(), 0);
+  // custom op
+  ge::AttrUtils::SetInt(src_op, fe::FE_IMPLY_TYPE, 2);
+  ret = fe::GenerateOpExtTask(*src_node, true, tasks, reg_flag);
+  EXPECT_NE(tasks.size(), 0);
+
+  gert::ExeResGenerationCtxBuilder exe_ctx_builder;
+  auto res_ptr_holder = exe_ctx_builder.CreateOpExeContext(*src_node);
+  auto op_exe_res_ctx = reinterpret_cast<gert::ExeResGenerationContext *>(res_ptr_holder->context_);
+  ParamDef param;
+  NamedAttrs attr;
+  ge::AttrUtils::SetInt(attr, ge::ATTR_NAME_ATTACHED_RESOURCE_ID, 1);
+  std::vector<NamedAttrs> attrs;
+  attrs.emplace_back(attr);
+  ge::AttrUtils::SetListNamedAttrs(src_op, ge::ATTR_NAME_ATTACHED_STREAM_INFO_LIST, attrs);
+  ge::AttrUtils::SetListNamedAttrs(src_op, ge::ATTR_NAME_ATTACHED_SYNC_RES_INFO_LIST, attrs);
+  domi::TaskDef task_def_new;
+  task_def_new.set_type(RT_MODEL_TASK_ALL_KERNEL);
+  domi::KernelDefWithHandle *kernel_def = task_def_new.mutable_kernel_with_handle();
+  kernel_def->set_args_size(66);
+  string args(66, '1');
+  kernel_def->set_args(args.data(), 66);
+  domi::KernelContext *context = kernel_def->mutable_context();
+  context->set_op_index(1);
+  context->set_args_format("{i0}{i_instance0}{i_desc1}{o0}{o_instance0}{ws0}{t_ffts.non_tail}");
+  tasks.push_back(task_def_new);
+  ret = GenerateTaskForSinkOp(op_exe_res_ctx, param, tasks);
+  EXPECT_NE(tasks.size(), 0);
+}
+
+TEST_F(UTEST_TaskBuilder, tiling_sink_gen_task_310p_add_tiling){
+  ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test");
+  OpDescPtr src_op = std::make_shared<OpDesc>("FIA", "FIA");
+  GeTensorDesc src_tensor_desc(GeShape({1, 2, 3, 3, 2}), ge::FORMAT_NC1HWC0, ge::DT_FLOAT16);
+  src_tensor_desc.SetOriginShape(GeShape({6, 11, 3, 13}));
+  src_tensor_desc.SetOriginFormat(ge::FORMAT_NHWC);
+  ge::AttrUtils::SetInt(src_op, fe::FE_IMPLY_TYPE, 6);
+  ge::AttrUtils::SetStr(src_op, "tvm_magic", "RT_DEV_BINARY_MAGIC_ELF");
+  src_op->AddOutputDesc(src_tensor_desc);
+  src_op->AddOutputDesc(src_tensor_desc);
+  src_op->SetWorkspace({1});
+  src_op->SetWorkspaceBytes({1});
+  src_op->AddInputDesc(src_tensor_desc);
+  (void)ge::AttrUtils::SetStr(src_op, fe::ATTR_NAME_CUBE_VECTOR_CORE_TYPE, "MIX");
+  (void)ge::AttrUtils::SetListInt(src_op, TBE_OP_ATOMIC_OUTPUT_INDEX, {1, 0});
+  (void)ge::AttrUtils::SetListInt(src_op, TBE_OP_ATOMIC_WORKSPACE_INDEX, {1});
+  OpExtGenTaskRegistry::GetInstance().names_to_register_func_.clear();
+
+  auto src_node = graph->AddNode(src_op);
+  SetOpDecSize(src_node);
+  IMPL_OP_CT(FIA).CalcOpParam(CalcParamKernelFunc).GenerateTask(GenTaskKernelFunc);
+  auto space_registry = std::make_shared<gert::OpImplSpaceRegistry>();
+  auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
+  auto funcs = gert::OpCtImplRegistry::GetInstance().GetOpImpl("FIA");
+  auto &ct_impl = registry_holder->GetTypesToCtImpl();
+  ct_impl["FIA"] = *funcs;
+  space_registry->AddRegistry(registry_holder);
+  gert::DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(space_registry);
+  Status ret = aicore_ops_kernel_builder_ptr->CalcExtOpRunningParam(*src_node);
+  EXPECT_EQ(fe::SUCCESS, ret);
+  auto workspace_bytes = src_op->GetWorkspaceBytes();
+  EXPECT_EQ(workspace_bytes.size(), 1);
+  EXPECT_EQ(workspace_bytes[0], 22);
+  std::vector<domi::TaskDef> tasks;
+  ret = aicore_ops_kernel_builder_ptr->GenerateTask(*src_node, context_, tasks);
+  EXPECT_NE(tasks.size(), 0);
+  bool reg_flag = false;
+  ret = fe::GenerateOpExtTask(*src_node, true, tasks, reg_flag);
+  EXPECT_NE(tasks.size(), 0);
+  // custom op
+  ge::AttrUtils::SetInt(src_op, fe::FE_IMPLY_TYPE, 2);
+  ret = fe::GenerateOpExtTask(*src_node, true, tasks, reg_flag);
+  EXPECT_NE(tasks.size(), 0);
+
+  gert::ExeResGenerationCtxBuilder exe_ctx_builder;
+  auto res_ptr_holder = exe_ctx_builder.CreateOpExeContext(*src_node);
+  auto op_exe_res_ctx = reinterpret_cast<gert::ExeResGenerationContext *>(res_ptr_holder->context_);
+  ParamDef param;
+  NamedAttrs attr;
+  ge::AttrUtils::SetInt(attr, ge::ATTR_NAME_ATTACHED_RESOURCE_ID, 1);
+  std::vector<NamedAttrs> attrs;
+  attrs.emplace_back(attr);
+  ge::AttrUtils::SetListNamedAttrs(src_op, ge::ATTR_NAME_ATTACHED_STREAM_INFO_LIST, attrs);
+  ge::AttrUtils::SetListNamedAttrs(src_op, ge::ATTR_NAME_ATTACHED_SYNC_RES_INFO_LIST, attrs);
+  domi::TaskDef task_def_new;
+  task_def_new.set_type(RT_MODEL_TASK_ALL_KERNEL);
+  domi::KernelDefWithHandle *kernel_def = task_def_new.mutable_kernel_with_handle();
+  kernel_def->set_args_size(44);
+  string args(44, '1');
+  kernel_def->set_args(args.data(), 44);
+  domi::KernelContext *context = kernel_def->mutable_context();
+  context->set_op_index(1);
+  context->set_args_format("{i0}{i_instance0}{i_desc1}{o0}{o_instance0}");
+  tasks.push_back(task_def_new);
+  ret = GenerateTaskForSinkOp(op_exe_res_ctx, param, tasks);
+  EXPECT_NE(tasks.size(), 0);
 }
 
 TEST_F(UTEST_TaskBuilder, parse_impl_failed)

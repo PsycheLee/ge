@@ -200,13 +200,13 @@ Status ManualTheadTaskBuilder::GenFftsPlusContextId(ge::ComputeGraph &sgt_graph,
       return FAILED;
     }
   } else {
-    FFTS_LOGD("controlnode_graphmap isn's empty");
+    FFTS_LOGD("controlnode_graphmap isn't empty.");
     RunContextPtr contextptr = nullptr;
     contextptr = sgt_graph.TryGetExtAttr(kRuntimeContentx, contextptr);
     if (contextptr == nullptr) {
       FFTS_LOGD("contextptr is null sgt_graphname = %s", sgt_graph.GetName().c_str());
     } else {
-      FFTS_LOGD("contextptr isnt null sgt_graphname = %s", sgt_graph.GetName().c_str());
+      FFTS_LOGD("contextptr isn't null sgt_graphname = %s.", sgt_graph.GetName().c_str());
     }
     if (DoWithFftsPlusCtxIdForControlNode(controlnode_graphmap, contextptr, control_node_stacks) != SUCCESS) {
       return FAILED;
@@ -321,7 +321,7 @@ Status ManualTheadTaskBuilder::GenSubGraphTaskDef(std::vector<ge::NodePtr> &mems
 
   GenerateAtomicCtx(memset_nodes, ffts_plus_task_def);
   uint32_t ctx_size = ffts_plus_task_def->ffts_plus_ctx_size();
-  FFTS_LOGD("[GenSubGraphTaskDef] context size:%u, memset_nodes size:%zu", ctx_size, memset_nodes.size());
+  FFTS_LOGD("[GenSubGraphTaskDef] context size:%u, memset_nodes size:%zu.", ctx_size, memset_nodes.size());
   for (auto &sub_node : sub_graph_nodes) {
     TaskBuilderType task_builder_type;
     if (GetNodeContextTypeByNode(sub_node, task_builder_type) != SUCCESS) {
@@ -394,7 +394,7 @@ ge::NodePtr ManualTheadTaskBuilder::HasControlNode(ge::ComputeGraphPtr &cur_grap
 Status ManualTheadTaskBuilder::DoWithControlOpImpl(ge::ComputeGraphPtr &cur_graph,
                                                    ControlGraphMap &controlnode_graphmap,
                                                    std::stack<ge::NodePtr> &control_node_stacks) const {
-  FFTS_LOGD("DoWithControlOpImpl control_graph_names = :%s", cur_graph->GetName().c_str());
+  FFTS_LOGD("DoWithControlOpImpl control_graph_names = %s.", cur_graph->GetName().c_str());
   auto control_node = HasControlNode(cur_graph);
   if (control_node == nullptr) {
     return SUCCESS;
@@ -1094,7 +1094,7 @@ Status ManualTheadTaskBuilder::SetIfWhileLastLabelNext(ge::NodePtr &control_node
   for (auto parent_outnode : outputs_node) {
     FFTS_CHECK_NOTNULL(parent_outnode);
     if (!parent_outnode->GetOpDesc()->SetExtAttr(ATTR_NAME_PARENT_OUTPUTS_INPUT_NODES, node)) {
-      FFTS_LOGD("failed to set label x control-node parent graph outgraphout nodes to prenode as precnt");
+      FFTS_LOGD("failed to set label x control-node parent graph outgraphout nodes to prenode.");
       PrintNode(parent_outnode);
       return FAILED;
     }
@@ -1136,7 +1136,7 @@ Status ManualTheadTaskBuilder::SetLabelGoto(ge::ComputeGraphPtr &cur_graph,
   }
   PrintNode(dst_label_node);
   if (!op_desc->SetExtAttr(ATTR_NAME_LABEL_JUMP_NODE, dst_label_node)) {
-    FFTS_LOGD("cant't set  to get _label_start_node dst label set node");
+    FFTS_LOGD("cant't set attr _label_start_node to dst_label_node.");
     return FAILED;
   }
   PrintNodeAttrExtNode(node, ATTR_NAME_LABEL_JUMP_NODE);
@@ -1277,7 +1277,7 @@ Status ManualTheadTaskBuilder::SetLabelSwitchByIndexAddr(ge::NodePtr &node, cons
   }
   bool ret = node->GetOpDesc()->SetExtAttr(kRuntimeContentx, contextptr);
   if (!ret) {
-    FFTS_LOGD("failed to set labelswitch addr attr");
+    FFTS_LOGD("failed to set _ffts_runtime_context attr.");
     return FAILED;
   }
   return SUCCESS;
@@ -1292,12 +1292,12 @@ Status ManualTheadTaskBuilder::SetLabelSwitchByIndexJumpNode(ge::NodePtr &contro
   std::vector<uint32_t> label_idx_list;
   std::vector<ge::NodePtr> v_jump_nodes;
   if (!ge::AttrUtils::GetListInt(op_desc, ATTR_NAME_LABEL_SWITCH_LIST, label_idx_list)) {
-    FFTS_LOGD("LabelSwitchByIndex dont has _label_switch_index");
+    FFTS_LOGD("LabelSwitchByIndex don't has _label_switch_list.");
     return FAILED;
   }
   if (control_node->GetType() == "If" || control_node->GetType() == "While") { // if while false 0 true 1 need swap
     if (label_idx_list.size() != CONTROLNODEBRANCHNUM) {
-      FFTS_LOGD("LabelSwitchByIndex _label_switch_index list is empty");
+      FFTS_LOGD("LabelSwitchByIndex _label_switch_list.size != 2.");
       return FAILED;
     }
     auto temp = label_idx_list.at(0);
@@ -1325,7 +1325,7 @@ Status ManualTheadTaskBuilder::SetLabelSwitchByIndexJumpNode(ge::NodePtr &contro
     return FAILED;
   }
   if (!op_desc->SetExtAttr(ATTR_NAME_LABEL_JUMP_NODES, shared_idx_nodes_ptr_v_jump_nodes)) {
-    FFTS_LOGD("cant't set  to jumpnodes to labelswitch");
+    FFTS_LOGD("can't set to jumpnodes to labelswitch.");
     return FAILED;
   }
   FFTS_LOGD("get all labelset jump nodes");
@@ -1353,7 +1353,7 @@ Status ManualTheadTaskBuilder::DoWithNetOutPut(ge::NodePtr &node) const {
     for (const auto &out_label_node : node->GetOutControlNodes()) {
       FFTS_CHECK_NOTNULL(out_label_node);
       if (!out_label_node->GetOpDesc()->SetExtAttr(ATTR_NAME_PARENT_OUTPUTS_INPUT_NODES, out_label_node)) {
-        FFTS_LOGD("failed to set out label  control-node parent graph outgraphout nodes to prenode as precnt");
+        FFTS_LOGD("failed to set out label control-node parent graph outgraphout nodes to prenode.");
         PrintNode(out_label_node);
         return FAILED;
       }
@@ -1443,7 +1443,7 @@ void ManualTheadTaskBuilder::GenContextIdOhter(ge::NodePtr &node,
       node_type == "StreamActive" ||
       NO_NEED_GEN_TASK_OP_TYPE.count(node_type) != 0 ||
       CONTROL_OP_V2_TYPE.count(node_type) != 0) {
-    FFTS_LOGD("node dont gennerate contexit");
+    FFTS_LOGD("Node don't gennerate context id.");
     return;
   }
   no_pre_sub_graph_nodes.push_back(node);

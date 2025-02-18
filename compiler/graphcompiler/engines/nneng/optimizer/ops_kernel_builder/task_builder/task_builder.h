@@ -58,7 +58,8 @@ class TaskBuilder {
    * @brief   Run TaskBuilderAdapter
    * @return  SUCCESS or FAILED
    */
-  static Status FillTaskDefAfterGenTask(const ge::OpDescPtr &op_desc, domi::TaskDef &task_def);
+  static Status FillTaskDefAfterGenTask(const ge::OpDescPtr &op_desc, domi::TaskDef &task_def,
+                                        std::string &args_format);
 
   static void SetSlowContextSwitchAttr(const ge::OpDescPtr &op_desc);
   static void GenerateCMOTask(const ge::Node &node, const bool pre_cmo_task, TaskBuilderContext &task_context,

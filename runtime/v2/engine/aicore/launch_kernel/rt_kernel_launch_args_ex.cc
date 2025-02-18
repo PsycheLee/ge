@@ -493,10 +493,10 @@ REGISTER_KERNEL(AllocLaunchArg).RunFunc(AllocLaunchArg).OutputsCreator(CreateOut
 
 ge::graphStatus CalcDynamicArg(const ge::NodePtr &node, std::vector<std::vector<int64_t>> &dyn_in_vv, bool is_input,
                                std::vector<ArgsInfosDesc::ArgsInfo> &args_infos, size_t &pre_size) {
-  size_t args_size = args_infos.size();
-  size_t in_num = args_size - node->GetAllOutDataAnchorsSize();
-  GELOGD("In args size[%zu] with all size[%zu]. ", in_num, args_size);
   int64_t offset = (args_infos[0].start_index == 0xFFFF) ? 1 : 0;
+  size_t args_size = args_infos.size();
+  size_t in_num = args_size - node->GetAllOutDataAnchorsSize() - offset;
+  GELOGD("In args size[%zu] with all size[%zu]. ", in_num, args_size);
   for (const auto &dyn_v : dyn_in_vv) {
     size_t dyn_num = dyn_v.size();
     GELOGD("Node[%s]'s %s dynamic group size is %zu.", node->GetNamePtr(), is_input ? "Input" : "Output", dyn_num);

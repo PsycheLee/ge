@@ -31,7 +31,7 @@ Status OpFormatDtypeStrategyManager::Initialize() {
     FE_LOGW("The precision mode %d is not valid", precision_mode_);
     precision_mode_ = fe::PrecisionMode::ENUM_ALLOW_FP32_TO_FP16;
   }
-  FE_LOGD("Match Dtype in precision mode %d", precision_mode_);
+  FE_LOGD("Match dtype in precision mode %d.", precision_mode_);
 
   OpDtypeMixPrecisionMatcherPtr op_dtype_mixed_precision_matcher_ptr = nullptr;
   FE_MAKE_SHARED(op_dtype_mixed_precision_matcher_ptr = std::make_shared<OpDtypeMixPrecisionMatcher>(), return FAILED);
@@ -193,7 +193,7 @@ Status OpFormatDtypeStrategyManager::MatchByDifferentMode(FormatDtypeSelectionBa
     return dtype_selection_strategies_[static_cast<size_t>(PrecisionMode::ENUM_ALLOW_MIX_PRECISION_FP16)]->
         Run(basic_info, ForbiddenDtype::FORBIDDEN_NONE);
   } else if (force_fp32_to_fp16 && precision_mode_ == fe::PrecisionMode::ENUM_ALLOW_FP32_TO_FP16) {
-    FE_LOGD("node %s has attr %s, and the follow tensors need select forcefp16", basic_info.node->GetName().c_str(),
+    FE_LOGD("node %s has attr %s, and the follow tensors need select forcefp16.", basic_info.node->GetName().c_str(),
             kForceFp32ToFp16.c_str());
     return dtype_selection_strategies_[static_cast<size_t>(PrecisionMode::ENUM_FORCE_FP16)]->
         Run(basic_info, ForbiddenDtype::FORBIDDEN_NONE);

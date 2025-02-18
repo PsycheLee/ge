@@ -91,7 +91,7 @@ Status OpImplModeConfigParser::InitializeFromContext() {
   (void)ge::GetContext().GetOption(ge::OPTYPELIST_FOR_IMPLMODE, op_type_list_str);
   std::string allow_hf32;
   (void)ge::GetContext().GetOption(ge::ALLOW_HF32, allow_hf32);
-  FE_LOGD("[Refresh][AllowHF32] Parameter[ge.exec.allow_hf32 is [%s].", allow_hf32.c_str());
+  FE_LOGD("[Refresh][AllowHF32] Parameter[ge.exec.allow_hf32] is [%s].", allow_hf32.c_str());
 
   UpDateDefaultValue(op_precision_mode, op_select_impl_mode, allow_hf32);
   return Initialize(op_precision_mode, op_select_impl_mode, op_type_list_str, allow_hf32);
@@ -289,7 +289,7 @@ bool OpImplModeConfigParser::CheckConfigImplType(const std::string &impl_mode) c
   ss.flush();
   auto iter = kSupportImpyType.find(impl_mode);
   if (iter == kSupportImpyType.end()) {
-    FE_LOGW("impl mode %s is not in current support list: %s", impl_mode.c_str(), ss.str().c_str());
+    FE_LOGW("impl mode %s is not in current support list: %s.", impl_mode.c_str(), ss.str().c_str());
     return false;
   }
   return true;
@@ -320,7 +320,7 @@ void OpImplModeConfigParser::ParseLineContentWithMode(const std::string &line_co
 }
 
 Status OpImplModeConfigParser::GetOpPrecisonModeStrFromConfigFile(const std::string &file_path) {
-  FE_LOGD("Begin to load op select impl mode file[%s]", file_path.c_str());
+  FE_LOGD("Begin to load op select impl mode file[%s].", file_path.c_str());
   std::ifstream ifs(file_path);
   if (!ifs.is_open()) {
     ErrorMessageDetail err_msg(EM_OPEN_FILE_FAILED, {file_path});
@@ -348,7 +348,7 @@ Status OpImplModeConfigParser::GetOpPrecisonModeStrFromConfigFile(const std::str
     ParseLineContentWithMode(line, parse_by_op_type, pos_of_equal);
   }
   ifs.close();
-  FE_LOGD("Finish parsing op select impl mode file[%s]", file_path.c_str());
+  FE_LOGD("Finish parsing op select impl mode file[%s].", file_path.c_str());
   return SUCCESS;
 }
 

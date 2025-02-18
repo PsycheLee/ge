@@ -48,7 +48,7 @@ Status L2FusionParser::GetDataDependentCountMap(const ge::ComputeGraph &graph,
         FE_LOGD("There is already output tensors, node %s, index %d", node->GetName().c_str(), out_anchor->GetIdx());
       }
       data_dependent_count_map[tmp_id] = peer_anchor_num;
-      FE_LOGD("node %s: node_id %ld, out_anchor_index %d; id is %lu, peer_anchor_num is %zu",
+      FE_LOGD("node %s: node_id %ld, out_anchor_index %d; id is %lu, peer_anchor_num is %zu.",
               node->GetName().c_str(), node_id, out_anchor->GetIdx(), tmp_id, peer_anchor_num);
     }
   }

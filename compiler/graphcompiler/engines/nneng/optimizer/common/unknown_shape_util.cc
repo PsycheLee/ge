@@ -69,7 +69,7 @@ std::vector<std::pair<int64_t, int64_t>> GetAlignShapeRange(
     return ori_shape_range;
   }
   if (ori_shape_range.size() == shape.GetDimNum()) {
-    FE_LOGD("Size of range : %zu, is equal to size of shape %zu.", ori_shape_range.size(), shape.GetDimNum());
+    FE_LOGD("Size of range: %zu, is equal to size of shape %zu.", ori_shape_range.size(), shape.GetDimNum());
     return ori_shape_range;
   }
   std::vector<std::pair<int64_t, int64_t>> shape_range(shape.GetDimNum());
@@ -78,7 +78,7 @@ std::vector<std::pair<int64_t, int64_t>> GetAlignShapeRange(
     int64_t dim = shape.GetDim(i);
     if (dim < 0) {  // unknown shape
       if (ori_shape_range.size() - 1 < range_index) {
-        FE_LOGW("Size of shape : %zu, is less than %zu.", ori_shape_range.size(), range_index);
+        FE_LOGW("Size of shape: %zu, is less than %zu.", ori_shape_range.size(), range_index);
         return ori_shape_range;
       }
       shape_range[i] =

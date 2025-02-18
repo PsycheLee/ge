@@ -22,7 +22,7 @@ Status SubDataFormatDtypeUpdate::UpdateTensorDesc(ge::NodePtr node_ptr) {
 
   // find the reflections
   ge::RefCell key(node_ptr->GetName(), node_ptr, ge::NODE_OUT, 0);
-  FE_LOGD("LookUpKey: the %s %d of Graph[%s]Op[%s].", STR_OUTPUT_LOWERCASE.c_str(), 0, graph_name.c_str(),
+  FE_LOGD("LookUpKey: the %s %d of Graph[%s] Op[%s].", STR_OUTPUT_LOWERCASE.c_str(), 0, graph_name.c_str(),
           node_name.c_str());
   std::unordered_set<ge::RefCell, ge::RefCellHash> reflections;
 
@@ -35,7 +35,7 @@ Status SubDataFormatDtypeUpdate::UpdateTensorDesc(ge::NodePtr node_ptr) {
   }
 
   if (!FeGraphUtils::CheckRelatedEdgesOriginShape(reflections)) {
-    FE_LOGD("Graph[%s]Op[%s]: check relations for %s tensor %u failed.", graph_name.c_str(), node_name.c_str(),
+    FE_LOGD("Graph[%s] Op[%s]: check relations for %s tensor %u failed.", graph_name.c_str(), node_name.c_str(),
             STR_OUTPUT_LOWERCASE.c_str(), 0);
     return SUCCESS;
   }
@@ -66,6 +66,7 @@ Status SubDataFormatDtypeUpdate::UpdateDtype(ge::NodePtr node_ptr) {
     return FAILED;
   }
 
+  FE_CHECK_NOTNULL(pre_out_data_anchor_ptr);
   ge::NodePtr pre_node_ptr = pre_out_data_anchor_ptr->GetOwnerNode();
   FE_CHECK_NOTNULL(pre_node_ptr);
   ge::OpDescPtr pre_op_desc_ptr = pre_node_ptr->GetOpDesc();
@@ -80,7 +81,7 @@ Status SubDataFormatDtypeUpdate::UpdateDtype(ge::NodePtr node_ptr) {
   ge::DataType new_dtype = pre_op_output_desc.GetDataType();
   if (cur_dtype != new_dtype) {
     FE_LOGD(
-        "Graph[%s]Data[%s]: update the output, cur_data_type=[%s], "
+        "Graph[%s] Data[%s]: update the output, cur_data_type=[%s], "
         "newDataType=[%s].",
         graph_name.c_str(), node_name.c_str(), ge::TypeUtils::DataTypeToSerialString(cur_dtype).c_str(),
         ge::TypeUtils::DataTypeToSerialString(new_dtype).c_str());
@@ -90,7 +91,7 @@ Status SubDataFormatDtypeUpdate::UpdateDtype(ge::NodePtr node_ptr) {
 
   // 3. update the related edges
   if (UpdateDtypeOfRelatedEdges(output_desc, node_ptr, ge::NODE_OUT, index) != SUCCESS) {
-    REPORT_FE_ERROR("[GraphOptJdgInst][UpdFmtAndDtype][UpdDtype] Graph[%s]Data[%s]: update the related edges failed.",
+    REPORT_FE_ERROR("[GraphOptJdgInst][UpdFmtAndDtype][UpdDtype] Graph[%s] Data[%s]: update the related edges failed.",
                     graph_name.c_str(), node_name.c_str());
     return FAILED;
   }

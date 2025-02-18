@@ -79,8 +79,8 @@ Status DSAManualTaskBuilder::FillDsaContextDef(const ge::Node &node, const DSAFl
   dsa_ctx_def->set_seed_value_or_ptr(static_cast<uint32_t>(dsa_flags.seed_type));
   dsa_ctx_def->set_random_count_value_or_ptr(static_cast<uint32_t>(dsa_flags.rand_count_type));
   dsa_ctx_def->set_input_value_addr_flag(dsa_flags.CalAddrOrValueFlag());
-  FFTS_LOGD("Distribution_type:%u, input_vld:%u, input1_value_or_ptr:%u, input2_value_or_ptr:%u, seed_value_or_ptr:%u,\
-            random_count_value_or_ptr:%u, input_value_addr_flag:%u.",
+  FFTS_LOGD("Distribution_type:%u, input_vld:%u, input1_value_or_ptr:%u, input2_value_or_ptr:%u, seed_value_or_ptr:%u,"
+            " random_count_value_or_ptr:%u, input_value_addr_flag:%u.",
             static_cast<uint32_t>(dsa_flags.distribution_type), static_cast<uint32_t>(dsa_flags.input_vld),
             static_cast<uint32_t>(dsa_flags.input1_type), static_cast<uint32_t>(dsa_flags.input2_type),
             static_cast<uint32_t>(dsa_flags.seed_type), static_cast<uint32_t>(dsa_flags.rand_count_type),
@@ -135,8 +135,8 @@ Status DSAManualTaskBuilder::FillDsaContextData(const ge::Node &node,
   args_ptr->set_input1_value_or_addr(input.input1);
   args_ptr->set_input2_value_or_addr(input.input2);
   args_ptr->set_seed_value_or_addr(input.seed);
-  FFTS_LOGD("Alg_type:%u, workspace_input_addr:0x%lx, _philox_count_addr:0x%lx, output_addr:0x%lx,\
-            random_count_value_or_addr:%s, input1_value_or_addr:%s, input2_value_or_addr:%s, seed_value_or_addr:%s.",
+  FFTS_LOGD("Alg_type:%u, workspace_input_addr:0x%lx, _philox_count_addr:0x%lx, output_addr:0x%lx, "
+            "random_count_value_or_addr:%s, input1_value_or_addr:%s, input2_value_or_addr:%s, seed_value_or_addr:%s.",
             dsa_philox_type_, workspace.input_addr, workspace.philox_count_addr, output_addr,
             input.random_count.c_str(), input.input1.c_str(), input.input2.c_str(), input.seed.c_str());
   return SUCCESS;

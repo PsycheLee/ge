@@ -28,6 +28,8 @@ namespace {
 std::mutex cust_op_mutex;
 const char *const kSmallShapeHostcpu = "SmallShapeHostcpu";
 
+using CustAICPUKernelPtr = std::shared_ptr<ge::OpKernelBin>;
+
 // 申请index输出的内存
 DevMemValueHolderPtr AllocHostCpuOutputMemory(const ge::NodePtr &node, const IoInfo &io_info, const size_t index,
                                               LoweringGlobalData &global_data) {
@@ -103,15 +105,22 @@ ValueHolderPtr AicpuCCLaunchKernel(const ValueHolderPtr &args_handler, const Val
                                    const ge::OpDescPtr &op_desc, const ValueHolderPtr &ext_info_handler) {
   const uint32_t kernel_type = kernel_def.context().kernel_type();
   // for cust aicpu task
-  ValueHolderPtr launch_cust_aicpu = nullptr;
   if (static_cast<ge::ccKernelType>(kernel_type) == ge::ccKernelType::CUST_AI_CPU) {
     const std::lock_guard<std::mutex> lk(cust_op_mutex);
-    bool loaded = false;
+    bool has_so_loaded = false;
     const auto &so_name = kernel_def.so_name();
-    ge::ModelManager::GetInstance().LoadCustAicpuSo(op_desc, so_name, loaded);
-    if (!loaded) {
-      auto launch_cust = FrameSelector::OnInitRoot([]() -> std::vector<ValueHolderPtr> {
-        auto launch_cust_local = bg::ValueHolder::CreateSingleDataOutput("LaunchAicpuCustKernel", {});
+    AicpuResourceManager::GetInstance().HasLoadedCustAicpuSo(so_name, has_so_loaded);
+    if (!has_so_loaded) {
+      GELOGI("aicpu cc launch kernel in, op name %s, so name %s", op_desc->GetName().c_str(), so_name.c_str());
+      auto launch_cust = FrameSelector::OnInitRoot([&so_name, &op_desc]() -> std::vector<ValueHolderPtr> {
+        auto so_name_holder = bg::ValueHolder::CreateConst(so_name.c_str(), so_name.size() + 1, true);
+        const CustAICPUKernelPtr aicpu_kernel_ptr =
+            op_desc->TryGetExtAttr(ge::OP_EXTATTR_CUSTAICPU_KERNEL, CustAICPUKernelPtr());
+        ge::OpKernelBin *aicpu_kernel = aicpu_kernel_ptr.get();
+        GE_ASSERT_NOTNULL(aicpu_kernel);
+        auto aicpu_kernel_holder = bg::ValueHolder::CreateConst(&aicpu_kernel, sizeof(uintptr_t));
+        auto launch_cust_local =
+            bg::ValueHolder::CreateSingleDataOutput("LaunchAicpuCustKernel", {aicpu_kernel_holder, so_name_holder});
         bg::ValueHolder::CreateVoidGuarder("ClearAicpuCustKernel", launch_cust_local, {});
         return {launch_cust_local};
       });
@@ -126,9 +135,6 @@ ValueHolderPtr AicpuCCLaunchKernel(const ValueHolderPtr &args_handler, const Val
   // This is for GE dump log
   inputs.emplace_back(ext_info_handler);
   auto launch_cc =  ValueHolder::CreateSingleDataOutput("AicpuLaunchCCKernel", inputs);
-  if (launch_cust_aicpu != nullptr) {
-    launch_cust_aicpu->ReleaseAfter(launch_cc);
-  }
   return launch_cc;
 }
 

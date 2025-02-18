@@ -56,7 +56,7 @@ Status OpDtypeSelectionStrategyForceLowerPrecision::Run(FormatDtypeSelectionBasi
       op_dtype_precise_matcher_ptr_->Match(input_or_output_dtype_vec, origin_dtype,
                                            basic_info.matched_index_vec, forbidden_dtype);
     if (match_origin_dtype_res != SUCCESS) {
-      FE_LOGD("Op %s: using force_lowerprecision mode, unsport bf16, try to match fp16 or other rise dtype.",
+      FE_LOGD("Op %s: using force_lowerprecision mode, unsupport bf16, try to match fp16 or other rise dtype.",
               cur_op_desc_name.c_str());
       if (origin_dtype == ge::DT_BF16) {
         origin_dtype = ge::DT_FLOAT16;

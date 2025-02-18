@@ -3193,3 +3193,30 @@ TEST_F(FftsPlusDataContextUT, MUANUAL_THREADING_INVALID_WITH_MEM_REUSE_PY) {
   data_ctx = ffts_plus_ctx_def->mutable_data_ctx();
   EXPECT_EQ(data_ctx->successor_list(0), 1);
 }
+
+TEST_F(FftsPlusDataContextUT, test_fill_dynamic_data_ctx) {
+  ge::NodePtr b;
+  ComputeGraphPtr graph;
+  vector<uint32_t> axes = {0};
+  CreateDynamicGraph05_x(b, graph, axes);
+  domi::TaskDef task_def;
+  domi::FftsPlusTaskDef *ffts_plus_task_def = task_def.mutable_ffts_plus_task();
+  GenerateABCAutoThreadingTaskDef(ffts_plus_task_def);
+  CacheManager cm;
+  cm.SetCacheOperation(*graph);
+  size_t out_anchor_index = 10;
+  rtFftsPlusContextType_t context_type;
+  vector<uint32_t> context_id_list = {1, 1, 1};
+  write_back_dyn_.FillDynamicDataCtx(out_anchor_index, b, ffts_plus_task_def, context_type, context_id_list);
+}
+
+TEST_F(FftsPlusDataContextUT, write_back_01_6) {
+  ge::NodePtr a;
+  vector<uint32_t> axes = {0};
+  ComputeGraphPtr graph;
+  CreateGraph04_x_1(a, graph, axes, 0);
+  uint32_t out_anchor_index = 23;
+  std::vector<uint32_t> succ_list;
+  uint32_t cons_cnt;
+  write_back_.GetSuccessorContextIdSpecial(out_anchor_index, a, succ_list, cons_cnt);
+}

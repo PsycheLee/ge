@@ -137,7 +137,7 @@ Status OpFormatDtypeUpdateDescBase::UpdateFormat(const UpdateInfo& update_info) 
   std::vector<ge::Format> op_kernel_format_vec;
   std::vector<ge::DataType> op_kernel_data_type_vec;
   /* 1. Get all supported format and dtype */
-  FE_LOGD("Update format for %s tensor %u of op %s", IS_INPUT_TO_STRING(update_info.is_input), update_info.index,
+  FE_LOGD("Update format for %s tensor %u of op %s.", IS_INPUT_TO_STRING(update_info.is_input), update_info.index,
           update_info.node_ptr->GetName().c_str());
   Status ret = GetFormatAndDtypeVec(update_info.op_kernel_info_ptr, update_info.input_or_output_info_ptr,
                                     update_info.node_ptr, op_kernel_format_vec, op_kernel_data_type_vec);

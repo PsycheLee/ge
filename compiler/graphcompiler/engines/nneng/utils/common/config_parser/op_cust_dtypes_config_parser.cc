@@ -37,7 +37,7 @@ Status OpCustDtypesConfigParser::InitializeFromOptions(const std::map<string, st
     FE_LOGD("The value of param[ge.customizeDtypes] is not configured in ge.option.");
     return SUCCESS;
   }
-  FE_LOGD("The value of param[ge.customizeDtypes] is [%s]", iter->second.c_str());
+  FE_LOGD("The value of param[ge.customizeDtypes] is [%s].", iter->second.c_str());
   if (cust_dtypes_path_ == iter->second) {
     FE_LOGD("The customize dtypes file path is the same with the path on last time.");
     return SUCCESS;

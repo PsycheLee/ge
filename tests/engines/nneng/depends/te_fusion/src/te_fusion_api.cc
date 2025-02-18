@@ -366,7 +366,7 @@ bool DynamicShapeRangeCheck(const TbeOpInfo &tbeOpInfo, bool &isSupported,
 * @param [out] opPatternVec op_pattern list, key is op_type, value is pattern(Elewise/func/...).
 * @return [out] bool        succ or fail
 */
-bool QueryOpPattern(std::vector<std::pair<std::string, std::string>>& opPatternVec) {
+bool QueryOpPattern(const std::vector<std::pair<std::string, std::string>>& opPatternVec) {
   return true;
 }
 

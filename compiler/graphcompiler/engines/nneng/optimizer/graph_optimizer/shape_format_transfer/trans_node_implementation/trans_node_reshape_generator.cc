@@ -256,7 +256,7 @@ Status TransNodeReshapeGenerator::ReShapeReduce(ge::ComputeGraph &fused_graph, T
   bool isFz = (src_out_primary_format == ge::FORMAT_FRACTAL_Z && dst_in_primary_format == ge::FORMAT_FRACTAL_Z) ||
               (src_out_primary_format == ge::FORMAT_FRACTAL_Z_3D && dst_in_primary_format == ge::FORMAT_FRACTAL_Z_3D);
   if (src_op_pattern == OP_PATTERN_REDUCE && dst_op_pattern == OP_PATTERN_REDUCE && isFz) {
-    FE_LOGD("Previous op and next op is reduce, format is FRACTAL_Z or FRACTAL_Z_3D, dont need to reshape.");
+    FE_LOGD("Previous op and next op is reduce, format is FRACTAL_Z or FRACTAL_Z_3D, don't need to reshape.");
     return SUCCESS;
   }
 

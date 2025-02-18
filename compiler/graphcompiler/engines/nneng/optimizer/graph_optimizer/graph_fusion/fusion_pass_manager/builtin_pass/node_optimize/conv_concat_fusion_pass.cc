@@ -520,7 +520,7 @@ Status ConvConcatFusionPass::IsMaxPool(const ge::NodePtr &pre_node_ptr) const {
     int64_t mode = 0;
     (void)ge::AttrUtils::GetInt(pre_node_ptr->GetOpDesc(), "mode", mode);
     if (mode == 1) {
-      FE_LOGD("pooling is avgpool, not fuse.");
+      FE_LOGD("mode is 1, not fuse.");
       return FAILED;
     }
   }

@@ -68,7 +68,7 @@ void UpdateTensorDesc(ge::GeTensorDescPtr &tensor_desc, const ge::DataType &data
 }  // namespace
 
 void StridedReadOptimizer::SetAttrForSplit(const ge::NodePtr &node, const ge::OpDescPtr &op_desc) const {
-  FE_LOGD("Node[%s] start to set split attribute", node->GetName().c_str());
+  FE_LOGD("Node[%s] start to set split attribute.", node->GetName().c_str());
   (void)ge::AttrUtils::SetBool(op_desc, ge::ATTR_NAME_NOTASK, true);
   (void)ge::AttrUtils::SetBool(op_desc, ge::ATTR_NAME_OUTPUT_REUSE_INPUT, true);
   (void)ge::AttrUtils::SetBool(op_desc, ge::ATTR_NAME_NOPADDING_CONTINUOUS_OUTPUT, true);
@@ -218,6 +218,10 @@ void StridedReadOptimizer::MoveQuantBeforeSplit(ge::ComputeGraph &graph, const g
                                                      node->GetInDataAnchor(0), new_quant_node);
   // update shape&dtype
   ge::OpDescPtr op_desc = node->GetOpDesc();
+  if(op_desc->MutableInputDesc(0) == nullptr || new_move_quant->MutableInputDesc(0) == nullptr ||
+     new_move_quant->MutableOutputDesc(0) == nullptr) {
+       return;
+  }
   ge::GeShape shape = op_desc->MutableInputDesc(0)->GetShape();
   ge::GeShape origin_shape = op_desc->MutableInputDesc(0)->GetOriginShape();
   new_move_quant->MutableInputDesc(0)->SetShape(shape);

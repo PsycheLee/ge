@@ -36,8 +36,8 @@ Status AicpuAutoTaskBuilder::GenContextDef(const ge::NodePtr &node, domi::FftsPl
     vector<uint32_t> context_id_list;
     if (ge::AttrUtils::GetListInt(op_desc, kAutoCtxIdList, context_id_list)) {
       if (context_id_list.size() != sub_ffts_plus_context.size()) {
-        REPORT_FFTS_ERROR("[FftsPlusGenTask][GenCtxDef][AicpuAuto] Gen context def failed, context_id_list's size is \
-                          not equal to sub_ffts_plus_context size");
+        REPORT_FFTS_ERROR("[FftsPlusGenTask][GenCtxDef][AicpuAuto] Gen context def failed, context_id_list's size is "
+                          "not equal to sub_ffts_plus_context size");
         return FAILED;
       }
       ffts_plus_ctx_def->set_context_id(context_id_list[i]);

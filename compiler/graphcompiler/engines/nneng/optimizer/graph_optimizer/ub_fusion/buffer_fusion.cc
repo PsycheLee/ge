@@ -97,7 +97,7 @@ BaseBufferFusionPassRunnerPtr BufferFusion::MakePassRunnerPtr(const BufferFusion
 
 Status BufferFusion::RunRegisterBufferFusionPass(ge::ComputeGraph &graph, BufferFusionPassType pass_type) {
   string pass_type_str = GetBufferFusionPassTypeString(pass_type);
-  FE_LOGD("Graph[%s]PassType[%s]start to run reg buffer fusion pass.", graph.GetName().c_str(), pass_type_str.c_str());
+  FE_LOGD("Graph[%s] PassType[%s] start to run reg buffer fusion pass.", graph.GetName().c_str(), pass_type_str.c_str());
   FE_CHECK(fusion_priority_mgr_ptr_ == nullptr,
            REPORT_FE_ERROR("[SubGraphOpt][PostProcess][RunRegBufFus] The fusion_priority_mgr_ptr_ is null."),
            return FAILED);
@@ -115,7 +115,7 @@ Status BufferFusion::RunRegisterBufferFusionPass(ge::ComputeGraph &graph, Buffer
     if (!fusion_priority_mgr_ptr_->GetFusionSwitchInCompileLevel(sorted_buffer_fusion_info.name)) {
       continue;
     }
-    FE_LOGD("Start buffer Fusion:%s Priority:%d", sorted_buffer_fusion_info.name.c_str(),
+    FE_LOGD("Start buffer Fusion:%s Priority:%d.", sorted_buffer_fusion_info.name.c_str(),
             FusionPriorityManager::GetRealPriority(sorted_buffer_fusion_info.priority));
     int32_t priority = FusionPriorityManager::GetRealPriority(sorted_buffer_fusion_info.priority);
     FE_LOGD_IF(priority < CUSTOM_PASS_PRIORITY_MIN,
@@ -134,7 +134,7 @@ Status BufferFusion::RunRegisterBufferFusionPass(ge::ComputeGraph &graph, Buffer
     }
     FE_LOGD("Run buffer fusion pass successfully, pass name:%s.", sorted_buffer_fusion_info.name.c_str());
   }
-  FE_LOGD("GraphName[%s]PassType[%s]: end to run register buffer fusion pass.", graph.GetName().c_str(),
+  FE_LOGD("GraphName[%s] PassType[%s] end to run register buffer fusion pass.", graph.GetName().c_str(),
           pass_type_str.c_str());
   return SUCCESS;
 }

@@ -305,7 +305,7 @@ Status RangeTransferAccordingToFormat::GetNzRangeByAxisValue(
     return SUCCESS;
   }
   if (range_value.empty() || range_value.size() <= AXIS_C0) {
-    FE_LOGW("AxisValue is empty or its size %zu <= AXIS_C0[%u]", range_value.size(), AXIS_C0);
+    FE_LOGW("AxisValue is empty or its size %zu <= AXIS_C0[%u].", range_value.size(), AXIS_C0);
     return SUCCESS;
   }
   size_t size_of_original_vec = nd_range_value.size();
@@ -558,7 +558,7 @@ Status RangeTransferAccordingToFormat::GetRangeAccordingToFormat(RangeAndFormat 
     FE_LOGW("Can not get new shape of new format %u!", range_and_format_info.new_format);
     return SUCCESS;
   }
-  FE_LOGD("Original format %u, new format %u", range_and_format_info.old_format, range_and_format_info.new_format);
+  FE_LOGD("Original format %u, new format %u.", range_and_format_info.old_format, range_and_format_info.new_format);
 
   std::vector<std::pair<int64_t, int64_t>> range_value;
   for (uint32_t i = 0; i < AXIS_BOTTOM; i++) {
@@ -573,7 +573,7 @@ Status RangeTransferAccordingToFormat::GetRangeAccordingToFormat(RangeAndFormat 
   if (range_and_format_info.new_format == ge::FORMAT_NC1HWC0_C04) {
     c0 = SHAPE_DIM_VALUE_C04;
   }
-  FE_LOGD("range_and_format_info.old_range = %s", ShapeRangeToStr(range_and_format_info.old_range).c_str());
+  FE_LOGD("range_and_format_info.old_range = %s.", ShapeRangeToStr(range_and_format_info.old_range).c_str());
   Status status =
       RangeAxisUtil::GetRangeAxisValueByOriginFormat(range_and_format_info.old_range, range_and_format_info.old_format,
                                                      range_and_format_info.old_shape.GetDims(), c0, range_value);

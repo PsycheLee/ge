@@ -596,7 +596,7 @@ Status FormatDtypeOpBuiltinSelector::GetBroadcastNewSubformatVec(const OpKernelI
 
   if (sub_format == GROUPS_DEFAULT_VALUE ||
       std::find(sub_formats.begin(), sub_formats.end(), sub_format) != sub_formats.end()) {
-    FE_LOGD("[GraphOpt][GenFmt][GetBrdcstNewSubfmtVec] No need to get new subrfomat for op_desc[%s, %s], sub_format %u.",
+    FE_LOGD("[GraphOpt][GenFmt][GetBrdcstNewSubfmtVec] No need to get new subfomat for op_desc[%s, %s], sub_format %u.",
             op_desc->GetName().c_str(), op_desc->GetType().c_str(), sub_format);
     return SUCCESS;
   }
@@ -639,7 +639,7 @@ bool FormatDtypeOpBuiltinSelector::CheckUBSizeEnable(const ge::OpDesc &op_desc, 
   FE_LOGD("UB size is %lu.", ub_size);
 
   int data_size = ge::GetSizeByDataType(check_dtype);
-  FE_LOGD("The dtype size to check of op[name:%s,type:%s] is : %d.", op_desc.GetName().c_str(),
+  FE_LOGD("The dtype size of op[name:%s,type:%s] is %d.", op_desc.GetName().c_str(),
           op_desc.GetType().c_str(), data_size);
 
   for (const auto &input_desc : op_desc.GetAllInputsDescPtr()) {

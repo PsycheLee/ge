@@ -45,7 +45,7 @@ Status OutTaskBuilder::GetSuccessorContextIdSpecial(uint32_t out_anchor_index, c
   auto anchors = node->GetAllOutDataAnchors();
   auto output_size = anchors.size();
   if (out_anchor_index >= output_size) {
-    REPORT_FFTS_ERROR("[GenTask][DataTskBuilder][GetSuccessorContextIdSpecial]Output"
+    REPORT_FFTS_ERROR("[GenTask][DataTskBuilder][GetSuccessorContextIdSpecial]Output "
         "anchor index %u >= output size %zu of %s.", out_anchor_index, output_size, node->GetName().c_str());
     return FAILED;
   }
@@ -108,8 +108,8 @@ Status OutTaskBuilder::GetPeerInputContextId(const ge::NodePtr &node, const ge::
           for (const auto &peer_peer_node_of_pc : peer_node_of_pc->GetOutDataNodes()) {
             auto peer_peer_op_of_pc = peer_peer_node_of_pc->GetOpDesc();
             if (!ge::AttrUtils::GetInt(peer_peer_op_of_pc, kContextId, ctx_id_tmp)) {
-              FFTS_LOGI("The 2nd layer PhonyConcat %s peer op %s needs successor list but it do not \
-                        have a context id.", peer_op_of_pc->GetName().c_str(), peer_peer_op_of_pc->GetName().c_str());
+              FFTS_LOGI("The 2nd layer PhonyConcat %s peer op %s needs successor list but it do not "
+                        "have a context id.", peer_op_of_pc->GetName().c_str(), peer_peer_op_of_pc->GetName().c_str());
               continue;
             }
             FFTS_LOGD("Peer input op for the 2nd layer PhonyConcat is %s, context id is %u.",

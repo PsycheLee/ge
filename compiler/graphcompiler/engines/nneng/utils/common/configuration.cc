@@ -32,6 +32,7 @@
 #include "graph/tuning_utils.h"
 #include "graph/ge_local_context.h"
 #include "framework/common/ge_types.h"
+#include "external/register/register_base.h"
 namespace fe {
 namespace {
 enum OpStoreInfoIndex {
@@ -223,6 +224,7 @@ Configuration::Configuration(const string &engine_name)
       enable_first_layer_quantization_(false),
       op_store_priority_count_(0),
       mem_reuse_dist_threshold_(MEM_REUSE_DIST_THRESHOLD),
+      ai_core_compress_ratio_(0),
       cust_dtypes_parser_(nullptr),
       impl_mode_parser_(nullptr),
       mix_list_parser_(nullptr),
@@ -447,7 +449,7 @@ Status Configuration::InitConfigParamFromOptions(const std::map<string, string> 
       FE_LOGD("The value of param[%s] is [%s].", param_key.c_str(), iter->second.c_str());
     }
   }
-  for (const std::pair<CONFIG_STR_PARAM, string> &item : kConfigStrParamMap) {
+  for (const auto &item : kConfigStrParamMap) {
     const auto iter = options.find(item.second);
     if (iter != options.cend() && !iter->second.empty()) {
       config_str_param_vec_[static_cast<size_t>(item.first)] = iter->second;
@@ -485,7 +487,7 @@ Status Configuration::InitConfigParamFromContext() {
     }
     config_param_vec_[static_cast<size_t>(item.first)] = iter_value->second;
   }
-  for (const std::pair<CONFIG_STR_PARAM, string> &item : kConfigStrParamMap) {
+  for (const auto &item : kConfigStrParamMap) {
     string param_value;
     ge::graphStatus ret = ge::GetContext().GetOption(item.second, param_value);
     if (ret == ge::GRAPH_SUCCESS) {
@@ -536,14 +538,14 @@ void Configuration::ParseFusionLicense(const bool &is_config) {
   for (size_t i = 0; i < license_vec.size(); ++i) {
     auto iter = kLicensePassNameMap.find(license_vec[i].c_str());
     if (iter != kLicensePassNameMap.end() && !iter->second.empty()) {
-      FE_LOGD("ParseFusionLicense %s-%s", iter->first.c_str(), iter->second.c_str());
+      FE_LOGD("ParseFusionLicense %s-%s.", iter->first.c_str(), iter->second.c_str());
       license_fusion_detail_value_.insert(iter->second.c_str());
     }
   }
 }
 
 Status Configuration::ParseVirtualType() {
-  FE_LOGD("ParseVirtualType begin");
+  FE_LOGD("ParseVirtualType begin.");
   const std::vector<uint32_t> &vir_type_list = PlatformUtils::Instance().GetVirTypeList();
   if (IsEnableVirtualType() && vir_type_list.empty()) {
     std::string reason_str = "current soc not support virtual_type or vir_type_list is not configured in platform ini";
@@ -602,18 +604,18 @@ Status Configuration::InitLibPath() {
 
     lib_path_ = lib_path_.substr(0, pos + 1);
   }
-  FE_LOGD("The real path of libfe is: %s", lib_path_.c_str());
+  FE_LOGD("The real path of libfe is %s.", lib_path_.c_str());
   return SUCCESS;
 }
 
 void Configuration::InitCustomOpStore() {
-  const std::string &custom_opp_path = env_str_param_vec_[static_cast<size_t>(ENV_STR_PARAM::AscendCustomOppPath)];
+  const std::string custom_opp_path = aclGetCustomOpLibPath();
   if (custom_opp_path.empty()) {
     FE_LOGD("ascend custom opp path is empty.");
     return;
   }
 
-  FE_LOGD("The path of ascend custom opp is: %s", custom_opp_path.c_str());
+  FE_LOGD("The path of ascend custom opp is %s.", custom_opp_path.c_str());
   std::vector<std::string> custom_opp_path_vec;
   StringUtils::SplitWithTrim(custom_opp_path, ':', custom_opp_path_vec);
   if (custom_opp_path_vec.empty()) {
@@ -649,7 +651,7 @@ Status Configuration::InitAscendOpsPath() {
   }
 
   ascend_ops_path_ = ascend_ops_path_ + "/";
-  FE_LOGD("The path of Ascend opp is: %s", ascend_ops_path_.c_str());
+  FE_LOGD("The path of Ascend opp is %s.", ascend_ops_path_.c_str());
   return SUCCESS;
 }
 
@@ -960,7 +962,7 @@ Status Configuration::AssembleOpsStoreInfoVector() {
     return OPSTORE_EMPTY;
   }
   std::sort(ops_store_info_vector_.begin(), ops_store_info_vector_.end(), ComparePriority);
-  FE_LOGD("Finish assemble OpsStoreInfoVector whose size is %zu of engine %s", ops_store_info_vector_.size(),
+  FE_LOGD("Finish assemble OpsStoreInfoVector whose size is %zu of engine %s.", ops_store_info_vector_.size(),
           engine_name_.c_str());
   return SUCCESS;
 }
@@ -1018,13 +1020,13 @@ Status Configuration::AssembleEachOpsStoreInfo(string &op_store_name, std::vecto
 
   if (impl == EN_IMPL_HW_TBE && GetRealPath(str_cfg_file_path).empty()) {
     const std::map<string, string> error_key_map = {
-        {EM_VALUE, ascend_ops_path_}, {EM_ENV, ASCEND_OPP_PATH}, {EM_SITUATION, "load buildin op store"}};
+        {EM_VALUE, ascend_ops_path_}, {EM_ENV, ASCEND_OPP_PATH}, {EM_SITUATION, "load builtin op store."}};
     (void)ErrorManager::GetInstance().ReportErrMessage(EM_ENVIRONMENT_VARIABLE_FAILED, error_key_map);
-    FE_LOGE("Buildin op store[%s] path[%s] is invalide.", op_store_name.c_str(), str_cfg_file_path.c_str());
+    FE_LOGE("Builtin op store[%s] path[%s] is invalid.", op_store_name.c_str(), str_cfg_file_path.c_str());
     ErrorMessageDetail err_msg(EM_ENVIRONMENT_VARIABLE_FAILED,
-        {ascend_ops_path_, ASCEND_OPP_PATH, "load buildin op store"});
+        {ascend_ops_path_, ASCEND_OPP_PATH, "load builtin op store."});
     ReportErrorMessage(err_msg);
-    FE_LOGE("Buildin op store[%s] path[%s] is invalid.", op_store_name.c_str(), str_cfg_file_path.c_str());
+    FE_LOGE("Builtin op store[%s] path[%s] is invalid.", op_store_name.c_str(), str_cfg_file_path.c_str());
     return OPSTORE_EMPTY;
   }
 
@@ -1078,7 +1080,7 @@ const std::vector<FEOpsStoreInfo> &Configuration::GetOpsStoreInfo() const {
 }
 
 Status Configuration::GetOpStoreInfoByImplType(OpImplType op_impl_type, FEOpsStoreInfo &op_store_info) const {
-  FE_LOGD("Begin to get op store info by impl_type. op_impl_type=%ld", op_impl_type);
+  FE_LOGD("Begin to get op store info by impl_type. op_impl_type=%ld.", op_impl_type);
   Status return_status = FAILED;
   const std::vector<FEOpsStoreInfo> &ops_store_info_vec = GetOpsStoreInfo();
   for (auto &fe_op_store_info : ops_store_info_vec) {
@@ -1125,7 +1127,7 @@ bool Configuration::ContainKey(const string &key) const {
 Status Configuration::GetStringValue(const string &key, string &return_value) const {
   auto iter = content_map_.find(key);
   if (iter == content_map_.end()) {
-    FE_LOGW("Can not find the value of key %s", key.c_str());
+    FE_LOGW("Can not find the value of key %s.", key.c_str());
     return FAILED;
   }
 
@@ -1231,7 +1233,7 @@ Status Configuration::GetGraphFilePath(string &graph_file_path) {
   GetCompilerGraphFilePath(graph_file_path);
   std::string real_path = GetRealPath(graph_file_path);
   if (!real_path.empty()) {
-    FE_LOGD("The real path of graph fusion rule json is %s", graph_file_path.c_str());
+    FE_LOGD("The real path of graph fusion rule json is %s.", graph_file_path.c_str());
     return SUCCESS;
   }
 
@@ -1251,7 +1253,7 @@ Status Configuration::GetGraphFilePath(string &graph_file_path) {
 
     graph_file_path = ascend_ops_path_ + graph_file_path;
   }
-  FE_LOGD("The real path of graph fusion rule json is %s", graph_file_path.c_str());
+  FE_LOGD("The real path of graph fusion rule json is %s.", graph_file_path.c_str());
   return ret;
 }
 
@@ -1679,7 +1681,7 @@ void Configuration::GetCompilerFusionConfigFilePath(std::string &fusion_config_f
     return;
   }
   fusion_config_file_path = lib_path_ + fusion_config_file_path;
-  FE_LOGD("The real path of compiler fusion config file is %s", fusion_config_file_path.c_str());
+  FE_LOGD("The real path of compiler fusion config file is %s.", fusion_config_file_path.c_str());
   return;
 }
 
@@ -1697,7 +1699,7 @@ string Configuration::GetBuiltInFusionConfigFilePath() const {
     fusion_config_file_path = iter->second;
   }
   string real_file_path = ascend_ops_path_ + fusion_config_file_path;
-  FE_LOGD("The real path of built-in fusion switch file is %s", real_file_path.c_str());
+  FE_LOGD("The real path of built-in fusion switch file is %s.", real_file_path.c_str());
   return real_file_path;
 }
 
@@ -1868,7 +1870,7 @@ int64_t Configuration::GetConfigParamValueFromContext(CONFIG_PARAM config_param_
       std::map<string, int64_t> param_map = std::get<2>(item->second);
       const auto iter_value = param_map.find(param_value);
       if (iter_value != param_map.cend()) {
-        FE_LOGD("The value of param[%s] after conversion is %lu from context", param_key.c_str(), iter_value->second);
+        FE_LOGD("The value of param[%s] after conversion is %ld from context", param_key.c_str(), iter_value->second);
         return iter_value->second;
       } else {
         FE_LOGW("The value[%s] of param[%s] is invalid from context.", param_value.c_str(), param_key.c_str());

@@ -86,7 +86,7 @@ Status OpCompilerBaseline::RunCompileProcess(ge::ComputeGraph &graph) {
   }
 
   FE_LOGD("Compile op to ensure the whole graph successfully compiled.");
-  FE_LOGD("Graph %s total size is [%zu]", graph.GetName().c_str(), nodes_be_compiled.size());
+  FE_LOGD("Graph %s nodes_be_compiled total size is [%zu]", graph.GetName().c_str(), nodes_be_compiled.size());
   ret = CompileOpOnly(compile_info);
   if (ret != SUCCESS) {
     return ret;

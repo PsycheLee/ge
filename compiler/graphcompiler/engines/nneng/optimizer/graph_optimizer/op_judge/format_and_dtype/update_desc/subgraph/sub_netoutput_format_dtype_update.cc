@@ -30,7 +30,7 @@ Status SubNetOutputFormatDtypeUpdate::UpdateTensorDesc(ge::NodePtr node_ptr) {
     int index = in_data_anchor_ptr->GetIdx();
     // find the reflections
     ge::RefCell key(node_ptr->GetName(), node_ptr, ge::NODE_IN, index);
-    FE_LOGD("LookUpKey: the %s %d of Graph[%s]Op[%s].", STR_INPUT_LOWERCASE.c_str(), index, graph_name.c_str(),
+    FE_LOGD("LookUpKey: the %s %d of Graph[%s] Op[%s].", STR_INPUT_LOWERCASE.c_str(), index, graph_name.c_str(),
             node_name.c_str());
     std::unordered_set<ge::RefCell, ge::RefCellHash> reflections;
     auto status = reflection_builder_ptr_->LookUpRefRelations(key, reflections);
@@ -41,7 +41,7 @@ Status SubNetOutputFormatDtypeUpdate::UpdateTensorDesc(ge::NodePtr node_ptr) {
     }
 
     if (!FeGraphUtils::CheckRelatedEdgesOriginShape(reflections)) {
-      FE_LOGD("Graph[%s]Op[%s]: check relations for %s tensor %u failed.", graph_name.c_str(), node_name.c_str(),
+      FE_LOGD("Graph[%s] Op[%s]: check relations for %s tensor %u failed.", graph_name.c_str(), node_name.c_str(),
               STR_INPUT_LOWERCASE.c_str(), 0);
       continue;
     }
@@ -66,11 +66,10 @@ Status SubNetOutputFormatDtypeUpdate::UpdateDtype(ge::NodePtr node_ptr, const ge
   ge::OpDescPtr op_desc_ptr = node_ptr->GetOpDesc();
   int index = in_data_anchor_ptr->GetIdx();
   ge::GeTensorDesc input_desc = op_desc_ptr->GetInputDesc(index);
-
   // 1. if the dtype has been update, return
   if (ge::AttrUtils::HasAttr(input_desc, ATTR_NAME_DTYPE_IS_UPDATED)) {
     FE_LOGD(
-        "Graph[%s]NetOutput[%s]: the dtype of the input %d has been "
+        "Graph[%s] NetOutput[%s]: the dtype of the input %d has been "
         "updated, return.",
         graph_name.c_str(), node_name.c_str(), index);
     return SUCCESS;
@@ -90,7 +89,7 @@ Status SubNetOutputFormatDtypeUpdate::UpdateDtype(ge::NodePtr node_ptr, const ge
   ge::DataType new_dtype = pre_op_output_desc.GetDataType();
   if (cur_dtype != new_dtype) {
     FE_LOGD(
-        "Graph[%s]NetOutput[%s]: update the input %d, cur_data_type=[%s], "
+        "Graph[%s] NetOutput[%s]: update the input %d, cur_data_type=[%s], "
         "newDataType=[%s].",
         graph_name.c_str(), node_name.c_str(), index, ge::TypeUtils::DataTypeToSerialString(cur_dtype).c_str(),
         ge::TypeUtils::DataTypeToSerialString(new_dtype).c_str());
@@ -101,7 +100,7 @@ Status SubNetOutputFormatDtypeUpdate::UpdateDtype(ge::NodePtr node_ptr, const ge
   // 4. update the related edges
   if (UpdateDtypeOfRelatedEdges(input_desc, node_ptr, ge::NODE_IN, index) != SUCCESS) {
     REPORT_FE_ERROR(
-        "[GraphOptJdgInst][UpdFmtAndDtype][UpdDtype] Graph[%s]NetOutput[%s]: update the related edges of the "
+        "[GraphOptJdgInst][UpdFmtAndDtype][UpdDtype] Graph[%s] NetOutput[%s]: update the related edges of the "
         "input %d failed.",
         graph_name.c_str(), node_name.c_str(), index);
     return FAILED;

@@ -76,9 +76,9 @@ bool CheckTwoDimsEquivalent(const std::vector<int64_t> &dims1, const std::vector
   if (dims1 == dims2) {
     return true;
   } else if (op_type == TRANSDATA) {
-    FE_LOGD("Check two Transdata equivalent. Dims1 = %s, dims2 = %s", StringUtils::IntegerVecToString(dims1).c_str(),
+    FE_LOGD("Check two Transdata equivalent. Dims1 = %s, dims2 = %s.", StringUtils::IntegerVecToString(dims1).c_str(),
             StringUtils::IntegerVecToString(dims2).c_str());
-    FE_LOGD("Original format = %u and original dtype = %u", original_format, original_data_type);
+    FE_LOGD("Original format = %u and original dtype = %u.", original_format, original_data_type);
     size_t size_of_dims1 = dims1.size();
     size_t size_of_dims2 = dims2.size();
     size_t axis_c_unsigned;
@@ -208,6 +208,7 @@ Status RemoveNodeAndEdges(const BasicInfoForRemovingNode &info, bool father_node
    */
   if (info.dst_in_anchor_size_of_node == 1) {
     if (ge::GraphUtils::IsolateNode(info.node, {0}) != ge::GRAPH_SUCCESS) {
+      FE_CHECK_NOTNULL(info.src_op_desc);
       REPORT_FE_ERROR("[GraphOptJdgInst][ShapeTrans][RmNdEg] [3]:Failed to remove edge from [%s] to [%s].",
                       info.src_op_desc->GetNamePtr(), info.node->GetNamePtr());
       return FAILED;
@@ -373,7 +374,7 @@ Status TransNodeMerging::MergeAllTransOps(ge::ComputeGraph &fused_graph,
     }
 
     if (!IsTransOpType(node->GetOpDesc()->GetType())) {
-      FE_LOGD("Merge trans op from normal op[%s, %s] backwards", node->GetNamePtr(), node->GetTypePtr());
+      FE_LOGD("Merge trans op from normal op[%s, %s] backwards.", node->GetNamePtr(), node->GetTypePtr());
       for (auto &in_anchor : node->GetAllInDataAnchors()) {
         if (in_anchor == nullptr || in_anchor->GetPeerOutAnchor() == nullptr ||
             in_anchor->GetPeerOutAnchor()->GetOwnerNode() == nullptr) {
@@ -484,6 +485,7 @@ Status TransNodeMerging::MergeTransOpBetweenTwoNormalOp(ge::ComputeGraph &fused_
   /* We use stack to store all TransNodes between two normal Nodes. */
   std::stack<ge::NodePtr> trans_node_stack;
   std::stack<uint32_t> in_anchor_index_stack;
+  FE_CHECK_NOTNULL(src_node->GetOutDataAnchor(0));
   in_anchor_index_stack.push(FindIndexOfCurrentNode(src_node->GetOutDataAnchor(0)->GetPeerInDataAnchors(), in_anchor));
   uint32_t loop_count = 0;
   while (IsTransOpType(src_node->GetType()) && loop_count < 100) {

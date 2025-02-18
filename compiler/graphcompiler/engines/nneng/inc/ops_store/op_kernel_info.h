@@ -15,6 +15,7 @@
 #include <string>
 #include <utility>
 #include <vector>
+#include <array>
 #include "graph_optimizer/graph_optimize_register_error_codes.h"
 #include "common/aicore_util_types.h"
 #include "common/opskernel/ops_kernel_info_types.h"

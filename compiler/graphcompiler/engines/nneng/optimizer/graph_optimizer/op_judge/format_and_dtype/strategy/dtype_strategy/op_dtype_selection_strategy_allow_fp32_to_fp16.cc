@@ -34,7 +34,7 @@ void OpDtypeSelectionStrategyAllowFp32ToFp16::ProcessReduceMatch(const vector<ge
         op_dtype_reduce_matcher_ptr_->Match(op_kernel_dtype_vec, origin_dtype, basic_info.matched_index_vec,
                                             forbidden_dtype);
     if (match_origin_dtype_res == SUCCESS) {
-      FE_LOGD("Op[name=%s,type=%s]: set the attr %s in AllowFp32ToFp16 mode", cur_op_desc_name.c_str(),
+      FE_LOGD("Op[name=%s,type=%s]: set the attr %s in AllowFp32ToFp16 mode.", cur_op_desc_name.c_str(),
               cur_op_desc_type.c_str(), kForceFp32ToFp16.c_str());
       (void)ge::AttrUtils::SetBool(cur_op_desc_ptr, kForceFp32ToFp16, true);
     }
@@ -54,6 +54,7 @@ Status OpDtypeSelectionStrategyAllowFp32ToFp16::Run(SelectionBasicInfo &basic_in
   FE_LOGD("Op[name=%s,type=%s]: match dtype for tensor %u in AllowFp32ToFp16, forbidden_type is %u.",
           cur_op_desc_name.c_str(), cur_op_desc_type.c_str(), basic_info.index, static_cast<uint32_t>(forbidden_dtype));
 
+  FE_CHECK_NOTNULL(basic_info.cur_tensor_desc);
   ge::DataType origin_dtype = basic_info.cur_tensor_desc->GetDataType();
   vector<ge::DataType> input_or_output_dtype_vec;
   if (format_dtype_querier_ptr_->GetSupportDataTypes(basic_info.op_kernel_info_ptr, basic_info.tensor_kernel_info_ptr,

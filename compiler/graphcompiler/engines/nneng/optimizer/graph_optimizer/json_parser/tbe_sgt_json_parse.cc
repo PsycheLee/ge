@@ -43,7 +43,7 @@ Status TbeSgtJsonFileParse::ParseTvmBlockDim() {
       block_dim = 1;
     }
     block_dim_vec.emplace_back(block_dim);
-    FE_LOGD("Op[%s] ParseSgtTvmBlockDim:[%d]", op_desc_->GetName().c_str(), block_dim);
+    FE_LOGD("Op[%s] ParseSgtTvmBlockDim:[%d].", op_desc_->GetName().c_str(), block_dim);
   }
   (void)ge::AttrUtils::SetListInt(op_desc_, ge::TVM_ATTR_NAME_THREAD_BLOCKDIM, block_dim_vec);
 
@@ -90,12 +90,12 @@ Status TbeSgtJsonFileParse::ParseBatchBindOnly() {
   for (auto &json_parser : json_parse_impl_vec_) {
     int32_t batch_bind_only = 0;
     if (json_parser->ParseJsonAttr(false, kKeyBatchBindOnly, batch_bind_only, batch_bind_only) == FAILED) {
-      FE_LOGE("get attr _is_n_batch_split for node[%s] failed.", op_desc_->GetName().c_str());
+      FE_LOGE("get attr batch_bind_only for node[%s] failed.", op_desc_->GetName().c_str());
       return FAILED;
     }
 
     batch_bind_only_vec.push_back(static_cast<bool>(batch_bind_only));
-    FE_LOGD("Op[%s] Parse batch_bind_only[%u].", op_desc_->GetName().c_str(), batch_bind_only);
+    FE_LOGD("Op[%s] Parse batch_bind_only[%d].", op_desc_->GetName().c_str(), batch_bind_only);
   }
 
   if (!ge::AttrUtils::SetListBool(op_desc_, ge::TVM_ATTR_NAME_THREAD_N_BATCH_SPLIT, batch_bind_only_vec)) {
@@ -156,7 +156,7 @@ Status TbeSgtJsonFileParse::ParseTvmOldCoreType() {
     if (core_type.empty()) {
       return SUCCESS;
     }
-    FE_LOGD("Op[%s] Parse core_type:%s", op_desc_->GetName().c_str(), core_type.c_str());
+    FE_LOGD("Op[%s] Parse core_type:%s.", op_desc_->GetName().c_str(), core_type.c_str());
     if ((core_type != "AIC" && core_type != "AIV")) {
       FE_LOGE("Data error! 'core_type' should be AIC or AIV.");
       return FAILED;
@@ -178,7 +178,7 @@ Status TbeSgtJsonFileParse::ParseTvmCoreType() {
     if (core_type.empty()) {
       continue;
     }
-    FE_LOGD("Op[%s] Parse CoreType:%s", op_desc_->GetName().c_str(), core_type.c_str());
+    FE_LOGD("Op[%s] Parse CoreType:%s.", op_desc_->GetName().c_str(), core_type.c_str());
     std::string attr_core_type;
     if (core_type == VECTOR_CORE_TYPE) {
       attr_core_type = kCoreTypeAIV;
@@ -294,7 +294,7 @@ Status TbeSgtJsonFileParse::ParseTvmInterCoreSync() {
       FE_LOGE("get attr IntercoreSync for node[%s] failed.", op_desc_->GetName().c_str());
       return FAILED;
     }
-    FE_LOGD("Op[%s], Parse IntercoreSync[%u]", op_desc_->GetName().c_str(), inter_core_sync);
+    FE_LOGD("Op[%s], Parse IntercoreSync[%u].", op_desc_->GetName().c_str(), inter_core_sync);
     inter_core_sync_vec.emplace_back(static_cast<bool>(inter_core_sync));
   }
   if (!ge::AttrUtils::SetListBool(op_desc_, kThreadIntercoreSync, inter_core_sync_vec)) {
@@ -343,10 +343,10 @@ Status TbeSgtJsonFileParse::ParseTvmWorkSpace() {
     if (non_tail_workspace_size != tvm_workspace_sizes_vec[1].size() ||
         non_tail_workspace_size != tvm_workspace_types_vec[0].size() ||
         tvm_workspace_types_vec[0].size() != tvm_workspace_types_vec[1].size()) {
-      FE_LOGE("[SubGraphOpt][Compile][ParseSgtWorkSpace][Node %s, type %s]Thread num %u, workspace num  no tail [%zu] "
-              "is not equal tail [%zu], or workspace types num no tail [%zu] and tail [%zu] is different.",
-              op_desc_->GetName().c_str(), op_desc_->GetType().c_str(), thread_num, non_tail_workspace_size,
-              tvm_workspace_sizes_vec[1].size(), tvm_workspace_types_vec[0].size(), tvm_workspace_types_vec[1].size());
+      FE_LOGE("[SubGraphOpt][Compile][ParseSgtWorkSpace][Node %s, type %s]Thread num %u,"
+              " workspace_sizes.size[%zu] is not equal to workspace_types.size [%zu]",
+              op_desc_->GetName().c_str(), op_desc_->GetType().c_str(), thread_num,
+              tvm_workspace_types_vec[0].size(), tvm_workspace_types_vec[1].size());
       return FAILED;
     }
     // get max between tail workspace size and no tail workspace size
@@ -678,7 +678,7 @@ Status TbeSgtJsonFileParse::ParseOpParaSize() {
                       "for node[%s] failed.", op_desc_->GetName().c_str());
       return FAILED;
     }
-    FE_LOGD("Op[%s] ParseOpParaSize:[%ld]", op_desc_->GetName().c_str(), op_para_size);
+    FE_LOGD("Op[%s] ParseOpParaSize:[%ld].", op_desc_->GetName().c_str(), op_para_size);
   }
   (void)ge::AttrUtils::SetListInt(op_desc_, OP_THREAD_PARA_SIZE, op_para_size_vec);
 
@@ -756,14 +756,14 @@ bool TbeSgtJsonFileParse::IsEnhancedMixAiCore() {
     return core_type_ == kCoreTypeMixEnhance;
   }
   (void)json_parse_impl_vec_[0]->ParseJsonAttr(false, kKeyCoreType, core_type_, core_type_);
-  FE_LOGD("Op[%s] Get Core Type: %s", op_desc_->GetName().c_str(), core_type_.c_str());
+  FE_LOGD("Op[%s] Get Core Type: %s.", op_desc_->GetName().c_str(), core_type_.c_str());
   return core_type_ == kCoreTypeMixEnhance ;
 }
 
 bool TbeSgtJsonFileParse::IsDynamicTaskRatio() const{
   std::string task_ratio;
   (void)json_parse_impl_vec_[0]->ParseJsonAttr(false, kKeyTaskRation, task_ratio, task_ratio);
-  FE_LOGD("Op[%s] Get task_ration: %s", op_desc_->GetName().c_str(), task_ratio.c_str());
+  FE_LOGD("Op[%s] Get task_ration: %s.", op_desc_->GetName().c_str(), task_ratio.c_str());
   return task_ratio == kDynRatioTilingKey;
 }
 

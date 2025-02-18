@@ -11,6 +11,7 @@
 #include <list>
 #include "inc/ffts_utils.h"
 #include "framework/common/ge_types.h"
+#include "framework/common/ge_tiling_sink_util.h"
 #include "graph/utils/attr_utils.h"
 #include "engine/engine_manager.h"
 #include "graph/debug/ge_attr_define.h"
@@ -37,6 +38,38 @@ void PrintCtxPathContent(uint32_t type, FftsPlusContextPath &ctx_path) {
                        ctx_path.ctx_id);
   LoopPrintIntergerVec(ctx_path.succ_list, "PrintCtxPathContent Ctx_path content: ctx_id:%u, succ_list:",
                        ctx_path.ctx_id);
+}
+
+Status GetExecuteMode(const ge::Node &node, gert::ExecuteMode &exe_mode) {
+  const  auto own_graph = node.GetOwnerComputeGraph();
+  FE_CHECK_NOTNULL(own_graph);
+  if (own_graph->GetGraphUnknownFlag()) {
+    exe_mode = gert::ExecuteMode::kDynamicExecute;
+  } else {
+    exe_mode = gert::ExecuteMode::kStaticOffloadExecute;
+  }
+  FE_LOGD("Node[%s, %s]GetExecuteMode success, exe_mode=%d", node.GetNamePtr(), node.GetTypePtr(), exe_mode);
+  return SUCCESS;
+}
+
+bool CheckTilingSink(const ge::Node &node) {
+  gert::ExecuteMode exe_mode;
+  auto ret = GetExecuteMode(node, exe_mode);
+  if (ret != SUCCESS || exe_mode != gert::ExecuteMode::kStaticOffloadExecute) {
+    FE_LOGD("Node[%s, %s]exe_mode not static, skip tiling sink", node.GetNamePtr(), node.GetTypePtr());
+    return false;
+  }
+  auto op_desc = node.GetOpDesc();
+  FE_CHECK_NOTNULL(op_desc);
+  const auto &default_registry = gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistries();
+  gert::DataDependentInterpreter ddi(op_desc, default_registry);
+  bool is_support = false;
+  ret = ge::IsSupportTilingSink(ddi, is_support);
+  if (ret != SUCCESS || !is_support) {
+    FE_LOGD("Node[%s, %s]Check IsSupportTilingSink is not support", node.GetNamePtr(), node.GetTypePtr());
+    return false;
+  }
+  return true;
 }
 } // namespace
 
@@ -215,7 +248,7 @@ Status FFTSPlusOpsKernelBuilder::InitLibPath() {
     lib_path_ = RealPath(so_path);
     int32_t pos = lib_path_.rfind('/');
     if (pos < 0) {
-      REPORT_FFTS_ERROR("[FFTSPlusOpsKernelBuilder][Init][InitLibPath] The path of so file dose not contain /.");
+      REPORT_FFTS_ERROR("[FFTSPlusOpsKernelBuilder][Init][InitLibPath] The path of so file does not contain /.");
       return FAILED;
     }
 
@@ -968,7 +1001,7 @@ Status FFTSPlusOpsKernelBuilder::GenerateExtTask(const ge::Node &node, ge::RunCo
   }
   bool reg_flag = false;
   FFTS_TIMECOST_START(GenerateOpExtTask);
-  if (fe::GenerateOpExtTask(node, task_defs, reg_flag) != SUCCESS) {
+  if (fe::GenerateOpExtTask(node, CheckTilingSink(node), task_defs, reg_flag) != SUCCESS) {
     REPORT_FFTS_ERROR("[FFTSPlusOpsKernelBuilder][GenerateExtTask] Op[%s][%s] failed gen extra task.",
                     node.GetNamePtr(), node.GetTypePtr());
     return FAILED;
@@ -1039,7 +1072,7 @@ Status FFTSPlusOpsKernelBuilder::GenerateTask(const ge::Node &node, ge::RunConte
   if (status != SUCCESS) {
     return status;
   }
-  FFTS_LOGD("FFTSPlusOpsKernelBuilder GenerateTask node name:%s, node type:%s, readynum:%lu, totalnumber:%lu",
+  FFTS_LOGD("FFTSPlusOpsKernelBuilder GenerateTask node name:%s, node type:%s, readynum:%lu, totalnumber:%lu.",
             node.GetName().c_str(), node.GetType().c_str(), ready_context_num, total_context_number);
   status = base_mode_ptr->GenSubGraphTaskDef(memset_nodes, sub_graph_nodes, task_def);
   if (status != SUCCESS) {
@@ -1047,8 +1080,8 @@ Status FFTSPlusOpsKernelBuilder::GenerateTask(const ge::Node &node, ge::RunConte
               node.GetName().c_str(), node.GetType().c_str(), status);
     return status;
   }
-  FFTS_LOGD("FFTSPlusOpsKernelBuilder After GenSubGraphTaskDef node name:%s, node type:%s, readynum:%lu,"
-      "totalnumber:%lu", node.GetName().c_str(), node.GetType().c_str(), ready_context_num, total_context_number);
+  FFTS_LOGD("FFTSPlusOpsKernelBuilder After GenSubGraphTaskDef node name:%s, node type:%s, readynum:%lu, "
+      "totalnumber:%lu.", node.GetName().c_str(), node.GetType().c_str(), ready_context_num, total_context_number);
 
   status = TimelineLayoutOptimize(ready_context_num, node, task_def);
   if (status != SUCCESS) {
@@ -1083,7 +1116,7 @@ Status FFTSPlusOpsKernelBuilder::GenerateTask(const ge::Node &node, ge::RunConte
   ffts_plus_task_def->set_op_index(op_desc->GetId());
   task_def_real->set_stream_id(op_desc->GetStreamId());
   task_defs.push_back(*task_def_real);
-  FFTS_LOGD("FFTSPlusOpsKernelBuilder GenerateTask node name:%s,type:%s, id:%ld, readynum:%lu, stream:%ld success",
+  FFTS_LOGD("FFTSPlusOpsKernelBuilder GenerateTask node name:%s, type:%s, id:%ld, readynum:%lu, stream:%ld success.",
       node.GetName().c_str(), node.GetType().c_str(), op_desc->GetId(), ready_context_num, op_desc->GetStreamId());
   if (GenerateExtTask(node, context, task_defs) != SUCCESS) {
     return FAILED;
@@ -1170,7 +1203,7 @@ Status FFTSPlusOpsKernelBuilder::GenSubGraphSqeDef(domi::TaskDef &task_def, cons
   domi::FftsPlusSqeDef* ffts_plus_sqe = ffts_plus_task_def->mutable_ffts_plus_sqe();
   FFTS_CHECK_NOTNULL(ffts_plus_sqe);
   for (size_t i = 0; i < gen_ctx_size; i++) {
-    FFTS_LOGD("Gen subGraph [%s] sqe def, context_id: %zu, context: %s .",
+    FFTS_LOGD("Gen subGraph [%s] sqe def, context_id: %zu, context: %s.",
         ConvSqeTypeToStr(ffts_plus_task_def->mutable_ffts_plus_ctx(static_cast<int>(i))->context_type()).c_str(),
         i, ffts_plus_task_def->mutable_ffts_plus_ctx(static_cast<int>(i))->DebugString().c_str());
   }

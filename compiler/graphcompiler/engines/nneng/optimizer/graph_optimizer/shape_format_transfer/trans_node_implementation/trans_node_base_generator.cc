@@ -286,7 +286,7 @@ void TransNodeBaseGenerator::RefreshSourceTransInfo(ge::NodePtr src_node) const 
 Status TransNodeBaseGenerator::TransformDimsWithFormat(bool increasing_flag) const {
   if (increasing_flag) {
     if (trans_info_ptr_->src_out_shape.IsUnknownDimNum()) {
-      FE_LOGD("The shape of output [%u] of op (name [%s] type [%s]) is unknown, do not need to pad shape to 4 dims.",
+      FE_LOGD("The shape of output [%d] of op (name [%s] type [%s]) is unknown, do not need to pad shape to 4 dims.",
               trans_info_ptr_->src_anchor->GetIdx(), trans_info_ptr_->src_op_desc->GetName().c_str(),
               trans_info_ptr_->src_op_desc->GetType().c_str());
       return SUCCESS;
@@ -295,7 +295,7 @@ Status TransNodeBaseGenerator::TransformDimsWithFormat(bool increasing_flag) con
                     trans_info_ptr_->dst_reshape_type, trans_info_ptr_->src_out_shape);
     trans_info_ptr_->src_out_range = GetShapeRange(*trans_info_ptr_->src_out_tensor_desc_ptr);
     FE_LOGD(
-        "The size of output [%u] of op (name [%s] type [%s]) is less than 4. Size is [%lu]"
+        "The size of output [%d] of op (name [%s] type [%s]) is less than 4. Size is [%lu]"
         "Now fill in the dims with value[1] until size reaches 4.",
         trans_info_ptr_->src_anchor->GetIdx(), trans_info_ptr_->src_op_desc->GetName().c_str(),
         trans_info_ptr_->src_op_desc->GetType().c_str(), trans_info_ptr_->src_out_shape.GetDimNum());

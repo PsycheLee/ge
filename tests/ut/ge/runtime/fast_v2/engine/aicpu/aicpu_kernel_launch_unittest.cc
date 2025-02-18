@@ -7,6 +7,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
+#include <vector>
 #include <gtest/gtest.h>
 #include <kernel/memory/mem_block.h>
 #include "stub/gert_runtime_stub.h"
@@ -18,6 +19,7 @@
 #include "engine/aicpu/kernel/aicpu_resource_manager.h"
 #include "graph/op_desc.h"
 #include "graph/compute_graph.h"
+#include "graph/op_kernel_bin.h"
 #include "aicpu/common/aicpu_task_struct.h"
 #include "faker/aicpu_ext_info_faker.h"
 #include "kernel/memory/host_mem_allocator.h"
@@ -28,6 +30,7 @@
 namespace gert {
 using AicpuExtInfo = aicpu::FWKAdapter::ExtInfo;
 using AicpuShapeAndType = aicpu::FWKAdapter::ShapeAndType;
+using CustAICPUKernelPtr = std::shared_ptr<ge::OpKernelBin>;
 
 namespace {
 struct AicpuTaskStruct {
@@ -254,6 +257,18 @@ TEST_F(AicpuKernelLaunchUT, test_alloc_hostcpu_output_memory) {
 
   ASSERT_EQ(registry.FindKernelFuncs("AllocHostCpuOutputMemory")->outputs_creator(nullptr, run_context),  ge::GRAPH_SUCCESS);
   ASSERT_EQ(registry.FindKernelFuncs("AllocHostCpuOutputMemory")->run_func(run_context), ge::GRAPH_SUCCESS);
+}
+
+TEST_F(AicpuKernelLaunchUT, test_launch_cust_aicpu_kernel) {
+  auto run_context = BuildKernelRunContext(2, 1);
+  std::string key = "cust_aicpu";
+  const char cust_bin[] = "aicpu_cust_bin";
+  std::vector<char> buffer(cust_bin, cust_bin + strlen(cust_bin));
+  CustAICPUKernelPtr aicpu_kernel_ptr = std::make_shared<ge::OpKernelBin>(key, move(buffer));
+  std::string cust_so_name = "libcust_aicpu_kernels.so";
+  run_context.value_holder[0].Set(aicpu_kernel_ptr.get(), nullptr);
+  run_context.value_holder[1].Set(cust_so_name.data(), nullptr);
+  ASSERT_EQ(registry.FindKernelFuncs("LaunchAicpuCustKernel")->run_func(run_context), ge::GRAPH_SUCCESS);
 }
 
 TEST_F(AicpuKernelLaunchUT, test_creat_event) {

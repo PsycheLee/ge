@@ -83,9 +83,9 @@ Status FusionRuleNodeConstructor::AddInputAnchor(FusionRuleNodePtr node, FusionR
 }
 
 Status FusionRuleNodeConstructor::AddOutputAnchor(FusionRuleNodePtr node, FusionRuleAnchorPtr anchor) {
-  FE_CHECK(node == nullptr, REPORT_FE_ERROR("[GraphOpt][FusionRuleInit][AddOutAnr] Input node is null."),
+  FE_CHECK(node == nullptr, REPORT_FE_ERROR("[GraphOpt][FusionRuleInit][AddOutAnr] Output node is null."),
            return ILLEGAL_RULE);
-  FE_CHECK(anchor == nullptr, REPORT_FE_ERROR("[GraphOpt][FusionRuleInit][AddOutAnr] Input anchor is null."),
+  FE_CHECK(anchor == nullptr, REPORT_FE_ERROR("[GraphOpt][FusionRuleInit][AddOutAnr] Output anchor is null."),
            return ILLEGAL_RULE);
   if (anchor->GetAnchorIdx() == ANCHOR_INDEX_MINUS_ONE) {
     node->output_ctrl_anchor_ = anchor;

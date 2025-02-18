@@ -48,12 +48,12 @@ Status OpDtypeReduceMatcher::FindSuitableDtype(const vector<ge::DataType> &op_ke
     auto op_kernel_dtype = op_kernel_dtype_vec[index_reduce];
     auto op_kernel_dtype_iter = DATATYPE_PRIORITY_MAP_AMPLIFIED.find(op_kernel_dtype);
     if (op_kernel_dtype_iter == DATATYPE_PRIORITY_MAP_AMPLIFIED.end()) {
-      FE_LOGD("The dtype %u in the op kernel is invalid, index [%u]", op_kernel_dtype, index_reduce);
+      FE_LOGD("The dtype %u in the op kernel is invalid, index [%u].", op_kernel_dtype, index_reduce);
       continue;
     }
 
     if (op_kernel_dtype == forbidden_dtype) {
-      FE_LOGD("The dtype %u in the op kernel is forbidden,can not use it", op_kernel_dtype);
+      FE_LOGD("The dtype %u in the op kernel is forbidden, can not use it.", op_kernel_dtype);
       continue;
     }
 

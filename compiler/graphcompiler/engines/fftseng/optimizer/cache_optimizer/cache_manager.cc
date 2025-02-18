@@ -563,7 +563,8 @@ static Status SetInvalidateAndWriteBack(const ge::NodePtr &node) {
   ffts::ThreadSliceMapPtr  slice_info_ptr = nullptr;
   slice_info_ptr = node->GetOpDesc()->TryGetExtAttr(ffts::kAttrSgtStructInfo, slice_info_ptr);
   bool input_only_one_data = IsInputOnlyOneData(node);
-  FFTS_LOGD("Start check output cache operation for node %s. %d.", node->GetName().c_str(), input_only_one_data);
+  FFTS_LOGD("Start check output cache operation for node %s. input_only_one_data flag is %d.",
+            node->GetName().c_str(), input_only_one_data);
   size_t output_size = node->GetAllOutDataAnchorsSize();
   uint64_t write_back_bm = 0;
   uint64_t inner_write_back_bm = 0;

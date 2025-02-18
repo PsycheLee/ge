@@ -300,7 +300,7 @@ void LxFusionOptimizer::UpdateFusionTimesAndSliceInfo(const ge::ComputeGraph& gr
 void LxFusionOptimizer::GetLxfusionOptimizeConfig(OptimizeConfig &optimize_config) {
   optimize_config.enable_superkernel_plus =
           Configuration::Instance(AI_CORE_NAME).IsEnableSuperkernelPlus();
-  FE_LOGD("lxfusion enable super kernel plus is %d", optimize_config.enable_superkernel_plus);
+  FE_LOGD("lxfusion enable super kernel plus is %d.", optimize_config.enable_superkernel_plus);
   optimize_config.aoe_option = AOE_OPT_USE_KB;
   std::string license_aoe_val;
   ge::graphStatus status = ge::GetContext().GetOption("opt_module.aoe", license_aoe_val);
@@ -313,7 +313,7 @@ void LxFusionOptimizer::GetLxfusionOptimizeConfig(OptimizeConfig &optimize_confi
   if (build_mode_value == ge::BUILD_MODE_BASELINE) {
     optimize_config.aoe_option = AOE_OPT_ONLY_USE_KB;
   }
-  FE_LOGD("lxfusion license aoe :%d", optimize_config.aoe_option);
+  FE_LOGD("lxfusion license aoe: %d.", optimize_config.aoe_option);
 }
 
 Status LxFusionOptimizer::OptimizeConcatCAxis(ge::ComputeGraph& graph, bool &need_re_compile) const {

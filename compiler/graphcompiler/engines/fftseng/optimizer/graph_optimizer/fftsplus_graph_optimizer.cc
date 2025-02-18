@@ -141,8 +141,8 @@ Status FFTSPlusGraphOptimizer::Initialize(const std::map<std::string, std::strin
   const string WINDOWS_SIZE_OPTIMIZE_FUNC_NAME = "WindowSizeOptimize";
   string plugin_path = lib_path_ + LX_FUSION_PLUGIN;
   FFTS_MAKE_SHARED(lx_fusion_plugin_ffts_plus_ = std::make_shared<PluginManager>(plugin_path), return FAILED);
-  FFTS_CHECK(lx_fusion_plugin_ffts_plus_ == nullptr, REPORT_FFTS_ERROR("[GraphOpt][Init][InitLxFusPlg] Create lx \
-             fusion plugin manager ptr failed."),
+  FFTS_CHECK(lx_fusion_plugin_ffts_plus_ == nullptr, REPORT_FFTS_ERROR("[GraphOpt][Init][InitLxFusPlg] Create lx "
+             "fusion plugin manager ptr failed."),
   return FAILED);
   if (lx_fusion_plugin_ffts_plus_->OpenPlugin(plugin_path) != SUCCESS) {
     FFTS_LOGE("Failed to open %s.", plugin_path.c_str());
@@ -184,7 +184,7 @@ Status FFTSPlusGraphOptimizer::ConvertPartitionCalledOp(ge::ComputeGraph& graph)
   FFTS_MAKE_SHARED(graph_comm_ptr = std::make_shared<fe::GraphComm>(fe::AI_CORE_NAME, ffts_lock_ptr_), return FAILED);
   FFTS_CHECK(graph_comm_ptr == nullptr, FFTS_LOGE("graphCommPtr is nullptr."), return FAILED);
   if (graph_comm_ptr->ConvertFixpipePartitionCalledOp(graph, fe::FFTS_MODE_FFTS_PLUS) != SUCCESS) {
-    REPORT_FFTS_ERROR("[OptimizeFusedGraph][ConvertPartitionCalledOp] trans fixpipe to func op failed, grpah [%s].",
+    REPORT_FFTS_ERROR("[OptimizeFusedGraph][ConvertPartitionCalledOp] trans fixpipe to func op failed, graph [%s].",
                       graph.GetName().c_str());
     return FAILED;
   }
@@ -196,7 +196,7 @@ Status FFTSPlusGraphOptimizer::UnfoldPartitionCalledOp(ge::ComputeGraph& graph) 
   FFTS_MAKE_SHARED(graph_comm_ptr = std::make_shared<fe::GraphComm>(fe::AI_CORE_NAME, ffts_lock_ptr_), return FAILED);
   FFTS_CHECK(graph_comm_ptr == nullptr, FFTS_LOGE("graphCommPtr is nullptr."), return FAILED);
   FFTS_CHECK(graph_comm_ptr->UnfoldFuncOp(graph) != SUCCESS,
-             REPORT_FFTS_ERROR("[OptimizeFusedGraph][UnfoldFuncOp] unfold func op failed, grpah [%s].",
+             REPORT_FFTS_ERROR("[OptimizeFusedGraph][UnfoldFuncOp] unfold func op failed, graph [%s].",
                                graph.GetName().c_str()), return FAILED);
   return SUCCESS;
 }
@@ -454,10 +454,10 @@ Status FFTSPlusGraphOptimizer::CreateFunctionOpSubGraph(ge::NodePtr &function_no
   FFTS_LOGD("Func owner graph name is %s.", func_graph->GetName().c_str());
   ge::ComputeGraphPtr src_graph = graph->TryGetExtAttr(fe::kPartSrcGraph, ge::ComputeGraphPtr());
   FFTS_CHECK_NOTNULL(src_graph);
-  FFTS_LOGD("Src graph name is %s", src_graph->GetName().c_str());
+  FFTS_LOGD("Src graph name is %s.", src_graph->GetName().c_str());
   auto root_graph = ge::GraphUtils::FindRootGraph(src_graph);
   FFTS_CHECK_NOTNULL(root_graph);
-  FFTS_LOGD("Root graph name is %s", root_graph->GetName().c_str());
+  FFTS_LOGD("Root graph name is %s.", root_graph->GetName().c_str());
   std::unordered_set<std::string> node_name_set;
   for (auto &node : node_vec) {
     FFTS_CHECK_NOTNULL(node);
@@ -465,7 +465,7 @@ Status FFTSPlusGraphOptimizer::CreateFunctionOpSubGraph(ge::NodePtr &function_no
   }
 
   string sgt_graph_name = func_graph->GetName() + "_sgt_graph_" + std::to_string(sgt_graph_index_++);
-  FFTS_LOGD("Function_node: %s, sgt graph name is %s", function_node->GetName().c_str(), sgt_graph_name.c_str());
+  FFTS_LOGD("Function_node: %s, sgt graph name is %s.", function_node->GetName().c_str(), sgt_graph_name.c_str());
   ge::CompleteGraphBuilder builder(sgt_graph_name, false);
 
   for (auto &node : node_vec) {
@@ -484,7 +484,7 @@ Status FFTSPlusGraphOptimizer::CreateFunctionOpSubGraph(ge::NodePtr &function_no
     (void)graph_comm_ptr->EstablishConnection(node, node_name_set, builder);
   }
 
-  FFTS_LOGD("Input_edge_list size is %zu", el.input_edge_list.size());
+  FFTS_LOGD("Input_edge_list size is %zu.", el.input_edge_list.size());
 
   if (graph_comm_ptr->AddOuterDataEdgeInputs(el.input_edge_list, builder) != SUCCESS) {
     return FAILED;
@@ -500,7 +500,7 @@ Status FFTSPlusGraphOptimizer::CreateFunctionOpSubGraph(ge::NodePtr &function_no
   string err_msg;
   auto sgt_graph = builder.Build(status, err_msg);
   if (status != ge::GRAPH_SUCCESS) {
-    FFTS_LOGE("Build graph not success. status is : %d, err_msg is : %s.", status, err_msg.c_str());
+    FFTS_LOGE("Build graph not success. status is %d, err_msg is %s.", status, err_msg.c_str());
     return FAILED;
   }
   FFTS_CHECK_NOTNULL(sgt_graph);
@@ -776,12 +776,12 @@ Status FFTSPlusGraphOptimizer::InitLibPath() {
 
     lib_path_ = lib_path_.substr(0, pos + 1);
   }
-  FFTS_LOGD("The real path of libfe is: %s", lib_path_.c_str());
+  FFTS_LOGD("The real path of libfe is %s.", lib_path_.c_str());
   return SUCCESS;
 }
 
 bool FFTSPlusGraphOptimizer::JudgeSubGraphFftsMode(ge::ComputeGraph &graph) const {
-  FFTS_LOGD("JudgeSubGraphFftsMode graph:%s", graph.GetName().c_str());
+  FFTS_LOGD("JudgeSubGraphFftsMode graph:%s.", graph.GetName().c_str());
   ffts::ThreadSliceMapPtr slice_info_ptr = nullptr;
   for (auto &node : graph.GetDirectNode()) {
     if (node == nullptr) {
@@ -796,7 +796,7 @@ bool FFTSPlusGraphOptimizer::JudgeSubGraphFftsMode(ge::ComputeGraph &graph) cons
     bool ffts_flag = false;
     if ((ge::AttrUtils::GetBool(opdesc, ffts::kTypeFFTSPlus, ffts_flag)) &&
         (ge::AttrUtils::GetInt(opdesc, ffts::kThreadMode, thread_mode))) {
-      FFTS_LOGD("JudgeSubGraphFftsMode node:%s, ffts_flag:%d %u", node->GetName().c_str(), ffts_flag, thread_mode);
+      FFTS_LOGD("Node:%s, ffts_flag:%d thread_mode:%u.", node->GetName().c_str(), ffts_flag, thread_mode);
       if (ffts_flag && thread_mode == 0U) {
         return true;
       }

@@ -34,7 +34,7 @@ ffts::Status Initialize(const map<string, string> &options) {
   }
 
   for (auto &engine_name : g_engine_name_list) {
-    FFTS_LOGD("Start to initialize in engine [%s]", engine_name.c_str());
+    FFTS_LOGD("Start to initialize in engine [%s].", engine_name.c_str());
     ffts::EngineManager &em = ffts::EngineManager::Instance(engine_name);
     ffts::Status ret = em.Initialize(options, engine_name, soc_version);
     if (ret != ffts::SUCCESS) {
@@ -49,7 +49,7 @@ ffts::Status Initialize(const map<string, string> &options) {
 ffts::Status Finalize() {
   bool is_any_engine_failed_to_finalize = false;
   for (auto &engine_name : g_engine_name_list) {
-    FFTS_LOGD("Start to finalize in engine [%s]", engine_name.c_str());
+    FFTS_LOGD("Start to finalize in engine [%s].", engine_name.c_str());
     ffts::Status ret = ffts::EngineManager::Instance(engine_name).Finalize();
     if (ret != ffts::SUCCESS) {
       /* If any of the engine fail to finalize, we will return FAILED.

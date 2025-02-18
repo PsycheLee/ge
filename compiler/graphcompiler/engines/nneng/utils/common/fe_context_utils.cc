@@ -79,7 +79,7 @@ void FEContextUtils::SetDefaultPrecisionMode(std::string &precision_mode) {
       precision_mode = ALLOW_FP32_TO_FP16;
     }
   }
-  FE_LOGI("The value of [%s] is empty, set to default [%s]", ge::PRECISION_MODE.c_str(), precision_mode.c_str());
+  FE_LOGI("The value of [%s] is empty, set to default [%s].", ge::PRECISION_MODE.c_str(), precision_mode.c_str());
 }
 
 void FEContextUtils::SetDefaultPrecisionMode(fe::PrecisionMode &precision_mode) {
@@ -92,7 +92,7 @@ void FEContextUtils::SetDefaultPrecisionMode(fe::PrecisionMode &precision_mode) 
       precision_mode = PrecisionMode::ENUM_ALLOW_FP32_TO_FP16;
     }
   }
-  FE_LOGI("The value of [%s] is empty, set to default [%d]", ge::PRECISION_MODE.c_str(), precision_mode);
+  FE_LOGI("The value of [%s] is empty, set to default [%d].", ge::PRECISION_MODE.c_str(), precision_mode);
 }
 
 Status FEContextUtils::GetPrecisionMode(std::string &precision_mode) {

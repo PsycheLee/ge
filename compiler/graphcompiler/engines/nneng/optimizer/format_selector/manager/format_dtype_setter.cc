@@ -117,7 +117,7 @@ void FormatDtypeSetter::JudgeFirstLayerConvForInfer(const ge::NodePtr& node, con
     FE_LOGD("This op %s predecessor on the first edge is %s.", op_desc->GetNamePtr(),
             father_op_desc->GetNamePtr());
     /* First layer means the op in front of  */
-    FE_LOGD("Weight qualification result is %u, feature map type is %s.",
+    FE_LOGD("Weight qualification result is %u, father_op_type is %s.",
             weight_qualified, father_op_type.c_str());
     if (weight_qualified && father_op_type == AIPP) {
       FE_LOGD("This op %s is the first layer conv.", op_desc->GetName().c_str());
@@ -157,7 +157,7 @@ void FormatDtypeSetter::JudgeFirstLayerConvForTrain(const ge::NodePtr& node, con
   FE_LOGD("JudgeFirstLayerConvForTrain data:%s", data->GetName().c_str());
   ge::NodePtr weight = nullptr;
   if (!GetFirstLayerConv2DWeight(node, weight)) {
-    FE_LOGD("GetFirstLayerConv2DInputData false.");
+    FE_LOGD("GetFirstLayerConv2DWeight false.");
     return;
   }
   FE_LOGD("JudgeFirstLayerConvForTrain weight:%s.", weight->GetName().c_str());
@@ -218,7 +218,7 @@ bool FormatDtypeSetter::GetFirstLayerConv2DWeight(const ge::NodePtr &node, ge::N
     weight = weight_node;
     return true;
   }
-  FE_LOGD("Final dont have variable type weight");
+  FE_LOGD("Final don't have variable type weight.");
   return false;
 }
 

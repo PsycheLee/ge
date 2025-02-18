@@ -73,7 +73,7 @@ void PrintSliceInfo(const ffts::ThreadSliceMap &obj) {
       FE_LOGD("%s", StringUtils::IntegerVecToString(obj.ori_input_tensor_shape[i][j]).c_str());
     }
   }
-  FE_LOGD("END  ori_input_tensor_shape");
+  FE_LOGD("END ori_input_tensor_shape.");
 
   FE_LOGD("ori_output_tensor_shape: ");
   for (size_t i = 0; i < obj.ori_output_tensor_shape.size(); i++) {
@@ -87,25 +87,25 @@ void PrintSliceInfo(const ffts::ThreadSliceMap &obj) {
 
   FE_LOGD("input_tensor_slice: ");
   PrintTensorSliceInfo(obj.input_tensor_slice);
-  FE_LOGD("END  input_tensor_slice");
+  FE_LOGD("END input_tensor_slice.");
 
   FE_LOGD("output_tensor_slice: ");
   PrintTensorSliceInfo(obj.output_tensor_slice);
-  FE_LOGD("END  output_tensor_slice");
+  FE_LOGD("END output_tensor_slice.");
 
   FE_LOGD("ori_input_tensor_slice: ");
   PrintTensorSliceInfo(obj.ori_input_tensor_slice);
-  FE_LOGD("END  ori_input_tensor_slice");
+  FE_LOGD("END ori_input_tensor_slice.");
 
   FE_LOGD("ori_output_tensor_slice: ");
   PrintTensorSliceInfo(obj.ori_output_tensor_slice);
-  FE_LOGD("END  ori_output_tensor_slice");
+  FE_LOGD("END ori_output_tensor_slice.");
   FE_LOGD("input_tensor_indexes: ");
-  FE_LOGD("slice input index %s:", fe::StringUtils::IntegerVecToString(obj.input_tensor_indexes).c_str());
-  FE_LOGD("End input_tensor_indexes: ");
+  FE_LOGD("slice input index: %s", fe::StringUtils::IntegerVecToString(obj.input_tensor_indexes).c_str());
+  FE_LOGD("End input_tensor_indexes.");
   FE_LOGD("output_tensor_indexes: ");
-  FE_LOGD("slice output index %s:", fe::StringUtils::IntegerVecToString(obj.output_tensor_indexes).c_str());
-  FE_LOGD("End output_tensor_indexes: ");
+  FE_LOGD("slice output index: %s.", fe::StringUtils::IntegerVecToString(obj.output_tensor_indexes).c_str());
+  FE_LOGD("End output_tensor_indexes.");
 }
 
 void UpdateInputSgtSliceInfo(const ge::OpDescPtr &dst_op, uint32_t dst_anchor_index, ge::OpDescPtr &fus_op) {
@@ -360,7 +360,7 @@ void FusionGraphMerge::SetAtomicFlagAndOutputIndex(const ge::NodePtr &first_node
   size_t first_workspace_num = first_node->GetOpDesc()->GetWorkspaceBytes().size();
   size_t first_output_num = first_node->GetOpDesc()->GetOutputsSize();
   FE_LOGD("inputNum:%zu, output_num:%zu, workspace_size:%zu, para_size:%zu,"
-          "firstNode name:%s, fus_node name:%s",
+          "firstNode name:%s, fus_node name:%s.",
           input_num, output_num, workspace_num, parameters_index.size(), first_node->GetName().c_str(),
           fus_node->GetName().c_str());
   if ((first_input_num + first_workspace_num + first_output_num) < parameters_index.size()) {
@@ -407,7 +407,7 @@ void FusionGraphMerge::SetFusionOpOutputInplaceAbility(ge::OpDescPtr fus_op_desc
   }
   ge::AttrUtils::SetListListInt(fus_op_desc, kAttrOutputInplaceAbility, output_inplace_ability_list);
   PrintOutputInplace(fus_op_desc, output_inplace_ability_list);
-  FE_LOGD("Finish Set fusion op OutputInplaceAbility");
+  FE_LOGD("Finish Set fusion op OutputInplaceAbility.");
 }
 
 Status FusionGraphMerge::MergeEachFusionNode(ge::ComputeGraph &fusion_graph, vector<ge::NodePtr> &fus_nodelist) {
@@ -488,7 +488,7 @@ Status FusionGraphMerge::MergeEachFusionNode(ge::ComputeGraph &fusion_graph, vec
   }
 
   if (CalcStridedReadInSize(fus_node, fus_nodelist) != SUCCESS) {
-    REPORT_FE_ERROR("%s Fail to calc fusion node real output tensor size with stride read node.",
+    REPORT_FE_ERROR("%s Fail to calc fusion node real input tensor size with stride read node.",
                     kStageMergeFusNode.c_str());
     return FAILED;
   }
@@ -625,13 +625,13 @@ Status FusionGraphMerge::SetL2NameAndIndex(const L2FusionInfoPtr &originl2_info,
         output_index_temp = index_map->second;
       } else {
         FE_LOGD(
-            "Can not find fusion outindex in map, orgin node %s, index %d, "
+            "Can not find fusion outindex in map, orgin node %s, index %u, "
             "fusion node %s.",
             orgin_name.c_str(), i, fusion_node->GetName().c_str());
       }
       fusion_l2_info->l2_info.node_name[i] = name_temp;
       fusion_l2_info->l2_info.output_index[i] = output_index_temp;
-      FE_LOGD("data index %d, node_name %s, outputindex %d.", i, name_temp.c_str(), output_index_temp);
+      FE_LOGD("data index %u, node_name %s, outputindex %u.", i, name_temp.c_str(), output_index_temp);
     } else {
       fusion_l2_info->l2_info.node_name[i] = originl2_info->l2_info.node_name[i];
       fusion_l2_info->l2_info.output_index[i] = originl2_info->l2_info.output_index[i];
@@ -670,7 +670,7 @@ Status FusionGraphMerge::ConvertSgtToJsonAttr(ge::OpDescPtr &fus_op) const {
   ffts::ThreadSliceMapPtr slice_info = nullptr;
   slice_info = fus_op->TryGetExtAttr(ffts::kAttrSgtStructInfo, slice_info);
   if (slice_info == nullptr) {
-    FE_LOGW("fusion op[%s:%s] don't have any sgt struct info", fus_op->GetName().c_str(), fus_op->GetType().c_str());
+    FE_LOGW("fusion op[%s:%s] don't have any sgt struct info.", fus_op->GetName().c_str(), fus_op->GetType().c_str());
     return FAILED;
   }
   std::string json_str;
@@ -680,7 +680,7 @@ Status FusionGraphMerge::ConvertSgtToJsonAttr(ge::OpDescPtr &fus_op) const {
     FE_LOGW("fusion op[%s:%s] catch exception %s", fus_op->GetName().c_str(), fus_op->GetType().c_str(), e.what());
     return FAILED;
   }
-  FE_LOGD("fusion op[%s:%s] json str is %s", fus_op->GetName().c_str(), fus_op->GetType().c_str(), json_str.c_str());
+  FE_LOGD("fusion op[%s:%s] json str is %s.", fus_op->GetName().c_str(), fus_op->GetType().c_str(), json_str.c_str());
   if (!ge::AttrUtils::SetStr(fus_op, ffts::kAttrSgtJsonInfo, json_str)) {
     FE_LOGW("fusion op[%s:%s] set sgt json failed", fus_op->GetName().c_str(), fus_op->GetType().c_str());
     return FAILED;
@@ -752,7 +752,7 @@ Status CopyOutputSliceInfo(const ffts::ThreadSliceMap &a, size_t output_index, c
     b->ori_output_tensor_shape[t_id].emplace_back(a.ori_output_tensor_shape[t_id].at(output_index));
   }
   if (CopySgtCutList(a.output_cut_list, b->output_cut_list) != SUCCESS) {
-    FE_LOGW("ori node %s output cut list is empty or not same with other node", a.original_node.c_str());
+    FE_LOGW("ori node %s output cut list is empty or not same with other node.", a.original_node.c_str());
   }
   return SUCCESS;
 }
@@ -841,7 +841,7 @@ void FusionGraphMerge::UpdateFusionOpRefPortIndex(const ge::OpDescPtr &fus_op) c
       int32_t ref_tmp = ref_port_index[index];
       ref_port_index[index] = ref_tmp < 0 ? -ref_tmp : ref_tmp;
     }
-    FE_LOGD("Op[%s] output[%u] ref_port_index[%s]", fus_op->GetName().c_str(), cur_output_index,
+    FE_LOGD("Op[%s] output[%u] ref_port_index[%s].", fus_op->GetName().c_str(), cur_output_index,
             StringUtils::IntegerVecToString(ref_port_index).c_str());
     ge::AttrUtils::SetListInt(output_desc, kAttrRefPortIndex, ref_port_index);
   }
@@ -905,7 +905,7 @@ Status FusionGraphMerge::AddFusionNodeOutputDesc(ge::OpDescPtr fus_op, vector<Fu
         }
         UpdateFusionOpRefPortIndex(fus_op);
         graph_comm_ptr_->AddFusionOutputSrc(src_op_id, outedge.first, fusion_src_index, node_srcindex_pair);
-        FE_LOGD("fusOp[%s], src_out_op[%s]", fus_op->GetName().c_str(), out_edge_src_op_desc_ptr->GetName().c_str());
+        FE_LOGD("fusOp[%s], src_out_op[%s].", fus_op->GetName().c_str(), out_edge_src_op_desc_ptr->GetName().c_str());
         UpdateOutputSgtSliceInfo(out_edge_src_op_desc_ptr, src_out_idx, fus_op, save_pre_output_offset);
         bool need_precompile_node = false;
         (void)ge::AttrUtils::GetBool(fus_op, NEED_RE_PRECOMPILE, need_precompile_node);
@@ -915,7 +915,7 @@ Status FusionGraphMerge::AddFusionNodeOutputDesc(ge::OpDescPtr fus_op, vector<Fu
           if (static_cast<size_t>(out_edge_src_data_anchor_ptr->GetIdx()) < out_mem_type_old_node.size()) {
             out_mem_type_fus_node.push_back(out_mem_type_old_node[out_edge_src_data_anchor_ptr->GetIdx()]);
           } else {
-            FE_LOGI("outMemTypeOldNode size is %zu, less than idx %d", out_mem_type_old_node.size(),
+            FE_LOGI("outMemTypeOldNode size is %zu, less than idx %d.", out_mem_type_old_node.size(),
                     out_edge_src_data_anchor_ptr->GetIdx());
           }
 
@@ -930,7 +930,7 @@ Status FusionGraphMerge::AddFusionNodeOutputDesc(ge::OpDescPtr fus_op, vector<Fu
           if (static_cast<size_t>(out_edge_src_data_anchor_ptr->GetIdx()) < old_node_output_offset.size()) {
             FusNodeOutputOffset.push_back(old_node_output_offset[out_edge_src_data_anchor_ptr->GetIdx()]);
           } else {
-            FE_LOGI("%s, out_offset_old_node size is %zu, less than idx %d",
+            FE_LOGI("%s, out_offset_old_node size is %zu, less than idx %d.",
                     out_edge_src_op_desc_ptr->GetName().c_str(),
                     old_node_output_offset.size(), out_edge_src_data_anchor_ptr->GetIdx());
           }
@@ -1087,11 +1087,11 @@ void FusionGraphMerge::UpdateOutputRefPortIndex(ge::OpDescPtr &in_edge_dst_op_de
                                   ref_port_index) && !ref_port_index.empty()) {
       for (auto &ref_port_index_tmp : ref_port_index) {
         if (ref_port_index_tmp == static_cast<int32_t>(dst_anchor_index)) {
-          FE_LOGD("Op[%s] old ref_port_index is: %d", in_edge_dst_op_desc_ptr->GetName().c_str(), ref_port_index_tmp);
+          FE_LOGD("Op[%s] old ref_port_index is: %d.", in_edge_dst_op_desc_ptr->GetName().c_str(), ref_port_index_tmp);
           // first set a minus number, to avoid update ref_port_index repeatly
           // In function UpdateFusionOpRefPortIndex, flush the minus ref_port_index to positive ref_port_index
           ref_port_index_tmp = -(fus_op->GetAllInputsSize() - 1);
-          FE_LOGD("Op[%s] ref_port_index has been refresh, new ref_port_index is: %d",
+          FE_LOGD("Op[%s] ref_port_index has been refresh, new ref_port_index is: %d.",
                   in_edge_dst_op_desc_ptr->GetName().c_str(), ref_port_index_tmp);
           has_update_index = true;
           break;
@@ -1192,7 +1192,7 @@ Status FusionGraphMerge::AddFusionNodeInputDesc(ge::OpDescPtr fus_op, vector<Fus
         continue;
       }
       (void)UpdateOutputRefPortIndex(in_edge_dst_op_desc_ptr, fus_op, dst_anchor_index);
-      FE_LOGD("fusOp name %s, %zu", fus_op->GetName().c_str(), in_anchor_idx);
+      FE_LOGD("fusOp name %s, in_anchor_idx %zu.", fus_op->GetName().c_str(), in_anchor_idx);
       for (size_t idx = 0; idx < op_infer_depends.size(); idx++) {
         if (op_infer_depends[idx] ==
             in_edge_dst_op_desc_ptr->GetInputNameByIndex(in_anchor_idx)) {
@@ -1256,12 +1256,12 @@ void FusionGraphMerge::UpdateL1Attr(ge::OpDescPtr op_desc_ptr, const string &att
   if (ge::AttrUtils::GetListInt(op_desc_ptr, attr_key, attr_value_vec)) {
     FE_LOGD("The [%s] of op[%s, %s] is %s.", attr_key.c_str(), op_desc_ptr->GetName().c_str(),
             op_desc_ptr->GetType().c_str(), StringUtils::IntegerVecToString(attr_value_vec).c_str());
-    FE_LOGD("The input index of fused op is %d. The input index of fusion op is %d", anchor_index, tensor_desc_index);
+    FE_LOGD("The input index of fused op is %u. The input index of fusion op is %u", anchor_index, tensor_desc_index);
     if (anchor_index < attr_value_vec.size()) {
       target_vec[tensor_desc_index] = attr_value_vec[anchor_index];
     }
   } else {
-    FE_LOGD("op[%s, %s] does not have attr [%s]", op_desc_ptr->GetName().c_str(), op_desc_ptr->GetType().c_str(),
+    FE_LOGD("op[%s, %s] does not have attr [%s].", op_desc_ptr->GetName().c_str(), op_desc_ptr->GetType().c_str(),
             attr_key.c_str());
   }
 }
@@ -1275,7 +1275,7 @@ void FusionGraphMerge::AddBuffFusionNodeInputDesc(vector<int> &in_mem_type_old_n
   if (static_cast<size_t>(in_edge_dst_data_anchor_ptr->GetIdx()) < in_mem_type_old_node.size()) {
     in_mem_type_fus_node.push_back(in_mem_type_old_node[in_edge_dst_data_anchor_ptr->GetIdx()]);
   } else {
-    FE_LOGI("inMemTypeOldNode size is %zu, less than idx %d", in_mem_type_old_node.size(),
+    FE_LOGI("inMemTypeOldNode size is %zu, less than idx %d.", in_mem_type_old_node.size(),
             in_edge_dst_data_anchor_ptr->GetIdx());
   }
 
@@ -1289,7 +1289,7 @@ void FusionGraphMerge::AddBuffFusionNodeInputDesc(vector<int> &in_mem_type_old_n
   if (static_cast<size_t>(in_edge_dst_data_anchor_ptr->GetIdx()) < old_node_input_offset.size()) {
     FusNodeInputOffset.push_back(old_node_input_offset[in_edge_dst_data_anchor_ptr->GetIdx()]);
   } else {
-    FE_LOGI("%s, inoffset_old_node size is %zu, less than idx %d", in_edge_dst_op_desc_ptr->GetName().c_str(),
+    FE_LOGI("%s, inoffset_old_node size is %zu, less than idx %d.", in_edge_dst_op_desc_ptr->GetName().c_str(),
             FusNodeInputOffset.size(), in_edge_dst_data_anchor_ptr->GetIdx());
   }
   return;
@@ -1355,14 +1355,14 @@ Status FusionGraphMerge::SetDataOutPutMapingAttr(
         (void)GraphPassUtil::SetDataDumpOriginDataType(output_desc->GetOriginDataType(), fuse_node_output_desc);
         (void)GraphPassUtil::SetDataDumpOriginFormat(output_desc->GetOriginFormat(), fuse_node_output_desc);
         FE_LOGD(
-            "original node %s does not has original attr,we create attr for "
-            "fuse node %s",
+            "original node %s does not has original attr, we create attr for "
+            "fuse node %s.",
             iter->first->GetName().c_str(), fus_node->GetName().c_str());
       }
 
       (void)ge::AttrUtils::SetStr(fuse_node_output_desc, ge::ATTR_NAME_FUSION_ORIGIN_NAME, iter->first->GetName());
       (void)ge::AttrUtils::SetInt(fuse_node_output_desc, ge::ATTR_NAME_FUSION_ORIGIN_OUTPUT_INDEX, anchor_idx);
-      FE_LOGD("[SubGraphOpt][Merge][OutputMap] Set output anchor map, original node:%s, anchor idx:%ld, fusion node:%s",
+      FE_LOGD("Set output anchor map, original node:%s, anchor idx:%ld, fusion node:%s.",
               iter->first->GetName().c_str(), anchor_idx, fus_node->GetName().c_str());
     }
   }
@@ -1402,7 +1402,7 @@ void FusionGraphMerge::SetDataDumpRefForOutputDataAnchors(ge::NodePtr fus_node) 
       }
       std::string tmp_node_name_index;
       if (!ge::AttrUtils::GetStr(next_input_desc, fe::ATTR_DATA_DUMP_REF, tmp_node_name_index)) {
-        FE_LOGD("nextNode:%s input_index:%d, ATTR_DATA_DUMP_REF is null", next_node->GetName().c_str(),
+        FE_LOGD("nextNode:%s input_index:%d, ATTR_DATA_DUMP_REF is null.", next_node->GetName().c_str(),
                 next_anchor_idx);
         continue;
       }
@@ -1463,13 +1463,13 @@ Status FusionGraphMerge::SetL2NameAndIndexForUnfusNode(L2FusionInfoPtr &originl2
         output_index_temp = index_map->second;
       } else {
         FE_LOGD(
-            "Can not find fusion outindex in map, orgin node %s, index %d, "
+            "Can not find fusion outindex in map, orgin node %s, index %u, "
             "fusion node %s.",
             orgin_name.c_str(), i, fusion_node->GetName().c_str());
       }
       originl2_info->l2_info.node_name[i] = name_temp;
       originl2_info->l2_info.output_index[i] = output_index_temp;
-      FE_LOGD("data index %d, node_name %s, outputindex %d.", i, name_temp.c_str(), output_index_temp);
+      FE_LOGD("data index %u, node_name %s, outputindex %u.", i, name_temp.c_str(), output_index_temp);
     }
   }
   return SUCCESS;
@@ -1497,7 +1497,7 @@ Status FusionGraphMerge::GetFusionAnchorInfo(const std::string &origin_name,
         continue;
       }
       out_index_map.emplace(std::make_pair(origin_output_index, iter_vec->first));
-      FE_LOGD("node %s, index %ld, fus_node %s, index %ld .", origin_name.c_str(), origin_output_index,
+      FE_LOGD("node %s, index %ld, fus_node %s, index %ld.", origin_name.c_str(), origin_output_index,
               fusion_node->GetName().c_str(), iter_vec->first);
     }
   } else {
@@ -1678,6 +1678,7 @@ Status FusionGraphMerge::CalcStridedWriteOutSize(const ge::NodePtr &fus_node_ptr
   }
   auto strided_opdesc = strided_node->GetOpDesc();
   /* stridedwrite node output format is NC1HWC0, so we deal it according to this format */
+  FE_CHECK_NOTNULL(strided_opdesc->GetInputDescPtr(0));
   auto primary_format = static_cast<ge::Format>(ge::GetPrimaryFormat(strided_opdesc->GetInputDescPtr(0)->GetFormat()));
   if (primary_format != ge::FORMAT_NC1HWC0) {
     REPORT_FE_ERROR(
@@ -1835,7 +1836,7 @@ void FusionGraphMerge::CreateOriginalFusionOpGraph(ge::NodePtr &fus_node_ptr, ve
                  fusion_op_desc->TryGetExtAttr("InEdgeAnchorMap", fusion_op_input_anchors_map))), return);
   FE_CHECK(fusion_op_input_anchors_map_ptr == nullptr,
            FE_LOGE("Null pointer is unexpected, current op[name:%s].", fus_node_ptr->GetName().c_str()), return );
-  FE_LOGD("fusionOpInputAnchorsMap size is %zu", fusion_op_input_anchors_map_ptr->size());
+  FE_LOGD("fusionOpInputAnchorsMap size is %zu.", fusion_op_input_anchors_map_ptr->size());
   std::map<uint32_t, uint32_t> input_mapping;
   for (auto iter = fusion_op_input_anchors_map_ptr->cbegin(); iter != fusion_op_input_anchors_map_ptr->cend(); iter++) {
     FE_LOGD("input data anchor size is %zu", iter->second.size());
@@ -1846,7 +1847,7 @@ void FusionGraphMerge::CreateOriginalFusionOpGraph(ge::NodePtr &fus_node_ptr, ve
       std::uint32_t fusion_idx = std::static_pointer_cast<ge::DataAnchor>(iter_vec->second)->GetIdx();
       ge::NodePtr src_node = std::static_pointer_cast<ge::DataAnchor>(iter_vec->first)->GetOwnerNode();
       ge::NodePtr fusion_node = std::static_pointer_cast<ge::DataAnchor>(iter_vec->second)->GetOwnerNode();
-      FE_LOGD("srcIdx is %d, fusion_idx is %d. src_node is : %s, fusion_node is : %s.", src_idx, fusion_idx,
+      FE_LOGD("srcIdx is %u, fusion_idx is %u. src_node is %s, fusion_node is %s.", src_idx, fusion_idx,
               src_node->GetName().c_str(), fusion_node->GetName().c_str());
       // add relation: input index of new graph to input index of original graph.
       std::vector<std::string> input_node_names{src_node->GetName()};
@@ -1859,7 +1860,7 @@ void FusionGraphMerge::CreateOriginalFusionOpGraph(ge::NodePtr &fus_node_ptr, ve
 
   std::map<ge::NodePtr, std::map<ge::AnchorPtr, ge::AnchorPtr>> fusion_op_output_anchors_map;
   fusion_op_output_anchors_map = fusion_op_desc->TryGetExtAttr("OutEdgeAnchorMap", fusion_op_output_anchors_map);
-  FE_LOGD("fusionOpOutputAnchorsMap size is %zu", fusion_op_output_anchors_map.size());
+  FE_LOGD("fusionOpOutputAnchorsMap size is %zu.", fusion_op_output_anchors_map.size());
   std::map<uint32_t, uint32_t> output_mapping;
   std::uint32_t output_mapping_index = 0;
   for (auto out_iter = fusion_op_output_anchors_map.cbegin(); out_iter != fusion_op_output_anchors_map.cend();
@@ -1877,7 +1878,7 @@ void FusionGraphMerge::CreateOriginalFusionOpGraph(ge::NodePtr &fus_node_ptr, ve
       std::uint32_t fusion_idx = std::static_pointer_cast<ge::DataAnchor>(iter_vec->second.second)->GetIdx();
       ge::NodePtr src_node = std::static_pointer_cast<ge::DataAnchor>(iter_vec->second.first)->GetOwnerNode();
       ge::NodePtr fusion_node = std::static_pointer_cast<ge::DataAnchor>(iter_vec->second.second)->GetOwnerNode();
-      FE_LOGD("out src_idx is %d, out fusion_idx is %d outputmapping_idx is %d. src_node is : %s, fusion_node is : %s",
+      FE_LOGD("out src_idx is %u, out fusion_idx is %u outputmapping_idx is %u. src_node is %s, fusion_node is %s.",
               src_idx, fusion_idx, output_mapping_index, src_node->GetName().c_str(), fusion_node->GetName().c_str());
       // add relation: output index of new graph to output index of original graph.
       std::vector<std::string> input_node_names{src_node->GetName()};
@@ -1902,7 +1903,7 @@ void FusionGraphMerge::CreateOriginalFusionOpGraph(ge::NodePtr &fus_node_ptr, ve
   ge::graphStatus status = ge::GRAPH_SUCCESS;
   string err_msg;
   auto graph = builder.Build(status, err_msg);
-  FE_LOGD("Build graph ret is : %d, err_msg is : %s.", status, err_msg.c_str());
+  FE_LOGD("Build graph ret is %d, err_msg is %s.", status, err_msg.c_str());
   (void)ge::AttrUtils::SetGraph(fusion_op_desc, "_original_fusion_graph", graph);
 }
 }  // namespace fe
