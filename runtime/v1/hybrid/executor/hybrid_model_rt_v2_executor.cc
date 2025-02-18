@@ -172,7 +172,7 @@ ge::Status DoRtStreamSyncWithTimeout(rtStream_t stream) {
     GELOGD("SyncStream return END_OF_SEQUENCE");
     return ge::END_OF_SEQUENCE;
   }
-  GE_ASSERT_RT_OK(rt_ret);
+  GE_ASSERT_RT_OK(rt_ret, "SyncStream return %d", rt_ret);
   return ge::SUCCESS;
 }
 }  // namespace

@@ -820,7 +820,6 @@ Status ModelArgsManager::ReportKernelLaunchOpProfilingData(const uint64_t begin_
     GELOGI("Begin to update model args, policy %s, fm_hit_count 0x%lx, zero_copy_model_io_hit_count:0x%lx, va_2_pa:%d.",
           GetUpdatePolicyStr(up_), fm_hit_count_, model_io_hit_count_, static_cast<int32_t>(need_dev_va_2_pa_));
     GE_ASSERT_TRUE(up_ < kUpdatePolicyEnd);
-
     GetStageTimeInfo(kStageUpdateHostArgsBegin);
     if (up_ == kNoNeedUpdate) {
       if (need_dev_va_2_pa_ && (model_io_hit_count_ != 0UL)) {
@@ -914,6 +913,7 @@ Status ModelArgsManager::ReportKernelLaunchOpProfilingData(const uint64_t begin_
     bool l0_prof_enable = gert::GlobalProfilingWrapper::GetInstance()->IsEnabled(gert::ProfilingType::kTaskTime);
     uint64_t kernel_launch_prof_begin_time = 0;
     GE_IF_BOOL_EXEC(l0_prof_enable, kernel_launch_prof_begin_time = MsprofSysCycleTime());
+    GE_IF_BOOL_EXEC(dfx_info_.get_model_args_device_table_flag, GE_CHK_RT_RET(rtStreamSynchronize(stm)));
     GE_CHK_RT_RET(rtKernelLaunchWithFlag(stub_func_, block_dim_,
                                         &addr_update_op_args_, nullptr,
                                         stm, 0));

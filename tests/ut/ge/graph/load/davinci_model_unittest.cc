@@ -3192,8 +3192,89 @@ TEST_F(UtestDavinciModel, InitAddrRefreshKernelBin_Test) {
 
 
   EXPECT_EQ(model.Init(), SUCCESS);
-
   EXPECT_EQ(model.InitAddrRefreshKernelBin(), SUCCESS);
+
+  dlog_setlevel(0, 3, 1);
+}
+
+TEST_F(UtestDavinciModel, InitAddrRefreshKernelBin_Test_OverflowDump_Enabled) {
+  DavinciModel model(0, nullptr);
+  ComputeGraphPtr graph = MakeShared<ComputeGraph>("default");
+
+  GeModelPtr ge_model = MakeShared<GeModel>();
+  ge_model->SetGraph(graph);
+  AttrUtils::SetInt(ge_model, ATTR_MODEL_MEMORY_SIZE, 2560);
+  AttrUtils::SetInt(ge_model, ATTR_MODEL_STREAM_NUM, 1);
+
+  shared_ptr<domi::ModelTaskDef> model_task_def = MakeShared<domi::ModelTaskDef>();
+  ge_model->SetModelTaskDef(model_task_def);
+
+  GeTensorDesc tensor(GeShape({1, 4, 4, 8}), FORMAT_NCHW, DT_FLOAT);  // sizeof(float) * 1 * 4 * 4 * 8 = 512
+  TensorUtils::SetSize(tensor, 512);
+  {
+    OpDescPtr op_desc = CreateOpDesc("data", DATA);
+    op_desc->AddInputDesc(tensor);
+    op_desc->AddOutputDesc(tensor);
+    op_desc->SetInputOffset({0});
+    op_desc->SetOutputOffset({0});
+    NodePtr node = graph->AddNode(op_desc);  // op_index = 0
+  }
+
+  {
+    OpDescPtr op_desc = CreateOpDesc("memcpy", MEMCPYASYNC);
+    op_desc->AddInputDesc(tensor);
+    op_desc->AddOutputDesc(tensor);
+    op_desc->SetInputOffset({512});
+    op_desc->SetOutputOffset({512});
+    NodePtr node = graph->AddNode(op_desc);
+
+    domi::TaskDef *task_def = model_task_def->add_task();
+    task_def->set_stream_id(0);
+    task_def->set_type(RT_MODEL_TASK_MEMCPY_ASYNC);
+    domi::MemcpyAsyncDef *memcpy_async = task_def->mutable_memcpy_async();
+    memcpy_async->set_src(1024);
+    memcpy_async->set_dst(1024);
+    memcpy_async->set_dst_max(512);
+    memcpy_async->set_count(1);
+    memcpy_async->set_kind(RT_MEMCPY_DEVICE_TO_DEVICE);
+    memcpy_async->set_op_index(op_desc->GetId());
+  }
+
+  {
+    OpDescPtr op_desc = CreateOpDesc("output", NETOUTPUT);
+    op_desc->AddInputDesc(tensor);
+    op_desc->SetInputOffset({2048});
+    op_desc->SetSrcName({"memcpy"});
+    op_desc->SetSrcIndex({0});
+    NodePtr node = graph->AddNode(op_desc);  // op_index = 3
+  }
+
+  model.Assign(ge_model);
+  dlog_setlevel(0, 0, 1);
+  std::string soc_version = "Ascend910B1";
+  std::string short_soc_version = "ascend910B";
+  std::string lib_path = "runtime/lib64";
+  // set extend size static memory option
+  std::map<std::string, std::string> graph_options;
+  graph_options.emplace(make_pair(ge::SOC_VERSION, soc_version));
+
+  char *path = (char *)lib_path.c_str();
+  GetThreadLocalContext().SetGraphOption(graph_options);
+  setenv("LD_LIBRARY_PATH", path, 1);
+  std::string save_path = lib_path + "/UpdateModelParam_ascend910B.o";
+  DEF_GRAPH(g1) {
+      CHAIN(NODE("cons1", "Const")->NODE("add1", "Add")->NODE("NetOutput", "NetOutput"));
+    };
+  ge::Graph graph_to_file = ToGeGraph(g1);
+  graph_to_file.SaveToFile(save_path.c_str());
+
+  gert::GlobalDumper::GetInstance()->SetEnableFlags(
+  gert::BuiltInSubscriberUtil::BuildEnableFlags<gert::DumpType>({gert::DumpType::kOverflowDump}));
+  EXPECT_EQ(model.Init(), SUCCESS);
+  //EXPECT_EQ(model.InitAddrRefreshKernelBin(), SUCCESS);
+  EXPECT_EQ(model.args_manager_.stub_func_, nullptr);
+  gert::GlobalDumper::GetInstance()->SetEnableFlags(0);
+
   dlog_setlevel(0, 3, 1);
 }
 

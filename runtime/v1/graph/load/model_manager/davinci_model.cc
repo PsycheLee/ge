@@ -772,6 +772,10 @@ void DavinciModel::SetStaticModelShapeConfig() {
 }
 
 Status DavinciModel::InitAddrRefreshKernelBin() {
+  if (gert::GlobalDumper::GetInstance()->IsEnable(gert::DumpType::kOverflowDump)) {
+    GELOGI("Davinci model do not register UpdateModelParam op when overflow enabled.");
+    return SUCCESS;
+  }
   std::string soc_version;
   (void)ge::GetContext().GetOption(ge::SOC_VERSION, soc_version);
   std::string short_soc_version =
@@ -1186,7 +1190,6 @@ Status DavinciModel::InitSupplyResource() {
 
   // malloc mem for overflow detetcion
   GE_CHK_RT_RET(rtCtxGetOverflowAddr(&globalworkspace_overflow_addr_));
-
   return SUCCESS;
 }
 
