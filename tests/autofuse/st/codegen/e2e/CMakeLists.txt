@@ -1,0 +1,27 @@
+set(CMAKE_PREFIX_PATH ${CMAKE_PREFIX_PATH} ${ASCEND_ROOT}/tools/tikicpulib/lib)
+find_package(tikicpulib QUIET)
+
+include(e2e.cmake)
+
+add_library(e2e_com SHARED
+    ./e2e_load_abs_store.cpp
+    # ./e2e_load_sub_store.cpp
+    # ./e2e_softmax.cpp
+    # ./e2e_broadcast.cpp
+    # ./e2e_rmax.cpp
+    # ./e2e_constant_load_gt_store.cpp
+    # ./e2e_multi_vectorize_axis.cpp
+    # ./e2e_rmin.cpp
+    # ./e2e_load_concat_store.cpp
+    # ./e2e_rmean.cpp
+    # ./e2e_constant_load_le_store.cpp
+    # ./e2e_load_zeros_like_store.cpp
+    )
+target_link_libraries(e2e_com PUBLIC
+    autofuse_backend
+    )
+target_include_directories(e2e_com PUBLIC
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    )
+
+add_subdirectory(tail_process_z0_split_t_b)

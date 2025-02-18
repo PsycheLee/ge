@@ -1,0 +1,97 @@
+cmake_minimum_required(VERSION 3.16.1)
+project(autofuse)
+
+enable_testing()
+
+set(CMAKE_BUILD_TYPE Debug)
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+set(CMAKE_CXX_STANDARD 17)
+add_compile_options(-D_GLIBCXX_USE_CXX11_ABI=0)
+
+set(ASCEND_ROOT $ENV{ASCEND_CUSTOM_PATH}) # e.g. /usr/local/Ascend/ascend-toolkit/latest
+set(ASCEND_OPENSDK $ENV{ASCEND_CUSTOM_PATH}/opensdk/opensdk) # e.g. /usr/local/Ascend/latest/opensdk/opensdk
+set(CMAKE_FIND_ROOT_PATH
+    ${ASCEND_OPENSDK}/cmake
+    ${ASCEND_OPENSDK}/gtest
+    ${ASCEND_OPENSDK}/json)
+set(ASCEND_INSTALL_PATH ${ASCEND_INSTALL_PATH})
+
+set(CODE_ROOT_DIR ${CMAKE_CURRENT_SOURCE_DIR})
+set(METADEF_DIR ${CODE_ROOT_DIR}/base/metadef)
+
+if (NOT DEFINED ASCEND_3RD_LIB_PATH)
+    set(ASCEND_3RD_LIB_PATH ${CMAKE_CURRENT_SOURCE_DIR}/output/third_party)
+endif()
+
+if(NOT EXISTS "${ASCEND_3RD_LIB_PATH}")
+    message(FATAL_ERROR "Error: Directory \"${ASCEND_3RD_LIB_PATH}\" does not exist!\n"
+                      "Please using build_third_party.sh compile first.")
+endif()
+
+add_subdirectory(${METADEF_DIR})
+
+if (NOT DEFINED CMAKE_MODULE_PATH)
+    set(CMAKE_MODULE_PATH
+        ${ASCEND_3RD_LIB_PATH}/cmake/modules
+        ${METADEF_DIR}/cmake/modules
+    )
+endif()
+
+if (NOT DEFINED CMAKE_PREFIX_PATH)
+    set(CMAKE_PREFIX_PATH
+        ${ASCEND_3RD_LIB_PATH}/json
+        ${ASCEND_3RD_LIB_PATH}/openssl
+        ${ASCEND_3RD_LIB_PATH}/protoc
+        ${ASCEND_3RD_LIB_PATH}/protoc_grpc
+        ${ASCEND_3RD_LIB_PATH}/grpc
+        ${ASCEND_3RD_LIB_PATH}/protobuf_static
+        ${ASCEND_3RD_LIB_PATH}/ascend_protobuf
+        ${ASCEND_3RD_LIB_PATH}/ascend_protobuf_static
+        ${ASCEND_3RD_LIB_PATH}/gtest_shared/lib64/cmake/GTest
+        ${ASCEND_3RD_LIB_PATH}/benchmark
+        ${ASCEND_3RD_LIB_PATH}/pybind11
+        ${ASCEND_3RD_LIB_PATH}/symengine/lib/cmake/symengine
+        ${ASCEND_3RD_LIB_PATH}/boost/lib/cmake/Boost-1.82.0
+    )
+endif()
+
+
+link_directories($ENV{ASCEND_CUSTOM_PATH}/lib64)
+#message("INCLUDE_PATH:${ASCEND_INSTALL_PATH}/${CMAKE_SYSTEM_PROCESSOR}-linux/include")
+#include_directories(${ASCEND_INSTALL_PATH}/${CMAKE_SYSTEM_PROCESSOR}-linux/include)
+include_directories(${METADEF_DIR}/inc/external)
+include_directories(${METADEF_DIR}/inc/external/graph)
+include_directories(${METADEF_DIR}/inc/graph)
+include_directories(${METADEF_DIR}/inc/graph/ascend_ir)
+include_directories(${METADEF_DIR}/inc)
+include_directories(${METADEF_DIR}/inc/graph/utils)
+include_directories(${METADEF_DIR}/graph)
+include_directories(${METADEF_DIR})
+include_directories(${CODE_ROOT_DIR}/src/common)
+include_directories(${CODE_ROOT_DIR}/src/ascir/meta)
+include_directories(${CODE_ROOT_DIR}/att)
+include_directories($ENV{ASCEND_CUSTOM_PATH}/include)
+
+find_package(Python3 REQUIRED COMPONENTS Interpreter Development)
+find_package(nlohmann_json REQUIRED)
+find_package(GTest REQUIRED)
+
+find_package(slog)
+find_package(mmpa)
+find_package(air)
+find_package(runtime)
+
+include(GoogleTest)
+set(CMAKE_GTEST_DISCOVER_TESTS_DISCOVERY_MODE PRE_TEST)
+
+# Common depends
+add_library(depends INTERFACE)
+target_link_directories(depends INTERFACE
+    ${ASCEND_ROOT}/x86_64-linux/devlib
+    ${ASCEND_OPENSDK}/lib/stub)
+
+add_subdirectory(src)
+add_subdirectory(test)
+add_subdirectory(tests/st/)
+
+#add_subdirectory(thirdparty)
