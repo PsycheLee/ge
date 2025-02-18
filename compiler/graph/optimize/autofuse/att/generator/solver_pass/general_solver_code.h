@@ -1717,10 +1717,8 @@ static std::string RunAnotation() {
 
 static std::string GenDTStrategy() {
   std::string str = "";
-  str += "            if (iter == 1) {\n";
   str += "              RecordBestVarVal();\n";
-  str += "              break;\n";
-  str += "            }\n";
+  str += "              break;\n";\
   return str;
 }
 
@@ -1748,16 +1746,17 @@ static std::string GenRun(bool open_dt=false) {
   general_solver += "        {\n";
   if (open_dt) {
     general_solver += GenDTStrategy();
+  } else {
+    general_solver += "            if (visited_node_->SearchVars(var_info_->cur_vars, true))\n";
+    general_solver += "            {\n";
+    general_solver += "                OP_LOGW(OP_NAME, \"Searched a feasible solution again, triggering an early stop.\");\n";
+    general_solver += "                break;\n";
+    general_solver += "            }\n";
+    general_solver += "            if (!FineTune())\n";
+    general_solver += "            {\n";
+    general_solver += "                break;\n";
+    general_solver += "            }\n";
   }
-  general_solver += "            if (visited_node_->SearchVars(var_info_->cur_vars, true))\n";
-  general_solver += "            {\n";
-  general_solver += "                OP_LOGW(OP_NAME, \"Searched a feasible solution again, triggering an early stop.\");\n";
-  general_solver += "                break;\n";
-  general_solver += "            }\n";
-  general_solver += "            if (!FineTune())\n";
-  general_solver += "            {\n";
-  general_solver += "                break;\n";
-  general_solver += "            }\n";
   general_solver += "        }\n";
   general_solver += "        iter++;\n";
   general_solver += "    }\n";

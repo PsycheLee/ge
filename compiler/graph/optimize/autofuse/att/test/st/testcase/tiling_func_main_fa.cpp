@@ -20,7 +20,7 @@ using namespace optiling;
 int main() {
   TilingData tilingData;
   tilingData.set_block_dim(48);
-  tilingData.set_ub_size(184 * 1024);
+  tilingData.set_ub_size(192 * 1024);
   tilingData.set_hbm_size(180 * 1024 * 1024);
   tilingData.set_B(4);
   tilingData.set_N(10);

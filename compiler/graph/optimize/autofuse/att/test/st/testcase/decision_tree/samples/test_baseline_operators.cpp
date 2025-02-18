@@ -399,7 +399,7 @@ TEST_F(TestBaselineOperators, fa_910B2)
   std::vector<att::ModelInfo> model_info_list;
 
   ge::AscGraph graph("graph");
-  std::vector<std::vector<int64_t>> ranges = {{1, 32}, {1, 20}, {1, 2}, {1, 8192}, {1, 8192}, {64, 128}};
+  std::vector<std::vector<int64_t>> ranges = {{-1,-1}, {-1,-1}, {-1,-1}, {-1,-1}, {-1,-1}, {-1,-1}};
   dt::FaBeforeAutoFuse(graph, ranges);
   dt::FaAfterScheduler(graph);
   dt::FaAfterQueBufAlloc(graph);
@@ -434,7 +434,7 @@ TEST_F(TestBaselineOperators, fa_910B4)
   std::vector<att::ModelInfo> model_info_list;
 
   ge::AscGraph graph("graph");
-  std::vector<std::vector<int64_t>> ranges = {{1, 32}, {1, 20}, {1, 2}, {1, 8192}, {1, 8192}, {64, 128}};
+  std::vector<std::vector<int64_t>> ranges = {{-1,-1}, {-1,-1}, {-1,-1}, {-1,-1}, {-1,-1}, {-1,-1}};
   dt::FaBeforeAutoFuse(graph, ranges);
   dt::FaAfterScheduler(graph);
   dt::FaAfterQueBufAlloc(graph);
