@@ -54,14 +54,12 @@ bool IsNoNeedConstantFolding(const NodePtr &node) {
   return node_desc == nullptr || node_desc->HasAttr(ATTR_NO_NEED_CONSTANT_FOLDING);
 }
 
-bool IsDoNotConstantFolding(const NodePtr &node) {
+// 判断节点是否是用户指定的不做常量折叠，通过属性标识；
+// 当前支持TF设置_grappler_do_not_remove来指定节点不做常量折叠，Parser会转换成_do_not_constant_folding属性
+bool IsUserSpecifiedSkipConstantFold(const NodePtr &node) {
   GE_ASSERT_NOTNULL(node->GetOpDesc());
   bool value = false;
   (void)AttrUtils::GetBool(node->GetOpDesc(), ATTR_NAME_DO_NOT_CONSTANT_FOLDING, value);
-  if (value) {
-    GELOGI("attr[%s] of the node[%s] is set to true, will not be constant folded.",
-           ATTR_NAME_DO_NOT_CONSTANT_FOLDING.c_str(), node->GetNamePtr());
-  }
   return value;
 }
 }  // namespace folding_pass

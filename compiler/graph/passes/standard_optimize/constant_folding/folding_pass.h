@@ -21,7 +21,7 @@ namespace ge {
 namespace folding_pass {
 shared_ptr<Kernel> GetKernelByType(const NodePtr &node);
 bool IsNoNeedConstantFolding(const NodePtr &node);
-bool IsDoNotConstantFolding(const NodePtr &node);
+bool IsUserSpecifiedSkipConstantFold(const NodePtr &node);
 }
 
 using IndexsToAnchors = std::map<int32_t, std::vector<InDataAnchorPtr>>;

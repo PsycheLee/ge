@@ -19,6 +19,11 @@ const std::string kAttrNameSourcePass = "_source_pass_of_potential_const";
 Status PotentialFoldingPass::Run(ge::NodePtr &node) {
   GE_CHECK_NOTNULL(node);
   GE_CHECK_NOTNULL(node->GetOpDesc());
+  if (folding_pass::IsUserSpecifiedSkipConstantFold(node)) {
+    GELOGI("Attr[%s] of the node[%s] is set to true, will not be folded.",
+           ATTR_NAME_DO_NOT_CONSTANT_FOLDING.c_str(), node->GetNamePtr());
+    return SUCCESS;
+  }
   if (NeedIgnorePass(node)) {
     GELOGI("Node %s need ignore folding pass.", node->GetName().c_str());
     return SUCCESS;

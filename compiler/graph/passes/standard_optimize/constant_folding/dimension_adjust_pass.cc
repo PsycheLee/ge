@@ -38,8 +38,10 @@ Status DimensionAdjustPass::Run(ge::NodePtr &node) {
     return ret;
   }
 
-  if (folding_pass::IsDoNotConstantFolding(node)) {
-	return SUCCESS;
+  if (folding_pass::IsUserSpecifiedSkipConstantFold(node)) {
+    GELOGI("Attr[%s] of the node[%s] is set to true, will not be folded.",
+           ATTR_NAME_DO_NOT_CONSTANT_FOLDING.c_str(), node->GetNamePtr());
+    return SUCCESS;
   }
 
   KernelFactory &factory = KernelFactory::Instance();
