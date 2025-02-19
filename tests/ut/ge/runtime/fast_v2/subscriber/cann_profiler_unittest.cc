@@ -623,6 +623,85 @@ TEST_F(CannProfilerUT, InitContextInfoByAttr) {
   }
 }
 
+
+TEST_F(CannProfilerUT, InitContextInfo_aic_ffts_plus_task) {
+  auto compute_graph = ShareGraph::BuildSingleNodeGraph();
+  auto node = compute_graph->FindNode("add1");
+  auto op_desc = node->GetOpDesc();
+  ge::AttrUtils::SetStr(op_desc, ge::ATTR_NAME_CUBE_VECTOR_CORE_TYPE, "MIX");
+  ge::AttrUtils::SetBool(op_desc, "_is_fftsplus_task", true);
+
+  compute_graph->TopologicalSorting();
+  auto root_model = GeModelBuilder(compute_graph).BuildGeRootModel();
+  auto global_data = GlobalDataFaker(root_model).FakeWithHandleAiCore("Add", false).Build();
+  auto model_desc_holder = ModelDescHolderFaker().Build();
+  auto exe_graph = GraphConverter()
+      .SetModelDescHolder(&model_desc_holder)
+      .ConvertComputeGraphToExecuteGraph(compute_graph, global_data);
+  ASSERT_NE(exe_graph, nullptr);
+  GertRuntimeStub stub;
+  stub.GetKernelStub().AllKernelRegisteredAndSuccess();
+  auto executor = ModelV2Executor::Create(exe_graph, root_model);
+  ASSERT_NE(executor, nullptr);
+  auto execution_data = reinterpret_cast<const ExecutionData *>(executor->GetExeGraphExecutor(kMainExeGraph)->GetExecutionData());
+  auto profiler = executor->GetSubscribers().MutableBuiltInSubscriber<CannProfilerV2>(BuiltInSubscriberType::kCannProfilerV2);
+  profiler->prof_extend_infos_.resize(execution_data->base_ed.node_num, ProfExtendInfo{});
+  profiler->node_addition_infos_.resize(execution_data->base_ed.node_num);
+  profiler->exe_node_id_to_profiling_filler_.resize(execution_data->base_ed.node_num, nullptr);
+  profiler->node_id_to_profiler_node_id_.resize(execution_data->base_ed.node_num);
+  for (size_t i = 0UL; i < execution_data->base_ed.node_num; ++i) {
+    const auto execute_node = execution_data->base_ed.nodes[i];
+    const auto kernel_extend_info =
+        static_cast<const KernelExtendInfo *>(execute_node->context.kernel_extend_info);
+    if (kernel_extend_info == nullptr) {
+      continue;
+    }
+    const auto compute_node_info =
+        static_cast<const ComputeNodeInfo *>(execution_data->base_ed.nodes[i]->context.compute_node_info);
+    uint64_t name_hash_id = 0;
+    uint64_t node_type_hash_id = 0;
+    if (compute_node_info == nullptr) {
+      continue;
+    } else {
+      const auto &node_type = compute_node_info->GetNodeType();
+      node_type_hash_id = MsprofGetHashId(node_type, strlen(node_type));
+      const auto &node_name = compute_node_info->GetNodeName();
+      name_hash_id = MsprofGetHashId(node_name, strlen(node_name));
+    }
+    if (!ProfilerRegistry::GetInstance().IsProfLaunchType(kernel_extend_info->GetKernelType())) {
+      continue;
+    }
+    ProfNodeAdditionInfo addition_info{};
+    profiler->name_hashes_to_node_addition_infos_[name_hash_id] = std::move(addition_info);
+    profiler->node_addition_infos_[execute_node->node_id][0] = &(profiler->name_hashes_to_node_addition_infos_[name_hash_id]);
+    profiler->prof_extend_infos_[execute_node->node_id].node_name_idx = name_hash_id;
+    profiler->prof_extend_infos_[execute_node->node_id].node_type_idx = node_type_hash_id;
+    profiler->name_hash_to_node_id_.insert({name_hash_id, execute_node->node_id});
+  }
+
+  const uint64_t name_hash = MsprofGetHashId(op_desc->GetNamePtr(), op_desc->GetName().length());
+  auto node_iter = profiler->name_hash_to_node_id_.find(name_hash);
+  EXPECT_TRUE(node_iter != profiler->name_hash_to_node_id_.end());
+  const auto node_id = node_iter->second;
+
+  ge::diagnoseSwitch::EnableProfiling({ProfilingType::kDevice});
+  EXPECT_EQ(profiler->InitProfInfoByGraphNode(node), ge::SUCCESS);
+  EXPECT_EQ(profiler->prof_extend_infos_[node_id].engine_type, MSPROF_GE_TASK_TYPE_MIX_AIC);
+  auto context_info = &(profiler->node_addition_infos_[node_id][0U]->context_info);
+  auto context_data = reinterpret_cast<MsprofContextIdInfo *>(context_info->data);
+  EXPECT_EQ(context_data->ctxIdNum, 1);
+  EXPECT_EQ(context_data->ctxIds[0], 0);
+
+  ge::AttrUtils::SetBool(op_desc, "_mix_is_aiv", true);
+  EXPECT_EQ(profiler->InitProfInfoByGraphNode(node), ge::SUCCESS);
+  EXPECT_EQ(profiler->prof_extend_infos_[node_id].engine_type, MSPROF_GE_TASK_TYPE_MIX_AIV);
+
+  for (size_t i = 0UL; i < execution_data->base_ed.node_num; ++i) {
+    const auto execute_node = execution_data->base_ed.nodes[i];
+    EXPECT_EQ(profiler->DoProf(execute_node), ge::SUCCESS);
+  }
+}
+
 TEST_F(CannProfilerUT, davici_model_report) {
   (void)bg::ValueHolder::PushGraphFrame();
   auto graph = ShareGraph::SimpleStaticPartitionedCallGraph();
