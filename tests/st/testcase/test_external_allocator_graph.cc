@@ -623,6 +623,104 @@ TEST_F(ExternalAllocatorGraphTest, malloc_const_feature_addr_refresh_op_success_
   MemManager::Instance().Finalize();
 }
 
+
+TEST_F(ExternalAllocatorGraphTest, malloc_const_feature_addr_refresh_op_success_overflow_dump_enabled) {
+  GertRuntimeStub runtime_stub;
+  gert::GlobalDumper::GetInstance()->ClearInnerExceptionDumpers();
+  gert::GlobalDumper::GetInstance()->SetEnableFlags(
+      gert::BuiltInSubscriberUtil::BuildEnableFlags<gert::DumpType>({gert::DumpType::kOverflowDump}));
+  runtime_stub.Clear();
+  std::map<AscendString, AscendString> options;
+  options.emplace(ge::OPTION_CONST_LIFECYCLE, "graph");
+  options.emplace(ge::OPTION_FEATURE_BASE_REFRESHABLE, "0");
+  options.emplace(ge::OPTION_GRAPH_RUN_MODE, "1");
+  options.emplace("ge.exec.frozenInputIndexes", "1000");
+  options.emplace("ge.socVersion", "Ascend910B1");
+  Session session(options);
+  dlog_setlevel(0,0,1);
+  auto graph = ShareGraph::BuildSwitchMergeGraph();
+  uint32_t graph_id = 1;
+  session.AddGraph(graph_id, graph);
+  auto ret = session.CompileGraph(graph_id);
+  EXPECT_EQ(ret, SUCCESS);
+  char ld_library_path_env[MMPA_MAX_PATH] = {};
+  (void)mmGetEnv("LD_LIBRARY_PATH", &(ld_library_path_env[0U]), static_cast<uint32_t>(MMPA_MAX_PATH));
+  std::string new_ld_library_path(ld_library_path_env);
+  new_ld_library_path = new_ld_library_path + ":" + "runtime/lib64";
+  char_t *kEnvAutoUseUcMemory = "LD_LIBRARY_PATH";
+  (void)mmSetEnv(kEnvAutoUseUcMemory, new_ld_library_path.c_str(), 1);
+  std::string base_path = "runtime/lib64";
+  std::string save_path = base_path + "/UpdateModelParam_ascend910B.o";
+  DEF_GRAPH(g1) {
+      CHAIN(NODE("cons1", "Const")->NODE("add1", "Add")->NODE("NetOutput", "NetOutput"));
+    };
+  ge::Graph graph_to_file = ToGeGraph(g1);
+  graph_to_file.SaveToFile(save_path.c_str());
+
+  const CompiledGraphSummaryPtr summary = session.GetCompiledGraphSummary(graph_id);
+  EXPECT_NE(summary, nullptr);
+  size_t weight_size, feature_size;
+  EXPECT_EQ(SUCCESS, summary->GetConstMemorySize(weight_size));
+  EXPECT_EQ(SUCCESS, summary->GetFeatureMemorySize(feature_size));
+  bool is_refreshable = false;
+  EXPECT_EQ(SUCCESS, summary->GetFeatureMemoryBaseRefreshable(is_refreshable));
+  EXPECT_TRUE(is_refreshable == false);
+
+  std::vector<uint8_t> weight_mem(weight_size, 0);
+  std::vector<uint8_t> feature_mem(feature_size, 0);
+
+  std::vector<ge::Tensor> inputs;
+  std::vector<ge::Tensor> outputs;
+  ConstructInputOutputTensor(inputs, outputs);
+  ge::diagnoseSwitch::DisableDumper();
+  rtStream_t stream = (void *)0x10;
+  std::shared_ptr<Allocator> external_allocator = MakeShared<ExternalAllocatorUtStub>();
+  EXPECT_EQ(SUCCESS, session.RegisterExternalAllocator(stream, external_allocator));
+  
+  EXPECT_EQ(SUCCESS, session.RunGraphWithStreamAsync(graph_id, stream, inputs, outputs));
+  EXPECT_NE(dynamic_cast<ExternalAllocatorUtStub *>(external_allocator.get())->GetMallocCnt(), 0);
+  EXPECT_EQ(dynamic_cast<ExternalAllocatorUtStub *>(external_allocator.get())->GetMallocAdviseCnt(), 0);
+  auto find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("Davinci model add addr refresh kernel");
+  EXPECT_FALSE(find_log > 0);
+  gert::GlobalDumper::GetInstance()->SetEnableFlags(0UL);
+  runtime_stub.Clear();
+
+  std::vector<gert::Tensor> gert_inputs;
+  std::vector<gert::Tensor> gert_outputs;
+  gert_inputs.resize(2);
+  gert_outputs.resize(1);
+  std::vector<int32_t> input_data_1(1 * 2 * 3 * 4, 666);
+  gert_inputs[0] = {{{1,2,3,4}, {1,2,3,4}},                // shape
+                            {ge::FORMAT_ND, ge::FORMAT_FRACTAL_NZ, {}},  // format
+                            gert::kOnDeviceHbm,                                // placement
+                            ge::DT_INT32,                              // data type
+                            (void *) input_data_1.data()};
+
+  std::vector<int32_t> input_data_2(1 * 2 * 3 * 4, 666);
+  gert_inputs[1] = {{{1,2,3,4}, {1,2,3,4}},                // shape
+                            {ge::FORMAT_ND, ge::FORMAT_FRACTAL_NZ, {}},  // format
+                            gert::kOnDeviceHbm,                                // placement
+                            ge::DT_INT32,                              // data type
+                            (void *) input_data_2.data()};
+
+  std::vector<int32_t> output_data(1 * 2 * 3 * 4, 666);
+  gert_outputs[0] = {{{1,2,3,4}, {1,2,3,4}},                // shape
+                        {ge::FORMAT_ND, ge::FORMAT_FRACTAL_NZ, {}},  // format
+                        gert::kOnDeviceHbm,                                // placement
+                        ge::DT_INT32,                              // data type
+                        nullptr};
+  gert::GlobalProfilingWrapper::GetInstance()->SetEnableFlags(
+      gert::BuiltInSubscriberUtil::BuildEnableFlags<gert::ProfilingType>(
+          {gert::ProfilingType::kTaskTime, gert::ProfilingType::kDevice}));
+  EXPECT_EQ(SUCCESS, session.ExecuteGraphWithStreamAsync(graph_id, stream, gert_inputs, gert_outputs));
+  EXPECT_NE(dynamic_cast<ExternalAllocatorUtStub *>(external_allocator.get())->GetMallocCnt(), 0);
+  EXPECT_EQ(dynamic_cast<ExternalAllocatorUtStub *>(external_allocator.get())->GetMallocAdviseCnt(), 0);
+  dlog_setlevel(0,3,1);
+  EXPECT_EQ(SUCCESS, session.RemoveGraph(graph_id));
+  EXPECT_EQ(SUCCESS, session.UnregisterExternalAllocator(stream));
+  remove(save_path.c_str());
+  MemManager::Instance().Finalize();
+}
 /*
  * 用例描述: 加载执行静态地址可刷新模型，使用外部申请的地址，注册外置allocator用于申请输出内存
 

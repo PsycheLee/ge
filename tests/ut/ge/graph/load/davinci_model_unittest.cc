@@ -42,6 +42,8 @@
 #include "common/mem_conflict_share_graph.h"
 #include "depends/runtime/src/runtime_stub.h"
 #include "external/runtime/rt_error_codes.h"
+#include "graph/load/model_manager/model_args_manager.h"
+#include "graph/manager/active_memory_allocator.h"
 #include "stub/gert_runtime_stub.h"
 
 using namespace std;
@@ -569,15 +571,20 @@ class OpsKernelInfoStoreStub : public OpsKernelInfoStore {
   Status UnloadTask(GETaskInfo &task) { return SUCCESS; }
 };
 
+namespace {
 class DModelListener : public ModelListener {
  public:
   DModelListener(){};
+  ~DModelListener() = default;
   uint32_t OnComputeDone(uint32_t model_id, uint32_t data_index, uint32_t result, std::vector<Tensor> &outputs) {
+    complete_flag_ = true;
     return 0;
   }
+  bool complete_flag_{false};
 };
-
 shared_ptr<ModelListener> g_local_call_back(new DModelListener());
+}
+
 class UtestDavinciModel : public testing::Test {
  protected:
   void SetUp() {
@@ -3192,8 +3199,89 @@ TEST_F(UtestDavinciModel, InitAddrRefreshKernelBin_Test) {
 
 
   EXPECT_EQ(model.Init(), SUCCESS);
-
   EXPECT_EQ(model.InitAddrRefreshKernelBin(), SUCCESS);
+
+  dlog_setlevel(0, 3, 1);
+}
+
+TEST_F(UtestDavinciModel, InitAddrRefreshKernelBin_Test_OverflowDump_Enabled) {
+  DavinciModel model(0, nullptr);
+  ComputeGraphPtr graph = MakeShared<ComputeGraph>("default");
+
+  GeModelPtr ge_model = MakeShared<GeModel>();
+  ge_model->SetGraph(graph);
+  AttrUtils::SetInt(ge_model, ATTR_MODEL_MEMORY_SIZE, 2560);
+  AttrUtils::SetInt(ge_model, ATTR_MODEL_STREAM_NUM, 1);
+
+  shared_ptr<domi::ModelTaskDef> model_task_def = MakeShared<domi::ModelTaskDef>();
+  ge_model->SetModelTaskDef(model_task_def);
+
+  GeTensorDesc tensor(GeShape({1, 4, 4, 8}), FORMAT_NCHW, DT_FLOAT);  // sizeof(float) * 1 * 4 * 4 * 8 = 512
+  TensorUtils::SetSize(tensor, 512);
+  {
+    OpDescPtr op_desc = CreateOpDesc("data", DATA);
+    op_desc->AddInputDesc(tensor);
+    op_desc->AddOutputDesc(tensor);
+    op_desc->SetInputOffset({0});
+    op_desc->SetOutputOffset({0});
+    NodePtr node = graph->AddNode(op_desc);  // op_index = 0
+  }
+
+  {
+    OpDescPtr op_desc = CreateOpDesc("memcpy", MEMCPYASYNC);
+    op_desc->AddInputDesc(tensor);
+    op_desc->AddOutputDesc(tensor);
+    op_desc->SetInputOffset({512});
+    op_desc->SetOutputOffset({512});
+    NodePtr node = graph->AddNode(op_desc);
+
+    domi::TaskDef *task_def = model_task_def->add_task();
+    task_def->set_stream_id(0);
+    task_def->set_type(RT_MODEL_TASK_MEMCPY_ASYNC);
+    domi::MemcpyAsyncDef *memcpy_async = task_def->mutable_memcpy_async();
+    memcpy_async->set_src(1024);
+    memcpy_async->set_dst(1024);
+    memcpy_async->set_dst_max(512);
+    memcpy_async->set_count(1);
+    memcpy_async->set_kind(RT_MEMCPY_DEVICE_TO_DEVICE);
+    memcpy_async->set_op_index(op_desc->GetId());
+  }
+
+  {
+    OpDescPtr op_desc = CreateOpDesc("output", NETOUTPUT);
+    op_desc->AddInputDesc(tensor);
+    op_desc->SetInputOffset({2048});
+    op_desc->SetSrcName({"memcpy"});
+    op_desc->SetSrcIndex({0});
+    NodePtr node = graph->AddNode(op_desc);  // op_index = 3
+  }
+
+  model.Assign(ge_model);
+  dlog_setlevel(0, 0, 1);
+  std::string soc_version = "Ascend910B1";
+  std::string short_soc_version = "ascend910B";
+  std::string lib_path = "runtime/lib64";
+  // set extend size static memory option
+  std::map<std::string, std::string> graph_options;
+  graph_options.emplace(make_pair(ge::SOC_VERSION, soc_version));
+
+  char *path = (char *)lib_path.c_str();
+  GetThreadLocalContext().SetGraphOption(graph_options);
+  setenv("LD_LIBRARY_PATH", path, 1);
+  std::string save_path = lib_path + "/UpdateModelParam_ascend910B.o";
+  DEF_GRAPH(g1) {
+      CHAIN(NODE("cons1", "Const")->NODE("add1", "Add")->NODE("NetOutput", "NetOutput"));
+    };
+  ge::Graph graph_to_file = ToGeGraph(g1);
+  graph_to_file.SaveToFile(save_path.c_str());
+
+  gert::GlobalDumper::GetInstance()->SetEnableFlags(
+  gert::BuiltInSubscriberUtil::BuildEnableFlags<gert::DumpType>({gert::DumpType::kOverflowDump}));
+  EXPECT_EQ(model.Init(), SUCCESS);
+  //EXPECT_EQ(model.InitAddrRefreshKernelBin(), SUCCESS);
+  EXPECT_EQ(model.args_manager_.stub_func_, nullptr);
+  gert::GlobalDumper::GetInstance()->SetEnableFlags(0);
+
   dlog_setlevel(0, 3, 1);
 }
 
@@ -3437,6 +3525,93 @@ TEST_F(UtestDavinciModel, run_with_task) {
   EXPECT_EQ(model.ModelRunStop(), SUCCESS);
   graph_options[STATIC_MEMORY_POLICY] = "";
   GetThreadLocalContext().SetGraphOption(graph_options);
+}
+
+TEST_F(UtestDavinciModel, run_with_task_UpdateForExecute_failed) {
+  std::map<std::string, std::string> graph_options;
+  graph_options[STATIC_MEMORY_POLICY] = "4";
+  GetThreadLocalContext().SetGraphOption(graph_options);
+  DavinciModel model(0, nullptr);
+  model.SetId(1);
+  model.isGraphLevelSat_ = true;
+
+  InputData input_data;
+  OutputData output_data;
+  auto data = MakeShared<InputDataWrapper>(input_data, output_data);
+  model.data_inputer_.Push(data);
+  model.data_inputer_.Push(data);
+  shared_ptr<DModelListener> listener = make_shared<DModelListener>();
+  model.listener_ = listener;
+  domi::ModelTaskDef model_task_def;
+  domi::TaskDef *task = model_task_def.add_task();
+  task->set_type(RT_MODEL_TASK_PROFILER_TRACE);
+  task->stream_id_ = 0;
+  rtStream_t stream = nullptr;
+  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
+  model.stream_list_ = { stream };
+  TaskInfoPtr task_info = MakeShared<ProfilerTraceTaskInfo>();
+  model.task_list_.push_back(task_info);
+  model.has_output_node_ = true;
+  OpDescPtr op_desc = std::make_shared<OpDesc>("test", "test");
+  std::vector<int64_t> input_offset;
+  input_offset.emplace_back(0);
+  GeTensorDesc tensor(GeShape({1,4,4,8}), FORMAT_NCHW, DT_FLOAT);
+  op_desc->AddInputDesc(tensor);
+  op_desc->SetInputOffset(input_offset);
+  model.InitOutputTensorInfo(op_desc);
+
+  model.args_manager_.update_policies_to_model_data_[3] = nullptr;
+  model.args_manager_.has_args_ =true;
+  EXPECT_EQ(model.ModelRunStart(), SUCCESS);
+  sleep(5);
+  EXPECT_EQ(model.ModelRunStop(), SUCCESS);
+  graph_options[STATIC_MEMORY_POLICY] = "";
+  GetThreadLocalContext().SetGraphOption(graph_options);
+  EXPECT_TRUE(listener->complete_flag_);
+}
+
+TEST_F(UtestDavinciModel, run_with_task_MallocPhysicalMemory_fail) {
+  DavinciModel model(0, nullptr);
+  model.SetId(1);
+  model.isGraphLevelSat_ = true;
+  model.support_extend_memory_full_ = true;
+  InputData input_data;
+  OutputData output_data;
+  auto data = MakeShared<InputDataWrapper>(input_data, output_data);
+  model.data_inputer_.Push(data);
+  shared_ptr<DModelListener> listener(new DModelListener());
+  model.listener_ = listener;
+  domi::ModelTaskDef model_task_def;
+  domi::TaskDef *task = model_task_def.add_task();
+  task->set_type(RT_MODEL_TASK_PROFILER_TRACE);
+  task->stream_id_ = 0;
+  rtStream_t stream = nullptr;
+  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
+  model.stream_list_ = { stream };
+  TaskInfoPtr task_info = MakeShared<ProfilerTraceTaskInfo>();
+  model.task_list_.push_back(task_info);
+  model.is_online_infer_dynamic_ = true;
+  model.is_getnext_sink_dynamic_ = false;
+
+  // 构造MallocPhysicalMemory失败
+  model.is_first_execute_ = false;
+  model.active_memorys_.push_back(std::make_pair(reinterpret_cast<uint8_t *>(110),20));
+  auto mem_allocator =
+      SessionMemAllocator<ActiveMemoryAllocator>::Instance().GetMemAllocator(model.session_id_, model.GetDeviceId());
+  mem_allocator->expandable_memory_allocator_.active_memory_allocator_.virtual_memory_addr_base_ =
+    reinterpret_cast<uint8_t *>(100);
+  mem_allocator->expandable_memory_allocator_.active_memory_allocator_.virtual_memory_size_ = 50;
+  mem_allocator->expandable_memory_allocator_.active_memory_allocator_.vapa_check_failed_ = true;
+  EXPECT_EQ(model.ModelRunStart(), SUCCESS);
+  sleep(5);
+  EXPECT_EQ(model.ModelRunStop(), SUCCESS);
+  EXPECT_TRUE(listener->complete_flag_);
+  mem_allocator->expandable_memory_allocator_.active_memory_allocator_.virtual_memory_addr_base_ =
+    reinterpret_cast<uint8_t *>(0);
+  mem_allocator->expandable_memory_allocator_.active_memory_allocator_.virtual_memory_size_ = 0;
+  mem_allocator->expandable_memory_allocator_.active_memory_allocator_.vapa_check_failed_ = false;
 }
 
 TEST_F(UtestDavinciModel, run_with_task_handle_input_data_fail) {

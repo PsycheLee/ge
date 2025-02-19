@@ -524,4 +524,82 @@ TEST_F(UtestHybridModelAsyncExecutor, Test_online_execute_rtv2) {
   unsetenv("ENABLE_RUNTIME_V2");
   domi::GetContext().is_online_model = false;
 }
+
+TEST_F(UtestHybridModelAsyncExecutor, Test_MaxGraphParallelModelNum_rt2_use_new_stream) {
+  auto graph = ShareGraph::SimpleFooGraph();
+  for (auto &node : graph->GetAllNodes()) {
+    if (node->GetType() == "Foo") {
+      MockLessImportantNodeKernel(node);
+    }
+  }
+  auto netoutput = graph->FindFirstNodeMatchType(ge::NETOUTPUT);
+  netoutput->GetOpDesc()->SetSrcName({"foo"});
+  netoutput->GetOpDesc()->SetSrcIndex({0});
+  graph->TopologicalSorting();
+  GeModelBuilder builder(graph);
+  auto ge_root_model = builder.BuildGeRootModel();
+
+  HybridModel hybrid_model(ge_root_model);
+  hybrid_model.root_graph_item_.reset(new GraphItem);
+  hybrid_model.root_graph_ = ge_root_model->GetRootGraph();
+  EXPECT_EQ(hybrid_model.Init(), SUCCESS);
+  EXPECT_TRUE(hybrid_model.execute_by_rt_v2_);
+
+  domi::GetContext().is_online_model = true;
+
+  HybridModelAsyncExecutor executor1(&hybrid_model);
+  EXPECT_EQ(executor1.Init(), SUCCESS);
+  EXPECT_NE(executor1.executor_, nullptr);
+  EXPECT_NE(executor1.stream_, nullptr);
+  EXPECT_FALSE(executor1.owner_stream_);
+
+  std::map<std::string, std::string> options;
+  options["ge.graphMaxParallelModelNum"] = "8";
+  ge::GetThreadLocalContext().SetGraphOption(options);
+
+  HybridModelAsyncExecutor executor2(&hybrid_model);
+  EXPECT_EQ(executor2.Init(), SUCCESS);
+  EXPECT_NE(executor2.executor_, nullptr);
+  EXPECT_NE(executor2.stream_, nullptr);
+
+  EXPECT_NE(executor1.stream_, executor2.stream_);
+  EXPECT_TRUE(executor2.owner_stream_);
+  domi::GetContext().is_online_model = false;
+  options.clear();
+  ge::GetThreadLocalContext().SetGraphOption(options);
+}
+
+TEST_F(UtestHybridModelAsyncExecutor, Test_AbnormalMaxGraphParallelModelNum_failed) {
+  auto graph = ShareGraph::SimpleFooGraph();
+  for (auto &node : graph->GetAllNodes()) {
+    if (node->GetType() == "Foo") {
+      MockLessImportantNodeKernel(node);
+    }
+  }
+  auto netoutput = graph->FindFirstNodeMatchType(ge::NETOUTPUT);
+  netoutput->GetOpDesc()->SetSrcName({"foo"});
+  netoutput->GetOpDesc()->SetSrcIndex({0});
+  graph->TopologicalSorting();
+  GeModelBuilder builder(graph);
+  auto ge_root_model = builder.BuildGeRootModel();
+
+  HybridModel hybrid_model(ge_root_model);
+  hybrid_model.root_graph_item_.reset(new GraphItem);
+  hybrid_model.root_graph_ = ge_root_model->GetRootGraph();
+  EXPECT_EQ(hybrid_model.Init(), SUCCESS);
+  EXPECT_TRUE(hybrid_model.execute_by_rt_v2_);
+
+  domi::GetContext().is_online_model = true;
+
+  std::map<std::string, std::string> options;
+  options["ge.graphMaxParallelModelNum"] = "aa";
+  ge::GetThreadLocalContext().SetGraphOption(options);
+
+  HybridModelAsyncExecutor executor1(&hybrid_model);
+  EXPECT_NE(executor1.Init(), SUCCESS);
+  
+  domi::GetContext().is_online_model = false;
+  options.clear();
+  ge::GetThreadLocalContext().SetGraphOption(options);
+}
 }  // namespace ge
