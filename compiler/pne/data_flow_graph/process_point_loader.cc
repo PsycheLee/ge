@@ -48,6 +48,7 @@ constexpr const char *ATTR_NAME_DATA_FLOW_RUNNABLE_RESOURCE = "_dflow_runnable_r
 constexpr const char *ATTR_NAME_DATA_FLOW_HEAVY_LOAD = "_dflow_heavy_load";
 constexpr const char *ATTR_NAME_DATA_FLOW_VISIBLE_DEVICE_ENABLE = "_dflow_visible_device_enable";
 constexpr const char *ATTR_NAME_DATA_FLOW_DATA_FLOW_SCOPE = "_dflow_data_flow_scope";
+constexpr const char_t *ATTR_NAME_DATA_FLOW_DATA_FLOW_INVOKED_SCOPES = "_dflow_data_flow_invoked_scopes";
 
 
 Status ProcessPointLoader::LoadProcessPoint(const dataflow::ProcessPoint &process_point,
@@ -258,6 +259,7 @@ Status ProcessPointLoader::LoadInvokedProcessPoint(const dataflow::ProcessPoint 
   auto invoke_pps = process_point.invoke_pps();
   const auto graph_name = data_flow_graph.IsRootDataFlow() ? process_point.name()
                               : data_flow_graph.GetDataFlowScope() + process_point.name();
+  std::vector<std::string> invoked_scopes;
   for (const auto &it : invoke_pps) {
     const auto &invoke_key = it.first;
     const auto &invoke_process_point = it.second;
@@ -271,6 +273,11 @@ Status ProcessPointLoader::LoadInvokedProcessPoint(const dataflow::ProcessPoint 
       GELOGE(FAILED, "process point[%s] type[%d] is not support to be invoked,invoke key=%s.",
              invoke_process_point.name().c_str(), invoke_process_point.type(), invoke_key.c_str());
       return FAILED;
+    }
+    if (invoke_process_point.type() == dataflow::ProcessPoint_ProcessPointType_FLOW_GRAPH) {
+      const std::string invoked_scope = data_flow_graph.IsRootDataFlow() ? it.second.name() + "/" + it.first
+                                       : data_flow_graph.GetDataFlowScope() + it.second.name() + "/" + it.first;
+      invoked_scopes.emplace_back(invoked_scope);
     }
     std::map<std::string, std::string>::const_iterator find_ret = data_flow_graph.invoked_graphs_.find(it.first);
     if ((find_ret != data_flow_graph.invoked_graphs_.cend()) && (find_ret->second != it.second.name())) {
@@ -294,6 +301,8 @@ Status ProcessPointLoader::LoadInvokedProcessPoint(const dataflow::ProcessPoint 
                            FAILED, "Failed to set attr[%s] for op[%s].", dflow::ATTR_NAME_FLOW_FUNC_INVOKE_KEYS,
                            flow_func_desc->GetName().c_str());
   }
+  GE_CHK_STATUS_RET(SetDataFlowInvokedScopes(flow_func_desc, invoked_scopes),
+                    "Failed to set data flow invoked scopes attr.");
   return SUCCESS;
 }
 
@@ -991,6 +1000,18 @@ Status ProcessPointLoader::SetDataFlowScope(const OpDescPtr &flow_func_desc, con
                          flow_func_desc->GetNamePtr());
   GELOGD("func[%s] attr[%s] is set to %s", flow_func_desc->GetNamePtr(), ATTR_NAME_DATA_FLOW_DATA_FLOW_SCOPE,
          data_flow_scope.c_str());
+  return SUCCESS;
+}
+
+Status ProcessPointLoader::SetDataFlowInvokedScopes(const OpDescPtr &flow_func_desc,
+                                                    const std::vector<std::string> &invoked_scopes) {
+  GE_CHECK_NOTNULL(flow_func_desc);
+  GE_CHK_BOOL_RET_STATUS(AttrUtils::SetListStr(flow_func_desc,
+                         ATTR_NAME_DATA_FLOW_DATA_FLOW_INVOKED_SCOPES, invoked_scopes),
+                         FAILED, "Failed to set attr[%s] for func[%s].", ATTR_NAME_DATA_FLOW_DATA_FLOW_INVOKED_SCOPES,
+                         flow_func_desc->GetNamePtr());
+  GELOGD("func[%s] attr[%s] is set, size %zu", flow_func_desc->GetNamePtr(),
+         ATTR_NAME_DATA_FLOW_DATA_FLOW_INVOKED_SCOPES, invoked_scopes.size());
   return SUCCESS;
 }
 }  // namespace ge
