@@ -233,4 +233,13 @@ TEST_F(UtestGraphPassesDimensionAdjustPass, DimAdjWithUnknowShape) {
   EXPECT_EQ(graph->GetAllNodesSize(), 3);
 }
 
+TEST_F(UtestGraphPassesDimensionAdjustPass, Don_Not_Constat_Folding) {
+  ge::ComputeGraphPtr graph = BuildGraph1();
+  auto op_node = graph->FindNode("shapeYes1");
+  (void)AttrUtils::SetBool(op_node->GetOpDesc(), ATTR_NAME_DO_NOT_CONSTANT_FOLDING, true);
+  std::shared_ptr<DimensionAdjustPass> pass = make_shared<DimensionAdjustPass>();
+  EXPECT_EQ(pass->Run(op_node), SUCCESS);
+  EXPECT_EQ(graph->GetAllNodesSize(), 3);
+  EXPECT_NE(graph->FindNode("shapeYes1"), nullptr);
+}
 }  // namespace ge

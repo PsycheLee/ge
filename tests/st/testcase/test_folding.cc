@@ -663,3 +663,35 @@ TEST_F(ConstantFoldingTest, test_Not_ConstantFolding) {
     ASSERT_EQ(graph->GetDirectNode().size(), 3);
   };
 }
+
+TEST_F(ConstantFoldingTest, test_do_not_constant_folding) {
+  std::vector<std::vector<int64_t>> axes = {{1, 0}, {0, 1}};
+  Graph graph;
+  BuildGatherShapesGraph(axes, graph);
+  auto all_gnodes = graph.GetDirectNode();
+  for (GNode &gnode : all_gnodes) {
+    AscendString node_name;
+    (void)gnode.GetName(node_name);
+    if (node_name == "gathershapes") {
+      TensorDesc out_desc;
+      out_desc.SetDataType((DataType)DT_INT32);
+      gnode.UpdateOutputDesc(0, out_desc);
+      bool value = true;
+      EXPECT_EQ(gnode.SetAttr(AscendString(ATTR_NAME_DO_NOT_CONSTANT_FOLDING.c_str()), value), GRAPH_SUCCESS);
+    }
+  }
+
+  map<AscendString, AscendString> options;
+  Session session(options);
+  session.AddGraph(1, graph, options);
+  std::vector<InputTensorInfo> inputs;
+  auto ret = session.BuildGraph(1, inputs);
+
+  EXPECT_EQ(ret, SUCCESS);
+  CHECK_GRAPH(PreRunAfterBuild) {
+    EXPECT_EQ(graph->GetName(), "g1_1");
+    auto node = graph->FindNode("gathershapes");
+    EXPECT_NE(node, nullptr);
+    EXPECT_EQ(node->GetOpDesc()->HasAttr(ATTR_NAME_DO_NOT_CONSTANT_FOLDING), true);
+  };
+}

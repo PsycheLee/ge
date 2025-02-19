@@ -1013,4 +1013,15 @@ TEST_F(UtestGraphPassesConstantFoldingPass, test_not_fold) {
   EXPECT_EQ(pass.Run(names_to_pass), SUCCESS);
   EXPECT_EQ(graph->GetAllNodes().size(), 6);
 }
+
+TEST_F(UtestGraphPassesConstantFoldingPass, Don_Not_Constat_Folding) {
+  auto graph = BuildGraph1();
+  auto addn1 = graph->FindNode("addn1");
+  (void)AttrUtils::SetBool(addn1->GetOpDesc(), ATTR_NAME_DO_NOT_CONSTANT_FOLDING, true);
+  names_to_pass.push_back( {"ConstantFoldingPass", new ConstantFoldingPass});
+  GEPass pass(graph);
+  EXPECT_EQ(pass.Run(names_to_pass), SUCCESS);
+  EXPECT_EQ(graph->GetAllNodes().size(), 5);
+  EXPECT_NE(graph->FindNode("addn1"), nullptr);
+}
 }  // namespace ge
