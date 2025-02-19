@@ -18,13 +18,6 @@
 #include "exe_graph/runtime/tensor.h"
 
 namespace ge {
-enum class DumpType : int32_t {
-  OPERATOR = 0x01,
-  EXCEPTION = 0x02,
-  ARGS_EXCEPTION = 0x03,
-  OP_OVERFLOW = 0x04,
-  AIC_ERR_DETAIL_DUMP = 0x05  // COREDUMP mode
-};
 
 std::string AdxGetAdditionalInfo(const Adx::OperatorInfo &info, const std::string key);
 std::string AdxGetTilingKey(const Adx::OperatorInfo &info);
@@ -125,7 +118,6 @@ class DumpStub {
   }
 
   void ClearOpInfos() {
-    std::lock_guard<std::mutex> lk(mu_);
     dump_op_infos_.clear();
     dump_op_tensors_.clear();
   }
@@ -146,6 +138,28 @@ class DumpStub {
     return default_ret;
   }
 
+  int32_t SetDumpConfig(Adx::DumpType dump_type, const Adx::DumpConfig &dump_config);
+  bool IsDumpEnable(Adx::DumpType dump_type) {
+    std::lock_guard<std::mutex> lk(mu_);
+    return (dump_configs_.find(dump_type) != dump_configs_.end());
+  }
+
+  bool GetDumpPath(Adx::DumpType dump_type, std::string &dump_path) {
+    std::lock_guard<std::mutex> lk(mu_);
+    if (dump_configs_.find(dump_type) != dump_configs_.end()) {
+      dump_path = dump_configs_[dump_type].dumpPath;
+      return true;
+    }
+    return false;
+  }
+
+  void Reset() {
+    Clear();
+    ClearOpInfos();
+    ClearFuncRet();
+    dump_configs_.clear();
+  }
+
  private:
   DumpStub() = default;
   std::mutex mu_;
@@ -155,6 +169,7 @@ class DumpStub {
   std::vector<Adx::OperatorInfo> dump_op_infos_;            // for exception dump
   std::vector<std::vector<gert::Tensor>> dump_op_tensors_;  // for exception dump
   std::map<std::string, int32_t> stub_func_ret_;
+  std::map<Adx::DumpType, Adx::DumpConfig> dump_configs_;
 };
 }  // namespace ge
 

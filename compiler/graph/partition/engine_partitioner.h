@@ -39,10 +39,12 @@ class Cluster {
   std::list<NodePtr> nodes_;  // including node of this cluster
   std::string engine_name_;   // data like must be a specific engine
   std::string stream_label_;
-  explicit Cluster(size_t index, std::string engine, std::string stream)
+  std::string user_stream_label_;
+  explicit Cluster(size_t index, std::string engine, std::string stream, std::string user_stream = "")
       : index_(index),
         engine_name_(std::move(engine)),
-        stream_label_(std::move(stream)) {
+        stream_label_(std::move(stream)),
+        user_stream_label_(std::move(user_stream)) {
   }
   ~Cluster() = default;
 };
@@ -205,6 +207,7 @@ class EnginePartitioner {
   int64_t global_workspace_type_ = -1;
   int64_t global_workspace_size_ = -1;
   std::string topo_sorting_mode_;
+  Mode current_mode_;
   friend class GraphManager;
 };
 }  // namespace ge

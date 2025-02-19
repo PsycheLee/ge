@@ -531,14 +531,27 @@ TEST_F(UTEST_dump_manager, InitL0ExceptionDump_Ok_ByOption) {
   gert::GlobalDumper::GetInstance()->SetEnableFlags(0);
 
   // enable l0 exception dump
-  std::map<std::string, std::string> run_options = {{"ge.exec.enable_exception_dump", "2"},
-                                                    {"ge.exec.dumpPath", "./"}};
+  std::map<std::string, std::string> run_options = {{"ge.exec.enable_exception_dump", "2"}, {"ge.exec.dumpPath", "./"}};
   DumpManager::GetInstance().Init(run_options);
   EXPECT_TRUE(gert::GlobalDumper::GetInstance()->IsEnable(gert::DumpType::kLiteExceptionDump));
   EXPECT_FALSE(gert::GlobalDumper::GetInstance()->IsEnable(gert::DumpType::kExceptionDump));
   EXPECT_FALSE(DumpManager::GetInstance().IsDumpExceptionOpen());
   gert::GlobalDumper::GetInstance()->SetEnableFlags(0);
   DumpManager::GetInstance().Finalize();
+  DumpStub::GetInstance().Reset();
+
+  // set dump path to env ascend work path
+  const char_t *const path = "/home/ascend/work/path";
+  mmSetEnv("ASCEND_WORK_PATH", path, 1);
+  DumpManager::GetInstance().Init(run_options);
+
+  std::string dump_path;
+  EXPECT_TRUE(DumpStub::GetInstance().GetDumpPath(Adx::DumpType::ARGS_EXCEPTION, dump_path));
+  EXPECT_EQ(dump_path, path);
+  gert::GlobalDumper::GetInstance()->SetEnableFlags(0);
+  DumpManager::GetInstance().Finalize();
+  DumpStub::GetInstance().Reset();
+  unsetenv("ASCEND_WORK_PATH");
 }
 
 TEST_F(UTEST_dump_manager, InitL1ExceptionDump_Ok_ByOption) {
@@ -553,6 +566,20 @@ TEST_F(UTEST_dump_manager, InitL1ExceptionDump_Ok_ByOption) {
   EXPECT_TRUE(DumpManager::GetInstance().IsDumpExceptionOpen());
   gert::GlobalDumper::GetInstance()->SetEnableFlags(0);
   DumpManager::GetInstance().Finalize();
+  DumpStub::GetInstance().Reset();
+
+  // set dump path to env ascend work path
+  const char_t *const path = "/home/ascend/work/path";
+  mmSetEnv("ASCEND_WORK_PATH", path, 1);
+  DumpManager::GetInstance().Init(run_options);
+
+  std::string dump_path;
+  EXPECT_TRUE(DumpStub::GetInstance().GetDumpPath(Adx::DumpType::EXCEPTION, dump_path));
+  EXPECT_EQ(dump_path, path);
+  gert::GlobalDumper::GetInstance()->SetEnableFlags(0);
+  DumpManager::GetInstance().Finalize();
+  DumpStub::GetInstance().Reset();
+  unsetenv("ASCEND_WORK_PATH");
 }
 
 TEST_F(UTEST_dump_manager, InitException_Fail_ByInvalidOption) {
@@ -571,31 +598,37 @@ TEST_F(UTEST_dump_manager, InitException_Fail_ByInvalidOption) {
 
 TEST_F(UTEST_dump_manager, InitL1ExceptionDump_By_NPU_COLLECT_PATH) {
   ge::diagnoseSwitch::DisableDumper();
-  const char_t *const kEnvName = "NPU_COLLECT_PATH";
-  mmSetEnv(kEnvName, "valid_path", 1);
+  mmSetEnv("NPU_COLLECT_PATH", "valid_path", 1);
   gert::GlobalDumper::GetInstance()->SetEnableFlags(0);
   std::map<std::string, std::string> run_options;
   DumpManager::GetInstance().Init(run_options);
   EXPECT_TRUE(gert::GlobalDumper::GetInstance()->IsEnable(gert::DumpType::kExceptionDump));
   EXPECT_FALSE(gert::GlobalDumper::GetInstance()->IsEnable(gert::DumpType::kLiteExceptionDump));
   EXPECT_TRUE(DumpManager::GetInstance().IsDumpExceptionOpen());
-  unsetenv(kEnvName);
+  std::string dump_path;
+  EXPECT_TRUE(DumpStub::GetInstance().GetDumpPath(Adx::DumpType::EXCEPTION, dump_path));
+  EXPECT_EQ(dump_path, "valid_path");
+  unsetenv("NPU_COLLECT_PATH");
   gert::GlobalDumper::GetInstance()->SetEnableFlags(0);
   DumpManager::GetInstance().Finalize();
+  DumpStub::GetInstance().Reset();
 }
 
 TEST_F(UTEST_dump_manager, InitL1ExceptionDump_By_NPU_COLLECT_PATH_EXE) {
   ge::diagnoseSwitch::DisableDumper();
-  const char_t *const kEnvName = "NPU_COLLECT_PATH_EXE";
-  mmSetEnv(kEnvName, "valid_path", 1);
+  mmSetEnv("NPU_COLLECT_PATH_EXE", "valid_path", 1);
   gert::GlobalDumper::GetInstance()->SetEnableFlags(0);
   std::map<std::string, std::string> run_options;
   DumpManager::GetInstance().Init(run_options);
   EXPECT_TRUE(gert::GlobalDumper::GetInstance()->IsEnable(gert::DumpType::kExceptionDump));
   EXPECT_FALSE(gert::GlobalDumper::GetInstance()->IsEnable(gert::DumpType::kLiteExceptionDump));
   EXPECT_TRUE(DumpManager::GetInstance().IsDumpExceptionOpen());
-  unsetenv(kEnvName);
+  std::string dump_path;
+  EXPECT_TRUE(DumpStub::GetInstance().GetDumpPath(Adx::DumpType::EXCEPTION, dump_path));
+  EXPECT_EQ(dump_path, "valid_path");
+  unsetenv("NPU_COLLECT_PATH_EXE");
   gert::GlobalDumper::GetInstance()->SetEnableFlags(0);
   DumpManager::GetInstance().Finalize();
+  DumpStub::GetInstance().Reset();
 }
 }  // namespace ge

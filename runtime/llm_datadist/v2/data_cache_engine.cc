@@ -126,7 +126,7 @@ ge::Status DataCacheEngine::PullCache(int64_t cache_id, const CacheKey &cache_ke
                          "current cluster is not linked with remote cluster:%lu", cache_key.prompt_cluster_id);
   GELOGI("Get lock cost:%ld",
          std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - start).count());
-  GE_CHK_RT_RET(rtCtxSetCurrent(entity->GetCurrentContext()));
+  TemporaryRtContext with_context(rt_context_);
   GE_CHK_BOOL_RET_STATUS(entity->CheckEntityInfo(), ge::LLM_NOT_YET_LINK,
                          "pull cache must wait until the query_register_mem_status return ok");
   GE_MAKE_GUARD(stream, [this]() -> void {
@@ -184,7 +184,7 @@ ge::Status DataCacheEngine::Initialize(const std::map<ge::AscendString, ge::Asce
 }
 
 void DataCacheEngine::Finalize() const{
-  GE_CHK_RT(rtCtxSetCurrent(rt_context_));
+  TemporaryRtContext with_context(rt_context_);
   cache_manager_->Finalize();
   if (npu_pool_memory_ != nullptr) {
     GE_CHK_RT(rtFree(npu_pool_memory_));
@@ -399,6 +399,7 @@ ge::Status DataCacheEngine::TransferCache(const uint64_t task_id, const Transfer
   GE_CHK_BOOL_RET_STATUS(entity != nullptr, ge::LLM_NOT_YET_LINK,
                          "current cluster is not linked with remote cluster:%lu", transfer_cache_config.cluster_id);
 
+  TemporaryRtContext with_context(rt_context_);
   rtError_t ret = RT_ERROR_NONE;
   std::call_once(create_stream_once_flag_, [&ret, this]() {
     ret = rtStreamCreateWithFlags(&transfer_stream_, RT_STREAM_PRIORITY_DEFAULT,

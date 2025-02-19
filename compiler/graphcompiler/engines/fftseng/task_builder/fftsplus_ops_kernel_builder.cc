@@ -11,7 +11,6 @@
 #include <list>
 #include "inc/ffts_utils.h"
 #include "framework/common/ge_types.h"
-#include "framework/common/ge_tiling_sink_util.h"
 #include "graph/utils/attr_utils.h"
 #include "engine/engine_manager.h"
 #include "graph/debug/ge_attr_define.h"
@@ -38,38 +37,6 @@ void PrintCtxPathContent(uint32_t type, FftsPlusContextPath &ctx_path) {
                        ctx_path.ctx_id);
   LoopPrintIntergerVec(ctx_path.succ_list, "PrintCtxPathContent Ctx_path content: ctx_id:%u, succ_list:",
                        ctx_path.ctx_id);
-}
-
-Status GetExecuteMode(const ge::Node &node, gert::ExecuteMode &exe_mode) {
-  const  auto own_graph = node.GetOwnerComputeGraph();
-  FE_CHECK_NOTNULL(own_graph);
-  if (own_graph->GetGraphUnknownFlag()) {
-    exe_mode = gert::ExecuteMode::kDynamicExecute;
-  } else {
-    exe_mode = gert::ExecuteMode::kStaticOffloadExecute;
-  }
-  FE_LOGD("Node[%s, %s]GetExecuteMode success, exe_mode=%d", node.GetNamePtr(), node.GetTypePtr(), exe_mode);
-  return SUCCESS;
-}
-
-bool CheckTilingSink(const ge::Node &node) {
-  gert::ExecuteMode exe_mode;
-  auto ret = GetExecuteMode(node, exe_mode);
-  if (ret != SUCCESS || exe_mode != gert::ExecuteMode::kStaticOffloadExecute) {
-    FE_LOGD("Node[%s, %s]exe_mode not static, skip tiling sink", node.GetNamePtr(), node.GetTypePtr());
-    return false;
-  }
-  auto op_desc = node.GetOpDesc();
-  FE_CHECK_NOTNULL(op_desc);
-  const auto &default_registry = gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistries();
-  gert::DataDependentInterpreter ddi(op_desc, default_registry);
-  bool is_support = false;
-  ret = ge::IsSupportTilingSink(ddi, is_support);
-  if (ret != SUCCESS || !is_support) {
-    FE_LOGD("Node[%s, %s]Check IsSupportTilingSink is not support", node.GetNamePtr(), node.GetTypePtr());
-    return false;
-  }
-  return true;
 }
 } // namespace
 
@@ -1001,7 +968,7 @@ Status FFTSPlusOpsKernelBuilder::GenerateExtTask(const ge::Node &node, ge::RunCo
   }
   bool reg_flag = false;
   FFTS_TIMECOST_START(GenerateOpExtTask);
-  if (fe::GenerateOpExtTask(node, CheckTilingSink(node), task_defs, reg_flag) != SUCCESS) {
+  if (fe::GenerateOpExtTask(node, task_defs, reg_flag) != SUCCESS) {
     REPORT_FFTS_ERROR("[FFTSPlusOpsKernelBuilder][GenerateExtTask] Op[%s][%s] failed gen extra task.",
                     node.GetNamePtr(), node.GetTypePtr());
     return FAILED;

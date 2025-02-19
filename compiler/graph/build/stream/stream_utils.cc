@@ -489,7 +489,7 @@ Status StreamUtils::TransUserStreamLabel(const ComputeGraphPtr &root_graph) {
     auto op_desc = node->GetOpDesc();
     GE_ASSERT_NOTNULL(op_desc);
     // todo use attr define after metadef submodule update
-    if (AttrUtils::GetStr(op_desc, "_user_stream_label", user_stream_label)) {
+    if (AttrUtils::GetStr(op_desc, public_attr::USER_STREAM_LABEL, user_stream_label)) {
       std::string inner_stream_label;
       if (AttrUtils::GetStr(op_desc, ATTR_NAME_STREAM_LABEL,inner_stream_label)) {
         GELOGI(

@@ -429,13 +429,14 @@ void ExceptionDumper::SaveOpInfoToAdump(const OpDescPtr &op, const ExtraOpInfo &
                        extra_op_info.args_size);
   }
 
+  const Adx::OperatorInfo &info = builder.Build();
   GELOGI(
       "[Add][OpExceptionInfo] op[%s] dev_id: %u, stream_id: %u, task_id: %u, context_id: %u, thread_id: %u, "
-      "args: %#lx, args_size: %zu, tiling_key: %u, is_host_args:%d, dynamic %d.",
+      "args: %#lx, args_size: %zu, tiling_key: %u, is_host_args:%d, tensor num: %zu, dynamic %d.",
       op->GetName().c_str(), id.device_id, id.stream_id, id.task_id, id.context_id, id.thread_id, extra_op_info.args,
-      extra_op_info.args_size, extra_op_info.tiling_key, extra_op_info.is_host_args, is_dynamic);
+      extra_op_info.args_size, extra_op_info.tiling_key, extra_op_info.is_host_args, info.tensorInfos.size(),
+      is_dynamic);
 
-  const Adx::OperatorInfo &info = builder.Build();
   auto adx_ret = Adx::AdumpAddExceptionOperatorInfo(info);
   if (adx_ret != Adx::ADUMP_SUCCESS) {
     GELOGW("call AdumpAddExceptionOperatorInfo failed, op[%s], dev_id %d, stream_id %u, task_id %u, is_dynamic: %s",
@@ -489,7 +490,7 @@ void ExceptionDumper::SaveInputOutputInfo(const bool is_input, const OpDescPtr &
         op_desc_info.output_data_type.emplace_back(tensor_desc->GetDataType());
         op_desc_info.output_size.emplace_back(tensor_size);
       }
-      GELOGD("[Save][SaveInputOutputInfo] Save dump op info, tensor size %ld, input flag %u.",
+      GELOGD("[Save][SaveInputOutputInfo] Save dump op info, index %zu, tensor size %ld, input flag %u.", i,
              tensor_size, static_cast<uint32_t>(is_input));
     }
   }

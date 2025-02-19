@@ -36,17 +36,6 @@ target_compile_definitions(aicore_utils PRIVATE
         $<$<STREQUAL:${BUILD_OPEN_PROJECT},True>:ONLY_COMPILE_BLUE>
         )
 
-# get sys_version
-execute_process(COMMAND grep -Po "^\\d+\\.\\d+" ${TOP_DIR}/build/product/onetrack/sys_version/sys_version.conf
-    OUTPUT_VARIABLE SYS_VERSION
-    OUTPUT_STRIP_TRAILING_WHITESPACE
-)
-message(STATUS "SYS_VERSION=${SYS_VERSION}")
-
-target_compile_definitions(aicore_utils PRIVATE
-        OPP_PKG_VERSION=\"${SYS_VERSION}\"
-        )
-
 target_link_libraries(aicore_utils
         PRIVATE
                 intf_pub
@@ -57,7 +46,6 @@ target_link_libraries(aicore_utils
                 c_sec
                 static_mmpa
                 slog
-                exe_graph
                 graph
 #                graph_base
                 ascend_protobuf

@@ -58,6 +58,7 @@ struct TilingCacheValue {
   uint32_t local_mem_size;
   uint64_t block_dim;
   uint64_t tiling_key;
+  size_t ori_tiling_data_size;
   std::unique_ptr<uint8_t[]> workspace_sizes_holder;
   std::unique_ptr<uint8_t[]> launch_arg_holder;
 };

@@ -79,6 +79,7 @@ class CustomStreamPassUT : public testing::Test {
      .Install(FakeEngine("DNN_VM_GE_LOCAL").KernelInfoStore("DNN_VM_GE_LOCAL_OP_STORE"))
      .Install(FakeEngine("AIcoreEngine").KernelInfoStore("AIcoreEngine"))
      .Install(FakeEngine("DNN_VM_RTS").KernelInfoStore("DNN_VM_RTS_OP_STORE"))
+     .Install(FakeEngine("DNN_HCCL").KernelInfoStore("DNN_HCCL"))
      .Install(FakeOp(IF).InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE"))
      .Install(FakeOp(DATA).InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE"))
      .Install(FakeOp(NETOUTPUT).InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE"))
@@ -88,7 +89,9 @@ class CustomStreamPassUT : public testing::Test {
      .Install(FakeOp(ADD).InfoStoreAndBuilder("AIcoreEngine"))
      .Install(FakeOp(MUL).InfoStoreAndBuilder("AIcoreEngine"))
      .Install(FakeOp(RANK).InfoStoreAndBuilder("AIcoreEngine"))
-     .Install(FakeOp("NonZero").InfoStoreAndBuilder("AIcoreEngine"));
+     .Install(FakeOp("NonZero").InfoStoreAndBuilder("AIcoreEngine"))
+     .Install(FakeOp(RELU).InfoStoreAndBuilder("AIcoreEngine"))
+     .Install(FakeOp(HCOMALLREDUCE).InfoStoreAndBuilder("DNN_HCCL"));
 
    // prepare engin conf
    EngineConfPtr conf1 = std::make_shared<EngineConf>();
@@ -97,8 +100,13 @@ class CustomStreamPassUT : public testing::Test {
    conf2->id = "DNN_VM_GE_LOCAL";
    conf2->skip_assign_stream = true;
    conf2->attach = true;
+   EngineConfPtr conf3 = std::make_shared<EngineConf>();
+   conf3->id = "DNN_HCCL";
+   conf3->independent = true;
+   conf3->skip_assign_stream = false;
+   conf3->attach = false;
    SchedulerConf scheduler_conf;
-   for (auto &conf: {conf1, conf2}) {
+   for (auto &conf: {conf1, conf2, conf3}) {
     conf->scheduler_id = "scheduler";
     scheduler_conf.cal_engines[conf->id] = conf;
    }
@@ -194,5 +202,48 @@ TEST_F(CustomStreamPassUT, PureKnownShape_SimpleCase) {
  EXPECT_EQ(send_ids[0], 1);
  EXPECT_EQ(recv_ids.size(), 1);
  EXPECT_EQ(recv_ids[0], 0);
+}
+/**
+ *  在不设置stream label的情况下，开启通信并行，hcom在stram0, a和b在stream1
+ *        data
+ ///         \
+ ///        hcom(0)
+ ///         | \
+ ///       a(1) b(1)
+ ///         \  \
+ ///      netoutput
+   设置hcom,a,b的stream label为stream1，与通信并行配置冲突，预期结果为 hcom和a、b都在同一条stream
+ */
+ TEST_F(CustomStreamPassUT, PureKnownShape_UserStreamLableOnHcom_LabelConfilctWithOption) {
+ auto graph = gert::ShareGraph::BuildHcomGraphWithTwoOutputs(HCOMALLREDUCE);
+ auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+ auto hcom1 = compute_graph->FindNode("hcom_1");
+ auto a = compute_graph->FindNode("a");
+ auto b = compute_graph->FindNode("b");
+ AttrUtils::SetStr(hcom1->GetOpDesc(), public_attr::USER_STREAM_LABEL, "stream1");
+ AttrUtils::SetInt(hcom1->GetOpDesc(), HCOM_ATTR_FUSION, 1);
+
+ AttrUtils::SetStr(a->GetOpDesc(), public_attr::USER_STREAM_LABEL, "stream1");
+ AttrUtils::SetStr(b->GetOpDesc(), public_attr::USER_STREAM_LABEL, "stream1");
+ // 二拆
+ EnginePartitioner partitioner;
+ AttrUtils::SetStr(compute_graph, ATTR_NAME_SESSION_GRAPH_ID, "0"); // parttion required
+ EXPECT_EQ(partitioner.Partition(compute_graph, EnginePartitioner::kSecondPartitioning), SUCCESS);
+ const auto &graph_2_subgraphlist = partitioner.GetSubGraphMap();
+
+ std::map<std::string, int32_t> max_parallel_num;
+ LogicalStreamAllocator allocator(max_parallel_num);
+ allocator.EnableHcomParallel(true);
+ int64_t total_stream_num = 0;
+ int64_t main_stream_num = 0;
+ EXPECT_EQ(allocator.Assign(compute_graph, graph_2_subgraphlist, total_stream_num, main_stream_num), SUCCESS);
+
+ EXPECT_EQ(total_stream_num, 2);
+ EXPECT_EQ(main_stream_num, 2);
+ auto hcom_stream_id = hcom1->GetOpDesc()->GetStreamId();
+ auto a_stream_id = a->GetOpDesc()->GetStreamId();
+ auto b_stream_id = b->GetOpDesc()->GetStreamId();
+ EXPECT_EQ(hcom_stream_id, a_stream_id);
+ EXPECT_EQ(hcom_stream_id, b_stream_id);
 }
 } // namespace ge
