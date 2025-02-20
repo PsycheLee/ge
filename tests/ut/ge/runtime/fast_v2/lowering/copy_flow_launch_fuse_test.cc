@@ -31,6 +31,18 @@ LowerResult LoweringNetOutput(ge::FastNode *const node, const LowerInput &lower_
 
 class CopyFlowLaunchFuseUT : public BgTestAutoCreateFrame {};
 namespace {
+bool IsFreeMemoryNode(const ge::FastNode *node) {
+  return strcmp(node->GetTypePtr(), "FreeMemory") == 0;
+}
+void CheckFreeMemoryInControlEdge(const ge::ExecuteGraph *graph, const std::string &launch_type, size_t free_node_size) {
+  auto free_nodes = graph->GetAllNodes(IsFreeMemoryNode);
+  EXPECT_EQ(free_nodes.size(), free_node_size);
+  for (const auto node : free_nodes) {
+    EXPECT_EQ(node->GetAllInControlEdgesSize(), 1);
+    FastNodeTopoChecker topo_checker3(node);
+    EXPECT_EQ(topo_checker3.StrictConnectFrom({{"CopyFlowLaunch"}, {launch_type, -1}}), "success");
+  }
+}
 std::vector<ValueHolderPtr> CreateTiling() {
   std::vector<ValueHolderPtr> inputs = {
       ValueHolder::CreateFeed(0),
@@ -234,6 +246,7 @@ TEST_F(CopyFlowLaunchFuseUT, TestLaunchKernelWithFlag_1H1D_MakeSureTensorAtDevic
     EXPECT_EQ(src_node->GetType(), "Tiling");
     EXPECT_EQ(in_edge->src_output, static_cast<size_t>(kernel::TilingExOutputIndex::kRtArg));
   }
+  CheckFreeMemoryInControlEdge(graph.get(), "LaunchKernelWithFlag", 1);
 }
 
 /*
@@ -317,6 +330,7 @@ TEST_F(CopyFlowLaunchFuseUT, TestLaunchKernelWithFlag_2H1D) {
     EXPECT_EQ(src_node->GetType(), "Tiling");
     EXPECT_EQ(in_edge->src_output, static_cast<size_t>(kernel::TilingExOutputIndex::kRtArg));
   }
+  CheckFreeMemoryInControlEdge(graph.get(), "LaunchKernelWithFlag", 2);
 }
 
 /*
@@ -401,6 +415,7 @@ TEST_F(CopyFlowLaunchFuseUT, TestLaunchKernelWithHandle_1H1D) {
     ASSERT_NE(src_node, nullptr);
     EXPECT_EQ(src_node->GetType(), "Tiling");
   }
+  CheckFreeMemoryInControlEdge(graph.get(), "LaunchKernelWithHandle", 1);
 }
 
 /*
@@ -487,6 +502,7 @@ TEST_F(CopyFlowLaunchFuseUT, TestLaunchKernelWithHandle_2H1D) {
     // RefFrom整改后, 数据边替代了原先的控制边, Tiling到CopyFlowLaunch之间没有控制边
     EXPECT_NE(topo_checker.InChecker().CtrlFromByType("Tiling").Result(), "success");
   }
+  CheckFreeMemoryInControlEdge(graph.get(), "LaunchKernelWithHandle", 2);
 }
 /*
  * before HostInputsProcFuse pass:
@@ -628,6 +644,7 @@ TEST_F(CopyFlowLaunchFuseUT, TestLaunchKernelWithHandle_2LaunchKernel) {
                 {"LaunchKernelWithHandle", 0},
             }),
             "success");
+  CheckFreeMemoryInControlEdge(graph.get(), "LaunchKernelWithHandle", 3);
 }
 
 /*
@@ -771,6 +788,7 @@ TEST_F(CopyFlowLaunchFuseUT, TestLaunchKernelWithHandle_3LaunchKernel) {
                                              {"CopyFlowLaunch", 0},  // copy flow
                                              {"AllocBatchHbm", 0}}),
             "success");
+  CheckFreeMemoryInControlEdge(graph.get(), "LaunchKernelWithHandle", 3);
   ge::GetThreadLocalContext().SetGlobalOption(back_options);
 }
 
@@ -855,6 +873,7 @@ TEST_F(CopyFlowLaunchFuseUT, TestLaunchKernelWithHandle_2H1D_2) {
     ASSERT_NE(src_node, nullptr);
     EXPECT_EQ(src_node->GetType(), "Tiling");
   }
+  CheckFreeMemoryInControlEdge(graph.get(), "LaunchKernelWithHandle", 1);
 }
 
 /*
@@ -937,6 +956,7 @@ TEST_F(CopyFlowLaunchFuseUT, TestLaunchKernelWithFlag_1H1D_H2D) {
     ASSERT_NE(src_node, nullptr);
     EXPECT_EQ(src_node->GetType(), "Tiling");
   }
+  CheckFreeMemoryInControlEdge(graph.get(), "LaunchKernelWithFlag", 1);
 }
 
 /*
@@ -1076,6 +1096,7 @@ TEST_F(CopyFlowLaunchFuseUT, TestLaunchKernelWithHandle_2LaunchKernel_H2D) {
                 {"LaunchKernelWithHandle", 0},
             }),
             "success");
+  CheckFreeMemoryInControlEdge(graph.get(), "LaunchKernelWithHandle", 3);
 }
 /*
  *before HostInputsProcFuse pass:
@@ -1164,6 +1185,7 @@ TEST_F(CopyFlowLaunchFuseUT, TestLaunchKernelWithHandle_1H1D_MEMCHECK) {
     FastNodeTopoChecker topo_checker(node);
     EXPECT_EQ(topo_checker.InChecker().CtrlFromByType("TilingAppendDfxInfo").Result(), "success");
   }
+  CheckFreeMemoryInControlEdge(graph.get(), "LaunchKernelWithHandle", 1);
 }
 }  // namespace bg
 }  // namespace gert
