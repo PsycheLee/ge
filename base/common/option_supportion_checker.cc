@@ -904,7 +904,8 @@ const std::set<std::string> graph_options = {OPTION_EXEC_DEVICE_ID,
   OO_LEVEL,
   OO_CONSTANT_FOLDING,
   OO_DEAD_CODE_ELIMINATION,
-  OPTION_EXPORT_COMPILE_STAT
+  OPTION_EXPORT_COMPILE_STAT,
+  OPTION_ALL_TENSOR_NOT_EMPTY
 };
 
 static Status CheckSupportedOptions(const std::map<std::string, std::string> &input_options,
