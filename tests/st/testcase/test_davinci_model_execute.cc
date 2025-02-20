@@ -396,7 +396,7 @@ TEST_F(DavinciModelTest, hccl_dump) {
   DumpManager::GetInstance().RemoveDumpProperties(graph->GetSessionID());
   DumpManager::GetInstance().AddDumpProperties(graph->GetSessionID(), dump_properties);
 
-  setenv(kEnvGeuseStaticMemory, "1", 1);
+  setenv(kEnvGeuseStaticMemory.c_str(), "1", 1);
   {
     // Test LoadModelOnline: RunAsyncListener
     const auto ge_root_model = MakeShared<GeRootModel>();
@@ -453,7 +453,7 @@ TEST_F(DavinciModelTest, hccl_dump) {
     EXPECT_EQ(model_executor.Finalize(), SUCCESS);
   }
   DumpManager::GetInstance().RemoveDumpProperties(graph->GetSessionID());
-  unsetenv(kEnvGeuseStaticMemory);
+  unsetenv(kEnvGeuseStaticMemory.c_str());
 }
 
 TEST_F(DavinciModelTest, hccl_dump_on_watcher_model) {
@@ -497,7 +497,7 @@ TEST_F(DavinciModelTest, hccl_dump_on_watcher_model) {
   DumpManager::GetInstance().RemoveDumpProperties(session_id);
   DumpManager::GetInstance().AddDumpProperties(session_id, dump_properties);
 
-  setenv(kEnvGeuseStaticMemory, "1", 1);
+  setenv(kEnvGeuseStaticMemory.c_str(), "1", 1);
   {
     // Test LoadModelOnline: RunAsyncListener
     const auto ge_root_model = MakeShared<GeRootModel>();
@@ -554,7 +554,7 @@ TEST_F(DavinciModelTest, hccl_dump_on_watcher_model) {
     EXPECT_EQ(model_executor.Finalize(), SUCCESS);
   }
   DumpManager::GetInstance().RemoveDumpProperties(session_id);
-  unsetenv(kEnvGeuseStaticMemory);
+  unsetenv(kEnvGeuseStaticMemory.c_str());
 }
 
 TEST_F(DavinciModelTest, sdma_dump) {
@@ -594,7 +594,7 @@ TEST_F(DavinciModelTest, sdma_dump) {
   dump_properties.is_train_op_debug_ = true;
   DumpManager::GetInstance().AddDumpProperties(graph->GetSessionID(), dump_properties);
 
-  setenv(kEnvGeuseStaticMemory, "1", 1);
+  setenv(kEnvGeuseStaticMemory.c_str(), "1", 1);
   {
     // Test LoadModelOnline: RunAsyncListener
     const auto ge_root_model = MakeShared<GeRootModel>();
@@ -654,7 +654,7 @@ TEST_F(DavinciModelTest, sdma_dump) {
     EXPECT_EQ(model_executor.Finalize(), SUCCESS);
   }
   DumpManager::GetInstance().RemoveDumpProperties(graph->GetSessionID());
-  unsetenv(kEnvGeuseStaticMemory);
+  unsetenv(kEnvGeuseStaticMemory.c_str());
 }
 
 TEST_F(DavinciModelTest, sample_davinci_model_static_memory_no_tiling) {
@@ -689,7 +689,7 @@ TEST_F(DavinciModelTest, sample_davinci_model_static_memory_no_tiling) {
   const std::vector<GeTensor> sync_inputs{ sync_tensor_0, sync_tensor_1, sync_tensor_2, sync_tensor_3 };
 
   std::vector<uint32_t> model_ids;
-  setenv(kEnvGeuseStaticMemory, "4", 1);
+  setenv(kEnvGeuseStaticMemory.c_str(), "4", 1);
   {
     // Test LoadModelOnline: RunAsyncListener
     const auto ge_root_model = MakeShared<GeRootModel>();
@@ -748,7 +748,7 @@ TEST_F(DavinciModelTest, sample_davinci_model_static_memory_no_tiling) {
     EXPECT_EQ(model_executor.UnloadGraph(flow_root_model, graph->GetGraphID()), SUCCESS);
     EXPECT_EQ(model_executor.Finalize(), SUCCESS);
   }
-  unsetenv(kEnvGeuseStaticMemory);
+  unsetenv(kEnvGeuseStaticMemory.c_str());
 }
 
 static void BuildAddGraph(ComputeGraphPtr &graph, const std::string &file_constant_name, const bool is_unknown) {
@@ -2966,7 +2966,7 @@ TEST_F(DavinciModelTest, sdma_dump_with_qos) {
   dump_properties.is_train_op_debug_ = true;
   DumpManager::GetInstance().AddDumpProperties(graph->GetSessionID(), dump_properties);
 
-  setenv(kEnvGeuseStaticMemory, "1", 1);
+  setenv(kEnvGeuseStaticMemory.c_str(), "1", 1);
   {
     // Test LoadModelOnline: RunAsyncListener
     const auto ge_root_model = MakeShared<GeRootModel>();
@@ -3024,7 +3024,7 @@ TEST_F(DavinciModelTest, sdma_dump_with_qos) {
     EXPECT_EQ(model_executor.Finalize(), SUCCESS);
   }
   DumpManager::GetInstance().RemoveDumpProperties(graph->GetSessionID());
-  unsetenv(kEnvGeuseStaticMemory);
+  unsetenv(kEnvGeuseStaticMemory.c_str());
 }
 
 TEST_F(DavinciModelTest, davinci_model_with_non_zero_cpy_inpouts) {
@@ -4152,7 +4152,7 @@ TEST_F(DavinciModelTest, sample_davinci_model_end_sequence) {
   const std::vector<GeTensor> sync_inputs{ sync_tensor_0, sync_tensor_1, sync_tensor_2, sync_tensor_3 };
 
   std::vector<uint32_t> model_ids;
-  setenv(kEnvGeuseStaticMemory, "1", 1);
+  setenv(kEnvGeuseStaticMemory.c_str(), "1", 1);
   {
     // Test LoadModelOnline: RunAsyncListener
     const auto ge_root_model = MakeShared<GeRootModel>();
@@ -4213,7 +4213,7 @@ TEST_F(DavinciModelTest, sample_davinci_model_end_sequence) {
     EXPECT_EQ(model_executor.UnloadGraph(flow_root_model, graph->GetGraphID()), SUCCESS);
     EXPECT_EQ(model_executor.Finalize(), SUCCESS);
   }
-  unsetenv(kEnvGeuseStaticMemory);
+  unsetenv(kEnvGeuseStaticMemory.c_str());
 }
 
 TEST_F(DavinciModelTest, ifa_aicore_with_tiling_sink_graph_load_and_success) {
@@ -4785,7 +4785,7 @@ TEST_F(DavinciModelTest, sample_davinci_model_execute_fail) {
   const std::vector<GeTensor> sync_inputs{ sync_tensor_0, sync_tensor_1, sync_tensor_2, sync_tensor_3 };
 
   std::vector<uint32_t> model_ids;
-  setenv(kEnvGeuseStaticMemory, "1", 1);
+  setenv(kEnvGeuseStaticMemory.c_str(), "1", 1);
   {
     // Test LoadModelOnline: RunAsyncListener
     const auto ge_root_model = MakeShared<GeRootModel>();
@@ -4846,7 +4846,7 @@ TEST_F(DavinciModelTest, sample_davinci_model_execute_fail) {
     EXPECT_EQ(model_executor.UnloadGraph(flow_root_model, graph->GetGraphID()), SUCCESS);
     EXPECT_EQ(model_executor.Finalize(), SUCCESS);
   }
-  unsetenv(kEnvGeuseStaticMemory);
+  unsetenv(kEnvGeuseStaticMemory.c_str());
 }
 
 TEST_F(DavinciModelTest, init_space_registry_with_upgraded_so) {

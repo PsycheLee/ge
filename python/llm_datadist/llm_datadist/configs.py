@@ -258,6 +258,7 @@ class LlmConfig(object):
 
     @device_id.setter
     def device_id(self, device_id):
+        check_isinstance("device_id", device_id, [list, tuple, int])
         if isinstance(device_id, list) or isinstance(device_id, tuple):
             check_isinstance("device_id", device_id, [list, tuple], int)
             [raise_if_false(dev_id >= 0, "device_id should be greater than or equal to zero.") for dev_id in device_id]

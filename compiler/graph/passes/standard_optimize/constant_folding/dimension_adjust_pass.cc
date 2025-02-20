@@ -16,6 +16,7 @@
 #include "graph/utils/op_desc_utils_ex.h"
 #include "inc/kernel.h"
 #include "inc/kernel_factory.h"
+#include "folding_pass.h"
 
 namespace ge {
 namespace {
@@ -35,6 +36,12 @@ Status DimensionAdjustPass::Run(ge::NodePtr &node) {
                       node->GetName().c_str(), node->GetType().c_str());
     GELOGE(ret, "[Get][OriginalType] of op:%s(%s) failed", node->GetName().c_str(), node->GetType().c_str());
     return ret;
+  }
+
+  if (folding_pass::IsUserSpecifiedSkipConstantFold(node)) {
+    GELOGI("Attr[%s] of the node[%s] is set to true, will not be folded.",
+           ATTR_NAME_DO_NOT_CONSTANT_FOLDING.c_str(), node->GetNamePtr());
+    return SUCCESS;
   }
 
   KernelFactory &factory = KernelFactory::Instance();

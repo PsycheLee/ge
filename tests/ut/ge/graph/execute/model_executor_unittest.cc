@@ -226,12 +226,12 @@ TEST_F(UtestModelExecutorTest, test_load_graph_failed) {
   graph_node->SetAsync(true);
 
   // GeModel is null, DavinciModel::Assign will return FAILED
-  setenv(kEnvGeuseStaticMemory, "1", true);
+  setenv(kEnvGeuseStaticMemory.c_str(), "1", true);
   EXPECT_EQ(model_executor.LoadGraph(flow_root_model, graph_node), PARAM_INVALID);  // GeModel is null
   EXPECT_EQ(model_executor.UnloadGraph(flow_root_model, graph_id), SUCCESS);
 
   EXPECT_EQ(model_executor.Finalize(), SUCCESS);
-  unsetenv(kEnvGeuseStaticMemory);
+  unsetenv(kEnvGeuseStaticMemory.c_str());
 }
 
 TEST_F(UtestModelExecutorTest, test_load_flow_model_graph_failed) {
@@ -261,12 +261,12 @@ TEST_F(UtestModelExecutorTest, test_load_flow_model_graph_failed) {
   graph_node->SetAsync(true);
 
   // GeModel is null, DavinciModel::Assign will return FAILED
-  setenv(kEnvGeuseStaticMemory, "1", true);
+  setenv(kEnvGeuseStaticMemory.c_str(), "1", true);
   EXPECT_EQ(model_executor.LoadGraph(flow_root_model, graph_node), PARAM_INVALID);  // GeModel is null
   EXPECT_EQ(model_executor.UnloadGraph(flow_root_model, graph_id), SUCCESS);
 
   EXPECT_EQ(model_executor.Finalize(), SUCCESS);
-  unsetenv(kEnvGeuseStaticMemory);
+  unsetenv(kEnvGeuseStaticMemory.c_str());
   GetThreadLocalContext().SetGraphOption({});
 }
 
@@ -1851,7 +1851,7 @@ TEST_F(UtestModelExecutorTest, FreeFixedFeatureMemory_WhenLoadFailed) {
   EXPECT_EQ(model_executor.UnloadGraph(flow_root_model, graph_id), SUCCESS);
 
   EXPECT_EQ(model_executor.Finalize(), SUCCESS);
-  unsetenv(kEnvGeuseStaticMemory);
+  unsetenv(kEnvGeuseStaticMemory.c_str());
 }
 
 TEST_F(UtestModelExecutorTest, MallocAndFreeFixedFeatureMemoryIfNeed_Success_WhenUserSetHbmFixedMem) {

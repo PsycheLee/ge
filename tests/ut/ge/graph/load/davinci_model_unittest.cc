@@ -885,7 +885,7 @@ TEST_F(UtestDavinciModel, davinci_init_success) {
     ProfilingProperties::Instance().is_load_profiling_ = false;
   }
 
-  EXPECT_EQ(setenv(kEnvGeuseStaticMemory, "1", true), 0);
+  EXPECT_EQ(setenv(kEnvGeuseStaticMemory.c_str(), "1", true), 0);
   {
     // Scene 2: Special env.
     DavinciModel model(0, nullptr);
@@ -905,7 +905,7 @@ TEST_F(UtestDavinciModel, davinci_init_success) {
     EXPECT_EQ(outputs.size(), 1);
     ProfilingProperties::Instance().is_load_profiling_ = false;
   }
-  EXPECT_EQ(unsetenv(kEnvGeuseStaticMemory), 0);
+  EXPECT_EQ(unsetenv(kEnvGeuseStaticMemory.c_str()), 0);
 
   {
     // Scene 3: MDC Queue
@@ -4175,7 +4175,7 @@ TEST_F(UtestDavinciModel, save_profile_task_info_mix) {
   uint32_t op_impl_mode = 0x40;
   uint32_t task_ratio = 2;
   (void)AttrUtils::SetInt(op_desc, "_op_impl_mode_enum", op_impl_mode);
-  (void)AttrUtils::SetStr(op_desc, ATTR_NAME_CUBE_VECTOR_CORE_TYPE, "MIX");
+  (void)AttrUtils::SetBool(op_desc, "_is_fftsplus_task", true);
   (void)AttrUtils::SetInt(op_desc, "_task_ratio", task_ratio);
 
   // task 0, core type MIX_AIC

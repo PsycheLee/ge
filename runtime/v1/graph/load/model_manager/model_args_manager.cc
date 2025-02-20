@@ -201,7 +201,7 @@ uint32_t AlignDown(uint32_t num1, uint32_t num2)
 Status GetPlatformVectorNum(uint32_t &vec_core_num) {
   fe::PlatFormInfos platform_infos;
   fe::OptionalInfos optional_info;
-  GE_ASSERT_TRUE(fe::PlatformInfoManager::Instance().GetPlatformInfoWithOutSocVersion(platform_infos, optional_info) ==
+  GE_ASSERT_TRUE(fe::PlatformInfoManager::GeInstance().GetPlatformInfoWithOutSocVersion(platform_infos, optional_info) ==
                  SUCCESS, "Get platform failed.");
   platform_infos.SetCoreNumByCoreType(kCoreTypeAIV);
   vec_core_num = platform_infos.GetCoreNum();

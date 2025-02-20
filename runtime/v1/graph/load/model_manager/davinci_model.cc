@@ -105,6 +105,7 @@ const std::string kPurpose("feature map,used for op input and output");
 const std::string kCoreTypeMix = "MIX";
 const std::string kAttrTaskRatio = "_task_ratio";
 const std::string kAttrIsAiv = "_mix_is_aiv";
+const std::string kAttrIsFFTSTask = "_is_fftsplus_task";  // fftsplus task
 
 const char *GetModelProfStageStr(ModelProfStage stage_name) {
   if (stage_name > kMdlProfStageNameEnd) {
@@ -187,7 +188,8 @@ MsprofGeTaskType GetProfilingTaskType(const OpDescPtr &op_desc, const domi::Task
     return MSPROF_GE_TASK_TYPE_AIV;
   }
 
-  if (core_type == kCoreTypeMix) {
+  bool is_fftsplus_task = false;
+  if ((AttrUtils::GetBool(op_desc, kAttrIsFFTSTask, is_fftsplus_task) && is_fftsplus_task)) {
     bool is_mix_aiv = false;
     (void)AttrUtils::GetBool(op_desc, kAttrIsAiv, is_mix_aiv);
     return is_mix_aiv ? MSPROF_GE_TASK_TYPE_MIX_AIV : MSPROF_GE_TASK_TYPE_MIX_AIC;
@@ -4904,7 +4906,8 @@ void DavinciModel::SaveProfilingTaskDescInfo(const OpDescPtr &op_desc, const Tas
   }
 
   // mix op, report context_id to 0
-  if (core_type == kCoreTypeMix) {
+  bool is_fftsplus_task = false;
+  if ((AttrUtils::GetBool(op_desc, kAttrIsFFTSTask, is_fftsplus_task) && is_fftsplus_task)) {
     gert::GlobalProfilingWrapper::BuildContextIdInfo(prof_api.end_time, {0}, op_desc->GetName(), context_id_infos_);
   }
 
@@ -5067,10 +5070,10 @@ uint32_t DavinciModel::GetBlockDim(const rtModelTaskType_t type, const domi::Tas
   }
 
   // mix op
-  std::string core_type;
   uint32_t task_ratio = 0;
-  if (AttrUtils::GetStr(op_desc, ATTR_NAME_CUBE_VECTOR_CORE_TYPE, core_type) && (core_type == kCoreTypeMix) &&
-      AttrUtils::GetInt(op_desc, kAttrTaskRatio, task_ratio)) {
+  bool is_fftsplus_task = false;
+  if ((AttrUtils::GetBool(op_desc, kAttrIsFFTSTask, is_fftsplus_task) && is_fftsplus_task &&
+       AttrUtils::GetInt(op_desc, kAttrTaskRatio, task_ratio))) {
     GELOGI("Op %s is mix, kernel type: %d, block dim: %u, task ratio: %u", op_desc->GetName().c_str(),
            static_cast<uint32_t>(kernel_type), block_dim, task_ratio);
     // 针对mix算子，低16位为主加速器blockdim，高16位为从加速器的ratio值，由工具解析

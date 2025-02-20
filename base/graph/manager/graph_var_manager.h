@@ -41,14 +41,14 @@ constexpr uint64_t kUseMaxMemorySize = kGraphMemoryManagerMallocMaxSize + kMemor
 constexpr uint64_t kGraphMemoryBuffer = 34359738368U; // 32UL * 1024UL * 1024UL * 1024UL;
 constexpr uint64_t kMaxMemorySize = 274877906944U; // 256UL * 1024UL * 1024UL * 1024UL;
 constexpr uint64_t kVarMemoryLogicBase = 137438953472U; // 128UL * 1024UL * 1024UL * 1024UL;
-constexpr char_t kEnvGeuseStaticMemory[] = "GE_USE_STATIC_MEMORY";
+const std::string kEnvGeuseStaticMemory = "GE_USE_STATIC_MEMORY";
 constexpr uint64_t kSessionMemAlignSize = 512U;
 constexpr size_t kSessionMemAlignUnit = 2U;
 constexpr float64_t kGraphMemoryManagerMallocRatio = 26.0 / 32.0;
 constexpr float64_t kVarMemoryManagerMallocRatio = 5.0 / 32.0;
 constexpr float64_t kMaxMemorySizeRatio = (26.0 + 5.0) / 32.0;
 constexpr uint32_t kDefaultDeviceId = 0U;
-constexpr char_t kFeatureMemoryKey[] = "0_f";
+
 const std::string  kExtendSizeType = "2";
 const std::string  kStaticMemory = "1";
 const std::string  kDynamicExpandable = "3";
@@ -355,11 +355,11 @@ class VarManager {
   static bool IsGeUseExtendSizeMemory(bool dynamic_graph = false) {
     std::string static_memory_policy;
     (void)GetThreadLocalContext().GetOption(STATIC_MEMORY_POLICY, static_memory_policy);
-    constexpr size_t ENV_VALUE_LEN = 10U;
-    char_t static_mem_env[ENV_VALUE_LEN] = {};
-    const INT32 res = mmGetEnv(&kEnvGeuseStaticMemory[0U], &static_mem_env[0U], static_cast<uint32_t>(ENV_VALUE_LEN));
+    constexpr uint32_t ENV_VALUE_LEN = 10U;
+    char_t static_mem_env[static_cast<size_t>(ENV_VALUE_LEN)] = {};
+    const INT32 res = mmGetEnv(kEnvGeuseStaticMemory.c_str(), &static_mem_env[0U], ENV_VALUE_LEN);
     if (res == EN_OK) {
-      GELOGI("%s is set to %s", &kEnvGeuseStaticMemory[0U], &static_mem_env[0U]);
+      GELOGI("%s is set to %s", kEnvGeuseStaticMemory.c_str(), &static_mem_env[0U]);
     }
 
     const bool static_use_extend = (&static_mem_env[0U] == kStaticMemory) || (&static_mem_env[0U] == kExtendSizeType)

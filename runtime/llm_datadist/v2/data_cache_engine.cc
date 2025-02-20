@@ -129,7 +129,7 @@ ge::Status DataCacheEngine::PullCache(int64_t cache_id, const CacheKey &cache_ke
   TemporaryRtContext with_context(rt_context_);
   GE_CHK_BOOL_RET_STATUS(entity->CheckEntityInfo(), ge::LLM_NOT_YET_LINK,
                          "pull cache must wait until the query_register_mem_status return ok");
-  GE_MAKE_GUARD(stream, [this]() -> void {
+  GE_DISMISSABLE_GUARD(abort_stream, [this]() -> void {
     GE_CHK_RT(rtStreamAbort(req_stream_));
   });
   if (access_remote_cache_) {
@@ -139,17 +139,22 @@ ge::Status DataCacheEngine::PullCache(int64_t cache_id, const CacheKey &cache_ke
            "pull_size = %ld, local_block_cnt = %zu, remote_block_cnt = %zu",
            cache_id, cache_entry.cache_addrs.size(), cache_entry.stride,
            pull_cache_param.size, pull_cache_param.decoder_blocks.size(), pull_cache_param.prompt_blocks.size());
+    GE_DISMISS_GUARD(abort_stream);
     return ge::SUCCESS;
   }
   entity->ClearResponseFlags();
   if (cache_entry.placement == CachePlacement::HOST) {
     D2HDataTransferClient client(*entity, req_stream_);
-    return client.PullCache(cache_entry, cache_key, pull_cache_param, sync_cache_timeout_);
+    GE_CHK_STATUS_RET(client.PullCache(cache_entry, cache_key, pull_cache_param, sync_cache_timeout_),
+                      "Failed to pull kv from remote cluster:%lu", cache_key.prompt_cluster_id);
+    GE_DISMISS_GUARD(abort_stream);
+    return ge::SUCCESS;
   }
 
   DataTransferClient client(*entity, req_stream_);
   GE_CHK_STATUS_RET(client.PullCache(cache_entry, cache_key, pull_cache_param, sync_cache_timeout_),
                     "Failed to pull kv from remote cluster:%lu", cache_key.prompt_cluster_id);
+  GE_DISMISS_GUARD(abort_stream);
   return ge::SUCCESS;
 }
 

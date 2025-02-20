@@ -89,6 +89,9 @@ class ProcessPointLoader {
   static Status CheckBufConfigIsValid(const std::vector<CompileConfigJson::BufCfg> &user_buf_cfg);
 
   static Status SetDataFlowScope(const OpDescPtr &flow_func_desc, const std::string &data_flow_scope);
+
+  static Status SetDataFlowInvokedScopes(const OpDescPtr &flow_func_desc,
+                                         const std::vector<std::string> &invoked_scopes);
 };
 }  // namespace ge
 #endif

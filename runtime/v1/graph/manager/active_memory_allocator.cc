@@ -234,8 +234,9 @@ Status ActiveMemoryAllocator::MallocPhysicalMemory(const std::string &purpose,
   size_t malloced_size = 0U;
   size_t reuse_size = 0U;
   for (const auto &addr : active_memorys) {
-    GE_ASSERT_SUCCESS(expandable_memory_allocator_.GetPyhsicalMemoryAllocator().MallocPhysicalMemory(purpose,
-        addr.first, addr.second, reuse_size));
+    const Status ret = expandable_memory_allocator_.GetPyhsicalMemoryAllocator().MallocPhysicalMemory(purpose,
+        addr.first, addr.second, reuse_size);
+    GE_ASSERT_SUCCESS(ret, "ret = %u.", ret);
     malloced_size += addr.second;
   }
   GELOGI("ActiveMemoryAllocator::MallocPhysicalMemory memory_size:%zu device_id = %u memory_type = %u",
