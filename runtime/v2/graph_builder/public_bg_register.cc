@@ -15,7 +15,8 @@ namespace bg {
 class PublicBgRegister {
  public:
   PublicBgRegister() {
-    GenerateExeGraph::AddBuilderImplement({InferStorageShape, AllocOutputMemory, CalcTensorSize});
+    // InferStorageShapeWithoutGlobalData待废弃，等待HCCL适配InferStorageShape后移除
+    GenerateExeGraph::AddBuilderImplement({InferStorageShapeWithoutGlobalData, AllocOutputMemory, CalcTensorSize, InferStorageShape});
   }
 };
 
