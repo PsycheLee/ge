@@ -146,7 +146,7 @@ Status GetModelDescInfoFromMem(const ModelData *modelData, ModelInOutInfo *info)
     return ret;
   }
   InitModelInOutInfo(info);
-  ret = ParseModelIoDescInfo(partition.data, partition.size, info);
+  ret = ParseModelIoDescInfo(modelData, partition.data, partition.size, info);
   if (modelData->flag == NEED_READ_FROM_FD) {
     mmFree(partition.data);
     partition.data = NULL;

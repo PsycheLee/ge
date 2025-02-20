@@ -61,6 +61,11 @@ static void FreeModelDescMem(GeModelDesc *modelDesc) {
     modelDesc->part.modelDescPtr = NULL;
   }
 
+  if ((modelDesc->innerPtrState & INNER_FIFO_PTR) != 0) {
+    (void)rtFree(modelDesc->part.fifoPtr);
+    modelDesc->part.fifoPtr = NULL;
+  }
+
   DeInitModelInOutInfo(&modelDesc->ioInfo);
   if (modelDesc->modelDbgHandle != NULL) {
     DataFreeLoadDumpInfo(modelDesc->modelDbgHandle);
