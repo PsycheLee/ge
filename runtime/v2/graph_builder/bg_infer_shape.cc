@@ -188,8 +188,8 @@ std::vector<ValueHolderPtr> InferStorageShape(const ge::NodePtr &node, const std
   return BuildInferShapeGraph(node, input_shapes, global_data);
 }
 
-std::vector<ValueHolderPtr> InferStorageShape(const ge::NodePtr &node,
-                                              const std::vector<ValueHolderPtr> &input_shapes) {
+std::vector<ValueHolderPtr> InferStorageShapeWithoutGlobalData(const ge::NodePtr &node,
+                                                               const std::vector<ValueHolderPtr> &input_shapes) {
   if (node == nullptr) {
     return {};
   }

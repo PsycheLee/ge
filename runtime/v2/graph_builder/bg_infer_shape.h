@@ -16,7 +16,8 @@
 
 namespace gert {
 namespace bg {
-std::vector<ValueHolderPtr> InferStorageShape(const ge::NodePtr &node, const std::vector<ValueHolderPtr> &input_shapes);
+std::vector<ValueHolderPtr> InferStorageShapeWithoutGlobalData(const ge::NodePtr &node,
+                                                               const std::vector<ValueHolderPtr> &input_shapes);
 // 为了减少执行图中const节点构造，构图新提供了一个infershape接口，新增一个global_data作为入参，接口的作用用于：
 // 减少执行图时const节点的构造，对于infershape而言，一个optype对应一个infershape.
 // 例如未使用新接口的场景下，一个node在lowering infershape时会产生一个Const(op_type) + FindInferShapeFunc，
