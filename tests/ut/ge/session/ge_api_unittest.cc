@@ -156,7 +156,7 @@ TEST_F(UtestGeApi, run_graph_with_stream) {
   auto ret = session.RunGraphWithStreamAsync(10, nullptr, inputs, outputs);
   ASSERT_NE(ret, SUCCESS);
   InnerSession inner_session(1, options);
-  inner_session.init_flag_ = true;
+  inner_session.is_initialized_ = true;
   ret = inner_session.RunGraphWithStreamAsync(10, nullptr, inputs, outputs);
   ASSERT_NE(ret, SUCCESS);
 }
@@ -204,7 +204,7 @@ TEST_F(UtestGeApi, execute_graph_with_stream) {
   ASSERT_NE(ret, SUCCESS);
   EXPECT_EQ(GEInitialize(options), SUCCESS);
   InnerSession inner_session(1, options);
-  inner_session.init_flag_ = true;
+  inner_session.is_initialized_ = true;
   ret = inner_session.ExecuteGraphWithStreamAsync(10, nullptr, inputs, outputs);
   ASSERT_NE(ret, SUCCESS);
 }
