@@ -19,12 +19,10 @@ ExecTask::ExecTask(size_t task_id, ExecTaskType type, Node *kernel) : task_id_(t
 }
 
 void ExecTask::Dump() const {
-  size_t schedule_count = 0U;
   auto first_node = task_node_list_.front();
   auto extend = reinterpret_cast<const ExtendedKernelContext *>(&first_node->context);
   GELOGI("task_id: %ld  op node name: %s, type: %s\n", task_id_, extend->GetNodeName(), ExecTaskType_ToString(type_));
   for (auto &node : task_node_list_) {
-    schedule_count++;
     auto kernel_context = reinterpret_cast<const ExtendedKernelContext *>(&node->context);
     GELOGI("kernel name: %s [%ld] ", kernel_context->GetKernelType(), node->node_id);
   }
