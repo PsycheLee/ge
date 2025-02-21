@@ -111,7 +111,9 @@ set(COMPILER_DATA_FLOW_SRC_LIST
     "pne/data_flow_graph/inner_pp.cc"
     "pne/data_flow_graph/model_pp.cc"
 )
-
+file(GLOB_RECURSE SYMBOL_SHAPE_INFER_FUNCS_SRCS CONFIGURE_DEPENDS
+    "graph/optimize/symbolic/infer_symbolic_shape/*.cc"
+)
 file(GLOB_RECURSE MEM_CHECK_FUNCS_SRCS CONFIGURE_DEPENDS "graph/optimize/mem_layout_conflict_optimize/checker/funcs/*.cc" )
 set(COMPILER_SRC_LIST
     "analyzer/analyzer.cc"
@@ -322,6 +324,7 @@ set(COMPILER_SRC_LIST
     "graph/optimize/mem_layout_conflict_optimize/checker/check_register.cc"
     "graph/optimize/mem_layout_conflict_optimize/checker/checker_log.cc"
     "graph/optimize/mem_layout_conflict_optimize/checker/control_node_subgraph_conflict_solve.cc"
+    "${SYMBOL_SHAPE_INFER_FUNCS_SRCS}"
     "${MEM_CHECK_FUNCS_SRCS}"
     "graph/preprocess/graph_prepare.cc"
     "graph/preprocess/insert_op/aipp_op.cc"
@@ -486,6 +489,7 @@ target_link_libraries(ge_compiler
         error_manager
         slog
         runtime
+        symbolic_expr
         -Wl,--as-needed
         json
         -lrt

@@ -235,7 +235,7 @@ class AICoreLoweringST : public testing::Test {
     GertRuntimeStub stub;
     // todo 当前没有Op的打桩方法，暂时强改注册中心里面的Tiling函数了
     //    auto tiling_fun = OpImplRegistry::GetInstance().CreateOrGetOpImpl("Add").tiling;
-    auto op_impl = const_cast<OpImplKernelRegistry::OpImplFunctions *>(
+    auto op_impl = const_cast<OpImplKernelRegistry::OpImplFunctionsV2 *>(
         DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry()->GetOpImpl("Add"));
     auto tiling_fun = op_impl->tiling;
     if (tiling_type == TilingType::kV4Tiling) {
@@ -337,7 +337,7 @@ class AICoreLoweringST : public testing::Test {
     GertRuntimeStub stub;
     // todo 当前没有Op的打桩方法，暂时强改注册中心里面的Tiling函数了
     //    auto tiling_fun = OpImplRegistry::GetInstance().CreateOrGetOpImpl("Add").tiling;
-    auto op_impl = const_cast<OpImplKernelRegistry::OpImplFunctions *>(
+    auto op_impl = const_cast<OpImplKernelRegistry::OpImplFunctionsV2 *>(
         DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry()->GetOpImpl("Add"));
     auto tiling_fun = op_impl->tiling;
     if (tiling_type == TilingType::kV4Tiling) {
@@ -423,7 +423,7 @@ class AICoreLoweringST : public testing::Test {
     auto root_model = GeModelBuilder(graph).BuildGeRootModel();
   auto global_data = GlobalDataFaker(root_model).FakeWithoutHandleAiCore("Add", false).Build();
     ASSERT_NE(graph, nullptr);
-    auto op_impl = const_cast<OpImplKernelRegistry::OpImplFunctions *>(
+    auto op_impl = const_cast<OpImplKernelRegistry::OpImplFunctionsV2 *>(
         DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry()->GetOpImpl("Add"));
     auto infer_func = op_impl->infer_shape;
     if (sup_empty) {
@@ -507,7 +507,7 @@ class AICoreLoweringST : public testing::Test {
 
     // todo 当前没有Op的打桩方法，暂时强改注册中心里面的Tiling函数了
     //    auto tiling_fun = OpImplRegistry::GetInstance().CreateOrGetOpImpl("Add").tiling;
-    auto op_impl = const_cast<OpImplKernelRegistry::OpImplFunctions *>(
+    auto op_impl = const_cast<OpImplKernelRegistry::OpImplFunctionsV2 *>(
         DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry()->GetOpImpl("Add"));
     ASSERT_NE(op_impl, nullptr);
     auto tiling_fun = op_impl->tiling;

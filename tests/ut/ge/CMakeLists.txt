@@ -238,6 +238,9 @@ set(DATA_FLOW_GRAPH_SRC_FILES
 set(COMPILER_LINKED_PROTO_SRCS
     "${CMAKE_BINARY_DIR}/proto/ge/proto/optimizer_priority.pb.cc"
 )
+file(GLOB_RECURSE SYMBOL_SHAPE_INFER_STATIC_FUNCS_SRCS CONFIGURE_DEPENDS
+    "${AIR_CODE_DIR}/compiler/graph/optimize/symbolic/infer_symbolic_shape/*.cc"
+)
 
 set(COMPILER_COMMON_SRC_FILES
     "${AIR_CODE_DIR}/compiler/analyzer/analyzer.cc"
@@ -393,6 +396,7 @@ set(COMPILER_COMMON_SRC_FILES
     "${AIR_CODE_DIR}/compiler/pne/partition/graph_deployment_optimizer_impl.cc"
     "${AIR_CODE_DIR}/compiler/pne/partition/shard_graph_generator.cc"
     "${AIR_CODE_DIR}/compiler/pne/partition/graph_slice_partitioner.cc"
+    "${SYMBOL_SHAPE_INFER_STATIC_FUNCS_SRCS}"
     "${UDF_PROTO_SRCS}"
     "${DATA_FLOW_GRAPH_SRC_FILES}"
     "${COMPILER_LINKED_PROTO_SRCS}"
@@ -1256,7 +1260,7 @@ set(DATA_FLOW_GRAPH_TEST_FILES
     "pne/data_flow_graph/inner_pp_unittest.cc"
     "pne/data_flow_graph/model_pp_unittest.cc"
 )
-
+file(GLOB_RECURSE SYMBOL_SHAPE_INFER_FUNCS_TEST_SRCS CONFIGURE_DEPENDS "graph/optimize/symbolic/*.cc")
 set(MULTI_PARTS_TEST_FILES
     "${AIR_CODE_DIR}/tests/ut/ge/test_tools_task_info.cc"
     "pne/partition/reshard_task_handler_unittest.cc" # 这俩UT会受到其他UT里注册的infer func的影响，先放前面
@@ -1377,6 +1381,7 @@ set(MULTI_PARTS_TEST_FILES
     "pne/partition/parallel_partition/node_deployer_unittest.cc"
     "${UDF_COMPILER_TEST_FILES}"
     "${DATA_FLOW_GRAPH_TEST_FILES}"
+    "${SYMBOL_SHAPE_INFER_FUNCS_TEST_SRCS}"
     "common/error_tracking_unittest.cc")
 
 set(GE_OPT_INFO_TEST_FILES
@@ -1836,7 +1841,7 @@ target_link_libraries(ut_libge_multiparts_utest
     metadef_headers
     ${AIR_COMMON_LINK_OPTION}
     -Wl,--whole-archive
-    ge_davinci_model ge_build_common ge_prepare_common ge_single_op ge_pass_common ge_ut_common_format ge_ut_common
+    ge_davinci_model eager_graph_builder ge_build_common ge_prepare_common ge_single_op ge_pass_common ge_ut_common_format ge_ut_common
     -Wl,--no-whole-archive
     ge_running_env ge_runtime_stub gert_op_impl GTest::gtest GTest::gtest_main GTest::gmock GTest::gmock_main ${COMMON_SHARED_LIBRARIES} -lrt -ldl -lgcov
 )
