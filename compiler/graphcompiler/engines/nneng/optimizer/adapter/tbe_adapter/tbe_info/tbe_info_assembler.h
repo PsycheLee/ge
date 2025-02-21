@@ -74,6 +74,8 @@ class TbeInfoAssembler {
   Status AssembleTbeInfo(ge::Node *node, const OpKernelInfoPtr &op_kernel_info_ptr, te::TbeOpInfo &tbe_op_info,
                          const string &engine_name);
 
+  Status AssembleAutoFuseTbeInfo(ge::Node *node, te::TbeOpInfo &tbe_op_info);
+
   /*
    *  @ingroup fe
    *  @brief   set Attrs to tbe_op_info
@@ -125,6 +127,9 @@ class TbeInfoAssembler {
    */
   Status FeedInputsToTbeOpInfo(const ge::Node *node, IndexNameMap &input_idx_name_map,
                                OpKernelInfoPtr op_kernel_info_ptr, te::TbeOpInfo &op_info) const;
+
+  Status FeedAutoFuseInoutputsToTbeOpInfo(const ge::Node *node, const bool is_input,
+                                         te::TbeOpInfo &tbe_op_info) const;
 
   /*
    *  @ingroup fe

@@ -1813,7 +1813,7 @@ Status FEGraphOptimizer::OptimizeGraphForTiling(ge::ComputeGraph& graph) const {
   }
   FE_TIMECOST_END(OptimizeGraphForTiling, "RecoverIrDefinitions");
   for (auto &node : graph.GetAllNodes()) {
-    if (!IsStaticReuseBinaryOp(node)) {
+    if (!IsStaticOrAutoFuseReuseBinaryOp(node)) {
       FE_LOGD("Node:%s is not reuse op.", node->GetName().c_str());
       continue;
     }

@@ -25,6 +25,7 @@
 #include "graph/utils/attr_utils.h"
 #include "graph/utils/op_desc_utils.h"
 #include "graph/utils/tensor_utils.h"
+#include "graph/utils/op_type_utils.h"
 #include "common/fe_inner_attr_define.h"
 #include "framework/common/ge_types.h"
 #include "register/graph_optimizer/fusion_common/unknown_shape_utils.h"
@@ -441,6 +442,10 @@ Status OpFormatDtypeJudge::SetDtypeAndFormatByPrecisionMode(ge::NodePtr node_ptr
   // 1. get the op_kernel_info_ptr
   const string &op_name = op_desc_ptr->GetName();
   const string &op_type = op_desc_ptr->GetType();
+  if (ge::OpTypeUtils::IsAutofuseNode(op_desc_ptr)) {
+    FE_LOGD("Check auto fuse node %s success.", op_name.c_str());
+    return SUCCESS;
+  }
   OpKernelInfoPtr op_kernel_info_ptr =
           OpsKernelManager::Instance(engine_name_).GetOpKernelInfoByOpType(imply_type_str, op_desc_ptr->GetType());
   FE_CHECK_NOTNULL(op_kernel_info_ptr);

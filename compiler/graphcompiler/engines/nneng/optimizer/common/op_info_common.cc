@@ -26,6 +26,7 @@
 #include "graph/utils/op_desc_utils.h"
 #include "register/graph_optimizer/fusion_common/unknown_shape_utils.h"
 #include "ops_store/ops_kernel_manager.h"
+#include "graph/utils/op_type_utils.h"
 
 namespace fe {
 std::mutex run_info_map_mutex;
@@ -1134,10 +1135,14 @@ bool IsAtomicStaticReuseBinaryOp(const ge::NodePtr &node) {
   return false;
 }
 
-bool IsStaticReuseBinaryOp(const ge::NodePtr &node) {
+bool IsStaticOrAutoFuseReuseBinaryOp(const ge::NodePtr &node) {
   auto op_desc = node->GetOpDesc();
   if (op_desc == nullptr) {
     return false;
+  }
+  if (ge::OpTypeUtils::IsAutofuseNode(op_desc)) {
+    FE_LOGD("Op[name:%s] is auto fused node.", op_desc->GetName().c_str());
+    return true;
   }
   if (UnknownShapeUtils::IsUnknownShapeOp(*op_desc)) {
     return false;
