@@ -31,7 +31,7 @@ function(do_add_codegen_e2e_st_test)
                           ${ATT_SO_NAME}
                           autofuse_backend
                           e2e_com
-                          expression
+                          symbolic_expr
                           error_manager
                           nlohmann_json
                           GTest::gtest

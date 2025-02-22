@@ -22,24 +22,24 @@ void LoadAbsStore_BeforeAutofuse(ge::AscGraph &graph) {
   x.attr.sched.exec_order = 0;
   x.attr.sched.axis = {z0.id, z1.id, z2.id};
   x.y.dtype = ge::DT_FLOAT16;
-  x.y.axis = {z0.id, z1.id, z2.id};
+  *(x.y.axis) = {z0.id, z1.id, z2.id};
 
   Load load("load");
   graph.AddNode(load);
   load.x = x.y;
   load.attr.sched.exec_order = 1;
   load.attr.sched.axis = {z0.id, z1.id, z2.id};
-  load.y.axis = {z0.id, z1.id, z2.id};
-  load.y.repeats = {s0, s1, s2};
-  load.y.strides = {s1*s2, s2, One};
+  *load.y.axis = {z0.id, z1.id, z2.id};
+  *load.y.repeats = {s0, s1, s2};
+  *load.y.strides = {s1*s2, s2, One};
 
   ge::ascir_op::Abs abs("abs");
   graph.AddNode(abs);
   abs.x = load.y;
   abs.attr.sched.exec_order = 2;
   abs.attr.sched.axis = {z0.id, z1.id, z2.id};
-  abs.y.repeats = {s0, s1, s2};
-  abs.y.strides = {s1*s2, s2, One};
+  *abs.y.repeats = {s0, s1, s2};
+  *abs.y.strides = {s1*s2, s2, One};
 
   Store store("store");
   graph.AddNode(store);
@@ -47,9 +47,9 @@ void LoadAbsStore_BeforeAutofuse(ge::AscGraph &graph) {
   store.attr.sched.exec_order = 3;
   store.attr.sched.axis = {z0.id, z1.id, z2.id};
   store.y.dtype = ge::DT_FLOAT16;
-  store.y.axis = {z0.id, z1.id, z2.id};
-  store.y.repeats = {s0, s1, s2};
-  store.y.strides = {s1*s2, s2, One};
+  *store.y.axis = {z0.id, z1.id, z2.id};
+  *store.y.repeats = {s0, s1, s2};
+  *store.y.strides = {s1*s2, s2, One};
 
   Output y("y");
   graph.AddNode(y);
@@ -57,7 +57,7 @@ void LoadAbsStore_BeforeAutofuse(ge::AscGraph &graph) {
   y.attr.sched.exec_order = 4;
   y.attr.sched.axis = {z0.id, z1.id, z2.id};
   y.y.dtype = ge::DT_FLOAT16;
-  y.y.axis = {z0.id, z1.id, z2.id};
+  *y.y.axis = {z0.id, z1.id, z2.id};
 }
 
 void LoadAbsStore_BeforeAutofuse_z0_SplitTo_z0TBz0Tbz0t(ge::AscGraph &graph) {
@@ -71,16 +71,16 @@ void LoadAbsStore_BeforeAutofuse_z0_SplitTo_z0TBz0Tbz0t(ge::AscGraph &graph) {
   x.attr.sched.exec_order = 0;
   x.attr.sched.axis = {z0.id, z1.id};
   x.y.dtype = ge::DT_FLOAT16;
-  x.y.axis = {z0.id, z1.id};
+  *x.y.axis = {z0.id, z1.id};
 
   Load load("load");
   graph.AddNode(load);
   load.x = x.y;
   load.attr.sched.exec_order = 1;
   load.attr.sched.axis = {z0.id, z1.id};
-  load.y.axis = {z0.id, z1.id};
-  load.y.repeats = {s0, s1};
-  load.y.strides = {s1, One};
+  *load.y.axis = {z0.id, z1.id};
+  *load.y.repeats = {s0, s1};
+  *load.y.strides = {s1, One};
 
   ge::ascir_op::Abs abs("abs");
   graph.AddNode(abs);
@@ -94,9 +94,9 @@ void LoadAbsStore_BeforeAutofuse_z0_SplitTo_z0TBz0Tbz0t(ge::AscGraph &graph) {
   store.attr.sched.exec_order = 3;
   store.attr.sched.axis = {z0.id, z1.id};
   store.y.dtype = ge::DT_FLOAT16;
-  store.y.axis = {z0.id, z1.id};
-  store.y.repeats = {s0, s1};
-  store.y.strides = {s1, One};
+  *store.y.axis = {z0.id, z1.id};
+  *store.y.repeats = {s0, s1};
+  *store.y.strides = {s1, One};
 
   Output y("y");
   graph.AddNode(y);
@@ -104,52 +104,52 @@ void LoadAbsStore_BeforeAutofuse_z0_SplitTo_z0TBz0Tbz0t(ge::AscGraph &graph) {
   y.attr.sched.exec_order = 4;
   y.attr.sched.axis = {z0.id, z1.id};
   y.y.dtype = ge::DT_FLOAT16;
-  y.y.axis = {z0.id, z1.id};
+  *y.y.axis = {z0.id, z1.id};
 }
 
 void LoadAbsStore_AfterInferOutput(ge::AscGraph &graph) {
   auto x = graph.FindNode("x");
-  x->attr.hint.compute_type = ComputeType::COMPUTE_DATA;
+  x->attr.api.compute_type = ComputeType::kComputeInvalid; // ComputeType::COMPUTE_DATA;
 
   auto load = graph.FindNode("load");
-  load->outputs[0].dtype = ge::DT_FLOAT16;
-  load->attr.hint.compute_type = ComputeType::COMPUTE_LOAD;
+  load->outputs[0].attr.dtype = ge::DT_FLOAT16;
+  load->attr.api.compute_type = ComputeType::kComputeLoad;
 
   auto abs = graph.FindNode("abs");
-  abs->outputs[0].dtype =(ge::DataType)load->outputs[0].dtype;
-  abs->outputs[0].axis = load->outputs[0].axis;
-  abs->outputs[0].repeats = load->outputs[0].repeats;
-  abs->outputs[0].strides = load->outputs[0].strides;
-  abs->attr.hint.compute_type = ComputeType::COMPUTE_ELEWISE;
+  abs->outputs[0].attr.dtype =(ge::DataType)load->outputs[0].attr.dtype;
+  abs->outputs[0].attr.axis = load->outputs[0].attr.axis;
+  abs->outputs[0].attr.repeats = load->outputs[0].attr.repeats;
+  abs->outputs[0].attr.strides = load->outputs[0].attr.strides;
+  abs->attr.api.compute_type = ComputeType::kComputeElewise;
 
   auto store = graph.FindNode("store");
-  store->outputs[0].dtype = (ge::DataType)abs->outputs[0].dtype;
-  store->attr.hint.compute_type = ComputeType::COMPUTE_STORE;
+  store->outputs[0].attr.dtype = (ge::DataType)abs->outputs[0].attr.dtype;
+  store->attr.api.compute_type = ComputeType::kComputeStore;
 
   auto y = graph.FindNode("y");
-  y->attr.hint.compute_type = ComputeType::COMPUTE_DATA;
+  y->attr.api.compute_type = ComputeType::kComputeInvalid;
 }
 
 void LoadAbsStore_AfterGetApiInfo(ge::AscGraph &graph) {
   auto x = graph.FindNode("x");
-  x->attr.api.type = ApiType::API_TYPE_BUFFER;
-  x->attr.api.unit = ComputeUnit::UNIT_NONE;
+  x->attr.api.type = ApiType::kAPITypeBuffer;
+  x->attr.api.unit = ComputeUnit::kUnitNone;
 
   auto load = graph.FindNode("load");
-  load->attr.api.type = ApiType::API_TYPE_COMPUTE;
-  load->attr.api.unit = ComputeUnit::UNIT_MTE2;
+  load->attr.api.type = ApiType::kAPITypeCompute;
+  load->attr.api.unit = ComputeUnit::kUnitMTE2;
 
   auto abs = graph.FindNode("abs");
-  abs->attr.api.type = ApiType::API_TYPE_COMPUTE;
-  abs->attr.api.unit = ComputeUnit::UNIT_VECTOR;
+  abs->attr.api.type = ApiType::kAPITypeCompute;
+  abs->attr.api.unit = ComputeUnit::kUnitVector;
 
   auto store = graph.FindNode("store");
-  store->attr.api.type = ApiType::API_TYPE_COMPUTE;
-  store->attr.api.unit = ComputeUnit::UNIT_MTE2;
+  store->attr.api.type = ApiType::kAPITypeCompute;
+  store->attr.api.unit = ComputeUnit::kUnitMTE2;
 
   auto y = graph.FindNode("y");
-  y->attr.api.type = ApiType::API_TYPE_BUFFER;
-  y->attr.api.unit = ComputeUnit::UNIT_NONE;
+  y->attr.api.type = ApiType::kAPITypeBuffer;
+  y->attr.api.unit = ComputeUnit::kUnitNone;
 }
 
 void LoadAbsStore_AfterScheduler(ge::AscGraph &graph) {
@@ -173,24 +173,24 @@ void LoadAbsStore_AfterScheduler(ge::AscGraph &graph) {
   graph.ApplySchedAxisMerge(load, block_axis->id);
   graph.ApplySplit(load, z0B->id, z0b->id);
   load->attr.sched.loop_axis = z0b->id;
-  load->outputs[0].vectorized_axis = vectorized_axis;
-  load->outputs[0].vectorized_strides = vectorized_strides;
+  load->outputs[0].attr.vectorized_axis = vectorized_axis;
+  load->outputs[0].attr.vectorized_strides = vectorized_strides;
 
   auto abs = graph.FindNode("abs");
   graph.ApplySplit(abs, z1T->id, z1t->id);
   graph.ApplySchedAxisMerge(abs, block_axis->id);
   graph.ApplySplit(abs, z0B->id, z0b->id);
   abs->attr.sched.loop_axis = z0b->id;
-  abs->outputs[0].vectorized_axis = vectorized_axis;
-  abs->outputs[0].vectorized_strides = vectorized_strides;
+  abs->outputs[0].attr.vectorized_axis = vectorized_axis;
+  abs->outputs[0].attr.vectorized_strides = vectorized_strides;
 
   auto store = graph.FindNode("store");
   graph.ApplySplit(store, z1T->id, z1t->id);
   graph.ApplySchedAxisMerge(store, block_axis->id);
   graph.ApplySplit(store, z0B->id, z0b->id);
   store->attr.sched.loop_axis = z0b->id;
-  store->outputs[0].vectorized_axis = vectorized_axis;
-  store->outputs[0].vectorized_strides = vectorized_strides;
+  store->outputs[0].attr.vectorized_axis = vectorized_axis;
+  store->outputs[0].attr.vectorized_strides = vectorized_strides;
 }
 
 void LoadAbsStore_AfterScheduler_z0z1z2_splitTo_z0z1TBz0z1Tbz1tz2(ge::AscGraph &graph) {
@@ -217,24 +217,24 @@ void LoadAbsStore_AfterScheduler_z0z1z2_splitTo_z0z1TBz0z1Tbz1tz2(ge::AscGraph &
   graph.ApplySchedAxisMerge(load, block_axis->id, m_axis->from);
   graph.ApplySplit(load, z0B->id, z0b->id);
   load->attr.sched.loop_axis = z0b->id;
-  load->outputs[0].vectorized_axis = vectorized_axis;
-  load->outputs[0].vectorized_strides = vectorized_strides;
+  load->outputs[0].attr.vectorized_axis = vectorized_axis;
+  load->outputs[0].attr.vectorized_strides = vectorized_strides;
 
   auto abs = graph.FindNode("abs");
   graph.ApplySplit(abs, z1T->id, z1t->id);
   graph.ApplySchedAxisMerge(abs, block_axis->id, m_axis->from);
   graph.ApplySplit(abs, z0B->id, z0b->id);
   abs->attr.sched.loop_axis = z0b->id;
-  abs->outputs[0].vectorized_axis = vectorized_axis;
-  abs->outputs[0].vectorized_strides = vectorized_strides;
+  abs->outputs[0].attr.vectorized_axis = vectorized_axis;
+  abs->outputs[0].attr.vectorized_strides = vectorized_strides;
 
   auto store = graph.FindNode("store");
   graph.ApplySplit(store, z1T->id, z1t->id);
   graph.ApplySchedAxisMerge(store, block_axis->id, m_axis->from);
   graph.ApplySplit(store, z0B->id, z0b->id);
   store->attr.sched.loop_axis = z0b->id;
-  store->outputs[0].vectorized_axis = vectorized_axis;
-  store->outputs[0].vectorized_strides = vectorized_strides;
+  store->outputs[0].attr.vectorized_axis = vectorized_axis;
+  store->outputs[0].attr.vectorized_strides = vectorized_strides;
 }
 
 void LoadAbsStore_AfterScheduler_z0_SplitTo_z0TBz0Tbz0t(ge::AscGraph &graph) {
@@ -254,66 +254,66 @@ void LoadAbsStore_AfterScheduler_z0_SplitTo_z0TBz0Tbz0t(ge::AscGraph &graph) {
   graph.ApplySplit(load, z0T->id, z0t->id);
   graph.ApplySplit(load, z0TB->id, z0Tb->id);
   load->attr.sched.loop_axis = z0Tb->id;
-  load->outputs[0].vectorized_axis = vectorized_axis;
-  load->outputs[0].vectorized_strides = vectorized_strides;
+  load->outputs[0].attr.vectorized_axis = vectorized_axis;
+  load->outputs[0].attr.vectorized_strides = vectorized_strides;
 
   auto abs = graph.FindNode("abs");
   graph.ApplySplit(abs, z0T->id, z0t->id);
   graph.ApplySplit(abs, z0TB->id, z0Tb->id);
   abs->attr.sched.loop_axis = z0Tb->id;
-  abs->outputs[0].vectorized_axis = vectorized_axis;
-  abs->outputs[0].vectorized_strides = vectorized_strides;
+  abs->outputs[0].attr.vectorized_axis = vectorized_axis;
+  abs->outputs[0].attr.vectorized_strides = vectorized_strides;
 
   auto store = graph.FindNode("store");
   graph.ApplySplit(store, z0T->id, z0t->id);
   graph.ApplySplit(store, z0TB->id, z0Tb->id);
   store->attr.sched.loop_axis = z0Tb->id;
-  store->outputs[0].vectorized_axis = vectorized_axis;
-  store->outputs[0].vectorized_strides = vectorized_strides;
+  store->outputs[0].attr.vectorized_axis = vectorized_axis;
+  store->outputs[0].attr.vectorized_strides = vectorized_strides;
 }
 
 void LoadAbsStore_AfterQueBufAlloc(ge::AscGraph &graph) {
   auto x = graph.FindNode("x");
-  x->outputs[0].mem.tensor_id = 0;
-  x->outputs[0].mem.alloc_type = AllocType::ALLOC_TYPE_GLOBAL;
-  x->outputs[0].mem.hardware = MemHardware::MEM_HARDWARE_GM;
-  x->outputs[0].mem.position = Position::POSITION_GM;
-  x->outputs[0].buf.id = ge::kIdNone;
-  x->outputs[0].que.id = ge::kIdNone;
-  x->outputs[0].opt.ref_tensor = ge::kIdNone;
-  x->outputs[0].opt.merge_scope = ge::kIdNone;
+  x->outputs[0].attr.mem.tensor_id = 0;
+  x->outputs[0].attr.mem.alloc_type = AllocType::kAllocTypeGlobal;
+  x->outputs[0].attr.mem.hardware = MemHardware::kMemHardwareGM;
+  x->outputs[0].attr.mem.position = Position::kPositionGM;
+  x->outputs[0].attr.buf.id = ge::kIdNone;
+  x->outputs[0].attr.que.id = ge::kIdNone;
+  x->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
+  x->outputs[0].attr.opt.merge_scope = ge::kIdNone;
 
   auto load = graph.FindNode("load");
-  load->outputs[0].mem.tensor_id = 1;
-  load->outputs[0].mem.alloc_type = AllocType::ALLOC_TYPE_QUEUE;
-  load->outputs[0].mem.hardware = MemHardware::MEM_HARDWARE_UB;
-  load->outputs[0].mem.position = Position::POSITION_VECIN;
-  load->outputs[0].buf.id = ge::kIdNone;
-  load->outputs[0].que.id = 0;
-  load->outputs[0].que.depth = 2;
-  load->outputs[0].que.buf_num = 2;
-  load->outputs[0].opt.ref_tensor = ge::kIdNone;
-  load->outputs[0].opt.merge_scope = ge::kIdNone;
+  load->outputs[0].attr.mem.tensor_id = 1;
+  load->outputs[0].attr.mem.alloc_type = AllocType::kAllocTypeQueue;
+  load->outputs[0].attr.mem.hardware = MemHardware::kMemHardwareUB;
+  load->outputs[0].attr.mem.position = Position::kPositionVecIn;
+  load->outputs[0].attr.buf.id = ge::kIdNone;
+  load->outputs[0].attr.que.id = 0;
+  load->outputs[0].attr.que.depth = 2;
+  load->outputs[0].attr.que.buf_num = 2;
+  load->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
+  load->outputs[0].attr.opt.merge_scope = ge::kIdNone;
 
   auto abs = graph.FindNode("abs");
-  abs->outputs[0].mem.tensor_id = 2;
-  abs->outputs[0].mem.alloc_type = AllocType::ALLOC_TYPE_QUEUE;
-  abs->outputs[0].mem.hardware = MemHardware::MEM_HARDWARE_UB;
-  abs->outputs[0].mem.position = Position::POSITION_VECOUT;
-  abs->outputs[0].buf.id = ge::kIdNone;
-  abs->outputs[0].que.id = 1;
-  abs->outputs[0].que.depth = 2;
-  abs->outputs[0].que.buf_num = 2;
-  abs->outputs[0].opt.ref_tensor = ge::kIdNone;
-  abs->outputs[0].opt.merge_scope = ge::kIdNone;
+  abs->outputs[0].attr.mem.tensor_id = 2;
+  abs->outputs[0].attr.mem.alloc_type = AllocType::kAllocTypeQueue;
+  abs->outputs[0].attr.mem.hardware = MemHardware::kMemHardwareUB;
+  abs->outputs[0].attr.mem.position = Position::kPositionVecOut;
+  abs->outputs[0].attr.buf.id = ge::kIdNone;
+  abs->outputs[0].attr.que.id = 1;
+  abs->outputs[0].attr.que.depth = 2;
+  abs->outputs[0].attr.que.buf_num = 2;
+  abs->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
+  abs->outputs[0].attr.opt.merge_scope = ge::kIdNone;
 
   auto store = graph.FindNode("store");
-  store->outputs[0].mem.tensor_id = 3;
-  store->outputs[0].mem.alloc_type = AllocType::ALLOC_TYPE_GLOBAL;
-  store->outputs[0].mem.hardware = MemHardware::MEM_HARDWARE_GM;
-  store->outputs[0].mem.position = Position::POSITION_GM;
-  store->outputs[0].buf.id = ge::kIdNone;
-  store->outputs[0].que.id = ge::kIdNone;
-  store->outputs[0].opt.ref_tensor = ge::kIdNone;
-  store->outputs[0].opt.merge_scope = ge::kIdNone;
+  store->outputs[0].attr.mem.tensor_id = 3;
+  store->outputs[0].attr.mem.alloc_type = AllocType::kAllocTypeGlobal;
+  store->outputs[0].attr.mem.hardware = MemHardware::kMemHardwareGM;
+  store->outputs[0].attr.mem.position = Position::kPositionGM;
+  store->outputs[0].attr.buf.id = ge::kIdNone;
+  store->outputs[0].attr.que.id = ge::kIdNone;
+  store->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
+  store->outputs[0].attr.opt.merge_scope = ge::kIdNone;
 }

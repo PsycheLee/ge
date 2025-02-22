@@ -78,7 +78,6 @@ find_package(GTest REQUIRED)
 
 find_package(slog)
 find_package(mmpa)
-find_package(air)
 find_package(runtime)
 
 include(GoogleTest)
