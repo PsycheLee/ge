@@ -26,6 +26,7 @@
 #include "graph/debug/ge_attr_define.h"
 #include "graph/utils/constant_utils.h"
 #include "graph/utils/op_type_utils.h"
+#include "common/checker.h"
 
 namespace ge {
 namespace folding_pass {
@@ -51,6 +52,15 @@ shared_ptr<Kernel> GetKernelByType(const NodePtr &node) {
 bool IsNoNeedConstantFolding(const NodePtr &node) {
   auto node_desc = node->GetOpDesc();
   return node_desc == nullptr || node_desc->HasAttr(ATTR_NO_NEED_CONSTANT_FOLDING);
+}
+
+// 判断节点是否是用户指定的不做常量折叠，通过属性标识；
+// 当前支持TF设置_grappler_do_not_remove来指定节点不做常量折叠，Parser会转换成_do_not_constant_folding属性
+bool IsUserSpecifiedSkipConstantFold(const NodePtr &node) {
+  GE_ASSERT_NOTNULL(node->GetOpDesc());
+  bool value = false;
+  (void)AttrUtils::GetBool(node->GetOpDesc(), ATTR_NAME_DO_NOT_CONSTANT_FOLDING, value);
+  return value;
 }
 }  // namespace folding_pass
 

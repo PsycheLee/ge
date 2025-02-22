@@ -270,4 +270,15 @@ TEST_F(UtestReplaceWithEmptyConstPass, replace_whith_empty_unmark_potential_cons
   EXPECT_EQ(graph->GetDirectNodesSize(), 5);
   EXPECT_FALSE(ConstantUtils::IsPotentialConst(cast1->GetOpDesc()));
 }
+
+TEST_F(UtestReplaceWithEmptyConstPass, Don_Not_Constat_Folding) {
+  auto builder = Graph1Builder();
+  auto graph = builder.GetGraph();
+  ReplaceWithEmptyConstPass replace_with_empty_const_pass;
+
+  auto cast1 = graph->FindNode("cast1");
+  (void)AttrUtils::SetBool(cast1->GetOpDesc(), ATTR_NAME_DO_NOT_CONSTANT_FOLDING, true);
+  EXPECT_EQ(replace_with_empty_const_pass.Run(cast1), SUCCESS);
+  EXPECT_NE(graph->FindNode("cast1"), nullptr);
+}
 }  // namespace ge

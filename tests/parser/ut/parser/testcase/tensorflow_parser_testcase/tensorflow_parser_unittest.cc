@@ -73,6 +73,7 @@
 #undef protected
 #undef private
 #include "depends/mmpa/src/parser_mmpa_stub.h"
+#include "common/plugin/plugin_manager.h"
 
 using namespace std;
 using namespace domi::tensorflow;
@@ -5323,7 +5324,7 @@ TEST_F(UtestTensorflowParser, test_plugin_manager_GetOpsProtoPath_04) {
   opp_path = opp_path.substr(0, opp_path.rfind("/") + 1) + "opp_path/";
   std::string custom_opp_path = opp_path + "custom_opp_path";
   setenv("ASCEND_OPP_PATH", opp_path.c_str(), 1);
-  setenv("ASCEND_CUSTOM_OPP_PATH", custom_opp_path.c_str(), 1);
+  PluginManager::SetCustomOpLibPath(custom_opp_path);
 
   std::string path_builtin = opp_path + "built-in";
   std::string path_vendors = opp_path + "vendors";
@@ -5351,7 +5352,7 @@ TEST_F(UtestTensorflowParser, test_plugin_manager_GetOpsProtoPath_05) {
   opp_path = opp_path.substr(0, opp_path.rfind("/") + 1) + "opp_path/";
   std::string custom_opp_path = opp_path + "custom_opp_path";
   setenv("ASCEND_OPP_PATH", opp_path.c_str(), 1);
-  setenv("ASCEND_CUSTOM_OPP_PATH", "", 1);
+  PluginManager::SetCustomOpLibPath("");
 
   std::string path_builtin = opp_path + "built-in";
   std::string path_vendors = opp_path + "vendors";
@@ -5379,7 +5380,7 @@ TEST_F(UtestTensorflowParser, test_plugin_manager_GetOpsProtoPath_06) {
   std::string custom_opp_path_01 = opp_path + "custom_opp_path_01";
   std::string custom_opp_path_02 = opp_path + "custom_opp_path_02";
   setenv("ASCEND_OPP_PATH", opp_path.c_str(), 1);
-  setenv("ASCEND_CUSTOM_OPP_PATH", (custom_opp_path_01 + ":" + custom_opp_path_02).c_str(), 1);
+  PluginManager::SetCustomOpLibPath(custom_opp_path_01 + ":" + custom_opp_path_02);
 
   std::string path_builtin = opp_path + "built-in";
   std::string path_vendors = opp_path + "vendors";
@@ -5409,7 +5410,7 @@ TEST_F(UtestTensorflowParser, test_plugin_manager_GetOpsProtoPath_07) {
   opp_path = opp_path.substr(0, opp_path.rfind("/") + 1) + "opp_path/";
   std::string custom_opp_path = opp_path + "custom_opp_path";
   setenv("ASCEND_OPP_PATH", opp_path.c_str(), 1);
-  setenv("ASCEND_CUSTOM_OPP_PATH", custom_opp_path.c_str(), 1);
+  PluginManager::SetCustomOpLibPath(custom_opp_path);
 
   std::string path_builtin = opp_path + "built-in";
   std::string path_vendors = opp_path + "vendors";
@@ -5437,12 +5438,9 @@ TEST_F(UtestTensorflowParser, test_plugin_manager_GetOpsProtoPath_08) {
   std::string custom_opp_path_02 = opp_path + "custom_opp_path_02";
   std::string custom_opp_path_invalid_02 = opp_path + "custom_opp_path_invalid_02";
   setenv("ASCEND_OPP_PATH", opp_path.c_str(), 1);
-  setenv("ASCEND_CUSTOM_OPP_PATH", (custom_opp_path_01 + ":" +
-                                    custom_opp_path_invalid_01 + ":" +
-                                    custom_opp_path_empty + ":" +
-                                    custom_opp_path_02 + ":" +
-                                    custom_opp_path_invalid_02
-                                   ).c_str(), 1);
+  PluginManager::SetCustomOpLibPath(custom_opp_path_01 + ":" + custom_opp_path_invalid_01 + ":" +
+                                    custom_opp_path_empty + ":" + custom_opp_path_02 + ":" +
+                                    custom_opp_path_invalid_02);
 
   std::string path_builtin = opp_path + "built-in";
   std::string path_vendors = opp_path + "vendors";
@@ -5473,11 +5471,8 @@ TEST_F(UtestTensorflowParser, test_plugin_manager_GetOpsProtoPath_09) {
   std::string custom_opp_path_01 = opp_path + "custom_opp_path_01";
   std::string custom_opp_path_02 = opp_path + "custom_opp_path_02";
   setenv("ASCEND_OPP_PATH", opp_path.c_str(), 1);
-  setenv("ASCEND_CUSTOM_OPP_PATH", (custom_opp_path_01 + ":" +
-                                    custom_opp_path_02 + ":" +
-                                    custom_opp_path_01 + ":" +
-                                    custom_opp_path_02
-                                   ).c_str(), 1);
+  PluginManager::SetCustomOpLibPath(custom_opp_path_01 + ":" + custom_opp_path_02 + ":" + custom_opp_path_01 + ":" +
+                                    custom_opp_path_02);
 
   std::string path_builtin = opp_path + "built-in";
   std::string path_vendors = opp_path + "vendors";
@@ -5564,7 +5559,7 @@ TEST_F(UtestTensorflowParser, test_plugin_manager_GetCustomOpPath_04) {
   opp_path = opp_path.substr(0, opp_path.rfind("/") + 1) + "opp_path/";
   std::string custom_opp_path = opp_path + "custom_opp_path";
   setenv("ASCEND_OPP_PATH", opp_path.c_str(), 1);
-  setenv("ASCEND_CUSTOM_OPP_PATH", custom_opp_path.c_str(), 1);
+  PluginManager::SetCustomOpLibPath(custom_opp_path);
 
   std::string path_builtin = opp_path + "built-in";
   std::string path_vendors = opp_path + "vendors";
@@ -5590,7 +5585,7 @@ TEST_F(UtestTensorflowParser, test_plugin_manager_GetCustomOpPath_05) {
   opp_path = opp_path.substr(0, opp_path.rfind("/") + 1) + "opp_path/";
   std::string custom_opp_path = opp_path + "custom_opp_path";
   setenv("ASCEND_OPP_PATH", opp_path.c_str(), 1);
-  setenv("ASCEND_CUSTOM_OPP_PATH", "", 1);
+  PluginManager::SetCustomOpLibPath("");
 
   std::string path_builtin = opp_path + "built-in";
   std::string path_vendors = opp_path + "vendors";
@@ -5616,7 +5611,7 @@ TEST_F(UtestTensorflowParser, test_plugin_manager_GetCustomOpPath_06) {
   std::string custom_opp_path_01 = opp_path + "custom_opp_path_01";
   std::string custom_opp_path_02 = opp_path + "custom_opp_path_02";
   setenv("ASCEND_OPP_PATH", opp_path.c_str(), 1);
-  setenv("ASCEND_CUSTOM_OPP_PATH", (custom_opp_path_01 + ":" + custom_opp_path_02).c_str(), 1);
+  PluginManager::SetCustomOpLibPath(custom_opp_path_01 + ":" + custom_opp_path_02);
 
   std::string path_builtin = opp_path + "built-in";
   std::string path_vendors = opp_path + "vendors";
@@ -5644,7 +5639,7 @@ TEST_F(UtestTensorflowParser, test_plugin_manager_GetCustomOpPath_07) {
   opp_path = opp_path.substr(0, opp_path.rfind("/") + 1) + "opp_path/";
   std::string custom_opp_path = opp_path + "custom_opp_path";
   setenv("ASCEND_OPP_PATH", opp_path.c_str(), 1);
-  setenv("ASCEND_CUSTOM_OPP_PATH", custom_opp_path.c_str(), 1);
+  PluginManager::SetCustomOpLibPath(custom_opp_path);
 
   std::string path_builtin = opp_path + "built-in";
   std::string path_vendors = opp_path + "vendors";
@@ -5670,12 +5665,9 @@ TEST_F(UtestTensorflowParser, test_plugin_manager_GetCustomOpPath_08) {
   std::string custom_opp_path_02 = opp_path + "custom_opp_path_02";
   std::string custom_opp_path_invalid_02 = opp_path + "custom_opp_path_invalid_02";
   setenv("ASCEND_OPP_PATH", opp_path.c_str(), 1);
-  setenv("ASCEND_CUSTOM_OPP_PATH", (custom_opp_path_01 + ":" +
-                                    custom_opp_path_invalid_01 + ":" +
-                                    custom_opp_path_empty + ":" +
-                                    custom_opp_path_02 + ":" +
-                                    custom_opp_path_invalid_02
-                                   ).c_str(), 1);
+  PluginManager::SetCustomOpLibPath(custom_opp_path_01 + ":" + custom_opp_path_invalid_01 + ":" +
+                                    custom_opp_path_empty + ":" + custom_opp_path_02 + ":" +
+                                    custom_opp_path_invalid_02);
 
   std::string path_builtin = opp_path + "built-in";
   std::string path_vendors = opp_path + "vendors";
@@ -5704,11 +5696,8 @@ TEST_F(UtestTensorflowParser, test_plugin_manager_GetCustomOpPath_09) {
   std::string custom_opp_path_01 = opp_path + "custom_opp_path_01";
   std::string custom_opp_path_02 = opp_path + "custom_opp_path_02";
   setenv("ASCEND_OPP_PATH", opp_path.c_str(), 1);
-  setenv("ASCEND_CUSTOM_OPP_PATH", (custom_opp_path_01 + ":" +
-                                    custom_opp_path_02 + ":" +
-                                    custom_opp_path_01 + ":" +
-                                    custom_opp_path_02
-                                   ).c_str(), 1);
+  PluginManager::SetCustomOpLibPath(custom_opp_path_01 + ":" + custom_opp_path_02 + ":" + custom_opp_path_01 + ":" +
+                                    custom_opp_path_02);
 
   std::string path_builtin = opp_path + "built-in";
   std::string path_vendors = opp_path + "vendors";
@@ -5801,7 +5790,7 @@ TEST_F(UtestTensorflowParser, test_plugin_manager_GetCustomCaffeProtoPath_04) {
   opp_path = opp_path.substr(0, opp_path.rfind("/") + 1) + "opp_path/";
   std::string custom_opp_path = opp_path + "custom_opp_path";
   setenv("ASCEND_OPP_PATH", opp_path.c_str(), 1);
-  setenv("ASCEND_CUSTOM_OPP_PATH", custom_opp_path.c_str(), 1);
+  PluginManager::SetCustomOpLibPath(custom_opp_path);
 
   std::string path_builtin = opp_path + "built-in";
   std::string path_vendors = opp_path + "vendors";
@@ -5828,7 +5817,7 @@ TEST_F(UtestTensorflowParser, test_plugin_manager_GetCustomCaffeProtoPath_05) {
   opp_path = opp_path.substr(0, opp_path.rfind("/") + 1) + "opp_path/";
   std::string custom_opp_path = opp_path + "custom_opp_path";
   setenv("ASCEND_OPP_PATH", opp_path.c_str(), 1);
-  setenv("ASCEND_CUSTOM_OPP_PATH", "", 1);
+  PluginManager::SetCustomOpLibPath("");
 
   std::string path_builtin = opp_path + "built-in";
   std::string path_vendors = opp_path + "vendors";
@@ -5855,7 +5844,7 @@ TEST_F(UtestTensorflowParser, test_plugin_manager_GetCustomCaffeProtoPath_06) {
   std::string custom_opp_path_01 = opp_path + "custom_opp_path_01";
   std::string custom_opp_path_02 = opp_path + "custom_opp_path_02";
   setenv("ASCEND_OPP_PATH", opp_path.c_str(), 1);
-  setenv("ASCEND_CUSTOM_OPP_PATH", (custom_opp_path_01 + ":" + custom_opp_path_02).c_str(), 1);
+  PluginManager::SetCustomOpLibPath(custom_opp_path_01 + ":" + custom_opp_path_02);
 
   std::string path_builtin = opp_path + "built-in";
   std::string path_vendors = opp_path + "vendors";
@@ -5884,7 +5873,7 @@ TEST_F(UtestTensorflowParser, test_plugin_manager_GetCustomCaffeProtoPath_07) {
   opp_path = opp_path.substr(0, opp_path.rfind("/") + 1) + "opp_path/";
   std::string custom_opp_path = opp_path + "custom_opp_path";
   setenv("ASCEND_OPP_PATH", opp_path.c_str(), 1);
-  setenv("ASCEND_CUSTOM_OPP_PATH", custom_opp_path.c_str(), 1);
+  PluginManager::SetCustomOpLibPath(custom_opp_path);
 
   std::string path_builtin = opp_path + "built-in";
   std::string path_vendors = opp_path + "vendors";
@@ -5911,12 +5900,9 @@ TEST_F(UtestTensorflowParser, test_plugin_manager_GetCustomCaffeProtoPath_08) {
   std::string custom_opp_path_02 = opp_path + "custom_opp_path_02";
   std::string custom_opp_path_invalid_02 = opp_path + "custom_opp_path_invalid_02";
   setenv("ASCEND_OPP_PATH", opp_path.c_str(), 1);
-  setenv("ASCEND_CUSTOM_OPP_PATH", (custom_opp_path_01 + ":" +
-                                    custom_opp_path_invalid_01 + ":" +
-                                    custom_opp_path_empty + ":" +
-                                    custom_opp_path_02 + ":" +
-                                    custom_opp_path_invalid_02
-                                   ).c_str(), 1);
+  PluginManager::SetCustomOpLibPath(custom_opp_path_01 + ":" + custom_opp_path_invalid_01 + ":" +
+                                    custom_opp_path_empty + ":" + custom_opp_path_02 + ":" +
+                                    custom_opp_path_invalid_02);
 
   std::string path_builtin = opp_path + "built-in";
   std::string path_vendors = opp_path + "vendors";
@@ -5946,11 +5932,8 @@ TEST_F(UtestTensorflowParser, test_plugin_manager_GetCustomCaffeProtoPath_09) {
   std::string custom_opp_path_01 = opp_path + "custom_opp_path_01";
   std::string custom_opp_path_02 = opp_path + "custom_opp_path_02";
   setenv("ASCEND_OPP_PATH", opp_path.c_str(), 1);
-  setenv("ASCEND_CUSTOM_OPP_PATH", (custom_opp_path_01 + ":" +
-                                    custom_opp_path_02 + ":" +
-                                    custom_opp_path_01 + ":" +
-                                    custom_opp_path_02
-                                   ).c_str(), 1);
+  PluginManager::SetCustomOpLibPath(custom_opp_path_01 + ":" + custom_opp_path_02 + ":" + custom_opp_path_01 + ":" +
+                                    custom_opp_path_02);
 
   std::string path_builtin = opp_path + "built-in";
   std::string path_vendors = opp_path + "vendors";
@@ -5990,5 +5973,26 @@ TEST_F(UtestTensorflowParser, test_plugin_manager_LoadPluginSo) {
   TBEPluginLoader::Instance().LoadPluginSo(options);
   EXPECT_EQ(TBEPluginLoader::Instance().handles_vec_.size(), 1);
   system(("rm -rf " + opp_path).c_str());
+}
+
+TEST_F(UtestTensorflowParser, test_ParseOpAttributes) {
+  auto node_def = unique_ptr<NodeDef>(new NodeDef());
+  tensorflow::AttrValue value1;
+  value1.set_i(1);
+  node_def->mutable_attr()->insert({ATTR_NAME_QOS_SERVICE_LABEL, value1});
+
+  tensorflow::AttrValue value2;
+  value2.set_b(true);
+  node_def->mutable_attr()->insert({"_grappler_do_not_remove", value2});
+
+  auto op_desc = make_shared<OpDesc>("test", "test");
+  TensorFlowModelParser::ParseOpAttributes(node_def.get(), op_desc);
+
+  int64_t ret1 = 0L;
+  EXPECT_EQ(AttrUtils::GetInt(op_desc, ATTR_NAME_QOS_SERVICE_LABEL, ret1), true);
+  EXPECT_EQ(ret1, 1L);
+  bool ret2 = false;
+  EXPECT_EQ(AttrUtils::GetBool(op_desc, ATTR_NAME_DO_NOT_CONSTANT_FOLDING, ret2), true);
+  EXPECT_EQ(ret2, true);
 }
 } // namespace ge

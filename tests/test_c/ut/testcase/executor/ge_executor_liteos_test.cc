@@ -446,6 +446,88 @@ TEST_F(UtestGEExecutorLiteOSTest, MODEL_INOUT_INFO_Parse_size_Abnormal) {
   GeFinalize();
 }
 
+void StubExtendPartitionNormalLiteOS(std::vector<uint8_t> &model) {
+  static uint8_t stub[] = {
+      // uint8_t[] data
+      0x48, 0x4D, 0x4F, 0x44,                          // magic
+      0x24, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,  // len 36
+      // uint8_t[] tlv
+      0x00, 0x00, 0x00, 0x00,                          // type 0
+      0x1C, 0x00, 0x00, 0x00,                          // len 28
+      0x10, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,  // total_size 16
+      0x02, 0x00, 0x00, 0x00,                          // num
+      0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,  // mem_size 0
+      0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,  // mem_size 1
+  };
+  size_t total_size =
+      sizeof(TlvHead) + sizeof(struct ModelExtendHead) + sizeof(struct ModelGlobalDataInfo) + 2 * sizeof(uint64_t);  // mem_size
+  std::copy_n(stub, total_size, std::back_inserter(model));
+}
+
+void StubExtendPartitionAbnormal01LiteOS(std::vector<uint8_t> &model) {
+  static uint8_t stub[] = {
+      // uint8_t[] data
+      0x48, 0x4D, 0x4F, 0x44,  // magic
+  };
+  size_t total_size = 4;
+  std::copy_n(stub, total_size, std::back_inserter(model));
+}
+
+TEST_F(UtestGEExecutorLiteOSTest, GetPartitionSizeExtendInfoAbnormal) {
+  ExeModelBuilder modelBuilder;
+  modelBuilder.AddPartition(PRE_MODEL_DESC, [] (std::vector<uint8_t> &model) {
+    ModelDesc desc = {
+      .task_num = 1,
+      .workspace_size = 100,
+      .weight_size = 103,
+    };
+
+  std::copy_n((uint8_t*)(&desc), sizeof(ModelDesc), std::back_inserter(model));
+    }).AddPartition(PRE_MODEL_DESC_EXTEND, [](std::vector<uint8_t> &model) { StubExtendPartitionAbnormal01LiteOS(model); }).Build();
+
+  // write modelBuilder to file
+  std::string fileName;
+  fileName.append("./test").append(".exeom");
+  FILE *f = fopen(fileName.c_str(), "wb+");
+  fwrite(modelBuilder.ModelData(), modelBuilder.ModelLen(), 1, f);
+  fclose(f);
+
+  GeInitialize();
+  GePartitionSize parSize;
+  EXPECT_EQ(GetPartitionSize(fileName.c_str(), &parSize), ACL_ERROR_GE_LOAD_MODEL);
+  GeFinalize();
+}
+
+TEST_F(UtestGEExecutorLiteOSTest, GetModelFifoSizeGetPartInfoFromModelAbnormal) {
+  ExeModelBuilder modelBuilder;
+  modelBuilder.AddPartition(PRE_MODEL_DESC, [] (std::vector<uint8_t> &model) {
+    ModelDesc desc = {
+      .task_num = 1,
+      .workspace_size = 100,
+      .weight_size = 103,
+    };
+
+  std::copy_n((uint8_t*)(&desc), sizeof(ModelDesc), std::back_inserter(model));
+    }).AddPartition(PRE_MODEL_DESC_EXTEND, [](std::vector<uint8_t> &model) { StubExtendPartitionNormalLiteOS(model); }).Build();
+
+  // write modelBuilder to file
+  std::string fileName;
+  fileName.append("./test").append(".exeom");
+  FILE *f = fopen(fileName.c_str(), "wb+");
+  fwrite(modelBuilder.ModelData(), modelBuilder.ModelLen(), 1, f);
+  fclose(f);
+
+  GeInitialize();
+  GePartitionSize parSize;
+  EXPECT_CALL(MmpaStubMock::GetInstance(), mmMalloc(_))
+      .Times(3)
+      .WillOnce(Invoke(mmMalloc_Normal_Invoke))
+      .WillOnce(Invoke(mmMalloc_Normal_Invoke))
+      .WillOnce(Invoke(mmMalloc_Abnormal_Invoke));
+  EXPECT_EQ(GetPartitionSize(fileName.c_str(), &parSize), ACL_ERROR_GE_MEMORY_OPERATE_FAILED);
+  GeFinalize();
+}
+
 TEST_F(UtestGEExecutorLiteOSTest, QueryPartitionSize) {
   ExeModelBuilder modelBuilder;
   std::vector<uint64_t> dims1 = {1, 2, 3};
@@ -459,7 +541,8 @@ TEST_F(UtestGEExecutorLiteOSTest, QueryPartitionSize) {
     };
 
   std::copy_n((uint8_t*)(&desc), sizeof(ModelDesc), std::back_inserter(model));
-    }).AddPartition(DYNAMIC_TASK_DESC, [] (std::vector<uint8_t> &model) {
+    }).AddPartition(PRE_MODEL_DESC_EXTEND, [](std::vector<uint8_t> &model) { StubExtendPartitionNormalLiteOS(model); })
+      .AddPartition(DYNAMIC_TASK_DESC, [] (std::vector<uint8_t> &model) {
       GenerateEleForModel(0, 100, model);
     }).AddPartition(TBE_KERNELS, [] (std::vector<uint8_t> &model) {
       GenerateEleForModel(101, 101, model);
@@ -489,8 +572,7 @@ TEST_F(UtestGEExecutorLiteOSTest, QueryPartitionSize) {
   GePartitionSize parSizeTmp;
   // covers first read fail in GetPartitonSizeFromFd
   EXPECT_NE(GetPartitionSize(fileName.c_str(), &parSizeTmp), SUCCESS);
-  EXPECT_CALL(MmpaStubMock::GetInstance(), mmReadFile(_,_,_,_)).Times(4).WillOnce(Invoke(mmReadFile_Normal_Invoke)).WillOnce(Invoke(mmReadFile_Normal_Invoke)).WillOnce(Invoke(mmReadFile_Normal_Invoke))
-    .WillOnce(Invoke(mmReadFile_Abnormal_Invoke));
+  EXPECT_CALL(MmpaStubMock::GetInstance(), mmReadFile(_,_,_,_)).Times(3).WillOnce(Invoke(mmReadFile_Normal_Invoke)).WillOnce(Invoke(mmReadFile_Normal_Invoke)).WillOnce(Invoke(mmReadFile_Abnormal_Invoke));
   // covers second read fail in GetPartitonSizeFromFd
   EXPECT_NE(GetPartitionSize(fileName.c_str(), &parSizeTmp), SUCCESS);
   EXPECT_CALL(MmpaStubMock::GetInstance(), mmReadFile(_,_,_,_)).WillRepeatedly(Invoke(mmReadFile_Normal_Invoke));
@@ -503,6 +585,7 @@ TEST_F(UtestGEExecutorLiteOSTest, QueryPartitionSize) {
   EXPECT_EQ(parSize.weightSize, 103);
   EXPECT_EQ(parSize.workSize, 100);
   EXPECT_EQ(parSize.staticTaskSize, 301);
+  EXPECT_EQ(parSize.fifoSize, 16);
 
   ModelData modelData = {0};
   ModelInOutInfo info;
@@ -632,24 +715,6 @@ TEST_F(UtestGEExecutorLiteOSTest, ReadDataFromFd_Abnormal) {
   mmCloseFile(fd);
 }
 
-void StubExtendPartitionNormalLiteOS(std::vector<uint8_t> &model) {
-  static uint8_t stub[] = {
-      // uint8_t[] data
-      0x48, 0x4D, 0x4F, 0x44,                          // magic
-      0x24, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,  // len 36
-      // uint8_t[] tlv
-      0x00, 0x00, 0x00, 0x00,                          // type 0
-      0x1C, 0x00, 0x00, 0x00,                          // len 28
-      0x10, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,  // total_size 16
-      0x02, 0x00, 0x00, 0x00,                          // num
-      0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,  // mem_size 0
-      0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,  // mem_size 1
-  };
-  size_t total_size =
-      sizeof(TlvHead) + sizeof(struct ModelExtendHead) + sizeof(struct ModelGlobalDataInfo) + 2 * sizeof(uint64_t);  // mem_size
-  std::copy_n(stub, total_size, std::back_inserter(model));
-}
-
 TEST_F(UtestGEExecutorLiteOSTest, GeExecutorCaseParseModelDescExtendNormal) {
   ExeModelBuilder modelBuilder;
   modelBuilder
@@ -681,15 +746,6 @@ TEST_F(UtestGEExecutorLiteOSTest, GeExecutorCaseParseModelDescExtendNormal) {
   EXPECT_EQ(GeLoadModelFromData(&modelId, &modelData), SUCCESS);
   FreeModelData(&modelData);
   GeFinalize();
-}
-
-void StubExtendPartitionAbnormal01LiteOS(std::vector<uint8_t> &model) {
-  static uint8_t stub[] = {
-      // uint8_t[] data
-      0x48, 0x4D, 0x4F, 0x44,  // magic
-  };
-  size_t total_size = 4;
-  std::copy_n(stub, total_size, std::back_inserter(model));
 }
 
 TEST_F(UtestGEExecutorLiteOSTest, GeExecutorCaseParseModelDescExtendAbnormalInvalidModelExtendHead) {

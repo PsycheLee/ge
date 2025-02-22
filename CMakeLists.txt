@@ -299,6 +299,7 @@ else ()
                                         aicpu_engine_common
                                         aicpu_ascend_engine
                                         aicpu_tf_engine
+                                        aicpu_const_folding
                                         dvpp_engine
                                         host_cpu_engine
                                         host_cpu_opskernel_builder)
@@ -416,6 +417,7 @@ if (BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC)
 
         install(TARGETS aicpu_ascend_engine
                         aicpu_tf_engine
+                        aicpu_const_folding
                         dvpp_engine
                         fe
                         ffts

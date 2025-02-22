@@ -60,32 +60,8 @@ class AdumpOpInfoBuilder {
     return info_;
   }
 
-  void DebugLogString() {
-    if (!IsLogEnable(GE_MODULE_NAME, DLOG_DEBUG)) {
-      return;
-    }
-    GELOGD("Log op info: %s, opType: %s", info_.opName.c_str(), info_.opType.c_str());
-    GELOGD("agingFlag: %s, taskId: %u, streamId:%u, deviceId:%u, contextId:%u", info_.agingFlag ? "true" : "false",
-           info_.taskId, info_.streamId, info_.deviceId, info_.contextId);
-
-    for (auto &iter : info_.deviceInfos) {
-      GELOGD("deviceInfo: name: %s, addr: %p, length: %lu", iter.name.c_str(), iter.addr, iter.length);
-    }
-
-    for (auto &iter : info_.additionalInfo) {
-      GELOGD("additionalInfo: %s, value: %s", iter.first.c_str(), iter.second.c_str());
-    }
-
-    for (auto &iter : info_.tensorInfos) {
-      GELOGD("tensorInfo: TensorType: %d, AddressType: %d, argsOffSet: %u, addr: %p", iter.type, iter.addrType,
-             iter.argsOffSet, iter.tensor->GetAddr());
-    }
-
-    GELOGD("Log op info ok.");
-  }
-
  private:
-  Adx::OperatorInfo info_;
+  Adx::OperatorInfo info_{};
 };
 }  // namespace ge
 #endif

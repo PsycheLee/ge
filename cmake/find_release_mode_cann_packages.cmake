@@ -29,6 +29,7 @@ if (BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC)
     find_package_if_target_not_exists(qos_manager MODULE REQUIRED)
     find_package_if_target_not_exists(runtime_static MODULE REQUIRED)
     find_package_if_target_not_exists(tprt MODULE REQUIRED)
+    find_package_if_target_not_exists(aicpu MODULE REQUIRED)
 
     if (NOT BUILD_METADEF)
         # 使用medadef发布包编译

@@ -673,6 +673,7 @@ class PARSER_FUNC_VISIBILITY TensorFlowModelParser : public domi::ModelParser {
   static Status CheckAndUpdateInputDesc(const ge::ComputeGraphPtr &compute_graph);
   static Status UpdateOutputsInfo(const ParserUtils::OutputMapping &final_output_nodes);
   static Status AddExternalGraph(const ComputeGraphPtr &root_graph);
+  static void ParseOpAttributes(const domi::tensorflow::NodeDef *node_def, ge::OpDescPtr &op);
 
     /**
    * save <node_name, node_def>

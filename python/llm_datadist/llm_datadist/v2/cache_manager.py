@@ -128,6 +128,7 @@ class CacheManager(object):
         param = (cache.cache_id, cache.cache_id, 0, 0, 0, -1, _INVALID_ID, copy_block_infos)
         ret = self._llm_datadist.copy_cache_v2(param)
         handle_llm_status(ret, '[copy_blocks]', "cache id is:%s" % cache.cache_id)
+        log.info('[copy_blocks] success')
 
     def copy_cache(self,
                    dst: Cache,
@@ -404,6 +405,7 @@ class CacheManager(object):
                                                 (default_cache_id, [dst_cache.tensor_addrs]),
                                                 block_size, swap_type, self._llm_datadist.dict_to_vector(src_to_dst))
         handle_llm_status(ret, '[swap_blocks]', 'swap blocks failed')
+        log.info('[swap_blocks] success')
 
     def transfer_cache_async(self,
                              src_cache: Cache,

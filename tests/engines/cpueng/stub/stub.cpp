@@ -69,3 +69,10 @@ Status OpSliceUtil::SetOpSliceInfo(const ge::NodePtr &node,
   return SUCCESS;
 }
 };
+
+namespace ge {
+graphStatus HostCpuTestOp::Compute(Operator &op, const std::map<std::string,
+  const Tensor> &inputs, std::map<std::string, Tensor> &outputs) {
+    return SUCCESS;
+}
+}

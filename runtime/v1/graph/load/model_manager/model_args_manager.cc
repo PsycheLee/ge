@@ -201,7 +201,7 @@ uint32_t AlignDown(uint32_t num1, uint32_t num2)
 Status GetPlatformVectorNum(uint32_t &vec_core_num) {
   fe::PlatFormInfos platform_infos;
   fe::OptionalInfos optional_info;
-  GE_ASSERT_TRUE(fe::PlatformInfoManager::Instance().GetPlatformInfoWithOutSocVersion(platform_infos, optional_info) ==
+  GE_ASSERT_TRUE(fe::PlatformInfoManager::GeInstance().GetPlatformInfoWithOutSocVersion(platform_infos, optional_info) ==
                  SUCCESS, "Get platform failed.");
   platform_infos.SetCoreNumByCoreType(kCoreTypeAIV);
   vec_core_num = platform_infos.GetCoreNum();
@@ -820,7 +820,6 @@ Status ModelArgsManager::ReportKernelLaunchOpProfilingData(const uint64_t begin_
     GELOGI("Begin to update model args, policy %s, fm_hit_count 0x%lx, zero_copy_model_io_hit_count:0x%lx, va_2_pa:%d.",
           GetUpdatePolicyStr(up_), fm_hit_count_, model_io_hit_count_, static_cast<int32_t>(need_dev_va_2_pa_));
     GE_ASSERT_TRUE(up_ < kUpdatePolicyEnd);
-
     GetStageTimeInfo(kStageUpdateHostArgsBegin);
     if (up_ == kNoNeedUpdate) {
       if (need_dev_va_2_pa_ && (model_io_hit_count_ != 0UL)) {
@@ -914,6 +913,7 @@ Status ModelArgsManager::ReportKernelLaunchOpProfilingData(const uint64_t begin_
     bool l0_prof_enable = gert::GlobalProfilingWrapper::GetInstance()->IsEnabled(gert::ProfilingType::kTaskTime);
     uint64_t kernel_launch_prof_begin_time = 0;
     GE_IF_BOOL_EXEC(l0_prof_enable, kernel_launch_prof_begin_time = MsprofSysCycleTime());
+    GE_IF_BOOL_EXEC(dfx_info_.get_model_args_device_table_flag, GE_CHK_RT_RET(rtStreamSynchronize(stm)));
     GE_CHK_RT_RET(rtKernelLaunchWithFlag(stub_func_, block_dim_,
                                         &addr_update_op_args_, nullptr,
                                         stm, 0));

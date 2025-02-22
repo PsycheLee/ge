@@ -23,6 +23,7 @@ const char *const kGetGraphOptimizerObjs = "GetGraphOptimizerObjs";
 const char *const kFinalize = "Finalize";
 const char *const kGetCompositeEngines = "GetCompositeEngines";
 const ge::char_t *const kGetFftsEnableFlag = "GetFFTSPlusSwitch";
+const size_t kSlogOverflowThreshold = 1024u;
 
 std::mutex ops_kernel_info_mutex;
 }  // namespace
@@ -221,6 +222,10 @@ Status OpsKernelManager::InitGraphOptimizers(const std::map<std::string, std::st
   FuncPerfScope func_perf_scope("OpsKernelManager", __FUNCTION__);
   GELOGI("Init graph optimizers options count %zu", options.size());
   for (const auto &option : options) {
+    // slog日志截断阈值，若发生截断，跳过打印
+    if ((option.second.length() > kSlogOverflowThreshold) || (option.second.empty())) {
+      continue;
+    }
     GELOGI("Init graph optimizers option %s: %s", option.first.c_str(), option.second.c_str());
   }
   GELOGI("The number of GraphOptimizerObjs are %zu.", graph_optimizers_.size());

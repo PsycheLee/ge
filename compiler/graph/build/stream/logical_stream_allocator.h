@@ -130,8 +130,8 @@ class UpdateForParallelGroupPass : public LogicalStreamPass {
   Status Run(ComputeGraphPtr graph, const std::vector<SubgraphPtr> &subgraphs, Context &context) override;
 
  private:
-  static Status UpdateStreamIdFromPreNode(const NodePtr &cur_node,
-                                          const std::unordered_map<ge::NodePtr, ge::NodePtr> &total_pld_to_end);
+  Status UpdateStreamIdFromPreNode(const NodePtr &cur_node,
+                                   const std::unordered_map<ge::NodePtr, ge::NodePtr> &total_pld_to_end);
 };
 
 // Update stream by mde group

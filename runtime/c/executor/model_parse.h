@@ -27,9 +27,11 @@ extern "C" {
 #define INNER_STATIC_TASK_DESC_PTR    (0x1 << STATIC_TASK_DESC)
 #define INNER_DYNAMIC_TASK_DESC_PTR   (0x1 << DYNAMIC_TASK_DESC)
 #define INNER_TASK_PARAM_PTR          (0x1 << TASK_PARAM)
+#define INNER_FIFO_PTR                (0x1 << PRE_MODEL_DESC_EXTEND)
 
 Status MdlPartitionParse(const ModelData *modelData, GeModelDesc *mdlDesc);
-Status ParseModelIoDescInfo(uint8_t *data, size_t size, ModelInOutInfo *info);
+Status ParseModelIoDescInfo(const ModelData *modelData, uint8_t *data, size_t size, ModelInOutInfo *info);
+Status ParseModelDescExtend(const ModelData *modelData, uint8_t *data, size_t size, GeModelDesc *mdlDesc);
 void ModelInfoDestroy(void *base);
 Status ParsePartitionPreProcess(const ModelData *modelData, uint32_t *partitionNum);
 void InitModelInOutInfo(ModelInOutInfo *info);

@@ -43,6 +43,7 @@
 #include "parser/tensorflow/tensorflow_fusion_op_parser.h"
 #include "parser/tensorflow/tensorflow_op_parser.h"
 #include "parser/tensorflow/tensorflow_util.h"
+#include "register/auto_mapping_util.h"
 #include "register/op_registry.h"
 #include "register/register_utils.h"
 #include "register/scope/scope_pass_registry_impl.h"
@@ -508,12 +509,23 @@ Status TensorFlowModelParser::ParseOpParams(const domi::tensorflow::NodeDef *nod
     }
     op_src.BreakConnect();
   }
-  domi::tensorflow::AttrValue attr;
-  if (ge::TensorFlowUtil::FindAttrValue(node_def, ATTR_NAME_QOS_SERVICE_LABEL, attr)) {
-    (void)ge::AttrUtils::SetInt(*op, ATTR_NAME_QOS_SERVICE_LABEL, static_cast<int64_t>(attr.i()));
-  }
 
+  ParseOpAttributes(node_def, op);
   return SUCCESS;
+}
+
+void TensorFlowModelParser::ParseOpAttributes(const domi::tensorflow::NodeDef *node_def, ge::OpDescPtr &op) {
+  const static std::unordered_map<std::string, std::string> kTfToGeRequiredAttrNames = {
+      {ATTR_NAME_QOS_SERVICE_LABEL, ATTR_NAME_QOS_SERVICE_LABEL},
+      {"_grappler_do_not_remove", ATTR_NAME_DO_NOT_CONSTANT_FOLDING}};
+  for (const auto &attr_name : kTfToGeRequiredAttrNames) {
+    domi::tensorflow::AttrValue attr;
+    if (ge::TensorFlowUtil::FindAttrValue(node_def, attr_name.first, attr)) {
+      AutoMappingUtil::ConvertValue(attr_name.second, attr, op);
+      GELOGI("Parse attr from [%s] to [%s] for op[%s].", attr_name.first.c_str(), attr_name.second.c_str(),
+             op->GetNamePtr());
+    }
+  }
 }
 
 Status TensorFlowModelParser::AddNode(const domi::tensorflow::NodeDef *node_def, ge::ComputeGraphPtr &graph,

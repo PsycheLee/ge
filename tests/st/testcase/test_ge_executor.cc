@@ -826,7 +826,7 @@ TEST_F(GeExecutorTest, sample_davinci_model_static_memory) {
   std::vector<uint32_t> model_ids;
   DumpCommandInit(ge_executor_);
   gert::RtVarManagerPool().Instance().RemoveRtVarManager(graph->GetSessionID());
-  setenv(kEnvGeuseStaticMemory, "1", 1);
+  setenv(kEnvGeuseStaticMemory.c_str(), "1", 1);
   {
     // Test LoadModelOnline: RunAsyncListener
     const auto ge_root_model = MakeShared<GeRootModel>();
@@ -1045,7 +1045,7 @@ TEST_F(GeExecutorTest, sample_davinci_model_static_memory) {
   for (const auto &id : model_ids) {
     EXPECT_EQ(ge_executor_.UnloadModel(id), ACL_ERROR_GE_EXEC_MODEL_ID_INVALID);
   }
-  unsetenv(kEnvGeuseStaticMemory);
+  unsetenv(kEnvGeuseStaticMemory.c_str());
 }
 
 TEST_F(GeExecutorTest, sample_davinci_model_lora_format_changed) {
@@ -1187,7 +1187,7 @@ TEST_F(GeExecutorTest, sample_davinci_model_invalid_input) {
 
   std::vector<uint32_t> model_ids;
   DumpCommandInit(ge_executor_);
-  setenv(kEnvGeuseStaticMemory, "1", 1);
+  setenv(kEnvGeuseStaticMemory.c_str(), "1", 1);
 
   {
     // Test LoadModelOnline: RunAsyncListener
@@ -1308,7 +1308,7 @@ TEST_F(GeExecutorTest, sample_davinci_model_invalid_input) {
   for (const auto &id : model_ids) {
     EXPECT_EQ(ge_executor_.UnloadModel(id), ACL_ERROR_GE_EXEC_MODEL_ID_INVALID);
   }
-  unsetenv(kEnvGeuseStaticMemory);
+  unsetenv(kEnvGeuseStaticMemory.c_str());
 }
 
 TEST_F(GeExecutorTest, sample_davinci_model_dynamic_memory) {
@@ -1862,7 +1862,7 @@ TEST_F(GeExecutorTest, sample_davinci_model_static_memory_with_qos) {
 
   std::vector<uint32_t> model_ids;
   DumpCommandInit(ge_executor_);
-  setenv(kEnvGeuseStaticMemory, "1", 1);
+  setenv(kEnvGeuseStaticMemory.c_str(), "1", 1);
   {
     // Test LoadModelOnline: RunAsyncListener
     const auto ge_root_model = MakeShared<GeRootModel>();
@@ -2070,7 +2070,7 @@ TEST_F(GeExecutorTest, sample_davinci_model_static_memory_with_qos) {
   for (const auto &id : model_ids) {
     EXPECT_EQ(ge_executor_.UnloadModel(id), ACL_ERROR_GE_EXEC_MODEL_ID_INVALID);
   }
-  unsetenv(kEnvGeuseStaticMemory);
+  unsetenv(kEnvGeuseStaticMemory.c_str());
 }
 TEST_F(GeExecutorTest, run_with_fail) {
   std::map<std::string, std::string> graph_options;
@@ -2120,36 +2120,55 @@ TEST_F(GeExecutorTest, run_with_task_2_iterator) {
   std::map<std::string, std::string> graph_options;
   graph_options[STATIC_MEMORY_POLICY] = "4";
   GetThreadLocalContext().SetGraphOption(graph_options);
-  DavinciModel model(0, g_local_call_back);
-  model.SetId(1);
-  model.isGraphLevelSat_ = true;
+  {
+    ComputeGraphPtr graph = MakeShared<ComputeGraph>("default");
+    GeModelPtr ge_model = MakeShared<GeModel>();
+    ge_model->SetGraph(graph);
 
-  InputData input_data;
-  OutputData output_data;
-  auto data = MakeShared<InputDataWrapper>(input_data, output_data);
-  model.data_inputer_.Push(data);
-  model.data_inputer_.Push(data);
-  domi::ModelTaskDef model_task_def;
-  domi::TaskDef *task = model_task_def.add_task();
-  task->set_type(RT_MODEL_TASK_PROFILER_TRACE);
-  task->stream_id_ = 0;
-  rtStream_t stream = nullptr;
-  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
-  model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
-  model.stream_list_ = { stream };
-  TaskInfoPtr task_info = MakeShared<ProfilerTraceTaskInfo>();
-  model.task_list_.push_back(task_info);
-  model.has_output_node_ = true;
-  OpDescPtr op_desc = std::make_shared<OpDesc>("test", "test");
-  std::vector<int64_t> input_offset;
-  input_offset.emplace_back(0);
-  GeTensorDesc tensor(GeShape({1,4,4,8}), FORMAT_NCHW, DT_FLOAT);
-  op_desc->AddInputDesc(tensor);
-  op_desc->SetInputOffset(input_offset);
-  model.InitOutputTensorInfo(op_desc);
-  EXPECT_EQ(model.ModelRunStart(), SUCCESS);
-  sleep(5);
-  EXPECT_EQ(model.ModelRunStop(), SUCCESS);
+    EXPECT_TRUE(AttrUtils::SetInt(ge_model, ATTR_MODEL_MEMORY_SIZE, 5120));
+    EXPECT_TRUE(AttrUtils::SetInt(ge_model, ATTR_MODEL_ZERO_COPY_MEMORY_SIZE, 1024));
+    std::vector<std::vector<int64_t>> sub_memory_infos;
+    sub_memory_infos.push_back({RT_MEMORY_HBM, 0, 1024, 1});
+    sub_memory_infos.push_back({RT_MEMORY_HBM, 1024, 1024, 1});
+    sub_memory_infos.push_back({RT_MEMORY_HBM, 2048, 1024});
+    sub_memory_infos.push_back({RT_MEMORY_HBM, 3072, 1024});
+    sub_memory_infos.push_back({RT_MEMORY_HBM, 4096, 1024});
+    (void) AttrUtils::SetListListInt(ge_model, ATTR_MODEL_SUB_MEMORY_INFO, sub_memory_infos);
+    const auto model_def = MakeShared<domi::ModelTaskDef>();
+    ge_model->SetModelTaskDef(model_def);
+    DavinciModel model(0, g_local_call_back);
+    model.SetId(1);
+    model.Assign(ge_model);
+    ModelParam param1{};
+    EXPECT_EQ(model.Init(param1), SUCCESS);
+    model.isGraphLevelSat_ = true;
+
+    InputData input_data;
+    OutputData output_data;
+    auto data = MakeShared<InputDataWrapper>(input_data, output_data);
+    model.data_inputer_.Push(data);
+    model.data_inputer_.Push(data);
+    domi::ModelTaskDef model_task_def;
+    domi::TaskDef *task = model_task_def.add_task();
+    task->set_type(RT_MODEL_TASK_PROFILER_TRACE);
+    task->stream_id_ = 0;
+    rtStream_t stream = nullptr;
+    model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
+    model.stream_list_ = { stream };
+    TaskInfoPtr task_info = MakeShared<ProfilerTraceTaskInfo>();
+    model.task_list_.push_back(task_info);
+    model.has_output_node_ = true;
+    OpDescPtr op_desc = std::make_shared<OpDesc>("test", "test");
+    std::vector<int64_t> input_offset;
+    input_offset.emplace_back(0);
+    GeTensorDesc tensor(GeShape({1,4,4,8}), FORMAT_NCHW, DT_FLOAT);
+    op_desc->AddInputDesc(tensor);
+    op_desc->SetInputOffset(input_offset);
+    model.InitOutputTensorInfo(op_desc);
+    EXPECT_EQ(model.ModelRunStart(), SUCCESS);
+    sleep(5);
+    EXPECT_EQ(model.ModelRunStop(), SUCCESS);
+  }
   graph_options[STATIC_MEMORY_POLICY] = "";
   GetThreadLocalContext().SetGraphOption(graph_options);
 }

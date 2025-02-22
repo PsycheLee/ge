@@ -43,6 +43,39 @@ bool IsTargetLaunchNode(const ge::FastNode *const node) {
   return false;
 }
 
+// CopyFlowLaunchFuse里对于新生成的Free guarder节点是继承原来guarder全部的控制输入，这会导致很多冗余的控制边
+// 新生成的Free guarder只接受来自于自己launch的控制输入以及其他非launch节点的控制输入
+ge::graphStatus FilterAndCopyInCtrlEdges(const ge::FastNode *launch_node, const ge::FastNode *origin_guarder_node,
+                                       ge::FastNode *new_guarder_node) {
+  GE_ASSERT_NOTNULL(origin_guarder_node);
+  GE_ASSERT_NOTNULL(new_guarder_node);
+
+  const auto &src_ctrl_in_nodes = origin_guarder_node->GetInControlNodes();
+  if (src_ctrl_in_nodes.empty()) {
+    return ge::GRAPH_SUCCESS;
+  }
+  std::unordered_set<ge::FastNode *> exist_in_ctrl_nodes_set;
+  const auto &exist_in_ctrl_nodes = new_guarder_node->GetInControlNodes();
+  exist_in_ctrl_nodes_set.insert(exist_in_ctrl_nodes.begin(), exist_in_ctrl_nodes.end());
+
+  const auto src_extend_info = origin_guarder_node->GetExtendInfo();
+  GE_ASSERT_NOTNULL(src_extend_info, "The extend info of src node:% is null", origin_guarder_node->GetNamePtr());
+  const auto graph = src_extend_info->GetOwnerGraphBarePtr();
+  GE_ASSERT_NOTNULL(graph, "The graph of src node:% is null", origin_guarder_node->GetNamePtr());
+  for (const auto in_node : src_ctrl_in_nodes) {
+    GE_ASSERT_NOTNULL(in_node);
+    if (IsTargetLaunchNode(in_node) && (in_node != launch_node)) {
+      continue;
+    }
+    if (exist_in_ctrl_nodes_set.count(in_node) == 0U) {
+      exist_in_ctrl_nodes_set.insert(in_node);
+      GE_ASSERT_NOTNULL(graph->AddEdge(in_node, ge::kControlEdgeIndex, new_guarder_node, ge::kControlEdgeIndex),
+                        "Add ctrl edge %s->%s failed.", in_node->GetNamePtr(), new_guarder_node->GetNamePtr());
+    }
+  }
+  return ge::GRAPH_SUCCESS;
+}
+
 const std::unordered_map<std::string, int32_t> kLaunchKernelNamesToIoAddrIndexes = {
     {"LaunchKernelWithFlag", static_cast<int32_t>(kernel::WithArgs::kIoAddrs)},
     {"AtomicLaunchKernelWithFlag", static_cast<int32_t>(kernel::WithAtomic::kIoAddrs)},
@@ -273,7 +306,8 @@ ge::FastNode *CreateGuarder(ge::FastNode *const origin_guarder, const std::strin
   return owner_graph->AddNode(op_desc);
 }
 
-ge::graphStatus CopyGuarderNodes(CopyNode &src_copy_node, ge::FastNode *const copy_flow_launch_node) {
+ge::graphStatus CopyGuarderNodes(const ge::FastNode *launch_node, CopyNode &src_copy_node,
+                                 ge::FastNode *const copy_flow_launch_node) {
   for (const auto &out_idx_2_guarder : src_copy_node.out_idxs_2_guarders) {
     auto origin_guarder = out_idx_2_guarder.second;
     auto copy_flow_out_idx = src_copy_node.out_idxs_2_copy_flow_out_indexes[out_idx_2_guarder.first];
@@ -284,7 +318,7 @@ ge::graphStatus CopyGuarderNodes(CopyNode &src_copy_node, ge::FastNode *const co
     auto copy_flow_launch_graph = copy_flow_launch_node->GetExtendInfo()->GetOwnerGraphBarePtr();  // to confirm
     GE_ASSERT_NOTNULL(copy_flow_launch_graph);
     GE_ASSERT_NOTNULL(copy_flow_launch_graph->AddEdge(copy_flow_launch_node, copy_flow_out_idx, new_guarder, 0));
-    GE_ASSERT_SUCCESS(ge::ExecuteGraphUtils::CopyInCtrlEdges(origin_guarder, new_guarder));
+    GE_ASSERT_SUCCESS(FilterAndCopyInCtrlEdges(launch_node, origin_guarder, new_guarder));
     GE_ASSERT_SUCCESS(ge::ExecuteGraphUtils::CopyOutCtrlEdges(origin_guarder, new_guarder));
   }
   return ge::GRAPH_SUCCESS;
@@ -347,7 +381,7 @@ ge::graphStatus ReplaceCopyFlowLaunchNode(const ge::FastNode *launch_node, CopyN
   GE_ASSERT_SUCCESS(ge::ExecuteGraphUtils::CopyOutCtrlEdges(copy_node, copy_flow_launch_node));
 
   // 3. handle guarder node
-  GE_ASSERT_SUCCESS(CopyGuarderNodes(src_copy_node, copy_flow_launch_node));
+  GE_ASSERT_SUCCESS(CopyGuarderNodes(launch_node, src_copy_node, copy_flow_launch_node));
 
   // 4 remove copy node and its guarder
   GE_ASSERT_SUCCESS(RemoveCopyNodeAndGuarderIfNeed(src_copy_node));

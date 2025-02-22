@@ -33,6 +33,8 @@ typedef struct {
   size_t taskSize;
   void *dynTaskPtr;
   size_t dynTaskSize;
+  void *fifoPtr;
+  size_t fifoSize;
 } Partition;
 
 typedef enum {
@@ -87,6 +89,7 @@ typedef struct {
   size_t kernelArgsSize;
   size_t staticTaskSize;
   size_t dynamicTaskSize;
+  size_t fifoSize;
 } GePartitionSize;
 
 typedef struct {

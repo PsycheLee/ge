@@ -21,6 +21,10 @@ namespace {
 constexpr const char_t *kHcomParallelGroupName = "-1";
 constexpr const char_t kNewStreamId[] = "NewStreamId";
 
+// 逻辑流分配pass内打印info日志使用，可默认将pass name打印出来
+#define GE_STREAM_PASS_LOGI(fmt, ...) \
+  GELOGI("[%s]" fmt, this->GetName().c_str(), ##__VA_ARGS__)
+
 bool HasUserStreamLabel(const ge::NodePtr &node) {
   GE_ASSERT_NOTNULL(node->GetOpDesc());
   return ge::AttrUtils::HasAttr(node->GetOpDesc(), ge::public_attr::USER_STREAM_LABEL);
@@ -47,8 +51,8 @@ Status AssignByLabelPass::Run(ComputeGraphPtr graph, const std::vector<SubgraphP
       std::map<std::string, int64_t>::const_iterator iter = label_streams.find(stream_label);
       if (iter == label_streams.cend()) {
         subgraph->stream_id = next_stream;
-        GELOGI("[Assign][NewStreamId] %ld for label %s (engine: %s).", next_stream, stream_label.c_str(),
-               subgraph->engine_conf.id.c_str());
+        GE_STREAM_PASS_LOGI("[Assign][NewStreamId] %ld for label %s (engine: %s).", next_stream, stream_label.c_str(),
+                            subgraph->engine_conf.id.c_str());
 
         label_streams.emplace(stream_label, next_stream);
         next_stream++;
@@ -81,8 +85,8 @@ Status IndependentStreamPass::Run(ComputeGraphPtr graph, const std::vector<Subgr
     std::map<std::string, int64_t>::const_iterator iter = label_streams.find(stream_label);
     if (iter == label_streams.cend()) {
       subgraph->stream_id = next_stream;
-      GELOGI("[Assign][NewStreamId:independent] %ld for engine %s (label: %s).", next_stream, engine.c_str(),
-             stream_label.c_str());
+      GE_STREAM_PASS_LOGI("[Assign][NewStreamId:independent] %ld for engine %s (label: %s).", next_stream,
+                          engine.c_str(), stream_label.c_str());
 
       label_streams.emplace(stream_label, next_stream);
       next_stream++;
@@ -116,7 +120,7 @@ Status AssignByDependencyPass::Run(ComputeGraphPtr graph, const std::vector<Subg
       } else {
         int64_t stream_id = AssignNewStream(reusable_subgraph);
         subgraph->stream_id = stream_id;
-        GELOGI("[Assign][NewStreamId] %ld for Reusable subgraph %s cause has not been assigned before.",
+        GE_STREAM_PASS_LOGI("[Assign][NewStreamId] %ld for Reusable subgraph %s cause has not been assigned before.",
                stream_id, reusable_subgraph->name.c_str());
       }
 
@@ -126,7 +130,7 @@ Status AssignByDependencyPass::Run(ComputeGraphPtr graph, const std::vector<Subg
 
       subgraph->reused_subgraph = reusable_subgraph;
       reused_subgraphs_.emplace_back(subgraph, reusable_subgraph);
-      GELOGI("[Reuse][Stream]Subgraph %s of engine %s reuses stream of subgraph %s of engine %s.",
+      GE_STREAM_PASS_LOGI("[Reuse][Stream]Subgraph %s of engine %s reuses stream of subgraph %s of engine %s.",
              subgraph->name.c_str(),
              subgraph->engine_conf.id.c_str(), reusable_subgraph->name.c_str(),
              reusable_subgraph->engine_conf.id.c_str());
@@ -248,9 +252,8 @@ int64_t AssignByDependencyPass::AssignNewStream(SubgraphPtr subgraph) {
     engine_stream_num_[engine_name] = stream_id + 1;
   }
 
-  GELOGI("[Assign][NewStreamId:temp]id:%ld for Subgraph %s (engine: %s).", stream_id, subgraph->name.c_str(),
-         engine_name.c_str());
-
+  GE_STREAM_PASS_LOGI("[Assign][NewStreamId:temp]id:%ld for Subgraph %s (engine: %s).", stream_id,
+                      subgraph->name.c_str(), engine_name.c_str());
   return stream_id;
 }
 
@@ -278,10 +281,10 @@ void AssignByDependencyPass::UpdateAssignedSubgraphs(Context &context) {
     subgraph->stream_id += engine_start_streams[subgraph->engine_conf.id];
     if (subgraph->stream_id == to_be_updated_stream) {
       subgraph->stream_id = context.default_stream;
-      GELOGI("Subgraph %s of engine %s reuses default stream %ld.", subgraph->name.c_str(),
+      GE_STREAM_PASS_LOGI("Subgraph %s of engine %s reuses default stream %ld.", subgraph->name.c_str(),
              subgraph->engine_conf.id.c_str(), context.default_stream);
     } else {
-      GELOGI("[Update][StreamId]id:%ld for subgraph %s.", subgraph->stream_id, subgraph->name.c_str());
+      GE_STREAM_PASS_LOGI("[Update][StreamId]id:%ld for subgraph %s.", subgraph->stream_id, subgraph->name.c_str());
     }
   }
 }
@@ -292,7 +295,8 @@ void AssignByDependencyPass::UpdateReusedSubgraphs() {
     auto &cur_subgraph = item.first;
     auto &reused_graph = item.second;
     cur_subgraph->stream_id = reused_graph->stream_id;
-    GELOGI("[Update][StreamId]id:%ld for subgraph %s.", cur_subgraph->stream_id, cur_subgraph->name.c_str());
+    GE_STREAM_PASS_LOGI("[Update][StreamId]id:%ld for subgraph %s.", cur_subgraph->stream_id,
+                        cur_subgraph->name.c_str());
   }
 }
 
@@ -334,8 +338,8 @@ Status NodeStreamUpdatePass::Run(ComputeGraphPtr graph, const std::vector<Subgra
              subgraph->name.c_str(), engine_name.c_str());
       return INTERNAL_ERROR;
     } else {
-      GELOGI("[Assign][StreamId] %ld for Subgraph %s (engine: %s).", subgraph->stream_id, subgraph->name.c_str(),
-             engine_name.c_str());
+      GE_STREAM_PASS_LOGI("[Assign][StreamId] %ld for Subgraph %s (engine: %s).", subgraph->stream_id,
+                          subgraph->name.c_str(), engine_name.c_str());
     }
   }
 
@@ -396,8 +400,8 @@ Status UpdateForParallelGroupPass::UpdateStreamIdFromPreNode(
     if (pre_stream_id != kInvalidStream) {
       int64_t old_stream_id = cur_op_desc->GetStreamId();
       cur_op_desc->SetStreamId(pre_stream_id);
-      GELOGI("pre_stream_id != -1, Node %s assigned stream %ld from stream %ld.", cur_op_desc->GetName().c_str(),
-             pre_stream_id, old_stream_id);
+      GE_STREAM_PASS_LOGI("pre_stream_id != -1, Node %s assigned stream %ld from stream %ld.",
+                          cur_op_desc->GetName().c_str(), pre_stream_id, old_stream_id);
       return SUCCESS;
     }
   }
@@ -453,8 +457,8 @@ Status UpdateForParallelGroupPass::Run(ComputeGraphPtr graph, const std::vector<
         group_2_stream_id[group_name] = new_stream_id;
       }
       op_desc->SetStreamId(new_stream_id);
-      GELOGI("Node %s assigned stream %ld from stream %ld.",
-             op_desc->GetName().c_str(), new_stream_id, old_stream_id);
+      GE_STREAM_PASS_LOGI("Node %s assigned stream %ld from stream %ld.", op_desc->GetName().c_str(), new_stream_id,
+                          old_stream_id);
     }
   }
   return SUCCESS;
@@ -481,8 +485,8 @@ int64_t UpdateForSkippedEnginePass::GetSingleInoutStream(const NodePtr &node) co
 
   if (stream_ids.size() == 1) {
     int64_t stream_id = *(stream_ids.cbegin());
-    GELOGI("[Get][SingleStreamId]The stream of all input and output nodes of node %s (type: %s) is %ld.",
-           node->GetName().c_str(), node->GetType().c_str(), stream_id);
+    GE_STREAM_PASS_LOGI("[Get][SingleStreamId]The stream of all input and output nodes of node %s (type: %s) is %ld.",
+                        node->GetName().c_str(), node->GetType().c_str(), stream_id);
     return stream_id;
   }
 
@@ -525,8 +529,8 @@ Status UpdateForMdeGroupPass::Run(ComputeGraphPtr graph, const std::vector<Subgr
         group_2_stream_id[attr_new_stream_id] = new_stream_id;
       }
       op_desc->SetStreamId(new_stream_id);
-      GELOGI("Node = %s assigned stream %ld from stream %ld",
-             op_desc->GetNamePtr(), new_stream_id, old_stream_id);
+      GE_STREAM_PASS_LOGI("Node = %s assigned stream %ld from stream %ld", op_desc->GetNamePtr(), new_stream_id,
+                          old_stream_id);
     }
   }
   return SUCCESS;
@@ -568,8 +572,8 @@ Status UpdateForSkippedEnginePass::Run(ComputeGraphPtr graph, const std::vector<
         int64_t inout_stream = GetSingleInoutStream(node);
         if (inout_stream != kInvalidStream) {
           op_desc->SetStreamId(inout_stream);
-          GELOGI("[Reassign][StreamId]%ld for Node %s of type %s from stream %ld.",
-                 inout_stream, node->GetName().c_str(), node->GetType().c_str(), stream_id);
+          GE_STREAM_PASS_LOGI("[Reassign][StreamId]%ld for Node %s of type %s from stream %ld.", inout_stream,
+                              node->GetName().c_str(), node->GetType().c_str(), stream_id);
         }
       }
     }
@@ -626,7 +630,7 @@ Status AllReduceParallelPass::Run(ComputeGraphPtr graph, const std::vector<Subgr
     return NOT_CHANGED;
   }
 
-  GELOGI("[Run][AllReduceParallelPass] start");
+  GE_STREAM_PASS_LOGI("[Run][AllReduceParallelPass] start");
   GE_DUMP(graph, "BeforeAllReduceParallel");
 
   // All successors of HcomAllReduce.
