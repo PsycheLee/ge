@@ -19,7 +19,6 @@ void LoadAbsStore_BeforeAutofuse(ge::AscGraph &graph) {
 
   Data x("x");
   graph.AddNode(x);
-  x.attr.sched.exec_order = 0;
   x.attr.sched.axis = {z0.id, z1.id, z2.id};
   x.y.dtype = ge::DT_FLOAT16;
   *(x.y.axis) = {z0.id, z1.id, z2.id};
@@ -27,7 +26,6 @@ void LoadAbsStore_BeforeAutofuse(ge::AscGraph &graph) {
   Load load("load");
   graph.AddNode(load);
   load.x = x.y;
-  load.attr.sched.exec_order = 1;
   load.attr.sched.axis = {z0.id, z1.id, z2.id};
   *load.y.axis = {z0.id, z1.id, z2.id};
   *load.y.repeats = {s0, s1, s2};
@@ -36,7 +34,6 @@ void LoadAbsStore_BeforeAutofuse(ge::AscGraph &graph) {
   ge::ascir_op::Abs abs("abs");
   graph.AddNode(abs);
   abs.x = load.y;
-  abs.attr.sched.exec_order = 2;
   abs.attr.sched.axis = {z0.id, z1.id, z2.id};
   *abs.y.repeats = {s0, s1, s2};
   *abs.y.strides = {s1*s2, s2, One};
@@ -44,7 +41,6 @@ void LoadAbsStore_BeforeAutofuse(ge::AscGraph &graph) {
   Store store("store");
   graph.AddNode(store);
   store.x = abs.y;
-  store.attr.sched.exec_order = 3;
   store.attr.sched.axis = {z0.id, z1.id, z2.id};
   store.y.dtype = ge::DT_FLOAT16;
   *store.y.axis = {z0.id, z1.id, z2.id};
@@ -54,7 +50,6 @@ void LoadAbsStore_BeforeAutofuse(ge::AscGraph &graph) {
   Output y("y");
   graph.AddNode(y);
   y.x = store.y;
-  y.attr.sched.exec_order = 4;
   y.attr.sched.axis = {z0.id, z1.id, z2.id};
   y.y.dtype = ge::DT_FLOAT16;
   *y.y.axis = {z0.id, z1.id, z2.id};
@@ -68,7 +63,6 @@ void LoadAbsStore_BeforeAutofuse_z0_SplitTo_z0TBz0Tbz0t(ge::AscGraph &graph) {
   auto z1 = graph.CreateAxis("z1", s1);
 
   Data x("x", graph);
-  x.attr.sched.exec_order = 0;
   x.attr.sched.axis = {z0.id, z1.id};
   x.y.dtype = ge::DT_FLOAT16;
   *x.y.axis = {z0.id, z1.id};
@@ -76,7 +70,6 @@ void LoadAbsStore_BeforeAutofuse_z0_SplitTo_z0TBz0Tbz0t(ge::AscGraph &graph) {
   Load load("load");
   graph.AddNode(load);
   load.x = x.y;
-  load.attr.sched.exec_order = 1;
   load.attr.sched.axis = {z0.id, z1.id};
   *load.y.axis = {z0.id, z1.id};
   *load.y.repeats = {s0, s1};
@@ -85,13 +78,11 @@ void LoadAbsStore_BeforeAutofuse_z0_SplitTo_z0TBz0Tbz0t(ge::AscGraph &graph) {
   ge::ascir_op::Abs abs("abs");
   graph.AddNode(abs);
   abs.x = load.y;
-  abs.attr.sched.exec_order = 2;
   abs.attr.sched.axis = {z0.id, z1.id};
 
   Store store("store");
   graph.AddNode(store);
   store.x = abs.y;
-  store.attr.sched.exec_order = 3;
   store.attr.sched.axis = {z0.id, z1.id};
   store.y.dtype = ge::DT_FLOAT16;
   *store.y.axis = {z0.id, z1.id};
@@ -101,7 +92,6 @@ void LoadAbsStore_BeforeAutofuse_z0_SplitTo_z0TBz0Tbz0t(ge::AscGraph &graph) {
   Output y("y");
   graph.AddNode(y);
   y.x = store.y;
-  y.attr.sched.exec_order = 4;
   y.attr.sched.axis = {z0.id, z1.id};
   y.y.dtype = ge::DT_FLOAT16;
   *y.y.axis = {z0.id, z1.id};

@@ -33,16 +33,13 @@ static void ConstructSoftmaxGraph(ge::AscGraph &graph) {
 
   auto axis = {z0.id, z1.id};
 
-  int exec_order = 0;
 
   Data arg4_1("arg4_1", graph);
-  arg4_1.attr.sched.exec_order = exec_order++;
   arg4_1.attr.api.compute_type = ComputeType::kComputeInvalid;
   arg4_1.y.dtype = ge::DT_FLOAT16;
 
   Load b0_load("b0_load");
   b0_load.x = arg4_1.y;
-  b0_load.attr.sched.exec_order = exec_order++;
   b0_load.attr.sched.axis = axis;
   b0_load.y.dtype = ge::DT_FLOAT16;
   *b0_load.y.axis = axis;
@@ -51,7 +48,6 @@ static void ConstructSoftmaxGraph(ge::AscGraph &graph) {
 
   ge::ascir_op::Max b0_max("b0_max");
   b0_max.x = b0_load.y;
-  b0_max.attr.sched.exec_order = exec_order++;
   b0_max.attr.sched.axis = axis;
   b0_max.y.dtype = ge::DT_FLOAT16;
   *b0_max.y.axis = axis;
@@ -61,7 +57,6 @@ static void ConstructSoftmaxGraph(ge::AscGraph &graph) {
   Output buf1("buf1");
   Load b1_load("b1_load");
   b1_load.x = arg4_1.y;
-  b1_load.attr.sched.exec_order = exec_order++;
   b1_load.attr.sched.axis = axis;
   b1_load.y.dtype = ge::DT_FLOAT16;
   *b1_load.y.axis = axis;
@@ -70,7 +65,6 @@ static void ConstructSoftmaxGraph(ge::AscGraph &graph) {
 
   Broadcast b1_broadcast("b1_broadcast");
   b1_broadcast.x = b0_max.y;
-  b1_broadcast.attr.sched.exec_order = exec_order++;
   b1_broadcast.attr.sched.axis = axis;
   b1_broadcast.y.dtype = ge::DT_FLOAT16;
   *b1_broadcast.y.axis = axis;
@@ -80,7 +74,6 @@ static void ConstructSoftmaxGraph(ge::AscGraph &graph) {
   ge::ascir_op::Sub b1_sub("b1_sub");
   b1_sub.x1 = b1_load.y;
   b1_sub.x2 = b1_broadcast.y;
-  b1_sub.attr.sched.exec_order = exec_order++;
   b1_sub.attr.sched.axis = axis;
   b1_sub.y.dtype = ge::DT_FLOAT16;
   *b1_sub.y.axis = axis;
@@ -89,7 +82,6 @@ static void ConstructSoftmaxGraph(ge::AscGraph &graph) {
 
   Exp b1_exp("b1_exp");
   b1_exp.x = b1_sub.y;
-  b1_exp.attr.sched.exec_order = exec_order++;
   b1_exp.attr.sched.axis = axis;
   b1_exp.y.dtype = ge::DT_FLOAT16;
   *b1_exp.y.axis = axis;
@@ -98,7 +90,6 @@ static void ConstructSoftmaxGraph(ge::AscGraph &graph) {
 
   Store b1_store("b1_store");
   b1_store.x = b1_exp.y;
-  b1_store.attr.sched.exec_order = exec_order++;
   b1_store.attr.sched.axis = axis;
   b1_store.y.dtype = ge::DT_FLOAT16;
   *b1_store.y.axis = axis;
@@ -106,12 +97,10 @@ static void ConstructSoftmaxGraph(ge::AscGraph &graph) {
   *b1_store.y.strides = {s3, One};
 
   buf1.x = b1_store.y;
-  buf1.attr.sched.exec_order = exec_order++;
   buf1.y.dtype = ge::DT_FLOAT16;
 
   Load b2_load("b2_load");
   b2_load.x = buf1.y;
-  b2_load.attr.sched.exec_order = exec_order++;
   b2_load.attr.sched.axis = axis;
   b2_load.y.dtype = ge::DT_FLOAT16;
   *b2_load.y.axis = axis;
@@ -120,7 +109,6 @@ static void ConstructSoftmaxGraph(ge::AscGraph &graph) {
 
   Sum b2_sum("b2_sum");
   b2_sum.x = b2_load.y;
-  b2_sum.attr.sched.exec_order = exec_order++;
   b2_sum.attr.sched.axis = axis;
   b2_sum.y.dtype = ge::DT_FLOAT16;
   *b2_sum.y.axis = axis;
@@ -130,7 +118,6 @@ static void ConstructSoftmaxGraph(ge::AscGraph &graph) {
   Output buf3("buf3");
   Load b3_load("b3_load");
   b3_load.x = buf1.y;
-  b3_load.attr.sched.exec_order = exec_order++;
   b3_load.attr.sched.axis = axis;
   b3_load.y.dtype = ge::DT_FLOAT16;
   *b3_load.y.axis = axis;
@@ -139,7 +126,6 @@ static void ConstructSoftmaxGraph(ge::AscGraph &graph) {
 
   Broadcast b3_broadcast("b3_broadcast");
   b3_broadcast.x = b2_sum.y;
-  b3_broadcast.attr.sched.exec_order = exec_order++;
   b3_broadcast.attr.sched.axis = axis;
   b3_broadcast.y.dtype = ge::DT_FLOAT16;
   *b3_broadcast.y.axis = axis;
@@ -149,7 +135,6 @@ static void ConstructSoftmaxGraph(ge::AscGraph &graph) {
   ge::ascir_op::Div b3_div("b3_div");
   b3_div.x1 = b3_load.y;
   b3_div.x2 = b3_broadcast.y;
-  b3_div.attr.sched.exec_order = exec_order++;
   b3_div.attr.sched.axis = axis;
   b3_div.y.dtype = ge::DT_FLOAT16;
   *b3_div.y.axis = axis;
@@ -158,7 +143,6 @@ static void ConstructSoftmaxGraph(ge::AscGraph &graph) {
 
   Store b3_store("b3_store");
   b3_store.x = b3_div.y;
-  b3_store.attr.sched.exec_order = exec_order++;
   b3_store.attr.sched.axis = axis;
   b3_store.y.dtype = ge::DT_FLOAT16;
   *b3_store.y.axis = axis;
@@ -166,7 +150,6 @@ static void ConstructSoftmaxGraph(ge::AscGraph &graph) {
   *b3_store.y.strides = {s3, One};
 
   buf3.x = b3_store.y;
-  buf3.attr.sched.exec_order = exec_order++;
   buf3.y.dtype = ge::DT_FLOAT16;
 }
 
