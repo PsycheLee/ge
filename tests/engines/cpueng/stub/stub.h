@@ -8,6 +8,7 @@
  * ===================================================================================================================*/
 
 #include "common/engine/base_engine.h"
+#include "inc/register/register.h"
 
 ge::RunContext CreateContext();
 
@@ -19,5 +20,16 @@ public:
     TestForGetSoPath() = default;
     ~TestForGetSoPath() = default;
     static TestForGetSoPath &Instance();
+};
+}
+
+namespace ge {
+class HostCpuTestOp : public HostCpuOp {
+public:
+  HostCpuTestOp() = default;
+  ~HostCpuTestOp() override = default;
+  graphStatus Compute(Operator &op,
+                      const std::map<std::string, const Tensor> &inputs,
+                      std::map<std::string, Tensor> &outputs) override;
 };
 }
