@@ -71,7 +71,7 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_02, test_gen_buffer_cost) {
   expect_codes += "输入参数:\n";
   expect_codes += "  vars:一个长度为num_var的数组,对应了待求解变量\n";
   expect_codes += "*/\n";
-  expect_codes += "double GeneralSolverCase0::Gethbm_sizeCost(uint64_t* vars)\n";
+  expect_codes += "inline double GeneralSolverCase0::Gethbm_sizeCost(uint64_t* vars)\n";
   expect_codes += "{\n";
   expect_codes += "    double x0 = static_cast<double>(vars[x0_idx]);\n";
   expect_codes += "    double x1 = static_cast<double>(vars[x1_idx]);\n";
@@ -87,7 +87,7 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_02, test_gen_buffer_cost) {
   expect_codes += "输入参数:\n";
   expect_codes += "  vars:一个长度为num_var的数组,对应了待求解变量\n";
   expect_codes += "*/\n";
-  expect_codes += "double GeneralSolverCase0::GetSmoothhbm_sizeCost(uint64_t* vars)\n";
+  expect_codes += "inline double GeneralSolverCase0::GetSmoothhbm_sizeCost(uint64_t* vars)\n";
   expect_codes += "{\n";
   expect_codes += "    double x0 = static_cast<double>(vars[x0_idx]);\n";
   expect_codes += "    double x1 = static_cast<double>(vars[x1_idx]);\n";
@@ -110,7 +110,7 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_02, test_gen_get_func) {
   expect_codes += "输入参数:\n";
   expect_codes += "  vars:一个长度为num_var的数组,对应了待求解变量\n";
   expect_codes += "*/\n";
-  expect_codes += "double GeneralSolverCase0::GetObj(uint64_t* vars)\n";
+  expect_codes += "inline double GeneralSolverCase0::GetObj(uint64_t* vars)\n";
   expect_codes += "{\n";
   expect_codes += "    double x0 = static_cast<double>(vars[x0_idx]);\n";
   expect_codes += "    double x1 = static_cast<double>(vars[x1_idx]);\n";
@@ -130,7 +130,7 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_02, test_gen_get_func) {
   expect_codes += "输入参数:\n";
   expect_codes += "  vars:一个长度为num_var的数组,对应了待求解变量\n";
   expect_codes += "*/\n";
-  expect_codes += "double GeneralSolverCase0::GetBuffCost(uint64_t* vars)\n";
+  expect_codes += "inline double GeneralSolverCase0::GetBuffCost(uint64_t* vars)\n";
   expect_codes += "{\n";
   expect_codes += "    double hbm_size_cost = Gethbm_sizeCost(vars);\n";
   expect_codes += "    return (Min(0, hbm_size_cost) * Min(0, hbm_size_cost));\n";
@@ -166,7 +166,7 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_02, test_get_leq_info) {
 TEST_F(UTTEST_GENERAL_SOLVER_GEN_02, test_gen_leq_info) {
   std::string expect_codes = "";
 
-  expect_codes += "bool GeneralSolverCase0::CheckLocalValid(double* leqs, int32_t idx)\n";
+  expect_codes += "inline bool GeneralSolverCase0::CheckLocalValid(double* leqs, int32_t idx)\n";
   expect_codes += "{\n";
   expect_codes += "    if (idx == x0_idx) {\n";
   expect_codes += "        return leqs[0] <= 0 && leqs[1] <= 0;\n";
@@ -177,7 +177,7 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_02, test_gen_leq_info) {
   expect_codes += "}\n";
   expect_codes += "\n";
 
-  expect_codes += "void GeneralSolverCase0::UpdateLeqs(uint64_t* vars, int32_t idx, double* leqs)\n";
+  expect_codes += "inline void GeneralSolverCase0::UpdateLeqs(uint64_t* vars, int32_t idx, double* leqs)\n";
   expect_codes += "{\n";
   expect_codes += "    double x0 = static_cast<double>(vars[x0_idx]);\n";
   expect_codes += "    double x1 = static_cast<double>(vars[x1_idx]);\n";
@@ -202,7 +202,7 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_02, test_map_varval) {
   std::string expect_codes = "";
   std::string indent = "    ";
 
-  expect_codes += "void GeneralSolverCase0::MapVarVal(uint64_t* vars, TilingData& tiling_data)\n";
+  expect_codes += "inline void GeneralSolverCase0::MapVarVal(uint64_t* vars, TilingData& tiling_data)\n";
   expect_codes += "{\n";
   expect_codes += solver_->GetUIntVars(indent);
   expect_codes += "    OP_LOGD(OP_NAME, \"The output of the solver for tilingCaseId Case0 is:\");\n";
@@ -218,7 +218,7 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_02, test_map_varval) {
 TEST_F(UTTEST_GENERAL_SOLVER_GEN_02, test_display_varval) {
   std::string expect_codes = "";
   std::string indent = "    ";
-  expect_codes += "void GeneralSolverCase0::DisplayVarVal(uint64_t* vars)\n";
+  expect_codes += "inline void GeneralSolverCase0::DisplayVarVal(uint64_t* vars)\n";
   expect_codes += "{\n";
   expect_codes += solver_->GetUIntVars(indent);
   expect_codes += "    OP_LOGD(OP_NAME, \"x0 = %lu\", static_cast<uint64_t>(x0));\n";
@@ -233,7 +233,7 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_02, test_gen_get_result) {
   std::string expect_codes = "";
 
   expect_codes +=
-      "void GeneralSolverCase0::GetResult(int32_t solution_num, uint64_t* solution, TilingData& tiling_data)\n{\n";
+      "inline void GeneralSolverCase0::GetResult(int32_t solution_num, uint64_t* solution, TilingData& tiling_data)\n{\n";
   expect_codes += "    if (solution_num > 0) {\n";
   expect_codes += "        OP_LOGD(OP_NAME, \"Filling tilingdata for Case0.\");\n";
   expect_codes += "        OP_LOGD(OP_NAME, \"Estimate the occupy.\");\n";

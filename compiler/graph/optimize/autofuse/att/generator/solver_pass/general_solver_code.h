@@ -423,15 +423,6 @@ static std::string GenPublicFunc() {
   general_solver += "    double GetFuncVal(uint64_t *vars, FuncInfo func_info);\n";
   general_solver += "    UpdateDirection GetDescent(uint64_t *vars, int32_t idx, FuncInfo func_info);\n";
   general_solver += "\n";
-  general_solver += "    virtual void DisplayVarVal(uint64_t *vars) = 0;\n";
-  general_solver += "    virtual double GetObj(uint64_t *vars) = 0;\n";
-  general_solver += "    virtual double GetSmoothObj(uint64_t *vars) = 0;\n";
-  general_solver += "    virtual double GetBuffCost(uint64_t *vars) = 0;\n";
-  general_solver += "    virtual double GetBuffDiff(uint64_t *vars, double *weight) = 0;\n";
-  general_solver += "    virtual double GetLeqDiff(uint64_t *vars, double *weight) = 0;\n";
-  general_solver += "    virtual bool CheckLocalValid(double *leqs, int32_t idx) = 0;\n";
-  general_solver += "    virtual void UpdateLeqs(uint64_t *vars, int32_t idx, double *leqs) = 0;\n";
-  general_solver += "\n";
   return general_solver;
 }
 
@@ -481,14 +472,10 @@ static std::string GenPrivateFunc() {
 
 static std::string GenClassDef() {
   std::string general_solver = "";
+  general_solver += "template <typename SpecificCase>\n";
   general_solver += "class GeneralSolver\n";
   general_solver += "{\n";
   general_solver += "public:\n";
-  general_solver += "    explicit GeneralSolver(SolverConfig &config)\n";
-  general_solver += "    {\n";
-  general_solver += "        solver_config_ = config;\n";
-  general_solver += "    }\n";
-  general_solver += "\n";
   general_solver += GenPublicFunc();
   general_solver += "    SolverConfig solver_config_;\n";
   general_solver += "private:\n";
@@ -617,7 +604,7 @@ static std::string ReorderVarVal() {
 static std::string GenAddVarVal() {
   std::string general_solver = "";
   general_solver += AddVarValAnotation();
-  general_solver += "bool Result::AddVarVal(uint64_t *vars, double obj, double cons)\n";
+  general_solver += "inline bool Result::AddVarVal(uint64_t *vars, double obj, double cons)\n";
   general_solver += "{\n";
   general_solver += "    uint64_t rec_num = solution_num_;\n";
   general_solver += "    if (rec_num > MAX_SOLUTION) {\n";
@@ -681,15 +668,16 @@ static std::string GenResultFunc() {
 
 static std::string GenGetFuncVal() {
   std::string general_solver = "";
-  general_solver += "double GeneralSolver::GetFuncVal(uint64_t *vars, FuncInfo func_info)\n";
+  general_solver += "template <typename SpecificCase>\n";
+  general_solver += "inline double GeneralSolver<SpecificCase>::GetFuncVal(uint64_t *vars, FuncInfo func_info)\n";
   general_solver += "{\n";
   general_solver += "    if (func_info == FuncInfo::BUFFER)\n";
   general_solver += "    {\n";
-  general_solver += "        return GetBuffDiff(vars, cons_info_->weight);\n";
+  general_solver += "        return static_cast<SpecificCase*>(this)->GetBuffDiff(vars, cons_info_->weight);\n";
   general_solver += "    }\n";
   general_solver += "    else if (func_info == FuncInfo::LEQ)\n";
   general_solver += "    {\n";
-  general_solver += "        return GetLeqDiff(vars, cons_info_->weight);\n";
+  general_solver += "        return static_cast<SpecificCase*>(this)->GetLeqDiff(vars, cons_info_->weight);\n";
   general_solver += "    }\n";
   general_solver += "    return 0;\n";
   general_solver += "}\n";
@@ -707,13 +695,14 @@ static std::string GenGetDescent() {
   strs += "  idx:关于某参数下降方向中,某参数的下标\n";
   strs += "  func_info:用于指明计算下降方向的函数(FuncInfo::BUFFER/FuncInfo::LEQ)\n";
   general_solver += AddAnotationBlock(strs);
-  general_solver += "UpdateDirection GeneralSolver::GetDescent(uint64_t *vars, int32_t idx, FuncInfo func_info)\n";
+  general_solver += "template <typename SpecificCase>\n";
+  general_solver += "inline UpdateDirection GeneralSolver<SpecificCase>::GetDescent(uint64_t *vars, int32_t idx, FuncInfo func_info)\n";
   general_solver += "{\n";
   general_solver += "    if ((idx < 0) || (idx >= var_info_->var_num)) {\n";
   general_solver += "        OP_LOGE(OP_NAME, \"idx = %d, var_info_->var_num = %d, idx illegal.\", idx, var_info_->var_num);\n";
   general_solver += "        return UpdateDirection::NONE;\n";
   general_solver += "    }\n";
-  general_solver += "    UpdateLeqs(vars, -1, cons_info_->weight);\n";
+  general_solver += "    static_cast<SpecificCase*>(this)->UpdateLeqs(vars, -1, cons_info_->weight);\n";
   general_solver += "    double cur_val = GetFuncVal(vars, func_info);\n";
 
   general_solver += "    vars[idx] += 1;\n";
@@ -746,7 +735,8 @@ static std::string GenInit() {
   strs += "函数名:Init\n";
   strs += "功能描述:初始化通用求解器,导入待求解变量的先验信息,分配求解器所需的空间\n";
   general_solver += AddAnotationBlock(strs);
-  general_solver += "bool GeneralSolver::Init(const SolverInput &input)\n";
+  general_solver += "template <typename SpecificCase>\n";
+  general_solver += "inline bool GeneralSolver<SpecificCase>::Init(const SolverInput &input)\n";
   general_solver += "{\n";
   general_solver += "    var_info_ = input.var_info;\n";
   general_solver += "    cons_info_ = input.cons_info;\n";
@@ -768,13 +758,14 @@ static std::string GenUpdateCurVarVal() {
   strs += "  value:待求解变量被更新成为的值\n";
   strs += "  idx:更新的待求解变量的下标\n";
   general_solver += AddAnotationBlock(strs);
-  general_solver += "bool GeneralSolver::UpdateCurVarVal(uint64_t value, int32_t idx)\n";
+  general_solver += "template <typename SpecificCase>\n";
+  general_solver += "inline bool GeneralSolver<SpecificCase>::UpdateCurVarVal(uint64_t value, int32_t idx)\n";
   general_solver += "{\n";
   general_solver += "    if (idx < 0 || idx >= var_info_->var_num) {\n";
   general_solver += "        return false;\n";
   general_solver += "    }\n";
   general_solver += "    var_info_->cur_vars[idx] = value;\n";
-  general_solver += "    UpdateLeqs(var_info_->cur_vars, idx, cons_info_->leqs);\n";
+  general_solver += "    static_cast<SpecificCase*>(this)->UpdateLeqs(var_info_->cur_vars, idx, cons_info_->leqs);\n";
   general_solver += "    return true;\n";
   general_solver += "}\n";
   general_solver += "\n";
@@ -787,7 +778,7 @@ static std::string GenSearchVars() {
   strs += "函数名:SearchVars\n";
   strs += "功能描述:用于判断某组解是否曾被搜索过\n";
   general_solver += AddAnotationBlock(strs);
-  general_solver += "bool VisitedNode::SearchVars(uint64_t *vars, bool insert_vars) {\n";
+  general_solver += "inline bool VisitedNode::SearchVars(uint64_t *vars, bool insert_vars) {\n";
   general_solver += "    int32_t cmp;\n";
   general_solver += "    uint64_t mid;\n";
   general_solver += "    int32_t left = 0;\n";
@@ -828,7 +819,8 @@ static std::string GenCheckValid() {
   strs += "函数名:CheckValid\n";
   strs += "功能描述:用于判断cur_var所对应的解是否为可行解\n";
   general_solver += AddAnotationBlock(strs);
-  general_solver += "bool GeneralSolver::CheckValid() const\n";
+  general_solver += "template <typename SpecificCase>\n";
+  general_solver += "inline bool GeneralSolver<SpecificCase>::CheckValid() const\n";
   general_solver += "{\n";
   general_solver += "    for (int32_t i = 0; i < cons_info_->leq_num; i++)\n";
   general_solver += "    {\n";
@@ -845,7 +837,8 @@ static std::string GenCheckValid() {
 
 static std::string GenResetMomentum() {
   std::string general_solver = "";
-  general_solver += "void GeneralSolver::ResetMomentum()\n";
+  general_solver += "template <typename SpecificCase>\n";
+  general_solver += "inline void GeneralSolver<SpecificCase>::ResetMomentum()\n";
   general_solver += "{\n";
   general_solver += "    for (int32_t i = 0; i < var_info_->var_num; i++)\n";
   general_solver += "    {\n";
@@ -866,10 +859,11 @@ static std::string GenInitialize() {
   strs += "输入参数:\n";
   strs += "  iter:迭代轮次\n";
   general_solver += AddAnotationBlock(strs);
-  general_solver += "void GeneralSolver::Initialize(int32_t iter)\n";
+  general_solver += "template <typename SpecificCase>\n";
+  general_solver += "inline void GeneralSolver<SpecificCase>::Initialize(int32_t iter)\n";
   general_solver += "{\n";
   general_solver += "    var_info_->chosen_var_idx = -1;\n";
-  general_solver += "    UpdateLeqs(var_info_->cur_vars, -1, cons_info_->leqs);\n";
+  general_solver += "    static_cast<SpecificCase*>(this)->UpdateLeqs(var_info_->cur_vars, -1, cons_info_->leqs);\n";
   general_solver += "    is_feasible_ = CheckValid();\n";
   general_solver += "    has_feasible_ = has_feasible_ || is_feasible_;\n";
   general_solver += "    for (int32_t i = 0; i < var_info_->var_num; i++)\n";
@@ -894,11 +888,12 @@ static std::string GenGetLocality() {
   strs += "输出参数:\n";
   strs += "  Locality类型的优先级指标\n";
   general_solver += AddAnotationBlock(strs);
-  general_solver += "Locality GeneralSolver::GetLocality(int32_t idx, UpdateDirection update_direction)\n";
+  general_solver += "template <typename SpecificCase>\n";
+  general_solver += "inline Locality GeneralSolver<SpecificCase>::GetLocality(int32_t idx, UpdateDirection update_direction)\n";
   general_solver += "{\n";
   general_solver += "    if (CheckValid()) {\n";
   general_solver += "        return Locality::GLOBALVALID;\n";
-  general_solver += "    } else if (CheckLocalValid(cons_info_->leqs, idx)) {\n";
+  general_solver += "    } else if (static_cast<SpecificCase*>(this)->CheckLocalValid(cons_info_->leqs, idx)) {\n";
   general_solver += "        return Locality::LOCALVALID;\n";
   general_solver += "    } else {\n";
   general_solver += "        UpdateDirection cur_direction = GetDescent(var_info_->cur_vars, idx, FuncInfo::LEQ);\n";
@@ -927,8 +922,9 @@ static std::string GenGetCoarseLoc() {
   strs += "  step:变量的更新步长\n";
   strs += "  cur_locality:粗调过程中确定的定域优先级\n";
   general_solver += AddAnotationBlock(strs);
+  general_solver += "template <typename SpecificCase>\n";
   general_solver +=
-      "bool GeneralSolver::GetCoarseLoc(const UpdateInfo &update_info, uint64_t &step, Locality &cur_locality)\n";
+      "inline bool GeneralSolver<SpecificCase>::GetCoarseLoc(const UpdateInfo &update_info, uint64_t &step, Locality &cur_locality)\n";
   general_solver += "{\n";
   general_solver += "    uint64_t update_value;\n";
   general_solver += "\n";
@@ -974,8 +970,9 @@ static std::string GenGetFineLoc() {
   strs += "  后验知识表明约束边界的解相对更好,因此尝试寻找位于边界的可行解\n";
   strs += "  该函数会在粗调所得的大致落点附近搜索,寻找不等式约束的边界点\n";
   general_solver += AddAnotationBlock(strs);
+  general_solver += "template <typename SpecificCase>\n";
   general_solver +=
-      "bool GeneralSolver::GetFineLoc(const UpdateInfo &update_info, uint64_t &step, Locality &cur_locality)\n";
+      "inline bool GeneralSolver<SpecificCase>::GetFineLoc(const UpdateInfo &update_info, uint64_t &step, Locality &cur_locality)\n";
   general_solver += "{\n";
   general_solver += "    uint64_t update_value;\n";
   general_solver += "    Locality rec_locality;\n";
@@ -1045,7 +1042,8 @@ static std::string GenBinPeerSearch() {
 static std::string GenGetPeerLoc() {
   std::string general_solver = "";
   general_solver += PeerLocAnotation();
-  general_solver += "bool GeneralSolver::GetPeerLoc(const UpdateInfo &update_info, Locality &cur_locality)\n";
+  general_solver += "template <typename SpecificCase>\n";
+  general_solver += "inline bool GeneralSolver<SpecificCase>::GetPeerLoc(const UpdateInfo &update_info, Locality &cur_locality)\n";
   general_solver += "{\n";
   general_solver += "    uint64_t left_value;\n";
   general_solver += "    uint64_t right_value;\n";
@@ -1089,8 +1087,9 @@ static std::string GenUpdateLocalityMomentum() {
   strs += "输出参数:\n";
   strs += "  best_locality:当前找到的最好的LOCALITY信息\n";
   general_solver += AddAnotationBlock(strs);
+  general_solver += "template <typename SpecificCase>\n";
   general_solver +=
-      "void GeneralSolver::UpdateMomentum(int32_t idx, double update_value, Locality cur_locality, Locality &best_locality)\n";
+      "inline void GeneralSolver<SpecificCase>::UpdateMomentum(int32_t idx, double update_value, Locality cur_locality, Locality &best_locality)\n";
   general_solver += "{\n";
   general_solver += "    if (cur_locality != Locality::GLOBALVALID || !visited_node_->SearchVars(var_info_->cur_vars, false))\n";
   general_solver += "    {\n";
@@ -1120,7 +1119,8 @@ static std::string GenGetBestChoice() {
   strs += "输出参数:\n";
   strs += "  bool类型参数,用于标记是否找到了最佳变量\n";
   general_solver += AddAnotationBlock(strs);
-  general_solver += "bool GeneralSolver::GetBestChoice()\n";
+  general_solver += "template <typename SpecificCase>\n";
+  general_solver += "inline bool GeneralSolver<SpecificCase>::GetBestChoice()\n";
   general_solver += "{\n";
   general_solver += "    bool better_choice;\n";
   general_solver += "    bool make_sense;\n";
@@ -1158,7 +1158,8 @@ static std::string GenUpdateBestVar() {
   strs += "  根据chosen_var_idx的值对变量进行更新\n";
   strs += "  并调整momentum_info_中其他变量的动量信息\n";
   general_solver += AddAnotationBlock(strs);
-  general_solver += "bool GeneralSolver::UpdateBestVar()\n";
+  general_solver += "template <typename SpecificCase>\n";
+  general_solver += "inline bool GeneralSolver<SpecificCase>::UpdateBestVar()\n";
   general_solver += "{\n";
   general_solver += "    for (int32_t idx = 0; idx < var_info_->var_num; idx++)\n";
   general_solver += "    {\n";
@@ -1172,7 +1173,7 @@ static std::string GenUpdateBestVar() {
   general_solver += "        }\n";
   general_solver += "        momentum_info_->is_valid[idx] = false;\n";
   general_solver += "    }\n";
-  general_solver += "    UpdateLeqs(var_info_->cur_vars, -1, cons_info_->leqs);\n";
+  general_solver += "    static_cast<SpecificCase*>(this)->UpdateLeqs(var_info_->cur_vars, -1, cons_info_->leqs);\n";
   general_solver += "    return true;\n";
   general_solver += "}\n";
   general_solver += "\n";
@@ -1189,8 +1190,9 @@ static std::string GenLocateLoc() {
   strs += "  若需要,则会调用GetFineLoc函数进行精调,并根据精调结果判断是否要取对端解\n";
   strs += "  最后根据预期落点更新动量信息\n";
   general_solver += AddAnotationBlock(strs);
+  general_solver += "template <typename SpecificCase>\n";
   general_solver +=
-      "bool GeneralSolver::LocateLoc(const UpdateInfo &update_info, uint64_t &step, Locality &cur_locality, Locality &best_locality)\n";
+      "inline bool GeneralSolver<SpecificCase>::LocateLoc(const UpdateInfo &update_info, uint64_t &step, Locality &cur_locality, Locality &best_locality)\n";
   general_solver += "{\n";
   general_solver += "    int32_t idx = update_info.idx;\n";
   general_solver += "    double init_obj = update_info.init_obj;\n";
@@ -1201,7 +1203,7 @@ static std::string GenLocateLoc() {
   general_solver += "        {\n";
   general_solver += "            GetPeerLoc(update_info, cur_locality);\n";
   general_solver += "        }\n";
-  general_solver += "        double update_value = init_obj - GetSmoothObj(var_info_->cur_vars);\n";
+  general_solver += "        double update_value = init_obj - static_cast<SpecificCase*>(this)->GetSmoothObj(var_info_->cur_vars);\n";
   general_solver += "        UpdateMomentum(idx, update_value, cur_locality, best_locality);\n";
   general_solver += "        return true;\n";
   general_solver += "    }\n";
@@ -1224,7 +1226,8 @@ static std::string GenTryLocate() {
   strs += "  init_idx:变量在当前位置的初始目标函数值\n";
   strs += "  best_locality:当前找到的最好的LOCALITY信息\n";
   general_solver += AddAnotationBlock(strs);
-  general_solver += "bool GeneralSolver::TryLocate(int32_t idx, double init_obj, Locality &best_locality)\n";
+  general_solver += "template <typename SpecificCase>\n";
+  general_solver += "inline bool GeneralSolver<SpecificCase>::TryLocate(int32_t idx, double init_obj, Locality &best_locality)\n";
   general_solver += "{\n";
   general_solver += "    Locality cur_locality;\n";
   general_solver += "    uint64_t step = 0;\n";
@@ -1264,11 +1267,12 @@ static std::string GenLocateRegion() {
   strs += "  优先检测update_last为false的变量,在不存在可行的定域解时检测update_last为true的变量\n";
   strs += "  寻找目标函数更优的落点\n";
   general_solver += AddAnotationBlock(strs);
-  general_solver += "bool GeneralSolver::LocateRegion()\n";
+  general_solver += "template <typename SpecificCase>\n";
+  general_solver += "inline bool GeneralSolver<SpecificCase>::LocateRegion()\n";
   general_solver += "{\n";
   general_solver += "    OP_LOGD(OP_NAME, \"Infeasible solution, start locating feasible region.\");\n";
   general_solver += "    Locality best_locality = Locality::REJECT;\n";
-  general_solver += "    double init_obj = GetSmoothObj(var_info_->cur_vars);\n";
+  general_solver += "    double init_obj = static_cast<SpecificCase*>(this)->GetSmoothObj(var_info_->cur_vars);\n";
   general_solver += "    for (int32_t idx = 0; idx < var_info_->var_num; idx++)\n";
   general_solver += "    {\n";
   general_solver += "        if (!var_info_->update_last[idx])\n";
@@ -1327,9 +1331,10 @@ static std::string GenGetTunePriority() {
   strs += "输出参数:\n";
   strs += "  cur_obj:微调后变量的目标函数值\n";
   general_solver += AddAnotationBlock(strs);
-  general_solver += "TunePriority GeneralSolver::GetTunePriority(int32_t idx, double rec_obj, double &cur_obj)\n";
+  general_solver += "template <typename SpecificCase>\n";
+  general_solver += "inline TunePriority GeneralSolver<SpecificCase>::GetTunePriority(int32_t idx, double rec_obj, double &cur_obj)\n";
   general_solver += "{\n";
-  general_solver += "    cur_obj = GetSmoothObj(var_info_->cur_vars);\n";
+  general_solver += "    cur_obj = static_cast<SpecificCase*>(this)->GetSmoothObj(var_info_->cur_vars);\n";
   general_solver += "    int64_t last_update = var_info_->rec_vars[idx] - var_info_->history_vars[idx];\n";
   general_solver += "    int64_t next_update = var_info_->cur_vars[idx] - var_info_->rec_vars[idx];\n";
   general_solver += "    if (last_update * next_update < 0)\n";
@@ -1338,7 +1343,7 @@ static std::string GenGetTunePriority() {
   general_solver += "    }\n";
   general_solver += "    else if (cur_obj <= rec_obj)\n";
   general_solver += "    {\n";
-  general_solver += "        if (CheckLocalValid(cons_info_->leqs, idx))\n";
+  general_solver += "        if (static_cast<SpecificCase*>(this)->CheckLocalValid(cons_info_->leqs, idx))\n";
   general_solver += "        {\n";
   general_solver += "            return (cur_obj < rec_obj) ? TunePriority::HARMLESS : TunePriority::DILATED;\n";
   general_solver += "        }\n";
@@ -1369,8 +1374,9 @@ static std::string GenSearchLoc() {
   strs += "  cur_obj:微调后变量的目标函数值\n";
   strs += "  cur_priority:微调后变量的优先级\n";
   general_solver += AddAnotationBlock(strs);
+  general_solver += "template <typename SpecificCase>\n";
   general_solver +=
-      "bool GeneralSolver::SearchLoc(const UpdateInfo &update_info, uint64_t &step, double &cur_obj, TunePriority &cur_priority)\n";
+      "inline bool GeneralSolver<SpecificCase>::SearchLoc(const UpdateInfo &update_info, uint64_t &step, double &cur_obj, TunePriority &cur_priority)\n";
   general_solver += "{\n";
   general_solver += "    TunePriority rec_priority{TunePriority::REFUSE};\n";
   general_solver += "    int32_t idx = update_info.idx;\n";
@@ -1412,8 +1418,9 @@ static std::string GenGetHarmlessLoc() {
   strs += "  step:取得更优可行解时的步长\n";
   strs += "  cur_obj:微调后无损局部最优解的目标函数值\n";
   general_solver += AddAnotationBlock(strs);
+  general_solver += "template <typename SpecificCase>\n";
   general_solver +=
-      "bool GeneralSolver::GetHarmlessLoc(const UpdateInfo &update_info, uint64_t &step, double &cur_obj)\n";
+      "inline bool GeneralSolver<SpecificCase>::GetHarmlessLoc(const UpdateInfo &update_info, uint64_t &step, double &cur_obj)\n";
   general_solver += "{\n";
   general_solver += "    double rec_obj;\n";
   general_solver += "    int32_t update_value;\n";
@@ -1459,7 +1466,8 @@ static std::string GenGetDilatedLoc() {
   strs += "输出参数:\n";
   strs += "  step:取得更优可行解时的步长\n";
   general_solver += AddAnotationBlock(strs);
-  general_solver += "bool GeneralSolver::GetDilatedLoc(const UpdateInfo &update_info, uint64_t &step)\n";
+  general_solver += "template <typename SpecificCase>\n";
+  general_solver += "inline bool GeneralSolver<SpecificCase>::GetDilatedLoc(const UpdateInfo &update_info, uint64_t &step)\n";
   general_solver += "{\n";
   general_solver += "    int32_t idx = update_info.idx;\n";
   general_solver += "    if ((idx < 0) || (idx >= var_info_->var_num)) {\n";
@@ -1481,10 +1489,10 @@ static std::string GenGetDilatedLoc() {
       "        update_value = Bound(var_info_->upper_bound[idx], var_info_->lower_bound[idx], "
       "var_info_->rec_vars[idx], step, update_direction);\n";
   general_solver += "        UpdateCurVarVal(update_value, idx);\n";
-  general_solver += "        cur_obj = GetSmoothObj(var_info_->cur_vars);\n";
-  general_solver += "        cur_cons = GetBuffCost(var_info_->cur_vars);\n";
+  general_solver += "        cur_obj = static_cast<SpecificCase*>(this)->GetSmoothObj(var_info_->cur_vars);\n";
+  general_solver += "        cur_cons = static_cast<SpecificCase*>(this)->GetBuffCost(var_info_->cur_vars);\n";
   general_solver +=
-      "        if (!CheckLocalValid(cons_info_->leqs, idx) || (!IsEqual(init_obj, cur_obj)) || (cur_cons > "
+      "        if (!static_cast<SpecificCase*>(this)->CheckLocalValid(cons_info_->leqs, idx) || (!IsEqual(init_obj, cur_obj)) || (cur_cons > "
       "pre_cons))\n";
   general_solver += "        {\n";
   general_solver += "            step = solver_config_.simple_ver ? (step >> 1) : (step - 1);\n";
@@ -1507,8 +1515,9 @@ static std::string GenUpdatePriorityMomentum() {
   strs += "  前一个UpdateMomentum函数用于更新定域过程中的动量信息\n";
   strs += "  本函数用于更新微调过程中的动量信息\n";
   general_solver += AddAnotationBlock(strs);
+  general_solver += "template <typename SpecificCase>\n";
   general_solver +=
-      "void GeneralSolver::UpdateMomentum(int32_t idx, double update_value, TunePriority cur_priority, TunePriority &best_priority)\n";
+      "inline void GeneralSolver<SpecificCase>::UpdateMomentum(int32_t idx, double update_value, TunePriority cur_priority, TunePriority &best_priority)\n";
   general_solver += "{\n";
   general_solver += "    if (!visited_node_->SearchVars(var_info_->cur_vars, false))\n";
   general_solver += "    {\n";
@@ -1547,8 +1556,9 @@ static std::string GenTuneLocAnnotation() {
 static std::string GenTuneLoc() {
   std::string general_solver = "";
   general_solver += AddAnotationBlock(GenTuneLocAnnotation());
+  general_solver += "template <typename SpecificCase>\n";
   general_solver +=
-      "bool GeneralSolver::TuneLoc(const UpdateInfo &update_info, double cur_obj, uint64_t &step, TunePriority &cur_priority, "
+      "inline bool GeneralSolver<SpecificCase>::TuneLoc(const UpdateInfo &update_info, double cur_obj, uint64_t &step, TunePriority &cur_priority, "
       "TunePriority &best_priority)\n";
   general_solver += "{\n";
   general_solver += "    if (cur_priority <= best_priority)\n";
@@ -1601,15 +1611,16 @@ static std::string GenTryTune() {
   strs += "  首先利用SearchLoc函数在领域内判断是否存在更优的可行解\n";
   strs += "  然后根据微调优先级cur_priority选取微调策略对变量进行更新\n";
   general_solver += AddAnotationBlock(strs);
+  general_solver += "template <typename SpecificCase>\n";
   general_solver +=
-      "bool GeneralSolver::TryTune(int32_t idx, UpdateDirection update_direction, double init_obj, double init_cons, "
+      "inline bool GeneralSolver<SpecificCase>::TryTune(int32_t idx, UpdateDirection update_direction, double init_obj, double init_cons, "
       "TunePriority &best_priority)\n";
   general_solver += "{\n";
   general_solver += "    uint64_t step = 0;\n";
   general_solver += "    uint64_t pos_thres = var_info_->upper_bound[idx] - var_info_->cur_vars[idx];\n";
   general_solver += "    uint64_t neg_thres = var_info_->cur_vars[idx] - var_info_->lower_bound[idx];\n";
   general_solver += "    uint64_t thres = (update_direction == UpdateDirection::POSITIVE) ? pos_thres : neg_thres;\n";
-  general_solver += "    double cur_obj;\n";
+  general_solver += "    double cur_obj = 0;\n";
   general_solver += "    TunePriority cur_priority = (thres > 0) ? best_priority : TunePriority::REFUSE;\n";
   general_solver += "    if (thres > 0)\n";
   general_solver += "    {\n";
@@ -1640,11 +1651,12 @@ static std::string GenFineTune() {
   strs += "  首先沿正方向对变量进行更新,若更新方向上存在更优的可行解则进行微调\n";
   strs += "  若正方向上不存在更优的可行解或采用高性能版本进行求解,则尝试沿负方向进行更新\n";
   general_solver += AddAnotationBlock(strs);
-  general_solver += "bool GeneralSolver::FineTune()\n";
+  general_solver += "template <typename SpecificCase>\n";
+  general_solver += "inline bool GeneralSolver<SpecificCase>::FineTune()\n";
   general_solver += "{\n";
   general_solver += "    OP_LOGD(OP_NAME, \"Feasible solution, start tuning the tilling data.\");\n";
-  general_solver += "    double init_obj = GetSmoothObj(var_info_->cur_vars);\n";
-  general_solver += "    double init_cons = GetBuffCost(var_info_->cur_vars);\n";
+  general_solver += "    double init_obj = static_cast<SpecificCase*>(this)->GetSmoothObj(var_info_->cur_vars);\n";
+  general_solver += "    double init_cons = static_cast<SpecificCase*>(this)->GetBuffCost(var_info_->cur_vars);\n";
   general_solver += "    if (!RecordBestVarVal())\n";
   general_solver += "    {\n";
   general_solver += "        OP_LOGW(OP_NAME, \"Failed to add a solution to the result.\");\n";
@@ -1688,12 +1700,13 @@ static std::string GetFineTune() {
 
 static std::string GenRecordBestVarVal() {
   std::string general_solver = "";
-  general_solver += "bool GeneralSolver::RecordBestVarVal()\n";
+  general_solver += "template <typename SpecificCase>\n";
+  general_solver += "inline bool GeneralSolver<SpecificCase>::RecordBestVarVal()\n";
   general_solver += "{\n";
   general_solver += "    if (is_feasible_)\n";
   general_solver += "    {\n";
-  general_solver += "        double obj = GetObj(var_info_->cur_vars);\n";
-  general_solver += "        double cons = GetBuffCost(var_info_->cur_vars);\n";
+  general_solver += "        double obj = static_cast<SpecificCase*>(this)->GetObj(var_info_->cur_vars);\n";
+  general_solver += "        double cons = static_cast<SpecificCase*>(this)->GetBuffCost(var_info_->cur_vars);\n";
   general_solver += "        return result_->AddVarVal(var_info_->cur_vars, obj, cons);\n";
   general_solver += "    }\n";
   general_solver += "    return false;\n";
@@ -1725,7 +1738,8 @@ static std::string GenDTStrategy() {
 static std::string GenRun(bool open_dt=false) {
   std::string general_solver;
   general_solver += RunAnotation();
-  general_solver += "bool GeneralSolver::Run(int32_t &solution_num, uint64_t *solutions)\n";
+  general_solver += "template <typename SpecificCase>\n";
+  general_solver += "inline bool GeneralSolver<SpecificCase>::Run(int32_t &solution_num, uint64_t *solutions)\n";
   general_solver += "{\n";
   general_solver += "    uint64_t iter = 1;\n";
   general_solver += "    has_feasible_ = false;\n";
@@ -1733,7 +1747,7 @@ static std::string GenRun(bool open_dt=false) {
   general_solver += "    {\n";
   general_solver += "        Initialize(iter);\n";
   general_solver += "        OP_LOGD(OP_NAME, \"iter : %lu\", iter);\n";
-  general_solver += "        DisplayVarVal(var_info_->cur_vars);\n";
+  general_solver += "        static_cast<SpecificCase*>(this)->DisplayVarVal(var_info_->cur_vars);\n";
   general_solver += "        if (!is_feasible_)\n";
   general_solver += "        {\n";
   general_solver += "            if (!LocateRegion())\n";
@@ -1769,7 +1783,8 @@ static std::string GenRun(bool open_dt=false) {
 
 static std::string GenGetVarNum() {
   std::string general_solver = "";
-  general_solver += "int32_t GeneralSolver::GetVarNum() const\n";
+  general_solver += "template <typename SpecificCase>\n";
+  general_solver += "inline int32_t GeneralSolver<SpecificCase>::GetVarNum() const\n";
   general_solver += "{\n";
   general_solver += "    return var_info_->var_num;\n";
   general_solver += "}\n";

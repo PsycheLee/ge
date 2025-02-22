@@ -279,14 +279,14 @@ bool GeneralSolverGen::GenVarDef() {
 }
 
 bool GeneralSolverGen::GenFuncDef() {
-  implCodes_ += "        double GetObj(uint64_t* vars) override;\n";
-  implCodes_ += "        double GetSmoothObj(uint64_t* vars) override;\n";
-  implCodes_ += "        double GetBuffCost(uint64_t* vars) override;\n";
-  implCodes_ += "        bool CheckLocalValid(double* leqs, int32_t idx) override;\n";
-  implCodes_ += "        void DisplayVarVal(uint64_t* vars) override;\n";
-  implCodes_ += "        void UpdateLeqs(uint64_t* vars, int32_t idx, double* leqs) override;\n";
-  implCodes_ += "        double GetBuffDiff(uint64_t* vars, double* weight) override;\n";
-  implCodes_ += "        double GetLeqDiff(uint64_t* vars, double* weight) override;\n";
+  implCodes_ += "        double GetObj(uint64_t* vars);\n";
+  implCodes_ += "        double GetSmoothObj(uint64_t* vars);\n";
+  implCodes_ += "        double GetBuffCost(uint64_t* vars);\n";
+  implCodes_ += "        bool CheckLocalValid(double* leqs, int32_t idx);\n";
+  implCodes_ += "        void DisplayVarVal(uint64_t* vars);\n";
+  implCodes_ += "        void UpdateLeqs(uint64_t* vars, int32_t idx, double* leqs);\n";
+  implCodes_ += "        double GetBuffDiff(uint64_t* vars, double* weight);\n";
+  implCodes_ += "        double GetLeqDiff(uint64_t* vars, double* weight);\n";
 
   for (const auto &pair : buffer_cost_) {
     implCodes_ += "        double Get" + pair.first + "Cost(uint64_t* vars);\n";
@@ -361,13 +361,17 @@ bool GeneralSolverGen::GenClassDef() {
   implCodes_ += GenClassAnotataion();
   implCodes_ += "class GeneralSolver";
   implCodes_ += tiling_case_id_;
-  implCodes_ += " : public GeneralSolver\n";
+  implCodes_ += " : public GeneralSolver<";
+  implCodes_ += "GeneralSolver";
+  implCodes_ += tiling_case_id_;
+  implCodes_ += ">\n";
   implCodes_ += "{\n";
 
   implCodes_ += "    public:\n";
   construct_func = "explicit GeneralSolver";
   construct_func += tiling_case_id_;
-  construct_func += "(SolverConfig& config, " + type_name_ + "& tiling_data) : GeneralSolver(config) {\n";
+  construct_func += "(SolverConfig& config, " + type_name_ + "& tiling_data) {\n";
+  construct_func += "            solver_config_ = config;\n";
   construct_func += InitiateArgs(input_args_);
   construct_func += InitiateArgs(hardware_args_);
   construct_func += InitiateArgs(solved_args_);
@@ -417,7 +421,7 @@ bool GeneralSolverGen::GenBuffFunc() {
     strs += "输入参数:\n";
     strs += "  vars:一个长度为num_var的数组,对应了待求解变量\n";
     implCodes_ += AddAnotationBlock(strs);
-    implCodes_ += "double GeneralSolver";
+    implCodes_ += "inline double GeneralSolver";
     implCodes_ += tiling_case_id_;
     implCodes_ += "::Get" + pair.first + "Cost(uint64_t* vars)\n";
     implCodes_ += "{\n";
@@ -434,7 +438,7 @@ bool GeneralSolverGen::GenBuffFunc() {
     strs += "输入参数:\n";
     strs += "  vars:一个长度为num_var的数组,对应了待求解变量\n";
     implCodes_ += AddAnotationBlock(strs);
-    implCodes_ += "double GeneralSolver";
+    implCodes_ += "inline double GeneralSolver";
     implCodes_ += tiling_case_id_;
     implCodes_ += "::GetSmooth" + pair.first + "Cost(uint64_t* vars)\n";
     implCodes_ += "{\n";
@@ -494,7 +498,7 @@ bool GeneralSolverGen::GenGetFunc(FuncType func_type) {
   }
   expr = GenFuncExpr(func_type);
   implCodes_ += GenAnnotation(func_type);
-  implCodes_ += "double GeneralSolver";
+  implCodes_ += "inline double GeneralSolver";
   implCodes_ += tiling_case_id_;
   implCodes_ += "::";
   implCodes_ += func_name;
@@ -531,7 +535,7 @@ bool GeneralSolverGen::GenGetSmoothObj() {
   strs += "  根据待求解变量值输出平滑化目标函数\n";
   strs += "  与GetObj函数相比,整除运算被替换为浮点数的除法运算\n";
   implCodes_ += AddAnotationBlock(strs);
-  implCodes_ += "double GeneralSolver";
+  implCodes_ += "inline double GeneralSolver";
   implCodes_ += tiling_case_id_;
   implCodes_ += "::GetSmoothObj(uint64_t* vars)\n";
   implCodes_ += "{\n";
@@ -629,7 +633,7 @@ bool GeneralSolverGen::GenGetWeightedDiff(FuncType func_type) {
     return false;
   }
   implCodes_ += GenDiffAnnotation(func_type);
-  implCodes_ += "double GeneralSolver";
+  implCodes_ += "inline double GeneralSolver";
   implCodes_ += tiling_case_id_;
   implCodes_ += "::";
   implCodes_ += func_name;
@@ -673,10 +677,10 @@ bool GeneralSolverGen::GenLeqInfo() {
   std::string update_func;
   std::string update_strs;
   std::vector<Expr> funcs;
-  local_valid_func = "bool GeneralSolver";
+  local_valid_func = "inline bool GeneralSolver";
   local_valid_func += tiling_case_id_;
   local_valid_func += "::CheckLocalValid(double* leqs, int32_t idx)\n{\n";
-  update_func = "void GeneralSolver";
+  update_func = "inline void GeneralSolver";
   update_func += tiling_case_id_;
   update_func += "::UpdateLeqs(uint64_t* vars, int32_t idx, double* leqs)\n{\n";
   for (size_t i = 0u; i < search_args_.size(); i++) {
@@ -703,7 +707,7 @@ bool GeneralSolverGen::GenLeqInfo() {
 }
 
 bool GeneralSolverGen::GenMapVarVal() {
-  implCodes_ += "void GeneralSolver";
+  implCodes_ += "inline void GeneralSolver";
   implCodes_ += tiling_case_id_;
   implCodes_ += "::MapVarVal(uint64_t* vars, " + type_name_ + "& tiling_data)\n{\n";
   implCodes_ += GetUIntVars("    ");
@@ -720,7 +724,7 @@ bool GeneralSolverGen::GenMapVarVal() {
 }
 
 bool GeneralSolverGen::GenInit() {
-  implCodes_ += "bool GeneralSolver" + tiling_case_id_ + "::Init(const SolverInput &input) {\n";
+  implCodes_ += "inline bool GeneralSolver" + tiling_case_id_ + "::Init(const SolverInput &input) {\n";
   std::set<std::string> arg_list;
   for (const auto& arg : hardware_args_) {
     arg_list.insert(arg->Str());
@@ -741,7 +745,7 @@ bool GeneralSolverGen::GenInit() {
 }
 
 bool GeneralSolverGen::GenDisplayVarVal() {
-  implCodes_ += "void GeneralSolver";
+  implCodes_ += "inline void GeneralSolver";
   implCodes_ += tiling_case_id_;
   implCodes_ += "::DisplayVarVal(uint64_t* vars)\n{\n";
   implCodes_ += GetUIntVars("    ");
@@ -757,7 +761,7 @@ bool GeneralSolverGen::GenDisplayVarVal() {
 }
 
 bool GeneralSolverGen::GenGetResult() {
-  implCodes_ += "void GeneralSolver";
+  implCodes_ += "inline void GeneralSolver";
   implCodes_ += tiling_case_id_;
   implCodes_ += "::GetResult(int32_t solution_num, uint64_t* solution, " + type_name_ + "& tiling_data)\n{\n";
   implCodes_ += "    if (solution_num > 0) {\n";
