@@ -27,8 +27,8 @@ struct DimRange {
   Expr upper_bound;
   Expr lower_bound;
   bool operator== (const DimRange &v) const {
-    return (this->upper_bound->Str() == v.upper_bound->Str()) &&
-           (this->lower_bound->Str() == v.lower_bound->Str());
+    return (this->upper_bound == v.upper_bound) &&
+           (this->lower_bound == v.lower_bound);
   }
 };
 using Coordinates = std::vector<DimRange>;

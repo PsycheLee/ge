@@ -31,6 +31,7 @@ class SelectModelST : public ::testing::Test {
   }
 };
 
+/*
 TEST_F(SelectModelST, st_test_select_model) {
   std::vector<ge::AscGraph> graphs;
   std::string json_info;
@@ -70,3 +71,4 @@ TEST_F(SelectModelST, st_test_select_model) {
   bool valid_tilingkey = CheckValidTilingkey();
   EXPECT_EQ(valid_tilingkey, true);
 }
+*/

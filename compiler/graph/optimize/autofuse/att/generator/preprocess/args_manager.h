@@ -58,13 +58,13 @@ public:
    * 该接口会返回aligned_baseM -- baseM的映射
    * @return key为替换后的符号，value为替换前的原始符号。如果不做变量替换，这里返回空
    */
-  std::map<Expr, Expr> GetVarsRelations() const;
+  ExprExprMap GetVarsRelations() const;
   /**
    * @brief 获取变量替换前后的对应关系，例如baseM要求128对齐，替换后变成baseM=aligned_baseM * 128
    * 该接口会返回baseM -- aligned_baseM*128的映射
    * @return key为原始符号，value为替换表达式。如果不做变量替换，这里返回空
    */
-  std::map<Expr, Expr> GetExprRelations() const;
+  ExprExprMap GetExprRelations() const;
   /**
    * @brief 获取运行时输入参数
    * @return 运行时输入
@@ -79,7 +79,7 @@ public:
    * @brief 获取常量变量
    * @return 所有常量变量, key:变量， value：变量的取值
    */
-  std::map<Expr, uint32_t> GetConstVars() const;
+  ExprUintMap GetConstVars() const;
   /**
    * @brief 获取已求解变量，不包含const以及input变量
    */
@@ -164,7 +164,7 @@ public:
   /**
    * @brief 获取轴优先级信息
    */
-  std::map<Expr, uint32_t, ExprCmp> GetAxesPriority() const;
+  ExprUintMap GetAxesPriority() const;
 private:
   /**
    * @brief 对model_info中的信息进行解析，提取出可替换的变量，并对model_info中的表达式进行变量替换
@@ -206,9 +206,9 @@ private:
   std::map<PipeType, Expr> objs_;
   const ModelInfo &model_info_;
   std::vector<Expr> solved_vars_;
-  std::map<Expr, Expr> ori_var_init_values_;
-  std::map<Expr, Expr> ori_var_max_values_;
-  std::map<Expr, Expr> ori_var_align_values_;
+  ExprExprMap ori_var_init_values_;
+  ExprExprMap ori_var_max_values_;
+  ExprExprMap ori_var_align_values_;
   ExprExprMap replaced_var_init_values_;
 };
 }  // namespace att

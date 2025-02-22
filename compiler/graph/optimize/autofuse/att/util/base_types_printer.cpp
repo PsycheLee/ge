@@ -15,13 +15,11 @@
 #include "base_types_printer.h"
 
 namespace ge {
-namespace expression {
-void to_json(nlohmann::json &j, const ExpressionPtr &arg) {
-  auto expr = arg == nullptr ? "" : arg->Str();
+void to_json(nlohmann::json &j, const Expression &arg) {
+  auto expr = arg.IsValid() ? "" : std::string(arg.Str().get());
   j = nlohmann::json{
       {expr},
   };
-}
 }
 }
 namespace att {
@@ -62,9 +60,9 @@ const std::string GenRelatedVars(const std::vector<Expr> &funcs) {
   std::set<std::string> arg_names;
   std::string core_num = BaseTypeUtils::DumpHardware(HardwareDef::CORENUM);
   for (const auto &func : funcs) {
-    for (const auto &arg : func->GetPrimaryArgs()) {
-      if (arg->GetExprType() == ge::expression::ExprType::EXPR_VARIABLE) {
-        arg_names.insert(arg->Str());
+    for (const auto &arg : func.FreeSymbols()) {
+      if (arg.GetExprType() == ge::ExprType::kExprVariable) {
+        arg_names.insert(Str(arg));
       }
     }
   }

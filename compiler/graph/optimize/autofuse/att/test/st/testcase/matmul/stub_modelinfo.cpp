@@ -4,7 +4,7 @@ namespace att {
 ModelInfo GenMatmulModelInfo() {
   ModelInfo model_info;
   Expr expr_corenum = CreateExpr("block_dim");
-  SymConstInfoPtr sym_corenum = std::make_shared<SymConstInfo>(expr_corenum);
+  SymVarInfoPtr sym_corenum = std::make_shared<SymVarInfo>(expr_corenum);
   AttAxisPtr core = std::make_shared<AttAxis>();
   core->name = "corenum";
   core->axis_pos = AxisPosition::ORIGIN;
@@ -155,11 +155,11 @@ ModelInfo GenMatmulModelInfo() {
   model_info.arg_list.emplace_back(n);
   model_info.arg_list.emplace_back(k);
 
-  Expr l0a_occupy =  Mul(Mul(Mul(expr_basem, expr_basek), CreateExpr(2)), CreateExpr(2));
-  Expr l0b_occupy =  Mul(Mul(Mul(expr_basek, expr_basen), CreateExpr(2)), CreateExpr(2));
-  Expr l0c_occupy =  Mul(Mul(expr_basem, expr_basen), CreateExpr(4));
-  Expr l1_occupy =  Add(Mul(Mul(expr_stepka, expr_basem), CreateExpr(4)), Mul(Mul(expr_stepkb, expr_basen), CreateExpr(4)));
-  Expr l2_occupy =  Add(Mul(Mul(expr_tilen, expr_tilem), CreateExpr(2)), Mul(Mul(Add(expr_tilen, expr_tilem), expr_k), CreateExpr(2)));
+  Expr l0a_occupy =  expr_basem * expr_basek * CreateExpr(4);
+  Expr l0b_occupy =  expr_basek * expr_basen * CreateExpr(4);
+  Expr l0c_occupy =  expr_basem * expr_basen * CreateExpr(4);
+  Expr l1_occupy =  (expr_stepka * expr_basem * CreateExpr(4)) + (expr_stepkb * expr_basen * CreateExpr(4));
+  Expr l2_occupy =  (expr_tilen * expr_tilem * CreateExpr(2)) + ((expr_tilen + expr_tilem) * expr_k * CreateExpr(2));
   std::map<HardwareDef, Expr> hardware_cons;
   model_info.hardware_cons[HardwareDef::L0A] = l0a_occupy;
   model_info.hardware_cons[HardwareDef::L0B] = l0b_occupy;
@@ -168,7 +168,7 @@ ModelInfo GenMatmulModelInfo() {
   model_info.hardware_cons[HardwareDef::L2] = l2_occupy;
   
   Expr tile_cnt = ((expr_n / expr_tilen) * (expr_m / expr_tilem));
-  Expr base_cnt = Max(CreateExpr(1), (((expr_tilem / expr_basem) * (expr_tilen / expr_basen)) / expr_corenum));
+  Expr base_cnt = ge::sym::Max(ge::sym::kSymbolOne, (((expr_tilem / expr_basem) * (expr_tilen / expr_basen)) / expr_corenum));
   Expr al1_cnt = expr_k / expr_stepka;
   Expr bl1_cnt = expr_stepka / expr_stepkb;
   Expr l1_cnt = al1_cnt * bl1_cnt;
@@ -178,16 +178,16 @@ ModelInfo GenMatmulModelInfo() {
   Expr bl0_mte1 = (((expr_basek * expr_basen) * CreateExpr(2)) / CreateExpr(256)) + CreateExpr(26);
   Expr l0_mte1 = al0_mte1 + bl0_mte1;
   Expr mte1 = (tile_cnt * base_cnt * l1_cnt * l0_cnt) * l0_mte1;
-  std::cout << "mte1: " << mte1->Str() << std::endl;
+  std::cout << "mte1: " << mte1 << std::endl;
   
-  Expr l0_mac = Ceiling(expr_basem / CreateExpr(16)) * Ceiling(expr_basek / CreateExpr(16)) * Ceiling(expr_basen / CreateExpr(16));
+  Expr l0_mac = ge::sym::Ceiling(expr_basem / CreateExpr(16)) * ge::sym::Ceiling(expr_basek / CreateExpr(16)) * ge::sym::Ceiling(expr_basen / CreateExpr(16));
   Expr mac = (tile_cnt * base_cnt * l1_cnt * l0_cnt) * l0_mac;
-  std::cout << "mac: " << mac->Str() << std::endl;
+  std::cout << "mac: " << mac << std::endl;
   
-  Expr al1_mte2 = (((expr_basem * expr_stepka) * CreateExpr(2)) / (CreateExpr(32) / Max(CreateExpr(1), (CreateExpr(256) / expr_stepka)))) + CreateExpr(210);
-  Expr bl1_mte2 = (((expr_stepkb * expr_basen) * CreateExpr(2)) / (CreateExpr(32) / Max(CreateExpr(1), (CreateExpr(256) / expr_basen)))) + CreateExpr(210);
+  Expr al1_mte2 = (((expr_basem * expr_stepka) * CreateExpr(2)) / (CreateExpr(32) / ge::sym::Max(ge::sym::kSymbolOne, (CreateExpr(256) / expr_stepka)))) + CreateExpr(210);
+  Expr bl1_mte2 = (((expr_stepkb * expr_basen) * CreateExpr(2)) / (CreateExpr(32) / ge::sym::Max(ge::sym::kSymbolOne, (CreateExpr(256) / expr_basen)))) + CreateExpr(210);
   Expr mte2 = tile_cnt * base_cnt * al1_cnt * (al1_mte2 + (bl1_cnt * bl1_mte2));
-  std::cout << "mte2: " << mte2->Str() << std::endl;
+  std::cout << "mte2: " << mte2 << std::endl;
   
   Expr base_fixpipe = ((expr_basem * expr_basen) * CreateExpr(4)) / CreateExpr(32);
   Expr fixpipe = (tile_cnt * base_cnt) * base_fixpipe;
@@ -201,11 +201,11 @@ ModelInfo GenMatmulModelInfo() {
   model_info.eq_exprs[g_father_to_child_no_tail].push_back(std::pair(expr_stepkb, expr_basek));
   model_info.eq_exprs[g_father_to_child_no_tail].push_back(std::pair(expr_tilen, expr_basen));
   model_info.eq_exprs[g_father_to_child_no_tail].push_back(std::pair(expr_tilem, expr_basem));
-  model_info.leq_exprs[g_father_to_child_larger].push_back(Sub(expr_tilem, expr_m));
-  model_info.leq_exprs[g_father_to_child_larger].push_back(Sub(expr_tilen, expr_n));
-  model_info.leq_exprs[g_father_to_child_larger].push_back(Sub(expr_stepka, expr_k));
-  model_info.container_exprs["Q1"] = Add(expr_m, expr_n);
-  model_info.tensor_exprs["MATMUL_OUTPUT1"] = Add(expr_m, expr_n);
+  model_info.leq_exprs[g_father_to_child_larger].push_back((expr_tilem - expr_m));
+  model_info.leq_exprs[g_father_to_child_larger].push_back((expr_tilen - expr_n));
+  model_info.leq_exprs[g_father_to_child_larger].push_back((expr_stepka - expr_k));
+  model_info.container_exprs["Q1"] = (expr_m + expr_n);
+  model_info.tensor_exprs["MATMUL_OUTPUT1"] = (expr_m + expr_n);
   model_info.output_size = 1;
 
   return model_info;

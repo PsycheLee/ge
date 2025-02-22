@@ -171,7 +171,7 @@ Status HighPerfTilingCodeGenImpl::GenPipeTypeObj(const ModelInfo &model_info) {
     tiling_func_.AddLine("  double Get" + iter->second + "(" + config_.tiling_data_type_name +
                            "& tiling_data) {");
     tiling_func_.AddLine(GenRelatedVars({pair.second}));
-    tiling_func_.AddLine("    return " + pair.second->Str() + ";");
+    tiling_func_.AddLine("    return " + Str(pair.second) + ";");
     tiling_func_.AddLine("  }");
     tiling_func_.AddLine("");
   }
@@ -234,7 +234,7 @@ Status HighPerfTilingCodeGenImpl::GenDoDtTiling(const ModelInfo &model_info) {
                 "std::vector<uint64_t> &output_tilings) {");
   tiling_func_.AddLine("    "+config_.tiling_data_type_name+" tiling_data;");
   for (auto input_var : input_vars) {
-    tiling_func_.AddLine("    tiling_data.set_" + input_var->Str() + "(input_features["
+    tiling_func_.AddLine("    tiling_data.set_" + Str(input_var) + "(input_features["
                  + std::to_string(input_id++) + "]);");
   }
   for (auto scope : hardware_cons) {

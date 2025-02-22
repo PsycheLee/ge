@@ -62,8 +62,8 @@ TEST_F(TestAscendcApiPerf, case0)
   std::string op_type = "CopyL0CToL2";
   auto perf = GetPerfFunc(op_type);
   auto ret = perf(op_type, input_shapes, output_shapes, left_space);
-  std::cout << ret.begin()->second->Str() << std::endl;
-  EXPECT_EQ(ret.begin()->second->Str(), "(double)(51200)/(double)(387)");
+  std::cout << Str(ret.begin()->second) << std::endl;
+  EXPECT_EQ(Str(ret.begin()->second), "Rational(51200 , 387)");
 }
 
 TEST_F(TestAscendcApiPerf, case1)
@@ -92,8 +92,8 @@ TEST_F(TestAscendcApiPerf, case1)
   std::string op_type = "T_LoadTscm";
   auto perf = GetPerfFunc(op_type);
   auto ret = perf(op_type, input_shapes, output_shapes, left_space);
-  std::cout << ret.begin()->second->Str() << std::endl;
-  EXPECT_EQ(ret.begin()->second->Str(), "(double)(56960)/(double)(9)");
+  std::cout << Str(ret.begin()->second) << std::endl;
+  EXPECT_EQ(Str(ret.begin()->second), "Rational(56960 , 9)");
 }
 
 TEST_F(TestAscendcApiPerf, case2)
@@ -122,8 +122,8 @@ TEST_F(TestAscendcApiPerf, case2)
   std::string op_type = "T_LoadA";
   auto perf = GetPerfFunc(op_type);
   auto ret = perf(op_type, input_shapes, output_shapes, left_space);
-  std::cout << ret.begin()->second->Str() << std::endl;
-  EXPECT_EQ(ret.begin()->second->Str(), "(double)(8656)/(double)(99)");
+  std::cout << Str(ret.begin()->second) << std::endl;
+  EXPECT_EQ(Str(ret.begin()->second), "Rational(8656 , 99)");
 }
 
 TEST_F(TestAscendcApiPerf, case3)
@@ -161,8 +161,8 @@ TEST_F(TestAscendcApiPerf, case3)
   std::string op_type = "T_Mmad";
   auto perf = GetPerfFunc(op_type);
   auto ret = perf(op_type, input_shapes, output_shapes, left_space);
-  std::cout << ret.begin()->second->Str() << std::endl;
-  EXPECT_EQ(ret.begin()->second->Str(), "(double)(232875)/(double)(4096)");
+  std::cout << Str(ret.begin()->second) << std::endl;
+  EXPECT_EQ(Str(ret.begin()->second), "Rational(232875 , 4096)");
 }
 
 TEST_F(TestAscendcApiPerf, case4)
@@ -191,8 +191,8 @@ TEST_F(TestAscendcApiPerf, case4)
   std::string op_type = "VectorCompute";
   auto perf = GetPerfFunc(op_type);
   auto ret = perf(op_type, input_shapes, output_shapes, left_space);
-  std::cout << ret.begin()->second->Str() << std::endl;
-  EXPECT_EQ(ret.begin()->second->Str(), "(double)(4132)/(double)(33)");
+  std::cout << Str(ret.begin()->second) << std::endl;
+  EXPECT_EQ(Str(ret.begin()->second), "Rational(4132 , 33)");
 }
 
 TEST_F(TestAscendcApiPerf, case5)
@@ -221,6 +221,6 @@ TEST_F(TestAscendcApiPerf, case5)
   std::string op_type = "Sigmoid";
   auto perf = GetPerfFunc(op_type);
   auto ret = perf(op_type, input_shapes, output_shapes, left_space);
-  std::cout << ret.begin()->second->Str() << std::endl;
-  EXPECT_EQ(ret.begin()->second->Str(), "(double)(4132)/(double)(11)");
+  std::cout << Str(ret.begin()->second) << std::endl;
+  EXPECT_EQ(Str(ret.begin()->second), "Rational(4132 , 11)");
 }

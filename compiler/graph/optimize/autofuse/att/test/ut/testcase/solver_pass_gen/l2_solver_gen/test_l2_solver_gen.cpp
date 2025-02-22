@@ -44,11 +44,11 @@ TEST_F(TestL2SolverGen, TEST_GEN_SOLVER)
   Expr tilem = CreateExpr("tilem");
   Expr tilen = CreateExpr("tilen");
 
-  std::vector<att::Expr> input_args;
-  std::vector<att::Expr> l0_args;
-  std::vector<att::Expr> l2_args;
-  std::map<att::Expr, Expr, att::ExprCmp> ori_arg_map;
-  std::map<att::Expr, uint32_t, att::ExprCmp> arg_align_map;
+  std::vector<Expr> input_args;
+  std::vector<Expr> l0_args;
+  std::vector<Expr> l2_args;
+  std::map<Expr, Expr, ExprCmp> ori_arg_map;
+  std::map<Expr, uint32_t, ExprCmp> arg_align_map;
 
   input_args.emplace_back(m);
   input_args.emplace_back(n);
@@ -66,7 +66,7 @@ TEST_F(TestL2SolverGen, TEST_GEN_SOLVER)
   l2_args.emplace_back(tilem);
   l2_args.emplace_back(tilen);
 
-  att::Expr l2_use_expr = Mul(Add(Add(Mul(tilem, k), Mul(tilen, k)), Mul(tilem, tilen)), CreateExpr(2));
+  Expr l2_use_expr = ((((tilem * k) + (tilen * k)) + (tilem * tilen)) * CreateExpr(2));
 
   att::L2TileSolverGen *solver_gen = new att::L2TileSolverGen("Case0", "TilingData");
   solver_gen->SetArgAlignMap(arg_align_map);
@@ -93,11 +93,11 @@ TEST_F(TestL2SolverGen, TEST_IS_CLASH_POSSIBLE)
   Expr tilem = CreateExpr("tilem");
   Expr tilen = CreateExpr("tilen");
 
-  std::vector<att::Expr> input_args;
-  std::vector<att::Expr> l0_args;
-  std::vector<att::Expr> l2_args;
-  std::map<att::Expr, Expr, att::ExprCmp> ori_arg_map;
-  std::map<att::Expr, uint32_t, att::ExprCmp> arg_align_map;
+  std::vector<Expr> input_args;
+  std::vector<Expr> l0_args;
+  std::vector<Expr> l2_args;
+  std::map<Expr, Expr, ExprCmp> ori_arg_map;
+  std::map<Expr, uint32_t, ExprCmp> arg_align_map;
 
   input_args.emplace_back(m);
   input_args.emplace_back(n);
@@ -115,7 +115,7 @@ TEST_F(TestL2SolverGen, TEST_IS_CLASH_POSSIBLE)
   l2_args.emplace_back(tilem);
   l2_args.emplace_back(tilen);
 
-  att::Expr l2_use_expr = Mul(Add(Add(Mul(tilem, k), Mul(tilen, k)), Mul(tilem, tilen)), CreateExpr(2));
+  Expr l2_use_expr = ((((tilem * k) + (tilen * k)) + (tilem * tilen)) * CreateExpr(2));
 
   att::L2TileSolverGen *solver_gen = new att::L2TileSolverGen("Case0", "TilingData");
   solver_gen->SetArgAlignMap(arg_align_map);
@@ -142,11 +142,11 @@ TEST_F(TestL2SolverGen, TEST_GET_RELATED_L0_ARGS)
   Expr tilem = CreateExpr("tilem");
   Expr tilen = CreateExpr("tilen");
 
-  std::vector<att::Expr> input_args;
-  std::vector<att::Expr> l0_args;
-  std::vector<att::Expr> l2_args;
-  std::map<att::Expr, Expr, att::ExprCmp> ori_arg_map;
-  std::map<att::Expr, uint32_t, att::ExprCmp> arg_align_map;
+  std::vector<Expr> input_args;
+  std::vector<Expr> l0_args;
+  std::vector<Expr> l2_args;
+  std::map<Expr, Expr, ExprCmp> ori_arg_map;
+  std::map<Expr, uint32_t, ExprCmp> arg_align_map;
 
   input_args.emplace_back(m);
   input_args.emplace_back(n);
@@ -164,7 +164,7 @@ TEST_F(TestL2SolverGen, TEST_GET_RELATED_L0_ARGS)
   l2_args.emplace_back(tilem);
   l2_args.emplace_back(tilen);
 
-  att::Expr l2_use_expr = Mul(Add(Add(Mul(tilem, k), Mul(tilen, k)), Mul(tilem, tilen)), CreateExpr(2));
+  Expr l2_use_expr = ((((tilem * k) + (tilen * k)) + (tilem * tilen)) * CreateExpr(2));
 
   att::L2TileSolverGen *solver_gen = new att::L2TileSolverGen("Case0", "TilingData");
   solver_gen->SetArgAlignMap(arg_align_map);
@@ -176,5 +176,5 @@ TEST_F(TestL2SolverGen, TEST_GET_RELATED_L0_ARGS)
   EXPECT_EQ(solver_gen->GetRelateL0Arg(tilem), basem);
   ori_arg_map[basem] = CreateExpr("mock");
   solver_gen->SetArgtMaxValueMap(ori_arg_map);
-  EXPECT_EQ(solver_gen->GetRelateL0Arg(tilem), nullptr);
+  EXPECT_FALSE(IsValid(solver_gen->GetRelateL0Arg(tilem)));
 }

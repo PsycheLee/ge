@@ -47,7 +47,7 @@ TEST_F(TestL0SolverGen, TEST_CASE_01)
   Expr basem = CreateExpr("basem");
   Expr basen = CreateExpr("basen");
   Expr basek = CreateExpr("basek");
-  Expr buffer_use = Add(Mul(basem, basek), Mul(basen, basek));
+  Expr buffer_use = ((basem * basek) + (basen * basek));
 
   std::map<HardwareDef, Expr> buffer_use_map;
   buffer_use_map[HardwareDef::L0A] = buffer_use;
@@ -110,7 +110,7 @@ TEST_F(TestL0SolverGen, TEST_CASE_02)
   Expr basem = CreateExpr("basem");
   Expr basen = CreateExpr("basen");
   Expr basek = CreateExpr("basek");
-  Expr buffer_use = Add(Mul(basem, basek), Mul(basen, basek));
+  Expr buffer_use = ((basem * basek) + (basen * basek));
 
   std::map<HardwareDef, Expr> buffer_use_map;
   buffer_use_map[HardwareDef::L0A] = buffer_use;

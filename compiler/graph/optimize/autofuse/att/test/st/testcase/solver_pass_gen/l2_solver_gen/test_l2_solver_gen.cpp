@@ -63,7 +63,7 @@ TEST_F(TestL2SolverGen, TEST_CASE_01)
   l2_args.emplace_back(tilem);
   l2_args.emplace_back(tilen);
 
-  att::Expr l2_use_expr = Mul(Add(Add(Mul(tilem, k), Mul(tilen, k)), Mul(tilem, tilen)), CreateExpr(2));
+  att::Expr l2_use_expr = ((((tilem * k) + (tilen * k)) + (tilem * tilen)) * CreateExpr(2));
 
   att::L2TileSolverGen *solver_gen = new att::L2TileSolverGen("Case0", "TilingData");
   solver_gen->SetArgAlignMap(arg_align_map);
@@ -113,7 +113,7 @@ TEST_F(TestL2SolverGen, TEST_CASE_02)
   l2_args.emplace_back(tilem);
   l2_args.emplace_back(tilen);
 
-  att::Expr l2_use_expr = Mul(Add(Add(Mul(tilem, k), Mul(tilen, k)), Mul(tilem, tilen)), CreateExpr(2));
+  att::Expr l2_use_expr = ((((tilem * k) + (tilen * k)) + (tilem * tilen)) * CreateExpr(2));
 
   att::L2TileSolverGen *solver_gen = new att::L2TileSolverGen("Case0", "TilingData");
   solver_gen->SetArgAlignMap(arg_align_map);

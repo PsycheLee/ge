@@ -117,19 +117,19 @@ ModelInfo GenFFNModelInfo() {
   basen2->orig_axis.push_back(n2.get());
   basen2->from_axis = {n2.get()};
 
-  Expr btbuf_occupy = Max((CreateExpr(4) * expr_basen1), (CreateExpr(4) * expr_basen2));
-  Expr l0c_occupy = Max((CreateExpr(4) * expr_basen1 * expr_basem1), (CreateExpr(4) * expr_basen2 * expr_basem2));
+  Expr btbuf_occupy = ge::sym::Max((CreateExpr(4) * expr_basen1), (CreateExpr(4) * expr_basen2));
+  Expr l0c_occupy = ge::sym::Max((CreateExpr(4) * expr_basen1 * expr_basem1), (CreateExpr(4) * expr_basen2 * expr_basem2));
   Expr ub_occupy = (CreateExpr(4) * expr_basen1 * expr_ubm);
   std::map<HardwareDef, Expr> hardware_cons;
   model_info.hardware_cons[HardwareDef::BTBUF] = btbuf_occupy;
   model_info.hardware_cons[HardwareDef::L0C] = l0c_occupy;
   model_info.hardware_cons[HardwareDef::UB] = ub_occupy;
   
-  Expr m1_cnt = Ceiling(expr_maxTokens / expr_basem1);
-  Expr m2_cnt = Ceiling(expr_maxTokens / expr_basem2);
-  Expr n1_cnt = Ceiling(expr_n1 / expr_basen1);
-  Expr n2_cnt = Ceiling(expr_n2 / expr_basen2);
-  Expr ubm_cnt = Ceiling(expr_basem1 / expr_ubm);
+  Expr m1_cnt = ge::sym::Ceiling(expr_maxTokens / expr_basem1);
+  Expr m2_cnt = ge::sym::Ceiling(expr_maxTokens / expr_basem2);
+  Expr n1_cnt = ge::sym::Ceiling(expr_n1 / expr_basen1);
+  Expr n2_cnt = ge::sym::Ceiling(expr_n2 / expr_basen2);
+  Expr ubm_cnt = ge::sym::Ceiling(expr_basem1 / expr_ubm);
 
   Expr vec_ub = ((CreateExpr(4) * expr_basen1 * expr_ubm) / (CreateExpr(-1) + expr_basen1) + CreateExpr(4));
   Expr vec_m1n1 = ((CreateExpr(8) * expr_basem1 * expr_basen1) / (CreateExpr(-1) + expr_basen1) + CreateExpr(4));

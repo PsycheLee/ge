@@ -81,7 +81,7 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_01, test_set_const_args)
 {
     GeneralSolverGen *solver;
     std::vector<Expr> args;
-    std::map<Expr, uint32_t> const_args;
+    ExprUintMap const_args;
     Expr x0 = CreateExpr("x0");
     Expr x1 = CreateExpr("x1");
     Expr x2 = CreateExpr("x2");
@@ -106,24 +106,24 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_01, test_set_obj)
     Expr x0 = CreateExpr("x0");
     Expr x1 = CreateExpr("x1");
     std::map<PipeType, Expr> obj;
-    obj[PipeType::AIC_MTE1] = Add(x0, x1);
+    obj[PipeType::AIC_MTE1] = x0 + x1;
     solver = new GeneralSolverGen("Case0", "TilingData");
 
     solver -> SetObj(obj);
-    EXPECT_EQ(solver->obj_["AIC_MTE1"]->Str(), obj[PipeType::AIC_MTE1]->Str());
+    EXPECT_EQ(Str(solver->obj_["AIC_MTE1"]), Str(obj[PipeType::AIC_MTE1]));
 }
 
 TEST_F(UTTEST_GENERAL_SOLVER_GEN_01, test_set_value)
 {
     GeneralSolverGen *solver;
-    std::map<Expr, Expr> max_value;
-    std::map<Expr, Expr> min_value;
-    std::map<Expr, Expr> init_value;
+    ExprExprMap max_value;
+    ExprExprMap min_value;
+    ExprExprMap init_value;
     Expr x0 = CreateExpr("x0");
     Expr x1 = CreateExpr("x1");
     Expr x2 = CreateExpr("x2");
-    Expr res = Mul(x1, x2);
-    Expr val = CreateExpr(1);
+    Expr res = (x1 * x2);
+    Expr val = ge::sym::kSymbolOne;
     solver = new GeneralSolverGen("Case0", "TilingData");
 
     max_value[x0] = res;
@@ -159,8 +159,8 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_01, test_fix_range)
     search_args = {x0};
     solver -> SetSearchArgs(search_args);
     solver -> FixRange(0, 1, 5);
-    EXPECT_EQ(solver->max_value_[x0]->Str(), std::to_string(5));
-    EXPECT_EQ(solver->min_value_[x0]->Str(), std::to_string(1));
+    EXPECT_EQ(Str(solver->max_value_[x0]), std::to_string(5));
+    EXPECT_EQ(Str(solver->min_value_[x0]), std::to_string(1));
 }
 
 TEST_F(UTTEST_GENERAL_SOLVER_GEN_01, test_set_buff_cons)
@@ -171,7 +171,7 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_01, test_set_buff_cons)
     Expr x0 = CreateExpr("x0");
     Expr x1 = CreateExpr("x1");
     Expr gm = CreateExpr("hbm_size");
-    Expr capacity = Mul(x0, x1);
+    Expr capacity = (x0 * x1);
     solver = new GeneralSolverGen("Case0", "TilingData");
 
     buffer_cons[HardwareDef::GM] = capacity;
@@ -179,12 +179,12 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_01, test_set_buff_cons)
     solver -> SetSearchArgs(search_args);
     solver -> SetBufferCons(buffer_cons);
 
-    Expr cons_expr = Sub(capacity, gm);
+    Expr cons_expr = (capacity - gm);
     
-    EXPECT_EQ(solver->buffer_cost_[BaseTypeUtils::DumpHardware(HardwareDef::GM)]->Str(), cons_expr->Str());
+    EXPECT_EQ(Str(solver->buffer_cost_[BaseTypeUtils::DumpHardware(HardwareDef::GM)]), Str(cons_expr));
     
     EXPECT_EQ(solver->hardware_args_.size(), 1);
-    EXPECT_EQ(solver->hardware_args_[0] -> Str(), gm -> Str());
+    EXPECT_EQ(Str(solver->hardware_args_[0]), Str(gm));
 }
 
 TEST_F(UTTEST_GENERAL_SOLVER_GEN_01, test_set_cut_cons)
@@ -194,7 +194,7 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_01, test_set_cut_cons)
     std::vector<Expr> search_args;
     Expr x0 = CreateExpr("x0");
     Expr x1 = CreateExpr("x1");
-    Expr cons_expr = Sub(Add(x0, x1), CreateExpr(3));
+    Expr cons_expr = ((x0 + x1) - CreateExpr(3));
     solver = new GeneralSolverGen("Case0", "TilingData");
 
     cut_cons = {cons_expr};
@@ -202,7 +202,7 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_01, test_set_cut_cons)
     solver -> SetSearchArgs(search_args);
     solver -> SetCutCons(cut_cons);
     
-    EXPECT_EQ(solver->leq_cost_["leq1_cost"]->Str(), cons_expr->Str());
+    EXPECT_EQ(Str(solver->leq_cost_["leq1_cost"]), Str(cons_expr));
     EXPECT_EQ(solver->leqs_, cut_cons);
 }
 

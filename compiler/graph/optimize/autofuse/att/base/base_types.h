@@ -33,8 +33,10 @@
 #include <iostream>
 #include <sstream>
 #include <cmath>
+#include <map>
 #include <algorithm>
-#include "ascend_ir/expression.h"
+#include "graph/symbolic.h"
+#include "graph/expression/const_values.h"
 
 namespace att {
 enum SolverType : uint32_t { L0_TILE = 0, L2_TILE, SEARCH_TILE, ERROR };
@@ -109,19 +111,48 @@ struct AxisTilingData {
   std::string arg_expr;
 };
 
-using Expr = ge::expression::ExpressionPtr;
+using Expr = ge::Expression;
+inline std::string Str(const Expr& e) {
+  if (!e.IsValid()) {
+    return "";
+  }
+  if (e.Str() == nullptr) {
+    return "";
+  }
+  return std::string(e.Str().get());
+}
+
+inline bool IsValid(const Expr &e) {
+  Expr tmp;
+  if (e.IsValid() && (e != tmp)) {
+    return true;
+  }
+  return false;
+}
+
+inline std::string GetSymbolName(const Expr &e) {
+  if (!e.IsValid()) {
+    return "";
+  }
+  const ge::Symbol *sym = reinterpret_cast<const ge::Symbol *>(&e);
+  if (sym->GetName() == nullptr) {
+    return "";
+  }
+  return std::string(sym->GetName().get());
+}
+
 
 struct ExprCmp {
   bool operator()(const Expr &lhs, const Expr &rhs) const
   {
-    if (lhs == nullptr) {
+    if (!lhs.IsValid()) {
       return true;
     }
-    if (rhs == nullptr) {
+    if (!rhs.IsValid()) {
       return false;
     }
-    std::string lhs_str = lhs->Str();
-    std::string rhs_str = rhs->Str();
+    std::string lhs_str = lhs.Str().get();
+    std::string rhs_str = rhs.Str().get();
     auto cmp_res = lhs_str.compare(rhs_str);
     if (cmp_res < 0) {
       return true;
@@ -130,9 +161,12 @@ struct ExprCmp {
   }
 };
 
+typedef std::map<Expr, Expr, ExprCmp> ExprExprMap;
+typedef std::map<Expr, uint32_t, ExprCmp> ExprUintMap;
+
 template<typename T>
 inline Expr CreateExpr(T value) {
-  return ge::expression::Expression::CreateExpression(value);
+  return ge::Symbol(value);
 }
 }  // namespace
 

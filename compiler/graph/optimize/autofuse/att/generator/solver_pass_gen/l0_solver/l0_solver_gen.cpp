@@ -19,7 +19,7 @@ namespace att
 {
   bool L0TileSolverGen::CheckIsInnerMost(const Expr &arg) {
     for (const auto &innermost_arg : innermost_args_) {
-      if (innermost_arg->Str() == arg->Str()) {
+      if (innermost_arg == arg) {
         return true;
       }
     }
@@ -49,10 +49,10 @@ namespace att
     }
     for (auto const_var : const_vars_)
     {
-      if (const_var.first == nullptr) {
+      if (!IsValid(const_var.first)) {
         continue;
       }
-      ss << "    uint32_t " << const_var.first->Str() << "{" << const_var.second << "};\n";
+      ss << "    uint32_t " << const_var.first << "{" << const_var.second << "};\n";
     }
     ss << "};\n";
     return ss.str();
@@ -77,7 +77,7 @@ namespace att
       ss << "  if ((input_.l0_vars == nullptr) || (" << i << " >= " << l0_args_.size() << ")) {\n";
       ss << "      OP_LOGW(OP_NAME, \"l0_vars is nullptr or overflow\");\n";
       ss << "      return false;\n" << "   }\n";
-      ss << "  uint32_t " << l0_args_[i]->Str() << " = input_.l0_vars[" << std::to_string(i) << "].value;\n";
+      ss << "  uint32_t " << l0_args_[i] << " = input_.l0_vars[" << std::to_string(i) << "].value;\n";
     }
 
     strs = "";
@@ -94,7 +94,7 @@ namespace att
       {
         continue;
       }
-      ss << "  uint32_t " << BaseTypeUtils::DumpHardware(hardware) << " =  " << expr->Str() << ";\n";
+      ss << "  uint32_t " << BaseTypeUtils::DumpHardware(hardware) << " =  " << expr << ";\n";
       ss << "  if (" << BaseTypeUtils::DumpHardware(hardware) << " > " << BaseTypeUtils::DumpHardware(hardware) << "_) {\n";
       ss << "    return false;\n" << "   };\n";
     }
@@ -105,14 +105,13 @@ namespace att
   void L0TileSolverGen::GetLargestAlign(const Expr &arg, uint32_t &max_align)
   {
     auto iter = father_args_map_.find(arg);
-    if (iter != father_args_map_.end())
-    {
+    if (iter != father_args_map_.end()) {
       Expr father_arg = iter->second;
       auto arg_align_iter = arg_align_map_.find(father_arg);
       if (arg_align_iter == arg_align_map_.end())
       {
         ATTLOGE(FAILED, "arg align map does not find arg [%s]",
-                father_arg->Str().c_str());
+                father_arg.Str().get());
         max_align = 0;
         return;
       }
@@ -124,13 +123,12 @@ namespace att
 
   bool L0TileSolverGen::IsMulticoreArg(const Expr &arg)
   {
-    if (arg == nullptr) {
+    if (!IsValid(arg)) {
       return false;
     }
     for (auto mc_arg : mc_args_)
     {
-      if (mc_arg->Str() == arg->Str())
-      {
+      if (mc_arg == arg) {
         return true;
       }
     }
@@ -186,25 +184,24 @@ namespace att
     for (size_t i = 0u; i < l0_args_.size(); i++)
     {
       auto l0_arg = l0_args_[i];
-      ss << "    L0Var " << l0_arg->Str() << ";\n";
-      if (arg_max_value_map_.find(l0_arg) == arg_max_value_map_.end())
-      {
-        ATTLOGE(FAILED, "Ori arg map does not find l0 arg [%s]", l0_arg->Str().c_str());
+      ss << "    L0Var " << l0_arg << ";\n";
+      if (arg_max_value_map_.find(l0_arg) == arg_max_value_map_.end()) {
+        ATTLOGE(FAILED, "Ori arg map does not find l0 arg [%s]", l0_arg.Str().get());
         return SOLVER_GEN_ERROR;
       }
-      ss << "    " << l0_arg->Str() << ".max_value = tiling_data.get_" << arg_max_value_map_[l0_arg]->Str() << "();\n";
+      ss << "    " << l0_arg << ".max_value = tiling_data.get_" << arg_max_value_map_[l0_arg] << "();\n";
       std::string true_or_false = IsBindMulticore(l0_arg) ? "true" : "false";
-      ss << "    " << l0_arg->Str() << ".bind_multicore = "<< true_or_false << ";\n";
-      ss << "    " << l0_arg->Str() << ".align = " << std::to_string(arg_align_map_[l0_arg]) << ";\n";
+      ss << "    " << l0_arg << ".bind_multicore = "<< true_or_false << ";\n";
+      ss << "    " << l0_arg << ".align = " << std::to_string(arg_align_map_[l0_arg]) << ";\n";
       if (arg_align_map_.find(l0_arg) == arg_align_map_.end())
       {
-        ATTLOGE(FAILED, "Arg align map does not find l0 arg [%s]", l0_arg->Str().c_str());
+        ATTLOGE(FAILED, "Arg align map does not find l0 arg [%s]", l0_arg.Str().get());
         return SOLVER_GEN_ERROR;
       }
       uint32_t max_align = arg_align_map_[l0_arg];
       if (max_align == 0)
       {
-        ATTLOGE(FAILED, "l0 arg [%s] align is 0", l0_arg->Str().c_str());
+        ATTLOGE(FAILED, "l0 arg [%s] align is 0", l0_arg.Str().get());
         return SOLVER_GEN_ERROR;
       }
       GetLargestAlign(l0_arg, max_align);
@@ -214,15 +211,15 @@ namespace att
         return SOLVER_GEN_ERROR;
       }
       if (CheckIsInnerMost(l0_arg)) {
-        ss << "    " << l0_arg->Str() << ".is_innermost = true;\n";
-        ss << "    " << l0_arg->Str() << ".value = 256;\n";
+        ss << "    " << l0_arg << ".is_innermost = true;\n";
+        ss << "    " << l0_arg << ".value = 256;\n";
       } else if (max_align > arg_align_map_[l0_arg]) {
-        ss << "    " << l0_arg->Str() << ".value = 64;\n";
+        ss << "    " << l0_arg << ".value = 64;\n";
       } else {
-        ss << "    " << l0_arg->Str() << ".value = 128;\n";
+        ss << "    " << l0_arg << ".value = 128;\n";
       }
-      ss << "    " << l0_arg->Str() << ".prompt_align = " << std::to_string(max_align) << ";\n";
-      ss << "    l0_input.l0_vars[" << std::to_string(i) << "] = " << l0_arg->Str() << ";\n";
+      ss << "    " << l0_arg << ".prompt_align = " << std::to_string(max_align) << ";\n";
+      ss << "    l0_input.l0_vars[" << std::to_string(i) << "] = " << l0_arg << ";\n";
     }
     return ss.str();
   }
@@ -256,7 +253,7 @@ namespace att
         ss << "      return false;\n";
         ss << "    }\n";
       }
-      ss << "    tiling_data.set_" << l0_arg->Str() << "(output[" << std::to_string(i) << "]);\n";
+      ss << "    tiling_data.set_" << l0_arg << "(output[" << std::to_string(i) << "]);\n";
     }
     ss << "    return true;\n";
     ss << "  }\n";

@@ -25,9 +25,9 @@ namespace ge {
 namespace ascir {
 namespace cg {
 void BuildAscendGraph(ge::AscGraph &graph) {
-  auto ONE = ge::expression::Expression::CreateExpression(1);
-  auto ZERO = ge::expression::Expression::CreateExpression(0);
-  auto ND = ge::expression::Expression::CreateExpression("ND");
+  auto ONE = ge::sym::kSymbolOne;
+  auto ZERO = ge::sym::kSymbolZero;
+  auto ND = ge::Symbol("ND");
   auto nd = graph.CreateAxis("nd", ND);
   auto [ndB, ndb] = graph.BlockSplit(nd.id);
   auto [ndbT, ndbt] = graph.TileSplit(ndb->id);

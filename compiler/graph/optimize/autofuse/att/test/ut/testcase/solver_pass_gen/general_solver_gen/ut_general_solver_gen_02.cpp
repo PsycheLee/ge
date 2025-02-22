@@ -16,40 +16,40 @@ class UTTEST_GENERAL_SOLVER_GEN_02 : public ::testing::Test {
     std::cout << "Test begin." << std::endl;
   }
   void SetUp() override {
-    Expr x0 = ge::expression::Expression::CreateExpression("x0");
-    Expr x1 = ge::expression::Expression::CreateExpression("x1");
-    Expr a = ge::expression::Expression::CreateExpression("a");
+    Expr x0 = ge::Symbol("x0");
+    Expr x1 = ge::Symbol("x1");
+    Expr a = ge::Symbol("a");
 
     solver_ = new GeneralSolverGen("Case0", "TilingData");
     solver_->SetSearchArgs({x0, x1});
 
-    std::map<Expr, Expr> expr_relation;
-    std::map<Expr, Expr> vars_relation;
+    ExprExprMap expr_relation;
+    ExprExprMap vars_relation;
     expr_relation[x0] = x0;
     vars_relation[x0] = x0;
     vars_relation[x1] = x1;
     solver_->SetExprRelation(expr_relation, vars_relation);
 
-    std::map<Expr, uint32_t> const_args;
+    ExprUintMap const_args;
     const_args[a] = 0;
     solver_->SetConstArgs(const_args);
 
     std::map<PipeType, Expr> obj;
-    obj[PipeType::AIC_MTE1] = Add(x0, x1);
+    obj[PipeType::AIC_MTE1] = (x0 + x1);
     solver_->SetObj(obj);
 
     std::map<HardwareDef, Expr> buffer_cons;
-    buffer_cons[HardwareDef::GM] = Add(x0, x1);
+    buffer_cons[HardwareDef::GM] = (x0 + x1);
     solver_->SetBufferCons(buffer_cons);
 
-    solver_->SetCutCons({Sub(Add(x0, x1), a)});
+    solver_->SetCutCons({((x0 + x1) - a)});
 
-    std::map<Expr, Expr> max_value;
-    std::map<Expr, Expr> min_value;
-    max_value[x0] = Mul(CreateExpr(2), a);
-    max_value[x1] = Mul(CreateExpr(2), a);
-    min_value[x0] = CreateExpr(1);
-    min_value[x1] = CreateExpr(1);
+    ExprExprMap max_value;
+    ExprExprMap min_value;
+    max_value[x0] = (CreateExpr(2) * a);
+    max_value[x1] = (CreateExpr(2) * a);
+    min_value[x0] = ge::sym::kSymbolOne;
+    min_value[x1] = ge::sym::kSymbolOne;
     solver_->SetMaxValue(max_value);
     solver_->SetMinValue(min_value);
 

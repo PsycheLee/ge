@@ -166,7 +166,7 @@ if(DEFINED RUN_TEST)
         Boost::boost
         json
         ascend_ir
-        expression
+        symbolic_expr
         graph_base
         graph
         exe_graph

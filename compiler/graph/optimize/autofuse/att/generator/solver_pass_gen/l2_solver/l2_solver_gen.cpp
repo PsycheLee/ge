@@ -19,10 +19,10 @@ namespace att
 {
   bool L2TileSolverGen::IsRepeatArgs(const Expr &arg) const
   {
-    if (arg == nullptr) {
+    if (!IsValid(arg)) {
       return false;
     }
-    if (l2_use_->ContainVar(arg))
+    if (l2_use_.ContainVar(arg))
     {
       return true;
     }
@@ -41,10 +41,10 @@ namespace att
       bool has_repeat_arg = true;
       for (auto &l2_arg : l2_args_)
       {
-        if (l2_arg == nullptr) {
+        if (!IsValid(l2_arg)) {
           return false;
         }
-        if (input_and_const_args[i]->Eq(arg_max_value_map_.at(l2_arg)))
+        if (input_and_const_args[i] == arg_max_value_map_.at(l2_arg))
         {
           has_repeat_arg = false;
         }
@@ -65,7 +65,7 @@ namespace att
     for (const auto &arg : input_args_)
     {
       if (IsRepeatArgs(arg)) {
-        l2_rel_input_arg = arg->Str();
+        l2_rel_input_arg = Str(arg);
       }
     }
     return l2_rel_input_arg;
@@ -88,7 +88,7 @@ namespace att
     ss << "    bool IsClash(const uint32_t idx) override;\n";
     ss << "    uint32_t GetInitVal(uint32_t L2Size) override;\n";
     for (auto const_var : const_vars_) {
-      ss << "    uint32_t " << const_var.first->Str() << "{" << const_var.second << "};\n";
+      ss << "    uint32_t " << const_var.first << "{" << const_var.second << "};\n";
     }
     if (l2_rel_input_arg != "") {
       ss << "    uint64_t " << l2_rel_input_arg << ";\n";
@@ -102,9 +102,9 @@ namespace att
     ss << AddAnotationBlock(strs);
     ss << "uint64_t " << tiling_case_id_ << "L2TileSolver::GetL2Use() {\n";
     for (size_t i = 0u; i < l2_args_.size(); i++) {
-      ss << "  uint64_t " << l2_args_[i]->Str() << " = input_.l2_vars[" << std::to_string(i) << "].value;\n";
+      ss << "  uint64_t " << l2_args_[i] << " = input_.l2_vars[" << std::to_string(i) << "].value;\n";
     }
-    ss << "  uint64_t l2_size = " << l2_use_->Str() << ";\n";
+    ss << "  uint64_t l2_size = " << l2_use_ << ";\n";
     ss << "  return l2_size;\n";
     ss << "}\n";
     ss << "uint32_t " << tiling_case_id_ << "L2TileSolver::GetInitVal(uint32_t L2Size) {\n";
@@ -162,26 +162,25 @@ namespace att
 
   Expr L2TileSolverGen::GetRelateL0Arg(const Expr &l2_arg)
   {
+    Expr res;
     auto iter = arg_max_value_map_.find(l2_arg);
     if (iter == arg_max_value_map_.end())
     {
-      ATTLOGE(FAILED, "Ori arg map does not find l2 arg[%s]", l2_arg->Str().c_str());
-      return nullptr;
+      ATTLOGE(FAILED, "Ori arg map does not find l2 arg[%s]", l2_arg.Str().get());
+      return res;
     }
     Expr ori_l2_arg = iter->second;
-    for (auto l0_arg : l0_args_)
-    {
+    for (auto l0_arg : l0_args_) {
       if (arg_max_value_map_.find(l0_arg) == arg_max_value_map_.end())
       {
-        ATTLOGE(FAILED, "Ori arg map does not find l0 arg[%s]", l0_arg->Str().c_str());
-        return nullptr;
+        ATTLOGE(FAILED, "Ori arg map does not find l0 arg[%s]", l0_arg.Str().get());
+        return res;
       }
-      if (arg_max_value_map_[l0_arg]->Eq(ori_l2_arg))
-      {
+      if (arg_max_value_map_[l0_arg] == ori_l2_arg) {
         return l0_arg;
       }
     }
-    return nullptr;
+    return res;
   }
 
   std::string L2TileSolverGen::GenSolverFuncInvoke()
@@ -221,20 +220,20 @@ namespace att
     ss << "    l2_input.l2_size = EMPIRIC_L2_SIZE;\n";
     for (size_t i = 0u; i < l2_args_.size(); i++) {
       auto l2_arg = l2_args_[i];
-      ss << "    L2Var " << l2_arg->Str() << ";\n";
-      ss << "    " << l2_arg->Str() << ".max_value = tiling_data.get_" << arg_max_value_map_[l2_arg]->Str() << "();\n";
+      ss << "    L2Var " << l2_arg << ";\n";
+      ss << "    " << l2_arg << ".max_value = tiling_data.get_" << arg_max_value_map_[l2_arg] << "();\n";
       if (arg_align_map_.find(l2_arg) == arg_align_map_.end()) {
-        ATTLOGE(FAILED, "Arg align map does not find l2 arg[%s]", l2_arg->Str().c_str());
+        ATTLOGE(FAILED, "Arg align map does not find l2 arg[%s]", l2_arg.Str().get());
         return SOLVER_GEN_ERROR;
       }
-      ss << "    " << l2_arg->Str() << ".align = " << std::to_string(arg_align_map_[l2_arg]) << ";\n";
+      ss << "    " << l2_arg << ".align = " << std::to_string(arg_align_map_[l2_arg]) << ";\n";
       auto relate_l0_arg = GetRelateL0Arg(l2_arg);
-      if (relate_l0_arg == nullptr) {
+      if (!IsValid(relate_l0_arg)) {
         ATTLOGE(FAILED, "Get relate l0 arg failed");
         return SOLVER_GEN_ERROR;
       }
-      ss << "    " << l2_arg->Str() << ".base_val = tiling_data.get_" << relate_l0_arg->Str() << "();\n";
-      ss << "    l2_input.l2_vars[" << std::to_string(i) << "] = " << l2_arg->Str() << ";\n";
+      ss << "    " << l2_arg << ".base_val = tiling_data.get_" << relate_l0_arg << "();\n";
+      ss << "    l2_input.l2_vars[" << std::to_string(i) << "] = " << l2_arg << ";\n";
     }
     ss << "    " << tiling_case_id_ << "L2TileSolver l2_solver(l2_input, tiling_data);\n";
     ss << "    if (!l2_solver.Run()) {\n";
@@ -248,7 +247,7 @@ namespace att
       ss << "      OP_LOGW(OP_NAME, \"l2_vars is nullptr or overflow\");\n";
       ss << "      return false;\n";
       ss << "    }\n";
-      ss << "    tiling_data.set_" << l2_arg->Str() << "(output[" << std::to_string(i) << "]);\n";
+      ss << "    tiling_data.set_" << l2_arg << "(output[" << std::to_string(i) << "]);\n";
     }
     ss << "    return true;\n";
     ss << "  }\n";

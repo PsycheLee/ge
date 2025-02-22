@@ -158,12 +158,12 @@ ModelInfo CreateModelInfo(const uint32_t m_align)
   model_info.arg_list.emplace_back(k);
 
 
-  Expr l0a_occupy =  Mul(Mul(Mul(expr_basem, expr_k), CreateExpr(2)), CreateExpr(2));
-  Expr l0b_occupy =  Mul(Mul(Mul(expr_k, expr_basen), CreateExpr(2)), CreateExpr(2));
-  Expr l0c_occupy =  Mul(Mul(expr_basem, expr_basen), CreateExpr(4));
-  Expr l1_occupy =  Add(Mul(Mul(expr_k, expr_stepm), CreateExpr(4)), Mul(Mul(expr_k, expr_stepn), CreateExpr(4)));
-  Expr l2_occupy =  Add(Mul(Mul(expr_tilen, expr_tilem), CreateExpr(2)), Mul(Mul(Add(expr_tilen, expr_tilem), expr_k), CreateExpr(2)));
-  Expr core_num = Mul(Div(expr_tilem, expr_stepm), Div(expr_tilen, expr_stepn));
+  Expr l0a_occupy = expr_basem * expr_k * CreateExpr(4);
+  Expr l0b_occupy = expr_k * expr_basen * CreateExpr(4);
+  Expr l0c_occupy = expr_basem * expr_basen * CreateExpr(4);
+  Expr l1_occupy = (expr_k * expr_stepm * CreateExpr(4)) + (expr_k * expr_stepn * CreateExpr(4));
+  Expr l2_occupy = (expr_tilen * expr_tilem * CreateExpr(2)) + ((expr_tilen + expr_tilem) * expr_k * CreateExpr(2));
+  Expr core_num = ((expr_tilem / expr_stepm) * (expr_tilen / expr_stepn));
   std::map<HardwareDef, Expr> hardware_cons;
   model_info.hardware_cons[HardwareDef::L0A] = l0a_occupy;
   model_info.hardware_cons[HardwareDef::L0B] = l0b_occupy;
@@ -172,17 +172,17 @@ ModelInfo CreateModelInfo(const uint32_t m_align)
   model_info.hardware_cons[HardwareDef::L2] = l2_occupy;
   model_info.hardware_cons[HardwareDef::CORENUM] = core_num;
   
-  Expr mac = Div(Mul(Mul(expr_basem, expr_basen),expr_k), Mul(CreateExpr(16), CreateExpr(256)));
-  Expr mte = Add(Div(Mul(expr_stepm, expr_k), CreateExpr(32)), Div(Mul(expr_stepn, expr_k), CreateExpr(32)));
+  Expr mac = ((expr_basem * expr_basen * expr_k) / (CreateExpr(16) * CreateExpr(256)));
+  Expr mte = (((expr_stepm * expr_k) / CreateExpr(32)) + ((expr_stepn * expr_k) / CreateExpr(32)));
   model_info.objects[PipeType::AIC_MAC] = mac;
   model_info.objects[PipeType::AIC_MTE2] = mte;
   model_info.tiling_case_id = 0;
   model_info.eq_exprs[g_father_to_child_no_tail].push_back(std::pair(expr_stepm, expr_basem));
   model_info.eq_exprs[g_father_to_child_no_tail].push_back(std::pair(expr_stepn, expr_basen));
-  model_info.leq_exprs[g_father_to_child_larger].push_back(Sub(expr_tilem, expr_stepm));
-  model_info.leq_exprs[g_father_to_child_larger].push_back(Sub(expr_tilen, expr_stepn));
-  model_info.container_exprs["Q1"] = Add(expr_m, expr_n);
-  model_info.tensor_exprs["MATMUL_OUTPUT1"] = Add(expr_m, expr_n);
+  model_info.leq_exprs[g_father_to_child_larger].push_back((expr_tilem - expr_stepm));
+  model_info.leq_exprs[g_father_to_child_larger].push_back((expr_tilen - expr_stepn));
+  model_info.container_exprs["Q1"] = (expr_m + expr_n);
+  model_info.tensor_exprs["MATMUL_OUTPUT1"] = (expr_m + expr_n);
   model_info.output_size = 1;
   return model_info;
 }

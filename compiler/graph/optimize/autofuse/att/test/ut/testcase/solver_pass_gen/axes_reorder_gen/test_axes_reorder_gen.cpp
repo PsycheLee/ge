@@ -62,7 +62,7 @@ TEST_F(TestAxesReorderSolverGen, TEST_ARRANGE)
   
   auto vars = solver_gen.local_buffer_tiling_vars_;
   EXPECT_NE(vars.size(), 0);
-  EXPECT_EQ(vars[0]->Str(), "x0");
+  EXPECT_EQ(Str(vars[0]), "x0");
 }
 
 TEST_F(TestAxesReorderSolverGen, TEST_GEN_SOLVER)
@@ -94,7 +94,7 @@ TEST_F(TestAxesReorderSolverGen, TEST_GEN_SOLVER)
   solver_gen.Arrange();
 
   auto vars = solver_gen.local_buffer_tiling_vars_;
-  EXPECT_EQ(vars[0]->Str(), "x1");
+  EXPECT_EQ(Str(vars[0]), "x1");
 
   std::string impl_code = solver_gen.GenSolverFuncImpl();
   std::string invoke_code = solver_gen.GenSolverFuncInvoke();

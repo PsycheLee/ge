@@ -40,7 +40,7 @@ inline void SetTilingDefinition(const std::set<std::string> &var_names, const st
 inline std::vector<std::string> GetVarsNames(const std::vector<Expr> &vars) {
   std::vector<std::string> var_names;
   for (const auto &var : vars) {
-    var_names.emplace_back(var->Str());
+    var_names.emplace_back(Str(var));
   }
   return var_names;
 }
@@ -53,10 +53,10 @@ inline std::vector<std::string> GetHardwareNames(const std::map<HardwareDef, Exp
   return scope_names;
 }
 
-inline std::vector<std::string> GetConstVarNames(const std::map<Expr, uint32_t> &const_vars) {
+inline std::vector<std::string> GetConstVarNames(const ExprUintMap &const_vars) {
   std::vector<std::string> const_var_names;
   for (const auto &const_var : const_vars) {
-    const_var_names.emplace_back(const_var.first->GetName());
+    const_var_names.emplace_back(GetSymbolName(const_var.first));
   }
   return const_var_names;
 }
@@ -597,7 +597,7 @@ Status TilingCodeGenImpl::GenHardwareCons(const ModelInfo &model_info) {
     tiling_func_.AddLine("  int Get" + iter->second + "(" + config_.tiling_data_type_name +
                   "& tiling_data) {");
     tiling_func_.AddLine(GenRelatedVars({pair.second}));
-    tiling_func_.AddLine("    return " + pair.second->Str() + ";");
+    tiling_func_.AddLine("    return " + Str(pair.second) + ";");
     tiling_func_.AddLine("  }");
     tiling_func_.AddLine("");
   }
@@ -638,8 +638,8 @@ Status TilingCodeGenImpl::GenTilingSummary(const ModelInfo &model_info) {
   }
   tiling_func_.AddLine("  void TilingSummary(" + config_.tiling_data_type_name + " &tiling_data) {");
   for (const auto &arg : args_manager.GetSearchableVars()) {
-    tiling_func_.AddLine("    OP_LOGI(OP_NAME, \"The value of " + arg->Str() + " is %u.\", tiling_data.get_"
-         + arg->Str() + "());");
+    tiling_func_.AddLine("    OP_LOGI(OP_NAME, \"The value of " + Str(arg) + " is %u.\", tiling_data.get_"
+         + Str(arg) + "());");
   }
   for (const auto &pair : args_manager.GetTotalHardwareCons()) {
     auto arg_name = BaseTypeUtils::DumpHardware(pair.first);
@@ -909,6 +909,8 @@ Status TilingCodeGenImpl::GenMacroInclude() {
   tiling_func_.AddLine("#define Max(a, b) ((double)(a) > (double)(b) ? (a) : (b))");
   tiling_func_.AddLine("#define Min(a, b) ((double)(a) < (double)(b) ? (a) : (b))");
   tiling_func_.AddLine("#define Log(a) (log((double)(a)))");
+  tiling_func_.AddLine("#define Pow(a, b) pow(a, b)");
+  tiling_func_.AddLine("#define Rational(a, b) ((double)(a) / (double)(b))");
   tiling_func_.AddLine("#define MAX_SOLUTION 50");
   tiling_func_.AddLine("#define OP_NAME \"" + op_name_ + "\"");
   tiling_func_.AddLine("");
@@ -919,12 +921,12 @@ Status TilingCodeGenImpl::GenMacroInclude() {
 Status TilingCodeGenImpl::GenToolFuncs() {
   tiling_func_.AddLine("inline bool IsEqual(double a, double b)");
   tiling_func_.AddLine("{");
-  tiling_func_.AddLine("    const double epsilon = 0.001;");
+  tiling_func_.AddLine("    const double epsilon = 1e-8;");
   tiling_func_.AddLine("    double abs = (a > b) ? (a - b) : (b - a);");
   tiling_func_.AddLine("    return abs < epsilon;");
   tiling_func_.AddLine("}");
   tiling_func_.AddLine("template<typename T>");
-  tiling_func_.AddLine("inline T ceiling(T a)");
+  tiling_func_.AddLine("inline T Ceiling(T a)");
   tiling_func_.AddLine("{");
   tiling_func_.AddLine("    T value = static_cast<T>(static_cast<int64_t>(a));");
   tiling_func_.AddLine("    return (IsEqual(value, a)) ? value : (value + 1);");
@@ -1016,17 +1018,17 @@ Status TilingCodeGenImpl::GenGetObj(const ModelInfo &model_info) {
     auto iter = g_pipetype_name_map.find(pair.first);
     if (iter != g_pipetype_name_map.end()) {
       funcs.emplace_back(pair.second);
-      expression = CreateExpr(iter->second);
-      codes += "    double " + expression->Str() + " = " + pair.second->Str() + ";\n";
-      expr = (expr == nullptr) ? expression : Max(expr, expression);
+      expression = CreateExpr(iter->second.c_str());
+      codes += "    double " + Str(expression) + " = " + Str(pair.second) + ";\n";
+      expr = (!IsValid(expr)) ? expression : ge::sym::Max(expr, expression);
     }
   }
   tiling_func_.AddLine(GenRelatedVars(funcs));
   tiling_func_.AddLine(codes);
-  if (expr == nullptr) {
+  if (!IsValid(expr)) {
     tiling_func_.AddLine("    return 0;");
   } else {
-    tiling_func_.AddLine("    return " + expr->Str() + ";");
+    tiling_func_.AddLine("    return " + Str(expr) + ";");
   }
   tiling_func_.AddLine("  }");
   tiling_func_.AddLine("");
@@ -1039,13 +1041,10 @@ Status TilingCodeGenImpl::GenGetSetTilingImpl(const ModelInfo &model_info) {
   std::string set_codes;
   std::string data_type = config_.tiling_data_type_name;
   for (const auto &arg : args_manager.GetInputVars()) {
-    set_codes += "    to_tiling.set_" + arg->Str() + "(from_tiling.get_" + arg->Str() + "());\n";
-  }
-  for (const auto &pair : args_manager.GetConstVars()) {
-    set_codes += "    to_tiling.set_" + pair.first->GetName() + "(" + std::to_string(pair.second) + ");\n";
+    set_codes += "    to_tiling.set_" + Str(arg) + "(from_tiling.get_" + Str(arg) + "());\n";
   }
   for (const auto &arg : args_manager.GetSearchableVars()) {
-    set_codes += "    to_tiling.set_" + arg->Str() + "(from_tiling.get_" + arg->Str() + "());\n";
+    set_codes += "    to_tiling.set_" + Str(arg) + "(from_tiling.get_" + Str(arg) + "());\n";
   }
   auto core_num = BaseTypeUtils::DumpHardware(HardwareDef::CORENUM);
   set_codes += "    to_tiling.set_" + core_num + "(from_tiling.get_" + core_num + "());\n";

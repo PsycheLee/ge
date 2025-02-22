@@ -22,6 +22,7 @@
 #include "log.h"
 #include "error_code.h"
 #include "common_utils/error_code.h"
+#include "base/base_types.h"
 #include "base/model_info.h"
 #include "preprocess/args_manager.h"
 #include "extra_info_config.h"

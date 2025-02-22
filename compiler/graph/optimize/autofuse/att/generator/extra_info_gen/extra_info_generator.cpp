@@ -204,7 +204,7 @@ inline std::vector<std::string> GetVarsValidCond(
   std::vector<std::string> var_cond;
   for (const auto &var : vars_range) {
     if ((var.second.first != -1) && (var.second.first <= var.second.second)) {
-      auto var_name = "tiling_data.get_" + var.first->Str() + "()";
+      auto var_name = "tiling_data.get_" + Str(var.first) + "()";
       auto valid_cond = "(" + var_name + " < " + std::to_string(var.second.first) + ") || (" + var_name + " > " +
                         std::to_string(var.second.second) + ")";
       var_cond.emplace_back(valid_cond);
@@ -620,20 +620,20 @@ Status ExtraInfoGenerator::GenWorkSpacePass(const ModelInfo &model_info, std::st
   Expr workspace_size = model_info.workspace_size;
   std::set<std::string> arg_names;
   std::string tiling_case_id = std::to_string(model_info.tiling_case_id);
-  if (workspace_size == nullptr) {
-    workspace_size = CreateExpr(0);
+  if (!IsValid(workspace_size)) {
+    workspace_size = ge::sym::kSymbolZero;
   }
   impl_code += "  void GetWorkSpaceSize(" + config_.tiling_data_type_name + "& tiling_data) {\n";
   impl_code += "    OP_LOGD(OP_NAME, \"Start setting workspace for case " + tiling_case_id + ".\");\n";
-  for (const auto &arg : workspace_size->GetPrimaryArgs()) {
-    if (arg->GetExprType() == ge::expression::ExprType::EXPR_VARIABLE) {
-      arg_names.insert(arg->Str());
+  for (const auto &arg : workspace_size.FreeSymbols()) {
+    if (arg.GetExprType() == ge::ExprType::kExprVariable) {
+      arg_names.insert(Str(arg));
     }
   }
   for (const auto &arg : arg_names) {
     impl_code += "    double " + arg + " = static_cast<double>(tiling_data.get_" + arg + "());\n";
   }
-  impl_code += "    tiling_data.set_workspaceSize(static_cast<uint32_t>(" + workspace_size->Str() + "));\n";
+  impl_code += "    tiling_data.set_workspaceSize(static_cast<uint32_t>(" + Str(workspace_size) + "));\n";
   impl_code += "    OP_LOGD(OP_NAME, \"Setting workspace to %u for case " + tiling_case_id + ".\", tiling_data.get_workspaceSize());\n";
   impl_code += "  }\n";
   return SUCCESS;

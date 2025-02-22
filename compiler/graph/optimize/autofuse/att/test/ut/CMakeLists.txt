@@ -30,10 +30,10 @@ file(GLOB SOURCES
     testcase/gen_model_info/parser/*.cpp
     testcase/gen_model_info/pass/*.cpp
     testcase/gen_model_info/*.cpp
-    testcase/decision_tree/*.cpp
     testcase/ascir/*.cpp
     testcase/check_input/*.cpp
     testcase/matmul/*.cpp
+    testcase/decision_tree/*.cpp
     )
 
 add_executable(att_ut
@@ -87,7 +87,8 @@ target_link_libraries(att_ut PRIVATE
         GTest::gtest GTest::gmock GTest::gtest_main -lgcov
         att
         ascend_ir
-        expression
+        symbolic_expr
+        ascir_register
         ascir_ops_headers
         symengine
         Boost::boost

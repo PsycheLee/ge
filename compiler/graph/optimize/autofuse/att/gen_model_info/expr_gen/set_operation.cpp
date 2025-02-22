@@ -21,8 +21,8 @@
 namespace att {
 std::vector<DimRange> SetOperation::Diff(DimRange &range1, DimRange &range2) {
   std::vector<DimRange> new_dim_ranges;
-  if ((range1.lower_bound->Str() == range2.lower_bound->Str()) &&
-      (range1.upper_bound->Str() == range2.upper_bound->Str())) {
+  if ((range1.lower_bound == range2.lower_bound) &&
+      (range1.upper_bound == range2.upper_bound)) {
     return new_dim_ranges;
   }
   Expr ori_lower_bound = range1.lower_bound;
@@ -37,11 +37,11 @@ std::vector<DimRange> SetOperation::Diff(DimRange &range1, DimRange &range2) {
   upper_range.lower_bound = upper_bound;
   upper_range.upper_bound = ori_upper_bound;
 
-  if (lower_range.lower_bound->Str() == lower_range.upper_bound->Str()) {
+  if (lower_range.lower_bound == lower_range.upper_bound) {
     new_dim_ranges.emplace_back(upper_range);
     return new_dim_ranges;
   }
-  if (upper_range.lower_bound->Str() == upper_range.upper_bound->Str()) {
+  if (upper_range.lower_bound == upper_range.upper_bound) {
     new_dim_ranges.emplace_back(lower_range);
     return new_dim_ranges;
   }
@@ -101,8 +101,8 @@ TensorRange SetOperation::Diff(TensorRange &range1, TensorRange &range2) {
 
 DimRange SetOperation::Intersection(DimRange &range1, DimRange &range2) {
   DimRange new_dim_range;
-  Expr lower_bound = Max(range1.lower_bound, range2.lower_bound);
-  Expr upper_bound = Min(range1.upper_bound, range2.upper_bound);
+  Expr lower_bound = ge::sym::Max(range1.lower_bound, range2.lower_bound);
+  Expr upper_bound = ge::sym::Min(range1.upper_bound, range2.upper_bound);
 
   new_dim_range.lower_bound  = lower_bound;
   new_dim_range.upper_bound = upper_bound;
@@ -152,9 +152,9 @@ Expr SetOperation::SetComputation(TensorRange &range) {
   for (auto &coordinate : range) {
     Expr num = CreateExpr(1U);
     for (auto &dim_range : coordinate) {
-      num = Mul(num, Max(CreateExpr(0U), Sub(dim_range.upper_bound, dim_range.lower_bound)));
+      num = ge::sym::Mul(num, ge::sym::Max(CreateExpr(0U), ge::sym::Sub(dim_range.upper_bound, dim_range.lower_bound)));
     }
-    totalNum = Add(totalNum, num);
+    totalNum = ge::sym::Add(totalNum, num);
   }
   return totalNum;
 }

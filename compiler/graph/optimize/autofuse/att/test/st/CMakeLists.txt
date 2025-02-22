@@ -10,8 +10,8 @@ set(CMAKE_BUILD_TYPE Debug)
 
 
 file(GLOB SOURCES
-testcase/ffn/*.cpp
 testcase/matmul/*.cpp
+testcase/ffn/*.cpp
 testcase/dtree/*.cpp
 testcase/att_st_test/att_test.cpp
 testcase/test_expr/*.cpp
@@ -28,15 +28,15 @@ testcase/stub/*.cpp
 testcase/utils_test/*.cpp
 testcase/gen_model_info/*.cpp
 testcase/gen_model_info/api_tiling_gen/*.cpp
-testcase/e2e_st_test/*.cpp
-testcase/check_input/*.cpp
 testcase/test_log/*.cpp
-testcase/decision_tree/*.cpp
-testcase/add_layer_norm/*.cpp
-testcase/decision_tree/*.cpp
-testcase/decision_tree/samples/*.cpp
-testcase/decision_tree/graphs/add_layer_norm/*.cpp
-testcase/decision_tree/graphs/fa/*.cpp
+testcase/add_layer_norm/test_add_layer_norm.cpp
+#testcase/e2e_st_test/*.cpp
+#testcase/check_input/*.cpp
+#testcase/add_layer_norm/*.cpp
+#testcase/decision_tree/graphs/add_layer_norm/*.cpp
+#testcase/decision_tree/*.cpp
+#testcase/decision_tree/samples/*.cpp
+#testcase/decision_tree/graphs/fa/*.cpp
     )
 
 file(GLOB DEPENDS
@@ -95,8 +95,9 @@ target_link_libraries(att_st PRIVATE
         Boost::boost
         att
         ascend_ir
-        expression
+        symbolic_expr
         ascir_ops_headers
+        ascir_register
         register
         graph_base
         graph

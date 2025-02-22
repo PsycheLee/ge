@@ -19,8 +19,8 @@
 
 #include <string>
 #include <map>
-#include "ascend_ir/ascend_ir.h"
 #include "error_code.h"
+#include "graph/ascend_ir/ascend_ir.h"
 
 namespace att {
 class ApiTilingMgr {

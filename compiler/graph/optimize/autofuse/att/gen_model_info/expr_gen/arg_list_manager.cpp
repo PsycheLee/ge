@@ -29,7 +29,7 @@ Status ArgListManager::LoadArgList(const TuningSpacePtr &tuning_space) {
   // 添加queue、buf buffer num表达式
   for (const auto &container : tuning_space->containers) {
     if (container->GetBufferNum() == kContainerSizeSearch) {
-      ATT_CHK_STATUS_RET(SetArgExpr(container->name, CreateExpr(container->name)),
+      ATT_CHK_STATUS_RET(SetArgExpr(container->name, CreateExpr(container->name.c_str())),
                         "Add axis[%s] expr failed.", container->name.c_str());
     } else {
       ATT_CHK_STATUS_RET(SetArgExpr(container->name, CreateExpr(container->GetBufferNum())),
@@ -55,20 +55,17 @@ Status ArgListManager::SetTensorSizeExpr(const std::vector<TensorPtr> &allocated
       ATTLOGE(FAILED, "Tensor[%s]'s axis size is not equal to repeats or strides.", tensor->name.c_str());
     }
     Expr tensor_occu_expr = CreateExpr(1U);
-    ATT_CHECK_NOTNULL(tensor_occu_expr, "Create expr failed.");
     for (size_t i = 0u; i < axis_size; ++i) {
       Expr stride_expr = tensor->stride[i];
-      Expr cur_size = Sub(Mul(tensor->repeat[i], stride_expr), stride_expr);
-      tensor_occu_expr = Add(tensor_occu_expr, cur_size);
+      Expr cur_size = ge::sym::Sub(ge::sym::Mul(tensor->repeat[i], stride_expr), stride_expr);
+      tensor_occu_expr = ge::sym::Add(tensor_occu_expr, cur_size);
     }
-    tensor_occu_expr = tensor_occu_expr->Simplify();
-    ATT_CHECK_NOTNULL(tensor_occu_expr, "Create expr failed.");
+    tensor_occu_expr = tensor_occu_expr.Simplify();
     Expr typeSizeExpr = att::CreateExpr(tensor->data_type_size);
-    tensor_occu_expr = Mul(tensor_occu_expr, typeSizeExpr);
-    ATT_CHECK_NOTNULL(tensor_occu_expr, "Create expr failed.");
+    tensor_occu_expr = ge::sym::Mul(tensor_occu_expr, typeSizeExpr);
     ATT_CHK_STATUS_RET(SetArgExpr(tensor->name, tensor_occu_expr),
                        "Add tensor[%s] expr failed.", tensor->name.c_str());            
-    ATTLOGD("Get tensor[%s] size [%s].", tensor->name.c_str(), tensor_occu_expr->Str().c_str());
+    ATTLOGD("Get tensor[%s] size [%s].", tensor->name.c_str(), tensor_occu_expr.Str().get());
   }
   return SUCCESS;
 }

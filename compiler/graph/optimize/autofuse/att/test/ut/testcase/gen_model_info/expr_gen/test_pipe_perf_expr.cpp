@@ -85,7 +85,7 @@ TEST_F(TestPipePerfExpr, case1)
           continue;
         }
         for (auto &stride_info : input_tensor->ori_stride) {
-          if (stride_info->Str() == "0") {
+          if (stride_info == 0) {
             tensor_ids[idx++] = i;
             l2_inputs.emplace_back(input_tensor);
             break;

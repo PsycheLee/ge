@@ -52,7 +52,7 @@ namespace att
                              SolverType type);
     static std::string GenBaseClass(SolverType type);
 
-    std::map<Expr, uint32_t> GetInputsAlign(bool do_replace);
+    ExprUintMap GetInputsAlign(bool do_replace);
 
     L0TileSolverGen GenL0TileSolverGen();
     L2TileSolverGen GenL2TileSolverGen();

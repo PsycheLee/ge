@@ -20,10 +20,10 @@
 #include <stack>
 #include <queue>
 #include <climits>
+#include "log.h"
 #include "att_const_values.h"
 #include "util/thread_local_context.h"
-#include "ascend_ir.h"
-#include "log.h"
+#include "graph/ascend_ir/ascend_ir.h"
 
 namespace att {
 const std::string kInputNamePrefix = "_input_";
@@ -31,9 +31,9 @@ const std::string kOutputNamePrefix = "_output_";
 
 AxisPosition ConvertAxisType(const ge::Axis::Type &type) {
   static const std::map<ge::Axis::Type, AxisPosition> axis_type_map = {
-      {ge::Axis::AXIS_TYPE_ORIGINAL, AxisPosition::ORIGIN},   {ge::Axis::AXIS_TYPE_BLOCK_OUTER, AxisPosition::OUTER},
-      {ge::Axis::AXIS_TYPE_BLOCK_INNER, AxisPosition::INNER}, {ge::Axis::AXIS_TYPE_TILE_OUTER, AxisPosition::OUTER},
-      {ge::Axis::AXIS_TYPE_TILE_INNER, AxisPosition::INNER},  {ge::Axis::AXIS_TYPE_MERGED, AxisPosition::MERGED},
+      {ge::Axis::kAxisTypeOriginal, AxisPosition::ORIGIN},   {ge::Axis::kAxisTypeBlockOuter, AxisPosition::OUTER},
+      {ge::Axis::kAxisTypeBlockInner, AxisPosition::INNER}, {ge::Axis::kAxisTypeTileOuter, AxisPosition::OUTER},
+      {ge::Axis::kAxisTypeTileInner, AxisPosition::INNER},  {ge::Axis::kAxisTypeMerged, AxisPosition::MERGED},
   };
   if (axis_type_map.find(type) == axis_type_map.end()) {
     ATTLOGE(FAILED, "Convert ascir axis type[%d] failed.", type);
@@ -58,9 +58,9 @@ std::string DtypeToStr(ge::DataType dtype) {
 // 当前所有形态的MemHardware转换关系是确定的，若未来需要按照形态区分，需要根据soc_version进行判断
 Status GetPhyType(const ge::Position pos, ge::MemHardware &phy_type) {
   static const std::map<ge::Position, ge::MemHardware> def_pos_to_phy = {
-      {ge::Position::POSITION_GM, ge::MemHardware::MEM_HARDWARE_GM},
-      {ge::Position::POSITION_VECIN, ge::MemHardware::MEM_HARDWARE_UB},
-      {ge::Position::POSITION_VECOUT, ge::MemHardware::MEM_HARDWARE_UB},
+      {ge::Position::kPositionGM, ge::MemHardware::kMemHardwareGM},
+      {ge::Position::kPositionVecIn, ge::MemHardware::kMemHardwareUB},
+      {ge::Position::kPositionVecOut, ge::MemHardware::kMemHardwareUB},
   };
   const auto iter = def_pos_to_phy.find(pos);
   if (iter == def_pos_to_phy.cend()) {
@@ -74,7 +74,7 @@ Status GetPhyType(const ge::Position pos, ge::MemHardware &phy_type) {
 Status SetAscGraphPhyType(const ge::AscGraph &graph) {
   for (auto node : graph.GetAllNodes()) {
     for (size_t i = 0; i < node->outputs().size(); i++) {
-      ATT_CHK_STATUS_RET(GetPhyType(node->outputs[i].mem.position, node->outputs[i].mem.hardware));
+      ATT_CHK_STATUS_RET(GetPhyType(node->outputs[i].attr.mem.position, node->outputs[i].attr.mem.hardware));
     }
   }
   return SUCCESS;
@@ -88,7 +88,7 @@ Status AscendGraphParser::ParserOriginAxis(const ge::AscGraph &graph) {
   for (auto &axis_info : graph.GetAllAxis()) {
     // 稀疏场景记录原始值和向量轴对应关系初始化
     ATT_CHECK_NOTNULL(axis_info, "Get sub axes failed.");
-    if (axis_info->type == ge::Axis::AXIS_TYPE_ORIGINAL) {
+    if (axis_info->type == ge::Axis::kAxisTypeOriginal) {
       orig_to_first_vec_id_.emplace(axis_info->id, axis_info->id);
     }
 
@@ -102,7 +102,7 @@ Status AscendGraphParser::ParserOriginAxis(const ge::AscGraph &graph) {
         continue;
       }
       ATT_CHK_STATUS_RET(CheckAxisIdValid(cur_axis_id), "Invaild axis id [%ld]", cur_axis_id);
-      if (axes_info_[cur_axis_id]->type == ge::Axis::AXIS_TYPE_ORIGINAL) {
+      if (axes_info_[cur_axis_id]->type == ge::Axis::kAxisTypeOriginal) {
         orig_axes_info_[axis_info->id].emplace_back(cur_axis_id);
       } else {
         for (uint32_t i = 0U; i < axes_info_[cur_axis_id]->from.size(); i++) {
@@ -146,7 +146,7 @@ Status AscendGraphParser::ParserSchedInfo(const ge::AscGraph &graph) {
     bool loop_inside_flag = false;
     for (auto &axis_id : node->attr.sched.axis) {
       ATT_CHK_STATUS_RET(CheckAxisIdValid(axis_id), "Invaild axis id [%ld]", axis_id);
-      if (axes_info_[axis_id]->type == ge::Axis::AXIS_TYPE_BLOCK_OUTER) {
+      if (axes_info_[axis_id]->type == ge::Axis::kAxisTypeBlockOuter) {
         block_dim.emplace_back(axis_id);
         continue;
       }
@@ -214,7 +214,7 @@ void AscendGraphParser::ParserSubAxis(const ge::AxisPtr &axis, const ge::AscGrap
   }
   sub_axis_ptr->name = name;
 
-  if ((axis->type == ge::Axis::AXIS_TYPE_BLOCK_INNER) || (axis->type == ge::Axis::AXIS_TYPE_BLOCK_OUTER)) {
+  if ((axis->type == ge::Axis::kAxisTypeBlockInner) || (axis->type == ge::Axis::kAxisTypeBlockOuter)) {
     sub_axis_ptr->is_bind_multi_core = true;
   } else {
     sub_axis_ptr->is_bind_multi_core = false;
@@ -225,7 +225,6 @@ void AscendGraphParser::ParserSubAxis(const ge::AxisPtr &axis, const ge::AscGrap
   sub_axis_ptr->is_split = (sub_axis_ptr->axis_type == AxisPosition::OUTER);
   sub_axis_ptr->align = axis->align;
   sub_axis_ptr->repeat = axis->size;
-  sub_axis_ptr->value_range = axis->value_range;
 }
 
 void AscendGraphParser::MakeSubAxisRelation(void) {
@@ -254,7 +253,7 @@ Status AscendGraphParser::ConstructQueueContainer(const ge::AscTensorAttr &ascir
     queue_ptr->container_id = ascir_tensor_info.que.id;
     queue_ptr->buffer_num = ascir_tensor_info.que.buf_num;
 
-    if (ascir_tensor_info.mem.hardware == ge::MemHardware::MEM_HARDWARE_GM) {
+    if (ascir_tensor_info.mem.hardware == ge::MemHardware::kMemHardwareGM) {
       queue_ptr->buf_location.emplace_back(HardwareDef::GM);
     } else {
       queue_ptr->buf_location.emplace_back(HardwareDef::UB);
@@ -271,7 +270,7 @@ Status AscendGraphParser::ConstructBufferContainer(const ge::AscTensorAttr &asci
     auto buf_ptr = MakeShared<Buf>(name);
     ATT_CHECK_NOTNULL(buf_ptr, "Create buffer failed.");
     buf_ptr->container_id = ascir_tensor_info.buf.id;
-    if (ascir_tensor_info.mem.hardware == ge::MemHardware::MEM_HARDWARE_GM) {
+    if (ascir_tensor_info.mem.hardware == ge::MemHardware::kMemHardwareGM) {
       buf_ptr->buf_location.emplace_back(HardwareDef::GM);
     } else {
       buf_ptr->buf_location.emplace_back(HardwareDef::UB);
@@ -282,7 +281,7 @@ Status AscendGraphParser::ConstructBufferContainer(const ge::AscTensorAttr &asci
 }
 
 Status AscendGraphParser::ConstructGlobalContainer(const ge::AscTensorAttr &ascir_tensor_info) {
-  if (ascir_tensor_info.mem.hardware != ge::MemHardware::MEM_HARDWARE_GM) {
+  if (ascir_tensor_info.mem.hardware != ge::MemHardware::kMemHardwareGM) {
     ATTLOGE(FAILED, "Hardware for workspace should be MEM_HARDWARE_GM.");
     return FAILED;
   }
@@ -301,20 +300,20 @@ Status AscendGraphParser::ConstructGlobalContainer(const ge::AscTensorAttr &asci
 Status AscendGraphParser::ParseTensorMemInfo(const ge::AscTensorAttr &ascir_tensor_info, std::string &node_type,
                                              const TensorPtr &tensor) {
   ContainerPtr container;
-  if (ascir_tensor_info.mem.alloc_type == ge::AllocType::ALLOC_TYPE_QUEUE) {
+  if (ascir_tensor_info.mem.alloc_type == ge::AllocType::kAllocTypeQueue) {
     ATT_CHK_STATUS_RET(ConstructQueueContainer(ascir_tensor_info), "Construct queue failed.");
     container = queue_containers_[ascir_tensor_info.que.id];
     container->allocated_tensors.emplace_back(tensor);
     auto tqueue = static_cast<Queue *>(container.get());
     tqueue->buffer_num =
         (tqueue->buffer_num > ascir_tensor_info.que.buf_num) ? tqueue->buffer_num : ascir_tensor_info.que.buf_num;
-  } else if (ascir_tensor_info.mem.alloc_type == ge::AllocType::ALLOC_TYPE_BUFFER) {
+  } else if (ascir_tensor_info.mem.alloc_type == ge::AllocType::kAllocTypeBuffer) {
     ATT_CHK_STATUS_RET(ConstructBufferContainer(ascir_tensor_info), "Construct buffer failed.");
     container = buf_containers_[ascir_tensor_info.buf.id];
     container->allocated_tensors.emplace_back(tensor);
-  } else if (ascir_tensor_info.mem.alloc_type == ge::AllocType::ALLOC_TYPE_GLOBAL) {
+  } else if (ascir_tensor_info.mem.alloc_type == ge::AllocType::kAllocTypeGlobal) {
     if (node_type == kNodeWorkspaceWithInput || node_type == kNodeWorkspace) {
-      if (ascir_tensor_info.mem.hardware != ge::MemHardware::MEM_HARDWARE_GM) {
+      if (ascir_tensor_info.mem.hardware != ge::MemHardware::kMemHardwareGM) {
         ATTLOGE(FAILED, "Hardware for workspace should be MEM_HARDWARE_GM.");
         return FAILED;
       }
@@ -379,19 +378,19 @@ void AscendGraphParser::SetContinuesStrides(TensorPtr &tensor, ge::AscTensorAttr
     int32_t pre_no_zero_index;  // 记录上一个非0 stride的子轴
     for (int32_t i = (static_cast<int32_t>(tensor->repeat.size()) - 1); i >= 0; --i) {
       // stride为0的维度， stride不修改
-      if (tensor->stride[i]->Eq(CreateExpr(0))) {
+      if (tensor->stride[i] == 0) {
         new_stride[i] = tensor->stride[i];
         continue;
       }
       // 从内到外遇到第一个stride非0的子轴，其stride设置为1
       if (!set_innerest_strde) {
-        Expr last_dim_size = CreateExpr(1);
+        Expr last_dim_size = ge::sym::kSymbolOne;
         new_stride[i] = last_dim_size;
         set_innerest_strde = true;
         pre_no_zero_index = i;
         continue;
       }
-      Expr stride_size = Mul(tensor->repeat[pre_no_zero_index], tensor->stride[pre_no_zero_index]);
+      Expr stride_size = ge::sym::Mul(tensor->repeat[pre_no_zero_index], tensor->stride[pre_no_zero_index]);
       new_stride[i] = stride_size;
       pre_no_zero_index = i;
     }
@@ -455,14 +454,14 @@ Status AscendGraphParser::GetTensorAttrs(const ge::AscNodePtr &node, const Tenso
       ATTLOGE(FAILED, "Get tensor [%zu] info failed.", id);
       return PARAM_INVALID;
     }
-    auto &ascir_tensor_info = node->inputs[id];
+    auto &ascir_tensor_info = node->inputs[id].attr;
     ATT_CHK_STATUS_RET(ParseTensorMemInfo(ascir_tensor_info, node_type, tensor), "Parse tensor info failed.");
   } else {
     if (id >= node->outputs().size()) {
       ATTLOGE(FAILED, "Get tensor [%zu] info failed.", id);
       return PARAM_INVALID;
     }
-    auto &ascir_tensor_info = node->outputs[id];
+    auto &ascir_tensor_info = node->outputs[id].attr;
     ATT_CHK_STATUS_RET(ParseTensorMemInfo(ascir_tensor_info, node_type, tensor), "Parse tensor info failed.");
   }
   return SUCCESS;
@@ -514,7 +513,7 @@ Status AscendGraphParser::SetAxisPriority(const ge::AscGraph &graph) {
 std::vector<int64_t> GetNodeVectorizedAxis(const ge::AscNodePtr &ge_node, int64_t loop_axis_id) {
   std::vector<int64_t> total_vectorized_axis;
   for (size_t out_id = 0U; out_id < ge_node->outputs().size(); out_id++) {
-    auto &output_tensor = ge_node->outputs[out_id];
+    auto &output_tensor = ge_node->outputs[out_id].attr;
     if (output_tensor.vectorized_axis.empty()) {
       continue;
     }
@@ -549,7 +548,7 @@ Status AscendGraphParser::ParserNodeOutputInfos(const ge::AscNodePtr &ge_node, c
 
   for (size_t out_id = 0U; out_id < ge_node->outputs().size(); out_id++) {
     // 取vectorized axis作为tensor dim, 认为vectorized axis的size才会占用local buffer
-    auto &output_tensor = ge_node->outputs[out_id];
+    auto &output_tensor = ge_node->outputs[out_id].attr;
     ATT_CHK_STATUS_RET(CheckAxisIdValid(output_tensor.vectorized_axis), "Invaild axis id.");
     ATT_CHK_STATUS_RET(CheckAxisIdValid(output_tensor.axis), "Invaild axis id.");
     // 向量轴为空不需要创建tensor
@@ -557,23 +556,19 @@ Status AscendGraphParser::ParserNodeOutputInfos(const ge::AscNodePtr &ge_node, c
       ATTLOGD("Node [%s] output [%zu] output vectorized size empty.", node_info.name.c_str(), out_id);
       continue;
     }
-    ATTLOGD("Node [%s] has view %s and vectorized_axis %s", node_info.name.c_str(),
-            ge::ViewToString(std::tie(output_tensor.axis, output_tensor.repeats, output_tensor.strides)).c_str(),
-            ge::ViewMemberToString(output_tensor.vectorized_axis).c_str());
-
     TensorPtr tensor = MakeShared<Tensor>();
     ATT_CHECK_NOTNULL(tensor, "Create tensor failed.");
     tensor->name = ge_node->GetName() + kOutputNamePrefix + std::to_string(out_id);
-    auto data_type = ge_node->outputs[out_id].dtype;
+    auto data_type = ge_node->outputs[out_id].attr.dtype;
     ATTLOGD("Get node [%s] output[%zu] output datatype [%s] name[%s]", node_info.name.c_str(), out_id,
             DtypeToStr(data_type).c_str(), tensor->name.c_str());
 
     tensor->owner_node = ge_node->GetName();
     tensor->data_type = DtypeToStr(data_type);
     tensor->data_type_size = ge::GetSizeByDataType(data_type);
-    if (output_tensor.mem.hardware == ge::MemHardware::MEM_HARDWARE_GM) {
+    if (output_tensor.mem.hardware == ge::MemHardware::kMemHardwareGM) {
       tensor->loc = HardwareDef::GM;
-    } else if (output_tensor.mem.hardware == ge::MemHardware::MEM_HARDWARE_UB) {
+    } else if (output_tensor.mem.hardware == ge::MemHardware::kMemHardwareUB) {
       tensor->loc = HardwareDef::UB;
     }
 
@@ -582,7 +577,7 @@ Status AscendGraphParser::ParserNodeOutputInfos(const ge::AscNodePtr &ge_node, c
     ATT_CHK_STATUS_RET(GetTensorAttrs(ge_node, tensor, out_id, false), "Get node[%s] output [%zu] attrs failed.",
                        node_info.name.c_str(), out_id);
 
-    if (output_tensor.mem.alloc_type == ge::AllocType::ALLOC_TYPE_QUEUE) {
+    if (output_tensor.mem.alloc_type == ge::AllocType::kAllocTypeQueue) {
       depth = depth > output_tensor.que.depth ? depth : output_tensor.que.depth;
     }
     node_info.depth = depth;
@@ -594,11 +589,11 @@ Status AscendGraphParser::ParserNodeOutputInfos(const ge::AscNodePtr &ge_node, c
 
 void AscendGraphParser::UpdateTensorLocType(const ge::AscNodePtr &ge_node, size_t &in_id, TensorPtr &tensor) {
   auto peer_out = ge_node->GetInDataAnchor(in_id)->GetPeerOutAnchor();
-  auto &input_tensor = ge_node->inputs[in_id];
+  auto &input_tensor = ge_node->inputs[in_id].attr;
 
-  if (input_tensor.mem.hardware == ge::MemHardware::MEM_HARDWARE_GM) {
+  if (input_tensor.mem.hardware == ge::MemHardware::kMemHardwareGM) {
     tensor->loc = HardwareDef::GM;
-  } else if (input_tensor.mem.hardware == ge::MemHardware::MEM_HARDWARE_UB) {
+  } else if (input_tensor.mem.hardware == ge::MemHardware::kMemHardwareUB) {
     tensor->loc = HardwareDef::UB;
   }
 }
@@ -608,17 +603,17 @@ Status AscendGraphParser::ParserNodeInputInfos(const ge::AscNodePtr &ge_node, co
   uint32_t depth = 0U;
 
   for (size_t in_id = 0U; in_id < ge_node->inputs.Size(); in_id++) {
-    auto &input_tensor = ge_node->inputs[in_id];
+    auto &input_tensor = ge_node->inputs[in_id].attr;
     ATT_CHK_STATUS_RET(CheckAxisIdValid(input_tensor.vectorized_axis), "Invaild axis id.");
     ATT_CHK_STATUS_RET(CheckAxisIdValid(input_tensor.axis), "Invaild axis id.");
     TensorPtr tensor = MakeShared<Tensor>();
     ATT_CHECK_NOTNULL(tensor, "Create tensor failed.");
     tensor->name = ge_node->GetName() + kInputNamePrefix + std::to_string(in_id);
-    auto data_type = ge_node->inputs[in_id].dtype;
+    auto data_type = ge_node->inputs[in_id].attr.dtype;
     ATTLOGD("Get node [%s] input[%zu] datatype [%s] name[%s]", node_info.name.c_str(), in_id,
             DtypeToStr(data_type).c_str(), tensor->name.c_str());
     // 取vectorized axis作为tensor dim, 认为vectorized axis的size才会占用local buffer
-    ATT_CHK_STATUS_RET(GetTensorAxes(tensor, ge_node->inputs[in_id], graph), "Get tensor size[%s] failed.",
+    ATT_CHK_STATUS_RET(GetTensorAxes(tensor, ge_node->inputs[in_id].attr, graph), "Get tensor size[%s] failed.",
                        tensor->name.c_str());
 
     // 只有data类型的输入 tensor才有mem信息
@@ -636,7 +631,7 @@ Status AscendGraphParser::ParserNodeInputInfos(const ge::AscNodePtr &ge_node, co
     UpdateTensorLocType(ge_node, in_id, tensor);
 
     tensor->data_type_size = ge::GetSizeByDataType(data_type);
-    if (input_tensor.mem.alloc_type == ge::AllocType::ALLOC_TYPE_QUEUE) {
+    if (input_tensor.mem.alloc_type == ge::AllocType::kAllocTypeQueue) {
       depth = depth > input_tensor.que.depth ? depth : input_tensor.que.depth;
     }
     node_info.depth = depth;
@@ -748,28 +743,14 @@ Status AscendGraphParser::ParserBlockDimInfo(const ge::AscGraph &graph) {
 }
 
 void AscendGraphParser::ParserOptionalInfos(const ge::AscGraph &graph) {
-  auto optional_infos = graph.GetAllOptional();
-  for (auto optional_info : optional_infos) {
-    if (optional_info == nullptr) {
-      continue;
-    }
-    Optional optional;
-    optional.optional_name = optional_info->name;
-    optional.data_type = optional_info->data_type;
-    optional.min_value = optional_info->min_value;
-    optional.max_value = optional_info->max_value;
-    ATTLOGI("Get optional info: name[%s], idx[%u], data_type[%s], min_value[%s], max_value[%s].",
-            optional.optional_name.c_str(), optional_info->idx, optional.data_type.c_str(), optional.min_value.c_str(),
-            optional.max_value.c_str());
-    tuning_space_->graph_input_infos.optional_atts[optional_info->idx] = optional;
-  }
 }
 
 Status AscendGraphParser::CheckGraphInputInfos() {
   uint32_t axis_map_num = 0U;
   uint32_t origin_var_axis_num = 0U;
   for (auto &[key, axis] : sub_axes_info_) {
-    if ((axis->axis_type == AxisPosition::ORIGIN) && (axis->repeat->GetExprType() != ge::expression::EXPR_CONSTANT)) {
+    if ((axis->axis_type == AxisPosition::ORIGIN) && 
+        (!axis->repeat.IsConstExpr())) {
       origin_var_axis_num++;
       if (!axis->axis_continuous_map.empty()) {
         axis_map_num++;
@@ -787,14 +768,19 @@ Status AscendGraphParser::CheckGraphInputInfos() {
 
 Status AscendGraphParser::ParserInputNodeAttr(const std::shared_ptr<ge::AscNode> &node, int32_t &index,
                                               std::vector<std::vector<int64_t>> &axis_continuous_map, int32_t &format) {
-  auto data_attr_group = node->GetOpDesc()->GetOrCreateAttrsGroup<ge::AscDataNodeAttr>();
-  ATT_CHECK_NOTNULL(data_attr_group, "Get data_attr_group for node %s failed.", node->GetNamePtr());
-  index = data_attr_group->index;
-  axis_continuous_map = data_attr_group->axis_continuous_map;
-  format = data_attr_group->format;
-
-  ATTLOGI("Input node [%s] index [%d], format [%d] axis_continuous_map size[%zu].", node->GetName().c_str(), index,
-          format, axis_continuous_map.size());
+  // TTODO:目前如axis_continuous_map在内的attr参数的接口缺失
+  ge::GeAttrValue attr_value;
+  int64_t index_value = -1;
+  (void)node->GetOpDesc()->GetAttr("index", attr_value);
+  attr_value.GetValue<int64_t>(index_value);
+  index = static_cast<int32_t>(index_value);
+  (void)node->GetOpDesc()->GetAttr("axis_continuous_map", attr_value);
+  attr_value.GetValue<std::vector<std::vector<int64_t>>>(axis_continuous_map);
+  int64_t format_value = -1;
+  (void)node->GetOpDesc()->GetAttr("format", attr_value);
+  attr_value.GetValue<int64_t>(format_value);
+  format = static_cast<int32_t>(format_value);
+  ATTLOGI("Input node [%s] index [%d], format [%d].", node->GetName().c_str(), index, format);
   return SUCCESS;
 }
 
@@ -821,9 +807,8 @@ Status AscendGraphParser::ParserGraphInputInfos(const ge::AscGraph &graph) {
       ATTLOGE(FAILED, "Input node [%s] have same index [%d].", node->GetName().c_str(), index);
       return FAILED;
     }
-    auto &output_tensor = node->outputs[0U];
-    auto sched_axis =
-        (node->attr.sched.initial_axis.size()) == 0 ? node->attr.sched.axis : node->attr.sched.initial_axis;
+    auto &output_tensor = node->outputs[0U].attr;
+    auto sched_axis = node->attr.sched.axis;
     if (sched_axis.empty()) {  // 输入节点没有切分的场景
       sched_axis = output_tensor.axis;
     }
@@ -950,8 +935,8 @@ Status AscendGraphParser::ParserSparseInfos(const ge::AscGraph &graph) {
   auto next_axis = sparse_val.value.ob.next;
   ATT_CHK_STATUS_RET(CheckAxisIdValid(pre_axis.id), "Invaild axis id [%ld]", pre_axis.id);
   ATT_CHK_STATUS_RET(CheckAxisIdValid(next_axis.id), "Invaild axis id [%ld]", next_axis.id);
-  if ((axes_info_[pre_axis.id]->type != ge::Axis::AXIS_TYPE_ORIGINAL) &&
-      (axes_info_[next_axis.id]->type != ge::Axis::AXIS_TYPE_ORIGINAL)) {
+  if ((axes_info_[pre_axis.id]->type != ge::Axis::kAxisTypeOriginal) &&
+      (axes_info_[next_axis.id]->type != ge::Axis::kAxisTypeOriginal)) {
     ATTLOGE(FAILED, "The sparse axis is not an original axis!");
     return FAILED;
   }
@@ -959,16 +944,16 @@ Status AscendGraphParser::ParserSparseInfos(const ge::AscGraph &graph) {
   sub_axes_info_[pre_axis.id]->sparse_group.group_id = 0;
   sub_axes_info_[pre_axis.id]->sparse_group.sparse_idx = 0;
   Expr size = pre_axis.position;
-  sub_axes_info_[pre_axis.id]->sparse_group.token = (size != nullptr) ? size->Str() : "";
+  sub_axes_info_[pre_axis.id]->sparse_group.token = (IsValid(size)) ? Str(size) : "";
   sub_axes_info_[next_axis.id]->sparse_group.sparse_type = 1;
   sub_axes_info_[next_axis.id]->sparse_group.group_id = 0;
   sub_axes_info_[next_axis.id]->sparse_group.sparse_idx = 1;
   size = next_axis.position;
-  sub_axes_info_[next_axis.id]->sparse_group.token = (size != nullptr) ? size->Str() : "";
+  sub_axes_info_[next_axis.id]->sparse_group.token = (IsValid(size)) ? Str(size) : "";
 
   for (auto &pair : orig_to_first_vec_id_) {
     Expr repeat = sub_axes_info_[pair.second]->repeat;
-    sub_axes_info_[pair.first]->basic = (repeat != nullptr) ? repeat->Str() : "";
+    sub_axes_info_[pair.first]->basic = (IsValid(repeat)) ? Str(repeat) : "";
   }
   return SUCCESS;
 }
@@ -998,9 +983,9 @@ std::string AscendGraphParser::TuningSpacePrint(const NodeInfo &node_info) {
   std::ostringstream oss;
   Expr size = CreateExpr(1U);
   for (auto &loop_axis : node_info.loop_axes) {
-    size = Mul(size, loop_axis->repeat);
+    size = ge::sym::Mul(size, loop_axis->repeat);
   }
-  std::string loop_times = (size != nullptr) ? size->Str() : "";
+  std::string loop_times = (IsValid(size)) ? Str(size) : "";
   oss << "NodeInfo{\n";
   oss << "name: \"" << node_info.name << "\", ";
   oss << "node_type: \"" << node_info.node_type << "\", ";
@@ -1063,7 +1048,7 @@ std::string AscendGraphParser::TuningSpacePrint(const SubAxis &sub_axis) {
   oss << "is_node_innerest_dim: " << std::boolalpha << sub_axis.is_node_innerest_dim << ", ";
   oss << "is_last: " << std::boolalpha << sub_axis.is_last << ", ";
   oss << "align: " << sub_axis.align << ", ";
-  oss << "repeat: " << ((sub_axis.repeat != nullptr) ? sub_axis.repeat->Str() : "") << ",";
+  oss << "repeat: " << ((IsValid(sub_axis.repeat)) ? Str(sub_axis.repeat) : "") << ",";
   oss << ", orig_axis_name: ";
   for (auto &name : sub_axis.orig_axis_name) {
     oss << name << ",";

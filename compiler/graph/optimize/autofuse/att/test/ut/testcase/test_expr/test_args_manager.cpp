@@ -47,21 +47,21 @@ TEST_F(ArgsManagerUtest, test_set_size_info)
   AttAxisPtr ori_axis2 = std::make_shared<AttAxis>();
   ori_axis2->name = "tilem";
   info = ArgsManager::SetSizeInfo(info, sym_var, axis.get());
-  EXPECT_TRUE(*info.max_value == *(CreateExpr(1)));
+  EXPECT_TRUE(info.max_value == 1);
   axis->orig_axis.emplace_back(ori_axis1.get());
   info = ArgsManager::SetSizeInfo(info, sym_var, axis.get());
-  EXPECT_TRUE(*info.max_value == *(CreateExpr(1)));
+  EXPECT_TRUE(info.max_value == 1);
   axis->orig_axis.clear();
   ori_axis1->size = sym_var1;
   axis->orig_axis.emplace_back(ori_axis1.get());
   info = ArgsManager::SetSizeInfo(info, sym_var, axis.get());
-  EXPECT_TRUE(info.max_value != nullptr);
-  EXPECT_TRUE(*info.max_value == *(CreateExpr("stepm_size")));
+  EXPECT_TRUE(IsValid(info.max_value));
+  EXPECT_TRUE(info.max_value == CreateExpr("stepm_size"));
   ori_axis2->size = sym_var2;
   axis->orig_axis.emplace_back(ori_axis2.get());
   info = ArgsManager::SetSizeInfo(info, sym_var, axis.get());
-  EXPECT_TRUE(info.max_value != nullptr);
-  EXPECT_TRUE(*info.max_value == *(Mul(CreateExpr("stepm_size"), CreateExpr("tilem_size"))));
+  EXPECT_TRUE(IsValid(info.max_value));
+  EXPECT_TRUE(info.max_value == (CreateExpr("stepm_size") * CreateExpr("tilem_size")));
 }
 
 TEST_F(ArgsManagerUtest, test_set_init_info)
@@ -70,16 +70,16 @@ TEST_F(ArgsManagerUtest, test_set_init_info)
   info.is_const_var = true;
   info.const_value = 1u;
   info = ArgsManager::SetInitSize(info, false);
-  EXPECT_TRUE(*info.init_value == *(CreateExpr(1)));
+  EXPECT_TRUE(info.init_value == 1);
   info = ArgsManager::SetInitSize(info, true);
-  EXPECT_TRUE(*info.init_value == *(CreateExpr(1)));
+  EXPECT_TRUE(info.init_value == 1);
   info.is_const_var = false;
   info.max_value = CreateExpr("m");
   info.align = 16u;
   info = ArgsManager::SetInitSize(info, false);
-  EXPECT_TRUE(*info.init_value == *(CreateExpr(16)));
+  EXPECT_TRUE(info.init_value == 16);
   info = ArgsManager::SetInitSize(info, true);
-  EXPECT_TRUE(*info.init_value == *(CreateExpr("m")));
+  EXPECT_TRUE(info.init_value == CreateExpr("m"));
 }
 
 ModelInfo StubModelInfo()
@@ -142,12 +142,11 @@ ModelInfo StubModelInfo()
   model_info.arg_list.emplace_back(stepm);
   model_info.arg_list.emplace_back(basem);
 
-
-  Expr l0a_occupy =  Mul(Mul(expr_basem, CreateExpr(2)), CreateExpr(2));
-  Expr l0c_occupy =  Mul(expr_basem, CreateExpr(4));
-  Expr l1_occupy =  Mul(expr_stepm, CreateExpr(4));
-  Expr l2_occupy =  Mul(expr_tilem, CreateExpr(2));
-  Expr core_num = Div(expr_tilem, expr_stepm);
+  Expr l0a_occupy = (expr_basem * CreateExpr(4));
+  Expr l0c_occupy = (expr_basem * CreateExpr(4));
+  Expr l1_occupy = (expr_stepm * CreateExpr(4));
+  Expr l2_occupy = (expr_tilem * CreateExpr(2));
+  Expr core_num = (expr_tilem / expr_stepm);
   std::map<HardwareDef, Expr> hardware_cons;
   model_info.hardware_cons[HardwareDef::L0A] = l0a_occupy;
   model_info.hardware_cons[HardwareDef::L0C] = l0c_occupy;
@@ -155,11 +154,11 @@ ModelInfo StubModelInfo()
   model_info.hardware_cons[HardwareDef::L2] = l2_occupy;
   model_info.hardware_cons[HardwareDef::CORENUM] = core_num;
   
-  Expr mac = Div(expr_basem,CreateExpr(256));
+  Expr mac = (expr_basem / CreateExpr(256));
   model_info.objects[PipeType::AIC_MAC] = mac;
   model_info.tiling_case_id = 0;
   model_info.eq_exprs[g_father_to_child_no_tail].push_back(std::pair(expr_stepm, expr_basem));
-  model_info.leq_exprs[g_father_to_child_larger].push_back(Sub(expr_tilem, expr_stepm));
+  model_info.leq_exprs[g_father_to_child_larger].push_back((expr_tilem - expr_stepm));
   return model_info;
 }
 
@@ -188,20 +187,20 @@ TEST_F(ArgsManagerUtest, test_replace_vars)
   EXPECT_EQ(replaced_vars.size(), 3u);
   EXPECT_EQ(replacements.size(), 3u);
   EXPECT_TRUE(replacements.find(CreateExpr("basem_size")) != replacements.end());
-  EXPECT_TRUE(*replacements[CreateExpr("basem_size")] == *(Mul(CreateExpr(16), Pow(CreateExpr(2), CreateExpr("basem_size_base")))));
+  EXPECT_TRUE(replacements[CreateExpr("basem_size")] == (CreateExpr(16) * ge::sym::Pow(CreateExpr(2), CreateExpr("basem_size_base"))));
   EXPECT_TRUE(replacements.find(CreateExpr("stepm_size")) != replacements.end());
-  EXPECT_TRUE(*replacements[CreateExpr("stepm_size")] == *(Mul(Max(Mul(CreateExpr(16), Pow(CreateExpr(2), CreateExpr("basem_size_base"))), CreateExpr(16)), CreateExpr("stepm_size_div_align")) ));
+  EXPECT_TRUE(replacements[CreateExpr("stepm_size")] == ((ge::sym::Max((CreateExpr(16) * ge::sym::Pow(CreateExpr(2), CreateExpr("basem_size_base"))), CreateExpr(16)) * CreateExpr("stepm_size_div_align"))));
   for (auto hard_cons : args_manager.hardware_cons_) {
-    dumps("scope: " + std::to_string(static_cast<int32_t>(hard_cons.first)) + " --- " + hard_cons.second->Str());
+    dumps("scope: " + std::to_string(static_cast<int32_t>(hard_cons.first)) + " --- " + Str(hard_cons.second));
   }
   for (auto obj : args_manager.objs_) {
-    dumps("Pipe: " + std::to_string(static_cast<int32_t>(obj.first)) + " --- " + obj.second->Str());
+    dumps("Pipe: " + std::to_string(static_cast<int32_t>(obj.first)) + " --- " + Str(obj.second));
   }
   for (auto leq_cons : args_manager.cut_leq_cons_) {
-    dumps("Leq: " + leq_cons->Str());
+    dumps("Leq: " + Str(leq_cons));
   }
   for (auto eq_cons : args_manager.cut_eq_cons_) {
-    dumps("Eq: " + Div(eq_cons.first, eq_cons.second)->Str());
+    dumps("Eq: " + Str(eq_cons.first / eq_cons.second));
   }
 }
 
@@ -213,12 +212,11 @@ TEST_F(ArgsManagerUtest, test_update_vars)
   ExprExprMap replacements;
   ExprExprMap new_expr_replacements;
   replaced_vars.emplace(CreateExpr("basem_base"), CreateExpr("basem"));
-  replacements.emplace(CreateExpr("basem"), Mul(CreateExpr(16), Pow(CreateExpr(2), CreateExpr("basem_base"))));
+  replacements.emplace(CreateExpr("basem"), (CreateExpr(16) * ge::sym::Pow(CreateExpr(2), CreateExpr("basem_base"))));
   replaced_vars.emplace(CreateExpr("stepm_align"), CreateExpr("stepm"));
-  replacements.emplace(CreateExpr("stepm"), Mul(Max(Mul(CreateExpr(16), Pow(CreateExpr(2), CreateExpr("basem_base"))), CreateExpr(16)),
-                                         CreateExpr("stepm_align")));
-  new_expr_replacements.emplace(CreateExpr("basem_base"), Log(CreateExpr(2), Div(CreateExpr("basem"), CreateExpr(16))));
-  new_expr_replacements.emplace(CreateExpr("stepm_align"), Div(CreateExpr("stepm"), Max(Mul(CreateExpr(16), Pow(CreateExpr(2), CreateExpr("basem_base"))), CreateExpr(16))));
+  replacements.emplace(CreateExpr("stepm"), (ge::sym::Max((CreateExpr(16) * ge::sym::Pow(CreateExpr(2), CreateExpr("basem_base"))), CreateExpr(16)) * CreateExpr("stepm_align")));
+  new_expr_replacements.emplace(CreateExpr("basem_base"), ge::sym::Log(CreateExpr(2), (CreateExpr("basem") / CreateExpr(16))));
+  new_expr_replacements.emplace(CreateExpr("stepm_align"), (CreateExpr("stepm") / ge::sym::Max((CreateExpr(16) * ge::sym::Pow(CreateExpr(2), CreateExpr("basem_base"))), CreateExpr(16))));
   args_manager.ori_var_init_values_ = {{CreateExpr("basem"), CreateExpr(16)}, {CreateExpr("stepm"), CreateExpr(16)}};
   args_manager.ori_var_max_values_ = {{CreateExpr("basem"), CreateExpr("m")}, {CreateExpr("stepm"), CreateExpr("m")}};
   VarInfo basem_info;
@@ -241,14 +239,14 @@ TEST_F(ArgsManagerUtest, test_update_vars)
   EXPECT_TRUE(args_manager.vars_infos_[CreateExpr("basem_base")].do_search);
   EXPECT_FALSE(args_manager.vars_infos_[CreateExpr("stepm")].do_search);
   EXPECT_TRUE(args_manager.vars_infos_[CreateExpr("stepm_align")].do_search);
-  EXPECT_TRUE(args_manager.vars_infos_[CreateExpr("stepm_align")].init_value != nullptr);
-  EXPECT_FALSE(args_manager.vars_infos_[CreateExpr("basem_base")].init_value == nullptr);
-  EXPECT_FALSE(args_manager.vars_infos_[CreateExpr("stepm_align")].max_value == nullptr);
-  EXPECT_TRUE(args_manager.vars_infos_[CreateExpr("basem_base")].max_value != nullptr);
-  dumps(args_manager.vars_infos_[CreateExpr("stepm_align")].init_value->Str());
-  dumps(args_manager.vars_infos_[CreateExpr("basem_base")].max_value->Str());
-  dumps(args_manager.vars_infos_[CreateExpr("basem_base")].init_value->Str());
-  dumps(args_manager.vars_infos_[CreateExpr("stepm_align")].max_value->Str());
+  EXPECT_TRUE(IsValid(args_manager.vars_infos_[CreateExpr("stepm_align")].init_value));
+  EXPECT_FALSE(!IsValid(args_manager.vars_infos_[CreateExpr("basem_base")].init_value));
+  EXPECT_FALSE(!IsValid(args_manager.vars_infos_[CreateExpr("stepm_align")].max_value));
+  EXPECT_TRUE(IsValid(args_manager.vars_infos_[CreateExpr("basem_base")].max_value));
+  dumps(Str(args_manager.vars_infos_[CreateExpr("stepm_align")].init_value));
+  dumps(Str(args_manager.vars_infos_[CreateExpr("basem_base")].max_value));
+  dumps(Str(args_manager.vars_infos_[CreateExpr("basem_base")].init_value));
+  dumps(Str(args_manager.vars_infos_[CreateExpr("stepm_align")].max_value));
 }
 
 TEST_F(ArgsManagerUtest, test_process_true)
@@ -352,13 +350,13 @@ TEST_F(ArgsManagerUtest, test_naive_var_info)
   EXPECT_TRUE(info.from_axis_size.empty());
   axis->from_axis[0]->size = std::make_shared<SymVarInfo>(CreateExpr("ori_m_size"));
   info = ArgsManager::GetNaiveVarInfo(axis.get());
-  EXPECT_EQ(info.from_axis_size[0]->Str(), "ori_m_size");
+  EXPECT_EQ(Str(info.from_axis_size[0]), "ori_m_size");
   EXPECT_TRUE(info.orig_axis_size.empty());
   axis->orig_axis = axis->from_axis;
   info = ArgsManager::GetNaiveVarInfo(axis.get());
-  EXPECT_EQ(info.orig_axis_size[0]->Str(), "ori_m_size");
+  EXPECT_EQ(Str(info.orig_axis_size[0]), "ori_m_size");
   info = ArgsManager::GetNaiveVarInfo(axis->from_axis[0]);
-  EXPECT_EQ(info.orig_axis_size[0]->Str(), "ori_m_size");
+  EXPECT_EQ(Str(info.orig_axis_size[0]), "ori_m_size");
 }
 
 // TEST_F(ArgsManagerUtest, test_update_expr_value)
@@ -366,19 +364,19 @@ TEST_F(ArgsManagerUtest, test_naive_var_info)
 //   Expr max_value = Mul(CreateExpr("m"), CreateExpr("k"));
 //   Expr replace_value = Mul(Max(CreateExpr(16), Pow(CreateExpr(2), CreateExpr("new_m"))), CreateExpr("new_k"));
 //   auto updated_expr = UpdateExprValue(max_value, replace_value);
-//   dumps(updated_expr->Str());
+//   dumps(Str(updated_expr));
 //   Expr replace_value1 = Max(CreateExpr(16), Pow(CreateExpr(2), CreateExpr("new_m")));
 //   auto updated_expr1 = UpdateExprValue(max_value, replace_value1);
 //   EXPECT_EQ(updated_expr1, nullptr);
 //   Expr replace_value2 = Mul(CreateExpr("x"), Pow(CreateExpr(2), CreateExpr("new_m")));
 //   auto updated_expr2 = UpdateExprValue(max_value, replace_value2);
 //   EXPECT_NE(updated_expr2, nullptr);
-//   dumps(updated_expr2->Str());
+//   dumps(Str(updated_expr2));
 
 //   Expr replace_value3 = Mul(Max(CreateExpr("m"), CreateExpr(16)), Pow(CreateExpr(2), CreateExpr("new_m")));
 //   auto updated_expr3 = UpdateExprValue(max_value, replace_value3);
 //   EXPECT_NE(updated_expr3, nullptr);
-//   dumps(updated_expr3->Str());
+//   dumps(Str(updated_expr3));
 // }
 
 TEST_F(ArgsManagerUtest, test_get_searchable_vars)
@@ -393,7 +391,7 @@ TEST_F(ArgsManagerUtest, test_get_searchable_vars)
   args_manager.vars_infos_.emplace(CreateExpr("n"), var_info2);
   auto exprs = args_manager.GetSearchableVars();
   EXPECT_EQ(exprs.size(), 1u);
-  EXPECT_TRUE(*exprs[0] == *(CreateExpr("m")));
+  EXPECT_TRUE(exprs[0] == CreateExpr("m"));
 }
 
 TEST_F(ArgsManagerUtest, test_get_searchable_vars2)
@@ -410,7 +408,7 @@ TEST_F(ArgsManagerUtest, test_get_searchable_vars2)
   args_manager.vars_infos_.emplace(CreateExpr("n"), var_info2);
   auto exprs = args_manager.GetSearchableVars(HardwareDef::L0A);
   EXPECT_EQ(exprs.size(), 1u);
-  EXPECT_TRUE(*exprs[0] == *(CreateExpr("m")));
+  EXPECT_TRUE(exprs[0] == CreateExpr("m"));
   exprs = args_manager.GetSearchableVars(HardwareDef::L0B);
   EXPECT_EQ(exprs.size(), 0);
 }
@@ -421,7 +419,6 @@ TEST_F(ArgsManagerUtest, test_get_replaced_vars)
   ArgsManager args_manager(info);
   VarInfo var_info1;
   var_info1.do_search = true;
-  var_info1.replacement.orig_expr = nullptr;
   VarInfo var_info2;
   var_info2.do_search = false;
   var_info2.replacement.orig_expr = CreateExpr("n");
@@ -430,8 +427,8 @@ TEST_F(ArgsManagerUtest, test_get_replaced_vars)
   auto exprs_map = args_manager.GetVarsRelations();
   EXPECT_EQ(exprs_map.size(), 1u);
   for (auto expr_pair : exprs_map) {
-    EXPECT_EQ(expr_pair.first->Str(), "new_n");
-    EXPECT_EQ(expr_pair.second->Str(), "n");
+    EXPECT_EQ(Str(expr_pair.first), "new_n");
+    EXPECT_EQ(Str(expr_pair.second), "n");
   }
 }
 
@@ -441,17 +438,16 @@ TEST_F(ArgsManagerUtest, test_get_replaced_exprs)
   ArgsManager args_manager(info);
   VarInfo var_info1;
   var_info1.do_search = true;
-  var_info1.replacement.orig_expr = nullptr;
   VarInfo var_info2;
   var_info2.do_search = false;
-  var_info2.replacement.new_replaced_expr = Pow(CreateExpr(2), CreateExpr("new_n"));
+  var_info2.replacement.new_replaced_expr = ge::sym::Pow(CreateExpr(2), CreateExpr("new_n"));
   args_manager.vars_infos_.emplace(CreateExpr("m"), var_info1);
   args_manager.vars_infos_.emplace(CreateExpr("n"), var_info2);
   auto exprs_map = args_manager.GetExprRelations();
   EXPECT_EQ(exprs_map.size(), 1u);
   for (auto expr_pair : exprs_map) {
-    EXPECT_EQ(expr_pair.first->Str(), "n");
-    EXPECT_TRUE(*expr_pair.second == *(Pow(CreateExpr(2), CreateExpr("new_n"))));
+    EXPECT_EQ(Str(expr_pair.first), "n");
+    EXPECT_TRUE(expr_pair.second == ge::sym::Pow(CreateExpr(2), CreateExpr("new_n")));
   }
 }
 
@@ -467,7 +463,7 @@ TEST_F(ArgsManagerUtest, test_get_input_vars)
   args_manager.vars_infos_.emplace(CreateExpr("n"), var_info2);
   auto exprs = args_manager.GetInputVars();
   EXPECT_EQ(exprs.size(), 1u);
-  EXPECT_TRUE(*exprs[0] == *(CreateExpr("m")));
+  EXPECT_TRUE(exprs[0] == CreateExpr("m"));
 }
 
 TEST_F(ArgsManagerUtest, test_get_const_vars)
@@ -483,7 +479,7 @@ TEST_F(ArgsManagerUtest, test_get_const_vars)
   auto exprs = args_manager.GetConstVars();
   EXPECT_EQ(exprs.size(), 1u);
   for (auto expr_pair : exprs) {
-    EXPECT_EQ(expr_pair.first->Str(), "m");
+    EXPECT_EQ(Str(expr_pair.first), "m");
     EXPECT_EQ(expr_pair.second, 0);
   }
 }
@@ -506,7 +502,7 @@ TEST_F(ArgsManagerUtest, test_split_args) {
   ModelInfo model_info;
   Expr s0 = CreateExpr("s0");
   Expr s1 = CreateExpr("s1");
-  SymVarInfoPtr sym_m = std::make_shared<SymVarInfo>(Mul(s0, s1));
+  SymVarInfoPtr sym_m = std::make_shared<SymVarInfo>(s0 * s1);
   AttAxisPtr z0 = std::make_shared<AttAxis>();
   z0->axis_pos = AxisPosition::ORIGIN;
   z0->size = sym_m;
@@ -516,7 +512,7 @@ TEST_F(ArgsManagerUtest, test_split_args) {
   auto input_args = args_manager.GetInputVars();
   std::set<std::string> target_search_args = {"s0", "s1"};
   for (auto input_arg : input_args) {
-    EXPECT_TRUE(target_search_args.find(input_arg->Str()) != target_search_args.end());
+    EXPECT_TRUE(target_search_args.find(Str(input_arg)) != target_search_args.end());
   }
 }
 
@@ -526,7 +522,7 @@ TEST_F(ArgsManagerUtest, test_total_scope)
   ArgsManager args_manager(info);
   auto scopes = args_manager.GetTotalHardwareCons();
   EXPECT_TRUE(scopes.empty());
-  args_manager.hardware_cons_[HardwareDef::L0A] = Mul(CreateExpr("m"), CreateExpr(2));
+  args_manager.hardware_cons_[HardwareDef::L0A] = (CreateExpr("m") * CreateExpr(2));
   scopes = args_manager.GetTotalHardwareCons();
   EXPECT_EQ(scopes.size(), 1u);
 }
@@ -536,25 +532,25 @@ TEST_F(ArgsManagerUtest, test_used_scope)
   ModelInfo info;
   ArgsManager args_manager(info);
   auto scopes = args_manager.GetUsedHardwareInfo(HardwareDef::L0A);
-  EXPECT_TRUE(scopes == nullptr);
-  args_manager.hardware_cons_[HardwareDef::L0A] = Mul(CreateExpr("m"), CreateExpr(2));
+  EXPECT_TRUE(!IsValid(scopes));
+  args_manager.hardware_cons_[HardwareDef::L0A] = (CreateExpr("m") * CreateExpr(2));
   scopes = args_manager.GetUsedHardwareInfo(HardwareDef::L0A);
-  EXPECT_TRUE(scopes != nullptr);
+  EXPECT_TRUE(IsValid(scopes));
 }
 
 TEST_F(ArgsManagerUtest, test_get_obj)
 {
   ModelInfo info;
   ArgsManager args_manager(info);
-  Expr mac = Div(CreateExpr("m"), CreateExpr(16));
-  Expr mte = Div(CreateExpr("n"), CreateExpr(256));
+  Expr mac = (CreateExpr("m") / CreateExpr(16));
+  Expr mte = (CreateExpr("n") / CreateExpr(256));
   args_manager.objs_.emplace(PipeType::AIC_MAC, mac);
   args_manager.objs_.emplace(PipeType::AIC_MTE2, mte);
   auto obj = args_manager.GetObjectFunc();
   EXPECT_TRUE(obj[PipeType::AIC_MAC] == mac);
   EXPECT_TRUE(obj[PipeType::AIC_MTE2] == mte);
-  dumps(obj[PipeType::AIC_MAC]->Str());
-  dumps(obj[PipeType::AIC_MTE2]->Str());
+  dumps(Str(obj[PipeType::AIC_MAC]));
+  dumps(Str(obj[PipeType::AIC_MTE2]));
 }
 
 TEST_F(ArgsManagerUtest, test_get_ancestor)
@@ -564,7 +560,7 @@ TEST_F(ArgsManagerUtest, test_get_ancestor)
   VarInfo info1;
   info1.orig_axis_size = {CreateExpr("m")};
   args_manager.vars_infos_.emplace(CreateExpr("m"), info1);
-  auto m_ori_name = args_manager.GetAncestor(CreateExpr("m"))[0]->Str();
+  auto m_ori_name = Str(args_manager.GetAncestor(CreateExpr("m"))[0]);
   EXPECT_EQ(m_ori_name, "m");
   auto n_ori_size = args_manager.GetAncestor(CreateExpr("n"));
   EXPECT_TRUE(n_ori_size.empty());
@@ -578,9 +574,9 @@ TEST_F(ArgsManagerUtest, test_get_max_value)
   info1.max_value = CreateExpr("m");
   args_manager.vars_infos_.emplace(CreateExpr("tilem"), info1);
   auto m_ori_name = args_manager.GetMaxValue(CreateExpr("tilem"));
-  EXPECT_TRUE(*m_ori_name == *(CreateExpr("m")));
+  EXPECT_TRUE(m_ori_name == CreateExpr("m"));
   m_ori_name = args_manager.GetMaxValue(CreateExpr("m"));
-  EXPECT_TRUE(*m_ori_name == *(CreateExpr(1)));
+  EXPECT_TRUE(m_ori_name == 1);
 }
 
 TEST_F(ArgsManagerUtest, test_get_min_value)
@@ -588,7 +584,7 @@ TEST_F(ArgsManagerUtest, test_get_min_value)
   ModelInfo info;
   ArgsManager args_manager(info);
   auto test = args_manager.GetMaxValue(CreateExpr("test"));
-  EXPECT_TRUE(*test == *(CreateExpr(1)));
+  EXPECT_TRUE(test == 1);
 }
 
 TEST_F(ArgsManagerUtest, test_get_init_value)
@@ -599,9 +595,9 @@ TEST_F(ArgsManagerUtest, test_get_init_value)
   info1.init_value = CreateExpr("m");
   args_manager.vars_infos_.emplace(CreateExpr("tilem"), info1);
   auto m_ori_name = args_manager.GetDefaultInitValue(CreateExpr("tilem"));
-  EXPECT_TRUE(*m_ori_name == *(CreateExpr("m")));
+  EXPECT_TRUE(m_ori_name == CreateExpr("m"));
   m_ori_name = args_manager.GetDefaultInitValue(CreateExpr("m"));
-  EXPECT_TRUE(*m_ori_name == *(CreateExpr(1)));
+  EXPECT_TRUE(m_ori_name == ge::sym::kSymbolOne);
 }
 
 TEST_F(ArgsManagerUtest, test_get_align_value)
@@ -629,12 +625,12 @@ TEST_F(ArgsManagerUtest, test_set_solved_vars)
   std::vector<Expr> solved_vars{CreateExpr("basem")};
   args_manager.SetSolvedVars(solved_vars);
   EXPECT_TRUE(args_manager.solved_vars_.size() == 1u);
-  EXPECT_TRUE(*args_manager.solved_vars_[0] == *(CreateExpr("basem")));
+  EXPECT_TRUE(args_manager.solved_vars_[0] == CreateExpr("basem"));
   EXPECT_FALSE(args_manager.vars_infos_[CreateExpr("basem")].do_search);
   EXPECT_TRUE(args_manager.vars_infos_[CreateExpr("tilem")].do_search);
   auto vars = args_manager.GetSolvedVars();
   EXPECT_TRUE(vars.size() == 1u);
-  EXPECT_TRUE(*vars[0] == *(CreateExpr("basem")));
+  EXPECT_TRUE(vars[0] == CreateExpr("basem"));
 }
 
 TEST_F(ArgsManagerUtest, test_get_total_cut_cons)
@@ -644,7 +640,7 @@ TEST_F(ArgsManagerUtest, test_get_total_cut_cons)
   args_manager.cut_leq_cons_.push_back(CreateExpr("m"));
   auto leq_exprs = args_manager.GetTotalCutCons();
   EXPECT_TRUE(leq_exprs.size() == 1u);
-  EXPECT_TRUE(*leq_exprs[0] == *(CreateExpr("m")));
+  EXPECT_TRUE(leq_exprs[0] == CreateExpr("m"));
 }
 
 TEST_F(ArgsManagerUtest, test_get_parent_var)
@@ -677,7 +673,7 @@ TEST_F(ArgsManagerUtest, test_get_innerest_var)
   args_manager.vars_infos_.emplace(CreateExpr("k"), info2);
   auto innerest_vars = args_manager.GetNodeInnerestDimSizes();
   EXPECT_EQ(innerest_vars.size(), 1u);
-  EXPECT_TRUE(*innerest_vars[0] == *(CreateExpr("k")));
+  EXPECT_TRUE(innerest_vars[0] == CreateExpr("k"));
 }
 
 TEST_F(ArgsManagerUtest, test_replace_new_expr)
@@ -687,13 +683,13 @@ TEST_F(ArgsManagerUtest, test_replace_new_expr)
   Expr m = CreateExpr("m");
   Expr stepm = CreateExpr("stepm");
   Expr new_stepm = CreateExpr("new_stepm");
-  Expr new_m_expr = Div(m, CreateExpr(16));
-  Expr new_stepm_expr = Log(CreateExpr(2), Div(stepm, new_m));
+  Expr new_m_expr = m / CreateExpr(16);
+  Expr new_stepm_expr = ge::sym::Log(CreateExpr(2), (stepm / new_m));
   new_expr_replacements.emplace(new_m, new_m_expr);
   new_expr_replacements.emplace(new_stepm, new_stepm_expr);
   ArgsManager::ReplaceNewExpr(new_expr_replacements);
-  EXPECT_FALSE(new_expr_replacements[new_stepm]->ContainVar(new_m));
+  EXPECT_FALSE(new_expr_replacements[new_stepm].ContainVar(new_m));
   for (auto expr : new_expr_replacements) {
-    dumps(expr.first->Str() + "---------" + expr.second->Str());
+    dumps(Str(expr.first) + "---------" + Str(expr.second));
   }
 }

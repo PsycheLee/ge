@@ -108,7 +108,7 @@ ge::AscTensorAttr& GetNodeInputTensorView(const ge::AscNodePtr &node, const ge::
   auto peer_out_idx = peer_out_anchor->GetIdx();
   const auto node_view = graph.FindNode(peer_out_node->GetName().c_str());
   ATT_CHECK_NOTNULL_DEBUG(node_view, "Node [%s] can't find.", node->GetName().c_str());
-  auto &tensor_attr = node_view->outputs[peer_out_idx];
+  auto &tensor_attr = node_view->outputs[peer_out_idx].attr;
   return tensor_attr;
 }
 
@@ -149,7 +149,7 @@ std::vector<Expr> GetNodeInputTensorShape(const ge::AscNodePtr &node, const ge::
   auto loop_axis_id = node_ptr->attr.sched.loop_axis;
   std::map<int64_t, Expr> valid_axis_size;
   for (size_t i = 0u; i < tensor_attr.axis.size(); ++i) {
-    if (tensor_attr.strides[i]->Str() == "0") {
+    if (tensor_attr.strides[i] == 0) {
       continue;
     }
     valid_axis_size.emplace(tensor_attr.axis[i], tensor_attr.repeats[i]);
@@ -167,10 +167,10 @@ std::vector<Expr> GetNodeInputTensorShape(const ge::AscNodePtr &node, const ge::
   for (auto &group : axis_groups) {
     Expr axis_dim_expr;
     for (auto &sub_dim_size : group) {
-      if (axis_dim_expr == nullptr) {
+      if (!axis_dim_expr.IsValid()) {
         axis_dim_expr = sub_dim_size;
       } else {
-        axis_dim_expr = Mul(axis_dim_expr, sub_dim_size);
+        axis_dim_expr = ge::sym::Mul(axis_dim_expr, sub_dim_size);
       }
     }
     axis_group_dims.emplace_back(axis_dim_expr);
@@ -179,32 +179,31 @@ std::vector<Expr> GetNodeInputTensorShape(const ge::AscNodePtr &node, const ge::
 }
 
 std::string GetAxisizeStr(const Expr& size_var) {
-  ATT_CHECK_NOTNULL_DEBUG(size_var, "size var is null.");
-  return (kTilingDataName + "." + size_var->Str());
+  return (kTilingDataName + "." + Str(size_var));
 }
 
 const std::map<ge::Position, std::string> kPosition2Str = {
-  {ge::Position::POSITION_GM, "TPosition::GM"},
-  {ge::Position::POSITION_VECIN, "TPosition::VECIN"},
-  {ge::Position::POSITION_VECOUT, "TPosition::VECOUT"},
+  {ge::Position::kPositionGM, "TPosition::GM"},
+  {ge::Position::kPositionVecIn, "TPosition::VECIN"},
+  {ge::Position::kPositionVecOut, "TPosition::VECOUT"},
 };
 
 std::string GetInputTensorPosition(const ge::AscNodePtr &node, const std::string &tensor_name) {
   auto idx = node->GetOpDesc()->GetInputIndexByName(tensor_name);
-  auto &peer_output = node->inputs[idx];
+  auto &peer_output = node->inputs[idx].attr;
   if (kPosition2Str.find(peer_output.mem.position) != kPosition2Str.end()) {
     return kPosition2Str.at(peer_output.mem.position);
   }
-  return kPosition2Str.at(ge::Position::POSITION_GM);
+  return kPosition2Str.at(ge::Position::kPositionGM);
 }
 
 std::string GetOutputTensorPosition(const ge::AscNodePtr &node, const std::string &tensor_name) {
   auto idx = node->GetOpDesc()->GetOutputIndexByName(tensor_name);
-  auto &tensor_view = node->outputs[idx];
+  auto &tensor_view = node->outputs[idx].attr;
   if (kPosition2Str.find(tensor_view.mem.position) != kPosition2Str.end()) {
     return kPosition2Str.at(tensor_view.mem.position);
   }
-  return kPosition2Str.at(ge::Position::POSITION_GM);
+  return kPosition2Str.at(ge::Position::kPositionGM);
 }
 
 const std::map<ge::DataType, std::string> kDataType2Str = {
@@ -305,7 +304,7 @@ class ApiTiling {
       auto tensor_dim = tensor_shape[dim_index];
       std::string tensor_dim_name = tensor_name + "_dim_" + std::to_string(dim_index);
       tiling_vars_to_values_.emplace_back(std::make_pair(tensor_dim_name,
-        "auto " + tensor_dim_name  + " = " + tensor_dim->Str() + ";\n"));
+        "auto " + tensor_dim_name  + " = " + Str(tensor_dim) + ";\n"));
     }
   }
 
@@ -431,8 +430,8 @@ public:
       N = tensor_A_shape[n_dim_idx_in_bmm];
     }
     std::string shape_str;
-    if ((M != nullptr) && (Ka != nullptr) && (N != nullptr) && (Kb != nullptr)) {
-      if (Ka->Eq(Kb)) {
+    if ((M.IsValid()) && (Ka.IsValid()) && (N.IsValid()) && (Kb.IsValid())) {
+      if (Ka == Kb) {
         shape_str = GetAxisizeStr(M) + ", " + GetAxisizeStr(N) + ", " + GetAxisizeStr(Ka);
       } else {
         shape_str = GetAxisizeStr(M) + ", " + GetAxisizeStr(N) + ", " + GetAxisizeStr(Ka) + "," + GetAxisizeStr(Kb);

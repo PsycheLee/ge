@@ -124,7 +124,7 @@ void to_json(nlohmann::json &j, const SymInfoPtr &arg) {
 
   uint32_t align = kDefaultAlignValue;
   std::vector<HardwareDef> related_scope;
-  Expr max_value = CreateExpr(0);
+  Expr max_value = ge::sym::kSymbolZero;
   auto var_arg = std::dynamic_pointer_cast<SymVarInfo>(arg);
   std::pair<int64_t, int64_t> value_range;
   std::string symbol_expr;
@@ -134,9 +134,9 @@ void to_json(nlohmann::json &j, const SymInfoPtr &arg) {
     related_scope = var_arg->related_scope;
     align = var_arg->align;
     value_range = var_arg->value_range;
-    symbol_expr = arg->symbol_expr == nullptr ? "" : arg->symbol_expr->Str();
+    symbol_expr = (!IsValid(arg->symbol_expr)) ? "" : Str(arg->symbol_expr);
   }
-  const std::string max_value_str = (max_value == nullptr) ? "null" : max_value->Str();
+  const std::string max_value_str = (!IsValid(max_value)) ? "null" : Str(max_value);
   j = nlohmann::json{
       {"type", (type == kConstType) ? "const" : "var"},
       {"symbol_expr", symbol_expr},

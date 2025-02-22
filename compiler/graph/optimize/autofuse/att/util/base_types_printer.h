@@ -93,8 +93,6 @@ const std::map<SocVersion, std::map<std::string, uint64_t>> hardware_default_siz
   {"Hardware_unknow", 0}}},
 };
 
-void to_json(nlohmann::json &j, const Expr &arg);
-
 class BaseTypeUtils {
  public:
   static std::string DumpHardware(const HardwareDef hardware)
@@ -108,9 +106,7 @@ class BaseTypeUtils {
 }  // namespace att
 
 namespace ge {
-namespace expression {
-void to_json(nlohmann::json &j, const ExpressionPtr &arg);
-}
+void to_json(nlohmann::json &j, const Expression &arg);
 }
 #endif // ATT_UTILS_BASE_TYPES_PRINTER_H_
 

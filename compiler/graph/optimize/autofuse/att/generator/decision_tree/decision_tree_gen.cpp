@@ -266,7 +266,7 @@ Status DecisionTreeGenerator::AddRange(Expr &input_var, json &train_range, std::
     max_val = std::min(range.second, max_val);
   }
   if (max_val > static_cast<int64_t>(max_dim_size)) {
-    ATTLOGE(FAILED, "upper bound[%ld] of input var [%s] is larger than max dim size[%ld].", max_val, input_var->Str().c_str(), max_dim_size);
+    ATTLOGE(FAILED, "upper bound[%ld] of input var [%s] is larger than max dim size[%ld].", max_val, input_var.Str().get(), max_dim_size);
   }
   if (min_val > max_val) {
     ATTLOGE(FAILED, "minval is larger than maxval.");
@@ -304,13 +304,13 @@ Status DecisionTreeGenerator::UpdateRange(ArgsManager &args_manager, std::vector
   for (auto &input_var_range : input_vars_range) {
     auto &input_var = input_var_range.first;
     auto &range = input_var_range.second;
-    if (!range_info.contains(input_var->Str())) {
+    if (!range_info.contains(Str(input_var))) {
       auto align = std::max(1u, args_manager.GetVarAlignValue(input_var));
       std::pair<Expr, std::tuple<int64_t, int64_t, int64_t>> default_range = {input_var, {range.first, range.second, static_cast<int64_t>(align)}};
       train_vars_range.emplace_back(default_range);
       continue;
     } else {
-      if (AddRange(input_var, range_info.at(input_var->Str()), train_vars_range, range) != SUCCESS) {
+      if (AddRange(input_var, range_info.at(Str(input_var)), train_vars_range, range) != SUCCESS) {
         return FAILED;
       }
     }

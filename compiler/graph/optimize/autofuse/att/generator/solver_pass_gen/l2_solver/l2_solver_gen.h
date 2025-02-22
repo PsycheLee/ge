@@ -38,15 +38,15 @@ namespace att
     std::string GenSolverFuncImpl() override;
     std::string GenSolverFuncInvoke() override;
     void SetInputArgs(const std::vector<Expr> &input_args) { input_args_ = input_args; }
-    void SetConstVars(const std::map<Expr, uint32_t> &const_vars) { const_vars_ = const_vars; }
+    void SetConstVars(const ExprUintMap &const_vars) { const_vars_ = const_vars; }
     void SetL0Args(const std::vector<Expr> &l0_args) { l0_args_ = l0_args; }
     void SetL2Args(const std::vector<Expr> &l2_args) { l2_args_ = l2_args; }
     void SetL2Use(const Expr &expr) { l2_use_ = expr; }
-    void SetArgtMaxValueMap(const std::map<Expr, Expr, ExprCmp> &arg_max_value_map)
+    void SetArgtMaxValueMap(const ExprExprMap &arg_max_value_map)
     {
       arg_max_value_map_ = arg_max_value_map;
     }
-    void SetArgAlignMap(const std::map<Expr, uint32_t, ExprCmp> &arg_align_map)
+    void SetArgAlignMap(const ExprUintMap &arg_align_map)
     {
       arg_align_map_ = arg_align_map;
     }
@@ -59,12 +59,12 @@ namespace att
     bool IsRepeatArgs(const Expr &arg) const;
     bool IsClashPossible() const;
     std::vector<Expr> l0_args_;
-    std::map<Expr, uint32_t> const_vars_;
+    ExprUintMap const_vars_;
     std::vector<Expr> l2_args_;
     std::vector<Expr> input_args_;
     Expr l2_use_;
-    std::map<Expr, Expr, ExprCmp> arg_max_value_map_;
-    std::map<Expr, uint32_t, ExprCmp> arg_align_map_;
+    ExprExprMap arg_max_value_map_;
+    ExprUintMap arg_align_map_;
   };
 } // namespace att
 #endif

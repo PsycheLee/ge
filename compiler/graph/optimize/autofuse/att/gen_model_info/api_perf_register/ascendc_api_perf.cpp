@@ -73,6 +73,8 @@ const std::map<std::string, Expr> kBandwidthMap = {
   {kMoveUbToGm, CreateExpr(32U)}
 };
 
+Expr One = ge::sym::kSymbolOne;
+// TTODO:转成auto One的形式，现在会报错
 const auto kNd2NzStartCost = CreateExpr(210U);
 const auto kMte1StartCost = CreateExpr(26U);
 const auto kHeadCost = CreateExpr(4U);
@@ -137,23 +139,23 @@ std::map<PipeType, Expr> Copy(const std::string &op_type, const std::vector<Tens
   auto data_type_size = input_shapes[0].data_type_size;
   auto dims = output_shapes[0].dims;
   auto input_dims = input_shapes[0].dims;
-  Expr dim_product = accumulate(dims.begin(), dims.end(), CreateExpr(1), [](Expr a, Expr b) { return Mul(a, b); });
-  Expr inputDimProduct = accumulate(input_dims.begin(), input_dims.end(), CreateExpr(1),
-                                    [](Expr a, Expr b) { return Mul(a, b); });
+  Expr dim_product = accumulate(dims.begin(), dims.end(), One, [](Expr a, Expr b) { return ge::sym::Mul(a, b); });
+  Expr inputDimProduct = accumulate(input_dims.begin(), input_dims.end(), One,
+                                    [](Expr a, Expr b) { return ge::sym::Mul(a, b); });
   if (op_type == kMoveL0cToGm) {
     dim_product = inputDimProduct;
   }
   if (dims.size() == 0U) {
     return perf;
   }
-  Expr data_size = Mul(dim_product, CreateExpr(data_type_size));
-  auto cycles = Div(data_size, kBandwidthMap.at(op_type));
-  Expr dens = Sub(Mul(dims.back(), kInitA), kInitB);
-  if (dens->Eq(CreateExpr(0))) {
-    dens = CreateExpr(1);
+  Expr data_size = ge::sym::Mul(dim_product, CreateExpr(data_type_size));
+  auto cycles = ge::sym::Div(data_size, kBandwidthMap.at(op_type));
+  Expr dens = ge::sym::Sub(ge::sym::Mul(dims.back(), kInitA), kInitB);
+  if (dens == 0) {
+    dens = One;
   }
-  auto weight = Div(CreateExpr(256), dens);
-  perf[GetPipeType(op_type)] = Mul(cycles, weight);
+  auto weight = ge::sym::Div(CreateExpr(256), dens);
+  perf[GetPipeType(op_type)] = ge::sym::Mul(cycles, weight);
   return perf;
 }
 
@@ -174,19 +176,19 @@ std::map<PipeType, Expr> CopyGMtoL1(const std::string &op_type, const std::vecto
   }
   auto data_type_size = input_shapes[0].data_type_size;
   auto dims = output_shapes[0].dims;
-  Expr dim_product = accumulate(dims.begin(), dims.end(), CreateExpr(1), [](Expr a, Expr b) { return Mul(a, b); });
+  Expr dim_product = accumulate(dims.begin(), dims.end(), One, [](Expr a, Expr b) { return ge::sym::Mul(a, b); });
   if (dims.size() == 0U) {
     return perf;
   }
-  Expr data_size = Mul(dim_product, CreateExpr(data_type_size));
-  auto cycles = Div(data_size, kBandwidthMap.at(op_type));
-  cycles = Add(cycles, kNd2NzStartCost);
-  Expr dens = Sub(Mul(dims.back(), kInitA), kInitB);
-  if (dens->Eq(CreateExpr(0))) {
-    dens = CreateExpr(1);
+  Expr data_size = ge::sym::Mul(dim_product, CreateExpr(data_type_size));
+  auto cycles = ge::sym::Div(data_size, kBandwidthMap.at(op_type));
+  cycles = ge::sym::Add(cycles, kNd2NzStartCost);
+  Expr dens = ge::sym::Sub(ge::sym::Mul(dims.back(), kInitA), kInitB);
+  if (dens == 0) {
+    dens = One;
   }
-  auto weight = Div(CreateExpr(256), dens);
-  perf[GetPipeType(op_type)] = Mul(cycles, weight);
+  auto weight = ge::sym::Div(CreateExpr(256), dens);
+  perf[GetPipeType(op_type)] = ge::sym::Mul(cycles, weight);
   return perf;
 }
 
@@ -207,19 +209,19 @@ std::map<PipeType, Expr> CopyFromL1(const std::string &op_type, const std::vecto
   }
   auto data_type_size = input_shapes[0].data_type_size;
   auto dims = output_shapes[0].dims;
-  Expr dim_product = accumulate(dims.begin(), dims.end(), CreateExpr(1), [](Expr a, Expr b) { return Mul(a, b); });
+  Expr dim_product = accumulate(dims.begin(), dims.end(), One, [](Expr a, Expr b) { return ge::sym::Mul(a, b); });
   if (dims.size() == 0U) {
     return perf;
   }
-  Expr data_size = Mul(dim_product, CreateExpr(data_type_size));
-  auto cycles = Div(data_size, kBandwidthMap.at(op_type));
-  cycles = Add(cycles, kMte1StartCost);
-  Expr dens = Sub(Mul(dims.back(), kInitA), kInitB);
-  if (dens->Eq(CreateExpr(0))) {
-    dens = CreateExpr(1);
+  Expr data_size = ge::sym::Mul(dim_product, CreateExpr(data_type_size));
+  auto cycles = ge::sym::Div(data_size, kBandwidthMap.at(op_type));
+  cycles = ge::sym::Add(cycles, kMte1StartCost);
+  Expr dens = ge::sym::Sub(ge::sym::Mul(dims.back(), kInitA), kInitB);
+  if (dens == 0) {
+    dens = One;
   }
-  auto weight = Div(CreateExpr(256), dens);
-  perf[GetPipeType(op_type)] = Mul(cycles, weight);
+  auto weight = ge::sym::Div(CreateExpr(256), dens);
+  perf[GetPipeType(op_type)] = ge::sym::Mul(cycles, weight);
   return perf;
 }
 
@@ -240,15 +242,15 @@ std::map<PipeType, Expr> CubeCompute(const std::string &op_type, const std::vect
   auto a_shape = input_shapes[0].dims;
   auto b_shape = input_shapes[1].dims;
   auto output_dims = output_shapes[0].dims;
-  auto cycles = CreateExpr(1);
+  auto cycles = One;
   if (a_shape.size() >= 2U) {
     for (uint32_t i = 0U; i < a_shape.size(); i++) {
       auto length = input_shapes[0].dims[i];
-      cycles = Mul(cycles, Div(Add(length, CreateExpr(15)), CreateExpr(16)));
+      cycles = ge::sym::Mul(cycles, ge::sym::Div(ge::sym::Add(length, CreateExpr(15)), CreateExpr(16)));
     }
     for (uint32_t i = 1U; i < b_shape.size(); i++) {
       auto length = input_shapes[1].dims[i];
-      cycles = Mul(cycles, Div(Add(length, CreateExpr(15)), CreateExpr(16)));
+      cycles = ge::sym::Mul(cycles, ge::sym::Div(ge::sym::Add(length, CreateExpr(15)), CreateExpr(16)));
     }
   }
   perf[GetPipeType(op_type)] = cycles;
@@ -274,19 +276,19 @@ std::map<PipeType, Expr> VectorCompute(const std::string &op_type, const std::ve
               input_shapes[0].dims : output_shapes[0].dims;
   auto data_type_size = input_shapes[0].data_type_size > output_shapes[0].data_type_size ?
                         input_shapes[0].data_type_size : output_shapes[0].data_type_size;
-  Expr dim_product = accumulate(dims.begin(), dims.end(), CreateExpr(1), [](Expr a, Expr b) { return Mul(a, b); });
+  Expr dim_product = accumulate(dims.begin(), dims.end(), One, [](Expr a, Expr b) { return ge::sym::Mul(a, b); });
   if (dims.size() == 0U) {
     return perf;
   }
-  Expr data_size = Mul(dim_product, CreateExpr(data_type_size));
-  auto cycles = Div(data_size, CreateExpr(128));
-  Expr dens = Sub(Mul(dims.back(), kInitA), kInitB);
-  if (dens->Eq(CreateExpr(0))) {
-    dens = CreateExpr(1);
+  Expr data_size = ge::sym::Mul(dim_product, CreateExpr(data_type_size));
+  auto cycles = ge::sym::Div(data_size, CreateExpr(128));
+  Expr dens = ge::sym::Sub(ge::sym::Mul(dims.back(), kInitA), kInitB);
+  if (dens == 0) {
+    dens = One;
   }
-  auto weight = Div(CreateExpr(256), dens);
-  cycles = Mul(cycles, weight);
-  perf[GetPipeType(op_type)] = Add(cycles, kHeadCost);
+  auto weight = ge::sym::Div(CreateExpr(256), dens);
+  cycles = ge::sym::Mul(cycles, weight);
+  perf[GetPipeType(op_type)] = ge::sym::Add(cycles, kHeadCost);
   return perf;
 }
 
@@ -299,7 +301,7 @@ std::map<PipeType, Expr> Sigmoid(const std::string &op_type, const std::vector<T
                                  const std::map<HardwareDef, Expr> &left_space) {
   std::map<PipeType, Expr> perf;
   perf = VectorCompute(op_type, input_shapes, output_shapes, left_space);
-  perf[GetPipeType(op_type)] = Mul(perf[GetPipeType(op_type)], CreateExpr(3));
+  perf[GetPipeType(op_type)] = ge::sym::Mul(perf[GetPipeType(op_type)], CreateExpr(3));
   return perf;
 }
 
@@ -330,9 +332,9 @@ std::map<PipeType, Expr> MatmulCompute(const std::string &op_type, const std::ve
   auto m = c_shape[output_size - 2U];
   auto k = a_shape[input_size - 1U];
   auto n = c_shape[output_size - 1U];
-  m = Div(m, CreateExpr(16));
-  k = Div(k, CreateExpr(16));
-  n = Div(n, CreateExpr(16));
+  m = ge::sym::Div(m, CreateExpr(16));
+  k = ge::sym::Div(k, CreateExpr(16));
+  n = ge::sym::Div(n, CreateExpr(16));
   auto bw_gm = CreateExpr(4.7087f);
   auto bw_l2 = CreateExpr(62.2890f);
   auto alpha_a = CreateExpr(0.9504f);
@@ -343,30 +345,30 @@ std::map<PipeType, Expr> MatmulCompute(const std::string &op_type, const std::ve
   auto gamma_b = CreateExpr(0.9217f);
   auto eps_a = CreateExpr(0.0000000014f);
   auto eps_b = CreateExpr(0.0000000026f);
-  auto factor_a = Add(Mul(k, gamma_a), eps_a);
-  auto factor_b = Add(Mul(n, gamma_b), eps_b);
-  auto repeat_a = Add(Mul(n, alpha_a), beta_a);
-  auto repeatB = Add(Mul(m, alpha_b), beta_b);
-  auto load_a_gm = Div(Mul(m, k), bw_gm);
-  auto load_a_l2 = Mul(Div(Mul(m, k), bw_l2), repeat_a);
-  auto load_b_gm = Div(Mul(k, n), bw_gm);
-  auto load_b_l2 = Mul(Div(Mul(k, n), bw_l2), repeatB);
-  auto mte2_cycle = Add(Mul(Add(load_a_gm, load_a_l2), factor_a), Mul(Add(load_b_gm, load_b_l2), factor_b));
+  auto factor_a = ge::sym::Add(ge::sym::Mul(k, gamma_a), eps_a);
+  auto factor_b = ge::sym::Add(ge::sym::Mul(n, gamma_b), eps_b);
+  auto repeat_a = ge::sym::Add(ge::sym::Mul(n, alpha_a), beta_a);
+  auto repeatB = ge::sym::Add(ge::sym::Mul(m, alpha_b), beta_b);
+  auto load_a_gm = ge::sym::Div(ge::sym::Mul(m, k), bw_gm);
+  auto load_a_l2 = ge::sym::Mul(ge::sym::Div(ge::sym::Mul(m, k), bw_l2), repeat_a);
+  auto load_b_gm = ge::sym::Div(ge::sym::Mul(k, n), bw_gm);
+  auto load_b_l2 = ge::sym::Mul(ge::sym::Div(ge::sym::Mul(k, n), bw_l2), repeatB);
+  auto mte2_cycle = ge::sym::Add(ge::sym::Mul(ge::sym::Add(load_a_gm, load_a_l2), factor_a), ge::sym::Mul(ge::sym::Add(load_b_gm, load_b_l2), factor_b));
   auto factor1 = CreateExpr(0.005784f);
   auto factor2 = CreateExpr(0.003456f);
   auto factor3 = CreateExpr(0.009211f);
-  auto ratio_m = Mul(m, factor1);
-  auto ratio_n = Mul(n, factor2);
-  auto ratio_k = Mul(k, factor3);
+  auto ratio_m = ge::sym::Mul(m, factor1);
+  auto ratio_n = ge::sym::Mul(n, factor2);
+  auto ratio_k = ge::sym::Mul(k, factor3);
   auto factor4 = CreateExpr(37316800400.0f);
   auto factor5 = CreateExpr(172892216000.0f);
   auto factor6 = CreateExpr(87941155700.0f);
-  auto ratio_a = Div(Mul(m, k), factor4);
-  auto ratio_b = Div(Mul(n, k), factor6);
-  auto ratio_c = Div(Mul(m, n), factor5);
-  auto ratio = Add(Add(ratio_a, ratio_b), ratio_c);
-  ratio = Add(ratio, Add(Add(ratio_m, ratio_n), ratio_k));
-  mte2_cycle = Div(mte2_cycle, ratio);
+  auto ratio_a = ge::sym::Div(ge::sym::Mul(m, k), factor4);
+  auto ratio_b = ge::sym::Div(ge::sym::Mul(n, k), factor6);
+  auto ratio_c = ge::sym::Div(ge::sym::Mul(m, n), factor5);
+  auto ratio = ge::sym::Add(ge::sym::Add(ratio_a, ratio_b), ratio_c);
+  ratio = ge::sym::Add(ratio, ge::sym::Add(ge::sym::Add(ratio_m, ratio_n), ratio_k));
+  mte2_cycle = ge::sym::Div(mte2_cycle, ratio);
   perf[PipeType::AIC_MTE2] = mte2_cycle;
 #else
   auto func_key = GetPerfFuncKey(op_type, input_shapes, output_shapes);
@@ -398,14 +400,14 @@ std::map<PipeType, Expr> AddCompute(const std::string &op_type, const std::vecto
   }
   auto dims = input_shapes[0].dims;
   auto data_type_size = input_shapes[0].data_type_size;
-  Expr dim_product = accumulate(dims.begin(), dims.end(), CreateExpr(1), [](Expr a, Expr b) { return Mul(a, b); });
+  Expr dim_product = accumulate(dims.begin(), dims.end(), One, [](Expr a, Expr b) { return ge::sym::Mul(a, b); });
   if (dims.size() == 0U) {
     return perf;
   }
-  auto cycles = Div(dim_product, t);
-  auto weight = Add(Div(a, Add(dims.back(), b)), c);
-  cycles = Mul(cycles, weight);
-  perf[GetPipeType(op_type)] = Add(cycles, h);
+  auto cycles = ge::sym::Div(dim_product, t);
+  auto weight = ge::sym::Add(ge::sym::Div(a, ge::sym::Add(dims.back(), b)), c);
+  cycles = ge::sym::Mul(cycles, weight);
+  perf[GetPipeType(op_type)] = ge::sym::Add(cycles, h);
   return perf;
 }
 
@@ -431,14 +433,14 @@ std::map<PipeType, Expr> MulsCompute(const std::string &op_type, const std::vect
   }
   auto dims = input_shapes[0].dims;
   auto data_type_size = input_shapes[0].data_type_size;
-  Expr dim_product = accumulate(dims.begin(), dims.end(), CreateExpr(1), [](Expr a, Expr b) { return Mul(a, b); });
+  Expr dim_product = accumulate(dims.begin(), dims.end(), One, [](Expr a, Expr b) { return ge::sym::Mul(a, b); });
   if (dims.size() == 0U) {
     return perf;
   }
-  auto cycles = Div(dim_product, t);
-  auto weight = Add(Div(a, Add(dims.back(), b)), c);
-  cycles = Mul(cycles, weight);
-  perf[GetPipeType(op_type)] = Add(cycles, h);
+  auto cycles = ge::sym::Div(dim_product, t);
+  auto weight = ge::sym::Add(ge::sym::Div(a, ge::sym::Add(dims.back(), b)), c);
+  cycles = ge::sym::Mul(cycles, weight);
+  perf[GetPipeType(op_type)] = ge::sym::Add(cycles, h);
   return perf;
 }
 
@@ -464,14 +466,14 @@ std::map<PipeType, Expr> MulCompute(const std::string &op_type, const std::vecto
   }
   auto dims = input_shapes[0].dims;
   auto data_type_size = input_shapes[0].data_type_size;
-  Expr dim_product = accumulate(dims.begin(), dims.end(), CreateExpr(1), [](Expr a, Expr b) { return Mul(a, b); });
+  Expr dim_product = accumulate(dims.begin(), dims.end(), One, [](Expr a, Expr b) { return ge::sym::Mul(a, b); });
   if (dims.size() == 0U) {
     return perf;
   }
-  auto cycles = Div(dim_product, t);
-  auto weight = Add(Div(a, Add(dims.back(), b)), c);
-  cycles = Mul(cycles, weight);
-  perf[GetPipeType(op_type)] = Add(cycles, h);
+  auto cycles = ge::sym::Div(dim_product, t);
+  auto weight = ge::sym::Add(ge::sym::Div(a, ge::sym::Add(dims.back(), b)), c);
+  cycles = ge::sym::Mul(cycles, weight);
+  perf[GetPipeType(op_type)] = ge::sym::Add(cycles, h);
   return perf;
 }
 
@@ -497,14 +499,14 @@ std::map<PipeType, Expr> DropoutCompute(const std::string &op_type, const std::v
   }
   auto dims = input_shapes[0].dims;
   auto data_type_size = input_shapes[0].data_type_size;
-  Expr dim_product = accumulate(dims.begin(), dims.end(), CreateExpr(1), [](Expr a, Expr b) { return Mul(a, b); });
+  Expr dim_product = accumulate(dims.begin(), dims.end(), One, [](Expr a, Expr b) { return ge::sym::Mul(a, b); });
   if (dims.size() == 0U) {
     return perf;
   }
-  auto cycles = Div(dim_product, t);
-  auto weight = Add(Div(a, Add(dims.back(), b)), c);
-  cycles = Mul(cycles, weight);
-  perf[GetPipeType(op_type)] = Add(cycles, h);
+  auto cycles = ge::sym::Div(dim_product, t);
+  auto weight = ge::sym::Add(ge::sym::Div(a, ge::sym::Add(dims.back(), b)), c);
+  cycles = ge::sym::Mul(cycles, weight);
+  perf[GetPipeType(op_type)] = ge::sym::Add(cycles, h);
   return perf;
 }
 
@@ -530,14 +532,14 @@ std::map<PipeType, Expr> SelectCompute(const std::string &op_type, const std::ve
   }
   auto dims = input_shapes[0].dims;
   auto data_type_size = input_shapes[0].data_type_size;
-  Expr dim_product = accumulate(dims.begin(), dims.end(), CreateExpr(1), [](Expr a, Expr b) { return Mul(a, b); });
+  Expr dim_product = accumulate(dims.begin(), dims.end(), One, [](Expr a, Expr b) { return ge::sym::Mul(a, b); });
   if (dims.size() == 0U) {
     return perf;
   }
-  auto cycles = Div(dim_product, t);
-  auto weight = Add(Div(a, Add(dims.back(), b)), c);
-  cycles = Mul(cycles, weight);
-  perf[GetPipeType(op_type)] = Add(cycles, h);
+  auto cycles = ge::sym::Div(dim_product, t);
+  auto weight = ge::sym::Add(ge::sym::Div(a, ge::sym::Add(dims.back(), b)), c);
+  cycles = ge::sym::Mul(cycles, weight);
+  perf[GetPipeType(op_type)] = ge::sym::Add(cycles, h);
   return perf;
 }
 
@@ -563,14 +565,14 @@ std::map<PipeType, Expr> DivCompute(const std::string &op_type, const std::vecto
   }
   auto dims = input_shapes[0].dims;
   auto data_type_size = input_shapes[0].data_type_size;
-  Expr dim_product = accumulate(dims.begin(), dims.end(), CreateExpr(1), [](Expr a, Expr b) { return Mul(a, b); });
+  Expr dim_product = accumulate(dims.begin(), dims.end(), One, [](Expr a, Expr b) { return ge::sym::Mul(a, b); });
   if (dims.size() == 0U) {
     return perf;
   }
-  auto cycles = Div(dim_product, t);
-  auto weight = Add(Div(a, Add(dims.back(), b)), c);
-  cycles = Mul(cycles, weight);
-  perf[GetPipeType(op_type)] = Add(cycles, h);
+  auto cycles = ge::sym::Div(dim_product, t);
+  auto weight = ge::sym::Add(ge::sym::Div(a, ge::sym::Add(dims.back(), b)), c);
+  cycles = ge::sym::Mul(cycles, weight);
+  perf[GetPipeType(op_type)] = ge::sym::Add(cycles, h);
   return perf;
 }
 
@@ -609,14 +611,14 @@ std::map<PipeType, Expr> SoftmaxFlashV2(const std::string &op_type, const std::v
   }
   auto dims = input_shapes[0].dims;
   auto data_type_size = input_shapes[0].data_type_size;
-  Expr dim_product = accumulate(dims.begin(), dims.end(), CreateExpr(1), [](Expr a, Expr b) { return Mul(a, b); });
+  Expr dim_product = accumulate(dims.begin(), dims.end(), One, [](Expr a, Expr b) { return ge::sym::Mul(a, b); });
   if (dims.size() == 0U) {
     return perf;
   }
-  auto cycles = Div(dim_product, t);
-  auto weight = Add(Div(a, Add(dims.back(), b)), c);
-  cycles = Mul(cycles, weight);
-  perf[GetPipeType(op_type)] = Add(cycles, h);
+  auto cycles = ge::sym::Div(dim_product, t);
+  auto weight = ge::sym::Add(ge::sym::Div(a, ge::sym::Add(dims.back(), b)), c);
+  cycles = ge::sym::Mul(cycles, weight);
+  perf[GetPipeType(op_type)] = ge::sym::Add(cycles, h);
   return perf;
 }
 
@@ -697,14 +699,14 @@ std::map<PipeType, Expr> LoadApi(const std::string &op_type, const std::vector<T
     }
   }
   auto dims = output_shapes[0].dims;
-  Expr dim_product = accumulate(dims.begin(), dims.end(), CreateExpr(1), [](Expr a, Expr b) { return Mul(a, b); });
+  Expr dim_product = accumulate(dims.begin(), dims.end(), One, [](Expr a, Expr b) { return ge::sym::Mul(a, b); });
   if (dims.size() == 0U) {
     return perf;
   }
-  auto cycles = Div(dim_product, t);
-  auto weight = Add(Div(a, Add(dims.back(), b)), c);
-  cycles = Mul(cycles, weight);
-  perf[GetPipeType(op_type)] = Add(cycles, h);
+  auto cycles = ge::sym::Div(dim_product, t);
+  auto weight = ge::sym::Add(ge::sym::Div(a, ge::sym::Add(dims.back(), b)), c);
+  cycles = ge::sym::Mul(cycles, weight);
+  perf[GetPipeType(op_type)] = ge::sym::Add(cycles, h);
   return perf;
 }
 
@@ -743,14 +745,14 @@ std::map<PipeType, Expr> StoreApi(const std::string &op_type, const std::vector<
   }
   auto dims = input_shapes[0].dims;
   auto data_type_size = input_shapes[0].data_type_size;
-  Expr dim_product = accumulate(dims.begin(), dims.end(), CreateExpr(1), [](Expr a, Expr b) { return Mul(a, b); });
+  Expr dim_product = accumulate(dims.begin(), dims.end(), One, [](Expr a, Expr b) { return ge::sym::Mul(a, b); });
   if (dims.size() == 0U) {
     return perf;
   }
-  auto cycles = Div(dim_product, t);
-  auto weight = Add(Div(a, Add(dims.back(), b)), c);
-  cycles = Mul(cycles, weight);
-  perf[GetPipeType(op_type)] = Add(cycles, h);
+  auto cycles = ge::sym::Div(dim_product, t);
+  auto weight = ge::sym::Add(ge::sym::Div(a, ge::sym::Add(dims.back(), b)), c);
+  cycles = ge::sym::Mul(cycles, weight);
+  perf[GetPipeType(op_type)] = ge::sym::Add(cycles, h);
   return perf;
 }
 

@@ -21,11 +21,11 @@
 #include <vector>
 #include <map>
 #include "log.h"
-#include "ascend_ir.h"
 #include "base_types.h"
 #include "error_code.h"
 #include "model_info.h"
 #include "parser/tuning_space.h"
+#include "graph/ascend_ir/ascend_ir.h"
 
 namespace att {
 Status GenerateModelInfo(const ge::AscGraph &graph, ModelInfo &model_info, TuningSpacePtr &tuning_space,

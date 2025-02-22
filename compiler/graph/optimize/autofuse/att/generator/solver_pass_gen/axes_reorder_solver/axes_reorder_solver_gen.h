@@ -19,7 +19,7 @@
 #include <vector>
 #include <string>
 #include <algorithm>
-#include "base/base_types.h"
+#include "base_types.h"
 #include "util/code_printer.h"
 #include "util/base_types_printer.h"
 #include "generator/solver_pass_gen/solver_gen.h"
@@ -55,7 +55,7 @@ namespace att {
     std::string GenSolverFuncInvoke() override;
 
     void SetInputArgs(const std::vector<Expr> &input_args) { input_args_ = input_args; }
-    void SetConstArgs(const std::map<Expr, uint32_t, ExprCmp> &const_vars) {
+    void SetConstArgs(const ExprUintMap &const_vars) {
       std::vector<Expr> const_args;
       const_vars_map_ = const_vars;
       for (const auto &pair : const_vars_map_) {
@@ -66,13 +66,13 @@ namespace att {
     void SetBufferUseAlg(const std::map<HardwareDef, Expr> &hardware_use_map) {
       hardware_use_map_ = hardware_use_map;
     }
-    void SetArgAlignMap(const std::map<Expr, uint32_t, ExprCmp> &arg_align_map) {
+    void SetArgAlignMap(const ExprUintMap &arg_align_map) {
       arg_align_map_ = arg_align_map;
     }
-    void SetInputAlign(const std::map<Expr, uint32_t> &input_align);
+    void SetInputAlign(const ExprUintMap &input_align);
     void SetTotalCutCons(const std::vector<Expr> &total_cut_cons) { total_cut_cons_ = total_cut_cons; }
     void SetFromAxesMap(const std::map<Expr, std::vector<Expr>, ExprCmp> &from_axes_map) { from_axes_map_ = from_axes_map; }
-    void SetVarPriority(const std::map<Expr, uint32_t, ExprCmp> &priority) { priority_map_ = priority; }
+    void SetVarPriority(const ExprUintMap &priority) { priority_map_ = priority; }
     void Arrange();
   private:
     static bool VarCmp(Expr &a, Expr &b);
@@ -103,12 +103,12 @@ namespace att {
     std::vector<Expr> const_args_;
     std::vector<Expr> total_cut_cons_;
     std::vector<Expr> local_buffer_tiling_vars_;
-    std::map<Expr, uint32_t, ExprCmp> input_align_;
-    std::map<Expr, uint32_t, ExprCmp> const_vars_map_;
-    std::map<Expr, uint32_t, ExprCmp> arg_align_map_;
+    ExprUintMap input_align_;
+    ExprUintMap const_vars_map_;
+    ExprUintMap arg_align_map_;
     std::map<HardwareDef, Expr> hardware_use_map_;
     std::map<Expr, std::vector<Expr>, ExprCmp> from_axes_map_;
-    static std::map<Expr, uint32_t, ExprCmp> priority_map_;
+    static ExprUintMap priority_map_;
   };
 }
 #endif

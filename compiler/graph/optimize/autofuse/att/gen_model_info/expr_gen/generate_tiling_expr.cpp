@@ -35,16 +35,22 @@ Status GenerateTilingExpr::GetBufConstraint(std::map<HardwareDef, Expr> &hardwar
 }
 
 Status GenerateTilingExpr::GetWorkSpaceSize(Expr &workspaceSize, std::map<HardwareDef, Expr> &hardware_cons) {
-  Expr block_dim = nullptr;
+  Expr block_dim;
   auto iter = hardware_cons.find(HardwareDef::CORENUM);
   if (iter != hardware_cons.end()) {
     block_dim = iter->second;
   }
-  ATT_CHECK_NOTNULL(block_dim, "Create block dim failed."); 
+  if (!IsValid(block_dim)) {
+    ATTLOGE(FAILED, "Get block dim failed while calc workspace.");
+    return FAILED;
+  } 
   BufOccupEvaluatorExprPtr buf_evaluator = MakeShared<BufOccupyExpr>(tuning_space_);
   ATT_CHECK_NOTNULL(buf_evaluator, "Create buff evaluator expr failed.");
   ATT_CHK_STATUS_RET(buf_evaluator->GetTotalGlobalOccup(workspaceSize), "Collect buf constraints failed.");
-  workspaceSize = Mul(block_dim, workspaceSize);
+  if (!IsValid(workspaceSize)) {
+    return SUCCESS;
+  }
+  workspaceSize = ge::sym::Mul(block_dim, workspaceSize);
   return SUCCESS;
 }
 
@@ -61,14 +67,13 @@ Status GenerateTilingExpr::GetCoreConstraint(std::map<HardwareDef, Expr> &hardwa
     Expr block_dim_expr = CreateExpr(1U);
     for (auto &block_axis : core_info) {
       auto axis_size = ArgListManager::GetInstance().GetArgExpr(block_axis->name);
-      if (axis_size == nullptr) {
+      if (!IsValid(axis_size)) {
         axis_size = block_axis->repeat;
         ArgListManager::GetInstance().SetArgExpr(block_axis->name, axis_size);
       }
-      block_dim_expr = Mul(block_dim_expr, axis_size);
+      block_dim_expr = ge::sym::Mul(block_dim_expr, axis_size);
     }
-    block_dim_max_expr = Max(block_dim_expr, block_dim_max_expr);
-    ATT_CHECK_NOTNULL(block_dim_max_expr, "Get block dim expr failed.");
+    block_dim_max_expr = ge::sym::Max(block_dim_expr, block_dim_max_expr);
   }
   hardware_cons[HardwareDef::CORENUM] = block_dim_max_expr;
   return SUCCESS;
@@ -84,12 +89,12 @@ Status GenerateTilingExpr::MakeArg(const SubAxis *sub_axis,
   arg_info->is_last = sub_axis->is_last;
   arg_info->axis_continuous_map = sub_axis->axis_continuous_map;
 
-  if (sub_axis->repeat->GetExprType() == ge::expression::EXPR_CONSTANT) {
+  if (sub_axis->repeat.IsConstExpr()) {
     auto size = MakeShared<SymConstInfo>(sub_axis->repeat);
     ATT_CHECK_NOTNULL(size, "Create sym const info failed.");
-    std::map<ge::expression::ExpressionPtr, ge::expression::ExpressionPtr> vars_value;
+    std::vector<std::pair<Expr, Expr>> vars_value;
     double const_value = 0;
-    auto ret = sub_axis->repeat->GetResult(vars_value, const_value);
+    auto ret = sub_axis->repeat.GetResult(vars_value, const_value);
     if (ret != ge::SUCCESS) {
       ATTLOGE(FAILED, "Get const expr value failed, ret [%d].", ret);
       return FAILED;
@@ -147,7 +152,7 @@ void GenerateTilingExpr::GetAxisConstraints(std::map<std::string, std::vector<st
     if ((cur_axis->axis_type != AxisPosition::OUTER) && (!cur_axis->parent_axis.empty())) {
       Expr father_size = CreateExpr(1U);
       for (auto &father : cur_axis->parent_axis) {
-        father_size = Mul(father_size, ArgListManager::GetInstance().GetArgExpr(father->name));
+        father_size = ge::sym::Mul(father_size, ArgListManager::GetInstance().GetArgExpr(father->name));
       }
       auto size = cur_axis->repeat;
       if (cur_axis->enable_tail == false) {
@@ -156,7 +161,7 @@ void GenerateTilingExpr::GetAxisConstraints(std::map<std::string, std::vector<st
         // 目前不需要
         continue;
       } else {
-        leq_exprs[g_father_to_child_larger].emplace_back(Sub(size, father_size));
+        leq_exprs[g_father_to_child_larger].emplace_back(ge::sym::Sub(size, father_size));
       }
     }
   }
@@ -178,7 +183,7 @@ void GenerateTilingExpr::GetSparseArgs(std::vector<SparseArg> &sparse_args,
   for (const auto &axis : tuning_space_->sub_axes) {
     if (axis->axis_type == AxisPosition::ORIGIN) {
       SparseArg sparse_arg;
-      sparse_arg.name = (axis->repeat != nullptr) ? axis->repeat->Str() : "";
+      sparse_arg.name = (IsValid(axis->repeat)) ? Str(axis->repeat) : "";
       sparse_arg.sparse_group = axis->sparse_group;
       sparse_arg.basic = axis->basic;
       sparse_args_name.emplace_back(sparse_arg.name);
@@ -192,13 +197,13 @@ Status GenerateTilingExpr::GetTensorExpr(std::map<std::string, Expr> &tensor_exp
   for (const auto &node : tuning_space_->node_infos) {
     for (const auto &input : node.inputs) {
       Expr tensor_size_expr = ArgListManager::GetInstance().GetArgExpr(input->name);
-      if (tensor_size_expr != nullptr) {
+      if (IsValid(tensor_size_expr)) {
         tensor_exprs[input->name] = tensor_size_expr;
       }
     }
     for (const auto &output : node.outputs) {
       Expr tensor_size_expr = ArgListManager::GetInstance().GetArgExpr(output->name);
-      if (tensor_size_expr != nullptr) {
+      if (IsValid(tensor_size_expr)) {
         tensor_exprs[output->name] = tensor_size_expr;
       }
     }

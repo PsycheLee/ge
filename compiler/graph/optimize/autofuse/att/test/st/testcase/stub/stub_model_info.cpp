@@ -142,12 +142,12 @@ ModelInfo CreateModelInfo()
   model_info.arg_list.emplace_back(k);
 
 
-  Expr l0a_occupy =  Mul(Mul(Mul(expr_basem, expr_k), CreateExpr(2)), CreateExpr(2));
-  Expr l0b_occupy =  Mul(Mul(Mul(expr_k, expr_basen), CreateExpr(2)), CreateExpr(2));
-  Expr l0c_occupy =  Mul(Mul(expr_basem, expr_basen), CreateExpr(4));
-  Expr l1_occupy =  Add(Mul(Mul(expr_k, expr_stepm), CreateExpr(4)), Mul(Mul(expr_k, expr_stepn), CreateExpr(4)));
-  Expr l2_occupy =  Add(Mul(Mul(expr_tilen, expr_tilem), CreateExpr(2)), Mul(Mul(Add(expr_tilen, expr_tilem), expr_k), CreateExpr(2)));
-  Expr core_num = Mul(Div(expr_tilem, expr_stepm), Div(expr_tilen, expr_stepn));
+  Expr l0a_occupy = expr_basem * expr_k * CreateExpr(4);
+  Expr l0b_occupy = expr_k * expr_basen * CreateExpr(4);
+  Expr l0c_occupy = expr_basem * expr_basen * CreateExpr(4);
+  Expr l1_occupy = (expr_k * expr_stepm * CreateExpr(4)) + (expr_k * expr_stepn * CreateExpr(4));
+  Expr l2_occupy = (expr_tilen * expr_tilem * CreateExpr(2)) + ((expr_tilen + expr_tilem) * expr_k * CreateExpr(2));
+  Expr core_num = (expr_tilem / expr_stepm) * (expr_tilen / expr_stepn);
   std::map<HardwareDef, Expr> hardware_cons;
   model_info.hardware_cons[HardwareDef::L0A] = l0a_occupy;
   model_info.hardware_cons[HardwareDef::L0B] = l0b_occupy;
@@ -156,17 +156,17 @@ ModelInfo CreateModelInfo()
   model_info.hardware_cons[HardwareDef::L2] = l2_occupy;
   model_info.hardware_cons[HardwareDef::CORENUM] = core_num;
   
-  Expr mac = Div(Mul(Mul(expr_basem, expr_basen),expr_k), Mul(CreateExpr(16), CreateExpr(256)));
-  Expr mte = Add(Div(Mul(expr_stepm, expr_k), CreateExpr(32)), Div(Mul(expr_stepn, expr_k), CreateExpr(32)));
+  Expr mac = (expr_basem * expr_basen * expr_k) / (CreateExpr(16) * CreateExpr(256));
+  Expr mte = (((expr_stepm * expr_k) / CreateExpr(32)) + ((expr_stepn * expr_k) / CreateExpr(32)));
   model_info.objects[PipeType::AIC_MAC] = mac;
   model_info.objects[PipeType::AIC_MTE2] = mte;
   model_info.tiling_case_id = 0;
   model_info.eq_exprs[g_father_to_child_no_tail].push_back(std::pair(expr_stepm, expr_basem));
   model_info.eq_exprs[g_father_to_child_no_tail].push_back(std::pair(expr_stepn, expr_basen));
-  model_info.leq_exprs[g_father_to_child_larger].push_back(Sub(expr_tilem, expr_m));
-  model_info.leq_exprs[g_father_to_child_larger].push_back(Sub(expr_stepm, expr_tilem));
-  model_info.leq_exprs[g_father_to_child_larger].push_back(Sub(expr_tilen, expr_n));
-  model_info.leq_exprs[g_father_to_child_larger].push_back(Sub(expr_stepn, expr_tilen));
+  model_info.leq_exprs[g_father_to_child_larger].push_back((expr_tilem - expr_m));
+  model_info.leq_exprs[g_father_to_child_larger].push_back((expr_stepm - expr_tilem));
+  model_info.leq_exprs[g_father_to_child_larger].push_back((expr_tilen - expr_n));
+  model_info.leq_exprs[g_father_to_child_larger].push_back((expr_stepn - expr_tilen));
   model_info.output_size = 1;
 
   return model_info;
@@ -330,11 +330,11 @@ ModelInfo GetMatmulL2TileInfo() {
   model_info.arg_list.emplace_back(basek);
 
 
-  Expr l0a_occupy =  Mul(Mul(Mul(expr_basem, expr_basek), CreateExpr(2)), CreateExpr(2));
-  Expr l0b_occupy =  Mul(Mul(Mul(expr_basek, expr_basen), CreateExpr(2)), CreateExpr(2));
-  Expr l0c_occupy =  Mul(Mul(expr_basem, expr_basen), CreateExpr(4));
-  Expr l1_occupy =  Add(Mul(Mul(expr_stepka, expr_basem), CreateExpr(4)), Mul(Mul(expr_stepkb, expr_basen), CreateExpr(4)));
-  Expr l2_occupy =  Add(Mul(Mul(expr_tilen, expr_tilem), CreateExpr(2)), Mul(Mul(Add(expr_tilen, expr_tilem), expr_k), CreateExpr(2)));
+  Expr l0a_occupy = expr_basem * expr_basek * CreateExpr(4);
+  Expr l0b_occupy = expr_basek * expr_basen * CreateExpr(4);
+  Expr l0c_occupy = expr_basem * expr_basen * CreateExpr(4);
+  Expr l1_occupy = (expr_stepka * expr_basem * CreateExpr(4)) + (expr_stepkb * expr_basen * CreateExpr(4));
+  Expr l2_occupy = (expr_tilen * expr_tilem * CreateExpr(2)) + ((expr_tilen + expr_tilem) * expr_k * CreateExpr(2));
   std::map<HardwareDef, Expr> hardware_cons;
   model_info.hardware_cons[HardwareDef::L0A] = l0a_occupy;
   model_info.hardware_cons[HardwareDef::L0B] = l0b_occupy;
@@ -342,21 +342,21 @@ ModelInfo GetMatmulL2TileInfo() {
   model_info.hardware_cons[HardwareDef::L1] = l1_occupy;
   model_info.hardware_cons[HardwareDef::L2] = l2_occupy;
   
-  Expr tile_cnt = Mul(Div(expr_n, expr_tilen), Div(expr_m, expr_tilem));
-  Expr base_cnt = Max(CreateExpr(1), Div(Div(Mul(expr_tilem, expr_tilen), Mul(expr_basem, expr_basen)), CreateExpr("block_dim")));
-  Expr al1_cnt = Div(expr_k, expr_stepka);
-  Expr bl1_cnt = Div(expr_stepka, expr_stepkb);
-  Expr l0_cnt = Div(expr_stepkb, expr_basek);
-  Expr l1_cnt = Mul(al1_cnt, bl1_cnt);
-  Expr base_fixpipe_cost = Div(Mul(Mul(expr_basem, expr_basen), CreateExpr(4)), CreateExpr(32));
-  Expr al1_mte2 = Add(Div(Mul(Mul(expr_basem, expr_stepka), CreateExpr(2)), Div(CreateExpr(32), Max(CreateExpr(1), Div(CreateExpr(256), expr_stepka)))), CreateExpr(210));
-  std::cout << "AL1 mte2: " << al1_mte2->Str() << std::endl;
-  Expr bl1_mte2 = Add(Div(Mul(Mul(expr_basen, expr_stepkb), CreateExpr(2)), Div(CreateExpr(32), Max(CreateExpr(1), Div(CreateExpr(256), expr_basen)))), CreateExpr(210));
-  std::cout << "BL1 mte2: " << bl1_mte2->Str() << std::endl;
-  Expr mac = Mul(Mul(Mul(tile_cnt, base_cnt), Mul(l1_cnt, l0_cnt)), Div(Mul(Mul(expr_basem, expr_basen),expr_k), Mul(CreateExpr(16), CreateExpr(256))));
-  Expr mte2 = Mul(Mul(Mul(tile_cnt, base_cnt), al1_cnt), Add(al1_mte2, Mul(bl1_cnt, bl1_mte2)));
-  std::cout << "mte2: " << mte2->Str() << std::endl;
-  Expr fixpipe = Mul(Mul(tile_cnt, base_cnt), base_fixpipe_cost);
+  Expr tile_cnt = ((expr_n / expr_tilen) * (expr_m / expr_tilem));
+  Expr base_cnt = ge::sym::Max(ge::sym::kSymbolOne, (((expr_tilem * expr_tilen) / (expr_basem * expr_basen)) / CreateExpr("block_dim")));
+  Expr al1_cnt = (expr_k / expr_stepka);
+  Expr bl1_cnt = (expr_stepka / expr_stepkb);
+  Expr l0_cnt = (expr_stepkb / expr_basek);
+  Expr l1_cnt = (al1_cnt * bl1_cnt);
+  Expr base_fixpipe_cost = ((expr_basem * expr_basen * CreateExpr(4)) / CreateExpr(32));
+  Expr al1_mte2 = (((expr_basem * expr_stepka * CreateExpr(2)) / (CreateExpr(32) / ge::sym::Max(ge::sym::kSymbolOne, (CreateExpr(256) / expr_stepka)))) + CreateExpr(210));
+  std::cout << "AL1 mte2: " << al1_mte2 << std::endl;
+  Expr bl1_mte2 = (((expr_basen * expr_stepkb * CreateExpr(2)) / (CreateExpr(32) / ge::sym::Max(ge::sym::kSymbolOne, (CreateExpr(256) / expr_basen)))) + CreateExpr(210));
+  std::cout << "BL1 mte2: " << bl1_mte2 << std::endl;
+  Expr mac = (((tile_cnt * base_cnt * l1_cnt * l0_cnt)) * (expr_basem * expr_basen * expr_k) / (CreateExpr(16) * CreateExpr(256)));
+  Expr mte2 = (tile_cnt * base_cnt * al1_cnt * (al1_mte2 + (bl1_cnt * bl1_mte2)));
+  std::cout << "mte2: " << mte2 << std::endl;
+  Expr fixpipe = (tile_cnt * base_cnt * base_fixpipe_cost);
   model_info.objects[PipeType::AIC_MAC] = mac;
   model_info.objects[PipeType::AIC_MTE2] = mte2;
   model_info.objects[PipeType::AIC_FIXPIPE] = fixpipe;
@@ -365,11 +365,11 @@ ModelInfo GetMatmulL2TileInfo() {
   model_info.eq_exprs[g_father_to_child_no_tail].push_back(std::pair(expr_tilen, expr_basen));
   model_info.eq_exprs[g_father_to_child_no_tail].push_back(std::pair(expr_tilem, expr_basem));
   model_info.eq_exprs[g_father_to_child_no_tail].push_back(std::pair(expr_stepkb, expr_basek));
-  model_info.leq_exprs[g_father_to_child_larger].push_back(Sub(expr_tilem, expr_m));
-  model_info.leq_exprs[g_father_to_child_larger].push_back(Sub(expr_tilen, expr_n));
-  model_info.leq_exprs[g_father_to_child_larger].push_back(Sub(expr_stepka, expr_k));
-  model_info.container_exprs["Q1"] = Add(expr_m, expr_n);
-  model_info.tensor_exprs["MATMUL_OUTPUT1"] = Add(expr_m, expr_n);
+  model_info.leq_exprs[g_father_to_child_larger].push_back((expr_tilem - expr_m));
+  model_info.leq_exprs[g_father_to_child_larger].push_back((expr_tilen - expr_n));
+  model_info.leq_exprs[g_father_to_child_larger].push_back((expr_stepka - expr_k));
+  model_info.container_exprs["Q1"] = (expr_m + expr_n);
+  model_info.tensor_exprs["MATMUL_OUTPUT1"] = (expr_m + expr_n);
   model_info.output_size = 1;
 
   return model_info;
@@ -381,8 +381,8 @@ ModelInfo CreateCeilingModel()
   Expr expr_s1 = CreateExpr("s1_size");
   Expr expr_s2 = CreateExpr("s2_size");
   Expr expr_s2t = CreateExpr("s2t_size");
-  Expr expr_s2T = Ceiling(Div(expr_s2, expr_s2t));
-  Expr expr_s1s2T = Mul(expr_s1, expr_s2T);
+  Expr expr_s2T = ge::sym::Ceiling(expr_s2 / expr_s2t);
+  Expr expr_s1s2T = (expr_s1 * expr_s2T);
   Expr expr_s1s2Tb = CreateExpr("s1s2Tb_size");
   SymVarInfoPtr sym_s1 = std::make_shared<SymVarInfo>(expr_s1);
   SymVarInfoPtr sym_s2 = std::make_shared<SymVarInfo>(expr_s2);
@@ -431,7 +431,7 @@ ModelInfo CreateCeilingModel()
   model_info.arg_list.emplace_back(s2t);
   model_info.arg_list.emplace_back(s1s2Tb);
 
-  Expr core_num = Ceiling(Div(Mul(expr_s1, Ceiling(Div(expr_s2, expr_s2t))), expr_s1s2Tb));
+  Expr core_num = ge::sym::Ceiling((expr_s1 * ge::sym::Ceiling(expr_s2 / expr_s2t)) / expr_s1s2Tb);
   std::map<HardwareDef, Expr> hardware_cons;
   model_info.hardware_cons[HardwareDef::CORENUM] = core_num;
 

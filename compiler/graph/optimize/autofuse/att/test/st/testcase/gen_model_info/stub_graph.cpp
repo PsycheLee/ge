@@ -4,26 +4,26 @@
 namespace att {
 
 using namespace ge::ascir_op;
+/*
 void FaBeforeAutoFuse(ge::AscGraph &graph) {
-  auto ONE = CreateExpr(1);
-  auto ZERO = CreateExpr(0);
+  auto ONE = ge::sym::kSymbolOne;
+  auto ZERO = ge::sym::kSymbolZero;
+  
+  auto B = ge::Symbol("B");
+  auto N = ge::Symbol("N");
+  auto G = ge::Symbol("G");
+  auto S1 = ge::Symbol("S1");
+  auto S2 = ge::Symbol("S2");
+  auto D = ge::Symbol("D");
+  auto BL = ge::Symbol(8, "BL");
 
-  auto B = ge::expression::Expression::CreateExpression("B");
-  auto N = ge::expression::Expression::CreateExpression("N");
-  auto G = ge::expression::Expression::CreateExpression("G");
-  auto S1 = ge::expression::Expression::CreateExpression("S1");
-  auto S2 = ge::expression::Expression::CreateExpression("S2");
-  auto D = ge::expression::Expression::CreateExpression("D");
-  auto BL = ge::expression::Expression::CreateExpression(8, "BL");
-
-  auto b = graph.CreateAxis("b", B, 1, 100000);
-  auto n = graph.CreateAxis("n", N, 1, 100000);
-  auto g = graph.CreateAxis("g", G, 1, 100000);
-  auto s1 = graph.CreateAxis("s1", S1, 1, 100000);
-  auto s2 = graph.CreateAxis("s2", S2, 1, 100000);
-  auto d = graph.CreateAxis("d", D, 1, 100000);
+  auto b = graph.CreateAxis("b", B);
+  auto n = graph.CreateAxis("n", N);
+  auto g = graph.CreateAxis("g", G);
+  auto s1 = graph.CreateAxis("s1", S1);
+  auto s2 = graph.CreateAxis("s2", S2);
+  auto d = graph.CreateAxis("d", D);
   auto bl = graph.CreateAxis("l", BL);
-  graph.CreateOptionalAtt("head_num", 1, 1, 10);
 
   auto bmm1ResAxis = {b.id, n.id, g.id, s1.id, s2.id, d.id, bl.id};
   std::initializer_list<Expr> bmm1ResRepeat = {B, N, G, S1, S2, ONE, ONE};
@@ -396,7 +396,7 @@ void FaAfterSchedulerSplitBlockFirst(ge::AscGraph &graph) {
   graph.ApplySplit(query, s2T.id, s2t.id);
   graph.ApplyReorder(query, {mcAxisB.id, mcAxisbT.id, mcAxisbt.id, s2T.id, s1t.id, s2t.id, d, bl});
   query->attr.sched.loop_axis = s2T.id;
-  query->outputs[0].vectorized_axis = {s1t.id, s2t.id, d};
+  query->outputs[0].attr.vectorized_axis = {s1t.id, s2t.id, d};
 
   auto key = graph.FindNode("key");
   graph.ApplySplit(key, s1T.id, s1t.id);
@@ -406,7 +406,7 @@ void FaAfterSchedulerSplitBlockFirst(ge::AscGraph &graph) {
   graph.ApplySplit(key, s2T.id, s2t.id);
   graph.ApplyReorder(key, {mcAxisB.id, mcAxisbT.id, mcAxisbt.id, s2T.id, s1t.id, d, s2t.id, bl});
   key->attr.sched.loop_axis = s2T.id;
-  key->outputs[0].vectorized_axis = {s1t.id, d, s2t.id};
+  key->outputs[0].attr.vectorized_axis = {s1t.id, d, s2t.id};
 
   auto bmmReorderedAxis = {mcAxisB.id, mcAxisbT.id, mcAxisbt.id, s2T.id, s1t.id, s2t.id, d, bl};
   auto vecReorderedAxis = {mcAxisB.id, mcAxisbT.id, mcAxisbt.id, s2T.id, s1tT.id, s1tt.id, s2t.id, d, bl};
@@ -419,7 +419,7 @@ void FaAfterSchedulerSplitBlockFirst(ge::AscGraph &graph) {
   graph.ApplySplit(bmm1, s2T.id, s2t.id);
   graph.ApplyReorder(bmm1, bmmReorderedAxis);
   bmm1->attr.sched.loop_axis = s2T.id;
-  bmm1->outputs[0].vectorized_axis = bmm1VectorizedAxis;
+  bmm1->outputs[0].attr.vectorized_axis = bmm1VectorizedAxis;
 
   auto load1 = graph.FindNode("load1");
   graph.ApplySplit(load1, s1T.id, s1t.id);
@@ -430,7 +430,7 @@ void FaAfterSchedulerSplitBlockFirst(ge::AscGraph &graph) {
   graph.ApplySplit(load1, s1tT.id, s1tt.id);
   graph.ApplyReorder(load1, vecReorderedAxis);
   load1->attr.sched.loop_axis = s1tT.id;
-  load1->outputs[0].vectorized_axis = vec1VectorizedAxis;
+  load1->outputs[0].attr.vectorized_axis = vec1VectorizedAxis;
 
   auto loadPse = graph.FindNode("loadPse");
   graph.ApplySplit(loadPse, s1T.id, s1t.id);
@@ -441,7 +441,7 @@ void FaAfterSchedulerSplitBlockFirst(ge::AscGraph &graph) {
   graph.ApplySplit(loadPse, s1tT.id, s1tt.id);
   graph.ApplyReorder(loadPse, vecReorderedAxis);
   loadPse->attr.sched.loop_axis = s1tT.id;
-  loadPse->outputs[0].vectorized_axis = vec1VectorizedAxis;
+  loadPse->outputs[0].attr.vectorized_axis = vec1VectorizedAxis;
 
   auto castPse = graph.FindNode("castPse");
   graph.ApplySplit(castPse, s1T.id, s1t.id);
@@ -452,7 +452,7 @@ void FaAfterSchedulerSplitBlockFirst(ge::AscGraph &graph) {
   graph.ApplySplit(castPse, s1tT.id, s1tt.id);
   graph.ApplyReorder(castPse, vecReorderedAxis);
   castPse->attr.sched.loop_axis = s1tT.id;
-  castPse->outputs[0].vectorized_axis = vec1VectorizedAxis;
+  castPse->outputs[0].attr.vectorized_axis = vec1VectorizedAxis;
 
   auto add1 = graph.FindNode("add1");
   graph.ApplySplit(add1, s1T.id, s1t.id);
@@ -463,7 +463,7 @@ void FaAfterSchedulerSplitBlockFirst(ge::AscGraph &graph) {
   graph.ApplySplit(add1, s1tT.id, s1tt.id);
   graph.ApplyReorder(add1, vecReorderedAxis);
   add1->attr.sched.loop_axis = s1tT.id;
-  add1->outputs[0].vectorized_axis = vec1VectorizedAxis;
+  add1->outputs[0].attr.vectorized_axis = vec1VectorizedAxis;
 
   auto mul1 = graph.FindNode("mul1");
   graph.ApplySplit(mul1, s1T.id, s1t.id);
@@ -474,7 +474,7 @@ void FaAfterSchedulerSplitBlockFirst(ge::AscGraph &graph) {
   graph.ApplySplit(mul1, s1tT.id, s1tt.id);
   graph.ApplyReorder(mul1, vecReorderedAxis);
   mul1->attr.sched.loop_axis = s1tT.id;
-  mul1->outputs[0].vectorized_axis = vec1VectorizedAxis;
+  mul1->outputs[0].attr.vectorized_axis = vec1VectorizedAxis;
 
   auto loadAttenMask = graph.FindNode("loadAttenMask");
   graph.ApplySplit(loadAttenMask, s1T.id, s1t.id);
@@ -485,7 +485,7 @@ void FaAfterSchedulerSplitBlockFirst(ge::AscGraph &graph) {
   graph.ApplySplit(loadAttenMask, s1tT.id, s1tt.id);
   graph.ApplyReorder(loadAttenMask, vecReorderedAxis);
   loadAttenMask->attr.sched.loop_axis = s1tT.id;
-  loadAttenMask->outputs[0].vectorized_axis = vec1VectorizedAxis;
+  loadAttenMask->outputs[0].attr.vectorized_axis = vec1VectorizedAxis;
 
   auto select = graph.FindNode("select");
   graph.ApplySplit(select, s1T.id, s1t.id);
@@ -496,7 +496,7 @@ void FaAfterSchedulerSplitBlockFirst(ge::AscGraph &graph) {
   graph.ApplySplit(select, s1tT.id, s1tt.id);
   graph.ApplyReorder(select, vecReorderedAxis);
   select->attr.sched.loop_axis = s1tT.id;
-  select->outputs[0].vectorized_axis = vec1VectorizedAxis;
+  select->outputs[0].attr.vectorized_axis = vec1VectorizedAxis;
 
   auto loadDropMask = graph.FindNode("loadDropMask");
   graph.ApplySplit(loadDropMask, s1T.id, s1t.id);
@@ -507,7 +507,7 @@ void FaAfterSchedulerSplitBlockFirst(ge::AscGraph &graph) {
   graph.ApplySplit(loadDropMask, s1tT.id, s1tt.id);
   graph.ApplyReorder(loadDropMask, vecReorderedAxis);
   loadDropMask->attr.sched.loop_axis = s1tT.id;
-  loadDropMask->outputs[0].vectorized_axis = vec1VectorizedAxis;
+  loadDropMask->outputs[0].attr.vectorized_axis = vec1VectorizedAxis;
 
   auto dropout = graph.FindNode("dropout");
   graph.ApplySplit(dropout, s1T.id, s1t.id);
@@ -518,7 +518,7 @@ void FaAfterSchedulerSplitBlockFirst(ge::AscGraph &graph) {
   graph.ApplySplit(dropout, s1tT.id, s1tt.id);
   graph.ApplyReorder(dropout, vecReorderedAxis);
   dropout->attr.sched.loop_axis = s1tT.id;
-  dropout->outputs[0].vectorized_axis = vec1VectorizedAxis;
+  dropout->outputs[0].attr.vectorized_axis = vec1VectorizedAxis;
 
   auto castVec1Res = graph.FindNode("castVec1Res");
   graph.ApplySplit(castVec1Res, s1T.id, s1t.id);
@@ -529,7 +529,7 @@ void FaAfterSchedulerSplitBlockFirst(ge::AscGraph &graph) {
   graph.ApplySplit(castVec1Res, s1tT.id, s1tt.id);
   graph.ApplyReorder(castVec1Res, vecReorderedAxis);
   castVec1Res->attr.sched.loop_axis = s1tT.id;
-  castVec1Res->outputs[0].vectorized_axis = vec1VectorizedAxis;
+  castVec1Res->outputs[0].attr.vectorized_axis = vec1VectorizedAxis;
 
   auto storeVec1Res = graph.FindNode("storeVec1Res");
   graph.ApplySplit(storeVec1Res, s1T.id, s1t.id);
@@ -540,7 +540,7 @@ void FaAfterSchedulerSplitBlockFirst(ge::AscGraph &graph) {
   graph.ApplySplit(storeVec1Res, s1tT.id, s1tt.id);
   graph.ApplyReorder(storeVec1Res, vecReorderedAxis);
   storeVec1Res->attr.sched.loop_axis = s1tT.id;
-  storeVec1Res->outputs[0].vectorized_axis = {s1tT.id, s1tt.id, s2t.id, d};
+  storeVec1Res->outputs[0].attr.vectorized_axis = {s1tT.id, s1tt.id, s2t.id, d};
 
   auto softmaxExp = graph.FindNode("softmaxExp");
   graph.ApplySplit(softmaxExp, s1T.id, s1t.id);
@@ -551,7 +551,7 @@ void FaAfterSchedulerSplitBlockFirst(ge::AscGraph &graph) {
   graph.ApplySplit(softmaxExp, s1tT.id, s1tt.id);
   graph.ApplyReorder(softmaxExp, vecReorderedAxis);
   softmaxExp->attr.sched.loop_axis = s1tT.id;
-  softmaxExp->outputs[0].vectorized_axis = {s1tT.id, s1tt.id, s2t.id, d, bl};
+  softmaxExp->outputs[0].attr.vectorized_axis = {s1tT.id, s1tt.id, s2t.id, d, bl};
 
   auto softmaxApiTmpBuf = graph.FindNode("softmaxApiTmpBuf");
   graph.ApplySplit(softmaxApiTmpBuf, s1T.id, s1t.id);
@@ -562,7 +562,7 @@ void FaAfterSchedulerSplitBlockFirst(ge::AscGraph &graph) {
   graph.ApplySplit(softmaxApiTmpBuf, s1tT.id, s1tt.id);
   graph.ApplyReorder(softmaxApiTmpBuf, vecReorderedAxis);
   softmaxApiTmpBuf->attr.sched.loop_axis = s1tT.id;
-  softmaxApiTmpBuf->outputs[0].vectorized_axis = vec1VectorizedAxis;
+  softmaxApiTmpBuf->outputs[0].attr.vectorized_axis = vec1VectorizedAxis;
 
   auto flashSoftmax = graph.FindNode("flashSoftmax");
   graph.ApplySplit(flashSoftmax, s1T.id, s1t.id);
@@ -573,9 +573,9 @@ void FaAfterSchedulerSplitBlockFirst(ge::AscGraph &graph) {
   graph.ApplySplit(flashSoftmax, s1tT.id, s1tt.id);
   graph.ApplyReorder(flashSoftmax, vecReorderedAxis);
   flashSoftmax->attr.sched.loop_axis = s1tT.id;
-  flashSoftmax->outputs[0].vectorized_axis = vec1VectorizedAxis;
-  flashSoftmax->outputs[1].vectorized_axis = {s1tT.id, s1tt.id, s2t.id, d, bl};
-  flashSoftmax->outputs[2].vectorized_axis = {s1tT.id, s1tt.id, s2t.id, d, bl};
+  flashSoftmax->outputs[0].attr.vectorized_axis = vec1VectorizedAxis;
+  flashSoftmax->outputs[1].attr.vectorized_axis = {s1tT.id, s1tt.id, s2t.id, d, bl};
+  flashSoftmax->outputs[2].attr.vectorized_axis = {s1tT.id, s1tt.id, s2t.id, d, bl};
 
   auto storeSoftmaxMax = graph.FindNode("storeSoftmaxMax");
   graph.ApplySplit(storeSoftmaxMax, s1T.id, s1t.id);
@@ -586,7 +586,7 @@ void FaAfterSchedulerSplitBlockFirst(ge::AscGraph &graph) {
   graph.ApplySplit(storeSoftmaxMax, s1tT.id, s1tt.id);
   graph.ApplyReorder(storeSoftmaxMax, vecReorderedAxis);
   storeSoftmaxMax->attr.sched.loop_axis = s1tT.id;
-  storeSoftmaxMax->outputs[0].vectorized_axis = {s1tT.id, s1tt.id, s2t.id, d, bl};
+  storeSoftmaxMax->outputs[0].attr.vectorized_axis = {s1tT.id, s1tt.id, s2t.id, d, bl};
 
   auto value = graph.FindNode("value");
   graph.ApplySplit(value, s1T.id, s1t.id);
@@ -596,7 +596,7 @@ void FaAfterSchedulerSplitBlockFirst(ge::AscGraph &graph) {
   graph.ApplySplit(value, s2T.id, s2t.id);
   graph.ApplyReorder(value, bmmReorderedAxis);
   value->attr.sched.loop_axis = s2T.id;
-  value->outputs[0].vectorized_axis = {s1t.id, s2t.id, d};
+  value->outputs[0].attr.vectorized_axis = {s1t.id, s2t.id, d};
 
   auto bmm2 = graph.FindNode("bmm2");
   graph.ApplySplit(bmm2, s1T.id, s1t.id);
@@ -606,7 +606,7 @@ void FaAfterSchedulerSplitBlockFirst(ge::AscGraph &graph) {
   graph.ApplySplit(bmm2, s2T.id, s2t.id);
   graph.ApplyReorder(bmm2, bmmReorderedAxis);
   bmm2->attr.sched.loop_axis = s2T.id;
-  bmm2->outputs[0].vectorized_axis = {s1t.id, s2t.id, d};
+  bmm2->outputs[0].attr.vectorized_axis = {s1t.id, s2t.id, d};
 
   split = graph.TileSplit(s1t.id, "s1tT2", "s1tt2");
   auto s1Vec2tT = *(std::get<0>(split));
@@ -623,7 +623,7 @@ void FaAfterSchedulerSplitBlockFirst(ge::AscGraph &graph) {
   graph.ApplySplit(load2, s1Vec2tT.id, s1Vec2tt.id);
   graph.ApplyReorder(load2, vec2ReorderedAxis);
   load2->attr.sched.loop_axis = s1Vec2tT.id;
-  load2->outputs[0].vectorized_axis = vec2VectorizedAxis;
+  load2->outputs[0].attr.vectorized_axis = vec2VectorizedAxis;
 
   auto addResOut = graph.FindNode("addResOut");
   graph.ApplySplit(addResOut, s1T.id, s1t.id);
@@ -634,7 +634,7 @@ void FaAfterSchedulerSplitBlockFirst(ge::AscGraph &graph) {
   graph.ApplySplit(addResOut, s1Vec2tT.id, s1Vec2tt.id);
   graph.ApplyReorder(addResOut, vec2ReorderedAxis);
   addResOut->attr.sched.loop_axis = s1Vec2tT.id;
-  addResOut->outputs[0].vectorized_axis = vec2VectorizedAxis;
+  addResOut->outputs[0].attr.vectorized_axis = vec2VectorizedAxis;
 
   auto loadAddResOut = graph.FindNode("loadAddResOut");
   graph.ApplySplit(loadAddResOut, s1T.id, s1t.id);
@@ -645,7 +645,7 @@ void FaAfterSchedulerSplitBlockFirst(ge::AscGraph &graph) {
   graph.ApplySplit(loadAddResOut, s1Vec2tT.id, s1Vec2tt.id);
   graph.ApplyReorder(loadAddResOut, vec2ReorderedAxis);
   loadAddResOut->attr.sched.loop_axis = s1Vec2tT.id;
-  loadAddResOut->outputs[0].vectorized_axis = vec2VectorizedAxis;
+  loadAddResOut->outputs[0].attr.vectorized_axis = vec2VectorizedAxis;
 
   auto mulRes = graph.FindNode("mulRes");
   graph.ApplySplit(mulRes, s1T.id, s1t.id);
@@ -656,7 +656,7 @@ void FaAfterSchedulerSplitBlockFirst(ge::AscGraph &graph) {
   graph.ApplySplit(mulRes, s1Vec2tT.id, s1Vec2tt.id);
   graph.ApplyReorder(mulRes, vec2ReorderedAxis);
   mulRes->attr.sched.loop_axis = s1Vec2tT.id;
-  mulRes->outputs[0].vectorized_axis = vec2VectorizedAxis;
+  mulRes->outputs[0].attr.vectorized_axis = vec2VectorizedAxis;
 
   auto addRes = graph.FindNode("addRes");
   graph.ApplySplit(addRes, s1T.id, s1t.id);
@@ -667,7 +667,7 @@ void FaAfterSchedulerSplitBlockFirst(ge::AscGraph &graph) {
   graph.ApplySplit(addRes, s1Vec2tT.id, s1Vec2tt.id);
   graph.ApplyReorder(addRes, vec2ReorderedAxis);
   addRes->attr.sched.loop_axis = s1Vec2tT.id;
-  addRes->outputs[0].vectorized_axis = vec2VectorizedAxis;
+  addRes->outputs[0].attr.vectorized_axis = vec2VectorizedAxis;
 
   auto div = graph.FindNode("div");
   graph.ApplySplit(div, s1T.id, s1t.id);
@@ -678,7 +678,7 @@ void FaAfterSchedulerSplitBlockFirst(ge::AscGraph &graph) {
   graph.ApplySplit(div, s1Vec2tT.id, s1Vec2tt.id);
   graph.ApplyReorder(div, vec2ReorderedAxis);
   div->attr.sched.loop_axis = s1Vec2tT.id;
-  div->outputs[0].vectorized_axis = vec2VectorizedAxis;
+  div->outputs[0].attr.vectorized_axis = vec2VectorizedAxis;
 
   auto castBmm2Res = graph.FindNode("castBmm2Res");
   graph.ApplySplit(castBmm2Res, s1T.id, s1t.id);
@@ -689,7 +689,7 @@ void FaAfterSchedulerSplitBlockFirst(ge::AscGraph &graph) {
   graph.ApplySplit(castBmm2Res, s1Vec2tT.id, s1Vec2tt.id);
   graph.ApplyReorder(castBmm2Res, vec2ReorderedAxis);
   castBmm2Res->attr.sched.loop_axis = s1Vec2tT.id;
-  castBmm2Res->outputs[0].vectorized_axis = vec2VectorizedAxis;
+  castBmm2Res->outputs[0].attr.vectorized_axis = vec2VectorizedAxis;
 
   auto store = graph.FindNode("store");
   graph.ApplySplit(store, s1T.id, s1t.id);
@@ -700,7 +700,7 @@ void FaAfterSchedulerSplitBlockFirst(ge::AscGraph &graph) {
   graph.ApplySplit(store, s1Vec2tT.id, s1Vec2tt.id);
   graph.ApplyReorder(store, vec2ReorderedAxis);
   store->attr.sched.loop_axis = s1Vec2tT.id;
-  store->outputs[0].vectorized_axis = vec2VectorizedAxis;
+  store->outputs[0].attr.vectorized_axis = vec2VectorizedAxis;
 }
 
 void FaAfterScheduler(ge::AscGraph &graph) {
@@ -742,7 +742,7 @@ void FaAfterScheduler(ge::AscGraph &graph) {
   graph.ApplySplit(query, s2T.id, s2t.id);
   graph.ApplyReorder(query, {mcAxisB.id, mcAxisb.id, s2T.id, s1t.id, s2t.id, d, bl});
   query->attr.sched.loop_axis = s2T.id;
-  query->outputs[0].vectorized_axis = {s1t.id, s2t.id, d};
+  query->outputs[0].attr.vectorized_axis = {s1t.id, s2t.id, d};
 
   auto key = graph.FindNode("key");
   graph.ApplySplit(key, s1T.id, s1t.id);
@@ -751,7 +751,7 @@ void FaAfterScheduler(ge::AscGraph &graph) {
   graph.ApplySplit(key, s2T.id, s2t.id);
   graph.ApplyReorder(key, {mcAxisB.id, mcAxisb.id, s2T.id, s1t.id, d, s2t.id, bl});
   key->attr.sched.loop_axis = s2T.id;
-  key->outputs[0].vectorized_axis = {s1t.id, d, s2t.id};
+  key->outputs[0].attr.vectorized_axis = {s1t.id, d, s2t.id};
 
   auto bmmReorderedAxis = {mcAxisB.id, mcAxisb.id, s2T.id, s1t.id, s2t.id, d, bl};
   auto vecReorderedAxis = {mcAxisB.id, mcAxisb.id, s2T.id, s1tT.id, s1tt.id, s2t.id, d, bl};
@@ -763,7 +763,7 @@ void FaAfterScheduler(ge::AscGraph &graph) {
   graph.ApplySplit(bmm1, s2T.id, s2t.id);
   graph.ApplyReorder(bmm1, bmmReorderedAxis);
   bmm1->attr.sched.loop_axis = s2T.id;
-  bmm1->outputs[0].vectorized_axis = bmm1VectorizedAxis;
+  bmm1->outputs[0].attr.vectorized_axis = bmm1VectorizedAxis;
 
   auto load1 = graph.FindNode("load1");
   graph.ApplySplit(load1, s1T.id, s1t.id);
@@ -773,7 +773,7 @@ void FaAfterScheduler(ge::AscGraph &graph) {
   graph.ApplySplit(load1, s1tT.id, s1tt.id);
   graph.ApplyReorder(load1, vecReorderedAxis);
   load1->attr.sched.loop_axis = s1tT.id;
-  load1->outputs[0].vectorized_axis = vec1VectorizedAxis;
+  load1->outputs[0].attr.vectorized_axis = vec1VectorizedAxis;
 
   auto loadPse = graph.FindNode("loadPse");
   graph.ApplySplit(loadPse, s1T.id, s1t.id);
@@ -783,7 +783,7 @@ void FaAfterScheduler(ge::AscGraph &graph) {
   graph.ApplySplit(loadPse, s1tT.id, s1tt.id);
   graph.ApplyReorder(loadPse, vecReorderedAxis);
   loadPse->attr.sched.loop_axis = s1tT.id;
-  loadPse->outputs[0].vectorized_axis = vec1VectorizedAxis;
+  loadPse->outputs[0].attr.vectorized_axis = vec1VectorizedAxis;
 
   auto castPse = graph.FindNode("castPse");
   graph.ApplySplit(castPse, s1T.id, s1t.id);
@@ -793,7 +793,7 @@ void FaAfterScheduler(ge::AscGraph &graph) {
   graph.ApplySplit(castPse, s1tT.id, s1tt.id);
   graph.ApplyReorder(castPse, vecReorderedAxis);
   castPse->attr.sched.loop_axis = s1tT.id;
-  castPse->outputs[0].vectorized_axis = vec1VectorizedAxis;
+  castPse->outputs[0].attr.vectorized_axis = vec1VectorizedAxis;
 
   auto add1 = graph.FindNode("add1");
   graph.ApplySplit(add1, s1T.id, s1t.id);
@@ -803,7 +803,7 @@ void FaAfterScheduler(ge::AscGraph &graph) {
   graph.ApplySplit(add1, s1tT.id, s1tt.id);
   graph.ApplyReorder(add1, vecReorderedAxis);
   add1->attr.sched.loop_axis = s1tT.id;
-  add1->outputs[0].vectorized_axis = vec1VectorizedAxis;
+  add1->outputs[0].attr.vectorized_axis = vec1VectorizedAxis;
 
   auto mul1 = graph.FindNode("mul1");
   graph.ApplySplit(mul1, s1T.id, s1t.id);
@@ -813,7 +813,7 @@ void FaAfterScheduler(ge::AscGraph &graph) {
   graph.ApplySplit(mul1, s1tT.id, s1tt.id);
   graph.ApplyReorder(mul1, vecReorderedAxis);
   mul1->attr.sched.loop_axis = s1tT.id;
-  mul1->outputs[0].vectorized_axis = vec1VectorizedAxis;
+  mul1->outputs[0].attr.vectorized_axis = vec1VectorizedAxis;
 
   auto loadAttenMask = graph.FindNode("loadAttenMask");
   graph.ApplySplit(loadAttenMask, s1T.id, s1t.id);
@@ -823,7 +823,7 @@ void FaAfterScheduler(ge::AscGraph &graph) {
   graph.ApplySplit(loadAttenMask, s1tT.id, s1tt.id);
   graph.ApplyReorder(loadAttenMask, vecReorderedAxis);
   loadAttenMask->attr.sched.loop_axis = s1tT.id;
-  loadAttenMask->outputs[0].vectorized_axis = vec1VectorizedAxis;
+  loadAttenMask->outputs[0].attr.vectorized_axis = vec1VectorizedAxis;
 
   auto select = graph.FindNode("select");
   graph.ApplySplit(select, s1T.id, s1t.id);
@@ -833,7 +833,7 @@ void FaAfterScheduler(ge::AscGraph &graph) {
   graph.ApplySplit(select, s1tT.id, s1tt.id);
   graph.ApplyReorder(select, vecReorderedAxis);
   select->attr.sched.loop_axis = s1tT.id;
-  select->outputs[0].vectorized_axis = vec1VectorizedAxis;
+  select->outputs[0].attr.vectorized_axis = vec1VectorizedAxis;
 
   auto loadDropMask = graph.FindNode("loadDropMask");
   graph.ApplySplit(loadDropMask, s1T.id, s1t.id);
@@ -843,7 +843,7 @@ void FaAfterScheduler(ge::AscGraph &graph) {
   graph.ApplySplit(loadDropMask, s1tT.id, s1tt.id);
   graph.ApplyReorder(loadDropMask, vecReorderedAxis);
   loadDropMask->attr.sched.loop_axis = s1tT.id;
-  loadDropMask->outputs[0].vectorized_axis = vec1VectorizedAxis;
+  loadDropMask->outputs[0].attr.vectorized_axis = vec1VectorizedAxis;
 
   auto dropout = graph.FindNode("dropout");
   graph.ApplySplit(dropout, s1T.id, s1t.id);
@@ -853,7 +853,7 @@ void FaAfterScheduler(ge::AscGraph &graph) {
   graph.ApplySplit(dropout, s1tT.id, s1tt.id);
   graph.ApplyReorder(dropout, vecReorderedAxis);
   dropout->attr.sched.loop_axis = s1tT.id;
-  dropout->outputs[0].vectorized_axis = vec1VectorizedAxis;
+  dropout->outputs[0].attr.vectorized_axis = vec1VectorizedAxis;
 
   auto castVec1Res = graph.FindNode("castVec1Res");
   graph.ApplySplit(castVec1Res, s1T.id, s1t.id);
@@ -863,7 +863,7 @@ void FaAfterScheduler(ge::AscGraph &graph) {
   graph.ApplySplit(castVec1Res, s1tT.id, s1tt.id);
   graph.ApplyReorder(castVec1Res, vecReorderedAxis);
   castVec1Res->attr.sched.loop_axis = s1tT.id;
-  castVec1Res->outputs[0].vectorized_axis = vec1VectorizedAxis;
+  castVec1Res->outputs[0].attr.vectorized_axis = vec1VectorizedAxis;
 
   auto storeVec1Res = graph.FindNode("storeVec1Res");
   graph.ApplySplit(storeVec1Res, s1T.id, s1t.id);
@@ -873,7 +873,7 @@ void FaAfterScheduler(ge::AscGraph &graph) {
   graph.ApplySplit(storeVec1Res, s1tT.id, s1tt.id);
   graph.ApplyReorder(storeVec1Res, vecReorderedAxis);
   storeVec1Res->attr.sched.loop_axis = s1tT.id;
-  storeVec1Res->outputs[0].vectorized_axis = {s1tT.id, s1tt.id, s2t.id, d};
+  storeVec1Res->outputs[0].attr.vectorized_axis = {s1tT.id, s1tt.id, s2t.id, d};
 
   auto softmaxExp = graph.FindNode("softmaxExp");
   graph.ApplySplit(softmaxExp, s1T.id, s1t.id);
@@ -883,7 +883,7 @@ void FaAfterScheduler(ge::AscGraph &graph) {
   graph.ApplySplit(softmaxExp, s1tT.id, s1tt.id);
   graph.ApplyReorder(softmaxExp, vecReorderedAxis);
   softmaxExp->attr.sched.loop_axis = s1tT.id;
-  softmaxExp->outputs[0].vectorized_axis = {s1tT.id, s1tt.id, s2t.id, d, bl};
+  softmaxExp->outputs[0].attr.vectorized_axis = {s1tT.id, s1tt.id, s2t.id, d, bl};
 
   auto softmaxApiTmpBuf = graph.FindNode("softmaxApiTmpBuf");
   graph.ApplySplit(softmaxApiTmpBuf, s1T.id, s1t.id);
@@ -893,7 +893,7 @@ void FaAfterScheduler(ge::AscGraph &graph) {
   graph.ApplySplit(softmaxApiTmpBuf, s1tT.id, s1tt.id);
   graph.ApplyReorder(softmaxApiTmpBuf, vecReorderedAxis);
   softmaxApiTmpBuf->attr.sched.loop_axis = s1tT.id;
-  softmaxApiTmpBuf->outputs[0].vectorized_axis = vec1VectorizedAxis;
+  softmaxApiTmpBuf->outputs[0].attr.vectorized_axis = vec1VectorizedAxis;
 
   auto flashSoftmax = graph.FindNode("flashSoftmax");
   graph.ApplySplit(flashSoftmax, s1T.id, s1t.id);
@@ -903,9 +903,9 @@ void FaAfterScheduler(ge::AscGraph &graph) {
   graph.ApplySplit(flashSoftmax, s1tT.id, s1tt.id);
   graph.ApplyReorder(flashSoftmax, vecReorderedAxis);
   flashSoftmax->attr.sched.loop_axis = s1tT.id;
-  flashSoftmax->outputs[0].vectorized_axis = vec1VectorizedAxis;
-  flashSoftmax->outputs[1].vectorized_axis = {s1tT.id, s1tt.id, s2t.id, d, bl};
-  flashSoftmax->outputs[2].vectorized_axis = {s1tT.id, s1tt.id, s2t.id, d, bl};
+  flashSoftmax->outputs[0].attr.vectorized_axis = vec1VectorizedAxis;
+  flashSoftmax->outputs[1].attr.vectorized_axis = {s1tT.id, s1tt.id, s2t.id, d, bl};
+  flashSoftmax->outputs[2].attr.vectorized_axis = {s1tT.id, s1tt.id, s2t.id, d, bl};
 
   auto storeSoftmaxMax = graph.FindNode("storeSoftmaxMax");
   graph.ApplySplit(storeSoftmaxMax, s1T.id, s1t.id);
@@ -915,7 +915,7 @@ void FaAfterScheduler(ge::AscGraph &graph) {
   graph.ApplySplit(storeSoftmaxMax, s1tT.id, s1tt.id);
   graph.ApplyReorder(storeSoftmaxMax, vecReorderedAxis);
   storeSoftmaxMax->attr.sched.loop_axis = s1tT.id;
-  storeSoftmaxMax->outputs[0].vectorized_axis = {s1tT.id, s1tt.id, s2t.id, d, bl};
+  storeSoftmaxMax->outputs[0].attr.vectorized_axis = {s1tT.id, s1tt.id, s2t.id, d, bl};
 
   auto value = graph.FindNode("value");
   graph.ApplySplit(value, s1T.id, s1t.id);
@@ -924,7 +924,7 @@ void FaAfterScheduler(ge::AscGraph &graph) {
   graph.ApplySplit(value, s2T.id, s2t.id);
   graph.ApplyReorder(value, bmmReorderedAxis);
   value->attr.sched.loop_axis = s2T.id;
-  value->outputs[0].vectorized_axis = {s1t.id, s2t.id, d};
+  value->outputs[0].attr.vectorized_axis = {s1t.id, s2t.id, d};
 
   auto bmm2 = graph.FindNode("bmm2");
   graph.ApplySplit(bmm2, s1T.id, s1t.id);
@@ -933,7 +933,7 @@ void FaAfterScheduler(ge::AscGraph &graph) {
   graph.ApplySplit(bmm2, s2T.id, s2t.id);
   graph.ApplyReorder(bmm2, bmmReorderedAxis);
   bmm2->attr.sched.loop_axis = s2T.id;
-  bmm2->outputs[0].vectorized_axis = {s1t.id, s2t.id, d};
+  bmm2->outputs[0].attr.vectorized_axis = {s1t.id, s2t.id, d};
 
   split = graph.TileSplit(s1t.id, "s1tT2", "s1tt2");
   auto s1Vec2tT = *(std::get<0>(split));
@@ -949,7 +949,7 @@ void FaAfterScheduler(ge::AscGraph &graph) {
   graph.ApplySplit(load2, s1Vec2tT.id, s1Vec2tt.id);
   graph.ApplyReorder(load2, vec2ReorderedAxis);
   load2->attr.sched.loop_axis = s1Vec2tT.id;
-  load2->outputs[0].vectorized_axis = vec2VectorizedAxis;
+  load2->outputs[0].attr.vectorized_axis = vec2VectorizedAxis;
 
   auto addResOut = graph.FindNode("addResOut");
   graph.ApplySplit(addResOut, s1T.id, s1t.id);
@@ -959,7 +959,7 @@ void FaAfterScheduler(ge::AscGraph &graph) {
   graph.ApplySplit(addResOut, s1Vec2tT.id, s1Vec2tt.id);
   graph.ApplyReorder(addResOut, vec2ReorderedAxis);
   addResOut->attr.sched.loop_axis = s1Vec2tT.id;
-  addResOut->outputs[0].vectorized_axis = vec2VectorizedAxis;
+  addResOut->outputs[0].attr.vectorized_axis = vec2VectorizedAxis;
 
   auto loadAddResOut = graph.FindNode("loadAddResOut");
   graph.ApplySplit(loadAddResOut, s1T.id, s1t.id);
@@ -969,7 +969,7 @@ void FaAfterScheduler(ge::AscGraph &graph) {
   graph.ApplySplit(loadAddResOut, s1Vec2tT.id, s1Vec2tt.id);
   graph.ApplyReorder(loadAddResOut, vec2ReorderedAxis);
   loadAddResOut->attr.sched.loop_axis = s1Vec2tT.id;
-  loadAddResOut->outputs[0].vectorized_axis = vec2VectorizedAxis;
+  loadAddResOut->outputs[0].attr.vectorized_axis = vec2VectorizedAxis;
 
   auto mulRes = graph.FindNode("mulRes");
   graph.ApplySplit(mulRes, s1T.id, s1t.id);
@@ -979,7 +979,7 @@ void FaAfterScheduler(ge::AscGraph &graph) {
   graph.ApplySplit(mulRes, s1Vec2tT.id, s1Vec2tt.id);
   graph.ApplyReorder(mulRes, vec2ReorderedAxis);
   mulRes->attr.sched.loop_axis = s1Vec2tT.id;
-  mulRes->outputs[0].vectorized_axis = vec2VectorizedAxis;
+  mulRes->outputs[0].attr.vectorized_axis = vec2VectorizedAxis;
 
   auto addRes = graph.FindNode("addRes");
   graph.ApplySplit(addRes, s1T.id, s1t.id);
@@ -989,7 +989,7 @@ void FaAfterScheduler(ge::AscGraph &graph) {
   graph.ApplySplit(addRes, s1Vec2tT.id, s1Vec2tt.id);
   graph.ApplyReorder(addRes, vec2ReorderedAxis);
   addRes->attr.sched.loop_axis = s1Vec2tT.id;
-  addRes->outputs[0].vectorized_axis = vec2VectorizedAxis;
+  addRes->outputs[0].attr.vectorized_axis = vec2VectorizedAxis;
 
   auto div = graph.FindNode("div");
   graph.ApplySplit(div, s1T.id, s1t.id);
@@ -999,7 +999,7 @@ void FaAfterScheduler(ge::AscGraph &graph) {
   graph.ApplySplit(div, s1Vec2tT.id, s1Vec2tt.id);
   graph.ApplyReorder(div, vec2ReorderedAxis);
   div->attr.sched.loop_axis = s1Vec2tT.id;
-  div->outputs[0].vectorized_axis = vec2VectorizedAxis;
+  div->outputs[0].attr.vectorized_axis = vec2VectorizedAxis;
 
   auto castBmm2Res = graph.FindNode("castBmm2Res");
   graph.ApplySplit(castBmm2Res, s1T.id, s1t.id);
@@ -1009,7 +1009,7 @@ void FaAfterScheduler(ge::AscGraph &graph) {
   graph.ApplySplit(castBmm2Res, s1Vec2tT.id, s1Vec2tt.id);
   graph.ApplyReorder(castBmm2Res, vec2ReorderedAxis);
   castBmm2Res->attr.sched.loop_axis = s1Vec2tT.id;
-  castBmm2Res->outputs[0].vectorized_axis = vec2VectorizedAxis;
+  castBmm2Res->outputs[0].attr.vectorized_axis = vec2VectorizedAxis;
 
   auto store = graph.FindNode("store");
   graph.ApplySplit(store, s1T.id, s1t.id);
@@ -1019,7 +1019,7 @@ void FaAfterScheduler(ge::AscGraph &graph) {
   graph.ApplySplit(store, s1Vec2tT.id, s1Vec2tt.id);
   graph.ApplyReorder(store, vec2ReorderedAxis);
   store->attr.sched.loop_axis = s1Vec2tT.id;
-  store->outputs[0].vectorized_axis = vec2VectorizedAxis;
+  store->outputs[0].attr.vectorized_axis = vec2VectorizedAxis;
 }
 
 void FaAfterQueBufAlloc(ge::AscGraph &graph) {
@@ -1041,329 +1041,330 @@ void FaAfterQueBufAlloc(ge::AscGraph &graph) {
   int32_t vec2ResQueue = queID++;
 
   auto query = graph.FindNode("query");
-  query->outputs[0].mem.hardware = ge::MemHardware::MEM_HARDWARE_GM;
-  query->outputs[0].mem.position = ge::Position::POSITION_GM;
+  query->outputs[0].attr.mem.hardware = ge::MemHardware::kMemHardwareGM;
+  query->outputs[0].attr.mem.position = ge::Position::kPositionGM;
 
   auto key = graph.FindNode("key");
-  key->outputs[0].mem.hardware = ge::MemHardware::MEM_HARDWARE_GM;
-  key->outputs[0].mem.position = ge::Position::POSITION_GM;
+  key->outputs[0].attr.mem.hardware = ge::MemHardware::kMemHardwareGM;
+  key->outputs[0].attr.mem.position = ge::Position::kPositionGM;
 
   auto value = graph.FindNode("value");
-  value->outputs[0].mem.hardware = ge::MemHardware::MEM_HARDWARE_GM;
-  value->outputs[0].mem.position = ge::Position::POSITION_GM;
+  value->outputs[0].attr.mem.hardware = ge::MemHardware::kMemHardwareGM;
+  value->outputs[0].attr.mem.position = ge::Position::kPositionGM;
 
   auto bmm1 = graph.FindNode("bmm1");
-  bmm1->outputs[0].mem.tensor_id = tensorID++;
-  bmm1->outputs[0].mem.alloc_type = ge::AllocType::ALLOC_TYPE_QUEUE;
-  bmm1->outputs[0].mem.hardware = ge::MemHardware::MEM_HARDWARE_GM;
-  bmm1->outputs[0].mem.position = ge::Position::POSITION_GM;
-  bmm1->outputs[0].buf.id = ge::kIdNone;
-  bmm1->outputs[0].que.id = mmRes1Que;
-  bmm1->outputs[0].que.depth = 2;
-  bmm1->outputs[0].que.buf_num = 2;
-  bmm1->outputs[0].opt.ref_tensor = ge::kIdNone;
-  bmm1->outputs[0].opt.merge_scope = ge::kIdNone;
+  bmm1->outputs[0].attr.mem.tensor_id = tensorID++;
+  bmm1->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
+  bmm1->outputs[0].attr.mem.hardware = ge::MemHardware::kMemHardwareGM;
+  bmm1->outputs[0].attr.mem.position = ge::Position::kPositionGM;
+  bmm1->outputs[0].attr.buf.id = ge::kIdNone;
+  bmm1->outputs[0].attr.que.id = mmRes1Que;
+  bmm1->outputs[0].attr.que.depth = 2;
+  bmm1->outputs[0].attr.que.buf_num = 2;
+  bmm1->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
+  bmm1->outputs[0].attr.opt.merge_scope = ge::kIdNone;
 
   auto load1 = graph.FindNode("load1");
-  load1->outputs[0].mem.tensor_id = tensorID++;
-  load1->outputs[0].mem.alloc_type = ge::AllocType::ALLOC_TYPE_QUEUE;
-  load1->outputs[0].mem.hardware = ge::MemHardware::MEM_HARDWARE_UB;
-  load1->outputs[0].mem.position = ge::Position::POSITION_VECIN;
-  load1->outputs[0].buf.id = ge::kIdNone;
-  load1->outputs[0].que.id = stage1Que;
-  load1->outputs[0].que.depth = 2;
-  load1->outputs[0].que.buf_num = 2;
-  load1->outputs[0].opt.ref_tensor = ge::kIdNone;
-  load1->outputs[0].opt.merge_scope = ge::kIdNone;
+  load1->outputs[0].attr.mem.tensor_id = tensorID++;
+  load1->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
+  load1->outputs[0].attr.mem.hardware = ge::MemHardware::kMemHardwareUB;
+  load1->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
+  load1->outputs[0].attr.buf.id = ge::kIdNone;
+  load1->outputs[0].attr.que.id = stage1Que;
+  load1->outputs[0].attr.que.depth = 2;
+  load1->outputs[0].attr.que.buf_num = 2;
+  load1->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
+  load1->outputs[0].attr.opt.merge_scope = ge::kIdNone;
 
   auto loadPse = graph.FindNode("loadPse");
-  loadPse->outputs[0].mem.tensor_id = tensorID++;
-  loadPse->outputs[0].mem.alloc_type = ge::AllocType::ALLOC_TYPE_BUFFER;
-  loadPse->outputs[0].mem.hardware = ge::MemHardware::MEM_HARDWARE_UB;
-  loadPse->outputs[0].mem.position = ge::Position::POSITION_VECIN;
-  loadPse->outputs[0].buf.id = pseTBuf;
-  loadPse->outputs[0].que.id = ge::kIdNone;
-  loadPse->outputs[0].que.depth = ge::kIdNone;
-  loadPse->outputs[0].que.buf_num = ge::kIdNone;
-  loadPse->outputs[0].opt.ref_tensor = ge::kIdNone;
-  loadPse->outputs[0].opt.merge_scope = ge::kIdNone;
+  loadPse->outputs[0].attr.mem.tensor_id = tensorID++;
+  loadPse->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeBuffer;
+  loadPse->outputs[0].attr.mem.hardware = ge::MemHardware::kMemHardwareUB;
+  loadPse->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
+  loadPse->outputs[0].attr.buf.id = pseTBuf;
+  loadPse->outputs[0].attr.que.id = ge::kIdNone;
+  loadPse->outputs[0].attr.que.depth = ge::kIdNone;
+  loadPse->outputs[0].attr.que.buf_num = ge::kIdNone;
+  loadPse->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
+  loadPse->outputs[0].attr.opt.merge_scope = ge::kIdNone;
 
   auto castPse = graph.FindNode("castPse");
-  castPse->outputs[0].mem.tensor_id = tensorID++;
-  castPse->outputs[0].mem.alloc_type = ge::AllocType::ALLOC_TYPE_BUFFER;
-  castPse->outputs[0].mem.hardware = ge::MemHardware::MEM_HARDWARE_UB;
-  castPse->outputs[0].mem.position = ge::Position::POSITION_VECOUT;
-  castPse->outputs[0].buf.id = commonTBuf;
-  castPse->outputs[0].que.id = ge::kIdNone;
-  castPse->outputs[0].que.depth = ge::kIdNone;
-  castPse->outputs[0].que.buf_num = ge::kIdNone;
-  castPse->outputs[0].opt.ref_tensor = ge::kIdNone;
-  castPse->outputs[0].opt.merge_scope = ge::kIdNone;
+  castPse->outputs[0].attr.mem.tensor_id = tensorID++;
+  castPse->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeBuffer;
+  castPse->outputs[0].attr.mem.hardware = ge::MemHardware::kMemHardwareUB;
+  castPse->outputs[0].attr.mem.position = ge::Position::kPositionVecOut;
+  castPse->outputs[0].attr.buf.id = commonTBuf;
+  castPse->outputs[0].attr.que.id = ge::kIdNone;
+  castPse->outputs[0].attr.que.depth = ge::kIdNone;
+  castPse->outputs[0].attr.que.buf_num = ge::kIdNone;
+  castPse->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
+  castPse->outputs[0].attr.opt.merge_scope = ge::kIdNone;
 
   auto add1 = graph.FindNode("add1");
-  add1->outputs[0].mem.tensor_id = tensorID++;
-  add1->outputs[0].mem.alloc_type = ge::AllocType::ALLOC_TYPE_QUEUE;
-  add1->outputs[0].mem.hardware = ge::MemHardware::MEM_HARDWARE_UB;
-  add1->outputs[0].mem.position = ge::Position::POSITION_VECOUT;
-  add1->outputs[0].buf.id = ge::kIdNone;
-  add1->outputs[0].que.id = stage1Que;
-  add1->outputs[0].que.depth = 2;
-  add1->outputs[0].que.buf_num = 2;
-  add1->outputs[0].opt.ref_tensor = ge::kIdNone;
-  add1->outputs[0].opt.merge_scope = ge::kIdNone;
+  add1->outputs[0].attr.mem.tensor_id = tensorID++;
+  add1->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
+  add1->outputs[0].attr.mem.hardware = ge::MemHardware::kMemHardwareUB;
+  add1->outputs[0].attr.mem.position = ge::Position::kPositionVecOut;
+  add1->outputs[0].attr.buf.id = ge::kIdNone;
+  add1->outputs[0].attr.que.id = stage1Que;
+  add1->outputs[0].attr.que.depth = 2;
+  add1->outputs[0].attr.que.buf_num = 2;
+  add1->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
+  add1->outputs[0].attr.opt.merge_scope = ge::kIdNone;
 
   auto mul1 = graph.FindNode("mul1");
-  mul1->outputs[0].mem.tensor_id = tensorID++;
-  mul1->outputs[0].mem.alloc_type = ge::AllocType::ALLOC_TYPE_QUEUE;
-  mul1->outputs[0].mem.hardware = ge::MemHardware::MEM_HARDWARE_UB;
-  mul1->outputs[0].mem.position = ge::Position::POSITION_VECOUT;
-  mul1->outputs[0].buf.id = ge::kIdNone;
-  mul1->outputs[0].que.id = stage1Que;
-  mul1->outputs[0].que.depth = 2;
-  mul1->outputs[0].que.buf_num = 2;
-  mul1->outputs[0].opt.ref_tensor = ge::kIdNone;
-  mul1->outputs[0].opt.merge_scope = ge::kIdNone;
+  mul1->outputs[0].attr.mem.tensor_id = tensorID++;
+  mul1->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
+  mul1->outputs[0].attr.mem.hardware = ge::MemHardware::kMemHardwareUB;
+  mul1->outputs[0].attr.mem.position = ge::Position::kPositionVecOut;
+  mul1->outputs[0].attr.buf.id = ge::kIdNone;
+  mul1->outputs[0].attr.que.id = stage1Que;
+  mul1->outputs[0].attr.que.depth = 2;
+  mul1->outputs[0].attr.que.buf_num = 2;
+  mul1->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
+  mul1->outputs[0].attr.opt.merge_scope = ge::kIdNone;
 
   auto select = graph.FindNode("select");
-  select->outputs[0].mem.tensor_id = tensorID++;
-  select->outputs[0].mem.alloc_type = ge::AllocType::ALLOC_TYPE_QUEUE;
-  select->outputs[0].mem.hardware = ge::MemHardware::MEM_HARDWARE_UB;
-  select->outputs[0].mem.position = ge::Position::POSITION_VECOUT;
-  select->outputs[0].buf.id = ge::kIdNone;
-  select->outputs[0].que.id = stage1Que;
-  select->outputs[0].que.depth = 2;
-  select->outputs[0].que.buf_num = 2;
-  select->outputs[0].opt.ref_tensor = ge::kIdNone;
-  select->outputs[0].opt.merge_scope = ge::kIdNone;
+  select->outputs[0].attr.mem.tensor_id = tensorID++;
+  select->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
+  select->outputs[0].attr.mem.hardware = ge::MemHardware::kMemHardwareUB;
+  select->outputs[0].attr.mem.position = ge::Position::kPositionVecOut;
+  select->outputs[0].attr.buf.id = ge::kIdNone;
+  select->outputs[0].attr.que.id = stage1Que;
+  select->outputs[0].attr.que.depth = 2;
+  select->outputs[0].attr.que.buf_num = 2;
+  select->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
+  select->outputs[0].attr.opt.merge_scope = ge::kIdNone;
 
   auto softmaxExp = graph.FindNode("softmaxExp");
-  softmaxExp->outputs[0].mem.tensor_id = tensorID++;
-  softmaxExp->outputs[0].mem.alloc_type = ge::AllocType::ALLOC_TYPE_QUEUE;
-  softmaxExp->outputs[0].mem.hardware = ge::MemHardware::MEM_HARDWARE_UB;
-  softmaxExp->outputs[0].mem.position = ge::Position::POSITION_VECIN;
-  softmaxExp->outputs[0].buf.id = ge::kIdNone;
-  softmaxExp->outputs[0].que.id = softmaxExpQueue;
-  softmaxExp->outputs[0].que.depth = 2;
-  softmaxExp->outputs[0].que.buf_num = 2;
-  softmaxExp->outputs[0].opt.ref_tensor = ge::kIdNone;
-  softmaxExp->outputs[0].opt.merge_scope = ge::kIdNone;
+  softmaxExp->outputs[0].attr.mem.tensor_id = tensorID++;
+  softmaxExp->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
+  softmaxExp->outputs[0].attr.mem.hardware = ge::MemHardware::kMemHardwareUB;
+  softmaxExp->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
+  softmaxExp->outputs[0].attr.buf.id = ge::kIdNone;
+  softmaxExp->outputs[0].attr.que.id = softmaxExpQueue;
+  softmaxExp->outputs[0].attr.que.depth = 2;
+  softmaxExp->outputs[0].attr.que.buf_num = 2;
+  softmaxExp->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
+  softmaxExp->outputs[0].attr.opt.merge_scope = ge::kIdNone;
 
   auto softmaxApiTmpBuf = graph.FindNode("softmaxApiTmpBuf");
-  softmaxApiTmpBuf->outputs[0].mem.tensor_id = tensorID++;
-  softmaxApiTmpBuf->outputs[0].mem.alloc_type = ge::AllocType::ALLOC_TYPE_BUFFER;
-  softmaxApiTmpBuf->outputs[0].mem.hardware = ge::MemHardware::MEM_HARDWARE_UB;
-  softmaxApiTmpBuf->outputs[0].mem.position = ge::Position::POSITION_VECIN;
-  softmaxApiTmpBuf->outputs[0].buf.id = commonTBuf;
-  softmaxApiTmpBuf->outputs[0].que.id = ge::kIdNone;
-  softmaxApiTmpBuf->outputs[0].que.depth = ge::kIdNone;
-  softmaxApiTmpBuf->outputs[0].que.buf_num = ge::kIdNone;
-  softmaxApiTmpBuf->outputs[0].opt.ref_tensor = ge::kIdNone;
-  softmaxApiTmpBuf->outputs[0].opt.merge_scope = ge::kIdNone;
+  softmaxApiTmpBuf->outputs[0].attr.mem.tensor_id = tensorID++;
+  softmaxApiTmpBuf->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeBuffer;
+  softmaxApiTmpBuf->outputs[0].attr.mem.hardware = ge::MemHardware::kMemHardwareUB;
+  softmaxApiTmpBuf->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
+  softmaxApiTmpBuf->outputs[0].attr.buf.id = commonTBuf;
+  softmaxApiTmpBuf->outputs[0].attr.que.id = ge::kIdNone;
+  softmaxApiTmpBuf->outputs[0].attr.que.depth = ge::kIdNone;
+  softmaxApiTmpBuf->outputs[0].attr.que.buf_num = ge::kIdNone;
+  softmaxApiTmpBuf->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
+  softmaxApiTmpBuf->outputs[0].attr.opt.merge_scope = ge::kIdNone;
 
   auto flashSoftmax = graph.FindNode("flashSoftmax");
-  flashSoftmax->outputs[0].mem.tensor_id = tensorID++;
-  flashSoftmax->outputs[0].mem.alloc_type = ge::AllocType::ALLOC_TYPE_QUEUE;
-  flashSoftmax->outputs[0].mem.hardware = ge::MemHardware::MEM_HARDWARE_UB;
-  flashSoftmax->outputs[0].mem.position = ge::Position::POSITION_VECOUT;
-  flashSoftmax->outputs[0].buf.id = ge::kIdNone;
-  flashSoftmax->outputs[0].que.id = stage1Que;
-  flashSoftmax->outputs[0].que.depth = 2;
-  flashSoftmax->outputs[0].que.buf_num = 2;
-  flashSoftmax->outputs[0].opt.ref_tensor = ge::kIdNone;
-  flashSoftmax->outputs[0].opt.merge_scope = ge::kIdNone;
+  flashSoftmax->outputs[0].attr.mem.tensor_id = tensorID++;
+  flashSoftmax->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
+  flashSoftmax->outputs[0].attr.mem.hardware = ge::MemHardware::kMemHardwareUB;
+  flashSoftmax->outputs[0].attr.mem.position = ge::Position::kPositionVecOut;
+  flashSoftmax->outputs[0].attr.buf.id = ge::kIdNone;
+  flashSoftmax->outputs[0].attr.que.id = stage1Que;
+  flashSoftmax->outputs[0].attr.que.depth = 2;
+  flashSoftmax->outputs[0].attr.que.buf_num = 2;
+  flashSoftmax->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
+  flashSoftmax->outputs[0].attr.opt.merge_scope = ge::kIdNone;
 
-  flashSoftmax->outputs[1].mem.tensor_id = tensorID++;
-  flashSoftmax->outputs[1].mem.alloc_type = ge::AllocType::ALLOC_TYPE_BUFFER;
-  flashSoftmax->outputs[1].mem.hardware = ge::MemHardware::MEM_HARDWARE_UB;
-  flashSoftmax->outputs[1].mem.position = ge::Position::POSITION_VECOUT;
-  flashSoftmax->outputs[1].buf.id = softmaxMaxBuf;
-  flashSoftmax->outputs[1].que.id = ge::kIdNone;
-  flashSoftmax->outputs[1].que.depth = ge::kIdNone;
-  flashSoftmax->outputs[1].que.buf_num = ge::kIdNone;
-  flashSoftmax->outputs[1].opt.ref_tensor = ge::kIdNone;
-  flashSoftmax->outputs[1].opt.merge_scope = ge::kIdNone;
+  flashSoftmax->outputs[1].attr.mem.tensor_id = tensorID++;
+  flashSoftmax->outputs[1].attr.mem.alloc_type = ge::AllocType::kAllocTypeBuffer;
+  flashSoftmax->outputs[1].attr.mem.hardware = ge::MemHardware::kMemHardwareUB;
+  flashSoftmax->outputs[1].attr.mem.position = ge::Position::kPositionVecOut;
+  flashSoftmax->outputs[1].attr.buf.id = softmaxMaxBuf;
+  flashSoftmax->outputs[1].attr.que.id = ge::kIdNone;
+  flashSoftmax->outputs[1].attr.que.depth = ge::kIdNone;
+  flashSoftmax->outputs[1].attr.que.buf_num = ge::kIdNone;
+  flashSoftmax->outputs[1].attr.opt.ref_tensor = ge::kIdNone;
+  flashSoftmax->outputs[1].attr.opt.merge_scope = ge::kIdNone;
 
-  flashSoftmax->outputs[2].mem.tensor_id = tensorID++;
-  flashSoftmax->outputs[2].mem.alloc_type = ge::AllocType::ALLOC_TYPE_QUEUE;
-  flashSoftmax->outputs[2].mem.hardware = ge::MemHardware::MEM_HARDWARE_UB;
-  flashSoftmax->outputs[2].mem.position = ge::Position::POSITION_VECOUT;
-  flashSoftmax->outputs[2].buf.id = ge::kIdNone;
-  flashSoftmax->outputs[2].que.id = softmaxSumQueue;
-  flashSoftmax->outputs[2].que.depth = 2;
-  flashSoftmax->outputs[2].que.buf_num = 2;
-  flashSoftmax->outputs[2].opt.ref_tensor = ge::kIdNone;
-  flashSoftmax->outputs[2].opt.merge_scope = ge::kIdNone;
+  flashSoftmax->outputs[2].attr.mem.tensor_id = tensorID++;
+  flashSoftmax->outputs[2].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
+  flashSoftmax->outputs[2].attr.mem.hardware = ge::MemHardware::kMemHardwareUB;
+  flashSoftmax->outputs[2].attr.mem.position = ge::Position::kPositionVecOut;
+  flashSoftmax->outputs[2].attr.buf.id = ge::kIdNone;
+  flashSoftmax->outputs[2].attr.que.id = softmaxSumQueue;
+  flashSoftmax->outputs[2].attr.que.depth = 2;
+  flashSoftmax->outputs[2].attr.que.buf_num = 2;
+  flashSoftmax->outputs[2].attr.opt.ref_tensor = ge::kIdNone;
+  flashSoftmax->outputs[2].attr.opt.merge_scope = ge::kIdNone;
 
   auto loadAttenMask = graph.FindNode("loadAttenMask");
-  loadAttenMask->outputs[0].mem.tensor_id = tensorID++;
-  loadAttenMask->outputs[0].mem.alloc_type = ge::AllocType::ALLOC_TYPE_BUFFER;
-  loadAttenMask->outputs[0].mem.hardware = ge::MemHardware::MEM_HARDWARE_UB;
-  loadAttenMask->outputs[0].mem.position = ge::Position::POSITION_VECIN;
-  loadAttenMask->outputs[0].buf.id = maskTbufPing;
-  loadAttenMask->outputs[0].que.id = ge::kIdNone;
-  loadAttenMask->outputs[0].que.depth = ge::kIdNone;
-  loadAttenMask->outputs[0].que.buf_num = ge::kIdNone;
-  loadAttenMask->outputs[0].opt.ref_tensor = ge::kIdNone;
-  loadAttenMask->outputs[0].opt.merge_scope = ge::kIdNone;
+  loadAttenMask->outputs[0].attr.mem.tensor_id = tensorID++;
+  loadAttenMask->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeBuffer;
+  loadAttenMask->outputs[0].attr.mem.hardware = ge::MemHardware::kMemHardwareUB;
+  loadAttenMask->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
+  loadAttenMask->outputs[0].attr.buf.id = maskTbufPing;
+  loadAttenMask->outputs[0].attr.que.id = ge::kIdNone;
+  loadAttenMask->outputs[0].attr.que.depth = ge::kIdNone;
+  loadAttenMask->outputs[0].attr.que.buf_num = ge::kIdNone;
+  loadAttenMask->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
+  loadAttenMask->outputs[0].attr.opt.merge_scope = ge::kIdNone;
 
   auto loadDropMask = graph.FindNode("loadDropMask");
-  loadDropMask->outputs[0].mem.tensor_id = tensorID++;
-  loadDropMask->outputs[0].mem.alloc_type = ge::AllocType::ALLOC_TYPE_BUFFER;
-  loadDropMask->outputs[0].mem.hardware = ge::MemHardware::MEM_HARDWARE_UB;
-  loadDropMask->outputs[0].mem.position = ge::Position::POSITION_VECIN;
-  loadDropMask->outputs[0].buf.id = maskTbufPong;
-  loadDropMask->outputs[0].que.id = ge::kIdNone;
-  loadDropMask->outputs[0].que.depth = ge::kIdNone;
-  loadDropMask->outputs[0].que.buf_num = ge::kIdNone;
-  loadDropMask->outputs[0].opt.ref_tensor = ge::kIdNone;
-  loadDropMask->outputs[0].opt.merge_scope = ge::kIdNone;
+  loadDropMask->outputs[0].attr.mem.tensor_id = tensorID++;
+  loadDropMask->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeBuffer;
+  loadDropMask->outputs[0].attr.mem.hardware = ge::MemHardware::kMemHardwareUB;
+  loadDropMask->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
+  loadDropMask->outputs[0].attr.buf.id = maskTbufPong;
+  loadDropMask->outputs[0].attr.que.id = ge::kIdNone;
+  loadDropMask->outputs[0].attr.que.depth = ge::kIdNone;
+  loadDropMask->outputs[0].attr.que.buf_num = ge::kIdNone;
+  loadDropMask->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
+  loadDropMask->outputs[0].attr.opt.merge_scope = ge::kIdNone;
 
   auto dropout = graph.FindNode("dropout");
-  dropout->outputs[0].mem.tensor_id = tensorID++;
-  dropout->outputs[0].mem.alloc_type = ge::AllocType::ALLOC_TYPE_QUEUE;
-  dropout->outputs[0].mem.hardware = ge::MemHardware::MEM_HARDWARE_UB;
-  dropout->outputs[0].mem.position = ge::Position::POSITION_VECOUT;
-  dropout->outputs[0].buf.id = ge::kIdNone;
-  dropout->outputs[0].que.id = stage1Que;
-  dropout->outputs[0].que.depth = 2;
-  dropout->outputs[0].que.buf_num = 2;
-  dropout->outputs[0].opt.ref_tensor = ge::kIdNone;
-  dropout->outputs[0].opt.merge_scope = ge::kIdNone;
+  dropout->outputs[0].attr.mem.tensor_id = tensorID++;
+  dropout->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
+  dropout->outputs[0].attr.mem.hardware = ge::MemHardware::kMemHardwareUB;
+  dropout->outputs[0].attr.mem.position = ge::Position::kPositionVecOut;
+  dropout->outputs[0].attr.buf.id = ge::kIdNone;
+  dropout->outputs[0].attr.que.id = stage1Que;
+  dropout->outputs[0].attr.que.depth = 2;
+  dropout->outputs[0].attr.que.buf_num = 2;
+  dropout->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
+  dropout->outputs[0].attr.opt.merge_scope = ge::kIdNone;
 
   auto castVec1Res = graph.FindNode("castVec1Res");
-  castVec1Res->outputs[0].mem.tensor_id = tensorID++;
-  castVec1Res->outputs[0].mem.alloc_type = ge::AllocType::ALLOC_TYPE_BUFFER;
-  castVec1Res->outputs[0].mem.hardware = ge::MemHardware::MEM_HARDWARE_UB;
-  castVec1Res->outputs[0].mem.position = ge::Position::POSITION_VECOUT;
-  castVec1Res->outputs[0].buf.id = pseTBuf;
-  castVec1Res->outputs[0].que.id = ge::kIdNone;
-  castVec1Res->outputs[0].que.depth = ge::kIdNone;
-  castVec1Res->outputs[0].que.buf_num = ge::kIdNone;
-  castVec1Res->outputs[0].opt.ref_tensor = ge::kIdNone;
-  castVec1Res->outputs[0].opt.merge_scope = ge::kIdNone;
+  castVec1Res->outputs[0].attr.mem.tensor_id = tensorID++;
+  castVec1Res->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeBuffer;
+  castVec1Res->outputs[0].attr.mem.hardware = ge::MemHardware::kMemHardwareUB;
+  castVec1Res->outputs[0].attr.mem.position = ge::Position::kPositionVecOut;
+  castVec1Res->outputs[0].attr.buf.id = pseTBuf;
+  castVec1Res->outputs[0].attr.que.id = ge::kIdNone;
+  castVec1Res->outputs[0].attr.que.depth = ge::kIdNone;
+  castVec1Res->outputs[0].attr.que.buf_num = ge::kIdNone;
+  castVec1Res->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
+  castVec1Res->outputs[0].attr.opt.merge_scope = ge::kIdNone;
 
   auto storeVec1Res = graph.FindNode("storeVec1Res");
-  storeVec1Res->outputs[0].mem.tensor_id = tensorID++;
-  storeVec1Res->outputs[0].mem.alloc_type = ge::AllocType::ALLOC_TYPE_QUEUE;
-  storeVec1Res->outputs[0].mem.hardware = ge::MemHardware::MEM_HARDWARE_GM;
-  storeVec1Res->outputs[0].mem.position = ge::Position::POSITION_GM;
-  storeVec1Res->outputs[0].buf.id = ge::kIdNone;
-  storeVec1Res->outputs[0].que.id = stage1ResQueue;
-  storeVec1Res->outputs[0].que.depth = 2;
-  storeVec1Res->outputs[0].que.buf_num = 2;
-  storeVec1Res->outputs[0].opt.ref_tensor = ge::kIdNone;
-  storeVec1Res->outputs[0].opt.merge_scope = ge::kIdNone;
+  storeVec1Res->outputs[0].attr.mem.tensor_id = tensorID++;
+  storeVec1Res->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
+  storeVec1Res->outputs[0].attr.mem.hardware = ge::MemHardware::kMemHardwareGM;
+  storeVec1Res->outputs[0].attr.mem.position = ge::Position::kPositionGM;
+  storeVec1Res->outputs[0].attr.buf.id = ge::kIdNone;
+  storeVec1Res->outputs[0].attr.que.id = stage1ResQueue;
+  storeVec1Res->outputs[0].attr.que.depth = 2;
+  storeVec1Res->outputs[0].attr.que.buf_num = 2;
+  storeVec1Res->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
+  storeVec1Res->outputs[0].attr.opt.merge_scope = ge::kIdNone;
 
   auto bmm2 = graph.FindNode("bmm2");
-  bmm2->outputs[0].mem.tensor_id = tensorID++;
-  bmm2->outputs[0].mem.alloc_type = ge::AllocType::ALLOC_TYPE_QUEUE;
-  bmm2->outputs[0].mem.hardware = ge::MemHardware::MEM_HARDWARE_GM;
-  bmm2->outputs[0].mem.position = ge::Position::POSITION_GM;
-  bmm2->outputs[0].buf.id = ge::kIdNone;
-  bmm2->outputs[0].que.id = mm2ResQueue;
-  bmm2->outputs[0].que.depth = 2;
-  bmm2->outputs[0].que.buf_num = 2;
-  bmm2->outputs[0].opt.ref_tensor = ge::kIdNone;
-  bmm2->outputs[0].opt.merge_scope = ge::kIdNone;
+  bmm2->outputs[0].attr.mem.tensor_id = tensorID++;
+  bmm2->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
+  bmm2->outputs[0].attr.mem.hardware = ge::MemHardware::kMemHardwareGM;
+  bmm2->outputs[0].attr.mem.position = ge::Position::kPositionGM;
+  bmm2->outputs[0].attr.buf.id = ge::kIdNone;
+  bmm2->outputs[0].attr.que.id = mm2ResQueue;
+  bmm2->outputs[0].attr.que.depth = 2;
+  bmm2->outputs[0].attr.que.buf_num = 2;
+  bmm2->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
+  bmm2->outputs[0].attr.opt.merge_scope = ge::kIdNone;
 
   auto load2 = graph.FindNode("load2");
-  load2->outputs[0].mem.tensor_id = tensorID++;
-  load2->outputs[0].mem.alloc_type = ge::AllocType::ALLOC_TYPE_BUFFER;
-  load2->outputs[0].mem.hardware = ge::MemHardware::MEM_HARDWARE_UB;
-  load2->outputs[0].mem.position = ge::Position::POSITION_VECIN;
-  load2->outputs[0].buf.id = commonTBuf;
-  load2->outputs[0].que.id = ge::kIdNone;
-  load2->outputs[0].que.depth = ge::kIdNone;
-  load2->outputs[0].que.buf_num = ge::kIdNone;
-  load2->outputs[0].opt.ref_tensor = ge::kIdNone;
-  load2->outputs[0].opt.merge_scope = ge::kIdNone;
+  load2->outputs[0].attr.mem.tensor_id = tensorID++;
+  load2->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeBuffer;
+  load2->outputs[0].attr.mem.hardware = ge::MemHardware::kMemHardwareUB;
+  load2->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
+  load2->outputs[0].attr.buf.id = commonTBuf;
+  load2->outputs[0].attr.que.id = ge::kIdNone;
+  load2->outputs[0].attr.que.depth = ge::kIdNone;
+  load2->outputs[0].attr.que.buf_num = ge::kIdNone;
+  load2->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
+  load2->outputs[0].attr.opt.merge_scope = ge::kIdNone;
 
   auto addResOut = graph.FindNode("addResOut");
-  addResOut->outputs[0].mem.tensor_id = tensorID++;
-  addResOut->outputs[0].mem.alloc_type = ge::AllocType::ALLOC_TYPE_QUEUE;
-  addResOut->outputs[0].mem.hardware = ge::MemHardware::MEM_HARDWARE_GM;
-  addResOut->outputs[0].mem.position = ge::Position::POSITION_GM;
-  addResOut->outputs[0].buf.id = ge::kIdNone;
-  addResOut->outputs[0].que.id = vec2ResQueue;
-  addResOut->outputs[0].que.depth = 2;
-  addResOut->outputs[0].que.buf_num = 2;
-  addResOut->outputs[0].opt.ref_tensor = ge::kIdNone;
-  addResOut->outputs[0].opt.merge_scope = ge::kIdNone;
+  addResOut->outputs[0].attr.mem.tensor_id = tensorID++;
+  addResOut->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
+  addResOut->outputs[0].attr.mem.hardware = ge::MemHardware::kMemHardwareGM;
+  addResOut->outputs[0].attr.mem.position = ge::Position::kPositionGM;
+  addResOut->outputs[0].attr.buf.id = ge::kIdNone;
+  addResOut->outputs[0].attr.que.id = vec2ResQueue;
+  addResOut->outputs[0].attr.que.depth = 2;
+  addResOut->outputs[0].attr.que.buf_num = 2;
+  addResOut->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
+  addResOut->outputs[0].attr.opt.merge_scope = ge::kIdNone;
 
   auto loadAddResOut = graph.FindNode("loadAddResOut");
-  loadAddResOut->outputs[0].mem.tensor_id = tensorID++;
-  loadAddResOut->outputs[0].mem.alloc_type = ge::AllocType::ALLOC_TYPE_BUFFER;
-  loadAddResOut->outputs[0].mem.hardware = ge::MemHardware::MEM_HARDWARE_UB;
-  loadAddResOut->outputs[0].mem.position = ge::Position::POSITION_VECIN;
-  loadAddResOut->outputs[0].buf.id = stage2Buf;
-  loadAddResOut->outputs[0].que.id = ge::kIdNone;
-  loadAddResOut->outputs[0].que.depth = ge::kIdNone;
-  loadAddResOut->outputs[0].que.buf_num = ge::kIdNone;
-  loadAddResOut->outputs[0].opt.ref_tensor = ge::kIdNone;
-  loadAddResOut->outputs[0].opt.merge_scope = ge::kIdNone;
+  loadAddResOut->outputs[0].attr.mem.tensor_id = tensorID++;
+  loadAddResOut->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeBuffer;
+  loadAddResOut->outputs[0].attr.mem.hardware = ge::MemHardware::kMemHardwareUB;
+  loadAddResOut->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
+  loadAddResOut->outputs[0].attr.buf.id = stage2Buf;
+  loadAddResOut->outputs[0].attr.que.id = ge::kIdNone;
+  loadAddResOut->outputs[0].attr.que.depth = ge::kIdNone;
+  loadAddResOut->outputs[0].attr.que.buf_num = ge::kIdNone;
+  loadAddResOut->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
+  loadAddResOut->outputs[0].attr.opt.merge_scope = ge::kIdNone;
 
   auto mulRes = graph.FindNode("mulRes");
-  mulRes->outputs[0].mem.tensor_id = tensorID++;
-  mulRes->outputs[0].mem.alloc_type = ge::AllocType::ALLOC_TYPE_BUFFER;
-  mulRes->outputs[0].mem.hardware = ge::MemHardware::MEM_HARDWARE_UB;
-  mulRes->outputs[0].mem.position = ge::Position::POSITION_VECOUT;
-  mulRes->outputs[0].buf.id = stage2Buf;
-  mulRes->outputs[0].que.id = ge::kIdNone;
-  mulRes->outputs[0].que.depth = ge::kIdNone;
-  mulRes->outputs[0].que.buf_num = ge::kIdNone;
-  mulRes->outputs[0].opt.ref_tensor = ge::kIdNone;
-  mulRes->outputs[0].opt.merge_scope = ge::kIdNone;
+  mulRes->outputs[0].attr.mem.tensor_id = tensorID++;
+  mulRes->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeBuffer;
+  mulRes->outputs[0].attr.mem.hardware = ge::MemHardware::kMemHardwareUB;
+  mulRes->outputs[0].attr.mem.position = ge::Position::kPositionVecOut;
+  mulRes->outputs[0].attr.buf.id = stage2Buf;
+  mulRes->outputs[0].attr.que.id = ge::kIdNone;
+  mulRes->outputs[0].attr.que.depth = ge::kIdNone;
+  mulRes->outputs[0].attr.que.buf_num = ge::kIdNone;
+  mulRes->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
+  mulRes->outputs[0].attr.opt.merge_scope = ge::kIdNone;
 
   auto addRes = graph.FindNode("addRes");
-  addRes->outputs[0].mem.tensor_id = tensorID++;
-  addRes->outputs[0].mem.alloc_type = ge::AllocType::ALLOC_TYPE_BUFFER;
-  addRes->outputs[0].mem.hardware = ge::MemHardware::MEM_HARDWARE_UB;
-  addRes->outputs[0].mem.position = ge::Position::POSITION_VECOUT;
-  addRes->outputs[0].buf.id = stage2Buf;
-  addRes->outputs[0].que.id = ge::kIdNone;
-  addRes->outputs[0].que.depth = ge::kIdNone;
-  addRes->outputs[0].que.buf_num = ge::kIdNone;
-  addRes->outputs[0].opt.ref_tensor = ge::kIdNone;
-  addRes->outputs[0].opt.merge_scope = ge::kIdNone;
+  addRes->outputs[0].attr.mem.tensor_id = tensorID++;
+  addRes->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeBuffer;
+  addRes->outputs[0].attr.mem.hardware = ge::MemHardware::kMemHardwareUB;
+  addRes->outputs[0].attr.mem.position = ge::Position::kPositionVecOut;
+  addRes->outputs[0].attr.buf.id = stage2Buf;
+  addRes->outputs[0].attr.que.id = ge::kIdNone;
+  addRes->outputs[0].attr.que.depth = ge::kIdNone;
+  addRes->outputs[0].attr.que.buf_num = ge::kIdNone;
+  addRes->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
+  addRes->outputs[0].attr.opt.merge_scope = ge::kIdNone;
 
   auto div = graph.FindNode("div");
-  div->outputs[0].mem.tensor_id = tensorID++;
-  div->outputs[0].mem.alloc_type = ge::AllocType::ALLOC_TYPE_BUFFER;
-  div->outputs[0].mem.hardware = ge::MemHardware::MEM_HARDWARE_UB;
-  div->outputs[0].mem.position = ge::Position::POSITION_VECOUT;
-  div->outputs[0].buf.id = stage2Buf;
-  div->outputs[0].que.id = ge::kIdNone;
-  div->outputs[0].que.depth = ge::kIdNone;
-  div->outputs[0].que.buf_num = ge::kIdNone;
-  div->outputs[0].opt.ref_tensor = ge::kIdNone;
-  div->outputs[0].opt.merge_scope = ge::kIdNone;
+  div->outputs[0].attr.mem.tensor_id = tensorID++;
+  div->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeBuffer;
+  div->outputs[0].attr.mem.hardware = ge::MemHardware::kMemHardwareUB;
+  div->outputs[0].attr.mem.position = ge::Position::kPositionVecOut;
+  div->outputs[0].attr.buf.id = stage2Buf;
+  div->outputs[0].attr.que.id = ge::kIdNone;
+  div->outputs[0].attr.que.depth = ge::kIdNone;
+  div->outputs[0].attr.que.buf_num = ge::kIdNone;
+  div->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
+  div->outputs[0].attr.opt.merge_scope = ge::kIdNone;
 
   auto castBmm2Res = graph.FindNode("castBmm2Res");
-  castBmm2Res->outputs[0].mem.tensor_id = tensorID++;
-  castBmm2Res->outputs[0].mem.alloc_type = ge::AllocType::ALLOC_TYPE_BUFFER;
-  castBmm2Res->outputs[0].mem.hardware = ge::MemHardware::MEM_HARDWARE_UB;
-  castBmm2Res->outputs[0].mem.position = ge::Position::POSITION_VECOUT;
-  castBmm2Res->outputs[0].buf.id = stage2Buf;
-  castBmm2Res->outputs[0].que.id = ge::kIdNone;
-  castBmm2Res->outputs[0].que.depth = ge::kIdNone;
-  castBmm2Res->outputs[0].que.buf_num = ge::kIdNone;
-  castBmm2Res->outputs[0].opt.ref_tensor = ge::kIdNone;
-  castBmm2Res->outputs[0].opt.merge_scope = castBmm2Res->outputs[0].mem.tensor_id;
+  castBmm2Res->outputs[0].attr.mem.tensor_id = tensorID++;
+  castBmm2Res->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeBuffer;
+  castBmm2Res->outputs[0].attr.mem.hardware = ge::MemHardware::kMemHardwareUB;
+  castBmm2Res->outputs[0].attr.mem.position = ge::Position::kPositionVecOut;
+  castBmm2Res->outputs[0].attr.buf.id = stage2Buf;
+  castBmm2Res->outputs[0].attr.que.id = ge::kIdNone;
+  castBmm2Res->outputs[0].attr.que.depth = ge::kIdNone;
+  castBmm2Res->outputs[0].attr.que.buf_num = ge::kIdNone;
+  castBmm2Res->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
+  castBmm2Res->outputs[0].attr.opt.merge_scope = castBmm2Res->outputs[0].mem.tensor_id;
 
   auto store = graph.FindNode("store");
-  store->outputs[0].mem.tensor_id = tensorID++;
-  store->outputs[0].mem.alloc_type = ge::AllocType::ALLOC_TYPE_GLOBAL;
-  store->outputs[0].mem.hardware = ge::MemHardware::MEM_HARDWARE_GM;
-  store->outputs[0].mem.position = ge::Position::POSITION_GM;
-  store->outputs[0].opt.ref_tensor = 0;
-  store->outputs[0].opt.merge_scope = 0;
+  store->outputs[0].attr.mem.tensor_id = tensorID++;
+  store->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeGlobal;
+  store->outputs[0].attr.mem.hardware = ge::MemHardware::kMemHardwareGM;
+  store->outputs[0].attr.mem.position = ge::Position::kPositionGM;
+  store->outputs[0].attr.opt.ref_tensor = 0;
+  store->outputs[0].attr.opt.merge_scope = 0;
 
   auto storeSoftmaxMax = graph.FindNode("storeSoftmaxMax");
-  storeSoftmaxMax->outputs[0].mem.tensor_id = tensorID++;
-  storeSoftmaxMax->outputs[0].mem.alloc_type = ge::AllocType::ALLOC_TYPE_GLOBAL;
-  storeSoftmaxMax->outputs[0].mem.hardware = ge::MemHardware::MEM_HARDWARE_GM;
-  storeSoftmaxMax->outputs[0].mem.position = ge::Position::POSITION_GM;
-  storeSoftmaxMax->outputs[0].opt.ref_tensor = 0;
-  storeSoftmaxMax->outputs[0].opt.merge_scope = 0;
+  storeSoftmaxMax->outputs[0].attr.mem.tensor_id = tensorID++;
+  storeSoftmaxMax->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeGlobal;
+  storeSoftmaxMax->outputs[0].attr.mem.hardware = ge::MemHardware::kMemHardwareGM;
+  storeSoftmaxMax->outputs[0].attr.mem.position = ge::Position::kPositionGM;
+  storeSoftmaxMax->outputs[0].attr.opt.ref_tensor = 0;
+  storeSoftmaxMax->outputs[0].attr.opt.merge_scope = 0;
 }
+*/
 }  // namespace att

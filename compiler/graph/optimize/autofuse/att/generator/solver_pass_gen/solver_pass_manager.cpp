@@ -18,8 +18,8 @@
 namespace att {
 bool SolverPassManager::CheckArgExist(Expr new_arg, std::vector<Expr> args) {
   for (auto arg : args) {
-    if ((arg != nullptr) && (new_arg != nullptr)) {
-      if (new_arg->Str() == arg->Str()) {
+    if (IsValid(arg) && IsValid(new_arg)) {
+      if (new_arg == arg) {
         return true;
       }
     }
@@ -66,8 +66,8 @@ L0TileSolverGen SolverPassManager::GenL0TileSolverGen() {
   std::vector<Expr> l0_args = GetL0Args(args_manager_);
   std::map<HardwareDef, Expr> buffer_use_map;
   std::vector<Expr> mc_args;
-  std::map<Expr, Expr, ExprCmp> father_args_map, arg_max_value_map;
-  std::map<Expr, uint32_t, ExprCmp> arg_align_map;
+  ExprExprMap father_args_map, arg_max_value_map;
+  ExprUintMap arg_align_map;
   buffer_use_map = args_manager_.GetTotalHardwareCons();
   mc_args = args_manager_.GetSearchableVars(HardwareDef::CORENUM);
   auto search_args = args_manager_.GetSearchableVars();
@@ -107,8 +107,8 @@ L2TileSolverGen SolverPassManager::GenL2TileSolverGen() {
   std::vector<Expr> input_args = args_manager_.GetInputVars();
   Expr l2_use = buffer_use_map[HardwareDef::L2];
   auto search_args = args_manager_.GetSearchableVars();
-  std::map<Expr, uint32_t, ExprCmp> arg_align_map;
-  std::map<Expr, Expr, ExprCmp> arg_max_value_map;
+  ExprUintMap arg_align_map;
+  ExprExprMap arg_max_value_map;
   for (auto arg : search_args) {
     uint32_t align = args_manager_.GetVarAlignValue(arg);
     arg_align_map[arg] = align;
@@ -131,9 +131,9 @@ L2TileSolverGen SolverPassManager::GenL2TileSolverGen() {
 }
 
 GeneralSolverGen SolverPassManager::GenGeneralSolverGen(bool open_dt, bool training) {
-  std::map<Expr, Expr> max_value;
-  std::map<Expr, Expr> min_value;
-  std::map<Expr, Expr> init_value;
+  ExprExprMap max_value;
+  ExprExprMap min_value;
+  ExprExprMap init_value;
   std::vector<Expr> search_args = args_manager_.GetSearchableVars();
   for (const auto &arg : search_args) {
     max_value[arg] = args_manager_.GetMaxValue(arg);
@@ -387,10 +387,10 @@ bool SolverPassManager::IsNeedSolver(std::vector<ArgsManager> args_managers, Sol
   return false;
 }
 
-std::map<Expr, uint32_t> SolverPassManager::GetInputsAlign(bool do_replace) {
+ExprUintMap SolverPassManager::GetInputsAlign(bool do_replace) {
   uint32_t align_value;
   std::vector<Expr> ancestors;
-  std::map<Expr, uint32_t> input_align;
+  ExprUintMap input_align;
   std::vector<Expr> input_args = args_manager_.GetInputVars();
   std::vector<Expr> search_args;
   if (do_replace) {
@@ -433,8 +433,8 @@ std::string SolverPassManager::GenAxesReorderBaseClasses() {
 }
 
 AxesReorderSolverGen SolverPassManager::GenAxesReorderGen() {
-  std::map<Expr, uint32_t, ExprCmp> arg_align_map;
-  std::map<Expr, uint32_t, ExprCmp> const_vars_map;
+  ExprUintMap arg_align_map;
+  ExprUintMap const_vars_map;
   std::map<Expr, std::vector<Expr>, ExprCmp> from_axes_map;
   for (const auto &arg : args_manager_.GetSearchableVars()) {
     from_axes_map[arg] = args_manager_.GetParentVars(arg);

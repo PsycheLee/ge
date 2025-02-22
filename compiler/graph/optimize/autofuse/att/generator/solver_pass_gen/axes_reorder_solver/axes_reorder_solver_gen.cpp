@@ -16,18 +16,18 @@
 #include "axes_reorder_solver_gen.h"
 
 namespace att {
-std::map<Expr, uint32_t, ExprCmp> AxesReorderSolverGen::priority_map_;
+ExprUintMap AxesReorderSolverGen::priority_map_;
 
 bool CheckExist(const std::vector<Expr> &args, const Expr &check_arg) {
   for (const auto &arg : args) {
-    if (arg->Str() == check_arg->Str()) {
+    if (arg == check_arg) {
       return true;
     }
   }
   return false;
 }
 
-void AxesReorderSolverGen::SetInputAlign(const std::map<Expr, uint32_t> &input_align) {
+void AxesReorderSolverGen::SetInputAlign(const ExprUintMap &input_align) {
   for (const auto &pair : input_align) {
     input_align_[pair.first] = pair.second;
   }
@@ -35,22 +35,22 @@ void AxesReorderSolverGen::SetInputAlign(const std::map<Expr, uint32_t> &input_a
 
 std::string AxesReorderSolverGen::ObtainRelatedVars(Expr &expr) {
   std::string codes;
-  std::vector<Expr> all_args = expr->GetPrimaryArgs();
+  std::vector<Expr> all_args = expr.FreeSymbols();
   for (uint32_t i = 0u; i < input_args_.size(); ++i) {
     if (CheckExist(all_args, input_args_[i])) { 
-      codes += "  double " + input_args_[i]->Str() + " = static_cast<double>(input_.input_vars["
+      codes += "  double " + Str(input_args_[i]) + " = static_cast<double>(input_.input_vars["
          + std::to_string(i) + "]->value);\n";
     }
   }
   for (uint32_t i = 0u; i < mc_args_.size(); ++i) {
     if (CheckExist(all_args, mc_args_[i])) { 
-      codes += "  double " + mc_args_[i]->Str() + " = static_cast<double>(input_.pure_mc_vars["
+      codes += "  double " + Str(mc_args_[i]) + " = static_cast<double>(input_.pure_mc_vars["
          + std::to_string(i) + "]->value);\n";
     }
   }
   for (uint32_t i = 0u; i < local_buffer_tiling_vars_.size(); ++i) {
     if (CheckExist(all_args, local_buffer_tiling_vars_[i])) { 
-      codes += "  double " + local_buffer_tiling_vars_[i]->Str() + " = static_cast<double>(input_.local_buffer_vars["
+      codes += "  double " + Str(local_buffer_tiling_vars_[i]) + " = static_cast<double>(input_.local_buffer_vars["
          + std::to_string(i) + "]->value);\n";
     }
   }
@@ -60,10 +60,10 @@ std::string AxesReorderSolverGen::ObtainRelatedVars(Expr &expr) {
 std::string SetRelatedVars(const std::vector<Expr> &rel_tiling_vars, const std::vector<Expr> &rel_cons_vars) {
   std::string strs;
   for (uint32_t i = 0u; i < rel_tiling_vars.size(); ++i) {
-    strs += "      int64_t " + rel_tiling_vars[i]->Str() + " = rel_tiling_vars[" + std::to_string(i) + "]->value;\n";
+    strs += "      int64_t " + Str(rel_tiling_vars[i]) + " = rel_tiling_vars[" + std::to_string(i) + "]->value;\n";
   }
   for (uint32_t i = 0u; i < rel_cons_vars.size(); ++i) {
-    strs += "      int64_t " + rel_cons_vars[i]->Str() + " = rel_in_shapes[" + std::to_string(i) + "]->value;\n";
+    strs += "      int64_t " + Str(rel_cons_vars[i]) + " = rel_in_shapes[" + std::to_string(i) + "]->value;\n";
   }
   return strs;
 }
@@ -78,7 +78,7 @@ std::string GenRelatedVars(uint32_t cons_idx, const std::vector<Expr> &rel_tilin
         + std::to_string(rel_tiling_vars.size()) + "u;\n";
     for (uint32_t i = 0u; i < rel_tiling_vars.size(); ++i) {
       strs += "    cons" + std::to_string(cons_idx) + ".rel_tiling_vars[" + std::to_string(i) + "] = &"
-          + rel_tiling_vars[i]->Str() + ";\n";
+          + Str(rel_tiling_vars[i]) + ";\n";
     }
   }
   if (!rel_cons_vars.empty()) {
@@ -88,7 +88,7 @@ std::string GenRelatedVars(uint32_t cons_idx, const std::vector<Expr> &rel_tilin
         + std::to_string(rel_cons_vars.size()) + "u;\n";
     for (uint32_t i = 0u; i < rel_cons_vars.size(); ++i) {
       strs += "    cons" + std::to_string(cons_idx) + ".rel_in_shapes[" + std::to_string(i) + "] = &"
-          + rel_cons_vars[i]->Str() + ";\n";
+          + Str(rel_cons_vars[i]) + ";\n";
     }
   }
   return strs;
@@ -98,11 +98,11 @@ std::string AxesReorderSolverGen::SetVarCons(const Expr &arg, const std::vector<
   std::string strs;
   auto related_cons = GetArgRelateCons(arg, all_cons);
   if (!related_cons.empty()) {
-    strs += "    " + arg->Str() +  ".rel_cons = new Constraint*[" + std::to_string(related_cons.size()) + "];\n";
-    strs += "    " + arg->Str() +  ".rel_cons_size = " + std::to_string(related_cons.size()) + "u;\n";
+    strs += "    " + Str(arg) +  ".rel_cons = new Constraint*[" + std::to_string(related_cons.size()) + "];\n";
+    strs += "    " + Str(arg) +  ".rel_cons_size = " + std::to_string(related_cons.size()) + "u;\n";
     for (uint32_t i = 0u; i < related_cons.size(); ++i) {
       auto cons_id = related_cons[i];
-      strs += "    " + arg->Str() + ".rel_cons[" + std::to_string(i) + "] = &cons" + std::to_string(cons_id) + ";\n";
+      strs += "    " + Str(arg) + ".rel_cons[" + std::to_string(i) + "] = &cons" + std::to_string(cons_id) + ";\n";
     }
   }
   return strs;
@@ -111,8 +111,8 @@ std::string AxesReorderSolverGen::SetVarCons(const Expr &arg, const std::vector<
 std::pair<std::vector<Expr>, std::vector<Expr>> AxesReorderSolverGen::SortConsArgs(const Expr &expr, bool &is_mc_mixed) {
   std::vector<Expr> rel_tiling_vars;
   std::vector<Expr> rel_cons_vars;
-  for (const auto &arg : expr->GetPrimaryArgs()) {
-    if (arg->GetExprType() == ge::expression::ExprType::EXPR_CONSTANT) {
+  for (const auto &arg : expr.FreeSymbols()) {
+    if (arg.IsConstExpr()) {
       continue;
     }
     if (CheckExist(mc_args_, arg)) {
@@ -137,8 +137,8 @@ void AxesReorderSolverGen::GetMCArgs() {
     if (pair.first == HardwareDef::CORENUM) {
       continue;
     }
-    for (const auto &arg : pair.second->GetPrimaryArgs()) {
-      if (arg->GetExprType() == ge::expression::ExprType::EXPR_CONSTANT) {
+    for (const auto &arg : pair.second.FreeSymbols()) {
+      if (arg.IsConstExpr()) {
         continue;
       }
       other_args.push_back(arg);
@@ -148,8 +148,8 @@ void AxesReorderSolverGen::GetMCArgs() {
     if (pair.first != HardwareDef::CORENUM) {
       continue;
     }
-    for (const auto &arg : pair.second->GetPrimaryArgs()) {
-      if (arg->GetExprType() == ge::expression::ExprType::EXPR_CONSTANT) {
+    for (const auto &arg : pair.second.FreeSymbols()) {
+      if (arg.IsConstExpr()) {
         continue;
       }
       if ((!CheckExist(mc_args_, arg)) && 
@@ -167,8 +167,8 @@ void AxesReorderSolverGen::GetLocalBufferTilingVars() {
     if (pair.first == HardwareDef::CORENUM) {
       continue;
     }
-    for (const auto &arg : pair.second->GetPrimaryArgs()) {
-      if (arg->GetExprType() == ge::expression::ExprType::EXPR_CONSTANT) {
+    for (const auto &arg : pair.second.FreeSymbols()) {
+      if (arg.IsConstExpr()) {
         continue;
       }
       if ((!CheckExist(local_buffer_tiling_vars_, arg)) && 
@@ -185,13 +185,13 @@ bool AxesReorderSolverGen::VarCmp(Expr &a, Expr &b) {
   if (priority_map_.find(a)!= priority_map_.end() && priority_map_.find(b)!= priority_map_.end()) {
     return priority_map_[a] < priority_map_[b];
   }
-  return a->GetName() < b->GetName();
+  return GetSymbolName(a) < GetSymbolName(b);
 }
 
 std::vector<uint32_t> AxesReorderSolverGen::GetArgRelateCons(const Expr &arg, const std::vector<Expr> &all_cons) {
   std::vector<uint32_t> relate_cons;
   for (uint32_t i = 0u; i < all_cons.size(); ++i) {
-    if (CheckExist(all_cons[i]->GetPrimaryArgs(), arg)) {
+    if (CheckExist(all_cons[i].FreeSymbols(), arg)) {
       relate_cons.emplace_back(i);
     }
   }
@@ -223,9 +223,9 @@ std::string AxesReorderSolverGen::GenSolverClassImpl() {
   if (hardware_use_map_.find(HardwareDef::CORENUM) != hardware_use_map_.end()) {
     Expr corenum_cons = hardware_use_map_[HardwareDef::CORENUM];
     codes += ObtainRelatedVars(corenum_cons);
-    codes += "  double used_core_num_fp = " + corenum_cons->Str() + ";\n";
+    codes += "  double used_core_num_fp = " + Str(corenum_cons) + ";\n";
     codes += "  load_balance = IsEqual(static_cast<double>(static_cast<int64_t>(used_core_num_fp)), used_core_num_fp);\n";
-    codes += "  used_core_num = ceiling(used_core_num_fp);\n";
+    codes += "  used_core_num = Ceiling(used_core_num_fp);\n";
   }
   codes += "  return true;\n";
   codes += "}\n";
@@ -235,23 +235,19 @@ std::string AxesReorderSolverGen::GenSolverClassImpl() {
 std::string AxesReorderSolverGen::InitiateArgs() {
   std::string strs = "";
   for (const auto &arg : input_args_) {
-    strs += "    Variable " + arg->GetName() + ";\n";
-    if (arg != nullptr && input_align_[arg] != 1) {
+    strs += "    Variable " + GetSymbolName(arg) + ";\n";
+    if (IsValid(arg) && input_align_[arg] != 1) {
       std::string input_align = std::to_string(input_align_[arg]);
-      strs += "    " + arg->GetName() + ".value = (tiling_data.get_" + arg->GetName() + "() + " + input_align + " - 1) / " + input_align + " * " + input_align + ";\n";
+      strs += "    " + GetSymbolName(arg) + ".value = (tiling_data.get_" + GetSymbolName(arg) + "() + " + input_align + " - 1) / " + input_align + " * " + input_align + ";\n";
     } else {
-      strs += "    " + arg->GetName() + ".value = tiling_data.get_" + arg->GetName() + "();\n";
+      strs += "    " + GetSymbolName(arg) + ".value = tiling_data.get_" + GetSymbolName(arg) + "();\n";
     }
   }
-  for (const auto &pair : const_vars_map_) {
-    strs += "    Variable " + pair.first->GetName() + ";\n";
-    strs += "    " + pair.first->GetName() + ".value = " + std::to_string(pair.second) + ";\n";
-  }
   for (const auto &mc_arg : mc_args_) {
-    strs += "    TilingVariable " + mc_arg->Str() + ";\n";
+    strs += "    TilingVariable " + Str(mc_arg) + ";\n";
   }
   for (const auto &local_arg : local_buffer_tiling_vars_) {
-    strs += "    TilingVariable " + local_arg->Str() + ";\n";
+    strs += "    TilingVariable " + Str(local_arg) + ";\n";
   }
   return strs;
 }
@@ -262,9 +258,9 @@ std::string AxesReorderSolverGen::GenConsFunc(uint32_t cons_idx, ConsType cons_t
         "Variable **rel_in_shapes, int32_t rel_hw_spec) {\n";
   strs += SetRelatedVars(rel_tiling_vars, rel_cons_vars);
   if (cons_type == ConsType::BUFFER) {
-    strs += "      int64_t value = " + cons->Str() + " - rel_hw_spec;\n"; 
+    strs += "      int64_t value = " + Str(cons) + " - rel_hw_spec;\n"; 
   } else if (cons_type == ConsType::CUT) {
-    strs += "      int64_t value = " + cons->Str() + ";\n"; 
+    strs += "      int64_t value = " + Str(cons) + ";\n"; 
   }
   strs += "      return value;\n";  
   strs += "    };\n"; 
@@ -307,29 +303,29 @@ std::string AxesReorderSolverGen::GenUpperBoundFunc(const Expr &var) {
   std::string strs;
   std::string valid_cond;
   auto from_axes = from_axes_map_[var];
-  strs += "    GetUpperBoundFuncPtr " + var->Str() + "_upper_bound = [](Variable **parent_vars) {\n";
+  strs += "    GetUpperBoundFuncPtr " + Str(var) + "_upper_bound = [](Variable **parent_vars) {\n";
   strs += "      int64_t upper_bound = 1;\n";
   for (uint32_t i = 0u; i < from_axes.size(); ++i) {
-    auto primary_args = from_axes[i]->GetPrimaryArgs();
+    auto primary_args = from_axes[i].FreeSymbols();
     if (primary_args.empty()) {
       auto from_axis = from_axes[i];
-      strs += "      int64_t " + from_axis->Str() + " = parent_vars[" + std::to_string(i) + "]->value;\n";
-      valid_cond += ((valid_cond.size() > 0) ? " || " : "") + from_axis->Str() + " == -1";
+      strs += "      int64_t " + Str(from_axis) + " = parent_vars[" + std::to_string(i) + "]->value;\n";
+      valid_cond += ((valid_cond.size() > 0) ? " || " : "") + Str(from_axis) + " == -1";
     } else {
       for (uint32_t j = 0u; j < primary_args.size(); ++j) {
         auto pri_arg = primary_args[j];
-        strs += "      int64_t " + pri_arg->Str() + " = parent_vars[" + std::to_string(j) + "]->value;\n";
-        valid_cond += ((valid_cond.size() > 0) ? " || " : "") + pri_arg->Str() + " == -1";
+        strs += "      int64_t " + Str(pri_arg) + " = parent_vars[" + std::to_string(j) + "]->value;\n";
+        valid_cond += ((valid_cond.size() > 0) ? " || " : "") + Str(pri_arg) + " == -1";
       }
     }
     strs += "      if (" + valid_cond + ") {\n";
     strs += "        return static_cast<int64_t>(-1);\n";
     strs += "      }\n";
-    strs += "      upper_bound *= " + from_axes[i]->Str() + ";\n";
+    strs += "      upper_bound *= " + Str(from_axes[i]) + ";\n";
   }
   strs += "      return upper_bound;\n";
   strs += "    };\n";
-  strs += "    " + var->Str() + ".upper_bound = " + var->Str() + "_upper_bound;\n";
+  strs += "    " + Str(var) + ".upper_bound = " + Str(var) + "_upper_bound;\n";
   return strs;
 }
 
@@ -339,13 +335,13 @@ std::string AxesReorderSolverGen::GenUpperBoundInfo(const Expr &var) {
   std::string strs;
   std::string set_vars;
   for (uint32_t i = 0u; i < from_axes.size(); ++i) {
-    auto primary_args = from_axes[i]->GetPrimaryArgs();
+    auto primary_args = from_axes[i].FreeSymbols();
     if (primary_args.empty()) {
-      set_vars += "    " + var->Str() + ".upper_bound_vars[" + std::to_string(i) + "] = &" + from_axes[i]->Str() + ";\n";
+      set_vars += "    " + Str(var) + ".upper_bound_vars[" + std::to_string(i) + "] = &" + Str(from_axes[i]) + ";\n";
       ++from_axes_size;
     } else {
       for (uint32_t j = 0u; j < primary_args.size(); ++j) {
-        set_vars += "    " + var->Str() + ".upper_bound_vars[" + std::to_string(j) + "] = &" + primary_args[j]->Str() + ";\n";
+        set_vars += "    " + Str(var) + ".upper_bound_vars[" + std::to_string(j) + "] = &" + Str(primary_args[j]) + ";\n";
         ++from_axes_size;
       }
     }
@@ -353,8 +349,8 @@ std::string AxesReorderSolverGen::GenUpperBoundInfo(const Expr &var) {
   if (from_axes_size == 0u) {
     return "";
   }
-  strs += "    " + var->Str() + ".upper_bound_vars = new Variable * [" + std::to_string(from_axes_size) + "];\n";
-  strs += "    " + var->Str() + ".upper_bound_vars_size = " + std::to_string(from_axes_size) + "u;\n";
+  strs += "    " + Str(var) + ".upper_bound_vars = new Variable * [" + std::to_string(from_axes_size) + "];\n";
+  strs += "    " + Str(var) + ".upper_bound_vars_size = " + std::to_string(from_axes_size) + "u;\n";
   strs += set_vars;
   return strs;
 }
@@ -377,14 +373,12 @@ std::string AxesReorderSolverGen::SetInputVars(InputType input_type) {
     strs += "    input." + var_name + " = new " + var_type + "*[" + std::to_string(vars[0].size() + vars[1].size()) + "];\n";
     strs += "    input." + var_name + "_size = " + std::to_string(vars[0].size() + vars[1].size()) + "u;\n";
     for (uint32_t i = 0u; i < vars[0].size(); ++i) {
-      strs += "    input." + var_name + "[" + std::to_string(i) + "] = &" + vars[0][i]->Str() + ";\n";
+      strs += "    input." + var_name + "[" + std::to_string(i) + "] = &" + Str(vars[0][i]) + ";\n";
     }
     for (uint32_t i = 0u; i < vars[1].size(); ++i) {
       uint32_t idx = vars[0].size() + i;
-      if (CheckExist(const_args_, vars[1][i])) {
-        strs += "    input." + var_name + "[" + std::to_string(idx) + "] = &" + vars[1][i]->GetName() + ";\n";
-      } else {
-        strs += "    input." + var_name + "[" + std::to_string(idx) + "] = &" + vars[1][i]->Str() + ";\n";
+      if (!CheckExist(const_args_, vars[1][i])) {
+        strs += "    input." + var_name + "[" + std::to_string(idx) + "] = &" + Str(vars[1][i]) + ";\n";
       }
     }
   }
@@ -418,7 +412,7 @@ std::string AxesReorderSolverGen::SetTilingVars(VarsType var_type) {
     strs += "    input." + var_name + "_size = " + std::to_string(vars.size()) + "u;\n";
     strs += "    input." + var_name + " = new TilingVariable*[" + std::to_string(vars.size()) + "];\n";
     for (uint32_t i = 0u; i < vars.size(); ++i) {
-      strs += "    input." + var_name + "[" + std::to_string(i) + "] = &" + vars[i]->Str() + ";\n";
+      strs += "    input." + var_name + "[" + std::to_string(i) + "] = &" + Str(vars[i]) + ";\n";
     }
   }
   return strs;
@@ -464,7 +458,7 @@ std::string AxesReorderSolverGen::GenInputInfo(std::vector<Expr> &all_cons, std:
   }
   for (const auto &local_var : local_buffer_tiling_vars_) {
     auto align = arg_align_map_[local_var];
-    strs += "    " + local_var->Str() + ".align = " + std::to_string(align) + ";\n";
+    strs += "    " + Str(local_var) + ".align = " + std::to_string(align) + ";\n";
     strs += GenUpperBoundFunc(local_var);
     strs += GenUpperBoundInfo(local_var);
     strs += SetVarCons(local_var, all_cons);
@@ -476,11 +470,11 @@ std::string AxesReorderSolverGen::GenSetTiling() {
   std::string strs;
   for (uint32_t i = 0u; i < mc_args_.size(); ++i) {
     auto &mc_arg = mc_args_[i];
-    strs += "    tiling_data.set_" + mc_arg->Str() + "(input.pure_mc_vars[" + std::to_string(i) + "]->value);\n";
+    strs += "    tiling_data.set_" + Str(mc_arg) + "(input.pure_mc_vars[" + std::to_string(i) + "]->value);\n";
   }
   for (uint32_t i = 0u; i < local_buffer_tiling_vars_.size(); ++i) {
     auto &local_var = local_buffer_tiling_vars_[i];
-    strs += "    tiling_data.set_" + local_var->Str() + "(input.local_buffer_vars[" + std::to_string(i) + "]->value);\n";
+    strs += "    tiling_data.set_" + Str(local_var) + "(input.local_buffer_vars[" + std::to_string(i) + "]->value);\n";
   }
   return strs;
 }

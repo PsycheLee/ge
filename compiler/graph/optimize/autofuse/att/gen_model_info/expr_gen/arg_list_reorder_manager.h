@@ -66,22 +66,22 @@ private:
                   vector<ArgInfo> &arg_info_list);
   std::unordered_map<string, vector<pair<uint32_t, uint32_t>>> GetAxisArgInfo(const AttAxisPtr &arg,
                                                                               const vector<ArgInfo> &arg_info);
-  vector<ge::expression::ExpressionPtr> GetAxisRepeats(const vector<TensorPtr> &tensors,
+  vector<Expr> GetAxisRepeats(const vector<TensorPtr> &tensors,
                                                        const vector<pair<uint32_t, uint32_t>> &axis_info);
-  vector<ge::expression::ExpressionPtr> GetAxisStrides(const vector<TensorPtr> &tensors,
+  vector<Expr> GetAxisStrides(const vector<TensorPtr> &tensors,
                                                        const vector<pair<uint32_t, uint32_t>> &axis_info);
   uint32_t AnalyzeAxis(const std::unordered_map<string, vector<pair<uint32_t, uint32_t>>> &arg_input,
                        const std::unordered_map<string, vector<pair<uint32_t, uint32_t>>> &arg_output);
-  bool CheckRepeatEquality(const vector<ge::expression::ExpressionPtr> &repeat_input,
-                           const vector<ge::expression::ExpressionPtr> &repeat_output);
-  bool CheckReduceCondition(const vector<ge::expression::ExpressionPtr> &repeat_input,
-                            const vector<ge::expression::ExpressionPtr> &stride_input,
-                            const vector<ge::expression::ExpressionPtr> &repeat_output,
-                            const vector<ge::expression::ExpressionPtr> &stride_output);
-  bool CheckBroadcastCondition(const vector<ge::expression::ExpressionPtr> &repeat_input,
-                               const vector<ge::expression::ExpressionPtr> &stride_input,
-                               const vector<ge::expression::ExpressionPtr> &repeat_output,
-                               const vector<ge::expression::ExpressionPtr> &stride_output);
+  bool CheckRepeatEquality(const vector<Expr> &repeat_input,
+                           const vector<Expr> &repeat_output);
+  bool CheckReduceCondition(const vector<Expr> &repeat_input,
+                            const vector<Expr> &stride_input,
+                            const vector<Expr> &repeat_output,
+                            const vector<Expr> &stride_output);
+  bool CheckBroadcastCondition(const vector<Expr> &repeat_input,
+                               const vector<Expr> &stride_input,
+                               const vector<Expr> &repeat_output,
+                               const vector<Expr> &stride_output);
   vector<AttAxisPtr> SortArgList(const vector<AttAxisPtr> &arg_list);
   map<uint32_t, vector<AttAxisPtr>> TopoSortAxis(const vector<AttAxisPtr> &arg_list);
   bool AxisCmp(AttAxisPtr &a, AttAxisPtr &b);

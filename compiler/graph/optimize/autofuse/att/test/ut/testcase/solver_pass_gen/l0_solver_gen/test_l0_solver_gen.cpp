@@ -36,10 +36,10 @@ TEST_F(TestL0SolverGen, TEST_IS_MULTICORE_ARG)
 {
   L0TileSolverGen solver_gen("case0", "TilingData");
   std::vector<Expr> mc_args;
+  Expr null_expr;
   Expr tilem = CreateExpr("tilem");
   Expr tilen = CreateExpr("tilen");
   Expr basem = CreateExpr("basem");
-  Expr null_expr = nullptr;
   solver_gen.mc_args_.emplace_back(tilem);
   solver_gen.mc_args_.emplace_back(tilen);
   bool case0_is_mc = solver_gen.IsMulticoreArg(tilem);
@@ -97,10 +97,10 @@ TEST_F(TestL0SolverGen, TEST_GEN_SOLVER)
   std::vector<Expr> ori_args;
   std::vector<Expr> l0_args;
   std::vector<Expr> mc_args;
-  std::map<Expr, uint32_t> const_args;
-  std::map<Expr, Expr, ExprCmp> father_args_map;
-  std::map<Expr, uint32_t, ExprCmp> arg_align_map;
-  std::map<Expr, Expr, ExprCmp> ori_arg_map;
+  ExprUintMap const_args;
+  ExprExprMap father_args_map;
+  ExprUintMap arg_align_map;
+  ExprExprMap ori_arg_map;
 
   Expr m = CreateExpr("m");
   Expr n = CreateExpr("n");
@@ -111,7 +111,7 @@ TEST_F(TestL0SolverGen, TEST_GEN_SOLVER)
   Expr basen = CreateExpr("basen");
   Expr basek = CreateExpr("basek");
   Expr constbl = CreateExpr("bl");
-  Expr buffer_use = Add(Mul(basem, basek), Mul(basen, basek));
+  Expr buffer_use = ((basem * basek) + (basen * basek));
 
   std::map<HardwareDef, Expr> buffer_use_map;
   buffer_use_map[HardwareDef::L0A] = buffer_use;

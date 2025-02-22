@@ -80,12 +80,12 @@ for aBO
         Store y
 */
 void Add_Layer_Norm_Normal_BeforeAutofuseNewCg(AscGraph &graph, bool bias_broad_cast, bool is_addtional_output, int dtype_index) {
-  auto ONE = CreateExpr(1);
-  auto ZERO = CreateExpr(0);
+  auto ONE = ge::sym::kSymbolOne;
+  auto ZERO = ge::sym::kSymbolZero;
   // 定义轴的大小
-  auto A = ge::expression::Expression::CreateExpression("A");
-  auto R = ge::expression::Expression::CreateExpression("R");
-  auto BL = ge::expression::Expression::CreateExpression(8, "BL");
+  auto A = ge::Symbol("A");
+  auto R = ge::Symbol("R");
+  auto BL = ge::Symbol(8, "BL");
   // 定义轴
   auto a = graph.CreateAxis("A", A);
   auto r = graph.CreateAxis("R", R);
@@ -95,12 +95,14 @@ void Add_Layer_Norm_Normal_BeforeAutofuseNewCg(AscGraph &graph, bool bias_broad_
   auto [aBIO, aBII] = graph.TileSplit(aBI->id, "nii", "nio");  // AbT Abt
   aBI->align = 1;
   aBII->align = 1;
+  /*
   // 是否需要输出x
   if (is_addtional_output) {
     graph.CreateOptionalAtt("additional_output", 1, 1, 1);
   } else {
     graph.CreateOptionalAtt("additional_output", 1, 0, 0);
   }
+  */
   // 创建输入节点
   auto x1 = graph.CreateContiguousData("x1", dtypes[dtype_index], {a, r}, {{0, -2}, {-1}});
   auto x2 = graph.CreateContiguousData("x2", dtypes[dtype_index], {a, r}, {{0, -2}, {-1}});
@@ -112,20 +114,20 @@ void Add_Layer_Norm_Normal_BeforeAutofuseNewCg(AscGraph &graph, bool bias_broad_
   // 构建schedule图
   LOOP(*aBO) {
     LOOP(*aBIO) {
-      auto x1Local = Load("x1Local", x1).TQue(Position::POSITION_VECIN, 1, 1);
-      auto x2Local = Load("x2Local", x2).TQue(Position::POSITION_VECIN, 1, 1);
-      auto biasLocal = Load("biasLocal", bias).TQue(Position::POSITION_VECIN, 1, 1);
+      auto x1Local = Load("x1Local", x1).TQue(Position::kPositionVecIn, 1, 1);
+      auto x2Local = Load("x2Local", x2).TQue(Position::kPositionVecIn, 1, 1);
+      auto biasLocal = Load("biasLocal", bias).TQue(Position::kPositionVecIn, 1, 1);
       auto [mean, xOut, xFp32] = CalcMean("mean", x1Local, x2Local, biasLocal, r.id);
-      mean.TQue(Position::POSITION_VECOUT, 1, 1);
-      xOut.TQue(Position::POSITION_VECOUT, 1, 1);
-      xFp32.TQue(Position::POSITION_VECOUT, 1, 1);
+      mean.TQue(Position::kPositionVecOut, 1, 1);
+      xOut.TQue(Position::kPositionVecOut, 1, 1);
+      xFp32.TQue(Position::kPositionVecOut, 1, 1);
       auto mean_out = Store("mean_out", mean);
       auto [xSubMean, rtsd] = CalcRstd("rstd", xFp32, mean, one);
-      xSubMean.TQue(Position::POSITION_VECOUT, 1, 1);
-      rtsd.TQue(Position::POSITION_VECOUT, 1, 1);
+      xSubMean.TQue(Position::kPositionVecOut, 1, 1);
+      rtsd.TQue(Position::kPositionVecOut, 1, 1);
       auto rstd_out = Store("rstd_out", rtsd);
-      auto betaLocal = Load("betaLocal", beta).TQue(Position::POSITION_VECIN, 1, 1);
-      auto gammaLocal = Load("gammaLocal", gamma).TQue(Position::POSITION_VECIN, 1, 1);
+      auto betaLocal = Load("betaLocal", beta).TQue(Position::kPositionVecIn, 1, 1);
+      auto gammaLocal = Load("gammaLocal", gamma).TQue(Position::kPositionVecIn, 1, 1);
       auto y = CalcY("y", xSubMean, betaLocal, gammaLocal, rtsd).Use(xSubMean);
       auto y_out = Store("y_out", y);
       // 图的输出
@@ -159,11 +161,11 @@ for aBO
         Store y
 */
 void Add_Layer_Norm_Slice_BeforeAutofuseNewCg(AscGraph &graph, bool bias_broad_cast, bool is_addtional_output, int dtype_index) {
-  auto ONE = CreateExpr(1);
-  auto ZERO = CreateExpr(0);
+  auto ONE = ge::sym::kSymbolOne;
+  auto ZERO = ge::sym::kSymbolZero;
   // 定义轴的大小
-  auto A = ge::expression::Expression::CreateExpression("A");
-  auto R = ge::expression::Expression::CreateExpression("R");
+  auto A = ge::Symbol("A");
+  auto R = ge::Symbol("R");
   // 定义轴
   auto a = graph.CreateAxis("A", A);
   auto r = graph.CreateAxis("R", R);
@@ -172,12 +174,14 @@ void Add_Layer_Norm_Slice_BeforeAutofuseNewCg(AscGraph &graph, bool bias_broad_c
   auto [rO, rI] = graph.TileSplit(r.id, "sii", "sio");
   aBI->align = 1;
   rI->align = 16;
+  /*
   // 是否需要输出x
   if (is_addtional_output) {
     graph.CreateOptionalAtt("additional_output", 1, 1, 1);
   } else {
     graph.CreateOptionalAtt("additional_output", 1, 0, 0);
   }
+  */
   auto x1 = graph.CreateContiguousData("x1", dtypes[dtype_index], {a, r}, {{0, -2}, {-1}});
   auto x2 = graph.CreateContiguousData("x2", dtypes[dtype_index], {a, r}, {{0, -2}, {-1}});
   auto gamma = graph.CreateContiguousData("gamma", dtypes[dtype_index], {r});
@@ -193,22 +197,22 @@ void Add_Layer_Norm_Slice_BeforeAutofuseNewCg(AscGraph &graph, bool bias_broad_c
       VectorizedOutTensor gammaLocal({rO->id, rI->id});
       VectorizedOutTensor y({rO->id, rI->id});
       LOOP(*rO) {
-        auto x1Local = Load("x1Local", x1).TQue(Position::POSITION_VECIN, 1, 1);
-        auto x2Local = Load("x2Local", x2).TQue(Position::POSITION_VECIN, 1, 1);
-        auto biasLocal = Load("biasLocal", bias).TQue(Position::POSITION_VECIN, 1, 1);
+        auto x1Local = Load("x1Local", x1).TQue(Position::kPositionVecIn, 1, 1);
+        auto x2Local = Load("x2Local", x2).TQue(Position::kPositionVecIn, 1, 1);
+        auto biasLocal = Load("biasLocal", bias).TQue(Position::kPositionVecIn, 1, 1);
         auto [mean, xOut, xFp32_tmp] = CalcMeanSlice("mean", x1Local, x2Local, biasLocal, rI->id);
         xFp32 = std::move(xFp32_tmp);
-        mean.TQue(Position::POSITION_VECOUT, 1, 1);
-        xOut.TQue(Position::POSITION_VECOUT, 1, 1);
-        static_cast<AscOpOutput>(xFp32).TQue(Position::POSITION_VECOUT, 1, 1);
+        mean.TQue(Position::kPositionVecOut, 1, 1);
+        xOut.TQue(Position::kPositionVecOut, 1, 1);
+        static_cast<AscOpOutput>(xFp32).TQue(Position::kPositionVecOut, 1, 1);
         auto mean_out = Store("mean_out", mean);
         auto [xSubMean_tmp, rtsd] = CalcRstdSlice("rstd", static_cast<AscOpOutput>(xFp32), mean);
         xSubMean = std::move(xSubMean_tmp);
         static_cast<AscOpOutput>(xSubMean).Use(static_cast<AscOpOutput>(xFp32));
-        rtsd.TQue(Position::POSITION_VECOUT, 1, 1);
+        rtsd.TQue(Position::kPositionVecOut, 1, 1);
         auto rstd_out = Store("rstd_out", rtsd);
-        betaLocal = static_cast<AscOpOutput &&>(Load("betaLocal", beta).TQue(Position::POSITION_VECIN, 1, 1));
-        gammaLocal = static_cast<AscOpOutput &&>(Load("gammaLocal", gamma).TQue(Position::POSITION_VECIN, 1, 1));
+        betaLocal = static_cast<AscOpOutput &&>(Load("betaLocal", beta).TQue(Position::kPositionVecIn, 1, 1));
+        gammaLocal = static_cast<AscOpOutput &&>(Load("gammaLocal", gamma).TQue(Position::kPositionVecIn, 1, 1));
         y = static_cast<AscOpOutput &&>(CalcY("y", static_cast<AscOpOutput>(xSubMean),
                                               static_cast<AscOpOutput>(betaLocal), static_cast<AscOpOutput>(gammaLocal),
                                               rtsd)
@@ -246,11 +250,11 @@ for aBO
         Store y
 */
 void Add_Layer_Norm_Welford_BeforeAutofuseNewCg(AscGraph &graph, bool bias_broad_cast, bool is_addtional_output, int dtype_index) {
-  auto ONE = CreateExpr(1);
-  auto ZERO = CreateExpr(0);
+  auto ONE = ge::sym::kSymbolOne;
+  auto ZERO = ge::sym::kSymbolZero;
   // 定义轴的大小
-  auto A = ge::expression::Expression::CreateExpression("A");
-  auto R = ge::expression::Expression::CreateExpression("R");
+  auto A = ge::Symbol("A");
+  auto R = ge::Symbol("R");
   // 定义轴
   auto a = graph.CreateAxis("A", A);
   auto r = graph.CreateAxis("R", R);
@@ -259,12 +263,14 @@ void Add_Layer_Norm_Welford_BeforeAutofuseNewCg(AscGraph &graph, bool bias_broad
   auto [rO, rI] = graph.TileSplit(r.id, "wii", "wio");
   aBI->align = 1;
   rI->align = 1;
+  /*
   // 是否需要输出x
   if (is_addtional_output) {
     graph.CreateOptionalAtt("additional_output", 1, 1, 1);
   } else {
     graph.CreateOptionalAtt("additional_output", 1, 0, 0);
   }
+  */
   auto x1 = graph.CreateContiguousData("x1", dtypes[dtype_index], {a, r}, {{0, -2}, {-1}});
   auto x2 = graph.CreateContiguousData("x2", dtypes[dtype_index], {a, r}, {{0, -2}, {-1}});
   auto gamma = graph.CreateContiguousData("gamma", dtypes[dtype_index], {r});
@@ -276,20 +282,20 @@ void Add_Layer_Norm_Welford_BeforeAutofuseNewCg(AscGraph &graph, bool bias_broad
     VectorizedOutTensor workspace({aBI->id, rO->id, rI->id});
     LOOP(*aBI) {
       LOOP(*rO) {
-        auto x1Local = Load("x1Local", x1).TQue(Position::POSITION_VECIN, 1, 1);
-        auto x2Local = Load("x2Local", x2).TQue(Position::POSITION_VECIN, 1, 1);
-        auto biasLocal = Load("biasLocal", bias).TQue(Position::POSITION_VECIN, 1, 1);
+        auto x1Local = Load("x1Local", x1).TQue(Position::kPositionVecIn, 1, 1);
+        auto x2Local = Load("x2Local", x2).TQue(Position::kPositionVecIn, 1, 1);
+        auto biasLocal = Load("biasLocal", bias).TQue(Position::kPositionVecIn, 1, 1);
         auto [xOut, xFp32, m, v] = VFWelfordPart1Update("part1", x1Local, x2Local, biasLocal);
-        xOut.TQue(Position::POSITION_VECOUT, 1, 1);
-        xFp32.TQue(Position::POSITION_VECOUT, 1, 1);
-        m.TQue(Position::POSITION_VECOUT, 1, 1);
-        v.TQue(Position::POSITION_VECOUT, 1, 1);
+        xOut.TQue(Position::kPositionVecOut, 1, 1);
+        xFp32.TQue(Position::kPositionVecOut, 1, 1);
+        m.TQue(Position::kPositionVecOut, 1, 1);
+        v.TQue(Position::kPositionVecOut, 1, 1);
         auto x_fp32 = WorkspaceWithInput("x_fp32_workspace", Store("x_fp32_out", xFp32));
         workspace = std::move(x_fp32);
 
         auto [mean, rtsd] = VFWelfordPart1Finalize("part1Final", m, v, rI->id, rI->id);
-        mean.TQue(Position::POSITION_VECOUT, 1, 1);
-        rtsd.TQue(Position::POSITION_VECOUT, 1, 1);
+        mean.TQue(Position::kPositionVecOut, 1, 1);
+        rtsd.TQue(Position::kPositionVecOut, 1, 1);
         auto mean_out = Store("mean_out", mean);
         auto rstd_out = Store("rstd_out", rtsd);
         auto x32 = Load("x32", static_cast<AscOpOutput>(workspace)).Use(v);

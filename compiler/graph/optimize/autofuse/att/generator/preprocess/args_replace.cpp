@@ -39,7 +39,7 @@ inline bool IsPowerOfTwo(int32_t n) {
 void ArgsReplacer::GetReplaceResult(ExprExprMap &replaced_vars, ExprExprMap &replacements,
                                     ExprExprMap &new_expr_replacements) {
   for (auto &new_to_ori_expr : new_expr_ori_expr_map_) {
-    if (new_to_ori_expr.first->Str() != new_to_ori_expr.second->Str()) {
+    if (new_to_ori_expr.first != new_to_ori_expr.second) {
       replaced_vars.emplace(new_to_ori_expr.first, new_to_ori_expr.second);
       replacements.emplace(new_to_ori_expr.second, ori_expr_new_expr_map_[new_to_ori_expr.second]);
       new_expr_replacements.emplace(new_to_ori_expr.first, new_expr_replacements_[new_to_ori_expr.first]);
@@ -77,11 +77,11 @@ Expr ArgsReplacer::ReplaceCommonExpr(const Expr &e, uint32_t align,
     new_expr_replacements.emplace(e, e);
     return e;
   }
-  Expr new_epxr = CreateExpr(e->Str() + g_align_delim);
+  Expr new_epxr = CreateExpr((Str(e) + g_align_delim).c_str());
   new_expr_ori_expr_map.emplace(new_epxr, e);
-  auto replace_var = Mul(CreateExpr(align), new_epxr);
-  new_expr_replacements.emplace(new_epxr, Div(e, CreateExpr(align)));
-  new_expr_init_values_.emplace(new_epxr, CreateExpr(1));
+  auto replace_var = ge::sym::Mul(CreateExpr(align), new_epxr);
+  new_expr_replacements.emplace(new_epxr, ge::sym::Div(e, CreateExpr(align)));
+  new_expr_init_values_.emplace(new_epxr, ge::sym::kSymbolOne);
   return replace_var;
 }
 
@@ -133,11 +133,11 @@ bool ArgsReplacer::GetLeafExprs() {
           return false;
         }
         // 对于存在变量整除关系的子节点，变量替换规则为align * 2^new_var
-        Expr new_variable = CreateExpr(factor->Str() + g_pow_base);
-        Expr new_factor_expr = Mul(CreateExpr(factor_align), Pow(CreateExpr(kBaseTwo), new_variable));
-        new_expr_replacements_.emplace(new_variable, Log(Div(factor, CreateExpr(factor_align)),
+        Expr new_variable = CreateExpr((Str(factor) + g_pow_base).c_str());
+        Expr new_factor_expr = ge::sym::Mul(CreateExpr(factor_align), ge::sym::Pow(CreateExpr(kBaseTwo), new_variable));
+        new_expr_replacements_.emplace(new_variable, ge::sym::Log(ge::sym::Div(factor, CreateExpr(factor_align)),
           CreateExpr(kBaseTwo)));
-        new_expr_init_values_.emplace(new_variable, CreateExpr(0));
+        new_expr_init_values_.emplace(new_variable, ge::sym::kSymbolZero);
         new_expr_ori_expr_map_.emplace(new_variable, factor);
         ori_expr_new_expr_map_.emplace(factor, new_factor_expr);
         replaced_expr_queue_.push(factor);
@@ -165,21 +165,21 @@ void ArgsReplacer::GetFactorReplacedVars(const Expr &expr) {
   if (IsAllFactorReplaced(ori_expr_new_expr_map_, expr_factors_map_[expr])) {
     Expr new_align_expr = CreateExpr(vars_infos_.at(expr).align);
     for (auto &factor : expr_factors_map_[expr]) {
-      new_align_expr = Max(new_align_expr, ori_expr_new_expr_map_[factor]);
+      new_align_expr = ge::sym::Max(new_align_expr, ori_expr_new_expr_map_[factor]);
     }
     // root节点，不要求为2的幂次
     Expr new_variable;
     Expr new_expr;
     if (factor_expr_map_.find(expr) == factor_expr_map_.end()) {
-      new_variable = CreateExpr(expr->Str() + g_align_delim);
-      new_expr = Mul(new_align_expr, new_variable);
-      new_expr_replacements_.emplace(new_variable, Div(expr, new_align_expr));
-      new_expr_init_values_.emplace(new_variable, CreateExpr(1));
+      new_variable = CreateExpr((Str(expr) + g_align_delim).c_str());
+      new_expr = ge::sym::Mul(new_align_expr, new_variable);
+      new_expr_replacements_.emplace(new_variable, ge::sym::Div(expr, new_align_expr));
+      new_expr_init_values_.emplace(new_variable, ge::sym::kSymbolOne);
     } else {
-      new_variable = CreateExpr(expr->Str() + g_pow_base);
-      new_expr = Mul(new_align_expr, Pow(CreateExpr(kBaseTwo), new_variable));
-      new_expr_replacements_.emplace(new_variable, Log(Div(expr, new_align_expr), CreateExpr(kBaseTwo)));
-      new_expr_init_values_.emplace(new_variable, CreateExpr(0));
+      new_variable = CreateExpr((Str(expr) + g_pow_base).c_str());
+      new_expr = ge::sym::Mul(new_align_expr, ge::sym::Pow(CreateExpr(kBaseTwo), new_variable));
+      new_expr_replacements_.emplace(new_variable, ge::sym::Log(ge::sym::Div(expr, new_align_expr), CreateExpr(kBaseTwo)));
+      new_expr_init_values_.emplace(new_variable, ge::sym::kSymbolZero);
     }
     new_expr_ori_expr_map_.emplace(new_variable, expr);
     ori_expr_new_expr_map_.emplace(expr, new_expr);

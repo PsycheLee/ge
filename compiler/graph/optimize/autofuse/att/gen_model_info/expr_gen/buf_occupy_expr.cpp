@@ -34,7 +34,7 @@ void BufOccupyExpr::SummaryBufferOccup(std::unordered_map<HardwareDef, Expr> &cu
     current_occup[scope] = new_occup;
   } else {
     auto &a = current_occup[scope];
-    current_occup[scope] = ge::expression::Add(a, new_occup);
+    current_occup[scope] = ge::sym::Add(a, new_occup);
   }
 }
 
@@ -43,17 +43,20 @@ Status BufOccupyExpr::GetCoTensorSizeExpr(const std::vector<std::vector<TensorPt
     Expr total_size;
     for (const auto &tensor : tensors) {
       Expr tensor_size_expr = ArgListManager::GetInstance().GetArgExpr(tensor->name);
-      ATT_CHECK_NOTNULL(tensor_size_expr, "Tensor [%s] has no expr.", tensor->name.c_str());
-      if (total_size != nullptr) {
-        total_size = ge::expression::Add(total_size, tensor_size_expr);
+      if (!IsValid(tensor_size_expr)){
+        ATTLOGE(FAILED, "Tensor [%s] has no expr.", tensor->name.c_str());
+        return FAILED;
+      }
+      if (IsValid(total_size)) {
+        total_size = ge::sym::Add(total_size, tensor_size_expr);
       } else {
         total_size = tensor_size_expr;
       }
     }
-    if (expr == nullptr) {
+    if (!IsValid(expr)) {
       expr = total_size;
     } else {
-      expr = ge::expression::Max(expr, total_size);
+      expr = ge::sym::Max(expr, total_size);
     }
   }
   return SUCCESS;
@@ -74,22 +77,24 @@ Status BufOccupyExpr::GetOccupInContainer(ContainerPtr &container, Expr &contain
     }
     // 对于单个container内的占用，取max
     Expr tensor_size_expr = ArgListManager::GetInstance().GetArgExpr(tensor->name);
-    ATT_CHECK_NOTNULL(tensor_size_expr, "Tensor [%s] has no expr.", tensor->name.c_str());
-    if (container_occup_expr != nullptr) {
-      container_occup_expr = ge::expression::Max(container_occup_expr, tensor_size_expr);
+    if (!IsValid(tensor_size_expr)) {
+      ATTLOGE(FAILED, "Tensor [%s] has no expr.", tensor->name.c_str());
+      return FAILED;
+    }
+    if (IsValid(container_occup_expr)) {
+      container_occup_expr = ge::sym::Max(container_occup_expr, tensor_size_expr);
     } else {
       container_occup_expr = tensor_size_expr;
     }
   }
   // 最大tensor_size * buffer_num
   Expr buffer_num_expr = ArgListManager::GetInstance().GetArgExpr(container->name);
-  if (buffer_num_expr != nullptr) {
-    container_occup_expr = ge::expression::Mul(container_occup_expr, buffer_num_expr);
+  if (IsValid(buffer_num_expr)) {
+    container_occup_expr = ge::sym::Mul(container_occup_expr, buffer_num_expr);
   }
-  ATT_CHECK_NOTNULL(container_occup_expr, "Container [%s] has no expr.", container->name.c_str());
-  ATTLOGD("Get container [%s] occupy : [%s]", container->name.c_str(), container_occup_expr->Str().c_str());
-  if ((container->align != nullptr) && !(container->align->Eq(CreateExpr(1)))) {
-    container_occup_expr = Mul(Ceiling(Div(container_occup_expr, container->align)), container->align);
+  ATTLOGD("Get container [%s] occupy : [%s]", container->name.c_str(), container_occup_expr.Str().get());
+  if (IsValid(container->align) && !(container->align == 1)) {
+    container_occup_expr = ge::sym::Mul(ge::sym::Ceiling(ge::sym::Div(container_occup_expr, container->align)), container->align);
   }
   return SUCCESS;
 }
@@ -102,8 +107,7 @@ Status BufOccupyExpr::GetBufferOccupInContainer(std::unordered_map<HardwareDef, 
     container_exprs[container->name] = container_occup_expr;
     for (const auto &scope : container->buf_location) {
       SummaryBufferOccup(buffer_occup, scope, container_occup_expr);
-      ATT_CHECK_NOTNULL(buffer_occup[scope], "Get scope [%d] occupy faild.", static_cast<int32_t>(scope));
-      ATTLOGD("Get scope [%d] occupy : [%s]", static_cast<int32_t>(scope), buffer_occup[scope]->Str().c_str());
+      ATTLOGD("Get scope [%d] occupy : [%s]", static_cast<int32_t>(scope), buffer_occup[scope].Str().get());
     }
   }
   auto init_buffer_expr = CreateExpr(kKernelInitBufferSize + kDefaultUBAlignSize);
@@ -117,9 +121,9 @@ Status BufOccupyExpr::GetTotalGlobalOccup(Expr &global_occup_expr) {
   Expr container_occup_expr;
   for (auto &container : tuning_space_->global_containers) {
     ATT_CHK_STATUS_RET(GetOccupInContainer(container, container_occup_expr), "Get container occupy failed.");
-    ATTLOGD("Get container [%s] occupy : [%s]", container->name.c_str(), container_occup_expr->Str().c_str());
-    if (global_occup_expr != nullptr) {
-      global_occup_expr = Add(global_occup_expr, container_occup_expr);
+    ATTLOGD("Get container [%s] occupy : [%s]", container->name.c_str(), container_occup_expr.Str().get());
+    if (IsValid(global_occup_expr)) {
+      global_occup_expr = ge::sym::Add(global_occup_expr, container_occup_expr);
     } else {
       global_occup_expr = container_occup_expr;
     }

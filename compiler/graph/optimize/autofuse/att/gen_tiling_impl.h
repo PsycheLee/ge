@@ -18,7 +18,7 @@
 #include <string>
 #include <vector>
 #include <map>
-#include "ascend_ir.h"
+#include "graph/ascend_ir/ascend_ir.h"
 
 namespace att {
 extern "C" {

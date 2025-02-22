@@ -60,7 +60,7 @@ void to_json(nlohmann::json& j, const VarInfo& p) {
 std::string MakeJson(const ExprInfoMap& expr_info_map) {
   nlohmann::json j;
   for (const auto &p : expr_info_map) {
-    j[p.first->Str()] = p.second;
+    j[Str(p.first)] = p.second;
   }
   return j.dump();
 }

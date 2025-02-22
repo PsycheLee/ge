@@ -1,9 +1,8 @@
 #ifndef ADD_LAYER_NORM_H_
 #define ADD_LAYER_NORM_H_
-#include "gen_model_info.h"
 #include "ascir_ops.h"
+#include "gen_model_info.h"
 #include "graph/utils/graph_utils.h"
-
 namespace ge {
 using namespace ascir::cg;
 constexpr int64_t ID_NONE = -1;  // 取多少？
@@ -27,17 +26,20 @@ for aBO
         CalcY
         Store y
 */
+
+
+/*
 void Add_Layer_Norm_Normal_BeforeAutofuseV2(AscGraph &graph, std::vector<std::vector<int64_t>> &ranges) {
-  auto ONE = att::CreateExpr(1);
-  auto ZERO = att::CreateExpr(0);
+  auto ONE = ge::sym::kSymbolOne;
+  auto ZERO = ge::sym::kSymbolZero;
   // 定义轴的大小
-  auto A = ge::expression::Expression::CreateExpression("A");
-  auto R = ge::expression::Expression::CreateExpression("R");
-  auto BL = ge::expression::Expression::CreateExpression(8, "BL");
+  auto A = ge::Symbol("A");
+  auto R = ge::Symbol("R");
+  auto BL = ge::Symbol(8, "BL");
 
   // 定义轴
-  auto a = graph.CreateAxis("A", A, ranges[0][0], ranges[0][1]);
-  auto r = graph.CreateAxis("R", R, ranges[1][0], ranges[1][1]);
+  auto a = graph.CreateAxis("A", A);
+  auto r = graph.CreateAxis("R", R);
   auto bl = graph.CreateAxis("BL", BL);
   auto x1 = Data("x1", graph, ge::DT_FLOAT16, {a.id, r.id}, {A, R}, {R, ONE}, 0, {{0, -2}, {-1}}, ge::FORMAT_ND);
   auto x2 = Data("x2", graph, ge::DT_FLOAT16, {a.id, r.id}, {A, R}, {R, ONE}, 1, {{0, -2}, {-1}}, ge::FORMAT_ND);
@@ -95,6 +97,7 @@ void Add_Layer_Norm_Normal_BeforeAutofuseV2(AscGraph &graph, std::vector<std::ve
     }
   }
 }
+*/
 
 /*
 for aBO
@@ -114,16 +117,18 @@ for aBO
         CalcY
         Store y
 */
+
+/*
 void Add_Layer_Norm_Slice_BeforeAutofuseV2(AscGraph &graph, std::vector<std::vector<int64_t>> &ranges) {
-  auto ONE = att::CreateExpr(1);
-  auto ZERO = att::CreateExpr(0);
+  auto ONE = ge::sym::kSymbolOne;
+  auto ZERO = ge::sym::kSymbolZero;
   // 定义轴的大小
-  auto A = ge::expression::Expression::CreateExpression("A");
-  auto R = ge::expression::Expression::CreateExpression("R");
+  auto A = ge::Symbol("A");
+  auto R = ge::Symbol("R");
 
   // 定义轴
-  auto a = graph.CreateAxis("A", A, ranges[0][0], ranges[0][1]);
-  auto r = graph.CreateAxis("R", R, ranges[1][0], ranges[1][1]);
+  auto a = graph.CreateAxis("A", A);
+  auto r = graph.CreateAxis("R", R);
   auto x1 = Data("x1", graph, ge::DT_FLOAT16, {a.id, r.id}, {A, R}, {R, ONE}, 0, {{0, -2}, {-1}}, ge::FORMAT_ND);
   auto x2 = Data("x2", graph, ge::DT_FLOAT16, {a.id, r.id}, {A, R}, {R, ONE}, 1, {{0, -2}, {-1}}, ge::FORMAT_ND);
   auto bias =
@@ -180,15 +185,15 @@ void Add_Layer_Norm_Slice_BeforeAutofuseV2(AscGraph &graph, std::vector<std::vec
 }
 
 void Add_Layer_Norm_Welford_BeforeAutofuseV2(AscGraph &graph, std::vector<std::vector<int64_t>> &ranges) {
-  auto ONE = att::CreateExpr(1);
-  auto ZERO = att::CreateExpr(0);
+  auto ONE = ge::sym::kSymbolOne;
+  auto ZERO = ge::sym::kSymbolZero;
   // 定义轴的大小
-  auto A = ge::expression::Expression::CreateExpression("A");
-  auto R = ge::expression::Expression::CreateExpression("R");
+  auto A = ge::Symbol("A");
+  auto R = ge::Symbol("R");
 
   // 定义轴
-  auto a = graph.CreateAxis("A", A, ranges[0][0], ranges[0][1]);
-  auto r = graph.CreateAxis("R", R, ranges[1][0], ranges[1][1]);
+  auto a = graph.CreateAxis("A", A);
+  auto r = graph.CreateAxis("R", R);
   auto x1 = Data("x1", graph, ge::DT_FLOAT16, {a.id, r.id}, {A, R}, {R, ONE}, 0, {{0, -2}, {-1}}, ge::FORMAT_ND);
   auto x2 = Data("x2", graph, ge::DT_FLOAT16, {a.id, r.id}, {A, R}, {R, ONE}, 1, {{0, -2}, {-1}}, ge::FORMAT_ND);
   auto bias =
@@ -289,7 +294,7 @@ void Add_Layer_Norm_AfterSchedulerV2(AscGraph &graph) {
   for (auto node : graph.GetAllNodes()) {
     if (node->GetType() == "TbufData" || node->GetType() == "Output" ||
         node->GetType() == "Data") {  // 看原始的切轴后的代码，不是所有的node都需要做更新,例如某些输入输出节点
-      node->outputs[0].vectorized_axis = node->outputs[0U].axis;
+      node->outputs[0].attr.vectorized_axis = node->outputs[0U].attr.axis;
       continue;
     }
     for (auto split_axis : split_axises) {
@@ -304,21 +309,21 @@ void Add_Layer_Norm_AfterSchedulerV2(AscGraph &graph) {
 
   if constexpr (TILING_ENUM == 0) {
     auto betaLocal = graph.FindNode("betaLocal");
-    betaLocal->outputs[0].vectorized_axis =
+    betaLocal->outputs[0].attr.vectorized_axis =
         vectorized_axis_fix;  // 向量轴修正; 通过连边关系和算子的输入输出对应关系，理论上修正可以自动推导
     auto gammaLocal = graph.FindNode("gammaLocal");
-    gammaLocal->outputs[0].vectorized_axis = vectorized_axis_fix;
+    gammaLocal->outputs[0].attr.vectorized_axis = vectorized_axis_fix;
   } else if constexpr (TILING_ENUM == 10) {  // 向量轴修正; 通过连边关系理论上修正可以自动推导
     auto mean = graph.FindNode("mean");
-    mean->outputs[2].vectorized_axis = vectorized_axis_fix;
+    mean->outputs[2].attr.vectorized_axis = vectorized_axis_fix;
     auto rstd = graph.FindNode("rstd");
-    rstd->outputs[0].vectorized_axis = vectorized_axis_fix;
+    rstd->outputs[0].attr.vectorized_axis = vectorized_axis_fix;
     auto betaLocal = graph.FindNode("betaLocal");
-    betaLocal->outputs[0].vectorized_axis = vectorized_axis_fix;
+    betaLocal->outputs[0].attr.vectorized_axis = vectorized_axis_fix;
     auto gammaLocal = graph.FindNode("gammaLocal");
-    gammaLocal->outputs[0].vectorized_axis = vectorized_axis_fix;
+    gammaLocal->outputs[0].attr.vectorized_axis = vectorized_axis_fix;
     auto y = graph.FindNode("y");
-    y->outputs[0].vectorized_axis = vectorized_axis_fix;
+    y->outputs[0].attr.vectorized_axis = vectorized_axis_fix;
   } else if constexpr (TILING_ENUM == 50) {  // 不需要修正
   }
 }
@@ -333,50 +338,50 @@ void Add_Layer_Norm_AfterQueBufAllocV2(AscGraph &graph) {
   for (auto node : graph.GetAllNodes()) {
     if (node->GetType() == "Data" || node->GetType() == "Store") {
       for (auto output : node->outputs()) {
-        output->mem.hardware = ge::MemHardware::MEM_HARDWARE_GM;
-        output->mem.position = ge::Position::POSITION_GM;
+        output.attr.mem.hardware = ge::MemHardware::kMemHardwareGM;
+        output.attr.mem.position = ge::Position::kPositionGM;
       }
     } else if (node->GetType() == "Load") {
       for (auto output : node->outputs()) {
-        output->mem.tensor_id = tensorID++;
-        output->mem.alloc_type = ge::AllocType::ALLOC_TYPE_QUEUE;
-        output->mem.hardware = ge::MemHardware::MEM_HARDWARE_UB;
-        output->mem.position = ge::Position::POSITION_VECIN;
-        output->buf.id = ge::ID_NONE;
-        //        output->que.id = queID++;
-        output->que.depth = 1;
-        output->que.buf_num = 1;
-        output->opt.ref_tensor = ge::ID_NONE;
-        output->opt.merge_scope = ge::ID_NONE;
+        output.attr.mem.tensor_id = tensorID++;
+        output.attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
+        output.attr.mem.hardware = ge::MemHardware::kMemHardwareUB;
+        output.attr.mem.position = ge::Position::kPositionVecIn;
+        output.attr.buf.id = ge::ID_NONE;
+        //        output.attr.que.id = queID++;
+        output.attr.que.depth = 1;
+        output.attr.que.buf_num = 1;
+        output.attr.opt.ref_tensor = ge::ID_NONE;
+        output.attr.opt.merge_scope = ge::ID_NONE;
       }
     } else if (node->GetType() == "TbufData") {
       for (auto output : node->outputs()) {
-        output->mem.tensor_id = tensorID++;
-        output->mem.alloc_type = ge::AllocType::ALLOC_TYPE_BUFFER;
-        output->mem.hardware = ge::MemHardware::MEM_HARDWARE_UB;
-        output->mem.position = ge::Position::POSITION_VECIN;
-        output->buf.id = bufID++;  // tbuf使能，tqueue不使能
-        output->que.id = ge::ID_NONE;
-        output->que.depth = ge::ID_NONE;
-        output->que.buf_num = ge::ID_NONE;
-        output->opt.ref_tensor = ge::ID_NONE;
-        output->opt.merge_scope = ge::ID_NONE;
+        output.attr.mem.tensor_id = tensorID++;
+        output.attr.mem.alloc_type = ge::AllocType::kAllocTypeBuffer;
+        output.attr.mem.hardware = ge::MemHardware::kMemHardwareUB;
+        output.attr.mem.position = ge::Position::kPositionVecIn;
+        output.attr.buf.id = bufID++;  // tbuf使能，tqueue不使能
+        output.attr.que.id = ge::ID_NONE;
+        output.attr.que.depth = ge::ID_NONE;
+        output.attr.que.buf_num = ge::ID_NONE;
+        output.attr.opt.ref_tensor = ge::ID_NONE;
+        output.attr.opt.merge_scope = ge::ID_NONE;
       }
     } else {  // 当前比较粗暴，其他的非图输出节点统一刷一下
       if (node->GetType() == "Output") {
         continue;
       }
       for (auto output : node->outputs()) {
-        output->mem.tensor_id = tensorID++;
-        output->mem.alloc_type = ge::AllocType::ALLOC_TYPE_QUEUE;
-        output->mem.hardware = ge::MemHardware::MEM_HARDWARE_UB;
-        output->mem.position = ge::Position::POSITION_VECOUT;
-        output->buf.id = ge::ID_NONE;
-        //        output->que.id = queID++;
-        output->que.depth = 1;
-        output->que.buf_num = 1;
-        output->opt.ref_tensor = ge::ID_NONE;
-        output->opt.merge_scope = ge::ID_NONE;
+        output.attr.mem.tensor_id = tensorID++;
+        output.attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
+        output.attr.mem.hardware = ge::MemHardware::kMemHardwareUB;
+        output.attr.mem.position = ge::Position::kPositionVecOut;
+        output.attr.buf.id = ge::ID_NONE;
+        //        output.attr.que.id = queID++;
+        output.attr.que.depth = 1;
+        output.attr.que.buf_num = 1;
+        output.attr.opt.ref_tensor = ge::ID_NONE;
+        output.attr.opt.merge_scope = ge::ID_NONE;
       }
     }
   }
@@ -394,24 +399,24 @@ void Add_Layer_Norm_AfterQueBufAllocV2(AscGraph &graph) {
     int xQue = queID++;
     int x32Queue = queID++;
     auto x1Local = graph.FindNode("x1Local");
-    x1Local->outputs[0].que.id = x1Que;
+    x1Local->outputs[0].attr.que.id = x1Que;
     auto x2Local = graph.FindNode("x2Local");
-    x2Local->outputs[0].que.id = x2Que;
+    x2Local->outputs[0].attr.que.id = x2Que;
     auto biasLocal = graph.FindNode("biasLocal");
-    biasLocal->outputs[0].que.id = biasQue;
+    biasLocal->outputs[0].attr.que.id = biasQue;
     auto mean = graph.FindNode("mean");
-    mean->outputs[0].que.id = meanQue;
-    mean->outputs[1].que.id = xQue;
-    mean->outputs[2].que.id = x32Queue;
+    mean->outputs[0].attr.que.id = meanQue;
+    mean->outputs[1].attr.que.id = xQue;
+    mean->outputs[2].attr.que.id = x32Queue;
     auto rstd = graph.FindNode("rstd");
-    rstd->outputs[0].que.id = yQue;
-    rstd->outputs[1].que.id = rstdQue;
+    rstd->outputs[0].attr.que.id = yQue;
+    rstd->outputs[1].attr.que.id = rstdQue;
     auto betaLocal = graph.FindNode("betaLocal");
-    betaLocal->outputs[0].que.id = betaQue;
+    betaLocal->outputs[0].attr.que.id = betaQue;
     auto gammaLocal = graph.FindNode("gammaLocal");
-    gammaLocal->outputs[0].que.id = gammaQue;
+    gammaLocal->outputs[0].attr.que.id = gammaQue;
     auto y = graph.FindNode("y");
-    y->outputs[0].que.id = yQue;
+    y->outputs[0].attr.que.id = yQue;
   } else if constexpr (TILING_ENUM == 10) {
     int x1Que = queID++;
     int x2Que = queID++;
@@ -424,24 +429,24 @@ void Add_Layer_Norm_AfterQueBufAllocV2(AscGraph &graph) {
     int rstdQue = queID++;
 
     auto x1Local = graph.FindNode("x1Local");
-    x1Local->outputs[0].que.id = x1Que;
+    x1Local->outputs[0].attr.que.id = x1Que;
     auto x2Local = graph.FindNode("x2Local");
-    x2Local->outputs[0].que.id = x2Que;
+    x2Local->outputs[0].attr.que.id = x2Que;
     auto biasLocal = graph.FindNode("biasLocal");
-    biasLocal->outputs[0].que.id = biasQue;
+    biasLocal->outputs[0].attr.que.id = biasQue;
     auto mean = graph.FindNode("mean");
-    mean->outputs[0].que.id = meanQue;
-    mean->outputs[1].que.id = xQue;
-    mean->outputs[2].que.id = yQue;
+    mean->outputs[0].attr.que.id = meanQue;
+    mean->outputs[1].attr.que.id = xQue;
+    mean->outputs[2].attr.que.id = yQue;
     auto rstd = graph.FindNode("rstd");
-    rstd->outputs[0].que.id = yQue;
-    rstd->outputs[1].que.id = rstdQue;
+    rstd->outputs[0].attr.que.id = yQue;
+    rstd->outputs[1].attr.que.id = rstdQue;
     auto betaLocal = graph.FindNode("betaLocal");
-    betaLocal->outputs[0].que.id = betaQue;
+    betaLocal->outputs[0].attr.que.id = betaQue;
     auto gammaLocal = graph.FindNode("gammaLocal");
-    gammaLocal->outputs[0].que.id = gammaQue;
+    gammaLocal->outputs[0].attr.que.id = gammaQue;
     auto y = graph.FindNode("y");
-    y->outputs[0].que.id = yQue;
+    y->outputs[0].attr.que.id = yQue;
   } else if constexpr (TILING_ENUM == 50) {
     int x1Que = queID++;
     int x2Que = queID++;
@@ -453,30 +458,30 @@ void Add_Layer_Norm_AfterQueBufAllocV2(AscGraph &graph) {
     int meanQue = queID++;
     int rstdQue = queID++;
     auto x1Local = graph.FindNode("x1Local");
-    x1Local->outputs[0].que.id = x1Que;
+    x1Local->outputs[0].attr.que.id = x1Que;
     auto x2Local = graph.FindNode("x2Local");
-    x2Local->outputs[0].que.id = x2Que;
+    x2Local->outputs[0].attr.que.id = x2Que;
     auto biasLocal = graph.FindNode("biasLocal");
-    biasLocal->outputs[0].que.id = biasQue;
+    biasLocal->outputs[0].attr.que.id = biasQue;
     auto part1 = graph.FindNode("part1");
-    part1->outputs[0].que.id = xQue;
-    part1->outputs[1].que.id = x32Que;
-    part1->outputs[2].que.id = yQue;
-    part1->outputs[3].que.id = vQue;
+    part1->outputs[0].attr.que.id = xQue;
+    part1->outputs[1].attr.que.id = x32Que;
+    part1->outputs[2].attr.que.id = yQue;
+    part1->outputs[3].attr.que.id = vQue;
     auto part1Final = graph.FindNode("part1Final");
-    part1Final->outputs[0].que.id = meanQue;
-    part1Final->outputs[1].que.id = rstdQue;
+    part1Final->outputs[0].attr.que.id = meanQue;
+    part1Final->outputs[1].attr.que.id = rstdQue;
     auto x32 = graph.FindNode("x32");
-    x32->outputs[0].que.id = vQue;
+    x32->outputs[0].attr.que.id = vQue;
     auto betaLocal = graph.FindNode("betaLocal");
-    betaLocal->outputs[0U].que.id = x2Local->outputs[0U].que.id;
+    betaLocal->outputs[0U].attr.que.id = x2Local->outputs[0U].attr.que.id;
     auto gammaLocal = graph.FindNode("gammaLocal");
-    gammaLocal->outputs[0].que.id = biasLocal->outputs[0].que.id;
+    gammaLocal->outputs[0].attr.que.id = biasLocal->outputs[0].attr.que.id;
     auto y = graph.FindNode("y");
-    y->outputs[0].que.id = yQue;
+    y->outputs[0].attr.que.id = yQue;
   }
 }
+*/
 }
 }  // namespace ge
-
 #endif

@@ -17,6 +17,7 @@
 #ifndef ATT_MODEL_INFO_H
 #define ATT_MODEL_INFO_H
 #include <memory>
+#include <map>
 #include "base/base_types.h"
 
 namespace att {

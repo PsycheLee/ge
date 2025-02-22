@@ -30,9 +30,9 @@ struct TensorShapeInfo {
     std::stringstream ss;
     for (size_t i = 0U; i < dims.size(); i++) {
       if (i == (dims.size() - 1U)) {
-        ss << dims[i]->Str();
+        ss << dims[i];
       } else {
-        ss << dims[i]->Str() << ",";
+        ss << dims[i] << ",";
       }
     }
     return ss.str();

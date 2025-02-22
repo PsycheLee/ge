@@ -36,9 +36,9 @@ class TestSchedule : public ::testing::Test {
  * (z0, z1) -> (z0T, z0t, z1T, z1t) -> (z0T, z1T, z0t, z1t) -> (z0Tz1T, z0t, z1t) -> (z0Tz1TB, z0Tz1Tb, z0t, z1t)  
  */
 void OriGraphBasicBlock(ge::AscGraph &graph) {
-  auto ONE = CreateExpr(1);
-  auto s0 = ge::expression::Expression::CreateExpression("s0");
-  auto s1 = ge::expression::Expression::CreateExpression("s1");
+  auto ONE = ge::sym::kSymbolOne;
+  auto s0 = ge::Symbol("s0");
+  auto s1 = ge::Symbol("s1");
   auto z0 = graph.CreateAxis("z0", s0);
   auto z1 = graph.CreateAxis("z1", s1);
   auto axis_list = {z0.id, z1.id};
@@ -82,7 +82,7 @@ void ScheduleBasicBlock(ge::AscGraph &graph) {
   auto [z0Tz1TB, z0Tz1Tb] = graph.BlockSplit(z0Tz1T.id);
 
   auto data = graph.FindNode("data");
-  data->outputs[0].vectorized_axis = {z0, z1};
+  data->outputs[0].attr.vectorized_axis = {z0, z1};
 
   auto load = graph.FindNode("load");
   graph.ApplySplit(load, z1T->id, z1t->id);
@@ -91,7 +91,7 @@ void ScheduleBasicBlock(ge::AscGraph &graph) {
   graph.ApplyMerge(load, z0Tz1T.id);
   graph.ApplySplit(load, z0Tz1TB->id, z0Tz1Tb->id);
   load->attr.sched.loop_axis = z0Tz1Tb->id;
-  load->outputs[0].vectorized_axis = {z0t->id, z1t->id};
+  load->outputs[0].attr.vectorized_axis = {z0t->id, z1t->id};
 
 }
 
@@ -99,21 +99,21 @@ void MemoryAllocBasicBlock(ge::AscGraph &graph) {
   int32_t tensorID = 0;
   int32_t loadBuf = 0;
   auto load = graph.FindNode("load");
-  load->outputs[0].mem.tensor_id = tensorID++;
-  load->outputs[0].mem.alloc_type = ge::AllocType::ALLOC_TYPE_BUFFER;
-  load->outputs[0].mem.hardware = ge::MemHardware::MEM_HARDWARE_UB;
-  load->outputs[0].mem.position = ge::Position::POSITION_VECIN;
-  load->outputs[0].buf.id = loadBuf;
+  load->outputs[0].attr.mem.tensor_id = tensorID++;
+  load->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeBuffer;
+  load->outputs[0].attr.mem.hardware = ge::MemHardware::kMemHardwareUB;
+  load->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
+  load->outputs[0].attr.buf.id = loadBuf;
 }
 
 /**
  * 测试场景2：切reduce轴，reduce结果为一个scalar
  */
 void OriGraphReduceScalar(ge::AscGraph &graph) {
-  auto ONE = CreateExpr(1);
-  auto ZERO = CreateExpr(0);
-  auto s0 = ge::expression::Expression::CreateExpression("s0");
-  auto s1 = ge::expression::Expression::CreateExpression("s1");
+  auto ONE = ge::sym::kSymbolOne;
+  auto ZERO = ge::sym::kSymbolZero;
+  auto s0 = ge::Symbol("s0");
+  auto s1 = ge::Symbol("s1");
   auto z0 = graph.CreateAxis("z0", s0);
   auto z1 = graph.CreateAxis("z1", s1);
   auto axis_list = {z0.id, z1.id};
@@ -162,19 +162,19 @@ void ScheduleReduceScalar(ge::AscGraph &graph) {
   auto [z0B, z0b] = graph.BlockSplit(z0);
 
   auto data = graph.FindNode("data");
-  data->outputs[0].vectorized_axis = {z0, z1};
+  data->outputs[0].attr.vectorized_axis = {z0, z1};
 
   auto load = graph.FindNode("load");
   graph.ApplySplit(load, z1T->id, z1t->id);
   graph.ApplySplit(load, z0B->id, z0b->id);
   load->attr.sched.loop_axis = z1T->id;
-  load->outputs[0].vectorized_axis = {z1t->id};
+  load->outputs[0].attr.vectorized_axis = {z1t->id};
 
   auto reduce_sum = graph.FindNode("reduce_sum");
   graph.ApplySplit(reduce_sum, z1T->id, z1t->id);
   graph.ApplySplit(reduce_sum, z0B->id, z0b->id);
   reduce_sum->attr.sched.loop_axis = z1T->id;
-  reduce_sum->outputs[0].vectorized_axis = {z1t->id};
+  reduce_sum->outputs[0].attr.vectorized_axis = {z1t->id};
 
 }
 
@@ -183,27 +183,27 @@ void MemoryReduceScalar(ge::AscGraph &graph) {
   int32_t loadBuf = 0;
   int32_t reudeBuf = 1;
   auto load = graph.FindNode("load");
-  load->outputs[0].mem.tensor_id = tensorID++;
-  load->outputs[0].mem.alloc_type = ge::AllocType::ALLOC_TYPE_BUFFER;
-  load->outputs[0].mem.hardware = ge::MemHardware::MEM_HARDWARE_UB;
-  load->outputs[0].mem.position = ge::Position::POSITION_VECIN;
-  load->outputs[0].buf.id = loadBuf;
+  load->outputs[0].attr.mem.tensor_id = tensorID++;
+  load->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeBuffer;
+  load->outputs[0].attr.mem.hardware = ge::MemHardware::kMemHardwareUB;
+  load->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
+  load->outputs[0].attr.buf.id = loadBuf;
   auto reduce_sum = graph.FindNode("reduce_sum");
-  reduce_sum->outputs[0].mem.tensor_id = tensorID++;
-  reduce_sum->outputs[0].mem.alloc_type = ge::AllocType::ALLOC_TYPE_BUFFER;
-  reduce_sum->outputs[0].mem.hardware = ge::MemHardware::MEM_HARDWARE_UB;
-  reduce_sum->outputs[0].mem.position = ge::Position::POSITION_VECOUT;
-  reduce_sum->outputs[0].buf.id = reudeBuf;
+  reduce_sum->outputs[0].attr.mem.tensor_id = tensorID++;
+  reduce_sum->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeBuffer;
+  reduce_sum->outputs[0].attr.mem.hardware = ge::MemHardware::kMemHardwareUB;
+  reduce_sum->outputs[0].attr.mem.position = ge::Position::kPositionVecOut;
+  reduce_sum->outputs[0].attr.buf.id = reudeBuf;
 }
 
 /**
  * 测试场景3：broadcast，broadcast轴和普通轴合轴切多核
  */
 void OriGraphBroadcast(ge::AscGraph &graph) {
-  auto ONE = CreateExpr(1);
-  auto ZERO = CreateExpr(0);
-  auto s0 = ge::expression::Expression::CreateExpression("s0");
-  auto s1 = ge::expression::Expression::CreateExpression("s1");
+  auto ONE = ge::sym::kSymbolOne;
+  auto ZERO = ge::sym::kSymbolZero;
+  auto s0 = ge::Symbol("s0");
+  auto s1 = ge::Symbol("s1");
   auto z0 = graph.CreateAxis("z0", s0);
   auto z1 = graph.CreateAxis("z1", s1);
   auto axis_list = {z0.id, z1.id};
@@ -254,21 +254,21 @@ void ScheduleBroadcast(ge::AscGraph &graph) {
   auto [z0z1TB, z0z1Tb] = graph.BlockSplit(z0z1T.id);
 
   auto data = graph.FindNode("data");
-  data->outputs[0].vectorized_axis = {z1};
+  data->outputs[0].attr.vectorized_axis = {z1};
 
   auto load = graph.FindNode("load");
   graph.ApplySplit(load, z1T->id, z1t->id);
   graph.ApplyMerge(load, z0z1T.id);
   graph.ApplySplit(load, z0z1TB->id, z0z1Tb->id);
   load->attr.sched.loop_axis = z0z1Tb->id;
-  load->outputs[0].vectorized_axis = {z1t->id};
+  load->outputs[0].attr.vectorized_axis = {z1t->id};
 
   auto broad = graph.FindNode("broad");
   graph.ApplySplit(broad, z1T->id, z1t->id);
   graph.ApplyMerge(broad, z0z1T.id);
   graph.ApplySplit(broad, z0z1TB->id, z0z1Tb->id);
   broad->attr.sched.loop_axis = z0z1Tb->id;
-  broad->outputs[0].vectorized_axis = {z1t->id};
+  broad->outputs[0].attr.vectorized_axis = {z1t->id};
 
 }
 
@@ -277,17 +277,17 @@ void MemoryBroadcast(ge::AscGraph &graph) {
   int32_t loadBuf = 0;
   int32_t broadBuf = 1;
   auto load = graph.FindNode("load");
-  load->outputs[0].mem.tensor_id = tensorID++;
-  load->outputs[0].mem.alloc_type = ge::AllocType::ALLOC_TYPE_BUFFER;
-  load->outputs[0].mem.hardware = ge::MemHardware::MEM_HARDWARE_UB;
-  load->outputs[0].mem.position = ge::Position::POSITION_VECIN;
-  load->outputs[0].buf.id = loadBuf;
+  load->outputs[0].attr.mem.tensor_id = tensorID++;
+  load->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeBuffer;
+  load->outputs[0].attr.mem.hardware = ge::MemHardware::kMemHardwareUB;
+  load->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
+  load->outputs[0].attr.buf.id = loadBuf;
   auto broad = graph.FindNode("broad");
-  broad->outputs[0].mem.tensor_id = tensorID++;
-  broad->outputs[0].mem.alloc_type = ge::AllocType::ALLOC_TYPE_BUFFER;
-  broad->outputs[0].mem.hardware = ge::MemHardware::MEM_HARDWARE_UB;
-  broad->outputs[0].mem.position = ge::Position::POSITION_VECOUT;
-  broad->outputs[0].buf.id = broadBuf;
+  broad->outputs[0].attr.mem.tensor_id = tensorID++;
+  broad->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeBuffer;
+  broad->outputs[0].attr.mem.hardware = ge::MemHardware::kMemHardwareUB;
+  broad->outputs[0].attr.mem.position = ge::Position::kPositionVecOut;
+  broad->outputs[0].attr.buf.id = broadBuf;
 }
 
 TEST_F(TestSchedule, case0) {

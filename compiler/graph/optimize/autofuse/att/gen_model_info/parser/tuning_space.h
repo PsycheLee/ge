@@ -22,10 +22,11 @@
 #include <memory>
 #include <iostream>
 #include <sstream>
-#include "ascend_ir.h"
 #include "graph/node.h"
 #include "base_types.h"
 #include "model_info.h"
+#include "graph/ascend_ir/ascend_ir.h"
+#include "graph/ascend_ir/ascend_ir_def.h"
 
 namespace att {
 constexpr int32_t kInvalidIndex = -1;
@@ -101,7 +102,7 @@ struct SubAxis {
        << ", is_node_innerest_dim: " << is_node_innerest_dim
        << ", align: " << align
        << ", axis_type: " << AxisType2Str.at(axis_type);
-    ss << ", repeat: " << ((repeat != nullptr) ? repeat->Str() : "");
+    ss << ", repeat: " << ((repeat.IsValid()) ? Str(repeat) : "");
     ss << ", orig_axis_name: ";
     for (const auto &n : orig_axis_name) {
       ss << n << ",";
@@ -158,13 +159,13 @@ struct Tensor {
     std::stringstream ss;
     ss << ", stride: {";
     for (auto &tensor_size : stride) {
-      std::string size = (tensor_size != nullptr) ? tensor_size->Str() : "";
+      std::string size = (tensor_size.IsValid()) ? Str(tensor_size) : "";
       ss << size << ", ";
     }
     ss << "}";
     ss << ", ori_stride: {";
     for (auto &tensor_size : ori_stride) {
-      std::string size = (tensor_size != nullptr) ? tensor_size->Str() : "";
+      std::string size = (tensor_size.IsValid()) ? Str(tensor_size) : "";
       ss << size << ", ";
     }
     ss << "}";
@@ -176,13 +177,13 @@ struct Tensor {
     std::stringstream ss;
     ss << ", repeat: {";
     for (auto &tensor_size : repeat) {
-      std::string size = (tensor_size != nullptr) ? tensor_size->Str() : "";
+      std::string size = (tensor_size.IsValid()) ? Str(tensor_size) : "";
       ss << size << ", ";
     }
     ss << "}";
     ss << ", ori_repeat: {";
     for (auto &tensor_size : ori_repeat) {
-      std::string size = (tensor_size != nullptr) ? tensor_size->Str() : "";
+      std::string size = (tensor_size.IsValid()) ? Str(tensor_size) : "";
       ss << size << ", ";
     }
     ss << "}";

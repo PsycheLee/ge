@@ -36,9 +36,9 @@ TEST(AscirOps_Register, RegOp_WillCreateAscirOpFactory) {
 
 TEST(AscirOps_StartNode, Ok) {
   ge::AscGraph graph("test_graph");
-  auto A = ge::expression::Expression::CreateExpression("A");
-  auto B = ge::expression::Expression::CreateExpression("B");
-  auto C = ge::expression::Expression::CreateExpression("C");
+  auto A = ge::Symbol("A");
+  auto B = ge::Symbol("B");
+  auto C = ge::Symbol("C");
   auto a = graph.CreateAxis("a", A);
   auto b = graph.CreateAxis("b", B);
   auto c = graph.CreateAxis("c", C);
@@ -46,20 +46,20 @@ TEST(AscirOps_StartNode, Ok) {
   auto data = ascir::cg::Data("test_op", graph, ge::DT_FLOAT16,
                               {a.id, b.id, c.id},
                               {A, B, C},
-                              {B*C, C, CreateExpr(1)});
+                              {B*C, C, ge::sym::kSymbolOne});
 
   auto data_ret = graph.FindNode("test_op");
 
-  EXPECT_EQ(data_ret->outputs[0].dtype, ge::DT_FLOAT16);
-  EXPECT_EQ(data_ret->outputs[0].axis[0], a.id);
-  EXPECT_EQ(data_ret->outputs[0].axis[1], b.id);
-  EXPECT_EQ(data_ret->outputs[0].axis[2], c.id);
-  EXPECT_TRUE(*data_ret->outputs[0].repeats[0] == *A);
-  EXPECT_TRUE(*data_ret->outputs[0].repeats[1] == *B);
-  EXPECT_TRUE(*data_ret->outputs[0].repeats[2] == *C);
-  EXPECT_TRUE(*data_ret->outputs[0].strides[0] == *(B*C));
-  EXPECT_TRUE(*data_ret->outputs[0].strides[1] == *C);
-  EXPECT_TRUE(*data_ret->outputs[0].strides[2] == *ge::expression::Expression::CreateExpression(1));
+  EXPECT_EQ(data_ret->outputs[0].attr.dtype, ge::DT_FLOAT16);
+  EXPECT_EQ(data_ret->outputs[0].attr.axis[0], a.id);
+  EXPECT_EQ(data_ret->outputs[0].attr.axis[1], b.id);
+  EXPECT_EQ(data_ret->outputs[0].attr.axis[2], c.id);
+  EXPECT_TRUE(data_ret->outputs[0].attr.repeats[0] == A);
+  EXPECT_TRUE(data_ret->outputs[0].attr.repeats[1] == B);
+  EXPECT_TRUE(data_ret->outputs[0].attr.repeats[2] == C);
+  EXPECT_TRUE(data_ret->outputs[0].attr.strides[0] == (B * C));
+  EXPECT_TRUE(data_ret->outputs[0].attr.strides[1] == C);
+  EXPECT_TRUE(data_ret->outputs[0].attr.strides[2] == ge::Symbol(1));
 }
 
 TEST(AscirOps_StartNode, ConstantOk1) {
@@ -68,8 +68,8 @@ TEST(AscirOps_StartNode, ConstantOk1) {
   c1.dtype = ge::DT_INT64;
 
   auto c1_ret = graph.FindNode("c1");
-  EXPECT_EQ(c1_ret->outputs[0].dtype, ge::DT_INT64);
-  EXPECT_EQ(c1_ret->outputs[0].axis.size(), 0);
+  EXPECT_EQ(c1_ret->outputs[0].attr.dtype, ge::DT_INT64);
+  EXPECT_EQ(c1_ret->outputs[0].attr.axis.size(), 0);
   auto c1_op_desc = ge::OpDescUtils::GetOpDescFromOperator(c1.GetOwnerOp());
   float value;
   ASSERT_FALSE(ge::AttrUtils::GetFloat(c1_op_desc, "value", value));
@@ -111,8 +111,8 @@ TEST(AscirOps_StartNode, ConstantOk2) {
   c1.dtype = ge::DT_FLOAT;
 
   auto c1_ret = graph.FindNode("c1");
-  EXPECT_EQ(c1_ret->outputs[0].dtype, ge::DT_FLOAT);
-  EXPECT_EQ(c1_ret->outputs[0].axis.size(), 0);
+  EXPECT_EQ(c1_ret->outputs[0].attr.dtype, ge::DT_FLOAT);
+  EXPECT_EQ(c1_ret->outputs[0].attr.axis.size(), 0);
   auto c1_op_desc = ge::OpDescUtils::GetOpDescFromOperator(c1.GetOwnerOp());
   float value;
   ASSERT_FALSE(ge::AttrUtils::GetFloat(c1_op_desc, "value", value));
@@ -150,9 +150,9 @@ Nodes:
 
 TEST(AscirOps_ContiguousStartNode, Ok) {
   ge::AscGraph graph("test_graph");
-  auto A = ge::expression::Expression::CreateExpression("A");
-  auto B = ge::expression::Expression::CreateExpression("B");
-  auto C = ge::expression::Expression::CreateExpression("C");
+  auto A = ge::Symbol("A");
+  auto B = ge::Symbol("B");
+  auto C = ge::Symbol("C");
   auto a = graph.CreateAxis("a", A);
   auto b = graph.CreateAxis("b", B);
   auto c = graph.CreateAxis("c", C);
@@ -161,23 +161,23 @@ TEST(AscirOps_ContiguousStartNode, Ok) {
 
   auto data_ret = graph.FindNode("test_op");
 
-  EXPECT_EQ(data_ret->outputs[0].dtype, ge::DT_FLOAT16);
-  EXPECT_EQ(data_ret->outputs[0].axis[0], a.id);
-  EXPECT_EQ(data_ret->outputs[0].axis[1], b.id);
-  EXPECT_EQ(data_ret->outputs[0].axis[2], c.id);
-  EXPECT_TRUE(*data_ret->outputs[0].repeats[0] == *A);
-  EXPECT_TRUE(*data_ret->outputs[0].repeats[1] == *B);
-  EXPECT_TRUE(*data_ret->outputs[0].repeats[2] == *C);
-  EXPECT_TRUE(*data_ret->outputs[0].strides[0] == *(B*C));
-  EXPECT_TRUE(*data_ret->outputs[0].strides[1] == *C);
-  EXPECT_TRUE(*data_ret->outputs[0].strides[2] == *ge::expression::Expression::CreateExpression(1));
+  EXPECT_EQ(data_ret->outputs[0].attr.dtype, ge::DT_FLOAT16);
+  EXPECT_EQ(data_ret->outputs[0].attr.axis[0], a.id);
+  EXPECT_EQ(data_ret->outputs[0].attr.axis[1], b.id);
+  EXPECT_EQ(data_ret->outputs[0].attr.axis[2], c.id);
+  EXPECT_TRUE(data_ret->outputs[0].attr.repeats[0] == A);
+  EXPECT_TRUE(data_ret->outputs[0].attr.repeats[1] == B);
+  EXPECT_TRUE(data_ret->outputs[0].attr.repeats[2] == C);
+  EXPECT_TRUE(data_ret->outputs[0].attr.strides[0] == (B * C));
+  EXPECT_TRUE(data_ret->outputs[0].attr.strides[1] == C);
+  EXPECT_TRUE(data_ret->outputs[0].attr.strides[2] == ge::Symbol(1));
 }
 
 TEST(AscirOps_FlashSoftmaxInferDataType, Ok) {
   ge::AscGraph graph("test_graph");
-  auto A = ge::expression::Expression::CreateExpression("A");
-  auto B = ge::expression::Expression::CreateExpression("B");
-  auto C = ge::expression::Expression::CreateExpression("C");
+  auto A = ge::Symbol("A");
+  auto B = ge::Symbol("B");
+  auto C = ge::Symbol("C");
   auto a = graph.CreateAxis("a", A);
   auto b = graph.CreateAxis("b", B);
   auto c = graph.CreateAxis("c", C);
@@ -189,15 +189,15 @@ TEST(AscirOps_FlashSoftmaxInferDataType, Ok) {
   ascir::cg::FlashSoftmax("fs", data0, data1, data2);
 
   auto fs = graph.FindNode("fs");
-  EXPECT_EQ(fs->outputs[0].dtype, ge::DT_INT32);
-  EXPECT_EQ(fs->outputs[1].dtype, ge::DT_INT32);
-  EXPECT_EQ(fs->outputs[2].dtype, ge::DT_INT32);
+  EXPECT_EQ(fs->outputs[0].attr.dtype, ge::DT_INT32);
+  EXPECT_EQ(fs->outputs[1].attr.dtype, ge::DT_INT32);
+  EXPECT_EQ(fs->outputs[2].attr.dtype, ge::DT_INT32);
 }
 TEST(AscirOps, ExecOrderIncreaseOk) {
   ge::AscGraph graph("test_graph");
-  auto A = ge::expression::Expression::CreateExpression("A");
-  auto B = ge::expression::Expression::CreateExpression("B");
-  auto C = ge::expression::Expression::CreateExpression("C");
+  auto A = ge::Symbol("A");
+  auto B = ge::Symbol("B");
+  auto C = ge::Symbol("C");
   auto a = graph.CreateAxis("a", A);
   auto b = graph.CreateAxis("b", B);
   auto c = graph.CreateAxis("c", C);
@@ -220,9 +220,9 @@ TEST(AscirOps, ExecOrderIncreaseOk) {
 
 TEST(AscirOps_LoadInferView, Ok) {
   ge::AscGraph graph("test_graph");
-  auto A = ge::expression::Expression::CreateExpression("A");
-  auto B = ge::expression::Expression::CreateExpression("B");
-  auto C = ge::expression::Expression::CreateExpression("C");
+  auto A = ge::Symbol("A");
+  auto B = ge::Symbol("B");
+  auto C = ge::Symbol("C");
   auto a = graph.CreateAxis("a", A);
   auto b = graph.CreateAxis("b", B);
   auto c = graph.CreateAxis("c", C);
@@ -233,13 +233,13 @@ TEST(AscirOps_LoadInferView, Ok) {
 
   auto load = graph.FindNode("fs");
   ASSERT_EQ(load->outputs().size(), 1);
-  EXPECT_EQ(load->outputs[0].axis, std::vector<int64_t>({a.id, b.id, c.id}));
-  EXPECT_TRUE(*load->outputs[0].repeats[0] == *A);
-  EXPECT_TRUE(*load->outputs[0].repeats[1] == *B);
-  EXPECT_TRUE(*load->outputs[0].repeats[2] == *C);
-  EXPECT_TRUE(*load->outputs[0].strides[0] == *(B*C));
-  EXPECT_TRUE(*load->outputs[0].strides[1] == *C);
-  EXPECT_TRUE(*load->outputs[0].strides[2] == *CreateExpr(1));
-  EXPECT_EQ(load->outputs[0].dtype, ge::DT_FLOAT16);
+  EXPECT_EQ(load->outputs[0].attr.axis, std::vector<int64_t>({a.id, b.id, c.id}));
+  EXPECT_TRUE(load->outputs[0].attr.repeats[0] == A);
+  EXPECT_TRUE(load->outputs[0].attr.repeats[1] == B);
+  EXPECT_TRUE(load->outputs[0].attr.repeats[2] == C);
+  EXPECT_TRUE(load->outputs[0].attr.strides[0] == (B * C));
+  EXPECT_TRUE(load->outputs[0].attr.strides[1] == C);
+  EXPECT_TRUE(load->outputs[0].attr.strides[2] == ge::sym::kSymbolOne);
+  EXPECT_EQ(load->outputs[0].attr.dtype, ge::DT_FLOAT16);
 }
 };

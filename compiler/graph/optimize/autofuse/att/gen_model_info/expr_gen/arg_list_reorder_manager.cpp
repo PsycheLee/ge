@@ -16,9 +16,6 @@
 
 #include "arg_list_reorder_manager.h"
 namespace att {
-const auto ONE = ge::expression::Expression::CreateExpression(1, "ONE");
-const auto ZERO = ge::expression::Expression::CreateExpression(0, "ZERO");
-
 ArgInfo ArgListReorderManager::CreateArgInfo(const ArgInfoParams &params, uint32_t tensor_idx, uint32_t axis_idx) {
   ArgInfo info;
   info.node_idx = AxesPriorityReg::Instance().GetNodePriority(params.node.node_type);
@@ -203,8 +200,8 @@ uint32_t ArgListReorderManager::AnalyzeAxis(const std::unordered_map<string, vec
   return 0U;
 }
 
-vector<ge::expression::ExpressionPtr> ArgListReorderManager::GetAxisRepeats(const vector<TensorPtr> &tensors, const vector<pair<uint32_t, uint32_t>> &axis_info) {
-  vector<ge::expression::ExpressionPtr> repeats;
+vector<Expr> ArgListReorderManager::GetAxisRepeats(const vector<TensorPtr> &tensors, const vector<pair<uint32_t, uint32_t>> &axis_info) {
+  vector<Expr> repeats;
   for (const auto &axis_info_ : axis_info) {
     auto tensor = tensors[axis_info_.first];
     if (tensor != nullptr) {
@@ -214,8 +211,8 @@ vector<ge::expression::ExpressionPtr> ArgListReorderManager::GetAxisRepeats(cons
   return repeats;
 }
 
-vector<ge::expression::ExpressionPtr> ArgListReorderManager::GetAxisStrides(const vector<TensorPtr> &tensors, const vector<pair<uint32_t, uint32_t>> &axis_info) {
-  vector<ge::expression::ExpressionPtr> strides;
+vector<Expr> ArgListReorderManager::GetAxisStrides(const vector<TensorPtr> &tensors, const vector<pair<uint32_t, uint32_t>> &axis_info) {
+  vector<Expr> strides;
   for (const auto &axis_info_ : axis_info) {
     auto tensor = tensors[axis_info_.first];
     if (tensor != nullptr) {
@@ -225,11 +222,11 @@ vector<ge::expression::ExpressionPtr> ArgListReorderManager::GetAxisStrides(cons
   return strides;
 }
 
-bool ArgListReorderManager::CheckRepeatEquality(const vector<ge::expression::ExpressionPtr>& repeat_input, const vector<ge::expression::ExpressionPtr>& repeat_output) {
+bool ArgListReorderManager::CheckRepeatEquality(const vector<Expr>& repeat_input, const vector<Expr>& repeat_output) {
   if (repeat_input.empty() || repeat_output.empty()) {
     return false;
   }
-  vector<ge::expression::ExpressionPtr> repeat_input_output;
+  vector<Expr> repeat_input_output;
   repeat_input_output.insert(repeat_input_output.end(), repeat_input.begin(), repeat_input.end());
   repeat_input_output.insert(repeat_input_output.end(), repeat_output.begin(), repeat_output.end());
   for (const auto &repeat_ : repeat_input_output) {
@@ -240,28 +237,28 @@ bool ArgListReorderManager::CheckRepeatEquality(const vector<ge::expression::Exp
   return true;
 }
 
-bool ArgListReorderManager::CheckReduceCondition(const vector<ge::expression::ExpressionPtr> &repeat_input, const vector<ge::expression::ExpressionPtr> &stride_input, const vector<ge::expression::ExpressionPtr> &repeat_output, const vector<ge::expression::ExpressionPtr> &stride_output) {
+bool ArgListReorderManager::CheckReduceCondition(const vector<Expr> &repeat_input, const vector<Expr> &stride_input, const vector<Expr> &repeat_output, const vector<Expr> &stride_output) {
   bool flag_repeat_reduce_input = false;
   for (const auto &repeat_input_ : repeat_input) {
-    if (repeat_input_ != ONE) {
+    if (repeat_input_ != ge::sym::kSymbolOne) {
       flag_repeat_reduce_input = true;
     }
   }
   bool flag_repeat_reduce_output = false;
   for (const auto &repeat_output_ : repeat_output) {
-    if (repeat_output_ == ONE) {
+    if (repeat_output_ == ge::sym::kSymbolOne) {
       flag_repeat_reduce_output = true;
     }
   }
   bool flag_stride_reduce_input = false;
   for (const auto &stride_input_ : stride_input) {
-    if (stride_input_ != ZERO) {
+    if (stride_input_ != ge::sym::kSymbolZero) {
       flag_stride_reduce_input = true;
     }
   }
   bool flag_stride_reduce_output = false;
   for (const auto &stride_output_ : stride_output) {
-    if (stride_output_ == ZERO) {
+    if (stride_output_ == ge::sym::kSymbolZero) {
       flag_stride_reduce_output = true;
     }
   }
@@ -272,28 +269,28 @@ bool ArgListReorderManager::CheckReduceCondition(const vector<ge::expression::Ex
   return false;
 }
 
-bool ArgListReorderManager::CheckBroadcastCondition(const vector<ge::expression::ExpressionPtr> &repeat_input, const vector<ge::expression::ExpressionPtr> &stride_input, const vector<ge::expression::ExpressionPtr> &repeat_output, const vector<ge::expression::ExpressionPtr> &stride_output) {
+bool ArgListReorderManager::CheckBroadcastCondition(const vector<Expr> &repeat_input, const vector<Expr> &stride_input, const vector<Expr> &repeat_output, const vector<Expr> &stride_output) {
   bool flag_repeat_broadcast_input = false;
   for (const auto &repeat_input_ : repeat_input) {
-    if (repeat_input_ == ONE) {
+    if (repeat_input_ == ge::sym::kSymbolOne) {
       flag_repeat_broadcast_input = true;
     }
   }
   bool flag_repeat_broadcast_output = false;
   for (const auto &repeat_output_ : repeat_output) {
-    if (repeat_output_ != ONE) {
+    if (repeat_output_ != ge::sym::kSymbolOne) {
       flag_repeat_broadcast_output = true;
     }
   }
   bool flag_stride_broadcast_input = false;
   for (const auto &stride_input_ : stride_input) {
-    if (stride_input_ == ZERO) {
+    if (stride_input_ == ge::sym::kSymbolZero) {
       flag_stride_broadcast_input = true;
     }
   }
   bool flag_stride_broadcast_output = false;
   for (const auto &stride_output_ : stride_output) {
-    if (stride_output_ != ZERO) {
+    if (stride_output_ != ge::sym::kSymbolZero) {
       flag_stride_broadcast_output = true;
     }
   }

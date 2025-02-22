@@ -22,12 +22,12 @@
 
 namespace att {
 inline bool IsInExprInfo(const ExprInfoMap &expr_infos, const Expr &expr) {
-  if (expr == nullptr) {
+  if (!IsValid(expr)) {
     ATTLOGW("Input expr is null.");
     return false;
   }
   if (expr_infos.find(expr) == expr_infos.end()) {
-    ATTLOGW("Expr infos has no var: [%s].", expr->Str().c_str());
+    ATTLOGW("Expr infos has no var: [%s].", expr.Str().get());
     return false;
   }
   return true;

@@ -150,21 +150,18 @@ std::string StrAlign(const std::string &var, const std::string &align) {
 
 Status GetOneParentAxesTilingDataSize(const AttAxis *parent_size, std::string &result) {
   std::unordered_set<std::string> parent_contain_vars;
-  ATT_CHECK_NOTNULL(parent_size->size);
-  ATT_CHECK_NOTNULL(parent_size->size->symbol_expr);
-  ATTLOGD("Parent size expr: %s", parent_size->size->symbol_expr->Str().c_str());
-  for (const auto &primary_arg : parent_size->size->symbol_expr->GetPrimaryArgs()) {
-    ATT_CHECK_NOTNULL(primary_arg, "Axis[%s] parent primary_arg is null", parent_size->name.c_str());
-    if (primary_arg->GetExprType() == ge::expression::EXPR_VARIABLE) {
-      parent_contain_vars.insert(primary_arg->Str());
+  ATTLOGD("Parent size expr: %s", parent_size->size->symbol_expr.Str().get());
+  for (const auto &primary_arg : parent_size->size->symbol_expr.FreeSymbols()) {
+    if (primary_arg.GetExprType() == ge::ExprType::kExprVariable) {
+      parent_contain_vars.insert(Str(primary_arg));
     }
   }
-  std::map<Expr, Expr> var_replacement;
+  std::vector<std::pair<Expr, Expr>> var_replacement;
   for (auto &var : parent_contain_vars) {
     ATTLOGD("contains var: %s", var.c_str());
-    var_replacement.emplace(CreateExpr(var), CreateExpr(kTilingDataPrefix + var + kTilingDataSuffix));
+    var_replacement.emplace_back(std::make_pair(CreateExpr(var.c_str()), CreateExpr((kTilingDataPrefix + var + kTilingDataSuffix).c_str())));
   }
-  result += parent_size->size->symbol_expr->Replace(var_replacement)->Str();
+  result += Str(parent_size->size->symbol_expr.Replace(var_replacement));
   return SUCCESS;
 }
 
@@ -223,7 +220,7 @@ Status AxesTilingDataGen::AddAxesAlignedSize() {
         (axis_size_var->align > kNotAlignedSize)) {
       std::string axis_size_name;
       // axes_aligned_size = (axes_size - 1) / ALIGN_SIZE * ALIGN_SIZE + ALIGN_SIZE, origin axis use SizeVar name
-      const auto align_expr = StrAlign(axis->size->symbol_expr->Str(), std::to_string(axis_size_var->align));
+      const auto align_expr = StrAlign(Str(axis->size->symbol_expr), std::to_string(axis_size_var->align));
       ATT_CHK_STATUS_RET(SetAxisArgExpr(axis->name, {TilingDataType::AXIS_ALIGNED_SIZE,
                                                      GetAxisAlignedSizeName(axis->name), align_expr}),
                          "Set aligned size of axis[%s] failed.", axis->name.c_str());
@@ -246,23 +243,22 @@ Status AxesTilingDataGen::AddAxesTailSizeAndLoopNum() {
     }
     // 轴对应的BaseSize
     const auto axis_base_size = GetArgExpr(axis->name);
-    ATT_CHECK_NOTNULL(axis_base_size, "Get axis[%s] base size failed.", axis->name.c_str());
     // 轴的TailSize = 父轴的BaseSize % 轴的BaseSize
     std::string parent_base_size;
     ATT_CHK_STATUS_RET(GetOneParentAxesTilingDataSize(axis->from_axis[0], parent_base_size),
                        "Get parent size failed of axis[%s]", axis->name.c_str());
-    const auto axis_tail_size = StrCalcTail(parent_base_size, axis_base_size->Str());
+    const auto axis_tail_size = StrCalcTail(parent_base_size, Str(axis_base_size));
     ATT_CHK_STATUS_RET(
         SetAxisArgExpr(axis->name, {TilingDataType::AXIS_TAIL_SIZE, GetAxisTailSizeName(axis->name), axis_tail_size}),
         "Set axis[%s] tail size failed", axis->name.c_str());
     // 轴的LoopNum = Ceil(父轴的BaseSize / 轴的BaseSize) = (父轴的BaseSize + 轴的BaseSize - 1) / 轴的BaseSize
-    const auto axis_loop_num = StrCeilDiv(parent_base_size, axis_base_size->Str());
+    const auto axis_loop_num = StrCeilDiv(parent_base_size, Str(axis_base_size));
     ATT_CHK_STATUS_RET(
         SetAxisArgExpr(axis->name, {TilingDataType::AXIS_LOOP_NUM, GetAxisLoopNumName(axis->name), axis_loop_num}),
         "Set axis[%s] loop num failed", axis->name.c_str());
     ATTLOGD("Add axis[%s] args: tail_size[%s], loop_num[%s], parent_base_size[%s], axis_base_size[%s]",
             axis->name.c_str(), axis_tail_size.c_str(), axis_loop_num.c_str(), parent_base_size.c_str(),
-            axis_base_size->Str().c_str());
+            axis_base_size.Str().get());
   }
   return SUCCESS;
 }
@@ -296,8 +292,7 @@ Status AxesTilingDataGen::AddSplitOuterAxisTailArgs() {
       if (!parent_axis_tail_size.first.empty()) {
         // 轴对应的{外轴}Tail{切分类型}{轴}TailSize = {外轴}TailSize % {轴}BaseSize
         const auto axis_base_size = GetArgExpr(axis->name);
-        ATT_CHECK_NOTNULL(axis_base_size, "Get axis[%s] size failed.", axis->name.c_str());
-        const auto &axis_base_size_str = axis_base_size->Str();
+        const auto &axis_base_size_str = Str(axis_base_size);
         const auto tail_part_tail_size = StrCalcTail(parent_axis_tail_size.first, axis_base_size_str);
         ATT_CHK_STATUS_RET(
             SetAxisArgExpr(axis->name,
@@ -445,7 +440,8 @@ Expr AxesTilingDataGen::GetArgExpr(const std::string &axis_name) const {
       }
     }
   }
-  return nullptr;
+  Expr res;
+  return res;
 }
 
 Status BlockDimTilingDataGen::Init() {
@@ -500,19 +496,19 @@ std::string MemoryTilingDataGen::GenFuncImpl(const std::pair<std::string, Expr> 
   const auto &var_expr = var_name_to_expr.second;
   func_impl += "  void Set" + var_name + "(" + tiling_type + " &tiling_data) {\n";
   std::set<std::string> define_vars;
-  for (const auto &origin_var : var_expr->GetPrimaryArgs()) {
-    if (var_expr == nullptr) {
+  for (const auto &origin_var : var_expr.FreeSymbols()) {
+    if (!IsValid(var_expr)) {
       ATTLOGW("Container[%s] expr does't exist.", var_name.c_str());
       continue;
     }
-    if ((origin_var->GetExprType() == ge::expression::EXPR_CONSTANT) ||
-        (define_vars.find(origin_var->Str()) != define_vars.cend())) {
+    if ((origin_var.IsConstExpr()) ||
+        (define_vars.find(Str(origin_var)) != define_vars.cend())) {
       continue;
     }
-    func_impl += "    const auto " + origin_var->Str() + " = tiling_data.get_" + origin_var->Str() + "();\n";
-    define_vars.insert(origin_var->Str());
+    func_impl += "    const auto " + Str(origin_var) + " = tiling_data.get_" + Str(origin_var) + "();\n";
+    define_vars.insert(Str(origin_var));
   }
-  func_impl += "    tiling_data.set_" + var_name + "(" + var_expr->Str() + ");\n";
+  func_impl += "    tiling_data.set_" + var_name + "(" + Str(var_expr) + ");\n";
   func_impl += "  }\n";
   return func_impl;
 }
@@ -524,11 +520,11 @@ std::string MemoryTilingDataGen::GenFuncInvoke(const std::string &var_name) cons
 Status MemoryTilingDataGen::Init() {
   // OptionParam
   for (const auto &container : model_info_.container_exprs) {
-    SetTilingData(TilingDataType::BUFFER_SIZE, container.first, container.second->Str(), tiling_data_map_);
+    SetTilingData(TilingDataType::BUFFER_SIZE, container.first, Str(container.second), tiling_data_map_);
   }
   std::vector<std::string> tensors_name;
   for (const auto &tensor : model_info_.tensor_exprs) {
-    SetTilingData(TilingDataType::TENSOR_SIZE, tensor.first, tensor.second->Str(), tiling_data_map_);
+    SetTilingData(TilingDataType::TENSOR_SIZE, tensor.first, Str(tensor.second), tiling_data_map_);
   }
   // GMSizeParam
   SetTilingData(TilingDataType::GM_SIZE, kGmSize, "", tiling_data_map_);

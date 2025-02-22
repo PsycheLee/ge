@@ -36,7 +36,6 @@ public:
   // 按照目标名保存表达式
   Status SetArgExpr(const std::string &name, const Expr &expr)
   {
-    ATT_CHECK_NOTNULL(expr, "Expr[%s] is nullptr.", name.c_str());
     if (arg_list_map_.find(name) == arg_list_map_.end()) {
       arg_list_map_[name] = expr;
     }
@@ -55,7 +54,8 @@ public:
     if (arg_list_map_.find(name) != arg_list_map_.end()) {
       return arg_list_map_[name];
     }
-    return nullptr;
+    Expr res;
+    return res;
   }
   
   Expr GetArgExpr(const std::vector<std::string> &names)
@@ -63,9 +63,10 @@ public:
     Expr cur_var = CreateExpr(1U);
     for (auto &name : names) {
       if (arg_list_map_.find(name) == arg_list_map_.end()) {
-        return nullptr;
+        Expr res;
+        return res;
       }
-      cur_var = Mul(arg_list_map_[name], cur_var);
+      cur_var = ge::sym::Mul(arg_list_map_[name], cur_var);
     }
     return cur_var;
   }
@@ -74,7 +75,7 @@ public:
   void GetArgList(std::vector<Expr> &arg_list)
   {
     for (const auto &arg : arg_list_map_) {
-      if(arg.second != nullptr) {
+      if(arg.second.IsValid()) {
         arg_list.emplace_back(arg.second);
       }
     }

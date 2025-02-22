@@ -42,12 +42,12 @@ for aBO
         Store y
 */
 void Add_Layer_Norm_Normal_BeforeAutofuseNewCg(AscGraph &graph, bool bias_broad_cast) {
-  auto ONE = CreateExpr(1);
-  auto ZERO = CreateExpr(0);
+  auto ONE = ge::sym::kSymbolOne;
+  auto ZERO = ge::sym::kSymbolZero;
   // 定义轴的大小
-  auto A = ge::expression::Expression::CreateExpression("A");
-  auto R = ge::expression::Expression::CreateExpression("R");
-  auto BL = ge::expression::Expression::CreateExpression(8, "BL");
+  auto A = ge::Symbol("A");
+  auto R = ge::Symbol("R");
+  auto BL = ge::Symbol(8, "BL");
   // 定义轴
   auto a = graph.CreateAxis("A", A);
   auto r = graph.CreateAxis("R", R);
@@ -115,11 +115,11 @@ for aBO
         Store y
 */
 void Add_Layer_Norm_Slice_BeforeAutofuseNewCg(AscGraph &graph, bool bias_broad_cast) {
-  auto ONE = CreateExpr(1);
-  auto ZERO = CreateExpr(0);
+  auto ONE = ge::sym::kSymbolOne;
+  auto ZERO = ge::sym::kSymbolZero;
   // 定义轴的大小
-  auto A = ge::expression::Expression::CreateExpression("A");
-  auto R = ge::expression::Expression::CreateExpression("R");
+  auto A = ge::Symbol("A");
+  auto R = ge::Symbol("R");
   // 定义轴
   auto a = graph.CreateAxis("A", A);
   auto r = graph.CreateAxis("R", R);
@@ -196,11 +196,11 @@ for aBO
         Store y
 */
 void Add_Layer_Norm_Welford_BeforeAutofuseNewCg(AscGraph &graph, bool bias_broad_cast) {
-  auto ONE = CreateExpr(1);
-  auto ZERO = CreateExpr(0);
+  auto ONE = ge::sym::kSymbolOne;
+  auto ZERO = ge::sym::kSymbolZero;
   // 定义轴的大小
-  auto A = ge::expression::Expression::CreateExpression("A");
-  auto R = ge::expression::Expression::CreateExpression("R");
+  auto A = ge::Symbol("A");
+  auto R = ge::Symbol("R");
   // 定义轴
   auto a = graph.CreateAxis("A", A);
   auto r = graph.CreateAxis("R", R);

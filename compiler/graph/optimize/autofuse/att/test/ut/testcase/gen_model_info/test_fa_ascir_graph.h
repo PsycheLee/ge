@@ -1,7 +1,7 @@
 #ifndef TEST_FA_ASCIR_GRAPH_H_
 #define TEST_FA_ASCIR_GRAPH_H_
 #include "ascir_ops.h"
-#include "ascend_ir.h"
+#include "graph/ascend_ir/ascend_ir.h"
 
 namespace att {
 void FaBeforeAutoFuse(ge::AscGraph &graph);

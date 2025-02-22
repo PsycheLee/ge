@@ -46,16 +46,16 @@ namespace att
 
     void SetSearchArgs(const std::vector<Expr> &search_args);
     void SetSolvedArgs(const std::vector<Expr> &solved_args);
-    void SetConstArgs(const std::map<Expr, uint32_t> &const_args);
-    void SetInputAlign(const std::map<Expr, uint32_t> &input_align);
+    void SetConstArgs(const ExprUintMap &const_args);
+    void SetInputAlign(const ExprUintMap &input_align);
 
     void SetObj(const std::map<PipeType, Expr> &obj);
     void SetBufferCons(const std::map<HardwareDef, Expr> &buffer_cons);
     void SetCutCons(const std::vector<Expr> &cut_cons);
-    void SetExprRelation(const std::map<Expr, Expr> &expr_relation, const std::map<Expr, Expr> &vars_relation);
-    void SetMaxValue(const std::map<Expr, Expr> &max_value);
-    void SetMinValue(const std::map<Expr, Expr> &min_value);
-    void SetInitValue(const std::map<Expr, Expr> &init_value);
+    void SetExprRelation(const ExprExprMap &expr_relation, const ExprExprMap &vars_relation);
+    void SetMaxValue(const ExprExprMap &max_value);
+    void SetMinValue(const ExprExprMap &min_value);
+    void SetInitValue(const ExprExprMap &init_value);
     void SetInputArgs(const std::vector<Expr> &input_args);
     void SetInnestDim(const std::vector<Expr> &innest_dim);
 
@@ -114,12 +114,12 @@ namespace att
     std::vector<Expr> hardware_args_;
     std::vector<bool> innest_dim_;
     std::map<uint64_t, uint32_t> fixed_args_;
-    std::map<Expr, uint32_t> const_args_;
-    std::map<Expr, uint32_t> input_align_;
-    std::map<Expr, Expr> expr_relation_;
-    std::map<Expr, Expr> max_value_;
-    std::map<Expr, Expr> min_value_;
-    std::map<Expr, Expr> init_value_;
+    ExprUintMap const_args_;
+    ExprUintMap input_align_;
+    ExprExprMap expr_relation_;
+    ExprExprMap max_value_;
+    ExprExprMap min_value_;
+    ExprExprMap init_value_;
 
     std::map<std::string, Expr> obj_;
     std::map<std::string, Expr> buffer_cost_;
