@@ -148,8 +148,8 @@ std::string DurationGenCommonCode() {
     "    uint64_t duration = now - call_start_;\n" \
     "    total_count_++;\n" \
     "    total_time_ += duration;\n" \
-    "    if (now > max_time_) max_time_ = now;\n" \
-    "    if (now < min_time_) min_time_ = now;\n" \
+    "    if (now > max_time_) max_time_ = duration;\n" \
+    "    if (now < min_time_) min_time_ = duration;\n" \
     "  }\n" \
     "\n" \
     "  void Print() {\n" \
@@ -157,7 +157,7 @@ std::string DurationGenCommonCode() {
     "    OP_EVENT(OP_NAME, \"Duration record: name[%s], total_count[%lu], total_time[%lu], " \
     "max_time[%lu], min_time[%lu], average_time[%lu].\",\n" \
     "      name_.c_str(), total_count_, total_time_, max_time_, min_time_,\n" \
-    "      static_cast<uint64_t>(total_count_ / total_count_));\n" \
+    "      static_cast<uint64_t>(total_time_ / total_count_));\n" \
     "  } \n" \
     "\n" \
     "  void Clear() {\n" \
