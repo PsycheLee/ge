@@ -333,8 +333,7 @@ graphStatus DefaultSubgraphBuilder::MakeDataNode(const size_t parent_node_index,
                  data_op->GetName().c_str());
   // add new data node to subgraph
   data_node = subgraph_->AddNode(data_op);
-  GE_ASSERT_NOTNULL(data_node, "[Add][Node] %s to subgraph:%s failed.", data_node->GetName().c_str(),
-                    subgraph_->GetName().c_str());
+  GE_ASSERT_NOTNULL(data_node, "[Add][Node] to subgraph:%s failed.", subgraph_->GetName().c_str());
   GE_ASSERT_GRAPH_SUCCESS(data_node->SetOwnerComputeGraph(subgraph_), "[Set][OwnerGraph] %s of data node:%s failed.",
                           subgraph_->GetName().c_str(), data_node->GetName().c_str());
   return GRAPH_SUCCESS;
