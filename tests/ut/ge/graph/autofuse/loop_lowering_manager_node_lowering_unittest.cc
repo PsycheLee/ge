@@ -1,0 +1,537 @@
+
+/* Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ * ===================================================================================================================*/
+#include "graph/ascend_ir/ascend_ir.h"
+#include "graph/attribute_group/attr_group_symbolic_desc.h"
+#include "graph/debug/ge_attr_define.h"
+#include "graph/debug/ge_op_types.h"
+#include "eager_style_graph_builder/all_ops_cpp.h"
+#include "eager_style_graph_builder/esb_graph.h"
+#include "eager_style_graph_builder/compliant_op_desc_builder.h"
+#include "graph/utils/graph_utils_ex.h"
+#include "compiler/graph/optimize/autofuse/lowering/loop_api.h"
+#include "compiler/graph/optimize/autofuse/lowering/lowerings.h"
+
+#include <gtest/gtest.h>
+
+#include <utility>
+using namespace std;
+using namespace testing;
+
+namespace ge {
+
+class LoopNodeLoweringUT : public testing::Test {
+ public:
+ protected:
+  void SetUp() override {
+    es_graph_ = std::unique_ptr<es::Graph>(new es::Graph("Hi Lowering graph"));
+  }
+  void TearDown() override {}
+  std::unique_ptr<es::Graph> es_graph_;
+};
+
+TEST_F(LoopNodeLoweringUT, In2Out1Lowering) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
+    data0.SetSymbolShape({"s0", "s1", "s2"});
+    data1.SetSymbolShape({"s0", "s1", "s2"});
+    auto add = es::Add(data0, data1);
+    add.SetSymbolShape({"s0", "s1", "s2"});
+    es_graph_->SetOutput(add, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto add = cg->FindNode("Add_0");
+  ASSERT_NE(add, nullptr);
+
+  ASSERT_EQ(LoweringManager::Lowering(add), GRAPH_SUCCESS);
+  auto kernel = ge::loop::GetKernelBox(add->GetOutDataAnchor(0));
+  ASSERT_FALSE(kernel.IsExternKernel());
+  EXPECT_EQ(kernel.Readable(),
+            "tmp0 = ops.Load(\"data0:0\")\n"
+            "tmp1 = ops.Load(\"data1:0\")\n"
+            "tmp2 = ops.Add(tmp0, tmp1)\n"
+            "tmp3 = ops.Store(\"Add_0:0\", tmp2)\n");
+}
+
+TEST_F(LoopNodeLoweringUT, In2Out1WithBroadcastCase1Lowering) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
+    data0.SetSymbolShape({"s0", "1"});
+    data1.SetSymbolShape({"s0", "s1"});
+    auto add = es::Add(data0, data1);
+    add.SetSymbolShape({"s0", "s1"});
+    es_graph_->SetOutput(add, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto add = cg->FindNode("Add_0");
+  ASSERT_NE(add, nullptr);
+
+  ASSERT_EQ(LoweringManager::Lowering(add), GRAPH_SUCCESS);
+  auto kernel = ge::loop::GetKernelBox(add->GetOutDataAnchor(0));
+  ASSERT_FALSE(kernel.IsExternKernel());
+  EXPECT_EQ(kernel.Readable(),
+            "tmp0 = ops.Load(\"data0:0\")\n"
+            "tmp1 = ops.Broadcast(tmp0, \"[d0, 1]->[d0, d1]\")\n"
+            "tmp2 = ops.Load(\"data1:0\")\n"
+            "tmp3 = ops.Add(tmp1, tmp2)\n"
+            "tmp4 = ops.Store(\"Add_0:0\", tmp3)\n");
+}
+
+TEST_F(LoopNodeLoweringUT, In2Out1WithBroadcastCase2Lowering) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
+    data0.SetSymbolShape({"1", "1"});
+    data1.SetSymbolShape({"s0", "s1"});
+    auto add = es::Add(data0, data1);
+    add.SetSymbolShape({"s0", "s1"});
+    es_graph_->SetOutput(add, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto add = cg->FindNode("Add_0");
+  ASSERT_NE(add, nullptr);
+
+  ASSERT_EQ(LoweringManager::Lowering(add), GRAPH_SUCCESS);
+  auto kernel = ge::loop::GetKernelBox(add->GetOutDataAnchor(0));
+  ASSERT_FALSE(kernel.IsExternKernel());
+  EXPECT_EQ(kernel.Readable(),
+            "tmp0 = ops.Load(\"data0:0\")\n"
+            "tmp1 = ops.Broadcast(tmp0, \"[1, 1]->[d0, d1]\")\n"
+            "tmp2 = ops.Load(\"data1:0\")\n"
+            "tmp3 = ops.Add(tmp1, tmp2)\n"
+            "tmp4 = ops.Store(\"Add_0:0\", tmp3)\n");
+}
+
+TEST_F(LoopNodeLoweringUT, In2Out1WithBroadcastCase3Lowering) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
+    data0.SetSymbolShape({"s0", "1"});
+    data1.SetSymbolShape({"1", "s1"});
+    auto add = es::Add(data0, data1);
+    add.SetSymbolShape({"s0", "s1"});
+    es_graph_->SetOutput(add, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto add = cg->FindNode("Add_0");
+  ASSERT_NE(add, nullptr);
+
+  ASSERT_EQ(LoweringManager::Lowering(add), GRAPH_SUCCESS);
+  auto kernel = ge::loop::GetKernelBox(add->GetOutDataAnchor(0));
+  ASSERT_FALSE(kernel.IsExternKernel());
+  EXPECT_EQ(kernel.Readable(),
+            "tmp0 = ops.Load(\"data0:0\")\n"
+            "tmp1 = ops.Broadcast(tmp0, \"[d0, 1]->[d0, d1]\")\n"
+            "tmp2 = ops.Load(\"data1:0\")\n"
+            "tmp3 = ops.Broadcast(tmp2, \"[1, d1]->[d0, d1]\")\n"
+            "tmp4 = ops.Add(tmp1, tmp3)\n"
+            "tmp5 = ops.Store(\"Add_0:0\", tmp4)\n");
+}
+
+TEST_F(LoopNodeLoweringUT, In2Out1WithBroadcastCase4Lowering) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
+    data0.SetSymbolShape({"s1"});
+    data1.SetSymbolShape({"s0", "s1"});
+    auto add = es::Add(data0, data1);
+    add.SetSymbolShape({"s0", "s1"});
+    es_graph_->SetOutput(add, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto add = cg->FindNode("Add_0");
+  ASSERT_NE(add, nullptr);
+
+  ASSERT_EQ(LoweringManager::Lowering(add), GRAPH_SUCCESS);
+  auto kernel = ge::loop::GetKernelBox(add->GetOutDataAnchor(0));
+  ASSERT_FALSE(kernel.IsExternKernel());
+  EXPECT_EQ(kernel.Readable(),
+            "tmp0 = ops.Load(\"data0:0\")\n"
+            "tmp1 = ops.Broadcast(tmp0, \"[d1]->[d0, d1]\")\n"
+            "tmp2 = ops.Load(\"data1:0\")\n"
+            "tmp3 = ops.Add(tmp1, tmp2)\n"
+            "tmp4 = ops.Store(\"Add_0:0\", tmp3)\n");
+}
+
+TEST_F(LoopNodeLoweringUT, In2Out1WithBroadcastCase5Lowering) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
+    data0.SetSymbolShape({"1"});
+    data1.SetSymbolShape({"s0", "s1"});
+    auto add = es::Add(data0, data1);
+    add.SetSymbolShape({"s0", "s1"});
+    es_graph_->SetOutput(add, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto add = cg->FindNode("Add_0");
+  ASSERT_NE(add, nullptr);
+
+  ASSERT_EQ(LoweringManager::Lowering(add), GRAPH_SUCCESS);
+  auto kernel = ge::loop::GetKernelBox(add->GetOutDataAnchor(0));
+  ASSERT_FALSE(kernel.IsExternKernel());
+  EXPECT_EQ(kernel.Readable(),
+            "tmp0 = ops.Load(\"data0:0\")\n"
+            "tmp1 = ops.Broadcast(tmp0, \"[1]->[d0, d1]\")\n"
+            "tmp2 = ops.Load(\"data1:0\")\n"
+            "tmp3 = ops.Add(tmp1, tmp2)\n"
+            "tmp4 = ops.Store(\"Add_0:0\", tmp3)\n");
+}
+
+TEST_F(LoopNodeLoweringUT, In1Out1Lowering) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s0", "s1", "s2"});
+    auto exp = es::Exp(data0);
+    exp.SetSymbolShape({"s0", "s1", "s2"});
+    es_graph_->SetOutput(exp, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto exp = cg->FindNode("Exp_0");
+  ASSERT_NE(exp, nullptr);
+
+  ASSERT_EQ(LoweringManager::Lowering(exp), GRAPH_SUCCESS);
+  auto kernel = ge::loop::GetKernelBox(exp->GetOutDataAnchor(0));
+  ASSERT_FALSE(kernel.IsExternKernel());
+  EXPECT_EQ(kernel.Readable(),
+            "tmp0 = ops.Load(\"data0:0\")\n"
+            "tmp1 = ops.Exp(tmp0)\n"
+            "tmp2 = ops.Store(\"Exp_0:0\", tmp1)\n");
+}
+
+TEST_F(LoopNodeLoweringUT, PointwiseFusion) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s0", "s1", "s2"});
+    auto exp = es::Exp(data0);
+    exp.SetSymbolShape({"s0", "s1", "s2"});
+    auto abs = es::Abs(exp);
+    abs.SetSymbolShape({"s0", "s1", "s2"});
+    es_graph_->SetOutput(abs, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+
+  auto exp = cg->FindNode("Exp_0");
+  ASSERT_NE(exp, nullptr);
+  auto abs = cg->FindNode("Abs_1");
+  ASSERT_NE(abs, nullptr);
+
+  for (auto &node : cg->GetAllNodes()) {
+    ASSERT_EQ(LoweringManager::Lowering(node), GRAPH_SUCCESS);
+  }
+  auto kernel_exp = ge::loop::GetKernelBox(exp->GetOutDataAnchor(0));
+  ASSERT_TRUE(!kernel_exp.IsExternKernel());
+  EXPECT_EQ(kernel_exp.Readable(),
+            "tmp0 = ops.Load(\"data0:0\")\n"
+            "tmp1 = ops.Exp(tmp0)\n"
+            "tmp2 = ops.Store(\"Exp_0:0\", tmp1)\n");
+
+  auto kernel_abs = ge::loop::GetKernelBox(abs->GetOutDataAnchor(0));
+  ASSERT_TRUE(!kernel_abs.IsExternKernel());
+  EXPECT_EQ(kernel_abs.Readable(),
+            "tmp0 = ops.Load(\"data0:0\")\n"
+            "tmp1 = ops.Exp(tmp0)\n"
+            "tmp2 = ops.Store(\"Exp_0:0\", tmp1)\n"
+            "tmp3 = ops.Abs(tmp2)\n"
+            "tmp4 = ops.Store(\"Abs_1:0\", tmp3)\n");
+}
+
+TEST_F(LoopNodeLoweringUT, In1PointwiseFuseion2useOf1) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s0", "s1", "s2"});
+    auto exp = es::Exp(data0);
+    exp.SetSymbolShape({"s0", "s1", "s2"});
+    auto abs1 = es::Abs(exp);
+    abs1.SetSymbolShape({"s0", "s1", "s2"});
+    auto abs2 = es::Abs(exp);
+    abs2.SetSymbolShape({"s0", "s1", "s2"});
+    es_graph_->SetOutput(abs1, 0);
+    es_graph_->SetOutput(abs2, 1);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+
+  auto exp = cg->FindNode("Exp_0");
+  ASSERT_NE(exp, nullptr);
+  auto abs1 = cg->FindNode("Abs_1");
+  ASSERT_NE(abs1, nullptr);
+  auto abs2 = cg->FindNode("Abs_2");
+  ASSERT_NE(abs2, nullptr);
+
+  for (auto &node : cg->GetAllNodes()) {
+    ASSERT_EQ(LoweringManager::Lowering(node), GRAPH_SUCCESS);
+  }
+  auto kernel_abs1 = ge::loop::GetKernelBox(abs1->GetOutDataAnchor(0));
+  ASSERT_TRUE(!kernel_abs1.IsExternKernel());
+  EXPECT_EQ(kernel_abs1.Readable(),
+            "tmp0 = ops.Load(\"data0:0\")\n"
+            "tmp1 = ops.Exp(tmp0)\n"
+            "tmp2 = ops.Store(\"Exp_0:0\", tmp1)\n"
+            "tmp3 = ops.Abs(tmp2)\n"
+            "tmp4 = ops.Store(\"Abs_1:0\", tmp3)\n");
+  auto kernel_abs2 = ge::loop::GetKernelBox(abs2->GetOutDataAnchor(0));
+  ASSERT_TRUE(!kernel_abs2.IsExternKernel());
+  EXPECT_EQ(kernel_abs2.Readable(),
+            "tmp0 = ops.Load(\"data0:0\")\n"
+            "tmp1 = ops.Exp(tmp0)\n"
+            "tmp2 = ops.Store(\"Exp_0:0\", tmp1)\n"
+            "tmp3 = ops.Abs(tmp2)\n"
+            "tmp4 = ops.Store(\"Abs_2:0\", tmp3)\n");
+}
+
+TEST_F(LoopNodeLoweringUT, In2PointwiseFuseion2useOf1) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s0", "s1", "s2"});
+    auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
+    data1.SetSymbolShape({"s0", "s1", "s2"});
+    auto data2 = es_graph_->CreateInput(2, "data2", nullptr);
+    data2.SetSymbolShape({"s0", "s1", "s2"});
+    auto add = es::Add(data0, data1);
+    add.SetSymbolShape({"s0", "s1", "s2"});
+    auto div = es::Div(add, data2);
+    div.SetSymbolShape({"s0", "s1", "s2"});
+    es_graph_->SetOutput(div, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+
+  auto div = cg->FindNode("Div_1");
+  ASSERT_NE(div, nullptr);
+
+  for (auto &node : cg->GetAllNodes()) {
+    ASSERT_EQ(LoweringManager::Lowering(node), GRAPH_SUCCESS);
+  }
+  auto kernel_div = ge::loop::GetKernelBox(div->GetOutDataAnchor(0));
+  ASSERT_TRUE(!kernel_div.IsExternKernel());
+  EXPECT_EQ(kernel_div.Readable(),
+            "tmp0 = ops.Load(\"data0:0\")\n"
+            "tmp1 = ops.Load(\"data1:0\")\n"
+            "tmp2 = ops.Add(tmp0, tmp1)\n"
+            "tmp3 = ops.Store(\"Add_0:0\", tmp2)\n"
+            "tmp4 = ops.Load(\"data2:0\")\n"
+            "tmp5 = ops.Div(tmp3, tmp4)\n"
+            "tmp6 = ops.Store(\"Div_1:0\", tmp5)\n");
+}
+
+TEST_F(LoopNodeLoweringUT, In1And2PointwiseAnd2use1ComplexLowering) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s0", "s1", "s2"});
+    auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
+    data1.SetSymbolShape({"s0", "s1", "s2"});
+    auto data2 = es_graph_->CreateInput(2, "data2", nullptr);
+    data2.SetSymbolShape({"s0", "s1", "s2"});
+    auto add = es::Add(data0, data1);
+    add.SetSymbolShape({"s0", "s1", "s2"});
+    auto div = es::Div(add, data2);
+    div.SetSymbolShape({"s0", "s1", "s2"});
+    auto exp = es::Exp(div);
+    exp.SetSymbolShape({"s0", "s1", "s2"});
+    auto abs = es::Abs(div);
+    abs.SetSymbolShape({"s0", "s1", "s2"});
+    es_graph_->SetOutput(exp, 0);
+    es_graph_->SetOutput(abs, 1);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+
+  auto exp = cg->FindNode("Exp_2");
+  ASSERT_NE(exp, nullptr);
+  auto abs = cg->FindNode("Abs_3");
+  ASSERT_NE(abs, nullptr);
+
+  for (auto &node : cg->GetAllNodes()) {
+    ASSERT_EQ(LoweringManager::Lowering(node), GRAPH_SUCCESS);
+  }
+  auto kernel_exp = ge::loop::GetKernelBox(exp->GetOutDataAnchor(0));
+  ASSERT_TRUE(!kernel_exp.IsExternKernel());
+  EXPECT_EQ(kernel_exp.Readable(),
+            "tmp0 = ops.Load(\"data0:0\")\n"
+            "tmp1 = ops.Load(\"data1:0\")\n"
+            "tmp2 = ops.Add(tmp0, tmp1)\n"
+            "tmp3 = ops.Store(\"Add_0:0\", tmp2)\n"
+            "tmp4 = ops.Load(\"data2:0\")\n"
+            "tmp5 = ops.Div(tmp3, tmp4)\n"
+            "tmp6 = ops.Store(\"Div_1:0\", tmp5)\n"
+            "tmp7 = ops.Exp(tmp6)\n"
+            "tmp8 = ops.Store(\"Exp_2:0\", tmp7)\n");
+
+  auto kernel_abs = ge::loop::GetKernelBox(abs->GetOutDataAnchor(0));
+  ASSERT_TRUE(!kernel_abs.IsExternKernel());
+  EXPECT_EQ(kernel_abs.Readable(),
+            "tmp0 = ops.Load(\"data0:0\")\n"
+            "tmp1 = ops.Load(\"data1:0\")\n"
+            "tmp2 = ops.Add(tmp0, tmp1)\n"
+            "tmp3 = ops.Store(\"Add_0:0\", tmp2)\n"
+            "tmp4 = ops.Load(\"data2:0\")\n"
+            "tmp5 = ops.Div(tmp3, tmp4)\n"
+            "tmp6 = ops.Store(\"Div_1:0\", tmp5)\n"
+            "tmp7 = ops.Abs(tmp6)\n"
+            "tmp8 = ops.Store(\"Abs_3:0\", tmp7)\n");
+}
+
+TEST_F(LoopNodeLoweringUT, LoweringReduceSumD) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s0", "s1", "s2"});
+    auto reduce = es::ReduceSumD(data0, {1}, false);
+    reduce.SetSymbolShape({"s0", "s2"});
+    es_graph_->SetOutput(reduce, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto reduce = cg->FindNode("ReduceSumD_0");
+  ASSERT_NE(reduce, nullptr);
+
+  for (auto &node : cg->GetAllNodes()) {
+    ASSERT_EQ(LoweringManager::Lowering(node), GRAPH_SUCCESS);
+  }
+
+  auto kernel = ge::loop::GetKernelBox(reduce->GetOutDataAnchor(0));
+  ASSERT_FALSE(kernel.IsExternKernel());
+  EXPECT_EQ(kernel.Readable(),
+            "tmp0 = ops.Load(\"data0:0\")\n"
+            "tmp1 = ops.StoreReduction(\"ReduceSumD_0:0\", ops.Sum(tmp0, \"[d0, d1, d2]->[d0, d2]\"))\n");
+}
+
+template <typename T>
+es::Tensor CreateConst(es::Graph &graph, ge::DataType dtype, const std::vector<int64_t> &dims, std::vector<T> value) {
+  auto result = es::FileConstant(graph, dims, dtype);
+  GeTensorDesc desc(GeShape(dims), ge::FORMAT_ND, dtype);
+  GeTensorPtr tensor =
+      std::make_shared<GeTensor>(desc, reinterpret_cast<uint8_t *>(value.data()), sizeof(T) * value.size());
+  AttrUtils::SetTensor(result.GetEsbTensor()->GetProducer()->GetOpDesc(), "value", tensor);
+  result.GetEsbTensor()->GetProducer()->GetOpDesc()->SetType(ge::CONSTANT);
+  return result;
+}
+
+TEST_F(LoopNodeLoweringUT, LoweringReduceSumInt32) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s0", "s1", "s2"});
+    auto axis = CreateConst(*es_graph_, ge::DT_INT32, {1}, std::vector<int32_t>{1});
+    auto reduce = es::ReduceSum(data0, axis, false);
+    reduce.SetSymbolShape({"s0", "s2"});
+    es_graph_->SetOutput(reduce, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto reduce = cg->FindNode("ReduceSum_1");
+  ASSERT_NE(reduce, nullptr);
+
+  for (auto &node : cg->GetAllNodes()) {
+    ASSERT_EQ(LoweringManager::Lowering(node), GRAPH_SUCCESS);
+  }
+
+  auto kernel = ge::loop::GetKernelBox(reduce->GetOutDataAnchor(0));
+  ASSERT_FALSE(kernel.IsExternKernel());
+  EXPECT_EQ(kernel.Readable(),
+            "tmp0 = ops.Load(\"data0:0\")\n"
+            "tmp1 = ops.StoreReduction(\"ReduceSum_1:0\", ops.Sum(tmp0, \"[d0, d1, d2]->[d0, d2]\"))\n");
+}
+
+TEST_F(LoopNodeLoweringUT, LoweringReduceSumInt64) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s0", "s1", "s2"});
+    auto axis = CreateConst(*es_graph_, ge::DT_INT64, {1}, std::vector<int64_t>{1});
+    auto reduce = es::ReduceSum(data0, axis, false);
+    reduce.SetSymbolShape({"s0", "s2"});
+    es_graph_->SetOutput(reduce, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto reduce = cg->FindNode("ReduceSum_1");
+  ASSERT_NE(reduce, nullptr);
+
+  for (auto &node : cg->GetAllNodes()) {
+    ASSERT_EQ(LoweringManager::Lowering(node), GRAPH_SUCCESS);
+  }
+
+  auto kernel = ge::loop::GetKernelBox(reduce->GetOutDataAnchor(0));
+  ASSERT_FALSE(kernel.IsExternKernel());
+  EXPECT_EQ(kernel.Readable(),
+            "tmp0 = ops.Load(\"data0:0\")\n"
+            "tmp1 = ops.StoreReduction(\"ReduceSum_1:0\", ops.Sum(tmp0, \"[d0, d1, d2]->[d0, d2]\"))\n");
+}
+
+TEST_F(LoopNodeLoweringUT, LoweringReduceSumUnsupportedDtype) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s0", "s1", "s2"});
+    auto axis = CreateConst(*es_graph_, ge::DT_FLOAT, {1}, std::vector<float>{1});
+    auto reduce = es::ReduceSum(data0, axis, false);
+    reduce.SetSymbolShape({"s0", "s2"});
+    es_graph_->SetOutput(reduce, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto reduce = cg->FindNode("ReduceSum_1");
+  ASSERT_NE(reduce, nullptr);
+
+  for (auto &node : cg->GetAllNodes()) {
+    if (node->GetType() == "ReduceSum") {
+      ASSERT_NE(LoweringManager::Lowering(node), GRAPH_SUCCESS);
+    } else {
+      ASSERT_EQ(LoweringManager::Lowering(node), GRAPH_SUCCESS);
+    }
+  }
+}
+
+TEST_F(LoopNodeLoweringUT, LoweringReduceSumUnsupportedMultiAxis) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s0", "s1", "s2"});
+    auto axis = CreateConst(*es_graph_, ge::DT_INT32, {2}, std::vector<int32_t>{1, 2});
+    auto reduce = es::ReduceSum(data0, axis, false);
+    reduce.SetSymbolShape({"s0", "s2"});
+    es_graph_->SetOutput(reduce, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto reduce = cg->FindNode("ReduceSum_1");
+  ASSERT_NE(reduce, nullptr);
+
+  for (auto &node : cg->GetAllNodes()) {
+    if (node->GetType() == "ReduceSum") {
+      ASSERT_NE(LoweringManager::Lowering(node), GRAPH_SUCCESS);
+    } else {
+      ASSERT_EQ(LoweringManager::Lowering(node), GRAPH_SUCCESS);
+    }
+  }
+}
+}  // namespace ge
