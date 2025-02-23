@@ -77,10 +77,12 @@ class DataDumper {
   // args is device memory stored first output addr
   void SaveDumpTask(const OpDescInfoId &id, const std::shared_ptr<OpDesc> &op_desc, const uintptr_t args,
                     const FirstLevelAddressInfo &first_level_address_info = {false, {}},
-                    const std::map<uint64_t, uint64_t> &cust_to_relevant_offset = {});
+                    const std::map<uint64_t, uint64_t> &cust_to_relevant_offset = {},
+                    const rtModelTaskType_t task_type = RT_MODEL_TASK_KERNEL);
 
   void SavePrintDumpTask(const OpDescInfoId &id, const std::shared_ptr<OpDesc> &op_desc, const uintptr_t args,
-                         const FirstLevelAddressInfo &first_level_address_info = {false, {}});
+                         const FirstLevelAddressInfo &first_level_address_info = {false, {}},
+                         const rtModelTaskType_t task_type = RT_MODEL_TASK_KERNEL);
 
   void SaveEndGraphId(const uint32_t task_id, const uint32_t stream_id);
 
@@ -203,6 +205,7 @@ struct DataDumper::InnerDumpInfo {
   std::vector<uintptr_t> address;
   std::vector<uint64_t> space_addr;
   std::map<uint64_t, uint64_t> cust_to_relevant_offset_;
+  rtModelTaskType_t task_type;
 };
 
 struct DataDumper::InnerInputMapping {

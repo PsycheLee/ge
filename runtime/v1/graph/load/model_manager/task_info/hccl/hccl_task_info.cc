@@ -377,7 +377,7 @@ Status HcclTaskInfo::GetTypeSizeByDataType(const ge::DataType data_type, int64_t
   return SUCCESS;
 }
 
-void HcclTaskInfo::HcclWatcherModeProcess() {
+void HcclTaskInfo::HcclWatcherModeProcess(const rtModelTaskType_t task_type) {
   if (davinci_model_->OpNeedDumpOnWatcherModel(hccl_op_desc_->GetName())) {
     std::vector<uintptr_t> args;
     for (size_t i = 0U; i < io_addrs_.size(); i++) {
@@ -386,7 +386,7 @@ void HcclTaskInfo::HcclWatcherModeProcess() {
     FirstLevelAddressInfo first_level_address_info{true, args};
 
     davinci_model_->SaveDumpTask({0U, 0U, 0U, 0U}, hccl_op_desc_, static_cast<uintptr_t>(PtrToValue(args.data())),
-                                 first_level_address_info);
+                                 first_level_address_info, {}, task_type);
     GELOGI("Save hccl dump watcher op %s, op type: %s, input size: %zu, output size: %zu",
            hccl_op_desc_->GetName().c_str(), hccl_op_desc_->GetType().c_str(), hccl_op_desc_->GetInputsSize(),
            hccl_op_desc_->GetOutputsSize());
@@ -417,7 +417,7 @@ void HcclTaskInfo::PostProcess(const domi::TaskDef &task_def) {
   if (GetTypeSizeByDataType(src_data_type, type_size) != SUCCESS) {
     return;
   }
-
+  const auto task_type = static_cast<rtModelTaskType_t>(task_def.type());
   if (davinci_model_->GetOpDugReg() || davinci_model_->OpNeedDump(op_desc->GetName())
     || davinci_model_->OpNeedDumpOnWatcherModel(op_desc->GetName())) {
     for (size_t i = 0U; i < hccl_dump_infos_.size(); i++) {
@@ -439,14 +439,15 @@ void HcclTaskInfo::PostProcess(const domi::TaskDef &task_def) {
       FirstLevelAddressInfo first_level_address_info{true, args};
 
       davinci_model_->SaveDumpTask({hccl_dump_infos_[i].task_id, hccl_dump_infos_[i].stream_id, 0U, 0U}, sdma_op_desc,
-                                   static_cast<uintptr_t>(PtrToValue(args.data())), first_level_address_info);
+                                   static_cast<uintptr_t>(PtrToValue(args.data())), first_level_address_info, {},
+                                   task_type);
       GELOGD("Save dump op %s, op type: %s, task id: %u, stream id: %u, input size: %zu, output size: %zu",
              op_desc->GetName().c_str(), op_desc->GetType().c_str(), hccl_dump_infos_[i].task_id,
              hccl_dump_infos_[i].stream_id, hccl_dump_infos_[i].input_size, hccl_dump_infos_[i].output_size);
     }
   }
 
-  HcclWatcherModeProcess();
+  HcclWatcherModeProcess(task_type);
 
   davinci_model_->SaveProfilingTaskDescInfo(op_desc, *this, task_def);
 }

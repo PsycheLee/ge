@@ -363,16 +363,19 @@ void DSATaskInfo::PostDumpProcess(const domi::TaskDef &task_def) {
   }
   const OpDescInfoId id{task_id_, stream_id_, 0U, 0U};
   const FirstLevelAddressInfo first_level_address_info{true, args};
+  const auto task_type = static_cast<rtModelTaskType_t>(task_def.type());
+  GELOGI("Start to SaveDumpTask for op[%s], task_type[%u]", op_desc->GetName().c_str(),
+         static_cast<uint32_t>(task_type));
   if ((!support_refresh_) || (!davinci_model_->IsFeatureBaseRefreshable())) {
       // 兼容性考虑 support_refresh_ 为false表示是老的drv包是老包, 或者不支持刷新的场景下, 走一级指针dump
       davinci_model_->SaveDumpTask(id, op_desc, static_cast<uintptr_t>(PtrToValue(args.data())),
-                                   first_level_address_info);
+                                   first_level_address_info, {}, task_type);
   } else {
     // support_refresh_ 为true表示是dsa支持可刷新, 走二级指针dump流程, 仅纯静态图在此拷贝, 其他走args table拷贝
     (void)rtMemcpy(ValueToPtr(dump_args_), sizeof(uint64_t) * dump_io_addr.size(), dump_io_addr.data(),
                    sizeof(uint64_t) * dump_io_addr.size(), RT_MEMCPY_HOST_TO_DEVICE);
     // Dump of second-level addresses
-    davinci_model_->SaveDumpTask(id, op_desc, static_cast<uintptr_t>(dump_args_), {false, {}});
+    davinci_model_->SaveDumpTask(id, op_desc, static_cast<uintptr_t>(dump_args_), {false, {}}, {}, task_type);
   }
 
   return;
