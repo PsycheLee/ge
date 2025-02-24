@@ -163,7 +163,7 @@ using LoopKernel = std::function<CseVar(const std::vector<CseVar> &)>;
  */
 using LowerFunc = std::function<graphStatus(const ge::NodePtr &node)>;
 
-enum class ReduceType : int32_t { kSum, kMean, kMax, kMin, kEnd };
+enum class ReduceType : int32_t { kSum, kMean, kMax, kMin, kProd, kEnd };
 inline std::string ReduceTypeToString(ReduceType type) {
   switch (type) {
     case ReduceType::kSum:
@@ -174,6 +174,8 @@ inline std::string ReduceTypeToString(ReduceType type) {
       return "Max";
     case ReduceType::kMin:
       return "Min";
+    case ReduceType::kProd:
+      return "Prod";
     default:
       return "Invalid";
   }

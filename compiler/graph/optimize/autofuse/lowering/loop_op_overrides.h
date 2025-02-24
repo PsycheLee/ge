@@ -36,10 +36,30 @@ class OpOverrides {
   virtual CseVar Abs(const CseVar &x) = 0;
   virtual CseVar Exp(const CseVar &x) = 0;
   virtual CseVar Log(const CseVar &x) = 0;
+  virtual CseVar IsNan(const CseVar &x) = 0;
+  virtual CseVar Rsqrt(const CseVar &x) = 0;
+  virtual CseVar Sigmoid(const CseVar &x) = 0;
+  virtual CseVar Sign(const CseVar &x) = 0;
+  virtual CseVar LogicalNot(const CseVar &x) = 0;
+  virtual CseVar Neg(const CseVar &x) = 0;
+  virtual CseVar Sqrt(const CseVar &x) = 0;
 
   virtual CseVar Add(const CseVar &x1, const CseVar &x2) = 0;
   virtual CseVar Sub(const CseVar &x1, const CseVar &x2) = 0;
   virtual CseVar Div(const CseVar &x1, const CseVar &x2) = 0;
+  virtual CseVar Mul(const CseVar &x1, const CseVar &x2) = 0;
+  virtual CseVar Where(const CseVar &x1, const CseVar &x2, const CseVar &x3) = 0;
+  virtual CseVar LogicalAnd(const CseVar &x1, const CseVar &x2) = 0;
+  virtual CseVar LogicalOr(const CseVar &x1, const CseVar &x2) = 0;
+  virtual CseVar LessEqual(const CseVar &x1, const CseVar &x2) = 0;
+  virtual CseVar TrueDiv(const CseVar &x1, const CseVar &x2) = 0;
+  virtual CseVar EQ(const CseVar &x1, const CseVar &x2) = 0;
+  virtual CseVar NE(const CseVar &x1, const CseVar &x2) = 0;
+  virtual CseVar GT(const CseVar &x1, const CseVar &x2) = 0;
+  virtual CseVar Maximum(const CseVar &x1, const CseVar &x2) = 0;
+  virtual CseVar Minimum(const CseVar &x1, const CseVar &x2) = 0;
+  virtual CseVar Relu(const CseVar &x) = 0;
+  virtual CseVar Tanh(const CseVar &x) = 0;
 
   // 不同的后端可能实现不同的Cse能力，因此需要从OpOverrides中获取Cse后的Kernel输入与输出
   virtual std::vector<const ge::OutDataAnchor *> GetInputs() const = 0;

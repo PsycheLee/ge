@@ -534,4 +534,211 @@ TEST_F(LoopNodeLoweringUT, LoweringReduceSumUnsupportedMultiAxis) {
     }
   }
 }
+
+TEST_F(LoopNodeLoweringUT, ComplexBiasaddNCHWLowering) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
+    data0.SetSymbolShape({"s0", "s1", "s2"});
+    data1.SetSymbolShape({"s2"});
+    auto add = es::BiasAdd(data0, data1, "NCHW");
+    add.SetSymbolShape({"s0", "s1", "s2"});
+    es_graph_->SetOutput(add, 0);
+    }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto add = cg->FindNode("BiasAdd_0");
+  ASSERT_NE(add, nullptr);
+
+  ASSERT_EQ(LoweringManager::Lowering(add), GRAPH_SUCCESS);
+  auto kernel = ge::loop::GetKernelBox(add->GetOutDataAnchor(0));
+  ASSERT_FALSE(kernel.IsExternKernel());
+  EXPECT_EQ(kernel.Readable(),
+    "tmp0 = ops.Load(\"data0:0\")\n"
+    "tmp1 = ops.Load(\"data1:0\")\n"
+    "tmp2 = ops.Broadcast(tmp1, \"[d2]->[d0, d1, d2]\")\n"
+    "tmp3 = ops.Add(tmp0, tmp2)\n"
+    "tmp4 = ops.Store(\"BiasAdd_0:0\", tmp3)\n");
+}
+
+TEST_F(LoopNodeLoweringUT, ComplexBiasaddFailLowering) {
+  [this]() {
+     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+     auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
+     data0.SetSymbolShape({"s0", "s1", "s2"});
+     data1.SetSymbolShape({"s2"});
+     auto add = es::BiasAdd(data0, data1, "NWCH");
+     add.SetSymbolShape({"s0", "s1", "s2"});
+     es_graph_->SetOutput(add, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto add = cg->FindNode("BiasAdd_0");
+  ASSERT_NE(add, nullptr);
+
+  ASSERT_EQ(LoweringManager::Lowering(add), GRAPH_FAILED);
+}
+
+TEST_F(LoopNodeLoweringUT, ComplexZerosLikeCaseLowering) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
+    data0.SetSymbolShape({"s0", "s1", "s2"});
+    data1.SetSymbolShape({"s2"});
+    auto add = es::BiasAdd(data0, data1, "NCHW");
+    add.SetSymbolShape({"s0", "s1", "s2"});
+    auto zeros_like = es::ZerosLike(add);
+    zeros_like.SetSymbolShape({"s0", "s1", "s2"});
+    es_graph_->SetOutput(zeros_like, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto add = cg->FindNode("ZerosLike_1");
+  ASSERT_NE(add, nullptr);
+
+  ASSERT_EQ(LoweringManager::Lowering(add), GRAPH_SUCCESS);
+  auto kernel = ge::loop::GetKernelBox(add->GetOutDataAnchor(0));
+  ASSERT_FALSE(kernel.IsExternKernel());
+  EXPECT_EQ(kernel.Readable(),
+    "tmp0 = ops.Scalar(\"DT_FLOAT(0)\")\n"
+    "tmp1 = ops.Broadcast(tmp0, \"[]->[d0, d1, d2]\")\n"
+    "tmp2 = ops.Store(\"ZerosLike_1:0\", tmp1)\n");
+}
+
+TEST_F(LoopNodeLoweringUT, ComplexBiasaddNHWCLowering) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
+    data0.SetSymbolShape({"s0", "s1", "s2"});
+    data1.SetSymbolShape({"s0"});
+    auto abs = es::Abs(data0);
+    abs.SetSymbolShape({"s0", "s1", "s2"});
+    auto bias_add = es::BiasAdd(abs, data1);
+    bias_add.SetSymbolShape({"s0", "s1", "s2"});
+    es_graph_->SetOutput(bias_add, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto bias_add = cg->FindNode("BiasAdd_1");
+  ASSERT_NE(bias_add, nullptr);
+  for (auto &node : cg->GetAllNodes()) {
+    ASSERT_EQ(LoweringManager::Lowering(node), GRAPH_SUCCESS);
+  }
+
+  ASSERT_EQ(LoweringManager::Lowering(bias_add), GRAPH_SUCCESS);
+  auto kernel = ge::loop::GetKernelBox(bias_add->GetOutDataAnchor(0));
+  ASSERT_FALSE(kernel.IsExternKernel());
+  EXPECT_EQ(kernel.Readable(),
+    "tmp0 = ops.Load(\"data0:0\")\n"
+    "tmp1 = ops.Abs(tmp0)\n"
+    "tmp2 = ops.Store(\"Abs_0:0\", tmp1)\n"
+    "tmp3 = ops.Load(\"data1:0\")\n"
+    "tmp4 = ops.Broadcast(tmp3, \"[d0]->[d0, d1, d2]\")\n"
+    "tmp5 = ops.Add(tmp2, tmp4)\n"
+    "tmp6 = ops.Store(\"BiasAdd_1:0\", tmp5)\n");
+}
+
+TEST_F(LoopNodeLoweringUT, SelectAndSigmoidLowering) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
+    auto data2 = es_graph_->CreateInput(2, "data2", nullptr);
+    data0.SetSymbolShape({"s0", "s1", "s2"});
+    data1.SetSymbolShape({"s0", "s1", "s2"});
+    data2.SetSymbolShape({"s1", "s2"});
+    auto select = es::Select(data0, data1, data2);
+    select.SetSymbolShape({"s0", "s1", "s2"});
+    auto sigmoid = es::Sigmoid(select);
+    sigmoid.SetSymbolShape({"s0", "s1", "s2"});
+    es_graph_->SetOutput(sigmoid, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto sigmoid = cg->FindNode("Sigmoid_1");
+  ASSERT_NE(sigmoid, nullptr);
+  for (auto &node : cg->GetAllNodes()) {
+    ASSERT_EQ(LoweringManager::Lowering(node), GRAPH_SUCCESS);
+  }
+
+  ASSERT_EQ(LoweringManager::Lowering(sigmoid), GRAPH_SUCCESS);
+  auto kernel = ge::loop::GetKernelBox(sigmoid->GetOutDataAnchor(0));
+  ASSERT_FALSE(kernel.IsExternKernel());
+  EXPECT_EQ(kernel.Readable(),
+    "tmp0 = ops.Load(\"data0:0\")\n"
+    "tmp1 = ops.Load(\"data1:0\")\n"
+    "tmp2 = ops.Load(\"data2:0\")\n"
+    "tmp3 = ops.Broadcast(tmp2, \"[d1, d2]->[d0, d1, d2]\")\n"
+    "tmp4 = ops.Where(tmp0, tmp1, tmp3)\n"
+    "tmp5 = ops.Store(\"Select_0:0\", tmp4)\n"
+    "tmp6 = ops.Sigmoid(tmp5)\n"
+    "tmp7 = ops.Store(\"Sigmoid_1:0\", tmp6)\n");
+}
+
+TEST_F(LoopNodeLoweringUT, LoweringAddN) {
+  [this]() {
+    std::vector<es::Tensor> datas = {};
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"1"});
+    datas.emplace_back(data0);
+    auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
+    data1.SetSymbolShape({"1", "s1", "s0"});
+    datas.emplace_back(data1);
+    auto data2 = es_graph_->CreateInput(2, "data2", nullptr);
+    data2.SetSymbolShape({"s2", "1", "1"});
+    datas.emplace_back(data2);
+    auto addN = es::AddN(datas, datas.size());
+    addN.SetSymbolShape({"s2", "s1", "s0"});
+    es_graph_->SetOutput(addN, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+
+  auto addN = cg->FindNode("AddN_0");
+  ASSERT_NE(addN, nullptr);
+  for (auto &node : cg->GetAllNodes()) {
+    ASSERT_EQ(LoweringManager::Lowering(node), GRAPH_SUCCESS);
+  }
+  auto kernel = ge::loop::GetKernelBox(addN->GetOutDataAnchor(0));
+  ASSERT_TRUE(kernel.IsRealizedPersistent());
+  ASSERT_FALSE(kernel.IsExternKernel());
+  EXPECT_EQ(kernel.Readable(),
+            "tmp0 = ops.Load(\"data0:0\")\n"
+            "tmp1 = ops.Broadcast(tmp0, \"[1]->[d0, d1, d2]\")\n"
+            "tmp2 = ops.Load(\"data1:0\")\n"
+            "tmp3 = ops.Broadcast(tmp2, \"[1, d1, d2]->[d0, d1, d2]\")\n"
+            "tmp4 = ops.Add(tmp1, tmp3)\n"
+            "tmp5 = ops.Load(\"data2:0\")\n"
+            "tmp6 = ops.Broadcast(tmp5, \"[d0, 1, 1]->[d0, d1, d2]\")\n"
+            "tmp7 = ops.Add(tmp4, tmp6)\n"
+            "tmp8 = ops.Store(\"AddN_0:0\", tmp7)\n");
+}
+
+TEST_F(LoopNodeLoweringUT, SquareLowering) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s0", "s1", "s2"});
+    auto square = es::Square(data0);
+    square.SetSymbolShape({"s0", "s1", "s2"});
+    es_graph_->SetOutput(square, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto square = cg->FindNode("Square_0");
+  ASSERT_NE(square, nullptr);
+
+  ASSERT_EQ(LoweringManager::Lowering(square), GRAPH_SUCCESS);
+  auto kernel = ge::loop::GetKernelBox(square->GetOutDataAnchor(0));
+  ASSERT_FALSE(kernel.IsExternKernel());
+  EXPECT_EQ(kernel.Readable(),
+            "tmp0 = ops.Load(\"data0:0\")\n"
+            "tmp1 = ops.Mul(tmp0, tmp0)\n"
+            "tmp2 = ops.Store(\"Square_0:0\", tmp1)\n");
+}
 }  // namespace ge
