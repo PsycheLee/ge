@@ -46,7 +46,7 @@ bool IsTargetLaunchNode(const ge::FastNode *const node) {
 // CopyFlowLaunchFuse里对于新生成的Free guarder节点是继承原来guarder全部的控制输入，这会导致很多冗余的控制边
 // 新生成的Free guarder只接受来自于自己launch的控制输入以及其他非launch节点的控制输入
 ge::graphStatus FilterAndCopyInCtrlEdges(const ge::FastNode *launch_node, const ge::FastNode *origin_guarder_node,
-                                       ge::FastNode *new_guarder_node) {
+                                         ge::FastNode *new_guarder_node) {
   GE_ASSERT_NOTNULL(origin_guarder_node);
   GE_ASSERT_NOTNULL(new_guarder_node);
 
