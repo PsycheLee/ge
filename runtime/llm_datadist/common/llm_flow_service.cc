@@ -947,20 +947,17 @@ ge::Status SpmdLinkManager::FeedInputs(const uint32_t graph_id,
                                        const vector<ge::Tensor> &inputs,
                                        const int32_t timeout,
                                        bool is_link) {
-  auto ignore_transaction_id = all_ge_apis_.size() > 1U;
+  auto &trans_id = is_link ? link_transaction_id_ : unlink_transaction_id_;
   for (size_t i = 0U; i < all_ge_apis_.size(); ++i) {
     ge::DataFlowInfo data_flow_info;
-    if (!ignore_transaction_id) {
-      auto &trans_id = is_link ? link_transaction_id_ : unlink_transaction_id_;
-      GELOGI("Feed transaction id:%lu.", trans_id);
-      data_flow_info.SetTransactionId(trans_id);
-      trans_id++;
-    }
+    GELOGI("Feed transaction id:%lu.", trans_id);
+    data_flow_info.SetTransactionId(trans_id);
     const auto ret = all_ge_apis_[i]->FeedDataFlowGraph(graph_id, indices, inputs, data_flow_info, timeout);
     GE_CHK_BOOL_RET_STATUS(ret != RT_ERROR_TO_GE_STATUS(ACL_ERROR_GE_MODEL_EXECUTE_TIMEOUT), ge::LLM_WAIT_PROC_TIMEOUT,
                            "Feed timeout.");
     GE_CHK_STATUS_RET(ret, "Failed to feed input, device_index = %zu", i);
   }
+  trans_id++;
   return ge::SUCCESS;
 }
 
@@ -969,7 +966,6 @@ ge::Status SpmdLinkManager::FetchOutputs(const uint32_t graph_id,
                                          std::vector<ge::Tensor> &outputs,
                                          int64_t timeout,
                                          uint64_t transaction_id) {
-  auto ignore_transaction_id = all_ge_apis_.size() > 1U;
   auto last_time = std::chrono::steady_clock::now();
   std::vector<ge::Tensor> output_tensors;
   for (size_t i = 0U; i < all_ge_apis_.size(); ++i) {
@@ -985,7 +981,7 @@ ge::Status SpmdLinkManager::FetchOutputs(const uint32_t graph_id,
                              ge::LLM_WAIT_PROC_TIMEOUT, "Fetch timeout.");
       GE_CHK_STATUS_RET(ret, "Failed to fetch input, device_index = %zu", i);
       GE_CHK_BOOL_RET_STATUS(!one_outputs.empty(), ge::FAILED, "Fetch output is empty.");
-      if (ignore_transaction_id || (flow_info.GetTransactionId() == transaction_id)) {
+      if (flow_info.GetTransactionId() == transaction_id) {
         output_tensors.emplace_back(std::move(one_outputs.front()));
         break;
       }

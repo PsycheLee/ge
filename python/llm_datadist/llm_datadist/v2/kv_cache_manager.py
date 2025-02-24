@@ -15,7 +15,7 @@ from llm_datadist.configs import LLMRole
 from llm_datadist.utils import log
 from llm_datadist.utils.utils import check_isinstance, check_dict, check_int64, check_uint64,\
     check_uint32, check_int32, check_positive_or_set_default
-from llm_datadist.status import handle_llm_status, raise_if_false, raise_if_true
+from llm_datadist.status import handle_llm_status, raise_if_false, raise_if_true, LLMStatusCode
 from llm_datadist.v2.llm_types import CacheDesc, KvCache, CacheKey, CacheKeyByIdAndIndex, BlocksCacheKey, Placement, \
     LayerSynchronizer, TransferConfig, CacheTask
 from llm_datadist.v2.llm_utils import (
@@ -468,7 +468,8 @@ class KvCacheManager(object):
                                          dst_block_indices,
                                          dst_block_memory_size)
         log.info('[transfer_cache_async] start, params = %s', params)
-        return transfer_cache_async(params, layer_synchronizer, self._llm_engine.transfer_cache)
+        return transfer_cache_async(params, layer_synchronizer, self._llm_engine.transfer_cache,
+                                    LLMStatusCode.LLM_WAIT_PROCESS_TIMEOUT)
 
     def _check_role(self, func_name, role: LLMRole) -> None:
         raise_if_false(self._role == role,
