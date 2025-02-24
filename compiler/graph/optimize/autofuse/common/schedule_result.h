@@ -1,0 +1,35 @@
+/*
+ * Copyright (c) Huawei Technologies Co., Ltd. 2025-2025. All rights reserved.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+#ifndef ASCGEN_DEV_BASE_COMMON_SCHEDULE_RESULT_H_
+#define ASCGEN_DEV_BASE_COMMON_SCHEDULE_RESULT_H_
+
+#include "ascend_ir.h"
+
+namespace ascir {
+struct ScheduleGroup {
+  std::vector<ge::AscGraph> impl_graphs;
+};
+
+struct ScheduleResult {
+  std::vector<ge::AscNodePtr> input_nodes;
+  std::vector<ge::AscNodePtr> output_nodes;
+  std::vector<ge::AscNodePtr> workspace_nodes;
+  std::vector<ScheduleGroup> schedule_groups;
+};
+}  // namespace ascir
+
+#endif  // ASCGEN_DEV_COMMON_SCHEDULE_RESULT_H_
