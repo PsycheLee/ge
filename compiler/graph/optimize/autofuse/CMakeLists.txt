@@ -67,8 +67,8 @@ include_directories(${METADEF_DIR}/inc)
 include_directories(${METADEF_DIR}/inc/graph/utils)
 include_directories(${METADEF_DIR}/graph)
 include_directories(${METADEF_DIR})
-include_directories(${CODE_ROOT_DIR}/src/common)
-include_directories(${CODE_ROOT_DIR}/src/ascir/meta)
+include_directories(${CODE_ROOT_DIR}/common)
+include_directories(${CODE_ROOT_DIR}/ascir/meta)
 include_directories(${CODE_ROOT_DIR}/att)
 include_directories($ENV{ASCEND_CUSTOM_PATH}/include)
 
@@ -89,8 +89,22 @@ target_link_directories(depends INTERFACE
     ${ASCEND_ROOT}/x86_64-linux/devlib
     ${ASCEND_OPENSDK}/lib/stub)
 
-add_subdirectory(src)
 add_subdirectory(test)
 add_subdirectory(tests/st/)
+
+if (DEFINED RUN_TEST)
+    set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -fprofile-arcs -ftest-coverage")
+    set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -fprofile-arcs -ftest-coverage")
+endif ()
+
+add_subdirectory(ascendc)
+add_subdirectory(ascir)
+add_subdirectory(optimize)
+add_subdirectory(codegen)
+add_subdirectory(common)
+add_subdirectory(python)
+add_library(autofuse_backend SHARED autofuse.cpp)
+target_include_directories(autofuse_backend PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(autofuse_backend ascir optimize codegen ascend_ir ascir_register symbolic_expr graph)
 
 #add_subdirectory(thirdparty)

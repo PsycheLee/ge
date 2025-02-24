@@ -1,0 +1,27 @@
+#ifndef ASCIR_UTILS_HPP
+#define ASCIR_UTILS_HPP
+
+#include <string>
+#include "ascir.h"
+
+namespace ascir::utils {
+/**
+ * @brief Dumps the graph to a pbtxt file
+ */
+void DumpGraph(const ascir::Graph &graph, const std::string &suffix, const uint32_t graph_id = 0U,
+               const bool verbose = false);
+
+void DumpImplGraphs(const std::vector<ascir::ImplGraph> &graphs, const std::string &suffix);
+
+/**
+ * @brief Prints nodes info in graph.
+ */
+std::string DebugStr(const ascir::Graph &graph, bool verbose = false);
+
+std::string DebugHintGraphStr(const ascir::HintGraph &graph);
+std::string DebugImplGraphStr(const ascir::ImplGraph &graph);
+
+std::string IdentifierToStr(ascir::Identifier id);
+};  // namespace ascir::utils
+
+#endif

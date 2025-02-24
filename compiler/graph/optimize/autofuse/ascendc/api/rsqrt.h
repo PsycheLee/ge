@@ -1,0 +1,79 @@
+#ifndef __ASCEND_API_RSQRT_H__
+#define __ASCEND_API_RSQRT_H__
+
+#include "kernel_operator.h"
+
+template <typename T>
+inline __aicore__ void RsqrtExtend(const AscendC::LocalTensor<T> &dst, const AscendC::LocalTensor<T> &src, const uint32_t size,
+                 LocalTensor<uint8_t> &tmp_buf) {
+  uint32_t offset = 0;
+
+  // Initialize ones tensor with 1.0
+  LocalTensor<float> ones;
+  ones.SetAddrWithOffset(tmp_buf, 0);
+  offset += ONE_BLK_SIZE;
+  Duplicate(ones[0], (float)1.0, ONE_BLK_SIZE / sizeof(float));
+
+  // Prepare sqrt in float type tensor
+  LocalTensor<float> float_sqrt;
+  float_sqrt.SetAddrWithOffset(tmp_buf, offset);
+  float_sqrt.SetSize((tmp_buf.GetSize() - offset) / sizeof(float));
+
+  // Prepare binary repeat params for div operation
+  BinaryRepeatParams div_repeat;
+  div_repeat.blockNumber = size / (ONE_BLK_SIZE / sizeof(float));
+  div_repeat.src0BlkStride = 0;
+  div_repeat.src0RepStride = 0;
+
+  int calc_size = 0;
+
+  // Calc when size > max_repeat
+  int max_repeat = float_sqrt.GetSize() / (ONE_REPEAT_BYTE_SIZE / sizeof(float));
+  max_repeat = max_repeat > MAX_REPEAT_NUM ? MAX_REPEAT_NUM : max_repeat;
+  const int max_repeat_calc_size = max_repeat * ONE_REPEAT_BYTE_SIZE / sizeof(float);
+  for (; calc_size + max_repeat_calc_size < size; calc_size += max_repeat_calc_size) {
+    if constexpr(std::is_same<T, float>::value) {
+      Sqrt(float_sqrt[0], src[calc_size], max_repeat_calc_size);
+      Div(dst[calc_size], ones[0], float_sqrt[0], ONE_REPEAT_BYTE_SIZE / sizeof(float), max_repeat, div_repeat);
+    } else {
+      Cast(float_sqrt[0], src[calc_size], RoundMode::CAST_NONE, max_repeat_calc_size);
+      Sqrt(float_sqrt[0], float_sqrt[0], max_repeat_calc_size);
+      Div(float_sqrt[0], ones[0], float_sqrt[0], ONE_REPEAT_BYTE_SIZE / sizeof(float), max_repeat, div_repeat);
+      Cast(dst[calc_size], float_sqrt[0], RoundMode::CAST_NONE, max_repeat_calc_size);
+    }
+  }
+
+  // Calc max_repeat > size > one_repeat
+  const int one_repeat_calc_size = ONE_REPEAT_BYTE_SIZE / sizeof(float);
+  if (calc_size + one_repeat_calc_size <= size) {
+    int repeat = (size - calc_size) / one_repeat_calc_size;
+    if constexpr (std::is_same<T, float>::value) {
+      Sqrt(float_sqrt[0], src[calc_size], repeat * one_repeat_calc_size);
+      Div(dst[calc_size], ones[0], float_sqrt[0], ONE_REPEAT_BYTE_SIZE / sizeof(float), repeat, div_repeat);
+    } else {
+      Cast(float_sqrt[0], src[calc_size], RoundMode::CAST_NONE, repeat * one_repeat_calc_size);
+      Sqrt(float_sqrt[0], float_sqrt[0], repeat * one_repeat_calc_size);
+      Div(float_sqrt[0], ones[0], float_sqrt[0], ONE_REPEAT_BYTE_SIZE / sizeof(float), repeat, div_repeat);
+      Cast(dst[calc_size], float_sqrt[0], RoundMode::CAST_NONE, repeat * one_repeat_calc_size);
+    }
+    calc_size += repeat * one_repeat_calc_size;
+  }
+
+  // Calc when one_repeat > size
+  if (calc_size < size) {
+    div_repeat.blockNumber = (size - calc_size + ONE_BLK_SIZE / sizeof(float) - 1) / (ONE_BLK_SIZE / sizeof(float));
+    if constexpr (std::is_same<T, float>::value) {
+      Sqrt(float_sqrt[0], src[calc_size], size - calc_size);
+      Div(dst[calc_size], ones[0], float_sqrt[0], div_repeat.blockNumber * (ONE_BLK_SIZE / sizeof(float)), 1,
+          div_repeat);
+    } else {
+      Cast(float_sqrt[0], src[calc_size], RoundMode::CAST_NONE, size - calc_size);
+      Sqrt(float_sqrt[0], float_sqrt[0], size - calc_size);
+      Div(float_sqrt[0], ones[0], float_sqrt[0], div_repeat.blockNumber * (ONE_BLK_SIZE / sizeof(float)), 1,
+          div_repeat);
+      Cast(dst[calc_size], float_sqrt[0], RoundMode::CAST_NONE, size - calc_size);
+    }
+  }
+  return;
+}
+#endif
