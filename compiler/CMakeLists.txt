@@ -248,6 +248,7 @@ set(COMPILER_SRC_LIST
     "graph/passes/memory_conflict/inplace_support_check_pass.cc"
     "graph/passes/feature/input_output_connection_identify_pass.cc"
     "graph/passes/feature/iterator_op_pass.cc"
+    "graph/passes/feature/super_kernel_pass.cc"
     "graph/passes/feature/link_gen_mask_nodes_pass.cc"
     "graph/passes/control_flow_and_stream/mark_agnostic_pass.cc"
     "graph/passes/shape_optimize/mark_force_unknown_for_cond_pass.cc"
