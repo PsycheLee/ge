@@ -208,6 +208,8 @@ ge::Status LLMDataDist::Impl::TransferCache(uint64_t task_id, const TransferCach
   GE_CHK_BOOL_RET_STATUS(is_initialized_.load(std::memory_order::memory_order_relaxed),
                          ge::FAILED,
                          "Llm datadist of cluster:%lu is not initialized.", cluster_id_);
+  GE_CHK_BOOL_RET_STATUS(device_ids_.size() <= 1U, ge::LLM_FEATURE_NOT_ENABLED,
+                        "Transfer cache is not supported when device num bigger than one.");
   return cache_engine_->TransferCache(task_id, transfer_cache_config, transfer_block_config);
 }
 

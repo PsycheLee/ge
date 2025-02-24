@@ -22,7 +22,7 @@ constexpr uint32_t kIpValidSize = 4U;
 constexpr uint32_t kIpRangeSize = 256U;
 constexpr int32_t kDefaultTimeout = 3000;
 constexpr int32_t kHostExtraTimeout = 3000;
-constexpr int64_t kFetchExtraTimeInMicros = 100000;
+constexpr int64_t kFetchExtraTimeInMicros = 1000000;
 std::string ToIp(uint32_t little_endian_decimal) {
   std::string ip;
   for (uint32_t i = 0U; i < kIpValidSize; ++i) {
@@ -220,8 +220,9 @@ ge::Status LinkManager::GetLinkResult(const std::vector<ClusterInfo> &clusters, 
       if (std::find(rollback_indexes.begin(), rollback_indexes.end(), i) != rollback_indexes.end()) {
         continue;
       }
-      // when multiple devices, rets[i] = last device ret.
-      rets[i] = device_link_rets[i];
+      if (rets[i] == ge::SUCCESS) {
+        rets[i] = device_link_rets[i];
+      }
       if ((rets[i] == ge::LLM_LINK_FAILED) || (rets[i] == ge::LLM_WAIT_PROC_TIMEOUT) ||
           (rets[i] == ge::LLM_NOTIFY_PROMPT_UNLINK_FAILED)) {
         rollback_indexes.emplace_back(i);
