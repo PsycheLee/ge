@@ -220,6 +220,7 @@ static ComputeGraphPtr BuildDataFlowGraph() {
   AttrUtils::SetListStr(op_desc, dflow::ATTR_NAME_DATA_FLOW_PROCESS_POINTS, pp0_attr);
   AttrUtils::SetInt(op_desc, ATTR_NAME_ESCHED_EVENT_PRIORITY, 0);
   AttrUtils::SetInt(op_desc, ATTR_NAME_ESCHED_EVENT_PRIORITY, 0);
+  AttrUtils::SetInt(op_desc, "_npu_sched_model", 1);
   auto pp1 = dataflow::ProcessPoint();
   pp1.set_name("pp1");
   pp1.set_type(dataflow::ProcessPoint_ProcessPointType_GRAPH);
@@ -450,6 +451,7 @@ ComputeGraphPtr BuildFlowGraphWithUdfCallFlowGraph(const std::string &flow_graph
   auto op_desc0 = node0->GetOpDesc();
   AttrUtils::SetListStr(op_desc0, dflow::ATTR_NAME_DATA_FLOW_PROCESS_POINTS, pp0_attr);
   AttrUtils::SetInt(op_desc0, ATTR_NAME_ESCHED_EVENT_PRIORITY, 0);
+  AttrUtils::SetInt(op_desc0, "_npu_sched_model", 0);
   auto invoked_graph = GraphUtilsEx::GetComputeGraph(ToGeGraph(invoked_graph_def));
   (void)AttrUtils::SetStr(invoked_graph, ATTR_NAME_SESSION_GRAPH_ID, "xxxx");
   (void)AttrUtils::SetBool(invoked_graph, dflow::ATTR_NAME_IS_DATA_FLOW_GRAPH, true);
@@ -2717,11 +2719,18 @@ Graph BuildGeGraph() {
     auto data0 = OP_CFG("Data").InCnt(1).OutCnt(1).Attr(ATTR_NAME_INDEX, 0).TensorDesc(FORMAT_ND, DT_INT32, {1, 2, 3});
     auto data1 = OP_CFG("Data").InCnt(1).OutCnt(1).Attr(ATTR_NAME_INDEX, 1).TensorDesc(FORMAT_ND, DT_INT32, {1, 2, 3});
     auto add = OP_CFG("Add").InCnt(2).OutCnt(1).TensorDesc(FORMAT_ND, DT_INT32, {1, 2, 3}).Build("add");
+    auto netoutput = OP_CFG("NetOutput").InCnt(1).OutCnt(1);
     CHAIN(NODE("data0", data0)->EDGE(0, 0)->NODE(add));
     CHAIN(NODE("data1", data1)->EDGE(0, 1)->NODE(add));
-    ADD_OUTPUT(add, 0);
+    CHAIN(NODE(add)->EDGE(0, 0)->NODE("netoutput", netoutput));
   };
-  return ToGeGraph(graph_def);
+  Graph sub_graph = ToGeGraph(graph_def);
+  auto sub_compute_graph = GraphUtilsEx::GetComputeGraph(sub_graph);
+  auto add_node = sub_compute_graph->FindNode("add");
+  sub_compute_graph->RemoveOutputNode(add_node);
+  NodePtr output_node = sub_compute_graph->FindFirstNodeMatchType("NetOutput");
+  EXPECT_TRUE(output_node != nullptr);
+  return sub_graph;
 }
 }  // namespace
 

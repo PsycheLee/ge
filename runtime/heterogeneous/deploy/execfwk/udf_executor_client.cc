@@ -26,6 +26,7 @@
 #include "deploy/flowrm/tsd_client.h"
 #include "deploy/flowrm/flowgw_client.h"
 #include "graph/utils/file_utils.h"
+#include "common/utils/rts_api_utils.h"
 
 namespace ge {
 namespace {
@@ -254,6 +255,16 @@ Status UdfExecutorClient::ForkAndInit(const deployer::ExecutorRequest_BatchLoadM
   params.is_builtin = model.is_builtin_udf();
   params.requeset_queue_id = req_msg_queue_id;
   params.response_queue_id = rsp_msg_queue_id;
+
+  const auto &model_attrs = model.attrs();
+  const auto find_ret = model_attrs.find("_npu_sched_model");
+  if (find_ret != model_attrs.end()) {
+    GELOGD("model_instance_name[%s], npu_sched_model=[%s].", model.model_instance_name().c_str(), find_ret->second.c_str());
+    params.npu_sched_model = find_ret->second;
+  }
+
+  bool need_start_aicpu = (params.npu_sched_model == "1");
+
   GE_CHK_STATUS_RET(ForkChildProcess(model, message_path, group_name, params, child_pid),
                     "Failed to fork child process.");
   GE_CHK_STATUS_RET(DoMemGrpAddProc(group_name, child_pid), "Failed to add group[%s] to process[%d].",
@@ -270,13 +281,29 @@ Status UdfExecutorClient::ForkAndInit(const deployer::ExecutorRequest_BatchLoadM
   const auto get_stat_func = [this, device_id, child_pid]() -> Status {
     return CheckDevPidStatus(device_id, child_pid);
   };
-  GE_CHK_STATUS_RET(message_client->Initialize(child_pid, get_stat_func, false), "Failed to initialize message client");
+  GE_CHK_STATUS_RET(message_client->Initialize(child_pid, get_stat_func, need_start_aicpu),
+                    "Failed to initialize message client");
 
+  pid_t io_pid = child_pid;
+  if (need_start_aicpu) {
+    int32_t aicpu_pid = 0;
+    GE_CHK_STATUS_RET(RtsApiUtils::GetAicpuSchedulePid(GetDeviceId(), child_pid, aicpu_pid),
+                      "Query aicpu schedule failed, deviceId=%d, udf_pid=%d.", GetDeviceId(), child_pid);
+    GELOGI("io will take by aicpu schedule, deviceId=%d, udf_pid=%d, aicpu_pid=%d.", GetDeviceId(), child_pid,
+           aicpu_pid);
+
+    const auto &remote_group_name = MemoryGroupManager::GetInstance().GetRemoteMemGroupName(GetDeviceId());
+    GE_CHK_STATUS_RET(
+        MemoryGroupManager::GetInstance().RemoteMemGrpAddProc(GetDeviceId(), remote_group_name, aicpu_pid, false, true),
+        "Failed to add group for aicpu, pid=%d, remote_group_name=%s", aicpu_pid, remote_group_name.c_str());
+    io_pid = aicpu_pid;
+  }
+  int32_t process_device_type = need_start_aicpu ? static_cast<int32_t>(NPU) : GetContext().device_type;
   // 4. grant queues (message queue, io queue, dynamic sched queue)
-  GE_CHK_STATUS_RET(GrantQueuesForUdf(model_desc, child_pid), "Failed to grant queues for %s[%d].",
-                    kProcessName.c_str(), child_pid);
-  GE_CHK_STATUS_RET(GrantDynamicSchedQueuesForUdf(model_desc, child_pid), "Failed to grant queues for %s[%d].",
-                    kProcessName.c_str(), child_pid);
+  GE_CHK_STATUS_RET(GrantQueuesForUdf(model_desc, io_pid, process_device_type), "Failed to grant queues for %s[%d].",
+                    kProcessName.c_str(), io_pid);
+  GE_CHK_STATUS_RET(GrantDynamicSchedQueuesForUdf(model_desc, io_pid, process_device_type),
+                    "Failed to grant queues for %s[%d].", kProcessName.c_str(), io_pid);
   return SUCCESS;
 }
 
@@ -746,6 +773,9 @@ Status UdfExecutorClient::ForkChildProcess(const deployer::ExecutorRequest_LoadM
                     {"--req_queue_id", std::to_string(params.requeset_queue_id)},
                     {"--rsp_queue_id", std::to_string(params.response_queue_id)},
                     {"--base_dir", context.base_dir}};
+  if (!params.npu_sched_model.empty()) {
+    config.kv_args.emplace("--npu_sched", params.npu_sched_model);
+  }
   const auto process_cfg = GetDevMaintenanceCfg();
   if (process_cfg != nullptr) {
     std::map<std::string, std::string> args_option;
@@ -786,12 +816,12 @@ Status UdfExecutorClient::ForkChildProcess(const deployer::ExecutorRequest_LoadM
 }
 
 Status UdfExecutorClient::GrantQueuesForUdf(const deployer::ExecutorRequest_BatchLoadModelMessage &load_model_desc,
-                                            const pid_t pid) {
+                                            const pid_t pid, int32_t process_device_type) {
   for (const auto &model : load_model_desc.models()) {
-    GE_CHK_STATUS_RET(GrantQueuesForProcess(pid, model.model_queues_attrs()),
+    GE_CHK_STATUS_RET(GrantQueuesForProcess(pid, process_device_type, model.model_queues_attrs()),
                       "Failed to grant queues for model[%u], pid[%d].", model.model_id(), pid);
     for (const auto &invoke_model : model.invoked_model_queues_attrs()) {
-      GE_CHK_STATUS_RET(GrantQueuesForProcess(pid, invoke_model.second),
+      GE_CHK_STATUS_RET(GrantQueuesForProcess(pid, process_device_type, invoke_model.second),
                         "Failed to grant queues for model[%u], pid[%d].", model.model_id(), pid);
     }
     RecordPidWithNpuDeviceId(pid, model.model_queues_attrs());
@@ -815,7 +845,8 @@ void UdfExecutorClient::RecordPidWithNpuDeviceId(int32_t queue_owner_pid,
 }
 
 Status UdfExecutorClient::GrantDynamicSchedQueuesForUdf(
-    const deployer::ExecutorRequest_BatchLoadModelMessage &load_model_desc, const pid_t pid) {
+    const deployer::ExecutorRequest_BatchLoadModelMessage &load_model_desc, const pid_t pid,
+    int32_t process_device_type) {
   for (const auto &model : load_model_desc.models()) {
     for (auto input_queue : model.status_queues().input_queues_attrs()) {
       GELOGI("DynamicSched Grant queues, status input queue id=%u, pid=%d", input_queue.queue_id(), pid);
@@ -824,7 +855,7 @@ Status UdfExecutorClient::GrantDynamicSchedQueuesForUdf(
       GELOGI("DynamicSched Grant queues, status output queue id=%u, pid=%d", output_queue.queue_id(), pid);
     }
 
-    GE_CHK_STATUS_RET(GrantQueuesForProcess(pid, model.status_queues()),
+    GE_CHK_STATUS_RET(GrantQueuesForProcess(pid, process_device_type, model.status_queues()),
                       "Failed to grant queues for model[%u], pid[%d].", model.model_id(), pid);
   }
   return SUCCESS;

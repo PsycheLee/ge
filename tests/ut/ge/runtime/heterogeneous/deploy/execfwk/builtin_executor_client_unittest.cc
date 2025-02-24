@@ -168,7 +168,8 @@ TEST_F(BuiltinExecutorClientTest, BindHostSuccess) {
   input_queue_def->set_queue_id(0);
   input_queue_def->set_device_type(NPU);
   input_queue_def->set_device_id(1);
-  ASSERT_EQ(client.GrantQueuesForProcess(100, model_queue_attrs), SUCCESS);
+  int32_t use_queue_process_device_type = context.device_type;
+  ASSERT_EQ(client.GrantQueuesForProcess(100, use_queue_process_device_type, model_queue_attrs), SUCCESS);
 }
 
 TEST_F(BuiltinExecutorClientTest, TestInitializeFailed) {

@@ -90,6 +90,15 @@ class RtsApiUtils {
     GE_CHK_RT_RET(rtGetDeviceCount(&dev_count));
     return SUCCESS;
   }
+
+  static inline Status GetAicpuSchedulePid(int32_t device_id, int32_t host_pid, int32_t &aicpu_pid) {
+    rtBindHostpidInfo_t info{};
+    info.cpType = RT_DEV_PROCESS_CP1;
+    info.hostPid = host_pid;
+    info.chipId = static_cast<uint32_t>(device_id);
+    GE_CHK_RT_RET(rtQueryDevPid(&info, &aicpu_pid));
+    return SUCCESS;
+  }
 };
 }  // namespace ge
 #endif  // AIR_RUNTIME_COMMON_UTILS_RTS_API_UTILS_H_

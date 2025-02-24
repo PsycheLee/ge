@@ -566,6 +566,7 @@ Status ProcessPointLoader::SetUserFunctionProcessPointAttrs(const CompileConfigJ
     GE_CHK_BOOL_RET_STATUS(compute_graph->SetExtAttr(kBufferConfig, func_pp_cfg.user_buf_cfg), FAILED,
                            "Failed to set attr[%s] for graph[%s].", kBufferConfig, compute_graph->GetName().c_str());
   }
+
   bool is_balance_scatter = false;
   bool is_balance_gather = false;
   (void)AttrUtils::GetBool(op_desc, dflow::ATTR_NAME_BALANCE_SCATTER, is_balance_scatter);
@@ -591,6 +592,24 @@ Status ProcessPointLoader::SetUserFunctionProcessPointAttrs(const CompileConfigJ
     GE_CHK_BOOL_RET_STATUS(AttrUtils::SetBool(flow_func_desc, dflow::ATTR_NAME_BALANCE_GATHER, true), FAILED,
                            "Failed to set attr[%s] for func[%s].", dflow::ATTR_NAME_BALANCE_GATHER,
                            flow_func_desc->GetNamePtr());
+  }
+
+  int64_t npu_sched_model = 0;
+  constexpr const char *kAttrNpuSchedModel = "_npu_sched_model";
+  (void)AttrUtils::GetInt(op_desc, kAttrNpuSchedModel, npu_sched_model);
+  if (npu_sched_model != 0) {
+    GE_CHK_BOOL_RET_STATUS(AttrUtils::SetInt(compute_graph, kAttrNpuSchedModel, npu_sched_model), FAILED,
+                           "Failed to set attr[%s] for graph[%s], value=%ld.", kAttrNpuSchedModel,
+                           compute_graph->GetName().c_str(), npu_sched_model);
+    GELOGD("Set attr[%s]=%ld to graph[%s] success", kAttrNpuSchedModel, npu_sched_model,
+           compute_graph->GetName().c_str());
+
+    constexpr const char *kNpuSchedModelIoPlacement = "device";
+    GE_CHK_BOOL_RET_STATUS(
+        AttrUtils::SetStr(compute_graph, ATTR_NAME_FLOW_ATTR_IO_PLACEMENT, kNpuSchedModelIoPlacement), FAILED,
+        "Failed to set attr[%s]", ATTR_NAME_FLOW_ATTR_IO_PLACEMENT.c_str());
+    GELOGD("Set attr[%s]=%s to npu sched model graph[%s] success", ATTR_NAME_FLOW_ATTR_IO_PLACEMENT.c_str(),
+           kNpuSchedModelIoPlacement, compute_graph->GetName().c_str());
   }
   return SUCCESS;
 }
@@ -816,6 +835,25 @@ Status ProcessPointLoader::RemoveGraphFromParent(const ComputeGraphPtr &root_gra
   return SUCCESS;
 }
 
+Status ProcessPointLoader::FixGraphOutputNode(const ComputeGraphPtr &graph) {
+  if (!graph->GetGraphOutNodesInfo().empty()) {
+    return SUCCESS;
+  }
+  NodePtr netoutput_node = graph->FindFirstNodeMatchType(NETOUTPUT);
+  if (netoutput_node == nullptr) {
+    GELOGW("Graph[%s] has no output nodes and netoutput node.", graph->GetName().c_str());
+    return SUCCESS;
+  }
+  for (const auto &in_data_anchor : netoutput_node->GetAllInDataAnchorsPtr()) {
+    const auto &peer_out_anchor = in_data_anchor->GetPeerOutAnchor();
+    GE_CHECK_NOTNULL(peer_out_anchor, "Graph[%s] node[%s] input[%d] peer out anchor is null", graph->GetName().c_str(),
+                     netoutput_node->GetNamePtr(), in_data_anchor->GetIdx());
+    graph->AddOutputNodeByIndex(peer_out_anchor->GetOwnerNode(), peer_out_anchor->GetIdx());
+  }
+  GELOGI("Fix graph[%s] out nodes info size=%zu.", graph->GetName().c_str(), graph->GetGraphOutNodesInfo().size());
+  return SUCCESS;
+}
+
 Status ProcessPointLoader::LoadGraphProcessPoint(const dataflow::ProcessPoint &process_point,
                                                  DataFlowGraph &data_flow_graph, const NodePtr &node) {
   GE_TIMESTAMP_START(LoadGraphProcessPoint);
@@ -842,6 +880,8 @@ Status ProcessPointLoader::LoadGraphProcessPoint(const dataflow::ProcessPoint &p
   bool is_data_flow_graph = false;
   (void)AttrUtils::GetBool(temp_graph, dflow::ATTR_NAME_IS_DATA_FLOW_GRAPH, is_data_flow_graph);
   if (!is_data_flow_graph) {
+    GE_CHK_STATUS_RET(FixGraphOutputNode(temp_graph), "Failed to fix graph:%s output node",
+                      temp_graph->GetName().c_str());
     // to avoid graph node same, add pp name prefix to node
     AddPrefixForGraphNodeName(temp_graph, process_point.name());
   }
