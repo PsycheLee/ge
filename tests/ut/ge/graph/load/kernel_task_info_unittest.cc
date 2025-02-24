@@ -3275,7 +3275,7 @@ TEST_F(UtestKernelTaskInfo, mix_ifa_with_args_format_graph_load_and_success) {
   auto ifa_node = root_graph->FindNode("ifa");
   EXPECT_NE(ifa_node, nullptr);
 
-  const auto op_desc = ifa_node->GetOpDescBarePtr();
+  const auto op_desc = ifa_node->GetOpDesc();
   GeShape shape({4, 4, 4, 4});
   GeTensorDesc desc(shape);
   GeShape scalar_shape;
@@ -3376,6 +3376,17 @@ TEST_F(UtestKernelTaskInfo, mix_ifa_with_args_format_graph_load_and_success) {
   KernelTaskInfo kernel_task_info;
   TaskRunParam task_run_param = {};
   EXPECT_EQ(kernel_task_info.ParseTaskRunParam(ifa_task, &model, task_run_param), SUCCESS);
+
+  ZeroCopyOffset in_offset;
+  model.input_data_info_[0] = in_offset;
+  std::vector<uint64_t> in_tensors{};
+  model.input_data_info_[0].SetOutputOutsideAddrs(1000, false, task_run_param.parsed_input_addrs[0].logic_addr,
+                                                  in_tensors);
+  ZeroCopyOffset out_offset;
+  model.output_data_info_[0] = out_offset;
+  std::vector<uint64_t> out_tensors{};
+  model.output_data_info_[0].SetOutputOutsideAddrs(12000, false, task_run_param.parsed_output_addrs[0].logic_addr,
+                                                   out_tensors);
   PisToArgs args;
   int64_t host_data[520] = {0};
   args[0].dev_addr = (uint64_t)malloc(520);
@@ -3398,6 +3409,12 @@ TEST_F(UtestKernelTaskInfo, mix_ifa_with_args_format_graph_load_and_success) {
 
   EXPECT_EQ(kernel_task_info.l0_dump_list_.size(), 14UL);
 
+  auto in_res = model.input_data_info_[0].GetOutsideAddrs();
+  auto out_res = model.output_data_info_[0].GetOutsideAddrs();
+  ASSERT_TRUE(!in_res.empty());
+  ASSERT_TRUE(!out_res.empty());
+  EXPECT_TRUE(!in_res[0][iow_addrs.input_logic_addrs[0].logic_addr].empty());
+  EXPECT_TRUE(!out_res[0][iow_addrs.output_logic_addrs[0].logic_addr].empty());
   free((void*)args[0].dev_addr);
 }
 
