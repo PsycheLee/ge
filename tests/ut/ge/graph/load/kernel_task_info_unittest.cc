@@ -13,6 +13,7 @@
 
 #include "graph/load/model_manager/tbe_kernel_handle.h"
 #include "common/tbe_handle_store/tbe_handle_store.h"
+#include "graph/load/model_manager/model_manager.h"
 #include "graph/load/model_manager/davinci_model.h"
 #include "graph/load/model_manager/task_info/fe/kernel_task_info.h"
 #include "graph/load/model_manager/task_info/hccl/hccl_task_info.h"
@@ -1521,6 +1522,7 @@ TEST_F(UtestKernelTaskInfo, kernel_task_info_calculate_args_custom_aicpu) {
 
   KernelTaskInfo kernel_task_info;
   kernel_task_info.davinci_model_ = &model;
+  kernel_task_info.task_type_ = RT_MODEL_TASK_PREPROCESS_KERNEL;
   kernel_task_info.kernel_type_ = ccKernelType::CUST_AI_CPU;
   kernel_task_info.op_desc_ = std::make_shared<OpDesc>("concat", "TensorArrayWrite");
   model.op_list_[kernel_task_info.op_desc_->GetId()] = kernel_task_info.op_desc_;
@@ -3882,9 +3884,21 @@ TEST_F(UtestKernelTaskInfo, ifa_with_tiling_sink_graph_load_and_success_by_insta
 }
 
 TEST_F(UtestKernelTaskInfo, InitPreprocessTask_dump_flag_Success) {
+  ComputeGraphPtr graph = make_shared<ComputeGraph>("default");
+  RuntimeParam rts_param;
+  DataDumper data_dumper(&rts_param);
+  data_dumper.SetModelName("test");
+  data_dumper.SetModelId(11);
+  data_dumper.SetDeviceId(11);
+  data_dumper.SaveEndGraphId(0U, 0U);
+  data_dumper.SetComputeGraph(graph);
+  DavinciModel model(0, nullptr);
   KernelTaskInfo kernel_task_info;
   kernel_task_info.task_type_ = RT_MODEL_TASK_PREPROCESS_KERNEL;
   kernel_task_info.kernel_type_ = ccKernelType::CUST_AI_CPU;
+  kernel_task_info.op_desc_ = CreateOpDesc("relu", RELU);
+  kernel_task_info.davinci_model_ = &model;
+  kernel_task_info.davinci_model_->data_dumper_ = data_dumper;
   kernel_task_info.args_format_holder_.arg_descs.emplace_back(ArgDesc());
   kernel_task_info.InitDumpArgs(0U);
   EXPECT_EQ(kernel_task_info.dump_flag_, static_cast<uint32_t>(RT_KERNEL_CUSTOM_AICPU));
@@ -3892,7 +3906,7 @@ TEST_F(UtestKernelTaskInfo, InitPreprocessTask_dump_flag_Success) {
 
   kernel_task_info.kernel_type_ = ccKernelType::AI_CPU_KFC;
   kernel_task_info.InitDumpArgs(0U);
-  EXPECT_EQ(kernel_task_info.dump_flag_, static_cast<uint32_t>(RT_KERNEL_DEFAULT));
+  EXPECT_EQ(kernel_task_info.dump_flag_, static_cast<uint32_t>(RT_KERNEL_CUSTOM_AICPU));
   EXPECT_EQ(kernel_task_info.dump_args_, nullptr);
 
 }
@@ -3907,5 +3921,38 @@ TEST_F(UtestKernelTaskInfo, AssembleTilingSinkTensors_PreprocessKernel_Success) 
   std::map<size_t, gert::AddrRefreshedTensor> index_to_tensor;
   EXPECT_NE(kernel_task_info.AssembleTilingSinkTensors(index_to_tensor), SUCCESS);
   EXPECT_EQ(index_to_tensor[0].device_addr, 660);
+}
+
+TEST_F(UtestKernelTaskInfo, AppendWorkspaceAddr_PreprocessKernel_Success) {
+  KernelTaskInfo kernel_task_info;
+  kernel_task_info.task_type_ = RT_MODEL_TASK_PREPROCESS_KERNEL;
+  kernel_task_info.kernel_type_ = ccKernelType::CUST_AI_CPU;
+  kernel_task_info.op_desc_ = CreateOpDesc("relu", RELU);
+  kernel_task_info.op_desc_->SetWorkspaceBytes({100, 100});
+  kernel_task_info.workspace_addrs_ = {0x1, 0x2};
+  kernel_task_info.workspace_mem_types_ = {0x1, 0x2};
+  EXPECT_EQ(kernel_task_info.AppendWorkspaceAddr(1), SUCCESS);
+}
+
+TEST_F(UtestKernelTaskInfo, InitPreprocessTask_Success) {
+  auto &mm = ModelManager::GetInstance();
+  std::string uniq_so_name = "1_vendors_test_libcust_opmaster.so";
+  std::string so_name;
+  so_name.append("/opp/vendors/test/op_impl/ai_core/tbe/op_master_device/lib/libcust_opmaster.so");
+  std::unique_ptr<char[]> so_bin = std::unique_ptr<char[]>(new (std::nothrow) char[so_name.length()]);
+  (void) memcpy_s(so_bin.get(), so_name.length(), so_name.data(), so_name.length());
+  OpSoBinPtr op_so_bin = std::make_shared<OpSoBin>(so_name, "", std::move(so_bin), so_name.length());
+  mm.cust_op_master_so_names_to_unique_name_[uniq_so_name] = uniq_so_name;
+  mm.cust_op_master_so_names_to_bin_[uniq_so_name] = op_so_bin;
+  mm.cust_aicpu_so_.clear();
+  DavinciModel model(0, nullptr);
+  model.SetId(1U);
+  KernelTaskInfo kernel_task_info;
+  kernel_task_info.so_name_ = so_name;
+  kernel_task_info.davinci_model_ = &model;
+  kernel_task_info.task_type_ = RT_MODEL_TASK_PREPROCESS_KERNEL;
+  kernel_task_info.kernel_type_ = ccKernelType::CUST_AI_CPU;
+  kernel_task_info.op_desc_ = CreateOpDesc("relu", RELU);
+  EXPECT_EQ(kernel_task_info.InitPreprocessTask(kernel_task_info.op_desc_), SUCCESS);
 }
 }  // namespace ge

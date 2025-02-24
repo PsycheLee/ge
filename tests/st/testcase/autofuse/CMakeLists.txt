@@ -1,0 +1,46 @@
+
+file(GLOB_RECURSE AUTO_FUSE_TEST_SRCS CONFIGURE_DEPENDS "*.cc")
+
+add_executable(autofuse_test
+        ${AUTO_FUSE_TEST_SRCS})
+
+set_target_properties(autofuse_test PROPERTIES CXX_STANDARD 17)
+
+target_compile_options(autofuse_test PRIVATE
+        ${AIR_COMMON_COMPILE_OPTION}
+        -Wno-deprecated-declarations
+        -Wall -Wfloat-equal -Werror
+)
+
+target_compile_definitions(autofuse_test PRIVATE
+        google=ascend_private
+        $<$<STREQUAL:${ENABLE_OPEN_SRC},True>:ONLY_COMPILE_OPEN_SRC>
+)
+
+target_include_directories(autofuse_test PRIVATE
+        ${AIR_CODE_DIR}
+        ${AIR_CODE_DIR}/compiler/
+        ${AIR_CODE_DIR}/compiler/graph/optimize/autofuse
+        ${AIR_CODE_DIR}/tests/depends/
+        ${AIR_CODE_DIR}/inc
+        ${AIR_CODE_DIR}/inc/framework/
+        ${AIR_CODE_DIR}/tests/depends/op_stub
+)
+
+target_link_libraries(autofuse_test PRIVATE
+        metadef_headers
+        -Wl,--whole-archive
+        autofusion
+        -Wl,--no-whole-archive
+        GTest::gtest
+        GTest::gtest_main
+        GTest::gmock
+        GTest::gmock_main
+        eager_graph_builder_lib
+        metadef_graph
+        intf_pub_cxx17
+)
+
+include(CTest)
+enable_testing()
+add_test(NAME test COMMAND autofuse_test)

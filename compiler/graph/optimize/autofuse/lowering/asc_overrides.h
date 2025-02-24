@@ -1,0 +1,514 @@
+/* Copyright (c) Huawei Technologies Co., Ltd. 2025. All rights reserved.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ * ===================================================================================================================*/
+
+#ifndef AIR_CXX_COMPILER_GRAPH_OPTIMIZE_AUTOFUSE_LOWERING_ASC_OVERRIDES_H_
+#define AIR_CXX_COMPILER_GRAPH_OPTIMIZE_AUTOFUSE_LOWERING_ASC_OVERRIDES_H_
+
+#include <cstddef>
+#include <memory>
+#include <utility>
+#include <vector>
+#include <thread>
+
+#include "common/checker.h"
+#include "graph/ascend_ir/ascend_ir.h"
+#include "graph/node.h"
+#include "graph/utils/graph_utils.h"
+#include "loop_common.h"
+#include "loop_op_overrides.h"
+#include "loop_ascir_ops.h"
+
+namespace ge {
+namespace loop {
+/**
+ * AscVar是在asc的loop overrides执行过程中，用于表达Ascend IR的输出值的变量，
+ * 它实际代表着一个AscIR Node的输出值
+ */
+class AscVar : public Var {
+ public:
+  explicit AscVar(AscNodePtr node, const size_t index = 0) : node_(std::move(node)), index_(index) {
+    try {
+      if (node_ != nullptr) {
+        tensor_ = &node_->outputs[index_];
+      }
+    } catch (const AscIRException &) {
+      // do nothing
+    }
+  }
+  AscVar(const AscVar &other) = default;
+  AscVar &operator=(const AscVar &) = default;
+  AscVar() : node_(nullptr), index_(0), tensor_(nullptr) {};
+  ~AscVar() override = default;
+
+  std::string Name() override {
+    if (node_ == nullptr) {
+      return "Asc(NULL)";
+    }
+    return "Asc(" + node_->GetName() + ":" + std::to_string(index_) + ")";
+  }
+
+  [[nodiscard]] bool IsValid() const override {
+    return node_ != nullptr && tensor_ != nullptr;
+  }
+
+  void SetTensorLoop(std::vector<int64_t> axis, std::vector<Expression> repeats, std::vector<Expression> strides) {
+    if (!IsValid()) {
+      return;
+    }
+    tensor_->attr.axis = std::move(axis);
+    tensor_->attr.repeats = std::move(repeats);
+    tensor_->attr.strides = std::move(strides);
+  }
+
+  void SetTensorDtype(ge::DataType dtype) {
+    if (!IsValid()) {
+      return;
+    }
+    tensor_->attr.dtype = dtype;
+  }
+
+  [[nodiscard]] ge::DataType Dtype() const {
+    if (!IsValid()) {
+      return ge::DT_UNDEFINED;
+    }
+    return tensor_->attr.dtype;
+  }
+
+  [[nodiscard]] const AscNodePtr &Src() const {
+    return node_;
+  }
+
+  [[nodiscard]] OutDataAnchorPtr Buffer() const {
+    if (!IsValid()) {
+      return nullptr;
+    }
+    return node_->GetOutDataAnchor(static_cast<int32_t>(index_));
+  }
+
+  [[nodiscard]] std::shared_ptr<AscVar> Shared() const {
+    return std::make_shared<AscVar>(*this);
+  }
+
+ private:
+  AscNodePtr node_;
+  size_t index_;
+  AscTensor *tensor_;
+};
+
+class AscOut : public Var {
+ public:
+  explicit AscOut(AscNodePtr node) : node_(std::move(node)) {}
+  AscOut(const AscOut &other) = default;
+  AscOut &operator=(const AscOut &) = default;
+  AscOut() : node_(nullptr) {}
+  ~AscOut() override = default;
+  bool IsValid() const override {
+    return node_ != nullptr;
+  }
+
+  std::string Name() override {
+    if (node_ == nullptr) {
+      return "AscOut(NULL)";
+    }
+    return "AscOut(" + node_->GetName() + ")";
+  }
+
+  [[nodiscard]] std::shared_ptr<AscOut> Shared() const {
+    return std::make_shared<AscOut>(node_);
+  }
+
+ private:
+  AscNodePtr node_;
+};
+/**
+ * AscOverrides是为Asc codegen后端提供的Loop overrides，完成Loop表达到AscGraph的转换。
+ */
+class AscOverrides final : public OpOverrides {
+ public:
+  explicit AscOverrides(const char *name, bool auto_cse = true)
+      : graph_(std::make_shared<AscGraph>(name)), auto_cse_(auto_cse) {}
+  ~AscOverrides() override = default;
+
+  [[nodiscard]] const AscGraph &Graph() const {
+    return *graph_;
+  }
+
+  [[nodiscard]] const std::shared_ptr<AscGraph> &SharedGraph() const {
+    return graph_;
+  }
+
+  void SetLoopAxis(const LoopAxis &loop_axis) override {
+    asc_axis_.reserve(loop_axis.axis.size());
+    asc_axis_repeats_.reserve(loop_axis.axis.size());
+    for (size_t i = 0U; i < loop_axis.axis.size(); i++) {
+      const auto &asc_axis = graph_->CreateAxis(loop_axis.names[i], loop_axis.repeats[i]);
+      asc_axis_.push_back(asc_axis.id);
+      asc_axis_repeats_.push_back(loop_axis.repeats[i]);
+    }
+  }
+
+  [[nodiscard]] std::vector<const ge::OutDataAnchor *> GetInputs() const override {
+    return inputs_;
+  }
+
+  [[nodiscard]] const ge::OutDataAnchor *GetOutput() const override {
+    return output_;
+  }
+
+  CseVar Load(const std::string &buffer, const TensorLoopDesc &loop_desc, const TensorLoopDesc &loaded_loop_desc,
+              const Expression &offset) override {
+    const auto cse_key = CseKey<ascir::op::Load>(buffer, loop_desc, offset);
+    auto cached = LookUp(cse_key);
+    if (cached.IsValid()) {
+      return cached;
+    }
+    auto data = AddInput(buffer);
+    GE_ASSERT_EQ(loop_desc.repeats.size(), asc_axis_.size());
+    GE_ASSERT_EQ(loop_desc.strides.size(), asc_axis_.size());
+    data.SetTensorLoop(asc_axis_, loop_desc.repeats, loop_desc.strides);
+
+    auto load = MakeAscVar<ascir::op::Load>(data);
+    load.SetTensorLoop(asc_axis_, loaded_loop_desc.repeats, loaded_loop_desc.strides);
+    // todo: 等AscIr支持offset属性后，将offset设置到load节点的attr中
+    return MakeCse(cse_key, load);
+  }
+
+  CseVar Load(const std::string &buffer, const TensorLoopDesc &loop_desc, const Expression &offset) override {
+    return Load(buffer, loop_desc, TensorLoopDesc(asc_axis_repeats_, ContiguousStrides(asc_axis_repeats_)), offset);
+  }
+
+  CseVar Store(const std::string &buffer, const CseVar &src, const TensorLoopDesc &loop_desc,
+               const Expression &offset) override {
+    GE_ASSERT_EQ(loop_desc.repeats.size(), asc_axis_.size());
+    GE_ASSERT_EQ(loop_desc.strides.size(), asc_axis_.size());
+    auto store = MakeAscVar<ascir::op::Store>(src);
+    store.SetTensorLoop(asc_axis_, loop_desc.repeats, loop_desc.strides);
+    return CseVar(AddOutput(buffer, store).Shared());
+  }
+
+  CseVar StoreReduction(const std::string &buffer, const CseVar &src, ReduceType reduce_type,
+                        const TensorLoopDesc &loop_desc, const Expression &offset) override {
+    GE_ASSERT_EQ(loop_desc.repeats.size(), asc_axis_.size());
+    GE_ASSERT_EQ(loop_desc.strides.size(), asc_axis_.size());
+    AscVar reduce_op(nullptr);
+    if (reduce_type == ReduceType::kSum) {
+      reduce_op = MakeAscVar<ascir::op::Sum>(src);
+    } else {
+      // todo: 需要lowering补齐其他类型的ReduceType支持，当前只支持Sum
+      GE_WARN_ASSERT(false, "Unsupported reduce type %d", reduce_type);
+    }
+
+    reduce_op.SetTensorLoop(asc_axis_, loop_desc.repeats, loop_desc.strides);
+    auto store = MakeAscVar<ascir::op::Store>(reduce_op);
+    store.SetTensorLoop(asc_axis_, loop_desc.repeats, loop_desc.strides);
+    return CseVar(AddOutput(buffer, store).Shared());
+  }
+
+  CseVar StoreConcat(const std::string &buffer, const std::vector<CseVar> &inputs, const TensorLoopDesc &loop_desc,
+                     const Expression &offset) override {
+    GE_ASSERT_EQ(loop_desc.repeats.size(), asc_axis_.size());
+    GE_ASSERT_EQ(loop_desc.strides.size(), asc_axis_.size());
+    auto concat = MakeAscVar<ascir::op::Concat>(inputs);
+    concat.SetTensorLoop(asc_axis_, loop_desc.repeats, loop_desc.strides);
+    auto store = MakeAscVar<ascir::op::Store>(concat);
+    store.SetTensorLoop(asc_axis_, loop_desc.repeats, loop_desc.strides);
+    return CseVar(AddOutput(buffer, store).Shared());
+  }
+
+  CseVar Scalar(const std::string &face, ge::DataType dtype) override {
+    const auto cse_key = CseKey<ascir::op::Scalar>(face, dtype);
+    auto cached = LookUp(cse_key);
+    if (cached.IsValid()) {
+      return cached;
+    }
+    auto op = MakeAscVar<ascir::op::Scalar>();
+    AttrUtils::SetStr(op.Src()->GetOpDesc(), "value", face);
+    op.SetTensorDtype(dtype);
+    return MakeCse(cse_key, op);
+  }
+
+  CseVar Add(const CseVar &x1, const CseVar &x2) override {
+    return AscOp<ascir::op::Add>(x1, x2);
+  }
+
+  CseVar Sub(const CseVar &x1, const CseVar &x2) override {
+    return AscOp<ascir::op::Sub>(x1, x2);
+  }
+
+  CseVar Div(const CseVar &x1, const CseVar &x2) override {
+    return AscOp<ascir::op::Div>(x1, x2);
+  }
+
+  CseVar Log(const CseVar &x) override {
+    return AscOp<ascir::op::Log>(x);
+  }
+
+  CseVar Abs(const CseVar &x) override {
+    return AscOp<ascir::op::Abs>(x);
+  }
+
+  CseVar Exp(const CseVar &x) override {
+    return AscOp<ascir::op::Exp>(x);
+  }
+
+ private:
+  AscVar AddInput(const std::string &buffer) {
+    inputs_.emplace_back(GetBufferSrc(buffer));
+    GE_ASSERT_NOTNULL(inputs_.back(), "Load from unknown buffer %s", buffer.c_str());
+    auto data = MakeAscVar<ascir::op::Data>();
+    AttrUtils::SetInt(data.Src()->GetOpDesc(), "index", static_cast<int64_t>(inputs_.size() - 1U));
+    data.SetTensorDtype(GetBufferDtype(buffer));
+    return data;
+  }
+
+  AscOut AddOutput(const std::string &buffer, const AscVar &src) {
+    GE_ASSERT(output_ == nullptr, "Store to graph %s output twice", graph_->GetName().c_str());
+    output_ = GetBufferSrc(buffer);
+    GE_ASSERT_NOTNULL(output_, "Store to unknown buffer %s", buffer.c_str());
+    GE_ASSERT(stored_buffers_.insert(buffer).second, "Store buffer %s twice", buffer.c_str());
+    auto output = MakeRawNode<ascir::op::Output>({src});
+    GE_ASSERT_NOTNULL(output);
+    AttrUtils::SetInt(output->GetOpDesc(), "index", 0U);
+    return AscOut(output);
+  }
+
+  template <typename T, typename... Args>
+  CseVar AscOp(Args... args) {
+    auto cse_key = CseKey<T>(args...);
+    auto cached_var = LookUp(cse_key);
+    if (cached_var.IsValid()) {
+      return cached_var;
+    }
+    auto op = MakeAscVar<T>(args...);
+    return MakeCse(cse_key, op);
+  }
+
+  template <typename T>
+  CseVar AscOp(const std::vector<CseVar> &vars) {
+    auto cse_key = CseKey<T>(vars);
+    auto cached_var = LookUp(cse_key);
+    if (cached_var.IsValid()) {
+      return cached_var;
+    }
+    auto op = MakeAscVar<T>(vars);
+    return MakeCse(cse_key, op);
+  }
+
+  template <typename T, size_t NUM_OUTPUTS, typename... Args>
+  std::vector<CseVar> MultiOutAscOp(Args... args) {
+    auto cse_key = CseKey<T>(args...);
+    auto cached_pack_var = LookUpMultiOut<NUM_OUTPUTS>(cse_key);
+    if (!cached_pack_var.empty()) {
+      return cached_pack_var;
+    }
+    std::vector<AscVar> vars = ToVector(args...);
+    auto node = MakeRawNode<T>(vars, {}, {NUM_OUTPUTS});
+
+    auto dtype = vars.empty() ? ge::DT_UNDEFINED : vars[0].Dtype();
+    std::vector<AscVar> asc_vars;
+    asc_vars.reserve(NUM_OUTPUTS);
+    for (size_t i = 0U; i < NUM_OUTPUTS; i++) {
+      asc_vars.push_back(AscVar(node, i));
+      asc_vars.back().SetTensorDtype(dtype);
+    }
+    return MakeCse(cse_key, asc_vars);
+  }
+
+  [[nodiscard]] const std::vector<int64_t> &GetLoopAxisIds() const {
+    return asc_axis_;
+  }
+
+  template <typename T>
+  std::string CseKeyArgs(const T &head) const {
+    std::stringstream ss;
+    ss << head;
+    return ss.str();
+  }
+
+  template <typename T>
+  std::string CseKeyArgs(const std::vector<T> &head) const {
+    std::stringstream ss;
+    if (head.empty()) {
+      return "[]";
+    }
+    ss << "[";
+    for (size_t i = 0U; i + 1U < head.size(); i++) {
+      ss << head << ", ";
+    }
+    ss << head.back() << "]";
+    return ss.str();
+  }
+
+  template <typename T, typename... Args>
+  std::string CseKeyArgs(const T &head, Args... rest) const {
+    std::stringstream ss;
+    ss << head << ",";
+    return ss.str() + CseKeyArgs(rest...);
+  }
+
+  template <typename T, typename... Args>
+  std::string CseKey(Args... rest) const {
+    return std::string(T::Type) + "(" + CseKeyArgs(rest...) + ")";
+  }
+
+  CseVar LookUp(const std::string &cse_key) const {
+    auto it = cse_cache_.find(cse_key);
+    if (it != cse_cache_.end()) {
+      GELOGI("Found cached %s for key %s", it->second.Name().c_str(), cse_key.c_str());
+      return it->second;
+    }
+    return {};
+  }
+
+  template <size_t NUM_OUTPUTS>
+  std::vector<CseVar> LookUpMultiOut(const std::string &cse_key) {
+    auto it = cse_pack_cache_.find(cse_key);
+    if (it != cse_pack_cache_.end()) {
+      GELOGI("Found cached for key %s", cse_key.c_str());
+      if (it->second.size() != NUM_OUTPUTS) {
+        return std::vector<CseVar>(NUM_OUTPUTS);
+      }
+      return it->second;
+    }
+    return {};
+  }
+
+  template <typename T>
+  AscNodePtr MakeRawNode(const std::vector<AscVar> &vars, const std::vector<size_t> &dynamic_input_size = {},
+                         const std::vector<size_t> &dynamic_output_size = {}) {
+    std::shared_ptr<Operator> op = std::make_shared<T>(NextName(T::Type).c_str());
+    GE_ASSERT_NOTNULL(op);
+    if (dynamic_input_size.size() == 1U) {
+      op->DynamicInputRegister("x", dynamic_input_size[0]);
+    } else {
+      for (size_t i = 0U; i < dynamic_input_size.size(); i++) {
+        op->DynamicInputRegister(("x" + std::to_string(i)).c_str(), dynamic_input_size[i]);
+      }
+    }
+    if (dynamic_output_size.size() == 1U) {
+      op->DynamicOutputRegister("y", dynamic_output_size[0]);
+    } else {
+      for (size_t i = 0U; i < dynamic_output_size.size(); i++) {
+        op->DynamicOutputRegister(("y" + std::to_string(i)).c_str(), dynamic_output_size[i]);
+      }
+    }
+    AscNodePtr node = graph_->AddNode(*op);
+    GE_ASSERT_NOTNULL(node);
+    node->attr.sched.exec_order = NextOrder();
+    node->attr.sched.axis = GetLoopAxisIds();
+    GELOGI("Asc graph <%s> add no.%ld node <%s, %s>", graph_->GetName().c_str(), node->attr.sched.exec_order,
+           node->GetName().c_str(), node->GetType().c_str());
+    GE_ASSERT_EQ(node->GetAllInDataAnchorsSize(), vars.size());
+    for (size_t i = 0U; i < vars.size(); i++) {
+      GE_ASSERT_GRAPH_SUCCESS(GraphUtils::AddEdge(vars[i].Buffer(), node->GetInDataAnchor(static_cast<int32_t>(i))));
+    }
+    return node;
+  }
+
+  template <typename T, typename... Args>
+  AscVar MakeAscVar(Args... args) {
+    auto vars = ToVector(args...);
+    auto node = MakeRawNode<T>(vars);
+    GE_ASSERT_NOTNULL(node);
+    GE_ASSERT(node->GetAllOutDataAnchorsSize() == 1U);
+    auto result = AscVar(node);
+    if (!vars.empty()) {
+      result.SetTensorDtype(vars[0].Dtype());
+    }
+    return result;
+  }
+
+  template <typename T>
+  AscVar MakeAscVar(const std::vector<CseVar> &cse_vars) {
+    std::vector<AscVar> vars;
+    for (auto &var : cse_vars) {
+      GE_ASSERT_NOTNULL(var.Get<AscVar>());
+      vars.push_back(*var.Get<AscVar>());
+    }
+    auto node = MakeRawNode<T>(vars, {vars.size()});
+    GE_ASSERT_NOTNULL(node);
+    GE_ASSERT(node->GetAllOutDataAnchorsSize() == 1U);
+    auto result = AscVar(node);
+    if (!vars.empty()) {
+      result.SetTensorDtype(vars[0].Dtype());
+    }
+    return result;
+  }
+
+  static void AddToVector(std::vector<AscVar> &vec) {}
+
+  template <typename... Args>
+  void AddToVector(std::vector<AscVar> &vec, const CseVar &first, const Args &...rest) {
+    if (first.IsValid()) {
+      vec.push_back(*first.Get<AscVar>());
+    }
+    AddToVector(vec, rest...);
+  }
+
+  template <typename... Args>
+  void AddToVector(std::vector<AscVar> &vec, const AscVar &first, const Args &...rest) {
+    if (first.IsValid()) {
+      vec.push_back(first);
+    }
+    AddToVector(vec, rest...);
+  }
+
+  template <typename... Args>
+  std::vector<AscVar> ToVector(const Args &...args) {
+    std::vector<AscVar> result;
+    AddToVector(result, args...);
+    return result;
+  }
+
+  CseVar MakeCse(const std::string &cse_key, const AscVar &asc_var) {
+    GE_ASSERT(asc_var.IsValid());
+    auto var = CseVar(asc_var.Shared());
+    if (!cse_key.empty() && auto_cse_) {
+      GELOGI("Cached %s for key %s", var.Name().c_str(), cse_key.c_str());
+      cse_cache_[cse_key] = var;
+    }
+    return var;
+  }
+
+  std::vector<CseVar> MakeCse(const std::string &cse_key, const std::vector<AscVar> &vars) {
+    std::vector<CseVar> pack;
+    pack.reserve(vars.size());
+    for (auto &var : vars) {
+      pack.emplace_back(var.Shared());
+    }
+    if (!cse_key.empty() && auto_cse_) {
+      cse_pack_cache_[cse_key] = pack;
+    }
+    return pack;
+  }
+
+  std::string NextName(const std::string &op_type) {
+    return op_type + "_" + std::to_string(typed_op_nums_[op_type]++);
+  }
+
+  int64_t NextOrder() {
+    return exec_order_++;
+  }
+  int64_t exec_order_ = 0;
+  std::shared_ptr<AscGraph> graph_;
+  std::vector<int64_t> asc_axis_;
+  std::vector<Expression> asc_axis_repeats_;
+  std::set<std::string> stored_buffers_;
+  bool auto_cse_;
+  std::map<std::string, CseVar> cse_cache_;
+  std::map<std::string, std::vector<CseVar>> cse_pack_cache_;
+  std::map<std::string, size_t> typed_op_nums_;
+
+  std::vector<const ge::OutDataAnchor *> inputs_;
+  const ge::OutDataAnchor *output_ = nullptr;
+};
+}  // namespace loop
+}  // namespace ge
+
+#endif  // AIR_CXX_COMPILER_GRAPH_OPTIMIZE_AUTOFUSE_LOWERING_ASC_OVERRIDES_H_

@@ -209,6 +209,7 @@ if ((CMAKE_BUILD_TYPE MATCHES GCOV) OR ENABLE_GE_DT)
                                             hybrid_model_async_exec_test
                                             helper_runtime_test
                                             llm_engine_test
+                                            autofuse_test
                                             llm_wrapper
                                             metadef_wrapper
                                             ut_libge_kernel_utest
@@ -230,6 +231,7 @@ if ((CMAKE_BUILD_TYPE MATCHES GCOV) OR ENABLE_GE_DT)
                                         ge_running_env_test
                                         helper_runtime_test
                                         llm_engine_test
+                                        autofuse_test
                                         ut_libge_kernel_utest
                                         ut_libge_common_utest
                                         graphtuner_executor)
@@ -248,6 +250,7 @@ if ((CMAKE_BUILD_TYPE MATCHES GCOV) OR ENABLE_GE_DT)
                                             ut_libge_kernel_utest
                                             ut_libge_label_maker_utest
                                             ut_libge_common_utest
+                                            ut_libautofusion_autofuse
                                             graphtuner_executor
                                             ut_libge_helper_utest
                                             metadef_wrapper

@@ -131,6 +131,20 @@ TEST_F(UtestDataDumper, BuildtaskInfo_success) {
   data_dumper.UnloadDumpInfo();
 }
 
+TEST_F(UtestDataDumper, BuildtaskInfoForPreprocessKernel_success) {
+  RuntimeParam rts_param;
+  DataDumper data_dumper(&rts_param);
+  data_dumper.SetModelName("test");
+  data_dumper.SetModelId(2333);
+  std::shared_ptr<OpDesc> op_desc_1(new OpDesc());
+  data_dumper.SaveDumpTask({0, 0, 0, 0}, op_desc_1, 0, {}, {}, RT_MODEL_TASK_PREPROCESS_KERNEL);
+  string dump_mode = "input";
+  data_dumper.is_op_debug_ = true;
+  data_dumper.dump_properties_.SetDumpMode(dump_mode);
+  EXPECT_EQ(data_dumper.LoadDumpInfo(), SUCCESS);
+  data_dumper.UnloadDumpInfo();
+}
+
 TEST_F(UtestDataDumper, BuildTaskInfoForPrint_success) {
   RuntimeParam rts_param;
   DataDumper data_dumper(&rts_param);

@@ -129,7 +129,7 @@ void SetSessionDeviceId() {
 static std::mutex mutex_;  // BuildGraph and RunGraph use
 bool InnerSession::is_dump_server_inited_ = false;
 InnerSession::InnerSession(uint64_t session_id, const std::map<std::string, std::string> &options)
-    : init_flag_(false), session_id_(session_id), options_(options) {}
+    : is_initialized_(false), session_id_(session_id), options_(options) {}
 
 Status InnerSession::InitializeVarManager() {
   int32_t version = static_cast<int32_t>(SessionVersion::ClOUD_VERSION);
@@ -145,7 +145,7 @@ Status InnerSession::InitializeVarManager() {
 }
 
 Status InnerSession::Initialize() {
-  if (init_flag_) {
+  if (is_initialized_) {
     GELOGW("[InnerSession:%lu] session already initialize.", session_id_);
     return SUCCESS;
   }
@@ -198,13 +198,13 @@ Status InnerSession::Initialize() {
   }
 
   GE_ASSERT_SUCCESS(InitializeVarManager());
-  init_flag_ = true;
+  is_initialized_ = true;
   return SUCCESS;
 }
 
 Status InnerSession::Finalize() {
   std::lock_guard<std::mutex> lock(resource_mutex_);
-  if (!init_flag_) {
+  if (!is_initialized_) {
     GELOGW("[InnerSession:%lu] session does not initialize.", session_id_);
     return SUCCESS;
   }
@@ -216,7 +216,7 @@ Status InnerSession::Finalize() {
     REPORT_CALL_ERROR("E19999", "GraphManager Finalize failed, InnerSession:%lu.", session_id_);
   }
 
-  init_flag_ = false;
+  is_initialized_ = false;
 
   // release analyzer saved info(Session Level)
   Analyzer::GetInstance()->DestroySessionJsonObject(session_id_);
@@ -316,13 +316,6 @@ Status InnerSession::AddGraph(uint32_t graph_id, const Graph &graph,
         iter->first.c_str());
     return FAILED;
   }
-  if (!init_flag_) {
-    GELOGE(GE_SESS_INIT_FAILED, "[Add][Graph] failed because GraphManager not init, InnerSession:%lu, graph_id:%u.",
-           session_id_, graph_id);
-    REPORT_INNER_ERROR("E19999", "AddGraph failed because GraphManager not init, InnerSession:%lu, graph_id:%u.",
-                       session_id_, graph_id);
-    return GE_SESS_INIT_FAILED;
-  }
   auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
   GE_CHECK_NOTNULL(compute_graph);
   std::string session_graph_id = std::to_string(session_id_) + "_" + std::to_string(graph_id);
@@ -352,14 +345,6 @@ Status InnerSession::AddGraph(uint32_t graph_id, const Graph &graph,
 Status InnerSession::LoadGraph(const uint32_t graph_id, 
                                const std::map<AscendString, AscendString> &options, void *stream) {
   GELOGI("[InnerSession] Load graph by graph_id=%u, stream = %p", graph_id, stream);
-  if (!init_flag_) {
-    GELOGE(GE_SESS_INIT_FAILED, "[Load][Graph] failed because GraphManager not init, InnerSession:%lu, graph_id:%u.",
-           session_id_, graph_id);
-    REPORT_INNER_ERROR("E19999", "LoadGraph failed because GraphManager not init, InnerSession:%lu, graph_id:%u.",
-                       session_id_, graph_id);
-    return GE_SESS_INIT_FAILED;
-  }
-
   GraphNodePtr graph_node = nullptr;
   GE_ASSERT_SUCCESS(graph_manager_.GetGraphNode(graph_id, graph_node), "get graph failed, graph_id:%u.", graph_id);
   GE_ASSERT_NOTNULL(graph_node, "graph_node is nullptr, graph_id:%u.", graph_id);
@@ -408,13 +393,6 @@ Status InnerSession::LoadGraph(const uint32_t graph_id,
 
 Status InnerSession::LoadGraph(const uint32_t graph_id, const std::map<std::string, std::string> &options,
                                const std::string &om_file_path) {
-  if (!init_flag_) {
-    GELOGE(GE_SESS_INIT_FAILED, "[Add][Graph] failed because GraphManager not init, InnerSession:%lu, graph_id:%u.",
-           session_id_, graph_id);
-    REPORT_INNER_ERROR("E19999", "AddGraph failed because GraphManager not init, InnerSession:%lu, graph_id:%u.",
-                       session_id_, graph_id);
-    return GE_SESS_INIT_FAILED;
-  }
   if (!ExecutionRuntime::IsHeterogeneous()) {
     GELOGE(FAILED, "LoadGraph interface is only used for heterogeneous model in heterogeneous deploy mode. "
                     "Please check soc version or env is set as expected.");
@@ -448,14 +426,6 @@ Status InnerSession::LoadGraph(const uint32_t graph_id, const std::map<std::stri
 Status InnerSession::AddGraphWithCopy(uint32_t graph_id, const Graph &graph,
                                       const std::map<std::string, std::string> &options) {
   std::lock_guard<std::mutex> lock(resource_mutex_);
-  if (!init_flag_) {
-    GELOGE(GE_SESS_INIT_FAILED, "[Add][Graph] failed because GraphManager not init, InnerSession:%lu, graph_id:%u.",
-        session_id_, graph_id);
-    REPORT_INNER_ERROR("E19999",
-        "AddGraphWithCopy failed because GraphManager not init, InnerSession:%lu, graph_id:%u.",
-        session_id_, graph_id);
-    return GE_SESS_INIT_FAILED;
-  }
   auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
   GE_CHECK_NOTNULL(compute_graph);
   std::string session_graph_id = std::to_string(session_id_) + "_" + std::to_string(graph_id);
@@ -484,13 +454,6 @@ Status InnerSession::RunGraph(uint32_t graph_id, const std::vector<Tensor> &inpu
   GELOGI("[InnerSession:%lu] Run graph on session, graph_id=%u.", session_id_, graph_id);
   if (mutex_.try_lock()) {
     std::lock_guard<std::mutex> lock(mutex_, std::adopt_lock);
-    if (!init_flag_) {
-      GELOGE(GE_SESS_INIT_FAILED, "[Run][Graph]failed because GraphManager not Init, InnerSession:%lu, graph_id:%u.",
-             session_id_, graph_id);
-      REPORT_INNER_ERROR("E19999", "RunGraph failed because GraphManager not Init, InnerSession:%lu, graph_id:%u.",
-                         session_id_, graph_id);
-      return GE_SESS_INIT_FAILED;
-    }
     UpdateThreadContext(graph_id);
     std::vector<GeTensor> geInputs;
     for (auto &item : inputs) {
@@ -523,14 +486,6 @@ Status InnerSession::RunGraph(uint32_t graph_id, const std::vector<Tensor> &inpu
 }
 
 Status InnerSession::RunGraph(uint32_t graph_id, const ContinuousTensorList &inputs, std::vector<Tensor> &outputs) {
-  if (!init_flag_) {
-    GELOGE(GE_SESS_INIT_FAILED, "[Run][Graph]failed because GraphManager not Init, InnerSession:%lu, graph_id:%u.",
-           session_id_, graph_id);
-    REPORT_INNER_ERROR("E19999", "RunGraph failed because GraphManager not Init, InnerSession:%lu, graph_id:%u.",
-                       session_id_, graph_id);
-    return GE_SESS_INIT_FAILED;
-  }
-
   std::vector<GeTensor> ge_outputs;
   int32_t heterogeneous_flag = 0;
   if (rtGetIsHeterogenous(&heterogeneous_flag) == RT_ERROR_NONE && heterogeneous_flag == 1) {
@@ -609,14 +564,6 @@ Status InnerSession::ExecuteGraphWithStreamAsync(uint32_t graph_id, const rtStre
           session_id_, graph_id, stream, inputs.size(), outputs.size());
   }
   std::lock_guard<std::mutex> lock(build_run_mutex_);
-  if (!init_flag_) {
-    GELOGE(GE_SESS_INIT_FAILED, "[Execute][GraphWithStream]failed because GraphManager not Init,"
-            "session id = %lu, graph id = %u, stream = %p.", session_id_, graph_id, stream);
-    REPORT_INNER_ERROR("E19999", "ExecuteGraphWithStreamAsync failed because GraphManager not Init,"
-                        "session id = %lu, graph id = %u, stream = %p.", session_id_, graph_id, stream);
-    return GE_SESS_INIT_FAILED;
-  }
-  
   const Status res = graph_manager_.ExecuteGraphWithStreamAsync(graph_id, stream, inputs, outputs);
   if (res != SUCCESS) {
     GELOGE(res, "[Execute][GraphWithStreamAsync]failed,"
@@ -642,13 +589,6 @@ Status InnerSession::RunGraphWithStreamAsync(uint32_t graph_id, rtStream_t strea
           session_id_, graph_id, stream, inputs.size(), outputs.size());
   }
   std::lock_guard<std::mutex> lock(build_run_mutex_);
-  if (!init_flag_) {
-    GELOGE(GE_SESS_INIT_FAILED, "[Run][GraphWithStream]failed because GraphManager not Init,"
-            "session id = %lu, graph id = %u, stream = %p.", session_id_, graph_id, stream);
-    REPORT_INNER_ERROR("E19999", "RunGraphWithStreamAsync failed because GraphManager not Init,"
-                        "session id = %lu, graph id = %u, stream = %p.", session_id_, graph_id, stream);
-    return GE_SESS_INIT_FAILED;
-  }
   UpdateThreadContext(graph_id);
   std::vector<GeTensor> ge_inputs;
   ge_inputs.reserve(inputs.size());
@@ -686,13 +626,6 @@ Status InnerSession::RunGraphDistribute(uint32_t graph_id,
   GELOGI("[InnerSession:%lu] Run graph on session, graph_id=%u.", session_id_, graph_id);
   if (mutex_.try_lock()) {
     std::lock_guard<std::mutex> lock(mutex_, std::adopt_lock);
-    if (!init_flag_) {
-      GELOGE(GE_SESS_INIT_FAILED, "[Run][Graph]failed because GraphManager not Init, InnerSession:%lu, graph_id:%u.",
-             session_id_, graph_id);
-      REPORT_INNER_ERROR("E19999", "RunGraph failed because GraphManager not Init, InnerSession:%lu, graph_id:%u.",
-                         session_id_, graph_id);
-      return GE_SESS_INIT_FAILED;
-    }
     UpdateThreadContext(graph_id);
     device_to_outputs.clear();
     const Status ret = graph_manager_.RunGraphDistribute(graph_id, device_to_inputs, device_to_outputs);
@@ -716,15 +649,6 @@ Status InnerSession::RunGraphDistribute(uint32_t graph_id,
 
 Status InnerSession::RemoveGraph(uint32_t graph_id) {
   std::lock_guard<std::mutex> lock(resource_mutex_);
-  if (!init_flag_) {
-    GELOGE(GE_SESS_INIT_FAILED,
-           "[Remove][Graph] failed because GraphManager not init, InnerSession:%lu, graph_id=%u.",
-           session_id_, graph_id);
-    REPORT_INNER_ERROR("E19999",
-                       "RemoveGraph failed, because GraphManager not init, InnerSession:%lu, graph_id=%u.",
-                       session_id_, graph_id);
-    return GE_SESS_INIT_FAILED;
-  }
   auto device_id = GetContext().DeviceId();
   GELOGD("Remove device id %u", device_id);
   ProfilingInit::Instance().UnsetDeviceIdByModelId(graph_id, device_id);
@@ -745,13 +669,6 @@ Status InnerSession::RegisterCallBackFunc(
     const std::string &key,
     const std::function<Status(uint32_t, const std::map<std::string, ge::Tensor> &)> &callback) {
   std::lock_guard<std::mutex> lock(resource_mutex_);
-  if (!init_flag_) {
-    GELOGE(GE_SESS_INIT_FAILED,
-           "[Register][CallBackFunc] failed because GraphManager not initialize, InnerSession:%lu.", session_id_);
-    REPORT_INNER_ERROR("E19999",
-                       "RegisterCallBackFunc failed because GraphManager not init, InnerSession:%lu.", session_id_);
-    return GE_SESS_INIT_FAILED;
-  }
   UpdateThreadContext(std::map<std::string, std::string>{});
   Status ret = graph_manager_.RegisterCallBackFunc(key, callback);
   if (ret != SUCCESS) {
@@ -770,14 +687,6 @@ Status InnerSession::RegisterCallBackFunc(
     const std::string &key,
     const std::function<Status(uint32_t, const std::map<AscendString, ge::Tensor> &)> &callback) {
   std::lock_guard<std::mutex> lock(resource_mutex_);
-  if (!init_flag_) {
-    GELOGE(GE_SESS_INIT_FAILED,
-           "[Register][CallBackFunc]failed because GraphManager not initialize, InnerSession:%lu.", session_id_);
-    REPORT_INNER_ERROR("E19999",
-                       "RegisterCallBackFunc failed because GraphManager not initialize, InnerSession:%lu.",
-                       session_id_);
-    return GE_SESS_INIT_FAILED;
-  }
   UpdateThreadContext(std::map<std::string, std::string>{});
   Status ret = graph_manager_.RegisterCallBackFunc(key, callback);
   if (ret != SUCCESS) {
@@ -879,13 +788,6 @@ Status InnerSession::BuildGraph(uint32_t graph_id, const ContinuousTensorList &i
 
 Status InnerSession::RunGraphAsync(uint32_t graph_id, const ContinuousTensorList &inputs,
                                    RunAsyncCallback callback) {
-  if (!init_flag_) {
-    GELOGE(GE_SESS_INIT_FAILED, "[Run][GraphAsync]failed, GraphManager not Init, InnerSession=%lu, graph_id=%u.",
-           session_id_, graph_id);
-    REPORT_INNER_ERROR("E19999", "GraphAsync failed because GraphManager not Init, InnerSession=%lu, graph_id=%u.",
-                       session_id_, graph_id);
-    return GE_SESS_INIT_FAILED;
-  }
   GELOGI("[InnerSession:%lu] run graph on session, graph_id=%u.", session_id_, graph_id);
   int32_t heterogeneous_flag = 0;
   if (rtGetIsHeterogenous(&heterogeneous_flag) == RT_ERROR_NONE && heterogeneous_flag == 1) {
@@ -1028,14 +930,6 @@ void InnerSession::SetTrainFlagOption() {
 
 Status InnerSession::FeedDataFlowGraph(uint32_t graph_id, const std::vector<uint32_t> &indexes,
                                        const std::vector<Tensor> &inputs, const DataFlowInfo &info, int32_t timeout) {
-  if (!init_flag_) {
-    GELOGE(GE_SESS_INIT_FAILED, "[Feed][Data]failed because GraphManager not Init, InnerSession:%lu, graph_id:%u.",
-           session_id_, graph_id);
-    REPORT_INNER_ERROR("E19999",
-                       "FeedDataFlowGraph failed because GraphManager not Init, InnerSession:%lu, graph_id:%u.",
-                       session_id_, graph_id);
-    return GE_SESS_INIT_FAILED;
-  }
   UpdateThreadContext(graph_id);
   std::vector<GeTensor> ge_inputs;
   ge_inputs.reserve(inputs.size());
@@ -1076,9 +970,6 @@ Status InnerSession::FeedDataFlowGraph(uint32_t graph_id, const std::vector<uint
 
 Status InnerSession::FeedDataFlowGraph(uint32_t graph_id, const std::vector<uint32_t> &indexes,
                                        const std::vector<FlowMsgPtr> &inputs, int32_t timeout) {
-  GE_CHK_BOOL_RET_STATUS(init_flag_, GE_SESS_INIT_FAILED,
-                         "[Feed][FlowMsg]failed because GraphManager not Init, InnerSession:%lu, graph_id:%u.",
-                         session_id_, graph_id);
   UpdateThreadContext(graph_id);
   std::vector<GeTensor> inputs_for_build;
   FlowModelPtr flow_model = nullptr;
@@ -1110,14 +1001,6 @@ Status InnerSession::FeedDataFlowGraph(uint32_t graph_id, const std::vector<uint
 
 Status InnerSession::FeedRawData(uint32_t graph_id, const std::vector<RawData> &raw_data_list, const uint32_t index,
                                  const DataFlowInfo &info, int32_t timeout) {
-  if (!init_flag_) {
-    GELOGE(GE_SESS_INIT_FAILED, "[Feed][RawData]failed because GraphManager not Init, InnerSession:%lu, graph_id:%u.",
-           session_id_, graph_id);
-    REPORT_INNER_ERROR("E19999",
-                       "FeedRawData failed because GraphManager not Init, InnerSession:%lu, graph_id:%u.",
-                       session_id_, graph_id);
-    return GE_SESS_INIT_FAILED;
-  }
   FlowModelPtr flow_model = graph_manager_.GetFlowModel(graph_id);
   if (flow_model == nullptr) {
     GELOGE(FAILED, "[Get][FlowModel] failed. Please make sure graph has been build before feed raw data, "
@@ -1142,15 +1025,6 @@ Status InnerSession::FeedRawData(uint32_t graph_id, const std::vector<RawData> &
 
 Status InnerSession::FetchDataFlowGraph(uint32_t graph_id, const std::vector<uint32_t> &indexes,
                                         std::vector<Tensor> &outputs, DataFlowInfo &info, int32_t timeout) {
-  if (!init_flag_) {
-    GELOGE(GE_SESS_INIT_FAILED, "[Fetch][Data]failed because GraphManager not Init, InnerSession:%lu, graph_id:%u.",
-           session_id_, graph_id);
-    REPORT_INNER_ERROR("E19999",
-                       "FetchDataFlowGraph failed because GraphManager not Init, InnerSession:%lu, graph_id:%u.",
-                       session_id_, graph_id);
-    return GE_SESS_INIT_FAILED;
-  }
-
   uint32_t model_id = 0U;
   Status ret = graph_manager_.GetGraphModelId(graph_id, model_id);
   if (ret != SUCCESS) {
@@ -1180,10 +1054,6 @@ Status InnerSession::FetchDataFlowGraph(uint32_t graph_id, const std::vector<uin
 
 Status InnerSession::FetchDataFlowGraph(uint32_t graph_id, const std::vector<uint32_t> &indexes,
                                         std::vector<FlowMsgPtr> &outputs, int32_t timeout) {
-  GE_CHK_BOOL_RET_STATUS(init_flag_, GE_SESS_INIT_FAILED,
-                         "[Fetch][FlowMsg]failed because GraphManager not Init, InnerSession:%lu, graph_id:%u.",
-                         session_id_, graph_id);
-
   uint32_t model_id = 0U;
   Status ret = graph_manager_.GetGraphModelId(graph_id, model_id);
   GE_CHK_BOOL_RET_STATUS(ret == SUCCESS, FAILED,
@@ -1204,10 +1074,6 @@ Status InnerSession::FetchDataFlowGraph(uint32_t graph_id, const std::vector<uin
 
 
 Status InnerSession::CompileGraph(uint32_t graph_id) {
-  GE_CHK_BOOL_RET_STATUS(init_flag_, GE_SESS_INIT_FAILED,
-                         "[Check][Session]Failed because GraphManager not init, InnerSession:%lu, graph_id:%u.",
-                         session_id_, graph_id);
-
   UpdateThreadContext(graph_id);
   const auto ret = graph_manager_.CompileGraph(graph_id, session_id_);
   GE_CHK_STATUS_RET(ret, "[Compile][Graph]Failed, InnerSession:%lu, graph_id:%u.", session_id_, graph_id);
@@ -1216,18 +1082,11 @@ Status InnerSession::CompileGraph(uint32_t graph_id) {
 }
 
 Status InnerSession::GetCompiledGraphSummary(uint32_t graph_id, CompiledGraphSummaryPtr &summary) {
-  GE_CHK_BOOL_RET_STATUS(init_flag_, GE_SESS_INIT_FAILED,
-                         "[Check][Session]Failed because GraphManager not init, InnerSession:%lu, graph_id:%u.",
-                         session_id_, graph_id);
   UpdateThreadContext(graph_id);
   return graph_manager_.GetCompiledGraphSummary(graph_id, summary);
 }
 
 Status InnerSession::SetGraphConstMemoryBase(uint32_t graph_id, const void *const memory, size_t size) {
-  GE_CHK_BOOL_RET_STATUS(init_flag_, GE_SESS_INIT_FAILED,
-                         "[Check][Session]Failed because GraphManager not init, InnerSession:%lu, graph_id:%u.",
-                         session_id_, graph_id);
-
   UpdateThreadContext(graph_id);
   const auto ret = graph_manager_.SetConstMemoryBase(graph_id, memory, size);
   GE_CHK_STATUS_RET(ret, "[Set][Memory]Failed, InnerSession:%lu, graph_id:%u, memory:%p, size:%zu.",
@@ -1238,10 +1097,6 @@ Status InnerSession::SetGraphConstMemoryBase(uint32_t graph_id, const void *cons
 }
 
 Status InnerSession::UpdateGraphFeatureMemoryBase(uint32_t graph_id, const void *const memory, size_t size) {
-  GE_CHK_BOOL_RET_STATUS(init_flag_, GE_SESS_INIT_FAILED,
-                         "[Check][Session]Failed because GraphManager not init, InnerSession:%lu, graph_id:%u.",
-                         session_id_, graph_id);
-
   UpdateThreadContext(graph_id);
   const auto ret = graph_manager_.UpdateFeatureMemoryBase(graph_id, memory, size);
   GE_CHK_STATUS_RET(ret, "[Update][Memory]Failed, InnerSession:%lu, graph_id:%u, memory:%p, size:%zu.",
@@ -1253,9 +1108,6 @@ Status InnerSession::UpdateGraphFeatureMemoryBase(uint32_t graph_id, const void 
 
 Status InnerSession::SetGraphFixedFeatureMemoryBase(uint32_t graph_id, MemoryType type, const void *const memory,
                                                     size_t size) {
-  GE_CHK_BOOL_RET_STATUS(init_flag_, GE_SESS_INIT_FAILED,
-                         "[Check][Session]Failed because GraphManager not init, InnerSession:%lu, graph_id:%u.",
-                         session_id_, graph_id);
   UpdateThreadContext(graph_id);
   const auto ret = graph_manager_.SetFixedFeatureMemoryBase(graph_id, type, memory, size);
   GE_CHK_STATUS_RET(ret, "[Set][Memory]Failed, InnerSession:%lu, graph_id:%u, type:%d, memory:%p, size:%zu.",
@@ -1264,10 +1116,6 @@ Status InnerSession::SetGraphFixedFeatureMemoryBase(uint32_t graph_id, MemoryTyp
 }
 
 Status InnerSession::UpdateGraphRefreshableFeatureMemoryBase(uint32_t graph_id, const void *const memory, size_t size) {
-  GE_CHK_BOOL_RET_STATUS(init_flag_, GE_SESS_INIT_FAILED,
-                         "[Check][Session]Failed because GraphManager not init, InnerSession:%lu, graph_id:%u.",
-                         session_id_, graph_id);
-
   UpdateThreadContext(graph_id);
   const auto ret = graph_manager_.UpdateRefreshableFeatureMemoryBase(graph_id, memory, size);
   GE_CHK_STATUS_RET(ret, "[Update][Memory]Failed, InnerSession:%lu, graph_id:%u, memory:%p, size:%zu.",
@@ -1296,11 +1144,6 @@ Status InnerSession::UnregisterExternalAllocator(const void * const stream) cons
 }
 
 Status InnerSession::ShardGraphsToFile(const char_t *file_path) {
-  if (!init_flag_) {
-    GELOGE(GE_SESS_INIT_FAILED, "[Shard][Graphs] failed because GraphManager not init, InnerSession:%lu.", session_id_);
-    REPORT_INNER_ERROR("E19999", "ShardGraphs failed because GraphManager not init, InnerSession:%lu.", session_id_);
-    return GE_SESS_INIT_FAILED;
-  }
   UpdateGlobalSessionContext();
   const auto ret = graph_manager_.ShardGraphsToFile(session_id_, file_path);
   GE_ASSERT_SUCCESS(ret, "[Shard][Graphs] failed, error code:%u, session_id:%lu.", ret, session_id_);
@@ -1308,11 +1151,6 @@ Status InnerSession::ShardGraphsToFile(const char_t *file_path) {
 }
 
 Status InnerSession::ShardGraphs() {
-  if (!init_flag_) {
-    GELOGE(GE_SESS_INIT_FAILED, "[Shard][Graphs] failed because GraphManager not init, InnerSession:%lu.", session_id_);
-    REPORT_INNER_ERROR("E19999", "ShardGraphs failed because GraphManager not init, InnerSession:%lu.", session_id_);
-    return GE_SESS_INIT_FAILED;
-  }
   UpdateGlobalSessionContext();
   const auto ret = graph_manager_.ShardGraphs(session_id_);
   GE_ASSERT_SUCCESS(ret, "[Shard][Graphs] failed, error code:%u, session_id:%lu.", ret, session_id_);
@@ -1320,11 +1158,6 @@ Status InnerSession::ShardGraphs() {
 }
 
 Status InnerSession::SaveGraphsToPb(const char_t *file_path) {
-  if (!init_flag_) {
-    GELOGE(GE_SESS_INIT_FAILED, "[Add][Graph] failed because GraphManager not init, InnerSession:%lu.", session_id_);
-    REPORT_INNER_ERROR("E19999", "AddGraph failed because GraphManager not init, InnerSession:%lu.", session_id_);
-    return GE_SESS_INIT_FAILED;
-  }
   GE_ASSERT_NOTNULL(file_path, "[Check][InputArgs] failed, file_path is null");
   UpdateGlobalSessionContext();
   const auto ret = graph_manager_.SaveGraphsToPb(file_path);
@@ -1333,12 +1166,6 @@ Status InnerSession::SaveGraphsToPb(const char_t *file_path) {
 }
 
 Status InnerSession::PaRemapped(const uint64_t va, const uint64_t new_pa, const uint64_t len) const {
-  if (!init_flag_) {
-    GELOGE(GE_SESS_INIT_FAILED, "[PaRemapped][Graph] failed because GraphManager not init, InnerSession:%lu.",
-           session_id_);
-    REPORT_INNER_ERROR("E19999", "AddGraph failed because GraphManager not init, InnerSession:%lu.", session_id_);
-    return GE_SESS_INIT_FAILED;
-  }
   const auto &ordered_graph_ids = graph_manager_.GetOrderedGraphIds();
   GE_ASSERT_TRUE(!(ordered_graph_ids.empty()), "[PaRemapped][Graph]there is no graph, InnerSession:%ld", session_id_);
   Status ret;
