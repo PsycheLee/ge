@@ -185,6 +185,7 @@ class AscOverrides final : public OpOverrides {
 
   CseVar Store(const std::string &buffer, const CseVar &src, const TensorLoopDesc &loop_desc,
                const Expression &offset) override {
+    static_cast<void>(offset);
     GE_ASSERT_EQ(loop_desc.repeats.size(), asc_axis_.size());
     GE_ASSERT_EQ(loop_desc.strides.size(), asc_axis_.size());
     auto store = MakeAscVar<ascir::op::Store>(src);
@@ -194,6 +195,7 @@ class AscOverrides final : public OpOverrides {
 
   CseVar StoreReduction(const std::string &buffer, const CseVar &src, ReduceType reduce_type,
                         const TensorLoopDesc &loop_desc, const Expression &offset) override {
+    static_cast<void>(offset);
     GE_ASSERT_EQ(loop_desc.repeats.size(), asc_axis_.size());
     GE_ASSERT_EQ(loop_desc.strides.size(), asc_axis_.size());
     AscVar reduce_op(nullptr);
@@ -218,6 +220,7 @@ class AscOverrides final : public OpOverrides {
 
   CseVar StoreConcat(const std::string &buffer, const std::vector<CseVar> &inputs, const TensorLoopDesc &loop_desc,
                      const Expression &offset) override {
+    static_cast<void>(offset);
     GE_ASSERT_EQ(loop_desc.repeats.size(), asc_axis_.size());
     GE_ASSERT_EQ(loop_desc.strides.size(), asc_axis_.size());
     auto concat = MakeAscVar<ascir::op::Concat>(inputs);
@@ -527,7 +530,9 @@ class AscOverrides final : public OpOverrides {
     return result;
   }
 
-  static void AddToVector(std::vector<AscVar> &vec) {}
+  static void AddToVector(std::vector<AscVar> &vec) {
+    static_cast<void>(vec);
+  }
 
   template <typename... Args>
   void AddToVector(std::vector<AscVar> &vec, const CseVar &first, const Args &...rest) {
