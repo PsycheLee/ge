@@ -128,7 +128,6 @@ target_compile_options(host_cpu_opskernel_builder PRIVATE
 target_compile_options(aicpu_const_folding PRIVATE
     -O2
     -ftrapv
-    -std=c++11
     -fstack-protector-all
     -fvisibility-inlines-hidden
     -fvisibility=hidden
@@ -230,6 +229,7 @@ target_link_libraries(host_cpu_opskernel_builder PRIVATE
 if (BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC)
     # 蓝区编译
     target_link_libraries(aicpu_const_folding PRIVATE
+        intf_pub
         aicpu_headers
         air_headers
         -Wl,--no-as-needed
@@ -243,6 +243,7 @@ if (BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC)
 else ()
     # 黄区编译
     target_link_libraries(aicpu_const_folding PRIVATE
+        intf_pub
         air_headers
         -Wl,--no-as-needed
         constant_folding_ops
