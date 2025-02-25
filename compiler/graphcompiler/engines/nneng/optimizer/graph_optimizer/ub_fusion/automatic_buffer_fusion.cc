@@ -349,6 +349,13 @@ void AutomaticBufferFusion::FuseOneProducer(ge::ComputeGraph &graph, const ge::N
                                             int64_t consumer_scope_id, const string &node_name,
                                             const NodeSet &unable_to_fuse) {
   for (auto &producer : consumer->GetInDataNodes()) {
+    std::vector<ge::NodePtr> fusion_nodes = {consumer, producer};
+    std::string reason_not_support;
+    if (!graph.IsSupportFuse(fusion_nodes, reason_not_support)) {
+      FE_LOGD("IsSupportFuse failed, reason is [%s].", reason_not_support.c_str());
+      continue;
+    }
+
     string op_pattern;
     if (!IsFusible(producer, op_pattern)) {
       FE_LOGD("Operand %s of consumer %s is not fusible. pattern is %s.", producer->GetName().c_str(),
