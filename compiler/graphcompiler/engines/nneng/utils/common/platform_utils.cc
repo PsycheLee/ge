@@ -501,7 +501,7 @@ int64_t PlatformUtils::ParseHardwareCoreSync(PlatFormInfos &platform_infos) {
       is_core_sync = true;
     }
   }
-  FE_LOGI("Is hardware support core sync  is [%d]", is_core_sync);
+  FE_LOGI("Is hardware support core sync is [%d]", is_core_sync);
   return static_cast<int64_t>(is_core_sync);
 }
 
