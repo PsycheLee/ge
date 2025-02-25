@@ -21,7 +21,6 @@
 #include "log.h"
 #include "util/duration.h"
 #include "base_types_printer.h"
-#include "solver_pass_manager.h"
 #include "base/att_const_values.h"
 #include "generator_utils/tilingdata_gen_utils.h"
 #include "tiling_data_gen/tiling_data_generator.h"
@@ -970,10 +969,12 @@ Status TilingCodeGenImpl::GenPreTiling(const ModelInfo &model_info) {
 }
 
 Status TilingCodeGenImpl::GenDoApiTiling(const ModelInfo &model_info) {
+  (void)model_info;
   return SUCCESS;
 }
 
 Status TilingCodeGenImpl::GenExtraEvalFunc(const ModelInfo &model_info) {
+  (void)model_info;
   return SUCCESS;
 }
 
@@ -984,10 +985,12 @@ Status TilingCodeGenImpl::GenEvalFunc(const ModelInfo &model_info) {
 }
 
 Status TilingCodeGenImpl::GenExtraTilingData(const ModelInfo &model_info) {
+  (void)model_info;
   return SUCCESS;
 }
 
 Status TilingCodeGenImpl::GenExtraSummaryInfo(const ArgsManager &args_manager) {
+  (void)args_manager;
   return SUCCESS;
 }
 

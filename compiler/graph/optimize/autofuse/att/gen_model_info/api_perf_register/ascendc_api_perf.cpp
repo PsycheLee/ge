@@ -394,12 +394,12 @@ std::map<PipeType, Expr> AddCompute(const std::string &op_type, const std::vecto
   Expr h = CreateExpr(34.94f);
 
   std::map<PipeType, Expr> perf;
+  (void)output_shapes;
   (void)left_space;
   if (input_shapes.size() == 0U) {
     return perf;
   }
   auto dims = input_shapes[0].dims;
-  auto data_type_size = input_shapes[0].data_type_size;
   Expr dim_product = accumulate(dims.begin(), dims.end(), One, [](Expr a, Expr b) { return ge::sym::Mul(a, b); });
   if (dims.size() == 0U) {
     return perf;
@@ -427,12 +427,12 @@ std::map<PipeType, Expr> MulsCompute(const std::string &op_type, const std::vect
   Expr h = CreateExpr(54.00f);
 
   std::map<PipeType, Expr> perf;
+  (void)output_shapes;
   (void)left_space;
   if (input_shapes.size() == 0U) {
     return perf;
   }
   auto dims = input_shapes[0].dims;
-  auto data_type_size = input_shapes[0].data_type_size;
   Expr dim_product = accumulate(dims.begin(), dims.end(), One, [](Expr a, Expr b) { return ge::sym::Mul(a, b); });
   if (dims.size() == 0U) {
     return perf;
@@ -460,12 +460,12 @@ std::map<PipeType, Expr> MulCompute(const std::string &op_type, const std::vecto
   Expr h = CreateExpr(37.93f);
 
   std::map<PipeType, Expr> perf;
+  (void)output_shapes;
   (void)left_space;
   if (input_shapes.size() == 0U) {
     return perf;
   }
   auto dims = input_shapes[0].dims;
-  auto data_type_size = input_shapes[0].data_type_size;
   Expr dim_product = accumulate(dims.begin(), dims.end(), One, [](Expr a, Expr b) { return ge::sym::Mul(a, b); });
   if (dims.size() == 0U) {
     return perf;
@@ -493,12 +493,12 @@ std::map<PipeType, Expr> DropoutCompute(const std::string &op_type, const std::v
   Expr h = CreateExpr(74.52f);
 
   std::map<PipeType, Expr> perf;
+  (void)output_shapes;
   (void)left_space;
   if (input_shapes.size() == 0U) {
     return perf;
   }
   auto dims = input_shapes[0].dims;
-  auto data_type_size = input_shapes[0].data_type_size;
   Expr dim_product = accumulate(dims.begin(), dims.end(), One, [](Expr a, Expr b) { return ge::sym::Mul(a, b); });
   if (dims.size() == 0U) {
     return perf;
@@ -526,12 +526,12 @@ std::map<PipeType, Expr> SelectCompute(const std::string &op_type, const std::ve
   Expr h = CreateExpr(101.88f);
 
   std::map<PipeType, Expr> perf;
+  (void)output_shapes;
   (void)left_space;
   if (input_shapes.size() == 0U) {
     return perf;
   }
   auto dims = input_shapes[0].dims;
-  auto data_type_size = input_shapes[0].data_type_size;
   Expr dim_product = accumulate(dims.begin(), dims.end(), One, [](Expr a, Expr b) { return ge::sym::Mul(a, b); });
   if (dims.size() == 0U) {
     return perf;
@@ -559,12 +559,12 @@ std::map<PipeType, Expr> DivCompute(const std::string &op_type, const std::vecto
   Expr h = CreateExpr(55.06f);
 
   std::map<PipeType, Expr> perf;
+  (void)output_shapes;
   (void)left_space;
   if (input_shapes.size() == 0U) {
     return perf;
   }
   auto dims = input_shapes[0].dims;
-  auto data_type_size = input_shapes[0].data_type_size;
   Expr dim_product = accumulate(dims.begin(), dims.end(), One, [](Expr a, Expr b) { return ge::sym::Mul(a, b); });
   if (dims.size() == 0U) {
     return perf;
@@ -583,6 +583,9 @@ Cast算子的性能公式：
 std::map<PipeType, Expr> CastCompute(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
                                      const std::vector<TensorShapeInfo> &output_shapes,
                                      const std::map<HardwareDef, Expr> &left_space) {
+  (void)input_shapes;
+  (void)output_shapes;
+  (void)left_space;
   Expr constant = CreateExpr(18);
   std::map<PipeType, Expr> perf;
   perf[GetPipeType(op_type)] = constant;
@@ -605,12 +608,12 @@ std::map<PipeType, Expr> SoftmaxFlashV2(const std::string &op_type, const std::v
   Expr h = CreateExpr(44.39f);
 
   std::map<PipeType, Expr> perf;
+  (void)output_shapes;
   (void)left_space;
   if (input_shapes.size() == 0U) {
     return perf;
   }
   auto dims = input_shapes[0].dims;
-  auto data_type_size = input_shapes[0].data_type_size;
   Expr dim_product = accumulate(dims.begin(), dims.end(), One, [](Expr a, Expr b) { return ge::sym::Mul(a, b); });
   if (dims.size() == 0U) {
     return perf;
@@ -638,6 +641,7 @@ std::map<PipeType, Expr> LoadApi(const std::string &op_type, const std::vector<T
   Expr c;
   Expr h;
   std::map<PipeType, Expr> perf;
+  (void)output_shapes;
   (void)left_space;
   if (output_shapes.size() == 0U || input_shapes.size() == 0U) {
     return perf;
@@ -726,6 +730,7 @@ std::map<PipeType, Expr> StoreApi(const std::string &op_type, const std::vector<
   Expr c;
   Expr h;
   std::map<PipeType, Expr> perf;
+  (void)output_shapes;
   (void)left_space;
   if (input_shapes.size() == 0U) {
     return perf;
@@ -744,7 +749,6 @@ std::map<PipeType, Expr> StoreApi(const std::string &op_type, const std::vector<
     h = CreateExpr(1.04f);
   }
   auto dims = input_shapes[0].dims;
-  auto data_type_size = input_shapes[0].data_type_size;
   Expr dim_product = accumulate(dims.begin(), dims.end(), One, [](Expr a, Expr b) { return ge::sym::Mul(a, b); });
   if (dims.size() == 0U) {
     return perf;

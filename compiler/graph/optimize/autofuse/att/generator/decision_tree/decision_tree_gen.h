@@ -47,8 +47,6 @@ class DecisionTreeGenerator {
   Status GenDecisionTree();
 
  private:
-  // shape restriction check
-  bool SatisfyShapeRestriction(std::vector<uint64_t> input_vars);
   // sample shape by index
   void GetShape(const std::vector<std::tuple<uint64_t, uint64_t, uint64_t>> &train_shapes_range, uint64_t index,
                 uint64_t dim_idx, std::vector<uint64_t> &shape);

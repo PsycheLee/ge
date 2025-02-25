@@ -115,6 +115,7 @@ ge::AscTensorAttr& GetNodeInputTensorView(const ge::AscNodePtr &node, const ge::
 std::vector<std::vector<Expr>> GetAxisGroup(const std::map<int64_t, ge::AxisPtr> &axes,
   const std::map<int64_t, Expr> &valid_axis_size,
   const std::vector<int64_t> &loop_inside_axis_ids) {
+  (void)axes;
   std::vector<std::vector<Expr>> axis_groups;
   for (const auto &axisid : loop_inside_axis_ids) {
     std::vector<Expr> axis_group;

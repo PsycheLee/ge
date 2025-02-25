@@ -393,6 +393,9 @@ bool PipePerfExpr::CheckInputL2ApiNodes(const NodeInfo &node, std::vector<Tensor
   }
   return true;
 #else
+  (void)node;
+  (void)l2_inputs;
+  (void)tensor_ids;
   return false;
 #endif
 }

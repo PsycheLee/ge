@@ -47,7 +47,7 @@ void DecisionTreeTrainer::BuildDT(const std::vector<std::vector<uint64_t>> &inpu
       labels.PrintMatToFile(tiling_func_path_ + "output_tilings_" + std::to_string(tiling_case_id) + "_" + std::to_string(idx) + ".txt");
     }
     DecisionTreeRegressor *tree = new (std::nothrow) DecisionTreeRegressor();
-    const double mse = tree->Train(input_features, labels);
+    tree->Train(input_features, labels);
     std::vector<std::string> features;
     for (size_t i = 0; i < input_features.GetCols(); i++) {
       features.push_back("cols_" + std::to_string(i));

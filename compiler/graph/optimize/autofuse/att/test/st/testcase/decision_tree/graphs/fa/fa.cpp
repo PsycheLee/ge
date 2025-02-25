@@ -50,7 +50,7 @@ void FaBeforeAutoFuse(ge::AscGraph &graph, std::vector<std::vector<int64_t>> &ra
   *query.y.repeats = {B, N, G, S1, ONE, D, ONE};
   *query.y.strides = {N*G*S1*D, G*S1*D, S1*D, D, ZERO, ONE, ZERO};
   query.index = 0;
-  query.axis_continuous_map = {{0, 1}, {2}, {3}, {4}, {INT64_MAX}, {5}, {INT64_MAX}};
+  // query.axis_continuous_map = {{0, 1}, {2}, {3}, {4}, {INT64_MAX}, {5}, {INT64_MAX}};
 
   Data key("key", graph);
   key.attr.sched.exec_order = exec_order++;
@@ -60,7 +60,7 @@ void FaBeforeAutoFuse(ge::AscGraph &graph, std::vector<std::vector<int64_t>> &ra
   *key.y.repeats = {B, N, G, ONE, S2, D, ONE};
   *key.y.strides = {N*S1*D, S2*D, S2*D, ZERO, D, ONE, ZERO};
   key.index = 1;
-  key.axis_continuous_map = {{0, 1}, {2}, {3}, {INT64_MAX}, {4}, {5}, {INT64_MAX}};
+  // key.axis_continuous_map = {{0, 1}, {2}, {3}, {INT64_MAX}, {4}, {5}, {INT64_MAX}};
 
   MatMul bmm1("bmm1");
   bmm1.x1 = query.y;
@@ -1351,7 +1351,7 @@ void FaAfterQueBufAlloc(ge::AscGraph &graph) {
 
   auto store = graph.FindNode("store");
   store->outputs[0].attr.mem.tensor_id = tensorID++;
-  store->outputs[0].attr.mem.alloc_type = ge::AllocType::ALLOC_TYPE_GLOBAL;
+  store->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeGlobal;
   store->outputs[0].attr.mem.hardware = ge::MemHardware::kMemHardwareGM;
   store->outputs[0].attr.mem.position = ge::Position::kPositionGM;
   store->outputs[0].attr.opt.ref_tensor = 0;
@@ -1359,7 +1359,7 @@ void FaAfterQueBufAlloc(ge::AscGraph &graph) {
 
   auto storeSoftmaxMax = graph.FindNode("storeSoftmaxMax");
   storeSoftmaxMax->outputs[0].attr.mem.tensor_id = tensorID++;
-  storeSoftmaxMax->outputs[0].attr.mem.alloc_type = ge::AllocType::ALLOC_TYPE_GLOBAL;
+  storeSoftmaxMax->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeGlobal;
   storeSoftmaxMax->outputs[0].attr.mem.hardware = ge::MemHardware::kMemHardwareGM;
   storeSoftmaxMax->outputs[0].attr.mem.position = ge::Position::kPositionGM;
   storeSoftmaxMax->outputs[0].attr.opt.ref_tensor = 0;

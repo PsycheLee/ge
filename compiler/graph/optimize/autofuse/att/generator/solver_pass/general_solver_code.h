@@ -18,7 +18,7 @@
 #include "util/base_types_printer.h"
 
 namespace att {
-static std::string GenConstVars() {
+inline std::string GenConstVars() {
   std::string strs = "";
   std::string general_solver = "";
   strs += "(可修改变量)用于控制通用求解器求解质量的超参数\n";
@@ -45,7 +45,7 @@ static std::string GenConstVars() {
   return general_solver;
 }
 
-static std::string GenLocality() {
+inline std::string GenLocality() {
   std::string general_solver = "";
   std::string strs = "";
   strs += "Locality:定域过程中待求解变量的优先级\n";
@@ -72,7 +72,7 @@ static std::string GenLocality() {
   return general_solver;
 }
 
-static std::string GenTunePriority() {
+inline std::string GenTunePriority() {
   std::string general_solver = "";
   std::string strs = "";
   strs += "TunePriority:微调过程中待求解变量的优先级\n";
@@ -96,7 +96,7 @@ static std::string GenTunePriority() {
   return general_solver;
 }
 
-static std::string GenFuncInfo() {
+inline std::string GenFuncInfo() {
   std::string general_solver = "";
   std::string strs = "";
   strs += "FuncInfo:函数信息\n";
@@ -112,7 +112,7 @@ static std::string GenFuncInfo() {
   return general_solver;
 }
 
-static std::string GenUpdateDirection() {
+inline std::string GenUpdateDirection() {
   std::string general_solver = "";
   std::string strs = "";
   strs += "UpdateDirection:变量的更新方向\n";
@@ -130,7 +130,7 @@ static std::string GenUpdateDirection() {
   return general_solver;
 }
 
-static std::string GenUpdateInfo() {
+inline std::string GenUpdateInfo() {
   std::string general_solver = "";
   std::string strs = "";
   strs += "UpdateInfo:变量的更新信息\n";
@@ -155,7 +155,7 @@ static std::string GenUpdateInfo() {
   return general_solver;
 }
 
-static std::string GenNode() {
+inline std::string GenNode() {
   std::string general_solver = "";
   std::string strs = "";
   strs += "Node:用于记录待求解变量的数据结构,以{x0,x1}为例,假设当前指向x0\n";
@@ -177,7 +177,7 @@ static std::string GenNode() {
   return general_solver;
 }
 
-static std::string GenVisitedNode() {
+inline std::string GenVisitedNode() {
   std::string general_solver = "";
   std::string strs = "";
   strs += "VisitedNode:用于记录已搜索到的可行解\n";
@@ -202,7 +202,7 @@ static std::string GenVisitedNode() {
   return general_solver;
 }
 
-static std::string GenSolverInput() {
+inline std::string GenSolverInput() {
   std::string general_solver = "";
   std::string strs = "";
   strs += "SolverInput:求解器所需的输入信息\n";
@@ -220,7 +220,7 @@ static std::string GenSolverInput() {
   return general_solver;
 }
 
-static std::string GenSolverConfig() {
+inline std::string GenSolverConfig() {
   std::string general_solver = "";
   general_solver += "struct SolverConfig\n";
   general_solver += "{\n";
@@ -234,7 +234,7 @@ static std::string GenSolverConfig() {
   return general_solver;
 }
 
-static std::string GenVarVal() {
+inline std::string GenVarVal() {
   std::string general_solver = "";
   std::string strs = "";
   strs += "VarVal:用于输出至Result的中间信息\n";
@@ -265,7 +265,7 @@ static std::string GenVarVal() {
   return general_solver;
 }
 
-static std::string SetResult() {
+inline std::string SetResult() {
   std::string general_solver = "";
   general_solver += "    void SetResult(int32_t top_num, int32_t var_num, VarVal *var_space, char *temp_space, char *solution_space)\n";
   general_solver += "    {\n";
@@ -279,7 +279,7 @@ static std::string SetResult() {
   return general_solver;
 }
 
-static std::string GenResult() {
+inline std::string GenResult() {
   std::string general_solver = "";
   std::string strs = "";
   strs += "Result:最终输出的解信息\n";
@@ -310,7 +310,7 @@ static std::string GenResult() {
   return general_solver;
 }
 
-static std::string ConstructVarInfo() {
+inline std::string ConstructVarInfo() {
   std::string general_solver = "";
   general_solver += "    void SetVarInfo(int32_t num_var, uint64_t *uint_space, bool *bool_space) {\n";
   general_solver += "        var_num = num_var;\n";
@@ -325,7 +325,7 @@ static std::string ConstructVarInfo() {
   return general_solver;
 }
 
-static std::string GenVarInfo() {
+inline std::string GenVarInfo() {
   std::string general_solver = "";
   std::string strs = "";
   strs += "VarInfo:求解过程中的中间参数\n";
@@ -355,7 +355,7 @@ static std::string GenVarInfo() {
   return general_solver;
 }
 
-static std::string ConstructConsInfo() {
+inline std::string ConstructConsInfo() {
   std::string general_solver = "";
   general_solver += "    void SetConsInfo(int32_t num_leq, double *double_space)\n";
   general_solver += "    {\n";
@@ -366,7 +366,7 @@ static std::string ConstructConsInfo() {
   return general_solver;
 }
 
-static std::string GenConsInfo() {
+inline std::string GenConsInfo() {
   std::string general_solver = "";
   std::string strs = "";
   strs += "ConsInfo:不等式约束信息\n";
@@ -384,7 +384,7 @@ static std::string GenConsInfo() {
   return general_solver;
 }
 
-static std::string ConstructMomentum() {
+inline std::string ConstructMomentum() {
   std::string general_solver = "";
   general_solver += "    void SetMomentum(int32_t var_num, int32_t leq_num, double *double_space, bool *bool_space) {\n";
   general_solver += "        momentum = double_space + 2 * leq_num;\n";
@@ -394,7 +394,7 @@ static std::string ConstructMomentum() {
   return general_solver;
 }
 
-static std::string GenMomentum() {
+inline std::string GenMomentum() {
   std::string general_solver = "";
   std::string strs = "";
   strs += "Momentum:动量信息\n";
@@ -413,7 +413,7 @@ static std::string GenMomentum() {
   return general_solver;
 }
 
-static std::string GenPublicFunc() {
+inline std::string GenPublicFunc() {
   std::string general_solver = "";
   general_solver += "    bool Init(const SolverInput &input);\n";
   general_solver += "    virtual bool Run(int32_t &solution_num, uint64_t *solutions);\n";
@@ -426,7 +426,7 @@ static std::string GenPublicFunc() {
   return general_solver;
 }
 
-static std::string GenPrivateFunc() {
+inline std::string GenPrivateFunc() {
   std::string general_solver = "";
   general_solver += "    bool SetSolverInput(const SolverInput &input);\n";
   general_solver += "    bool SearchVars(uint64_t *vars) const;\n";
@@ -470,7 +470,7 @@ static std::string GenPrivateFunc() {
   return general_solver;
 }
 
-static std::string GenClassDef() {
+inline std::string GenClassDef() {
   std::string general_solver = "";
   general_solver += "template <typename SpecificCase>\n";
   general_solver += "class GeneralSolver\n";
@@ -490,7 +490,7 @@ static std::string GenClassDef() {
   return general_solver;
 }
 
-static std::string GenDef() {
+inline std::string GenDef() {
   std::string general_solver = "";
   general_solver += GenLocality();
   general_solver += GenTunePriority();
@@ -510,7 +510,7 @@ static std::string GenDef() {
   return general_solver;
 }
 
-static std::string GenToolFunc() {
+inline std::string GenToolFunc() {
   std::string general_solver = "";
   general_solver += "inline int32_t GetValue(UpdateDirection update_direction)\n";
   general_solver += "{\n";
@@ -540,7 +540,7 @@ static std::string GenToolFunc() {
   return general_solver;
 }
 
-static std::string GenCmp() {
+inline std::string GenCmp() {
   std::string general_solver = "";
   general_solver += "int32_t VisitedNode::Cmp(uint64_t idx, uint64_t *vars) {\n";
   general_solver += "    uint64_t* cur_var = head + idx * var_num;\n";
@@ -557,7 +557,7 @@ static std::string GenCmp() {
   return general_solver;
 }
 
-static std::string AddVarValAnotation() {
+inline std::string AddVarValAnotation() {
   std::string strs = "";
   strs += "函数名:AddVarVal\n";
   strs += "功能描述:将一组可行解vars传入Result\n";
@@ -574,7 +574,7 @@ static std::string AddVarValAnotation() {
   return AddAnotationBlock(strs);
 }
 
-static std::string ReorderVarVal() {
+inline std::string ReorderVarVal() {
   std::string general_solver = "";
   general_solver += "    for (uint64_t i = 0; i < rec_num; i++)\n";
   general_solver += "    {\n";
@@ -601,7 +601,7 @@ static std::string ReorderVarVal() {
   return general_solver;
 }
 
-static std::string GenAddVarVal() {
+inline std::string GenAddVarVal() {
   std::string general_solver = "";
   general_solver += AddVarValAnotation();
   general_solver += "inline bool Result::AddVarVal(uint64_t *vars, double obj, double cons)\n";
@@ -627,7 +627,7 @@ static std::string GenAddVarVal() {
   return general_solver;
 }
 
-static std::string GenGetResult() {
+inline std::string GenGetResult() {
   std::string general_solver = "";
   general_solver += "bool Result::GetResult(int32_t &solution_num, uint64_t *solution)\n";
   general_solver += "{\n";
@@ -644,7 +644,7 @@ static std::string GenGetResult() {
   return general_solver;
 }
 
-static std::string GenGetVarPointer() {
+inline std::string GenGetVarPointer() {
   std::string general_solver = "";
   general_solver += "VarVal *Result::GetTemp(size_t idx) {\n";
   general_solver += "    return (VarVal*)(temp_ + idx * (sizeof(VarVal) + (sizeof(uint64_t) * var_num_)));\n";
@@ -658,7 +658,7 @@ static std::string GenGetVarPointer() {
 }
 
 
-static std::string GenResultFunc() {
+inline std::string GenResultFunc() {
   std::string general_solver = "";
   general_solver += GenAddVarVal();
   general_solver += GenGetResult();
@@ -666,7 +666,7 @@ static std::string GenResultFunc() {
   return general_solver;
 }
 
-static std::string GenGetFuncVal() {
+inline std::string GenGetFuncVal() {
   std::string general_solver = "";
   general_solver += "template <typename SpecificCase>\n";
   general_solver += "inline double GeneralSolver<SpecificCase>::GetFuncVal(uint64_t *vars, FuncInfo func_info)\n";
@@ -685,7 +685,7 @@ static std::string GenGetFuncVal() {
   return general_solver;
 }
 
-static std::string GenGetDescent() {
+inline std::string GenGetDescent() {
   std::string general_solver = "";
   std::string strs = "";
   strs += "函数名:GetDescent\n";
@@ -729,7 +729,7 @@ static std::string GenGetDescent() {
   return general_solver;
 }
 
-static std::string GenInit() {
+inline std::string GenInit() {
   std::string general_solver = "";
   std::string strs = "";
   strs += "函数名:Init\n";
@@ -749,7 +749,7 @@ static std::string GenInit() {
   return general_solver;
 }
 
-static std::string GenUpdateCurVarVal() {
+inline std::string GenUpdateCurVarVal() {
   std::string general_solver = "";
   std::string strs = "";
   strs += "函数名:UpdateCurVarVal\n";
@@ -772,7 +772,7 @@ static std::string GenUpdateCurVarVal() {
   return general_solver;
 }
 
-static std::string GenSearchVars() {
+inline std::string GenSearchVars() {
   std::string general_solver = "";
   std::string strs = "";
   strs += "函数名:SearchVars\n";
@@ -813,7 +813,7 @@ static std::string GenSearchVars() {
   return general_solver;
 }
 
-static std::string GenCheckValid() {
+inline std::string GenCheckValid() {
   std::string general_solver = "";
   std::string strs = "";
   strs += "函数名:CheckValid\n";
@@ -835,7 +835,7 @@ static std::string GenCheckValid() {
   return general_solver;
 }
 
-static std::string GenResetMomentum() {
+inline std::string GenResetMomentum() {
   std::string general_solver = "";
   general_solver += "template <typename SpecificCase>\n";
   general_solver += "inline void GeneralSolver<SpecificCase>::ResetMomentum()\n";
@@ -849,7 +849,7 @@ static std::string GenResetMomentum() {
   return general_solver;
 }
 
-static std::string GenInitialize() {
+inline std::string GenInitialize() {
   std::string general_solver = "";
   std::string strs = "";
   strs += "函数名:Initialize\n";
@@ -877,7 +877,7 @@ static std::string GenInitialize() {
   return general_solver;
 }
 
-static std::string GenGetLocality() {
+inline std::string GenGetLocality() {
   std::string general_solver = "";
   std::string strs = "";
   strs += "函数名:GetLocality\n";
@@ -909,7 +909,7 @@ static std::string GenGetLocality() {
   return general_solver;
 }
 
-static std::string GenGetCoarseLoc() {
+inline std::string GenGetCoarseLoc() {
   std::string general_solver = "";
   std::string strs = "";
   strs += "函数名:GetCoarseLoc\n";
@@ -961,7 +961,7 @@ static std::string GenGetCoarseLoc() {
   return general_solver;
 }
 
-static std::string GenGetFineLoc() {
+inline std::string GenGetFineLoc() {
   std::string general_solver = "";
   std::string strs = "";
   strs += "函数名:GetFineLoc\n";
@@ -1004,7 +1004,7 @@ static std::string GenGetFineLoc() {
   return general_solver;
 }
 
-static std::string PeerLocAnotation() {
+inline std::string PeerLocAnotation() {
   std::string strs = "";
   strs += "函数名:GetPeerLoc\n";
   strs += "功能描述:\n";
@@ -1014,7 +1014,7 @@ static std::string PeerLocAnotation() {
   return AddAnotationBlock(strs);
 }
 
-static std::string GenBinPeerSearch() {
+inline std::string GenBinPeerSearch() {
   std::string general_solver = "";
   general_solver += "        left_value = (update_direction == UpdateDirection::POSITIVE) ? (rec_value + 1) : 1;\n";
   general_solver +=
@@ -1039,7 +1039,7 @@ static std::string GenBinPeerSearch() {
   return general_solver;
 }
 
-static std::string GenGetPeerLoc() {
+inline std::string GenGetPeerLoc() {
   std::string general_solver = "";
   general_solver += PeerLocAnotation();
   general_solver += "template <typename SpecificCase>\n";
@@ -1074,7 +1074,7 @@ static std::string GenGetPeerLoc() {
   return general_solver;
 }
 
-static std::string GenUpdateLocalityMomentum() {
+inline std::string GenUpdateLocalityMomentum() {
   std::string general_solver = "";
   std::string strs = "";
   strs += "函数名:UpdateMomentum\n";
@@ -1108,7 +1108,7 @@ static std::string GenUpdateLocalityMomentum() {
   return general_solver;
 }
 
-static std::string GenGetBestChoice() {
+inline std::string GenGetBestChoice() {
   std::string general_solver = "";
   std::string strs = "";
   strs += "函数名:GetBestChoice\n";
@@ -1150,7 +1150,7 @@ static std::string GenGetBestChoice() {
   return general_solver;
 }
 
-static std::string GenUpdateBestVar() {
+inline std::string GenUpdateBestVar() {
   std::string general_solver = "";
   std::string strs = "";
   strs += "函数名:UpdateBestVar\n";
@@ -1180,7 +1180,7 @@ static std::string GenUpdateBestVar() {
   return general_solver;
 }
 
-static std::string GenLocateLoc() {
+inline std::string GenLocateLoc() {
   std::string general_solver = "";
   std::string strs = "";
   strs += "函数名:LocateLoc\n";
@@ -1213,7 +1213,7 @@ static std::string GenLocateLoc() {
   return general_solver;
 }
 
-static std::string GenTryLocate() {
+inline std::string GenTryLocate() {
   std::string general_solver = "";
   std::string strs = "";
   strs += "函数名:TryLocate\n";
@@ -1256,7 +1256,7 @@ static std::string GenTryLocate() {
   return general_solver;
 }
 
-static std::string GenLocateRegion() {
+inline std::string GenLocateRegion() {
   std::string general_solver = "";
   std::string strs = "";
   strs += "函数名:LocateRegion\n";
@@ -1304,7 +1304,7 @@ static std::string GenLocateRegion() {
   return general_solver;
 }
 
-static std::string GetLocateRegion() {
+inline std::string GetLocateRegion() {
   std::string general_solver = "";
   general_solver += GenGetLocality();
   general_solver += GenGetCoarseLoc();
@@ -1319,7 +1319,7 @@ static std::string GetLocateRegion() {
   return general_solver;
 }
 
-static std::string GenGetTunePriority() {
+inline std::string GenGetTunePriority() {
   std::string general_solver = "";
   std::string strs = "";
   strs += "函数名:GetTunePriority\n";
@@ -1360,7 +1360,7 @@ static std::string GenGetTunePriority() {
   return general_solver;
 }
 
-static std::string GenSearchLoc() {
+inline std::string GenSearchLoc() {
   std::string general_solver = "";
   std::string strs = "";
   strs += "函数名:SearchLoc\n";
@@ -1405,7 +1405,7 @@ static std::string GenSearchLoc() {
   return general_solver;
 }
 
-static std::string GenGetHarmlessLoc() {
+inline std::string GenGetHarmlessLoc() {
   std::string general_solver = "";
   std::string strs = "";
   strs += "函数名:GetHarmlessLoc\n";
@@ -1454,7 +1454,7 @@ static std::string GenGetHarmlessLoc() {
   return general_solver;
 }
 
-static std::string GenGetDilatedLoc() {
+inline std::string GenGetDilatedLoc() {
   std::string general_solver = "";
   std::string strs = "";
   strs += "函数名:GetDilatedLoc\n";
@@ -1506,7 +1506,7 @@ static std::string GenGetDilatedLoc() {
   return general_solver;
 }
 
-static std::string GenUpdatePriorityMomentum() {
+inline std::string GenUpdatePriorityMomentum() {
   std::string general_solver = "";
   std::string strs = "";
   strs += "函数名:UpdateMomentum\n";
@@ -1542,7 +1542,7 @@ static std::string GenUpdatePriorityMomentum() {
   return general_solver;
 }
 
-static std::string GenTuneLocAnnotation() {
+inline std::string GenTuneLocAnnotation() {
   std::string strs = "";
   strs += "函数名:TuneLoc\n";
   strs += "功能描述:\n";
@@ -1553,7 +1553,7 @@ static std::string GenTuneLocAnnotation() {
   return strs;
 }
 
-static std::string GenTuneLoc() {
+inline std::string GenTuneLoc() {
   std::string general_solver = "";
   general_solver += AddAnotationBlock(GenTuneLocAnnotation());
   general_solver += "template <typename SpecificCase>\n";
@@ -1602,7 +1602,7 @@ static std::string GenTuneLoc() {
   return general_solver;
 }
 
-static std::string GenTryTune() {
+inline std::string GenTryTune() {
   std::string general_solver = "";
   std::string strs = "";
   strs += "函数名:TryTune\n";
@@ -1642,7 +1642,7 @@ static std::string GenTryTune() {
   return general_solver;
 }
 
-static std::string GenFineTune() {
+inline std::string GenFineTune() {
   std::string general_solver = "";
   std::string strs = "";
   strs += "函数名:FineTune\n";
@@ -1685,7 +1685,7 @@ static std::string GenFineTune() {
   return general_solver;
 }
 
-static std::string GetFineTune() {
+inline std::string GetFineTune() {
   std::string general_solver = "";
   general_solver += GenGetTunePriority();
   general_solver += GenSearchLoc();
@@ -1698,7 +1698,7 @@ static std::string GetFineTune() {
   return general_solver;
 }
 
-static std::string GenRecordBestVarVal() {
+inline std::string GenRecordBestVarVal() {
   std::string general_solver = "";
   general_solver += "template <typename SpecificCase>\n";
   general_solver += "inline bool GeneralSolver<SpecificCase>::RecordBestVarVal()\n";
@@ -1715,7 +1715,7 @@ static std::string GenRecordBestVarVal() {
   return general_solver;
 }
 
-static std::string RunAnotation() {
+inline std::string RunAnotation() {
   std::string strs = "";
   strs += "函数名:Run\n";
   strs += "功能描述:\n";
@@ -1728,14 +1728,14 @@ static std::string RunAnotation() {
   return AddAnotationBlock(strs);
 }
 
-static std::string GenDTStrategy() {
+inline std::string GenDTStrategy() {
   std::string str = "";
   str += "              RecordBestVarVal();\n";
   str += "              break;\n";\
   return str;
 }
 
-static std::string GenRun(bool open_dt=false) {
+inline std::string GenRun(bool open_dt=false) {
   std::string general_solver;
   general_solver += RunAnotation();
   general_solver += "template <typename SpecificCase>\n";
@@ -1781,7 +1781,7 @@ static std::string GenRun(bool open_dt=false) {
   return general_solver;
 }
 
-static std::string GenGetVarNum() {
+inline std::string GenGetVarNum() {
   std::string general_solver = "";
   general_solver += "template <typename SpecificCase>\n";
   general_solver += "inline int32_t GeneralSolver<SpecificCase>::GetVarNum() const\n";
@@ -1791,7 +1791,7 @@ static std::string GenGetVarNum() {
   return general_solver;
 }
 
-static std::string GetGeneralSolver(bool open_dt=false) {
+inline std::string GetGeneralSolver(bool open_dt=false) {
   std::string general_solver = "";
   general_solver += GenConstVars();
   general_solver += GenDef();
@@ -1813,5 +1813,8 @@ static std::string GetGeneralSolver(bool open_dt=false) {
   general_solver += GenGetVarNum();
   return general_solver;
 }
+
+inline const std::string GENERAL_SOLVER_CODE = GetGeneralSolver(false);
+inline const std::string GENERAL_SOLVER_CODE_DT = GetGeneralSolver(true);
 }  // namespace att
 #endif

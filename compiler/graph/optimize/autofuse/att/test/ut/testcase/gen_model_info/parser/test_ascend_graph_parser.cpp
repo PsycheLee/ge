@@ -115,7 +115,7 @@ TEST_F(TestAscendGraphParser, BasicSubAxisParsing)
   EXPECT_NE(sub_axis_ptr, nullptr);
 
   EXPECT_GE(graph->GetAllAxis().size(), 1);
-  parser.ParserSubAxis(graph->GetAllAxis()[0], *graph, sub_axis_ptr);
+  parser.ParserSubAxis(graph->GetAllAxis()[0], sub_axis_ptr);
   EXPECT_EQ(sub_axis_ptr->name, "b");
   EXPECT_FALSE(sub_axis_ptr->is_bind_multi_core);
   EXPECT_FALSE(sub_axis_ptr->enable_pad);
@@ -255,7 +255,7 @@ TEST_F(TestAscendGraphParser, NonSparseScenario)
   EXPECT_NE(tuning_space, nullptr);
   att::AscendGraphParser parser(tuning_space);
 
-  parser.ParserBlockDimInfo(*graph);
+  parser.ParserBlockDimInfo();
   ASSERT_EQ(parser.tuning_space_->block_dims.size(), 0);
 }
 

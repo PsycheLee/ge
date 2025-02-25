@@ -74,11 +74,11 @@ namespace att
     std::pair<std::string, std::string> L2SolverDtFuncGen();
     std::pair<std::string, std::string> GeneralSolverDtFuncGen();
 
-    bool open_dt_{false};
-    bool training_{false};
     ArgsManager args_manager_;
     uint32_t case_id_;
     std::string tiling_data_type_;
+    bool open_dt_{false};
+    bool training_{false};
   };
 } // namespace att
 #endif

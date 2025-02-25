@@ -95,7 +95,7 @@ namespace att {
     std::string SetInputCons(std::vector<Expr> cons);
     std::string SetTilingVars(VarsType var_type);
     std::string GenInputInfo(std::vector<Expr> &all_cons, std::vector<Expr> &local_buffer_cons, std::vector<Expr> &mc_mixed_cons);
-    std::string GenInput(std::vector<Expr> &all_cons, std::vector<Expr> &local_buffer_cons, std::vector<Expr> &mc_mixed_cons);
+    std::string GenInput(std::vector<Expr> &all_cons);
     std::string GenSetTiling();
     std::vector<uint32_t> GetArgRelateCons(const Expr &arg, const std::vector<Expr> &all_cons);
     std::vector<Expr> mc_args_;

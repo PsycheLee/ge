@@ -18,7 +18,7 @@
 #include "util/base_types_printer.h"
 
 namespace att {
-static std::string GenConstraintType() {
+inline std::string GenConstraintType() {
   std::string codes = "";
   std::string strs = "";
   strs += "ConstraintType:约束类型\n";
@@ -35,7 +35,7 @@ static std::string GenConstraintType() {
   return codes;
 }
 
-static std::string GenStructDef() {
+inline std::string GenStructDef() {
   std::string codes = "";
   codes += "struct Variable;\n";
   codes += "struct TilingVariable;\n";
@@ -46,7 +46,7 @@ static std::string GenStructDef() {
   return codes;
 }
 
-static std::string GenVariable() {
+inline std::string GenVariable() {
   std::string codes = "";
   codes += "struct Variable {\n";
   codes += "  int32_t value = -1;\n";
@@ -55,7 +55,7 @@ static std::string GenVariable() {
   return codes;
 }
 
-static std::string GenConstraint() {
+inline std::string GenConstraint() {
   std::string codes = "";
   codes += "struct Constraint {\n";
   codes += "  int32_t rel_hw_spec = 0;\n";
@@ -70,7 +70,7 @@ static std::string GenConstraint() {
   return codes;
 }
 
-static std::string GenTilingVariable() {
+inline std::string GenTilingVariable() {
   std::string codes = "";
   codes += "struct TilingVariable : public Variable {\n";
   codes += "  int32_t align = 1;\n";
@@ -93,7 +93,7 @@ static std::string GenTilingVariable() {
   return codes;
 }
 
-static std::string GenAxesReorderSolverInput() {
+inline std::string GenAxesReorderSolverInput() {
   std::string codes = "";
   codes += "struct AxesReorderSolverInput {\n";
   codes += "  uint32_t core_num = 0u;\n";
@@ -113,7 +113,7 @@ static std::string GenAxesReorderSolverInput() {
   return codes;
 }
 
-static std::string GenAxesReorderSolver() {
+inline std::string GenAxesReorderSolver() {
   std::string codes = "";
   codes += "class AxesReorderSolver {\n";
   codes += "public:\n";
@@ -140,7 +140,7 @@ static std::string GenAxesReorderSolver() {
   return codes;
 }
 
-static std::string GenMulticoreTunable() {
+inline std::string GenMulticoreTunable() {
   std::string codes = "";
   codes += "bool AxesReorderSolver::MulticoreTunable() {\n";
   codes += "  int32_t used_core_num;\n";
@@ -152,7 +152,7 @@ static std::string GenMulticoreTunable() {
   return codes;
 }
 
-static std::string GenLBVarTunable() {
+inline std::string GenLBVarTunable() {
   std::string codes = "";
   codes +="bool AxesReorderSolver::LBVarTunable(TilingVariable *var) {\n";
   codes +="  bool contain_lb = false;\n";
@@ -172,7 +172,7 @@ static std::string GenLBVarTunable() {
   return codes;
 }
 
-static std::string GenTuneMulticore() {
+inline std::string GenTuneMulticore() {
   std::string codes = "";
   codes +="bool AxesReorderSolver::TuneMulticore() {\n";
   codes +="  if (!MulticoreTunable()) {\n";
@@ -213,7 +213,7 @@ static std::string GenTuneMulticore() {
   return codes;
 }
 
-static std::string GenInitAllVars() {
+inline std::string GenInitAllVars() {
   std::string codes = "";
   codes += "bool AxesReorderSolver::InitLocalBufferVars() {\n";
   codes += "  for (uint32_t i = 0u; i < input_.local_buffer_vars_size; ++i) {\n";
@@ -244,7 +244,7 @@ static std::string GenInitAllVars() {
   return codes;
 }
 
-static std::string GenCommonPartOfSatisfyCons() {
+inline std::string GenCommonPartOfSatisfyCons() {
   std::string codes = "";
   codes += "    if (cons->type != cons_type) {\n";
   codes += "      continue;\n";
@@ -255,7 +255,7 @@ static std::string GenCommonPartOfSatisfyCons() {
   return codes;
 }
 
-static std::string GenSatisfyCons() {
+inline std::string GenSatisfyCons() {
   std::string codes = "";
   codes += "bool AxesReorderSolver::SatisfyCons(ConstraintType cons_type) {\n";
   codes += "  for (uint32_t i = 0u; i < input_.all_cons_size; i++) {\n";
@@ -283,7 +283,7 @@ static std::string GenSatisfyCons() {
   return codes;
 }
 
-static std::string GenTuneNoTailVar() {
+inline std::string GenTuneNoTailVar() {
   std::string codes = "";
   codes += "bool AxesReorderSolver::TuneNotailVar(TilingVariable *var) {\n";
   codes += "  if (!var->notail) {\n";
@@ -304,7 +304,7 @@ static std::string GenTuneNoTailVar() {
   return codes;
 }
 
-static std::string GenMulticoreTiling() {
+inline std::string GenMulticoreTiling() {
   std::string codes = "";
   codes += "bool AxesReorderSolver::MulticoreTiling() {\n";
   codes += "  if (!InitMulticoreVars()) {\n";
@@ -346,7 +346,7 @@ static std::string GenMulticoreTiling() {
   codes += "}\n";
   return codes;
 }
-static std::string GenLocalBufTiling() {
+inline std::string GenLocalBufTiling() {
   std::string codes = "";
   codes += "bool AxesReorderSolver::LocalBufTiling() {\n";
   codes += "  if (!InitLocalBufferVars()) {\n";
@@ -398,7 +398,7 @@ static std::string GenLocalBufTiling() {
   return codes;
 }
 
-static std::string GenAxesReorderRun() {
+inline std::string GenAxesReorderRun() {
   std::string codes = "";
   codes += "bool AxesReorderSolver::Run() {\n";
   codes += "  if (!LocalBufTiling()) {\n";
@@ -420,7 +420,7 @@ static std::string GenAxesReorderRun() {
   return codes;
 }
 
-static std::string GetAxesSolverSolver() {
+inline std::string GetAxesSolverSolver() {
   std::string general_solver = "";
   general_solver += GenConstraintType();
   general_solver += GenStructDef();
@@ -440,5 +440,7 @@ static std::string GetAxesSolverSolver() {
   general_solver += GenAxesReorderRun();
   return general_solver;
 }
+
+static const std::string AXES_SOLVER_CODE = GetAxesSolverSolver();
 }
 #endif

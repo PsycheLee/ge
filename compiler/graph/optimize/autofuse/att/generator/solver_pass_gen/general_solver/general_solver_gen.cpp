@@ -869,7 +869,6 @@ bool GeneralSolverGen::CheckUseful(Expr arg) {
 }
 
 std::string GeneralSolverGen::InitiateDefArgs(std::vector<Expr> args) {
-  bool used;
   std::string codes = "";
   for (const auto &arg : args) {
     if (CheckUseful(arg)) {
@@ -880,7 +879,6 @@ std::string GeneralSolverGen::InitiateDefArgs(std::vector<Expr> args) {
 }
 
 std::string GeneralSolverGen::InitiateDefInputs() {
-  bool used;
   std::string codes = "";
   for (const auto &arg : input_args_) {
     if (IsValid(arg) && CheckUseful(arg)) {

@@ -54,9 +54,9 @@ bool att::RegisterOptionsAndInitInnerOptions(std::map<std::string, std::string> 
 bool att::OptionRegister::ValidateAndInitInnerOptions(std::map<std::string, std::string> &inner_options,
                                                       const std::map<std::string, std::string> &options) {
   // 检测是否有未注册的option
-  for (const auto &[key, value] : options) {
-    if (registered_options_name_.find(key) == registered_options_name_.cend()) {
-      ATTLOGE(FAILED, "Option validation failed for option '%s'. It is not registered.", key.c_str());
+  for (const auto &pair : options) {
+    if (registered_options_name_.find(pair.first) == registered_options_name_.cend()) {
+      ATTLOGE(FAILED, "Option validation failed for option '%s'. It is not registered.", pair.first.c_str());
       return false;
     }
   }

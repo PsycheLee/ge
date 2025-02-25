@@ -47,7 +47,7 @@ private:
   Status CreateSubAxisInfo(const ge::AscGraph &graph);
 
   // 把ascir 轴转换为 att轴信息
-  void ParserSubAxis(const ge::AxisPtr &axis, const ge::AscGraph &graph, SubAxisPtr &sub_axis_ptr);
+  void ParserSubAxis(const ge::AxisPtr &axis, SubAxisPtr &sub_axis_ptr);
 
   // 构建轴之间的关系，轴的父轴和原始轴
   void MakeSubAxisRelation(void);
@@ -62,7 +62,7 @@ private:
   void ParseTensorOrigIdx(TensorPtr &tensor);
 
   // 计算tensor大小
-  Status ParseTensorDims(TensorPtr &tensor, ge::AscTensorAttr &tensor_attr, const ge::AscGraph &graph);
+  Status ParseTensorDims(TensorPtr &tensor, ge::AscTensorAttr &tensor_attr);
 
   // 获取tensor的大小
   Status GetTensorAxes(TensorPtr &tensor, ge::AscTensorAttr &tensor_attr, const ge::AscGraph &graph);
@@ -76,7 +76,7 @@ private:
 
   // 解析node output tensors
   Status ParserNodeOutputInfos(const ge::AscNodePtr &ge_node, const ge::AscGraph &graph,
-                               int64_t loop_axis, NodeInfo &node_info);
+                               NodeInfo &node_info);
 
   void UpdateTensorLocType(const ge::AscNodePtr &ge_node, size_t &in_id, TensorPtr &tensor);
 
@@ -84,7 +84,7 @@ private:
   Status ParserNodeInputInfos(const ge::AscNodePtr &ge_node, const ge::AscGraph &graph,
                               NodeInfo &node_info);
   // 解析block outer信息
-  Status ParserBlockDimInfo(const ge::AscGraph &graph);
+  Status ParserBlockDimInfo();
 
   // 更新共存tensor信息，设置tensor对应的container
   void UpdateContainer(ContainerPtr &container, const int32_t new_id);
@@ -120,7 +120,7 @@ private:
 
   // 解析图输入节点dtype、format、axis map信息
   Status ParserGraphInputInfos(const ge::AscGraph &graph);
-  void SetContinuesStrides(TensorPtr &tensor, ge::AscTensorAttr &tensor_attr, const ge::AscGraph &graph);
+  void SetContinuesStrides(TensorPtr &tensor, ge::AscTensorAttr &tensor_attr);
 
   // 校验axis map信息是否配置正确
   Status CheckGraphInputInfos();

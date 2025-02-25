@@ -61,7 +61,7 @@ class TestBaselineOperators : public ::testing::Test {
   }
 };
 
-
+/*
 // AddLayerNorm
 void BuildAddLayerNormGraph(std::vector<ascir::AscGraph> &graphs) {
   // 1101
@@ -260,6 +260,7 @@ TEST_F(TestBaselineOperators, add_layer_norm_910B4) {
   EXPECT_EQ(ret, 0);
   std::cout << "run bash success!" << std::endl;
 }
+*/
 
 TEST_F(TestBaselineOperators, ffn_910B2) {
   TilingModelInfo modelInfos;

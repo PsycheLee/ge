@@ -174,7 +174,7 @@ Status AscendGraphParser::CreateSubAxisInfo(const ge::AscGraph &graph) {
     if (sub_axes_info_.find(axis_info->id) == sub_axes_info_.end()) {
       SubAxisPtr sub_axis_ptr = std::make_unique<SubAxis>();
       ATT_CHECK_NOTNULL(sub_axis_ptr, "Create sub axes failed.");
-      ParserSubAxis(axis_info, graph, sub_axis_ptr);
+      ParserSubAxis(axis_info, sub_axis_ptr);
       if (orig_axes_info_.find(axis_info->id) != orig_axes_info_.end()) {
         for (auto &axis_id : orig_axes_info_[axis_info->id]) {
           if (axes_info_.find(axis_id) != axes_info_.end()) {
@@ -206,7 +206,7 @@ Status AscendGraphParser::CreateSubAxisInfo(const ge::AscGraph &graph) {
   return SUCCESS;
 }
 
-void AscendGraphParser::ParserSubAxis(const ge::AxisPtr &axis, const ge::AscGraph &graph, SubAxisPtr &sub_axis_ptr) {
+void AscendGraphParser::ParserSubAxis(const ge::AxisPtr &axis, SubAxisPtr &sub_axis_ptr) {
   auto name = axis->name;
   // 轴没有设置名字用轴id表示，轴id唯一
   if (name.empty()) {
@@ -360,8 +360,7 @@ void AscendGraphParser::ParseTensorOrigIdx(TensorPtr &tensor) {
   }
 }
 
-void AscendGraphParser::SetContinuesStrides(TensorPtr &tensor, ge::AscTensorAttr &tensor_attr,
-                                            const ge::AscGraph &graph) {
+void AscendGraphParser::SetContinuesStrides(TensorPtr &tensor, ge::AscTensorAttr &tensor_attr) {
   ATTLOGD("tensor [%s] repeat size : %zu", tensor->name.c_str(), tensor->repeat.size());
   if (!tensor_attr.vectorized_strides.empty()) {
     tensor->stride.clear();
@@ -399,8 +398,7 @@ void AscendGraphParser::SetContinuesStrides(TensorPtr &tensor, ge::AscTensorAttr
   return;
 }
 
-Status AscendGraphParser::ParseTensorDims(TensorPtr &tensor, ge::AscTensorAttr &tensor_attr,
-                                          const ge::AscGraph &graph) {
+Status AscendGraphParser::ParseTensorDims(TensorPtr &tensor, ge::AscTensorAttr &tensor_attr) {
   std::unordered_map<int64_t, int64_t> axis_id_to_index;
   for (size_t i = 0u; i < tensor_attr.axis.size(); i++) {
     axis_id_to_index[tensor_attr.axis[i]] = i;
@@ -424,7 +422,7 @@ Status AscendGraphParser::ParseTensorDims(TensorPtr &tensor, ge::AscTensorAttr &
     }
   }
   // 处理tensor的strides
-  SetContinuesStrides(tensor, tensor_attr, graph);
+  SetContinuesStrides(tensor, tensor_attr);
   if (tensor->stride.size() != tensor->dim_info.size()) {
     ATTLOGE(FAILED, "Tenosr [%s] stride num[%lu] not equal to dim info num[%lu].", tensor->name.c_str(),
             tensor->stride.size(), tensor->dim_info.size());
@@ -434,14 +432,13 @@ Status AscendGraphParser::ParseTensorDims(TensorPtr &tensor, ge::AscTensorAttr &
 }
 
 Status AscendGraphParser::GetTensorAxes(TensorPtr &tensor, ge::AscTensorAttr &tensor_attr, const ge::AscGraph &graph) {
-  // 目前tensor axis等同node的axis
-  auto axis_num = tensor_attr.axis.size();
+  (void)graph;
   // 获取vectorized轴之外包含stride==0的repeat信息
   if (tensor_attr.vectorized_axis.size() == 0U) {
     ATTLOGW("Get tensor [%s] vectorized axis num==0.", tensor->name.c_str());
     return SUCCESS;
   }
-  auto res = ParseTensorDims(tensor, tensor_attr, graph);
+  auto res = ParseTensorDims(tensor, tensor_attr);
   ATT_CHK_STATUS_RET(res, "Parse tensor dims failed.");
   ParseTensorOrigIdx(tensor);
   return SUCCESS;
@@ -543,9 +540,8 @@ std::vector<int64_t> GetNodeVectorizedAxis(const ge::AscNodePtr &ge_node, int64_
 }
 
 Status AscendGraphParser::ParserNodeOutputInfos(const ge::AscNodePtr &ge_node, const ge::AscGraph &graph,
-                                                int64_t loop_axis, NodeInfo &node_info) {
+                                                NodeInfo &node_info) {
   uint32_t depth = 0U;
-
   for (size_t out_id = 0U; out_id < ge_node->outputs().size(); out_id++) {
     // 取vectorized axis作为tensor dim, 认为vectorized axis的size才会占用local buffer
     auto &output_tensor = ge_node->outputs[out_id].attr;
@@ -672,7 +668,7 @@ Status AscendGraphParser::ConvertNodeInfos(const ge::AscNodePtr &ge_node, const 
 
   int64_t loop_axis = attrs.loop_axis_id;
 
-  ATT_CHK_STATUS_RET(ParserNodeOutputInfos(ge_node, graph, loop_axis, node_info), "Parser node output info failed.");
+  ATT_CHK_STATUS_RET(ParserNodeOutputInfos(ge_node, graph, node_info), "Parser node output info failed.");
   ATT_CHK_STATUS_RET(ParserNodeInputInfos(ge_node, graph, node_info), "Parser node input info failed.");
 
   for (const auto &axis_info : attrs.sched_axis_info) {
@@ -712,7 +708,7 @@ void AscendGraphParser::AssembleTensorInfos() {
   ATTLOGD("Assemble tensor info success.");
 }
 
-Status AscendGraphParser::ParserBlockDimInfo(const ge::AscGraph &graph) {
+Status AscendGraphParser::ParserBlockDimInfo() {
   std::vector<std::vector<int64_t>> visited;
   std::vector<int64_t> block_info;
 
@@ -743,19 +739,20 @@ Status AscendGraphParser::ParserBlockDimInfo(const ge::AscGraph &graph) {
 }
 
 void AscendGraphParser::ParserOptionalInfos(const ge::AscGraph &graph) {
+  (void)graph;
 }
 
 Status AscendGraphParser::CheckGraphInputInfos() {
   uint32_t axis_map_num = 0U;
   uint32_t origin_var_axis_num = 0U;
-  for (auto &[key, axis] : sub_axes_info_) {
-    if ((axis->axis_type == AxisPosition::ORIGIN) && 
-        (!axis->repeat.IsConstExpr())) {
+  for (auto &pair : sub_axes_info_) {
+    if ((pair.second->axis_type == AxisPosition::ORIGIN) && 
+        (!pair.second->repeat.IsConstExpr())) {
       origin_var_axis_num++;
-      if (!axis->axis_continuous_map.empty()) {
+      if (!pair.second->axis_continuous_map.empty()) {
         axis_map_num++;
       } else {
-        ATTLOGI("Axis [%s] not set input map info.", axis->name.c_str());
+        ATTLOGI("Axis [%s] not set input map info.", pair.second->name.c_str());
       }
     }
   }
@@ -861,15 +858,15 @@ Status AscendGraphParser::ConvertToTuningSpace(const ge::AscGraph &graph) {
   ATT_CHK_STATUS_RET(ParserSparseInfos(graph), "Parse sparse info failed.");
 #endif
 
-  ATT_CHK_STATUS_RET(ParserBlockDimInfo(graph), "Parse block dim info failed.");
+  ATT_CHK_STATUS_RET(ParserBlockDimInfo(), "Parse block dim info failed.");
   AssembleTensorInfos();
   SetAxisPriority(graph);
   ParserOptionalInfos(graph);
   ATT_CHK_STATUS_RET(ParserGraphInputInfos(graph), "Parser graph input info failed.");
   ATT_CHK_STATUS_RET(CheckGraphInputInfos(), "Graph input info setting failed.");
-  for (auto &[key, sub_axis_ptr] : sub_axes_info_) {
-    ATTLOGI("Axis id[%lu], info [%s]", key, sub_axis_ptr->ToString().c_str());
-    tuning_space_->sub_axes.emplace_back(std::move(sub_axis_ptr));
+  for (auto &pair : sub_axes_info_) {
+    ATTLOGI("Axis id[%lu], info [%s]", pair.first, pair.second->ToString().c_str());
+    tuning_space_->sub_axes.emplace_back(std::move(pair.second));
   }
   return SUCCESS;
 }

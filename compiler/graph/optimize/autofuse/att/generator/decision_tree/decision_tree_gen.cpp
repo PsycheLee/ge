@@ -38,18 +38,11 @@ static const std::string platform_ascendc_header = "platform_ascendc.h";
 static const std::string tiling_api_header = "tiling_api.h";
 static const std::string tiling_func_so = "tiling_func.so";
 
-bool DecisionTreeGenerator::SatisfyShapeRestriction(std::vector<uint64_t> input_shape) {
-  // Check whether shape restrictions are satisfied, not implemented in current version
-  return true;
-}
-
 void DecisionTreeGenerator::CartesionProduct(
     const std::vector<std::tuple<uint64_t, uint64_t, uint64_t>> &train_shapes_range, uint64_t cur_idx,
     std::vector<std::vector<uint64_t>> &train_shapes, std::vector<uint64_t> tmp_shape) {
   if (cur_idx == train_shapes_range.size()) {
-    if (SatisfyShapeRestriction(tmp_shape)) {
-      train_shapes.emplace_back(tmp_shape);
-    }
+    train_shapes.emplace_back(tmp_shape);
     return;
   }
   auto &shape_range = train_shapes_range[cur_idx];
@@ -96,21 +89,21 @@ void train_test_split(const std::vector<std::vector<uint64_t>> &train_inputs,
   auto &test_tilings = test_set.second;
   auto total_size = train_inputs.size();
   uint64_t train_size = total_size * split_ratio;
-  std::vector<uint64_t> data;
-  for (uint64_t i = 0u; i < train_inputs.size(); i++) {
-    data.emplace_back(i);
+  std::vector<uint64_t> indice;
+  for (uint64_t i = 0u; i < total_size; i++) {
+    indice.emplace_back(i);
   }
-  std::vector<uint64_t> out;
-  std::sample(data.begin(), data.end(), std::back_inserter(out), train_size, std::mt19937{std::random_device{}()});
-  for (auto &item : out) {
-    train_shapes.emplace_back(train_inputs[item]);
-    train_tilings.emplace_back(output_tilings[item]);
+  std::mt19937 generator(std::random_device{}());
+  std::shuffle(indice.begin(), indice.end(), generator);
+  for (uint32_t i = 0u; i < train_size; ++i) {
+    uint64_t index = indice[i];
+    train_shapes.emplace_back(train_inputs[index]);
+    train_tilings.emplace_back(output_tilings[index]);
   }
-  for (uint64_t i = 0; i < train_inputs.size(); i++) {
-    if (std::find(out.begin(), out.end(), i) == out.end()) {
-      test_shapes.emplace_back(train_inputs[i]);
-      test_tilings.emplace_back(output_tilings[i]);
-    }
+  for (uint32_t j = train_size; j < total_size; ++j) {
+    uint64_t index = indice[j];
+    test_shapes.emplace_back(train_inputs[index]);
+    test_tilings.emplace_back(output_tilings[index]);
   }
 }
 
@@ -128,7 +121,6 @@ Status CalUpperBound(std::vector<std::pair<Expr, std::tuple<int64_t, int64_t, in
   uint64_t shape_range_size = 1u;
   uint64_t unknown_range_num = 0u;
   for (auto &input_var_range : input_vars_range) {
-    auto &input_var = input_var_range.first;
     auto &range_tuple = input_var_range.second;
     std::pair<int64_t, int64_t> range = {std::get<0>(range_tuple), std::get<1>(range_tuple)};
     int64_t align = std::get<2>(range_tuple);
@@ -170,7 +162,6 @@ Status CalUpperBound(std::vector<std::pair<Expr, std::tuple<int64_t, int64_t, in
 Status GenTrainShapeRange(std::vector<std::pair<Expr, std::tuple<int64_t, int64_t, int64_t>>>  &input_vars_range,
                           uint64_t upper_bound, uint64_t &shape_range_size, std::vector<std::tuple<uint64_t, uint64_t, uint64_t>> &train_shapes_range) {
   for (auto &input_var_range : input_vars_range) {
-    auto &input_var = input_var_range.first;
     auto &range_tuple = input_var_range.second;
     std::pair<int64_t, int64_t> range = {std::get<0>(range_tuple), std::get<1>(range_tuple)};
     int64_t align = std::get<2>(range_tuple);
@@ -349,9 +340,7 @@ Status DecisionTreeGenerator::SampleDataSet() {
       for (uint64_t index = 0u; index < shape_range_size; index += interval) {
         std::vector<uint64_t> sampled_shape;
         GetShape(train_shapes_range, index, 0, sampled_shape);
-        if (SatisfyShapeRestriction(sampled_shape)) {
-          train_shapes.emplace_back(sampled_shape);
-        }
+        train_shapes.emplace_back(sampled_shape);
       }
     } else {
       std::vector<uint64_t> tmp_shape;

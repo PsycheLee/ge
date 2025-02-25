@@ -32,7 +32,7 @@ class ExtraInfoGenerator {
  public:
   ExtraInfoGenerator(const ExtraInfoConfig &config, const std::vector<ModelInfo> &model_info_list,
                      const TilingDataGenerator &tiling_data_manager)
-      : config_(config), tiling_data_generator_(tiling_data_manager), model_info_list_(model_info_list) {}
+      : config_(config), model_info_list_(model_info_list), tiling_data_generator_(tiling_data_manager) {}
   ~ExtraInfoGenerator() = default;
   /**
    * @brief 获取所有的modelinfo tilingdata字段的定义
@@ -75,9 +75,9 @@ class ExtraInfoGenerator {
   std::string WriteCoreParamData(const ModelInfo &model_info, const TilingDataGenType tiling_data_gen_type,
                                  std::set<std::string> &tiling_data_vars);
   const ModelInfo *GetModelInfo(const uint32_t tiling_key) const;
-  const TilingDataGenerator &tiling_data_generator_;
   const ExtraInfoConfig &config_;
   const std::vector<ModelInfo> &model_info_list_;
+  const TilingDataGenerator &tiling_data_generator_;
 };
 Status GenDimMap(const std::map<std::string, std::map<uint32_t, std::vector<int64_t>>> axis_map, 
     std::map<uint32_t, uint32_t> &max_dim, std::map<uint32_t, uint32_t> &min_dim);

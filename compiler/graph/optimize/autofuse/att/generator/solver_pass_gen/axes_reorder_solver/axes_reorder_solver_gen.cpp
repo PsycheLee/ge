@@ -418,7 +418,7 @@ std::string AxesReorderSolverGen::SetTilingVars(VarsType var_type) {
   return strs;
 }
 
-std::string AxesReorderSolverGen::GenInput(std::vector<Expr> &all_cons, std::vector<Expr> &local_buffer_cons, std::vector<Expr> &mc_mixed_cons) {
+std::string AxesReorderSolverGen::GenInput(std::vector<Expr> &all_cons) {
   std::string strs;
   strs += "    AxesReorderSolverInput input;\n";
   strs += SetInputVars(InputType::INPUT);
@@ -488,7 +488,7 @@ std::string AxesReorderSolverGen::GenSolverFuncImpl() {
   codes += "  bool ExecuteAxesReorderSolver(" + type_name_ + "& tiling_data) {\n";
   codes += InitiateArgs();
   codes += GenInputInfo(all_cons, local_buffer_cons, mc_mixed_cons);
-  codes += GenInput(all_cons, local_buffer_cons, mc_mixed_cons);
+  codes += GenInput(all_cons);
   codes += "    " + class_name + "* solver = new " + class_name + "(input);\n";
   codes += "    if (!solver->Run()) {\n";
   codes += "        return false;\n";

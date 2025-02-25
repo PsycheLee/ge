@@ -231,7 +231,6 @@ bool GetNewVarsInExpr(const Expr &expr, const ExprExprMap &new_expr_replacements
 // 把表达式中的替换后变量替换成替换前的变量。例如new_B = B / max(16, 128*2^new_A) -> new_B = B / max(16, A)
 void ArgsManager::ReplaceNewExpr(ExprExprMap &new_expr_replacements) {
   for (auto &new_expr_replace : new_expr_replacements) {
-    auto &new_var = new_expr_replace.first;
     auto &new_var_expr = new_expr_replace.second;
     std::vector<Expr> expr_args;
     while (GetNewVarsInExpr(new_var_expr, new_expr_replacements, expr_args)) {

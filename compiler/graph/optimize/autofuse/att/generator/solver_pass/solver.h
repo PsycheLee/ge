@@ -21,24 +21,7 @@
 #include "base/base_types.h"
 
 namespace att {
-static std::string GetSolver(SolverType type, bool open_dt=false) {
-    if (type == SolverType::L0_TILE) {
-        return L0_SOLVER_CODE;
-    }
-    if (type == SolverType::L2_TILE) {
-        return L2_SOLVER_CODE;
-    }
-    if (type == SolverType::SEARCH_TILE) {
-        if (open_dt) {
-          return GetGeneralSolver(true);
-        }
-        return GetGeneralSolver();
-    }
-    return "";
-}
-
-static std::string GetAxesReorderSolver() {
-    return GetAxesSolverSolver();
-}
+std::string GetSolver(SolverType type, bool open_dt=false);
+std::string GetAxesReorderSolver();
 }
 #endif

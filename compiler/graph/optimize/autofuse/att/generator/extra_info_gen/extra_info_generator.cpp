@@ -26,6 +26,7 @@
 
 namespace att {
 // ------------------------------以下为tilingfunc实现------------------------------
+namespace {
 std::set<uint32_t> GetUsedInputIndexes(const std::map<std::string, std::map<uint32_t, std::vector<int64_t>>> &axis_map,
                                        bool retain_first_shape = false) {
   std::set<uint32_t> ret;
@@ -57,9 +58,8 @@ std::string ConstructAttLog(std::string var_name) {
   return "    OP_LOGD(OP_NAME, \"Set " + var_name + " to %u.\", tiling_data.get_" + var_name + "());";
 }
 
-std::string GetInputSize(const std::set<uint32_t> &used_input_indexes, const ArgsManager &args_manager) {
+std::string GetInputSize(const std::set<uint32_t> &used_input_indexes) {
   std::string ret;
-  uint32_t var_num = args_manager.GetInputAtts().size();
   for (const auto &idx : used_input_indexes) {
     ret += "    uint64_t input" + std::to_string(idx) + "_size = context->GetInputShape(" + std::to_string(idx) +
            ")->GetStorageShape().GetDimNum();\n";
@@ -94,6 +94,7 @@ std::string GetInputIndex(int64_t axis_idx) {
   } else {
     return "input_size - " + std::to_string(-axis_idx);
   }
+}
 }
 
 bool CheckFullLeftCover(int32_t value, std::vector<std::vector<int64_t>> intervals) {
@@ -166,7 +167,6 @@ bool RequireCoverCheck(std::vector<std::vector<int64_t>> intervals) {
   }
   return true;
 }
-
 
 std::string GenCheckInputCoverFunc(uint32_t input_idx, std::vector<std::vector<int64_t>> intervals) {
   std::string codes;
@@ -371,7 +371,7 @@ Status ExtraInfoGenerator::WriteCheckShapeFunc(const ArgsManager &args_manager, 
   }
   if (!used_codes.empty()) {
     printer.AddLine("    int64_t cur_size;");
-    printer.AddLine(GetInputSize(used_input_indexes, args_manager));;
+    printer.AddLine(GetInputSize(used_input_indexes));
     printer.AddLine(used_codes);
   }
   printer.AddLine("    OP_LOGD(OP_NAME, \"TilingVarsShapeCheck success.\");");
@@ -382,7 +382,6 @@ Status ExtraInfoGenerator::WriteCheckShapeFunc(const ArgsManager &args_manager, 
 }
 
 Status ExtraInfoGenerator::WriteCheckCoverFunc(const ArgsManager &args_manager, std::vector<std::string> &def_func) {
-  const uint32_t tiling_id = args_manager.GetTilingCaseId();
   auto axis_map = args_manager.GetAxisContinousMap();
   CodePrinter printer;
   std::string impl_func;
@@ -425,7 +424,6 @@ Status ExtraInfoGenerator::GenCheckFunc(const ArgsManager &args_manager, std::st
                        " &tiling_data) {");
   if (config_.do_input_args_proc) {
     auto input_vars_cond = GetVarsValidCond(args_manager.GetInputVarsRange());
-    const uint32_t tiling_id = args_manager.GetTilingCaseId();
     for (const auto &var_cond : input_vars_cond) {
       printer.AddLine("    if (" + var_cond + ") {");
       printer.AddLine("      OP_LOGW(OP_NAME, \"" + var_cond + ", invalid input var.\");");
@@ -606,7 +604,7 @@ Status ExtraInfoGenerator::GenGetShapeAttr(const ArgsManager &args_manager, std:
     }
   }
   if (!used_code.empty()) {
-    printer.AddLine(GetInputSize(used_input_indexes, args_manager));
+    printer.AddLine(GetInputSize(used_input_indexes));
     printer.AddLine(used_code);
   }
   printer.AddLine("    OP_LOGD(OP_NAME, \"End setting axis size for " + std::to_string(tiling_id) + ".\");");

@@ -281,10 +281,10 @@ Status AxesTilingDataGen::AddSplitOuterAxisTailArgs() {
             static_cast<int32_t>(axis->axis_pos));
     //  s1
     //   |
-    //  /  \
+    //  |  |
     // s1B s1b(INNER)
     //      |
-    //     /  \
+    //     |  |
     //   s1bT s1bt(INNER, match)
     // 过滤条件：父轴若存在tail_size，则可能会切出尾块，会生成对应参数
     for (const auto &parent_axis : axis->from_axis) {
@@ -618,7 +618,6 @@ Status TilingDataGenerator::Init() {
 
 Status TilingDataGenerator::GenTilingData(const ModelInfo &model_info) {
   const auto tiling_key = model_info.tiling_case_id;
-  const auto &axes = model_info.arg_list;
   graphs_tiling_data_gens_[tiling_key] = {};
   // Init tiling data gen for axes
   auto axes_tiling_data_gen = MakeShared<AxesTilingDataGen>(model_info);

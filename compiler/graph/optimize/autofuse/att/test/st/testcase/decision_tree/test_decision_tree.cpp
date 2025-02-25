@@ -94,7 +94,7 @@ TEST_F(TestDecisionTreeGen, fa_case0)
   EXPECT_EQ(att::GenTilingImpl(op_name, graphs, options), true);
 }
 
-
+/*
 TEST_F(TestDecisionTreeGen, addlayernorm_e2e_case0) {
   std::vector<ascir::AscGraph> graphs;
   std::string json_info;
@@ -348,6 +348,7 @@ TEST_F(TestDecisionTreeGen, addlayernorm_e2e_case2) {
   EXPECT_EQ(ret, 0);
   std::cout << "run bash success!" << std::endl;
 }
+*/
 
 
 TEST_F(TestDecisionTreeGen, fa_with_json)

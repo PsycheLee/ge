@@ -73,6 +73,7 @@ Status AxesReorderTilingCodeGenImpl::GenExtraEvalFunc(const ModelInfo &model_inf
 }
 
 Status AxesReorderTilingCodeGenImpl::GenExtraSummaryInfo(const ArgsManager &args_manager) {
+  (void)args_manager;
   return SUCCESS;
 }
 }
