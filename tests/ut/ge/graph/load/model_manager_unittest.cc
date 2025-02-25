@@ -2188,4 +2188,24 @@ TEST_F(UtestModelManagerModelManager, InitOpMasterDeviceSo_FromPackage_Success) 
   EXPECT_EQ(model_mgr.built_in_op_master_so_names_to_bin_.size(), 1UL);
   system(("rm -rf " + opp_path).c_str());
 }
+
+TEST_F(UtestModelManagerModelManager, MallocWeightsMem) {
+  std::map<std::string, std::string> options;
+  options[GRAPH_MAX_PARALLEL_MODEL_NUM] = "8";
+  GetThreadLocalContext().SetSessionOption(options);
+  uint32_t dev_id = 1;
+  size_t mem_size = 100;
+  const std::string weights_mem_id = "1_1_graph";
+  auto mem1 = ModelManager::MallocWeightsMem(weights_mem_id, dev_id, mem_size);
+  auto mem2 = ModelManager::MallocWeightsMem(weights_mem_id, dev_id, mem_size);
+  EXPECT_NE(mem1, nullptr);
+  EXPECT_EQ(mem1, mem2);
+  auto iter1 = ModelManager::weights_mem_ids_to_addr_info_.find(weights_mem_id);
+  EXPECT_NE(iter1, ModelManager::weights_mem_ids_to_addr_info_.end());
+
+  EXPECT_EQ(ModelManager::FreeWeightsMem(weights_mem_id, dev_id, mem1), SUCCESS);
+  EXPECT_EQ(ModelManager::FreeWeightsMem(weights_mem_id, dev_id, mem2), SUCCESS);
+  auto iter2 = ModelManager::weights_mem_ids_to_addr_info_.find(weights_mem_id);
+  EXPECT_EQ(iter2, ModelManager::weights_mem_ids_to_addr_info_.end());
+}
 }  // namespace ge

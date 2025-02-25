@@ -435,7 +435,8 @@ Status DavinciModel::InitWeightMem(const uintptr_t mem_ptr, const uintptr_t weig
     weights_mem_base_ = weight_ptr;
     is_inner_weight_base_ = false;
     if (weight_ptr == 0U) {
-      weights_mem_base_ = static_cast<uintptr_t>(PtrToValue(MallocWeightsMem(weights_size)));
+      weights_mem_base_ = static_cast<uintptr_t>(
+          PtrToValue(ModelManager::MallocWeightsMem(GetWeightsMemId(), device_id_, weights_size)));
       if (weights_mem_base_ == 0U) {
         REPORT_CALL_ERROR("E19999", "MallocWeightsMem fail, weights_size:%zu, model_id:%u, check invalid",
                           weights_size, model_id_);
@@ -3917,8 +3918,7 @@ Status DavinciModel::ReportModelExtInfo(const uint32_t tid, const uint32_t model
         load_end_time_, tid, {std::numeric_limits<uint32_t>::max(), model_id}, false, model_name_hash));
     return SUCCESS;
   }
-  const uint32_t graph_id = known_node_ ? runtime_param_.root_graph_id : runtime_param_.graph_id;
-  GE_ASSERT_SUCCESS(gert::GlobalProfilingWrapper::ReportGraphIdMap(load_end_time_, tid, {graph_id, model_id}, false,
+  GE_ASSERT_SUCCESS(gert::GlobalProfilingWrapper::ReportGraphIdMap(load_end_time_, tid, {GetGraphId(), model_id}, false,
                                                                    model_name_hash));
   return ge::SUCCESS;
 }
@@ -6941,10 +6941,10 @@ void DavinciModel::FreeExMem() {
 }
 
 void DavinciModel::FreeWeightsMem() {
-  auto &mem_instance = MemManager::Instance().MemInstance(RT_MEMORY_HBM);
   if ((weights_mem_base_ != 0U) && (weights_mem_base_ != mem_base_) && is_inner_weight_base_) {
-    GE_CHK_STATUS(mem_instance.FreeMemory(ValueToPtr(static_cast<uint64_t>(weights_mem_base_)), GetDeviceId()),
-                  "failed to free Weight.");
+    GE_CHK_STATUS(
+        ModelManager::FreeWeightsMem(GetWeightsMemId(), GetDeviceId(), reinterpret_cast<uint8_t *>(weights_mem_base_)),
+        "failed to free Weight.");
     weights_mem_base_ = 0U;
   }
 }
@@ -7891,5 +7891,13 @@ Status DavinciModel::MallocPhysicalMemory() {
     return mem_allocator->MallocPhysicalMemory(kPurpose, active_memorys_);
   }
   return SUCCESS;
+}
+
+uint32_t DavinciModel::GetGraphId() const {
+  return known_node_ ? runtime_param_.root_graph_id : runtime_param_.graph_id;
+}
+
+std::string DavinciModel::GetWeightsMemId() const {
+  return to_string(runtime_param_.session_id) + "_" + to_string(GetGraphId()) + "_" + runtime_param_.graph_name;
 }
 }  // namespace ge

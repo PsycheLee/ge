@@ -34,6 +34,7 @@
 #include "framework/runtime/rt_session.h"
 #include "common/op_so_store/op_so_store_utils.h"
 #include "common/global_variables/diagnose_switch.h"
+#include "graph/manager/mem_manager.h"
 
 namespace ge {
 namespace {
@@ -122,6 +123,17 @@ void ConstructLoadSoFromBufArgs(const void *const d_aicpu_data, const size_t aic
   so_buf.kernelSoBufLen = static_cast<uint32_t>(aicpu_data_len);
   so_buf.kernelSoName = PtrToValue(d_so_name);
   so_buf.kernelSoNameLen = static_cast<uint32_t>(so_name_len);
+}
+
+int32_t GetGraphMaxParallelModelNum() {
+  int32_t max_num = -1;
+  std::string opt;
+  if (GetContext().GetOption(GRAPH_MAX_PARALLEL_MODEL_NUM, opt) == GRAPH_SUCCESS) {
+    GE_ASSERT_SUCCESS(ge::ConvertToInt32(opt, max_num), "option %s, value %s is not int",
+                      GetContext().GetReadableName(GRAPH_MAX_PARALLEL_MODEL_NUM).c_str(), opt.c_str());
+  }
+  GELOGI("graphMaxParallelModelNum is %d", max_num);
+  return max_num;
 }
 }  // namespace
 
@@ -409,6 +421,9 @@ void FreeFeatureMemory(const ge::GraphNodePtr &graph_node) {
 }
 
 std::string ModelManager::record_file_name_;
+std::mutex ModelManager::weights_mem_mtx_;
+std::unordered_map<std::string, ModelManager::SharedWeightAddrInfo>
+    ModelManager::weights_mem_ids_to_addr_info_;
 
 ModelManager &ModelManager::GetInstance() {
   static const std::shared_ptr<ModelManager> instance_ptr =
@@ -3004,6 +3019,57 @@ Status ModelManager::InitOpMasterDeviceSo(const uint32_t &model_id, const GeRoot
       GELOGI("[OpMasterDevice][Custom]The so [%s] will be replaced by [%s] as th same content.", so_name.c_str(),
              iter->second.c_str());
     }
+  }
+  return SUCCESS;
+}
+
+uint8_t *ModelManager::MallocWeightsMem(const std::string &weights_mem_id, const uint32_t device_id,
+                                        const size_t weights_size) {
+  const std::lock_guard<std::mutex> lock(weights_mem_mtx_);
+  uint8_t *weight_mem_base = nullptr;
+  if (weights_mem_ids_to_addr_info_.find(weights_mem_id) != weights_mem_ids_to_addr_info_.end()) {
+    weights_mem_ids_to_addr_info_[weights_mem_id].shared_num++;
+    weight_mem_base = weights_mem_ids_to_addr_info_[weights_mem_id].weight_addr_;
+    GELOGI("[WeightsMem][Reuse] weights mem id[%s] reuse memory addr[0x%lx] mem_size[%zu]", weights_mem_id.c_str(),
+           weight_mem_base, weights_size);
+  } else {
+    auto &mem_instance = MemManager::Instance().MemInstance(RT_MEMORY_HBM);
+    const std::string purpose("weights memory in inference network");
+    weight_mem_base = mem_instance.MallocMemory(purpose, weights_size, device_id);
+    GELOGI("[WeightsMem][Malloc] weights mem id[%s] malloc memory addr[0x%lx] mem_size[%zu]", weights_mem_id.c_str(),
+           weight_mem_base, weights_size);
+    if (GetGraphMaxParallelModelNum() > 1) {
+      weights_mem_ids_to_addr_info_[weights_mem_id].shared_num++;
+      weights_mem_ids_to_addr_info_[weights_mem_id].weight_addr_ = weight_mem_base;
+      GELOGI("[WeightsMem][Store] weights mem id[%s] store memory addr[0x%lx] mem_size[%zu]", weights_mem_id.c_str(),
+             weight_mem_base, weights_size);
+    }
+  }
+  return weight_mem_base;
+}
+
+Status ModelManager::FreeWeightsMem(const std::string &weights_mem_id, const uint32_t device_id,
+                                    uint8_t *weights_mem_base) {
+  auto &mem_instance = MemManager::Instance().MemInstance(RT_MEMORY_HBM);
+  if (GetGraphMaxParallelModelNum() > 1) {
+    const std::lock_guard<std::mutex> lock(weights_mem_mtx_);
+    GE_ASSERT_EQ(weights_mem_ids_to_addr_info_[weights_mem_id].weight_addr_, weights_mem_base);
+    auto &shared_num = weights_mem_ids_to_addr_info_[weights_mem_id].shared_num;
+    if (shared_num == 1UL) {
+      GE_ASSERT_SUCCESS(mem_instance.FreeMemory(PtrToPtr<uint8_t, void>(weights_mem_base), device_id),
+                        "failed to free Weight.");
+      weights_mem_ids_to_addr_info_.erase(weights_mem_id);
+      GELOGI("[WeightsMem][Free] weights mem id[%s] free memory addr[0x%lx] as shared num is %lu",
+             weights_mem_id.c_str(), weights_mem_base, shared_num);
+    } else {
+      GELOGI("[WeightsMem][NotFree] weights mem id[%s] no need free memory addr[0x%lx] as shared num is %lu",
+             weights_mem_id.c_str(), weights_mem_base, shared_num);
+      --shared_num;
+    }
+  } else {
+    GE_ASSERT_SUCCESS(mem_instance.FreeMemory(PtrToPtr<uint8_t, void>(weights_mem_base), device_id),
+                      "failed to free Weight.");
+    GELOGI("[WeightsMem][Free] weights mem id[%s] free memory addr[0x%lx]", weights_mem_id.c_str(), weights_mem_base);
   }
   return SUCCESS;
 }
