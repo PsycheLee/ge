@@ -43,6 +43,6 @@ namespace ascir {
   using MergeScopeId = Identifier;
   using ReuseId = Identifier;
 
-};
+}
 
 #endif

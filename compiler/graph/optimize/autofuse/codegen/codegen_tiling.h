@@ -39,6 +39,6 @@ namespace codegen {
                                     const std::string func, const std::string tiling) const;
     TilingLibCodegenFunc codegen_func_{nullptr};
   };
-};
+}
 
 #endif

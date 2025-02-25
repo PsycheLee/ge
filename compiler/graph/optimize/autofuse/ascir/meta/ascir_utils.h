@@ -22,6 +22,6 @@ std::string DebugHintGraphStr(const ascir::HintGraph &graph);
 std::string DebugImplGraphStr(const ascir::ImplGraph &graph);
 
 std::string IdentifierToStr(ascir::Identifier id);
-};  // namespace ascir::utils
+}  // namespace ascir::utils
 
 #endif
