@@ -26,6 +26,7 @@ class UdfExecutorClient : public PneExecutorClient {
     bool is_builtin = false;
     uint32_t requeset_queue_id = UINT32_MAX;
     uint32_t response_queue_id = UINT32_MAX;
+    std::string npu_sched_model;
   };
 
   explicit UdfExecutorClient(int32_t device_id) : PneExecutorClient(device_id){};
@@ -68,9 +69,10 @@ class UdfExecutorClient : public PneExecutorClient {
   virtual Status DoMemGrpAddProc(const std::string &group_name, const pid_t child_pid);
   Status DoGrantQueues(int32_t pid, const std::vector<DeployQueueAttr> &queue_attrs) override;
   Status DoBindHostPid(const int32_t pid) override;
-  Status GrantQueuesForUdf(const deployer::ExecutorRequest_BatchLoadModelMessage &load_model_desc, const pid_t pid);
+  Status GrantQueuesForUdf(const deployer::ExecutorRequest_BatchLoadModelMessage &load_model_desc, const pid_t pid,
+                           int32_t process_device_type);
   Status GrantDynamicSchedQueuesForUdf(const deployer::ExecutorRequest_BatchLoadModelMessage &load_model_desc,
-                                       const pid_t pid);
+                                       const pid_t pid, int32_t process_device_type);
   void AddPidToModelInstanceNameRelation(pid_t child_pid,
       const deployer::ExecutorRequest_BatchLoadModelMessage& model_desc);
   Status ForkAndInit(const deployer::ExecutorRequest_BatchLoadModelMessage& model_desc,

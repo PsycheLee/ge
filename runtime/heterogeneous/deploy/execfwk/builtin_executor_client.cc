@@ -320,16 +320,8 @@ Status BuiltinExecutorClient::GetPidOwningIoQueues(bool is_dynamic, int32_t &pid
     return SUCCESS;
   }
 
-  rtBindHostpidInfo_t info{};
-  info.cpType = RT_DEV_PROCESS_CP1;
-  info.hostPid = pid_;
-  info.chipId = static_cast<uint32_t>(GetDeviceId());
-  rtError_t ret = rtQueryDevPid(&info, &pid);
-  if (ret != RT_ERROR_NONE) {
-    GELOGE(FAILED, "Query aicpu schedule failed, deviceId=%d, hostPid=%d.", GetDeviceId(), pid_);
-    REPORT_INNER_ERROR("E19999", "Query aicpu schedule failed, deviceId=%d, hostPid=%d.", GetDeviceId(), pid_);
-    return FAILED;
-  }
+  GE_CHK_STATUS_RET(RtsApiUtils::GetAicpuSchedulePid(GetDeviceId(), pid_, pid),
+                    "Query aicpu schedule failed, deviceId=%d, hostPid=%d.", GetDeviceId(), pid_);
   aicpu_pid_ = pid;
   GELOGD("Get cpu schedule pid = %d success.", pid);
 
@@ -381,7 +373,8 @@ Status BuiltinExecutorClient::GrantQueues(const deployer::ExecutorRequest_BatchL
   for (const auto &model : load_model_desc.models()) {
     int32_t pid = 0;
     GE_CHK_STATUS_RET(GetPidOwningIoQueues(model.is_dynamic(), pid), "Failed to get pid");
-    GE_CHK_STATUS_RET(GrantQueuesForProcess(pid, model.model_queues_attrs()), "Failed to grant queues, pid = %d", pid);
+    GE_CHK_STATUS_RET(GrantQueuesForProcess(pid, GetContext().device_type, model.model_queues_attrs()),
+                      "Failed to grant queues, pid = %d", pid);
   }
   return SUCCESS;
 }
@@ -397,7 +390,8 @@ Status BuiltinExecutorClient::GrantDynamicSchedQueues(
     for (auto output_queue : model.status_queues().output_queues_attrs()) {
       GELOGI("DynamicSched Grant queues, status output queue id=%u, pid=%d", output_queue.queue_id(), pid);
     }
-    GE_CHK_STATUS_RET(GrantQueuesForProcess(pid, model.status_queues()), "Failed to grant queues, pid = %d", pid);
+    GE_CHK_STATUS_RET(GrantQueuesForProcess(pid, GetContext().device_type, model.status_queues()),
+                      "Failed to grant queues, pid = %d", pid);
   }
   return SUCCESS;
 }

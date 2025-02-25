@@ -13,6 +13,7 @@
 #include "nlohmann/json.hpp"
 #include "common/model/endpoint.h"
 #include "graph/ge_context.h"
+#include "graph/debug/ge_attr_define.h"
 #include "framework/common/types.h"
 #include "exec_runtime/execution_runtime.h"
 
@@ -26,6 +27,7 @@ constexpr const char_t *kEnableFusionTrue = "true";
 constexpr const char_t *kExternalModelName = "ExternalModel";
 constexpr const char_t *kAttrNameTagNames = "tag_names";
 constexpr const char_t *kAttrNameInvokedModelFusionInputs = "_invoked_model_fusion_inputs";
+constexpr const char_t *kAttrValueDevicePlacement = "device";
 const std::string kDynamicSchedRelationSuffix = "_dynamic_sched";
 bool HasIntersection(const std::vector<std::string> &submodel_input, const std::vector<std::string> &root_intput) {
   std::unordered_set<std::string> submodel_inputs(submodel_input.begin(), submodel_input.end());
@@ -35,6 +37,15 @@ bool HasIntersection(const std::vector<std::string> &submodel_input, const std::
     }
   }
   return false;
+}
+
+bool IsNeedDeviceQueue(const DeployPlan::SubmodelInfo &submodel_info) {
+  if (submodel_info.model == nullptr) {
+    return false;
+  }
+  std::string placement;
+  (void)AttrUtils::GetStr(submodel_info.model->GetRootGraph(), ATTR_NAME_FLOW_ATTR_IO_PLACEMENT, placement);
+  return placement == kAttrValueDevicePlacement;
 }
 }  // namespace
 
@@ -932,10 +943,11 @@ Status DeployPlannerBase::ResolveModelInputs(const std::string &model_instance_n
       GE_CHK_STATUS_RET(AdjustDequeueDevice(queue_info, src_endpoint_indices), "Failed to adjust dequeue device");
       queue_info.name = GetEndpointFullName(queue_info, model_queue_id);
       relation_dst_to_src_[queue_info.name].emplace(src_endpoint_index);
+      GELOGD("Bind endpoints: name = %s, from %s to %s:%d@%s, invoke_key=%s, queue device info=%s.",
+             endpoint_name.c_str(), src_endpoint.model_instance_name.c_str(), model_endpoint_info.model_name.c_str(),
+             model_queue_id.id, submodel_info.device_info.GetDesc().c_str(), model_queue_id.invoke_key.c_str(),
+             queue_info.device_info.GetDesc().c_str());
       dst_endpoint_groups[model_queue_id].emplace_back(std::move(queue_info));
-      GELOGD("Bind endpoints: name = %s, from %s to %s:%d@%s, invoke_key=%s.", endpoint_name.c_str(),
-             src_endpoint.model_instance_name.c_str(), model_endpoint_info.model_name.c_str(), model_queue_id.id,
-             submodel_info.device_info.GetDesc().c_str(), model_queue_id.invoke_key.c_str());
     }
   }
   return SUCCESS;
@@ -1717,24 +1729,28 @@ DeployPlan::QueueInfo DeployPlannerBase::BuildQueueInfo(const Endpoint &queue_de
   // 需要安全校验
   queue_info.depth = QueueNodeUtils::GetDepth(queue_def);
   queue_info.enqueue_policy = QueueNodeUtils::GetEnqueuePolicy(queue_def);
+  bool use_proxy_device = false;
   if (QueueNodeUtils::GetIsControl(queue_def)) {
     queue_info.queue_action = DeployPlan::QueueAction::kControl;
   } else if (QueueNodeUtils::GetIsStatus(queue_def)) {
     // all status queue use device queue
-    if (queue_info.device_info.WithProxy()) {
-      queue_info.device_info = queue_info.device_info.ProxyDevice();
-    }
+    use_proxy_device = true;
     queue_info.queue_action = DeployPlan::QueueAction::kStatus;
   } else if (QueueNodeUtils::GetIsSched(queue_def)) {
     queue_info.queue_action = DeployPlan::QueueAction::kSched;
   } else {
     queue_info.queue_action = DeployPlan::QueueAction::kDefault;
   }
+  use_proxy_device = use_proxy_device || IsNeedDeviceQueue(submodel_info);
+  if (use_proxy_device && queue_info.device_info.WithProxy()) {
+    queue_info.device_info = queue_info.device_info.ProxyDevice();
+  }
 
   queue_info.is_dummy = (queue_def.GetEndpointType() == EndpointType::kDummyQueue);
   queue_info.model_id = deploy_plan_.dynamic_sched_plan_.submodels_id_[model_instance_name];
-  GELOGI("[%s] Got queue depth = [%u], policy = [%s], model_id=[%u], from flow attr.", queue_def.GetName().c_str(),
-         queue_info.depth, queue_info.enqueue_policy.c_str(), queue_info.model_id);
+  GELOGI("[%s] queue depth = [%u], policy = [%s], model_id=[%u], queue device info=%s, use_proxy_device=%d.",
+         queue_def.GetName().c_str(), queue_info.depth, queue_info.enqueue_policy.c_str(), queue_info.model_id,
+         queue_info.device_info.GetDesc().c_str(), static_cast<int32_t>(use_proxy_device));
   return queue_info;
 }
 

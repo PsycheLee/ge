@@ -268,7 +268,18 @@ TEST_F(ProcessPointLoaderTest, LoadProcessPoint_builtin_func) {
   ASSERT_TRUE(node0_ptr != nullptr);
   auto op_desc = node0_ptr->GetOpDesc();
   ASSERT_TRUE(op_desc != nullptr);
+  (void)AttrUtils::SetInt(op_desc, "_npu_sched_model", 1);
   EXPECT_EQ(ProcessPointLoader::LoadProcessPoint(pp0, data_flow_graph, node0_ptr), SUCCESS);
+  const auto &subgraphs = data_flow_graph.GetNodeSubgraphs();
+  ASSERT_EQ(subgraphs.size(), 1);
+  ASSERT_EQ(subgraphs.cbegin()->second.size(), 1);
+  auto subgraph = subgraphs.cbegin()->second[0];
+  int64_t value = 0;
+  (void)AttrUtils::GetInt(subgraph, "_npu_sched_model", value);
+  EXPECT_EQ(value, 1);
+  std::string placement_value;
+  (void)AttrUtils::GetStr(subgraph,ATTR_NAME_FLOW_ATTR_IO_PLACEMENT, placement_value);
+  EXPECT_EQ(placement_value, "device");
 }
 
 TEST_F(ProcessPointLoaderTest, LoadProcessPoint_balance_attr_check) {
@@ -418,6 +429,55 @@ TEST_F(ProcessPointLoaderTest, LoadProcessPoint_With_InputShape_Without_Name) {
   EXPECT_EQ(AttrUtils::SetBool(node2_ptr->GetOpDesc(), ATTR_NAME_FLOW_ATTR, true), true);
   EXPECT_EQ(AttrUtils::SetInt(node2_ptr->GetOpDesc(), ATTR_NAME_FLOW_ATTR_DEPTH, 128), true);
   EXPECT_EQ(AttrUtils::SetStr(node2_ptr->GetOpDesc(), ATTR_NAME_FLOW_ATTR_ENQUEUE_POLICY, "FIFO"), true);
+  DataFlowGraph data_flow_graph(root_graph);
+  EXPECT_EQ(ProcessPointLoader::LoadProcessPoint(graph_pp0, data_flow_graph, node2_ptr), SUCCESS);
+}
+
+TEST_F(ProcessPointLoaderTest, LoadProcessPoint_without_outputnode) {
+  DEF_GRAPH(flow_graph) {
+    auto data0 = OP_CFG("Data").InCnt(1).OutCnt(1).Attr(ATTR_NAME_INDEX, 0).TensorDesc(FORMAT_ND, DT_INT32, {1, 2, 3});
+    auto node0 = OP_CFG("FlowNode").InCnt(1).OutCnt(1).TensorDesc(FORMAT_ND, DT_INT32, {1, 2, 3});
+    CHAIN(NODE("data0", data0)->EDGE(0, 0)->NODE("node0", node0));
+  };
+  auto root_graph = ToComputeGraph(flow_graph);
+  (void)AttrUtils::SetStr(root_graph, ATTR_NAME_SESSION_GRAPH_ID, "xxxx");
+
+  remove("./pp1_config.json");
+  std::string pp_config_file = "./pp1_config.json";
+  {
+    nlohmann::json pp1_cfg_json = {{"inputs_tensor_desc",
+                                    {{{"shape", {1, 2, 3}}, {"data_type", "DT_INT32"}, {"format", "ND"}}}},
+                                   {"build_options", {{"ge.inputShape", "1~3,2,4~10"}}}};
+    std::ofstream json_file(pp_config_file);
+    json_file << pp1_cfg_json << std::endl;
+  }
+
+  DEF_GRAPH(graph_pp_def) {
+    auto data0 = OP_CFG("Data").InCnt(1).OutCnt(1).Attr(ATTR_NAME_INDEX, 0);
+    auto node0 = OP_CFG("Neg").InCnt(1).OutCnt(1);
+    auto netoutput = OP_CFG("NetOutput").InCnt(1).OutCnt(1);
+    CHAIN(NODE("data0", data0)->EDGE(0, 0)->NODE("node0", node0)->NODE("netoutput", netoutput));
+  };
+  auto node2_ptr = root_graph->FindNode("node0");
+  EXPECT_TRUE(node2_ptr != nullptr);
+
+  auto sub_graph_pp0 = ToComputeGraph(graph_pp_def);
+  auto add_node = sub_graph_pp0->FindNode("node0");
+  sub_graph_pp0->RemoveOutputNode(add_node);
+  NodePtr output_node = sub_graph_pp0->FindFirstNodeMatchType("NetOutput");
+  EXPECT_TRUE(output_node != nullptr);
+
+  sub_graph_pp0->SetParentNode(node2_ptr);
+  sub_graph_pp0->SetParentGraph(root_graph);
+  sub_graph_pp0->SetName("graph_pp0");
+  root_graph->AddSubgraph("graph_pp0", sub_graph_pp0);
+
+  auto graph_pp0 = dataflow::ProcessPoint();
+  graph_pp0.set_name("graph_pp0");
+  graph_pp0.add_graphs("graph_pp0");
+  graph_pp0.set_type(dataflow::ProcessPoint_ProcessPointType_GRAPH);
+  graph_pp0.set_compile_cfg_file(pp_config_file);
+  EXPECT_EQ(AttrUtils::SetBool(node2_ptr->GetOpDesc(), ATTR_NAME_FLOW_ATTR, true), true);
   DataFlowGraph data_flow_graph(root_graph);
   EXPECT_EQ(ProcessPointLoader::LoadProcessPoint(graph_pp0, data_flow_graph, node2_ptr), SUCCESS);
 }

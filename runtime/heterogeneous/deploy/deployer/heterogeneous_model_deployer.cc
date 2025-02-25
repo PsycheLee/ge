@@ -105,10 +105,14 @@ Status HeterogeneousModelDeployer::DoDeployModelWithFlow(DeployContext &deploy_c
   return SUCCESS;
 }
 
-void HeterogeneousModelDeployer::BuildModelEschedPriority(const FlowModelPtr &flow_model, DeployPlan &deploy_plan) {
+void HeterogeneousModelDeployer::BuildModelAttrs(const FlowModelPtr &flow_model, DeployPlan &deploy_plan) {
   const auto &models_esched_priority = flow_model->GetModelsEschedPriority();
   auto &submodels = deploy_plan.MutableSubmodels();
   for (auto &submodel : submodels) {
+    if (submodel.second.model == nullptr) {
+      GELOGI("model is null, model name[%s], no need build model attrs", submodel.first.c_str());
+      continue;
+    }
     const std::map<std::string, std::map<std::string, int32_t>>::const_iterator iter =
         models_esched_priority.find(submodel.second.model->GetModelName());
     if (iter != models_esched_priority.cend()) {
@@ -117,6 +121,13 @@ void HeterogeneousModelDeployer::BuildModelEschedPriority(const FlowModelPtr &fl
         GELOGD("[ModelEschedPriority]: model name[%s], %s[%d].", submodel.second.model->GetModelName().c_str(),
                priority.first.c_str(), priority.second);
       }
+    }
+    const auto &graph = submodel.second.model->GetRootGraph();
+    int64_t npu_sched_model = 0;
+    (void)AttrUtils::GetInt(graph, "_npu_sched_model", npu_sched_model);
+    if (npu_sched_model != 0) {
+      submodel.second.attrs["_npu_sched_model"] = std::to_string(npu_sched_model);
+      GELOGD("model name[%s], npu_sched_model[%ld].", submodel.second.model->GetModelName().c_str(), npu_sched_model);
     }
   }
 }
@@ -195,7 +206,7 @@ Status HeterogeneousModelDeployer::BuildDeployPlan(DeployState &deploy_state) {
   deploy_plan.SetIsDynamicSched(deploy_state.GetIsDynamicSched());
   deploy_plan.SetEnableExceptionCatch(deploy_state.IsEnableExceptionCatch());
   GE_CHK_STATUS_RET_NOLOG(ResourceManager::GetInstance().AllocateResources(flow_model, deploy_plan));
-  BuildModelEschedPriority(flow_model, deploy_plan);
+  BuildModelAttrs(flow_model, deploy_plan);
   GE_CHK_STATUS_RET_NOLOG(RankDeployPlanner::BuildPlan(deploy_state, deploy_plan));
   GE_CHK_STATUS_RET_NOLOG(RefreshDeployPlan(deploy_plan));
   deploy_state.SetDeployPlan(std::move(deploy_plan));
