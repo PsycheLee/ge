@@ -360,7 +360,11 @@ void FixedBaseExpandableAllocator::Free(MemBlock *mem_block) {
 }
 
 ExpandableActiveMemoryAllocatorImp::~ExpandableActiveMemoryAllocatorImp() {
-  ReleaseVirtualMemory();
+  try {
+    ReleaseVirtualMemory();
+  } catch (const std::exception &) {
+    // do nothing
+  }
 }
 
 uint8_t *ExpandableActiveMemoryAllocatorImp::ReserveVirtualMemory(size_t &virtual_memory_size,
