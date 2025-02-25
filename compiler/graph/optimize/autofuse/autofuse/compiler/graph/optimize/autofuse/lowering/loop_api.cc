@@ -170,5 +170,10 @@ LoopVar Broadcast(const LoopVar &op, std::vector<Expression> src, std::vector<Ex
   }
   return LoopVar(Broadcast(op, std::move(status)));
 }
+
+LoopVar Cast(const LoopVar &x, ge::DataType data_type) {
+  GE_WARN_ASSERT(x.IsValid());
+  return LoopVar(std::make_shared<CastOp>(x.Op(), data_type));
+}
 }  // namespace loop
 }  // namespace ge

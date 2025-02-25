@@ -60,6 +60,7 @@ class OpOverrides {
   virtual CseVar Minimum(const CseVar &x1, const CseVar &x2) = 0;
   virtual CseVar Relu(const CseVar &x) = 0;
   virtual CseVar Tanh(const CseVar &x) = 0;
+  virtual CseVar Cast(const CseVar &x, ge::DataType dst_type) = 0;
 
   // 不同的后端可能实现不同的Cse能力，因此需要从OpOverrides中获取Cse后的Kernel输入与输出
   virtual std::vector<const ge::OutDataAnchor *> GetInputs() const = 0;
