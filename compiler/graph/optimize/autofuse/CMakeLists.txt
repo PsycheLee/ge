@@ -38,6 +38,9 @@ target_link_libraries(autofusion PRIVATE
         error_manager
         ascend_protobuf
         c_sec
+        ascend_ir
+        symbolic_expr
+        ascir_register
         $<$<NOT:$<STREQUAL:${TARGET_SYSTEM_NAME},Android>>:-lrt>
         -ldl
         slog

@@ -14,6 +14,7 @@
 
 namespace ge {
 Status Autofuser::Fuse(const ComputeGraphPtr &graph) const {
+  static_cast<void>(graph);
   GE_ASSERT(false, "Not implemented");
   return SUCCESS;
 }

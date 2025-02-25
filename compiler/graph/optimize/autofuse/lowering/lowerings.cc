@@ -188,11 +188,12 @@ OpDescPtr BuildOpDescForKernelBox(loop::KernelBox &kernel_box, std::vector<const
   GE_ASSERT_NOTNULL(asc_graph);
   origin_inputs = asc_graph->GetInputs();
   GELOGI("Realize AscendC IR graph %s for kernel box %s", graph_name.c_str(), kernel_box.DebugString().c_str());
-  op::AscBackend asc_op((loop::BufferName(anchor) + "_asc").c_str());
+  std::string asc_op_name = loop::BufferName(anchor) + "_asc";
+  op::AscBackend asc_op(asc_op_name.c_str());
   asc_op.BreakConnect();
   asc_op.create_dynamic_input_inputs(asc_graph->GetInputs().size());
   asc_op.create_dynamic_output_outputs(1);
-  GELOGI("Create fused asc backend op %s for kernel box %s", asc_op.GetName().c_str(), kernel_box.Name().c_str());
+  GELOGI("Create fused asc backend op %s for kernel box %s", asc_op_name.c_str(), kernel_box.Name().c_str());
   auto asc_desc = OpDescUtils::GetOpDescFromOperator(asc_op);
   GE_ASSERT_NOTNULL(asc_desc);
   auto fuse_attrs = asc_desc->GetOrCreateAttrsGroup<AutofuseAttrs>();

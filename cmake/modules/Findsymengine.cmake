@@ -14,9 +14,9 @@ endif ()
 include(ExternalProject)
 
 if (CANN_PKG)
-    set(REQ_URL "${CANN_PKG}/libs/symengine/v0.10.1.zip")
+    set(REQ_URL "${CANN_PKG}/libs/symengine/v0.11.1.zip")
 else ()
-    set(REQ_URL "https://gitee.com/mirrors/SymEngine/repository/archive/v0.10.1.zip")
+    set(REQ_URL "https://gitee.com/mirrors/SymEngine/repository/archive/v0.11.1.zip")
 endif ()
 
 set(SYMENGINE_CXXFLAGS  "--std=c++14  -O2 -fPIC -fstack-protector-all -Wl,-z,relro,-z,now,-z,noexecstack -s -D_FORTIFY_SOURCE=2 -Wno-maybe-uninitialized -Wno-unused-parameter -D_GLIBCXX_USE_CXX11_ABI=0 -Wl,-Bsymbolic")
@@ -26,7 +26,7 @@ ExternalProject_Add(symengine_build
         TLS_VERIFY OFF
         CONFIGURE_COMMAND ${CMAKE_COMMAND}
             -DINTEGER_CLASS:STRING=boostmp
-            -DBUILD_SHARED_LIBS:BOOL=ON
+            -DBUILD_SHARED_LIBS:BOOL=OFF
             -DBOOST_ROOT=${CMAKE_INSTALL_PREFIX}/boost
             -DBUILD_TESTS=off
             -DCMAKE_CXX_STANDARD=14
