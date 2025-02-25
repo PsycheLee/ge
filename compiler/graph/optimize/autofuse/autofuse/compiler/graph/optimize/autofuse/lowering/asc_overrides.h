@@ -266,7 +266,7 @@ class AscOverrides final : public OpOverrides {
     return AscOp<ascir::op::LogicalOr>(x1, x2);
   }
 
-  CseVar LessEqual(const CseVar &x1, const CseVar &x2) override {
+  CseVar Le(const CseVar &x1, const CseVar &x2) override {
     return AscOp<ascir::op::Le>(x1, x2);
   }
 
@@ -318,15 +318,15 @@ class AscOverrides final : public OpOverrides {
     return AscOp<ascir::op::TrueDiv>(x1, x2);
   }
 
-  CseVar EQ(const CseVar &x1, const CseVar &x2) override {
+  CseVar Eq(const CseVar &x1, const CseVar &x2) override {
     return AscOp<ascir::op::Eq>(x1, x2);
   }
 
-  CseVar NE(const CseVar &x1, const CseVar &x2) override {
+  CseVar Ne(const CseVar &x1, const CseVar &x2) override {
     return AscOp<ascir::op::Ne>(x1, x2);
   }
 
-  CseVar GT(const CseVar &x1, const CseVar &x2) override {
+  CseVar Gt(const CseVar &x1, const CseVar &x2) override {
     return AscOp<ascir::op::Gt>(x1, x2);
   }
 
