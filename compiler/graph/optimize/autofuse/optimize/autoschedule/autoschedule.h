@@ -17,9 +17,6 @@
 #ifndef __OPTIMIZE_AUTOSCHEDULE_AUTOSCHEDULE_H__
 #define __OPTIMIZE_AUTOSCHEDULE_AUTOSCHEDULE_H__
 
-#include <bits/stdint-intn.h>
-#include <tuple>
-#include <unordered_map>
 #include "ascir.h"
 #include "tiling_group.h"
 #include "ascend_ir/ascend_ir.h"

@@ -21,7 +21,7 @@
 #include <functional>
 
 #include "ascend_ir.h"
-#include "ge/ge_api_types.h"
+#include "ge_common/ge_api_types.h"
 #include "node.h"
 namespace ge {
 using AscGraphPtr = std::shared_ptr<ge::AscGraph>;

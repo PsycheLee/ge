@@ -21,11 +21,10 @@
 namespace optimize::autoschedule {
 namespace {
 static constexpr int64_t kDefaultGroup = -1;
-template <typename Iterator>
-void PrintGroup(std::stringstream &ss, const std::string &name, Iterator begin, Iterator end) {
+void PrintGroup(std::stringstream &ss, const std::string &name, const std::vector<ge::AxisId> &group) {
   ss << name << " [";
-  for (Iterator it = begin; it != end; ++it) {
-    ss << *it << " ";
+  for (auto axis_id : group) {
+    ss << axis_id << " ";
   }
   ss << "],";
 }
@@ -34,6 +33,40 @@ bool IsGmNode(const ge::AscNode &node) {
   return node.attr.api.compute_type == ge::ComputeType::kComputeInvalid;
 }
 }  // namespace
+
+std::string AxisGroup::ToString() const {
+  std::stringstream ss;
+  PrintGroup(ss, "XGroup:", x_group_);
+  PrintGroup(ss, "YGroup:", y_group_);
+  PrintGroup(ss, "RGroup:", r_group_);
+  PrintGroup(ss, "NGroup:", n_group_);
+
+  ss << "Order: [";
+  for (auto &axis : axes_order_) {
+    ss << axis << " ";
+  }
+  ss << "]\n";
+  return ss.str();
+}
+
+extern "C" {
+int32_t GenAscGraphAxisGroup(const ge::ComputeGraphPtr &graph, optimize::autoschedule::AxisGroup &axes_group) {
+  ge::AscGraph asc_graph = ge::AscGraph::ConvertComputeGraphToAscGraph(graph);
+  auto ret = optimize::autoschedule::TilingGroup::GenTilingGroup(asc_graph, axes_group);
+  if (ret != 0) {
+    ERROR_PRINT("Gen axis map failed, graph[%s] may be invalid.", graph->GetName().c_str());
+  }
+  return ret;
+}
+
+bool CanMergeAxisGroup(const AxisGroup &lhs, const AxisGroup &rhs, AxisGroup &merged_group) {
+  merged_group = lhs;
+  AxisGroup new_rhs = rhs;
+  auto ret = optimize::autoschedule::TilingGroup::MergeAxesGroup(merged_group, new_rhs);
+  LOG_PRINT("Merged axis group: %s to target: %s, res:[%d].", rhs.ToString().c_str(), lhs.ToString().c_str(), ret);
+  return ret;
+}
+}  // extern "C"
 
 static bool Check_Y_YR(const std::vector<ascir::AxisId> &cur_y_group, const std::vector<ascir::AxisId> &new_y_group,
                        const std::vector<ascir::AxisId> &new_r_group, const std::vector<size_t> &new_axes_order) {
@@ -104,7 +137,7 @@ static void RemoveNGroupAxisInXYRGroup(const std::set<ge::AxisId> &n_groups, Axi
   if (n_groups.empty()) {
     return;
   }
-  single_node_axes_group.n_group_ = n_groups;
+  single_node_axes_group.n_group_.assign(n_groups.begin(), n_groups.end());
   std::vector<size_t> new_axes_order;
   size_t idx = 0UL;
   for (auto iter = single_node_axes_group.x_group_.begin(); iter != single_node_axes_group.x_group_.end();) {
@@ -141,25 +174,10 @@ static void RemoveNGroupAxisInXYRGroup(const std::set<ge::AxisId> &n_groups, Axi
 }
 
 static void MergeNGroup(AxisGroup &lhs_group, AxisGroup &rhs_group) {
-  lhs_group.n_group_.insert(rhs_group.n_group_.begin(), rhs_group.n_group_.end());
-  rhs_group.n_group_ = lhs_group.n_group_;
-  RemoveNGroupAxisInXYRGroup(lhs_group.n_group_, lhs_group);
-  RemoveNGroupAxisInXYRGroup(lhs_group.n_group_, rhs_group);
-}
-
-std::string TilingGroup::PrintAxesGroup(const AxisGroup &axes_group) {
-  std::stringstream ss;
-  PrintGroup(ss, "XGroup:", axes_group.x_group_.begin(), axes_group.x_group_.end());
-  PrintGroup(ss, "YGroup:", axes_group.y_group_.begin(), axes_group.y_group_.end());
-  PrintGroup(ss, "RGroup:", axes_group.r_group_.begin(), axes_group.r_group_.end());
-  PrintGroup(ss, "NGroup:", axes_group.n_group_.begin(), axes_group.n_group_.end());
-
-  ss << "Order: [";
-  for (auto &axis : axes_group.axes_order_) {
-    ss << axis << " ";
-  }
-  ss << "]\n";
-  return ss.str();
+  std::set<ge::AxisId> n_group_set(lhs_group.n_group_.begin(), lhs_group.n_group_.end());
+  n_group_set.insert(rhs_group.n_group_.begin(), rhs_group.n_group_.end());
+  RemoveNGroupAxisInXYRGroup(n_group_set, lhs_group);
+  RemoveNGroupAxisInXYRGroup(n_group_set, rhs_group);
 }
 
 // 在此之前不应该做任何的合轴，否则很难推断出轴关系
@@ -209,22 +227,23 @@ bool TilingGroup::MergeAxesGroup(AxisGroup &target, AxisGroup &src) {
 
 int32_t TilingGroup::GenTilingGroup(const ascir::ImplGraph &impl_graph, AxisGroup &tiling_group) {
   std::vector<std::pair<std::string, AxisGroup>> node_name_to_tiling_group;
+  std::set<ge::AxisId> n_group_set;
   for (const auto &node : impl_graph.GetAllNodes()) {
     if (IsGmNode(*node)) {
       continue;
     }
     AxisGroup single_node_axes_group;
     ASCCOMMON_CHK_STATUS_RET(GenAxisGroupForSingleNode(*node, single_node_axes_group));
-    tiling_group.n_group_.insert(single_node_axes_group.n_group_.begin(), single_node_axes_group.n_group_.end());
+    n_group_set.insert(single_node_axes_group.n_group_.begin(), single_node_axes_group.n_group_.end());
     node_name_to_tiling_group.emplace_back(node->GetName(), single_node_axes_group);
   }
+  tiling_group.n_group_.assign(n_group_set.begin(), n_group_set.end());
 
   // merge xyr groups.
   for (auto &iter : node_name_to_tiling_group) {
     if (!MergeAxesGroup(tiling_group, iter.second)) {
       ERROR_PRINT("Merged axis group: %s to target: %s failed, the graph [%s] cannot be fused.",
-                  PrintAxesGroup(iter.second).c_str(), PrintAxesGroup(tiling_group).c_str(),
-                  impl_graph.GetName().c_str());
+                  iter.second.ToString().c_str(), tiling_group.ToString().c_str(), impl_graph.GetName().c_str());
       return ASCCOMMON_ERR;
     }
   }
@@ -264,7 +283,7 @@ int32_t TilingGroup::GenReduceTilingGroup(ge::AscNode &node, AxisGroup &axes_gro
       axes_group.y_group_.push_back(axes[i]);
       axes_group.axes_order_.push_back(i);
     } else {
-      axes_group.n_group_.emplace(axes[i]);
+      axes_group.n_group_.push_back(axes[i]);
     }
   }
   return ASCCOMMON_SUC;
@@ -308,13 +327,13 @@ int32_t TilingGroup::GenConcatTilingGroup(ge::AscNode &node, AxisGroup &axes_gro
       axes_group.y_group_.push_back(axes[i]);
       axes_group.axes_order_.push_back(i);
     } else {
-      axes_group.n_group_.emplace(axes[i]);
+      axes_group.n_group_.push_back(axes[i]);
     }
   }
   // 由于concat的输入和输出大小不同，codegen需要输入输出在concat_dim上用不同符号来表达
   // 因此需要同时将输入和输出的concat_dim的axis_id加到中ngroup中
   for (auto &input_view : node.inputs()) {
-    axes_group.n_group_.emplace(input_view->attr.axis[concat_dim]);
+    axes_group.n_group_.push_back(input_view->attr.axis[concat_dim]);
   }
   return ASCCOMMON_SUC;
 }

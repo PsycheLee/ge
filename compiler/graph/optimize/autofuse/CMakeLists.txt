@@ -70,6 +70,7 @@ include_directories(${METADEF_DIR})
 include_directories(${CODE_ROOT_DIR}/common)
 include_directories(${CODE_ROOT_DIR}/ascir/meta)
 include_directories(${CODE_ROOT_DIR}/att)
+include_directories(${CODE_ROOT_DIR}/inc)
 include_directories($ENV{ASCEND_CUSTOM_PATH}/include)
 
 find_package(Python3 REQUIRED COMPONENTS Interpreter Development)

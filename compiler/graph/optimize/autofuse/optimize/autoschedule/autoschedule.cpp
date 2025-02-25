@@ -15,7 +15,6 @@
  */
 
 #include "autoschedule.h"
-#include <bits/stdint-intn.h>
 #include <algorithm>
 #include <array>
 #include <cstddef>
@@ -142,8 +141,9 @@ void Scheduler::ReorderAndAppendVectorizedAxes(ascir::NodeView &node, const std:
   std::vector<size_t> node_vectorized_axes_order = vectorized_axes_order;
 
   auto axes = node->attr.sched.axis;
+  const auto &n_group = this->axes_group_.n_group_;
   for (size_t i = 0UL; i < axes.size(); ++i) {
-    if (this->axes_group_.n_group_.count(axes[i]) > 0UL) {
+    if (std::find(n_group.begin(), n_group.end(), axes[i]) != n_group.end()) {
       node_vectorized_axes.push_back(axes[i]);
       node_vectorized_axes_order.push_back(i);
     }

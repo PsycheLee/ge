@@ -17,24 +17,11 @@
 #ifndef __OPTIMIZE_AUTOSCHEDULE_TILING_GROUP_H__
 #define __OPTIMIZE_AUTOSCHEDULE_TILING_GROUP_H__
 
-#include <utility>
-
 #include "ascend_ir.h"
 #include "ascir.h"
+#include "autoschedule/axis_group.h"
 
 namespace optimize::autoschedule {
-struct AxisGroup {
-  std::vector<ge::AxisId> x_group_;  // 当为了和elemwise的ygroup分开切分时需要放入x_group,比如transpose前和transpose后
-  std::vector<ge::AxisId> y_group_;  // elemwise轴的分组
-  std::vector<ge::AxisId> r_group_;  // Reduce轴所在分组
-  std::set<ge::AxisId> n_group_;     // 不可切分轴，或者只能作向量化轴
-  std::vector<size_t> axes_order_;
-  bool operator==(const AxisGroup &other) const {
-    return x_group_ == other.x_group_ && y_group_ == other.y_group_ && r_group_ == other.r_group_ &&
-           n_group_ == other.n_group_ && axes_order_ == other.axes_order_;
-  }
-};
-
 enum GroupType : int32_t {
   GROUP_INVALID = 0x0,
   GROUP_X = 0x1,
@@ -61,7 +48,6 @@ class TilingGroup {
    */
   static int32_t GenTilingGroup(const ascir::ImplGraph &impl_graph, AxisGroup &tiling_group);
   static bool MergeAxesGroup(AxisGroup &target, AxisGroup &src);
-  static std::string PrintAxesGroup(const AxisGroup &axes_group);
 
  private:
   static int32_t GenAxisGroupForSingleNode(ge::AscNode &node, AxisGroup &axes_group);
