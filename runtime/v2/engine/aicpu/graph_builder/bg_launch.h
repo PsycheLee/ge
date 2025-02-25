@@ -14,6 +14,7 @@
 #include "graph/op_desc.h"
 #include "proto/task.pb.h"
 #include "register/node_converter_registry.h"
+#include "engine/aicpu/kernel/aicpu_resource_manager.h"
 
 namespace gert {
 namespace bg {
@@ -31,6 +32,12 @@ ValueHolderPtr AicpuTfLaunchKernel(const ValueHolderPtr &args_handler, const Val
 ValueHolderPtr AicpuCCLaunchKernel(const ValueHolderPtr &args_handler, const ValueHolderPtr &stream,
                                    const ValueHolderPtr &block_dim, const domi::KernelDef &kernel_def,
                                    const ge::OpDescPtr &op_desc, const ValueHolderPtr &ext_info_handler);
+ValueHolderPtr AicpuHostComputeByCpuKernel(const ge::NodePtr &node, const AicpuArgs &args,
+                                           const IoInfo &io_info, LoweringGlobalData &global_data,
+                                           std::vector<DevMemValueHolderPtr> &output_addrs);
+ValueHolderPtr AicpuHostExecFuncProcess(const AicpuHostProcFunc &func,
+                                        const IoInfo &io_info,
+                                        const std::vector<DevMemValueHolderPtr> &output_addrs);
 ValueHolderPtr AicpuHostCompute(const ge::NodePtr &node, const AicpuArgs &args, const IoInfo &io_info,
                                 LoweringGlobalData &global_data, std::vector<DevMemValueHolderPtr> &output_addrs);
 ValueHolderPtr GetContainerIdHolder(const LowerInput &lower_input);

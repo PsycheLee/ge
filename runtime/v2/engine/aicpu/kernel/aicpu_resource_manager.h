@@ -20,8 +20,12 @@
 #include "exe_graph/runtime/gert_tensor_data.h"
 #include "runtime/base.h"
 #include "runtime/context.h"
+#include "exe_graph/runtime/kernel_context.h"
 
 namespace gert {
+
+using AicpuHostProcFunc = ge::graphStatus (*)(KernelContext *);
+
 class AicpuResourceManager {
  public:
   static AicpuResourceManager &GetInstance();
@@ -29,6 +33,7 @@ class AicpuResourceManager {
 
   ge::graphStatus LoadConstantFoldingLib();
   std::function<uint32_t(void *)> GetRunCpuKernel() const;
+  std::function<AicpuHostProcFunc(std::string)> GetAicpuHostFindFunc() const;
 
   bool IsSingleOp() const {
     return is_single_op_;
@@ -54,6 +59,7 @@ class AicpuResourceManager {
   bool is_single_op_ = false;
   std::mutex mutex_;
   std::function<uint32_t(void *)> run_cpu_kernel_ = nullptr;
+  std::function<AicpuHostProcFunc(std::string)> aicpu_host_find_func_ = nullptr;
   void *so_handle_ = nullptr;
 
   std::map<uint64_t, std::deque<GertTensorData>> tensors_;
