@@ -726,4 +726,20 @@ REGISTER_LOWERING(Square) {
   loop::Store(node->GetOutDataAnchor(0), loop::Mul(x, x));
   return GRAPH_SUCCESS;
 }
+
+REGISTER_LOWERING(SquaredDifference) {
+  auto kernel = [](const std::vector<loop::LoopVar> &vars) -> loop::LoopVar {
+    auto sub = loop::Sub(vars[0], vars[1]);
+    return loop::Mul(sub, sub);
+  };
+  return LowerPointwise(node, kernel);
+}
+
+REGISTER_LOWERING(Cast) {
+  auto x = loop::Load(node->GetInDataAnchor(0));
+  int32_t data_type = 0;
+  GE_ASSERT_TRUE(ge::AttrUtils::GetInt(node->GetOpDesc(), "dst_type", data_type));
+  loop::Store(node->GetOutDataAnchor(0), loop::Cast(x, static_cast<ge::DataType>(data_type)));
+  return GRAPH_SUCCESS;
+}
 }  // namespace ge

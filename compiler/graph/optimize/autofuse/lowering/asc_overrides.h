@@ -346,6 +346,17 @@ class AscOverrides final : public OpOverrides {
     return AscOp<ascir::op::Tanh>(x);
   }
 
+  CseVar Cast(const CseVar &x, ge::DataType dst_type) override {
+    const auto cse_key = CseKey<ascir::op::Cast>(x, dst_type);
+    auto cached_var = LookUp(cse_key);
+    if (cached_var.IsValid()) {
+      return cached_var;
+    }
+    auto op = MakeAscVar<ascir::op::Cast>(x);
+    op.SetTensorDtype(dst_type);
+    return MakeCse(cse_key, op);
+  }
+
  private:
   AscVar AddInput(const std::string &buffer) {
     inputs_.emplace_back(GetBufferSrc(buffer));

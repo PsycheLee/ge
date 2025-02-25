@@ -80,6 +80,7 @@ KernelBox GetKernelBox(const ge::OutDataAnchorPtr &dst);
 LoopVar Scalar(std::string face, ge::DataType dtype);
 LoopVar Broadcast(const LoopVar &op, std::vector<BroadcastOp::DimKind> status);
 LoopVar Broadcast(const LoopVar &op, std::vector<Expression> src, std::vector<Expression> dst);
+LoopVar Cast(const LoopVar &x, ge::DataType data_type);
 
 MAKE_POINTWISE_INST2(Add);
 MAKE_POINTWISE_INST2(Div);
