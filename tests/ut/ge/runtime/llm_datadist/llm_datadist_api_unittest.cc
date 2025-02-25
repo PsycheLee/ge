@@ -62,12 +62,22 @@ class GeApiLinkTimeoutStub : public llm::CacheEngineGeApi {
   ge::Status FetchDataFlowGraph(uint32_t graph_id, const std::vector<uint32_t> &indexes,
                                 std::vector<ge::Tensor> &outputs, ge::DataFlowInfo &info, int32_t timeout) override {
     if (indexes[0] == 7) {
+      count++;
+      // two devices, second time fetch.
+      if (count == 3) {
+        count = 0;
+        transaction_id_++;
+      }
+      info.SetTransactionId(transaction_id_);
       return RT_ERROR_TO_GE_STATUS(ACL_ERROR_GE_MODEL_EXECUTE_TIMEOUT);
     } else {
       CacheEngineGeApi::FetchDataFlowGraph(graph_id, indexes, outputs, info, timeout);
     }
     return ge::SUCCESS;
   }
+ private:
+  int count = 0;
+  uint64_t transaction_id_ = 1U;
 };
 class GeApiLinkOneClusterTimeoutStub : public llm::CacheEngineGeApi {
  public:
@@ -77,6 +87,13 @@ class GeApiLinkOneClusterTimeoutStub : public llm::CacheEngineGeApi {
   ge::Status FetchDataFlowGraph(uint32_t graph_id, const std::vector<uint32_t> &indexes,
                                 std::vector<ge::Tensor> &outputs, ge::DataFlowInfo &info, int32_t timeout) override {
     if (indexes[0] == 7) {
+      count++;
+      // two devices, second time fetch.
+      if (count == 3) {
+        count = 0;
+        transaction_id_++;
+      }
+      info.SetTransactionId(transaction_id_);
       ge::Tensor output_tensor;
       std::vector<int32_t> vec(2, 0);
       vec[0] = 1;
@@ -89,6 +106,9 @@ class GeApiLinkOneClusterTimeoutStub : public llm::CacheEngineGeApi {
     }
     return ge::SUCCESS;
   }
+ private:
+  int count = 0;
+  uint64_t transaction_id_ = 1U;
 };
 class LlmDataDistUTest : public ::testing::Test {
  protected:
