@@ -3,5 +3,7 @@ add_library(ascgen_log SHARED
 )
 
 target_link_libraries(ascgen_log PUBLIC
+    mmpa
+    c_sec
     slog
 )

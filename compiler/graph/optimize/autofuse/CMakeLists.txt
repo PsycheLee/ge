@@ -8,6 +8,9 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 set(CMAKE_CXX_STANDARD 17)
 add_compile_options(-D_GLIBCXX_USE_CXX11_ABI=0)
 
+if(EXISTS "${CMAKE_SOURCE_DIR}/.dev_env")
+    set(ENABLE_OPEN_SRC True)
+endif ()
 set(ASCEND_ROOT ${ASCEND_INSTALL_PATH}) # e.g. /usr/local/Ascend/ascend-toolkit/latest
 set(ASCEND_OPENSDK ${ASCEND_ROOT}/opensdk/opensdk) # e.g. /usr/local/Ascend/latest/opensdk/opensdk
 set(CMAKE_FIND_ROOT_PATH
@@ -17,18 +20,22 @@ set(CMAKE_FIND_ROOT_PATH
 set(ASCEND_INSTALL_PATH ${ASCEND_INSTALL_PATH})
 
 set(CODE_ROOT_DIR ${CMAKE_CURRENT_SOURCE_DIR})
-set(METADEF_DIR ${CODE_ROOT_DIR}/base/metadef)
 
-if (NOT DEFINED ASCEND_3RD_LIB_PATH)
-    set(ASCEND_3RD_LIB_PATH ${CMAKE_CURRENT_SOURCE_DIR}/output/third_party)
-endif()
+if (ENABLE_OPEN_SRC)
+    set(METADEF_DIR ${CODE_ROOT_DIR}/base/metadef)
+    add_subdirectory(${METADEF_DIR})
 
-if(NOT EXISTS "${ASCEND_3RD_LIB_PATH}")
-    message(FATAL_ERROR "Error: Directory \"${ASCEND_3RD_LIB_PATH}\" does not exist!\n"
-                      "Please using build_third_party.sh compile first.")
-endif()
+    if (NOT DEFINED ASCEND_3RD_LIB_PATH)
+        set(ASCEND_3RD_LIB_PATH ${CMAKE_CURRENT_SOURCE_DIR}/output/third_party)
+    endif ()
 
-add_subdirectory(${METADEF_DIR})
+    if (NOT EXISTS "${ASCEND_3RD_LIB_PATH}")
+        message(FATAL_ERROR "Error: Directory \"${ASCEND_3RD_LIB_PATH}\" does not exist!\n"
+                "Please using build_third_party.sh compile first.")
+    endif ()
+else ()
+    set(METADEF_DIR ${TOP_DIR}/metadef)
+endif ()
 
 if (NOT DEFINED CMAKE_MODULE_PATH)
     set(CMAKE_MODULE_PATH
@@ -74,12 +81,15 @@ include_directories(${CODE_ROOT_DIR}/inc)
 include_directories(${ASCEND_ROOT}/include)
 
 find_package(Python3 REQUIRED COMPONENTS Interpreter Development)
-find_package(nlohmann_json REQUIRED)
-find_package(GTest REQUIRED)
+if (ENABLE_OPEN_SRC)
+#    find_package(nlohmann_json REQUIRED)
+    find_package(json REQUIRED)
+    find_package(GTest REQUIRED)
 
-find_package(slog)
-find_package(mmpa)
-find_package(runtime)
+    find_package(slog)
+    find_package(mmpa)
+    find_package(runtime)
+endif ()
 
 include(GoogleTest)
 set(CMAKE_GTEST_DISCOVER_TESTS_DISCOVERY_MODE PRE_TEST)
@@ -106,6 +116,12 @@ add_subdirectory(common)
 add_subdirectory(python)
 add_library(autofuse_backend SHARED autofuse.cpp)
 target_include_directories(autofuse_backend PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(autofuse_backend ascir optimize codegen ascend_ir ascir_register symbolic_expr graph)
 
-#add_subdirectory(thirdparty)
+target_link_libraries(autofuse_backend
+        ascir
+        optimize
+        codegen
+        ascend_ir
+        ascir_register
+        ascgen_log
+        graph)

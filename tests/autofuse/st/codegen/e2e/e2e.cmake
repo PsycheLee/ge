@@ -33,7 +33,7 @@ function(do_add_codegen_e2e_st_test)
                           e2e_com
                           symbolic_expr
                           error_manager
-                          nlohmann_json
+                          json
                           GTest::gtest
                           GTest::gtest_main)
 

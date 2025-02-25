@@ -21,7 +21,7 @@ target_link_libraries(codegen PUBLIC
     ascir
     ascgen_log
 #    ${CODE_ROOT_DIR}/att/build/libatt.so
-    nlohmann_json
+    json
     ascendc_api_extend
     )
 

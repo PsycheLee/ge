@@ -5,7 +5,7 @@
 #include <iomanip>
 #include "graph/utils/type_utils.h"
 #include "graph_utils.h"
-#include "experiment/mmpa/mmpa_api.h"
+#include "mmpa/mmpa_api.h"
 #include "graph/ascend_ir/utils/asc_graph_utils.h"
 
 namespace {
@@ -164,7 +164,7 @@ static std::stringstream &GraphAxisStr(std::stringstream &ss, const ascir::Graph
     ss << "  " << axis->name << ": " << std::string(axis->size.Str().get()) << ", ";
 
     const char *axis_type_str[] = {
-        [ascir::Axis::Type::kAxisTypeOriginal] = "ORIGINAL",    [ascir::Axis::Type::kAxisTypeBlockOuter] = "BLOCK_OUT",
+        [ascir::Axis::Type::kAxisTypeOriginal] = "ORIGINAL",   [ascir::Axis::Type::kAxisTypeBlockOuter] = "BLOCK_OUT",
         [ascir::Axis::Type::kAxisTypeBlockInner] = "BLOCK_IN", [ascir::Axis::Type::kAxisTypeTileOuter] = "TILE_OUT",
         [ascir::Axis::Type::kAxisTypeTileInner] = "TILE_IN",   [ascir::Axis::Type::kAxisTypeMerged] = "MERGED"};
     ss << axis_type_str[axis->type];

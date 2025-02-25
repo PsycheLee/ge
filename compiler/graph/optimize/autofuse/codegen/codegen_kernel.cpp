@@ -2104,12 +2104,18 @@ Loop::Loop(const ascir::AxisId axis) : axis(axis) {
 }
 
 void Loop::AddLoop(Loop *loop) {
-  this->body.emplace_back(LoopBody{.type = LoopBody::LOOP, .loop = loop});
+  LoopBody tmp;
+  tmp.type = LoopBody::LOOP;
+  tmp.loop = loop;
+  this->body.emplace_back(tmp);
   loop->parent = this;
 }
 
 void Loop::AddCall(ApiCall *call) {
-  this->body.emplace_back(LoopBody{.type = LoopBody::CALL, .call = call});
+  LoopBody tmp;
+  tmp.type = LoopBody::CALL;
+  tmp.call = call;
+  this->body.emplace_back(tmp);
 }
 
 
@@ -2358,7 +2364,7 @@ std::string Kernel::GlobalTensorInit() const {
 
   std::stringstream offset_ss;
   offset_ss << "0";
-  for (int i = 0; i < this->workspaces.size(); i++) {
+  for (size_t i = 0UL; i < this->workspaces.size(); i++) {
     auto tensor = this->tpipe.tensors.find(this->workspace_tensors[i]);
     if (tensor == this->tpipe.tensors.end()) {
       ERROR_PRINT("Codegen workspace tensor id[%ld] not found", this->workspace_tensors[i]);
