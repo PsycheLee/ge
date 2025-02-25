@@ -199,6 +199,12 @@ class AscOverrides final : public OpOverrides {
     AscVar reduce_op(nullptr);
     if (reduce_type == ReduceType::kSum) {
       reduce_op = MakeAscVar<ascir::op::Sum>(src);
+    } else if (reduce_type == ReduceType::kMax) {
+      reduce_op = MakeAscVar<ascir::op::Max>(src);
+    } else if (reduce_type == ReduceType::kMean) {
+      reduce_op = MakeAscVar<ascir::op::Mean>(src);
+    } else if (reduce_type == ReduceType::kMin) {
+      reduce_op = MakeAscVar<ascir::op::Min>(src);
     } else {
       // todo: 需要lowering补齐其他类型的ReduceType支持，当前只支持Sum
       GE_WARN_ASSERT(false, "Unsupported reduce type %d", reduce_type);
@@ -245,6 +251,42 @@ class AscOverrides final : public OpOverrides {
     return AscOp<ascir::op::Div>(x1, x2);
   }
 
+  CseVar Mul(const CseVar &x1, const CseVar &x2) override {
+    return AscOp<ascir::op::Mul>(x1, x2);
+  }
+
+  CseVar LogicalAnd(const CseVar &x1, const CseVar &x2) override {
+    return AscOp<ascir::op::LogicalAnd>(x1, x2);
+  }
+
+  CseVar LogicalOr(const CseVar &x1, const CseVar &x2) override {
+    return AscOp<ascir::op::LogicalOr>(x1, x2);
+  }
+
+  CseVar LessEqual(const CseVar &x1, const CseVar &x2) override {
+    return AscOp<ascir::op::Le>(x1, x2);
+  }
+
+  CseVar Where(const CseVar &x1, const CseVar &x2, const CseVar &x3) override {
+    return AscOp<ascir::op::Where>(x1, x2, x3);
+  }
+
+  CseVar IsNan(const CseVar &x) override {
+    return AscOp<ascir::op::IsNan>(x);
+  }
+
+  CseVar Rsqrt(const CseVar &x) override {
+    return AscOp<ascir::op::Rsqrt>(x);
+  }
+
+  CseVar Sigmoid(const CseVar &x) override {
+    return AscOp<ascir::op::Sigmoid>(x);
+  }
+
+  CseVar Sign(const CseVar &x) override {
+    return AscOp<ascir::op::Sign>(x);
+  }
+
   CseVar Log(const CseVar &x) override {
     return AscOp<ascir::op::Log>(x);
   }
@@ -255,6 +297,50 @@ class AscOverrides final : public OpOverrides {
 
   CseVar Exp(const CseVar &x) override {
     return AscOp<ascir::op::Exp>(x);
+  }
+
+  CseVar LogicalNot(const CseVar &x) override {
+    return AscOp<ascir::op::LogicalNot>(x);
+  }
+
+  CseVar Neg(const CseVar &x) override {
+    return AscOp<ascir::op::Neg>(x);
+  }
+
+  CseVar Sqrt(const CseVar &x) override {
+    return AscOp<ascir::op::Sqrt>(x);
+  }
+
+  CseVar TrueDiv(const CseVar &x1, const CseVar &x2) override {
+    return AscOp<ascir::op::TrueDiv>(x1, x2);
+  }
+
+  CseVar EQ(const CseVar &x1, const CseVar &x2) override {
+    return AscOp<ascir::op::Eq>(x1, x2);
+  }
+
+  CseVar NE(const CseVar &x1, const CseVar &x2) override {
+    return AscOp<ascir::op::Ne>(x1, x2);
+  }
+
+  CseVar GT(const CseVar &x1, const CseVar &x2) override {
+    return AscOp<ascir::op::Gt>(x1, x2);
+  }
+
+  CseVar Maximum(const CseVar &x1, const CseVar &x2) override {
+    return AscOp<ascir::op::Maximum>(x1, x2);
+  }
+
+  CseVar Minimum(const CseVar &x1, const CseVar &x2) override {
+    return AscOp<ascir::op::Minimum>(x1, x2);
+  }
+
+  CseVar Relu(const CseVar &x) override {
+    return AscOp<ascir::op::Relu>(x);
+  }
+
+  CseVar Tanh(const CseVar &x) override {
+    return AscOp<ascir::op::Tanh>(x);
   }
 
  private:

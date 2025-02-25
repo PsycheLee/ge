@@ -6148,8 +6148,8 @@ void DavinciModel::SetLogicalOutsideAddrs(const std::map<uintptr_t, std::set<siz
   for (const auto &logical_offsets : args_offset) {
     const bool is_tiling = (index >= tiling_list.size() ? false : tiling_list[index]);
     for (const auto &offset : logical_offsets.second) {
-      GELOGD("Set logical outside device addr for 0x%lx, is tiling:%d", logical_offsets.first,
-             static_cast<int32_t>(is_tiling));
+      GELOGD("Set logical outside device addr for 0x%lx, is tiling:%d, offset:%lu.", logical_offsets.first,
+             static_cast<int32_t>(is_tiling), offset);
       for (auto &info : input_data_info_) {
         info.second.SetLogicalOutsideAddrs(logical_offsets.first, is_tiling,
                                            static_cast<uintptr_t>(args_device_addr + offset));

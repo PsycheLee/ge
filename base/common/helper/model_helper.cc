@@ -1571,8 +1571,8 @@ Status ModelHelper::GetPlatformInfo(int32_t device_id, const std::string &soc_ve
   (void)rtGetDeviceInfo(static_cast<uint32_t>(device_id), kModuleTypeVectorCore, kInfoTypeCoreNum, &vector_core_cnt);
   // get aicore_num from options or context
   UpdateCoreCount(AICORE_NUM, AICORE_NUM, platform_info.soc_info.ai_core_cnt, aic_core_cnt, platform_info.soc_info.ai_core_cnt, options);
-  // get vectorcore_num from options or context, some chips have no vector core
-  UpdateCoreCount(kVectorcoreNum, kVectorcoreNum, INT64_MAX, vector_core_cnt, platform_info.soc_info.vector_core_cnt, options);
+  // get vectorcore_num from options or context, some chips have no vector core, default value: 0
+  UpdateCoreCount(kVectorcoreNum, kVectorcoreNum, platform_info.soc_info.vector_core_cnt, vector_core_cnt, platform_info.soc_info.vector_core_cnt, options);
 
   rtAiCoreMemorySize_t aicore_memory_size;
   GE_CHK_RT_RET(rtAiCoreMemorySizes(&aicore_memory_size));
@@ -1707,10 +1707,10 @@ void ModelHelper::UpdateCoreCount(const std::string &key, const std::string &con
   }
 
   if (core_num > 0 && std::to_string(core_num) == core_num_str && core_num <= platform_count) {
-    GELOGI("Change %s from platform %d to option %d.", key.c_str(), platform_count, core_num);
+    GELOGI("Change %s from platform %ld to option %d.", key.c_str(), platform_count, core_num);
     platform_info_count = core_num;
   } else {
-    GELOGI("Change %s from platform %d to rts %ld.", key.c_str(), platform_count, core_num_rts);
+    GELOGI("Change %s from platform %ld to rts %ld.", key.c_str(), platform_count, core_num_rts);
     platform_info_count = static_cast<uint32_t>(core_num_rts);
   }
 }
