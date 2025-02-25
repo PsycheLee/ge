@@ -9,6 +9,7 @@
 
 #include "model_desc.h"
 #include "model_parse.h"
+#include "runtime/mem.h"
 #include "framework/executor_c/ge_log.h"
 #include "external/ge/ge_error_codes.h"
 Status CheckOmHeadWithMem(const ModelData *model_data) {
@@ -89,7 +90,35 @@ Status GetModelMemAndWeightSize(const ModelData *modelData, size_t *workSize, si
   return SUCCESS;
 }
 
-static Status GetPartitionSizeFromMem(const ModelData *modelData,
+static Status GetModelFifoSize(const ModelData *modelData, size_t *fifoSize) {
+  ModelPartition partition;
+  partition.type = PRE_MODEL_DESC_EXTEND;
+  Status ret = GetPartInfoFromModel(modelData, &partition);
+  if (ret != SUCCESS) {
+    GELOGE(ACL_ERROR_GE_INTERNAL_ERROR, "get part info from model failed.");
+    return ret;
+  }
+
+  GeModelDesc mdlDesc = {0};
+  ret = ParseModelDescExtend(modelData, partition.data, (size_t)partition.size, &mdlDesc);
+  if (ret == SUCCESS) {
+    *fifoSize = mdlDesc.fifoInfo.totalSize;
+  }
+
+  if (mdlDesc.fifoInfo.fifoBaseAddr != NULL) {
+    (void)rtFree(mdlDesc.fifoInfo.fifoBaseAddr);
+    mdlDesc.fifoInfo.fifoBaseAddr = NULL;
+  }
+  DeInitModelFifoInfo(&(mdlDesc.fifoInfo));
+
+  if (modelData->flag == NEED_READ_FROM_FD) {
+    mmFree(partition.data);
+    partition.data = NULL;
+  }
+  return ret;
+}
+
+static Status GetModelAllPartitionSize(const ModelData *modelData,
                                       uint32_t partitionNum, GePartitionSize *mdlPartitionSize) {
   size_t offset = sizeof(ModelFileHeader) + sizeof(ModelPartitionTable);
   size_t base_offset = offset + partitionNum * sizeof(ModelPartitionMemInfo);
@@ -105,9 +134,6 @@ static Status GetPartitionSizeFromMem(const ModelData *modelData,
       return ACL_ERROR_GE_INTERNAL_ERROR;
     }
     switch (partitionMemInfo->type) {
-      case WEIGHTS_DATA:
-        mdlPartitionSize->weightSize = (size_t)partitionMemInfo->mem_size;
-        break;
       case TBE_KERNELS:
         mdlPartitionSize->kernelSize = (size_t)partitionMemInfo->mem_size;
         break;
@@ -121,10 +147,18 @@ static Status GetPartitionSizeFromMem(const ModelData *modelData,
         mdlPartitionSize->dynamicTaskSize = (size_t)partitionMemInfo->mem_size;
         break;
       case PRE_MODEL_DESC: {
-        ModelDesc *modelDesc =
-            (ModelDesc *)((uint8_t *)modelData->modelData + base_offset + partitionMemInfo->mem_offset);
-        mdlPartitionSize->workSize = (size_t)modelDesc->workspace_size;
+        Status ret = GetModelMemAndWeightSize(modelData, &mdlPartitionSize->workSize, &mdlPartitionSize->weightSize);
+        if (ret != SUCCESS) {
+          return ret;
+        }
         mdlPartitionSize->modelDescSize = sizeof(ModelDesc);
+        break;
+      }
+      case PRE_MODEL_DESC_EXTEND: {
+        Status ret = GetModelFifoSize(modelData, &(mdlPartitionSize->fifoSize));
+        if (ret != SUCCESS) {
+          return ret;
+        }
         break;
       }
       default:
@@ -135,65 +169,13 @@ static Status GetPartitionSizeFromMem(const ModelData *modelData,
   return SUCCESS;
 }
 
-static Status GetPartitionSizeFromFd(mmFileHandle *fd, uint32_t partitionNum, GePartitionSize *mdlPartitionSize) {
-  size_t offset = sizeof(ModelFileHeader) + sizeof(ModelPartitionTable);
-  ModelPartitionMemInfo partitionMemInfos[MAX_PARTITION_NUM];
-  size_t len = sizeof(ModelPartitionMemInfo) * partitionNum;
-  Status ret = ReadDataFromFd(fd, offset, len, partitionMemInfos);
-  if (ret != SUCCESS) {
-    return ret;
-  }
-
-  for (uint32_t i = 0; i < partitionNum; i++) {
-    if (partitionMemInfos[i].mem_size == 0) {
-      GELOGE(ACL_ERROR_GE_INTERNAL_ERROR, "partition type %d, mem_size is 0, invalid", partitionMemInfos[i].type);
-      return ACL_ERROR_GE_INTERNAL_ERROR;
-    }
-    switch (partitionMemInfos[i].type) {
-      case WEIGHTS_DATA:
-        mdlPartitionSize->weightSize = (size_t)partitionMemInfos[i].mem_size;
-        break;
-      case TBE_KERNELS:
-        mdlPartitionSize->kernelSize = (size_t)partitionMemInfos[i].mem_size;
-        break;
-      case TASK_PARAM:
-        mdlPartitionSize->kernelArgsSize = (size_t)partitionMemInfos[i].mem_size;
-        break;
-      case STATIC_TASK_DESC:
-        mdlPartitionSize->staticTaskSize = (size_t)partitionMemInfos[i].mem_size;
-        break;
-      case DYNAMIC_TASK_DESC:
-        mdlPartitionSize->dynamicTaskSize = (size_t)partitionMemInfos[i].mem_size;
-        break;
-      case PRE_MODEL_DESC: {
-        ModelDesc modelDesc;
-        offset += (len + partitionMemInfos[i].mem_offset);
-        ret = ReadDataFromFd(fd, offset, sizeof(ModelDesc), (void *)(&modelDesc));
-        if (ret != SUCCESS) {
-          return ret;
-        }
-        mdlPartitionSize->workSize = (size_t)modelDesc.workspace_size;
-        mdlPartitionSize->modelDescSize = sizeof(ModelDesc);
-        break;
-      }
-      default:
-        break;
-    }
-  }
-  return SUCCESS;
-}
-
 Status GetModelPartitionSize(const ModelData *modelData, GePartitionSize *mdlPartitionSize) {
   uint32_t partitionNum;
   Status ret = ParsePartitionPreProcess(modelData, &partitionNum);
   if (ret != SUCCESS) {
     return ret;
   }
-  if (modelData->flag == NEED_READ_FROM_FD) {
-     ret = GetPartitionSizeFromFd(modelData->fd, partitionNum, mdlPartitionSize);
-  } else {
-     ret = GetPartitionSizeFromMem(modelData, partitionNum, mdlPartitionSize);
-  }
+  ret = GetModelAllPartitionSize(modelData, partitionNum, mdlPartitionSize);
   if (ret != SUCCESS) {
     GELOGE(ACL_ERROR_GE_INTERNAL_ERROR, "get partitionSize failed. ret = %u", ret);
   }

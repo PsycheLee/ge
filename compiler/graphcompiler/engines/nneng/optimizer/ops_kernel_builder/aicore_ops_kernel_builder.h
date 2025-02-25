@@ -63,7 +63,6 @@ class AICoreOpsKernelBuilder : public ge::OpsKernelBuilder {
 
   private:
   static Status CalcExtOpRunningParam(ge::Node &node);
-  static Status CalcTilingSinkRunningParam(const bool is_tiling_sink, ge::Node &node, bool &proc_flag);
 };
 }  // namespace fe
 #endif  // AIR_COMPILER_GRAPHCOMPILER_ENGINES_NNENG_OPTIMIZER_OPS_KERNEL_BUILDER_AICORE_OPS_KERNEL_BUILDER_H_

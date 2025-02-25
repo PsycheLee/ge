@@ -18,7 +18,6 @@
 #include "common/math/math_util.h"
 #include "common/util/op_info_util.h"
 #include "common/fe_gentask_utils.h"
-#include "common/op_info_common.h"
 #include "param_calculate/tensorsize_calculator.h"
 #include "ops_kernel_builder/task_builder/task_builder.h"
 #include "ops_kernel_builder/task_builder/ffts_task_builder.h"
@@ -33,101 +32,8 @@
 #include "register/op_ext_calc_param_registry.h"
 #include "exe_graph/lowering/exe_res_generation_ctx_builder.h"
 #include "register/op_impl_space_registry.h"
-#include "register/op_impl_registry.h"
-#include "register/op_impl_registry_base.h"
-#include "register/op_impl_registry_api.h"
-#include "framework/common/types.h"
-#include "framework/common/ge_tiling_sink_util.h"
 
 namespace fe {
-namespace {
-const int64_t UINT64_BITS = 64;
-
-std::string GetInputDependencyIndexs(const uint64_t dependency_num, vector<int64_t> &indexs) {
-  std::string indexs_str = "";
-  for (int i = 0; i < UINT64_BITS; i++) {
-    if ((dependency_num & (1ULL << i)) != 0) {
-      indexs.push_back(i);
-      if (indexs_str != "") indexs_str += ",";
-      indexs_str += std::to_string(i);
-    }
-  }
-  return indexs_str;
-}
-
-Status SetTilingSinkCalcResources(const ge::Node &node, gert::ExeResGenerationContext* context) {
-  auto funcs = gert::OpImplRegistry::GetInstance().GetOpImpl(node.GetTypePtr());
-  if (funcs == nullptr || funcs->tiling_dependency == 0) {
-    return FAILED;
-  }
-  gert::StreamInfo stream_info;
-  stream_info.name = "tiling";
-  vector<int64_t> stream_depend_value_list(0);
-  std::string indexs_str = GetInputDependencyIndexs(funcs->tiling_dependency, stream_depend_value_list);
-  FE_LOGD("Node[%s] type[%s] tiling sink dependency indexs[%s]", node.GetNamePtr(), node.GetTypePtr(),
-          indexs_str.c_str());
-  stream_info.depend_value_input_indices = stream_depend_value_list;
-  std::vector<gert::StreamInfo> stream_info_vec(0);
-  stream_info_vec.push_back(stream_info);
-  context->SetAttachedStreamInfos(stream_info_vec);
-
-  gert::SyncResInfo sync_res_info;
-  sync_res_info.type = gert::SyncResType::SYNC_RES_EVENT;
-  sync_res_info.name = "tiling";
-  std::vector<gert::SyncResInfo> sync_info_vec(0);
-  sync_info_vec.push_back(sync_res_info);
-  context->SetSyncResInfos(sync_info_vec);
-  return SUCCESS;
-}
-
-Status CalculateTilingSinkWorkspace(ge::Node &node, gert::ExeResGenerationContext* context) {
-  ge::NodePtr node_ptr = node.shared_from_this();
-  if (TilingForOneNode(node_ptr) != SUCCESS) {
-    FE_LOGE("Node[%s] type[%s] tiling sink workspace failed.", node.GetNamePtr(), node.GetTypePtr());
-    return FAILED;
-  }
-  ge::OpDescPtr op_desc = node.GetOpDesc();
-  FE_CHECK_NOTNULL(op_desc);
-  const auto workspace_bytes = op_desc->GetWorkspaceBytes();
-  FE_LOGI("Node[%s] type[%s] tiling sink workspace size is [%ld].", node.GetNamePtr(), node.GetTypePtr(),
-         workspace_bytes[0]);
-  context->SetWorkspaceBytes(workspace_bytes);
-  return SUCCESS;
-}
-
-Status GetExecuteMode(const ge::Node &node, gert::ExecuteMode &exe_mode) {
-  const  auto own_graph = node.GetOwnerComputeGraph();
-  FE_CHECK_NOTNULL(own_graph);
-  if (own_graph->GetGraphUnknownFlag()) {
-    exe_mode = gert::ExecuteMode::kDynamicExecute;
-  } else {
-    exe_mode = gert::ExecuteMode::kStaticOffloadExecute;
-  }
-  FE_LOGD("Node[%s, %s]GetExecuteMode success, exe_mode=%d", node.GetNamePtr(), node.GetTypePtr(), exe_mode);
-  return SUCCESS;
-}
-
-bool CheckTilingSink(const ge::Node &node) {
-  gert::ExecuteMode exe_mode;
-  auto ret = GetExecuteMode(node, exe_mode);
-  if (ret != SUCCESS || exe_mode != gert::ExecuteMode::kStaticOffloadExecute) {
-    FE_LOGD("Node[%s, %s]exe_mode not static, skip tiling sink", node.GetNamePtr(), node.GetTypePtr());
-    return false;
-  }
-  auto op_desc = node.GetOpDesc();
-  FE_CHECK_NOTNULL(op_desc);
-  const auto &default_registry = gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistries();
-  gert::DataDependentInterpreter ddi(op_desc, default_registry);
-  bool is_support = false;
-  ret = ge::IsSupportTilingSink(ddi, is_support);
-  if (ret != SUCCESS || !is_support) {
-    FE_LOGD("Node[%s, %s]Check IsSupportTilingSink is not support", node.GetNamePtr(), node.GetTypePtr());
-    return false;
-  }
-  return true;
-}
-} // namespace
-
 REGISTER_OPS_KERNEL_BUILDER(AI_CORE_NAME, AICoreOpsKernelBuilder);
 REGISTER_OPS_KERNEL_BUILDER(VECTOR_CORE_NAME, AICoreOpsKernelBuilder);
 
@@ -233,38 +139,7 @@ Status AICoreOpsKernelBuilder::CalcOpRunningParam(ge::Node &node) {
   return CalcAutoThreadParam(nodePtr);
 }
 
-Status AICoreOpsKernelBuilder::CalcTilingSinkRunningParam(const bool is_tiling_sink, ge::Node &node, bool &proc_flag) {
-  if (!is_tiling_sink) {
-    FE_LOGD("Node[%s] type[%s] do not need calc tiling sink running param", node.GetNamePtr(), node.GetTypePtr());
-    return SUCCESS;
-  }
-  gert::ExeResGenerationCtxBuilder exe_ctx_builder;
-  auto res_ptr_holder = exe_ctx_builder.CreateOpExeContext(node);
-  FE_CHECK_NOTNULL(res_ptr_holder);
-  auto op_exe_res_ctx = reinterpret_cast<gert::ExeResGenerationContext *>(res_ptr_holder->context_);
-  if (SetTilingSinkCalcResources(node, op_exe_res_ctx) != SUCCESS) {
-    FE_LOGE("Node[%s] type[%s] do set tiling sink calc resources fail", node.GetNamePtr(), node.GetTypePtr());
-    return FAILED;
-  }
-  if (CalculateTilingSinkWorkspace(node, op_exe_res_ctx) != SUCCESS) {
-    FE_LOGE("Node[%s] type[%s] do calc tiling sink workspace fail", node.GetNamePtr(), node.GetTypePtr());
-    return FAILED;
-  }
-  proc_flag = true;
-  return SUCCESS;
-}
-
 Status AICoreOpsKernelBuilder::CalcExtOpRunningParam(ge::Node &node) {
-  bool proc_flag = false;
-  FE_TIMECOST_START(CalcTilingSinkRunningParam);
-  if (CalcTilingSinkRunningParam(CheckTilingSink(node), node, proc_flag) != SUCCESS) {
-    REPORT_FE_ERROR("[GenTask][CalcExtOpRunningParam] CalcTilingSinkRunningParam failed.");
-    return FAILED;
-  }
-  if (proc_flag) {
-    FE_TIMECOST_END(CalcTilingSinkRunningParam, "CalcTilingSinkRunningParam");
-    return SUCCESS;
-  }
   const auto space_registry = gert::DefaultOpImplSpaceRegistry::GetInstance()
                                   .GetDefaultSpaceRegistry(node.GetOpDesc()->GetOppImplVersion());
   if (space_registry != nullptr) {
@@ -303,7 +178,7 @@ Status AICoreOpsKernelBuilder::CalcExtOpRunningParam(ge::Node &node) {
 Status GenerateExtTask(const ge::Node &node, ge::RunContext &context, std::vector<domi::TaskDef> &task_defs) {
   bool reg_flag = false;
   FE_TIMECOST_START(GenerateOpExtTask);
-  if (GenerateOpExtTask(node, CheckTilingSink(node), task_defs, reg_flag) != SUCCESS) {
+  if (GenerateOpExtTask(node, task_defs, reg_flag) != SUCCESS) {
     REPORT_FE_ERROR("[GenTask][GenerateOpExtTask] Op[%s][%s] failed gen extra task.",
                     node.GetNamePtr(), node.GetTypePtr());
     return FAILED;

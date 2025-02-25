@@ -21,6 +21,7 @@ typedef struct {
   uint32_t fifoNum;
   void *fifoBaseAddr;
   uint64_t *fifoAllAddr;
+  uint64_t totalSize;
 } ModelFifoInfo;
 
 typedef struct {

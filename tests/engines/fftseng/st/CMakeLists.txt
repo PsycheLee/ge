@@ -83,7 +83,6 @@ add_executable(ffts_st
         ${CMAKE_CURRENT_LIST_DIR}/../graph_constructor/ffts_llt_utils.cc
         ${CMAKE_CURRENT_LIST_DIR}/../stub/slog_stub.cc
         ${CMAKE_CURRENT_LIST_DIR}/../stub/qos_stub.cc
-        ${CMAKE_CURRENT_LIST_DIR}/../stub/runtime_stub.cc
         ${CMAKE_CURRENT_LIST_DIR}/testcase/engine/engine_manager_stest.cc
         ${CMAKE_CURRENT_LIST_DIR}/testcase/graph_optimizer/cache_persistent_stest.cc
         ${CMAKE_CURRENT_LIST_DIR}/testcase/graph_optimizer/fftsplus_graph_optimizer_stest.cc
@@ -112,22 +111,10 @@ target_include_directories(ffts_st PRIVATE
         ${AIR_CODE_DIR}/compiler/graphcompiler/engines/nneng/inc
         ${AIR_CODE_DIR}/compiler/graphcompiler/engines/nneng/utils
         ${AIR_CODE_DIR}/tests/engines/fftseng/graph_constructor
-        ${AIR_CODE_DIR}/tests/engines/fftseng/stub
         ${OP_PROTO_DIR}
         ${GTEST_INCLUDE}
         ${CMAKE_BINARY_DIR}/proto/ffts_st
         ${ASCEND_INSTALL_PATH}/include/experiment/qos_manager)
-
-# get sys_version
-execute_process(COMMAND grep -Po "^\\d+\\.\\d+" ${TOP_DIR}/build/product/onetrack/sys_version/sys_version.conf
-    OUTPUT_VARIABLE SYS_VERSION
-    OUTPUT_STRIP_TRAILING_WHITESPACE
-)
-message(STATUS "SYS_VERSION=${SYS_VERSION}")
-
-target_compile_definitions(ffts_st PRIVATE
-        OPP_PKG_VERSION=\"${SYS_VERSION}\"
-        )
 
 target_compile_options(ffts_st PRIVATE
         -D__OPTIMIZER_KT_TEST__
@@ -142,7 +129,6 @@ target_link_libraries(ffts_st PRIVATE
         static_mmpa
         -Wl,--no-as-needed
         -lrt -ldl -lpthread -lgcov
-        exe_graph
         graph
         graph_base
         register

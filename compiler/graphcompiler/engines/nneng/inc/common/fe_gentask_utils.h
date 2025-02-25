@@ -1,4 +1,4 @@
-/* Copyright (c) 2025 Huawei Technologies Co., Ltd.
+/* Copyright (c) 2024 Huawei Technologies Co., Ltd.
  * This file is a part of the CANN Open Software.
  * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -13,25 +13,8 @@
 #include "graph/utils/graph_utils.h"
 #include "common/fe_log.h"
 #include "proto/task.pb.h"
-#include "exe_graph/lowering/exe_res_generation_ctx_builder.h"
 
 namespace fe {
-
-struct ParamDef {
-  uint64_t tiling_context;
-  uint64_t op_type;
-  bool is_custom = false;
-  char soName[4096];
-  char kernelName[4096];
-  char opName[32] = "TilingSink";
-  char hostInputInfo[16];
-};
-
-Status GenerateOpExtTask(const ge::Node &node, const bool is_tiling_sink,
-                         std::vector<domi::TaskDef> &task_defs, bool &reg_flag);
-bool IsCustomiseOp(const ge::OpDesc &op_desc);
-
-Status GenerateTaskForSinkOp(const gert::ExeResGenerationContext* context, const ParamDef &param,
-                             std::vector<domi::TaskDef> &tasks);
-} // namespace fe
+Status GenerateOpExtTask(const ge::Node &node, std::vector<domi::TaskDef> &task_defs, bool &reg_flag);
+}
 #endif  // AIR_COMPILER_GRAPHCOMPILER_ENGINES_NNENG_INC_COMMON_FE_GENTASK_UTILS_H_

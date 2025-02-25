@@ -123,17 +123,38 @@ set(cpu_engine_src_files
     ${engine_src_path}/cpu_engine/aicpu_engine/kernel_builder/aicpu_kernel_builder.cpp
     ${engine_src_path}/cpu_engine/common/kernel_builder/cpu_kernel_builder.cpp
     ${engine_src_path}/cpu_engine/common/optimizer/cpu_optimizer.cpp
+    ${engine_src_path}/cpu_engine/aicpu_const_folding/folding.cc
 )
 
-set(cpu_engine_includes
-    ${AIR_CODE_DIR}/tests/engines/cpueng/stub/
-    ${AIR_CODE_DIR}/compiler/graphcompiler/engines/cpueng/cpu_engine/
-    ${AIR_CODE_DIR}/compiler/graphcompiler/engines/cpueng
-    ${AIR_CODE_DIR}/compiler/graphcompiler/engines/cpueng/common
-    ${AIR_CODE_DIR}/compiler/graphcompiler/engines/nneng/inc
-    ${CMAKE_BINARY_DIR}/proto/aicpu
-    ${CMAKE_BINARY_DIR}/proto/aicpu/proto
-)
+if (BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC)
+    # 蓝区编译
+    set(cpu_engine_includes
+        ${AIR_CODE_DIR}/tests/engines/cpueng/stub/
+        ${AIR_CODE_DIR}/compiler/graphcompiler/engines/cpueng/cpu_engine/
+        ${AIR_CODE_DIR}/compiler/graphcompiler/engines/cpueng
+        ${AIR_CODE_DIR}/compiler/graphcompiler/engines/cpueng/common
+        ${AIR_CODE_DIR}/compiler/graphcompiler/engines/nneng/inc
+        ${AIR_CODE_DIR}/compiler/graphcompiler/engines/cpueng/cpu_engine/common/util
+        ${CMAKE_BINARY_DIR}/proto/aicpu
+        ${CMAKE_BINARY_DIR}/proto/aicpu/proto
+        ${METADEF_DIR}/inc
+    )
+else ()
+    # 黄区编译
+    set(cpu_engine_includes
+        ${AIR_CODE_DIR}/tests/engines/cpueng/stub/
+        ${AIR_CODE_DIR}/compiler/graphcompiler/engines/cpueng/cpu_engine/
+        ${AIR_CODE_DIR}/compiler/graphcompiler/engines/cpueng
+        ${AIR_CODE_DIR}/compiler/graphcompiler/engines/cpueng/common
+        ${AIR_CODE_DIR}/compiler/graphcompiler/engines/nneng/inc
+        ${AIR_CODE_DIR}/compiler/graphcompiler/engines/cpueng/cpu_engine/common/util
+        ${CMAKE_BINARY_DIR}/proto/aicpu
+        ${CMAKE_BINARY_DIR}/proto/aicpu/proto
+        ${METADEF_DIR}/inc
+        ${TOP_DIR}/inc/aicpu/cpu_kernels
+        ${TOP_DIR}/inc/external/aicpu
+    )
+endif ()
 
 set(cpu_engine_src_test_files
     cpu_engine/aicpu_engine_ut.cpp
@@ -142,6 +163,7 @@ set(cpu_engine_src_test_files
     cpu_engine/aicpu_optimizer_ut.cpp
     cpu_engine/aicpu_kernel_builder_ut.cpp
     cpu_engine/aicpu_pass_ut.cpp
+    cpu_engine/folding_ut.cpp
 )
 
 set(host_engine_src_files
@@ -175,6 +197,7 @@ add_executable(cpu_engine_utest
     ${cpu_engine_src_files}
     ${cpu_engine_src_test_files}
     ${engine_common_stub_src_files}
+    ${engine_common_stub_src_path}/stub/aicpu/aicpu_stub.cpp
 )
 
 add_executable(host_engine_utest
@@ -265,30 +288,58 @@ target_link_libraries(tf_engine_utest PRIVATE
     -lgcov
 )
 
-target_link_libraries(cpu_engine_utest PRIVATE
-    intf_pub
-    msprof_headers
-    air_headers
-    datagw_headers
-    -Wl,--as-needed
-    graph
-    graph_base
-    slog_aicpu_stub
-    stub_for_aicpu
-    c_sec
-    error_manager
-    register
-    GTest::gtest
-    ascend_protobuf
-    json
-    runtime_aicpu_stub
-    -Wl,--no-as-needed
-    slog
-    -ldl
-    -lrt
-    -lpthread
-    -lgcov
-)
+if (BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC)
+    # 蓝区编译
+    target_link_libraries(cpu_engine_utest PRIVATE
+        intf_pub
+        msprof_headers
+        air_headers
+        datagw_headers
+        aicpu_headers
+        -Wl,--as-needed
+        stub_for_aicpu
+        error_manager
+        graph
+        graph_base
+        register
+        GTest::gtest
+        ascend_protobuf
+        c_sec
+        json
+        runtime_aicpu_stub
+        -Wl,--no-as-needed
+        slog
+        -ldl
+        -lrt
+        -lpthread
+        -lgcov
+    )
+else ()
+    # 黄区编译
+    target_link_libraries(cpu_engine_utest PRIVATE
+        intf_pub
+        msprof_headers
+        air_headers
+        datagw_headers
+        -Wl,--as-needed
+        stub_for_aicpu
+        error_manager
+        graph
+        graph_base
+        register
+        GTest::gtest
+        ascend_protobuf
+        c_sec
+        json
+        runtime_aicpu_stub
+        -Wl,--no-as-needed
+        slog
+        -ldl
+        -lrt
+        -lpthread
+        -lgcov
+    )
+endif ()
 
 target_link_libraries(host_engine_utest PRIVATE
     intf_pub
