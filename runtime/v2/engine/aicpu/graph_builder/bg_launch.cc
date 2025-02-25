@@ -10,7 +10,6 @@
 #include "bg_launch.h"
 #include <mutex>
 #include "framework/common/taskdown_common.h"
-#include "engine/aicpu/kernel/aicpu_resource_manager.h"
 #include "register/kernel_registry.h"
 #include "common/debug/ge_log.h"
 #include "common/omg_util.h"
@@ -18,7 +17,7 @@
 #include "graph_builder/bg_memory.h"
 #include "graph_builder/value_holder_generator.h"
 #include "engine/aicpu/converter/aicpu_callback.h"
-
+#include "graph_builder/bg_condition.h"
 #include "graph/utils/node_utils.h"
 #include "exe_graph/lowering/frame_selector.h"
 
@@ -138,52 +137,73 @@ ValueHolderPtr AicpuCCLaunchKernel(const ValueHolderPtr &args_handler, const Val
   return launch_cc;
 }
 
+ValueHolderPtr AicpuHostComputeByCpuKernel(const ge::NodePtr &node, const AicpuArgs &args,
+                                           const IoInfo &io_info, LoweringGlobalData &global_data,
+                                           std::vector<DevMemValueHolderPtr> &output_addrs) {
+  // update ext_info and compute
+  const auto &op_desc = node->GetOpDesc();
+  auto update_ext = UpdateExtInfo(op_desc, {io_info.input_shapes, io_info.output_shapes}, args.ext_info_handler,
+                                  global_data.GetStream());
+  std::vector<ValueHolderPtr> inputs;
+  inputs.emplace_back(args.args_handler);
+  inputs.insert(inputs.cend(), io_info.input_addrs.cbegin(), io_info.input_addrs.cend());
+  inputs.insert(inputs.cend(), output_addrs.cbegin(), output_addrs.cend());
+  ValueHolderPtr compute_holder = ValueHolder::CreateSingleDataOutput("AicpuHostCompute", inputs);
+  ValueHolder::AddDependency(args.ext_info_handler, compute_holder);
+  if (update_ext != nullptr) {
+    ValueHolder::AddDependency(update_ext, compute_holder);
+  }
+  NodeOutput node_output = {io_info.input_shapes, io_info.output_shapes};
+  AicpuCallback(node, args.ext_info_handler, compute_holder, global_data, node_output);
+  return compute_holder;
+}
+
+ValueHolderPtr AicpuHostExecFuncProcess(const AicpuHostProcFunc &func,
+                                        const IoInfo &io_info,
+                                        const std::vector<DevMemValueHolderPtr> &output_addrs) {
+  std::vector<ValueHolderPtr> inputs;
+  inputs.insert(inputs.cend(), io_info.input_shapes.cbegin(), io_info.input_shapes.cend());
+  inputs.insert(inputs.cend(), io_info.input_addrs.cbegin(), io_info.input_addrs.cend());
+  // func固定为输入最后一个，加参数的话，在前面加。
+  auto func_holder = ValueHolder::CreateConst(&func, sizeof(AicpuHostProcFunc));
+  inputs.emplace_back(func_holder);
+  size_t output_num = io_info.output_shapes.size() + output_addrs.size();
+  const std::string exec_func = "AicpuHostExecFunc";
+  auto output = ValueHolder::CreateDataOutput(exec_func.c_str(), inputs, output_num);
+  size_t idx = 0U;
+  for (const auto &shape : io_info.output_shapes) {
+    output[idx]->RefFrom(shape);
+    ValueHolder::AddDependency(shape, output[idx]);
+    ++idx;
+  }
+  for (const auto &addr : output_addrs) {
+    output[idx]->RefFrom(addr);
+    ValueHolder::AddDependency(addr, output[idx]);
+    ++idx;
+  }
+  ValueHolderPtr compute_holder = nullptr;
+  // almost inevitable
+  if (output_num > 0U) {
+    compute_holder = output[0];
+  }
+  return compute_holder;
+}
+
 ValueHolderPtr AicpuHostCompute(const ge::NodePtr &node, const AicpuArgs &args, const IoInfo &io_info,
                                 LoweringGlobalData &global_data, std::vector<DevMemValueHolderPtr> &output_addrs) {
   output_addrs = AllocHostCpuOutputsMemory(node, io_info, global_data);
 
   std::string type;
   ge::GetOriginalType(node, type);
-  type += "HostKernel";
-  ValueHolderPtr compute_holder = nullptr;
-  std::vector<ValueHolderPtr> inputs;
-  if (KernelRegistry::GetInstance().FindKernelFuncs(type) != nullptr) {
-    inputs.insert(inputs.cend(), io_info.input_shapes.cbegin(), io_info.input_shapes.cend());
-    inputs.insert(inputs.cend(), io_info.input_addrs.cbegin(), io_info.input_addrs.cend());
-    size_t output_num = io_info.output_shapes.size() + output_addrs.size();
-    auto output = ValueHolder::CreateDataOutput(type.c_str(), inputs, output_num);
-    size_t idx = 0U;
-    for (const auto &shape : io_info.output_shapes) {
-      output[idx]->RefFrom(shape);
-      ValueHolder::AddDependency(shape, output[idx]);
-      ++idx;
-    }
-    for (const auto &addr : output_addrs) {
-      output[idx]->RefFrom(addr);
-      ValueHolder::AddDependency(addr, output[idx]);
-      ++idx;
-    }
-    // almost inevitable
-    if (output_num > 0U) {
-      compute_holder = output[0];
-    }
+  auto aicpu_host_find_func = AicpuResourceManager::GetInstance().GetAicpuHostFindFunc();
+  GE_ASSERT_NOTNULL(aicpu_host_find_func);
+
+  AicpuHostProcFunc func = aicpu_host_find_func(type);
+  if (func != nullptr) {
+    return AicpuHostExecFuncProcess(func, io_info, output_addrs);
   } else {
-    // update ext_info and compute
-    const auto &op_desc = node->GetOpDesc();
-    auto update_ext = UpdateExtInfo(op_desc, {io_info.input_shapes, io_info.output_shapes}, args.ext_info_handler,
-                                    global_data.GetStream());
-    inputs.emplace_back(args.args_handler);
-    inputs.insert(inputs.cend(), io_info.input_addrs.cbegin(), io_info.input_addrs.cend());
-    inputs.insert(inputs.cend(), output_addrs.cbegin(), output_addrs.cend());
-    compute_holder = ValueHolder::CreateSingleDataOutput("AicpuHostCompute", inputs);
-    ValueHolder::AddDependency(args.ext_info_handler, compute_holder);
-    if (update_ext != nullptr) {
-      ValueHolder::AddDependency(update_ext, compute_holder);
-    }
-    NodeOutput node_output = {io_info.input_shapes, io_info.output_shapes};
-    AicpuCallback(node, args.ext_info_handler, compute_holder, global_data, node_output);
+    return AicpuHostComputeByCpuKernel(node, args, io_info, global_data, output_addrs);
   }
-  return compute_holder;
 }
 }  // namespace bg
 }  // namespace gert

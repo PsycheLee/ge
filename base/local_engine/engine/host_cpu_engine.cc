@@ -20,6 +20,9 @@
 namespace ge {
 namespace {
 const std::string kConstantFoldingName = "libconstant_folding_ops.so";
+const std::string kOpsHostCpuName = "libops_host_cpu.so";
+const std::string kOpsHostCpuNameNew = "compiler/lib64/libops_host_cpu.so";
+constexpr const char *kAscendAicpuPath = "ASCEND_AICPU_PATH";
 
 Status GetDataNumber(const GeTensorDesc &out_desc, uint64_t &data_num) {
   int64_t num_size = out_desc.GetShape().IsScalar() ? 1 : out_desc.GetShape().GetShapeSize();
@@ -89,6 +92,23 @@ HostCpuEngine &HostCpuEngine::GetInstance() {
   return instance;
 }
 
+ge::Status HostCpuEngine::LoadOpsHostCpuNew() {
+  const char *path_env = std::getenv(kAscendAicpuPath);
+  if (path_env != nullptr) {
+    std::string path = std::string(path_env);
+    if (path[path.size() - 1] != '/') {
+      path.append("/");
+    }
+    std::string ops_host_cpu_name_new = path + kOpsHostCpuNameNew;
+    if (GetEngineRealPath(ops_host_cpu_name_new) == SUCCESS) {
+      if (LoadLib(ops_host_cpu_name_new) == SUCCESS) {
+        return SUCCESS;
+      }
+    }
+  }
+  return INTERNAL_ERROR;
+}
+
 ge::Status HostCpuEngine::Initialize(const std::string &path_base) {
   const std::lock_guard<std::mutex> lock(mu_);
   if (initialized_) {
@@ -98,11 +118,18 @@ ge::Status HostCpuEngine::Initialize(const std::string &path_base) {
   std::string lib_dir;
   GE_CHK_STATUS_RET_NOLOG(PluginManager::GetConstantFoldingOpsPath(path_base, lib_dir));
 
-  std::vector<std::string> so_paths;
-  if (ListSoFiles(lib_dir, so_paths) == SUCCESS) {
-    (void) LoadLibs(so_paths);
+  std::string constant_folding_name = lib_dir + "/" + kConstantFoldingName;
+  if (GetEngineRealPath(constant_folding_name) == SUCCESS) {
+    (void)LoadLib(constant_folding_name);
   }
 
+  if (LoadOpsHostCpuNew() != SUCCESS) {
+    std::string ops_host_cpu_name = lib_dir + "/" + kOpsHostCpuName;
+    if (GetEngineRealPath(constant_folding_name) == SUCCESS) {
+      (void)LoadLib(ops_host_cpu_name);
+    }
+  }
+  
   initialized_ = true;
   return SUCCESS;
 }
@@ -220,54 +247,6 @@ Status HostCpuEngine::Run(const NodePtr &node, HostCpuOp &kernel, const std::vec
   }
   GELOGD("Run node by host cpu engine successfully. name node = %s", node->GetName().c_str());
   outputs.swap(tmp_outputs);
-  return SUCCESS;
-}
-
-static int32_t RegularFileFilterFunc(const mmDirent *const entry) {
-  const bool flag = (static_cast<int32_t>(entry->d_type) == static_cast<int32_t>(DT_REG));
-  return static_cast<int32_t>(flag);
-}
-
-Status HostCpuEngine::ListSoFiles(const std::string &base_dir, std::vector<std::string> &names) {
-  std::string real_path = base_dir;
-  GE_CHK_STATUS_RET_NOLOG(GetEngineRealPath(real_path));
-  real_path.push_back('/');
-  mmDirent **entries = nullptr;
-  const auto ret = mmScandir(real_path.c_str(), &entries, &RegularFileFilterFunc, nullptr);
-  if (ret < 0) {
-    GELOGW("scan dir failed. path = %s, ret = %d", real_path.c_str(), ret);
-    return INTERNAL_ERROR;
-  }
-
-  for (int32_t i = 0; i < ret; ++i) {
-    const mmDirent *const dir_ent = *PtrAdd<mmDirent *>(entries, static_cast<size_t>(ret), static_cast<size_t>(i));
-    const std::string name = std::string(dir_ent->d_name);
-    if (IsSoFile(name)) {
-      names.emplace_back(real_path + name);
-    }
-  }
-
-  mmScandirFree(entries, ret);
-  GELOGI("Found %d libs to load", ret);
-  return SUCCESS;
-}
-
-bool HostCpuEngine::IsSoFile(const std::string &file_name) {
-  static const std::string so_suffix(".so");
-  const auto pos = file_name.rfind(so_suffix);
-  if (pos == std::string::npos) {
-    return false;
-  }
-
-  return pos == (file_name.size() - so_suffix.size());
-}
-
-Status HostCpuEngine::LoadLibs(std::vector<std::string> &lib_paths) {
-  for (auto &so_path : lib_paths) {
-    GE_CHK_STATUS_RET_NOLOG(GetEngineRealPath(so_path));
-    GE_CHK_STATUS_RET_NOLOG(LoadLib(so_path));
-  }
-
   return SUCCESS;
 }
 

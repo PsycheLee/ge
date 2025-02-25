@@ -51,6 +51,7 @@ protobuf_generate(ge PROTO_SRCS PROTO_HDRS ${PROTO_LIST} "--proto_path=${METADEF
 # ---- File glob by group ----
 file(GLOB_RECURSE METADEF_SRCS CONFIGURE_DEPENDS
     "${METADEF_DIR}/graph/*.cc"
+    "${METADEF_DIR}/graph/*.cpp"
     "${METADEF_DIR}/exe_graph/*.cc"
     "${METADEF_DIR}/register/*.cc"
     "${METADEF_DIR}/register/op_tiling/*.cc"
@@ -60,9 +61,8 @@ file(GLOB_RECURSE METADEF_SRCS CONFIGURE_DEPENDS
 )
 
 file(GLOB_RECURSE ASCIR_EXCLUDE_SOURCE CONFIGURE_DEPENDS
-    "${METADEF_DIR}/graph/ascend_ir/*.cc"
-    "${METADEF_DIR}/graph/expression/*.cc"
-)
+        "${METADEF_DIR}/graph/ascend_ir/utils/mem_utils.cc"
+        )
 
 list(REMOVE_ITEM METADEF_SRCS ${ASCIR_EXCLUDE_SOURCE})
 
@@ -240,6 +240,8 @@ target_link_libraries(metadef_graph PUBLIC
         ${STUB_LIBS}
         ge_metadef_inc
         -lrt -ldl -lpthread -lgcov
+        symengine
+        Boost::boost
         )
 
 

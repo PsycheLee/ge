@@ -485,7 +485,7 @@ Status KernelTaskInfo::SaveSKTDumpInfo() {
 
   for (size_t i = 0U; i < skt_info.op_desc_list.size(); i++) {
     davinci_model_->SaveDumpTask({skt_info.last_task_id, skt_info.last_stream_id, 0U, 0U}, skt_info.op_desc_list[i],
-                                 skt_info.dump_args_list[i]);
+                                 skt_info.dump_args_list[i], {}, {}, task_type_);
   }
   return SUCCESS;
 }
@@ -791,7 +791,7 @@ Status KernelTaskInfo::UpdateRunInfoByTilingResult(const optiling::utils::OpRunI
 }
 
 void KernelTaskInfo::PostProcess(const domi::TaskDef &task_def) {
-  if (has_memory_log && (kernel_type_ == ccKernelType::CUST_AI_CPU)) {
+  if (has_memory_log_ && (kernel_type_ == ccKernelType::CUST_AI_CPU)) {
     davinci_model_->SetAiCpuCustFlag(true);
   }
 
@@ -805,7 +805,7 @@ void KernelTaskInfo::PostProcess(const domi::TaskDef &task_def) {
     davinci_model_->SaveDfxInfo(context_def.op_index(), task_def, *this);
   }
 
-  if (has_memory_log && (kernel_type_ == ccKernelType::CUST_AI_CPU)) {
+  if (has_memory_log_ && (kernel_type_ == ccKernelType::CUST_AI_CPU)) {
     davinci_model_->SetAiCpuCustFlag(false);
   }
   ResetArgsEx();
@@ -1264,9 +1264,19 @@ Status KernelTaskInfo::AppendWorkspaceAddr(int32_t ir_idx) {
                                     workspace_mem_types_.cend());
   } else {
     const size_t idx = static_cast<size_t>(ir_idx);
-    GE_ASSERT(idx < workspace_addrs_.size(), "workspace idx:[%zu] is output of range, max_size:[%zu]",
+    GE_ASSERT(idx < workspace_addrs_.size(), "workspace index[%zu] is output of workspace addrs range[%zu]",
               idx, workspace_addrs_.size());
     AppendIoAddr(workspace_addrs_[idx], workspace_mem_types_[idx]);
+    GELOGI("op[%s], workspace_addrs_[%zu] = 0x%lx, workspace_mem_types_[%zu] = %lu", op_desc_->GetName().c_str(), idx,
+           workspace_addrs_[idx], idx, workspace_mem_types_[idx]);
+    if (task_type_ == RT_MODEL_TASK_PREPROCESS_KERNEL && kernel_type_ == ccKernelType::CUST_AI_CPU) {
+      const std::vector<int64_t> v_workspace_bytes = op_desc_->GetWorkspaceBytes();
+      GE_ASSERT(idx < v_workspace_bytes.size(), "workspace index[%zu] is output of workspace bytes range[%zu]",
+                idx, v_workspace_bytes.size());
+      AppendIoAddr(v_workspace_bytes[idx], kAbsoluteMemType);
+      GELOGI("preprocess custom op[%s], v_workspace_bytes[%zu] = %ld", op_desc_->GetName().c_str(), idx,
+             v_workspace_bytes[idx]);
+    }
   }
   return SUCCESS;
 }
@@ -1779,6 +1789,10 @@ Status KernelTaskInfo::ParseTaskRunParam(const domi::TaskDef &task_def, DavinciM
     GE_ASSERT_SUCCESS(ParseArgsFormat(), "ParseArgsFormat failed, op:[%s].", op_desc_->GetNamePtr());
     const size_t format_args_size = GetArgsSizeByFormat() + extra_name_size;
     args_size_ = std::max(args_size_, static_cast<uint32_t>(format_args_size));
+    if (task_type_ == RT_MODEL_TASK_PREPROCESS_KERNEL && kernel_type_ == ccKernelType::CUST_AI_CPU) {
+      // Used for the length of the workspace where logs are dumped by the custom sink operator.
+      args_size_ += sizeof(uint64_t);
+    }
     GELOGI("OP [%s] has formatted args_format:[%s], args size by format is [%lu], final size is [%u]",
            op_desc_->GetNamePtr(), context.args_format().c_str(), format_args_size, args_size_);
   }
@@ -2227,6 +2241,8 @@ Status KernelTaskInfo::InitPreprocessTask(const OpDescPtr &op_desc) {
     return SUCCESS;
   }
   if (kernel_type_ == ccKernelType::CUST_AI_CPU) {
+    const bool has_space_type = SetHasMemoryLog();
+    GELOGD("op[%s] has_space_type[%u]", op_desc->GetName().c_str(), static_cast<uint32_t>(has_space_type));
     GE_ASSERT_SUCCESS(
         ModelManager::GetInstance().LoadCustAicpuSoAndUpdateSoName(davinci_model_->GetModelId(), so_name_),
         "[OpMasterDevice][Custom]Load so failed for node: %s", op_desc->GetNamePtr());
@@ -2384,9 +2400,8 @@ void KernelTaskInfo::InitDumpArgs(const size_t offset) {
   }
 
   if (!args_format_holder_.arg_descs.empty() && cust_to_relevant_offset_.empty()) {
-    // tiling下沉的aicpu task不需要上报dump信息
-    dump_flag_ = (kernel_type_ == ccKernelType::CUST_AI_CPU) ? RT_KERNEL_CUSTOM_AICPU : RT_KERNEL_DEFAULT;
-    return;
+    // tiling下沉的aicpu task通过上报dump信息打印device侧log
+    dump_flag_ |= ((kernel_type_ == ccKernelType::CUST_AI_CPU) ? RT_KERNEL_CUSTOM_AICPU : RT_KERNEL_DEFAULT);
   }
 
   if (davinci_model_->OpNeedDump(op_desc_) || davinci_model_->OpNeedDumpOnWatcherModel(op_desc_->GetName())) {
@@ -2401,6 +2416,19 @@ void KernelTaskInfo::InitDumpArgs(const size_t offset) {
   if (kernel_type_ == ccKernelType::CUST_AI_CPU) {
     dump_flag_ |= RT_KERNEL_CUSTOM_AICPU;
   }
+  GELOGD("Op[%s], dump_flag_[%u], dump_args_[0x%lx]", op_desc_->GetName().c_str(), dump_flag_, dump_args_);
+}
+
+bool KernelTaskInfo::SetHasMemoryLog() {
+  std::vector<int64_t> space_type;
+  const bool has_space_type = ge::AttrUtils::GetListInt(op_desc_, ATTR_NAME_AICPU_WORKSPACE_TYPE, space_type);
+  if (has_space_type) {
+    const auto result = std::find(space_type.begin(), space_type.end(), ge::AicpuWorkSpaceType::CUST_LOG);
+    if (result != space_type.end()) {
+      has_memory_log_ = true;
+    }
+  }
+  return has_space_type;
 }
 
 Status KernelTaskInfo::InitAicpuTaskExtInfo(const std::string &ext_info) {
@@ -2437,15 +2465,8 @@ Status KernelTaskInfo::InitAicpuTaskExtInfo(const std::string &ext_info) {
     }
   }
 
-  std::vector<int64_t> space_type;
-  const bool has_space_type = ge::AttrUtils::GetListInt(op_desc_, ATTR_NAME_AICPU_WORKSPACE_TYPE, space_type);
-  if (has_space_type) {
-    const auto result = std::find(space_type.begin(), space_type.end(), ge::AicpuWorkSpaceType::CUST_LOG);
-    if (result != space_type.end()) {
-      has_memory_log = true;
-    }
-  }
-  if (has_memory_log) {
+  const bool has_space_type = SetHasMemoryLog();
+  if (has_memory_log_) {
     const std::vector<int64_t> v_workspace_size = op_desc_->GetWorkspaceBytes();
     if ((!workspace_addrs_.empty()) && (!v_workspace_size.empty())) {
       GELOGI("workspace_info size&addr%lu %lu", static_cast<uint64_t>(v_workspace_size[0]), workspace_addrs_[0]);

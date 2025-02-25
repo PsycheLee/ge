@@ -140,7 +140,8 @@ class InnerSession {
   static void SetTrainFlagOption();
   static Status InitializeExecutionRuntime(const std::map<std::string, std::string> &options);
 
-  bool init_flag_;
+  // 仅用于防重复初始化，若初始化失败，inner session对象不应被获取到，其成员方法也不会被调用, 因此初始化成功后成员方法内不必再判断
+  bool is_initialized_{false};
   uint64_t session_id_;
   uint8_t logLevel_ = DLOG_DEBUG;
   std::map<std::string, std::string> options_;

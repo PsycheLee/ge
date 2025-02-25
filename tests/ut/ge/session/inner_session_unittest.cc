@@ -326,9 +326,9 @@ TEST_F(UtestInnerSession, Initialize_01) {
   };
   uint64_t session_id = 1;
   InnerSession inner_session(session_id, options);
-  inner_session.init_flag_ = true;
+  inner_session.is_initialized_ = true;
   EXPECT_EQ(inner_session.Initialize(), SUCCESS);
-  inner_session.init_flag_ = false;
+  inner_session.is_initialized_ = false;
   EXPECT_EQ(inner_session.Initialize(), FAILED);
   options["ge.exec.disableReuseMemory"] = "1";
   EXPECT_EQ(inner_session.Initialize(), FAILED);
@@ -353,9 +353,9 @@ TEST_F(UtestInnerSession, Initialize_02) {
 
   uint64_t session_id = 1;
   InnerSession inner_session(session_id, options);
-  inner_session.init_flag_ = true;
+  inner_session.is_initialized_ = true;
   EXPECT_EQ(inner_session.Initialize(), SUCCESS);
-  inner_session.init_flag_ = false;
+  inner_session.is_initialized_ = false;
   EXPECT_EQ(inner_session.Initialize(), SUCCESS);
   EXPECT_EQ(inner_session.Finalize(), SUCCESS);
 }
@@ -370,9 +370,9 @@ TEST_F(UtestInnerSession, Initialize_03) {
 
   uint64_t session_id = 1;
   InnerSession inner_session(session_id, options);
-  inner_session.init_flag_ = true;
+  inner_session.is_initialized_ = true;
   EXPECT_EQ(inner_session.Initialize(), SUCCESS);
-  inner_session.init_flag_ = false;
+  inner_session.is_initialized_ = false;
   EXPECT_EQ(inner_session.Initialize(), SUCCESS);
   EXPECT_EQ(inner_session.Finalize(), SUCCESS);
 }
@@ -407,7 +407,7 @@ TEST_F(UtestInnerSession, InitializeExecutionRuntime) {
   ExecutionRuntime::instance_ = nullptr;
   uint64_t session_id = 0;
   InnerSession local_session(session_id, options);
-  local_session.init_flag_ = false;
+  local_session.is_initialized_ = false;
   EXPECT_EQ(local_session.Initialize(), SUCCESS);
   EXPECT_EQ(local_session.Finalize(), SUCCESS);
 
@@ -417,9 +417,9 @@ TEST_F(UtestInnerSession, InitializeExecutionRuntime) {
 
   session_id = 1;
   InnerSession inner_session(session_id, options);
-  inner_session.init_flag_ = true;
+  inner_session.is_initialized_ = true;
   EXPECT_EQ(inner_session.Initialize(), SUCCESS);
-  inner_session.init_flag_ = false;
+  inner_session.is_initialized_ = false;
   EXPECT_EQ(inner_session.Initialize(), SUCCESS);
   EXPECT_EQ(inner_session.Finalize(), SUCCESS);
 
@@ -438,63 +438,8 @@ TEST_F(UtestInnerSession, AddGraph) {
   InnerSession inner_session(session_id, options);
   Graph g("graph");
   EXPECT_NE(inner_session.AddGraph(1, g), SUCCESS);
-  std::map<std::string, std::string> mapoptions;
-  EXPECT_EQ(inner_session.AddGraph(1, g, mapoptions), GE_SESS_INIT_FAILED);
   options["ge.autoTuneMode"] = "RA";
   EXPECT_EQ(inner_session.AddGraph(1, g, options), FAILED);
-}
-
-TEST_F(UtestInnerSession, RunGraph) {
-  std::map<std::string, std::string> options = {
-    {"ge.exec.disableReuseMemory", "100"}
-  };
-  uint64_t session_id = 1;
-  InnerSession inner_session(session_id, options);
-  uint32_t graph_id = 0;
-  std::vector<Tensor> inputs;
-  std::vector<Tensor> outputs;
-  EXPECT_EQ(inner_session.RunGraph(graph_id, inputs, outputs), GE_SESS_INIT_FAILED);
-  ContinuousTensorList input_list;
-  EXPECT_EQ(inner_session.RunGraph(graph_id, input_list, outputs), GE_SESS_INIT_FAILED);
-}
-
-TEST_F(UtestInnerSession, RunGraphWithStreamAsync) {
-  std::map<std::string, std::string> options = {
-    {"ge.exec.disableReuseMemory", "100"}
-  };
-  uint64_t session_id = 1;
-  InnerSession inner_session(session_id, options);
-  uint32_t graph_id = 0;
-  std::vector<Tensor> inputs;
-  std::vector<Tensor> outputs;
-  dlog_setlevel(0, 0, 0);
-  EXPECT_EQ(inner_session.RunGraphWithStreamAsync(graph_id, nullptr, inputs, outputs), GE_SESS_INIT_FAILED);
-  dlog_setlevel(0, 3, 0);
-}
-
-TEST_F(UtestInnerSession, ExecuteGraphWithStreamAsync) {
-  std::map<std::string, std::string> options = {
-    {"ge.exec.disableReuseMemory", "100"}
-  };
-  uint64_t session_id = 1;
-  InnerSession inner_session(session_id, options);
-  uint32_t graph_id = 0;
-  std::vector<gert::Tensor> inputs;
-  std::vector<gert::Tensor> outputs;
-  dlog_setlevel(0, 0, 0);
-  EXPECT_EQ(inner_session.ExecuteGraphWithStreamAsync(graph_id, nullptr, inputs, outputs), GE_SESS_INIT_FAILED);
-  dlog_setlevel(0, 3, 0);
-}
-
-TEST_F(UtestInnerSession, RunGraphAsync) {
-  std::map<std::string, std::string> options = {
-    {"ge.exec.disableReuseMemory", "100"}
-  };
-  uint64_t session_id = 1;
-  InnerSession inner_session(session_id, options);
-  uint32_t graph_id = 0;
-  ContinuousTensorList input_list;
-  EXPECT_EQ(inner_session.RunGraphAsync(graph_id, input_list, nullptr), GE_SESS_INIT_FAILED);
 }
 
 TEST_F(UtestInnerSession, RunGraphDistribute) {
@@ -507,9 +452,7 @@ TEST_F(UtestInnerSession, RunGraphDistribute) {
   uint32_t graph_id = 0;
   std::map<int32_t, std::vector<Tensor>> device_to_inputs;
   std::map<int32_t, std::vector<Tensor>> device_to_outputs;
-  EXPECT_EQ(inner_session.RunGraphDistribute(graph_id, device_to_inputs, device_to_outputs), GE_SESS_INIT_FAILED);
-
-  inner_session.init_flag_ = true;
+  inner_session.is_initialized_ = true;
   EXPECT_NE(inner_session.RunGraphDistribute(graph_id, device_to_inputs, device_to_outputs), SUCCESS);
   StubExecutor executor;
   inner_session.graph_manager_.executor_= &executor;
@@ -524,27 +467,6 @@ TEST_F(UtestInnerSession, RunGraphDistribute) {
   graph_node->SetBuildFlag(true);
   EXPECT_EQ(inner_session.RunGraphDistribute(graph_id, device_to_inputs, device_to_outputs), SUCCESS);
   dlog_setlevel(3, 3, 3);
-}
-
-TEST_F(UtestInnerSession, RemoveGraph) {
-  std::map<std::string, std::string> options = {
-    {"ge.exec.disableReuseMemory", "100"}
-  };
-  uint64_t session_id = 1;
-  InnerSession inner_session(session_id, options);
-  uint32_t graph_id = 0;
-  EXPECT_EQ(inner_session.RemoveGraph(graph_id), GE_SESS_INIT_FAILED);
-}
-
-TEST_F(UtestInnerSession, RegisterCallBackFunc1) {
-  std::map<std::string, std::string> options = {
-    {"ge.exec.disableReuseMemory", "100"}
-  };
-  uint64_t session_id = 1;
-  InnerSession inner_session(session_id, options);
-  const std::string key = "key";
-  EXPECT_EQ(inner_session.RegisterCallBackFunc(key, Callback1), GE_SESS_INIT_FAILED);
-  EXPECT_EQ(inner_session.RegisterCallBackFunc(key, Callback2), GE_SESS_INIT_FAILED);
 }
 
 TEST_F(UtestInnerSession, BuildGraph) {
@@ -577,28 +499,8 @@ TEST_F(UtestInnerSession, Finalize) {
   };
   uint64_t session_id = 1;
   InnerSession inner_session(session_id, options);
-  inner_session.init_flag_ = true;
+  inner_session.is_initialized_ = true;
   EXPECT_EQ(inner_session.Finalize(), SUCCESS);
-}
-
-TEST_F(UtestInnerSession, Feed_session_not_init) {
-  std::map<std::string, std::string> options = {};
-  uint64_t session_id = 1;
-  InnerSession inner_session(session_id, options);
-  uint32_t graph_id = 0;
-  DataFlowInfo data_flow_info;
-  std::vector<Tensor> inputs;
-  EXPECT_EQ(inner_session.FeedDataFlowGraph(graph_id, {}, inputs, data_flow_info, 0), GE_SESS_INIT_FAILED);
-}
-
-TEST_F(UtestInnerSession, Feed_raw_data_session_not_init) {
-  std::map<std::string, std::string> options = {};
-  uint64_t session_id = 1;
-  InnerSession inner_session(session_id, options);
-  uint32_t graph_id = 0;
-  DataFlowInfo data_flow_info;
-  std::vector<Tensor> inputs;
-  EXPECT_EQ(inner_session.FeedRawData(graph_id, {}, 0, data_flow_info, 0), GE_SESS_INIT_FAILED);
 }
 
 TEST_F(UtestInnerSession, Feed_raw_data_model_null) {
@@ -626,7 +528,7 @@ TEST_F(UtestInnerSession, Feed_raw_data_executor_null) {
   std::map<int32_t, std::vector<Tensor>> device_to_inputs;
   std::map<int32_t, std::vector<Tensor>> device_to_outputs;
 
-  inner_session.init_flag_ = true;
+  inner_session.is_initialized_ = true;
   StubExecutor executor;
   inner_session.graph_manager_.executor_= &executor;
   graph_id = 1;
@@ -679,7 +581,7 @@ TEST_F(UtestInnerSession, Feed_flow_msg_executor_null) {
   EXPECT_EQ(inner_session.Initialize(), SUCCESS);
   uint32_t graph_id = 0;
 
-  inner_session.init_flag_ = true;
+  inner_session.is_initialized_ = true;
   StubExecutor executor;
   inner_session.graph_manager_.executor_= &executor;
   graph_id = 1;
@@ -696,16 +598,6 @@ TEST_F(UtestInnerSession, Feed_flow_msg_executor_null) {
   inputs.emplace_back(FlowBufferFactory::AllocEmptyDataMsg(MsgType::MSG_TYPE_TENSOR_DATA));
   EXPECT_NE(inner_session.FeedDataFlowGraph(graph_id, {}, inputs, 0), SUCCESS);
   EXPECT_EQ(inner_session.Finalize(), SUCCESS);
-}
-
-TEST_F(UtestInnerSession, Fetch_session_not_init) {
-  std::map<std::string, std::string> options = {};
-  uint64_t session_id = 1;
-  InnerSession inner_session(session_id, options);
-  uint32_t graph_id = 0;
-  DataFlowInfo data_flow_info;
-  std::vector<Tensor> outputs;
-  EXPECT_EQ(inner_session.FetchDataFlowGraph(graph_id, {}, outputs, data_flow_info, 0), GE_SESS_INIT_FAILED);
 }
 
 TEST_F(UtestInnerSession, Fetch_graph_not_exits) {
@@ -896,28 +788,6 @@ TEST_F(UtestInnerSession, LoadGraph_RootModel_NotSupported) {
   // local deployer not supported
   EXPECT_EQ(inner_session.LoadGraph(graph_id, options, run_data_path + "origin_model/root_model.om"), FAILED);
   EXPECT_EQ(inner_session.Finalize(), SUCCESS);
-}
-
-TEST_F(UtestInnerSession, ShardGraphsFailed_NotInit) {
-  uint64_t session_id = 1;
-  std::map<std::string, std::string> options;
-  InnerSession inner_session(session_id, options);
-  EXPECT_EQ(inner_session.ShardGraphs(), GE_SESS_INIT_FAILED);
-  EXPECT_EQ(inner_session.ShardGraphsToFile("./"), GE_SESS_INIT_FAILED);
-}
-
-TEST_F(UtestInnerSession, SaveGraphsToPbFailed_NotInit) {
-  uint64_t session_id = 1;
-  std::map<std::string, std::string> options;
-  InnerSession inner_session(session_id, options);
-  EXPECT_EQ(inner_session.SaveGraphsToPb("./"), GE_SESS_INIT_FAILED);
-}
-
-TEST_F(UtestInnerSession, PaRemapped_NotInit) {
-  uint64_t session_id = 1;
-  std::map<std::string, std::string> options;
-  InnerSession inner_session(session_id, options);
-  EXPECT_EQ(inner_session.PaRemapped(0UL, 0UL, 64UL), GE_SESS_INIT_FAILED);
 }
 
 TEST_F(UtestInnerSession, PaRemapped_Match) {

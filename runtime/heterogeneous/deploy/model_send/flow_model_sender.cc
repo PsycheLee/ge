@@ -39,6 +39,7 @@ constexpr const char *OPTION_MOMORY_POOL_THRESHOLD = "ge.experiment.memory_pool_
 constexpr const char *OPTION_FLOAT_OVERFLOW_MODE = "ge.exec.float_overflow_mode";
 constexpr const char *OPTION_FLOAT_OVERFLOW_MODE_SATURATION = "saturation";
 constexpr const char *ATTR_NAME_IS_DATA_FLOW_GRAPH = "_dflow_is_data_flow_graph";
+constexpr const char_t *ATTR_NAME_DATA_FLOW_DATA_FLOW_SCOPE = "_dflow_data_flow_scope";
 const std::string kUdfBuildInFuncNamePrefix = "_BuiltIn_";
 const std::string kUdfResourceSubDir = "udf_resource";
 constexpr size_t kMaxTransferPoolSize = 12U;
@@ -736,6 +737,9 @@ Status FlowModelSender::BuildSubmodelDescs(
         submodel_desc.set_is_dynamic(is_dynamic);
         GELOGI("Model[%s] set head info is %d.", model_name.c_str(), submodel_info.is_head);
         submodel_desc.set_is_head(submodel_info.is_head);
+        std::string scope = "";
+        (void)AttrUtils::GetStr(root_graph, ATTR_NAME_DATA_FLOW_DATA_FLOW_SCOPE, scope);
+        submodel_desc.set_scope(scope); // df scope + user set scope
         for (auto idx : submodel_info.input_queue_indices) {
           submodel_desc.add_input_queue_indices(idx);
         }

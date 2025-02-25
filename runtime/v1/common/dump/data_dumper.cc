@@ -161,7 +161,8 @@ void DataDumper::SetWorkSpaceAddrForPrint(const std::shared_ptr<OpDesc> &op_desc
 
 void DataDumper::SaveDumpTask(const OpDescInfoId &id, const std::shared_ptr<OpDesc> &op_desc, const uintptr_t args,
                               const FirstLevelAddressInfo &first_level_address_info,
-                              const std::map<uint64_t, uint64_t> &cust_to_relevant_offset) {
+                              const std::map<uint64_t, uint64_t> &cust_to_relevant_offset,
+                              const rtModelTaskType_t task_type) {
   if (op_desc == nullptr) {
     GELOGE(PARAM_INVALID, "[Check][Param] Opdesc is nullptr");
     return;
@@ -173,7 +174,7 @@ void DataDumper::SaveDumpTask(const OpDescInfoId &id, const std::shared_ptr<OpDe
          op_desc->GetName().c_str(), id.task_id, id.stream_id, context_id, id.thread_id);
   op_list_.push_back({id.task_id, id.stream_id, context_id, id.thread_id, op_desc, args, true, 0, 0, {}, 0,
                       first_level_address_info.address_type, first_level_address_info.address, {},
-                      cust_to_relevant_offset});
+                      cust_to_relevant_offset, task_type});
 
   for (auto iter = input_map_.equal_range(op_desc->GetName()); iter.first != iter.second; ++iter.first) {
     InnerInputMapping &inner_input_mapping = iter.first->second;
@@ -208,12 +209,13 @@ void DataDumper::SaveDumpTask(const OpDescInfoId &id, const std::shared_ptr<OpDe
                         inner_input_mapping.input_anchor_index, inner_input_mapping.output_anchor_index,
                         input_tensor->GetShape().GetDims(), data_size,
                         first_level_address_info.address_type, first_level_address_info.address, {},
-                        cust_to_relevant_offset});
+                        cust_to_relevant_offset, task_type});
   }
 }
 
 void DataDumper::SavePrintDumpTask(const OpDescInfoId &id, const std::shared_ptr<OpDesc> &op_desc, const uintptr_t args,
-                                   const FirstLevelAddressInfo &first_level_address_info) {
+                                   const FirstLevelAddressInfo &first_level_address_info,
+                                   const rtModelTaskType_t task_type) {
   if (op_desc == nullptr) {
     GELOGE(PARAM_INVALID, "[Check][Param] Opdesc is nullptr");
     return;
@@ -224,7 +226,8 @@ void DataDumper::SavePrintDumpTask(const OpDescInfoId &id, const std::shared_ptr
   GELOGI("Save ascendc printf dump task %s, task id: %u, stream id: %u, context id: %u, thread id: %u.",
          op_desc->GetName().c_str(), id.task_id, id.stream_id, context_id, id.thread_id);
   op_print_list_.push_back({id.task_id, id.stream_id, context_id, id.thread_id, op_desc, args, true, 0, 0, {}, 0,
-                            first_level_address_info.address_type, first_level_address_info.address, {}, {}});
+                            first_level_address_info.address_type, first_level_address_info.address, {}, {},
+                            task_type});
 }
 
 static void SetOpMappingLoopAddr(const uintptr_t step_id, const uintptr_t loop_per_iter, const uintptr_t loop_cond,
@@ -980,14 +983,20 @@ void DataDumper::DumpWorkspace(const InnerDumpInfo &inner_dump_info, toolkit::ai
       has_memory_log = true;
     }
     const std::vector<int64_t> v_workspace_size = op_desc->GetWorkspaceBytes();
-    for (size_t i = 0U; has_memory_log && (i < v_workspace_size.size()) && (i < inner_dump_info.space_addr.size());
-         ++i) {
-      toolkit::aicpu::dump::Workspace space;
-      space.set_type(toolkit::aicpu::dump::Workspace::LOG);
-      space.set_size(static_cast<uint64_t>(v_workspace_size[i]));
-      GELOGI("workspace_info addr_size is: %zu %lu", inner_dump_info.space_addr.size(), inner_dump_info.space_addr[i]);
-      space.set_data_addr(inner_dump_info.space_addr[i]);
-      task.mutable_space()->Add(std::move(space));
+    GELOGD("op[%s], has_memory_log[%u], workspace size[%zu], space_addr size[%zu], space_type size[%zu]",
+           op_desc->GetName().c_str(), static_cast<uint32_t>(has_memory_log), v_workspace_size.size(),
+           inner_dump_info.space_addr.size(), space_type.size());
+    for (size_t i = 0U; has_memory_log && (i < v_workspace_size.size()) && (i < inner_dump_info.space_addr.size()) &&
+         (i < space_type.size()); ++i) {
+      if (space_type[i] == static_cast<int64_t>(ge::AicpuWorkSpaceType::CUST_LOG)) {
+        toolkit::aicpu::dump::Workspace space;
+        space.set_type(toolkit::aicpu::dump::Workspace::LOG);
+        space.set_size(static_cast<uint64_t>(v_workspace_size[i]));
+        GELOGI("workspace_info addr_size is: %zu %lu", inner_dump_info.space_addr.size(),
+               inner_dump_info.space_addr[i]);
+        space.set_data_addr(inner_dump_info.space_addr[i]);
+        task.mutable_space()->Add(std::move(space));
+      }
     }
   }
 }
@@ -1063,8 +1072,9 @@ void DataDumper::InitAicpuDumpTask(const InnerDumpInfo &dump_info, toolkit::aicp
   task.mutable_op()->set_op_name(op_desc->GetName());
   task.mutable_op()->set_op_type(op_desc->GetType());
   bool is_fftsplus_task = false;
-  if (op_desc->HasAttr("current_context_id") ||
-      (AttrUtils::GetBool(op_desc, "_is_fftsplus_task", is_fftsplus_task) && is_fftsplus_task)) {
+  if ((op_desc->HasAttr("current_context_id") ||
+      (AttrUtils::GetBool(op_desc, "_is_fftsplus_task", is_fftsplus_task) && is_fftsplus_task))
+      && dump_info.task_type != RT_MODEL_TASK_PREPROCESS_KERNEL) {
     task.set_task_type(toolkit::aicpu::dump::Task::FFTSPLUS);
     task.set_context_id(dump_info.context_id);
     GELOGD("op[%s] set task type[FFTSPLUS], context id[%u]", op_desc->GetName().c_str(), dump_info.context_id);
@@ -1087,6 +1097,12 @@ Status DataDumper::BuildTaskInfo(toolkit::aicpu::dump::OpMappingInfo &op_mapping
     InitAicpuDumpTask(op_iter, task);
 
     Status ret;
+    if (op_iter.task_type == RT_MODEL_TASK_PREPROCESS_KERNEL) {
+      DumpWorkspace(op_iter, task, op_iter.op);
+      op_mapping_info.mutable_task()->Add(std::move(task));
+      GELOGD("DumpWorkspace for op[%s], task_type is RT_MODEL_TASK_PREPROCESS_KERNEL", op_iter.op->GetName().c_str());
+      continue;
+    }
     if (dump_properties_.GetDumpMode() == kDumpOutput) {
       ret = BuildTaskInfoForDumpOutput(op_mapping_info, op_iter, task);
       if (ret != SUCCESS) {

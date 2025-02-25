@@ -108,12 +108,20 @@ ge::graphStatus AicpuResourceManager::LoadConstantFoldingLib() {
   run_cpu_kernel_ = reinterpret_cast<uint32_t (*)(void *)>(mmDlsym(so_handle_, "RunHostCpuKernel"));
   GE_ASSERT_NOTNULL(run_cpu_kernel_);
 
+  aicpu_host_find_func_ = reinterpret_cast<AicpuHostProcFunc (*)(std::string)>(mmDlsym(so_handle_,
+                          "AicpuHostFindFunc"));
+  GE_ASSERT_NOTNULL(aicpu_host_find_func_);
+
   GELOGI("Lib: %s has been opened", lib_path.c_str());
   return ge::GRAPH_SUCCESS;
 }
 
 std::function<uint32_t(void *)> AicpuResourceManager::GetRunCpuKernel() const {
   return run_cpu_kernel_;
+}
+
+std::function<AicpuHostProcFunc(std::string)> AicpuResourceManager::GetAicpuHostFindFunc() const {
+  return aicpu_host_find_func_;
 }
 
 ge::graphStatus AicpuResourceManager::CheckOrCreateHandle(const std::string &op_name, const rtStream_t stream,

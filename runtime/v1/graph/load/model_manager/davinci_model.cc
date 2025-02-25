@@ -5326,8 +5326,11 @@ void DavinciModel::SaveDfxInfo(const uint32_t op_idx, const domi::TaskDef &task_
     const bool call_dump = (OpNeedDump(op_desc) || OpNeedDumpOnWatcherModel(op_desc->GetName())) &&
       task_info.CallSaveDumpInfo();
     if (call_dump || is_op_debug_reg_) {
+      const auto task_type = static_cast<rtModelTaskType_t>(task_def.type());
+      GELOGI("Start to SaveDumpTask for op[%s], task_type[%u]", op_desc->GetName().c_str(),
+             static_cast<uint32_t>(task_type));
       SaveDumpTask({task_info.GetTaskID(), task_info.GetStreamId(), 0U, 0U}, op_desc, task_info.GetDumpArgs(),
-                   {}, task_info.GetCustToRelevantOffset());
+                   {}, task_info.GetCustToRelevantOffset(), task_type);
     }
   }
 
@@ -5341,7 +5344,11 @@ void DavinciModel::SaveDfxInfo(const uint32_t op_idx, const domi::TaskDef &task_
   }
 
   if (OpNeedPrint(op_desc)) {
-    SavePrintDumpTask({task_info.GetTaskID(), task_info.GetStreamId(), 0U, 0U}, op_desc, task_info.GetDumpArgs(), {});
+    const auto task_type = static_cast<rtModelTaskType_t>(task_def.type());
+    GELOGI("Start to SavePrintDumpTask for op[%s], task_type[%u]", op_desc->GetName().c_str(),
+           static_cast<uint32_t>(task_type));
+    SavePrintDumpTask({task_info.GetTaskID(), task_info.GetStreamId(), 0U, 0U}, op_desc, task_info.GetDumpArgs(), {},
+                      task_type);
     SavePrintWorkInfo(op_desc);
   }
 

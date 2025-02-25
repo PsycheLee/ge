@@ -65,6 +65,7 @@ constexpr const char *kShardSuspendGraph = "_shard_suspend_graph";
 constexpr const char_t *kAttrNameInvokedModelFusionInputs = "_invoked_model_fusion_inputs";
 constexpr const char *ATTR_NAME_DATA_FLOW_SUB_DATA_FLOW_DEPLOY_INFOS = "_sub_data_flow_deploy_infos";
 constexpr const char *kDeployInfoFilePrefix = "deploy_info_file;";
+constexpr const char_t *ATTR_NAME_DATA_FLOW_DATA_FLOW_SCOPE = "_dflow_data_flow_scope";
 std::string GetInputStr(const std::map<int32_t, std::string> &inputs_info) {
   std::stringstream ss;
   for (const auto &info : inputs_info) {
@@ -424,7 +425,6 @@ Status FlowModelBuilder::MergeInvokedModel(const FlowModelPtr &flow_model, const
   for (auto &invoked_submodel_iter : invoked_submodels) {
     auto &invoked_submodel = invoked_submodel_iter.second;
     GE_CHECK_NOTNULL(invoked_submodel);
-    (void)AttrUtils::SetBool(invoked_submodel->GetRootGraph(), ATTR_NAME_DATA_FLOW_UDF_INVOKED_NN, true);
     (void)AttrUtils::SetBool(invoked_submodel->GetRootGraph(), kAttrNameInvokedByBuiltIn, invoked_by_built_in);
     GE_CHK_STATUS_RET(flow_model->AddSubModel(invoked_submodel, invoked_submodel->GetModelType()),
                       "Failed to add invoked sub model[%s] to root model", invoked_submodel->GetModelName().c_str());
@@ -724,7 +724,7 @@ Status FlowModelBuilder::PostOfDataFlowSubGraphsBuild(const DataFlowGraph &data_
   return result;
 }
 
-Status FlowModelBuilder::GetAllInvokedDataFlowDeployInfos(const DataFlowGraph &data_flow_graph,
+Status FlowModelBuilder::FindInvokesAndGetSubDataFlowDeployInfos(const DataFlowGraph &data_flow_graph,
            std::map<std::string, DataFlowGraphParam> &deploy_infos) {
   for (const auto &graph_pair : data_flow_graph.GetAllSubgraphs()) {
     const auto &graph = graph_pair.second;
@@ -735,6 +735,7 @@ Status FlowModelBuilder::GetAllInvokedDataFlowDeployInfos(const DataFlowGraph &d
     bool is_data_flow_graph = false;
     (void)AttrUtils::GetBool(graph, dflow::ATTR_NAME_IS_DATA_FLOW_GRAPH, is_data_flow_graph);
     if (!is_data_flow_graph) {
+      (void)AttrUtils::SetBool(graph, ATTR_NAME_DATA_FLOW_UDF_INVOKED_NN, true);
       continue;
     }
 
@@ -767,7 +768,7 @@ Status FlowModelBuilder::BuildDataFlowSubGraphs(const DataFlowGraph &data_flow_g
   const std::string graph_key = FlowModelCache::GetGraphKeyFromContext();
   size_t i = 0U;
   std::map<std::string, DataFlowGraphParam> invoked_deploy_infos;
-  GetAllInvokedDataFlowDeployInfos(data_flow_graph, invoked_deploy_infos);
+  FindInvokesAndGetSubDataFlowDeployInfos(data_flow_graph, invoked_deploy_infos);
   // use default 16 multi thread
   uint32_t thread_num = data_flow_graph.IsRootDataFlow() ? 16U : 1U;
   ThreadPool thread_pool("ge_hetc_bld", thread_num);
@@ -779,6 +780,7 @@ Status FlowModelBuilder::BuildDataFlowSubGraphs(const DataFlowGraph &data_flow_g
       const std::string graph_name = graph->GetName();
       std::string pne_id = PNE_ID_NPU;
       (void)AttrUtils::GetStr(graph, ATTR_NAME_PROCESS_NODE_ENGINE_ID, pne_id);
+      (void)AttrUtils::SetStr(graph, ATTR_NAME_DATA_FLOW_DATA_FLOW_SCOPE, data_flow_graph.GetDataFlowScope());
       GE_TIMESTAMP_START(BuildDataFlowSubGraph);
       FlowModelCache sub_flow_model_cache;
       GE_CHK_STATUS_RET(sub_flow_model_cache.InitSubmodelCache(graph, cache_dir, graph_key),

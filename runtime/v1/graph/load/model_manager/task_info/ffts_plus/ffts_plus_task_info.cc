@@ -559,7 +559,8 @@ void FftsPlusTaskInfo::PostProcess(const domi::TaskDef &task_def) {
     davinci_model_->SaveFftsExceptionDumpInfo(ctx_def, op_desc, *this, std::make_pair(dump_args, args_size),
                                               ffts_flus_args_helper_->GetCustToRelevantOffset());
     davinci_model_->SaveFftsDfxInfo(ctx_def, op_desc, *this);
-    SavePrintOrDumpTask(op_desc, ctx_def, dump_args);
+    const auto task_type = static_cast<rtModelTaskType_t>(task_def.type());
+    SavePrintOrDumpTask(op_desc, ctx_def, dump_args, task_type);
     GELOGD("ffts dump, ctx id:%u, ctx type:%u, op index:%u, op name:%s, task id:%u, stream id:%u, args_size:[%zu]",
            context_id, ctx_type, ctx_def.op_index(), op_name.c_str(), task_id_, stream_id_, args_size);
   }
@@ -568,7 +569,7 @@ void FftsPlusTaskInfo::PostProcess(const domi::TaskDef &task_def) {
 }
 
 void FftsPlusTaskInfo::SavePrintOrDumpTask(const OpDescPtr &op_desc, const domi::FftsPlusCtxDef &ctx_def,
-                                           const uintptr_t &dump_args) {
+                                           const uintptr_t &dump_args, const rtModelTaskType_t task_type) {
   bool need_dump = OpNeedDump(op_desc);
   bool need_print = davinci_model_->OpNeedPrint(op_desc);
   if (!need_dump && !need_print) {
@@ -607,12 +608,12 @@ void FftsPlusTaskInfo::SavePrintOrDumpTask(const OpDescPtr &op_desc, const domi:
 
     if (need_dump) {
       davinci_model_->SaveDumpTask({task_id_, stream_id_, context_id, static_cast<uint32_t>(slice_idx)}, op_desc,
-          arg_addr, first_level_address_info, ffts_flus_args_helper_->GetCustToRelevantOffset());
+          arg_addr, first_level_address_info, ffts_flus_args_helper_->GetCustToRelevantOffset(), task_type);
     }
 
     if (need_print) {
       davinci_model_->SavePrintDumpTask({task_id_, stream_id_, context_id, static_cast<uint32_t>(slice_idx)}, op_desc,
-          arg_addr, first_level_address_info);
+          arg_addr, first_level_address_info, task_type);
       davinci_model_->SavePrintWorkInfo(op_desc);
     }
 

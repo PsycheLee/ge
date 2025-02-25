@@ -163,6 +163,7 @@ class KernelTaskInfo : public TaskInfo {
 
   Status InitTVMContext(const domi::KernelContext &context);
 
+  bool SetHasMemoryLog();
   Status InitAicpuTaskExtInfo(const std::string &ext_info);
   Status UpdateExtraInfo(const hybrid::AicpuExtInfoHandler &ext_handle);
 
@@ -267,7 +268,7 @@ class KernelTaskInfo : public TaskInfo {
   std::string so_name_;
   std::string kernel_name_;
   ccKernelType kernel_type_{ccKernelType::CCE_AI_CORE};
-  bool has_memory_log = false;
+  bool has_memory_log_ = false;
   uint32_t dump_flag_{RT_KERNEL_DEFAULT};
   void *dump_args_{nullptr};
   OpDescPtr op_desc_;   // Clear after distribute.

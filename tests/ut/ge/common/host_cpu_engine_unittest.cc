@@ -132,27 +132,6 @@ TEST_F(UTEST_host_cpu_engine, LoadLib) {
   EXPECT_NE(instance.LoadLib(path), SUCCESS);
 }
 
-TEST_F(UTEST_host_cpu_engine, LoadLibs) {
-  auto &instance = HostCpuEngine::GetInstance();
-  std::vector<std::string> lib_paths;
-  lib_paths.push_back("/tmp");
-  EXPECT_NE(instance.LoadLibs(lib_paths), SUCCESS);
-}
-
-TEST_F(UTEST_host_cpu_engine, IsSoFile) {
-  auto &instance = HostCpuEngine::GetInstance();
-  std::string filename = "/tmp/engine.so";
-  EXPECT_NE(instance.IsSoFile(filename), SUCCESS);
-}
-
-TEST_F(UTEST_host_cpu_engine, ListSoFiles) {
-  auto &instance = HostCpuEngine::GetInstance();
-  std::string base_dir = "/tmp";
-  std::vector<std::string> names;
-  EXPECT_EQ(instance.ListSoFiles(base_dir, names), SUCCESS);
-}
-
-
 TEST_F(UTEST_host_cpu_engine, PrepareInputs) {
   auto &instance = HostCpuEngine::GetInstance();
   auto op_desc = std::make_shared<OpDesc>("name", "type");

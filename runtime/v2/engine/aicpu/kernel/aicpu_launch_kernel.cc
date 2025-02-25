@@ -302,6 +302,19 @@ ge::graphStatus AicpuHostCompute(KernelContext *context) {
 }
 REGISTER_KERNEL(AicpuHostCompute).RunFunc(AicpuHostCompute);
 
+ge::graphStatus AicpuHostExecFunc(KernelContext *context) {
+  const auto input_size = context->GetInputNum();
+  // func取输入的最后一个，因为前面输入个数不固定。
+  const auto aicpu_host_execute_addr = context->GetInputPointer<void *>(input_size - 1);
+  GE_ASSERT_NOTNULL(aicpu_host_execute_addr);
+  AicpuHostProcFunc aicpu_host_execute_func = *(AicpuHostProcFunc *)aicpu_host_execute_addr;
+  GE_ASSERT_NOTNULL(aicpu_host_execute_func);
+  GE_ASSERT_SUCCESS(aicpu_host_execute_func(context));
+  return ge::GRAPH_SUCCESS;
+}
+
+REGISTER_KERNEL(AicpuHostExecFunc).RunFunc(AicpuHostExecFunc);
+
 ge::graphStatus CalcBlockDim(KernelContext *context) {
   auto block_dim_index = context->GetInputValue<int32_t>(0U);
   auto input_shape = context->GetInputPointer<Shape>(1U);

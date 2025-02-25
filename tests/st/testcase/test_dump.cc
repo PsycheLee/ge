@@ -246,6 +246,52 @@ TEST_F(DumpTest, LoadDumpInfo_success) {
   data_dumper.ReLoadDumpInfo();
 }
 
+TEST_F(DumpTest, LoadDumpInfoForPreprocessTask_success) {
+  RuntimeParam rts_param;
+  DataDumper data_dumper(&rts_param);
+  data_dumper.SetModelName("test1");
+  data_dumper.SetModelId(233);
+  std::shared_ptr<OpDesc> op_desc(new OpDesc());
+  op_desc->AddOutputDesc("test1", GeTensorDesc());
+  data_dumper.SaveDumpTask({0, 0, 0, 0}, op_desc, 0, {}, {}, RT_MODEL_TASK_PREPROCESS_KERNEL);
+  string dump_mode = "output";
+  data_dumper.is_op_debug_ = true;
+  data_dumper.dump_properties_.SetDumpMode(dump_mode);
+  EXPECT_EQ(data_dumper.LoadDumpInfo(), SUCCESS);
+  data_dumper.ReLoadDumpInfo();
+  data_dumper.UnloadDumpInfo();
+  data_dumper.ReLoadDumpInfo();
+}
+
+TEST_F(DumpTest, DumpWorkspaceForPreprocessTask_success) {
+  RuntimeParam rts_param;
+  DataDumper data_dumper(&rts_param);
+  data_dumper.SetModelName("test");
+  data_dumper.SetModelId(2333);
+  data_dumper.is_op_debug_ = true;
+
+  toolkit::aicpu::dump::Task task;
+  auto op_desc = std::make_shared<ge::OpDesc>("conv", "conv");
+  op_desc->SetStreamId(0);
+  op_desc->SetId(0);
+  op_desc->SetWorkspace({});
+  op_desc->SetWorkspaceBytes(vector<int64_t>{32});
+  op_desc->SetInputOffset({100, 200});
+  op_desc->SetOutputOffset({100, 200});
+
+  std::vector<int64_t> tvm_workspace_memory_type = {ge::AicpuWorkSpaceType::CUST_LOG};
+  ge::AttrUtils::SetListInt(op_desc, ATTR_NAME_AICPU_WORKSPACE_TYPE, tvm_workspace_memory_type);
+
+  DataDumper::InnerDumpInfo inner_dump_info;
+  inner_dump_info.op = op_desc;
+  (void)data_dumper.DumpOutputWithTask(inner_dump_info, task);
+  data_dumper.SaveDumpTask({0, 0, 0, 0}, op_desc, 0, {}, {}, RT_MODEL_TASK_PREPROCESS_KERNEL);
+  std::vector<uint64_t> space_addr = {23333U};
+  data_dumper.SetWorkSpaceAddr(op_desc, space_addr);
+  EXPECT_EQ(data_dumper.LoadDumpInfo(), SUCCESS);
+  data_dumper.UnloadDumpInfo();
+}
+
 TEST_F(DumpTest, LoadDumpInfo_fail) {
   ComputeGraphPtr graph = make_shared<ComputeGraph>("default");
   RuntimeParam rts_param;

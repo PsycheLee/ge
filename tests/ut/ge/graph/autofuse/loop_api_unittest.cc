@@ -1,0 +1,542 @@
+
+/* Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ * ===================================================================================================================*/
+#include "eager_style_graph_builder/compliant_op_desc_builder.h"
+#include "graph/ascend_ir/ascend_ir.h"
+#include "graph/debug/ge_op_types.h"
+#include "graph/attribute_group/attr_group_symbolic_desc.h"
+#include "graph/debug/ge_attr_define.h"
+#include "eager_style_graph_builder/all_ops_cpp.h"
+#include "eager_style_graph_builder/esb_graph.h"
+#include "graph/utils/graph_utils_ex.h"
+
+#include "compiler/graph/optimize/autofuse/lowering/loop_api.h"
+
+#include <gtest/gtest.h>
+using namespace std;
+using namespace testing;
+
+namespace ge {
+
+class LoopApiUT : public testing::Test {
+ public:
+ protected:
+  void SetUp() override {
+    es_graph_ = std::unique_ptr<es::Graph>(new es::Graph("Hi Lowering graph"));
+  }
+  void TearDown() override {}
+  std::unique_ptr<es::Graph> es_graph_;
+};
+
+TEST_F(LoopApiUT, SimpleLogAddExp) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
+    data0.SetSymbolShape({"s0", "s1", "s2"});
+    data1.SetSymbolShape({"s0", "s1", "s2"});
+    auto log_add_exp = es::LogAddExp(data0, data1);
+    log_add_exp.SetSymbolShape({"s0", "s1", "s2"});
+    es_graph_->SetOutput(log_add_exp, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto log_add_exp = cg->FindNode("LogAddExp_0");
+  ASSERT_NE(log_add_exp, nullptr);
+
+  auto box0 = loop::Load(log_add_exp->GetInDataAnchor(0));
+  auto box1 = loop::Load(log_add_exp->GetInDataAnchor(1));
+  auto log_box = loop::Log(box0);
+  auto add_box = loop::Add(log_box, box1);
+  auto exp_box = loop::Exp(add_box);
+  auto result_box = loop::Store(log_add_exp->GetOutDataAnchor(0), exp_box);
+
+  EXPECT_EQ(log_box.Readable(),
+            "tmp0 = ops.Load(\"data0:0\")\n"
+            "tmp1 = ops.Log(tmp0)\n");
+
+  EXPECT_EQ(result_box.Readable(),
+            "tmp0 = ops.Load(\"data0:0\")\n"
+            "tmp1 = ops.Load(\"data1:0\")\n"
+            "tmp2 = ops.Log(tmp0)\n"
+            "tmp3 = ops.Add(tmp2, tmp1)\n"
+            "tmp4 = ops.Exp(tmp3)\n"
+            "tmp5 = ops.Store(\"LogAddExp_0:0\", tmp4)\n");
+}
+
+TEST_F(LoopApiUT, MultiUseOfSingleOut) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s0", "s1", "s2"});
+    auto exp0 = es::Exp(data0);
+    exp0.SetSymbolShape({"s0", "s1", "s2"});
+    auto exp1 = es::Exp(data0);
+    exp1.SetSymbolShape({"s0", "s1", "s2"});
+    es_graph_->SetOutput(exp0, 0);
+    es_graph_->SetOutput(exp1, 1);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto exp0 = cg->FindNode("Exp_0");
+  ASSERT_NE(exp0, nullptr);
+  auto exp1 = cg->FindNode("Exp_1");
+  ASSERT_NE(exp1, nullptr);
+
+  auto box0 = loop::Load(exp0->GetInDataAnchor(0));
+  auto exp_box0 = loop::Exp(box0);
+  auto result_box0 = loop::Store(exp0->GetOutDataAnchor(0), exp_box0);
+
+  auto box1 = loop::Load(exp1->GetInDataAnchor(0));
+  auto exp_box1 = loop::Exp(box1);
+  auto result_box1 = loop::Store(exp1->GetOutDataAnchor(0), exp_box1);
+
+  EXPECT_EQ(result_box0.Readable(),
+            "tmp0 = ops.Load(\"data0:0\")\n"
+            "tmp1 = ops.Exp(tmp0)\n"
+            "tmp2 = ops.Store(\"Exp_0:0\", tmp1)\n");
+  EXPECT_EQ(result_box1.Readable(),
+            "tmp0 = ops.Load(\"data0:0\")\n"
+            "tmp1 = ops.Exp(tmp0)\n"
+            "tmp2 = ops.Store(\"Exp_1:0\", tmp1)\n");
+}
+
+TEST_F(LoopApiUT, LoopWithScalar) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s0", "s1", "s2"});
+    auto reciprocal = es::Reciprocal(data0);
+    reciprocal.SetSymbolShape({"s0", "s1", "s2"});
+    es_graph_->SetOutput(reciprocal, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto reciprocal = cg->FindNode("Reciprocal_0");
+  ASSERT_NE(reciprocal, nullptr);
+
+  auto box = loop::Load(reciprocal->GetInDataAnchor(0));
+  auto div_box = loop::Div(box, loop::Scalar("1.0", ge::DT_FLOAT));
+  auto result_box = loop::Store(reciprocal->GetOutDataAnchor(0), div_box);
+
+  EXPECT_EQ(result_box.Readable(),
+            "tmp0 = ops.Load(\"data0:0\")\n"
+            "tmp1 = ops.Scalar(\"DT_FLOAT(1.0)\")\n"
+            "tmp2 = ops.Div(tmp0, tmp1)\n"
+            "tmp3 = ops.Store(\"Reciprocal_0:0\", tmp2)\n");
+}
+
+TEST_F(LoopApiUT, MultiUseOfSingleOutButNoSymShape) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s0", "s1", "s2"});
+    auto exp0 = es::Exp(data0);
+    auto exp1 = es::Exp(data0);
+    es_graph_->SetOutput(exp0, 0);
+    es_graph_->SetOutput(exp1, 1);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto exp0 = cg->FindNode("Exp_0");
+  ASSERT_NE(exp0, nullptr);
+  auto exp1 = cg->FindNode("Exp_1");
+  ASSERT_NE(exp1, nullptr);
+
+  auto box0 = loop::Load(exp0->GetInDataAnchor(0));
+  auto exp_box0 = loop::Exp(box0);
+  auto result_box0 = loop::Store(exp0->GetOutDataAnchor(0), exp_box0);
+
+  auto box1 = loop::Load(exp1->GetInDataAnchor(0));
+  auto exp_box1 = loop::Exp(box1);
+  auto result_box1 = loop::Store(exp1->GetOutDataAnchor(0), exp_box1);
+
+  EXPECT_EQ(result_box0.Readable(), "ops.ExternKernel.Exp(\"Exp_0:0\")");
+  EXPECT_EQ(result_box1.Readable(), "ops.ExternKernel.Exp(\"Exp_1:0\")");
+}
+
+TEST_F(LoopApiUT, BroadcastWithNoRealBroadcast) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s0", "s1", "s2"});
+    auto broadcast = es::BroadcastToD(data0, {});  // Just stub here
+    broadcast.SetSymbolShape({"s0", "s1", "s2"});
+    es_graph_->SetOutput(broadcast, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto broadcast = cg->FindNode("BroadcastToD_0");
+  ASSERT_NE(broadcast, nullptr);
+
+  auto box = loop::Load(broadcast->GetInDataAnchor(0));
+
+  std::vector<Expression> src_dims = {Symbol(2), Symbol(3), Symbol(4)};
+  auto broadcast_box0 = loop::Broadcast(box, src_dims, src_dims);
+
+  std::vector<loop::BroadcastOp::DimKind> status = {
+      loop::BroadcastOp::DimKind::kNormal, loop::BroadcastOp::DimKind::kNormal, loop::BroadcastOp::DimKind::kNormal};
+  auto broadcast_box1 = loop::Broadcast(box, status);
+
+  EXPECT_EQ(broadcast_box0.Readable(), "tmp0 = ops.Load(\"data0:0\")\n");
+  EXPECT_EQ(broadcast_box1.Readable(), "tmp0 = ops.Load(\"data0:0\")\n");
+}
+
+TEST_F(LoopApiUT, BroadcastWithOnlyBroadcast) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"1", "s1", "s2"});
+    auto broadcast = es::BroadcastToD(data0, {});  // Just stub here
+    broadcast.SetSymbolShape({"s0", "s1", "s2"});
+    es_graph_->SetOutput(broadcast, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto broadcast = cg->FindNode("BroadcastToD_0");
+  ASSERT_NE(broadcast, nullptr);
+
+  auto box = loop::Load(broadcast->GetInDataAnchor(0));
+
+  std::vector<Expression> src_dims = {Symbol(1), Symbol(3), Symbol(4)};
+  std::vector<Expression> dst_dims = {Symbol(2), Symbol(3), Symbol(4)};
+  auto broadcast_box0 = loop::Broadcast(box, src_dims, dst_dims);
+
+  std::vector<loop::BroadcastOp::DimKind> status = {
+      loop::BroadcastOp::DimKind::kBroadcast, loop::BroadcastOp::DimKind::kNormal, loop::BroadcastOp::DimKind::kNormal};
+  auto broadcast_box1 = loop::Broadcast(box, status);
+
+  EXPECT_EQ(broadcast_box0.Readable(),
+            "tmp0 = ops.Load(\"data0:0\")\n"
+            "tmp1 = ops.Broadcast(tmp0, \"[1, d1, d2]->[d0, d1, d2]\")\n");
+  EXPECT_EQ(broadcast_box1.Readable(),
+            "tmp0 = ops.Load(\"data0:0\")\n"
+            "tmp1 = ops.Broadcast(tmp0, \"[1, d1, d2]->[d0, d1, d2]\")\n");
+}
+
+TEST_F(LoopApiUT, BroadcastWithNewAxis) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s1", "s2"});
+    auto broadcast = es::BroadcastToD(data0, {});  // Just stub here
+    broadcast.SetSymbolShape({"s0", "s1", "s2"});
+    es_graph_->SetOutput(broadcast, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto broadcast = cg->FindNode("BroadcastToD_0");
+  ASSERT_NE(broadcast, nullptr);
+
+  auto box = loop::Load(broadcast->GetInDataAnchor(0));
+
+  std::vector<Expression> src_dims = {Symbol(3), Symbol(4)};
+  std::vector<Expression> dst_dims = {Symbol(2), Symbol(3), Symbol(4)};
+  auto broadcast_box0 = loop::Broadcast(box, src_dims, dst_dims);
+
+  std::vector<loop::BroadcastOp::DimKind> status = {
+      loop::BroadcastOp::DimKind::kNewAxis, loop::BroadcastOp::DimKind::kNormal, loop::BroadcastOp::DimKind::kNormal};
+  auto broadcast_box1 = loop::Broadcast(box, status);
+
+  EXPECT_EQ(broadcast_box0.Readable(),
+            "tmp0 = ops.Load(\"data0:0\")\n"
+            "tmp1 = ops.Broadcast(tmp0, \"[d1, d2]->[d0, d1, d2]\")\n");
+  EXPECT_EQ(broadcast_box1.Readable(),
+            "tmp0 = ops.Load(\"data0:0\")\n"
+            "tmp1 = ops.Broadcast(tmp0, \"[d1, d2]->[d0, d1, d2]\")\n");
+}
+
+TEST_F(LoopApiUT, BroadcastWithAllKind) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s1", "1"});
+    auto broadcast = es::BroadcastToD(data0, {});  // Just stub here
+    broadcast.SetSymbolShape({"s0", "s1", "s2"});
+    es_graph_->SetOutput(broadcast, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto broadcast = cg->FindNode("BroadcastToD_0");
+  ASSERT_NE(broadcast, nullptr);
+
+  auto box = loop::Load(broadcast->GetInDataAnchor(0));
+
+  std::vector<Expression> src_dims = {Symbol(3), Symbol(1)};
+  std::vector<Expression> dst_dims = {Symbol(2), Symbol(3), Symbol(4)};
+  auto broadcast_box0 = loop::Broadcast(box, src_dims, dst_dims);
+
+  std::vector<loop::BroadcastOp::DimKind> status = {loop::BroadcastOp::DimKind::kNewAxis,
+                                                    loop::BroadcastOp::DimKind::kNormal,
+                                                    loop::BroadcastOp::DimKind::kBroadcast};
+  auto broadcast_box1 = loop::Broadcast(box, status);
+
+  EXPECT_EQ(broadcast_box0.Readable(),
+            "tmp0 = ops.Load(\"data0:0\")\n"
+            "tmp1 = ops.Broadcast(tmp0, \"[d1, 1]->[d0, d1, d2]\")\n");
+  EXPECT_EQ(broadcast_box1.Readable(),
+            "tmp0 = ops.Load(\"data0:0\")\n"
+            "tmp1 = ops.Broadcast(tmp0, \"[d1, 1]->[d0, d1, d2]\")\n");
+}
+
+TEST_F(LoopApiUT, BroadcastWithInvalid) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s0", "s1", "s2"});
+    auto broadcast = es::BroadcastToD(data0, {});  // Just stub here
+    broadcast.SetSymbolShape({"s0", "s1", "s2"});
+    es_graph_->SetOutput(broadcast, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto broadcast = cg->FindNode("BroadcastToD_0");
+  ASSERT_NE(broadcast, nullptr);
+
+  auto box = loop::Load(broadcast->GetInDataAnchor(0));
+
+  std::vector<Expression> src_dims = {Symbol(3), Symbol(3)};
+  std::vector<Expression> dst_dims = {Symbol(2), Symbol(3), Symbol(4)};
+  EXPECT_TRUE(!loop::Broadcast(box, src_dims, dst_dims).IsValid());
+
+  src_dims = {Symbol(3), Symbol(3)};
+  dst_dims = {Symbol(2)};
+  EXPECT_TRUE(!loop::Broadcast(box, src_dims, dst_dims).IsValid());
+
+  src_dims = {Symbol(3), Symbol(3)};
+  dst_dims = {Symbol(3), Symbol(4)};
+  EXPECT_TRUE(!loop::Broadcast(box, src_dims, dst_dims).IsValid());
+}
+
+TEST_F(LoopApiUT, CallWithInvalidLoopVar) {
+  auto var = loop::LoopVar();
+  EXPECT_FALSE(loop::Add(var, var).IsValid());
+  EXPECT_FALSE(loop::Log(var).IsValid());
+  EXPECT_FALSE(loop::Div(var, var).IsValid());
+  EXPECT_FALSE(loop::Exp(var).IsValid());
+  EXPECT_FALSE(loop::Broadcast(var, {}).IsValid());
+}
+
+TEST_F(LoopApiUT, StoreTwice) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s0", "s1", "s2"});
+    auto abs = es::Exp(data0);
+    abs.SetSymbolShape({"s0", "s1", "s2"});
+    es_graph_->SetOutput(abs, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto abs = cg->FindNode("Exp_0");
+  ASSERT_NE(abs, nullptr);
+
+  auto box0 = loop::Load(abs->GetInDataAnchor(0));
+  auto exp_box = loop::Exp(box0);
+  auto result_box0 = loop::Store(abs->GetOutDataAnchor(0), exp_box);
+  auto result_box1 = loop::Store(abs->GetOutDataAnchor(0), exp_box);
+
+  EXPECT_TRUE(!result_box0.IsExternKernel());
+  EXPECT_TRUE(!result_box1.IsExternKernel());
+}
+
+TEST_F(LoopApiUT, StoreReductionKeepDim) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s0", "s1", "s2"});
+    auto reduce = es::ReduceSumD(data0, {1}, true);
+    reduce.SetSymbolShape({"s0", "1", "s2"});
+    es_graph_->SetOutput(reduce, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto reduce = cg->FindNode("ReduceSumD_0");
+  ASSERT_NE(reduce, nullptr);
+
+  auto box0 = loop::Load(reduce->GetInDataAnchor(0));
+  std::vector<Expression> src_dims = {Symbol("s1"), Symbol("s2"), Symbol("s3")};
+  auto reduce_box = loop::StoreReduction(loop::ReduceType::kSum, reduce->GetOutDataAnchor(0), box0, src_dims, {1});
+
+  EXPECT_TRUE(!reduce_box.IsExternKernel());
+  EXPECT_EQ(reduce_box.Readable(),
+            "tmp0 = ops.Load(\"data0:0\")\n"
+            "tmp1 = ops.StoreReduction(\"ReduceSumD_0:0\", ops.Sum(tmp0, \"[d0, d1, d2]->[d0, 1, d2]\"))\n");
+}
+
+TEST_F(LoopApiUT, StoreReductionNotKeepDim) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s0", "s1", "s2"});
+    auto reduce = es::ReduceSumD(data0, {1}, false);
+    reduce.SetSymbolShape({"s0", "s2"});
+    es_graph_->SetOutput(reduce, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto reduce = cg->FindNode("ReduceSumD_0");
+  ASSERT_NE(reduce, nullptr);
+
+  auto box0 = loop::Load(reduce->GetInDataAnchor(0));
+  std::vector<Expression> src_dims = {Symbol("s1"), Symbol("s2"), Symbol("s3")};
+  auto reduce_box = loop::StoreReduction(loop::ReduceType::kSum, reduce->GetOutDataAnchor(0), box0, src_dims, {1});
+
+  EXPECT_TRUE(!reduce_box.IsExternKernel());
+  EXPECT_EQ(reduce_box.Readable(),
+            "tmp0 = ops.Load(\"data0:0\")\n"
+            "tmp1 = ops.StoreReduction(\"ReduceSumD_0:0\", ops.Sum(tmp0, \"[d0, d1, d2]->[d0, d2]\"))\n");
+}
+
+TEST_F(LoopApiUT, StoreReductionDimEndNotKeepDim) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s0", "s1", "s2"});
+    auto reduce = es::ReduceSumD(data0, {2}, false);
+    reduce.SetSymbolShape({"s0", "s1"});
+    es_graph_->SetOutput(reduce, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto reduce = cg->FindNode("ReduceSumD_0");
+  ASSERT_NE(reduce, nullptr);
+
+  auto box0 = loop::Load(reduce->GetInDataAnchor(0));
+  std::vector<Expression> src_dims = {Symbol("s1"), Symbol("s2"), Symbol("s3")};
+  auto reduce_box = loop::StoreReduction(loop::ReduceType::kSum, reduce->GetOutDataAnchor(0), box0, src_dims, {2});
+
+  EXPECT_TRUE(!reduce_box.IsExternKernel());
+  EXPECT_EQ(reduce_box.Readable(),
+            "tmp0 = ops.Load(\"data0:0\")\n"
+            "tmp1 = ops.StoreReduction(\"ReduceSumD_0:0\", ops.Sum(tmp0, \"[d0, d1, d2]->[d0, d1]\"))\n");
+}
+
+TEST_F(LoopApiUT, StoreReductionDimBeginNotKeepDim) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s0", "s1", "s2"});
+    auto reduce = es::ReduceSumD(data0, {0}, false);
+    reduce.SetSymbolShape({"s1", "s2"});
+    es_graph_->SetOutput(reduce, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto reduce = cg->FindNode("ReduceSumD_0");
+  ASSERT_NE(reduce, nullptr);
+
+  auto box0 = loop::Load(reduce->GetInDataAnchor(0));
+  std::vector<Expression> src_dims = {Symbol("s1"), Symbol("s2"), Symbol("s3")};
+  auto reduce_box = loop::StoreReduction(loop::ReduceType::kSum, reduce->GetOutDataAnchor(0), box0, src_dims, {0});
+
+  EXPECT_TRUE(!reduce_box.IsExternKernel());
+  EXPECT_EQ(reduce_box.Readable(),
+            "tmp0 = ops.Load(\"data0:0\")\n"
+            "tmp1 = ops.StoreReduction(\"ReduceSumD_0:0\", ops.Sum(tmp0, \"[d0, d1, d2]->[d1, d2]\"))\n");
+}
+
+TEST_F(LoopApiUT, StoreReduction2Dim) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s0", "s1", "s2"});
+    auto reduce = es::ReduceSumD(data0, {1, 2}, false);
+    reduce.SetSymbolShape({"s0"});
+    es_graph_->SetOutput(reduce, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto reduce = cg->FindNode("ReduceSumD_0");
+  ASSERT_NE(reduce, nullptr);
+
+  auto box0 = loop::Load(reduce->GetInDataAnchor(0));
+  std::vector<Expression> src_dims = {Symbol("s1"), Symbol("s2"), Symbol("s3")};
+  auto reduce_box = loop::StoreReduction(loop::ReduceType::kSum, reduce->GetOutDataAnchor(0), box0, src_dims, {1, 2});
+
+  EXPECT_TRUE(!reduce_box.IsExternKernel());
+  EXPECT_EQ(reduce_box.Readable(),
+            "tmp0 = ops.Load(\"data0:0\")\n"
+            "tmp1 = ops.StoreReduction(\"ReduceSumD_0:0\", ops.Sum(tmp0, \"[d0, d1, d2]->[d0]\"))\n");
+}
+
+TEST_F(LoopApiUT, StoreReduction2DimKeepDim) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s0", "s1", "s2"});
+    auto reduce = es::ReduceSumD(data0, {1, 2}, true);
+    reduce.SetSymbolShape({"s0", "1", "1"});
+    es_graph_->SetOutput(reduce, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto reduce = cg->FindNode("ReduceSumD_0");
+  ASSERT_NE(reduce, nullptr);
+
+  auto box0 = loop::Load(reduce->GetInDataAnchor(0));
+  std::vector<Expression> src_dims = {Symbol("s1"), Symbol("s2"), Symbol("s3")};
+  auto reduce_box = loop::StoreReduction(loop::ReduceType::kSum, reduce->GetOutDataAnchor(0), box0, src_dims, {1, 2});
+
+  EXPECT_TRUE(!reduce_box.IsExternKernel());
+  EXPECT_EQ(reduce_box.Readable(),
+            "tmp0 = ops.Load(\"data0:0\")\n"
+            "tmp1 = ops.StoreReduction(\"ReduceSumD_0:0\", ops.Sum(tmp0, \"[d0, d1, d2]->[d0, 1, 1]\"))\n");
+}
+
+TEST_F(LoopApiUT, StoreReductionAllDim) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s0", "s1", "s2"});
+    auto reduce = es::ReduceSumD(data0, {0, 1, 2}, false);
+    reduce.SetSymbolShape({});
+    es_graph_->SetOutput(reduce, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto reduce = cg->FindNode("ReduceSumD_0");
+  ASSERT_NE(reduce, nullptr);
+
+  auto box0 = loop::Load(reduce->GetInDataAnchor(0));
+  std::vector<Expression> src_dims = {Symbol("s1"), Symbol("s2"), Symbol("s3")};
+  auto reduce_box =
+      loop::StoreReduction(loop::ReduceType::kSum, reduce->GetOutDataAnchor(0), box0, src_dims, {0, 1, 2});
+
+  EXPECT_TRUE(!reduce_box.IsExternKernel());
+  EXPECT_EQ(reduce_box.Readable(),
+            "tmp0 = ops.Load(\"data0:0\")\n"
+            "tmp1 = ops.StoreReduction(\"ReduceSumD_0:0\", ops.Sum(tmp0, \"[d0, d1, d2]->[]\"))\n");
+}
+
+TEST_F(LoopApiUT, StoreReductionAllDimKeepDim) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s0", "s1", "s2"});
+    auto reduce = es::ReduceSumD(data0, {0, 1, 2}, false);
+    reduce.SetSymbolShape({"1", "1", "1"});
+    es_graph_->SetOutput(reduce, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto reduce = cg->FindNode("ReduceSumD_0");
+  ASSERT_NE(reduce, nullptr);
+
+  auto box0 = loop::Load(reduce->GetInDataAnchor(0));
+  std::vector<Expression> src_dims = {Symbol("s1"), Symbol("s2"), Symbol("s3")};
+  auto reduce_box =
+      loop::StoreReduction(loop::ReduceType::kSum, reduce->GetOutDataAnchor(0), box0, src_dims, {0, 1, 2});
+
+  EXPECT_TRUE(!reduce_box.IsExternKernel());
+  EXPECT_EQ(reduce_box.Readable(),
+            "tmp0 = ops.Load(\"data0:0\")\n"
+            "tmp1 = ops.StoreReduction(\"ReduceSumD_0:0\", ops.Sum(tmp0, \"[d0, d1, d2]->[1, 1, 1]\"))\n");
+}
+}  // namespace ge

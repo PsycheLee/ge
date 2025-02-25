@@ -40,38 +40,12 @@ void SetOpInfo(const ge::OpDescPtr &op_desc, Format format, DataType dt, std::in
   return;
 }
 
-uint32_t CreateSession(gert::KernelContext *context) {
-  return 0;
-}
-REGISTER_KERNEL(CreateSession).RunFunc(CreateSession);
-
-uint32_t DestroySession(gert::KernelContext *context) {
-  return 0;
-}
-REGISTER_KERNEL(DestroySession).RunFunc(DestroySession);
-
-uint32_t ClearContainer(gert::KernelContext *context) {
-  return 0;
-}
-REGISTER_KERNEL(ClearContainer).RunFunc(ClearContainer);
-
-KernelStatus StoreTensorInfoToSequence(gert::KernelContext *context) {
-  return 0;
-}
-REGISTER_KERNEL(StoreSplitTensorToSequence).RunFunc(StoreTensorInfoToSequence);
-
 ge::graphStatus InferShapeSplitToSequence(InferShapeContext *context) {
   auto output_shape = context->GetOutputShape(0);
   output_shape->SetDimNum(0);
   return ge::GRAPH_SUCCESS;
 }
 IMPL_OP(SplitToSequence).InferShape(InferShapeSplitToSequence);
-
-KernelStatus SequenceConstructCompute(gert::KernelContext *context) {
-  return 0;
-}
-
-REGISTER_KERNEL(SequenceConstructCompute).RunFunc(SequenceConstructCompute);
 
 ge::graphStatus InferShapeSequenceConstruct(InferShapeContext *context) {
   auto output_shape = context->GetOutputShape(0);
@@ -80,12 +54,6 @@ ge::graphStatus InferShapeSequenceConstruct(InferShapeContext *context) {
 }
 IMPL_OP(SequenceConstruct).InferShape(InferShapeSequenceConstruct);
 
-KernelStatus SequenceEraseCompute(gert::KernelContext *context) {
-  return 0;
-}
-
-REGISTER_KERNEL(SequenceEraseCompute).RunFunc(SequenceEraseCompute);
-
 ge::graphStatus InferShapeSequenceErase(InferShapeContext *context) {
   auto output_shape = context->GetOutputShape(0);
   output_shape->SetDimNum(0);
@@ -93,43 +61,12 @@ ge::graphStatus InferShapeSequenceErase(InferShapeContext *context) {
 }
 IMPL_OP(SequenceErase).InferShape(InferShapeSequenceErase);
 
-KernelStatus SequenceInsertCompute(gert::KernelContext *context) {
-  return 0;
-}
-
-REGISTER_KERNEL(SequenceInsertCompute).RunFunc(SequenceInsertCompute);
-
 ge::graphStatus InferShapeSequenceInsert(InferShapeContext *context) {
   auto output_shape = context->GetOutputShape(0);
   output_shape->SetDimNum(0);
   return ge::GRAPH_SUCCESS;
 }
 IMPL_OP(SequenceInsert).InferShape(InferShapeSequenceInsert);
-
-KernelStatus SequenceAtDoCompute(KernelContext *context) {
-  std::cout << "SequenceAtDoCompute " << std::endl;
-  auto output_tensor = context->GetOutputPointer<gert::Tensor>(0);
-  output_tensor->MutableTensorData().SetPlacement(kOnHost);
-  return 0;
-}
-graphStatus CreateBuildTensorOutputsTest(const ge::FastNode *node, KernelContext *context) {
-  context->GetOutput(0)->SetWithDefaultDeleter(new gert::Tensor());
-  std::cout << "CreateBuildTensorOutputsTest " << std::endl;
-  return 0;
-}
-REGISTER_KERNEL(SequenceAtCompute).RunFunc(SequenceAtDoCompute).OutputsCreator(CreateBuildTensorOutputsTest);
-
-KernelStatus SequenceEmptyDoCompute(KernelContext *context) {
-  std::cout << "SequenceEmptyDoCompute " << std::endl;
-  return 0;
-}
-REGISTER_KERNEL(SequenceEmptyCompute).RunFunc(SequenceEmptyDoCompute);
-
-KernelStatus SequenceLengthDoCompute(KernelContext *context) {
-  std::cout << "SequenceLengthDoCompute " << std::endl;
-  return 0;
-}
-REGISTER_KERNEL(SequenceLengthCompute).RunFunc(SequenceLengthDoCompute);
 
 ge::graphStatus InferShapeSequenceAtCompute(InferShapeContext *context) {
   auto output_shape = context->GetOutputShape(0);

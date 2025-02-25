@@ -301,6 +301,7 @@ target_link_libraries(llm_engine_test
         -Wl,--no-as-needed)
 
 add_subdirectory(fast_runtime_v2)
+add_subdirectory(autofuse)
 
 include(CTest)
 enable_testing()

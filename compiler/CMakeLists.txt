@@ -13,6 +13,7 @@ add_subdirectory(local_engine)
 add_subdirectory(offline)
 add_subdirectory(pne/cpu)
 add_subdirectory(pne/udf)
+add_subdirectory(graph/optimize/autofuse)
 
 set(GRAPHENGINE_PROTO_LIST
     "${METADEF_DIR}/proto/om.proto"

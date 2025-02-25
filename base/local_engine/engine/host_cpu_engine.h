@@ -36,15 +36,11 @@ class HostCpuEngine {
  private:
   HostCpuEngine() = default;
 
-  Status LoadLibs(std::vector<std::string> &lib_paths);
-
   Status LoadLib(const std::string &lib_path);
 
+  ge::Status LoadOpsHostCpuNew();
+
   static Status GetEngineRealPath(std::string &path);
-
-  static Status ListSoFiles(const std::string &base_dir, std::vector<std::string> &names);
-
-  static bool IsSoFile(const std::string &file_name);
 
   static Status PrepareInputs(const ConstOpDescPtr &op_desc, const std::vector<ConstGeTensorPtr> &inputs,
                               std::map<std::string, const Tensor> &named_inputs);

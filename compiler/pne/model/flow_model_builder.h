@@ -174,7 +174,7 @@ class FlowModelBuilder {
   Status CacheSuspendInitNode(const GraphNodePtr &graph_node, FlowModelCache &flow_model_cache);
   Status CheckCacheGraphIoNodesWithGraphAdded(const ComputeGraphPtr &cached_graph,
                                               const ComputeGraphPtr &added_graph) const;
-  Status GetAllInvokedDataFlowDeployInfos(const DataFlowGraph &data_flow_graph,
+  Status FindInvokesAndGetSubDataFlowDeployInfos(const DataFlowGraph &data_flow_graph,
                                           std::map<std::string, DataFlowGraphParam> &deploy_infos);
   static Status CheckInvokedDataFlowDepth(uint32_t depth);
   bool is_flow_graph_ = false;
