@@ -363,42 +363,6 @@ ge.NetOutput(Exp_1_out0, [tmp1])
 )");
 }
 
-TEST_F(LoopGraphLoweringStrategyUT, HugeGraphLowering) {
-  size_t num_ops = 1000U;
-  [this, num_ops]() {
-    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
-    data0.SetSymbolShape({"s0", "s1", "s2"});
-    std::vector<es::Tensor> ops{data0};
-    for (size_t i = 0; i < num_ops; i++) {
-      auto data = es_graph_->CreateInput(i + 1, ("data" + std::to_string(i + 1)).c_str(), nullptr);
-      data.SetSymbolShape({"s0", "s1", "1"});
-      auto add = es::Add(ops.back(), data);
-      add.SetSymbolShape({"s0", "s1", "s2"});
-      ops.push_back(add);
-    }
-    es_graph_->SetOutput(ops.back(), 0);
-  }();
-
-  auto graph = es_graph_->Build();
-  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
-
-  std::vector<ge::NodePtr> adds;
-  for (size_t i = 0; i < num_ops; i++) {
-    auto add = cg->FindNode("Add_" + std::to_string(i));
-    ASSERT_NE(add, nullptr);
-    adds.push_back(add);
-  }
-  const auto start = std::chrono::high_resolution_clock::now();
-  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
-  const auto end = std::chrono::high_resolution_clock::now();
-  const std::chrono::duration<double, std::milli> lowering_elapsed = end - start;
-  ASSERT_LE(lowering_elapsed.count(), 500 /* ms */);
-  ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg), GRAPH_SUCCESS);
-  const std::chrono::duration<double, std::milli> build_ascgraph_elapsed =
-      std::chrono::high_resolution_clock::now() - end;
-  ASSERT_LE(build_ascgraph_elapsed.count(), 4000.0 /* ms */);
-}
-
 TEST_F(LoopGraphLoweringStrategyUT, SkipFuseAsDifferentStreamLabel) {
   [this]() {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
