@@ -48,6 +48,13 @@ Status AutoBufferFusionPassRunner::MatchEachPattern(const ge::ComputeGraph &grap
       FE_LOGD("The size[%zu] of fusion nodes is less than 2, no need to do buffer fusion.", fusion_nodes.size());
       continue;
     }
+
+    std::string reason_not_support;
+    if (!graph.IsSupportFuse(fusion_nodes, reason_not_support)) {
+      FE_LOGD("IsSupportFuse failed, reason is [%s].", reason_not_support.c_str());
+      continue;
+    }
+
     // sort node by node id
     TopoSortForFusionNodes(fusion_nodes);
     int64_t scope_id = SetFusionNodesScopeId(fusion_nodes);

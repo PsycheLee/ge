@@ -806,3 +806,31 @@ TEST_F(UB_FUSION_ST_AUTO_FUSION_PASS_RUNNER, get_fusion_nodes_map) {
   BaseBufferFusionPassRunner::GetFusionNodesMap(*graph, fusion_nodes_map);
   EXPECT_EQ(fusion_nodes_map.size(), 2);
 }
+
+TEST_F(UB_FUSION_ST_AUTO_FUSION_PASS_RUNNER, multiple_reduce_and_dataaccess_fusion_04) {
+  ComputeGraphPtr graph = std::make_shared<ge::ComputeGraph>("test");
+  BuildGraph_05(graph);
+  for (auto &node : graph->GetDirectNode()) {
+    if (node->GetName() == "relu1") {
+      (void)AttrUtils::SetStr(node->GetOpDesc(), "_user_stream_label", "usr1");
+    }
+    if (node->GetName() == "reduceMeanD1") {
+      (void)AttrUtils::SetStr(node->GetOpDesc(), "_user_stream_label", "usr2");
+    }
+    if (node->GetName() == "gather1") {
+      (void)AttrUtils::SetStr(node->GetOpDesc(), "_user_stream_label", "usr3");
+    }
+    if (node->GetName() == "relu2") {
+      (void)AttrUtils::SetStr(node->GetOpDesc(), "_user_stream_label", "usr4");
+    }
+  }
+  std::shared_ptr<FusionCycleDetector> cycle_detector;
+  FE_MAKE_SHARED(cycle_detector = std::make_shared<FusionCycleDetector>(),);
+  cycle_detector->Initialize(*graph);
+  auto create_fn = []() -> BufferFusionPassBase * { return new (std::nothrow) MultipleReduceAndDataaccessFusionPass1(); };
+  AutoBufferFusionPassRunner *test_pass = new (std::nothrow)
+      AutoBufferFusionPassRunner("test_pass", create_fn, cycle_detector, op_compiler_ptr_);
+  test_pass->Run(*graph);
+  sub_graph_optimizer_ptr_->BuildFusionGraph(*graph);
+}
+

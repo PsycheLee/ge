@@ -1485,6 +1485,33 @@ TEST_F(BufferFusionCycleDetectionSt, testcase_03_2) {
   EXPECT_EQ(total_node, 7);
 }
 
+TEST_F(BufferFusionCycleDetectionSt, testcase_03_3) {
+  ge::ComputeGraphPtr graph = std::make_shared<ge::ComputeGraph>("test");
+  cycle_detection::BuildGraph03_1(graph);
+  for (auto &node : graph->GetDirectNode()) {
+    if (node->GetName() == "conv") {
+      (void)ge::AttrUtils::SetStr(node->GetOpDesc(), "_user_stream_label", "usr1");
+    }
+    if (node->GetName() == "add") {
+      (void)ge::AttrUtils::SetStr(node->GetOpDesc(), "_user_stream_label", "usr2");
+    }
+  }
+
+  sub_graph_optimizer_ptr_->engine_name_ = fe::AI_CORE_NAME;
+
+  std::shared_ptr<FusionCycleDetector> cycle_detector;
+  FE_MAKE_SHARED(cycle_detector = std::make_shared<FusionCycleDetector>(),);
+  cycle_detector->Initialize(*graph);
+  BufferFusionOptimizerPtr buffer_fusion_optimizer = std::make_shared<BufferFusionOptimizer>();
+  buffer_fusion_optimizer->Initialize(*graph);
+
+  auto create_fn = []() -> BufferFusionPassBase * { return new (std::nothrow) Conv2dAddRelu6MulMulFusionPass3_2(); };
+  BufferFusionPassRunner *test_pass = new (std::nothrow)
+      BufferFusionPassRunner("test_pass", create_fn, cycle_detector, buffer_fusion_optimizer);
+  test_pass->Run(*graph);
+  sub_graph_optimizer_ptr_->BuildFusionGraph(*graph);
+}
+
 
 /* Contains final cycle.
  * There are some problems about matching multiple reference.

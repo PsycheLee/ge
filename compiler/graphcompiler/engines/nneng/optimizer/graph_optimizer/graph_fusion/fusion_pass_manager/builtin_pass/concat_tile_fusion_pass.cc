@@ -136,12 +136,12 @@ bool ConcatTileFusionPass::GetTileBroadcastDims(const ge::NodePtr &tile_node,
 
 bool ConcatTileFusionPass::CheckTileBroadcastDimsAndInputShape(const std::vector<int64_t> &input_shape,
                                                                const std::vector<int32_t> &tile_broadcast_dims) const {
-  FE_LOGD("Tile node broadcast_dims is [%s], concat_dims is [%d]", 
+  FE_LOGD("Tile node broadcast_dims is [%s], concat_dims is [%d]",
           fe::StringUtils::IntegerVecToString(tile_broadcast_dims).c_str(), concat_dim_);
   for (size_t i = 0; i < tile_broadcast_dims.size(); i++) {
     // tile_broad_dim 1: broadcast
     if (tile_broadcast_dims[i] != 1 && static_cast<int64_t>(i) == concat_dim_) {
-      FE_LOGW("Tile node broadcast_dim is equal concat_dim, could't be supported.");
+      FE_LOGW("Tile node broadcast_dim is equal concat_dim, couldn't be supported.");
       return false;
     }
   }
