@@ -968,7 +968,7 @@ Status FFTSPlusOpsKernelBuilder::GenerateExtTask(const ge::Node &node, ge::RunCo
   }
   bool reg_flag = false;
   FFTS_TIMECOST_START(GenerateOpExtTask);
-  if (fe::GenerateOpExtTask(node, task_defs, reg_flag) != SUCCESS) {
+  if (fe::GenerateOpExtTask(node, fe::CheckTilingSink(node), task_defs, reg_flag) != SUCCESS) {
     REPORT_FFTS_ERROR("[FFTSPlusOpsKernelBuilder][GenerateExtTask] Op[%s][%s] failed gen extra task.",
                     node.GetNamePtr(), node.GetTypePtr());
     return FAILED;
