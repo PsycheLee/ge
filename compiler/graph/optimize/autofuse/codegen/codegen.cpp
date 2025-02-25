@@ -17,11 +17,29 @@ Codegen::Codegen(const CodegenOptions &options)
 CodegenResult Codegen::Generate(const ascir::HintGraph &graph,
                                 const std::vector<ascir::ImplGraph>& impl_graphs) const {
   // fot UT/ST shape info stub
-  std::map<std::string, std::pair<int64_t,int64_t>> shape_info;
+  std::map<std::string, std::string> shape_info;
   return this->Generate(graph, shape_info, impl_graphs);
 }
 CodegenResult Codegen::Generate(const ascir::HintGraph &graph,
                                 const std::map<std::string, std::pair<int64_t,int64_t>> &shape_info,
+                                const std::vector<ascir::ImplGraph> &impl_graphs) const {
+  CodegenResult result;
+  auto hint_graph = ascir::utils::DebugHintGraphStr(graph);
+  LOG_PRINT("hint graph:\n%s", hint_graph.c_str());
+  for (auto impl : impl_graphs) {
+    auto impl_graph = ascir::utils::DebugImplGraphStr(impl);
+    LOG_PRINT("impl graph:\n%s", impl_graph.c_str());
+  }
+  result.proto = GenerateProto(graph);
+  result.kernel = GenerateKernel(graph, impl_graphs);
+  result.tiling_data = GenerateTilingData(graph, impl_graphs);
+  result.tiling = GenerateTiling(graph, impl_graphs, shape_info);
+
+  return result;
+}
+
+CodegenResult Codegen::Generate(const ascir::HintGraph &graph,
+                                const std::map<std::string, std::string> &shape_info,
                                 const std::vector<ascir::ImplGraph> &impl_graphs) const {
   CodegenResult result;
   auto hint_graph = ascir::utils::DebugHintGraphStr(graph);
@@ -57,6 +75,12 @@ std::string Codegen::GenerateTiling(const ascir::HintGraph &graph,
   return this->tiling_lib_.Generate(graph, impl_graphs, shape_info);
 }
 
+std::string Codegen::GenerateTiling(const ascir::HintGraph &graph,
+                                    const std::vector<ascir::ImplGraph> &impl_graphs,
+                                    const std::map<std::string, std::string> &shape_info) const {
+  return this->tiling_lib_.Generate(graph, impl_graphs, shape_info);
+}
+
 std::string Codegen::GenerateKernel(const ascir::HintGraph &graph, const std::vector<ascir::ImplGraph>& impl_graphs) const {
   std::stringstream ss;
 
@@ -72,5 +96,63 @@ std::string Codegen::GenerateKernel(const ascir::HintGraph &graph, const std::ve
       ss << kernel.GenKernelFuncByTilingKey(impl_graphs);
     }
   }
+  return ss.str();
+}
+
+std::string Codegen::GenGetKernelAndJson(const std::string& kernel_path, const std::string& json_path) const {
+  std::stringstream ss;
+  std::ifstream kernel_file(kernel_path, std::ios::binary | std::ios::ate);
+  if (!kernel_file.is_open()) {
+    ERROR_PRINT("kernel_path::%s open failed", kernel_path.c_str());
+    throw std::runtime_error("kernel_path::" + kernel_path + " open failed");
+  }
+
+  std::streamsize kernel_file_size = kernel_file.tellg();
+  kernel_file.seekg(0, std::ios::beg);
+  std::vector<uint8_t> kernel_data(kernel_file_size);
+  kernel_file.read(reinterpret_cast<char*>(kernel_data.data()), kernel_file_size);
+  kernel_file.close();
+
+  std::ifstream json_file(json_path, std::ios::binary | std::ios::ate);
+  if (!json_file.is_open()) {
+    ERROR_PRINT("json_path::%s open failed", json_path.c_str());
+    throw std::runtime_error("json_path::" + json_path + " open failed");
+  }
+
+  std::streamsize json_file_size = json_file.tellg();
+  json_file.seekg(0, std::ios::beg);
+  std::vector<uint8_t> json_data(json_file_size);
+  json_file.read(reinterpret_cast<char*>(json_data.data()), json_file_size);
+  json_file.close();
+
+  ss << "#include <cstdint>" << std::endl;
+  ss << "#include <vector>" << std::endl;
+  ss << "void GetKernelAndJson(uint8_t* kernel, uint32_t& kernel_len, uint8_t* json, uint32_t& json_len) {" << std::endl;
+  ss << "  std::vector<uint8_t> temp_kernel = {";
+  for (uint32_t i = 0; i < kernel_file_size; i++) {
+    if (i % 20 == 0) {
+      ss << std::endl << "    ";
+    }
+    ss << std::to_string(kernel_data[i]) << ", ";
+  }
+  ss << "};" << std::endl;
+  ss << "  for (uint32_t i = 0; i < " << std::to_string(kernel_file_size) << "; i++) {" << std::endl;
+  ss << "    kernel[i] = temp_kernel[i];" << std::endl;
+  ss << "  }" << std::endl;
+  ss << "  kernel_len = " << std::to_string(kernel_file_size) << ";" << std::endl;
+
+  ss << "  std::vector<uint8_t> temp_json = {";
+  for (uint32_t i = 0; i < json_file_size; i++) {
+    if (i % 20 == 0) {
+      ss << std::endl << "    ";
+    }
+    ss << std::to_string(json_data[i]) << ", ";
+  }
+  ss << "};" << std::endl;
+  ss << "  for (uint32_t i = 0; i < " << std::to_string(json_file_size) << "; i++) {" << std::endl;
+  ss << "    kernel[i] = temp_json[i];" << std::endl;
+  ss << "  }" << std::endl;
+  ss << "  json_len = " << std::to_string(json_file_size) << ";" << std::endl;
+  ss << "}";
   return ss.str();
 }

@@ -24,12 +24,18 @@ class Codegen {
   CodegenResult Generate(const ascir::HintGraph &graph,
                          const std::map<std::string, std::pair<int64_t,int64_t>> &shape_info,
                          const std::vector<ascir::ImplGraph>& impl_graphs) const;
+  CodegenResult Generate(const ascir::HintGraph &graph,
+                         const std::map<std::string, std::string> &shape_info,
+                         const std::vector<ascir::ImplGraph>& impl_graphs) const;
 
   std::string GenerateProto(const ascir::HintGraph& graph) const;
   std::string GenerateTilingData(const ascir::HintGraph& graph, const std::vector<ascir::ImplGraph>& impl_graphs) const;
   std::string GenerateTiling(const ascir::HintGraph &graph, const std::vector<ascir::ImplGraph> &impl_graphs,
                              const std::map<std::string, std::pair<int64_t,int64_t>> &shape_info) const;
+  std::string GenerateTiling(const ascir::HintGraph &graph, const std::vector<ascir::ImplGraph> &impl_graphs,
+                             const std::map<std::string, std::string> &shape_info) const;
   std::string GenerateKernel(const ascir::HintGraph &graph, const std::vector<ascir::ImplGraph> &impl_graphs) const;
+  std::string GenGetKernelAndJson(const std::string& kernel_path, const std::string& json_path) const;
 
  private:
   TilingLib tiling_lib_;
