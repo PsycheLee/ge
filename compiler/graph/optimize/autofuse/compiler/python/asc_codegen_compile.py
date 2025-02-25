@@ -77,7 +77,7 @@ def asc_codegen_compile(*args, **kwargs):
     * kernel_name: kernel name用于生成so名称
     """
 
-    def asc_codegen_compile_with_tmpdir(*args, temp_dir, **kwargs)
+    def asc_codegen_compile_with_tmpdir(*args, temp_dir, **kwargs):
         #反序列化graph和shape_info
         graph = ascir.utils.deserialize(type='asc_graph', obj=kwargs['fused_graph'])
         shape_info = ascir.utils.deserialize(type='shape_info', obj=kwargs['shape_info'])
@@ -102,7 +102,8 @@ def asc_codegen_compile(*args, **kwargs):
             temp_build_dir=kernel_build_dir, kernel_meta_dir=kernel_meta_dir, impl_mode=kwargs['impl_mode'])
         
         #编译host so
-        tiling_func_src, infershape_src, get_kernel_src = code_gen.host_code_generator(graph, impl_graphs, shape_info, kwargs['output_symbol_shape'], kernel_file, json_file)
+        tiling_func_src, infershape_src, get_kernel_src = code_gen.host_code_generator(graph, impl_graphs, shape_info,
+            kwargs['output_symbol_shape'], kernel_file, json_file)
         host_build_dir = os.path.join(temp_dir, "host")
         os.makedirs(host_build_dir, exist_ok=True)
         generate_file(host_build_dir, graph_name + "_tiling_data.h", tiling_data_src)
