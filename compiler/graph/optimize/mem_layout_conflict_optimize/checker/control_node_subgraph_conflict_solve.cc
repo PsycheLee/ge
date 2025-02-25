@@ -66,6 +66,11 @@ Status CtrlNodeConflict::SolveNodesConflict(const ComputeGraphPtr &graph,
   GE_ASSERT_NOTNULL(identity_node);
   size_t index = 0U;
   for (const auto &in_data_anchor : in_data_anchors) {
+    GE_ASSERT_NOTNULL(in_data_anchor);
+    GE_ASSERT_NOTNULL(in_data_anchor->GetPeerOutAnchor());
+    GE_ASSERT_NOTNULL(in_data_anchor->GetOwnerNode());
+    GE_ASSERT_NOTNULL(in_data_anchor->GetPeerOutAnchor()->GetOwnerNode());
+
     GELOGI("[MemConflict][INSERT][NODE] %s between %s->%s", identity_node->GetNamePtr(),
            in_data_anchor->GetPeerOutAnchor()->GetOwnerNode()->GetNamePtr(),
            in_data_anchor->GetOwnerNode()->GetNamePtr());
@@ -139,8 +144,9 @@ Status CtrlNodeConflict::InsertOutputIdentity(const ComputeGraphPtr &graph, cons
   auto append_before_anchor = in_data_anchors.back();
   GE_ASSERT_NOTNULL(append_before_anchor);
   auto append_before_node = append_before_anchor->GetOwnerNode();
+  GE_ASSERT_NOTNULL(append_before_node);
   auto identity_node = graph->InsertNode(append_before_node, identity_op);
-
+  GE_ASSERT_NOTNULL(identity_node);
   size_t index = 0U;
   for (const auto &in_data_anchor : in_data_anchors) {
     GELOGI("[MemConflict][INSERT][NODE] %s between %s->%s, index: %zu", identity_node->GetNamePtr(),
