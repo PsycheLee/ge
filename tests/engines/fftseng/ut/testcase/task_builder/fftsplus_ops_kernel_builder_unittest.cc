@@ -19,6 +19,7 @@
 #define protected public
 #include "common/aicore_util_attr_define.h"
 #include "common/sgt_slice_type.h"
+#include "common/fe_gentask_utils.h"
 #include "inc/ffts_log.h"
 #include "inc/ffts_error_codes.h"
 #include "inc/ffts_type.h"
@@ -3300,6 +3301,60 @@ TEST_F(FFTSPlusOpsKernelBuilderUTest, MIX_L2_GenerateTask_SUCCESS)
   REGISTER_NODE_EXT_GENTASK("mix_node", TestOpExtGenTaskFail);
   ret = ffts_plus_ops_kernel_builder_ptr->GenerateTask(*sub_node, context, tasks);
   EXPECT_EQ(fe::FAILED, ret);
+}
+
+TEST_F(FFTSPlusOpsKernelBuilderUTest, tiling_sink_gentask_for_ffts)
+{
+  RunContext context = CreateContext();
+  vector<domi::TaskDef> tasks;
+  auto builder = ut::ComputeGraphBuilder("test");
+  auto sub_node = builder.AddNode("mix_node", "mix_node", 1, 0);
+  (void)ge::AttrUtils::SetStr(sub_node->GetOpDesc(), ffts::ATTR_NAME_ALIAS_ENGINE_NAME, "ffts_plus");
+  FftsPlusCtxDefPtr ffts_plus_ctx_def = nullptr;
+  ffts_plus_ctx_def = std::make_shared<domi::FftsPlusCtxDef>();
+  domi::FftsPlusMixAicAivCtxDef *mix_l2_ctx = ffts_plus_ctx_def->mutable_mix_aic_aiv_ctx();
+  mix_l2_ctx->set_ns(1);
+  mix_l2_ctx->set_atm(1);
+  mix_l2_ctx->set_thread_dim(1);
+  mix_l2_ctx->set_tail_block_ratio_n(2);
+  mix_l2_ctx->set_non_tail_block_ratio_n(2);
+  mix_l2_ctx->add_task_addr(0x1114);
+  mix_l2_ctx->add_task_addr(0x1111);
+  mix_l2_ctx->add_task_addr(0x1112);
+  mix_l2_ctx->add_kernel_name("mix1");
+  mix_l2_ctx->add_kernel_name("mix2");
+  (void)sub_node->GetOpDesc()->SetExtAttr(kAttrAICoreCtxDef, ffts_plus_ctx_def);
+  ge::ComputeGraphPtr tmp_graph = std::make_shared<ge::ComputeGraph>("OpCompileGraph");
+  ge::OpDescPtr memset_op_desc_ptr =  make_shared<ge::OpDesc>("memset_node", fe::MEMSET_OP_TYPE);
+  ge::NodePtr memset_node = tmp_graph->AddNode(memset_op_desc_ptr, sub_node->GetOpDesc()->GetId());
+  sub_node->GetOpDesc()->SetExtAttr(fe::ATTR_NAME_MEMSET_NODE, memset_node);
+  (void) ge::AttrUtils::SetInt(sub_node->GetOpDesc(), kModeInArgsFirstField, 1);
+  ffts_plus_ops_kernel_builder_ptr->schecule_policy_pass_ = ScheculePolicyPassStub2;
+  (void)ge::AttrUtils::SetBool(sub_node->GetOpDesc(), kFFTSPlusInDynamic, true);
+
+  REGISTER_NODE_EXT_GENTASK("mix_node", TestOpExtGenTask);
+
+  Status ret = ffts_plus_ops_kernel_builder_ptr->GenerateTask(*sub_node, context, tasks);
+  EXPECT_EQ(fe::SUCCESS, ret);
+  EXPECT_EQ(tasks.size(), 2);
+  domi::TaskDef &task_def = tasks.at(0U);
+  domi::FftsPlusTaskDef *ffts_plus_task_def = task_def.mutable_ffts_plus_task();
+  uint64_t gen_ctx_num = ffts_plus_task_def->ffts_plus_ctx_size();
+  EXPECT_EQ(gen_ctx_num, 2);
+
+  task_def.set_type(RT_MODEL_TASK_FFTS_PLUS_TASK);
+  domi::KernelDefWithHandle *kernel_def = task_def.mutable_kernel_with_handle();
+  kernel_def->set_args_size(66);
+  string args(66, '1');
+  kernel_def->set_args(args.data(), 66);
+  domi::KernelContext *kernel_context = kernel_def->mutable_context();
+  kernel_context->set_op_index(1);
+  kernel_context->set_args_format("{i0}{i_instance0}{i_desc1}{o0}{o_instance0}{ws0}{t_ffts.non_tail}");
+  gert::ExeResGenerationCtxBuilder exe_ctx_builder;
+  auto res_ptr_holder = exe_ctx_builder.CreateOpExeContext(*sub_node);
+  auto op_exe_res_ctx = reinterpret_cast<gert::ExeResGenerationContext *>(res_ptr_holder->context_);
+  fe::ParamDef param;
+  ret = fe::GenerateTaskForSinkOp(op_exe_res_ctx, param, tasks);
 }
 
 ge::graphStatus GenTaskKernelFuncFail(const gert::ExeResGenerationContext *context,

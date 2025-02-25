@@ -2110,3 +2110,26 @@ TEST_F(UB_FUSION_UT_AUTO_FUSION, two_add_fuse_fail) {
 //   AutomaticBufferFusion::NodeSet unable_to_fuse;
 //   EXPECT_EQ(ret, unable_to_fuse);
 // }
+
+TEST_F(UB_FUSION_UT_AUTO_FUSION, three_add_fuse_fail) {
+  ComputeGraphPtr graph = std::make_shared<ge::ComputeGraph>("test");
+  BuildGraph_06(graph);
+  for (auto &node : graph->GetDirectNode()) {
+    if (node->GetName() == "add1") {
+      (void)ge::AttrUtils::SetStr(node->GetOpDesc(), "_user_stream_label", "usr1");
+    }
+    if (node->GetName() == "add2") {
+      (void)ge::AttrUtils::SetStr(node->GetOpDesc(), "_user_stream_label", "usr2");
+    }
+    if (node->GetName() == "add3") {
+      (void)ge::AttrUtils::SetStr(node->GetOpDesc(), "_user_stream_label", "usr3");
+    }
+  }
+
+  sub_graph_optimizer_ptr_->engine_name_ = fe::AI_CORE_NAME;
+  // find sub-graphs that match UB fusion pattern
+  auto_buffer_fusion_ptr_->Run(*graph);
+
+  // create fused Graph, and merge matched sub-graphs into fusion ops
+  sub_graph_optimizer_ptr_->BuildFusionGraph(*graph);
+}

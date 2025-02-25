@@ -1194,6 +1194,8 @@ Status DynamicShapePartitioner::JudgeUnknownShapeForTilingDependNode(const NodeP
   GE_ASSERT_SUCCESS(IsSupportTilingSink(ddi, is_support));
   if (is_support) {
     GELOGI("Node: %s is tilingDependent support tiling sink", node->GetName().c_str());
+    // 为FE标记此算子，gentask阶段走框架的tiling下沉逻辑
+    (void)ge::AttrUtils::SetBool(node->GetOpDesc(), "_tiling_sink_op", true);
     is_dynamic = false;
   } else {
     GELOGI("Mark node[%s,%s] force unknown as dynamic tilingDependent", node->GetNamePtr(), node->GetTypePtr());

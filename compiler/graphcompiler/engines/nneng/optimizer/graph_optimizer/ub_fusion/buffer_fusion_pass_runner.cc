@@ -1074,6 +1074,12 @@ Status BufferFusionPassRunner::MatchEachPattern(const ge::ComputeGraph &graph, B
       continue;
     }
 
+    std::string reason_not_support;
+    if (!graph.IsSupportFuse(fusion_nodes, reason_not_support)) {
+      FE_LOGD("IsSupportFuse failed, reason is [%s].", reason_not_support.c_str());
+      continue;
+    }
+
     TopoSortForFusionNodes(fusion_nodes);
     int64_t scope_id = SetFusionNodesScopeId(fusion_nodes);
     match_nodes_map.emplace(scope_id, fusion_nodes);

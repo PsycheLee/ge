@@ -414,7 +414,7 @@ bool HeavyFormatSelector::IsHeavyFormatConsistentWithOriFormat(const ge::GeTenso
     return false;
   }
   if (current_tensor->GetOriginFormat() == ge::FORMAT_ND) {
-    if (heavy_format == ge::FORMAT_FRACTAL_Z &&
+    if ((heavy_format == ge::FORMAT_FRACTAL_Z || heavy_format == ge::FORMAT_FRACTAL_Z_3D) &&
         current_tensor->GetOriginShape().GetDimNum() > MINIMUM_NZ_SHAPE_DIM_NUM) {
       FE_LOGD("Node[%s, %s] ori format ND is inconsistent with heavy format FZ when shape dim is bigger than 2.",
               op_desc_ptr->GetNamePtr(), op_desc_ptr->GetTypePtr());
