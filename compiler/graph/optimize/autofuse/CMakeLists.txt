@@ -8,8 +8,8 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 set(CMAKE_CXX_STANDARD 17)
 add_compile_options(-D_GLIBCXX_USE_CXX11_ABI=0)
 
-set(ASCEND_ROOT $ENV{ASCEND_CUSTOM_PATH}) # e.g. /usr/local/Ascend/ascend-toolkit/latest
-set(ASCEND_OPENSDK $ENV{ASCEND_CUSTOM_PATH}/opensdk/opensdk) # e.g. /usr/local/Ascend/latest/opensdk/opensdk
+set(ASCEND_ROOT ${ASCEND_INSTALL_PATH}) # e.g. /usr/local/Ascend/ascend-toolkit/latest
+set(ASCEND_OPENSDK ${ASCEND_ROOT}/opensdk/opensdk) # e.g. /usr/local/Ascend/latest/opensdk/opensdk
 set(CMAKE_FIND_ROOT_PATH
     ${ASCEND_OPENSDK}/cmake
     ${ASCEND_OPENSDK}/gtest
@@ -56,7 +56,7 @@ if (NOT DEFINED CMAKE_PREFIX_PATH)
 endif()
 
 
-link_directories($ENV{ASCEND_CUSTOM_PATH}/lib64)
+link_directories(${ASCEND_ROOT}/lib64)
 #message("INCLUDE_PATH:${ASCEND_INSTALL_PATH}/${CMAKE_SYSTEM_PROCESSOR}-linux/include")
 #include_directories(${ASCEND_INSTALL_PATH}/${CMAKE_SYSTEM_PROCESSOR}-linux/include)
 include_directories(${METADEF_DIR}/inc/external)
@@ -71,7 +71,7 @@ include_directories(${CODE_ROOT_DIR}/common)
 include_directories(${CODE_ROOT_DIR}/ascir/meta)
 include_directories(${CODE_ROOT_DIR}/att)
 include_directories(${CODE_ROOT_DIR}/inc)
-include_directories($ENV{ASCEND_CUSTOM_PATH}/include)
+include_directories(${ASCEND_ROOT}/include)
 
 find_package(Python3 REQUIRED COMPONENTS Interpreter Development)
 find_package(nlohmann_json REQUIRED)
