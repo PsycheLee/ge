@@ -1,8 +1,9 @@
 
 file(GLOB_RECURSE AUTO_FUSE_TEST_SRCS CONFIGURE_DEPENDS "*.cc")
+file(GLOB_RECURSE AUTO_FUSE_SRCS CONFIGURE_DEPENDS "${AIR_CODE_DIR}/compiler/graph/optimize/autofuse/*.cc")
 
 add_executable(ut_libautofusion_autofuse
-        ${AUTO_FUSE_TEST_SRCS})
+        ${AUTO_FUSE_TEST_SRCS} ${AUTO_FUSE_SRCS})
 
 set_target_properties(ut_libautofusion_autofuse PROPERTIES CXX_STANDARD 17)
 
@@ -35,9 +36,6 @@ target_link_libraries(ut_libautofusion_autofuse PRIVATE
         ge_common_base
         ge_graph_dsl
         metadef_headers
-        -Wl,--whole-archive
-        autofusion
-        -Wl,--no-whole-archive
         GTest::gtest
         GTest::gtest_main
         GTest::gmock

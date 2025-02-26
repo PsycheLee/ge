@@ -263,6 +263,7 @@ if ((CMAKE_BUILD_TYPE MATCHES GCOV) OR ENABLE_GE_DT)
                                             ut_libge_multiparts_utest
                                             ut_libge_others_utest
                                             ut_libge_distinct_load_utest
+                                            ut_libautofusion_autofuse
                                             ut_libge_kernel_utest
                                             ut_libge_label_maker_utest
                                             ut_libge_common_utest

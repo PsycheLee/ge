@@ -59,13 +59,13 @@ graphStatus LowerPointwise(const NodePtr &node,
                            const std::function<loop::LoopVar(const std::vector<loop::LoopVar> &)> &kernel);
 graphStatus LowerReduction(const NodePtr &node, loop::ReduceType reduce_type);
 
-#define REGISTER_LOWERING(T)                          \
-  graphStatus Lowering##T(const NodePtr &node);       \
-  const static bool kLowering##T##Registered = []() { \
-    LoweringManager::Register(#T, Lowering##T);       \
-    return true;                                      \
-  }();                                                \
-  graphStatus Lowering##T(const NodePtr &node)
+#define REGISTER_LOWERING(T)                           \
+  static graphStatus Lowering##T(const NodePtr &node); \
+  const static bool kLowering##T##Registered = []() {  \
+    LoweringManager::Register(#T, Lowering##T);        \
+    return true;                                       \
+  }();                                                 \
+  static graphStatus Lowering##T(const NodePtr &node)
 
 #define REGISTER_POINTWISE_LOWER(OP, LOOP_OP)                                                          \
   REGISTER_LOWERING(OP) {                                                                              \
