@@ -302,6 +302,11 @@ Status InnerSession::AddGraph(uint32_t graph_id, const Graph &graph,
                               const std::map<std::string, std::string> &options) {
   std::lock_guard<std::mutex> lock(resource_mutex_);
 
+  for (const auto &item : options) {
+    GELOGI("GE option: %s, value: %s, innerSession:%lu, graphid: %u.", item.first.c_str(), item.second.c_str(),
+           session_id_, graph_id);
+  }
+
   auto iter = options.find("ge.autoTuneMode");
   if ((iter != options.end()) && (!iter->second.empty())) {
     REPORT_INNER_ERROR(
