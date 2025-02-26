@@ -111,6 +111,7 @@ target_link_libraries(dvpp_engine_utest PRIVATE
     ascend_protobuf
     register
     c_sec
+    mmpa
     json
     -Wl,--no-as-needed
     slog
