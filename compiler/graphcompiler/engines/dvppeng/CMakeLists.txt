@@ -96,9 +96,10 @@ target_link_libraries(dvpp_engine PRIVATE
     error_manager
     graph
     register
-#    graph_base
     platform
     ascend_protobuf
+    c_sec
+    mmpa
     -Wl,--as-needed
     -lrt
     -ldl

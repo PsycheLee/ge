@@ -609,9 +609,36 @@ REGISTER_POINTWISE_LOWER(Log, loop::Log);
 REGISTER_POINTWISE_LOWER(Div, loop::Div);
 REGISTER_POINTWISE_LOWER(Exp, loop::Exp);
 REGISTER_POINTWISE_LOWER(Abs, loop::Abs);
+REGISTER_POINTWISE_LOWER(Mul, loop::Mul);
+REGISTER_POINTWISE_LOWER(IsNan, loop::IsNan);
+REGISTER_POINTWISE_LOWER(Rsqrt, loop::Rsqrt);
+REGISTER_POINTWISE_LOWER(Sigmoid, loop::Sigmoid);
+REGISTER_POINTWISE_LOWER(Sign, loop::Sign);
+REGISTER_POINTWISE_LOWER(Select, loop::Where);
+REGISTER_POINTWISE_LOWER(LogicalAnd, loop::LogicalAnd);
+REGISTER_POINTWISE_LOWER(LogicalOr, loop::LogicalOr);
+REGISTER_POINTWISE_LOWER(LessEqual, loop::LessEqual);
+REGISTER_POINTWISE_LOWER(LogicalNot, loop::LogicalNot);
+REGISTER_POINTWISE_LOWER(Neg, loop::Neg);
+REGISTER_POINTWISE_LOWER(Sqrt, loop::Sqrt);
+REGISTER_POINTWISE_LOWER(Sub, loop::Sub);
+REGISTER_POINTWISE_LOWER(RealDiv, loop::TrueDiv);
+REGISTER_POINTWISE_LOWER(Equal, loop::EQ);
+REGISTER_POINTWISE_LOWER(NotEqual, loop::NE);
+REGISTER_POINTWISE_LOWER(Greater, loop::GT);
+REGISTER_POINTWISE_LOWER(Maximum, loop::Maximum);
+REGISTER_POINTWISE_LOWER(Minimum, loop::Minimum);
+REGISTER_POINTWISE_LOWER(Relu, loop::Relu);
+REGISTER_POINTWISE_LOWER(Tanh, loop::Tanh);
 
 REGISTER_REDUCTION_LOWER(ReduceSum, loop::ReduceType::kSum);
 REGISTER_REDUCTION_LOWER(ReduceSumD, loop::ReduceType::kSum);
+REGISTER_REDUCTION_LOWER(ReduceMean, loop::ReduceType::kMean);
+REGISTER_REDUCTION_LOWER(ReduceMeanD, loop::ReduceType::kMean);
+REGISTER_REDUCTION_LOWER(ReduceMax, loop::ReduceType::kMax);
+REGISTER_REDUCTION_LOWER(ReduceMaxD, loop::ReduceType::kMax);
+REGISTER_REDUCTION_LOWER(ReduceMin, loop::ReduceType::kMin);
+REGISTER_REDUCTION_LOWER(ReduceMinD, loop::ReduceType::kMin);
 
 REGISTER_LOWERING(ConcatD) {
   std::vector<InDataAnchorPtr> inputs;
@@ -623,6 +650,79 @@ REGISTER_LOWERING(ConcatD) {
   size_t concat_dim = 0U;
   GE_ASSERT(AttrUtils::GetInt(node->GetOpDesc(), "concat_dim", concat_dim));
   loop::StoreConcat(node->GetOutDataAnchor(0), inputs, 0);
+  return GRAPH_SUCCESS;
+}
+
+REGISTER_LOWERING(BiasAdd) {                                                                              \
+  std::vector<Expression> dims;
+  auto src = node->GetInDataAnchor(0)->GetPeerOutAnchor();
+  GE_ASSERT_NOTNULL(src);
+  GE_WARN_ASSERT(loop::GetBufferShape(src, dims) == GRAPH_SUCCESS);
+  std::string data_format;
+  GE_ASSERT(AttrUtils::GetStr(node->GetOpDesc(), "data_format", data_format));
+
+  int32_t offset = -1;
+  if (data_format == "NHWC") {
+    offset = dims.size() - 3;
+  } else if (data_format == "NCHW") {
+    offset = dims.size() - 1;
+  } else {
+    GELOGI("biasAdd data format can only be NHCW or NCHW.");
+    return GRAPH_FAILED;
+  }
+
+  std::vector <loop::BroadcastOp::DimKind> status;
+  status.resize(dims.size(), loop::BroadcastOp::DimKind::kNewAxis);
+  status[offset] = loop::BroadcastOp::DimKind::kNormal;
+  std::vector <loop::LoopVar> vars = {loop::Load(node->GetInDataAnchor(0)),
+                                      loop::Broadcast(loop::Load(node->GetInDataAnchor(1)), status)};
+  auto out_anchor = node->GetOutDataAnchor(0);
+  GE_ASSERT_NOTNULL(out_anchor);
+  (void) loop::Store(out_anchor, loop::Add(vars));
+  return GRAPH_SUCCESS;
+}
+
+REGISTER_LOWERING(ZerosLike) {
+  auto src = node->GetInDataAnchor(0)->GetPeerOutAnchor();
+  GE_ASSERT_NOTNULL(src);
+  auto desc = src->GetOwnerNode()->GetOpDesc()->GetOutputDescPtr(src->GetIdx());
+  GE_ASSERT_NOTNULL(desc);
+  auto dtype = desc->GetDataType();
+  std::vector<Expression> dims;
+  GE_WARN_ASSERT(loop::GetBufferShape(src, dims) == GRAPH_SUCCESS);
+
+  loop::LoopVar scalar_var = loop::Scalar("0", dtype);
+  std::vector <loop::BroadcastOp::DimKind> status(dims.size(), loop::BroadcastOp::DimKind::kNewAxis);
+  status.resize(dims.size(), loop::BroadcastOp::DimKind::kNewAxis);
+  (void) loop::Store(node->GetOutDataAnchor(0), loop::Broadcast(scalar_var, status));
+  return GRAPH_SUCCESS;
+}
+
+REGISTER_LOWERING(AddN) {
+  loop::Index broadcasted;
+  std::vector<loop::Index> indices;
+  for (auto &in_anchor : node->GetAllInDataAnchors()) {
+    auto src = in_anchor->GetPeerOutAnchor();
+    GE_ASSERT_NOTNULL(src);
+    auto desc = src->GetOwnerNode()->GetOpDesc()->GetOutputDescPtr(src->GetIdx());
+    GE_ASSERT_NOTNULL(desc);
+    auto sym_attr = desc->GetAttrsGroup<SymbolicDescAttr>();
+    GE_WARN_ASSERT(sym_attr != nullptr, "No symbolic desc attr for node %s", node->GetName().c_str());
+    indices.emplace_back(sym_attr->symbolic_tensor.GetOriginSymbolShape().GetDims());
+  }
+  GE_ASSERT_GRAPH_SUCCESS(Broadcast(indices, broadcasted));
+
+  auto sum = loop::Broadcast(loop::Load(node->GetInDataAnchor(0)), indices[0], broadcasted);
+  for (size_t i = 1U; i < node->GetAllInDataAnchorsSize(); i++) {
+    sum = loop::Add(sum, loop::Broadcast(loop::Load(node->GetInDataAnchor(static_cast<int32_t>(i))), indices[i], broadcasted));
+  }
+  loop::Store(node->GetOutDataAnchor(0), sum);
+  return GRAPH_SUCCESS;
+}
+
+REGISTER_LOWERING(Square) {
+  auto x = loop::Load(node->GetInDataAnchor(0));
+  loop::Store(node->GetOutDataAnchor(0), loop::Mul(x, x));
   return GRAPH_SUCCESS;
 }
 }  // namespace ge

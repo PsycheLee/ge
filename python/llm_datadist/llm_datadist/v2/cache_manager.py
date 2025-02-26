@@ -160,12 +160,13 @@ class CacheManager(object):
         raise_if_true(dst.is_blocks_cache, 'param check failed, dst cache can not be blocks cache.')
         raise_if_false(size == -1 or size > 0,
                        '[copy_cache] param check failed, size ({0}) is invalid, should be = -1 or > 0', size)
+        user_param = (dst.cache_id, src.cache_id, dst_batch_index, src_batch_index, offset, size, req_id, [])
+        log.info('[copy_cache] start, param = %s', user_param)
         if req_id is not None:
             check_uint64("req_id", req_id)
         else:
             req_id = _INVALID_ID
         param = (dst.cache_id, src.cache_id, dst_batch_index, src_batch_index, offset, size, req_id, [])
-        log.info('[copy_cache] start, param = %s', param)
         ret = self._llm_datadist.copy_cache_v2(param)
         handle_llm_status(ret, '[copy_cache]', param)
         log.info('[copy_cache] success')

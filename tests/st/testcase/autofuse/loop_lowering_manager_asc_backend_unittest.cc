@@ -750,4 +750,142 @@ tmp5.attr = {axis = [0, 1, 2], repeats = [s0, s1, 5], strides = [(5 * s1), 5, 1]
 ascir.Output(Output_0, [tmp5])
 )");
 }
+
+TEST_F(LoopLoweringToAscBackendUT, BiasAddLowering) {
+  [this]() {
+     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+     auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
+     data0.SetSymbolShape({"s0", "s1", "s2"});
+     data1.SetSymbolShape({"s0"});
+     auto bias_add = es::BiasAdd(data0, data1);
+     bias_add.SetSymbolShape({"s0", "s1", "s2"});
+     es_graph_->SetOutput(bias_add, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto bias_add = cg->FindFirstNodeMatchType("BiasAdd");
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  loop::KernelBox asc_kernel = ge::loop::GetKernelBox(bias_add->GetOutDataAnchor(0));
+  auto asc_graph = asc_kernel.Realize<loop::AscOverrides>("graph");
+  ASSERT_NE(asc_graph, nullptr);
+  EXPECT_EQ(ReadableAscGraph(asc_graph->Graph()), R"(AscGraph(graph, axis=[0:s0, 1:s1, 2:s2])
+tmp0 = ascir.Data(Data_0, [])
+tmp0.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
+tmp1 = ascir.Load(Load_0, [tmp0])
+tmp1.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
+tmp2 = ascir.Data(Data_1, [])
+tmp2.attr = {axis = [0, 1, 2], repeats = [s0, 1, 1], strides = [1, 0, 0]}
+tmp3 = ascir.Load(Load_1, [tmp2])
+tmp3.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
+tmp4 = ascir.Add(Add_0, [tmp1, tmp3])
+tmp5 = ascir.Store(Store_0, [tmp4])
+tmp5.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
+ascir.Output(Output_0, [tmp5])
+)");
+}
+
+TEST_F(LoopLoweringToAscBackendUT, ZerosLikeLowering) {
+  [this]() {
+     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+     auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
+     data0.SetSymbolShape({"s0", "s1", "s2"});
+     data1.SetSymbolShape({"s0"});
+     auto bias_add = es::BiasAdd(data0, data1);
+     bias_add.SetSymbolShape({"s0", "s1", "s2"});
+     auto zeroslike = es::ZerosLike(bias_add);
+     zeroslike.SetSymbolShape({"s0", "s1", "s2"});
+     es_graph_->SetOutput(zeroslike, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto zeros_like = cg->FindFirstNodeMatchType("ZerosLike");
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  loop::KernelBox asc_kernel = ge::loop::GetKernelBox(zeros_like->GetOutDataAnchor(0));
+  auto asc_graph = asc_kernel.Realize<loop::AscOverrides>("graph");
+  ASSERT_NE(asc_graph, nullptr);
+  EXPECT_EQ(ReadableAscGraph(asc_graph->Graph()), R"(AscGraph(graph, axis=[0:s0, 1:s1, 2:s2])
+tmp0 = ascir.Scalar(Scalar_0, [])
+tmp1 = ascir.Store(Store_0, [tmp0])
+tmp1.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
+ascir.Output(Output_0, [tmp1])
+)");
+}
+
+TEST_F(LoopLoweringToAscBackendUT, SimpleAddN) {
+  [this]() {
+    std::vector<es::Tensor> datas = {};
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"1"});
+    datas.emplace_back(data0);
+    auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
+    data1.SetSymbolShape({"1", "s1", "s0"});
+    datas.emplace_back(data1);
+    auto data2 = es_graph_->CreateInput(2, "data2", nullptr);
+    data2.SetSymbolShape({"s2", "1", "1"});
+    datas.emplace_back(data2);
+    auto addN = es::AddN(datas, datas.size());
+    addN.SetSymbolShape({"s2", "s1", "s0"});
+    es_graph_->SetOutput(addN, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto addN = cg->FindFirstNodeMatchType("AddN");
+  addN->GetOpDesc()->SetType("AddN");
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  loop::KernelBox asc_kernel = ge::loop::GetKernelBox(addN->GetOutDataAnchor(0));
+  auto asc_graph = asc_kernel.Realize<loop::AscOverrides>("graph", false);
+  ASSERT_NE(asc_graph, nullptr);
+
+  EXPECT_EQ(ReadableAscGraph(asc_graph->Graph()), R"(AscGraph(graph, axis=[0:s2, 1:s1, 2:s0])
+tmp0 = ascir.Data(Data_0, [])
+tmp0.attr = {axis = [0, 1, 2], repeats = [1, 1, 1], strides = [0, 0, 0]}
+tmp1 = ascir.Load(Load_0, [tmp0])
+tmp1.attr = {axis = [0, 1, 2], repeats = [s2, s1, s0], strides = [(s0 * s1), s0, 1]}
+tmp2 = ascir.Data(Data_1, [])
+tmp2.attr = {axis = [0, 1, 2], repeats = [1, s1, s0], strides = [0, s0, 1]}
+tmp3 = ascir.Load(Load_1, [tmp2])
+tmp3.attr = {axis = [0, 1, 2], repeats = [s2, s1, s0], strides = [(s0 * s1), s0, 1]}
+tmp4 = ascir.Add(Add_0, [tmp1, tmp3])
+tmp5 = ascir.Data(Data_2, [])
+tmp5.attr = {axis = [0, 1, 2], repeats = [s2, 1, 1], strides = [1, 0, 0]}
+tmp6 = ascir.Load(Load_2, [tmp5])
+tmp6.attr = {axis = [0, 1, 2], repeats = [s2, s1, s0], strides = [(s0 * s1), s0, 1]}
+tmp7 = ascir.Add(Add_1, [tmp4, tmp6])
+tmp8 = ascir.Store(Store_0, [tmp7])
+tmp8.attr = {axis = [0, 1, 2], repeats = [s2, s1, s0], strides = [(s0 * s1), s0, 1]}
+ascir.Output(Output_0, [tmp8])
+)");
+}
+TEST_F(LoopLoweringToAscBackendUT, SimpleSquare) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s0", "s1", "s2"});
+    auto square1 = es::Square(data0);
+    square1.SetSymbolShape({"s0", "s1", "s2"});
+    es_graph_->SetOutput(square1, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto square = cg->FindNode("Square_0");
+
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  loop::KernelBox asc_kernel = ge::loop::GetKernelBox(square->GetOutDataAnchor(0));
+  auto asc_graph = asc_kernel.Realize<loop::AscOverrides>("graph");
+
+  ASSERT_NE(asc_graph, nullptr);
+  EXPECT_EQ(ReadableAscGraph(asc_graph->Graph()), R"(AscGraph(graph, axis=[0:s0, 1:s1, 2:s2])
+tmp0 = ascir.Data(Data_0, [])
+tmp0.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
+tmp1 = ascir.Load(Load_0, [tmp0])
+tmp1.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
+tmp2 = ascir.Mul(Mul_0, [tmp1, tmp1])
+tmp3 = ascir.Store(Store_0, [tmp2])
+tmp3.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
+ascir.Output(Output_0, [tmp3])
+)");
+}
 }  // namespace ge

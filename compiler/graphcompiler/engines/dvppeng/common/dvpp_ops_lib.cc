@@ -17,6 +17,7 @@
 #include "graph/types.h"
 #include "yuv_subformat.h"
 #include "graph/utils/op_desc_utils_ex.h"
+#include "mmpa/mmpa_api.h"
 
 namespace dvpp {
 DvppOpsLib& DvppOpsLib::Instance() {
@@ -27,7 +28,7 @@ DvppOpsLib& DvppOpsLib::Instance() {
 DvppErrorCode DvppOpsLib::ReadOpsInfoFromJsonFile(std::string& file_name) {
   std::string dvpp_ops_file_path_new;
   std::string dvpp_ops_file_path;
-  const char* path_env = std::getenv("ASCEND_OPP_PATH");
+  const char* path_env = mmSysGetEnv(MM_ENV_ASCEND_OPP_PATH);
   if (path_env != nullptr) {
     std::string path = path_env;
     std::string file_path = RealPath(path);

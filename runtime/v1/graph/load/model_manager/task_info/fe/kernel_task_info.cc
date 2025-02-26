@@ -2059,14 +2059,7 @@ Status KernelTaskInfo::InitTVMTask() {
   GE_CHK_STATUS_RET(
       InitArgsAddr(tensor_device_addrs, args_addr_.data(),
                    io_addr_mem_types, static_cast<size_t>(args_size_)));
-
-  std::vector<uint64_t> virtual_io_addrs;  // use virtual address for zero copy key.
-  (void)virtual_io_addrs.insert(virtual_io_addrs.cend(), input_data_addrs_.cbegin(), input_data_addrs_.cend());
-  (void)virtual_io_addrs.insert(virtual_io_addrs.cend(), output_data_addrs_.cbegin(), output_data_addrs_.cend());
-  if (IsAtomicCleanTask()) {
-    (void)virtual_io_addrs.insert(virtual_io_addrs.cend(), workspace_addrs_.cbegin(), workspace_addrs_.cend());
-  }
-  GE_CHK_STATUS_RET(SetTvmTaskZeroCopy(op_desc_, virtual_io_addrs));
+  GE_CHK_STATUS_RET(SetTvmTaskZeroCopy(op_desc_, io_addrs_));
   skt_dump_args_ = PtrAdd(PtrToPtr<void, uint8_t>(args_), static_cast<size_t>(args_size_), io_addr_offset_);
   GELOGD("Do InitTVMTask end");
   return SUCCESS;

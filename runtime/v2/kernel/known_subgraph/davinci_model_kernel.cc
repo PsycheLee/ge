@@ -11,7 +11,6 @@
 #include <cstddef>
 #include <iostream>
 #include <algorithm>
-#include "runtime/kernel.h"
 #include "graph/ge_error_codes.h"
 #include "graph/def_types.h"
 #include "exe_graph/runtime/tensor.h"
