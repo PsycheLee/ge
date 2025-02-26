@@ -13,7 +13,7 @@
 #include <memory>
 #include <vector>
 
-#include "graph/ascend_ir/ascend_ir.h"
+#include "graph/ascend_ir/ascend_ir_core/ascend_ir.h"
 #include "compiler/graph/optimize/autofuse/lowering/loop_common.h"
 #include "graph/optimize/autofuse/can_fuse/backend/fusion_decider.h"
 
