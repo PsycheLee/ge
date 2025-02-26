@@ -202,6 +202,9 @@ OpDescPtr BuildOpDescForKernelBox(loop::KernelBox &kernel_box, std::vector<const
   fuse_attrs->SetAscGraph(asc_graph->SharedGraph(), kernel_box.Type());
   fuse_attrs->SetOriginOutputBuffers({anchor});
   fuse_attrs->SetOriginNodes(kernel_box.GetAscendIrNodes());
+  const auto sym_attr = asc_desc->MutableOutputDesc(0)->GetOrCreateAttrsGroup<SymbolicDescAttr>();
+  GE_ASSERT_NOTNULL(sym_attr);
+  GE_ASSERT_SUCCESS(loop::GetBufferShape(anchor, sym_attr->symbolic_tensor.MutableOriginSymbolShape().MutableDims()));
   ComputeGraphPtr origin_compute_graph = LoweringManager::GetFusedOriginComputeGraph(*fuse_attrs);
   GE_ASSERT_NOTNULL(origin_compute_graph, "Failed to cut fused compute graph for kernel box %s",
                     kernel_box.Name().c_str());
@@ -654,7 +657,7 @@ REGISTER_LOWERING(ConcatD) {
   return GRAPH_SUCCESS;
 }
 
-REGISTER_LOWERING(BiasAdd) {                                                                              \
+REGISTER_LOWERING(BiasAdd) {
   std::vector<Expression> dims;
   auto src = node->GetInDataAnchor(0)->GetPeerOutAnchor();
   GE_ASSERT_NOTNULL(src);
@@ -672,14 +675,14 @@ REGISTER_LOWERING(BiasAdd) {                                                    
     return GRAPH_FAILED;
   }
 
-  std::vector <loop::BroadcastOp::DimKind> status;
+  std::vector<loop::BroadcastOp::DimKind> status;
   status.resize(dims.size(), loop::BroadcastOp::DimKind::kNewAxis);
   status[offset] = loop::BroadcastOp::DimKind::kNormal;
-  std::vector <loop::LoopVar> vars = {loop::Load(node->GetInDataAnchor(0)),
-                                      loop::Broadcast(loop::Load(node->GetInDataAnchor(1)), status)};
+  std::vector<loop::LoopVar> vars = {loop::Load(node->GetInDataAnchor(0)),
+                                     loop::Broadcast(loop::Load(node->GetInDataAnchor(1)), status)};
   auto out_anchor = node->GetOutDataAnchor(0);
   GE_ASSERT_NOTNULL(out_anchor);
-  (void) loop::Store(out_anchor, loop::Add(vars));
+  (void)loop::Store(out_anchor, loop::Add(vars));
   return GRAPH_SUCCESS;
 }
 
@@ -693,9 +696,9 @@ REGISTER_LOWERING(ZerosLike) {
   GE_WARN_ASSERT(loop::GetBufferShape(src, dims) == GRAPH_SUCCESS);
 
   loop::LoopVar scalar_var = loop::Scalar("0", dtype);
-  std::vector <loop::BroadcastOp::DimKind> status(dims.size(), loop::BroadcastOp::DimKind::kNewAxis);
+  std::vector<loop::BroadcastOp::DimKind> status(dims.size(), loop::BroadcastOp::DimKind::kNewAxis);
   status.resize(dims.size(), loop::BroadcastOp::DimKind::kNewAxis);
-  (void) loop::Store(node->GetOutDataAnchor(0), loop::Broadcast(scalar_var, status));
+  (void)loop::Store(node->GetOutDataAnchor(0), loop::Broadcast(scalar_var, status));
   return GRAPH_SUCCESS;
 }
 
@@ -715,7 +718,8 @@ REGISTER_LOWERING(AddN) {
 
   auto sum = loop::Broadcast(loop::Load(node->GetInDataAnchor(0)), indices[0], broadcasted);
   for (size_t i = 1U; i < node->GetAllInDataAnchorsSize(); i++) {
-    sum = loop::Add(sum, loop::Broadcast(loop::Load(node->GetInDataAnchor(static_cast<int32_t>(i))), indices[i], broadcasted));
+    sum = loop::Add(
+        sum, loop::Broadcast(loop::Load(node->GetInDataAnchor(static_cast<int32_t>(i))), indices[i], broadcasted));
   }
   loop::Store(node->GetOutDataAnchor(0), sum);
   return GRAPH_SUCCESS;
