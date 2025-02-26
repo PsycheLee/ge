@@ -92,7 +92,7 @@ def asc_codegen_compile(*args, **kwargs):
         sched = Schedule()
         impl_graphs = sched.schedule(graph)
         code_gen = CodeGen()
-        tiling_data_src, op_kernel_src = code_gen.device_code_generator(graph, impl_graphs, shape_info)
+        tiling_data_src, op_kernel_src = code_gen.device_code_generator(graph, impl_graphs)
         kernel_build_dir = os.path.join(temp_dir, "device")
         os.makedirs(kernel_build_dir, exist_ok=True)
         generate_file(kernel_build_dir, graph_name + "_tiling_data.h", tiling_data_src)
