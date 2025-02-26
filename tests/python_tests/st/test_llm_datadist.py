@@ -43,7 +43,7 @@ class MockTransferCacheJob(TransferCacheJob):
         super().__init__(params, LayerSynchronizerImpl(True), None)
 
     def transfer_layer(self, src_layer_index: int, transfer_config: TransferConfig) -> LLMStatusCode:
-        return LLMStatusCode.LLM_TIMEOUT
+        return LLMStatusCode.LLM_WAIT_PROCESS_TIMEOUT
 
 
 class MyModelRunner(ModelRunner):
@@ -722,9 +722,9 @@ class LlmEngineV2St(unittest.TestCase):
         transfer_configs = (transfer_config_1, transfer_config_2)
         cache_task = kv_cache_manager.transfer_cache_async(kv_cache, LayerSynchronizerImpl(True), transfer_configs)
         ret = cache_task.synchronize(0)
-        self.assertEqual(ret, LLMStatusCode.LLM_TIMEOUT)
+        self.assertEqual(ret, LLMStatusCode.LLM_WAIT_PROCESS_TIMEOUT)
         rets = cache_task.get_results(0)
-        self.assertEqual(rets, [LLMStatusCode.LLM_TIMEOUT] * 2)
+        self.assertEqual(rets, [LLMStatusCode.LLM_WAIT_PROCESS_TIMEOUT] * 2)
         ret = cache_task.synchronize(1000)
         rets = cache_task.get_results(1000)
         self.assertEqual(ret, LLMStatusCode.LLM_SUCCESS)
@@ -765,7 +765,7 @@ class LlmEngineV2St(unittest.TestCase):
         job = MockTransferCacheJob(params)
         job.init()
         job.transfer_layers()
-        self.assertEqual(job.get_results()[0], LLMStatusCode.LLM_TIMEOUT)
+        self.assertEqual(job.get_results()[0], LLMStatusCode.LLM_WAIT_PROCESS_TIMEOUT)
         self.assertEqual(job.get_results()[1], None)
 
         src_block_indices = [1, 2]

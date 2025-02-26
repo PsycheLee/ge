@@ -79,6 +79,8 @@ class LoopOp {
   }
   [[nodiscard]] virtual CseVar Compute(const LoopCtx &ctx) const = 0;
   [[nodiscard]] virtual graphStatus ReIndex(const Index &index, Index &reindex) const {
+    static_cast<void>(index);
+    static_cast<void>(reindex);
     GE_ASSERT(false, "LoopOp %s can not reindex", Type());
   }
   [[nodiscard]] virtual const std::string &Type() const = 0;
@@ -168,6 +170,7 @@ class LoadOp : public LoopOp {
   }
 
   [[nodiscard]] std::string ReadableLine(const std::vector<std::string> &var_names) const override {
+    static_cast<void>(var_names);
     std::stringstream ss;
     ss << Type();
     ss << "(\"" << src_->GetOwnerNode()->GetName() << ":";
@@ -359,6 +362,7 @@ class ScalarOp : public LoopOp {
  public:
   explicit ScalarOp(std::string face, ge::DataType dtype) : face_(std::move(face)), dtype_(dtype) {}
   CseVar Compute(const LoopCtx &ctx) const override {
+    static_cast<void>(ctx);
     return Ops()->Scalar(face_, dtype_);
   }
 
@@ -368,6 +372,7 @@ class ScalarOp : public LoopOp {
   }
 
   [[nodiscard]] std::string ReadableLine(const std::vector<std::string> &var_names) const override {
+    static_cast<void>(var_names);
     std::stringstream ss;
     ss << Type() << "(\"" << TypeUtils::DataTypeToSerialString(dtype_) << "(" << face_ << ")\")";
     return ss.str();
@@ -470,6 +475,35 @@ class TransposeOp : public LoopOp {
 
  private:
   std::vector<size_t> order_;
+};
+
+class CastOp : public LoopOp {
+public:
+  explicit CastOp(LoopOpPtr input, ge::DataType dst_type)
+      : LoopOp(std::move(input)), dst_type_(dst_type) {}
+
+  graphStatus ReIndex(const Index &index, Index &reindex) const override {
+    reindex = index;
+    return GRAPH_SUCCESS;
+  }
+
+  CseVar Compute(const LoopCtx &ctx) const override {
+    return Ops()->Cast(ctx.Get(inputs_[0]), dst_type_);
+  }
+
+  [[nodiscard]] const std::string &Type() const override {
+    const static std::string kType = "ops.Cast";
+    return kType;
+  }
+
+  [[nodiscard]] std::string ReadableLine(const std::vector<std::string> &var_names) const override {
+    std::stringstream ss;
+    ss << Type() << "(" << var_names[0] << ", \"" <<  TypeUtils::DataTypeToSerialString(dst_type_) << "\")";
+    return ss.str();
+  }
+
+private:
+  ge::DataType dst_type_;
 };
 }  // namespace loop
 }  // namespace ge

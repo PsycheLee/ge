@@ -44,7 +44,7 @@ REG_OP(Workspace).IN(x).OUT(y).END(Workspace);
 REG_OP(Load).IN(x).OUT(y).END(Load);
 REG_OP(Store).IN(x).OUT(y).END(Store);
 
-REG_OP(Cast).OUT(y).END(Cast);
+REG_OP(Cast).IN(x).OUT(y).END(Cast);
 REG_OP(Scalar).REQUIRED_ATTR(value, String).OUT(y).END(Scalar);
 
 // pointwise ir ops

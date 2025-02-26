@@ -371,6 +371,10 @@ class ModelManager {
   Status ClearBuiltinAicpuSo(const uint32_t device_id);
   Status InitOpMasterDeviceSo(const uint32_t &model_id, const GeRootModelPtr &ge_root_model);
   void GenModelId(uint32_t &id);
+  static uint8_t *MallocWeightsMem(const std::string &weights_mem_id, const uint32_t device_id,
+                                   const size_t weights_size);
+  static Status FreeWeightsMem(const std::string &weights_mem_id, const uint32_t device_id, uint8_t *weights_mem_base);
+
  private:
   /// @ingroup domi_ome
   /// @brief constructor
@@ -458,6 +462,18 @@ class ModelManager {
   std::unordered_map<std::string, OpSoBinPtr> cust_op_master_so_names_to_bin_;
   std::unordered_map<std::string, std::string> cust_op_master_so_names_to_unique_name_;
   std::unordered_map<std::string, std::string> cust_op_master_so_datas_to_name_;
+
+  /**
+   * 临时方案： 单session多实例场景通过sess_id_id+graph_id+graph_name标识相同权重可共享
+   * 正式方案： 后续通过属复用ge.constLifecycle方式实现，和动态shape模型权重共享方案一起实现。
+   *          预计25年H1落地
+   */
+  struct SharedWeightAddrInfo {
+    uint64_t shared_num{0};
+    uint8_t *weight_addr_{nullptr};
+  };
+  static std::mutex weights_mem_mtx_;
+  static std::unordered_map<std::string, SharedWeightAddrInfo> weights_mem_ids_to_addr_info_;
 };
 Status MallocConstMemory(const GraphId &graph_id, const GraphNodePtr &graph_node,
                          const AllocatorPtr external_allocator);

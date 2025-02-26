@@ -315,6 +315,7 @@ PageSpan *ScalableAllocator::FetchSplitedSpan(ge::Allocator &allocator, const Sp
 
 PageSpan *ScalableAllocator::SplitSpan(ge::Allocator &allocator, const SpanLayerId fix_layer_id,
                                        const SpanLayerId fit_layer_id, PageSpan *const span, const MemSize size) {
+  GE_ASSERT_NOTNULL(span);
   PageLen left_page_len = fit_layer_id - fix_layer_id;
   const auto buddy_addr = PageLen_ForwardAddr(left_page_len, config_.page_idem_num,
                                               reinterpret_cast<MemAddr>(span->GetAddr()));

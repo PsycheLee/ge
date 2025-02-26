@@ -5466,7 +5466,7 @@ TEST_F(STEST_helper_runtime, ProcessBindHostSucc) {
   input_queue_def->set_queue_id(0);
   input_queue_def->set_device_type(NPU);
   input_queue_def->set_device_id(1);
-  ASSERT_EQ(bult_exe_client->GrantQueuesForProcess(100, model_queue_attrs), SUCCESS);
+  ASSERT_EQ(bult_exe_client->GrantQueuesForProcess(100, NPU, model_queue_attrs), SUCCESS);
   RuntimeStub::Reset();
 }
 

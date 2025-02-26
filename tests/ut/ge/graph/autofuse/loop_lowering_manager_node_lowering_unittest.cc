@@ -741,4 +741,83 @@ TEST_F(LoopNodeLoweringUT, SquareLowering) {
             "tmp1 = ops.Mul(tmp0, tmp0)\n"
             "tmp2 = ops.Store(\"Square_0:0\", tmp1)\n");
 }
+
+TEST_F(LoopNodeLoweringUT, SquaredDifferenceLowering) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
+    data0.SetSymbolShape({"s0", "s1", "s2"});
+    data1.SetSymbolShape({"s0", "s1", "s2"});
+    auto sd = es::SquaredDifference(data0, data1);
+    sd.SetSymbolShape({"s0", "s1", "s2"});
+    es_graph_->SetOutput(sd, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto sd = cg->FindNode("SquaredDifference_0");
+  ASSERT_NE(sd, nullptr);
+
+  ASSERT_EQ(LoweringManager::Lowering(sd), GRAPH_SUCCESS);
+  auto kernel = ge::loop::GetKernelBox(sd->GetOutDataAnchor(0));
+  ASSERT_FALSE(kernel.IsExternKernel());
+  EXPECT_EQ(kernel.Readable(),
+            "tmp0 = ops.Load(\"data0:0\")\n"
+            "tmp1 = ops.Load(\"data1:0\")\n"
+            "tmp2 = ops.Sub(tmp0, tmp1)\n"
+            "tmp3 = ops.Mul(tmp2, tmp2)\n"
+            "tmp4 = ops.Store(\"SquaredDifference_0:0\", tmp3)\n");
+}
+
+TEST_F(LoopNodeLoweringUT, SquaredDifferenceWithBroadcastLowering) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
+    data0.SetSymbolShape({"s0", "s1", "1"});
+    data1.SetSymbolShape({"s0", "s1", "s2"});
+    auto sd = es::SquaredDifference(data0, data1);
+    sd.SetSymbolShape({"s0", "s1", "s2"});
+    es_graph_->SetOutput(sd, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto sd = cg->FindNode("SquaredDifference_0");
+  ASSERT_NE(sd, nullptr);
+
+  ASSERT_EQ(LoweringManager::Lowering(sd), GRAPH_SUCCESS);
+  auto kernel = ge::loop::GetKernelBox(sd->GetOutDataAnchor(0));
+  ASSERT_FALSE(kernel.IsExternKernel());
+  EXPECT_EQ(kernel.Readable(),
+            "tmp0 = ops.Load(\"data0:0\")\n"
+            "tmp1 = ops.Broadcast(tmp0, \"[d0, d1, 1]->[d0, d1, d2]\")\n"
+            "tmp2 = ops.Load(\"data1:0\")\n"
+            "tmp3 = ops.Sub(tmp1, tmp2)\n"
+            "tmp4 = ops.Mul(tmp3, tmp3)\n"
+            "tmp5 = ops.Store(\"SquaredDifference_0:0\", tmp4)\n"
+            );
+}
+
+TEST_F(LoopNodeLoweringUT, CastLowering) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s0", "s1", "s2"});
+    auto cast = es::Cast(data0, DT_INT32);
+    cast.SetSymbolShape({"s0", "s1", "s2"});
+    es_graph_->SetOutput(cast, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto cast = cg->FindNode("Cast_0");
+  ASSERT_NE(cast, nullptr);
+
+  ASSERT_EQ(LoweringManager::Lowering(cast), GRAPH_SUCCESS);
+  auto kernel = ge::loop::GetKernelBox(cast->GetOutDataAnchor(0));
+  ASSERT_FALSE(kernel.IsExternKernel());
+  EXPECT_EQ(kernel.Readable(),
+            "tmp0 = ops.Load(\"data0:0\")\n"
+            "tmp1 = ops.Cast(tmp0, \"DT_INT32\")\n"
+            "tmp2 = ops.Store(\"Cast_0:0\", tmp1)\n");
+}
 }  // namespace ge

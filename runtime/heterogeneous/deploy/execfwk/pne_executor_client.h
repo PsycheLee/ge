@@ -69,7 +69,7 @@ class PneExecutorClient {
 
  protected:
   const DeviceMaintenanceClientCfg *GetDevMaintenanceCfg() const;
-  Status GrantQueuesForProcess(int32_t queue_owner_pid,
+  Status GrantQueuesForProcess(int32_t use_queue_pid, int32_t use_queue_process_device_type,
                                const deployer::ExecutorRequest_ModelQueuesAttrs &model_queues_attrs);
   Status BindHostPid(const int32_t pid) const;
   virtual std::unique_ptr<ExecutorMessageClient> CreateExecutorMessageClient(int32_t device_id) {
