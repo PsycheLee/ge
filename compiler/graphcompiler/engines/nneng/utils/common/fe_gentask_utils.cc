@@ -314,6 +314,10 @@ Status PreProcessTasks(const gert::ExeResGenerationContext* context, std::vector
 } // namespace
 
 bool CheckTilingSink(const ge::Node &node) {
+  // force close
+  FE_LOGI("Node[%s, %s] force skip fe tiling sink", node.GetNamePtr(), node.GetTypePtr());
+  return false;
+
   gert::ExecuteMode exe_mode;
   auto ret = GetExecuteMode(node, exe_mode);
   if (ret != SUCCESS || exe_mode != gert::ExecuteMode::kStaticOffloadExecute) {
