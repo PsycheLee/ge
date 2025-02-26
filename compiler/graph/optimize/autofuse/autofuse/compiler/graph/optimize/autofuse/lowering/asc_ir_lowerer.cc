@@ -48,7 +48,7 @@ graphStatus PruneUnusedNodesAfterLifting(const ge::ComputeGraphPtr &graph) {
         nodes_to_remove.push_back(node);
       }
     } else {
-      auto fuse_attrs = node->GetOpDesc()->GetOrCreateAttrsGroup<AutofuseAttrs>();
+      auto fuse_attrs = node->GetOpDesc()->GetOrCreateAttrsGroup<AutoFuseAttrs>();
       GE_ASSERT_NOTNULL(fuse_attrs, "Failed to get fuse attrs on asc backend node %s", node->GetName().c_str());
       GE_ASSERT_EQ(fuse_attrs->GetOriginOutputBuffers().size(), node->GetAllOutDataAnchors().size());
       for (auto &buffer : fuse_attrs->GetOriginOutputBuffers()) {

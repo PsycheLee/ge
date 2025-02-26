@@ -15,7 +15,7 @@
 #include "graph/utils/graph_utils.h"
 #include "graph/utils/node_utils.h"
 #include "graph/utils/op_desc_utils.h"
-#include "autofuse_attrs.h"
+#include "compiler/graph/optimize/autofuse/utils/autofuse_attrs.h"
 #include "asc_overrides.h"
 #include "loop_common.h"
 #include "lowerings.h"
@@ -154,7 +154,7 @@ graphStatus GetUnusedInNodes(loop::KernelBox &kernel_box, const std::set<const g
 
 graphStatus LiftingAscBackendOp(const NodePtr &node) {
   const auto asc_output = node->GetOutDataAnchor(0);
-  const auto origin_output = node->GetOpDesc()->GetAttrsGroup<AutofuseAttrs>()->GetOriginOutputBuffers()[0];
+  const auto origin_output = node->GetOpDesc()->GetAttrsGroup<AutoFuseAttrs>()->GetOriginOutputBuffers()[0];
   for (auto &peer : asc_output->GetPeerAnchors()) {
     GELOGD("Replace src of edge %s->%s to %s", loop::BufferName(asc_output).c_str(), loop::BufferName(peer).c_str(),
            loop::BufferName(origin_output).c_str());
@@ -196,7 +196,7 @@ OpDescPtr BuildOpDescForKernelBox(loop::KernelBox &kernel_box, std::vector<const
   GELOGI("Create fused asc backend op %s for kernel box %s", asc_op_name.c_str(), kernel_box.Name().c_str());
   auto asc_desc = OpDescUtils::GetOpDescFromOperator(asc_op);
   GE_ASSERT_NOTNULL(asc_desc);
-  auto fuse_attrs = asc_desc->GetOrCreateAttrsGroup<AutofuseAttrs>();
+  auto fuse_attrs = asc_desc->GetOrCreateAttrsGroup<AutoFuseAttrs>();
   GE_ASSERT_NOTNULL(fuse_attrs);
   GE_ASSERT_NOTNULL(asc_graph->SharedGraph());
   fuse_attrs->SetAscGraph(asc_graph->SharedGraph(), kernel_box.Type());
@@ -238,7 +238,7 @@ graphStatus LoweringManager::Lowering(const NodePtr &node) {
   return Instance().LowerImpl(node);
 }
 
-ComputeGraphPtr LoweringManager::GetFusedOriginComputeGraph(const AutofuseAttrs &attrs) {
+ComputeGraphPtr LoweringManager::GetFusedOriginComputeGraph(const AutoFuseAttrs &attrs) {
   GE_ASSERT_NOTNULL(attrs.GetAscGraph());
   GE_ASSERT(attrs.GetOriginOutputBuffers().size() == 1U, "Only support one output anchor");
   std::string name = attrs.GetAscGraph()->GetName() + "_origin";
@@ -352,7 +352,7 @@ graphStatus LoweringManager::LiftingOneNodeAscBackendOp(const ComputeGraphPtr &g
     if (node->GetType() != "AscBackend") {
       continue;
     }
-    auto fuse_attrs = node->GetOpDesc()->GetAttrsGroup<AutofuseAttrs>();
+    auto fuse_attrs = node->GetOpDesc()->GetAttrsGroup<AutoFuseAttrs>();
     if (fuse_attrs == nullptr) {
       GELOGD("Skip lifting node %s as no autofuse attrs", node->GetName().c_str());
       continue;
