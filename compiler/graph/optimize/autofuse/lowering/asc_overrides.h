@@ -17,7 +17,7 @@
 #include <thread>
 
 #include "common/checker.h"
-#include "graph/ascend_ir/ascend_ir.h"
+#include "graph/ascend_ir/ascend_ir_core/ascend_ir.h"
 #include "graph/node.h"
 #include "graph/utils/graph_utils.h"
 #include "loop_common.h"

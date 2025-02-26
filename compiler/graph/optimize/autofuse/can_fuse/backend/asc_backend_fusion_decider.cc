@@ -16,7 +16,7 @@
 #include "graph/utils/type_utils.h"
 #include "graph/debug/ge_util.h"
 #include "graph/utils/graph_utils.h"
-#include "graph/ascend_ir/ascend_ir.h"
+#include "graph/ascend_ir/ascend_ir_core/ascend_ir.h"
 
 namespace ge {
 Status AscBackendSubGraphFusionDecider::CanMergeAscGraph(const ComputeGraphPtr &subgraph1,
