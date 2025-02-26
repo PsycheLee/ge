@@ -25,9 +25,14 @@ target_include_directories(autofuse_test PRIVATE
         ${AIR_CODE_DIR}/inc
         ${AIR_CODE_DIR}/inc/framework/
         ${AIR_CODE_DIR}/tests/depends/op_stub
+        ${AIR_CODE_DIR}/tests/framework/ge_graph_dsl/include
+        ${AIR_CODE_DIR}/tests/framework/easy_graph/include
 )
 
 target_link_libraries(autofuse_test PRIVATE
+        ge_common
+        ge_common_base
+        ge_graph_dsl
         metadef_headers
         -Wl,--whole-archive
         autofusion

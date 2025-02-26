@@ -16,7 +16,7 @@
 
 #include "graph/node.h"
 #include "loop_api.h"
-#include "autofuse_attrs.h"
+#include "compiler/graph/optimize/autofuse/utils/autofuse_attrs.h"
 
 namespace ge {
 struct LoweringConfig {
@@ -40,7 +40,7 @@ class LoweringManager {
   static graphStatus FusedLoopToAscBackendOp(const ComputeGraphPtr &graph,
                                              const AscBackendFuseConfig &config = kAscBackendFuseConfig);
   static graphStatus LiftingOneNodeAscBackendOp(const ComputeGraphPtr &graph);
-  static ComputeGraphPtr GetFusedOriginComputeGraph(const AutofuseAttrs &attrs);
+  static ComputeGraphPtr GetFusedOriginComputeGraph(const AutoFuseAttrs &attrs);
   [[nodiscard]] bool IsLoweringRegistered(const std::string &op_type) const;
   static void Register(const std::string &op_type, const std::function<graphStatus(const NodePtr &)> &lower);
 

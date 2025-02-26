@@ -1,0 +1,405 @@
+/* Copyright (c) 2024 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ * ===================================================================================================================*/
+
+#ifndef AIR_CXX_COMPILER_GRAPH_OPTIMIZE_AUTOFUSE_CAN_FUSE_BACKEND_BACKEND_UTILS_H_
+#define AIR_CXX_COMPILER_GRAPH_OPTIMIZE_AUTOFUSE_CAN_FUSE_BACKEND_BACKEND_UTILS_H_
+#include "ge_common/ge_api_types.h"
+#include "graph/utils/type_utils.h"
+#include "graph/debug/ge_util.h"
+#include "graph/utils/graph_utils.h"
+#include "compiler/graph/optimize/autofuse/utils/autofuse_attrs.h"
+#include "graph/ascend_ir/utils/asc_graph_utils.h"
+
+namespace ge {
+const std::string kLoadType = "Load";
+const std::string kStoreType = "Store";
+const std::string kDataType = "Data";
+const std::string kOutputType = "Output";
+const std::string kNetOutputType = "NetOutput";
+const std::string kAscBackendType = "AscBackend";
+const std::string kFusedAscBackendType = "FusedAscBackend";
+const std::string kConcatType = "ConcatV2D";
+
+struct ComparePairs;
+using AxisPair = std::pair<int64_t, int64_t>;
+using AxisPairSet = std::set<AxisPair, ComparePairs>;
+
+struct ComparePairs {
+  bool operator()(const AxisPair &lhs, const AxisPair &rhs) const {
+    if (lhs.second < rhs.second) {
+      return true;
+    } else if (lhs.second > rhs.second) {
+      return false;
+    } else {
+      return lhs.first < rhs.first;
+    }
+  }
+};
+
+struct CompareSecond {
+  bool operator()(const AxisPair &lhs, const AxisPair &rhs) const {
+    return lhs.second < rhs.second;
+  }
+};
+
+class BackendUtils {
+ public:
+  /**
+   * 该函数用于判断两个节点是否是没有view的操作节点。
+   * 最简单的load是它们的输入和输出的 repeats 和 strides 完全一致。
+   *
+   * @param data_node 数据节点指针，表示一个操作节点。
+   * @param load_node 加载节点指针，表示另一个操作节点。
+   * @return 如果两个节点是最简单的操作节点，则返回 true；否则返回 false。
+   */
+  static bool IsSimplestLoad(const NodePtr &load_node, const NodePtr &data_node);
+
+  /**
+   * 该函数用于查找指定输出锚点的前置 Load 节点。
+   * 它会递归地遍历节点的前置节点，并将所有 Load 节点添加到 nodes 列表中。
+   *
+   * @param o_anchor 输出数据锚点指针，表示查找的起始点。
+   * @param nodes 用于存储找到的 Load 节点的向量。
+   * @return 如果操作成功，返回 SUCCESS；否则返回错误状态。
+   */
+  static Status FindPrefaceLoadNodes(const OutDataAnchorPtr &o_anchor, std::vector<NodePtr> &nodes);
+
+  /**
+   * 该函数用于删除无效的 Load 节点，并根据条件将数据输出 Tensor 转移到其他节点上。
+   * 主要场景包括：
+   * 1. 如果 Load 节点包含 View 操作，且当前节点是 Reduction 输出，则将数据输出 Tensor 更新到 store_peer_node 节点上。
+   * 2. 如果 Load 节点包含 View 操作，且当前节点不是 Reduction 输出，则根据前序 Load 节点的状态，选择直接更新数据输出
+   * Tensor 或反向推导 View 操作并应用到当前数据节点上。
+   * 3. 如果 Load 节点是最简形式的 Load（不包含 View 操作），则直接删除该 Load 节点，并更新节点的输入输出映射。
+   *
+   * @param store_peer_node 与 Load 节点关联的 store_peer_node 节点指针。
+   * @param in_anchor_peer 与 Load 节点关联的 in_anchor_peer 锚点指针。
+   * @param data_node 当前处理的 data 节点指针。
+   * @param is_reduction 标识当前节点是否为 Reduction 输出。
+   * @return 返回 Status 类型的操作结果，SUCCESS 表示操作成功，其他值表示操作失败。
+   */
+  static Status DeleteInvalidLoad(const NodePtr &store_peer_node, const OutDataAnchorPtr &in_anchor_peer,
+                                  const NodePtr &data_node, bool is_reduction);
+
+  /**
+   * 该函数为子图（sub_graph）创建输入数据节点，并将这些数据节点与指定的节点（node）连接。
+   * 它会根据输入数量（in_nums）创建相应数量的数据节点，并将这些数据节点的输出连接到指定节点的输入。
+   *
+   * @param sub_graph 要创建输入数据节点的子图指针
+   * @param node 需要连接输入数据节点的目标节点指针
+   * @param in_nums 需要创建的输入数据节点的数量
+   * @return 返回操作状态，SUCCESS 表示成功，其他值表示失败
+   */
+  static Status CreateSubGraphInput(const ComputeGraphPtr &sub_graph, const NodePtr &node, uint32_t in_nums);
+
+  /**
+   * 该函数为子图（sub_graph）创建网络输出节点。
+   * 它会根据输出数量（out_nums）创建相应数量的输入和输出端口，并返回创建的网络输出节点。
+   *
+   * @param sub_graph 要创建网络输出节点的子图指针
+   * @param out_nums 需要创建的输出端口的数量
+   * @return 返回创建的网络输出节点指针，如果创建失败则返回 nullptr
+   */
+  static NodePtr CreateNetOutput(const ComputeGraphPtr &sub_graph, uint32_t out_nums);
+
+  /**
+   * 该函数为子图（sub_graph）创建子图输出节点，并将指定的节点（node）的输出连接到这些输出节点。
+   * 它会根据输出数量（out_nums）和输出索引（node_output_index）创建相应的输出节点，并将它们与指定节点的输出连接。
+   *
+   * @param sub_graph 要创建输出节点的子图指针
+   * @param node 需要连接输出节点的目标节点指针
+   * @param out_nums 需要创建的输出节点的数量
+   * @param node_output_index 指定节点输出端口的索引列表
+   * @return 返回操作状态，SUCCESS 表示成功，其他值表示失败
+   */
+  static Status CreateSubGraphOutput(const ComputeGraphPtr &sub_graph, const NodePtr &node, uint32_t out_nums,
+                                     const std::vector<uint32_t> &node_output_index);
+
+  /**
+   * 该函数判断指定的节点（node）是否在融合黑名单中。
+   * 如果节点的类型为 kNetOutputType 或 kDataType，则返回 true，表示该节点不需要进行融合。
+   *
+   * @param node 需要判断的节点指针
+   * @return 返回布尔值，true 表示节点在黑名单中，false 表示不在黑名单中
+   */
+  static bool IsCanFuseBlackList(const NodePtr &node);
+
+  /**
+   * 该函数获取指定节点（node）的自动融合属性（AutoFuseAttrs）。
+   * 它会从节点的 OpDesc 中获取 AutoFuseAttrs 属性，并返回该属性的指针。
+   *
+   * @param node 需要获取属性的节点指针
+   * @return 返回 AutoFuseAttrs 属性指针，如果属性不存在则返回 nullptr
+   */
+  static AutoFuseAttrs *GetNodeAutoFuseAttr(const NodePtr &node);
+
+  /**
+   * 该函数用于获取指定节点的融合子图（fused_graph）的computer graph。
+   *
+   * @param node 需要获取融合子图的节点指针
+   * @param fused_graph 输出参数，用于存储获取到的融合子图指针
+   * @return 返回 SUCCESS 表示成功，否则返回错误状态
+   */
+  static Status GetNodeFusedGraph(const NodePtr &node, ComputeGraphPtr &fused_graph);
+
+  /**
+   *该函数用于获取指定节点的融合子图（fused_asc_graph）
+   *
+   * @param node 需要获取属性的节点指针
+   * @return 返回 Ascgraph属性指针，如果属性不存在则返回 nullptr
+   */
+  static const std::shared_ptr<AscGraph> GetNodeFusedAscGraph(const NodePtr &node);
+
+  /**
+   *该函数用于获取指定节点的融合子图（fused_compute_graph）
+   *
+   * @param node 需要获取属性的节点指针
+   * @return 返回 ComputeGraphPtr属性指针，如果属性不存在则返回 nullptr
+   */
+  static ComputeGraphPtr GetNodeFusedComputeGraph(const NodePtr &node);
+
+  /**
+   * 该函数用于生成节点的输出映射表（node_output_map），排除在 link_map 中已映射的输出索引。
+   * 主要逻辑包括：
+   * 1. 遍历节点的输出节点数量（node_out_node_size）。
+   * 2. 对于每个输出索引，检查是否存在于 link_map 中。
+   *    2.1 如果存在，则跳过该输出索引。
+   *    2.2 如果不存在，则将该输出索引添加到 node_output_map 中。
+   *
+   * @param link_map 输出节点的链接映射表，包含已映射的输出索引对
+   * @param node_out_node_size 节点的输出节点数量
+   * @param node_output_map 输出参数，用于存储生成的输出映射表
+   */
+  static void GetOutputMap(const std::vector<std::pair<int32_t, int32_t>> &link_map, const uint32_t node_out_node_size,
+                           std::vector<int32_t> &node_output_map);
+
+  /**
+   * 该函数判断指定的节点（node）是否是需要后端融合的节点。
+   * 它会检查节点的自动融合属性（AutoFuseAttrs），如果属性存在且融合图（fused_graph）不为空，
+   * 则返回 true，表示该节点需要进行后端融合。
+   *
+   * @param node 需要判断的节点指针
+   * @return 返回布尔值，true 表示节点需要后端融合，false 表示不需要
+   */
+  static bool IsBackendFuseNode(const NodePtr &node);
+
+  /**
+   * 该函数用于更新子图的 fused_subgraph_outputs 属性，确保融合后的节点输出与子图的输出节点对应，简化对子图输出的管理。
+   * 主要逻辑包括：
+   * 1. 如果节点类型不是 kAscBackendType，则无需更新子图输出属性。
+   * 2. 如果 fused_subgraph_outputs 为空，则根据节点的输出锚点及其连接的节点，填充 fused_subgraph_outputs。
+   * 3. 如果 fused_subgraph_outputs 不为空，则检查子图的输出节点是否需要更新，删除重复的输出节点。
+   *
+   * @param subgraph 需要更新的子图指针
+   * @param node 需要处理的节点指针
+   * @return 返回 SUCCESS 表示更新成功，否则返回错误状态
+   */
+  static Status UpdateSubgraphOutputAttr(const ComputeGraphPtr &subgraph, const NodePtr &node);
+
+  /**
+   * 该函数用于更新子图的输出节点列表，删除指定的输出节点索引。
+   * 主要逻辑包括：
+   * 1. 根据 subgraph_link_map 中的索引，确定需要删除的输出节点位置。
+   * 2. 删除 outputs 中对应位置的节点。
+   *
+   * @param outputs 子图的输出节点列表
+   * @param subgraph_link_map 子图输出节点的链接映射关系，包含需要删除的节点索引
+   * @return 返回 SUCCESS 表示更新成功，否则返回错误状态
+   */
+  static Status UpdateSubGraphOutput(std::vector<ge::NodePtr> &outputs,
+                                     const std::vector<std::pair<int32_t, int32_t>> &subgraph_link_map);
+
+  /**
+   * 该函数用于为新创建的节点创建输出描述属性，并从 node1 和 node2 中复制相应的输出描述信息。
+   * 主要逻辑包括：
+   * 1. 从 node1 的输出描述中复制属性到新节点的输出描述中。
+   * 2. 从 node2 的输出描述中复制属性到新节点的输出描述中。
+   * 3. 确保新节点的输出描述与 node1 和 node2 的输出描述一致。
+   *
+   * @param new_node 新创建的节点指针
+   * @param node1 第一个源节点指针
+   * @param node2 第二个源节点指针
+   * @param node1_output_map node1 输出描述的映射关系
+   * @param node2_output_map node2 输出描述的映射关系
+   * @return 返回 SUCCESS 表示创建成功，否则返回错误状态
+   */
+  static Status CreateNewNodeOutputDescAttr(const NodePtr &new_node, const NodePtr &node1, const NodePtr &node2,
+                                            const std::vector<int32_t> &node1_output_map,
+                                            const std::vector<int32_t> &node2_output_map);
+
+  /**
+   * 该函数尝试移除两个节点之间的控制边（control edges）。
+   *
+   * @param node1 第一个节点的指针，表示控制边的源节点
+   * @param node2 第二个节点的指针，表示控制边的目标节点
+   * @return 返回 SUCCESS 表示成功移除控制边，否则返回错误状态
+   */
+  static Status TryRemoveNodesCtrEdges(const NodePtr &node1, const NodePtr &node2);
+
+  /**
+   * 该函数用于打印指定节点的子图信息，主要用于调试。
+   * 主要逻辑包括：
+   * 1. 检查日志级别是否允许打印调试信息。
+   * 2. 根据节点的类型执行不同的逻辑：
+   *    2.1 如果节点类型是
+   * kAscBackendType，则获取节点的融合子图，并打印子图的详细信息（包括节点名称、类型、调度轴信息、张量属性等）。 2.2
+   * 如果节点类型是 kFusedAscBackendType，则递归调用 DumpAscGraph 打印子图中的所有节点。
+   *
+   * @param node 需要打印子图信息的节点指针
+   * @return 返回 SUCCESS 表示成功，否则返回错误状态
+   */
+  static Status DumpAscGraph(const NodePtr &node);
+
+  /**
+   * 该函数用于获取指定节点融合子图的轴组信息（Axis Group）。
+   *
+   * @param node 需要获取轴组信息的节点指针
+   * @param axes_group 输出参数，用于存储获取到的轴组信息
+   * @param axis_map 输入参数，表示轴映射关系，用于轴组信息的转换
+   * @return 返回 SUCCESS 表示成功获取轴组信息，否则返回错误状态
+   */
+  static Status GetAscGraphAxisGroup(const NodePtr &node, AxisGroup &axes_group, const AxisPairSet &axis_map);
+
+  /**
+   * 该函数用于判断两个轴组是否可以合并，并生成合并后的轴组信息。
+   *
+   * @param group1 第一个轴组信息
+   * @param group2 第二个轴组信息
+   * @param merged_axes_group 输出参数，用于存储合并后的轴组信息
+   * @return 返回 true 表示轴组可以合并，否则返回 false
+   */
+  static bool IsCanMergeAxisGroup(AxisGroup &group1, AxisGroup &group2, AxisGroup &merged_axes_group);
+
+  /**
+   * 该函数用于检查两个轴集合之间的顺序子集关系。
+   * 主要逻辑包括：
+   * 1. 遍历两个轴集合，判断第一个集合是否是第二个集合的顺序子集。
+   * 2. 如果第一个集合是第二个集合的顺序子集，则返回 true。
+   * 3. 否则，继续判断第二个集合是否是第一个集合的循序子集。
+   * 4. 如果第二个集合是第一个集合的顺序子集，则返回 true。
+   * 5. 如果两个集合都不是对方的循序子集，则返回 false。
+   *
+   * @param axis1 第一个轴集合
+   * @param axis2 第二个轴集合
+   * @return 返回 true 表示其中一个集合是另一个集合的顺序子集，否则返回 false
+   */
+  static bool CheckAxisSubsetRelation(const std::vector<int64_t> &axis1, const std::vector<int64_t> &axis2);
+
+  /**
+   * 该函数用于尝试合并两个数据节点，并判断是否可以成功合并。
+   * 主要逻辑包括：
+   * 1. 获取两个节点的操作描述和输出张量属性。
+   * 2. 检查两个节点的输出张量属性是否完全一致：
+   *    2.1 如果一致，则返回 true，表示可以合并。
+   * 3. 如果两个节点中有一个是 view 节点，则尝试将 view 节点的属性转移到另一个节点上。
+   * 4. 判断两个节点是否可以融合：
+   *    4.1 如果一个节点是 view 节点，另一个不是，则返回 true。
+   *    4.2 如果两个节点不匹配，则返回 false。
+   *
+   * @param node1 第一个数据节点指针
+   * @param node2 第二个数据节点指针
+   * @return 返回 true 表示两个节点可以合并，否则返回 false
+   */
+  static bool TryAscDataNodeMerge(const NodePtr &node1, const NodePtr &node2);
+
+  /**
+   * 该函数用于根据轴映射关系转换轴集合。
+   * 主要逻辑包括：
+   * 1. 遍历轴集合中的每个轴 ID。
+   * 2. 根据轴映射关系查找对应的轴 ID。
+   * 3. 如果找到映射关系且需要刷新轴 ID，则更新轴集合中的轴 ID。
+   *
+   * @param node_map 轴映射关系集合
+   * @param base_line_axis 需要转换的轴集合
+   * @param need_flash 是否需要刷新轴 ID
+   * @return 返回 SUCCESS 表示转换成功，否则返回 FAILED
+   */
+  static Status ConvertAxis(const AxisPairSet &node_map, std::vector<int64_t> &base_line_axis, bool need_flash = true);
+
+  /**
+   * 该函数用于根据轴映射关系转换单个轴 ID。
+   * 主要逻辑包括：
+   * 1. 将单个轴 ID 封装为轴集合。
+   * 2. 调用 `ConvertAxis` 函数转换轴集合。
+   * 3. 如果转换成功，则更新传入的轴 ID。
+   *
+   * @param node_map 轴映射关系集合
+   * @param axis_id 需要转换的单个轴 ID
+   * @param need_flash 是否需要刷新轴 ID
+   * @return 返回 SUCCESS 表示转换成功，否则返回 FAILED
+   */
+  static Status ConvertAxis(const AxisPairSet &node_map, int64_t &axis_id, bool need_flash = true);
+
+  /**
+   * 该函数用于反推view算子。
+   * 它根据两个节点的输出属性，反推出 broadcast_info 和 transpose_info。
+   *
+   * @param data_node 数据节点指针，表示一个操作节点。
+   * @param load_node 加载节点指针，表示另一个操作节点。
+   * @param broadcast_info 用于存储需要广播的轴信息的向量。
+   * @param transpose_info 用于存储需要转置的轴对信息的向量。
+   * @return 如果操作成功，返回 SUCCESS；否则返回错误状态。
+   */
+  static Status BackSteppingViewOp(const NodePtr &data_node, const NodePtr &load_node,
+                                   std::vector<int64_t> &broadcast_info,
+                                   std::vector<std::pair<int64_t, int64_t>> &transpose_info);
+
+ private:
+  /**
+   * 该函数用于把一个load的反推结果应用到另一个load上。
+   * 它会根据 broadcast_info 和 transpose_info 修改节点的输出属性。
+   *
+   * @param data_node 数据节点指针，表示一个操作节点。
+   * @param broadcast_info 用于存储需要广播的轴信息的向量。
+   * @param transpose_info 用于存储需要转置的轴对信息的向量。
+   * @return 如果操作成功，返回 SUCCESS；否则返回错误状态。
+   */
+  static Status ApplyViewOp(const NodePtr &data_node, std::vector<int64_t> &broadcast_info,
+                            std::vector<std::pair<int64_t, int64_t>> &transpose_info);
+
+  /**
+   * 该函数用于将一个节点的输出 Tensor 信息转移到另一个节点。
+   * 它会复制源节点的输出 repeats 和 strides 到目标节点。
+   *
+   * @param src_node 源节点指针，表示要复制的节点。
+   * @param node 目标节点指针，表示要接收信息的节点。
+   * @return 如果操作成功，返回 SUCCESS；否则返回错误状态。
+   */
+  static Status TransferOutputTensorToOtherNode(const NodePtr &src_node, const NodePtr &node);
+
+  /**
+   * 该函数用于获取数据节点的下一个节点。
+   *
+   * @param data 数据节点的指针，表示当前节点的位置
+   * @return 返回下一个节点的指针，如果获取失败则返回 nullptr
+   */
+  static NodePtr GetDataNextNode(const NodePtr &data);
+
+  /**
+   * 该函数处理View 操作的情况，主要逻辑是根据前序 Load 节点是否包含 View 操作，决定是否需要反推 View 操作并应用到 Data
+   * 节点上。
+   *
+   * @param store_peer_node 存储节点的指针，表示前序节点。
+   * @param data_node 当前 Data 节点的指针，表示需要处理的节点。
+   * @param load_node 当前 Load 节点的指针，表示需要处理的节点。
+   * @return 返回 SUCCESS 表示处理成功，否则返回错误状态。
+   */
+  static Status ProcessViewOps(const NodePtr &store_peer_node, const NodePtr &data_node, const NodePtr &load_node);
+
+  /**
+   * 添加ascgraph的输入输出nodes
+   *
+   * @param asc_graph asc graph。
+   * @return 返回 SUCCESS 表示处理成功，否则返回错误状态。
+   */
+  static Status AddInputOutputNodesForAscGraph(const ComputeGraphPtr &asc_graph);
+};
+}  // namespace ge
+
+#endif  // AIR_CXX_COMPILER_GRAPH_OPTIMIZE_AUTOFUSE_CAN_FUSE_BACKEND_BACKEND_UTILS_H_

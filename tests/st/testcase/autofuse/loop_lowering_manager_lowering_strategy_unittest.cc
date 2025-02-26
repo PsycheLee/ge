@@ -20,7 +20,7 @@
 
 #include "compiler/graph/optimize/autofuse/lowering/loop_api.h"
 #include "compiler/graph/optimize/autofuse/lowering/lowerings.h"
-#include "compiler/graph/optimize/autofuse/lowering/autofuse_attrs.h"
+#include "compiler/graph/optimize/autofuse/utils/autofuse_attrs.h"
 #include "compiler/graph/optimize/autofuse/lowering/asc_ir_lowerer.h"
 #include "eager_style_graph_builder/compliant_op_desc_builder.h"
 
@@ -340,7 +340,7 @@ TEST_F(LoopGraphLoweringStrategyUT, OriginComputeGraphIsCorrect) {
   auto exp2_asc = cg->FindNode(exp2_asc_node_name);
   ASSERT_NE(exp2_asc, nullptr);
 
-  auto fuse1_attrs = exp1_asc->GetOpDesc()->GetOrCreateAttrsGroup<AutofuseAttrs>();
+  auto fuse1_attrs = exp1_asc->GetOpDesc()->GetOrCreateAttrsGroup<AutoFuseAttrs>();
   ASSERT_NE(fuse1_attrs, nullptr);
   auto origin_compute_graph = LoweringManager::GetFusedOriginComputeGraph(*fuse1_attrs);
   ASSERT_NE(origin_compute_graph, nullptr);
@@ -351,7 +351,7 @@ tmp1 = ge.Exp(Exp_0, [tmp0])
 ge.NetOutput(Exp_0_out0, [tmp1])
 )");
 
-  auto fuse2_attrs = exp2_asc->GetOpDesc()->GetOrCreateAttrsGroup<AutofuseAttrs>();
+  auto fuse2_attrs = exp2_asc->GetOpDesc()->GetOrCreateAttrsGroup<AutoFuseAttrs>();
   ASSERT_NE(fuse2_attrs, nullptr);
   auto origin_compute_graph2 = LoweringManager::GetFusedOriginComputeGraph(*fuse2_attrs);
   ASSERT_NE(origin_compute_graph2, nullptr);
