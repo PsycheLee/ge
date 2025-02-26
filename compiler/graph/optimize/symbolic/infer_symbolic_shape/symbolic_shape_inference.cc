@@ -153,87 +153,6 @@ Status RecoverAbnormalReshape(const ComputeGraphPtr compute_graph, const NodePtr
   return ge::SUCCESS;
 }
 
-ge::graphStatus TryGetSymbolicValueByDataNode(const NodePtr &data_node, gert::SymbolShape &symbol_shape,
-                                              std::vector<ge::Expression> **symbolic_value) {
-  GE_ASSERT_NOTNULL(data_node);
-  GE_ASSERT_EQ(data_node->GetType(), ge::DATA);
-  NodePtr real_parent_node = nullptr;
-  int32_t peer_out_anchor_index = -1;
-  if (NodeUtils::GetInNodeCrossPartionedCallNode(data_node, 0, real_parent_node, peer_out_anchor_index) ==
-      ge::GRAPH_SUCCESS) {
-    GE_ASSERT_NOTNULL(real_parent_node);
-    auto op_desc = real_parent_node->GetOpDesc();
-    GE_ASSERT_NOTNULL(op_desc);
-    auto tensor_desc = op_desc->GetOutputDesc(peer_out_anchor_index);
-    auto attr = tensor_desc.GetAttrsGroup<SymbolicDescAttr>();
-    if (attr != nullptr && attr->symbolic_tensor.GetSymbolicValue() != nullptr) {
-      symbol_shape = attr->symbolic_tensor.GetOriginSymbolShape();
-      *symbolic_value = new (std::nothrow) std::vector<ge::Expression>(*attr->symbolic_tensor.GetSymbolicValue());;
-      return GRAPH_SUCCESS;
-    }
-  }
-  GELOGW("Get Symbolic value from data node failed, node name is %s", data_node->GetName().c_str());
-  return ge::GRAPH_FAILED;
-}
-
-// 1. 如果是Data节点，往上找到具体对应anchor的tensor_desc,在从tensor_desc上获取symbolic_value
-// 2. 找对端节点，从对端节点上获取symbolic_value
-ge::graphStatus TryGetInputSymbolicValueFromPeer(const Operator &op, const size_t idx, gert::SymbolShape &symbol_shape,
-                                                 std::vector<ge::Expression> **symbolic_value) {
-  auto node = NodeUtilsEx::GetNodeFromOperator(op);
-  auto in_anchor = node->GetInDataAnchor(static_cast<int32_t>(idx));
-  GE_ASSERT_NOTNULL(in_anchor);
-  auto out_data_anchor = in_anchor->GetPeerOutAnchor();
-  if (out_data_anchor == nullptr) {
-    GELOGW("[Check][op: %s][Param:out_data_anchor] is null, idx : %u.", node->GetName().c_str(), idx);
-    return ge::PARAM_INVALID;
-  }
-  auto peer_node = out_data_anchor->GetOwnerNode();
-
-  auto peer_node_2_out_anchor = std::make_pair(peer_node, out_data_anchor);
-  if ((peer_node->GetType() == ENTER) || (peer_node->GetType() == REFENTER)) {
-    const auto enter_in_data_anchor = peer_node->GetInDataAnchor(0);
-    GE_CHECK_NOTNULL(enter_in_data_anchor);
-    const auto enter_peer_out_data_anchor = enter_in_data_anchor->GetPeerOutAnchor();
-    GE_CHECK_NOTNULL(enter_peer_out_data_anchor);
-    peer_node = enter_peer_out_data_anchor->GetOwnerNode();
-    peer_node_2_out_anchor.first = peer_node;
-    peer_node_2_out_anchor.second = enter_peer_out_data_anchor;
-  }
-  const auto peer_op_desc = peer_node->GetOpDesc();
-  GE_CHECK_NOTNULL(peer_op_desc);
-  // 1. 先从对端tensor_desc上获取symbolic_value
-  auto attr = peer_op_desc->GetOutputDesc(peer_node_2_out_anchor.second->GetIdx()).GetAttrsGroup<SymbolicDescAttr>();
-  if (attr != nullptr && attr->symbolic_tensor.GetSymbolicValue() != nullptr) {
-    symbol_shape = attr->symbolic_tensor.GetOriginSymbolShape();
-    *symbolic_value = new (std::nothrow) std::vector<ge::Expression>(*attr->symbolic_tensor.GetSymbolicValue());;
-    return GRAPH_SUCCESS;
-  }
-
-  // 2. 处理PLACEHOLDER跨子图场景，如果parent_node不是Data，那么就是const之类，在场景1处理
-  const auto peer_op_type = peer_op_desc->GetType();
-  if (peer_op_type == PLACEHOLDER) {
-    NodePtr parent_node = nullptr;
-    parent_node = peer_op_desc->TryGetExtAttr(kParentNodeAttr, parent_node);
-    if (parent_node != nullptr && parent_node->GetType() == DATA) {
-      if (TryGetSymbolicValueByDataNode(parent_node, symbol_shape, symbolic_value) == GRAPH_SUCCESS) {
-        GELOGI("Get Symbolic value from place holder node success, node name %s.", peer_op_type.c_str());
-        return ge::GRAPH_SUCCESS;
-      }
-    }
-  }
-
-  // 3. 处理Data跨子图场景
-  if ((peer_op_type == DATA) && (TryGetSymbolicValueByDataNode(peer_node, symbol_shape, symbolic_value) ==
-                                 GRAPH_SUCCESS)) {
-    GELOGI("Get Symbolic value from data node success, node name %s.", peer_node->GetName().c_str());
-    return ge::GRAPH_SUCCESS;
-  }
-
-  GELOGW("[op: %s][index: %zu] Get symbolic value from peer failed", node->GetName().c_str(), idx);
-  return GRAPH_FAILED;
-}
-
 std::unique_ptr<gert::SymbolTensor> GetInputSymbolTensorHolder(const Operator &op, const OpDescPtr &op_desc, size_t idx,
                                                                bool is_data_dependency) {
   const auto &input_desc = op_desc->GetInputDesc(idx);
@@ -242,7 +161,6 @@ std::unique_ptr<gert::SymbolTensor> GetInputSymbolTensorHolder(const Operator &o
   auto attr = input_desc.GetAttrsGroup<SymbolicDescAttr>();
   // 1. 第一步，先从op上获取const值，调用op.GetConstInputData接口获取常量值
   // 2. 第一步失败，从当前的tensor_desc获取symbolic_value
-  // 3. 第二步失败, 从对端tensor_desc获取符号值，填充到当前的context中
   if (is_data_dependency) {
     const auto index_name = op_desc->GetInputNameByIndex(static_cast<uint32_t>(idx));
     std::vector<Expression> *symbolic_value = nullptr;
@@ -263,8 +181,10 @@ std::unique_ptr<gert::SymbolTensor> GetInputSymbolTensorHolder(const Operator &o
     } else if ((attr != nullptr) && (attr->symbolic_tensor.GetSymbolicValue() != nullptr)) {
       symbolic_shape = attr->symbolic_tensor.GetOriginSymbolShape();
       symbolic_value = new (std::nothrow) std::vector<ge::Expression>(*attr->symbolic_tensor.GetSymbolicValue());
-    } else if (TryGetInputSymbolicValueFromPeer(op, idx, symbolic_shape, &symbolic_value) == ge::GRAPH_SUCCESS) {
-      GELOGI("GetInputSymbolicValueFromPeer success.");
+    } else {
+      GELOGE(ge::PATH_INVALID, "Failed to get symbolic value, op %s[%s], index = %zu", op_desc->GetNamePtr(),
+             op_desc->GetTypePtr(), idx);
+      return nullptr;
     }
 
     // 数据依赖场景，symbolic_value不能为nullptr
@@ -363,7 +283,8 @@ Status SymbolicShapeInference::Infer(const ComputeGraphPtr &graph) const {
       GELOGI("no need infer symbolic shape for node %s[%s]", node->GetName().c_str(), node->GetType().c_str());
       continue;
     }
-
+    auto str = node->GetName();
+    auto strType = node->GetType();
     // 1. 在FE的融合阶段，一些融合pass会产生非标的reshape算子，reshape算子只有一个输入一个输出，输出是静态，恢复一下该非标reshape
     GE_ASSERT_SUCCESS(RecoverAbnormalReshape(graph, node));
     GE_ASSERT_SUCCESS(InferOneNode(node));
@@ -520,6 +441,7 @@ bool SymbolicShapeInference::IsSameSymbolicTensor(const ge::GeTensorDescPtr &src
 bool SymbolicShapeInference::NoNeedSymbolicShapeInfer(const ge::NodePtr &node) const {
   if (OpTypeUtils::IsVariableNode(node->GetType()) || OpTypeUtils::IsConstNode(node->GetType()) ||
       (OpTypeUtils::IsDataNode(node->GetType()))) {
+    auto strType = node->GetType();
     return false;
   }
   auto op_desc = node->GetOpDesc();
