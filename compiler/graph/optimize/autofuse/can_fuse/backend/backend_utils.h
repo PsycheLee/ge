@@ -25,6 +25,8 @@ const std::string kNetOutputType = "NetOutput";
 const std::string kAscBackendType = "AscBackend";
 const std::string kFusedAscBackendType = "FusedAscBackend";
 const std::string kConcatType = "ConcatV2D";
+const ge::Expression kSymbolZero = ge::Symbol(0);
+const ge::Expression kSymbolOne = ge::Symbol(1);
 
 struct ComparePairs;
 using AxisPair = std::pair<int64_t, int64_t>;

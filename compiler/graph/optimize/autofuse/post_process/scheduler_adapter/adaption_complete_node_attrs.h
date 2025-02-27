@@ -1,0 +1,111 @@
+/* Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ * ===================================================================================================================*/
+
+
+#ifndef AIR_CXX_COMPILER_GRAPH_OPTIMIZE_AUTOFUSE_CAN_FUSE_BACKEND_SCHEDULER_ADAPTER_ADAPTION_COMPLETE_NODE_ATTRS_H
+#define AIR_CXX_COMPILER_GRAPH_OPTIMIZE_AUTOFUSE_CAN_FUSE_BACKEND_SCHEDULER_ADAPTER_ADAPTION_COMPLETE_NODE_ATTRS_H
+#include "common/checker.h"
+#include "adaption_util.h"
+#include "compiler/graph/optimize/autofuse/can_fuse/backend/backend_utils.h"
+
+namespace ge {
+namespace asc_adapt {
+inline Status UpdateTensorAxis(const NodePtr &node, const std::vector<int64_t> axis) {
+  // 获取node属性
+  const auto &op_desc = node->GetOpDesc();
+  GE_ASSERT_NOTNULL(op_desc);
+
+  // 更新output tensor desc属性
+  for (size_t i = 0U; i < node->GetAllOutDataAnchorsSize(); ++i) {
+    const auto output_tensor_desc = op_desc->MutableOutputDesc(i);
+    const auto tensor_attr = output_tensor_desc->GetAttrsGroup<AscTensorAttr>();
+    GE_ASSERT_NOTNULL(tensor_attr);
+    GELOGD("before complete attrs: node %s %s, axis:%s, repeats:%s stride:%s.",
+        node->GetName().c_str(), node->GetType().c_str(),
+        AutofuseUtils::VectorToStr(tensor_attr->axis).c_str(),
+        AutofuseUtils::VectorToStr(tensor_attr->repeats).c_str(),
+        AutofuseUtils::VectorToStr(tensor_attr->strides).c_str());
+
+    std::vector<size_t> axis_idx_to_complete;
+    for (size_t i = 0U; i < axis.size(); i++) {
+      if ((i == tensor_attr->axis.size()) || (tensor_attr->axis[i] != axis[i])) {
+        // 给tensor补齐一个轴
+        tensor_attr->axis.insert(tensor_attr->axis.begin() + i, axis[i]);
+        // 先更新repeat
+        tensor_attr->repeats.insert(tensor_attr->repeats.begin() + i, kSymbolOne);
+        tensor_attr->strides.insert(tensor_attr->strides.begin() + i, kSymbolZero);
+      }
+      if (tensor_attr->repeats[i] == kSymbolOne && tensor_attr->strides[i] == kSymbolZero) {
+        axis_idx_to_complete.push_back(i);
+      }
+    }
+
+    const auto axis_size = tensor_attr->strides.size();
+    GE_ASSERT_TRUE(axis_size > 0);
+    tensor_attr->strides[axis_size - 1] = tensor_attr->strides[axis_size - 1] == kSymbolZero ?
+        Symbol(1) : tensor_attr->strides[axis_size - 1];
+    for (size_t i = axis_size - 1; i > 0; i--) {
+      tensor_attr->strides[i - 1] = tensor_attr->strides[i] * tensor_attr->repeats[i];
+    }
+    for (const auto i : axis_idx_to_complete) {
+      tensor_attr->strides[i] = kSymbolZero;
+    }
+    GELOGD("after complete attrs:  node %s %s ,axis:%s, repeats:%s stride:%s.",
+        node->GetName().c_str(), node->GetType().c_str(),
+        AutofuseUtils::VectorToStr(tensor_attr->axis).c_str(),
+        AutofuseUtils::VectorToStr(tensor_attr->repeats).c_str(),
+        AutofuseUtils::VectorToStr(tensor_attr->strides).c_str());
+  }
+  return SUCCESS;
+}
+inline Status CompleteNodeAttrsOnAscGraph(const ComputeGraphPtr &asc_graph) {
+  std::vector<int64_t> axis;
+  const auto graph_attr = asc_graph->GetAttrsGroup<AscGraphAttr>();
+  GE_ASSERT_NOTNULL(graph_attr);
+  for (const auto &axis_info : graph_attr->axis) {
+      axis.push_back(axis_info->id);
+  }
+
+  const string s_axis = AutofuseUtils::VectorToStr(axis);
+  GELOGI("max sched axis %s in graph %s.", s_axis.c_str(), asc_graph->GetName().c_str());
+
+  for (const auto &node : asc_graph->GetDirectNode()) {
+    if (node->GetType() == "Output") {
+      continue;
+    }
+    // 获取node属性
+    const auto &op_desc = node->GetOpDesc();
+    GE_ASSERT_NOTNULL(op_desc);
+    // TODO暂时规避，待解决attr获取问题后再放开
+    // auto node_attr = op_desc->GetAttrsGroup<AscNodeAttr>();
+    // GE_ASSERT_NOTNULL(node_attr);
+    // GELOGI("node %s %s before complete sched axis %s to %s in graph %s.",
+    //     node->GetName().c_str(), node->GetType().c_str(),
+    //     AutofuseUtils::VectorToStr(node_attr->sched.axis).c_str(),
+    //     AutofuseUtils::VectorToStr(axis).c_str(), asc_graph->GetName().c_str());
+    // node_attr->sched.axis = axis;
+    // GELOGI("node %s %s after complete sched axis %s to %s in graph %s.",
+    //     node->GetName().c_str(), node->GetType().c_str(),
+    //     AutofuseUtils::VectorToStr(node_attr->sched.axis).c_str(),
+    //     AutofuseUtils::VectorToStr(axis).c_str(), asc_graph->GetName().c_str());
+
+    // 以sched轴刷新tensor轴
+    UpdateTensorAxis(node, axis);
+  }
+  return SUCCESS;
+}
+
+inline Status CompleteNodeAttrsOnAscGraphForSched(const ComputeGraphPtr &ge_or_fused_asc_backend_graph) {
+  GE_ASSERT_SUCCESS(ProcessAscBackendNodes(ge_or_fused_asc_backend_graph,
+      CompleteNodeAttrsOnAscGraph, "complete_attrs"));
+  return SUCCESS;
+}
+}
+}
+#endif // AIR_CXX_COMPILER_GRAPH_OPTIMIZE_AUTOFUSE_CAN_FUSE_BACKEND_SCHEDULER_ADAPTER_ADAPTION_COMPLETE_NODE_ATTRS_H
