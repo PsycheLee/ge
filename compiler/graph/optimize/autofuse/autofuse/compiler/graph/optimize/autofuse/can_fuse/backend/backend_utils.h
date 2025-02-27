@@ -243,9 +243,9 @@ class BackendUtils {
   static Status TryRemoveNodesCtrEdges(const NodePtr &node1, const NodePtr &node2);
 
   /**
-   * 该函数用于打印指定节点的子图信息，主要用于调试。
+   * 该函数用于打印指定节点的子图信息。
    * 主要逻辑包括：
-   * 1. 检查日志级别是否允许打印调试信息。
+   * 1. 检查日志级别。
    * 2. 根据节点的类型执行不同的逻辑：
    *    2.1 如果节点类型是
    * kAscBackendType，则获取节点的融合子图，并打印子图的详细信息（包括节点名称、类型、调度轴信息、张量属性等）。 2.2
@@ -350,7 +350,6 @@ class BackendUtils {
                                    std::vector<int64_t> &broadcast_info,
                                    std::vector<std::pair<int64_t, int64_t>> &transpose_info);
 
- private:
   /**
    * 该函数用于把一个load的反推结果应用到另一个load上。
    * 它会根据 broadcast_info 和 transpose_info 修改节点的输出属性。
