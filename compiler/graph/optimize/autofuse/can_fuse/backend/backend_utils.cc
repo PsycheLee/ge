@@ -30,7 +30,7 @@ bool CanMergeAxisGroup(const AxisGroup &lhs, const AxisGroup &rhs, AxisGroup &me
   (void)merged_group;
   return true;
 }
-int32_t GenAscGraphAxisGroup(const ComputeGraphPtr &graph, const AxisGroup &group) {
+int32_t GenAscGraphAxisGroup(const ComputeGraphPtr &graph, AxisGroup &group) {
   (void)graph;
   (void)group;
   return 0;
@@ -834,5 +834,21 @@ Status BackendUtils::ConvertAxis(const AxisPairSet &node_map, int64_t &axis_id, 
   }
   axis_id = base_line_axis.back();
   return SUCCESS;
+}
+
+std::string BackendUtils::AscAxisToStr(const std::vector<AxisPtr> &axis) {
+  std::ostringstream oss;
+  oss << "[";
+  auto i = 0U;
+  for (const auto &axis_info : axis) {
+    oss << "(axis name:" << axis_info->name.c_str() << ", axis id:" << axis_info->id << ", axis size:"
+        << std::string(axis_info->size.Str().get()).c_str() << ")";
+    if (i < axis.size() - 1U) {
+      oss << ", ";
+    }
+    i++;
+  }
+  oss << "]";
+  return oss.str();
 }
 }  // namespace ge

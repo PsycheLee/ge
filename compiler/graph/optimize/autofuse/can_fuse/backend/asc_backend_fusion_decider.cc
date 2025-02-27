@@ -19,6 +19,11 @@
 #include "graph/ascend_ir/ascend_ir_core/ascend_ir.h"
 
 namespace ge {
+namespace {
+const ge::Expression kSymbolZero = ge::Symbol(0);
+const ge::Expression kSymbolOne = ge::Symbol(1);
+}
+
 Status AscBackendSubGraphFusionDecider::CanMergeAscGraph(const ComputeGraphPtr &subgraph1,
                                                          const ComputeGraphPtr &subgraph2, const NodePtr &node1,
                                                          const NodePtr &node2) {
@@ -113,35 +118,35 @@ Status AscBackendFusionDecider::UpdateSubgraphAxisAttr(const NodePtr &new_node, 
   GE_ASSERT_NOTNULL(graph_attr2);
   auto new_graph_attr = new_graph->GetOrCreateAttrsGroup<AscGraphAttr>();
   GE_ASSERT_NOTNULL(new_graph_attr);
-  GELOGD("node: %s(%s) origin axis info:", node1->GetNamePtr(), node1->GetType().c_str());
-  for (auto &axis_info : graph_attr1->axis) {
-    GELOGD("  \norigin axis info: axis name(%s), axis id(%ld), axis size(%s).", axis_info->name.c_str(), axis_info->id,
-           std::string(axis_info->size.Str().get()).c_str());
-  }
-  GELOGD("node: %s(%s) origin axis info:", node2->GetNamePtr(), node2->GetType().c_str());
-  for (auto &axis_info : graph_attr2->axis) {
-    GELOGD("  \norigin axis info: axis name(%s), axis id(%ld), axis size(%s).", axis_info->name.c_str(), axis_info->id,
-           std::string(axis_info->size.Str().get()).c_str());
+  GELOGD("node1: %s(%s) origin axis info: %s, node1: %s(%s) origin axis info: %s", node1->GetNamePtr(),
+         node1->GetType().c_str(), BackendUtils::AscAxisToStr(graph_attr1->axis).c_str(), node2->GetNamePtr(),
+         node2->GetType().c_str(), BackendUtils::AscAxisToStr(graph_attr2->axis).c_str());
+
+  // 处理reduce场景，如果后续是reduce后的graph，那需要用前序的轴size
+  auto new_graph_attr2 = graph_attr2;
+  for (auto index1 = 0U; index1 < new_graph_attr2->axis.size(); index1++) {
+    if (new_graph_attr2->axis[index1]->size != kSymbolOne) {
+      continue;
+    }
+    for (auto index2 = 0U; index2 < graph_attr1->axis.size(); index2++) {
+      if (graph_attr1->axis[index2]->id != new_graph_attr2->axis[index1]->id) {
+        continue;
+      }
+      new_graph_attr2->axis[index1]->size = graph_attr1->axis[index2]->size;
+    }
   }
   // 如果轴个数相同按照后序graph更新，否则用轴个数最多的子图作为新图的属性
   if (graph_attr1->axis.size() == graph_attr2->axis.size()) {
-    new_graph_attr->size_vars = graph_attr2->size_vars;
-    new_graph_attr->axis = graph_attr2->axis;
+    new_graph_attr->axis = new_graph_attr2->axis;
   } else {
     if (graph_attr1->axis.size() > graph_attr2->axis.size()) {
-      new_graph_attr->size_vars = graph_attr1->size_vars;
       new_graph_attr->axis = graph_attr1->axis;
     } else {
-      new_graph_attr->size_vars = graph_attr2->size_vars;
-      new_graph_attr->axis = graph_attr2->axis;
+      new_graph_attr->axis = new_graph_attr2->axis;
     }
   }
-  GELOGD("node: %s(%s) subgraph axis update succ, merged axis info:", new_node->GetNamePtr(),
-         new_node->GetType().c_str());
-  for (auto &axis_info : new_graph_attr->axis) {
-    GELOGD("  \naxis info: axis name(%s), axis id(%ld), axis size(%s).", axis_info->name.c_str(), axis_info->id,
-           std::string(axis_info->size.Str().get()).c_str());
-  }
+  GELOGD("node: %s(%s) subgraph axis update succ, merged axis info: %s", new_node->GetNamePtr(),
+         new_node->GetType().c_str(), BackendUtils::AscAxisToStr(new_graph_attr->axis).c_str());
   return SUCCESS;
 }
 
@@ -684,37 +689,6 @@ Status AscBackendFusionDecider::UnifySubgraphAxis(const NodePtr &node1, const No
     GELOGD("node %s(%s) have some axis no map info in ascgraph, can fuse false", node2->GetNamePtr(),
            node2->GetType().c_str());
     return FAILED;
-  }
-
-  // 如果是fuse阶段就不需要校验了
-  if (need_flash) {
-    return SUCCESS;
-  }
-  // 能映射但是循环轴大小不同不能融合,后端能力增强可以放开
-  ComputeGraphPtr graph1;
-  ComputeGraphPtr graph2;
-  GE_ASSERT_SUCCESS(BackendUtils::GetNodeFusedGraph(node1, graph1));
-  GE_ASSERT_SUCCESS(BackendUtils::GetNodeFusedGraph(node2, graph2));
-  auto graph_attr1 = graph1->GetAttrsGroup<AscGraphAttr>();
-  GE_ASSERT_NOTNULL(graph_attr1);
-  auto graph_attr2 = graph2->GetAttrsGroup<AscGraphAttr>();
-  GE_ASSERT_NOTNULL(graph_attr2);
-
-  for (const auto &axis1 : graph_attr1->axis) {
-    for (const auto &axis2 : graph_attr2->axis) {
-      int64_t id1 = axis1->id;
-      int64_t id2 = axis2->id;
-      GE_ASSERT_SUCCESS(BackendUtils::ConvertAxis(graph_axis_map.GetNode1AxisMap(), id1, true));
-      GE_ASSERT_SUCCESS(BackendUtils::ConvertAxis(graph_axis_map.GetNode2AxisMap(), id2, true));
-      if (id1 == id2) {
-        if (axis1->size != axis2->size) {
-          GELOGD("loop axis old id1[%ld], id2[%ld], new id[%ld] size not same, can't fuse: axis size(%s) (%s).",
-                 axis1->id, axis2->id, id1, std::string(axis1->size.Str().get()).c_str(),
-                 std::string(axis2->size.Str().get()).c_str());
-          return FAILED;
-        }
-      }
-    }
   }
   return SUCCESS;
 }

@@ -731,7 +731,7 @@ std::shared_ptr<AscGraph> CreatAbsAfterReduceAscGraph(ge::AscGraph &graph) {
   auto ONE = Symbol(1);
   auto ZERO = Symbol(0);
   const Expression A = graph.CreateSizeVar("A");
-  const Expression B = graph.CreateSizeVar("B");
+  const Expression B = graph.CreateSizeVar(1);
   const Expression C = graph.CreateSizeVar("C");
   const Expression D = graph.CreateSizeVar("D");
   const Expression E = graph.CreateSizeVar("E");
@@ -791,7 +791,7 @@ std::shared_ptr<AscGraph> CreatAbsBroadcastAfterReduceAscGraph(ge::AscGraph &gra
   auto ONE = Symbol(1);
   auto ZERO = Symbol(0);
   const Expression A = graph.CreateSizeVar("A");
-  const Expression B = graph.CreateSizeVar("B");
+  const Expression B = graph.CreateSizeVar(1);
   const Expression C = graph.CreateSizeVar("C");
   const Expression D = graph.CreateSizeVar("D");
   const Expression E = graph.CreateSizeVar("E");
