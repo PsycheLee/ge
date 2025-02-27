@@ -18,7 +18,7 @@
 #include "graph/optimize/autofuse/can_fuse/backend/asc_backend_fusion_decider.h"
 #include "graph/optimize/autofuse/utils/autofuse_attrs.h"
 #include "graph/optimize/autofuse/utils/autofuse_utils.h"
-#include "graph/ascend_ir/ascend_ir.h"
+#include "graph/ascend_ir/ascend_ir_core/ascend_ir.h"
 #include "ascir_ops.h"
 
 

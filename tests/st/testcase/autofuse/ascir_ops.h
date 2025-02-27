@@ -3,7 +3,7 @@
 #ifndef ASCIR_OPS_ASCIR_OPS_H_
 #define ASCIR_OPS_ASCIR_OPS_H_
 
-#include "ascend_ir/ascend_ir.h"
+#include "ascend_ir/ascend_ir_core/ascend_ir.h"
 
 #include "ascend_ir/ascend_reg_ops.h"
 

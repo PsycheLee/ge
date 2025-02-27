@@ -14,6 +14,8 @@
 #include "external/graph/ge_error_codes.h"
 #include "register/op_impl_registry_holder_manager.h"
 #include "register/op_impl_registry_api.h"
+#include "register/op_impl_register_v2_impl.h"
+#include "any_value.h"
 #include <string>
 
 #ifdef __cplusplus
@@ -441,7 +443,7 @@ ge::ccStatus_t ccUpdateKernelArgs(ge::ccOpContext &, uint64_t, uint64_t, uint64_
 const static std::string libopmaster_rt2_name("libopmaster_success_rt2.0.so");
 const static std::string libopmaster_error_rt2_name("libopmaster_error_rt2.0.so");
 size_t GetRegisteredOpNum() {
-  return 1U;
+  return gert::OpImplRegistry::GetInstance().GetAllTypesToImpl().size();
 }
 ge::graphStatus GetOpImplFunctions1(TypesToImpl *imp, size_t impl_num) {
   return ge::GRAPH_SUCCESS;
