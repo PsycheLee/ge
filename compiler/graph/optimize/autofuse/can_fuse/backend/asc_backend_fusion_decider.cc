@@ -310,7 +310,7 @@ Status AscBackendFusionDecider::UpdateNewNodeAttr(const OpDescPtr op, const Node
                                                     subgraph2_output_nodes.begin(), subgraph2_output_nodes.end());
 
   auto fuse_type =
-      MergeFuseType(GetInterAttrs(autofuse_attr1).fuse_type, GetInterAttrs(autofuse_attr1).fuse_type);
+      MergeFuseType(GetInterAttrs(autofuse_attr1).fuse_type, GetInterAttrs(autofuse_attr2).fuse_type);
   attr->SetAscGraph(BackendUtils::GetNodeFusedAscGraph(node1));
   GetInterAttrs(attr).fuse_type = fuse_type;
 
