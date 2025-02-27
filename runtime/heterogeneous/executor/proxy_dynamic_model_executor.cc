@@ -20,17 +20,14 @@
 namespace ge {
 namespace {
 constexpr size_t kDefaultMbufLen = 8UL;
-constexpr uint32_t kMsgQueueCtrlDropTimeout = 30U * 60U * 1000U;  // 30 min
 constexpr uint32_t kDynamicFlag = 2U;
 constexpr int64_t kDynamicTensorSize = 0;
 constexpr int32_t kMsgQueueDequeueTimeout = -1; // no timeout
 constexpr int32_t kMsgQueueEnqueueTimeout = 10 * 60 * 1000; // 10 min
-constexpr uint32_t kMsgQueueDefaultDepth = 2U;
 constexpr int32_t kRetryInterval = 1000; // 1000 ms
 constexpr int32_t kPrintRetryInterval = 1000;
 constexpr uint32_t kDummyQId = UINT32_MAX;
 const std::string kPostProcessV2 = "postprocessDynamicOutputV2";
-
 }
 
 ProxyDynamicModelExecutor::ProxyDynamicModelExecutor() : DynamicModelExecutor(false) {
@@ -103,8 +100,7 @@ Status ProxyDynamicModelExecutor::LoadWithAicpuSd(const GeRootModelPtr &root_mod
   GELOGD("Begin to load model with aicpu sd, device_id = %d, model_id = %u, model_name = %s.",
          device_id_, model_id_, model_name_.c_str());
   loader_.SetModelId(model_id_);
-  GE_CHK_STATUS(CreateMsgQueues(), "Fail to create message queue.");
-  loader_.SetMsgQueues(static_cast<uint32_t>(req_msg_queue_id_), static_cast<uint32_t>(resp_msg_queue_id_));
+  loader_.SetDeviceId(device_id_);
   if (!align_attrs_.empty()) {
     uint32_t align_interval;
     std::vector<uint32_t> align_offsets;
@@ -116,8 +112,10 @@ Status ProxyDynamicModelExecutor::LoadWithAicpuSd(const GeRootModelPtr &root_mod
   loader_.SetOutputStaticTensorDescs(output_static_runtime_tensor_descs_);
   loader_.SetGlobalStep(global_step_);
   loader_.SetInputAlignAttrs(input_align_attrs_);
-  GE_CHK_STATUS_RET(loader_.LoadModel(root_model, model_queue_param, runtime_model_id_),
+  GE_CHK_STATUS_RET(loader_.LoadModel(model_queue_param, runtime_model_id_),
                     "Fail to load model, device_id = %d, model_id = %u.", device_id_, model_id_);
+  req_msg_queue_id_ = static_cast<int32_t>(loader_.GetReqMsgQueueId());
+  resp_msg_queue_id_ = static_cast<int32_t>(loader_.GetRespMsgQueueId());
   // calculate expected outputs and inputs len in req mbuf
   const size_t dynamic_inputs_num = std::count_if(is_input_dynamic_.begin(), is_input_dynamic_.end(),
                                                   [](uint32_t flag) { return flag;});
@@ -142,19 +140,11 @@ Status ProxyDynamicModelExecutor::LoadWithAicpuSd(const GeRootModelPtr &root_mod
 Status ProxyDynamicModelExecutor::UnloadFromAicpuSd() {
   GELOGD("Begin to unload model from aicpu sd, device_id = %d, model_id = %u, runtime_model_id = %u.",
          device_id_, model_id_, runtime_model_id_);
-  (void) loader_.UnloadModel();
   dispatcher_running_flag_ = false;
   if (dispatcher_thread_.joinable()) {
     dispatcher_thread_.join();
   }
-  if (req_msg_queue_id_ != -1) {
-    (void) DestroyQueue(device_id_, static_cast<uint32_t>(req_msg_queue_id_));
-    req_msg_queue_id_ = -1;
-  }
-  if (resp_msg_queue_id_ != -1) {
-    (void) DestroyQueue(device_id_, static_cast<uint32_t>(resp_msg_queue_id_));
-    resp_msg_queue_id_ = -1;
-  }
+  (void) loader_.UnloadModel();
   GELOGD("Success to unload model from aicpu sd, device_id = %d, model_id = %u, runtime_model_id = %u.",
          device_id_, model_id_, runtime_model_id_);
   return SUCCESS;
@@ -422,70 +412,6 @@ Status ProxyDynamicModelExecutor::PrepareMsgMbuf(rtMbufPtr_t &req_msg_mbuf, rtMb
   GE_CHK_RT_RET(CopyMbufHead(req_msg_mbuf, resp_msg_mbuf));
   GE_DISMISS_GUARD(req_msg_mbuf);
   GE_DISMISS_GUARD(resp_msg_mbuf);
-  return SUCCESS;
-}
-
-Status ProxyDynamicModelExecutor::CreateMsgQueues() {
-  // create msg queues
-  const std::string req_msg_queue_name =
-      "queue.executor_req_" + std::to_string(device_id_) + "_" + std::to_string(model_id_);
-  uint32_t req_msg_queue_id = 0U;
-  GE_CHK_STATUS_RET(CreateQueue(device_id_, req_msg_queue_name, req_msg_queue_id),
-                    "Fail to create req msg queue, queue name = %s.", req_msg_queue_name.c_str());
-  req_msg_queue_id_ = static_cast<int32_t>(req_msg_queue_id);
-  const std::string resp_msg_queue_name =
-      "queue.executor_resp_" + std::to_string(device_id_) + "_" + std::to_string(model_id_);
-  uint32_t resp_msg_queue_id = 0U;
-  GE_CHK_STATUS_RET(CreateQueue(device_id_, resp_msg_queue_name, resp_msg_queue_id),
-                    "Fail to create resp msg queue, queue name = %s.", resp_msg_queue_name.c_str());
-  resp_msg_queue_id_ = static_cast<int32_t>(resp_msg_queue_id);
-  GELOGD("Success to create message queue, req_msg_queue(name = %s, id = %d), resp_msg_queue(name = %s, id = %d).",
-         req_msg_queue_name.c_str(), req_msg_queue_id_, resp_msg_queue_name.c_str(), resp_msg_queue_id_);
-  return SUCCESS;
-}
-
-Status ProxyDynamicModelExecutor::CreateQueue(const int32_t device_id, const string &name, uint32_t &queue_id) {
-  GE_CHECK_LE(name.size(), static_cast<size_t>(RT_MQ_MAX_NAME_LEN) - 1);
-  GELOGD("Start to create queue, device id = %d, queue name = %s", device_id, name.c_str());
-  GE_CHK_STATUS_RET(EnsureQueueResourceInitialized(device_id), "Fail to initialize queue resource, queue name = %s",
-                    name.c_str());
-  rtMemQueueAttr_t attr;
-  attr.depth = kMsgQueueDefaultDepth;
-  attr.workMode = RT_MQ_MODE_PULL;  // default pull mode
-  attr.flowCtrlFlag = false;
-  attr.flowCtrlDropTime = kMsgQueueCtrlDropTimeout;
-  attr.overWriteFlag = false;
-  attr.deployType = RT_MQ_CLIENT_QUEUE_DEPLOY;
-  // actually this won't fail, length was checked
-  GE_ASSERT_EOK(strcpy_s(attr.name, sizeof(attr.name), name.c_str()),
-                "Fail to copy queue name, name = %s.", name.c_str());
-  GE_CHK_RT_RET(rtMemQueueCreate(device_id, &attr, &queue_id));
-  GELOGD("Success to create queue, device id = %d, queue name = %s, depth = %u, queue_id = %u, deploy type = %u.",
-         device_id, name.c_str(), attr.depth, queue_id, attr.deployType);
-  return SUCCESS;
-}
-
-Status ProxyDynamicModelExecutor::DestroyQueue(const int32_t device_id, const uint32_t queue_id) const {
-  GELOGD("Start to destroy queue, device id = %d, queue_id = %u", device_id, queue_id);
-  GE_CHK_RT_RET(rtMemQueueDestroy(device_id, queue_id));
-  GELOGD("Success to destroy queue, device id = %d, queue_id = %u", device_id, queue_id);
-  return SUCCESS;
-}
-
-Status ProxyDynamicModelExecutor::EnsureQueueResourceInitialized(const int32_t device_id) {
-  std::lock_guard<std::mutex> lock(queue_res_init_mutex_);
-  if (queue_res_init_flag_) {
-    GELOGD("Queue resource has been initialized, device_id = %d", device_id);
-    return SUCCESS;
-  }
-  const auto ret = rtMemQueueInit(device_id);
-  if (ret != RT_ERROR_NONE && ret != ACL_ERROR_RT_REPEATED_INIT) {
-    REPORT_CALL_ERROR("E19999", "Call rtMemQueueInit fail, ret: 0x%X", static_cast<uint32_t>(ret));
-    GELOGE(RT_FAILED, "[InitQueue] failed, rt_err = %d, device id = %d", ret, device_id);
-    return RT_ERROR_TO_GE_STATUS(ret);
-  }
-  GELOGI("Success to init queue, device id = %d", device_id);
-  queue_res_init_flag_ = true;
   return SUCCESS;
 }
 

@@ -101,6 +101,7 @@ set(HELPER_RUNTIME_SRC
     ${AIR_CODE_DIR}/runtime/heterogeneous/executor/server_model_executor.cc
     ${AIR_CODE_DIR}/runtime/heterogeneous/executor/sched_task_info.cc
     ${AIR_CODE_DIR}/runtime/heterogeneous/executor/npu_sched_model_loader.cc
+    ${AIR_CODE_DIR}/runtime/heterogeneous/executor/npu_sched_model.cc
     ${AIR_CODE_DIR}/runtime/heterogeneous/executor/npu_sched_model_configurator.cc
     ${AIR_CODE_DIR}/runtime/heterogeneous/executor/proxy_dynamic_model_executor.cc
     ${AIR_CODE_DIR}/runtime/heterogeneous/deploy/hcom/comm_domain_manager.cc
