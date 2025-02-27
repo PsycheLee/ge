@@ -166,7 +166,6 @@ std::string TilingLib::TilingFuncDef(const HintGraph &graph,
   std::string tiling_func_name = graph.GetName() + "TilingFunc";
   std::string tiling_data_name = graph.GetName() + "TilingData";
 
-  ss << this->GenGetTilingSizeFunc(graph, tiling_data_name) << std::endl;
   ss << this->GenTilingFunc(graph, tiling_func_name, tiling_data_name) << std::endl;
   ss << this->GenExternTilingFunc(graph, shape_info, tiling_func_name, tiling_data_name) << std::endl;
 
@@ -273,37 +272,24 @@ std::string TilingLib::GenExternTilingFunc(const HintGraph &graph,
                                            const std::string func, const std::string tiling) const {
   std::stringstream ss;
   std::string extern_c = "extern \"C\"";
+  std::string tiling_context = R"(
+namespace gert {
+  class TilingSymbolEvalContext : public TilingContext {
+    public:
+      int64_t GetDimValueFromGraphInputData(const int64_t index, const int64_t dim_index) {
+        auto *shape = GetInputPointer<Shape>(index);
+        if (shape == nullptr) {
+          return Shape::kInvalidDimValue;
+        }
+        return shape->GetDim(dim_index);
+      }
+  };
+})";
   uint32_t index = 0;
-  // static shape extern api
+  ss << tiling_context << std::endl;
   ss << extern_c << " ge::graphStatus " << CamelToLowerSneak(func) << "_v2"
-     << "(uint32_t* s, void* tiling, uint32_t* workspaceSize, uint64_t *blockDim)" << std::endl;
-  ss << "{" <<std::endl;
-  ss << "  return " << func << "(";
-  for (auto sizeptr : graph.GetAllSizeVar()) {
-    if (!(sizeptr->expr.IsConstExpr())) {
-      ss << "s[" << index++ << "], ";
-    }
-  }
-  ss << "(" << tiling << "*)tiling, workspaceSize, blockDim);" << std::endl;
-  ss << "}" << std::endl;
-
-  // dynamic shape extern api
-  if (shape_info.empty()) {
-    LOG_PRINT("TilingLib shape_info is empty, skip dynamic tiling function generation");
-    return ss.str();
-  }
-  ss << extern_c << " ge::graphStatus " << CamelToLowerSneak(func) << "_v3"
-     << "(gert::GetInputFromGraphDataContext *context)" << std::endl;
+     << "(gert::TilingSymbolEvalContext *context)" << std::endl;
   ss << "{" << std::endl;
-  ss << "  gert::KernelContext *kernel_context =  (gert::KernelContext *)context;" << std::endl;
-  ss << "  auto tiling_data = kernel_context->GetOutputPointer<void *>(0);" << std::endl;
-  ss << "  auto workspace_size = kernel_context->GetOutputPointer<uint32_t>(1);" << std::endl;
-  ss << "  auto block_dim = kernel_context->GetOutputPointer<uint64_t>(2);" << std::endl;
-  ss << "  if (tiling_data == nullptr)" << std::endl;
-  ss << "  {" << std::endl;
-  ss << "    return ge::FAILED;" << std::endl;
-  ss << "  }" << std::endl;
-  index = 0;
   for (auto sizeptr : graph.GetAllSizeVar()) {
     if (!(sizeptr->expr.IsConstExpr())) {
       std::string var_define = std::string(sizeptr->expr.Str().get());
@@ -314,11 +300,21 @@ std::string TilingLib::GenExternTilingFunc(const HintGraph &graph,
       ss << "  auto s" << index++ << " = context->" << it->second << std::endl;
     }
   }
-  ss << "  return " << func << "(";
+  ss << "  auto kernel_context =  reinterpret_cast<gert::KernelContext *>(context);" << std::endl;
+  ss << "  uint32_t workspace_size;" << std::endl;
+  ss << "  uint64_t block_dim;" << std::endl;
+  ss << "  auto tiling_data_ptr = kernel_context->GetOutputPointer<gert::TilingData *>(gert::TilingContext::kOutputTilingData);" << std::endl;
+  ss << "  if (tiling_data_ptr == nullptr) {return ge::FAILED;}" << std::endl;
+  ss << "  auto tiling_data_holder = gert::TilingData::CreateCap(sizeof(" << tiling << "));" << std::endl;
+  ss << "  *tiling_data_ptr = reinterpret_cast<gert::TilingData *>(tiling_data_holder.get());" << std::endl;
+  ss << "  auto ret = " << func << "(";
   for (uint32_t i = 0; i < index; i++) {
     ss << "s" << i <<", ";
   }
-  ss << "(" << tiling << " *)(*tiling_data), workspace_size, block_dim);" << std::endl;
+  ss << "reinterpret_cast<" << tiling << " *>(tiling_data_holder.get()), &workspace_size, &block_dim);" << std::endl;
+  ss << "  context->SetBlockDim(block_dim);" << std::endl;
+  ss << "  *context->GetWorkspaceSizes(0) = workspace_size;" << std::endl;
+  ss << "  return ret;" << std::endl;
   ss << "}" << std::endl;
 
   return ss.str();
