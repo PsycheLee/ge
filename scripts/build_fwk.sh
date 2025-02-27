@@ -300,6 +300,7 @@ if [[ "X$ENABLE_GE_UT" = "Xon" ]] || [[ "X$ENABLE_RT2_UT" = "Xon" ]] || [[ "X$EN
       cp -rf ${BUILD_PATH}/tests/ut/ge/ut_libge_others_utest ${OUTPUT_PATH}
       cp -rf ${BUILD_PATH}/tests/ut/ge/ut_libge_kernel_utest ${OUTPUT_PATH}
       cp -rf ${BUILD_PATH}/tests/ut/ge/ut_libge_label_maker_utest ${OUTPUT_PATH}
+      cp -rf ${BUILD_PATH}/tests/ut/ge/graph/autofuse/ut_libautofusion_autofuse ${OUTPUT_PATH}
       cp -rf ${BUILD_PATH}/tests/ut/ge/ut_libge_common_utest ${OUTPUT_PATH}
       cp -rf ${BUILD_PATH}/tests/depends/hccl/libhccl_stub.so ${OUTPUT_PATH}
       cp -rf ${BUILD_PATH}/tests/depends/graph_tuner/libgraphtuner_executor.so ${OUTPUT_PATH}
@@ -309,6 +310,7 @@ if [[ "X$ENABLE_GE_UT" = "Xon" ]] || [[ "X$ENABLE_RT2_UT" = "Xon" ]] || [[ "X$EN
       RUN_TEST_CASE="${OUTPUT_PATH}/ut_libge_label_maker_utest --gtest_output=xml:${report_dir}/ut/ut_libge_label_maker_utest.xml" && ${RUN_TEST_CASE} &&
       RUN_TEST_CASE="${OUTPUT_PATH}/ut_libge_common_utest --gtest_output=xml:${report_dir}/ut/ut_libge_common_utest.xml" && ${RUN_TEST_CASE} &&
       RUN_TEST_CASE="${OUTPUT_PATH}/ut_libge_others_utest --gtest_output=xml:${report_dir}/ut/ut_libge_others_utest.xml" && ${RUN_TEST_CASE} &&
+      RUN_TEST_CASE="${OUTPUT_PATH}/ut_libautofusion_autofuse --gtest_output=xml:${report_dir}/ut/ut_libautofusion_autofuse.xml" && ${RUN_TEST_CASE} &&
       RUN_TEST_CASE="${OUTPUT_PATH}/ut_libge_distinct_load_utest --gtest_output=xml:${report_dir}/ut/ut_libge_distinct_load_utest.xml" && ${RUN_TEST_CASE} &&
       RUN_TEST_CASE="${OUTPUT_PATH}/ut_libge_multiparts_utest --gtest_output=xml:${report_dir}/ut/ut_libge_multiparts_utest.xml" && ${RUN_TEST_CASE}
       if [[ "$?" -ne 0 ]]; then

@@ -16,7 +16,7 @@
 
 #include "graph/node.h"
 #include "loop_api.h"
-#include "autofuse_attrs.h"
+#include "compiler/graph/optimize/autofuse/utils/autofuse_attrs.h"
 
 namespace ge {
 struct LoweringConfig {
@@ -40,7 +40,7 @@ class LoweringManager {
   static graphStatus FusedLoopToAscBackendOp(const ComputeGraphPtr &graph,
                                              const AscBackendFuseConfig &config = kAscBackendFuseConfig);
   static graphStatus LiftingOneNodeAscBackendOp(const ComputeGraphPtr &graph);
-  static ComputeGraphPtr GetFusedOriginComputeGraph(const AutofuseAttrs &attrs);
+  static ComputeGraphPtr GetFusedOriginComputeGraph(const AutoFuseAttrs &attrs);
   [[nodiscard]] bool IsLoweringRegistered(const std::string &op_type) const;
   static void Register(const std::string &op_type, const std::function<graphStatus(const NodePtr &)> &lower);
 
@@ -59,13 +59,13 @@ graphStatus LowerPointwise(const NodePtr &node,
                            const std::function<loop::LoopVar(const std::vector<loop::LoopVar> &)> &kernel);
 graphStatus LowerReduction(const NodePtr &node, loop::ReduceType reduce_type);
 
-#define REGISTER_LOWERING(T)                          \
-  graphStatus Lowering##T(const NodePtr &node);       \
-  const static bool kLowering##T##Registered = []() { \
-    LoweringManager::Register(#T, Lowering##T);       \
-    return true;                                      \
-  }();                                                \
-  graphStatus Lowering##T(const NodePtr &node)
+#define REGISTER_LOWERING(T)                           \
+  static graphStatus Lowering##T(const NodePtr &node); \
+  const static bool kLowering##T##Registered = []() {  \
+    LoweringManager::Register(#T, Lowering##T);        \
+    return true;                                       \
+  }();                                                 \
+  static graphStatus Lowering##T(const NodePtr &node)
 
 #define REGISTER_POINTWISE_LOWER(OP, LOOP_OP)                                                          \
   REGISTER_LOWERING(OP) {                                                                              \

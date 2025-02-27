@@ -44,38 +44,6 @@ bool NeedInferShapeCompatible(const std::string &type, const gert::OpImplSpaceRe
   return false;
 }
 } // namespace
-/**
- *               NodeType(const)
- *                  |
- *      FindCompatibleInferShapeFunc
- *                  |
- *   all_shapes     |       OpBuffer(const)
- *        \         |           |
- *         \        |     CreateOpFromBuffer
- *          \       |         /
- *          CompatibleInferShape
- */
-
-std::vector<ValueHolderPtr> BuildCompatibleInferShapeGraph(const ge::NodePtr &node,
-                                                           const std::vector<ValueHolderPtr> &input_shapes) {
-  std::string type;
-  if (ge::GetOriginalType(node, type) != ge::SUCCESS) {
-    GELOGE(ge::FAILED, "Failed to get original type from %s(%s).", node->GetName().c_str(), node->GetType().c_str());
-    return {};
-  }
-  auto node_type = ValueHolder::CreateConst(type.c_str(), type.size() + 1, true);
-  auto infer_func = ValueHolder::CreateSingleDataOutput("FindCompatibleInferShapeFunc", {node_type});
-
-  auto op_buffer_vec = CompatibleUtils::BuildOpDescBufferConst(node);
-  auto op = ValueHolder::CreateSingleDataOutput("CreateOpFromBuffer", op_buffer_vec);
-
-  std::vector<ValueHolderPtr> inputs;
-  inputs.emplace_back(op);
-  inputs.emplace_back(infer_func);
-  inputs.insert(inputs.cend(), input_shapes.cbegin(), input_shapes.cend());
-
-  return ValueHolder::CreateDataOutput("CompatibleInferShape", inputs, node->GetAllOutDataAnchorsSize());
-}
 
 std::vector<ValueHolderPtr> BuildCompatibleInferShapeGraph(const ge::NodePtr &node,
                                                            const std::vector<ValueHolderPtr> &input_shapes,
@@ -136,35 +104,6 @@ std::vector<ValueHolderPtr> BuildInferShapeGraph(const ge::NodePtr &node,
   return ValueHolder::CreateDataOutput("InferShape", inputs, node->GetAllOutDataAnchorsSize());
 }
 
-/*
- *        InferShape
- *        /        \
- * all-shapes      FindInferShapeFunc
- *                        |
- *                     node-type
- */
-std::vector<ValueHolderPtr> BuildInferShapeGraph(const ge::NodePtr &node,
-                                                 const std::vector<ValueHolderPtr> &input_shapes) {
-  std::string type;
-  if (ge::GetOriginalType(node, type) != ge::SUCCESS) {
-    GELOGE(ge::FAILED, "Failed to get original type from %s(%s).", node->GetName().c_str(), node->GetType().c_str());
-    return {};
-  }
-  auto node_type = ValueHolder::CreateConst(type.c_str(), type.size() + 1, true);
-  GE_ASSERT_NOTNULL(node->GetOpDesc());
-  auto space_registry = DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry(
-    node->GetOpDesc()->GetOppImplVersion());
-  if (space_registry == nullptr) {
-    GELOGE(ge::FAILED, "Invalid default space registry!");
-    return {};
-  }
-  auto space_registry_const = ValueHolder::CreateConst(space_registry.get(), sizeof(space_registry));
-  auto infer_func = ValueHolder::CreateSingleDataOutput("FindInferShapeFunc", {node_type, space_registry_const});
-  auto inputs = input_shapes;
-  inputs.emplace_back(infer_func);
-  return ValueHolder::CreateDataOutput("InferShape", inputs, node->GetAllOutDataAnchorsSize());
-}
-
 std::vector<ValueHolderPtr> InferStorageShape(const ge::NodePtr &node, const std::vector<ValueHolderPtr> &input_shapes,
                                               LoweringGlobalData &global_data) {
   if (node == nullptr) {
@@ -186,40 +125,6 @@ std::vector<ValueHolderPtr> InferStorageShape(const ge::NodePtr &node, const std
     return BuildCompatibleInferShapeGraph(node, input_shapes, global_data);
   }
   return BuildInferShapeGraph(node, input_shapes, global_data);
-}
-
-std::vector<ValueHolderPtr> InferStorageShapeWithoutGlobalData(const ge::NodePtr &node,
-                                                               const std::vector<ValueHolderPtr> &input_shapes) {
-  if (node == nullptr) {
-    return {};
-  }
-
-  auto real_inputs_size = node->GetInDataNodesAndAnchors().size();
-  if (input_shapes.size() != real_inputs_size) {
-    GELOGE(ge::FAILED, "Failed to generate InferShape node for node %s, the input shapes size %zu, node input size %zu",
-           node->GetName().c_str(), input_shapes.size(), real_inputs_size);
-    return {};
-  }
-  // To compatible with old version infer_fun, build differnt exe graph for infershape
-  std::string type;
-  if (ge::GetOriginalType(node, type) != ge::SUCCESS) {
-    GELOGE(ge::FAILED, "Failed to get original type from %s(%s).", node->GetName().c_str(), node->GetType().c_str());
-    return {};
-  }
-  GE_ASSERT_NOTNULL(node->GetOpDesc());
-  auto space_registry = DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry(
-    node->GetOpDesc()->GetOppImplVersion());
-  if (space_registry == nullptr) {
-    GELOGE(ge::FAILED, "Invalid default space registry!");
-    return {};
-  }
-  auto op_funcs = space_registry->GetOpImpl(type);
-  if (op_funcs == nullptr || op_funcs->infer_shape == nullptr) {
-    GELOGW("Node %s type %s not support v2 infershape. Truns to v1 infershape.", node->GetName().c_str(),
-           type.c_str());
-    return BuildCompatibleInferShapeGraph(node, input_shapes);
-  }
-  return BuildInferShapeGraph(node, input_shapes);
 }
 
 HyperStatus LowerInnerData(const ge::NodePtr &node, const std::vector<ValueHolderPtr> &input_shapes,

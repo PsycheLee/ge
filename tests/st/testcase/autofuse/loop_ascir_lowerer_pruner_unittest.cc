@@ -21,7 +21,7 @@
 
 #include "compiler/graph/optimize/autofuse/lowering/loop_api.h"
 #include "compiler/graph/optimize/autofuse/lowering/lowerings.h"
-#include "compiler/graph/optimize/autofuse/lowering/autofuse_attrs.h"
+#include "compiler/graph/optimize/autofuse/utils/autofuse_attrs.h"
 #include "compiler/graph/optimize/autofuse/lowering/asc_ir_lowerer.h"
 
 using namespace std;

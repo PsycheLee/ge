@@ -16,7 +16,7 @@
 
 #include "graph/node.h"
 #include "loop_api.h"
-#include "autofuse_attrs.h"
+#include "compiler/graph/optimize/autofuse/utils/autofuse_attrs.h"
 
 namespace ge {
 class AscIrLowerer {
