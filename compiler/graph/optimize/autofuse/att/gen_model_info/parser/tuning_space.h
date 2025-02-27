@@ -25,8 +25,8 @@
 #include "graph/node.h"
 #include "base_types.h"
 #include "model_info.h"
-#include "graph/ascend_ir/ascend_ir.h"
-#include "graph/ascend_ir/ascend_ir_def.h"
+#include "ascend_ir/ascend_ir_core/ascend_ir.h"
+#include "ascend_ir/ascend_ir_core/ascend_ir_def.h"
 
 namespace att {
 constexpr int32_t kInvalidIndex = -1;

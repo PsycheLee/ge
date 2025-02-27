@@ -38,7 +38,7 @@ endif ()
 if (NOT DEFINED CMAKE_MODULE_PATH)
     set(CMAKE_MODULE_PATH
         ${ASCEND_3RD_LIB_PATH}/cmake/modules
-        ${CMAKE_CURRENT_LIST_DIR}/cmake/modules
+        ${CMAKE_CURRENT_LIST_DIR}/../cmake/modules
     )
 endif()
 
@@ -46,6 +46,10 @@ if (NOT DEFINED CMAKE_PREFIX_PATH)
     set(CMAKE_PREFIX_PATH
         ${ASCEND_3RD_LIB_PATH}/symengine/lib/cmake/symengine
         ${ASCEND_3RD_LIB_PATH}/boost/lib/cmake/Boost-1.82.0
+        ${ASCEND_3RD_LIB_PATH}/protoc
+        ${ASCEND_3RD_LIB_PATH}/protobuf_static
+        ${ASCEND_3RD_LIB_PATH}/ascend_protobuf
+        ${ASCEND_3RD_LIB_PATH}/ascend_protobuf_static
         ${ASCEND_3RD_LIB_PATH}/json
     )
 endif()
@@ -59,6 +63,9 @@ cmake_print_variables(ENABLE_OPEN_SRC)
 find_package(SymEngine CONFIG REQUIRED)
 find_package(Boost CONFIG REQUIRED)
 find_package(json MODULE REQUIRED)
+find_package(protoc MODULE REQUIRED)
+find_package(ascend_protobuf_shared MODULE REQUIRED)
+find_package(ascend_protobuf_static MODULE REQUIRED)
 
 if(DEFINED RUN_TEST)
     add_definitions(-DRUN_TEST)
@@ -130,6 +137,7 @@ target_include_directories(att PRIVATE
         ${TOP_DIR}/base/metadef/graph
         ${TOP_DIR}/base/metadef
         ${ASCEND_INSTALL_PATH}/include
+        ${CMAKE_BINARY_DIR}/proto/metadef_protos
         )
 
 add_definitions(-DFORMULAS_PERF)
@@ -171,6 +179,7 @@ if(DEFINED RUN_TEST)
         graph
         exe_graph
         error_manager
+        ascend_protobuf
         )
     add_subdirectory(test)
 else()
@@ -179,7 +188,7 @@ else()
         Boost::boost
         json
         ascend_ir
-        expression
+        symbolic_expr
         graph_base
         graph
         exe_graph

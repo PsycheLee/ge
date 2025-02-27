@@ -17,7 +17,7 @@
 #ifndef SKETCH_GEN_H_
 #define SKETCH_GEN_H_
 
-#include "graph/ascend_ir/ascend_ir.h"
+#include "ascend_ir/ascend_ir_core/ascend_ir.h"
 #include "graph/compute_graph.h"
 #include "graph/node.h"
 #include "base_types.h"

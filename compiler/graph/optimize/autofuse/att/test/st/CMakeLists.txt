@@ -71,6 +71,7 @@ target_include_directories(att_st PRIVATE
         ${TOP_DIR}/base/metadef
         ${TOP_DIR}/sample/depends/fake
         ${ASCEND_INSTALL_PATH}/include
+        ${CMAKE_BINARY_DIR}/proto/metadef_protos
         )
 
 target_compile_options(att_st PRIVATE
@@ -105,4 +106,5 @@ target_link_libraries(att_st PRIVATE
         error_manager
         c_sec
         json
+        ascend_protobuf
         )

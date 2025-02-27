@@ -23,7 +23,7 @@
 #include "log.h"
 #include "att_const_values.h"
 #include "util/thread_local_context.h"
-#include "graph/ascend_ir/ascend_ir.h"
+#include "ascend_ir/ascend_ir_core/ascend_ir.h"
 
 namespace att {
 const std::string kInputNamePrefix = "_input_";
@@ -61,6 +61,7 @@ Status GetPhyType(const ge::Position pos, ge::MemHardware &phy_type) {
       {ge::Position::kPositionGM, ge::MemHardware::kMemHardwareGM},
       {ge::Position::kPositionVecIn, ge::MemHardware::kMemHardwareUB},
       {ge::Position::kPositionVecOut, ge::MemHardware::kMemHardwareUB},
+      {ge::Position::kPositionVecCalc, ge::MemHardware::kMemHardwareUB},
   };
   const auto iter = def_pos_to_phy.find(pos);
   if (iter == def_pos_to_phy.cend()) {

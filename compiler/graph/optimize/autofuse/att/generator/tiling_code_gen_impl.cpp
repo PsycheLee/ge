@@ -893,7 +893,9 @@ Status TilingCodeGenImpl::GenMacroInclude() {
     tiling_func_.AddLine("#define OP_LOGI(...)");
     tiling_func_.AddLine("#define OP_EVENT(...)");
   } else {
-    tiling_func_.AddLine("#include \"op_log.h\"");
+    if (config_.scenario_type == TilingScenarioType::kAttTools) {
+      tiling_func_.AddLine("#include \"op_log.h\"");
+    }
   }
   if(config_.open_dt && !config_.training_phase) {
     tiling_func_.AddLine("#include \"" + op_name_ + "_decision_tree.h\"");

@@ -397,9 +397,9 @@ Status DecisionTreeGenerator::InferTiling(get_tiling_t &get_tiling,
 
 void DecisionTreeGenerator::DumpDependencyFiles() {
   std::string build_register_dir = "mkdir " + tiling_func_path_ + "register";
-  std::system(build_register_dir.c_str());
+  (void)std::system(build_register_dir.c_str());
   std::string build_tiling_dir = "mkdir " + tiling_func_path_ + "tiling";
-  std::system(build_tiling_dir.c_str());
+  (void)std::system(build_tiling_dir.c_str());
   std::ofstream tilingdata_base(tiling_func_path_ + "register/" + tilingdata_base_header);
   if (tilingdata_base.is_open()) {
     tilingdata_base << TILING_DATA_BASE;

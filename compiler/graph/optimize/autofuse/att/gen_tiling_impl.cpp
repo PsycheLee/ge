@@ -49,6 +49,7 @@ static void InitialzeConfig(TilingCodeGenConfig &generator_config, std::map<std:
     } else {
       generator_config.type = TilingImplType::UNKNOWN;
     }
+    generator_config.scenario_type = TilingScenarioType::kAttTools;
     generator_config.path = options[kOutputFilePath];
     generator_config.tiling_data_type_name = options[kTilingDataTypeName];
     generator_config.gen_tiling_data = (options[kGenTilingDataDef] == kIsTrue);
@@ -165,6 +166,7 @@ bool GenTilingImplAutoFuse(const std::string &op_name, const std::vector<ge::Asc
     } else {
       generator_config.type = TilingImplType::UNKNOWN;
     }
+    generator_config.scenario_type = TilingScenarioType::kCannAutoFused;
     generator_config.tiling_data_type_name = options[kTilingDataTypeName];
     generator_config.gen_tiling_data = false;
     generator_config.gen_extra_infos = false;

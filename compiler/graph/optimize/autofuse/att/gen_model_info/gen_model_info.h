@@ -25,7 +25,7 @@
 #include "error_code.h"
 #include "model_info.h"
 #include "parser/tuning_space.h"
-#include "graph/ascend_ir/ascend_ir.h"
+#include "ascend_ir/ascend_ir_core/ascend_ir.h"
 
 namespace att {
 Status GenerateModelInfo(const ge::AscGraph &graph, ModelInfo &model_info, TuningSpacePtr &tuning_space,

@@ -66,6 +66,7 @@ target_include_directories(att_ut PRIVATE
         ${TOP_DIR}/base/metadef/graph
         ${TOP_DIR}/base/metadef
         ${ASCEND_INSTALL_PATH}/include
+        ${CMAKE_BINARY_DIR}/proto/metadef_protos
         )
 
 target_compile_options(att_ut PRIVATE
@@ -97,4 +98,5 @@ target_link_libraries(att_ut PRIVATE
         exe_graph
         c_sec
         json
+        ascend_protobuf
         )

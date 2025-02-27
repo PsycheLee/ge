@@ -26,6 +26,11 @@ enum class TilingImplType {
     AXES_REORDER,
     UNKNOWN,
 };
+enum class TilingScenarioType : int32_t {
+  kAttTools,
+  kCannAutoFused,
+  kScenarioInvalid,
+};
 
 struct TilingCodeGenConfig {
     TilingImplType type;
@@ -40,6 +45,7 @@ struct TilingCodeGenConfig {
     bool training_phase{false};
     bool debug_mode{false};
     bool high_precision{false};
+    TilingScenarioType scenario_type{TilingScenarioType::kScenarioInvalid};
     std::string Debug() const {
       std::stringstream ss;
       ss << "TilingCodeGenConfig[type(" << static_cast<int32_t>(type) << ")"
