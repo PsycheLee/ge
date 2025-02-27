@@ -70,6 +70,7 @@ include_directories(${METADEF_DIR}/inc/external)
 include_directories(${METADEF_DIR}/inc/external/graph)
 include_directories(${METADEF_DIR}/inc/graph)
 include_directories(${METADEF_DIR}/inc/graph/ascend_ir)
+include_directories(${METADEF_DIR}/inc/graph/ascend_ir/ascend_ir_core)
 include_directories(${METADEF_DIR}/inc)
 include_directories(${METADEF_DIR}/inc/graph/utils)
 include_directories(${METADEF_DIR}/graph)
@@ -79,13 +80,20 @@ include_directories(${CODE_ROOT_DIR}/ascir/meta)
 include_directories(${CODE_ROOT_DIR}/att)
 include_directories(${CODE_ROOT_DIR}/inc)
 include_directories(${ASCEND_ROOT}/include)
+include_directories(${CMAKE_BINARY_DIR}/proto/metadef_protos)
+
+
 
 find_package(Python3 REQUIRED COMPONENTS Interpreter Development)
 if (ENABLE_OPEN_SRC)
 #    find_package(nlohmann_json REQUIRED)
     find_package(json REQUIRED)
     find_package(GTest REQUIRED)
-
+    find_package(Boost CONFIG REQUIRED) #
+    find_package(SymEngine CONFIG REQUIRED) #
+    find_package(ascend_protobuf_shared MODULE REQUIRED)
+    #find_package(ascend_protobuf_static MODULE REQUIRED)
+    #find_package(protoc MODULE REQUIRED)
     find_package(slog)
     find_package(mmpa)
     find_package(runtime)
@@ -110,13 +118,13 @@ endif ()
 
 add_subdirectory(ascendc)
 add_subdirectory(ascir)
+#add_subdirectory(att) #todo 待att 适配外层base/metadef合合一so之后再放开
 add_subdirectory(optimize)
 add_subdirectory(codegen)
 add_subdirectory(common)
 add_subdirectory(python)
 add_library(autofuse_backend SHARED autofuse.cpp)
 target_include_directories(autofuse_backend PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
-
 target_link_libraries(autofuse_backend
         ascir
         optimize
@@ -125,3 +133,82 @@ target_link_libraries(autofuse_backend
         ascir_register
         ascgen_log
         graph)
+
+# #########################以下内容是合并生成一个后端的so################################
+set(TARGET_LIST_FOR_MERGE
+    autofuse_backend
+    ascir_builtin_ops
+    #att #todo 待att 适配外层base/metadef合合一so之后再放开
+    codegen
+    ascgen_log
+    optimize
+)
+
+# todo: att代码中部分通过宏控制, 根目录CMakelist需要增加定义, 后续整改
+add_definitions(-DFORMULAS_PERF)
+
+function(get_absolute_path input_sources source_dir out_arg)
+    set(output_sources)
+    FOREACH(source_file ${${input_sources}})
+        if(IS_ABSOLUTE ${source_file})
+            list(APPEND output_sources ${source_file})
+        else()
+            list(APPEND output_sources ${${source_dir}}/${source_file})
+        endif()
+    ENDFOREACH()
+    set(${out_arg} ${output_sources} PARENT_SCOPE)
+endfunction()
+
+set(SRC_FILE_LIST)
+set(LINK_LIBS_LIST)
+set(INCLUDE_DIR_LIST)
+set(COMPILE_DEFS_LIST)
+foreach(item ${TARGET_LIST_FOR_MERGE})
+    get_target_property(item_src_files ${item} SOURCES)
+    get_target_property(item_src_dir ${item} SOURCE_DIR)
+    get_absolute_path(item_src_files item_src_dir SRC_ABSOLUTE_FILE_LIST)
+
+    get_target_property(linkLibs ${item} LINK_LIBRARIES)
+    get_target_property(includeDirs ${item} INCLUDE_DIRECTORIES)
+    get_target_property(compileDefinitions ${item} COMPILE_DEFINITIONS)
+    if (NOT compileDefinitions)
+        set (compileDefinitions)
+    endif()
+
+
+    message(STATUS "item=${item}, item_src_files=${item_src_files}, item_src_dir=${item_src_dir}, SRC_ABSOLUTE_FILE_LIST=${SRC_ABSOLUTE_FILE_LIST}")
+    message(STATUS "linkLibs=${linkLibs}, includeDirs=${includeDirs}, compileDefinitions=${compileDefinitions}")
+    list(APPEND SRC_FILE_LIST ${SRC_ABSOLUTE_FILE_LIST})
+    list(APPEND LINK_LIBS_LIST ${linkLibs})
+    list(APPEND INCLUDE_DIR_LIST ${includeDirs})
+    list(APPEND COMPILE_DEFS_LIST ${compileDefinitions})
+endforeach()
+
+message(STATUS "SRC_FILE_LIST=${SRC_FILE_LIST}")
+message(STATUS "LINK_LIBS_LIST=${LINK_LIBS_LIST}")
+message(STATUS "INCLUDE_DIR_LIST=${INCLUDE_DIR_LIST}")
+message(STATUS "COMPILE_DEFS_LIST=${COMPILE_DEFS_LIST}")
+add_library(aihac_codegen SHARED ${SRC_FILE_LIST})
+
+target_include_directories(aihac_codegen PRIVATE
+${INCLUDE_DIR_LIST}
+)
+target_link_libraries(aihac_codegen PRIVATE
+${LINK_LIBS_LIST}
+)
+
+target_compile_definitions(aihac_codegen PRIVATE
+${COMPILE_DEFS_LIST}
+
+)
+
+target_compile_options(aihac_codegen PRIVATE
+        #-g
+        #--coverage -fprofile-arcs -ftest-coverage
+        # -fPIC
+        # -fno-common
+        # -Wextra
+        # -Wfloat-equal
+        #-Werror
+        -O2
+        )

@@ -90,7 +90,6 @@ std::string Codegen::GenerateKernel(const ascir::HintGraph &graph, const std::ve
     ascir::ImplGraph kernel_graph(graph.GetName().c_str());
     kernel_graph.CopyFrom(impl_graphs[i]);
     Kernel kernel = Kernel::ParseGraph(kernel_graph);
-
     ss << kernel.Generate(impl_graphs[i].GetName());
     if (i == (impl_graphs.size() - 1)) {
       ss << kernel.GenKernelFuncByTilingKey(impl_graphs);

@@ -18,7 +18,7 @@
 #define __INC_AUTOSCHEDULE_AXIS_GROUP_H__
 
 #include <vector>
-#include "graph/ascend_ir/ascend_ir_def.h"
+#include "graph/ascend_ir/ascend_ir_core/ascend_ir_def.h"
 
 namespace optimize::autoschedule {
 struct AxisGroup {
@@ -38,7 +38,7 @@ struct AxisGroup {
 extern "C" {
 using optimize::autoschedule::AxisGroup;
 
-int32_t GenAscGraphAxisGroup(const ge::ComputeGraphPtr &graph, AxisGroup &axes_group);
+int32_t GenAscGraphAxisGroup(const ge::AscGraph &graph, AxisGroup &axes_group);
 
 bool CanMergeAxisGroup(const AxisGroup &lhs, const AxisGroup &rhs, AxisGroup &merged_group);
 }

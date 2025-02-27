@@ -19,7 +19,7 @@
 
 #include "ascir.h"
 #include "tiling_group.h"
-#include "ascend_ir/ascend_ir.h"
+#include "ascend_ir/ascend_ir_core/ascend_ir.h"
 
 namespace optimize::autoschedule {
 constexpr int32_t kQueueSize = 4;

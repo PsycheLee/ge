@@ -11,4 +11,5 @@ target_link_libraries(ascir PUBLIC
         slog
         mmpa
         ascend_ir
+        ascend_protobuf
 )

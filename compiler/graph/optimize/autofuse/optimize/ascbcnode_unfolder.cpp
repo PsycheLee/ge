@@ -202,6 +202,6 @@ std::int32_t ge::AscbcNodeUnfolder::UnfoldAscbcNodes(ge::AscGraph &graph) {
   auto cg = ge::AscGraphUtils::GetComputeGraph(graph);
   ASCCOMMON_ASSERT_NOTNULL(cg);
   cg->TopologicalSorting();
-  graph = ge::AscGraph::ConvertComputeGraphToAscGraph(cg);
+  //graph = ge::AscGraph::ConvertComputeGraphToAscGraph(cg);
   return ASCCOMMON_SUC;
 }

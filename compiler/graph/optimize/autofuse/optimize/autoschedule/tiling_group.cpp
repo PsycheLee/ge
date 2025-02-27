@@ -50,11 +50,10 @@ std::string AxisGroup::ToString() const {
 }
 
 extern "C" {
-int32_t GenAscGraphAxisGroup(const ge::ComputeGraphPtr &graph, optimize::autoschedule::AxisGroup &axes_group) {
-  ge::AscGraph asc_graph = ge::AscGraph::ConvertComputeGraphToAscGraph(graph);
-  auto ret = optimize::autoschedule::TilingGroup::GenTilingGroup(asc_graph, axes_group);
+int32_t GenAscGraphAxisGroup(const ge::AscGraph &graph, AxisGroup &axes_group) {
+  auto ret = optimize::autoschedule::TilingGroup::GenTilingGroup(graph, axes_group);
   if (ret != 0) {
-    ERROR_PRINT("Gen axis map failed, graph[%s] may be invalid.", graph->GetName().c_str());
+    ERROR_PRINT("Gen axis map failed, graph[%s] may be invalid.", graph.GetName().c_str());
   }
   return ret;
 }

@@ -2129,6 +2129,8 @@ void Loop::ConstructFromNodes(ascir::NodeViewVisitorConst nodes) {
 
   for (auto node: nodes) {
     // Loop enter or create
+    //std::cout<<"node:"<<node->GetNamePtr()<<", ComputeUnit:"<<node->attr.api.unit<<std::endl;
+    printf("node:%s, ComputeUnit:%u\r\n", node->GetNamePtr(), node->attr.api.unit);
     if (node->attr.api.unit != ge::ComputeUnit::kUnitNone) {
       auto node_axis = node->attr.sched.axis;
       auto node_loop_axis = node->attr.sched.loop_axis;
