@@ -893,7 +893,7 @@ Status TilingCodeGenImpl::GenMacroInclude() {
     tiling_func_.AddLine("#define OP_LOGI(...)");
     tiling_func_.AddLine("#define OP_EVENT(...)");
   } else {
-    if (config_.scenario_type == TilingScenarioType::kAttTools) {
+    if (config_.scenario_type != TilingScenarioType::kCannAutoFused) {
       tiling_func_.AddLine("#include \"op_log.h\"");
     }
   }
