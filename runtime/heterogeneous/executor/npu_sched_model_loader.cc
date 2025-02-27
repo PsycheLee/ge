@@ -8,16 +8,27 @@
  * ===================================================================================================================*/
 
 #include "executor/npu_sched_model_loader.h"
+#include "runtime/rt.h"
+#include "external/runtime/rt_error_codes.h"
+#include "common/checker.h"
 #include "common/dump/dump_manager.h"
+#include "framework/common/debug/ge_log.h"
+#include "framework/common/debug/log.h"
 #include "executor/npu_sched_model_configurator.h"
 
 namespace ge {
 namespace {
 constexpr int32_t kDefaultStreamPriority = 0;
+constexpr uint32_t kMsgQueueDefaultDepth = 2U;
+constexpr uint32_t kMsgQueueCtrlDropTimeout = 30U * 60U * 1000U;  // 30 min
 }
 
 void NpuSchedModelLoader::SetModelId(const uint32_t model_id) {
   model_id_ = model_id;
+}
+
+void NpuSchedModelLoader::SetDeviceId(int32_t device_id) {
+  device_id_ = device_id;
 }
 
 void NpuSchedModelLoader::SetOutputTensorSizes(const std::vector<int64_t> &output_tensor_sizes) {
@@ -40,6 +51,18 @@ void NpuSchedModelLoader::SetEnablePostProcessV2Flag(const bool enable) {
    enable_post_process_v2_ = enable; 
 }
 
+void NpuSchedModelLoader::SetSkipMarkStep(bool skip_mark_step) {
+  skip_mark_step_ = skip_mark_step;
+}
+
+uint32_t NpuSchedModelLoader::GetReqMsgQueueId() const {
+  return req_msg_queue_id_;
+}
+
+uint32_t NpuSchedModelLoader::GetRespMsgQueueId() const {
+  return resp_msg_queue_id_;
+}
+
 void NpuSchedModelLoader::SetOutputStaticTensorDescs(const std::vector<RuntimeTensorDesc> &output_static_tensor_descs) {
   output_static_tensor_descs_ = const_cast<RuntimeTensorDesc *>(output_static_tensor_descs.data());
   output_static_tensor_num_ = output_static_tensor_descs.size();
@@ -49,14 +72,72 @@ void NpuSchedModelLoader::SetGlobalStep(const uint64_t global_step) {
   global_step_ = global_step;
 }
 
-void NpuSchedModelLoader::SetMsgQueues(const uint32_t req_msg_queue_id, const uint32_t resp_msg_queue_id) {
-  req_msg_queue_id_ = req_msg_queue_id;
-  resp_msg_queue_id_ = resp_msg_queue_id;
+
+Status NpuSchedModelLoader::CreateMsgQueues() {
+  // create msg queues
+  const std::string req_msg_queue_name =
+      "queue.executor_req_" + std::to_string(device_id_) + "_" + std::to_string(model_id_);
+  uint32_t req_msg_queue_id = 0U;
+  GE_CHK_STATUS_RET(CreateQueue(device_id_, req_msg_queue_name, req_msg_queue_id),
+                    "Fail to create req msg queue, queue name = %s.", req_msg_queue_name.c_str());
+  req_msg_queue_id_ = static_cast<int32_t>(req_msg_queue_id);
+  const std::string resp_msg_queue_name =
+      "queue.executor_resp_" + std::to_string(device_id_) + "_" + std::to_string(model_id_);
+  uint32_t resp_msg_queue_id = 0U;
+  GE_CHK_STATUS_RET(CreateQueue(device_id_, resp_msg_queue_name, resp_msg_queue_id),
+                    "Fail to create resp msg queue, queue name = %s.", resp_msg_queue_name.c_str());
+  resp_msg_queue_id_ = static_cast<int32_t>(resp_msg_queue_id);
+  GELOGD("Success to create message queue, req_msg_queue(name = %s, id = %d), resp_msg_queue(name = %s, id = %d).",
+         req_msg_queue_name.c_str(), req_msg_queue_id_, resp_msg_queue_name.c_str(), resp_msg_queue_id_);
+  return SUCCESS;
 }
 
-Status NpuSchedModelLoader::LoadModel(const GeRootModelPtr &root_model, const ModelQueueParam &model_queue_param,
-                                      uint32_t &runtime_model_id) {
-  (void)root_model;
+Status NpuSchedModelLoader::CreateQueue(const int32_t device_id, const std::string &name, uint32_t &queue_id) {
+  GE_CHECK_LE(name.size(), static_cast<size_t>(RT_MQ_MAX_NAME_LEN) - 1);
+  GELOGD("Start to create queue, device id = %d, queue name = %s", device_id, name.c_str());
+  GE_CHK_STATUS_RET(EnsureQueueResourceInitialized(device_id), "Fail to initialize queue resource, queue name = %s",
+                    name.c_str());
+  rtMemQueueAttr_t attr;
+  attr.depth = kMsgQueueDefaultDepth;
+  attr.workMode = RT_MQ_MODE_PULL;  // default pull mode
+  attr.flowCtrlFlag = false;
+  attr.flowCtrlDropTime = kMsgQueueCtrlDropTimeout;
+  attr.overWriteFlag = false;
+  attr.deployType = RT_MQ_CLIENT_QUEUE_DEPLOY;
+  // actually this won't fail, length was checked
+  GE_ASSERT_EOK(strcpy_s(attr.name, sizeof(attr.name), name.c_str()),
+                "Fail to copy queue name, name = %s.", name.c_str());
+  GE_CHK_RT_RET(rtMemQueueCreate(device_id, &attr, &queue_id));
+  GELOGD("Success to create queue, device id = %d, queue name = %s, depth = %u, queue_id = %u, deploy type = %u.",
+         device_id, name.c_str(), attr.depth, queue_id, attr.deployType);
+  return SUCCESS;
+}
+
+Status NpuSchedModelLoader::DestroyQueue(const int32_t device_id, const uint32_t queue_id) const {
+  GELOGD("Start to destroy queue, device id = %d, queue_id = %u", device_id, queue_id);
+  GE_CHK_RT_RET(rtMemQueueDestroy(device_id, queue_id));
+  GELOGD("Success to destroy queue, device id = %d, queue_id = %u", device_id, queue_id);
+  return SUCCESS;
+}
+
+Status NpuSchedModelLoader::EnsureQueueResourceInitialized(const int32_t device_id) {
+  std::lock_guard<std::mutex> lock(queue_res_init_mutex_);
+  if (queue_res_init_flag_) {
+    GELOGD("Queue resource has been initialized, device_id = %d", device_id);
+    return SUCCESS;
+  }
+  const auto ret = rtMemQueueInit(device_id);
+  if (ret != RT_ERROR_NONE && ret != ACL_ERROR_RT_REPEATED_INIT) {
+    REPORT_CALL_ERROR("E19999", "Call rtMemQueueInit fail, ret: 0x%X", static_cast<uint32_t>(ret));
+    GELOGE(RT_FAILED, "[InitQueue] failed, rt_err = %d, device id = %d", ret, device_id);
+    return RT_ERROR_TO_GE_STATUS(ret);
+  }
+  GELOGI("Success to init queue, device id = %d", device_id);
+  queue_res_init_flag_ = true;
+  return SUCCESS;
+}
+
+Status NpuSchedModelLoader::LoadModel(const ModelQueueParam &model_queue_param, uint32_t &runtime_model_id) {
   GELOGD("Begin to load model, model_id = %u.", model_id_);
   GE_CHK_BOOL_RET_STATUS(!model_queue_param.input_queues.empty() || !model_queue_param.output_queues.empty(),
                          UNSUPPORTED, "Not exist input queue and output queue.");
@@ -64,6 +145,7 @@ Status NpuSchedModelLoader::LoadModel(const GeRootModelPtr &root_model, const Mo
   if (model_queue_param_.input_fusion_offsets.empty()) {
     model_queue_param_.input_fusion_offsets.resize(model_queue_param_.input_queues.size());
   }
+  GE_CHK_STATUS_RET(CreateMsgQueues(), "Fail to create message queue.");
   // create model_handle
   GE_CHK_RT_RET(rtModelCreate(&rt_model_handle_, 0U));
   GE_CHK_RT_RET(rtModelGetId(rt_model_handle_, &runtime_model_id_));
@@ -107,8 +189,10 @@ Status NpuSchedModelLoader::SetModelConfig() const {
 }
 
 Status NpuSchedModelLoader::CreateSchedTasks() {
-  // create mark step task on entry stream
-  GE_CHK_STATUS_RET(CreateMarkStepTask(rt_entry_stream_));
+  if (!skip_mark_step_) {
+    // create mark step task on entry stream
+    GE_CHK_STATUS_RET(CreateMarkStepTask(rt_entry_stream_));
+  }
   // bind input queue
   GE_CHK_STATUS_RET(BindInputQueue(rt_entry_stream_), "Fail to bind input queue, model_id:%u.", model_id_);
   // create tasks on entry stream and next stream
@@ -345,6 +429,9 @@ Status NpuSchedModelLoader::UnloadModel() {
       rt_model_handle_ = nullptr;
     }
   }
+
+  (void) DestroyQueue(device_id_, req_msg_queue_id_);
+  (void) DestroyQueue(device_id_, resp_msg_queue_id_);
   GELOGD("Success to unload model, model_id = %u, runtime_model_id = %u.", model_id_, runtime_model_id_);
   return SUCCESS;
 }

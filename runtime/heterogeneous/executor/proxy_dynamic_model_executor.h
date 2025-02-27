@@ -10,7 +10,6 @@
 #ifndef AIR_RUNTIME_DEPLOY_EXECUTOR_PROXY_DYNAMIC_MODEL_EXECUTOR_H_
 #define AIR_RUNTIME_DEPLOY_EXECUTOR_PROXY_DYNAMIC_MODEL_EXECUTOR_H_
 
-#include <mutex>
 #include "executor/dynamic_model_executor.h"
 #include "executor/npu_sched_model_loader.h"
 
@@ -37,10 +36,6 @@ class ProxyDynamicModelExecutor : public DynamicModelExecutor {
   Status StartDispatcherThread();
   virtual void Dispatcher();
   Status PrepareMsgMbuf(rtMbufPtr_t &req_msg_mbuf, rtMbufPtr_t &resp_msg_mbuf) const;
-  Status CreateMsgQueues();
-  Status CreateQueue(const int32_t device_id, const string &name, uint32_t &queue_id);
-  Status DestroyQueue(const int32_t device_id, const uint32_t queue_id) const;
-  Status EnsureQueueResourceInitialized(const int32_t device_id);
   Status DoDequeue(const int32_t device_id, const uint32_t queue_id,
                    rtMbufPtr_t &mbuf, const int32_t timeout) const;
   virtual Status DequeueMbuf(const int32_t device_id, const uint32_t queue_id,
@@ -52,8 +47,6 @@ class ProxyDynamicModelExecutor : public DynamicModelExecutor {
  private:
   Status SetNpuModelLoaderOutputInfo();
 
-  std::mutex queue_res_init_mutex_;
-  bool queue_res_init_flag_ = false;
   int32_t req_msg_queue_id_ = -1;   // -1: invalid queue id
   int32_t resp_msg_queue_id_ = -1;  // -1: invalid queue id
   std::thread dispatcher_thread_;

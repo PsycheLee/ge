@@ -161,6 +161,7 @@ add_executable(helper_runtime_test
     data_flow_graph/data_flow_graph_batch_attr_test.cc
     data_flow_graph/inner_pp_test.cc
     data_flow_runtime/test_data_flow_runtime.cc
+    data_flow_runtime/test_npu_sched_model.cc
 )
 
 target_compile_definitions(helper_runtime_test PRIVATE
