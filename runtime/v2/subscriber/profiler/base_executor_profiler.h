@@ -18,6 +18,7 @@
 #include "common/model/ge_root_model.h"
 #include "exe_graph/lowering/graph_frame.h"
 #include "core/execution_data.h"
+#include "subscriber/subscriber_utils.h"
 
 namespace gert {
 struct ProfExtendInfo {
@@ -27,6 +28,7 @@ struct ProfExtendInfo {
   uint32_t engine_type;
   uint32_t block_dim_input_idx = UINT32_MAX;
   uint64_t origin_name_hash_for_hash = UINT64_MAX;
+  uint32_t kernel_prof_type = kInvalidProfKernelType;
 };
 
 class BaseExecutorProfiler {

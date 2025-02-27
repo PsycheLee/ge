@@ -9,7 +9,7 @@
 
 #include "base_executor_profiler.h"
 #include "core/builder/node_types.h"
-#include "subscriber/subscriber_utils.h"
+
 namespace gert {
 namespace {
 constexpr size_t kInvalidHashId = 0UL;
@@ -63,9 +63,13 @@ ge::graphStatus BaseExecutorProfiler::InitNameAndTypeWithHash(const ExecutionDat
     uint64_t name_hash = MsprofGetHashId(node_name, strlen(node_name));
     prof_extend_infos[node->node_id].node_type_idx = node_type_hash;
     prof_extend_infos[node->node_id].node_name_idx = name_hash;
+    prof_extend_infos[node->node_id].kernel_prof_type = SubscriberUtils::GetProfKernelType(kernel_type, true);
 
-    GELOGI("[Cann Profiling] node_id: %zu, kernel_type: %s %llu, node_type: %s %llu, node_name: %s %llu.",
-           node->node_id, kernel_type, kernel_type_hash, node_type, node_type_hash, node_name, name_hash);
+    GELOGI(
+        "[Cann Profiling] node_id: %zu, kernel_type: %s %llu, node_type: %s %llu, node_name: %s %llu, "
+        "kernel_prof_type: %u.",
+        node->node_id, kernel_type, kernel_type_hash, node_type, node_type_hash, node_name, name_hash,
+        prof_extend_infos[node->node_id].kernel_prof_type);
   }
   return ge::SUCCESS;
 }

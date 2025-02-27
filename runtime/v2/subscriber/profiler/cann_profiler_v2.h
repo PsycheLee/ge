@@ -137,7 +137,7 @@ class CannProfilerV2 : public BaseExecutorProfiler {
     return name_hashes_to_node_addition_infos_;
   }
 
-  void SetEngineType(const std::string &kernel_type, const DfxExtendInfo *dfx_extend_info, ProfExtendInfo &info) const;
+  void SetEngineType(NodeIdentity node_id, const std::string &kernel_type, const DfxExtendInfo *dfx_extend_info);
 
  private:
   ge::Status InitForCannDevice(const ExecutionData *execution_data);
@@ -161,9 +161,8 @@ class CannProfilerV2 : public BaseExecutorProfiler {
                                 std::string &cmo_context_name, uint32_t task_type, size_t cmo_idx);
   void InitVectorCoreProfInfo(const ge::OpDescPtr &op_desc);
   ge::Status InitShapeAndContextInfo(const ge::ComputeGraphPtr &graph);
-  ge::Status InitInfoByExecutionNode(uint64_t name_hash, NodeIdentity node_id,
-                                     const char *kernel_type, const ComputeNodeInfo *compute_node_info,
-                                     const std::unordered_map<uint64_t, DfxExtendInfo *> &node_name_to_dfx_extend_info);
+  ge::Status InitInfoByExecutionNode(uint64_t name_hash, NodeIdentity node_id, const char *kernel_type,
+                                     const ComputeNodeInfo *compute_node_info, const DfxExtendInfo *dfx_extend_info);
   void FormatNodeIdMap(const std::unordered_map<uint64_t, std::vector<NodeIdentity>> &name_hash_to_node_ids);
   void ReadDfxExtendInfo(const ge::ExecuteGraph *const execute_graph,
                          std::unordered_map<uint64_t, DfxExtendInfo *> &node_name_to_dfx_extend_info);
