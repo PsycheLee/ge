@@ -86,7 +86,6 @@ constexpr int64_t kOverflowUserSize = INT64_MAX - kDataMemAlignSizeCompare;
 constexpr uint32_t kTilingSinkBlockDim = 0xFFFFFFFF;
 constexpr uint32_t kUpdatePolicyAllOneTime = 3U;
 constexpr uint32_t kModelLoadStage = 0;
-
 const std::set<std::string> kIoNodeTypes { QUEUE_DATA, NETOUTPUT };
 
 const std::set<std::string> hccl_op_types({ge::HCOMBROADCAST, ge::HCOMALLGATHER, ge::HCOMALLREDUCE,

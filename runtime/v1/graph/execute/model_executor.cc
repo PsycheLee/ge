@@ -144,18 +144,20 @@ Status ModelExecutor::Initialize(const std::map<std::string, std::string> &optio
   }
 
   session_id_ = session_id;
+  const auto var_manager = VarManager::Instance(session_id);
+  GE_ASSERT_NOTNULL(var_manager);
   if (!ExecutionRuntime::IsHeterogeneousHost()) {
     size_t free_mem = 0U;
     size_t total_mem_size = 0U;
     GE_CHK_STATUS_RET_NOLOG(GetDeviceMemorySize(free_mem, total_mem_size));
-    const Status status = VarManager::Instance(session_id)->SetMemoryMallocSize(options, total_mem_size);
+    const Status status = var_manager->SetMemoryMallocSize(options, total_mem_size);
     if (status != SUCCESS) {
       GELOGE(status, "[Set][MemoryMallocSize] failed.");
       REPORT_CALL_ERROR("E19999", "VarManager SetMemoryMallocSize failed, InnerSession:%" PRIu64 ".", session_id_);
       return status;
     }
   } else {
-    const Status status = VarManager::Instance(session_id)->SetAllMemoryMaxValue(options);
+    const Status status = var_manager->SetAllMemoryMaxValue(options);
     if (status != SUCCESS) {
       GELOGE(status, "[Set][MemoryMallocSize] failed.");
       REPORT_CALL_ERROR("E19999", "VarManager SetAllMemoryMaxValue failed, InnerSession:%" PRIu64 ".", session_id_);
@@ -186,7 +188,9 @@ Status ModelExecutor::Finalize() {
   }
 
   GELOGI("VarManager free var memory.");
-  (void)VarManager::Instance(session_id_)->FreeVarMemory();
+  const auto var_manager = VarManager::Instance(session_id_);
+  GE_ASSERT_NOTNULL(var_manager);
+  (void)var_manager->FreeVarMemory();
   MemManager::Instance().FreeSessionMemory(session_id_);
 
   ModelManager::GetInstance().DestroyAicpuSession(session_id_);
@@ -1009,8 +1013,10 @@ Status ModelExecutor::CheckFreeMemory(const FlowModelPtr &flow_model, const Grap
     GE_ASSERT_SUCCESS(CheckInt64AddOverflow(memory_size, weight_size),
         "memory_size[%ld] and weight_size[%ld] will overflow after add", memory_size, weight_size);
     sum_size = memory_size + weight_size;
-    const int64_t var_total_size = VarManager::Instance(session_id_)->GetVarMemSize(RT_MEMORY_HBM);
-    const int64_t var_malloc_size = VarManager::Instance(session_id_)->GetVarMallocMemSize();
+    const auto var_manager = VarManager::Instance(session_id_);
+    GE_ASSERT_NOTNULL(var_manager);
+    const int64_t var_total_size = var_manager->GetVarMemSize(RT_MEMORY_HBM);
+    const int64_t var_malloc_size = var_manager->GetVarMallocMemSize();
     const int64_t var_size = var_total_size - var_malloc_size;
     GE_ASSERT_TRUE(var_size >= 0LL, "var mem size[%ld] "
         "should larger than var malloc size[%ld], check invalid",

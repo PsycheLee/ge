@@ -19,16 +19,17 @@ namespace ge {
 namespace {
 const std::string kJitCompileDefaultValue = "2"; // auto
 constexpr uint32_t kSocVersionLen = 50U;
-constexpr const char_t* kHardwareInfo = "ge.hardwareInfo";
-constexpr const char_t* kMemorySizeName = "memory_size";
+const std::string kHardwareInfo = "ge.hardwareInfo";
+const std::string kMemorySizeName = "memory_size";
 constexpr size_t kNameValueLen = 2U;
+constexpr int32_t kStrToIntBase = 10;
 }
 
 // runtime/data/platform_config配置了jit_compile默认值，通过platform公共接口获取
 std::string PlatformInfoUtil::GetJitCompileDefaultValue() {
   std::string default_value = kJitCompileDefaultValue;
   char_t version[kSocVersionLen] = {};
-  if (rtGetSocVersion(version, kSocVersionLen) != RT_ERROR_NONE) {
+  if (rtGetSocVersion(&version[0], kSocVersionLen) != RT_ERROR_NONE) {
     GELOGE(FAILED, "[Get][SocVersion]rtGetSocVersion failed.");
     return default_value;
   }
@@ -46,11 +47,11 @@ std::string PlatformInfoUtil::GetJitCompileDefaultValue() {
     return default_value;
   }
   default_value = std::to_string(static_cast<int32_t>(platform_info.software_spec.jit_compile_mode));
-  GELOGD("soc_version: %s, jit_compile_default_value: %s", version, default_value.c_str());
+  GELOGD("soc_version: %s, jit_compile_default_value: %s", soc_version.c_str(), default_value.c_str());
   return default_value;
 }
 
-std::string PlatformInfoUtil::ParseShortSocVersion(std::string &soc_version) {
+std::string PlatformInfoUtil::ParseShortSocVersion(const std::string &soc_version) {
   std::string default_value = "";
   std::string short_soc_version;
   fe::PlatFormInfos platform_infos;
@@ -73,7 +74,7 @@ std::string PlatformInfoUtil::ParseShortSocVersion(std::string &soc_version) {
       short_soc_version.empty()) {
     GELOGW("Soc version: %s, get short_soc_version failed.", soc_version.c_str());
   } else {
-    std::transform(short_soc_version.begin(), short_soc_version.end(), short_soc_version.begin(), ::tolower);
+    (void)std::transform(short_soc_version.begin(), short_soc_version.end(), short_soc_version.begin(), ::tolower);
     GELOGI("Get short_soc_version:%s success.", short_soc_version.c_str());
     return short_soc_version;
   }
@@ -97,14 +98,14 @@ size_t PlatformInfoUtil::GetMemorySize() {
 
   std::string hard_ware_info_str;
   (void)ge::GetContext().GetOption(kHardwareInfo, hard_ware_info_str);
-  GELOGI("Get from %s is %s.", kHardwareInfo, hard_ware_info_str.c_str());
+  GELOGI("Get from %s is %s.", kHardwareInfo.c_str(), hard_ware_info_str.c_str());
 
   std::vector<std::string> hard_ware_infos = StringUtils::Split(hard_ware_info_str, ';');
   for (const auto &hard_ware_info : hard_ware_infos) {
     std::vector<std::string> name_value = StringUtils::Split(hard_ware_info, ':');
     if ((name_value.size() == kNameValueLen) && (name_value[0] == kMemorySizeName)) {
-      total_mem_size = static_cast<size_t>(std::atoll(name_value[1].c_str()));
-      GELOGI("Get from %s platform %s memory size is %zu.", kHardwareInfo, soc_version.c_str(), total_mem_size);
+      total_mem_size = static_cast<size_t>(std::strtoll(name_value[1].c_str(), nullptr, kStrToIntBase));
+      GELOGI("Get from %s platform %s memory size is %zu.", kHardwareInfo.c_str(), soc_version.c_str(), total_mem_size);
       break;
     }
   }
