@@ -400,6 +400,14 @@ class BackendUtils {
    * @return 返回 SUCCESS 表示处理成功，否则返回错误状态。
    */
   static Status AddInputOutputNodesForAscGraph(const ComputeGraphPtr &asc_graph);
+
+  /**
+   * 获取graph axis字符串
+   *
+   * @param axis asc graph 轴信息。
+   * @return 返回轴信息字符串。
+   */
+  static std::string AscAxisToStr(const std::vector<AxisPtr> &axis);
 };
 }  // namespace ge
 
