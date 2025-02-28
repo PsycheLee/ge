@@ -12,7 +12,7 @@
 #define AIR_CXX_COMPILER_GRAPH_OPTIMIZE_AUTOFUSE_CAN_FUSE_BACKEND_SCHEDULER_ADAPTER_ADAPTION_UTIL_H
 #include "common/checker.h"
 #include "graph/utils/node_utils.h"
-#include "graph/ascend_ir/ascend_ir.h"
+#include "graph/ascend_ir/ascend_ir_core/ascend_ir.h"
 #include "graph/utils/graph_utils.h"
 #include "compiler/graph/optimize/autofuse/utils/autofuse_utils.h"
 #include "compiler/graph/optimize/autofuse/utils/autofuse_attrs.h"

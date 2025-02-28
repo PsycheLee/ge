@@ -19,11 +19,6 @@
 #include "graph/ascend_ir/ascend_ir_core/ascend_ir.h"
 
 namespace ge {
-namespace {
-const ge::Expression kSymbolZero = ge::Symbol(0);
-const ge::Expression kSymbolOne = ge::Symbol(1);
-}
-
 Status AscBackendSubGraphFusionDecider::CanMergeAscGraph(const ComputeGraphPtr &subgraph1,
                                                          const ComputeGraphPtr &subgraph2, const NodePtr &node1,
                                                          const NodePtr &node2) {

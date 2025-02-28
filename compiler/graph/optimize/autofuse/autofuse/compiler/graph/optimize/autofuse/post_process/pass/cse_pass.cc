@@ -19,7 +19,7 @@
 #include "base/common/ge_call_wrapper.h"
 #include "compiler/graph/optimize/autofuse/utils/autofuse_utils.h"
 #include "compiler/graph/optimize/autofuse/utils/autofuse_attrs.h"
-#include "graph/ascend_ir/ascend_ir.h"
+#include "graph/ascend_ir/ascend_ir_core/ascend_ir.h"
 #include "graph/utils/graph_utils.h"
 #include "../scheduler_adapter/adaption_util.h"
 
