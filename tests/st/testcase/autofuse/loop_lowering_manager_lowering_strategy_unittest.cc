@@ -17,6 +17,7 @@
 #include "eager_style_graph_builder/all_ops_cpp.h"
 #include "eager_style_graph_builder/esb_graph.h"
 #include "graph/utils/graph_utils_ex.h"
+#include "graph/utils/graph_utils.h"
 
 #include "compiler/graph/optimize/autofuse/lowering/loop_api.h"
 #include "compiler/graph/optimize/autofuse/lowering/lowerings.h"
@@ -51,6 +52,15 @@ REGISTER_LOWERING(ZeroLikeStub) {
 REGISTER_LOWERING(DynamicQuantStub) {
   (void)loop::Store(node->GetOutDataAnchor(0), loop::Abs(loop::Load(node->GetInDataAnchor(0))));
   (void)loop::Store(node->GetOutDataAnchor(1), loop::Exp(loop::Load(node->GetInDataAnchor(0))));
+  return GRAPH_SUCCESS;
+}
+
+REGISTER_LOWERING(AbsRepeat5) {
+  auto v = loop::Load(node->GetInDataAnchor(0));
+  for (size_t i = 0U; i < 5U; i++) {
+    v = loop::Abs(v);
+  }
+  (void)loop::Store(node->GetOutDataAnchor(0), v);
   return GRAPH_SUCCESS;
 }
 
@@ -792,6 +802,203 @@ tmp0 = ge.Data(data0, [])
 tmp1 = ge.AscBackend(DynamicQuant_0_out1_asc, [tmp0])
 tmp2 = ge.AscBackend(Abs_1_out0_asc, [tmp0])
 [tmp3, tmp4] = ge.NetOutput(NetOutput, [tmp1, tmp2])
+)");
+}
+
+TEST_F(LoopGraphLoweringStrategyUT, TriggerRealizeAsControlEdges) {
+  [this]() {
+    auto data = es_graph_->CreateInput(0, "data0", nullptr);
+    data.SetSymbolShape({"s0", "s1", "s2"});
+    auto abs1 = es::Abs(data);  // 3 inputs
+    abs1.SetSymbolShape({"s0", "s1", "s2"});
+    auto abs2 = es::Abs(abs1);  // 5 inputs after lowering fuse
+    abs2.SetSymbolShape({"s0", "s1", "s2"});
+    es_graph_->SetOutput(abs2, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  GraphUtils::AddEdge(cg->FindNode("Abs_0")->GetOutControlAnchor(), cg->FindNode("Abs_1")->GetInControlAnchor());
+  LoweringConfig config;
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg, config), GRAPH_SUCCESS);
+  ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg), GRAPH_SUCCESS);
+  EXPECT_EQ(ReadableComputeGraph(cg), R"(ComputeGraph(graph)
+tmp0 = ge.Data(data0, [])
+tmp1 = ge.AscBackend(Abs_0_out0_asc, [tmp0])
+tmp2 = ge.AscBackend(Abs_1_out0_asc, [tmp1], [Abs_0_out0_asc])
+tmp3 = ge.NetOutput(NetOutput, [tmp2])
+)");
+}
+
+TEST_F(LoopGraphLoweringStrategyUT, TriggerRealizeInputsAndLoweringAndSucceed) {
+  [this]() {
+    std::vector<es::Tensor> datas;
+    constexpr int32_t num_loads = 5;
+    for (int i = 0; i < num_loads; i++) {
+      datas.push_back(es_graph_->CreateInput(i, ("data" + std::to_string(i)).c_str(), nullptr));
+      datas.back().SetSymbolShape({"s0", "s1", "s2"});
+    }
+    auto addn1 = es::AddN({datas[0], datas[1], datas[2]}, 3);  // 3 inputs
+    addn1.SetSymbolShape({"s0", "s1", "s2"});
+    auto addn2 = es::AddN({addn1, datas[3], datas[4]}, 3);  // 5 inputs after lowering fuse
+    addn2.SetSymbolShape({"s0", "s1", "s2"});
+    es_graph_->SetOutput(addn2, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  LoweringConfig config;
+  config.max_loop_loads = 4U;  // trigger realize inputs after lowering addn2
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg, config), GRAPH_SUCCESS);
+  ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg), GRAPH_SUCCESS);
+  EXPECT_EQ(ReadableComputeGraph(cg), R"(ComputeGraph(graph)
+tmp0 = ge.Data(data0, [])
+tmp1 = ge.Data(data1, [])
+tmp2 = ge.Data(data2, [])
+tmp3 = ge.Data(data3, [])
+tmp4 = ge.Data(data4, [])
+tmp5 = ge.AscBackend(AddN_0_out0_asc, [tmp0, tmp1, tmp2])
+tmp6 = ge.AscBackend(AddN_1_out0_asc, [tmp5, tmp3, tmp4])
+tmp7 = ge.NetOutput(NetOutput, [tmp6])
+)");
+}
+
+TEST_F(LoopGraphLoweringStrategyUT, TriggerRealizeInputsAndLoweringAndFallback) {
+  [this]() {
+    std::vector<es::Tensor> datas;
+    constexpr int32_t num_loads = 8;
+    for (int i = 0; i < num_loads; i++) {
+      datas.push_back(es_graph_->CreateInput(i, ("data" + std::to_string(i)).c_str(), nullptr));
+      datas.back().SetSymbolShape({"s0", "s1", "s2"});
+    }
+    auto addn1 = es::AddN({datas[0], datas[1], datas[2]}, 3);  // 3 inputs
+    addn1.SetSymbolShape({"s0", "s1", "s2"});
+    // 8 inputs after lowering fuse, and 6 inputs still after realize inputs
+    auto addn2 = es::AddN({addn1, datas[3], datas[4], datas[5], datas[6], datas[7]}, 6);
+    addn2.SetSymbolShape({"s0", "s1", "s2"});
+    es_graph_->SetOutput(addn2, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  LoweringConfig config;
+  config.max_loop_loads = 4U;  // trigger realize inputs after lowering addn2
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg, config), GRAPH_SUCCESS);
+  ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg), GRAPH_SUCCESS);
+  EXPECT_EQ(ReadableComputeGraph(cg), R"(ComputeGraph(graph)
+tmp0 = ge.Data(data0, [])
+tmp1 = ge.Data(data1, [])
+tmp2 = ge.Data(data2, [])
+tmp3 = ge.Data(data3, [])
+tmp4 = ge.Data(data4, [])
+tmp5 = ge.Data(data5, [])
+tmp6 = ge.Data(data6, [])
+tmp7 = ge.Data(data7, [])
+tmp8 = ge.AscBackend(AddN_0_out0_asc, [tmp0, tmp1, tmp2])
+tmp9 = ge.AddN(AddN_1, [tmp8, tmp3, tmp4, tmp5, tmp6, tmp7])
+tmp10 = ge.NetOutput(NetOutput, [tmp9])
+)");
+}
+
+TEST_F(LoopGraphLoweringStrategyUT, TriggerRealizeInputsAsTooManyOpsAndLoweringAndSucceed) {
+  [this]() {
+    auto data = es_graph_->CreateInput(0, "data0", nullptr);
+    data.SetSymbolShape({"s0", "s1", "s2"});
+    auto abs1 = es::Abs(data);  // 3 inputs
+    abs1.SetSymbolShape({"s0", "s1", "s2"});
+    auto abs2 = es::Abs(abs1);  // 5 inputs after lowering fuse
+    abs2.SetSymbolShape({"s0", "s1", "s2"});
+    es_graph_->SetOutput(abs2, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  cg->FindNode("Abs_0")->GetOpDesc()->SetType("AbsRepeat5");
+  cg->FindNode("Abs_1")->GetOpDesc()->SetType("AbsRepeat5");
+  LoweringConfig config;
+  config.max_loop_ops = 6U;  // trigger realize inputs after lowering abs1
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg, config), GRAPH_SUCCESS);
+  ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg), GRAPH_SUCCESS);
+  EXPECT_EQ(ReadableComputeGraph(cg), R"(ComputeGraph(graph)
+tmp0 = ge.Data(data0, [])
+tmp1 = ge.AscBackend(Abs_0_out0_asc, [tmp0])
+tmp2 = ge.AscBackend(Abs_1_out0_asc, [tmp1])
+tmp3 = ge.NetOutput(NetOutput, [tmp2])
+)");
+}
+
+TEST_F(LoopGraphLoweringStrategyUT, TriggerRealizeInputsAsTooManyOpsAndLoweringAndFallback) {
+  [this]() {
+    auto data = es_graph_->CreateInput(0, "data0", nullptr);
+    data.SetSymbolShape({"s0", "s1", "s2"});
+    auto abs1 = es::Abs(data);  // 3 inputs
+    abs1.SetSymbolShape({"s0", "s1", "s2"});
+    auto abs2 = es::Abs(abs1);  // 5 inputs after lowering fuse
+    abs2.SetSymbolShape({"s0", "s1", "s2"});
+    es_graph_->SetOutput(abs2, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  cg->FindNode("Abs_1")->GetOpDesc()->SetType("AbsRepeat5");
+  LoweringConfig config;
+  config.max_loop_ops = 4U;  // trigger realize inputs after lowering abs1
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg, config), GRAPH_SUCCESS);
+  ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg), GRAPH_SUCCESS);
+  cg->FindNode("Abs_1")->GetOpDesc()->SetType("Abs");
+  EXPECT_EQ(ReadableComputeGraph(cg), R"(ComputeGraph(graph)
+tmp0 = ge.Data(data0, [])
+tmp1 = ge.AscBackend(Abs_0_out0_asc, [tmp0])
+tmp2 = ge.Abs(Abs_1, [tmp1])
+tmp3 = ge.NetOutput(NetOutput, [tmp2])
+)");
+}
+
+TEST_F(LoopGraphLoweringStrategyUT, FallbackLoweringAsInSuperKernelScope1) {
+  [this]() {
+    auto data = es_graph_->CreateInput(0, "data0", nullptr);
+    data.SetSymbolShape({"s0", "s1", "s2"});
+    auto abs1 = es::Abs(data);  // 3 inputs
+    abs1.SetSymbolShape({"s0", "s1", "s2"});
+    auto abs2 = es::Abs(abs1);  // 5 inputs after lowering fuse
+    abs2.SetSymbolShape({"s0", "s1", "s2"});
+    es_graph_->SetOutput(abs2, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  AttrUtils::SetStr(cg->FindNode("Abs_1")->GetOpDesc(), "_super_kernel_scope", "scope");
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg), GRAPH_SUCCESS);
+  EXPECT_EQ(ReadableComputeGraph(cg), R"(ComputeGraph(graph)
+tmp0 = ge.Data(data0, [])
+tmp1 = ge.AscBackend(Abs_0_out0_asc, [tmp0])
+tmp2 = ge.Abs(Abs_1, [tmp1])
+tmp3 = ge.NetOutput(NetOutput, [tmp2])
+)");
+}
+
+TEST_F(LoopGraphLoweringStrategyUT, FallbackLoweringAsInSuperKernelScope2) {
+  [this]() {
+    auto data = es_graph_->CreateInput(0, "data0", nullptr);
+    data.SetSymbolShape({"s0", "s1", "s2"});
+    auto abs1 = es::Abs(data);  // 3 inputs
+    abs1.SetSymbolShape({"s0", "s1", "s2"});
+    auto abs2 = es::Abs(abs1);  // 5 inputs after lowering fuse
+    abs2.SetSymbolShape({"s0", "s1", "s2"});
+    es_graph_->SetOutput(abs2, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  AttrUtils::SetStr(cg->FindNode("Abs_0")->GetOpDesc(), "_super_kernel_scope", "scope");
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg), GRAPH_SUCCESS);
+  EXPECT_EQ(ReadableComputeGraph(cg), R"(ComputeGraph(graph)
+tmp0 = ge.Data(data0, [])
+tmp1 = ge.Abs(Abs_0, [tmp0])
+tmp2 = ge.AscBackend(Abs_1_out0_asc, [tmp1])
+tmp3 = ge.NetOutput(NetOutput, [tmp2])
 )");
 }
 }  // namespace ge

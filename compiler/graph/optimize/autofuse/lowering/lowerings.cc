@@ -42,12 +42,21 @@ graphStatus FallbackLowering(const NodePtr &node) {
   return GRAPH_SUCCESS;
 }
 
-std::string WhyRealizeByCategory(loop::KernelBox &kernel_box, const LoweringConfig &config) {
-  if (kernel_box.NumOps() >= config.max_loop_ops) {
-    return "num loop ops " + std::to_string(kernel_box.NumOps()) + " >= " + std::to_string(config.max_loop_ops);
+graphStatus RealizeInputsAndLowering(const NodePtr &node) {
+  for (auto &anchor : node->GetAllInDataAnchors()) {
+    if (anchor != nullptr && anchor->GetPeerOutAnchor() != nullptr) {
+      loop::GetKernelBox(anchor->GetPeerOutAnchor()).Realize();
+    }
   }
-  if (kernel_box.NumLoads() >= config.max_loop_loads) {
-    return "num loads " + std::to_string(kernel_box.NumLoads()) + " >= " + std::to_string(config.max_loop_loads);
+  return LoweringManager::Lowering(node);
+}
+
+std::string WhyRealizeByCategory(loop::KernelBox &kernel_box, const LoweringConfig &config) {
+  if (kernel_box.NumOps() == config.max_loop_ops) {
+    return "num loop ops reach limited " + std::to_string(config.max_loop_ops);
+  }
+  if (kernel_box.NumLoads() == config.max_loop_loads) {
+    return "num loads reach limited " + std::to_string(config.max_loop_loads);
   }
   if (kernel_box.StreamLabel().empty()) {
     return "";
@@ -230,6 +239,68 @@ void RealizeUnusedBuffers(loop::KernelBox &kernel_box) {
       GELOGI("Unused buffer %s after lowering %s", loop::BufferName(anchor_src).c_str(),
              loop::BufferName(kernel_box.TargetBuffer()).c_str());
       loop::GetKernelBox(anchor_src).Realize();
+    }
+  }
+}
+
+std::vector<loop::KernelBox> GetNodeKernelBoxes(const NodePtr &node) {
+  std::vector<loop::KernelBox> kernel_boxes;
+  for (auto &anchor : node->GetAllOutDataAnchors()) {
+    kernel_boxes.push_back(loop::GetKernelBox(anchor));
+  }
+  return kernel_boxes;
+}
+
+bool IsNodeShouldLowering(const NodePtr &node) {
+  std::string super_kernel_scope;
+  if (AttrUtils::GetStr(node->GetOpDesc(), "_super_kernel_scope", super_kernel_scope)) {
+    GELOGI("Skip lowering node %s because it is in super kernel scope %s", node->GetName().c_str(),
+           super_kernel_scope.c_str());
+    return false;
+  }
+  return true;
+}
+
+bool IsAnyKernelBoxIsExtern(const std::vector<loop::KernelBox> &kernel_boxes) {
+  return std::any_of(kernel_boxes.begin(), kernel_boxes.end(),
+                     [](const loop::KernelBox &box) { return box.IsExternKernel(); });
+}
+
+bool IsAnyKernelBoxOversize(std::vector<loop::KernelBox> &kernel_boxes, const LoweringConfig &config) {
+  for (auto &kernel_box : kernel_boxes) {
+    if (kernel_box.NumOps() > config.max_loop_ops) {
+      GELOGI("Kernel box %s num loop ops %zu > %zu", kernel_box.Name().c_str(), kernel_box.NumOps(),
+             config.max_loop_ops);
+      return true;
+    }
+    if (kernel_box.NumLoads() > config.max_loop_loads) {
+      GELOGI("Kernel box %s num loads %zu > %zu", kernel_box.Name().c_str(), kernel_box.NumLoads(),
+             config.max_loop_loads);
+      return true;
+    }
+  }
+  return false;
+}
+
+void RealizeKernelBoxesByCategory(const NodePtr &node, std::vector<loop::KernelBox> &kernel_boxes,
+                                  const LoweringConfig &config) {
+  if (IsNodeHasControlEdges(node)) {  // todo: 添加对控制边处理的补充设计，当前处理策略较为简单
+    for (auto &kernel_box : kernel_boxes) {
+      GELOGI("Realize persistent kernel box %s because node has control edges. loop graph:\n%s",
+             kernel_box.Name().c_str(), kernel_box.Readable().c_str());
+      kernel_box.Realize();
+    }
+    return;
+  }
+  for (auto &kernel_box : kernel_boxes) {
+    if (kernel_box.IsRealizedPersistent()) {
+      continue;
+    }
+    auto realize_reason = WhyRealizeByCategory(kernel_box, config);
+    if (!realize_reason.empty()) {
+      GELOGI("Realize persistent kernel box %s because %s. loop graph:\n%s", kernel_box.Name().c_str(),
+             realize_reason.c_str(), kernel_box.Readable().c_str());
+      kernel_box.Realize();
     }
   }
 }
@@ -435,46 +506,39 @@ graphStatus LoweringManager::LoweringGraph(const ComputeGraphPtr &graph, const L
   for (auto &node : graph->GetAllNodes()) {
     GE_ASSERT_NOTNULL(node);
     GE_ASSERT_NOTNULL(node->GetOpDesc());
-    if (Lowering(node) != GRAPH_SUCCESS) {
+    if (!IsNodeShouldLowering(node) || Lowering(node) != GRAPH_SUCCESS) {
       GELOGI("Fallback lowering for node %s", node->GetName().c_str());
       (void)FallbackLowering(node);
       continue;
     }
-    std::vector<loop::KernelBox> kernel_boxes;
-    for (auto &anchor : node->GetAllOutDataAnchors()) {
-      kernel_boxes.push_back(loop::GetKernelBox(anchor));
-    }
+    std::vector<loop::KernelBox> kernel_boxes = GetNodeKernelBoxes(node);
     // Fallback just like realize all output kernel box persistent if any kernel box is invalid
-    if (std::any_of(kernel_boxes.begin(), kernel_boxes.end(),
-                    [](const loop::KernelBox &box) { return box.IsExternKernel(); })) {
+    if (IsAnyKernelBoxIsExtern(kernel_boxes)) {
       GELOGI("Fallback lowering for node %s as has external kernel box", node->GetName().c_str());
       FallbackLowering(node);  // Run origin ascend ir kernel
       continue;
+    }
+
+    if (IsAnyKernelBoxOversize(kernel_boxes, config)) {
+      GELOGI("Try re-lowering for node %s after realize inputs as kernel box is oversize", node->GetName().c_str());
+      if (RealizeInputsAndLowering(node) != GRAPH_SUCCESS) {
+        GELOGI("Fallback lowering for node %s as lowered failed after realize inputs", node->GetName().c_str());
+        (void)FallbackLowering(node);
+        continue;
+      }
+      kernel_boxes = GetNodeKernelBoxes(node);
+      if (IsAnyKernelBoxOversize(kernel_boxes, config)) {
+        GELOGI("Fallback lowering for node %s as kernel box oversize after realize inputs", node->GetName().c_str());
+        (void)FallbackLowering(node);
+        continue;
+      }
     }
 
     for (auto &kernel_box : kernel_boxes) {
       RealizeUnusedBuffers(kernel_box);  // Realize unused buffers, such as input buffer of zero_like
     }
 
-    if (IsNodeHasControlEdges(node)) {  // todo: 添加对控制边处理的补充设计，当前处理策略较为简单
-      for (auto &kernel_box : kernel_boxes) {
-        GELOGI("Realize persistent kernel box %s because node has control edges. loop graph:\n%s",
-               kernel_box.Name().c_str(), kernel_box.Readable().c_str());
-        kernel_box.Realize();
-      }
-      continue;
-    }
-    for (auto &kernel_box : kernel_boxes) {
-      if (kernel_box.IsRealizedPersistent()) {
-        continue;
-      }
-      auto realize_reason = WhyRealizeByCategory(kernel_box, config);
-      if (!realize_reason.empty()) {
-        GELOGI("Realize persistent kernel box %s because %s. loop graph:\n%s", kernel_box.Name().c_str(),
-               realize_reason.c_str(), kernel_box.Readable().c_str());
-        kernel_box.Realize();
-      }
-    }
+    RealizeKernelBoxesByCategory(node, kernel_boxes, config);
   }
   return GRAPH_SUCCESS;
 }
