@@ -1,6 +1,6 @@
 #include "kernel_operator.h"
 
-template<typename T, int dim_size>
+template <typename T, int dim_size>
 struct ConcatParams {
   uint32_t shape[dim_size];
   uint32_t stride[dim_size];
@@ -19,21 +19,23 @@ struct TransposeParams {
   uint32_t columns_cur_loop;
 };
 
-constexpr uint32_t kMergedDimNum  = 2;
+constexpr uint32_t kMergedDimNum = 2;
 constexpr uint32_t kDataBlockSize = 32;
-constexpr uint32_t kPerLoopRowSize  = 16;
-constexpr uint32_t kOneByte      = 1;
-constexpr uint32_t kTwoBytes     = 2;
-constexpr uint32_t kFourBytes    = 4;
+constexpr uint32_t kPerLoopRowSize = 16;
+constexpr uint32_t kOneByte = 1;
+constexpr uint32_t kTwoBytes = 2;
+constexpr uint32_t kFourBytes = 4;
+constexpr uint32_t kEightBytes = 8;
 constexpr uint32_t kAddrListSize = 16;
 constexpr uint32_t kFourBytesDataNumPerBlock = 8;
+constexpr uint32_t kScalarTow = 2;
 
 template <typename T, int dim_size>
-inline __aicore__ void ConcatExtendColumnAligned(const ConcatParams<T, dim_size>& dst,
-                                                   const ConcatParams<T, dim_size> &src,
-                                                   const uint32_t &curr_column_cnt) {
+inline __aicore__ void ConcatExtendColumnAligned(const ConcatParams<T, dim_size> &dst,
+                                                 const ConcatParams<T, dim_size> &src,
+                                                 const uint32_t &curr_column_cnt) {
   uint32_t row_cnt = src.shape[0];
-  uint32_t colum_cnt = src.stride[0]; // padding对齐之后的行数
+  uint32_t colum_cnt = src.stride[0];  // padding对齐之后的行数
   for (size_t i = 0U; i < row_cnt; i++) {
     DataCopy(dst.tensor[i * dst.stride[0] + curr_column_cnt], src.tensor[i * colum_cnt], colum_cnt);
   }
@@ -41,7 +43,7 @@ inline __aicore__ void ConcatExtendColumnAligned(const ConcatParams<T, dim_size>
 }
 
 template <typename T>
-inline __aicore__ constexpr uint32_t  CalcRepeatTimes(const uint32_t colums) {
+inline __aicore__ constexpr uint32_t CalcRepeatTimes(const uint32_t colums) {
   return (colums * sizeof(T) + kDataBlockSize - 1) / kDataBlockSize;
 }
 
@@ -51,7 +53,7 @@ inline __aicore__ constexpr uint32_t  CalcRepeatTimes(const uint32_t colums) {
  * 单位： sizeof(T)
  */
 template <typename T>
-inline __aicore__ constexpr uint32_t  GetTotalColums() {
+inline __aicore__ constexpr uint32_t GetTotalColums() {
   constexpr uint32_t kOneByteTotalColums = 32;
   constexpr uint32_t kTwoOrFourBytesTotalColums = 16;
 
@@ -69,7 +71,7 @@ inline __aicore__ constexpr uint32_t  GetTotalColums() {
  * 单位： sizeof(T)
  */
 template <typename T>
-inline __aicore__ constexpr uint32_t  GetColumnAlign() {
+inline __aicore__ constexpr uint32_t GetColumnAlign() {
   constexpr uint32_t kOneByteAlign = 32;
   constexpr uint32_t kTwoOrFourBytesAlign = 16;
 
@@ -81,12 +83,13 @@ inline __aicore__ constexpr uint32_t  GetColumnAlign() {
 }
 
 template <typename T>
-inline __aicore__  uint64_t  CalcDstLocalList(LocalTensor<T> &tmp_buf, uint32_t dst_offset, const uint32_t dst_width, int index) {
+inline __aicore__ uint64_t CalcDstLocalList(LocalTensor<T> &tmp_buf, uint32_t dst_offset, const uint32_t dst_width,
+                                            int index) {
   if (sizeof(T) == kFourBytes) {
     if (index % 2 == 0) {
       return (uint64_t)(tmp_buf[dst_offset + index / 2 * dst_width].GetPhyAddr());
     } else {
-      return  (uint64_t)(tmp_buf[dst_offset + index / 2 * dst_width + kFourBytesDataNumPerBlock].GetPhyAddr());
+      return (uint64_t)(tmp_buf[dst_offset + index / 2 * dst_width + kFourBytesDataNumPerBlock].GetPhyAddr());
     }
   }
 
@@ -98,7 +101,7 @@ inline __aicore__  uint64_t  CalcDstLocalList(LocalTensor<T> &tmp_buf, uint32_t 
  * 单位是datablock
  */
 template <typename T>
-inline __aicore__ constexpr uint32_t  GetDstRepStride() {
+inline __aicore__ constexpr uint32_t GetDstRepStride() {
   constexpr uint32_t kOneByteRepStride = 32;
   constexpr uint32_t kTwoOrFourBytesRepStride = 16;
 
@@ -110,11 +113,11 @@ inline __aicore__ constexpr uint32_t  GetDstRepStride() {
 }
 
 template <typename T>
-inline __aicore__ void FirstTransposeMatrix(LocalTensor<T> &tmp_buf1,  // 用于拼接转置的临时buff
-                                              const LocalTensor<T> &src, // 拼接的输入
-                                              const struct TransposeParams &trans_para,
-                                              uint32_t cur_row_cnt,  // 临时buff拼接的起始列索引
-                                              uint32_t stride) {    // padding对齐之后，一行的数据个数，单位sizeof(T)
+inline __aicore__ void FirstTransposeMatrix(LocalTensor<T> &tmp_buf1,   // 用于拼接转置的临时buff
+                                            const LocalTensor<T> &src,  // 拼接的输入
+                                            const struct TransposeParams &trans_para,
+                                            uint32_t cur_row_cnt,  // 临时buff拼接的起始列索引
+                                            uint32_t stride) {  // padding对齐之后，一行的数据个数，单位sizeof(T)
   AscendC::TransDataTo5HDParams transDataParams;
   transDataParams.srcHighHalf = false;
   transDataParams.dstHighHalf = false;
@@ -140,7 +143,8 @@ inline __aicore__ void FirstTransposeMatrix(LocalTensor<T> &tmp_buf1,  // 用于
   uint32_t dst_offset = cur_row_cnt * dst_width;
 
   for (int i = 0; i < kAddrListSize; i++) {
-    const uint32_t src_id = (i < trans_para.row.rows_cur_loop) ? i : trans_para.row.rows_cur_loop - 1;   // first轴尾块场景
+    const uint32_t src_id =
+        (i < trans_para.row.rows_cur_loop) ? i : trans_para.row.rows_cur_loop - 1;  // first轴尾块场景
     src_local_list[i] = (uint64_t)(src[src_offset + src_id * src_width].GetPhyAddr());
     dst_local_list[i] = CalcDstLocalList(tmp_buf1, dst_offset, dst_width, i);
   }
@@ -151,18 +155,19 @@ inline __aicore__ void FirstTransposeMatrix(LocalTensor<T> &tmp_buf1,  // 用于
     transDataParams.srcHighHalf = true;
     dst_offset += kPerLoopRowSize * GetTotalColums<T>();
     for (int i = 0; i < kAddrListSize; i++) {
-      dst_local_list[i] =(uint64_t)(tmp_buf1[dst_offset + i * dst_width].GetPhyAddr());
+      dst_local_list[i] = (uint64_t)(tmp_buf1[dst_offset + i * dst_width].GetPhyAddr());
     }
     AscendC::TransDataTo5HD<T>(dst_local_list, src_local_list, transDataParams);
   }
 }
 
 template <typename T>
-inline __aicore__ void SecondTransposeMatrix(LocalTensor<T> &tmp_buf2,  // 用于存放二次转置结果的临时buff
-                                              const LocalTensor<T> &tmp_buf1, // 存放了两个输入第一次转置拼接结果的临时buff
-                                              uint32_t column_cnt, // 矩阵的列数       
-                                              const struct RowParam &row,
-                                              uint32_t total_rows) { // 第二次转置前一共有多少行
+inline __aicore__ void SecondTransposeMatrix(
+    LocalTensor<T> &tmp_buf2,        // 用于存放二次转置结果的临时buff
+    const LocalTensor<T> &tmp_buf1,  // 存放了两个输入第一次转置拼接结果的临时buff
+    uint32_t column_cnt,             // 矩阵的列数
+    const struct RowParam &row,
+    uint32_t total_rows) {  // 第二次转置前一共有多少行
   AscendC::TransDataTo5HDParams transDataParams;
   transDataParams.srcHighHalf = false;
   transDataParams.dstHighHalf = false;
@@ -197,7 +202,7 @@ inline __aicore__ void SecondTransposeMatrix(LocalTensor<T> &tmp_buf2,  // 用�
   }
 
   for (int i = 0; i < kAddrListSize; i++) {
-    const uint32_t src_id = (i < row.rows_cur_loop) ? i : row.rows_cur_loop - 1;   // first轴尾块场景
+    const uint32_t src_id = (i < row.rows_cur_loop) ? i : row.rows_cur_loop - 1;  // first轴尾块场景
     src_local_list[i] = (uint64_t)(tmp_buf1[src_offset + src_id * src_width].GetPhyAddr());
     dst_local_list[i] = CalcDstLocalList(tmp_buf2, dst_offset, dst_width, i);
   }
@@ -207,7 +212,7 @@ inline __aicore__ void SecondTransposeMatrix(LocalTensor<T> &tmp_buf2,  // 用�
 
 // 列太大时需要拆分列，该函数返回不同的数据类型下，一次循环能处理的最大列数
 template <typename T>
-inline __aicore__ constexpr uint32_t  GetMaxColumPerLoop() {
+inline __aicore__ constexpr uint32_t GetMaxColumPerLoop() {
   constexpr uint32_t one_byte_max_columns = 128;
   constexpr uint32_t two_bytes_max_columns = 112;
   constexpr uint32_t four_bytes_max_columns = 48;
@@ -223,7 +228,7 @@ inline __aicore__ constexpr uint32_t  GetMaxColumPerLoop() {
 
 // 和GetColumAlign相比，4字节存在差异，对4字节来说，转置回来的列数虽然是16对齐的，但只要按8对齐拷贝就可以了
 template <typename T>
-inline __aicore__ constexpr uint32_t  GetColumnCopiedAlign() {
+inline __aicore__ constexpr uint32_t GetColumnCopiedAlign() {
   constexpr uint32_t kOneByteAlign = 32;
   constexpr uint32_t kTwoBytesAlign = 16;
   constexpr uint32_t kFourBytesAlign = 8;
@@ -238,12 +243,11 @@ inline __aicore__ constexpr uint32_t  GetColumnCopiedAlign() {
 }
 
 template <typename T, int dim_size>
-inline __aicore__ void Concat16MultipleColumns(const ConcatParams<T, dim_size>& dst,
-                                               const ConcatParams<T, dim_size> &src,
-                                               const uint32_t curr_column_cnt,
-                                               LocalTensor<uint8_t>& tmp_buf,
+inline __aicore__ void Concat16MultipleColumns(const ConcatParams<T, dim_size> &dst,
+                                               const ConcatParams<T, dim_size> &src, const uint32_t curr_column_cnt,
+                                               LocalTensor<uint8_t> &tmp_buf,
                                                const struct TransposeParams &trans_para) {
-    // 1.第一次转置拼接
+  // 1.第一次转置拼接
   uint32_t column_align_cnt = (curr_column_cnt * sizeof(T) / kDataBlockSize) * (kDataBlockSize / sizeof(T));
   uint32_t col_not_align_cnt = curr_column_cnt - column_align_cnt;
   LocalTensor<T> tmp_buf1 = tmp_buf.ReinterpretCast<T>();
@@ -259,13 +263,13 @@ inline __aicore__ void Concat16MultipleColumns(const ConcatParams<T, dim_size>& 
   FirstTransposeMatrix(tmp_buf1, src.tensor, trans_param, col_not_align_cnt, src.stride[0]);
 
   // 2.第二次转置回来
-  uint32_t row_cnt = col_not_align_cnt + trans_para.columns_cur_loop; // 第二次转置前的总行数
-  constexpr uint32_t column_cnt = GetTotalColums<T>(); // 第二次转置前的总列数
+  uint32_t row_cnt = col_not_align_cnt + trans_para.columns_cur_loop;  // 第二次转置前的总行数
+  constexpr uint32_t column_cnt = GetTotalColums<T>();                 // 第二次转置前的总列数
   LocalTensor<T> tmp_buf2 = tmp_buf1[column_cnt * row_cnt];
   // 同样的按16行拆循环转置回来
   struct RowParam row;
   uint32_t max_row_loop = row_cnt / kPerLoopRowSize;
-  for (int j= 0; j < max_row_loop; j++) {
+  for (int j = 0; j < max_row_loop; j++) {
     row.row_loop = j;
     row.rows_cur_loop = kPerLoopRowSize;
     SecondTransposeMatrix(tmp_buf2, tmp_buf1, column_cnt, row, row_cnt);
@@ -281,22 +285,21 @@ inline __aicore__ void Concat16MultipleColumns(const ConcatParams<T, dim_size>& 
   // 3.拼接回dst
   constexpr uint32_t column_align = GetColumnAlign<T>();
   // 第二次转置之后的列数
-  uint32_t final_column_cnt =  ((row_cnt + column_align - 1) / column_align) * column_align;
+  uint32_t final_column_cnt = ((row_cnt + column_align - 1) / column_align) * column_align;
   constexpr uint32_t copied_align = GetColumnCopiedAlign<T>();
   // 需要拷贝的列数
-  uint32_t column_copied =  ((row_cnt + copied_align - 1) / copied_align) * copied_align;
+  uint32_t column_copied = ((row_cnt + copied_align - 1) / copied_align) * copied_align;
   for (int k = 0; k < trans_para.row.rows_cur_loop; k++) {
-    DataCopy(dst.tensor[kPerLoopRowSize * trans_para.row.row_loop * dst.stride[0] + k * dst.stride[0] + column_align_cnt],
-      tmp_buf2[k * final_column_cnt], column_copied);
+    DataCopy(
+        dst.tensor[kPerLoopRowSize * trans_para.row.row_loop * dst.stride[0] + k * dst.stride[0] + column_align_cnt],
+        tmp_buf2[k * final_column_cnt], column_copied);
   }
 }
 
 template <typename T, int dim_size>
-inline __aicore__ void Concat16RowsNotAligned(const ConcatParams<T, dim_size>& dst,
-                                              const ConcatParams<T, dim_size> &src,
-                                              const uint32_t &curr_column_cnt,
-                                              LocalTensor<uint8_t>& tmp_buf,
-                                              const struct RowParam &row) {
+inline __aicore__ void Concat16RowsNotAligned(const ConcatParams<T, dim_size> &dst,
+                                              const ConcatParams<T, dim_size> &src, const uint32_t &curr_column_cnt,
+                                              LocalTensor<uint8_t> &tmp_buf, const struct RowParam &row) {
   constexpr uint32_t max_columns = GetMaxColumPerLoop<T>();
   uint32_t curr_column_offset = curr_column_cnt;
   struct TransposeParams trans_para;
@@ -322,10 +325,9 @@ inline __aicore__ void Concat16RowsNotAligned(const ConcatParams<T, dim_size>& d
 }
 
 template <typename T, int dim_size>
-inline __aicore__ void ConcatExtendColumnNotAligned(const ConcatParams<T, dim_size>& dst,
-                                                   const ConcatParams<T, dim_size> &src,
-                                                   const uint32_t &curr_column_cnt,
-                                                   LocalTensor<uint8_t>& tmp_buf) {
+inline __aicore__ void ConcatExtendColumnNotAligned(const ConcatParams<T, dim_size> &dst,
+                                                    const ConcatParams<T, dim_size> &src,
+                                                    const uint32_t &curr_column_cnt, LocalTensor<uint8_t> &tmp_buf) {
   uint32_t row_cnt = src.shape[0];
   struct RowParam row;
   uint32_t max_row_loop = row_cnt / kPerLoopRowSize;
@@ -343,17 +345,15 @@ inline __aicore__ void ConcatExtendColumnNotAligned(const ConcatParams<T, dim_si
     row.rows_cur_loop = remainder;
     Concat16RowsNotAligned(dst, src, curr_column_cnt, tmp_buf, row);
   }
-   
+
   return;
 }
 
 // concat dim前边的所有轴合成一根轴，concat dim及后边的轴合成一根轴
 template <typename T, int dim_size, int input_num>
-inline __aicore__ void MergeAxis(const ConcatParams<T, dim_size>& dst,
-                                    const ConcatParams<T, dim_size> srcs[input_num],
-                                    const uint32_t concat_dim,
-                                    ConcatParams<T, kMergedDimNum>& merge_dst,
-                                    ConcatParams<T, kMergedDimNum>* merge_srcs) {
+inline __aicore__ void MergeAxis(const ConcatParams<T, dim_size> &dst, const ConcatParams<T, dim_size> srcs[input_num],
+                                 const uint32_t concat_dim, ConcatParams<T, kMergedDimNum> &merge_dst,
+                                 ConcatParams<T, kMergedDimNum> *merge_srcs) {
   merge_dst.shape[0] = 1;
   merge_dst.stride[0] = dst.stride[concat_dim - 1];
   merge_dst.shape[1] = 1;
@@ -366,10 +366,10 @@ inline __aicore__ void MergeAxis(const ConcatParams<T, dim_size>& dst,
       merge_dst.shape[1] = merge_dst.shape[1] * dst.shape[i];
     }
   }
-  
+
   for (int i = 0; i < input_num; i++) {
     merge_srcs[i].shape[0] = 1;
-    merge_srcs[i].stride[0] = srcs[i].stride[concat_dim -1];
+    merge_srcs[i].stride[0] = srcs[i].stride[concat_dim - 1];
     if (concat_dim != dim_size - 1) {
       merge_srcs[i].shape[1] = srcs[i].stride[dim_size - 2];
     } else {
@@ -380,24 +380,45 @@ inline __aicore__ void MergeAxis(const ConcatParams<T, dim_size>& dst,
     for (int j = 0; j < dim_size; j++) {
       if (j < concat_dim) {
         merge_srcs[i].shape[0] = merge_srcs[i].shape[0] * srcs[i].shape[j];
-      } else if (j < dim_size - 1){
+      } else if (j < dim_size - 1) {
         merge_srcs[i].shape[1] = merge_srcs[i].shape[1] * srcs[i].shape[j];
       }
     }
   }
 }
 
+template <typename T>
+inline __aicore__ void ConcatParamsMapToFourBytes(ConcatParams<int32_t, kMergedDimNum> &dst,
+                                                  const ConcatParams<T, kMergedDimNum> src) {
+  dst.shape[0] = src.shape[0];
+  dst.shape[1] = src.shape[1] * kScalarTow;
+  dst.stride[0] = src.stride[0] * kScalarTow;
+  dst.stride[1] = src.stride[1];
+  dst.tensor = src.tensor.template ReinterpretCast<int32_t>();
+}
+
+template <typename T, int dimSize>
+inline __aicore__ void ConcatExtendProcess(const ConcatParams<T, dimSize> &dst, const ConcatParams<T, dimSize> &src,
+                                           uint32_t &currColumnCnt, LocalTensor<uint8_t> &tmpBuf) {
+  if (((currColumnCnt * sizeof(T)) % kDataBlockSize) == 0) {
+    // 如果dst是32字节对齐的,直接DataCopy拼接，不需要转置
+    ConcatExtendColumnAligned<T, kMergedDimNum>(dst, src, currColumnCnt);
+  } else {
+    // 如果dst不是32字节对齐的，取dst尾部非32字节对齐的部分和输入做转置拼接
+    ConcatExtendColumnNotAligned<T, kMergedDimNum>(dst, src, currColumnCnt, tmpBuf);
+  }
+  currColumnCnt += src.shape[1];
+}
+
 template <typename T, int dimSize, int inputNum>
-inline __aicore__ void ConcatExtend(const ConcatParams<T, dimSize>& dst,
-                                    const ConcatParams<T, dimSize> srcs[inputNum],
-                                    const uint32_t concatDim,
-                                    LocalTensor<uint8_t>& tmpBuf) {
+inline __aicore__ void ConcatExtend(const ConcatParams<T, dimSize> &dst, const ConcatParams<T, dimSize> srcs[inputNum],
+                                    const uint32_t concatDim, LocalTensor<uint8_t> &tmpBuf) {
   if (inputNum == 0U) {
     ASSERT(false && "ConcatExtend input srcs is empty.");
     return;
   }
-  ASSERT(((sizeof(T) == kOneByte) || (sizeof(T) == kTwoBytes) || (sizeof(T) == kFourBytes)) &&
-    "ConcatExtend data type is not support.");
+  ASSERT(((sizeof(T) == kOneByte) || (sizeof(T) == kTwoBytes) || (sizeof(T) == kFourBytes) ||
+    (sizeof(T) == kEightBytes)) && "ConcatExtend data type is not support.");
 
   if (concatDim == 0U) {
     // 首轴concat不使用api方式实现
@@ -405,20 +426,23 @@ inline __aicore__ void ConcatExtend(const ConcatParams<T, dimSize>& dst,
   } else {
     ConcatParams<T, kMergedDimNum> mergedDst{};
     ConcatParams<T, kMergedDimNum> mergedSrcs[inputNum]{};
+    ConcatParams<int32_t, kMergedDimNum> mergedDstFourBytes{};
+    ConcatParams<int32_t, kMergedDimNum> mergedSrcsFourBytes[inputNum]{};
 
     // 合轴
     MergeAxis<T, dimSize, inputNum>(dst, srcs, concatDim, mergedDst, &mergedSrcs[0]);
 
-    uint32_t currColumnCnt = 0; // 当前拼接的总列数
-    for (int i = 0; i < inputNum; i++) {
-      if (((currColumnCnt * sizeof(T)) % kDataBlockSize) == 0) {
-        // 如果dst是32字节对齐的,直接DataCopy拼接，不需要转置
-        ConcatExtendColumnAligned<T, kMergedDimNum>(mergedDst, mergedSrcs[i], currColumnCnt);
-      } else {
-        // 如果dst不是32字节对齐的，取dst尾部非32字节对齐的部分和输入做转置拼接
-        ConcatExtendColumnNotAligned(mergedDst, mergedSrcs[i], currColumnCnt, tmpBuf);
+    uint32_t currColumnCnt = 0;  // 当前拼接的总列数
+    if (sizeof(T) == kEightBytes) {
+      ConcatParamsMapToFourBytes(mergedDstFourBytes, mergedDst);
+      for (int i = 0; i < inputNum; i++) {
+        ConcatParamsMapToFourBytes(mergedSrcsFourBytes[i], mergedSrcs[i]);
+        ConcatExtendProcess<int32_t, kMergedDimNum>(mergedDstFourBytes, mergedSrcsFourBytes[i], currColumnCnt, tmpBuf);
       }
-      currColumnCnt += mergedSrcs[i].shape[1];
+    } else {
+      for (int i = 0; i < inputNum; i++) {
+        ConcatExtendProcess(mergedDst, mergedSrcs[i], currColumnCnt, tmpBuf);
+      }
     }
   }
 
