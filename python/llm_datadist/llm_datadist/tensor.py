@@ -145,5 +145,7 @@ class Tensor(object):
             return np.array(llm_wrapper.get_string_tensor(self._tensor_id)).reshape(self._tensor_desc.shape)
         ret, tensor = llm_wrapper.tensor_get_buffer(self._tensor_id)
         handle_llm_status(ret, 'Tensor.numpy', 'Failed to get tensor buffer')
+        if self._tensor_desc.dtype == data_type.DataType.DT_BF16:
+            return (tensor.view(np.uint16).astype(np.uint32) << 16).view(np.float32)
         ret = np.array(tensor, copy=copy)
         return ret
