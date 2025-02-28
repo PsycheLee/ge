@@ -13,7 +13,7 @@
 
 #include "ge_common/ge_api_types.h"
 #include "graph/compute_graph.h"
-#include "graph/ascend_ir/ascend_ir.h"
+#include "graph/ascend_ir/ascend_ir_core/ascend_ir.h"
 #include "adaption_util.h"
 #include "compiler/graph/optimize/autofuse/can_fuse/backend/backend_utils.h"
 
