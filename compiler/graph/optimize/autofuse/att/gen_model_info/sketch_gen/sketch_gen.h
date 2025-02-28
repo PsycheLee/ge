@@ -45,7 +45,7 @@ private:
   Status GenInputInfo(ge::AscNodePtr &node, std::string &input_info);
   ge::AscGraph graph_;
   std::map<int64_t, ge::AxisPtr> axes_info_;
-  std::map<size_t, ge::AscNodePtr> exc_order_node_;
+  std::map<size_t, ge::AscNodePtr> topo_order_node_;
   std::map<std::string, NodeInfo> node_info_map_;
   std::map<int32_t, ContainerPtr> container_id_map_;
   std::map<std::string, SubAxis *> sub_axis_map_;

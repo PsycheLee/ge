@@ -380,7 +380,9 @@ TEST_F(TestDecisionTreeGen, fa_with_json_range_not_array)
   dt::FaAfterScheduler(graph);
   dt::FaAfterQueBufAlloc(graph);
   graphs.emplace_back(graph);
-  att::GenerateModelInfo(graphs, model_info_list);
+  std::map<std::string, std::string> options;
+  options[kDumpDebugInfo] = "./";
+  att::GenerateModelInfo(graphs, model_info_list, options);
   att::MakeJson(model_info_list, json_info);
   std::cout << json_info << std::endl;
 
@@ -390,7 +392,6 @@ TEST_F(TestDecisionTreeGen, fa_with_json_range_not_array)
   ret = std::system("cp -r ../test/st/testcase/stub/register ./ -f");
   EXPECT_EQ(ret, 0);
 
-  std::map<std::string, std::string> options;
   options[kGenExtraInfo] = kIsTrue;
   options[kOpenDT] = kIsTrue;
   options[kDTDebug] = kIsTrue;

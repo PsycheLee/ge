@@ -90,7 +90,7 @@ TEST_F(TestAscendGraphParser, ComplexSchedInfoParsing)
 
   parser.ParserSchedInfo(*graph);
   EXPECT_EQ(parser.axes_info_.size(), 18);
-  EXPECT_EQ(parser.exc_order_node_.size(), 34);
+  EXPECT_EQ(parser.topo_order_node_.size(), 34);
   EXPECT_EQ(parser.graph_sched_info_.size(), 34);
 }
 

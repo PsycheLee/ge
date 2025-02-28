@@ -139,7 +139,7 @@ private:
 private:
   std::map<std::string, TensorPtr> tensor_info_; // 记录所有tensor信息，目前未用到
   std::map<size_t, SubAxisPtr> sub_axes_info_; // 轴id到att处理过的轴信息, sub axis ptr owner
-  std::map<size_t, ge::AscNodePtr> exc_order_node_; // <执行序，执行node>
+  std::map<size_t, ge::AscNodePtr> topo_order_node_; // <算子执行拓扑序，执行node>
   std::map<int64_t, ge::AxisPtr> axes_info_; // 记录图上的所有轴信息
   std::map<int32_t, ContainerPtr> queue_containers_; // 图上的queue信息
   std::map<int32_t, ContainerPtr> buf_containers_; // 图上的buf信息

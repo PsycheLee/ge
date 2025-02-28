@@ -139,6 +139,7 @@ Status AscendGraphParser::ParserSchedInfo(const ge::AscGraph &graph) {
     axes_info_[ax->id] = ax;  // 记录ascend ir轴信息便于后续搜索
   }
 
+  uint32_t topo_idx = 0U;
   // 获取node调度信息
   for (const auto &node : graph.GetAllNodes()) {
     ATT_CHECK_NOTNULL(node, "Get graph node failed.");
@@ -159,11 +160,10 @@ Status AscendGraphParser::ParserSchedInfo(const ge::AscGraph &graph) {
         loop_inside_flag = true;
       }
     }
-    auto exe_order = node->attr.sched.exec_order;
-    exc_order_node_[exe_order] = node;
-
-    struct ScheduleAttr sched_info = {axes, block_dim, exe_order, node->attr.sched.loop_axis};
+    topo_order_node_[topo_idx] = node;
+    ScheduleAttr sched_info = {axes, block_dim, topo_idx, node->attr.sched.loop_axis};
     graph_sched_info_.emplace(node, std::move(sched_info));
+    topo_idx++;
   }
   return SUCCESS;
 }
@@ -713,7 +713,7 @@ Status AscendGraphParser::ParserBlockDimInfo() {
   std::vector<std::vector<int64_t>> visited;
   std::vector<int64_t> block_info;
 
-  for (auto &node_order : exc_order_node_) {
+  for (auto &node_order : topo_order_node_) {
     auto &node = node_order.second;
     if (graph_sched_info_.find(node) == graph_sched_info_.end()) {
       continue;
@@ -843,7 +843,7 @@ Status AscendGraphParser::ParserGraphInputInfos(const ge::AscGraph &graph) {
 }
 
 Status AscendGraphParser::ConvertToTuningSpace(const ge::AscGraph &graph) {
-  for (auto &node_order : exc_order_node_) {
+  for (auto &node_order : topo_order_node_) {
     auto &node = node_order.second;
     auto node_iter = graph_sched_info_.find(node);
     if (node_iter == graph_sched_info_.end()) {
@@ -898,7 +898,7 @@ void AscendGraphParser::FIndOrigAxisFirstVecAxis(std::vector<int64_t> &vec) {
 }
 
 void AscendGraphParser::GetAxisInfoForSparse() {
-  for (auto &node_order : exc_order_node_) {
+  for (auto &node_order : topo_order_node_) {
     auto node = node_order.second;
     if ((node->GetType() == kNodeData) || (node->GetType() == kNodeWorkspace) || (node->GetType() == kNodeTbufData)) {
       continue;

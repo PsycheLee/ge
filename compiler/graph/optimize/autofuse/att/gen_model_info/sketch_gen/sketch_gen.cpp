@@ -40,12 +40,12 @@ void SketchGenerator::PreProcess() {
   for (auto &ax : graph_.GetAllAxis()) {
     axes_info_[ax->id] = ax; // 记录ascend ir轴信息便于后续搜索
   }
+  uint32_t topo_idx = 0U;
   for (const auto &node : graph_.GetAllNodes()) {
     if (node == nullptr) {
       continue;
     }
-    auto exe_order = node->attr.sched.exec_order;
-    exc_order_node_[exe_order] = node;
+    topo_order_node_[topo_idx++] = node;
   }
   for (auto &node_info : tuning_space_->node_infos) {
     auto &name = node_info.name;
@@ -279,7 +279,7 @@ Status SketchGenerator::GenSketch(std::string &sketch, std::string sketch_path) 
   std::string buf_alloc;
   GenBufAllocInfo(buf_alloc);
   ss << buf_alloc;
-  for (auto &node_order : exc_order_node_) {
+  for (auto &node_order : topo_order_node_) {
     auto node = node_order.second;
     if (node->attr.sched.axis.empty()) {
       continue;
