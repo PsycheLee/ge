@@ -62,6 +62,13 @@ static std::string kCalcRstdSlice = "CalcRstdSlice";
 static std::string kVFWelfordPart1Update = "VFWelfordPart1Update";
 static std::string kVFWelfordPart1Finalize = "VFWelfordPart1Finalize";
 static std::string kVFCalcYWelford = "VFCalcYWelford";
+
+static std::string kUnitVector = "UnitVector";
+static std::string kUnitMTE1 = "UnitMTE1";
+static std::string kUnitMTE2 = "UnitMTE2";
+static std::string kUnitMTE3 = "UnitMTE3";
+static std::string kUnitScalar = "UnitScalar";
+static std::string kUnitCube = "UnitCube";
 const std::map<std::string, Expr> kBandwidthMap = {
   {kMoveGmToL1, CreateExpr(32U)},
   {kMoveL2ToL1, CreateExpr(110U)},
@@ -671,6 +678,13 @@ std::map<PipeType, Expr> LoadApi(const std::string &op_type, const std::vector<T
       b = CreateExpr(41.40f);
       c = CreateExpr(0.89f);
       h = CreateExpr(11.50f);
+    } else {
+      // TTODO:缺省值，需要补充
+      t = CreateExpr(51.17f);
+      a = CreateExpr(1.12f);
+      b = CreateExpr(41.40f);
+      c = CreateExpr(0.89f);
+      h = CreateExpr(11.50f);
     }
   } else if (input_shapes[0].loc == HardwareDef::L2) {
     if (output_shapes[0].data_type == "float16") {
@@ -691,16 +705,21 @@ std::map<PipeType, Expr> LoadApi(const std::string &op_type, const std::vector<T
       b = CreateExpr(478.44f);
       c = CreateExpr(1.04f);
       h = CreateExpr(9.90f);
-    } else if (output_shapes[0].data_type == "bfloat16") {
-      /*
-      TTODO: 这里使用的不是正确的api性能数据，需要补齐正确值 
-      */
+    } else {
+      // TTODO:缺省值,需要补充
       t = CreateExpr(862.13f);
       a = CreateExpr(0.00f);
       b = CreateExpr(0.00f);
       c = CreateExpr(6.30f);
       h = CreateExpr(7.97f);
     }
+  } else {
+    // TTODO:缺省值,需要补充
+    t = CreateExpr(862.13f);
+    a = CreateExpr(0.00f);
+    b = CreateExpr(0.00f);
+    c = CreateExpr(6.30f);
+    h = CreateExpr(7.97f);
   }
   auto dims = output_shapes[0].dims;
   Expr dim_product = accumulate(dims.begin(), dims.end(), One, [](Expr a, Expr b) { return ge::sym::Mul(a, b); });
@@ -742,6 +761,7 @@ std::map<PipeType, Expr> StoreApi(const std::string &op_type, const std::vector<
     c = CreateExpr(164.63f);
     h = CreateExpr(0.22f);
   } else {
+    // TTODO:缺省值,需要补充
     t = CreateExpr(4232.45f);
     a = CreateExpr(0.0f);
     b = CreateExpr(0.0f);
@@ -808,5 +828,13 @@ REGISTER_EVAL_FUNC(kCalcRstdSlice, VectorCompute, PipeType::AICORE_VEC);
 REGISTER_EVAL_FUNC(kVFWelfordPart1Update, VectorCompute, PipeType::AICORE_VEC);
 REGISTER_EVAL_FUNC(kVFWelfordPart1Finalize, VectorCompute, PipeType::AICORE_VEC);
 REGISTER_EVAL_FUNC(kVFCalcYWelford, VectorCompute, PipeType::AICORE_VEC);
+
+// TTODO:缺省值
+REGISTER_EVAL_FUNC(kUnitVector, VectorCompute, PipeType::AICORE_VEC);
+REGISTER_EVAL_FUNC(kUnitMTE1, CopyFromL1, PipeType::AICORE_MTE1);
+REGISTER_EVAL_FUNC(kUnitMTE2, LoadApi, PipeType::AIV_MTE2);
+REGISTER_EVAL_FUNC(kUnitMTE3, StoreApi, PipeType::AIV_MTE3);
+REGISTER_EVAL_FUNC(kUnitScalar, VectorCompute, PipeType::AICORE_VEC);
+REGISTER_EVAL_FUNC(kUnitCube, CubeCompute, PipeType::AICORE_CUBE);
 } // namespace att
 

@@ -32,6 +32,7 @@ class TestAttLog : public ::testing::Test {
     config.path = "./";
     config.type = TilingImplType::HIGH_PERF;
     config.gen_extra_infos = true;
+    config.scenario_type = TilingScenarioType::kAttTools;
     config.tiling_data_type_name = "MMTilingData";
     generator.GenTilingCode(op_name, modelInfos, config);
     std::system("cp ../test/st/testcase/tiling_func_attlog_main.cpp ./ -f");

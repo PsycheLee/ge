@@ -38,8 +38,8 @@ const std::string op_name = "OpTest";
 namespace att {
 class MockHighPerfTilingCodeGenImpl : public HighPerfTilingCodeGenImpl {
   public:
-    MockHighPerfTilingCodeGenImpl(const std::string &mock_op_name, const TilingCodeGenConfig &config, const TilingModelInfo &model_infos) :
-      HighPerfTilingCodeGenImpl(mock_op_name, config, model_infos) {}
+  MockHighPerfTilingCodeGenImpl(const std::string &mock_op_name, const TilingCodeGenConfig &config, const TilingModelInfo &model_infos, const bool is_uniq_group) :
+    HighPerfTilingCodeGenImpl(mock_op_name, config, model_infos, is_uniq_group) {}
   protected:
     Status GenTilingCaseImpl(const ModelInfo &model_info) override {
       return FAILED;
@@ -49,9 +49,9 @@ class MockHighPerfTilingCodeGenImpl : public HighPerfTilingCodeGenImpl {
 class MockTilingCodeGenerator : public TilingCodeGenerator {
   protected:
     TilingCodeGenImplPtr CreateTilingCodeGenImpl(const std::string &mock_op_name, 
-      const TilingCodeGenConfig &config, const TilingModelInfo &model_infos) override {
+      const TilingCodeGenConfig &config, const TilingModelInfo &model_infos, const bool is_uniq_group) override {
       std::shared_ptr<MockHighPerfTilingCodeGenImpl> impl =
-        std::make_shared<MockHighPerfTilingCodeGenImpl>(mock_op_name, config, model_infos);
+        std::make_shared<MockHighPerfTilingCodeGenImpl>(mock_op_name, config, model_infos, is_uniq_group);
       return impl;
     }
 };
@@ -204,5 +204,34 @@ TEST(GeneratorUT, AddElementInTilingData) {
   CodePrinter dumper;
   TilingDataGenUtils::AddStructElementDefinition(dumper, "TCubeTiling", "mm_tiling");
   EXPECT_TRUE(dumper.GetOutputStr().find("TCubeTiling, mm_tiling") != std::string::npos);
+}
+
+TEST(GeneratorUT, TestSchedGroup) {
+  ModelInfo modelInfo = CreateModelInfo();
+  std::map<size_t, std::map<size_t, std::vector<ModelInfo>>> all_model_infos;
+  std::map<size_t, std::vector<ModelInfo>> model_infos1;
+  
+  model_infos1[0] = {modelInfo, modelInfo};
+  model_infos1[0][0].schedule_group_ident.impl_graph_id_ = 0;
+  model_infos1[0][0].schedule_group_ident.group_id_ = 0;
+  model_infos1[0][0].tiling_case_id = 0;
+  model_infos1[0][1].schedule_group_ident.impl_graph_id_ = 0;
+  model_infos1[0][1].schedule_group_ident.group_id_ = 0;
+  model_infos1[0][1].tiling_case_id = 1;
+
+  model_infos1[1] = {modelInfo};
+  model_infos1[1][0].schedule_group_ident.impl_graph_id_ = 0;
+  model_infos1[1][0].schedule_group_ident.group_id_ = 1;
+  model_infos1[1][0].tiling_case_id = 2;
+  all_model_infos[0] = model_infos1;
+  TilingCodeGenConfig config;
+  config.path = "./";
+  config.type = TilingImplType::HIGH_PERF;
+  config.tiling_data_type_name = "OpTestTilingData";
+  config.gen_tiling_data = true;
+  config.gen_extra_infos = true;
+  std::map<std::string, std::string> tiling_res;
+  TilingCodeGenerator generator;
+  EXPECT_EQ(generator.GenTilingCode(op_name, all_model_infos, config, tiling_res), SUCCESS);
 }
 }

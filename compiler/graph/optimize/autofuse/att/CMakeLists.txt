@@ -118,6 +118,7 @@ else()
 endif() 
 target_include_directories(att PRIVATE
         ${TOP_DIR}
+        ${TOP_DIR}/../common
         ${TOP_DIR}/base
         ${TOP_DIR}/util
         ${TOP_DIR}/common_utils

@@ -286,3 +286,46 @@ TEST_F(TestAutoFuse, case0)
 
   ret = std::system("./tiling_func_main_autofuse");
 }
+
+TEST_F(TestAutoFuse, casev2)
+{
+  ascir::ScheduleGroup schedule_group;
+  ascir::ScheduleResult schedule_result;
+  std::vector<ascir::ScheduleResult> schedule_results;
+  std::vector<att::ModelInfo> model_info_list;
+
+  ge::AscGraph graph("graph");
+  AutoFuseBeforeAutoFuse(graph);
+  AutoFuseAfterScheduler(graph);
+  AutoFuseAfterQueBufAlloc(graph);
+
+  schedule_group.impl_graphs.emplace_back(graph);
+  schedule_result.schedule_groups.emplace_back(schedule_group);
+  schedule_results.emplace_back(schedule_result);
+  std::map<std::string, std::string> options;
+  options.emplace(kTilingDataTypeName, "NpuKernel0TilingData");
+  options.emplace(kOutputFilePath, kDefaultFilePath);
+  options.emplace(kDurationLevelName, "1");
+  options.emplace(kGenConfigType, "HighPerf");
+  std::string tiling_func;
+  std::string op_name = "OpTest";
+  auto res = GenTilingImplAutoFuseV2(op_name, schedule_results, options, tiling_func);
+  std::ofstream oss;
+  oss.open("autofuse_tiling_func.cpp", std::ios::out);
+  oss << tiling_func;
+  oss.close();
+  EXPECT_EQ(res, true);
+  options.emplace(kGenTilingDataDef, "1");
+  res = GenTilingImpl(op_name, {graph}, options);
+  EXPECT_EQ(res, true);
+  auto ret = std::system("cp ../test/st/testcase/tiling_func_main_auto_fuse.cpp ./ -f");
+  ret = std::system("cp ../test/st/testcase/op_log.h ./ -f");
+  ret = std::system("cp -r ../test/st/testcase/stub/tiling ./ -f");
+  ret = std::system("cp -r ../test/st/testcase/stub/register ./ -f");
+  EXPECT_EQ(ret, 0);
+
+  ret = std::system("g++ tiling_func_main_auto_fuse.cpp OpTest_tiling_func.cpp -I ./ -o tiling_func_main_autofuse -g");
+  EXPECT_EQ(ret, 0);
+
+  ret = std::system("./tiling_func_main_autofuse");
+}

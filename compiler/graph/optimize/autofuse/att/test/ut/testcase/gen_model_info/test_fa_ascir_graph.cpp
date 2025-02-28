@@ -1163,4 +1163,116 @@ void FaAfterQueBufAlloc(ge::AscGraph &graph) {
   storeSoftmaxMax->outputs[0].attr.opt.ref_tensor = 0;
   storeSoftmaxMax->outputs[0].attr.opt.merge_scope = 0;
 }
+
+void UnknownGraph(ge::AscGraph &graph) {
+  uint16_t tensorID = 0;
+  auto ONE = ge::sym::kSymbolOne;
+  auto ZERO = ge::sym::kSymbolZero;
+
+  auto X = ge::Symbol("X");
+  auto Y = ge::Symbol("Y");
+
+  auto x = graph.CreateAxis("x", X);
+  auto y = graph.CreateAxis("y", Y);
+
+  auto unknownResAxis = {x.id, y.id};
+  std::initializer_list<Expr> unknownResRepeat = {X, Y};
+  std::initializer_list<Expr> unknownResStride = {Y, ONE};
+
+  int32_t exec_order = 0;
+  Data input("input", graph);
+  input.attr.sched.exec_order = exec_order++;
+  input.attr.sched.axis = unknownResAxis;
+  input.y.dtype = ge::DT_UINT32;
+  *input.y.axis = unknownResAxis;
+  *input.y.repeats = unknownResRepeat;
+  *input.y.strides = unknownResStride;
+
+  auto input_node = graph.FindNode("input");
+  input_node->attr.api.type = ge::ApiType::kAPITypeBuffer;
+  input_node->attr.api.unit = ge::ComputeUnit::kUnitNone;
+  input_node->outputs[0].attr.mem.hardware = ge::MemHardware::kMemHardwareGM;
+  input_node->outputs[0].attr.mem.position = ge::Position::kPositionGM;
+
+  Load load("load");
+  load.x = input.y;
+  load.attr.sched.exec_order = exec_order++;
+  load.attr.sched.axis = unknownResAxis;
+  load.y.dtype = ge::DT_UINT32;
+  *load.y.axis = unknownResAxis;
+  *load.y.repeats = unknownResRepeat;
+  *load.y.strides = unknownResStride;
+
+  auto load_node = graph.FindNode("load");
+  load_node->attr.api.type = ge::ApiType::kAPITypeCompute;
+  load_node->attr.api.unit = ge::ComputeUnit::kUnitNone;
+  load_node->attr.sched.loop_axis = x.id;
+  load_node->outputs[0].attr.mem.tensor_id = tensorID++;
+  load_node->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeBuffer;
+  load_node->outputs[0].attr.mem.hardware = ge::MemHardware::kMemHardwareUB;
+  load_node->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
+  load_node->outputs[0].attr.buf.id = 0;
+  load_node->outputs[0].attr.que.id = ge::kIdNone;
+  load_node->outputs[0].attr.que.depth = ge::kIdNone;
+  load_node->outputs[0].attr.que.buf_num = ge::kIdNone;
+  load_node->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
+  load_node->outputs[0].attr.opt.merge_scope = ge::kIdNone;
+  load_node->outputs[0].attr.vectorized_axis = {y.id};
+
+  Nop unknown("unknown");
+  unknown.x = load.y;
+  unknown.attr.sched.exec_order = exec_order++;
+  unknown.attr.sched.axis = unknownResAxis;
+  unknown.y.dtype = ge::DT_UINT32;
+  *unknown.y.axis = unknownResAxis;
+  *unknown.y.repeats = unknownResRepeat;
+  *unknown.y.strides = unknownResStride;
+
+  auto unknown_node = graph.FindNode("unknown");
+  unknown_node->attr.api.type = ge::ApiType::kAPITypeBuffer;
+  unknown_node->attr.api.unit = ge::ComputeUnit::kUnitVector;
+  unknown_node->attr.sched.loop_axis = x.id;
+  unknown_node->outputs[0].attr.mem.tensor_id = tensorID++;
+  unknown_node->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeBuffer;
+  unknown_node->outputs[0].attr.mem.hardware = ge::MemHardware::kMemHardwareUB;
+  unknown_node->outputs[0].attr.mem.position = ge::Position::kPositionVecOut;
+  unknown_node->outputs[0].attr.buf.id = 0;
+  unknown_node->outputs[0].attr.que.id = ge::kIdNone;
+  unknown_node->outputs[0].attr.que.depth = ge::kIdNone;
+  unknown_node->outputs[0].attr.que.buf_num = ge::kIdNone;
+  unknown_node->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
+  unknown_node->outputs[0].attr.opt.merge_scope = ge::kIdNone;
+  unknown_node->outputs[0].attr.vectorized_axis = {y.id};
+
+  Store store("store");
+  store.x = unknown.y;
+  store.attr.sched.exec_order = exec_order++;
+  store.attr.sched.axis = unknownResAxis;
+  store.y.dtype = ge::DT_UINT32;
+  *store.y.axis = unknownResAxis;
+  *store.y.repeats = unknownResRepeat;
+  *store.y.strides = unknownResStride;
+
+  auto store_node = graph.FindNode("store");
+  store_node->attr.api.type = ge::ApiType::kAPITypeCompute;
+  store_node->attr.api.unit = ge::ComputeUnit::kUnitNone;
+  store_node->attr.sched.loop_axis = x.id;
+  store_node->outputs[0].attr.mem.tensor_id = tensorID++;
+  store_node->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeGlobal;
+  store_node->outputs[0].attr.mem.hardware = ge::MemHardware::kMemHardwareGM;
+  store_node->outputs[0].attr.mem.position = ge::Position::kPositionGM;
+  store_node->outputs[0].attr.opt.ref_tensor = 0;
+  store_node->outputs[0].attr.opt.merge_scope = 0;
+  store_node->outputs[0].attr.vectorized_axis = {y.id};
+
+  Output output("output");
+  output.x = store.y;
+  output.attr.sched.exec_order = exec_order++;
+
+  auto output_node = graph.FindNode("output");
+  output_node->attr.api.type = ge::ApiType::kAPITypeBuffer;
+  output_node->attr.api.unit = ge::ComputeUnit::kUnitNone;
+  output_node->outputs[0].attr.mem.hardware = ge::MemHardware::kMemHardwareGM;
+  output_node->outputs[0].attr.mem.position = ge::Position::kPositionGM;
+}
 }

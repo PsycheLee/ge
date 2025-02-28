@@ -19,6 +19,7 @@
 #include <vector>
 #include <map>
 #include "ascend_ir/ascend_ir_core/ascend_ir.h"
+#include "../common/schedule_result.h"
 
 namespace att {
 extern "C" {
@@ -50,6 +51,19 @@ bool GenTilingImpl(const std::string &op_name, const std::vector<ge::AscGraph> &
  */
 bool GenTilingImplAutoFuse(const std::string &op_name, const std::vector<ge::AscGraph> &graphs,
                            std::map<std::string, std::string> &options, std::string &tiling_func);
+
+/**
+ * @brief 生成Tiling函数
+ * @param schedule_results 待生成Tiling的ScheduleResult对象
+ * @param options 生成Tiling的选项
+ * @param tiling_func 生成的Tiling计算逻辑
+ *        "tiling_data_type_name": TilingData的类型名， 默认graph->Name() + "TilingData"
+ *        "dump_debug_info": Value为落盘路径。落盘路径不为空则表示将中间关键信息落盘,
+ * 默认空;(debug信息包括tuningspace,modelinfo, tilingfunc等信息, 该功能暂时不支持设置)
+ * @return 是否成功
+ */
+bool GenTilingImplAutoFuseV2(const std::string &op_name, const std::vector<ascir::ScheduleResult> &schedule_results, 
+    std::map<std::string, std::string> &options, std::string &tiling_func);
 }  // extern C
 }  // namespace att
 #endif

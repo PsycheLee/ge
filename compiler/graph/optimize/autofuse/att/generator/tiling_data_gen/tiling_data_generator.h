@@ -168,6 +168,7 @@ class TilingDataGenerator {
   std::unordered_map<uint32_t, std::vector<TilingDataGenPtr>> graphs_tiling_data_gens_;
   const std::vector<ModelInfo> &model_info_list_;
   const ExtraInfoConfig &extra_info_config_;
+  bool inited_{false};
 };
 }  // namespace att
 

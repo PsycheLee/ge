@@ -31,10 +31,25 @@ class TilingCodeGenerator {
                        const TilingCodeGenConfig &config, std::map<std::string, std::string> &tiling_res);
   Status GenTilingCode(const std::string &op_type, const TilingModelInfo &model_infos,
                        const TilingCodeGenConfig &config);
-
+  // for autofuse
+  Status GenTilingCode(const std::string &op_type,
+                       const std::map<size_t, std::map<size_t, std::vector<ModelInfo>>> &model_infos,
+                       const TilingCodeGenConfig &config,
+                       std::map<std::string, std::string> &tiling_res);
  protected:
   virtual TilingCodeGenImplPtr CreateTilingCodeGenImpl(const std::string &op_name, const TilingCodeGenConfig &config,
-                                                       const TilingModelInfo &model_infos);
+                                                       const TilingModelInfo &model_infos,
+                                                       const bool is_uniq_group);
+private:
+  Status GenTilingCode(const std::string &op_type, const TilingModelInfo &model_infos,
+                        const TilingCodeGenConfig &config, const bool is_uniq_group,
+                        std::map<std::string, std::string> &tiling_res);
+  Status GenTilingHead(const std::string &op_type, const TilingModelInfo &all_model_infos, const bool is_uniq_group,
+                        const TilingCodeGenConfig &config, std::map<std::string, std::string> &tiling_res);
+  Status GenTilingBody(const std::string &op_type, const TilingModelInfo &all_model_infos, const bool is_uniq_group,
+                        const TilingCodeGenConfig &config, std::map<std::string, std::string> &tiling_res);
+  Status GenTilingTail(const std::string &op_type, const TilingModelInfo &all_model_infos, const bool is_uniq_group,
+                        const TilingCodeGenConfig &config, std::map<std::string, std::string> &tiling_res);
 };
 }  // namespace att
 #endif

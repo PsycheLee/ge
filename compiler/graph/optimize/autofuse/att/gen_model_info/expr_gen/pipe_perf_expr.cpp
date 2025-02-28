@@ -331,12 +331,16 @@ Status PipePerfExpr::GetTensorShapes(const NodeInfo &node, std::vector<TensorSha
 
 Status PipePerfExpr::GetNodePerf(const NodeInfo &node, std::map<PipeType, Expr> &node_perf) {
   const auto &node_type = node.node_type;
+  const auto &node_unit = node.node_unit;
   std::vector<TensorShapeInfo> inputs;
   std::vector<TensorShapeInfo> outputs;
+  std::map<HardwareDef, Expr> left_space;
   ATT_CHK_STATUS_RET(GetTensorShapes(node, inputs, outputs), "Get tensor shape failed!");
   auto perf_func = EvalCosts::Instance().GetFunc(node_type);
-  ATT_CHECK_NOTNULL(perf_func, "Get node type [%s] perf func failed.", node_type.c_str());
-  std::map<HardwareDef, Expr> left_space;
+  if (perf_func == nullptr) {
+    perf_func = EvalCosts::Instance().GetFunc(node_unit);
+  }
+  ATT_CHECK_NOTNULL(perf_func, "Get node type [%s] perf func failed, node unit[%s].", node_type.c_str(), node_unit.c_str());
   node_perf = perf_func(node_type, inputs, outputs, left_space);
   return SUCCESS;
 }

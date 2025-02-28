@@ -15,7 +15,7 @@
  */
 #include "custom_ascend_graph.h"
 #include "ascir_custom_ops.h"
-#include "graph/ascend_ir/ascend_ir.h"
+#include "graph/ascend_ir/ascend_ir_core/ascend_ir.h"
 #include "graph/ascend_ir/ascendir_dump_utils.h"
 #include "base/att_const_values.h"
 #include "ascir_ops.h"

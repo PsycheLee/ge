@@ -8,5 +8,7 @@ void FaBeforeAutoFuse(ge::AscGraph &graph);
 void FaAfterApiInfo(ge::AscGraph &graph);
 void FaAfterScheduler(ge::AscGraph &graph);
 void FaAfterQueBufAlloc(ge::AscGraph &graph);
+
+void UnknownGraph(ge::AscGraph &graph);
 }
 #endif

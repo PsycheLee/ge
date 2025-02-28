@@ -31,7 +31,9 @@
 namespace att {
 class TilingCodeGenImpl {
  public:
-  TilingCodeGenImpl(const std::string &op_name, const TilingCodeGenConfig &config, const TilingModelInfo &tiling_model_info);
+  TilingCodeGenImpl(const std::string &op_name, const TilingCodeGenConfig &config, const TilingModelInfo &tiling_model_info, const bool is_uniq_group);
+  Status GenTilingHead(std::map<std::string, std::string> &tiling_res);
+  Status GenTilingTail(std::map<std::string, std::string> &tiling_res);
   Status GenTiling(std::map<std::string, std::string> &tiling_res);
 
  protected:
@@ -91,6 +93,8 @@ class TilingCodeGenImpl {
   virtual Status GenExtraTilingData(const ModelInfo &model_info);
   // 生成tiling评估打印
   virtual Status GenExtraSummaryInfo(const ArgsManager &args_manager);
+  // 生成sche group的tiling函数
+  virtual Status GenGetTilingForAll();
 
   CodePrinter tiling_data_;
   CodePrinter tiling_func_;
@@ -100,6 +104,7 @@ class TilingCodeGenImpl {
   TilingDataGenerator tiling_data_manager_;
   ExtraInfoGenerator extra_info_generator_;
   const TilingModelInfo &tiling_model_info_;
+  bool is_uniq_group_{true}; // 表示是否是唯一的ScheduleGroup，大部分场景不会切分成多个ScheduleGroup，所以默认为true
  private:
   // 用于获取不同硬件信息的获取代码
   Status GetRelatedHardware(std::map<std::string, std::string> &hardware_info);
@@ -112,10 +117,14 @@ class TilingCodeGenImpl {
   // -----------------------以下函数生成tilingdata------------------------
   Status GenProtectedVars();
   Status GenBaseTilingData(std::map<std::string, std::string> &type_name_to_definition);
-  Status GenHeaderCodes(std::string &tiling_data_codes);
+  Status GenHeaderCodesHead();
+  Status GenHeaderCodesTail();
+  Status GenHeaderCodesBody();
+  Status GenHeaderCodesSummaryBody();
   Status GenHeaderInclude();
   Status GenHeaderVarsDef();
-  Status GenTilingData(std::map<std::string, std::string> &tiling_res);
+  Status GenScheduleGroupTilingHead();
+  Status GenScheduleGroupTilingTail();
 
   // -----------------------以下函数生成tilingimpl的基类------------------------
   Status GenGetTiling();
@@ -148,12 +157,23 @@ class TilingCodeGenImpl {
 
   // 由tilingkey获取对应的tilingimpl的指针
   Status GenImplPtr();
+  // 由tilingkey获取对应的性能公式
+  Status GenGetPerf();
+  // 由tilingkey获取对应的日志信息
+  Status GenGetSummary();
 
   // -----------------------生成固定的入口函数---------------------------
   Status GenGetTilingImpl();
   Status GenPostTilingImpl();
   Status GenParseInfo();
   Status GenTilingFuncCallEntrance();
+
+  //该函数用于生成extra tiling的相关参数
+  Status GenOptionParamCode(const ModelInfo &model_info);
+  Status GenExtraTilingFuncImpl(const ModelInfo &model_info);
+  Status GenExtraTilingFuncInvoke(const ModelInfo &model_info);
+
+  Status GenGetBlockNum(const ModelInfo &model_info);
 };
 
 using TilingCodeGenImplPtr = std::shared_ptr<TilingCodeGenImpl>;

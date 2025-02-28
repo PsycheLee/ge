@@ -104,36 +104,6 @@ Status HighPerfTilingCodeGenImpl::GenExtraEvalFunc(const ModelInfo &model_info) 
   return SUCCESS;
 }
 
-Status HighPerfTilingCodeGenImpl::GenExtraTilingData(const ModelInfo &model_info) {
-  ArgsManager args_manager(model_info);
-  for (auto &axes_tiling_data_impl :
-      tiling_data_manager_.GetTilingFuncImpl(model_info.tiling_case_id, TilingDataGenType::GENERAL_TILING_DATA_GEN)) {
-    tiling_func_.AddLine(axes_tiling_data_impl);
-  }
-  ATT_CHK_STATUS_RET(GenExtraTilingFuncImpl(model_info), "Gen extra tiling func failed.");
-  ATT_CHK_STATUS_RET(GenOptionParamCode(model_info), "Gen optional param code failed.");
-  std::string buf_occupy;
-  extra_info_generator_.GenExtraTilingData(args_manager, buf_occupy);
-  tiling_func_.AddLine(buf_occupy);
-  
-  std::string param = config_.tiling_data_type_name + " &tiling_data"
-         + (config_.with_tiling_ctx ? ", gert::TilingContext *context" : "");
-  tiling_func_.AddLine("  void ExtraTilingData(" + param + ") {");
-  tiling_func_.AddLine("    OP_LOGD(OP_NAME, \"Start executing extra tiling for tilingCaseId " +
-                    std::to_string(model_info.tiling_case_id) + ".\");");
-  tiling_func_.AddLine(
-      tiling_data_manager_.GetTilingFuncInvoke(model_info.tiling_case_id, TilingDataGenType::GENERAL_TILING_DATA_GEN));
-  ATT_CHK_STATUS_RET(GenExtraTilingFuncInvoke(model_info), "Gen extra tiling invoke failed.");
-  if (config_.with_tiling_ctx) {
-    tiling_func_.AddLine("    AssignAttAndOutputSize(tiling_data, context);");
-  }
-  tiling_func_.AddLine("    OP_LOGD(OP_NAME, \"Execute extra tiling for tilingCaseId " +
-                         std::to_string(model_info.tiling_case_id) + " successfully.\");");
-  tiling_func_.AddLine("  }");
-  tiling_func_.AddLine("");
-  return SUCCESS;
-}
-
 Status HighPerfTilingCodeGenImpl::GenExtraSummaryInfo(const ArgsManager &args_manager) {
   for (const auto &pair : args_manager.GetObjectFunc()) {
     auto iter = g_pipetype_name_map.find(pair.first);
@@ -174,48 +144,6 @@ Status HighPerfTilingCodeGenImpl::GenPipeTypeObj(const ModelInfo &model_info) {
     tiling_func_.AddLine("    return " + Str(pair.second) + ";");
     tiling_func_.AddLine("  }");
     tiling_func_.AddLine("");
-  }
-  return SUCCESS;
-}
-
-Status HighPerfTilingCodeGenImpl::GenOptionParamCode(const ModelInfo &model_info) {
-  std::string func_call_code;
-  std::string func_define_code;
-  std::set<std::string> var_names;
-  for (const auto &line :
-       tiling_data_manager_.GetTilingFuncImpl(model_info.tiling_case_id, TilingDataGenType::MEMORY_TILING_DATA_GEN)) {
-    tiling_func_.AddLine(line);
-  }
-  tiling_func_.AddLine("  void ComputeOptionParam(" + config_.tiling_data_type_name + " &tiling_data) {");
-  tiling_func_.AddLine(tiling_data_manager_.GetTilingFuncInvoke(model_info.tiling_case_id, TilingDataGenType::MEMORY_TILING_DATA_GEN));
-  tiling_func_.AddLine("  }");
-  return SUCCESS;
-}
-
-Status HighPerfTilingCodeGenImpl::GenExtraTilingFuncInvoke(const ModelInfo &model_info) {
-  tiling_func_.AddLine("    ComputeOptionParam(tiling_data);");
-#ifdef API_TILING_GEN
-  if (config_.with_tiling_ctx) {
-    for (auto api_func : ApiTilingMgr::Instance().GetApiTilingFunc(model_info.tiling_case_id)) {
-      tiling_func_.AddLine("\t" + api_func.first + ";");
-    }
-  }
-#endif
-  tiling_func_.AddLine(tiling_data_manager_.GetTilingFuncInvoke(model_info.tiling_case_id, TilingDataGenType::AXES_TILING_DATA_GEN));
-  return SUCCESS;
-}
-
-Status HighPerfTilingCodeGenImpl::GenExtraTilingFuncImpl(const ModelInfo &model_info) {
-#ifdef API_TILING_GEN
-  if (config_.with_tiling_ctx) {
-    for (auto api_func : ApiTilingMgr::Instance().GetApiTilingFunc(model_info.tiling_case_id)) {
-      tiling_func_.AddLine(api_func.second);
-    }
-  }
-#endif
-  for (auto &axes_tiling_data_impl :
-        tiling_data_manager_.GetTilingFuncImpl(model_info.tiling_case_id, TilingDataGenType::AXES_TILING_DATA_GEN)) {
-    tiling_func_.AddLine(axes_tiling_data_impl);
   }
   return SUCCESS;
 }
@@ -271,6 +199,88 @@ Status HighPerfTilingCodeGenImpl::GenGetDtTiling() {
   tiling_func_.AddLine("  return tilingCaseImplPtr->GetDtTiling(input_features, output_tilings);");
   tiling_func_.AddLine("}");
   tiling_func_.AddLine("");
+  return SUCCESS;
+}
+
+Status HighPerfTilingCodeGenImpl::ObtainInnerParams(std::map<std::string, std::set<std::string>> &hardware_map, std::map<size_t, std::map<size_t, std::pair<std::string, std::string>>> &namespace_map) {
+  std::string obj_name;
+  for (const auto &model_info : tiling_model_info_) {
+    obj_name = model_info.schedule_group_ident.GetItemPrefix();
+    namespace_map[model_info.schedule_group_ident.impl_graph_id_][model_info.schedule_group_ident.group_id_]
+      = std::make_pair(model_info.schedule_group_ident.GetGroupPrefix(), obj_name);
+    ArgsManager args_manager(model_info);
+    if (!args_manager.Process(false)) {
+      ATTLOGE(FAILED, "Args manager process failed.");
+      return FAILED;
+    }
+    for (const auto &hardware : args_manager.GetTotalHardwareCons()) {
+      hardware_map[obj_name].insert(BaseTypeUtils::DumpHardware(hardware.first));
+    }
+  }
+  return SUCCESS;
+}
+
+Status HighPerfTilingCodeGenImpl::GenSetSummary(const std::map<size_t, std::map<size_t, std::pair<std::string, std::string>>> &namespace_map) {
+  int32_t idx = 0;
+  std::string check_cond;
+  tiling_func_.AddLine("  if (IsEqual(best_pref, -1)) {");
+  tiling_func_.AddLine("    OP_LOGE(OP_NAME, \"GetTiling Failed.\");");
+  tiling_func_.AddLine("  }");
+  tiling_func_.AddLine("  OP_LOGD(OP_NAME, \"Among all schedule results, %lu is the best choice.\", tiling_data.get_tiling_key());");
+  for (const auto &graph_info : namespace_map) {
+    check_cond = "tiling_data.get_tiling_key() == " + std::to_string(graph_info.first);
+    if (idx == 0) {
+      tiling_func_.AddLine("  if (" + check_cond + ") {");
+    } else {
+      tiling_func_.AddLine("  } else if (" + check_cond + ") {");
+    }
+    for (const auto &group_info : graph_info.second) {
+      tiling_func_.AddLine("    OP_LOGD(OP_NAME, \"Group " + std::to_string(group_info.first) + "\");");
+      tiling_func_.AddLine("    " + group_info.second.first + "::GetSummary(" + group_info.second.second + "_tiling_data);");
+    }
+    ++idx;
+  }
+  tiling_func_.AddLine("  }");
+  return SUCCESS;
+}
+
+Status HighPerfTilingCodeGenImpl::GenGetTilingForAll() {
+  std::string cur_block;
+  std::map<std::string, std::set<std::string>> hardware_map;
+  std::map<size_t, std::map<size_t, std::pair<std::string, std::string>>> namespace_map;  
+  ObtainInnerParams(hardware_map, namespace_map);
+  tiling_func_.AddLine("bool GetTiling(" + config_.tiling_data_type_name + " &tiling_data, "
+     + (config_.with_tiling_ctx ? "gert::TilingContext *context, " : "") + "int32_t tilingCaseId) {");
+  tiling_func_.AddLine("  double cur_perf;");
+  tiling_func_.AddLine("  double best_pref = -1;");
+  for (const auto &graph_info : namespace_map) {
+    std::string check_cond;
+    std::string cal_perf;
+    std::string block_num;
+    for (const auto &group_info : graph_info.second) {
+      tiling_func_.AddLine("  auto &" + group_info.second.second
+        + "_tiling_data = tiling_data." + group_info.second.second + "_tiling_data;");
+      for (const auto &hardware_name : hardware_map[group_info.second.second]) {
+        tiling_func_.AddLine("  " + group_info.second.second + "_tiling_data.set_" + hardware_name + "(tiling_data.get_" + hardware_name + "());");
+      }
+      check_cond += (check_cond.size() > 0 ? " && " : "") + group_info.second.first + "::GetTiling(" + group_info.second.second
+           + "_tiling_data, " + (config_.with_tiling_ctx ? "context, " : "") + "tilingCaseId)"; 
+      cal_perf += (cal_perf.size() > 0 ? " + " : "") + group_info.second.first + "::GetPerf(" + group_info.second.second + "_tiling_data)";
+      cur_block = group_info.second.second + "_tiling_data.get_block_dim()";
+      block_num = block_num.size() > 0 ? ("Max(" + cur_block + ", " + block_num + ")") : cur_block;
+    }
+    tiling_func_.AddLine("  if (" + check_cond + ") {"); 
+    tiling_func_.AddLine("    cur_perf = " + cal_perf + ";"); 
+    tiling_func_.AddLine("    if (IsEqual(best_pref, -1) || cur_perf < best_pref) {");
+    tiling_func_.AddLine("      best_pref = cur_perf;");
+    tiling_func_.AddLine("      tiling_data.set_block_dim(" + block_num + ");");
+    tiling_func_.AddLine("      tiling_data.set_tiling_key(" + std::to_string(graph_info.first) + ");");
+    tiling_func_.AddLine("    }");
+    tiling_func_.AddLine("  }"); 
+  }
+  ATT_CHK_STATUS_RET(GenSetSummary(namespace_map), "Gen SetSummary failed.");
+  tiling_func_.AddLine("  return true;");
+  tiling_func_.AddLine("}");
   return SUCCESS;
 }
 }  // namespace att

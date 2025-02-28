@@ -609,10 +609,15 @@ std::string TilingDataGenerator::GetTilingFuncInvoke(const uint32_t tiling_key,
 
 Status TilingDataGenerator::Init() {
   // generate axes tiling data, such as loop num, tail size, tail block args.
+  if (inited_) {
+    ATTLOGI("Tiling data has been inited.");
+    return SUCCESS;
+  }
   for (const auto &model_info : model_info_list_) {
     ATT_CHK_STATUS_RET(GenTilingData(model_info), "Generate tiling data failed, tiling_key[%u].",
                        model_info.tiling_case_id);
   }
+  inited_ = true;
   return SUCCESS;
 }
 

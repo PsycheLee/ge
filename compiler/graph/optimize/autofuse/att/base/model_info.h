@@ -89,6 +89,17 @@ struct GraphInputInfo {
   std::map<uint32_t, InputTensor> input_atts; // graph的输入tensor信息 key:index
 };
 
+struct ScheduleGroupIdent {
+  size_t impl_graph_id_{0L}; // ImplGraph的ID
+  size_t group_id_{0L}; // ScheduleGroup的ID
+  std::string GetGroupPrefix() const {
+    return "ScheduleResult" + std::to_string(impl_graph_id_) + "G" + std::to_string(group_id_);
+  }
+  std::string GetItemPrefix() const {
+    return "schedule_result" + std::to_string(impl_graph_id_) + "_g" + std::to_string(group_id_);
+  }
+};
+
 struct ModelInfo {
   uint32_t tiling_case_id;
   Expr workspace_size;  // 用于描述workspace占用
@@ -100,6 +111,7 @@ struct ModelInfo {
   std::map<std::string, Expr> container_exprs;
   std::map<std::string, Expr> tensor_exprs;
   GraphInputInfo graph_input_infos; // graph输入信息
+  ScheduleGroupIdent schedule_group_ident; // 标记graph的schedule group信息
   uint32_t output_size;
 };
 

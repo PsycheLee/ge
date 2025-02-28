@@ -210,6 +210,7 @@ using TensorPtr = std::shared_ptr<Tensor>;
 struct NodeInfo {
   std::string name; // ascendc api name, 也是图node name
   std::string node_type; // Data、Store、Workspace、api,根据此type可以从已注册的api接口中获取内部buffer以及api的性能公式
+  std::string node_unit; // node unit信息，用来构造缺省值
   std::string trans_config; // 预留
   std::vector<TensorPtr> inputs; // node 输入tensor
   std::vector<TensorPtr> outputs; // node 输出tensor

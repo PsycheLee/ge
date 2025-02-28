@@ -41,6 +41,29 @@ uint32_t GetDurationLevel(const std::map<std::string, std::string> &options) {
 }
 }
 
+static Status GetModelInfoMap(const std::vector<std::vector<std::vector<ge::AscGraph>>> &all_graphs_lists,
+                              const std::map<std::string, std::string> &options,
+                              std::map<size_t, std::map<size_t, std::vector<ModelInfo>>> &all_model_infos) {
+  for (size_t impl_graph_id = 0UL; impl_graph_id < all_graphs_lists.size(); impl_graph_id++) {
+    if (all_graphs_lists[impl_graph_id].empty() || all_graphs_lists[impl_graph_id][0].empty()) {
+      continue;
+    }
+    auto &schedule_groups = all_model_infos[impl_graph_id];
+    for (size_t schedule_group_id = 0UL; schedule_group_id < all_graphs_lists[impl_graph_id].size();
+         schedule_group_id++) {
+      auto &model_info_list = schedule_groups[schedule_group_id];
+      ATT_CHK_STATUS_RET(
+          GenerateModelInfo(all_graphs_lists[impl_graph_id][schedule_group_id], model_info_list, options),
+          "Get model info failed, impl graph id = %ld, group id = %ld.", impl_graph_id, schedule_group_id);
+      for (auto &model_info : model_info_list) {
+        model_info.schedule_group_ident.impl_graph_id_ = impl_graph_id;
+        model_info.schedule_group_ident.group_id_ = schedule_group_id;
+      }
+    }
+  }
+  return SUCCESS;
+}
+
 static void InitialzeConfig(TilingCodeGenConfig &generator_config, std::map<std::string, std::string> &options) {
     if (options[kGenConfigType] == "AxesReorder") {
       generator_config.type = TilingImplType::AXES_REORDER;
@@ -183,5 +206,52 @@ bool GenTilingImplAutoFuse(const std::string &op_name, const std::vector<ge::Asc
     ATTLOGE(FAILED, "Gen tiling failed, exception:%d", static_cast<int32_t>(e.GetInfo().error_code));
     return false;
   }
+}
+
+bool GenTilingImplAutoFuseV2(const std::string &op_name, const std::vector<ascir::ScheduleResult> &schedule_results, 
+  std::map<std::string, std::string> &options, std::string &tiling_func) {
+  ATTLOGI("Gen tiling for total [%zu] schedules.", schedule_results.size());
+  if (schedule_results.empty()) {
+    ATTLOGE(FAILED, "schedule_results empty.");
+    return false;
+  }
+  std::vector<std::vector<std::vector<ge::AscGraph>>> all_graphs;
+  for (const auto &schedule_result : schedule_results) {
+    std::vector<std::vector<ge::AscGraph>> cur_graph;
+    for (const auto &schedule_group : schedule_result.schedule_groups) {
+      cur_graph.emplace_back(schedule_group.impl_graphs);
+    }
+    all_graphs.emplace_back(cur_graph);
+  }
+  if (all_graphs.size() == 0 || all_graphs[0].size() == 0 || all_graphs[0][0].size() == 0) {
+    ATTLOGE(FAILED, "all_graphs size incorrect.");
+    return false;
+  }
+  if (options.find(kTilingDataTypeName) == options.end()) {
+    std::string graph_name = all_graphs[0][0][0].GetName();
+    options[kTilingDataTypeName] = graph_name + "TilingData";
+  }
+  std::map<size_t, std::map<size_t, std::vector<ModelInfo>>> all_model_infos;
+  ATT_CHK_STATUS_RET(GetModelInfoMap(all_graphs, options, all_model_infos));
+  TilingCodeGenConfig generator_config;
+  if (options[kGenConfigType] == "AxesReorder") {
+    generator_config.type = TilingImplType::AXES_REORDER;
+  } else if (options[kGenConfigType] == "HighPerf") {
+    generator_config.type = TilingImplType::HIGH_PERF;
+  } else {
+    generator_config.type = TilingImplType::UNKNOWN;
+  }
+  generator_config.tiling_data_type_name = options[kTilingDataTypeName];
+  generator_config.gen_tiling_data = false;
+  generator_config.gen_extra_infos = false;
+  std::map<std::string, std::string> tiling_res;
+  TilingCodeGenerator generator;
+  ATT_CHK_STATUS_RET(generator.GenTilingCode(op_name, all_model_infos, generator_config, tiling_res));
+  if (tiling_res.find(kTilingFuncIdentify) == tiling_res.end()) {
+    ATTLOGE(FAILED, "Get tiling func failed.");
+    return false;
+  }
+  tiling_func = tiling_res[kTilingFuncIdentify];
+  return true;
 }
 }  // namespace att

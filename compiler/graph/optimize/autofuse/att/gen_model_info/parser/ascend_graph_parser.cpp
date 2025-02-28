@@ -662,9 +662,20 @@ void AscendGraphParser::UpdateContainer(ContainerPtr &container, const int32_t n
 
 Status AscendGraphParser::ConvertNodeInfos(const ge::AscNodePtr &ge_node, const ScheduleAttr &attrs,
                                            const ge::AscGraph &graph) {
+  static const std::map<ge::ComputeUnit, std::string> unit_map = {
+    {ge::ComputeUnit::kUnitNone, "UnitNone"}, {ge::ComputeUnit::kUnitMTE1, "UnitMTE1"},
+    {ge::ComputeUnit::kUnitMTE2, "UnitMTE2"}, {ge::ComputeUnit::kUnitMTE3, "UnitMTE3"},
+    {ge::ComputeUnit::kUnitScalar, "UnitScalar"},  {ge::ComputeUnit::kUnitVector, "UnitVector"},
+    {ge::ComputeUnit::kUnitCube, "UnitCube"},  {ge::ComputeUnit::kUnitInvalid, "UnitInvalid"},
+  };
   NodeInfo node_info;
   node_info.name = ge_node->GetName();
   node_info.node_type = ge_node->GetType();
+  if (unit_map.find(ge_node->attr.api.unit) == unit_map.end()) {
+    node_info.node_unit = "UnitInvalid";
+  } else {
+    node_info.node_unit = unit_map.at(ge_node->attr.api.unit);
+  }
   node_info.trans_config = "";
 
   int64_t loop_axis = attrs.loop_axis_id;

@@ -25,8 +25,8 @@
 namespace att {
 class HighPerfTilingCodeGenImpl : public TilingCodeGenImpl {
  public:
-  explicit HighPerfTilingCodeGenImpl(const std::string &op_name, const TilingCodeGenConfig &config, const TilingModelInfo &model_infos)
-      : TilingCodeGenImpl(op_name, config, model_infos) {}
+  explicit HighPerfTilingCodeGenImpl(const std::string &op_name, const TilingCodeGenConfig &config, const TilingModelInfo &model_infos, const bool is_uniq_group)
+      : TilingCodeGenImpl(op_name, config, model_infos, is_uniq_group) {}
 
  protected:
   Status GenExternFuncDef() override;
@@ -36,20 +36,19 @@ class HighPerfTilingCodeGenImpl : public TilingCodeGenImpl {
   Status GenSolverTiling(const ModelInfo &model_info) override;
   Status GenDoTiling(const ModelInfo &model_info) override;
   Status GenExtraEvalFunc(const ModelInfo &model_info) override;
-  Status GenExtraTilingData(const ModelInfo &model_info) override;
   Status GenExtraSummaryInfo(const ArgsManager &args_manager) override;
   Status GenGetTilingKey() override;
+  Status GenGetTilingForAll() override;
  private:
   // -----------------------以下函数生成评估函数---------------------------
   Status GenPipeTypeObj(const ModelInfo &model_info);
 
-  //该函数用于生成extra tiling的相关参数
-  Status GenOptionParamCode(const ModelInfo &model_info);
-  Status GenExtraTilingFuncImpl(const ModelInfo &model_info);
-  Status GenExtraTilingFuncInvoke(const ModelInfo &model_info);
-
   Status GenDoDtTiling(const ModelInfo &model_info);
   Status GenGetDtTiling();
+  
+  Status ObtainInnerParams(std::map<std::string, std::set<std::string>> &hardware_map, 
+    std::map<size_t, std::map<size_t, std::pair<std::string, std::string>>> &namespace_map);
+  Status GenSetSummary(const std::map<size_t, std::map<size_t, std::pair<std::string, std::string>>> &namespace_map);
 };
 }  // namespace att
 #endif

@@ -253,7 +253,7 @@ inline std::string GenVarVal() {
   general_solver += "            vars[i] = varval[i];\n";
   general_solver += "        }\n";
   general_solver += "    }\n";
-  general_solver += "    void CopyVarVal(VarVal* from_var) {\n";
+  general_solver += "    inline void CopyVarVal(VarVal* from_var) {\n";
   general_solver += "        SetVarVal(from_var->obj, from_var->cons, from_var->vars);\n";
   general_solver += "    }\n";
   general_solver += "    int32_t var_num{0};\n";
@@ -608,7 +608,7 @@ inline std::string GenAddVarVal() {
   general_solver += "{\n";
   general_solver += "    uint64_t rec_num = solution_num_;\n";
   general_solver += "    if (rec_num > MAX_SOLUTION) {\n";
-  general_solver += "        OP_LOGE(OP_NAME, \"Too much solutions.\");\n";
+  general_solver += "        OP_LOGW(OP_NAME, \"Too much solutions.\");\n";
   general_solver += "        return false;\n";
   general_solver += "    }\n";
   general_solver += "    uint32_t cnt_num = 0;\n";
@@ -699,7 +699,7 @@ inline std::string GenGetDescent() {
   general_solver += "inline UpdateDirection GeneralSolver<SpecificCase>::GetDescent(uint64_t *vars, int32_t idx, FuncInfo func_info)\n";
   general_solver += "{\n";
   general_solver += "    if ((idx < 0) || (idx >= var_info_->var_num)) {\n";
-  general_solver += "        OP_LOGE(OP_NAME, \"idx = %d, var_info_->var_num = %d, idx illegal.\", idx, var_info_->var_num);\n";
+  general_solver += "        OP_LOGW(OP_NAME, \"idx = %d, var_info_->var_num = %d, idx illegal.\", idx, var_info_->var_num);\n";
   general_solver += "        return UpdateDirection::NONE;\n";
   general_solver += "    }\n";
   general_solver += "    static_cast<SpecificCase*>(this)->UpdateLeqs(vars, -1, cons_info_->weight);\n";
@@ -862,6 +862,7 @@ inline std::string GenInitialize() {
   general_solver += "template <typename SpecificCase>\n";
   general_solver += "inline void GeneralSolver<SpecificCase>::Initialize(int32_t iter)\n";
   general_solver += "{\n";
+  general_solver += "    ResetMomentum();\n";
   general_solver += "    var_info_->chosen_var_idx = -1;\n";
   general_solver += "    static_cast<SpecificCase*>(this)->UpdateLeqs(var_info_->cur_vars, -1, cons_info_->leqs);\n";
   general_solver += "    is_feasible_ = CheckValid();\n";
@@ -930,7 +931,7 @@ inline std::string GenGetCoarseLoc() {
   general_solver += "\n";
   general_solver += "    int32_t idx = update_info.idx;\n";
   general_solver += "    if ((idx < 0) || (idx >= var_info_->var_num)) {\n";
-  general_solver += "        OP_LOGE(OP_NAME, \"idx = %d, var_info_->var_num = %d, idx illegal.\", idx, var_info_->var_num);\n";
+  general_solver += "        OP_LOGW(OP_NAME, \"idx = %d, var_info_->var_num = %d, idx illegal.\", idx, var_info_->var_num);\n";
   general_solver += "        return false;\n";
   general_solver += "    }\n";
   general_solver += "    uint64_t thres = update_info.thres;\n";
@@ -979,7 +980,7 @@ inline std::string GenGetFineLoc() {
   general_solver += "\n";
   general_solver += "    int32_t idx = update_info.idx;\n";
   general_solver += "    if ((idx < 0) || (idx >= var_info_->var_num)) {\n";
-  general_solver += "        OP_LOGE(OP_NAME, \"idx = %d, var_info_->var_num = %d, idx illegal.\", idx, var_info_->var_num);\n";
+  general_solver += "        OP_LOGW(OP_NAME, \"idx = %d, var_info_->var_num = %d, idx illegal.\", idx, var_info_->var_num);\n";
   general_solver += "        return false;\n";
   general_solver += "    }\n";
   general_solver += "    UpdateDirection update_direction = update_info.update_direction;\n";
@@ -1051,7 +1052,7 @@ inline std::string GenGetPeerLoc() {
   general_solver += "    Locality rec_locality;\n";
   general_solver += "    int32_t idx = update_info.idx;\n";
   general_solver += "    if ((idx < 0) || (idx >= var_info_->var_num)) {\n";
-  general_solver += "        OP_LOGE(OP_NAME, \"idx = %d, var_info_->var_num = %d, idx illegal.\", idx, var_info_->var_num);\n";
+  general_solver += "        OP_LOGW(OP_NAME, \"idx = %d, var_info_->var_num = %d, idx illegal.\", idx, var_info_->var_num);\n";
   general_solver += "        return false;\n";
   general_solver += "    }\n";
   general_solver += "    uint64_t rec_value = var_info_->cur_vars[idx];\n";
@@ -1381,7 +1382,7 @@ inline std::string GenSearchLoc() {
   general_solver += "    TunePriority rec_priority{TunePriority::REFUSE};\n";
   general_solver += "    int32_t idx = update_info.idx;\n";
   general_solver += "    if ((idx < 0) || (idx >= var_info_->var_num)) {\n";
-  general_solver += "        OP_LOGE(OP_NAME, \"idx = %d, var_info_->var_num = %d, idx illegal.\", idx, var_info_->var_num);\n";
+  general_solver += "        OP_LOGW(OP_NAME, \"idx = %d, var_info_->var_num = %d, idx illegal.\", idx, var_info_->var_num);\n";
   general_solver += "        return false;\n";
   general_solver += "    }\n";
   general_solver += "    uint64_t thres = update_info.thres;\n";
@@ -1427,7 +1428,7 @@ inline std::string GenGetHarmlessLoc() {
   general_solver += "    TunePriority rec_priority;\n";
   general_solver += "    int32_t idx = update_info.idx;\n";
   general_solver += "    if ((idx < 0) || (idx >= var_info_->var_num)) {\n";
-  general_solver += "        OP_LOGE(OP_NAME, \"idx = %d, var_info_->var_num = %d, idx illegal.\", idx, var_info_->var_num);\n";
+  general_solver += "        OP_LOGW(OP_NAME, \"idx = %d, var_info_->var_num = %d, idx illegal.\", idx, var_info_->var_num);\n";
   general_solver += "        return false;\n";
   general_solver += "    }\n";
   general_solver += "    uint64_t thres = update_info.thres;\n";
@@ -1471,7 +1472,7 @@ inline std::string GenGetDilatedLoc() {
   general_solver += "{\n";
   general_solver += "    int32_t idx = update_info.idx;\n";
   general_solver += "    if ((idx < 0) || (idx >= var_info_->var_num)) {\n";
-  general_solver += "        OP_LOGE(OP_NAME, \"idx = %d, var_info_->var_num = %d, idx illegal.\", idx, var_info_->var_num);\n";
+  general_solver += "        OP_LOGW(OP_NAME, \"idx = %d, var_info_->var_num = %d, idx illegal.\", idx, var_info_->var_num);\n";
   general_solver += "        return false;\n";
   general_solver += "    }\n";
   general_solver += "    uint64_t update_value;\n";
@@ -1566,7 +1567,7 @@ inline std::string GenTuneLoc() {
   general_solver += "        uint64_t update_value;\n";
   general_solver += "        int32_t idx = update_info.idx;\n";
   general_solver += "        if ((idx < 0) || (idx >= var_info_->var_num)) {\n";
-  general_solver += "            OP_LOGE(OP_NAME, \"idx = %d, var_info_->var_num = %d, idx illegal.\", idx, var_info_->var_num);\n";
+  general_solver += "            OP_LOGW(OP_NAME, \"idx = %d, var_info_->var_num = %d, idx illegal.\", idx, var_info_->var_num);\n";
   general_solver += "            return false;\n";
   general_solver += "        }\n";
   general_solver += "        UpdateDirection update_direction = update_info.update_direction;\n";

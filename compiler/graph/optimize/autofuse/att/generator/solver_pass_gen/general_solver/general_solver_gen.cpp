@@ -19,7 +19,7 @@
 namespace att {
 std::string GetSmoothString(std::string str) {
   std::string ret;
-  std::string target = "ceiling";
+  std::string target = "Ceiling";
   size_t pos = 0;
   while ((pos = str.find(target)) != std::string::npos) {
     ret += str.substr(0, pos);

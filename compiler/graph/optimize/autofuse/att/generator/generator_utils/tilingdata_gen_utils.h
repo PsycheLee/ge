@@ -46,6 +46,15 @@ class TilingDataGenUtils {
       }
     }
   }
+  template <typename Container>
+  static void WriteTilingDataStruct(CodePrinter &printer, std::set<std::string> &tiling_data_vars,
+                const std::string &var_type, const Container &var_name) {
+    const auto iter = tiling_data_vars.find(var_name);
+    if (iter == tiling_data_vars.end()) {
+      AddStructElementDefinition(printer, var_type, var_name);
+      tiling_data_vars.insert(var_name);
+    }
+  }
   static void AddElementDefinition(CodePrinter &printer,
     const std::string &type_name, const std::string &var_name);
   static void AddStructElementDefinition(CodePrinter &printer, const std::string &type_name,

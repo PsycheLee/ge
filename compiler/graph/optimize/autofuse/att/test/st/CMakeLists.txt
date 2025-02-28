@@ -33,6 +33,7 @@ testcase/add_layer_norm/test_add_layer_norm.cpp
 testcase/decision_tree/samples/*.cpp
 testcase/decision_tree/graphs/fa/*.cpp
 testcase/decision_tree/*.cpp
+testcase/add_layer_norm/add_layer_norm.cpp
 #testcase/e2e_st_test/*.cpp
 #testcase/check_input/*.cpp
 #testcase/add_layer_norm/*.cpp
