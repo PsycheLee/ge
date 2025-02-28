@@ -157,9 +157,9 @@ using ActiveMemorys = std::vector<ActiveMemoryBlock>;
 struct PageRecord {
   std::string ToString() const {
     std::stringstream ss;
-    ss << "map_va: 0x" << std::hex << reinterpret_cast<uintptr_t>(map_va)
+    ss << "map_va: " << static_cast<const void *>(map_va)
        << ", head_offset: " << std::dec << head_offset << ", using_size: " << using_size
-       << ", malloc_addr: 0x" << std::hex << reinterpret_cast<uintptr_t>(malloc_addr)
+       << ", malloc_addr: " << static_cast<const void *>(malloc_addr)
        << ", malloc_size: " << std::dec << malloc_size;
     return ss.str();
   }
@@ -193,8 +193,8 @@ struct PhysicalMemoryInfo {
 class PhysicalMemoryAllocator {
  public:
   explicit PhysicalMemoryAllocator(uint32_t device_id, rtMemType_t memory_type = RT_MEMORY_HBM)
-      : device_id_(device_id), memory_type_(memory_type), ref_count_(0U),
-        physical_memory_size_(0U) {}
+      : device_id_(device_id), memory_type_(memory_type), ref_count_(0U), page_size_(kLargePageSize),
+        physical_memory_size_(0U), log_level_(DLOG_ERROR), prop_() {}
   Status Initialize(size_t page_size, size_t max_page_count);
   Status Finalize(uint8_t *const va, size_t size);
   Status MallocPhysical(const std::string &purpose, size_t &pa_index, void *const va, bool reuse);
@@ -204,8 +204,8 @@ class PhysicalMemoryAllocator {
   Status ReserveMemAddress(void **va, size_t size) const;
   Status ReleaseMemAddress(void *const va, size_t size);
   // for va pa check
-  Status AddPageRecord(const size_t pa_index, const PageRecord &malloced_va);
-  void DelPageRecord(const size_t pa_index, const PageRecord &malloced_va);
+  Status AddPageRecord(const size_t pa_index, const PageRecord &page_record);
+  void DelPageRecord(const size_t pa_index, const PageRecord &page_record);
 
  private:
   uint32_t device_id_;
@@ -436,7 +436,7 @@ class FixedBaseExpandableAllocator : public Allocator {
   explicit FixedBaseExpandableAllocator(const uint32_t device_id, const rtMemType_t memory_type = RT_MEMORY_HBM)
       : ex_active_allocator_(device_id, memory_type) {}
 
-  ~FixedBaseExpandableAllocator() = default;
+  ~FixedBaseExpandableAllocator() override = default;
 
   // forbidden copy
   FixedBaseExpandableAllocator(const FixedBaseExpandableAllocator &) = delete;

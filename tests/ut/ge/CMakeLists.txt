@@ -912,6 +912,7 @@ set(HELPER_RUNTIME_SRC_FILES
         "${AIR_CODE_DIR}/runtime/heterogeneous/executor/sched_task_info.cc"
         "${AIR_CODE_DIR}/runtime/heterogeneous/executor/npu_sched_model_loader.cc"
         "${AIR_CODE_DIR}/runtime/heterogeneous/executor/npu_sched_model_configurator.cc"
+        "${AIR_CODE_DIR}/runtime/heterogeneous/executor/npu_sched_model.cc"
         "${AIR_CODE_DIR}/runtime/heterogeneous/executor/proxy_dynamic_model_executor.cc"
         "${AIR_CODE_DIR}/runtime/heterogeneous/executor/engine_daemon.cc"
         "${AIR_CODE_DIR}/runtime/heterogeneous/executor/engine_thread.cc"
@@ -1452,6 +1453,7 @@ SET(HELPER_RUNTIME_TEST_FILES
         runtime/heterogeneous/executor/dynamic_model_executor_unittest.cc
         runtime/heterogeneous/executor/server_model_executor_unittest.cc
         runtime/heterogeneous/executor/cpu_tasks_unittest.cc
+        runtime/heterogeneous/executor/npu_sched_model_unittest.cc
         runtime/heterogeneous/executor/engine_thread_unittest.cc
         runtime/heterogeneous/executor/engine_daemon_unittest.cc
         runtime/heterogeneous/executor/event_handler_unittest.cc

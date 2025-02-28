@@ -245,10 +245,11 @@ class TransferCacheJob:
 
 
 class TransferAsyncThread(Thread):
-    def __init__(self, transfer_job: TransferCacheJob):
+    def __init__(self, transfer_job: TransferCacheJob, default_err_code=LLMStatusCode.LLM_TIMEOUT):
         super().__init__()
         self._transfer_job = transfer_job
         self._rets = []
+        self._default_err_code = default_err_code
 
     def run(self):
         self._transfer_job.transfer_layers()
@@ -256,13 +257,13 @@ class TransferAsyncThread(Thread):
     def get_results(self, timeout) -> List[LLMStatusCode]:
         self.join(timeout)
         if self.is_alive():
-            return [LLMStatusCode.LLM_TIMEOUT] * self._transfer_job.num_transfer_configs()
+            return [self._default_err_code] * self._transfer_job.num_transfer_configs()
         return self._transfer_job.get_results()
 
     def get(self, timeout) -> LLMStatusCode:
         self.join(timeout)
         if self.is_alive():
-            return LLMStatusCode.LLM_TIMEOUT
+            return self._default_err_code
         rets = self._transfer_job.get_results()
         for ret in rets:
             if ret != LLMStatusCode.LLM_SUCCESS and ret is not None:
@@ -278,7 +279,8 @@ def _check_block_indices(arg_name, arg_value):
 
 def transfer_cache_async(params: TransferCacheParameters,
                          layer_synchronizer: LayerSynchronizer,
-                         transfer_cache_func) -> CacheTask:
+                         transfer_cache_func,
+                         default_error_code=LLMStatusCode.LLM_TIMEOUT) -> CacheTask:
     _check_block_indices("dst_block_indices", params.dst_block_indices)
     _check_block_indices("src_block_indices", params.src_block_indices)
     if params.dst_block_memory_size is not None:
@@ -301,7 +303,7 @@ def transfer_cache_async(params: TransferCacheParameters,
                    params.dst_block_memory_size)
     transfer_job = TransferCacheJob(params, layer_synchronizer, transfer_cache_func)
     transfer_job.init()
-    transfer_thread = TransferAsyncThread(transfer_job)
+    transfer_thread = TransferAsyncThread(transfer_job, default_error_code)
     transfer_thread.start()
     log.info('[transfer_cache_async] async task start')
     cache_task = CacheTask(transfer_thread)

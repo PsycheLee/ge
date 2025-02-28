@@ -80,18 +80,19 @@ KernelBox GetKernelBox(const ge::OutDataAnchorPtr &dst);
 LoopVar Scalar(std::string face, ge::DataType dtype);
 LoopVar Broadcast(const LoopVar &op, std::vector<BroadcastOp::DimKind> status);
 LoopVar Broadcast(const LoopVar &op, std::vector<Expression> src, std::vector<Expression> dst);
+LoopVar Cast(const LoopVar &x, ge::DataType data_type);
 
 MAKE_POINTWISE_INST2(Add);
 MAKE_POINTWISE_INST2(Div);
 MAKE_POINTWISE_INST2(Mul);
 MAKE_POINTWISE_INST2(LogicalAnd);
 MAKE_POINTWISE_INST2(LogicalOr);
-MAKE_POINTWISE_INST2(LessEqual);
+MAKE_POINTWISE_INST2(Le);
 MAKE_POINTWISE_INST2(Sub);
 MAKE_POINTWISE_INST2(TrueDiv);
-MAKE_POINTWISE_INST2(EQ);
-MAKE_POINTWISE_INST2(NE);
-MAKE_POINTWISE_INST2(GT);
+MAKE_POINTWISE_INST2(Eq);
+MAKE_POINTWISE_INST2(Ne);
+MAKE_POINTWISE_INST2(Gt);
 MAKE_POINTWISE_INST2(Maximum);
 MAKE_POINTWISE_INST2(Minimum);
 

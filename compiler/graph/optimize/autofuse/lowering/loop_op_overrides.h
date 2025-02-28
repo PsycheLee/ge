@@ -51,15 +51,16 @@ class OpOverrides {
   virtual CseVar Where(const CseVar &x1, const CseVar &x2, const CseVar &x3) = 0;
   virtual CseVar LogicalAnd(const CseVar &x1, const CseVar &x2) = 0;
   virtual CseVar LogicalOr(const CseVar &x1, const CseVar &x2) = 0;
-  virtual CseVar LessEqual(const CseVar &x1, const CseVar &x2) = 0;
+  virtual CseVar Le(const CseVar &x1, const CseVar &x2) = 0;
   virtual CseVar TrueDiv(const CseVar &x1, const CseVar &x2) = 0;
-  virtual CseVar EQ(const CseVar &x1, const CseVar &x2) = 0;
-  virtual CseVar NE(const CseVar &x1, const CseVar &x2) = 0;
-  virtual CseVar GT(const CseVar &x1, const CseVar &x2) = 0;
+  virtual CseVar Eq(const CseVar &x1, const CseVar &x2) = 0;
+  virtual CseVar Ne(const CseVar &x1, const CseVar &x2) = 0;
+  virtual CseVar Gt(const CseVar &x1, const CseVar &x2) = 0;
   virtual CseVar Maximum(const CseVar &x1, const CseVar &x2) = 0;
   virtual CseVar Minimum(const CseVar &x1, const CseVar &x2) = 0;
   virtual CseVar Relu(const CseVar &x) = 0;
   virtual CseVar Tanh(const CseVar &x) = 0;
+  virtual CseVar Cast(const CseVar &x, ge::DataType dst_type) = 0;
 
   // 不同的后端可能实现不同的Cse能力，因此需要从OpOverrides中获取Cse后的Kernel输入与输出
   virtual std::vector<const ge::OutDataAnchor *> GetInputs() const = 0;

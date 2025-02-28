@@ -49,12 +49,12 @@ bool PneExecutorClient::SupportSyncVarManager() {
   return true;
 }
 
-Status PneExecutorClient::GrantQueuesForProcess(int32_t queue_owner_pid,
+Status PneExecutorClient::GrantQueuesForProcess(int32_t use_queue_pid, int32_t use_queue_process_device_type,
                                                 const deployer::ExecutorRequest_ModelQueuesAttrs &model_queues_attrs) {
   std::vector<DeployQueueAttr> queue_attrs;
   bool need_bind_host_pid = false;
   for (const auto &input_queue : model_queues_attrs.input_queues_attrs()) {
-    if (context_.device_type == input_queue.device_type() && input_queue.queue_id() != UINT32_MAX) {
+    if (use_queue_process_device_type == input_queue.device_type() && input_queue.queue_id() != UINT32_MAX) {
       DeployQueueAttr queue_attr = {};
       queue_attr.queue_id = input_queue.queue_id();
       queue_attr.device_type = input_queue.device_type();
@@ -62,13 +62,14 @@ Status PneExecutorClient::GrantQueuesForProcess(int32_t queue_owner_pid,
       queue_attrs.emplace_back(queue_attr);
     }
 
-    if ((context_.device_type == CPU) && (input_queue.device_type() != static_cast<int32_t>(CPU))) {
+    if ((use_queue_process_device_type == static_cast<int32_t>(CPU)) &&
+        (use_queue_process_device_type != input_queue.device_type())) {
       need_bind_host_pid = true;
     }
   }
 
   for (const auto &output_queue : model_queues_attrs.output_queues_attrs()) {
-    if (context_.device_type == output_queue.device_type() && output_queue.queue_id() != UINT32_MAX) {
+    if (use_queue_process_device_type == output_queue.device_type() && output_queue.queue_id() != UINT32_MAX) {
       DeployQueueAttr queue_attr = {};
       queue_attr.queue_id = output_queue.queue_id();
       queue_attr.device_type = output_queue.device_type();
@@ -76,13 +77,14 @@ Status PneExecutorClient::GrantQueuesForProcess(int32_t queue_owner_pid,
       queue_attrs.emplace_back(queue_attr);
     }
 
-    if ((context_.device_type == CPU) && (output_queue.device_type() != static_cast<int32_t>(CPU))) {
+    if ((use_queue_process_device_type == static_cast<int32_t>(CPU)) &&
+        (use_queue_process_device_type != output_queue.device_type())) {
       need_bind_host_pid = true;
     }
   }
-  GE_CHK_STATUS_RET(DoGrantQueues(queue_owner_pid, queue_attrs), "Failed to grant queues, pid = %d.", queue_owner_pid);
+  GE_CHK_STATUS_RET(DoGrantQueues(use_queue_pid, queue_attrs), "Failed to grant queues, pid = %d.", use_queue_pid);
   if (need_bind_host_pid) {
-    GE_CHK_STATUS_RET(DoBindHostPid(queue_owner_pid), "Failed to bind host pid[%d].", queue_owner_pid);
+    GE_CHK_STATUS_RET(DoBindHostPid(use_queue_pid), "Failed to bind host pid[%d].", use_queue_pid);
   }
   return SUCCESS;
 }

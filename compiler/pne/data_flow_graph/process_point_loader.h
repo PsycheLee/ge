@@ -80,6 +80,8 @@ class ProcessPointLoader {
                                   const std::string &priority_name);
   static Status SetEschedPriorities(const ComputeGraphPtr &graph, const OpDescPtr &op_desc);
 
+  static Status FixGraphOutputNode(const ComputeGraphPtr &graph);
+
   static void LoadCompileResultFromCache(const CacheCompileResult &cache_compile_result,
                                          FunctionCompile::CompileResult &result);
 

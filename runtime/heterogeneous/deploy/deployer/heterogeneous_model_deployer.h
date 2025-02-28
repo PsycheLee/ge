@@ -33,7 +33,7 @@ class HeterogeneousModelDeployer {
   static Status LoadLocalModel(DeployContext &deploy_context, uint32_t root_model_id);
   static Status LoadRemoteModel(int32_t node_id, uint32_t root_model_id);
   static Status DoUndeployModel(int32_t node_id, uint32_t root_model_id);
-  static void BuildModelEschedPriority(const FlowModelPtr &flow_model, DeployPlan &deploy_plan);
+  static void BuildModelAttrs(const FlowModelPtr &flow_model, DeployPlan &deploy_plan);
   static Status RefreshDeployPlan(DeployPlan &deploy_plan);
 };
 }  // namespace ge

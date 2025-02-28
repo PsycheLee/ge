@@ -58,6 +58,15 @@ target_link_libraries(intf_pub_cxx17 INTERFACE
         $<BUILD_INTERFACE:intf_pub_base>
 )
 
+# intf_pub c++14
+add_library(intf_pub_cxx14 INTERFACE)
+target_compile_options(intf_pub_cxx14 INTERFACE
+        $<$<COMPILE_LANGUAGE:CXX>:-std=c++14>
+)
+target_link_libraries(intf_pub_cxx14 INTERFACE
+        $<BUILD_INTERFACE:intf_pub_base>
+)
+
 # ccache
 find_program(CCACHE_FOUND ccache)
 if (CCACHE_FOUND)

@@ -16,6 +16,7 @@
 #include <string>
 #include <unordered_map>
 
+#include "ge/ge_api_types.h"
 #include "framework/common/debug/ge_log.h"
 #include "graph/node.h"
 #include "runtime/mem.h"

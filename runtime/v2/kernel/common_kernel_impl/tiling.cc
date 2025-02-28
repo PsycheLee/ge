@@ -271,11 +271,11 @@ REGISTER_KERNEL(Tiling)
 
 ge::graphStatus ApplyTilingCache(KernelContext *context, const TilingCacheValue &buffer) {
   const auto tiling_context = reinterpret_cast<gert::TilingContext *>(context);
-  tiling_context->SetBlockDim(buffer.block_dim);
-  tiling_context->SetLocalMemorySize(buffer.local_mem_size);
-  tiling_context->SetTilingKey(buffer.tiling_key);
-  tiling_context->SetNeedAtomic(buffer.atomic_clean_flag);
-  tiling_context->SetTilingCond(buffer.tiling_cond);
+  GE_ASSERT_SUCCESS(tiling_context->SetBlockDim(buffer.block_dim));
+  GE_ASSERT_SUCCESS(tiling_context->SetLocalMemorySize(buffer.local_mem_size));
+  GE_ASSERT_SUCCESS(tiling_context->SetTilingKey(buffer.tiling_key));
+  GE_ASSERT_SUCCESS(tiling_context->SetNeedAtomic(buffer.atomic_clean_flag));
+  GE_ASSERT_SUCCESS(tiling_context->SetTilingCond(buffer.tiling_cond));
 
   // 应用缓存时, tiling_context中的workspace_sizes_num为0, 此处使用GetWorkspaceSizes接口更好
   const auto cached_workspace_sizes =

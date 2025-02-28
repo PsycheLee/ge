@@ -1532,4 +1532,36 @@ TEST_F(GeApiTest, RunGraphAsync_RunCustomPass_AfterInferShape_Success) {
   EXPECT_EQ(graph.GetAllNodes().size(), 4UL);
   runtime_stub.GetSlogStub().Clear();
 }
+
+TEST_F(GeApiTest, RunGraph_GraphMaxParallelModelNum_Success) {
+  GeTensorDesc desc(GeShape({1, 1, 1, 1}), FORMAT_NCHW, DT_FLOAT);
+  std::vector<float32_t> value(1, 1);
+  GeTensorPtr data_tensor1 = make_shared<GeTensor>(desc, (uint8_t *)value.data(), sizeof(float32_t));
+  auto const1 = OP_CFG(CONSTANT).Weight(data_tensor1);
+  auto data1 = OP_CFG(DATA).TensorDesc(FORMAT_NCHW, DT_FLOAT, {1, 1, 1, 1});
+  auto add1 = OP_CFG(ADD).TensorDesc(FORMAT_NCHW, DT_FLOAT, {1, 1, 1, 1});
+  DEF_GRAPH(g1) {
+    CHAIN(NODE("data_1", data1)->EDGE(0, 0)->NODE("add_1", add1));
+    CHAIN(NODE("const_1", const1)->EDGE(0, 1)->NODE("add_1", add1));
+  };
+  auto graph = ToGeGraph(g1);
+
+  map<AscendString, AscendString> options;
+  options["ge.graphMaxParallelModelNum"] = "8";
+  Session session(options);
+  auto mem = ModelManager::MallocWeightsMem("0_1_g1_1", 0, 1536);
+  EXPECT_NE(mem, nullptr);
+
+  session.AddGraph(1, graph, options);
+  std::vector<ge::Tensor> inputs;
+  std::vector<ge::Tensor> outputs;
+  std::vector<float32_t> input_data(1, 0);
+  TensorDesc desc1(Shape({1, 1, 1, 1}));
+  desc1.SetPlacement(Placement::kPlacementDevice);
+  inputs.emplace_back(desc1, (uint8_t *)input_data.data(), input_data.size() * sizeof(float32_t));
+
+  EXPECT_EQ(session.RunGraph(1, inputs, outputs), SUCCESS);
+  ModelManager::FreeWeightsMem("0_1_g1_1", 0, mem);
+  ReInitGe();
+}
 }  // namespace ge

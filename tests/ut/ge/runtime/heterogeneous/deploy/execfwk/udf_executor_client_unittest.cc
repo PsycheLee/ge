@@ -428,6 +428,34 @@ TEST_F(UdfExecutorClientTest, LoadModel_success_device) {
   system("rm -f ./ut_udf_models/test.om");
 }
 
+TEST_F(UdfExecutorClientTest, LoadModel_success_device_npu_sched) {
+  DeployLocation::is_npu_ = true;
+  MockUdfExecutorClient client(0);
+  deployer::ExecutorRequest_BatchLoadModelMessage load_model_desc;
+  auto model = load_model_desc.add_models();
+  if (model == nullptr) {
+    return;
+  }
+  model->mutable_attrs()->operator[]("_npu_sched_model") = "1";
+  udf::UdfModelDef model_def;
+  CreateUdfModel(model_def, "udf");
+  WriteProto(model_def, "./ut_udf_models/test.om");
+  model->set_model_path("./ut_udf_models/test.om");
+  model->set_saved_model_file_path("./ut_udf_models/test.om");
+  auto *input_desc = model->mutable_model_queues_attrs()->add_input_queues_attrs();
+  input_desc->set_queue_id(0);
+  input_desc->set_device_type(NPU);
+  input_desc->set_device_id(0);
+  auto *output_desc = model->mutable_model_queues_attrs()->add_output_queues_attrs();
+  output_desc->set_queue_id(1);
+  output_desc->set_device_type(NPU);
+  output_desc->set_device_id(0);
+  SubprocessManager::GetInstance().executable_paths_["UDF"] = "";
+  EXPECT_EQ(client.LoadModel(load_model_desc), SUCCESS);
+  EXPECT_EQ(client.GetSubProcStat(), ProcStatus::NORMAL);
+  system("rm -f ./ut_udf_models/test.om");
+}
+
 TEST_F(UdfExecutorClientTest, LoadModel_success_device_start_by_pm) {
   DeployLocation::is_npu_ = true;
   MockUdfExecutorClient client(0);
@@ -649,6 +677,7 @@ TEST_F(UdfExecutorClientTest, ForkProcess_with_args) {
   id_params.is_builtin = false;
   id_params.requeset_queue_id = UINT32_MAX;
   id_params.response_queue_id = UINT32_MAX;
+  id_params.npu_sched_model = "1";
   SubprocessManager::GetInstance().excpt_handle_callbacks_.clear();
   deployer::ExecutorRequest_LoadModelRequest model_req;
   Status ret =client.ForkChildProcess(model_req, "", "1", id_params, child_pid);

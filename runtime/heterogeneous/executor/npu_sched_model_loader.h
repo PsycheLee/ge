@@ -10,8 +10,9 @@
 #ifndef AIR_RUNTIME_DEPLOY_EXECUTOR_NPU_SCHED_MODEL_LOADER_H
 #define AIR_RUNTIME_DEPLOY_EXECUTOR_NPU_SCHED_MODEL_LOADER_H
 
+#include <mutex>
 #include "ge/ge_api_types.h"
-#include "common/model/ge_root_model.h"
+#include "common/plugin/ge_util.h"
 #include "executor/sched_task_info.h"
 
 namespace ge {
@@ -22,10 +23,10 @@ class NpuSchedModelLoader {
   NpuSchedModelLoader() = default;
   virtual ~NpuSchedModelLoader() noexcept = default;
   GE_DELETE_ASSIGN_AND_COPY(NpuSchedModelLoader);
-  Status LoadModel(const GeRootModelPtr &root_model, const ModelQueueParam &model_queue_param,
-                   uint32_t &runtime_model_id);
+  Status LoadModel(const ModelQueueParam &model_queue_param, uint32_t &runtime_model_id);
   Status UnloadModel();
   void SetModelId(const uint32_t model_id);
+  void SetDeviceId(int32_t device_id);
   void SetAlignAttributes(const uint32_t align_interval, const std::vector<uint32_t> &align_offsets);
   void SetOutputTensorSizes(const std::vector<int64_t> &output_tensor_sizes);
   void SetOutputDynamicFlags(const std::vector<uint32_t> &output_dynamic_flags);
@@ -33,9 +34,12 @@ class NpuSchedModelLoader {
   void SetInputDynamicFlags(const std::vector<bool> &input_dynamic_flags);
   void SetOutputStaticTensorDescs(const std::vector<RuntimeTensorDesc> &output_static_tensor_descs);
   void SetGlobalStep(const uint64_t global_step);
-  void SetMsgQueues(const uint32_t req_msg_queue_id, const uint32_t resp_msg_queue_id);
   void SetInputAlignAttrs(const InputAlignAttrs &input_align_attrs) { input_align_attrs_ = input_align_attrs; }
   void SetEnablePostProcessV2Flag(const bool enable);
+  void SetSkipMarkStep(bool skip_mark_step);
+  uint32_t GetReqMsgQueueId() const;
+  uint32_t GetRespMsgQueueId() const;
+
  private:
   Status SetModelConfig() const;
   Status CreateSchedTasks();
@@ -64,6 +68,10 @@ class NpuSchedModelLoader {
   Status CreateMarkStepTask(const rtStream_t stream);
   Status UnbindStreams();
   Status ReleaseTasks();
+  Status CreateMsgQueues();
+  Status CreateQueue(const int32_t device_id, const std::string &name, uint32_t &queue_id);
+  Status DestroyQueue(const int32_t device_id, const uint32_t queue_id) const;
+  Status EnsureQueueResourceInitialized(const int32_t device_id);
 
  private:
   rtModel_t rt_model_handle_ = nullptr;
@@ -94,6 +102,10 @@ class NpuSchedModelLoader {
   uint32_t resp_msg_queue_id_ = 0U;
   uint64_t global_step_ = 0UL;
   InputAlignAttrs input_align_attrs_{};
+  bool skip_mark_step_ = false;
+  int32_t device_id_ = 0;
+  std::mutex queue_res_init_mutex_;
+  bool queue_res_init_flag_ = false;
 };
 }
 #endif  // AIR_RUNTIME_DEPLOY_EXECUTOR_NPU_SCHED_MODEL_LOADER_H

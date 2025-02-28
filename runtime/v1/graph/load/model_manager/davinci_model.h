@@ -1272,6 +1272,9 @@ class DavinciModel {
                              const std::map<uint64_t, uint64_t> &cust_to_relevant_offset,
                              ExtraOpInfo &extra_dump_info) const;
 
+  uint32_t GetGraphId() const;
+  std::string GetWeightsMemId() const;
+
   bool is_weight_mem_has_inited_{false};
   bool is_feature_map_mem_has_inited_{false};
 

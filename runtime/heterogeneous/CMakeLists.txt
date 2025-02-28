@@ -37,6 +37,56 @@ set(CLUSTER_PROTO_LIST
 protobuf_generate_grpc(cluster CLUSTER_PROTO_SRCS CLUSTER_PROTO_HDRS ${CLUSTER_PROTO_LIST} "--proto_path=${METADEF_DIR}/proto")
 
 
+########################################## libnpu_sched_model_loader #################################
+set(NPU_SCHED_MODEL_LOADER_SRC_LIST
+        executor/sched_task_info.cc
+        executor/npu_sched_model.cc
+        executor/npu_sched_model_loader.cc
+        executor/npu_sched_model_configurator.cc)
+
+
+add_library(npu_sched_model_loader SHARED
+        ${NPU_SCHED_MODEL_LOADER_SRC_LIST}
+        )
+
+target_include_directories(npu_sched_model_loader PRIVATE
+        ${AIR_CODE_DIR}/base
+        ${AIR_CODE_DIR}/inc
+        ${AIR_CODE_DIR}/inc/external
+        ${CMAKE_CURRENT_SOURCE_DIR}
+        )
+
+target_compile_options(npu_sched_model_loader PRIVATE
+        -O2
+        -fPIC
+        -fno-common
+        -Wextra
+        -Wfloat-equal
+        -Werror
+        )
+
+target_link_options(npu_sched_model_loader PRIVATE
+        -rdynamic
+        -Wl,-Bsymbolic
+        -Wl,--exclude-libs,ALL
+        )
+
+target_link_libraries(npu_sched_model_loader PRIVATE
+        intf_pub
+        msprof_headers
+        datagw_headers
+        -Wl,--no-as-needed
+        slog
+        $<$<STREQUAL:${PRODUCT},npuf10>:-lslog>
+        runtime
+        c_sec
+        ge_common
+        ge_common_base
+        error_manager
+        dl
+        -Wl,--as-needed
+        )
+
 ########################################## libmodel_deployer #################################
 set(HELPER_COMMON_SRC_LIST
         $<$<STREQUAL:${PRODUCT_SIDE},host>:common/utils/deploy_location_cpu.cc>
@@ -142,9 +192,6 @@ set(HELPER_EXECUTOR_SRC_LIST
         executor/server_model_executor.cc
         executor/ps_model_builder.cc
         executor/ps_model_executor.cc
-        executor/sched_task_info.cc
-        executor/npu_sched_model_loader.cc
-        executor/npu_sched_model_configurator.cc
         executor/proxy_dynamic_model_executor.cc)
 
 set(LIB_MODEL_DEPLOYER_SRC_LIST
@@ -223,6 +270,7 @@ target_link_libraries(model_deployer PRIVATE
         ge_common_base
         data_flow_base
         ge_executor_shared
+        npu_sched_model_loader
         gert
         error_manager
         dgw_client
@@ -340,9 +388,6 @@ set(NPU_EXECUTOR_SRC_LIST
         executor/ps_model_builder.cc
         executor/ps_model_executor.cc
         executor/npu_executor.cc
-        executor/sched_task_info.cc
-        executor/npu_sched_model_loader.cc
-        executor/npu_sched_model_configurator.cc
         executor/proxy_dynamic_model_executor.cc
         )
 
@@ -400,6 +445,7 @@ target_link_libraries(npu_executor_main PRIVATE
         ge_executor_shared
         davinci_executor
         hybrid_executor
+        npu_sched_model_loader
         static_mmpa
         gert
         json
@@ -437,9 +483,6 @@ set(HOST_CPU_EXECUTOR_SRC_LIST
         executor/ps_model_builder.cc
         executor/ps_model_executor.cc
         executor/host_cpu_executor.cc
-        executor/sched_task_info.cc
-        executor/npu_sched_model_loader.cc
-        executor/npu_sched_model_configurator.cc
         executor/proxy_dynamic_model_executor.cc
         )
 
@@ -498,6 +541,7 @@ target_link_libraries(host_cpu_executor_main PRIVATE
         ge_executor_shared
         davinci_executor
         hybrid_executor
+        npu_sched_model_loader
         static_mmpa
         json
         dl
@@ -505,7 +549,7 @@ target_link_libraries(host_cpu_executor_main PRIVATE
         -Wl,--as-needed
         )
 
-install(TARGETS model_deployer deployer_daemon npu_executor_main host_cpu_executor_main OPTIONAL
+install(TARGETS npu_sched_model_loader model_deployer deployer_daemon npu_executor_main host_cpu_executor_main OPTIONAL
         LIBRARY DESTINATION ${INSTALL_LIBRARY_DIR}
         ARCHIVE DESTINATION ${INSTALL_LIBRARY_DIR}
         RUNTIME DESTINATION ${INSTALL_LIBRARY_DIR}
