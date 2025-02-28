@@ -12,7 +12,7 @@
 
 #include <memory>
 #include <vector>
-#include "ge_api_types.h"
+#include "ge/ge_api_types.h"
 #include "ge_error_codes.h"
 
 namespace ge {

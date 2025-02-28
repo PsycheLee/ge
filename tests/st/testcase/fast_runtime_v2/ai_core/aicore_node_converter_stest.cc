@@ -212,12 +212,12 @@ public:
   }
 };
 TEST_F(AicoreNodeConverterST, ConvertGeneralAicoreNode) {
-  auto conv2d_op_impl= const_cast<OpImplKernelRegistry::OpImplFunctions *>(
+  auto conv2d_op_impl= const_cast<OpImplKernelRegistry::OpImplFunctionsV2 *>(
       DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry()->GetOpImpl("Conv2d"));
   auto conv2d_infer_func = conv2d_op_impl->infer_shape;
   conv2d_op_impl->infer_shape = InferShapeStub;
 
-  auto relu_op_impl = const_cast<OpImplKernelRegistry::OpImplFunctions *>(
+  auto relu_op_impl = const_cast<OpImplKernelRegistry::OpImplFunctionsV2 *>(
       DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry()->GetOpImpl("Relu"));
   auto relu_infer_func = relu_op_impl->infer_shape;
   relu_op_impl->infer_shape = InferShapeStub;

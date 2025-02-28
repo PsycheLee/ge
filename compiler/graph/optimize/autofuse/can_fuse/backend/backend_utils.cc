@@ -15,24 +15,22 @@
 #include "graph/utils/type_utils.h"
 #include "graph/debug/ge_util.h"
 #include "graph/utils/graph_utils.h"
-#include "graph/ascend_ir/ascend_ir.h"
+#include "graph/ascend_ir/ascend_ir_core/ascend_ir.h"
 #include "common/util/mem_utils.h"
 #include "mmpa/mmpa_api.h"
 #include "compiler/graph/optimize/autofuse/utils/autofuse_utils.h"
-#include "graph/ascend_ir/ascend_ir.h"
+#include "graph/ascend_ir/ascend_ir_core/ascend_ir.h"
 #include "graph/attribute_group/attr_group_symbolic_desc.h"
 
 namespace ge {
 namespace {
-const ge::Expression kSymbolZero = ge::Symbol(0);
-const ge::Expression kSymbolOne = ge::Symbol(1);
 bool CanMergeAxisGroup(const AxisGroup &lhs, const AxisGroup &rhs, AxisGroup &merged_group) {
   (void)lhs;
   (void)rhs;
   (void)merged_group;
   return true;
 }
-int32_t GenAscGraphAxisGroup(const ComputeGraphPtr &graph, const AxisGroup &group) {
+int32_t GenAscGraphAxisGroup(const ComputeGraphPtr &graph, AxisGroup &group) {
   (void)graph;
   (void)group;
   return 0;
@@ -104,39 +102,25 @@ bool BackendUtils::IsSimplestLoad(const NodePtr &load_node, const NodePtr &data_
 Status BackendUtils::BackSteppingViewOp(const NodePtr &data_node, const NodePtr &load_node,
                                         std::vector<int64_t> &broadcast_info,
                                         std::vector<std::pair<int64_t, int64_t>> &transpose_info) {
-  auto data_op_desc = data_node->GetOpDesc();
-  AscNodeAttr *data_node_attr;
-  if (data_op_desc->GetType() == "Data") {
-    data_node_attr = data_op_desc->GetAttrsGroup<AscDataNodeAttr>();
-  } else {
-    data_node_attr = data_op_desc->GetAttrsGroup<AscNodeAttr>();
-  }
-  GE_ASSERT_NOTNULL(data_node_attr);
-  auto data_output_desc = data_op_desc->MutableOutputDesc(0);
+  const auto data_op_desc = data_node->GetOpDesc();
+  const auto data_output_desc = data_op_desc->MutableOutputDesc(0);
   GE_ASSERT_NOTNULL(data_output_desc);
-  auto data_output_attr = data_output_desc->GetAttrsGroup<AscTensorAttr>();
+  const auto data_output_attr = data_output_desc->GetAttrsGroup<AscTensorAttr>();
   GE_ASSERT_NOTNULL(data_output_attr);
-  GE_ASSERT_TRUE(data_node_attr->sched.axis.size() == data_output_attr->repeats.size());
-  GE_ASSERT_TRUE(data_node_attr->sched.axis.size() == data_output_attr->strides.size());
+  GE_ASSERT_TRUE(data_output_attr->axis.size() == data_output_attr->repeats.size());
+  GE_ASSERT_TRUE(data_output_attr->axis.size() == data_output_attr->strides.size());
 
-  auto load_op_desc = load_node->GetOpDesc();
-  AscNodeAttr *load_node_attr;
-  if (load_op_desc->GetType() == "Data") {
-    load_node_attr = load_op_desc->GetAttrsGroup<AscDataNodeAttr>();
-  } else {
-    load_node_attr = load_op_desc->GetAttrsGroup<AscNodeAttr>();
-  }
-  GE_ASSERT_NOTNULL(load_node_attr);
-  auto load_output_desc = load_op_desc->MutableOutputDesc(0);
+  const auto load_op_desc = load_node->GetOpDesc();
+  const auto load_output_desc = load_op_desc->MutableOutputDesc(0);
   GE_ASSERT_NOTNULL(load_output_desc);
-  auto load_output_attr = load_output_desc->GetAttrsGroup<AscTensorAttr>();
+  const auto load_output_attr = load_output_desc->GetAttrsGroup<AscTensorAttr>();
   GE_ASSERT_NOTNULL(load_output_attr);
-  GE_ASSERT_TRUE(data_node_attr->sched.axis == load_node_attr->sched.axis);
-  GE_ASSERT_TRUE(load_node_attr->sched.axis.size() == load_output_attr->repeats.size());
+  GE_ASSERT_TRUE(data_output_attr->axis == load_output_attr->axis);
+  GE_ASSERT_TRUE(load_output_attr->axis.size() == load_output_attr->repeats.size());
 
   for (auto index = 0U; index < data_output_attr->repeats.size(); index++) {
     if ((data_output_attr->repeats[index] == kSymbolOne) && (data_output_attr->strides[index] == kSymbolZero)) {
-      auto axis_id = data_node_attr->sched.axis[index];
+      const auto axis_id = data_output_attr->axis[index];
       if (load_output_attr->repeats[index] == kSymbolOne) {
         continue;
       }
@@ -850,5 +834,21 @@ Status BackendUtils::ConvertAxis(const AxisPairSet &node_map, int64_t &axis_id, 
   }
   axis_id = base_line_axis.back();
   return SUCCESS;
+}
+
+std::string BackendUtils::AscAxisToStr(const std::vector<AxisPtr> &axis) {
+  std::ostringstream oss;
+  oss << "[";
+  auto i = 0U;
+  for (const auto &axis_info : axis) {
+    oss << "(axis name:" << axis_info->name.c_str() << ", axis id:" << axis_info->id << ", axis size:"
+        << std::string(axis_info->size.Str().get()).c_str() << ")";
+    if (i < axis.size() - 1U) {
+      oss << ", ";
+    }
+    i++;
+  }
+  oss << "]";
+  return oss.str();
 }
 }  // namespace ge

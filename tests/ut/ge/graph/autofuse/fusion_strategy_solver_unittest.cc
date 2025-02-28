@@ -19,7 +19,7 @@
 #include "graph/optimize/autofuse/can_fuse/backend/asc_backend_fusion_decider.h"
 #include "compiler/graph/optimize/autofuse/utils/autofuse_attrs.h"
 #include "compiler/graph/optimize/autofuse/utils/autofuse_utils.h"
-#include "graph/ascend_ir/ascend_ir.h"
+#include "graph/ascend_ir/ascend_ir_core/ascend_ir.h"
 #include "ascir_ops.h"
 #include "graph/utils/node_utils.h"
 #include "compiler/graph/optimize/autofuse/utils/auto_fuse_config.h"
@@ -345,10 +345,10 @@ TEST_F(UtestFusionStrategySolver, Fuse_exceed_max_fusion_size_6) {
   auto pre_nodes_size = graph->GetAllNodesSize();
   FusionDeciderRegistry::Instance().Register(std::unique_ptr<FusionDecider>(new MockFusionDecider()));
   FusionStrategySolver  fusion_strategy_solver;
-  AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().max_fusion_size = 6U;
+  AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().max_fusion_size = 3U;
   EXPECT_EQ(fusion_strategy_solver.Fuse(graph), SUCCESS);
   auto post_nodes_size = graph->GetAllNodesSize();
-  EXPECT_EQ(pre_nodes_size - 3U, post_nodes_size);
+  EXPECT_EQ(pre_nodes_size - 2U, post_nodes_size);
   attr->SetAscGraph(nullptr);
 }
 
@@ -405,7 +405,7 @@ TEST_F(UtestFusionStrategySolver, Fuse_increase_peak_emory) {
   auto pre_nodes_size = graph->GetAllNodesSize();
   FusionDeciderRegistry::Instance().Register(std::unique_ptr<FusionDecider>(new MockFusionDecider()));
   FusionStrategySolver  fusion_strategy_solver;
-  AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().max_fusion_size = 2U;
+  AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().max_proximity = 2U;
   EXPECT_EQ(fusion_strategy_solver.Fuse(graph), SUCCESS);
   auto post_nodes_size = graph->GetAllNodesSize();
   EXPECT_EQ(pre_nodes_size, post_nodes_size);

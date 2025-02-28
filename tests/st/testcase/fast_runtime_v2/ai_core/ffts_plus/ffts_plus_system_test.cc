@@ -883,7 +883,7 @@ void BuildFftsPlusGraphAndTaskDef(GeRootModelPtr &root_model, LoweringGlobalData
   registry_holder->GetTypesToImpl()["CONV2D_T"].tiling = TilingTestSuccess;
   registry_holder->GetTypesToImpl()["CONV2D_T"].tiling_parse = TilingParseTEST;
   if (is_empty_tensor) {
-    auto add_impl = const_cast<OpImplKernelRegistry::OpImplFunctions*>(space_registry->GetOpImpl("ADD_T"));
+    auto add_impl = const_cast<OpImplKernelRegistry::OpImplFunctionsV2*>(space_registry->GetOpImpl("ADD_T"));
     if (add_impl != nullptr) {
       add_impl->infer_shape = InferEmptyShape;
     } else {
@@ -917,7 +917,7 @@ TEST_F(FFTSLoweringST, ffts_plus_lowering_with_empty_tensor_success) {
   BuildFftsPlusGraphAndTaskDef(root_model, global_data, true);
   TestFFTSLowering(root_model, global_data, false, true);
   auto &space_registry = gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry();
-  auto add_impl = const_cast<OpImplKernelRegistry::OpImplFunctions*>(space_registry->GetOpImpl("ADD_T"));
+  auto add_impl = const_cast<OpImplKernelRegistry::OpImplFunctionsV2*>(space_registry->GetOpImpl("ADD_T"));
   if (add_impl != nullptr) {
     add_impl->infer_shape = InferShapeTest1;
   }

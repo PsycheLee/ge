@@ -167,7 +167,7 @@ void TestFallibleTiling(bool rollback) {
 
   GertRuntimeStub stub;
   // todo 当前没有Op的打桩方法，暂时强改注册中心里面的Tiling函数了
-  auto op_impl = const_cast<OpImplKernelRegistry::OpImplFunctions *>(
+  auto op_impl = const_cast<OpImplKernelRegistry::OpImplFunctionsV2 *>(
       DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry()->GetOpImpl("Add"));
   auto tiling_fun = op_impl->tiling;
   if (rollback) {

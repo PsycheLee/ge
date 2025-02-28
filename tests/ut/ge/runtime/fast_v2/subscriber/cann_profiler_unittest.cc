@@ -367,24 +367,22 @@ TEST_F(CannProfilerUT, InitProfiler_DefaultValueUin32Max_SetEngineType) {
   profilerV2.prof_extend_infos_.resize(10, ProfExtendInfo{});
   auto kernel_extend_info1 = reinterpret_cast<const KernelExtendInfo *>(
       reinterpret_cast<KernelContext *>(node1.context.context)->GetKernelExtend());
-  profilerV2.SetEngineType(kernel_extend_info1->GetKernelType(), nullptr,
-                           profilerV2.prof_extend_infos_[node1.node.node_id]);
+  profilerV2.SetEngineType(node1.node.node_id, kernel_extend_info1->GetKernelType(), nullptr);
   EXPECT_EQ(profilerV2.prof_extend_infos_[node1.node.node_id].engine_type,
             static_cast<uint32_t>(MSPROF_GE_TASK_TYPE_HCCL));
 
   auto node2 = FakeNodeHelper::FakeNode("test1", "LaunchFFTSPlusTask", 2);
   auto kernel_extend_info2 = reinterpret_cast<const KernelExtendInfo *>(
       reinterpret_cast<KernelContext *>(node2.context.context)->GetKernelExtend());
-  profilerV2.SetEngineType(kernel_extend_info2->GetKernelType(), nullptr,
-                           profilerV2.prof_extend_infos_[node2.node.node_id]);
+  profilerV2.SetEngineType(node2.node.node_id, kernel_extend_info2->GetKernelType(), nullptr);
   EXPECT_EQ(profilerV2.prof_extend_infos_[node2.node.node_id].engine_type, std::numeric_limits<uint32_t>::max());
 
   auto node3 = FakeNodeHelper::FakeNode("test1", "AicpuLaunchTfKernel", 3);
   auto kernel_extend_info3 = reinterpret_cast<const KernelExtendInfo *>(
       reinterpret_cast<KernelContext *>(node3.context.context)->GetKernelExtend());
-  profilerV2.SetEngineType(kernel_extend_info3->GetKernelType(), nullptr,
-                           profilerV2.prof_extend_infos_[node3.node.node_id]);
-  EXPECT_EQ(profilerV2.prof_extend_infos_[node3.node.node_id].engine_type, static_cast<uint32_t>(MSPROF_GE_TASK_TYPE_AI_CPU));
+  profilerV2.SetEngineType(node3.node.node_id, kernel_extend_info3->GetKernelType(), nullptr);
+  EXPECT_EQ(profilerV2.prof_extend_infos_[node3.node.node_id].engine_type,
+            static_cast<uint32_t>(MSPROF_GE_TASK_TYPE_AI_CPU));
 }
 
 TEST_F(CannProfilerUT, InitContextInfo) {
@@ -1435,20 +1433,20 @@ TEST_F(CannProfilerUT, InitProfiler_AicpuHostCompute_SetEngineType) {
   profilerV2.prof_extend_infos_.resize(10, ProfExtendInfo{});
   MsprofApi fake_api;
   profilerV2.InitLaunchApi(12345, "AicpuHostCompute", fake_api);
-  profilerV2.SetEngineType("AicpuHostCompute", nullptr, profilerV2.prof_extend_infos_[1]);
+  profilerV2.SetEngineType(node1.node.node_id, "AicpuHostCompute", nullptr);
   EXPECT_EQ(profilerV2.prof_extend_infos_[node1.node.node_id].engine_type,
             static_cast<uint32_t>(MSPROF_GE_TASK_TYPE_AI_CPU));
 }
 
 TEST_F(CannProfilerUT, InitProfiler_Aiv_SetEngineType) {
-  ProfExtendInfo prof_extend_info{};
   CannProfilerV2 profiler(nullptr);
+  const NodeIdentity node_id = 0;
+  profiler.prof_extend_infos_.resize(10, ProfExtendInfo{});
   auto dfx_extend_info = std::unique_ptr<uint8_t[]>(new (std::nothrow) uint8_t[100]);
   *const_cast<uint32_t *>(reinterpret_cast<DfxExtendInfo *>(dfx_extend_info.get())->GetTaskTypeAddr()) =
       static_cast<uint32_t>(MSPROF_GE_TASK_TYPE_AIV);
-  profiler.SetEngineType("LaunchKernelWithHandle", reinterpret_cast<DfxExtendInfo *>(dfx_extend_info.get()),
-                         prof_extend_info);
-  EXPECT_EQ(prof_extend_info.engine_type, static_cast<uint32_t>(MSPROF_GE_TASK_TYPE_AIV));
+  profiler.SetEngineType(node_id, "LaunchKernelWithHandle", reinterpret_cast<DfxExtendInfo *>(dfx_extend_info.get()));
+  EXPECT_EQ(profiler.prof_extend_infos_[node_id].engine_type, static_cast<uint32_t>(MSPROF_GE_TASK_TYPE_AIV));
 }
 
 TEST_F(CannProfilerUT, BaseExecutorProfiler_InitNameAndTypeWithHash) {

@@ -1404,7 +1404,7 @@ TEST_F(DynamicGraphTest, TestDynamicOfflineModel_aicore_with_atomic_workspace_on
   registry_holder->GetTypesToImpl()["MyAdd"].tiling_parse = tiling_parse_func_rt2;
   registry_holder->GetTypesToImpl()["MyAdd"].compile_info_creator = create_compile_info;
   registry_holder->GetTypesToImpl()["MyAdd"].compile_info_deleter = delete_compile_info;
-  auto atomic_op_impl = const_cast<gert::OpImplKernelRegistry::OpImplFunctions *>(
+  auto atomic_op_impl = const_cast<gert::OpImplKernelRegistry::OpImplFunctionsV2 *>(
       gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry()->GetOpImpl("MemSet"));
   ASSERT_NE(atomic_op_impl, nullptr);
   auto atomic_tiling = atomic_op_impl->tiling;

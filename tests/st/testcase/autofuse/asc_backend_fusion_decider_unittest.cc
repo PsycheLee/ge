@@ -20,6 +20,7 @@
 #include "attribute_group/attr_group_symbolic_desc.h"
 #include "graph/optimize/autofuse/can_fuse/fusion_strategy_solver.h"
 #include "compiler/graph/optimize/autofuse/utils/auto_fuse_config.h"
+#include "compiler/graph/optimize/autofuse/post_process/asc_backend_post_processor.h"
 
 namespace ge {
 class AscBackendFusionDeciderTest : public testing::Test {
@@ -730,7 +731,7 @@ std::shared_ptr<AscGraph> CreatAbsAfterReduceAscGraph(ge::AscGraph &graph) {
   auto ONE = Symbol(1);
   auto ZERO = Symbol(0);
   const Expression A = graph.CreateSizeVar("A");
-  const Expression B = graph.CreateSizeVar("B");
+  const Expression B = graph.CreateSizeVar(1);
   const Expression C = graph.CreateSizeVar("C");
   const Expression D = graph.CreateSizeVar("D");
   const Expression E = graph.CreateSizeVar("E");
@@ -790,7 +791,7 @@ std::shared_ptr<AscGraph> CreatAbsBroadcastAfterReduceAscGraph(ge::AscGraph &gra
   auto ONE = Symbol(1);
   auto ZERO = Symbol(0);
   const Expression A = graph.CreateSizeVar("A");
-  const Expression B = graph.CreateSizeVar("B");
+  const Expression B = graph.CreateSizeVar(1);
   const Expression C = graph.CreateSizeVar("C");
   const Expression D = graph.CreateSizeVar("D");
   const Expression E = graph.CreateSizeVar("E");
@@ -1225,6 +1226,9 @@ TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_FuseLoopMerge1_Ok) {
 
   ASSERT_EQ(fused_node->GetInDataNodes().size(), 3);
   ASSERT_EQ(fused_node->GetOutDataNodes().size(), 2);
+
+  AscBackendPostProcessor post_processor;
+  EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
 }
 
 /**
@@ -1297,6 +1301,9 @@ TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_FuseLoopMerge2_Ok) {
 
   ASSERT_EQ(fused_node->GetInDataNodes().size(), 3);
   ASSERT_EQ(fused_node->GetOutDataNodes().size(), 2);
+
+  AscBackendPostProcessor post_processor;
+  EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
 }
 
 /**
@@ -1382,6 +1389,9 @@ TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_FuseLoopMerge3_Ok) {
 
   ASSERT_EQ(fused_node->GetInDataNodes().size(), 3);
   ASSERT_EQ(fused_node->GetOutDataNodes().size(), 2);
+
+  AscBackendPostProcessor post_processor;
+  EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
 }
 
 // element + broadcast可以垂直融合

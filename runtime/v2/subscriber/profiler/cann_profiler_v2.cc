@@ -678,14 +678,15 @@ ge::Status CannProfilerV2::InitShapeAndContextInfo(const ge::ComputeGraphPtr &gr
 }
 
 void CannProfilerV2::InitLaunchApi(const uint64_t name_hash, const char *kernel_type, MsprofApi &api) const {
-  auto kernel_type_hash = SubscriberUtils::GetProfKernelType(kernel_type, true);
-  api.type = kernel_type_hash;
+  auto prof_kernel_type = SubscriberUtils::GetProfKernelType(kernel_type, true);
+  api.type = prof_kernel_type;
   api.level = MSPROF_REPORT_NODE_LEVEL;
   api.itemId = name_hash;
 }
 
-void CannProfilerV2::SetEngineType(const std::string &kernel_type, const DfxExtendInfo *dfx_extend_info,
-                                   ProfExtendInfo &info) const {
+void CannProfilerV2::SetEngineType(NodeIdentity node_id, const std::string &kernel_type,
+                                   const DfxExtendInfo *dfx_extend_info) {
+  ProfExtendInfo &info = prof_extend_infos_[node_id];
   if (IsAiCoreLaunchNode(kernel_type.c_str())) {
     uint32_t engine_type = static_cast<uint32_t>(MSPROF_GE_TASK_TYPE_AI_CORE);
     if (dfx_extend_info != nullptr) {
@@ -705,18 +706,14 @@ void CannProfilerV2::SetEngineType(const std::string &kernel_type, const DfxExte
   } else {
     info.engine_type = std::numeric_limits<uint32_t>::max();
   }
+  GELOGI("[Cann Profiling] node_id %zu, EngineType: %u", node_id, info.engine_type);
 }
 
-ge::Status CannProfilerV2::InitInfoByExecutionNode(uint64_t name_hash, NodeIdentity node_id,
-    const char *kernel_type, const ComputeNodeInfo *compute_node_info,
-    const std::unordered_map<uint64_t, DfxExtendInfo *> &node_name_to_dfx_extend_info) {
+ge::Status CannProfilerV2::InitInfoByExecutionNode(uint64_t name_hash, NodeIdentity node_id, const char *kernel_type,
+                                                   const ComputeNodeInfo *compute_node_info,
+                                                   const DfxExtendInfo *dfx_extend_info) {
   GE_ASSERT_NOTNULL(compute_node_info);
   ProfNodeAdditionInfo addition_info{};
-  DfxExtendInfo *dfx_extend_info = nullptr;
-  const auto iter = node_name_to_dfx_extend_info.find(prof_extend_infos_[node_id].node_name_idx);
-  if (iter != node_name_to_dfx_extend_info.end()) {
-    dfx_extend_info = iter->second;
-  }
   InitBasicInfo(node_id, dfx_extend_info, addition_info.node_basic_info);
   if (!IsHcomLaunchNode(kernel_type) && prof_extend_infos_[node_id].origin_name_hash_for_hash == UINT64_MAX) {
     InitTensorInfo(compute_node_info, prof_extend_infos_[node_id].node_name_idx, addition_info.tensor_info_wrappers);
@@ -726,7 +723,6 @@ ge::Status CannProfilerV2::InitInfoByExecutionNode(uint64_t name_hash, NodeIdent
   const auto add_info_ptr = &name_hashes_to_node_addition_infos_[name_hash];
   exe_node_id_to_profiling_wrappers_[node_id] = CannProfilingInfoWrapper(add_info_ptr);
   node_addition_infos_[node_id][static_cast<size_t>(NodeProfInfoType::kOriginalNode)] = add_info_ptr;
-  SetEngineType(kernel_type, dfx_extend_info, prof_extend_infos_[node_id]);
   name_hashes_to_node_addition_infos_[name_hash].node_basic_info.data.nodeBasicInfo.taskType =
       prof_extend_infos_[node_id].engine_type;
 
@@ -748,8 +744,8 @@ void CannProfilerV2::FormatNodeIdMap(const std::unordered_map<uint64_t, std::vec
   }
 }
 
-ge::Status CannProfilerV2::InitBasicInfoAndTensorInfo(const ExecutionData &execution_data,
-    const ge::ComputeGraphPtr &compute_graph,
+ge::Status CannProfilerV2::InitBasicInfoAndTensorInfo(
+    const ExecutionData &execution_data, const ge::ComputeGraphPtr &compute_graph,
     const std::unordered_map<uint64_t, DfxExtendInfo *> &node_name_to_dfx_extend_info) {
   node_addition_infos_.resize(execution_data.base_ed.node_num, {nullptr});
   exe_node_id_to_profiling_filler_.resize(execution_data.base_ed.node_num, nullptr);
@@ -763,10 +759,11 @@ ge::Status CannProfilerV2::InitBasicInfoAndTensorInfo(const ExecutionData &execu
     const auto node = execution_data.base_ed.nodes[i];
     GE_ASSERT_NOTNULL(node);
     GE_ASSERT_TRUE(node->node_id < execution_data.base_ed.node_num);
-    const auto name_hash = prof_extend_infos_[node->node_id].node_name_idx;
-    name_hash_to_node_ids[name_hash].emplace_back(node->node_id);
-    node_hash_to_atomic_node_hash_[prof_extend_infos_[node->node_id].origin_name_hash_for_hash] =
-        prof_extend_infos_[node->node_id].node_name_idx;
+    const auto node_id = node->node_id;
+    const auto name_hash = prof_extend_infos_[node_id].node_name_idx;
+    name_hash_to_node_ids[name_hash].emplace_back(node_id);
+    node_hash_to_atomic_node_hash_[prof_extend_infos_[node_id].origin_name_hash_for_hash] =
+        prof_extend_infos_[node_id].node_name_idx;
     const char *kernel_type = nullptr;
     const ComputeNodeInfo *compute_node_info = nullptr;
     GE_ASSERT_SUCCESS(ParseContextByNode(node, &kernel_type, &compute_node_info));
@@ -775,21 +772,33 @@ ge::Status CannProfilerV2::InitBasicInfoAndTensorInfo(const ExecutionData &execu
       continue;
     }
     if (ins.IsProfDavinciModelExecuteType(kernel_type)) {
-      davinci_model_node_ids_.insert(node->node_id);
+      davinci_model_node_ids_.insert(node_id);
       continue;
     }
     const auto kernel_funcs = KernelRegistry::GetInstance().FindKernelFuncs(kernel_type);
-    exe_node_id_to_profiling_filler_[node->node_id] =
+    exe_node_id_to_profiling_filler_[node_id] =
         (kernel_funcs != nullptr ? kernel_funcs->profiling_info_filler : nullptr);
     if (!ins.IsProfLaunchType(kernel_type) && !ins.IsProfLaunchType(kernel_type, false)) {
       continue;
     }
-    name_hash_to_node_id_[name_hash] = node->node_id;
+
+    DfxExtendInfo *dfx_extend_info = nullptr;
+    const auto iter = node_name_to_dfx_extend_info.find(prof_extend_infos_[node_id].node_name_idx);
+    if (iter != node_name_to_dfx_extend_info.end()) {
+      dfx_extend_info = iter->second;
+    }
+    SetEngineType(node_id, kernel_type, dfx_extend_info);
+
+    // some op have 2 nodes, one aic/aiv launch and one aicpu launch
+    // the aicpu node only need kOriginalNode info
     if (name_hashes_to_node_addition_infos_.find(name_hash) != name_hashes_to_node_addition_infos_.end()) {
+      node_addition_infos_[node_id][static_cast<size_t>(NodeProfInfoType::kOriginalNode)] =
+          &name_hashes_to_node_addition_infos_[name_hash];
+      GELOGI("Node %zu, kernel %s name hash %lu is exits.", node_id, kernel_type, name_hash);
       continue;
     }
-    GE_ASSERT_SUCCESS(InitInfoByExecutionNode(name_hash, node->node_id, kernel_type, compute_node_info,
-                      node_name_to_dfx_extend_info));
+    name_hash_to_node_id_[name_hash] = node_id;
+    GE_ASSERT_SUCCESS(InitInfoByExecutionNode(name_hash, node_id, kernel_type, compute_node_info, dfx_extend_info));
   }
   FormatNodeIdMap(name_hash_to_node_ids);
   GE_ASSERT_SUCCESS(InitShapeAndContextInfo(compute_graph));
@@ -876,7 +885,11 @@ ge::Status CannProfilerV2::ReportMixLaunchKernel(const NodeIdentity node_id) {
   thread_local static int32_t tid = mmGetTid();
   auto addition_info = node_addition_infos_[node_id][static_cast<size_t>(NodeProfInfoType::kOriginalNode)];
   addition_info->api.threadId = tid;
+  addition_info->api.type = prof_extend_infos_[node_id].kernel_prof_type;
   (void)MsprofReportApi(true, &addition_info->api);
+
+  GELOGI("[Cann Profiling] node_id: %zu, mix_launch_enable: %d, prof type: %u", node_id,
+         static_cast<int32_t>(addition_info->mix_launch_enable), addition_info->api.type);
 
   const bool enable_prof = GetGlobalProf()->IsEnabled(ProfilingType::kDevice);
   if (enable_prof && prof_extend_infos_[node_id].engine_type != std::numeric_limits<uint32_t>::max()) {
@@ -906,7 +919,7 @@ ge::Status CannProfilerV2::ReportMixLaunchKernel(const NodeIdentity node_id) {
 }
 
 ge::Status CannProfilerV2::DoProf(const Node *node) {
-  GELOGI("[Cann Profiling] node_id: %zu.", node->node_id);
+  GELOGI("[Cann Profiling] node_id %zu.", node->node_id);
   if (davinci_model_node_ids_.count(node->node_id) > 0) {
     const auto context = reinterpret_cast<const KernelContext *>(&node->context);
     GE_CHECK_NOTNULL(context);
@@ -925,7 +938,7 @@ ge::Status CannProfilerV2::DoProf(const Node *node) {
   GE_ASSERT_TRUE(node->node_id < node_addition_infos_.size());
   const auto filler = exe_node_id_to_profiling_filler_[node->node_id];
   const auto wrapper_id = node_id_to_profiler_node_id_[node->node_id];
-  if (filler != nullptr && wrapper_id != UINT32_MAX) {
+  if ((filler != nullptr) && (wrapper_id != UINT32_MAX)) {
     const auto ctx = reinterpret_cast<const KernelContext *>(&node->context);
     auto &wrapper = static_cast<CannProfilingInfoWrapper &>(exe_node_id_to_profiling_wrappers_[wrapper_id]);
     GE_ASSERT_SUCCESS(filler(ctx, wrapper));
@@ -951,20 +964,24 @@ ge::Status CannProfilerV2::DoProf(const Node *node) {
 
   // todo:这块代码应该被上面CannProfilingInfoWrapper的逻辑收编，当前避免影响性能先不修改
   const auto block_dim_input_idx = prof_extend_infos_[node->node_id].block_dim_input_idx;
-  if (block_dim_input_idx != UINT32_MAX) {
+  if ((block_dim_input_idx != UINT32_MAX) && (wrapper_id != UINT32_MAX)) {
     const auto block_dim =
         *reinterpret_cast<const KernelContext *>(&node->context)->GetInputPointer<uint32_t>(block_dim_input_idx);
-    exe_node_id_to_profiling_wrappers_[node->node_id].SetBlockDim(block_dim);
+    exe_node_id_to_profiling_wrappers_[wrapper_id].SetBlockDim(block_dim);
   }
 
   const auto prof_time = MsprofSysCycleTime();
   thread_local static int32_t tid = mmGetTid();
+
+  // some op have 2 nodes, current node may have differet type with the prof node
+  addition_info->api.type = prof_extend_infos_[node->node_id].kernel_prof_type;
   addition_info->api.endTime = prof_time;
   addition_info->api.threadId = tid;
   (void)MsprofReportApi(true, &addition_info->api);
-  GELOGI("[Cann Profiling] node_id: %zu, type %u, threadId %u, beginTime %llu, endTime %llu, itemId %llu.",
-         node->node_id, addition_info->api.type, addition_info->api.threadId, addition_info->api.beginTime,
-         addition_info->api.endTime, addition_info->api.itemId);
+  GELOGI(
+      "[Cann Profiling] node_id %zu, type %u, threadId %u, beginTime %llu, endTime %llu, itemId %llu, wrapper_id %zu.",
+      node->node_id, addition_info->api.type, addition_info->api.threadId, addition_info->api.beginTime,
+      addition_info->api.endTime, addition_info->api.itemId, wrapper_id);
   for (const auto report_node_id : cur_launch_node_ids_) {
     GE_ASSERT_SUCCESS(DoProfByNodeId(report_node_id, prof_time, static_cast<uint32_t>(tid)));
   }

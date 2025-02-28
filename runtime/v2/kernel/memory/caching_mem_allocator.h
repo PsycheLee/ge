@@ -54,7 +54,7 @@ struct CachingMemAllocator : public ge::Allocator, public MemSynchronizer {
   static std::unique_ptr<CachingMemAllocator> GetAllocator(const uint32_t device_id);
   static std::unique_ptr<CachingMemAllocator> GetAllocator(const std::string &graph_name, const uint32_t device_id,
                                                            const rtMemType_t rt_mem_type);
-  static std::vector<CachingMemAllocator *> caching_mem_allocator_pool_;
+  thread_local static std::vector<CachingMemAllocator *> caching_mem_allocator_pool_;
   ge::Status Synchronize() const override;
   void Recycle() override;
   void SetStream(const rtStream_t stream) {

@@ -89,6 +89,9 @@ Status ReportL0ExceptionDumpInfo(const OpDescPtr &op_desc, const std::vector<uin
   adump_addr[kAtomicIndex] = static_cast<uint64_t>(rt_args_size.atomicIndex);
   adump_addr[kSizeNumIndex] = static_cast<uint64_t>(io_nums);
 
+  GELOGI("Node[%s] atomicIndex[%u], addr[%p] io_num[%zu]", op_desc->GetNamePtr(), rt_args_size.atomicIndex, adump_addr,
+         io_nums);
+
   const auto input_descs = op_desc->GetAllInputsDescPtr();
   const auto output_descs = op_desc->GetAllOutputsDescPtr();
   const size_t input_size = input_descs.size();
@@ -112,7 +115,8 @@ Status ReportL0ExceptionDumpInfo(const OpDescPtr &op_desc, const std::vector<uin
         adump_addr[Adx::ADUMP_ARGS_EXCEPTION_HEAD + i] |= (kAssertWorkFlag << kDumpTypeBitNum);
       }
     }
-    GELOGI("Node[%s] l0 size idx[%zu], val[%lu]", op_desc->GetNamePtr(), i, l0_size_list[i]);
+    GELOGI("Node[%s] idx[%zu] l0 size [%lu] cur_size[%lu]", op_desc->GetNamePtr(), i,
+           adump_addr[Adx::ADUMP_ARGS_EXCEPTION_HEAD + i], cur_size);
   }
   GE_CHK_RT_RET(rtSetExceptionExtInfo(&rt_args_size));
   return SUCCESS;

@@ -193,7 +193,6 @@ Expression ScoreFusion::ScoreFusionMemory(const FusingNode &node1, const FusingN
     if (it != node1_memory_buffers.end()) {
       // 减少首次的+运算，提升性能
       reduced_memory = (reduced_memory == kSymbolZero) ? *memory_buffer.size : (reduced_memory + *memory_buffer.size);
-      continue;
     }
   }
   return reduced_memory;

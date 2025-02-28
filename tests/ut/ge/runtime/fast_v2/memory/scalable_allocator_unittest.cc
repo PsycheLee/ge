@@ -10,6 +10,7 @@
 #include <gtest/gtest.h>
 #include <gmock/gmock.h>
 #include <math.h>
+#include <thread>
 
 #include "macro_utils/dt_public_scope.h"
 
@@ -48,6 +49,29 @@ class MockRtsCachingMemAllocator : public gert::memory::RtsCachingMemAllocator {
       return nullptr;
     }
 };
+
+// stub rtMalloc, always return failed
+class RuntimeMock : public ge::RuntimeStub {
+ public:
+  rtError_t rtMalloc(void **dev_ptr, uint64_t size, rtMemType_t type, uint16_t moduleId) override {
+    *dev_ptr = nullptr;
+    return -1;
+  }
+};
+
+void ThreadFunction() {
+  static size_t count = 0;
+  ++count;
+  rtStream stream = (rtStream)count;
+  gert::memory::CachingMemAllocator allocator(0);
+  allocator.SetStream(stream);
+  for (int i = 0; i < 10; ++i) {
+    auto ptr = allocator.Malloc(1024 * count); // Malloc 1024 bytes
+    if (ptr != nullptr) {
+      allocator.Free(ptr);
+    }
+  }
+}
 }
 struct ScaleAllocatorTest : public testing::Test {
  protected:
@@ -2321,4 +2345,25 @@ TEST_F(ScaleAllocatorTest, static_and_dynamic_memory_part_reuse) {
   caching_allocator.reset(nullptr);
   graph_options[ge::STATIC_MEMORY_POLICY] = "0";
   ge::GetThreadLocalContext().SetGraphOption(graph_options);
+}
+/*
+ * 1. stub rtMalloc allways return failed
+ * 2. crate 10 threads, each thread create a CachingMemAllocator, and malloc 1000 times, each malloc size is 1024
+ */
+TEST_F(ScaleAllocatorTest, multithread_allocator_recycle) {
+  auto stub = std::make_shared<RuntimeMock>();
+  ge::RuntimeStub::SetInstance(stub);
+  const int num_threads = 10;
+  std::vector<std::thread> threads;
+
+  // Create 10 threads
+  for (int i = 0; i < num_threads; ++i) {
+    threads.emplace_back(ThreadFunction);
+  }
+
+  // Wait for all threads to finish
+  for (auto &thread : threads) {
+    thread.join();
+  }
+  ge::RuntimeStub::Reset();
 }
