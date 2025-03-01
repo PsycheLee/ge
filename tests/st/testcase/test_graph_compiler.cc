@@ -164,7 +164,8 @@ class MockGraphOptimizer {
         .Install(FakeOp(NETOUTPUT).InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE"))
         .Install(FakeOp(ASSIGN).InfoStoreAndBuilder("DNN_VM_HOST_CPU_OP_STORE"))
         .Install(FakeOp(ADD).InfoStoreAndBuilder(kAIcoreEngine).InferShape(infer_fun))
-        .Install(FakeOp(MEMSET).InfoStoreAndBuilder(kAIcoreEngine));
+        .Install(FakeOp(MEMSET).InfoStoreAndBuilder(kAIcoreEngine))
+        .Install(FakeOp("SuperKernel").InfoStoreAndBuilder(kAIcoreEngine));
     graph_optimizer_option = option;
   }
   virtual ~MockGraphOptimizer() {
@@ -1223,6 +1224,31 @@ static void MockGenerateTask() {
   MockForGenerateTask("AiCoreLib", aicore_func);
 }
 
+static void MockAIcoreEngineEnGenerateTask() {
+  auto aicore_func = [](const ge::Node &node, RunContext &context, std::vector<domi::TaskDef> &tasks) -> Status {
+    auto op_desc = node.GetOpDesc();
+    op_desc->SetOpKernelLibName("AIcoreEngine");
+    size_t arg_size = 100;
+    std::vector<uint8_t> args(arg_size, 0);
+    domi::TaskDef task_def;
+    task_def.set_type(RT_MODEL_TASK_KERNEL);
+    auto kernel_info = task_def.mutable_kernel();
+    kernel_info->set_args(args.data(), args.size());
+    kernel_info->set_args_size(arg_size);
+    kernel_info->mutable_context()->set_kernel_type(static_cast<uint32_t>(ccKernelType::TE));
+    kernel_info->set_kernel_name(node.GetName());
+    kernel_info->set_block_dim(1);
+    uint16_t args_offset[2] = {0};
+    kernel_info->mutable_context()->set_args_offset(args_offset, 2 * sizeof(uint16_t));
+    kernel_info->mutable_context()->set_op_index(node.GetOpDesc()->GetId());
+
+    tasks.emplace_back(task_def);
+    return SUCCESS;
+  };
+
+  MockForGenerateTask("AIcoreEngine", aicore_func);
+}
+
 class GraphCompilerTest : public testing::Test {
   void SetUp() {
     char runtime2_env[MMPA_MAX_PATH] = {'0'};
@@ -1238,6 +1264,7 @@ class GraphCompilerTest : public testing::Test {
     hybrid::NpuMemoryAllocator::Finalize();
     ge::MemManager::Instance().Finalize();
     OpsKernelBuilderRegistry::GetInstance().Unregister("AiCoreLib");
+    OpsKernelBuilderRegistry::GetInstance().Unregister("AIcoreEngine");
     unsetenv("ENABLE_DYNAMIC_SHAPE_MULTI_STREAM");
   }
 public:
@@ -1406,6 +1433,36 @@ TEST_F(GraphCompilerTest, test_build_no_tiling) {
       }
     }
   };
+}
+
+TEST_F(GraphCompilerTest, test_build_super_kernel) {
+  MockAIcoreEngineEnGenerateTask();
+  auto add1 = OP_CFG(ADD).TensorDesc(FORMAT_NCHW, DT_FLOAT, {1, 1, 224, 224})
+      .Attr("_super_kernel_scope", "scope1");
+
+  auto add2 = OP_CFG(ADD).TensorDesc(FORMAT_NCHW, DT_FLOAT, {1, 1, 224, 224})
+      .Attr("_super_kernel_scope", "scope1");
+
+  auto data1 = OP_CFG(DATA);
+  auto data2 = OP_CFG(DATA);
+  auto print = OP_CFG("Print");
+  DEF_GRAPH(g1) {
+    CHAIN(NODE("data_1", data1)->EDGE(0, 0)->NODE("add_1", add1));
+    CHAIN(NODE("data_2", data2)->EDGE(0, 1)->NODE("add_1", add1));
+    CHAIN(NODE("add_1", add1)->EDGE(0, 0)->NODE("add_2", add2));
+    CHAIN(NODE("data_2", data2)->EDGE(0, 1)->NODE("add_2", add2));
+    CHAIN(NODE("add_2", add2)->EDGE(0, 0)->NODE("Print", print));
+  };
+  auto graph = ToGeGraph(g1);
+  map<AscendString, AscendString> options;
+  Session session(options);
+  session.AddGraph(1, graph, options);
+
+  std::vector<InputTensorInfo> inputs;
+  auto ret = session.CompileGraph(1);
+
+  EXPECT_EQ(ret, SUCCESS);
+
 }
 
 TEST_F(GraphCompilerTest, test_partiton_stable_topo) {
