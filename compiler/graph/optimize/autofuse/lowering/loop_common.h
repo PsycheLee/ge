@@ -127,8 +127,8 @@ class CseVar {
     return var_ != other.var_;
   }
 
-  bool IsValid() const {
-    return var_ != nullptr;
+  [[nodiscard]] bool IsValid() const {
+    return var_ != nullptr && var_->IsValid();
   }
 
   friend std::ostream &operator<<(std::ostream &os, const CseVar &obj) {
@@ -136,7 +136,7 @@ class CseVar {
     return os;
   }
 
-  std::string Name() const {
+  [[nodiscard]] std::string Name() const {
     std::stringstream ss;
     ss << "Cse(" << (var_ ? var_->Name() : "NULL") << ")";
     return ss.str();

@@ -22,6 +22,16 @@ namespace ascir {
                                                                                                                    \
  public:                                                                                                           \
   static constexpr const char *Type = #x;                                                                          \
+  static graphStatus InferDataType(const std::vector<ge::DataType> &inputs, std::vector<ge::DataType> &outputs) {  \
+    if (!outputs.empty()) {                                                                                        \
+      return GRAPH_SUCCESS;                                                                                        \
+    }                                                                                                              \
+    if (inputs.empty()) {                                                                                          \
+      return GRAPH_FAILED;                                                                                         \
+    }                                                                                                              \
+    outputs.emplace_back(inputs[0]);                                                                               \
+    return GRAPH_SUCCESS;                                                                                          \
+  }                                                                                                                \
                                                                                                                    \
  private:                                                                                                          \
   static_assert(                                                                                                   \

@@ -163,11 +163,11 @@ graphStatus StoreOp::RealizeImpl() {
 
   auto status = StrictTopoExecute(this, [&loop_ctx](const LoopOp *op) -> graphStatus {
     const auto result = op->Compute(loop_ctx);
-    GE_ASSERT(result.IsValid(), "Loop kernel for %s got %s", op->Type(), result.Name().c_str());
+    GE_ASSERT(result.IsValid(), "Loop kernel for %s got %s", op->Type().c_str(), result.Name().c_str());
     loop_ctx.Set(op, result);
     return GRAPH_SUCCESS;
   });
-  GE_ASSERT_GRAPH_SUCCESS(status, "Failed build asc graph for %s", BufferName(dst_));
+  GE_ASSERT_GRAPH_SUCCESS(status, "Failed build asc graph for %s", BufferName(dst_).c_str());
 
   std::string buffer = BufferName(dst_);
   Ops()->SetBufferSrc(buffer, dst_);
@@ -185,7 +185,7 @@ graphStatus StoreReductionOp::RealizeImpl() {
 
   auto status = StrictTopoExecute(this, [&loop_ctx](const LoopOp *op) -> graphStatus {
     const auto result = op->Compute(loop_ctx);
-    GE_ASSERT(result.IsValid(), "Loop kernel for %s got %s", op->Type(), result.Name().c_str());
+    GE_ASSERT(result.IsValid(), "Loop kernel for %s got %s", op->Type().c_str(), result.Name().c_str());
     loop_ctx.Set(op, result);
     return GRAPH_SUCCESS;
   });
@@ -206,7 +206,7 @@ graphStatus StoreConcatOp::RealizeImpl() {
   Ops()->SetLoopAxis(loop_ctx.loop_axis);
   const auto status = StrictTopoExecute(this, [&loop_ctx](const LoopOp *op) -> graphStatus {
     const auto result = op->Compute(loop_ctx);
-    GE_ASSERT(result.IsValid(), "Loop kernel for %s got %s", op->Type(), result.Name().c_str());
+    GE_ASSERT(result.IsValid(), "Loop kernel for %s got %s", op->Type().c_str(), result.Name().c_str());
     loop_ctx.Set(op, result);
     return GRAPH_SUCCESS;
   });
