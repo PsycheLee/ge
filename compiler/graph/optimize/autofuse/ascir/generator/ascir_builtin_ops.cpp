@@ -76,6 +76,7 @@ REG_ASC_IR_1IO(Max).UseFirstInputDataType();
 REG_ASC_IR_1IO(Sum).UseFirstInputDataType();
 REG_ASC_IR_1IO(Min).UseFirstInputDataType();
 REG_ASC_IR_1IO(Mean).UseFirstInputDataType();
+REG_ASC_IR_1IO(Prod).UseFirstInputDataType();
 REG_ASC_IR_1IO(Sigmoid).UseFirstInputDataType();
 
 REG_ASC_IR_2I1O(Add).UseFirstInputDataType().UseFirstInputView();

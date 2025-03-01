@@ -362,6 +362,7 @@ static const map<std::string, std::function<void(NodeView &)>> kInferFuncs = {
     {Max::Type, &ReduceInferOutput},
     {Mean::Type, &ReduceInferOutput},
     {Min::Type, &ReduceInferOutput},
+    {Prod::Type, &ReduceInferOutput},
 
     {Broadcast::Type, &BroadcastInferOutput},
 
@@ -430,6 +431,7 @@ static const map<std::string, std::function<void(NodeView &)>> kGetApiInfoFuncs 
     {Max::Type, &VectorGetApiInfo},         // Max
     {Mean::Type, &VectorGetApiInfo},        // Mean
     {Min::Type, &VectorGetApiInfo},         // Min
+    {Prod::Type, &VectorGetApiInfo},         // Prod
     {Cast::Type, &VectorGetApiInfo},        // Cast
     {Abs::Type, &VectorGetApiInfo},         // Abs
     {Exp::Type, &VectorGetApiInfo},         // Exp

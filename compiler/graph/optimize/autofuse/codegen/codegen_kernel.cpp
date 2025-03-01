@@ -1334,6 +1334,32 @@ std::string ReduceApicall(std::string api_name, const TPipe &tpipe, const std::v
     return ss.str();
 }
 
+std::string ReduceProdApicall(std::string api_name, const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
+  const std::vector<std::reference_wrapper<const Tensor>> &inputs,
+  const std::vector<std::reference_wrapper<const Tensor>> &outputs) {
+    auto x = inputs[0].get();
+    auto y = outputs[0].get();
+
+    auto m_pos = x.vectorized_axis_pos[0];
+    auto k_pos = x.vectorized_axis_pos[1];
+
+    stringstream ss;
+    std::cout<<"Tensor::DtypeName(y.dtype ) == "<<Tensor::DtypeName(y.dtype)<<std::endl;
+    ss << "uint32_t tmp_reduce_shape[] = {"
+    << tpipe.tiler.Size(x.axis_size[m_pos]) << ", "
+    << tpipe.tiler.Size(x.axis_size[k_pos]) << "};"
+    << std::endl;
+    ss << "ReduceProdExtend<"
+    << Tensor::DtypeName(y.dtype) << ", true>" << "("
+    << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], "
+    << x << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x) << "], "
+    << tpipe.tmp_buf << ", "
+    << "tmp_reduce_shape, "
+    << "true"
+    << ");" << std::endl;
+    return ss.str();
+}
+
 /* schedule默认按照向量化轴对齐，对于split、concat这种需要按照concat_dim/split_dim来对齐的，codegen的load/store根据axis_strides
    和vectorized_strides找到对齐的轴 */
 void MergeVecAxisContinous(const Tensor& tensor, uint32_t &vec_cur_index, ge::Expression cur_gm_stride,
@@ -1893,6 +1919,7 @@ std::string ApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisI
       {Sum::Type, {"Sum", ReduceApicall}},
       {Min::Type, {"Min", ReduceApicall}},
       {Mean::Type, {"Mean", ReduceApicall}},
+      {Prod::Type, {"Prod", ReduceProdApicall}},
 
       {Where::Type, {"Where", WhereApicall}},
       {Select::Type, {"Where", WhereApicall}},

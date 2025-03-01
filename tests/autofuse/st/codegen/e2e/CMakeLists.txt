@@ -13,7 +13,7 @@ add_library(e2e_com SHARED
     # ./e2e_multi_vectorize_axis.cpp
     # ./e2e_rmin.cpp
     # ./e2e_load_concat_store.cpp
-    # ./e2e_rmean.cpp
+    ./e2e_rprod.cpp
     # ./e2e_constant_load_le_store.cpp
     # ./e2e_load_zeros_like_store.cpp
     )
@@ -25,3 +25,4 @@ target_include_directories(e2e_com PUBLIC
     )
 
 add_subdirectory(tail_process_z0_split_t_b)
+add_subdirectory(load_rprod_store)
