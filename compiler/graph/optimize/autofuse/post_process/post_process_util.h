@@ -8,8 +8,8 @@
  * ===================================================================================================================*/
 
 
-#ifndef AIR_CXX_COMPILER_GRAPH_OPTIMIZE_AUTOFUSE_CAN_FUSE_BACKEND_SCHEDULER_ADAPTER_ADAPTION_UTIL_H
-#define AIR_CXX_COMPILER_GRAPH_OPTIMIZE_AUTOFUSE_CAN_FUSE_BACKEND_SCHEDULER_ADAPTER_ADAPTION_UTIL_H
+#ifndef AIR_CXX_COMPILER_GRAPH_OPTIMIZE_AUTOFUSE_POST_PROCESS_UTIL_H
+#define AIR_CXX_COMPILER_GRAPH_OPTIMIZE_AUTOFUSE_POST_PROCESS_UTIL_H
 #include "common/checker.h"
 #include "graph/utils/node_utils.h"
 #include "graph/ascend_ir/ascend_ir_core/ascend_ir.h"
@@ -50,6 +50,7 @@ inline Status ProcessAscBackendNodes(const ComputeGraphPtr &ge_or_fused_asc_back
         ge::GraphUtils::DumpGEGraphToOnnx(*fused_graph, fused_graph->GetName() + "_" + node->GetName() + "_" +
             proc_name + "_after");
         fused_graph->Dump();
+        BackendUtils::DumpAscGraph(node);
     } else if (node->GetType() == "FusedAscBackend") {
         GELOGI("FusedAscBackend node(%s), type:%s.", node->GetName().c_str(), node->GetType().c_str());
         GE_ASSERT_NOTNULL(node->GetOpDesc());
@@ -159,4 +160,4 @@ inline Status GetOutputTensorDesc(const NodePtr &node, GeTensorDescPtr &output_t
 
 }
 }
-#endif //AIR_CXX_COMPILER_GRAPH_OPTIMIZE_AUTOFUSE_CAN_FUSE_BACKEND_SCHEDULER_ADAPTER_ADAPTION_UTIL_H
+#endif //AIR_CXX_COMPILER_GRAPH_OPTIMIZE_AUTOFUSE_POST_PROCESS_UTIL_H

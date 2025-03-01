@@ -13,7 +13,7 @@
 #include "graph/utils/graph_utils.h"
 #include "compiler/graph/optimize/autofuse/utils/autofuse_utils.h"
 #include "compiler/graph/optimize/autofuse/utils/autofuse_attrs.h"
-#include "adaption_util.h"
+#include "compiler/graph/optimize/autofuse/post_process/post_process_util.h"
 
 namespace ge {
 namespace {

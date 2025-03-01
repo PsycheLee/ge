@@ -8,15 +8,35 @@
  * ===================================================================================================================*/
 
 
-#ifndef AIR_CXX_COMPILER_GRAPH_OPTIMIZE_AUTOFUSE_CAN_FUSE_BACKEND_SCHEDULER_ADAPTER_ADAPTION_COMPLETE_NODE_ATTRS_H
-#define AIR_CXX_COMPILER_GRAPH_OPTIMIZE_AUTOFUSE_CAN_FUSE_BACKEND_SCHEDULER_ADAPTER_ADAPTION_COMPLETE_NODE_ATTRS_H
+#ifndef AIR_CXX_COMPILER_GRAPH_OPTIMIZE_AUTOFUSE_POST_PROCESS_SCHEDULER_ADAPTER_ADAPTION_COMPLETE_NODE_ATTRS_H
+#define AIR_CXX_COMPILER_GRAPH_OPTIMIZE_AUTOFUSE_POST_PROCESS_SCHEDULER_ADAPTER_ADAPTION_COMPLETE_NODE_ATTRS_H
 #include "common/checker.h"
-#include "adaption_util.h"
-#include "compiler/graph/optimize/autofuse/can_fuse/backend/backend_utils.h"
+#include "compiler/graph/optimize/autofuse/post_process/post_process_util.h"
 
 namespace ge {
 namespace asc_adapt {
-inline Status UpdateTensorAxis(const NodePtr &node, const std::vector<int64_t> axis) {
+inline Status UpdateTensorAttrsIfEmpty(const NodePtr &node, AscTensorAttr *tensor_attr) {
+  GELOGD("before complete attrs: node %s %s, axis size is 0.",
+    node->GetName().c_str(), node->GetType().c_str());
+  NodePtr peer_out_node;
+  GE_ASSERT_SUCCESS(asc_adapt::GetPeerOutNode(node, peer_out_node, 0));
+  // 获取前驱节点的输出描述符
+  GeTensorDescPtr peer_output_tensor_desc;
+  GE_ASSERT_SUCCESS(asc_adapt::GetOutputTensorDesc(peer_out_node, peer_output_tensor_desc));
+  const auto peer_output_attr = peer_output_tensor_desc->GetOrCreateAttrsGroup<AscTensorAttr>();
+  GE_ASSERT_NOTNULL(peer_output_attr);
+  tensor_attr->axis = peer_output_attr->axis;
+  tensor_attr->repeats = peer_output_attr->repeats;
+  tensor_attr->strides = peer_output_attr->strides;
+  GELOGD("after complete attrs:  node %s %s ,axis:%s, repeats:%s stride:%s.",
+      node->GetName().c_str(), node->GetType().c_str(),
+      AutofuseUtils::VectorToStr(tensor_attr->axis).c_str(),
+      AutofuseUtils::VectorToStr(tensor_attr->repeats).c_str(),
+      AutofuseUtils::VectorToStr(tensor_attr->strides).c_str());
+  return SUCCESS;
+}
+
+inline Status UpdateTensorAttrs(const NodePtr &node, const std::vector<int64_t> axis) {
   // 获取node属性
   const auto &op_desc = node->GetOpDesc();
   GE_ASSERT_NOTNULL(op_desc);
@@ -24,8 +44,14 @@ inline Status UpdateTensorAxis(const NodePtr &node, const std::vector<int64_t> a
   // 更新output tensor desc属性
   for (size_t i = 0U; i < node->GetAllOutDataAnchorsSize(); ++i) {
     const auto output_tensor_desc = op_desc->MutableOutputDesc(i);
-    const auto tensor_attr = output_tensor_desc->GetAttrsGroup<AscTensorAttr>();
+    auto tensor_attr = output_tensor_desc->GetAttrsGroup<AscTensorAttr>();
     GE_ASSERT_NOTNULL(tensor_attr);
+    if (tensor_attr->axis.size() == 0) {
+      // 当前节点的轴信息为空，则需要根据前一个节点的轴信息进行补齐，data、load、broadcast、reduce等节点轴信息不为空
+      GE_ASSERT_SUCCESS(UpdateTensorAttrsIfEmpty(node, tensor_attr));
+      continue;
+    }
+    // 当前节点的轴信息不为空，则根据graph的轴信息进行补齐，data、load、broadcast、reduce等节点轴信息不为空
     GELOGD("before complete attrs: node %s %s, axis:%s, repeats:%s stride:%s.",
         node->GetName().c_str(), node->GetType().c_str(),
         AutofuseUtils::VectorToStr(tensor_attr->axis).c_str(),
@@ -96,7 +122,7 @@ inline Status CompleteNodeAttrsOnAscGraph(const ComputeGraphPtr &asc_graph) {
     //     AutofuseUtils::VectorToStr(axis).c_str(), asc_graph->GetName().c_str());
 
     // 以sched轴刷新tensor轴
-    UpdateTensorAxis(node, axis);
+    UpdateTensorAttrs(node, axis);
   }
   return SUCCESS;
 }
@@ -108,4 +134,4 @@ inline Status CompleteNodeAttrsOnAscGraphForSched(const ComputeGraphPtr &ge_or_f
 }
 }
 }
-#endif // AIR_CXX_COMPILER_GRAPH_OPTIMIZE_AUTOFUSE_CAN_FUSE_BACKEND_SCHEDULER_ADAPTER_ADAPTION_COMPLETE_NODE_ATTRS_H
+#endif // AIR_CXX_COMPILER_GRAPH_OPTIMIZE_AUTOFUSE_POST_PROCESS_SCHEDULER_ADAPTER_ADAPTION_COMPLETE_NODE_ATTRS_H
