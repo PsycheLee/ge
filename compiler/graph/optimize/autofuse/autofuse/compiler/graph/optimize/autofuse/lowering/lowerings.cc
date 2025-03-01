@@ -194,7 +194,7 @@ OpDescPtr BuildOpDescForKernelBox(loop::KernelBox &kernel_box, std::vector<const
   GE_ASSERT_NOTNULL(anchor);
   std::string graph_name = loop::BufferName(anchor) + "_graph";
   auto asc_graph = kernel_box.Realize<loop::AscOverrides>(graph_name, true /*do cse*/);
-  GE_ASSERT_NOTNULL(asc_graph);
+  GE_WARN_ASSERT(asc_graph != nullptr, "Realize AscendC IR graph for kernel box %s failed", kernel_box.Name().c_str());
   origin_inputs = asc_graph->GetInputs();
   GELOGI("Realize AscendC IR graph %s for kernel box %s", graph_name.c_str(), kernel_box.DebugString().c_str());
   std::string asc_op_name = loop::BufferName(anchor) + "_asc";
@@ -304,6 +304,29 @@ void RealizeKernelBoxesByCategory(const NodePtr &node, std::vector<loop::KernelB
     }
   }
 }
+
+graphStatus AddDataEdgesForAscNode(const NodePtr &asc_node, const std::vector<const OutDataAnchor *> &inputs,
+                                   ge::OutDataAnchor *origin_output, std::set<const ge::Node *> &used_in_nodes) {
+  const auto asc_out_anchor = asc_node->GetOutDataAnchor(0);
+  GE_ASSERT_NOTNULL(asc_out_anchor);
+  for (const auto &dst_anchor : origin_output->GetPeerInDataAnchors()) {
+    GELOGD("Replace src of edge %s->%s to %s", loop::BufferName(origin_output).c_str(),
+           loop::BufferName(dst_anchor).c_str(), loop::BufferName(asc_out_anchor).c_str());
+    GE_ASSERT_GRAPH_SUCCESS(GraphUtils::RemoveEdge(origin_output->shared_from_this(), dst_anchor));
+    GE_ASSERT_GRAPH_SUCCESS(GraphUtils::AddEdge(asc_out_anchor, dst_anchor));
+  }
+
+  for (size_t i = 0U; i < inputs.size(); i++) {
+    const auto ascend_out = const_cast<ge::OutDataAnchor *>(inputs[i]);
+    GE_ASSERT_NOTNULL(ascend_out);
+    used_in_nodes.insert(ascend_out->GetOwnerNode().get());
+    auto asc_input_anchor = asc_node->GetInDataAnchor(static_cast<int32_t>(i));
+    GELOGD("Add new data edge %s->%s", loop::BufferName(ascend_out).c_str(),
+           loop::BufferName(asc_input_anchor).c_str());
+    GE_ASSERT_GRAPH_SUCCESS(GraphUtils::AddEdge(ascend_out->shared_from_this(), asc_input_anchor));
+  }
+  return GRAPH_SUCCESS;
+}
 }  // namespace
 
 graphStatus LoweringManager::Lowering(const NodePtr &node) {
@@ -374,37 +397,25 @@ graphStatus LoweringManager::FusedLoopToAscBackendOp(const ComputeGraphPtr &grap
     std::vector<loop::KernelBox> kernel_boxes = GetRealizedKernelBoxes(node, config);
     NodePtr expect_position = node;  // Start position for Asc op
     for (auto &kernel_box : kernel_boxes) {
-      auto *anchor = const_cast<ge::OutDataAnchor *>(kernel_box.TargetBuffer());
-      GE_ASSERT_NOTNULL(anchor);
+      auto *target_buffer = const_cast<ge::OutDataAnchor *>(kernel_box.TargetBuffer());
+      GE_ASSERT_NOTNULL(target_buffer);
       std::vector<const OutDataAnchor *> inputs;
       auto asc_node = graph->InsertNode(expect_position, BuildOpDescForKernelBox(kernel_box, inputs));
-      GE_ASSERT_NOTNULL(expect_position);
+      if (asc_node == nullptr) {  // Maybe trigger by unsupported asc dtype, we never failed lowering
+        GELOGW("Drop kernel box %s for buffer %s as failed to build AscendC IR node", kernel_box.Name().c_str(),
+               loop::BufferName(target_buffer).c_str());
+        continue;
+      }
       expect_position = asc_node;
-      auto asc_out_anchor = asc_node->GetOutDataAnchor(0);
-      GE_ASSERT_NOTNULL(asc_out_anchor);
-      ascend_out_to_asc_out[anchor] = asc_out_anchor.get();
-      for (const auto &dst_anchor : anchor->GetPeerInDataAnchors()) {
-        GELOGD("Replace src of edge %s->%s to %s", loop::BufferName(anchor).c_str(),
-               loop::BufferName(dst_anchor).c_str(), loop::BufferName(asc_out_anchor).c_str());
-        GE_ASSERT_GRAPH_SUCCESS(GraphUtils::RemoveEdge(anchor->shared_from_this(), dst_anchor));
-        GE_ASSERT_GRAPH_SUCCESS(GraphUtils::AddEdge(asc_out_anchor, dst_anchor));
-      }
-
-      std::set<const ge::Node *> used_in_nodes;  // 当前融合节点实际使用的当前AscendC IR节点输出
-      for (size_t i = 0U; i < inputs.size(); i++) {
-        auto ascend_out = inputs[i];
-        GE_ASSERT_NOTNULL(ascend_out);
-        auto iter = ascend_out_to_asc_out.find(ascend_out);
+      ascend_out_to_asc_out[target_buffer] = asc_node->GetOutDataAnchor(0).get();
+      for (auto &input : inputs) {
+        auto iter = ascend_out_to_asc_out.find(input);
         if (iter != ascend_out_to_asc_out.end()) {
-          ascend_out = iter->second;
+          input = iter->second;
         }
-        used_in_nodes.insert(ascend_out->GetOwnerNode().get());
-        auto asc_input_anchor = asc_node->GetInDataAnchor(static_cast<int32_t>(i));
-        GELOGD("Add new data edge %s->%s", loop::BufferName(ascend_out).c_str(),
-               loop::BufferName(asc_input_anchor).c_str());
-        GE_ASSERT_GRAPH_SUCCESS(
-            GraphUtils::AddEdge(const_cast<ge::OutDataAnchor *>(ascend_out)->shared_from_this(), asc_input_anchor));
       }
+      std::set<const ge::Node *> used_in_nodes;
+      GE_ASSERT_GRAPH_SUCCESS(AddDataEdgesForAscNode(asc_node, inputs, target_buffer, used_in_nodes));
 
       std::set<NodePtr> unused_in_nodes;
       GE_ASSERT_GRAPH_SUCCESS(GetUnusedInNodes(kernel_box, used_in_nodes, unused_in_nodes));
