@@ -71,6 +71,7 @@ include_directories(${METADEF_DIR}/inc/external/graph)
 include_directories(${METADEF_DIR}/inc/graph)
 include_directories(${METADEF_DIR}/inc/graph/ascend_ir)
 include_directories(${METADEF_DIR}/inc/graph/ascend_ir/ascend_ir_core)
+include_directories(${METADEF_DIR}/inc/graph/ascend_ir/utils)
 include_directories(${METADEF_DIR}/inc)
 include_directories(${METADEF_DIR}/inc/graph/utils)
 include_directories(${METADEF_DIR}/graph)
@@ -108,8 +109,10 @@ target_link_directories(depends INTERFACE
     ${ASCEND_ROOT}/x86_64-linux/devlib
     ${ASCEND_OPENSDK}/lib/stub)
 
-add_subdirectory(test)
-add_subdirectory(tests/st/)
+if (ENABLE_OPEN_SRC)
+    add_subdirectory(test)
+    add_subdirectory(tests/st/)
+endif ()
 
 if (DEFINED RUN_TEST)
     set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -fprofile-arcs -ftest-coverage")
@@ -190,10 +193,10 @@ message(STATUS "INCLUDE_DIR_LIST=${INCLUDE_DIR_LIST}")
 message(STATUS "COMPILE_DEFS_LIST=${COMPILE_DEFS_LIST}")
 add_library(aihac_codegen SHARED ${SRC_FILE_LIST})
 
-target_include_directories(aihac_codegen PRIVATE
+target_include_directories(aihac_codegen PUBLIC
 ${INCLUDE_DIR_LIST}
 )
-target_link_libraries(aihac_codegen PRIVATE
+target_link_libraries(aihac_codegen PUBLIC
 ${LINK_LIBS_LIST}
 )
 
