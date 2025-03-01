@@ -23,7 +23,7 @@
 
 namespace gert {
 namespace memory {
-std::vector<CachingMemAllocator *> CachingMemAllocator::caching_mem_allocator_pool_ = {};
+thread_local std::vector<CachingMemAllocator *> CachingMemAllocator::caching_mem_allocator_pool_ = {};
 std::mutex CachingMemAllocator::mutex_;
 
 ge::MemBlock *CachingMemAllocator::AllocateWithTryRecycle(size_t size) {

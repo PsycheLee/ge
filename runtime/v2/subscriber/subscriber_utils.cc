@@ -35,7 +35,7 @@ uint32_t SubscriberUtils::GetProfKernelType(const char *kernel_type, bool is_for
     if (!is_for_host_l1) {
       return kInvalidProfKernelType;
     }
-    GELOGI("Kernel type is not builtin.");
+    GELOGI("Kernel type %s is not builtin.", kernel_type);
     uint32_t type_id;
     if (ge::AddOverflow(static_cast<uint32_t>(GlobalProfilingWrapper::GetInstance()->RegisterString(kernel_type)),
                         static_cast<uint32_t>(GeProfInfoType::kNodeLevelEnd), type_id) == ge::SUCCESS) {

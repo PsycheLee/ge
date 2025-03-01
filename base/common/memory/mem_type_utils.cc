@@ -83,7 +83,8 @@ std::string MemTypeUtils::ToString(const MemoryType external_mem_type) {
 }
 
 bool MemTypeUtils::IsMemoryTypeSpecial(const int64_t memory_type) {
-  if ((memory_type == RT_MEMORY_DEFAULT) || (memory_type == RT_MEMORY_HBM) || (memory_type == RT_MEMORY_DDR)) {
+  const auto unsigned_type = static_cast<uint64_t>(memory_type);
+  if ((unsigned_type == RT_MEMORY_DEFAULT) || (unsigned_type == RT_MEMORY_HBM) || (unsigned_type == RT_MEMORY_DDR)) {
     return false;
   } else {
     return true;

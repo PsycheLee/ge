@@ -143,7 +143,8 @@ Status MemLayoutConflictOptimizer::SolveConflict(ComputeGraphPtr &graph, AnchorS
   return SUCCESS;
 }
 
-Status MemLayoutConflictOptimizer::SolveInAnchorConflict(ComputeGraphPtr &graph, InDataAnchorPtr &in_anchor) const {
+Status MemLayoutConflictOptimizer::SolveInAnchorConflict(const ComputeGraphPtr &graph,
+                                                         const InDataAnchorPtr &in_anchor) const {
   (void)graph;
   OpDescPtr identity_op = nullptr;
   GE_ASSERT_SUCCESS(MemLayoutConflictUtil::CreateIdentityOpDesc({in_anchor}, identity_op));
@@ -158,7 +159,8 @@ Status MemLayoutConflictOptimizer::SolveInAnchorConflict(ComputeGraphPtr &graph,
   return SUCCESS;
 }
 
-Status MemLayoutConflictOptimizer::SolveOutAnchorConflict(ComputeGraphPtr &graph, OutDataAnchorPtr &out_anchor) const {
+Status MemLayoutConflictOptimizer::SolveOutAnchorConflict(const ComputeGraphPtr &graph,
+                                                          const OutDataAnchorPtr &out_anchor) const {
   (void)graph;
   const auto peer_in_anchors = out_anchor->GetPeerInDataAnchors();
   if (!peer_in_anchors.empty()) {

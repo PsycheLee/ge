@@ -41,9 +41,9 @@ class MemLayoutConflictOptimizer {
 
   Status SolveConflict(ComputeGraphPtr &graph, AnchorSet &anchors) const;
 
-  Status SolveInAnchorConflict(ComputeGraphPtr &graph, InDataAnchorPtr &in_anchor) const;
+  Status SolveInAnchorConflict(const ComputeGraphPtr &graph, const InDataAnchorPtr &in_anchor) const;
 
-  Status SolveOutAnchorConflict(ComputeGraphPtr &graph, OutDataAnchorPtr &out_anchor) const;
+  Status SolveOutAnchorConflict(const ComputeGraphPtr &graph, const OutDataAnchorPtr &out_anchor) const;
 };
 }  // namespace ge
 #endif  // GE_GRAPH_PASSES_MEM_CHECK_PASS_H_

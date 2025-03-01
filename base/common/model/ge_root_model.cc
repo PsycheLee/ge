@@ -130,7 +130,7 @@ Status GeRootModel::SetLogicDeviceId(const std::string &logic_device_id, bool is
   GE_CHECK_NOTNULL(root_graph);
   const auto &it = subgraph_instance_name_to_model_.find(root_graph->GetName());
   GeModelPtr ge_model;
-  if (it == subgraph_instance_name_to_model_.cend()) {
+  if (it == subgraph_instance_name_to_model_.end()) {
     GELOGD("submodel root model not found, root_graph name = %s", root_graph->GetName().c_str());
     ge_model = MakeShared<GeModel>();
     GE_CHECK_NOTNULL(ge_model);
@@ -320,9 +320,9 @@ Status GeRootModel::GetSummaryFeatureMemory(std::vector<FeatureMemoryPtr> &all_f
     for (size_t index = 0UL; index < sub_mem_infos.size(); ++index) {
       const auto &sub_memory_info = sub_mem_infos[index];
       // 0U: memory_type, 1U:logic_memory_base, 2U:memory_size, 3U:is_fixed_addr_prior
-      bool is_fixed_addr_prior = (sub_memory_info.size() > 3U) && (sub_memory_info[3U] != 0UL);
+      const bool is_fixed_addr_prior = (sub_memory_info.size() > 3U) && (sub_memory_info[3U] != 0L);
       // 2U:memory_size, is_fixed_addr_prior is true set memory size to fixed size
-      fixed_mem_size += (is_fixed_addr_prior ? sub_memory_info[2U] : 0UL);
+      fixed_mem_size += (is_fixed_addr_prior ? static_cast<size_t>(sub_memory_info[2U]) : 0UL);
     }
     if (fixed_mem_size > hbm_fixed_feature_mem) {
       hbm_fixed_feature_mem = fixed_mem_size;

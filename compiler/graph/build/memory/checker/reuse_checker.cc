@@ -17,6 +17,7 @@
 #include "graph/build/memory/block_mem_assigner.h"
 #include "graph/optimize/mem_layout_conflict_optimize/mem_layout_conflict_util.h"
 #include "graph/unfold/graph_unfolder.h"
+#include "runtime/mem.h"
 
 namespace ge {
 namespace {
@@ -268,6 +269,7 @@ Status ReuseChecker::CollectNodeOffset() {
       const auto memory_type = GetMemoryType(op_desc, out_anchor_ptr->GetIdx(), output_memory_types);
       const auto symbol_index = GetSymbolIndex(node_ptr, static_cast<uint32_t>(out_anchor_ptr->GetIdx()));
       const auto output_tensor_desc = op_desc->MutableOutputDesc(static_cast<uint32_t>(out_anchor_ptr->GetIdx()));
+      GE_ASSERT_NOTNULL(output_tensor_desc);
       int64_t mem_size = 0;
       BlockMemAssigner::GetTensorSize(*output_tensor_desc, mem_size);
       GE_ASSERT_SUCCESS(ModifySizeIfNeed(out_anchor_ptr, mem_size));

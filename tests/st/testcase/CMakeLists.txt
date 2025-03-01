@@ -111,6 +111,8 @@ add_executable(graph_engine_test
     "${AIR_CODE_DIR}/tests/st/testcase/test_optimization_option.cc"
     "${AIR_CODE_DIR}/tests/st/testcase/dump/static_shape/static_shape_dump_test.cc"
     "${AIR_CODE_DIR}/tests/ut/ge/graph/optimize/graph_lint_unittest.cc"
+    "${AIR_CODE_DIR}/tests/st/testcase/test_symbolic_shape_inference.cc"
+    "${AIR_CODE_DIR}/tests/ut/ge/graph/optimize/symbolic/symbolic_shape_test_utils.cc"
 )
 
 add_dependencies(graph_engine_test mdat)
@@ -135,6 +137,7 @@ target_include_directories(graph_engine_test PRIVATE
     ${AIR_CODE_DIR}/tests/framework/ge_runtime_stub/include
     ${AIR_CODE_DIR}/tests/framework/ge_running_env/include
     ${AIR_CODE_DIR}/tests/framework/macro_utils
+    ${AIR_CODE_DIR}/tests/ut/ge/graph/optimize/symbolic
 )
 
 set_target_properties(graph_engine_test PROPERTIES CXX_STANDARD 17)
@@ -145,7 +148,7 @@ target_link_libraries(graph_engine_test
     -Wl,--whole-archive
     graphengine
     -Wl,--no-whole-archive
-    gert_op_impl ge_running_env ge_graph_dsl st_stubs ge_runtime_stub GTest::gtest GTest::gmock GTest::gmock_main
+    gert_op_impl eager_graph_builder ge_running_env ge_graph_dsl st_stubs ge_runtime_stub GTest::gtest GTest::gmock GTest::gmock_main
 )
 
 ################################################################################

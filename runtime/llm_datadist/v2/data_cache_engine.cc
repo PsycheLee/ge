@@ -26,7 +26,6 @@ namespace {
 constexpr size_t kMaxDimNum = 32U;
 constexpr size_t kAlignment = 4096U;
 constexpr size_t kOneLayerCacheNum = 2UL;
-constexpr uint32_t kMaxRegisterNum = 256U;
 
 ge::Status ParseMemoryPoolConfig(const std::string &mem_pool_config, size_t &pool_size, size_t &page_shift) {
   const std::string &json_str = mem_pool_config;
@@ -74,11 +73,6 @@ ge::Status DataCacheEngine::Register(const llm::CacheDesc &cache_desc, const std
                          ge::LLM_PARAM_INVALID, "cache addrs size[%zu] is not equal to num_tensors[%u] of cache_desc",
                          cache.per_device_tensor_addrs[0].size(), cache_desc.num_tensors);
   std::lock_guard<std::mutex> lock(mu_);
-  if (cache_desc.placement == static_cast<uint32_t>(CachePlacement::DEVICE)) {
-    GE_CHK_BOOL_RET_STATUS(cache_desc.num_tensors <= (kMaxRegisterNum - registered_mem_num_), ge::LLM_PARAM_INVALID,
-                           "Max memory num is:%u, request num is:%u, already registered num is:%u", kMaxRegisterNum,
-                           cache_desc.num_tensors, registered_mem_num_);
-  }
   const auto cache_id = cache_id_gen_.fetch_add(1, std::memory_order::memory_order_relaxed);
   GE_CHECK_GE(cache_id, 1);
   int64_t tensor_size;
@@ -102,9 +96,6 @@ ge::Status DataCacheEngine::Register(const llm::CacheDesc &cache_desc, const std
   cache.cache_id = cache_id;
   GELOGI("[cache_id:%ld][Register] success, num_tensors = %u, shape = %s", cache_id, cache_desc.num_tensors,
          ge::ToString(cache_desc.shape).c_str());
-  if (cache_desc.placement == static_cast<uint32_t>(CachePlacement::DEVICE)) {
-    registered_mem_num_ += cache_desc.num_tensors;
-  }
   return ge::SUCCESS;
 }
 
