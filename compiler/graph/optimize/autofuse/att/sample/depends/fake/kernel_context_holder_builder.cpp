@@ -24,7 +24,7 @@ namespace {
 void SetSpaceRegistry(const std::vector<std::pair<ge::AscendString, ge::AnyValue>> &private_attrs_) {
   auto space_registry = std::make_shared<gert::OpImplSpaceRegistry>();
   auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
-  gert::OpImplKernelRegistry::OpImplFunctions funcs;
+  gert::OpImplKernelRegistry::OpImplFunctionsV2 funcs;
   funcs.max_tiling_data_size = 100;
   funcs.host_inputs = 1;
   funcs.tiling_dependency = 1;

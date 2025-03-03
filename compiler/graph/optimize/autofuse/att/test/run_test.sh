@@ -112,6 +112,8 @@ cmake_generate_make() {
 
 # create build path
 build_att() {
+  # make sure use local lib
+  unset LD_LIBRARY_PATH
   echo "create build directory and build Att llt"
   cd "${BASEPATH}"
 

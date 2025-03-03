@@ -49,7 +49,7 @@ void FaBeforeAutoFuse(ge::AscGraph &graph, std::vector<std::vector<int64_t>> &ra
   *query.y.axis = bmm1ResAxis;
   *query.y.repeats = {B, N, G, S1, ONE, D, ONE};
   *query.y.strides = {N*G*S1*D, G*S1*D, S1*D, D, ZERO, ONE, ZERO};
-  query.index = 0;
+  query.ir_attr.SetIndex(0);
   // query.axis_continuous_map = {{0, 1}, {2}, {3}, {4}, {INT64_MAX}, {5}, {INT64_MAX}};
 
   Data key("key", graph);
@@ -59,7 +59,7 @@ void FaBeforeAutoFuse(ge::AscGraph &graph, std::vector<std::vector<int64_t>> &ra
   *key.y.axis = bmm1ResAxis;
   *key.y.repeats = {B, N, G, ONE, S2, D, ONE};
   *key.y.strides = {N*S1*D, S2*D, S2*D, ZERO, D, ONE, ZERO};
-  key.index = 1;
+  key.ir_attr.SetIndex(1);
   // key.axis_continuous_map = {{0, 1}, {2}, {3}, {INT64_MAX}, {4}, {5}, {INT64_MAX}};
 
   MatMul bmm1("bmm1");
