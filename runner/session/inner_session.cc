@@ -149,7 +149,7 @@ Status InnerSession::Initialize() {
     GELOGW("[InnerSession:%lu] session already initialize.", session_id_);
     return SUCCESS;
   }
-  
+
   logLevel_ = dlog_getlevel(GE_MODULE_NAME, nullptr);
   // If the global options and the session options are duplicated, the session options is preferred.
   auto all_options = options_;
@@ -347,7 +347,7 @@ Status InnerSession::AddGraph(uint32_t graph_id, const Graph &graph,
   return SUCCESS;
 }
 
-Status InnerSession::LoadGraph(const uint32_t graph_id, 
+Status InnerSession::LoadGraph(const uint32_t graph_id,
                                const std::map<AscendString, AscendString> &options, void *stream) {
   GELOGI("[InnerSession] Load graph by graph_id=%u, stream = %p", graph_id, stream);
   GraphNodePtr graph_node = nullptr;
@@ -365,13 +365,13 @@ Status InnerSession::LoadGraph(const uint32_t graph_id,
     GELOGE(GE_GRAPH_NOT_BUILT, "[Check][CompileFlag] Graph must be compiled before loaded, graph_id = %u", graph_id);
     return GE_GRAPH_NOT_BUILT;
   }
-  
+
   if (graph_node->GetLoadFlag()) {
     REPORT_INNER_ERROR("E19999", "Graph has been loaded, graph_id = %u", graph_id);
     GELOGE(GE_GRAPH_REPEAT_OPERATION, "[Check][LoadFlag] Graph has been loaded, graph_id = %u", graph_id);
     return GE_GRAPH_REPEAT_OPERATION;
   }
-  
+
   auto &graph_options = const_cast<std::map<std::string, std::string>&>(graph_node->GetOptions());
   for (const auto &iter : options) {
     GELOGI("Get option key[%s] value[%s].", iter.first.GetString(), iter.second.GetString());
@@ -379,7 +379,7 @@ Status InnerSession::LoadGraph(const uint32_t graph_id,
       graph_options.emplace(iter.first.GetString(), iter.second.GetString());
     }
   }
-  
+
   FlowModelPtr ge_root_model = graph_node->GetFlowModel();
   GE_CHECK_NOTNULL(ge_root_model);
   UpdateThreadContext(graph_options);
@@ -884,7 +884,9 @@ Status InnerSession::AddDumpProperties(const DumpProperties &dump_properties) {
   }
   if ((!dump_properties.GetEnableDump().empty()) || (!dump_properties.GetEnableDumpDebug().empty())) {
     // if dump option set, add dump property
-    DumpManager::GetInstance().AddDumpProperties(session_id_, dump_properties);
+    GE_IF_BOOL_EXEC(DumpManager::GetInstance().AddDumpProperties(session_id_, dump_properties) != SUCCESS,
+                    GELOGE(PARAM_INVALID, "[Add][DumpProperties] failed, session_id:%lu.", session_id_);
+                    return PARAM_INVALID);
     if (DumpManager::GetInstance().CheckIfAclDumpSet()) {
       GELOGW("Set dump by options and acl simultaneously, will use the option setting.");
     }
