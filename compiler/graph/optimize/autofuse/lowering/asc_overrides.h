@@ -38,7 +38,7 @@ class AscVar : public Var {
         tensor_ = &node_->outputs[index_];
       }
     } catch (const AscIRException &) {
-      // do nothing
+      tensor_ = nullptr;
     }
   }
   AscVar(const AscVar &other) = default;
@@ -54,7 +54,7 @@ class AscVar : public Var {
   }
 
   [[nodiscard]] bool IsValid() const override {
-    return node_ != nullptr && tensor_ != nullptr;
+    return tensor_ != nullptr && tensor_->attr.dtype != ge::DT_UNDEFINED;
   }
 
   void SetTensorLoop(std::vector<int64_t> axis, std::vector<Expression> repeats, std::vector<Expression> strides) {
@@ -64,13 +64,6 @@ class AscVar : public Var {
     tensor_->attr.axis = std::move(axis);
     tensor_->attr.repeats = std::move(repeats);
     tensor_->attr.strides = std::move(strides);
-  }
-
-  void SetTensorDtype(ge::DataType dtype) {
-    if (!IsValid()) {
-      return;
-    }
-    tensor_->attr.dtype = dtype;
   }
 
   [[nodiscard]] ge::DataType Dtype() const {
@@ -236,9 +229,8 @@ class AscOverrides final : public OpOverrides {
     if (cached.IsValid()) {
       return cached;
     }
-    auto op = MakeAscVar<ascir::op::Scalar>();
+    auto op = MakeAscVar<ascir::op::Scalar>(dtype);
     AttrUtils::SetStr(op.Src()->GetOpDesc(), "value", face);
-    op.SetTensorDtype(dtype);
     return MakeCse(cse_key, op);
   }
 
@@ -352,8 +344,7 @@ class AscOverrides final : public OpOverrides {
     if (cached_var.IsValid()) {
       return cached_var;
     }
-    auto op = MakeAscVar<ascir::op::Cast>(x);
-    op.SetTensorDtype(dst_type);
+    auto op = MakeAscVar<ascir::op::Cast>(dst_type, x);
     return MakeCse(cse_key, op);
   }
 
@@ -361,9 +352,8 @@ class AscOverrides final : public OpOverrides {
   AscVar AddInput(const std::string &buffer) {
     inputs_.emplace_back(GetBufferSrc(buffer));
     GE_ASSERT_NOTNULL(inputs_.back(), "Load from unknown buffer %s", buffer.c_str());
-    auto data = MakeAscVar<ascir::op::Data>();
+    auto data = MakeAscVar<ascir::op::Data>(GetBufferDtype(buffer));
     AttrUtils::SetInt(data.Src()->GetOpDesc(), "index", static_cast<int64_t>(inputs_.size() - 1U));
-    data.SetTensorDtype(GetBufferDtype(buffer));
     return data;
   }
 
@@ -408,14 +398,12 @@ class AscOverrides final : public OpOverrides {
       return cached_pack_var;
     }
     std::vector<AscVar> vars = ToVector(args...);
-    auto node = MakeRawNode<T>(vars, {}, {NUM_OUTPUTS});
+    auto node = MakeRawNode<T>(vars, {}, {}, {NUM_OUTPUTS});
 
-    auto dtype = vars.empty() ? ge::DT_UNDEFINED : vars[0].Dtype();
     std::vector<AscVar> asc_vars;
     asc_vars.reserve(NUM_OUTPUTS);
     for (size_t i = 0U; i < NUM_OUTPUTS; i++) {
       asc_vars.push_back(AscVar(node, i));
-      asc_vars.back().SetTensorDtype(dtype);
     }
     return MakeCse(cse_key, asc_vars);
   }
@@ -479,24 +467,41 @@ class AscOverrides final : public OpOverrides {
     return {};
   }
 
+  static graphStatus SetAscNodeOutputDtypes(const AscNodePtr &node, const std::vector<ge::DataType> &output_dtypes) {
+    // 推导出的dtype数量应该和输出anchor数量相等
+    GE_ASSERT(node->GetAllOutDataAnchorsSize() == output_dtypes.size(),
+              "Output dtype size mismatch for %s, expect %zu, got %zu", node->GetName().c_str(),
+              node->GetAllOutDataAnchorsSize(), output_dtypes.size());
+    try {
+      for (size_t i = 0U; i < output_dtypes.size(); i++) {
+        node->outputs[i].attr.dtype = output_dtypes[i];
+      }
+    } catch (const AscIRException &) {
+      return GRAPH_FAILED;
+    }
+    return GRAPH_SUCCESS;
+  }
+
   template <typename T>
-  AscNodePtr MakeRawNode(const std::vector<AscVar> &vars, const std::vector<size_t> &dynamic_input_size = {},
+  AscNodePtr MakeRawNode(const std::vector<AscVar> &vars, const std::vector<ge::DataType> &explicit_output_dtypes = {},
+                         const std::vector<size_t> &dynamic_input_size = {},
                          const std::vector<size_t> &dynamic_output_size = {}) {
-    std::shared_ptr<Operator> op = std::make_shared<T>(NextName(T::Type).c_str());
+    std::shared_ptr<T> op = std::make_shared<T>(NextName(T::Type).c_str());
     GE_ASSERT_NOTNULL(op);
+    GE_ASSERT(dynamic_input_size.size() <= 1U);
+    GE_ASSERT(dynamic_output_size.size() <= 1U);
+    std::vector<ge::DataType> input_dtypes;
     if (dynamic_input_size.size() == 1U) {
+      GE_ASSERT_EQ(vars.size(), dynamic_input_size[0]);
       op->DynamicInputRegister("x", dynamic_input_size[0]);
+      input_dtypes.push_back(vars[0].Dtype());
     } else {
-      for (size_t i = 0U; i < dynamic_input_size.size(); i++) {
-        op->DynamicInputRegister(("x" + std::to_string(i)).c_str(), dynamic_input_size[i]);
+      for (const auto &var : vars) {
+        input_dtypes.push_back(var.Dtype());
       }
     }
     if (dynamic_output_size.size() == 1U) {
       op->DynamicOutputRegister("y", dynamic_output_size[0]);
-    } else {
-      for (size_t i = 0U; i < dynamic_output_size.size(); i++) {
-        op->DynamicOutputRegister(("y" + std::to_string(i)).c_str(), dynamic_output_size[i]);
-      }
     }
     AscNodePtr node = graph_->AddNode(*op);
     GE_ASSERT_NOTNULL(node);
@@ -508,6 +513,25 @@ class AscOverrides final : public OpOverrides {
     for (size_t i = 0U; i < vars.size(); i++) {
       GE_ASSERT_GRAPH_SUCCESS(GraphUtils::AddEdge(vars[i].Buffer(), node->GetInDataAnchor(static_cast<int32_t>(i))));
     }
+    if (node->GetAllOutDataAnchorsSize() == 0U) {
+      return node;
+    }
+    // 除了Cast节点外，其他节点的dtype都是由输入推导出来的，特别地，对于Data和Scalar这种叶子节点，dtype是手动设置的
+    if (std::is_same<T, ascir::op::Cast>::value || vars.empty()) {
+      GE_ASSERT(!explicit_output_dtypes.empty(), "Explicit output dtype is required for %s", T::Type);
+    }
+    std::vector<ge::DataType> output_dtypes = explicit_output_dtypes;
+    GE_WARN_ASSERT_GRAPH_SUCCESS(T::InferDataType(input_dtypes, output_dtypes),
+                                 "Failed to infer dtype for %s with inputs %s", T::Type,
+                                 loop::StrJoin(input_dtypes, [](const DataType &dtype) {
+                                   return TypeUtils::DataTypeToSerialString(dtype);
+                                 }).c_str());
+    if (!dynamic_output_size.empty()) {
+      GE_ASSERT_EQ(node->GetAllOutDataAnchorsSize(), dynamic_output_size[0]);
+      GE_ASSERT_EQ(output_dtypes.size(), 1U);
+      output_dtypes.resize(dynamic_output_size[0], output_dtypes[0]);
+    }
+    GE_ASSERT_SUCCESS(SetAscNodeOutputDtypes(node, output_dtypes));
     return node;
   }
 
@@ -516,12 +540,22 @@ class AscOverrides final : public OpOverrides {
     auto vars = ToVector(args...);
     auto node = MakeRawNode<T>(vars);
     GE_ASSERT_NOTNULL(node);
-    GE_ASSERT(node->GetAllOutDataAnchorsSize() == 1U);
-    auto result = AscVar(node);
-    if (!vars.empty()) {
-      result.SetTensorDtype(vars[0].Dtype());
-    }
-    return result;
+    GE_ASSERT_EQ(node->GetAllOutDataAnchorsSize(), 1U);
+    return AscVar(node);
+  }
+
+  template <typename T, typename... Args>
+  AscVar MakeAscVar(const std::vector<DataType> &explicit_output_dtypes, Args... args) {
+    auto vars = ToVector(args...);
+    auto node = MakeRawNode<T>(vars, explicit_output_dtypes);
+    GE_ASSERT_NOTNULL(node);
+    GE_ASSERT_EQ(node->GetAllOutDataAnchorsSize(), 1U);
+    return AscVar(node);
+  }
+
+  template <typename T, typename... Args>
+  AscVar MakeAscVar(const DataType &explicit_output_dtype, Args... args) {
+    return MakeAscVar<T>(std::vector<ge::DataType>{explicit_output_dtype}, args...);
   }
 
   template <typename T>
@@ -531,14 +565,10 @@ class AscOverrides final : public OpOverrides {
       GE_ASSERT_NOTNULL(var.Get<AscVar>());
       vars.push_back(*var.Get<AscVar>());
     }
-    auto node = MakeRawNode<T>(vars, {vars.size()});
+    auto node = MakeRawNode<T>(vars, {}, {vars.size()});
     GE_ASSERT_NOTNULL(node);
-    GE_ASSERT(node->GetAllOutDataAnchorsSize() == 1U);
-    auto result = AscVar(node);
-    if (!vars.empty()) {
-      result.SetTensorDtype(vars[0].Dtype());
-    }
-    return result;
+    GE_ASSERT_EQ(node->GetAllOutDataAnchorsSize(), 1U);
+    return AscVar(node);
   }
 
   static void AddToVector(std::vector<AscVar> &vec) {

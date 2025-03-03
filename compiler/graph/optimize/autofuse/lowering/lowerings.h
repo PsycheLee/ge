@@ -21,7 +21,7 @@
 namespace ge {
 struct LoweringConfig {
   size_t max_loop_ops = 64U;
-  size_t max_loop_loads = 8U;
+  size_t max_loop_loads = 4U;
 };
 constexpr LoweringConfig kLoweringConfig;
 

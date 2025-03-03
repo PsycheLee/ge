@@ -42,12 +42,21 @@ graphStatus FallbackLowering(const NodePtr &node) {
   return GRAPH_SUCCESS;
 }
 
-std::string WhyRealizeByCategory(loop::KernelBox &kernel_box, const LoweringConfig &config) {
-  if (kernel_box.NumOps() >= config.max_loop_ops) {
-    return "num loop ops " + std::to_string(kernel_box.NumOps()) + " >= " + std::to_string(config.max_loop_ops);
+graphStatus RealizeInputsAndLowering(const NodePtr &node) {
+  for (auto &anchor : node->GetAllInDataAnchors()) {
+    if (anchor != nullptr && anchor->GetPeerOutAnchor() != nullptr) {
+      loop::GetKernelBox(anchor->GetPeerOutAnchor()).Realize();
+    }
   }
-  if (kernel_box.NumLoads() >= config.max_loop_loads) {
-    return "num loads " + std::to_string(kernel_box.NumLoads()) + " >= " + std::to_string(config.max_loop_loads);
+  return LoweringManager::Lowering(node);
+}
+
+std::string WhyRealizeByCategory(loop::KernelBox &kernel_box, const LoweringConfig &config) {
+  if (kernel_box.NumOps() == config.max_loop_ops) {
+    return "num loop ops reach limited " + std::to_string(config.max_loop_ops);
+  }
+  if (kernel_box.NumLoads() == config.max_loop_loads) {
+    return "num loads reach limited " + std::to_string(config.max_loop_loads);
   }
   if (kernel_box.StreamLabel().empty()) {
     return "";
@@ -185,7 +194,7 @@ OpDescPtr BuildOpDescForKernelBox(loop::KernelBox &kernel_box, std::vector<const
   GE_ASSERT_NOTNULL(anchor);
   std::string graph_name = loop::BufferName(anchor) + "_graph";
   auto asc_graph = kernel_box.Realize<loop::AscOverrides>(graph_name, true /*do cse*/);
-  GE_ASSERT_NOTNULL(asc_graph);
+  GE_WARN_ASSERT(asc_graph != nullptr, "Realize AscendC IR graph for kernel box %s failed", kernel_box.Name().c_str());
   origin_inputs = asc_graph->GetInputs();
   GELOGI("Realize AscendC IR graph %s for kernel box %s", graph_name.c_str(), kernel_box.DebugString().c_str());
   std::string asc_op_name = loop::BufferName(anchor) + "_asc";
@@ -232,6 +241,91 @@ void RealizeUnusedBuffers(loop::KernelBox &kernel_box) {
       loop::GetKernelBox(anchor_src).Realize();
     }
   }
+}
+
+std::vector<loop::KernelBox> GetNodeKernelBoxes(const NodePtr &node) {
+  std::vector<loop::KernelBox> kernel_boxes;
+  for (auto &anchor : node->GetAllOutDataAnchors()) {
+    kernel_boxes.push_back(loop::GetKernelBox(anchor));
+  }
+  return kernel_boxes;
+}
+
+bool IsNodeShouldLowering(const NodePtr &node) {
+  std::string super_kernel_scope;
+  if (AttrUtils::GetStr(node->GetOpDesc(), "_super_kernel_scope", super_kernel_scope)) {
+    GELOGI("Skip lowering node %s because it is in super kernel scope %s", node->GetName().c_str(),
+           super_kernel_scope.c_str());
+    return false;
+  }
+  return true;
+}
+
+bool IsAnyKernelBoxIsExtern(const std::vector<loop::KernelBox> &kernel_boxes) {
+  return std::any_of(kernel_boxes.begin(), kernel_boxes.end(),
+                     [](const loop::KernelBox &box) { return box.IsExternKernel(); });
+}
+
+bool IsAnyKernelBoxOversize(std::vector<loop::KernelBox> &kernel_boxes, const LoweringConfig &config) {
+  for (auto &kernel_box : kernel_boxes) {
+    if (kernel_box.NumOps() > config.max_loop_ops) {
+      GELOGI("Kernel box %s num loop ops %zu > %zu", kernel_box.Name().c_str(), kernel_box.NumOps(),
+             config.max_loop_ops);
+      return true;
+    }
+    if (kernel_box.NumLoads() > config.max_loop_loads) {
+      GELOGI("Kernel box %s num loads %zu > %zu", kernel_box.Name().c_str(), kernel_box.NumLoads(),
+             config.max_loop_loads);
+      return true;
+    }
+  }
+  return false;
+}
+
+void RealizeKernelBoxesByCategory(const NodePtr &node, std::vector<loop::KernelBox> &kernel_boxes,
+                                  const LoweringConfig &config) {
+  if (IsNodeHasControlEdges(node)) {  // todo: 添加对控制边处理的补充设计，当前处理策略较为简单
+    for (auto &kernel_box : kernel_boxes) {
+      GELOGI("Realize persistent kernel box %s because node has control edges. loop graph:\n%s",
+             kernel_box.Name().c_str(), kernel_box.Readable().c_str());
+      kernel_box.Realize();
+    }
+    return;
+  }
+  for (auto &kernel_box : kernel_boxes) {
+    if (kernel_box.IsRealizedPersistent()) {
+      continue;
+    }
+    auto realize_reason = WhyRealizeByCategory(kernel_box, config);
+    if (!realize_reason.empty()) {
+      GELOGI("Realize persistent kernel box %s because %s. loop graph:\n%s", kernel_box.Name().c_str(),
+             realize_reason.c_str(), kernel_box.Readable().c_str());
+      kernel_box.Realize();
+    }
+  }
+}
+
+graphStatus AddDataEdgesForAscNode(const NodePtr &asc_node, const std::vector<const OutDataAnchor *> &inputs,
+                                   ge::OutDataAnchor *origin_output, std::set<const ge::Node *> &used_in_nodes) {
+  const auto asc_out_anchor = asc_node->GetOutDataAnchor(0);
+  GE_ASSERT_NOTNULL(asc_out_anchor);
+  for (const auto &dst_anchor : origin_output->GetPeerInDataAnchors()) {
+    GELOGD("Replace src of edge %s->%s to %s", loop::BufferName(origin_output).c_str(),
+           loop::BufferName(dst_anchor).c_str(), loop::BufferName(asc_out_anchor).c_str());
+    GE_ASSERT_GRAPH_SUCCESS(GraphUtils::RemoveEdge(origin_output->shared_from_this(), dst_anchor));
+    GE_ASSERT_GRAPH_SUCCESS(GraphUtils::AddEdge(asc_out_anchor, dst_anchor));
+  }
+
+  for (size_t i = 0U; i < inputs.size(); i++) {
+    const auto ascend_out = const_cast<ge::OutDataAnchor *>(inputs[i]);
+    GE_ASSERT_NOTNULL(ascend_out);
+    used_in_nodes.insert(ascend_out->GetOwnerNode().get());
+    auto asc_input_anchor = asc_node->GetInDataAnchor(static_cast<int32_t>(i));
+    GELOGD("Add new data edge %s->%s", loop::BufferName(ascend_out).c_str(),
+           loop::BufferName(asc_input_anchor).c_str());
+    GE_ASSERT_GRAPH_SUCCESS(GraphUtils::AddEdge(ascend_out->shared_from_this(), asc_input_anchor));
+  }
+  return GRAPH_SUCCESS;
 }
 }  // namespace
 
@@ -303,37 +397,25 @@ graphStatus LoweringManager::FusedLoopToAscBackendOp(const ComputeGraphPtr &grap
     std::vector<loop::KernelBox> kernel_boxes = GetRealizedKernelBoxes(node, config);
     NodePtr expect_position = node;  // Start position for Asc op
     for (auto &kernel_box : kernel_boxes) {
-      auto *anchor = const_cast<ge::OutDataAnchor *>(kernel_box.TargetBuffer());
-      GE_ASSERT_NOTNULL(anchor);
+      auto *target_buffer = const_cast<ge::OutDataAnchor *>(kernel_box.TargetBuffer());
+      GE_ASSERT_NOTNULL(target_buffer);
       std::vector<const OutDataAnchor *> inputs;
       auto asc_node = graph->InsertNode(expect_position, BuildOpDescForKernelBox(kernel_box, inputs));
-      GE_ASSERT_NOTNULL(expect_position);
+      if (asc_node == nullptr) {  // Maybe trigger by unsupported asc dtype, we never failed lowering
+        GELOGW("Drop kernel box %s for buffer %s as failed to build AscendC IR node", kernel_box.Name().c_str(),
+               loop::BufferName(target_buffer).c_str());
+        continue;
+      }
       expect_position = asc_node;
-      auto asc_out_anchor = asc_node->GetOutDataAnchor(0);
-      GE_ASSERT_NOTNULL(asc_out_anchor);
-      ascend_out_to_asc_out[anchor] = asc_out_anchor.get();
-      for (const auto &dst_anchor : anchor->GetPeerInDataAnchors()) {
-        GELOGD("Replace src of edge %s->%s to %s", loop::BufferName(anchor).c_str(),
-               loop::BufferName(dst_anchor).c_str(), loop::BufferName(asc_out_anchor).c_str());
-        GE_ASSERT_GRAPH_SUCCESS(GraphUtils::RemoveEdge(anchor->shared_from_this(), dst_anchor));
-        GE_ASSERT_GRAPH_SUCCESS(GraphUtils::AddEdge(asc_out_anchor, dst_anchor));
-      }
-
-      std::set<const ge::Node *> used_in_nodes;  // 当前融合节点实际使用的当前AscendC IR节点输出
-      for (size_t i = 0U; i < inputs.size(); i++) {
-        auto ascend_out = inputs[i];
-        GE_ASSERT_NOTNULL(ascend_out);
-        auto iter = ascend_out_to_asc_out.find(ascend_out);
+      ascend_out_to_asc_out[target_buffer] = asc_node->GetOutDataAnchor(0).get();
+      for (auto &input : inputs) {
+        auto iter = ascend_out_to_asc_out.find(input);
         if (iter != ascend_out_to_asc_out.end()) {
-          ascend_out = iter->second;
+          input = iter->second;
         }
-        used_in_nodes.insert(ascend_out->GetOwnerNode().get());
-        auto asc_input_anchor = asc_node->GetInDataAnchor(static_cast<int32_t>(i));
-        GELOGD("Add new data edge %s->%s", loop::BufferName(ascend_out).c_str(),
-               loop::BufferName(asc_input_anchor).c_str());
-        GE_ASSERT_GRAPH_SUCCESS(
-            GraphUtils::AddEdge(const_cast<ge::OutDataAnchor *>(ascend_out)->shared_from_this(), asc_input_anchor));
       }
+      std::set<const ge::Node *> used_in_nodes;
+      GE_ASSERT_GRAPH_SUCCESS(AddDataEdgesForAscNode(asc_node, inputs, target_buffer, used_in_nodes));
 
       std::set<NodePtr> unused_in_nodes;
       GE_ASSERT_GRAPH_SUCCESS(GetUnusedInNodes(kernel_box, used_in_nodes, unused_in_nodes));
@@ -435,46 +517,39 @@ graphStatus LoweringManager::LoweringGraph(const ComputeGraphPtr &graph, const L
   for (auto &node : graph->GetAllNodes()) {
     GE_ASSERT_NOTNULL(node);
     GE_ASSERT_NOTNULL(node->GetOpDesc());
-    if (Lowering(node) != GRAPH_SUCCESS) {
+    if (!IsNodeShouldLowering(node) || Lowering(node) != GRAPH_SUCCESS) {
       GELOGI("Fallback lowering for node %s", node->GetName().c_str());
       (void)FallbackLowering(node);
       continue;
     }
-    std::vector<loop::KernelBox> kernel_boxes;
-    for (auto &anchor : node->GetAllOutDataAnchors()) {
-      kernel_boxes.push_back(loop::GetKernelBox(anchor));
-    }
+    std::vector<loop::KernelBox> kernel_boxes = GetNodeKernelBoxes(node);
     // Fallback just like realize all output kernel box persistent if any kernel box is invalid
-    if (std::any_of(kernel_boxes.begin(), kernel_boxes.end(),
-                    [](const loop::KernelBox &box) { return box.IsExternKernel(); })) {
+    if (IsAnyKernelBoxIsExtern(kernel_boxes)) {
       GELOGI("Fallback lowering for node %s as has external kernel box", node->GetName().c_str());
       FallbackLowering(node);  // Run origin ascend ir kernel
       continue;
+    }
+
+    if (IsAnyKernelBoxOversize(kernel_boxes, config)) {
+      GELOGI("Try re-lowering for node %s after realize inputs as kernel box is oversize", node->GetName().c_str());
+      if (RealizeInputsAndLowering(node) != GRAPH_SUCCESS) {
+        GELOGI("Fallback lowering for node %s as lowered failed after realize inputs", node->GetName().c_str());
+        (void)FallbackLowering(node);
+        continue;
+      }
+      kernel_boxes = GetNodeKernelBoxes(node);
+      if (IsAnyKernelBoxOversize(kernel_boxes, config)) {
+        GELOGI("Fallback lowering for node %s as kernel box oversize after realize inputs", node->GetName().c_str());
+        (void)FallbackLowering(node);
+        continue;
+      }
     }
 
     for (auto &kernel_box : kernel_boxes) {
       RealizeUnusedBuffers(kernel_box);  // Realize unused buffers, such as input buffer of zero_like
     }
 
-    if (IsNodeHasControlEdges(node)) {  // todo: 添加对控制边处理的补充设计，当前处理策略较为简单
-      for (auto &kernel_box : kernel_boxes) {
-        GELOGI("Realize persistent kernel box %s because node has control edges. loop graph:\n%s",
-               kernel_box.Name().c_str(), kernel_box.Readable().c_str());
-        kernel_box.Realize();
-      }
-      continue;
-    }
-    for (auto &kernel_box : kernel_boxes) {
-      if (kernel_box.IsRealizedPersistent()) {
-        continue;
-      }
-      auto realize_reason = WhyRealizeByCategory(kernel_box, config);
-      if (!realize_reason.empty()) {
-        GELOGI("Realize persistent kernel box %s because %s. loop graph:\n%s", kernel_box.Name().c_str(),
-               realize_reason.c_str(), kernel_box.Readable().c_str());
-        kernel_box.Realize();
-      }
-    }
+    RealizeKernelBoxesByCategory(node, kernel_boxes, config);
   }
   return GRAPH_SUCCESS;
 }
