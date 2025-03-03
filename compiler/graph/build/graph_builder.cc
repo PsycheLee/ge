@@ -33,6 +33,7 @@
 #include "graph/debug/ge_attr_define.h"
 #include "graph/utils/op_type_utils.h"
 #include "graph/unfold/graph_unfolder.h"
+#include "graph/passes/feature/super_kernel_pass.h"
 
 using domi::BuildMode;
 
@@ -803,6 +804,9 @@ Status GraphBuilder::GetTaskInfo(const ge::ModelBuilder &builder, const ModelPtr
   GE_DUMP(comp_graph, "AfterOptimizeStreamedSubGraph");
   auto *get_var_mem_base = reinterpret_cast<uint8_t *>(reinterpret_cast<uintptr_t>(var_manager->GetVarMemLogicBase()));
   uint64_t var_size = (var_manager->GetVarMemSize(RT_MEMORY_HBM) > 0) ? var_manager->GetVarMemMaxSize() : 0;
+  SuperKernelPass sk_pass;
+  sk_pass.Run(comp_graph);
+  GE_DUMP(comp_graph, "AfterSkGraph");
   TaskGenerator task_generator(get_var_mem_base, var_size, &(run_context.GetRunContext()));
   return task_generator.GetTaskInfo(comp_graph, session_id, *model_ptr);
 }
