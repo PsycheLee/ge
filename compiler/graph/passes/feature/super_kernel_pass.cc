@@ -83,13 +83,15 @@ Status SuperKernelPass::SelectFusionScope(const ComputeGraph::Vistor<NodePtr> &a
     GE_ASSERT_TRUE(super_ops_it.second.size() > 1);
     auto cur_scope_str = super_ops_it.first;
     // 校验执行序列
+    int64_t target_stream_id = super_ops_it.second[0]->GetOpDesc()->GetStreamId();
     auto it = super_nodes_id.find(cur_scope_str);
     GE_ASSERT_TRUE(it != super_nodes_id.end());
     auto begin_id = it->second[0];
     size_t cur_sub_nodes_size = it->second.size();
     auto end_id = it->second[cur_sub_nodes_size - 1];
-    GELOGI("start to verify %s from %zu to %zu", cur_scope_str.c_str(), begin_id, end_id);
-    for (size_t i = begin_id; i < end_id; ++i) {
+    GELOGI("start to verify %s from %zu to %zu, target_stream_id %ld",
+           cur_scope_str.c_str(), begin_id, end_id, target_stream_id);
+    for (size_t i = begin_id; i <= end_id; ++i) {
       auto cur_node = all_nodes.at(i);
       GE_ASSERT_NOTNULL(cur_node);
       // CMO is control edge, need to ignore
@@ -100,11 +102,12 @@ Status SuperKernelPass::SelectFusionScope(const ComputeGraph::Vistor<NodePtr> &a
       if (ignore_node_type) {
         continue;
       }
+      int64_t cur_stream_id = cur_node->GetOpDesc()->GetStreamId();
       std::string super_scope_name;
       (void)AttrUtils::GetStr(cur_node->GetOpDesc(), super_scope_key, super_scope_name);
-      if (super_scope_name != cur_scope_str) {
-        GELOGI("node %s scope %s is not equal %s, can not fusion",
-               cur_node->GetNamePtr(), super_scope_name.c_str(), cur_scope_str.c_str());
+      if ((cur_stream_id != target_stream_id) || (super_scope_name != cur_scope_str)) {
+        GELOGI("node %s stream id %ld is not equal target stream id %ld, or scope %s is not equal %s, can not fusion",
+            cur_node->GetNamePtr(), cur_stream_id, target_stream_id, super_scope_name.c_str(), cur_scope_str.c_str());
         no_fusion_scope.emplace_back(cur_scope_str);
         continue;
       }
@@ -235,6 +238,8 @@ NodePtr SuperKernelScope::ConstructSkNode() {
   AttrUtils::SetInt(super_op_desc, "_fe_imply_type", imply_type);
   AttrUtils::SetInt(super_op_desc, "imply_type", 1);
   super_op_desc->SetId(super_nodes_[0]->GetOpDesc()->GetId());
+  // should set super kernel stream id as this pass is after stream allocator
+  super_op_desc->SetStreamId(super_nodes_[0]->GetOpDesc()->GetStreamId());
   // 需要使用insertnode，插在super_ops第一个后面，super_ops后边会删除，这样保证superkernel节点在图中的顺序
   return origin_graph_->InsertNode(super_nodes_[0], super_op_desc);
 }
