@@ -327,6 +327,45 @@ graphStatus AddDataEdgesForAscNode(const NodePtr &asc_node, const std::vector<co
   }
   return GRAPH_SUCCESS;
 }
+
+graphStatus LowerConcat(const NodePtr &node) {
+  int64_t concat_dim = 0;
+  int64_t concat_dim_tensor_index = -1L;
+  if (!AttrUtils::GetInt(node->GetOpDesc(), "concat_dim", concat_dim)) {
+    concat_dim_tensor_index = node->GetOpDesc()->GetInputIndexByName("concat_dim");
+    GE_WARN_ASSERT(concat_dim_tensor_index >= 0, "Failed to get concat dim from tensor and attr");
+    const auto op = ge::OpDescUtils::CreateOperatorFromNode(node);
+    ge::Tensor concat_dim_tensor;
+    GE_WARN_ASSERT(op.GetInputConstData("concat_dim", concat_dim_tensor) == ge::SUCCESS,
+                   "Skip lowering node %s %s as failed to get concat dim", node->GetNamePtr(), node->GetTypePtr());
+
+    const std::vector<int64_t> dims = concat_dim_tensor.GetTensorDesc().GetShape().GetDims();
+    GE_WARN_ASSERT(dims.empty() || (dims.size() == 1U && dims[0] == 1U), "Concat dim must be a scalar or [1]");
+    GE_WARN_ASSERT(concat_dim_tensor.GetData() != nullptr);
+
+    const ge::DataType tensor_dtype = concat_dim_tensor.GetTensorDesc().GetDataType();
+    if (tensor_dtype == ge::DT_INT32) {
+      concat_dim = *reinterpret_cast<const int32_t *>(concat_dim_tensor.GetData());
+    } else {
+      GE_WARN_ASSERT(tensor_dtype == ge::DT_INT64, "Concat dim tensor type must be int32 or int64");
+      concat_dim = *reinterpret_cast<const int64_t *>(concat_dim_tensor.GetData());
+    }
+  }
+  GE_WARN_ASSERT(concat_dim >= 0, "Concat dim %ld must >= 0", concat_dim);
+
+  std::vector<InDataAnchorPtr> inputs;
+  int64_t input_index = 0;
+  for (const auto &in_anchor : node->GetAllInDataAnchors()) {
+    GE_ASSERT_NOTNULL(in_anchor);
+    if ((concat_dim_tensor_index != -1L) && (input_index++ == concat_dim_tensor_index)) {
+      continue;
+    }
+    loop::GetKernelBox(in_anchor->GetPeerOutAnchor()).Realize();
+    inputs.emplace_back(in_anchor);
+  }
+  loop::StoreConcat(node->GetOutDataAnchor(0), inputs, static_cast<size_t>(concat_dim));
+  return GRAPH_SUCCESS;
+}
 }  // namespace
 
 graphStatus LoweringManager::Lowering(const NodePtr &node) {
@@ -639,6 +678,7 @@ graphStatus GetReduceDims(const NodePtr &node, std::vector<int64_t> &reduce_axes
   GE_WARN_ASSERT(dims.size() <= 1U, "Reduce axis must be a scalar or vector");
   const int64_t num_axes = dims.empty() ? 1 : dims[0];
   GE_WARN_ASSERT(num_axes >= 0, "Reduce axis must be positive");
+  GE_WARN_ASSERT(axes_tensor.GetData() != nullptr);
 
   ge::DataType tensor_dtype = axes_tensor.GetTensorDesc().GetDataType();
   for (int64_t i = 0; i < num_axes; ++i) {
@@ -719,18 +759,10 @@ REGISTER_REDUCTION_LOWER(ReduceMaxD, loop::ReduceType::kMax);
 REGISTER_REDUCTION_LOWER(ReduceMin, loop::ReduceType::kMin);
 REGISTER_REDUCTION_LOWER(ReduceMinD, loop::ReduceType::kMin);
 
-REGISTER_LOWERING(ConcatD) {
-  std::vector<InDataAnchorPtr> inputs;
-  for (auto &in_anchor : node->GetAllInDataAnchors()) {
-    GE_ASSERT_NOTNULL(in_anchor);
-    loop::GetKernelBox(in_anchor->GetPeerOutAnchor()).Realize();
-    inputs.emplace_back(in_anchor);
-  }
-  size_t concat_dim = 0U;
-  GE_ASSERT(AttrUtils::GetInt(node->GetOpDesc(), "concat_dim", concat_dim));
-  loop::StoreConcat(node->GetOutDataAnchor(0), inputs, 0);
-  return GRAPH_SUCCESS;
-}
+REGISTER_LOWERING_WITH_EXISTED(Concat, LowerConcat);
+REGISTER_LOWERING_WITH_EXISTED(ConcatD, LowerConcat);
+REGISTER_LOWERING_WITH_EXISTED(ConcatV2, LowerConcat);
+REGISTER_LOWERING_WITH_EXISTED(ConcatV2D, LowerConcat);
 
 REGISTER_LOWERING(BiasAdd) {
   std::vector<Expression> dims;
