@@ -491,6 +491,13 @@ ge::graphStatus CreateOutputsForAllocLaunchArg(const ge::FastNode *node, KernelC
 }
 REGISTER_KERNEL(AllocLaunchArg).RunFunc(AllocLaunchArg).OutputsCreator(CreateOutputsForAllocLaunchArg);
 
+void AssignDynamicDesc(DynDesc &dyn_desc, size_t j, int64_t index, size_t dyn_num) {
+  dyn_desc.is_group_first = (j == 0);
+  dyn_desc.io_index = static_cast<uint32_t>(index);
+  dyn_desc.io_group_id = j;
+  dyn_desc.dyn_num = dyn_num;
+}
+
 ge::graphStatus CalcDynamicArg(const ge::NodePtr &node, std::vector<std::vector<int64_t>> &dyn_in_vv, bool is_input,
                                std::vector<ArgsInfosDesc::ArgsInfo> &args_infos, size_t &pre_size) {
   int64_t offset = (args_infos[0].start_index == 0xFFFF) ? 1 : 0;
@@ -530,9 +537,7 @@ ge::graphStatus CalcDynamicArg(const ge::NodePtr &node, std::vector<std::vector<
       auto arg_index = is_input ? index : (index + in_num);
       arg_index += offset;
       auto &dyn_desc = args_infos[arg_index].dyn_desc;
-      dyn_desc.is_group_first = (j == 0);
-      dyn_desc.io_index = index;
-      dyn_desc.io_group_id = j;
+      AssignDynamicDesc(dyn_desc, j, index, dyn_num);
       dyn_desc.ptr_offset = addr_offset;
       dyn_desc.group_size = group_size;
       dyn_desc.group_offset = pre_size;
