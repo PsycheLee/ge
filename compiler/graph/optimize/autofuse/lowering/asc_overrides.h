@@ -621,7 +621,7 @@ class AscOverrides final : public OpOverrides {
   }
 
   std::string NextName(const std::string &op_type) {
-    return op_type + "_" + std::to_string(typed_op_nums_[op_type]++);
+    return graph_->GetName() + "/" + op_type + "_" + std::to_string(typed_op_nums_[op_type]++);
   }
 
   int64_t NextOrder() {
