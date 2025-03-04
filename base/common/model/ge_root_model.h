@@ -22,6 +22,7 @@
 #include "common/memory/mem_type_utils.h"
 #include "common/memory/feature_memory_impl.h"
 #include "common/host_resource_center/host_resource_center.h"
+#include "ge/ge_ir_build.h"
 
 namespace ge {
 struct FixedFeatureMemory {

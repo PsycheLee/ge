@@ -1077,7 +1077,8 @@ void DataDumper::InitAicpuDumpTask(const InnerDumpInfo &dump_info, toolkit::aicp
       && dump_info.task_type != RT_MODEL_TASK_PREPROCESS_KERNEL) {
     task.set_task_type(toolkit::aicpu::dump::Task::FFTSPLUS);
     task.set_context_id(dump_info.context_id);
-    GELOGD("op[%s] set task type[FFTSPLUS], context id[%u]", op_desc->GetName().c_str(), dump_info.context_id);
+    GELOGI("op[%s] set task type[FFTSPLUS], context id[%u], is_fftsplus_task: %d", op_desc->GetName().c_str(),
+           dump_info.context_id, static_cast<int32_t>(is_fftsplus_task));
     std::string ffts_str;
     if (AttrUtils::GetStr(op_desc, ffts::kAttrSgtJsonInfo, ffts_str) && (!ffts_str.empty())) {
       toolkit::aicpu::dump::OpAttr op_attr;

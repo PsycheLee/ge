@@ -4913,9 +4913,9 @@ void DavinciModel::SaveProfilingTaskDescInfo(const OpDescPtr &op_desc, const Tas
   }
 
   uint32_t block_dim = GetBlockDim(static_cast<rtModelTaskType_t>(task_def.type()), task_def, op_desc);
-  GELOGI("Save task info of op name %s, op type %s, task type %u, core type %s, block dim %u",
+  GELOGI("Save task info of op name %s, op type %s, task type %u, core type %s, block dim %u, is_fftsplus_task: %d",
          op_desc->GetName().c_str(), op_desc->GetType().c_str(), static_cast<uint32_t>(task_type), core_type.c_str(),
-         block_dim);
+         block_dim, static_cast<int32_t>(is_fftsplus_task));
 
   NodeBasicInfoWrapper node_basic_info{};
   node_basic_info.op_name = op_desc->GetName();
