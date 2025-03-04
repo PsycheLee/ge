@@ -21,44 +21,20 @@ namespace ge {
 namespace ascir {
 EXPORT_GENERATOR()
 
-// todo: to be deleted，无输入节点需要图提供特别的接口
-REG_ASC_IR_START_NODE(Data);
-REG_ASC_IR_START_NODE(Constant).Attr<float>("value").Attr<ge::DataType>("dtype");
+REG_ASC_IR_START_NODE(Data).Attr<int64_t>("index");
+REG_ASC_IR_START_NODE(Scalar).Attr<std::string>("value");
 REG_ASC_IR_START_NODE(IndexExpr).Attr<int64_t>("expr");
+
+// todo:codegen切换Constant到Scalar后，废弃Constant
+REG_ASC_IR_START_NODE(Constant).Attr<float>("value").Attr<ge::DataType>("dtype");
+
+REG_ASC_IR_1IO(Output).Attr<int64_t>("index");
 REG_ASC_IR_1IO(Workspace).StartNode();
-REG_ASC_IR_START_NODE(TbufData);
-REG_ASC_IR_1IO(Output);
-
-REG_ASC_IR_1IO(Load).UseFirstInputDataType().UseFirstInputView();
+REG_ASC_IR_1IO(Load).UseFirstInputDataType().UseFirstInputView().Attr<std::string>("offset");
 REG_ASC_IR_1IO(Broadcast).UseFirstInputDataType();
-REG_ASC_IR_1IO(Store).UseFirstInputDataType().UseFirstInputView();
-/*
- * todo nop比较特别，不确定是不是缺陷，原定义中，GEIR与ASCIR是不同的，GEIR多了个必选属性
-namespace ge {
-REG_OP(Nop)
-    .REQUIRED_ATTR(dst_type, Int)
-    .INPUT(x, TensorType::ALL())
-    .OUTPUT(y, TensorType::ALL())
-.OP_END_FACTORY_REG(Nop)
-}
-
-namespace ascir::ops {
-REG_OPS(Nop)
-OPS_INPUT(0, x)
-OPS_OUTPUT(0, y)
-END_OPS(Nop)
-}
- */
+REG_ASC_IR_1IO(Store).UseFirstInputDataType().UseFirstInputView().Attr<std::string>("offset");
 REG_ASC_IR_1IO(Nop).UseFirstInputDataType();
-REG_ASC_IR_1IO(Cast).Attr<ge::DataType>("dst_type").InferDataType([](const AscIrDef &def, std::stringstream &ss) {
-  for (const auto &iter : def.attr_defs) {
-    if (iter.name == "dst_type") {
-      ss << "  op.y.dtype = dst_type;" << std::endl;
-      break;
-    }
-  }
-});
-
+REG_ASC_IR_1IO(Cast);
 REG_ASC_IR_1IO(Abs).UseFirstInputDataType().UseFirstInputView();
 REG_ASC_IR_1IO(Exp).UseFirstInputDataType().UseFirstInputView();
 REG_ASC_IR_1IO(Sqrt).UseFirstInputDataType().UseFirstInputView();
@@ -89,24 +65,16 @@ REG_ASC_IR_2I1O(TrueDiv).UseFirstInputDataType().UseFirstInputView();
 REG_ASC_IR_2I1O(LogicalOr).UseFirstInputDataType().UseFirstInputView();
 REG_ASC_IR_2I1O(LogicalAnd).UseFirstInputDataType().UseFirstInputView();
 
+REG_ASC_IR_2I1O(Ge).UseFirstInputView();
+REG_ASC_IR_2I1O(Eq).UseFirstInputView();
+REG_ASC_IR_2I1O(Ne).UseFirstInputView();
+REG_ASC_IR_2I1O(Gt).UseFirstInputView();
+REG_ASC_IR_2I1O(Le).UseFirstInputView();
 
-REG_ASC_IR_2I1O(Ge).UseFirstInputDataType().UseFirstInputView();
-REG_ASC_IR_2I1O(Eq).UseFirstInputDataType().UseFirstInputView();
-REG_ASC_IR_2I1O(Ne).UseFirstInputDataType().UseFirstInputView();
-REG_ASC_IR_2I1O(Gt).UseFirstInputDataType().UseFirstInputView();
-REG_ASC_IR_2I1O(Le).UseFirstInputDataType().UseFirstInputView();
 REG_ASC_IR_1IO(Muls).UseFirstInputDataType().UseFirstInputView();
-
-REG_ASC_IR_2I1O(MatMul).UseFirstInputDataType();
-
-REG_ASC_IR(FlashSoftmax)
-    .Inputs({"x1", "x2", "x3"})
-    .Outputs({"y1", "y2", "y3"})
-    .UseFirstInputDataType();
 
 REG_ASC_IR(Concat).DynamicInput("x").Outputs({"y"}).UseFirstInputDataType();
 
-REG_ASC_IR_2I1O(Dropout).UseFirstInputDataType();
 REG_ASC_IR(Select)
     .Inputs({"x1", "x2", "x3"})
     .Outputs({"y"})
@@ -117,5 +85,17 @@ REG_ASC_IR(Where)
     .Outputs({"y"})
     .UseSecondInputDataType();
 REG_ASC_IR_1IO(ZerosLike).UseFirstInputDataType().UseFirstInputView();
+
+// gtc 用的暂时保留
+REG_ASC_IR_2I1O(Dropout).UseFirstInputDataType();
+
+REG_ASC_IR(FlashSoftmax)
+    .Inputs({"x1", "x2", "x3"})
+    .Outputs({"y1", "y2", "y3"})
+    .UseFirstInputDataType();
+REG_ASC_IR_START_NODE(TbufData);
+
+REG_ASC_IR_2I1O(MatMul).UseFirstInputDataType();
+
 }  // namespace ascir
 }

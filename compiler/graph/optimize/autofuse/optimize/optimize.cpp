@@ -281,10 +281,6 @@ static void WorkspaceInferOutput(ascir::NodeView &node) {
 
 static void CastInferOutput(ascir::NodeView &node) {
   node->attr.api.compute_type = ge::ComputeType::kComputeElewise;
-  auto attr_group = node->GetOpDesc()->GetOrCreateAttrsGroup<ge::ascir_op::Cast::AscCastNodeAttr>();
-  if (attr_group != nullptr) {
-    node->outputs[0].attr.dtype = attr_group->dst_type;
-  }
   node->outputs[0].attr.axis = node->inputs[0].attr.axis;
   node->outputs[0].attr.repeats = node->inputs[0].attr.repeats;
   node->outputs[0].attr.strides = node->inputs[0].attr.strides;

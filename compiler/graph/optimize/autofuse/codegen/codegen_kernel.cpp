@@ -2484,19 +2484,19 @@ Kernel Kernel::ParseGraph(const ascir::ImplGraph &graph) {
       auto output_index = ge::ascir::AscTensorUtils::Index(*output);
       auto tensor_name = node->GetName() + "_" + desc->GetOutputNameByIndex(output_index);
       if (IsOps<Constant>(node)) {
-        auto attr_group = node->GetOpDesc()->GetOrCreateAttrsGroup<ge::ascir_op::Constant::AscConstantNodeAttr>();
-        if (attr_group == nullptr) {
-          std::cout<<"Error: AscConstantNodeAttr attr_group is null"<<std::endl;
+        float const_value;
+        auto ir_attr = node->attr.ir_attr.get();
+        if (ir_attr->GetAttrValue("value", const_value) != ge::GRAPH_SUCCESS) {
+          std::cout<<"GetAttrValue const value faild:"<<std::endl;
         }
-        float const_value = attr_group->value;
         std::cout<<"const value:"<<const_value<<std::endl;
         kernel.tpipe.AddTensor(*output, const_value, tensor_name);
       } else if (IsOps<IndexExpr>(node)) {
-        auto attr_group = node->GetOpDesc()->GetOrCreateAttrsGroup<ge::ascir_op::IndexExpr::AscIndexExprNodeAttr>();
-        if (attr_group == nullptr) {
-          std::cout<<"Error: AscConstantNodeAttr attr_group is null"<<std::endl;
+        int64_t size_id;
+        auto ir_attr = node->attr.ir_attr.get();
+        if (ir_attr->GetAttrValue("expr", size_id) != ge::GRAPH_SUCCESS) {
+          std::cout<<"GetAttrValue index expr faild:"<<std::endl;
         }
-        const int size_id = attr_group->expr;
         std::cout<<"size_id:"<<size_id<<std::endl;
         // todo index在Expression上是指什么？  暂时按照AddSizeVar顺序
         auto all_sizevar = graph.GetAllSizeVar();
