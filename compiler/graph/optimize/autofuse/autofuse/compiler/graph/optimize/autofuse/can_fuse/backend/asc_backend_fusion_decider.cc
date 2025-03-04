@@ -691,11 +691,11 @@ Status AscBackendFusionDecider::UnifySubgraphAxis(const NodePtr &node1, const No
 // 把融合后的axis group信息更新到融合节点属性上，融合节点再次融合的时候直接使用group
 Status AscBackendFusionDecider::UpdateAxisGroupInfo(const NodePtr &node1, const NodePtr &node2, const NodePtr &new_node,
                                                     const AscGraphAxisMapping &graph_axis_map) {
-  AxisGroup axes_group1;
+  optimize::autoschedule::AxisGroup axes_group1;
   GE_ASSERT_SUCCESS(BackendUtils::GetAscGraphAxisGroup(node1, axes_group1, graph_axis_map.GetNode1AxisMap()));
-  AxisGroup axes_group2;
+  optimize::autoschedule::AxisGroup axes_group2;
   GE_ASSERT_SUCCESS(BackendUtils::GetAscGraphAxisGroup(node2, axes_group2, graph_axis_map.GetNode2AxisMap()));
-  AxisGroup merged_axes_group;
+  optimize::autoschedule::AxisGroup merged_axes_group;
   GE_ASSERT_TRUE(BackendUtils::IsCanMergeAxisGroup(axes_group1, axes_group2, merged_axes_group));
   auto attr = BackendUtils::GetNodeAutoFuseAttr(new_node);
   GE_ASSERT_NOTNULL(attr);
@@ -812,17 +812,17 @@ bool AscBackendFusionDecider::CanFuse(const NodePtr &node1, const NodePtr &node2
   }
 
   // 判断group merge是否成功
-  AxisGroup axes_group1;
+  optimize::autoschedule::AxisGroup axes_group1;
   if (BackendUtils::GetAscGraphAxisGroup(node1, axes_group1, graph_axis_map.GetNode1AxisMap()) != SUCCESS) {
     GELOGD("node %s(%s) convert group axis failed, can fuse false", node1->GetNamePtr(), node1->GetType().c_str());
     return false;
   }
-  AxisGroup axes_group2;
+  optimize::autoschedule::AxisGroup axes_group2;
   if (BackendUtils::GetAscGraphAxisGroup(node2, axes_group2, graph_axis_map.GetNode2AxisMap()) != SUCCESS) {
     GELOGD("node %s(%s) convert group axis failed, can fuse false", node2->GetNamePtr(), node2->GetType().c_str());
     return false;
   }
-  AxisGroup merged_axes_group;
+  optimize::autoschedule::AxisGroup merged_axes_group;
   if (!BackendUtils::IsCanMergeAxisGroup(axes_group1, axes_group2, merged_axes_group)) {
     GELOGD("node %s(%s) and node %s(%s) axis group merge failed, can fuse false", node1->GetNamePtr(),
            node1->GetType().c_str(), node2->GetNamePtr(), node2->GetType().c_str());

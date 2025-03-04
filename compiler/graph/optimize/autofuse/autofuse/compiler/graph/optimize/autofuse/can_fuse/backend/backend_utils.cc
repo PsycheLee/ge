@@ -23,20 +23,6 @@
 #include "graph/attribute_group/attr_group_symbolic_desc.h"
 
 namespace ge {
-namespace {
-bool CanMergeAxisGroup(const AxisGroup &lhs, const AxisGroup &rhs, AxisGroup &merged_group) {
-  (void)lhs;
-  (void)rhs;
-  (void)merged_group;
-  return true;
-}
-int32_t GenAscGraphAxisGroup(const ComputeGraphPtr &graph, AxisGroup &group) {
-  (void)graph;
-  (void)group;
-  return 0;
-}
-}
-
 // 用data和load的输出tensor信息判断是否是单纯不包括view操作的load
 bool BackendUtils::IsSimplestLoad(const NodePtr &load_node, const NodePtr &data_node) {
   auto data_op_desc = data_node->GetOpDesc();
@@ -640,7 +626,8 @@ Status BackendUtils::DumpAscGraph(const NodePtr &node) {
   return SUCCESS;
 }
 
-Status BackendUtils::GetAscGraphAxisGroup(const NodePtr &node, AxisGroup &axes_group, const AxisPairSet &axis_map) {
+Status BackendUtils::GetAscGraphAxisGroup(const NodePtr &node, optimize::autoschedule::AxisGroup &axes_group,
+                                          const AxisPairSet &axis_map) {
   auto attr = GetNodeAutoFuseAttr(node);
   GE_ASSERT_NOTNULL(attr);
   if (GetInterAttrs(attr).axis_group.y_group_.empty()) {
@@ -648,9 +635,9 @@ Status BackendUtils::GetAscGraphAxisGroup(const NodePtr &node, AxisGroup &axes_g
       GELOGD("node(%s) fusedascbackend node no axis group info", node->GetNamePtr());
       return FAILED;
     }
-    ComputeGraphPtr graph;
-    GE_ASSERT_SUCCESS(GetNodeFusedGraph(node, graph));
-    GE_ASSERT_SUCCESS(GenAscGraphAxisGroup(graph, axes_group));
+    auto asc_graph = GetNodeFusedAscGraph(node);
+    GE_ASSERT_NOTNULL(asc_graph);
+    GE_ASSERT_SUCCESS(GenAscGraphAxisGroup(*asc_graph, axes_group));
     GetInterAttrs(attr).axis_group = axes_group;
   } else {
     axes_group = GetInterAttrs(attr).axis_group;
@@ -678,7 +665,9 @@ Status BackendUtils::GetAscGraphAxisGroup(const NodePtr &node, AxisGroup &axes_g
   return SUCCESS;
 }
 
-bool BackendUtils::IsCanMergeAxisGroup(AxisGroup &group1, AxisGroup &group2, AxisGroup &merged_axes_group) {
+bool BackendUtils::IsCanMergeAxisGroup(optimize::autoschedule::AxisGroup &group1,
+                                       optimize::autoschedule::AxisGroup &group2,
+                                       optimize::autoschedule::AxisGroup &merged_axes_group) {
   GELOGD("origin group1 info:%s, group2 info:%s", group1.ToString().c_str(), group2.ToString().c_str());
 
   // 两个group可能轴个数不同，比如reduce+elemwise垂直融合
