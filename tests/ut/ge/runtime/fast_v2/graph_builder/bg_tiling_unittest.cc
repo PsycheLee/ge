@@ -9,6 +9,7 @@
 
 #include "graph_builder/bg_tiling.h"
 #include "graph_builder/bg_platform.h"
+#include "graph_builder/bg_core_type.h"
 #include <gtest/gtest.h>
 #include <nlohmann/json.hpp>
 #include "ge_graph_dsl/graph_dsl.h"
@@ -1098,6 +1099,29 @@ TEST_F(BgTilingUT, ConstructAutoTilingOk) {
                            {platform, global_data, fake_launch_arg_});
   ASSERT_EQ(tiling_ret.size(), static_cast<size_t>(kernel::TilingExOutputIndex::kNum));
   EXPECT_EQ(tiling_ret[0]->GetFastNode()->GetType(), "Tiling");
+}
+
+TEST_F(BgTilingUT, GetCoreTypeMix) {
+  std::string node_type = "bg_node_with_auto_tiling";
+  auto graph = BuildTwoInputsGraph(node_type);
+  auto test_node = graph->FindNode(node_type);
+  AttrUtils::SetStr(test_node->GetOpDesc(), optiling::COMPILE_INFO_JSON, "{ key : value}");
+  AttrUtils::SetStr(test_node->GetOpDesc(), optiling::COMPILE_INFO_KEY, "{}");
+
+  auto root_model = GeModelBuilder(graph).BuildGeRootModel();
+  auto global_data = GlobalDataFaker(root_model).Build();
+  bg::LowerConstDataNode(global_data);
+  LowerInput data_input = {{}, {}, &global_data};
+  auto data1_ret = LoweringDataNode(graph->FindNode("data1"), data_input);
+  auto data2_ret = LoweringDataNode(graph->FindNode("data2"), data_input);
+
+  ASSERT_EQ(data1_ret.out_shapes.size(), 1);
+  ASSERT_EQ(data2_ret.out_shapes.size(), 1);
+
+  auto add_out_shape = test_node->GetOpDesc()->GetOutputDesc(0).GetShape();
+  ge::AttrUtils::SetStr(test_node->GetOpDesc(), ge::ATTR_NAME_CUBE_VECTOR_CORE_TYPE, "MIX");
+  ge::AttrUtils::SetBool(test_node->GetOpDesc(), "_mix_is_aiv", true);
+  GetCoreType(test_node, data_input.global_data);
 }
 
 TEST_F(BgTilingUT, GetFrameworkOpTypeUsingAutoTilingOk) {
