@@ -10,11 +10,12 @@
 
 set -e
 export BASEPATH=$(cd "$(dirname $0)"; pwd)
-export THIRD_PARTY_CMAKE_DIR="base/metadef/cmake/third_party"
-if [ ! -f "$BASEPATH/base/metadef/build_third_party.sh" ]; then
-  echo "ERROR: script 'base/metadef/build_third_party.sh' does not exist."
+export METADEF_DIR="base/ascgen-dev/base/metadef"
+export THIRD_PARTY_CMAKE_DIR="$METADEF_DIR/cmake/third_party"
+if [ ! -f "$BASEPATH/$METADEF_DIR/build_third_party.sh" ]; then
+  echo "ERROR: script '$METADEF_DIR/build_third_party.sh' does not exist."
   echo "Please run command 'git submodule init && git submodule update' to update submodule"
   exit 1
 fi
 
-bash $BASEPATH/base/metadef/build_third_party.sh "$@"
+bash $BASEPATH/$METADEF_DIR/build_third_party.sh "$@"

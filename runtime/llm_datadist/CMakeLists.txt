@@ -9,13 +9,14 @@
 
 cmake_minimum_required(VERSION 3.7)
 project(llm_engine)
+set(METADEF_DIR ${AIR_CODE_DIR}/base/ascgen-dev/base/metadef)
 set(INC_DIR
         "${AIR_CODE_DIR}/"
         "${AIR_CODE_DIR}/inc"
         "${AIR_CODE_DIR}/inc/external"
         "${AIR_CODE_DIR}/inc/common"
         "${AIR_CODE_DIR}/inc/framwork"
-        "${AIR_CODE_DIR}/base/metadef/inc"
+        "${METADEF_DIR}/inc"
         "${AIR_CODE_DIR}/base/"
         "${AIR_CODE_DIR}/executor"
         "${AIR_CODE_DIR}/runtime/v1"

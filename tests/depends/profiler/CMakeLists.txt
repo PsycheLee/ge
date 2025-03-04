@@ -19,7 +19,7 @@ target_link_libraries(profiler_stub
 )
 target_include_directories(profiler_stub SYSTEM PRIVATE
         ${AIR_CODE_DIR}/inc/framework
-        ${AIR_CODE_DIR}/base/metadef/inc/external
+        ${METADEF_DIR}/inc/external
         )
 set_target_properties(profiler_stub PROPERTIES LIBRARY_OUTPUT_NAME profapi)
 

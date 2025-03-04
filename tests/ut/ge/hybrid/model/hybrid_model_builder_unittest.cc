@@ -32,7 +32,7 @@
 #include "ut/ge/ffts_plus_proto_tools.h"
 #include "graph/build/memory/var_mem_assign_util.h"
 #include "hybrid/model/node_item.h"
-#include "base/metadef/inc/graph/ge_context.h"
+#include "graph/ge_context.h"
 #include "exec_runtime/execution_runtime.h"
 
 using namespace std;

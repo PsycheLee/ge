@@ -10,7 +10,7 @@
 add_subdirectory(slice)
 add_subdirectory(pne/data_flow)
 if (BUILD_METADEF)
-    add_subdirectory(metadef)
+    add_subdirectory(ascgen-dev)
 endif()
 
 ##################################################################

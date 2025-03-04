@@ -14,14 +14,14 @@
 #include <common/plugin/ge_util.h>
 #include <symengine/symengine_rcp.h>
 #include "eager_style_graph_builder/compliant_op_desc_builder.h"
-#include "base/metadef/inc/graph/utils/graph_utils_ex.h"
+#include "graph/utils/graph_utils_ex.h"
 #include "eager_style_graph_builder/esb_graph.h"
-#include "base/metadef/exe_graph/runtime/kernel_run_context_builder.h"
+#include "exe_graph/runtime/kernel_run_context_builder.h"
 #include "faker/space_registry_faker.h"
-#include "base/metadef/inc/exe_graph/runtime/infer_symbol_shape_context.h"
-#include "base/metadef/inc/exe_graph/runtime/symbolic_shape.h"
-#include "base/metadef/inc/exe_graph/runtime/symbolic_tensor.h"
-#include "base/metadef/inc/external/register/op_impl_registry.h"
+#include "exe_graph/runtime/infer_symbol_shape_context.h"
+#include "exe_graph/runtime/symbolic_shape.h"
+#include "exe_graph/runtime/symbolic_tensor.h"
+#include "external/register/op_impl_registry.h"
 
 namespace ge {
 namespace {

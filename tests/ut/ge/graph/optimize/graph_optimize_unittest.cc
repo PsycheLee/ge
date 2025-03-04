@@ -10,7 +10,7 @@
 #include <gtest/gtest.h>
 #include <memory>
 #include <iostream>
-#include <metadef/inc/graph/operator_factory_impl.h>
+#include "inc/graph/operator_factory_impl.h"
 #include "macro_utils/dt_public_scope.h"
 #include "graph/optimize/graph_optimize.h"
 #include "init/gelib.h"

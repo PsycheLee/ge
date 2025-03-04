@@ -1789,7 +1789,7 @@ TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_GetAscGraphAxisGroup
   ASSERT_NE(op_desc1, nullptr);
   auto attr1 = GetOrCreateAutoFuseAttrs(op_desc1);
   ASSERT_NE(attr1, nullptr);
-  AxisGroup axes_group;
+  optimize::autoschedule::AxisGroup axes_group;
   GetInterAttrs(attr1).axis_group.y_group_ = {0};
   GetInterAttrs(attr1).axis_group.x_group_ = {1};
   AxisPairSet axis_map = {{0, 1}};
@@ -1825,11 +1825,11 @@ TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_GetAscGraphAxisGroup
   std::vector<int64_t> base_line_axis = {2};
   ASSERT_NE(BackendUtils::ConvertAxis({{1, 0}}, base_line_axis, true), SUCCESS);
 
-  AxisGroup group1;
+  optimize::autoschedule::AxisGroup group1;
   group1.y_group_ = {1, 2, 3};
-  AxisGroup group2;
+  optimize::autoschedule::AxisGroup group2;
   group2.y_group_ = {1, 2, 3, 4};
-  AxisGroup merged_axes_group;
+  optimize::autoschedule::AxisGroup merged_axes_group;
   EXPECT_TRUE(BackendUtils::IsCanMergeAxisGroup(group1, group2, merged_axes_group));
   group1.y_group_ = {1, 2, 3, 4};
   group2.y_group_ = {1, 2, 3};
