@@ -8,14 +8,13 @@
  * ===================================================================================================================*/
 
 
-#ifndef AIR_CXX_COMPILER_GRAPH_OPTIMIZE_AUTOFUSE_CAN_FUSE_BACKEND_SCHEDULER_ADAPTER_ADAPTION_FALLBACK_LOAD_H
-#define AIR_CXX_COMPILER_GRAPH_OPTIMIZE_AUTOFUSE_CAN_FUSE_BACKEND_SCHEDULER_ADAPTER_ADAPTION_FALLBACK_LOAD_H
+#ifndef AIR_CXX_COMPILER_GRAPH_OPTIMIZE_AUTOFUSE_POST_PROCESS_SCHEDULER_ADAPTER_ADAPTION_FALLBACK_LOAD_H
+#define AIR_CXX_COMPILER_GRAPH_OPTIMIZE_AUTOFUSE_POST_PROCESS_SCHEDULER_ADAPTER_ADAPTION_FALLBACK_LOAD_H
 
 #include "ge_common/ge_api_types.h"
 #include "graph/compute_graph.h"
 #include "graph/ascend_ir/ascend_ir_core/ascend_ir.h"
-#include "adaption_util.h"
-#include "compiler/graph/optimize/autofuse/can_fuse/backend/backend_utils.h"
+#include "compiler/graph/optimize/autofuse/post_process/post_process_util.h"
 
 namespace ge {
 namespace asc_adapt {
@@ -216,4 +215,4 @@ inline Status FallbackLoadToBroadcastAndTranspose(const ComputeGraphPtr &ge_or_f
 }
 }
 }  // namespace ge
-#endif  // AIR_CXX_COMPILER_GRAPH_OPTIMIZE_AUTOFUSE_CAN_FUSE_BACKEND_SCHEDULER_ADAPTER_ADAPTION_FALLBACK_LOAD_H
+#endif  // AIR_CXX_COMPILER_GRAPH_OPTIMIZE_AUTOFUSE_POST_PROCESS_SCHEDULER_ADAPTER_ADAPTION_FALLBACK_LOAD_H

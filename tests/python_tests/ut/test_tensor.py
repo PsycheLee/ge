@@ -48,10 +48,9 @@ class TensorUt(unittest.TestCase):
         self.assertEqual(tensor.numpy().dtype, np.int32)
 
     def test_tensor_bf16(self):
-        arr1 = np.random.rand(2, 3)
-        arr1 = np.array(arr1, np.float16)
-        print("src numpy:", arr1)
-        tensor_desc = TensorDesc(DataType.DT_BF16, (2, 3))
+        arr1 = np.array([1.875], np.float16)
+        tensor_desc = TensorDesc(DataType.DT_BF16, [1])
         tensor = Tensor(arr1, tensor_desc)
         print("generated numpy:", tensor.numpy())
-        self.assertEqual(tensor.numpy().dtype, np.float16)
+        self.assertEqual(tensor.numpy().dtype, np.float32)
+        self.assertEqual(int(tensor.numpy()[0]), 1)

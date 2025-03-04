@@ -21,7 +21,7 @@
 #include "compiler/graph/optimize/autofuse/utils/autofuse_attrs.h"
 #include "graph/ascend_ir/ascend_ir_core/ascend_ir.h"
 #include "graph/utils/graph_utils.h"
-#include "../scheduler_adapter/adaption_util.h"
+#include "compiler/graph/optimize/autofuse/post_process/post_process_util.h"
 
 namespace ge {
 namespace {

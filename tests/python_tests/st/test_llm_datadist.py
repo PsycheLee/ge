@@ -15,6 +15,8 @@ import time
 import unittest
 from typing import List, Optional, Union, Tuple
 
+import numpy as np
+
 from llm_datadist import *
 from llm_datadist.v2.llm_datadist import _shutdown_handler
 from llm_datadist.v2.llm_utils import TransferCacheJob, TransferCacheParameters
@@ -872,3 +874,11 @@ class LlmEngineV2St(unittest.TestCase):
         prompt_engine = LLMDataDist(LLMRole.PROMPT, 0)
         prompt_engine.init(engine_options)
         print(engine_options['llm.ClusterInfo'])
+
+    def test_tensor_bf16(self):
+        arr1 = np.array([1.875], np.float16)
+        tensor_desc = TensorDesc(DataType.DT_BF16, [1])
+        tensor = Tensor(arr1, tensor_desc)
+        print("generated numpy:", tensor.numpy())
+        self.assertEqual(tensor.numpy().dtype, np.float32)
+        self.assertEqual(int(tensor.numpy()[0]), 1)

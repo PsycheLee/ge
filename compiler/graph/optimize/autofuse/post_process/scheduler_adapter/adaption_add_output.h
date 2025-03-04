@@ -8,14 +8,14 @@
  * ===================================================================================================================*/
 
 
-#ifndef AIR_CXX_COMPILER_GRAPH_OPTIMIZE_AUTOFUSE_CAN_FUSE_BACKEND_SCHEDULER_ADAPTER_ADAPTION_ADD_OUTPUT_H_
-#define AIR_CXX_COMPILER_GRAPH_OPTIMIZE_AUTOFUSE_CAN_FUSE_BACKEND_SCHEDULER_ADAPTER_ADAPTION_ADD_OUTPUT_H_
+#ifndef AIR_CXX_COMPILER_GRAPH_OPTIMIZE_AUTOFUSE_POST_PROCESS_SCHEDULER_ADAPTER_ADAPTION_ADD_OUTPUT_H_
+#define AIR_CXX_COMPILER_GRAPH_OPTIMIZE_AUTOFUSE_POST_PROCESS_SCHEDULER_ADAPTER_ADAPTION_ADD_OUTPUT_H_
 #include "common/checker.h"
 #include "graph/utils/node_utils.h"
 #include "graph/utils/graph_utils.h"
 #include "compiler/graph/optimize/autofuse/utils/autofuse_utils.h"
 #include "compiler/graph/optimize/autofuse/utils/autofuse_attrs.h"
-#include "adaption_util.h"
+#include "compiler/graph/optimize/autofuse/post_process/post_process_util.h"
 
 namespace ge {
 namespace asc_adapt {
@@ -67,4 +67,4 @@ inline Status AddOutputOnAscGraphForCodegen(const ComputeGraphPtr &ge_or_fused_a
 }
 }
 }
-#endif //AIR_CXX_COMPILER_GRAPH_OPTIMIZE_AUTOFUSE_CAN_FUSE_BACKEND_SCHEDULER_ADAPTER_ADAPTION_ADD_OUTPUT_H_
+#endif //AIR_CXX_COMPILER_GRAPH_OPTIMIZE_AUTOFUSE_POST_PROCESS_SCHEDULER_ADAPTER_ADAPTION_ADD_OUTPUT_H_
