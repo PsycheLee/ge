@@ -631,4 +631,22 @@ TEST_F(UTEST_dump_manager, InitL1ExceptionDump_By_NPU_COLLECT_PATH_EXE) {
   DumpManager::GetInstance().Finalize();
   DumpStub::GetInstance().Reset();
 }
+
+TEST_F(UTEST_dump_manager, AddDumpProperties_With_DatadumpEnable) {
+  gert::GlobalDumper::GetInstance()->SetEnableFlags(0);
+  std::map<std::string, std::string> run_options;
+  DumpManager::GetInstance().Init(run_options);
+
+  GetThreadLocalContext().SetGlobalOption(
+      {{"ge.exec.enableDump", "1"}, {"ge.exec.dumpPath", "./"}, {"ge.exec.dumpData", "stats"}});
+
+  DumpProperties dump_properties;
+  EXPECT_EQ(dump_properties.InitByOptions(), ge::SUCCESS);
+  EXPECT_EQ(DumpManager::GetInstance().AddDumpProperties(0, dump_properties), ge::SUCCESS);
+  EXPECT_TRUE(DumpStub::GetInstance().IsDumpEnable(Adx::DumpType::OPERATOR));
+  DumpManager::GetInstance().RemoveDumpProperties(0);
+  gert::GlobalDumper::GetInstance()->SetEnableFlags(0);
+  DumpManager::GetInstance().Finalize();
+  DumpStub::GetInstance().Reset();
+}
 }  // namespace ge

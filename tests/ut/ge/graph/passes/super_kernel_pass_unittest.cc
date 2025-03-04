@@ -64,7 +64,7 @@ class SuperKernelPassTest : public testing::Test {
 };
 }  // namespace
 
-TEST_F(SuperKernelPassTest, iterator_op_pass_run_success) {
+TEST_F(SuperKernelPassTest, super_kernel_pass_run_success) {
   auto graph = BuildGraph();
   SuperKernelPass super_kernel_pass;
   Status ret = super_kernel_pass.Run(graph);
@@ -82,7 +82,28 @@ TEST_F(SuperKernelPassTest, iterator_op_pass_run_success) {
   EXPECT_TRUE(sub_graph->GetDirectNodesSize() == 4);
 }
 
-TEST_F(SuperKernelPassTest, iterator_op_pass_multi_scope) {
+TEST_F(SuperKernelPassTest, super_kernel_pass_run_stream_id_not_equal) {
+  auto graph = BuildGraph();
+  auto trans1_node = graph->FindNode("transdata1");
+  EXPECT_NE(trans1_node, nullptr);
+  trans1_node->GetOpDesc()->SetStreamId(0);
+  auto trans2_node = graph->FindNode("transdata2");
+  EXPECT_NE(trans2_node, nullptr);
+  trans2_node->GetOpDesc()->SetStreamId(1);
+  SuperKernelPass super_kernel_pass;
+  Status ret = super_kernel_pass.Run(graph);
+  EXPECT_EQ(ret, SUCCESS);
+  NodePtr sk_node;
+  for (auto &node : graph->GetDirectNode()) {
+    if (node->GetType() == "SuperKernel") {
+      sk_node = node;
+    }
+  }
+  EXPECT_EQ(sk_node, nullptr);
+  ComputeGraphPtr sub_graph;
+}
+
+TEST_F(SuperKernelPassTest, super_kernel_pass_multi_scope) {
   DEF_GRAPH(g1) {
     CHAIN(NODE("data1", DATA)->EDGE(0, 0)->NODE("trans1", TRANSDATA)->EDGE(0, 0)->NODE("reshape", RESHAPE)
               ->EDGE(0, 0)->NODE("trans2", TRANSDATA)->EDGE(0, 0)->NODE("trans3", TRANSDATA)->EDGE(0, 0)->

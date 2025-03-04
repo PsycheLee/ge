@@ -28,8 +28,8 @@ class DumpManager {
   const std::map<uint64_t, DumpProperties> &GetDumpPropertiesMap() const {
     return dump_properties_map_;
   }
-  void AddDumpProperties(const uint64_t session_id, const DumpProperties &dump_properties);
-  void RemoveDumpProperties(const uint64_t session_id);
+  Status AddDumpProperties(uint64_t session_id, const DumpProperties &dump_properties);
+  void RemoveDumpProperties(uint64_t session_id);
   static bool GetCfgFromOption(const std::map<std::string, std::string> &options_all, DumpConfig &dump_cfg);
   void SetDumpWorkerId(const uint64_t session_id, const std::string &worker_id);
   void SetDumpOpSwitch(const uint64_t session_id, const std::string &op_switch);
