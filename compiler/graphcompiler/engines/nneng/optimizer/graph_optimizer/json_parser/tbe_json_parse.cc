@@ -57,7 +57,7 @@ bool IsCustomGenTaskOp(const ge::OpDescPtr &op_desc) {
   bool has_space_registry_func = false;
   if (space_registry != nullptr) {
     auto space_registry_func = space_registry->GetOpCtImpl(op_desc->GetType());
-    has_space_registry_func = space_registry_func != nullptr;
+    has_space_registry_func = space_registry_func != nullptr && space_registry_func->gen_task != nullptr;
   }
   auto register_func = OpExtGenTaskRegistry::GetInstance().FindRegisterFunc(op_desc->GetType());
   if(has_space_registry_func == false && register_func == nullptr) {
