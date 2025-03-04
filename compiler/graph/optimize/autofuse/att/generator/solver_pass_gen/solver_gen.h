@@ -18,8 +18,20 @@
 #include <string>
 
 namespace att {
-static const std::string SOLVER_GEN_ERROR = "Solver Gen Error";
-static const uint32_t MAX_L0_VAR_NUM = 3u;
+constexpr char kSolverGenError[] = "Solver Gen Error";
+constexpr uint32_t kMaxL0VarNum = 3u;
+inline std::string GetSmoothString(std::string str) {
+  std::string ret;
+  std::string target = "Ceiling";
+  size_t pos = 0;
+  while ((pos = str.find(target)) != std::string::npos) {
+    ret += str.substr(0, pos);
+    str.erase(0, pos + target.length());
+  }
+  ret += str;
+  return ret;
+}
+
 class SolverGen {
 public:
   SolverGen(const std::string &tiling_case_id, const std::string &type_name)

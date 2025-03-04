@@ -209,6 +209,45 @@ void AxesReorderSolverGen::Arrange() {
   ReorderVars();
 }
 
+std::string AxesReorderSolverGen::GenObjFunc() {
+  Expr expr;
+  Expr expression;
+  std::string codes;
+  std::vector<Expr> funcs;
+  codes += "  double AxesReorderSolver" + tiling_case_id_ + "::GetPerf() {\n";
+  for (uint32_t i=0u; i < input_args_.size(); ++i) {
+    codes += "  double " + Str(input_args_[i]) + " = static_cast<double>(input_.input_vars["
+        + std::to_string(i) + "]->value);\n";
+  }
+  for (uint32_t i=0u; i < mc_args_.size(); ++i) {
+    codes += "  double " + Str(mc_args_[i]) + " = static_cast<double>(input_.pure_mc_vars["
+        + std::to_string(i) + "]->value);\n";
+  }
+  for (uint32_t i=0u; i < local_buffer_tiling_vars_.size(); ++i) {
+    codes += "  double " + Str(local_buffer_tiling_vars_[i]) + " = static_cast<double>(input_.local_buffer_vars["
+        + std::to_string(i) + "]->value);\n";
+  }
+  for (const auto &pair : pipe_2_obj_map_) {
+    auto iter = g_pipetype_name_map.find(pair.first);
+    if (iter != g_pipetype_name_map.end()) {
+      funcs.emplace_back(pair.second);
+      expression = CreateExpr(iter->second.c_str());
+      codes += "    double " + Str(expression) + " = " + GetSmoothString(Str(pair.second)) + ";\n";
+      expr = (!IsValid(expr)) ? expression : ge::sym::Max(expr, expression);
+    }
+  }
+  funcs.emplace_back(head_cost_);
+  if (!IsValid(expr)) {
+    codes += "    return 0;\n";
+  } else {
+    expr = ge::sym::Add(expr, head_cost_);
+    codes += "    return " + GetSmoothString(Str(expr)) + ";\n";
+  }
+  codes += "  }\n";
+  codes += "\n";
+  return codes;
+}
+
 std::string AxesReorderSolverGen::GenSolverClassImpl() {
   std::string codes;
   codes += "class AxesReorderSolver" + tiling_case_id_ + " : public AxesReorderSolver {\n";
@@ -216,9 +255,10 @@ std::string AxesReorderSolverGen::GenSolverClassImpl() {
   codes += "  explicit AxesReorderSolver" + tiling_case_id_ + "(const AxesReorderSolverInput input) : AxesReorderSolver(input) {}\n";
   codes += "  ~AxesReorderSolver" + tiling_case_id_ + "() = default;\n";
   codes += "  bool CalUsedCoreNum(int32_t &used_core_num, bool &load_balance) override;\n";
+  codes += "  double GetPerf() override;\n";
   codes += "};\n";
   codes += "\n";
-
+  codes += GenObjFunc();
   codes += "bool AxesReorderSolver" + tiling_case_id_ + "::CalUsedCoreNum(int32_t &used_core_num, bool &load_balance) {\n";
   if (hardware_use_map_.find(HardwareDef::CORENUM) != hardware_use_map_.end()) {
     Expr corenum_cons = hardware_use_map_[HardwareDef::CORENUM];

@@ -162,6 +162,10 @@ public:
    */
   const std::map<uint32_t, InputTensor>& GetInputAtts() const;
   /**
+  * @brief 获取多核头开销
+   */
+  Expr GetHeadCost() const;
+  /**
    * @brief 获取轴优先级信息
    */
   ExprUintMap GetAxesPriority() const;

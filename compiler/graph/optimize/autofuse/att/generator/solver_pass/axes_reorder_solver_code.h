@@ -122,6 +122,7 @@ inline std::string GenAxesReorderSolver() {
   codes += "  bool Run();\n";
   codes += "protected:\n";
   codes += "  virtual bool CalUsedCoreNum(int32_t &used_core_num, bool &load_balance) = 0;\n";
+  codes += "  virtual double GetPerf() = 0;\n";
   codes += "  AxesReorderSolverInput input_;\n";
   codes += "private:\n";
   codes += "  bool TuneNotailVar(TilingVariable *var);\n";
@@ -132,84 +133,8 @@ inline std::string GenAxesReorderSolver() {
   codes += "  bool InitMulticoreVars();\n";
   codes += "  bool MulticoreTiling();\n";
   codes += "  bool LocalBufTiling();\n";
-  codes += "  bool TuneMulticore();\n";
-  codes += "  bool MulticoreTunable();\n";
-  codes += "  bool LBVarTunable(TilingVariable *var);\n";
   codes += "};\n";
   codes += "\n";
-  return codes;
-}
-
-inline std::string GenMulticoreTunable() {
-  std::string codes = "";
-  codes += "bool AxesReorderSolver::MulticoreTunable() {\n";
-  codes += "  int32_t used_core_num;\n";
-  codes += "  bool load_balance;\n";
-  codes += "  int32_t max_core_num = input_.core_num;\n";
-  codes += "  CalUsedCoreNum(used_core_num, load_balance);\n";
-  codes += "  return used_core_num < static_cast<int32_t>(input_.THRESHOLD * max_core_num);\n";
-  codes += "}\n";
-  return codes;
-}
-
-inline std::string GenLBVarTunable() {
-  std::string codes = "";
-  codes +="bool AxesReorderSolver::LBVarTunable(TilingVariable *var) {\n";
-  codes +="  bool contain_lb = false;\n";
-  codes +="  bool contain_mc_mixed = false;\n";
-  codes +="  for (uint32_t i=0u; i < var->rel_cons_size; ++i) {\n";
-  codes +="    auto &rel_cons = var->rel_cons[i];\n";
-  codes +="    if (rel_cons->type == ConstraintType::LOCAL_BUFFER) {\n";
-  codes +="     contain_lb = true;\n";
-  codes +="    }\n";
-  codes +="    if (rel_cons->type == ConstraintType::MC_MIXED) {\n";
-  codes +="     contain_mc_mixed = true;\n";
-  codes +="    }\n";
-  codes +="  }\n";
-  codes +="  return contain_lb && contain_mc_mixed;\n";
-  codes +="}\n";
-  codes +="\n";
-  return codes;
-}
-
-inline std::string GenTuneMulticore() {
-  std::string codes = "";
-  codes +="bool AxesReorderSolver::TuneMulticore() {\n";
-  codes +="  if (!MulticoreTunable()) {\n";
-  codes +="    return true;\n";
-  codes +="  }\n";
-  codes +="  for (int32_t i = input_.local_buffer_vars_size - 1; i >= 0; --i) {\n";
-  codes +="    auto &var = input_.local_buffer_vars[i];\n";
-  codes +="    if (LBVarTunable(var)) {\n";
-  codes +="      int32_t boundary = var->align;\n";
-  codes +="      int32_t last_boundary = -1;\n";
-  codes +="      int32_t last_val = -1;\n";
-  codes +="      while (!(last_boundary == boundary && last_val == var->value) && var->value != var->align) {\n";
-  codes +="        last_boundary = boundary;\n";
-  codes +="        last_val = var->value;\n";
-  codes +="        var->value = CeilDiv((boundary + var->value) / 2, var->align) * var->align;\n";
-  codes +="        if (!TuneNotailVar(var)) {\n";
-  codes +="          return false;\n";
-  codes +="        }\n";
-  codes +="        while (!SatisfyCons(var, ConstraintType::LB_MIXED) && var->value != var->align) {\n";
-  codes +="          var->value -= var->align;\n";
-  codes +="          if (!TuneNotailVar(var)) {\n";
-  codes +="            return false;\n";
-  codes +="          }\n";
-  codes +="        }\n";
-  codes +="        if (!MulticoreTiling()) {\n";
-  codes +="          return false;\n";
-  codes +="        }\n";
-  codes +="        if (!MulticoreTunable()) {\n";
-  codes +="          boundary = var->value;\n";
-  codes +="          var->value = last_val;\n";
-  codes +="        }\n";
-  codes +="      }\n";
-  codes +="    }\n";
-  codes +="  }\n";
-  codes +="  return true;\n";
-  codes +="}\n";
-  codes +="\n";
   return codes;
 }
 
@@ -319,19 +244,20 @@ inline std::string GenMulticoreTiling() {
   codes += "    auto &var = input_.pure_mc_vars[i];\n";
   codes += "    int32_t boundary = var->align;\n";
   codes += "    auto init_val = var->value;\n";
-  codes += "    var->SetValue(boundary);\n";
-  codes += "    if (!SatisfyMCCons()) {\n";
-  codes += "      var->SetValue(init_val);\n";
-  codes += "      int32_t last_boundary = -1;\n";
-  codes += "      int32_t last_val = -1;\n";
-  codes += "      while (!(last_boundary == boundary && last_val == var->value)) {\n";
-  codes += "        last_boundary = boundary;\n";
-  codes += "        last_val = var->value;\n";
-  codes += "        var->value = CeilDiv((boundary + var->value) / 2, var->align) * var->align;\n";
-  codes += "        if (!SatisfyMCCons()) {\n";
-  codes += "          boundary = var->value;\n";
-  codes += "          var->value = last_val;\n";
-  codes += "        }\n";
+  codes += "    int32_t last_boundary = -1;\n";
+  codes += "    int32_t last_val = -1;\n";
+  codes += "    while (!(last_boundary == boundary && last_val == var->value)) {\n";
+  codes += "      last_boundary = boundary;\n";
+  codes += "      last_val = var->value;\n";
+  codes += "      double pre_obj = GetPerf();\n";
+  codes += "      var->value = CeilDiv((boundary + var->value) / 2, var->align) * var->align;\n";
+  codes += "      double cur_obj = GetPerf();\n";
+  codes += "      var->value += 1;\n";
+  codes += "      double next_obj = GetPerf();\n";
+  codes += "      var->value -= 1;\n";
+  codes += "      if (!SatisfyMCCons() || cur_obj > pre_obj || cur_obj > next_obj) {\n";
+  codes += "        boundary = var->value;\n";
+  codes += "        var->value = last_val;\n";
   codes += "      }\n";
   codes += "    }\n";
   codes += "    while (!SatisfyCons(var, ConstraintType::MC_MIXED) && var->value != init_val) {\n";
@@ -410,10 +336,6 @@ inline std::string GenAxesReorderRun() {
   codes += "    OP_LOGW(OP_NAME, \"multicore tiling failed\");\n";
   codes += "    return false;\n";
   codes += "  }\n";
-  codes +="  if (!TuneMulticore()) {\n";
-  codes +="    OP_LOGW(OP_NAME, \"tune multicore tiling failed\");\n";
-  codes +="    return false;\n";
-  codes +="  }\n";
   codes += "  OP_LOGI(OP_NAME, \"multicore tiling success\");\n";
   codes += "  return true;\n";
   codes += "}\n";
@@ -429,9 +351,6 @@ inline std::string GetAxesSolverSolver() {
   general_solver += GenTilingVariable();
   general_solver += GenAxesReorderSolverInput();
   general_solver += GenAxesReorderSolver();
-  general_solver += GenMulticoreTunable();
-  general_solver += GenLBVarTunable();
-  general_solver += GenTuneMulticore();
   general_solver += GenInitAllVars();
   general_solver += GenSatisfyCons();
   general_solver += GenTuneNoTailVar();

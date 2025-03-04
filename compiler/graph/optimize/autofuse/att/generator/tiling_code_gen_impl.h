@@ -93,6 +93,12 @@ class TilingCodeGenImpl {
   virtual Status GenExtraTilingData(const ModelInfo &model_info);
   // 生成tiling评估打印
   virtual Status GenExtraSummaryInfo(const ArgsManager &args_manager);
+  // 生成不同pipe的obj
+  virtual Status GenPipeTypeObj(const ModelInfo &model_info);
+  //该函数用于生成extra tiling的相关参数
+  virtual Status GenOptionParamCode(const ModelInfo &model_info);
+  virtual Status GenExtraTilingFuncImpl(const ModelInfo &model_info);
+  virtual Status GenExtraTilingFuncInvoke(const ModelInfo &model_info);
   // 生成sche group的tiling函数
   virtual Status GenGetTilingForAll();
 
@@ -167,12 +173,6 @@ class TilingCodeGenImpl {
   Status GenPostTilingImpl();
   Status GenParseInfo();
   Status GenTilingFuncCallEntrance();
-
-  //该函数用于生成extra tiling的相关参数
-  Status GenOptionParamCode(const ModelInfo &model_info);
-  Status GenExtraTilingFuncImpl(const ModelInfo &model_info);
-  Status GenExtraTilingFuncInvoke(const ModelInfo &model_info);
-
   Status GenGetBlockNum(const ModelInfo &model_info);
 };
 

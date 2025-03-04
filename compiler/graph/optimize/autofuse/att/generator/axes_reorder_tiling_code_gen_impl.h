@@ -31,8 +31,6 @@ class AxesReorderTilingCodeGenImpl : public TilingCodeGenImpl {
   Status GenSolverTiling(const ModelInfo &model_info) override;
   Status GenDoTiling(const ModelInfo &model_info) override;
   Status GenToolFuncs() override;
-  Status GenExtraEvalFunc(const ModelInfo &model_info) override;
-  Status GenExtraSummaryInfo(const ArgsManager &args_manager) override;
 };
 }
 #endif

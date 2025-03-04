@@ -1043,21 +1043,6 @@ Status TilingCodeGenImpl::GenExtraTilingFuncInvoke(const ModelInfo &model_info) 
   return SUCCESS;
 }
 
-Status TilingCodeGenImpl::GenExtraTilingFuncImpl(const ModelInfo &model_info) {
-#ifdef API_TILING_GEN
-  if (config_.with_tiling_ctx) {
-    for (auto api_func : ApiTilingMgr::Instance().GetApiTilingFunc(model_info.tiling_case_id)) {
-      tiling_func_.AddLine(api_func.second);
-    }
-  }
-#endif
-  for (auto &axes_tiling_data_impl :
-        tiling_data_manager_.GetTilingFuncImpl(model_info.tiling_case_id, TilingDataGenType::AXES_TILING_DATA_GEN)) {
-    tiling_func_.AddLine(axes_tiling_data_impl);
-  }
-  return SUCCESS;
-}
-
 Status TilingCodeGenImpl::GenGetBlockNum(const ModelInfo &model_info) {
   for (auto &axes_tiling_data_impl :
       tiling_data_manager_.GetTilingFuncImpl(model_info.tiling_case_id, TilingDataGenType::GENERAL_TILING_DATA_GEN)) {
@@ -1096,7 +1081,8 @@ Status TilingCodeGenImpl::GenExtraTilingData(const ModelInfo &model_info) {
 }
 
 Status TilingCodeGenImpl::GenExtraEvalFunc(const ModelInfo &model_info) {
-  (void)model_info;
+  ATT_CHK_STATUS_RET(GenPipeTypeObj(model_info), "Generate PipeTypeObj failed.");
+  ATT_CHK_STATUS_RET(GenGetObj(model_info), "Generate GetObj failed.");
   return SUCCESS;
 }
 
@@ -1106,8 +1092,54 @@ Status TilingCodeGenImpl::GenEvalFunc(const ModelInfo &model_info) {
   return SUCCESS;
 }
 
+Status TilingCodeGenImpl::GenExtraTilingFuncImpl(const ModelInfo &model_info) {
+#ifdef API_TILING_GEN
+  if (config_.with_tiling_ctx) {
+    for (auto api_func : ApiTilingMgr::Instance().GetApiTilingFunc(model_info.tiling_case_id)) {
+      tiling_func_.AddLine(api_func.second);
+    }
+  }
+#endif
+  for (auto &axes_tiling_data_impl :
+        tiling_data_manager_.GetTilingFuncImpl(model_info.tiling_case_id, TilingDataGenType::AXES_TILING_DATA_GEN)) {
+    tiling_func_.AddLine(axes_tiling_data_impl);
+  }
+  return SUCCESS;
+}
+
+Status TilingCodeGenImpl::GenPipeTypeObj(const ModelInfo &model_info) {
+  ArgsManager args_manager(model_info);
+  auto tiling_id_str = std::to_string(args_manager.GetTilingCaseId());
+  const auto status = args_manager.Process(false);
+  if (!status) {
+    ATTLOGE(FAILED, "Args manager process failed.");
+    return FAILED;
+  }
+  for (const auto &pair : args_manager.GetObjectFunc()) {
+    auto iter = g_pipetype_name_map.find(pair.first);
+    if (iter == g_pipetype_name_map.end()) {
+      continue;
+    }
+    tiling_func_.AddLine("  double Get" + iter->second + "(" + config_.tiling_data_type_name +
+                           "& tiling_data) {");
+    tiling_func_.AddLine(GenRelatedVars({pair.second}));
+    tiling_func_.AddLine("    return " + Str(pair.second) + ";");
+    tiling_func_.AddLine("  }");
+    tiling_func_.AddLine("");
+  }
+  return SUCCESS;
+}
+
 Status TilingCodeGenImpl::GenExtraSummaryInfo(const ArgsManager &args_manager) {
-  (void)args_manager;
+  for (const auto &pair : args_manager.GetObjectFunc()) {
+    auto iter = g_pipetype_name_map.find(pair.first);
+    if (iter != g_pipetype_name_map.end()) {
+      tiling_func_.AddLine("    OP_LOGI(OP_NAME, \"The value of " + iter->second + " is %f.\", Get"
+                         + iter->second + "(tiling_data));");
+    }
+  }
+  tiling_func_.AddLine("    OP_LOGI(OP_NAME, \"The objective value of the tiling data is %f.\""
+                  ", GetPerf(tiling_data));");
   return SUCCESS;
 }
 
@@ -1140,6 +1172,7 @@ Status TilingCodeGenImpl::GenGetObj(const ModelInfo &model_info) {
     ATTLOGE(FAILED, "Args manager process failed.");
     return FAILED;
   }
+  Expr head_cost = args_manager.GetHeadCost();
   tiling_func_.AddLine("  double GetPerf(" + config_.tiling_data_type_name + "& tiling_data) {");
   for (const auto &pair : args_manager.GetObjectFunc()) {
     auto iter = g_pipetype_name_map.find(pair.first);
@@ -1150,11 +1183,13 @@ Status TilingCodeGenImpl::GenGetObj(const ModelInfo &model_info) {
       expr = (!IsValid(expr)) ? expression : ge::sym::Max(expr, expression);
     }
   }
+  funcs.emplace_back(head_cost);
   tiling_func_.AddLine(GenRelatedVars(funcs));
   tiling_func_.AddLine(codes);
   if (!IsValid(expr)) {
     tiling_func_.AddLine("    return 0;");
   } else {
+    expr = ge::sym::Add(expr, head_cost);
     tiling_func_.AddLine("    return " + Str(expr) + ";");
   }
   tiling_func_.AddLine("  }");

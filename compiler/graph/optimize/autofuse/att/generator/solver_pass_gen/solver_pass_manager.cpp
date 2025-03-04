@@ -145,6 +145,7 @@ GeneralSolverGen SolverPassManager::GenGeneralSolverGen(bool open_dt, bool train
   GeneralSolverGen solver_gen("case" + std::to_string(case_id_), tiling_data_type_, open_dt, training);
   solver_gen.SetSearchArgs(search_args);
   solver_gen.SetExprRelation(args_manager_.GetExprRelations(), args_manager_.GetVarsRelations());
+  solver_gen.SetHeadCost(args_manager_.GetHeadCost());
   solver_gen.SetConstArgs(args_manager_.GetConstVars());
   solver_gen.SetSolvedArgs(args_manager_.GetSolvedVars());
   solver_gen.SetObj(args_manager_.GetObjectFunc());
@@ -163,7 +164,7 @@ std::pair<std::string, std::string> SolverPassManager::L0SolverPassFuncGen() {
   std::string impl_codes, invoke_codes = "";
   std::pair<std::string, std::string> codes;
   std::vector<Expr> l0_args = GetL0Args(args_manager_);
-  if ((l0_args.size() == 0) || (l0_args.size() > MAX_L0_VAR_NUM)) {
+  if ((l0_args.size() == 0) || (l0_args.size() > kMaxL0VarNum)) {
     codes = std::make_pair(impl_codes, invoke_codes);
     return codes;
   }
@@ -241,7 +242,7 @@ std::pair<std::string, std::string> SolverPassManager::GenFuncPass() {
 
 std::pair<std::string, std::string> SolverPassManager::L0SolverDtFuncGen() {
   std::vector<Expr> l0_args = GetL0Args(args_manager_);
-  if ((l0_args.size() == 0) || (l0_args.size() > MAX_L0_VAR_NUM)) {
+  if ((l0_args.size() == 0) || (l0_args.size() > kMaxL0VarNum)) {
     return std::make_pair("", "");
   } else {
     L0TileSolverGen solver_gen("case" + std::to_string(case_id_), tiling_data_type_);
@@ -303,7 +304,7 @@ std::pair<std::string, std::string> SolverPassManager::GenDtPass() {
 std::string SolverPassManager::L0SolverPassClassGen() {
   std::string code;
   std::vector<Expr> l0_args = GetL0Args(args_manager_);
-  if ((l0_args.size() == 0) || (l0_args.size() > MAX_L0_VAR_NUM)) {
+  if ((l0_args.size() == 0) || (l0_args.size() > kMaxL0VarNum)) {
     return code;
   }
   L0TileSolverGen solver_gen = GenL0TileSolverGen();
@@ -359,7 +360,7 @@ bool SolverPassManager::IsNeedSolver(std::vector<ArgsManager> args_managers, Sol
   if (type == SolverType::L0_TILE) {
     for (auto args_manager : args_managers) {
       std::vector<Expr> l0_args = GetL0Args(args_manager);
-      if ((l0_args.size() > 0) && (l0_args.size() <= MAX_L0_VAR_NUM)) {
+      if ((l0_args.size() > 0) && (l0_args.size() <= kMaxL0VarNum)) {
         return true;
       }
     }
@@ -452,6 +453,7 @@ AxesReorderSolverGen SolverPassManager::GenAxesReorderGen() {
   solver_gen.SetInputAlign(GetInputsAlign(false));
   solver_gen.SetFromAxesMap(from_axes_map);
   solver_gen.SetVarPriority(args_manager_.GetAxesPriority());
+  solver_gen.SetObjFunc(args_manager_.GetHeadCost(), args_manager_.GetObjectFunc());
   solver_gen.Arrange();
   return solver_gen;
 }

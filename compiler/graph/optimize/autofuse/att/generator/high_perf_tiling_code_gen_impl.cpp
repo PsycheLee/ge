@@ -98,52 +98,10 @@ Status HighPerfTilingCodeGenImpl::GenDoTiling(const ModelInfo &model_info) {
   return SUCCESS;
 }
 
-Status HighPerfTilingCodeGenImpl::GenExtraEvalFunc(const ModelInfo &model_info) {
-  ATT_CHK_STATUS_RET(GenPipeTypeObj(model_info), "Generate PipeTypeObj failed.");
-  ATT_CHK_STATUS_RET(GenGetObj(model_info), "Generate GetObj failed.");
-  return SUCCESS;
-}
-
-Status HighPerfTilingCodeGenImpl::GenExtraSummaryInfo(const ArgsManager &args_manager) {
-  for (const auto &pair : args_manager.GetObjectFunc()) {
-    auto iter = g_pipetype_name_map.find(pair.first);
-    if (iter != g_pipetype_name_map.end()) {
-      tiling_func_.AddLine("    OP_LOGI(OP_NAME, \"The value of " + iter->second + " is %f.\", Get"
-                         + iter->second + "(tiling_data));");
-    }
-  }
-  tiling_func_.AddLine("    OP_LOGI(OP_NAME, \"The objective value of the tiling data is %f.\""
-                  ", GetPerf(tiling_data));");
-  return SUCCESS;
-}
-
 Status HighPerfTilingCodeGenImpl::GenGetTilingKey() {
   ATT_CHK_STATUS_RET(TilingCodeGenImpl::GenGetTilingKey(), "Gen GetTilingKey failed.");
   if (config_.open_dt && config_.training_phase) {
     ATT_CHK_STATUS_RET(GenGetDtTiling(), "Gen Get dt tiling failed.");
-  }
-  return SUCCESS;
-}
-
-Status HighPerfTilingCodeGenImpl::GenPipeTypeObj(const ModelInfo &model_info) {
-  ArgsManager args_manager(model_info);
-  auto tiling_id_str = std::to_string(args_manager.GetTilingCaseId());
-  const auto status = args_manager.Process(false);
-  if (!status) {
-    ATTLOGE(FAILED, "Args manager process failed.");
-    return FAILED;
-  }
-  for (const auto &pair : args_manager.GetObjectFunc()) {
-    auto iter = g_pipetype_name_map.find(pair.first);
-    if (iter == g_pipetype_name_map.end()) {
-      continue;
-    }
-    tiling_func_.AddLine("  double Get" + iter->second + "(" + config_.tiling_data_type_name +
-                           "& tiling_data) {");
-    tiling_func_.AddLine(GenRelatedVars({pair.second}));
-    tiling_func_.AddLine("    return " + Str(pair.second) + ";");
-    tiling_func_.AddLine("  }");
-    tiling_func_.AddLine("");
   }
   return SUCCESS;
 }

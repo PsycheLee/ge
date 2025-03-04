@@ -50,6 +50,7 @@ namespace att
     void SetInputAlign(const ExprUintMap &input_align);
 
     void SetObj(const std::map<PipeType, Expr> &obj);
+    void SetHeadCost(const Expr &head_cost);
     void SetBufferCons(const std::map<HardwareDef, Expr> &buffer_cons);
     void SetCutCons(const std::vector<Expr> &cut_cons);
     void SetExprRelation(const ExprExprMap &expr_relation, const ExprExprMap &vars_relation);
@@ -120,6 +121,7 @@ namespace att
     ExprExprMap max_value_;
     ExprExprMap min_value_;
     ExprExprMap init_value_;
+    Expr head_cost_;
 
     std::map<std::string, Expr> obj_;
     std::map<std::string, Expr> buffer_cost_;

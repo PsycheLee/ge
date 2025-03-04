@@ -74,6 +74,10 @@ namespace att {
     void SetFromAxesMap(const std::map<Expr, std::vector<Expr>, ExprCmp> &from_axes_map) { from_axes_map_ = from_axes_map; }
     void SetVarPriority(const ExprUintMap &priority) { priority_map_ = priority; }
     void Arrange();
+    void SetObjFunc(const Expr &head_cost, const std::map<PipeType, Expr> pipe_2_obj_map) {
+      head_cost_ = head_cost;
+      pipe_2_obj_map_ = pipe_2_obj_map;
+    }
   private:
     static bool VarCmp(Expr &a, Expr &b);
     void ReorderVars();
@@ -82,6 +86,7 @@ namespace att {
     void GetLargestAlign(const Expr &arg, uint32_t &max_align);
     bool IsBindMulticore(const Expr &arg);
     bool IsMulticoreArg(const Expr &arg);
+    std::string GenObjFunc();
     std::pair<std::vector<Expr>, std::vector<Expr>> SortConsArgs(const Expr &expr, bool &is_mc_mixed);
     std::string ObtainRelatedVars(Expr &expr);
     std::string InitiateArgs();
@@ -109,6 +114,8 @@ namespace att {
     std::map<HardwareDef, Expr> hardware_use_map_;
     std::map<Expr, std::vector<Expr>, ExprCmp> from_axes_map_;
     static ExprUintMap priority_map_;
+    std::map<PipeType, Expr> pipe_2_obj_map_;
+    Expr head_cost_;
   };
 }
 #endif

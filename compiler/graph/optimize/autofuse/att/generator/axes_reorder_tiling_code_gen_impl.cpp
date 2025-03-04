@@ -66,14 +66,4 @@ Status AxesReorderTilingCodeGenImpl::GenTilingImplPublicFunc() {
   tiling_func_.AddLine("  virtual void SetTilingData(" + data_type + " &from_tiling, TilingDataCopy &to_tiling) {};");
   return SUCCESS;
 }
-
-Status AxesReorderTilingCodeGenImpl::GenExtraEvalFunc(const ModelInfo &model_info) {
-  ATT_CHK_STATUS_RET(GenGetObj(model_info), "Generate GetObj failed.");
-  return SUCCESS;
-}
-
-Status AxesReorderTilingCodeGenImpl::GenExtraSummaryInfo(const ArgsManager &args_manager) {
-  (void)args_manager;
-  return SUCCESS;
-}
 }

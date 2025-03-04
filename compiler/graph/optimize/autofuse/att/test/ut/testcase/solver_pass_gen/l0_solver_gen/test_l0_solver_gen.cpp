@@ -155,3 +155,131 @@ TEST_F(TestL0SolverGen, TEST_GEN_SOLVER)
   EXPECT_NE(impl_code, "");
   EXPECT_NE(invoke_code, "");
 }
+
+
+TEST_F(TestL0SolverGen, TEST_GEN_SOLVER_ERR)
+{
+  L0TileSolverGen solver_gen("case0", "TilingData");
+  std::vector<Expr> ori_args;
+  std::vector<Expr> l0_args;
+  std::vector<Expr> mc_args;
+  ExprUintMap const_args;
+  ExprExprMap father_args_map;
+  ExprUintMap arg_align_map;
+  ExprExprMap ori_arg_map;
+
+  Expr m = CreateExpr("m");
+  Expr n = CreateExpr("n");
+  Expr k = CreateExpr("k");
+  Expr tilem = CreateExpr("tilem");
+  Expr tilen = CreateExpr("tilen");
+  Expr basem = CreateExpr("basem");
+  Expr basen = CreateExpr("basen");
+  Expr basek = CreateExpr("basek");
+  Expr constbl = CreateExpr("bl");
+  Expr buffer_use = ((basem * basek) + (basen * basek));
+
+  std::map<HardwareDef, Expr> buffer_use_map;
+  buffer_use_map[HardwareDef::L0A] = buffer_use;
+
+  ori_args.emplace_back(m);
+  ori_args.emplace_back(n);
+  ori_args.emplace_back(k);
+
+
+  l0_args.emplace_back(basem);
+  l0_args.emplace_back(basen);
+  l0_args.emplace_back(basek);
+
+  mc_args.emplace_back(tilem);
+  mc_args.emplace_back(tilen);
+
+  ori_arg_map[basem] = m;
+  ori_arg_map[basen] = n;
+
+
+  father_args_map[basem] = tilem;
+  father_args_map[basen] = tilen;
+  
+  arg_align_map[basem] = 16;
+  arg_align_map[basen] = 16;
+
+  arg_align_map[tilem] = 256;
+  arg_align_map[tilen] = 16;
+
+  const_args[constbl] = 8;
+
+  solver_gen.SetMulticoreArgs(mc_args);
+  solver_gen.SetFatherArgsMap(father_args_map);
+  solver_gen.SetArgAlignMap(arg_align_map);
+  solver_gen.SetArgtMaxValueMap(ori_arg_map);
+  solver_gen.SetL0Args(l0_args);
+  solver_gen.SetBufferUseAlg(buffer_use_map);
+  solver_gen.SetConstVars(const_args);
+  std::string impl_code = solver_gen.GenInitTilingData();
+  EXPECT_EQ(impl_code, "Solver Gen Error");
+}
+
+TEST_F(TestL0SolverGen, TEST_MAX_ALIGN_ZERO)
+{
+  L0TileSolverGen solver_gen("case0", "TilingData");
+  std::vector<Expr> ori_args;
+  std::vector<Expr> l0_args;
+  std::vector<Expr> mc_args;
+  ExprUintMap const_args;
+  ExprExprMap father_args_map;
+  ExprUintMap arg_align_map;
+  ExprExprMap ori_arg_map;
+
+  Expr m = CreateExpr("m");
+  Expr n = CreateExpr("n");
+  Expr k = CreateExpr("k");
+  Expr tilem = CreateExpr("tilem");
+  Expr tilen = CreateExpr("tilen");
+  Expr basem = CreateExpr("basem");
+  Expr basen = CreateExpr("basen");
+  Expr basek = CreateExpr("basek");
+  Expr constbl = CreateExpr("bl");
+  Expr buffer_use = ((basem * basek) + (basen * basek));
+
+  std::map<HardwareDef, Expr> buffer_use_map;
+  buffer_use_map[HardwareDef::L0A] = buffer_use;
+
+  ori_args.emplace_back(m);
+  ori_args.emplace_back(n);
+  ori_args.emplace_back(k);
+
+
+  l0_args.emplace_back(basem);
+  l0_args.emplace_back(basen);
+  l0_args.emplace_back(basek);
+
+  mc_args.emplace_back(tilem);
+  mc_args.emplace_back(tilen);
+
+  ori_arg_map[basem] = m;
+  ori_arg_map[basen] = n;
+  ori_arg_map[basek] = k;
+
+  father_args_map[basem] = tilem;
+  father_args_map[basen] = tilen;
+  
+  arg_align_map[basem] = 0;
+  arg_align_map[basen] = 16;
+  arg_align_map[basek] = 16;
+  arg_align_map[tilem] = 256;
+  arg_align_map[tilen] = 16;
+
+  const_args[constbl] = 8;
+
+  solver_gen.SetMulticoreArgs(mc_args);
+  solver_gen.SetFatherArgsMap(father_args_map);
+  solver_gen.SetArgAlignMap(arg_align_map);
+  solver_gen.SetArgtMaxValueMap(ori_arg_map);
+  solver_gen.SetL0Args(l0_args);
+  solver_gen.SetBufferUseAlg(buffer_use_map);
+  solver_gen.SetConstVars(const_args);
+  std::string impl_code = solver_gen.GenInitTilingData();
+  EXPECT_EQ(impl_code, "Solver Gen Error");
+
+}

@@ -28,7 +28,9 @@
 #include "base/att_const_values.h"
 #include "generator/preprocess/args_replace.h"
 namespace att {
+const int32_t DEFAULT_PENALTY_FACTOR = 167;
 const int32_t g_defualt_align = 1;
+const int32_t g_penalty_factor = DEFAULT_PENALTY_FACTOR;
 
 // 变量替换的约束条件：1.只支持变量整除约束以及对齐约束。例如支持x%y,不支持x%(y+1)。
 // 2.多级连场景(例如x%y, y%z),要求底层变量对齐值为2的幂次，且变量替换以后z的取值为2的幂次。例如要求z，y都是2的幂次
@@ -589,6 +591,17 @@ const std::map<uint32_t, Optional> &ArgsManager::GetOptionalAtts() const {
 
 const std::map<uint32_t, InputTensor> &ArgsManager::GetInputAtts() const {
   return model_info_.graph_input_infos.input_atts;
+}
+
+Expr ArgsManager::GetHeadCost() const {
+  const auto iter = hardware_cons_.find(HardwareDef::CORENUM);
+  if (iter != hardware_cons_.end()) {
+    Expr res = iter->second;
+    res = res * CreateExpr(g_penalty_factor);
+    return res;
+  }
+  ATTLOGW("CoreNum is not found, HeadCost is zero.");
+  return CreateExpr(0);
 }
 
 std::map<std::string, std::map<uint32_t, std::vector<int64_t>>> ArgsManager::GetAxisMap() const {

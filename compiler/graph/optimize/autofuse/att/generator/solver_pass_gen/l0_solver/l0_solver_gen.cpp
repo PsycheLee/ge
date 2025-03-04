@@ -187,7 +187,7 @@ namespace att
       ss << "    L0Var " << l0_arg << ";\n";
       if (arg_max_value_map_.find(l0_arg) == arg_max_value_map_.end()) {
         ATTLOGE(FAILED, "Ori arg map does not find l0 arg [%s]", l0_arg.Str().get());
-        return SOLVER_GEN_ERROR;
+        return kSolverGenError;
       }
       ss << "    " << l0_arg << ".max_value = tiling_data.get_" << arg_max_value_map_[l0_arg] << "();\n";
       std::string true_or_false = IsBindMulticore(l0_arg) ? "true" : "false";
@@ -196,19 +196,19 @@ namespace att
       if (arg_align_map_.find(l0_arg) == arg_align_map_.end())
       {
         ATTLOGE(FAILED, "Arg align map does not find l0 arg [%s]", l0_arg.Str().get());
-        return SOLVER_GEN_ERROR;
+        return kSolverGenError;
       }
       uint32_t max_align = arg_align_map_[l0_arg];
       if (max_align == 0)
       {
         ATTLOGE(FAILED, "l0 arg [%s] align is 0", l0_arg.Str().get());
-        return SOLVER_GEN_ERROR;
+        return kSolverGenError;
       }
       GetLargestAlign(l0_arg, max_align);
       if (max_align == 0)
       {
         ATTLOGE(FAILED, "Get largest align failed");
-        return SOLVER_GEN_ERROR;
+        return kSolverGenError;
       }
       if (CheckIsInnerMost(l0_arg)) {
         ss << "    " << l0_arg << ".is_innermost = true;\n";

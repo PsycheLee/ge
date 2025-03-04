@@ -17,17 +17,6 @@
 #include "general_solver_gen.h"
 
 namespace att {
-std::string GetSmoothString(std::string str) {
-  std::string ret;
-  std::string target = "Ceiling";
-  size_t pos = 0;
-  while ((pos = str.find(target)) != std::string::npos) {
-    ret += str.substr(0, pos);
-    str.erase(0, pos + target.length());
-  }
-  ret += str;
-  return ret;
-}
 
 bool GeneralSolverGen::IsRelated(const Expr &expr) {
   bool related = false;
@@ -78,6 +67,10 @@ void GeneralSolverGen::SetObj(const std::map<PipeType, Expr> &obj) {
       obj_[pipetype] = pair.second;
     }
   }
+}
+
+void GeneralSolverGen::SetHeadCost(const Expr &head_cost) {
+  head_cost_ = head_cost;
 }
 
 void GeneralSolverGen::SetMaxValue(const ExprExprMap &max_value) {
@@ -400,6 +393,7 @@ Expr GeneralSolverGen::GenFuncExpr(FuncType func_type) {
         expr = expression;
       }
     }
+    expr = ge::sym::Add(expr, head_cost_);
   } else if (func_type == FuncType::BUFFER) {
     expr = ge::sym::kSymbolZero;
     for (const auto &pair : buffer_cost_) {
@@ -512,6 +506,7 @@ bool GeneralSolverGen::GenGetFunc(FuncType func_type) {
         }
         funcs.emplace_back(pair.second);
       }
+      funcs.emplace_back(head_cost_);
       implCodes_ += GetDoubleVars("    ", funcs);
       GenSubFunc(obj_);
     } else if (func_type == FuncType::BUFFER) {
@@ -547,6 +542,7 @@ bool GeneralSolverGen::GenGetSmoothObj() {
       related_expr.emplace_back(pair.second);
       pipe_strs += "    double " + pair.first + " = " + GetSmoothString(Str(pair.second)) + ";\n";
     }
+    related_expr.emplace_back(head_cost_);
     implCodes_ += GetDoubleVars("    ", related_expr);
     implCodes_ += pipe_strs;
     implCodes_ += "    return " + Str(expr) + ";\n";
