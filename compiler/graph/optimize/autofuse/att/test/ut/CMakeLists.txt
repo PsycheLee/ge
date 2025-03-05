@@ -57,7 +57,7 @@ target_include_directories(att_ut PRIVATE
         ${TOP_DIR}/ascir/generator
         ${TOP_DIR}/gen_model_info
         ${TOP_DIR}/dtree
-        testcase/gen_model_info
+        ${TOP_DIR}/test/ut/testcase/gen_model_info
         ${TOP_DIR}/base/metadef/inc/external
         ${TOP_DIR}/base/metadef/inc/graph
         ${TOP_DIR}/base/metadef/inc/graph/ascend_ir

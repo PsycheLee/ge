@@ -123,6 +123,7 @@ add_subdirectory(ascendc)
 add_subdirectory(ascir)
 #add_subdirectory(att) #todo 待att 适配外层base/metadef合合一so之后再放开
 add_subdirectory(optimize)
+add_subdirectory(att)
 add_subdirectory(codegen)
 add_subdirectory(common)
 add_subdirectory(python)
@@ -141,7 +142,7 @@ target_link_libraries(autofuse_backend
 set(TARGET_LIST_FOR_MERGE
     autofuse_backend
     ascir_builtin_ops
-    #att #todo 待att 适配外层base/metadef合合一so之后再放开
+    att
     codegen
     ascgen_log
     optimize

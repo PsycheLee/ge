@@ -1,5 +1,5 @@
 #!/bin/bash
-# Copyright (c) 2024 Huawei Technologies Co., Ltd.
+# Copyright (c) 2025 Huawei Technologies Co., Ltd.
 # This file is a part of the CANN Open Software.
 # Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
 # Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -124,7 +124,7 @@ build_att() {
               -D ASCEND_INSTALL_PATH=${ASCEND_INSTALL_PATH} \
               -D CMAKE_INSTALL_PREFIX=${OUTPUT_PATH} \
               -D ASCEND_INSTALL_LIB_PATH=${ASCEND_INSTALL_LIB_PATH} \
-              -D RUN_TEST=1"
+              -D RUN_TEST_ATT=1 -D RUN_TEST=1"
 
   echo "CMAKE_ARGS is: $CMAKE_ARGS"
   cmake_generate_make "${BUILD_PATH}" "${CMAKE_ARGS}"

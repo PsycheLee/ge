@@ -108,7 +108,7 @@ build_att() {
   CMAKE_ARGS="-D ASCEND_3RD_LIB_PATH=${ASCEND_3RD_LIB_PATH} \
     -D ASCEND_INSTALL_PATH=${ASCEND_INSTALL_PATH} \
     -D ENABLE_OPEN_SRC=True \
-    -D RUN_TEST=0"
+    -D RUN_TEST_ATT=0"
   echo "CMAKE_ARGS is: $CMAKE_ARGS"
   cmake_generate_make "${BUILD_PATH}" "${CMAKE_ARGS}"
 
