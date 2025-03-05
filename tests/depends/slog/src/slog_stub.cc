@@ -20,6 +20,7 @@
 
 namespace ge {
 int ge_log_level = DLOG_ERROR;
+auto ins = ge::SlogStub::GetInstance(); // 让log提前初始化
 class DefaultSlogStub : public SlogStub {
  public:
   DefaultSlogStub() : SlogStub() {
@@ -125,7 +126,11 @@ void dav_log(int module_id, const char *fmt, ...) {}
 void DlogRecord(int moduleId, int level, const char *fmt, ...) {
   va_list valist;
   va_start(valist, fmt);
-  ge::SlogStub::GetInstance()->Log(moduleId, level, fmt, valist);
+  if (moduleId & RUN_LOG_MASK) {
+    ge::SlogStub::GetInstance()->Log(moduleId & (~RUN_LOG_MASK), DLOG_EVENT, fmt, valist);
+  } else {
+    ge::SlogStub::GetInstance()->Log(moduleId, level, fmt, valist);
+  }
   va_end(valist);
 }
 

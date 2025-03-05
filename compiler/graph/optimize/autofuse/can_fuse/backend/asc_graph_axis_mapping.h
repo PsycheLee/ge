@@ -487,17 +487,6 @@ class AscGraphAxisMapping {
                                         AxisPairSet &node1_map, AxisPairSet &node2_map);
 
   /**
-   * 该函数用于获取融合后子图的输入节点及其对应的输入锚点索引。它会根据指定的节点和索引，
-   * 找到对应的子图输入节点，并返回该节点的输出锚点的对等输入锚点所属的节点，同时更新输入锚点索引。
-   *
-   * @param node 融合后子图中的节点指针，表示需要获取输入节点的节点
-   * @param index 输入锚点的索引，表示需要获取的输入锚点在子图输入节点中的位置
-   * @param in_anchor_idx 用于存储对等输入锚点的索引的引用
-   * @return 返回指定索引的子图输入节点的输出锚点的对等输入锚点所属的节点，如果获取失败则返回 nullptr
-   */
-  NodePtr GetFusedAscBackendInputNode(const NodePtr &node, const int32_t index, int32_t &in_anchor_idx);
-
-  /**
    * 该函数用于获取指定节点的前置 AscBackend 节点及其对应的输入锚点。
    * 它首先通过融合节点的输入锚点找到子图的输出索引，然后根据索引获取网络输出节点及其输入锚点，
    * 最后通过输出锚点的对等输出锚点获取前置的 AscBackend 节点。

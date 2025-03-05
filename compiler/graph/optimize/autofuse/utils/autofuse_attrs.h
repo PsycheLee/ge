@@ -28,8 +28,12 @@ struct AutofuseInnerAttrs {
   optimize::autoschedule::AxisGroup axis_group;     // 记录一个子图融合产生的axis group信息
   uint64_t fuse_type;                               // 融合后的type，同步bit位记录融合后的ascgraph类型
 
-  bool IsReduction() {
-    return (fuse_type & (1UL << static_cast<uint64_t>(loop::FuseType::kReduction))) != 0UL;
+  bool IsReduction() const {
+    return HasFuseType(loop::FuseType::kReduction);
+  }
+
+  bool HasFuseType(const loop::FuseType type) const {
+    return (fuse_type & (1UL << static_cast<uint64_t>(type))) != 0UL;
   }
 };
 
@@ -41,7 +45,8 @@ class AutoFuseAttrs : public ge::AttrGroupsBase {
     return asc_graph_;
   }
 
-  void SetAscGraph(const std::shared_ptr<AscGraph> &asc_graph, const loop::FuseType fuse_type = loop::FuseType::kExtern) {
+  void SetAscGraph(const std::shared_ptr<AscGraph> &asc_graph,
+                   const loop::FuseType fuse_type = loop::FuseType::kExtern) {
     asc_graph_ = asc_graph;
     fuse_type_ = fuse_type;
     inner_attrs_.fuse_type = (1UL << static_cast<uint64_t>(fuse_type));
@@ -81,6 +86,14 @@ class AutoFuseAttrs : public ge::AttrGroupsBase {
 
   AutofuseInnerAttrs &GetMutableInterAttrs() {
     return inner_attrs_;
+  }
+
+  bool HasFuseType(const loop::FuseType fuse_type) const {
+    return ((fuse_type_ == fuse_type) || (inner_attrs_.HasFuseType(fuse_type)));
+  }
+
+  uint64_t GetAllFuseType() const {
+    return (1UL << static_cast<uint64_t>(fuse_type_)) | static_cast<uint64_t>(inner_attrs_.fuse_type);
   }
 
  private:
