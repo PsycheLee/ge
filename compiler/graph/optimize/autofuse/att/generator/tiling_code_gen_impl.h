@@ -173,7 +173,7 @@ class TilingCodeGenImpl {
   Status GenPostTilingImpl();
   Status GenParseInfo();
   Status GenTilingFuncCallEntrance();
-  Status GenGetBlockNum(const ModelInfo &model_info);
+  Status GenGeneralTiling(const ModelInfo &model_info);
 };
 
 using TilingCodeGenImplPtr = std::shared_ptr<TilingCodeGenImpl>;

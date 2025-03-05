@@ -328,7 +328,7 @@ Status TilingCodeGenImpl::GenGetTiling() {
   tiling_func_.AddLine("      return false;");
   tiling_func_.AddLine("    }");
   tiling_func_.AddLine("    DoApiTiling(tiling_data);");
-  tiling_func_.AddLine("    TilingBlockDim(tiling_data);");
+  tiling_func_.AddLine("    GeneralTiling(tiling_data);");
   if (config_.gen_extra_infos) {
     tiling_func_.AddLine("    GetWorkSpaceSize(tiling_data);");
     if (config_.with_tiling_ctx) {
@@ -534,7 +534,7 @@ Status TilingCodeGenImpl::GenTilingImplBaseClass() {
   }
   tiling_func_.AddLine("  virtual bool DoTiling(" + data_type + " &tiling_data) = 0;");
   tiling_func_.AddLine("  virtual void DoApiTiling(" + data_type + " &tiling_data) {}");
-  tiling_func_.AddLine("  virtual void TilingBlockDim(" + data_type + "& tiling_data) {}");
+  tiling_func_.AddLine("  virtual void GeneralTiling(" + data_type + "& tiling_data) {}");
   if (config_.gen_extra_infos) {
     tiling_func_.AddLine("  virtual void GetWorkSpaceSize(" + data_type + "& tiling_data) {}");
     if (config_.with_tiling_ctx) {
@@ -674,7 +674,7 @@ Status TilingCodeGenImpl::GenTilingSummary(const ModelInfo &model_info) {
 
 Status TilingCodeGenImpl::GenPostTiling(const ModelInfo &model_info) {
   ATT_CHK_STATUS_RET(GenDoApiTiling(model_info), "Generate do api tiling failed.");
-  ATT_CHK_STATUS_RET(GenGetBlockNum(model_info), "Generate get block num failed.");
+  ATT_CHK_STATUS_RET(GenGeneralTiling(model_info), "Generate get block num failed.");
   ATT_CHK_STATUS_RET(GenEvalFunc(model_info), "Generate eval funcs failed.");
   if (config_.gen_extra_infos) {
     ATT_CHK_STATUS_RET(GenExtraTilingData(model_info), "Generate extra tiling data failed.");
@@ -1043,14 +1043,33 @@ Status TilingCodeGenImpl::GenExtraTilingFuncInvoke(const ModelInfo &model_info) 
   return SUCCESS;
 }
 
-Status TilingCodeGenImpl::GenGetBlockNum(const ModelInfo &model_info) {
-  for (auto &axes_tiling_data_impl :
-      tiling_data_manager_.GetTilingFuncImpl(model_info.tiling_case_id, TilingDataGenType::GENERAL_TILING_DATA_GEN)) {
-    tiling_func_.AddLine(axes_tiling_data_impl);
+Status TilingCodeGenImpl::GenGeneralTiling(const ModelInfo &model_info) {
+  std::string impl_code;
+  std::set<std::string> used_vars;
+  ArgsManager args_manager(model_info);
+  const auto status = args_manager.Process(false);
+  if (!status) {
+    ATTLOGE(FAILED, "Args manager process failed.");
+    return FAILED;
   }
-  tiling_func_.AddLine("  void TilingBlockDim(" + config_.tiling_data_type_name + " &tiling_data) {");
-  tiling_func_.AddLine(
-    tiling_data_manager_.GetTilingFuncInvoke(model_info.tiling_case_id, TilingDataGenType::GENERAL_TILING_DATA_GEN));
+  tiling_func_.AddLine("  void GeneralTiling(" + config_.tiling_data_type_name + " &tiling_data) {");
+  auto all_cons = args_manager.GetTotalHardwareCons();
+  if (all_cons.find(HardwareDef::CORENUM) != all_cons.end()) {
+    auto expr = all_cons.at(HardwareDef::CORENUM);
+    for (const auto &var : expr.FreeSymbols()) {
+      if (!var.IsConstExpr()) {
+        used_vars.insert(Str(var));
+      }
+    }
+    impl_code += "    tiling_data.set_block_dim(" + Str(expr) + ");";
+    for (const auto &var : used_vars) {
+      tiling_func_.AddLine("    double " + var + " = static_cast<double>(tiling_data.get_" + var + "());");
+    }
+    tiling_func_.AddLine(impl_code);
+  } else {
+    ATTLOGW("Did not apply block split.");
+    tiling_func_.AddLine("    tiling_data.set_block_dim(1);");
+  }
   tiling_func_.AddLine("  }");
   tiling_func_.AddLine("");
   return SUCCESS;

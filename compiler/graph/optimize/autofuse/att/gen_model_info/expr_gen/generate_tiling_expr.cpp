@@ -215,8 +215,6 @@ Status GenerateTilingExpr::Generate(ModelInfo &model_info) {
   ATT_CHK_STATUS_RET(ArgListManager::GetInstance().LoadArgList(tuning_space_), "Get tuning args failed.");
   ATTLOGD("Get tuning args success.");
 
-  // ATT_CHK_STATUS_RET(GetTensorExpr(model_info.tensor_exprs), "Get tensor expr failed.");
-
   ATT_CHK_STATUS_RET(GetBufConstraint(model_info.hardware_cons, model_info.container_exprs),
                      "Get buf constraints failed.");
   ATTLOGD("Get buf constraints success.");
