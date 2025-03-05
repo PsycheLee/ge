@@ -396,7 +396,7 @@ class FFTSPlusTaskBuilder {
   template <typename T>
   static Status set_policy_pri(uint32_t ctx_id, uint16_t policy_pri, T *ctx) {
     FFTS_CHECK_NOTNULL(ctx);
-    FFTS_LOGD("Set context id %u policy pri %d.", ctx_id, policy_pri);
+    FFTS_LOGD("Set context id %u policy pri %hu.", ctx_id, policy_pri);
     ctx->set_policy_pri(static_cast<uint32_t>(policy_pri));
     return SUCCESS;
   }

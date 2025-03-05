@@ -594,6 +594,7 @@ Status FuzzyGeneralize::DoFurtherGeneralize(const std::string &graph_name) const
   }
 
   BinaryKernelInfo &bin_kernel_info = BinaryKernelInfo::Instance();
+  FE_CHECK_NOTNULL(single_node);
   if (!bin_kernel_info.IsBinSupportDynamicRank(single_node->GetType())) {
     FE_LOGD("[GraphOpt][Prepare][DoFurtherGeneralize] Cur op[%s] not support dynamic rank in binary info store.",
             single_node->GetName().c_str());
@@ -870,6 +871,7 @@ Status FuzzyGeneralize::CalDecentSteps(const ge::NodePtr &external_node, const g
   FE_LOGD("[GraphOpt][Prepare][CalDecentSteps]FeedDecentSteps %s.", op_name.c_str());
 
   std::vector<std::pair<int64_t, int64_t>> shape_range;
+  FE_CHECK_NOTNULL(output_desc);
   (void)output_desc->GetShapeRange(shape_range);
 
   double step_temp;
@@ -913,10 +915,12 @@ Status FuzzyGeneralize::RangeDecent(const ge::NodePtr &external_node, uint32_t &
 
   ge::GeTensorDescPtr input_tensor_desc = op_desc->MutableInputDesc(0);
   ge::GeTensorDescPtr output_tensor_desc = op_desc->MutableOutputDesc(0);
+  FE_CHECK_NOTNULL(input_tensor_desc);
   input_tensor_desc->GetOriginShapeRange(range);
   FE_LOGD("[GraphOpt][Prepare][RangeDecent]ori range is %s.", RangeToString(range).c_str());
   for (size_t idx = 0; idx < range.size(); ++idx) {
     int64_t range_high = range[idx].second;
+    FE_CHECK_NOTNULL(ori_op_desc->MutableInputDesc(0));
     int64_t dim_num = ori_op_desc->MutableInputDesc(0)->GetShape().GetDim(idx);
     if (range_high == MAX_RANGE_UPPER) {
       range[idx].second = dim_num * kExpandNum;
@@ -932,6 +936,7 @@ Status FuzzyGeneralize::RangeDecent(const ge::NodePtr &external_node, uint32_t &
   }
   input_tensor_desc->SetShapeRange(range);
   input_tensor_desc->SetOriginShapeRange(range);
+  FE_CHECK_NOTNULL(output_tensor_desc);
   output_tensor_desc->SetShapeRange(range);
   output_tensor_desc->SetOriginShapeRange(range);
   FE_LOGD("[GraphOpt][Prepare][RangeDecent]decent range is %s.", RangeToString(range).c_str());

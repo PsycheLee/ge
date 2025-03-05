@@ -46,7 +46,7 @@ static Status ParseInputInfoFromOp(const ge::Node *node, const ge::OpDescPtr &op
         op_input_tensor_info.op_param_type = OPTIONAL;
       }
     }
-    FE_LOGD("Node[Name:%s,Type:%s]'s input index is:%d, input type is:%d.", op_desc_ptr->GetName().c_str(),
+    FE_LOGD("Node[Name:%s,Type:%s]'s input index is:%u, input type is:%d.", op_desc_ptr->GetName().c_str(),
             op_desc_ptr->GetType().c_str(), op_input_tensor_info.index, op_input_tensor_info.op_param_type);
     op_input_tensor_struct.push_back(op_input_tensor_info);
   }
@@ -90,7 +90,7 @@ static Status ParseInputInfoFromOp(const ge::Node *node, const ge::OpDescPtr &op
         if (j == dynamic_input_end_idx[i]) {
           op_input_tensor_struct[i].is_last_dynamic_tensor = true;
         }
-        FE_LOGD("Update [Name:%s,Type:%s]'s input %d to input type %d, this input is the last dynamic input:%d",
+        FE_LOGD("Update [Name:%s,Type:%s]'s input %u to input type %d, this input is the last dynamic input:%d",
                 op_desc_ptr->GetName().c_str(), op_desc_ptr->GetType().c_str(), op_input_tensor_struct[i].index,
                 op_input_tensor_struct[i].op_param_type, op_input_tensor_struct[i].is_last_dynamic_tensor);
       }
@@ -104,6 +104,7 @@ Status TbeSingleOpInfoAssembler::FeedInputInfoToSingleTbeInfo(const ge::OpDescPt
                                                               te::TbeOpInfo &tbe_op_info) {
   for (unsigned int i = 0; i < op_desc_ptr->GetAllInputsSize(); i++) {
     auto each_op_input = op_desc_ptr->MutableInputDesc(i);
+    FE_CHECK_NOTNULL(each_op_input);
     te::TbeOpTensor input_tensor(each_op_input->GetName(), each_op_input->MutableShape().GetDims(), "", "");
     if (tbe_info_assembler_ptr_->SetInputTensorBaseInfo(op_desc_ptr, i, input_tensor) != SUCCESS) {
       REPORT_FE_ERROR(
@@ -164,7 +165,7 @@ static Status ParseOutputInfoFromOp(const ge::Node *node, const ge::OpDescPtr &o
         op_output_tensor_info.op_param_type = OPTIONAL;
       }
     }
-    FE_LOGD("Node[Name:%s,Type:%s]'s outut index is %d, param type is %d.", op_desc_ptr->GetName().c_str(),
+    FE_LOGD("Node[Name:%s,Type:%s]'s outut index is %u, param type is %d.", op_desc_ptr->GetName().c_str(),
             op_desc_ptr->GetType().c_str(), op_output_tensor_info.index, op_output_tensor_info.op_param_type);
     op_output_tensor_struct.push_back(op_output_tensor_info);
   }
@@ -205,7 +206,7 @@ static Status ParseOutputInfoFromOp(const ge::Node *node, const ge::OpDescPtr &o
         if (j == dynamic_output_end_idx[i]) {
           op_output_tensor_struct[i].is_last_dynamic_tensor = true;
         }
-        FE_LOGD("Update node[Name:%s,Type:%s]'s output index %d to param type %d, is_last_dynamic_input: %d.",
+        FE_LOGD("Update node[Name:%s,Type:%s]'s output index %u to param type %d, is_last_dynamic_input: %d.",
                 op_desc_ptr->GetName().c_str(), op_desc_ptr->GetType().c_str(), op_output_tensor_struct[i].index,
                 op_output_tensor_struct[i].op_param_type, op_output_tensor_struct[i].is_last_dynamic_tensor);
       }

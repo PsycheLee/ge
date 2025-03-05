@@ -88,6 +88,7 @@ Status DepthwiseInsertTransDataFusionPass::Fusion(ge::ComputeGraph &graph, Mappi
   (void)ge::AttrUtils::SetStr(trans_desc, ATTR_NAME_DST_FORMAT, ge::TypeUtils::FormatToSerialString(ge::FORMAT_HWCN));
   (void)ge::AttrUtils::SetStr(new_trans_desc, ATTR_NAME_SRC_FORMAT,
                               ge::TypeUtils::FormatToSerialString(ge::FORMAT_HWCN));
+  FE_CHECK_NOTNULL(trans_desc->MutableOutputDesc(0));
   trans_desc->MutableOutputDesc(0)->SetFormat(ge::FORMAT_HWCN);
   trans_desc->MutableOutputDesc(0)->SetShape(new_shape);
   new_trans_desc->MutableInputDesc(0)->SetFormat(ge::FORMAT_HWCN);
@@ -108,12 +109,14 @@ Status DepthwiseInsertTransDataFusionPass::VerifyFusionPattern(const ge::NodePtr
     return NOT_CHANGED;
   }
   ge::OpDescPtr trans_desc = trans_node->GetOpDesc();
+  FE_CHECK_NOTNULL(trans_desc->GetInputDescPtr(0));
   ge::Format src_format = static_cast<ge::Format>(ge::GetPrimaryFormat(trans_desc->GetInputDescPtr(0)->GetFormat()));
   if (src_format != ge::FORMAT_NHWC) {
     FE_LOGD("TransData node[%s] src format[%s] is not support.", trans_desc->GetName().c_str(),
             ge::TypeUtils::FormatToSerialString(src_format).c_str());
     return NOT_CHANGED;
   }
+  FE_CHECK_NOTNULL(trans_desc->GetOutputDescPtr(0));
   if (ge::GetPrimaryFormat(trans_desc->GetOutputDescPtr(0)->GetFormat()) != ge::FORMAT_FRACTAL_Z) {
     return NOT_CHANGED;
   }

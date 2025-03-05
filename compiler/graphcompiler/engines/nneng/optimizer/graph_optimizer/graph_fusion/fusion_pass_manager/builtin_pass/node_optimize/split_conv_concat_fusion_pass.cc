@@ -33,6 +33,8 @@ Status CheckQuantAndConvBeforeConcat(ge::InDataAnchorPtr &quant_in_data_anchor_p
                                              concat_prev_node->GetType() == ASCEND_DEQUANT;
   ge::NodePtr leaky_relu_prev_node;
   if (concat_prev_node->GetType() == LEAKYRELU || concat_prev_node->GetType() == RELU) {
+    FE_CHECK_NOTNULL(concat_prev_node->GetInDataAnchor(0));
+    FE_CHECK_NOTNULL(concat_prev_node->GetInDataAnchor(0)->GetPeerOutAnchor());
     leaky_relu_prev_node = concat_prev_node->GetInDataAnchor(0)->GetPeerOutAnchor()->GetOwnerNode();
     sub_graph_structure.is_only_conv = (sub_graph_structure.fusion_type == FusionType::Reserved ||
                                         sub_graph_structure.fusion_type == FusionType::OnlyConv) &&
@@ -54,30 +56,47 @@ Status CheckQuantAndConvBeforeConcat(ge::InDataAnchorPtr &quant_in_data_anchor_p
 }
 
 Status ParseAndCheckSplitNode(ge::InDataAnchorPtr &quant_in_data_anchor_ptr, ge::NodePtr &concat_prev_node,
-                              ge::NodePtr &split, SubGraphStructure &sub_graph_structure, string &split_name) {
+                              ge::NodePtr &split, const SubGraphStructure &sub_graph_structure, string &split_name) {
   ge::NodePtr leaky_relu_prev_node = nullptr;
   ge::NodePtr leaky_relu_prev_prev_node = nullptr;
   switch (sub_graph_structure.fusion_type) {
     case FusionType::HasQuant:
+      FE_CHECK_NOTNULL(quant_in_data_anchor_ptr->GetPeerOutAnchor());
       split = quant_in_data_anchor_ptr->GetPeerOutAnchor()->GetOwnerNode();
       break;
 
     case FusionType::OnlyConv:
       if (concat_prev_node->GetType() == LEAKYRELU || concat_prev_node->GetType() == RELU) {
+        FE_CHECK_NOTNULL(concat_prev_node->GetInDataAnchor(0));
+        FE_CHECK_NOTNULL(concat_prev_node->GetInDataAnchor(0)->GetPeerOutAnchor());
         leaky_relu_prev_node = concat_prev_node->GetInDataAnchor(0)->GetPeerOutAnchor()->GetOwnerNode();
+        FE_CHECK_NOTNULL(leaky_relu_prev_node->GetInDataAnchor(0));
+        FE_CHECK_NOTNULL(leaky_relu_prev_node->GetInDataAnchor(0)->GetPeerOutAnchor());
         split = leaky_relu_prev_node->GetInDataAnchor(0)->GetPeerOutAnchor()->GetOwnerNode();
       } else {
+        FE_CHECK_NOTNULL(concat_prev_node->GetInDataAnchor(0));
+        FE_CHECK_NOTNULL(concat_prev_node->GetInDataAnchor(0)->GetPeerOutAnchor());
         split = concat_prev_node->GetInDataAnchor(0)->GetPeerOutAnchor()->GetOwnerNode();
       }
       break;
 
     case FusionType::ConvAndDequant:
       if (concat_prev_node->GetType() == LEAKYRELU || concat_prev_node->GetType() == RELU) {
+        FE_CHECK_NOTNULL(concat_prev_node->GetInDataAnchor(0));
+        FE_CHECK_NOTNULL(concat_prev_node->GetInDataAnchor(0)->GetPeerOutAnchor());
         leaky_relu_prev_node = concat_prev_node->GetInDataAnchor(0)->GetPeerOutAnchor()->GetOwnerNode();
+        FE_CHECK_NOTNULL(leaky_relu_prev_node->GetInDataAnchor(0));
+        FE_CHECK_NOTNULL(leaky_relu_prev_node->GetInDataAnchor(0)->GetPeerOutAnchor());
         leaky_relu_prev_prev_node = leaky_relu_prev_node->GetInDataAnchor(0)->GetPeerOutAnchor()->GetOwnerNode();
+        FE_CHECK_NOTNULL(leaky_relu_prev_prev_node->GetInDataAnchor(0));
+        FE_CHECK_NOTNULL(leaky_relu_prev_prev_node->GetInDataAnchor(0)->GetPeerOutAnchor());
         split = leaky_relu_prev_prev_node->GetInDataAnchor(0)->GetPeerOutAnchor()->GetOwnerNode();
       } else {
+        FE_CHECK_NOTNULL(concat_prev_node->GetInDataAnchor(0));
+        FE_CHECK_NOTNULL(concat_prev_node->GetInDataAnchor(0)->GetPeerOutAnchor());
         ge::NodePtr concat_prev_prev_node = concat_prev_node->GetInDataAnchor(0)->GetPeerOutAnchor()->GetOwnerNode();
+        FE_CHECK_NOTNULL(concat_prev_prev_node->GetInDataAnchor(0));
+        FE_CHECK_NOTNULL(concat_prev_prev_node->GetInDataAnchor(0)->GetPeerOutAnchor());
         split = concat_prev_prev_node->GetInDataAnchor(0)->GetPeerOutAnchor()->GetOwnerNode();
       }
       break;
@@ -222,10 +241,12 @@ Status SplitConvConcatFusionPass::DoFusion(ge::ComputeGraph &graph, ge::NodePtr 
 
 Status SplitConvConcatFusionPass::SetStridedReadAttr(const ge::NodePtr &split_node) const {
   for (size_t i = 0; i < split_node->GetAllOutDataAnchors().size(); ++i) {
+    FE_CHECK_NOTNULL(split_node->GetOutDataAnchor(i));
     for (size_t j = 0; j < split_node->GetOutDataAnchor(i)->GetPeerInDataAnchors().size(); ++j) {
       ge::NodePtr strided_read_node = split_node->GetOutDataAnchor(i)->GetPeerInDataAnchors().at(j)->GetOwnerNode();
       FE_CHECK_NOTNULL(strided_read_node);
       if (strided_read_node->GetOpDesc()->GetType() == STRIDEDREAD) {
+        FE_CHECK_NOTNULL(split_node->GetOpDesc()->MutableInputDesc(0));
         auto split_input_dims = split_node->GetOpDesc()->MutableInputDesc(0)->MutableShape().GetDims();
         if (split_input_dims.size() < MIN_SPLIT_DIM_NUM) {
           REPORT_FE_ERROR("[GraphOpt][SplitConvConcatFus][DoFus] split %s's input dim number is less than 2.",
@@ -294,6 +315,7 @@ Status SplitConvConcatFusionPass::FusionSplit(vector<ge::NodePtr> &vector_quant,
     new_move_quant->SetName(new_move_quant->GetName() + "_move");
     ge::NodePtr new_move_quant_node = graph.AddNode(new_move_quant);
     FE_CHECK_NOTNULL(new_move_quant_node);
+    FE_CHECK_NOTNULL(split_node->GetInDataAnchor(0));
     InsertNode(split_node->GetInDataAnchor(0)->GetPeerOutAnchor(), split_node->GetInDataAnchor(0),
                new_move_quant_node, quant_data_type);
   }
@@ -316,6 +338,7 @@ Status SplitConvConcatFusionPass::FusionSplit(vector<ge::NodePtr> &vector_quant,
         return FAILED;
       }
     } else {
+      FE_CHECK_NOTNULL(split_node->GetOutDataAnchor(i));
       for (size_t j = 0; j < split_node->GetOutDataAnchor(i)->GetPeerInDataAnchors().size(); j++) {
         ge::NodePtr conv2d_node = split_node->GetOutDataAnchor(i)->GetPeerInDataAnchors().at(j)->GetOwnerNode();
         if (conv2d_node->GetType() == CONV2D) {
@@ -350,6 +373,10 @@ Status SplitConvConcatFusionPass::FusionSplit(vector<ge::NodePtr> &vector_quant,
 
 Status SplitConvConcatFusionPass::FusionConcat(vector<ge::NodePtr> &vector_dequant, ge::ComputeGraph &graph,
                                                ge::NodePtr &concat) {
+  FE_CHECK_NOTNULL(concat->GetOutDataAnchor(0));
+  if (concat->GetOutDataAnchor(0)->GetPeerInDataAnchors().size()==0) {
+    return FAILED;
+  }
   ge::NodePtr concat_next_node = concat->GetOutDataAnchor(0)->GetPeerInDataAnchors().at(0)->GetOwnerNode();
   ge::OpDescPtr new_move_quant_after_concat;
   if (concat_next_node->GetType() == QUANT || (concat_next_node->GetType() == LEAKYRELU) ||
@@ -368,6 +395,7 @@ Status SplitConvConcatFusionPass::FusionConcat(vector<ge::NodePtr> &vector_dequa
       CreateStridedWrite(vector_dequant[i], strided_write_opdesc);
       strided_write_node = graph.AddNode(strided_write_opdesc);
       FE_CHECK_NOTNULL(strided_write_node);
+      FE_CHECK_NOTNULL(concat->GetInDataAnchor(i));
       InsertNode(concat->GetInDataAnchor(i)->GetPeerOutAnchor(), concat->GetInDataAnchor(i), strided_write_node);
 
       if (concat_next_node->GetType() == QUANT) {
@@ -375,15 +403,19 @@ Status SplitConvConcatFusionPass::FusionConcat(vector<ge::NodePtr> &vector_dequa
         move_quant->SetName(move_quant->GetName() + "_" + std::to_string(i));
         ge::NodePtr move_quant_node = graph.AddNode(move_quant);
         FE_CHECK_NOTNULL(move_quant_node);
+        FE_CHECK_NOTNULL(strided_write_node->GetInDataAnchor(0));
         InsertNode(strided_write_node->GetInDataAnchor(0)->GetPeerOutAnchor(), strided_write_node->GetInDataAnchor(0),
                    move_quant_node, quant_data_type);
       }
     } else {
+      FE_CHECK_NOTNULL(concat->GetInDataAnchor(i));
+      FE_CHECK_NOTNULL(concat->GetInDataAnchor(i)->GetPeerOutAnchor());
       ge::NodePtr conv2d_node = concat->GetInDataAnchor(i)->GetPeerOutAnchor()->GetOwnerNode();
       std::shared_ptr<ge::OpDesc> strided_write_opdesc;
       CreateStridedWrite(conv2d_node, strided_write_opdesc);
       strided_write_node = graph.AddNode(strided_write_opdesc);
       FE_CHECK_NOTNULL(strided_write_node);
+      FE_CHECK_NOTNULL(concat->GetInDataAnchor(i));
       InsertNode(concat->GetInDataAnchor(i)->GetPeerOutAnchor(), concat->GetInDataAnchor(i), strided_write_node);
 
       if ((concat_next_node->GetType() == LEAKYRELU) || concat_next_node->GetType() == RELU) {
@@ -391,6 +423,7 @@ Status SplitConvConcatFusionPass::FusionConcat(vector<ge::NodePtr> &vector_dequa
         move_relu->SetName(move_relu->GetName() + "_" + std::to_string(i));
         ge::NodePtr move_relu_node = graph.AddNode(move_relu);
         FE_CHECK_NOTNULL(move_relu_node);
+        FE_CHECK_NOTNULL(strided_write_node->GetInDataAnchor(0));
         InsertNode(strided_write_node->GetInDataAnchor(0)->GetPeerOutAnchor(), strided_write_node->GetInDataAnchor(0),
                    move_relu_node);
       }
@@ -445,6 +478,7 @@ Status SplitConvConcatFusionPass::PatternConcatSplit(ge::NodePtr &concat, ge::No
   }
   size_t count = 0;
   for (size_t i = 0; i < split->GetAllOutDataAnchors().size(); ++i) {
+    FE_CHECK_NOTNULL(split->GetOutDataAnchor(i));
     for (size_t j = 0; j < split->GetOutDataAnchor(i)->GetPeerInDataAnchors().size(); ++j) {
       count++;
     }

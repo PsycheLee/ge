@@ -69,7 +69,7 @@ Status OutTaskBuilder::GetSuccessorContextIdSpecial(uint32_t out_anchor_index, c
         FFTS_CHECK_NOTNULL(src_out_anchor);
         auto py_in_node = src_out_anchor->GetOwnerNode();
         auto py_in_node_idx = src_out_anchor->GetIdx();
-        FFTS_LOGD("Py op %s' peer input op %s'output %d need become the pred of invalidate which node %s's output %d.",
+        FFTS_LOGD("Py op %s' peer input op %s'output %d need become the pred of invalidate which node %s's output %u.",
                   peer_in_node->GetName().c_str(),
                   py_in_node->GetName().c_str(), py_in_node_idx, node->GetName().c_str(), out_anchor_index);
         GetSuccessorContextId(py_in_node_idx, py_in_node, succ_list, cons_cnt);

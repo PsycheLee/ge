@@ -171,7 +171,7 @@ Status AutoTheadTaskBuilder::GenFftsPlusContextId(ge::ComputeGraph &sgt_graph,
     }
   }
   window_size = window_size > 0xFFFF ? kDefaultWindowSize : window_size;
-  FFTS_LOGD("Auto mode, current window size: %d.", window_size);
+  FFTS_LOGD("Auto mode, current window size: %u.", window_size);
   ready_context_num = 1;
   // auto theading
   vector<uint32_t> at_start_ctx_id_list;
@@ -221,7 +221,7 @@ Status AutoTheadTaskBuilder::GenFftsPlusContextId(ge::ComputeGraph &sgt_graph,
     at_end_ctx_id_list.push_back(contextId++);
   }
   uint32_t out_label_ctx_id = contextId++;
-  FFTS_LOGD("auto threading at end pre cnt: %u, out_label_ctx_id: %u", count_node_conn_end, out_label_ctx_id);
+  FFTS_LOGD("auto threading at end pre cnt: %d, out_label_ctx_id: %u", count_node_conn_end, out_label_ctx_id);
 
   SetAttrExceptCtxIdList(sgt_graph, at_start_ctx_id_list, at_end_ctx_id_list, count_node_conn_end, out_label_ctx_id,
                          sub_graph_nodes, total_context_number);
@@ -606,7 +606,7 @@ Status AutoTheadTaskBuilder::GenSubGraphTaskDef(std::vector<ge::NodePtr> &memset
   if (status != SUCCESS) {
     return status;
   }
-  FFTS_LOGD("Current ffts_plus_task_def size is: %u.", ffts_plus_task_def_->ffts_plus_ctx_size());
+  FFTS_LOGD("Current ffts_plus_task_def size is: %d.", ffts_plus_task_def_->ffts_plus_ctx_size());
 
   for (auto &sub_node : sub_graph_nodes) {
     ge::OpDescPtr op_desc = sub_node->GetOpDesc();

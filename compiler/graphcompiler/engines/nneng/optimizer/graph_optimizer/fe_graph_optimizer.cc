@@ -90,7 +90,8 @@ FEGraphOptimizer::FEGraphOptimizer(FEOpsKernelInfoStorePtr fe_ops_kernel_info_st
       fusion_rule_mgr_ptr_(nullptr),
       fusion_priority_mgr_ptr_(nullptr),
       graph_optimizer_attr_({engine_name, ge::ENGINE}),
-      init_flag_(false) {}
+      init_flag_(false),
+      optimize_utility_(nullptr) {}
 
 FEGraphOptimizer::~FEGraphOptimizer() {}
 
@@ -980,6 +981,7 @@ Status FEGraphOptimizer::InsertClipByValue(ge::ComputeGraph& graph) const {
   auto nodes = graph.GetDirectNode();
   for (auto &node : nodes) {
     if (node->GetType() == CONSTANT) {
+      FE_CHECK_NOTNULL(node->GetOpDesc()->GetOutputDescPtr(0));
       ge::DataType out_dtype = node->GetOpDesc()->GetOutputDescPtr(0)->GetDataType();
       bool need_insert_clip = (out_dtype == ge::DT_FLOAT || out_dtype == ge::DT_DOUBLE) &&
                               (!node->GetOutDataNodes().empty());
@@ -990,6 +992,7 @@ Status FEGraphOptimizer::InsertClipByValue(ge::ComputeGraph& graph) const {
     } else if (node->GetType() == OP_TYPE_PLACE_HOLDER) {
       std::string parent_op_engine_name;
       ge::AttrUtils::GetStr(node->GetOpDesc(), ge::ATTR_NAME_PLD_FRONT_NODE_ENGINE_NAME, parent_op_engine_name);
+      FE_CHECK_NOTNULL(node->GetOpDesc()->GetOutputDescPtr(0));
       ge::DataType out_dtype = node->GetOpDesc()->GetOutputDescPtr(0)->GetDataType();
       bool need_insert_clip = (parent_op_engine_name == "DNN_VM_AICPU_ASCEND" ||
                                parent_op_engine_name == "DNN_VM_AICPU") &&
@@ -1020,6 +1023,7 @@ Status FEGraphOptimizer::CreateClipByValue(ge::ComputeGraph& graph, const ge::No
   clip_desc->AddInputDesc("clip_value_max", const_desc);
   clip_desc->AddOutputDesc("y", tensor_desc);
   ge::NodePtr clip_node = graph.AddNode(clip_desc);
+  FE_CHECK_NOTNULL(clip_node);
   ge::NodePtr min_node = CreateSalcarConst(graph, op_name, const_desc, true);
   FE_CHECK_NOTNULL(min_node);
   ge::NodePtr max_node = CreateSalcarConst(graph, op_name, const_desc, false);
@@ -1086,6 +1090,7 @@ ge::NodePtr FEGraphOptimizer::CreateSalcarConst(ge::ComputeGraph& graph, const s
   const int32_t origin_element_num = 1;
   // this attr is used for constant_folding_pass, which set to fuse constant
   ge::AttrUtils::SetInt(tensor.MutableTensorDesc(), "origin_element_num", origin_element_num);
+  if (node == nullptr) { FE_LOGE("node is nullptr."); return nullptr; }
   ge::AttrUtils::SetTensor(node->GetOpDesc(), "value", tensor);
   return node;
 }

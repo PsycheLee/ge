@@ -53,6 +53,7 @@ Status FftsTaskBuilderAdapter::ThreadInitInput(vector<vector<vector<ffts::DimRan
       continue;
     }
     FE_CHECK_NOTNULL(node_.GetOpDesc()->MutableInputDesc(anchor->GetIdx()));
+    FE_CHECK_NOTNULL(node_.GetOpDesc()->MutableInputDesc(anchor_index));
     FE_LOGD("Node[type=%s,name=%s]: the in anchor %u name is %s, status is %d.",
             node_.GetType().c_str(), node_.GetName().c_str(), anchor_index,
             node_.GetOpDesc()->MutableInputDesc(anchor_index)->GetName().c_str(),
@@ -122,6 +123,7 @@ Status FftsTaskBuilderAdapter::ThreadInitOutput(vector<vector<vector<ffts::DimRa
   (void)ge::AttrUtils::GetListInt(node_.GetOpDesc(), ge::kOutputTensorIndexs, output_tensor_indexes);
   for (auto const &anchor : node_.GetAllOutDataAnchors()) {
     FE_CHECK_NOTNULL(node_.GetOpDesc()->MutableOutputDesc(anchor->GetIdx()));
+    FE_CHECK_NOTNULL(node_.GetOpDesc()->MutableOutputDesc(anchor_index));
     FE_LOGD("Node[type=%s,name=%s]: the out anchor %u name is %s, status is %d.",
             node_.GetType().c_str(), node_.GetName().c_str(), anchor_index,
             node_.GetOpDesc()->MutableOutputDesc(anchor_index)->GetName().c_str(), ge::AnchorUtils::GetStatus(anchor));
@@ -228,6 +230,7 @@ Status FftsTaskBuilderAdapter::ThreadInit() {
 
 Status FftsTaskBuilderAdapter::HandleAnchorData(size_t &input_index, const size_t &anchor_index) {
   auto in_desc_ptr = op_desc_->MutableInputDesc(static_cast<uint32_t>(anchor_index));
+  FE_CHECK_NOTNULL(in_desc_ptr);
   int64_t weight_offset = 0;
   if (ge::TensorUtils::GetDataOffset(*in_desc_ptr, weight_offset) != ge::GRAPH_SUCCESS) {
     FE_LOGE("Get weight offset failed. op[%s]", op_desc_->GetName().c_str());
@@ -288,7 +291,7 @@ Status FftsTaskBuilderAdapter::InitInput() {
     }
 
     int64_t input_offset = input_offsets[input_index];
-    FE_LOGD("Node[%s, %s]: input_index=%zu, input_offset=%lu, anchor_status=%d.",
+    FE_LOGD("Node[%s, %s]: input_index=%zu, input_offset=%ld, anchor_status=%d.",
             op_type.c_str(), op_name.c_str(), input_index, input_offset, ge::AnchorUtils::GetStatus(anchor));
 
     bool is_addr_var = input_index < input_is_addr_var.size() && input_is_addr_var[input_index];
@@ -342,7 +345,7 @@ Status FftsTaskBuilderAdapter::InitOutput() {
     } else {
       output_addrs_.push_back(context_.dataMemBase + output_offset);
     }
-    FE_LOGD("Node[type=%s,name=%s]: output_index=%zu, output_offset=%lu.", op_type.c_str(), op_name.c_str(), i,
+    FE_LOGD("Node[type=%s,name=%s]: output_index=%zu, output_offset=%ld.", op_type.c_str(), op_name.c_str(), i,
             output_offset);
   }
 

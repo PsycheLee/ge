@@ -60,7 +60,7 @@ class StringUtils {
     IsOutputPair(left_brace_num, res, outputInplaceAbility);
   }
 
-  static void IsOutputPair(uint32_t &left_brace_num, std::vector<std::vector<int64_t>> &res,
+  static void IsOutputPair(const uint32_t &left_brace_num, std::vector<std::vector<int64_t>> &res,
                            const string &outputInplaceAbility) {
     if (left_brace_num != 0) {
       res.clear();
@@ -69,7 +69,7 @@ class StringUtils {
     }
   }
 
-  static bool IsValidOutputInplace(char &ch, std::vector<int64_t> &output_inplace,
+  static bool IsValidOutputInplace(const char &ch, std::vector<int64_t> &output_inplace,
                                    std::vector<std::vector<int64_t>> &res, uint32_t &left_brace_num) {                      
     if (ch != '}') {
       return true;

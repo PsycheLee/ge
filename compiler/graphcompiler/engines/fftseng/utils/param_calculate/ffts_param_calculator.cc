@@ -93,7 +93,7 @@ Status ParamCalculator::CalcAutoThreadInput(const ge::NodePtr &node,
       FFTS_LOGE("[FFTSPlus][CalcAutoThreadInput]Calculate Thread Offset failed.");
       return FAILED;
     }
-    FFTS_LOGD("Input anchorIndex: %u, threadoffset: %ld, dtype_size: %d.", anchor_index, thread_offset, data_type_size);
+    FFTS_LOGD("Input anchorIndex: %u, threadoffset: %ld, dtype_size: %u.", anchor_index, thread_offset, data_type_size);
     task_addr_offset.emplace_back(thread_offset);
   }
   return SUCCESS;

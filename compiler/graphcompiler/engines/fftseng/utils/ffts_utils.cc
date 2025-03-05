@@ -466,7 +466,7 @@ void CalcAllTensorSize(const ge::NodePtr &node, int64_t &cache_size) {
     }
     cache_size += data_size;
   }
-  FFTS_LOGD("Tensor size of Node %s is %lu", node->GetName().c_str(), cache_size);
+  FFTS_LOGD("Tensor size of Node %s is %ld", node->GetName().c_str(), cache_size);
   return;
 }
 }  // namespace ffts

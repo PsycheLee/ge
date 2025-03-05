@@ -78,7 +78,7 @@ uint64_t CalcTotalSize(const vector<int64_t> &axis_new_value, const ge::GeShape 
   uint64_t total_size = 0;
   FE_MUL_OVERFLOW(tmp1, data_size, total_size);
   FE_MUL_OVERFLOW(total_size, REDUCE_COEFFICIENTS, total_size);
-  FE_LOGD("Op[name=%s,type=%s]: min size needed is %ld.", op_desc.GetName().c_str(), op_desc.GetType().c_str(),
+  FE_LOGD("Op[name=%s,type=%s]: min size needed is %lu.", op_desc.GetName().c_str(), op_desc.GetType().c_str(),
           total_size);
   return total_size;
 }
@@ -375,7 +375,7 @@ Status FormatDtypeOpBuiltinSelector::InitOriginInfo(const ge::OpDescPtr &op_desc
     input_formats.push_back(origin_format);
     input_dtypes.push_back(origin_dtype);
     input_shapes.push_back(origin_shape);
-    FE_LOGD("input[%d]: origin_format=[%s], origin_data_type=[%s], origin_shape=[%s].", index,
+    FE_LOGD("input[%u]: origin_format=[%s], origin_data_type=[%s], origin_shape=[%s].", index,
             ge::TypeUtils::FormatToSerialString(origin_format).c_str(),
             ge::TypeUtils::DataTypeToSerialString(origin_dtype).c_str(), GetShapeDims(origin_shape).c_str());
 
@@ -394,7 +394,7 @@ Status FormatDtypeOpBuiltinSelector::InitOriginInfo(const ge::OpDescPtr &op_desc
     auto origin_format = output_desc->GetOriginFormat();
     output_formats.push_back(origin_format);
     output_shapes.push_back(output_desc->GetOriginShape());
-    FE_LOGD("output[%d]: origin_shape=[%s].", index, GetShapeDims(output_desc->GetOriginShape()).c_str());
+    FE_LOGD("output[%u]: origin_shape=[%s].", index, GetShapeDims(output_desc->GetOriginShape()).c_str());
     InputOrOutputInfoPtr input_or_output_info_ptr =
         GetInputOrOutputUniqueName(false, output_index_map, index, op_kernel_info_ptr);
     FE_CHECK_NOTNULL(input_or_output_info_ptr);
@@ -461,6 +461,7 @@ Status FormatDtypeOpBuiltinSelector::UpdateFormatMap(const bool &is_input, const
   for (size_t i = 0; i < formats[0].size(); i++) {
     InputOrOutputInfoPtr input_or_output_info_ptr =
     GetInputOrOutputUniqueName(is_input, index_map, i, op_kernel_info_ptr);
+    FE_CHECK_NOTNULL(input_or_output_info_ptr);
     const string &unique_name = input_or_output_info_ptr->GetUniqueName();
     for (const auto &sub_format : sub_formats) {
       sub_format_res[unique_name].emplace_back(sub_format);

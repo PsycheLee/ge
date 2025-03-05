@@ -106,6 +106,7 @@ void FormatDtypeSetter::JudgeFirstLayerConvForInfer(const ge::NodePtr& node, con
     auto peer_out_anchor = in_data_anchor->GetPeerOutAnchor();
     /* Peer in data anchors is 1 is the necessary condition. Because
       * we do not have transdata supporting NC1HWC0_C04 to 4D. */
+    if (peer_out_anchor == nullptr) { FE_LOGE("peer_out_anchor is nullptr."); return; }
     if (peer_out_anchor->GetPeerInDataAnchors().size() != 1) {
       return;
     }
@@ -128,9 +129,9 @@ void FormatDtypeSetter::JudgeFirstLayerConvForInfer(const ge::NodePtr& node, con
     }
     auto input_anchor = data_node->GetInDataAnchor(0);
     auto grandfather_node = FusionTurbo::GetPeerOutNode(data_node, 0);
-    if (grandfather_node != nullptr) {
+    if (grandfather_node != nullptr && input_anchor != nullptr) {
       auto peer_anchor = input_anchor->GetPeerOutAnchor();
-      if (peer_anchor->GetPeerInDataAnchors().size() != 1) {
+      if (peer_anchor != nullptr && peer_anchor->GetPeerInDataAnchors().size() != 1) {
         return;
       }
       ge::OpDescPtr input_op_desc = grandfather_node->GetOpDesc();

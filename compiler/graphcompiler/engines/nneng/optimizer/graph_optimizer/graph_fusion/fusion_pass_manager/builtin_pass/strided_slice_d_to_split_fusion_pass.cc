@@ -188,6 +188,7 @@ bool StridedSliceDToSplitFusionPass::CheckCommonCondition(const ge::NodePtr &str
     return false;
   }
   // size check
+  FE_CHECK_NOTNULL(strided_slice_d_desc->GetInputDescPtr(0));
   std::vector<int64_t> ori_shape = strided_slice_d_desc->GetInputDescPtr(0)->GetOriginShape().GetDims();
   std::vector<int64_t> begins;
   (void)ge::AttrUtils::GetListInt(strided_slice_d_desc, kAttrBegin, begins);
