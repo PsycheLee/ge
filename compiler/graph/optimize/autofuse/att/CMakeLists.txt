@@ -169,7 +169,6 @@ if(DEFINED RUN_TEST_ATT OR DEFINED RUN_TEST)
         symbolic_expr
         graph_base
         graph
-        exe_graph
         error_manager
         ascend_protobuf
         )
@@ -183,7 +182,6 @@ else()
         symbolic_expr
         graph_base
         graph
-        exe_graph
         error_manager
     )
 endif()
