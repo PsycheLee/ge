@@ -13,6 +13,7 @@
 #include "graph/utils/op_desc_utils.h"
 #include "compiler/graph/optimize/autofuse/utils/autofuse_attrs.h"
 #include "compiler/graph/optimize/autofuse/utils/autofuse_utils.h"
+#include "compiler/graph/optimize/autofuse/can_fuse/strategy/fusion_strategy_registry.h"
 #include "graph/utils/type_utils.h"
 #include "graph/debug/ge_util.h"
 #include "graph/utils/graph_utils.h"
@@ -147,11 +148,12 @@ Status AscBackendFusionDecider::UpdateSubgraphAxisAttr(const NodePtr &new_node, 
 
 Status AscBackendFusionDecider::CanMergeAscGraph(const ComputeGraphPtr &subgraph1, const ComputeGraphPtr &subgraph2,
                                                  const NodePtr &node1, const NodePtr &node2) {
-  // todo concat或者其他模版类型处理
   (void)subgraph1;
   (void)subgraph2;
-  (void)node1;
-  (void)node2;
+  // todo concat或者其他模版类型处理
+  if (!BackendUtils::CanMergeLoopByStrategy(node1, node2)) {
+    return FAILED;
+  }
   return SUCCESS;
 }
 
@@ -781,6 +783,11 @@ bool AscBackendFusionDecider::CanFuse(const NodePtr &node1, const NodePtr &node2
   if (!BackendUtils::IsBackendFuseNode(node1) || !BackendUtils::IsBackendFuseNode(node2)) {
     return false;
   }
+
+  if (!BackendUtils::CanFuseByStrategy(node1, node2)) {
+    return false;
+  }
+
   if (BackendUtils::GetNodeFusedGraph(node1, graph1) != SUCCESS) {
     GELOGD("node %s(%s) get subgraph attr failed, can fuse false", node1->GetNamePtr(), node1->GetType().c_str());
     return false;
@@ -834,6 +841,17 @@ bool AscBackendFusionDecider::CanFuse(const NodePtr &node1, const NodePtr &node2
   GELOGI("AscBackendGraphFuse:node: %s(%s) and node %s(%s) can fuse.", node1->GetNamePtr(), node1->GetType().c_str(),
          node2->GetNamePtr(), node2->GetType().c_str());
   return true;
+}
+
+uint32_t AscBackendFusionDecider::GetFusionPairPriority(const NodePtr &node1, const NodePtr &node2) {
+  const auto fuse_type = BackendUtils::GetAllFuseType(node1, node2);
+  for (const auto fusion_strategy : FusionStrategyRegistry::Instance().Get(fuse_type)) {
+    if ((fusion_strategy != nullptr)
+        && (fusion_strategy->GetFusionPairPriority(node1, node2) == kHighFusionPriority)) {
+      return kHighFusionPriority;
+    }
+  }
+  return kDefaultFusionPriority;
 }
 
 REGISTER_FUSION_DECIDER(AscBackendFusionDecider)

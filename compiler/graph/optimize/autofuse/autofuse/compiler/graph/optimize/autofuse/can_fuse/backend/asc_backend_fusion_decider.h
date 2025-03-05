@@ -47,11 +47,7 @@ class AscBackendFusionDecider : public FusionDecider {
   NodePtr Fuse(const NodePtr &node1, const NodePtr &node2);
 
   // 获取融合对的优先级
-  uint32_t GetFusionPairPriority(const NodePtr &node1, const NodePtr &node2) {
-    (void)node1;
-    (void)node2;
-    return 0U;
-  }
+  uint32_t GetFusionPairPriority(const NodePtr &node1, const NodePtr &node2);
 
  protected:
   /**
