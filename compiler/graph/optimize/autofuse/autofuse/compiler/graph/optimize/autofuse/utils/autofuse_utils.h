@@ -14,8 +14,15 @@
 #include "graph/symbolic.h"
 #include "graph/utils/op_type_utils.h"
 #include "graph/node.h"
+#include "graph/operator_reg.h"
 
 namespace ge {
+REG_OP(AscGraph)
+    .DYNAMIC_INPUT(inputs, TensorType::ALL())
+    .DYNAMIC_OUTPUT(outputs, TensorType::ALL())
+    .ATTR(ascgraph, String, "")
+    .OP_END_FACTORY_REG(AscGraph);
+
 class AutofuseUtils {
  public:
   static int64_t GenUniqueNumber();
@@ -69,6 +76,11 @@ class AutofuseUtils {
     // op_desc外部保证非空
     return OpTypeUtils::IsAutofuseNode(op_desc);
   }
+
+  static Status SerilizeAscBackend(const NodePtr &node, proto::GraphDef *const graph_proto);
+
+private:
+  static NodePtr ConvertAscBackendNodeToAscGraphNode(const ComputeGraphPtr compute_graph, const NodePtr &node);
 };
 }  // namespace ge
 

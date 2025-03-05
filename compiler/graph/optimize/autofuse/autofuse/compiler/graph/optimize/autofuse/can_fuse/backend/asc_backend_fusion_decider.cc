@@ -326,6 +326,9 @@ NodePtr AscBackendFusionDecider::FuseNode(NodePtr node1, NodePtr node2, const Co
   auto node_name = "fused_graph_" + std::to_string(AutofuseUtils::GenUniqueNumber());
   auto op = ComGraphMakeShared<OpDesc>(node_name, ((merged_graph == nullptr) ? kFusedAscBackendType : kAscBackendType));
   GE_ASSERT_NOTNULL(op);
+  if (merged_graph != nullptr) {
+    merged_graph->SetName(node_name);
+  }
   GE_ASSERT_SUCCESS(UpdateNewNodeAttr(op, node1, node2, node_fuse_info));
   auto new_node = graph->AddNode(op);
   GE_ASSERT_NOTNULL(new_node);
