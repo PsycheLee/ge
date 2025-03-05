@@ -292,20 +292,6 @@ Status BackendUtils::CreateSubGraphInput(const ComputeGraphPtr &sub_graph, const
     const auto &data_node = sub_graph->AddNode(op_desc);
     GE_ASSERT_SUCCESS(data_node->SetOwnerComputeGraph(sub_graph));
     GE_ASSERT_NOTNULL(data_node);
-    auto input_desc = op_desc->MutableInputDesc(0);
-    GE_ASSERT_NOTNULL(input_desc);
-    auto input_attr = input_desc->GetOrCreateAttrsGroup<ge::SymbolicDescAttr>();
-    GE_ASSERT_NOTNULL(input_attr);
-    auto output_tensor_desc = op_desc->MutableOutputDesc(0);
-    auto output_attr = output_tensor_desc->GetOrCreateAttrsGroup<ge::SymbolicDescAttr>();
-    GE_ASSERT_NOTNULL(output_attr);
-
-    auto node_op_desc = node->GetOpDescBarePtr();
-    auto node_input_desc = node_op_desc->MutableInputDesc(input_idx);
-    GE_ASSERT_NOTNULL(node_input_desc);
-    auto node_attr = node_input_desc->GetAttrsGroup<ge::SymbolicDescAttr>();
-    GE_ASSERT_NOTNULL(node_attr);
-    *output_attr = *node_attr;
     GE_ASSERT_GRAPH_SUCCESS(GraphUtils::AddEdge(data_node->GetOutDataAnchor(0), node->GetInDataAnchor(input_idx)));
   }
   GELOGD("node %s(%s) in num(%u), create subgraph input succ.", node->GetNamePtr(), node->GetType().c_str(), in_nums);
@@ -424,6 +410,7 @@ Status BackendUtils::GetNodeFusedGraph(const NodePtr &node, ComputeGraphPtr &fus
     fused_graph = graph;
   } else if (node->GetType() == kAscBackendType) {
     auto asc_graph = GetNodeFusedAscGraph(node);
+    GE_ASSERT_NOTNULL(asc_graph);
     fused_graph = AscGraphUtils::GetComputeGraph(*asc_graph);
     GE_ASSERT_SUCCESS(AddInputOutputNodesForAscGraph(fused_graph));
   } else {
