@@ -138,7 +138,7 @@ void RtsAllocatorManager::Finalize() {
   bool delay_finalize = false;
   {
     const std::lock_guard<std::mutex> lock(CachingMemAllocator::mutex_);
-    delay_finalize = !CachingMemAllocator::caching_mem_allocator_pool_.empty();
+    delay_finalize = !CachingMemAllocator::all_caching_mem_allocators_.empty();
   }
 
   const std::lock_guard<std::mutex> lock(RtsCachingMemAllocator::mutex_);
@@ -151,7 +151,7 @@ void RtsAllocatorManager::ReleaseResource(const uint32_t device_id) {
   GELOGI("RtsAllocatorManager ReleaseResource device id:%u.", device_id);
   {
     const std::lock_guard<std::mutex> lock(CachingMemAllocator::mutex_);
-    for (auto allocator : CachingMemAllocator::caching_mem_allocator_pool_) {
+    for (auto allocator : CachingMemAllocator::all_caching_mem_allocators_) {
       if (allocator != nullptr) {
         allocator->Finalize(true);
       }

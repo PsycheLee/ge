@@ -23,7 +23,8 @@
 
 namespace gert {
 namespace memory {
-thread_local std::vector<CachingMemAllocator *> CachingMemAllocator::caching_mem_allocator_pool_ = {};
+thread_local std::vector<CachingMemAllocator *> CachingMemAllocator::same_thread_allocators_ = {};
+std::vector<CachingMemAllocator *> CachingMemAllocator::all_caching_mem_allocators_ = {};
 std::mutex CachingMemAllocator::mutex_;
 
 ge::MemBlock *CachingMemAllocator::AllocateWithTryRecycle(size_t size) {
@@ -44,12 +45,12 @@ ge::MemBlock *CachingMemAllocator::AllocateWithTryRecycle(size_t size) {
   if (addr == nullptr) {
     GELOGI("addr is nullptr, try to free other allocator memory and malloc again");
     const std::lock_guard<std::mutex> lock(mutex_);
-    for (size_t i = 0U; i < caching_mem_allocator_pool_.size(); ++i) {
-      if (caching_mem_allocator_pool_[i] == this) {
+    for (size_t i = 0U; i < same_thread_allocators_.size(); ++i) {
+      if (same_thread_allocators_[i] == this) {
         continue;
       }
-      GE_ASSERT_SUCCESS(caching_mem_allocator_pool_[i]->Synchronize());
-      caching_mem_allocator_pool_[i]->memory_pool_->Recycle();
+      GE_ASSERT_SUCCESS(same_thread_allocators_[i]->Synchronize());
+      same_thread_allocators_[i]->memory_pool_->Recycle();
       addr = memory_pool_->Alloc(*this, size);
       if (addr == nullptr) {
         continue;
@@ -85,7 +86,8 @@ CachingMemAllocator::CachingMemAllocator(const std::string &graph_name, const ui
     // 不加nothrow，理由：由于构造函数无法返回失败，且这是关键资源申请，如果申请失败允许进程退出。
       memory_pool_(new ScalableAllocator(span_allocator_, rts_mem_allocator_, ScalableConfig(), graph_name)) {
   const std::lock_guard<std::mutex> lock(mutex_);
-  caching_mem_allocator_pool_.emplace_back(this);
+  same_thread_allocators_.emplace_back(this);
+  all_caching_mem_allocators_.emplace_back(this);
   GELOGI("create caching memory allocator, %s", memory_pool_->GetId().c_str());
 }
 
@@ -95,7 +97,8 @@ CachingMemAllocator::CachingMemAllocator(const uint32_t device_id, const rtMemTy
     // 不加nothrow，理由：由于构造函数无法返回失败，且这是关键资源申请，如果申请失败允许进程退出。
       memory_pool_(new ScalableAllocator(span_allocator_, rts_mem_allocator_, config)) {
   const std::lock_guard<std::mutex> lock(mutex_);
-  caching_mem_allocator_pool_.emplace_back(this);
+  same_thread_allocators_.emplace_back(this);
+  all_caching_mem_allocators_.emplace_back(this);
   GELOGI("create caching memory allocator, %s", memory_pool_->GetId().c_str());
 }
 
