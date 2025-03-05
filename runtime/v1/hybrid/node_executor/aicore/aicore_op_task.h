@@ -39,7 +39,7 @@ class AiCoreOpTask {
 
   virtual Status UpdateArgs(TaskContext &task_context);
 
-  Status LaunchKernel(const rtStream_t stream) const;
+  Status LaunchKernel(const rtStream_t stream);
 
   const std::string& GetName() const;
 

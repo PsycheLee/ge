@@ -78,7 +78,7 @@ graphengine:
       - cmake
       - scripts/build_fwk.sh
       - base/CMakeLists.txt
-      - base/metadef
+      - base/ascgen-dev
       - base/parser
       - runtime/heterogeneous/daemon/deployer_daemon.cc
       - runtime/heterogeneous/common/utils/process_utils.cc

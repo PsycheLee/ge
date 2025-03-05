@@ -15,7 +15,7 @@ if (GE_DT)
     find_package(cce MODULE REQUIRED)
     find_package(ascend_hal MODULE REQUIRED)
 
-    set(METADEF_DIR ${CMAKE_CURRENT_LIST_DIR}/../base/metadef)
+    set(METADEF_DIR ${CMAKE_CURRENT_LIST_DIR}/../base/ascgen-dev/base/metadef)
     if (NOT BUILD_METADEF)
         add_library(metadef_headers INTERFACE)
         target_include_directories(metadef_headers INTERFACE
@@ -72,7 +72,7 @@ elseif (ENGINE_DT OR GE_C_DT)
         find_package(metadef MODULE REQUIRED)
     endif()
 
-    set(METADEF_DIR ${CMAKE_CURRENT_LIST_DIR}/../base/metadef)
+    set(METADEF_DIR ${CMAKE_CURRENT_LIST_DIR}/../base/ascgen-dev/base/metadef)
     set(PARSER_DIR ${CMAKE_CURRENT_LIST_DIR}/parser)
 else ()
     message(WARNING "GCOV general mode")

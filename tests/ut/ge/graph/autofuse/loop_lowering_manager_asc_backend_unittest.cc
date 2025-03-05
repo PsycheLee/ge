@@ -41,7 +41,7 @@ std::string GetAscTensorLoop(const OutDataAnchorPtr &anchor) {
   return ss.str();
 }
 
-std::string ReadableAscGraph(const AscGraph &asc_graph) {
+std::string ReadableAscGraph(const AscGraph &asc_graph, bool trip_scope = true) {
   std::stringstream ss;
   std::map<OutDataAnchorPtr, std::string> anchor_name;
   ss << "AscGraph(" << asc_graph.GetName() << ", axis="
@@ -72,8 +72,14 @@ std::string ReadableAscGraph(const AscGraph &asc_graph) {
     } else if (!output_names.empty()) {
       ss << output_names[0] << " = ";
     }
-    ss << "ascir." << node->GetType() << "(" << node->GetName() << ", " << loop::StrJoin(input_names) << ")"
-       << std::endl;
+    std::string name = node->GetName();
+    if (trip_scope) {
+      auto pos = name.find_last_of('/');
+      if (pos != std::string::npos) {
+        name = name.substr(pos + 1);
+      }
+    }
+    ss << "ascir." << node->GetType() << "(" << name << ", " << loop::StrJoin(input_names) << ")" << std::endl;
     for (auto &loop : output_loop) {
       ss << loop.first << ".attr = {" << loop.second << "}" << std::endl;
     }

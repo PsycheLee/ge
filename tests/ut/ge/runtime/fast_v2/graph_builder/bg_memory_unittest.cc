@@ -9,7 +9,7 @@
 
 #include "graph_builder/bg_memory.h"
 #include <gtest/gtest.h>
-#include <metadef/inc/register/node_converter_registry.h>
+#include "inc/register/node_converter_registry.h"
 #include <common/const_data_helper.h>
 #include "common/bg_test.h"
 #include "common/topo_checker.h"

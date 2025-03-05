@@ -67,6 +67,11 @@ graphStatus LowerReduction(const NodePtr &node, loop::ReduceType reduce_type);
   }();                                                 \
   static graphStatus Lowering##T(const NodePtr &node)
 
+#define REGISTER_LOWERING_WITH_EXISTED(OP, FUNC) \
+  REGISTER_LOWERING(OP) {                        \
+    return FUNC(node);                           \
+  }
+
 #define REGISTER_POINTWISE_LOWER(OP, LOOP_OP)                                                          \
   REGISTER_LOWERING(OP) {                                                                              \
     return LowerPointwise(node, [](const std::vector<loop::LoopVar> &vars) { return LOOP_OP(vars); }); \

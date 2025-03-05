@@ -266,7 +266,8 @@ class BackendUtils {
    * @param axis_map 输入参数，表示轴映射关系，用于轴组信息的转换
    * @return 返回 SUCCESS 表示成功获取轴组信息，否则返回错误状态
    */
-  static Status GetAscGraphAxisGroup(const NodePtr &node, AxisGroup &axes_group, const AxisPairSet &axis_map);
+  static Status GetAscGraphAxisGroup(const NodePtr &node, optimize::autoschedule::AxisGroup &axes_group,
+                                     const AxisPairSet &axis_map);
 
   /**
    * 该函数用于判断两个轴组是否可以合并，并生成合并后的轴组信息。
@@ -276,7 +277,8 @@ class BackendUtils {
    * @param merged_axes_group 输出参数，用于存储合并后的轴组信息
    * @return 返回 true 表示轴组可以合并，否则返回 false
    */
-  static bool IsCanMergeAxisGroup(AxisGroup &group1, AxisGroup &group2, AxisGroup &merged_axes_group);
+  static bool IsCanMergeAxisGroup(optimize::autoschedule::AxisGroup &group1, optimize::autoschedule::AxisGroup &group2,
+                                  optimize::autoschedule::AxisGroup &merged_axes_group);
 
   /**
    * 该函数用于检查两个轴集合之间的顺序子集关系。

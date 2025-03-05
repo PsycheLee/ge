@@ -16,48 +16,16 @@
 #include "graph/ascend_ir/ascend_ir_core/ascend_ir.h"
 #include "compiler/graph/optimize/autofuse/lowering/loop_common.h"
 #include "graph/optimize/autofuse/can_fuse/backend/fusion_decider.h"
+#include "autoschedule/axis_group.h"
 
 namespace ge {
-// todo,调用schedule后删除
-struct AxisGroup {
-  std::vector<int64_t> x_group_;
-  std::vector<int64_t> y_group_;
-  std::vector<int64_t> r_group_;
-  std::vector<int64_t> n_group_;
-  std::vector<int64_t> axes_order_;
-  bool operator==(const AxisGroup &other) const {
-    return (x_group_ == other.x_group_) && (y_group_ == other.y_group_) && (r_group_ == other.r_group_) &&
-           (n_group_ == other.n_group_) && (axes_order_ == other.axes_order_);
-  }
-  std::string ToString() const {
-    std::ostringstream oss;
-    oss << "x_group_: ";
-    for (const auto &value : x_group_) {
-      oss << value << " ";
-    }
-    oss << "; y_group_: ";
-    for (const auto &value : y_group_) {
-      oss << value << " ";
-    }
-    oss << "; r_group_: ";
-    for (const auto &value : r_group_) {
-      oss << value << " ";
-    }
-    oss << "; n_group_: ";
-    for (const auto &value : n_group_) {
-      oss << value << " ";
-    }
-    return oss.str();
-  }
-};
-
 struct AutofuseInnerAttrs {
   std::vector<const ge::Node *> origin_nodes;       // Asc节点对应的原始节点，用于Dfx打印、获取融合前ComputeGraph片段等
   std::vector<ge::OutDataAnchor *> output_buffers;  // Asc节点负责写入的原始输出anchor，用于lifting
   std::set<std::pair<ge::NodePtr, ge::NodePtr>> possible_fusion_nodes;   // 两个fused subgraph融合后可能出现的循环合并的nodes
   std::unique_ptr<FusionDecider> decider;
   std::vector<ge::NodePtr> fused_subgraph_outputs;  // 字图融合记录的保序输出信息
-  AxisGroup axis_group;                             // 记录一个子图融合产生的axis group信息
+  optimize::autoschedule::AxisGroup axis_group;     // 记录一个子图融合产生的axis group信息
   uint64_t fuse_type;                               // 融合后的type，同步bit位记录融合后的ascgraph类型
 
   bool IsReduction() {
