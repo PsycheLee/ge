@@ -21,6 +21,7 @@
 #include "error_code.h"
 
 namespace att {
+constexpr float kSquareExponent = 2.0;
 // MSE（均方误差）增益, 最大化该量以最大化增益（减小集合的方差）
 class MSEGain {
  public:
@@ -46,7 +47,7 @@ class MSEGain {
     std::vector<double> squared_errors;
     squared_errors.reserve(sub_values.size());
     for (double value : sub_values) {
-      squared_errors.push_back(std::pow(value - mean, 2));  // 这里计算每个值与均值的差的平方
+      squared_errors.push_back(std::pow(value - mean, kSquareExponent));  // 这里计算每个值与均值的差的平方
     }
 
     // 计算平方误差的累加和
@@ -108,7 +109,7 @@ class MSEGain {
     std::vector<double> squared_errors;
     squared_errors.reserve(labels.size());
     for (double value : labels) {
-      squared_errors.push_back(std::pow(value, 2));  // 计算每个值的平方
+      squared_errors.push_back(std::pow(value, kSquareExponent));  // 计算每个值的平方
     }
 
     for (double squared_error : squared_errors) {

@@ -30,6 +30,7 @@ inline bool IsEqual(double a, double b)
 
 namespace att {
 static const size_t kChildNum = 2U;
+constexpr float kDivisorForMidpoint = 2.0;
 template <typename GainFunction>
 class BestNumericSplit {
  public:
@@ -104,7 +105,7 @@ class BestNumericSplit {
       if (gain >= 0.0) {
         split_info.resize(1U);
         // 计算分割点的中间值
-        split_info[0] = (data[sorted_index[index - 1U]] + data[sorted_index[index]]) / 2.0;
+        split_info[0] = (data[sorted_index[index - 1U]] + data[sorted_index[index]]) / kDivisorForMidpoint;
 
         // 在一些非常极端的情况下，浮点不准确可能会导致分割结果成为上限，这对以后来说是有问题的，因为所有的子点都会被发送到左边的子节点。如果发生这种情况，需要逐步降低
         if (IsEqual(split_info[0], data[sorted_index[index]])) {
@@ -117,7 +118,7 @@ class BestNumericSplit {
         best_found_gain = gain;
         split_info.resize(1U);
         // 计算中间值，作为分割点
-        split_info[0] = (data[sorted_index[index - 1U]] + data[sorted_index[index]]) / 2.0;
+        split_info[0] = (data[sorted_index[index - 1U]] + data[sorted_index[index]]) / kDivisorForMidpoint;
         improved = true;
 
         if (IsEqual(split_info[0], data[sorted_index[index]])) {
