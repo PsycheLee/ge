@@ -133,7 +133,7 @@ if (BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC)
     set(TARGET_SYSTEM_NAME "Linux")
     set(OP_PROTO_DIR ${ASCEND_INSTALL_PATH}/opp/built-in/op_proto/inc)
 
-    set(METADEF_DIR ${AIR_CODE_DIR}/base/metadef)
+    set(METADEF_DIR ${AIR_CODE_DIR}/base/ascgen-dev/base/metadef)
     set(PARSER_DIR ${AIR_CODE_DIR}/parser)
 
     include(cmake/intf_pub_linux.cmake)
@@ -495,7 +495,7 @@ if (BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC)
             DESTINATION ${ARCH_LINX_PATH}/lib64/plugin/opskernel OPTIONAL COMPONENT packages EXCLUDE_FROM_ALL
         )
 
-        install(DIRECTORY ${AIR_CODE_DIR}/base/metadef/inc/external/
+        install(DIRECTORY ${AIR_CODE_DIR}/base/ascgen-dev/base/metadef/inc/external/
                           ${AIR_CODE_DIR}/inc/parser/external/
                           ${AIR_CODE_DIR}/inc/external/
             DESTINATION ${ARCH_LINX_PATH}/include

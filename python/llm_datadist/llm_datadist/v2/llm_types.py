@@ -538,7 +538,7 @@ class TransferConfig:
         self._src_batch_index = src_batch_index
 
     def __repr__(self) -> str:
-        return (f"TransferConfig(src_cluster_id={self._dst_cluster_id},"
+        return (f"TransferConfig(dst_cluster_id={self._dst_cluster_id},"
                 f" dst_addrs={self._dst_addrs},"
                 f" src_layer_range={self._src_layer_range},"
                 f" src_batch_index={self._src_batch_index})")

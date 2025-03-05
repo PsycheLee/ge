@@ -11,22 +11,22 @@ set(CMAKE_CXX_STANDARD 11)
 
 ################################################################################
 set(PARSER_PROTO_LIST
-    "${AIR_CODE_DIR}/base/metadef/proto/om.proto"
-    "${AIR_CODE_DIR}/base/metadef/proto/ge_ir.proto"
-    "${AIR_CODE_DIR}/base/metadef/proto/task.proto"
-    "${AIR_CODE_DIR}/base/metadef/proto/tensorflow/attr_value.proto"
-    "${AIR_CODE_DIR}/base/metadef/proto/tensorflow/function.proto"
-    "${AIR_CODE_DIR}/base/metadef/proto/tensorflow/graph.proto"
-    "${AIR_CODE_DIR}/base/metadef/proto/tensorflow/graph_library.proto"
-    "${AIR_CODE_DIR}/base/metadef/proto/tensorflow/node_def.proto"
-    "${AIR_CODE_DIR}/base/metadef/proto/tensorflow/op_def.proto"
-    "${AIR_CODE_DIR}/base/metadef/proto/tensorflow/resource_handle.proto"
-    "${AIR_CODE_DIR}/base/metadef/proto/tensorflow/tensor.proto"
-    "${AIR_CODE_DIR}/base/metadef/proto/tensorflow/tensor_shape.proto"
-    "${AIR_CODE_DIR}/base/metadef/proto/tensorflow/types.proto"
-    "${AIR_CODE_DIR}/base/metadef/proto/tensorflow/versions.proto"
-    "${AIR_CODE_DIR}/base/metadef/proto/caffe/caffe.proto"
-    "${AIR_CODE_DIR}/base/metadef/proto/onnx/ge_onnx.proto"
+    "${METADEF_DIR}/proto/om.proto"
+    "${METADEF_DIR}/proto/ge_ir.proto"
+    "${METADEF_DIR}/proto/task.proto"
+    "${METADEF_DIR}/proto/tensorflow/attr_value.proto"
+    "${METADEF_DIR}/proto/tensorflow/function.proto"
+    "${METADEF_DIR}/proto/tensorflow/graph.proto"
+    "${METADEF_DIR}/proto/tensorflow/graph_library.proto"
+    "${METADEF_DIR}/proto/tensorflow/node_def.proto"
+    "${METADEF_DIR}/proto/tensorflow/op_def.proto"
+    "${METADEF_DIR}/proto/tensorflow/resource_handle.proto"
+    "${METADEF_DIR}/proto/tensorflow/tensor.proto"
+    "${METADEF_DIR}/proto/tensorflow/tensor_shape.proto"
+    "${METADEF_DIR}/proto/tensorflow/types.proto"
+    "${METADEF_DIR}/proto/tensorflow/versions.proto"
+    "${METADEF_DIR}/proto/caffe/caffe.proto"
+    "${METADEF_DIR}/proto/onnx/ge_onnx.proto"
 )
 
 protobuf_generate(ge PARSER_PROTO_SRCS PARSER_PROTO_HDRS ${PARSER_PROTO_LIST})
@@ -53,107 +53,107 @@ target_link_libraries(ut_parser_proto PRIVATE
 
 ################################################################################
 set(DUPLICATE_PROTO_LIST
-    "${AIR_CODE_DIR}/base/metadef/proto/onnx/ge_onnx.proto"
+    "${METADEF_DIR}/proto/onnx/ge_onnx.proto"
 )
 
 protobuf_generate(ge DUP_PROTO_SRCS DUP_PROTO_HDRS ${DUPLICATE_PROTO_LIST})
 
 ################################################################################
 set(MATEDEF_SRC_FILES
-    "${AIR_CODE_DIR}/base/metadef/register/op_lib_register.cc"
-    "${AIR_CODE_DIR}/base/metadef/graph/utils/constant_utils.cc"
-    "${AIR_CODE_DIR}/base/metadef/graph/context/resource_context_mgr.cc"
-    "${AIR_CODE_DIR}/base/metadef/graph/utils/aligned_ptr.cc"
-    "${AIR_CODE_DIR}/base/metadef/graph/normal_graph/anchor.cc"
-    "${AIR_CODE_DIR}/base/metadef/graph/type/ascend_string.cc"
-    "${AIR_CODE_DIR}/base/metadef/graph/attr/attr_value.cc"
-    "${AIR_CODE_DIR}/base/metadef/graph/buffer/buffer.cc"
-    "${AIR_CODE_DIR}/base/metadef/graph/normal_graph/compute_graph.cc"
-    "${AIR_CODE_DIR}/base/metadef/graph/detail/attributes_holder.cc"
-    "${AIR_CODE_DIR}/base/metadef/graph/refiner/format_refiner.cc"
-    "${AIR_CODE_DIR}/base/metadef/graph/attr/ge_attr_define.cc"
-    "${AIR_CODE_DIR}/base/metadef/graph/normal_graph/any_value.cc"
-    "${AIR_CODE_DIR}/base/metadef/graph/attr/attr_store.cc"
-    "${AIR_CODE_DIR}/base/metadef/graph/serialization/attr_serializer_registry.cc"
-    "${AIR_CODE_DIR}/base/metadef/graph/serialization/attr_serializer.cc"
-    "${AIR_CODE_DIR}/base/metadef/graph/serialization/bool_serializer.cc"
-    "${AIR_CODE_DIR}/base/metadef/graph/serialization/buffer_serializer.cc"
-    "${AIR_CODE_DIR}/base/metadef/graph/serialization/data_type_serializer.cc"
-    "${AIR_CODE_DIR}/base/metadef/graph/serialization/float_serializer.cc"
-    "${AIR_CODE_DIR}/base/metadef/graph/serialization/graph_serializer.cc"
-    "${AIR_CODE_DIR}/base/metadef/graph/serialization/int_serializer.cc"
-    "${AIR_CODE_DIR}/base/metadef/graph/serialization/list_list_float_serializer.cc"
-    "${AIR_CODE_DIR}/base/metadef/graph/serialization/list_list_int_serializer.cc"
-    "${AIR_CODE_DIR}/base/metadef/graph/serialization/list_value_serializer.cc"
-    "${AIR_CODE_DIR}/base/metadef/graph/serialization/named_attrs_serializer.cc"
-    "${AIR_CODE_DIR}/base/metadef/graph/serialization/string_serializer.cc"
-    "${AIR_CODE_DIR}/base/metadef/graph/serialization/tensor_desc_serializer.cc"
-    "${AIR_CODE_DIR}/base/metadef/graph/serialization/tensor_serializer.cc"
-    "${AIR_CODE_DIR}/base/metadef/graph/normal_graph/ge_tensor.cc"
-    "${AIR_CODE_DIR}/base/metadef/graph/normal_graph/gnode.cc"
-    "${AIR_CODE_DIR}/base/metadef/graph/buffer/graph_buffer.cc"
-    "${AIR_CODE_DIR}/base/metadef/graph/normal_graph/graph.cc"
-    "${AIR_CODE_DIR}/base/metadef/graph/buffer/graph_buffer.cc"
-    "${AIR_CODE_DIR}/base/metadef/graph/context/inference_context.cc"
-    "${AIR_CODE_DIR}/base/metadef/graph/normal_graph/model.cc"
-    "${AIR_CODE_DIR}/base/metadef/graph/serialization/model_serialize.cc"
-    "${AIR_CODE_DIR}/base/metadef/graph/normal_graph/node.cc"
-    "${AIR_CODE_DIR}/base/metadef/graph/normal_graph/op_desc.cc"
-    "${AIR_CODE_DIR}/base/metadef/graph/ir/ir_meta.cc"
-    "${AIR_CODE_DIR}/base/metadef/graph/ir/ir_data_type_symbol_store.cc"
-    "${AIR_CODE_DIR}/base/metadef/graph/normal_graph/operator.cc"
-    "${AIR_CODE_DIR}/base/metadef/graph/normal_graph/operator_impl.cc"
-    "${AIR_CODE_DIR}/base/metadef/graph/normal_graph/operator_factory.cc"
-    "${AIR_CODE_DIR}/base/metadef/graph/normal_graph/operator_factory_impl.cc"
-    "${AIR_CODE_DIR}/base/metadef/graph/opsproto/opsproto_manager.cc"
-    "${AIR_CODE_DIR}/base/metadef/graph/option/ge_context.cc"
-    "${AIR_CODE_DIR}/base/metadef/graph/option/ge_local_context.cc"
-    "${AIR_CODE_DIR}/base/metadef/graph/option/optimization_option.cc"
-    "${AIR_CODE_DIR}/base/metadef/graph/option/optimization_option_info.cc"
-    "${AIR_CODE_DIR}/base/metadef/graph/refiner/ref_relation.cc"
-    "${AIR_CODE_DIR}/base/metadef/graph/context/runtime_inference_context.cc"
-    "${AIR_CODE_DIR}/base/metadef/graph/refiner/shape_refiner.cc"
-    "${AIR_CODE_DIR}/base/metadef/graph/normal_graph/tensor.cc"
-    "${AIR_CODE_DIR}/base/metadef/graph/type/sym_dtype.cc"
-    "${AIR_CODE_DIR}/base/metadef/graph/type/types.cc"
-    "${AIR_CODE_DIR}/base/metadef/graph/utils/anchor_utils.cc"
-    "${AIR_CODE_DIR}/base/metadef/graph/utils/file_utils.cc"
-    "${AIR_CODE_DIR}/base/metadef/graph/utils/ge_ir_utils.cc"
-    "${AIR_CODE_DIR}/base/metadef/graph/utils/graph_utils.cc"
-    "${AIR_CODE_DIR}/base/metadef/graph/utils/graph_utils_ex.cc"
-    "${AIR_CODE_DIR}/base/metadef/graph/utils/connection_matrix.cc"
-    "${AIR_CODE_DIR}/base/metadef/graph/utils/cycle_detector.cc"
-    "${AIR_CODE_DIR}/base/metadef/graph/utils/node_utils.cc"
-    "${AIR_CODE_DIR}/base/metadef/graph/utils/node_utils_ex.cc"
-    "${AIR_CODE_DIR}/base/metadef/graph/utils/op_desc_utils.cc"
-    "${AIR_CODE_DIR}/base/metadef/graph/utils/op_desc_utils_ex.cc"
-    "${AIR_CODE_DIR}/base/metadef/graph/ir/ir_definitions_recover.cc"
-    "${AIR_CODE_DIR}/base/metadef/graph/utils/tensor_utils.cc"
-    "${AIR_CODE_DIR}/base/metadef/graph/utils/transformer_utils.cc"
-    "${AIR_CODE_DIR}/base/metadef/graph/utils/tuning_utils.cc"
-    "${AIR_CODE_DIR}/base/metadef/graph/utils/type_utils.cc"
-    "${AIR_CODE_DIR}/base/metadef/graph/utils/trace/trace_manager.cc"
-    "${AIR_CODE_DIR}/base/metadef/graph/utils/op_type_utils.cc"
-    "${AIR_CODE_DIR}/base/metadef/graph/utils/enum_attr_utils.cc"
-    "${AIR_CODE_DIR}/base/metadef/graph/common/large_bm.cc"
-    "${AIR_CODE_DIR}/base/metadef/graph/common/plugin/plugin_manager.cc"
-    "${AIR_CODE_DIR}/base/metadef/ops/op_imp.cpp"
-    "${AIR_CODE_DIR}/base/metadef/third_party/transformer/src/axis_util.cc"
-    "${AIR_CODE_DIR}/base/metadef/third_party/transformer/src/expand_dimension.cc"
-    "${AIR_CODE_DIR}/base/metadef/third_party/transformer/src/transfer_shape_according_to_format.cc"
-    "${AIR_CODE_DIR}/base/metadef/third_party/transformer/src/transfer_shape_utils.cc"
+    "${METADEF_DIR}/register/op_lib_register.cc"
+    "${METADEF_DIR}/graph/utils/constant_utils.cc"
+    "${METADEF_DIR}/graph/context/resource_context_mgr.cc"
+    "${METADEF_DIR}/graph/utils/aligned_ptr.cc"
+    "${METADEF_DIR}/graph/normal_graph/anchor.cc"
+    "${METADEF_DIR}/graph/type/ascend_string.cc"
+    "${METADEF_DIR}/graph/attr/attr_value.cc"
+    "${METADEF_DIR}/graph/buffer/buffer.cc"
+    "${METADEF_DIR}/graph/normal_graph/compute_graph.cc"
+    "${METADEF_DIR}/graph/detail/attributes_holder.cc"
+    "${METADEF_DIR}/graph/refiner/format_refiner.cc"
+    "${METADEF_DIR}/graph/attr/ge_attr_define.cc"
+    "${METADEF_DIR}/graph/normal_graph/any_value.cc"
+    "${METADEF_DIR}/graph/attr/attr_store.cc"
+    "${METADEF_DIR}/graph/serialization/attr_serializer_registry.cc"
+    "${METADEF_DIR}/graph/serialization/attr_serializer.cc"
+    "${METADEF_DIR}/graph/serialization/bool_serializer.cc"
+    "${METADEF_DIR}/graph/serialization/buffer_serializer.cc"
+    "${METADEF_DIR}/graph/serialization/data_type_serializer.cc"
+    "${METADEF_DIR}/graph/serialization/float_serializer.cc"
+    "${METADEF_DIR}/graph/serialization/graph_serializer.cc"
+    "${METADEF_DIR}/graph/serialization/int_serializer.cc"
+    "${METADEF_DIR}/graph/serialization/list_list_float_serializer.cc"
+    "${METADEF_DIR}/graph/serialization/list_list_int_serializer.cc"
+    "${METADEF_DIR}/graph/serialization/list_value_serializer.cc"
+    "${METADEF_DIR}/graph/serialization/named_attrs_serializer.cc"
+    "${METADEF_DIR}/graph/serialization/string_serializer.cc"
+    "${METADEF_DIR}/graph/serialization/tensor_desc_serializer.cc"
+    "${METADEF_DIR}/graph/serialization/tensor_serializer.cc"
+    "${METADEF_DIR}/graph/normal_graph/ge_tensor.cc"
+    "${METADEF_DIR}/graph/normal_graph/gnode.cc"
+    "${METADEF_DIR}/graph/buffer/graph_buffer.cc"
+    "${METADEF_DIR}/graph/normal_graph/graph.cc"
+    "${METADEF_DIR}/graph/buffer/graph_buffer.cc"
+    "${METADEF_DIR}/graph/context/inference_context.cc"
+    "${METADEF_DIR}/graph/normal_graph/model.cc"
+    "${METADEF_DIR}/graph/serialization/model_serialize.cc"
+    "${METADEF_DIR}/graph/normal_graph/node.cc"
+    "${METADEF_DIR}/graph/normal_graph/op_desc.cc"
+    "${METADEF_DIR}/graph/ir/ir_meta.cc"
+    "${METADEF_DIR}/graph/ir/ir_data_type_symbol_store.cc"
+    "${METADEF_DIR}/graph/normal_graph/operator.cc"
+    "${METADEF_DIR}/graph/normal_graph/operator_impl.cc"
+    "${METADEF_DIR}/graph/normal_graph/operator_factory.cc"
+    "${METADEF_DIR}/graph/normal_graph/operator_factory_impl.cc"
+    "${METADEF_DIR}/graph/opsproto/opsproto_manager.cc"
+    "${METADEF_DIR}/graph/option/ge_context.cc"
+    "${METADEF_DIR}/graph/option/ge_local_context.cc"
+    "${METADEF_DIR}/graph/option/optimization_option.cc"
+    "${METADEF_DIR}/graph/option/optimization_option_info.cc"
+    "${METADEF_DIR}/graph/refiner/ref_relation.cc"
+    "${METADEF_DIR}/graph/context/runtime_inference_context.cc"
+    "${METADEF_DIR}/graph/refiner/shape_refiner.cc"
+    "${METADEF_DIR}/graph/normal_graph/tensor.cc"
+    "${METADEF_DIR}/graph/type/sym_dtype.cc"
+    "${METADEF_DIR}/graph/type/types.cc"
+    "${METADEF_DIR}/graph/utils/anchor_utils.cc"
+    "${METADEF_DIR}/graph/utils/file_utils.cc"
+    "${METADEF_DIR}/graph/utils/ge_ir_utils.cc"
+    "${METADEF_DIR}/graph/utils/graph_utils.cc"
+    "${METADEF_DIR}/graph/utils/graph_utils_ex.cc"
+    "${METADEF_DIR}/graph/utils/connection_matrix.cc"
+    "${METADEF_DIR}/graph/utils/cycle_detector.cc"
+    "${METADEF_DIR}/graph/utils/node_utils.cc"
+    "${METADEF_DIR}/graph/utils/node_utils_ex.cc"
+    "${METADEF_DIR}/graph/utils/op_desc_utils.cc"
+    "${METADEF_DIR}/graph/utils/op_desc_utils_ex.cc"
+    "${METADEF_DIR}/graph/ir/ir_definitions_recover.cc"
+    "${METADEF_DIR}/graph/utils/tensor_utils.cc"
+    "${METADEF_DIR}/graph/utils/transformer_utils.cc"
+    "${METADEF_DIR}/graph/utils/tuning_utils.cc"
+    "${METADEF_DIR}/graph/utils/type_utils.cc"
+    "${METADEF_DIR}/graph/utils/trace/trace_manager.cc"
+    "${METADEF_DIR}/graph/utils/op_type_utils.cc"
+    "${METADEF_DIR}/graph/utils/enum_attr_utils.cc"
+    "${METADEF_DIR}/graph/common/large_bm.cc"
+    "${METADEF_DIR}/graph/common/plugin/plugin_manager.cc"
+    "${METADEF_DIR}/ops/op_imp.cpp"
+    "${METADEF_DIR}/third_party/transformer/src/axis_util.cc"
+    "${METADEF_DIR}/third_party/transformer/src/expand_dimension.cc"
+    "${METADEF_DIR}/third_party/transformer/src/transfer_shape_according_to_format.cc"
+    "${METADEF_DIR}/third_party/transformer/src/transfer_shape_utils.cc"
 )
 
 # include directories
 include_directories(${CMAKE_CURRENT_LIST_DIR})
-include_directories(${AIR_CODE_DIR}/base/metadef/inc)
-include_directories(${AIR_CODE_DIR}/base/metadef/inc/graph)
-include_directories(${AIR_CODE_DIR}/base/metadef/inc/external)
-include_directories(${AIR_CODE_DIR}/base/metadef/inc/external/graph)
-include_directories(${AIR_CODE_DIR}/base/metadef/graph)
-include_directories(${AIR_CODE_DIR}/base/metadef/register)
-include_directories(${AIR_CODE_DIR}/base/metadef/third_party/transformer/inc)
-include_directories(${AIR_CODE_DIR}/base/metadef)
+include_directories(${METADEF_DIR}/inc)
+include_directories(${METADEF_DIR}/inc/graph)
+include_directories(${METADEF_DIR}/inc/external)
+include_directories(${METADEF_DIR}/inc/external/graph)
+include_directories(${METADEF_DIR}/graph)
+include_directories(${METADEF_DIR}/register)
+include_directories(${METADEF_DIR}/third_party/transformer/inc)
+include_directories(${METADEF_DIR})
 include_directories(${CMAKE_BINARY_DIR}/proto/ge)
 include_directories(${CMAKE_BINARY_DIR}/proto/ge/proto)
 
@@ -182,42 +182,42 @@ target_link_libraries(ut_parser_graph PRIVATE
 
 ################################################################################
 set(REGISTER_SRC_FILES
-    "${AIR_CODE_DIR}/base/metadef/register/auto_mapping_util.cpp"
-    "${AIR_CODE_DIR}/base/metadef/register/graph_optimizer/buffer_fusion/buffer_fusion_pass_base.cc"
-    "${AIR_CODE_DIR}/base/metadef/register/graph_optimizer/buffer_fusion/buffer_fusion_pass_registry.cc"
-    "${AIR_CODE_DIR}/base/metadef/register/graph_optimizer/buffer_fusion/buffer_fusion_pattern.cc"
-    "${AIR_CODE_DIR}/base/metadef/register/graph_optimizer/fusion_statistic/fusion_statistic_recorder.cc"
-    "${AIR_CODE_DIR}/base/metadef/register/graph_optimizer/graph_fusion/fusion_pass_registry.cc"
-    "${AIR_CODE_DIR}/base/metadef/register/graph_optimizer/graph_fusion/fusion_pattern.cc"
-    "${AIR_CODE_DIR}/base/metadef/register/graph_optimizer/graph_fusion/graph_fusion_pass_base.cc"
-    "${AIR_CODE_DIR}/base/metadef/register/graph_optimizer/graph_fusion/pattern_fusion_base_pass.cc"
-    "${AIR_CODE_DIR}/base/metadef/register/graph_optimizer/graph_fusion/pattern_fusion_base_pass_impl.cc"
-    "${AIR_CODE_DIR}/base/metadef/register/host_cpu_context.cc"
-    "${AIR_CODE_DIR}/base/metadef/register/infer_data_slice_registry.cc"
-    "${AIR_CODE_DIR}/base/metadef/register/ops_kernel_builder_registry.cc"
-    "${AIR_CODE_DIR}/base/metadef/register/op_kernel_registry.cpp"
-    "${AIR_CODE_DIR}/base/metadef/register/op_tiling/op_tiling.cc"
-    "${AIR_CODE_DIR}/base/metadef/register/op_tiling/op_tiling_registry.cc"
-    "${AIR_CODE_DIR}/base/metadef/register/register.cpp"
-    "${AIR_CODE_DIR}/base/metadef/register/register_custom_pass.cpp"
-    "${AIR_CODE_DIR}/base/metadef/register/scope/scope_graph.cc"
-    "${AIR_CODE_DIR}/base/metadef/register/scope/scope_pass.cc"
-    "${AIR_CODE_DIR}/base/metadef/register/scope/scope_pass_registry.cc"
-    "${AIR_CODE_DIR}/base/metadef/register/scope/scope_pattern.cc"
-    "${AIR_CODE_DIR}/base/metadef/register/scope/scope_util.cc"
-    "${AIR_CODE_DIR}/base/metadef/register/tensor_assign.cpp"
-    "${AIR_CODE_DIR}/base/metadef/register/prototype_pass_registry.cc"
+    "${METADEF_DIR}/register/auto_mapping_util.cpp"
+    "${METADEF_DIR}/register/graph_optimizer/buffer_fusion/buffer_fusion_pass_base.cc"
+    "${METADEF_DIR}/register/graph_optimizer/buffer_fusion/buffer_fusion_pass_registry.cc"
+    "${METADEF_DIR}/register/graph_optimizer/buffer_fusion/buffer_fusion_pattern.cc"
+    "${METADEF_DIR}/register/graph_optimizer/fusion_statistic/fusion_statistic_recorder.cc"
+    "${METADEF_DIR}/register/graph_optimizer/graph_fusion/fusion_pass_registry.cc"
+    "${METADEF_DIR}/register/graph_optimizer/graph_fusion/fusion_pattern.cc"
+    "${METADEF_DIR}/register/graph_optimizer/graph_fusion/graph_fusion_pass_base.cc"
+    "${METADEF_DIR}/register/graph_optimizer/graph_fusion/pattern_fusion_base_pass.cc"
+    "${METADEF_DIR}/register/graph_optimizer/graph_fusion/pattern_fusion_base_pass_impl.cc"
+    "${METADEF_DIR}/register/host_cpu_context.cc"
+    "${METADEF_DIR}/register/infer_data_slice_registry.cc"
+    "${METADEF_DIR}/register/ops_kernel_builder_registry.cc"
+    "${METADEF_DIR}/register/op_kernel_registry.cpp"
+    "${METADEF_DIR}/register/op_tiling/op_tiling.cc"
+    "${METADEF_DIR}/register/op_tiling/op_tiling_registry.cc"
+    "${METADEF_DIR}/register/register.cpp"
+    "${METADEF_DIR}/register/register_custom_pass.cpp"
+    "${METADEF_DIR}/register/scope/scope_graph.cc"
+    "${METADEF_DIR}/register/scope/scope_pass.cc"
+    "${METADEF_DIR}/register/scope/scope_pass_registry.cc"
+    "${METADEF_DIR}/register/scope/scope_pattern.cc"
+    "${METADEF_DIR}/register/scope/scope_util.cc"
+    "${METADEF_DIR}/register/tensor_assign.cpp"
+    "${METADEF_DIR}/register/prototype_pass_registry.cc"
 )
 
 # include directories
 include_directories(${CMAKE_CURRENT_LIST_DIR})
 include_directories(${CMAKE_BINARY_DIR}/proto/ge)
-include_directories(${AIR_CODE_DIR}/base/metadef)
-include_directories(${AIR_CODE_DIR}/base/metadef/graph)
-include_directories(${AIR_CODE_DIR}/base/metadef/register)
-include_directories(${AIR_CODE_DIR}/base/metadef/inc)
-include_directories(${AIR_CODE_DIR}/base/metadef/inc/external)
-include_directories(${AIR_CODE_DIR}/base/metadef/inc/register)
+include_directories(${METADEF_DIR})
+include_directories(${METADEF_DIR}/graph)
+include_directories(${METADEF_DIR}/register)
+include_directories(${METADEF_DIR}/inc)
+include_directories(${METADEF_DIR}/inc/external)
+include_directories(${METADEF_DIR}/inc/register)
 
 ############ libut_parser_register.a ############
 add_library(ut_parser_register STATIC
@@ -325,9 +325,9 @@ include_directories(${AIR_CODE_DIR}/parser/parser)
 include_directories(${AIR_CODE_DIR}/parser/onnx)
 include_directories(${AIR_CODE_DIR}/tests/parser)
 include_directories(${AIR_CODE_DIR}/inc/parser)
-include_directories(${AIR_CODE_DIR}/base/metadef/inc)
-include_directories(${AIR_CODE_DIR}/base/metadef/inc/external)
-include_directories(${AIR_CODE_DIR}/base/metadef/inc/register)
+include_directories(${METADEF_DIR}/inc)
+include_directories(${METADEF_DIR}/inc/external)
+include_directories(${METADEF_DIR}/inc/register)
 
 set(PARSER_UT_FILES
     "parser_ut_utils.cc"

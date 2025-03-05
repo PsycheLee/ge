@@ -42,9 +42,9 @@ usage()
 
 create_metadef_softlink()
 {
-  if [ ! -e "${BASEPATH}/base/metadef" ]
+  if [ ! -e "${BASEPATH}/base/ascgen-dev/base/metadef" ]
   then
-    ln -sf ${BASEPATH}/../metadef ${BASEPATH}/base/metadef
+    ln -sf ${BASEPATH}/../metadef ${BASEPATH}/base/ascgen-dev/base/metadef
   fi
   if [ ! -e "${BASEPATH}/base/parser" ]
   then

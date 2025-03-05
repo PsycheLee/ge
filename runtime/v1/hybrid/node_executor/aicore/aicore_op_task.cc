@@ -622,7 +622,7 @@ Status AiCoreOpTask::UpdateArgs(TaskContext &task_context) {
   return SUCCESS;
 }
 
-Status AiCoreOpTask::LaunchKernel(const rtStream_t stream) const {
+Status AiCoreOpTask::LaunchKernel(const rtStream_t stream) {
   rtTaskCfgInfo_t cfg = {};
   cfg.localMemorySize = local_memory_size_;
 
@@ -631,16 +631,14 @@ Status AiCoreOpTask::LaunchKernel(const rtStream_t stream) const {
            tiling_key_, block_dim_, local_memory_size_);
     SetTaskTag();
     PROFILING_START(-1, profiling::kRtKernelLaunch);
-    GE_CHK_RT_RET(rtKernelLaunchWithHandleV2(handle_, tiling_key_, block_dim_, const_cast<rtArgsEx_t *>(&args_ex_),
-                                             nullptr, stream, &cfg));
+    GE_CHK_RT_RET(rtKernelLaunchWithHandleV2(handle_, tiling_key_, block_dim_, &args_ex_, nullptr, stream, &cfg));
     PROFILING_END(-1, profiling::kRtKernelLaunch);
   } else {
     GELOGD("AiCoreOpTask LaunchKernel(task = %s, block dim = %u, local memory size = %u).", stub_name_.c_str(),
            block_dim_, local_memory_size_);
     SetTaskTag();
     PROFILING_START(-1, profiling::kRtKernelLaunch);
-    GE_CHK_RT_RET(rtKernelLaunchWithFlagV2(stub_func_, block_dim_, const_cast<rtArgsEx_t *>(&args_ex_), nullptr, stream,
-                                           0U, &cfg));
+    GE_CHK_RT_RET(rtKernelLaunchWithFlagV2(stub_func_, block_dim_, &args_ex_, nullptr, stream, 0U, &cfg));
     PROFILING_END(-1, profiling::kRtKernelLaunch);
   }
   GELOGI("[TASK_INFO] %lu/%s", log_id_, log_name_.c_str());

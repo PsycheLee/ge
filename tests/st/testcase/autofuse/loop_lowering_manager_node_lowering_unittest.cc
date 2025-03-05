@@ -511,6 +511,60 @@ TEST_F(LoopNodeLoweringUT, LoweringReduceSumUnsupportedDtype) {
   }
 }
 
+TEST_F(LoopNodeLoweringUT, LoweringConcatInt32) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s0", "2"});
+    auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
+    data1.SetSymbolShape({"s0", "3"});
+    auto concat_dim = CreateConst(*es_graph_, ge::DT_INT32, {1}, std::vector<int32_t>{1});
+    auto reduce = es::Concat(concat_dim, {data0, data1}, 2);
+    reduce.SetSymbolShape({"s0", "5"});
+    es_graph_->SetOutput(reduce, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto concat = cg->FindNode("Concat_1");
+  ASSERT_NE(concat, nullptr);
+
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+
+  auto kernel = ge::loop::GetKernelBox(concat->GetOutDataAnchor(0));
+  ASSERT_FALSE(kernel.IsExternKernel());
+  EXPECT_EQ(kernel.Readable(),
+            "tmp0 = ops.Load(\"data0:0\")\n"
+            "tmp1 = ops.Load(\"data1:0\")\n"
+            "tmp2 = ops.StoreConcat(\"Concat_1:0\", [tmp0, tmp1], concat_dim=1)\n");
+}
+
+TEST_F(LoopNodeLoweringUT, LoweringConcatInt64) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s0", "2"});
+    auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
+    data1.SetSymbolShape({"s0", "3"});
+    auto concat_dim = CreateConst(*es_graph_, ge::DT_INT64, {1}, std::vector<int64_t>{1});
+    auto reduce = es::Concat(concat_dim, {data0, data1}, 2);
+    reduce.SetSymbolShape({"s0", "5"});
+    es_graph_->SetOutput(reduce, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto concat = cg->FindNode("Concat_1");
+  ASSERT_NE(concat, nullptr);
+
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+
+  auto kernel = ge::loop::GetKernelBox(concat->GetOutDataAnchor(0));
+  ASSERT_FALSE(kernel.IsExternKernel());
+  EXPECT_EQ(kernel.Readable(),
+            "tmp0 = ops.Load(\"data0:0\")\n"
+            "tmp1 = ops.Load(\"data1:0\")\n"
+            "tmp2 = ops.StoreConcat(\"Concat_1:0\", [tmp0, tmp1], concat_dim=1)\n");
+}
+
 TEST_F(LoopNodeLoweringUT, LoweringReduceSumUnsupportedMultiAxis) {
   [this]() {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);

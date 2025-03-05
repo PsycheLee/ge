@@ -41,7 +41,7 @@ std::string GetAscTensorLoop(const OutDataAnchorPtr &anchor) {
   return ss.str();
 }
 
-std::string ReadableAscGraph(const AscGraph &asc_graph) {
+std::string ReadableAscGraph(const AscGraph &asc_graph, bool trip_scope = true) {
   std::stringstream ss;
   std::map<OutDataAnchorPtr, std::string> anchor_name;
   ss << "AscGraph(" << asc_graph.GetName() << ", axis="
@@ -72,8 +72,14 @@ std::string ReadableAscGraph(const AscGraph &asc_graph) {
     } else if (!output_names.empty()) {
       ss << output_names[0] << " = ";
     }
-    ss << "ascir." << node->GetType() << "(" << node->GetName() << ", " << loop::StrJoin(input_names) << ")"
-       << std::endl;
+    std::string name = node->GetName();
+    if (trip_scope) {
+      auto pos = name.find_last_of('/');
+      if (pos != std::string::npos) {
+        name = name.substr(pos + 1);
+      }
+    }
+    ss << "ascir." << node->GetType() << "(" << name << ", " << loop::StrJoin(input_names) << ")" << std::endl;
     for (auto &loop : output_loop) {
       ss << loop.first << ".attr = {" << loop.second << "}" << std::endl;
     }
@@ -753,13 +759,13 @@ ascir.Output(Output_0, [tmp5])
 
 TEST_F(LoopLoweringToAscBackendUT, BiasAddLowering) {
   [this]() {
-     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
-     auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
-     data0.SetSymbolShape({"s0", "s1", "s2"});
-     data1.SetSymbolShape({"s0"});
-     auto bias_add = es::BiasAdd(data0, data1);
-     bias_add.SetSymbolShape({"s0", "s1", "s2"});
-     es_graph_->SetOutput(bias_add, 0);
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
+    data0.SetSymbolShape({"s0", "s1", "s2"});
+    data1.SetSymbolShape({"s0"});
+    auto bias_add = es::BiasAdd(data0, data1);
+    bias_add.SetSymbolShape({"s0", "s1", "s2"});
+    es_graph_->SetOutput(bias_add, 0);
   }();
 
   auto graph = es_graph_->Build();
@@ -787,15 +793,15 @@ ascir.Output(Output_0, [tmp5])
 
 TEST_F(LoopLoweringToAscBackendUT, ZerosLikeLowering) {
   [this]() {
-     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
-     auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
-     data0.SetSymbolShape({"s0", "s1", "s2"});
-     data1.SetSymbolShape({"s0"});
-     auto bias_add = es::BiasAdd(data0, data1);
-     bias_add.SetSymbolShape({"s0", "s1", "s2"});
-     auto zeroslike = es::ZerosLike(bias_add);
-     zeroslike.SetSymbolShape({"s0", "s1", "s2"});
-     es_graph_->SetOutput(zeroslike, 0);
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
+    data0.SetSymbolShape({"s0", "s1", "s2"});
+    data1.SetSymbolShape({"s0"});
+    auto bias_add = es::BiasAdd(data0, data1);
+    bias_add.SetSymbolShape({"s0", "s1", "s2"});
+    auto zeroslike = es::ZerosLike(bias_add);
+    zeroslike.SetSymbolShape({"s0", "s1", "s2"});
+    es_graph_->SetOutput(zeroslike, 0);
   }();
 
   auto graph = es_graph_->Build();
@@ -980,7 +986,7 @@ TEST_F(LoopLoweringToAscBackendUT, SimpleCast) {
   auto asc_graph = asc_kernel.Realize<loop::AscOverrides>("graph");
   ASSERT_NE(asc_graph, nullptr);
 
-  auto asc_cast = asc_graph->Graph().FindNode("Cast_0");
+  auto asc_cast = asc_graph->Graph().FindNode("graph/Cast_0");
   ASSERT_NE(asc_cast, nullptr);
   EXPECT_EQ(asc_cast->outputs[0].attr.dtype, DT_FLOAT16);
 

@@ -75,6 +75,8 @@ include_directories(${AIR_CODE_DIR}/tests/ut/ge/runtime/stub)
 include_directories(${AIR_CODE_DIR}/tests/ut/common)
 include_directories(${AIR_CODE_DIR}/tests/framework/ge_runtime_stub/include/)
 include_directories(${AIR_CODE_DIR}/tests/framework/macro_utils)
+include_directories(${METADEF_DIR}/inc)
+include_directories(${METADEF_DIR})
 set(PARSER_SRC_FILES
     "${PARSER_DIR}/parser/common/op_map.cc"
     "${PARSER_DIR}/parser/common/pre_checker.cc"
