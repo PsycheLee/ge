@@ -172,6 +172,14 @@ bool IsTailingOptimization() {
   return false;
 }
 
+ge::graphStatus GetGraphMaxParallelModeNum(int32_t &max_parallel_num) {
+  std::string opt = "0";
+  (void)ge::GetContext().GetOption(ge::GRAPH_MAX_PARALLEL_MODEL_NUM, opt);
+  GE_ASSERT_SUCCESS(ge::ConvertToInt32(opt, max_parallel_num), "option %s, value %s is not int",
+                    ge::GetContext().GetReadableName(ge::GRAPH_MAX_PARALLEL_MODEL_NUM).c_str(), opt.c_str());
+  return ge::GRAPH_SUCCESS;
+}
+
 ge::Status CheckFpCeilingMode() {
   static const std::set<std::string> kValidFpCeilingMode = {"0", "1", "2"};
   std::string mode;
@@ -1006,7 +1014,12 @@ Status GraphManager::PreRunAfterOptimizeSubGraph(const GraphNodePtr &graph_node,
 }
 
 Status GraphManager::UnfoldDynamicShapeGraph(ComputeGraphPtr &compute_graph) const {
-  if (!StreamUtils::EnableDynamicShapeMultiStream()) {
+  int32_t max_parallel_num = 0;
+  GE_ASSERT_SUCCESS(GetGraphMaxParallelModeNum(max_parallel_num));
+  // 临时方案：动态shape多实例并行, 则需要在编译阶段做图展开。
+  // 原因是：多实例并行时，第一个实例在加载时会改原图，进而导致第二个实例拿到的原图有问题。
+  // 正式方案需要实现原图进入rt2加载时只读、图展开默认前移
+  if (!(StreamUtils::EnableDynamicShapeMultiStream() || (max_parallel_num > 1))) {
     return SUCCESS;
   }
   bool is_dynamic_shape = false;

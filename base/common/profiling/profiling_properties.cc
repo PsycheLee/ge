@@ -25,10 +25,10 @@ const std::string kFpPoint = "fp_point";
 const std::string kBpPoint = "bp_point";
 const std::string kProfilingExecuteOn = "1";
 const std::string kProfilingExecuteOff = "0";
-constexpr char_t const *kProfStart = "prof_start";
-constexpr char_t const *kProfStop = "prof_stop";
-constexpr char_t const *kProfModelSubscribe = "prof_model_subscribe";
-constexpr char_t const *kProfModelUnsubscribe = "prof_model_cancel_subscribe";
+const std::string kProfStart = "prof_start";
+const std::string kProfStop = "prof_stop";
+const std::string kProfModelSubscribe = "prof_model_subscribe";
+const std::string kProfModelUnsubscribe = "prof_model_cancel_subscribe";
 }  // namespace
 ProfilingProperties& ProfilingProperties::Instance() {
   static ProfilingProperties profiling_properties;

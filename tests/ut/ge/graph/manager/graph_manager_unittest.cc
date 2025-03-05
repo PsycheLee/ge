@@ -4871,6 +4871,24 @@ TEST_F(UtestGraphManagerTest, UnfoldDynamicShapeGraph_Ok_DisableMultiStream) {
   unsetenv("ENABLE_DYNAMIC_SHAPE_MULTI_STREAM");
 }
 
+TEST_F(UtestGraphManagerTest, UnfoldDynamicShapeGraph_Ok_MaxGraphParallelModelNum1) {
+  auto builder = ut::GraphBuilder("graph1");
+  auto data = builder.AddNode("data", DATA, 1, 1, ge::FORMAT_NCHW);
+  auto partitionedcall = builder.AddNode("partitionedcall", PARTITIONEDCALL, 1, 1, ge::FORMAT_NCHW);
+  builder.AddDataEdge(data, 0, partitionedcall, 0);
+  auto compute_graph = builder.GetGraph();
+  compute_graph->SetGraphUnknownFlag(true);
+
+  std::map<std::string, std::string> options;
+  options["ge.graphMaxParallelModelNum"] = "1";
+  ge::GetThreadLocalContext().SetGraphOption(options);
+  GraphManager graph_manager;
+  auto ret = graph_manager.UnfoldDynamicShapeGraph(compute_graph);
+  EXPECT_EQ(ret, SUCCESS);
+  options.clear();
+  ge::GetThreadLocalContext().SetGraphOption(options);
+}
+
 TEST_F(UtestGraphManagerTest, GetFlowModelNodeIsNull) {
   GraphManager graph_manager;
   graph_manager.AddGraphNode(1, nullptr);

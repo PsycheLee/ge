@@ -402,25 +402,44 @@ DumpProperties DumpManager::GetDumpProperties(const uint64_t session_id) {
   return default_properties;
 }
 
-void DumpManager::AddDumpProperties(const uint64_t session_id, const DumpProperties &dump_properties) {
+Status DumpManager::AddDumpProperties(uint64_t session_id, const DumpProperties &dump_properties) {
   const std::lock_guard<std::mutex> lock(mutex_);
+  if (dump_properties.IsDumpOpen()) {
+    Adx::DumpConfig config;
+    config.dumpStatus = "on";
+    config.dumpPath = dump_properties.GetDumpPath();
+    config.dumpMode = dump_properties.GetDumpMode();
+    config.dumpData = dump_properties.GetDumpData();
+    GELOGI("Add dump properties, session id:%lu, dumpPath:%s, dumpMode: %s, dumpData: %s", session_id,
+           config.dumpPath.c_str(), config.dumpMode.c_str(), config.dumpData.c_str());
+    GE_ASSERT_TRUE((Adx::AdumpSetDumpConfig(Adx::DumpType::OPERATOR, config) == Adx::ADUMP_SUCCESS),
+                   "call AdumpSetDumpConfig to enable data dump failed");
+  }
   (void)dump_properties_map_.emplace(session_id, dump_properties);
-  GELOGI("Add dump properties set by option, session id:%u.", session_id);
+  GELOGI("Add dump properties, session id:%lu.", session_id);
+  return SUCCESS;
 }
 
-void DumpManager::RemoveDumpProperties(const uint64_t session_id) {
+void DumpManager::RemoveDumpProperties(uint64_t session_id) {
   const std::lock_guard<std::mutex> lock(mutex_);
   const auto iter = dump_properties_map_.find(session_id);
   if (iter != dump_properties_map_.end()) {
     (void)dump_properties_map_.erase(iter);
-    GELOGI("Find dump properties set by option and erase.");
+    GELOGI("Remove dump properties, session id:%lu.", session_id);
   }
 
   const auto infer_iter = infer_dump_properties_map_.find(kInferSessionId);
   if (infer_iter != infer_dump_properties_map_.end()) {
     (void)infer_dump_properties_map_.erase(infer_iter);
     if_acl_dump_set_ = false;
-    GELOGI("Find dump properties set by acl and erase.");
+    GELOGI("Remove dump properties set by acl, session id:%lu", session_id);
+  }
+
+  if (dump_properties_map_.empty() && Adx::AdumpIsDumpEnable(Adx::DumpType::OPERATOR)) {
+    Adx::DumpConfig config;
+    config.dumpStatus = "off";
+    const auto adx_ret = Adx::AdumpSetDumpConfig(Adx::DumpType::OPERATOR, config);
+    GELOGI("call AdumpSetDumpConfig to disable data dump, adx errorCode = %d", adx_ret);
   }
 }
 

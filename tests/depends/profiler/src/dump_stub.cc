@@ -41,7 +41,7 @@ void DumpStub::AddOpInfo(const Adx::OperatorInfo &info) {
 
 int32_t DumpStub::SetDumpConfig(Adx::DumpType dump_type, const Adx::DumpConfig &dump_config) {
   std::lock_guard<std::mutex> lk(mu_);
-  const auto ret = ge::DumpStub::GetInstance().GetFuncRet("AdumpDelExceptionOperatorInfo", 0);
+  const auto ret = ge::DumpStub::GetInstance().GetFuncRet("SetDumpConfig", 0);
   if (ret != 0) {
     return ret;
   }
