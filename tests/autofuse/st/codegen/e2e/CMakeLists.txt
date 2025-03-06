@@ -16,6 +16,8 @@ add_library(e2e_com SHARED
     ./e2e_rprod.cpp
     # ./e2e_constant_load_le_store.cpp
     # ./e2e_load_zeros_like_store.cpp
+    ./e2e_load_compare_tensor_eq_store.cpp
+    ./e2e_load_compare_tensor_ne_store.cpp
     )
 target_link_libraries(e2e_com PUBLIC
     autofuse_backend
@@ -26,3 +28,6 @@ target_include_directories(e2e_com PUBLIC
 
 add_subdirectory(tail_process_z0_split_t_b)
 add_subdirectory(load_rprod_store)
+add_subdirectory(load_compare_half_tensor_eq_store)
+add_subdirectory(load_compare_int64_tensor_eq_store)
+add_subdirectory(load_compare_int64_tensor_ne_store)

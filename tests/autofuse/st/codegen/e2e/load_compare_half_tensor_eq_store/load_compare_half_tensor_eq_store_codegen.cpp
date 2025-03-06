@@ -1,0 +1,61 @@
+#include <fstream>
+#include <gtest/gtest.h>
+#include <exception>
+#include <filesystem>
+#include "codegen.h"
+#include "e2e_load_compare_tensor_eq_store.h"
+
+#include <iostream>
+#include <vector>
+#include <string>
+#include <sstream>
+
+
+std::vector<std::string> splitString(const std::string& input, char delimiter) {
+  std::vector<std::string> result;
+  std::stringstream ss(input);
+  std::string token;
+
+  while (std::getline(ss, token, delimiter)) {
+      result.push_back(token);
+  }
+
+  return result;
+}
+
+class LoadCompareTensorEqStoreUT : public testing::Test {
+};
+
+TEST_F(LoadCompareTensorEqStoreUT, CompareTwoHalfTensorCodegen) {
+
+  bool gen_success = true;
+  ge::AscGraph test_graph("load_compare_half_tensor_eq_store");
+  std::vector<ge::AscGraph> test_impl_graphs;
+  LoadCompareTensorEqStore_AfterAutofuse(test_graph, test_impl_graphs, ge::DT_FLOAT16);
+
+  std::cout<<"ATT_SO_NAME="<<ATT_SO_NAME<<std::endl;
+  std::cout<<"KERNEL_SRC_LIST="<<KERNEL_SRC_LIST<<std::endl;
+  std::vector<std::string> parts = splitString(KERNEL_SRC_LIST, ':');
+  std::string kernel_src_file_name = parts[0];      // load_compare_half_tensor_eq_store_kernel.cpp
+  std::string tiling_src_file_name = parts[1];      // load_compare_half_tensor_eq_store_tiling.cpp
+  std::string tiling_data_src_file_name = parts[2]; // load_compare_half_tensor_eq_store_tiling_data.h
+
+  try {
+    auto codegen = codegen::Codegen(codegen::CodegenOptions{
+         // lib + 用例文件夹名 + _gen_tiling.so
+        .tiling_lib_path = ATT_SO_NAME, .tiling_lib_codegen_symbol = "CodegenTiling"});
+    std::fstream kernel_file(kernel_src_file_name, std::ios::out);
+    std::fstream tiling_file(tiling_src_file_name, std::ios::out);
+    std::fstream tiling_data_file(tiling_data_src_file_name, std::ios::out);
+
+    auto result = codegen.Generate(test_graph, test_impl_graphs);
+    kernel_file << result.kernel;
+    tiling_file << result.tiling;
+    tiling_data_file << result.tiling_data;
+  }
+  catch (...) {
+    gen_success = false;
+  }
+
+  EXPECT_EQ(gen_success, true);
+}

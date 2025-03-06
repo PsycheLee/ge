@@ -1277,19 +1277,29 @@ std::string BinaryTmpApicall(std::string binaryname, const TPipe &tpipe, const s
   return ss.str();
 }
 
-std::string CompareScalarApicall(std::string compare_mode, const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
+std::string CompareApicall(std::string compare_mode, const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
                 const std::vector<std::reference_wrapper<const Tensor>> &inputs,
                 const std::vector<std::reference_wrapper<const Tensor>> &outputs) {
     auto x1 = inputs[0].get();
-    auto scalar = inputs[1].get();
+    auto x2 = inputs[1].get();
     auto y = outputs[0].get();
     stringstream ss;
-    ss << "CompareScalarExtend" << "(" << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], "
-       << x1 << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x1) << "], "
-       << scalar << ", "
-       << "CMPMODE::" << compare_mode << ", "
-       << x1.actual_size << ", "
-       << tpipe.tmp_buf << ");" << std::endl;
+    if (x2.is_constant) {
+      ss << "CompareScalarExtend" << "(" << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], "
+         << x1 << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x1) << "], "
+         << x2 << ", "
+         << "CMPMODE::" << compare_mode << ", "
+         << x1.actual_size << ", "
+         << tpipe.tmp_buf << ");" << std::endl;
+    } else {
+      ss << "CompareExtend" << "(" << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], "
+         << x1 << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x1) << "], "
+         << x2 << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x2) << "], "
+         << "CMPMODE::" << compare_mode << ", "
+         << x1.actual_size << ", "
+         << tpipe.tmp_buf << ");" << std::endl;
+    }
+    
     return ss.str();
 }
 
@@ -1924,11 +1934,11 @@ std::string ApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisI
       {Where::Type, {"Where", WhereApicall}},
       {Select::Type, {"Where", WhereApicall}},
 
-      {Ge::Type, {"GE", CompareScalarApicall}},
-      {Eq::Type, {"EQ", CompareScalarApicall}},
-      {Ne::Type, {"NE", CompareScalarApicall}},
-      {Gt::Type, {"GT", CompareScalarApicall}},
-      {Le::Type, {"LE", CompareScalarApicall}},
+      {Ge::Type, {"GE", CompareApicall}},
+      {Eq::Type, {"EQ", CompareApicall}},
+      {Ne::Type, {"NE", CompareApicall}},
+      {Gt::Type, {"GT", CompareApicall}},
+      {Le::Type, {"LE", CompareApicall}},
       {Concat::Type, {"Concat", ConcatApicall}},
       {Sigmoid::Type, {"SigmoidExtend", UnaryApiTmpCall}},
       {ZerosLike::Type, {"ZerosLike", ZerosLikeApicall}}
