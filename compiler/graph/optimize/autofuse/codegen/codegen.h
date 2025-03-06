@@ -3,6 +3,7 @@
 
 #include "ascir.h"
 #include "codegen_tiling.h"
+#include "ascgen_log.h"
 
 namespace codegen {
 struct CodegenResult {
@@ -20,13 +21,13 @@ struct CodegenOptions {
 class Codegen {
  public:
   explicit Codegen(const CodegenOptions& options);
-  CodegenResult Generate(const ascir::HintGraph &graph, const std::vector<ascir::ImplGraph>& impl_graphs) const;
-  CodegenResult Generate(const ascir::HintGraph &graph,
+  Status Generate(const ascir::HintGraph &graph, const std::vector<ascir::ImplGraph>& impl_graphs, CodegenResult &result) const;
+  Status Generate(const ascir::HintGraph &graph,
                          const std::map<std::string, std::pair<int64_t,int64_t>> &shape_info,
-                         const std::vector<ascir::ImplGraph>& impl_graphs) const;
-  CodegenResult Generate(const ascir::HintGraph &graph,
+                         const std::vector<ascir::ImplGraph>& impl_graphs, CodegenResult &result) const;
+  Status Generate(const ascir::HintGraph &graph,
                          const std::map<std::string, std::string> &shape_info,
-                         const std::vector<ascir::ImplGraph>& impl_graphs) const;
+                         const std::vector<ascir::ImplGraph>& impl_graphs, CodegenResult &result) const;
 
   std::string GenerateProto(const ascir::HintGraph& graph) const;
   std::string GenerateTilingData(const ascir::HintGraph& graph, const std::vector<ascir::ImplGraph>& impl_graphs) const;
@@ -34,7 +35,7 @@ class Codegen {
                              const std::map<std::string, std::pair<int64_t,int64_t>> &shape_info) const;
   std::string GenerateTiling(const ascir::HintGraph &graph, const std::vector<ascir::ImplGraph> &impl_graphs,
                              const std::map<std::string, std::string> &shape_info) const;
-  std::string GenerateKernel(const ascir::HintGraph &graph, const std::vector<ascir::ImplGraph> &impl_graphs) const;
+  Status GenerateKernel(const ascir::HintGraph &graph, const std::vector<ascir::ImplGraph> &impl_graphs, std::string &result) const;
   std::string GenGetKernelAndJson(const std::string& kernel_path, const std::string& json_path) const;
 
  private:

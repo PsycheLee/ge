@@ -14,16 +14,15 @@ using namespace codegen;
 Codegen::Codegen(const CodegenOptions &options)
     : tiling_lib_(options.tiling_lib_path, options.tiling_lib_codegen_symbol) {}
 
-CodegenResult Codegen::Generate(const ascir::HintGraph &graph,
-                                const std::vector<ascir::ImplGraph>& impl_graphs) const {
+Status Codegen::Generate(const ascir::HintGraph &graph,
+                                const std::vector<ascir::ImplGraph>& impl_graphs, CodegenResult &result) const {
   // fot UT/ST shape info stub
   std::map<std::string, std::string> shape_info;
-  return this->Generate(graph, shape_info, impl_graphs);
+  return this->Generate(graph, shape_info, impl_graphs, result);
 }
-CodegenResult Codegen::Generate(const ascir::HintGraph &graph,
+Status Codegen::Generate(const ascir::HintGraph &graph,
                                 const std::map<std::string, std::pair<int64_t,int64_t>> &shape_info,
-                                const std::vector<ascir::ImplGraph> &impl_graphs) const {
-  CodegenResult result;
+                                const std::vector<ascir::ImplGraph> &impl_graphs, CodegenResult &result) const {
   auto hint_graph = ascir::utils::DebugHintGraphStr(graph);
   LOG_PRINT("hint graph:\n%s", hint_graph.c_str());
   for (auto impl : impl_graphs) {
@@ -31,17 +30,16 @@ CodegenResult Codegen::Generate(const ascir::HintGraph &graph,
     LOG_PRINT("impl graph:\n%s", impl_graph.c_str());
   }
   result.proto = GenerateProto(graph);
-  result.kernel = GenerateKernel(graph, impl_graphs);
+  ASCCOMMON_CHK_STATUS_RET(GenerateKernel(graph, impl_graphs, result.kernel), "Codegen generate kernel failed");
   result.tiling_data = GenerateTilingData(graph, impl_graphs);
   result.tiling = GenerateTiling(graph, impl_graphs, shape_info);
 
-  return result;
+  return ASCCOMMON_SUC;
 }
 
-CodegenResult Codegen::Generate(const ascir::HintGraph &graph,
+Status Codegen::Generate(const ascir::HintGraph &graph,
                                 const std::map<std::string, std::string> &shape_info,
-                                const std::vector<ascir::ImplGraph> &impl_graphs) const {
-  CodegenResult result;
+                                const std::vector<ascir::ImplGraph> &impl_graphs, CodegenResult &result) const {
   auto hint_graph = ascir::utils::DebugHintGraphStr(graph);
   LOG_PRINT("hint graph:\n%s", hint_graph.c_str());
   for (auto impl : impl_graphs) {
@@ -49,11 +47,11 @@ CodegenResult Codegen::Generate(const ascir::HintGraph &graph,
     LOG_PRINT("impl graph:\n%s", impl_graph.c_str());
   }
   result.proto = GenerateProto(graph);
-  result.kernel = GenerateKernel(graph, impl_graphs);
+  ASCCOMMON_CHK_STATUS_RET(GenerateKernel(graph, impl_graphs, result.kernel), "Codegen generate kernel failed");
   result.tiling_data = GenerateTilingData(graph, impl_graphs);
   result.tiling = GenerateTiling(graph, impl_graphs, shape_info);
 
-  return result;
+  return ASCCOMMON_SUC;
 }
 
 std::string Codegen::GenerateProto(const ascir::HintGraph &graph) const {
@@ -81,21 +79,26 @@ std::string Codegen::GenerateTiling(const ascir::HintGraph &graph,
   return this->tiling_lib_.Generate(graph, impl_graphs, shape_info);
 }
 
-std::string Codegen::GenerateKernel(const ascir::HintGraph &graph, const std::vector<ascir::ImplGraph>& impl_graphs) const {
+Status Codegen::GenerateKernel(const ascir::HintGraph &graph, const std::vector<ascir::ImplGraph>& impl_graphs, std::string &result) const {
   std::stringstream ss;
 
   ss << Kernel::IncludeAndDefines(graph.GetName());
 
+  std::string tmp;
   for (uint32_t i = 0; i < impl_graphs.size(); i++) {
     ascir::ImplGraph kernel_graph(graph.GetName().c_str());
     kernel_graph.CopyFrom(impl_graphs[i]);
-    Kernel kernel = Kernel::ParseGraph(kernel_graph);
-    ss << kernel.Generate(impl_graphs[i].GetName());
+    Kernel kernel(kernel_graph.GetName());
+    ASCCOMMON_CHK_STATUS_RET(Kernel::ParseGraph(kernel_graph, kernel), "Codegen parse graph failed");
+    ASCCOMMON_CHK_STATUS_RET(kernel.Generate(impl_graphs[i].GetName(), tmp), "Codegen generate kernel for %s failed",
+      impl_graphs[i].GetName().c_str());
+    ss << tmp;
     if (i == (impl_graphs.size() - 1)) {
       ss << kernel.GenKernelFuncByTilingKey(impl_graphs);
     }
   }
-  return ss.str();
+  result = ss.str();
+  return ASCCOMMON_SUC;
 }
 
 std::string Codegen::GenGetKernelAndJson(const std::string& kernel_path, const std::string& json_path) const {

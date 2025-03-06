@@ -52,7 +52,8 @@ TEST_F(LoadRpodStoreSt, reduceProdTest) {
     std::fstream tiling_file(tiling_src_file_name, std::ios::out);
     std::fstream tiling_data_file(tiling_data_src_file_name, std::ios::out);
 
-    auto result = codegen.Generate(test_graph, test_impl_graphs);
+    codegen::CodegenResult result;
+    EXPECT_EQ(codegen.Generate(test_graph, test_impl_graphs, result), 0);
     kernel_file << result.kernel;
     tiling_file << result.tiling;
     tiling_data_file << result.tiling_data;

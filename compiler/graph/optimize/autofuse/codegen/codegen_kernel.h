@@ -2,6 +2,7 @@
 #define __CODEGEN_KERNEL_H__
 
 #include "ascir.h"
+#include "ascgen_log.h"
 
 namespace codegen {
 class Code {
@@ -71,9 +72,9 @@ class Axis : public ascir::Axis, public Variable {
 
 class Tensor : public Variable {
  public:
-  static const std::string& DtypeName(ge::DataType dtype);
-  static const Type GlobalTensorTypes(ge::DataType dtype);
-  static const Type LocalTensorTypes(ge::DataType dtype);
+  static Status DtypeName(ge::DataType dtype, std::string &dtype_name);
+  static const Type GlobalTensorTypes(std::string &dtype_name);
+  static const Type LocalTensorTypes(std::string &dtype_name);
 
   ascir::TensorId id;
   ge::DataType dtype;
@@ -103,12 +104,12 @@ class Tensor : public Variable {
   ascir::MergeScopeId merge_scope;
   bool is_constant{false};
 
-  explicit Tensor(const ascir::TensorAttr& tensor, const std::string& name = "");
-  explicit Tensor(const ascir::TensorAttr& tensor, const ascir::SizeExpr& value, const std::string& name = "");
-  explicit Tensor(const ascir::TensorAttr& tensor, const float value, const std::string& name = "");
+  explicit Tensor(const ascir::TensorAttr& tensor, std::string &dtype_name, const std::string& name = "");
+  explicit Tensor(const ascir::TensorAttr& tensor, std::string &dtype_name, const ascir::SizeExpr& value, const std::string& name = "");
+  explicit Tensor(const ascir::TensorAttr& tensor, std::string &dtype_name, const float value, const std::string& name = "");
 
   // For GlobalTensor
-  std::string SetGlobalBuffer(GM_ADDR global, const std::string& offset="") const;
+  Status SetGlobalBuffer(GM_ADDR global, const std::string& offset, std::string &result) const;
 
   inline ascir::SizeExpr GetTensorSize() const {
     ascir::SizeExpr size = ge::Symbol(1);
@@ -117,9 +118,21 @@ class Tensor : public Variable {
     }
     return size;
   }
+  Status Init() {
+    for (auto vec_axis : this->vectorized_axis) {
+      auto pos = std::find(this->axis.begin(), this->axis.end(), vec_axis);
+      if (pos == this->axis.end()) {
+        ERROR_PRINT("Codegen vectorized axis[%ld] not found", vec_axis);
+        return ge::FAILED;
+      }
+  
+      this->vectorized_axis_pos.push_back(pos - this->axis.begin());
+    }
+    return ASCCOMMON_SUC;
+  }
 };
 
-std::string PositionValue(ascir::Position position);
+Status PositionValue(ascir::Position position, std::string &result);
 
 class MergeScope {
  public:
@@ -147,7 +160,7 @@ class TQue : public Variable {
 
   Variable buf;
 
-  TQue(ascir::QueId id, ascir::Position position);
+  TQue(ascir::QueId id, ascir::Position position, std::string &position_name);
   std::string AllocBuf(const bool with_define=true) const;
   std::string EnqueBuf() const;
   std::string DequeBuf(const bool is_unit_first) const;
@@ -165,7 +178,7 @@ class TBuf : public Variable {
 
   Variable buf;
 
-  TBuf(ascir::BufId id, const ascir::Position position);
+  TBuf(ascir::BufId id, const ascir::Position position, std::string &position_name);
   std::string AllocBuf() const;
 };
 
@@ -182,7 +195,7 @@ class Tiler : public Code {
 
   // parse
   void AddSizeVar(ascir::SizeVar size);
-  void AddAxis(const ascir::Axis &axis);
+  Status AddAxis(const ascir::Axis &axis);
   const bool IsFrom(ascir::AxisId src, ascir::AxisId dst) const;
 
   // generate
@@ -191,8 +204,8 @@ class Tiler : public Code {
   std::string ActualSize(const ascir::SizeExpr& size, bool using_int_tiling_data=false) const;
   std::string Offset(const std::vector<ascir::AxisId> &current_axis, const std::vector<ascir::AxisId> &axis,
                      const std::vector<ascir::SizeExpr> &strides) const;
-  std::string BlkNum(ge::DataType dtype, const ascir::SizeExpr& size) const;
-  std::string BlkNumDiff(ge::DataType dtype, const ascir::SizeExpr& size_a, const ascir::SizeExpr& size_b) const;
+  Status BlkNum(ge::DataType dtype, const ascir::SizeExpr& size, std::string &result) const;
+  Status BlkNumDiff(ge::DataType dtype, const ascir::SizeExpr& size_a, const ascir::SizeExpr& size_b, std::string &result) const;
   std::string TensorVectorizedOffset(const std::vector<ascir::AxisId> &current_axis, const Tensor &tensor) const;
   std::string TensorVectorizedSize(const Tensor &tensor) const;
   std::string TensorActualSize(const Tensor &tensor) const;
@@ -209,7 +222,7 @@ class Tiler : public Code {
    */
   std::string BlockOutterAxisDefine();
 
-  std::string LoopSizeCal() const;
+  Status LoopSizeCal(std::string &result) const;
 
   /* 尾块生成处理 */
   std::string GenAxisSizeNew(const ascir::AxisId id) const;
@@ -231,26 +244,26 @@ class TPipe : public Variable {
   map<ascir::BufId, TBuf> bufs;
 
   TPipe(const std::string &name, const Tiler &tiler);
-  Tensor& AddTensor(const Tensor &tensor);
-  Tensor& AddTensor(const ascir::TensorAttr &tensor, const std::string& name = "");
-  Tensor& AddTensor(const ascir::TensorAttr &tensor, const float const_value, const std::string& name = "");
-  Tensor& AddTensor(const ascir::TensorAttr &tensor, const ascir::SizeExpr& const_value, const std::string& name = "");
+  Status AddTensor(const Tensor &tensor);
+  Status AddTensor(const ascir::TensorAttr &tensor_attr, const std::string& name = "");
+  Status AddTensor(const ascir::TensorAttr &tensor_attr, const float const_value, const std::string& name = "");
+  Status AddTensor(const ascir::TensorAttr &tensor_attr, const ascir::SizeExpr& const_value, const std::string& name = "");
 
   const TQue &GetQue(const ascir::QueId id) const;
   const TBuf &GetBuf(const ascir::BufId id) const;
   const Tensor &GetTensor(const ascir::TensorId id) const;
 
-  std::string InitTQueBuffers(const TQue &que) const;
-  std::string InitTBufBuffer(const TBuf &buf) const;
+  Status InitTQueBuffers(const TQue &que, std::string &result) const;
+  Status InitTBufBuffer(const TBuf &buf, std::string &result) const;
 
-  std::string TensorAlloc(const Tensor& tensor) const;
+  Status TensorAlloc(const Tensor& tensor, std::string &result) const;
   std::string TensorSizeCalc() const;
   std::string TensorActualSizeCalc(const ascir::TensorId id) const;
-  std::string MergeScopeSizeCalc() const;
-  std::string LocalTBufAlloc() const;
+  Status MergeScopeSizeCalc(std::string &result) const;
+  Status LocalTBufAlloc(std::string &result) const;
   std::string TmpBufAlloc() const;
-  std::string LocalTQueAlloc() const;
-  std::string LocalTensorQueBufAlloc() const;
+  Status LocalTQueAlloc(std::string &result) const;
+  Status LocalTensorQueBufAlloc(std::string &result) const;
   std::string SyncMte3ToMte2(const Tensor in_tensor) const;
 };
 
@@ -282,10 +295,10 @@ struct ApiCall {
   std::vector<ApiTensor> outputs;
 
   explicit ApiCall(const ascir::NodeView &node);
-  virtual std::string Generate(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis) const;
+  virtual Status Generate(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis, std::string &result) const;
 
   void WaitInputs(const TPipe& tpipe, std::stringstream& ss) const;
-  void AllocOutputs(const TPipe& tpipe, std::stringstream& ss) const;
+  Status AllocOutputs(const TPipe& tpipe, std::stringstream& ss) const;
   void SyncOutputs(const TPipe& tpipe, std::stringstream& ss) const;
   void FreeInputs(const TPipe& tpipe, std::stringstream& ss) const;
   void FreeUnusedOutputs(const TPipe &tpipe, std::stringstream &ss) const;
@@ -302,22 +315,22 @@ struct Loop {
   void AddCall(ApiCall *call);
 
   /* 将会通过new 申请内存，需要通过Destruct释放 */
-  void ConstructFromNodes(ascir::NodeViewVisitorConst nodes);
+  Status ConstructFromNodes(ascir::NodeViewVisitorConst nodes);
   void Destruct();
 
   std::string Generate(const Tiler& tiler, const TPipe& tpipe) const;
 
  private:
   void GenerateLoop(const Tiler& tiler, const TPipe& tpipe, std::vector<ascir::AxisId>& current_axis, std::stringstream& ss) const;
-  void GenerateBody(const Tiler& tiler, const TPipe& tpipe, std::vector<ascir::AxisId>& current_axis, std::stringstream& ss) const;
+  Status GenerateBody(const Tiler& tiler, const TPipe& tpipe, std::vector<ascir::AxisId>& current_axis, std::stringstream& ss) const;
 };
 
 class KernelUtils {
  public:
   static std::string Max();
   static std::string Sum();
-  static std::string BlkNum(ge::DataType dtype);
-  static std::string BlkAlign(ge::DataType dtype = ge::DT_UINT8);
+  static Status BlkNum(ge::DataType dtype, std::string &result);
+  static Status BlkAlign(ge::DataType dtype, std::string &result);
   static std::string SizeAlign();
 };
 
@@ -341,15 +354,15 @@ class Kernel {
   Kernel(const std::string& name);
   ~Kernel();
 
-  static Kernel ParseGraph(const ascir::ImplGraph &graph);
-  std::string Generate(const std::string &impl_graph_name);
+  static Status ParseGraph(const ascir::ImplGraph &graph, Kernel &kernel);
+  Status Generate(const std::string &impl_graph_name, std::string &result);
 
   static std::string IncludeAndDefines(const std::string &graph_name);
   std::string TilingKeyFuncDeclare(const std::string &impl_graph_name) const;
   std::string GenKernelFuncByTilingKey(const std::vector<ascir::ImplGraph>& impl_graphs) const;
   std::string KernelFunctionDeclare() const;
-  std::string GlobalTensorInit() const;
-  std::string LocalTensorQueBufAlloc() const;
+  Status GlobalTensorInit(std::string &result) const;
+  Status LocalTensorQueBufAlloc(std::string &result) const;
   std::string TmpBufAlloc() const;
 };
 }

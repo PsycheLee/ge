@@ -18,6 +18,7 @@ extern "C" {
 
 #define ASCGEN_MODULE_NAME static_cast<int32_t>(GE)
 
+using Status = uint32_t;
 constexpr std::int32_t ASCCOMMON_SUC = 0;
 constexpr std::int32_t ASCCOMMON_ERR = 1;
 
