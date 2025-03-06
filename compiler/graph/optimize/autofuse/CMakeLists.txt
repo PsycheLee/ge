@@ -140,7 +140,7 @@ target_link_libraries(autofuse_backend
 
 # #########################以下内容是合并生成一个后端的so################################
 set(TARGET_LIST_FOR_MERGE
-    autofuse_backend
+    ascir
     ascir_builtin_ops
     att
     codegen
@@ -216,3 +216,9 @@ target_compile_options(aihac_codegen PRIVATE
         #-Werror
         -O2
         )
+
+install(TARGETS aihac_codegen pyautofuse
+        LIBRARY DESTINATION lib OPTIONAL
+        ARCHIVE DESTINATION lib OPTIONAL
+        RUNTIME DESTINATION bin OPTIONAL
+)
