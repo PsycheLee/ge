@@ -44,7 +44,7 @@ bool ShouldChangeDataType(const NodePtr &node, const NodePtr &peer_in_node, Data
   return (output_dtype == DT_FLOAT16 || output_dtype == DT_BF16);
 }
 
-Status CastNodeProc(const ComputeGraphPtr &asc_graph, const NodePtr &node) {
+Status CastNodeProc(const AscGraph &asc_graph, const NodePtr &node) {
   // 获取前驱节点
   NodePtr peer_out_node;
   GE_ASSERT_SUCCESS(asc_adapt::GetPeerOutNode(node, peer_out_node, 0));
@@ -88,14 +88,14 @@ Status CastNodeProc(const ComputeGraphPtr &asc_graph, const NodePtr &node) {
   return SUCCESS;
 }
 
-Status IsNeedInsertCastBeforeStore(const ComputeGraphPtr &asc_graph, const NodePtr &store_node, bool &need_insert) {
+Status IsNeedInsertCastBeforeStore(const AscGraph &asc_graph, const NodePtr &store_node, bool &need_insert) {
   // 获取前驱节点
   NodePtr peer_out_node;
   GE_ASSERT_SUCCESS(asc_adapt::GetPeerOutNode(store_node, peer_out_node, 0));
 
   if (peer_out_node->GetType() == "Cast") {
     GELOGI("node %s %s in graph %s, has cast infront of it, does not need to insert cast", 
-        store_node->GetNamePtr(), store_node->GetTypePtr(), asc_graph->GetName().c_str());
+        store_node->GetNamePtr(), store_node->GetTypePtr(), asc_graph.GetName().c_str());
     need_insert = false;
     return SUCCESS;
   }
@@ -106,6 +106,7 @@ Status IsNeedInsertCastBeforeStore(const ComputeGraphPtr &asc_graph, const NodeP
   GeTensorDescPtr store_output_tensor_desc;
   GE_ASSERT_SUCCESS(asc_adapt::GetOutputTensorDesc(store_node, store_output_tensor_desc));
 
+  // store前序节点datatype不是float（非被改为float 或者 非本身是float），不需要插cast
   if ((peer_output_tensor_desc->GetDataType() != DT_FLOAT)) {
     GELOGI("node %s %s dtype is %s, it has node %s %s dtype is %s infront of it in graph %s, "
         "does not need to insert cast", 
@@ -118,7 +119,8 @@ Status IsNeedInsertCastBeforeStore(const ComputeGraphPtr &asc_graph, const NodeP
     return SUCCESS;
   }
 
-  if ((store_output_tensor_desc->GetDataType() == DT_FLOAT)) {
+  // store跟前序节点datatype一样，不需要插cast
+  if ((store_output_tensor_desc->GetDataType() == peer_output_tensor_desc->GetDataType())) {
     GELOGI("node %s %s dtype is %s in graph %s, does not need to insert cast", 
         store_node->GetNamePtr(), store_node->GetTypePtr(),
         TypeUtils::DataTypeToSerialString(store_output_tensor_desc->GetDataType()).c_str(),
@@ -133,25 +135,31 @@ Status IsNeedInsertCastBeforeStore(const ComputeGraphPtr &asc_graph, const NodeP
   return SUCCESS;
 }
 
-NodePtr CreateCastNode(const ComputeGraphPtr &asc_graph, const NodePtr &node) {
-  OpDescBuilder op_desc_builder("Cast_" + node->GetName() + "_" +
+NodePtr CreateCastNode(AscGraph &asc_graph, const NodePtr &node) {
+  OpDescBuilder cast_op_desc_builder("Cast_" + node->GetName() + "_" +
       std::to_string(AutofuseUtils::GenUniqueNumber()), "Cast");
-  op_desc_builder.AddInput("x");
-  op_desc_builder.AddOutput("y");
-  return asc_graph->AddNode(op_desc_builder.Build());
+  cast_op_desc_builder.AddInput("x");
+  cast_op_desc_builder.AddOutput("y");
+  auto cast_op_desc = cast_op_desc_builder.Build();
+  GE_ASSERT_NOTNULL(cast_op_desc);
+  cast_op_desc->AppendIrInput("x", ge::kIrInputRequired);
+  cast_op_desc->AppendIrOutput("y", ge::kIrOutputRequired);
+  auto op = std::make_shared<Operator>(OpDescUtils::CreateOperatorFromOpDesc(cast_op_desc));
+  GE_ASSERT_NOTNULL(op);
+  return asc_graph.AddNode(*op);
 }
 
-Status ConstructAndInsertCastNode(const ComputeGraphPtr &asc_graph, const NodePtr &store_node, NodePtr &c_node) {
+Status ConstructAndInsertCastNode(AscGraph &asc_graph, const NodePtr &store_node, NodePtr &c_node) {
   c_node = CreateCastNode(asc_graph, store_node);
   GE_ASSERT_NOTNULL(c_node);
-  GE_ASSERT_SUCCESS(c_node->SetOwnerComputeGraph(asc_graph));
+  GE_ASSERT_SUCCESS(c_node->SetOwnerComputeGraph(AscGraphUtils::GetComputeGraph(asc_graph)));
   const auto store_in_anchor = store_node->GetInDataAnchor(0);
   const auto &store_peer_anchor = store_in_anchor->GetPeerOutAnchor();
   GE_ASSERT_GRAPH_SUCCESS(GraphUtils::InsertNodeBetweenDataAnchors(store_peer_anchor, store_in_anchor, c_node));
   return SUCCESS;
 }
 
-Status UpdateSchedInfo(const ComputeGraphPtr &asc_graph, const NodePtr &c_node, const NodePtr &store_node) {
+Status UpdateNodeInfo(const AscGraph &asc_graph, const NodePtr &c_node, const NodePtr &store_node) {
   const auto c_node_attr = c_node->GetOpDesc()->GetOrCreateAttrsGroup<AscNodeAttr>();
   GE_ASSERT_NOTNULL(c_node_attr);
 
@@ -165,7 +173,7 @@ Status UpdateSchedInfo(const ComputeGraphPtr &asc_graph, const NodePtr &c_node, 
   GELOGI("cast node %s %s sched axis %s topo id %ld in graph %s.",
       c_node->GetName().c_str(), c_node->GetType().c_str(),
       AutofuseUtils::VectorToStr(c_node_attr->sched.axis).c_str(), c_node->GetOpDesc()->GetId(),
-      asc_graph->GetName().c_str());
+      asc_graph.GetName().c_str());
 
   return SUCCESS;
 }
@@ -183,38 +191,24 @@ Status UpdateCastNodeTensorInfo(const NodePtr &c_node, const NodePtr &node) {
   const auto c_o_attr = c_output_tensor_desc->GetOrCreateAttrsGroup<AscTensorAttr>();
   GE_ASSERT_NOTNULL(c_o_attr);
 
-  const auto output_attr = output_tensor_desc->GetOrCreateAttrsGroup<AscTensorAttr>();
+  const auto output_attr = output_tensor_desc->GetAttrsGroup<AscTensorAttr>();
   GE_ASSERT_NOTNULL(output_attr);
   c_output_tensor_desc->SetDataType(node->GetType() == "Store" ? output_tensor_desc->GetDataType() : DT_FLOAT);
   c_o_attr->axis = output_attr->axis;
   c_o_attr->repeats = output_attr->repeats;
   c_o_attr->strides = output_attr->strides;
 
-  const auto c_input_tensor_desc = c_opdesc->MutableInputDesc(0);
-  const auto c_i_attr = c_input_tensor_desc->GetOrCreateAttrsGroup<AscTensorAttr>();
-  GE_ASSERT_NOTNULL(c_i_attr);
-
-  c_input_tensor_desc->SetDataType(node->GetType() == "Store" ? DT_FLOAT : output_tensor_desc->GetDataType());
-  c_i_attr->axis = output_attr->axis;
-  c_i_attr->repeats = output_attr->repeats;
-  c_i_attr->strides = output_attr->strides;
-
-  GELOGI("Add cast node %s %s, out tensor dtype:%s, axis:%s, repeats:%s, stride:%s, input tensor dtype:%s, axis:%s, "
-      "repeats:%s, stride:%s.",
+  GELOGI("Add cast node %s %s, out tensor dtype:%s, axis:%s, repeats:%s, stride:%s.",
       c_node->GetName().c_str(),
       c_node->GetType().c_str(),
       TypeUtils::DataTypeToSerialString(c_output_tensor_desc->GetDataType()).c_str(),
       AutofuseUtils::VectorToStr(c_o_attr->axis).c_str(),
       AutofuseUtils::VectorToStr(c_o_attr->repeats).c_str(),
-      AutofuseUtils::VectorToStr(c_o_attr->strides).c_str(),
-      TypeUtils::DataTypeToSerialString(c_input_tensor_desc->GetDataType()).c_str(),
-      AutofuseUtils::VectorToStr(c_i_attr->axis).c_str(),
-      AutofuseUtils::VectorToStr(c_i_attr->repeats).c_str(),
-      AutofuseUtils::VectorToStr(c_i_attr->strides).c_str());
+      AutofuseUtils::VectorToStr(c_o_attr->strides).c_str());
   return SUCCESS;
 }
 
-Status InsertCastToDecreasePrecision(const ComputeGraphPtr &asc_graph, const NodePtr &store_node) {
+Status InsertCastToDecreasePrecision(AscGraph &asc_graph, const NodePtr &store_node) {
   bool need_insert = false;
   GE_ASSERT_SUCCESS(IsNeedInsertCastBeforeStore(asc_graph, store_node, need_insert));
   if (!need_insert) {
@@ -225,19 +219,17 @@ Status InsertCastToDecreasePrecision(const ComputeGraphPtr &asc_graph, const Nod
   NodePtr c_node = nullptr;
   GE_ASSERT_SUCCESS(ConstructAndInsertCastNode(asc_graph, store_node, c_node));
   GE_ASSERT_SUCCESS(UpdateCastNodeTensorInfo(c_node, store_node));
-  GE_ASSERT_SUCCESS(UpdateSchedInfo(asc_graph, c_node, store_node));
+  GE_ASSERT_SUCCESS(UpdateNodeInfo(asc_graph, c_node, store_node));
   return SUCCESS;
 }
 
 Status InsertNodeAfterLoadNode(const NodePtr &load_node, const NodePtr &node) {
-  const auto load_out_anchor = load_node->GetOutDataAnchor(0);
-  for (const auto &load_peer_anchor : load_out_anchor->GetPeerInDataAnchors()) {
-      GE_ASSERT_GRAPH_SUCCESS(GraphUtils::InsertNodeBetweenDataAnchors(load_out_anchor, load_peer_anchor, node));
-  }
+  GE_ASSERT_GRAPH_SUCCESS(GraphUtils::ReplaceNodeDataAnchors(node, load_node, {}, {0}));
+  GE_ASSERT_GRAPH_SUCCESS(GraphUtils::AddEdge(load_node->GetOutDataAnchor(0), node->GetInDataAnchor(0)));
   return SUCCESS;
 }
 
-Status UpdateNodeSchedInfo(const NodePtr &c_node, const NodePtr &load_node) {
+Status UpdateCastNodeInfo(const NodePtr &c_node, const NodePtr &load_node) {
   const auto c_opdesc = c_node->GetOpDesc();
   GE_ASSERT_NOTNULL(c_opdesc);
   const auto c_node_attr = c_opdesc->GetOrCreateAttrsGroup<AscNodeAttr>();
@@ -252,19 +244,20 @@ Status UpdateNodeSchedInfo(const NodePtr &c_node, const NodePtr &load_node) {
   return SUCCESS;
 }
 
-Status InsertCastToIncreasePrecision(const ComputeGraphPtr &asc_graph, const NodePtr &load_node,
+Status InsertCastToIncreasePrecision(AscGraph &asc_graph, const NodePtr &load_node,
                                     bool is_need_insert_cast) {
   if (!is_need_insert_cast) {
-      GELOGI("Node %s %s in graph %s has cast after it, or it is not DT_FLOAT16 or DT_BF16, it doesn't need to insert cast",
-          load_node->GetName(), load_node->GetName(), asc_graph->GetName().c_str());
-      return SUCCESS;
+    GELOGI("Node %s %s in graph %s has cast after it, or it is not DT_FLOAT16 or DT_BF16,"
+        "it doesn't need to insert cast",
+        load_node->GetName().c_str(), load_node->GetName().c_str(), asc_graph.GetName().c_str());
+    return SUCCESS;
   }
 
   GE_ASSERT_SUCCESS(asc_adapt::UpdateTopoId(asc_graph, load_node, 1));
   auto c_node = CreateCastNode(asc_graph, load_node);
   GE_ASSERT_SUCCESS(InsertNodeAfterLoadNode(load_node, c_node));
   GE_ASSERT_SUCCESS(UpdateCastNodeTensorInfo(c_node, load_node));
-  GE_ASSERT_SUCCESS(UpdateNodeSchedInfo(c_node, load_node));
+  GE_ASSERT_SUCCESS(UpdateCastNodeInfo(c_node, load_node));
   return SUCCESS;
 }
 
@@ -273,7 +266,7 @@ Status IsNeedInsertCastAfterLoad(const NodePtr &node, bool &is_need_insert_cast)
   GE_ASSERT_NOTNULL(node_opdesc);
   const auto output_tensor_desc = node_opdesc->MutableOutputDesc(0);
   GE_ASSERT_NOTNULL(output_tensor_desc);
-  const auto attr = output_tensor_desc->GetOrCreateAttrsGroup<AscTensorAttr>();
+  const auto attr = output_tensor_desc->GetAttrsGroup<AscTensorAttr>();
   GE_ASSERT_NOTNULL(attr);
   const auto out_anchor = node->GetOutDataAnchor(0);
   GE_ASSERT_NOTNULL(out_anchor);
@@ -294,22 +287,21 @@ Status IsNeedInsertCastAfterLoad(const NodePtr &node, bool &is_need_insert_cast)
   return SUCCESS;
 }
 
-Status ImprovePrecision(const ComputeGraphPtr &asc_graph) {
-  GE_ASSERT_NOTNULL(asc_graph);
+Status ImprovePrecision(AscGraph &asc_graph) {
   std::unordered_map<std::string, std::vector<NodePtr>> type_to_nodes;
-  for (const auto &node : asc_graph->GetDirectNode()) {
+  for (const auto &node : AscGraphUtils::GetComputeGraph(asc_graph)->GetDirectNode()) {
+    auto node_type = node->GetType();
+    // Data和Output不需要升精度处理
+    if (node_type == "Data" || node_type == "Output") {
+      continue;
+    }
     // 获取当前节点的输出描述符
     GeTensorDescPtr output_tensor_desc;
     GE_ASSERT_SUCCESS(asc_adapt::GetOutputTensorDesc(node, output_tensor_desc));
 
     GELOGI("To find node to change precision, current node(%s), type:%s, dtype:%s in graph %s.",
         node->GetName().c_str(), node->GetType().c_str(),
-        TypeUtils::DataTypeToSerialString(output_tensor_desc->GetDataType()).c_str(), asc_graph->GetName().c_str());
-    auto node_type = node->GetType();
-    // Data和Output不需要升精度处理
-    if (node_type == "Data" || node_type == "Output") {
-      continue;
-    }
+        TypeUtils::DataTypeToSerialString(output_tensor_desc->GetDataType()).c_str(), asc_graph.GetName().c_str());
     auto it = kTypeToGroup.find(node_type);
     const std::string &group_name = (it != kTypeToGroup.end()) ? it->second : "Other";
     type_to_nodes[group_name].push_back(node);

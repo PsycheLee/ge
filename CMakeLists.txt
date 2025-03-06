@@ -135,6 +135,7 @@ if (BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC)
 
     set(METADEF_DIR ${AIR_CODE_DIR}/base/ascgen-dev/base/metadef)
     set(PARSER_DIR ${AIR_CODE_DIR}/parser)
+    set(ASCGEN_DIR ${AIR_CODE_DIR}/base/ascgen-dev)
 
     include(cmake/intf_pub_linux.cmake)
     include(cmake/test_utils.cmake)
@@ -143,6 +144,8 @@ else ()
     set(PARSER_DIR ${TOP_DIR}/parser)
     set(METADEF_DIR ${TOP_DIR}/metadef)
     set(OP_PROTO_DIR ${TOP_DIR}/asl/ops/cann/ops/built-in/op_proto/inc)
+    set(ASCGEN_DIR ${TOP_DIR}/asl/devtools/ascgen)
+
 endif ()
 include(cmake/python_depends.cmake)
 include(${METADEF_DIR}/cmake/common_funcs.cmake)
@@ -320,7 +323,7 @@ else ()
                                         optimizer_priority.pbtxt
                                         ge_runner
                                         ge_compiler
-                                        autofusion
+                                        aihac_autofusion
                                         fwk_atc.bin
                                         atc_atc.bin
                                         ge_executor_shared
@@ -342,7 +345,7 @@ if (NOT BUILD_OPEN_PROJECT)
     # blue zone for ge
     if (ENABLE_OPEN_SRC)
         install(TARGETS gert ge_common ge_common_base ge_executor_shared davinci_executor hybrid_executor ge_runner
-                ge_compiler autofusion slice air_headers _caffe_parser fmk_onnx_parser fmk_parser parser_common
+                ge_compiler aihac_autofusion slice air_headers _caffe_parser fmk_onnx_parser fmk_parser parser_common
                 EXPORT air-targets
                 LIBRARY DESTINATION ${INSTALL_LIBRARY_DIR} OPTIONAL COMPONENT opensdk
                 ARCHIVE DESTINATION ${INSTALL_LIBRARY_DIR} OPTIONAL COMPONENT opensdk
@@ -351,7 +354,7 @@ if (NOT BUILD_OPEN_PROJECT)
     # yellow zone for ge/fe/others
     else ()
         install(TARGETS gert ge_common ge_common_base ge_executor_shared davinci_executor hybrid_executor ge_runner
-                ge_compiler autofusion aicore_utils slice air_headers
+                ge_compiler aihac_autofusion aicore_utils slice air_headers
                 # 黄区某些没有下载parser目录
                 # _caffe_parser fmk_onnx_parser fmk_parser parser_common
                 EXPORT air-targets
@@ -464,7 +467,7 @@ if (BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC)
                         hybrid_executor
                         atc_atc.bin
                         ge_compiler
-                        autofusion
+                        aihac_autofusion
                         ge_runner
                         slice
             LIBRARY DESTINATION ${ARCH_LINX_PATH}/lib64 OPTIONAL COMPONENT packages EXCLUDE_FROM_ALL

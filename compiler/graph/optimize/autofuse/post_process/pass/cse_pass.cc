@@ -121,7 +121,7 @@ Status CollectCandidate(const NodePtr &node, const std::unordered_map<NodePtr, s
   return GRAPH_SUCCESS;
 }
 
-Status CandidateNodesElimination(const ComputeGraphPtr &graph, std::unordered_map<NodePtr, size_t> nodes_2_topo_idx,
+Status CandidateNodesElimination(const AscGraph &graph, std::unordered_map<NodePtr, size_t> nodes_2_topo_idx,
     CandidateNodes &candidate_nodes) {
   std::unordered_map<std::string, NodePtr> keys_to_node;
   bool has_removed_node = false;
@@ -156,9 +156,10 @@ Status CandidateNodesElimination(const ComputeGraphPtr &graph, std::unordered_ma
         iter->second->GetName().c_str(), iter->second->GetType().c_str());
 
     NodeUtils::UnlinkAll(*node);
-    GE_ASSERT_TRUE(GraphUtils::RemoveNodeWithoutRelink(graph, node) == GRAPH_SUCCESS,
+    GE_ASSERT_TRUE(GraphUtils::RemoveNodeWithoutRelink(AscGraphUtils::GetComputeGraph(graph),
+        node) == GRAPH_SUCCESS,
         "Remove node:%s(%s) without relink in graph:%s failed",
-        node->GetName().c_str(), node->GetType().c_str(), graph->GetName().c_str());
+        node->GetName().c_str(), node->GetType().c_str(), graph.GetName().c_str());
 
     has_removed_node = true;
     GELOGI("Remove node %s by the CSE process, replace it with node %s",
@@ -166,16 +167,15 @@ Status CandidateNodesElimination(const ComputeGraphPtr &graph, std::unordered_ma
     GE_ASSERT_SUCCESS(CollectCandidate(iter->second, nodes_2_topo_idx, candidate_nodes));
   }
   if (has_removed_node) {
-    GELOGI("CSE Pass changed graph %s", graph->GetName().c_str());
+    GELOGI("CSE Pass changed graph %s", graph.GetName().c_str());
   }
   return SUCCESS;
 }
 
-Status SubgraphCommonSubexpressionElimination(const ComputeGraphPtr &graph) {
-  GE_CHECK_NOTNULL(graph);
+Status SubgraphCommonSubexpressionElimination(AscGraph &graph) {
   // here mark nodes to its topo idx, to make sure CSE optimize follow origin node seq
   std::unordered_map<NodePtr, size_t> nodes_2_topo_idx;
-  for (const auto &node : graph->GetDirectNode()) {
+  for (const auto &node : AscGraphUtils::GetComputeGraph(graph)->GetDirectNode()) {
     const auto op_desc = node->GetOpDesc();
     GE_ASSERT_NOTNULL(op_desc);
     nodes_2_topo_idx.emplace(node, op_desc->GetId());
@@ -183,7 +183,7 @@ Status SubgraphCommonSubexpressionElimination(const ComputeGraphPtr &graph) {
 
   // collect node may match CSE
   CandidateNodes candidate_nodes;
-  for (const auto &node : graph->GetDirectNode()) {
+  for (const auto &node : AscGraphUtils::GetComputeGraph(graph)->GetDirectNode()) {
     GE_ASSERT_SUCCESS(CollectCandidate(node, nodes_2_topo_idx, candidate_nodes));
   }
 
@@ -203,7 +203,7 @@ Status CsePass::Run(const ComputeGraphPtr &graph) const {
   GE_TIMESTAMP_START(CommonSubexpressionElimination);
   GE_ASSERT_SUCCESS(CommonSubexpressionElimination(graph));
   GE_TIMESTAMP_EVENT_END(CommonSubexpressionElimination, "autofusing in RunCsePass stage");
-  GELOGI("Graph %s CSE pass.", graph->GetName().c_str());
+  GELOGI("Graph %s completed CSE optimization successfully.", graph->GetName().c_str());
   return SUCCESS;
 }
 }  // namespace ge

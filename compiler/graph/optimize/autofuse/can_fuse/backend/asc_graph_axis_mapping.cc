@@ -215,6 +215,7 @@ Status NodeFuseInfo::UpdateNodeFuseInfo(const NodePtr &node1, const NodePtr &nod
   GE_ASSERT_SUCCESS(GetSubgraphLinkIndex(node2, node1, node1_to_node2_link_map_));
   // 融合的两个节点如果垂直融合，一定是node1是前序，node2是后续
   GE_ASSERT_TRUE(node1_to_node2_link_map_.empty());
+  Clear();
   GE_ASSERT_SUCCESS(GetSubgraphLinkIndex(node1, node2, node1_to_node2_link_map_));
   // 垂直融合场景，node1是前序节点
   node1_in_data_size_ = node1->GetAllInDataAnchorsSize();
@@ -764,18 +765,11 @@ Status AscGraphAxisMapping::FlushAscSubGraphAxisInfo(const ComputeGraphPtr &grap
     GE_ASSERT_NOTNULL(asc_node);
     auto asc_node_op_desc = asc_node->GetOpDesc();
     GE_ASSERT_NOTNULL(asc_node_op_desc);
-    // todo,临时规避，acsgraph需要定位
-    AscNodeAttr *asc_node_attr;
-    if (asc_node_op_desc->GetType() == "Data") {
-      asc_node_attr = asc_node_op_desc->GetAttrsGroup<AscDataNodeAttr>();
-    } else {
-      asc_node_attr = asc_node_op_desc->GetAttrsGroup<AscNodeAttr>();
-    }
+    AscNodeAttr *asc_node_attr = asc_node_op_desc->GetAttrsGroup<AscNodeAttr>();
     GE_ASSERT_NOTNULL(asc_node_attr);
-    // todo,临时规避，acsgraph需要定位
-    // if (BackendUtils::ConvertAxis(node_map, asc_node_attr->sched.axis, need_flash) != SUCCESS) {
-    //   return FAILED;
-    // }
+    if (BackendUtils::ConvertAxis(node_map, asc_node_attr->sched.axis, need_flash) != SUCCESS) {
+      return FAILED;
+    }
 
     for (auto &output_desc : asc_node_op_desc->GetAllOutputsDescPtr()) {
       GE_ASSERT_NOTNULL(output_desc);
