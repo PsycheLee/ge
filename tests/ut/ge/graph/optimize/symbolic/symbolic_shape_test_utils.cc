@@ -65,6 +65,7 @@ void SetUpInputsDataDependency() {
   IMPL_OP(Slice).InputsDataDependency({1, 2});
   IMPL_OP(Split).InputsDataDependency({0});
   IMPL_OP(ConcatV2D).InputsDataDependency({});
+  IMPL_OP(ConcatV2).InputsDataDependency({1});
   IMPL_OP(Range).InputsDataDependency({0, 1, 2});
   IMPL_OP(Fill).InputsDataDependency({0});
   IMPL_OP(SplitV).InputsDataDependency({1, 2});
