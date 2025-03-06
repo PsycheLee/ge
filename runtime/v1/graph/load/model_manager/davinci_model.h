@@ -871,10 +871,10 @@ class DavinciModel {
   bool IsStaticAddrFixed() const {
     return is_static_model_addr_fixed_;
   }
-  Status LoadPlatformInfos(void *&platform_infos_addr, size_t &copy_size);
+  Status LoadPlatformInfos(fe::PlatFormInfos *plat_form_info_ptr, size_t &copy_size, void *&devAddr);
   Status LoadCustPlatformInfos(void *&cust_platform_infos_addr);
   Status LaunchCustPlatformInfos() const;
-  Status LaunchPlatformInfos(void *&platform_infos_addr);
+  Status LaunchPlatformInfos(void *&platform_infos_addr, const NodePtr &node);
 
   Status PaRemapped(const uint64_t va, const uint64_t new_pa, const uint64_t len,
                     std::vector<std::pair<uint64_t, uint64_t>> &overlap_range) {
@@ -1664,8 +1664,7 @@ class DavinciModel {
   size_t fixed_fm_mem_allocations_start_id_{0U};
   size_t logical_fixed_fm_mem_allocations_size_{0U};
 
-  bool is_platform_infos_launched_{false};
-  void *platform_infos_addr_{nullptr};
+  std::map<std::string, void *> platform_infos_addr_;
   bool is_dump_to_std_enable_ = false;
   std::unordered_set<uint32_t> frozen_input_indexes_;
 

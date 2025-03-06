@@ -4197,7 +4197,6 @@ TEST_F(UtestKernelTaskInfo, tiling_sink_success) {
 
   free((void *)args[0].dev_addr);
   rtFree((void *)model.globalworkspace_overflow_addr_);
-  EXPECT_TRUE(model.is_platform_infos_launched_);
 }
 
 TEST_F(UtestKernelTaskInfo, ifa_with_tiling_sink_graph_load_and_success) {

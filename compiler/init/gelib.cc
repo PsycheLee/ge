@@ -85,26 +85,6 @@ void SetOptionNameMap(std::map<std::string, std::string> &options) {
   }
 }
 
-void parseAicoreNumOption(std::map<std::string, std::string> &options) {
-  auto it = options.find(AICORE_NUM);
-  if (it != options.end()) {
-    std::string aicore_num_option_str = it->second;
-    if (aicore_num_option_str.empty()) {
-      return;
-    }
-    if (aicore_num_option_str.find('|') == std::string::npos) {
-      GELOGW("Invalid format for ge.aicoreNum: %s. Expected format: aicore_num|vectorcore_num.", aicore_num_option_str.c_str());
-      return;
-    }
-    GELOGI("origin ge.aicoreNum in options, value: %s.", aicore_num_option_str.c_str());
-    size_t delimiter_pos = aicore_num_option_str.find('|');
-    std::string aicore_num_str = aicore_num_option_str.substr(0, delimiter_pos);
-    std::string vectorcore_num_str = aicore_num_option_str.substr(delimiter_pos + 1);
-
-    options[AICORE_NUM] = aicore_num_str;
-    options[kVectorcoreNum] = vectorcore_num_str;
-  }
-}
 }  // namespace
 static std::shared_ptr<GELib> instancePtr_ = nullptr;
 
@@ -199,7 +179,7 @@ Status GELib::InnerInitialize(std::map<std::string, std::string> &options) {
   }
 
   // parse ge.aicoreNum
-  parseAicoreNumOption(options);
+  PlatformInfoUtil::parseAicoreNumOption(options);
 
   const std::string path_base = GetModelPath();
   ErrorManager::GetInstance().SetStage(error_message::kInitialize, error_message::kSystemInit);
