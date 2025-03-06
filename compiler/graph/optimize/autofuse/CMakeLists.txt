@@ -121,15 +121,15 @@ endif ()
 
 add_subdirectory(ascendc)
 add_subdirectory(ascir)
-#add_subdirectory(att) #todo 待att 适配外层base/metadef合合一so之后再放开
 add_subdirectory(optimize)
 add_subdirectory(att)
 add_subdirectory(codegen)
 add_subdirectory(common)
 add_subdirectory(python)
 add_library(autofuse_backend SHARED autofuse.cpp)
-target_include_directories(autofuse_backend PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(autofuse_backend
+target_include_directories(autofuse_backend PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/codegen)
+if (ENABLE_OPEN_SRC)
+    target_link_libraries(autofuse_backend
         ascir
         optimize
         codegen
@@ -137,6 +137,13 @@ target_link_libraries(autofuse_backend
         ascir_register
         ascgen_log
         graph)
+else ()
+    target_link_libraries(autofuse_backend
+        ascend_protobuf
+        ascend_ir
+        ascir_register
+        graph)
+endif ()
 
 # #########################以下内容是合并生成一个后端的so################################
 set(TARGET_LIST_FOR_MERGE
@@ -146,6 +153,7 @@ set(TARGET_LIST_FOR_MERGE
     codegen
     ascgen_log
     optimize
+    ascir
 )
 
 # todo: att代码中部分通过宏控制, 根目录CMakelist需要增加定义, 后续整改
@@ -217,8 +225,9 @@ target_compile_options(aihac_codegen PRIVATE
         -O2
         )
 
-install(TARGETS aihac_codegen pyautofuse
-        LIBRARY DESTINATION lib OPTIONAL
-        ARCHIVE DESTINATION lib OPTIONAL
-        RUNTIME DESTINATION bin OPTIONAL
+install(TARGETS aihac_codegen
+    pyautofuse
+    LIBRARY DESTINATION lib OPTIONAL
+    ARCHIVE DESTINATION lib OPTIONAL
+    RUNTIME DESTINATION bin OPTIONAL
 )

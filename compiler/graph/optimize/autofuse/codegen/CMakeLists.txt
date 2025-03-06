@@ -16,12 +16,26 @@ target_include_directories(codegen PUBLIC
     ${CODE_ROOT_DIR}/common
     ${CODE_ROOT_DIR}/att
     )
-target_link_libraries(codegen PUBLIC
-    graph
-    ascir
-    ascgen_log
-#    ${CODE_ROOT_DIR}/att/build/libatt.so
-    json
-    ascendc_api_extend
-    )
 
+if (ENABLE_OPEN_SRC)
+    target_link_libraries(codegen PUBLIC
+        graph
+        ascir
+        ascgen_log
+        json
+        ascendc_api_extend
+    )
+else ()
+    target_link_libraries(codegen PUBLIC
+        $<BUILD_INTERFACE:mmpa_headers>
+        $<BUILD_INTERFACE:msprof_headers>
+        $<BUILD_INTERFACE:slog_headers>
+        mmpa
+        c_sec
+        slog
+        ascend_protobuf
+        graph
+        json
+        ascendc_api_extend
+    )
+endif ()
