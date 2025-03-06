@@ -211,10 +211,11 @@ Status HighPerfTilingCodeGenImpl::GenGetTilingForAll() {
      + (config_.with_tiling_ctx ? "gert::TilingContext *context, " : "") + "int32_t tilingCaseId) {");
   tiling_func_.AddLine("  double cur_perf;");
   tiling_func_.AddLine("  double best_pref = -1;");
+  tiling_func_.AddLine("  uint32_t cur_block_dim = 1;");
   for (const auto &graph_info : namespace_map) {
     std::string check_cond;
     std::string cal_perf;
-    std::string block_num;
+    std::vector<std::string> block_num;
     for (const auto &group_info : graph_info.second) {
       tiling_func_.AddLine("  auto &" + group_info.second.second
         + "_tiling_data = tiling_data." + group_info.second.second + "_tiling_data;");
@@ -225,13 +226,16 @@ Status HighPerfTilingCodeGenImpl::GenGetTilingForAll() {
            + "_tiling_data, " + (config_.with_tiling_ctx ? "context, " : "") + "tilingCaseId)"; 
       cal_perf += (cal_perf.size() > 0 ? " + " : "") + group_info.second.first + "::GetPerf(" + group_info.second.second + "_tiling_data)";
       cur_block = group_info.second.second + "_tiling_data.get_block_dim()";
-      block_num = block_num.size() > 0 ? ("Max(" + cur_block + ", " + block_num + ")") : cur_block;
+      block_num.emplace_back("cur_block_dim = " + (block_num.size() > 0 ? ("Max(cur_block_dim, " + cur_block + ")") : cur_block) + ";");
     }
     tiling_func_.AddLine("  if (" + check_cond + ") {"); 
     tiling_func_.AddLine("    cur_perf = " + cal_perf + ";"); 
     tiling_func_.AddLine("    if (IsEqual(best_pref, -1) || cur_perf < best_pref) {");
     tiling_func_.AddLine("      best_pref = cur_perf;");
-    tiling_func_.AddLine("      tiling_data.set_block_dim(" + block_num + ");");
+    for (const auto &code : block_num) {
+      tiling_func_.AddLine(code);
+    }
+    tiling_func_.AddLine("      tiling_data.set_block_dim(cur_block_dim);");
     tiling_func_.AddLine("      tiling_data.set_tiling_key(" + std::to_string(graph_info.first) + ");");
     tiling_func_.AddLine("    }");
     tiling_func_.AddLine("  }"); 
