@@ -20,8 +20,10 @@ from tbe.common.buildcfg import get_current_build_config
 
 
 def camel_to_snake(camel_str):
-    snake_str = re.sub(r'(?<!^)(?=[A-Z])', '_', camel_str).lower()
-    return snake_str
+    # 使用正则表达式匹配大写字母
+    s1 = re.sub('(.)([A-Z][a-z]+)', r'\1_\2', camel_str)
+    # 使用正则表达式匹配小写字母后跟大写字母的情况
+    return re.sub('([a-z0-9])([A-Z])', r'\1_\2', s1).lower()
 
 
 def get_shortsoc_compile_option(compile_option_list: list, shortsoc: str):
@@ -34,32 +36,41 @@ def get_shortsoc_compile_option(compile_option_list: list, shortsoc: str):
 
 
 def _build_args(*args, input_num, output_num):
-    # 提取输入参数
-    _origin_inputs_ = args[:input_num]
-    # 提取输出参数
-    _origin_outputs_ = args[input_num:input_num + output_num]
     _inputs_ = []
-    for arg in _origin_inputs_:
-        if arg is not None:
-            if isinstance(arg, (list, tuple)):
-                if len(arg) == 0:
-                    continue
-                _inputs_.append(arg[0])
+    _outputs_ = []
+    _origin_inputs_ = []
+    _origin_outputs_ = []
+    # 遍历args中的每个元素
+    args_list = list(*args[0])
+    for i, arg in enumerate(args_list[:(input_num + output_num)]):
+        if i < input_num:
+            msg = "Processing input " + str(i) + ":" + str(arg)
+            CommonUtility.print_compile_log("", msg, AscendCLogLevel.LOG_INFO)
+            _origin_inputs_.append(arg)
+            if arg is not None:
+                if isinstance(arg, (list, tuple)):
+                    if len(arg) == 0:
+                        continue
+                    _inputs_.append(arg[0])
+                else:
+                    _inputs_.append(arg)
             else:
                 _inputs_.append(arg)
+            _inputs_[-1]["param_name"] = "input" + str(i)
         else:
-            _inputs_.append(arg)
-    _outputs_ = []
-    for arg in _origin_outputs_:
-        if arg is not None:
-            if isinstance(arg, (list, tuple)):
-                if len(arg) == 0:
-                    continue
-                _outputs_.append(arg[0])
+            msg = "Processing output " + str(i - input_num) + ":" + str(arg)
+            CommonUtility.print_compile_log("", msg, AscendCLogLevel.LOG_INFO)
+            _origin_outputs_.append(arg)
+            if arg is not None:
+                if isinstance(arg, (list, tuple)):
+                    if len(arg) == 0:
+                        continue
+                    _outputs_.append(arg[0])
+                else:
+                    _outputs_.append(arg)
             else:
                 _outputs_.append(arg)
-        else:
-            _outputs_.append(arg)
+            _outputs_[-1]["param_name"] = "output" + str(i - input_num)
     return _origin_inputs_, _origin_outputs_, _inputs_, _outputs_
 
 
@@ -105,7 +116,6 @@ def ascbc_kernel_compile(
     input_num, 
     output_num, 
     temp_build_dir, 
-    kernel_meta_dir, 
     impl_mode
 ):
     graph_name = camel_to_snake(graph_name)
@@ -120,17 +130,20 @@ def ascbc_kernel_compile(
     CommonUtility.print_compile_log("", msg, AscendCLogLevel.LOG_INFO)
     code_channel = get_code_channel(src, kernel_name, "AscBc", _options_)
 
+    msg = f"op info inputs num:{len(_inputs_)}, origin inputs num:{len(_origin_inputs_)}, "
+    msg += f"output num:{len(_outputs_)}, origin outputs num:{len(_origin_outputs_)}"
+    CommonUtility.print_compile_log("", msg, AscendCLogLevel.LOG_INFO)
     op_info = OpInfo(kernel_name=kernel_name, op_type="AscBc", inputs=_inputs_, outputs=_outputs_,\
                 attrs=[], impl_mode=impl_mode, origin_inputs=_origin_inputs_, origin_outputs=_origin_outputs_,\
                 param_type_dynamic=False, mc2_ctx=[], param_type_list=['required'] * (input_num + output_num),\
                 init_value_list=[], output_shape_depend_on_compute=[])
     extend_option = {}
     extend_option["enable_no_tiling_func_compile"] = "enable"
-    compile_op(src, origin_func_name, op_info, _options_, code_channel, extend_option)
+    compile_op(src, origin_func_name, op_info, _options_, code_channel, '{}', extend_option)
     kernel_bin_name = kernel_name + ".o"
     kernel_json_name = kernel_name + ".json"
-    _kernel_bin_file_ = os.path.join(kernel_meta_dir, kernel_bin_name)
-    _kernel_json_file_ = os.path.join(kernel_meta_dir, kernel_json_name)
-    shutil.copy(os.path.join(temp_build_dir, kernel_bin_name), _kernel_bin_file_)
-    shutil.copy(os.path.join(temp_build_dir, kernel_json_name), _kernel_json_file_)
+    _kernel_bin_file_ = os.path.join(get_current_build_config("kernel_meta_parent_dir"), "kernel_meta",
+                                     kernel_bin_name)
+    _kernel_json_file_ = os.path.join(get_current_build_config("kernel_meta_parent_dir"), "kernel_meta",
+                                      kernel_json_name)
     return _kernel_bin_file_, _kernel_json_file_

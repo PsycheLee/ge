@@ -14,14 +14,22 @@ import os
 import subprocess
 import shutil
 import tempfile
-from ascbc_kernel_compile import ascbc_kernel_compile, camel_to_snake
+import platform
+import json
 from tbe.common.buildcfg import get_current_build_config
-from pyautofuse import Schedule, CodeGen, ascir
+from tbe.tikcpp.compile_op import CommonUtility, AscendCLogLevel
+# Python3 lib pyautofuse.so
+from .pyautofuse import Schedule, CodeGen, ascir
+from .ascbc_kernel_compile import ascbc_kernel_compile, camel_to_snake
+PYF_PATH = os.path.dirname(os.path.realpath(__file__))
+ASCEND_PATH = os.path.join(PYF_PATH, "..", "..", "..", "..", "latest")
 
 
 def generate_cmake_lists(asc_graph_name, kernel_name, host_build_dir):
     source = f"################ {kernel_name}.so ################\n"
 
+    machine = platform.machine()
+    source += f"link_directories({ASCEND_PATH}/{machine}-linux/lib64/)\n"
     source += f"add_library({kernel_name} SHARED\n"
     source += f"    {asc_graph_name}_tiling_func.cpp\n"
     source += f"    {asc_graph_name}_infershape.cpp\n"
@@ -31,9 +39,10 @@ def generate_cmake_lists(asc_graph_name, kernel_name, host_build_dir):
     source += f"target_compile_options({kernel_name} PRIVATE\n"
     source += "    -O2 -fno-common -Werror -Wextra -Wfloat-equal -fvisibility=default\n"
     source += ")\n\n"
-    source += "message(STATUS \"Using environment variable ASCEND_INSTALL_PATH: $ENV{ASCEND_INSTALL_PATH}\")\n"
+    source += f"message(STATUS \"Using environment variable ASCEND_INSTALL_PATH: {ASCEND_PATH}\")\n"
+    source += f"target_link_libraries({kernel_name} PRIVATE  c_sec)\n"
     source += f"target_include_directories({kernel_name} PRIVATE\n"
-    source += "    $ENV{ASCEND_INSTALL_PATH}/include\n"
+    source += f"    {ASCEND_PATH}/include\n"
     source += "    )\n"
 
     with open(host_build_dir + "/CMakeLists.txt", "w") as cmake_file:
@@ -64,33 +73,96 @@ def ascbc_host_compile(graph_name, kernel_name, host_build_dir):
     subprocess.run(make_command)
 
 
+def is_valid_path(path):
+    """
+    判断路径是否合法。
+    
+    :param path: 路径字符串
+    :return: 如果路径合法返回 True，否则返回 False
+    """
+    try:
+        # 尝试获取路径的绝对路径
+        os.path.abspath(path)
+        return True
+    except (TypeError, ValueError):
+        # 如果路径无效，会抛出异常
+        return False
+
+
+def check_keys_in_dict(d, keys):
+    """
+    检查字典中是否缺少指定的键。如果所有指定的键都存在，返回True,
+    
+    :param d: 字典
+    :param keys: 需要检查的键列表
+    """
+    # 检查每个键是否在字典中
+    for key in keys:
+        if key not in d:
+            return False  # 如果任何一个键不存在，直接返回false
+
+    # 如果所有键都存在
+    return True
+
+
+def modify_json_file(json_file):
+    """
+    修改json文件中的binFileName/binFileSuffix
+    """
+    with open(json_file, 'r') as f:
+        data = json.load(f)
+    kernenl_file_name = data['binFileName']
+    lib_file_name = "lib" + kernenl_file_name
+    lib_file_suffix = ".so"
+    data['binFileName'] = lib_file_name
+    data['binFileSuffix'] = lib_file_suffix
+    with open(json_file, 'w') as f:
+        json.dump(data, f, indent=4)
+
+
 def asc_codegen_compile(*args, **kwargs):
     """自动融合算子注册到tefusion的统一编译入口，编译完成后，将编译后的`so`和`json`写入`kernel meta`目录
     **args**
     * inputs：包含输入shape、dtype
     * outputs：包含输出shape、dtype
     * attrs：对于自动融合节点，不存在原型属性，因此该字段不存在
+    * kernel_name: kernel name用于生成so名称 确保在最后一个参数中
 
     **kwargs**
     * fused_graph: hint graph序列化后的字符串
     * shape_info: shape的符号化信息，存储了如`s0`是第0个输入的第2个维度信息
-    * kernel_name: kernel name用于生成so名称
     """
 
     def asc_codegen_compile_with_tmpdir(*args, temp_dir, **kwargs):
         #反序列化graph和shape_info
-        graph = ascir.utils.deserialize(type='asc_graph', obj=kwargs['fused_graph'])
-        shape_info = ascir.utils.deserialize(type='shape_info', obj=kwargs['shape_info'])
+        if not check_keys_in_dict(kwargs, ['fused_graph', 'shape_info']):
+            CommonUtility.print_compile_log("", f"fused_graph and shape_info are not exist", AscendCLogLevel.LOG_ERROR)
+            raise Exception("An error occurred autofuse compile for check kwargs")
+        graph = ascir.utils.deserialize("asc_graph", kwargs['fused_graph'])
+        debug_str = ascir.utils.debug_str(graph)
+        CommonUtility.print_compile_log("", debug_str, AscendCLogLevel.LOG_DEBUG)
+        value = kwargs.get('shape_info')
+        if isinstance(value, dict) and len(value) != 0:
+            shape_info = ascir.utils.deserialize("shape_info", value)
+        else:
+            CommonUtility.print_compile_log("", "shape info is invalid", AscendCLogLevel.LOG_WARNING)
+            shape_info = None
         
         #获取graph信息
         graph_name = camel_to_snake(graph.get_name())
         input_num = graph.get_input_num()
         output_num = graph.get_output_num()
         kernel_name = args[-1]
+        msg = f"graph_name:{graph_name}, input_num:{input_num}, output_num:{output_num}, kernel_name:{kernel_name}"
+        CommonUtility.print_compile_log("", msg, AscendCLogLevel.LOG_DEBUG)
 
         #编译device kernel文件生成.o和.json
         sched = Schedule()
         impl_graphs = sched.schedule(graph)
+        impl_debug_str = ""
+        for impl in impl_graphs:
+            impl_debug_str += ascir.utils.debug_str(impl)
+        CommonUtility.print_compile_log("", impl_debug_str, AscendCLogLevel.LOG_DEBUG)
         code_gen = CodeGen()
         tiling_data_src, op_kernel_src = code_gen.device_code_generator(graph, impl_graphs)
         kernel_build_dir = os.path.join(temp_dir, "device")
@@ -99,9 +171,12 @@ def asc_codegen_compile(*args, **kwargs):
         generate_file(kernel_build_dir, graph_name + "_op_kernel.cpp", op_kernel_src)
         kernel_file, json_file = ascbc_kernel_compile(args, graph_name=graph_name, kernel_name=kernel_name,
             input_num=input_num, output_num=output_num,
-            temp_build_dir=kernel_build_dir, kernel_meta_dir=kernel_meta_dir, impl_mode=kwargs['impl_mode'])
+            temp_build_dir=kernel_build_dir, impl_mode=kwargs.get('impl_mode'))
         
         #编译host so
+        if not check_keys_in_dict(kwargs, ['output_symbol_shape']):
+            CommonUtility.print_compile_log("", f"output_symbol_shape is not exist", AscendCLogLevel.LOG_ERROR)
+            raise Exception("An error occurred autofuse compile for check kwargs")
         tiling_func_src, infershape_src, get_kernel_src = code_gen.host_code_generator(graph, impl_graphs, shape_info,
             kwargs['output_symbol_shape'], kernel_file, json_file)
         host_build_dir = os.path.join(temp_dir, "host")
@@ -114,10 +189,34 @@ def asc_codegen_compile(*args, **kwargs):
         
         #拷贝so和json
         host_so = os.path.join(host_build_dir, f"lib{kernel_name}.so")
-        shutil.copy(host_so, kernel_meta_dir)
+        shutil.copy(host_so, os.path.join(kernel_meta_dir, "kernel_meta"))
+        modify_json_file(json_file)
+        if os.path.exists(kernel_file):
+            os.remove(kernel_file)
 
-    
-    kernel_meta_dir = os.path.join(get_current_build_config("kernel_meta_parent_dir"), "kernel_meta")
+
+    kernel_meta_dir = get_current_build_config("kernel_meta_parent_dir")
+    if not is_valid_path(kernel_meta_dir):
+        CommonUtility.print_compile_log("", f"invalid kernel meta path : `{kernel_meta_dir}' ",
+                                        AscendCLogLevel.LOG_ERROR)
+        raise Exception("An error occurred autofuse compile for check kernel_meta path")
+
+    if not os.path.exists(kernel_meta_dir):
+        CommonUtility.print_compile_log("", f"kernel meta parent dir is not exist : `{kernel_meta_dir}' ",
+                                        AscendCLogLevel.LOG_ERROR)
+        raise Exception("An error occurred autofuse compile for check kernel_meta path")
+
     kernel_name = args[-1]
-    with tempfile.TemporaryDirectory(prefix=kernel_name, dir=kernel_meta_dir) as temp_dir:
+    compile_debug = os.getenv('AUTOFUSE_COMPILE_DEBUG', '0')
+    if compile_debug == '0':
+        with tempfile.TemporaryDirectory(prefix=kernel_name, dir=kernel_meta_dir) as temp_dir:
+            msg = f"kernel name:{kernel_name}, kernel_meta_dir:{kernel_meta_dir}, tmp:{temp_dir}"
+            CommonUtility.print_compile_log("", msg, AscendCLogLevel.LOG_INFO)
+            asc_codegen_compile_with_tmpdir(*args, temp_dir=temp_dir, **kwargs)
+    else:
+        temp_dir = tempfile.mkdtemp(prefix=kernel_name, dir=kernel_meta_dir)
+        msg = f"kernel name:{kernel_name}, kernel_meta_dir:{kernel_meta_dir}, tmp:{temp_dir}"
+        CommonUtility.print_compile_log("", msg, AscendCLogLevel.LOG_INFO)
         asc_codegen_compile_with_tmpdir(*args, temp_dir=temp_dir, **kwargs)
+
+    CommonUtility.print_compile_log("", "asc_codegen_compile finish", AscendCLogLevel.LOG_INFO)
