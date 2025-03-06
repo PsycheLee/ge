@@ -22,7 +22,13 @@ namespace ge {
 class AscIrLowerer {
  public:
   graphStatus Lowering(const ComputeGraphPtr &graph);
-  graphStatus Lifting(const ComputeGraphPtr &graph);
+  graphStatus Lifting(const ComputeGraphPtr &graph) const;
+
+ private:
+  graphStatus RemoveUnusedEdges(const ComputeGraphPtr &graph);
+  graphStatus PruneUnusedNodesAfterLifting(const ge::ComputeGraphPtr &graph) const;
+  std::set<std::pair<OutDataAnchorPtr, InDataAnchorPtr>> removed_edges_;
+  std::set<NodePtr> replaced_nodes_;
 };
 }  // namespace ge
 
