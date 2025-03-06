@@ -9,30 +9,30 @@
 
 file(GLOB_RECURSE AUTO_FUSE_SRC CONFIGURE_DEPENDS "${CMAKE_CURRENT_LIST_DIR}/*.cc")
 
-add_library(autofusion SHARED ${AUTO_FUSE_SRC})
-add_dependencies(autofusion
+add_library(aihac_autofusion SHARED ${AUTO_FUSE_SRC})
+add_dependencies(aihac_autofusion
         graphengine_protos
 )
-target_include_directories(autofusion PRIVATE
+target_include_directories(aihac_autofusion PRIVATE
         ${AIR_CODE_DIR}
         ${AIR_CODE_DIR}/inc
         ${AIR_CODE_DIR}/inc/framework
         ${AIR_CODE_DIR}/compiler
+        ${ASCGEN_DIR}/inc
         ${AIR_CODE_DIR}/compiler/graph/optimize/autofuse
-        ${AIR_CODE_DIR}/base/ascgen-dev/inc
         ${CMAKE_BINARY_DIR}
         ${CMAKE_BINARY_DIR}/proto/graphengine_protos
 )
-target_compile_options(autofusion PRIVATE ${AIR_COMMON_COMPILE_OPTION})
-target_link_options(autofusion PRIVATE ${AIR_COMMON_LINK_OPTION})
-target_compile_definitions(autofusion PRIVATE
+target_compile_options(aihac_autofusion PRIVATE ${AIR_COMMON_COMPILE_OPTION})
+target_link_options(aihac_autofusion PRIVATE ${AIR_COMMON_LINK_OPTION})
+target_compile_definitions(aihac_autofusion PRIVATE
         PROTOBUF_INLINE_NOT_IN_HEADERS=0
         REUSE_MEMORY=1
         FMK_SUPPORT_DUMP
         google=ascend_private
         $<$<STREQUAL:${ENABLE_OPEN_SRC},True>:ONLY_COMPILE_OPEN_SRC>
 )
-target_link_libraries(autofusion PRIVATE
+target_link_libraries(aihac_autofusion PRIVATE
         cce_headers
         slog_headers
         mmpa_headers
@@ -43,7 +43,7 @@ target_link_libraries(autofusion PRIVATE
         ascend_ir
         symbolic_expr
         ascir_register
-        autofuse_backend
+        aihac_codegen
         $<$<NOT:$<STREQUAL:${TARGET_SYSTEM_NAME},Android>>:-lrt>
         -ldl
         slog
