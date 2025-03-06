@@ -51,7 +51,22 @@ graphStatus RealizeInputsAndLowering(const NodePtr &node) {
   return LoweringManager::Lowering(node);
 }
 
-std::string WhyRealizeByCategory(loop::KernelBox &kernel_box, const LoweringConfig &config) {
+bool IsNodeHasControlEdges(const NodePtr &node) {
+  return !node->GetOutControlNodes().empty() || !node->GetInControlNodes().empty();
+}
+
+std::string WhyRealizeByNodeCategory(const ge::NodePtr &node) {
+  if (IsNodeHasControlEdges(node)) {  // todo: 添加对控制边处理的补充设计，当前处理策略较为简单
+    return "has control edges";
+  }
+  const static std::set<std::string> kHeavyOps = {"Exp"};
+  if (kHeavyOps.count(node->GetType()) > 0U) {
+    return "is heavy op";
+  }
+  return "";
+}
+
+std::string WhyRealizeByKernelBoxCategory(loop::KernelBox &kernel_box, const LoweringConfig &config) {
   if (kernel_box.NumOps() == config.max_loop_ops) {
     return "num loop ops reach limited " + std::to_string(config.max_loop_ops);
   }
@@ -71,10 +86,6 @@ std::string WhyRealizeByCategory(loop::KernelBox &kernel_box, const LoweringConf
     }
   }
   return "";
-}
-
-bool IsNodeHasControlEdges(const NodePtr &node) {
-  return !node->GetOutControlNodes().empty() || !node->GetInControlNodes().empty();
 }
 
 std::vector<loop::KernelBox> GetRealizedKernelBoxes(const ge::NodePtr &node, const AscBackendFuseConfig &config) {
@@ -211,9 +222,13 @@ OpDescPtr BuildOpDescForKernelBox(loop::KernelBox &kernel_box, std::vector<const
   fuse_attrs->SetAscGraph(asc_graph->SharedGraph(), kernel_box.Type());
   fuse_attrs->SetOriginOutputBuffers({anchor});
   fuse_attrs->SetOriginNodes(kernel_box.GetAscendIrNodes());
+  const auto buffer_desc = loop::GetBufferDesc(anchor);
+  GE_ASSERT_NOTNULL(buffer_desc);
+  GE_ASSERT_GRAPH_SUCCESS(asc_desc->UpdateOutputDesc(0, *buffer_desc));
   const auto sym_attr = asc_desc->MutableOutputDesc(0)->GetOrCreateAttrsGroup<SymbolicDescAttr>();
   GE_ASSERT_NOTNULL(sym_attr);
-  GE_ASSERT_SUCCESS(loop::GetBufferShape(anchor, sym_attr->symbolic_tensor.MutableOriginSymbolShape().MutableDims()));
+  GE_ASSERT_GRAPH_SUCCESS(
+      loop::GetBufferShape(anchor, sym_attr->symbolic_tensor.MutableOriginSymbolShape().MutableDims()));
   ComputeGraphPtr origin_compute_graph = LoweringManager::GetFusedOriginComputeGraph(*fuse_attrs);
   GE_ASSERT_NOTNULL(origin_compute_graph, "Failed to cut fused compute graph for kernel box %s",
                     kernel_box.Name().c_str());
@@ -284,10 +299,11 @@ bool IsAnyKernelBoxOversize(std::vector<loop::KernelBox> &kernel_boxes, const Lo
 
 void RealizeKernelBoxesByCategory(const NodePtr &node, std::vector<loop::KernelBox> &kernel_boxes,
                                   const LoweringConfig &config) {
-  if (IsNodeHasControlEdges(node)) {  // todo: 添加对控制边处理的补充设计，当前处理策略较为简单
+  auto node_realize_reason = WhyRealizeByNodeCategory(node);
+  if (!node_realize_reason.empty()) {
     for (auto &kernel_box : kernel_boxes) {
-      GELOGI("Realize persistent kernel box %s because node has control edges. loop graph:\n%s",
-             kernel_box.Name().c_str(), kernel_box.Readable().c_str());
+      GELOGI("Realize persistent kernel box %s because node %s %s. loop graph:\n%s", kernel_box.Name().c_str(),
+             node->GetName().c_str(), node_realize_reason.c_str(), kernel_box.Readable().c_str());
       kernel_box.Realize();
     }
     return;
@@ -296,7 +312,7 @@ void RealizeKernelBoxesByCategory(const NodePtr &node, std::vector<loop::KernelB
     if (kernel_box.IsRealizedPersistent()) {
       continue;
     }
-    auto realize_reason = WhyRealizeByCategory(kernel_box, config);
+    auto realize_reason = WhyRealizeByKernelBoxCategory(kernel_box, config);
     if (!realize_reason.empty()) {
       GELOGI("Realize persistent kernel box %s because %s. loop graph:\n%s", kernel_box.Name().c_str(),
              realize_reason.c_str(), kernel_box.Readable().c_str());

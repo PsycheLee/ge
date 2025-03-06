@@ -45,11 +45,15 @@ std::string BufferName(const AnchorPtr &buffer) {
   return BufferName(buffer.get());
 }
 
-graphStatus GetBufferShape(const OutDataAnchor *buffer, std::vector<Expression> &dims) {
+ConstGeTensorDescPtr GetBufferDesc(const OutDataAnchor *buffer) {
   GE_WARN_ASSERT(buffer != nullptr);
   GE_WARN_ASSERT(buffer->GetOwnerNode() != nullptr);
   GE_WARN_ASSERT(buffer->GetOwnerNode()->GetOpDesc() != nullptr);
-  const auto desc = buffer->GetOwnerNode()->GetOpDesc()->GetOutputDescPtr(buffer->GetIdx());
+  return buffer->GetOwnerNode()->GetOpDesc()->GetOutputDescPtr(buffer->GetIdx());
+}
+
+graphStatus GetBufferShape(const OutDataAnchor *buffer, std::vector<Expression> &dims) {
+  const auto desc = GetBufferDesc(buffer);
   GE_WARN_ASSERT(desc != nullptr);
   const auto sym_attr = desc->GetAttrsGroup<SymbolicDescAttr>();
   if (sym_attr == nullptr) {

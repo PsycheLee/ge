@@ -204,6 +204,7 @@ std::string BufferName(const AnchorPtr &buffer);
 std::string BufferName(const Anchor *buffer);
 graphStatus GetBufferShape(const OutDataAnchorPtr &buffer, std::vector<Expression> &dims);
 graphStatus GetBufferShape(const OutDataAnchor *buffer, std::vector<Expression> &dims);
+ConstGeTensorDescPtr GetBufferDesc(const OutDataAnchor *buffer);
 void GetStrideAndOffset(const Expression &expr, const std::vector<Expression> &symbols,
                         std::vector<Expression> &strides, Expression &offset);
 std::vector<Expression> ContiguousStrides(const std::vector<Expression> &dims);
