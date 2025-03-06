@@ -3,6 +3,7 @@
 
 #include "ascir.h"
 #include "ascgen_log.h"
+#include "ascir_ops_utils.h"
 
 namespace codegen {
 class Code {
@@ -323,6 +324,28 @@ struct Loop {
  private:
   void GenerateLoop(const Tiler& tiler, const TPipe& tpipe, std::vector<ascir::AxisId>& current_axis, std::stringstream& ss) const;
   Status GenerateBody(const Tiler& tiler, const TPipe& tpipe, std::vector<ascir::AxisId>& current_axis, std::stringstream& ss) const;
+};
+
+struct DataCopyParams {
+  std::vector<ascir::SizeExpr> outer_repeats;
+  std::vector<ascir::SizeExpr> gm_strides;
+  std::vector<ascir::SizeExpr> ub_strides;
+  ascir::SizeExpr block_count = ge::ops::One;
+  ascir::SizeExpr block_len = ge::ops::One;
+  ascir::SizeExpr src_stride = ge::ops::Zero;
+  ascir::SizeExpr dst_stride = ge::ops::Zero;
+};
+
+struct AxisInfo {
+  ascir::SizeExpr prev_repeat = ge::ops::One;
+  ascir::SizeExpr prev_axis_stride = ge::ops::One;
+  ascir::SizeExpr prev_vectorized_axis_stride = ge::ops::One;
+};
+
+struct MergeInfo {
+  std::vector<ascir::SizeExpr> merge_repeats;
+  std::vector<ascir::SizeExpr> merge_gm_strides;
+  std::vector<ascir::SizeExpr> merge_ub_strides;
 };
 
 class KernelUtils {

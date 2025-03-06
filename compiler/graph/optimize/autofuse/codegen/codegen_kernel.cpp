@@ -5,7 +5,6 @@
 #include "attr_utils.h"
 #include "ascir_ops.h"
 #include "codegen_common.h"
-#include "ascir_ops_utils.h"
 #include "ascgen_log.h"
 #include "graph/ascend_ir/utils/asc_tensor_utils.h"
 #include "common/checker.h"
@@ -20,6 +19,7 @@ constexpr size_t kDoubleAxisSize = 2U;
 constexpr size_t kAxisIndex0 = 0U;
 constexpr size_t kAxisIndex1 = 1U;
 constexpr uint64_t kStrideOne = 1U;
+static constexpr uint64_t kDmaMaxLen = 2U;
 
 std::ostream& operator<<(std::ostream &os, const Code &code) {
   return os << code.Str();
@@ -1536,6 +1536,111 @@ MakeMteDataCopyStride(const Tensor &tensor) {
   return std::make_tuple(gm_info, ub_info);
 }
 
+void SetDmaParams(const std::vector<ascir::SizeExpr>& merge_repeats, const std::vector<ascir::SizeExpr>& merge_gm_strides,
+  const std::vector<ascir::SizeExpr>& merge_ub_strides, DataCopyParams &param, bool copy_in = true) {
+  if (merge_repeats.size() == 1) {
+    param.block_count = One;
+    param.block_len = merge_repeats[0];
+    param.src_stride = Zero;
+    param.dst_stride = Zero;
+  } else if (merge_repeats.size() >= kDmaMaxLen) {
+    int64_t total_len = merge_repeats.size();
+    ascir::SizeExpr src_stride = copy_in ? (merge_gm_strides[total_len - kDmaMaxLen] - merge_repeats[total_len - 1]) : Zero;
+    ascir::SizeExpr dst_stride = copy_in ? Zero : (merge_gm_strides[total_len - kDmaMaxLen] - merge_repeats[total_len - 1]);
+    param.block_count = merge_repeats[total_len - kDmaMaxLen];
+    param.block_len = merge_repeats[total_len - 1];
+    param.src_stride = src_stride;
+    param.dst_stride = dst_stride;
+
+    param.outer_repeats.assign(merge_repeats.begin(), merge_repeats.end() - kDmaMaxLen);
+    param.gm_strides.assign(merge_gm_strides.begin(), merge_gm_strides.end() - kDmaMaxLen);
+    param.ub_strides.assign(merge_ub_strides.begin(), merge_ub_strides.end() - kDmaMaxLen);
+  }
+}
+
+void UpdateCalculatedDmaStatus(const Tensor &tensor, int64_t idx, int64_t vec_cur_idx,
+    AxisInfo &axis_info, MergeInfo &merge_info) {
+  merge_info.merge_repeats.emplace_back(tensor.axis_size[idx]);
+  merge_info.merge_gm_strides.emplace_back(tensor.axis_strides[idx]);
+  merge_info.merge_ub_strides.emplace_back(tensor.vectorized_strides[vec_cur_idx]);
+  axis_info.prev_axis_stride = tensor.axis_strides[idx];
+  axis_info.prev_vectorized_axis_stride = tensor.vectorized_strides[vec_cur_idx];
+  axis_info.prev_repeat = tensor.axis_size[idx];
+}
+
+bool CalculateDmaParams(const Tensor &tensor, bool copy_in, DataCopyParams &param) {
+  if (tensor.axis.size() < tensor.vectorized_axis.size()) {
+    return false;
+  }
+  AxisInfo axis_info;
+  MergeInfo merge_info;
+
+  int64_t vec_cur_idx = tensor.vectorized_axis.size() - 1;
+  while(vec_cur_idx >= 0) {
+    for (int64_t i = static_cast<int64_t>(tensor.axis.size() - 1); i > -1; i--) {
+      if (vec_cur_idx < 0) {
+        break;
+      }
+      if (tensor.axis[i] != tensor.vectorized_axis[vec_cur_idx]) {
+        continue;
+      }
+      if (tensor.axis_strides[i] == Zero && tensor.vectorized_strides[vec_cur_idx] == Zero) {
+        vec_cur_idx--;
+        continue;
+      }
+      ascir::SizeExpr cur_axis_stride = axis_info.prev_axis_stride * axis_info.prev_repeat;
+      ascir::SizeExpr cur_vectorized_axis_stride = axis_info.prev_vectorized_axis_stride * axis_info.prev_repeat;
+      if (cur_axis_stride != tensor.axis_strides[i] ||
+        cur_vectorized_axis_stride != tensor.vectorized_strides[vec_cur_idx]) {
+        UpdateCalculatedDmaStatus(tensor, i, vec_cur_idx, axis_info, merge_info);
+        vec_cur_idx--;
+        continue;
+      }
+    
+      if (merge_info.merge_repeats.empty()) {
+        UpdateCalculatedDmaStatus(tensor, i, vec_cur_idx, axis_info, merge_info);
+        vec_cur_idx--;
+        continue;
+      }
+      ascir::SizeExpr product = tensor.axis_size[i] * merge_info.merge_repeats.back();
+      axis_info.prev_repeat = product;
+      merge_info.merge_repeats.pop_back();
+      merge_info.merge_repeats.push_back(product);
+      vec_cur_idx--;
+    }
+  }
+  std::reverse(merge_info.merge_repeats.begin(), merge_info.merge_repeats.end());
+  std::reverse(merge_info.merge_gm_strides.begin(), merge_info.merge_gm_strides.end());
+  std::reverse(merge_info.merge_ub_strides.begin(), merge_info.merge_ub_strides.end());
+  SetDmaParams(merge_info.merge_repeats, merge_info.merge_gm_strides, merge_info.merge_ub_strides, param, copy_in);
+  return true;
+}
+
+std::string DmaOffset(const TPipe &tpipe, const std::vector<ascir::SizeExpr> &strides) {
+  std::stringstream ss;
+  for (int64_t i = 0; i < strides.size(); i++) {
+    ss << "outer_for_" << i << " * " << tpipe.tiler.Size(strides[i]);
+    if (i != strides.size() - 1) {
+      ss << " + ";
+    }
+  }
+  return ss.str();
+}
+
+void CreateOuterFor(const TPipe &tpipe, const std::vector<ascir::SizeExpr> &outer_repeats, const std::stringstream &ss1,
+    std::stringstream& ss, int64_t cur_idx) {
+  if (cur_idx == outer_repeats.size()) {
+    return;
+  }
+  ss << "for( int outer_for_" <<cur_idx << " = 0; outer_for_" << cur_idx << " < "
+     << tpipe.tiler.ActualSize(outer_repeats[cur_idx]) << "; outer_for_" << cur_idx << "++) {" << std::endl;
+  CreateOuterFor(tpipe, outer_repeats, ss1, ss, cur_idx + 1);
+  if (cur_idx == outer_repeats.size() - 1) {
+    ss << ss1.str() << std::endl;
+  }
+  ss << "}" << std::endl;
+}
+
 Status LoadApiCall(const std::string &api_name, const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
                         const std::vector<std::reference_wrapper<const Tensor>> &inputs,
                         const std::vector<std::reference_wrapper<const Tensor>> &outputs, std::string &result) {
@@ -1587,39 +1692,26 @@ Status StoreApiCall(const std::string &api_name, const TPipe &tpipe,
   std::stringstream ss;
   auto gm = outputs[0].get();
   auto ub = inputs[0].get();
+  DataCopyParams param;
 
-  auto [gm_info, ub_info] = MakeMteDataCopyStride(ub);
-  if (gm_info.size() == 0) {
-    ss << "DataCopyExtend("
-       << gm << "[0], "
-       << ub << "[0], "
-       << "1);" << std::endl;
-  } else if (gm_info.size() == 1) {
-    ss << "DataCopyExtend("
-       << gm << "[" << tpipe.tiler.Offset(current_axis, gm.axis, gm.axis_strides) << "], "
-       << ub << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, ub) << "], "
-       << tpipe.tiler.ActualSize(gm_info[0].first) << ", "
-       << tpipe.tiler.ActualSize(gm_info[0].second) << ", "
-       << tpipe.tiler.ActualSize(ub_info[0].first) << ", "
-       << tpipe.tiler.ActualSize(ub_info[0].second)
-       << ");" << std::endl;
-  } else if (gm_info.size() == 2) {
-    // 非对齐 并且 跳轴场景在执行阶段判断是否支持
-    ss << "if (" << tpipe.tiler.ActualSize(gm_info[1].second) << " != "
-       << tpipe.tiler.ActualSize(ub_info[1].second) << ") {"
-       << "  ASSERT(false && \"not align and skip axis, store not support.\");  }" << std::endl;
-
-    ss << "DataCopyExtend("
-       << gm << "[" << tpipe.tiler.Offset(current_axis, gm.axis, gm.axis_strides) << "], "
-       << ub << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, ub) << "], "
-       << tpipe.tiler.ActualSize(gm_info[0].first) << ", "
-       << tpipe.tiler.ActualSize(gm_info[0].second) << ", "
-       << tpipe.tiler.ActualSize(ub_info[0].first) << ", "
-       << tpipe.tiler.ActualSize(ub_info[0].second)
-       << ");" << std::endl;
+  bool status = CalculateDmaParams(gm, false, param);
+  std::string gm_offset = tpipe.tiler.Offset(current_axis, gm.axis, gm.axis_strides);
+  std::string ub_offset = tpipe.tiler.TensorVectorizedOffset(current_axis, ub);
+  if (param.outer_repeats.size() == 0) {
+    ss << "DataCopyPadExtend(" << gm << "[" << gm_offset << "], " << ub << "[" << ub_offset << "], "
+       << tpipe.tiler.ActualSize(param.block_count) << ", " << tpipe.tiler.ActualSize(param.block_len) << ", "
+       << tpipe.tiler.ActualSize(param.src_stride) << ", " << tpipe.tiler.ActualSize(param.dst_stride) << ");"
+       << std::endl;
   } else {
-    ERROR_PRINT("Not support store api call");
-    return ASCCOMMON_ERR;
+    std::string gm_inner_offset = DmaOffset(tpipe, param.gm_strides);
+    std::string ub_inner_offset = DmaOffset(tpipe, param.ub_strides);
+    std::stringstream ss1;
+    ss1 << "DataCopyPadExtend(" << gm << "[" << gm_offset << " + " << gm_inner_offset << "], "
+       << ub << "[" << ub_offset << " + " << ub_inner_offset << "], "
+       << tpipe.tiler.ActualSize(param.block_count) << ", " << tpipe.tiler.ActualSize(param.block_len) << ", "
+       << tpipe.tiler.ActualSize(param.src_stride) << ", " << tpipe.tiler.ActualSize(param.dst_stride) << ");"
+       << std::endl;
+    CreateOuterFor(tpipe, param.outer_repeats, ss1, ss, 0);
   }
   result = ss.str();
   return ASCCOMMON_SUC;
@@ -1650,7 +1742,7 @@ Status BroadcastOneAxis(const TPipe &tpipe, const std::vector<ascir::AxisId> &cu
       // 广播轴是第一个向量化轴，后续非广播轴相同直接合并，相当于(1,B) ->(A,B)
       src0 = in.axis_size[in.vectorized_axis_pos[0]];
       dst0 = out.axis_size[out.vectorized_axis_pos[0]];
-      for (int i = 1; i < in.vectorized_axis.size(); i++) {
+      for (std::size_t i = 1; i < in.vectorized_axis.size(); i++) {
         if (in.vectorized_strides[i] == 0 && out.vectorized_strides[i] == 0) {  // in out均为补轴直接跳过
           LOG_PRINT("Waring in/out vec axis[%d] stride both zero", i);
           continue;
@@ -1685,7 +1777,7 @@ Status BroadcastOneAxis(const TPipe &tpipe, const std::vector<ascir::AxisId> &cu
       dst1 = out.axis_size[out.vectorized_axis_pos[brd_axis_idx[0]]];
       if (brd_axis_idx[0] + 1 < in.vectorized_axis.size()) {
         // 广播轴不是最后一个向量化轴
-        for (int i = brd_axis_idx[0] + 1; i < in.vectorized_axis.size(); i++) {
+        for (std::size_t i = brd_axis_idx[0] + 1; i < in.vectorized_axis.size(); i++) {
           if (in.vectorized_strides[i] == 0 && out.vectorized_strides[i] == 0) {
             LOG_PRINT("Waring in/out vec axis[%d] stride both zero", i);
             continue;
@@ -2498,7 +2590,7 @@ std::string Kernel::TilingKeyFuncDeclare(const std::string &impl_graph_name) con
 
 Status Kernel::GlobalTensorInit(std::string &result) const {
   std::stringstream ss;
-  for (int i = 0; i < this->inputs.size(); i++) {
+  for (std::size_t i = 0; i < this->inputs.size(); i++) {
     auto tensor = this->tpipe.tensors.find(this->input_tensors[i]);
     if (tensor == this->tpipe.tensors.end()) {
       ERROR_PRINT("Codegen input tensor id[%ld] not found", this->input_tensors[i]);
@@ -2512,7 +2604,7 @@ Status Kernel::GlobalTensorInit(std::string &result) const {
     ss << local_result << std::endl;
   }
 
-  for (int i = 0; i < this->outputs.size(); i++) {
+  for (std::size_t i = 0; i < this->outputs.size(); i++) {
     auto tensor = this->tpipe.tensors.find(this->output_tensors[i]);
     if (tensor == this->tpipe.tensors.end()) {
       ERROR_PRINT("Codegen output tensor id[%ld] not found", this->output_tensors[i]);
@@ -2526,7 +2618,7 @@ Status Kernel::GlobalTensorInit(std::string &result) const {
     ss << local_result << std::endl;
   }
 
-  for (int i = 0; i < this->constant_tensors.size(); i++) {
+  for (std::size_t i = 0; i < this->constant_tensors.size(); i++) {
     auto tensor = this->tpipe.tensors.find(this->constant_tensors[i]);
     if (tensor == this->tpipe.tensors.end()) {
       ERROR_PRINT("Codegen concat tensor id[%ld] not found", this->constant_tensors[i]);
