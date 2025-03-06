@@ -469,29 +469,13 @@ Status AscGraphAxisMapping::GetPreNodeAscGraphAttrs(const NodePtr &node, const i
   return SUCCESS;
 }
 
-NodePtr AscGraphAxisMapping::GetFusedAscBackendInputNode(const NodePtr &node, const int32_t index,
-                                                         int32_t &in_anchor_idx) {
-  ComputeGraphPtr graph;
-  GE_ASSERT_SUCCESS(BackendUtils::GetNodeFusedGraph(node, graph));
-  const auto subgraph_input_nodes = graph->GetInputNodes();
-  GE_ASSERT_TRUE(subgraph_input_nodes.size() > static_cast<size_t>(index));
-  auto data_node = subgraph_input_nodes.at(index);
-  GE_ASSERT_NOTNULL(data_node);
-  const auto data_out_anchor = data_node->GetOutDataAnchor(0);
-  GE_ASSERT_NOTNULL(data_out_anchor);
-  const auto node_in_anchor = data_out_anchor->GetPeerInDataAnchors().at(0);
-  GE_ASSERT_NOTNULL(node_in_anchor);
-  in_anchor_idx = node_in_anchor->GetIdx();
-  return node_in_anchor->GetOwnerNode();
-}
-
 Status AscGraphAxisMapping::GetCurNodeAttrs(const NodePtr &node, const int32_t index, std::vector<int64_t> &axis,
                                             std::vector<ge::Expression> &repeats) {
   if (node->GetType() == kAscBackendType) {
     GE_ASSERT_SUCCESS(GetCurAscNodeAttrs(node, index, axis, repeats));
   } else if (node->GetType() == kFusedAscBackendType) {
     int32_t in_anchor_idx;
-    const auto asc_node = GetFusedAscBackendInputNode(node, index, in_anchor_idx);
+    const auto asc_node = BackendUtils::GetFusedAscBackendInputNode(node, index, in_anchor_idx);
     GE_ASSERT_NOTNULL(asc_node);
     GE_ASSERT_SUCCESS(GetCurAscNodeAttrs(asc_node, in_anchor_idx, axis, repeats));
   } else {
@@ -522,7 +506,7 @@ bool AscGraphAxisMapping::CurNodeInputIsSimplestLoad(const NodePtr &node, const 
     return true;
   } else if (node->GetType() == kFusedAscBackendType) {
     int32_t in_anchor_idx;
-    const auto asc_node = GetFusedAscBackendInputNode(node, index, in_anchor_idx);
+    const auto asc_node = BackendUtils::GetFusedAscBackendInputNode(node, index, in_anchor_idx);
     GE_ASSERT_NOTNULL(asc_node);
     return CurNodeInputIsSimplestLoad(asc_node, in_anchor_idx);
   }
@@ -542,7 +526,7 @@ Status AscGraphAxisMapping::GetCurNodeAscGraphAttrs(const NodePtr &node, const i
     }
   } else if (node->GetType() == kFusedAscBackendType) {
     int32_t in_anchor_idx;
-    const auto asc_node = GetFusedAscBackendInputNode(node, index, in_anchor_idx);
+    const auto asc_node = BackendUtils::GetFusedAscBackendInputNode(node, index, in_anchor_idx);
     GE_ASSERT_NOTNULL(asc_node);
     GE_ASSERT_SUCCESS(GetCurNodeAscGraphAttrs(asc_node, in_anchor_idx, axis, size));
   } else {

@@ -21,6 +21,7 @@
 #include "compiler/graph/optimize/autofuse/utils/autofuse_utils.h"
 #include "graph/ascend_ir/ascend_ir_core/ascend_ir.h"
 #include "graph/attribute_group/attr_group_symbolic_desc.h"
+#include "graph/optimize/autofuse/can_fuse/strategy/fusion_strategy_registry.h"
 
 namespace ge {
 // 用data和load的输出tensor信息判断是否是单纯不包括view操作的load
@@ -292,20 +293,6 @@ Status BackendUtils::CreateSubGraphInput(const ComputeGraphPtr &sub_graph, const
     const auto &data_node = sub_graph->AddNode(op_desc);
     GE_ASSERT_SUCCESS(data_node->SetOwnerComputeGraph(sub_graph));
     GE_ASSERT_NOTNULL(data_node);
-    auto input_desc = op_desc->MutableInputDesc(0);
-    GE_ASSERT_NOTNULL(input_desc);
-    auto input_attr = input_desc->GetOrCreateAttrsGroup<ge::SymbolicDescAttr>();
-    GE_ASSERT_NOTNULL(input_attr);
-    auto output_tensor_desc = op_desc->MutableOutputDesc(0);
-    auto output_attr = output_tensor_desc->GetOrCreateAttrsGroup<ge::SymbolicDescAttr>();
-    GE_ASSERT_NOTNULL(output_attr);
-
-    auto node_op_desc = node->GetOpDescBarePtr();
-    auto node_input_desc = node_op_desc->MutableInputDesc(input_idx);
-    GE_ASSERT_NOTNULL(node_input_desc);
-    auto node_attr = node_input_desc->GetAttrsGroup<ge::SymbolicDescAttr>();
-    GE_ASSERT_NOTNULL(node_attr);
-    *output_attr = *node_attr;
     GE_ASSERT_GRAPH_SUCCESS(GraphUtils::AddEdge(data_node->GetOutDataAnchor(0), node->GetInDataAnchor(input_idx)));
   }
   GELOGD("node %s(%s) in num(%u), create subgraph input succ.", node->GetNamePtr(), node->GetType().c_str(), in_nums);
@@ -424,6 +411,7 @@ Status BackendUtils::GetNodeFusedGraph(const NodePtr &node, ComputeGraphPtr &fus
     fused_graph = graph;
   } else if (node->GetType() == kAscBackendType) {
     auto asc_graph = GetNodeFusedAscGraph(node);
+    GE_ASSERT_NOTNULL(asc_graph);
     fused_graph = AscGraphUtils::GetComputeGraph(*asc_graph);
     GE_ASSERT_SUCCESS(AddInputOutputNodesForAscGraph(fused_graph));
   } else {
@@ -839,5 +827,108 @@ std::string BackendUtils::AscAxisToStr(const std::vector<AxisPtr> &axis) {
   }
   oss << "]";
   return oss.str();
+}
+
+
+NodePtr BackendUtils::GetFusedAscBackendInputNode(const NodePtr &node, const int32_t index,
+                                                  int32_t &in_anchor_idx) {
+  ComputeGraphPtr graph;
+  GE_ASSERT_SUCCESS(BackendUtils::GetNodeFusedGraph(node, graph));
+  const auto subgraph_input_nodes = graph->GetInputNodes();
+  GE_ASSERT_TRUE(subgraph_input_nodes.size() > static_cast<size_t>(index));
+  auto data_node = subgraph_input_nodes.at(index);
+  GE_ASSERT_NOTNULL(data_node);
+  const auto data_out_anchor = data_node->GetOutDataAnchor(0);
+  GE_ASSERT_NOTNULL(data_out_anchor);
+  const auto node_in_anchor = data_out_anchor->GetPeerInDataAnchors().at(0);
+  GE_ASSERT_NOTNULL(node_in_anchor);
+  in_anchor_idx = node_in_anchor->GetIdx();
+  return node_in_anchor->GetOwnerNode();
+}
+
+//                     __________________
+//                    | FusedAscBackend  |
+//                    |     Data   Data  |
+//                    |      |      |    |
+//                    |      A      B    |
+//         Node1 ---  |       \    /     |
+//         /  \       |     NetOutput    |
+//      Node2 Node3   |__________________|
+// Node1是AscBackend时直接取Node1的属性，Node1是FusedAscBackend时，获取子图内部和Node2对应的节点属性
+// 如：Node2获取到的是节点A的属性，Node3获取到的是节点B的属性
+AutoFuseAttrs *BackendUtils::GetAscGraphOutputAttr(const NodePtr &node1, const NodePtr &node2) {
+  auto attr1 = BackendUtils::GetNodeAutoFuseAttr(node1);
+  GE_ASSERT_NOTNULL(attr1);
+  // 获取子图内部和node2的对应的节点
+  if (node1->GetType() == kFusedAscBackendType) {
+    int32_t anchor_index = -1;
+    for (const auto node1_out_anchor : node1->GetAllOutDataAnchorsPtr()) {
+      GE_ASSERT_NOTNULL(node1_out_anchor);
+      for (const auto &node1_peer_anchor : node1_out_anchor->GetPeerInDataAnchorsPtr()) {
+        if (node2 == node1_peer_anchor->GetOwnerNode()) {
+          anchor_index = node1_out_anchor->GetIdx();
+          GELOGI("node1:%s out:%d --> node2:%s", node1->GetNamePtr(), anchor_index, node2->GetNamePtr());
+          break;
+        }
+      }
+      if (anchor_index != -1) {
+        break;
+      }
+    }
+
+    if (anchor_index != -1) {
+      ComputeGraphPtr graph;
+      GetNodeFusedGraph(node1, graph);
+      GE_ASSERT_NOTNULL(graph);
+      const auto netoutput = graph->GetOrUpdateNetOutputNode();
+      GE_ASSERT_NOTNULL(netoutput);
+      auto netoutput_in_anchor = netoutput->GetInDataAnchor(anchor_index);
+      GE_ASSERT_NOTNULL(netoutput_in_anchor);
+      const auto &netoutput_peer_out_anchor = netoutput_in_anchor->GetPeerOutAnchor();
+      GE_ASSERT_NOTNULL(netoutput_peer_out_anchor);
+      auto asc_node = netoutput_peer_out_anchor->GetOwnerNode();
+      GE_ASSERT_NOTNULL(asc_node);
+      attr1 = BackendUtils::GetNodeAutoFuseAttr(asc_node);
+      GE_ASSERT_NOTNULL(attr1);
+      GELOGI("Get %s's %p attr %p.", asc_node->GetNamePtr(), asc_node.get(), attr1);
+    }
+  }
+  return attr1;
+}
+
+bool BackendUtils::CanFuseByStrategy(const NodePtr &node1, const NodePtr &node2) {
+  const auto fuse_type = BackendUtils::GetAllFuseType(node1, node2);
+  for (const auto fusion_strategy : FusionStrategyRegistry::Instance().Get(fuse_type)) {
+    if (fusion_strategy != nullptr) {
+      if (!fusion_strategy->CanFuse(node1, node2)) {
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
+bool BackendUtils::CanMergeLoopByStrategy(const NodePtr &node1, const NodePtr &node2) {
+  const auto fuse_type = BackendUtils::GetAllFuseType(node1, node2);
+  for (const auto fusion_strategy : FusionStrategyRegistry::Instance().Get(fuse_type)) {
+    if (fusion_strategy != nullptr) {
+      if (!fusion_strategy->CanMergeLoop(node1, node2)) {
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
+uint64_t BackendUtils::GetAllFuseType(const NodePtr &node1, const NodePtr &node2) {
+  const auto attr1 = BackendUtils::GetNodeAutoFuseAttr(node1);
+  GE_ASSERT_NOTNULL(attr1);
+  const auto attr2 = BackendUtils::GetNodeAutoFuseAttr(node2);
+  GE_ASSERT_NOTNULL(attr2);
+  const auto fuse_type1 = attr1->GetAllFuseType();
+  const auto fuse_type2 = attr2->GetAllFuseType();
+  const auto fuse_type = fuse_type1 | fuse_type2;
+  GELOGI("node1:%s--->node2:%s fuse_type:%u", node1->GetNamePtr(), node2->GetNamePtr(), fuse_type);
+  return fuse_type;
 }
 }  // namespace ge

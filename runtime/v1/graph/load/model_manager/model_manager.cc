@@ -3051,10 +3051,11 @@ uint8_t *ModelManager::MallocWeightsMem(const std::string &weights_mem_id, const
 Status ModelManager::FreeWeightsMem(const std::string &weights_mem_id, const uint32_t device_id,
                                     uint8_t *weights_mem_base) {
   auto &mem_instance = MemManager::Instance().MemInstance(RT_MEMORY_HBM);
-  if (GetGraphMaxParallelModelNum() > 1) {
-    const std::lock_guard<std::mutex> lock(weights_mem_mtx_);
-    GE_ASSERT_EQ(weights_mem_ids_to_addr_info_[weights_mem_id].weight_addr_, weights_mem_base);
-    auto &shared_num = weights_mem_ids_to_addr_info_[weights_mem_id].shared_num;
+  const std::lock_guard<std::mutex> lock(weights_mem_mtx_);
+  auto iter = weights_mem_ids_to_addr_info_.find(weights_mem_id);
+  if (iter != weights_mem_ids_to_addr_info_.end()) {
+    GE_ASSERT_EQ(iter->second.weight_addr_, weights_mem_base);
+    auto &shared_num = iter->second.shared_num;
     if (shared_num == 1UL) {
       GE_ASSERT_SUCCESS(mem_instance.FreeMemory(PtrToPtr<uint8_t, void>(weights_mem_base), device_id),
                         "failed to free Weight.");

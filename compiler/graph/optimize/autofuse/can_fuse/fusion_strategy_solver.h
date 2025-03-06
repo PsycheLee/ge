@@ -172,14 +172,14 @@ class FusionStrategySolver {
 
  private:
   Status FuseGraph(const ComputeGraphPtr &graph, const uint32_t max_fuse_rounds, const std::string &suffix) const;
-  Status FuseNodesOnce(const ComputeGraphPtr &graph, const CycleDetectorSharedPtr &cycle_detector,
+  Status FuseNodesOnce(const uint32_t round, const ComputeGraphPtr &graph, const CycleDetectorSharedPtr &cycle_detector,
                        std::vector<FusingNodePtr> &nodes,
                        std::set<std::pair<FusingNode *, FusingNode *>> &can_not_fuse_nodes) const;
 
-  NodePairList GetPossibleFusions(const ComputeGraphPtr &graph, std::vector<FusingNodePtr> &nodes,
+  NodePairList GetPossibleFusions(const uint32_t round, const ComputeGraphPtr &graph, std::vector<FusingNodePtr> &nodes,
                                   const FusingNodes &fusing_nodes,
                                   std::set<std::pair<FusingNode*, FusingNode*>> &can_not_fuse_nodes) const;
-  NodePairList GetPossibleFusionsWithHighestPriority(const ComputeGraphPtr &graph,
+  NodePairList GetPossibleFusionsWithHighestPriority(const uint32_t round, const ComputeGraphPtr &graph,
                                                      const NodePairList &possible_fusions) const;
   bool CanFuse(const ComputeGraphPtr &graph, const FusingNodePtr &node1, const FusingNodePtr &node2,
                std::set<std::pair<FusingNode*, FusingNode*>> &can_not_fuse_nodes) const;

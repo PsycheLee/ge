@@ -181,7 +181,7 @@ inline std::string ReduceTypeToString(ReduceType type) {
   }
 }
 
-enum class FuseType : int32_t { kPointwise, kReduction, kConcat, kExtern };
+enum class FuseType : int32_t { kDefault = 0, kPointwise, kReduction, kConcat, kExtern };
 
 // some common functions
 template <typename T, typename F>

@@ -2351,6 +2351,8 @@ TEST_F(ScaleAllocatorTest, static_and_dynamic_memory_part_reuse) {
  * 2. crate 10 threads, each thread create a CachingMemAllocator, and malloc 1000 times, each malloc size is 1024
  */
 TEST_F(ScaleAllocatorTest, multithread_allocator_recycle) {
+  gert::memory::CachingMemAllocator allocator(0);
+  const auto old_object_size = allocator.all_caching_mem_allocators_.size();
   auto stub = std::make_shared<RuntimeMock>();
   ge::RuntimeStub::SetInstance(stub);
   const int num_threads = 10;
@@ -2365,5 +2367,7 @@ TEST_F(ScaleAllocatorTest, multithread_allocator_recycle) {
   for (auto &thread : threads) {
     thread.join();
   }
+
+  EXPECT_EQ(allocator.all_caching_mem_allocators_.size(), old_object_size);
   ge::RuntimeStub::Reset();
 }

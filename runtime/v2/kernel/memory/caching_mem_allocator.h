@@ -36,9 +36,15 @@ struct CachingMemAllocator : public ge::Allocator, public MemSynchronizer {
   explicit CachingMemAllocator(const uint32_t device_id);
   ~CachingMemAllocator() override {
     const std::lock_guard<std::mutex> lock(mutex_);
-    for (size_t i = 0U; i < caching_mem_allocator_pool_.size(); ++i) {
-      if (caching_mem_allocator_pool_[i] == this) {
-        caching_mem_allocator_pool_.erase(caching_mem_allocator_pool_.begin() + i);
+    for (size_t i = 0U; i < same_thread_allocators_.size(); ++i) {
+      if (same_thread_allocators_[i] == this) {
+        same_thread_allocators_.erase(same_thread_allocators_.begin() + i);
+        break;
+      }
+    }
+    for (size_t i = 0U; i < all_caching_mem_allocators_.size(); ++i) {
+      if (all_caching_mem_allocators_[i] == this) {
+        all_caching_mem_allocators_.erase(all_caching_mem_allocators_.begin() + i);
         break;
       }
     }
@@ -54,7 +60,8 @@ struct CachingMemAllocator : public ge::Allocator, public MemSynchronizer {
   static std::unique_ptr<CachingMemAllocator> GetAllocator(const uint32_t device_id);
   static std::unique_ptr<CachingMemAllocator> GetAllocator(const std::string &graph_name, const uint32_t device_id,
                                                            const rtMemType_t rt_mem_type);
-  thread_local static std::vector<CachingMemAllocator *> caching_mem_allocator_pool_;
+  thread_local static std::vector<CachingMemAllocator *> same_thread_allocators_;
+  static std::vector<CachingMemAllocator *> all_caching_mem_allocators_;
   ge::Status Synchronize() const override;
   void Recycle() override;
   void SetStream(const rtStream_t stream) {
