@@ -10,7 +10,7 @@
 #include "asc_backend_scheduler_adapter.h"
 #include "common/checker.h"
 
-#include "adaption_add_output.h"
+#include "adaption_topological_sorting.h"
 #include "adaption_complete_node_attrs.h"
 #include "adaption_fallback_load.h"
 #include "adaption_improve_precision.h"
@@ -25,8 +25,8 @@ Status AscBackendSchedulerAdapter::Do(const ComputeGraphPtr &graph) const {
   // 把fp16和bf16的node改为fp32，以提高精度
   GE_ASSERT_SUCCESS(PrecisionImprover::ImprovePrecisionToFp32(graph));
 
-  // 给ascGraph的load添加output节点
-  GE_ASSERT_SUCCESS(asc_adapt::AddOutputOnAscGraphForCodegen(graph));
+  // 给ascGraph的节点按照topo id排序
+  GE_ASSERT_SUCCESS(asc_adapt::TopologicalSortingForCodegen(graph));
 
   return SUCCESS;
 }

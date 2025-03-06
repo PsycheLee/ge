@@ -15,7 +15,7 @@
 #include "graph/utils/graph_utils.h"
 #include "graph/operator_factory.h"
 #include "graph/utils/op_desc_utils.h"
-#include "ascir_ops.h"
+#include "tests/st/testcase/autofuse/ascir_ops.h"
 #include "compiler/graph/optimize/autofuse/utils/autofuse_attrs.h"
 #include "attribute_group/attr_group_symbolic_desc.h"
 #include "graph/optimize/autofuse/can_fuse/fusion_strategy_solver.h"

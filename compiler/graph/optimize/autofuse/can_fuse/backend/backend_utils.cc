@@ -34,12 +34,7 @@ bool BackendUtils::IsSimplestLoad(const NodePtr &load_node, const NodePtr &data_
   GE_ASSERT_NOTNULL(data_output_attr);
   const auto &input_repeats = data_output_attr->repeats;
   const auto &input_strides = data_output_attr->strides;
-  AscNodeAttr *data_node_attr;
-  if (data_op_desc->GetType() == "Data") {
-    data_node_attr = data_op_desc->GetAttrsGroup<AscDataNodeAttr>();
-  } else {
-    data_node_attr = data_op_desc->GetAttrsGroup<AscNodeAttr>();
-  }
+  AscNodeAttr *data_node_attr = data_op_desc->GetAttrsGroup<AscNodeAttr>();
   GE_ASSERT_NOTNULL(data_node_attr);
 
   auto op_desc = load_node->GetOpDesc();
@@ -49,12 +44,7 @@ bool BackendUtils::IsSimplestLoad(const NodePtr &load_node, const NodePtr &data_
   GE_ASSERT_NOTNULL(output_attr);
   const auto &output_repeats = output_attr->repeats;
   const auto &output_strides = output_attr->strides;
-  AscNodeAttr *load_node_attr;
-  if (op_desc->GetType() == "Data") {
-    load_node_attr = op_desc->GetAttrsGroup<AscDataNodeAttr>();
-  } else {
-    load_node_attr = op_desc->GetAttrsGroup<AscNodeAttr>();
-  }
+  AscNodeAttr *load_node_attr = op_desc->GetAttrsGroup<AscNodeAttr>();
   GE_ASSERT_NOTNULL(load_node_attr);
 
   GELOGD(
@@ -122,12 +112,7 @@ Status BackendUtils::BackSteppingViewOp(const NodePtr &data_node, const NodePtr 
 Status BackendUtils::ApplyViewOp(const NodePtr &data_node, std::vector<int64_t> &broadcast_info,
                                  std::vector<std::pair<int64_t, int64_t>> &transpose_info) {
   auto op_desc = data_node->GetOpDesc();
-  AscNodeAttr *node_attr;
-  if (op_desc->GetType() == "Data") {
-    node_attr = op_desc->GetAttrsGroup<AscDataNodeAttr>();
-  } else {
-    node_attr = op_desc->GetAttrsGroup<AscNodeAttr>();
-  }
+  AscNodeAttr *node_attr = op_desc->GetAttrsGroup<AscNodeAttr>();
   GE_ASSERT_NOTNULL(node_attr);
   auto output_desc = op_desc->MutableOutputDesc(0);
   GE_ASSERT_NOTNULL(output_desc);
@@ -574,12 +559,7 @@ Status BackendUtils::DumpAscGraph(const NodePtr &node) {
     for (const auto &asc_node : graph->GetAllNodes()) {
       auto asc_node_op_desc = asc_node->GetOpDesc();
       GE_ASSERT_NOTNULL(asc_node_op_desc);
-      AscNodeAttr *asc_node_attr;
-      if (asc_node_op_desc->GetType() == "Data") {
-        asc_node_attr = asc_node_op_desc->GetAttrsGroup<AscDataNodeAttr>();
-      } else {
-        asc_node_attr = asc_node_op_desc->GetAttrsGroup<AscNodeAttr>();
-      }
+      AscNodeAttr *asc_node_attr = asc_node_op_desc->GetAttrsGroup<AscNodeAttr>();
       GE_ASSERT_NOTNULL(asc_node_attr);
       GELOGD("\n    node name:%s(%s)\n     sched axis(%s)", asc_node->GetName().c_str(), asc_node->GetType().c_str(),
              AutofuseUtils::VectorToStr(asc_node_attr->sched.axis).c_str());
