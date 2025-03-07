@@ -43,10 +43,14 @@ ScalableAllocator::ScalableAllocator(SpanAllocator &span_allocator, DeviceMemAll
 }
 
 ScalableAllocator::~ScalableAllocator() {
-  Finalize(true);
-  span_layers_.clear();
-  new_span_layers_.clear();
-  new_span_layer_ids_.clear();
+  try {
+    Finalize(true);
+    span_layers_.clear();
+    new_span_layers_.clear();
+    new_span_layer_ids_.clear();
+  } catch (const std::exception &) {
+    // do nothing
+  }
 }
 
 ge::Status ScalableAllocator::Finalize(bool no_log) {

@@ -279,7 +279,7 @@ Status FusionStrategySolver::FuseGraph(const ComputeGraphPtr &graph, const uint3
     GELOGI("===== attempting fusion, round %u/%u, current nodes num %zu =====", i + 1U, max_fuse_rounds,
            old_nodes_size);
 
-    GE_ASSERT_SUCCESS(FuseNodesOnce(graph, cycle_detector, nodes, can_not_fuse_nodes));
+    GE_ASSERT_SUCCESS(FuseNodesOnce(i, graph, cycle_detector, nodes, can_not_fuse_nodes));
     const size_t new_nodes_size = nodes.size();
     GELOGI("completed fusion round %u/%u, fused %zu nodes into %zu nodes", i + 1U, max_fuse_rounds, old_nodes_size,
            new_nodes_size);
@@ -301,8 +301,9 @@ Status FusionStrategySolver::FuseGraph(const ComputeGraphPtr &graph, const uint3
   return SUCCESS;
 }
 
-Status FusionStrategySolver::FuseNodesOnce(const ComputeGraphPtr &graph, const CycleDetectorSharedPtr &cycle_detector,
-    std::vector<FusingNodePtr> &nodes, std::set<std::pair<FusingNode*, FusingNode*>> &can_not_fuse_nodes) const {
+Status FusionStrategySolver::FuseNodesOnce(const uint32_t round, const ComputeGraphPtr &graph,
+    const CycleDetectorSharedPtr &cycle_detector, std::vector<FusingNodePtr> &nodes, std::set<std::pair<FusingNode*,
+    FusingNode*>> &can_not_fuse_nodes) const {
   FusingNodes fusing_nodes;
   std::vector<FusingNodePtr> node_to_fused_node;
   const size_t nodes_size = nodes.size();
@@ -314,7 +315,7 @@ Status FusionStrategySolver::FuseNodesOnce(const ComputeGraphPtr &graph, const C
     node_to_fused_node[node->GetId()] = node;
   }
 
-  for (const auto &node_pair: GetPossibleFusions(graph, nodes, fusing_nodes, can_not_fuse_nodes)) {
+  for (const auto &node_pair: GetPossibleFusions(round, graph, nodes, fusing_nodes, can_not_fuse_nodes)) {
     auto node1 = node_pair.first;
     auto node2 = node_pair.second;
     // 获取到两个pair {node1, node2} {node1, node3},
@@ -368,8 +369,9 @@ Status FusionStrategySolver::FuseNodesOnce(const ComputeGraphPtr &graph, const C
   return SUCCESS;
 }
 
-NodePairList FusionStrategySolver::GetPossibleFusions(const ComputeGraphPtr &graph, std::vector<FusingNodePtr> &nodes,
-    const FusingNodes &fusing_nodes, std::set<std::pair<FusingNode*, FusingNode*>> &can_not_fuse_nodes) const {
+NodePairList FusionStrategySolver::GetPossibleFusions(const uint32_t round, const ComputeGraphPtr &graph,
+    std::vector<FusingNodePtr> &nodes, const FusingNodes &fusing_nodes,
+    std::set<std::pair<FusingNode*, FusingNode*>> &can_not_fuse_nodes) const {
   NodePairList possible_fusions;
   // 主要用于减少CanFuse判断，node1，node2有多个输入时会产生多个相同的node1,node2节点对
   std::set<std::pair<FusingNode*, FusingNode*>> repeat_check;
@@ -419,20 +421,20 @@ NodePairList FusionStrategySolver::GetPossibleFusions(const ComputeGraphPtr &gra
   }
 
   // 最后按照融合打分把这个节点对进行排序，融合打分主要参考融合后节省的内存搬运大小和节点的邻近性
-  possible_fusions = GetPossibleFusionsWithHighestPriority(graph, possible_fusions);
+  possible_fusions = GetPossibleFusionsWithHighestPriority(round, graph, possible_fusions);
   std::sort(possible_fusions.begin(), possible_fusions.end());
   GELOGI("found %d possible fusions", possible_fusions.size());
-  if (IsLogEnable(GE_MODULE_NAME, DLOG_DEBUG)) {
+  if (IsLogEnable(GE_MODULE_NAME, DLOG_INFO)) {
     for (const auto &pair : possible_fusions) {
-      GELOGD("[%s,%s] memory_score:%s proximity_score:%ld", pair.first->GetNamePtr(),
+      GELOGI("[%s,%s] memory_score:%s proximity_score:%ld", pair.first->GetNamePtr(),
              pair.second->GetNamePtr(), pair.memory_score.Str().get(), pair.proximity_score);
     }
   }
   return possible_fusions;
 }
 
-NodePairList FusionStrategySolver::GetPossibleFusionsWithHighestPriority(const ComputeGraphPtr &graph,
-                                                                         const NodePairList &possible_fusions) const {
+NodePairList FusionStrategySolver::GetPossibleFusionsWithHighestPriority(const uint32_t round,
+    const ComputeGraphPtr &graph, const NodePairList &possible_fusions) const {
   // 根据backend返回的优先级进行分组，返回最高优先级对应的节点对，Priority值越小优先级越高.
   if (possible_fusions.empty()) {
     return possible_fusions;
@@ -441,8 +443,9 @@ NodePairList FusionStrategySolver::GetPossibleFusionsWithHighestPriority(const C
   for (const auto &node_pair : possible_fusions) {
     const auto &node1 = node_pair.first;
     const auto &node2 = node_pair.second;
-    uint32_t fusion_pair_priority =
-        GetBackEnd(graph)->GetFusionPairPriority(node1->GetOrgNode(), node2->GetOrgNode());
+    // 优先级高的首轮融合，后续融合优先级都相同，防止高优先级首轮未融合导致其他优先级无法处理
+    uint32_t fusion_pair_priority = (round > 0) ? kDefaultFusionPriority
+        : GetBackEnd(graph)->GetFusionPairPriority(node1->GetOrgNode(), node2->GetOrgNode());
     possible_fusions_group_by_priority[fusion_pair_priority].emplace_back(std::move(node_pair));
   }
 

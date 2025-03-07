@@ -27,38 +27,91 @@ bool IsNodeShouldPrune(const NodePtr &node) {
     GELOGI("Skip prune unused data %s", node->GetName().c_str());
     return false;
   }
-  bool must_keep = false;
-  if (AttrUtils::GetBool(node->GetOpDesc(), ATTR_NAME_SKIP_PRUNE_OPTIMIZE, must_keep) && must_keep) {
-    GELOGI("Skip prune force keep node %s", node->GetName().c_str());
-    return false;
-  }
   return true;
 }
+}  // namespace
 
-graphStatus PruneUnusedNodesAfterLifting(const ge::ComputeGraphPtr &graph) {
-  GE_ASSERT_NOTNULL(graph);
-  std::set<NodePtr> seen_nodes;
-  std::deque<NodePtr> nodes_to_remove;
-  for (const NodePtr &node : graph->GetAllNodes()) {
+graphStatus AscIrLowerer::Lowering(const ComputeGraphPtr &graph) {
+  LoweringConfig config;
+  config.max_loop_ops = AutoFuseConfig::Config().GetMaxFusedLoopOps();
+  config.max_loop_loads = AutoFuseConfig::Config().GetMaxFusedLoopLoads();
+  GE_ASSERT_GRAPH_SUCCESS(LoweringManager::LoweringGraph(graph, config));
+  GE_ASSERT_GRAPH_SUCCESS(LoweringManager::FusedLoopToAscBackendOp(graph));
+  GE_ASSERT_GRAPH_SUCCESS(RemoveUnusedEdges(graph));
+  return GRAPH_SUCCESS;
+}
+
+graphStatus AscIrLowerer::Lifting(const ComputeGraphPtr &graph) const {
+  for (const auto &edge : removed_edges_) {
+    if (edge.first->GetOwnerNode() == nullptr || edge.second->GetOwnerNode() == nullptr) {
+      continue;
+    }
+    GELOGD("Recover edge %s->%s after backend fuse for lifting", loop::BufferName(edge.first).c_str(),
+           loop::BufferName(edge.second).c_str());
+    GE_ASSERT_GRAPH_SUCCESS(GraphUtils::AddEdge(edge.first, edge.second));
+  }
+  GE_ASSERT_GRAPH_SUCCESS(LoweringManager::LiftingOneNodeAscBackendOp(graph));
+  GE_ASSERT_SUCCESS(PruneUnusedNodesAfterLifting(graph), "Failed to prune unused nodes in graph %s",
+                    graph->GetName().c_str());
+  return GRAPH_SUCCESS;
+}
+
+graphStatus AscIrLowerer::RemoveUnusedEdges(const ComputeGraphPtr &graph) {
+  for (const auto &node : graph->GetAllNodes()) {
     if (node->GetType() != "AscBackend") {
       continue;
     }
-    if (node->GetOutNodes().empty()) {
-      if (seen_nodes.insert(node).second) {
-        nodes_to_remove.push_back(node);
+    auto fuse_attr = node->GetOpDesc()->GetAttrsGroup<AutoFuseAttrs>();
+    GE_ASSERT_NOTNULL(fuse_attr);
+    const auto &buffers = fuse_attr->GetOriginOutputBuffers();
+    std::for_each(buffers.begin(), buffers.end(),
+                  [this](OutDataAnchor *buffer) { replaced_nodes_.insert(buffer->GetOwnerNode()); });
+    std::vector<Node *> out_nodes = node->GetOutDataNodesPtr();
+    std::set<const Node *> fused_nodes;
+    std::set<const Node *> raw_nodes;
+    for (auto &out_node : out_nodes) {
+      GE_ASSERT_NOTNULL(out_node);
+      if (out_node->GetType() == "AscBackend") {
+        auto attr = out_node->GetOpDesc()->GetAttrsGroup<AutoFuseAttrs>();
+        GE_ASSERT_NOTNULL(attr, "Failed to get fuse attrs on node %s", out_node->GetName().c_str());
+        for (auto &origin_node : attr->GetOriginNodes()) {
+          fused_nodes.insert(origin_node);
+        }
+      } else {
+        raw_nodes.insert(out_node);
       }
-    } else {
-      auto fuse_attrs = node->GetOpDesc()->GetOrCreateAttrsGroup<AutoFuseAttrs>();
-      GE_ASSERT_NOTNULL(fuse_attrs, "Failed to get fuse attrs on asc backend node %s", node->GetName().c_str());
-      GE_ASSERT_EQ(fuse_attrs->GetOriginOutputBuffers().size(), node->GetAllOutDataAnchors().size());
-      for (auto &buffer : fuse_attrs->GetOriginOutputBuffers()) {
-        if (buffer->GetOwnerNode()->GetOutNodes().empty() && seen_nodes.insert(buffer->GetOwnerNode()).second) {
-          nodes_to_remove.push_back(buffer->GetOwnerNode());
+    }
+    for (auto &out_anchor : node->GetAllOutDataAnchors()) {
+      for (auto &in_anchor : out_anchor->GetPeerInDataAnchors()) {
+        auto peer_node = in_anchor->GetOwnerNode();
+        if (raw_nodes.count(peer_node.get()) > 0U && fused_nodes.count(peer_node.get()) > 0U) {
+          removed_edges_.emplace(out_anchor, in_anchor);
         }
       }
     }
   }
+  for (const auto &edge : removed_edges_) {
+    GELOGI("Remove edge %s->%s before backend fuse", loop::BufferName(edge.first).c_str(),
+           loop::BufferName(edge.second).c_str());
+    GE_ASSERT_GRAPH_SUCCESS(GraphUtils::RemoveEdge(edge.first, edge.second));
+  }
+  return GRAPH_SUCCESS;
+}
 
+graphStatus AscIrLowerer::PruneUnusedNodesAfterLifting(const ge::ComputeGraphPtr &graph) const {
+  GE_ASSERT_NOTNULL(graph);
+  std::set<NodePtr> seen_nodes;
+  std::deque<NodePtr> nodes_to_remove;
+  for (const NodePtr &node : replaced_nodes_) {
+    if (node->GetOutNodes().empty()) {
+      nodes_to_remove.push_back(node);
+    }
+  }
+  for (const NodePtr &node : graph->GetAllNodes()) {
+    if (node->GetType() == "AscBackend" && node->GetOutNodes().empty()) {
+      nodes_to_remove.push_back(node);
+    }
+  }
   std::set<NodePtr> removed;
   while (!nodes_to_remove.empty()) {
     NodePtr node = nodes_to_remove.front();
@@ -79,23 +132,6 @@ graphStatus PruneUnusedNodesAfterLifting(const ge::ComputeGraphPtr &graph) {
       }
     }
   }
-  return GRAPH_SUCCESS;
-}
-}  // namespace
-
-graphStatus AscIrLowerer::Lowering(const ComputeGraphPtr &graph) {
-  LoweringConfig config;
-  config.max_loop_ops = AutoFuseConfig::Config().GetMaxFusedLoopOps();
-  config.max_loop_loads = AutoFuseConfig::Config().GetMaxFusedLoopLoads();
-  GE_ASSERT_GRAPH_SUCCESS(LoweringManager::LoweringGraph(graph, config));
-  GE_ASSERT_GRAPH_SUCCESS(LoweringManager::FusedLoopToAscBackendOp(graph));
-  return GRAPH_SUCCESS;
-}
-
-graphStatus AscIrLowerer::Lifting(const ComputeGraphPtr &graph) {
-  GE_ASSERT_GRAPH_SUCCESS(LoweringManager::LiftingOneNodeAscBackendOp(graph));
-  GE_ASSERT_SUCCESS(PruneUnusedNodesAfterLifting(graph), "Failed to prune unused nodes in graph %s",
-                    graph->GetName().c_str());
   return GRAPH_SUCCESS;
 }
 }  // namespace ge

@@ -410,6 +410,57 @@ class BackendUtils {
    * @return 返回轴信息字符串。
    */
   static std::string AscAxisToStr(const std::vector<AxisPtr> &axis);
+
+  /**
+   * 该函数用于扩展的融合策略判断是否满足融合条件。
+   *
+   * @param node1 第一个数据节点指针
+   * @param node2 第二个数据节点指针
+   * @return 返回 true 表示两个节点可以融合，否则返回 false
+   */
+  static bool CanFuseByStrategy(const NodePtr &node1, const NodePtr &node2);
+
+  /**
+   * 该函数用于判断是否能循环合并。
+   *
+   * @param node1 第一个数据节点指针
+   * @param node2 第二个数据节点指针
+   * @return 返回 true 表示两个节点可以循环合并，否则返回 false
+   */
+  static bool CanMergeLoopByStrategy(const NodePtr &node1, const NodePtr &node2);
+
+  /**
+   * 该函数用于获取输出节点属性。
+   * 主要逻辑包括：
+   * 1. node1有子图需要获取子图内对应节点的属性，如子图内concat作为子图输出的，就返回concat节点属性。
+   *
+   * @param node1 第一个数据节点指针
+   * @param node2 第二个数据节点指针
+   * @return 返回 输出节点属性
+   */
+  static AutoFuseAttrs *GetAscGraphOutputAttr(const NodePtr &node1, const NodePtr &node2);
+
+  /**
+   * 该函数用于获取融合后子图的输入节点及其对应的输入锚点索引。它会根据指定的节点和索引，
+   * 找到对应的子图输入节点，并返回该节点的输出锚点的对等输入锚点所属的节点，同时更新输入锚点索引。
+   *
+   * @param node 融合后子图中的节点指针，表示需要获取输入节点的节点
+   * @param index 输入锚点的索引，表示需要获取的输入锚点在子图输入节点中的位置
+   * @param in_anchor_idx 用于存储对等输入锚点的索引的引用
+   * @return 返回指定索引的子图输入节点的输出锚点的对等输入锚点所属的节点，如果获取失败则返回 nullptr
+   */
+  static NodePtr GetFusedAscBackendInputNode(const NodePtr &node, const int32_t index, int32_t &in_anchor_idx);
+
+  /**
+   * 该函数用于获取输出节点类型。
+   * 主要逻辑包括：
+   * 1. 合并两个节点的类型返回。
+   *
+   * @param node1 第一个数据节点指针
+   * @param node2 第二个数据节点指针
+   * @return 返回 节点类型
+   */
+  static uint64_t GetAllFuseType(const NodePtr &node1, const NodePtr &node2);
 };
 }  // namespace ge
 

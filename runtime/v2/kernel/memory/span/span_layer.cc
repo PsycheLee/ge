@@ -38,6 +38,9 @@ void SpanLayer::Recycle(SpanAllocator &span_allocator, DeviceAllocator &device) 
 void SpanLayer::Release(SpanAllocator &span_allocator, DeviceAllocator &device) {
   while (!free_link_.empty()) {
     auto span = free_link_.pop_front();
+    if (span == nullptr) {
+      continue;
+    }
     if (span->HasSplited()) {
       GELOGE(ge::INTERNAL_ERROR,
              "[SpanLayer]: releasing splited span [addr : %p, len : %u]", span->GetBlockAddr(), span->GetPageLen());

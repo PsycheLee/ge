@@ -42,7 +42,7 @@ target_include_directories(ge_executor_c_static PRIVATE
     $<$<STREQUAL:${TARGET_SYSTEM_NAME},LiteOS>:${AIR_CODE_DIR}/inc>
 )
 
-target_compile_options(ge_executor_c_static PRIVATE
+set(COMMON_COMPILE_OPTIONS
     -Os
     -fvisibility=hidden
     -fno-common
@@ -54,10 +54,18 @@ if(${TARGET_SYSTEM_NAME} STREQUAL "LiteOS")
         FUNC_VISIBILITY
         NANO_OS_TYPE=1
     )
+
+    target_compile_options(ge_executor_c_static PRIVATE
+        ${COMMON_COMPILE_OPTIONS}
+        ${CMAKE_EXTRA_COMPILE_OPTIONS}
+    )
 elseif(${TARGET_SYSTEM_NAME} STREQUAL "Linux")
     target_compile_definitions(ge_executor_c_static PRIVATE
         FUNC_VISIBILITY
         NANO_OS_TYPE=0
+    )
+    target_compile_options(ge_executor_c_static PRIVATE
+        ${COMMON_COMPILE_OPTIONS}
     )
 endif()
 

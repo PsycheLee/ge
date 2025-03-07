@@ -32,7 +32,7 @@ namespace {
  *      2. 以第一个输入的shape为基础，将其他输入的拼接轴维数dim往第一个输入的拼接轴上累加
  *      3. 将累加结果作为输出
  */
-graphStatus InferShape4ConcatV2Common(gert::InferSymbolShapeContext *context, int64_t concat_dim) {
+graphStatus InferShape4ConcatV2Common(gert::InferSymbolShapeContext *context, int64_t concat_dim, bool is_d) {
   auto fst_in_shape = context->GetInputSymbolShape(0);  // 第一个输入的shape
   GE_ASSERT_NOTNULL(fst_in_shape);
   auto out_shape = context->GetOutputSymbolShape(0);
@@ -40,7 +40,7 @@ graphStatus InferShape4ConcatV2Common(gert::InferSymbolShapeContext *context, in
 
   auto concat_axis = concat_dim;
   auto concat_num = context->GetComputeNodeInputNum();
-
+  if (!is_d) concat_num-=1;
   // 把第1个输入的shape赋值给输出shape
   *out_shape = *fst_in_shape;
 
@@ -97,8 +97,23 @@ static graphStatus InferShape4ConcatV2D(gert::InferSymbolShapeContext *context) 
   const auto *concat_dim = attrs->GetAttrPointer<int64_t>(0);  // 拼接维度
   GE_ASSERT_NOTNULL(concat_dim);
 
-  return InferShape4ConcatV2Common(context, *concat_dim);
+  return InferShape4ConcatV2Common(context, *concat_dim, true);
 }
+
+static graphStatus InferShape4ConcatV2(gert::InferSymbolShapeContext *context) {
+  const auto num = context->GetComputeNodeInputNum();
+  auto dim_index = num - 1;
+  auto concat_dim_tensor = context->GetInputSymbolTensor(dim_index);
+  auto concat_dim_value = concat_dim_tensor->GetSymbolicValue();
+  GE_ASSERT_NOTNULL(concat_dim_value);
+  GE_ASSERT_EQ(static_cast<int32_t>(concat_dim_value->size()), 1);
+  auto dt = context->GetInputDesc(dim_index)->GetDataType();
+  int64_t concat_dim;
+  GE_ASSERT_GRAPH_SUCCESS(SymbolicInferUtil::GetConstInt(concat_dim_tensor, dt, concat_dim));
+  return InferShape4ConcatV2Common(context, concat_dim, false);
+}
+
+IMPL_OP_INFER_SYMBOL_SHAPE(ConcatV2).InferSymbolShape(InferShape4ConcatV2);
 IMPL_OP_INFER_SYMBOL_SHAPE(ConcatV2D).InferSymbolShape(InferShape4ConcatV2D);
 
 }  // namespace

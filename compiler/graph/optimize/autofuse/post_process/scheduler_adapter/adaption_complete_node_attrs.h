@@ -23,7 +23,7 @@ inline Status UpdateTensorAttrsIfEmpty(const NodePtr &node, AscTensorAttr *tenso
   // 获取前驱节点的输出描述符
   GeTensorDescPtr peer_output_tensor_desc;
   GE_ASSERT_SUCCESS(asc_adapt::GetOutputTensorDesc(peer_out_node, peer_output_tensor_desc));
-  const auto peer_output_attr = peer_output_tensor_desc->GetOrCreateAttrsGroup<AscTensorAttr>();
+  const auto peer_output_attr = peer_output_tensor_desc->GetAttrsGroup<AscTensorAttr>();
   GE_ASSERT_NOTNULL(peer_output_attr);
   tensor_attr->axis = peer_output_attr->axis;
   tensor_attr->repeats = peer_output_attr->repeats;
@@ -46,7 +46,7 @@ inline Status UpdateTensorAttrs(const NodePtr &node, const std::vector<int64_t> 
     const auto output_tensor_desc = op_desc->MutableOutputDesc(i);
     auto tensor_attr = output_tensor_desc->GetAttrsGroup<AscTensorAttr>();
     GE_ASSERT_NOTNULL(tensor_attr);
-    if (tensor_attr->axis.size() == 0) {
+    if (tensor_attr->axis.size() == 0U) {
       // 当前节点的轴信息为空，则需要根据前一个节点的轴信息进行补齐，data、load、broadcast、reduce等节点轴信息不为空
       GE_ASSERT_SUCCESS(UpdateTensorAttrsIfEmpty(node, tensor_attr));
       continue;
@@ -58,6 +58,9 @@ inline Status UpdateTensorAttrs(const NodePtr &node, const std::vector<int64_t> 
         AutofuseUtils::VectorToStr(tensor_attr->repeats).c_str(),
         AutofuseUtils::VectorToStr(tensor_attr->strides).c_str());
 
+    // 校验node轴id的size比graph轴id的size小或相等，且是graph轴id的有序子集
+    GE_ASSERT_TRUE(tensor_attr->axis.size() <= axis.size());
+    GE_ASSERT_TRUE(BackendUtils::CheckAxisSubsetRelation(tensor_attr->axis, axis));
     std::vector<size_t> axis_idx_to_complete;
     for (size_t i = 0U; i < axis.size(); i++) {
       if ((i == tensor_attr->axis.size()) || (tensor_attr->axis[i] != axis[i])) {
@@ -90,18 +93,18 @@ inline Status UpdateTensorAttrs(const NodePtr &node, const std::vector<int64_t> 
   }
   return SUCCESS;
 }
-inline Status CompleteNodeAttrsOnAscGraph(const ComputeGraphPtr &asc_graph) {
+inline Status CompleteNodeAttrsOnAscGraph(AscGraph &asc_graph) {
   std::vector<int64_t> axis;
-  const auto graph_attr = asc_graph->GetAttrsGroup<AscGraphAttr>();
+  const auto graph_attr = AscGraphUtils::GetComputeGraph(asc_graph)->GetAttrsGroup<AscGraphAttr>();
   GE_ASSERT_NOTNULL(graph_attr);
   for (const auto &axis_info : graph_attr->axis) {
       axis.push_back(axis_info->id);
   }
 
   const string s_axis = AutofuseUtils::VectorToStr(axis);
-  GELOGI("max sched axis %s in graph %s.", s_axis.c_str(), asc_graph->GetName().c_str());
+  GELOGI("max sched axis %s in graph %s.", s_axis.c_str(), asc_graph.GetName().c_str());
 
-  for (const auto &node : asc_graph->GetDirectNode()) {
+  for (const auto &node : AscGraphUtils::GetComputeGraph(asc_graph)->GetDirectNode()) {
     if (node->GetType() == "Output") {
       continue;
     }
@@ -109,17 +112,17 @@ inline Status CompleteNodeAttrsOnAscGraph(const ComputeGraphPtr &asc_graph) {
     const auto &op_desc = node->GetOpDesc();
     GE_ASSERT_NOTNULL(op_desc);
     // TODO暂时规避，待解决attr获取问题后再放开
-    // auto node_attr = op_desc->GetAttrsGroup<AscNodeAttr>();
-    // GE_ASSERT_NOTNULL(node_attr);
-    // GELOGI("node %s %s before complete sched axis %s to %s in graph %s.",
-    //     node->GetName().c_str(), node->GetType().c_str(),
-    //     AutofuseUtils::VectorToStr(node_attr->sched.axis).c_str(),
-    //     AutofuseUtils::VectorToStr(axis).c_str(), asc_graph->GetName().c_str());
-    // node_attr->sched.axis = axis;
-    // GELOGI("node %s %s after complete sched axis %s to %s in graph %s.",
-    //     node->GetName().c_str(), node->GetType().c_str(),
-    //     AutofuseUtils::VectorToStr(node_attr->sched.axis).c_str(),
-    //     AutofuseUtils::VectorToStr(axis).c_str(), asc_graph->GetName().c_str());
+    auto node_attr = op_desc->GetAttrsGroup<AscNodeAttr>();
+    GE_ASSERT_NOTNULL(node_attr);
+    GELOGI("node %s %s before complete sched axis %s to %s in graph %s.",
+        node->GetName().c_str(), node->GetType().c_str(),
+        AutofuseUtils::VectorToStr(node_attr->sched.axis).c_str(),
+        AutofuseUtils::VectorToStr(axis).c_str(), asc_graph.GetName().c_str());
+    node_attr->sched.axis = axis;
+    GELOGI("node %s %s after complete sched axis %s to %s in graph %s.",
+        node->GetName().c_str(), node->GetType().c_str(),
+        AutofuseUtils::VectorToStr(node_attr->sched.axis).c_str(),
+        AutofuseUtils::VectorToStr(axis).c_str(), asc_graph.GetName().c_str());
 
     // 以sched轴刷新tensor轴
     UpdateTensorAttrs(node, axis);

@@ -1562,6 +1562,7 @@ TEST_F(GeApiTest, RunGraph_GraphMaxParallelModelNum_Success) {
 
   EXPECT_EQ(session.RunGraph(1, inputs, outputs), SUCCESS);
   ModelManager::FreeWeightsMem("0_1_g1_1", 0, mem);
+  EXPECT_EQ(GEFinalize(), SUCCESS);
   ReInitGe();
 }
 }  // namespace ge

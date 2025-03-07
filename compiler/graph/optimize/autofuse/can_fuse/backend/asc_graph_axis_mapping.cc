@@ -215,6 +215,7 @@ Status NodeFuseInfo::UpdateNodeFuseInfo(const NodePtr &node1, const NodePtr &nod
   GE_ASSERT_SUCCESS(GetSubgraphLinkIndex(node2, node1, node1_to_node2_link_map_));
   // 融合的两个节点如果垂直融合，一定是node1是前序，node2是后续
   GE_ASSERT_TRUE(node1_to_node2_link_map_.empty());
+  Clear();
   GE_ASSERT_SUCCESS(GetSubgraphLinkIndex(node1, node2, node1_to_node2_link_map_));
   // 垂直融合场景，node1是前序节点
   node1_in_data_size_ = node1->GetAllInDataAnchorsSize();
@@ -469,29 +470,13 @@ Status AscGraphAxisMapping::GetPreNodeAscGraphAttrs(const NodePtr &node, const i
   return SUCCESS;
 }
 
-NodePtr AscGraphAxisMapping::GetFusedAscBackendInputNode(const NodePtr &node, const int32_t index,
-                                                         int32_t &in_anchor_idx) {
-  ComputeGraphPtr graph;
-  GE_ASSERT_SUCCESS(BackendUtils::GetNodeFusedGraph(node, graph));
-  const auto subgraph_input_nodes = graph->GetInputNodes();
-  GE_ASSERT_TRUE(subgraph_input_nodes.size() > static_cast<size_t>(index));
-  auto data_node = subgraph_input_nodes.at(index);
-  GE_ASSERT_NOTNULL(data_node);
-  const auto data_out_anchor = data_node->GetOutDataAnchor(0);
-  GE_ASSERT_NOTNULL(data_out_anchor);
-  const auto node_in_anchor = data_out_anchor->GetPeerInDataAnchors().at(0);
-  GE_ASSERT_NOTNULL(node_in_anchor);
-  in_anchor_idx = node_in_anchor->GetIdx();
-  return node_in_anchor->GetOwnerNode();
-}
-
 Status AscGraphAxisMapping::GetCurNodeAttrs(const NodePtr &node, const int32_t index, std::vector<int64_t> &axis,
                                             std::vector<ge::Expression> &repeats) {
   if (node->GetType() == kAscBackendType) {
     GE_ASSERT_SUCCESS(GetCurAscNodeAttrs(node, index, axis, repeats));
   } else if (node->GetType() == kFusedAscBackendType) {
     int32_t in_anchor_idx;
-    const auto asc_node = GetFusedAscBackendInputNode(node, index, in_anchor_idx);
+    const auto asc_node = BackendUtils::GetFusedAscBackendInputNode(node, index, in_anchor_idx);
     GE_ASSERT_NOTNULL(asc_node);
     GE_ASSERT_SUCCESS(GetCurAscNodeAttrs(asc_node, in_anchor_idx, axis, repeats));
   } else {
@@ -522,7 +507,7 @@ bool AscGraphAxisMapping::CurNodeInputIsSimplestLoad(const NodePtr &node, const 
     return true;
   } else if (node->GetType() == kFusedAscBackendType) {
     int32_t in_anchor_idx;
-    const auto asc_node = GetFusedAscBackendInputNode(node, index, in_anchor_idx);
+    const auto asc_node = BackendUtils::GetFusedAscBackendInputNode(node, index, in_anchor_idx);
     GE_ASSERT_NOTNULL(asc_node);
     return CurNodeInputIsSimplestLoad(asc_node, in_anchor_idx);
   }
@@ -542,7 +527,7 @@ Status AscGraphAxisMapping::GetCurNodeAscGraphAttrs(const NodePtr &node, const i
     }
   } else if (node->GetType() == kFusedAscBackendType) {
     int32_t in_anchor_idx;
-    const auto asc_node = GetFusedAscBackendInputNode(node, index, in_anchor_idx);
+    const auto asc_node = BackendUtils::GetFusedAscBackendInputNode(node, index, in_anchor_idx);
     GE_ASSERT_NOTNULL(asc_node);
     GE_ASSERT_SUCCESS(GetCurNodeAscGraphAttrs(asc_node, in_anchor_idx, axis, size));
   } else {
@@ -780,18 +765,11 @@ Status AscGraphAxisMapping::FlushAscSubGraphAxisInfo(const ComputeGraphPtr &grap
     GE_ASSERT_NOTNULL(asc_node);
     auto asc_node_op_desc = asc_node->GetOpDesc();
     GE_ASSERT_NOTNULL(asc_node_op_desc);
-    // todo,临时规避，acsgraph需要定位
-    AscNodeAttr *asc_node_attr;
-    if (asc_node_op_desc->GetType() == "Data") {
-      asc_node_attr = asc_node_op_desc->GetAttrsGroup<AscDataNodeAttr>();
-    } else {
-      asc_node_attr = asc_node_op_desc->GetAttrsGroup<AscNodeAttr>();
-    }
+    AscNodeAttr *asc_node_attr = asc_node_op_desc->GetAttrsGroup<AscNodeAttr>();
     GE_ASSERT_NOTNULL(asc_node_attr);
-    // todo,临时规避，acsgraph需要定位
-    // if (BackendUtils::ConvertAxis(node_map, asc_node_attr->sched.axis, need_flash) != SUCCESS) {
-    //   return FAILED;
-    // }
+    if (BackendUtils::ConvertAxis(node_map, asc_node_attr->sched.axis, need_flash) != SUCCESS) {
+      return FAILED;
+    }
 
     for (auto &output_desc : asc_node_op_desc->GetAllOutputsDescPtr()) {
       GE_ASSERT_NOTNULL(output_desc);
