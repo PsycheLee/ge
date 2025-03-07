@@ -177,6 +177,7 @@ Status BufferPoolMemoryPass::InsertMemCpyNodeAfter(NodePtr &node) const {
   if (get_attr && !batch_label.empty()) {
     (void) AttrUtils::SetStr(mem_copy_op, ATTR_NAME_STREAM_LABEL, batch_label);
   }
+  GE_ASSERT_NOTNULL(out_anchor);
   auto peer_in_anchors = out_anchor->GetPeerInDataAnchors();
   std::vector<InDataAnchorPtr> in_anchors(peer_in_anchors.begin(), peer_in_anchors.end());
   if (GraphUtils::InsertNodeAfter(out_anchor, in_anchors, mem_copy_op) == nullptr) {

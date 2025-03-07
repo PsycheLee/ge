@@ -180,13 +180,13 @@ graphStatus GraphLint::Verify(const ComputeGraphPtr &root_graph) {
   GE_ASSERT_GRAPH_SUCCESS(Initialize(root_graph));
 
   GE_TIMESTAMP_START(GraphLintVerify);
-  GE_MAKE_GUARD(verify_time_cost, ([&] { GE_TIMESTAMP_END(GraphLintVerify, "GraphLintVerify"); }));
   GE_WARN_ASSERT_GRAPH_SUCCESS(VerifyRwConflictPerGraph(root_graph), "There is read&write conflict among graph[%s].",
                                root_graph->GetName().c_str());
   for (const auto &subgraph : root_graph->GetAllSubgraphs()) {
     GE_WARN_ASSERT_GRAPH_SUCCESS(VerifyRwConflictPerGraph(subgraph), "There is read&write conflict among graph[%s].",
                                  subgraph->GetName().c_str());
   }
+  GE_TIMESTAMP_END(GraphLintVerify, "GraphLintVerify");
   return GRAPH_SUCCESS;
 }
 

@@ -15,6 +15,7 @@
 #include "common/omg_util.h"
 #include "graph/passes/pass_utils.h"
 #include "graph/utils/graph_utils.h"
+#include "common/checker.h"
 
 namespace ge {
 namespace {
@@ -105,6 +106,7 @@ Status SwitchDeadBranchElimination::DeleteSwitchNode(NodePtr &node, NodePtr &pre
     pred_node = PassUtils::GetInDataNode(node, kPredInputIndex);
   }
 
+  GE_ASSERT_NOTNULL(pred_node);
   // link pred's in control nodes to switch
   if (GraphUtils::CopyInCtrlEdges(pred_node, node) != GRAPH_SUCCESS) {
     REPORT_CALL_ERROR("E19999", "Copy in control edge from node:%s(%s) to node:%s(%s) failed",

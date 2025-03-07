@@ -293,6 +293,7 @@ Status RecomputeRewriting::HandleAllRecomputeNodeInputOutput(const ComputeGraphP
 Status RecomputeRewriting::RecoverBackwardNodeEdge(const NodePtr &node, const int32_t in_anchor_index) const {
   GELOGD("Recover edge node:%s, in anchor index:%d", node->GetName().c_str(), in_anchor_index);
   const auto in_anchor = node->GetInAnchor(in_anchor_index);
+  GE_ASSERT_NOTNULL(in_anchor);
   for (const auto &peer_out_anchor : in_anchor->GetPeerAnchors()) {
     if (peer_out_anchor == nullptr) {
       continue;
@@ -410,6 +411,7 @@ Status RecomputeRewriting::DfsRecomputeNodes(const NodePtr &node, NodeInEdges &n
 Status RecomputeRewriting::ReplaceBackwardNodeEdge(const NodePtr &node, const int32_t in_anchor_index) const {
   GELOGD("Replace edge node:%s, in anchor index:%d", node->GetName().c_str(), in_anchor_index);
   auto in_anchor = node->GetInAnchor(in_anchor_index);
+  GE_ASSERT_NOTNULL(in_anchor);
   for (const auto &peer_out_anchor : in_anchor->GetPeerAnchors()) {
     if (peer_out_anchor == nullptr) {
       continue;
@@ -490,6 +492,8 @@ Status RecomputeRewriting::HandleRecomputeNodeInputs(const NodePtr &node) const 
         GE_CHECK_NOTNULL(pre_copy_node);
         auto pre_node_out_anchor = pre_copy_node->GetOutAnchor(peer_out_anchor->GetIdx());
         auto cur_node_in_anchor = cur_copy_node->GetInAnchor(in_anchor->GetIdx());
+        GE_ASSERT_NOTNULL(pre_node_out_anchor);
+        GE_ASSERT_NOTNULL(cur_node_in_anchor);
         if (!pre_node_out_anchor->IsLinkedWith(cur_node_in_anchor)) {
           GELOGD("Input node is recompute, add edge between node:%s(index:%d) and node:%s(index:%d)",
                  pre_copy_node->GetName().c_str(), peer_out_anchor->GetIdx(), cur_copy_node->GetName().c_str(),
