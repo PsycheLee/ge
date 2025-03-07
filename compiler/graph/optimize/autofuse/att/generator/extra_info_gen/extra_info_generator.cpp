@@ -584,7 +584,7 @@ Status ExtraInfoGenerator::GenGetShapeAttr(const ArgsManager &args_manager, std:
     printer.AddLine("      return false;");
     printer.AddLine("    }");
   }
-  printer.AddLine("    OP_LOGD(OP_NAME, \"Start setting axis size for " + std::to_string(tiling_id) + ".\");");
+  printer.AddLine("    OP_LOGD(OP_NAME, \"[PROF]Start setting axis size for " + std::to_string(tiling_id) + ".\");");
   for (const auto &pair : axis_map) {
     for (const auto &shape : pair.second) {
       if (shape.second.size() == 1u) {
@@ -599,7 +599,7 @@ Status ExtraInfoGenerator::GenGetShapeAttr(const ArgsManager &args_manager, std:
         used_code += "    }\n";
       }
       used_code += "    tiling_data.set_" + pair.first + "(" + pair.first + "_size);\n";
-      used_code += "    OP_LOGD(OP_NAME, \"Initiate " + pair.first + " to %d.\", tiling_data.get_" + pair.first + "());\n";
+      used_code += "    OP_LOGD(OP_NAME, \"[PROF]Initiate " + pair.first + " to %d.\", tiling_data.get_" + pair.first + "());\n";
       break;
     }
   }

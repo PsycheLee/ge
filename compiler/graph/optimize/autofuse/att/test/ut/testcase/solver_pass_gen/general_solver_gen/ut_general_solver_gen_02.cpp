@@ -206,9 +206,9 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_02, test_map_varval) {
   expect_codes += "inline void GeneralSolverCase0::MapVarVal(uint64_t* vars, TilingData& tiling_data)\n";
   expect_codes += "{\n";
   expect_codes += solver_->GetUIntVars(indent);
-  expect_codes += "    OP_LOGD(OP_NAME, \"The output of the solver for tilingCaseId Case0 is:\");\n";
+  expect_codes += "    OP_LOGD(OP_NAME, \"[PROF]The output of the solver for tilingCaseId Case0 is:\");\n";
   expect_codes += "    tiling_data.set_x0(static_cast<uint64_t>(x0));\n";
-  expect_codes += "    OP_LOGD(OP_NAME, \"x0 = %u\", tiling_data.get_x0());\n";
+  expect_codes += "    OP_LOGD(OP_NAME, \"[PROF]x0 = %u\", tiling_data.get_x0());\n";
   expect_codes += "}\n";
   expect_codes += "\n";
 
@@ -236,11 +236,11 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_02, test_gen_get_result) {
   expect_codes +=
       "inline void GeneralSolverCase0::GetResult(int32_t solution_num, uint64_t* solution, TilingData& tiling_data)\n{\n";
   expect_codes += "    if (solution_num > 0) {\n";
-  expect_codes += "        OP_LOGD(OP_NAME, \"Filling tilingdata for Case0.\");\n";
-  expect_codes += "        OP_LOGD(OP_NAME, \"Estimate the occupy.\");\n";
-  expect_codes += "        OP_LOGD(OP_NAME, \"hbm_size = %ld\", static_cast<uint64_t>(Gethbm_sizeCost(solution) + hbm_size));\n";
-  expect_codes += "        OP_LOGD(OP_NAME, \"Simulate the cost.\");\n";
-  expect_codes += "        OP_LOGD(OP_NAME, \"Objective value for Case0 is %f.\", GetObj(solution));\n";
+  expect_codes += "        OP_LOGD(OP_NAME, \"[PROF]Filling tilingdata for Case0.\");\n";
+  expect_codes += "        OP_LOGD(OP_NAME, \"[PROF]Estimate the occupy.\");\n";
+  expect_codes += "        OP_LOGD(OP_NAME, \"[PROF]hbm_size = %ld\", static_cast<uint64_t>(Gethbm_sizeCost(solution) + hbm_size));\n";
+  expect_codes += "        OP_LOGD(OP_NAME, \"[PROF]Simulate the cost.\");\n";
+  expect_codes += "        OP_LOGD(OP_NAME, \"[PROF]Objective value for Case0 is %f.\", GetObj(solution));\n";
   expect_codes += "        MapVarVal(solution, tiling_data);\n";
   expect_codes += "    }\n";
   expect_codes += "}\n\n";

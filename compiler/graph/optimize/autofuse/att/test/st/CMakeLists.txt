@@ -63,13 +63,6 @@ target_include_directories(att_st PRIVATE
         ${TOP_DIR}/gen_model_info
         ${TOP_DIR}/dtree
         ${TOP_DIR}/test/st/testcase
-        ${TOP_DIR}/base/metadef/inc/external
-        ${TOP_DIR}/base/metadef/inc/graph
-        ${TOP_DIR}/base/metadef/inc/graph/ascend_ir
-        ${TOP_DIR}/base/metadef/inc
-        ${TOP_DIR}/base/metadef/inc/graph/utils
-        ${TOP_DIR}/base/metadef/graph
-        ${TOP_DIR}/base/metadef
         ${TOP_DIR}/sample/depends/fake
         ${ASCEND_INSTALL_PATH}/include
         ${CMAKE_BINARY_DIR}/proto/metadef_protos

@@ -707,13 +707,13 @@ bool GeneralSolverGen::GenMapVarVal() {
   implCodes_ += tiling_case_id_;
   implCodes_ += "::MapVarVal(uint64_t* vars, " + type_name_ + "& tiling_data)\n{\n";
   implCodes_ += GetUIntVars("    ");
-  implCodes_ += "    OP_LOGD(OP_NAME, \"The output of the solver for tilingCaseId " + tiling_case_id_ + " is:\");\n";
+  implCodes_ += "    OP_LOGD(OP_NAME, \"[PROF]The output of the solver for tilingCaseId " + tiling_case_id_ + " is:\");\n";
   for (const auto &pair : expr_relation_) {
     if (!IsValid(pair.first) || !IsValid(pair.second)) {
       continue;
     }
     implCodes_ += "    tiling_data.set_" + Str(pair.first) + "(static_cast<uint64_t>(" + Str(pair.second) + "));\n";
-    implCodes_ += "    OP_LOGD(OP_NAME, \"" + Str(pair.first) + " = %u\", tiling_data.get_" + Str(pair.first) + "());\n";
+    implCodes_ += "    OP_LOGD(OP_NAME, \"[PROF]" + Str(pair.first) + " = %u\", tiling_data.get_" + Str(pair.first) + "());\n";
   }
   implCodes_ += "}\n\n";
   return true;
@@ -758,13 +758,13 @@ bool GeneralSolverGen::GenGetResult() {
   implCodes_ += tiling_case_id_;
   implCodes_ += "::GetResult(int32_t solution_num, uint64_t* solution, " + type_name_ + "& tiling_data)\n{\n";
   implCodes_ += "    if (solution_num > 0) {\n";
-  implCodes_ += "        OP_LOGD(OP_NAME, \"Filling tilingdata for " + tiling_case_id_ + ".\");\n";
-  implCodes_ += "        OP_LOGD(OP_NAME, \"Estimate the occupy.\");\n";
+  implCodes_ += "        OP_LOGD(OP_NAME, \"[PROF]Filling tilingdata for " + tiling_case_id_ + ".\");\n";
+  implCodes_ += "        OP_LOGD(OP_NAME, \"[PROF]Estimate the occupy.\");\n";
   for (const auto &pair : buffer_cost_) {
-    implCodes_ += "        OP_LOGD(OP_NAME, \"" + pair.first + " = %ld\", static_cast<uint64_t>(Get" + pair.first + "Cost(solution) + " + pair.first + "));\n";
+    implCodes_ += "        OP_LOGD(OP_NAME, \"[PROF]" + pair.first + " = %ld\", static_cast<uint64_t>(Get" + pair.first + "Cost(solution) + " + pair.first + "));\n";
   }
-  implCodes_ += "        OP_LOGD(OP_NAME, \"Simulate the cost.\");\n";
-  implCodes_ += "        OP_LOGD(OP_NAME, \"Objective value for " + tiling_case_id_ + " is %f.\", GetObj(solution));\n";
+  implCodes_ += "        OP_LOGD(OP_NAME, \"[PROF]Simulate the cost.\");\n";
+  implCodes_ += "        OP_LOGD(OP_NAME, \"[PROF]Objective value for " + tiling_case_id_ + " is %f.\", GetObj(solution));\n";
   implCodes_ += "        MapVarVal(solution, tiling_data);\n";
   implCodes_ += "    }\n";
   implCodes_ += "}\n\n";
