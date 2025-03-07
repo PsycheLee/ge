@@ -1,12 +1,16 @@
-add_library(test_codegen OBJECT
-    ./test_codegen_proto.cpp
-    ./test_codegen_kernel.cpp
-    ./test_codegen_tiling_data.cpp
-    ./test_codegen_load_store_api.cpp
-    )
+
+file(GLOB_RECURSE CODEGEN_TEST_SRCS CONFIGURE_DEPENDS "*.cpp")
+add_library(test_codegen
+        ${CODEGEN_TEST_SRCS}
+)
 target_link_libraries(test_codegen
     codegen
     ascend_ir
     graph_base
     graph
+    ascir
+    ascgen_common
+    symbolic_expr
+    json
+    ascendc_api_extend
     GTest::gtest)

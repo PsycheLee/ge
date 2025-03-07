@@ -133,7 +133,7 @@ set(TARGET_LIST_FOR_MERGE
     ascir_builtin_ops
     att
     codegen
-    ascgen_log
+    ascgen_common
     optimize
     ascir
 )

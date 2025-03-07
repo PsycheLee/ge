@@ -8,6 +8,7 @@
 #include "tiling_key_stub.h"
 #include "ascir_utils.h"
 #include "ascgen_log.h"
+#include "codegen_infershape.h"
 
 using namespace codegen;
 
@@ -89,8 +90,14 @@ std::string Codegen::GenerateTiling(const ascir::HintGraph &graph,
   return this->tiling_lib_.Generate(graph, schedule_results, shape_info);
 }
 
+std::string Codegen::GenerateInferShape(const std::vector<std::vector<std::string>> &symbol_shape_str,
+                                        const std::map<std::string, string> &shape_info) const {
+  InfershapeGen gen;
+  return gen.GenInferShapeFunc(symbol_shape_str, shape_info);
+}
+
 Status Codegen::GenerateKernel(const ascir::HintGraph &graph,
-                                    const std::vector<ascir::ScheduleResult>& schedule_results, std::string &result) const {
+                               const std::vector<ascir::ScheduleResult>& schedule_results, std::string &result) const {
   std::stringstream ss;
 
   ss << Kernel::IncludeAndDefines(graph.GetName());

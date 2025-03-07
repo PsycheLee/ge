@@ -13,7 +13,7 @@ target_compile_options(optimize PRIVATE -fPIC -Wall -Wextra -Wpedantic -O2)
 if (ENABLE_OPEN_SRC)
         target_link_libraries(optimize PUBLIC
                 ascir
-                ascgen_log
+                ascgen_common
                 graph
                 ascir
                 slog

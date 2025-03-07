@@ -4,6 +4,7 @@ add_library(codegen SHARED
     codegen_kernel.cpp
     codegen_tiling.cpp
     codegen_tiling_data.cpp
+    codegen_infershape.cpp
     codegen.cpp
     tiling_key_stub.cpp
     )
@@ -21,7 +22,8 @@ if (ENABLE_OPEN_SRC)
     target_link_libraries(codegen PUBLIC
         graph
         ascir
-        ascgen_log
+        ascgen_common
+        symbolic_expr
         json
         ascendc_api_extend
     )

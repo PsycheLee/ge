@@ -7,7 +7,7 @@ target_link_libraries(optimize_st PRIVATE
         optimize
         ascend_ir
         ascir_register
-        ascgen_log
+        ascgen_common
         graph
         GTest::Main
 )

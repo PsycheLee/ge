@@ -20,7 +20,7 @@ target_link_libraries(e2e PUBLIC
     codegen
     ascend_ir
     ascir_register
-    ascgen_log
+    ascgen_common
     graph
     )
 target_include_directories(e2e PUBLIC

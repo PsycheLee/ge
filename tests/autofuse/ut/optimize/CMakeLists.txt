@@ -12,7 +12,7 @@ target_link_libraries(test_optimize PRIVATE
     optimize
     ascend_ir
     ascir_register
-    ascgen_log
+    ascgen_common
     graph
     e2e
     GTest::gtest)

@@ -12,6 +12,7 @@ struct CodegenResult {
   std::string tiling_data;
   std::string tiling;
   std::string kernel;
+  std::string infer_shape;
 };
 
 struct CodegenOptions {
@@ -41,6 +42,8 @@ class Codegen {
   Status GenerateKernel(const ascir::HintGraph &graph,
                              const std::vector<ascir::ScheduleResult>& schedule_results, std::string &result) const;
   std::string GenGetKernelAndJson(const std::string& kernel_path, const std::string& json_path) const;
+  std::string GenerateInferShape(const std::vector<std::vector<std::string>> &symbol_shape_str,
+                                 const std::map<std::string, std::string> &shape_info) const;
 
  private:
   TilingLib tiling_lib_;
