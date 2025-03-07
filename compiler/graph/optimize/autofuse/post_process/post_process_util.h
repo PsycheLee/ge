@@ -7,7 +7,6 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-
 #ifndef AIR_CXX_COMPILER_GRAPH_OPTIMIZE_AUTOFUSE_POST_PROCESS_UTIL_H
 #define AIR_CXX_COMPILER_GRAPH_OPTIMIZE_AUTOFUSE_POST_PROCESS_UTIL_H
 #include "common/checker.h"
@@ -25,42 +24,41 @@ namespace asc_adapt {
 using AdapterFunc = std::function<Status(AscGraph &)>;
 
 // Original function with the replacement function as a parameter
-inline Status ProcessAscBackendNodes(const ComputeGraphPtr &ge_or_fused_asc_backend_graph,
-    AdapterFunc adatper_func, const std::string &proc_name) {
+inline Status ProcessAscBackendNodes(const ComputeGraphPtr &ge_or_fused_asc_backend_graph, AdapterFunc adatper_func,
+                                     const std::string &proc_name) {
   for (const auto &node : ge_or_fused_asc_backend_graph->GetDirectNode()) {
     if (!BackendUtils::IsBackendFuseNode(node)) {
       continue;
     }
     if (node->GetType() == kAscBackendType) {
-        GELOGI("AscBackend node(%s), type:%s.", node->GetName().c_str(), node->GetType().c_str());
-        const auto &op_desc = node->GetOpDesc();
-        GE_ASSERT_NOTNULL(op_desc);
-        const auto attr = op_desc->GetAttrsGroup<AutoFuseAttrs>();
-        GE_ASSERT_NOTNULL(attr);
-        GE_ASSERT_NOTNULL(attr->GetAscGraph());
-        const auto fused_graph = AscGraphUtils::GetComputeGraph(*(attr->GetAscGraph()));
-        ge::GraphUtils::DumpGEGraphToOnnx(*fused_graph, fused_graph->GetName() + "_" + node->GetName() + "_" +
-            proc_name + "_before");
-        fused_graph->Dump();
-        GELOGI("AscBackendPostProcessor: Begin to run the proc(%s) on the graph, graph: %s, parent node: %s(%s).",
-            proc_name.c_str(), fused_graph->GetName().c_str(), node->GetNamePtr(), node->GetType().c_str());
-        GE_ASSERT_SUCCESS(adatper_func(*(attr->GetAscGraph())));
-        GELOGI("AscBackendPostProcessor: End to run the proc(%s) on the graph, graph: %s, parent node: %s(%s).",
-            proc_name.c_str(), fused_graph->GetName().c_str(), node->GetNamePtr(), node->GetType().c_str());
-        ge::GraphUtils::DumpGEGraphToOnnx(*fused_graph, fused_graph->GetName() + "_" + node->GetName() + "_" +
-            proc_name + "_after");
-        fused_graph->Dump();
-        GELOGD("dump node:%s(%s) asc graph info(with tensor attr info):", node->GetNamePtr(),
-            node->GetType().c_str());
-        BackendUtils::DumpAscGraph(node);
+      GELOGI("AscBackend node(%s), type:%s.", node->GetName().c_str(), node->GetType().c_str());
+      const auto &op_desc = node->GetOpDesc();
+      GE_ASSERT_NOTNULL(op_desc);
+      const auto attr = op_desc->GetAttrsGroup<AutoFuseAttrs>();
+      GE_ASSERT_NOTNULL(attr);
+      GE_ASSERT_NOTNULL(attr->GetAscGraph());
+      const auto fused_graph = AscGraphUtils::GetComputeGraph(*(attr->GetAscGraph()));
+      ge::GraphUtils::DumpGEGraphToOnnx(*fused_graph,
+                                        fused_graph->GetName() + "_" + node->GetName() + "_" + proc_name + "_before");
+      fused_graph->Dump();
+      GELOGI("AscBackendPostProcessor: Begin to run the proc(%s) on the graph, graph: %s, parent node: %s(%s).",
+             proc_name.c_str(), fused_graph->GetName().c_str(), node->GetNamePtr(), node->GetType().c_str());
+      GE_ASSERT_SUCCESS(adatper_func(*(attr->GetAscGraph())));
+      GELOGI("AscBackendPostProcessor: End to run the proc(%s) on the graph, graph: %s, parent node: %s(%s).",
+             proc_name.c_str(), fused_graph->GetName().c_str(), node->GetNamePtr(), node->GetType().c_str());
+      ge::GraphUtils::DumpGEGraphToOnnx(*fused_graph,
+                                        fused_graph->GetName() + "_" + node->GetName() + "_" + proc_name + "_after");
+      fused_graph->Dump();
+      GELOGD("dump node:%s(%s) asc graph info(with tensor attr info):", node->GetNamePtr(), node->GetType().c_str());
+      BackendUtils::DumpAscGraph(node);
     } else if (node->GetType() == kFusedAscBackendType) {
-        GELOGI("FusedAscBackend node(%s), type:%s.", node->GetName().c_str(), node->GetType().c_str());
-        GE_ASSERT_NOTNULL(node->GetOpDesc());
-        const auto attr = node->GetOpDesc()->GetAttrsGroup<AutoFuseAttrs>();
-        GE_ASSERT_NOTNULL(attr);
-        GE_ASSERT_NOTNULL(attr->GetAscGraph());
-        GE_ASSERT_SUCCESS(ProcessAscBackendNodes(AscGraphUtils::GetComputeGraph(*(attr->GetAscGraph())),
-            adatper_func, proc_name));
+      GELOGI("FusedAscBackend node(%s), type:%s.", node->GetName().c_str(), node->GetType().c_str());
+      GE_ASSERT_NOTNULL(node->GetOpDesc());
+      const auto attr = node->GetOpDesc()->GetAttrsGroup<AutoFuseAttrs>();
+      GE_ASSERT_NOTNULL(attr);
+      GE_ASSERT_NOTNULL(attr->GetAscGraph());
+      GE_ASSERT_SUCCESS(
+          ProcessAscBackendNodes(AscGraphUtils::GetComputeGraph(*(attr->GetAscGraph())), adatper_func, proc_name));
     }
   }
   return SUCCESS;
@@ -81,22 +79,22 @@ inline Status UpdateTopoId(const AscGraph &asc_graph, const NodePtr &node, int64
 }
 
 inline Status DelNode(const AscGraph &asc_graph, const NodePtr &node) {
-    // 把node前后的节点连接起来
-    const auto src_anchor = node->GetInDataAnchor(0)->GetPeerOutAnchor();
-    GE_ASSERT_GRAPH_SUCCESS(ge::GraphUtils::RemoveEdge(src_anchor, node->GetInDataAnchor(0)));
-    for (const auto &dst_anchor : node->GetOutDataAnchor(0)->GetPeerInDataAnchors()) {
-      GE_ASSERT_GRAPH_SUCCESS(ge::GraphUtils::RemoveEdge(node->GetOutDataAnchor(0), dst_anchor));
-      GE_ASSERT_GRAPH_SUCCESS(ge::GraphUtils::AddEdge(src_anchor, dst_anchor));
-    }
+  // 把node前后的节点连接起来
+  const auto src_anchor = node->GetInDataAnchor(0)->GetPeerOutAnchor();
+  GE_ASSERT_GRAPH_SUCCESS(ge::GraphUtils::RemoveEdge(src_anchor, node->GetInDataAnchor(0)));
+  for (const auto &dst_anchor : node->GetOutDataAnchor(0)->GetPeerInDataAnchors()) {
+    GE_ASSERT_GRAPH_SUCCESS(ge::GraphUtils::RemoveEdge(node->GetOutDataAnchor(0), dst_anchor));
+    GE_ASSERT_GRAPH_SUCCESS(ge::GraphUtils::AddEdge(src_anchor, dst_anchor));
+  }
 
-    // 删除del node和边
-    GELOGD("Remove node %s %s from asc_graph:%s.", node->GetName().c_str(),
-        node->GetType().c_str(), asc_graph.GetName().c_str());
-    GE_ASSERT_GRAPH_SUCCESS(GraphUtils::RemoveJustNode(AscGraphUtils::GetComputeGraph(asc_graph), node),
-                            "[Remove][JustNode] failed, graph:%s, node:%s.", asc_graph.GetName().c_str(),
-                            node->GetName().c_str());
-    NodeUtils::UnlinkAll(*node);
-    return SUCCESS;
+  // 删除del node和边
+  GELOGD("Remove node %s %s from asc_graph:%s.", node->GetName().c_str(), node->GetType().c_str(),
+         asc_graph.GetName().c_str());
+  GE_ASSERT_GRAPH_SUCCESS(GraphUtils::RemoveJustNode(AscGraphUtils::GetComputeGraph(asc_graph), node),
+                          "[Remove][JustNode] failed, graph:%s, node:%s.", asc_graph.GetName().c_str(),
+                          node->GetName().c_str());
+  NodeUtils::UnlinkAll(*node);
+  return SUCCESS;
 }
 
 inline Status FromDtypeToOtherDtype(const NodePtr &node, DataType s_dtype, DataType d_dtype) {
@@ -108,10 +106,9 @@ inline Status FromDtypeToOtherDtype(const NodePtr &node, DataType s_dtype, DataT
     GE_ASSERT_NOTNULL(output_tensor_desc);
     if (output_tensor_desc->GetDataType() == s_dtype) {
       output_tensor_desc->SetDataType(d_dtype);
-      GELOGI("node %s %s output_idx(%d) dtype change from %s to DT_FLOAT.",
-          node->GetName().c_str(), node->GetType().c_str(), i,
-          TypeUtils::DataTypeToSerialString(s_dtype).c_str(),
-          TypeUtils::DataTypeToSerialString(output_tensor_desc->GetDataType()).c_str());
+      GELOGI("node %s %s output_idx(%d) dtype change from %s to DT_FLOAT.", node->GetName().c_str(),
+             node->GetType().c_str(), i, TypeUtils::DataTypeToSerialString(s_dtype).c_str(),
+             TypeUtils::DataTypeToSerialString(output_tensor_desc->GetDataType()).c_str());
     }
   }
   return SUCCESS;
@@ -163,11 +160,10 @@ inline Status GetOutputTensorDesc(const NodePtr &node, GeTensorDescPtr &output_t
 }
 
 inline void TopologicalSorting(const ComputeGraphPtr graph) {
-  graph->TopologicalSorting([](const ge::NodePtr &a, const ge::NodePtr &b) {
-    return a->GetOpDesc()->GetId() < b->GetOpDesc()->GetId();
-  });
+  graph->TopologicalSorting(
+      [](const ge::NodePtr &a, const ge::NodePtr &b) { return a->GetOpDesc()->GetId() < b->GetOpDesc()->GetId(); });
 }
 
-}
-}
-#endif //AIR_CXX_COMPILER_GRAPH_OPTIMIZE_AUTOFUSE_POST_PROCESS_UTIL_H
+}  // namespace asc_adapt
+}  // namespace ge
+#endif  // AIR_CXX_COMPILER_GRAPH_OPTIMIZE_AUTOFUSE_POST_PROCESS_UTIL_H

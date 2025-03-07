@@ -208,6 +208,7 @@ Status BackendUtils::ProcessViewOps(const NodePtr &store_peer_node, const NodePt
           data_node->GetNamePtr(), data_node->GetType().c_str(), pre_data_node->GetNamePtr(),
           pre_data_node->GetType().c_str());
       GE_ASSERT_SUCCESS(TransferOutputTensorToOtherNode(data_node, pre_data_node));
+      GE_ASSERT_SUCCESS(TransferOutputTensorToOtherNode(load_node, pre_load_node));
     } else {
       // 如果前序load包含view操作，需要先反推出view具体操作，然后应用到当前data上
       GELOGD(

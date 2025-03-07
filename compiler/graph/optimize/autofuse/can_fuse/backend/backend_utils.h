@@ -20,6 +20,9 @@ namespace ge {
 const std::string kLoadType = "Load";
 const std::string kStoreType = "Store";
 const std::string kDataType = "Data";
+const std::string kScalarType = "Scalar";
+const std::string kCastType = "Cast";
+const std::string kBroadcastType = "Broadcast";
 const std::string kOutputType = "Output";
 const std::string kNetOutputType = "NetOutput";
 const std::string kAscBackendType = "AscBackend";
