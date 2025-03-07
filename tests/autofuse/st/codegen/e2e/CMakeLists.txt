@@ -20,7 +20,12 @@ add_library(e2e_com SHARED
     ./e2e_load_compare_tensor_ne_store.cpp
     )
 target_link_libraries(e2e_com PUBLIC
-    autofuse_backend
+    ascir
+    optimize
+    codegen
+    ascend_ir
+    ascir_register
+    graph
     )
 target_include_directories(e2e_com PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}

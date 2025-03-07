@@ -23,13 +23,13 @@ function(do_add_codegen_e2e_st_test)
     set(E2E_ST2_EXE_KERNEL_EXE_NAME ${TEST_NAME}_e2e)
 
     add_library(${ATT_SO_NAME} SHARED ${ARG_TILING})
-    target_link_libraries(${ATT_SO_NAME} autofuse_backend)
+    target_link_libraries(${ATT_SO_NAME} codegen)
 
     add_executable(${E2E_ST1_GENERATOR_EXE_NAME} ${ARG_CODEGEN})
     target_link_libraries(${E2E_ST1_GENERATOR_EXE_NAME}
                           -fsanitize=address -fsanitize=leak -fsanitize-recover=address
                           ${ATT_SO_NAME}
-                          autofuse_backend
+                          codegen
                           e2e_com
                           symbolic_expr
                           error_manager

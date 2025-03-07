@@ -126,24 +126,6 @@ add_subdirectory(att)
 add_subdirectory(codegen)
 add_subdirectory(common)
 add_subdirectory(python)
-add_library(autofuse_backend SHARED autofuse.cpp)
-target_include_directories(autofuse_backend PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/codegen)
-if (ENABLE_OPEN_SRC)
-    target_link_libraries(autofuse_backend
-        ascir
-        optimize
-        codegen
-        ascend_ir
-        ascir_register
-        ascgen_log
-        graph)
-else ()
-    target_link_libraries(autofuse_backend
-        ascend_protobuf
-        ascend_ir
-        ascir_register
-        graph)
-endif ()
 
 # #########################以下内容是合并生成一个后端的so################################
 set(TARGET_LIST_FOR_MERGE
