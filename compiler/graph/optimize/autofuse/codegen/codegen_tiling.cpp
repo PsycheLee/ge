@@ -4,7 +4,7 @@
 #include <sstream>
 #include "codegen_common.h"
 #include "ascir_ops.h"
-// #include "gen_tiling_impl.h"
+#include "gen_tiling_impl.h"
 #include "ascir_ops_utils.h"
 #include "ascgen_log.h"
 
@@ -16,7 +16,8 @@ using namespace ge::ops;
 TilingLib::TilingLib(const std::string &lib_path, const std::string &codegen_symbol_name) {
   LOG_PRINT("TilingLib lib_path:%s, symbol_name:%s", lib_path.c_str(), codegen_symbol_name.c_str());
   if (lib_path.empty() || codegen_symbol_name.empty()) {
-    // this->codegen_func_ = att::GenTilingImplAutoFuse;
+    LOG_PRINT("TilingLib using default att api: GenTilingImplAutoFuseV2");
+    this->codegen_func_ = att::GenTilingImplAutoFuseV2;
     return;
   }
 
@@ -80,7 +81,6 @@ std::string TilingLib::Generate(const HintGraph &graph, const std::vector<ascir:
   ss << TilingFuncDef(graph, shape_info);
   ss << std::endl;
 
-  ss << ExternFunctionDeclare(graph) << std::endl;
 /*
   ss << InferShapeDef(graph);
   ss << std::endl;
@@ -134,7 +134,6 @@ std::string TilingLib::Generate(const HintGraph &graph, const std::vector<ascir:
   ss << TilingFuncDef(graph, shape_info);
   ss << std::endl;
 
-  ss << ExternFunctionDeclare(graph) << std::endl;
 /*
   ss << InferShapeDef(graph);
   ss << std::endl;
@@ -166,6 +165,7 @@ std::string TilingLib::TilingFuncDef(const HintGraph &graph,
   std::string tiling_func_name = graph.GetName() + "TilingFunc";
   std::string tiling_data_name = graph.GetName() + "TilingData";
 
+  ss << this->GenGetTilingSizeFunc(graph, tiling_data_name) << std::endl;
   ss << this->GenTilingFunc(graph, tiling_func_name, tiling_data_name) << std::endl;
   ss << this->GenExternTilingFunc(graph, shape_info, tiling_func_name, tiling_data_name) << std::endl;
 
@@ -287,8 +287,7 @@ namespace gert {
 })";
   uint32_t index = 0;
   ss << tiling_context << std::endl;
-  ss << extern_c << " ge::graphStatus " << CamelToLowerSneak(func) << "_v2"
-     << "(gert::TilingSymbolEvalContext *context)" << std::endl;
+  ss << extern_c << " ge::graphStatus TilingFunc(gert::TilingSymbolEvalContext *context)" << std::endl;
   ss << "{" << std::endl;
   for (auto sizeptr : graph.GetAllSizeVar()) {
     if (!(sizeptr->expr.IsConstExpr())) {
@@ -300,20 +299,16 @@ namespace gert {
       ss << "  auto s" << index++ << " = context->" << it->second << std::endl;
     }
   }
-  ss << "  auto kernel_context =  reinterpret_cast<gert::KernelContext *>(context);" << std::endl;
+  ss << "  auto tiling_data =  context->GetTilingData<" << tiling << ">();" << std::endl;
   ss << "  uint32_t workspace_size;" << std::endl;
   ss << "  uint64_t block_dim;" << std::endl;
-  ss << "  auto tiling_data_ptr = kernel_context->GetOutputPointer<gert::TilingData *>(gert::TilingContext::kOutputTilingData);" << std::endl;
-  ss << "  if (tiling_data_ptr == nullptr) {return ge::FAILED;}" << std::endl;
-  ss << "  auto tiling_data_holder = gert::TilingData::CreateCap(sizeof(" << tiling << "));" << std::endl;
-  ss << "  *tiling_data_ptr = reinterpret_cast<gert::TilingData *>(tiling_data_holder.get());" << std::endl;
   ss << "  auto ret = " << func << "(";
   for (uint32_t i = 0; i < index; i++) {
     ss << "s" << i <<", ";
   }
-  ss << "reinterpret_cast<" << tiling << " *>(tiling_data_holder.get()), &workspace_size, &block_dim);" << std::endl;
+  ss << "tiling_data, &workspace_size, &block_dim);" << std::endl;
   ss << "  context->SetBlockDim(block_dim);" << std::endl;
-  ss << "  *context->GetWorkspaceSizes(0) = workspace_size;" << std::endl;
+  ss << "  *context->GetWorkspaceSizes(1) = workspace_size;" << std::endl;
   ss << "  return ret;" << std::endl;
   ss << "}" << std::endl;
 
@@ -322,8 +317,8 @@ namespace gert {
 
 std::string TilingLib::GenGetTilingSizeFunc(const ascir::HintGraph &graph,const std::string tiling) const {
   std::stringstream ss;
-  std::string tiling_func_name = graph.GetName() + "GetTilingSize";
-  ss << "extern \"C\" size_t " << CamelToLowerSneak(tiling_func_name) << "()" << std::endl;
+  LOG_PRINT("start %s Gen GetTilingDataSize function", graph.GetName().c_str());
+  ss << "extern \"C\" size_t GetTilingDataSize()" << std::endl;
   ss << "{" <<std::endl;
   ss << "  return sizeof(" << tiling << ");" << std::endl;
   ss << "}" << std::endl;

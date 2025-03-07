@@ -24,6 +24,7 @@ if (ENABLE_OPEN_SRC)
         ascir
         ascgen_common
         symbolic_expr
+        att
         json
         ascendc_api_extend
     )

@@ -106,6 +106,8 @@ Status Codegen::GenerateKernel(const ascir::HintGraph &graph,
 }
 
 std::string Codegen::GenGetKernelAndJson(const std::string& kernel_path, const std::string& json_path) const {
+  // 当前只获取kernel，后续计划json也会打包起来
+  (void)json_path;
   std::stringstream ss;
   std::ifstream kernel_file(kernel_path, std::ios::binary | std::ios::ate);
   if (!kernel_file.is_open()) {
@@ -119,46 +121,26 @@ std::string Codegen::GenGetKernelAndJson(const std::string& kernel_path, const s
   kernel_file.read(reinterpret_cast<char*>(kernel_data.data()), kernel_file_size);
   kernel_file.close();
 
-  std::ifstream json_file(json_path, std::ios::binary | std::ios::ate);
-  if (!json_file.is_open()) {
-    ERROR_PRINT("json_path::%s open failed", json_path.c_str());
-    throw std::runtime_error("json_path::" + json_path + " open failed");
-  }
-
-  std::streamsize json_file_size = json_file.tellg();
-  json_file.seekg(0, std::ios::beg);
-  std::vector<uint8_t> json_data(json_file_size);
-  json_file.read(reinterpret_cast<char*>(json_data.data()), json_file_size);
-  json_file.close();
-
   ss << "#include <cstdint>" << std::endl;
+  ss << "#include <cstring>" << std::endl;
   ss << "#include <vector>" << std::endl;
-  ss << "void GetKernelAndJson(uint8_t* kernel, uint32_t& kernel_len, uint8_t* json, uint32_t& json_len) {" << std::endl;
-  ss << "  std::vector<uint8_t> temp_kernel = {";
-  for (uint32_t i = 0; i < kernel_file_size; i++) {
-    if (i % 20 == 0) {
-      ss << std::endl << "    ";
+  ss << "void GetKernelBin(std::vector<char> &kernel_bin) {" << std::endl;
+  if (kernel_file_size == 0) {
+    ss << "  std::vector<uint8_t> temp_kernel = {};" << std::endl;
+    ss << "  return;" << std::endl;
+  } else {
+    ss << "  std::vector<uint8_t> temp_kernel = {";
+    for (uint32_t i = 0; i < kernel_file_size; i++) {
+      if (i % 20 == 0) {
+        ss << std::endl << "    ";
+      }
+      ss << std::to_string(kernel_data[i]) << ", ";
     }
-    ss << std::to_string(kernel_data[i]) << ", ";
-  }
-  ss << "};" << std::endl;
-  ss << "  for (uint32_t i = 0; i < " << std::to_string(kernel_file_size) << "; i++) {" << std::endl;
-  ss << "    kernel[i] = temp_kernel[i];" << std::endl;
-  ss << "  }" << std::endl;
-  ss << "  kernel_len = " << std::to_string(kernel_file_size) << ";" << std::endl;
+    ss << "};" << std::endl;
 
-  ss << "  std::vector<uint8_t> temp_json = {";
-  for (uint32_t i = 0; i < json_file_size; i++) {
-    if (i % 20 == 0) {
-      ss << std::endl << "    ";
-    }
-    ss << std::to_string(json_data[i]) << ", ";
+    ss << "  kernel_bin.resize(temp_kernel.size());" << std::endl;
+    ss << "  std::memcpy(kernel_bin.data(), temp_kernel.data(), temp_kernel.size() * sizeof(uint8_t));" << std::endl;
   }
-  ss << "};" << std::endl;
-  ss << "  for (uint32_t i = 0; i < " << std::to_string(json_file_size) << "; i++) {" << std::endl;
-  ss << "    kernel[i] = temp_json[i];" << std::endl;
-  ss << "  }" << std::endl;
-  ss << "  json_len = " << std::to_string(json_file_size) << ";" << std::endl;
   ss << "}";
   return ss.str();
 }

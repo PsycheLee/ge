@@ -278,7 +278,7 @@ std::string TBuf::AllocBuf() const {
 }
 
 Tiler::Tiler(const std::string& tiling_data_type, const std::string &tiling_data_name)
-    : tiling_data(Type{tiling_data_type}, tiling_data_name),
+    : tiling_data(Type{tiling_data_type}, tiling_data_name), gm_tiling(GM_ADDR_t, "gm_tiling"),
       block_dim("block_dim")
 {}
 
@@ -2731,12 +2731,12 @@ Status Kernel::ParseGraph(const ascir::ImplGraph &graph, const ascir::ScheduleRe
       ERROR_PRINT("Codegen unsupported input[%s] type[%s]", input->GetName().c_str(), input->GetType().c_str());
       return ASCCOMMON_ERR;
     }
-    kernel.inputs.emplace_back(GM_ADDR(input->GetName()));
+    kernel.inputs.emplace_back(GM_ADDR(codegen::GenValueName(input->GetName())));
     kernel.input_tensors.emplace_back(input->outputs[0].attr.mem.tensor_id);
   }
 
   for (auto output : schedule_result.output_nodes) {
-    kernel.outputs.emplace_back(GM_ADDR(output->GetName()));
+    kernel.outputs.emplace_back(GM_ADDR(codegen::GenValueName(output->GetName())));
     kernel.output_tensors.emplace_back(output->inputs[0].attr.mem.tensor_id);
   }
 

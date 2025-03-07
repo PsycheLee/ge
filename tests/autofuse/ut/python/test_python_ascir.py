@@ -1168,9 +1168,8 @@ class TestCodeGenLoadAbsStore():
         assert len(impl_graphs) != 0
 
     def test_codegen(self):
-        options = AutofuserOptions()
-        scheduler = Schedule(options)
-        codegen = CodeGen(options)
+        scheduler = Schedule()
+        codegen = CodeGen(tiling_lib_path="./test", tiling_lib_codegen_symbol="test")
 
         hint_graph = self.construct_graph()
         impl_graphs = scheduler.schedule(hint_graph)
@@ -1228,25 +1227,12 @@ class TestCodeGenLoadAbsStore():
 
         assert get_kernel == "".join([
             "#include <cstdint>\n"
+            "#include <cstring>\n"
             "#include <vector>\n"
-            "void GetKernelAndJson(uint8_t* kernel, uint32_t& kernel_len, uint8_t* json, uint32_t& json_len) {\n"
+            "void GetKernelBin(std::vector<char> &kernel_bin) {\n"
             "  std::vector<uint8_t> temp_kernel = {\n"
             "    84, 104, 105, 115, 32, 105, 115, 32, 97, 32, 46, 111, 32, 102, 105, 108, 101, 32, 99, 111, \n"
             "    110, 116, 101, 110, 116, 46, };\n"
-            "  for (uint32_t i = 0; i < 26; i++) {\n"
-            "    kernel[i] = temp_kernel[i];\n"
-            "  }\n"
-            "  kernel_len = 26;\n"
-            "  std::vector<uint8_t> temp_json = {\n"
-            "    123, 10, 32, 32, 32, 32, 34, 110, 97, 109, 101, 34, 58, 32, 34, 65, 108, 105, 99, 101, \n"
-            "    34, 44, 10, 32, 32, 32, 32, 34, 97, 103, 101, 34, 58, 32, 51, 48, 44, 10, 32, 32, \n"
-            "    32, 32, 34, 105, 115, 95, 115, 116, 117, 100, 101, 110, 116, 34, 58, 32, 102, 97, 108, 115, \n"
-            "    101, 44, 10, 32, 32, 32, 32, 34, 99, 111, 117, 114, 115, 101, 115, 34, 58, 32, 91, 10, \n"
-            "    32, 32, 32, 32, 32, 32, 32, 32, 34, 77, 97, 116, 104, 34, 44, 10, 32, 32, 32, 32, \n"
-            "    32, 32, 32, 32, 34, 83, 99, 105, 101, 110, 99, 101, 34, 44, 10, 32, 32, 32, 32, 32, \n"
-            "    32, 32, 32, 34, 72, 105, 115, 116, 111, 114, 121, 34, 10, 32, 32, 32, 32, 93, 10, 125, };\n"
-            "  for (uint32_t i = 0; i < 140; i++) {\n"
-            "    kernel[i] = temp_json[i];\n"
-            "  }\n"
-            "  json_len = 140;\n"
+            "  kernel_bin.resize(temp_kernel.size());\n"
+            "  std::memcpy(kernel_bin.data(), temp_kernel.data(), temp_kernel.size() * sizeof(uint8_t));\n"
             "}"])

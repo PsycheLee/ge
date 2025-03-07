@@ -192,6 +192,7 @@ class TBuf : public Variable {
 class Tiler : public Code {
  public:
   Variable tiling_data;
+  Variable gm_tiling;
 
   Int block_dim;
   std::map<ascir::AxisId, codegen::Axis> axis;
