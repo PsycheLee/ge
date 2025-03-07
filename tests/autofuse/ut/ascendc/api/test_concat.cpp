@@ -1,0 +1,348 @@
+#include "gtest/gtest.h"
+
+#include "tikicpulib.h"
+#include "kernel_operator.h"
+using namespace AscendC;
+
+#include "utils.h"
+#include "concat.h"
+
+template<class T>
+void GmToUb(LocalTensor<T>& local, T* gm, const ConcatParams<T, 2>& src) {
+  for (int i = 0; i < src.shape[0]; i++) {
+    for (int j = 0; j < src.stride[0]; j++) {
+      if (j < src.shape[1]) {
+        local.SetValue(i * src.stride[0] + j , gm[i * src.shape[1] + j]);
+      } else {
+        local.SetValue(i * src.stride[0] + j , 66);
+      }
+    }
+  }
+}
+
+template<class T>
+void UbToGm(T* gm, LocalTensor<T>& local, const ConcatParams<T, 2>& dst) {
+  int align_num = (sizeof(T) == 4) ? 8 : 16;
+  int align = (dst.shape[1] + align_num - 1) / align_num * align_num;
+  for (int i = 0; i < dst.shape[0]; i++) {
+    for (int j = 0; j < dst.stride[0]; j++) {
+      if (j < dst.shape[1]) {
+        gm[i * dst.shape[1] + j] = local.GetValue(i * dst.stride[0] + j);
+      }
+    }
+  }
+}
+
+template<class T>
+void GmToUb3D(LocalTensor<T>& local, T* gm, const ConcatParams<T, 3>& src, bool inter) {
+  if (inter) {
+    for (int i = 0; i < src.shape[0]; i++) {
+      for (int j = 0; j < src.shape[1]; j++) {
+        for (int k = 0; k < src.shape[2]; k++) {
+          local.SetValue(i * src.stride[0]  + j * src.shape[2] + k , gm[i * src.shape[1] * src.shape[2] + j * src.shape[2] + k]);
+        }
+      }
+    }
+    return;
+  }
+  for (int i = 0; i < src.shape[0]; i++) {
+    for (int j = 0; j < src.shape[1]; j++) {
+      for (int k = 0; k < src.stride[1]; k++) {
+        if (k < src.shape[2]) {
+          local.SetValue(i * src.shape[1] * src.stride[1] + j * src.stride[1] + k , gm[i * src.shape[1] * src.shape[2] + j * src.shape[2] + k]);
+        } else {
+          local.SetValue(i * src.shape[1] * src.stride[1] + j * src.stride[1] + k , 66);
+        }
+     }
+    }
+  }
+}
+
+template<class T>
+void UbToGm3D(T* gm, LocalTensor<T>& local, const ConcatParams<T, 3>& dst, bool inter) {
+  if (inter) {
+    for (int i = 0; i < dst.shape[0]; i++) {
+      for (int j = 0; j < dst.shape[1]; j++) {
+        for (int k = 0; k < dst.shape[2]; k++) {
+          gm[i * dst.shape[1] * dst.shape[2] + j * dst.shape[2] + k] = local.GetValue(i * dst.stride[0] + j * dst.shape[2] + k);
+        }
+      }
+    }
+    return;
+  }
+  for (int i = 0; i < dst.shape[0]; i++) {
+    for (int j = 0; j < dst.shape[1]; j++) {
+      for (int k = 0; k < dst.stride[1]; k++) {
+        if (k < dst.shape[2]) {
+          gm[i * dst.shape[1] * dst.shape[2] + j * dst.shape[2] + k] = local.GetValue(i * dst.shape[1] * dst.stride[1] + j * dst.stride[1] + k);
+        }
+      }
+    }
+  }
+}
+
+template<class T>
+void TestConcatExtendLastAxis(std::vector<uint32_t> &input1_shape,
+  std::vector<uint32_t> &input2_shape, std::vector<uint32_t> &output_shape) {
+  int input1_size = input1_shape[0] * input1_shape[1];
+  int input2_size = input2_shape[0] * input2_shape[1];
+  int output_size = output_shape[0] * output_shape[1];
+
+  T *x1 = (T*)AscendC::GmAlloc(sizeof(T) * input1_size);
+  T *x2 = (T*)AscendC::GmAlloc(sizeof(T) * input2_size);
+  T *y = (T*)AscendC::GmAlloc(sizeof(T) * output_size);
+  T *expect = (T*)AscendC::GmAlloc(sizeof(T) * output_size);
+
+  for (int i = 0; i < input1_shape[0]; i++) {
+    for (int j = 0; j < input1_shape[1]; j++) {
+      x1[i*input1_shape[1] + j] = j;
+    }
+  }
+
+  for (int i = 0; i < input2_shape[0]; i++) {
+    for (int j = 0; j < input2_shape[1]; j++) {
+      x2[i*input2_shape[1] + j] = j + input1_shape[1];
+    }
+  }
+
+  for (int i = 0; i < output_shape[0]; i++) {
+    for (int j = 0; j < output_shape[1]; j++) {
+      expect[i * output_shape[1] + j] = j;
+    }
+  }
+
+  // 构造Api调用函数
+  auto kernel = [](uint32_t first_axis_size, uint32_t x1_last_axis_size, uint32_t x2_last_axis_size,
+                uint32_t y_last_axis_size, T *x1, T *x2, T *y) {
+    // 1. 分配内存
+    TPipe tpipe;
+    TBuf<TPosition::VECCALC> x1buf, x2buf, ybuf, tmp;
+    uint32_t align_size = 32 / sizeof(T);
+    uint32_t x1_stride = (x1_last_axis_size + align_size - 1) / align_size  * align_size;
+    uint32_t x2_stride = (x2_last_axis_size + align_size - 1) / align_size  * align_size;
+    uint32_t y_stride = ((y_last_axis_size + align_size - 1) / align_size) * align_size;
+    tpipe.InitBuffer(x1buf, sizeof(T) * first_axis_size * x1_stride);
+    tpipe.InitBuffer(x2buf, sizeof(T) * first_axis_size * x2_stride);
+    tpipe.InitBuffer(ybuf,  sizeof(T) * first_axis_size * y_stride);
+    tpipe.InitBuffer(tmp, 8 * 1024);
+
+    auto l_x1 = x1buf.Get<T>();
+    auto l_x2 = x2buf.Get<T>();
+    auto l_y  = ybuf.Get<T>();
+    auto l_tmp = tmp.Get<uint8_t>();
+
+    const uint32_t concat_dim = 1;
+    ConcatParams<T, 2> dst = {
+      {first_axis_size, y_last_axis_size},
+      {y_stride, 1},
+      l_y,
+    };
+
+    ConcatParams<T, 2> srcs[2] = {
+      {{first_axis_size, x1_last_axis_size}, {x1_stride, 1}, l_x1,},
+      {{first_axis_size, x2_last_axis_size}, {x2_stride, 1}, l_x2,},
+    };
+
+    GmToUb(l_x1, x1, srcs[0]);
+    GmToUb(l_x2, x2, srcs[1]);
+
+    ConcatExtend<T, 2, 2>(dst, srcs, concat_dim, l_tmp);
+
+    UbToGm(y, l_y, dst);
+  };
+
+  // 调用kernel
+  AscendC::SetKernelMode(KernelMode::AIV_MODE);
+
+  ICPU_RUN_KF(kernel, 1, input1_shape[0], input1_shape[1], input2_shape[1], output_shape[1], x1, x2, y);
+
+  // 验证结果
+  int diff_count = 0;
+  for (int i = 0; i < output_shape[0]; i++) {
+    for (int j = 0; j < output_shape[1]; j++) {
+      auto diff = (double)(y[i*output_shape[1] + j] - expect[i*output_shape[1] + j]);
+      if (diff < -1e-5 || diff > 1e-5) {
+        diff_count++;
+      }
+    }
+  }
+
+  EXPECT_EQ(diff_count, 0);
+}
+
+TEST(TestApiConcat, Test_concat_last_axis) {
+  std::vector<std::vector<uint32_t>> input1_shape = {{1, 1}, {5, 3}, {13, 3}, {13, 3}, {16, 2}, {16, 5}, {31, 17}, {31, 33}, {32, 8}, {64, 14}};
+  std::vector<std::vector<uint32_t>> input2_shape = {{1, 1}, {5, 4}, {13, 2}, {13, 6}, {16, 3}, {16, 10}, {31, 6}, {31, 6}, {32, 16}, {64, 13}};
+  std::vector<std::vector<uint32_t>> output_shape = {{1, 2}, {5, 7}, {13, 5}, {13, 9}, {16, 5}, {16, 15}, {31, 23}, {31, 39}, {32, 24}, {64, 27}};
+  for (auto idx = 0; idx < input1_shape.size(); idx++) {
+    TestConcatExtendLastAxis<float>(input1_shape[idx], input2_shape[idx], output_shape[idx]);
+    TestConcatExtendLastAxis<half>(input1_shape[idx], input2_shape[idx], output_shape[idx]);
+    TestConcatExtendLastAxis<uint8_t>(input1_shape[idx], input2_shape[idx], output_shape[idx]);
+    TestConcatExtendLastAxis<int64_t>(input1_shape[idx], input2_shape[idx], output_shape[idx]);
+  }
+}
+
+template<class T>
+void TestConcatExtendInterAxis(std::vector<uint32_t> &input1_shape,
+  std::vector<uint32_t> &input2_shape, std::vector<uint32_t> &output_shape, const uint32_t concat_dim) {
+  int input1_size = input1_shape[0] * input1_shape[1] * input1_shape[2];
+  int input2_size = input2_shape[0] * input2_shape[1] * input2_shape[2];
+  int output_size = output_shape[0] * output_shape[1] * output_shape[2];
+
+  T *x1 = (T*)AscendC::GmAlloc(sizeof(T) * input1_size);
+  T *x2 = (T*)AscendC::GmAlloc(sizeof(T) * input2_size);
+  T *y = (T*)AscendC::GmAlloc(sizeof(T) * output_size);
+  T *expect = (T*)AscendC::GmAlloc(sizeof(T) * output_size);
+
+  for (int i = 0; i < input1_shape[0]; i++) {
+    for (int j = 0; j < input1_shape[1]; j++) {
+      for (int k = 0; k < input1_shape[2]; k++) {
+        x1[i*(input1_shape[1] * input1_shape[2]) + j * input1_shape[2] + k] = k;
+      }
+    }
+  }
+
+  for (int i = 0; i < input2_shape[0]; i++) {
+    for (int j = 0; j < input2_shape[1]; j++) {
+      for (int k = 0; k < input2_shape[2]; k++) {
+        x2[i*(input2_shape[1] * input2_shape[2])  + j * input2_shape[2] + k] = k;
+      }
+    }
+  }
+  
+  if (concat_dim == 1) {
+    for (int i = 0; i < output_shape[0]; i++) {
+      for (int j = 0; j < output_shape[1]; j++) {
+        for (int k = 0; k < output_shape[2]; k++) {
+          expect[i*output_shape[1] * output_shape[2] + j * output_shape[2] + k] = k;
+        }
+      }
+    }
+  } else {
+    for (int i = 0; i < output_shape[0]; i++) {
+      for (int j = 0; j < output_shape[1]; j++) {
+        for (int k = 0; k < output_shape[2]; k++) {
+          if (k < input1_shape[2]) {
+            expect[i*output_shape[1] * output_shape[2] + j * output_shape[2] + k] = k;
+          } else {
+            expect[i*output_shape[1] * output_shape[2] + j * output_shape[2] + k] = k - input1_shape[2];
+          }
+        }
+      }
+    }
+  }
+  
+
+  // 构造Api调用函数
+  auto kernel = [](uint32_t first_axis_size, uint32_t x1_inter_axis_size, uint32_t x2_inter_axis_size,
+                uint32_t x1_last_axis_size, uint32_t x2_last_axis_size, T *x1, T *x2, T *y, uint32_t concat_dim) {
+    // 1. 分配内存
+    TPipe tpipe;
+    TBuf<TPosition::VECCALC> x1buf, x2buf, ybuf, tmp;
+    uint32_t align_size = 32 / sizeof(T);
+    uint32_t x1_inter_stride = (x1_last_axis_size + align_size - 1) / align_size  * align_size;
+    uint32_t x2_inter_stride = (x2_last_axis_size + align_size - 1) / align_size  * align_size;
+    uint32_t y_stride = ((x1_last_axis_size + x2_last_axis_size) + align_size - 1) / align_size  * align_size;
+    uint32_t y_inter_size = 0;
+    uint32_t y_last_size = 0;
+    uint32_t y_inter_stride = 0;
+    tpipe.InitBuffer(x1buf, sizeof(T) * first_axis_size * x1_inter_axis_size * x1_inter_stride);
+    tpipe.InitBuffer(x2buf, sizeof(T) * first_axis_size * x2_inter_axis_size * x2_inter_stride);
+    if (concat_dim == 1) {
+      x1_inter_stride = (x1_inter_axis_size * x1_last_axis_size + align_size - 1) / align_size  * align_size;
+      x2_inter_stride = (x2_inter_axis_size * x2_last_axis_size + align_size - 1) / align_size  * align_size;
+      y_inter_size = x1_inter_axis_size + x2_inter_axis_size;
+      y_last_size = x1_last_axis_size;
+      y_inter_stride = (y_inter_size * y_last_size  + align_size - 1) / align_size  * align_size;
+      tpipe.InitBuffer(ybuf,  sizeof(T) * first_axis_size * y_inter_stride);
+    } else {
+      y_inter_size = x1_inter_axis_size;
+      y_last_size = x1_last_axis_size + x2_last_axis_size;
+      y_inter_stride = y_stride;
+      tpipe.InitBuffer(ybuf,  sizeof(T) * first_axis_size * y_inter_size *y_stride);
+    }
+
+    tpipe.InitBuffer(tmp, 8 * 1024);
+
+    auto l_x1 = x1buf.Get<T>();
+    auto l_x2 = x2buf.Get<T>();
+    auto l_y  = ybuf.Get<T>();
+    auto l_tmp = tmp.Get<uint8_t>();
+
+    ConcatParams<T, 3> srcs[2];
+    ConcatParams<T, 3> dst;
+    bool inter = false;
+    if (concat_dim == 1) {
+      inter = true;
+      srcs[0] = {{first_axis_size, x1_inter_axis_size, x1_last_axis_size}, {x1_inter_stride, x1_last_axis_size, 1}, l_x1,};
+      srcs[1] = {{first_axis_size, x2_inter_axis_size, x2_last_axis_size}, {x2_inter_stride, x2_last_axis_size, 1}, l_x2,};
+      dst = {
+        {first_axis_size, y_inter_size, y_last_size},
+        {y_inter_stride, y_last_size, 1},
+        l_y,
+      };
+    } else {
+      srcs[0] = {{first_axis_size, x1_inter_axis_size, x1_last_axis_size}, {x1_inter_axis_size * x1_inter_stride, x1_inter_stride, 1}, l_x1,};
+      srcs[1] = {{first_axis_size, x2_inter_axis_size, x2_last_axis_size}, {x2_inter_axis_size * x2_inter_stride, x2_inter_stride, 1}, l_x2,};
+      dst = {
+        {first_axis_size, y_inter_size, y_last_size},
+        {y_inter_size * y_inter_stride, y_inter_stride, 1},
+        l_y,
+      };
+    }
+
+    GmToUb3D(l_x1, x1, srcs[0], inter);
+    GmToUb3D(l_x2, x2, srcs[1], inter);
+
+    ConcatExtend<T, 3, 2>(dst, srcs, concat_dim, l_tmp);
+
+    UbToGm3D(y, l_y, dst, inter);
+  };
+
+  // 调用kernel
+  AscendC::SetKernelMode(KernelMode::AIV_MODE);
+
+  ICPU_RUN_KF(kernel, 1, input1_shape[0], input1_shape[1], input2_shape[1], input1_shape[2], input2_shape[2], x1, x2, y, concat_dim);
+
+  // 验证结果
+  int diff_count = 0;
+  for (int i = 0; i < output_shape[0]; i++) {
+    for (int j = 0; j < output_shape[1]; j++) {
+      for (int k =0; k < output_shape[2]; k++) {
+        auto diff = (double)(y[i*output_shape[1] * output_shape[2] + j * output_shape[2] + k] -
+          expect[i*output_shape[1] * output_shape[2] + j * output_shape[2] + k]);
+        if (diff < -1e-5 || diff > 1e-5) {
+          diff_count++;
+        }
+      }
+    }
+  }
+
+  EXPECT_EQ(diff_count, 0);
+}
+
+TEST(TestApiConcat, Test_concat_inter_axis) {
+   std::vector<std::vector<uint32_t>> input1_shape = {{3, 4, 133}};
+   std::vector<std::vector<uint32_t>> input2_shape = {{3, 4, 133}};
+   std::vector<std::vector<uint32_t>> output_shape = {{3, 8, 133}};
+  for (auto idx = 0; idx < input1_shape.size(); idx++) {
+    TestConcatExtendInterAxis<float>(input1_shape[idx], input2_shape[idx], output_shape[idx], 1);
+    TestConcatExtendInterAxis<half>(input1_shape[idx], input2_shape[idx], output_shape[idx], 1);
+    TestConcatExtendInterAxis<uint8_t>(input1_shape[idx], input2_shape[idx], output_shape[idx], 1);
+    TestConcatExtendInterAxis<int64_t>(input1_shape[idx], input2_shape[idx], output_shape[idx], 1);
+  }
+}
+
+TEST(TestApiConcat, Test_concat_last_axis_and_vectorized_axis_great_than_2) {
+   std::vector<std::vector<uint32_t>> input1_shape = {{3, 4, 133}};
+   std::vector<std::vector<uint32_t>> input2_shape = {{3, 4, 133}};
+   std::vector<std::vector<uint32_t>> output_shape = {{3, 4, 133 * 2}};
+  for (auto idx = 0; idx < input1_shape.size(); idx++) {
+    TestConcatExtendInterAxis<float>(input1_shape[idx], input2_shape[idx], output_shape[idx], 2);
+    TestConcatExtendInterAxis<half>(input1_shape[idx], input2_shape[idx], output_shape[idx], 2);
+    TestConcatExtendInterAxis<uint8_t>(input1_shape[idx], input2_shape[idx], output_shape[idx], 2);
+    TestConcatExtendInterAxis<int64_t>(input1_shape[idx], input2_shape[idx], output_shape[idx], 2);
+  }
+}
+
+

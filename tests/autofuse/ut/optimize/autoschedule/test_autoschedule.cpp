@@ -1,0 +1,918 @@
+#include <ascend_ir.h>
+#include <ascir_ops.h>
+#include <ascir_utils.h>
+#include <iostream>
+
+#include "gtest/gtest.h"
+
+#include "ascend_ir.h"
+#include "ascir_ops.h"
+#include "ascir_utils.h"
+
+#include "graph_utils_ex.h"
+
+#define private public
+#include "autoschedule/autoschedule.h"
+#undef private
+#include "ascir_ops_utils.h"
+#include "ascir_utils.h"
+#include "autoschedule/tiling_group.h"
+
+using namespace std;
+using namespace ascir;
+using namespace ge;
+using namespace ge::ops;
+using namespace optimize::autoschedule;
+
+static void Construct_LoadAbsStore(ge::AscGraph& graph) {
+    auto s0 = graph.CreateSizeVar("s0");
+    auto s1 = graph.CreateSizeVar("s1");
+    auto s2 = graph.CreateSizeVar("s2");
+
+    auto z0 = graph.CreateAxis("z0", s0);
+    auto z1 = graph.CreateAxis("z1", s1);
+    auto z2 = graph.CreateAxis("z2", s2);
+
+    ge::ascir_op::Data x("x", graph);
+    x.attr.sched.axis = {z0.id, z1.id, z2.id};
+    x.attr.api.compute_type = ComputeType::kComputeInvalid;
+    x.y.dtype = ge::DT_FLOAT16;
+    *x.y.axis = {z0.id, z1.id, z2.id};
+    *x.y.repeats = {s0, s1, s2};
+    *x.y.strides = {s1*s2, s2, One};
+
+    ge::ascir_op::Load load("load");
+    graph.AddNode(load);
+    load.x = x.y;
+    load.attr.sched.axis = {z0.id, z1.id, z2.id};
+    load.attr.api.compute_type = ComputeType::kComputeLoad;
+    load.y.dtype = ge::DT_FLOAT16;
+    *load.y.axis = {z0.id, z1.id, z2.id};
+    *load.y.repeats = {s0, s1, s2};
+    *load.y.strides = {s1*s2, s2, One};
+
+    ge::ascir_op::Abs abs("abs");
+    graph.AddNode(abs);
+    abs.x = load.y;
+    abs.attr.sched.axis = {z0.id, z1.id, z2.id};
+    abs.attr.api.compute_type = ComputeType::kComputeElewise;
+    abs.y.dtype = ge::DT_FLOAT16;
+    *abs.y.axis = {z0.id, z1.id, z2.id};
+    *abs.y.repeats = {s0, s1, s2};
+    *abs.y.strides = {s1*s2, s2, One};
+
+    ge::ascir_op::Store store("store");
+    graph.AddNode(store);
+    store.x = abs.y;
+    store.attr.sched.axis = {z0.id, z1.id, z2.id};
+    store.attr.api.compute_type = ComputeType::kComputeStore;
+    store.y.dtype = ge::DT_FLOAT16;
+    *store.y.axis = {z0.id, z1.id, z2.id};
+    *store.y.repeats = {s0, s1, s2};
+    *store.y.strides = {s1*s2, s2, One};
+
+    ge::ascir_op::Output y("y");
+    y.x = store.y;
+    y.attr.sched.axis = {z0.id, z1.id, z2.id};
+    y.attr.api.compute_type = ComputeType::kComputeInvalid;
+    y.y.dtype = ge::DT_FLOAT16;
+    *y.y.axis = {z0.id, z1.id, z2.id};
+    *y.y.repeats = {s0, s1, s2};
+    *y.y.strides = {s1*s2, s2, One};
+}
+
+static void Construct_ElementwiseAbs(ge::AscGraph& graph) {
+    auto s0 = graph.CreateSizeVar("s0");
+
+    auto z0 = graph.CreateAxis("z0", s0);
+
+    ge::ascir_op::Data x("x", graph);
+    x.attr.sched.axis = {z0.id};
+    x.attr.api.compute_type = ComputeType::kComputeInvalid;
+    x.y.dtype = ge::DT_FLOAT16;
+    *x.y.axis = {z0.id};
+    *x.y.repeats = {s0};
+    *x.y.strides = {One};
+
+    ge::ascir_op::Load load("load");
+    graph.AddNode(load);
+    load.x = x.y;
+    load.attr.sched.axis = {z0.id};
+    load.attr.api.compute_type = ComputeType::kComputeLoad;
+    load.y.dtype = ge::DT_FLOAT16;
+    *load.y.axis = {z0.id};
+    *load.y.repeats = {s0};
+    *load.y.strides = {One};
+
+    ge::ascir_op::Abs abs("abs");
+    graph.AddNode(abs);
+    abs.x = load.y;
+    abs.attr.sched.axis = {z0.id};
+    abs.attr.api.compute_type = ComputeType::kComputeElewise;
+    abs.y.dtype = ge::DT_FLOAT16;
+    *abs.y.axis = {z0.id};
+    *abs.y.repeats = {s0};
+    *abs.y.strides = {One};
+
+    ge::ascir_op::Store store("store");
+    graph.AddNode(store);
+    store.x = abs.y;
+    store.attr.sched.axis = {z0.id};
+    store.attr.api.compute_type = ComputeType::kComputeStore;
+    store.y.dtype = ge::DT_FLOAT16;
+    *store.y.axis = {z0.id};
+    *store.y.repeats = {s0};
+    *store.y.strides = {One};
+
+    ge::ascir_op::Output y("y");
+    y.x = store.y;
+    y.attr.sched.axis = {z0.id};
+    y.attr.api.compute_type = ComputeType::kComputeInvalid;
+    y.y.dtype = ge::DT_FLOAT16;
+    *y.y.axis = {z0.id};
+    *y.y.repeats = {s0};
+    *y.y.strides = {One};
+}
+
+static void Construct_ElementwiseFusion(ge::AscGraph& graph) {
+    auto s0 = graph.CreateSizeVar("s0");
+
+    auto z0 = graph.CreateAxis("z0", s0);
+
+    ge::ascir_op::Data x("x", graph);
+    x.attr.sched.axis = {z0.id};
+    x.attr.api.compute_type = ComputeType::kComputeInvalid;
+    x.y.dtype = ge::DT_FLOAT16;
+    *x.y.axis = {z0.id};
+    *x.y.repeats = {s0};
+    *x.y.strides = {One};
+
+    ge::ascir_op::Load load("load");
+    graph.AddNode(load);
+    load.x = x.y;
+    load.attr.sched.axis = {z0.id};
+    load.attr.api.compute_type = ComputeType::kComputeLoad;
+    load.y.dtype = ge::DT_FLOAT16;
+    *load.y.axis = {z0.id};
+    *load.y.repeats = {s0};
+    *load.y.strides = {One};
+
+    ge::ascir_op::Abs abs0("abs0");
+    graph.AddNode(abs0);
+    abs0.x = load.y;
+    abs0.attr.sched.axis = {z0.id};
+    abs0.attr.api.compute_type = ComputeType::kComputeElewise;
+    abs0.y.dtype = ge::DT_FLOAT16;
+    *abs0.y.axis = {z0.id};
+    *abs0.y.repeats = {s0};
+    *abs0.y.strides = {One};
+
+    ge::ascir_op::Abs abs1("abs1");
+    graph.AddNode(abs1);
+    abs1.x = abs0.y;
+    abs1.attr.sched.axis = {z0.id};
+    abs1.attr.api.compute_type = ComputeType::kComputeElewise;
+    abs1.y.dtype = ge::DT_FLOAT16;
+    *abs1.y.axis = {z0.id};
+    *abs1.y.repeats = {s0};
+    *abs1.y.strides = {One};
+
+    ge::ascir_op::Store store("store");
+    graph.AddNode(store);
+    store.x = abs1.y;
+    store.attr.sched.axis = {z0.id};
+    store.attr.api.compute_type = ComputeType::kComputeStore;
+    store.y.dtype = ge::DT_FLOAT16;
+    *store.y.axis = {z0.id};
+    *store.y.repeats = {s0};
+    *store.y.strides = {One};
+
+    ge::ascir_op::Output y("y");
+    y.x = store.y;
+    y.attr.sched.axis = {z0.id};
+    y.attr.api.compute_type = ComputeType::kComputeInvalid;
+    y.y.dtype = ge::DT_FLOAT16;
+    *y.y.axis = {z0.id};
+    *y.y.repeats = {s0};
+    *y.y.strides = {One};
+}
+
+TEST(AutoSchedulerUT, TilingGroup_gen_elementwise_tilingGroup) {
+  ge::AscGraph graph("LoadAbsStore");
+  Construct_LoadAbsStore(graph);
+
+  auto abs = graph.FindNode("abs");
+
+  AxisGroup group;
+  TilingGroup::GenElewiseTilingGroup(*abs, group);
+
+  AxisGroup expect_group;
+  size_t base_order = 0UL;
+  for (auto axis : abs->attr.sched.axis) {
+    expect_group.y_group_.push_back(axis);
+    expect_group.axes_order_.push_back(base_order++);
+  }
+
+  EXPECT_EQ(group, expect_group);
+}
+
+TEST(AutoSchedulerUT, AutoSchedule_eletwise_gen_tilingGroup) {
+  ge::AscGraph graph("LoadAbsStore");
+  Construct_LoadAbsStore(graph);
+
+  auto abs = graph.FindNode("abs");
+
+  std::vector<ge::AscGraph> impl_graphs;
+  AutoSchedule autoSchedule(graph, impl_graphs);
+  EXPECT_EQ(TilingGroup::GenTilingGroup(graph, autoSchedule.axes_group_), 0);
+  EXPECT_EQ(autoSchedule.axes_group_.x_group_.size(), 1);
+  EXPECT_EQ(autoSchedule.axes_group_.y_group_.size(), 3);
+  EXPECT_EQ(autoSchedule.axes_group_.r_group_.size(), 1);
+
+  ge::AxisId default_id = ge::kIdNone;
+  std::vector<ge::AxisId> x_group = {default_id};
+  std::vector<ge::AxisId> y_group(abs->attr.sched.axis);
+  std::vector<ge::AxisId> r_group = {default_id};
+  EXPECT_EQ(autoSchedule.axes_group_.x_group_, x_group);
+  EXPECT_EQ(autoSchedule.axes_group_.y_group_, y_group);
+  EXPECT_EQ(autoSchedule.axes_group_.r_group_, r_group);
+}
+
+TEST(AutoSchedulerUT, AutoSchedule_eletwise_fusion_gen_tilingGroup) {
+  ge::AscGraph graph("LoadAbsStore");
+  Construct_ElementwiseFusion(graph);
+
+  auto abs = graph.FindNode("abs1");
+
+  std::vector<ge::AscGraph> impl_graphs;
+  AutoSchedule autoSchedule(graph, impl_graphs);
+  EXPECT_EQ(TilingGroup::GenTilingGroup(graph, autoSchedule.axes_group_), 0);
+  EXPECT_EQ(autoSchedule.axes_group_.x_group_.size(), 1);
+  EXPECT_EQ(autoSchedule.axes_group_.y_group_.size(), 1);
+  EXPECT_EQ(autoSchedule.axes_group_.r_group_.size(), 1);
+
+  ge::AxisId default_id = ge::kIdNone;
+  std::vector<ge::AxisId> x_group = {default_id};
+  std::vector<ge::AxisId> y_group(abs->attr.sched.axis);
+  std::vector<ge::AxisId> r_group = {default_id};
+  EXPECT_EQ(autoSchedule.axes_group_.x_group_, x_group);
+  EXPECT_EQ(autoSchedule.axes_group_.y_group_, y_group);
+  EXPECT_EQ(autoSchedule.axes_group_.r_group_, r_group);
+}
+
+TEST(AutoSchedulerUT, AutoSchedule_Tiling) {
+  ge::AscGraph graph("LoadAbsStore");
+  Construct_LoadAbsStore(graph);
+
+  auto abs = graph.FindNode("abs");
+  std::vector<ge::AxisId> y_group = abs->attr.sched.axis;
+  AxisGroup axes_group;
+  axes_group.y_group_ = y_group;
+  axes_group.axes_order_ = {0, 1, 2};
+  TilingCase tiling_case;
+  tiling_case.ub_tiling_id_y = y_group[1];
+  tiling_case.block_tiling_id = 0;
+  Scheduler scheduler(graph, axes_group, tiling_case);
+  std::vector<ge::AxisId> new_axis_order;
+  scheduler.Tiling(new_axis_order);
+
+  EXPECT_EQ(scheduler.tiling_case_.ub_tiling_id_x, -1);
+  EXPECT_EQ(scheduler.tiling_case_.ub_tiling_id_y, 1);
+  EXPECT_EQ(scheduler.tiling_case_.ub_tiling_id_r, -1);
+  EXPECT_EQ(scheduler.tiling_case_.block_tiling_id, 5);
+  EXPECT_EQ(graph.GetAllAxis().size(), 8);
+  EXPECT_EQ(std::get<0>(scheduler.tiling_case_.ub_tiling_y)->id, 3);
+  EXPECT_EQ(std::get<1>(scheduler.tiling_case_.ub_tiling_y)->id, 4);
+  EXPECT_EQ(std::get<0>(scheduler.tiling_case_.block_tling)->id, 6);
+  EXPECT_EQ(std::get<1>(scheduler.tiling_case_.block_tling)->id, 7);
+}
+
+TEST(AutoSchedulerUT, Autoschedule_scheduler_elementwise_3axis)
+{
+    ge::AscGraph graph("LoadAbsStore");
+    Construct_LoadAbsStore(graph);
+
+    ge::AscGraph except_graph("LoadAbsStore");
+    except_graph.CopyFrom(graph);
+
+    auto abs = graph.FindNode("abs");
+    std::vector<ge::AxisId> y_group = abs->attr.sched.axis;
+
+    AxisGroup axes_group;
+    axes_group.y_group_ = y_group;
+    axes_group.axes_order_ = {0, 1, 2};
+    TilingCase tiling_case;
+    tiling_case.ub_tiling_id_y = 1;
+    tiling_case.block_tiling_id = 0;
+    Scheduler scheduler(graph, axes_group, tiling_case);
+    scheduler.DoScheduler();
+    auto dump_graph = utils::DebugStr(graph);
+
+    int block_axis_id = 0;
+    int ub_axis_id = 1;
+
+    auto output = except_graph.FindNode("store");
+    // split ub
+    auto z_ub_id = output->attr.sched.axis[ub_axis_id];
+    auto [z_ub_out, z_ub_in] = except_graph.TileSplit(z_ub_id);
+
+    // fuse outer axes
+    std::vector<AxisId> axes{output->attr.sched.axis[0], z_ub_out->id};
+    auto block_axis = except_graph.MergeAxis(axes);
+
+    // split block
+    auto [z_block_out, z_block_in] = except_graph.BlockSplit(block_axis->id);
+
+    vector<AxisId> vectorize_axis = {z_ub_in->id, output->attr.sched.axis[2]};
+    vector<ge::Expression> vectorized_strides{One, One};
+    auto size = ge::GetSizeByDataType((ge::DataType)output->inputs[0].attr.dtype);
+    vectorized_strides[0] = ge::sym::Align(graph.FindAxis(vectorize_axis[1])->size, 32 / size);
+
+    for (auto n : except_graph.GetAllNodes()) {
+      if (n->attr.api.compute_type == ComputeType::kComputeInvalid) {
+        continue;
+      }
+      except_graph.ApplySplit(n, z_ub_out->id, z_ub_in->id);
+      except_graph.ApplySchedAxisMerge(n, block_axis->id);
+      except_graph.ApplySplit(n, z_block_out->id, z_block_in->id);
+      n->outputs[0].attr.vectorized_axis = vectorize_axis;
+      n->outputs[0].attr.vectorized_strides = vectorized_strides;
+    }
+
+    auto dump_except_graph = utils::DebugStr(except_graph);
+
+    EXPECT_EQ(dump_graph, dump_except_graph);
+}
+
+TEST(AutoSchedulerUT, Autoschedule_scheduler_elementwise_1axis)
+{
+    ge::AscGraph graph("LoadAbsStore");
+    Construct_ElementwiseAbs(graph);
+
+    ge::AscGraph except_graph("LoadAbsStore");
+    except_graph.CopyFrom(graph);
+
+    auto abs = graph.FindNode("abs");
+    std::vector<ge::AxisId> y_group = abs->attr.sched.axis;
+
+    AxisGroup axes_group;
+    axes_group.y_group_ = y_group;
+    axes_group.axes_order_ = {0};
+    TilingCase tiling_case;
+    tiling_case.ub_tiling_id_y = 0;
+    tiling_case.block_tiling_id = 0;
+    Scheduler scheduler(graph, axes_group, tiling_case);
+    scheduler.DoScheduler();
+    auto dump_graph = utils::DebugStr(graph);
+
+    int block_axis_id = 0;
+    int ub_axis_id = 0;
+
+    auto output = except_graph.FindNode("store");
+    // split ub
+    auto z_ub_id = output->attr.sched.axis[ub_axis_id];
+    auto [z_ub_out, z_ub_in] = except_graph.TileSplit(z_ub_id);
+
+    // split block
+    auto [z_block_out, z_block_in] = except_graph.BlockSplit(z_ub_out->id);
+
+    vector<AxisId> vectorize_axis = {z_ub_in->id};
+    vector<ge::Expression> vectorized_strides{One};
+
+    for (auto n : except_graph.GetAllNodes()) {
+      if (n->attr.api.compute_type == ComputeType::kComputeInvalid) {
+        continue;
+      }
+      except_graph.ApplySplit(n, z_ub_out->id, z_ub_in->id);
+      except_graph.ApplySplit(n, z_block_out->id, z_block_in->id);
+      n->outputs[0].attr.vectorized_axis = vectorize_axis;
+      n->outputs[0].attr.vectorized_strides = vectorized_strides;
+    }
+
+    auto dump_except_graph = utils::DebugStr(except_graph);
+
+    EXPECT_EQ(dump_graph, dump_except_graph);
+}
+
+TEST(AutoSchedulerUT, Autoschedule_autoschedule_elementwise_1axis)
+{
+    ge::AscGraph graph("LoadAbsStore");
+    Construct_ElementwiseAbs(graph);
+
+    ge::AscGraph except_graph("LoadAbsStore_general_0_nil_0_nil");
+    except_graph.CopyFrom(graph);
+
+    std::vector<ge::AscGraph> impl_graphs;
+    AutoSchedule autoschedule(graph, impl_graphs);
+    autoschedule.DoAutoSchedule();
+    EXPECT_EQ(impl_graphs.size(), 1);
+    auto dump_graph = utils::DebugStr(impl_graphs[0]);
+
+    int block_axis_id = 0;
+    int ub_axis_id = 0;
+
+    auto output = except_graph.FindNode("store");
+    // split ub
+    auto z_ub_id = output->attr.sched.axis[ub_axis_id];
+    auto [z_ub_out, z_ub_in] = except_graph.TileSplit(z_ub_id);
+
+    // split block
+    auto [z_block_out, z_block_in] = except_graph.BlockSplit(z_ub_out->id);
+
+    vector<AxisId> vectorize_axis = {z_ub_in->id};
+    vector<ge::Expression> vectorized_strides{One};
+
+    for (auto n : except_graph.GetAllNodes()) {
+      if (n->attr.api.compute_type == ComputeType::kComputeInvalid) {
+        continue;
+      }
+      except_graph.ApplySplit(n, z_ub_out->id, z_ub_in->id);
+      except_graph.ApplySplit(n, z_block_out->id, z_block_in->id);
+      n->outputs[0].attr.vectorized_axis = vectorize_axis;
+      n->outputs[0].attr.vectorized_strides = vectorized_strides;
+    }
+
+    auto dump_except_graph = utils::DebugStr(except_graph);
+
+    EXPECT_EQ(dump_graph, dump_except_graph);
+}
+
+TEST(AutoSchedulerUT, Autoschedule_autoschedule_elementwise_fusion)
+{
+    ge::AscGraph graph("AbsFusion");
+    Construct_ElementwiseFusion(graph);
+
+    ge::AscGraph except_graph("AbsFusion_general_0_nil_0_nil");
+    except_graph.CopyFrom(graph);
+
+    std::vector<ge::AscGraph> impl_graphs;
+    AutoSchedule autoschedule(graph, impl_graphs);
+    autoschedule.DoAutoSchedule();
+    EXPECT_EQ(impl_graphs.size(), 1);
+    auto dump_graph = utils::DebugStr(impl_graphs[0]);
+
+    int block_axis_id = 0;
+    int ub_axis_id = 0;
+
+    auto output = except_graph.FindNode("store");
+    // split ub
+    auto z_ub_id = output->attr.sched.axis[ub_axis_id];
+    auto [z_ub_out, z_ub_in] = except_graph.TileSplit(z_ub_id);
+
+    // split block
+    auto [z_block_out, z_block_in] = except_graph.BlockSplit(z_ub_out->id);
+
+    vector<AxisId> vectorize_axis = {z_ub_in->id};
+    vector<ge::Expression> vectorized_strides{One};
+
+    for (auto n : except_graph.GetAllNodes()) {
+      if (n->attr.api.compute_type == ComputeType::kComputeInvalid) {
+        continue;
+      }
+      except_graph.ApplySplit(n, z_ub_out->id, z_ub_in->id);
+      except_graph.ApplySplit(n, z_block_out->id, z_block_in->id);
+      n->outputs[0].attr.vectorized_axis = vectorize_axis;
+      n->outputs[0].attr.vectorized_strides = vectorized_strides;
+    }
+
+    auto dump_except_graph = utils::DebugStr(except_graph);
+
+    EXPECT_EQ(dump_graph, dump_except_graph);
+}
+
+TEST(AutoSchedulerUT, Autoschedule_number_of_node)
+{
+    ge::AscGraph graph("LoadAbsStore");
+    ge::ascir_op::Data x("x", graph);
+    x.attr.api.compute_type = ComputeType::kComputeInvalid;
+
+    ge::ascir_op::Load load("load");
+    load.x = x.y;
+    load.attr.api.compute_type = ComputeType::kComputeLoad;
+
+    ge::ascir_op::Abs abs0("abs0");
+    abs0.x = load.y;
+    abs0.attr.api.compute_type = ComputeType::kComputeElewise;
+
+    ge::ascir_op::Abs abs1("abs1");
+    abs1.x = abs0.y;
+    abs1.attr.api.compute_type = ComputeType::kComputeElewise;
+
+    ge::ascir_op::Abs abs2("abs2");
+    abs2.x = abs1.y;
+    abs2.attr.api.compute_type = ComputeType::kComputeElewise;
+
+    ge::ascir_op::Store store("store");
+    store.x = abs2.y;
+    store.attr.api.compute_type = ComputeType::kComputeStore;
+
+    ge::ascir_op::Output y("y");
+    y.x = store.y;
+    y.attr.api.compute_type = ComputeType::kComputeInvalid;
+
+    AxisGroup axes_group;
+    TilingCase tiling_case;
+    Scheduler autoSchedule(graph, axes_group, tiling_case);
+    autoSchedule.NodeNumber();
+
+    auto load_result = graph.FindNode(load.GetName().c_str());
+    EXPECT_EQ(load_result->outputs[0].attr.opt.reuse_id, 0);
+    auto abs0_result = graph.FindNode(abs0.GetName().c_str());
+    EXPECT_EQ(abs0_result->outputs[0].attr.opt.reuse_id, 1);
+    auto abs1_result = graph.FindNode(abs1.GetName().c_str());
+    EXPECT_EQ(abs1_result->outputs[0].attr.opt.reuse_id, 0);
+    auto abs2_result = graph.FindNode(abs2.GetName().c_str());
+    EXPECT_EQ(abs2_result->outputs[0].attr.opt.reuse_id, 1);
+}
+
+TEST(AutoSchedulerUT, Autoschedule_number_of_node_no_reuse_input)
+{
+    ge::AscGraph graph("LoadAbsStore");
+    ge::ascir_op::Data x("x", graph);
+    x.attr.api.compute_type = ComputeType::kComputeInvalid;
+
+    ge::ascir_op::Load load("load");
+    load.x = x.y;
+    load.attr.api.compute_type = ComputeType::kComputeLoad;
+
+    ge::ascir_op::Abs abs0("abs0");
+    abs0.x = load.y;
+    abs0.attr.api.compute_type = ComputeType::kComputeElewise;
+
+    ge::ascir_op::Abs abs1("abs1");
+    abs1.x = abs0.y;
+    abs1.attr.api.compute_type = ComputeType::kComputeElewise;
+
+    ge::ascir_op::Store store("store");
+    store.x = abs1.y;
+    store.attr.api.compute_type = ComputeType::kComputeStore;
+
+    ge::ascir_op::Output y("y");
+    y.x = store.y;
+    y.attr.api.compute_type = ComputeType::kComputeInvalid;
+
+    AxisGroup axes_group;
+    TilingCase tiling_case;
+    Scheduler autoSchedule(graph, axes_group, tiling_case);
+    autoSchedule.is_reuse_input_ = false;
+    autoSchedule.NodeNumber();
+
+    auto load_result = graph.FindNode(load.GetName().c_str());
+    EXPECT_EQ(load_result->outputs[0].attr.opt.reuse_id, 0);
+    auto abs0_result = graph.FindNode(abs0.GetName().c_str());
+    EXPECT_EQ(abs0_result->outputs[0].attr.opt.reuse_id, 1);
+    auto abs1_result = graph.FindNode(abs1.GetName().c_str());
+    EXPECT_EQ(abs1_result->outputs[0].attr.opt.reuse_id, 2);  // vecout should not reuse vecin
+}
+
+TEST(AutoSchedulerUT, ConcatGraph_scheduler) {
+  ge::AscGraph graph("test_graph");
+  auto s0 = graph.CreateSizeVar("s0");
+  auto s1 = graph.CreateSizeVar("s1");
+  auto si = graph.CreateSizeVar("si");
+  auto sj = graph.CreateSizeVar("sj");
+  auto sk = graph.CreateSizeVar("sk");
+  auto s2 = graph.CreateSizeVar("s2");
+
+  auto so = graph.CreateSizeVar("so");
+
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+  auto z2 = graph.CreateAxis("z2", s2);
+
+  auto zo = graph.CreateAxis("zo", so);
+
+  ge::ascir_op::Data data_i("data_i", graph);
+  data_i.attr.sched.axis = {z0.id, z1.id, zo.id, z2.id};
+  data_i.y.dtype = ge::DT_FLOAT16;
+  *data_i.y.axis = {z0.id, z1.id, zo.id, z2.id};
+  data_i.attr.api.compute_type = ComputeType::kComputeInvalid;
+
+  ge::ascir_op::Data data_j("data_j", graph);
+  data_j.attr.sched.axis = {z0.id, z1.id, zo.id, z2.id};
+  data_j.y.dtype = ge::DT_FLOAT16;
+  *data_j.y.axis = {z0.id, z1.id, zo.id, z2.id};
+  data_j.attr.api.compute_type = ComputeType::kComputeInvalid;
+
+  ge::ascir_op::Data data_k("data_k", graph);
+  data_k.attr.sched.axis = {z0.id, z1.id, zo.id, z2.id};
+  data_k.y.dtype = ge::DT_FLOAT16;
+  *data_k.y.axis = {z0.id, z1.id, zo.id, z2.id};
+  data_k.attr.api.compute_type = ComputeType::kComputeInvalid;
+
+  ge::ascir_op::Load load_i("load_i");
+  load_i.x = data_i.y;
+  load_i.attr.sched.axis = {z0.id, z1.id, zo.id, z2.id};
+  *load_i.y.axis = {z0.id, z1.id, zo.id, z2.id};
+  *load_i.y.repeats = {s0, s1, si, s2};
+  *load_i.y.strides = {s1 * si * s2, si * s2, s2, ge::ops::One};
+  load_i.attr.api.compute_type = ComputeType::kComputeLoad;
+
+  ge::ascir_op::Load load_j("load_j");
+  load_j.x = data_j.y;
+  load_j.attr.sched.axis = {z0.id, z1.id, zo.id, z2.id};
+  *load_j.y.axis = {z0.id, z1.id, zo.id, z2.id};
+  *load_j.y.repeats = {s0, s1, sj, s2};
+  *load_j.y.strides = {s1 * sj * s2, sj * s2, s2, ge::ops::One};
+  load_j.attr.api.compute_type = ComputeType::kComputeLoad;
+
+  ge::ascir_op::Load load_k("load_k");
+  load_k.x = data_k.y;
+  load_k.attr.sched.axis = {z0.id, z1.id, zo.id, z2.id};
+  *load_k.y.axis = {z0.id, z1.id, zo.id, z2.id};
+  *load_k.y.repeats = {s0, s1, sk, s2};
+  *load_k.y.strides = {s1 * sk * s2, sk * s2, s2, ge::ops::One};
+  load_k.attr.api.compute_type = ComputeType::kComputeLoad;
+
+  ge::ascir_op::Concat concat("concat");
+
+  concat.x = {load_i.y, load_j.y, load_k.y};
+
+  concat.attr.sched.axis = {z0.id, z1.id, zo.id, z2.id};
+  concat.y.dtype = ge::DT_FLOAT16;
+  *concat.y.axis = {z0.id, z1.id, zo.id, z2.id};
+  *concat.y.repeats = {s0, s1, so, s2};
+  *concat.y.strides = {s1 * so * s2, so * s2, s2, ge::ops::One};
+  concat.attr.api.compute_type = ComputeType::kComputeConcat;
+
+  ge::ascir_op::Store store("store");
+  store.x = concat.y;
+  store.attr.sched.axis = {z0.id, z1.id, zo.id, z2.id};
+  store.y.dtype = ge::DT_FLOAT16;
+  *store.y.axis = {z0.id, z1.id, zo.id, z2.id};
+  *store.y.repeats = {s0, s1, so, s2};
+  *store.y.strides = {s1 * so * s2, so * s2, s2, ge::ops::One};
+  store.attr.api.compute_type = ComputeType::kComputeStore;
+
+  ge::ascir_op::Output y("y");
+  y.x = store.y;
+  y.attr.sched.axis = {z0.id, z1.id, zo.id, z2.id};
+  y.y.dtype = ge::DT_FLOAT16;
+  *y.y.axis = {z0.id, z1.id, zo.id, z2.id};
+  y.attr.api.compute_type = ComputeType::kComputeInvalid;
+
+  std::string res = utils::DebugStr(graph);
+  ASSERT_NE(res, "");
+
+  std::vector<ImplGraph> results;
+  AutoSchedule schedule(graph, results);
+  schedule.DoAutoSchedule();
+  ASSERT_EQ(results.size(), 1UL);
+}
+
+TEST(AutoSchedulerUT, align_vectorized_strides) {
+  ge::AscGraph graph("LoadAbsStore");
+  auto s0 = graph.CreateSizeVar("s0");
+  auto s1 = graph.CreateSizeVar("s1");
+  auto s2 = ops::One;
+
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+  auto z2 = graph.CreateAxis("z2", s2);
+
+  ge::ascir_op::Data x("x", graph);
+  x.attr.sched.axis = {z0.id, z1.id, z2.id};
+  x.attr.api.compute_type = ComputeType::kComputeInvalid;
+  x.y.dtype = ge::DT_FLOAT16;
+  *x.y.axis = {z0.id, z1.id, z2.id};
+  *x.y.repeats = {s0, s1, s2};
+  *x.y.strides = {s1, One, Zero};
+
+  ge::ascir_op::Load load("load");
+  graph.AddNode(load);
+  load.x = x.y;
+  load.attr.sched.axis = {z0.id, z1.id, z2.id};
+  load.attr.api.compute_type = ComputeType::kComputeLoad;
+  load.y.dtype = ge::DT_FLOAT16;
+  *load.y.axis = {z0.id, z1.id, z2.id};
+  *load.y.repeats = {s0, s1, s2};
+  *load.y.strides = {s1, One, Zero};
+
+  ge::ascir_op::Abs abs("abs");
+  graph.AddNode(abs);
+  abs.x = load.y;
+  abs.attr.sched.axis = {z0.id, z1.id, z2.id};
+  abs.attr.api.compute_type = ComputeType::kComputeElewise;
+  abs.y.dtype = ge::DT_FLOAT16;
+  *abs.y.axis = {z0.id, z1.id, z2.id};
+  *abs.y.repeats = {s0, s1, s2};
+  *abs.y.strides = {s1, One, Zero};
+
+  ge::ascir_op::Store store("store");
+  graph.AddNode(store);
+  store.x = abs.y;
+  store.attr.sched.axis = {z0.id, z1.id, z2.id};
+  store.attr.api.compute_type = ComputeType::kComputeStore;
+  store.y.dtype = ge::DT_FLOAT16;
+  *store.y.axis = {z0.id, z1.id, z2.id};
+  *store.y.repeats = {s0, s1, s2};
+  *store.y.strides = {s1, One, Zero};
+
+  ge::ascir_op::Output y("y");
+  y.x = store.y;
+  y.attr.sched.axis = {z0.id, z1.id, z2.id};
+  y.attr.api.compute_type = ComputeType::kComputeInvalid;
+  y.y.dtype = ge::DT_FLOAT16;
+  *y.y.axis = {z0.id, z1.id, z2.id};
+  *y.y.repeats = {s0, s1, s2};
+  *y.y.strides = {s1, One, Zero};
+
+  for (auto n : graph.GetAllNodes()) {
+    if (n->attr.api.compute_type == ComputeType::kComputeInvalid) {
+      continue;
+    }
+    n->outputs[0].attr.vectorized_axis = {z0.id, z1.id, z2.id};
+  }
+
+  auto abs_node = graph.FindNode("abs");
+  std::vector<ge::AxisId> y_group = abs_node->attr.sched.axis;
+  AxisGroup axes_group;
+  axes_group.y_group_ = y_group;
+  axes_group.axes_order_ = {0, 1, 2};
+  TilingCase tiling_case;
+  tiling_case.ub_tiling_id_y = 1;
+  tiling_case.block_tiling_id = 0;
+  Scheduler scheduler(graph, axes_group, tiling_case);
+  scheduler.AlignVectorizedStrides(abs_node);
+
+  EXPECT_EQ(std::string(abs_node->outputs[0].attr.vectorized_strides[0].Str().get()), "s1");
+  EXPECT_EQ(std::string(abs_node->outputs[0].attr.vectorized_strides[1].Str().get()), "1");
+  EXPECT_EQ(std::string(abs_node->outputs[0].attr.vectorized_strides[2].Str().get()), "0");
+}
+
+TEST(AutoSchedulerUT, merge_axis_x_y) {
+  ge::AscGraph graph("graph_merge_axis");
+  auto s0 = graph.CreateSizeVar("s0");
+  auto s1 = graph.CreateSizeVar("s1");
+  auto s2 = graph.CreateSizeVar("s2");
+  auto s3 = graph.CreateSizeVar("s3");
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+  auto z2 = graph.CreateAxis("z2", s2);
+  auto z3 = graph.CreateAxis("z3", s3);
+  auto z4 = graph.CreateAxis("z4", s0);
+  auto z5 = graph.CreateAxis("z5", s1);
+  auto z6 = graph.CreateAxis("z6", s2);
+  auto z7 = graph.CreateAxis("z7", s3);
+
+  ge::ascir_op::Data data("data", graph);
+  data.y.dtype = ge::DT_FLOAT16;
+  data.attr.api.compute_type = ComputeType::kComputeInvalid;
+
+  ge::ascir_op::Load load("load_i");
+  load.x = data.y;
+  load.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id, z4.id, z5.id, z6.id, z7.id};
+  *load.y.axis = {z0.id, z1.id, z2.id, z3.id, z4.id, z5.id, z6.id, z7.id};
+  *load.y.repeats = {s0, s1, s2, s3, s0, s1, s2, s3};
+  *load.y.strides = {s1 * s2 * s3 * s0 * s1 * s2 * s3,
+                    s2 * s3 * s0 * s1 * s2 * s3,
+                    s3 * s0 * s1 * s2 * s3,
+                    s0 * s1 * s2 * s3,
+                    s1 * s2 * s3,
+                    s2 * s3,
+                    s3,
+                    {}};
+  load.attr.api.compute_type = ComputeType::kComputeLoad;
+
+  std::vector<ImplGraph> results;
+  AutoSchedule schedule(graph, results);
+  schedule.axes_group_.x_group_ = {z1.id, z2.id, z3.id, z6.id};
+  schedule.axes_group_.y_group_ = {z0.id, z4.id, z5.id, z7.id};
+  schedule.axes_group_.axes_order_ = {1, 2, 3, 6, 0, 4, 5, 7};
+
+  schedule.MergeContinuousAxis();
+  EXPECT_EQ(load.attr.sched.axis.size(), 5);
+  EXPECT_EQ(load.y.axis->size(), 5);
+  std::vector<ge::Expression> golden_repeats{s0, s1 * s2 * s3, s0 * s1, s2, s3};
+  EXPECT_EQ(*load.y.repeats, golden_repeats);
+
+  std::vector<ge::Expression> golden_strides{s1 * s2 * s3 * s0 * s1 * s2 * s3, s0 * s1 * s2 * s3, s2 * s3, s3, {}};
+  EXPECT_EQ(*load.y.strides, golden_strides);
+  EXPECT_EQ(schedule.axes_group_.x_group_.size(), 2);
+  EXPECT_EQ(schedule.axes_group_.y_group_.size(), 3);
+  std::vector<size_t> golden_exe_order{1, 3, 0, 2, 4};
+  EXPECT_EQ(schedule.axes_group_.axes_order_, golden_exe_order);
+}
+
+TEST(AutoSchedulerUT, merge_axis_load_broadcast) {
+  ge::AscGraph graph("graph_merge_axis");
+  auto s0 = graph.CreateSizeVar("s0");
+  auto s1 = graph.CreateSizeVar("s1");
+  auto s2 = graph.CreateSizeVar("s2");
+  auto s3 = graph.CreateSizeVar("s3");
+  auto s4 = graph.CreateSizeVar("s4");
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+  auto z2 = graph.CreateAxis("z2", s2);
+  auto z3 = graph.CreateAxis("z3", s3);
+  auto z4 = graph.CreateAxis("z4", s4);
+
+  ge::ascir_op::Data data("data", graph);
+  data.y.dtype = ge::DT_FLOAT16;
+  data.attr.api.compute_type = ComputeType::kComputeInvalid;
+
+  ge::ascir_op::Load load("load_i");
+  load.x = data.y;
+  load.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id, z4.id};
+  *load.y.axis = {z0.id, z1.id, z2.id, z3.id, z4.id};
+  *load.y.repeats = {s0, ge::ops::One, ge::ops::One, s3, s4};
+  *load.y.strides = {s3 * s4, ge::ops::Zero, ge::ops::Zero, s4, ge::ops::One};
+  load.attr.api.compute_type = ComputeType::kComputeLoad;
+
+  ge::ascir_op::Broadcast broadcast("broadcast");
+  broadcast.x = load.y;
+  broadcast.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id, z4.id};
+  *broadcast.y.axis = {z0.id, z1.id, z2.id, z3.id, z4.id};
+  *broadcast.y.repeats = {s0, s1, s2, s3, s4};
+  *broadcast.y.strides = {s1 * s2 * s3 * s4, s2 * s3 * s4, s3 * s4, s4, ge::ops::One};
+  broadcast.attr.api.compute_type = ComputeType::kComputeBroadcast;
+
+  std::vector<ImplGraph> results;
+  AutoSchedule schedule(graph, results);
+  schedule.DoAutoSchedule();
+  EXPECT_EQ(schedule.sch_graphs_.size(), 3);
+
+  EXPECT_EQ(load.attr.sched.axis.size(), 3);
+  EXPECT_EQ(load.y.axis->size(), 3);
+  std::vector<ge::Expression> golden_repeats{s0, ge::ops::One, s3 * s4};
+  EXPECT_EQ(*load.y.repeats, golden_repeats);
+  std::vector<ge::Expression> golden_strides{s3 * s4, ge::ops::Zero, ge::ops::One};
+  EXPECT_EQ(*load.y.strides, golden_strides);
+
+  EXPECT_EQ(broadcast.attr.sched.axis.size(), 3);
+  EXPECT_EQ(broadcast.y.axis->size(), 3);
+  std::vector<ge::Expression> golden_repeats_broadcast{s0, s1 * s2, s3 * s4};
+  EXPECT_EQ(*broadcast.y.repeats, golden_repeats_broadcast);
+  std::vector<ge::Expression> golden_strides_broadcast{s1 * s2 * s3 * s4, s3 * s4, ge::ops::One};
+  EXPECT_EQ(*broadcast.y.strides, golden_strides_broadcast);
+}
+
+TEST(AutoSchedulerUT, reorder_vectorized_axes_ok) {
+  ge::AscGraph graph("reorder_vectorized_axes");
+  auto s0 = graph.CreateSizeVar("s0");
+  auto s1 = graph.CreateSizeVar("s1");
+  auto s2 = graph.CreateSizeVar("s2");
+  auto s3 = graph.CreateSizeVar("s3");
+  auto s4 = graph.CreateSizeVar("s4");
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+  auto z2 = graph.CreateAxis("z2", s2);
+  auto z3 = graph.CreateAxis("z3", s3);
+  auto z4 = graph.CreateAxis("z4", s4);
+  auto z0_out = graph.CreateAxis("z0_out", ge::Axis::Type::kAxisTypeBlockOuter, s0, {z0.id}, {});
+  auto z0_in = graph.CreateAxis("z0_in", ge::Axis::Type::kAxisTypeBlockInner, One, {z0.id}, {});
+
+  ge::ascir_op::Data data("data", graph);
+  data.y.dtype = ge::DT_FLOAT16;
+  data.attr.api.compute_type = ComputeType::kComputeInvalid;
+
+  ge::ascir_op::Load load("load_i");
+  load.x = data.y;
+  load.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id, z4.id};
+  *load.y.axis = {z0.id, z1.id, z2.id, z3.id, z4.id};
+  *load.y.repeats = {s0, s1, s2, s3, s4};
+  *load.y.strides = {s1 * s2 * s3 * s4, s2 * s3 * s4, s3 * s4, s4, ge::ops::One};
+  load.attr.api.compute_type = ComputeType::kComputeLoad;
+
+  ge::ascir_op::Max max("max");
+  max.x = load.y;
+  max.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id, z4.id};
+  *max.y.axis = {z0.id, z1.id, z2.id, z3.id, z4.id};
+  *max.y.repeats = {s0, ge::ops::One, s2, One, s4};
+  *max.y.strides = {s2 * s4, ge::ops::Zero, s4, Zero, ge::ops::One};
+  max.attr.api.compute_type = ComputeType::kComputeReduce;
+
+  // mock: group:{()(z0, z4)(z1, z3)(z2)}, cut z0&z1
+  AxisGroup axes_group;
+  axes_group.y_group_ = {z0.id, z4.id};
+  axes_group.r_group_ = {z1.id, z3.id};
+  axes_group.n_group_ = {z2.id};
+  axes_group.axes_order_ = {0, 4, 1, 3};
+
+  TilingCase tiling_case;
+  tiling_case.block_tiling_id = z0.id;
+
+  tiling_case.block_tling = {graph.GetAllAxis()[z0_out.id], graph.GetAllAxis()[z0_in.id]};
+  tiling_case.ub_tiling_id_x = -1;
+  tiling_case.ub_tiling_id_y = -1;
+  tiling_case.ub_tiling_id_r = -1;
+  Scheduler schedule(graph, axes_group, tiling_case);
+
+  std::vector<int64_t> new_sched_axes{z0_out.id, z0_in.id, z1.id};
+  std::vector<int64_t> vectorized_axes{z4.id, z3.id};
+  const std::vector<size_t> vectorized_axes_order{4, 3};
+  EXPECT_EQ(schedule.ApplyTiling(new_sched_axes, vectorized_axes, vectorized_axes_order), 0);
+
+  std::vector<int64_t> golden_axis{z0_out.id, z0_in.id, z1.id, z2.id, z3.id, z4.id};
+  std::vector<int64_t> golden_vectorized_axis{z2.id, z3.id, z4.id};
+
+  auto load_node = graph.FindNode("load_i");
+  EXPECT_EQ(load_node->attr.sched.axis, golden_axis);
+  EXPECT_EQ(load_node->outputs[0].attr.axis, golden_axis);
+  EXPECT_EQ(load_node->outputs[0].attr.vectorized_axis, golden_vectorized_axis);
+
+  auto max_node = graph.FindNode("max");
+  EXPECT_EQ(max_node->attr.sched.axis, golden_axis);
+  EXPECT_EQ(max_node->outputs[0].attr.axis, golden_axis);
+  EXPECT_EQ(max_node->outputs[0].attr.vectorized_axis, golden_vectorized_axis);
+}

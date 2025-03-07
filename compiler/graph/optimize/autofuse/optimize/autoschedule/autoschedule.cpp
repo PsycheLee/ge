@@ -635,6 +635,8 @@ int32_t AutoSchedule::DoAutoSchedule() {
 
   std::vector<TilingCase> tiling_cases;
   this->GenTilingCase(tiling_cases);
+  ASCCOMMON_ASSERT_TRUE(!tiling_cases.empty(), "No valid tiling case. Please confirm whether the graph [%s] is legal.",
+                        graph_.GetName().c_str());
   for (auto &tiling_case : tiling_cases) {
     ascir::Graph optimize_graph(GetTilingCaseStr(graph_.GetName(), tiling_case).c_str());
     optimize_graph.CopyFrom(graph_);

@@ -1,0 +1,8 @@
+set(CMAKE_PREFIX_PATH ${CMAKE_PREFIX_PATH} ${ASCEND_ROOT}/tools/tikicpulib/lib)
+find_package(tikicpulib QUIET)
+string(REGEX MATCH "NOTFOUND$" tikicpulib_not_found "${tikicpulib_DIR}")
+if("${tikicpulib_not_found}" STREQUAL "NOTFOUND")
+    message(WARNING "tikicpulib not found, skip e2e calculate testcase.")
+else()
+    add_subdirectory(api)
+endif()

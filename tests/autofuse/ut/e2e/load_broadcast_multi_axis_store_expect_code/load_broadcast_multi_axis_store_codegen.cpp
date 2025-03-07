@@ -1,0 +1,78 @@
+#include <fstream>
+
+#include "ascir_utils.h"
+#include "codegen.h"
+#include "e2e_common.h"
+#include "e2e_broadcast.h"
+
+using namespace ascir;
+int main(int argc, char *argv[]) {
+  // BroadCast_A11toABC
+  ge::AscGraph graph_multi_axis("load_broadcast_multi_axis_store");
+  std::vector<ge::AscGraph> impl_graphs_multi_axis;
+  ConstructMultiAxisGraph(graph_multi_axis, impl_graphs_multi_axis, {false,false,false,true,true});
+  std::cout << utils::DebugImplGraphStr(impl_graphs_multi_axis[0]) << std::endl;
+
+  codegen::Codegen c(codegen::CodegenOptions{
+      .tiling_lib_path = "./libtest_load_broadcast_multi_axis_store_codegen_tiling_gen.so",
+      .tiling_lib_codegen_symbol = "CodegenTiling",
+  });
+
+  std::fstream kernel_file("load_broadcast_multi_axis_store_kernel.cpp", std::ios::out);
+  std::fstream tiling_file("load_broadcast_multi_axis_store_tiling.cpp", std::ios::out);
+  std::fstream tiling_data_file("load_broadcast_multi_axis_store_tiling_data.h", std::ios::out);
+
+  ascir::ScheduleResult schedule_result;
+  std::vector<ascir::ScheduleResult> schedule_results{schedule_result};
+  InitScheduleResultsByImplGraphs(impl_graphs_multi_axis, schedule_results);
+  codegen::CodegenResult result;
+  c.Generate(graph_multi_axis, schedule_results, result);
+  kernel_file << result.kernel;
+  tiling_data_file << result.tiling_data;
+
+  // BroadCast_11CtoABC
+  ge::AscGraph graph_multi_axis_2("load_broadcast_multi_axis_store_2");
+  std::vector<ge::AscGraph> impl_graphs_multi_axis_2;
+  ConstructMultiAxisGraph(graph_multi_axis_2, impl_graphs_multi_axis_2, {false,true,true,false,false});
+  std::cout << utils::DebugImplGraphStr(impl_graphs_multi_axis_2[0]) << std::endl;
+
+  codegen::Codegen c_2(codegen::CodegenOptions{
+      .tiling_lib_path = "./libtest_load_broadcast_multi_axis_store_codegen_tiling_gen.so",
+      .tiling_lib_codegen_symbol = "CodegenTiling",
+  });
+
+  std::fstream kernel_file_2("load_broadcast_multi_axis_store_2_kernel.cpp", std::ios::out);
+  std::fstream tiling_file_2("load_broadcast_multi_axis_store_2_tiling.cpp", std::ios::out);
+  std::fstream tiling_data_file_2("load_broadcast_multi_axis_store_2_tiling_data.h", std::ios::out);
+
+  ascir::ScheduleResult schedule_result_2;
+  std::vector<ascir::ScheduleResult> schedule_results_2{schedule_result_2};
+  InitScheduleResultsByImplGraphs(impl_graphs_multi_axis_2, schedule_results_2);
+  c_2.Generate(graph_multi_axis_2, schedule_results_2, result);
+  kernel_file_2 << result.kernel;
+  tiling_data_file_2 << result.tiling_data;
+
+  // BroadCast_A1CtoABC
+  ge::AscGraph graph_multi_axis_3("load_broadcast_multi_axis_store_3");
+  std::vector<ge::AscGraph> impl_graphs_multi_axis_3;
+  ConstructMultiAxisGraph(graph_multi_axis_3, impl_graphs_multi_axis_3, {false,false,false,true,false});
+  std::cout << utils::DebugImplGraphStr(impl_graphs_multi_axis_3[0]) << std::endl;
+
+  codegen::Codegen c_3(codegen::CodegenOptions{
+      .tiling_lib_path = "./libtest_load_broadcast_multi_axis_store_codegen_tiling_gen.so",
+      .tiling_lib_codegen_symbol = "CodegenTiling",
+  });
+
+  std::fstream kernel_file_3("load_broadcast_multi_axis_store_3_kernel.cpp", std::ios::out);
+  std::fstream tiling_file_3("load_broadcast_multi_axis_store_3_tiling.cpp", std::ios::out);
+  std::fstream tiling_data_file_3("load_broadcast_multi_axis_store_3_tiling_data.h", std::ios::out);
+
+  ascir::ScheduleResult schedule_result_3;
+  std::vector<ascir::ScheduleResult> schedule_results_3{schedule_result_3};
+  InitScheduleResultsByImplGraphs(impl_graphs_multi_axis_3, schedule_results_3);
+  c_3.Generate(graph_multi_axis_3, schedule_results_3, result);
+  kernel_file_3 << result.kernel;
+  tiling_data_file_3 << result.tiling_data;
+
+  return 0;
+}

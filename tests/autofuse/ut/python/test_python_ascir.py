@@ -1,0 +1,1252 @@
+# Copyright (c) Huawei Technologies Co., Ltd. 2024 All rights reserved.
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+import math
+import pytest
+import json
+import os
+from pyautofuse import ascir, Autofuser, AutofuserOptions, Schedule, CodeGen
+
+
+class TestAscir():
+    @staticmethod
+    def test_graph_create_size_expr_by_long():
+        s0 = ascir.SizeExpr(0)
+        assert s0 == 0
+
+        s1 = ascir.SizeExpr(1)
+        assert s1 == 1
+
+        s2 = ascir.SizeExpr(1)
+        assert s2 == 1
+
+        s3 = ascir.SizeExpr(100)
+        assert s3 == 100
+        s4 = ascir.SizeExpr(1) + ascir.SizeExpr(2)
+        assert s4 == 3
+        s5 = ascir.SizeExpr(1) + ascir.SizeExpr(128)
+        assert s5 == 129
+        s7 = s5 + s4
+        assert s7 == 132
+        s8 = s1 + s2
+        assert s8 == 2
+
+        s9 = s3 * s4
+        assert s9 == 300
+        s10 = s3 * 2
+        assert s10 == 200
+
+
+    @staticmethod
+    def test_graph_create_size():
+        graph = ascir.HintGraph("test")
+        s0 = graph.create_size("s0")
+        s1 = graph.create_size("s1")
+        s2 = graph.create_size("s2")
+
+        debug_str = ascir.utils.debug_str(graph)
+        assert debug_str == "".join([
+            "Graph: test\n",
+            "Sizes:\n",
+            "  s0: VAR\n",
+            "  s1: VAR\n",
+            "  s2: VAR\n",
+            "Axis:\n",
+            "Nodes:\n",
+        ])
+
+    @staticmethod
+    def test_graph_create_axis():
+        graph = ascir.HintGraph("test")
+        s0 = graph.create_size("s0")
+        s1 = graph.create_size("s1")
+        s2 = graph.create_size("s2")
+
+        z0 = graph.create_axis("z0", s0)
+        z1 = graph.create_axis("z1", s1)
+        z2 = graph.create_axis("z2", s2)
+        z3 = graph.create_axis("z3", 512)
+        z4 = graph.create_axis("z4", s1 + s2)
+
+        debug_str = ascir.utils.debug_str(graph)
+        assert debug_str == "".join([
+            "Graph: test\n",
+            "Sizes:\n",
+            "  s0: VAR\n",
+            "  s1: VAR\n",
+            "  s2: VAR\n",
+            "Axis:\n",
+            "  z0: s0, ORIGINAL, align: 1, allow_oversize_axis: 0, allow_unaligned_tail: 1\n",
+            "  z1: s1, ORIGINAL, align: 1, allow_oversize_axis: 0, allow_unaligned_tail: 1\n",
+            "  z2: s2, ORIGINAL, align: 1, allow_oversize_axis: 0, allow_unaligned_tail: 1\n",
+            "  z3: 512, ORIGINAL, align: 1, allow_oversize_axis: 0, allow_unaligned_tail: 1\n",
+            "  z4: (s1 + s2), ORIGINAL, align: 1, allow_oversize_axis: 0, allow_unaligned_tail: 1\n",
+            "Nodes:\n",
+        ])
+
+    @staticmethod
+    def test_graph_create_node():
+        graph = ascir.HintGraph("test")
+
+        x = ascir.ops.Data("x", graph)
+
+        debug_str = ascir.utils.debug_str(graph)
+        assert debug_str == "".join([
+            "Graph: test\n",
+            "Sizes:\n",
+            "Axis:\n",
+            "Nodes:\n",
+            "  x: Data (0)\n",
+            "    .index = Value of 0\n",
+            "    .axis = {}\n",
+            "    .api:\n"
+            "      .compute_type = invalid\n"
+            "    .y.dtype = float32\n",
+            "    .y.axis = {}\n",
+            "    .y.repeats = {}\n",
+            "    .y.strides = {}\n",
+            "    .y.vectorized_axis = {}\n",
+            "    .y.vectorized_strides = {}\n"
+        ])
+
+    @staticmethod
+    def test_graph_create_node_with_attr():
+        graph = ascir.HintGraph("test")
+
+        x = ascir.ops.Data("x", graph)
+        cast = ascir.ops.Cast("cast")
+        cast.x = x
+        cast.attr.api.compute_type = "elemwise"
+
+        debug_str = ascir.utils.debug_str(graph)
+        assert debug_str == "".join([
+            "Graph: test\n",
+            "Sizes:\n",
+            "Axis:\n",
+            "Nodes:\n",
+            "  x: Data (0)\n",
+            "    .index = Value of 0\n",
+            "    .axis = {}\n",
+            "    .api:\n"
+            "      .compute_type = invalid\n"
+            "    .y.dtype = float32\n",
+            "    .y.axis = {}\n",
+            "    .y.repeats = {}\n",
+            "    .y.strides = {}\n",
+            "    .y.vectorized_axis = {}\n",
+            "    .y.vectorized_strides = {}\n"
+            "  cast: Cast (1)\n",
+            "    .axis = {}\n",
+            "    .api:\n"
+            "      .compute_type = elewise\n"
+            "    .x = x.y\n"
+            "    .y.dtype = float32\n",
+            "    .y.axis = {}\n",
+            "    .y.repeats = {}\n",
+            "    .y.strides = {}\n",
+            "    .y.vectorized_axis = {}\n",
+            "    .y.vectorized_strides = {}\n"
+        ])
+
+    @staticmethod
+    def test_graph_create_const_node_with_value_attr():
+        graph = ascir.HintGraph("test")
+
+        x = ascir.ops.Constant("x", graph)
+        x.value = 11.1
+        x.dtype = 1
+
+        debug_str = ascir.utils.debug_str(graph)
+        assert math.isclose(float(11.1), x.value, rel_tol=1e-06)
+        assert debug_str == "".join([
+            "Graph: test\n",
+            "Sizes:\n",
+            "Axis:\n",
+            "Nodes:\n",
+            "  x: Constant (0)\n",
+            f"    .value = {str(float(11.1))}\n",
+            "    .dtype = 1\n"
+            "    .axis = {}\n",
+            "    .api:\n",
+            "      .compute_type = invalid\n",
+            "    .y.dtype = float32\n",
+            "    .y.axis = {}\n",
+            "    .y.repeats = {}\n",
+            "    .y.strides = {}\n",
+            "    .y.vectorized_axis = {}\n",
+            "    .y.vectorized_strides = {}\n"
+        ])
+
+    @staticmethod
+    def test_graph_create_const_node_with_value_str_attr():
+        graph = ascir.HintGraph("test")
+
+        x = ascir.ops.Constant("x", graph)
+        x.value = "11.1"
+        x.dtype = 1
+
+        debug_str = ascir.utils.debug_str(graph)
+        assert math.isclose(float(11.1), x.value, rel_tol=1e-06)
+        assert debug_str == "".join([
+            "Graph: test\n",
+            "Sizes:\n",
+            "Axis:\n",
+            "Nodes:\n",
+            "  x: Constant (0)\n",
+            f"    .value = {str(float(11.1))}\n",
+            "    .dtype = 1\n"
+            "    .axis = {}\n",
+            "    .api:\n",
+            "      .compute_type = invalid\n",
+            "    .y.dtype = float32\n",
+            "    .y.axis = {}\n",
+            "    .y.repeats = {}\n",
+            "    .y.strides = {}\n",
+            "    .y.vectorized_axis = {}\n",
+            "    .y.vectorized_strides = {}\n"
+        ])
+
+    @staticmethod
+    def test_graph_create_node_with_axis():
+        graph = ascir.HintGraph("test")
+
+        s0 = graph.create_size("s0")
+        s1 = graph.create_size("s1")
+
+        z0 = graph.create_axis("z0", s0)
+        z1 = graph.create_axis("z1", s1)
+        z2 = graph.create_axis("z2", 512)
+
+        x = ascir.ops.Data("x", graph)
+        x.attr.sched.axis = [z0, z1, z2]
+
+        load = ascir.ops.Load("load")
+        x.y.dtype = ascir.dtypes.float16
+        x.y.axis = [z0, z1, z2]
+        x.y.size = [s0, s1, 512]
+        x.y.strides = [s1 * 512, 512, ascir.SizeExpr(1)]
+
+        debug_str = ascir.utils.debug_str(graph)
+        assert debug_str == "".join([
+            "Graph: test\n",
+            "Sizes:\n",
+            "  s0: VAR\n",
+            "  s1: VAR\n",
+            "Axis:\n",
+            "  z0: s0, ORIGINAL, align: 1, allow_oversize_axis: 0, allow_unaligned_tail: 1\n",
+            "  z1: s1, ORIGINAL, align: 1, allow_oversize_axis: 0, allow_unaligned_tail: 1\n",
+            "  z2: 512, ORIGINAL, align: 1, allow_oversize_axis: 0, allow_unaligned_tail: 1\n",
+            "Nodes:\n",
+            "  x: Data (0)\n",
+            "    .index = Value of 0\n",
+            "    .axis = {z0, z1, z2, }\n",
+            "    .api:\n"
+            "      .compute_type = invalid\n"
+            "    .y.dtype = float16\n",
+            "    .y.axis = {z0, z1, z2, }\n",
+            "    .y.repeats = {s0, s1, 512, }\n",
+            "    .y.strides = {(512 * s1), 512, 1, }\n",
+            "    .y.vectorized_axis = {}\n",
+            "    .y.vectorized_strides = {}\n"
+        ])
+
+    @staticmethod
+    def test_graph_link_nodes():
+        graph = ascir.HintGraph("test")
+
+        x = ascir.ops.Data("x", graph)
+
+        load = ascir.ops.Load("load")
+        load.x = x
+
+        debug_str = ascir.utils.debug_str(graph)
+        assert debug_str == "".join([
+            "Graph: test\n",
+            "Sizes:\n",
+            "Axis:\n",
+            "Nodes:\n",
+            "  x: Data (0)\n",
+            "    .index = Value of 0\n",
+            "    .axis = {}\n",
+            "    .api:\n"
+            "      .compute_type = invalid\n"
+            "    .y.dtype = float32\n"
+            "    .y.axis = {}\n",
+            "    .y.repeats = {}\n",
+            "    .y.strides = {}\n",
+            "    .y.vectorized_axis = {}\n"
+            "    .y.vectorized_strides = {}\n"
+            "  load: Load (1)\n",
+            "    .offset = Value of 0\n",
+            "    .axis = {}\n",
+            "    .api:\n"
+            "      .compute_type = invalid\n"
+            "    .x = x.y\n"
+            "    .y.dtype = float32\n"
+            "    .y.axis = {}\n",
+            "    .y.repeats = {}\n",
+            "    .y.strides = {}\n",
+            "    .y.vectorized_axis = {}\n"
+            "    .y.vectorized_strides = {}\n"
+        ])
+
+    @staticmethod
+    def test_graph_link_nodes_by_output():
+        graph = ascir.HintGraph("test")
+
+        x = ascir.ops.Data("x", graph)
+
+        load = ascir.ops.Load("load")
+        load.x = x.y
+
+        debug_str = ascir.utils.debug_str(graph)
+        assert debug_str == "".join([
+            "Graph: test\n",
+            "Sizes:\n",
+            "Axis:\n",
+            "Nodes:\n",
+            "  x: Data (0)\n",
+            "    .index = Value of 0\n",
+            "    .axis = {}\n",
+            "    .api:\n"
+            "      .compute_type = invalid\n"
+            "    .y.dtype = float32\n"
+            "    .y.axis = {}\n",
+            "    .y.repeats = {}\n",
+            "    .y.strides = {}\n",
+            "    .y.vectorized_axis = {}\n"
+            "    .y.vectorized_strides = {}\n"
+            "  load: Load (1)\n",
+            "    .offset = Value of 0\n",
+            "    .axis = {}\n",
+            "    .api:\n"
+            "      .compute_type = invalid\n"
+            "    .x = x.y\n"
+            "    .y.dtype = float32\n"
+            "    .y.axis = {}\n",
+            "    .y.repeats = {}\n",
+            "    .y.strides = {}\n"
+            "    .y.vectorized_axis = {}\n"
+            "    .y.vectorized_strides = {}\n"
+        ])
+class TestAutofuseLoadAbsStore():
+    @staticmethod
+    def construct_graph():
+        graph = ascir.HintGraph("LoadAbsStore")
+        s0 = graph.create_size("s0")
+        s1 = graph.create_size("s1")
+        s2 = graph.create_size("s2")
+
+        z0 = graph.create_axis("z0", s0)
+        z1 = graph.create_axis("z1", s1)
+        z2 = graph.create_axis("z2", s2)
+        buf_z0 = graph.create_axis("buf_z0", s0)
+        buf_z1 = graph.create_axis("buf_z1", s1)
+        buf_z2 = graph.create_axis("buf_z2", s2)
+
+        arg3_1 = ascir.ops.Data("arg3_1", graph)
+        arg3_1.attr.sched.axis = [z0, z1, z2]
+        arg3_1.y.dtype = ascir.dtypes.float16
+        arg3_1.y.axis = [z0, z1, z2]
+        arg3_1.y.size = [s0, s1, s2]
+        arg3_1.y.strides = [s1 * s2, s2, ascir.SizeExpr(1)]
+
+        load = ascir.ops.Load("load")
+        load.x = arg3_1
+        load.attr.sched.axis = [z0, z1, z2]
+        load.y.dtype = ascir.dtypes.float16
+        load.y.axis = [z0, z1, z2]
+        load.y.size = [s0, s1, s2]
+        load.y.strides = [s1 * s2, s2, ascir.SizeExpr(1)]
+
+        abs_op = ascir.ops.Abs("abs")
+        abs_op.x = load
+        abs_op.attr.sched.axis = [z0, z1, z2]
+        abs_op.y.dtype = ascir.dtypes.float16
+        abs_op.y.axis = [z0, z1, z2]
+        abs_op.y.size = [s0, s1, s2]
+        abs_op.y.strides = [s1 * s2, s2, ascir.SizeExpr(1)]
+
+        store = ascir.ops.Store("store")
+        store.x = abs_op
+        store.attr.sched.axis = [z0, z1, z2]
+        store.y.dtype = ascir.dtypes.float16
+        store.y.axis = [z0, z1, z2]
+        store.y.size = [s0, s1, s2]
+        store.y.strides = [s1 * s2, s2, ascir.SizeExpr(1)]
+
+        buf1 = ascir.ops.Output("buf1", graph)
+        buf1.x = store
+        buf1.attr.sched.axis = [z0, z1, z2]
+        buf1.y.dtype = ascir.dtypes.float16
+        buf1.y.axis = [z0, z1, z2]
+        buf1.y.size = [s0, s1, s2]
+        buf1.y.strides = [s1 * s2, s2, ascir.SizeExpr(1)]
+        graph.set_axis_map({z0:[buf_z0], z1:[buf_z1], z2:[buf_z2]})
+        return graph
+
+    def test_construct_graph(self):
+        graph = self.construct_graph()
+        debug_str = ascir.utils.debug_str(graph)
+        assert debug_str == "".join([
+            "Graph: LoadAbsStore\n",
+            "Sizes:\n",
+            "  s0: VAR\n",
+            "  s1: VAR\n",
+            "  s2: VAR\n",
+            "Axis:\n",
+            "  z0: s0, ORIGINAL, align: 1, allow_oversize_axis: 0, allow_unaligned_tail: 1\n",
+            "  z1: s1, ORIGINAL, align: 1, allow_oversize_axis: 0, allow_unaligned_tail: 1\n",
+            "  z2: s2, ORIGINAL, align: 1, allow_oversize_axis: 0, allow_unaligned_tail: 1\n",
+            "  buf_z0: s0, ORIGINAL, align: 1, allow_oversize_axis: 0, allow_unaligned_tail: 1\n",
+            "  buf_z1: s1, ORIGINAL, align: 1, allow_oversize_axis: 0, allow_unaligned_tail: 1\n",
+            "  buf_z2: s2, ORIGINAL, align: 1, allow_oversize_axis: 0, allow_unaligned_tail: 1\n",
+            "Nodes:\n",
+            "  arg3_1: Data (0)\n",
+            "    .index = Value of 0\n",
+            "    .axis = {buf_z0, buf_z1, buf_z2, }\n",
+            "    .api:\n"
+            "      .compute_type = invalid\n"
+            "    .y.dtype = float16\n"
+            "    .y.axis = {buf_z0, buf_z1, buf_z2, }\n",
+            "    .y.repeats = {s0, s1, s2, }\n",
+            "    .y.strides = {(s1 * s2), s2, 1, }\n",
+            "    .y.vectorized_axis = {}\n"
+            "    .y.vectorized_strides = {}\n"
+            "  load: Load (1)\n",
+            "    .offset = Value of 0\n",
+            "    .axis = {buf_z0, buf_z1, buf_z2, }\n",
+            "    .api:\n"
+            "      .compute_type = invalid\n"
+            "    .x = arg3_1.y\n"
+            "    .y.dtype = float16\n"
+            "    .y.axis = {buf_z0, buf_z1, buf_z2, }\n",
+            "    .y.repeats = {s0, s1, s2, }\n",
+            "    .y.strides = {(s1 * s2), s2, 1, }\n",
+            "    .y.vectorized_axis = {}\n"
+            "    .y.vectorized_strides = {}\n"
+            "  abs: Abs (2)\n",
+            "    .axis = {buf_z0, buf_z1, buf_z2, }\n",
+            "    .api:\n"
+            "      .compute_type = invalid\n"
+            "    .x = load.y\n"
+            "    .y.dtype = float16\n"
+            "    .y.axis = {buf_z0, buf_z1, buf_z2, }\n",
+            "    .y.repeats = {s0, s1, s2, }\n",
+            "    .y.strides = {(s1 * s2), s2, 1, }\n",
+            "    .y.vectorized_axis = {}\n"
+            "    .y.vectorized_strides = {}\n"
+            "  store: Store (3)\n",
+            "    .offset = Value of 0\n",
+            "    .axis = {buf_z0, buf_z1, buf_z2, }\n",
+            "    .api:\n"
+            "      .compute_type = invalid\n"
+            "    .x = abs.y\n"
+            "    .y.dtype = float16\n"
+            "    .y.axis = {buf_z0, buf_z1, buf_z2, }\n",
+            "    .y.repeats = {s0, s1, s2, }\n",
+            "    .y.strides = {(s1 * s2), s2, 1, }\n",
+            "    .y.vectorized_axis = {}\n"
+            "    .y.vectorized_strides = {}\n"
+            "  buf1: Output (4)\n",
+            "    .index = Value of 0\n",
+            "    .axis = {buf_z0, buf_z1, buf_z2, }\n",
+            "    .api:\n"
+            "      .compute_type = invalid\n"
+            "    .x = store.y\n"
+            "    .y.dtype = float16\n"
+            "    .y.axis = {buf_z0, buf_z1, buf_z2, }\n",
+            "    .y.repeats = {s0, s1, s2, }\n",
+            "    .y.strides = {(s1 * s2), s2, 1, }\n",
+            "    .y.vectorized_axis = {}\n"
+            "    .y.vectorized_strides = {}\n"
+        ])
+
+    def test_optimize(self):
+        options = AutofuserOptions()
+        fuser = Autofuser(options)
+
+        hint_graph = self.construct_graph()
+        schedule_results = fuser.autofuse(hint_graph)
+        assert len(schedule_results[0].schedule_groups[0]) != 0
+
+    @pytest.mark.skip
+    def test_codegen(self):
+        options = AutofuserOptions()
+        fuser = Autofuser(options)
+
+        hint_graph = self.construct_graph()
+        impl_graphs = fuser.autofuse(hint_graph)
+        op_proto, tiling_def, host_tiling, op_kernel = fuser.codegen(impl_graph)
+
+
+class TestAutofuseLoadConcatStore():
+    @staticmethod
+    def construct_graph():
+        NpuKernel0Graph = ascir.HintGraph('LoadConcatStore')
+        s0 = NpuKernel0Graph.create_size("s0")
+        s1 = NpuKernel0Graph.create_size("s1")
+        z0 = NpuKernel0Graph.create_axis("z0", s0)
+        z1 = NpuKernel0Graph.create_axis("z1", s1 * 2)
+        arg2_1 = ascir.ops.Data('arg2_1', NpuKernel0Graph)
+        arg2_1.y.dtype = ascir.dtypes.float16
+        load = ascir.ops.Load('load')
+        load.attr.sched.axis = [z0, z1]
+        load.x = arg2_1.y
+        load.y.axis = [z0, z1]
+        load.y.strides = [s1, ascir.SizeExpr(1)]
+        load.y.size = [s0, s1]
+        arg3_1 = ascir.ops.Data('arg3_1', NpuKernel0Graph)
+        arg3_1.y.dtype = ascir.dtypes.float16
+        load1 = ascir.ops.Load('load1')
+        load1.attr.sched.axis = [z0, z1]
+        load1.x = arg3_1.y
+        load1.y.axis = [z0, z1]
+        load1.y.strides = [s1, ascir.SizeExpr(1)]
+        load1.y.size = [s0, s1]
+        concat = ascir.ops.Concat('concat')
+        concat.attr.sched.axis = [z0, z1]
+        concat.x = [load.y, load1.y]
+        concat.y.axis = [z0, z1]
+        concat.y.strides = [s1 + s1, ascir.SizeExpr(1)]
+        concat.y.size = [s0, s1 * 2]
+        store = ascir.ops.Store('store')
+        store.attr.sched.axis = [z0, z1]
+        store.x = concat.y
+        store.y.axis = [z0, z1]
+        store.y.strides = [s1 * 2, ascir.SizeExpr(1)]
+        store.y.size = [s0, s1 * 2]
+        buf0 = ascir.ops.Output('buf0')
+        buf0.x = store.y
+        buf0.y.dtype = ascir.dtypes.float16
+        return NpuKernel0Graph
+
+    def test_construct_graph(self):
+        graph = self.construct_graph()
+        debug_graph = ascir.utils.debug_str(graph)
+        assert debug_graph != ""
+
+    def test_optimize_graph(self):
+        options = AutofuserOptions()
+        fuser = Autofuser(options)
+
+        hint_graph = self.construct_graph()
+        schedule_results = fuser.autofuse(hint_graph)
+        assert len(schedule_results) == 2
+        debug_graph = ascir.utils.debug_str(schedule_results[0].schedule_groups[0][0])
+        assert debug_graph != ""
+        debug_graph = ascir.utils.debug_str(schedule_results[1].schedule_groups[0][0])
+        assert debug_graph != ""
+
+
+class TestWorkspaceOptimize():
+    @staticmethod
+    def construct_graph():
+        NpuKernel0Graph = ascir.HintGraph('workspace')
+        s0 = NpuKernel0Graph.create_size("s0")
+        z0 = NpuKernel0Graph.create_axis("z0", s0)
+        arg2_1 = ascir.ops.Data('arg2_1', NpuKernel0Graph)
+        arg2_1.y.dtype = ascir.dtypes.float16
+        load = ascir.ops.Load('load')
+        load.attr.sched.axis = [z0]
+        load.x = arg2_1.y
+        load.y.axis = [z0]
+        load.y.strides = [ascir.SizeExpr(1)]
+        load.y.size = [s0]
+        store = ascir.ops.Store('store')
+        store.attr.sched.axis = [z0]
+        store.x = load.y
+        store.y.axis = [z0]
+        store.y.strides = [ascir.SizeExpr(1)]
+        store.y.size = [s0]
+        ws = ascir.ops.Workspace('buf8')
+        ws.attr.sched.axis = [z0]
+        ws.x = store.y
+        ws.y.size = [s0]
+        ws.y.dtype = ascir.dtypes.float32
+        ws.y.axis = [z0]
+        ws.y.strides = [ascir.SizeExpr(1)]
+        load1 = ascir.ops.Load('load1')
+        load1.attr.sched.axis = [z0]
+        load1.x = ws.y
+        load1.y.axis = [z0]
+        load1.y.strides = [ascir.SizeExpr(1)]
+        load1.y.size = [s0]
+
+        store1 = ascir.ops.Store('store1')
+        store1.attr.sched.axis = [z0]
+        store1.x = load1.y
+        store1.y.axis = [z0]
+        store1.y.strides = [ascir.SizeExpr(1)]
+        store1.y.size = [s0]
+
+        ws1 = ascir.ops.Workspace('buf2')
+        ws1.attr.sched.axis = [z0]
+        ws1.x = store1.y
+        ws1.y.size = [s0]
+        ws1.y.dtype = ascir.dtypes.float32
+        ws1.y.axis = [z0]
+        ws1.y.strides = [ascir.SizeExpr(1)]
+
+        load2 = ascir.ops.Load('load2')
+        load2.attr.sched.axis = [z0]
+        load2.x = ws1.y
+        load2.y.axis = [z0]
+        load2.y.strides = [ascir.SizeExpr(1)]
+        load2.y.size = [s0]
+
+        load3 = ascir.ops.Load('load3')
+        load3.attr.sched.axis = [z0]
+        load3.x = ws1.y
+        load3.y.axis = [z0]
+        load3.y.strides = [ascir.SizeExpr(1)]
+        load3.y.size = [s0]
+        return NpuKernel0Graph
+
+    def test_construct_graph(self):
+        graph = self.construct_graph()
+        debug_graph = ascir.utils.debug_str(graph)
+        assert debug_graph != ""
+
+    def test_optimize_graph(self):
+        options = AutofuserOptions()
+        fuser = Autofuser(options)
+
+        hint_graph = self.construct_graph()
+        schedule_results = fuser.autofuse(hint_graph)
+        assert len(schedule_results) == 1
+        assert len(schedule_results[0].schedule_groups[0]) == 1
+        debug_graph = ascir.utils.debug_str(schedule_results[0].schedule_groups[0][0])
+        assert debug_graph != ""
+
+class TestWorkspaceOptimize2():
+    @staticmethod
+    def construct_graph():
+        NpuKernel16Graph = ascir.HintGraph('NpuKernel16Graph')
+        s6 = NpuKernel16Graph.create_size("s6")
+        buf98_z0 = NpuKernel16Graph.create_axis("buf98_z0", ascir.SizeExpr(128))
+        buf98_z1 = NpuKernel16Graph.create_axis("buf98_z1", s6)
+        buf94 = ascir.ops.Data('buf94', NpuKernel16Graph)
+        buf94.y.dtype = ascir.dtypes.float32
+        load = ascir.ops.Load('load')
+        load.attr.sched.axis = [buf98_z0, buf98_z1]
+        load.x = buf94.y
+        load.y.axis = [buf98_z0, buf98_z1]
+        load.y.strides = [s6, ascir.SizeExpr(1)]
+        load.y.size = [ascir.SizeExpr(128), s6]
+        constant = ascir.ops.Constant('constant', NpuKernel16Graph)
+        constant.attr.sched.axis = [buf98_z0, buf98_z1]
+        constant.value = '1.0'
+        constant.y.axis = [buf98_z0, buf98_z1]
+        constant.y.strides = [s6, ascir.SizeExpr(1)]
+        constant.y.size = [ascir.SizeExpr(128), s6]
+        mul = ascir.ops.Mul('mul')
+        mul.attr.sched.axis = [buf98_z0, buf98_z1]
+        mul.x1 = load.y
+        mul.x2 = constant.y
+        mul.y.axis = [buf98_z0, buf98_z1]
+        mul.y.strides = [s6, ascir.SizeExpr(1)]
+        mul.y.size = [ascir.SizeExpr(128), s6]
+        arg51_1 = ascir.ops.Data('arg51_1', NpuKernel16Graph)
+        arg51_1.y.dtype = ascir.dtypes.float32
+        load1 = ascir.ops.Load('load1')
+        load1.attr.sched.axis = [buf98_z0, buf98_z1]
+        load1.x = arg51_1.y
+        load1.y.axis = [buf98_z0, buf98_z1]
+        load1.y.strides = [ascir.SizeExpr(0), ascir.SizeExpr(1)]
+        load1.y.size = [ascir.SizeExpr(1), s6]
+        broadcast = ascir.ops.Broadcast('broadcast')
+        broadcast.attr.sched.axis = [buf98_z0, buf98_z1]
+        broadcast.x = load1.y
+        broadcast.y.axis = [buf98_z0, buf98_z1]
+        broadcast.y.strides = [s6, ascir.SizeExpr(1)]
+        broadcast.y.size = [ascir.SizeExpr(128), s6]
+        add = ascir.ops.Add('add')
+        add.attr.sched.axis = [buf98_z0, buf98_z1]
+        add.x1 = mul.y
+        add.x2 = broadcast.y
+        add.y.axis = [buf98_z0, buf98_z1]
+        add.y.strides = [s6, ascir.SizeExpr(1)]
+        add.y.size = [ascir.SizeExpr(128), s6]
+        sum = ascir.ops.Sum('sum')
+        sum.attr.sched.axis = [buf98_z0, buf98_z1]
+        sum.x = add.y
+        sum.attr.api.compute_type = 'reduce'
+        sum.y.axis = [buf98_z0, buf98_z1]
+        sum.y.strides = [ascir.SizeExpr(1), ascir.SizeExpr(0)]
+        sum.y.size = [ascir.SizeExpr(128), ascir.SizeExpr(1)]
+        store = ascir.ops.Store('store')
+        store.attr.sched.axis = [buf98_z0, buf98_z1]
+        store.x = sum.y
+        store.y.axis = [buf98_z0, buf98_z1]
+        store.y.strides = [ascir.SizeExpr(1), ascir.SizeExpr(0)]
+        store.y.size = [ascir.SizeExpr(128), ascir.SizeExpr(1)]
+        buf95 = ascir.ops.Workspace('buf95')
+        buf95.x = store.y
+        buf95.y.dtype = ascir.dtypes.float32
+        load2 = ascir.ops.Load('load2')
+        load2.attr.sched.axis = [buf98_z0, buf98_z1]
+        load2.x = buf94.y
+        load2.y.axis = [buf98_z0, buf98_z1]
+        load2.y.strides = [s6, ascir.SizeExpr(1)]
+        load2.y.size = [ascir.SizeExpr(128), s6]
+        mul1 = ascir.ops.Mul('mul1')
+        mul1.attr.sched.axis = [buf98_z0, buf98_z1]
+        mul1.x1 = load2.y
+        mul1.x2 = constant.y
+        mul1.y.axis = [buf98_z0, buf98_z1]
+        mul1.y.strides = [s6, ascir.SizeExpr(1)]
+        mul1.y.size = [ascir.SizeExpr(128), s6]
+        load3 = ascir.ops.Load('load3')
+        load3.attr.sched.axis = [buf98_z0, buf98_z1]
+        load3.x = arg51_1.y
+        load3.y.axis = [buf98_z0, buf98_z1]
+        load3.y.strides = [ascir.SizeExpr(0), ascir.SizeExpr(1)]
+        load3.y.size = [ascir.SizeExpr(1), s6]
+        broadcast1 = ascir.ops.Broadcast('broadcast1')
+        broadcast1.attr.sched.axis = [buf98_z0, buf98_z1]
+        broadcast1.x = load3.y
+        broadcast1.y.axis = [buf98_z0, buf98_z1]
+        broadcast1.y.strides = [s6, ascir.SizeExpr(1)]
+        broadcast1.y.size = [ascir.SizeExpr(128), s6]
+        add1 = ascir.ops.Add('add1')
+        add1.attr.sched.axis = [buf98_z0, buf98_z1]
+        add1.x1 = mul1.y
+        add1.x2 = broadcast1.y
+        add1.y.axis = [buf98_z0, buf98_z1]
+        add1.y.strides = [s6, ascir.SizeExpr(1)]
+        add1.y.size = [ascir.SizeExpr(128), s6]
+        load4 = ascir.ops.Load('load4')
+        load4.attr.sched.axis = [buf98_z0, buf98_z1]
+        load4.x = buf95.y
+        load4.y.axis = [buf98_z0, buf98_z1]
+        load4.y.strides = [ascir.SizeExpr(1), ascir.SizeExpr(0)]
+        load4.y.size = [ascir.SizeExpr(128), ascir.SizeExpr(1)]
+        broadcast2 = ascir.ops.Broadcast('broadcast2')
+        broadcast2.attr.sched.axis = [buf98_z0, buf98_z1]
+        broadcast2.x = load4.y
+        broadcast2.y.axis = [buf98_z0, buf98_z1]
+        broadcast2.y.strides = [s6, ascir.SizeExpr(1)]
+        broadcast2.y.size = [ascir.SizeExpr(128), s6]
+        indexexpr = ascir.ops.IndexExpr('indexexpr', NpuKernel16Graph)
+        indexexpr.attr.sched.axis = [buf98_z0, buf98_z1]
+        indexexpr.expr = 0
+        indexexpr.y.dtype = ascir.dtypes.float32
+        indexexpr.y.axis = [buf98_z0, buf98_z1]
+        indexexpr.y.strides = [s6, ascir.SizeExpr(1)]
+        indexexpr.y.size = [ascir.SizeExpr(128), s6]
+        div = ascir.ops.Div('div')
+        div.attr.sched.axis = [buf98_z0, buf98_z1]
+        div.x1 = broadcast2.y
+        div.x2 = indexexpr.y
+        div.y.axis = [buf98_z0, buf98_z1]
+        div.y.strides = [s6, ascir.SizeExpr(1)]
+        div.y.size = [ascir.SizeExpr(128), s6]
+        sub = ascir.ops.Sub('sub')
+        sub.attr.sched.axis = [buf98_z0, buf98_z1]
+        sub.x1 = add1.y
+        sub.x2 = div.y
+        sub.y.axis = [buf98_z0, buf98_z1]
+        sub.y.strides = [s6, ascir.SizeExpr(1)]
+        sub.y.size = [ascir.SizeExpr(128), s6]
+        mul2 = ascir.ops.Mul('mul2')
+        mul2.attr.sched.axis = [buf98_z0, buf98_z1]
+        mul2.x1 = sub.y
+        mul2.x2 = sub.y
+        mul2.y.axis = [buf98_z0, buf98_z1]
+        mul2.y.strides = [s6, ascir.SizeExpr(1)]
+        mul2.y.size = [ascir.SizeExpr(128), s6]
+        sum1 = ascir.ops.Sum('sum1')
+        sum1.attr.sched.axis = [buf98_z0, buf98_z1]
+        sum1.x = mul2.y
+        sum1.attr.api.compute_type = 'reduce'
+        sum1.y.axis = [buf98_z0, buf98_z1]
+        sum1.y.strides = [ascir.SizeExpr(1), ascir.SizeExpr(0)]
+        sum1.y.size = [ascir.SizeExpr(128), ascir.SizeExpr(1)]
+        store1 = ascir.ops.Store('store1')
+        store1.attr.sched.axis = [buf98_z0, buf98_z1]
+        store1.x = sum1.y
+        store1.y.axis = [buf98_z0, buf98_z1]
+        store1.y.strides = [ascir.SizeExpr(1), ascir.SizeExpr(0)]
+        store1.y.size = [ascir.SizeExpr(128), ascir.SizeExpr(1)]
+        buf96 = ascir.ops.Workspace('buf96')
+        buf96.x = store1.y
+        buf96.y.dtype = ascir.dtypes.float32
+        load5 = ascir.ops.Load('load5')
+        load5.attr.sched.axis = [buf98_z0, buf98_z1]
+        load5.x = buf94.y
+        load5.y.axis = [buf98_z0, buf98_z1]
+        load5.y.strides = [s6, ascir.SizeExpr(1)]
+        load5.y.size = [ascir.SizeExpr(128), s6]
+        mul3 = ascir.ops.Mul('mul3')
+        mul3.attr.sched.axis = [buf98_z0, buf98_z1]
+        mul3.x1 = load5.y
+        mul3.x2 = constant.y
+        mul3.y.axis = [buf98_z0, buf98_z1]
+        mul3.y.strides = [s6, ascir.SizeExpr(1)]
+        mul3.y.size = [ascir.SizeExpr(128), s6]
+        load6 = ascir.ops.Load('load6')
+        load6.attr.sched.axis = [buf98_z0, buf98_z1]
+        load6.x = arg51_1.y
+        load6.y.axis = [buf98_z0, buf98_z1]
+        load6.y.strides = [ascir.SizeExpr(0), ascir.SizeExpr(1)]
+        load6.y.size = [ascir.SizeExpr(1), s6]
+        broadcast3 = ascir.ops.Broadcast('broadcast3')
+        broadcast3.attr.sched.axis = [buf98_z0, buf98_z1]
+        broadcast3.x = load6.y
+        broadcast3.y.axis = [buf98_z0, buf98_z1]
+        broadcast3.y.strides = [s6, ascir.SizeExpr(1)]
+        broadcast3.y.size = [ascir.SizeExpr(128), s6]
+        add2 = ascir.ops.Add('add2')
+        add2.attr.sched.axis = [buf98_z0, buf98_z1]
+        add2.x1 = mul3.y
+        add2.x2 = broadcast3.y
+        add2.y.axis = [buf98_z0, buf98_z1]
+        add2.y.strides = [s6, ascir.SizeExpr(1)]
+        add2.y.size = [ascir.SizeExpr(128), s6]
+        load7 = ascir.ops.Load('load7')
+        load7.attr.sched.axis = [buf98_z0, buf98_z1]
+        load7.x = buf96.y
+        load7.y.axis = [buf98_z0, buf98_z1]
+        load7.y.strides = [ascir.SizeExpr(1), ascir.SizeExpr(0)]
+        load7.y.size = [ascir.SizeExpr(128), ascir.SizeExpr(1)]
+        broadcast4 = ascir.ops.Broadcast('broadcast4')
+        broadcast4.attr.sched.axis = [buf98_z0, buf98_z1]
+        broadcast4.x = load7.y
+        broadcast4.y.axis = [buf98_z0, buf98_z1]
+        broadcast4.y.strides = [s6, ascir.SizeExpr(1)]
+        broadcast4.y.size = [ascir.SizeExpr(128), s6]
+        div1 = ascir.ops.Div('div1')
+        div1.attr.sched.axis = [buf98_z0, buf98_z1]
+        div1.x1 = broadcast4.y
+        div1.x2 = indexexpr.y
+        div1.y.axis = [buf98_z0, buf98_z1]
+        div1.y.strides = [s6, ascir.SizeExpr(1)]
+        div1.y.size = [ascir.SizeExpr(128), s6]
+        arg52_1 = ascir.ops.Data('arg52_1', NpuKernel16Graph)
+        arg52_1.y.dtype = ascir.dtypes.float32
+        load8 = ascir.ops.Load('load8')
+        load8.attr.sched.axis = [buf98_z0, buf98_z1]
+        load8.x = arg52_1.y
+        load8.y.axis = [buf98_z0, buf98_z1]
+        load8.y.strides = [ascir.SizeExpr(0), ascir.SizeExpr(0)]
+        load8.y.size = [ascir.SizeExpr(1), ascir.SizeExpr(1)]
+        broadcast5 = ascir.ops.Broadcast('broadcast5')
+        broadcast5.attr.sched.axis = [buf98_z0, buf98_z1]
+        broadcast5.x = load8.y
+        broadcast5.y.axis = [buf98_z0, buf98_z1]
+        broadcast5.y.strides = [s6, ascir.SizeExpr(1)]
+        broadcast5.y.size = [ascir.SizeExpr(128), s6]
+        add3 = ascir.ops.Add('add3')
+        add3.attr.sched.axis = [buf98_z0, buf98_z1]
+        add3.x1 = div1.y
+        add3.x2 = broadcast5.y
+        add3.y.axis = [buf98_z0, buf98_z1]
+        add3.y.strides = [s6, ascir.SizeExpr(1)]
+        add3.y.size = [ascir.SizeExpr(128), s6]
+        sqrt = ascir.ops.Sqrt('sqrt')
+        sqrt.attr.sched.axis = [buf98_z0, buf98_z1]
+        sqrt.x = add3.y
+        sqrt.y.axis = [buf98_z0, buf98_z1]
+        sqrt.y.strides = [s6, ascir.SizeExpr(1)]
+        sqrt.y.size = [ascir.SizeExpr(128), s6]
+        constant1 = ascir.ops.Constant('constant1', NpuKernel16Graph)
+        constant1.attr.sched.axis = [buf98_z0, buf98_z1]
+        constant1.value = '1'
+        constant1.y.axis = [buf98_z0, buf98_z1]
+        constant1.y.strides = [s6, ascir.SizeExpr(1)]
+        constant1.y.size = [ascir.SizeExpr(128), s6]
+        div2 = ascir.ops.Div('div2')
+        div2.attr.sched.axis = [buf98_z0, buf98_z1]
+        div2.x1 = constant1.y
+        div2.x2 = sqrt.y
+        div2.y.axis = [buf98_z0, buf98_z1]
+        div2.y.strides = [s6, ascir.SizeExpr(1)]
+        div2.y.size = [ascir.SizeExpr(128), s6]
+        mul4 = ascir.ops.Mul('mul4')
+        mul4.attr.sched.axis = [buf98_z0, buf98_z1]
+        mul4.x1 = add2.y
+        mul4.x2 = div2.y
+        mul4.y.axis = [buf98_z0, buf98_z1]
+        mul4.y.strides = [s6, ascir.SizeExpr(1)]
+        mul4.y.size = [ascir.SizeExpr(128), s6]
+        load9 = ascir.ops.Load('load9')
+        load9.attr.sched.axis = [buf98_z0, buf98_z1]
+        load9.x = buf95.y
+        load9.y.axis = [buf98_z0, buf98_z1]
+        load9.y.strides = [ascir.SizeExpr(1), ascir.SizeExpr(0)]
+        load9.y.size = [ascir.SizeExpr(128), ascir.SizeExpr(1)]
+        broadcast6 = ascir.ops.Broadcast('broadcast6')
+        broadcast6.attr.sched.axis = [buf98_z0, buf98_z1]
+        broadcast6.x = load9.y
+        broadcast6.y.axis = [buf98_z0, buf98_z1]
+        broadcast6.y.strides = [s6, ascir.SizeExpr(1)]
+        broadcast6.y.size = [ascir.SizeExpr(128), s6]
+        div3 = ascir.ops.Div('div3')
+        div3.attr.sched.axis = [buf98_z0, buf98_z1]
+        div3.x1 = broadcast6.y
+        div3.x2 = indexexpr.y
+        div3.y.axis = [buf98_z0, buf98_z1]
+        div3.y.strides = [s6, ascir.SizeExpr(1)]
+        div3.y.size = [ascir.SizeExpr(128), s6]
+        neg = ascir.ops.Abs('neg')
+        neg.attr.sched.axis = [buf98_z0, buf98_z1]
+        neg.x = div3.y
+        neg.y.axis = [buf98_z0, buf98_z1]
+        neg.y.strides = [s6, ascir.SizeExpr(1)]
+        neg.y.size = [ascir.SizeExpr(128), s6]
+        mul5 = ascir.ops.Mul('mul5')
+        mul5.attr.sched.axis = [buf98_z0, buf98_z1]
+        mul5.x1 = neg.y
+        mul5.x2 = div2.y
+        mul5.y.axis = [buf98_z0, buf98_z1]
+        mul5.y.strides = [s6, ascir.SizeExpr(1)]
+        mul5.y.size = [ascir.SizeExpr(128), s6]
+        add4 = ascir.ops.Add('add4')
+        add4.attr.sched.axis = [buf98_z0, buf98_z1]
+        add4.x1 = mul4.y
+        add4.x2 = mul5.y
+        add4.y.axis = [buf98_z0, buf98_z1]
+        add4.y.strides = [s6, ascir.SizeExpr(1)]
+        add4.y.size = [ascir.SizeExpr(128), s6]
+        store2 = ascir.ops.Store('store2')
+        store2.attr.sched.axis = [buf98_z0, buf98_z1]
+        store2.x = add4.y
+        store2.y.axis = [buf98_z0, buf98_z1]
+        store2.y.strides = [s6, ascir.SizeExpr(1)]
+        store2.y.size = [ascir.SizeExpr(128), s6]
+        buf97 = ascir.ops.Workspace('buf97')
+        buf97.x = store2.y
+        buf97.y.dtype = ascir.dtypes.float32
+        load10 = ascir.ops.Load('load10')
+        load10.attr.sched.axis = [buf98_z0, buf98_z1]
+        load10.x = buf97.y
+        load10.y.axis = [buf98_z0, buf98_z1]
+        load10.y.strides = [s6, ascir.SizeExpr(1)]
+        load10.y.size = [ascir.SizeExpr(128), s6]
+        relu = ascir.ops.Abs('relu')
+        relu.attr.sched.axis = [buf98_z0, buf98_z1]
+        relu.x = load10.y
+        relu.y.axis = [buf98_z0, buf98_z1]
+        relu.y.strides = [s6, ascir.SizeExpr(1)]
+        relu.y.size = [ascir.SizeExpr(128), s6]
+        arg53_1 = ascir.ops.Data('arg53_1', NpuKernel16Graph)
+        arg53_1.y.dtype = ascir.dtypes.float32
+        load11 = ascir.ops.Load('load11')
+        load11.attr.sched.axis = [buf98_z0, buf98_z1]
+        load11.x = arg53_1.y
+        load11.y.axis = [buf98_z0, buf98_z1]
+        load11.y.strides = [ascir.SizeExpr(0), ascir.SizeExpr(0)]
+        load11.y.size = [ascir.SizeExpr(1), ascir.SizeExpr(1)]
+        broadcast7 = ascir.ops.Broadcast('broadcast7')
+        broadcast7.attr.sched.axis = [buf98_z0, buf98_z1]
+        broadcast7.x = load11.y
+        broadcast7.y.axis = [buf98_z0, buf98_z1]
+        broadcast7.y.strides = [s6, ascir.SizeExpr(1)]
+        broadcast7.y.size = [ascir.SizeExpr(128), s6]
+        abs = ascir.ops.Abs('abs')
+        abs.attr.sched.axis = [buf98_z0, buf98_z1]
+        abs.x = load10.y
+        abs.y.axis = [buf98_z0, buf98_z1]
+        abs.y.strides = [s6, ascir.SizeExpr(1)]
+        abs.y.size = [ascir.SizeExpr(128), s6]
+        sub1 = ascir.ops.Sub('sub1')
+        sub1.attr.sched.axis = [buf98_z0, buf98_z1]
+        sub1.x1 = load10.y
+        sub1.x2 = abs.y
+        sub1.y.axis = [buf98_z0, buf98_z1]
+        sub1.y.strides = [s6, ascir.SizeExpr(1)]
+        sub1.y.size = [ascir.SizeExpr(128), s6]
+        mul6 = ascir.ops.Mul('mul6')
+        mul6.attr.sched.axis = [buf98_z0, buf98_z1]
+        mul6.x1 = broadcast7.y
+        mul6.x2 = sub1.y
+        mul6.y.axis = [buf98_z0, buf98_z1]
+        mul6.y.strides = [s6, ascir.SizeExpr(1)]
+        mul6.y.size = [ascir.SizeExpr(128), s6]
+        arg54_1 = ascir.ops.Data('arg54_1', NpuKernel16Graph)
+        arg54_1.y.dtype = ascir.dtypes.float32
+        load12 = ascir.ops.Load('load12')
+        load12.attr.sched.axis = [buf98_z0, buf98_z1]
+        load12.x = arg54_1.y
+        load12.y.axis = [buf98_z0, buf98_z1]
+        load12.y.strides = [ascir.SizeExpr(0), ascir.SizeExpr(1)]
+        load12.y.size = [ascir.SizeExpr(1), s6]
+        broadcast8 = ascir.ops.Broadcast('broadcast8')
+        broadcast8.attr.sched.axis = [buf98_z0, buf98_z1]
+        broadcast8.x = load12.y
+        broadcast8.y.axis = [buf98_z0, buf98_z1]
+        broadcast8.y.strides = [s6, ascir.SizeExpr(1)]
+        broadcast8.y.size = [ascir.SizeExpr(128), s6]
+        mul7 = ascir.ops.Mul('mul7')
+        mul7.attr.sched.axis = [buf98_z0, buf98_z1]
+        mul7.x1 = mul6.y
+        mul7.x2 = broadcast8.y
+        mul7.y.axis = [buf98_z0, buf98_z1]
+        mul7.y.strides = [s6, ascir.SizeExpr(1)]
+        mul7.y.size = [ascir.SizeExpr(128), s6]
+        add5 = ascir.ops.Add('add5')
+        add5.attr.sched.axis = [buf98_z0, buf98_z1]
+        add5.x1 = relu.y
+        add5.x2 = mul7.y
+        add5.y.axis = [buf98_z0, buf98_z1]
+        add5.y.strides = [s6, ascir.SizeExpr(1)]
+        add5.y.size = [ascir.SizeExpr(128), s6]
+        store3 = ascir.ops.Store('store3')
+        store3.attr.sched.axis = [buf98_z0, buf98_z1]
+        store3.x = add5.y
+        store3.y.axis = [buf98_z0, buf98_z1]
+        store3.y.strides = [s6, ascir.SizeExpr(1)]
+        store3.y.size = [ascir.SizeExpr(128), s6]
+        buf98 = ascir.ops.Output('buf98')
+        buf98.x = store3.y
+        buf98.y.dtype = ascir.dtypes.float32
+        return NpuKernel16Graph
+
+    def test_construct_graph(self):
+        graph = self.construct_graph()
+        debug_graph = ascir.utils.debug_str(graph)
+        assert debug_graph != ""
+
+    def test_optimize_graph(self):
+        options = AutofuserOptions()
+        fuser = Autofuser(options)
+
+        hint_graph = self.construct_graph()
+        schedule_results = fuser.autofuse(hint_graph)
+        assert len(schedule_results[0].schedule_groups[0]) == 1
+
+class TestCodeGenLoadAbsStore():
+    @staticmethod
+    def construct_graph():
+        graph = ascir.HintGraph("LoadAbsStore")
+        s0 = graph.create_size("s0")
+        s1 = graph.create_size("s1")
+        s2 = graph.create_size("s2")
+
+        z0 = graph.create_axis("z0", s0)
+        z1 = graph.create_axis("z1", s1)
+        z2 = graph.create_axis("z2", s2)
+        buf_z0 = graph.create_axis("buf_z0", s0)
+        buf_z1 = graph.create_axis("buf_z1", s1)
+        buf_z2 = graph.create_axis("buf_z2", s2)
+
+        arg3_1 = ascir.ops.Data("arg3_1", graph)
+        arg3_1.attr.sched.axis = [z0, z1, z2]
+        arg3_1.y.dtype = ascir.dtypes.float16
+        arg3_1.y.axis = [z0, z1, z2]
+        arg3_1.y.size = [s0, s1, s2]
+        arg3_1.y.strides = [s1 * s2, s2, ascir.SizeExpr(1)]
+
+        load = ascir.ops.Load("load")
+        load.x = arg3_1
+        load.attr.sched.axis = [z0, z1, z2]
+        load.y.dtype = ascir.dtypes.float16
+        load.y.axis = [z0, z1, z2]
+        load.y.size = [s0, s1, s2]
+        load.y.strides = [s1 * s2, s2, ascir.SizeExpr(1)]
+
+        abs_op = ascir.ops.Abs("abs")
+        abs_op.x = load
+        abs_op.attr.sched.axis = [z0, z1, z2]
+        abs_op.y.dtype = ascir.dtypes.float16
+        abs_op.y.axis = [z0, z1, z2]
+        abs_op.y.size = [s0, s1, s2]
+        abs_op.y.strides = [s1 * s2, s2, ascir.SizeExpr(1)]
+
+        store = ascir.ops.Store("store")
+        store.x = abs_op
+        store.attr.sched.axis = [z0, z1, z2]
+        store.y.dtype = ascir.dtypes.float16
+        store.y.axis = [z0, z1, z2]
+        store.y.size = [s0, s1, s2]
+        store.y.strides = [s1 * s2, s2, ascir.SizeExpr(1)]
+
+        buf1 = ascir.ops.Output("buf1", graph)
+        buf1.x = store
+        buf1.attr.sched.axis = [z0, z1, z2]
+        buf1.y.dtype = ascir.dtypes.float16
+        buf1.y.axis = [z0, z1, z2]
+        buf1.y.size = [s0, s1, s2]
+        buf1.y.strides = [s1 * s2, s2, ascir.SizeExpr(1)]
+        graph.set_axis_map({z0:[buf_z0], z1:[buf_z1], z2:[buf_z2]})
+        return graph
+
+    def test_construct_graph(self):
+        graph = self.construct_graph()
+        debug_str = ascir.utils.debug_str(graph)
+        assert debug_str == "".join([
+            "Graph: LoadAbsStore\n",
+            "Sizes:\n",
+            "  s0: VAR\n",
+            "  s1: VAR\n",
+            "  s2: VAR\n",
+            "Axis:\n",
+            "  z0: s0, ORIGINAL, align: 1, allow_oversize_axis: 0, allow_unaligned_tail: 1\n",
+            "  z1: s1, ORIGINAL, align: 1, allow_oversize_axis: 0, allow_unaligned_tail: 1\n",
+            "  z2: s2, ORIGINAL, align: 1, allow_oversize_axis: 0, allow_unaligned_tail: 1\n",
+            "  buf_z0: s0, ORIGINAL, align: 1, allow_oversize_axis: 0, allow_unaligned_tail: 1\n",
+            "  buf_z1: s1, ORIGINAL, align: 1, allow_oversize_axis: 0, allow_unaligned_tail: 1\n",
+            "  buf_z2: s2, ORIGINAL, align: 1, allow_oversize_axis: 0, allow_unaligned_tail: 1\n",
+            "Nodes:\n",
+            "  arg3_1: Data (0)\n",
+            "    .index = Value of 0\n",
+            "    .axis = {buf_z0, buf_z1, buf_z2, }\n",
+            "    .api:\n"
+            "      .compute_type = invalid\n"
+            "    .y.dtype = float16\n"
+            "    .y.axis = {buf_z0, buf_z1, buf_z2, }\n",
+            "    .y.repeats = {s0, s1, s2, }\n",
+            "    .y.strides = {(s1 * s2), s2, 1, }\n",
+            "    .y.vectorized_axis = {}\n"
+            "    .y.vectorized_strides = {}\n"
+            "  load: Load (1)\n",
+            "    .offset = Value of 0\n",
+            "    .axis = {buf_z0, buf_z1, buf_z2, }\n",
+            "    .api:\n"
+            "      .compute_type = invalid\n"
+            "    .x = arg3_1.y\n"
+            "    .y.dtype = float16\n"
+            "    .y.axis = {buf_z0, buf_z1, buf_z2, }\n",
+            "    .y.repeats = {s0, s1, s2, }\n",
+            "    .y.strides = {(s1 * s2), s2, 1, }\n",
+            "    .y.vectorized_axis = {}\n"
+            "    .y.vectorized_strides = {}\n"
+            "  abs: Abs (2)\n",
+            "    .axis = {buf_z0, buf_z1, buf_z2, }\n",
+            "    .api:\n"
+            "      .compute_type = invalid\n"
+            "    .x = load.y\n"
+            "    .y.dtype = float16\n"
+            "    .y.axis = {buf_z0, buf_z1, buf_z2, }\n",
+            "    .y.repeats = {s0, s1, s2, }\n",
+            "    .y.strides = {(s1 * s2), s2, 1, }\n",
+            "    .y.vectorized_axis = {}\n"
+            "    .y.vectorized_strides = {}\n"
+            "  store: Store (3)\n",
+            "    .offset = Value of 0\n",
+            "    .axis = {buf_z0, buf_z1, buf_z2, }\n",
+            "    .api:\n"
+            "      .compute_type = invalid\n"
+            "    .x = abs.y\n"
+            "    .y.dtype = float16\n"
+            "    .y.axis = {buf_z0, buf_z1, buf_z2, }\n",
+            "    .y.repeats = {s0, s1, s2, }\n",
+            "    .y.strides = {(s1 * s2), s2, 1, }\n",
+            "    .y.vectorized_axis = {}\n"
+            "    .y.vectorized_strides = {}\n"
+            "  buf1: Output (4)\n",
+            "    .index = Value of 0\n",
+            "    .axis = {buf_z0, buf_z1, buf_z2, }\n",
+            "    .api:\n"
+            "      .compute_type = invalid\n"
+            "    .x = store.y\n"
+            "    .y.dtype = float16\n"
+            "    .y.axis = {buf_z0, buf_z1, buf_z2, }\n",
+            "    .y.repeats = {s0, s1, s2, }\n",
+            "    .y.strides = {(s1 * s2), s2, 1, }\n",
+            "    .y.vectorized_axis = {}\n"
+            "    .y.vectorized_strides = {}\n"
+        ])
+
+    def test_schedule(self):
+        options = AutofuserOptions()
+        scheduler = Schedule(options)
+
+        hint_graph = self.construct_graph()
+        impl_graphs = scheduler.schedule(hint_graph)
+        assert len(impl_graphs) != 0
+
+    def test_codegen(self):
+        options = AutofuserOptions()
+        scheduler = Schedule(options)
+        codegen = CodeGen(options)
+
+        hint_graph = self.construct_graph()
+        impl_graphs = scheduler.schedule(hint_graph)
+        shape_info = ascir.ShapeInfo({"s0": "GetDimValueFromGraphInputData(0, 0);",
+                                      "s1": "GetDimValueFromGraphInputData(0, 1);",
+                                      "s2": "GetDimValueFromGraphInputData(1, 0);"})
+
+        kernel_path = "./fused_graph_kernel.o"
+        with open(kernel_path, "wb") as o_file:
+            o_file.write(b"This is a .o file content.")
+
+        data = {
+            "name": "Alice",
+            "age": 30,
+            "is_student": False,
+            "courses": ["Math", "Science", "History"]
+        }
+        json_path = "./fused_graph_kernel.json"
+        with open(json_path, "w") as json_file:
+            json.dump(data, json_file, indent=4)
+
+        tiling_data, op_kernel = codegen.device_code_generator(hint_graph, impl_graphs)
+        tiling, infer_shape, get_kernel = codegen.host_code_generator(hint_graph, impl_graphs, shape_info, ["", ""],
+                                                                      kernel_path, json_path)
+        os.remove(kernel_path)
+        os.remove(json_path)
+        assert tiling_data == "".join([
+            "#ifndef __LoadAbsStore_Tiling_Data_H__\n"
+            "#define __LoadAbsStore_Tiling_Data_H__\n"
+            "#include <stdint.h>\n"
+            "#define BEGIN_TILING_DATA_DEF(name) struct name {\n"
+            "#define TILING_DATA_FIELD_DEF(type, name) \\\n"
+            "  type name; \\\n"
+            "  inline void set_##name(type value) { name = value; } \\\n"
+            "  inline type get_##name() { return name; }\n"
+            "#define END_TILING_DATA_DEF };\n"
+            "#define TILING_DATA_FIELD_DEF_STRUCT(struct_type, filed_name) \\\n"
+            "  struct_type filed_name;\n\n"
+            "BEGIN_TILING_DATA_DEF(LoadAbsStoreTilingData)\n"
+            "  TILING_DATA_FIELD_DEF(uint32_t, block_dim);\n"
+            "  TILING_DATA_FIELD_DEF(uint32_t, corenum);\n"
+            "  TILING_DATA_FIELD_DEF(uint32_t, ub_size);\n"
+            "  TILING_DATA_FIELD_DEF(uint32_t, tiling_key);\n"
+            "  TILING_DATA_FIELD_DEF(uint32_t, hbm_size);\n"
+            "  TILING_DATA_FIELD_DEF(uint32_t, s0);\n"
+            "  TILING_DATA_FIELD_DEF(uint32_t, s1);\n"
+            "  TILING_DATA_FIELD_DEF(uint32_t, s2);\n"
+            "  TILING_DATA_FIELD_DEF(uint32_t, buf_z0buf_z1buf_z2t_size);\n"
+            "  TILING_DATA_FIELD_DEF(uint32_t, buf_z0buf_z1buf_z2Tb_size);\n"
+            "END_TILING_DATA_DEF;\n\n"
+            "#endif\n"])
+
+        assert infer_shape == "".join([
+            ""])
+
+        assert get_kernel == "".join([
+            "#include <cstdint>\n"
+            "#include <vector>\n"
+            "void GetKernelAndJson(uint8_t* kernel, uint32_t& kernel_len, uint8_t* json, uint32_t& json_len) {\n"
+            "  std::vector<uint8_t> temp_kernel = {\n"
+            "    84, 104, 105, 115, 32, 105, 115, 32, 97, 32, 46, 111, 32, 102, 105, 108, 101, 32, 99, 111, \n"
+            "    110, 116, 101, 110, 116, 46, };\n"
+            "  for (uint32_t i = 0; i < 26; i++) {\n"
+            "    kernel[i] = temp_kernel[i];\n"
+            "  }\n"
+            "  kernel_len = 26;\n"
+            "  std::vector<uint8_t> temp_json = {\n"
+            "    123, 10, 32, 32, 32, 32, 34, 110, 97, 109, 101, 34, 58, 32, 34, 65, 108, 105, 99, 101, \n"
+            "    34, 44, 10, 32, 32, 32, 32, 34, 97, 103, 101, 34, 58, 32, 51, 48, 44, 10, 32, 32, \n"
+            "    32, 32, 34, 105, 115, 95, 115, 116, 117, 100, 101, 110, 116, 34, 58, 32, 102, 97, 108, 115, \n"
+            "    101, 44, 10, 32, 32, 32, 32, 34, 99, 111, 117, 114, 115, 101, 115, 34, 58, 32, 91, 10, \n"
+            "    32, 32, 32, 32, 32, 32, 32, 32, 34, 77, 97, 116, 104, 34, 44, 10, 32, 32, 32, 32, \n"
+            "    32, 32, 32, 32, 34, 83, 99, 105, 101, 110, 99, 101, 34, 44, 10, 32, 32, 32, 32, 32, \n"
+            "    32, 32, 32, 34, 72, 105, 115, 116, 111, 114, 121, 34, 10, 32, 32, 32, 32, 93, 10, 125, };\n"
+            "  for (uint32_t i = 0; i < 140; i++) {\n"
+            "    kernel[i] = temp_json[i];\n"
+            "  }\n"
+            "  json_len = 140;\n"
+            "}"])

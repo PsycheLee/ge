@@ -1,0 +1,20 @@
+add_library(test_ascendc OBJECT
+    ./test_broadcast.cpp
+    ./test_reduceprod.cpp
+    ./test_concat.cpp
+    ./test_scalardiv.cpp
+    ./test_where.cpp
+    ./test_rsqrt.cpp
+    ./test_logical.cpp
+    ./test_logicalnot.cpp
+    ./test_compare.cpp
+    ./test_duplicate.cpp
+    ./test_isnan.cpp
+    ./test_sign.cpp
+    ./test_utils.cpp
+    ./test_reduce.cpp)
+target_link_libraries(test_ascendc
+    ascendc_api_extend
+    tikicpulib_ascend910B1
+    depends
+    GTest::gtest)

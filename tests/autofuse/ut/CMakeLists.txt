@@ -1,0 +1,33 @@
+set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -fprofile-arcs -ftest-coverage")
+set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -fprofile-arcs -ftest-coverage")
+
+
+add_subdirectory(ascendc)
+add_subdirectory(codegen)
+add_subdirectory(e2e)
+find_program(PYTEST_EXECUTABLE pytest)
+if(PYTEST_EXECUTABLE)
+  message(STATUS "Found pytest: ${PYTEST_EXECUTABLE}")
+  add_subdirectory(python)
+else()
+  message(STATUS "pytest not found")
+endif()
+add_subdirectory(optimize)
+
+add_executable(test_main test_main.cpp)
+target_link_libraries(test_main PRIVATE
+    # libpem_davinci.so 本来应该有test_e2e对应款型的测试引入
+    # 在修改了att编译后引入找不到的问题，当前先手动增加规避
+    ${ASCEND_ROOT}/tools/simulator/Ascend910B1/lib/libpem_davinci.so
+)
+target_link_libraries(test_main PRIVATE
+    error_manager
+    symbolic_expr
+    test_ascendc
+    test_optimize
+    test_codegen
+    test_e2e
+    GTest::Main
+)
+
+gtest_discover_tests(test_main)

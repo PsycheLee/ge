@@ -110,7 +110,7 @@ target_link_directories(depends INTERFACE
     ${ASCEND_OPENSDK}/lib/stub)
 
 if (ENABLE_OPEN_SRC)
-    add_subdirectory(test)
+    add_subdirectory(tests/ut)
     add_subdirectory(tests/st/)
 endif ()
 
