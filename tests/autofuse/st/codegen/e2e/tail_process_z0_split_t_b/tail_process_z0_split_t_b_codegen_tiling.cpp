@@ -8,9 +8,9 @@ extern "C" bool CodegenTiling(const std::string &op_name, const std::vector<ge::
   std::stringstream ss;
 
   ss << "extern \"C\" void GetTiling(load_abs_storeTilingData& tiling_data) {" << std::endl;
-  ss << "  tiling_data.set_block_dim(48);" << std::endl;
-  ss << "  tiling_data.set_z0Tb_size(64);" << std::endl;
-  ss << "  tiling_data.set_z0t_size(4);" << std::endl;
+  ss << "  tiling_data.schedule_result0_g0_tiling_data.set_block_dim(48);" << std::endl;
+  ss << "  tiling_data.schedule_result0_g0_tiling_data.set_z0Tb_size(64);" << std::endl;
+  ss << "  tiling_data.schedule_result0_g0_tiling_data.set_z0t_size(4);" << std::endl;
   ss << "}";
 
   tiling_func = ss.str();

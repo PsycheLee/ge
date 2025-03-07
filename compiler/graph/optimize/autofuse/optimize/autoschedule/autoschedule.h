@@ -20,6 +20,7 @@
 #include "ascir.h"
 #include "tiling_group.h"
 #include "ascend_ir/ascend_ir_core/ascend_ir.h"
+#include "schedule_result.h"
 
 namespace optimize::autoschedule {
 constexpr int32_t kQueueSize = 4;
@@ -85,7 +86,7 @@ class ScheduleUtils {
     return compute_type == ge::ComputeType::kComputeStore;
   }
 
-  static inline bool IsStore(ascir::NodeView &node_view) {
+  static inline bool IsStore(const ascir::NodeView &node_view) {
     return node_view->attr.api.compute_type  == ge::ComputeType::kComputeStore;
   }
 

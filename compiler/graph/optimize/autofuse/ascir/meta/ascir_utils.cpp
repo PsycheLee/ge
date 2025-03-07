@@ -451,4 +451,15 @@ std::string DebugHintGraphStr(const ascir::HintGraph &graph) {
 std::string DebugImplGraphStr(const ascir::ImplGraph &graph) {
   return DebugStr(graph, true);
 }
+
+void DumpScheduleResult(const ScheduleResult &schedule_result,
+                        const std::string &suffix,
+                        uint32_t graph_id,
+                        bool verbose) {
+  for (const auto &schedule_group : schedule_result.schedule_groups) {
+    for (const auto &impl_graph : schedule_group.impl_graphs) {
+      ascir::utils::DumpGraph(impl_graph, suffix, graph_id, verbose);
+    }
+  }
+}
 }  // namespace ascir::utils

@@ -39,7 +39,7 @@ TilingLib::TilingLib(const std::string &lib_path, const std::string &codegen_sym
   this->codegen_func_ = reinterpret_cast<TilingLibCodegenFunc>(func);
 }
 
-std::string TilingLib::Generate(const HintGraph &graph, const std::vector<ImplGraph> &impl_graphs,
+std::string TilingLib::Generate(const HintGraph &graph, const std::vector<ascir::ScheduleResult>& schedule_results,
                                 const std::map<std::string, std::pair<int64_t,int64_t>> &shape_info) const {
   std::stringstream ss;
   std::string graph_name = CamelToLowerSneak(graph.GetName());
@@ -59,7 +59,7 @@ std::string TilingLib::Generate(const HintGraph &graph, const std::vector<ImplGr
     std::string tiling_name = graph.GetName() + "TilingData";
     options.emplace("tiling_data_type_name", tiling_name);
     options.emplace("solver_type", "HighPerf");
-    if (!this->codegen_func_(graph_name, impl_graphs, options, tiling_func)) {
+    if (!this->codegen_func_(graph_name, schedule_results, options, tiling_func)) {
       ERROR_PRINT("Codegen Gen tiling func failed, graph:%s", graph_name.c_str());
       throw std::runtime_error("Gen tiling func failed, graph:" + graph_name);
     }
@@ -93,7 +93,7 @@ std::string TilingLib::Generate(const HintGraph &graph, const std::vector<ImplGr
   return ss.str();
 }
 
-std::string TilingLib::Generate(const HintGraph &graph, const std::vector<ImplGraph> &impl_graphs,
+std::string TilingLib::Generate(const HintGraph &graph, const std::vector<ascir::ScheduleResult>& schedule_results,
                                 const std::map<std::string, std::string> &shape_info) const {
   std::stringstream ss;
   std::string graph_name = CamelToLowerSneak(graph.GetName());
@@ -113,7 +113,7 @@ std::string TilingLib::Generate(const HintGraph &graph, const std::vector<ImplGr
     std::string tiling_name = graph.GetName() + "TilingData";
     options.emplace("tiling_data_type_name", tiling_name);
     options.emplace("solver_type", "HighPerf");
-    if (!this->codegen_func_(graph_name, impl_graphs, options, tiling_func)) {
+    if (!this->codegen_func_(graph_name, schedule_results, options, tiling_func)) {
       ERROR_PRINT("Codegen Gen tiling func failed, graph:%s", graph_name.c_str());
       throw std::runtime_error("Gen tiling func failed, graph:" + graph_name);
     }

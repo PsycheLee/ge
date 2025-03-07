@@ -4,25 +4,30 @@
 #include <string>
 
 #include "ascir.h"
-
+#include "schedule_result.h"
 namespace codegen {
 
 class TilingData {
  public:
-  explicit TilingData(const std::string& kernel_name, const std::string& class_name = "TilingData");
-  std::string Generate(const std::vector<ascir::ImplGraph> &impl_graphs);
+  explicit TilingData(const std::string &kernel_name, const std::string &class_name = "TilingData");
+  std::string Generate(const std::vector<ascir::ScheduleResult> &schedule_results);
 
  protected:
-  std::string class_name; 
+  std::string class_name;
   std::string kernel_name;
 
-  static const std::string MacrosAndIncludes;
+  static std::string kMacrosAndIncludes;
+  static std::string kCommonTilingFiled;
 
-  std::string ClassBegin();
-  std::string DataFieldDefine(ascir::SizeVar& size);
+  std::string ClassBegin(const std::string& kernel_name, const std::string& class_name);
+  std::string DataFieldDefine(ascir::SizeVar &size);
+  std::string StructDataFiledDefine(const std::string& type_name, const std::string& filed_name);
   std::string ClassEnd();
   std::string ClassRegister();
+  void ProcessSingleGroup(const ascir::ScheduleGroup &schedule_group, std::stringstream &ss);
+  void ProcessMultiGroup(uint64_t pos, const std::vector<ascir::ScheduleGroup> &schedule_groups, std::stringstream &ss1,
+                         std::stringstream &ss2);
 };
-};
+};  // namespace codegen
 
 #endif

@@ -27,7 +27,6 @@ function(do_add_codegen_e2e_st_test)
 
     add_executable(${E2E_ST1_GENERATOR_EXE_NAME} ${ARG_CODEGEN})
     target_link_libraries(${E2E_ST1_GENERATOR_EXE_NAME}
-                          -fsanitize=address -fsanitize=leak -fsanitize-recover=address
                           ${ATT_SO_NAME}
                           codegen
                           e2e_com

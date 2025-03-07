@@ -31,17 +31,18 @@ TEST_P(E2E_LoadAbsStore_Code, CalculateCorrect) {
 
   // Launch
   tiling_data.block_dim = block_dim;
-  tiling_data.s0 = test_shape[0];
-  tiling_data.s1 = test_shape[1];
+  tiling_data.schedule_result0_g0_tiling_data.s0 = test_shape[0];
+  tiling_data.schedule_result0_g0_tiling_data.s1 = test_shape[1];
   // tiling信息由用例输入参数确定
   if (test_tiling.size() == 0U) { // tiling data 来源于tiling函数GetTiling
     GetTiling(tiling_data);
   } else {                        // tiling信息来源于测试用例入参
     tiling_data.block_dim = test_tiling[0];
-    tiling_data.z0Tb_size = test_tiling[1];
-    tiling_data.z0t_size = test_tiling[2];
+    tiling_data.schedule_result0_g0_tiling_data.z0Tb_size = test_tiling[1];
+    tiling_data.schedule_result0_g0_tiling_data.z0t_size = test_tiling[2];
   }
   tiling_data.tiling_key = 0;
+  tiling_data.schedule_result0_g0_tiling_data.tiling_key = 0;
 
   AscendC::SetKernelMode(KernelMode::AIV_MODE);
   ICPU_RUN_KF(load_abs_store_kernel, tiling_data.block_dim, (uint8_t *)x, (uint8_t *)y, nullptr, (uint8_t*)&tiling_data);

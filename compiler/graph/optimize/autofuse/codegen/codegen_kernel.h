@@ -1,9 +1,11 @@
 #ifndef __CODEGEN_KERNEL_H__
 #define __CODEGEN_KERNEL_H__
 
+#include <set>
 #include "ascir.h"
 #include "ascgen_log.h"
 #include "ascir_ops_utils.h"
+#include "schedule_result.h"
 
 namespace codegen {
 class Code {
@@ -162,7 +164,11 @@ class TQue : public Variable {
   Variable buf;
 
   TQue(ascir::QueId id, ascir::Position position, std::string &position_name);
-  std::string AllocBuf(const bool with_define=true) const;
+  TQue(ascir::QueId id,
+       ascir::Position src_position,
+       const std::string &src_position_name,
+       const std::string &dst_position_name);
+  std::string AllocBuf(const bool with_define = true) const;
   std::string EnqueBuf() const;
   std::string DequeBuf(const bool is_unit_first) const;
   std::string FreeBuf() const;
@@ -237,12 +243,12 @@ class Tiler : public Code {
 class TPipe : public Variable {
  public:
   const Tiler& tiler;
-
   Variable tmp_buf;
   map<ascir::TensorId, Tensor> tensors;
   map<ascir::MergeScopeId, MergeScope> merge_scopes;
   map<ascir::QueId, TQue> ques;
   map<ascir::BufId, TBuf> bufs;
+  std::set<ascir::QueId> load_store_qids;
 
   TPipe(const std::string &name, const Tiler &tiler);
   Status AddTensor(const Tensor &tensor);
@@ -289,11 +295,16 @@ struct ApiTensor {
   ApiTensor();
 };
 
+struct ApiAttr {
+  ge::Expression offset;
+};
+
 struct ApiCall {
   ascir::ComputeUnit unit;
   std::string type;
   std::vector<const ApiTensor*> inputs;
   std::vector<ApiTensor> outputs;
+  ApiAttr api_attr;
 
   explicit ApiCall(const ascir::NodeView &node);
   virtual Status Generate(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis, std::string &result) const;
@@ -377,16 +388,19 @@ class Kernel {
   Kernel(const std::string& name);
   ~Kernel();
 
-  static Status ParseGraph(const ascir::ImplGraph &graph, Kernel &kernel);
-  Status Generate(const std::string &impl_graph_name, std::string &result);
+  static Status ParseGraph(const ascir::ImplGraph &graph, const ascir::ScheduleResult &schedule_result, Kernel &kernel);
+  Status Generate(const std::string &impl_graph_name, const std::string &tiling_data, std::string &result);
 
   static std::string IncludeAndDefines(const std::string &graph_name);
-  std::string TilingKeyFuncDeclare(const std::string &impl_graph_name) const;
-  std::string GenKernelFuncByTilingKey(const std::vector<ascir::ImplGraph>& impl_graphs) const;
-  std::string KernelFunctionDeclare() const;
+  std::string TilingKeyFuncDeclare(const std::string &impl_graph_name, const std::string &tiling_data) const;
+  std::string GenTilingFuncCall(const std::string& impl_graph_name, const std::string& tiling_data_name,
+                                uint32_t index) const;
+  static std::string KernelFuncDeclare(const std::string& graph_name, const ascir::ScheduleResult& schedule_result);
   Status GlobalTensorInit(std::string &result) const;
   Status LocalTensorQueBufAlloc(std::string &result) const;
-  std::string TmpBufAlloc() const;
+  static Status GenKernelFuncByTilingKey(const ascir::HintGraph& graph,
+                                              const std::vector<ascir::ScheduleResult>& schedule_results,
+                                              std::stringstream& ss, std::string &result);
 };
 }
 

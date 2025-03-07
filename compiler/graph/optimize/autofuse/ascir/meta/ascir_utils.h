@@ -3,6 +3,7 @@
 
 #include <string>
 #include "ascir.h"
+#include "schedule_result.h"
 
 namespace ascir::utils {
 /**
@@ -20,6 +21,11 @@ std::string DebugStr(const ascir::Graph &graph, bool verbose = false);
 
 std::string DebugHintGraphStr(const ascir::HintGraph &graph);
 std::string DebugImplGraphStr(const ascir::ImplGraph &graph);
+
+void DumpScheduleResult(const ScheduleResult &schedule_result,
+                        const std::string &suffix,
+                        uint32_t graph_id = 0U,
+                        bool verbose = false);
 
 std::string IdentifierToStr(ascir::Identifier id);
 }  // namespace ascir::utils

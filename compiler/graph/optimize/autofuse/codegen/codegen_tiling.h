@@ -2,19 +2,20 @@
 #define __CODEGEN_TILING_H__
 
 #include "ascir.h"
+#include "schedule_result.h"
 
 namespace codegen {
   using TilingLibCodegenFunc = bool (*)(const std::string &op_name,
-                                        const std::vector<ascir::Graph> &graphs,
+                                        const std::vector<ascir::ScheduleResult>& schedule_results,
                                         std::map<std::string, std::string> &options,
                                         std::string &tiling_func);
 
   class TilingLib {
    public:
     TilingLib(const std::string &lib_path, const std::string &codegen_symbol_name);
-    std::string Generate(const ascir::HintGraph &graph, const std::vector<ascir::ImplGraph> &graphs,
+    std::string Generate(const ascir::HintGraph &graph, const std::vector<ascir::ScheduleResult>& schedule_results,
                          const std::map<std::string, std::pair<int64_t,int64_t>> &shape_info) const;
-    std::string Generate(const ascir::HintGraph &graph, const std::vector<ascir::ImplGraph> &graphs,
+    std::string Generate(const ascir::HintGraph &graph, const std::vector<ascir::ScheduleResult>& schedule_results,
                          const std::map<std::string, std::string> &shape_info) const;
 
    protected:

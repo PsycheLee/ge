@@ -4,7 +4,7 @@
 #include <filesystem>
 #include "codegen.h"
 #include "e2e_load_abs_store.h"
-
+#include "e2e_common.h"
 
 #include <iostream>
 #include <vector>
@@ -55,8 +55,11 @@ TEST_F(TailProcessZ0SplitTbUT, Z0SplitTbTailCodegen) {
     std::fstream tiling_file(tiling_src_file_name, std::ios::out);
     std::fstream tiling_data_file(tiling_data_src_file_name, std::ios::out);
 
+    ascir::ScheduleResult schedule_result0;
+    std::vector<ascir::ScheduleResult> schedule_results{schedule_result0, schedule_result0};
+    InitScheduleResultsByImplGraphs(test_impl_graphs, schedule_results);
     codegen::CodegenResult result;
-    EXPECT_EQ(codegen.Generate(test_graph, test_impl_graphs, result), 0);
+    EXPECT_EQ(codegen.Generate(test_graph, schedule_results, result), 0);
     kernel_file << result.kernel;
     tiling_file << result.tiling;
     tiling_data_file << result.tiling_data;

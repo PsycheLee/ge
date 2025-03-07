@@ -18,6 +18,8 @@
 #define __AUTOFUSE_OPTIMIZE_H__
 
 #include "ascir.h"
+#include "schedule_result.h"
+#include "task_generator/schedule_task_generator.h"
 
 namespace optimize {
 struct OptimizerOptions {};
@@ -27,6 +29,8 @@ class Optimizer {
   explicit Optimizer(const OptimizerOptions &options);
 
   int32_t Optimize(ascir::HintGraph &graph, std::vector<ascir::ImplGraph> &optimize_graphs);
+
+  int32_t Optimize(ascir::HintGraph &graph, std::vector<::ascir::ScheduleResult> &schedule_results);
 
   /**
    * 根据HintGraph，推导output的dtype和stride
@@ -62,6 +66,9 @@ class Optimizer {
 
  private:
   int32_t GraphPass(ascir::ImplGraph &impl_graph) const;
+  int32_t AutoScheduler(ascir::HintGraph &hint_graph,
+                        ScheduleTask &schedule_task,
+                        ::ascir::ScheduleResult &schedule_result);
 };
 }  // namespace optimize
 

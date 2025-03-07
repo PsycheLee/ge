@@ -26,6 +26,8 @@
 #include "graph_utils.h"
 #include "graph/ascend_ir/utils/asc_tensor_utils.h"
 #include "graph/ascend_ir/utils/asc_graph_utils.h"
+#include "task_generator/schedule_task_generator.h"
+#include "buf_que_allocator.h"
 
 using namespace ascir;
 using namespace optimize;
@@ -60,78 +62,6 @@ int32_t RemoveWorkspace(ascir::ImplGraph &owner_graph) {
     owner_compute_graph->RemoveNode(store_node);
     owner_compute_graph->RemoveNode(load_node);
     owner_compute_graph->RemoveNode(node);
-  }
-  return 0;
-}
-
-void UpdateAxisByPath(ImplGraph &owner_graph, const ge::NodePtr &input_node, std::set<ge::Node *> &visited_nodes,
-                      const Axis &concat_axis, const Axis &new_axis) {
-  std::queue<ge::NodePtr> path_nodes;
-  path_nodes.emplace(input_node);
-  while (!path_nodes.empty()) {
-    auto top = path_nodes.front();
-    path_nodes.pop();
-    visited_nodes.emplace(top.get());
-    NodeView input_view = std::dynamic_pointer_cast<ge::AscNode>(top);
-    if (!owner_graph.TryApplyAxisReplace(input_view, concat_axis, new_axis)) {
-      continue;
-    }
-    // 向上遍历
-    for (size_t idx = 0UL; idx < top->GetInDataNodesSize(); ++idx) {
-      if (visited_nodes.count(top->GetInDataNodes().at(idx).get()) == 0UL) {
-        path_nodes.push(top->GetInDataNodes().at(idx));
-      }
-    }
-    // 向下遍历
-    for (auto &out_node : top->GetOutDataNodes()) {
-      if (visited_nodes.count(out_node.get()) == 0UL) {
-        path_nodes.emplace(out_node);
-      }
-    }
-  }
-}
-
-int32_t SplitConcatAxis(ascir::ImplGraph &owner_graph) {
-  for (auto node : owner_graph.GetAllNodes()) {
-    if (node->attr.api.compute_type != ge::ComputeType::kComputeConcat) {
-      continue;
-    }
-    const vector<ascir::SizeExpr> &input_repeats = node->inputs[0].attr.repeats;
-    const vector<ascir::SizeExpr> &output_repeats = node->outputs[0].attr.repeats;
-    if (input_repeats.size() != output_repeats.size()) {
-      ERROR_PRINT("Node [%s]'s output size mismatch with input, please check if graph is valid.", node->GetNamePtr());
-      return -1;
-    }
-    uint32_t concat_dim{0U};
-    for (uint32_t i = 0U; i < input_repeats.size(); ++i) {
-      if (input_repeats[i] != output_repeats[i]) {
-        concat_dim = i;
-        break;
-      }
-    }
-
-    // concat 的输出不需要刷
-    std::set<ge::Node *> visited_nodes;
-    std::queue<ge::NodePtr> output_path_nodes;
-    output_path_nodes.emplace(node);
-    while (!output_path_nodes.empty()) {
-      auto &top = output_path_nodes.front();
-      visited_nodes.emplace(top.get());
-      for (const auto &out_node : top->GetOutDataNodes()) {
-        output_path_nodes.emplace(out_node);
-      }
-      output_path_nodes.pop();
-    }
-    ascir::AxisId concat_axis_id = node->attr.sched.axis[concat_dim];
-    ascir::Axis concat_axis = *(owner_graph.GetAllAxis().at(concat_axis_id));
-    for (size_t i = 0UL; i < node->GetInDataNodesSize(); ++i) {
-      ascir::Axis new_axis =
-          owner_graph.CreateAxis(concat_axis.name + "_s_" + std::to_string(i),
-                                 node->inputs[i].attr.repeats[concat_dim]);
-      auto input_node = node->GetInDataNodes().at(i);
-      ASCCOMMON_CHECK_NOTNULL(input_node);
-      UpdateAxisByPath(owner_graph, input_node, visited_nodes, concat_axis, new_axis);
-    }
   }
   return 0;
 }
@@ -249,26 +179,6 @@ int32_t RunPassImpl(ascir::ImplGraph &optimize_graph, PassFunc pass_func, PassFu
 template <typename... PassFuncs>
 int32_t RunPass(ascir::ImplGraph &optimize_graph, PassFuncs... funcs) {
   return RunPassImpl(optimize_graph, funcs...);
-}
-
-static void SetOutputMem(ge::AscTensor &output, int64_t tensor_id, ge::AllocType alloc_type,
-                         ge::MemHardware hardware, ge::Position position) {
-  output.attr.mem.tensor_id = tensor_id;
-  output.attr.mem.alloc_type = alloc_type;
-  output.attr.mem.hardware = hardware;
-  output.attr.mem.position = position;
-  output.attr.buf.id = ge::kIdNone;
-  output.attr.que.id = ge::kIdNone;
-}
-
-bool IsTensorUsedByOtherUnit(const ge::AscNodePtr &node, const ge::AscTensor *output) {
-  for (auto &input : output->anchor.GetPeerInDataAnchors()) {
-    auto peer = std::dynamic_pointer_cast<ge::AscNode>(input->GetOwnerNode());
-    if (node->attr.api.unit != peer->attr.api.unit) {
-      return true;
-    }
-  }
-  return false;
 }
 
 static void DataInferOutput(ascir::NodeView &node) {
@@ -468,48 +378,10 @@ static const map<std::string, std::function<void(NodeView &)>> kGetApiInfoFuncs 
 Optimizer::Optimizer(const OptimizerOptions &options) {}
 
 int32_t Optimizer::Optimize(ascir::HintGraph &graph, std::vector<ascir::ImplGraph> &optimize_graphs) {
-  // 对dtype和stride的推导要放在原图上
-  // 这样原图自身才是dtype和stirde连续的
-  // 这一步本身不是优化而是图的完整性准备。
-  int32_t ret = this->InferOutput(graph);
-  if (ret != 0) {
-    return ret;
-  }
-
-  ascir::ImplGraph optimize_graph(graph.GetName().c_str());
-  optimize_graph.CopyFrom(graph);
-  ascir::utils::DumpGraph(optimize_graph, "BeforeOptimize");
-  ret = GraphPass(optimize_graph);
-  if (ret != 0) {
-    ERROR_PRINT("Run graph pass failed, graph:[%s].", optimize_graph.GetName().c_str());
-    return ret;
-  }
-  auto compute_graph = ge::AscGraphUtils::GetComputeGraph(graph);
-  ASCCOMMON_ASSERT_NOTNULL(compute_graph);
-  compute_graph->TopologicalSorting();
-  ascir::utils::DumpGraph(optimize_graph, "AfterRunPass");
-
-  ret = this->GetApiInfo(graph, optimize_graph);
-  if (ret != 0) {
-    return ret;
-  }
-
-  ret = this->AutoScheduler(graph, optimize_graph, optimize_graphs);
-  if (ret != 0) {
-    return ret;
-  }
-
-  ret = this->SelectLoopAxis(graph, optimize_graphs);
-  if (ret != 0) {
-    return ret;
-  }
-
-  ret = this->BufQueAlloc(graph, optimize_graphs);
-  if (ret != 0) {
-    return ret;
-  }
-  ascir::utils::DumpImplGraphs(optimize_graphs, "AfterOptimize");
-  return 0;
+  std::vector<ScheduleResult> schedule_results;
+  ASCCOMMON_CHK_STATUS_RET(Optimize(graph, schedule_results), "Optimize failed");
+  optimize_graphs = schedule_results.front().schedule_groups.front().impl_graphs;
+  return ASCCOMMON_SUC;
 }
 
 int32_t Optimizer::InferOutput(ascir::HintGraph &graph) {
@@ -572,69 +444,73 @@ int32_t Optimizer::SelectLoopAxis(const ascir::HintGraph &graph, std::vector<asc
 }
 
 int32_t Optimizer::BufQueAlloc(const ascir::HintGraph &graph, ascir::ImplGraph &impl_graph) {
-  int32_t tensor_id = 0;
-  int32_t que_id = 0;
-  int32_t buf_id = 0;
-
-  for (auto node : impl_graph.GetAllNodes()) {
-    if (IsOps<Data>(node) || IsOps<Store>(node)) {
-      SetOutputMem(node->outputs[0], tensor_id++, ge::AllocType::kAllocTypeGlobal, ge::MemHardware::kMemHardwareGM,
-                   ge::Position::kPositionGM);
-      continue;
-    }
-
-    if (IsOps<Workspace>(node)) {
-      SetOutputMem(node->outputs[0], node->inputs[0].attr.mem.tensor_id, ge::AllocType::kAllocTypeGlobal,
-                   ge::MemHardware::kMemHardwareGM, ge::Position::kPositionGM);
-      continue;
-    }
-
-    if (IsOps<Constant>(node) || IsOps<IndexExpr>(node)) {
-      node->outputs[0].attr.mem.tensor_id = tensor_id++;
-      continue;
-    }
-
-    for (auto output : node->outputs()) {
-      output->attr.mem.tensor_id = tensor_id++;
-      output->attr.mem.hardware = ge::MemHardware::kMemHardwareUB;
-
-      // if tensor is used by other unit
-      bool output_use_by_other_unit = IsTensorUsedByOtherUnit(node, output);
-      if (node->attr.api.unit == ge::ComputeUnit::kUnitMTE2 && output_use_by_other_unit) {
-        output->attr.mem.position = ge::Position::kPositionVecIn;
-      } else if (node->attr.api.unit == ge::ComputeUnit::kUnitVector && output_use_by_other_unit) {
-        output->attr.mem.position = ge::Position::kPositionVecOut;
-      } else if (node->attr.api.unit == ge::ComputeUnit::kUnitVector && !output_use_by_other_unit) {
-        output->attr.mem.position = ge::Position::kPositionVecCalc;
-      }
-
-      if (output_use_by_other_unit) {
-        output->attr.que = {.id = output->attr.opt.reuse_id, .depth = 2, .buf_num = 2, .name = output->attr.que.name};
-        output->attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
-        output->attr.buf.id = ge::kIdNone;
-      } else {
-        output->attr.que = {.id = ge::kIdNone, .depth = 1, .buf_num = 1, .name = output->attr.que.name};
-        output->attr.mem.alloc_type = ge::AllocType::kAllocTypeBuffer;
-        output->attr.buf.id = output->attr.opt.reuse_id;
-      }
-
-      // Currently, we don't support inplace/merge optimization
-      output->attr.opt.ref_tensor = ge::kIdNone;
-      output->attr.opt.merge_scope = ge::kIdNone;
-    }
-  }
-  return 0;
+  (void) graph;
+  ScheduleResult schedule_result;
+  schedule_result.schedule_groups.resize(1UL);
+  schedule_result.schedule_groups[0].impl_graphs.emplace_back(impl_graph);
+  ASCCOMMON_CHK_STATUS_RET(BufQueAllocator().AllocBufQue(schedule_result), "AllocBufQue failed");
+  return ASCCOMMON_SUC;
 }
 
 int32_t Optimizer::BufQueAlloc(const ascir::HintGraph &graph, std::vector<ascir::ImplGraph> &optimize_graphs) {
   for (auto impl_graph : optimize_graphs) {
-    this->BufQueAlloc(graph, impl_graph);
+    ASCCOMMON_CHK_STATUS_RET(this->BufQueAlloc(graph, impl_graph), "AllocBufQue failed");
   }
-
-  return 0;
+  return ASCCOMMON_SUC;
 }
 
 int32_t Optimizer::GraphPass(ascir::ImplGraph &impl_graph) const {
-  return RunPass(impl_graph, RemoveWorkspace, SplitConcatAxis, BroadcastConstToStore, ScalarTo1DTensor,
+  return RunPass(impl_graph, RemoveWorkspace, BroadcastConstToStore, ScalarTo1DTensor,
                  ExpandDimsFor1dReduce);
+}
+
+int32_t Optimizer::Optimize(ascir::HintGraph &graph, std::vector<::ascir::ScheduleResult> &schedule_results) {
+  graph.SortByExecOrder();
+  // 对dtype和stride的推导要放在原图上
+  // 这样原图自身才是dtype和stride连续的
+  // 这一步本身不是优化而是图的完整性准备。
+  ASCCOMMON_CHK_STATUS_RET(InferOutput(graph));
+  ascir::ImplGraph optimize_graph(graph.GetName().c_str());
+  optimize_graph.CopyFrom(graph);
+  ascir::utils::DumpGraph(optimize_graph, "BeforeOptimize");
+  ASCCOMMON_CHK_STATUS_RET(GraphPass(optimize_graph), "Run graph passes failed");
+  ASCCOMMON_CHK_STATUS_RET(GetApiInfo(graph, optimize_graph), "GetApiInfo failed");
+  auto compute_graph = ge::AscGraphUtils::GetComputeGraph(optimize_graph);
+  ASCCOMMON_ASSERT_NOTNULL(compute_graph);
+  ASCCOMMON_CHK_STATUS_RET(compute_graph->TopologicalSorting(), "TopologicalSorting failed");
+  ascir::utils::DumpGraph(optimize_graph, "AfterRunPass");
+
+  std::vector<ScheduleTask> schedule_tasks;
+  ASCCOMMON_CHK_STATUS_RET(ScheduleTaskGenerator::GenerateTasks(optimize_graph, schedule_tasks),
+                           "Generate tasks failed");
+  for (size_t i = 0U; i < schedule_tasks.size(); ++i) {
+    ::ascir::ScheduleResult schedule_result;
+    ASCCOMMON_CHK_STATUS_RET(AutoScheduler(graph, schedule_tasks[i], schedule_result),
+                             "AutoScheduler task[%zu] failed", i);
+    LOG_PRINT("AutoScheduler task[%zu] end", i);
+    schedule_results.emplace_back(schedule_result);
+    ascir::utils::DumpScheduleResult(schedule_result, "AfterOptimize");
+  }
+  return ASCCOMMON_SUC;
+}
+
+int32_t Optimizer::AutoScheduler(HintGraph &hint_graph,
+                                 ScheduleTask &schedule_task,
+                                 ScheduleResult &schedule_result) {
+  for (auto &grouped_graph : schedule_task.grouped_graphs) {
+    ASCCOMMON_CHK_STATUS_RET(GetApiInfo(hint_graph, grouped_graph), "GetApiInfo failed");
+    ascir::utils::DumpGraph(grouped_graph, "BeforeAutoScheduler");
+    LOG_PRINT("AutoScheduler start: %s", grouped_graph.GetName().c_str());
+    ScheduleGroup schedule_group;
+    ASCCOMMON_CHK_STATUS_RET(AutoScheduler(hint_graph, grouped_graph, schedule_group.impl_graphs));
+    LOG_PRINT("AutoScheduler end: %s, number of tiling cases = %zu",
+              grouped_graph.GetName().c_str(),
+              schedule_group.impl_graphs.size());
+    ASCCOMMON_CHK_STATUS_RET(SelectLoopAxis(hint_graph, schedule_group.impl_graphs));
+    LOG_PRINT("SelectLoopAxis end: %s", grouped_graph.GetName().c_str());
+    schedule_result.schedule_groups.emplace_back(schedule_group);
+  }
+  ASCCOMMON_CHK_STATUS_RET(BufQueAllocator().AllocBufQue(schedule_result));
+  LOG_PRINT("AllocBufQue end");
+  return ASCCOMMON_SUC;
 }

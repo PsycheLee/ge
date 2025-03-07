@@ -4,6 +4,7 @@
 #include <filesystem>
 #include "codegen.h"
 #include "e2e_load_compare_tensor_eq_store.h"
+#include "e2e_common.h"
 
 #include <iostream>
 #include <vector>
@@ -48,8 +49,11 @@ TEST_F(LoadCompareTensorEqStoreUT, CompareTwoHalfTensorCodegen) {
     std::fstream tiling_file(tiling_src_file_name, std::ios::out);
     std::fstream tiling_data_file(tiling_data_src_file_name, std::ios::out);
 
+    ascir::ScheduleResult schedule_result;
+    std::vector<ascir::ScheduleResult> schedule_results{schedule_result};
+    InitScheduleResultsByImplGraphs(test_impl_graphs, schedule_results);
     codegen::CodegenResult result;
-    EXPECT_EQ(codegen.Generate(test_graph, test_impl_graphs, result), 0);
+    EXPECT_EQ(codegen.Generate(test_graph, schedule_results, result), 0);
     kernel_file << result.kernel;
     tiling_file << result.tiling;
     tiling_data_file << result.tiling_data;

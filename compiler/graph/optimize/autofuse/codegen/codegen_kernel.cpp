@@ -14,12 +14,15 @@ using namespace ge::ops;
 using namespace codegen;
 using namespace ge::ascir_op;
 
+namespace {
 constexpr size_t kSingleAxisSize = 1U;
 constexpr size_t kDoubleAxisSize = 2U;
 constexpr size_t kAxisIndex0 = 0U;
 constexpr size_t kAxisIndex1 = 1U;
 constexpr uint64_t kStrideOne = 1U;
 static constexpr uint64_t kDmaMaxLen = 2U;
+}  // namespace
+
 
 std::ostream& operator<<(std::ostream &os, const Code &code) {
   return os << code.Str();
@@ -208,13 +211,25 @@ MergeScope::MergeScope(ascir::MergeScopeId id, ascir::Position position)
       buf_num("m" + to_string(id) + "_que_buf_num") {}
 
 TQue::TQue(ascir::QueId id, ascir::Position position, std::string &position_name)
-    : Variable(Type("TQue<" + position_name + ", " + "2>"), "q" + to_string(id)),
+    : Variable(Type("TQue<" + position_name + ", " + "1>"), "q" + to_string(id)),
       id(id),
       position(position),
       size(this->name + "_size"),
       depth(this->name + "_depth"),
       buf_num(this->name + "_buf_num"),
       buf(Type("LocalTensor<uint8_t>"), name + "_buf") {}
+
+TQue::TQue(ascir::QueId id,
+           ascir::Position src_position,
+           const std::string &position_name,
+           const std::string &dst_position_name)
+    : Variable(Type("TQueBind<" + position_name + ", " + dst_position_name + ", 1>"), "q" + to_string(id)),
+        id(id),
+        position(src_position),
+        size(this->name + "_size"),
+        depth(this->name + "_depth"),
+        buf_num(this->name + "_buf_num"),
+        buf(Type("LocalTensor<uint8_t>"), name + "_buf") {}
 
 std::string TQue::AllocBuf(bool with_define) const {
   stringstream ss;
@@ -689,8 +704,18 @@ Status TPipe::AddTensor(const Tensor& tensor) {
     if (iter == this->ques.end()) {
       std::string position;
       ASCCOMMON_CHK_STATUS_RET(PositionValue(t.position, position), "Codegen get position value failed");
-      auto [new_que, is_insert] = this->ques.emplace(t.que_id, TQue{t.que_id, t.position, position});
-      que = &new_que->second;
+      bool need_que_bind = load_store_qids.find(t.que_id) != load_store_qids.cend();
+      if (need_que_bind) {
+        std::string dst_position;
+        ASCCOMMON_CHK_STATUS_RET(PositionValue(ge::Position::kPositionVecOut, dst_position),
+                                 "Codegen get position value failed");
+        auto [new_que, is_insert] =
+            this->ques.emplace(t.que_id, TQue{t.que_id, t.position, position, dst_position});
+        que = &new_que->second;
+      } else {
+        auto [new_que, is_insert] = this->ques.emplace(t.que_id, TQue{t.que_id, t.position, position});
+        que = &new_que->second;
+      }
     } else {
         que = &iter->second;
     }
@@ -1174,14 +1199,14 @@ ApiCall::ApiCall(const ascir::NodeView& node) {
 
 Status NopApicall(std::string func, const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
                        const std::vector<std::reference_wrapper<const Tensor>> &inputs,
-                       const std::vector<std::reference_wrapper<const Tensor>> &outputs, std::string &result) {
+                       const std::vector<std::reference_wrapper<const Tensor>> &outputs, const ApiAttr &api_attr, std::string &result) {
   result = "";
   return ASCCOMMON_SUC;
 }
 
 Status CastApicall(std::string unaryname, const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
                         const std::vector<std::reference_wrapper<const Tensor>> &inputs,
-                        const std::vector<std::reference_wrapper<const Tensor>> &outputs, std::string &result) {
+                        const std::vector<std::reference_wrapper<const Tensor>> &outputs, const ApiAttr &api_attr, std::string &result) {
   auto x = inputs[0].get();
   auto y = outputs[0].get();
   stringstream ss;
@@ -1194,7 +1219,7 @@ Status CastApicall(std::string unaryname, const TPipe &tpipe, const std::vector<
 
 Status UnaryApicall(std::string unaryname, const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
                          const std::vector<std::reference_wrapper<const Tensor>> &inputs,
-                         const std::vector<std::reference_wrapper<const Tensor>> &outputs, std::string &result) {
+                         const std::vector<std::reference_wrapper<const Tensor>> &outputs, const ApiAttr &api_attr, std::string &result) {
     auto x = inputs[0].get();
     auto y = outputs[0].get();
     stringstream ss;
@@ -1214,7 +1239,7 @@ Status NoImplApicall(std::string unaryname, const TPipe &tpipe, const std::vecto
 
 Status UnaryApiTmpCall(std::string unaryname, const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
                          const std::vector<std::reference_wrapper<const Tensor>> &inputs,
-                         const std::vector<std::reference_wrapper<const Tensor>> &outputs, std::string &result) {
+                         const std::vector<std::reference_wrapper<const Tensor>> &outputs, const ApiAttr &api_attr, std::string &result) {
     auto x = inputs[0].get();
     auto y = outputs[0].get();
     stringstream ss;
@@ -1230,7 +1255,7 @@ Status UnaryApiTmpCall(std::string unaryname, const TPipe &tpipe, const std::vec
 
 Status UnaryApiTmpV2Call(std::string unaryname, const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
                          const std::vector<std::reference_wrapper<const Tensor>> &inputs,
-                         const std::vector<std::reference_wrapper<const Tensor>> &outputs, std::string &result) {
+                         const std::vector<std::reference_wrapper<const Tensor>> &outputs, const ApiAttr &api_attr, std::string &result) {
     auto x = inputs[0].get();
     auto y = outputs[0].get();
     stringstream ss;
@@ -1246,7 +1271,7 @@ Status UnaryApiTmpV2Call(std::string unaryname, const TPipe &tpipe, const std::v
 
 Status NegApicall(std::string binaryname, const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
                           const std::vector<std::reference_wrapper<const Tensor>> &inputs,
-                          const std::vector<std::reference_wrapper<const Tensor>> &outputs, std::string &result) {
+                          const std::vector<std::reference_wrapper<const Tensor>> &outputs, const ApiAttr &api_attr, std::string &result) {
   auto x = inputs[0].get();
   auto y = outputs[0].get();
   stringstream ss;
@@ -1263,7 +1288,7 @@ Status NegApicall(std::string binaryname, const TPipe &tpipe, const std::vector<
 
 Status BinaryApicall(std::string binaryname, const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
                           const std::vector<std::reference_wrapper<const Tensor>> &inputs,
-                          const std::vector<std::reference_wrapper<const Tensor>> &outputs, std::string &result) {
+                          const std::vector<std::reference_wrapper<const Tensor>> &outputs, const ApiAttr &api_attr, std::string &result) {
     size_t x1_idx = 0;
     size_t x2_idx = 1;
     bool switch_scalar = false;
@@ -1310,7 +1335,7 @@ Status BinaryApicall(std::string binaryname, const TPipe &tpipe, const std::vect
 
 Status WhereApicall(std::string binaryname, const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
                          const std::vector<std::reference_wrapper<const Tensor>> &inputs,
-                         const std::vector<std::reference_wrapper<const Tensor>> &outputs, std::string &result) {
+                         const std::vector<std::reference_wrapper<const Tensor>> &outputs, const ApiAttr &api_attr, std::string &result) {
   size_t x1_idx = 0;
   size_t x2_idx = 1;
   size_t x3_idx = 2;
@@ -1345,7 +1370,7 @@ Status WhereApicall(std::string binaryname, const TPipe &tpipe, const std::vecto
 
 Status BinaryTmpApicall(std::string binaryname, const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
                              const std::vector<std::reference_wrapper<const Tensor>> &inputs,
-                             const std::vector<std::reference_wrapper<const Tensor>> &outputs, std::string &result) {
+                             const std::vector<std::reference_wrapper<const Tensor>> &outputs, const ApiAttr &api_attr, std::string &result) {
   size_t x1_idx = 0;
   size_t x2_idx = 1;
 
@@ -1366,7 +1391,7 @@ Status BinaryTmpApicall(std::string binaryname, const TPipe &tpipe, const std::v
 
 Status CompareApicall(std::string compare_mode, const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
                 const std::vector<std::reference_wrapper<const Tensor>> &inputs,
-                const std::vector<std::reference_wrapper<const Tensor>> &outputs, std::string &result) {
+                const std::vector<std::reference_wrapper<const Tensor>> &outputs, const ApiAttr &api_attr, std::string &result) {
     auto x1 = inputs[0].get();
     auto x2 = inputs[1].get();
     auto y = outputs[0].get();
@@ -1393,7 +1418,7 @@ Status CompareApicall(std::string compare_mode, const TPipe &tpipe, const std::v
 
 Status ReduceApicall(std::string api_name, const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
                           const std::vector<std::reference_wrapper<const Tensor>> &inputs,
-                          const std::vector<std::reference_wrapper<const Tensor>> &outputs, std::string &result) {
+                          const std::vector<std::reference_wrapper<const Tensor>> &outputs, const ApiAttr &api_attr, std::string &result) {
     std::map<std::string, pair<std::string, std::string>> api_names = {
         {"Max", {"WholeReduceMaxAdapt", "Max"}},
         {"Min", {"WholeReduceMinAdapt", "Min"}},
@@ -1438,7 +1463,7 @@ Status ReduceApicall(std::string api_name, const TPipe &tpipe, const std::vector
 
 Status ReduceProdApicall(std::string api_name, const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
   const std::vector<std::reference_wrapper<const Tensor>> &inputs,
-  const std::vector<std::reference_wrapper<const Tensor>> &outputs, std::string &result) {
+  const std::vector<std::reference_wrapper<const Tensor>> &outputs, const ApiAttr &api_attr, std::string &result) {
     auto x = inputs[0].get();
     auto y = outputs[0].get();
 
@@ -1643,7 +1668,7 @@ void CreateOuterFor(const TPipe &tpipe, const std::vector<ascir::SizeExpr> &oute
 
 Status LoadApiCall(const std::string &api_name, const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
                         const std::vector<std::reference_wrapper<const Tensor>> &inputs,
-                        const std::vector<std::reference_wrapper<const Tensor>> &outputs, std::string &result) {
+                        const std::vector<std::reference_wrapper<const Tensor>> &outputs, const ApiAttr &api_attr, std::string &result) {
   std::stringstream ss;
   auto gm = inputs[0].get();
   auto ub = outputs[0].get();
@@ -1688,7 +1713,7 @@ Status LoadApiCall(const std::string &api_name, const TPipe &tpipe, const std::v
 Status StoreApiCall(const std::string &api_name, const TPipe &tpipe,
                          const std::vector<ascir::AxisId> &current_axis,
                          const std::vector<std::reference_wrapper<const Tensor>> &inputs,
-                         const std::vector<std::reference_wrapper<const Tensor>> &outputs, std::string &result) {
+                         const std::vector<std::reference_wrapper<const Tensor>> &outputs, const ApiAttr &api_attr, std::string &result) {
   std::stringstream ss;
   auto gm = outputs[0].get();
   auto ub = inputs[0].get();
@@ -1698,7 +1723,7 @@ Status StoreApiCall(const std::string &api_name, const TPipe &tpipe,
   std::string gm_offset = tpipe.tiler.Offset(current_axis, gm.axis, gm.axis_strides);
   std::string ub_offset = tpipe.tiler.TensorVectorizedOffset(current_axis, ub);
   if (param.outer_repeats.size() == 0) {
-    ss << "DataCopyPadExtend(" << gm << "[" << gm_offset << "], " << ub << "[" << ub_offset << "], "
+    ss << "DataCopyPadExtend(" << gm << "[" << gm_offset << " + " << tpipe.tiler.Size(api_attr.offset) << "], " << ub << "[" << ub_offset << "], "
        << tpipe.tiler.ActualSize(param.block_count) << ", " << tpipe.tiler.ActualSize(param.block_len) << ", "
        << tpipe.tiler.ActualSize(param.src_stride) << ", " << tpipe.tiler.ActualSize(param.dst_stride) << ");"
        << std::endl;
@@ -1706,7 +1731,7 @@ Status StoreApiCall(const std::string &api_name, const TPipe &tpipe,
     std::string gm_inner_offset = DmaOffset(tpipe, param.gm_strides);
     std::string ub_inner_offset = DmaOffset(tpipe, param.ub_strides);
     std::stringstream ss1;
-    ss1 << "DataCopyPadExtend(" << gm << "[" << gm_offset << " + " << gm_inner_offset << "], "
+    ss1 << "DataCopyPadExtend(" << gm << "[" << gm_offset << " + " << tpipe.tiler.Size(api_attr.offset) << " + " << gm_inner_offset << "], "
        << ub << "[" << ub_offset << " + " << ub_inner_offset << "], "
        << tpipe.tiler.ActualSize(param.block_count) << ", " << tpipe.tiler.ActualSize(param.block_len) << ", "
        << tpipe.tiler.ActualSize(param.src_stride) << ", " << tpipe.tiler.ActualSize(param.dst_stride) << ");"
@@ -1914,7 +1939,7 @@ std::string BroadcastScalar(const TPipe &tpipe, const std::vector<ascir::AxisId>
 
 Status BroadcastApiCall(const std::string& api_name, const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
                              const std::vector<std::reference_wrapper<const Tensor>> &inputs,
-                             const std::vector<std::reference_wrapper<const Tensor>> &outputs, std::string &result)
+                             const std::vector<std::reference_wrapper<const Tensor>> &outputs, const ApiAttr &api_attr, std::string &result)
 {
     auto x = inputs[0].get();
     auto y = outputs[0].get();
@@ -1978,7 +2003,7 @@ Status BroadcastApiCall(const std::string& api_name, const TPipe &tpipe, const s
 
 Status ConcatApicall(std::string api_name, const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
                           const std::vector<std::reference_wrapper<const Tensor>> &inputs,
-                          const std::vector<std::reference_wrapper<const Tensor>> &outputs, std::string &result) {
+                          const std::vector<std::reference_wrapper<const Tensor>> &outputs, const ApiAttr &api_attr, std::string &result) {
   if (inputs.empty() || outputs.empty()) {
     ERROR_PRINT("Codegen input or output tensor is empty");
     return ASCCOMMON_ERR;
@@ -2088,7 +2113,7 @@ Status ConcatApicall(std::string api_name, const TPipe &tpipe, const std::vector
 
 Status ZerosLikeApicall(std::string binaryname, const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
                           const std::vector<std::reference_wrapper<const Tensor>> &inputs,
-                          const std::vector<std::reference_wrapper<const Tensor>> &outputs, std::string &result) {
+                          const std::vector<std::reference_wrapper<const Tensor>> &outputs, const ApiAttr &api_attr, std::string &result) {
   auto x = inputs[0].get();
   auto y = outputs[0].get();
   stringstream ss;
@@ -2108,7 +2133,7 @@ Status ZerosLikeApicall(std::string binaryname, const TPipe &tpipe, const std::v
 Status ApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis, std::string &result) const {
   using Funcptr = std::function<int32_t(std::string, const TPipe&, const std::vector<ascir::AxisId>&,
                                             const std::vector<std::reference_wrapper<const Tensor>>&,
-                                            const std::vector<std::reference_wrapper<const Tensor>>&, std::string &result)>;
+                                            const std::vector<std::reference_wrapper<const Tensor>>&, const ApiAttr &api_attr, std::string &result)>;
   map<std::string, pair<std::string, Funcptr>> type2apicall = {
       {Load::Type, {"Load", LoadApiCall}},
       {Store::Type, {"Store", StoreApiCall}},
@@ -2176,7 +2201,7 @@ Status ApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisId> &c
 
   auto &[api_name, func] = it->second;
   std::string local_result;
-  ASCCOMMON_CHK_STATUS_RET(func(api_name, tpipe, current_axis, input_tensors, output_tensors, local_result),
+  ASCCOMMON_CHK_STATUS_RET(func(api_name, tpipe, current_axis, input_tensors, output_tensors, this->api_attr, local_result),
     "Codegen generate API call failed");
   ss << local_result;
   result = ss.str();
@@ -2415,6 +2440,13 @@ Status Loop::ConstructFromNodes(ascir::NodeViewVisitorConst nodes) {
     // Add call
     auto call = new ApiCall(node);
     current_loop->AddCall(call);
+    call->api_attr.offset = Zero;
+    if (node->GetType() == Store::Type) {
+      std::string offset{"0"};
+      if (node->attr.ir_attr->GetAttrValue("offset", offset) == ge::GRAPH_SUCCESS) {
+        call->api_attr.offset = ge::Expression::Parse(offset.c_str());
+      }
+    }
 
     for (auto in : node->inputs()) {
       if (in == nullptr) {
@@ -2566,7 +2598,7 @@ Kernel::~Kernel() {
   root_loop.Destruct();
 }
 
-std::string Kernel::TilingKeyFuncDeclare(const std::string &impl_graph_name) const {
+std::string Kernel::TilingKeyFuncDeclare(const std::string &impl_graph_name, const std::string &tiling_data) const {
     const char* flags[] = {"inline", "__aicore__"};
     const char* return_type = "void";
 
@@ -2583,7 +2615,7 @@ std::string Kernel::TilingKeyFuncDeclare(const std::string &impl_graph_name) con
       ss << output.AsArg() << ", ";
     }
     ss << this->workspace_arg.AsArg() << ", ";
-    ss << this->tiler.tiling_data.AsArg();
+    ss << tiling_data << " t";
     ss << ")";
     return ss.str();
 }
@@ -2691,9 +2723,10 @@ bool IsWorkspaceTensor(ascir::TensorView &output) {
   return false;
 }
 
-Status Kernel::ParseGraph(const ascir::ImplGraph &graph, Kernel &kernel) {
+Status Kernel::ParseGraph(const ascir::ImplGraph &graph, const ascir::ScheduleResult &schedule_result, Kernel &kernel) {
+
   // Parse kernel input output
-  for (auto input : graph.GetInputNodes()) {
+  for (auto input : schedule_result.input_nodes) {
     if (!IsOps<Data>(input)) {
       ERROR_PRINT("Codegen unsupported input[%s] type[%s]", input->GetName().c_str(), input->GetType().c_str());
       return ASCCOMMON_ERR;
@@ -2702,20 +2735,19 @@ Status Kernel::ParseGraph(const ascir::ImplGraph &graph, Kernel &kernel) {
     kernel.input_tensors.emplace_back(input->outputs[0].attr.mem.tensor_id);
   }
 
-  for (auto output : graph.GetAllNodes()) {
-    if (IsOps<Output>(output)) {
-      kernel.outputs.emplace_back(GM_ADDR(output->GetName()));
-      kernel.output_tensors.emplace_back(output->inputs[0].attr.mem.tensor_id);
-    }
+  for (auto output : schedule_result.output_nodes) {
+    kernel.outputs.emplace_back(GM_ADDR(output->GetName()));
+    kernel.output_tensors.emplace_back(output->inputs[0].attr.mem.tensor_id);
+  }
+
+  for (auto workspace : schedule_result.workspace_nodes) {
+    kernel.workspaces.emplace_back(GM_ADDR("workspace"));
+    kernel.workspace_tensors.emplace_back(workspace->outputs[0].attr.mem.tensor_id);
   }
 
   for (auto node: graph.GetAllNodes()) {
     if (IsOps<Constant>(node) || IsOps<IndexExpr>(node)) {
       kernel.constant_tensors.emplace_back(node->outputs[0].attr.mem.tensor_id);
-    }
-    if (IsOps<Workspace>(node)) {
-      kernel.workspaces.emplace_back(GM_ADDR("workspace"));
-      kernel.workspace_tensors.emplace_back(node->outputs[0].attr.mem.tensor_id);
     }
   }
 
@@ -2731,8 +2763,16 @@ Status Kernel::ParseGraph(const ascir::ImplGraph &graph, Kernel &kernel) {
 
   // Parse for tpipe
   for (auto node : graph.GetAllNodes()) {
-    if (IsOps<Output>(node)) {
+    if (IsOps<Output>(node) || IsOps<Data>(node)) {
       continue;
+    }
+
+    if (IsOps<Load>(node)) {
+      if ((node->GetOutDataNodesSize() == 1U) && IsOps<Store>(node->GetOutDataNodes().at(0U))) {
+        const auto node_que_id = node->outputs[0].attr.que.id;
+        LOG_PRINT("Load node: %s connected to Store, output qid = %ld", node->GetName().c_str(), node_que_id);
+        kernel.tpipe.load_store_qids.emplace(node_que_id);
+      }
     }
 
     auto desc = node->GetOpDesc();
@@ -2767,14 +2807,22 @@ Status Kernel::ParseGraph(const ascir::ImplGraph &graph, Kernel &kernel) {
     }
   }
 
+  for (auto node : schedule_result.input_nodes) {
+    auto desc = node->GetOpDesc();
+    for (auto output : node->outputs()) {
+      auto tensor_name = node->GetName() + "_" + desc->GetOutputNameByIndex(ge::ascir::AscTensorUtils::Index(*output));
+      kernel.tpipe.AddTensor(*output, tensor_name);
+    }
+  }
+
   // Parse for loop
   return kernel.root_loop.ConstructFromNodes(graph.GetAllNodes());
 }
 
-Status Kernel::Generate(const std::string &impl_graph_name, std::string &result) {
+Status Kernel::Generate(const std::string &impl_graph_name, const std::string &tiling_data, std::string &result) {
   stringstream ss;
 
-  ss << this->TilingKeyFuncDeclare(impl_graph_name) <<  " {" << std::endl;
+  ss << this->TilingKeyFuncDeclare(impl_graph_name, tiling_data) <<  " {" << std::endl;
 
   for (auto& [id, axis]: tiler.axis) {
     if (IsInner(axis)) {
@@ -2823,7 +2871,7 @@ std::string Kernel::IncludeAndDefines(const std::string &graph_name) {
   return ss.str();
 }
 
-std::string Kernel::KernelFunctionDeclare() const {
+std::string Kernel::KernelFuncDeclare(const std::string& graph_name, const ascir::ScheduleResult& schedule_result) {
   const char* flags[] = {"extern \"C\"", "__global__", "__aicore__"};
   const char* return_type = "void";
 
@@ -2832,37 +2880,90 @@ std::string Kernel::KernelFunctionDeclare() const {
     ss << flag << " ";
   }
   ss << return_type << " ";
-  ss << CamelToLowerSneak(name) << "(";
-  for (auto& input : this->inputs) {
-    ss << input.AsArg() << ", ";
+  ss << CamelToLowerSneak(graph_name) << "(";
+
+  for (auto& input : schedule_result.input_nodes) {
+    ss << GM_ADDR(input->GetName()).AsArg() << ", ";
   }
-  for (auto& output : this->outputs) {
-    ss << output.AsArg() << ", ";
+
+  for (auto& output : schedule_result.output_nodes) {
+    ss << GM_ADDR(output->GetName()).AsArg() << ", ";
   }
-  ss << this->workspace_arg.AsArg() << ", ";
-  ss << this->tiler.tiling_data.AsArg();
+  ss << GM_ADDR("workspace").AsArg() << ", ";
+  ss << graph_name << "TilingData t";
   ss << ")";
   return ss.str();
 }
 
-std::string Kernel::GenKernelFuncByTilingKey(const std::vector<ascir::ImplGraph>& impl_graphs) const {
+std::string Kernel::GenTilingFuncCall(const std::string& impl_graph_name, const std::string& tiling_data,
+                                      uint32_t index) const {
   std::stringstream ss;
-  ss << KernelFunctionDeclare() <<  " {" << std::endl;
 
-  for (uint32_t i = 0; i < impl_graphs.size(); i++) {
-    ss << (i == 0 ? "  if " : " else if ") << "(t.tiling_key == " << std::to_string(i) << ") {" << std::endl;
-    ss << "    " << CamelToLowerSneak(impl_graphs[i].GetName()) << "(";
-    for (auto& input : this->inputs) {
-      ss << input.Str() << ", ";
-    }
-    for (auto& output : this->outputs) {
-      ss << output.Str() << ", ";
-    }
-    ss << this->workspace_arg.Str() << ", ";
-    ss << this->tiler.tiling_data.Str();
-    ss << ");" << std::endl;
-    ss << "  }";
+  ss << (index == 0 ? "    if (" : " else if (") << CamelToLowerSneak(tiling_data) << ".tiling_key == " <<
+    std::to_string(index) << ") {" << std::endl;
+  ss << "      " << CamelToLowerSneak(impl_graph_name) << "(";
+  for (auto& input : this->inputs) {
+    ss << input.Str() << ", ";
   }
-  ss << std::endl << "}" << std::endl;
+  for (auto& output : this->outputs) {
+    ss << output.Str() << ", ";
+  }
+  ss << this->workspace_arg.Str() << ", ";
+  ss << tiling_data;
+  ss << ");" << std::endl;
+  ss << "    }";
   return ss.str();
+}
+
+Status Kernel::GenKernelFuncByTilingKey(const ascir::HintGraph& graph,
+                                             const std::vector<ascir::ScheduleResult>& schedule_results,
+                                             std::stringstream& ss, std::string &result) {
+  std::stringstream ss1;
+  ss1 << Kernel::KernelFuncDeclare(graph.GetName(), schedule_results[0]) << " {" << std::endl;
+
+  if ((schedule_results.size() == 1) && (schedule_results[0].schedule_groups.size() == 1)) {
+    auto schedule_graphs = schedule_results[0].schedule_groups[0].impl_graphs;
+    for (uint32_t i = 0; i < schedule_graphs.size(); i++) {
+      std::string tiling_data = graph.GetName() + "TilingData";
+      ascir::ImplGraph kernel_graph(graph.GetName().c_str());
+      kernel_graph.CopyFrom(schedule_graphs[i]);
+      Kernel kernel(kernel_graph.GetName());
+      ASCCOMMON_CHK_STATUS_RET(Kernel::ParseGraph(kernel_graph, schedule_results[0], kernel),
+        "Codegen parse graph failed");
+      std::string tmp;
+      ASCCOMMON_CHK_STATUS_RET(kernel.Generate(schedule_graphs[i].GetName(), tiling_data, tmp),
+        "Codegen generate kernel for %s failed",
+        schedule_graphs[i].GetName().c_str());
+      ss << tmp;
+      ss1 << kernel.GenTilingFuncCall(schedule_graphs[i].GetName(), "t", i);
+    }
+  } else {
+    for (uint32_t i = 0; i < schedule_results.size(); i++) {
+      auto schedule_groups = schedule_results[i].schedule_groups;
+      ss1 << (i == 0 ? "  if" : " else if ") << "(t.tiling_key == " << std::to_string(i) << ") {" << std::endl;
+      for (uint32_t j = 0; j < schedule_groups.size(); j++) {
+        auto schedule_graphs = schedule_groups[j].impl_graphs;
+        for (uint32_t k = 0; k < schedule_graphs.size(); k++) {
+          std::string tiling_data = "ScheduleResult" + std::to_string(i) + "G" + std::to_string(j) + "TilingData";
+          ascir::ImplGraph kernel_graph(graph.GetName().c_str());
+          kernel_graph.CopyFrom(schedule_graphs[k]);
+          Kernel kernel(kernel_graph.GetName());
+          ASCCOMMON_CHK_STATUS_RET(Kernel::ParseGraph(kernel_graph, schedule_results[i], kernel),
+            "Codegen parse graph failed");
+          std::string tmp;
+          ASCCOMMON_CHK_STATUS_RET(kernel.Generate(schedule_graphs[k].GetName(), tiling_data, tmp),
+            "Codegen generate kernel for %s failed",
+            schedule_graphs[k].GetName().c_str());
+          ss << tmp;
+          ss1 << kernel.GenTilingFuncCall(schedule_graphs[k].GetName(), "t." + CamelToLowerSneak(tiling_data), k);
+        }
+        ss1 << std::endl;
+      }
+      ss1 << "  }";
+    }
+  }
+  ss1 << std::endl << "}" << std::endl;
+  ss << ss1.str();
+  result = ss.str();
+  return ASCCOMMON_SUC;
 }
