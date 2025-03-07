@@ -81,11 +81,11 @@ class LoopOp {
   [[nodiscard]] virtual graphStatus ReIndex(const Index &index, Index &reindex) const {
     static_cast<void>(index);
     static_cast<void>(reindex);
-    GE_ASSERT(false, "LoopOp %s can not reindex", Type());
+    GE_ASSERT(false, "LoopOp %s can not reindex", Type().c_str());
   }
   [[nodiscard]] virtual const std::string &Type() const = 0;
   virtual graphStatus RealizeImpl() {
-    GE_ASSERT(false, "LoopOp %s can not realize", Type());
+    GE_ASSERT(false, "LoopOp %s can not realize", Type().c_str());
   }
 
   virtual ge::NodePtr GetAscendIrNode() const {

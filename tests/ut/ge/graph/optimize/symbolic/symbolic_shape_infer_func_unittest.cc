@@ -228,6 +228,32 @@ class SymbolicShapeInferFuncUT : public testing::Test {
     }                                                                                                    \
   }
 
+#define RUN_CONCATV2_TEST(input_shapes, dim_value, output_shapes, exp_status)                            \
+  {                                                                                                      \
+    InferSymbolShapeContextTestBuilder builder(op_type, op_name);                                        \
+    auto op_descPtr = builder.GetOrCreateOpDescPtr();                                                    \
+    op_descPtr->AppendIrAttrName("N");                                                                   \
+    AttrUtils::SetInt(op_descPtr, "N", static_cast<int64_t>(input_shapes.size()));                       \
+    op_descPtr->AddDynamicInputDesc("x", input_shapes.size(), true);                                     \
+    op_descPtr->AddInputDesc(GeTensorDesc(GeShape(), FORMAT_ND, DT_INT32));                              \
+    for (auto &shape : input_shapes) {                                                                   \
+    builder.AppendInputSymbolTensor(shape);                                                              \
+    }                                                                                                    \
+    builder.AppendInputSymbolTensor(gert::SymbolShape(), true, &dim_value);                              \
+    auto infer_context = builder.OutputNum(output_shapes.size()).Build();                                \
+    auto func = GetInferFunc(infer_context->GetNodeType());                                              \
+    ASSERT_TRUE(func.first != nullptr);                                                                  \
+    ASSERT_EQ(func.first(infer_context), exp_status);                                                    \
+    if (exp_status == ge::GRAPH_SUCCESS) {                                                               \
+      for (size_t i = 0; i < output_shapes.size(); i++) {                                                \
+        ASSERT_EQ(infer_context->GetOutputSymbolShape(i)->GetDimNum(), output_shapes.at(i).GetDimNum()); \
+        for (size_t j = 0; j < infer_context->GetOutputSymbolShape(i)->GetDimNum(); j++) {               \
+          ASSERT_EQ(infer_context->GetOutputSymbolShape(i)->GetDim(j), output_shapes.at(i).GetDim(j));   \
+        }                                                                                                \
+      }                                                                                                  \
+    }                                                                                                    \
+  }
+
 #define RUN_REDUCE_D_TEST(input_shape, axes, keep_dims, expect_output_shape, status)               \
   {                                                                                                \
     InferSymbolShapeContextTestBuilder builder(op_type, op_name);                                  \
@@ -2076,5 +2102,110 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForMatmulV2) {
   ASSERT_EQ(output_shape->GetDimNum(), 2);
   ASSERT_EQ(output_shape->GetDim(0), Symbol("s1"));
   ASSERT_EQ(output_shape->GetDim(1), Symbol("s3"));
+}
+
+TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForConcatV2) {
+  using namespace gert;
+  auto s0 = Symbol("s0");
+  auto s1 = Symbol("s1");
+  auto s2 = Symbol("s2");
+  auto s3 = Symbol("s3");
+  auto s4 = Symbol("s4");
+  auto k1 = Symbol(1);
+  auto k3 = Symbol(3);
+
+  auto op_type = "ConcatV2";
+  auto op_name = "concat";
+  vector<SymbolShape> input_shapes;
+  vector<SymbolShape> output_shapes;
+  std::vector<ge::Expression> dim_value = {Symbol(1)};
+  //infer_context =
+  // 场景1：多轴，多输入，只有拼接轴dim不同，拼接轴非首尾 且 正 -> 正常
+  input_shapes = {SymbolShape({s0, s2, s1}), SymbolShape({s0, s3, s1}), SymbolShape({s0, s4, s1})};
+  output_shapes = {SymbolShape({s0, s2 + s3 + s4, s1})};
+  dim_value = {Symbol(1)};
+  RUN_CONCATV2_TEST(input_shapes, dim_value, output_shapes, GRAPH_SUCCESS);
+
+  // 场景2：多轴，多输入，只有拼接轴dim不同，拼接轴为尾 且 负 -> 正常
+  input_shapes = {SymbolShape({s0, s1, s2}), SymbolShape({s0, s1, s3}), SymbolShape({s0, s1, s4})};
+  output_shapes = {SymbolShape({s0, s1, s2 + s3 + s4})};
+  dim_value = {Symbol(-1)};
+  RUN_CONCATV2_TEST(input_shapes, dim_value, output_shapes, GRAPH_SUCCESS);
+
+  // 场景3：多轴，多输入，只有拼接轴dim不同，拼接轴为首 且 负 -> 正常
+  input_shapes = {SymbolShape({s2, s1, s0}), SymbolShape({s3, s1, s0}), SymbolShape({s4, s1, s0})};
+  output_shapes = {SymbolShape({s2 + s3 + s4, s1, s0})};
+  dim_value = {Symbol(-3)};
+  RUN_CONCATV2_TEST(input_shapes, dim_value, output_shapes, GRAPH_SUCCESS);
+
+  // 场景4：多轴，多输入，只有拼接轴dim不同，拼接轴为正 但 越界 -> 异常
+  input_shapes = {SymbolShape({s2, s1, s0}), SymbolShape({s3, s1, s0}), SymbolShape({s4, s1, s0})};
+  output_shapes = {SymbolShape({s2 + s3 + s4, s1, s0})};
+  dim_value = {Symbol(5)};
+  RUN_CONCATV2_TEST(input_shapes, dim_value, output_shapes, PARAM_INVALID);
+
+  // 场景5：多轴，多输入，只有拼接轴dim不同，拼接轴为负 但 越界 -> 异常
+  input_shapes = {SymbolShape({s2, s1, s0}), SymbolShape({s3, s1, s0}), SymbolShape({s4, s1, s0})};
+  output_shapes = {SymbolShape({s2 + s3 + s4, s1, s0})};
+  dim_value = {Symbol(-5)};
+  RUN_CONCATV2_TEST(input_shapes, dim_value, output_shapes, PARAM_INVALID);
+
+  // 场景6：多轴，多输入，只有拼接轴dim不同，拼接轴为负 但 越界 -> 异常
+  input_shapes = {SymbolShape({s2, s1, s0}), SymbolShape({s3, s1, s0}), SymbolShape({s4, s1, s0})};
+  output_shapes = {SymbolShape({s2 + s3 + s4, s1, s0})};
+  RUN_CONCATV2_TEST(input_shapes, dim_value, output_shapes, PARAM_INVALID);
+
+  // 场景7：多轴，多输入，多个轴dim不同，拼接轴正常 -> 异常
+  input_shapes = {SymbolShape({s2, s1, s2}), SymbolShape({s3, s1, s0}), SymbolShape({s4, s1, s0})};
+  output_shapes = {SymbolShape({s2 + s3 + s4, s1, s0})};
+  dim_value = {Symbol(0)};
+  RUN_CONCATV2_TEST(input_shapes, dim_value, output_shapes, PARAM_INVALID);
+
+  // 场景8：多轴，单输入，拼接轴正常 -> 正常
+  input_shapes = {SymbolShape({s2, s1, s0})};
+  output_shapes = {SymbolShape({s2, s1, s0})};
+  dim_value = {Symbol(0)};
+  RUN_CONCATV2_TEST(input_shapes, dim_value, output_shapes, GRAPH_SUCCESS);
+
+  // 场景9：多轴，单输入，拼接轴异常 -> 正常
+  input_shapes = {SymbolShape({s2, s1, s0})};
+  output_shapes = {SymbolShape({s2, s1, s0})};
+  dim_value = {Symbol(-10)};
+  RUN_CONCATV2_TEST(input_shapes, dim_value, output_shapes, GRAPH_SUCCESS);
+
+  // 场景10：单轴，多输入，拼接轴正常 -> 正常
+  input_shapes = {SymbolShape({s2}), SymbolShape({s3}), SymbolShape({s4})};
+  output_shapes = {SymbolShape({s2 + s3 + s4})};
+  dim_value = {Symbol(0)};
+  RUN_CONCATV2_TEST(input_shapes, dim_value, output_shapes, GRAPH_SUCCESS);
+
+  // 场景11：单轴，多输入，拼接轴异常 -> 异常
+  input_shapes = {SymbolShape({s2}), SymbolShape({s3}), SymbolShape({s4})};
+  output_shapes = {SymbolShape({s2 + s3 + s4})};
+  dim_value = {Symbol(-2)};
+  RUN_CONCATV2_TEST(input_shapes, dim_value, output_shapes, PARAM_INVALID);
+
+  // 场景12：标量，多输入，拼接轴正常 -> 正常
+  input_shapes = {SymbolShape(), SymbolShape(), SymbolShape()};
+  output_shapes = {SymbolShape({k3})};
+  dim_value = {Symbol(0)};
+  RUN_CONCATV2_TEST(input_shapes, dim_value, output_shapes, GRAPH_SUCCESS);
+
+  // 场景13：标量，多输入，拼接轴异常 -> 异常
+  input_shapes = {SymbolShape(), SymbolShape(), SymbolShape()};
+  output_shapes = {SymbolShape({k3})};
+  dim_value = {Symbol(-3)};
+  RUN_CONCATV2_TEST(input_shapes, dim_value, output_shapes, PARAM_INVALID);
+
+  // 场景15：标量，单输入，拼接轴异常 -> 正常
+  input_shapes = {SymbolShape()};
+  output_shapes = {SymbolShape()};
+  RUN_CONCATV2_TEST(input_shapes, dim_value, output_shapes, GRAPH_SUCCESS);
+
+  // 场景14：标量，单输入，拼接轴正常 -> 正常
+  input_shapes = {SymbolShape()};
+  output_shapes = {SymbolShape()};
+  dim_value = {Symbol(0)};
+  RUN_CONCATV2_TEST(input_shapes, dim_value, output_shapes, GRAPH_SUCCESS);
 }
 }  // namespace ge

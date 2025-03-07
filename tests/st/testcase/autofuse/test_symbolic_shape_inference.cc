@@ -7,6 +7,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================
 */
+#include <array_ops.h>
 #include <gtest/gtest.h>
 #include "graph/utils/graph_utils_ex.h"
 #include "graph/utils/graph_utils.h"
@@ -21,24 +22,27 @@
 #include "ge_graph_dsl/graph_dsl.h"
 #include "graph/utils/tensor_adapter.h"
 #include "symbolic_shape_test_utils.h"
-
+#include "ge_running_env/include/ge_running_env/ge_running_env_faker.h"                        // GeRunningEnvFaker
 
 namespace ge {
-class SymbolicShapeInferenceUT : public testing::Test {
- public:
- protected:
+class SymbolicShapeInferenceST : public testing::Test {
+public:
+protected:
   static void SetUpTestSuite() {
     SetUpInputsDataDependency();
   }
   void SetUp() override {
+    gert::LoadDefaultSpaceRegistry();
     graph_ = EsCreateGraph("Hello");
   }
   void TearDown() override {
+    gert::UnLoadDefaultSpaceRegistry();
     EsDestroyGraph(graph_);
     graph_ = nullptr;
   }
   EsbGraph *graph_{nullptr};
 };
+
 
 /**
  *      Data0     Data1
@@ -52,7 +56,7 @@ class SymbolicShapeInferenceUT : public testing::Test {
  *       NetOutput
  */
 
-TEST_F(SymbolicShapeInferenceUT, InferShapeForSimpleGraph) {
+TEST_F(SymbolicShapeInferenceST, InferShapeForSimpleGraph) {
   dlog_setlevel(0, 0, 0);
   auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
   auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr);
@@ -101,7 +105,7 @@ IMPL_OP(Div).InferShape(InferShapeDoNothing).InferOutDataTypeSameWithFirstInput(
 IMPL_OP(Cast).InferShape(InferShapeDoNothing).InferOutDataTypeSameWithFirstInput();
 IMPL_OP(Data).InferShape(InferShapeDoNothing).InferOutDataTypeSameWithFirstInput();
 
-TEST_F(SymbolicShapeInferenceUT, InferShapeForVariable) {
+TEST_F(SymbolicShapeInferenceST, InferShapeForVariable) {
   auto es_graph = std::unique_ptr<es::Graph>(new es::Graph("cpp_graph"));
   std::vector<int64_t> dims{4, 5, 6};
   auto var = ge::ComGraphMakeUnique<int64_t[]>(4 * 5 * 6);
@@ -152,7 +156,7 @@ auto foo2 = OP_CFG("foo2")
                 .Build("FOO2");
 }  // namespace
 
-TEST_F(SymbolicShapeInferenceUT, InferShapeForNoInferFunc) {
+TEST_F(SymbolicShapeInferenceST, InferShapeForNoInferFunc) {
   DEF_GRAPH(g1) {
     CHAIN(NODE(data)->EDGE(0, 0)->NODE(foo1));
     CHAIN(NODE(foo1)->EDGE(0, 0)->NODE(foo2)->EDGE(0, 0)->NODE("NetOutput", NETOUTPUT));
@@ -196,12 +200,11 @@ auto const22 = OP_CFG("Constant")
                   .OutCnt(1)
                   .OutNames({"y"})
                   .Build("Constant");
-
 }  // namespace
 
 // 如果不是按照IR注册的方式造的node，后续造context时拿不到IR属性
 // infer symbol shape时，会尝试从IR中恢复IR属性，这对const\constant节点非常重要，此处添加ut校验
-TEST_F(SymbolicShapeInferenceUT, InferShapeForConstantWithRecoverIrAttr) {
+TEST_F(SymbolicShapeInferenceST, InferShapeForConstantWithRecoverIrAttr) {
   DEF_GRAPH(g1) {
     CHAIN(NODE(const11)->EDGE(0, 0)->NODE(foo1))->EDGE(0, 0)->NODE("NetOutput", NETOUTPUT);
     CHAIN(NODE(const22)->EDGE(0, 0)->NODE(foo2))->EDGE(0, 1)->NODE("NetOutput", NETOUTPUT);
@@ -247,7 +250,7 @@ TEST_F(SymbolicShapeInferenceUT, InferShapeForConstantWithRecoverIrAttr) {
  *           |
  *        NetOutput
  */
-TEST_F(SymbolicShapeInferenceUT, InferShapeForDecomposedGraph) {
+TEST_F(SymbolicShapeInferenceST, InferShapeForDecomposedGraph) {
   auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
   auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr);
   ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"s2", "s1", "s0", "s0"}).data(), 4), 0);
@@ -307,7 +310,7 @@ TEST_F(SymbolicShapeInferenceUT, InferShapeForDecomposedGraph) {
 //  │  └────────┘          └────────────┘          └────────────┘
 //  │   (0,1)                                        ∧
 //  └────────────────────────────────────────────────┘
-TEST_F(SymbolicShapeInferenceUT, simple_symbolic_kernel_compute) {
+TEST_F(SymbolicShapeInferenceST, simple_symbolic_kernel_compute) {
   auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data_0", nullptr);
   auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data_1", nullptr);
   auto data2 = EsCreateGraphInputWithDetails(graph_, 2, "data_2", nullptr);
@@ -347,7 +350,7 @@ TEST_F(SymbolicShapeInferenceUT, simple_symbolic_kernel_compute) {
 // ┌────────┐  (0,1)     |
 // │const_0 │ ───────————
 // └────────┘
-TEST_F(SymbolicShapeInferenceUT, test_pad_with_symbols_value_but_error_shape) {
+TEST_F(SymbolicShapeInferenceST, test_pad_with_symbols_value_but_error_shape) {
   const auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data_0", nullptr);
   ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
 
@@ -366,7 +369,7 @@ TEST_F(SymbolicShapeInferenceUT, test_pad_with_symbols_value_but_error_shape) {
   ASSERT_EQ(ssi.Infer(cg), ge::PARAM_INVALID);
 }
 
-TEST_F(SymbolicShapeInferenceUT, test_abnormal_reshape) {
+TEST_F(SymbolicShapeInferenceST, test_abnormal_reshape) {
   auto reshape = OP_CFG(RESHAPE).InCnt(1).OutCnt(1).OutNames({"y"})
                .Build("reshape1");
   GeTensorDesc in_desc(GeShape({1,2,3,4}), FORMAT_ND, DT_FLOAT);
@@ -420,7 +423,7 @@ TEST_F(SymbolicShapeInferenceUT, test_abnormal_reshape) {
  *           |
  *        NetOutput
  */
-TEST_F(SymbolicShapeInferenceUT, InferShapeForGraphWithNodeNotSupportSymbolInfer) {
+TEST_F(SymbolicShapeInferenceST, InferShapeForGraphWithNodeNotSupportSymbolInfer) {
   auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
   auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr);
   ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"s2", "s1", "s0", "s0"}).data(), 4), 0);
@@ -486,7 +489,7 @@ TEST_F(SymbolicShapeInferenceUT, InferShapeForGraphWithNodeNotSupportSymbolInfer
 // ┌────────┐  (0,1)   ┌─────────────┐ (0,0)    ┌─────────────┐
 // │ data_1 │ ───────> │BatchMatMulV2│ ───────> │ Node_Output │
 // └────────┘          └─────────────┘          └─────────────┘
-TEST_F(SymbolicShapeInferenceUT, test_batchmatmulv2_infershape) {
+TEST_F(SymbolicShapeInferenceST, test_batchmatmulv2_infershape) {
   const auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data_0", nullptr);
   ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"s0", "s1", "s2", "s3", "s4"}).data(), 5), 0);
 
@@ -513,6 +516,58 @@ TEST_F(SymbolicShapeInferenceUT, test_batchmatmulv2_infershape) {
   ASSERT_EQ(out_shape.GetDim(2), Symbol("s2"));
   ASSERT_EQ(out_shape.GetDim(3), Symbol("s3"));
   ASSERT_EQ(out_shape.GetDim(4), Symbol("s3"));
+}
+
+TEST_F(SymbolicShapeInferenceST, test_concatv2) {
+  dlog_setlevel(0,0,0);
+  std::vector<EsbTensor *> data_nodes;
+
+  const auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data_0", nullptr);
+  ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"s0", "s2", "s1"}).data(), 3), 0);
+  data_nodes.emplace_back(data0);
+
+  const auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data_1", nullptr);
+  ASSERT_EQ(EsSetSymbolShape(data1, std::vector<const char *>({"s0", "s3", "s1"}).data(), 3), 0);
+  data_nodes.emplace_back(data1);
+
+  const auto data2 = EsCreateGraphInputWithDetails(graph_, 2, "data_2", nullptr);
+  ASSERT_EQ(EsSetSymbolShape(data2, std::vector<const char *>({"s0", "s4", "s1"}).data(), 3), 0);
+  data_nodes.emplace_back(data2);
+
+  const auto data3 = EsCreateGraphInputWithDetails(graph_, 3, "data_3", nullptr);
+  ASSERT_EQ(EsSetSymbolShape(data3, std::vector<const char *>({"1"}).data(), 1), 0);
+
+  auto data_node = data3->GetProducer();
+  auto sym0 = Symbol(1);
+  auto ptr = std::make_unique<std::vector<ge::Expression>>();
+  ASSERT_NE(ptr, nullptr);
+  ptr->emplace_back(sym0);
+  auto output_desc = data_node->GetOpDesc()->MutableOutputDesc(0);
+  ASSERT_NE(output_desc, nullptr);
+  auto out_desc_attr = output_desc->GetAttrsGroup<SymbolicDescAttr>();
+  ASSERT_NE(out_desc_attr, nullptr);
+  out_desc_attr->symbolic_tensor.SetSymbolicValue(std::move(ptr));
+  output_desc->SetDataType(DT_INT32);
+  auto concatv2 = EsConcatV2(data_nodes.data(), 3, data3, 3);
+  ASSERT_EQ(EsSetGraphOutput(concatv2, 0), 0);
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  ASSERT_NE(cg, nullptr);
+  concatv2->GetProducer()->GetOpDesc()->MutableInputDesc(3)->SetDataType(DT_INT32);
+  auto concat_node = cg->FindFirstNodeMatchType("ConcatV2");
+  ASSERT_NE(concat_node, nullptr);
+  auto op_desc = concat_node->GetOpDesc();
+  SymbolicShapeInference ssi;
+  ASSERT_EQ(ssi.Infer(cg), ge::SUCCESS);
+  auto attr = op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
+  ASSERT_NE(attr, nullptr);
+  auto s0 = ge::Symbol("s0");
+  auto s1 = ge::Symbol("s1");
+  auto s2 = ge::Symbol("s2");
+  auto s3 = ge::Symbol("s3");
+  auto s4 = ge::Symbol("s4");
+  EXPECT_EQ(attr->symbolic_tensor.GetOriginSymbolShape(), gert::SymbolShape({s0, s2+s3+s4, s1}));
+  dlog_setlevel(0,3,0);
 }
 
 }  // namespace ge
