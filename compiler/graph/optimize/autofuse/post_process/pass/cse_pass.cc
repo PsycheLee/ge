@@ -16,12 +16,11 @@
 #include "common/ge_common/debug/ge_log.h"
 #include "common/checker.h"
 #include "graph/utils/node_utils.h"
-#include "base/common/ge_call_wrapper.h"
-#include "compiler/graph/optimize/autofuse/utils/autofuse_utils.h"
-#include "compiler/graph/optimize/autofuse/utils/autofuse_attrs.h"
+#include "common/ge_call_wrapper.h"
+#include "graph/optimize/autofuse/utils/autofuse_utils.h"
 #include "graph/ascend_ir/ascend_ir_core/ascend_ir.h"
 #include "graph/utils/graph_utils.h"
-#include "compiler/graph/optimize/autofuse/post_process/post_process_util.h"
+#include "graph/optimize/autofuse/post_process/post_process_util.h"
 
 namespace ge {
 namespace {

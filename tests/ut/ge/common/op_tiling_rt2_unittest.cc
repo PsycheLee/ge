@@ -26,6 +26,7 @@
 #include "exe_graph/runtime/tiling_parse_context.h"
 #include "exe_graph/runtime/atomic_clean_tiling_context.h"
 #include "common/share_graph.h"
+#include "common/env_path.h"
 
 #include "common/sgt_slice_type.h"
 #include "faker/space_registry_faker.h"
@@ -222,6 +223,30 @@ TEST_F(RegisterOpTilingRT2UT, AicoreParseAndTilingSuccessTwice) {
   EXPECT_EQ(workspace[0], 0);
   EXPECT_EQ(workspace[1], 1);
   EXPECT_EQ(workspace[2], 2);
+}
+
+// 自动融合算子tiling ut验证
+TEST_F(RegisterOpTilingRT2UT, AutofuseNodeAicoreParseAndTilingSuccess) {
+  auto graph = ShareGraph::AutoFuseNodeGraph();
+  auto autofuse_node = graph->FindNode("fused_graph");
+  std::string cmake_binary_path = CMAKE_BINARY_DIR;
+  auto autofuse_stub_so = cmake_binary_path + "/tests/depends/op_stub/libautofuse_stub.so";
+
+  (void)ge::AttrUtils::SetStr(autofuse_node->GetOpDesc(), "bin_file_path", autofuse_stub_so);
+  utils::OpRunInfo run_info;
+  auto op = ge::OpDescUtils::CreateOperatorFromNode(autofuse_node);
+  fe::PlatFormInfos platform_infos;
+  graphStatus ret = AicoreRtParseAndTiling(op, platform_infos, run_info);
+  EXPECT_EQ(ret, GRAPH_SUCCESS);
+
+  // check tiling output
+  EXPECT_EQ(run_info.GetTilingKey(), 0);
+  EXPECT_EQ(run_info.GetBlockDim(), 48);
+  std::string tiling_data_str = parse_int(run_info.GetAllTilingData().str());
+  EXPECT_EQ(tiling_data_str, "1 2 3 ");
+  auto workspace = run_info.GetAllWorkspaces();
+  EXPECT_EQ(run_info.GetWorkspaceNum(), 1);
+  EXPECT_EQ(workspace[0], 32);
 }
 
 // 校验compile info json null, no cache

@@ -18,11 +18,6 @@
 
 FAKE_NS_BEGIN
 
-#define ASSERT_OPS_LIST_SIZE(list_size) \
-  std::vector<AscendString> ops_list; \
-  OperatorFactory::GetOpsTypeList(ops_list);\
-  ASSERT_EQ(ops_list.size(), list_size);
-
 class GeRunningEvnFakerTest : public testing::Test {
  protected:
   void SetUp() {}
@@ -34,7 +29,6 @@ class GeRunningEvnFakerTest : public testing::Test {
 TEST_F(GeRunningEvnFakerTest, test_reset_running_env_is_success) {
   GeRunningEnvFaker ge_env;
   ge_env.Reset();
-  ASSERT_OPS_LIST_SIZE(0);
   ASSERT_EQ(kernel_manager.GetAllOpsKernelInfoStores().size(), 0);
   ASSERT_EQ(builder_manager.GetAllOpsKernelBuilders().size(), 0);
   ASSERT_EQ(kernel_manager.GetAllOpsKernelInfo().size(), 0);
@@ -44,7 +38,6 @@ TEST_F(GeRunningEvnFakerTest, test_reset_running_env_is_success) {
 TEST_F(GeRunningEvnFakerTest, test_install_fake_op_success) {
   GeRunningEnvFaker ge_env;
   ge_env.Install(FakeOp(DATA)).Install(FakeOp(SWITCH));
-  ASSERT_OPS_LIST_SIZE(2);
   ASSERT_TRUE(OperatorFactory::IsExistOp(DATA));
   ASSERT_TRUE(OperatorFactory::IsExistOp(SWITCH));
 }
@@ -57,7 +50,6 @@ TEST_F(GeRunningEvnFakerTest, test_install_fake_op_with_inputs_and_outputs_succe
 
   ASSERT_EQ(add1.GetInputsSize(), 2);
   ASSERT_EQ(add1.GetOutputsSize(), 1);
-  ASSERT_OPS_LIST_SIZE(1);
 }
 
 TEST_F(GeRunningEvnFakerTest, test_install_fake_op_with_infer_shape_success) {

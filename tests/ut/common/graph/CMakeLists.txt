@@ -7,8 +7,6 @@
 # See LICENSE in the root of the software repository for the full text of the License.
 # ======================================================================================================================
 
-set(CMAKE_CXX_STANDARD 11)
-
 # include directories
 include_directories(${CMAKE_CURRENT_LIST_DIR})
 include_directories(${AIR_CODE_DIR}/inc)

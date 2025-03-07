@@ -19,12 +19,14 @@
 #include "graph/debug/ge_log.h"
 #include "graph/ir_definitions_recover.h"
 #include "graph/utils/op_desc_utils.h"
+#include "graph/utils/op_type_utils.h"
 #include "graph/utils/tensor_utils.h"
 #include "graph/utils/graph_utils.h"
 #include "graph/utils/node_utils_ex.h"
 #include "graph/utils/node_utils_ex.h"
 #include "graph/utils/math_util.h"
 #include "graph/debug/ge_util.h"
+#include "graph/debug/ge_op_types.h"
 #include "graph/debug/ge_attr_define.h"
 #include "exe_graph/runtime/tensor_data.h"
 #include "exe_graph/runtime/kernel_context.h"
@@ -33,10 +35,19 @@
 #include "register/op_tiling/op_tiling_constants.h"
 #include "register/op_tiling_registry.h"
 #include "runtime/mem.h"
+#include "exe_graph/runtime/storage_shape.h"
 #include "parse_context_cache_manager.h"
 #include "graph/ge_local_context.h"
+#include "mmpa/mmpa_api.h"
+#include "graph/op_kernel_bin.h"
+#include "common/tbe_handle_store/kernel_store.h"
+#include "common/tbe_handle_store/tbe_handle_store.h"
+#include "graph/utils/attr_utils.h"
 
 namespace optiling {
+class TilingSymbolEvalContext;
+using TilingFunc = ge::graphStatus(*)(TilingSymbolEvalContext *);
+using GetTilingDataFunc = size_t(*)();
 namespace {
 constexpr char_t const *kCompileInfoJson = "compile_info_json";
 constexpr size_t kMaxTilingDataSize = 16UL * 1024UL;
@@ -517,11 +528,8 @@ ge::graphStatus RtParseAndTiling(const ge::Operator &op, const char_t * const co
   return ge::GRAPH_SUCCESS;
 }
 
-ge::graphStatus AicoreRtParseAndTiling(const ge::Operator &op, const fe::PlatFormInfos &platform_infos,
-                                       OpRunInfoV2 &run_info) {
-  const auto callback = [&run_info](gert::KernelContext *kernel_context)->ge::graphStatus {
-    return ConvertFromContextToRunInfo(kernel_context, run_info);
-  };
+static ge::graphStatus NormalAicoreNodeTiling(const ge::Operator &op, const fe::PlatFormInfos &platform_infos,
+                                       const OutputsConvertorFun &callback) {
   auto op_desc = ge::OpDescUtils::GetOpDescFromOperator(op);
   const std::string *op_compile_info_json = ge::AttrUtils::GetStr(op_desc, COMPILE_INFO_JSON);
   if (op_compile_info_json == nullptr) {
@@ -530,6 +538,111 @@ ge::graphStatus AicoreRtParseAndTiling(const ge::Operator &op, const fe::PlatFor
   }
   const auto &space_registries = gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistries();
   return RtParseAndTiling(op, op_compile_info_json->c_str(), platform_infos, callback, space_registries);
+}
+
+static ge::graphStatus BuildGraphInputShape(const ge::GeTensorDesc &tensor_desc,
+                                            std::unique_ptr<uint8_t[]> &shape_holder) {
+  gert::StorageShape storage_shape;
+  const auto &storage_dims = tensor_desc.GetShape().GetDims();
+  for (const auto &dim : storage_dims) {
+    (void)storage_shape.MutableStorageShape().AppendDim(dim);
+  }
+  const auto &origin_dims = tensor_desc.GetOriginShape().GetDims();
+  for (const auto &dim : origin_dims) {
+    (void)storage_shape.MutableOriginShape().AppendDim(dim);
+  }
+  shape_holder = ge::ComGraphMakeUnique<uint8_t[]>(sizeof(gert::StorageShape));
+  GE_ASSERT_NOTNULL(shape_holder);
+  auto shape_ptr = ge::PtrToPtr<uint8_t, gert::StorageShape>(shape_holder.get());
+  shape_ptr->MutableStorageShape() = storage_shape.GetStorageShape();
+  shape_ptr->MutableOriginShape() = storage_shape.GetOriginShape();
+  return ge::GRAPH_SUCCESS;
+}
+
+static ge::graphStatus AutofuseNodeCreateInput(std::vector<ge::NodePtr> &data_input_nodes,
+                                               std::vector<void*> &inputs_holder) {
+  for (const auto &data_node : data_input_nodes) {
+    int64_t index = -1;
+    (void)ge::AttrUtils::GetInt(data_node->GetOpDesc(), ge::ATTR_NAME_INDEX, index);
+    GE_ASSERT_TRUE((index >= 0) && (index < static_cast<int64_t>(inputs_holder.size())),
+                   "Index:%lld of node:%s should in range[0, %zu)", index, data_node->GetName().c_str(),
+                   inputs_holder.size());
+    std::unique_ptr<uint8_t[]> shape_holder;
+    const auto data_op_desc = data_node->GetOpDesc();
+    GE_ASSERT_NOTNULL(data_op_desc);
+    GE_ASSERT_SUCCESS(BuildGraphInputShape(data_op_desc->GetOutputDesc(0), shape_holder));
+    inputs_holder[index] = static_cast<void *>(shape_holder.get());
+  }
+
+  return ge::GRAPH_SUCCESS;
+}
+
+static ge::graphStatus AutofuseNodeTiling(const ge::Operator &op, const OutputsConvertorFun &callback) {
+  const auto node = ge::NodeUtilsEx::GetNodeFromOperator(op);
+  GE_ASSERT_NOTNULL(node);
+  const auto graph = node->GetOwnerComputeGraph();
+  GE_ASSERT_NOTNULL(graph);
+  const auto root_graph = ge::GraphUtils::FindRootGraph(graph);
+  GE_ASSERT_NOTNULL(root_graph);
+  const auto input_nodes = root_graph->GetInputNodes();
+  std::vector<ge::NodePtr> data_input_nodes;
+  for (const auto &input_node : input_nodes) {
+    GE_ASSERT_NOTNULL(input_node);
+    if (input_node->GetType() == ge::DATA) {
+      data_input_nodes.emplace_back(input_node);
+    }
+  }
+  // 构造输入, 构造输出
+  std::vector<void *> inputs_holder(data_input_nodes.size());
+  GE_ASSERT_TRUE(AutofuseNodeCreateInput(data_input_nodes, inputs_holder) == ge::GRAPH_SUCCESS);
+  std::vector<void *> outputs_holder(static_cast<size_t>(gert::TilingContext::kOutputNum));
+  const auto workspace_size = gert::ContinuousVector::Create<size_t>(kMaxWorkspaceCount);
+  GE_ASSERT_NOTNULL(workspace_size);
+  outputs_holder[static_cast<size_t>(gert::TilingContext::kOutputWorkspace)] =
+      static_cast<void *>(workspace_size.get());
+  // 获取tiling函数
+  const auto op_desc = node->GetOpDesc();
+  GE_ASSERT_NOTNULL(op_desc);
+  std::string tiling_so_path;
+  (void)ge::AttrUtils::GetStr(op_desc, "bin_file_path", tiling_so_path);
+  char real_path[MMPA_MAX_PATH] = {};
+  GELOGI("Get autofuse tiling so path: %s", tiling_so_path.c_str());
+  GE_ASSERT_TRUE(mmRealPath(tiling_so_path.c_str(), &real_path[0], MMPA_MAX_PATH) == EN_OK);
+  auto handle = mmDlopen(real_path, static_cast<int32_t>(MMPA_RTLD_NOW));
+  GE_ASSERT_NOTNULL(handle);
+  const std::string get_tiling_data_size_func_name("GetTilingDataSize");
+  const auto get_tiling_data_size_func =
+      reinterpret_cast<GetTilingDataFunc>(mmDlsym(handle, get_tiling_data_size_func_name.c_str()));
+  GE_ASSERT_NOTNULL(get_tiling_data_size_func, "Failed to Dlsym function: %s", get_tiling_data_size_func_name.c_str());
+  const auto tiling_data_size = get_tiling_data_size_func();
+  auto tiling_data_holder =
+      gert::TilingData::CreateCap(ge::RoundUp(static_cast<uint64_t>(tiling_data_size), sizeof(uintptr_t)));
+  outputs_holder[static_cast<size_t>(gert::TilingContext::kOutputTilingData)] =
+      static_cast<void *>(tiling_data_holder.get());
+
+  const auto autofuse_tiling_context_holder =
+      gert::KernelRunContextBuilder().Inputs(inputs_holder).Outputs(outputs_holder).Build(node->GetOpDesc());
+  GE_ASSERT_NOTNULL(autofuse_tiling_context_holder.context_);
+  const std::string tiling_func_name("TilingFunc");
+  const auto tiling_func = reinterpret_cast<TilingFunc>(mmDlsym(handle, tiling_func_name.c_str()));
+  GE_ASSERT_NOTNULL(tiling_func, "Failed to Dlsym function: %s", tiling_func_name.c_str());
+  GE_ASSERT_GRAPH_SUCCESS(
+      tiling_func(reinterpret_cast<TilingSymbolEvalContext *>(autofuse_tiling_context_holder.context_)));
+  GE_ASSERT_GRAPH_SUCCESS(callback(autofuse_tiling_context_holder.context_));
+  (void)mmDlclose(handle);
+  return ge::GRAPH_SUCCESS;
+}
+
+ge::graphStatus AicoreRtParseAndTiling(const ge::Operator &op, const fe::PlatFormInfos &platform_infos,
+                                       OpRunInfoV2 &run_info) {
+  const auto callback = [&run_info](gert::KernelContext *kernel_context) -> ge::graphStatus {
+    return ConvertFromContextToRunInfo(kernel_context, run_info);
+  };
+  auto op_desc = ge::OpDescUtils::GetOpDescFromOperator(op);
+  if (ge::OpTypeUtils::IsAutofuseNode(op_desc)) {
+    return AutofuseNodeTiling(op, callback);
+  }
+  return NormalAicoreNodeTiling(op, platform_infos, callback);
 }
 
 // for soft sync op

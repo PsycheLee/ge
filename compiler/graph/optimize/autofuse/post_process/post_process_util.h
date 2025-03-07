@@ -14,10 +14,10 @@
 #include "graph/utils/node_utils.h"
 #include "graph/ascend_ir/ascend_ir_core/ascend_ir.h"
 #include "graph/utils/graph_utils.h"
-#include "compiler/graph/optimize/autofuse/utils/autofuse_utils.h"
+#include "graph/optimize/autofuse/utils/autofuse_utils.h"
 #include "compiler/graph/optimize/autofuse/utils/autofuse_attrs.h"
 #include "graph/ascend_ir/utils/asc_graph_utils.h"
-#include "compiler/graph/optimize/autofuse/can_fuse/backend/backend_utils.h"
+#include "graph/optimize/autofuse/can_fuse/backend/backend_utils.h"
 
 namespace ge {
 namespace asc_adapt {

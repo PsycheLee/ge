@@ -13,6 +13,7 @@
 #include "graph/utils/graph_utils_ex.h"
 #include "graph/debug/ge_util.h"
 #include "attribute_group/attr_group_symbolic_desc.h"
+#include "attribute_group/attr_group_shape_env.h"
 #include "exe_graph/runtime/kernel_run_context_builder.h"
 #include "framework/common/types.h"
 #include "graph/utils/op_desc_utils.h"
@@ -456,6 +457,63 @@ bool SymbolicShapeInference::NoNeedSymbolicShapeInfer(const ge::NodePtr &node) c
     }
   }
   return false;
+}
+
+Status SymbolicShapeInference::Symbolize(const ComputeGraphPtr &graph, const std::vector<GeTensor> &graph_inputs) {
+  std::vector<NodePtr> data_nodes;
+  for (const auto &node : graph->GetDirectNode()) {
+    if (OpTypeUtils::IsDataNode(node->GetType())) {
+      data_nodes.push_back(node);
+    }
+  }
+  GE_ASSERT_EQ(data_nodes.size(), graph_inputs.size());
+  auto shape_env_attr = graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
+  GE_ASSERT_NOTNULL(shape_env_attr);
+  GE_ASSERT_TRUE(data_nodes.size() == graph_inputs.size());
+  for (auto &data_node : data_nodes) {
+    auto op_desc = data_node->GetOpDescBarePtr();
+    int32_t data_index = -1;
+    GE_ASSERT_TRUE(AttrUtils::GetInt(op_desc, "index", data_index));
+    GE_ASSERT_TRUE(static_cast<size_t>(data_index) < graph_inputs.size(),
+                   "Invalid data index %d, graph inputs size %zu", data_index, graph_inputs.size());
+    auto td = op_desc->GetOutputDescPtr(0);
+    GE_ASSERT_NOTNULL(td);
+    auto &shape = td->GetOriginShape();
+    GE_ASSERT_TRUE(shape == td->GetShape(), "The origin/storage shape are different, not support yet, data node %s",
+                   op_desc->GetName().c_str());
+
+    auto ge_tensor_desc = graph_inputs.at(data_index).GetTensorDesc();
+    auto input_origin_shape = ge_tensor_desc.GetShape();
+    if (ge_tensor_desc.IsOriginShapeInitialized()) {
+      input_origin_shape = graph_inputs.at(data_index).GetTensorDesc().GetOriginShape();
+    }
+    GE_ASSERT_TRUE(shape.GetDimNum() == input_origin_shape.GetDimNum(),
+                   "The index %d shape dim num between Data node(%s)(%zu) and input tensor(%zu) are different",
+                   data_index, op_desc->GetName().c_str(), shape.GetDimNum(), input_origin_shape.GetDimNum());
+
+    const auto attr = op_desc->MutableOutputDesc(0)->GetOrCreateAttrsGroup<SymbolicDescAttr>();
+    GE_ASSERT_NOTNULL(attr);
+    auto &origin_symbol_shape = attr->symbolic_tensor.MutableOriginSymbolShape().MutableDims();
+    origin_symbol_shape.reserve(shape.GetDimNum());
+    for (size_t i = 0U; i < shape.GetDimNum(); ++i) {
+      auto dim_value = shape.GetDim(i);
+      if (dim_value >= 0) {
+        origin_symbol_shape.push_back(Symbol(dim_value));
+        continue;
+      }
+      dim_value = input_origin_shape.GetDim(i);
+      GE_ASSERT_TRUE(dim_value >= 0);
+      // 此处先造不同的符号，不产生guard，待guard完成后，由guard来减少符号个数
+      auto symbol = Symbol(("s" + std::to_string(shape_env_attr->symbol_to_value.size())).c_str());
+      shape_env_attr->value_to_symbol.insert(std::make_pair(dim_value, symbol));
+      shape_env_attr->symbol_to_value.insert(std::make_pair(symbol, dim_value));
+      shape_env_attr->symbol_to_source.insert(std::make_pair(symbol, InputSource(data_index, i)));
+      origin_symbol_shape.emplace_back(symbol);
+      GELOGI("Symbolize data node %s, index %zu, value %lld, symbol name %s", op_desc->GetName().c_str(), i, dim_value,
+             symbol.GetName().get());
+    }
+  }
+  return SUCCESS;
 }
 
 }  // namespace ge

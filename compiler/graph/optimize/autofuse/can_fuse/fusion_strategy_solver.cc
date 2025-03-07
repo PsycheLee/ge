@@ -8,7 +8,7 @@
  * ===================================================================================================================*/
 
 #include "fusion_strategy_solver.h"
-#include "compiler/graph/optimize/autofuse/utils/auto_fuse_config.h"
+#include "graph/optimize/autofuse/utils/auto_fuse_config.h"
 
 #include "common/util/mem_utils.h"
 #include "common/checker.h"

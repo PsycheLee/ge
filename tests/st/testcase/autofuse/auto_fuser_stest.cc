@@ -1,0 +1,87 @@
+/* Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ * ===================================================================================================================*/
+
+#include "autofuser.h"
+#include <gtest/gtest.h>
+#include <map>
+#include "graph/attribute_group/attr_group_symbolic_desc.h"
+#include "graph/utils/graph_utils.h"
+#include "graph/optimize/autofuse/utils/autofuse_attrs.h"
+#include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_shape_inference.h"
+#include "inc/graph/ge_local_context.h"
+#include "toolchain/slog.h"
+#include "framework/ge_runtime_stub/include/common/env_path.h"
+#include "graph/ascend_ir/ascend_ir_core/ascend_ir.h"
+#include "tests/framework/ge_runtime_stub/include/common/topo_checker.h"
+#include "tests/framework/ge_runtime_stub/include/common/summary_checker.h"
+#include "tests/depends/faker/space_registry_faker.h"
+#include "mmpa/mmpa_api.h"
+#include "graph/debug/ge_attr_define.h"
+#include "framework/ge_runtime_stub/include/common/compliant_share_graph.h"
+
+namespace ge {
+class AutofuserUT : public testing::Test {
+  void SetUp() override {
+    gert::LoadDefaultSpaceRegistry();
+    setenv("ENABLE_AUTO_FUSE", "1", 1);
+  }
+  void TearDown() override {
+    gert::UnLoadDefaultSpaceRegistry();
+    unsetenv("ENABLE_AUTO_FUSE");
+  }
+};
+/*
+ * 普通的fuse流程
+ */
+TEST_F(AutofuserUT, AddFuse) {
+  const auto graph = cg::BuildAbsAddReluReluGraph({4, 5, 6});
+  ASSERT_NE(graph, nullptr);
+  std::vector<GeTensor> inputs;
+  GeTensorDesc td;
+  td.SetShape((GeShape({4, 5, 6})));
+  td.SetOriginShape((GeShape({4, 5, 6})));
+  inputs.emplace_back(td);
+
+  ASSERT_EQ(SymbolicShapeInference::Symbolize(graph, inputs), SUCCESS);
+  SymbolicShapeInference symbolic_shape_inference;
+  ASSERT_EQ(symbolic_shape_inference.Infer(graph), SUCCESS);
+  Autofuser autofuser;
+  ASSERT_EQ(autofuser.Fuse(graph), SUCCESS);
+}
+
+TEST_F(AutofuserUT, Symbolic_AllConstDimValue_AllConstSymbol) {
+  const auto graph = cg::BuildAddGraph({-1, -1, -1}, {-1, -1, -1});
+  ASSERT_NE(graph, nullptr);
+
+  std::vector<GeTensor> inputs;
+  GeTensorDesc td;
+  td.SetShape((GeShape({4, 5, 6})));
+  td.SetOriginShape((GeShape({4, 5, 6})));
+  inputs.emplace_back(td);
+  inputs.emplace_back(td);
+
+  ASSERT_EQ(SymbolicShapeInference::Symbolize(graph, inputs), SUCCESS);
+  SymbolicShapeInference symbolic_shape_inference;
+  ASSERT_EQ(symbolic_shape_inference.Infer(graph), SUCCESS);
+  std::vector<Expression> expect1{Symbol("s0"), Symbol("s1"), Symbol("s2")};
+  auto data0 = graph->FindNode("input_0");
+  ASSERT_NE(data0, nullptr);
+  auto attr0 = data0->GetOpDescBarePtr()->GetOutputDescPtr(0)->GetAttrsGroup<SymbolicDescAttr>();
+  ASSERT_NE(attr0, nullptr);
+  ASSERT_EQ(attr0->symbolic_tensor.GetOriginSymbolShape().GetDims(), expect1);
+
+  std::vector<Expression> expect2{Symbol("s3"), Symbol("s4"), Symbol("s5")};
+  auto data1 = graph->FindNode("input_1");
+  ASSERT_NE(data1, nullptr);
+  auto attr1 = data1->GetOpDescBarePtr()->GetOutputDescPtr(0)->GetAttrsGroup<SymbolicDescAttr>();
+  ASSERT_NE(attr1, nullptr);
+  ASSERT_EQ(attr1->symbolic_tensor.GetOriginSymbolShape().GetDims(), expect2);
+}
+
+} // namespace ge

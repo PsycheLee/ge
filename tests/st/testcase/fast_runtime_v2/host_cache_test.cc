@@ -40,8 +40,27 @@
 #include "depends/graph_tuner/rt2_src/graph_tunner_rt2_stub.h"
 #include "framework/runtime/executor_option/rt_cache_executor_option.h"
 #include "engine/aicore/fe_rt2_common.h"
+#include "ge_running_env/ge_running_env_faker.h"
+#include "graph/operator_reg.h"
 
 using namespace ge;
+namespace ge {
+REG_OP(Cast)
+    .INPUT(x, TensorType({DT_BOOL, DT_FLOAT16, DT_FLOAT, DT_INT8, DT_INT32, DT_UINT32, DT_UINT8,
+                          DT_INT64, DT_UINT64, DT_INT16, DT_UINT16, DT_DOUBLE, DT_COMPLEX64,
+                          DT_COMPLEX128, DT_QINT8, DT_QUINT8, DT_QINT16, DT_QUINT16, DT_QINT32}))
+    .OUTPUT(y, TensorType({DT_BOOL, DT_FLOAT16, DT_FLOAT, DT_INT8, DT_INT32, DT_UINT32, DT_UINT8,
+                           DT_INT64, DT_UINT64, DT_INT16, DT_UINT16, DT_DOUBLE, DT_COMPLEX64,
+                           DT_COMPLEX128, DT_QINT8, DT_QUINT8, DT_QINT16, DT_QUINT16, DT_QINT32}))
+    .REQUIRED_ATTR(dst_type, Int)
+    .OP_END_FACTORY_REG(Cast)
+REG_OP(ConcatV2)
+    .DYNAMIC_INPUT(x, TensorType::BasicType())
+    .INPUT(concat_dim, TensorType::IndexNumberType())
+    .OUTPUT(y, TensorType::BasicType())
+    .ATTR(N, Int, 1)
+    .OP_END_FACTORY_REG(ConcatV2)
+}
 namespace gert {
 namespace {
 const char* const Cast = "Cast";

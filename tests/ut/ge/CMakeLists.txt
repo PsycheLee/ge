@@ -7,8 +7,6 @@
 # See LICENSE in the root of the software repository for the full text of the License.
 # ======================================================================================================================
 
-set(CMAKE_CXX_STANDARD 11)
-
 #MESSAGE("copy partition ut run data from ${AIR_CODE_DIR}/tests/ut/ge/partition/data to ${CMAKE_CURRENT_BINARY_DIR}/")
 #file(COPY ${AIR_CODE_DIR}/tests/ut/ge/partition/data DESTINATION ${CMAKE_CURRENT_BINARY_DIR}/)
 
@@ -549,6 +547,10 @@ set(GRAPH_BUILD_COMMON_SRC_FILES
 file(GLOB_RECURSE MEM_LAYOUT_CONFLICT_OPTIMIZE_SRCS CONFIGURE_DEPENDS
         "${AIR_CODE_DIR}/compiler/graph/optimize/mem_layout_conflict_optimize/*.cc" )
 
+#file(GLOB_RECURSE AUTO_FUSER_SRCS CONFIGURE_DEPENDS
+#        "${AIR_CODE_DIR}/compiler/graph/optimize/autofuse/*.cc"
+#)
+
 set(GRAPH_PASS_COMMON_SRC_FILES
     "${MEM_LAYOUT_CONFLICT_OPTIMIZE_SRCS}"
     "${AIR_CODE_DIR}/compiler/graph/passes/pass_manager.cc"
@@ -712,6 +714,8 @@ set(GRAPH_PASS_COMMON_SRC_FILES
     "${AIR_CODE_DIR}/compiler/graph/passes/feature/engine_parallel_slicing_pass.cc"
     "${AIR_CODE_DIR}/compiler/graph/passes/variable_optimize/split_variable_into_subgraph_pass.cc"
     "${AIR_CODE_DIR}/compiler/graph/passes/memory_optimize/concat_notask_pass.cc"
+    "${AIR_CODE_DIR}/compiler/graph/passes/feature/auto_fuse_pass.cc"
+#    "${AUTO_FUSER_SRCS}"
 )
 
 set(KERNEL_SRC_FILES
@@ -1579,6 +1583,8 @@ target_link_libraries(ge_ut_parser PRIVATE
 add_library(ge_ut_common STATIC ${COMMON_SRC_FILES} ${COMPILER_COMMON_SRC_FILES}
     ${EXECUTOR_COMMON_SRC_FILES} ${PROTO_HDRS} ${UDF_PROTO_HDRS})
 
+target_include_directories(ge_ut_common PRIVATE ${AIR_CODE_DIR})
+
 target_compile_definitions(ge_ut_common PRIVATE
     google=ascend_private
     $<$<STREQUAL:${ENABLE_OPEN_SRC},True>:ONLY_COMPILE_OPEN_SRC>
@@ -1592,7 +1598,7 @@ target_compile_options(ge_ut_common PRIVATE -g ${AIR_COV_COMPILE_OPTION}
 )
 
 target_link_libraries(ge_ut_common PRIVATE
-    intf_pub
+    intf_pub_cxx17
     metadef_headers
     datagw_headers
     adump_headers
@@ -1702,7 +1708,7 @@ target_compile_options(ge_build_common PRIVATE -g ${AIR_COV_COMPILE_OPTION}
 )
 
 target_link_libraries(ge_build_common PRIVATE
-    intf_pub
+    intf_pub_cxx17
     metadef_headers
     runtime_headers
     slog_headers
@@ -1718,11 +1724,19 @@ target_link_libraries(ge_build_common PRIVATE
 target_include_directories(ge_build_common PRIVATE ${AIR_CODE_DIR})
 
 # build graph pass common
-add_library(ge_pass_common STATIC ${GRAPH_PASS_COMMON_SRC_FILES} ${PROTO_HDRS})
+add_library(ge_pass_common STATIC
+        ${GRAPH_PASS_COMMON_SRC_FILES}
+        ${PROTO_HDRS}
+#        ${AIR_CODE_DIR}/tests/ut/ge/graph/autofuse/autofuse_backend_stub.cc
+)
 
 target_compile_definitions(ge_pass_common PRIVATE
     google=ascend_private
 )
+
+#target_include_directories(ge_pass_common PRIVATE
+#        ${AIR_CODE_DIR}
+#        ${AIR_CODE_DIR}/base/ascgen-dev/inc)
 
 target_compile_options(ge_pass_common PRIVATE -g ${AIR_COV_COMPILE_OPTION}
     -Werror=format
@@ -1732,6 +1746,7 @@ target_compile_options(ge_pass_common PRIVATE -g ${AIR_COV_COMPILE_OPTION}
 )
 
 target_link_libraries(ge_pass_common PRIVATE
+#    intf_pub_cxx17
     intf_pub
     metadef_headers
     slog_headers
@@ -1747,6 +1762,7 @@ add_library(ge_single_op STATIC ${SINGLE_OP_SRC_FILES} ${PROTO_HDRS})
 target_include_directories(ge_single_op PRIVATE ${AIR_CODE_DIR}/runtime/v2)
 add_dependencies(ge_single_op ge)
 target_compile_definitions(ge_single_op PRIVATE
+    intf_pub
     google=ascend_private
     $<$<STREQUAL:${ENABLE_OPEN_SRC},True>:ONLY_COMPILE_OPEN_SRC>
 )
@@ -1869,6 +1885,8 @@ target_compile_options(ut_libge_common_utest PRIVATE -g ${AIR_COV_COMPILE_OPTION
 
 target_compile_definitions(ut_libge_common_utest PRIVATE
     google=ascend_private
+    AIR_CODE_DIR=\"${AIR_CODE_DIR}\"
+    CMAKE_BINARY_DIR=\"${CMAKE_BINARY_DIR}\"
 )
 
 target_link_libraries(ut_libge_common_utest
@@ -1876,7 +1894,7 @@ target_link_libraries(ut_libge_common_utest
     metadef_headers
     -Wl,--whole-archive
     ge_davinci_model gert_op_impl ge_build_common ge_prepare_common ge_single_op ge_pass_common ge_ut_common_format ge_ut_common ge_runtime_stub
-    gert
+    gert eager_graph_builder_lib
     -Wl,--no-whole-archive
     ge_running_env GTest::gtest GTest::gtest_main GTest::gmock GTest::gmock_main ${COMMON_SHARED_LIBRARIES} -lrt -ldl -lgcov
 )
@@ -1911,7 +1929,7 @@ target_link_libraries(ut_libge_others_utest
     metadef_headers
     ${AIR_COMMON_LINK_OPTION}
     -Wl,--whole-archive
-    ge_davinci_model ge_build_common ge_prepare_common ge_pass_common ge_single_op ge_ut_common ge_ut_common_format
+    ge_davinci_model ge_build_common ge_prepare_common ge_pass_common ge_single_op ge_ut_common ge_ut_common_format eager_graph_builder_lib
     -Wl,--no-whole-archive
     ge_running_env ge_runtime_stub GTest::gtest GTest::gtest_main GTest::gmock GTest::gmock_main ${COMMON_SHARED_LIBRARIES} -lrt -ldl -lgcov
 )
@@ -1935,7 +1953,7 @@ target_link_libraries(ut_libge_label_maker_utest
     intf_pub
     metadef_headers
     -Wl,--whole-archive
-    ge_common_base
+    ge_common_base eager_graph_builder_lib
     ge_davinci_model ge_build_common ge_prepare_common ge_pass_common ge_single_op ge_ut_common ge_ut_common_format
     -Wl,--no-whole-archive
     ge_running_env GTest::gtest GTest::gtest_main GTest::gmock GTest::gmock_main ${COMMON_SHARED_LIBRARIES} -lrt -ldl -lgcov
@@ -1961,7 +1979,7 @@ target_link_libraries(ut_libge_kernel_utest
         intf_pub
         metadef_headers
         -Wl,--whole-archive
-        ge_common_base
+        ge_common_base eager_graph_builder_lib
         ge_davinci_model ge_build_common ge_prepare_common ge_pass_common ge_single_op ge_ut_common ge_ut_common_format
         -Wl,--no-whole-archive
         ge_running_env GTest::gtest GTest::gtest_main GTest::gmock GTest::gmock_main ${COMMON_SHARED_LIBRARIES} -lrt -ldl -lgcov
@@ -2009,7 +2027,7 @@ target_link_libraries(ut_libge_distinct_load_utest
     -Wl,--whole-archive
     ge_common_base
     gert gert_op_impl ge_single_op ge_davinci_model ge_build_common ge_prepare_common ge_pass_common ge_ut_common ge_ut_common_format ge_graph_dsl ge_runtime_stub
-    profiler_stub
+    profiler_stub eager_graph_builder_lib
     -Wl,--no-whole-archive
     ge_running_env GTest::gtest GTest::gtest_main GTest::gmock GTest::gmock_main ${COMMON_SHARED_LIBRARIES} -lrt -ldl -lpthread -lgcov
 )
@@ -2053,7 +2071,7 @@ target_link_libraries(ut_libge_helper_utest
     ascend_hal_headers
     runtime_headers
     -Wl,--whole-archive
-    ge_common_base
+    ge_common_base eager_graph_builder_lib
     ge_single_op ge_davinci_model ge_build_common ge_prepare_common ge_pass_common ge_ut_common ge_ut_common_format
     helper_ut_runtime ge_runtime_stub
     -Wl,--no-whole-archive
@@ -2199,7 +2217,7 @@ target_link_libraries(ut_llm_engine_utest
         ascend_hal_headers
         ${AIR_COMMON_LINK_OPTION}
         -Wl,--whole-archive
-        ge_common_base
+        ge_common_base eager_graph_builder_lib
         gert gert_op_impl ge_single_op ge_davinci_model ge_build_common ge_prepare_common ge_pass_common ge_ut_common ge_ut_common_format ge_graph_dsl ge_runtime_stub
         -Wl,--no-whole-archive
         ge_running_env GTest::gtest GTest::gtest_main GTest::gmock GTest::gmock_main ${COMMON_SHARED_LIBRARIES} -lrt -ldl -lpthread -lgcov

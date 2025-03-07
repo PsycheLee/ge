@@ -144,7 +144,7 @@ target_link_libraries(graph_engine_test
     -fsanitize=address -fsanitize=leak -fsanitize-recover=address
     -Wl,--whole-archive
     graphengine
-    -Wl,--no-whole-archive
+    -Wl,--no-whole-archive eager_graph_builder_lib ge_runtime_stub
     gert_op_impl eager_graph_builder ge_running_env ge_graph_dsl st_stubs ge_runtime_stub GTest::gtest GTest::gmock GTest::gmock_main
 )
 

@@ -14,7 +14,7 @@
 #include "ge_common/ge_api_types.h"
 #include "graph/compute_graph.h"
 #include "graph/ascend_ir/ascend_ir_core/ascend_ir.h"
-#include "compiler/graph/optimize/autofuse/post_process/post_process_util.h"
+#include "graph/optimize/autofuse/post_process/post_process_util.h"
 
 namespace ge {
 namespace asc_adapt {

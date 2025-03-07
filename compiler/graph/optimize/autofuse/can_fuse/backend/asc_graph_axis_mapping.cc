@@ -14,7 +14,7 @@
 #include "graph/utils/type_utils.h"
 #include "graph/debug/ge_util.h"
 #include "graph/utils/graph_utils.h"
-#include "compiler/graph/optimize/autofuse/utils/autofuse_utils.h"
+#include "graph/optimize/autofuse/utils/autofuse_utils.h"
 #include "graph/ascend_ir/ascend_ir_core/ascend_ir.h"
 #include "graph/attribute_group/attr_group_symbolic_desc.h"
 

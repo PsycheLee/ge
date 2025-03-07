@@ -21,6 +21,7 @@ if (GE_DT)
         target_include_directories(metadef_headers INTERFACE
             ${METADEF_DIR}
             ${METADEF_DIR}/inc
+            ${METADEF_DIR}/inc/external/graph
             ${METADEF_DIR}/inc/common
             ${METADEF_DIR}/inc/exe_graph
             ${METADEF_DIR}/inc/external
@@ -33,6 +34,9 @@ if (GE_DT)
             ${METADEF_DIR}/graph/debug
             ${METADEF_DIR}/register
             ${METADEF_DIR}/register/op_tiling
+            ${METADEF_DIR}/inc/graph/ascend_ir/
+            ${METADEF_DIR}/inc/graph/ascend_ir/ascend_ir_core
+            ${METADEF_DIR}/inc/external/graph/
         )
     endif ()
     set(PARSER_DIR ${CMAKE_CURRENT_LIST_DIR}/parser)
