@@ -103,6 +103,10 @@ elseif(${TARGET_SYSTEM_NAME} STREQUAL "LiteOS")
         ${AIR_CODE_DIR}/inc/framework/executor_c/c_mmpa
     )
 
+    target_compile_options(ge_dbg_c_static_stub PRIVATE
+        ${CMAKE_EXTRA_COMPILE_OPTIONS}
+    )
+
     target_compile_definitions(ge_dbg_c_static_stub PRIVATE
         FUNC_VISIBILITY
         $<IF:$<STREQUAL:${TARGET_SYSTEM_NAME},LiteOS>,NANO_OS_TYPE=1,NANO_OS_TYPE=0>
@@ -141,6 +145,10 @@ elseif(${TARGET_SYSTEM_NAME} STREQUAL "LiteOS")
         ${AIR_CODE_DIR}/inc
         ${AIR_CODE_DIR}/inc/framework/executor_c/c_base
         ${AIR_CODE_DIR}/inc/framework/executor_c/c_mmpa
+    )
+
+    target_compile_options(ge_dbg_c_static_debug PRIVATE
+        ${CMAKE_EXTRA_COMPILE_OPTIONS}
     )
 
     target_compile_definitions(ge_dbg_c_static_debug PRIVATE
