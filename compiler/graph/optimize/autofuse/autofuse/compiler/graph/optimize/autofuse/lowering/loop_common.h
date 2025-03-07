@@ -157,6 +157,7 @@ using LoopOpPtr = std::shared_ptr<LoopOp>;
  * LoopKernel是一个函数类型签名，用于表达一个LoopOp的计算逻辑。
  */
 using LoopKernel = std::function<CseVar(const std::vector<CseVar> &)>;
+using PrintKernel = std::function<std::string(const std::vector<std::string> &)>;
 
 /**
  * LowerFunc用于表达一个Ascend IR的Lowering执行逻辑，其输入是一个NodePtr，输出是一个graphStatus。
