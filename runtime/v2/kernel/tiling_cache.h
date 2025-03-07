@@ -72,6 +72,7 @@ class TilingCache {
 
   TilingCacheKey GetTilingCacheKey() const;
   const TilingCacheValue &GetTilingCacheValue() const;
+  void *GetLaunchArgPtr() const;
 
  private:
   void InitCacheKey(const TilingCacheKey &key);
@@ -89,7 +90,7 @@ class TilingCacheManager {
  public:
   // strategy is guaranteed to be a non-null pointer when created
   explicit TilingCacheManager(std::unique_ptr<TilingCacheStrategy> strategy) : cache_strategy_(std::move(strategy)) {}
-  void AddNewCache(const TilingCacheKey &key, TilingCacheValue value);
+  TilingCache *AddNewCache(const TilingCacheKey &key, TilingCacheValue value);
   const TilingCache *TryFetchCache(const TilingCacheKey &key) const;
   bool Exist(const TilingCacheKey &key) const;
 

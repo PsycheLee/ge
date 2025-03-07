@@ -228,6 +228,7 @@ std::vector<std::string> PrintTilingData(const KernelContext *context) {
   auto atomic_clean_flag = context->GetOutputPointer<bool>(TilingContext::kOutputAtomicCleanFlag);
   auto block_dim = context->GetOutputPointer<uint64_t>(TilingContext::kOutputBlockDim);
   auto tiling_cond = context->GetOutputPointer<int32_t>(TilingContext::kOutputTilingCond);
+  auto launch_args = context->GetOutputPointer<RtKernelLaunchArgsEx *>(static_cast<size_t>(TilingExOutputIndex::kRtArg));
   auto addr = (*tiling_data)->GetData();
   auto size = (*tiling_data)->GetDataSize();
 
@@ -246,6 +247,17 @@ std::vector<std::string> PrintTilingData(const KernelContext *context) {
   }
   ss << "tilingData size: " << size << " bytes, TilingData: ";
   PrintHex(reinterpret_cast<uint8_t *>(addr), size, ss);
+  if (launch_args != nullptr) {
+    auto args_cache_info = (*launch_args)->GetArgsCacheInfo();
+    if (args_cache_info.cache_status == RtKernelLaunchArgsEx::TilingCacheStatus::kDisabled) {
+      ss << "Tiling cache is disabled.";
+    } else if (args_cache_info.cache_status == RtKernelLaunchArgsEx::TilingCacheStatus::kMissed ||
+               args_cache_info.cache_status == RtKernelLaunchArgsEx::TilingCacheStatus::kHit) {
+      ss << "Tiling cache status: "
+         << (args_cache_info.cache_status == RtKernelLaunchArgsEx::TilingCacheStatus::kMissed ? "missed" : "hit")
+         << ".";
+    }
+  }
   return {ss.str()};
 }
 
@@ -288,6 +300,7 @@ ge::graphStatus ApplyTilingCache(KernelContext *context, const TilingCacheValue 
   }
   const auto cached_launch_arg = reinterpret_cast<RtKernelLaunchArgsEx *>(buffer.launch_arg_holder.get());
   cached_launch_arg->GetTilingData().SetDataSize(buffer.ori_tiling_data_size);
+  cached_launch_arg->SetTilingCacheStatus(RtKernelLaunchArgsEx::TilingCacheStatus::kHit);
   GE_ASSERT_SUCCESS(RefreshOutputAddr(context, cached_launch_arg));
   return ge::GRAPH_SUCCESS;
 }
@@ -323,7 +336,11 @@ ge::graphStatus AddTilingCache(KernelContext *context, const TilingCacheKey &key
   new_cache.workspace_sizes_holder = std::move(dst_workspace_sizes_holder);
   new_cache.launch_arg_holder = launch_arg->MakeCopy();
   GE_ASSERT_NOTNULL(new_cache.launch_arg_holder);
-  tiling_cache_mgr.AddNewCache(key, std::move(new_cache));
+  TilingCache *tiling_cache_ptr = tiling_cache_mgr.AddNewCache(key, std::move(new_cache));
+  const auto cached_launch_args = reinterpret_cast<RtKernelLaunchArgsEx *>(tiling_cache_ptr->GetLaunchArgPtr());
+  cached_launch_args->SetTilingCache(tiling_cache_ptr);
+  cached_launch_args->SetTilingCacheStatus(RtKernelLaunchArgsEx::TilingCacheStatus::kMissed);
+  GE_ASSERT_SUCCESS(RefreshOutputAddr(context, cached_launch_args));
   return ge::GRAPH_SUCCESS;
 }
 

@@ -205,6 +205,10 @@ bool RtKernelLaunchArgsEx::Init(const RtKernelLaunchArgsEx::ComputeNodeDesc &nod
   FE_ASSERT_SUCCESS(InitHostInputInfoByDynamicIo());
 
   tilingData.Init(node_desc.max_tiling_data, GetArgsPointer<void>(ArgsType::kTilingData));
+
+  // init ArgsCacheInfo
+  args_cache_info_.cache_status = TilingCacheStatus::kDisabled;
+  args_cache_info_.tiling_cache = nullptr;
   return true;
 }
 std::unique_ptr<uint8_t[]> RtKernelLaunchArgsEx::Create(const RtKernelLaunchArgsEx::ComputeNodeDesc &node_desc,
