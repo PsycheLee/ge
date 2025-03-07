@@ -919,7 +919,129 @@ TEST_F(LoopNodeLoweringUT, CastLowering) {
   ASSERT_FALSE(kernel.IsExternKernel());
   EXPECT_EQ(kernel.Readable(),
             "tmp0 = ops.Load(\"data0:0\")\n"
-            "tmp1 = ops.Cast(tmp0, \"DT_INT32\")\n"
+            "tmp1 = ops.Cast(tmp0, DT_INT32)\n"
             "tmp2 = ops.Store(\"Cast_0:0\", tmp1)\n");
 }
+
+#define TEST_F_LOWER_INST1(BACKENDOP, OP)                           \
+  TEST_F(LoopNodeLoweringUT, Lowering##OP) {                        \
+    [this]() {                                                      \
+      auto data0 = es_graph_->CreateInput(0, "data0", nullptr);     \
+      data0.SetSymbolShape({"s0", "s1", "s2"});                     \
+      auto tmp = es::OP(data0);                                     \
+      tmp.SetSymbolShape({"s0", "s1", "s2"});                       \
+      es_graph_->SetOutput(tmp, 0);                                 \
+    }();                                                            \
+                                                                    \
+    auto graph = es_graph_->Build();                                \
+    auto cg = GraphUtilsEx::GetComputeGraph(*graph);                \
+    auto tmp = cg->FindNode(#OP "_0");                              \
+    ASSERT_NE(tmp, nullptr);                                        \
+    for (auto &node : cg->GetAllNodes()) {                          \
+      ASSERT_EQ(LoweringManager::Lowering(node), GRAPH_SUCCESS);    \
+    }                                                               \
+    auto kernel = ge::loop::GetKernelBox(tmp->GetOutDataAnchor(0)); \
+    ASSERT_TRUE(kernel.IsRealizedPersistent());                     \
+    ASSERT_FALSE(kernel.IsExternKernel());                          \
+    EXPECT_EQ(kernel.Readable(),                                    \
+              "tmp0 = ops.Load(\"data0:0\")\n"                      \
+              "tmp1 = ops." #BACKENDOP                              \
+              "(tmp0)\n"                                            \
+              "tmp2 = ops.Store(\"" #OP "_0:0\", tmp1)\n");         \
+  }
+
+#define TEST_F_LOWER_INST2(BACKENDOP, OP)                           \
+  TEST_F(LoopNodeLoweringUT, Lowering##OP) {                        \
+    [this]() {                                                      \
+      auto data0 = es_graph_->CreateInput(0, "data0", nullptr);     \
+      data0.SetSymbolShape({"s0", "s1", "s2"});                     \
+      auto data1 = es_graph_->CreateInput(1, "data1", nullptr);     \
+      data1.SetSymbolShape({"s0", "s1", "s2"});                     \
+      auto tmp = es::OP(data0, data1);                              \
+      tmp.SetSymbolShape({"s0", "s1", "s2"});                       \
+      es_graph_->SetOutput(tmp, 0);                                 \
+    }();                                                            \
+                                                                    \
+    auto graph = es_graph_->Build();                                \
+    auto cg = GraphUtilsEx::GetComputeGraph(*graph);                \
+    auto tmp = cg->FindNode(#OP "_0");                              \
+    ASSERT_NE(tmp, nullptr);                                        \
+    for (auto &node : cg->GetAllNodes()) {                          \
+      ASSERT_EQ(LoweringManager::Lowering(node), GRAPH_SUCCESS);    \
+    }                                                               \
+    auto kernel = ge::loop::GetKernelBox(tmp->GetOutDataAnchor(0)); \
+    ASSERT_TRUE(kernel.IsRealizedPersistent());                     \
+    ASSERT_FALSE(kernel.IsExternKernel());                          \
+    EXPECT_EQ(kernel.Readable(),                                    \
+              "tmp0 = ops.Load(\"data0:0\")\n"                      \
+              "tmp1 = ops.Load(\"data1:0\")\n"                      \
+              "tmp2 = ops." #BACKENDOP                              \
+              "(tmp0, tmp1)\n"                                      \
+              "tmp3 = ops.Store(\"" #OP "_0:0\", tmp2)\n");         \
+  }
+
+#define TEST_F_LOWER_INST3(BACKENDOP, OP)                           \
+  TEST_F(LoopNodeLoweringUT, Lowering##OP) {                        \
+    [this]() {                                                      \
+      auto data0 = es_graph_->CreateInput(0, "data0", nullptr);     \
+      data0.SetSymbolShape({"s0", "s1", "s2"});                     \
+      auto data1 = es_graph_->CreateInput(1, "data1", nullptr);     \
+      data1.SetSymbolShape({"s0", "s1", "s2"});                     \
+      auto data2 = es_graph_->CreateInput(2, "data2", nullptr);     \
+      data2.SetSymbolShape({"s0", "s1", "s2"});                     \
+      auto tmp = es::OP(data0, data1, data2);                       \
+      tmp.SetSymbolShape({"s0", "s1", "s2"});                       \
+      es_graph_->SetOutput(tmp, 0);                                 \
+    }();                                                            \
+                                                                    \
+    auto graph = es_graph_->Build();                                \
+    auto cg = GraphUtilsEx::GetComputeGraph(*graph);                \
+    auto tmp = cg->FindNode(#OP "_0");                              \
+    ASSERT_NE(tmp, nullptr);                                        \
+    for (auto &node : cg->GetAllNodes()) {                          \
+      ASSERT_EQ(LoweringManager::Lowering(node), GRAPH_SUCCESS);    \
+    }                                                               \
+    auto kernel = ge::loop::GetKernelBox(tmp->GetOutDataAnchor(0)); \
+    ASSERT_TRUE(kernel.IsRealizedPersistent());                     \
+    ASSERT_FALSE(kernel.IsExternKernel());                          \
+    EXPECT_EQ(kernel.Readable(),                                    \
+              "tmp0 = ops.Load(\"data0:0\")\n"                      \
+              "tmp1 = ops.Load(\"data1:0\")\n"                      \
+              "tmp2 = ops.Load(\"data2:0\")\n"                      \
+              "tmp3 = ops." #BACKENDOP                              \
+              "(tmp0, tmp1, tmp2)\n"                                \
+              "tmp4 = ops.Store(\"" #OP "_0:0\", tmp3)\n");         \
+  }
+
+TEST_F_LOWER_INST1(Abs, Abs)
+TEST_F_LOWER_INST1(Erf, Erf)
+TEST_F_LOWER_INST1(Exp, Exp)
+TEST_F_LOWER_INST1(IsNan, IsNan)
+TEST_F_LOWER_INST1(Log, Log)
+TEST_F_LOWER_INST1(LogicalNot, LogicalNot)
+TEST_F_LOWER_INST1(Neg, Neg)
+TEST_F_LOWER_INST1(Reciprocal, Reciprocal)
+TEST_F_LOWER_INST1(Relu, Relu)
+TEST_F_LOWER_INST1(Rsqrt, Rsqrt)
+TEST_F_LOWER_INST1(Sigmoid, Sigmoid)
+TEST_F_LOWER_INST1(Sign, Sign)
+TEST_F_LOWER_INST1(Sqrt, Sqrt)
+TEST_F_LOWER_INST1(Tanh, Tanh)
+
+TEST_F_LOWER_INST2(Add, Add)
+TEST_F_LOWER_INST2(Div, Div)
+TEST_F_LOWER_INST2(Eq, Equal)
+TEST_F_LOWER_INST2(Ge, GreaterEqual)
+TEST_F_LOWER_INST2(Gt, Greater)
+TEST_F_LOWER_INST2(Le, LessEqual)
+TEST_F_LOWER_INST2(LogicalAnd, LogicalAnd)
+TEST_F_LOWER_INST2(LogicalOr, LogicalOr)
+TEST_F_LOWER_INST2(Maximum, Maximum)
+TEST_F_LOWER_INST2(Minimum, Minimum)
+TEST_F_LOWER_INST2(Mul, Mul)
+TEST_F_LOWER_INST2(Ne, NotEqual)
+TEST_F_LOWER_INST2(Sub, Sub)
+TEST_F_LOWER_INST2(TrueDiv, RealDiv)
+
+TEST_F_LOWER_INST3(Where, Select)
 }  // namespace ge
