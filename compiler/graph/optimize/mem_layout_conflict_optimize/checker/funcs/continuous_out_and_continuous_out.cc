@@ -10,6 +10,7 @@
 #include "graph/optimize/mem_layout_conflict_optimize/mem_layout_conflict_util.h"
 #include "graph/optimize/mem_layout_conflict_optimize/checker/check_register.h"
 #include "inc/graph/utils/op_type_utils.h"
+#include "common/checker.h"
 
 namespace ge {
 Status ContinuousOutputAndContinuousOutputChecker(CheckFuncContext &context) {
@@ -26,6 +27,7 @@ Status ContinuousOutputAndContinuousOutputChecker(CheckFuncContext &context) {
   for (const auto &node : continuous_nodes) {
     for (const auto &in_data_anchor : node->GetAllInDataAnchors()) {
       const auto &peer_out_data_anchor = in_data_anchor->GetPeerOutAnchor();
+      GE_ASSERT_NOTNULL(peer_out_data_anchor);
         if (continuous_nodes.find(peer_out_data_anchor->GetOwnerNode()) != continuous_nodes.end()) {
           context.result.insert(peer_out_data_anchor);
           GELOGI("[MemConflict][Conflict] %s is connected with %s, they both need continuos outputs."
