@@ -29,7 +29,7 @@ namespace att {
 inline void SetTilingDefinition(const std::set<std::string> &var_names, const std::string &param_name,
     std::set<std::string> &tiling_data_vars,
     std::map<std::string, std::string> &type_name_to_definition) {
-  CodePrinter dumper;
+  ge::CodePrinter dumper;
   if (TilingDataGenUtils::NeedWrittenTilingData(var_names, tiling_data_vars)) {
     TilingDataGenUtils::WriteTilingDataElement(dumper, tiling_data_vars, var_names);
     type_name_to_definition[param_name] += dumper.GetOutputStr();
@@ -231,7 +231,7 @@ Status TilingCodeGenImpl::GenHeaderVarsDef() {
   }
   tiling_data_def += DumpTilingData(extra_tiling_data);
   // 增加一个tiling_key的param
-  CodePrinter tiling_key_dumper;
+  ge::CodePrinter tiling_key_dumper;
   TilingDataGenUtils::AddElementDefinition(tiling_key_dumper, "uint32_t", "tiling_key");
   std::map<std::string, std::string> tiling_key_def = {{"TilingKeyParms", tiling_key_dumper.GetOutputStr()}};
   tiling_data_def += DumpTilingData(tiling_key_def) + "\n";
@@ -1351,7 +1351,7 @@ Status TilingCodeGenImpl::GenGetTilingKey() {
 
 Status TilingCodeGenImpl::GenHeaderCodesSummaryBody() {
   // add fixed tiling data
-  CodePrinter dumper;
+  ge::CodePrinter dumper;
   std::set<std::string> fixed_var_name{"tiling_key"};
   std::set<std::string> keep_uniq;
   for (const auto &model_info : tiling_model_info_) {

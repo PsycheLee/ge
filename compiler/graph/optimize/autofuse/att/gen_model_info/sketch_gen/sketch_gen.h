@@ -53,7 +53,7 @@ private:
   std::map<SubAxis *, std::vector<SubAxis *>> merge_relation_map_;
   std::vector<SubAxis *> orig_axes_;
   TuningSpacePtr tuning_space_;
-  CodePrinter sketch_printer_;
+  ge::CodePrinter sketch_printer_;
 };
 }
 #endif

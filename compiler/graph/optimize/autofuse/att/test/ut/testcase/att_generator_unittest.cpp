@@ -201,7 +201,7 @@ TEST(GeneratorUT, TestSymengine2) {
 }
 
 TEST(GeneratorUT, AddElementInTilingData) {
-  CodePrinter dumper;
+  ge::CodePrinter dumper;
   TilingDataGenUtils::AddStructElementDefinition(dumper, "TCubeTiling", "mm_tiling");
   EXPECT_TRUE(dumper.GetOutputStr().find("TCubeTiling, mm_tiling") != std::string::npos);
 }

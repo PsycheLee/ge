@@ -18,7 +18,7 @@
 #include <iostream>
 #include <string>
 #define private public
-#include "util/code_printer.h"
+#include "../common/code_printer.h"
 namespace att
 {
     class CodeprinterTest: public testing::Test {
@@ -50,7 +50,7 @@ namespace att
 
     TEST_F(CodeprinterTest, AddIncludeTest){
         const std::string content = "#include \"stdio\"";
-        CodePrinter CodePrinter1;
+        ge::CodePrinter CodePrinter1;
         CodePrinter1.AddInclude("stdio");
         auto file_content = CodePrinter1.GetOutputStr();
         file_content.pop_back();
@@ -59,7 +59,7 @@ namespace att
 
     TEST_F(CodeprinterTest, AddNamespaceBeginTest){
         const std::string content = "namespace std {";
-        CodePrinter CodePrinter1;
+        ge::CodePrinter CodePrinter1;
         CodePrinter1.AddNamespaceBegin("std");
         auto file_content = CodePrinter1.GetOutputStr();
         file_content.pop_back();
@@ -68,7 +68,7 @@ namespace att
 
     TEST_F(CodeprinterTest, AddNamespaceEndTest){
         const std::string content = "} // namespace std";
-        CodePrinter CodePrinter1;
+        ge::CodePrinter CodePrinter1;
         CodePrinter1.AddNamespaceEnd("std");
         auto file_content = CodePrinter1.GetOutputStr();
         file_content.pop_back();
@@ -76,9 +76,9 @@ namespace att
     }
 
     TEST_F(CodeprinterTest, AddClassBeginTest){
-        const std::string content = "class CodePrinter {";
-        CodePrinter CodePrinter1;
-        CodePrinter1.DefineClassBegin("CodePrinter");
+        const std::string content = "class ge::CodePrinter {";
+        ge::CodePrinter CodePrinter1;
+        CodePrinter1.DefineClassBegin("ge::CodePrinter");
         auto file_content = CodePrinter1.GetOutputStr();
         file_content.pop_back();
         EXPECT_EQ(content, file_content);
@@ -86,7 +86,7 @@ namespace att
 
     TEST_F(CodeprinterTest, AddClassEndTest){
         const std::string content = "};";
-        CodePrinter CodePrinter1;
+        ge::CodePrinter CodePrinter1;
         CodePrinter1.DefineClassEnd();
         auto file_content = CodePrinter1.GetOutputStr();
         file_content.pop_back();
@@ -95,7 +95,7 @@ namespace att
 
     TEST_F(CodeprinterTest, AddStructBeginTest){
         const std::string content = "struct Student {";
-        CodePrinter CodePrinter1;
+        ge::CodePrinter CodePrinter1;
         CodePrinter1.AddStructBegin("Student");
         auto file_content = CodePrinter1.GetOutputStr();
         file_content.pop_back();
@@ -104,7 +104,7 @@ namespace att
 
     TEST_F(CodeprinterTest, AddStructEndTest){
         const std::string content = "};";
-        CodePrinter CodePrinter1;
+        ge::CodePrinter CodePrinter1;
         CodePrinter1.AddStructEnd();
         auto file_content = CodePrinter1.GetOutputStr();
         file_content.pop_back();
@@ -113,7 +113,7 @@ namespace att
 
     TEST_F(CodeprinterTest, AddFuncBeginTest){
         const std::string content = "int main()\n{";
-        CodePrinter CodePrinter1;
+        ge::CodePrinter CodePrinter1;
         CodePrinter1.DefineFuncBegin("int", "main", "");
         auto file_content = CodePrinter1.GetOutputStr();
         file_content.pop_back();
@@ -122,7 +122,7 @@ namespace att
 
     TEST_F(CodeprinterTest, AddFuncEndTest){
         const std::string content = "}";
-        CodePrinter CodePrinter1;
+        ge::CodePrinter CodePrinter1;
         CodePrinter1.DefineFuncEnd();
         auto file_content = CodePrinter1.GetOutputStr();
         file_content.pop_back();
@@ -133,7 +133,7 @@ namespace att
         //要添加的字符串
         const std::string content = "Hello, world!";
         //待调用的测试函数
-        CodePrinter CodePrinter1;
+        ge::CodePrinter CodePrinter1;
         CodePrinter1.AddLine("Hello, world!");
         //读取文件内容并判断是否和添加内容一致
         auto file_content = CodePrinter1.GetOutputStr();
@@ -143,7 +143,7 @@ namespace att
 
     TEST_F(CodeprinterTest, resetTest){
         const std::string content = "Hello, world!";
-        CodePrinter CodePrinter1;
+        ge::CodePrinter CodePrinter1;
         CodePrinter1.AddLine("Hello, world!");
         auto file_content = CodePrinter1.GetOutputStr();
         EXPECT_FALSE(file_content.empty());

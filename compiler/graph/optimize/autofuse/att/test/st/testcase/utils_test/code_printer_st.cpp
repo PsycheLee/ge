@@ -4,9 +4,8 @@
 #include <iostream>
 #include <string>
 #include <cstdio>
-#include "util/code_printer.h"
+#include "../common/code_printer.h"
 
-using namespace att;
 class CodeprinterTest: public testing::Test {
  public:
   // 前处理：创建一个测试用的空文件
@@ -16,7 +15,7 @@ class CodeprinterTest: public testing::Test {
 };
 
 TEST_F(CodeprinterTest, test_code_printer){
-  CodePrinter code_printer;
+  ge::CodePrinter code_printer;
   code_printer.AddInclude("iostream");
   code_printer.AddNamespaceBegin("std");
   code_printer.DefineClassBegin("MyPrinter");

@@ -36,7 +36,7 @@ class TilingDataGenUtils {
     return false;
   }
   template <typename Container>
-  static void WriteTilingDataElement(CodePrinter &printer, std::set<std::string> &tiling_data_vars,
+  static void WriteTilingDataElement(ge::CodePrinter &printer, std::set<std::string> &tiling_data_vars,
                                      const Container &var_names) {
     for (const auto &var_name : var_names) {
       const auto iter = tiling_data_vars.find(var_name);
@@ -47,7 +47,7 @@ class TilingDataGenUtils {
     }
   }
   template <typename Container>
-  static void WriteTilingDataStruct(CodePrinter &printer, std::set<std::string> &tiling_data_vars,
+  static void WriteTilingDataStruct(ge::CodePrinter &printer, std::set<std::string> &tiling_data_vars,
                 const std::string &var_type, const Container &var_name) {
     const auto iter = tiling_data_vars.find(var_name);
     if (iter == tiling_data_vars.end()) {
@@ -55,9 +55,9 @@ class TilingDataGenUtils {
       tiling_data_vars.insert(var_name);
     }
   }
-  static void AddElementDefinition(CodePrinter &printer,
+  static void AddElementDefinition(ge::CodePrinter &printer,
     const std::string &type_name, const std::string &var_name);
-  static void AddStructElementDefinition(CodePrinter &printer, const std::string &type_name,
+  static void AddStructElementDefinition(ge::CodePrinter &printer, const std::string &type_name,
     const std::string &var_name);
 #ifdef API_TILING_GEN
   static std::string WriteTilingDataElement(std::set<std::string> &tiling_data_vars,

@@ -51,6 +51,7 @@ add_executable(att_st
 target_link_directories(att_st PRIVATE ${ASCEND_INSTALL_LIB_PATH})
 target_include_directories(att_st PRIVATE
         ${TOP_DIR}
+        ${TOP_DIR}/../common
         ${TOP_DIR}/base
         ${TOP_DIR}/util
         ${TOP_DIR}/common_utils

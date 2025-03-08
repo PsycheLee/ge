@@ -342,7 +342,7 @@ Status ExtraInfoGenerator::WriteInputAttrParam(const std::map<uint32_t, std::str
 
 Status ExtraInfoGenerator::WriteCheckShapeFunc(const ArgsManager &args_manager, std::vector<std::string> &def_func) {
   auto axis_map = args_manager.GetAxisMap();
-  CodePrinter printer;
+  ge::CodePrinter printer;
   std::string var_name;
   std::string used_codes;
   std::set<uint32_t> used_input_indexes = GetUsedInputIndexes(axis_map);
@@ -383,7 +383,7 @@ Status ExtraInfoGenerator::WriteCheckShapeFunc(const ArgsManager &args_manager, 
 
 Status ExtraInfoGenerator::WriteCheckCoverFunc(const ArgsManager &args_manager, std::vector<std::string> &def_func) {
   auto axis_map = args_manager.GetAxisContinousMap();
-  CodePrinter printer;
+  ge::CodePrinter printer;
   std::string impl_func;
   std::string invoke_code;
   std::string func_code;
@@ -419,7 +419,7 @@ Status ExtraInfoGenerator::WriteCheckCoverFunc(const ArgsManager &args_manager, 
 }
 
 Status ExtraInfoGenerator::GenCheckFunc(const ArgsManager &args_manager, std::string &impl_code) {
-  CodePrinter printer;
+  ge::CodePrinter printer;
   printer.AddLine("  bool CheckIsCapable(" + config_.tiling_data_type_name +
                        " &tiling_data) {");
   if (config_.do_input_args_proc) {
@@ -440,7 +440,7 @@ Status ExtraInfoGenerator::GenCheckFunc(const ArgsManager &args_manager, std::st
 
 Status ExtraInfoGenerator::WriteAssignAttAndOutputSize(const ModelInfo &model_info, std::string &impl_code) {
   std::string add_log = "\n";
-  CodePrinter printer;
+  ge::CodePrinter printer;
   // 获取输入数据有效值
   const uint32_t tiling_id = model_info.tiling_case_id;
   auto optional_atts = model_info.graph_input_infos.optional_atts;
@@ -483,7 +483,7 @@ Status ExtraInfoGenerator::WriteAssignAttAndOutputSize(const ModelInfo &model_in
 std::string ExtraInfoGenerator::WriteCoreParamData(const ModelInfo &model_info,
                                                    const TilingDataGenType tiling_data_gen_type,
                                                    std::set<std::string> &tiling_data_vars) {
-  CodePrinter printer;
+  ge::CodePrinter printer;
   const auto &tiling_datas =
       tiling_data_generator_.GetTilingDataWithAnnotation(model_info.tiling_case_id, tiling_data_gen_type);
   for (const auto &tiling_data_name : tiling_datas) {
@@ -557,7 +557,7 @@ const ModelInfo *ExtraInfoGenerator::GetModelInfo(const uint32_t tiling_key) con
 }
 Status ExtraInfoGenerator::GenCtxCheck(const ArgsManager &args_manager, std::vector<std::string> &impl_codes) {
   if (config_.with_tiling_ctx) {
-    CodePrinter printer;
+    ge::CodePrinter printer;
     ATT_CHK_STATUS_RET(WriteCheckShapeFunc(args_manager, impl_codes), "Gen check shape failed.");
     ATT_CHK_STATUS_RET(WriteCheckCoverFunc(args_manager, impl_codes), "Gen check cover failed.");
   }
@@ -566,7 +566,7 @@ Status ExtraInfoGenerator::GenCtxCheck(const ArgsManager &args_manager, std::vec
 
 Status ExtraInfoGenerator::GenGetShapeAttr(const ArgsManager &args_manager, std::vector<std::string> &impl_codes) {
   auto axis_map = args_manager.GetAxisMap();
-  CodePrinter printer;
+  ge::CodePrinter printer;
   std::string used_code;
   std::vector<std::string> cover_codes;
   std::set<uint32_t> used_input_indexes = GetUsedInputIndexes(axis_map, true);

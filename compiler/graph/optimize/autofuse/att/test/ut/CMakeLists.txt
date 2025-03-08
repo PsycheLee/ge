@@ -44,6 +44,7 @@ target_link_directories(att_ut PRIVATE ${ASCEND_INSTALL_LIB_PATH})
 
 target_include_directories(att_ut PRIVATE
         ${TOP_DIR}
+        ${TOP_DIR}/../common
         ${TOP_DIR}/base
         ${TOP_DIR}/util
         ${TOP_DIR}/common_utils

@@ -36,7 +36,7 @@ TEST_F(TilingDataGenUtilsUnitTest, NeedWrittenTilingDataFalse) {
 }
 
 TEST_F(TilingDataGenUtilsUnitTest, WriteTilingDataElementTrue) {
-  CodePrinter printer;
+  ge::CodePrinter printer;
   std::set<std::string> tiling_data_vars;
   std::set<std::string> var_names;
   var_names.insert("new_var");

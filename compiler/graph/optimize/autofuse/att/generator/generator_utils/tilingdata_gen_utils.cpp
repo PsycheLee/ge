@@ -16,12 +16,12 @@
 #include "generator_utils/tilingdata_gen_utils.h"
 
 namespace att {
-void TilingDataGenUtils::AddElementDefinition(CodePrinter &printer, const std::string &type_name,
+void TilingDataGenUtils::AddElementDefinition(ge::CodePrinter &printer, const std::string &type_name,
   const std::string &var_name) {
   printer.AddLine(("    TILING_DATA_FIELD_DEF(" + type_name + ", ") + var_name + ")");
 }
 
-void TilingDataGenUtils::AddStructElementDefinition(CodePrinter &printer, const std::string &type_name,
+void TilingDataGenUtils::AddStructElementDefinition(ge::CodePrinter &printer, const std::string &type_name,
   const std::string &var_name) {
   printer.AddLine(("    TILING_DATA_FIELD_DEF_STRUCT(" + type_name + ", ") + var_name + ")");
 }
@@ -30,7 +30,7 @@ void TilingDataGenUtils::AddStructElementDefinition(CodePrinter &printer, const 
 std::string TilingDataGenUtils::WriteTilingDataElement(std::set<std::string> &tiling_data_vars,
   const std::map<std::string, std::pair<std::string, std::string>> &var_names)
 {
-  CodePrinter printer;
+  ge::CodePrinter printer;
   for (const auto &var_name : var_names) {
     const auto iter = tiling_data_vars.find(var_name.second.second);
     if (iter == tiling_data_vars.end()) {

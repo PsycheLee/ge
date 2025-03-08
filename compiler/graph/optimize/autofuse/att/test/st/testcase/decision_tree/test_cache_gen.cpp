@@ -17,7 +17,7 @@
 #include <fstream>
 #include "decision_tree/cache_gen/cache_gen.h"
 #include "decision_tree/cache_gen/bit_mask_encoder.h"
-#include "code_printer.h"
+#include "../common/code_printer.h"
 
 namespace att {
 namespace {
@@ -106,7 +106,7 @@ int32_t main() {
   std::cout << std::endl;
   return 0;
 })";
-  CodePrinter code_printer;
+  ge::CodePrinter code_printer;
   CacheGen cache_gen(short_inputs, short_outputs);
   auto got_code = cache_gen.GenCode();
   EXPECT_TRUE(!got_code.empty());
@@ -143,7 +143,7 @@ int32_t main() {
   std::cout << std::endl;
   return 0;
 })";
-  CodePrinter code_printer;
+  ge::CodePrinter code_printer;
   CacheGen cache_gen(short_inputs, short_outputs);
   auto got_code = cache_gen.GenCode();
   EXPECT_TRUE(!got_code.empty());

@@ -207,7 +207,7 @@ void DecisionTreeGenerator::DumpShapes() {
     }
   }
   ss << "}};\n";
-  CodePrinter printer;
+  ge::CodePrinter printer;
   printer.AddLine(ss.str());
   printer.SaveToFile(tiling_func_path_ + input_shapes_file);
 }

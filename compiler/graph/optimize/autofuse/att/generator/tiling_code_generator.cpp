@@ -33,7 +33,7 @@ Status TilingCodeGenerator::GenTilingCode(const std::string &op_type, const Tili
     ATTLOGE(FAILED, "Gen tiling impl code failed.");
     return FAILED;
   }
-  CodePrinter tiling_dumper;
+  ge::CodePrinter tiling_dumper;
   if (config.gen_tiling_data) {
     if (tiling_res.find(config.tiling_data_type_name) == tiling_res.end()) {
       ATTLOGE(FAILED, "Generate tiling data [%s] failed.", config.tiling_data_type_name.c_str());

@@ -102,8 +102,8 @@ class TilingCodeGenImpl {
   // 生成sche group的tiling函数
   virtual Status GenGetTilingForAll();
 
-  CodePrinter tiling_data_;
-  CodePrinter tiling_func_;
+  ge::CodePrinter tiling_data_;
+  ge::CodePrinter tiling_func_;
   std::string op_name_;
   TilingCodeGenConfig config_;
   ExtraInfoConfig extra_info_config_;

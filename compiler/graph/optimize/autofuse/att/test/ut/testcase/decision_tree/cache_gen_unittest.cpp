@@ -17,7 +17,7 @@
 #include <fstream>
 #include "decision_tree/cache_gen/cache_gen.h"
 #include "decision_tree/cache_gen/bit_mask_encoder.h"
-#include "code_printer.h"
+#include "../common/code_printer.h"
 
 namespace att {
 class CacheGenUnittest : public ::testing::Test {
@@ -71,7 +71,7 @@ TEST_F(CacheGenUnittest, case1_bit_encoder_success) {
 }
 
 TEST_F(CacheGenUnittest, case1_gen_cache_success) {
-  CodePrinter code_printer;
+  ge::CodePrinter code_printer;
   CacheGen cache_gen(short_inputs, short_outputs);
   auto got_code = cache_gen.GenCode();
   EXPECT_TRUE(!got_code.empty());
@@ -83,7 +83,7 @@ TEST_F(CacheGenUnittest, case1_gen_cache_success) {
 }
 
 TEST_F(CacheGenUnittest, case2_gen_cache_success) {
-  CodePrinter code_printer;
+  ge::CodePrinter code_printer;
   CacheGen cache_gen(short_inputs, short_outputs);
   auto got_code = cache_gen.GenCode();
   EXPECT_TRUE(!got_code.empty());
