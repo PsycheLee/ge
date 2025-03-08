@@ -89,6 +89,7 @@ Status ConvConcatFusionPass::DoFusion(ge::ComputeGraph &graph, ge::NodePtr &node
 
   // set the stride attribute of StrideWrite and StrideRead
   for (ge::OpDescPtr stride_write_op_desc_ptr : stride_write_op_desc_ptr_vec) {
+    FE_CHECK_NOTNULL(node_ptr->GetOpDesc()->MutableOutputDesc(0));
     (void)ge::AttrUtils::SetInt(stride_write_op_desc_ptr, STRIDE_ATTR_STRIDE,
                                 node_ptr->GetOpDesc()->MutableOutputDesc(0)->MutableShape().GetDims()[1]);
   }
@@ -258,10 +259,12 @@ Status ConvConcatFusionPass::InsertStrideWrite(ge::ComputeGraph &graph, const ge
   // set the stride attribute of StrideWrite and StrideRead
   int64_t stride = 0;
   for (ge::OpDescPtr &stride_write_op_desc_ptr : stride_write_op_desc_ptr_vec) {
+    FE_CHECK_NOTNULL(node_ptr->GetOpDesc()->MutableOutputDesc(0));
     if (node_ptr->GetOpDesc()->MutableOutputDesc(0)->MutableShape().GetDims().size() < DIM_SIZE) {
       REPORT_FE_ERROR("[GraphOpt][ConvConcatFus][InsStrdWrt] ConcatD output dim less than 2.");
       return FAILED;
     }
+    FE_CHECK_NOTNULL(node_ptr->GetOpDesc()->MutableOutputDesc(0));
     stride = node_ptr->GetOpDesc()->MutableOutputDesc(0)->MutableShape().GetDims()[1];
     (void)ge::AttrUtils::SetInt(stride_write_op_desc_ptr, STRIDE_ATTR_STRIDE, stride);
   }
@@ -314,6 +317,7 @@ Status ConvConcatFusionPass::DoQuantFusionByNode(ge::ComputeGraph &graph, ge::No
     if (pre_node->GetType() != STRIDEDWRITE) {
       ret = InsertNode(in_anchor->GetPeerOutAnchor(), in_anchor, new_quant_node, quant_data_type);
     } else {
+      FE_CHECK_NOTNULL(pre_node->GetInDataAnchor(0));
       ret = InsertNode(pre_node->GetInDataAnchor(0)->GetPeerOutAnchor(), pre_node->GetInDataAnchor(0),
                        new_quant_node, quant_data_type);
     }
@@ -351,7 +355,7 @@ Status ConvConcatFusionPass::DoQuantFusionByNode(ge::ComputeGraph &graph, ge::No
   return SUCCESS;
 }
 
-Status ConvConcatFusionPass::DoQuantFusion(ge::ComputeGraph &graph, ge::NodePtr concat_node, bool &has_pooling) {
+Status ConvConcatFusionPass::DoQuantFusion(ge::ComputeGraph &graph, ge::NodePtr concat_node, const bool &has_pooling) {
   if (concat_optimize_checker.IsDimCAlignedWithQuant(concat_node) && !has_pooling) {
     for (size_t i = 0; i < concat_node->GetAllOutDataAnchors().size(); i++) {
       // match and check quant

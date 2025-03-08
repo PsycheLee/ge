@@ -25,7 +25,7 @@
 namespace ffts {
 namespace{
 void PrintCtxPathContent(uint32_t type, FftsPlusContextPath &ctx_path) {
-  FFTS_LOGD("Ctx_path content: ctx_id:%u, type:%u, pre_cnt:%u, policy_pri:%d, max_pre_index:%d,"
+  FFTS_LOGD("Ctx_path content: ctx_id:%u, type:%u, pre_cnt:%u, policy_pri:%hu, max_pre_index:%d,"
             "pre_list size:%zu, cmo_list size:%zu, label_list size:%zu, succ_list size:%zu",
             ctx_path.ctx_id, type, ctx_path.pre_cnt, ctx_path.policy_pri, ctx_path.max_pre_index,
             ctx_path.pre_list.size(), ctx_path.cmo_list.size(), ctx_path.label_list.size(), ctx_path.succ_list.size());

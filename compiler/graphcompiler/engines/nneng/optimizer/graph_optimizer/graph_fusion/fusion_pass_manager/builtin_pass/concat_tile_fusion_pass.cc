@@ -105,7 +105,7 @@ Status ConcatTileFusionPass::GetShapeLimited(const ge::DataType &data_type) {
   }
   FE_MUL_OVERFLOW(val_size, val_core, shape_limited_);
   shape_limited_ /= data_type_size;
-  FE_LOGD("Current soc has vecor_core_num is [%s], vector_calculate_size is [%s], shape_limited_size is [%lld]",
+  FE_LOGD("Current soc has vecor_core_num is [%s], vector_calculate_size is [%s], shape_limited_size is [%lu]",
           val_core_str.c_str(), val_size_str.c_str(), shape_limited_);
   return SUCCESS;
 }
@@ -152,7 +152,7 @@ bool ConcatTileFusionPass::CheckTileBroadcastDimsAndInputShape(const std::vector
              return false);
     acc *= input;
   }
-  FE_LOGD("Tile node's input element is [%lld]", acc);
+  FE_LOGD("Tile node's input element is [%lu]", acc);
   return acc <= shape_limited_;
 }
 
@@ -249,6 +249,7 @@ void ConcatTileFusionPass::SortContinuityTileNodes(std::vector<ge::NodePtr> &til
                                                    std::vector<std::vector<ge::NodePtr>> &sorted_nodes) const {
   std::vector<std::pair<int32_t, ge::NodePtr>> tmp_nodes;
   for (auto tile_node : tile_nodes) {
+    FE_CHECK(tile_node->GetOutDataAnchor(0) == nullptr, REPORT_FE_ERROR("tile_node->GetOutDataAnchor(0) is nullptr."), return);
     auto peer_in_anchors = tile_node->GetOutDataAnchor(0)->GetPeerInDataAnchors();
     if (peer_in_anchors.size() > 1) {
       FE_LOGW("Node[%s, %s] with multi outputs.", tile_node->GetNamePtr(), tile_node->GetTypePtr());
@@ -347,6 +348,7 @@ Status ConcatTileFusionPass::UpdateConcatTileTensor(ge::OpDescPtr &new_concat_op
   new_concat_op_desc->AddOutputDesc(tile_input_output_tensor);
   // concat anchor_in
   ge::GeTensorDescPtr tile_output_tensor = tile_node->GetOpDesc()->MutableOutputDesc(0);
+  FE_CHECK(tile_output_tensor == nullptr, REPORT_FE_ERROR("tile_output_tensor is nullptr."), return FAILED);
   std::vector<int64_t> tile_shape = tile_output_tensor->GetShape().GetDims();
   std::vector<int64_t> tile_ori_shape = tile_output_tensor->GetOriginShape().GetDims();
   tile_shape[concat_dim_] = concat_shape;
@@ -472,6 +474,7 @@ Status ConcatTileFusionPass::DoTileFusion(const ge::NodePtr &concat_node,
   for (auto sorted_tile_node :sorted_nodes) {
     std::vector<ge::NodePtr> tile_inputs;
     ge::NodePtr tile_node = sorted_tile_node[0];
+    FE_CHECK(tile_node->GetOutDataAnchor(0) == nullptr, REPORT_FE_ERROR("tile_node->GetOutDataAnchor(0) is nullptr."), return FAILED);
     auto peer_in_anchors = tile_node->GetOutDataAnchor(0)->GetPeerInDataAnchors();
     int32_t indx = peer_in_anchors.at(0)->GetIdx();
 
@@ -512,6 +515,7 @@ Status ConcatTileFusionPass::AddConcatDim(const ge::OpDescPtr &replace_concat_no
   } else {
     FE_LOGD("Concat node not find concat dim attr, replace concat node need to include constant node");
     auto constant_output_tensor = concat_dim_input_node_->GetOpDesc()->MutableOutputDesc(0);
+    FE_CHECK(constant_output_tensor == nullptr, REPORT_FE_ERROR("constant_output_tensor is nullptr."), return FAILED);
     FE_CHECK(replace_concat_node->AddInputDesc("concat_dim", *constant_output_tensor) == ge::GRAPH_FAILED,
              REPORT_FE_ERROR("Node[%s,%s] add concat_dim node Failed", replace_concat_node->GetNamePtr(),
                               replace_concat_node->GetTypePtr()), return FAILED);
@@ -589,8 +593,10 @@ Status ConcatTileFusionPass::ReplaceConcatNodeAddOutputs(
     std::vector<ge::InDataAnchorPtr> &concat_node_peer_input_anchors) const {
   FE_LOGD("Replace concat_node add output");
   auto data_output_anchor = concat_node->GetOutDataAnchor(0);
+  FE_CHECK(data_output_anchor == nullptr, REPORT_FE_ERROR("data_output_anchor is nullptr."), return FAILED);
   auto concat_peer_in_anchors = data_output_anchor->GetPeerInDataAnchors();
   auto concat_output_tensor = concat_node->GetOpDesc()->MutableOutputDesc(0);
+  FE_CHECK(concat_output_tensor == nullptr, REPORT_FE_ERROR("concat_output_tensor is nullptr."), return FAILED);
   replace_concat_node->AddOutputDesc(*concat_output_tensor);
   for (auto concat_peer_in_anchor : concat_peer_in_anchors) {
     if (concat_peer_in_anchor == nullptr) {
@@ -695,6 +701,7 @@ Status ConcatTileFusionPass::ParseConcatNode(const ge::NodePtr &concat_node) {
   FE_CHECK(UnknownShapeUtils::IsUnknownShapeOp(*concat_node->GetOpDesc()),
            FE_LOGW("Not Support dynamic"), return NOT_CHANGED);
   ge::GeTensorDescPtr concat_output_tensor = concat_node->GetOpDesc()->MutableOutputDesc(0);
+  FE_CHECK(concat_output_tensor == nullptr, REPORT_FE_ERROR("concat_output_tensor is nullptr."), return NOT_CHANGED);
   ge::DataType concat_data_type = concat_output_tensor->GetDataType();
   FE_CHECK(GetShapeLimited(concat_data_type) != SUCCESS, FE_LOGW("Can't get shape_limited"), return NOT_CHANGED);
   if (concat_node->GetType() == CONCAT || concat_node->GetType() == CONCATV2) {
@@ -709,6 +716,8 @@ Status ConcatTileFusionPass::ParseConcatNode(const ge::NodePtr &concat_node) {
     FE_LOGD("Concat node's concat dim is [%d]", concat_dim_);
   } else {
     ge::AttrUtils::GetInt(concat_node->GetOpDesc(), "concat_dim", concat_dim_);
+    FE_CHECK(concat_node->GetOpDesc()->MutableOutputDesc(0) == nullptr, REPORT_FE_ERROR("concat_node->GetOpDesc()->MutableOutputDesc(0) is nullptr."),
+           return NOT_CHANGED);
     int32_t shape_len =static_cast<int32_t>(concat_node->GetOpDesc()->MutableOutputDesc(0)->GetShape().GetDimNum());
     concat_dim_  = concat_dim_ < 0 ? shape_len + concat_dim_ : concat_dim_;
     FE_CHECK(concat_dim_ < 0, FE_LOGW("Concat attr concat_dim is invalid"), return NOT_CHANGED);
@@ -781,7 +790,7 @@ Status ConcatTileFusionPass::DoFusion(ge::NodePtr &concat_node, ge::ComputeGraph
 Status ConcatTileFusionPass::Fusion(ge::ComputeGraph &graph, Mapping &mapping, 
                                     vector<ge::NodePtr> &fusion_nodes) {
   (void)fusion_nodes;
-  FE_LOGD("Strat to ConcatTileFusionPass");
+  FE_LOGD("Start to ConcatTileFusionPass");
   ge::NodePtr concat_node = GetNodeFromMapping(kPatternConcat, mapping);
   FE_CHECK(concat_node == nullptr, FE_LOGW("[GraphOpt][ConcatTileFusion] Concat node is nullptr."),
            return NOT_CHANGED);

@@ -69,15 +69,18 @@ Status SplitConvFusionPass::DoFusion(ge::ComputeGraph &graph, ge::NodePtr &split
   }
 
   for (size_t i = 0; i < split_node->GetAllOutDataAnchors().size(); ++i) {
+    FE_CHECK_NOTNULL(split_node->GetOutDataAnchor(i));
     auto split_peer_in_anchors = split_node->GetOutDataAnchor(i)->GetPeerInDataAnchors();
     for (size_t j = 0; j < split_peer_in_anchors.size(); ++j) {
       ge::NodePtr strided_read_node = split_peer_in_anchors.at(j)->GetOwnerNode();
+      FE_CHECK_NOTNULL(split_node->GetOpDesc()->MutableInputDesc(0));
       if (strided_read_node->GetOpDesc()->GetType() == STRIDEDREAD &&
           split_node->GetOpDesc()->MutableInputDesc(0)->MutableShape().GetDimNum() < TWO_DIM_NUM) {
           REPORT_FE_ERROR("[GraphOpt][SplitConvFus][DoFus] split %s's input dim number is less than 2.",
                           split_node->GetName().c_str());
           return FAILED;
       }
+      FE_CHECK_NOTNULL(split_node->GetOpDesc()->MutableInputDesc(0));
       auto split_input_shape = split_node->GetOpDesc()->MutableInputDesc(0)->MutableShape();
       (void)ge::AttrUtils::SetInt(strided_read_node->GetOpDesc(), STRIDE_ATTR_STRIDE, split_input_shape.GetDim(1));
     }
@@ -127,6 +130,7 @@ Status SplitConvFusionPass::FusionSplit(ge::ComputeGraph &graph, ge::NodePtr &sp
   for (size_t i = 0; i < split_node->GetAllOutDataAnchors().size(); ++i) {
     auto data_type = split_node->GetOpDesc()->GetOutputDesc(i).GetOriginDataType();
     ge::NodePtr strided_read_node = nullptr;
+    FE_CHECK_NOTNULL(split_node->GetOutDataAnchor(i));
     auto split_out_peer_anchors = split_node->GetOutDataAnchor(i)->GetPeerInDataAnchors();
     for (size_t j = 0; j < split_out_peer_anchors.size(); ++j) {
       ge::NodePtr conv2d_node = split_out_peer_anchors.at(j)->GetOwnerNode();
@@ -149,6 +153,7 @@ Status SplitConvFusionPass::FusionSplit(ge::ComputeGraph &graph, ge::NodePtr &sp
     }
     JudgeOp(strided_read_node);
   }
+  FE_CHECK_NOTNULL(split_node->GetOpDesc()->GetInputDescPtr(0));
   auto in_data_type = split_node->GetOpDesc()->GetInputDescPtr(0)->GetOriginDataType();
   if (GetNC1HWC0Shape(split_node->GetOpDesc()->MutableInputDesc(0), in_data_type) != SUCCESS) {
     REPORT_FE_ERROR("[GraphOpt][SplitConvFus][FusSplit] Get shape of NC1HWC0 failed.");

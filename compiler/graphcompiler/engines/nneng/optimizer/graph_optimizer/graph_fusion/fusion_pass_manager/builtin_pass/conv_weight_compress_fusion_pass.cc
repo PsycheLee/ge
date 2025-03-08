@@ -76,6 +76,9 @@ Status RelinkControlEdges(ge::NodePtr conv_node, ge::NodePtr conv_compress_node)
 }
 
 Status RelinkDataEdgesOfMergeNode(ge::NodePtr conv_node, ge::NodePtr conv_compress_node, ge::NodePtr merge_node) {
+  FE_CHECK(conv_node->GetOutDataAnchor(0) == nullptr,
+           REPORT_FE_ERROR("conv_node->GetOutDataAnchor(0) is nullptr."),
+           return FAILED);
   auto conv_out_peer_data_anchors = conv_node->GetOutDataAnchor(0)->GetPeerInDataAnchors();
   conv_node->GetOutDataAnchor(0)->UnlinkAll();
 
@@ -240,6 +243,9 @@ Status ConvWeightCompressFusionPass::RelinkNodeEdges(ge::NodePtr conv_node, ge::
                                                      ge::NodePtr host_node, ge::NodePtr switch_node,
                                                      ge::NodePtr merge_node) const {
   // unlink the edge of conv's weight input
+  FE_CHECK(conv_node->GetInDataAnchor(1) == nullptr,
+           REPORT_FE_ERROR("conv_node->GetInDataAnchor(1) is nullptr."),
+           return FAILED);
   ge::OutDataAnchorPtr conv_weight_output_anchor = conv_node->GetInDataAnchor(1)->GetPeerOutAnchor();
   if (ge::GraphUtils::RemoveEdge(conv_weight_output_anchor, conv_node->GetInDataAnchor(1)) != ge::GRAPH_SUCCESS) {
     REPORT_FE_ERROR("[GraphOpt][ConvWgtCmpsFus][RelkNdEdge] Fail to remove edge of conv node[%s]'s 1st input anchor.",

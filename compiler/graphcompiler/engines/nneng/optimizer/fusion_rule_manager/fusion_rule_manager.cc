@@ -50,6 +50,9 @@ void CheckDtypeNotExpected(vector<GraphMatchResult> &match_results) {
       auto num_outputs = node.second->GetOpDesc()->GetAllOutputsDescSize();
       for (size_t index = 0; index < num_intputs; ++index) {
         auto input_tensor_desc = node.second->GetOpDesc()->MutableInputDesc(index);
+        if (input_tensor_desc == nullptr) {
+          REPORT_FE_ERROR("input_tensor_desc is nullptr.");
+          return;}
         auto dtype = input_tensor_desc->GetDataType();
         if (dtype == ge::DT_INT64 || dtype == ge::DT_UINT64) {
           matched_graph.valid_flag = false;

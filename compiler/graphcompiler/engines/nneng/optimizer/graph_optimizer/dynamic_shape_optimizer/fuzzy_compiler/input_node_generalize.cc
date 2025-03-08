@@ -25,7 +25,8 @@ InputNodeGeneralize::InputNodeGeneralize(const std::unordered_set<ge::NodePtr> &
       fusion_attr_mgr_(fusion_attr_mgr) {}
 
 InputNodeGeneralize::InputNodeGeneralize(const OpStoreAdapterPtr &op_store_adapter)
-    : op_store_adapter_(op_store_adapter) {}
+    : graph_type_{false, false},
+      op_store_adapter_(op_store_adapter) {}
 
 InputNodeGeneralize::~InputNodeGeneralize() {}
 

@@ -36,7 +36,7 @@ bool BroadcastProcessNz::CheckPartNonScalarInputs(const FormatProccessInputArg &
       return false;
     }
   } else {
-    FE_LOGD("The dim_num of the input_shape=[%s] is < %d.", GetShapeDims(input_shape).c_str(),
+    FE_LOGD("The dim_num of the input_shape=[%s] is < %u.", GetShapeDims(input_shape).c_str(),
             MINIMUM_NZ_SHAPE_DIM_NUM);
     return false;
   }
@@ -48,7 +48,7 @@ bool BroadcastProcessNz::CheckAllNonScalarInputs(const FormatProccessArgs &args)
   // each shape should be >=2
   for (size_t i = 0; i < input_shapes.size(); i++) {
     if (!CheckOriginShapeDimNum(input_shapes[i], MINIMUM_NZ_SHAPE_DIM_NUM)) {
-      FE_LOGD("The dim_num of the input_shape[%zu] value[%s] is < %d.", i, GetShapeDims(input_shapes[i]).c_str(),
+      FE_LOGD("The dim_num of the input_shape[%zu] value[%s] is < %u.", i, GetShapeDims(input_shapes[i]).c_str(),
               MINIMUM_NZ_SHAPE_DIM_NUM);
       return false;
     }

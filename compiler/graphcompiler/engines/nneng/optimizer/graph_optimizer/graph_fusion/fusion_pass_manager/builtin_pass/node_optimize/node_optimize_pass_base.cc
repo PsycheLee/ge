@@ -185,6 +185,7 @@ void NodeOptimizePassBase::SetGeAttrForSplit(const ge::OpDescPtr &split_op_desc_
 
 Status NodeOptimizePassBase::GetNC1HWC0Shape(ge::GeTensorDescPtr tensor_desc,
                                              const ge::DataType &quant_data_type) const {
+  FE_CHECK_NOTNULL(tensor_desc);
   ge::Format origin_format = tensor_desc->GetOriginFormat();
   ge::GeShape origin_shape = tensor_desc->GetOriginShape();
   vector<int64_t> old_dim_vec = origin_shape.GetDims();
@@ -220,6 +221,7 @@ bool NodeOptimizePassBase::is_single_out_and_ref(const ge::NodePtr &node_ptr) co
 
   if (all_out_data_anchors.size() == 1) {
     ge::OutDataAnchorPtr out_data_anchor = node_ptr->GetOutDataAnchor(0);
+    FE_CHECK_NOTNULL(out_data_anchor);
     FE_LOGD("Node[%s]: out_data_anchor->GetPeerInDataAnchors().size=[%zu].",
             node_ptr->GetName().c_str(),
             out_data_anchor->GetPeerInDataAnchors().size());

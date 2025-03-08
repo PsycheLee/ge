@@ -1045,6 +1045,7 @@ void GraphMatcher::DumpMatchedOuterOutputs(const GraphMatchResult &result) const
 
           if (graph_anchor->IsTypeOf<ge::DataAnchor>()) {
             auto data_anchor = ge::Anchor::DynamicAnchorCast<ge::DataAnchor>(graph_anchor);
+            FE_CHECK(data_anchor == nullptr, REPORT_FE_ERROR("data_anchor is nullptr."), return);
             oss << graph_node->GetName() << ":" << data_anchor->GetIdx() << ", ";
           } else {
             oss << graph_node->GetName() << ":-1(ctrl), ";

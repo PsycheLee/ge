@@ -21,6 +21,7 @@ const std::map<std::string, CoreTypeIndex> kCoreTypeReflection{
     {"AIC", CoreTypeIndex::kAiCore}, {"AIV", CoreTypeIndex::kVectorCore}, {"MIX_AIC", CoreTypeIndex::kMixAic},
     {"MIX_AIV", CoreTypeIndex::kMixAiv}, {"MIX_AICORE", CoreTypeIndex::kMixAiCore},
     {"MIX_VECTOR_CORE", CoreTypeIndex::kMixAiVector}};
+const std::string kMixIsAiv = "_mix_is_aiv";
 }  // namespace
 ValueHolderPtr GetCoreType(const ge::NodePtr &node, LoweringGlobalData *global_data) {
   GE_ASSERT_NOTNULL(global_data);
@@ -28,18 +29,25 @@ ValueHolderPtr GetCoreType(const ge::NodePtr &node, LoweringGlobalData *global_d
   GE_ASSERT_NOTNULL(op_desc);
   std::string core_type = kDefaultCoreType;
   if (ge::AttrUtils::GetStr(op_desc, ge::ATTR_NAME_CUBE_VECTOR_CORE_TYPE, core_type)) {
-    GELOGD("Get attr: %s of node: %s is %s.", ge::ATTR_NAME_CUBE_VECTOR_CORE_TYPE.c_str(), op_desc->GetNamePtr(),
-           core_type.c_str());
+    GELOGD("Get attr: %s of op[%s, %s] is %s", ge::ATTR_NAME_CUBE_VECTOR_CORE_TYPE.c_str(), op_desc->GetNamePtr(),
+    op_desc->GetTypePtr(), core_type.c_str());
   }
 
   CoreTypeIndex core_type_index = CoreTypeIndex::kAiCore;
   const auto iter = kCoreTypeReflection.find(core_type);
   if (iter != kCoreTypeReflection.end()) {
     core_type_index = iter->second;
+  } else {
+    bool mix_is_aiv = false;
+    (void)ge::AttrUtils::GetBool(op_desc, kMixIsAiv, mix_is_aiv);
+    if (mix_is_aiv) {
+      core_type_index = CoreTypeIndex::kMixAiv;
+      GELOGI("Lowering node MIX_AIV");
+    }
   }
 
   const auto core_type_key = "CoreType_" + core_type;
-  GELOGD("core type key: %s.", core_type_key.c_str());
+  GELOGD("Op[%s, %s] core type key: %s", op_desc->GetNamePtr(), op_desc->GetTypePtr(), core_type_key.c_str());
   auto builder = [&core_type_index]() -> std::vector<bg::ValueHolderPtr> {
     return bg::FrameSelector::OnInitRoot([&core_type_index]() -> std::vector<bg::ValueHolderPtr> {
       auto core_type_holder = bg::ValueHolder::CreateConst(&core_type_index, sizeof(CoreTypeIndex));

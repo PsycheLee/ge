@@ -92,6 +92,7 @@ bool GetAddTensorFlag(const ge::OpDesc &op_desc, const vector<uint32_t> &specifi
   bool res = false;
   if (!specific_input_index_vec.empty()) {
     auto input_desc = op_desc.GetInputDescPtr(specific_input_index_vec.at(0));
+    if (input_desc == nullptr) { return false; }
     auto primary_format = ge::GetPrimaryFormat(input_desc->GetFormat());
     res = primary_format != ge::FORMAT_RESERVED && input_desc->GetDataType() != ge::DT_UNDEFINED
             && input_desc->GetDataType() < ge::DT_MAX;
@@ -1594,14 +1595,14 @@ bool TbeInfoAssembler::SetOutputRealIndexInplaceAttr(const vector<vector<int64_t
     for (size_t i = 0; i < output_it->second.second; i++) {
       output_real_idex.emplace_back(output_it->second.first + i);
     }
-    FE_LOGD("The output ir_index is[%lld], trans to real_index is [%s].",
+    FE_LOGD("The output ir_index is[%lu], trans to real_index is [%s].",
             output_ir_indx, StringUtils::IntegerVecToString(output_real_idex).c_str());
 
     std::vector<size_t> input_real_idex;
     for (size_t i = 0; i < input_it->second.second; i++) {
       input_real_idex.emplace_back(input_it->second.first + i);
     }
-    FE_LOGD("The input ir_index[%lld], trans to real_index is [%s].", 
+    FE_LOGD("The input ir_index[%lu], trans to real_index is [%s].", 
             input_ir_indx, StringUtils::IntegerVecToString(input_real_idex).c_str());
     TransIOIrIndxToRealIndex(output_real_idex, input_real_idex, real_output_inplace);
   }
@@ -1634,7 +1635,7 @@ void TbeInfoAssembler::SetInplaceAttr(const ge::OpDescPtr &op_desc, const IndexN
   FE_MAKE_SHARED((relation_map_ptr = std::make_shared<std::map<int32_t, int32_t>>()), return);
   for (const auto &out : output_map) {
     for (const auto &in : input_map) {
-      FE_LOGD("Node [%s, %s] SetInplaceAttr out:%s-%d, input:%s-%d", op_desc->GetName().c_str(),
+      FE_LOGD("Node [%s, %s] SetInplaceAttr out:%s-%u, input:%s-%u", op_desc->GetName().c_str(),
               op_desc->GetType().c_str(), out.second.c_str(), out.first, in.second.c_str(), in.first);
       if (out.second == in.second) {
         relation_map_ptr->emplace(std::make_pair(out.first, in.first));

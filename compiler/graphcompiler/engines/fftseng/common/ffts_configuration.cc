@@ -34,7 +34,23 @@ const std::string kNoFFTS = "no_ffts";
 
 Configuration::Configuration()
     : is_init_(false),
-      content_map_() {}
+      content_map_(),
+      hbm_ratio_(0),
+      inner_cmo_node_distance_threshold_(0),
+      inner_write_back_data_size_lower_threshold_(0),
+      inner_write_back_data_size_higher_threshold_(0),
+      inner_prefetch_data_size_lower_threshold_(0),
+      inner_prefetch_data_size_upper_threshold_(0),
+      outer_prefetch_data_size_lower_threshold_(0),
+      outer_prefetch_data_size_upper_threshold_(0),
+      prefetch_consumer_cnt_(0),
+      prefetch_ost_num_(0),
+      cmaint_ost_num_(0),
+      aic_prefetch_lower_(0),
+      aic_prefetch_upper_(0),
+      aiv_prefetch_lower_(0),
+      aiv_prefetch_upper_(0),
+      data_split_unit_(0) {}
 
 Configuration::~Configuration() {}
 

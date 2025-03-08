@@ -371,6 +371,7 @@ static Status UpdateNodeInputAxis(ge::NodePtr node, ffts::ThreadSliceMapPtr slic
 
 static Status UpdateNodeOutputAxis(ge::NodePtr node, ffts::ThreadSliceMapPtr slice_info_ptr)
 {
+  FFTS_CHECK(slice_info_ptr == nullptr, FFTS_LOGE("slice_info_ptr is nullptr."), return FAILED);
   if (slice_info_ptr->output_tensor_indexes.size() != slice_info_ptr->output_axis.size()) {
     FFTS_LOGE("[GraphOptimizer][UpdateNodeOutputAxis]Input cut tensor size not equal with cut axis.");
     return FAILED;
@@ -479,7 +480,7 @@ Status FFTSPlusGraphOptimizer::CreateFunctionOpSubGraph(ge::NodePtr &function_no
        the AddDataLink interface needs to be invoked to re-establish the
        connection. */
     builder.AddNode(node->GetOpDesc());
-    FFTS_LOGD("Begin re-establish connection of node[name:%s]. out data size is %d.",
+    FFTS_LOGD("Begin re-establish connection of node[name:%s]. out data size is %u.",
               node->GetName().c_str(), node->GetAllOutDataAnchorsSize());
     (void)graph_comm_ptr->EstablishConnection(node, node_name_set, builder);
   }

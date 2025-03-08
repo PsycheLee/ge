@@ -287,13 +287,13 @@ Status TbeTaskBuilderAdapter::DealKernelLaunchForL2Buffer(int32_t input_num, int
   Status ret = SaveTeCoreL2FlowDataForL2Buffer(input_num, output_num, cur_ptr, x, y, tel2ctrl, l2_args_size,
                                                workspace_num);
   if (ret == SUCCESS) {
-    FE_LOGD("Node[type=%s,name=%s]: L2 alloc infomation get success, core_dim=%d, args_size=%d, l2_args_size=%d.",
+    FE_LOGD("Node[type=%s,name=%s]: L2 alloc infomation get success, core_dim=%u, args_size=%u, l2_args_size=%u.",
             node_.GetTypePtr(), node_.GetNamePtr(), core_dim, args_size, l2_args_size);
 
     for (uint64_t idx = 0; idx < ((args_size) / sizeof(uint64_t)); ++idx) {
       uint64_t current_address =
           *(reinterpret_cast<uint64_t *>(reinterpret_cast<uintptr_t>(tmp_buf) + idx * sizeof(uint64_t)));
-      FE_LOGD("Node[type=%s,name=%s]: do distribute index[%ld], args=[%ld] is ddr address value.", node_.GetTypePtr(),
+      FE_LOGD("Node[type=%s,name=%s]: do distribute index[%lu], args=[%lu] is ddr address value.", node_.GetTypePtr(),
               node_.GetNamePtr(), idx, current_address);
     }
     uint32_t index_of_offset_base = 2;
@@ -301,12 +301,12 @@ Status TbeTaskBuilderAdapter::DealKernelLaunchForL2Buffer(int32_t input_num, int
       if (idx % index_of_offset_base == 0) {
         uint64_t current_address =
             *(reinterpret_cast<uint64_t *>(reinterpret_cast<uintptr_t>(tmp_buf) + args_size + idx * sizeof(int64_t)));
-        FE_LOGD("Node[type=%s,name=%s]: do distribute index[%ld], args=[%ld] is l2 index value.", node_.GetTypePtr(),
+        FE_LOGD("Node[type=%s,name=%s]: do distribute index[%lu], args=[%lu] is l2 index value.", node_.GetTypePtr(),
                 node_.GetNamePtr(), idx, current_address);
       } else {
         uint64_t current_address =
             *(reinterpret_cast<uint64_t *>(reinterpret_cast<uintptr_t>(tmp_buf) + args_size + idx * sizeof(uint64_t)));
-        FE_LOGD("Node[type=%s,name=%s]: do distribute index[%ld], args=[%lu] is l2 offset value.", node_.GetTypePtr(),
+        FE_LOGD("Node[type=%s,name=%s]: do distribute index[%lu], args=[%lu] is l2 offset value.", node_.GetTypePtr(),
                 node_.GetNamePtr(), idx, current_address);
       }
     }
@@ -346,12 +346,12 @@ Status TbeTaskBuilderAdapter::DealKernelLaunchForL2Fusion(int32_t input_num, int
                                                l2_args_size, workspace_num);
   string first_kernel_name;
   if (ret == SUCCESS) {
-    FE_LOGD("Node[type=%s,name=%s]: L2 alloc infomation get success, core_dim=%d, args_size=%d, l2_args_size=%d.",
+    FE_LOGD("Node[type=%s,name=%s]: L2 alloc infomation get success, core_dim=%u, args_size=%u, l2_args_size=%u.",
             op_type.c_str(), op_name.c_str(), core_dim, args_size, l2_args_size);
 
     for (uint64_t idx = 0; idx < ((args_size) / sizeof(uint64_t)); ++idx) {
       uint64_t address = *(reinterpret_cast<uint64_t *>(reinterpret_cast<uintptr_t>(tmp_buf) + idx * sizeof(uint64_t)));
-      FE_LOGD("Node[type=%s,name=%s]: do distribute index[%ld], args[%ld] is ddr address value.", op_type.c_str(),
+      FE_LOGD("Node[type=%s,name=%s]: do distribute index[%lu], args[%lu] is ddr address value.", op_type.c_str(),
               op_name.c_str(), idx, address);
     }
     uint32_t index_offset_base = 2;
@@ -359,12 +359,12 @@ Status TbeTaskBuilderAdapter::DealKernelLaunchForL2Fusion(int32_t input_num, int
       if (idx % index_offset_base == 0) {
         uint64_t address =
             *(reinterpret_cast<uint64_t *>(reinterpret_cast<uintptr_t>(tmp_buf) + args_size + idx * sizeof(int64_t)));
-        FE_LOGD("Node[type=%s,name=%s]: do distribute index[%ld], args=[%ld] is l2 index value.", op_type.c_str(),
+        FE_LOGD("Node[type=%s,name=%s]: do distribute index[%lu], args=[%lu] is l2 index value.", op_type.c_str(),
                 op_name.c_str(), idx, address);
       } else {
         uint64_t address =
             *(reinterpret_cast<uint64_t *>(reinterpret_cast<uintptr_t>(tmp_buf) + args_size + idx * sizeof(uint64_t)));
-        FE_LOGD("Node[type=%s,name=%s]: do distribute index[%ld], args=[%lu] is l2 offset value.", op_type.c_str(),
+        FE_LOGD("Node[type=%s,name=%s]: do distribute index[%lu], args=[%lu] is l2 offset value.", op_type.c_str(),
                 op_name.c_str(), idx, address);
       }
     }
@@ -652,7 +652,7 @@ Status TbeTaskBuilderAdapter::FeedInputAddrByAnchor(const ge::InDataAnchorPtr &a
   }
 
   int64_t input_offset = index_offset_info.input_offsets[index_offset_info.input_index];
-  FE_LOGD("Node[type=%s,name=%s]: input_index=%zu, input_offset=%lu.", op_type.c_str(), op_name.c_str(),
+  FE_LOGD("Node[type=%s,name=%s]: input_index=%zu, input_offset=%ld.", op_type.c_str(), op_name.c_str(),
           index_offset_info.input_index, input_offset);
   bool is_addr_var = (index_offset_info.input_index < index_offset_info.input_is_addr_var.size()) &&
                      (index_offset_info.input_is_addr_var[index_offset_info.input_index]);
@@ -879,7 +879,7 @@ Status TbeTaskBuilderAdapter::Run(domi::TaskDef &task_def) {
   if (task_def.type() == RT_MODEL_TASK_KERNEL) {
     domi::KernelDef *kernel_def = task_def.mutable_kernel();
     FE_CHECK_NOTNULL(kernel_def);
-    FE_LOGD("Node[%s, %s]:Task type[%d] append kernel", op_type.c_str(), op_name.c_str(), task_def.type());
+    FE_LOGD("Node[%s, %s]:Task type[%u] append kernel", op_type.c_str(), op_name.c_str(), task_def.type());
     for (auto &arg : kernel_args_info_) {
       domi::ArgsInfo *arg_info = kernel_def->add_args_info();
       *arg_info = arg;
@@ -887,7 +887,7 @@ Status TbeTaskBuilderAdapter::Run(domi::TaskDef &task_def) {
   } else {
     domi::KernelDefWithHandle *kernel_def_with_handle = task_def.mutable_kernel_with_handle();
     FE_CHECK_NOTNULL(kernel_def_with_handle);
-    FE_LOGD("Node[%s, %s]:Task type[%d] append kernel with handle", op_type.c_str(), op_name.c_str(), task_def.type());
+    FE_LOGD("Node[%s, %s]:Task type[%u] append kernel with handle", op_type.c_str(), op_name.c_str(), task_def.type());
     for (auto &arg : kernel_args_info_) {
       domi::ArgsInfo *arg_info = kernel_def_with_handle->add_args_info();
       *arg_info = arg;

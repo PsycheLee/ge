@@ -54,6 +54,7 @@ struct FakeArgsInfo {
   int32_t statrt_index;
   uint32_t arg_num;
 };
+
 void GlobalDataWithArgsInfo(const NodePtr &aicore_node, LoweringGlobalData &origin_global_data,
                                           std::vector<std::vector<FakeArgsInfo>> &args_infos) {
   LoweringGlobalData::NodeCompileResult aicore_node_compile_result;

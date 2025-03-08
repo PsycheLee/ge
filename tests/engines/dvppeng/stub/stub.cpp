@@ -9,8 +9,14 @@
 
 #include "stub.h"
 #include "runtime/stream.h"
+#include "mmpa/mmpa_api.h"
 
 using namespace ge;
+
+void ForceUsingMmpa()
+{
+    (void)mmSleep(1);
+}
 
 RunContext CreateContext()
 {

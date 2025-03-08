@@ -288,8 +288,8 @@ static ge::graphStatus CalcuArgsSizeInfo(const IoArgsInfo &io_args_info, const s
       args_size_info.in_outputs_size.emplace_back(0UL);
     } else {
       if (io_arg->folded_first) {
-        uint64_t in_val = (static_cast<uint64_t>(L0DumpType::kFoldedWithDesc) << kDumpTypeBitNum) | io_arg->arg_num;
-        GELOGD("Dynamic idx:%d with num %u, report val:%lx.", io_arg->start_index, io_arg->arg_num, in_val);
+        uint64_t in_val = (static_cast<uint64_t>(L0DumpType::kFoldedWithDesc) << kDumpTypeBitNum) | io_arg->dyn_desc.dyn_num;
+        GELOGD("Dynamic idx:%d with num %u, report val:%lx.", io_arg->start_index, io_arg->dyn_desc.dyn_num, in_val);
         args_size_info.in_outputs_size.emplace_back(in_val);
         ++args_size_info.size;
       }

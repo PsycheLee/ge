@@ -126,7 +126,7 @@ Status SubGraphUnion::InitClusters()
     cluster->is_unsupported = IsNodeUnSupportFFTS(node);
     clusters_.emplace_back(cluster);
     ++index;
-    FFTS_LOGD("=====InitClusters cache_size:%zu index:%zu node:%s.",
+    FFTS_LOGD("=====InitClusters cache_size:%ld index:%zu node:%s.",
               cache_size, index - 1, node->GetName().c_str());
   }
 

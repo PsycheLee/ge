@@ -235,6 +235,7 @@ void CacheManager::HandleCachePersist(ge::NodePtr &node) {
     FFTS_LOGD("Node %s do persist, id %s.", node->GetName().c_str(), fe::StringUtils::IntegerVecToString(ids).c_str());
     if (std::find(ids.begin(), ids.end(), thread_scope_id) != ids.end()) {
       auto tensor_desc = node->GetOpDesc()->MutableInputDesc(i);
+      FFTS_CHECK(tensor_desc == nullptr, FFTS_LOGW("tensor_desc is nullptr."), return);
       auto data_type = tensor_desc->GetDataType();
       int64_t tensor_data_size = tensor_desc->MutableShape().GetShapeSize() * ge::GetSizeByDataType(data_type);
       if (max_cache_size < tensor_data_size) {
@@ -298,7 +299,7 @@ static void SetPrefetchInThreadScope(const ge::OpDescPtr &op, const ge::NodePtr 
   bool is_first_slice_op = IsFirstSliceOp(op);
   if (backward_this && is_first_slice_op && IsForwardWardOp(peer_node->GetOpDesc())) {
     SetBitOne(i, prefetch_enable_bm);
-    FFTS_LOGD("prefetch bm for input %zu of node %s, peer %s is %ld.", i, op->GetName().c_str(),
+    FFTS_LOGD("prefetch bm for input %zu of node %s, peer %s is %lu.", i, op->GetName().c_str(),
               peer_node->GetName().c_str(), prefetch_enable_bm);
   } else {
     FFTS_LOGD("Do not do inner prefetch for node %s. backward flag = %d, first slice = %d.", op->GetName().c_str(),
@@ -380,7 +381,7 @@ static Status SetPrefetchBitmap(const ge::NodePtr &node) {
         curr_id != peer_id) {
       if (NeedOutterPrefetch(node, peer_node, data_size)) {
         SetBitOne(i, prefetch_enable_bm);
-        FFTS_LOGD("prefetch bm for input %zu of node %s, peer %s is %ld.",
+        FFTS_LOGD("prefetch bm for input %zu of node %s, peer %s is %lu.",
                   i, node_name.c_str(), peer_node->GetName().c_str(), prefetch_enable_bm);
       } else {
         FFTS_LOGD("node %s is not the first slice, do not need prefetch.", node_name.c_str());
@@ -512,6 +513,7 @@ static Status GetCmoTypeForPeerIns(const ge::NodePtr &node,
      * If the PhonyConcat is sub-graph boundary, we need writeback;
      * We assume there is no case where two PhonyConcat are directly
      * connected to each other. A-> PhonyConcat -> PhonyConcat */
+    FFTS_CHECK(node->GetOpDesc()->GetOutputDescPtr(i) == nullptr, FFTS_LOGE("node->GetOpDesc()->GetOutputDescPtr(i) is nullptr."), return NOT_CHANGED);
     auto shape_size = node->GetOpDesc()->GetOutputDescPtr(i)->GetShape().GetShapeSize();
     shape_size = (shape_size < 0) ? 0 : shape_size;
     size_t data_size = GetSizeInBytes(shape_size, node->GetOpDesc()->GetOutputDescPtr(i)->GetDataType());
@@ -580,7 +582,7 @@ static Status SetInvalidateAndWriteBack(const ge::NodePtr &node) {
 
     if (operation == CACHE_OPERATION::WRITE_BACK) {
       SetBitOne(i, write_back_bm);
-      FFTS_LOGD("Write back bm for output %zu of node %s is %ld.", i, node->GetName().c_str(), write_back_bm);
+      FFTS_LOGD("Write back bm for output %zu of node %s is %lu.", i, node->GetName().c_str(), write_back_bm);
     } else {
       bool able_to_skip_inner_wb = (slice_info_ptr != nullptr && !slice_info_ptr->same_atomic_clean_nodes.empty() &&
           i < deleted_output_index.size() && deleted_output_index[i] == kOutputDeleted);
@@ -592,13 +594,13 @@ static Status SetInvalidateAndWriteBack(const ge::NodePtr &node) {
 
       if (operation == CACHE_OPERATION::INNER_WRITE_BACK) {
         SetBitOne(i, inner_write_back_bm);
-        FFTS_LOGD("Do inner write back bm for output %zu of node %s is %ld.", i, node->GetName().c_str(),
+        FFTS_LOGD("Do inner write back bm for output %zu of node %s is %lu.", i, node->GetName().c_str(),
                   write_back_bm);
       } else {
         auto output_desc = node->GetOpDesc()->MutableOutputDesc(i);
         FFTS_CHECK_NOTNULL(output_desc);
         SetBitOne(i, invalidate_bm);
-        FFTS_LOGD("invalidate back bm for output %zu of node %s, invalidate_bm is %ld.",
+        FFTS_LOGD("invalidate back bm for output %zu of node %s, invalidate_bm is %lu.",
                   i, node->GetName().c_str(), invalidate_bm);
       }
     }

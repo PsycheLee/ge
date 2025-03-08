@@ -843,6 +843,7 @@ bool CheckWeightTypeQualifiedWithCount(const ge::NodePtr& weight_node, const str
       FE_LOGW("Parent node of sub graph is not found.");
       return false;
     }
+    FE_CHECK_NOTNULL(pre_out_data_anchor_ptr);
     ge::NodePtr parent_node = pre_out_data_anchor_ptr->GetOwnerNode();
     if (parent_node == nullptr) {
       FE_LOGW("Parent node of sub graph is null.");

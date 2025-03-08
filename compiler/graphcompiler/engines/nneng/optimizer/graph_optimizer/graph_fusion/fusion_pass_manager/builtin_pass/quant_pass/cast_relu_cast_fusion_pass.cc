@@ -112,7 +112,9 @@ Status CastReluCastFusionPass::Fusion(ge::ComputeGraph &graph, Mapping &mapping,
       }
       auto node_desc = node->GetOpDesc();
       FE_CHECK_NOTNULL(node_desc);
+      FE_CHECK_NOTNULL(node_desc->MutableInputDesc(0));
       auto in_dtype = node_desc->MutableInputDesc(0)->GetDataType();
+      FE_CHECK_NOTNULL(node_desc->MutableOutputDesc(0));
       auto out_dtype = node_desc->MutableOutputDesc(0)->GetDataType();
       if (in_dtype != DT_FLOAT || out_dtype != DT_FLOAT16) {
         FE_LOGD("The Cast node [%s]'s indatatype is not equal to DT_FLOAT or outdatatype is not equal to DT_FLOAT16.",

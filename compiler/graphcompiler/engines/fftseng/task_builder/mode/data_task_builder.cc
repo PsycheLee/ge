@@ -70,7 +70,7 @@ Status DataTaskBuilder::GenManualDataCtxDef(const ge::NodePtr &node, domi::FftsP
     uint64_t curr_bm = 0;
     SetBitOne(static_cast<uint32_t>(index), curr_bm);
     if ((static_cast<uint64_t>(bm) & curr_bm) == 0) {
-      FFTS_LOGD("bm is %lu and curr_bm is %lu", bm, curr_bm);
+      FFTS_LOGD("bm is %lu and curr_bm is %ld", bm, curr_bm);
       continue;
     }
 
@@ -145,7 +145,7 @@ Status DataTaskBuilder::GenAutoDataCtxDef(const ge::NodePtr &node, domi::FftsPlu
     uint64_t curr_bm = 0;
     SetBitOne(static_cast<uint32_t>(index), curr_bm);
     if ((static_cast<uint64_t>(bm) & curr_bm) == 0) {
-      FFTS_LOGD("bm is %lu and curr_bm is %lu", bm, curr_bm);
+      FFTS_LOGD("bm is %lu and curr_bm is %ld", bm, curr_bm);
       continue;
     }
 
@@ -230,7 +230,7 @@ Status DataTaskBuilder::GenDynamicDataCtxDef(const ge::NodePtr &node, domi::Ffts
     uint64_t curr_bm = 0;
     SetBitOne(static_cast<uint32_t>(index), curr_bm);
     if ((static_cast<uint64_t>(bm) & curr_bm) == 0) {
-      FFTS_LOGD("bm is %lu and curr_bm is %lu", bm, curr_bm);
+      FFTS_LOGD("bm is %ld and curr_bm is %lu", bm, curr_bm);
       continue;
     }
     FFTS_LOGD("Node %s's tensor %d need %s", node->GetName().c_str(), index, operation_name.c_str());

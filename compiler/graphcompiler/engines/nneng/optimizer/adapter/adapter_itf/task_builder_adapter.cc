@@ -97,7 +97,7 @@ void TaskBuilderAdapter::FeedArgsInfo(const domi::ArgsInfo_ArgsType &type, const
   domi::ArgsInfo arg_info;
   arg_info.set_arg_type(type);
   arg_info.set_arg_format(arg_format);
-  arg_info.set_start_index(input_index);
+  arg_info.set_start_index(static_cast<::ascend_private::protobuf::int32>(input_index));
   uint32_t arg_size = (input_index == 0xFFFFFFFFU) ? 0U : 1U;
   arg_info.set_size(arg_size);
   kernel_args_info_.emplace_back(arg_info);

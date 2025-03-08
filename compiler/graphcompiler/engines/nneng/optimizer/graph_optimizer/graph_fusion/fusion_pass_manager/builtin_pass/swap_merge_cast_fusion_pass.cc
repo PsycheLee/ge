@@ -94,7 +94,9 @@ Status SwapMergeCastFusionPass::Fusion(ge::ComputeGraph &graph, Mapping &mapping
 Status SwapMergeCastFusionPass::AddCastNodeBeforeMergeNode(const ge::NodePtr &merge_node, ge::OpDescPtr &cast_op_desc,
                                                            ge::ComputeGraph &graph) const {
   OpDescPtr merge_op_desc = merge_node->GetOpDesc();
+  FE_CHECK_NOTNULL(cast_op_desc->MutableOutputDesc(0));
   DataType cast_out_d_type = cast_op_desc->MutableOutputDesc(0)->GetDataType();
+  FE_CHECK_NOTNULL(merge_op_desc->MutableOutputDesc(0));
   merge_op_desc->MutableOutputDesc(0)->SetDataType(cast_out_d_type);
 
   size_t input_size = merge_op_desc->GetAllInputsSize();
@@ -121,6 +123,8 @@ Status SwapMergeCastFusionPass::AddCastNodeBeforeMergeNode(const ge::NodePtr &me
              return FAILED);
 
     new_cast_op_desc->SetName(cast_op_desc->GetName() + std::to_string(i));
+    FE_CHECK_NOTNULL(new_cast_op_desc->MutableInputDesc(0));
+    FE_CHECK_NOTNULL(new_cast_op_desc->MutableOutputDesc(0));
     new_cast_op_desc->MutableInputDesc(0)->SetShape(in_data_desc->GetShape());
     new_cast_op_desc->MutableOutputDesc(0)->SetShape(in_data_desc->GetShape());
 
@@ -153,6 +157,8 @@ Status SwapMergeCastFusionPass::AddCastNodeBeforeMergeNode(const ge::NodePtr &me
 
 Status SwapMergeCastFusionPass::RelinkMergeNode(const ge::NodePtr &merge_node, const ge::NodePtr &cast_node,
                                                 const ge::NodePtr &netout_node) const {
+  FE_CHECK_NOTNULL(cast_node->GetOutDataAnchor(0));
+  FE_CHECK_NOTNULL(cast_node->GetInDataAnchor(0));
   InDataAnchorPtr netout_in_data_anchor = cast_node->GetOutDataAnchor(0)->GetPeerInDataAnchors().at(0);
   cast_node->GetInDataAnchor(0)->UnlinkAll();
   cast_node->GetOutDataAnchor(0)->UnlinkAll();
@@ -198,6 +204,7 @@ Status SwapMergeCastFusionPass::VerifyNodes(const ge::NodePtr &merge_node,
            return PARAM_INVALID);
 
   // merge node has two outputs, first output must has only one peer in anchor
+  FE_CHECK_NOTNULL(merge_node->GetOutDataAnchor(0));
   if (merge_node->GetOutDataAnchor(0)->GetPeerInDataAnchors().size() > 1) {
     FE_LOGD(
         "The first output anchor of Merge node[%s]"

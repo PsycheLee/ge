@@ -116,14 +116,19 @@ bool JudgeUserQualified(int index, ge::NodePtr &first_trans, const ge::NodePtr &
     first_trans = user;
     return true;
   } else {
+    FE_CHECK_NOTNULL(first_trans);
     auto first_trans_input = first_trans->GetOpDesc()->MutableInputDesc(0);
     auto user_input = user->GetOpDesc()->MutableInputDesc(0);
 
     auto first_trans_output = first_trans->GetOpDesc()->MutableOutputDesc(0);
     auto user_output = user->GetOpDesc()->MutableOutputDesc(0);
+    FE_CHECK_NOTNULL(first_trans_input);
     auto first_trans_input_format = ge::GetPrimaryFormat(first_trans_input->GetFormat());
+    FE_CHECK_NOTNULL(first_trans_output);
     auto first_trans_output_format = ge::GetPrimaryFormat(first_trans_output->GetFormat());
+    FE_CHECK_NOTNULL(user_input);
     auto user_input_format = ge::GetPrimaryFormat(user_input->GetFormat());
+    FE_CHECK_NOTNULL(user_output);
     auto user_output_format = ge::GetPrimaryFormat(user_output->GetFormat());
 
     return first_trans_input_format == user_input_format &&
@@ -419,6 +424,7 @@ Status RelinkControlEdge(const ge::NodePtr &node_front,
 Status SwitchTwoNode(ge::NodePtr node1, ge::NodePtr node2) {
   FE_LOGD("Switch %s and %s", node1->GetName().c_str(), node2->GetName().c_str());
   auto in_anchor_of_node1 = node1->GetInDataAnchor(0);
+  FE_CHECK_NOTNULL(in_anchor_of_node1);
   auto peer_out_anchor_of_node1 = in_anchor_of_node1->GetPeerOutAnchor();
   FE_CHECK_NOTNULL(peer_out_anchor_of_node1);
   auto node_front = peer_out_anchor_of_node1->GetOwnerNode();
@@ -426,6 +432,7 @@ Status SwitchTwoNode(ge::NodePtr node1, ge::NodePtr node2) {
 
   auto in_anchor_of_node2 = node2->GetInDataAnchor(0);
   auto out_anchor_of_node2 = node2->GetOutDataAnchor(0);
+  FE_CHECK_NOTNULL(out_anchor_of_node2);
   auto peer_in_anchors_of_node2 = out_anchor_of_node2->GetPeerInDataAnchors();
   Status ret;
   /* 1. Remove edge between front node and node1 */
@@ -499,6 +506,7 @@ Status FuseCastWhenTransDataInFront(ge::ComputeGraph &graph, ge::NodePtr cast) {
     return SUCCESS;
   }
   /* 1. All users of Cast1 must be Cast if we want to fuse them. */
+  FE_CHECK_NOTNULL_WARNLOG(cast->GetOutDataAnchor(0));
   for (const auto &peer_out_anchor : cast->GetOutDataAnchor(0)->GetPeerInDataAnchors()) {
     FE_CHECK_NOTNULL_WARNLOG(peer_out_anchor);
     auto user = peer_out_anchor->GetOwnerNode();
@@ -525,6 +533,7 @@ Status FuseCastWhenTransDataInFront(ge::ComputeGraph &graph, ge::NodePtr cast) {
   cast_output->SetDataType(ge::DT_FLOAT16);
   (void)ge::AttrUtils::SetInt(cast->GetOpDesc(), CAST_ATTR_DST_TYPE, static_cast<int64_t>(ge::DT_FLOAT16));
   /* 3. Remove all Cast2. */
+  FE_CHECK_NOTNULL_WARNLOG(cast->GetOutDataAnchor(0));
   for (const auto &peer_out_anchor : cast->GetOutDataAnchor(0)->GetPeerInDataAnchors()) {
     auto cast2 = peer_out_anchor->GetOwnerNode();
     FE_LOGD("Try to remove node %s", cast2->GetName().c_str());
@@ -549,6 +558,7 @@ Status FuseCastWhenTransDataAtTail(ge::ComputeGraph &graph, ge::NodePtr cast) {
 
   /* 1. Currently, we only allow Cast2(the front one) to be one producer and one
    * user. And Cast1's input must be fp16 and output must be fp32. */
+  FE_CHECK_NOTNULL_WARNLOG(cast->GetInDataAnchor(0));
   FE_CHECK_NOTNULL_WARNLOG(cast->GetInDataAnchor(0)->GetPeerOutAnchor());
   auto cast2 = cast->GetInDataAnchor(0)->GetPeerOutAnchor()->GetOwnerNode();
   FE_CHECK_NOTNULL_WARNLOG(cast2);
@@ -1033,6 +1043,7 @@ Status GraphFusion::SetContinuousDtypeForSingleNode(ge::NodePtr &node) const {
     }
     FE_LOGD("Output %zu needs continuous dtype.", i);
     /* Get the peer in dtype */
+    FE_CHECK_NOTNULL(node->GetOutDataAnchor(i));
     auto peer_in_anchors = node->GetOutDataAnchor(i)->GetPeerInDataAnchors();
     if (peer_in_anchors.empty()) {
       FE_LOGW("Peer in data anchor is empty for output %zu of %s.", i, node->GetName().c_str());

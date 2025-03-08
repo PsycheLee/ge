@@ -45,6 +45,7 @@ bool GenerateCMOTypeInvalid::IsLastPeerOutNode(const ge::InDataAnchorPtr &inanch
   int64_t cur_stream_index = -1;
   (void)ge::AttrUtils::GetInt(node->GetOpDesc(), ge::ATTR_NAME_OP_READ_WRITE_INDEX, cur_stream_index);
   auto peer_out_anchor = inanchor->GetPeerOutAnchor();
+  FE_CHECK_NOTNULL(peer_out_anchor);
   for (auto &peer_in_node_anchor : peer_out_anchor->GetPeerInDataAnchors()) {
     auto owner_node = peer_in_node_anchor->GetOwnerNode();
     if (owner_node == nullptr) {

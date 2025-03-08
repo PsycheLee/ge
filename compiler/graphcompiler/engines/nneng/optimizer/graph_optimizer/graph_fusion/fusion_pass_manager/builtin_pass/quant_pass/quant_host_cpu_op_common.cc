@@ -47,6 +47,7 @@ Status CreateNewRequantHostCpuOp(const string &op_type, const ge::NodePtr &dequa
   // 2. Add input and output desc of new host op
   auto &scale_input_of_new_host_cpu_op = scale_output->GetTensorDesc();
   requant_host_cpu_op->AddInputDesc(REQUANT_HOST_CPU_OP_INPUT, scale_input_of_new_host_cpu_op);
+  FE_CHECK_NOTNULL(requant_host_cpu_op->MutableInputDesc(0));
   requant_host_cpu_op->MutableInputDesc(0)->SetOriginDataType(scale_input_of_new_host_cpu_op.GetDataType());
   requant_host_cpu_op->MutableInputDesc(0)->SetOriginFormat(
       static_cast<ge::Format>(ge::GetPrimaryFormat(scale_input_of_new_host_cpu_op.GetFormat())));
@@ -55,6 +56,7 @@ Status CreateNewRequantHostCpuOp(const string &op_type, const ge::NodePtr &dequa
   /* The output original datatype is fp32, and it actually is fp32, so
    * we don't need to specify this. */
   requant_host_cpu_op->AddOutputDesc(REQUANT_HOST_CPU_OP_OUTPUT, scale_input_of_new_host_cpu_op);
+  FE_CHECK_NOTNULL(requant_host_cpu_op->MutableOutputDesc(0));
   requant_host_cpu_op->MutableOutputDesc(0)->SetOriginFormat(
       static_cast<ge::Format>(ge::GetPrimaryFormat(scale_input_of_new_host_cpu_op.GetFormat())));
   requant_host_cpu_op->MutableOutputDesc(0)->SetOriginShape(scale_input_of_new_host_cpu_op.GetShape());
@@ -64,6 +66,7 @@ Status CreateNewRequantHostCpuOp(const string &op_type, const ge::NodePtr &dequa
   new_nodes.emplace_back(requant_node);
   /* 3. Add edges between dequant_scale_weight <-> new_host_cpu_op:0 */
   ge::InDataAnchorPtr dequant_input_anchor = dequant_node->GetInDataAnchor(DEQUANT_SCALE_INDEX_OF_DEQUANT_OP);
+  FE_CHECK_NOTNULL(dequant_input_anchor);
   ge::OutDataAnchorPtr dequant_scale_peer_out_anchor = dequant_input_anchor->GetPeerOutAnchor();
   FE_CHECK_NOTNULL(dequant_scale_peer_out_anchor);
   auto requant_host_cpu_input_anchor = requant_node->GetInDataAnchor(DEQUANT_SCALE_INDEX_OF_REQUANT_OP);

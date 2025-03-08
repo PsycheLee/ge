@@ -381,7 +381,7 @@ void FFTSPlusTaskBuilder::JudgeAutoStratCtxIdListInfo(const ge::NodePtr &node,
   if (!at_start_ctx_id_list.empty()) {
     pred_cnt += 1;
   }
-  FFTS_LOGD("FFTSPlusTaskBuilder node name:%s, node type:%s, predCnt:%d success",
+  FFTS_LOGD("FFTSPlusTaskBuilder node name:%s, node type:%s, predCnt:%u success",
             node->GetName().c_str(), node->GetType().c_str(), pred_cnt);
 }
 

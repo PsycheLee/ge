@@ -80,6 +80,7 @@ void RestoreDataType(const ge::OpDescPtr &op_desc,
   if (!in_out_changed_idx_vec.second.empty()) {
     for (auto &output_idx : in_out_changed_idx_vec.second) {
       auto output_desc = op_desc->MutableOutputDesc(output_idx);
+      FE_CHECK(output_desc == nullptr, REPORT_FE_ERROR("output_desc is nullptr."), return);
       output_desc->SetDataType(ge::DT_FLOAT);
     }
   }
@@ -2302,7 +2303,7 @@ void TbeOpStoreAdapter::SetOpTilingKey(std::vector<ge::Node *> &nodes, const ge:
       FE_LOGD("Node[%s,%s] op tiling key is:%s", cur_op_name.c_str(), cur_op_type.c_str(), op_tiling_key.c_str());
       (void)ge::AttrUtils::SetStr(cur_op_desc_ptr, kTilingRemoveDuplicates, op_tiling_key);
     } else {
-      FE_LOGD("Node[%s]: Can not find op tiling key after compiling.", cur_op_name.c_str(),
+      FE_LOGD("Node[%s, %s]: Can not find op tiling key after compiling.", cur_op_name.c_str(),
               cur_op_type.c_str());
     }
   }
@@ -2532,7 +2533,7 @@ Status TbeOpStoreAdapter::ProcessSuccSgtSliceTask(CompileTaskPara &task_para) co
   for (auto &scope_tasks_pair : scope_task_ids_map) {
     int64_t scope_id = scope_tasks_pair.first;
     vector<uint64_t> &task_ids = scope_tasks_pair.second;
-    FE_LOGD("All task id for scope id %lu is %s", scope_id, StringUtils::IntegerVecToString(task_ids).c_str());
+    FE_LOGD("All task id for scope id %ld is %s", scope_id, StringUtils::IntegerVecToString(task_ids).c_str());
     // filter failed tasks
     if (task_para.succ_tasks.find(task_ids.at(0)) == task_para.succ_tasks.end()) {
       continue;

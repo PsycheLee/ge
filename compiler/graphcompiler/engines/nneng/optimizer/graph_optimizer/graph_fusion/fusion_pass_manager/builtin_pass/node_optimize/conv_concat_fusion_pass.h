@@ -45,7 +45,7 @@ class ConvConcatFusionPass : public NodeOptimizePassBase {
   Status IsLeakyRelu(const ge::NodePtr &pre_node_ptr) const;
   Status IsDequantElemwise(const ge::NodePtr &pre_node_ptr) const;
   Status SetPreNodeAttr(const ge::NodePtr &node_ptr) const;
-  Status DoQuantFusion(ge::ComputeGraph &graph, ge::NodePtr concat_node, bool &has_pooling);
+  Status DoQuantFusion(ge::ComputeGraph &graph, ge::NodePtr concat_node, const bool &has_pooling);
   Status DoQuantFusionByNode(ge::ComputeGraph &graph, ge::NodePtr concat_node, ge::NodePtr quant_node);
   Status DoMishFusion(ge::ComputeGraph &graph, ge::NodePtr &concat_node, std::vector<ge::NodePtr> &mish_nodes_vec);
   ConcatOptimizeChecker concat_optimize_checker;
