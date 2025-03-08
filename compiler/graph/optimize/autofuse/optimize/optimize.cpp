@@ -23,6 +23,7 @@
 #include "ascir_ops_utils.h"
 #include "ascir_utils.h"
 #include "autoschedule/autoschedule.h"
+#include "fused_graph/fused_graph_unfolder.h"
 #include "graph_utils.h"
 #include "graph/ascend_ir/utils/asc_tensor_utils.h"
 #include "graph/ascend_ir/utils/asc_graph_utils.h"
@@ -35,6 +36,8 @@ using namespace ge::ascir_op;
 using namespace ge::ops;
 
 namespace {
+constexpr char *const kAttrAscGraph = "ascgraph";
+
 bool IsNodeNeedAxis(const ge::AscNode &node) {
   return node.attr.api.compute_type != ge::ComputeType::kComputeInvalid;
 }
@@ -64,6 +67,36 @@ int32_t RemoveWorkspace(ascir::ImplGraph &owner_graph) {
     owner_compute_graph->RemoveNode(node);
   }
   return 0;
+}
+
+int32_t StoreLoadCancellation(ascir::ImplGraph &owner_graph) {
+  for (auto node : owner_graph.GetAllNodes()) {
+    if (!IsOps<Store>(node)) {
+      continue;
+    }
+    ASCCOMMON_ASSERT_TRUE(node->GetOutDataNodesSize() == 1U, "There shouldn't be multiple outputs for the node [%s].",
+                          node->GetNamePtr());
+    auto store_out = node->GetOutDataNodes().at(0UL);
+    ASCCOMMON_CHECK_NOTNULL(store_out);
+    if (!IsOps<Load>(store_out)) {
+      continue;
+    }
+    auto src_anchor = node->GetInDataAnchor(0)->GetPeerOutAnchor();
+    ASCCOMMON_CHK_STATUS_RET(ge::GraphUtils::RemoveEdge(src_anchor, node->GetInDataAnchor(0)));
+    for (auto &dst_anchor : store_out->GetOutDataAnchor(0)->GetPeerInDataAnchors()) {
+      ASCCOMMON_CHK_STATUS_RET(ge::GraphUtils::RemoveEdge(store_out->GetOutDataAnchor(0), dst_anchor),
+                               "Failed to remove edge between load and load's output node");
+      ASCCOMMON_CHK_STATUS_RET(ge::GraphUtils::AddEdge(src_anchor, dst_anchor),
+                               "Failed to add edge between store's input node and load's output node.");
+    }
+    auto owner_compute_graph = node->GetOwnerComputeGraph();
+    ASCCOMMON_ASSERT_NOTNULL(owner_compute_graph);
+    ASCCOMMON_CHK_STATUS_RET(owner_compute_graph->RemoveNode(node), "Failed to remove node [%s] from graph [%s].",
+                             node->GetNamePtr(), owner_compute_graph->GetName().c_str());
+    ASCCOMMON_CHK_STATUS_RET(owner_compute_graph->RemoveNode(store_out), "Failed to remove node [%s] from graph [%s].",
+                             store_out->GetNamePtr(), owner_compute_graph->GetName().c_str());
+  }
+  return ASCCOMMON_SUC;
 }
 
 int32_t BroadcastConstToStore(ascir::ImplGraph &owner_graph) {
@@ -121,45 +154,6 @@ int32_t ScalarTo1DTensor(ascir::ImplGraph &owner_graph) {
       }
     }
   }
-  return 0;
-}
-
-int32_t ExpandDimsFor1dReduce(ascir::ImplGraph &owner_graph) {
-  std::vector<ascir::AxisId> old_axis_ids;
-  std::vector<ascir::AxisId> new_axis_ids;
-  for (auto node : owner_graph.GetAllNodes()) {
-    if (node->attr.api.compute_type == ge::ComputeType::kComputeReduce && node->attr.sched.axis.size() == 1U) {
-      auto const_axis = owner_graph.CreateAxis("axis_1d", ge::ops::One);
-      old_axis_ids = node->attr.sched.axis;
-      new_axis_ids = {const_axis.id, node->attr.sched.axis[0]};
-      break;
-    }
-  }
-  if (new_axis_ids.empty()) {
-    return 0;
-  }
-
-  for (auto node : owner_graph.GetAllNodes()) {
-    if (!IsNodeNeedAxis(*node)) {
-      continue;
-    }
-    auto cur_axis_ids = node->attr.sched.axis;
-    if (!cur_axis_ids.empty() && cur_axis_ids != old_axis_ids) {
-      LOG_PRINT("Axis id mismatches with reduce, cannot be modified.");
-      return -1;
-    }
-    node->attr.sched.axis = new_axis_ids;
-    for (auto output_attr : node->outputs()) {
-      output_attr->attr.axis = new_axis_ids;
-      if (output_attr->attr.strides.size() != 1 || output_attr->attr.repeats.size() != 1) {
-        LOG_PRINT("Strides or repeats mismatches with reduce, cannot be modified.");
-        return -1;
-      }
-      output_attr->attr.strides.insert(output_attr->attr.strides.begin(), output_attr->attr.repeats[0UL]);
-      output_attr->attr.repeats.insert(output_attr->attr.repeats.begin(), ge::ops::One);
-    }
-  }
-
   return 0;
 }
 
@@ -377,11 +371,34 @@ static const map<std::string, std::function<void(NodeView &)>> kGetApiInfoFuncs 
 
 Optimizer::Optimizer(const OptimizerOptions &options) {}
 
-int32_t Optimizer::Optimize(ascir::HintGraph &graph, std::vector<ascir::ImplGraph> &optimize_graphs) {
-  std::vector<ScheduleResult> schedule_results;
-  ASCCOMMON_CHK_STATUS_RET(Optimize(graph, schedule_results), "Optimize failed");
-  optimize_graphs = schedule_results.front().schedule_groups.front().impl_graphs;
-  return ASCCOMMON_SUC;
+int32_t Optimizer::Optimize(const ge::ComputeGraphPtr &fused_graph, ge::AscGraph &hint_graph,
+                            std::vector<::ascir::ScheduleResult> &schedule_results) {
+  // deserialize  ascgraph on ascgraph node
+  std::map<ge::Node *, ge::AscGraph> asc_backend_to_ascgraph;
+  for (auto &node : fused_graph->GetDirectNodePtr()) {
+    if (node->GetType() == kAscGraphNodeType) {
+      std::string serialized_ascgraph;
+      (void)ge::AttrUtils::GetStr(node->GetOpDescBarePtr(), kAttrAscGraph, serialized_ascgraph);
+      std::string graph_name = node->GetName() + "_ascgraph";
+      ge::AscGraph ascgraph(graph_name.c_str());
+      ASCCOMMON_CHK_STATUS_RET(ge::AscGraphUtils::DeserializeFromBinary(serialized_ascgraph, ascgraph),
+                               "DeserializeFromBinary failed, graph:[%s].", fused_graph->GetName().c_str());
+      asc_backend_to_ascgraph.emplace(node, ascgraph);
+    }
+  }
+  ASCCOMMON_ASSERT_TRUE(!asc_backend_to_ascgraph.empty(),
+                        "The fused_graph [%s] is invalid, which has none AscBackend node.",
+                        fused_graph->GetName().c_str());
+
+  // If there is more than one Ascend backend on the fused graph, it is necessary to determine whether partial sub -
+  // graphs can be merged based on the supported scenarios. If there are still more than one Ascend nodes after the
+  // merging, it should be converted into multiple schedule groups.
+  if (asc_backend_to_ascgraph.size() > 1UL) {
+    ASCCOMMON_CHK_STATUS_RET(FusedGraphUnfolder::UnfoldFusedGraph(fused_graph, asc_backend_to_ascgraph, hint_graph));
+  } else {
+    hint_graph = asc_backend_to_ascgraph.begin()->second;
+  }
+  return Optimize(hint_graph, schedule_results);
 }
 
 int32_t Optimizer::InferOutput(ascir::HintGraph &graph) {
@@ -460,12 +477,10 @@ int32_t Optimizer::BufQueAlloc(const ascir::HintGraph &graph, std::vector<ascir:
 }
 
 int32_t Optimizer::GraphPass(ascir::ImplGraph &impl_graph) const {
-  return RunPass(impl_graph, RemoveWorkspace, BroadcastConstToStore, ScalarTo1DTensor,
-                 ExpandDimsFor1dReduce);
+  return RunPass(impl_graph, RemoveWorkspace, StoreLoadCancellation, BroadcastConstToStore, ScalarTo1DTensor);
 }
 
 int32_t Optimizer::Optimize(ascir::HintGraph &graph, std::vector<::ascir::ScheduleResult> &schedule_results) {
-  graph.SortByExecOrder();
   // 对dtype和stride的推导要放在原图上
   // 这样原图自身才是dtype和stride连续的
   // 这一步本身不是优化而是图的完整性准备。

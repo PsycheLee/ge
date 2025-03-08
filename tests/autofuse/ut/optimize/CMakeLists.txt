@@ -1,11 +1,8 @@
+file(GLOB_RECURSE SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/*.cpp")
+
 add_library(test_optimize OBJECT
-    test_infer_output.cpp
-    test_optimizer.cpp
-#    test_ascbcnode_unfolder.cpp
-    autoschedule/test_tiling_group.cpp
-    autoschedule/test_autoschedule.cpp
-    autoschedule/test_autoschedule_softmax.cpp
-    )
+        ${SOURCES}
+)
 target_link_libraries(test_optimize PRIVATE
     optimize
     ascir

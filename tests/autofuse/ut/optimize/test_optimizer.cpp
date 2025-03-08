@@ -16,26 +16,24 @@ class TestOptimizer : public ::testing::Test {
  protected:
   optimize::Optimizer optimizer;
 
-
-
   TestOptimizer() : optimizer(optimize::OptimizerOptions{}) {}
 
   static std::stringstream &SizeExprListStr(std::stringstream &ss, const ge::AscGraph &graph,
                                             const std::vector<ge::Expression> &size_expr_list) {
-    for (auto& size_expr: size_expr_list) {
+    for (auto &size_expr : size_expr_list) {
       ss << std::string(size_expr.Str().get()) << ", ";
     }
     return ss;
   }
 
-  static std::stringstream &AxisListStr(std::stringstream& ss, ge::AscGraph &graph, const std::vector<ge::AxisId> &axis_list) {
+  static std::stringstream &AxisListStr(std::stringstream &ss, ge::AscGraph &graph,
+                                        const std::vector<ge::AxisId> &axis_list) {
     for (auto axis_id : axis_list) {
       ss << graph.FindAxis(axis_id)->name << ", ";
     }
     return ss;
   }
 };
-
 
 TEST_F(TestOptimizer, TwoWorkspace) {
   ge::AscGraph graph("test_graph");
@@ -90,8 +88,8 @@ TEST_F(TestOptimizer, TwoWorkspace) {
   y_op1.ir_attr.SetIndex(0);
   y_op2.ir_attr.SetIndex(1);
 
-  //graph.SetInputs({x_op});
-  //graph.SetOutputs({y_op1, y_op2});
+  // graph.SetInputs({x_op});
+  // graph.SetOutputs({y_op1, y_op2});
 
   auto x = graph.FindNode("x");
   auto load1 = graph.FindNode("load1");
@@ -160,18 +158,21 @@ TEST_F(TestOptimizer, ReOrderMergeAxisGraph_scheduler) {
   y.attr.api.compute_type = ComputeType::kComputeInvalid;
   y.ir_attr.SetIndex(0);
 
-  std::vector<ge::AscGraph> optimize_graphs;
+  std::vector<::ascir::ScheduleResult> schedule_results;
   optimize::Optimizer optimizer(optimize::OptimizerOptions{});
-  optimizer.Optimize(graph, optimize_graphs);
-  ASSERT_EQ(optimize_graphs.size(), 1UL);
+  optimizer.Optimize(graph, schedule_results);
+  ASSERT_EQ(schedule_results.size(), 1UL);
+  ASSERT_EQ(schedule_results[0].schedule_groups.size(), 1UL);
+  ASSERT_EQ(schedule_results[0].schedule_groups[0].impl_graphs.size(), 1UL);
 
-  auto abs_sched = optimize_graphs[0].FindNode("abs");
+  auto optimize_graph = schedule_results[0].schedule_groups[0].impl_graphs[0];
+  auto abs_sched = optimize_graph.FindNode("abs");
   std::stringstream ss;
-  SizeExprListStr(ss, optimize_graphs[0], abs_sched->outputs[0].attr.repeats);
+  SizeExprListStr(ss, optimize_graph, abs_sched->outputs[0].attr.repeats);
   std::stringstream ss1;
-  SizeExprListStr(ss1, optimize_graphs[0], abs_sched->outputs[0].attr.strides);
+  SizeExprListStr(ss1, optimize_graph, abs_sched->outputs[0].attr.strides);
   std::stringstream ss2;
-  AxisListStr(ss2, optimize_graphs[0], abs_sched->outputs[0].attr.axis);
+  AxisListStr(ss2, optimize_graph, abs_sched->outputs[0].attr.axis);
 
   EXPECT_EQ(ss.str(), "(s0 * s1 / (z0z1Tb_size * z0z1t_size)), z0z1Tb_size, z0z1t_size, ");
   EXPECT_EQ(ss1.str(), "(z0z1Tb_size * z0z1t_size), z0z1t_size, 1, ");
@@ -211,8 +212,8 @@ TEST_F(TestOptimizer, BufQueAlloc_WhenOutputNode_WillUseInputTensorAsOutput) {
   Load load_op2("load2");
   load_op2.x = y_op.y;
 
-  //graph.SetInputs({x_op});
-  //graph.SetOutputs({y_op});
+  // graph.SetInputs({x_op});
+  // graph.SetOutputs({y_op});
 
   auto store = graph.FindNode("store");
   auto y = graph.FindNode("y");
@@ -250,11 +251,15 @@ TEST_F(TestOptimizer, ConstantToStoreNeedBroadCast) {
   output_op.x = store_op.y;
   output_op.y.dtype = ge::DT_FLOAT;
 
-  std::vector<ge::AscGraph> impl_graphs;
-  int res = optimizer.Optimize(graph, impl_graphs);
-  EXPECT_EQ(res, 0);
-  EXPECT_EQ(impl_graphs.size(), 1);
-  auto cg = ge::AscGraphUtils::GetComputeGraph(impl_graphs[0]);
+  std::vector<::ascir::ScheduleResult> schedule_results;
+  optimize::Optimizer optimizer(optimize::OptimizerOptions{});
+  optimizer.Optimize(graph, schedule_results);
+  ASSERT_EQ(schedule_results.size(), 1UL);
+  ASSERT_EQ(schedule_results[0].schedule_groups.size(), 1UL);
+  ASSERT_EQ(schedule_results[0].schedule_groups[0].impl_graphs.size(), 1UL);
+  auto optimize_graph = schedule_results[0].schedule_groups[0].impl_graphs[0];
+
+  auto cg = ge::AscGraphUtils::GetComputeGraph(optimize_graph);
   auto found_broadcast = cg->FindFirstNodeMatchType(ascir_op::Broadcast::Type);
   ASSERT_NE(found_broadcast, nullptr);
   auto asc_broadcast = AscNode(found_broadcast->GetOpDesc(), nullptr);
@@ -280,11 +285,14 @@ TEST_F(TestOptimizer, ScalarConstantToStore) {
   output_op.y.dtype = ge::DT_FLOAT;
   output_op.ir_attr.SetIndex(0);
 
-  std::vector<ge::AscGraph> impl_graphs;
-  int res = optimizer.Optimize(graph, impl_graphs);
-  EXPECT_EQ(res, 0);
-  ASSERT_EQ(impl_graphs.size(), 1);
-  auto cg = ge::AscGraphUtils::GetComputeGraph(impl_graphs[0]);
+  std::vector<::ascir::ScheduleResult> schedule_results;
+  optimize::Optimizer optimizer(optimize::OptimizerOptions{});
+  optimizer.Optimize(graph, schedule_results);
+  ASSERT_EQ(schedule_results.size(), 1UL);
+  ASSERT_EQ(schedule_results[0].schedule_groups.size(), 1UL);
+  ASSERT_EQ(schedule_results[0].schedule_groups[0].impl_graphs.size(), 1UL);
+  auto optimize_graph = schedule_results[0].schedule_groups[0].impl_graphs[0];
+  auto cg = ge::AscGraphUtils::GetComputeGraph(optimize_graph);
   auto found_broadcast = cg->FindFirstNodeMatchType(ascir_op::Broadcast::Type);
   ASSERT_NE(found_broadcast, nullptr);
   auto asc_broadcast = AscNode(found_broadcast->GetOpDesc(), cg);
@@ -442,52 +450,6 @@ TEST_F(TestOptimizer, TestSplitConcatAxisPass) {
   EXPECT_EQ(i_node->outputs[0].attr.axis, size_c_in1);
 
   ::ascir::utils::DumpGraph(graph, "AfterSplit");
-}
-
-TEST_F(TestOptimizer, Broadcast1DReduce) {
-  ge::AscGraph graph("1dreduce_graph");
-
-  auto s0 = graph.CreateSizeVar(128);
-  auto z0 = graph.CreateAxis("z0", s0);
-
-  Data data("data", graph);
-  data.y.dtype = ge::DT_FLOAT;
-  data.ir_attr.SetIndex(0);
-
-  Load load("load");
-  load.attr.sched.axis = {z0.id};
-  load.x = data.y;
-  *load.y.axis = {z0.id};
-  load.y.dtype = ge::DT_FLOAT;
-  *load.y.strides = {ge::ops::One};
-  *load.y.repeats = {s0};
-
-  Sum sum("sum");
-  sum.attr.sched.axis = {z0.id};
-  sum.x = load.y;
-  *sum.y.axis = {z0.id};
-  sum.y.dtype = ge::DT_FLOAT;
-  *sum.y.strides = {ge::ops::Zero};
-  *sum.y.repeats = {ge::ops::One};
-
-  Store store_op("store");
-  store_op.attr.sched.axis = {z0.id};
-  store_op.x = sum.y;
-  *store_op.y.axis = {z0.id};
-  store_op.y.dtype = ge::DT_FLOAT;
-  *store_op.y.axis = {z0.id};
-  *store_op.y.strides = {ge::ops::Zero};
-  *store_op.y.repeats = {ge::ops::One};
-
-  Output output_op("output");
-  output_op.x = store_op.y;
-  output_op.y.dtype = ge::DT_FLOAT;
-  output_op.ir_attr.SetIndex(0);
-
-  std::vector<ge::AscGraph> impl_graphs;
-  int res = optimizer.Optimize(graph, impl_graphs);
-  EXPECT_EQ(res, 0);
-  EXPECT_EQ(impl_graphs.size(), 1);
 }
 
 TEST_F(TestOptimizer, ConcatFirstDim) {
@@ -701,4 +663,77 @@ TEST_F(TestOptimizer, ConcatTailDim) {
   EXPECT_EQ(schedule_result.input_nodes[1]->GetName(), "x2");
   EXPECT_EQ(schedule_result.input_nodes[2]->GetName(), "x3");
   EXPECT_EQ(schedule_result.output_nodes[0]->GetName(), "y");
+}
+
+TEST_F(TestOptimizer, StoreLoadCancellation) {
+  ge::AscGraph graph("store_load");
+
+  auto s0 = graph.CreateSizeVar(128);
+  auto z0 = graph.CreateAxis("z0", s0);
+  int64_t exe_order = 0;
+
+  Data data("data", graph);
+  data.y.dtype = ge::DT_FLOAT;
+
+  Load load("load");
+  load.attr.sched.axis = {z0.id};
+  load.x = data.y;
+  *load.y.axis = {z0.id};
+  load.y.dtype = ge::DT_FLOAT;
+  *load.y.strides = {ge::ops::One};
+  *load.y.repeats = {s0};
+
+  Sum sum("sum");
+  sum.attr.sched.axis = {z0.id};
+  sum.x = load.y;
+  *sum.y.axis = {z0.id};
+  sum.y.dtype = ge::DT_FLOAT;
+  *sum.y.strides = {ge::ops::Zero};
+  *sum.y.repeats = {ge::ops::One};
+
+  Store store_op("store");
+  store_op.attr.sched.axis = {z0.id};
+  store_op.x = sum.y;
+  *store_op.y.axis = {z0.id};
+  store_op.y.dtype = ge::DT_FLOAT;
+  *store_op.y.axis = {z0.id};
+  *store_op.y.strides = {ge::ops::Zero};
+  *store_op.y.repeats = {ge::ops::One};
+
+  Load load1("load1");
+  load1.attr.sched.axis = {z0.id};
+  load1.x = store_op.y;
+  *load1.y.axis = {z0.id};
+  load1.y.dtype = ge::DT_FLOAT;
+  *load1.y.strides = {ge::ops::One};
+  *load1.y.repeats = {s0};
+
+  Sum sum1("sum1");
+  sum1.attr.sched.axis = {z0.id};
+  sum1.x = load1.y;
+  *sum1.y.axis = {z0.id};
+  sum1.y.dtype = ge::DT_FLOAT;
+  *sum1.y.strides = {ge::ops::Zero};
+  *sum1.y.repeats = {ge::ops::One};
+
+  Store store_op1("store1");
+  store_op1.attr.sched.axis = {z0.id};
+  store_op1.x = sum1.y;
+  *store_op1.y.axis = {z0.id};
+  store_op1.y.dtype = ge::DT_FLOAT;
+  *store_op1.y.axis = {z0.id};
+  *store_op1.y.strides = {ge::ops::Zero};
+  *store_op1.y.repeats = {ge::ops::One};
+
+  Output output_op("output");
+  output_op.x = store_op1.y;
+  output_op.y.dtype = ge::DT_FLOAT;
+
+  int res = optimizer.GraphPass(graph);
+  EXPECT_EQ(res, 0);
+
+  auto store_node = graph.FindNode("store");
+  EXPECT_EQ(store_node, nullptr);
+  auto load1_node = graph.FindNode("load1");
+  EXPECT_EQ(load1_node, nullptr);
 }

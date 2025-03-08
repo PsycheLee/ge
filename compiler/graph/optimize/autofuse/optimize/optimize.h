@@ -28,7 +28,8 @@ class Optimizer {
  public:
   explicit Optimizer(const OptimizerOptions &options);
 
-  int32_t Optimize(ascir::HintGraph &graph, std::vector<ascir::ImplGraph> &optimize_graphs);
+  int32_t Optimize(const ge::ComputeGraphPtr &fused_graph, ge::AscGraph &hint_graph,
+                   std::vector<::ascir::ScheduleResult> &schedule_results);
 
   int32_t Optimize(ascir::HintGraph &graph, std::vector<::ascir::ScheduleResult> &schedule_results);
 

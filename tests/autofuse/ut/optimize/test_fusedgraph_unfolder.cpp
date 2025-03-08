@@ -1,0 +1,386 @@
+/*
+ * Copyright (c) Huawei Technologies Co., Ltd. 2025-2025. All rights reserved.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+#include <gtest/gtest.h>
+#include <gmock/gmock.h>
+#include <cstdint>
+
+#include "graph/compute_graph.h"
+#include "graph/node.h"
+#include "graph/utils/graph_utils.h"
+#include "graph/operator_factory.h"
+#include "graph/utils/op_desc_utils.h"
+#include "ascir_ops.h"
+#include "attribute_group/attr_group_symbolic_desc.h"
+#include "graph_dump_utils.h"
+#include "fused_graph/fused_graph_unfolder.h"
+#include "graph/ascend_ir/utils/asc_graph_utils.h"
+#include "graph_utils.h"
+#include "ascir_utils.h"
+#include "ge_op_types.h"
+
+namespace optimize {
+using namespace ge;
+class FusedGraphUnfolderTest : public testing::Test {
+ protected:
+  void SetUp() override {}
+  void TearDown() override {}
+};
+
+namespace {
+class GraphBuilder {
+ public:
+  explicit GraphBuilder(const std::string &name) {
+    graph_ = std::make_shared<ComputeGraph>(name);
+  }
+
+  GraphBuilder(const std::string &name, const std::string &node_type) {
+    graph_ = std::make_shared<ComputeGraph>(name);
+    node_type_ = node_type;
+  }
+
+  NodePtr AddNode(const std::string &name, const std::string &type, const int in_cnt, const int out_cnt,
+                  const std::vector<int64_t> shape = {1, 1, 1, 1}) {
+    auto tensor_desc = std::make_shared<GeTensorDesc>();
+    tensor_desc->SetShape(GeShape(std::move(shape)));
+    tensor_desc->SetFormat(FORMAT_NCHW);
+    tensor_desc->SetDataType(DT_FLOAT);
+    tensor_desc->GetOrCreateAttrsGroup<ge::SymbolicDescAttr>();
+
+    auto op_desc = std::make_shared<OpDesc>(name, (node_type_ == "") ? type : kAscGraphNodeType);
+    for (std::int32_t i = 0; i < in_cnt; ++i) {
+      op_desc->AddInputDesc(tensor_desc->Clone());
+    }
+    for (std::int32_t i = 0; i < out_cnt; ++i) {
+      op_desc->AddOutputDesc(tensor_desc->Clone());
+    }
+    op_desc->AddInferFunc([](Operator &op) { return GRAPH_SUCCESS; });
+    return graph_->AddNode(op_desc);
+  }
+
+  void AddDataEdge(const NodePtr &src_node, const std::int32_t src_idx, const NodePtr &dst_node,
+                   const std::int32_t dst_idx) {
+    GraphUtils::AddEdge(src_node->GetOutDataAnchor(src_idx), dst_node->GetInDataAnchor(dst_idx));
+  }
+
+  NodePtr AddNodeByIr(const std::string &op_name, const std::string &op_type) {
+    auto op = ge::OperatorFactory::CreateOperator(op_name.c_str(), op_type.c_str());
+    if (op.IsEmpty()) {
+      return nullptr;
+    }
+    OpDescPtr op_desc = ge::OpDescUtils::GetOpDescFromOperator(op);
+    return graph_->AddNode(op_desc);
+  }
+
+  void AddControlEdge(const NodePtr &src_node, const NodePtr &dst_node) {
+    GraphUtils::AddEdge(src_node->GetOutControlAnchor(), dst_node->GetInControlAnchor());
+  }
+
+  ComputeGraphPtr GetGraph() {
+    graph_->TopologicalSorting();
+    return graph_;
+  }
+
+  static void AddSubgraph(const ComputeGraphPtr &graph, const string &call_name, const ComputeGraphPtr &subgraph) {
+    const auto &call_node = graph->FindNode(call_name);
+    if (call_node == nullptr) {
+      return;
+    }
+    call_node->GetOpDesc()->RegisterSubgraphIrName("f", SubgraphType::kStatic);
+
+    size_t index = call_node->GetOpDesc()->GetSubgraphInstanceNames().size();
+    call_node->GetOpDesc()->AddSubgraphName(subgraph->GetName());
+    call_node->GetOpDesc()->SetSubgraphInstanceName(index, subgraph->GetName());
+
+    subgraph->SetParentNode(call_node);
+    subgraph->SetParentGraph(graph);
+    GraphUtils::FindRootGraph(graph)->AddSubgraph(subgraph);
+  }
+
+ private:
+  ComputeGraphPtr graph_;
+  std::string node_type_;
+};
+
+/**
+ *          NetOutput
+ *            |
+ *          AscBc3
+ *        /       / \
+ *      AscBc1    AscBc2
+ *    /   \         /   \.
+ * data0  data1   data2 data3
+ */
+ComputeGraphPtr BuildFusedGraph(const std::string node_type = "") {
+  auto builder = GraphBuilder("test", node_type);
+  auto data0 = builder.AddNode("data0", "Data", 0, 1);
+  auto data1 = builder.AddNode("data1", "Data", 0, 1);
+  auto data2 = builder.AddNode("data2", "Data", 0, 1);
+  auto data3 = builder.AddNode("data3", "Data", 0, 1);
+
+  auto ascbc1 = builder.AddNode("ascbc1", kAscGraphNodeType, 2, 1);
+  auto ascbc2 = builder.AddNode("ascbc2", kAscGraphNodeType, 2, 2);
+  auto ascbc3 = builder.AddNode("ascbc3", kAscGraphNodeType, 3, 1);
+
+  auto netoutput1 = builder.AddNode("netoutput1", ge::NETOUTPUT, 2, 0);
+
+  builder.AddDataEdge(data0, 0, ascbc1, 0);
+  builder.AddDataEdge(data1, 0, ascbc1, 1);
+  builder.AddDataEdge(data2, 0, ascbc2, 0);
+  builder.AddDataEdge(data3, 0, ascbc2, 1);
+
+  builder.AddDataEdge(ascbc1, 0, ascbc3, 0);
+  builder.AddDataEdge(ascbc2, 0, ascbc3, 1);
+  builder.AddDataEdge(ascbc2, 1, ascbc3, 2);
+
+  builder.AddDataEdge(ascbc3, 0, netoutput1, 0);
+
+  return builder.GetGraph();
+}
+
+void CreateAddAscGraph(ge::AscGraph &graph) {
+  auto ONE = Symbol(1);
+  const Expression s0 = graph.CreateSizeVar("s0");
+  const Expression s1 = graph.CreateSizeVar("s1");
+
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+
+  ge::ascir_op::Data x1("sub_data0", graph);
+  x1.attr.sched.axis = {z0.id, z1.id};
+  *x1.y.axis = {z0.id, z1.id};
+  *x1.y.repeats = {s0, s1};
+  *x1.y.strides = {s1, ONE};
+
+  ge::ascir_op::Load x1Local("load0");
+  x1Local.x = x1.y;
+  x1Local.attr.sched.axis = {z0.id, z1.id};
+  *x1Local.y.axis = {z0.id, z1.id};
+  *x1Local.y.repeats = {s0, s1};
+  *x1Local.y.strides = {s1, ONE};
+
+  ge::ascir_op::Data x2("sub_data1", graph);
+  x2.attr.sched.axis = {z0.id, z1.id};
+  *x2.y.axis = {z0.id, z1.id};
+  *x2.y.repeats = {s0, s1};
+  *x2.y.strides = {s1, ONE};
+
+  ge::ascir_op::Load x2Local("load1");
+  x2Local.x = x2.y;
+  x2Local.attr.sched.axis = {z0.id, z1.id};
+  *x2Local.y.axis = {z0.id, z1.id};
+  *x2Local.y.repeats = {s0, s1};
+  *x2Local.y.strides = {s1, ONE};
+
+  ge::ascir_op::Add add("add");
+  add.x1 = x1Local.y;
+  add.x2 = x2Local.y;
+  add.attr.sched.axis = {z0.id, z1.id};
+  *add.y.axis = {z0.id, z1.id};
+  *add.y.repeats = {s0, s1};
+  *add.y.strides = {s1, ONE};
+
+  ge::ascir_op::Store x_out("store0");
+  x_out.x = add.y;
+  x_out.attr.sched.axis = {z0.id, z1.id};
+  *x_out.y.axis = {z0.id, z1.id};
+  *x_out.y.repeats = {s0, s1};
+  *x_out.y.strides = {s1, ONE};
+
+  ge::ascir_op::Output y("sub_out0");
+  y.x = x_out.y;
+  y.y.dtype = ge::DT_FLOAT16;
+}
+
+void CreatAddAscGraph2(ge::AscGraph &graph) {
+  auto ONE = Symbol(1);
+  const Expression s0 = graph.CreateSizeVar("s0");
+  const Expression s2 = graph.CreateSizeVar("s2");
+
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s2);
+
+  ge::ascir_op::Data x1("sub_data2", graph);
+  x1.attr.sched.axis = {z0.id, z1.id};
+  *x1.y.axis = {z0.id, z1.id};
+  *x1.y.repeats = {s0, s2};
+  *x1.y.strides = {s2, ONE};
+
+  ge::ascir_op::Load x1Local("load2");
+  x1Local.x = x1.y;
+  x1Local.attr.sched.axis = {z0.id, z1.id};
+  *x1Local.y.axis = {z0.id, z1.id};
+  *x1Local.y.repeats = {s0, s2};
+  *x1Local.y.strides = {s2, ONE};
+
+  ge::ascir_op::Data x2("sub_data3", graph);
+  x2.attr.sched.axis = {z0.id, z1.id};
+  *x2.y.axis = {z0.id, z1.id};
+  *x2.y.repeats = {s0, s2};
+  *x2.y.strides = {s2, ONE};
+
+  ge::ascir_op::Load x2Local("load3");
+  x2Local.x = x2.y;
+  x2Local.attr.sched.axis = {z0.id, z1.id};
+  *x2Local.y.axis = {z0.id, z1.id};
+  *x2Local.y.repeats = {s0, s2};
+  *x2Local.y.strides = {s2, ONE};
+
+  ge::ascir_op::Add add("add1");
+  add.x1 = x1Local.y;
+  add.x2 = x2Local.y;
+  add.attr.sched.axis = {z0.id, z1.id};
+  *add.y.axis = {z0.id, z1.id};
+  *add.y.repeats = {s0, s2};
+  *add.y.strides = {s2, ONE};
+
+  ge::ascir_op::Store x_out("store1");
+  x_out.x = add.y;
+  x_out.attr.sched.axis = {z0.id, z1.id};
+  *x_out.y.axis = {z0.id, z1.id};
+  *x_out.y.repeats = {s0, s2};
+  *x_out.y.strides = {s2, ONE};
+
+  ge::ascir_op::Output y("sub_out1");
+  y.x = x_out.y;
+  y.y.dtype = ge::DT_FLOAT16;
+
+  ge::ascir_op::Store store2("store2");
+  store2.x = add.y;
+  store2.attr.sched.axis = {z0.id, z1.id};
+  *store2.y.axis = {z0.id, z1.id};
+  *store2.y.repeats = {s0, s2};
+  *store2.y.strides = {s2, ONE};
+
+  ge::ascir_op::Output y2("sub_out2");
+  y2.x = store2.y;
+  y2.y.dtype = ge::DT_FLOAT16;
+}
+
+void CreatConcatAscGraph(ge::AscGraph &graph) {
+  auto ONE = Symbol(1);
+  const Expression s0 = graph.CreateSizeVar("s0");
+  const Expression s1 = graph.CreateSizeVar("s1");
+  const Expression s2 = graph.CreateSizeVar("s2");
+
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1 + s2 + s2);
+
+  ge::ascir_op::Data x1("concat_data0", graph);
+  x1.attr.sched.axis = {z0.id, z1.id};
+  *x1.y.axis = {z0.id, z1.id};
+  *x1.y.repeats = {s0, s1};
+  *x1.y.strides = {s1, ONE};
+
+  ge::ascir_op::Load x1Local("concat_load0");
+  x1Local.x = x1.y;
+  x1Local.attr.sched.axis = {z0.id, z1.id};
+  *x1Local.y.axis = {z0.id, z1.id};
+  *x1Local.y.repeats = {s0, s1};
+  *x1Local.y.strides = {s1, ONE};
+
+  ge::ascir_op::Data x2("concat_data1", graph);
+  x2.attr.sched.axis = {z0.id, z1.id};
+  *x2.y.axis = {z0.id, z1.id};
+  *x2.y.repeats = {s0, s2};
+  *x2.y.strides = {s2, ONE};
+
+  ge::ascir_op::Load x2Local("concat_load1");
+  x2Local.x = x2.y;
+  x2Local.attr.sched.axis = {z0.id, z1.id};
+  *x2Local.y.axis = {z0.id, z1.id};
+  *x2Local.y.repeats = {s0, s2};
+  *x2Local.y.strides = {s2, ONE};
+
+  ge::ascir_op::Data concat_data2("concat_data2", graph);
+  concat_data2.attr.sched.axis = {z0.id, z1.id};
+  *concat_data2.y.axis = {z0.id, z1.id};
+  *concat_data2.y.repeats = {s0, s2};
+  *concat_data2.y.strides = {s2, ONE};
+
+  ge::ascir_op::Load concat_load2("concat_load2");
+  concat_load2.x = concat_data2.y;
+  concat_load2.attr.sched.axis = {z0.id, z1.id};
+  *concat_load2.y.axis = {z0.id, z1.id};
+  *concat_load2.y.repeats = {s0, s2};
+  *concat_load2.y.strides = {s2, ONE};
+
+  ge::ascir_op::Concat concat("concat");
+  concat.x = {x1Local.y, x2Local.y, concat_load2.y};
+  concat.attr.sched.axis = {z0.id, z1.id};
+  *concat.y.axis = {z0.id, z1.id};
+  *concat.y.repeats = {s0, s1 + s2 + s2};
+  *concat.y.strides = {s1 + s2 + s2, ONE};
+
+  ge::ascir_op::Store x_out("concat_store");
+  x_out.x = concat.y;
+  x_out.attr.sched.axis = {z0.id, z1.id};
+  *x_out.y.axis = {z0.id, z1.id};
+  *x_out.y.repeats = {s0, s1 + s2 + s2};
+  *x_out.y.strides = {s1 + s2 + s2, ONE};
+
+  ge::ascir_op::Output y("concat_out");
+  y.x = x_out.y;
+  y.y.dtype = ge::DT_FLOAT16;
+}
+
+}  // namespace
+
+/**
+ *          NetOutput
+ *            |
+ *          AscBc3
+ *        /       / \
+ *      AscBc1    AscBc2
+ *    /   \         /   \.
+ * data0  data1   data2 data3
+ */
+TEST_F(FusedGraphUnfolderTest, AscBcNodeUnfolder_With_2_Add_Node) {
+  ComputeGraphPtr compute_graph = BuildFusedGraph();
+  ASSERT_NE(compute_graph, nullptr);
+  std::map<ge::Node *, ge::AscGraph> asc_backend_to_asc_graph;
+
+  auto ascbc1 = compute_graph->FindNode("ascbc1");
+  ASSERT_NE(ascbc1, nullptr);
+  auto ascbc2 = compute_graph->FindNode("ascbc2");
+  ASSERT_NE(ascbc2, nullptr);
+  auto ascbc3 = compute_graph->FindNode("ascbc3");
+  ASSERT_NE(ascbc3, nullptr);
+
+  ge::AscGraph add_sub_graph1("add1");
+  ge::AscGraph add_sub_graph2("add2");
+  ge::AscGraph concat_sub_graph("concat");
+
+  CreateAddAscGraph(add_sub_graph1);
+  CreatAddAscGraph2(add_sub_graph2);
+  CreatConcatAscGraph(concat_sub_graph);
+
+  asc_backend_to_asc_graph.emplace(ascbc1.get(), add_sub_graph1);
+  asc_backend_to_asc_graph.emplace(ascbc2.get(), add_sub_graph2);
+  asc_backend_to_asc_graph.emplace(ascbc3.get(), concat_sub_graph);
+
+  AscGraph unfolded_asc_graph("unfolded_asc_graph");
+  int32_t ret = FusedGraphUnfolder::UnfoldFusedGraph(compute_graph, asc_backend_to_asc_graph, unfolded_asc_graph);
+  ASSERT_EQ(ret, 0);
+  ::ascir::utils::DumpGraph(unfolded_asc_graph, "AfterUnfoldFusedGraph");
+
+  auto axis = unfolded_asc_graph.GetAllAxis();
+  ASSERT_EQ(axis.size(), 2);
+  EXPECT_EQ(axis[0]->size, concat_sub_graph.GetAllAxis()[0]->size);
+  EXPECT_EQ(axis[1]->size, concat_sub_graph.GetAllAxis()[1]->size);
+  EXPECT_EQ(compute_graph->GetAllNodesSize(), 19UL);
+}
+}  // namespace optimize
