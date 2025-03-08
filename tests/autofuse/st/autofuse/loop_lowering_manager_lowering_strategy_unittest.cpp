@@ -1,0 +1,1109 @@
+
+/* Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ * ===================================================================================================================*/
+#include <chrono>
+#include <gtest/gtest.h>
+
+#include "graph/debug/ge_op_types.h"
+#include "graph/ascend_ir/ascend_ir_core/ascend_ir.h"
+#include "graph/attribute_group/attr_group_symbolic_desc.h"
+#include "graph/debug/ge_attr_define.h"
+#include "../../eager_style_graph_builder/all_ops_cpp.h"
+#include "../../eager_style_graph_builder/esb_graph.h"
+#include "graph/utils/graph_utils_ex.h"
+#include "graph/utils/graph_utils.h"
+
+#include "lowering/loop_api.h"
+#include "lowering/lowerings.h"
+#include "utils/autofuse_attrs.h"
+#include "lowering/asc_ir_lowerer.h"
+#include "../../eager_style_graph_builder/compliant_op_desc_builder.h"
+
+using namespace std;
+using namespace testing;
+
+namespace ge {
+template <typename T>
+es::Tensor CreateConst(es::Graph &graph, ge::DataType dtype, const std::vector<int64_t> &dims, std::vector<T> value) {
+  auto result = es::FileConstant(graph, dims, dtype);
+  GeTensorDesc desc(GeShape(dims), ge::FORMAT_ND, dtype);
+  GeTensorPtr tensor =
+      std::make_shared<GeTensor>(desc, reinterpret_cast<uint8_t *>(value.data()), sizeof(T) * value.size());
+  AttrUtils::SetTensor(result.GetEsbTensor()->GetProducer()->GetOpDesc(), "value", tensor);
+  result.GetEsbTensor()->GetProducer()->GetOpDesc()->SetType(ge::CONSTANT);
+  return result;
+}
+
+namespace {
+REGISTER_LOWERING(ZeroLikeStub) {
+  auto zero = loop::Scalar("0", ge::DT_INT32);
+  (void)loop::Store(node->GetOutDataAnchor(0),
+                    loop::Broadcast(zero, std::vector(node->GetOpDesc()->GetOutputDesc(0).GetShape().GetDimNum(),
+                                                      loop::BroadcastOp::DimKind::kNormal)));
+  return GRAPH_SUCCESS;
+}
+
+REGISTER_LOWERING(DynamicQuantStub) {
+  (void)loop::Store(node->GetOutDataAnchor(0), loop::Abs(loop::Load(node->GetInDataAnchor(0))));
+  (void)loop::Store(node->GetOutDataAnchor(1), loop::Exp(loop::Load(node->GetInDataAnchor(0))));
+  return GRAPH_SUCCESS;
+}
+
+REGISTER_LOWERING(AbsRepeat5) {
+  auto v = loop::Load(node->GetInDataAnchor(0));
+  for (size_t i = 0U; i < 5U; i++) {
+    v = loop::Abs(v);
+  }
+  (void)loop::Store(node->GetOutDataAnchor(0), v);
+  return GRAPH_SUCCESS;
+}
+
+std::string ReadableComputeGraph(const ComputeGraphPtr &graph) {
+  std::stringstream ss;
+  std::map<OutDataAnchorPtr, std::string> anchor_name;
+  ss << "ComputeGraph(" << graph->GetName() << ")" << std::endl;
+  std::set<NodePtr> can_reached;
+  std::stack<NodePtr> stack;
+  auto sink = graph->FindFirstNodeMatchType(NETOUTPUT);
+  can_reached.insert(sink);
+  if (sink != nullptr) {
+    stack.push(sink);
+    while (!stack.empty()) {
+      auto current = stack.top();
+      stack.pop();
+      for (auto &in_node : current->GetInAllNodes()) {
+        if (can_reached.insert(in_node).second) {
+          stack.push(in_node);
+        }
+      }
+    }
+  }
+  for (const auto &node : graph->GetAllNodes()) {
+    if (can_reached.find(node) == can_reached.end()) {
+      continue;
+    }
+    std::vector<std::string> input_names;
+    std::vector<std::string> control_names;
+    for (auto &anchor : node->GetAllInDataAnchors()) {
+      auto peer = anchor->GetPeerOutAnchor();
+      if (peer == nullptr) {
+        continue;
+      }
+      input_names.emplace_back(anchor_name[peer]);
+    }
+    for (auto &in_control : node->GetInControlNodes()) {
+      control_names.emplace_back(in_control->GetName());
+    }
+    std::vector<std::string> output_names;
+    for (auto &anchor : node->GetAllOutDataAnchors()) {
+      output_names.emplace_back("tmp" + std::to_string(anchor_name.size()));
+      anchor_name[anchor] = output_names.back();
+    }
+    if (output_names.size() > 1U) {
+      ss << loop::StrJoin(output_names) << " = ";
+    } else if (!output_names.empty()) {
+      ss << output_names[0] << " = ";
+    }
+    if (control_names.empty()) {
+      ss << "ge." << node->GetType() << "(" << node->GetName() << ", " << loop::StrJoin(input_names) << ")"
+         << std::endl;
+    } else {
+      ss << "ge." << node->GetType() << "(" << node->GetName() << ", " << loop::StrJoin(input_names) << ", "
+         << loop::StrJoin(control_names) << ")" << std::endl;
+    }
+  }
+  return ss.str();
+}
+}  // namespace
+
+class LoopGraphLoweringStrategyUT : public testing::Test {
+ public:
+ protected:
+  void SetUp() override {
+    es_graph_ = std::unique_ptr<es::Graph>(new es::Graph("graph"));
+  }
+  void TearDown() override {}
+  std::unique_ptr<es::Graph> es_graph_;
+};
+
+TEST_F(LoopGraphLoweringStrategyUT, SimpleIn2Out1Lowering) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
+    data0.SetSymbolShape({"s0", "s1", "s2"});
+    data1.SetSymbolShape({"s0", "s1", "s2"});
+    auto add = es::Add(data0, data1);
+    add.SetSymbolShape({"s0", "s1", "s2"});
+    es_graph_->SetOutput(add, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto add = cg->FindNode("Add_0");
+  ASSERT_NE(add, nullptr);
+
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  auto kernel = ge::loop::GetKernelBox(add->GetOutDataAnchor(0));
+  EXPECT_TRUE(kernel.IsRealized());
+
+  ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg), GRAPH_SUCCESS);
+}
+
+TEST_F(LoopGraphLoweringStrategyUT, RealizeAsTooManyOps) {
+  size_t num_ops = 50U;
+  [this, num_ops]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s0", "s1", "s2"});
+    std::vector<es::Tensor> ops{data0};
+    for (size_t i = 0; i < num_ops; i++) {
+      auto exp = es::Abs(ops.back());
+      exp.SetSymbolShape({"s0", "s1", "s2"});
+      ops.push_back(exp);
+    }
+    es_graph_->SetOutput(ops.back(), 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+
+  std::vector<ge::NodePtr> exps;
+  for (size_t i = 0; i < num_ops; i++) {
+    auto exp = cg->FindNode("Abs_" + std::to_string(i));
+    ASSERT_NE(exp, nullptr);
+    exps.push_back(exp);
+  }
+
+  LoweringConfig config;
+  config.max_loop_ops = 5U;
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg, config), GRAPH_SUCCESS);
+  for (size_t i = 0; i < num_ops; i++) {
+    if (i + 1 == num_ops) {
+      EXPECT_TRUE(loop::GetKernelBox(exps[i]->GetOutDataAnchor(0)).IsRealized());
+    } else {
+      EXPECT_EQ(loop::GetKernelBox(exps[i]->GetOutDataAnchor(0)).IsRealized(), ((i + 1) % config.max_loop_ops) == 0);
+    }
+  }
+
+  ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg), GRAPH_SUCCESS);
+}
+
+TEST_F(LoopGraphLoweringStrategyUT, RealizeAsTooManyLoads) {
+  size_t num_ops = 50U;
+  [this, num_ops]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s0", "s1", "s2"});
+    std::vector<es::Tensor> ops{data0};
+    for (size_t i = 0; i < num_ops; i++) {
+      auto data = es_graph_->CreateInput(i + 1, ("data" + std::to_string(i + 1)).c_str(), nullptr);
+      data.SetSymbolShape({"s0", "s1", "s2"});
+      auto add = es::Add(ops.back(), data);
+      add.SetSymbolShape({"s0", "s1", "s2"});
+      ops.push_back(add);
+    }
+    es_graph_->SetOutput(ops.back(), 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+
+  std::vector<ge::NodePtr> adds;
+  for (size_t i = 0; i < num_ops; i++) {
+    auto add = cg->FindNode("Add_" + std::to_string(i));
+    ASSERT_NE(add, nullptr);
+    adds.push_back(add);
+  }
+
+  LoweringConfig config;
+  config.max_loop_loads = 5U;
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg, config), GRAPH_SUCCESS);
+  for (size_t i = 0; i < num_ops; i++) {
+    if (i + 1 == num_ops) {
+      EXPECT_TRUE(loop::GetKernelBox(adds[i]->GetOutDataAnchor(0)).IsRealized());
+    } else {
+      EXPECT_EQ(loop::GetKernelBox(adds[i]->GetOutDataAnchor(0)).IsRealized(), (i % 4) == 3);
+    }
+  }
+
+  ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg), GRAPH_SUCCESS);
+}
+
+TEST_F(LoopGraphLoweringStrategyUT, RealizeAsReduction) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s0", "s1", "s2"});
+    auto axis = CreateConst(*es_graph_, ge::DT_INT32, {1}, std::vector<int32_t>{1});
+    auto reduce = es::ReduceSum(data0, axis, false);
+    reduce.SetSymbolShape({"s0", "s2"});
+    auto abs = es::Abs(reduce);
+    abs.SetSymbolShape({"s0", "s2"});
+    es_graph_->SetOutput(abs, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto reduce = cg->FindNode("ReduceSum_1");
+  ASSERT_NE(reduce, nullptr);
+
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+
+  auto kernel = ge::loop::GetKernelBox(reduce->GetOutDataAnchor(0));
+  ASSERT_FALSE(kernel.IsExternKernel());
+  EXPECT_TRUE(kernel.IsRealized());
+}
+
+TEST_F(LoopGraphLoweringStrategyUT, SkippedFuseToAscBackendAsTooFewAscIrNodes) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
+    data0.SetSymbolShape({"s0", "s1", "s2"});
+    data1.SetSymbolShape({"s0", "s1", "s2"});
+    auto add = es::Add(data0, data1);
+    add.SetSymbolShape({"s0", "s1", "s2"});
+    es_graph_->SetOutput(add, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto add = cg->FindNode("Add_0");
+  ASSERT_NE(add, nullptr);
+
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  AscBackendFuseConfig config;
+  config.min_ascend_ir_nodes = 2U;  // fused kernel box has only 1
+  ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg, config), GRAPH_SUCCESS);
+
+  auto asc_node_name = loop::BufferName(add->GetOutDataAnchor(0)) + "_asc";
+  auto asc_node = cg->FindNode(asc_node_name);
+  ASSERT_EQ(asc_node, nullptr);
+}
+
+TEST_F(LoopGraphLoweringStrategyUT, FuseToAscBackendAsConfigured) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
+    data0.SetSymbolShape({"s0", "s1", "s2"});
+    data1.SetSymbolShape({"s0", "s1", "s2"});
+    auto add = es::Add(data0, data1);
+    add.SetSymbolShape({"s0", "s1", "s2"});
+    es_graph_->SetOutput(add, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto add = cg->FindNode("Add_0");
+  ASSERT_NE(add, nullptr);
+
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  AscBackendFuseConfig config;
+  config.min_ascend_ir_nodes = 1U;
+  ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg, config), GRAPH_SUCCESS);
+
+  auto asc_node_name = loop::BufferName(add->GetOutDataAnchor(0)) + "_asc";
+  auto asc_node = cg->FindNode(asc_node_name);
+  ASSERT_NE(asc_node, nullptr);
+
+  ASSERT_EQ(asc_node->GetInDataAnchor(0)->GetPeerOutAnchor(), cg->FindNode("data0")->GetOutDataAnchor(0));
+  ASSERT_EQ(asc_node->GetInDataAnchor(1)->GetPeerOutAnchor(), cg->FindNode("data1")->GetOutDataAnchor(0));
+}
+
+TEST_F(LoopGraphLoweringStrategyUT, OriginComputeGraphIsCorrect) {
+  size_t num_ops = 2U;
+  [this, num_ops]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s0", "s1", "s2"});
+    std::vector<es::Tensor> ops{data0};
+    for (size_t i = 0; i < num_ops; i++) {
+      auto exp = es::Abs(ops.back());
+      exp.SetSymbolShape({"s0", "s1", "s2"});
+      ops.push_back(exp);
+    }
+    es_graph_->SetOutput(ops.back(), 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+
+  std::vector<ge::NodePtr> exps;
+  for (size_t i = 0; i < num_ops; i++) {
+    auto exp = cg->FindNode("Abs_" + std::to_string(i));
+    ASSERT_NE(exp, nullptr);
+    exps.push_back(exp);
+  }
+
+  LoweringConfig config;
+  config.max_loop_ops = 1U;
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg, config), GRAPH_SUCCESS);
+  AscBackendFuseConfig asc_config;
+  asc_config.min_ascend_ir_nodes = 1U;
+  ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg, asc_config), GRAPH_SUCCESS);
+  auto exp1_asc_node_name = loop::BufferName(exps[0]->GetOutDataAnchor(0)) + "_asc";
+  auto exp2_asc_node_name = loop::BufferName(exps[1]->GetOutDataAnchor(0)) + "_asc";
+
+  auto exp1_asc = cg->FindNode(exp1_asc_node_name);
+  ASSERT_NE(exp1_asc, nullptr);
+  auto exp2_asc = cg->FindNode(exp2_asc_node_name);
+  ASSERT_NE(exp2_asc, nullptr);
+
+  auto fuse1_attrs = exp1_asc->GetOpDesc()->GetOrCreateAttrsGroup<AutoFuseAttrs>();
+  ASSERT_NE(fuse1_attrs, nullptr);
+  auto origin_compute_graph = LoweringManager::GetFusedOriginComputeGraph(*fuse1_attrs);
+  ASSERT_NE(origin_compute_graph, nullptr);
+  EXPECT_EQ(ReadableComputeGraph(origin_compute_graph),
+            R"(ComputeGraph(Abs_0_out0_graph_origin)
+tmp0 = ge.Data(data0_out0, [])
+tmp1 = ge.Abs(Abs_0, [tmp0])
+ge.NetOutput(Abs_0_out0, [tmp1])
+)");
+
+  auto fuse2_attrs = exp2_asc->GetOpDesc()->GetOrCreateAttrsGroup<AutoFuseAttrs>();
+  ASSERT_NE(fuse2_attrs, nullptr);
+  auto origin_compute_graph2 = LoweringManager::GetFusedOriginComputeGraph(*fuse2_attrs);
+  ASSERT_NE(origin_compute_graph2, nullptr);
+  EXPECT_EQ(ReadableComputeGraph(origin_compute_graph2),
+            R"(ComputeGraph(Abs_1_out0_graph_origin)
+tmp0 = ge.Data(Abs_0_out0_asc_out0, [])
+tmp1 = ge.Abs(Abs_1, [tmp0])
+ge.NetOutput(Abs_1_out0, [tmp1])
+)");
+}
+
+TEST_F(LoopGraphLoweringStrategyUT, SkipFuseAsDifferentStreamLabel) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s0", "s1", "s2"});
+    auto exp1 = es::Abs(data0);
+    exp1.SetSymbolShape({"s0", "s1", "s2"});
+    auto exp2 = es::Abs(exp1);
+    exp2.SetSymbolShape({"s0", "s1", "s2"});
+    es_graph_->SetOutput(exp2, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto exp1 = cg->FindNode("Abs_0");
+  auto exp2 = cg->FindNode("Abs_1");
+  ASSERT_NE(exp1, nullptr);
+  ASSERT_NE(exp2, nullptr);
+
+  ge::AttrUtils::SetStr(exp1->GetOpDesc(), "_user_stream_label", "stream1");
+  ge::AttrUtils::SetStr(exp2->GetOpDesc(), "_user_stream_label", "stream2");
+
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+
+  AscBackendFuseConfig config;
+  config.min_ascend_ir_nodes = 1U;
+  ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg, config), GRAPH_SUCCESS);
+
+  auto exp1_asc_node_name = loop::BufferName(exp1->GetOutDataAnchor(0)) + "_asc";
+  ASSERT_NE(cg->FindNode(exp1_asc_node_name), nullptr);
+  auto exp2_asc_node_name = loop::BufferName(exp2->GetOutDataAnchor(0)) + "_asc";
+  ASSERT_NE(cg->FindNode(exp2_asc_node_name), nullptr);
+}
+
+TEST_F(LoopGraphLoweringStrategyUT, FuseAsSameStreamLabel) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s0", "s1", "s2"});
+    auto exp1 = es::Abs(data0);
+    exp1.SetSymbolShape({"s0", "s1", "s2"});
+    auto exp2 = es::Abs(exp1);
+    exp2.SetSymbolShape({"s0", "s1", "s2"});
+    es_graph_->SetOutput(exp2, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto exp1 = cg->FindNode("Abs_0");
+  auto exp2 = cg->FindNode("Abs_1");
+  ASSERT_NE(exp1, nullptr);
+  ASSERT_NE(exp2, nullptr);
+
+  ge::AttrUtils::SetStr(exp1->GetOpDesc(), "_user_stream_label", "stream1");
+  ge::AttrUtils::SetStr(exp2->GetOpDesc(), "_user_stream_label", "stream1");
+
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+
+  AscBackendFuseConfig config;
+  config.min_ascend_ir_nodes = 1U;
+  ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg, config), GRAPH_SUCCESS);
+
+  auto exp1_asc_node_name = loop::BufferName(exp1->GetOutDataAnchor(0)) + "_asc";
+  ASSERT_EQ(cg->FindNode(exp1_asc_node_name), nullptr);
+  auto exp2_asc_node_name = loop::BufferName(exp2->GetOutDataAnchor(0)) + "_asc";
+  ASSERT_NE(cg->FindNode(exp2_asc_node_name), nullptr);
+}
+
+TEST_F(LoopGraphLoweringStrategyUT, FuseAsOnesideStreamLabelCase1) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s0", "s1", "s2"});
+    auto exp1 = es::Abs(data0);
+    exp1.SetSymbolShape({"s0", "s1", "s2"});
+    auto exp2 = es::Abs(exp1);
+    exp2.SetSymbolShape({"s0", "s1", "s2"});
+    es_graph_->SetOutput(exp2, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto exp1 = cg->FindNode("Abs_0");
+  auto exp2 = cg->FindNode("Abs_1");
+  ASSERT_NE(exp1, nullptr);
+  ASSERT_NE(exp2, nullptr);
+
+  ge::AttrUtils::SetStr(exp1->GetOpDesc(), "_user_stream_label", "stream1");
+
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+
+  AscBackendFuseConfig config;
+  config.min_ascend_ir_nodes = 1U;
+  ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg, config), GRAPH_SUCCESS);
+
+  auto exp1_asc_node_name = loop::BufferName(exp1->GetOutDataAnchor(0)) + "_asc";
+  ASSERT_EQ(cg->FindNode(exp1_asc_node_name), nullptr);
+  auto exp2_asc_node_name = loop::BufferName(exp2->GetOutDataAnchor(0)) + "_asc";
+  ASSERT_NE(cg->FindNode(exp2_asc_node_name), nullptr);
+}
+
+TEST_F(LoopGraphLoweringStrategyUT, FuseAsOnesideStreamLabelCase2) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s0", "s1", "s2"});
+    auto exp1 = es::Abs(data0);
+    exp1.SetSymbolShape({"s0", "s1", "s2"});
+    auto exp2 = es::Abs(exp1);
+    exp2.SetSymbolShape({"s0", "s1", "s2"});
+    es_graph_->SetOutput(exp2, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto exp1 = cg->FindNode("Abs_0");
+  auto exp2 = cg->FindNode("Abs_1");
+  ASSERT_NE(exp1, nullptr);
+  ASSERT_NE(exp2, nullptr);
+
+  ge::AttrUtils::SetStr(exp2->GetOpDesc(), "_user_stream_label", "stream1");
+
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+
+  AscBackendFuseConfig config;
+  config.min_ascend_ir_nodes = 1U;
+  ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg, config), GRAPH_SUCCESS);
+
+  auto exp1_asc_node_name = loop::BufferName(exp1->GetOutDataAnchor(0)) + "_asc";
+  ASSERT_EQ(cg->FindNode(exp1_asc_node_name), nullptr);
+  auto exp2_asc_node_name = loop::BufferName(exp2->GetOutDataAnchor(0)) + "_asc";
+  ASSERT_NE(cg->FindNode(exp2_asc_node_name), nullptr);
+}
+
+TEST_F(LoopGraphLoweringStrategyUT, FuseCaseStreamLabelLabel1ThenNULLThenLabel2) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s0", "s1", "s2"});
+    auto exp1 = es::Abs(data0);
+    exp1.SetSymbolShape({"s0", "s1", "s2"});
+    auto exp2 = es::Abs(exp1);
+    exp2.SetSymbolShape({"s0", "s1", "s2"});
+    auto exp3 = es::Abs(exp2);
+    exp3.SetSymbolShape({"s0", "s1", "s2"});
+    es_graph_->SetOutput(exp3, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto exp1 = cg->FindNode("Abs_0");
+  auto exp2 = cg->FindNode("Abs_1");
+  auto exp3 = cg->FindNode("Abs_2");
+  ASSERT_NE(exp1, nullptr);
+  ASSERT_NE(exp2, nullptr);
+  ASSERT_NE(exp3, nullptr);
+
+  ge::AttrUtils::SetStr(exp1->GetOpDesc(), "_user_stream_label", "stream1");
+  ge::AttrUtils::SetStr(exp3->GetOpDesc(), "_user_stream_label", "stream2");
+
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+
+  AscBackendFuseConfig config;
+  config.min_ascend_ir_nodes = 1U;
+  ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg, config), GRAPH_SUCCESS);
+
+  auto exp2_asc_node_name = loop::BufferName(exp2->GetOutDataAnchor(0)) + "_asc";
+  ASSERT_NE(cg->FindNode(exp2_asc_node_name), nullptr);
+  auto exp3_asc_node_name = loop::BufferName(exp3->GetOutDataAnchor(0)) + "_asc";
+  ASSERT_NE(cg->FindNode(exp3_asc_node_name), nullptr);
+}
+
+TEST_F(LoopGraphLoweringStrategyUT, NodeWithControlIfLoweringNotUseInputData) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s0", "s1", "s2"});
+    auto zero_like = es::ZerosLike(data0);
+    zero_like.SetSymbolShape({"s0", "s1", "s2"});
+    es_graph_->SetOutput(zero_like, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  cg->FindFirstNodeMatchType("ZerosLike")->GetOpDesc()->SetType("ZeroLikeStub");
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg), GRAPH_SUCCESS);
+  EXPECT_EQ(ReadableComputeGraph(cg), R"(ComputeGraph(graph)
+tmp0 = ge.Data(data0, [])
+tmp1 = ge.AscBackend(ZerosLike_0_out0_asc, [], [data0])
+tmp2 = ge.NetOutput(NetOutput, [tmp1])
+)");
+}
+
+TEST_F(LoopGraphLoweringStrategyUT, NodeInputCanRealizeEvenLoweringNotUseInputData) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s0", "s1", "s2"});
+    auto abs = es::Abs(data0);
+    abs.SetSymbolShape({"s0", "s1", "s2"});
+    auto zero_like = es::ZerosLike(abs);
+    zero_like.SetSymbolShape({"s0", "s1", "s2"});
+    es_graph_->SetOutput(zero_like, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  cg->FindFirstNodeMatchType("ZerosLike")->GetOpDesc()->SetType("ZeroLikeStub");
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg), GRAPH_SUCCESS);
+  EXPECT_EQ(ReadableComputeGraph(cg), R"(ComputeGraph(graph)
+tmp0 = ge.Data(data0, [])
+tmp1 = ge.AscBackend(Abs_0_out0_asc, [tmp0])
+tmp2 = ge.AscBackend(ZerosLike_1_out0_asc, [], [Abs_0_out0_asc])
+tmp3 = ge.NetOutput(NetOutput, [tmp2])
+)");
+}
+
+TEST_F(LoopGraphLoweringStrategyUT, LiftingOneNodeAsOnlyOneCanfusePointwise) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s0", "s1", "s2"});
+    auto abs = es::Abs(data0);
+    abs.SetSymbolShape({"s0", "s1", "s2"});
+    es_graph_->SetOutput(abs, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg), GRAPH_SUCCESS);
+  EXPECT_EQ(ReadableComputeGraph(cg), R"(ComputeGraph(graph)
+tmp0 = ge.Data(data0, [])
+tmp1 = ge.AscBackend(Abs_0_out0_asc, [tmp0])
+tmp2 = ge.NetOutput(NetOutput, [tmp1])
+)");
+  ASSERT_EQ(LoweringManager::LiftingOneNodeAscBackendOp(cg), GRAPH_SUCCESS);
+  EXPECT_EQ(ReadableComputeGraph(cg), R"(ComputeGraph(graph)
+tmp0 = ge.Data(data0, [])
+tmp1 = ge.Abs(Abs_0, [tmp0])
+tmp2 = ge.NetOutput(NetOutput, [tmp1])
+)");
+}
+
+TEST_F(LoopGraphLoweringStrategyUT, LiftingOneNodeAsOnlyOneCanfuseReduction) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s0", "s1", "s2"});
+    auto reduce = es::ReduceSumD(data0, {0});
+    reduce.SetSymbolShape({"s1", "s2"});
+    es_graph_->SetOutput(reduce, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg), GRAPH_SUCCESS);
+  EXPECT_EQ(ReadableComputeGraph(cg), R"(ComputeGraph(graph)
+tmp0 = ge.Data(data0, [])
+tmp1 = ge.AscBackend(ReduceSumD_0_out0_asc, [tmp0])
+tmp2 = ge.NetOutput(NetOutput, [tmp1])
+)");
+  ASSERT_EQ(LoweringManager::LiftingOneNodeAscBackendOp(cg), GRAPH_SUCCESS);
+  EXPECT_EQ(ReadableComputeGraph(cg), R"(ComputeGraph(graph)
+tmp0 = ge.Data(data0, [])
+tmp1 = ge.ReduceSumD(ReduceSumD_0, [tmp0])
+tmp2 = ge.NetOutput(NetOutput, [tmp1])
+)");
+}
+
+TEST_F(LoopGraphLoweringStrategyUT, LiftingOneNodeAsOutputDontUseInputData) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s0", "s1", "s2"});
+    auto abs = es::Abs(data0);
+    abs.SetSymbolShape({"s0", "s1", "s2"});
+    auto zero_like = es::ZerosLike(abs);
+    zero_like.SetSymbolShape({"s0", "s1", "s2"});
+    es_graph_->SetOutput(zero_like, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  cg->FindFirstNodeMatchType("ZerosLike")->GetOpDesc()->SetType("ZeroLikeStub");
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg), GRAPH_SUCCESS);
+  EXPECT_EQ(ReadableComputeGraph(cg), R"(ComputeGraph(graph)
+tmp0 = ge.Data(data0, [])
+tmp1 = ge.AscBackend(Abs_0_out0_asc, [tmp0])
+tmp2 = ge.AscBackend(ZerosLike_1_out0_asc, [], [Abs_0_out0_asc])
+tmp3 = ge.NetOutput(NetOutput, [tmp2])
+)");
+  ASSERT_EQ(LoweringManager::LiftingOneNodeAscBackendOp(cg), GRAPH_SUCCESS);
+  cg->FindFirstNodeMatchType("ZeroLikeStub")->GetOpDesc()->SetType("ZerosLike");
+  EXPECT_EQ(ReadableComputeGraph(cg), R"(ComputeGraph(graph)
+tmp0 = ge.Data(data0, [])
+tmp1 = ge.Abs(Abs_0, [tmp0])
+tmp2 = ge.ZerosLike(ZerosLike_1, [tmp1])
+tmp3 = ge.NetOutput(NetOutput, [tmp2])
+)");
+}
+
+TEST_F(LoopGraphLoweringStrategyUT, LiftingOneNodeAsOutputDontUseInputDataButFused) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s0", "s1", "s2"});
+    auto abs = es::Abs(data0);
+    abs.SetSymbolShape({"s0", "s1", "s2"});
+    auto zero_like = es::ZerosLike(abs);
+    zero_like.SetSymbolShape({"s0", "s1", "s2"});
+    auto exp = es::Abs(zero_like);
+    exp.SetSymbolShape({"s0", "s1", "s2"});
+    es_graph_->SetOutput(exp, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  cg->FindFirstNodeMatchType("ZerosLike")->GetOpDesc()->SetType("ZeroLikeStub");
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg), GRAPH_SUCCESS);
+  EXPECT_EQ(ReadableComputeGraph(cg), R"(ComputeGraph(graph)
+tmp0 = ge.Data(data0, [])
+tmp1 = ge.AscBackend(Abs_0_out0_asc, [tmp0])
+tmp2 = ge.AscBackend(Abs_2_out0_asc, [], [Abs_0_out0_asc])
+tmp3 = ge.NetOutput(NetOutput, [tmp2])
+)");
+  ASSERT_EQ(LoweringManager::LiftingOneNodeAscBackendOp(cg), GRAPH_SUCCESS);
+  EXPECT_EQ(ReadableComputeGraph(cg), R"(ComputeGraph(graph)
+tmp0 = ge.Data(data0, [])
+tmp1 = ge.Abs(Abs_0, [tmp0])
+tmp2 = ge.AscBackend(Abs_2_out0_asc, [], [Abs_0])
+tmp3 = ge.NetOutput(NetOutput, [tmp2])
+)");
+}
+
+TEST_F(LoopGraphLoweringStrategyUT, LiftingCombinedOneNodeAscBackendOp) {
+  size_t num_ops = 3U;
+  [this, num_ops]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s0", "s1", "s2"});
+    std::vector<es::Tensor> ops{data0};
+    for (size_t i = 0; i < num_ops; i++) {
+      auto abs = es::Abs(ops.back());
+      abs.SetSymbolShape({"s0", "s1", "s2"});
+      ops.push_back(abs);
+    }
+    es_graph_->SetOutput(ops.back(), 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+
+  LoweringConfig config;
+  config.max_loop_ops = 1U;  // trigger one node asc backend op
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg, config), GRAPH_SUCCESS);
+  ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg), GRAPH_SUCCESS);
+  EXPECT_EQ(ReadableComputeGraph(cg), R"(ComputeGraph(graph)
+tmp0 = ge.Data(data0, [])
+tmp1 = ge.AscBackend(Abs_0_out0_asc, [tmp0])
+tmp2 = ge.AscBackend(Abs_1_out0_asc, [tmp1])
+tmp3 = ge.AscBackend(Abs_2_out0_asc, [tmp2])
+tmp4 = ge.NetOutput(NetOutput, [tmp3])
+)");
+  ASSERT_EQ(LoweringManager::LiftingOneNodeAscBackendOp(cg), GRAPH_SUCCESS);
+  EXPECT_EQ(ReadableComputeGraph(cg), R"(ComputeGraph(graph)
+tmp0 = ge.Data(data0, [])
+tmp1 = ge.Abs(Abs_0, [tmp0])
+tmp2 = ge.Abs(Abs_1, [tmp1])
+tmp3 = ge.Abs(Abs_2, [tmp2])
+tmp4 = ge.NetOutput(NetOutput, [tmp3])
+)");
+}
+
+TEST_F(LoopGraphLoweringStrategyUT, DynamicOutputLiftingAsAllNodesNeedLifting) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s0", "s1", "s2"});
+    auto n = es::DynamicQuant(data0);  // Don't care op type, Just for multi output
+    n.y.SetSymbolShape({"s0", "s1", "s2"});
+    n.scale.SetSymbolShape({"s0", "s1", "s2"});
+    es_graph_->SetOutput(n.y, 0);
+    es_graph_->SetOutput(n.scale, 1);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  cg->FindFirstNodeMatchType("DynamicQuant")->GetOpDesc()->SetType("DynamicQuantStub");
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg), GRAPH_SUCCESS);
+  EXPECT_EQ(ReadableComputeGraph(cg), R"(ComputeGraph(graph)
+tmp0 = ge.Data(data0, [])
+tmp1 = ge.AscBackend(DynamicQuant_0_out0_asc, [tmp0])
+tmp2 = ge.AscBackend(DynamicQuant_0_out1_asc, [tmp0])
+[tmp3, tmp4] = ge.NetOutput(NetOutput, [tmp1, tmp2])
+)");
+  ASSERT_EQ(LoweringManager::LiftingOneNodeAscBackendOp(cg), GRAPH_SUCCESS);
+  cg->FindFirstNodeMatchType("DynamicQuantStub")->GetOpDesc()->SetType("DynamicQuant");
+  EXPECT_EQ(ReadableComputeGraph(cg), R"(ComputeGraph(graph)
+tmp0 = ge.Data(data0, [])
+[tmp1, tmp2] = ge.DynamicQuant(DynamicQuant_0, [tmp0])
+[tmp3, tmp4] = ge.NetOutput(NetOutput, [tmp1, tmp2])
+)");
+}
+
+TEST_F(LoopGraphLoweringStrategyUT, DynamicOutputSkipLiftingAsOneNodesFused) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s0", "s1", "s2"});
+    auto n = es::DynamicQuant(data0);  // Don't care op type, Just for multi output
+    n.y.SetSymbolShape({"s0", "s1", "s2"});
+    n.scale.SetSymbolShape({"s0", "s1", "s2"});
+    auto abs = es::Abs(n.y);
+    abs.SetSymbolShape({"s0", "s1", "s2"});
+    es_graph_->SetOutput(n.scale, 0);
+    es_graph_->SetOutput(abs, 1);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  cg->FindFirstNodeMatchType("DynamicQuant")->GetOpDesc()->SetType("DynamicQuantStub");
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg), GRAPH_SUCCESS);
+  EXPECT_EQ(ReadableComputeGraph(cg), R"(ComputeGraph(graph)
+tmp0 = ge.Data(data0, [])
+tmp1 = ge.AscBackend(DynamicQuant_0_out1_asc, [tmp0])
+tmp2 = ge.AscBackend(Abs_1_out0_asc, [tmp0])
+[tmp3, tmp4] = ge.NetOutput(NetOutput, [tmp1, tmp2])
+)");
+  ASSERT_EQ(LoweringManager::LiftingOneNodeAscBackendOp(cg), GRAPH_SUCCESS);
+  cg->FindFirstNodeMatchType("DynamicQuantStub")->GetOpDesc()->SetType("DynamicQuant");
+  EXPECT_EQ(ReadableComputeGraph(cg), R"(ComputeGraph(graph)
+tmp0 = ge.Data(data0, [])
+tmp1 = ge.AscBackend(DynamicQuant_0_out1_asc, [tmp0])
+tmp2 = ge.AscBackend(Abs_1_out0_asc, [tmp0])
+[tmp3, tmp4] = ge.NetOutput(NetOutput, [tmp1, tmp2])
+)");
+}
+
+TEST_F(LoopGraphLoweringStrategyUT, TriggerRealizeAsControlEdges) {
+  [this]() {
+    auto data = es_graph_->CreateInput(0, "data0", nullptr);
+    data.SetSymbolShape({"s0", "s1", "s2"});
+    auto abs1 = es::Abs(data);  // 3 inputs
+    abs1.SetSymbolShape({"s0", "s1", "s2"});
+    auto abs2 = es::Abs(abs1);  // 5 inputs after lowering fuse
+    abs2.SetSymbolShape({"s0", "s1", "s2"});
+    es_graph_->SetOutput(abs2, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  GraphUtils::AddEdge(cg->FindNode("Abs_0")->GetOutControlAnchor(), cg->FindNode("Abs_1")->GetInControlAnchor());
+  LoweringConfig config;
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg, config), GRAPH_SUCCESS);
+  ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg), GRAPH_SUCCESS);
+  EXPECT_EQ(ReadableComputeGraph(cg), R"(ComputeGraph(graph)
+tmp0 = ge.Data(data0, [])
+tmp1 = ge.AscBackend(Abs_0_out0_asc, [tmp0])
+tmp2 = ge.AscBackend(Abs_1_out0_asc, [tmp1], [Abs_0_out0_asc])
+tmp3 = ge.NetOutput(NetOutput, [tmp2])
+)");
+}
+
+TEST_F(LoopGraphLoweringStrategyUT, TriggerRealizeAsHeavyOps) {
+  [this]() {
+    auto data = es_graph_->CreateInput(0, "data0", nullptr);
+    data.SetSymbolShape({"s0", "s1", "s2"});
+    auto abs = es::Abs(data);
+    abs.SetSymbolShape({"s0", "s1", "s2"});
+    auto exp = es::Exp(abs);
+    exp.SetSymbolShape({"s0", "s1", "s2"});
+    abs = es::Abs(exp);
+    abs.SetSymbolShape({"s0", "s1", "s2"});
+    es_graph_->SetOutput(abs, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  LoweringConfig config;
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg, config), GRAPH_SUCCESS);
+  ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg), GRAPH_SUCCESS);
+  EXPECT_EQ(ReadableComputeGraph(cg), R"(ComputeGraph(graph)
+tmp0 = ge.Data(data0, [])
+tmp1 = ge.AscBackend(Exp_1_out0_asc, [tmp0])
+tmp2 = ge.AscBackend(Abs_2_out0_asc, [tmp1])
+tmp3 = ge.NetOutput(NetOutput, [tmp2])
+)");
+}
+
+TEST_F(LoopGraphLoweringStrategyUT, TriggerRealizeInputsAndLoweringAndSucceed) {
+  [this]() {
+    std::vector<es::Tensor> datas;
+    constexpr int32_t num_loads = 5;
+    for (int i = 0; i < num_loads; i++) {
+      datas.push_back(es_graph_->CreateInput(i, ("data" + std::to_string(i)).c_str(), nullptr));
+      datas.back().SetSymbolShape({"s0", "s1", "s2"});
+    }
+    auto addn1 = es::AddN({datas[0], datas[1], datas[2]}, 3);  // 3 inputs
+    addn1.SetSymbolShape({"s0", "s1", "s2"});
+    auto addn2 = es::AddN({addn1, datas[3], datas[4]}, 3);  // 5 inputs after lowering fuse
+    addn2.SetSymbolShape({"s0", "s1", "s2"});
+    es_graph_->SetOutput(addn2, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  LoweringConfig config;
+  config.max_loop_loads = 4U;  // trigger realize inputs after lowering addn2
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg, config), GRAPH_SUCCESS);
+  ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg), GRAPH_SUCCESS);
+  EXPECT_EQ(ReadableComputeGraph(cg), R"(ComputeGraph(graph)
+tmp0 = ge.Data(data0, [])
+tmp1 = ge.Data(data1, [])
+tmp2 = ge.Data(data2, [])
+tmp3 = ge.Data(data3, [])
+tmp4 = ge.Data(data4, [])
+tmp5 = ge.AscBackend(AddN_0_out0_asc, [tmp0, tmp1, tmp2])
+tmp6 = ge.AscBackend(AddN_1_out0_asc, [tmp5, tmp3, tmp4])
+tmp7 = ge.NetOutput(NetOutput, [tmp6])
+)");
+}
+
+TEST_F(LoopGraphLoweringStrategyUT, TriggerRealizeInputsAndLoweringAndFallback) {
+  [this]() {
+    std::vector<es::Tensor> datas;
+    constexpr int32_t num_loads = 8;
+    for (int i = 0; i < num_loads; i++) {
+      datas.push_back(es_graph_->CreateInput(i, ("data" + std::to_string(i)).c_str(), nullptr));
+      datas.back().SetSymbolShape({"s0", "s1", "s2"});
+    }
+    auto addn1 = es::AddN({datas[0], datas[1], datas[2]}, 3);  // 3 inputs
+    addn1.SetSymbolShape({"s0", "s1", "s2"});
+    // 8 inputs after lowering fuse, and 6 inputs still after realize inputs
+    auto addn2 = es::AddN({addn1, datas[3], datas[4], datas[5], datas[6], datas[7]}, 6);
+    addn2.SetSymbolShape({"s0", "s1", "s2"});
+    es_graph_->SetOutput(addn2, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  LoweringConfig config;
+  config.max_loop_loads = 4U;  // trigger realize inputs after lowering addn2
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg, config), GRAPH_SUCCESS);
+  ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg), GRAPH_SUCCESS);
+  EXPECT_EQ(ReadableComputeGraph(cg), R"(ComputeGraph(graph)
+tmp0 = ge.Data(data0, [])
+tmp1 = ge.Data(data1, [])
+tmp2 = ge.Data(data2, [])
+tmp3 = ge.Data(data3, [])
+tmp4 = ge.Data(data4, [])
+tmp5 = ge.Data(data5, [])
+tmp6 = ge.Data(data6, [])
+tmp7 = ge.Data(data7, [])
+tmp8 = ge.AscBackend(AddN_0_out0_asc, [tmp0, tmp1, tmp2])
+tmp9 = ge.AddN(AddN_1, [tmp8, tmp3, tmp4, tmp5, tmp6, tmp7])
+tmp10 = ge.NetOutput(NetOutput, [tmp9])
+)");
+}
+
+TEST_F(LoopGraphLoweringStrategyUT, TriggerRealizeInputsAsTooManyOpsAndLoweringAndSucceed) {
+  [this]() {
+    auto data = es_graph_->CreateInput(0, "data0", nullptr);
+    data.SetSymbolShape({"s0", "s1", "s2"});
+    auto abs1 = es::Abs(data);  // 3 inputs
+    abs1.SetSymbolShape({"s0", "s1", "s2"});
+    auto abs2 = es::Abs(abs1);  // 5 inputs after lowering fuse
+    abs2.SetSymbolShape({"s0", "s1", "s2"});
+    es_graph_->SetOutput(abs2, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  cg->FindNode("Abs_0")->GetOpDesc()->SetType("AbsRepeat5");
+  cg->FindNode("Abs_1")->GetOpDesc()->SetType("AbsRepeat5");
+  LoweringConfig config;
+  config.max_loop_ops = 6U;  // trigger realize inputs after lowering abs1
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg, config), GRAPH_SUCCESS);
+  ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg), GRAPH_SUCCESS);
+  EXPECT_EQ(ReadableComputeGraph(cg), R"(ComputeGraph(graph)
+tmp0 = ge.Data(data0, [])
+tmp1 = ge.AscBackend(Abs_0_out0_asc, [tmp0])
+tmp2 = ge.AscBackend(Abs_1_out0_asc, [tmp1])
+tmp3 = ge.NetOutput(NetOutput, [tmp2])
+)");
+}
+
+TEST_F(LoopGraphLoweringStrategyUT, TriggerRealizeInputsAsTooManyOpsAndLoweringAndFallback) {
+  [this]() {
+    auto data = es_graph_->CreateInput(0, "data0", nullptr);
+    data.SetSymbolShape({"s0", "s1", "s2"});
+    auto abs1 = es::Abs(data);  // 3 inputs
+    abs1.SetSymbolShape({"s0", "s1", "s2"});
+    auto abs2 = es::Abs(abs1);  // 5 inputs after lowering fuse
+    abs2.SetSymbolShape({"s0", "s1", "s2"});
+    es_graph_->SetOutput(abs2, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  cg->FindNode("Abs_1")->GetOpDesc()->SetType("AbsRepeat5");
+  LoweringConfig config;
+  config.max_loop_ops = 4U;  // trigger realize inputs after lowering abs1
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg, config), GRAPH_SUCCESS);
+  ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg), GRAPH_SUCCESS);
+  cg->FindNode("Abs_1")->GetOpDesc()->SetType("Abs");
+  EXPECT_EQ(ReadableComputeGraph(cg), R"(ComputeGraph(graph)
+tmp0 = ge.Data(data0, [])
+tmp1 = ge.AscBackend(Abs_0_out0_asc, [tmp0])
+tmp2 = ge.Abs(Abs_1, [tmp1])
+tmp3 = ge.NetOutput(NetOutput, [tmp2])
+)");
+}
+
+TEST_F(LoopGraphLoweringStrategyUT, FallbackLoweringAsInSuperKernelScope1) {
+  [this]() {
+    auto data = es_graph_->CreateInput(0, "data0", nullptr);
+    data.SetSymbolShape({"s0", "s1", "s2"});
+    auto abs1 = es::Abs(data);  // 3 inputs
+    abs1.SetSymbolShape({"s0", "s1", "s2"});
+    auto abs2 = es::Abs(abs1);  // 5 inputs after lowering fuse
+    abs2.SetSymbolShape({"s0", "s1", "s2"});
+    es_graph_->SetOutput(abs2, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  AttrUtils::SetStr(cg->FindNode("Abs_1")->GetOpDesc(), "_super_kernel_scope", "scope");
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg), GRAPH_SUCCESS);
+  EXPECT_EQ(ReadableComputeGraph(cg), R"(ComputeGraph(graph)
+tmp0 = ge.Data(data0, [])
+tmp1 = ge.AscBackend(Abs_0_out0_asc, [tmp0])
+tmp2 = ge.Abs(Abs_1, [tmp1])
+tmp3 = ge.NetOutput(NetOutput, [tmp2])
+)");
+}
+
+TEST_F(LoopGraphLoweringStrategyUT, FallbackLoweringAsInSuperKernelScope2) {
+  [this]() {
+    auto data = es_graph_->CreateInput(0, "data0", nullptr);
+    data.SetSymbolShape({"s0", "s1", "s2"});
+    auto abs1 = es::Abs(data);  // 3 inputs
+    abs1.SetSymbolShape({"s0", "s1", "s2"});
+    auto abs2 = es::Abs(abs1);  // 5 inputs after lowering fuse
+    abs2.SetSymbolShape({"s0", "s1", "s2"});
+    es_graph_->SetOutput(abs2, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  AttrUtils::SetStr(cg->FindNode("Abs_0")->GetOpDesc(), "_super_kernel_scope", "scope");
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg), GRAPH_SUCCESS);
+  EXPECT_EQ(ReadableComputeGraph(cg), R"(ComputeGraph(graph)
+tmp0 = ge.Data(data0, [])
+tmp1 = ge.Abs(Abs_0, [tmp0])
+tmp2 = ge.AscBackend(Abs_1_out0_asc, [tmp1])
+tmp3 = ge.NetOutput(NetOutput, [tmp2])
+)");
+}
+
+TEST_F(LoopGraphLoweringStrategyUT, DropLoweringResultAsUnsupportedDtype) {
+  [this]() {
+    auto data = es_graph_->CreateInput(0, "data0", nullptr);
+    data.SetSymbolShape({"s0", "s1", "s2"});
+    auto abs1 = es::Cast(data, DT_UNDEFINED);
+    abs1.SetSymbolShape({"s0", "s1", "s2"});
+    auto abs2 = es::Cast(abs1, DT_FLOAT);
+    abs2.SetSymbolShape({"s0", "s1", "s2"});
+    es_graph_->SetOutput(abs2, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg), GRAPH_SUCCESS);
+  EXPECT_EQ(ReadableComputeGraph(cg), R"(ComputeGraph(graph)
+tmp0 = ge.Data(data0, [])
+tmp1 = ge.Cast(Cast_0, [tmp0])
+tmp2 = ge.Cast(Cast_1, [tmp1])
+tmp3 = ge.NetOutput(NetOutput, [tmp2])
+)");
+}
+
+TEST_F(LoopGraphLoweringStrategyUT, KeepLoweringResultAsSupportedDtype) {
+  [this]() {
+    auto data = es_graph_->CreateInput(0, "data0", nullptr);
+    data.SetSymbolShape({"s0", "s1", "s2"});
+    auto abs1 = es::Cast(data, DT_FLOAT16);
+    abs1.SetSymbolShape({"s0", "s1", "s2"});
+    auto abs2 = es::Cast(abs1, DT_FLOAT);
+    abs2.SetSymbolShape({"s0", "s1", "s2"});
+    es_graph_->SetOutput(abs2, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg), GRAPH_SUCCESS);
+  EXPECT_EQ(ReadableComputeGraph(cg), R"(ComputeGraph(graph)
+tmp0 = ge.Data(data0, [])
+tmp1 = ge.AscBackend(Cast_1_out0_asc, [tmp0])
+tmp2 = ge.NetOutput(NetOutput, [tmp1])
+)");
+}
+
+TEST_F(LoopGraphLoweringStrategyUT, OutputDescCopiedFromOriginBuffer) {
+  [this]() {
+    auto data = es_graph_->CreateInput(0, "data0", nullptr);
+    data.SetSymbolShape({"s0", "s1", "s2"});
+    auto abs = es::Abs(data);
+    abs.SetSymbolShape({"s0", "s1", "s2"});
+    es_graph_->SetOutput(abs, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto abs = cg->FindNode("Abs_0");
+  ASSERT_NE(abs, nullptr);
+  auto buffer_desc = abs->GetOpDesc()->MutableOutputDesc(0);
+  buffer_desc->SetDataType(DT_BF16);
+  buffer_desc->SetOriginDataType(DT_FLOAT16);
+  LoweringConfig config;
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg, config), GRAPH_SUCCESS);
+  ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg), GRAPH_SUCCESS);
+  auto asc = cg->FindNode("Abs_0");
+  ASSERT_NE(asc, nullptr);
+  auto asc_desc = asc->GetOpDesc()->MutableOutputDesc(0);
+  ASSERT_EQ(buffer_desc->GetDataType(), asc_desc->GetDataType());
+  ASSERT_EQ(buffer_desc->GetOriginDataType(), asc_desc->GetOriginDataType());
+  std::vector<Expression> buffer_shape;
+  std::vector<Expression> asc_shape;
+  loop::GetBufferShape(abs->GetOutDataAnchor(0), buffer_shape);
+  loop::GetBufferShape(asc->GetOutDataAnchor(0), asc_shape);
+  ASSERT_EQ(buffer_shape.size(), asc_shape.size());
+  for (size_t i = 0; i < buffer_shape.size(); i++) {
+    ASSERT_EQ(buffer_shape[i], asc_shape[i]);
+  }
+}
+}  // namespace ge

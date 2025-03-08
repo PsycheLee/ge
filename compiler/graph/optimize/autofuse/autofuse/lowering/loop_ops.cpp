@@ -1,0 +1,219 @@
+/* Copyright (c) Huawei Technologies Co., Ltd. 2025. All rights reserved.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ * ===================================================================================================================*/
+#include <cstddef>
+#include <functional>
+#include <memory>
+#include <utility>
+#include <vector>
+
+#include "common/checker.h"
+#include "graph/node.h"
+#include "graph/symbolic.h"
+#include "loop_common.h"
+#include "loop_ops.h"
+#include "asc_overrides.h"
+
+namespace ge {
+namespace loop {
+std::atomic<int64_t> LoopOp::global_id_(0);
+graphStatus LoopOp::Dfs(const LoopOp *start, const std::function<graphStatus(const LoopOp *)> &func) {
+  std::stack<const LoopOp *> stack;
+  stack.push(start);
+  while (!stack.empty()) {
+    auto *current = stack.top();
+    stack.pop();
+    GE_ASSERT_GRAPH_SUCCESS(func(current));
+    for (auto it = current->inputs_.rbegin(); it != current->inputs_.rend(); ++it) {
+      stack.push(it->get());
+    }
+  }
+  return GRAPH_SUCCESS;
+}
+
+graphStatus LoopOp::StrictTopoExecute(const LoopOp *start, const std::function<graphStatus(const LoopOp *)> &func) {
+  std::map<int64_t, const LoopOp *> loop_ops;
+  Dfs(start, [&loop_ops](const LoopOp *op) -> graphStatus {
+    loop_ops[op->Id()] = op;
+    return GRAPH_SUCCESS;
+  });
+  for (const auto &item : loop_ops) {
+    GE_ASSERT_GRAPH_SUCCESS(func(item.second));
+  }
+  return GRAPH_SUCCESS;
+}
+
+[[nodiscard]] std::string LoopOp::Readable() const {
+  std::stringstream ss;
+  std::map<const LoopOp *, std::string> op_var_names;
+  StrictTopoExecute(this, [&ss, &op_var_names](const LoopOp *op) -> graphStatus {
+    const std::string var_name = "tmp" + std::to_string(op_var_names.size());
+    std::vector<std::string> var_names;
+    var_names.reserve(op->inputs_.size());
+    for (const auto &input : op->inputs_) {
+      var_names.push_back(op_var_names[input.get()]);
+    }
+    ss << var_name << " = " << op->ReadableLine(var_names) << std::endl;
+    op_var_names[op] = var_name;
+    return GRAPH_SUCCESS;
+  });
+
+  return ss.str();
+}
+
+void LoopOp::CountTypedOps(std::map<std::string, size_t> &typed_op_nums) const {
+  Dfs(this, [&typed_op_nums](const LoopOp *op) {
+    typed_op_nums[op->Type()]++;
+    return GRAPH_SUCCESS;
+  });
+}
+
+void LoopOp::GetAscendIrNodes(std::vector<ge::NodePtr> &ordered_nodes) const {
+  std::set<ge::NodePtr> seen_nodes;
+  StrictTopoExecute(this, [&ordered_nodes, &seen_nodes](const LoopOp *op) {
+    auto node = op->GetAscendIrNode();
+    if (node != nullptr && seen_nodes.insert(node).second) {
+      ordered_nodes.push_back(node);
+    }
+    return GRAPH_SUCCESS;
+  });
+}
+
+graphStatus LoopOp::InferLoadIndex(const Index &index, const LoopOp *start, LoopCtx &loop_ctx) {
+  std::map<const LoopOp *, std::shared_ptr<Index>> id2index = {{start, std::make_shared<Index>(index)}};
+  return Dfs(start, [&id2index, &loop_ctx](const LoopOp *op) -> graphStatus {
+    if (op->Inputs().empty()) {
+      if (op->Type() == "ops.Load") {
+        loop_ctx.load_2_index[op] = id2index[op];
+      }
+      return GRAPH_SUCCESS;
+    }
+    auto reindex = std::make_shared<Index>();
+    for (const auto &in : op->Inputs()) {
+      id2index[in.get()] = reindex;
+    }
+    return op->ReIndex(*id2index[op], *reindex);
+  });
+}
+
+[[nodiscard]] std::string LoopOp::ReadableLine(const std::vector<std::string> &var_names) const {
+  std::stringstream ss;
+  ss << Type() << "(";
+  for (size_t i = 0U; i < inputs_.size(); ++i) {
+    ss << var_names[i];
+    if (i + 1 < inputs_.size()) {
+      ss << ", ";
+    }
+  }
+  ss << ")";
+  return ss.str();
+}
+
+CseVar LoadOp::Compute(const LoopCtx &ctx) const {
+  const auto god_spec_iter = ctx.load_2_god_desc.find(this);
+  if (god_spec_iter != ctx.load_2_god_desc.end()) {
+    std::string buffer = BufferName(src_);
+    Ops()->SetBufferSrc(buffer, src_);
+    auto &god_spec = god_spec_iter->second;
+    return Ops()->Load(buffer, god_spec.data_loop, god_spec.load_loop, god_spec.load_offset);
+  }
+
+  const auto iter = ctx.load_2_index.find(this);
+  GE_ASSERT(iter != ctx.load_2_index.end(), "LoadOp %s has no index", src_->GetOwnerNode()->GetName().c_str());
+  const auto &index = *iter->second;
+  auto &loop_axis = ctx.loop_axis;
+  const auto desc = src_->GetOwnerNode()->GetOpDesc()->GetOutputDescPtr(src_->GetIdx());
+  const auto sym_attr = desc->GetAttrsGroup<ge::SymbolicDescAttr>();
+  GE_WARN_ASSERT(sym_attr != nullptr);
+  const auto &dims = sym_attr->symbolic_tensor.GetOriginSymbolShape().GetDims();
+  GE_ASSERT_EQ(dims.size(), index.size());
+
+  std::vector<ge::Expression> strides = ContiguousStrides(dims);
+  ge::Expression load_index = ge::Symbol(0);
+  for (size_t i = 0U; i < index.size(); ++i) {
+    load_index = load_index + index[i] * strides[i];
+  }
+  ge::Expression offset;
+  std::vector<ge::Expression> axis_strides;
+  GetStrideAndOffset(load_index, loop_axis.axis, axis_strides, offset);
+
+  std::vector<ge::Expression> axis_repeats = loop_axis.repeats;
+  for (size_t i = 0U; i < axis_strides.size(); ++i) {
+    if (axis_strides[i] == ge::Symbol(0)) {
+      axis_repeats[i] = ge::Symbol(1);
+    }
+  }
+
+  std::string buffer = BufferName(src_);
+  Ops()->SetBufferSrc(buffer, src_);
+  return Ops()->Load(buffer, TensorLoopDesc(axis_repeats, axis_strides), offset);
+}
+
+graphStatus StoreOp::RealizeImpl() {
+  LoopCtx loop_ctx(dims_);
+  Ops()->SetLoopAxis(loop_ctx.loop_axis);
+  const auto &loop_axis = loop_ctx.loop_axis;
+
+  GE_ASSERT_GRAPH_SUCCESS(InferLoadIndex(loop_axis.axis, this, loop_ctx));
+
+  auto status = StrictTopoExecute(this, [&loop_ctx](const LoopOp *op) -> graphStatus {
+    const auto result = op->Compute(loop_ctx);
+    GE_ASSERT(result.IsValid(), "Loop kernel for %s got %s", op->Type().c_str(), result.Name().c_str());
+    loop_ctx.Set(op, result);
+    return GRAPH_SUCCESS;
+  });
+  GE_ASSERT_GRAPH_SUCCESS(status, "Failed build asc graph for %s", BufferName(dst_).c_str());
+
+  std::string buffer = BufferName(dst_);
+  Ops()->SetBufferSrc(buffer, dst_);
+  const TensorLoopDesc loop_desc(loop_axis.repeats, ContiguousStrides(loop_axis.repeats));
+  auto var = Ops()->Store(buffer, loop_ctx.Get(this), loop_desc, ge::Symbol(0));
+  GE_ASSERT(var.IsValid());
+  return GRAPH_SUCCESS;
+}
+
+graphStatus StoreReductionOp::RealizeImpl() {
+  LoopCtx loop_ctx(src_dims_);
+  Ops()->SetLoopAxis(loop_ctx.loop_axis);
+
+  GE_ASSERT_GRAPH_SUCCESS(InferLoadIndex(loop_ctx.loop_axis.axis, this, loop_ctx));
+
+  auto status = StrictTopoExecute(this, [&loop_ctx](const LoopOp *op) -> graphStatus {
+    const auto result = op->Compute(loop_ctx);
+    GE_ASSERT(result.IsValid(), "Loop kernel for %s got %s", op->Type().c_str(), result.Name().c_str());
+    loop_ctx.Set(op, result);
+    return GRAPH_SUCCESS;
+  });
+  GE_ASSERT_GRAPH_SUCCESS(status, "Failed build asc graph for %s", BufferName(dst_).c_str());
+  GE_ASSERT(loop_ctx.Get(this).IsValid());
+  return GRAPH_SUCCESS;
+}
+
+graphStatus StoreConcatOp::RealizeImpl() {
+  LoopCtx loop_ctx(dims_);
+  auto load_index = std::make_shared<Index>(loop_ctx.loop_axis.axis);
+  for (size_t i = 0U; i < inputs_.size(); i++) {
+    auto input = inputs_[i].get();
+    loop_ctx.load_2_index[input] = load_index;
+    auto desc = TensorLoopDesc(input_dims_[i], ContiguousStrides(input_dims_[i]));
+    loop_ctx.load_2_god_desc.emplace(input, LoopCtx::GodLoadSpec(desc, desc));
+  }
+  Ops()->SetLoopAxis(loop_ctx.loop_axis);
+  const auto status = StrictTopoExecute(this, [&loop_ctx](const LoopOp *op) -> graphStatus {
+    const auto result = op->Compute(loop_ctx);
+    GE_ASSERT(result.IsValid(), "Loop kernel for %s got %s", op->Type().c_str(), result.Name().c_str());
+    loop_ctx.Set(op, result);
+    return GRAPH_SUCCESS;
+  });
+  GE_ASSERT_GRAPH_SUCCESS(status, "Failed build asc graph for %s", BufferName(dst_).c_str());
+  GE_ASSERT(loop_ctx.Get(this).IsValid());
+  return GRAPH_SUCCESS;
+}
+}  // namespace loop
+}  // namespace ge
+

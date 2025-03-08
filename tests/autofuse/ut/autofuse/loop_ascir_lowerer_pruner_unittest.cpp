@@ -1,0 +1,310 @@
+
+/* Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ * ===================================================================================================================*/
+#include <chrono>
+#include <gtest/gtest.h>
+
+#include "graph/ascend_ir/ascend_ir_core/ascend_ir.h"
+#include "graph/attribute_group/attr_group_symbolic_desc.h"
+#include "graph/debug/ge_attr_define.h"
+#include "graph/debug/ge_op_types.h"
+#include "../../eager_style_graph_builder/all_ops_cpp.h"
+#include "../../eager_style_graph_builder/compliant_op_desc_builder.h"
+#include "../../eager_style_graph_builder/esb_graph.h"
+#include "graph/utils/graph_utils_ex.h"
+#include "graph/utils/node_adapter.h"
+
+#include "lowering/loop_api.h"
+#include "lowering/lowerings.h"
+#include "utils/autofuse_attrs.h"
+#include "lowering/asc_ir_lowerer.h"
+#include "utils/auto_fuse_config.h"
+
+using namespace std;
+using namespace testing;
+
+namespace ge {
+namespace {
+REGISTER_LOWERING(DynamicQuantStub) {
+  (void)loop::Store(node->GetOutDataAnchor(0), loop::Abs(loop::Load(node->GetInDataAnchor(0))));
+  (void)loop::Store(node->GetOutDataAnchor(1), loop::Exp(loop::Load(node->GetInDataAnchor(0))));
+  return GRAPH_SUCCESS;
+}
+
+std::string ReadableComputeGraph(const ComputeGraphPtr &graph, bool only_can_reached = true) {
+  std::stringstream ss;
+  std::map<OutDataAnchorPtr, std::string> anchor_name;
+  ss << "ComputeGraph(" << graph->GetName() << ")" << std::endl;
+  std::set<NodePtr> can_reached;
+  std::stack<NodePtr> stack;
+  auto sink = graph->FindFirstNodeMatchType(NETOUTPUT);
+  can_reached.insert(sink);
+  if (sink != nullptr) {
+    stack.push(sink);
+    while (!stack.empty()) {
+      auto current = stack.top();
+      stack.pop();
+      for (auto &in_node : current->GetInAllNodes()) {
+        if (can_reached.insert(in_node).second) {
+          stack.push(in_node);
+        }
+      }
+    }
+  }
+  std::vector<std::string> unused_nodes;
+  for (const auto &node : graph->GetAllNodes()) {
+    if (only_can_reached && can_reached.find(node) == can_reached.end()) {
+      unused_nodes.emplace_back(node->GetName());
+      continue;
+    }
+    std::vector<std::string> input_names;
+    std::vector<std::string> control_names;
+    for (auto &anchor : node->GetAllInDataAnchors()) {
+      auto peer = anchor->GetPeerOutAnchor();
+      if (peer == nullptr) {
+        continue;
+      }
+      input_names.emplace_back(anchor_name[peer]);
+    }
+    for (auto &in_control : node->GetInControlNodes()) {
+      control_names.emplace_back(in_control->GetName());
+    }
+    std::vector<std::string> output_names;
+    for (auto &anchor : node->GetAllOutDataAnchors()) {
+      output_names.emplace_back("tmp" + std::to_string(anchor_name.size()));
+      anchor_name[anchor] = output_names.back();
+    }
+    if (output_names.size() > 1U) {
+      ss << loop::StrJoin(output_names) << " = ";
+    } else if (!output_names.empty()) {
+      ss << output_names[0] << " = ";
+    }
+    if (control_names.empty()) {
+      ss << "ge." << node->GetType() << "(" << node->GetName() << ", " << loop::StrJoin(input_names) << ")"
+         << std::endl;
+    } else {
+      ss << "ge." << node->GetType() << "(" << node->GetName() << ", " << loop::StrJoin(input_names) << ", "
+         << loop::StrJoin(control_names) << ")" << std::endl;
+    }
+  }
+  ss << "ununsed nodes: " << loop::StrJoin(unused_nodes) << std::endl;
+  return ss.str();
+}
+}  // namespace
+
+class LoopAscIrLowerPrunerUT : public testing::Test {
+ public:
+ protected:
+  void SetUp() override {
+    AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().max_fusion_size = 64U;
+    es_graph_ = std::unique_ptr<es::Graph>(new es::Graph("graph"));
+  }
+  void TearDown() override {}
+  std::unique_ptr<es::Graph> es_graph_;
+};
+
+TEST_F(LoopAscIrLowerPrunerUT, GraphRecoverAsSmallFuseAfterAscIrLowerLifting) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s0", "s1", "s2"});
+    auto abs = es::Abs(data0);
+    abs.SetSymbolShape({"s0", "s1", "s2"});
+    es_graph_->SetOutput(abs, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+
+  ge::AscIrLowerer lowerer;
+  ASSERT_EQ(lowerer.Lowering(cg), GRAPH_SUCCESS);
+  ASSERT_EQ(lowerer.Lifting(cg), GRAPH_SUCCESS);
+
+  EXPECT_EQ(ReadableComputeGraph(cg), R"(ComputeGraph(graph)
+tmp0 = ge.Data(data0, [])
+tmp1 = ge.Abs(Abs_0, [tmp0])
+tmp2 = ge.NetOutput(NetOutput, [tmp1])
+ununsed nodes: []
+)");
+}
+
+TEST_F(LoopAscIrLowerPrunerUT, GraphFusedAndPrunedAfterAscIrLowerLifting) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s0", "s1", "s2"});
+    auto abs = es::Abs(data0);
+    abs.SetSymbolShape({"s0", "s1", "s2"});
+    auto exp = es::Exp(abs);
+    exp.SetSymbolShape({"s0", "s1", "s2"});
+    es_graph_->SetOutput(exp, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+
+  ge::AscIrLowerer lowerer;
+  ASSERT_EQ(lowerer.Lowering(cg), GRAPH_SUCCESS);
+  ASSERT_EQ(lowerer.Lifting(cg), GRAPH_SUCCESS);
+
+  EXPECT_EQ(ReadableComputeGraph(cg), R"(ComputeGraph(graph)
+tmp0 = ge.Data(data0, [])
+tmp1 = ge.AscBackend(Exp_1_out0_asc, [tmp0])
+tmp2 = ge.NetOutput(NetOutput, [tmp1])
+ununsed nodes: []
+)");
+}
+
+TEST_F(LoopAscIrLowerPrunerUT, GraphWithMultiOutNodePrunedAfterAscIrLowerLifting) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s0", "s1", "s2"});
+    auto n = es::DynamicQuant(data0);  // Don't care op type, Just for multi output
+    n.y.SetSymbolShape({"s0", "s1", "s2"});
+    n.scale.SetSymbolShape({"s0", "s1", "s2"});
+    es_graph_->SetOutput(n.y, 0);
+    es_graph_->SetOutput(n.scale, 1);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  cg->FindFirstNodeMatchType("DynamicQuant")->GetOpDesc()->SetType("DynamicQuantStub");
+  ge::AscIrLowerer lowerer;
+  ASSERT_EQ(lowerer.Lowering(cg), GRAPH_SUCCESS);
+  cg->FindFirstNodeMatchType("DynamicQuantStub")->GetOpDesc()->SetType("DynamicQuant");
+  ASSERT_EQ(lowerer.Lifting(cg), GRAPH_SUCCESS);
+
+  EXPECT_EQ(ReadableComputeGraph(cg), R"(ComputeGraph(graph)
+tmp0 = ge.Data(data0, [])
+[tmp1, tmp2] = ge.DynamicQuant(DynamicQuant_0, [tmp0])
+[tmp3, tmp4] = ge.NetOutput(NetOutput, [tmp1, tmp2])
+ununsed nodes: []
+)");
+}
+
+TEST_F(LoopAscIrLowerPrunerUT, GraphWithMultiOutNodePrunedAfterAscIrLowerLiftingNoRealLifting) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s0", "s1", "s2"});
+    auto n = es::DynamicQuant(data0);  // Don't care op type, Just for multi output
+    n.y.SetSymbolShape({"s0", "s1", "s2"});
+    n.scale.SetSymbolShape({"s0", "s1", "s2"});
+    auto abs = es::Abs(n.y);
+    abs.SetSymbolShape({"s0", "s1", "s2"});
+    es_graph_->SetOutput(n.scale, 0);
+    es_graph_->SetOutput(abs, 1);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  cg->FindFirstNodeMatchType("DynamicQuant")->GetOpDesc()->SetType("DynamicQuantStub");
+  ge::AscIrLowerer lowerer;
+  ASSERT_EQ(lowerer.Lowering(cg), GRAPH_SUCCESS);
+  cg->FindFirstNodeMatchType("DynamicQuantStub")->GetOpDesc()->SetType("DynamicQuant");
+  ASSERT_EQ(lowerer.Lifting(cg), GRAPH_SUCCESS);
+
+  EXPECT_EQ(ReadableComputeGraph(cg), R"(ComputeGraph(graph)
+tmp0 = ge.Data(data0, [])
+tmp1 = ge.AscBackend(DynamicQuant_0_out1_asc, [tmp0])
+tmp2 = ge.AscBackend(Abs_1_out0_asc, [tmp0])
+[tmp3, tmp4] = ge.NetOutput(NetOutput, [tmp1, tmp2])
+ununsed nodes: []
+)");
+}
+
+TEST_F(LoopAscIrLowerPrunerUT, NoExtraDataOutputAfterCanFuseLiftingEnd) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s0", "s1", "s2"});
+    auto abs1 = es::Abs(data0);
+    abs1.SetSymbolShape({"s0", "s1", "s2"});
+    auto n = es::ReduceSumD(abs1, {2}, true);
+    n.SetSymbolShape({"s0", "s1", "1"});
+    auto abs2 = es::Abs(n);
+    abs2.SetSymbolShape({"s0", "s1", "1"});
+    es_graph_->SetOutput(abs2, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  ge::AscIrLowerer lowerer;
+  ASSERT_EQ(lowerer.Lowering(cg), GRAPH_SUCCESS);
+  EXPECT_EQ(ReadableComputeGraph(cg, false), R"(ComputeGraph(graph)
+tmp0 = ge.Data(data0, [])
+tmp1 = ge.Abs(Abs_0, [tmp0])
+tmp2 = ge.ReduceSumD(ReduceSumD_1, [tmp1])
+tmp3 = ge.AscBackend(ReduceSumD_1_out0_asc, [tmp0])
+tmp4 = ge.Abs(Abs_2, [])
+tmp5 = ge.AscBackend(Abs_2_out0_asc, [tmp3])
+tmp6 = ge.NetOutput(NetOutput, [tmp5])
+ununsed nodes: []
+)");
+}
+
+TEST_F(LoopAscIrLowerPrunerUT, NoExtraDataOutputAfterCanFuseLiftingBoth) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s0", "s1", "s2"});
+    auto n = es::ReduceSumD(data0, {2}, true);
+    n.SetSymbolShape({"s0", "s1", "1"});
+    auto abs2 = es::Abs(n);
+    abs2.SetSymbolShape({"s0", "s1", "1"});
+    es_graph_->SetOutput(abs2, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  ge::AscIrLowerer lowerer;
+  ASSERT_EQ(lowerer.Lowering(cg), GRAPH_SUCCESS);
+  EXPECT_EQ(ReadableComputeGraph(cg, false), R"(ComputeGraph(graph)
+tmp0 = ge.Data(data0, [])
+tmp1 = ge.ReduceSumD(ReduceSumD_0, [tmp0])
+tmp2 = ge.AscBackend(ReduceSumD_0_out0_asc, [tmp0])
+tmp3 = ge.Abs(Abs_1, [])
+tmp4 = ge.AscBackend(Abs_1_out0_asc, [tmp2])
+tmp5 = ge.NetOutput(NetOutput, [tmp4])
+ununsed nodes: []
+)");
+  ASSERT_EQ(lowerer.Lifting(cg), GRAPH_SUCCESS);
+  EXPECT_EQ(ReadableComputeGraph(cg, false), R"(ComputeGraph(graph)
+tmp0 = ge.Data(data0, [])
+tmp1 = ge.ReduceSumD(ReduceSumD_0, [tmp0])
+tmp2 = ge.Abs(Abs_1, [tmp1])
+tmp3 = ge.NetOutput(NetOutput, [tmp2])
+ununsed nodes: []
+)");
+}
+
+TEST_F(LoopAscIrLowerPrunerUT, NoExtraDataOutputAfterCanFuseLiftingBegin) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s0", "s1", "s2"});
+    auto n = es::ReduceSumD(data0, {2}, true);
+    n.SetSymbolShape({"s0", "s1", "1"});
+    auto abs1 = es::Abs(n);
+    abs1.SetSymbolShape({"s0", "s1", "1"});
+    auto abs2 = es::Abs(abs1);
+    abs2.SetSymbolShape({"s0", "s1", "1"});
+    es_graph_->SetOutput(abs2, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  ge::AscIrLowerer lowerer;
+  ASSERT_EQ(lowerer.Lowering(cg), GRAPH_SUCCESS);
+  EXPECT_EQ(ReadableComputeGraph(cg, false), R"(ComputeGraph(graph)
+tmp0 = ge.Data(data0, [])
+tmp1 = ge.ReduceSumD(ReduceSumD_0, [tmp0])
+tmp2 = ge.AscBackend(ReduceSumD_0_out0_asc, [tmp0])
+tmp3 = ge.Abs(Abs_1, [])
+tmp4 = ge.Abs(Abs_2, [tmp3])
+tmp5 = ge.AscBackend(Abs_2_out0_asc, [tmp2])
+tmp6 = ge.NetOutput(NetOutput, [tmp5])
+ununsed nodes: []
+)");
+}
+}  // namespace ge

@@ -4,6 +4,7 @@ set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -fprofile-arcs -ftest-coverage")
 
 add_subdirectory(ascendc)
 add_subdirectory(codegen)
+add_subdirectory(autofuse)
 add_subdirectory(e2e)
 find_program(PYTEST_EXECUTABLE pytest)
 if(PYTEST_EXECUTABLE)
@@ -23,6 +24,7 @@ target_link_libraries(test_main PRIVATE
 target_link_libraries(test_main PRIVATE
     error_manager
     symbolic_expr
+    autofuse_ut
     test_ascendc
     test_optimize
     test_codegen

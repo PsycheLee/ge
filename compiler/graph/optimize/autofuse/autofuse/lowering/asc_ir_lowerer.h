@@ -1,0 +1,36 @@
+/* Copyright (c) Huawei Technologies Co., Ltd. 2025. All rights reserved.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ * ===================================================================================================================*/
+
+#ifndef AUTOFUSE_LOWERING_ASC_IR_LOWERER_H_
+#define AUTOFUSE_LOWERING_ASC_IR_LOWERER_H_
+
+#include <functional>
+#include <memory>
+#include <vector>
+
+#include "graph/node.h"
+#include "loop_api.h"
+#include "utils/autofuse_attrs.h"
+
+namespace ge {
+class AscIrLowerer {
+ public:
+  graphStatus Lowering(const ComputeGraphPtr &graph);
+  graphStatus Lifting(const ComputeGraphPtr &graph) const;
+
+ private:
+  graphStatus RemoveUnusedEdges(const ComputeGraphPtr &graph);
+  graphStatus PruneUnusedNodesAfterLifting(const ge::ComputeGraphPtr &graph) const;
+  std::set<std::pair<OutDataAnchorPtr, InDataAnchorPtr>> removed_edges_;
+  std::set<NodePtr> replaced_nodes_;
+};
+}  // namespace ge
+
+#endif  // AUTOFUSE_LOWERING_ASC_IR_LOWERER_H_
+

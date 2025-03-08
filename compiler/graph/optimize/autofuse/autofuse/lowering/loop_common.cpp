@@ -1,0 +1,106 @@
+/* Copyright (c) Huawei Technologies Co., Ltd. 2025. All rights reserved.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ * ===================================================================================================================*/
+#include "asc_overrides.h"
+
+#include <cstddef>
+#include <memory>
+#include <utility>
+#include <vector>
+
+#include "graph/node.h"
+#include "graph/symbolic.h"
+#include "loop_common.h"
+
+namespace ge {
+namespace loop {
+std::string BufferName(const ge::Anchor *anchor) {
+  auto *buffer = const_cast<ge::Anchor *>(anchor);
+  if (buffer == nullptr) {
+    return "nullptr";
+  }
+  std::string node_name = buffer->GetOwnerNode()->GetName();
+  int32_t index = buffer->GetIdx();
+  if (ge::Anchor::DynamicAnchorPtrCast<ge::OutDataAnchor>(buffer)) {
+    return node_name + "_out" + std::to_string(index);
+  }
+  if (ge::Anchor::DynamicAnchorPtrCast<ge::InDataAnchor>(buffer)) {
+    return node_name + "_in" + std::to_string(index);
+  }
+  if (ge::Anchor::DynamicAnchorPtrCast<ge::OutControlAnchor>(buffer)) {
+    return node_name + "_out_ctrl";
+  }
+  if (ge::Anchor::DynamicAnchorPtrCast<ge::InControlAnchor>(buffer)) {
+    return node_name + "_in_ctrl";
+  }
+  return node_name + "_unknown" + std::to_string(index);
+}
+
+std::string BufferName(const ge::AnchorPtr &buffer) {
+  return BufferName(buffer.get());
+}
+
+ConstGeTensorDescPtr GetBufferDesc(const OutDataAnchor *buffer) {
+  GE_WARN_ASSERT(buffer != nullptr);
+  GE_WARN_ASSERT(buffer->GetOwnerNode() != nullptr);
+  GE_WARN_ASSERT(buffer->GetOwnerNode()->GetOpDesc() != nullptr);
+  return buffer->GetOwnerNode()->GetOpDesc()->GetOutputDescPtr(buffer->GetIdx());
+}
+
+graphStatus GetBufferShape(const OutDataAnchor *buffer, std::vector<Expression> &dims) {
+  const auto desc = GetBufferDesc(buffer);
+  GE_WARN_ASSERT(desc != nullptr);
+  const auto sym_attr = desc->GetAttrsGroup<ge::SymbolicDescAttr>();
+  if (sym_attr == nullptr) {
+    return GRAPH_FAILED;
+  }
+  dims = sym_attr->symbolic_tensor.GetOriginSymbolShape().GetDims();
+  return GRAPH_SUCCESS;
+}
+
+graphStatus GetBufferShape(const ge::OutDataAnchorPtr &buffer, std::vector<ge::Expression> &dims) {
+  return GetBufferShape(buffer.get(), dims);
+}
+
+void GetStrideAndOffset(const ge::Expression &expr, const std::vector<ge::Expression> &symbols,
+                        std::vector<ge::Expression> &strides, ge::Expression &offset) {
+  const ge::Expression simplified = expr.Simplify();
+  std::vector<std::pair<ge::Expression, ge::Expression>> offset_stubs;
+  offset_stubs.reserve(symbols.size());
+  for (auto &symbol : symbols) {
+    offset_stubs.emplace_back(symbol, ge::Symbol(0));
+  }
+  offset = simplified.Subs(offset_stubs).Simplify();
+  ge::Expression expr_no_offset = (simplified - offset).Simplify();
+  for (size_t i = 0U; i < symbols.size(); ++i) {
+    std::vector<std::pair<ge::Expression, ge::Expression>> stubs;
+    stubs.reserve(symbols.size());
+    for (size_t j = 0U; j < symbols.size(); ++j) {
+      stubs.emplace_back(symbols[j], j == i ? ge::Symbol(1) : ge::Symbol(0));
+    }
+    strides.emplace_back(expr_no_offset.Subs(stubs).Simplify());
+  }
+}
+
+std::vector<ge::Expression> ContiguousStrides(const std::vector<ge::Expression> &dims) {
+  if (dims.empty()) {
+    return {};
+  }
+  std::vector<ge::Expression> strides(dims.size(), ge::Symbol(1));
+  for (size_t i = dims.size() - 1U; i > 0U; --i) {
+    strides[i - 1] = strides[i] * dims[i];
+  }
+  for (size_t i = 0U; i < dims.size(); ++i) {
+    if (dims[i] == ge::Symbol(1) || dims[i] == ge::Symbol(0)) {
+      strides[i] = ge::Symbol(0);  // 保证dim size为0或1时，stride必定为0，简化stride判定规则，
+    }
+  }
+  return strides;
+}
+}  // namespace loop
+}  // namespace ge

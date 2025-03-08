@@ -1,0 +1,76 @@
+/* Copyright (c) 2024 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ * ===================================================================================================================*/
+
+#ifndef AUTOFUSE_UTILS_AUTOFUSE_UTILS_H_
+#define AUTOFUSE_UTILS_AUTOFUSE_UTILS_H_
+#include <sstream>
+#include "ge_common/ge_api_types.h"
+#include "graph/symbolic.h"
+#include "graph/utils/op_type_utils.h"
+#include "graph/node.h"
+
+namespace ge {
+class AutofuseUtils {
+ public:
+  static int64_t GenUniqueNumber();
+
+  template <typename Container>
+  static std::string VectorPairToStr(const Container &vec) {
+    std::ostringstream oss;
+    oss << "[";
+    auto i = 0U;
+    for (auto &pair : vec) {
+      oss << "(" << pair.first << ", " << pair.second << ")";
+      if (i < vec.size() - 1U) {
+        oss << ", ";
+      }
+      i++;
+    }
+    oss << "]";
+    return oss.str();
+  }
+
+  template <typename T>
+  static std::string VectorToStr(const std::vector<T> &vec) {
+    std::string result = "[";
+    for (size_t i = 0; i < vec.size(); ++i) {
+      if constexpr (std::is_same<T, ge::Expression>::value) {
+        result += (vec[i].Str().get());
+      } else if constexpr (std::is_same<T, ge::NodePtr>::value || std::is_same<T, ge::OpDescPtr>::value) {
+        result += (vec[i]->GetNamePtr());
+        result += " ";
+        result += (vec[i]->GetTypePtr());
+      } else {
+        result += std::to_string(vec[i]);
+      }
+      if (i < vec.size() - 1) {
+        result += ", ";
+      }
+    }
+    result += "]";
+    return result;
+  }
+
+  template<typename T>
+  static std::string VectorToStr(const std::vector<T> *vec) {
+    if (vec == nullptr) {
+      return "nullptr";
+    }
+    return VectorToStr(*vec);
+  }
+
+  static bool IsAutoFuseNode(const ge::OpDescPtr &op_desc) {
+    // op_desc外部保证非空
+    return OpTypeUtils::IsAutofuseNode(op_desc);
+  }
+};
+}  // namespace ge
+
+#endif  // AIR_CXX_COMPILER_GRAPH_OPTIMIZE_AUTOFUSE_UTILS_AUTOFUSE_UTILS_H_
+

@@ -128,6 +128,7 @@ static std::stringstream &AxisListStr(std::stringstream &ss, const ascir::Graph 
 
 static std::stringstream &SizeExprListStr(std::stringstream &ss, const ascir::Graph &graph,
                                           const std::vector<ascir::SizeExpr> &size_expr_list) {
+  (void)graph;
   for (auto &size_expr : size_expr_list) {
     ss << std::string(size_expr.Str().get()) << ", ";
   }
@@ -301,6 +302,8 @@ static std::stringstream &NodeAttrStr(std::stringstream &ss, const ascir::Graph 
 
 static std::stringstream &NodeInputStr(std::stringstream &ss, const ascir::Graph &graph, ge::InDataAnchorPtr &in_anchor,
                                        bool verbose) {
+  (void)verbose;
+  (void)graph;
   auto input_name = in_anchor->GetOwnerNode()->GetOpDesc()->GetInputNameByIndex(in_anchor->GetIdx());
   auto peer_out_anchor = in_anchor->GetPeerOutAnchor();
   if (peer_out_anchor == nullptr) {
