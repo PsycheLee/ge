@@ -1,0 +1,91 @@
+/* Copyright (c) Huawei Technologies Co., Ltd. 2024-2025. All rights reserved.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ * ===================================================================================================================*/
+#include "common/plugin/ge_util.h"
+#include "framework/common/types.h"
+#include "inc/common/util/mem_utils.h"
+#include "common/checker.h"
+#include "attribute_group/attr_group_symbolic_desc.h"
+#include "graph/optimize/symbolic/symbol_compute_context.h"
+#include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_utils.h"
+#include "graph/optimize/symbolic/symbolic_kernel_factory.h"
+
+namespace ge {
+namespace {
+const size_t kXInputIndex = 0;
+const size_t kAxisInputIndex = 1;
+const size_t kOutputIndex = 0;
+const size_t kExpandDimsOutputNum = 1;
+const size_t kExpandDimsInputNum = 2;
+
+graphStatus BuildOutTensor(std::vector<Expression> &input_symbol_value, const gert::SymbolShape &input_shape,
+                           int64_t axis, gert::SymbolTensor &out_tensor) {
+  std::vector<Expression> out_dims;
+  for (int64_t i = 0; i < axis; ++i) {
+    out_dims.push_back(input_shape.GetDim(i));
+  }
+  out_dims.push_back(Symbol(1));
+  for (size_t i = axis; i < input_shape.GetDimNum(); ++i) {
+    out_dims.push_back(input_shape.GetDim(i));
+  }
+  auto symbolic_value_unique = ge::MakeUnique<std::vector<ge::Expression> >(input_symbol_value);
+  if (symbolic_value_unique != nullptr) {
+    out_tensor.SetSymbolicValue(std::move(symbolic_value_unique));
+  }
+  out_tensor.MutableOriginSymbolShape().MutableDims() = out_dims;
+  GELOGD("File kernel success, output ori shape: %s, output value %s",
+         SymbolicInfoUtils::VectorExpressionToStr(out_tensor.GetOriginSymbolShape().GetDims()).c_str(),
+         SymbolicInfoUtils::VectorExpressionToStr(*out_tensor.GetSymbolicValue()).c_str());
+  return SUCCESS;
+}
+}  // namespace
+
+static graphStatus ExpandDimsSymbolicKernelCompute(gert::InferSymbolComputeContext *context) {
+  GELOGD("ExpandDims Symbolic Kernel in");
+  GE_ASSERT(context->GetComputeNodeInputNum() == kExpandDimsInputNum);
+  GE_ASSERT(context->GetComputeNodeOutputNum() == kExpandDimsOutputNum);
+
+  auto input_symbol_value = context->GetInputSymbolTensor(kXInputIndex)->GetSymbolicValue();
+  GE_ASSERT_NOTNULL(input_symbol_value);
+
+  // 获取并校验axis的值
+  auto axis_symbols = context->GetInputSymbolTensor(kAxisInputIndex)->GetSymbolicValue();
+  if (axis_symbols->empty()) {
+    return NOT_CHANGED;
+  }
+  GE_ASSERT_EQ(axis_symbols->size(), static_cast<size_t>(1));
+
+  int64_t axis_value;
+  if (!axis_symbols->begin()->GetConstValue(axis_value)) {
+    return NOT_CHANGED;
+  }
+
+  auto input_shape = context->GetInputSymbolShape(kXInputIndex);
+  // 如果axis为负数修正axis
+  auto input_shape_num = static_cast<int64_t>(input_shape->GetDimNum());
+  if (axis_value < 0) {
+    if (input_shape_num == 0) {
+      // input是一个标量，如果axis为负只能为-1，修正后为0
+      GE_ASSERT_EQ(axis_value, -1);
+      axis_value = 0;
+    } else {
+      axis_value += input_shape_num;
+    }
+  }
+  GE_ASSERT_TRUE(axis_value >= 0 && axis_value <= input_shape_num);
+
+  auto symbolic_tensor = context->GetOutputSymbolTensor(kOutputIndex);
+  auto ret = BuildOutTensor((vector<Expression> &)*input_symbol_value, *input_shape, axis_value, *symbolic_tensor);
+  GELOGD("%s[%s] kernel success, output ori shape: %s, output value %s", context->GetNodeName(), context->GetNodeType(),
+         SymbolicInfoUtils::VectorExpressionToStr(symbolic_tensor->GetOriginSymbolShape().GetDims()).c_str(),
+         SymbolicInfoUtils::VectorExpressionToStr(*symbolic_tensor->GetSymbolicValue()).c_str());
+  return ret;
+}
+
+REGISTER_SYMBOLIC_KERNEL(ExpandDims, ExpandDimsSymbolicKernelCompute);
+}  // namespace ge
