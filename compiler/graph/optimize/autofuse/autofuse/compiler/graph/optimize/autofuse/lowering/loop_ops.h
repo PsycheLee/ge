@@ -444,10 +444,9 @@ class BroadcastOp : public LoopOp {
   std::vector<DimKind> broadcast_;
 };
 
-class TransposeOp : public LoopOp {
+class PermuteOp : public LoopOp {
  public:
-  explicit TransposeOp(LoopOpPtr input, std::vector<size_t> order)
-      : LoopOp(std::move(input)), order_(std::move(order)) {}
+  explicit PermuteOp(LoopOpPtr input, std::vector<size_t> order) : LoopOp(std::move(input)), order_(std::move(order)) {}
   graphStatus ReIndex(const Index &index, Index &reindex) const override {
     GE_ASSERT_EQ(index.size(), order_.size());
     reindex.clear();
@@ -464,7 +463,7 @@ class TransposeOp : public LoopOp {
   }
 
   [[nodiscard]] const std::string &Type() const override {
-    const static std::string kType = "ops.Transpoe";
+    const static std::string kType = "ops.Permute";
     return kType;
   }
 

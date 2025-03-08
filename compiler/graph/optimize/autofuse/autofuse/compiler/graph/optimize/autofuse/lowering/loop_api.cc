@@ -171,7 +171,12 @@ LoopVar Broadcast(const LoopVar &op, std::vector<Expression> src, std::vector<Ex
   return LoopVar(Broadcast(op, std::move(status)));
 }
 
-LoopVar LoadSeed(std::string name, const LoopVar &offset) {
+LoopVar Permute(const LoopVar &op, std::vector<size_t> order) {
+  GE_WARN_ASSERT(op.IsValid());
+  return LoopVar(std::make_shared<PermuteOp>(op.Op(), std::move(order)));
+}
+
+LoopVar LoadSeed(const std::string &name, const LoopVar &offset) {
   GE_WARN_ASSERT(offset.IsValid());
   LoopKernel kernel = [name](const std::vector<CseVar> &vars) -> CseVar { return Ops()->LoadSeed(name, vars[0]); };
   PrintKernel readable = [name](const std::vector<std::string> &var_names) -> std::string {

@@ -33,8 +33,8 @@ bool IsNodeShouldPrune(const NodePtr &node) {
 
 graphStatus AscIrLowerer::Lowering(const ComputeGraphPtr &graph) {
   LoweringConfig config;
-  config.max_loop_ops = AutoFuseConfig::Config().GetMaxFusedLoopOps();
-  config.max_loop_loads = AutoFuseConfig::Config().GetMaxFusedLoopLoads();
+  config.max_loop_ops = AutoFuseConfig::LoweringConfig().max_fused_loop_ops;
+  config.max_loop_loads = AutoFuseConfig::LoweringConfig().max_fused_loop_loads;
   GE_ASSERT_GRAPH_SUCCESS(LoweringManager::LoweringGraph(graph, config));
   GE_ASSERT_GRAPH_SUCCESS(LoweringManager::FusedLoopToAscBackendOp(graph));
   GE_ASSERT_GRAPH_SUCCESS(RemoveUnusedEdges(graph));
