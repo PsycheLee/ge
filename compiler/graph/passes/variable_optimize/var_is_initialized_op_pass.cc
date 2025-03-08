@@ -18,6 +18,7 @@
 #include "graph/node.h"
 #include "graph/utils/graph_utils.h"
 #include "graph/utils/node_utils.h"
+#include "checker.h"
 
 namespace ge {
 namespace {
@@ -79,7 +80,9 @@ Status VarIsInitializedOpPass::CheckSrcNode(const NodePtr &node, bool &inited) c
   // initialized and initialized check graph must not be in the same graph
   ComputeGraphPtr compute_graph = node->GetOwnerComputeGraph();
   auto session_id = compute_graph->GetSessionID();
-  if (VarManager::Instance(session_id)->IsVarExist(input_node_name)) {
+  const auto &var_manager = VarManager::Instance(session_id);
+  GE_ASSERT_NOTNULL(var_manager);
+  if (var_manager->IsVarExist(input_node_name)) {
     inited = true;
     return SUCCESS;
   }

@@ -65,6 +65,8 @@
 #include "ge_running_env/fake_op.h"
 #include "graph/load/model_manager/davinci_model.h"
 #include "graph/load/model_manager/model_manager.h"
+#include "common/compliant_share_graph.h"
+#include "faker/space_registry_faker.h"
 
 using namespace std;
 using namespace testing;
@@ -4917,6 +4919,109 @@ TEST_F(UtestGraphManagerTest, RunGraphDistributeFailed) {
   EXPECT_EQ(graph_manager.RunGraphDistribute(graph_id, device_to_inputs, device_to_outputs), GE_GRAPH_UNSUPPORTED);
   graph_node->SetBuildFlag(true);
   EXPECT_EQ(graph_manager.RunGraphDistribute(graph_id, device_to_inputs, device_to_outputs), SUCCESS);
+}
+
+TEST_F(UtestGraphManagerTest, Autofuse_BasicGraph) {
+  InitGeLib();
+  setenv("ENABLE_AUTO_FUSE", "1", 1);
+  gert::LoadDefaultSpaceRegistry();
+  GraphId graph_id = 1;
+  GraphManager graph_manager;
+  auto compute_graph = cg::BuildAddGraph({4, 5, 6}, {4, 5, 6});
+  ASSERT_NE(compute_graph, nullptr);
+  std::vector<GeTensor> inputs;
+  GeTensorDesc td;
+  td.SetShape((GeShape({4, 5, 6})));
+  td.SetOriginShape((GeShape({4, 5, 6})));
+  inputs.emplace_back(td);
+  inputs.emplace_back(td);
+
+  compute_graph->SetGraphID(graph_id);
+  AttrUtils::SetStr(compute_graph, ATTR_NAME_PROCESS_NODE_ENGINE_ID, PNE_ID_NPU);
+  AttrUtils::SetStr(compute_graph, ATTR_NAME_SESSION_GRAPH_ID, "1");
+  PneModelPtr pne_model = nullptr;
+  EXPECT_EQ(graph_manager.AutoFuseForGraph(compute_graph, inputs), ge::SUCCESS);
+  gert::UnLoadDefaultSpaceRegistry();
+  unsetenv("ENABLE_AUTO_FUSE");
+}
+
+TEST_F(UtestGraphManagerTest, AutoFuse_BasicGraph_Shape) {
+  InitGeLib();
+  setenv("ENABLE_AUTO_FUSE", "1", 1);
+  gert::LoadDefaultSpaceRegistry();
+  GraphManager graph_manager;
+  auto compute_graph = cg::BuildAddGraph({-1, 5, 6}, {-1, 5, 6});
+  ASSERT_NE(compute_graph, nullptr);
+  std::vector<GeTensor> inputs;
+  GeTensorDesc td;
+  td.SetShape((GeShape({-1, 5, 6})));
+  td.SetOriginShape((GeShape({4, 5, 6})));
+  inputs.emplace_back(td);
+  inputs.emplace_back(td);
+
+  EXPECT_EQ(graph_manager.AutoFuseForGraph(compute_graph, inputs), ge::SUCCESS);
+  gert::UnLoadDefaultSpaceRegistry();
+  unsetenv("ENABLE_AUTO_FUSE");
+}
+
+TEST_F(UtestGraphManagerTest, AutoFuse_BasicGraph_SingleOp) {
+  InitGeLib();
+  setenv("ENABLE_AUTO_FUSE", "1", 1);
+  gert::LoadDefaultSpaceRegistry();
+  GraphManager graph_manager;
+  auto compute_graph = cg::BuildAddGraph({4, 5, 6}, {4, 5, 6});
+  ASSERT_NE(compute_graph, nullptr);
+  std::vector<GeTensor> inputs;
+  GeTensorDesc td;
+  td.SetShape((GeShape({4, 5, 6})));
+  td.SetOriginShape((GeShape({4, 5, 6})));
+  inputs.emplace_back(td);
+  inputs.emplace_back(td);
+  AttrUtils::SetBool(compute_graph, ge::ATTR_SINGLE_OP_SCENE, true);
+
+  EXPECT_EQ(graph_manager.AutoFuseForGraph(compute_graph, inputs), ge::SUCCESS);
+  gert::UnLoadDefaultSpaceRegistry();
+  unsetenv("ENABLE_AUTO_FUSE");
+}
+
+TEST_F(UtestGraphManagerTest, AutoFuse_AbsAddRelu) {
+  InitGeLib();
+  setenv("ENABLE_AUTO_FUSE", "1", 1);
+  gert::LoadDefaultSpaceRegistry();
+  auto compute_graph = cg::BuildAbsAddReluReluGraph({4, 5, 6});
+  ASSERT_NE(compute_graph, nullptr);
+
+  GraphManager graph_manager;
+  graph_manager.graph_rebuild_state_ctrl_ = MakeShared<GraphRebuildStateCtrl>();
+  std::vector<GeTensor> inputs;
+  GeTensorDesc td;
+  td.SetShape((GeShape({4, 5, 6})));
+  td.SetOriginShape((GeShape({4, 5, 6})));
+  inputs.emplace_back(td);
+
+  EXPECT_EQ(graph_manager.AutoFuseForGraph(compute_graph, inputs), ge::SUCCESS);
+  gert::UnLoadDefaultSpaceRegistry();
+  unsetenv("ENABLE_AUTO_FUSE");
+}
+
+TEST_F(UtestGraphManagerTest, AutoFuse_AbsAddRelu_Shape) {
+  InitGeLib();
+  setenv("ENABLE_AUTO_FUSE", "1", 1);
+  gert::LoadDefaultSpaceRegistry();
+  auto compute_graph = cg::BuildAbsAddReluReluGraph({-1, 5, 6});
+  ASSERT_NE(compute_graph, nullptr);
+
+  GraphManager graph_manager;
+  graph_manager.graph_rebuild_state_ctrl_ = MakeShared<GraphRebuildStateCtrl>();
+  std::vector<GeTensor> inputs;
+  GeTensorDesc td;
+  td.SetShape((GeShape({-1, 5, 6})));
+  td.SetOriginShape((GeShape({4, 5, 6})));
+  inputs.emplace_back(td);
+
+  EXPECT_EQ(graph_manager.AutoFuseForGraph(compute_graph, inputs), ge::SUCCESS);
+  gert::UnLoadDefaultSpaceRegistry();
+  unsetenv("ENABLE_AUTO_FUSE");
 }
 
 TEST_F(UtestGraphManagerTest, BuildGraph_Ok_GraphWithAippData) {

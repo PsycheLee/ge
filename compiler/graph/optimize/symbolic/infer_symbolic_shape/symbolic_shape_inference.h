@@ -18,6 +18,19 @@
 namespace ge {
 class SymbolicShapeInference {
  public:
+  /**
+   * 符号化，根据本次执行的输入 shape、Data 节点的 -1 标注，将未知维度的 shape 符号化，并将符号化的 shape 保存到 graph
+   * 的属性中。
+   *
+   * 默认的符号化规则为：
+   * 1. 若确定某维度为固定值，则创建常量符号
+   * 2. 若某维度为动态，则创建变量符号
+   * 3. 若两个动态维度对应的`graph_inputs` Tensor 中的实际值相同，先创建不同符号，后续由guard消减符号，减少重编译次数
+   *
+   * 若外部用户指定了符号，那么要求：外部用户需要一次执行全部输入 Data 的符号，此时直接使用外部用户指定的符号
+   */
+  static Status Symbolize(const ComputeGraphPtr &graph, const std::vector<GeTensor> &graph_inputs);
+
   Status Infer(const ComputeGraphPtr &graph) const;
 
  private:

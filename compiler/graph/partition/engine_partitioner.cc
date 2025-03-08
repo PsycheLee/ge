@@ -26,6 +26,7 @@
 #include "common/checker.h"
 #include "graph/ge_context.h"
 #include "init/gelib.h"
+#include "graph/attribute_group/attr_group_shape_env.h"
 
 namespace ge {
 namespace {
@@ -351,6 +352,14 @@ Status EnginePartitioner::InheritOriginalAttr(const ComputeGraphPtr &original_co
   if (device_mapping != nullptr) {
     GE_ASSERT_TRUE(
         output_merged_compute_graph->SetExtAttr(ge::ATTR_NAME_DEVICE_INDEX_TO_LOGIC_DEVICE_ID, *device_mapping));
+  }
+
+  // AttrStore里面属性组没有被拷贝，并且没有提供CopyAllAttrStore方法，暂时先手动拷贝必须的
+  auto origin_shape_env_attr = original_compute_graph->GetAttrsGroup<ShapeEnvAttr>();
+  if (origin_shape_env_attr != nullptr) {
+    auto shape_env_attr = output_merged_compute_graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
+    GE_ASSERT_NOTNULL(shape_env_attr);
+    *shape_env_attr = *origin_shape_env_attr;
   }
   return SUCCESS;
 }

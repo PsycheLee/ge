@@ -161,6 +161,10 @@ const TilingCacheValue &TilingCache::GetTilingCacheValue() const {
   return cache_value_;
 }
 
+void *TilingCache::GetLaunchArgPtr() const {
+  return cache_value_.launch_arg_holder.get();
+}
+
 void TilingCache::InitCacheKey(const TilingCacheKey &key) {
   cache_key_.len = key.len;
   cache_key_.buf = new (std::nothrow) uint8_t[cache_key_.len];
@@ -183,11 +187,11 @@ void TilingCache::ReleaseCacheKey() {
   cache_key_.len = 0;
 }
 
-void TilingCacheManager::AddNewCache(const TilingCacheKey &key, TilingCacheValue value) {
+TilingCache *TilingCacheManager::AddNewCache(const TilingCacheKey &key, TilingCacheValue value) {
   // move语义会清空原value的key, 此处new_cache_key不能为引用
   TilingCache new_cache(key, std::move(value));
   const auto new_cache_key = new_cache.GetTilingCacheKey();
-  cache_strategy_->Put(new_cache_key, std::move(new_cache));
+  return cache_strategy_->Put(new_cache_key, std::move(new_cache));
 }
 
 const TilingCache *TilingCacheManager::TryFetchCache(const TilingCacheKey &key) const {

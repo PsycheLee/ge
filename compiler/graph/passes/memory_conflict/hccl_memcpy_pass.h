@@ -28,19 +28,17 @@ class HcclMemcpyPass : public GraphPass {
   NodePtr CreateAssignNode(const ComputeGraphPtr &graph, const OutDataAnchorPtr &out_data_anchor,
                            const InDataAnchorPtr &hccl_in_anchor) const;
 
-  std::string CheckDuplicateName(const std::string &node_name);
-
   Status ModifyEdgeConnection(const ComputeGraphPtr &graph, const OutDataAnchorPtr &src_out_anchor,
-          const InDataAnchorPtr &hccl_in_anchor);
+                              const InDataAnchorPtr &hccl_in_anchor) const;
 
   Status InsertIdentityBeforeHccl(const OutDataAnchorPtr &src_out_anchor,
-                                  const InDataAnchorPtr &hccl_in_anchor);
+                                  const InDataAnchorPtr &hccl_in_anchor) const;
 
   Status InsertAssignAfterBroadcastIfNeed(const ComputeGraphPtr &graph,
                                           const OutDataAnchorPtr &var_out_anchor,
-                                          const InDataAnchorPtr &hccl_in_anchor);
+                                          const InDataAnchorPtr &hccl_in_anchor) const;
 
-  Status MutableInputProcess(const ComputeGraphPtr &graph, const NodePtr node, int64_t origin_max_node_id);
+  Status MutableInputProcess(const ComputeGraphPtr &graph, const NodePtr node, int64_t origin_max_node_id) const;
 
   bool NotAllowedModifyMem(const std::string& node_type) const;
 };

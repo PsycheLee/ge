@@ -11,6 +11,7 @@
 #include "graph/optimize/mem_layout_conflict_optimize/checker/check_register.h"
 #include "graph/optimize/mem_layout_conflict_optimize/checker/checker_log.h"
 #include "inc/graph/utils/op_type_utils.h"
+#include "common/checker.h"
 
 namespace ge {
 Status NoPaddingContinuousOutputAndNoPaddingContinuousOutputChecker(CheckFuncContext &context) {
@@ -26,6 +27,7 @@ Status NoPaddingContinuousOutputAndNoPaddingContinuousOutputChecker(CheckFuncCon
   for (const auto &node : nopadding_continuous_nodes) {
     for (const auto &in_data_anchor : node->GetAllInDataAnchors()) {
       const auto &peer_out_data_anchor = in_data_anchor->GetPeerOutAnchor();
+      GE_ASSERT_NOTNULL(peer_out_data_anchor);
         if (nopadding_continuous_nodes.find(peer_out_data_anchor->GetOwnerNode()) != nopadding_continuous_nodes.end()) {
           context.result.insert(peer_out_data_anchor);
           GELOGI("[MemConflict][Conflict] %s is connected with %s, they both need nopadding continuos outputs."

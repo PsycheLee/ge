@@ -1,9 +1,10 @@
 
 file(GLOB_RECURSE AUTO_FUSE_TEST_SRCS CONFIGURE_DEPENDS "*.cc")
 file(GLOB_RECURSE AUTO_FUSE_SRCS CONFIGURE_DEPENDS "${AIR_CODE_DIR}/compiler/graph/optimize/autofuse/*.cc")
+file(GLOB_RECURSE SYMBOLIC_INFERSHAPE_SRCS CONFIGURE_DEPENDS "${AIR_CODE_DIR}/compiler/graph/optimize/symbolic/*.cc")
 
 add_executable(ut_libautofusion_autofuse
-        ${AUTO_FUSE_TEST_SRCS} ${AUTO_FUSE_SRCS})
+        ${AUTO_FUSE_TEST_SRCS} ${AUTO_FUSE_SRCS} ${SYMBOLIC_INFERSHAPE_SRCS})
 
 set_target_properties(ut_libautofusion_autofuse PROPERTIES CXX_STANDARD 17)
 
@@ -30,6 +31,7 @@ target_include_directories(ut_libautofusion_autofuse PRIVATE
         ${AIR_CODE_DIR}/tests/framework/ge_graph_dsl/include
         ${AIR_CODE_DIR}/tests/framework/easy_graph/include
         ${AIR_CODE_DIR}/base/ascgen-dev/inc
+        ${AIR_CODE_DIR}/tests/framework/ge_runtime_stub/include
 )
 
 target_link_libraries(ut_libautofusion_autofuse PRIVATE
@@ -44,6 +46,8 @@ target_link_libraries(ut_libautofusion_autofuse PRIVATE
         eager_graph_builder_lib
         metadef_graph
         intf_pub_cxx17
+        gert_op_impl
+        ge_runtime_stub
 )
 
 include(CTest)

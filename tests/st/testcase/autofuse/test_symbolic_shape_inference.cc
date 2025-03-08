@@ -26,8 +26,8 @@
 
 namespace ge {
 class SymbolicShapeInferenceST : public testing::Test {
-public:
-protected:
+ public:
+ protected:
   static void SetUpTestSuite() {
     SetUpInputsDataDependency();
   }
@@ -42,7 +42,6 @@ protected:
   }
   EsbGraph *graph_{nullptr};
 };
-
 
 /**
  *      Data0     Data1

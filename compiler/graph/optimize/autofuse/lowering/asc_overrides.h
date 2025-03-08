@@ -120,6 +120,13 @@ class AscOut : public Var {
   AscNodePtr node_;
 };
 /**
+ * UnimplementOp是在asc的loop overrides执行过程中，用于获取未实现的Ascend IR的CseKey值。
+ */
+class UnimplementOp {
+ public:
+  static constexpr const char *Type = "Unimplement";
+};
+/**
  * AscOverrides是为Asc codegen后端提供的Loop overrides，完成Loop表达到AscGraph的转换。
  */
 class AscOverrides final : public OpOverrides {
@@ -234,40 +241,204 @@ class AscOverrides final : public OpOverrides {
     return MakeCse(cse_key, op);
   }
 
-  CseVar Add(const CseVar &x1, const CseVar &x2) override {
-    return AscOp<ascir::op::Add>(x1, x2);
+  CseVar LoadSeed(const std::string &name, const CseVar &x) override {
+    GE_ASSERT(false, "LoadSeed %s", CseKey<UnimplementOp>(name, x).c_str());
   }
 
-  CseVar Sub(const CseVar &x1, const CseVar &x2) override {
-    return AscOp<ascir::op::Sub>(x1, x2);
+  CseVar ToDtypeBitcast(const CseVar &x, ge::DataType dst_type, ge::DataType src_type) override {
+    GE_ASSERT(false, "ToDtypeBitcast %s", CseKey<UnimplementOp>(x, dst_type, src_type).c_str());
   }
 
-  CseVar Div(const CseVar &x1, const CseVar &x2) override {
-    return AscOp<ascir::op::Div>(x1, x2);
+  CseVar Abs(const CseVar &x) override {
+    return AscOp<ascir::op::Abs>(x);
   }
 
-  CseVar Mul(const CseVar &x1, const CseVar &x2) override {
-    return AscOp<ascir::op::Mul>(x1, x2);
+  CseVar Acos(const CseVar &x) override {
+    GE_ASSERT(false, "Acos %s", CseKey<UnimplementOp>(x).c_str());
   }
 
-  CseVar LogicalAnd(const CseVar &x1, const CseVar &x2) override {
-    return AscOp<ascir::op::LogicalAnd>(x1, x2);
+  CseVar Acosh(const CseVar &x) override {
+    GE_ASSERT(false, "Acosh %s", CseKey<UnimplementOp>(x).c_str());
   }
 
-  CseVar LogicalOr(const CseVar &x1, const CseVar &x2) override {
-    return AscOp<ascir::op::LogicalOr>(x1, x2);
+  CseVar Asin(const CseVar &x) override {
+    GE_ASSERT(false, "Asin %s", CseKey<UnimplementOp>(x).c_str());
   }
 
-  CseVar Le(const CseVar &x1, const CseVar &x2) override {
-    return AscOp<ascir::op::Le>(x1, x2);
+  CseVar Asinh(const CseVar &x) override {
+    GE_ASSERT(false, "Asinh %s", CseKey<UnimplementOp>(x).c_str());
   }
 
-  CseVar Where(const CseVar &x1, const CseVar &x2, const CseVar &x3) override {
-    return AscOp<ascir::op::Where>(x1, x2, x3);
+  CseVar Atan(const CseVar &x) override {
+    GE_ASSERT(false, "Atan %s", CseKey<UnimplementOp>(x).c_str());
+  }
+
+  CseVar Atanh(const CseVar &x) override {
+    GE_ASSERT(false, "Atanh %s", CseKey<UnimplementOp>(x).c_str());
+  }
+
+  CseVar BesselJ0(const CseVar &x) override {
+    GE_ASSERT(false, "BesselJ0 %s", CseKey<UnimplementOp>(x).c_str());
+  }
+
+  CseVar BesselJ1(const CseVar &x) override {
+    GE_ASSERT(false, "BesselJ1 %s", CseKey<UnimplementOp>(x).c_str());
+  }
+
+  CseVar BesselY0(const CseVar &x) override {
+    GE_ASSERT(false, "BesselY0 %s", CseKey<UnimplementOp>(x).c_str());
+  }
+
+  CseVar BesselY1(const CseVar &x) override {
+    GE_ASSERT(false, "BesselY1 %s", CseKey<UnimplementOp>(x).c_str());
+  }
+
+  CseVar BitwiseNot(const CseVar &x) override {
+    GE_ASSERT(false, "BitwiseNot %s", CseKey<UnimplementOp>(x).c_str());
+  }
+
+  CseVar Ceil(const CseVar &x) override {
+    GE_ASSERT(false, "Ceil %s", CseKey<UnimplementOp>(x).c_str());
+  }
+
+  CseVar Cos(const CseVar &x) override {
+    GE_ASSERT(false, "Cos %s", CseKey<UnimplementOp>(x).c_str());
+  }
+
+  CseVar Cosh(const CseVar &x) override {
+    GE_ASSERT(false, "Cosh %s", CseKey<UnimplementOp>(x).c_str());
+  }
+
+  CseVar Erf(const CseVar &x1) override {
+    return AscOp<ascir::op::Erf>(x1);
+  }
+
+  CseVar Erfc(const CseVar &x) override {
+    GE_ASSERT(false, "Erfc %s", CseKey<UnimplementOp>(x).c_str());
+  }
+
+  CseVar Erfcx(const CseVar &x) override {
+    GE_ASSERT(false, "Erfcx %s", CseKey<UnimplementOp>(x).c_str());
+  }
+
+  CseVar Erfinv(const CseVar &x) override {
+    GE_ASSERT(false, "Erfinv %s", CseKey<UnimplementOp>(x).c_str());
+  }
+
+  CseVar Exp(const CseVar &x) override {
+    return AscOp<ascir::op::Exp>(x);
+  }
+
+  CseVar Exp2(const CseVar &x) override {
+    GE_ASSERT(false, "Exp2 %s", CseKey<UnimplementOp>(x).c_str());
+  }
+
+  CseVar Expm1(const CseVar &x) override {
+    GE_ASSERT(false, "Expm1 %s", CseKey<UnimplementOp>(x).c_str());
+  }
+
+  CseVar Floor(const CseVar &x) override {
+    GE_ASSERT(false, "Floor %s", CseKey<UnimplementOp>(x).c_str());
+  }
+
+  CseVar Frexp(const CseVar &x) override {
+    GE_ASSERT(false, "Frexp %s", CseKey<UnimplementOp>(x).c_str());
+  }
+
+  CseVar I0(const CseVar &x) override {
+    GE_ASSERT(false, "I0 %s", CseKey<UnimplementOp>(x).c_str());
+  }
+
+  CseVar I1(const CseVar &x) override {
+    GE_ASSERT(false, "I1 %s", CseKey<UnimplementOp>(x).c_str());
+  }
+
+  CseVar Identity(const CseVar &x) override {
+    GE_ASSERT(false, "Identity %s", CseKey<UnimplementOp>(x).c_str());
+  }
+
+  CseVar IsInf(const CseVar &x) override {
+    GE_ASSERT(false, "IsInf %s", CseKey<UnimplementOp>(x).c_str());
   }
 
   CseVar IsNan(const CseVar &x) override {
     return AscOp<ascir::op::IsNan>(x);
+  }
+
+  CseVar Lgamma(const CseVar &x) override {
+    GE_ASSERT(false, "Lgamma %s", CseKey<UnimplementOp>(x).c_str());
+  }
+
+  CseVar LibdeviceAbs(const CseVar &x) override {
+    GE_ASSERT(false, "LibdeviceAbs %s", CseKey<UnimplementOp>(x).c_str());
+  }
+
+  CseVar LibdeviceCos(const CseVar &x) override {
+    GE_ASSERT(false, "LibdeviceCos %s", CseKey<UnimplementOp>(x).c_str());
+  }
+
+  CseVar LibdeviceExp(const CseVar &x) override {
+    GE_ASSERT(false, "LibdeviceExp %s", CseKey<UnimplementOp>(x).c_str());
+  }
+
+  CseVar LibdeviceLog(const CseVar &x) override {
+    GE_ASSERT(false, "LibdeviceLog %s", CseKey<UnimplementOp>(x).c_str());
+  }
+
+  CseVar LibdeviceSigmoid(const CseVar &x) override {
+    GE_ASSERT(false, "LibdeviceSigmoid %s", CseKey<UnimplementOp>(x).c_str());
+  }
+
+  CseVar LibdeviceSin(const CseVar &x) override {
+    GE_ASSERT(false, "LibdeviceSin %s", CseKey<UnimplementOp>(x).c_str());
+  }
+
+  CseVar LibdeviceSqrt(const CseVar &x) override {
+    GE_ASSERT(false, "LibdeviceSqrt %s", CseKey<UnimplementOp>(x).c_str());
+  }
+
+  CseVar Log(const CseVar &x) override {
+    return AscOp<ascir::op::Log>(x);
+  }
+
+  CseVar Log10(const CseVar &x) override {
+    GE_ASSERT(false, "Log10 %s", CseKey<UnimplementOp>(x).c_str());
+  }
+
+  CseVar Log1p(const CseVar &x) override {
+    GE_ASSERT(false, "Log1p %s", CseKey<UnimplementOp>(x).c_str());
+  }
+
+  CseVar Log2(const CseVar &x) override {
+    GE_ASSERT(false, "Log2 %s", CseKey<UnimplementOp>(x).c_str());
+  }
+
+  CseVar LogicalNot(const CseVar &x) override {
+    return AscOp<ascir::op::LogicalNot>(x);
+  }
+
+  CseVar ModifiedBesselI0(const CseVar &x) override {
+    GE_ASSERT(false, "ModifiedBesselI0 %s", CseKey<UnimplementOp>(x).c_str());
+  }
+
+  CseVar ModifiedBesselI1(const CseVar &x) override {
+    GE_ASSERT(false, "ModifiedBesselI1 %s", CseKey<UnimplementOp>(x).c_str());
+  }
+
+  CseVar Neg(const CseVar &x) override {
+    return AscOp<ascir::op::Neg>(x);
+  }
+
+  CseVar Reciprocal(const CseVar &x) override {
+    return AscOp<ascir::op::Reciprocal>(x);
+  }
+
+  CseVar Relu(const CseVar &x) override {
+    return AscOp<ascir::op::Relu>(x);
+  }
+
+  CseVar Round(const CseVar &x) override {
+    GE_ASSERT(false, "Round %s", CseKey<UnimplementOp>(x).c_str());
   }
 
   CseVar Rsqrt(const CseVar &x) override {
@@ -282,44 +453,132 @@ class AscOverrides final : public OpOverrides {
     return AscOp<ascir::op::Sign>(x);
   }
 
-  CseVar Log(const CseVar &x) override {
-    return AscOp<ascir::op::Log>(x);
+  CseVar SignBit(const CseVar &x) override {
+    GE_ASSERT(false, "SignBit %s", CseKey<UnimplementOp>(x).c_str());
   }
 
-  CseVar Abs(const CseVar &x) override {
-    return AscOp<ascir::op::Abs>(x);
+  CseVar Sin(const CseVar &x) override {
+    GE_ASSERT(false, "Sin %s", CseKey<UnimplementOp>(x).c_str());
   }
 
-  CseVar Exp(const CseVar &x) override {
-    return AscOp<ascir::op::Exp>(x);
+  CseVar Sinh(const CseVar &x) override {
+    GE_ASSERT(false, "Sinh %s", CseKey<UnimplementOp>(x).c_str());
   }
 
-  CseVar LogicalNot(const CseVar &x) override {
-    return AscOp<ascir::op::LogicalNot>(x);
-  }
-
-  CseVar Neg(const CseVar &x) override {
-    return AscOp<ascir::op::Neg>(x);
+  CseVar SpecialErf(const CseVar &x) override {
+    GE_ASSERT(false, "SpecialErf %s", CseKey<UnimplementOp>(x).c_str());
   }
 
   CseVar Sqrt(const CseVar &x) override {
     return AscOp<ascir::op::Sqrt>(x);
   }
 
-  CseVar TrueDiv(const CseVar &x1, const CseVar &x2) override {
-    return AscOp<ascir::op::TrueDiv>(x1, x2);
+  CseVar Square(const CseVar &x) override {
+    GE_ASSERT(false, "Square %s", CseKey<UnimplementOp>(x).c_str());
+  }
+
+  CseVar Tan(const CseVar &x) override {
+    GE_ASSERT(false, "Tan %s", CseKey<UnimplementOp>(x).c_str());
+  }
+
+  CseVar Tanh(const CseVar &x) override {
+    return AscOp<ascir::op::Tanh>(x);
+  }
+
+  CseVar Trunc(const CseVar &x) override {
+    GE_ASSERT(false, "Trunc %s", CseKey<UnimplementOp>(x).c_str());
+  }
+
+  CseVar Add(const CseVar &x1, const CseVar &x2) override {
+    return AscOp<ascir::op::Add>(x1, x2);
+  }
+
+  CseVar Atan2(const CseVar &x1, const CseVar &x2) override {
+    GE_ASSERT(false, "Atan2 %s", CseKey<UnimplementOp>(x1, x2).c_str());
+  }
+
+  CseVar BitwiseAnd(const CseVar &x1, const CseVar &x2) override {
+    GE_ASSERT(false, "BitwiseAnd %s", CseKey<UnimplementOp>(x1, x2).c_str());
+  }
+
+  CseVar BitwiseLeftshift(const CseVar &x1, const CseVar &x2) override {
+    GE_ASSERT(false, "BitwiseLeftshift %s", CseKey<UnimplementOp>(x1, x2).c_str());
+  }
+
+  CseVar BitwiseRightshift(const CseVar &x1, const CseVar &x2) override {
+    GE_ASSERT(false, "BitwiseRightshift %s", CseKey<UnimplementOp>(x1, x2).c_str());
+  }
+
+  CseVar BitwiseOr(const CseVar &x1, const CseVar &x2) override {
+    GE_ASSERT(false, "BitwiseOr %s", CseKey<UnimplementOp>(x1, x2).c_str());
+  }
+
+  CseVar BitwiseXor(const CseVar &x1, const CseVar &x2) override {
+    GE_ASSERT(false, "BitwiseXor %s", CseKey<UnimplementOp>(x1, x2).c_str());
+  }
+
+  CseVar ClampMax(const CseVar &x1, const CseVar &x2) override {
+    GE_ASSERT(false, "ClampMax %s", CseKey<UnimplementOp>(x1, x2).c_str());
+  }
+
+  CseVar ClampMin(const CseVar &x1, const CseVar &x2) override {
+    GE_ASSERT(false, "ClampMin %s", CseKey<UnimplementOp>(x1, x2).c_str());
+  }
+
+  CseVar CopySign(const CseVar &x1, const CseVar &x2) override {
+    GE_ASSERT(false, "CopySign %s", CseKey<UnimplementOp>(x1, x2).c_str());
+  }
+
+  CseVar Div(const CseVar &x1, const CseVar &x2) override {
+    return AscOp<ascir::op::Div>(x1, x2);
   }
 
   CseVar Eq(const CseVar &x1, const CseVar &x2) override {
     return AscOp<ascir::op::Eq>(x1, x2);
   }
 
-  CseVar Ne(const CseVar &x1, const CseVar &x2) override {
-    return AscOp<ascir::op::Ne>(x1, x2);
+  CseVar FloorDiv(const CseVar &x1, const CseVar &x2) override {
+    GE_ASSERT(false, "FloorDiv %s", CseKey<UnimplementOp>(x1, x2).c_str());
+  }
+
+  CseVar Fmod(const CseVar &x1, const CseVar &x2) override {
+    GE_ASSERT(false, "Fmod %s", CseKey<UnimplementOp>(x1, x2).c_str());
+  }
+
+  CseVar Ge(const CseVar &x1, const CseVar &x2) override {
+    return AscOp<ascir::op::Ge>(x1, x2);
   }
 
   CseVar Gt(const CseVar &x1, const CseVar &x2) override {
     return AscOp<ascir::op::Gt>(x1, x2);
+  }
+
+  CseVar Hypot(const CseVar &x1, const CseVar &x2) override {
+    GE_ASSERT(false, "Hypot %s", CseKey<UnimplementOp>(x1, x2).c_str());
+  }
+
+  CseVar InlineAsmElementwise(const CseVar &x1, const CseVar &x2) override {
+    GE_ASSERT(false, "InlineAsmElementwise %s", CseKey<UnimplementOp>(x1, x2).c_str());
+  }
+
+  CseVar Le(const CseVar &x1, const CseVar &x2) override {
+    return AscOp<ascir::op::Le>(x1, x2);
+  }
+
+  CseVar LogicalAnd(const CseVar &x1, const CseVar &x2) override {
+    return AscOp<ascir::op::LogicalAnd>(x1, x2);
+  }
+
+  CseVar LogicalOr(const CseVar &x1, const CseVar &x2) override {
+    return AscOp<ascir::op::LogicalOr>(x1, x2);
+  }
+
+  CseVar LogicalXor(const CseVar &x1, const CseVar &x2) override {
+    GE_ASSERT(false, "LogicalXor %s", CseKey<UnimplementOp>(x1, x2).c_str());
+  }
+
+  CseVar Lt(const CseVar &x1, const CseVar &x2) override {
+    GE_ASSERT(false, "Lt %s", CseKey<UnimplementOp>(x1, x2).c_str());
   }
 
   CseVar Maximum(const CseVar &x1, const CseVar &x2) override {
@@ -330,12 +589,64 @@ class AscOverrides final : public OpOverrides {
     return AscOp<ascir::op::Minimum>(x1, x2);
   }
 
-  CseVar Relu(const CseVar &x) override {
-    return AscOp<ascir::op::Relu>(x);
+  CseVar Mul(const CseVar &x1, const CseVar &x2) override {
+    return AscOp<ascir::op::Mul>(x1, x2);
   }
 
-  CseVar Tanh(const CseVar &x) override {
-    return AscOp<ascir::op::Tanh>(x);
+  CseVar Ne(const CseVar &x1, const CseVar &x2) override {
+    return AscOp<ascir::op::Ne>(x1, x2);
+  }
+
+  CseVar NextAfter(const CseVar &x1, const CseVar &x2) override {
+    GE_ASSERT(false, "NextAfter %s", CseKey<UnimplementOp>(x1, x2).c_str());
+  }
+
+  CseVar Pow(const CseVar &x1, const CseVar &x2) override {
+    GE_ASSERT(false, "Pow %s", CseKey<UnimplementOp>(x1, x2).c_str());
+  }
+
+  CseVar Rand(const CseVar &x1, const CseVar &x2) override {
+    GE_ASSERT(false, "Rand %s", CseKey<UnimplementOp>(x1, x2).c_str());
+  }
+
+  CseVar RandN(const CseVar &x1, const CseVar &x2) override {
+    GE_ASSERT(false, "RandN %s", CseKey<UnimplementOp>(x1, x2).c_str());
+  }
+
+  CseVar Remainder(const CseVar &x1, const CseVar &x2) override {
+    GE_ASSERT(false, "Remainder %s", CseKey<UnimplementOp>(x1, x2).c_str());
+  }
+
+  CseVar Sub(const CseVar &x1, const CseVar &x2) override {
+    return AscOp<ascir::op::Sub>(x1, x2);
+  }
+
+  CseVar TrueDiv(const CseVar &x1, const CseVar &x2) override {
+    return AscOp<ascir::op::TrueDiv>(x1, x2);
+  }
+
+  CseVar TruncDiv(const CseVar &x1, const CseVar &x2) override {
+    GE_ASSERT(false, "TruncDiv %s", CseKey<UnimplementOp>(x1, x2).c_str());
+  }
+
+  CseVar ClipByValue(const CseVar &x1, const CseVar &x2, const CseVar &x3) override {
+    GE_ASSERT(false, "ClipByValue %s", CseKey<UnimplementOp>(x1, x2, x3).c_str());
+  }
+
+  CseVar Fma(const CseVar &x1, const CseVar &x2, const CseVar &x3) override {
+    GE_ASSERT(false, "Fma %s", CseKey<UnimplementOp>(x1, x2, x3).c_str());
+  }
+
+  CseVar Masked(const CseVar &x1, const CseVar &x2, const CseVar &x3) override {
+    GE_ASSERT(false, "Masked %s", CseKey<UnimplementOp>(x1, x2, x3).c_str());
+  }
+
+  CseVar Where(const CseVar &x1, const CseVar &x2, const CseVar &x3) override {
+    return AscOp<ascir::op::Where>(x1, x2, x3);
+  }
+
+  CseVar RandInt64(const CseVar &x1, const CseVar &x2, const CseVar &x3, const CseVar &x4) override {
+    GE_ASSERT(false, "Masked %s", CseKey<UnimplementOp>(x1, x2, x3, x4).c_str());
   }
 
   CseVar Cast(const CseVar &x, ge::DataType dst_type) override {
@@ -346,6 +657,26 @@ class AscOverrides final : public OpOverrides {
     }
     auto op = MakeAscVar<ascir::op::Cast>(dst_type, x);
     return MakeCse(cse_key, op);
+  }
+
+  CseVar Ceil2Int(const CseVar &x, ge::DataType dst_type) override {
+    GE_ASSERT(false, "Ceil2Int %s", CseKey<UnimplementOp>(x, dst_type).c_str());
+  }
+
+  CseVar Floor2Int(const CseVar &x, ge::DataType dst_type) override {
+    GE_ASSERT(false, "Floor2Int %s", CseKey<UnimplementOp>(x, dst_type).c_str());
+  }
+
+  CseVar IndexExpr(const CseVar &x, ge::DataType dst_type) override {
+    GE_ASSERT(false, "IndexExpr %s", CseKey<UnimplementOp>(x, dst_type).c_str());
+  }
+
+  CseVar Round2Int(const CseVar &x, ge::DataType dst_type) override {
+    GE_ASSERT(false, "Round2Int %s", CseKey<UnimplementOp>(x, dst_type).c_str());
+  }
+
+  CseVar Trunc2Int(const CseVar &x, ge::DataType dst_type) override {
+    GE_ASSERT(false, "Trunc2Int %s", CseKey<UnimplementOp>(x, dst_type).c_str());
   }
 
  private:

@@ -193,6 +193,11 @@ struct RtKernelLaunchArgsEx {
     // add new args here
     kArgsTypeEnd
   };
+  enum class TilingCacheStatus {
+    kDisabled,
+    kMissed,
+    kHit
+  };
   struct HostInputInfo {
     void *host_input_addr;
     const ContinuousVector *inputs_index;
@@ -240,6 +245,11 @@ struct RtKernelLaunchArgsEx {
     size_t offsets[static_cast<uint32_t>(ArgsType::kArgsTypeEnd) + 2];
   };
   static_assert(std::is_standard_layout<ArgsDesc>::value, "The class ArgsDesc must be a POD");
+  struct ArgsCacheInfo {
+    TilingCacheStatus cache_status;
+    void *tiling_cache;
+  };
+  static_assert(std::is_standard_layout<ArgsCacheInfo>::value, "The class ArgsCacheInfo must be a POD");
 
   template <typename T>
   T *GetArgsPointer(ArgsType args_type) {
@@ -371,6 +381,18 @@ struct RtKernelLaunchArgsEx {
     return node_desc_.workspace_cap;
   }
 
+  const ArgsCacheInfo &GetArgsCacheInfo() const {
+    return args_cache_info_;
+  }
+
+  void SetTilingCacheStatus(TilingCacheStatus cache_status) {
+    args_cache_info_.cache_status = cache_status;
+  }
+
+  void SetTilingCache(void* tiling_cache) {
+    args_cache_info_.tiling_cache = tiling_cache;
+  }
+
  private:
   static bool CalcTotalSize(const ComputeNodeDesc &node_desc, const ArgsInfosDesc &args_info_desc, ArgsDesc &args_desc,
                             size_t &total_size);
@@ -386,6 +408,7 @@ struct RtKernelLaunchArgsEx {
   ArgsDesc args_desc_;
   TilingData tilingData;
   IoArgsInfo io_args_info_;
+  ArgsCacheInfo args_cache_info_;
   size_t host_input_data_size_;
   size_t back_fill_secondary_addr_num_;  // 需要回刷的地址数量
   size_t merged_copy_size_;   // 需要合并拷贝的动态TensorList

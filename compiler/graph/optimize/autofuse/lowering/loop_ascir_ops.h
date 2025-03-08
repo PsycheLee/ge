@@ -59,31 +59,35 @@ REG_OP(Scalar).REQUIRED_ATTR(value, String).OUT(y).END(Scalar);
 
 // pointwise ir ops
 REG_ASC_OP_1(Abs);
+REG_ASC_OP_1(Erf);
 REG_ASC_OP_1(Exp);
-REG_ASC_OP_1(Log);
 REG_ASC_OP_1(IsNan);
+REG_ASC_OP_1(Log);
+REG_ASC_OP_1(LogicalNot);
+REG_ASC_OP_1(Neg);
+REG_ASC_OP_1(Reciprocal);
+REG_ASC_OP_1(Relu);
 REG_ASC_OP_1(Rsqrt);
 REG_ASC_OP_1(Sigmoid);
 REG_ASC_OP_1(Sign);
-REG_ASC_OP_1(LogicalNot);
-REG_ASC_OP_1(Neg);
 REG_ASC_OP_1(Sqrt);
-REG_ASC_OP_1(Relu);
 REG_ASC_OP_1(Tanh);
 
-REG_ASC_OP_2(TrueDiv);
-REG_ASC_OP_2(Eq);
-REG_ASC_OP_2(Ne);
-REG_ASC_OP_2(Gt);
-REG_ASC_OP_2(Maximum);
-REG_ASC_OP_2(Minimum);
 REG_ASC_OP_2(Add);
-REG_ASC_OP_2(Sub);
 REG_ASC_OP_2(Div);
-REG_ASC_OP_2(Mul);
+REG_ASC_OP_2(Eq);
+REG_ASC_OP_2(Ge);
+REG_ASC_OP_2(Gt);
+REG_ASC_OP_2(Le);
 REG_ASC_OP_2(LogicalAnd);
 REG_ASC_OP_2(LogicalOr);
-REG_ASC_OP_2(Le);
+REG_ASC_OP_2(Maximum);
+REG_ASC_OP_2(Minimum);
+REG_ASC_OP_2(Mul);
+REG_ASC_OP_2(Ne);
+REG_ASC_OP_2(Sub);
+REG_ASC_OP_2(TrueDiv);
+
 REG_OP(Where).IN(x1).IN(x2).IN(x3).OUT(y).END(Where);
 
 // reduction ir ops

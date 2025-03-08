@@ -17,7 +17,6 @@ class CsePass {
  public:
   Status Run(const ComputeGraphPtr &graph) const;
 };
-} // namespace ge
+}  // namespace ge
 
-#endif // AIR_CXX_COMPILER_GRAPH_OPTIMIZE_AUTOFUSE_POST_PROCESS_PASS_CSE_PASS_H_
-
+#endif  // AIR_CXX_COMPILER_GRAPH_OPTIMIZE_AUTOFUSE_POST_PROCESS_PASS_CSE_PASS_H_

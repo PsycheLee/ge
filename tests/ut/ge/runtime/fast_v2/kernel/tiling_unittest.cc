@@ -18,6 +18,7 @@
 #include "exe_graph/runtime/gert_tensor_data.h"
 #include "kernel/memory/caching_mem_allocator.h"
 #include "kernel/common_kernel_impl/op_tiling_kernel.h"
+#include "aicore/launch_kernel/rt_kernel_launch_args_ex.h"
 // v1 need
 #include "register/op_tiling/op_tiling_constants.h"
 #include "register/op_tiling/op_compile_info_manager.h"
@@ -34,6 +35,38 @@ typedef optiling::CompileInfoPtr (*TilingParseFuncV4)(const ge::Operator &, cons
 typedef bool (*TilingFuncV4)(const ge::Operator &, const optiling::CompileInfoPtr, optiling::OpRunInfoV2 &);
 typedef void *(*TilingParseFuncV3)(const ge::Operator &, const ge::AscendString &);
 typedef bool (*TilingFuncV3)(const ge::Operator &, const void *, optiling::OpRunInfoV2 &);
+
+using ComputeNodeDesc = RtKernelLaunchArgsEx::ComputeNodeDesc;
+using TilingCacheStatus = RtKernelLaunchArgsEx::TilingCacheStatus;
+void CreateDefaultArgsInfo(ArgsInfosDesc::ArgsInfo *args_info, size_t input_num, size_t output_num) {
+  auto node_io_num = input_num + output_num;
+  for (size_t idx = 0U; idx < node_io_num; ++idx) {
+    int32_t start_index = (idx < input_num) ? idx : (idx - input_num);
+    auto arg_type = (idx < input_num) ? ArgsInfosDesc::ArgsInfo::ArgsInfoType::INPUT
+                                      : ArgsInfosDesc::ArgsInfo::ArgsInfoType::OUTPUT;
+    if (idx == 1) {
+      args_info[idx].Init(arg_type, ArgsInfosDesc::ArgsInfo::ArgsInfoFormat::DIRECT_ADDR, -1, 0U);
+    } else {
+      args_info[idx].Init(arg_type, ArgsInfosDesc::ArgsInfo::ArgsInfoFormat::DIRECT_ADDR, start_index, 1U);
+    }
+  }
+}
+std::unique_ptr<uint8_t[]> CreateDefaultArgsInfoDesc(size_t input_num, size_t output_num) {
+  const size_t args_info_num = input_num + output_num;
+  ArgsInfosDesc::ArgsInfo args_info[args_info_num];
+  CreateDefaultArgsInfo(args_info, input_num, output_num);
+  size_t total_size = 0U;
+  const size_t args_info_size = args_info_num * sizeof(ArgsInfosDesc::ArgsInfo);
+  auto args_info_desc_holder = ArgsInfosDesc::Create(args_info_size, total_size);
+  auto args_info_desc = reinterpret_cast<ArgsInfosDesc *>(args_info_desc_holder.get());
+  if (args_info_size > 0) {
+    GELOGD("Copy args info to compute node extended desc mem, size:%lld", args_info_size);
+    GE_ASSERT_EOK(memcpy_s(args_info_desc->MutableArgsInfoBase(), args_info_desc->GetArgsInfoSize(), args_info,
+                           args_info_size) != EOK);
+  }
+  args_info_desc->Init(input_num, output_num, input_num, output_num);
+  return args_info_desc_holder;
+}
 
 ge::graphStatus SuccessTilingFunc(TilingContext *context) {
   return ge::GRAPH_SUCCESS;
@@ -121,6 +154,32 @@ TEST_F(TilingUT, Tiling_PrintTilingData_Success) {
   auto msgs = tiling->trace_printer(run_context);
   ASSERT_EQ(msgs.size(), 1U);
   ASSERT_TRUE(msgs[0].find("TilingData: ") != string::npos);
+}
+
+TEST_F(TilingUT, Tiling_PrintTilingCacheStatus_Success) {
+  auto run_context = BuildKernelRunContext(2, 9);
+  auto tiling_data = TilingData::CreateCap(10);
+  ComputeNodeDesc node_desc = {.input_num = 2,
+                               .output_num = 10,
+                               .workspace_cap = 8,
+                               .max_tiling_data = 128,
+                               .need_shape_buffer = false,
+                               .need_overflow = false,
+                               .compiled_args_size = 0};
+  auto args_info_desc_holder = CreateDefaultArgsInfoDesc(node_desc.input_num, node_desc.output_num);
+  auto args_info_desc = reinterpret_cast<ArgsInfosDesc *>(args_info_desc_holder.get());
+  auto holder = RtKernelLaunchArgsEx::Create(node_desc, *args_info_desc);
+  ASSERT_NE(holder, nullptr);
+  auto args = reinterpret_cast<RtKernelLaunchArgsEx *>(holder.get());
+  run_context.value_holder[5].Set(tiling_data.get(), nullptr);
+  run_context.value_holder[10].Set(args, nullptr);
+  auto msgs = tiling->trace_printer(run_context);
+  ASSERT_EQ(msgs.size(), 1U);
+  ASSERT_TRUE(msgs[0].find("Tiling cache is disabled.") != string::npos);
+  args->SetTilingCacheStatus(TilingCacheStatus::kHit);
+  msgs = tiling->trace_printer(run_context);
+  ASSERT_EQ(msgs.size(), 1U);
+  ASSERT_TRUE(msgs[0].find("Tiling cache status: hit.") != string::npos);
 }
 
 TEST_F(TilingUT, Tiling_Data_Null_PrintTilingData_Failed) {

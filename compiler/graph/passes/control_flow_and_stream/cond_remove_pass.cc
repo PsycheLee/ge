@@ -12,6 +12,7 @@
 #include "graph/utils/graph_utils.h"
 #include "graph/utils/node_utils.h"
 #include "graph/utils/type_utils.h"
+#include "common/checker.h"
 
 namespace {
 const uint32_t kConditionIndexNum = 1;
@@ -77,7 +78,9 @@ Status CondRemovePass::Run(NodePtr &node) {
 
 Status CondRemovePass::RemoveDeadCondLink(const int32_t index, const NodePtr &node) const {
   const auto &in_anchor = node->GetInDataAnchor(index);
+  GE_ASSERT_NOTNULL(in_anchor);
   const auto &peerout_anchor = in_anchor->GetPeerOutAnchor();
+  GE_ASSERT_NOTNULL(peerout_anchor);
   if (GraphUtils::RemoveEdge(peerout_anchor, in_anchor) != SUCCESS) {
     REPORT_CALL_ERROR("E19999", "Remove edge between op:%s(%s)(out_index:%d) and op:%s(%s)(in_index:%d) failed",
                       peerout_anchor->GetOwnerNode()->GetName().c_str(),

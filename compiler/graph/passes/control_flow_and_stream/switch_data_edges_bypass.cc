@@ -15,6 +15,7 @@
 #include "framework/common/op/ge_op_utils.h"
 #include "framework/common/util.h"
 #include "graph/utils/node_utils.h"
+#include "common/checker.h"
 
 namespace ge {
 namespace {
@@ -162,7 +163,9 @@ NodePtr AddMemcpyBeforeNode(const NodePtr &node, int32_t index) {
            node->GetOwnerComputeGraph()->GetName().c_str());
     return nullptr;
   }
-  (void)memcpy_node->GetOutDataAnchor(0)->LinkTo(anchor);
+  auto out_data_anchor = memcpy_node->GetOutDataAnchor(0);
+  GE_ASSERT_NOTNULL(out_data_anchor);
+  (void)out_data_anchor->LinkTo(anchor);
 
   return memcpy_node;
 }

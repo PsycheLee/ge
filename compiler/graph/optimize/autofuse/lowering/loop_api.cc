@@ -171,9 +171,31 @@ LoopVar Broadcast(const LoopVar &op, std::vector<Expression> src, std::vector<Ex
   return LoopVar(Broadcast(op, std::move(status)));
 }
 
-LoopVar Cast(const LoopVar &x, ge::DataType data_type) {
+LoopVar LoadSeed(std::string name, const LoopVar &offset) {
+  GE_WARN_ASSERT(offset.IsValid());
+  LoopKernel kernel = [name](const std::vector<CseVar> &vars) -> CseVar { return Ops()->LoadSeed(name, vars[0]); };
+  PrintKernel readable = [name](const std::vector<std::string> &var_names) -> std::string {
+    std::stringstream ss;
+    ss << "ops.LoadSeed(" << name.c_str() << ", " << var_names[0] << ")";
+    return ss.str();
+  };
+  std::vector<LoopOpPtr> inputs = {offset.Op()};
+  return LoopVar(std::make_shared<PointwiseOp>(kernel, std::move(inputs), "ops.LoadSeed", std::move(readable)));
+}
+
+LoopVar ToDtypeBitcast(const LoopVar &x, ge::DataType dst_type, ge::DataType src_type) {
   GE_WARN_ASSERT(x.IsValid());
-  return LoopVar(std::make_shared<CastOp>(x.Op(), data_type));
+  LoopKernel kernel = [dst_type, src_type](const std::vector<CseVar> &vars) -> CseVar {
+    return Ops()->ToDtypeBitcast(vars[0], dst_type, src_type);
+  };
+  PrintKernel readable = [dst_type, src_type](const std::vector<std::string> &var_names) -> std::string {
+    std::stringstream ss;
+    ss << "ops.ToDtypeBitcast(" << var_names[0] << ", " << TypeUtils::DataTypeToSerialString(dst_type) << ", "
+       << TypeUtils::DataTypeToSerialString(src_type) << ")";
+    return ss.str();
+  };
+  std::vector<LoopOpPtr> inputs = {x.Op()};
+  return LoopVar(std::make_shared<PointwiseOp>(kernel, std::move(inputs), "ops.ToDtypeBitcast", std::move(readable)));
 }
 }  // namespace loop
 }  // namespace ge

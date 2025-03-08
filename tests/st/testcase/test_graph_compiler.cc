@@ -59,6 +59,9 @@
 #include "tests/st/stubs/utils/synchronizer.h"
 #include "graph/passes/memory_conflict/hccl_memcpy_pass.h"
 #include "array.h"
+#include "framework/ge_runtime_stub/include/common/compliant_share_graph.h"
+#include "attribute_group/attr_group_shape_env.h"
+#include "attribute_group/attr_group_symbolic_desc.h"
 
 using namespace std;
 using namespace ge;
@@ -1433,6 +1436,42 @@ TEST_F(GraphCompilerTest, test_build_no_tiling) {
       }
     }
   };
+}
+
+TEST_F(GraphCompilerTest, test_build_with_engine_partition_with_attr_group_copyed) {
+  vector<std::string> engine_list = {"AIcoreEngine"};
+  auto add1 = OP_CFG(ADD).TensorDesc(FORMAT_NCHW, DT_FLOAT, {1, -1, 224, 224})
+                  .Attr(ATTR_NAME_OP_TILING_INLINE_ENGINE, engine_list)
+                  .Attr(ATTR_NAME_OP_EXPORT_SHAPE_ENGINE, engine_list)
+                  .Attr(ATTR_NAME_OP_MAX_SHAPE, "1, 10, 224, 224");
+  auto add2 = OP_CFG(ADD).TensorDesc(FORMAT_NCHW, DT_FLOAT, {-1, -1, 224, 224})
+                  .Attr(ATTR_NAME_OP_TILING_INLINE_ENGINE, engine_list)
+                  .Attr(ATTR_NAME_OP_EXPORT_SHAPE_ENGINE, engine_list)
+                  .Attr(ATTR_NAME_OP_MAX_SHAPE, "20, 10, 224, 224");
+  auto data1 = OP_CFG(DATA);
+  auto data2 = OP_CFG(DATA);
+  auto print = OP_CFG("Print");
+  DEF_GRAPH(g1) {
+    CHAIN(NODE("data_1", data1)->EDGE(0, 0)->NODE("add_1", add1));
+    CHAIN(NODE("data_2", data2)->EDGE(0, 1)->NODE("add_1", add1));
+    CHAIN(NODE("add_1", add1)->EDGE(0, 0)->NODE("add_2", add2));
+    CHAIN(NODE("data_2", data2)->EDGE(0, 1)->NODE("add_2", add2));
+    CHAIN(NODE("add_2", add2)->EDGE(0, 0)->NODE("Print", print));
+  };
+  auto graph = ToGeGraph(g1);
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+  auto attr = compute_graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
+  EXPECT_NE(attr, nullptr);
+
+  map<AscendString, AscendString> options;
+  Session session(options);
+  session.AddGraph(1, graph, options);
+
+  std::vector<InputTensorInfo> inputs;
+  auto ret = session.BuildGraph(1, inputs);
+
+  EXPECT_EQ(ret, SUCCESS);
+  // todoo: graph属性组的序列化在metadef中未实现，当前先不校验图，待metadef合入后，校验图中是否有属性组。
 }
 
 TEST_F(GraphCompilerTest, test_build_super_kernel) {
@@ -5313,4 +5352,85 @@ TEST_F(GraphCompilerTest, Hccl_memcpy_pass_insert_assign_test)
   if (instance_ptr != nullptr) {
     instance_ptr->Finalize();
   }
+}
+
+TEST_F(GraphCompilerTest, test_graph_with_autofuse) {
+  auto global_options = ge::GetThreadLocalContext().GetAllGlobalOptions();
+  auto graph_options = ge::GetThreadLocalContext().GetAllGraphOptions();
+  auto session_options = ge::GetThreadLocalContext().GetAllSessionOptions();
+  ge::GetThreadLocalContext().SetGlobalOption({});
+  ge::GetThreadLocalContext().SetGraphOption({});
+  ge::GetThreadLocalContext().SetSessionOption({});
+  std::map<std::string, std::string> options = {{"ge.oo.level", "O1"}};
+  GetThreadLocalContext().GetOo().Initialize(options, OptionRegistry::GetInstance().GetRegisteredOptTable());
+  mmSetEnv("ENABLE_AUTO_FUSE", "1", 1);
+  auto session_0_var_manager = VarManager::Instance(0);
+  session_0_var_manager->Init(0,0,0,0);
+  auto graph = cg::BuildAbsAddReluReluGraph({4, 5, 6});
+  GraphManager graph_manager;
+  graph_manager.graph_rebuild_state_ctrl_ = MakeShared<GraphRebuildStateCtrl>();
+  std::vector<GeTensor> inputs;
+  GeTensorDesc td;
+  td.SetShape((GeShape({4, 5, 6})));
+  td.SetOriginShape((GeShape({4, 5, 6})));
+  inputs.emplace_back(td);
+  auto ret = graph_manager.AutoFuseForGraph(graph, inputs);
+  EXPECT_EQ(ret, SUCCESS);
+
+  auto data_node = graph->FindFirstNodeMatchType(DATA);
+  EXPECT_NE(data_node, nullptr);
+  auto op_desc = data_node->GetOpDesc();
+  EXPECT_NE(op_desc, nullptr);
+  auto out_desc = op_desc->GetOutputDescPtr(0);
+  EXPECT_NE(out_desc, nullptr);
+  EXPECT_NE(out_desc->GetAttrsGroup<SymbolicDescAttr>(), nullptr);
+  EXPECT_EQ(out_desc->GetAttrsGroup<SymbolicDescAttr>()->symbolic_tensor.GetOriginSymbolShape().GetDims(),
+            std::vector<Expression>({Symbol(4), Symbol(5), Symbol(6)}));
+
+  session_0_var_manager->Destory();
+  VarManagerPool::Instance().RemoveVarManager(0);
+  unsetenv("ENABLE_AUTO_FUSE");
+  ge::GetThreadLocalContext().SetGlobalOption(global_options);
+  ge::GetThreadLocalContext().SetGraphOption(graph_options);
+  ge::GetThreadLocalContext().SetSessionOption(session_options);
+}
+
+TEST_F(GraphCompilerTest, test_graph_with_autofuse_single_op) {
+  auto global_options = ge::GetThreadLocalContext().GetAllGlobalOptions();
+  auto graph_options = ge::GetThreadLocalContext().GetAllGraphOptions();
+  auto session_options = ge::GetThreadLocalContext().GetAllSessionOptions();
+  ge::GetThreadLocalContext().SetGlobalOption({});
+  ge::GetThreadLocalContext().SetGraphOption({});
+  ge::GetThreadLocalContext().SetSessionOption({});
+  std::map<std::string, std::string> options = {{"ge.oo.level", "O1"}};
+  GetThreadLocalContext().GetOo().Initialize(options, OptionRegistry::GetInstance().GetRegisteredOptTable());
+  mmSetEnv("ENABLE_AUTO_FUSE", "1", 1);
+  auto session_0_var_manager = VarManager::Instance(0);
+  session_0_var_manager->Init(0,0,0,0);
+  auto graph = cg::BuildAbsAddReluReluGraph({-1, -1, -1});
+  ge::AttrUtils::SetBool(graph, ge::ATTR_SINGLE_OP_SCENE, true);
+  GraphManager graph_manager;
+  graph_manager.graph_rebuild_state_ctrl_ = MakeShared<GraphRebuildStateCtrl>();
+  std::vector<GeTensor> inputs;
+  GeTensorDesc td;
+  td.SetShape((GeShape({4, 5, 6})));
+  td.SetOriginShape((GeShape({4, 5, 6})));
+  inputs.emplace_back(td);
+  auto ret = graph_manager.AutoFuseForGraph(graph, inputs);
+  EXPECT_EQ(ret, SUCCESS);
+
+  auto data_node = graph->FindFirstNodeMatchType(DATA);
+  EXPECT_NE(data_node, nullptr);
+  auto op_desc = data_node->GetOpDesc();
+  EXPECT_NE(op_desc, nullptr);
+  auto out_desc = op_desc->GetOutputDescPtr(0);
+  EXPECT_NE(out_desc, nullptr);
+  EXPECT_EQ(out_desc->GetAttrsGroup<SymbolicDescAttr>(), nullptr);
+
+  session_0_var_manager->Destory();
+  VarManagerPool::Instance().RemoveVarManager(0);
+  unsetenv("ENABLE_AUTO_FUSE");
+  ge::GetThreadLocalContext().SetGlobalOption(global_options);
+  ge::GetThreadLocalContext().SetGraphOption(graph_options);
+  ge::GetThreadLocalContext().SetSessionOption(session_options);
 }

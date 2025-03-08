@@ -156,7 +156,6 @@ set(COMPILER_LINKED_PROTO_SRCS
 )
 list(REMOVE_ITEM PROTO_SRCS ${COMPILER_LINKED_PROTO_SRCS})
 list(APPEND GE_SRCS ${COMPILER_LINKED_PROTO_SRCS})
-
 add_library(graphengine_inc INTERFACE)
 target_include_directories(graphengine_inc INTERFACE
     "${CMAKE_CURRENT_SOURCE_DIR}"

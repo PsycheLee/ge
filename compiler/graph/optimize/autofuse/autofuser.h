@@ -12,14 +12,18 @@
 #include "lowering/asc_ir_lowerer.h"
 #include "ge_common/ge_api_types.h"
 #include "graph/compute_graph.h"
+#include "can_fuse/fusion_strategy_solver.h"
+#include "post_process/asc_backend_post_processor.h"
 
 namespace ge {
-class Autofuser {
+class GE_FUNC_VISIBILITY Autofuser {
  public:
-  Status Fuse(const ComputeGraphPtr &graph) const;
+  Status Fuse(const ComputeGraphPtr &graph);
 
  private:
   AscIrLowerer lowerer_;
+  FusionStrategySolver fusion_strategy_solver_;
+  AscBackendPostProcessor post_processor_;
 };
 }  // namespace ge
 

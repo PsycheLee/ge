@@ -716,7 +716,7 @@ graphStatus LowerReduction(const NodePtr &node, loop::ReduceType reduce_type) {
   std::vector<int64_t> reduce_axes;
   GE_WARN_ASSERT(GetReduceDims(node, reduce_axes) == GRAPH_SUCCESS);
   GE_WARN_ASSERT(reduce_axes.size() == 1U, "Only support reduce sum with one axis now");
-  const int64_t axis = reduce_axes[0];
+  int64_t axis = reduce_axes[0];
 
   auto reduce_anchor = node->GetInDataAnchor(0);
   GE_ASSERT_NOTNULL(reduce_anchor);
@@ -728,6 +728,11 @@ graphStatus LowerReduction(const NodePtr &node, loop::ReduceType reduce_type) {
   auto sym_attr = desc->GetAttrsGroup<SymbolicDescAttr>();
   GE_WARN_ASSERT(sym_attr != nullptr, "No symbolic desc attr for node %s", node->GetName().c_str());
   const auto &src_dims = sym_attr->symbolic_tensor.GetOriginSymbolShape().GetDims();
+  if (axis < 0) {
+    GE_WARN_ASSERT(axis + static_cast<int64_t>(src_dims.size()) >= 0, "Reduce axis %ld over rank %zu", axis,
+                   src_dims.size());
+    axis += static_cast<int64_t>(src_dims.size());
+  }
   GE_WARN_ASSERT(axis >= 0 && static_cast<size_t>(axis) < src_dims.size(),
                  "Reduce axis %ld must >=0 and within rank %zu", axis, src_dims.size());
 
@@ -739,31 +744,34 @@ graphStatus LowerReduction(const NodePtr &node, loop::ReduceType reduce_type) {
   return GRAPH_SUCCESS;
 }
 
-REGISTER_POINTWISE_LOWER(Add, loop::Add);
-REGISTER_POINTWISE_LOWER(Log, loop::Log);
-REGISTER_POINTWISE_LOWER(Div, loop::Div);
-REGISTER_POINTWISE_LOWER(Exp, loop::Exp);
 REGISTER_POINTWISE_LOWER(Abs, loop::Abs);
-REGISTER_POINTWISE_LOWER(Mul, loop::Mul);
+REGISTER_POINTWISE_LOWER(Add, loop::Add);
+REGISTER_POINTWISE_LOWER(Div, loop::Div);
+REGISTER_POINTWISE_LOWER(Equal, loop::Eq);
+REGISTER_POINTWISE_LOWER(Erf, loop::Erf);
+REGISTER_POINTWISE_LOWER(Exp, loop::Exp);
+REGISTER_POINTWISE_LOWER(GreaterEqual, loop::Ge);
+REGISTER_POINTWISE_LOWER(Greater, loop::Gt);
 REGISTER_POINTWISE_LOWER(IsNan, loop::IsNan);
+REGISTER_POINTWISE_LOWER(LessEqual, loop::Le);
+REGISTER_POINTWISE_LOWER(Log, loop::Log);
+REGISTER_POINTWISE_LOWER(LogicalAnd, loop::LogicalAnd);
+REGISTER_POINTWISE_LOWER(LogicalOr, loop::LogicalOr);
+REGISTER_POINTWISE_LOWER(LogicalNot, loop::LogicalNot);
+REGISTER_POINTWISE_LOWER(Maximum, loop::Maximum);
+REGISTER_POINTWISE_LOWER(Minimum, loop::Minimum);
+REGISTER_POINTWISE_LOWER(Mul, loop::Mul);
+REGISTER_POINTWISE_LOWER(NotEqual, loop::Ne);
+REGISTER_POINTWISE_LOWER(Neg, loop::Neg);
+REGISTER_POINTWISE_LOWER(RealDiv, loop::TrueDiv);
+REGISTER_POINTWISE_LOWER(Reciprocal, loop::Reciprocal);
+REGISTER_POINTWISE_LOWER(Relu, loop::Relu);
 REGISTER_POINTWISE_LOWER(Rsqrt, loop::Rsqrt);
 REGISTER_POINTWISE_LOWER(Sigmoid, loop::Sigmoid);
 REGISTER_POINTWISE_LOWER(Sign, loop::Sign);
-REGISTER_POINTWISE_LOWER(Select, loop::Where);
-REGISTER_POINTWISE_LOWER(LogicalAnd, loop::LogicalAnd);
-REGISTER_POINTWISE_LOWER(LogicalOr, loop::LogicalOr);
-REGISTER_POINTWISE_LOWER(LessEqual, loop::Le);
-REGISTER_POINTWISE_LOWER(LogicalNot, loop::LogicalNot);
-REGISTER_POINTWISE_LOWER(Neg, loop::Neg);
 REGISTER_POINTWISE_LOWER(Sqrt, loop::Sqrt);
 REGISTER_POINTWISE_LOWER(Sub, loop::Sub);
-REGISTER_POINTWISE_LOWER(RealDiv, loop::TrueDiv);
-REGISTER_POINTWISE_LOWER(Equal, loop::Eq);
-REGISTER_POINTWISE_LOWER(NotEqual, loop::Ne);
-REGISTER_POINTWISE_LOWER(Greater, loop::Gt);
-REGISTER_POINTWISE_LOWER(Maximum, loop::Maximum);
-REGISTER_POINTWISE_LOWER(Minimum, loop::Minimum);
-REGISTER_POINTWISE_LOWER(Relu, loop::Relu);
+REGISTER_POINTWISE_LOWER(Select, loop::Where);
 REGISTER_POINTWISE_LOWER(Tanh, loop::Tanh);
 
 REGISTER_REDUCTION_LOWER(ReduceSum, loop::ReduceType::kSum);

@@ -200,6 +200,7 @@ TEST_F(TilingCacheSt, PriorityTopologicalExecute_Ok_EnableTilingCache) {
 }
 
 TEST_F(TilingCacheSt, DataDependentNodes_Ok_EnableTilingCache) {
+  dlog_setlevel(GE_MODULE_NAME, DLOG_INFO, 1);
   auto graph = ShareGraph::AicoreWithRtsDebugOverflowGraph();
   graph->TopologicalSorting();
   GeModelBuilder builder(graph);
@@ -250,6 +251,7 @@ TEST_F(TilingCacheSt, DataDependentNodes_Ok_EnableTilingCache) {
   ASSERT_EQ(model_executor->UnLoad(), ge::GRAPH_SUCCESS);
   runtime_stub.Clear();
   rtStreamDestroy(stream);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
 }
 
 TEST_F(TilingCacheSt, DataDependentNodes_Ok_EnableTilingCacheFail) {

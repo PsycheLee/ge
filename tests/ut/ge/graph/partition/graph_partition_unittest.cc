@@ -7,6 +7,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
+#include <set>
 #include <gtest/gtest.h>
 #include "macro_utils/dt_public_scope.h"
 #include "compute_graph.h"
@@ -31,7 +32,7 @@
 #include "external/ge/ge_api.h"
 #include "macro_utils/dt_public_unscope.h"
 #include "graph/parallelism/tensor_parallel_attrs.h"
-#include <set>
+#include "graph/attribute_group/attr_group_shape_env.h"
 
 namespace ge {
 namespace airut {
@@ -1117,6 +1118,27 @@ TEST_F(UtestGraphPartition, TestInheritOriginalAttrSuccess) {
   std::map<ge::tp::DeviceIndex, std::vector<int32_t>> mock;
   mock[key] = {4, 5, 6};
   original_compute_graph->SetExtAttr(ge::ATTR_NAME_DEVICE_INDEX_TO_LOGIC_DEVICE_ID, mock);
+  EnginePartitioner.InheritOriginalAttr(original_compute_graph, output_merged_compute_graph);
+  EXPECT_EQ(output_merged_compute_graph->HasAttr("_mem_realse_first_reuse_first"), true);
+  auto res = output_merged_compute_graph->GetExtAttr<std::map<ge::tp::DeviceIndex, std::vector<int32_t>>>(
+      ge::ATTR_NAME_DEVICE_INDEX_TO_LOGIC_DEVICE_ID);
+  auto iter = res->find(key);
+  ASSERT_TRUE(iter != res->cend());
+  vector<int32_t> expect_out{4, 5, 6};
+  EXPECT_EQ(iter->second, expect_out);
+}
+
+TEST_F(UtestGraphPartition, TestInheritOriginalAttr_WithShapeEnvAttr) {
+  EnginePartitioner EnginePartitioner;
+  ComputeGraphPtr output_merged_compute_graph = std::make_shared<ComputeGraph>("graph");
+  ComputeGraphPtr original_compute_graph = BuildGraphPartitionCall();
+  AttrUtils::SetBool(original_compute_graph, "_mem_realse_first_reuse_first", true);
+  ge::tp::DeviceIndex key{PNE_ID_NPU, {1, 2, 3}};
+  std::map<ge::tp::DeviceIndex, std::vector<int32_t>> mock;
+  mock[key] = {4, 5, 6};
+  original_compute_graph->SetExtAttr(ge::ATTR_NAME_DEVICE_INDEX_TO_LOGIC_DEVICE_ID, mock);
+  auto shape_env_attr = original_compute_graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
+  ASSERT_TRUE(shape_env_attr != nullptr);
   EnginePartitioner.InheritOriginalAttr(original_compute_graph, output_merged_compute_graph);
   EXPECT_EQ(output_merged_compute_graph->HasAttr("_mem_realse_first_reuse_first"), true);
   auto res = output_merged_compute_graph->GetExtAttr<std::map<ge::tp::DeviceIndex, std::vector<int32_t>>>(

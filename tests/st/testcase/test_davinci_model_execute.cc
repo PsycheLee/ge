@@ -4232,7 +4232,7 @@ TEST_F(DavinciModelTest, super_kernel_graph_load_and_success) {
 
     auto data_5 = OP_CFG(DATA).Attr(ATTR_NAME_PARENT_NODE_INDEX, 5);  // sub node 2 input 1
     auto data_6 = OP_CFG(DATA).Attr(ATTR_NAME_PARENT_NODE_INDEX, 6);  // sub node 2 input 2
-    auto data_7 = OP_CFG(DATA).Attr(ATTR_NAME_PARENT_NODE_INDEX, 6);  // sub node 2 input 3
+    auto data_7 = OP_CFG(DATA).Attr(ATTR_NAME_PARENT_NODE_INDEX, 7);  // sub node 2 input 3
 
     auto node_1 = OP_CFG("node_1")
                    .Attr(ATTR_NAME_IMPLY_TYPE, static_cast<int64_t>(domi::ImplyType::TVM))
@@ -4250,6 +4250,7 @@ TEST_F(DavinciModelTest, super_kernel_graph_load_and_success) {
     CHAIN(NODE("_arg_4", data_4)->EDGE(0, 4)->NODE("node_1", node_1));
     CHAIN(NODE("_arg_5", data_5)->EDGE(0, 0)->NODE("node_2", node_2));
     CHAIN(NODE("_arg_6", data_6)->EDGE(0, 1)->NODE("node_2", node_2));
+    CHAIN(NODE("_arg_7", data_6)->EDGE(0, 3)->NODE("node_2", node_2));
     CHAIN(NODE("node_1", node_1)->EDGE(0, 2)->NODE("node_2", node_2));
     CHAIN(NODE("node_2", node_2)->EDGE(0, 0)->NODE("Node_Output", NETOUTPUT));
     CHAIN(NODE("node_2", node_2)->EDGE(1, 1)->NODE("Node_Output", NETOUTPUT));
@@ -4259,124 +4260,194 @@ TEST_F(DavinciModelTest, super_kernel_graph_load_and_success) {
   auto sub_graph = ToComputeGraph(g0);
   EXPECT_NE(sub_graph, nullptr);
 
-  // 设置data的shape和offset
-  for (auto i = 0; i <= 6; ++i) {
-    GeTensorDesc output_tensor(GeShape({4, 4, 4, 4}), FORMAT_ND, DT_FLOAT);
-    const auto &data = sub_graph->FindNode("_arg_" + std::to_string(i));
-    EXPECT_NE(data, nullptr);
-    data->GetOpDesc()->UpdateOutputDesc(0, output_tensor);
-    data->GetOpDesc()->SetOutputOffset({1000 + i * 1000});
-    data->GetOpDesc()->SetOpKernelLibName("DNN_VM_GE_LOCAL_OP_STORE");
+  {
+    // 设置data的shape和offset
+    for (auto i = 0; i < 8; ++i) {
+      GeTensorDesc output_tensor(GeShape({4, 4, 4, 4}), FORMAT_ND, DT_FLOAT);
+      const auto &data = sub_graph->FindNode("_arg_" + std::to_string(i));
+      EXPECT_NE(data, nullptr);
+      data->GetOpDesc()->UpdateOutputDesc(0, output_tensor);
+      data->GetOpDesc()->SetOutputOffset({1000 + i * 1000});
+      data->GetOpDesc()->SetOpKernelLibName("DNN_VM_GE_LOCAL_OP_STORE");
+
+      // 设置父节点属性
+      AttrUtils::SetInt(data->GetOpDesc(), ATTR_NAME_PARENT_NODE_INDEX, i);
+    }
+
+    // 设置输出的shape和offset
+    const auto &out_node = sub_graph->FindNode("Node_Output");
+    EXPECT_NE(out_node, nullptr);
+    out_node->GetOpDesc()->SetSrcName({"node_2", "node_2", "node_3"});
+    out_node->GetOpDesc()->SetSrcIndex({0, 1, 2});
+    out_node->GetOpDesc()->SetOpKernelLibName("DNN_VM_GE_LOCAL_OP_STORE");
+    GeTensorDesc input_desc(GeShape({4, 4, 4, 4}), FORMAT_ND, DT_FLOAT);
+    out_node->GetOpDesc()->UpdateInputDesc(0, input_desc);
+    out_node->GetOpDesc()->UpdateInputDesc(1, input_desc);
+    out_node->GetOpDesc()->UpdateInputDesc(2, input_desc);
+    out_node->GetOpDesc()->SetInputOffset({41000, 42000, 43000});
+    AttrUtils::SetInt(out_node->GetOpDesc()->MutableInputDesc(0), ATTR_NAME_PARENT_NODE_INDEX, 0);
+    AttrUtils::SetInt(out_node->GetOpDesc()->MutableInputDesc(1), ATTR_NAME_PARENT_NODE_INDEX, 1);
+    AttrUtils::SetInt(out_node->GetOpDesc()->MutableInputDesc(2), ATTR_NAME_PARENT_NODE_INDEX, 2);
+
+    GeShape shape({4, 4, 4, 4});
+    GeTensorDesc desc(shape);
+    GeShape scalar_shape;
+    GeTensorDesc scalar_desc(scalar_shape);
+
+    // 初始化sub node1
+    auto skt_sub_node_1 = sub_graph->FindNode("node_1");
+    EXPECT_NE(skt_sub_node_1, nullptr);
+
+    const auto op_desc_1 = skt_sub_node_1->GetOpDescBarePtr();
+    op_desc_1->AddDynamicInputDescByIndex("x", 2, 0);
+    op_desc_1->UpdateInputDesc(0, desc);
+    op_desc_1->UpdateInputDesc(1, desc);
+    op_desc_1->AddDynamicInputDescByIndex("y", 3, 2);
+    op_desc_1->UpdateInputDesc(2, scalar_desc);
+    op_desc_1->UpdateInputDesc(3, scalar_desc);
+    op_desc_1->UpdateInputDesc(4, scalar_desc);
+    op_desc_1->UpdateOutputDesc(0, desc);
+
+    op_desc_1->SetInputOffset({11000, 12000, 13000, 14000, 15000});
+    op_desc_1->SetOutputOffset({21000});
+    op_desc_1->SetWorkspace({7000});
+    op_desc_1->SetWorkspaceBytes({512});
+
+    op_desc_1->MutableAllInputName() = {{"x0", 0}, {"x1", 1}, {"y0", 2}, {"y1", 3}, {"y2", 4}};
+    op_desc_1->MutableAllOutputName() = {{"z", 0}};
+
+    op_desc_1->AppendIrInput("x", IrInputType::kIrInputDynamic);
+    op_desc_1->AppendIrInput("y", IrInputType::kIrInputDynamic);
+    op_desc_1->AppendIrOutput("z", IrOutputType::kIrOutputRequired);
+
+    op_desc_1->SetId(19);
+
+    // 初始化subnode2
+    auto skt_sub_node_2 = sub_graph->FindNode("node_2");
+    EXPECT_NE(skt_sub_node_2, nullptr);
+
+    const auto op_desc_2 = skt_sub_node_2->GetOpDescBarePtr();
+    op_desc_2->AddDynamicInputDescByIndex("x", 2, 0);
+    op_desc_2->UpdateInputDesc(0, desc);
+    op_desc_2->UpdateInputDesc(1, desc);
+
+    op_desc_2->SetSrcName({"node_1", "node_1"});
+    op_desc_2->SetSrcIndex({0}); // 内部连边的配置么？
+    op_desc_2->UpdateInputDesc(2, desc);
+
+    op_desc_2->AddDynamicInputDescByIndex("z", 1, 3);
+    op_desc_2->UpdateInputDesc(3, desc);
+    op_desc_2->UpdateOutputDesc(0, desc);
+    op_desc_2->UpdateOutputDesc(1, desc);
+    op_desc_2->UpdateOutputDesc(2, desc);
+
+    op_desc_2->SetInputOffset({31000, 32000, 21000, 33000});
+    op_desc_2->SetOutputOffset({41000, 42000, 43000});
+    op_desc_2->SetWorkspace({8000});
+    op_desc_2->SetWorkspaceBytes({512});
+
+    op_desc_2->MutableAllInputName() = {{"x0", 0}, {"x1", 1}, {"y0", 2}, {"z0", 3}};
+    op_desc_2->MutableAllOutputName() = {{"j0", 0}, {"j1", 1}, {"k0", 2}};
+
+    op_desc_2->AppendIrInput("x", IrInputType::kIrInputDynamic);
+    op_desc_2->AppendIrInput("y", IrInputType::kIrInputRequired);
+    op_desc_2->AppendIrInput("z", IrInputType::kIrInputDynamic);
+    op_desc_2->AppendIrOutput("j", IrOutputType::kIrOutputDynamic);
+    op_desc_2->AppendIrOutput("k", IrOutputType::kIrOutputDynamic);
+
+    op_desc_2->SetId(20);
+    AttrUtils::SetInt(op_desc_2, ATTR_NAME_ATTACHED_STREAM_ID, 0);
   }
 
-  // 设置输出的shape和offset
-  const auto &out_node = sub_graph->FindNode("Node_Output");
-  EXPECT_NE(out_node, nullptr);
-  out_node->GetOpDesc()->SetSrcName({"node_2", "node_2"});
-  out_node->GetOpDesc()->SetSrcIndex({0, 1, 2});
-  out_node->GetOpDesc()->SetOpKernelLibName("DNN_VM_GE_LOCAL_OP_STORE");
-  GeTensorDesc input_desc(GeShape({4, 4, 4, 4}), FORMAT_ND, DT_FLOAT);
-  out_node->GetOpDesc()->UpdateInputDesc(0, input_desc);
-  out_node->GetOpDesc()->UpdateInputDesc(1, input_desc);
-  out_node->GetOpDesc()->UpdateInputDesc(2, input_desc);
-  out_node->GetOpDesc()->SetInputOffset({41000, 42000, 43000});
-
-  GeShape shape({4, 4, 4, 4});
-  GeTensorDesc desc(shape);
-  GeShape scalar_shape;
-  GeTensorDesc scalar_desc(scalar_shape);
-
-  // 初始化sub node1
-  auto skt_sub_node_1 = sub_graph->FindNode("node_1");
-  EXPECT_NE(skt_sub_node_1, nullptr);
-
-  const auto op_desc_1 = skt_sub_node_1->GetOpDescBarePtr();
-  op_desc_1->AddDynamicInputDescByIndex("x", 2, 0);
-  op_desc_1->UpdateInputDesc(0, desc);
-  op_desc_1->UpdateInputDesc(1, desc);
-  op_desc_1->AddDynamicInputDescByIndex("y", 3, 2);
-  op_desc_1->UpdateInputDesc(2, scalar_desc);
-  op_desc_1->UpdateInputDesc(3, scalar_desc);
-  op_desc_1->UpdateInputDesc(4, scalar_desc);
-  op_desc_1->UpdateOutputDesc(0, desc);
-
-  op_desc_1->SetInputOffset({11000, 12000, 13000, 14000, 15000});
-  op_desc_1->SetOutputOffset({21000});
-  op_desc_1->SetWorkspace({7000});
-  op_desc_1->SetWorkspaceBytes({512});
-
-  op_desc_1->MutableAllInputName() = {{"x0", 0}, {"x1", 1}, {"y0", 2}, {"y1", 3}, {"y2", 4}};
-  op_desc_1->MutableAllOutputName() = {{"z", 0}};
-
-  op_desc_1->AppendIrInput("x", IrInputType::kIrInputDynamic);
-  op_desc_1->AppendIrInput("y", IrInputType::kIrInputDynamic);
-  op_desc_1->AppendIrOutput("z", IrOutputType::kIrOutputRequired);
-
-  op_desc_1->SetId(19);
-
-  // 初始化subnode2
-  auto skt_sub_node_2 = sub_graph->FindNode("node_2");
-  EXPECT_NE(skt_sub_node_2, nullptr);
-
-  const auto op_desc_2 = skt_sub_node_2->GetOpDescBarePtr();
-  op_desc_2->AddDynamicInputDescByIndex("x", 2, 0);
-  op_desc_2->UpdateInputDesc(0, desc);
-  op_desc_2->UpdateInputDesc(1, desc);
-
-  op_desc_2->SetSrcName({"node_1", "node_1"});
-  op_desc_2->SetSrcIndex({0}); // 内部连边的配置么？
-  op_desc_2->UpdateInputDesc(2, desc);
-
-  op_desc_2->AddDynamicInputDescByIndex("z", 1, 3);
-  op_desc_2->UpdateInputDesc(3, desc);
-  op_desc_2->UpdateOutputDesc(0, desc);
-  op_desc_2->UpdateOutputDesc(1, desc);
-  op_desc_2->UpdateOutputDesc(2, desc);
-
-  op_desc_2->SetInputOffset({31000, 32000, 21000, 33000});
-  op_desc_2->SetOutputOffset({41000, 42000, 43000});
-  op_desc_2->SetWorkspace({8000});
-  op_desc_2->SetWorkspaceBytes({512});
-
-  op_desc_2->MutableAllInputName() = {{"x0", 0}, {"x1", 1}, {"y0", 2}, {"z0", 3}};
-  op_desc_2->MutableAllOutputName() = {{"j0", 0}, {"j1", 1}, {"k0", 2}};
-
-  op_desc_2->AppendIrInput("x", IrInputType::kIrInputDynamic);
-  op_desc_2->AppendIrInput("y", IrInputType::kIrInputRequired);
-  op_desc_2->AppendIrInput("z", IrInputType::kIrInputDynamic);
-  op_desc_2->AppendIrOutput("j", IrOutputType::kIrOutputDynamic);
-  op_desc_2->AppendIrOutput("k", IrOutputType::kIrOutputDynamic);
-
-  op_desc_2->SetId(20);
-  AttrUtils::SetInt(op_desc_2, ATTR_NAME_ATTACHED_STREAM_ID, 0);
-
   // 构造super kernel所在的图
-  auto root_graph = gert::ShareGraph::BuildAtomicAicoreGraph();
-  auto super_node = root_graph->FindNode("trans1");
+  DEF_GRAPH(g1) {
+    auto data_0 = OP_CFG(DATA).Attr(ATTR_NAME_PARENT_NODE_INDEX, 0);
+    auto data_1 = OP_CFG(DATA).Attr(ATTR_NAME_PARENT_NODE_INDEX, 1);
+    auto data_2 = OP_CFG(DATA).Attr(ATTR_NAME_PARENT_NODE_INDEX, 2);
+    auto data_3 = OP_CFG(DATA).Attr(ATTR_NAME_PARENT_NODE_INDEX, 3);
+    auto data_4 = OP_CFG(DATA).Attr(ATTR_NAME_PARENT_NODE_INDEX, 4);
+    auto data_5 = OP_CFG(DATA).Attr(ATTR_NAME_PARENT_NODE_INDEX, 5);
+    auto data_6 = OP_CFG(DATA).Attr(ATTR_NAME_PARENT_NODE_INDEX, 6);
+    auto data_7 = OP_CFG(DATA).Attr(ATTR_NAME_PARENT_NODE_INDEX, 6);
+
+    auto skt_node = OP_CFG("SuperKernel")
+                   .Attr(ATTR_NAME_IMPLY_TYPE, static_cast<int64_t>(domi::ImplyType::TVM))
+                   .Attr(ATTR_NAME_CUBE_VECTOR_CORE_TYPE, "AIV")
+                   .Attr(TVM_ATTR_NAME_MAGIC, "RT_DEV_BINARY_MAGIC_ELF");
+
+    CHAIN(NODE("_arg_0", data_0)->EDGE(0, 0)->NODE("super_kernel", skt_node));
+    CHAIN(NODE("_arg_1", data_1)->EDGE(0, 1)->NODE("super_kernel", skt_node));
+    CHAIN(NODE("_arg_2", data_2)->EDGE(0, 2)->NODE("super_kernel", skt_node));
+    CHAIN(NODE("_arg_3", data_3)->EDGE(0, 3)->NODE("super_kernel", skt_node));
+    CHAIN(NODE("_arg_4", data_4)->EDGE(0, 4)->NODE("super_kernel", skt_node));
+    CHAIN(NODE("_arg_5", data_5)->EDGE(0, 5)->NODE("super_kernel", skt_node));
+    CHAIN(NODE("_arg_6", data_6)->EDGE(0, 6)->NODE("super_kernel", skt_node));
+    CHAIN(NODE("_arg_7", data_7)->EDGE(0, 7)->NODE("super_kernel", skt_node));
+    CHAIN(NODE("super_kernel", skt_node)->EDGE(0, 0)->NODE("Node_Output", NETOUTPUT));
+    CHAIN(NODE("super_kernel", skt_node)->EDGE(1, 1)->NODE("Node_Output", NETOUTPUT));
+    CHAIN(NODE("super_kernel", skt_node)->EDGE(2, 2)->NODE("Node_Output", NETOUTPUT));
+  };
+
+  auto root_graph = ToComputeGraph(g1);
+  EXPECT_NE(root_graph, nullptr);
+  {
+    // 设置data的shape和offset
+    for (auto i = 0; i < 8; ++i) {
+      GeTensorDesc output_tensor(GeShape({4, 4, 4, 4}), FORMAT_ND, DT_FLOAT);
+      const auto &data = root_graph->FindNode("_arg_" + std::to_string(i));
+      EXPECT_NE(data, nullptr);
+      data->GetOpDesc()->UpdateOutputDesc(0, output_tensor);
+      data->GetOpDesc()->SetOutputOffset({1000 + i * 1000});
+      data->GetOpDesc()->SetOpKernelLibName("DNN_VM_GE_LOCAL_OP_STORE");
+    }
+
+    // 设置输出的shape和offset
+    const auto &out_node = root_graph->FindNode("Node_Output");
+    EXPECT_NE(out_node, nullptr);
+    out_node->GetOpDesc()->SetSrcName({"super_kernel", "super_kernel", "super_kernel"});
+    out_node->GetOpDesc()->SetSrcIndex({0, 1, 2});
+    out_node->GetOpDesc()->SetOpKernelLibName("DNN_VM_GE_LOCAL_OP_STORE");
+    GeTensorDesc input_desc(GeShape({4, 4, 4, 4}), FORMAT_ND, DT_FLOAT);
+    out_node->GetOpDesc()->UpdateInputDesc(0, input_desc);
+    out_node->GetOpDesc()->UpdateInputDesc(1, input_desc);
+    out_node->GetOpDesc()->UpdateInputDesc(2, input_desc);
+    out_node->GetOpDesc()->SetInputOffset({41000, 42000, 43000});
+
+    // 设置super_kernel
+    auto skt_node = root_graph->FindNode("super_kernel");
+    EXPECT_NE(skt_node, nullptr);
+
+    GeShape shape({4, 4, 4, 4});
+    GeTensorDesc desc(shape);
+    const auto op_desc = skt_node->GetOpDescBarePtr();
+    op_desc->UpdateInputDesc(0, desc);
+    op_desc->UpdateInputDesc(1, desc);
+    op_desc->UpdateInputDesc(2, desc);
+    op_desc->UpdateInputDesc(3, desc);
+    op_desc->UpdateInputDesc(4, desc);
+    op_desc->UpdateInputDesc(5, desc);
+    op_desc->UpdateInputDesc(6, desc);
+    op_desc->UpdateInputDesc(7, desc);
+    op_desc->UpdateOutputDesc(0, desc);
+    op_desc->UpdateOutputDesc(1, desc);
+    op_desc->UpdateOutputDesc(2, desc);
+
+    op_desc->SetInputOffset({11000, 12000, 13000, 14000, 15000, 31000, 32000, 33000});
+    op_desc->SetOutputOffset({41000, 42000, 43000});
+    op_desc->SetId(19);
+
+    int32_t run_mode = static_cast<uint32_t>(domi::ImplyType::TVM);
+    EXPECT_TRUE(AttrUtils::SetInt(op_desc, ATTR_NAME_IMPLY_TYPE, run_mode));
+    std::vector<char> kernel_bin(64, '\0');
+    TBEKernelPtr kernel_handle = MakeShared<OpKernelBin>(op_desc->GetName(), std::move(kernel_bin));
+    EXPECT_TRUE(op_desc->SetExtAttr(OP_EXTATTR_NAME_TBE_KERNEL, kernel_handle));
+    EXPECT_TRUE(AttrUtils::SetStr(op_desc, op_desc->GetName() + "_kernelname", op_desc->GetName()));
+    AttrUtils::SetStr(op_desc, TVM_ATTR_NAME_MAGIC, "RT_DEV_BINARY_MAGIC_ELF");
+  }
+
+  auto super_node = root_graph->FindNode("super_kernel");
   const auto op_desc = super_node->GetOpDescBarePtr();
   op_desc->SetId(21);
-  int64_t offset = 64L;
-  op_desc->SetInputOffset({offset});
-  op_desc->SetOutputOffset({offset});
-  op_desc->SetWorkspace({300});
-  op_desc->SetWorkspaceBytes({512});
-
-  // Data
-  GeTensorDesc tensor_desc(GeShape({4}), FORMAT_ND, DT_FLOAT);
-  const auto &data = root_graph->FindNode("data1" );
-  EXPECT_NE(data, nullptr);
-  data->GetOpDesc()->UpdateOutputDesc(0, tensor_desc);
-  data->GetOpDesc()->SetOutputOffset({offset});
-  data->GetOpDesc()->SetOpKernelLibName("DNN_VM_GE_LOCAL_OP_STORE");
-
-  // NetOutput
-  const auto &out_node_skt = root_graph->FindNode("NetOutput");
-  EXPECT_NE(out_node_skt, nullptr);
-  out_node_skt->GetOpDesc()->UpdateInputDesc(0, tensor_desc);
-  out_node_skt->GetOpDesc()->SetInputOffset({offset});
-  out_node_skt->GetOpDesc()->SetSrcName({"trans1"});
-  out_node_skt->GetOpDesc()->SetSrcIndex({0});
-  out_node_skt->GetOpDesc()->SetOpKernelLibName("DNN_VM_GE_LOCAL_OP_STORE");
 
   // 将子图填入父节点属性
   super_node->GetOpDesc()->SetExtAttr("_sk_sub_graph", sub_graph);
@@ -4388,7 +4459,7 @@ TEST_F(DavinciModelTest, super_kernel_graph_load_and_success) {
   std::shared_ptr<domi::ModelTaskDef> model_task_def = MakeShared<domi::ModelTaskDef>();
   auto &skt_task = *model_task_def->add_task();
 
-  skt_task.set_type(static_cast<rtModelTaskType_t>(44));
+  skt_task.set_type(RT_MODEL_TASK_SUPER_KERNEL);
   skt_task.set_stream_id(0);
 
   auto aicore_kernel = skt_task.mutable_kernel();

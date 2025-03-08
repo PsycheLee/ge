@@ -1001,4 +1001,250 @@ tmp3.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2,
 ascir.Output(Output_0, [tmp3])
 )");
 }
+
+#define TEST_F_LOWER_ASCBACKEND_INST1(LOOPOP, ESOP)                                                    \
+  TEST_F(LoopLoweringToAscBackendUT, Simple##LOOPOP) {                                                 \
+    [this]() {                                                                                         \
+      auto data0 = es_graph_->CreateInput(0, "data0", nullptr);                                        \
+      data0.SetSymbolShape({"s0", "s1", "s2"});                                                        \
+      auto tmp = es::ESOP(data0);                                                                      \
+      tmp.SetSymbolShape({"s0", "s1", "s2"});                                                          \
+      es_graph_->SetOutput(tmp, 0);                                                                    \
+    }();                                                                                               \
+    auto graph = es_graph_->Build();                                                                   \
+    auto cg = GraphUtilsEx::GetComputeGraph(*graph);                                                   \
+    auto tmp = cg->FindNode(#ESOP "_0");                                                               \
+    ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);                                      \
+    loop::KernelBox asc_kernel = ge::loop::GetKernelBox(tmp->GetOutDataAnchor(0));                     \
+    auto asc_graph = asc_kernel.Realize<loop::AscOverrides>("graph");                                  \
+    ASSERT_NE(asc_graph, nullptr);                                                                     \
+    EXPECT_EQ(ReadableAscGraph(asc_graph->Graph()),                                                    \
+              "AscGraph(graph, axis=[0:s0, 1:s1, 2:s2])\n"                                             \
+              "tmp0 = ascir.Data(Data_0, [])\n"                                                        \
+              "tmp0.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}\n" \
+              "tmp1 = ascir.Load(Load_0, [tmp0])\n"                                                    \
+              "tmp1.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}\n" \
+              "tmp2 = ascir." #LOOPOP "(" #LOOPOP                                                      \
+              "_0, [tmp1])\n"                                                                          \
+              "tmp3 = ascir.Store(Store_0, [tmp2])\n"                                                  \
+              "tmp3.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}\n" \
+              "ascir.Output(Output_0, [tmp3])\n");                                                     \
+  }
+
+#define TEST_F_LOWER_ASCBACKEND_INST2(LOOPOP, ESOP)                                                    \
+  TEST_F(LoopLoweringToAscBackendUT, Simple##LOOPOP) {                                                 \
+    [this]() {                                                                                         \
+      auto data0 = es_graph_->CreateInput(0, "data0", nullptr);                                        \
+      data0.SetSymbolShape({"s0", "s1", "s2"});                                                        \
+      auto data1 = es_graph_->CreateInput(1, "data1", nullptr);                                        \
+      data1.SetSymbolShape({"s0", "s1", "s2"});                                                        \
+      auto tmp = es::ESOP(data0, data1);                                                               \
+      tmp.SetSymbolShape({"s0", "s1", "s2"});                                                          \
+      es_graph_->SetOutput(tmp, 0);                                                                    \
+    }();                                                                                               \
+                                                                                                       \
+    auto graph = es_graph_->Build();                                                                   \
+    auto cg = GraphUtilsEx::GetComputeGraph(*graph);                                                   \
+    auto tmp = cg->FindNode(#ESOP "_0");                                                               \
+                                                                                                       \
+    ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);                                      \
+    loop::KernelBox asc_kernel = ge::loop::GetKernelBox(tmp->GetOutDataAnchor(0));                     \
+    auto asc_graph = asc_kernel.Realize<loop::AscOverrides>("graph");                                  \
+                                                                                                       \
+    ASSERT_NE(asc_graph, nullptr);                                                                     \
+    EXPECT_EQ(ReadableAscGraph(asc_graph->Graph()),                                                    \
+              "AscGraph(graph, axis=[0:s0, 1:s1, 2:s2])\n"                                             \
+              "tmp0 = ascir.Data(Data_0, [])\n"                                                        \
+              "tmp0.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}\n" \
+              "tmp1 = ascir.Load(Load_0, [tmp0])\n"                                                    \
+              "tmp1.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}\n" \
+              "tmp2 = ascir.Data(Data_1, [])\n"                                                        \
+              "tmp2.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}\n" \
+              "tmp3 = ascir.Load(Load_1, [tmp2])\n"                                                    \
+              "tmp3.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}\n" \
+              "tmp4 = ascir." #LOOPOP "(" #LOOPOP                                                      \
+              "_0, [tmp1, tmp3])\n"                                                                    \
+              "tmp5 = ascir.Store(Store_0, [tmp4])\n"                                                  \
+              "tmp5.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}\n" \
+              "ascir.Output(Output_0, [tmp5])\n");                                                     \
+  }
+
+#define TEST_F_LOWER_ASCBACKEND_INST3(LOOPOP, ESOP)                                                    \
+  TEST_F(LoopLoweringToAscBackendUT, Simple##ESOP) {                                                   \
+    [this]() {                                                                                         \
+      auto data0 = es_graph_->CreateInput(0, "data0", nullptr);                                        \
+      data0.SetSymbolShape({"s0", "s1", "s2"});                                                        \
+      auto data1 = es_graph_->CreateInput(1, "data1", nullptr);                                        \
+      data1.SetSymbolShape({"s0", "s1", "s2"});                                                        \
+      auto data2 = es_graph_->CreateInput(2, "data2", nullptr);                                        \
+      data2.SetSymbolShape({"s0", "s1", "s2"});                                                        \
+      auto tmp = es::ESOP(data0, data1, data2);                                                        \
+      tmp.SetSymbolShape({"s0", "s1", "s2"});                                                          \
+      es_graph_->SetOutput(tmp, 0);                                                                    \
+    }();                                                                                               \
+                                                                                                       \
+    auto graph = es_graph_->Build();                                                                   \
+    auto cg = GraphUtilsEx::GetComputeGraph(*graph);                                                   \
+    auto tmp = cg->FindNode(#ESOP "_0");                                                               \
+                                                                                                       \
+    ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);                                      \
+    loop::KernelBox asc_kernel = ge::loop::GetKernelBox(tmp->GetOutDataAnchor(0));                     \
+    auto asc_graph = asc_kernel.Realize<loop::AscOverrides>("graph");                                  \
+                                                                                                       \
+    ASSERT_NE(asc_graph, nullptr);                                                                     \
+    EXPECT_EQ(ReadableAscGraph(asc_graph->Graph()),                                                    \
+              "AscGraph(graph, axis=[0:s0, 1:s1, 2:s2])\n"                                             \
+              "tmp0 = ascir.Data(Data_0, [])\n"                                                        \
+              "tmp0.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}\n" \
+              "tmp1 = ascir.Load(Load_0, [tmp0])\n"                                                    \
+              "tmp1.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}\n" \
+              "tmp2 = ascir.Data(Data_1, [])\n"                                                        \
+              "tmp2.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}\n" \
+              "tmp3 = ascir.Load(Load_1, [tmp2])\n"                                                    \
+              "tmp3.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}\n" \
+              "tmp4 = ascir.Data(Data_2, [])\n"                                                        \
+              "tmp4.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}\n" \
+              "tmp5 = ascir.Load(Load_2, [tmp4])\n"                                                    \
+              "tmp5.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}\n" \
+              "tmp6 = ascir." #LOOPOP "(" #LOOPOP                                                      \
+              "_0, [tmp1, tmp3, tmp5])\n"                                                              \
+              "tmp7 = ascir.Store(Store_0, [tmp6])\n"                                                  \
+              "tmp7.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}\n" \
+              "ascir.Output(Output_0, [tmp7])\n");                                                     \
+  }
+
+#define TEST_F_NOTIMPLEMENT_INST1(LOOPOP, ESOP)                                     \
+  REGISTER_POINTWISE_LOWER(ESOP, loop::LOOPOP);                                     \
+  TEST_F(LoopLoweringToAscBackendUT, Simple##LOOPOP) {                              \
+    [this]() {                                                                      \
+      auto data0 = es_graph_->CreateInput(0, "data0", nullptr);                     \
+      data0.SetSymbolShape({"s0", "s1", "s2"});                                     \
+      auto tmp = es::ESOP(data0);                                                   \
+      tmp.SetSymbolShape({"s0", "s1", "s2"});                                       \
+      es_graph_->SetOutput(tmp, 0);                                                 \
+    }();                                                                            \
+                                                                                    \
+    auto graph = es_graph_->Build();                                                \
+    auto cg = GraphUtilsEx::GetComputeGraph(*graph);                                \
+    auto acos = cg->FindNode(#ESOP "_0");                                           \
+    ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);                   \
+    loop::KernelBox asc_kernel = ge::loop::GetKernelBox(acos->GetOutDataAnchor(0)); \
+    auto asc_graph = asc_kernel.Realize<loop::AscOverrides>("graph");               \
+    ASSERT_EQ(asc_graph, nullptr);                                                  \
+  }
+
+#define TEST_F_NOTIMPLEMENT_INST2(LOOPOP, ESOP)                                     \
+  REGISTER_POINTWISE_LOWER(ESOP, loop::LOOPOP);                                     \
+  TEST_F(LoopLoweringToAscBackendUT, Simple##LOOPOP) {                              \
+    [this]() {                                                                      \
+      auto data0 = es_graph_->CreateInput(0, "data0", nullptr);                     \
+      data0.SetSymbolShape({"s0", "s1", "s2"});                                     \
+      auto data1 = es_graph_->CreateInput(1, "data1", nullptr);                     \
+      data1.SetSymbolShape({"s0", "s1", "s2"});                                     \
+      auto tmp = es::ESOP(data0, data1);                                            \
+      tmp.SetSymbolShape({"s0", "s1", "s2"});                                       \
+      es_graph_->SetOutput(tmp, 0);                                                 \
+    }();                                                                            \
+                                                                                    \
+    auto graph = es_graph_->Build();                                                \
+    auto cg = GraphUtilsEx::GetComputeGraph(*graph);                                \
+    auto acos = cg->FindNode(#ESOP "_0");                                           \
+    ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);                   \
+    loop::KernelBox asc_kernel = ge::loop::GetKernelBox(acos->GetOutDataAnchor(0)); \
+    auto asc_graph = asc_kernel.Realize<loop::AscOverrides>("graph");               \
+    ASSERT_EQ(asc_graph, nullptr);                                                  \
+  }
+
+#define TEST_F_NOTIMPLEMENT_INST3(LOOPOP, ESOP)                                     \
+  REGISTER_POINTWISE_LOWER(ESOP, loop::LOOPOP);                                     \
+  TEST_F(LoopLoweringToAscBackendUT, Simple##LOOPOP) {                              \
+    [this]() {                                                                      \
+      auto data0 = es_graph_->CreateInput(0, "data0", nullptr);                     \
+      data0.SetSymbolShape({"s0", "s1", "s2"});                                     \
+      auto data1 = es_graph_->CreateInput(1, "data1", nullptr);                     \
+      data1.SetSymbolShape({"s0", "s1", "s2"});                                     \
+      auto data2 = es_graph_->CreateInput(2, "data2", nullptr);                     \
+      data2.SetSymbolShape({"s0", "s1", "s2"});                                     \
+      auto tmp = es::ESOP(data0, data1, data2);                                     \
+      tmp.SetSymbolShape({"s0", "s1", "s2"});                                       \
+      es_graph_->SetOutput(tmp, 0);                                                 \
+    }();                                                                            \
+                                                                                    \
+    auto graph = es_graph_->Build();                                                \
+    auto cg = GraphUtilsEx::GetComputeGraph(*graph);                                \
+    auto acos = cg->FindNode(#ESOP "_0");                                           \
+    ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);                   \
+    loop::KernelBox asc_kernel = ge::loop::GetKernelBox(acos->GetOutDataAnchor(0)); \
+    auto asc_graph = asc_kernel.Realize<loop::AscOverrides>("graph");               \
+    ASSERT_EQ(asc_graph, nullptr);                                                  \
+  }
+
+TEST_F_LOWER_ASCBACKEND_INST1(Abs, Abs)
+TEST_F_LOWER_ASCBACKEND_INST1(Erf, Erf)
+TEST_F_LOWER_ASCBACKEND_INST1(Exp, Exp)
+TEST_F_LOWER_ASCBACKEND_INST1(IsNan, IsNan)
+TEST_F_LOWER_ASCBACKEND_INST1(Log, Log)
+TEST_F_LOWER_ASCBACKEND_INST1(LogicalNot, LogicalNot)
+TEST_F_LOWER_ASCBACKEND_INST1(Neg, Neg)
+TEST_F_LOWER_ASCBACKEND_INST1(Reciprocal, Reciprocal)
+TEST_F_LOWER_ASCBACKEND_INST1(Relu, Relu)
+TEST_F_LOWER_ASCBACKEND_INST1(Rsqrt, Rsqrt)
+TEST_F_LOWER_ASCBACKEND_INST1(Sigmoid, Sigmoid)
+TEST_F_LOWER_ASCBACKEND_INST1(Sign, Sign)
+TEST_F_LOWER_ASCBACKEND_INST1(Sqrt, Sqrt)
+TEST_F_LOWER_ASCBACKEND_INST1(Tanh, Tanh)
+
+TEST_F_LOWER_ASCBACKEND_INST2(Add, Add)
+TEST_F_LOWER_ASCBACKEND_INST2(Div, Div)
+TEST_F_LOWER_ASCBACKEND_INST2(Eq, Equal)
+TEST_F_LOWER_ASCBACKEND_INST2(Ge, GreaterEqual)
+TEST_F_LOWER_ASCBACKEND_INST2(Gt, Greater)
+TEST_F_LOWER_ASCBACKEND_INST2(Le, LessEqual)
+TEST_F_LOWER_ASCBACKEND_INST2(LogicalAnd, LogicalAnd)
+TEST_F_LOWER_ASCBACKEND_INST2(LogicalOr, LogicalOr)
+TEST_F_LOWER_ASCBACKEND_INST2(Maximum, Maximum)
+TEST_F_LOWER_ASCBACKEND_INST2(Minimum, Minimum)
+TEST_F_LOWER_ASCBACKEND_INST2(Mul, Mul)
+TEST_F_LOWER_ASCBACKEND_INST2(Ne, NotEqual)
+TEST_F_LOWER_ASCBACKEND_INST2(Sub, Sub)
+TEST_F_LOWER_ASCBACKEND_INST2(TrueDiv, RealDiv)
+
+TEST_F_LOWER_ASCBACKEND_INST3(Where, Select)
+
+TEST_F_NOTIMPLEMENT_INST1(Acos, Acos)
+TEST_F_NOTIMPLEMENT_INST1(Acosh, Acosh)
+TEST_F_NOTIMPLEMENT_INST1(Asin, Asin)
+TEST_F_NOTIMPLEMENT_INST1(Asinh, Asinh)
+TEST_F_NOTIMPLEMENT_INST1(Atan, Atan)
+TEST_F_NOTIMPLEMENT_INST1(Atanh, Atanh)
+TEST_F_NOTIMPLEMENT_INST1(Ceil, Ceil)
+TEST_F_NOTIMPLEMENT_INST1(Cos, Cos)
+TEST_F_NOTIMPLEMENT_INST1(Cosh, Cosh)
+TEST_F_NOTIMPLEMENT_INST1(Erfc, Erfc)
+TEST_F_NOTIMPLEMENT_INST1(Erfinv, Erfinv)
+TEST_F_NOTIMPLEMENT_INST1(Floor, Floor)
+TEST_F_NOTIMPLEMENT_INST1(Identity, Identity)
+TEST_F_NOTIMPLEMENT_INST1(IsInf, IsInf)
+TEST_F_NOTIMPLEMENT_INST1(Lgamma, Lgamma)
+TEST_F_NOTIMPLEMENT_INST1(Log1p, Log1p)
+TEST_F_NOTIMPLEMENT_INST1(Round, Round)
+TEST_F_NOTIMPLEMENT_INST1(Sin, Sin)
+TEST_F_NOTIMPLEMENT_INST1(Sinh, Sinh)
+TEST_F_NOTIMPLEMENT_INST1(Tan, Tan)
+TEST_F_NOTIMPLEMENT_INST1(Trunc, Trunc)
+
+TEST_F_NOTIMPLEMENT_INST2(Atan2, Atan2)
+TEST_F_NOTIMPLEMENT_INST2(BitwiseAnd, BitwiseAnd)
+TEST_F_NOTIMPLEMENT_INST2(BitwiseOr, BitwiseOr)
+TEST_F_NOTIMPLEMENT_INST2(BitwiseXor, BitwiseXor)
+TEST_F_NOTIMPLEMENT_INST2(FloorDiv, FloorDiv)
+TEST_F_NOTIMPLEMENT_INST2(Fmod, FloorMod)
+TEST_F_NOTIMPLEMENT_INST2(Lt, Less)
+TEST_F_NOTIMPLEMENT_INST2(NextAfter, NextAfter)
+TEST_F_NOTIMPLEMENT_INST2(Pow, Pow)
+TEST_F_NOTIMPLEMENT_INST2(TruncDiv, TruncateDiv)
+
+TEST_F_NOTIMPLEMENT_INST3(Fma, FusedMulAdd)
+TEST_F_NOTIMPLEMENT_INST3(Masked, MaskedFill)
+
 }  // namespace ge

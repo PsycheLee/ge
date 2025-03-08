@@ -58,6 +58,7 @@ struct ShareGraph {
   static ge::ComputeGraphPtr MatmulV2Graph(bool with_bias, bool with_offset);
   static ge::ComputeGraphPtr SimpleFooGraph();
   static ge::ComputeGraphPtr SimpleVariableGraph(const std::string &var_name = "variable");
+  static ge::ComputeGraphPtr AutoFuseNodeGraph();
   static ge::ComputeGraphPtr SimpleVariableAddGraph();
   static ge::ComputeGraphPtr SimpleFileConstantGraph(const std::string &var_name = "variable",
                                                      const std::string &file_constant_name = "file_constant",

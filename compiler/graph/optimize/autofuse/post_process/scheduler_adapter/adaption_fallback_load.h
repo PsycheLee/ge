@@ -7,14 +7,13 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-
 #ifndef AIR_CXX_COMPILER_GRAPH_OPTIMIZE_AUTOFUSE_POST_PROCESS_SCHEDULER_ADAPTER_ADAPTION_FALLBACK_LOAD_H
 #define AIR_CXX_COMPILER_GRAPH_OPTIMIZE_AUTOFUSE_POST_PROCESS_SCHEDULER_ADAPTER_ADAPTION_FALLBACK_LOAD_H
 
 #include "ge_common/ge_api_types.h"
 #include "graph/compute_graph.h"
 #include "graph/ascend_ir/ascend_ir_core/ascend_ir.h"
-#include "compiler/graph/optimize/autofuse/post_process/post_process_util.h"
+#include "graph/optimize/autofuse/post_process/post_process_util.h"
 
 namespace ge {
 namespace asc_adapt {
@@ -32,10 +31,11 @@ inline Status UpdateLoadNodeOutput(const NodePtr &data_node, AscTensorAttr *load
 }
 
 inline NodePtr CreateBroadcastNode(AscGraph &asc_graph, const NodePtr &load_node,
-    const std::vector<int64_t> &broadcast_info, const size_t index) {
-  OpDescBuilder broadcast_op_desc_builder("Broadcast_" + std::to_string(broadcast_info.size() - 1 - index) +
-      "_" + load_node->GetName() + "_" + std::to_string(AutofuseUtils::GenUniqueNumber()),
-      "Broadcast");
+                                   const std::vector<int64_t> &broadcast_info, const size_t index) {
+  OpDescBuilder broadcast_op_desc_builder("Broadcast_" + std::to_string(broadcast_info.size() - 1 - index) + "_" +
+                                          load_node->GetName() + "_" +
+                                          std::to_string(AutofuseUtils::GenUniqueNumber()),
+                                          kBroadcastType);
   broadcast_op_desc_builder.AddInput("x");
   broadcast_op_desc_builder.AddOutput("y");
   auto broadcast_op_desc = broadcast_op_desc_builder.Build();
@@ -53,8 +53,7 @@ inline Status ConnectBroadcastNode(const NodePtr &load_node, const NodePtr &b_no
   return SUCCESS;
 }
 
-inline void UpdateStrides(const ge::Expression repeat_old,
-                          std::vector<ge::Expression> &current_broadcast_strides, 
+inline void UpdateStrides(const ge::Expression repeat_old, std::vector<ge::Expression> &current_broadcast_strides,
                           int64_t axis_id) {
   // 更新高维 stride
   for (int64_t j = axis_id - 1; j >= 0; j--) {
@@ -65,8 +64,8 @@ inline void UpdateStrides(const ge::Expression repeat_old,
 }
 
 inline Status UpdateBroadcastNodeAttrs(const NodePtr &b_node, const std::vector<int64_t> &current_broadcast_axis,
-    std::vector<ge::Expression> &current_broadcast_repeats,
-    std::vector<ge::Expression> &current_broadcast_strides, int64_t axis_id) {
+                                       std::vector<ge::Expression> &current_broadcast_repeats,
+                                       std::vector<ge::Expression> &current_broadcast_strides, int64_t axis_id) {
   const auto b_opdesc = b_node->GetOpDesc();
   GE_ASSERT_NOTNULL(b_opdesc);
   const auto b_output_tensor_desc = b_opdesc->MutableOutputDesc(0);
@@ -86,11 +85,9 @@ inline Status UpdateBroadcastNodeAttrs(const NodePtr &b_node, const std::vector<
 
   UpdateStrides(repeat_old, current_broadcast_strides, axis_id);
 
-  GELOGI("add node %s %s out tensor axis:%s repeats:%s stride:%s",
-      b_node->GetName().c_str(), b_node->GetType().c_str(),
-      AutofuseUtils::VectorToStr(b_o_attr->axis).c_str(),
-      AutofuseUtils::VectorToStr(b_o_attr->repeats).c_str(),
-      AutofuseUtils::VectorToStr(b_o_attr->strides).c_str());
+  GELOGI("add node %s %s out tensor axis:%s repeats:%s stride:%s", b_node->GetName().c_str(), b_node->GetType().c_str(),
+         AutofuseUtils::VectorToStr(b_o_attr->axis).c_str(), AutofuseUtils::VectorToStr(b_o_attr->repeats).c_str(),
+         AutofuseUtils::VectorToStr(b_o_attr->strides).c_str());
   return SUCCESS;
 }
 
@@ -111,27 +108,24 @@ inline Status UpdateBroadcastNodeTopoInfo(const NodePtr &b_node, int64_t topo_id
   GE_ASSERT_NOTNULL(b_opdesc);
   b_opdesc->SetId(topo_id);
 
-  GELOGI("set node %s %s topo_id is %ld.",
-      b_node->GetName().c_str(), b_node->GetType().c_str(), b_opdesc->GetId());
+  GELOGI("set node %s %s topo_id is %ld.", b_node->GetName().c_str(), b_node->GetType().c_str(), b_opdesc->GetId());
   return SUCCESS;
 }
 
-inline Status InsertBroadcastAndTranspose(AscGraph &asc_graph, 
-    const NodePtr &data_node, const NodePtr &load_node, std::vector<int64_t> &broadcast_info,
-    std::vector<std::pair<int64_t, int64_t>> &transpose_info) {
-  (void)transpose_info; // 预留：后端支持transpose后适配
+inline Status InsertBroadcastAndTranspose(AscGraph &asc_graph, const NodePtr &data_node, const NodePtr &load_node,
+                                          std::vector<int64_t> &broadcast_info,
+                                          std::vector<std::pair<int64_t, int64_t>> &transpose_info) {
+  (void)transpose_info;  // 预留：后端支持transpose后适配
   if (broadcast_info.empty()) {
     GELOGI("node %s %s dont't need to add broadcast node in graph %s.", load_node->GetName().c_str(),
-        load_node->GetType().c_str(),
-        asc_graph.GetName().c_str());
-    return SUCCESS; 
+           load_node->GetType().c_str(), asc_graph.GetName().c_str());
+    return SUCCESS;
   }
 
   GELOGI("node %s %s need to add broadcast node with axis id %s in graph %s.", load_node->GetName().c_str(),
-      load_node->GetType().c_str(),
-      AutofuseUtils::VectorToStr(broadcast_info).c_str(), asc_graph.GetName().c_str());
+         load_node->GetType().c_str(), AutofuseUtils::VectorToStr(broadcast_info).c_str(), asc_graph.GetName().c_str());
 
-      const auto load_node_opdesc = load_node->GetOpDesc();
+  const auto load_node_opdesc = load_node->GetOpDesc();
   GE_ASSERT_NOTNULL(load_node_opdesc);
   const auto load_node_attr = load_node_opdesc->GetAttrsGroup<AscNodeAttr>();
   GE_ASSERT_NOTNULL(load_node_attr);
@@ -154,8 +148,8 @@ inline Status InsertBroadcastAndTranspose(AscGraph &asc_graph,
     const auto b_node = CreateBroadcastNode(asc_graph, load_node, broadcast_info, index);
     GE_ASSERT_NOTNULL(b_node);
     GE_ASSERT_SUCCESS(ConnectBroadcastNode(load_node, b_node));
-    GE_ASSERT_SUCCESS(UpdateBroadcastNodeAttrs(b_node, current_broadcast_axis,
-        current_broadcast_repeats, current_broadcast_strides, broadcast_info[index]));
+    GE_ASSERT_SUCCESS(UpdateBroadcastNodeAttrs(b_node, current_broadcast_axis, current_broadcast_repeats,
+                                               current_broadcast_strides, broadcast_info[index]));
     GE_ASSERT_SUCCESS(UpdateBroadcastNodeSchedInfo(b_node, load_node_attr->sched.axis));
     GE_ASSERT_SUCCESS(UpdateBroadcastNodeTopoInfo(b_node, current_topo_id));
     current_topo_id--;
@@ -168,7 +162,13 @@ inline Status FallbackLoad(AscGraph &asc_graph) {
   std::vector<int64_t> broadcast_info;
   std::vector<std::pair<int64_t, int64_t>> transpose_info;
   for (const auto &node : asc_graph.GetAllNodes()) {
-    if (node->GetType() != "Load") {
+    if (node->GetType() != kLoadType) {
+      continue;
+    }
+    // Load前面为Scalar时，Scalar的tensor轴信息为空，不做处理
+    NodePtr peer_out_node;
+    GE_ASSERT_SUCCESS(asc_adapt::GetPeerOutNode(node, peer_out_node, 0));
+    if (peer_out_node->GetType() == kScalarType) {
       continue;
     }
     const auto in_anchor = node->GetInDataAnchor(0);
@@ -182,16 +182,14 @@ inline Status FallbackLoad(AscGraph &asc_graph) {
 
     GE_ASSERT_SUCCESS(InsertBroadcastAndTranspose(asc_graph, data_node, node, broadcast_info, transpose_info));
     // 非Data后面的load节点需要删除
-    if (data_node->GetType() != "Data") {
+    if (data_node->GetType() != kDataType) {
       // 非Data后面的load节点如果不需要补轴，则预期在canfuse融合，不在此处删除
       if (broadcast_info.empty()) {
         GELOGW("node %s %s, which doesnt't need to add broadcast and is not after data in graph %s, is abnormal.",
-            node->GetName().c_str(), node->GetType().c_str(),
-            asc_graph.GetName().c_str());
+               node->GetName().c_str(), node->GetType().c_str(), asc_graph.GetName().c_str());
       }
-      GELOGI("node %s %s is not after data node in graph %s, it need to be removed.",
-          node->GetName().c_str(), node->GetType().c_str(),
-          asc_graph.GetName().c_str());
+      GELOGI("node %s %s is not after data node in graph %s, it need to be removed.", node->GetName().c_str(),
+             node->GetType().c_str(), asc_graph.GetName().c_str());
       GE_ASSERT_SUCCESS(DelNode(asc_graph, node));
     }
     broadcast_info.clear();
@@ -204,6 +202,6 @@ inline Status FallbackLoadToBroadcastAndTranspose(const ComputeGraphPtr &ge_or_f
   GE_ASSERT_SUCCESS(ProcessAscBackendNodes(ge_or_fused_asc_backend_graph, FallbackLoad, "fallback_load"));
   return SUCCESS;
 }
-}
+}  // namespace asc_adapt
 }  // namespace ge
 #endif  // AIR_CXX_COMPILER_GRAPH_OPTIMIZE_AUTOFUSE_POST_PROCESS_SCHEDULER_ADAPTER_ADAPTION_FALLBACK_LOAD_H

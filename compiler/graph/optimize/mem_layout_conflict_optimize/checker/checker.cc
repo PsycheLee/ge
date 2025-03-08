@@ -96,6 +96,8 @@ Status Checker::CheckAbsoluteConflict(CheckFuncContext &context) const {
   const auto &node_b = context.node_b;
   const ge::AnchorPtr anchor_a = MemLayoutConflictUtil::GetAnchorFromIndexIo(node_a);
   const ge::AnchorPtr anchor_b = MemLayoutConflictUtil::GetAnchorFromIndexIo(node_b);
+  GE_ASSERT_NOTNULL(anchor_a);
+  GE_ASSERT_NOTNULL(anchor_b);
   // 如果两个都是InDataAnchor，为了避免随机，总是选择一个拓扑ID小的
   if (anchor_a->IsTypeIdOf<ge::InDataAnchor>() && anchor_b->IsTypeIdOf<ge::InDataAnchor>()) {
     if (node_a.node_->GetOpDesc()->GetId() < node_b.node_->GetOpDesc()->GetId()
