@@ -185,12 +185,21 @@ message(STATUS "INCLUDE_DIR_LIST=${INCLUDE_DIR_LIST}")
 message(STATUS "COMPILE_DEFS_LIST=${COMPILE_DEFS_LIST}")
 add_library(aihac_codegen SHARED ${SRC_FILE_LIST})
 
-target_include_directories(aihac_codegen PUBLIC
-${INCLUDE_DIR_LIST}
-)
-target_link_libraries(aihac_codegen PUBLIC
-${LINK_LIBS_LIST}
-)
+if (ENABLE_OPEN_SRC)
+    target_include_directories(aihac_codegen PUBLIC
+    ${INCLUDE_DIR_LIST}
+    )
+    target_link_libraries(aihac_codegen PUBLIC
+    ${LINK_LIBS_LIST}
+    )
+else ()
+    target_include_directories(aihac_codegen PRIVATE
+    ${INCLUDE_DIR_LIST}
+    )
+    target_link_libraries(aihac_codegen PRIVATE
+    ${LINK_LIBS_LIST}
+    )
+endif ()
 
 target_compile_definitions(aihac_codegen PRIVATE
 ${COMPILE_DEFS_LIST}
@@ -267,20 +276,20 @@ message(STATUS "SRC_FILE_LIST=${SRC_FILE_LIST}")
 message(STATUS "LINK_LIBS_LIST=${LINK_LIBS_LIST}")
 message(STATUS "INCLUDE_DIR_LIST=${INCLUDE_DIR_LIST}")
 message(STATUS "COMPILE_DEFS_LIST=${COMPILE_DEFS_LIST}")
-add_library(aihac_autofusion SHARED ${SRC_FILE_LIST})
+add_library(aihacb_autofusion SHARED ${SRC_FILE_LIST})
 
-target_include_directories(aihac_autofusion PUBLIC
+target_include_directories(aihacb_autofusion PUBLIC
         ${INCLUDE_DIR_LIST}
         )
-target_link_libraries(aihac_autofusion PUBLIC
+target_link_libraries(aihacb_autofusion PUBLIC
         ${LINK_LIBS_LIST}
         )
 
-target_compile_definitions(aihac_autofusion PRIVATE
+target_compile_definitions(aihacb_autofusion PRIVATE
         ${COMPILE_DEFS_LIST}
         )
 
-target_compile_definitions(aihac_autofusion PRIVATE
+target_compile_definitions(aihacb_autofusion PRIVATE
         PROTOBUF_INLINE_NOT_IN_HEADERS=0
         REUSE_MEMORY=1
         FMK_SUPPORT_DUMP
@@ -288,7 +297,7 @@ target_compile_definitions(aihac_autofusion PRIVATE
         $<$<STREQUAL:${ENABLE_OPEN_SRC},True>:ONLY_COMPILE_OPEN_SRC>
         )
 
-target_compile_options(aihac_autofusion PRIVATE
+target_compile_options(aihacb_autofusion PRIVATE
         -fvisibility=default
         -O2
         -Werror
@@ -297,8 +306,20 @@ target_compile_options(aihac_autofusion PRIVATE
         -Wfloat-equal
         )
 
-install(TARGETS aihac_autofusion
+install(TARGETS aihacb_autofusion
         LIBRARY DESTINATION lib OPTIONAL
         ARCHIVE DESTINATION lib OPTIONAL
         RUNTIME DESTINATION bin OPTIONAL
         )
+
+if (ENABLE_OPEN_SRC)
+
+else ()
+    install_package(
+        PACKAGE ascgen
+        TARGETS aihac_codegen pyautofuse
+        DESTINATION ${INSTALL_INCLUDE_DIR}/ascgen
+    )
+endif ()
+
+
