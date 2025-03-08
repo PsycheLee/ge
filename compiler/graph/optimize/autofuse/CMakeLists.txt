@@ -112,6 +112,7 @@ target_link_directories(depends INTERFACE
 if (ENABLE_OPEN_SRC)
     add_subdirectory(tests/ut)
     add_subdirectory(tests/st/)
+    add_subdirectory(tests/depends/slog)
 endif ()
 
 if (DEFINED RUN_TEST)

@@ -31,13 +31,18 @@
 #include "graph_utils.h"
 #include "ascir_utils.h"
 #include "ge_op_types.h"
+#include "ascgen_log.h"
 
 namespace optimize {
 using namespace ge;
 class FusedGraphUnfolderTest : public testing::Test {
  protected:
-  void SetUp() override {}
-  void TearDown() override {}
+  void SetUp() override {
+    dlog_setlevel(ASCGEN_MODULE_NAME, DLOG_DEBUG, 0);
+  }
+  void TearDown() override {
+    dlog_setlevel(ASCGEN_MODULE_NAME, DLOG_ERROR, 0);
+  }
 };
 
 namespace {

@@ -477,6 +477,13 @@ static void ConstructSoftmaxGraph(ge::AscGraph &graph) {
 
 class OptimizerSt : public ::testing::Test {
  protected:
+  void SetUp() override {
+    dlog_setlevel(ASCGEN_MODULE_NAME, DLOG_DEBUG, 0);
+  }
+  void TearDown() override {
+    dlog_setlevel(ASCGEN_MODULE_NAME, DLOG_ERROR, 0);
+  }
+
   optimize::Optimizer optimizer;
 
   OptimizerSt() : optimizer(optimize::OptimizerOptions{}) {}

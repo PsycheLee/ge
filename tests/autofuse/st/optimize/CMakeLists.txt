@@ -10,4 +10,5 @@ target_link_libraries(optimize_st PRIVATE
         ascgen_common
         graph
         GTest::Main
+        slog_stub
 )
