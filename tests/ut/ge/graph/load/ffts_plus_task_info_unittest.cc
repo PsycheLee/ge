@@ -3661,18 +3661,21 @@ TEST_F(UtestFftsPlusTaskInfo, load_mixl2_with_args_format_successfully) {
   GeShape scalar_shape;
   GeTensorDesc scalar_desc(scalar_shape);
   op_desc->AddInputDesc(0, desc);
-  op_desc->AddDynamicInputDescByIndex("key", 2, 1);
+  op_desc->AddDynamicInputDescByIndex("k", 2, 1);
   op_desc->UpdateInputDesc(1, desc);
   op_desc->UpdateInputDesc(2, desc);
   op_desc->AddDynamicInputDescByIndex("value", 2, 3);
-  op_desc->AddInputDesc(3, desc);
-  op_desc->AddInputDesc(4, scalar_desc);
-  op_desc->AddInputDesc("atten_mask", desc);
+  op_desc->UpdateInputDesc(3, desc);
+  op_desc->UpdateInputDesc(4, scalar_desc);
+  op_desc->AddInputDesc(5, desc);
+  op_desc->AddDynamicInputDescByIndex("addition_in", 1, 6);
+  op_desc->UpdateInputDesc(6, desc);
 
   op_desc->AddOutputDesc("fake", desc);
   op_desc->AddDynamicOutputDesc("attention_out", 2, true);
   op_desc->UpdateOutputDesc("attention_out0", desc);
   op_desc->UpdateOutputDesc("attention_out1", scalar_desc);
+  op_desc->AddOutputDesc("addition_out", desc);
 
   auto ifa_node = root_graph->AddNode(op_desc);
   auto tiling_info = std::make_shared<optiling::utils::OpRunInfo>(0, false, 0);
@@ -3695,7 +3698,7 @@ TEST_F(UtestFftsPlusTaskInfo, load_mixl2_with_args_format_successfully) {
   std::string mix_aiv_handle_name = davinci_model.GetBinHandleKey(*op_desc, "_mix_aiv", false);
   TBEHandleStore::GetInstance().StoreTBEHandle(mix_aiv_handle_name, nullptr, nullptr);
   ffts_plus_task_def->set_op_index(0);
-  ffts_plus_task_def->set_addr_size(45);
+  ffts_plus_task_def->set_addr_size(47);
   InitTaskSQEInfo(ffts_plus_task_def);
   InitTaskAdditionalDataInfo(ffts_plus_task_def);
 
@@ -3719,19 +3722,19 @@ TEST_F(UtestFftsPlusTaskInfo, load_mixl2_with_args_format_successfully) {
 
   // level2_addr
   EXPECT_EQ(task_info.ffts_flus_args_helper_->io_addrs_[4],
-            PtrToValue(task_info.ffts_flus_args_helper_->args_dev_) + 12 * sizeof(uintptr_t));
+            PtrToValue(task_info.ffts_flus_args_helper_->args_dev_) + 14 * sizeof(uintptr_t));
   EXPECT_EQ(task_info.ffts_flus_args_helper_->io_addrs_[5],
-            PtrToValue(task_info.ffts_flus_args_helper_->args_dev_) + 25 * sizeof(uintptr_t));
-  EXPECT_EQ(task_info.ffts_flus_args_helper_->io_addrs_[8],
-            PtrToValue(task_info.ffts_flus_args_helper_->args_dev_) + 35 * sizeof(uintptr_t));
+            PtrToValue(task_info.ffts_flus_args_helper_->args_dev_) + 27 * sizeof(uintptr_t));
+  EXPECT_EQ(task_info.ffts_flus_args_helper_->io_addrs_[9],
+            PtrToValue(task_info.ffts_flus_args_helper_->args_dev_) + 37 * sizeof(uintptr_t));
 
   // offset_val
-  EXPECT_EQ(task_info.ffts_flus_args_helper_->io_addrs_[12], 88);
-  EXPECT_EQ(task_info.ffts_flus_args_helper_->io_addrs_[25], 64);
-  EXPECT_EQ(task_info.ffts_flus_args_helper_->io_addrs_[35], 64);
+  EXPECT_EQ(task_info.ffts_flus_args_helper_->io_addrs_[14], 88);
+  EXPECT_EQ(task_info.ffts_flus_args_helper_->io_addrs_[27], 64);
+  EXPECT_EQ(task_info.ffts_flus_args_helper_->io_addrs_[37], 64);
 
   auto cust_to_relevant = task_info.ffts_flus_args_helper_->cust_to_relevant_offset_;
-  std::map<uint64_t, uint64_t> golden = {{0, 2}, {1, 22}, {2, 23}, {3, 32}, {4, 33}, {6, 6}, {7, 42}, {8, 43}};
+  std::map<uint64_t, uint64_t> golden = {{0, 2}, {1, 24}, {2, 25}, {3, 34}, {4, 35}, {5, 5}, {6, 6}, {7, 7}, {8, 44}, {9, 45}, {10, 9}};
   EXPECT_EQ(golden, cust_to_relevant);
   HiddenInputsFuncRegistry::GetInstance().type_to_funcs_.clear();
   task_info.Release();

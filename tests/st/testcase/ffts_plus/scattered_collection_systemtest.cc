@@ -205,6 +205,7 @@ TEST_F(StestScatteredCollection, mixl2_with_args_format_graph_load_and_success) 
     auto data_3 = OP_CFG(DATA).Attr(ATTR_NAME_PARENT_NODE_INDEX, 3);  // value0
     auto data_4 = OP_CFG(DATA).Attr(ATTR_NAME_PARENT_NODE_INDEX, 4);  // value1
     auto data_5 = OP_CFG(DATA).Attr(ATTR_NAME_PARENT_NODE_INDEX, 5);  // attention_mask
+    auto data_6 = OP_CFG(DATA).Attr(ATTR_NAME_PARENT_NODE_INDEX, 5);  // attention_mask
     auto ifa = OP_CFG("IncreFlashAttention_T")
                    .Attr(ATTR_NAME_IMPLY_TYPE, static_cast<int64_t>(domi::ImplyType::TVM))
                    .Attr(ATTR_NAME_CUBE_VECTOR_CORE_TYPE, "AIV")
@@ -215,14 +216,16 @@ TEST_F(StestScatteredCollection, mixl2_with_args_format_graph_load_and_success) 
     CHAIN(NODE("_arg_3", data_3)->EDGE(0, 3)->NODE("ifa", ifa));
     CHAIN(NODE("_arg_4", data_4)->EDGE(0, 4)->NODE("ifa", ifa));
     CHAIN(NODE("_arg_5", data_5)->EDGE(0, 6)->NODE("ifa", ifa));
+    CHAIN(NODE("_arg_6", data_6)->EDGE(0, 7)->NODE("ifa", ifa));
     CHAIN(NODE("ifa", ifa)->EDGE(1, 1)->NODE("Node_Output", NETOUTPUT));
     CHAIN(NODE("ifa", ifa)->EDGE(2, 2)->NODE("Node_Output", NETOUTPUT));
+    CHAIN(NODE("ifa", ifa)->EDGE(3, 3)->NODE("Node_Output", NETOUTPUT));
   };
 
   auto root_graph = ToComputeGraph(g1);
   EXPECT_NE(root_graph, nullptr);
 
-  for (auto i = 0; i <= 5; ++i) {
+  for (auto i = 0; i <= 6; ++i) {
     GeTensorDesc output_tensor(GeShape({4, 4, 4, 4}), FORMAT_ND, DT_FLOAT);
     const auto &data = root_graph->FindNode("_arg_" + std::to_string(i));
     EXPECT_NE(data, nullptr);
@@ -233,14 +236,15 @@ TEST_F(StestScatteredCollection, mixl2_with_args_format_graph_load_and_success) 
 
   const auto &out_node = root_graph->FindNode("Node_Output");
   EXPECT_NE(out_node, nullptr);
-  out_node->GetOpDesc()->SetSrcName({"ifa", "ifa", "ifa"});
-  out_node->GetOpDesc()->SetSrcIndex({0, 1, 2});
+  out_node->GetOpDesc()->SetSrcName({"ifa", "ifa", "ifa", "ifa"});
+  out_node->GetOpDesc()->SetSrcIndex({0, 1, 2, 3});
   out_node->GetOpDesc()->SetOpKernelLibName("DNN_VM_GE_LOCAL_OP_STORE");
   GeTensorDesc input_desc(GeShape({1, 4, 4, 4}), FORMAT_ND, DT_FLOAT);
   out_node->GetOpDesc()->UpdateInputDesc(0, input_desc);
   out_node->GetOpDesc()->UpdateInputDesc(1, input_desc);
   out_node->GetOpDesc()->UpdateInputDesc(2, input_desc);
-  out_node->GetOpDesc()->SetInputOffset({10000, 10000, 11000});
+  out_node->GetOpDesc()->UpdateInputDesc(3, input_desc);
+  out_node->GetOpDesc()->SetInputOffset({10000, 10000, 11000, 12000});
   auto ifa_node = root_graph->FindNode("ifa");
   EXPECT_NE(ifa_node, nullptr);
 
@@ -249,13 +253,15 @@ TEST_F(StestScatteredCollection, mixl2_with_args_format_graph_load_and_success) 
   GeShape scalar_shape;
   GeTensorDesc scalar_desc(scalar_shape);
   ifa_node->GetOpDescBarePtr()->UpdateInputDesc(0, desc);
-  ifa_node->GetOpDescBarePtr()->AddDynamicInputDescByIndex("key", 2, 1);
+  ifa_node->GetOpDescBarePtr()->AddDynamicInputDescByIndex("k", 2, 1);
   ifa_node->GetOpDescBarePtr()->UpdateInputDesc(1, desc);
   ifa_node->GetOpDescBarePtr()->UpdateInputDesc(2, desc);
   ifa_node->GetOpDescBarePtr()->AddDynamicInputDescByIndex("value", 2, 3);
   ifa_node->GetOpDescBarePtr()->UpdateInputDesc(3, scalar_desc);
   ifa_node->GetOpDescBarePtr()->UpdateInputDesc(4, scalar_desc);
-  ifa_node->GetOpDescBarePtr()->UpdateInputDesc("attention_mask", desc);
+  ifa_node->GetOpDescBarePtr()->AddInputDesc(5, desc);
+  ifa_node->GetOpDescBarePtr()->AddDynamicInputDescByIndex("addition_in", 1, 6);
+  ifa_node->GetOpDescBarePtr()->UpdateInputDesc(6, desc);
 
   auto run_info = std::make_shared<optiling::utils::OpRunInfo>(0, false, 0);
   run_info->AddTilingData("hahahaha");
@@ -348,7 +354,7 @@ TEST_F(StestScatteredCollection, mixl2_mem_check_success) {
   ifa_node->GetOpDescBarePtr()->SetExtAttr(ATTR_NAME_OP_RUN_INFO, run_info);
   AttrUtils::SetInt(ifa_node->GetOpDescBarePtr(), ATTR_NAME_IMPLY_TYPE, static_cast<int64_t>(domi::ImplyType::TVM));
   AttrUtils::SetStr(ifa_node->GetOpDescBarePtr(), ATTR_NAME_CUBE_VECTOR_CORE_TYPE, "AIV");
-  AttrUtils::SetStr(ifa_node->GetOpDescBarePtr(), TVM_ATTR_NAME_MAGIC, "RT_DEV_BINARY_MAGIC_ELF");  
+  AttrUtils::SetStr(ifa_node->GetOpDescBarePtr(), TVM_ATTR_NAME_MAGIC, "RT_DEV_BINARY_MAGIC_ELF");
   AttrUtils::SetInt(ifa_node->GetOpDescBarePtr(), ATTR_NAME_ATTACHED_STREAM_ID, 0);
   AttrUtils::SetInt(ifa_node->GetOpDesc(), ATTR_NAME_MAX_TILING_SIZE, 1000);
   AttrUtils::SetBool(ifa_node->GetOpDesc(), "_memcheck", true);
@@ -426,19 +432,19 @@ TEST_F(StestScatteredCollection, mixl2_mem_check_success) {
   mixctx_def->add_task_addr(6000);           // value1
   mixctx_def->add_task_addr(7000);           // value2
   mixctx_def->add_task_addr(0);
-  mixctx_def->add_task_addr(0);           
+  mixctx_def->add_task_addr(0);
   mixctx_def->add_task_addr(8000);
   mixctx_def->add_task_addr(0);
   mixctx_def->add_task_addr(0);
   mixctx_def->add_task_addr(0);
   mixctx_def->add_task_addr(0);
   mixctx_def->add_task_addr(0);
-  mixctx_def->add_task_addr(9000);          
+  mixctx_def->add_task_addr(9000);
   mixctx_def->add_task_addr(10000);
   mixctx_def->add_task_addr(0);
-  mixctx_def->add_task_addr(0);          
-  mixctx_def->add_task_addr(11000);          
-  mixctx_def->add_task_addr(12000);        
+  mixctx_def->add_task_addr(0);
+  mixctx_def->add_task_addr(11000);
+  mixctx_def->add_task_addr(12000);
   mixctx_def->add_task_addr(0);              // tiling
   mixctx_def->add_task_addr(0);              // hidden_input
 
