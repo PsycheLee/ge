@@ -48,7 +48,7 @@ bool GetInputSymbolTensorValue(gert::InferSymbolShapeContext *context, const siz
 }
 
 graphStatus InferShape4Split(gert::InferSymbolShapeContext *context) {
-  auto in_shape = context->GetInputSymbolShape(1);  // 为什么是1
+  auto in_shape = context->GetInputSymbolShape(1);
   GE_ASSERT_NOTNULL(in_shape);
   auto attrs = context->GetAttrs();
   GE_ASSERT_NOTNULL(attrs);
@@ -148,7 +148,96 @@ graphStatus InferShape4SplitV(gert::InferSymbolShapeContext *context) {
   return ge::GRAPH_SUCCESS;
 }
 
+graphStatus InferShape4SplitD(gert::InferSymbolShapeContext *context) {
+  auto in_shape = context->GetInputSymbolShape(0);
+  GE_ASSERT_NOTNULL(in_shape);
+
+  auto attrs = context->GetAttrs();
+  GE_ASSERT_NOTNULL(attrs);
+
+  const auto *numSplit = attrs->GetAttrPointer<int64_t>(1);
+  GE_ASSERT_NOTNULL(numSplit);
+  int64_t num_split = *numSplit;
+  GE_ASSERT_TRUE(num_split > 0);
+
+  const auto *splitDim = attrs->GetAttrPointer<int64_t>(0);
+  GE_ASSERT_NOTNULL(splitDim);
+  int64_t split_dim = *splitDim;
+  int64_t dim_num = in_shape->GetDimNum();
+  // 处理为负数的情况
+  split_dim = split_dim >= 0 ? split_dim : split_dim + dim_num;
+  GE_ASSERT_TRUE(split_dim >= 0 && split_dim < dim_num);
+
+  auto out_shape = context->GetOutputSymbolShape(0);
+  Symbol num_split_sym(num_split);
+  // todo 添加guard output_dim_size是整数
+  auto output_dim_size = in_shape->GetDim(split_dim) / num_split_sym;
+  *out_shape = *in_shape;
+  out_shape->MutableDims()[split_dim] = output_dim_size;
+  for (int64_t i = 1; i < num_split; i++) {
+    auto out_shape_dynamic = context->GetOutputSymbolShape(i);
+    GE_ASSERT_NOTNULL(out_shape_dynamic);
+    *out_shape_dynamic = *out_shape;
+  }
+  return ge::GRAPH_SUCCESS;
+}
+
+graphStatus InferShape4SplitVD(gert::InferSymbolShapeContext *context) {
+  auto in_shape = context->GetInputSymbolShape(0);
+  GE_ASSERT_NOTNULL(in_shape);
+  auto attrs = context->GetAttrs();
+  GE_ASSERT_NOTNULL(attrs);
+  auto numSplit = attrs->GetAttrPointer<int64_t>(2);
+  GE_ASSERT_NOTNULL(numSplit);
+  int64_t num_split = *numSplit;
+  GE_ASSERT_TRUE(num_split > 0);
+  //获取split_dim
+  const auto *splitDim = attrs->GetAttrPointer<int64_t>(1);
+  GE_ASSERT_NOTNULL(splitDim);
+  int64_t split_dim = *splitDim;
+  GE_ASSERT_TRUE(split_dim > 0);
+  int64_t indim_num = in_shape->GetDimNum();
+  // 处理为负数的情况
+  split_dim = split_dim >= 0 ? split_dim : split_dim + indim_num;
+  // 检查split_dim是否在有效范围内
+  GE_ASSERT_TRUE(split_dim >= 0 && split_dim < static_cast<int64_t>(indim_num), "split_dim wrong");
+  //size_splits
+  const auto cv = attrs->GetListInt(0);
+  GE_ASSERT_NOTNULL(cv);
+  GE_ASSERT_TRUE(static_cast<int64_t>(cv->GetSize()) == num_split, "size_splits should equal num_split");
+  std::vector<int64_t> size_splits;
+  for (int64_t i = 0; i < num_split; i++) {
+    int64_t expr_value = 0;
+    expr_value = cv->GetData()[i];
+    size_splits.push_back(expr_value);
+  }
+  int64_t dynamic_value_idx = -1L;
+  int64_t split_size_value_sum = 0;
+  int64_t dynamic_value_num = 0;
+  for (int32_t i = 0; i < num_split; i++) {
+    if (size_splits[i] == -1) {
+      dynamic_value_num++;
+      GE_ASSERT_TRUE(dynamic_value_num <= 1);
+      dynamic_value_idx = i;
+    } else {
+      split_size_value_sum += size_splits[i];
+    }
+  }
+  for (int64_t i = 0; i < num_split; i++) {
+    auto out_shape = context->GetOutputSymbolShape(i);
+    GE_ASSERT_NOTNULL(out_shape);
+    *out_shape = *in_shape;
+    out_shape->MutableDims()[split_dim] = Symbol(size_splits[i]);
+  }
+  if (dynamic_value_idx != -1L) {
+    context->GetOutputSymbolShape(dynamic_value_idx)->MutableDims()[split_dim] =
+        in_shape->GetDim(split_dim) - Symbol(split_size_value_sum);
+  }
+  return ge::GRAPH_SUCCESS;
+}
 IMPL_OP_INFER_SYMBOL_SHAPE(Split).InferSymbolShape(InferShape4Split);
 IMPL_OP_INFER_SYMBOL_SHAPE(SplitV).InferSymbolShape(InferShape4SplitV);
+IMPL_OP_INFER_SYMBOL_SHAPE(SplitD).InferSymbolShape(InferShape4SplitD);
+IMPL_OP_INFER_SYMBOL_SHAPE(SplitVD).InferSymbolShape(InferShape4SplitVD);
 }  // namespace
 }  // namespace ge
