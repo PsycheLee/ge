@@ -11,6 +11,7 @@
 #include "graph/optimize/mem_layout_conflict_optimize/checker/check_register.h"
 #include "graph/optimize/mem_layout_conflict_optimize/checker/checker_log.h"
 #include "inc/graph/utils/op_type_utils.h"
+#include "common/checker.h"
 
 namespace ge {
 /*
@@ -38,6 +39,8 @@ Status UserMemoryOutputAndContinuousInputChecker(CheckFuncContext &context) {
 
   // todo: c间接连netoutput的场景
   const auto netoutput_in_anchor = netoutput_node_index_io.node_->GetInDataAnchor(netoutput_node_index_io.index_);
+  GE_ASSERT_NOTNULL(netoutput_in_anchor);
+  GE_ASSERT_NOTNULL(netoutput_in_anchor->GetPeerOutAnchor());
   if (netoutput_in_anchor->GetPeerOutAnchor()->GetOwnerNode() == continuous_node_index_io.node_) {
     GELOGI("[MemConflict] %s(need continuous input) is connected to %s, no need to insert identity.",
            continuous_node_index_io.ToString().c_str(), netoutput_node_index_io.ToString().c_str());

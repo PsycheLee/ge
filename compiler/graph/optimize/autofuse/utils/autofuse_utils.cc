@@ -12,7 +12,6 @@
 #include <numeric>
 #include "autofuse_attrs.h"
 #include "utils/graph_utils.h"
-#include "attribute_group/attr_group_symbolic_desc.h"
 #include "framework/common/types.h"
 #include "utils/node_utils.h"
 #include "compiler/graph/optimize/autofuse/can_fuse/backend/backend_utils.h"

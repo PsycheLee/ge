@@ -98,7 +98,7 @@ Status HcclMemcpyPass::Run(ge::ComputeGraphPtr graph) {
 // need to inset memcpy node between.
 // also works on situation that input is variable or const.
 Status HcclMemcpyPass::MutableInputProcess(const ComputeGraphPtr &graph, const NodePtr node,
-                                           int64_t origin_max_node_id) {
+                                           int64_t origin_max_node_id) const {
   GELOGI("input mutable hcom op is:%s.", node->GetName().c_str());
   for (auto &hccl_in_anchor : node->GetAllInDataAnchors()) {
     if (hccl_in_anchor == nullptr) {
@@ -173,7 +173,7 @@ OpDescPtr HcclMemcpyPass::CreateIdentityOpDesc(const OutDataAnchorPtr &out_data_
 /// @return status
 ///
 Status HcclMemcpyPass::ModifyEdgeConnection(const ComputeGraphPtr &graph, const OutDataAnchorPtr &src_out_anchor,
-                                            const InDataAnchorPtr &hccl_in_anchor) {
+                                            const InDataAnchorPtr &hccl_in_anchor) const {
   GE_CHECK_NOTNULL(src_out_anchor->GetOwnerNode());
   GE_CHECK_NOTNULL(hccl_in_anchor->GetOwnerNode());
 
@@ -203,7 +203,7 @@ Status HcclMemcpyPass::ModifyEdgeConnection(const ComputeGraphPtr &graph, const 
 /// @return status
 ///
 Status HcclMemcpyPass::InsertIdentityBeforeHccl(const OutDataAnchorPtr &src_out_anchor,
-                                                const InDataAnchorPtr &hccl_in_anchor) {
+                                                const InDataAnchorPtr &hccl_in_anchor) const {
   GELOGI("Between op %s and op %s need insert identity op.", src_out_anchor->GetOwnerNode()->GetName().c_str(),
          hccl_in_anchor->GetOwnerNode()->GetName().c_str());
   auto identity_op = CreateIdentityOpDesc(src_out_anchor, hccl_in_anchor);
@@ -236,7 +236,7 @@ Status HcclMemcpyPass::InsertIdentityBeforeHccl(const OutDataAnchorPtr &src_out_
 ///
 Status HcclMemcpyPass::InsertAssignAfterBroadcastIfNeed(const ComputeGraphPtr &graph,
                                                         const OutDataAnchorPtr &var_out_anchor,
-                                                        const InDataAnchorPtr &hccl_in_anchor) {
+                                                        const InDataAnchorPtr &hccl_in_anchor) const {
   if (hccl_in_anchor->GetOwnerNode()->GetType() != HCOMBROADCAST) {
     GELOGD("%s not broadcast, no need to insert assign node", hccl_in_anchor->GetOwnerNode()->GetName().c_str());
     return SUCCESS;

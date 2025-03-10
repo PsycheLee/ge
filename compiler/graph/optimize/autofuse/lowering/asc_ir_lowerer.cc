@@ -7,15 +7,14 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#include "asc_ir_lowerer.h"
+#include <inc/kernel.h>
 #include "lowerings.h"
-#include "compiler/graph/optimize/autofuse/utils/auto_fuse_config.h"
-#include "compiler/graph/passes/standard_optimize/prune_pass.h"
-#include "graph/utils/graph_utils.h"
+#include "graph/optimize/autofuse/utils/auto_fuse_config.h"
+#include "graph/passes/standard_optimize/prune_pass.h"
 #include "graph/utils/op_type_utils.h"
 #include "graph/utils/node_utils.h"
-
-#include <inc/kernel.h>
+#include "compiler/graph/optimize/autofuse/utils/autofuse_attrs.h"
+#include "asc_ir_lowerer.h"
 
 namespace ge {
 namespace {

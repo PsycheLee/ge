@@ -1564,6 +1564,7 @@ Status MultiBatchClonePass::PruneDirectOutput(const ComputeGraphPtr &graph) {
       const auto &netoutput = item.second;
       GE_CHECK_NOTNULL(netoutput);
       const auto in_anchor = netoutput->GetInDataAnchor(i);
+      GE_ASSERT_NOTNULL(in_anchor);
       if (in_anchor->GetPeerOutAnchor() != nullptr) {
         is_unused_tensor = false;
         break;

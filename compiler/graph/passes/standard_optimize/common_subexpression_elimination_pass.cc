@@ -42,6 +42,7 @@ std::string GetCseKey(const NodePtr &node) {
       ss << in_anchor->GetIdx() << "-null-";
     } else {
       const auto &input_desc = node->GetOpDesc()->GetInputDescPtr(in_anchor->GetIdx());
+      GE_ASSERT_NOTNULL(input_desc);
       ss << in_anchor->GetIdx() << "-"
          << src_anchor->GetOwnerNode()->GetName() << "-"
          << src_anchor->GetIdx() << "-"

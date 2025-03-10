@@ -8423,6 +8423,36 @@ ComputeGraphPtr ShareGraph::BuildBlockGraph() {
 }
 
 /*
+data      data
+  \       /
+    AscBc
+      |
+    output
+*/
+ge::ComputeGraphPtr ShareGraph::AutoFuseNodeGraph() {
+  DEF_GRAPH(g1) {
+    CHAIN(NODE("data0", "Data")->EDGE(0, 0)->NODE("fused_graph", "AscBackend")->NODE("NetOutput", "NetOutput"));
+    CHAIN(NODE("data1", "Data")->EDGE(0, 1)->NODE("fused_graph"));
+  };
+  auto graph = ToComputeGraph(g1);
+  auto data0 = graph->FindNode("data0");
+  SetNoStorage(data0->GetOpDesc(), FORMAT_NCHW, DT_FLOAT, {3, 2, 2, 2});
+  AttrUtils::SetInt(data0->GetOpDesc(), "index", 0);
+
+  auto data1 = graph->FindNode("data1");
+  SetNoStorage(data1->GetOpDesc(), FORMAT_NCHW, DT_FLOAT, {3, 2, 2, 2});
+  AttrUtils::SetInt(data1->GetOpDesc(), "index", 1);
+
+  auto autofuse_node = graph->FindNode("fused_graph");
+  SetNoStorage(autofuse_node->GetOpDesc(), FORMAT_NCHW, DT_FLOAT, {3, 2, 2, 2});
+  auto net_output = graph->FindNode("NetOutput");
+  net_output->GetOpDesc()->SetSrcName({"fused_graph"});
+  net_output->GetOpDesc()->SetSrcIndex({0});
+  SetNoStorage(autofuse_node->GetOpDesc(), FORMAT_NCHW, DT_FLOAT, {3, 2, 2, 2});
+  return graph;
+}
+
+/*
  *
  * cast
  *   |

@@ -13,6 +13,7 @@
 #include <unordered_set>
 
 #include "common/debug/log.h"
+#include "common/checker.h"
 #include "graph/utils/graph_utils.h"
 #include "graph/utils/type_utils_inner.h"
 #include "graph/passes/pass_utils.h"
@@ -284,6 +285,7 @@ Status BaseNodePass::IsolateAndDeleteNode(NodePtr &node, const std::vector<int32
 }
 
 Status BaseNodePass::DeleteUselessConstAxisNode(NodePtr &axis_node) {
+  GE_ASSERT_NOTNULL(axis_node);
   // Remove const axis node with only one output
   if ((axis_node->GetType() == CONSTANT || axis_node->GetType() == CONSTANTOP) &&
       axis_node->GetOutDataNodesSize() == 1U) {

@@ -24,9 +24,6 @@
 #include "register/op_tiling_registry.h"
 #include "common/dump/kernel_tracing_utils.h"
 
-// 临时方案，和rts解耦，rts类型回合蓝区后删除
-#define GE_MODEL_TASK_SUPER_KERNEL static_cast<rtModelTaskType_t>(44)
-
 namespace ge {
 class SuperKernelV2TaskInfo : public TaskInfo {
  public:
@@ -62,7 +59,7 @@ class SuperKernelV2TaskInfo : public TaskInfo {
     args_ex_ = rtArgsEx_t{};
   }
   void PostProcess(const domi::TaskDef &task_def) override;
-
+  bool CallSaveDumpInfo() const override  { return call_save_dump_; }
  private:
   struct ArgsFormatInfo {
     std::map<size_t, std::pair<size_t, size_t>> ir_input_2_range;
@@ -80,6 +77,19 @@ class SuperKernelV2TaskInfo : public TaskInfo {
     int32_t sub_ir_idx;
   };
 
+  struct SubNodeIoIndex {
+    size_t node_idx;
+    size_t io_idx;
+    bool is_input;
+
+    bool operator<(const SubNodeIoIndex &SubNodeIoIndex) const{
+      return ((node_idx < SubNodeIoIndex.node_idx) ||
+        ((node_idx == SubNodeIoIndex.node_idx) && (io_idx < SubNodeIoIndex.io_idx)) ||
+        ((node_idx == SubNodeIoIndex.node_idx) && (io_idx == SubNodeIoIndex.io_idx)
+        && static_cast<int32_t>(is_input) <  static_cast<int32_t>(SubNodeIoIndex.is_input)));
+    }
+  };
+
   Status UpdateIoAndWorkspaceAddrs(const IowAddrs &iow_addrs);
   Status InitTask(const domi::KernelDef &kernel_def);
   Status InitContext(const domi::KernelContext &context);
@@ -89,6 +99,7 @@ class SuperKernelV2TaskInfo : public TaskInfo {
 
   Status InitKernel(const domi::TaskDef &task_def, const PisToArgs &args);
   Status FindSkSubNode(const OpDescPtr &sk_op, const int32_t id,  NodePtr &sub_node);
+  Status GenSubNodeIoToSuperKernelIoMap(size_t node_idx, const NodePtr &sub_node);
   Status ParseArgsFormat(const std::vector<ArgDesc> &args_descs);
   size_t GetArgsSizeByFormat() const;
   Status AssembleShapeInfoAddrs(const std::vector<std::vector<ArgDesc>> &sub_node_dynamic_args_desc,
@@ -98,6 +109,8 @@ class SuperKernelV2TaskInfo : public TaskInfo {
   Status AppendWorkspaceAddr(size_t node_idx, int32_t ir_idx);
   Status AppendInputOutputAddrByInstanceIndex(size_t node_idx, size_t ins_idx, bool is_input);
   Status AppendInputOutputAddr(size_t node_idx, size_t ir_idx, bool is_input);
+  void InsertL0DumpList(size_t node_idx, size_t io_idx, bool is_input);
+  void InsertCustToRelevantOffset(size_t node_idx, size_t io_idx, bool is_input);
   rtArgsEx_t args_ex_{};
   const void *stub_func_{nullptr};
   void *args_{nullptr};
@@ -115,15 +128,13 @@ class SuperKernelV2TaskInfo : public TaskInfo {
   rtModelTaskType_t task_type_ = RT_MODEL_TASK_KERNEL;
   std::shared_ptr<Operator> operator_;
   ArgsIoAddrsUpdater args_io_addrs_updater_;
-  std::map<uint64_t, uint64_t> cust_to_relevant_offset_;
   ArgsPlacement args_placement_{ArgsPlacement::kArgsPlacementHbm};
   ArgsFormatInfo args_format_holder_;
-  uint32_t dump_flag_{RT_KERNEL_DEFAULT};
   ccKernelType kernel_type_{ccKernelType::CCE_AI_CORE};
   uint32_t local_memory_size_ = 0U;  // for simt op
 
   // super kernel 特有的数据结构
-  std::vector<uint32_t> sub_node_op_index_list_;  // 和args format里subtask的顺序保持一致
+  std::vector<int32_t> sub_node_op_index_list_;  // 和args format里subtask的顺序保持一致
   std::vector<OpDescPtr> sub_node_op_desc_list_;
   std::vector<ArgsFormatInfo> sub_node_args_format_holder_list_;
   std::vector<std::vector<uint64_t>> sub_node_input_addrs_list_;
@@ -132,6 +143,14 @@ class SuperKernelV2TaskInfo : public TaskInfo {
   std::vector<std::vector<uint64_t>> sub_node_input_mem_types_list_;
   std::vector<std::vector<uint64_t>> sub_node_output_mem_types_list_;
   std::vector<std::vector<uint64_t>> sub_node_workspace_mem_types_list_;
+
+  // dump相关
+  uint32_t dump_flag_{RT_KERNEL_DEFAULT};
+  void *dump_args_{nullptr};
+  bool call_save_dump_ = false;
+  std::map<SubNodeIoIndex, size_t> sub_node_io_idx_to_super_kernel_io_idx_;
+  std::map<uint64_t, uint64_t> cust_to_relevant_offset_;
+  std::vector<uint64_t> l0_dump_list_;
 };
 }  // namespace ge
 #endif  // GE_GRAPH_LOAD_NEW_MODEL_MANAGER_TASK_INFO_SUPER__KERNEL_TASK_INFO_H_

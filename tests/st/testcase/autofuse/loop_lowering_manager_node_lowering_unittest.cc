@@ -511,6 +511,55 @@ TEST_F(LoopNodeLoweringUT, LoweringReduceSumUnsupportedDtype) {
   }
 }
 
+TEST_F(LoopNodeLoweringUT, LoweringReduceSumNegAxis) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s0", "s1", "s2"});
+    auto axis = CreateConst(*es_graph_, ge::DT_INT32, {1}, std::vector<int32_t>{-2});
+    auto reduce = es::ReduceSum(data0, axis, false);
+    reduce.SetSymbolShape({"s0", "s2"});
+    es_graph_->SetOutput(reduce, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto reduce = cg->FindNode("ReduceSum_1");
+  ASSERT_NE(reduce, nullptr);
+
+  for (auto &node : cg->GetAllNodes()) {
+    ASSERT_EQ(LoweringManager::Lowering(node), GRAPH_SUCCESS);
+  }
+
+  auto kernel = ge::loop::GetKernelBox(reduce->GetOutDataAnchor(0));
+  ASSERT_FALSE(kernel.IsExternKernel());
+  EXPECT_EQ(kernel.Readable(),
+            "tmp0 = ops.Load(\"data0:0\")\n"
+            "tmp1 = ops.StoreReduction(\"ReduceSum_1:0\", ops.Sum(tmp0, \"[d0, d1, d2]->[d0, d2]\"))\n");
+}
+
+TEST_F(LoopNodeLoweringUT, LoweringReduceSumNegAxisOverRank) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s0", "s1", "s2"});
+    auto axis = CreateConst(*es_graph_, ge::DT_INT32, {1}, std::vector<int32_t>{-4});
+    auto reduce = es::ReduceSum(data0, axis, false);
+    reduce.SetSymbolShape({"s0", "s2"});
+    es_graph_->SetOutput(reduce, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto reduce = cg->FindNode("ReduceSum_1");
+  ASSERT_NE(reduce, nullptr);
+
+  for (auto &node : cg->GetAllNodes()) {
+    LoweringManager::Lowering(node);
+  }
+
+  auto kernel = ge::loop::GetKernelBox(reduce->GetOutDataAnchor(0));
+  ASSERT_TRUE(kernel.IsExternKernel());
+}
+
 TEST_F(LoopNodeLoweringUT, LoweringConcatInt32) {
   [this]() {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);

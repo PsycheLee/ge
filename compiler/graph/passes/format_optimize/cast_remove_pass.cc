@@ -14,6 +14,7 @@
 #include "common/op/transop_util.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/utils/type_utils.h"
+#include "common/checker.h"
 
 namespace ge {
 Status CastRemovePass::Run(NodePtr &node) {
@@ -125,6 +126,8 @@ Status CastRemovePass::RemoveCast(DataType &type, std::vector<NodePtr> &nodes_to
     op_desc->SetName(new_node_name);
     auto in_desc = op_desc->MutableInputDesc(0);
     auto out_desc = op_desc->MutableOutputDesc(0);
+    GE_ASSERT_NOTNULL(in_desc);
+    GE_ASSERT_NOTNULL(out_desc);
     in_desc->SetDataType(type);
     out_desc->SetDataType(type);
     GELOGI("CastRemovePass, change %s %s datatype to be %s.", node->GetName().c_str(), node->GetType().c_str(),

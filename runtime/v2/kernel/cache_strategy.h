@@ -17,7 +17,7 @@ template <typename KeyT, typename ValueT>
 class CacheStrategy {
  public:
   virtual ~CacheStrategy() = default;
-  virtual void Put(const KeyT &key, ValueT value) = 0;
+  virtual ValueT *Put(const KeyT &key, ValueT value) = 0;
   virtual ValueT *Get(const KeyT &key) = 0;
   virtual bool Exist(const KeyT &key) const = 0;
 };
@@ -31,7 +31,7 @@ class LruCacheStrategy : public CacheStrategy<KeyT, ValueT> {
   explicit LruCacheStrategy(const size_t capacity, const size_t evict_num)
       : capacity_(capacity), evict_num_(evict_num) {}
 
-  void Put(const KeyT &key, ValueT value) override {
+  auto Put(const KeyT &key, ValueT value) -> ValueT* override {
     auto ret = cache_map_.emplace(key, cache_list_.end());
     if (ret.second) {
       ret.first->second = cache_list_.emplace(cache_list_.begin(), key, std::move(value));
@@ -39,6 +39,7 @@ class LruCacheStrategy : public CacheStrategy<KeyT, ValueT> {
     if (Size() > capacity_) {
       Evict();
     }
+    return &(ret.first->second->second);
   }
 
   ValueT *Get(const KeyT &key) override {

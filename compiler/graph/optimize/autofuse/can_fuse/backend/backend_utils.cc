@@ -18,10 +18,11 @@
 #include "graph/ascend_ir/ascend_ir_core/ascend_ir.h"
 #include "common/util/mem_utils.h"
 #include "mmpa/mmpa_api.h"
-#include "compiler/graph/optimize/autofuse/utils/autofuse_utils.h"
+#include "graph/optimize/autofuse/utils/autofuse_utils.h"
 #include "graph/ascend_ir/ascend_ir_core/ascend_ir.h"
 #include "graph/attribute_group/attr_group_symbolic_desc.h"
 #include "graph/optimize/autofuse/can_fuse/strategy/fusion_strategy_registry.h"
+#include "graph/optimize/autofuse/utils/autofuse_attrs.h"
 
 namespace ge {
 // 用data和load的输出tensor信息判断是否是单纯不包括view操作的load
@@ -207,6 +208,7 @@ Status BackendUtils::ProcessViewOps(const NodePtr &store_peer_node, const NodePt
           data_node->GetNamePtr(), data_node->GetType().c_str(), pre_data_node->GetNamePtr(),
           pre_data_node->GetType().c_str());
       GE_ASSERT_SUCCESS(TransferOutputTensorToOtherNode(data_node, pre_data_node));
+      GE_ASSERT_SUCCESS(TransferOutputTensorToOtherNode(load_node, pre_load_node));
     } else {
       // 如果前序load包含view操作，需要先反推出view具体操作，然后应用到当前data上
       GELOGD(

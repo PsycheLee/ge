@@ -132,8 +132,9 @@ class LoopVar {
 
 class PointwiseOp : public LoopOp {
  public:
-  explicit PointwiseOp(LoopKernel kernel, std::vector<LoopOpPtr> inputs, const char *type = nullptr)
-      : LoopOp(std::move(inputs)), kernel_(std::move(kernel)) {
+  explicit PointwiseOp(LoopKernel kernel, std::vector<LoopOpPtr> inputs, const char *type,
+                       PrintKernel readable = nullptr)
+      : LoopOp(std::move(inputs)), kernel_(std::move(kernel)), readable_(std::move(readable)) {
     if (type != nullptr) {
       type_ = type;
     }
@@ -153,8 +154,15 @@ class PointwiseOp : public LoopOp {
   }
 
  private:
+  std::string ReadableLine(const std::vector<std::string> &var_names) const override {
+    if (readable_) {
+      return readable_(var_names);
+    }
+    return LoopOp::ReadableLine(var_names);
+  }
   std::string type_ = "UnknownPointwise";
   LoopKernel kernel_;
+  PrintKernel readable_;
 };
 
 class LoadOp : public LoopOp {
@@ -475,35 +483,6 @@ class TransposeOp : public LoopOp {
 
  private:
   std::vector<size_t> order_;
-};
-
-class CastOp : public LoopOp {
-public:
-  explicit CastOp(LoopOpPtr input, ge::DataType dst_type)
-      : LoopOp(std::move(input)), dst_type_(dst_type) {}
-
-  graphStatus ReIndex(const Index &index, Index &reindex) const override {
-    reindex = index;
-    return GRAPH_SUCCESS;
-  }
-
-  CseVar Compute(const LoopCtx &ctx) const override {
-    return Ops()->Cast(ctx.Get(inputs_[0]), dst_type_);
-  }
-
-  [[nodiscard]] const std::string &Type() const override {
-    const static std::string kType = "ops.Cast";
-    return kType;
-  }
-
-  [[nodiscard]] std::string ReadableLine(const std::vector<std::string> &var_names) const override {
-    std::stringstream ss;
-    ss << Type() << "(" << var_names[0] << ", \"" <<  TypeUtils::DataTypeToSerialString(dst_type_) << "\")";
-    return ss.str();
-  }
-
-private:
-  ge::DataType dst_type_;
 };
 }  // namespace loop
 }  // namespace ge

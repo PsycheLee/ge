@@ -18,6 +18,7 @@
 #include "graph/load/model_manager/model_utils.h"
 #include "graph/manager/graph_var_manager.h"
 #include "common/tbe_handle_store/tbe_handle_store.h"
+#include "common/dump/dump_utils.h"
 #include "graph/utils/attr_utils.h"
 #include "graph/utils/op_desc_utils.h"
 #include "graph/utils/node_utils_ex.h"
@@ -29,6 +30,8 @@ const std::string kLocalMemorySize = "local_memory_size";
 constexpr uint32_t k2BitsMask = 0x00000003U;   // 2  bits, 0000,0011
 constexpr int64_t kDefaultDimInfo = 0x100000001;
 constexpr uint64_t kDefaultShapeNum = 0x100000000U;
+constexpr uint64_t kBitFlag8 = 0x00FFFFFFFFFFFFFFUL;
+constexpr uint64_t kLevel2BitFlagWithShape = 0x0200000000000000UL;
 
 void AppendShapeDesc(const ge::GeTensorDesc &tensor_desc, std::vector<int64_t> &shape_infos) {
   const auto &shape = tensor_desc.GetShape();
@@ -77,7 +80,7 @@ Status SuperKernelV2TaskInfo::ParseTaskRunParam(const domi::TaskDef &task_def, D
   for (const auto &args_format_holder : sub_node_args_format_holder_list_) {
     extra_size += args_format_holder.level1_addr_cnt * sizeof(int64_t);
   }
-  GELOGD("Op:[%s] args size from_task:[%u], extra_size:[%zu]", op_desc_->GetNamePtr(), args_size_, extra_size);
+  GELOGI("Op[%s] args size from_task[%u], extra_size[%zu]", op_desc_->GetNamePtr(), args_size_, extra_size);
   GE_ASSERT_TRUE(!AddOverflow(args_size_, static_cast<uint32_t>(extra_size), args_size_));
 
   const RuntimeParam &rts_param = davinci_model->GetRuntimeParam();
@@ -147,8 +150,11 @@ Status SuperKernelV2TaskInfo::Init(const domi::TaskDef &task_def, DavinciModel *
 Status SuperKernelV2TaskInfo::Distribute() {
   GELOGI("SuperKernelV2TaskInfo Distribute Start, op: %s", op_desc_->GetName().c_str());
   const TaskProfGuarder prof_guarder(this);
-
   GE_CHECK_NOTNULL(op_desc_);
+
+  GE_ASSERT_SUCCESS(ReportL0ExceptionDumpInfo(op_desc_, l0_dump_list_),
+    "[%s] report l0 exception dump addr failed", op_desc_->GetNamePtr());
+
   // call rtKernelLaunch for current task
   const string op_name = op_desc_->GetName();
   GELOGD("Start to launch super kernel of %s.", op_name.c_str());
@@ -161,6 +167,7 @@ Status SuperKernelV2TaskInfo::Distribute() {
 
   GE_CHK_RT_RET(rtKernelLaunchWithFlagV2(stub_func_, block_dim_, &args_ex_, PtrToPtr<void, rtSmDesc_t>(sm_desc_),
                                              stream_, dump_flag_, &cfg_));
+  call_save_dump_ = true;
 
   // set for task_id_
   UpdateTaskId();
@@ -205,11 +212,94 @@ Status SuperKernelV2TaskInfo::FindSkSubNode(const OpDescPtr &sk_op, const int32_
     if (node->GetOpDesc()->GetId() == static_cast<int64_t>(id)) {
       sub_node = node;
       GELOGI("find %d sub node %s from sk node %s", id, node->GetNamePtr(), sk_op->GetNamePtr());
-      return GRAPH_SUCCESS;
+      return SUCCESS;
     }
   }
-  GELOGE(GRAPH_FAILED, "can not find %d sub node from sk node %s", id, sk_op->GetNamePtr());
-  return GRAPH_FAILED;
+  GELOGE(FAILED, "can not find %d sub node from sk node %s", id, sk_op->GetNamePtr());
+  return FAILED;
+}
+
+Status SuperKernelV2TaskInfo::GenSubNodeIoToSuperKernelIoMap(size_t node_idx, const NodePtr &sub_node) {
+  size_t sub_input_num = sub_node->GetInDataNodes().size();
+  for (size_t in_idx = 0U; in_idx < sub_input_num; in_idx++) {
+    auto in_node = sub_node->GetInDataNodes().at(in_idx);
+    if (in_node->GetType() == "Data") {
+        size_t parent_id = 0U;
+        GE_ASSERT_TRUE(AttrUtils::GetInt(in_node->GetOpDesc(), ATTR_NAME_PARENT_NODE_INDEX, parent_id));
+        SubNodeIoIndex sub_node_io_idx = {node_idx, in_idx, true};
+        sub_node_io_idx_to_super_kernel_io_idx_[sub_node_io_idx] = parent_id;
+        GELOGI("subnode[%zu][%s], input idx[%lu] match to super kernel[%s] input idx[%lu]",
+          sub_node_io_idx.node_idx, sub_node->GetOpDesc()->GetNamePtr(), sub_node_io_idx.io_idx,
+          op_desc_->GetNamePtr(), sub_node_io_idx_to_super_kernel_io_idx_[sub_node_io_idx]);
+    }
+  }
+
+  size_t sub_output_num = sub_node->GetAllOutDataAnchors().size();
+  for (size_t out_idx = 0U; out_idx < sub_output_num; out_idx++) {
+    auto out_data_anchor = sub_node->GetOutDataAnchor(out_idx);
+    for (const auto &peer_in_anchor : out_data_anchor->GetPeerInDataAnchors()) { // 只有一个？
+      if (peer_in_anchor == nullptr) {
+        continue;
+      } else {
+        auto dst_node = peer_in_anchor->GetOwnerNode();
+        if (dst_node->GetType() == "NetOutput") {
+          size_t parent_id = 0U;
+          auto in_id = peer_in_anchor->GetIdx();
+          GE_ASSERT_TRUE(
+            AttrUtils::GetInt(dst_node->GetOpDesc()->GetInputDesc(in_id), ATTR_NAME_PARENT_NODE_INDEX, parent_id));
+          SubNodeIoIndex sub_node_io_idx = {node_idx, out_idx, false};
+          sub_node_io_idx_to_super_kernel_io_idx_[sub_node_io_idx] = parent_id;
+          GELOGI("subnode[%zu][%s], output idx[%lu] match to super kernel[%s] output idx[%lu]",
+            sub_node_io_idx.node_idx, sub_node->GetOpDesc()->GetNamePtr(), sub_node_io_idx.io_idx,
+            op_desc_->GetNamePtr(), sub_node_io_idx_to_super_kernel_io_idx_[sub_node_io_idx]);
+          break; // 只对应一个netoutput
+        }
+      }
+    }
+  }
+
+  return SUCCESS;
+}
+
+void SuperKernelV2TaskInfo::InsertL0DumpList(size_t node_idx, size_t io_idx, bool is_input) {
+  size_t super_kernel_input_num = op_desc_->GetAllInputsDescPtr().size();
+  SubNodeIoIndex sub_node_io_idx = {node_idx, io_idx, is_input};
+  if (sub_node_io_idx_to_super_kernel_io_idx_.find(sub_node_io_idx) != sub_node_io_idx_to_super_kernel_io_idx_.end()) {
+    size_t super_kernel_io_idx = sub_node_io_idx_to_super_kernel_io_idx_[sub_node_io_idx];
+    if (!is_input) {
+      super_kernel_io_idx += super_kernel_input_num;
+    }
+    GELOGI(
+      "subnode[%zu][%s] %s idx[%lu] match to super kernel[%s] %s idx[%lu] io idx[%lu] l0 dump list index[%lu]",
+      node_idx, sub_node_op_desc_list_[node_idx]->GetNamePtr(), is_input ? "input" : "output", io_idx,
+      op_desc_->GetNamePtr(), is_input ? "input" : "output",
+      sub_node_io_idx_to_super_kernel_io_idx_[sub_node_io_idx], super_kernel_io_idx,
+      l0_dump_list_.size());
+    l0_dump_list_.push_back(super_kernel_io_idx);
+  } else {
+    l0_dump_list_.push_back(std::numeric_limits<uint64_t>::max()); // 占位
+  }
+}
+
+void SuperKernelV2TaskInfo::InsertCustToRelevantOffset(size_t node_idx, size_t io_idx, bool is_input) {
+  size_t super_kernel_input_num = op_desc_->GetAllInputsDescPtr().size();
+  SubNodeIoIndex sub_node_io_idx = {node_idx, io_idx, is_input};
+  if (sub_node_io_idx_to_super_kernel_io_idx_.find(sub_node_io_idx) != sub_node_io_idx_to_super_kernel_io_idx_.end()) {
+    size_t super_kernel_io_idx = sub_node_io_idx_to_super_kernel_io_idx_[sub_node_io_idx];
+    if (!is_input) {
+      super_kernel_io_idx += super_kernel_input_num;
+    }
+    cust_to_relevant_offset_[super_kernel_io_idx] = io_addrs_.size();
+    GELOGI("subnode[%zu][%s] node idx %s idx[%lu] match to super kernel[%s] %s idx[%lu] io idx[%lu] args offset[%lu]",
+      node_idx, sub_node_op_desc_list_[node_idx]->GetNamePtr(), is_input ? "input" : "output", io_idx,
+      op_desc_->GetNamePtr(), is_input ? "input" : "output",
+      sub_node_io_idx_to_super_kernel_io_idx_[sub_node_io_idx], super_kernel_io_idx,
+      cust_to_relevant_offset_[super_kernel_io_idx]);
+  } else {
+    GELOGI("subnode[%zu][%s] %s idx[%lu] match to super kernel[%s] %s idx[null] io idx[null] args offset[%lu]",
+      node_idx, sub_node_op_desc_list_[node_idx]->GetNamePtr(), is_input ? "input" : "output", io_idx,
+      op_desc_->GetNamePtr(), is_input ? "input" : "output", io_addrs_.size());
+  }
 }
 
 Status SuperKernelV2TaskInfo::ParseArgsFormat(const std::vector<ArgDesc> &args_descs) {
@@ -231,14 +321,18 @@ Status SuperKernelV2TaskInfo::ParseArgsFormat(const std::vector<ArgDesc> &args_d
         args_desc_convert.addr_type = sk_args_desc->sub_addr_type;
         args_desc_convert.ir_idx = sk_args_desc->sub_ir_idx;
         sub_node_args_format_holder.arg_descs.emplace_back(args_desc_convert);
-        GELOGI("op [%s] has sub node op index[%d], after convert addr type[%d], ir idx[%d]", op_desc_->GetNamePtr(),
-          args_desc.ir_idx, static_cast<int32_t>(args_desc_convert.addr_type), args_desc_convert.ir_idx);
+        GELOGI("super kernel[%s] has sub node op index[%d], after convert addr type[%d], ir idx[%d]",
+          op_desc_->GetNamePtr(), args_desc.ir_idx,
+          static_cast<int32_t>(args_desc_convert.addr_type), args_desc_convert.ir_idx);
       }
 
       NodePtr node_ptr;
       GE_ASSERT_SUCCESS(FindSkSubNode(op_desc_, args_desc.ir_idx, node_ptr));
       OpDescPtr op_desc = node_ptr->GetOpDesc();
+      GE_ASSERT_NOTNULL(op_desc);
+      GE_ASSERT_SUCCESS(GenSubNodeIoToSuperKernelIoMap(sub_node_op_desc_list_.size(), node_ptr));
       sub_node_op_desc_list_.emplace_back(op_desc);
+
       (void)OpDescUtils::GetIrInputInstanceDescRange(op_desc, sub_node_args_format_holder.ir_input_2_range);
       (void)OpDescUtils::GetIrOutputDescRange(op_desc, sub_node_args_format_holder.ir_output_2_range);
 
@@ -332,11 +426,15 @@ Status SuperKernelV2TaskInfo::AppendInputOutputAddrByInstanceIndex(size_t node_i
     GE_ASSERT_TRUE(ins_idx < sub_node_input_addrs_list_[node_idx].size(),
                    "Node idx [%zu] instance idx [%zu] is invalid, input_size:[%zu]",
                    node_idx, ins_idx, sub_node_input_addrs_list_[node_idx].size());
+    InsertL0DumpList(node_idx, ins_idx, is_input);
+    InsertCustToRelevantOffset(node_idx, ins_idx, is_input);
     AppendIoAddr(sub_node_input_addrs_list_[node_idx][ins_idx], sub_node_input_mem_types_list_[node_idx][ins_idx]);
   } else {
     GE_ASSERT_TRUE(ins_idx < sub_node_output_addrs_list_[node_idx].size(),
                    "Node idx [%zu] instance idx [%zu] is invalid, output_size:[%zu]",
                    node_idx, sub_node_output_addrs_list_[node_idx].size());
+    InsertL0DumpList(node_idx, ins_idx, is_input);
+    InsertCustToRelevantOffset(node_idx, ins_idx, is_input);
     AppendIoAddr(sub_node_output_addrs_list_[node_idx][ins_idx], sub_node_output_mem_types_list_[node_idx][ins_idx]);
   }
   return SUCCESS;
@@ -347,19 +445,25 @@ Status SuperKernelV2TaskInfo::AppendInputOutputAddr(size_t node_idx, size_t ir_i
       is_input ? sub_node_args_format_holder_list_[node_idx].ir_input_2_range :
       sub_node_args_format_holder_list_[node_idx].ir_output_2_range;
   const auto iter = ir_2_range.find(ir_idx);
-  GE_ASSERT(iter != ir_2_range.end(), "Ir idx [%zu] is not found, input flag %u.", ir_idx, is_input);
+  GE_ASSERT(iter != ir_2_range.end(),
+    "sub node[%zu] ir idx[%zu] is not found, input flag %u.", node_idx, ir_idx, is_input);
   const auto &range_pair = iter->second;
   if (is_input && range_pair.second == 0UL) {
     // optional input placeholder
+    l0_dump_list_.push_back(std::numeric_limits<uint64_t>::max());
     AppendIoAddr(0UL, kAbsoluteMemType);
     return SUCCESS;
   }
   size_t begin_idx = range_pair.first;
-  std::vector<uint64_t> &addrs = is_input ? sub_node_input_addrs_list_[node_idx] : sub_node_output_addrs_list_[node_idx];
-  std::vector<uint64_t> &types = is_input ? sub_node_input_mem_types_list_[node_idx] : sub_node_output_mem_types_list_[node_idx];
+  std::vector<uint64_t> &addrs =
+    is_input ? sub_node_input_addrs_list_[node_idx] : sub_node_output_addrs_list_[node_idx];
+  std::vector<uint64_t> &types =
+    is_input ? sub_node_input_mem_types_list_[node_idx] : sub_node_output_mem_types_list_[node_idx];
   for (size_t i = 0UL; i < range_pair.second; ++i, ++begin_idx) {
-    GE_ASSERT(begin_idx < addrs.size(), "ir_idx:[%zu], begin_index [%zu] is out of range, max_size:[%zu].",
-              ir_idx, begin_idx, addrs.size());
+    GE_ASSERT(begin_idx < addrs.size(), "sub node[%zu] ir idx[%zu], begin_index[%zu] is out of range, max_size[%zu].",
+              node_idx, ir_idx, begin_idx, addrs.size());
+    InsertL0DumpList(node_idx, begin_idx, is_input);
+    InsertCustToRelevantOffset(node_idx, begin_idx, is_input);
     AppendIoAddr(addrs[begin_idx], types[begin_idx]);
   }
   return SUCCESS;
@@ -367,6 +471,8 @@ Status SuperKernelV2TaskInfo::AppendInputOutputAddr(size_t node_idx, size_t ir_i
 
 Status SuperKernelV2TaskInfo::AppendWorkspaceAddr(size_t node_idx, int32_t ir_idx) {
   if (ir_idx < 0) {
+    l0_dump_list_.insert(l0_dump_list_.end(),
+      sub_node_workspace_addrs_list_[node_idx].size(), std::numeric_limits<uint64_t>::max()); // 占位
     (void)io_addrs_.insert(io_addrs_.cend(), sub_node_workspace_addrs_list_[node_idx].cbegin(),
                            sub_node_workspace_addrs_list_[node_idx].cend());
     (void)io_addr_mem_types_.insert(io_addr_mem_types_.cend(), sub_node_workspace_mem_types_list_[node_idx].cbegin(),
@@ -375,6 +481,7 @@ Status SuperKernelV2TaskInfo::AppendWorkspaceAddr(size_t node_idx, int32_t ir_id
     const size_t idx = static_cast<size_t>(ir_idx);
     GE_ASSERT(idx < sub_node_workspace_addrs_list_[node_idx].size(), "workspace idx:[%zu] is output of range, max_size:[%zu]",
               idx, sub_node_workspace_addrs_list_[node_idx].size());
+    l0_dump_list_.push_back(std::numeric_limits<uint64_t>::max()); // 占位
     AppendIoAddr(sub_node_workspace_addrs_list_[node_idx][idx], sub_node_workspace_mem_types_list_[node_idx][idx]);
   }
   return SUCCESS;
@@ -401,10 +508,12 @@ Status SuperKernelV2TaskInfo::AssembleShapeInfoAddrs(
       const size_t ptr_offset_idx = io_addrs_.size();
       size_t addr_idx = sub_node_level2_addr_idx[node_idx][i];
       GE_ASSERT(addr_idx < io_addrs_.size());
+
       // addr to ptr offset
       io_addrs_[addr_idx] =
         PtrToValue(args_) + static_cast<uint64_t>(ptr_offset_idx * sizeof(uint64_t));
-      GELOGD("Set ptr_offset idx:[%zu], addr idx:[%lx] value:[%lx]", ptr_offset_idx, addr_idx, io_addrs_[addr_idx]);
+      GELOGI("subnode[%zu] set ptr_offset idx[%zu], addr idx[%lx] value[%lx]",
+        node_idx, ptr_offset_idx, addr_idx, io_addrs_[addr_idx]);
       // copy shape_infos
       (void)io_addrs_.insert(io_addrs_.cend(), shape_info.cbegin(), shape_info.cend());
       (void)io_addr_mem_types_.insert(io_addr_mem_types_.cend(), shape_info.size(), kAbsoluteMemType);
@@ -415,8 +524,9 @@ Status SuperKernelV2TaskInfo::AssembleShapeInfoAddrs(
         size_t begin_idx = range_pair.first;
         for (size_t idx = 0UL; idx < range_pair.second; ++idx) {
           GE_ASSERT(begin_idx < sub_node_input_addrs_list_[node_idx].size(),
-                    "node_idx [%zu] ir_idx [%zu], begin_index [%zu] is out of range, max_size:[%zu].",
+                    "subnode[%zu] ir_idx [%zu], begin_index [%zu] is out of range, max_size:[%zu].",
                     node_idx, ir_idx, begin_idx, sub_node_input_addrs_list_[node_idx].size());
+          InsertCustToRelevantOffset(node_idx, begin_idx, true);
           AppendIoAddr(sub_node_input_addrs_list_[node_idx][begin_idx],
             sub_node_input_mem_types_list_[node_idx][begin_idx]);
           ++begin_idx;
@@ -427,8 +537,9 @@ Status SuperKernelV2TaskInfo::AssembleShapeInfoAddrs(
         size_t begin_idx = range_pair.first;
         for (size_t idx = 0UL; idx < range_pair.second; ++idx) {
           GE_ASSERT(begin_idx < sub_node_output_addrs_list_[node_idx].size(),
-                    "node_idx [%zu] ir_idx:[%zu], begin_index [%zu] is out of range, max_size:[%zu].",
+                    "subnode[%zu] ir_idx:[%zu], begin_index [%zu] is out of range, max_size:[%zu].",
                     node_idx, ir_idx, begin_idx, sub_node_output_addrs_list_[node_idx].size());
+          InsertCustToRelevantOffset(node_idx, begin_idx, false);
           AppendIoAddr(sub_node_output_addrs_list_[node_idx][begin_idx], sub_node_output_mem_types_list_[node_idx][begin_idx]);
           ++begin_idx;
         }
@@ -453,6 +564,8 @@ Status SuperKernelV2TaskInfo::AssembleIoByArgsFormat() {
   GE_ASSERT_TRUE(node_num == sub_node_output_addrs_list_.size());
   GE_ASSERT_TRUE(node_num == sub_node_workspace_addrs_list_.size());
   for (const auto &args_format_holder : sub_node_args_format_holder_list_) {
+    const std::map<size_t, std::pair<size_t, size_t>> &ir_input_2_range = args_format_holder.ir_input_2_range;
+    const std::map<size_t, std::pair<size_t, size_t>> &ir_output_2_range = args_format_holder.ir_output_2_range;
     for (const auto &arg_format : args_format_holder.arg_descs) {
       switch (arg_format.addr_type) {
         case AddrType::INPUT_INSTANCE: {
@@ -463,8 +576,39 @@ Status SuperKernelV2TaskInfo::AssembleIoByArgsFormat() {
           GE_ASSERT_SUCCESS(AppendInputOutputAddrByInstanceIndex(node_idx, static_cast<size_t>(arg_format.ir_idx), false));
           break;
         }
-        case AddrType::INPUT_DESC:
+        case AddrType::INPUT_DESC: {
+          // l0 exception dump处理
+          const size_t ir_idx = static_cast<size_t>(arg_format.ir_idx);
+          const auto iter = ir_input_2_range.find(ir_idx);
+          GE_ASSERT(iter != ir_input_2_range.end(), "sub node[%zu] input ir idx[%zu] is not found", node_idx, ir_idx);
+          // level2_addr
+          uint64_t level_num = iter->second.second & kBitFlag8;
+          level_num |= kLevel2BitFlagWithShape;
+          l0_dump_list_.push_back(level_num);
+          // level1
+          for (size_t i = 0UL; i < iter->second.second; ++i) {
+            InsertL0DumpList(node_idx, iter->second.first + i, true);
+          }
+
+          sub_node_level_addr_idx[node_idx].emplace_back(io_addrs_.size());
+          sub_node_dynamic_args_desc[node_idx].emplace_back(arg_format);
+          AppendIoAddr(0UL, kAbsoluteMemType);
+          break;
+        }
         case AddrType::OUTPUT_DESC: {
+          // l0 exception dump处理
+          const size_t ir_idx = static_cast<size_t>(arg_format.ir_idx);
+          const auto iter = ir_output_2_range.find(ir_idx);
+          GE_ASSERT(iter != ir_output_2_range.end(), "sub node[%zu] output ir idx[%zu] is not found", node_idx, ir_idx);
+          // level2_addr
+          uint64_t level_num = iter->second.second & kBitFlag8;
+          level_num |= kLevel2BitFlagWithShape;
+          l0_dump_list_.push_back(level_num);
+          // level1
+          for (size_t i = 0UL; i < iter->second.second; ++i) {
+            InsertL0DumpList(node_idx, iter->second.first + i, false);
+          }
+
           sub_node_level_addr_idx[node_idx].emplace_back(io_addrs_.size());
           sub_node_dynamic_args_desc[node_idx].emplace_back(arg_format);
           AppendIoAddr(0UL, kAbsoluteMemType);
@@ -486,10 +630,12 @@ Status SuperKernelV2TaskInfo::AssembleIoByArgsFormat() {
           uint64_t mode_addr = 0U;
           uint32_t len = 0U;
           GE_CHK_RT_RET(rtGetC2cCtrlAddr(&mode_addr, &len));
+          l0_dump_list_.push_back(std::numeric_limits<uint64_t>::max()); // 占位
           AppendIoAddr(mode_addr, kAbsoluteMemType);
           break;
         }
         case AddrType::PLACEHOLDER: {
+          l0_dump_list_.push_back(std::numeric_limits<uint64_t>::max()); // 占位
           AppendIoAddr(0UL, kAbsoluteMemType);
           break;
         }
@@ -499,6 +645,7 @@ Status SuperKernelV2TaskInfo::AssembleIoByArgsFormat() {
             sub_node_op_desc_list_[node_idx], *davinci_model_, context_addrs));
           const size_t ir_idx = static_cast<size_t>(arg_format.ir_idx);
           GE_ASSERT_TRUE(ir_idx < context_addrs.size());
+          l0_dump_list_.push_back(std::numeric_limits<uint64_t>::max()); // 占位
           AppendIoAddr(reinterpret_cast<uint64_t>(context_addrs[ir_idx]), kAbsoluteMemType);
           break;
         }
@@ -595,6 +742,12 @@ Status SuperKernelV2TaskInfo::InitKernel(const domi::TaskDef &task_def, const Pi
 
   Status ret = InitTask(kernel_def);
   GELOGD("SuperKernelV2TaskInfo %s init finish, result=%u.", op_desc_->GetNamePtr(), ret);
+
+  if (davinci_model_->OpNeedDump(op_desc_)) {
+    GELOGI("Op %s need dump in task info", op_desc_->GetName().c_str());
+    dump_args_ = PtrAdd(PtrToPtr<void, uint8_t>(args_), static_cast<size_t>(args_size_), io_addr_offset_);
+    dump_flag_ = RT_KERNEL_DUMPFLAG;
+  }
   return ret;
 }
 
@@ -638,5 +791,5 @@ void SuperKernelV2TaskInfo::PostProcess(const domi::TaskDef &task_def) {
   ResetArgsEx();
 }
 
-REGISTER_TASK_INFO(GE_MODEL_TASK_SUPER_KERNEL, SuperKernelV2TaskInfo);
+REGISTER_TASK_INFO(RT_MODEL_TASK_SUPER_KERNEL, SuperKernelV2TaskInfo);
 }  // namespace ge

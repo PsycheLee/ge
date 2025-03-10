@@ -104,7 +104,9 @@ size_t PlatformInfoUtil::GetMemorySize() {
   for (const auto &hard_ware_info : hard_ware_infos) {
     std::vector<std::string> name_value = StringUtils::Split(hard_ware_info, ':');
     if ((name_value.size() == kNameValueLen) && (name_value[0] == kMemorySizeName)) {
+      errno = 0;
       total_mem_size = static_cast<size_t>(std::strtoll(name_value[1].c_str(), nullptr, kStrToIntBase));
+      GE_ASSERT_TRUE(errno == 0, "strtoll failed, value: %s", name_value[1].c_str());
       GELOGI("Get from %s platform %s memory size is %zu.", kHardwareInfo.c_str(), soc_version.c_str(), total_mem_size);
       break;
     }

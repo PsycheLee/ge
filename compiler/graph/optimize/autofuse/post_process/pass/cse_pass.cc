@@ -16,12 +16,11 @@
 #include "common/ge_common/debug/ge_log.h"
 #include "common/checker.h"
 #include "graph/utils/node_utils.h"
-#include "base/common/ge_call_wrapper.h"
-#include "compiler/graph/optimize/autofuse/utils/autofuse_utils.h"
-#include "compiler/graph/optimize/autofuse/utils/autofuse_attrs.h"
+#include "common/ge_call_wrapper.h"
+#include "graph/optimize/autofuse/utils/autofuse_utils.h"
 #include "graph/ascend_ir/ascend_ir_core/ascend_ir.h"
 #include "graph/utils/graph_utils.h"
-#include "compiler/graph/optimize/autofuse/post_process/post_process_util.h"
+#include "graph/optimize/autofuse/post_process/post_process_util.h"
 
 namespace ge {
 namespace {
@@ -40,7 +39,7 @@ Status GetCseKey(const NodePtr &node, std::string &key) {
   std::stringstream ss;
   ss << node->GetType();
   const auto asc_node_op_desc = node->GetOpDesc();
-  if (node->GetType() != "Output") {
+  if (node->GetType() != kOutputType) {
     auto asc_node_attr = asc_node_op_desc->GetAttrsGroup<AscNodeAttr>();
     GE_ASSERT_NOTNULL(asc_node_attr);
     ss << "-" << asc_node_attr->sched.loop_axis << "-";
@@ -65,6 +64,8 @@ Status GetCseKey(const NodePtr &node, std::string &key) {
     ss << "-" << AutofuseUtils::VectorToStr(output_desc_tensor_attr->strides) << "-";
   }
 
+  std::string partial_key = ss.str();
+  GELOGD("Generating partial CSE key(%s) for node(%s)", partial_key.c_str(), node->GetName().c_str());
   ss << "control-inputs-";
   std::set<std::string> control_in_node_names;
   for (auto &src_node : node->GetInControlNodes()) {
@@ -111,7 +112,7 @@ Status CollectCandidate(const NodePtr &node, const std::unordered_map<NodePtr, s
       }
       // 因为node_type_2_nodes有序，所以queue candidate_nodes id sorted nodes by topo idx
       GELOGD("Node %s output %d has %zu sibling of type %s.", node->GetNamePtr(), out_data_anchor->GetIdx(),
-          type_2_nodes.second.size(), type_2_nodes.first.c_str());
+             type_2_nodes.second.size(), type_2_nodes.first.c_str());
       for (const auto &candidate : type_2_nodes.second) {
         candidate_nodes.InsertCandidate(candidate.second);
       }
@@ -122,16 +123,16 @@ Status CollectCandidate(const NodePtr &node, const std::unordered_map<NodePtr, s
 }
 
 Status CandidateNodesElimination(const AscGraph &graph, std::unordered_map<NodePtr, size_t> nodes_2_topo_idx,
-    CandidateNodes &candidate_nodes) {
+                                 CandidateNodes &candidate_nodes) {
   std::unordered_map<std::string, NodePtr> keys_to_node;
   bool has_removed_node = false;
   while (!candidate_nodes.node_queue.empty()) {
     const auto node = candidate_nodes.node_queue.front();
     candidate_nodes.node_queue.pop();
     std::string key;
-    GELOGD("The node %s attempting to build CSE key", node->GetName().c_str());
+    GELOGD("Generating CSE key for node %s", node->GetName().c_str());
     GE_ASSERT_SUCCESS(GetCseKey(node, key));
-    GELOGD("The node %s successfully built CSE key %s", node->GetName().c_str(), key.c_str());
+    GELOGD("Generated CSE key for node %s", node->GetName().c_str());
     GE_ASSERT_TRUE(!key.empty(), "node %s", node->GetName().c_str());
     std::unordered_map<std::string, NodePtr>::const_iterator iter = keys_to_node.find(key);
     if (iter == keys_to_node.cend()) {
@@ -141,7 +142,7 @@ Status CandidateNodesElimination(const AscGraph &graph, std::unordered_map<NodeP
 
     if (node->GetAllOutDataAnchorsSize() != iter->second->GetAllOutDataAnchorsSize()) {
       GELOGW("The node %s and %s have the same CSE key, but different output anchor count, skip to fusion them",
-          iter->second->GetName().c_str(), node->GetName().c_str());
+             iter->second->GetName().c_str(), node->GetName().c_str());
       continue;
     }
 
@@ -151,19 +152,17 @@ Status CandidateNodesElimination(const AscGraph &graph, std::unordered_map<NodeP
     }
 
     GE_ASSERT_TRUE(GraphUtils::ReplaceNodeAnchors(iter->second, node, {}, output_map) == GRAPH_SUCCESS,
-        "Replace node:%s(%s)'s anchor by node:%s(%s) failed",
-        node->GetName().c_str(), node->GetType().c_str(),
-        iter->second->GetName().c_str(), iter->second->GetType().c_str());
+                   "Replace node:%s(%s)'s anchor by node:%s(%s) failed", node->GetName().c_str(),
+                   node->GetType().c_str(), iter->second->GetName().c_str(), iter->second->GetType().c_str());
 
     NodeUtils::UnlinkAll(*node);
-    GE_ASSERT_TRUE(GraphUtils::RemoveNodeWithoutRelink(AscGraphUtils::GetComputeGraph(graph),
-        node) == GRAPH_SUCCESS,
-        "Remove node:%s(%s) without relink in graph:%s failed",
-        node->GetName().c_str(), node->GetType().c_str(), graph.GetName().c_str());
+    GE_ASSERT_TRUE(GraphUtils::RemoveNodeWithoutRelink(AscGraphUtils::GetComputeGraph(graph), node) == GRAPH_SUCCESS,
+                   "Remove node:%s(%s) without relink in graph:%s failed", node->GetName().c_str(),
+                   node->GetType().c_str(), graph.GetName().c_str());
 
     has_removed_node = true;
-    GELOGI("Remove node %s by the CSE process, replace it with node %s",
-        node->GetName().c_str(), iter->second->GetName().c_str());
+    GELOGI("Remove node %s by the CSE process, replace it with node %s", node->GetName().c_str(),
+           iter->second->GetName().c_str());
     GE_ASSERT_SUCCESS(CollectCandidate(iter->second, nodes_2_topo_idx, candidate_nodes));
   }
   if (has_removed_node) {
@@ -193,10 +192,10 @@ Status SubgraphCommonSubexpressionElimination(AscGraph &graph) {
 
 Status CommonSubexpressionElimination(const ComputeGraphPtr &ge_or_fused_asc_backend_graph) {
   GE_ASSERT_SUCCESS(asc_adapt::ProcessAscBackendNodes(ge_or_fused_asc_backend_graph,
-      SubgraphCommonSubexpressionElimination, "cse_pass"));
+                                                      SubgraphCommonSubexpressionElimination, "cse_pass"));
   return SUCCESS;
 }
-}
+}  // namespace
 
 Status CsePass::Run(const ComputeGraphPtr &graph) const {
   // CSE PASS

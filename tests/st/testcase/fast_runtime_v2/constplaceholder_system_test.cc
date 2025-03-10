@@ -17,7 +17,21 @@
 #include "inc/external/graph/types.h"
 #include "lowering/model_converter.h"
 #include "inc/graph/any_value.h"
-
+#include "graph/operator_reg.h"
+namespace ge {
+REG_OP(ConstPlaceHolder)
+    .OUTPUT(y, TensorType::ALL())
+    .REQUIRED_ATTR(origin_shape, ListInt)
+    .REQUIRED_ATTR(origin_format, Int)
+    .REQUIRED_ATTR(storage_shape, ListInt)
+    .REQUIRED_ATTR(storage_format, Int)
+    .REQUIRED_ATTR(expand_dim_rules, String)
+    .REQUIRED_ATTR(dtype, Type)
+    .REQUIRED_ATTR(addr, Int)
+    .REQUIRED_ATTR(size, Int)
+    .ATTR(placement, Int, 1)
+    .OP_END_FACTORY_REG(ConstPlaceHolder)
+}
 namespace gert {
 class ConstPlaceHolderST : public testing::Test {};
 

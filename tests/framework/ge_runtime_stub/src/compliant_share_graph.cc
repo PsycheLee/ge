@@ -1,0 +1,544 @@
+/* Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ * ===================================================================================================================*/
+#include "common/compliant_share_graph.h"
+#include "graph/graph.h"
+#include "common/checker.h"
+#include "graph/utils/graph_utils_ex.h"
+#include "framework/eager_style_graph_builder/all_ops.h"
+namespace ge {
+namespace cg {
+ge::ComputeGraphPtr BuildSoftmaxGraph(const std::vector<int64_t> &shape) {
+ auto graph = std::unique_ptr<EsbGraph, void (*)(EsbGraph *)>(EsCreateGraph("graph"), EsDestroyGraph);
+ const auto data0 = EsCreateGraphInput(graph.get(), 0);
+ EsSetShape(data0, shape.data(), static_cast<int64_t>(shape.size()));
+ std::vector<int64_t> axes = {1};
+ auto softmax = EsSoftmaxV2(data0, axes.data(), static_cast<int64_t>(axes.size()), false);
+ EsSetGraphOutput(softmax, 0);
+ auto ge_graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph.get())));
+ GE_ASSERT_NOTNULL(ge_graph);
+ return GraphUtilsEx::GetComputeGraph(*ge_graph);
+}
+ComputeGraphPtr BuildAddGraph(const std::vector<int64_t> &shape1, const std::vector<int64_t> &shape2) {
+ auto graph = std::unique_ptr<EsbGraph, void (*)(EsbGraph *)>(EsCreateGraph("graph"), EsDestroyGraph);
+
+ const auto data0 = EsCreateGraphInput(graph.get(), 0);
+ EsSetShape(data0, shape1.data(), static_cast<int64_t>(shape1.size()));
+ const auto data1 = EsCreateGraphInput(graph.get(), 1);
+ EsSetShape(data1, shape2.data(), static_cast<int64_t>(shape2.size()));
+ const auto add = EsAdd(data0, data1);
+ EsSetGraphOutput(add, 0);
+
+ const auto ge_graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph.get())));
+ GE_ASSERT_NOTNULL(ge_graph);
+ return GraphUtilsEx::GetComputeGraph(*ge_graph);
+}
+ComputeGraphPtr BuildAddNGraph(const vector<std::vector<int64_t>> &shapes) {
+ auto graph = std::unique_ptr<EsbGraph, void (*)(EsbGraph *)>(EsCreateGraph("graph"), EsDestroyGraph);
+ std::vector<EsbTensor *> datas;
+ auto input_num = shapes.size();
+ for (int32_t i = 0; static_cast<size_t>(i) < input_num; ++i) {
+   const auto data = EsCreateGraphInput(graph.get(), i);
+   EsSetShape(data, shapes[i].data(), static_cast<int64_t>(shapes[i].size()));
+   datas.push_back(data);
+ }
+ auto addn = EsAddN(datas.data(), input_num, input_num);
+ EsSetGraphOutput(addn, 0);
+
+ auto ge_graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph.get())));
+ GE_ASSERT_NOTNULL(ge_graph);
+ return GraphUtilsEx::GetComputeGraph(*ge_graph);
+}
+ComputeGraphPtr BuildAddFillGraph(const vector<int64_t> &shape1, const vector<int64_t> &shape2) {
+ auto graph = std::unique_ptr<EsbGraph, void (*)(EsbGraph *)>(EsCreateGraph("graph"), EsDestroyGraph);
+
+ const auto data0 = EsCreateGraphInput(graph.get(), 0);
+ EsSetShape(data0, shape1.data(), static_cast<int64_t>(shape1.size()));
+ const auto data1 = EsCreateGraphInput(graph.get(), 1);
+ EsSetShape(data1, shape2.data(), static_cast<int64_t>(shape2.size()));
+ const auto add = EsAdd(data0, data1);
+ int32_t value = 1;
+ const auto fill = EsFill(add, EsCreateScalarInt64(graph.get(), value));
+ EsSetGraphOutput(fill, 0);
+
+ const auto ge_graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph.get())));
+ GE_ASSERT_NOTNULL(ge_graph);
+ return GraphUtilsEx::GetComputeGraph(*ge_graph);
+}
+ComputeGraphPtr BuildSoftmaxAddNGraph(const vector<int64_t> &shape, const vector<std::vector<int64_t>> &shapes) {
+ auto graph = std::unique_ptr<EsbGraph, void (*)(EsbGraph *)>(EsCreateGraph("graph"), EsDestroyGraph);
+ const auto data0 = EsCreateGraphInput(graph.get(), 0);
+ EsSetShape(data0, shape.data(), static_cast<int64_t>(shape.size()));
+ std::vector<int64_t> axes = {1};
+ auto softmax = EsSoftmaxV2(data0, axes.data(), static_cast<int64_t>(axes.size()), false);
+ std::vector<EsbTensor *> inputs_of_addn;
+ auto input_num = shapes.size();
+ for (int32_t i = 0; static_cast<size_t>(i) < input_num; ++i) {
+   const auto data = EsCreateGraphInput(graph.get(), i + 1);
+   EsSetShape(data, shapes[i].data(), static_cast<int64_t>(shapes[i].size()));
+   inputs_of_addn.push_back(data);
+ }
+ inputs_of_addn.push_back(softmax);
+ auto addn = EsAddN(inputs_of_addn.data(), inputs_of_addn.size(), inputs_of_addn.size());
+ EsSetGraphOutput(addn, 0);
+
+ auto ge_graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph.get())));
+ GE_ASSERT_NOTNULL(ge_graph);
+ return GraphUtilsEx::GetComputeGraph(*ge_graph);
+}
+
+ComputeGraphPtr BuildSoftmaxAddGraph(const vector<int64_t> &shape1, const vector<int64_t> &shape2) {
+ auto graph = std::unique_ptr<EsbGraph, void (*)(EsbGraph *)>(EsCreateGraph("graph"), EsDestroyGraph);
+ const auto data0 = EsCreateGraphInput(graph.get(), 0);
+ EsSetShape(data0, shape1.data(), static_cast<int64_t>(shape1.size()));
+ std::vector<int64_t> axes = {1};
+ auto softmax = EsSoftmaxV2(data0, axes.data(), static_cast<int64_t>(axes.size()), false);
+ const auto data1 = EsCreateGraphInput(graph.get(), 1);
+ EsSetShape(data1, shape2.data(), static_cast<int64_t>(shape2.size()));
+ const auto add = EsAdd(softmax, data1);
+ EsSetGraphOutput(add, 0);
+
+ const auto ge_graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph.get())));
+ GE_ASSERT_NOTNULL(ge_graph);
+ return GraphUtilsEx::GetComputeGraph(*ge_graph);
+}
+ComputeGraphPtr BuildAddReluReluGraph(const vector<int64_t> &shape1, const vector<int64_t> &shape2) {
+ auto graph = std::unique_ptr<EsbGraph, void (*)(EsbGraph *)>(EsCreateGraph("graph"), EsDestroyGraph);
+
+ const auto data0 = EsCreateGraphInput(graph.get(), 0);
+ EsSetShape(data0, shape1.data(), static_cast<int64_t>(shape1.size()));
+ const auto data1 = EsCreateGraphInput(graph.get(), 1);
+ EsSetShape(data1, shape2.data(), static_cast<int64_t>(shape2.size()));
+ const auto add = EsAdd(data0, data1);
+ const auto relu0 = EsRelu(add);
+ const auto abs0 = EsAbs(relu0);
+ const auto relu1 = EsRelu(add);
+ const auto abs1 = EsAbs(relu1);
+ EsSetGraphOutput(abs0, 0);
+ EsSetGraphOutput(abs1, 1);
+
+ const auto ge_graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph.get())));
+ GE_ASSERT_NOTNULL(ge_graph);
+ return GraphUtilsEx::GetComputeGraph(*ge_graph);
+}
+
+ComputeGraphPtr BuildAbsAddReluReluGraph(const vector<int64_t> &shape) {
+ auto graph = std::unique_ptr<EsbGraph, void (*)(EsbGraph *)>(EsCreateGraph("graph"), EsDestroyGraph);
+
+ const auto data0 = EsCreateGraphInput(graph.get(), 0);
+ EsSetShape(data0, shape.data(), static_cast<int64_t>(shape.size()));
+ const auto abs0 = EsAbs(data0);
+ const auto add = EsAdd(abs0, abs0);
+ const auto relu0 = EsRelu(add);
+ const auto abs1 = EsAbs(relu0);
+ const auto relu1 = EsRelu(add);
+ const auto abs2 = EsAbs(relu1);
+ EsSetGraphOutput(abs1, 0);
+ EsSetGraphOutput(abs2, 1);
+
+ const auto ge_graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph.get())));
+ GE_ASSERT_NOTNULL(ge_graph);
+ return GraphUtilsEx::GetComputeGraph(*ge_graph);
+}
+
+ComputeGraphPtr BuildAddReluTransposeGraph(const vector<int64_t> &shape1) {
+ auto graph = std::unique_ptr<EsbGraph, void (*)(EsbGraph *)>(EsCreateGraph("graph"), EsDestroyGraph);
+
+ const auto data0 = EsCreateGraphInput(graph.get(), 0);
+ EsSetShape(data0, shape1.data(), static_cast<int64_t>(shape1.size()));
+
+ std::vector<int64_t> perm0 = {0, 1, 2};
+ const auto trans0 = EsTransposeD(data0, perm0.data(), static_cast<int64_t>(perm0.size()));
+ std::vector<int64_t> perm1 = {0, 1, 2};
+ const auto trans1 = EsTransposeD(trans0, perm1.data(), static_cast<int64_t>(perm1.size()));
+ const auto relu0 = EsRelu(data0);
+ const auto relu1 = EsRelu(trans1);
+ const auto add = EsAdd(relu0, relu1);
+ EsSetGraphOutput(add, 0);
+
+ const auto ge_graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph.get())));
+ GE_ASSERT_NOTNULL(ge_graph);
+ return GraphUtilsEx::GetComputeGraph(*ge_graph);
+}
+
+ComputeGraphPtr BuildReduceCase1Graph(const vector<int64_t> &shape1, const vector<int64_t> &shape2) {
+ auto graph = std::unique_ptr<EsbGraph, void (*)(EsbGraph *)>(EsCreateGraph("graph"), EsDestroyGraph);
+
+ const auto data0 = EsCreateGraphInput(graph.get(), 0);
+ EsSetShape(data0, shape1.data(), static_cast<int64_t>(shape1.size()));
+ const auto data1 = EsCreateGraphInput(graph.get(), 1);
+ EsSetShape(data1, shape2.data(), static_cast<int64_t>(shape2.size()));
+ auto relu0 = EsRelu(data0);
+ std::vector<int64_t> axes0 = {2};
+ auto reduce0 = EsReduceSumD(relu0, axes0.data(), static_cast<int64_t>(axes0.size()), true);
+ auto add0 = EsAdd(reduce0, data1);
+
+ EsSetGraphOutput(add0, 0);
+
+ const auto ge_graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph.get())));
+ GE_ASSERT_NOTNULL(ge_graph);
+ return GraphUtilsEx::GetComputeGraph(*ge_graph);
+}
+
+ComputeGraphPtr BuildReduceCase2Graph(const vector<int64_t> &shape1, const vector<int64_t> &shape2) {
+ auto graph = std::unique_ptr<EsbGraph, void (*)(EsbGraph *)>(EsCreateGraph("graph"), EsDestroyGraph);
+
+ const auto data0 = EsCreateGraphInput(graph.get(), 0);
+ EsSetShape(data0, shape1.data(), static_cast<int64_t>(shape1.size()));
+ const auto data1 = EsCreateGraphInput(graph.get(), 1);
+ EsSetShape(data1, shape2.data(), static_cast<int64_t>(shape2.size()));
+ auto sigmoid0 = EsSigmoid(data0);
+ std::vector<int64_t> axes0 = {2};
+ auto reduce0 = EsReduceSumD(sigmoid0, axes0.data(), static_cast<int64_t>(axes0.size()), true);
+ auto add0 = EsAdd(reduce0, data1);
+ auto abs1 = EsAbs(add0);
+
+ EsSetGraphOutput(abs1, 0);
+
+ const auto ge_graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph.get())));
+ GE_ASSERT_NOTNULL(ge_graph);
+ return GraphUtilsEx::GetComputeGraph(*ge_graph);
+}
+
+ComputeGraphPtr BuildReduceCase3Graph(const vector<int64_t> &shape1, const vector<int64_t> &shape2) {
+ auto graph = std::unique_ptr<EsbGraph, void (*)(EsbGraph *)>(EsCreateGraph("graph"), EsDestroyGraph);
+
+ const auto data0 = EsCreateGraphInput(graph.get(), 0);
+ EsSetShape(data0, shape1.data(), static_cast<int64_t>(shape1.size()));
+ const auto data1 = EsCreateGraphInput(graph.get(), 1);
+ EsSetShape(data1, shape2.data(), static_cast<int64_t>(shape2.size()));
+ std::vector<int64_t> axes0 = {2};
+ auto reduce0 = EsReduceSumD(data0, axes0.data(), static_cast<int64_t>(axes0.size()), true);
+ auto abs1 = EsAbs(reduce0);
+
+ EsSetGraphOutput(abs1, 0);
+
+ const auto ge_graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph.get())));
+ GE_ASSERT_NOTNULL(ge_graph);
+ return GraphUtilsEx::GetComputeGraph(*ge_graph);
+}
+
+ComputeGraphPtr BuildAddReluRsqrtMatMulGraph(const vector<int64_t> &shape1, const vector<int64_t> &shape2,
+                                            const vector<int64_t> &shape3) {
+ auto graph = std::unique_ptr<EsbGraph, void (*)(EsbGraph *)>(EsCreateGraph("graph"), EsDestroyGraph);
+
+ const auto data0 = EsCreateGraphInput(graph.get(), 0);
+ EsSetShape(data0, shape1.data(), static_cast<int64_t>(shape1.size()));
+ const auto data1 = EsCreateGraphInput(graph.get(), 1);
+ EsSetShape(data1, shape2.data(), static_cast<int64_t>(shape2.size()));
+ const auto add = EsAdd(data0, data1);
+ const auto relu0 = EsRelu(add);
+ const auto rsqrt0 = EsRsqrt(relu0);
+ const auto data2 = EsCreateGraphInput(graph.get(), 2);
+ EsSetShape(data2, shape3.data(), static_cast<int64_t>(shape3.size()));
+ const auto matmul0 = EsMatMul(add, data2, nullptr, false, false);
+
+ EsSetGraphOutput(rsqrt0, 0);
+ EsSetGraphOutput(matmul0, 1);
+
+ const auto ge_graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph.get())));
+ GE_ASSERT_NOTNULL(ge_graph);
+ return GraphUtilsEx::GetComputeGraph(*ge_graph);
+}
+
+/**
+*   data0  data1
+*       \    /
+*        add        data2
+*       |      \     /
+* transposed     matmul
+*      |           |
+*      |         relu
+*      |            |
+*      |          abs
+*      |        /   |
+*      |      abs  relu
+*       \     /    /
+*         netoutput
+*/
+ComputeGraphPtr BuildOnlyOneNodeSkipRealizeGraph(const vector<int64_t> &shape1, const vector<int64_t> &shape2,
+                                                const vector<int64_t> &shape3) {
+ auto graph = std::unique_ptr<EsbGraph, void (*)(EsbGraph *)>(EsCreateGraph("graph"), EsDestroyGraph);
+
+ const auto data0 = EsCreateGraphInput(graph.get(), 0);
+ EsSetShape(data0, shape1.data(), static_cast<int64_t>(shape1.size()));
+ const auto data1 = EsCreateGraphInput(graph.get(), 1);
+ EsSetShape(data1, shape2.data(), static_cast<int64_t>(shape2.size()));
+ const auto add = EsAdd(data0, data1);
+ std::vector<int64_t> perm0 = {0, 1};
+ const auto trans0 = EsTransposeD(add, perm0.data(), static_cast<int64_t>(perm0.size()));
+ const auto data2 = EsCreateGraphInput(graph.get(), 2);
+ EsSetShape(data2, shape3.data(), static_cast<int64_t>(shape3.size()));
+ const auto matmul0 = EsMatMul(add, data2, nullptr, false, false);
+ const auto relu0 = EsRelu(matmul0);
+ const auto abs0 = EsAbs(relu0);
+
+ const auto relu1 = EsRelu(abs0);
+ const auto sig1 = EsSigmoid(abs0);
+
+ EsSetGraphOutput(relu1, 0);
+ EsSetGraphOutput(sig1, 1);
+ EsSetGraphOutput(trans0, 2);
+
+ const auto ge_graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph.get())));
+ GE_ASSERT_NOTNULL(ge_graph);
+ return GraphUtilsEx::GetComputeGraph(*ge_graph);
+}
+
+/**
+* data0  data1
+*   \    /
+*   MatMul
+*    |
+* sigmoid  date2
+*      |  /
+*     mul
+*    |
+*   netoutput
+*/
+ComputeGraphPtr BuildMatMulSquareMulGraph(const vector<int64_t> &shape1, const vector<int64_t> &shape2, const vector<int64_t> &shape3) {
+ auto graph = std::unique_ptr<EsbGraph, void (*)(EsbGraph *)>(EsCreateGraph("graph"), EsDestroyGraph);
+
+ const auto data0 = EsCreateGraphInput(graph.get(), 0);
+ EsSetShape(data0, shape1.data(), static_cast<int64_t>(shape1.size()));
+ const auto data1 = EsCreateGraphInput(graph.get(), 1);
+ EsSetShape(data1, shape2.data(), static_cast<int64_t>(shape2.size()));
+
+ const auto data2 = EsCreateGraphInput(graph.get(), 2);
+ EsSetShape(data2, shape3.data(), static_cast<int64_t>(shape3.size()));
+
+ const auto matmul0 = EsMatMul(data0, data1, nullptr, false, false);
+ const auto square = EsSquare(matmul0);
+
+ const auto mul = EsMul(square, data2);
+ EsSetGraphOutput(mul, 0);
+
+ const auto ge_graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph.get())));
+ GE_ASSERT_NOTNULL(ge_graph);
+ return GraphUtilsEx::GetComputeGraph(*ge_graph);
+}
+
+/**
+* data0  data1
+*   \    /
+*    add0
+*     |  data2
+*     |  /
+*    add1
+*     |
+*     mul
+*     |
+*   netoutput
+*/
+ComputeGraphPtr BuildAddAddGraph(const vector<int64_t> &shape1, const vector<int64_t> &shape2, const vector<int64_t> &shape3) {
+ auto graph = std::unique_ptr<EsbGraph, void (*)(EsbGraph *)>(EsCreateGraph("graph"), EsDestroyGraph);
+
+ const auto data0 = EsCreateGraphInput(graph.get(), 0);
+ EsSetShape(data0, shape1.data(), static_cast<int64_t>(shape1.size()));
+
+ const auto data1 = EsCreateGraphInput(graph.get(), 1);
+ EsSetShape(data1, shape2.data(), static_cast<int64_t>(shape2.size()));
+
+ const auto data2 = EsCreateGraphInput(graph.get(), 2);
+ EsSetShape(data2, shape3.data(), static_cast<int64_t>(shape3.size()));
+
+ const auto add0 = EsAdd(data0, data1);
+ const auto add1 = EsAdd(add0, data2);
+
+ EsSetGraphOutput(add1, 0);
+
+ const auto ge_graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph.get())));
+ GE_ASSERT_NOTNULL(ge_graph);
+ return GraphUtilsEx::GetComputeGraph(*ge_graph);
+}
+
+/**
+*   data0
+*     |
+*   Square
+*     |
+*    abs
+*     |
+*   Square
+*     |
+*  netoutput
+*/
+ComputeGraphPtr BuildSquareAbsSquareGraph(const vector<int64_t> &shape1) {
+ auto graph = std::unique_ptr<EsbGraph, void (*)(EsbGraph *)>(EsCreateGraph("graph"), EsDestroyGraph);
+
+ const auto data0 = EsCreateGraphInput(graph.get(), 0);
+ EsSetShape(data0, shape1.data(), static_cast<int64_t>(shape1.size()));
+
+ const auto square0 = EsSquare(data0);
+ const auto abs0 = EsAbs(square0);
+ const auto square1 = EsSquare(abs0);
+
+ EsSetGraphOutput(square1, 0);
+
+ const auto ge_graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph.get())));
+ GE_ASSERT_NOTNULL(ge_graph);
+ return GraphUtilsEx::GetComputeGraph(*ge_graph);
+}
+
+/**
+*   data0
+*     |
+*    abs
+*     |
+*    cast
+*     |
+*  netoutput
+*/
+ComputeGraphPtr BuildAbsCastGraph(const vector<int64_t> &shape1, int32_t dst_type) {
+ auto graph = std::unique_ptr<EsbGraph, void (*)(EsbGraph *)>(EsCreateGraph("graph"), EsDestroyGraph);
+
+ const auto data0 = EsCreateGraphInput(graph.get(), 0);
+ EsSetShape(data0, shape1.data(), static_cast<int64_t>(shape1.size()));
+
+ const auto abs = EsAbs(data0);
+ const auto cast = EsCast(abs, dst_type);
+
+ EsSetGraphOutput(cast, 0);
+
+ const auto ge_graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph.get())));
+ GE_ASSERT_NOTNULL(ge_graph);
+ return GraphUtilsEx::GetComputeGraph(*ge_graph);
+}
+
+ComputeGraphPtr BuildReluReluConcatGraph(const vector<int64_t> &shape1, const vector<int64_t> &shape2) {
+ auto graph = std::unique_ptr<EsbGraph, void (*)(EsbGraph *)>(EsCreateGraph("graph"), EsDestroyGraph);
+
+ const auto data0 = EsCreateGraphInput(graph.get(), 0);
+ EsSetShape(data0, shape1.data(), static_cast<int64_t>(shape1.size()));
+ auto relu0 = EsRelu(data0);
+ const auto data1 = EsCreateGraphInput(graph.get(), 1);
+ EsSetShape(data1, shape2.data(), static_cast<int64_t>(shape2.size()));
+ auto relu1 = EsRelu(data1);
+
+ std::vector<EsbTensor *> concat_input;
+ concat_input.push_back(relu0);
+ concat_input.push_back(relu1);
+ const auto concat0 = EsConcatV2D(concat_input.data(), 2, 0, 2);
+
+ EsSetGraphOutput(concat0, 0);
+ const auto ge_graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph.get())));
+ GE_ASSERT_NOTNULL(ge_graph);
+ return GraphUtilsEx::GetComputeGraph(*ge_graph);
+}
+
+ComputeGraphPtr BuildReluSquareConcatV2Graph(const vector<int64_t> &shape1, const vector<int64_t> &shape2) {
+ auto graph = std::unique_ptr<EsbGraph, void (*)(EsbGraph *)>(EsCreateGraph("graph"), EsDestroyGraph);
+
+ const auto data0 = EsCreateGraphInput(graph.get(), 0);
+ EsSetShape(data0, shape1.data(), static_cast<int64_t>(shape1.size()));
+ auto relu0 = EsRelu(data0);
+ const auto data1 = EsCreateGraphInput(graph.get(), 1);
+ EsSetShape(data1, shape2.data(), static_cast<int64_t>(shape2.size()));
+ auto square0 = EsSquare(data1);
+
+ std::vector<EsbTensor *> concat_input;
+ concat_input.push_back(relu0);
+ concat_input.push_back(square0);
+
+ auto concat_dim_tensor = EsCreateScalarInt64(graph.get(), 0);
+ const auto concat0 = EsConcatV2(concat_input.data(), 2, concat_dim_tensor, 2);
+
+ EsSetGraphOutput(concat0, 0);
+ const auto ge_graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph.get())));
+ GE_ASSERT_NOTNULL(ge_graph);
+ return GraphUtilsEx::GetComputeGraph(*ge_graph);
+}
+
+/**
+* data0  data1
+*   \    /
+*   MatMul
+*    |
+* sigmoid  date2
+*      |  /
+*     mul
+*    |
+*   reduce  date3
+*      |  /
+*     add
+*      |
+*     abs
+*    |
+*   netoutput
+*/
+ComputeGraphPtr BuildMatMulSquareMulReduceGraph(const vector<int64_t> &shape1, const vector<int64_t> &shape2,
+                                               const vector<int64_t> &shape3, const vector<int64_t> &shape4) {
+ auto graph = std::unique_ptr<EsbGraph, void (*)(EsbGraph *)>(EsCreateGraph("graph"), EsDestroyGraph);
+
+ const auto data0 = EsCreateGraphInput(graph.get(), 0);
+ EsSetShape(data0, shape1.data(), static_cast<int64_t>(shape1.size()));
+ const auto data1 = EsCreateGraphInput(graph.get(), 1);
+ EsSetShape(data1, shape2.data(), static_cast<int64_t>(shape2.size()));
+ const auto data2 = EsCreateGraphInput(graph.get(), 2);
+ EsSetShape(data2, shape3.data(), static_cast<int64_t>(shape3.size()));
+ const auto data3 = EsCreateGraphInput(graph.get(), 3);
+ EsSetShape(data3, shape4.data(), static_cast<int64_t>(shape4.size()));
+
+ const auto matmul0 = EsMatMul(data0, data1, nullptr, false, false);
+ const auto square = EsSquare(matmul0);
+
+ const auto mul = EsMul(square, data2);
+ std::vector<int64_t> axes = {1};
+ auto reduce = EsReduceSumD(mul, axes.data(), static_cast<int64_t>(axes.size()), true);
+ const auto add = EsAdd(reduce, data3);
+ const auto abs = EsAbs(add);
+ EsSetGraphOutput(abs, 0);
+
+ const auto ge_graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph.get())));
+ GE_ASSERT_NOTNULL(ge_graph);
+ return GraphUtilsEx::GetComputeGraph(*ge_graph);
+}
+
+/**
+* data0  data1
+*   \    /
+*   MatMul
+*    |
+*   reduce date2
+*      |  /
+*     add
+*    |
+* sigmoid  date3
+*      |  /
+*     mul
+*    |
+*   netoutput
+*/
+ComputeGraphPtr BuildMatMulReduceSquareMulGraph(const vector<int64_t> &shape1, const vector<int64_t> &shape2,
+                                               const vector<int64_t> &shape3, const vector<int64_t> &shape4) {
+ auto graph = std::unique_ptr<EsbGraph, void (*)(EsbGraph *)>(EsCreateGraph("graph"), EsDestroyGraph);
+
+ const auto data0 = EsCreateGraphInput(graph.get(), 0);
+ EsSetShape(data0, shape1.data(), static_cast<int64_t>(shape1.size()));
+ const auto data1 = EsCreateGraphInput(graph.get(), 1);
+ EsSetShape(data1, shape2.data(), static_cast<int64_t>(shape2.size()));
+ const auto data2 = EsCreateGraphInput(graph.get(), 2);
+ EsSetShape(data2, shape3.data(), static_cast<int64_t>(shape3.size()));
+ const auto data3 = EsCreateGraphInput(graph.get(), 3);
+ EsSetShape(data3, shape4.data(), static_cast<int64_t>(shape4.size()));
+
+ const auto matmul0 = EsMatMul(data0, data1, nullptr, false, false);
+ std::vector<int64_t> axes = {1};
+ auto reduce = EsReduceSumD(matmul0, axes.data(), static_cast<int64_t>(axes.size()), true);
+ const auto add = EsAdd(reduce, data2);
+ const auto square = EsSquare(add);
+
+ const auto mul = EsMul(square, data3);
+ EsSetGraphOutput(mul, 0);
+
+ const auto ge_graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph.get())));
+ GE_ASSERT_NOTNULL(ge_graph);
+ return GraphUtilsEx::GetComputeGraph(*ge_graph);
+}
+}  // namespace cg
+}  // namespace ge

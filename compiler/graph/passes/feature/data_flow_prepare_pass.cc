@@ -13,6 +13,7 @@
 #include "graph/utils/op_desc_utils.h"
 #include "graph/utils/type_utils.h"
 #include "graph/utils/op_type_utils.h"
+#include "common/checker.h"
 
 namespace ge {
 namespace {
@@ -51,6 +52,7 @@ Status DataFlowPreparePass::Run(ge::ComputeGraphPtr graph) {
                node->GetName().c_str(), node->GetType().c_str());
         return INTERNAL_ERROR;
       }
+      GE_ASSERT_NOTNULL(data_flow_src);
       (void)data_flow_ops_groups[data_flow_src->GetName()].insert(node);
     }
   }

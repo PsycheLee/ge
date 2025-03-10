@@ -461,6 +461,55 @@ TEST_F(LoopNodeLoweringUT, LoweringReduceSumInt32) {
             "tmp1 = ops.StoreReduction(\"ReduceSum_1:0\", ops.Sum(tmp0, \"[d0, d1, d2]->[d0, d2]\"))\n");
 }
 
+TEST_F(LoopNodeLoweringUT, LoweringReduceSumNegAxis) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s0", "s1", "s2"});
+    auto axis = CreateConst(*es_graph_, ge::DT_INT32, {1}, std::vector<int32_t>{-2});
+    auto reduce = es::ReduceSum(data0, axis, false);
+    reduce.SetSymbolShape({"s0", "s2"});
+    es_graph_->SetOutput(reduce, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto reduce = cg->FindNode("ReduceSum_1");
+  ASSERT_NE(reduce, nullptr);
+
+  for (auto &node : cg->GetAllNodes()) {
+    ASSERT_EQ(LoweringManager::Lowering(node), GRAPH_SUCCESS);
+  }
+
+  auto kernel = ge::loop::GetKernelBox(reduce->GetOutDataAnchor(0));
+  ASSERT_FALSE(kernel.IsExternKernel());
+  EXPECT_EQ(kernel.Readable(),
+            "tmp0 = ops.Load(\"data0:0\")\n"
+            "tmp1 = ops.StoreReduction(\"ReduceSum_1:0\", ops.Sum(tmp0, \"[d0, d1, d2]->[d0, d2]\"))\n");
+}
+
+TEST_F(LoopNodeLoweringUT, LoweringReduceSumNegAxisOverRank) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s0", "s1", "s2"});
+    auto axis = CreateConst(*es_graph_, ge::DT_INT32, {1}, std::vector<int32_t>{-4});
+    auto reduce = es::ReduceSum(data0, axis, false);
+    reduce.SetSymbolShape({"s0", "s2"});
+    es_graph_->SetOutput(reduce, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto reduce = cg->FindNode("ReduceSum_1");
+  ASSERT_NE(reduce, nullptr);
+
+  for (auto &node : cg->GetAllNodes()) {
+    LoweringManager::Lowering(node);
+  }
+
+  auto kernel = ge::loop::GetKernelBox(reduce->GetOutDataAnchor(0));
+  ASSERT_TRUE(kernel.IsExternKernel());
+}
+
 TEST_F(LoopNodeLoweringUT, LoweringReduceSumInt64) {
   [this]() {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
@@ -598,7 +647,7 @@ TEST_F(LoopNodeLoweringUT, ComplexBiasaddNCHWLowering) {
     auto add = es::BiasAdd(data0, data1, "NCHW");
     add.SetSymbolShape({"s0", "s1", "s2"});
     es_graph_->SetOutput(add, 0);
-    }();
+  }();
 
   auto graph = es_graph_->Build();
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
@@ -609,22 +658,22 @@ TEST_F(LoopNodeLoweringUT, ComplexBiasaddNCHWLowering) {
   auto kernel = ge::loop::GetKernelBox(add->GetOutDataAnchor(0));
   ASSERT_FALSE(kernel.IsExternKernel());
   EXPECT_EQ(kernel.Readable(),
-    "tmp0 = ops.Load(\"data0:0\")\n"
-    "tmp1 = ops.Load(\"data1:0\")\n"
-    "tmp2 = ops.Broadcast(tmp1, \"[d2]->[d0, d1, d2]\")\n"
-    "tmp3 = ops.Add(tmp0, tmp2)\n"
-    "tmp4 = ops.Store(\"BiasAdd_0:0\", tmp3)\n");
+            "tmp0 = ops.Load(\"data0:0\")\n"
+            "tmp1 = ops.Load(\"data1:0\")\n"
+            "tmp2 = ops.Broadcast(tmp1, \"[d2]->[d0, d1, d2]\")\n"
+            "tmp3 = ops.Add(tmp0, tmp2)\n"
+            "tmp4 = ops.Store(\"BiasAdd_0:0\", tmp3)\n");
 }
 
 TEST_F(LoopNodeLoweringUT, ComplexBiasaddFailLowering) {
   [this]() {
-     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
-     auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
-     data0.SetSymbolShape({"s0", "s1", "s2"});
-     data1.SetSymbolShape({"s2"});
-     auto add = es::BiasAdd(data0, data1, "NWCH");
-     add.SetSymbolShape({"s0", "s1", "s2"});
-     es_graph_->SetOutput(add, 0);
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
+    data0.SetSymbolShape({"s0", "s1", "s2"});
+    data1.SetSymbolShape({"s2"});
+    auto add = es::BiasAdd(data0, data1, "NWCH");
+    add.SetSymbolShape({"s0", "s1", "s2"});
+    es_graph_->SetOutput(add, 0);
   }();
 
   auto graph = es_graph_->Build();
@@ -657,9 +706,9 @@ TEST_F(LoopNodeLoweringUT, ComplexZerosLikeCaseLowering) {
   auto kernel = ge::loop::GetKernelBox(add->GetOutDataAnchor(0));
   ASSERT_FALSE(kernel.IsExternKernel());
   EXPECT_EQ(kernel.Readable(),
-    "tmp0 = ops.Scalar(\"DT_FLOAT(0)\")\n"
-    "tmp1 = ops.Broadcast(tmp0, \"[]->[d0, d1, d2]\")\n"
-    "tmp2 = ops.Store(\"ZerosLike_1:0\", tmp1)\n");
+            "tmp0 = ops.Scalar(\"DT_FLOAT(0)\")\n"
+            "tmp1 = ops.Broadcast(tmp0, \"[]->[d0, d1, d2]\")\n"
+            "tmp2 = ops.Store(\"ZerosLike_1:0\", tmp1)\n");
 }
 
 TEST_F(LoopNodeLoweringUT, ComplexBiasaddNHWCLowering) {
@@ -687,13 +736,13 @@ TEST_F(LoopNodeLoweringUT, ComplexBiasaddNHWCLowering) {
   auto kernel = ge::loop::GetKernelBox(bias_add->GetOutDataAnchor(0));
   ASSERT_FALSE(kernel.IsExternKernel());
   EXPECT_EQ(kernel.Readable(),
-    "tmp0 = ops.Load(\"data0:0\")\n"
-    "tmp1 = ops.Abs(tmp0)\n"
-    "tmp2 = ops.Store(\"Abs_0:0\", tmp1)\n"
-    "tmp3 = ops.Load(\"data1:0\")\n"
-    "tmp4 = ops.Broadcast(tmp3, \"[d0]->[d0, d1, d2]\")\n"
-    "tmp5 = ops.Add(tmp2, tmp4)\n"
-    "tmp6 = ops.Store(\"BiasAdd_1:0\", tmp5)\n");
+            "tmp0 = ops.Load(\"data0:0\")\n"
+            "tmp1 = ops.Abs(tmp0)\n"
+            "tmp2 = ops.Store(\"Abs_0:0\", tmp1)\n"
+            "tmp3 = ops.Load(\"data1:0\")\n"
+            "tmp4 = ops.Broadcast(tmp3, \"[d0]->[d0, d1, d2]\")\n"
+            "tmp5 = ops.Add(tmp2, tmp4)\n"
+            "tmp6 = ops.Store(\"BiasAdd_1:0\", tmp5)\n");
 }
 
 TEST_F(LoopNodeLoweringUT, SelectAndSigmoidLowering) {
@@ -723,14 +772,14 @@ TEST_F(LoopNodeLoweringUT, SelectAndSigmoidLowering) {
   auto kernel = ge::loop::GetKernelBox(sigmoid->GetOutDataAnchor(0));
   ASSERT_FALSE(kernel.IsExternKernel());
   EXPECT_EQ(kernel.Readable(),
-    "tmp0 = ops.Load(\"data0:0\")\n"
-    "tmp1 = ops.Load(\"data1:0\")\n"
-    "tmp2 = ops.Load(\"data2:0\")\n"
-    "tmp3 = ops.Broadcast(tmp2, \"[d1, d2]->[d0, d1, d2]\")\n"
-    "tmp4 = ops.Where(tmp0, tmp1, tmp3)\n"
-    "tmp5 = ops.Store(\"Select_0:0\", tmp4)\n"
-    "tmp6 = ops.Sigmoid(tmp5)\n"
-    "tmp7 = ops.Store(\"Sigmoid_1:0\", tmp6)\n");
+            "tmp0 = ops.Load(\"data0:0\")\n"
+            "tmp1 = ops.Load(\"data1:0\")\n"
+            "tmp2 = ops.Load(\"data2:0\")\n"
+            "tmp3 = ops.Broadcast(tmp2, \"[d1, d2]->[d0, d1, d2]\")\n"
+            "tmp4 = ops.Where(tmp0, tmp1, tmp3)\n"
+            "tmp5 = ops.Store(\"Select_0:0\", tmp4)\n"
+            "tmp6 = ops.Sigmoid(tmp5)\n"
+            "tmp7 = ops.Store(\"Sigmoid_1:0\", tmp6)\n");
 }
 
 TEST_F(LoopNodeLoweringUT, LoweringAddN) {
@@ -848,8 +897,7 @@ TEST_F(LoopNodeLoweringUT, SquaredDifferenceWithBroadcastLowering) {
             "tmp2 = ops.Load(\"data1:0\")\n"
             "tmp3 = ops.Sub(tmp1, tmp2)\n"
             "tmp4 = ops.Mul(tmp3, tmp3)\n"
-            "tmp5 = ops.Store(\"SquaredDifference_0:0\", tmp4)\n"
-            );
+            "tmp5 = ops.Store(\"SquaredDifference_0:0\", tmp4)\n");
 }
 
 TEST_F(LoopNodeLoweringUT, CastLowering) {
@@ -871,7 +919,129 @@ TEST_F(LoopNodeLoweringUT, CastLowering) {
   ASSERT_FALSE(kernel.IsExternKernel());
   EXPECT_EQ(kernel.Readable(),
             "tmp0 = ops.Load(\"data0:0\")\n"
-            "tmp1 = ops.Cast(tmp0, \"DT_INT32\")\n"
+            "tmp1 = ops.Cast(tmp0, DT_INT32)\n"
             "tmp2 = ops.Store(\"Cast_0:0\", tmp1)\n");
 }
+
+#define TEST_F_LOWER_INST1(BACKENDOP, OP)                           \
+  TEST_F(LoopNodeLoweringUT, Lowering##OP) {                        \
+    [this]() {                                                      \
+      auto data0 = es_graph_->CreateInput(0, "data0", nullptr);     \
+      data0.SetSymbolShape({"s0", "s1", "s2"});                     \
+      auto tmp = es::OP(data0);                                     \
+      tmp.SetSymbolShape({"s0", "s1", "s2"});                       \
+      es_graph_->SetOutput(tmp, 0);                                 \
+    }();                                                            \
+                                                                    \
+    auto graph = es_graph_->Build();                                \
+    auto cg = GraphUtilsEx::GetComputeGraph(*graph);                \
+    auto tmp = cg->FindNode(#OP "_0");                              \
+    ASSERT_NE(tmp, nullptr);                                        \
+    for (auto &node : cg->GetAllNodes()) {                          \
+      ASSERT_EQ(LoweringManager::Lowering(node), GRAPH_SUCCESS);    \
+    }                                                               \
+    auto kernel = ge::loop::GetKernelBox(tmp->GetOutDataAnchor(0)); \
+    ASSERT_TRUE(kernel.IsRealizedPersistent());                     \
+    ASSERT_FALSE(kernel.IsExternKernel());                          \
+    EXPECT_EQ(kernel.Readable(),                                    \
+              "tmp0 = ops.Load(\"data0:0\")\n"                      \
+              "tmp1 = ops." #BACKENDOP                              \
+              "(tmp0)\n"                                            \
+              "tmp2 = ops.Store(\"" #OP "_0:0\", tmp1)\n");         \
+  }
+
+#define TEST_F_LOWER_INST2(BACKENDOP, OP)                           \
+  TEST_F(LoopNodeLoweringUT, Lowering##OP) {                        \
+    [this]() {                                                      \
+      auto data0 = es_graph_->CreateInput(0, "data0", nullptr);     \
+      data0.SetSymbolShape({"s0", "s1", "s2"});                     \
+      auto data1 = es_graph_->CreateInput(1, "data1", nullptr);     \
+      data1.SetSymbolShape({"s0", "s1", "s2"});                     \
+      auto tmp = es::OP(data0, data1);                              \
+      tmp.SetSymbolShape({"s0", "s1", "s2"});                       \
+      es_graph_->SetOutput(tmp, 0);                                 \
+    }();                                                            \
+                                                                    \
+    auto graph = es_graph_->Build();                                \
+    auto cg = GraphUtilsEx::GetComputeGraph(*graph);                \
+    auto tmp = cg->FindNode(#OP "_0");                              \
+    ASSERT_NE(tmp, nullptr);                                        \
+    for (auto &node : cg->GetAllNodes()) {                          \
+      ASSERT_EQ(LoweringManager::Lowering(node), GRAPH_SUCCESS);    \
+    }                                                               \
+    auto kernel = ge::loop::GetKernelBox(tmp->GetOutDataAnchor(0)); \
+    ASSERT_TRUE(kernel.IsRealizedPersistent());                     \
+    ASSERT_FALSE(kernel.IsExternKernel());                          \
+    EXPECT_EQ(kernel.Readable(),                                    \
+              "tmp0 = ops.Load(\"data0:0\")\n"                      \
+              "tmp1 = ops.Load(\"data1:0\")\n"                      \
+              "tmp2 = ops." #BACKENDOP                              \
+              "(tmp0, tmp1)\n"                                      \
+              "tmp3 = ops.Store(\"" #OP "_0:0\", tmp2)\n");         \
+  }
+
+#define TEST_F_LOWER_INST3(BACKENDOP, OP)                           \
+  TEST_F(LoopNodeLoweringUT, Lowering##OP) {                        \
+    [this]() {                                                      \
+      auto data0 = es_graph_->CreateInput(0, "data0", nullptr);     \
+      data0.SetSymbolShape({"s0", "s1", "s2"});                     \
+      auto data1 = es_graph_->CreateInput(1, "data1", nullptr);     \
+      data1.SetSymbolShape({"s0", "s1", "s2"});                     \
+      auto data2 = es_graph_->CreateInput(2, "data2", nullptr);     \
+      data2.SetSymbolShape({"s0", "s1", "s2"});                     \
+      auto tmp = es::OP(data0, data1, data2);                       \
+      tmp.SetSymbolShape({"s0", "s1", "s2"});                       \
+      es_graph_->SetOutput(tmp, 0);                                 \
+    }();                                                            \
+                                                                    \
+    auto graph = es_graph_->Build();                                \
+    auto cg = GraphUtilsEx::GetComputeGraph(*graph);                \
+    auto tmp = cg->FindNode(#OP "_0");                              \
+    ASSERT_NE(tmp, nullptr);                                        \
+    for (auto &node : cg->GetAllNodes()) {                          \
+      ASSERT_EQ(LoweringManager::Lowering(node), GRAPH_SUCCESS);    \
+    }                                                               \
+    auto kernel = ge::loop::GetKernelBox(tmp->GetOutDataAnchor(0)); \
+    ASSERT_TRUE(kernel.IsRealizedPersistent());                     \
+    ASSERT_FALSE(kernel.IsExternKernel());                          \
+    EXPECT_EQ(kernel.Readable(),                                    \
+              "tmp0 = ops.Load(\"data0:0\")\n"                      \
+              "tmp1 = ops.Load(\"data1:0\")\n"                      \
+              "tmp2 = ops.Load(\"data2:0\")\n"                      \
+              "tmp3 = ops." #BACKENDOP                              \
+              "(tmp0, tmp1, tmp2)\n"                                \
+              "tmp4 = ops.Store(\"" #OP "_0:0\", tmp3)\n");         \
+  }
+
+TEST_F_LOWER_INST1(Abs, Abs)
+TEST_F_LOWER_INST1(Erf, Erf)
+TEST_F_LOWER_INST1(Exp, Exp)
+TEST_F_LOWER_INST1(IsNan, IsNan)
+TEST_F_LOWER_INST1(Log, Log)
+TEST_F_LOWER_INST1(LogicalNot, LogicalNot)
+TEST_F_LOWER_INST1(Neg, Neg)
+TEST_F_LOWER_INST1(Reciprocal, Reciprocal)
+TEST_F_LOWER_INST1(Relu, Relu)
+TEST_F_LOWER_INST1(Rsqrt, Rsqrt)
+TEST_F_LOWER_INST1(Sigmoid, Sigmoid)
+TEST_F_LOWER_INST1(Sign, Sign)
+TEST_F_LOWER_INST1(Sqrt, Sqrt)
+TEST_F_LOWER_INST1(Tanh, Tanh)
+
+TEST_F_LOWER_INST2(Add, Add)
+TEST_F_LOWER_INST2(Div, Div)
+TEST_F_LOWER_INST2(Eq, Equal)
+TEST_F_LOWER_INST2(Ge, GreaterEqual)
+TEST_F_LOWER_INST2(Gt, Greater)
+TEST_F_LOWER_INST2(Le, LessEqual)
+TEST_F_LOWER_INST2(LogicalAnd, LogicalAnd)
+TEST_F_LOWER_INST2(LogicalOr, LogicalOr)
+TEST_F_LOWER_INST2(Maximum, Maximum)
+TEST_F_LOWER_INST2(Minimum, Minimum)
+TEST_F_LOWER_INST2(Mul, Mul)
+TEST_F_LOWER_INST2(Ne, NotEqual)
+TEST_F_LOWER_INST2(Sub, Sub)
+TEST_F_LOWER_INST2(TrueDiv, RealDiv)
+
+TEST_F_LOWER_INST3(Where, Select)
 }  // namespace ge

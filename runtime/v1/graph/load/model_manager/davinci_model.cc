@@ -86,7 +86,6 @@ constexpr int64_t kOverflowUserSize = INT64_MAX - kDataMemAlignSizeCompare;
 constexpr uint32_t kTilingSinkBlockDim = 0xFFFFFFFF;
 constexpr uint32_t kUpdatePolicyAllOneTime = 3U;
 constexpr uint32_t kModelLoadStage = 0;
-constexpr int32_t kTaskSuperKernel = 44;
 const std::set<std::string> kIoNodeTypes { QUEUE_DATA, NETOUTPUT };
 
 const std::set<std::string> hccl_op_types({ge::HCOMBROADCAST, ge::HCOMALLGATHER, ge::HCOMALLREDUCE,
@@ -132,7 +131,7 @@ const std::map<rtModelTaskType_t, MsprofGeTaskType> model_task_type_to_task_type
     { RT_MODEL_TASK_DSA_TASK, MSPROF_GE_TASK_TYPE_DSA},
     {RT_MODEL_TASK_HCCL, MSPROF_GE_TASK_TYPE_HCCL},
     {RT_MODEL_TASK_ALL_KERNEL, MSPROF_GE_TASK_TYPE_AI_CORE},
-    {static_cast<rtModelTaskType_t>(kTaskSuperKernel), MSPROF_GE_TASK_TYPE_AI_CORE}
+    {RT_MODEL_TASK_SUPER_KERNEL, MSPROF_GE_TASK_TYPE_AI_CORE}
 };
 
 inline bool IsNoTaskAndDumpNeeded(const OpDescPtr &op_desc) {
@@ -5059,8 +5058,7 @@ uint32_t DavinciModel::GetBlockDim(const rtModelTaskType_t type, const domi::Tas
   bool is_tiling_depend = false;
   ccKernelType kernel_type = ge::ccKernelType::INVALID;
 
-  if ((type == RT_MODEL_TASK_KERNEL) || (type == RT_MODEL_TASK_VECTOR_KERNEL) ||
-      (type == static_cast<rtModelTaskType_t>(kTaskSuperKernel))) {
+  if ((type == RT_MODEL_TASK_KERNEL) || (type == RT_MODEL_TASK_VECTOR_KERNEL) || (type == RT_MODEL_TASK_SUPER_KERNEL)) {
     const auto &context = task_def.kernel().context();
     kernel_type = static_cast<ccKernelType>(context.kernel_type());
     block_dim = task_def.kernel().block_dim();

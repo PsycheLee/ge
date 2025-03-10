@@ -7,7 +7,6 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-
 #ifndef AIR_CXX_COMPILER_GRAPH_OPTIMIZE_AUTOFUSE_POST_PROCESS_SCHEDULER_ADAPTER_ADAPTION_IMPROVE_PRECISION_H
 #define AIR_CXX_COMPILER_GRAPH_OPTIMIZE_AUTOFUSE_POST_PROCESS_SCHEDULER_ADAPTER_ADAPTION_IMPROVE_PRECISION_H
 #include "ge_common/ge_api_types.h"
@@ -17,5 +16,5 @@ class PrecisionImprover {
  public:
   static Status ImprovePrecisionToFp32(const ComputeGraphPtr &ge_or_fused_asc_backend_graph);
 };
-}
-#endif //AIR_CXX_COMPILER_GRAPH_OPTIMIZE_AUTOFUSE_POST_PROCESS_SCHEDULER_ADAPTER_ADAPTION_IMPROVE_PRECISION_H
+}  // namespace ge
+#endif  // AIR_CXX_COMPILER_GRAPH_OPTIMIZE_AUTOFUSE_POST_PROCESS_SCHEDULER_ADAPTER_ADAPTION_IMPROVE_PRECISION_H

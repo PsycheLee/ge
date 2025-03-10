@@ -26,6 +26,7 @@ target_compile_definitions(autofuse_test PRIVATE
 
 target_include_directories(autofuse_test PRIVATE
         ${AIR_CODE_DIR}
+        ${AIR_CODE_DIR}/base/
         ${AIR_CODE_DIR}/compiler/
         ${AIR_CODE_DIR}/compiler/graph/optimize/autofuse
         ${AIR_CODE_DIR}/tests/depends/
@@ -43,6 +44,7 @@ target_include_directories(autofuse_test PRIVATE
 )
 
 target_link_libraries(autofuse_test PRIVATE
+        st_stubs
         ge_common
         ge_common_base
         ge_graph_dsl
@@ -58,6 +60,7 @@ target_link_libraries(autofuse_test PRIVATE
         eager_graph_builder_lib
         metadef_graph
         intf_pub_cxx17
+        gert_op_impl
 )
 
 include(CTest)
