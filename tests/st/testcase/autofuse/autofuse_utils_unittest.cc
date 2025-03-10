@@ -355,9 +355,8 @@ TEST_F(AutofuseUtilsTest, ConvertAscBackendNodeToAscGraphNode_ok1) {
   ge::AscGraph add_graph1("add");
   attr2->SetAscGraph(CreatAddAscGraph(add_graph1));
 
-  std::unique_ptr<proto::GraphDef> graph_proto(new proto::GraphDef());
-  ASSERT_NE(graph_proto, nullptr);
-  EXPECT_EQ(AutofuseUtils::SerilizeAscBackend(addn1, graph_proto.get()), SUCCESS);
+  std::string output;
+  EXPECT_EQ(AutofuseUtils::SerilizeAscBackend(addn1, output), SUCCESS);
 }
 
 // node是FusedAscBackendNode的场景
@@ -392,9 +391,8 @@ TEST_F(AutofuseUtilsTest, ConvertAscBackendNodeToAscGraphNode_ok2) {
   attr3->SetFuseComputeGraph(fusion_decider.CreateAscBackendNodeSubGraph(addn1, node_fuse_info.GetNode1InDataSize(),
     node_fuse_info.GetNode1OutNodeSize(), node_fuse_info.GetNode1OutputIndex()));
 
-  std::unique_ptr<proto::GraphDef> graph_proto(new proto::GraphDef());
-  ASSERT_NE(graph_proto, nullptr);
-  EXPECT_EQ(AutofuseUtils::SerilizeAscBackend(fused_node, graph_proto.get()), SUCCESS);
+  std::string output;
+  EXPECT_EQ(AutofuseUtils::SerilizeAscBackend(fused_node, output), SUCCESS);
 }
 
 }  // namespace

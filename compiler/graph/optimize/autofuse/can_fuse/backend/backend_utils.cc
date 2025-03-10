@@ -483,6 +483,51 @@ Status BackendUtils::UpdateSubGraphOutput(std::vector<ge::NodePtr> &outputs,
   return SUCCESS;
 }
 
+Status BackendUtils::CreateNewNodeInputDescAttr(const NodePtr &new_node, const NodePtr &node1, const NodePtr &node2,
+                                                const std::vector<int32_t> &node1_input_map,
+                                                const std::vector<int32_t> &node2_input_map) {
+  auto op_desc = new_node->GetOpDescBarePtr();
+  GE_ASSERT_NOTNULL(op_desc);
+  auto input_idx = 0U;
+  for (input_idx = 0U; input_idx < node1_input_map.size(); input_idx++) {
+    auto input_desc = op_desc->MutableInputDesc(input_idx);
+    GE_ASSERT_NOTNULL(input_desc);
+    auto input_attr = input_desc->GetOrCreateAttrsGroup<ge::SymbolicDescAttr>();
+    GE_ASSERT_NOTNULL(input_attr);
+
+    auto node1_op_desc = node1->GetOpDescBarePtr();
+    const auto node1_input_desc = node1_op_desc->MutableInputDesc(node1_input_map[input_idx]);
+    GE_ASSERT_NOTNULL(node1_input_desc);
+    auto node1_attr = node1_input_desc->GetAttrsGroup<ge::SymbolicDescAttr>();
+    GE_ASSERT_NOTNULL(node1_attr);
+
+    input_desc->SetOriginShape(node1_input_desc->GetOriginShape());
+    input_desc->SetShape(node1_input_desc->GetShape());
+    input_desc->SetDataType(node1_input_desc->GetDataType());
+    input_desc->SetOriginDataType(node1_input_desc->GetOriginDataType());
+    *input_attr = *node1_attr;
+  }
+  for (; input_idx < node2_input_map.size(); input_idx++) {
+    auto input_desc = op_desc->MutableInputDesc(input_idx);
+    GE_ASSERT_NOTNULL(input_desc);
+    auto input_attr = input_desc->GetOrCreateAttrsGroup<ge::SymbolicDescAttr>();
+    GE_ASSERT_NOTNULL(input_attr);
+
+    auto node2_op_desc = node2->GetOpDescBarePtr();
+    const auto node2_input_desc = node2_op_desc->MutableInputDesc(node2_input_map[input_idx]);
+    GE_ASSERT_NOTNULL(node2_input_desc);
+    auto node2_attr = node2_input_desc->GetAttrsGroup<ge::SymbolicDescAttr>();
+    GE_ASSERT_NOTNULL(node2_attr);
+
+    input_desc->SetOriginShape(node2_input_desc->GetOriginShape());
+    input_desc->SetShape(node2_input_desc->GetShape());
+    input_desc->SetDataType(node2_input_desc->GetDataType());
+    input_desc->SetOriginDataType(node2_input_desc->GetOriginDataType());
+    *input_attr = *node2_attr;
+  }
+  return SUCCESS;
+}
+
 Status BackendUtils::CreateNewNodeOutputDescAttr(const NodePtr &new_node, const NodePtr &node1, const NodePtr &node2,
                                                  const std::vector<int32_t> &node1_output_map,
                                                  const std::vector<int32_t> &node2_output_map) {
