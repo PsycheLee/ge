@@ -131,8 +131,10 @@ Status EnsureModelVarMemoryMalloced(const GeRootModelPtr &model, const std::shar
   if (var_manager->IsVarMemAutoMalloc()) {
     GELOGI("[Init] Variable mem auto malloc, no need to malloc var max size mem.");
     if (!ge::ExecutionRuntime::IsInHeterogeneousExecutor()) {
+      const auto page_size = VarManager::IsVariableUse1gHugePage() ? kDrv1GPageSize : kDrvPageSize;
       auto allocator =
-          SessionMemAllocator<ExpandableActiveMemoryAllocator>::Instance().GetMemAllocator(session_id, device_id);
+          SessionMemAllocator<ExpandableActiveMemoryAllocator>::Instance().GetMemAllocator(session_id, device_id,
+                                                                                           RT_MEMORY_HBM, page_size);
       (void) var_manager->InitExpandableMemoryAllocator(allocator);
     }
     return SUCCESS;

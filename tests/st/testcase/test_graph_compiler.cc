@@ -4869,6 +4869,64 @@ TEST_F(GraphCompilerTest, VarConnectNoPaddingContinuousOutputNode_RunSuccess) {
     EXPECT_EQ(split_node->GetInDataAnchor(0)->GetPeerOutAnchor()->GetOwnerNode()->GetType(), IDENTITY);
   };
 }
+/**
+ * 用例描述：使用1G大页申请变量
+ *
+ * 预置条件：
+ * 1.构造包含变量的图
+ *
+ * 测试步骤
+ * 1.配置变量使用1G大页的option
+ * 2.编译后执行计算图1
+ * 预期结果
+ * 1. 变量内存使用1G大页
+ */
+TEST_F(GraphCompilerTest, VariableUse1GHugePage_Success) {
+  DUMP_GRAPH_WHEN("PreRunAfterBuild");
+  gert::GertRuntimeStub runtime_stub;
+
+  dlog_setlevel(GE_MODULE_NAME, 1, 0);
+  std::map<AscendString, AscendString> options;
+  options.emplace(ge::OPTION_GRAPH_RUN_MODE, "1");
+  options.emplace(AscendString(ge::OPTION_VARIABLE_USE_1G_HUGE_PAGE.c_str()), "2");
+  Session session(options);
+
+  auto compute_graph = gert::ShareGraph::BuildVarConnectToSplit();
+  auto graph = GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph);
+
+  uint32_t graph_id = 1;
+  EXPECT_EQ(SUCCESS, session.AddGraph(graph_id, graph));
+
+  std::vector<ge::Tensor> inputs;
+  std::vector<ge::Tensor> outputs;
+
+  std::vector<int32_t> input_data_1(1 * 2 * 3 * 4, 0);
+  TensorDesc desc_1(Shape({1, 2, 3, 4}));
+  ge::Tensor input_tensor_1{desc_1};
+  input_tensor_1.SetData(reinterpret_cast<uint8_t *>(input_data_1.data()), input_data_1.size() * sizeof(int32_t));
+  inputs.emplace_back(input_tensor_1);
+
+  std::vector<int32_t> input_data_2(1 * 2 * 3 * 4, 0);
+  TensorDesc desc_2(Shape({1, 2, 3, 4}));
+  ge::Tensor input_tensor_2{desc_2};
+  input_tensor_2.SetData(reinterpret_cast<uint8_t *>(input_data_2.data()), input_data_2.size() * sizeof(int32_t));
+  inputs.emplace_back(input_tensor_2);
+
+  runtime_stub.Clear();
+  Synchronizer sync;
+  EXPECT_EQ(SUCCESS, session.RunGraphWithStreamAsync(graph_id, nullptr, inputs, outputs));
+  sync.WaitFor(5);
+  runtime_stub.Clear();
+  CHECK_GRAPH(PreRunAfterBuild) {
+    auto split_node = graph->FindNode("split");
+    ASSERT_NE(split_node, nullptr);
+    auto split_output_offsets = split_node->GetOpDesc()->GetOutputOffset();
+    int64_t split_output0_size = 0;
+    TensorUtils::GetTensorSizeInBytes(split_node->GetOpDesc()->GetOutputDesc(0), split_output0_size);
+    EXPECT_EQ(split_output_offsets[1], split_output_offsets[0] + split_output0_size);
+    EXPECT_EQ(split_node->GetInDataAnchor(0)->GetPeerOutAnchor()->GetOwnerNode()->GetType(), IDENTITY);
+  };
+}
 
 /**
  *       NetOutput

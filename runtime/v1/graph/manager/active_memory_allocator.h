@@ -62,7 +62,9 @@ constexpr size_t kLargePageSizeBits = 23U;
 constexpr size_t kLargePageSize = 1U << kLargePageSizeBits; // 8U * 1024U * 1024U
 constexpr size_t kLargePageSizeMask = kLargePageSize - 1U;
 constexpr size_t kDrvPageSizeBits = 21U;
+constexpr size_t kDrv1GPageSizeBits = 30U;
 constexpr size_t kDrvPageSize = 1U << kDrvPageSizeBits; // 2U * 1024U * 1024U
+constexpr size_t kDrv1GPageSize = 1U << kDrv1GPageSizeBits; // 1U *1024 * 1024U * 1024U
 constexpr int32_t PHYSICAL_MEM_USING = 2;
 constexpr int32_t NEW_VA = 3;
 constexpr size_t kRatioBase = 100U;
@@ -70,9 +72,12 @@ constexpr size_t kTheoryRatio = 99U;
 constexpr size_t kInvalidIndex = std::numeric_limits<size_t>::max();
 constexpr size_t kHandleBase = 1U;
 const std::string kFixedBasePurpose = "fixed_base_expandable_memory";
+constexpr size_t kDrvMemPropPgType2M = 1U;
+constexpr size_t kDrvMemPropPgType1G = 2U;
 class ActiveMemoryUtil {
  public:
   static std::string SizeToString(size_t size);
+  static size_t IntegerBitsNum(size_t page_size);
 };
 
 struct LogicalMemoryBlock {
@@ -208,6 +213,9 @@ class PhysicalMemoryAllocator {
   void DelPageRecord(const size_t pa_index, const PageRecord &page_record);
 
  private:
+  void FreePhysicalPage(PhysicalMemoryInfo &physical_memory);
+  Status MallocPhysicalPage(const std::string &purpose, size_t &pa_index, void *const va, bool reuse);
+ private:
   uint32_t device_id_;
   rtMemType_t memory_type_;
   size_t ref_count_;
@@ -226,11 +234,14 @@ class PhysicalMemoryAllocatorMgr {
   explicit PhysicalMemoryAllocatorMgr() = default;
   ~PhysicalMemoryAllocatorMgr() = default;
   static PhysicalMemoryAllocatorMgr &Instance();
-  std::shared_ptr<PhysicalMemoryAllocator> CreateAllocator(uint32_t device_id, rtMemType_t memory_type = RT_MEMORY_HBM);
+  std::shared_ptr<PhysicalMemoryAllocator> CreateAllocator(uint32_t device_id, rtMemType_t memory_type = RT_MEMORY_HBM,
+                                                           size_t page_size = kDrvPageSize);
 
  private:
   std::recursive_mutex mutex_;
-  std::map<uint32_t, std::map<rtMemType_t, std::shared_ptr<PhysicalMemoryAllocator>>> physical_memory_allocators_;
+  // device_id, memory_type, page_size
+  std::map<uint32_t, std::map<rtMemType_t, std::map<size_t, std::shared_ptr<PhysicalMemoryAllocator>>>>
+      physical_memory_allocators_;
 };
 
 class ExpandableActiveMemoryAllocatorImp {
@@ -368,13 +379,15 @@ class ExpandableActiveMemoryAllocatorImp {
 
 class ExpandableActiveMemoryAllocator : public ExpandableMemoryAllocator {
  public:
-  explicit ExpandableActiveMemoryAllocator(const uint32_t device_id, const rtMemType_t memory_type = RT_MEMORY_HBM)
+  explicit ExpandableActiveMemoryAllocator(const uint32_t device_id, const rtMemType_t memory_type = RT_MEMORY_HBM,
+                                           const size_t page_size = kDrvPageSize)
       : ExpandableMemoryAllocator(), device_id_(device_id), memory_type_(memory_type),
         used_count_(0U),
         virtual_active_addr_(nullptr),
         virtual_memory_size_(0U),
         used_memory_size_(0U),
         support_reserve_mem_address_(true),
+        page_size_(page_size),
         reuse_(true) {
   }
 
@@ -426,15 +439,17 @@ class ExpandableActiveMemoryAllocator : public ExpandableMemoryAllocator {
   size_t virtual_memory_size_;
   size_t used_memory_size_;
   bool support_reserve_mem_address_;
-  ExpandableActiveMemoryAllocatorImp active_memory_allocator_{kDrvPageSizeBits};
+  size_t page_size_;
+  ExpandableActiveMemoryAllocatorImp active_memory_allocator_{ActiveMemoryUtil::IntegerBitsNum(page_size_)};
   std::vector<std::pair<uint8_t *, size_t>> mapped_memory_addrs_;
   bool reuse_;
 };
 
 class FixedBaseExpandableAllocator : public Allocator {
  public:
-  explicit FixedBaseExpandableAllocator(const uint32_t device_id, const rtMemType_t memory_type = RT_MEMORY_HBM)
-      : ex_active_allocator_(device_id, memory_type) {}
+  explicit FixedBaseExpandableAllocator(const uint32_t device_id, const rtMemType_t memory_type = RT_MEMORY_HBM,
+                                        const size_t page_size = kDrvPageSize)
+      : ex_active_allocator_(device_id, memory_type, page_size) {}
 
   ~FixedBaseExpandableAllocator() override = default;
 
@@ -463,10 +478,13 @@ class FixedBaseExpandableAllocator : public Allocator {
 
 class ActiveMemoryAllocator {
  public:
-  explicit ActiveMemoryAllocator(const uint32_t device_id = 0U, const rtMemType_t memory_type = RT_MEMORY_HBM)
+  explicit ActiveMemoryAllocator(const uint32_t device_id = 0U, const rtMemType_t memory_type = RT_MEMORY_HBM,
+                                 const size_t page_size = kDrvPageSize)
       : memory_type_(memory_type), used_count_(0U), peak_size_(0U), maximum_active_addr_(nullptr),
         device_id_(device_id), memory_size_(0), support_extend_memory_full_(false),
-        expandable_memory_allocator_(device_id) {}
+        expandable_memory_allocator_(device_id) {
+    (void)page_size;
+  }
 
   virtual ~ActiveMemoryAllocator() = default;
 
@@ -539,16 +557,17 @@ class SessionMemAllocator {
   static SessionMemAllocator &Instance();
 
   std::shared_ptr<T> GetMemAllocator(const uint64_t session_id, const uint32_t device_id,
-                                     const rtMemType_t memory_type = RT_MEMORY_HBM) {
+                                     const rtMemType_t memory_type = RT_MEMORY_HBM,
+                                     const size_t page_size = kDrvPageSize) {
     const std::lock_guard<std::mutex> lock(map_mutex_);
-    auto &find_mem_allocator = session_allocator_map_[session_id][device_id][memory_type];
+    auto &find_mem_allocator = session_allocator_map_[session_id][device_id][memory_type][page_size];
     if (find_mem_allocator == nullptr) {
-      find_mem_allocator = std::make_shared<T>(device_id, memory_type);
-      GELOGI("create session allocator, typeid: %s, session_id: %llu, device_id: %lu, memory_type: %u",
-             typeid(T).name(), session_id, device_id, memory_type);
+      find_mem_allocator = std::make_shared<T>(device_id, memory_type, page_size);
+      GELOGI("create session allocator, typeid: %s, session_id: %llu, device_id: %lu, memory_type: %u, page_size: %zu",
+             typeid(T).name(), session_id, device_id, memory_type, page_size);
     } else {
-      GELOGI("get session allocator, typeid: %s, session_id: %llu, device_id: %lu, memory_type: %u",
-             typeid(T).name(), session_id, device_id, memory_type);
+      GELOGI("get session allocator, typeid: %s, session_id: %llu, device_id: %lu, memory_type: %u, page_size: %zu",
+             typeid(T).name(), session_id, device_id, memory_type, page_size);
     }
     return find_mem_allocator;
   }
@@ -583,9 +602,9 @@ class SessionMemAllocator {
 
  private:
   std::mutex map_mutex_;
-  // session_id, device_id, memory_type
-  std::unordered_map<uint64_t, std::unordered_map<uint32_t, std::unordered_map<uint64_t, std::shared_ptr<T>>>>
-      session_allocator_map_;
+  // session_id, device_id, memory_type, page_size
+  std::unordered_map<uint64_t, std::unordered_map<uint32_t, std::unordered_map<uint64_t,
+      std::unordered_map<uint64_t, std::shared_ptr<T>>>>> session_allocator_map_;
 };
 }  // namespace ge
 
