@@ -21,70 +21,121 @@ namespace ge {
 namespace ascir {
 EXPORT_GENERATOR()
 
-REG_ASC_IR_START_NODE(Data).Attr<int64_t>("index");
-REG_ASC_IR_START_NODE(Scalar).Attr<std::string>("value");
-REG_ASC_IR_START_NODE(IndexExpr).Attr<int64_t>("expr");
+REG_ASC_IR(Data).Inputs({}).Output("y", "T")
+    .DataType("T", TensorType{DT_INT8, DT_UINT8, DT_INT16, DT_UINT16, DT_INT32, DT_UINT32, DT_INT64, DT_UINT64, DT_FLOAT16, DT_FLOAT})
+    .StartNode().Attr<int64_t>("index");
+REG_ASC_IR(Scalar).Inputs({}).Output("y", "T")
+    .DataType("T", TensorType{DT_INT8, DT_UINT8, DT_INT16, DT_UINT16, DT_INT32, DT_UINT32, DT_INT64, DT_UINT64, DT_FLOAT16, DT_FLOAT})
+    .StartNode().Attr<std::string>("value");
+REG_ASC_IR(IndexExpr).Inputs({}).Output("y", "T")
+    .DataType("T", TensorType{DT_INT8, DT_UINT8, DT_INT16, DT_UINT16, DT_INT32, DT_UINT32, DT_INT64, DT_UINT64, DT_FLOAT16, DT_FLOAT})
+    .StartNode().Attr<int64_t>("expr");
 
 // todo:codegen切换Constant到Scalar后，废弃Constant
-REG_ASC_IR_START_NODE(Constant).Attr<float>("value").Attr<ge::DataType>("dtype");
+REG_ASC_IR(Constant).Inputs({}).Output("y", "T")
+    .DataType("T", TensorType{DT_INT8, DT_UINT8, DT_INT16, DT_UINT16, DT_INT32, DT_UINT32, DT_INT64, DT_UINT64, DT_FLOAT16, DT_FLOAT})
+    .StartNode().Attr<float>("value").Attr<ge::DataType>("dtype");
 
-REG_ASC_IR_1IO(Output).Attr<int64_t>("index");
-REG_ASC_IR_1IO(Workspace).StartNode();
-REG_ASC_IR_1IO(Load).UseFirstInputDataType().UseFirstInputView().Attr<std::string>("offset");
-REG_ASC_IR_1IO(Broadcast).UseFirstInputDataType();
-REG_ASC_IR_1IO(Store).UseFirstInputDataType().UseFirstInputView().Attr<std::string>("offset");
-REG_ASC_IR_1IO(Nop).UseFirstInputDataType();
-REG_ASC_IR_1IO(Cast);
-REG_ASC_IR_1IO(Abs).UseFirstInputDataType().UseFirstInputView();
-REG_ASC_IR_1IO(Exp).UseFirstInputDataType().UseFirstInputView();
-REG_ASC_IR_1IO(Sqrt).UseFirstInputDataType().UseFirstInputView();
-REG_ASC_IR_1IO(Rsqrt).UseFirstInputDataType().UseFirstInputView();
-REG_ASC_IR_1IO(Reciprocal).UseFirstInputDataType().UseFirstInputView();
-REG_ASC_IR_1IO(Erf).UseFirstInputDataType().UseFirstInputView();
-REG_ASC_IR_1IO(Sign).UseFirstInputDataType().UseFirstInputView();
-REG_ASC_IR_1IO(Tanh).UseFirstInputDataType().UseFirstInputView();
-REG_ASC_IR_1IO(Isnan).UseFirstInputDataType().UseFirstInputView();
-REG_ASC_IR_1IO(Relu).UseFirstInputDataType().UseFirstInputView();
-REG_ASC_IR_1IO(Neg).UseFirstInputDataType().UseFirstInputView();
-REG_ASC_IR_1IO(LogicalNot).UseFirstInputDataType().UseFirstInputView();
+REG_ASC_IR(Output).Input("x", "T").Output("y", "T")
+    .DataType("T", TensorType{DT_INT8, DT_UINT8, DT_INT16, DT_UINT16, DT_INT32, DT_UINT32, DT_INT64, DT_UINT64, DT_FLOAT16, DT_FLOAT})
+    .Attr<int64_t>("index");
+REG_ASC_IR(Workspace).Input("x", "T").Output("y", "T")
+    .DataType("T", TensorType{DT_INT8, DT_UINT8, DT_INT16, DT_UINT16, DT_INT32, DT_UINT32, DT_INT64, DT_UINT64, DT_FLOAT16, DT_FLOAT}).StartNode();
 
-REG_ASC_IR_1IO(Max).UseFirstInputDataType();
-REG_ASC_IR_1IO(Sum).UseFirstInputDataType();
-REG_ASC_IR_1IO(Min).UseFirstInputDataType();
-REG_ASC_IR_1IO(Mean).UseFirstInputDataType();
-REG_ASC_IR_1IO(Prod).UseFirstInputDataType();
-REG_ASC_IR_1IO(Sigmoid).UseFirstInputDataType();
+REG_ASC_IR(Load).Input("x", "T").Output("y", "T")
+    .DataType("T", TensorType{DT_INT8, DT_UINT8, DT_INT16, DT_UINT16, DT_INT32, DT_UINT32, DT_FLOAT16, DT_FLOAT})
+    .Attr<std::string>("offset");
+REG_ASC_IR(Store).Input("x", "T").Output("y", "T")
+    .DataType("T", TensorType{DT_INT8, DT_UINT8, DT_INT16, DT_UINT16, DT_INT32, DT_UINT32, DT_FLOAT16, DT_FLOAT})
+    .Attr<std::string>("offset");
+REG_ASC_IR(Broadcast).Input("x", "T").Output("y", "T")
+    .DataType("T", TensorType{DT_UINT8, DT_INT16, DT_INT32, DT_INT64, DT_FLOAT16, DT_FLOAT});
+REG_ASC_IR(Nop).Input("x", "T").Output("y", "T")
+    .DataType("T", TensorType{DT_INT8, DT_UINT8, DT_INT16, DT_UINT16, DT_INT32, DT_UINT32, DT_INT64, DT_UINT64, DT_FLOAT16, DT_FLOAT});
 
-REG_ASC_IR_2I1O(Add).UseFirstInputDataType().UseFirstInputView();
-REG_ASC_IR_2I1O(Sub).UseFirstInputDataType().UseFirstInputView();
-REG_ASC_IR_2I1O(Div).UseFirstInputDataType().UseFirstInputView();
-REG_ASC_IR_2I1O(Mul).UseFirstInputDataType().UseFirstInputView();
-REG_ASC_IR_2I1O(Minimum).UseFirstInputDataType().UseFirstInputView();
-REG_ASC_IR_2I1O(Maximum).UseFirstInputDataType().UseFirstInputView();
-REG_ASC_IR_2I1O(TrueDiv).UseFirstInputDataType().UseFirstInputView();
-REG_ASC_IR_2I1O(LogicalOr).UseFirstInputDataType().UseFirstInputView();
-REG_ASC_IR_2I1O(LogicalAnd).UseFirstInputDataType().UseFirstInputView();
+REG_ASC_IR(Cast).Input("x", "T1").Output("y", "T2")
+    .DataType("T1", OrderedTensorTypeList{DT_FLOAT, DT_FLOAT, DT_FLOAT, DT_FLOAT, DT_FLOAT, DT_FLOAT16, DT_FLOAT16, DT_FLOAT16, DT_FLOAT16, DT_FLOAT16, DT_FLOAT16, DT_INT4, DT_UINT8, DT_INT8, DT_INT16, DT_INT16, DT_INT32, DT_INT32, DT_INT32, DT_INT32, DT_INT64, DT_INT64})
+    .DataType("T2", OrderedTensorTypeList{DT_FLOAT, DT_FLOAT16, DT_INT64, DT_INT32, DT_INT16, DT_FLOAT, DT_INT32, DT_INT16, DT_INT8, DT_UINT8, DT_INT4, DT_FLOAT16, DT_FLOAT16, DT_FLOAT16, DT_FLOAT16, DT_FLOAT, DT_FLOAT, DT_INT64, DT_INT16, DT_FLOAT16, DT_INT32, DT_FLOAT});
 
-REG_ASC_IR_2I1O(Ge).UseFirstInputView();
-REG_ASC_IR_2I1O(Eq).UseFirstInputView();
-REG_ASC_IR_2I1O(Ne).UseFirstInputView();
-REG_ASC_IR_2I1O(Gt).UseFirstInputView();
-REG_ASC_IR_2I1O(Le).UseFirstInputView();
+REG_ASC_IR(Abs).Input("x", "T").Output("y", "T")
+    .DataType("T", TensorType{DT_FLOAT16, DT_FLOAT});
+REG_ASC_IR(Exp).Input("x", "T").Output("y", "T")
+    .DataType("T", TensorType{DT_FLOAT16, DT_FLOAT});
+REG_ASC_IR(Sqrt).Input("x", "T").Output("y", "T")
+    .DataType("T", TensorType{DT_FLOAT16, DT_FLOAT});
+REG_ASC_IR(Rsqrt).Input("x", "T").Output("y", "T")
+    .DataType("T", TensorType{DT_FLOAT16, DT_FLOAT});
+REG_ASC_IR(Reciprocal).Input("x", "T").Output("y", "T")
+    .DataType("T", TensorType{DT_FLOAT16, DT_FLOAT});
+REG_ASC_IR(Erf).Input("x", "T").Output("y", "T")
+    .DataType("T", TensorType{DT_FLOAT16, DT_FLOAT});
+REG_ASC_IR(Sign).Input("x", "T").Output("y", "T")
+    .DataType("T", TensorType{DT_FLOAT16, DT_FLOAT});
+REG_ASC_IR(Tanh).Input("x", "T").Output("y", "T")
+    .DataType("T", TensorType{DT_FLOAT16, DT_FLOAT});
+REG_ASC_IR(Isnan).Input("x", "T").Output("y", "T")
+    .DataType("T", TensorType{DT_FLOAT16, DT_FLOAT});
+REG_ASC_IR(Relu).Input("x", "T").Output("y", "T")
+    .DataType("T", TensorType{DT_INT32, DT_FLOAT16, DT_FLOAT});
+REG_ASC_IR(Neg).Input("x", "T").Output("y", "T")
+    .DataType("T", TensorType{DT_INT16, DT_INT32, DT_FLOAT16, DT_FLOAT});
+REG_ASC_IR(LogicalNot).Input("x", "T").Output("y", "T")
+    .DataType("T", TensorType{DT_FLOAT16, DT_FLOAT});
+
+REG_ASC_IR(Max).Input("x", "T").Output("y", "T")
+    .DataType("T", TensorType{DT_FLOAT16, DT_FLOAT});
+REG_ASC_IR(Sum).Input("x", "T").Output("y", "T")
+    .DataType("T", TensorType{DT_FLOAT16, DT_FLOAT});
+REG_ASC_IR(Min).Input("x", "T").Output("y", "T")
+    .DataType("T", TensorType{DT_FLOAT16, DT_FLOAT});
+REG_ASC_IR(Mean).Input("x", "T").Output("y", "T")
+    .DataType("T", TensorType{DT_FLOAT16, DT_FLOAT});
+REG_ASC_IR(Prod).Input("x", "T").Output("y", "T")
+    .DataType("T", TensorType{DT_FLOAT});
+REG_ASC_IR(Sigmoid).Input("x", "T").Output("y", "T")
+    .DataType("T", TensorType{DT_FLOAT16, DT_FLOAT});
+
+REG_ASC_IR(Add).Input("x1", "T").Input("x2", "T").Output("y", "T")
+    .DataType("T", TensorType{DT_INT16, DT_INT32, DT_FLOAT16, DT_FLOAT});
+REG_ASC_IR(Sub).Input("x1", "T").Input("x2", "T").Output("y", "T")
+    .DataType("T", TensorType{DT_INT16, DT_INT32, DT_FLOAT16, DT_FLOAT});
+REG_ASC_IR(Div).Input("x1", "T").Input("x2", "T").Output("y", "T")
+    .DataType("T", TensorType{DT_FLOAT16, DT_FLOAT});
+REG_ASC_IR(Mul).Input("x1", "T").Input("x2", "T").Output("y", "T")
+    .DataType("T", TensorType{DT_INT16, DT_INT32, DT_FLOAT16, DT_FLOAT});
+REG_ASC_IR(Minimum).Input("x1", "T").Input("x2", "T").Output("y", "T")
+    .DataType("T", TensorType{DT_INT16, DT_INT32, DT_FLOAT16, DT_FLOAT});
+REG_ASC_IR(Maximum).Input("x1", "T").Input("x2", "T").Output("y", "T")
+    .DataType("T", TensorType{DT_INT16, DT_INT32, DT_FLOAT16, DT_FLOAT});
+REG_ASC_IR(TrueDiv).Input("x1", "T").Input("x2", "T").Output("y", "T")
+    .DataType("T", TensorType{DT_FLOAT16, DT_FLOAT});
+REG_ASC_IR(LogicalOr).Input("x1", "T").Input("x2", "T").Output("y", "T")
+    .DataType("T", TensorType{DT_INT16, DT_INT32, DT_FLOAT16, DT_FLOAT, DT_INT64});
+REG_ASC_IR(LogicalAnd).Input("x1", "T").Input("x2", "T").Output("y", "T")
+    .DataType("T", TensorType{DT_INT16, DT_INT32, DT_FLOAT16, DT_FLOAT, DT_INT64});
+
+REG_ASC_IR(Ge).Input("x1", "T").Input("x2", "T").Output("y", "T")
+    .DataType("T", TensorType{DT_FLOAT16, DT_FLOAT, DT_INT64});
+REG_ASC_IR(Eq).Input("x1", "T").Input("x2", "T").Output("y", "T")
+    .DataType("T", TensorType{DT_FLOAT16, DT_FLOAT, DT_INT64});
+REG_ASC_IR(Ne).Input("x1", "T").Input("x2", "T").Output("y", "T")
+    .DataType("T", TensorType{DT_FLOAT16, DT_FLOAT, DT_INT64});
+REG_ASC_IR(Gt).Input("x1", "T").Input("x2", "T").Output("y", "T")
+    .DataType("T", TensorType{DT_FLOAT16, DT_FLOAT, DT_INT64});
+REG_ASC_IR(Le).Input("x1", "T").Input("x2", "T").Output("y", "T")
+    .DataType("T", TensorType{DT_FLOAT16, DT_FLOAT, DT_INT64});
 
 REG_ASC_IR_1IO(Muls).UseFirstInputDataType().UseFirstInputView();
 
-REG_ASC_IR(Concat).DynamicInput("x").Outputs({"y"}).UseFirstInputDataType();
+REG_ASC_IR(Concat).DynamicInput("x", "T").Output("y", "T")
+    .DataType("T", TensorType{DT_INT8, DT_UINT8, DT_INT16, DT_UINT16, DT_INT32, DT_UINT32, DT_INT64, DT_UINT64, DT_FLOAT16, DT_FLOAT});
 
-REG_ASC_IR(Select)
-    .Inputs({"x1", "x2", "x3"})
-    .Outputs({"y"})
-    .UseSecondInputDataType();
-
-REG_ASC_IR(Where)
-    .Inputs({"x1", "x2", "x3"})
-    .Outputs({"y"})
-    .UseSecondInputDataType();
-REG_ASC_IR_1IO(ZerosLike).UseFirstInputDataType().UseFirstInputView();
+REG_ASC_IR(Select).Input("x1", "T").Input("x2", "T").Input("x3", "T").Output("y", "T")
+    .DataType("T", TensorType{DT_FLOAT16, DT_FLOAT, DT_INT16, DT_INT32, DT_INT64});
+REG_ASC_IR(Where).Input("x1", "T").Input("x2", "T").Input("x3", "T").Output("y", "T")
+    .DataType("T", TensorType{DT_FLOAT16, DT_FLOAT, DT_INT16, DT_INT32, DT_INT64});
+REG_ASC_IR(ZerosLike).Input("x", "T").Output("y", "T")
+    .DataType("T", TensorType{DT_INT8, DT_UINT8, DT_INT16, DT_UINT16, DT_INT32, DT_UINT32, DT_INT64, DT_UINT64, DT_FLOAT16, DT_FLOAT});
 
 // gtc 用的暂时保留
 REG_ASC_IR_2I1O(Dropout).UseFirstInputDataType();
