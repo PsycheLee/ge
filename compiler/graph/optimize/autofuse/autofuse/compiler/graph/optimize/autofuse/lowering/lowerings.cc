@@ -223,16 +223,18 @@ OpDescPtr BuildOpDescForKernelBox(loop::KernelBox &kernel_box, std::vector<const
   fuse_attrs->SetAscGraph(asc_graph->SharedGraph(), kernel_box.Type());
   fuse_attrs->SetOriginOutputBuffers({anchor});
   fuse_attrs->SetOriginNodes(kernel_box.GetAscendIrNodes());
-  const auto buffer_desc = loop::GetBufferDesc(anchor);
+  auto buffer_desc = loop::GetBufferDesc(anchor);
   GE_ASSERT_NOTNULL(buffer_desc);
   GE_ASSERT_GRAPH_SUCCESS(asc_desc->UpdateOutputDesc(0, *buffer_desc));
+  for (size_t i = 0U; i < origin_inputs.size(); ++i) {
+    buffer_desc = loop::GetBufferDesc(origin_inputs[i]);
+    GE_ASSERT_NOTNULL(buffer_desc);
+    GE_ASSERT_GRAPH_SUCCESS(asc_desc->UpdateInputDesc(i, *buffer_desc));
+  }
   const auto sym_attr = asc_desc->MutableOutputDesc(0)->GetOrCreateAttrsGroup<SymbolicDescAttr>();
   GE_ASSERT_NOTNULL(sym_attr);
   GE_ASSERT_GRAPH_SUCCESS(
       loop::GetBufferShape(anchor, sym_attr->symbolic_tensor.MutableOriginSymbolShape().MutableDims()));
-  ComputeGraphPtr origin_compute_graph = LoweringManager::GetFusedOriginComputeGraph(*fuse_attrs);
-  GE_ASSERT_NOTNULL(origin_compute_graph, "Failed to cut fused compute graph for kernel box %s",
-                    kernel_box.Name().c_str());
   return asc_desc;
 }
 
@@ -657,9 +659,6 @@ graphStatus LowerPointwise(const NodePtr &node,
   std::vector<loop::LoopVar> vars;
   if (dtypes.size() > 1U) {
     loop::Index broadcasted;
-    GE_WARN_ASSERT(  // todo: 添加类型提升支持，当前对输入类型不一致的场景不进行Lowering融合
-        std::all_of(dtypes.begin(), dtypes.end(), [&dtypes](ge::DataType dtype) { return dtype == dtypes[0]; }),
-        "Lowering dtype promote is not support now, fallback lowering node %s", node->GetName().c_str());
     GE_ASSERT_GRAPH_SUCCESS(Broadcast(indices, broadcasted));
     for (int32_t i = 0; i < static_cast<int32_t>(dtypes.size()); ++i) {
       vars.emplace_back(loop::Broadcast(loop::Load(node->GetInDataAnchor(i)), indices[i], broadcasted));
