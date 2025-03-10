@@ -43,7 +43,7 @@ const std::string kSocVersionAscend9109392 = "Ascend910_9392";
 const std::string kSocVersionAscend9109381 = "Ascend910_9381";
 const std::string kSocVersionAscend9109382 = "Ascend910_9382";
 const std::string kSocVersionAscend9109372 = "Ascend910_9372";
-const std::string kSocVersionAscend9109361 = "Ascend910_9361";
+const std::string kSocVersionAscend9109362 = "Ascend910_9362";
 
 const std::vector<std::string> kSocVersionMLR1 = {
   kSocVersionAscend910B1,
@@ -57,7 +57,7 @@ const std::vector<std::string> kSocVersionMLR1 = {
   kSocVersionAscend9109381,
   kSocVersionAscend9109382,
   kSocVersionAscend9109372,
-  kSocVersionAscend9109361
+  kSocVersionAscend9109362
 };
 
 const std::string kJsonFileAscend310P = "dvpp_ops_info_ascend310p.json";
