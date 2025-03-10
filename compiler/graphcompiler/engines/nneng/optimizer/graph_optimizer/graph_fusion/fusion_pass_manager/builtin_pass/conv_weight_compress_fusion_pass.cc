@@ -179,7 +179,7 @@ Status ConvWeightCompressFusionPass::Fusion(ge::ComputeGraph &graph, Mapping &ma
   // check all the node between conv and weight node can be fold
   if (!CheckWeightConstFoldNode(conv_node)) {
     FE_LOGD(
-        "There is some node between Node[%s, %s] and weight node"
+        "There is some node between Node[%s, %s] and weight node "
         "which can not be fold.",
         conv_name.c_str(), conv_node->GetType().c_str());
     return NOT_CHANGED;

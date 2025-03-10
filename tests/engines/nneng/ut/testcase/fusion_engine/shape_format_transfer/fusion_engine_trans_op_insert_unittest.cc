@@ -4402,6 +4402,21 @@ TEST_F(UTEST_FE_TRANSOP_INSERT, InsertTransDataNode) {
             fe::SUCCESS);
 }
 
+TEST_F(UTEST_FE_TRANSOP_INSERT, trans_node_instertion_test) {
+  TransInfoPtr trans_info_ptr;
+  uint32_t front_strategy_vector_index;
+  uint32_t end_strategy_vector_index;
+  std::vector<std::vector<uint32_t>> strategy_vector_combination;
+  FEOpsKernelInfoStorePtr fe_ops_store_ptr = make_shared<FEOpsKernelInfoStore>(fe::AI_CORE_NAME);
+  TransNodeInsertionPtr trans_node_instertion_ptr = make_shared<TransNodeInsertion>(fe_ops_store_ptr);
+  Status ret = trans_node_instertion_ptr->InsertCastGeneralCase(trans_info_ptr, front_strategy_vector_index,
+                                                                end_strategy_vector_index, strategy_vector_combination);
+  EXPECT_EQ(ret, fe::FAILED);
+  uint64_t global_strategy_id;
+  ret = trans_node_instertion_ptr->CombineAllStrategy(trans_info_ptr, global_strategy_id, strategy_vector_combination);
+  EXPECT_EQ(ret, fe::FAILED);
+}
+
 TEST_F(UTEST_FE_TRANSOP_INSERT, insert_trans_node_between_dump_op)
 {
   GeShape origin_shape({8, 20, 64, 64});
@@ -4935,4 +4950,23 @@ TEST_F(UTEST_FE_TRANSOP_INSERT, trans_hwcn_to_c1hwc0)
   Status status = trans_op_insert.InsertTransNodes(*(graph.get()), dst_node);
   ASSERT_EQ(fe::SUCCESS, status);
   EXPECT_EQ(graph->GetAllNodesSize(), 4);
+}
+
+TEST_F(UTEST_FE_TRANSOP_INSERT, merge_one_node_test_1)
+{
+  ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test_graph_input");
+  ComputeGraphPtr graph_check =  std::make_shared<ComputeGraph>("test_graph_check");
+  OpDescPtr src_op = std::make_shared<OpDesc>("A", "A");
+  GeTensorDesc src_tensor_desc(GeShape({100,200}), ge::FORMAT_HWCN, ge::DT_FLOAT16);
+  src_tensor_desc.SetOriginShape(GeShape({100,200}));
+  src_tensor_desc.SetOriginFormat(ge::FORMAT_HWCN);
+  src_op->AddInputDesc(src_tensor_desc);
+  src_op->AddOutputDesc(src_tensor_desc);
+  auto src_node = graph->AddNode(src_op);
+  ge::AttrUtils::SetInt(src_op, FE_IMPLY_TYPE, 6);
+
+  uint32_t current_in_anchor_index;
+  std::stack<uint32_t> in_anchor_index_stack;
+  TransNodeMerging trans_op_merger;
+  trans_op_merger.MergeOneNode(*(graph.get()), src_node, current_in_anchor_index, in_anchor_index_stack);
 }

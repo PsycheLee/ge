@@ -308,7 +308,7 @@ Status RuntimeOpsTaskBuilder::GetSwitchInputDataAddr(const ge::NodePtr &node, ui
     return FAILED;
   }
   auto anchor = node->GetAllInDataAnchors().at(0);
-  FFTS_LOGD("GetSwitchInputDataAddr gggg anchor = %x", anchor);
+  FFTS_LOGD("GetSwitchInputDataAddr anchor = %x", anchor);
   if (anchor == nullptr) {
     FFTS_LOGD("labelswitch inputdataanchor anchor is null");
     return FAILED;

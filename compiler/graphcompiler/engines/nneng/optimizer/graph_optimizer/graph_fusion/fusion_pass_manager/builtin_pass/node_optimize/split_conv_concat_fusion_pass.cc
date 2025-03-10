@@ -229,10 +229,10 @@ Status SplitConvConcatFusionPass::DoFusion(ge::ComputeGraph &graph, ge::NodePtr 
     (void)ge::AttrUtils::SetInt(strided_write_node->GetOpDesc(), STRIDE_ATTR_STRIDE, concat_out_dims[1]);
   }
   // 3. set the attribute of Split
-  FE_LOGD("Node[%s]: set the atrribute of Split.", split_node->GetName().c_str());
+  FE_LOGD("Node[%s]: set the attribute of Split.", split_node->GetName().c_str());
   SetGeAttrForSplit(split_node->GetOpDesc(), 1);
   // set the attribute of Concat
-  FE_LOGD("Node[%s]: set the atrribute of Concat.", concat->GetName().c_str());
+  FE_LOGD("Node[%s]: set the attribute of Concat.", concat->GetName().c_str());
   SetGeAttrForConcat(concat->GetOpDesc(), 1);
 
   FE_LOGD("Define SplitConvConcatFusionPass fusion end");

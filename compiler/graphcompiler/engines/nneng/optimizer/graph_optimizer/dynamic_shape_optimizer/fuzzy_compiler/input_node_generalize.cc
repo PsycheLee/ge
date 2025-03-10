@@ -303,7 +303,7 @@ Status InputNodeGeneralize::UpdateSubGraphInputToRootGraph(const std::unordered_
     FE_LOGD("[GraphOpt][Prepare][UpdateSubGraphInputToRootGraph] Begin to update subgraph[%s] node[%s].",
             sub_graph->GetName().c_str(), sub_graph_input_node->GetName().c_str());
     if (GetParentNodeBySubGraphNode(sub_graph_input_node, parent_node) != SUCCESS) {
-      FE_LOGW("[GraphOpt][Prepare][UpdateSubGraphInputToRootGraph] Subgraph[%s], Node[%s]: fail to get parent_td.",
+      FE_LOGW("[GraphOpt][Prepare][UpdateSubGraphInputToRootGraph] Subgraph[%s], Node[%s]: fail to get parent_node.",
               sub_graph->GetName().c_str(), sub_graph_input_node->GetName().c_str());
       return FAILED;
     }

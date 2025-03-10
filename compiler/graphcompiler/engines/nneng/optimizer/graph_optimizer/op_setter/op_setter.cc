@@ -316,7 +316,7 @@ void OpSetter::SetQuantDumpableAttr(const ge::ComputeGraph& graph) {
       continue;
     }
     (void)ge::AttrUtils::SetBool(node->GetOpDesc(), kAttrDumpAble, true);
-    FE_LOGD("Set dump able flag for node[%s, %s].", node->GetNamePtr(), node->GetTypePtr());
+    FE_LOGD("Set dumpable flag for node[%s, %s].", node->GetNamePtr(), node->GetTypePtr());
   }
 }
 

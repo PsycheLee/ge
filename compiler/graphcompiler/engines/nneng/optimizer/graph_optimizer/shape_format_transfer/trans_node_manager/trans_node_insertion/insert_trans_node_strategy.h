@@ -194,7 +194,7 @@ inline Status CheckFzNCHWTrans(const TransInfoPtr &trans_info_ptr) {
   }
 
   if (trans_info_ptr->src_out_data_type != ge::DT_FLOAT16 && trans_info_ptr->src_out_data_type != ge::DT_FLOAT) {
-    FE_LOGD("Dtype %s shoud be fp16/fp32.", DTypeToStr(trans_info_ptr->src_out_data_type).c_str());
+    FE_LOGD("Dtype %s should be fp16/fp32.", DTypeToStr(trans_info_ptr->src_out_data_type).c_str());
     return FAILED;
   }
 

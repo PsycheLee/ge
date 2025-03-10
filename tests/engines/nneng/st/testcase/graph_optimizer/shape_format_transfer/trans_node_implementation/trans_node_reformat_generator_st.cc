@@ -187,3 +187,18 @@ TEST_F(TRANS_NODE_REFORMAT_GENERATOR_STEST, InsertTransDataNode)
   std::vector<std::pair<int64_t, int64_t>> nd_value = {{1, 1}, {2, 2}, {3, 5}, {6, 8}, {1, 7}, {32, 32}};
   EXPECT_EQ(RangeTransferAccordingToFormat ::GetFzWinoRangeByAxisValue(new_range, impl_type, range_value, nd_value), fe::SUCCESS);
 }
+
+TEST_F(TRANS_NODE_REFORMAT_GENERATOR_STEST, trans_node_instertion_test) {
+  TransInfoPtr trans_info_ptr;
+  uint32_t front_strategy_vector_index;
+  uint32_t end_strategy_vector_index;
+  std::vector<std::vector<uint32_t>> strategy_vector_combination;
+  FEOpsKernelInfoStorePtr fe_ops_store_ptr = make_shared<FEOpsKernelInfoStore>(fe::AI_CORE_NAME);
+  TransNodeInsertionPtr trans_node_instertion_ptr = make_shared<TransNodeInsertion>(fe_ops_store_ptr);
+  Status ret = trans_node_instertion_ptr->InsertCastGeneralCase(trans_info_ptr, front_strategy_vector_index,
+                                                                end_strategy_vector_index, strategy_vector_combination);
+  EXPECT_EQ(ret, fe::FAILED);
+  uint64_t global_strategy_id;
+  ret = trans_node_instertion_ptr->CombineAllStrategy(trans_info_ptr, global_strategy_id, strategy_vector_combination);
+  EXPECT_EQ(ret, fe::FAILED);
+}

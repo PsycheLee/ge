@@ -863,10 +863,10 @@ Status HeavyFormatPropagation::PropagateBackwards(const NodeInfoPtr &node_info, 
   ge::OpDescPtr op_desc_ptr = node_info->current_node->GetOpDesc();
   FE_CHECK_NOTNULL(op_desc_ptr);
   if (IsWeightOrData(op_desc_ptr) && !HasHeavyOpAttr(op_desc_ptr)) {
-    FE_LOGD("Weight %s Does not need to traverse back wards.", op_desc_ptr->GetName().c_str());
+    FE_LOGD("Weight %s Does not need to traverse backwards.", op_desc_ptr->GetName().c_str());
     return SUCCESS;
   }
-  FE_LOGD("Propagate back wards from %s by format index %d.", node_info->current_node->GetName().c_str(), format_index);
+  FE_LOGD("Propagate backwards from %s by format index %d.", node_info->current_node->GetName().c_str(), format_index);
   TensorInfoPtr tensor_info_ptr;
   FE_MAKE_SHARED(tensor_info_ptr = std::make_shared<FormatAndDataTypeInfo>(
                      node_info->current_node, op_desc_ptr, 0, format_index, true, false, format_selection_type,

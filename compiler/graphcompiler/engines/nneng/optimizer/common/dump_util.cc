@@ -124,7 +124,7 @@ void DumpL1Attr(const ge::Node *node) {
     }
   }
 
-  FE_LOGD("Dump L1 Op  info[%s, %s], input size [%zu], type [%s], output size [%zu], type [%s].",
+  FE_LOGD("Dump L1 Op info[%s, %s], input size [%zu], type [%s], output size [%zu], type [%s].",
           op_desc->GetName().c_str(), op_desc->GetType().c_str(), in_memery_type_vec.size(), in_mem_type_str.c_str(),
           out_memery_type_vec.size(), out_mem_type_str.c_str());
 

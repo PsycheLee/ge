@@ -57,7 +57,7 @@ protected:
     OpsKernelManager::Instance(AI_CORE_NAME).sub_ops_store_map_[EN_IMPL_HW_TBE] = subOpInfoStorePtr;
   }
   void TearDown() {}
-  void InitGraph(ComputeGraphPtr &graph, bool with_relu) {
+  void InitGraph(ComputeGraphPtr &graph, bool with_relu, bool asigned_c=false) {
     OpDescPtr data = std::make_shared<OpDesc>("split", RELU);
     OpDescPtr split = std::make_shared<OpDesc>("split", SPLITD);
     OpDescPtr conv1 = std::make_shared<OpDesc>("conv1", CONV2D);
@@ -65,11 +65,14 @@ protected:
     OpDescPtr concat = std::make_shared<OpDesc>("concat", CONCATD);
     (void)ge::AttrUtils::SetInt(split, SPLIT_DIM, 1);
     (void)ge::AttrUtils::SetInt(concat, CONCAT_DIM, 1);
-
-    // add descriptor
     ge::GeShape shape1({1, 32, 14, 14});
     ge::GeShape shape2({1, 32, 14, 14});
     ge::GeShape shape3({1, 64, 14, 14});
+    if (asigned_c) {
+      shape1 = ge::GeShape({1, 5, 14, 14});
+      shape2 = ge::GeShape({1, 5, 14, 14});
+      shape3 = ge::GeShape({1, 9, 14, 14});
+    }
     GeTensorDesc out_desc1(shape1, ge::FORMAT_NCHW, ge::DT_FLOAT16);
     out_desc1.SetOriginFormat(ge::FORMAT_NCHW);
     out_desc1.SetOriginDataType(ge::DT_FLOAT16);
@@ -652,6 +655,15 @@ TEST_F(STEST_split_conv_concat_fusion_pass, con2d_no_quant_success) {
   Status status = PassManager::Run(*graph, passes);
   DumpGraph(graph, GRAPH_NAME);
   CheckGraph(graph);
+}
+
+TEST_F(STEST_split_conv_concat_fusion_pass, converage_1) {
+  ComputeGraphPtr graph = std::make_shared<ComputeGraph>(GRAPH_NAME);
+  InitGraph(graph, false, true);
+  DumpGraph(graph, GRAPH_NAME);
+  SplitConvConcatFusionPass pass;
+  vector<GraphPass *> passes = {&pass};
+  Status status = PassManager::Run(*graph, passes);
 }
 
 TEST_F(STEST_split_conv_concat_fusion_pass, con2d_dequant_success) {

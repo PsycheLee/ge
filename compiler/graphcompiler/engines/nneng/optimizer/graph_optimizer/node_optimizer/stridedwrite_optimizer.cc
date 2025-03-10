@@ -178,7 +178,7 @@ Status StridedWriteOptimizer::FeedToOpStructInfo(ge::OpDescPtr& op_desc, const s
   std::vector<int64_t> output_i(out_size, 0);
   concat_outputs_shape[idx] = concat_out_shape;
   int64_t output_offset_buff = -1;
-  FE_LOGD("Concat input_node[%s] output size is [%zu].", op_desc->GetName().c_str(), out_size);
+  FE_LOGD("Concat output_node[%s] offset size is [%zu].", op_desc->GetName().c_str(), out_size);
 
   CalSliceOffset(output_shape, tensor_desc->GetDataType(), output_offset_buff, concat_dim);
   if (output_offset_buff == -1) {

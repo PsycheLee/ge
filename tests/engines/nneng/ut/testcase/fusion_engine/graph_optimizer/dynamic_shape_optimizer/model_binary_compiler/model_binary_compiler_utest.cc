@@ -77,7 +77,7 @@ protected:
 
   }
 
-  static void CreateOmSubGraph(ComputeGraphPtr &sub_graph, ge::NodePtr &return_node) {
+  static void CreateOmSubGraph(ComputeGraphPtr &sub_graph, ge::NodePtr &return_node, bool flag) {
     std::string graph_name = sub_graph->GetName();
     OpDescPtr op1 = std::make_shared<OpDesc>("op1_" + graph_name, "op1");
     OpDescPtr op2 = std::make_shared<OpDesc>("op2_" + graph_name, "op2");
@@ -122,8 +122,13 @@ protected:
     std::vector<std::string> variable_attr = {"attr1", "attr2"};
     (void)ge::AttrUtils::SetListStr(op2, "variable_attr", variable_attr);
     (void)ge::AttrUtils::SetBool(const_op, "_binary_attr_required", true);
-    (void)ge::AttrUtils::SetInt(data0, ge::ATTR_NAME_PARENT_NODE_INDEX, 0);
-    (void)ge::AttrUtils::SetInt(data1, ge::ATTR_NAME_PARENT_NODE_INDEX, 1);
+    if (flag) {
+      (void)ge::AttrUtils::SetInt(data0, ge::ATTR_NAME_PARENT_NODE_INDEX, 0);
+      (void)ge::AttrUtils::SetInt(data1, ge::ATTR_NAME_PARENT_NODE_INDEX, 1);
+    } else {
+      (void)ge::AttrUtils::SetInt(data0, ge::ATTR_NAME_PARENT_NODE_INDEX, -1);
+      (void)ge::AttrUtils::SetInt(data1, ge::ATTR_NAME_PARENT_NODE_INDEX, -1);
+    }
     (void)ge::AttrUtils::SetBool(op3, "transpose_x1", false);
     (void)ge::AttrUtils::SetBool(op3, "transpose_x2", false);
     (void)ge::AttrUtils::SetInt(op3, "offset_x", 0);
@@ -151,9 +156,14 @@ protected:
     GraphUtils::AddEdge(return_node->GetOutDataAnchor(1), net_output_node->GetInDataAnchor(1));
 
     const auto in_tensor_desc0 = net_output_op->MutableInputDesc(0);
-    (void)ge::AttrUtils::SetInt(in_tensor_desc0, ge::ATTR_NAME_PARENT_NODE_INDEX, 0);
     const auto in_tensor_desc1 = net_output_op->MutableInputDesc(1);
-    (void)ge::AttrUtils::SetInt(in_tensor_desc1, ge::ATTR_NAME_PARENT_NODE_INDEX, 1);
+    if (flag) {
+      (void)ge::AttrUtils::SetInt(in_tensor_desc0, ge::ATTR_NAME_PARENT_NODE_INDEX, 0);
+      (void)ge::AttrUtils::SetInt(in_tensor_desc1, ge::ATTR_NAME_PARENT_NODE_INDEX, 1);
+    } else {
+      (void)ge::AttrUtils::SetInt(in_tensor_desc0, ge::ATTR_NAME_PARENT_NODE_INDEX, -1);
+      (void)ge::AttrUtils::SetInt(in_tensor_desc1, ge::ATTR_NAME_PARENT_NODE_INDEX, -1);
+    }
 
     std::vector<std::string> kernel_prefix_list = {"_mix_aic", "_mix_aiv"};
     (void)ge::AttrUtils::SetListStr(op3, kKernelNamesPrefix, kernel_prefix_list);
@@ -205,13 +215,13 @@ protected:
     slice_info_ptr->output_tensor_indexes = {0,1};
   }
 
-  static void CreateWholeGraph(ComputeGraphPtr &root_graph, ComputeGraphPtr &om_graph, ComputeGraphPtr &om_sub_graph) {
+  static void CreateWholeGraph(ComputeGraphPtr &root_graph, ComputeGraphPtr &om_graph, ComputeGraphPtr &om_sub_graph, bool flag) {
     ge::NodePtr root_func_node;
-    CreateOmSubGraph(root_graph, root_func_node);
+    CreateOmSubGraph(root_graph, root_func_node, flag);
     ge::NodePtr om_func_node;
-    CreateOmSubGraph(om_graph, om_func_node);
+    CreateOmSubGraph(om_graph, om_func_node, flag);
     ge::NodePtr om_sub_func_node;
-    CreateOmSubGraph(om_sub_graph, om_sub_func_node);
+    CreateOmSubGraph(om_sub_graph, om_sub_func_node, flag);
 
     auto op_desc = om_func_node->GetOpDesc();
     ge::OpDescUtilsEx::SetType(op_desc, "PartitionedCall");
@@ -281,7 +291,7 @@ TEST_F(UTEST_fusion_engine_model_binary_compiler, update_node_info_in_omSubGraph
   ComputeGraphPtr root_graph = std::make_shared<ComputeGraph>("root_graph");
   ComputeGraphPtr om_graph = std::make_shared<ComputeGraph>("om_graph");
   ComputeGraphPtr om_sub_graph = std::make_shared<ComputeGraph>("om_sub_graph");
-  CreateWholeGraph(root_graph, om_graph, om_sub_graph);
+  CreateWholeGraph(root_graph, om_graph, om_sub_graph, true);
 
   ModelBinaryCompilerPtr model_binary_compiler_ptr = std::make_shared<ModelBinaryCompiler>();
   Status ret = model_binary_compiler_ptr->UpdateNodeInfoInOmSubGraph(*(om_graph.get()), GetOpKernelBinByKernelName);
@@ -372,4 +382,25 @@ TEST_F(UTEST_fusion_engine_model_binary_compiler, update_node_info_in_omSubGraph
       EXPECT_EQ(res, true);
     }
   }
+}
+
+TEST_F(UTEST_fusion_engine_model_binary_compiler, update_axis_and_tensor_index) {
+  ModelBinaryCompilerPtr model_binary_compiler_ptr = std::make_shared<ModelBinaryCompiler>();
+  std::set<uint32_t> index;
+  std::vector<uint32_t> tensor_indexes = {1, 2};
+  std::vector<uint32_t> axis = {1};
+  std::vector<uint32_t> new_tensor_indexes;
+  std::vector<uint32_t> new_axis;
+  Status ret = model_binary_compiler_ptr->UpdateAxisAndTensorIndex(index, tensor_indexes, axis, new_tensor_indexes, new_axis);
+  EXPECT_EQ(ret, fe::FAILED);
+}
+
+TEST_F(UTEST_fusion_engine_model_binary_compiler, update_node_info_in_omSubGraph_fail) {
+  ComputeGraphPtr root_graph = std::make_shared<ComputeGraph>("root_graph");
+  ComputeGraphPtr om_graph = std::make_shared<ComputeGraph>("om_graph");
+  ComputeGraphPtr om_sub_graph = std::make_shared<ComputeGraph>("om_sub_graph");
+  CreateWholeGraph(root_graph, om_graph, om_sub_graph, false);
+  ModelBinaryCompilerPtr model_binary_compiler_ptr = std::make_shared<ModelBinaryCompiler>();
+  Status ret = model_binary_compiler_ptr->UpdateNodeInfoInOmSubGraph(*(om_graph.get()), GetOpKernelBinByKernelName);
+  EXPECT_EQ(ret, fe::FAILED);
 }

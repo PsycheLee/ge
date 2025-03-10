@@ -7,11 +7,12 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#define protected public
-#include "graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/concat_tile_fusion_pass.h"
 #include <gtest/gtest.h>
 #include <nlohmann/json.hpp>
 
+#define private public
+#define protected public
+#include "graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/concat_tile_fusion_pass.h"
 #include "common/fe_utils.h"
 #include "pass_manager.h"
 #include "common/util/op_info_util.h"
@@ -21,6 +22,7 @@
 #include "graph/utils/tensor_utils.h"
 
 #undef protected
+#undef private
 
 using namespace std;
 using namespace ge;
@@ -655,12 +657,13 @@ protected:
 //     ge::GraphUtils::AddEdge(concat1_node->GetOutDataAnchor(0), end_node->GetInDataAnchor(0));
 //   }
   
-  void InitGraph6(ComputeGraphPtr &graph) {
+  void InitGraph6(ComputeGraphPtr &graph, bool flag=false) {
     OpDescPtr tile1 = std::make_shared<OpDesc>("tile0", TILED);
     OpDescPtr tile2 = std::make_shared<OpDesc>("tile1", TILED);
     OpDescPtr tile3 = std::make_shared<OpDesc>("tile2", TILE);
     OpDescPtr concat = std::make_shared<OpDesc>("concat", CONCATV2);
     OpDescPtr end = std::make_shared<OpDesc>("end", "End");
+    OpDescPtr end1 = std::make_shared<OpDesc>("end1", "End");
     ge::AttrUtils::SetListInt(tile1, "multiples", vector<int64_t>{128, 1, 1, 4});
     ge::AttrUtils::SetListInt(tile2, "multiples", vector<int64_t>{128, 1, 1 ,4});
     ge::AttrUtils::SetListInt(tile3, "multiples", vector<int64_t>{128, 1, 1, 4});
@@ -699,6 +702,7 @@ protected:
     out_desc2.SetOriginShape(shape2);
     concat->AddOutputDesc(out_desc2);
     end->AddInputDesc(out_desc2);
+    end1->AddInputDesc(out_desc2);
 
     ge::GeShape shape3({1});
     GeTensorDesc out_desc3(shape2, ge::FORMAT_ND, ge::DT_INT32);
@@ -717,6 +721,7 @@ protected:
     
     
     NodePtr end_node = graph->AddNode(end);
+    NodePtr end_node1 = graph->AddNode(end1);
 
     ge::GraphUtils::AddEdge(data1_node->GetOutDataAnchor(0), tile1_node->GetInDataAnchor(0));
     ge::GraphUtils::AddEdge(data2_node->GetOutDataAnchor(0), tile2_node->GetInDataAnchor(0));
@@ -725,6 +730,9 @@ protected:
     ge::GraphUtils::AddEdge(tile1_node->GetOutDataAnchor(0), concat_node->GetInDataAnchor(0));
     ge::GraphUtils::AddEdge(tile2_node->GetOutDataAnchor(0), concat_node->GetInDataAnchor(1));
     ge::GraphUtils::AddEdge(tile3_node->GetOutDataAnchor(0), concat_node->GetInDataAnchor(2));
+    if (flag) {
+      ge::GraphUtils::AddEdge(tile3_node->GetOutDataAnchor(0), end_node1->GetInDataAnchor(0));
+    }
     ge::GraphUtils::AddEdge(const_op->GetOutDataAnchor(0), concat_node->GetInDataAnchor(3));
     ge::GraphUtils::AddEdge(concat_node->GetOutDataAnchor(0), end_node->GetInDataAnchor(0));
   }
@@ -843,4 +851,15 @@ TEST_F(fusion_concat_tile_fusion_cast_ut, concat_tile_Failed01) {
   DumpGraph(graph, "test");
 }
 
+TEST_F(fusion_concat_tile_fusion_cast_ut, concat_tile_Failed02) {
+  ComputeGraphPtr graph = std::make_shared<ComputeGraph>(GRAPH_NAME);
+  InitGraph6(graph, true);
+  ConcatTileFusionPass pass;
+  ge::NodePtr concat_node = graph->FindNode("concat");
+  ge::NodePtr tile_node = graph->FindNode("tile2");
+  vector<ge::NodePtr> input_nodes;
+  input_nodes.emplace_back(tile_node);
+  Status status = pass.RemoveConcatEdges(concat_node, input_nodes);
+  EXPECT_EQ(status, fe::FAILED);
+}
 }

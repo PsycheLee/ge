@@ -684,7 +684,7 @@ Status OpCompilerFormatTune::UpdateTuneFormatByNodeAttr(ge::ComputeGraph &graph)
   // copy original graph
   auto nodes = graph.GetDirectNode();
   if (nodes.empty()) {
-    FE_LOGW("[SubGraphOpt][FormatTune][GetNodes] Fail tp get nodes in graph[%s].", graph.GetName().c_str());
+    FE_LOGW("[SubGraphOpt][FormatTune][GetNodes] Fail to get nodes in graph[%s].", graph.GetName().c_str());
     return FAILED;
   }
   GE_CHECK_NOTNULL(nodes.at(0));

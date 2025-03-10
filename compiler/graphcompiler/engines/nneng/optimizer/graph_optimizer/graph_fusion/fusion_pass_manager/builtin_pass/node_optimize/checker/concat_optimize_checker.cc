@@ -95,7 +95,7 @@ bool ConcatOptimizeChecker::IsDimCAligned(const ge::NodePtr &node_ptr) const {
     // 3. check the dim_c
     auto quant_data_type = tensor_desc.GetOriginDataType();
     if (!IsDimCOfInputAligned(tensor_desc, dim_c, quant_data_type)) {
-      FE_LOGD("Node[%s]: the dim C of the input [%zu] is not aliged, check failed.", node_name.c_str(), i);
+      FE_LOGD("Node[%s]: the dim C of the input [%zu] is not aligned, check failed.", node_name.c_str(), i);
       return false;
     }
   }
@@ -140,7 +140,7 @@ bool ConcatOptimizeChecker::IsDimCAlignedWithQuant(const ge::NodePtr &node_ptr) 
     }
 
     if (!IsDimCOfInputAligned(tensor_desc, dim_c, quant_data_type)) {
-      FE_LOGD("Node[%s]: the dim C of the input [%zu] is not aliged, check failed.", node_name.c_str(), i);
+      FE_LOGD("Node[%s]: the dim C of the input [%zu] is not aligned, check failed.", node_name.c_str(), i);
       return false;
     }
   }

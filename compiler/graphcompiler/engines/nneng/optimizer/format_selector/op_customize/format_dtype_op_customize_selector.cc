@@ -165,7 +165,7 @@ Status FormatDtypeOpCustomizeSelector::GetSupportFormatSubFormat(const OpKernelI
   string unique_name = input_or_output_info_ptr->GetUniqueName();
   if (GetFormatFromOpDescByKey(op_desc, unique_name, format_res) != SUCCESS) {
     REPORT_FE_ERROR(
-        "[GraphOpt][Setcheck][GetSptFmt][op %s,type %s]: fail to g from op_desc for the input_or_output [%s].",
+        "[GraphOpt][Setcheck][GetSptFmt][op %s,type %s] get format from op_desc for the input_or_output [%s] failed.",
         op_name.c_str(), op_type.c_str(), unique_name.c_str());
     return FAILED;
   }

@@ -87,7 +87,7 @@ Status SplitConvFusionPass::DoFusion(ge::ComputeGraph &graph, ge::NodePtr &split
   }
 
   // 3. set the attribute of Split
-  FE_LOGD("Node[%s]: set the atrribute of Split.", split_node->GetName().c_str());
+  FE_LOGD("Node[%s]: set the attribute of Split.", split_node->GetName().c_str());
   SetGeAttrForSplit(split_node->GetOpDesc(), 1);
 
   FE_LOGI("Define SplitConvFusionPass fusion end");

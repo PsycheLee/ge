@@ -212,7 +212,7 @@ Status TaskBuilderAdapter::InitWorkspace() {
       Status status = CheckOffsetAndSize(workspace_offset, static_cast<uint64_t>(workspace_size), data_mem_size);
       if (status != SUCCESS) {
         REPORT_FE_ERROR(
-            "[GenTask][InitWorkSpace][%s, type %s]: Check offset and size of workspace index: %zu) failed!",
+            "[GenTask][InitWorkSpace][%s, type %s]: Check offset and size of workspace index: %zu failed!",
             op_desc_->GetName().c_str(), op_desc_->GetType().c_str(), i);
         return status;
       }

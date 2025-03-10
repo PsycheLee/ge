@@ -66,7 +66,7 @@ Status OpAxisUpdateDesc::UpdateAxis(ge::ComputeGraph &graph) {
 
 Status OpAxisUpdateDesc::SetAxisAttributeValue(ge::OpDesc &op_desc, ge::Format &origin_format,
                                                ge::Format &current_format, ge::GeShape &origin_shape) {
-  FE_LOGD("Reduce op [%s] origin format is [%d], current format is [%d],", op_desc.GetName().c_str(), origin_format,
+  FE_LOGD("Reduce op [%s] origin format is [%d], current format is [%d].", op_desc.GetName().c_str(), origin_format,
           current_format);
 
   // 1. get the new_axis_index_vec

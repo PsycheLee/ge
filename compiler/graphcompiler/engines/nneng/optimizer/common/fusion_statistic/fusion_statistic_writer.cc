@@ -60,7 +60,7 @@ void FusionStatisticWriter::WriteAllFusionInfoToJsonFile() {
   }
   std::ofstream file(temp_file_path);
   if (!file.is_open()) {
-    FE_LOGW("Fail to open this file[%s], errmsg[%s], errno[%sd].", temp_file_path.c_str(), strerror(errno), errno);
+    FE_LOGW("Fail to open this file[%s], errmsg[%s], errno[%d].", temp_file_path.c_str(), strerror(errno), errno);
     return;
   }
   file << all_fusion_info_json_data.dump(kJsonDumpIndex);

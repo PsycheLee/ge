@@ -76,13 +76,13 @@ Status NodeOptimizePassBase::InsertNode(const ge::OutDataAnchorPtr &src, const g
     return FAILED;
   }
   if (ge::GraphUtils::AddEdge(src, new_node->GetInDataAnchor(0)) != SUCCESS) {
-    REPORT_FE_ERROR("[GraphOpt][NdOpti][InsNd] Add edge between node %s. and node %s failed.",
+    REPORT_FE_ERROR("[GraphOpt][NdOpti][InsNd] Add edge between node %s and node %s failed.",
                     src_node->GetName().c_str(), new_node->GetName().c_str());
     return FAILED;
   }
 
   if (ge::GraphUtils::AddEdge(new_node->GetOutDataAnchor(0), dst) != SUCCESS) {
-    REPORT_FE_ERROR("[GraphOpt][NdOpti][InsNd] Add edge between node %s. and node %s failed.",
+    REPORT_FE_ERROR("[GraphOpt][NdOpti][InsNd] Add edge between node %s and node %s failed.",
                     new_node->GetName().c_str(), dst_node->GetName().c_str());
     return FAILED;
   }

@@ -48,7 +48,7 @@ std::string GetRealPath(const std::string &path) {
     return "";
   }
   if (path.size() >= PATH_MAX) {
-    FE_LOGI("file path %s is too long! ", path.c_str());
+    FE_LOGI("file path %s is too long!", path.c_str());
     return "";
   }
 

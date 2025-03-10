@@ -83,7 +83,7 @@ Status FFTSPlusOpsKernelBuilder::Initialize(const std::map<std::string, std::str
   (void)options;
   FFTS_LOGI("Begin to init FFTSPlusOpsKernelBuilder.");
   if (GetPlatformFFTSMode() != FFTSMode::FFTS_MODE_FFTS_PLUS) {
-    FFTS_LOGW("FFTSPlusOpsKernelBuilder ffts_plus flag is 0");
+    FFTS_LOGW("FFTSPlusOpsKernelBuilder ffts_plus flag is 0.");
     return SUCCESS;
   }
   if (init_flag_) {
@@ -221,7 +221,7 @@ Status FFTSPlusOpsKernelBuilder::InitLibPath() {
 
     lib_path_ = lib_path_.substr(0, pos + 1);
   }
-  FFTS_LOGD("The real path of lib is: %s", lib_path_.c_str());
+  FFTS_LOGD("The real path of lib is: %s.", lib_path_.c_str());
   return SUCCESS;
 }
 
@@ -387,7 +387,7 @@ Status FFTSPlusOpsKernelBuilder::RemoveFromPreList(const uint32_t ctx_id, const 
 
   Status ret = GetIndexByCtxId(next_ctx_id, path_index, ctx_index_map);
   if (ret != SUCCESS) {
-    FFTS_LOGD("Context id %u can not find in context_vector_path, try to remove prelist in cmo_id_map", next_ctx_id);
+    FFTS_LOGD("Context id %u can not find in context_vector_path, try to remove prelist in cmo_id_map.", next_ctx_id);
     auto cmo_prelist_iter = timeCtx.cmo_id_map_.find(next_ctx_id);
     if (cmo_prelist_iter != timeCtx.cmo_id_map_.end()) {
       auto iter = std::find(cmo_prelist_iter->second.begin(), cmo_prelist_iter->second.end(), ctx_id);
@@ -776,7 +776,7 @@ Status FFTSPlusOpsKernelBuilder::TimelineLayoutOptimize(uint64_t ready_context_n
   Status status = schecule_policy_pass_(task_def, timeCtx.ctx_path_vector_);
   FFTS_TIMECOST_END_LOGI(schecule_policy_pass, "SGT.schecule_policy_pass");
   if (status != SUCCESS) {
-    FFTS_LOGI("ScheculePolicyPass not success, node name:%s, node type:%s",
+    FFTS_LOGI("ScheculePolicyPass not success, node name:%s, node type:%s.",
               node.GetName().c_str(), node.GetType().c_str());
     return SUCCESS; // continue to execute task run without TimelineLayoutOptimize
   }
@@ -796,7 +796,7 @@ Status FFTSPlusOpsKernelBuilder::TimelineLayoutOptimize(uint64_t ready_context_n
   // remove ctx succlist duplicate dependence
   status = RemoveDuplicateDependencies(task_def, timeCtx);
   if (status != SUCCESS) {
-    FFTS_LOGI("RemoveDuplicateDependencies not success, node name:%s, node type:%s", node.GetName().c_str(),
+    FFTS_LOGI("RemoveDuplicateDependencies not success, node name:%s, node type:%s.", node.GetName().c_str(),
               node.GetType().c_str());
     return status;
   }
@@ -834,7 +834,7 @@ Status FFTSPlusOpsKernelBuilder::ReBuildCtxIdsRelation(domi::TaskDef &task_def,
       domi::FftsPlusLabelCtxDef *label_ctx_def = ffts_plus_ctx->mutable_label_ctx();
       FFTS_CHECK_NOTNULL(label_ctx_def);
       if (label_ctx_def->successor_num() == 0 && label_ctx_def->pred_cnt() == 0) {
-        FFTS_LOGD("ReBuildCtxIdsRelation old ctxid:%u is null label, we need rebuild ctx relation", i);
+        FFTS_LOGD("ReBuildCtxIdsRelation old ctxid:%u is null label, we need rebuild ctx relation.", i);
         need_rebuild = true;
         continue;
       }

@@ -736,4 +736,12 @@ TEST_F(GRAPH_FUSION_UT, converage_18) {
   PlatformUtils::Instance().pm_item_vec_[static_cast<size_t>(PlatformUtils::PlatformInfoItem::IsaArchVersion)] = static_cast<int64_t>(ISAArchVersion::EN_ISA_ARCH_V200);
   EXPECT_EQ(fe::FAILED, graph_fusion_->FusionQuantOp(*graph));
 }
+
+TEST_F(GRAPH_FUSION_UT, converage_19) {
+  ge::Format filter_format = ge::FORMAT_NCHW;
+  std::vector<int64_t> filter_dims = {1, 1, 1, 1, 1};
+  std::vector<int64_t> filter_dims4_d;
+  Status ret = PadShapeTo4Dim(filter_format, filter_dims, filter_dims4_d);
+  EXPECT_EQ(ret, fe::SUCCESS);
+}
 }

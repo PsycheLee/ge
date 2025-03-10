@@ -123,14 +123,13 @@ void SetSgtSliceShaeForEachTensor(size_t tensor_idx, int32_t thread_idx, const g
   slice_dims_head_tail.emplace_back(slice_shape.GetDims());
   auto tensor = tensors.at(tensor_idx);
   (void)ge::AttrUtils::SetListListInt(tensor, attr_name, slice_dims_head_tail);
-  FE_LOGD("optype:%s, opname:%s, set thread %d's slice shape %s for tensor %s, tensor index %zu",
+  FE_LOGD("optype:%s, opname:%s, set thread %d's slice shape %s for tensor %s, tensor index %zu.",
           node->GetType().c_str(), node->GetName().c_str(), thread_idx,
           StringUtils::IntegerVecToString(slice_shape.GetDims()).c_str(),
           tensor->GetName().c_str(), tensor_idx);
-  FE_LOGD("Original shape is %s shape is %s",
+  FE_LOGD("Original shape is %s shape is %s.",
           StringUtils::IntegerVecToString(tensor->GetOriginShape().GetDims()).c_str(),
           StringUtils::IntegerVecToString(tensor->MutableShape().GetDims()).c_str());
-
 }
 
 void ClearSgtAttr(std::vector<ge::Node *> &nodes) {
@@ -1299,7 +1298,7 @@ Status TbeOpStoreAdapter::SgtSetTeTask(std::vector<ge::Node *> &node_vec, uint64
 
   // in ffts plus auto mode, static shape can not reuse om model binary
   if (!ge::AttrUtils::SetBool(node_vec[0]->GetOpDesc(), kCanNotReuseOm, true)) {
-    FE_LOGW("Node[%s] set not reuse om attr failed .", node_vec[0]->GetOpDesc()->GetName().c_str());
+    FE_LOGW("Node[%s] set not reuse om attr failed.", node_vec[0]->GetOpDesc()->GetName().c_str());
   }
 
   // judge fuzz compile
@@ -2575,7 +2574,7 @@ Status TbeOpStoreAdapter::CompileMultiKernelSliceOp(ScopeNodeIdMap &fusion_nodes
     return FAILED;
   }
 
-  FE_LOGD("Thread[%lu], to set %lu tasks to comp", GetCurThreadId(), task_para.task_num);
+  FE_LOGD("Thread[%lu], to set %lu tasks to compile.", GetCurThreadId(), task_para.task_num);
 
   // wait for finish
   FE_TIMECOST_START(WaitTaskFinish);

@@ -1347,7 +1347,7 @@ Status FusionGraphMerge::SetDataOutPutMapingAttr(
         }
 
         FE_LOGD(
-            "original node %s has original attr,we copy it to fuse node %s successfully.",
+            "original node %s has original attr, we copy it to fuse node %s successfully.",
             iter->first->GetName().c_str(), fus_node->GetName().c_str());
       } else {
         (void)ge::AttrUtils::SetStr(fuse_node_output_desc, ge::ATTR_NAME_DATA_DUMP_ORIGIN_NAME, iter->first->GetName());

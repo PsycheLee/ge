@@ -88,7 +88,7 @@ Status CastReluCastFusionPass::Fusion(ge::ComputeGraph &graph, Mapping &mapping,
   FE_CHECK_NOTNULL(cast1_output);
   DataType cast1_out_d_type = cast1_output->GetDataType();
   if (cast0_in_d_type != cast1_out_d_type) {
-    FE_LOGD("Cast Node0 [%s] input data type is not equal to Cast Node1 [%s] output data type ",
+    FE_LOGD("Cast Node0 [%s] input data type is not equal to Cast Node1 [%s] output data type.",
             cast_Node0->GetName().c_str(), cast_Node1->GetName().c_str());
     return NOT_CHANGED;
   }

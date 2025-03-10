@@ -49,7 +49,7 @@ thread_local rtL2Ctrl_t g_tel2ctrl;
 void TbeTaskBuilderAdapter::MemCpyForL2IdAndL2Addr(uint64_t &cur_ptr, uint32_t &l2_args_size, int64_t data_in_l2_id,
                                                    uint64_t data_in_l2_addr) const {
   if (l2_args_size < sizeof(int64_t)) {
-    REPORT_FE_ERROR("[GenTask][Memcpy][Node %s type %s] l2_args_size (which is %u) is smalle than size of int64_t.",
+    REPORT_FE_ERROR("[GenTask][Memcpy][Node %s type %s] l2_args_size (which is %u) is smaller than size of int64_t.",
                     op_desc_->GetName().c_str(), op_desc_->GetType().c_str(), l2_args_size);
     return;
   }
@@ -64,7 +64,7 @@ void TbeTaskBuilderAdapter::MemCpyForL2IdAndL2Addr(uint64_t &cur_ptr, uint32_t &
   cur_ptr = cur_ptr + sizeof(uint64_t);
 
   if (l2_args_size < sizeof(int64_t)) {
-    REPORT_FE_ERROR("[GenTask][Memcpy][Node %s type %s] l2_args_size (which is %u) is smalle than size of int64_t.",
+    REPORT_FE_ERROR("[GenTask][Memcpy][Node %s type %s] l2_args_size (which is %u) is smaller than size of int64_t.",
                     op_desc_->GetName().c_str(), op_desc_->GetType().c_str(), l2_args_size);
     return;
   }
@@ -233,7 +233,7 @@ Status TbeTaskBuilderAdapter::CheckArrayValue(const void *array[], int32_t array
     int32_t check_size = num;
     if (array_size < num) {
       check_size = array_size;
-      FE_LOGD("[GenTask][TbeFwd][Check][Node %s type %s] The %s array_size[%d] < num[%d] !",
+      FE_LOGD("[GenTask][TbeFwd][Check][Node %s type %s] The %s array_size[%d] < num[%d]!",
               op_desc_->GetName().c_str(), op_desc_->GetType().c_str(), name.c_str(), array_size, num);
     }
     for (int i = 0; i < check_size; i++) {
