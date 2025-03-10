@@ -93,23 +93,13 @@ file(GLOB SOURCES
     ${TOP_DIR}/dtree/*.cpp
     )
 
-if(DEFINED RUN_TEST_ATT OR DEFINED RUN_TEST OR ENABLE_OPEN_SRC)
-  add_library(att SHARED
-      ${TOP_DIR}/generator/axes_reorder_tiling_code_gen_impl.cpp
-      ${TOP_DIR}/generator/high_perf_tiling_code_gen_impl.cpp
-      ${TOP_DIR}/generator/tiling_code_gen_impl.cpp
-      ${TOP_DIR}/generator/tiling_code_generator.cpp
-      ${SOURCES}
-      )
-else()
-  add_executable(att
-      ${TOP_DIR}/generator/axes_reorder_tiling_code_gen_impl.cpp
-      ${TOP_DIR}/generator/high_perf_tiling_code_gen_impl.cpp
-      ${TOP_DIR}/generator/tiling_code_gen_impl.cpp
-      ${TOP_DIR}/generator/tiling_code_generator.cpp
-      ${SOURCES}
-      )
-endif()
+add_library(att SHARED
+        ${TOP_DIR}/generator/axes_reorder_tiling_code_gen_impl.cpp
+        ${TOP_DIR}/generator/high_perf_tiling_code_gen_impl.cpp
+        ${TOP_DIR}/generator/tiling_code_gen_impl.cpp
+        ${TOP_DIR}/generator/tiling_code_generator.cpp
+        ${SOURCES}
+)
 target_include_directories(att PRIVATE
         ${TOP_DIR}
         ${TOP_DIR}/../common
@@ -137,24 +127,13 @@ target_include_directories(att PRIVATE
 
 add_definitions(-DFORMULAS_PERF)
 
-if(DEFINED RUN_TEST_ATT OR DEFINED RUN_TEST)
-target_compile_options(att PRIVATE
-        -g --coverage -fprofile-arcs -ftest-coverage
-        -fPIC
-        -fno-common
-        -Wextra
-        -Wfloat-equal
-        -Werror
-        )
-else()
 target_compile_options(att PRIVATE
         -fPIC
         -fno-common
         -Wextra
         -Wfloat-equal
         -Werror
-        )
-endif()
+)
 
 target_link_options(att PRIVATE
         -rdynamic
@@ -162,8 +141,7 @@ target_link_options(att PRIVATE
         -Wl,--exclude-libs,All
         )
 
-if(DEFINED RUN_TEST_ATT OR DEFINED RUN_TEST)
-    target_link_libraries(att PRIVATE
+target_link_libraries(att PRIVATE
         -lgcov
         symengine
         Boost::boost
@@ -174,20 +152,15 @@ if(DEFINED RUN_TEST_ATT OR DEFINED RUN_TEST)
         graph
         error_manager
         ascend_protobuf
-        )
-    add_subdirectory(test)
-else()
-    target_link_libraries(att PRIVATE
-        symengine
-        Boost::boost
-        json
-        ascend_ir
-        symbolic_expr
-        graph_base
-        graph
-        error_manager
-    )
-endif()
+)
+
 if (DEFINED RUN_TEST_ATT OR DEFINED RUN_TEST)
+    target_compile_options(att PRIVATE
+            -g --coverage -fprofile-arcs -ftest-coverage
+    )
+    target_link_libraries(att PRIVATE
+            -lgcov
+    )
+    add_subdirectory(test)
     add_subdirectory(ascir)
 endif ()
