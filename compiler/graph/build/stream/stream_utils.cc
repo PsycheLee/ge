@@ -506,7 +506,6 @@ Status StreamUtils::TransUserStreamLabel(const ComputeGraphPtr &root_graph) {
 }
 
 Status StreamUtils::RunCustomStreamPass(const ComputeGraphPtr &root_graph, int64_t &next_stream_id) {
-  GE_DUMP(root_graph, "RunCustomPass_BeforeAssignLogicStream_" + root_graph->GetName());
   auto graph = GraphUtilsEx::CreateGraphPtrFromComputeGraph(root_graph);
   const int64_t orgin_max_stream_id = next_stream_id - 1;
   StreamPassContext context(orgin_max_stream_id);
@@ -515,7 +514,6 @@ Status StreamUtils::RunCustomStreamPass(const ComputeGraphPtr &root_graph, int64
                     "Run allocate stream pass for graph [%s] failed, reason: %s.", root_graph->GetName().c_str(),
                     context.GetErrorMessage().GetString());
   GE_TIMESTAMP_END(RunCustomStreamPass, "RunCustomPass_AfterAssignLogicStream");
-  GE_DUMP(root_graph, "RunCustomPass_AfterAssignLogicStream_" + root_graph->GetName());
   const int64_t new_stream_num = context.GetCurrMaxStreamId() - orgin_max_stream_id;
   GE_ASSERT_TRUE(new_stream_num >= 0);
   next_stream_id += new_stream_num;
