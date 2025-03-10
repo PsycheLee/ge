@@ -124,7 +124,7 @@ std::string Codegen::GenGetKernelAndJson(const std::string& kernel_path, const s
   ss << "#include <cstdint>" << std::endl;
   ss << "#include <cstring>" << std::endl;
   ss << "#include <vector>" << std::endl;
-  ss << "void GetKernelBin(std::vector<char> &kernel_bin) {" << std::endl;
+  ss << "extern \"C\" void GetKernelBin(std::vector<char> &kernel_bin) {" << std::endl;
   if (kernel_file_size == 0) {
     ss << "  std::vector<uint8_t> temp_kernel = {};" << std::endl;
     ss << "  return;" << std::endl;

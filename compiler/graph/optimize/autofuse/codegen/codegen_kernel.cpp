@@ -129,10 +129,14 @@ const Type Tensor::LocalTensorTypes(std::string &dtype_name) {
 }
 
 Tensor::Tensor(const ascir::TensorAttr &tensor, std::string &dtype_name, const std::string &name)
-    : Variable(tensor.attr.mem.alloc_type == ge::AllocType::kAllocTypeGlobal ? GlobalTensorTypes(dtype_name) :
-               (ge::ascir::AscTensorUtils::IsConstTensor(tensor)) ? Type(dtype_name) :
-                                                                  LocalTensorTypes(dtype_name),
-               name.empty() ? "t" + to_string(tensor.attr.mem.tensor_id) : name),
+    : Variable(
+        (ge::ascir::AscTensorUtils::IsConstTensor(tensor)) ? Type(dtype_name) :
+        (tensor.attr.mem.alloc_type == ge::AllocType::kAllocTypeGlobal) ?
+        GlobalTensorTypes(dtype_name) : LocalTensorTypes(dtype_name),
+        (ge::ascir::AscTensorUtils::IsConstTensor(tensor)) ? ("scalar_" + to_string(tensor.attr.mem.tensor_id)) :
+        (tensor.attr.mem.alloc_type == ge::AllocType::kAllocTypeGlobal) ?
+        ("global_" + to_string(tensor.attr.mem.tensor_id)) : ("local_" + to_string(tensor.attr.mem.tensor_id))
+      ),
       id(tensor.attr.mem.tensor_id),
       dtype(tensor.attr.dtype),
       alloc_type(tensor.attr.mem.alloc_type),
@@ -2883,11 +2887,11 @@ std::string Kernel::KernelFuncDeclare(const std::string& graph_name, const ascir
   ss << CamelToLowerSneak(graph_name) << "(";
 
   for (auto& input : schedule_result.input_nodes) {
-    ss << GM_ADDR(input->GetName()).AsArg() << ", ";
+    ss << GM_ADDR(codegen::GenValueName(input->GetName())).AsArg() << ", ";
   }
 
   for (auto& output : schedule_result.output_nodes) {
-    ss << GM_ADDR(output->GetName()).AsArg() << ", ";
+    ss << GM_ADDR(codegen::GenValueName(output->GetName())).AsArg() << ", ";
   }
   ss << GM_ADDR("workspace").AsArg() << ", ";
   ss << graph_name << "TilingData t";

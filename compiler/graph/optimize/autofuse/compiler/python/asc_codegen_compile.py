@@ -158,13 +158,9 @@ def asc_codegen_compile(*args, **kwargs):
 
         #编译device kernel文件生成.o和.json
         sched = Schedule()
-        impl_graphs = sched.schedule(graph)
-        impl_debug_str = ""
-        for impl in impl_graphs:
-            impl_debug_str += ascir.utils.debug_str(impl)
-        CommonUtility.print_compile_log("", impl_debug_str, AscendCLogLevel.LOG_DEBUG)
+        schedule_results = sched.schedule(graph)
         code_gen = CodeGen()
-        tiling_data_src, op_kernel_src = code_gen.device_code_generator(graph, impl_graphs)
+        tiling_data_src, op_kernel_src = code_gen.device_code_generator(graph, schedule_results)
         kernel_build_dir = os.path.join(temp_dir, "device")
         os.makedirs(kernel_build_dir, exist_ok=True)
         generate_file(kernel_build_dir, graph_name + "_tiling_data.h", tiling_data_src)
@@ -177,8 +173,8 @@ def asc_codegen_compile(*args, **kwargs):
         if not check_keys_in_dict(kwargs, ['output_symbol_shape']):
             CommonUtility.print_compile_log("", f"output_symbol_shape is not exist", AscendCLogLevel.LOG_ERROR)
             raise Exception("An error occurred autofuse compile for check kwargs")
-        tiling_func_src, infershape_src, get_kernel_src = code_gen.host_code_generator(graph, impl_graphs, shape_info,
-            kwargs['output_symbol_shape'], kernel_file, json_file)
+        tiling_func_src, infershape_src, get_kernel_src = code_gen.host_code_generator(graph, schedule_results,
+            shape_info, kwargs['output_symbol_shape'], kernel_file, json_file)
         host_build_dir = os.path.join(temp_dir, "host")
         os.makedirs(host_build_dir, exist_ok=True)
         generate_file(host_build_dir, graph_name + "_tiling_data.h", tiling_data_src)

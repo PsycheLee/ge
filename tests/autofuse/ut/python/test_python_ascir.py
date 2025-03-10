@@ -56,7 +56,7 @@ class TestAscir():
 
         debug_str = ascir.utils.debug_str(graph)
         assert debug_str == "".join([
-            "Graph: test\n",
+            "Graph: fused_graph\n",
             "Sizes:\n",
             "  s0: VAR\n",
             "  s1: VAR\n",
@@ -80,7 +80,7 @@ class TestAscir():
 
         debug_str = ascir.utils.debug_str(graph)
         assert debug_str == "".join([
-            "Graph: test\n",
+            "Graph: fused_graph\n",
             "Sizes:\n",
             "  s0: VAR\n",
             "  s1: VAR\n",
@@ -102,7 +102,7 @@ class TestAscir():
 
         debug_str = ascir.utils.debug_str(graph)
         assert debug_str == "".join([
-            "Graph: test\n",
+            "Graph: fused_graph\n",
             "Sizes:\n",
             "Axis:\n",
             "Nodes:\n",
@@ -130,7 +130,7 @@ class TestAscir():
 
         debug_str = ascir.utils.debug_str(graph)
         assert debug_str == "".join([
-            "Graph: test\n",
+            "Graph: fused_graph\n",
             "Sizes:\n",
             "Axis:\n",
             "Nodes:\n",
@@ -169,7 +169,7 @@ class TestAscir():
         debug_str = ascir.utils.debug_str(graph)
         assert math.isclose(float(11.1), x.value, rel_tol=1e-06)
         assert debug_str == "".join([
-            "Graph: test\n",
+            "Graph: fused_graph\n",
             "Sizes:\n",
             "Axis:\n",
             "Nodes:\n",
@@ -198,7 +198,7 @@ class TestAscir():
         debug_str = ascir.utils.debug_str(graph)
         assert math.isclose(float(11.1), x.value, rel_tol=1e-06)
         assert debug_str == "".join([
-            "Graph: test\n",
+            "Graph: fused_graph\n",
             "Sizes:\n",
             "Axis:\n",
             "Nodes:\n",
@@ -238,7 +238,7 @@ class TestAscir():
 
         debug_str = ascir.utils.debug_str(graph)
         assert debug_str == "".join([
-            "Graph: test\n",
+            "Graph: fused_graph\n",
             "Sizes:\n",
             "  s0: VAR\n",
             "  s1: VAR\n",
@@ -271,7 +271,7 @@ class TestAscir():
 
         debug_str = ascir.utils.debug_str(graph)
         assert debug_str == "".join([
-            "Graph: test\n",
+            "Graph: fused_graph\n",
             "Sizes:\n",
             "Axis:\n",
             "Nodes:\n",
@@ -311,7 +311,7 @@ class TestAscir():
 
         debug_str = ascir.utils.debug_str(graph)
         assert debug_str == "".join([
-            "Graph: test\n",
+            "Graph: fused_graph\n",
             "Sizes:\n",
             "Axis:\n",
             "Nodes:\n",
@@ -399,7 +399,7 @@ class TestAutofuseLoadAbsStore():
         graph = self.construct_graph()
         debug_str = ascir.utils.debug_str(graph)
         assert debug_str == "".join([
-            "Graph: LoadAbsStore\n",
+            "Graph: fused_graph\n",
             "Sizes:\n",
             "  s0: VAR\n",
             "  s1: VAR\n",
@@ -1086,7 +1086,7 @@ class TestCodeGenLoadAbsStore():
         graph = self.construct_graph()
         debug_str = ascir.utils.debug_str(graph)
         assert debug_str == "".join([
-            "Graph: LoadAbsStore\n",
+            "Graph: fused_graph\n",
             "Sizes:\n",
             "  s0: VAR\n",
             "  s1: VAR\n",
@@ -1197,8 +1197,8 @@ class TestCodeGenLoadAbsStore():
         os.remove(kernel_path)
         os.remove(json_path)
         assert tiling_data == "".join([
-            "#ifndef __LoadAbsStore_Tiling_Data_H__\n"
-            "#define __LoadAbsStore_Tiling_Data_H__\n"
+            "#ifndef __fused_graph_Tiling_Data_H__\n"
+            "#define __fused_graph_Tiling_Data_H__\n"
             "#include <stdint.h>\n"
             "#define BEGIN_TILING_DATA_DEF(name) struct name {\n"
             "#define TILING_DATA_FIELD_DEF(type, name) \\\n"
@@ -1208,7 +1208,7 @@ class TestCodeGenLoadAbsStore():
             "#define END_TILING_DATA_DEF };\n"
             "#define TILING_DATA_FIELD_DEF_STRUCT(struct_type, filed_name) \\\n"
             "  struct_type filed_name;\n\n"
-            "BEGIN_TILING_DATA_DEF(LoadAbsStoreTilingData)\n"
+            "BEGIN_TILING_DATA_DEF(fused_graphTilingData)\n"
             "  TILING_DATA_FIELD_DEF(uint32_t, block_dim);\n"
             "  TILING_DATA_FIELD_DEF(uint32_t, corenum);\n"
             "  TILING_DATA_FIELD_DEF(uint32_t, ub_size);\n"
@@ -1229,7 +1229,7 @@ class TestCodeGenLoadAbsStore():
             "#include <cstdint>\n"
             "#include <cstring>\n"
             "#include <vector>\n"
-            "void GetKernelBin(std::vector<char> &kernel_bin) {\n"
+            "extern \"C\" void GetKernelBin(std::vector<char> &kernel_bin) {\n"
             "  std::vector<uint8_t> temp_kernel = {\n"
             "    84, 104, 105, 115, 32, 105, 115, 32, 97, 32, 46, 111, 32, 102, 105, 108, 101, 32, 99, 111, \n"
             "    110, 116, 101, 110, 116, 46, };\n"

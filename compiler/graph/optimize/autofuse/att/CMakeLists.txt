@@ -93,7 +93,7 @@ file(GLOB SOURCES
     ${TOP_DIR}/dtree/*.cpp
     )
 
-if(DEFINED RUN_TEST_ATT OR DEFINED RUN_TEST)
+if(DEFINED RUN_TEST_ATT OR DEFINED RUN_TEST OR ENABLE_OPEN_SRC)
   add_library(att SHARED
       ${TOP_DIR}/generator/axes_reorder_tiling_code_gen_impl.cpp
       ${TOP_DIR}/generator/high_perf_tiling_code_gen_impl.cpp
