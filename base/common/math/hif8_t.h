@@ -32,7 +32,9 @@ public:
   explicit operator float() const;
   explicit operator fp16_t() const;
 
-  friend bool operator==(const HiF8 &lhs, const HiF8 &rhs);
+  friend bool operator==(const HiF8 &lhs, const HiF8 &rhs) noexcept {
+    return lhs.u8_ == rhs.u8_;
+  }
 };
 
 static_assert(sizeof(hif8_t) == sizeof(uint8_t), "sizeof hif8_t must be 1");
