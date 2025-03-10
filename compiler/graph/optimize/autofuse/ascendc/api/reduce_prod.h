@@ -37,7 +37,7 @@ __aicore__ inline void ReduceProdExtend(const LocalTensor<T>& dst, const LocalTe
 
             Adds<T, false>(tmpDst, src[j * padLast], static_cast<T>(0), MASK_PLACEHOLDER, 1, defaultUnaryParam);
             PipeBarrier<PIPE_V>();
-            if (remain != 0) {
+            if (last >= elePerBlk && remain != 0) {
                 SetVectorMask<T, MaskMode::COUNTER>(0, remain);
                 Mul<T, false>(tmpDst, tmpDst, src[j * padLast + splitK], MASK_PLACEHOLDER, 1, defaultParam);
                 PipeBarrier<PIPE_V>();

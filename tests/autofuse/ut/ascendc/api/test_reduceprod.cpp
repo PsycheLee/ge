@@ -140,7 +140,7 @@ TEST(TestApiReduceProd, test_ab_to_2) {
   float expect[a];
 
   for (int i = 0; i < a * b; i++) {
-    x[i] = (double)1;
+    x[i] = (double)0;
   }
   x[0] = (double)5;
   x[1] = (double)(-2);
@@ -163,6 +163,59 @@ TEST(TestApiReduceProd, test_ab_to_2) {
     GmToUb(l_x, x, a * b);
 
     uint32_t shape[] = {1, 2};
+
+    ReduceProdExtend<float, true>(l_y, l_x, l_tmp, shape, true);
+
+    UbToGm(y, l_y, b);
+  };
+
+  // 调用kernel
+  AscendC::SetKernelMode(KernelMode::AIV_MODE);
+  ICPU_RUN_KF(kernel, 1, a, b, x, y);
+
+  // 验证结果
+  int diff_count = 0;
+  for (int i = 0; i < a; i++) {
+    auto diff = (double)(y[i] - expect[i]);
+    if (diff < -1e-5 || diff > 1e-5) {
+      diff_count++;
+    }
+  }
+
+  EXPECT_EQ(diff_count, 0);
+}
+
+TEST(TestApiReduceProd, test_ab_to_a_unalign) {
+  // 构造测试输入和预期结果
+  int a = 8, b = 8;
+  auto *x = (float*)AscendC::GmAlloc(sizeof(float) * a * b);
+  auto *y = (float*)AscendC::GmAlloc(sizeof(float) * b);
+  float expect[a];
+
+  for (int i = 0; i < a * b; i++) {
+    x[i] = i % b == 7 ? 0 : 2;
+  }
+
+  for (int i = 0; i < a; i++) {
+    expect[i] = 128;
+  }
+
+  // 构造Api调用函数
+  auto kernel = [](int a, int b, float *x, float *y) {
+    // 1. 分配内存
+    TPipe tpipe;
+    TBuf<TPosition::VECCALC> xbuf, ybuf, tmp;
+    tpipe.InitBuffer(xbuf, sizeof(float) * a * b);
+    tpipe.InitBuffer(ybuf, sizeof(float) * b);
+    tpipe.InitBuffer(tmp, 8 * 1024);
+
+    auto l_x = xbuf.Get<float>();
+    auto l_y = ybuf.Get<float>();
+    auto l_tmp = tmp.Get<uint8_t>();
+
+    GmToUb(l_x, x, a * b);
+
+    uint32_t shape[] = {a, 7};
 
     ReduceProdExtend<float, true>(l_y, l_x, l_tmp, shape, true);
 
