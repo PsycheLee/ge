@@ -99,7 +99,9 @@ static graphStatus ReduceProdSymbolicKernelCompute(gert::InferSymbolComputeConte
   bool keep_dims = false;
   auto attrs = context->GetAttrs();
   GE_ASSERT_NOTNULL(attrs);
-  keep_dims = *attrs->GetBool(0);
+  auto keep_dims_ptr = attrs->GetBool(0);
+  GE_ASSERT_NOTNULL(keep_dims_ptr);
+  keep_dims = *keep_dims_ptr;
 
   // 获取InputSymbolsValue
   // 获取输入的值
