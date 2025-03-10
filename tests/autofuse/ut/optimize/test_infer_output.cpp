@@ -1,7 +1,8 @@
 #include "gtest/gtest.h"
-
+#include "ascgraph_info_complete.h"
 #include "ascir_ops.h"
 #include "optimize.h"
+#include "ascgraph_info_complete.h"
 
 using namespace ge;
 
@@ -31,8 +32,7 @@ TEST_F(TestInferOutput, LoadAndStore_WillUseInputDtype) {
   store.x = load.y;
 
   //test_graph.SetInputs({x});
-
-  optimizer.InferOutput(test_graph);
+  optimize::AscGraphInfoComplete::InferOutput(test_graph);
 
   auto load_node = test_graph.FindNode("load");
   EXPECT_EQ(load_node->outputs[0].attr.dtype, ge::DT_FLOAT16);
@@ -58,9 +58,7 @@ TEST_F(TestInferOutput, ElemwiseUniary_WillUseInputDtypeAndStride) {
   ge::ascir_op::Abs abs("abs");
   abs.x = load.y;
 
-  //test_graph.SetInputs({x});
-
-  optimizer.InferOutput(test_graph);
+  optimize::AscGraphInfoComplete::InferOutput(test_graph);
 
   auto abs_node = test_graph.FindNode("abs");
   EXPECT_EQ(abs_node->outputs[0].attr.dtype, ge::DT_FLOAT16);

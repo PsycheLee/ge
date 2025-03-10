@@ -17,6 +17,7 @@
 #include "tiling_group.h"
 #include "ascgen_log.h"
 #include "ascir_ops_utils.h"
+#include "ascgraph_info_complete.h"
 
 namespace optimize::autoschedule {
 namespace {
@@ -51,6 +52,7 @@ std::string AxisGroup::ToString() const {
 
 extern "C" {
 int32_t GenAscGraphAxisGroup(const ge::AscGraph &graph, AxisGroup &axes_group) {
+  ASCCOMMON_CHK_STATUS_RET(AscGraphInfoComplete::CompleteApiInfo(graph));
   auto ret = optimize::autoschedule::TilingGroup::GenTilingGroup(graph, axes_group);
   if (ret != 0) {
     ERROR_PRINT("Gen axis map failed, graph[%s] may be invalid.", graph.GetName().c_str());

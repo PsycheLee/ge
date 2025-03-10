@@ -1,7 +1,7 @@
 #include "e2e_load_abs_store.h"
 #include "gtest/gtest.h"
 #include "nlohmann/json.hpp"
-
+#include "ascgraph_info_complete.h"
 #include "ascir_utils.h"
 #include "optimize.h"
 #include "codegen.h"
@@ -30,7 +30,7 @@ TEST_F(E2E_LoadAbsStore, InferOutput) {
 
   ge::AscGraph expected_graph("test_load_abs_store");
   LoadAbsStore_BeforeAutofuse(expected_graph);
-  this->optimizer.InferOutput(expected_graph);
+  optimize::AscGraphInfoComplete::InferOutput(expected_graph);
 
   EXPECT_EQ(utils::DebugHintGraphStr(test_graph), utils::DebugHintGraphStr(expected_graph));
 }
@@ -48,7 +48,7 @@ TEST_F(E2E_LoadAbsStore, GetApiInfo) {
 
   ge::AscGraph test_optimize_graph("test_optimize_graph");
   test_optimize_graph.CopyFrom(test_graph);
-  optimizer.GetApiInfo(test_graph, test_optimize_graph);
+  optimize::AscGraphInfoComplete::CompleteApiInfo(test_optimize_graph);
 
   EXPECT_EQ(utils::DebugHintGraphStr(test_graph), utils::DebugHintGraphStr(expect_graph));
 }

@@ -1,5 +1,5 @@
 #include "e2e_broadcast.h"
-
+#include "ascgraph_info_complete.h"
 #include "ascend_ir.h"
 #include "ascir_ops.h"
 #include "ascir_ops_utils.h"
@@ -241,12 +241,13 @@ void ConstructGraph(ge::AscGraph& graph, std::vector<ge::AscGraph> &impl_graphs)
   //graph.SetOutputs({y});
   AssignDefaultIoIndex(graph);
   optimize::Optimizer optimizer(optimize::OptimizerOptions{});
-  optimizer.InferOutput(graph);
+  optimize::AscGraphInfoComplete::InferOutput(graph);
+  optimize::AscGraphInfoComplete::CompleteApiInfo(graph);
 
   impl_graphs.push_back(ge::AscGraph("broadcast_merge_axis_general_0_nil_0_nil"));
   impl_graphs[0].CopyFrom(graph);
 
-  optimizer.GetApiInfo(graph, impl_graphs[0]);
+  optimize::AscGraphInfoComplete::CompleteApiInfo(impl_graphs[0]);
 
   auto z0z1 = impl_graphs[0].MergeAxis({z0, z1});
   auto [z0z1B, z0z1b] = impl_graphs[0].BlockSplit(z0z1->id);
@@ -359,10 +360,11 @@ void ConstructMultiAxisGraph(ge::AscGraph& graph, std::vector<ge::AscGraph> &imp
   y_op.y.dtype = ge::DT_FLOAT;
   AssignDefaultIoIndex(graph);
   optimize::Optimizer optimizer(optimize::OptimizerOptions{});
-  optimizer.InferOutput(graph);
+  optimize::AscGraphInfoComplete::InferOutput(graph);
+  optimize::AscGraphInfoComplete::CompleteApiInfo(graph);
   impl_graphs.push_back(ge::AscGraph("load_broadcast_mutli_axis_store_general_0_nil_0_nil"));
   impl_graphs[0].CopyFrom(graph);
-  optimizer.GetApiInfo(graph, impl_graphs[0]);
+  optimize::AscGraphInfoComplete::CompleteApiInfo(impl_graphs[0]);
 
   vector<ge::Expression> vectorized_strides{s2*s3*s4, s3*s4, s4, One};
   /*

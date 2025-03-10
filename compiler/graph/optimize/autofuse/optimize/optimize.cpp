@@ -29,6 +29,7 @@
 #include "graph/ascend_ir/utils/asc_graph_utils.h"
 #include "task_generator/schedule_task_generator.h"
 #include "buf_que_allocator.h"
+#include "ascgraph_info_complete.h"
 
 using namespace ascir;
 using namespace optimize;
@@ -36,7 +37,7 @@ using namespace ge::ascir_op;
 using namespace ge::ops;
 
 namespace {
-constexpr char *const kAttrAscGraph = "ascgraph";
+const char *const kAttrAscGraph = "ascgraph";
 
 bool IsNodeNeedAxis(const ge::AscNode &node) {
   return node.attr.api.compute_type != ge::ComputeType::kComputeInvalid;
@@ -101,7 +102,7 @@ int32_t StoreLoadCancellation(ascir::ImplGraph &owner_graph) {
 
 int32_t BroadcastConstToStore(ascir::ImplGraph &owner_graph) {
   for (auto node : owner_graph.GetAllNodes()) {
-    if (!IsOps<Store>(node) || ! ge::ascir::AscTensorUtils::IsConstTensor(node->inputs[0])) {
+    if (!IsOps<Store>(node) || !ge::ascir::AscTensorUtils::IsConstTensor(node->inputs[0])) {
       continue;
     }
     const auto const_node = ge::ascir::AscTensorUtils::GetOwner(node->inputs[0]);
@@ -174,199 +175,6 @@ template <typename... PassFuncs>
 int32_t RunPass(ascir::ImplGraph &optimize_graph, PassFuncs... funcs) {
   return RunPassImpl(optimize_graph, funcs...);
 }
-
-static void DataInferOutput(ascir::NodeView &node) {
-  node->attr.api.compute_type = ge::ComputeType::kComputeInvalid;
-}
-
-static void WorkspaceInferOutput(ascir::NodeView &node) {
-  node->attr.api.compute_type = ge::ComputeType::kComputeInvalid;
-}
-
-static void CastInferOutput(ascir::NodeView &node) {
-  node->attr.api.compute_type = ge::ComputeType::kComputeElewise;
-  node->outputs[0].attr.axis = node->inputs[0].attr.axis;
-  node->outputs[0].attr.repeats = node->inputs[0].attr.repeats;
-  node->outputs[0].attr.strides = node->inputs[0].attr.strides;
-}
-
-static void ElemwiseUniaryInferOutput(ascir::NodeView &node) {
-  node->attr.api.compute_type = ge::ComputeType::kComputeElewise;
-  node->outputs[0].attr.dtype = (ge::DataType)node->inputs[0].attr.dtype;
-  node->outputs[0].attr.axis = node->inputs[0].attr.axis;
-  node->outputs[0].attr.repeats = node->inputs[0].attr.repeats;
-  node->outputs[0].attr.strides = node->inputs[0].attr.strides;
-}
-
-static void ElemwiseBinaryInferOutput(ascir::NodeView &node) {
-  node->attr.api.compute_type = ge::ComputeType::kComputeElewise;
-  node->outputs[0].attr.dtype = (ge::DataType)node->inputs[0].attr.dtype;
-  node->outputs[0].attr.axis = node->inputs[0].attr.axis;
-  node->outputs[0].attr.repeats = node->inputs[0].attr.repeats;
-  node->outputs[0].attr.strides = node->inputs[0].attr.strides;
-}
-
-static void ElemwiseTernaryInferOutput(ascir::NodeView &node) {
-  const int32_t X3_INPUT_INDEX = 1;
-  node->attr.api.compute_type = ge::ComputeType::kComputeElewise;
-  node->outputs[0].attr.dtype = (ge::DataType)node->inputs[X3_INPUT_INDEX].attr.dtype;
-  node->outputs[0].attr.axis = node->inputs[X3_INPUT_INDEX].attr.axis;
-  node->outputs[0].attr.repeats = node->inputs[X3_INPUT_INDEX].attr.repeats;
-  node->outputs[0].attr.strides = node->inputs[X3_INPUT_INDEX].attr.strides;
-}
-
-static void CompareSelectInferOutput(ascir::NodeView &node) {
-  node->attr.api.compute_type = ge::ComputeType::kComputeElewise;
-  node->outputs[0].attr.dtype = ge::DT_UINT8;
-  node->outputs[0].attr.axis = node->inputs[0].attr.axis;
-  node->outputs[0].attr.repeats = node->inputs[0].attr.repeats;
-  node->outputs[0].attr.strides = node->inputs[0].attr.strides;
-}
-
-static void ReduceInferOutput(ascir::NodeView &node) {
-  node->attr.api.compute_type = ge::ComputeType::kComputeReduce;
-  node->outputs[0].attr.dtype = (ge::DataType)node->inputs[0].attr.dtype;
-}
-
-static void BroadcastInferOutput(ascir::NodeView &node) {
-  node->attr.api.compute_type = ge::ComputeType::kComputeBroadcast;
-  node->outputs[0].attr.dtype = (ge::DataType)node->inputs[0].attr.dtype;
-}
-
-static void ConcatInferOutput(ascir::NodeView &node) {
-  node->attr.api.compute_type = ge::ComputeType::kComputeConcat;
-  node->outputs[0].attr.dtype = (ge::DataType)node->inputs[0].attr.dtype;
-}
-
-static void LoadInferOutput(ascir::NodeView &node) {
-  node->attr.api.compute_type = ge::ComputeType::kComputeLoad;
-  node->outputs[0].attr.dtype = (ge::DataType)node->inputs[0].attr.dtype;
-}
-
-static void StoreInferOutput(ascir::NodeView &node) {
-  node->attr.api.compute_type = ge::ComputeType::kComputeStore;
-  node->outputs[0].attr.dtype = (ge::DataType)node->inputs[0].attr.dtype;
-}
-
-static const map<std::string, std::function<void(NodeView &)>> kInferFuncs = {
-    {Workspace::Type, &WorkspaceInferOutput},
-    {Data::Type, &DataInferOutput},
-    {Constant::Type, &DataInferOutput},
-    {Output::Type, &DataInferOutput},
-    {IndexExpr::Type, &DataInferOutput},
-
-    {Load::Type, &LoadInferOutput},
-    {Store::Type, &StoreInferOutput},
-
-    {Sum::Type, &ReduceInferOutput},
-    {Max::Type, &ReduceInferOutput},
-    {Mean::Type, &ReduceInferOutput},
-    {Min::Type, &ReduceInferOutput},
-    {Prod::Type, &ReduceInferOutput},
-
-    {Broadcast::Type, &BroadcastInferOutput},
-
-    {Cast::Type, &CastInferOutput},
-    {Abs::Type, &ElemwiseUniaryInferOutput},
-    {Neg::Type, &ElemwiseUniaryInferOutput},
-    {Exp::Type, &ElemwiseUniaryInferOutput},
-    {Sqrt::Type, &ElemwiseUniaryInferOutput},
-    {Rsqrt::Type, &ElemwiseUniaryInferOutput},
-    {Relu::Type, &ElemwiseUniaryInferOutput},
-    {Reciprocal::Type, &ElemwiseUniaryInferOutput},
-    {Erf::Type, &ElemwiseUniaryInferOutput},
-    {Sign::Type, &ElemwiseUniaryInferOutput},
-    {Tanh::Type, &ElemwiseUniaryInferOutput},
-    {Isnan::Type, &ElemwiseUniaryInferOutput},
-    {LogicalNot::Type, &ElemwiseUniaryInferOutput},
-    {ZerosLike::Type, &ElemwiseUniaryInferOutput},
-
-    {Add::Type, &ElemwiseBinaryInferOutput},
-    {Sub::Type, &ElemwiseBinaryInferOutput},
-    {Mul::Type, &ElemwiseBinaryInferOutput},
-    {Div::Type, &ElemwiseBinaryInferOutput},
-    {TrueDiv::Type, &ElemwiseBinaryInferOutput},
-    {Minimum::Type, &ElemwiseBinaryInferOutput},
-    {Maximum::Type, &ElemwiseBinaryInferOutput},
-    {LogicalOr::Type, &ElemwiseBinaryInferOutput},
-    {LogicalAnd::Type, &ElemwiseBinaryInferOutput},
-
-    {Ge::Type, &CompareSelectInferOutput},
-    {Eq::Type, &CompareSelectInferOutput},
-    {Ne::Type, &CompareSelectInferOutput},
-    {Gt::Type, &CompareSelectInferOutput},
-    {Le::Type, &CompareSelectInferOutput},
-    {Broadcast::Type, &BroadcastInferOutput},
-    {Sigmoid::Type, &ElemwiseBinaryInferOutput},
-    {Concat::Type, &ConcatInferOutput},
-
-    {Where::Type, &ElemwiseTernaryInferOutput},
-    {Select::Type, &ElemwiseTernaryInferOutput},
-};
-
-static void DataGetApiInfo(ascir::NodeView &node) {
-  node->attr.api.type = ge::ApiType::kAPITypeBuffer;
-  node->attr.api.unit = ge::ComputeUnit::kUnitNone;
-}
-
-static void VectorGetApiInfo(ascir::NodeView &node) {
-  node->attr.api.type = ge::ApiType::kAPITypeCompute;
-  node->attr.api.unit = ge::ComputeUnit::kUnitVector;
-}
-
-static void MteGetApiInfo(ascir::NodeView &node) {
-  node->attr.api.type = ge::ApiType::kAPITypeCompute;
-  node->attr.api.unit = ge::ComputeUnit::kUnitMTE2;
-}
-static const map<std::string, std::function<void(NodeView &)>> kGetApiInfoFuncs = {
-    {Workspace::Type, &DataGetApiInfo},     // Workspace
-    {Data::Type, &DataGetApiInfo},          // Data
-    {Constant::Type, &DataGetApiInfo},      // Constant
-    {IndexExpr::Type, &DataGetApiInfo},     // IndexExpr
-    {Output::Type, &DataGetApiInfo},        // Output
-    {Constant::Type, &DataGetApiInfo},      // Constant
-    {Load::Type, &MteGetApiInfo},           // Load
-    {Store::Type, &MteGetApiInfo},          // Store
-    {Sum::Type, &VectorGetApiInfo},         // Sum
-    {Max::Type, &VectorGetApiInfo},         // Max
-    {Mean::Type, &VectorGetApiInfo},        // Mean
-    {Min::Type, &VectorGetApiInfo},         // Min
-    {Prod::Type, &VectorGetApiInfo},         // Prod
-    {Cast::Type, &VectorGetApiInfo},        // Cast
-    {Abs::Type, &VectorGetApiInfo},         // Abs
-    {Exp::Type, &VectorGetApiInfo},         // Exp
-    {Sqrt::Type, &VectorGetApiInfo},        // Sqrt
-    {Rsqrt::Type, &VectorGetApiInfo},       // Rsqrt
-    {Neg::Type, &VectorGetApiInfo},         // Neg
-    {Relu::Type, &VectorGetApiInfo},        // Relu
-    {Reciprocal::Type, &VectorGetApiInfo},  // Reciprocal
-    {Erf::Type, &VectorGetApiInfo},         // Erf
-    {Sign::Type, &VectorGetApiInfo},        // Sign
-    {Tanh::Type, &VectorGetApiInfo},        // Tanh
-    {Isnan::Type, &VectorGetApiInfo},       // Isnan
-    {Broadcast::Type, &VectorGetApiInfo},   // Broadcast
-    {Add::Type, &VectorGetApiInfo},         // Add
-    {Sub::Type, &VectorGetApiInfo},         // Sub
-    {Mul::Type, &VectorGetApiInfo},         // Mul
-    {Div::Type, &VectorGetApiInfo},         // Div
-    {TrueDiv::Type, &VectorGetApiInfo},     // TrueDiv
-    {Minimum::Type, &VectorGetApiInfo},     // Minimum
-    {Maximum::Type, &VectorGetApiInfo},     // Maximum
-    {LogicalOr::Type, &VectorGetApiInfo},   // LogicalOr
-    {LogicalNot::Type, &VectorGetApiInfo},  // LogicalNot
-    {LogicalAnd::Type, &VectorGetApiInfo},  // LogicalAnd
-    {Ge::Type, &VectorGetApiInfo},          // Ge
-    {Ne::Type, &VectorGetApiInfo},          // Ne
-    {Eq::Type, &VectorGetApiInfo},          // Eq
-    {Gt::Type, &VectorGetApiInfo},          // Gt
-    {Le::Type, &VectorGetApiInfo},          // Le
-    {Broadcast::Type, &VectorGetApiInfo},   // Broadcast
-    {Sigmoid::Type, &VectorGetApiInfo},     // Sigmoid
-    {Concat::Type, &VectorGetApiInfo},      // Concat
-    {Where::Type, &VectorGetApiInfo},       // Where
-    {Select::Type, &VectorGetApiInfo},      // Select
-    {ZerosLike::Type, &VectorGetApiInfo},   // ZerosLike
-};
 }  // namespace
 
 Optimizer::Optimizer(const OptimizerOptions &options) {}
@@ -399,26 +207,6 @@ int32_t Optimizer::Optimize(const ge::ComputeGraphPtr &fused_graph, ge::AscGraph
     hint_graph = asc_backend_to_ascgraph.begin()->second;
   }
   return Optimize(hint_graph, schedule_results);
-}
-
-int32_t Optimizer::InferOutput(ascir::HintGraph &graph) {
-  for (auto node : graph.GetAllNodes()) {
-    auto it = kInferFuncs.find(node->GetType());
-    ASCCOMMON_ASSERT_TRUE((it != kInferFuncs.end()), "InferOutput unsupported node type: [%s].", node->GetTypePtr());
-    it->second(node);
-  }
-
-  return 0;
-}
-
-int32_t Optimizer::GetApiInfo(const ascir::HintGraph &graph, ascir::ImplGraph &optimize_graph) {
-  for (auto node : optimize_graph.GetAllNodes()) {
-    auto it = kGetApiInfoFuncs.find(node->GetType());
-    ASCCOMMON_ASSERT_TRUE((it != kGetApiInfoFuncs.end()), "GetApiInfo unsupported node type: [%s].",
-                          node->GetTypePtr());
-    it->second(node);
-  }
-  return 0;
 }
 
 int32_t Optimizer::AutoScheduler(const ascir::HintGraph &graph, ascir::ImplGraph &optimizer_graph,
@@ -484,12 +272,13 @@ int32_t Optimizer::Optimize(ascir::HintGraph &graph, std::vector<::ascir::Schedu
   // 对dtype和stride的推导要放在原图上
   // 这样原图自身才是dtype和stride连续的
   // 这一步本身不是优化而是图的完整性准备。
-  ASCCOMMON_CHK_STATUS_RET(InferOutput(graph));
+  ASCCOMMON_CHK_STATUS_RET(AscGraphInfoComplete::InferOutput(graph), "InferOutput failed");
+  ASCCOMMON_CHK_STATUS_RET(AscGraphInfoComplete::CompleteApiInfo(graph), "CompleteApiInfo failed");
   ascir::ImplGraph optimize_graph(graph.GetName().c_str());
   optimize_graph.CopyFrom(graph);
   ascir::utils::DumpGraph(optimize_graph, "BeforeOptimize");
   ASCCOMMON_CHK_STATUS_RET(GraphPass(optimize_graph), "Run graph passes failed");
-  ASCCOMMON_CHK_STATUS_RET(GetApiInfo(graph, optimize_graph), "GetApiInfo failed");
+  ASCCOMMON_CHK_STATUS_RET(AscGraphInfoComplete::CompleteApiInfo(optimize_graph), "CompleteApiInfo failed");
   auto compute_graph = ge::AscGraphUtils::GetComputeGraph(optimize_graph);
   ASCCOMMON_ASSERT_NOTNULL(compute_graph);
   ASCCOMMON_CHK_STATUS_RET(compute_graph->TopologicalSorting(), "TopologicalSorting failed");
@@ -500,8 +289,8 @@ int32_t Optimizer::Optimize(ascir::HintGraph &graph, std::vector<::ascir::Schedu
                            "Generate tasks failed");
   for (size_t i = 0U; i < schedule_tasks.size(); ++i) {
     ::ascir::ScheduleResult schedule_result;
-    ASCCOMMON_CHK_STATUS_RET(AutoScheduler(graph, schedule_tasks[i], schedule_result),
-                             "AutoScheduler task[%zu] failed", i);
+    ASCCOMMON_CHK_STATUS_RET(AutoScheduler(graph, schedule_tasks[i], schedule_result), "AutoScheduler task[%zu] failed",
+                             i);
     LOG_PRINT("AutoScheduler task[%zu] end", i);
     schedule_results.emplace_back(schedule_result);
     ascir::utils::DumpScheduleResult(schedule_result, "AfterOptimize");
@@ -509,17 +298,14 @@ int32_t Optimizer::Optimize(ascir::HintGraph &graph, std::vector<::ascir::Schedu
   return ASCCOMMON_SUC;
 }
 
-int32_t Optimizer::AutoScheduler(HintGraph &hint_graph,
-                                 ScheduleTask &schedule_task,
-                                 ScheduleResult &schedule_result) {
+int32_t Optimizer::AutoScheduler(HintGraph &hint_graph, ScheduleTask &schedule_task, ScheduleResult &schedule_result) {
   for (auto &grouped_graph : schedule_task.grouped_graphs) {
-    ASCCOMMON_CHK_STATUS_RET(GetApiInfo(hint_graph, grouped_graph), "GetApiInfo failed");
+    ASCCOMMON_CHK_STATUS_RET(AscGraphInfoComplete::CompleteApiInfo(grouped_graph), "CompleteApiInfo failed");
     ascir::utils::DumpGraph(grouped_graph, "BeforeAutoScheduler");
     LOG_PRINT("AutoScheduler start: %s", grouped_graph.GetName().c_str());
     ScheduleGroup schedule_group;
     ASCCOMMON_CHK_STATUS_RET(AutoScheduler(hint_graph, grouped_graph, schedule_group.impl_graphs));
-    LOG_PRINT("AutoScheduler end: %s, number of tiling cases = %zu",
-              grouped_graph.GetName().c_str(),
+    LOG_PRINT("AutoScheduler end: %s, number of tiling cases = %zu", grouped_graph.GetName().c_str(),
               schedule_group.impl_graphs.size());
     ASCCOMMON_CHK_STATUS_RET(SelectLoopAxis(hint_graph, schedule_group.impl_graphs));
     LOG_PRINT("SelectLoopAxis end: %s", grouped_graph.GetName().c_str());

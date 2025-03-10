@@ -249,19 +249,16 @@ TEST(TilingGroupUT, gen_non_first_axis_concat_axis_group) {
   data_i.attr.sched.axis = {z0.id, z1.id, zo.id, z2.id};
   data_i.y.dtype = ge::DT_FLOAT16;
   *data_i.y.axis = {z0.id, z1.id, zo.id, z2.id};
-  data_i.attr.api.compute_type = ge::ComputeType::kComputeInvalid;
 
   ge::ascir_op::Data data_j("data_j", graph);
   data_j.attr.sched.axis = {z0.id, z1.id, zo.id, z2.id};
   data_j.y.dtype = ge::DT_FLOAT16;
   *data_j.y.axis = {z0.id, z1.id, zo.id, z2.id};
-  data_j.attr.api.compute_type = ComputeType::kComputeInvalid;
 
   ge::ascir_op::Data data_k("data_k", graph);
   data_k.attr.sched.axis = {z0.id, z1.id, zo.id, z2.id};
   data_k.y.dtype = ge::DT_FLOAT16;
   *data_k.y.axis = {z0.id, z1.id, zo.id, z2.id};
-  data_k.attr.api.compute_type = ComputeType::kComputeInvalid;
 
   ge::ascir_op::Load load_i("load_i");
   load_i.x = data_i.y;
@@ -269,7 +266,6 @@ TEST(TilingGroupUT, gen_non_first_axis_concat_axis_group) {
   *load_i.y.axis = {z0.id, z1.id, zo.id, z2.id};
   *load_i.y.repeats = {s0, s1, si, s2};
   *load_i.y.strides = {s1 * si * s2, si * s2, s2, ge::ops::One};
-  load_i.attr.api.compute_type = ComputeType::kComputeLoad;
 
   ge::ascir_op::Load load_j("load_j");
   load_j.x = data_j.y;
@@ -277,7 +273,6 @@ TEST(TilingGroupUT, gen_non_first_axis_concat_axis_group) {
   *load_j.y.axis = {z0.id, z1.id, zo.id, z2.id};
   *load_j.y.repeats = {s0, s1, sj, s2};
   *load_j.y.strides = {s1 * sj * s2, sj * s2, s2, ge::ops::One};
-  load_j.attr.api.compute_type = ComputeType::kComputeLoad;
 
   ge::ascir_op::Load load_k("load_k");
   load_k.x = data_k.y;
@@ -285,7 +280,6 @@ TEST(TilingGroupUT, gen_non_first_axis_concat_axis_group) {
   *load_k.y.axis = {z0.id, z1.id, zo.id, z2.id};
   *load_k.y.repeats = {s0, s1, sk, s2};
   *load_k.y.strides = {s1 * sk * s2, sk * s2, s2, ge::ops::One};
-  load_k.attr.api.compute_type = ComputeType::kComputeLoad;
 
   ge::ascir_op::Concat concat("concat");
 
@@ -295,7 +289,6 @@ TEST(TilingGroupUT, gen_non_first_axis_concat_axis_group) {
   *concat.y.axis = {z0.id, z1.id, zo.id, z2.id};
   *concat.y.repeats = {s0, s1, so, s2};
   *concat.y.strides = {s1 * so * s2, so * s2, s2, ge::ops::One};
-  concat.attr.api.compute_type = ComputeType::kComputeConcat;
 
   ge::ascir_op::Store store("store");
   store.x = concat.y;
@@ -304,14 +297,12 @@ TEST(TilingGroupUT, gen_non_first_axis_concat_axis_group) {
   *store.y.axis = {z0.id, z1.id, zo.id, z2.id};
   *store.y.repeats = {s0, s1, so, s2};
   *store.y.strides = {s1 * so * s2, so * s2, s2, ge::ops::One};
-  store.attr.api.compute_type = ComputeType::kComputeStore;
 
   ge::ascir_op::Output y("y");
   y.x = store.y;
   y.attr.sched.axis = {z0.id, z1.id, zo.id, z2.id};
   y.y.dtype = ge::DT_FLOAT16;
   *y.y.axis = {z0.id, z1.id, zo.id, z2.id};
-  y.attr.api.compute_type = ComputeType::kComputeInvalid;
 
   auto concat_node = graph.FindNode("concat");
   AxisGroup res;

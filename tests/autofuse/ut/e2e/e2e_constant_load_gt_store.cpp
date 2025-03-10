@@ -76,54 +76,54 @@ void ConstantLoadGtStore_BeforeAutofuse(ge::AscGraph &graph) {
 
 void ConstantLoadGtStore_AfterInferOutput(ge::AscGraph &graph) {
   auto constant = graph.FindNode("constant");
-  constant->attr.api.compute_type = ComputeType::kComputeInvalid;
 
   auto x = graph.FindNode("x");
-  x->attr.api.compute_type = ComputeType::kComputeInvalid;
 
   auto load = graph.FindNode("load");
   load->outputs[0].attr.dtype = ge::DT_FLOAT16;
-  load->attr.api.compute_type = ComputeType::kComputeLoad;
 
   auto gt = graph.FindNode("gt");
   gt->outputs[0].attr.dtype = ge::DT_UINT8;
   gt->outputs[0].attr.axis = load->outputs[0].attr.axis;
   gt->outputs[0].attr.repeats = load->outputs[0].attr.repeats;
   gt->outputs[0].attr.strides = load->outputs[0].attr.strides;
-  gt->attr.api.compute_type = ComputeType::kComputeElewise;
 
   auto store = graph.FindNode("store");
   store->outputs[0].attr.dtype = ge::DT_UINT8;
-  store->attr.api.compute_type = ComputeType::kComputeStore;
 
   auto y = graph.FindNode("y");
-  y->attr.api.compute_type = ComputeType::kComputeInvalid;
 }
 
 void ConstantLoadGtStore_AfterGetApiInfo(ge::AscGraph &graph) {
   auto x = graph.FindNode("x");
   x->attr.api.type = ApiType::kAPITypeBuffer;
   x->attr.api.unit = ComputeUnit::kUnitNone;
+  x->attr.api.compute_type = ComputeType::kComputeInvalid;
 
   auto constant = graph.FindNode("constant");
   constant->attr.api.type = ApiType::kAPITypeBuffer;
   constant->attr.api.unit = ComputeUnit::kUnitNone;
+  constant->attr.api.compute_type = ComputeType::kComputeInvalid;
 
   auto load = graph.FindNode("load");
   load->attr.api.type = ApiType::kAPITypeCompute;
   load->attr.api.unit = ComputeUnit::kUnitMTE2;
+  load->attr.api.compute_type = ComputeType::kComputeLoad;
 
   auto gt = graph.FindNode("gt");
   gt->attr.api.type = ApiType::kAPITypeCompute;
   gt->attr.api.unit = ComputeUnit::kUnitVector;
+  gt->attr.api.compute_type = ComputeType::kComputeElewise;
 
   auto store = graph.FindNode("store");
   store->attr.api.type = ApiType::kAPITypeCompute;
   store->attr.api.unit = ComputeUnit::kUnitMTE2;
+  store->attr.api.compute_type = ComputeType::kComputeStore;
 
   auto y = graph.FindNode("y");
   y->attr.api.type = ApiType::kAPITypeBuffer;
   y->attr.api.unit = ComputeUnit::kUnitNone;
+  y->attr.api.compute_type = ComputeType::kComputeInvalid;
 }
 
 void ConstantLoadGtStore_AfterScheduler(ge::AscGraph &graph) {

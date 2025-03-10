@@ -98,48 +98,44 @@ void LoadAbsStore_BeforeAutofuse_z0_SplitTo_z0TBz0Tbz0t(ge::AscGraph &graph) {
 }
 
 void LoadAbsStore_AfterInferOutput(ge::AscGraph &graph) {
-  auto x = graph.FindNode("x");
-  x->attr.api.compute_type = ComputeType::kComputeInvalid; // ComputeType::COMPUTE_DATA;
-
   auto load = graph.FindNode("load");
   load->outputs[0].attr.dtype = ge::DT_FLOAT16;
-  load->attr.api.compute_type = ComputeType::kComputeLoad;
 
   auto abs = graph.FindNode("abs");
   abs->outputs[0].attr.dtype =(ge::DataType)load->outputs[0].attr.dtype;
   abs->outputs[0].attr.axis = load->outputs[0].attr.axis;
   abs->outputs[0].attr.repeats = load->outputs[0].attr.repeats;
   abs->outputs[0].attr.strides = load->outputs[0].attr.strides;
-  abs->attr.api.compute_type = ComputeType::kComputeElewise;
 
   auto store = graph.FindNode("store");
   store->outputs[0].attr.dtype = (ge::DataType)abs->outputs[0].attr.dtype;
-  store->attr.api.compute_type = ComputeType::kComputeStore;
-
-  auto y = graph.FindNode("y");
-  y->attr.api.compute_type = ComputeType::kComputeInvalid;
 }
 
 void LoadAbsStore_AfterGetApiInfo(ge::AscGraph &graph) {
   auto x = graph.FindNode("x");
+  x->attr.api.compute_type = ComputeType::kComputeInvalid;
   x->attr.api.type = ApiType::kAPITypeBuffer;
   x->attr.api.unit = ComputeUnit::kUnitNone;
 
   auto load = graph.FindNode("load");
+  load->attr.api.compute_type = ComputeType::kComputeLoad;
   load->attr.api.type = ApiType::kAPITypeCompute;
   load->attr.api.unit = ComputeUnit::kUnitMTE2;
 
   auto abs = graph.FindNode("abs");
   abs->attr.api.type = ApiType::kAPITypeCompute;
   abs->attr.api.unit = ComputeUnit::kUnitVector;
+  abs->attr.api.compute_type = ComputeType::kComputeElewise;
 
   auto store = graph.FindNode("store");
   store->attr.api.type = ApiType::kAPITypeCompute;
   store->attr.api.unit = ComputeUnit::kUnitMTE2;
+  store->attr.api.compute_type = ComputeType::kComputeStore;
 
   auto y = graph.FindNode("y");
   y->attr.api.type = ApiType::kAPITypeBuffer;
   y->attr.api.unit = ComputeUnit::kUnitNone;
+  y->attr.api.compute_type = ComputeType::kComputeInvalid;
 }
 
 void LoadAbsStore_AfterScheduler(ge::AscGraph &graph) {

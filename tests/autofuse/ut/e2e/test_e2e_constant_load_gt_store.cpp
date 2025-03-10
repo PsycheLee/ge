@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 #include "e2e_constant_load_gt_store.h"
-
+#include "ascgraph_info_complete.h"
 #include "gtest/gtest.h"
 #include "ascir_utils.h"
 #include "optimize.h"
@@ -32,7 +32,7 @@ class E2E_ConstantLoadGTStore: public ::testing::Test {
 TEST_F(E2E_ConstantLoadGTStore, InferOutput) {
   ge::AscGraph test_graph("test_constant_load_gt_store");
   ConstantLoadGtStore_BeforeAutofuse(test_graph);
-  optimizer.InferOutput(test_graph);
+  optimize::AscGraphInfoComplete::InferOutput(test_graph);
 
   ge::AscGraph expect_graph("test_constant_load_gt_store");
   ConstantLoadGtStore_BeforeAutofuse(expect_graph);
@@ -47,7 +47,7 @@ TEST_F(E2E_ConstantLoadGTStore, GetApiInfo) {
 
   ge::AscGraph test_impl_graph("test_constant_load_gt_store");
   test_impl_graph.CopyFrom(test_graph);
-  optimizer.GetApiInfo(test_graph, test_impl_graph);
+  optimize::AscGraphInfoComplete::CompleteApiInfo(test_impl_graph);
 
   ge::AscGraph expect_impl_graph("test_constant_load_gt_store");
   expect_impl_graph.CopyFrom(test_graph);
@@ -64,7 +64,7 @@ TEST_F(E2E_ConstantLoadGTStore, AfterSchedule) {
 
   ge::AscGraph test_impl_graph("test_constant_load_gt_store");
   test_impl_graph.CopyFrom(test_graph);
-  optimizer.GetApiInfo(test_graph, test_impl_graph);
+  optimize::AscGraphInfoComplete::CompleteApiInfo(test_impl_graph);
 
   ge::AscGraph expect_impl_graph("test_constant_load_gt_store");
   expect_impl_graph.CopyFrom(test_impl_graph);
