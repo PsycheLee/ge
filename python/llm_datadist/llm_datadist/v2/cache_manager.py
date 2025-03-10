@@ -17,9 +17,9 @@ from llm_datadist.status import handle_llm_status, raise_if_false, raise_if_true
 from llm_datadist.utils import log
 from llm_datadist.utils.utils import check_isinstance, check_dict, check_uint32, check_int64, check_uint64
 from llm_datadist.v2.llm_types import CacheDesc, Cache, CacheKey, CacheKeyByIdAndIndex, BlocksCacheKey, Placement, \
-    TransferConfig, CacheTask, LayerSynchronizer
+    TransferConfig, CacheTask, LayerSynchronizer, TransferWithCacheKeyConfig, PushType, check_layer_range
 from llm_datadist.v2.llm_utils import (
-    is_invalid_id, is_valid_id, pack_cache_desc, pack_cache_key, pack_block_cache_key, \
+    pack_cache_desc, pack_cache_key, pack_block_cache_key, \
     pack_cache_key_by_id, transfer_cache_async, TransferCacheParameters, layer_range_to_tensor_indices
 )
 
@@ -299,17 +299,21 @@ class CacheManager(object):
         check_isinstance("cache_desc", cache_desc, CacheDesc)
         check_isinstance("addrs", addrs, list, int)
         check_isinstance("cache_keys", cache_keys, [tuple, list], CacheKey)
+        check_isinstance("remote_accessible", remote_accessible, bool)
+        raise_if_true(self._is_call_linked and remote_accessible,
+                      "you can not register remote accessible cache after link.")
         raise_if_false(len(addrs) > 0, "addrs can not be empty.")
         raise_if_false(len(addrs) == cache_desc.num_tensors,
                        "addrs length should be equal to num_tensors.")
         for addr in addrs:
             raise_if_false(addr != 0, "addr can not be zero.")
         wrapped_cache_keys = [pack_cache_key(cache_key) for cache_key in cache_keys]
+        inner_remote_accessible = self._get_remote_accessible('register_cache', cache_desc, remote_accessible)
         ret, cache_id_and_addr = self._llm_datadist.register_cache(pack_cache_desc(cache_desc), addrs,
-                                                                   wrapped_cache_keys)
+                                                                   wrapped_cache_keys, inner_remote_accessible)
         handle_llm_status(ret, '[register_cache]', cache_desc)
         cache = Cache(cache_id_and_addr[0], cache_desc, cache_id_and_addr[1][0], self, True, False)
-        log.info('[register_cache] success, cache_id = %d, remote_accessible = %s', cache.cache_id, remote_accessible)
+        log.info('[register_cache] success, cache_id = %d.', cache.cache_id)
         return cache
 
     def register_blocks_cache(self, cache_desc: CacheDesc, addrs: List[int],
@@ -325,15 +329,18 @@ class CacheManager(object):
         check_isinstance("cache_desc", cache_desc, CacheDesc)
         check_isinstance("addrs", addrs, list, int)
         check_isinstance("blocks_cache_key", blocks_cache_key, BlocksCacheKey)
+        check_isinstance("remote_accessible", remote_accessible, bool)
+        raise_if_true(self._is_call_linked and remote_accessible == True,
+                      "you can not register remote accessible cache after link.")
         raise_if_false(len(addrs) > 0, "addrs can not be empty.")
         cache_desc._is_blocks = True
         cache_keys = [pack_block_cache_key(blocks_cache_key)] if blocks_cache_key is not None else []
+        inner_remote_accessible = self._get_remote_accessible('register_blocks_cache', cache_desc, remote_accessible)
         ret, cache_id_and_addr = self._llm_datadist.register_cache(pack_cache_desc(cache_desc), addrs,
-                                                                   cache_keys)
+                                                                   cache_keys, inner_remote_accessible)
         handle_llm_status(ret, '[register_blocks_cache]', cache_desc)
         cache = Cache(cache_id_and_addr[0], cache_desc, cache_id_and_addr[1][0], self, True, True)
-        log.info('[register_blocks_cache] success, cache_id = %d, remote_accessible = %s', cache.cache_id,
-                 remote_accessible)
+        log.info('[register_blocks_cache] success, cache_id = %d', cache.cache_id)
         return cache
 
     def remove_cache_key(self, cache_key: CacheKey) -> None:
@@ -417,18 +424,97 @@ class CacheManager(object):
     def transfer_cache_async(self,
                              src_cache: Cache,
                              layer_synchronizer: LayerSynchronizer,
-                             transfer_configs: Union[List[TransferConfig], Tuple[TransferConfig]],
+                             transfer_configs: Union[List[Union[TransferConfig, TransferWithCacheKeyConfig]],
+                                                     Tuple[Union[TransferConfig, TransferWithCacheKeyConfig]]],
                              src_block_indices: Optional[Union[List[int], Tuple[int]]] = None,
                              dst_block_indices: Optional[Union[List[int], Tuple[int]]] = None,
                              dst_block_memory_size: Optional[int] = None) -> CacheTask:
         check_isinstance("src_cache", src_cache, Cache, allow_none=False)
         raise_if_true(src_cache.cache_desc.placement == Placement.HOST, "src cache not support placement HOST")
-        raise_if_true(self._enable_remote_cache_accessible,
-                      "transfer_cache_async is not supported while enable_remote_cache_accessible is True")
         params = TransferCacheParameters(src_cache,
                                          transfer_configs,
                                          src_block_indices,
                                          dst_block_indices,
                                          dst_block_memory_size)
         log.info('[transfer_cache_async] start, params = %s', params)
-        return transfer_cache_async(params, layer_synchronizer, self._llm_datadist.transfer_cache_v2)
+        return transfer_cache_async(params, layer_synchronizer, self._llm_datadist.transfer_cache_v2,
+                                    enable_remote_cache=self._enable_remote_cache_accessible)
+
+    def push_cache(self,
+                   dst_cache_key: CacheKeyByIdAndIndex,
+                   src_cache: Cache,
+                   src_batch_index: int = 0,
+                   src_layer_range: range = None,
+                   dst_layer_range: range = None) -> None:
+        # only C2C
+        raise_if_false(self._enable_remote_cache_accessible,
+                       "push_cache is only supported while enable_remote_cache_accessible is True")
+        check_isinstance("dst_cache_key", dst_cache_key, [CacheKeyByIdAndIndex])
+        check_isinstance("src_cache", src_cache, Cache)
+        check_uint32("src_batch_index", src_batch_index)
+        raise_if_false(not src_cache.is_blocks_cache, 'param check failed, cache can not be blocks cache.')
+        raise_if_false(self._is_memory_prepared, "you should check whether memory is prepared or not firstly.")
+        check_layer_range('src_layer_range', src_layer_range, False)
+        check_layer_range('dst_layer_range', dst_layer_range, False)
+        raise_if_false(len(src_layer_range) == len(dst_layer_range),
+                       "src_layer_range size should be equal to size of dst_layer_range size.")
+        log.info('[push_cache] start, cache_id = %d, src_batch_index = %d, dst_cache_key = %s, '
+                 'src_layer_range = %s, dst_layer_range = %s',
+                 src_cache.cache_id, src_batch_index, dst_cache_key, src_layer_range, dst_layer_range)
+        for i, src_layer_index in enumerate(list(src_layer_range)):
+            dst_layer_index = dst_layer_range[i]
+            transfer_config = (src_cache.cache_id, src_batch_index, src_layer_index, [],
+                               dst_cache_key.cluster_id, dst_cache_key.cache_id,
+                               dst_cache_key.batch_index, PushType.CACHE_KEY_BY_ID.value, dst_layer_index)
+            block_config = (0, [], [])
+            ret = self._llm_datadist.transfer_cache_v2(0, transfer_config, block_config)
+            handle_llm_status(ret, '[push_cache]', dst_cache_key)
+        log.info('[push_cache] success')
+
+    def push_blocks(self,
+                    dst_cache_key: BlocksCacheKey,
+                    src_cache: Cache,
+                    src_blocks: Optional[Union[Tuple[int], List[int]]] = (),
+                    dst_blocks: Union[Tuple[int], List[int]] = (),
+                    **kwargs):
+        # C2B or B2B
+        raise_if_false(self._enable_remote_cache_accessible,
+                       "push_blocks is only supported while enable_remote_cache_accessible is True")
+        check_isinstance("dst_cache_key", dst_cache_key, [BlocksCacheKey])
+        check_isinstance("src_cache", src_cache, Cache)
+        check_isinstance("src_blocks", src_blocks, [list, tuple], int)
+        check_isinstance("dst_blocks", dst_blocks, [list, tuple], int)
+        raise_if_false(src_cache.is_blocks_cache, 'param check failed, cache should be blocks cache.')
+        raise_if_false(len(dst_blocks) > 0, "dst_blocks can not be empty.")
+        raise_if_false(self._is_memory_prepared, "you should check whether memory is prepared or not firstly.")
+        src_layer_range = kwargs.get("src_layer_range")
+        dst_layer_range = kwargs.get("dst_layer_range")
+        check_layer_range('src_layer_range', src_layer_range, False)
+        check_layer_range('dst_layer_range', dst_layer_range, False)
+        raise_if_false(len(src_layer_range) == len(dst_layer_range),
+                       "src_layer_range size should be equal to size of dst_layer_range size.")
+        log.info('[push_blocks] start, cache_id = %d, dst_cache_key = %s, '
+                 'src_layer_range = %s, dst_layer_range = %s',
+                 src_cache.cache_id, dst_cache_key, src_layer_range, dst_layer_range)
+        for i, src_layer_index in enumerate(list(src_layer_range)):
+            dst_layer_index = dst_layer_range[i]
+            transfer_config = (src_cache.cache_id, 0, src_layer_index, [],
+                               dst_cache_key.cluster_id, dst_cache_key.model_id,
+                               0, PushType.BLOCKS_CACHE_KEY.value, dst_layer_index)
+            block_config = (0,
+                            src_blocks if src_blocks is not None else [],
+                            dst_blocks if dst_blocks is not None else [])
+            ret = self._llm_datadist.transfer_cache_v2(0, transfer_config, block_config)
+            handle_llm_status(ret, '[push_cache]', dst_cache_key)
+        log.info('[push_cache] success')
+
+    def _get_remote_accessible(self, func_name, cache_desc: CacheDesc, remote_accessible: Optional[bool] = None):
+        if remote_accessible is None:
+            inner_remote_accessible = self._is_call_linked and (cache_desc.placement == Placement.DEVICE)
+            log.info('[%s] start, set default remote_accessible = %s when cache placement = %s%s.',
+                     func_name, inner_remote_accessible, cache_desc.placement,
+                     ' after link' if self._is_call_linked else '')
+        else:
+            inner_remote_accessible = remote_accessible
+            log.info('[%s] start, set remote_accessible = %s.', func_name, inner_remote_accessible)
+        return inner_remote_accessible

@@ -32,7 +32,8 @@ class LLMDataDistV2Wrapper {
 
   static std::pair<ge::Status, CacheTuple> RegisterCache(const CacheDescTuple &cache_desc,
                                                          const std::vector<uintptr_t> &tensor_addrs,
-                                                         const std::vector<CacheKeyTuple> &cache_keys = {});
+                                                         const std::vector<CacheKeyTuple> &cache_keys,
+                                                         bool remote_accessible);
 
   static std::pair<ge::Status, CacheTuple> AllocateCache(const CacheDescTuple &cache_desc,
                                                          const std::vector<CacheKeyTuple> &cache_keys);
