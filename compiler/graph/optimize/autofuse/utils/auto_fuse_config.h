@@ -17,8 +17,14 @@ class AutoFuseConfig {
  public:
   struct FusionStrategySolverConfig {
     uint32_t max_fuse_rounds = 10U;  // 尝试融合的最大次数
-    int64_t max_proximity = 64;  // 融合节点里原始节点的最小排序和最大排序差值，较大可能会导致内存峰值增加
-    size_t max_fusion_size = 64U;  // 融合节点里原始节点最大个数
+    int64_t max_proximity = 64;      // 融合节点里原始节点的最小排序和最大排序差值，较大可能会导致内存峰值增加
+    size_t max_fusion_size = 64U;    // 融合节点里原始节点最大个数
+  };
+
+  struct LoweringStrategyConfig {
+    int64_t max_fused_loop_ops{64};       // loop融合循环节点的最大loop ops数
+    int64_t max_fused_loop_loads{4};      // loop融合循环节点的最大load数
+    int64_t max_k_for_vectorize_mm{256};  // 在n=1时，k小于等于该值，则触发将mm转换为mul+reduce的vector计算
   };
 
  public:
@@ -30,15 +36,15 @@ class AutoFuseConfig {
   AutoFuseConfig(AutoFuseConfig &&) = delete;
   AutoFuseConfig &operator=(AutoFuseConfig &&) = delete;
 
-  int64_t GetMaxFusedLoopOps() const {
-    return max_fused_loop_ops_;
+  [[nodiscard]] const static LoweringStrategyConfig &LoweringConfig() {
+    return Config().lowering_strategy_config_;
   }
 
-  int64_t GetMaxFusedLoopLoads() const {
-    return max_fused_loop_loads_;
+  static LoweringStrategyConfig &MutableLoweringConfig() {
+    return MutableConfig().lowering_strategy_config_;
   }
 
-  const FusionStrategySolverConfig &GetFusionStrategySolver() const {
+  [[nodiscard]] const FusionStrategySolverConfig &GetFusionStrategySolver() const {
     return fusion_strategy_solver_;
   }
 
@@ -49,9 +55,7 @@ class AutoFuseConfig {
  private:
   AutoFuseConfig() {}
   static AutoFuseConfig &Instance();
-  // Lowering config
-  int64_t max_fused_loop_ops_{64};   // loop融合循环节点的最大loop ops数
-  int64_t max_fused_loop_loads_{4};  // loop融合循环节点的最大load数
+  LoweringStrategyConfig lowering_strategy_config_;
   FusionStrategySolverConfig fusion_strategy_solver_;
 };
 

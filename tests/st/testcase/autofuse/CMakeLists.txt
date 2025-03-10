@@ -1,13 +1,12 @@
 
 file(GLOB_RECURSE AUTO_FUSE_TEST_SRCS CONFIGURE_DEPENDS "*.cc")
 file(GLOB_RECURSE AUTO_FUSE_SRCS CONFIGURE_DEPENDS "${AIR_CODE_DIR}/compiler/graph/optimize/autofuse/*.cc")
-file(GLOB_RECURSE INFERSHAPE_SRCS CONFIGURE_DEPENDS "${AIR_CODE_DIR}/compiler/graph/optimize/symbolic/infer_symbolic_shape/infer/*.cc")
-file(GLOB_RECURSE SYMBOLIC_SRCS CONFIGURE_DEPENDS  "${AIR_CODE_DIR}/compiler/graph/optimize/symbolic/infer_symbolic_shape/*.cc")
+file(GLOB_RECURSE SYMBOLIC_SRCS CONFIGURE_DEPENDS  "${AIR_CODE_DIR}/compiler/graph/optimize/symbolic/*.cc")
 add_executable(autofuse_test
         ${AUTO_FUSE_TEST_SRCS} ${AUTO_FUSE_SRCS}
         "${AIR_CODE_DIR}/tests/st/testcase/autofuse/test_symbolic_shape_inference.cc"
         "${AIR_CODE_DIR}/tests/ut/ge/graph/optimize/symbolic/symbolic_shape_test_utils.cc"
-        ${AUTO_FUSE_TEST_SRCS} ${INFERSHAPE_SRCS}
+        "${AIR_CODE_DIR}/tests/ut/ge/graph/optimize/symbolic/symbolic_shape_compute_unittest.cc"
         ${AUTO_FUSE_TEST_SRCS} ${SYMBOLIC_SRCS}
 )
 

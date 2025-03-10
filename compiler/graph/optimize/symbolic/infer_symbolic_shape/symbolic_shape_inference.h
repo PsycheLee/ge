@@ -39,6 +39,7 @@ class SymbolicShapeInference {
   bool IsSameSymbolicTensor(const GeTensorDescPtr &src, const GeTensorDescPtr &dst) const;
   bool NoNeedSymbolicShapeInfer(const NodePtr &node) const;
   Status UseStaticShapeIfWeCan(NodePtr &node, OpDescPtr &op_desc) const;
+  Status DoComputeAndUpdate(NodePtr &node, OpDescPtr &op_desc) const;
   Status DoInferAndUpdate(NodePtr &node, OpDescPtr &op_desc,
                           const gert::OpImplKernelRegistry::OpImplFunctionsV2 &func) const;
 };

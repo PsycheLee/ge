@@ -30,6 +30,17 @@ class SymbolicInfoUtils {
     return result;
   }
 
+  static std::string VectorToStr(const std::vector<int64_t> &vec) {
+    std::string result = "[";
+    for (size_t i = 0; i < vec.size(); ++i) {
+      result += std::to_string(vec[i]);
+      if (i < vec.size() - 1) {
+        result += ", ";
+      }
+    }
+    result += "]";
+    return result;
+  }
   /**
   * 广播`shapes`，生成`b_shape`，并标记`need_broadcast`。
   * @param shapes 输入的shape，每个元素是一个shape，每个shape是一个维度数组

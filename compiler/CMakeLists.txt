@@ -113,7 +113,7 @@ set(COMPILER_DATA_FLOW_SRC_LIST
     "pne/data_flow_graph/model_pp.cc"
 )
 file(GLOB_RECURSE SYMBOL_SHAPE_INFER_FUNCS_SRCS CONFIGURE_DEPENDS
-    "graph/optimize/symbolic/infer_symbolic_shape/*.cc"
+    "graph/optimize/symbolic/*.cc"
 )
 file(GLOB_RECURSE MEM_CHECK_FUNCS_SRCS CONFIGURE_DEPENDS "graph/optimize/mem_layout_conflict_optimize/checker/funcs/*.cc" )
 set(COMPILER_SRC_LIST

@@ -113,7 +113,8 @@ KernelBox GetKernelBox(const ge::OutDataAnchorPtr &dst);
 LoopVar Scalar(std::string face, ge::DataType dtype);
 LoopVar Broadcast(const LoopVar &op, std::vector<BroadcastOp::DimKind> status);
 LoopVar Broadcast(const LoopVar &op, std::vector<Expression> src, std::vector<Expression> dst);
-LoopVar LoadSeed(std::string name, const LoopVar &offset);
+LoopVar Permute(const LoopVar &op, std::vector<size_t> order);
+LoopVar LoadSeed(const std::string& name, const LoopVar &offset);
 LoopVar ToDtypeBitcast(const LoopVar &x, ge::DataType dst_type, ge::DataType src_type);
 
 MAKE_POINTWISE_INST1(Abs);

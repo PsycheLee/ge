@@ -79,7 +79,7 @@ void SetUpInputsDataDependency() {
   IMPL_OP(Unsqueeze).InputsDataDependency({});
   IMPL_OP(GatherV2).InputsDataDependency({2});
   IMPL_OP(Pack).InputsDataDependency({});
-  IMPL_OP(Unpack).InputsDataDependency({});
+  IMPL_OP(Unpack).InputsDataDependency({}).PrivateAttr("axis", static_cast<int64_t>(0));
   IMPL_OP(LessEqual).InputsDataDependency({});
   IMPL_OP(ExpandDims).InputsDataDependency({1});
   IMPL_OP(Pad).InputsDataDependency({1});

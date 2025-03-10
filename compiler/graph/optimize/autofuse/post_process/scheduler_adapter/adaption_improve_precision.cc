@@ -20,19 +20,37 @@ namespace {
 static const std::unordered_map<std::string, std::string> kTypeToGroup = {
     {kCastType, kCastType}, {kLoadType, kLoadType}, {kStoreType, kStoreType}};
 
+bool IsLowPrecisionDataType(DataType dtype) {
+  return dtype == DT_FLOAT16 || dtype == DT_BF16;
+}
+
+bool IsHighPrecisionDataType(DataType dtype) {
+  return dtype == DT_FLOAT;
+}
+
+bool IsFloatDataType(DataType dtype) {
+  return (IsLowPrecisionDataType(dtype) || IsHighPrecisionDataType(dtype));
+}
+
 // 判断是否需要删除节点
 bool ShouldDeleteCastNode(const NodePtr &node, const NodePtr &peer_in_node, const NodePtr &peer_out_node,
-                          DataType peer_dtype, DataType output_dtype) {
+                          DataType peer_output_dtype, DataType output_dtype) {
   if (peer_in_node->GetType() == kStoreType) {
-    GELOGI("Node %s is before Store node, do not need del.", node->GetName().c_str());
+    if (IsHighPrecisionDataType(output_dtype) && IsLowPrecisionDataType(peer_output_dtype)) {
+      return true;
+    }
+    GELOGD("Node %s is before Store node, and it's need to change dtype, do not del it.", node->GetName().c_str());
     return false;
   }
   if (peer_out_node->GetType() == kLoadType) {
-    GELOGI("Node %s is after Load node, do not need del.", node->GetName().c_str());
+    if (IsLowPrecisionDataType(output_dtype) && IsHighPrecisionDataType(peer_output_dtype)) {
+      return true;
+    }
+    GELOGD("Node %s is after Load node, and it's need to change dtype, do not del it.", node->GetName().c_str());
     return false;
   }
-  return (output_dtype == DT_FLOAT16 || output_dtype == DT_BF16 || output_dtype == DT_FLOAT) &&
-         (peer_dtype == DT_FLOAT16 || peer_dtype == DT_BF16 || peer_dtype == DT_FLOAT);
+  // 如果此cast实现的是fp32和fp16或者bf16之间的转换，则需要删除
+  return IsFloatDataType(output_dtype) && IsFloatDataType(peer_output_dtype);
 }
 
 // 判断是否需要修改节点数据类型
@@ -59,10 +77,10 @@ Status CastNodeProc(const AscGraph &asc_graph, const NodePtr &node) {
   // 获取当前节点的输出描述符
   GeTensorDescPtr output_tensor_desc;
   GE_ASSERT_SUCCESS(asc_adapt::GetOutputTensorDesc(node, output_tensor_desc));
-  const auto peer_dtype = peer_output_tensor_desc->GetDataType();
+  const auto peer_output_dtype = peer_output_tensor_desc->GetDataType();
   const auto output_dtype = output_tensor_desc->GetDataType();
   // 判断是否需要删除节点
-  if (ShouldDeleteCastNode(node, peer_in_node, peer_out_node, peer_dtype, output_dtype)) {
+  if (ShouldDeleteCastNode(node, peer_in_node, peer_out_node, peer_output_dtype, output_dtype)) {
     GE_ASSERT_SUCCESS(asc_adapt::DelNode(asc_graph, node));
     GELOGI("Node %s %s is deleted.", node->GetName().c_str(), node->GetType().c_str());
     return SUCCESS;
@@ -81,7 +99,7 @@ Status CastNodeProc(const AscGraph &asc_graph, const NodePtr &node) {
   GELOGI("Node %s %s keeps dtype %s (peer out node %s %s dtype is %s).", node->GetName().c_str(),
          node->GetType().c_str(), TypeUtils::DataTypeToSerialString(output_dtype).c_str(),
          peer_out_node->GetName().c_str(), peer_out_node->GetType().c_str(),
-         TypeUtils::DataTypeToSerialString(peer_dtype).c_str());
+         TypeUtils::DataTypeToSerialString(peer_output_dtype).c_str());
 
   return SUCCESS;
 }

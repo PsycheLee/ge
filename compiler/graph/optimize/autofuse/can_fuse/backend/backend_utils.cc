@@ -755,6 +755,7 @@ bool BackendUtils::TryAscDataNodeMerge(const NodePtr &node1, const NodePtr &node
   } else if (!IsSimplestLoad(load_node1, node1) && IsSimplestLoad(load_node2, node2)) {
     GELOGD("data node: %s(%s) is view and data node: %s(%s) is no view, data node can fuse.", node1->GetNamePtr(),
            node1->GetType().c_str(), node2->GetNamePtr(), node2->GetType().c_str());
+    GE_ASSERT_SUCCESS(TransferOutputTensorToOtherNode(load_node1, load_node2));
     return true;
   }
   GELOGD("data node: %s(%s) and data node: %s(%s) mismatch, data node can't fuse.", node1->GetNamePtr(),
