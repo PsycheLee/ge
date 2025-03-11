@@ -23,6 +23,7 @@ graphStatus GetInputSymbolsValue(gert::InferSymbolComputeContext *context,
                                  std::vector<std::vector<Expression>> &input_symbols_value) {
   for (size_t i = 0UL; i < context->GetComputeNodeInputNum(); i++) {
     GE_ASSERT_NOTNULL(context->GetInputSymbolTensor(i)->GetSymbolicValue());
+    GE_ASSERT_TRUE(!context->GetInputSymbolTensor(i)->GetSymbolicValue()->empty());
     input_symbols_value.emplace_back(*context->GetInputSymbolTensor(i)->GetSymbolicValue());
   }
   return SUCCESS;
@@ -85,7 +86,8 @@ static graphStatus PackSymbolicKernelCompute(gert::InferSymbolComputeContext *co
   std::vector<std::vector<Expression>> input_symbols_value;
   auto ret = GetInputSymbolsValue(context, input_symbols_value);
   if (ret != SUCCESS) {
-    return ret;
+    GELOGI("get input symbolic value failed");
+    return UNSUPPORTED;
   }
 
   // 计算输出的symbolsValue
