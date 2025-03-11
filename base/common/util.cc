@@ -228,7 +228,7 @@ bool CheckInputPathValid(const std::string &file_path, const std::string &atc_pa
     char_t err_buf[kMaxErrorStrLength + 1U] = {};
     const auto err_msg = mmGetErrorFormatMessage(mmGetErrorCode(), &err_buf[0], kMaxErrorStrLength);
     PathValidErrReport(file_path, atc_param, "cat not access, errmsg:" + std::string(err_msg));
-    GELOGW("Read file[%s] failed, errmsg[%s]", file_path.c_str(), err_msg);
+    GELOGW("Read file[%s] unsuccessful, errmsg[%s]", file_path.c_str(), err_msg);
     return false;
   }
 
@@ -279,7 +279,7 @@ bool CheckOutputPathValid(const std::string &file_path, const std::string &atc_p
       char_t err_buf[kMaxErrorStrLength + 1U] = {};
       const auto err_msg = mmGetErrorFormatMessage(mmGetErrorCode(), &err_buf[0], kMaxErrorStrLength);
       PathValidErrReport(file_path, atc_param, "cat not access, errmsg:" + std::string(err_msg));
-      GELOGW("Write file[%s] failed, errmsg[%s]", real_path.c_str(), err_msg);
+      GELOGW("Write file[%s] unsuccessful, errmsg[%s]", real_path.c_str(), err_msg);
       return false;
     }
   } else {
@@ -317,7 +317,7 @@ FMK_FUNC_HOST_VISIBILITY bool ValidateStr(const std::string &file_path, const st
   int32_t ret = regcomp(&reg, mode.c_str(), cflags);
   if (static_cast<bool>(ret)) {
     (void)regerror(ret, &reg, &ebuff[0U], static_cast<size_t>(kMaxBuffSize));
-    GELOGW("regcomp failed, reason: %s", &ebuff[0U]);
+    GELOGW("regcomp unsuccessful, reason: %s", &ebuff[0U]);
     regfree(&reg);
     return true;
   }

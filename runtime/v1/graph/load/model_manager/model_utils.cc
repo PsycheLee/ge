@@ -316,7 +316,7 @@ std::vector<ccAICPUTensor> ModelUtils::GetInputDescs(const ConstOpDescPtr &op_de
 
     uint32_t dim_cnt = 0U;
     if (TensorUtils::GetRealDimCnt(*tensor_desc, dim_cnt) != GRAPH_SUCCESS) {
-      GELOGW("Get dim_cnt failed");
+      GELOGW("Get dim_cnt unsuccessful");
       continue;
     }
 
@@ -1569,7 +1569,7 @@ Status ModelUtils::GetSpaceRegistries(const ge::GeRootModelPtr &root_model,
     auto default_space_registries = gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistries();
     for (size_t i = 0; i < default_space_registries.size(); ++i) {
       if (default_space_registries[i] == nullptr) {
-        GELOGW("Attention: No default opp version:[%zu] registry exist. Tiling or infershape will be failed!", i);
+        GELOGW("Attention: No default opp version:[%zu] registry exist. Tiling or infershape will be unsuccessful!", i);
         continue;
       }
       space_registries->at(i) = default_space_registries[i];

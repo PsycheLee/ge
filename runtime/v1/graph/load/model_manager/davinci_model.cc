@@ -247,13 +247,13 @@ DavinciModel::DavinciModel(const int32_t priority, const std::shared_ptr<ModelLi
 DavinciModel::~DavinciModel() noexcept {
   // static model has not finalized
   if (!has_finalized_) {
-    GELOGI("Davinci model: %u starts to finalize.", model_id_);
+    GELOGI("Npu model: %u starts to finalize.", model_id_);
     // clear exception dump info before stream release
     exception_dumper_.Clear();
     UnbindTaskSinkStream();
     DestroyStream();
     DestroyResources();
-    GELOGI("Davinci model: %u success to finalize.", model_id_);
+    GELOGI("Npu model: %u success to finalize.", model_id_);
 
     if ((reusable_stream_allocator_ != nullptr) && (!is_outer_allocator_)) {
       delete reusable_stream_allocator_;
@@ -263,7 +263,7 @@ DavinciModel::~DavinciModel() noexcept {
 }
 
 void DavinciModel::DestroyResources() {
-  GELOGD("Davinci model: %u start to destroy resources.", model_id_);
+  GELOGD("Npu model: %u start to destroy resources.", model_id_);
   GE_CHK_STATUS(ModelRunStop());
   if (GetDieId() != std::numeric_limits<int64_t>::max()) {
     GE_CHK_RT(rtSetDie(static_cast<int32_t>(GetDieId())));
@@ -350,7 +350,7 @@ void DavinciModel::DestroyResources() {
   }
 
   has_finalized_ = true;
-  GELOGD("Davinci model: %u success to destroy resources.", model_id_);
+  GELOGD("Npu model: %u success to destroy resources.", model_id_);
 }
 
 void DavinciModel::ClearTaskAddrs() {
@@ -776,7 +776,7 @@ void DavinciModel::SetStaticModelShapeConfig() {
 
 Status DavinciModel::InitAddrRefreshKernelBin() {
   if (gert::GlobalDumper::GetInstance()->IsEnable(gert::DumpType::kOverflowDump)) {
-    GELOGI("Davinci model do not register UpdateModelParam op when overflow enabled.");
+    GELOGI("Npu model do not register UpdateModelParam op when overflow enabled.");
     return SUCCESS;
   }
   std::string soc_version;
@@ -813,7 +813,7 @@ Status DavinciModel::InitAddrRefreshKernelBin() {
     return SUCCESS;
   }
   if (logLevel_ <= DLOG_INFO) {
-    GELOGI("Davinci model add addr refresh kernel: %s", addr_refresh_kernel_name.c_str());
+    GELOGI("Npu model add addr refresh kernel: %s", addr_refresh_kernel_name.c_str());
   }
 
   uint8_t *buf = nullptr;
@@ -4749,7 +4749,7 @@ Status DavinciModel::ModelRunStop() {
 }
 
 void DavinciModel::UnbindTaskSinkStream() {
-  GELOGD("Davinci model: %u start to unbind streams.", model_id_);
+  GELOGD("Npu model: %u start to unbind streams.", model_id_);
   // check rt ctx is exist. rt api call will cause error log when ctx not exist
   rtContext_t current_ctx = nullptr;
   if (rtCtxGetCurrent(&current_ctx) != RT_ERROR_NONE) {
@@ -4779,11 +4779,11 @@ void DavinciModel::UnbindTaskSinkStream() {
   if (rt_entry_stream_ != nullptr) {
     GE_LOGW_IF(rtModelUnbindStream(rt_model_handle_, rt_entry_stream_) != RT_ERROR_NONE, "Unbind stream failed!");
   }
-  GELOGD("Davinci model: %u success to unbind streams.", model_id_);
+  GELOGD("Npu model: %u success to unbind streams.", model_id_);
 }
 
 void DavinciModel::DestroyStream() {
-  GELOGD("Davinci model: %u start to destroy stream.", model_id_);
+  GELOGD("Npu model: %u start to destroy stream.", model_id_);
   // check rt ctx is exist. rt api call will cause error log when ctx not exist
   rtContext_t current_ctx = nullptr;
   if (rtCtxGetCurrent(&current_ctx) != RT_ERROR_NONE) {
@@ -4816,7 +4816,7 @@ void DavinciModel::DestroyStream() {
     (void)reusable_stream_allocator_->DestroyStream(rt_stream_to_destroy_);
     rt_stream_to_destroy_ = nullptr;
   }
-  GELOGD("Davinci model: %u start to destroy stream.", model_id_);
+  GELOGD("Npu model: %u start to destroy stream.", model_id_);
 }
 
 Status DavinciModel::UpdateKnownNodeArgs(const std::vector<uint64_t> &inputs,
