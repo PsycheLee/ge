@@ -37,11 +37,12 @@ using CopyCacheParamTuple = std::tuple<int64_t,
                                        uint64_t,
                                        int64_t,
                                        uint64_t,
-                                       std::vector<std::pair<uint64_t, uint64_t>>>;
+std::vector<std::pair<uint64_t, uint64_t>>>;
 
 using TransferBlockConfigTuple = std::tuple<uint64_t, std::vector<uint64_t>, std::vector<uint64_t>>;
 
-using TransferCacheConfigTuple = std::tuple<uint64_t, uint64_t, uint64_t, std::vector<uintptr_t>, uint64_t>;
+using TransferCacheConfigTuple =
+  std::tuple<uint64_t, uint64_t, uint64_t, std::vector<uintptr_t>, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t>;
 
 class LLMDataDistWrapper {
  public:

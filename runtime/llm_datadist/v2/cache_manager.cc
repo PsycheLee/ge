@@ -225,6 +225,7 @@ CacheEntry CacheManager::CreateCacheEntry(const CacheDesc &cache_desc,
   }
   cache_entry.seq_len_dim_index = cache_desc.seq_len_dim_index;
   cache_entry.placement = static_cast<CachePlacement>(cache_desc.placement);
+  cache_entry.remote_accessible = cache_desc.remote_accessible;
   return cache_entry;
 }
 
