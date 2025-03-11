@@ -80,7 +80,7 @@ class FftsPlusProtoTransfer {
 
   ge::Status InitAicpuInfo(const ge::OpDescPtr &op_desc, const domi::FftsPlusAicpuCtxDef &ctx_def, void *&addr) const;
   ge::Status InitAicpuExtInfo(const ge::OpDescPtr &op_desc, const domi::FftsPlusAicpuCtxDef &ctx_def,
-                              void *&addr) const;
+                              const void* const& addr) const;
   ge::Status InitAicpuTaskExtInfo(const ge::OpDescPtr &op_desc, const std::string &ext_info,
                               std::shared_ptr<ge::hybrid::AicpuExtInfoHandler> &ext_handle) const;
   ge::Status InitAicpuIoAddrs(const ge::OpDescPtr &op_desc, const uintptr_t &io_addr, const size_t io_size) const;

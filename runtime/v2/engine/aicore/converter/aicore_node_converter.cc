@@ -481,7 +481,7 @@ ge::NodePtr BuildAtomicNode(const ge::NodePtr &origin_node, const bg::AtomicLowe
 static bg::ValueHolderPtr LaunchAtomic(const ge::NodePtr &node, const LowerInput &lower_input,
                                 const LoweringGlobalData::NodeCompileResult *compile_result,
                                 const bg::AtomicLoweringArg &atomic_lowering_arg) {
-  if (compile_result->task_defs.size() < AtomicTaskdefMinNum) {
+  if (compile_result == nullptr || compile_result->task_defs.size() < AtomicTaskdefMinNum) {
     return nullptr;
   }
   ge::ComputeGraphPtr tmp_graph = nullptr;
@@ -576,7 +576,7 @@ static bg::ValueHolderPtr LaunchAtomic(const ge::NodePtr &node, const LowerInput
 static bg::ValueHolderPtr LaunchStaticAtomic(const ge::NodePtr &node, const LowerInput &lower_input,
                                       const LoweringGlobalData::NodeCompileResult *compile_result,
                                       const bg::AtomicLoweringArg &atomic_lowering_arg) {
-  if (compile_result->task_defs.size() < AtomicTaskdefMinNum) {
+  if (compile_result == nullptr || compile_result->task_defs.size() < AtomicTaskdefMinNum) {
     return nullptr;
   }
   // 0. build atomic node & alloc rt arg

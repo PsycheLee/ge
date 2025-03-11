@@ -356,6 +356,7 @@ FFTS_REGISTER_NODE_CALCULATER(ge::kEngineNameAiCore, CalcAICoreArgsMem);
 bool LoweringAICoreIfPostProc(const ge::NodePtr &node, std::vector<bg::DevMemValueHolderPtr> &output_addrs) {
   const auto *mem_pool_types = node->GetOpDesc()->GetExtAttr<std::vector<uint32_t>>(kFtfsMemoryPoolType);
   size_t out_size = output_addrs.size();
+  GE_CHECK_NOTNULL_EXEC(mem_pool_types, return false);
   if (mem_pool_types->size() != out_size) {
     GELOGE(ge::FAILED, "The number of node[%s] memory pool types[%zu] is not equal to the number of addresses[%zu].",
            node->GetNamePtr(), mem_pool_types->size(), out_size);

@@ -970,7 +970,7 @@ ge::Status FftsPlusProtoTransfer::InitAicpuInfo(const ge::OpDescPtr &op_desc, co
 }
 
 ge::Status FftsPlusProtoTransfer::InitAicpuExtInfo(const ge::OpDescPtr &op_desc,
-    const domi::FftsPlusAicpuCtxDef &ctx_def, void *&addr) const {
+    const domi::FftsPlusAicpuCtxDef &ctx_def, const void* const& addr) const {
   (void)addr;
   GELOGI("Begin to init aicpu op ext info, thread dim is %u.", ctx_def.thread_dim());
   if (ctx_def.thread_dim() == 0U) {   // Zero mark for dynamic.

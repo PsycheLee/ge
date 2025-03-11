@@ -206,6 +206,10 @@ std::vector<std::string> CheckMemGuard(const KernelContext *context) {
   std::stringstream ss;
   std::vector<std::string> msgs;
   auto mem_guard = context->GetInputPointer<gert::ContinuousVector>(static_cast<size_t>(H2DInKey::MEM_GUARD));
+  if (mem_guard == nullptr) {
+    GELOGW("No mem guard.");
+    return msgs;
+  }
   auto guard_vec = reinterpret_cast<const MemGuard*>(mem_guard->GetData());
   for (size_t i = 0; i < mem_guard->GetSize(); ++i) {
     auto guard = guard_vec[i];

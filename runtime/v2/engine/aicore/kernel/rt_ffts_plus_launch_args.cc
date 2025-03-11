@@ -132,6 +132,7 @@ ge::graphStatus RtFFTSKernelLaunchArgs::CalcDynamicArgsSize(const ge::NodePtr &n
       auto index = dyn_io_vv[i][j];
       auto tensor_desc =
           is_input ? node->GetOpDesc()->MutableInputDesc(index) : node->GetOpDesc()->MutableOutputDesc(index);
+      FE_ASSERT_NOTNULL(tensor_desc);
       auto dim_num = tensor_desc->GetShape().IsScalar() ? 1 : tensor_desc->GetShape().GetDimNum();
       if (dim_num > MAX_DIM_NUM || dim_num == 0U) {
         dim_num = MAX_DIM_NUM;

@@ -64,6 +64,10 @@ TEST_F(FFTSUpdateKernelTestUT, test_NodeMemParaAssign) {
   run_context1.value_holder[static_cast<size_t>(kernel::H2DInKey::LAUNCH_FLAG)].Set(reinterpret_cast<void *>(launch_flag), nullptr);
   ASSERT_EQ(registry.FindKernelFuncs("FFTSTaskAndArgsCopy")->run_func(run_context1),
       ge::GRAPH_SUCCESS);
+
+  auto run_context_trace = BuildKernelRunContext(0, 0);
+  auto trace_res = registry.FindKernelFuncs("FFTSTaskAndArgsCopy")->trace_printer(run_context_trace);
+  ASSERT_EQ(trace_res.size(), 0);
 }
 
 TEST_F(FFTSUpdateKernelTestUT, test_skip_context) {

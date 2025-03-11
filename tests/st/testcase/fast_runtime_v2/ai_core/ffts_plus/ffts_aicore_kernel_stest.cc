@@ -393,6 +393,84 @@ TEST_F(FFTSAICoreKernelTestST, ffts_calculate_ffts_memory_reuse) {
   level_1_allocator->Finalize();
 }
 
+TEST_F(FFTSAICoreKernelTestST, ffts_calculate_ffts_memory_reuse_work_space) {
+  auto run_context = BuildKernelRunContext(11, 1);
+
+  auto level_1_allocator = memory::CachingMemAllocator::GetAllocator();
+  ASSERT_NE(level_1_allocator, nullptr);
+  auto level_2_allocator = memory::FftsMemAllocator::GetAllocator(*level_1_allocator, 2U);
+  ASSERT_NE(level_2_allocator, nullptr);
+
+  auto work_space = ContinuousVector::Create<memory::FftsMemBlock *>(3);
+  auto work_space_vector = reinterpret_cast<ContinuousVector *>(work_space.get());
+  work_space_vector->SetSize(3);
+  auto work_space_ptr = reinterpret_cast<memory::FftsMemBlock **>(work_space_vector->MutableData());
+  BlockAddr save_addr[3];
+  for (size_t i = 0; i < work_space_vector->GetSize(); i++) {
+    work_space_ptr[i] = level_2_allocator->Malloc(2);
+    save_addr[i] = work_space_ptr[i]->GetBlockAddr();
+  }
+
+  run_context.value_holder[0].Set(work_space_vector, nullptr);
+  size_t output_size = 2;
+  run_context.value_holder[1].Set((void *)output_size, nullptr);
+
+  auto output_addr_ptr_1 = level_2_allocator->Malloc(2);
+  auto save_output_addr_ptr_1 = output_addr_ptr_1->GetBlockAddr();
+  run_context.value_holder[2].Set(output_addr_ptr_1, nullptr);
+
+  auto output_addr_ptr_2 = level_2_allocator->Malloc(2);
+  auto save_output_addr_ptr_2 = output_addr_ptr_2->GetBlockAddr();
+  run_context.value_holder[3].Set(output_addr_ptr_2, nullptr);
+
+  auto ctx_ids = ContinuousVector::Create<int64_t>(4);
+  auto ctx_ids_vector = reinterpret_cast<ContinuousVector *>(ctx_ids.get());
+  ctx_ids_vector->SetSize(4);
+  auto ctx_ids_ptr = reinterpret_cast<int64_t*>(ctx_ids_vector->MutableData());
+  for (size_t i = 0; i < ctx_ids_vector->GetSize(); i++) {
+    ctx_ids_ptr[i] = i;
+  }
+  size_t old_output_size = 6;
+  run_context.value_holder[4].Set((void *)old_output_size, nullptr);
+
+  auto old_output_addr_ptr_1 = level_2_allocator->Malloc(2);
+  auto save_old_output_addr_ptr_1 = old_output_addr_ptr_1->GetBlockAddr();
+  old_output_addr_ptr_1->SetAddr(save_addr[1]);
+  run_context.value_holder[5].Set(old_output_addr_ptr_1, nullptr);
+  run_context.value_holder[6].Set(ctx_ids_vector, nullptr);
+
+  auto old_output_addr_ptr_2 = level_2_allocator->Malloc(2);
+  auto save_old_output_addr_ptr_2 = old_output_addr_ptr_2->GetBlockAddr();
+  old_output_addr_ptr_2->SetAddr(save_output_addr_ptr_2);
+  run_context.value_holder[7].Set(old_output_addr_ptr_2, nullptr);
+  run_context.value_holder[8].Set(ctx_ids_vector, nullptr);
+
+  auto old_output_addr_ptr_3 = work_space_ptr[0U];
+  run_context.value_holder[9].Set(old_output_addr_ptr_3, nullptr);
+  run_context.value_holder[10].Set(ctx_ids_vector, nullptr);
+
+  ASSERT_EQ(registry.FindKernelFuncs("FFTSCalculateFftsMemoryReuse")->outputs_creator(nullptr, run_context),
+            ge::GRAPH_SUCCESS);
+  ASSERT_EQ(registry.FindKernelFuncs("FFTSCalculateFftsMemoryReuse")->run_func(run_context),
+            ge::GRAPH_SUCCESS);
+
+  for (size_t i = 0; i < work_space_vector->GetSize(); i++) {
+    work_space_ptr[i]->SetAddr(save_addr[i]);
+    level_2_allocator->Free(work_space_ptr[i]);
+  }
+  output_addr_ptr_1->SetAddr(save_output_addr_ptr_1);
+  level_2_allocator->Free(output_addr_ptr_1);
+  output_addr_ptr_2->SetAddr(save_output_addr_ptr_2);
+  level_2_allocator->Free(output_addr_ptr_2);
+  old_output_addr_ptr_1->SetAddr(save_old_output_addr_ptr_1);
+  level_2_allocator->Free(old_output_addr_ptr_1);
+  old_output_addr_ptr_2->SetAddr(save_old_output_addr_ptr_2);
+  level_2_allocator->Free(old_output_addr_ptr_2);
+
+  level_2_allocator->Recycle();
+  level_1_allocator->Finalize();
+}
+
 TEST_F(FFTSAICoreKernelTestST, test_update_ffts_tiling_shape) {
   auto out_dep = ContinuousVector::Create<size_t>(3);
   auto out_dep_vector = reinterpret_cast<ContinuousVector *>(out_dep.get());
