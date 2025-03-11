@@ -88,6 +88,15 @@ std::string ReadableAscGraph(const AscGraph &asc_graph, bool trip_scope = true) 
   return ss.str();
 }
 
+REGISTER_LOWERING(SquaredDifferenceStub) {
+  auto box0 = loop::Load(node->GetInDataAnchor(0));
+  auto box1 = loop::Load(node->GetInDataAnchor(1));
+  auto sub_box = loop::Sub(box0, box1);
+  auto mul_box = loop::Mul(sub_box, sub_box);
+  loop::Store(node->GetOutDataAnchor(0), mul_box);
+  return GRAPH_SUCCESS;
+}
+
 REGISTER_LOWERING(LogAddExpStub) {
   auto box0 = loop::Load(node->GetInDataAnchor(0));
   auto box1 = loop::Load(node->GetInDataAnchor(1));
@@ -109,19 +118,22 @@ class LoopLoweringToAscBackendUT : public testing::Test {
   std::unique_ptr<es::Graph> es_graph_;
 };
 
-TEST_F(LoopLoweringToAscBackendUT, SimpleLogAddExpWithCse) {
+TEST_F(LoopLoweringToAscBackendUT, SimpleAddAbsExpWithCse) {
   [this]() {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
     data0.SetSymbolShape({"s0", "s1", "s2"});
-    auto log_add_exp = es::LogAddExp(data0, data0);
-    log_add_exp.SetSymbolShape({"s0", "s1", "s2"});
-    es_graph_->SetOutput(log_add_exp, 0);
+    auto add = es::Add(data0, data0);
+    add.SetSymbolShape({"s0", "s1", "s2"});
+    auto abs = es::Abs(add);
+    abs.SetSymbolShape({"s0", "s1", "s2"});
+    auto exp = es::Exp(abs);
+    exp.SetSymbolShape({"s0", "s1", "s2"});
+    es_graph_->SetOutput(exp, 0);
   }();
 
   auto graph = es_graph_->Build();
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
-  auto log_add_exp = cg->FindFirstNodeMatchType("LogAddExp");
-  log_add_exp->GetOpDesc()->SetType("LogAddExpStub");
+  auto log_add_exp = cg->FindNode("Exp_2");
   ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
   loop::KernelBox asc_kernel = ge::loop::GetKernelBox(log_add_exp->GetOutDataAnchor(0));
   auto asc_graph = asc_kernel.Realize<loop::AscOverrides>("graph");
@@ -131,12 +143,12 @@ tmp0 = ascir.Data(Data_0, [])
 tmp0.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
 tmp1 = ascir.Load(Load_0, [tmp0])
 tmp1.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
-tmp2 = ascir.Log(Log_0, [tmp1])
-tmp3 = ascir.Add(Add_0, [tmp2, tmp1])
+tmp2 = ascir.Add(Add_0, [tmp1, tmp1])
+tmp3 = ascir.Abs(Abs_0, [tmp2])
 tmp4 = ascir.Exp(Exp_0, [tmp3])
 tmp5 = ascir.Store(Store_0, [tmp4])
 tmp5.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
-ascir.Output(Output_0, [tmp5])
+tmp6 = ascir.Output(Output_0, [tmp5])
 )");
 }
 
@@ -144,15 +156,18 @@ TEST_F(LoopLoweringToAscBackendUT, SimpleLogAddExpNoCse) {
   [this]() {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
     data0.SetSymbolShape({"s0", "s1", "s2"});
-    auto log_add_exp = es::LogAddExp(data0, data0);
-    log_add_exp.SetSymbolShape({"s0", "s1", "s2"});
-    es_graph_->SetOutput(log_add_exp, 0);
+    auto add = es::Add(data0, data0);
+    add.SetSymbolShape({"s0", "s1", "s2"});
+    auto abs = es::Abs(add);
+    abs.SetSymbolShape({"s0", "s1", "s2"});
+    auto exp = es::Exp(abs);
+    exp.SetSymbolShape({"s0", "s1", "s2"});
+    es_graph_->SetOutput(exp, 0);
   }();
 
   auto graph = es_graph_->Build();
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
-  auto log_add_exp = cg->FindFirstNodeMatchType("LogAddExp");
-  log_add_exp->GetOpDesc()->SetType("LogAddExpStub");
+  auto log_add_exp = cg->FindNode("Exp_2");
   ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
   loop::KernelBox asc_kernel = ge::loop::GetKernelBox(log_add_exp->GetOutDataAnchor(0));
   auto asc_graph = asc_kernel.Realize<loop::AscOverrides>("graph", false);
@@ -167,12 +182,12 @@ tmp2 = ascir.Data(Data_1, [])
 tmp2.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
 tmp3 = ascir.Load(Load_1, [tmp2])
 tmp3.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
-tmp4 = ascir.Log(Log_0, [tmp1])
-tmp5 = ascir.Add(Add_0, [tmp4, tmp3])
+tmp4 = ascir.Add(Add_0, [tmp1, tmp3])
+tmp5 = ascir.Abs(Abs_0, [tmp4])
 tmp6 = ascir.Exp(Exp_0, [tmp5])
 tmp7 = ascir.Store(Store_0, [tmp6])
 tmp7.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
-ascir.Output(Output_0, [tmp7])
+tmp8 = ascir.Output(Output_0, [tmp7])
 )");
 }
 
@@ -182,19 +197,19 @@ TEST_F(LoopLoweringToAscBackendUT, ComplexCseOnlyComputNode) {
     auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
     data0.SetSymbolShape({"s0", "s1", "s2"});
     data1.SetSymbolShape({"s0", "s1", "s2"});
-    auto log_add_exp1 = es::LogAddExp(data0, data1);
-    auto log_add_exp2 = es::LogAddExp(data0, data1);
-    log_add_exp1.SetSymbolShape({"s0", "s1", "s2"});
-    log_add_exp2.SetSymbolShape({"s0", "s1", "s2"});
-    auto add = es::Add(log_add_exp1, log_add_exp2);
+    auto sd1 = es::SquaredDifference(data0, data1);
+    auto sd2 = es::SquaredDifference(data0, data1);
+    sd1.SetSymbolShape({"s0", "s1", "s2"});
+    sd2.SetSymbolShape({"s0", "s1", "s2"});
+    auto add = es::Add(sd1, sd2);
     add.SetSymbolShape({"s0", "s1", "s2"});
     es_graph_->SetOutput(add, 0);
   }();
 
   auto graph = es_graph_->Build();
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
-  cg->FindNode("LogAddExp_0")->GetOpDesc()->SetType("LogAddExpStub");
-  cg->FindNode("LogAddExp_1")->GetOpDesc()->SetType("LogAddExpStub");
+  cg->FindNode("SquaredDifference_0")->GetOpDesc()->SetType("SquaredDifferenceStub");
+  cg->FindNode("SquaredDifference_1")->GetOpDesc()->SetType("SquaredDifferenceStub");
   auto add = cg->FindNode("Add_2");
 
   ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
@@ -211,13 +226,12 @@ tmp2 = ascir.Data(Data_1, [])
 tmp2.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
 tmp3 = ascir.Load(Load_1, [tmp2])
 tmp3.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
-tmp4 = ascir.Log(Log_0, [tmp1])
-tmp5 = ascir.Add(Add_0, [tmp4, tmp3])
-tmp6 = ascir.Exp(Exp_0, [tmp5])
-tmp7 = ascir.Add(Add_1, [tmp6, tmp6])
-tmp8 = ascir.Store(Store_0, [tmp7])
-tmp8.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
-ascir.Output(Output_0, [tmp8])
+tmp4 = ascir.Sub(Sub_0, [tmp1, tmp3])
+tmp5 = ascir.Mul(Mul_0, [tmp4, tmp4])
+tmp6 = ascir.Add(Add_0, [tmp5, tmp5])
+tmp7 = ascir.Store(Store_0, [tmp6])
+tmp7.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
+tmp8 = ascir.Output(Output_0, [tmp7])
 )");
 }
 
@@ -225,19 +239,19 @@ TEST_F(LoopLoweringToAscBackendUT, ComplexCseBothComputeAndLoad) {
   [this]() {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
     data0.SetSymbolShape({"s0", "s1", "s2"});
-    auto log_add_exp1 = es::LogAddExp(data0, data0);
-    auto log_add_exp2 = es::LogAddExp(data0, data0);
-    log_add_exp1.SetSymbolShape({"s0", "s1", "s2"});
-    log_add_exp2.SetSymbolShape({"s0", "s1", "s2"});
-    auto add = es::Add(log_add_exp1, log_add_exp2);
+    auto sd1 = es::SquaredDifference(data0, data0);
+    auto sd2 = es::SquaredDifference(data0, data0);
+    sd1.SetSymbolShape({"s0", "s1", "s2"});
+    sd2.SetSymbolShape({"s0", "s1", "s2"});
+    auto add = es::Add(sd1, sd2);
     add.SetSymbolShape({"s0", "s1", "s2"});
     es_graph_->SetOutput(add, 0);
   }();
 
   auto graph = es_graph_->Build();
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
-  cg->FindNode("LogAddExp_0")->GetOpDesc()->SetType("LogAddExpStub");
-  cg->FindNode("LogAddExp_1")->GetOpDesc()->SetType("LogAddExpStub");
+  cg->FindNode("SquaredDifference_0")->GetOpDesc()->SetType("SquaredDifferenceStub");
+  cg->FindNode("SquaredDifference_1")->GetOpDesc()->SetType("SquaredDifferenceStub");
   auto add = cg->FindNode("Add_2");
 
   ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
@@ -250,13 +264,12 @@ tmp0 = ascir.Data(Data_0, [])
 tmp0.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
 tmp1 = ascir.Load(Load_0, [tmp0])
 tmp1.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
-tmp2 = ascir.Log(Log_0, [tmp1])
-tmp3 = ascir.Add(Add_0, [tmp2, tmp1])
-tmp4 = ascir.Exp(Exp_0, [tmp3])
-tmp5 = ascir.Add(Add_1, [tmp4, tmp4])
-tmp6 = ascir.Store(Store_0, [tmp5])
-tmp6.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
-ascir.Output(Output_0, [tmp6])
+tmp2 = ascir.Sub(Sub_0, [tmp1, tmp1])
+tmp3 = ascir.Mul(Mul_0, [tmp2, tmp2])
+tmp4 = ascir.Add(Add_0, [tmp3, tmp3])
+tmp5 = ascir.Store(Store_0, [tmp4])
+tmp5.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
+tmp6 = ascir.Output(Output_0, [tmp5])
 )");
 }
 
@@ -360,7 +373,7 @@ tmp6.attr = {axis = [0, 1, 2], repeats = [s2, s1, s0], strides = [(s0 * s1), s0,
 tmp7 = ascir.Add(Add_1, [tmp4, tmp6])
 tmp8 = ascir.Store(Store_0, [tmp7])
 tmp8.attr = {axis = [0, 1, 2], repeats = [s2, s1, s0], strides = [(s0 * s1), s0, 1]}
-ascir.Output(Output_0, [tmp8])
+tmp9 = ascir.Output(Output_0, [tmp8])
 )");
 }
 
@@ -405,7 +418,7 @@ tmp6.attr = {axis = [0, 1, 2], repeats = [s2, s1, s0], strides = [(s0 * s1), s0,
 tmp7 = ascir.Add(Add_1, [tmp4, tmp6])
 tmp8 = ascir.Store(Store_0, [tmp7])
 tmp8.attr = {axis = [0, 1, 2], repeats = [s2, s1, s0], strides = [(s0 * s1), s0, 1]}
-ascir.Output(Output_0, [tmp8])
+tmp9 = ascir.Output(Output_0, [tmp8])
 )");
 }
 
@@ -450,7 +463,7 @@ tmp6.attr = {axis = [0, 1, 2], repeats = [s2, s1, s0], strides = [(s0 * s1), s0,
 tmp7 = ascir.Add(Add_1, [tmp4, tmp6])
 tmp8 = ascir.Store(Store_0, [tmp7])
 tmp8.attr = {axis = [0, 1, 2], repeats = [s2, s1, s0], strides = [(s0 * s1), s0, 1]}
-ascir.Output(Output_0, [tmp8])
+tmp9 = ascir.Output(Output_0, [tmp8])
 )");
 }
 
@@ -480,7 +493,7 @@ tmp1 = ascir.Load(Load_0, [tmp0])
 tmp1.attr = {axis = [0, 1], repeats = [s0, s1], strides = [s1, 1]}
 tmp2 = ascir.Store(Store_0, [tmp1])
 tmp2.attr = {axis = [0, 1], repeats = [s0, s1], strides = [s1, 1]}
-ascir.Output(Output_0, [tmp2])
+tmp3 = ascir.Output(Output_0, [tmp2])
 )");
 }
 
@@ -510,7 +523,7 @@ tmp1 = ascir.Load(Load_0, [tmp0])
 tmp1.attr = {axis = [0, 1, 2], repeats = [s0, 1, s1], strides = [s1, 0, 1]}
 tmp2 = ascir.Store(Store_0, [tmp1])
 tmp2.attr = {axis = [0, 1, 2], repeats = [s0, 1, s1], strides = [s1, 0, 1]}
-ascir.Output(Output_0, [tmp2])
+tmp3 = ascir.Output(Output_0, [tmp2])
 )");
 }
 
@@ -552,7 +565,7 @@ tmp3 = ascir.Sum(Sum_0, [tmp2])
 tmp3.attr = {axis = [0, 1, 2], repeats = [s0, 1, s2], strides = [s2, 0, 1]}
 tmp4 = ascir.Store(Store_0, [tmp3])
 tmp4.attr = {axis = [0, 1, 2], repeats = [s0, 1, s2], strides = [s2, 0, 1]}
-ascir.Output(Output_0, [tmp4])
+tmp5 = ascir.Output(Output_0, [tmp4])
 )");
 }
 
@@ -597,7 +610,7 @@ tmp4 = ascir.Concat(Concat_0, [tmp1, tmp3])
 tmp4.attr = {axis = [0, 1, 2], repeats = [5, s1, s2], strides = [(s1 * s2), s2, 1]}
 tmp5 = ascir.Store(Store_0, [tmp4])
 tmp5.attr = {axis = [0, 1, 2], repeats = [5, s1, s2], strides = [(s1 * s2), s2, 1]}
-ascir.Output(Output_0, [tmp5])
+tmp6 = ascir.Output(Output_0, [tmp5])
 )");
 }
 
@@ -642,7 +655,7 @@ tmp4 = ascir.Concat(Concat_0, [tmp1, tmp3])
 tmp4.attr = {axis = [0, 1, 2], repeats = [s0, 5, s2], strides = [(5 * s2), s2, 1]}
 tmp5 = ascir.Store(Store_0, [tmp4])
 tmp5.attr = {axis = [0, 1, 2], repeats = [s0, 5, s2], strides = [(5 * s2), s2, 1]}
-ascir.Output(Output_0, [tmp5])
+tmp6 = ascir.Output(Output_0, [tmp5])
 )");
 }
 
@@ -687,7 +700,7 @@ tmp4 = ascir.Concat(Concat_0, [tmp1, tmp3])
 tmp4.attr = {axis = [0, 1, 2], repeats = [s0, s1, 5], strides = [(5 * s1), 5, 1]}
 tmp5 = ascir.Store(Store_0, [tmp4])
 tmp5.attr = {axis = [0, 1, 2], repeats = [s0, s1, 5], strides = [(5 * s1), 5, 1]}
-ascir.Output(Output_0, [tmp5])
+tmp6 = ascir.Output(Output_0, [tmp5])
 )");
 }
 
@@ -734,7 +747,7 @@ tmp1.attr = {axis = [0, 1, 2], repeats = [s0, s1, 2], strides = [(2 * s1), 2, 1]
 tmp2 = ascir.Abs(Abs_0, [tmp1])
 tmp3 = ascir.Store(Store_0, [tmp2])
 tmp3.attr = {axis = [0, 1, 2], repeats = [s0, s1, 2], strides = [(2 * s1), 2, 1]}
-ascir.Output(Output_0, [tmp3])
+tmp4 = ascir.Output(Output_0, [tmp3])
 )");
   EXPECT_EQ(ReadableAscGraph(*fused_abs1->GetOpDesc()->GetAttrsGroup<AutoFuseAttrs>()->GetAscGraph()),
             R"(AscGraph(Abs_1_out0_graph, axis=[0:s0, 1:s1, 2:3])
@@ -745,7 +758,7 @@ tmp1.attr = {axis = [0, 1, 2], repeats = [s0, s1, 3], strides = [(3 * s1), 3, 1]
 tmp2 = ascir.Abs(Abs_0, [tmp1])
 tmp3 = ascir.Store(Store_0, [tmp2])
 tmp3.attr = {axis = [0, 1, 2], repeats = [s0, s1, 3], strides = [(3 * s1), 3, 1]}
-ascir.Output(Output_0, [tmp3])
+tmp4 = ascir.Output(Output_0, [tmp3])
 )");
 
   auto sum_asc_node_name = loop::BufferName(concat->GetOutDataAnchor(0)) + "_asc";
@@ -768,7 +781,7 @@ tmp4 = ascir.Concat(Concat_0, [tmp1, tmp3])
 tmp4.attr = {axis = [0, 1, 2], repeats = [s0, s1, 5], strides = [(5 * s1), 5, 1]}
 tmp5 = ascir.Store(Store_0, [tmp4])
 tmp5.attr = {axis = [0, 1, 2], repeats = [s0, s1, 5], strides = [(5 * s1), 5, 1]}
-ascir.Output(Output_0, [tmp5])
+tmp6 = ascir.Output(Output_0, [tmp5])
 )");
 }
 
@@ -815,7 +828,7 @@ tmp4 = ascir.Concat(Concat_0, [tmp1, tmp3])
 tmp4.attr = {axis = [0, 1, 2], repeats = [s0, s1, 5], strides = [(5 * s1), 5, 1]}
 tmp5 = ascir.Store(Store_0, [tmp4])
 tmp5.attr = {axis = [0, 1, 2], repeats = [s0, s1, 5], strides = [(5 * s1), 5, 1]}
-ascir.Output(Output_0, [tmp5])
+tmp6 = ascir.Output(Output_0, [tmp5])
 )");
 }
 
@@ -865,7 +878,7 @@ tmp5 = ascir.Sum(Sum_0, [tmp4])
 tmp5.attr = {axis = [0, 1, 2], repeats = [bs, m, 1], strides = [m, 1, 0]}
 tmp6 = ascir.Store(Store_0, [tmp5])
 tmp6.attr = {axis = [0, 1, 2], repeats = [bs, m, 1], strides = [m, 1, 0]}
-ascir.Output(Output_0, [tmp6])
+tmp7 = ascir.Output(Output_0, [tmp6])
 )");
 }
 
@@ -914,7 +927,7 @@ tmp5 = ascir.Sum(Sum_0, [tmp4])
 tmp5.attr = {axis = [0, 1, 2], repeats = [bs, m, 1], strides = [m, 1, 0]}
 tmp6 = ascir.Store(Store_0, [tmp5])
 tmp6.attr = {axis = [0, 1, 2], repeats = [bs, m, 1], strides = [m, 1, 0]}
-ascir.Output(Output_0, [tmp6])
+tmp7 = ascir.Output(Output_0, [tmp6])
 )");
 }
 
@@ -975,7 +988,7 @@ tmp7 = ascir.Sum(Sum_0, [tmp6])
 tmp7.attr = {axis = [0, 1, 2], repeats = [bs, m, 1], strides = [m, 1, 0]}
 tmp8 = ascir.Store(Store_0, [tmp7])
 tmp8.attr = {axis = [0, 1, 2], repeats = [bs, m, 1], strides = [m, 1, 0]}
-ascir.Output(Output_0, [tmp8])
+tmp9 = ascir.Output(Output_0, [tmp8])
 )");
 }
 

@@ -81,11 +81,11 @@ class LoopOp {
   [[nodiscard]] virtual graphStatus ReIndex(const Index &index, Index &reindex) const {
     static_cast<void>(index);
     static_cast<void>(reindex);
-    GE_ASSERT(false, "LoopOp %s can not reindex", Type().c_str());
+    GE_WARN_ASSERT(false, "LoopOp %s can not reindex", Type().c_str());
   }
   [[nodiscard]] virtual const std::string &Type() const = 0;
   virtual graphStatus RealizeImpl() {
-    GE_ASSERT(false, "LoopOp %s can not realize", Type().c_str());
+    GE_WARN_ASSERT(false, "LoopOp %s can not realize", Type().c_str());
   }
 
   [[nodiscard]] virtual ge::NodePtr GetAscendIrNode() const {
@@ -398,7 +398,7 @@ class BroadcastOp : public LoopOp {
       : LoopOp(std::move(input)), broadcast_(std::move(broadcast)) {}
   graphStatus ReIndex(const Index &index, Index &reindex) const override {
     const static ge::Symbol kZero(0);
-    GE_ASSERT_EQ(index.size(), broadcast_.size());
+    GE_WARN_ASSERT(index.size() == broadcast_.size());
     reindex.clear();
     reindex.reserve(index.size());
     for (size_t i = 0U; i < index.size(); i++) {
@@ -449,11 +449,11 @@ class PermuteOp : public LoopOp {
  public:
   explicit PermuteOp(LoopOpPtr input, std::vector<size_t> order) : LoopOp(std::move(input)), order_(std::move(order)) {}
   graphStatus ReIndex(const Index &index, Index &reindex) const override {
-    GE_ASSERT_EQ(index.size(), order_.size());
+    GE_WARN_ASSERT(index.size() == order_.size());
     reindex.clear();
     reindex.reserve(index.size());
     for (size_t const i : order_) {
-      GE_ASSERT(i < index.size());
+      GE_WARN_ASSERT(i < index.size());
       reindex.push_back(index[i]);
     }
     GELOGD("PermuteOp reindex %s -> %s", loop::StrJoin(index).c_str(), loop::StrJoin(reindex).c_str());

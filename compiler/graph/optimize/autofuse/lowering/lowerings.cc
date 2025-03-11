@@ -458,12 +458,14 @@ graphStatus LoweringManager::FusedLoopToAscBackendOp(const ComputeGraphPtr &grap
       auto *target_buffer = const_cast<ge::OutDataAnchor *>(kernel_box.TargetBuffer());
       GE_ASSERT_NOTNULL(target_buffer);
       std::vector<const OutDataAnchor *> inputs;
-      auto asc_node = graph->InsertNode(expect_position, BuildOpDescForKernelBox(kernel_box, inputs));
-      if (asc_node == nullptr) {  // Maybe trigger by unsupported asc dtype, we never failed lowering
+      auto op_desc = BuildOpDescForKernelBox(kernel_box, inputs);
+      if (op_desc == nullptr) {  // Maybe trigger by unsupported asc dtype, we never failed lowering
         GELOGW("Drop kernel box %s for buffer %s as failed to build AscendC IR node", kernel_box.Name().c_str(),
                loop::BufferName(target_buffer).c_str());
         continue;
       }
+      auto asc_node = graph->InsertNode(expect_position, op_desc);
+      GE_ASSERT_NOTNULL(asc_node);
       expect_position = asc_node;
       ascend_out_to_asc_out[target_buffer] = asc_node->GetOutDataAnchor(0).get();
       for (auto &input : inputs) {
@@ -881,6 +883,8 @@ REGISTER_LOWERING(Cast) {
 REGISTER_LOWERING(BatchMatMulV2) {
   const auto x_anchor = node->GetInDataAnchor(0);
   const auto y_anchor = node->GetInDataAnchor(1);
+  GE_ASSERT_NOTNULL(x_anchor);
+  GE_ASSERT_NOTNULL(y_anchor);
   std::vector<ge::Expression> x_dims;
   GE_WARN_ASSERT_GRAPH_SUCCESS(loop::GetBufferShape(x_anchor, x_dims));
   GE_WARN_ASSERT(x_dims.size() == 3, "BatchMatMulV2 input x must be 3D");

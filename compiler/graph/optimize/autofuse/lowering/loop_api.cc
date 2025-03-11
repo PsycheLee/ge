@@ -65,9 +65,9 @@ KernelBox SetLoopKernel(const ge::OutDataAnchorPtr &dst, const LoopVar &result) 
 }  // namespace
 
 LoopVar Load(const ge::InDataAnchorPtr &src) {
-  GE_ASSERT_NOTNULL(src);
+  GE_WARN_ASSERT(src != nullptr);
   auto out = src->GetPeerOutAnchor();
-  GE_ASSERT_NOTNULL(out);
+  GE_WARN_ASSERT(out != nullptr);
   auto kernel_box = GetKernelBox(out);
   return kernel_box.Load();
 }
@@ -152,7 +152,7 @@ LoopVar Broadcast(const LoopVar &op, std::vector<BroadcastOp::DimKind> status) {
 
 LoopVar Broadcast(const LoopVar &op, std::vector<Expression> src, std::vector<Expression> dst) {
   GE_WARN_ASSERT(op.IsValid());
-  GE_ASSERT(dst.size() >= src.size());
+  GE_WARN_ASSERT(dst.size() >= src.size());
   size_t num_new_axis = dst.size() - src.size();
   std::vector<BroadcastOp::DimKind> status;
   status.resize(num_new_axis, BroadcastOp::DimKind::kNewAxis);
@@ -162,7 +162,7 @@ LoopVar Broadcast(const LoopVar &op, std::vector<Expression> src, std::vector<Ex
     // 依赖符号化ShapeEnv的能力增强，例如符号化推导阶段，ge.Add([s0], [s1]) ->
     // [s0]，s1和s0会guard相等，此时判断s0和s1相等要返回true
     if (src_p[i].Simplify() != dst_p[i].Simplify()) {
-      GE_ASSERT(src_p[i] == Symbol(1), "Failed broadcast %s to %s", src_p[i].Str().get(), dst_p[i].Str().get());
+      GE_WARN_ASSERT(src_p[i] == Symbol(1), "Failed broadcast %s to %s", src_p[i].Str().get(), dst_p[i].Str().get());
       status.push_back(BroadcastOp::DimKind::kBroadcast);
     } else {
       status.push_back(BroadcastOp::DimKind::kNormal);

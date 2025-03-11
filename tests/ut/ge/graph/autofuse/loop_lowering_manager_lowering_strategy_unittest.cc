@@ -42,7 +42,13 @@ es::Tensor CreateConst(es::Graph &graph, ge::DataType dtype, const std::vector<i
 
 namespace {
 REGISTER_LOWERING(ZeroLikeStub) {
-  auto zero = loop::Scalar("0", ge::DT_INT32);
+  auto src = node->GetInDataAnchor(0)->GetPeerOutAnchor();
+  GE_ASSERT_NOTNULL(src);
+  auto desc = src->GetOwnerNode()->GetOpDesc()->GetOutputDescPtr(src->GetIdx());
+  GE_ASSERT_NOTNULL(desc);
+  auto dtype = desc->GetDataType();
+
+  auto zero = loop::Scalar("0", dtype);
   (void)loop::Store(node->GetOutDataAnchor(0),
                     loop::Broadcast(zero, std::vector(node->GetOpDesc()->GetOutputDesc(0).GetShape().GetDimNum(),
                                                       loop::BroadcastOp::DimKind::kNormal)));
@@ -1055,9 +1061,9 @@ TEST_F(LoopGraphLoweringStrategyUT, KeepLoweringResultAsSupportedDtype) {
   [this]() {
     auto data = es_graph_->CreateInput(0, "data0", nullptr);
     data.SetSymbolShape({"s0", "s1", "s2"});
-    auto abs1 = es::Cast(data, DT_FLOAT16);
+    auto abs1 = es::Abs(data);
     abs1.SetSymbolShape({"s0", "s1", "s2"});
-    auto abs2 = es::Cast(abs1, DT_FLOAT);
+    auto abs2 = es::Abs(abs1);
     abs2.SetSymbolShape({"s0", "s1", "s2"});
     es_graph_->SetOutput(abs2, 0);
   }();
@@ -1068,7 +1074,7 @@ TEST_F(LoopGraphLoweringStrategyUT, KeepLoweringResultAsSupportedDtype) {
   ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg), GRAPH_SUCCESS);
   EXPECT_EQ(ReadableComputeGraph(cg), R"(ComputeGraph(graph)
 tmp0 = ge.Data(data0, [])
-tmp1 = ge.AscBackend(Cast_1_out0_asc, [tmp0])
+tmp1 = ge.AscBackend(Abs_1_out0_asc, [tmp0])
 tmp2 = ge.NetOutput(NetOutput, [tmp1])
 )");
 }
@@ -1087,13 +1093,13 @@ TEST_F(LoopGraphLoweringStrategyUT, InputOutputDescCopiedFromOriginBuffer) {
   auto abs = cg->FindNode("Abs_0");
   ASSERT_NE(abs, nullptr);
   auto buffer_desc = abs->GetOpDesc()->MutableOutputDesc(0);
-  buffer_desc->SetDataType(DT_BF16);
-  buffer_desc->SetOriginDataType(DT_FLOAT16);
+  buffer_desc->SetDataType(DT_FLOAT16);
+  buffer_desc->SetOriginDataType(DT_FLOAT);
   auto data = cg->FindNode("data0");
   ASSERT_NE(data, nullptr);
   auto input0_desc = data->GetOpDesc()->MutableOutputDesc(0);
-  input0_desc->SetDataType(DT_BF16);
-  input0_desc->SetOriginDataType(DT_FLOAT16);
+  input0_desc->SetDataType(DT_FLOAT16);
+  input0_desc->SetOriginDataType(DT_FLOAT);
   LoweringConfig config;
   ASSERT_EQ(LoweringManager::LoweringGraph(cg, config), GRAPH_SUCCESS);
   ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg), GRAPH_SUCCESS);

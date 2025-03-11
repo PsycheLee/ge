@@ -201,10 +201,10 @@ class KernelBox {
 
   template <typename T, typename... Args>
   auto Realize(const std::string &graph_name = "graph", Args... rest) -> std::shared_ptr<T> {
-    GE_ASSERT(Var().IsValid());
+    GE_WARN_ASSERT(Var().IsValid());
     auto graph = std::make_shared<T>(graph_name.c_str(), rest...);
     OpsGuard guarder(graph);
-    GE_ASSERT_GRAPH_SUCCESS(Var().Op()->Realize());
+    GE_WARN_ASSERT_GRAPH_SUCCESS(Var().Op()->Realize());
     return graph;
   }
 
