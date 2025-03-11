@@ -15,16 +15,10 @@
 #include "graph/symbolic.h"
 #include "register/op_impl_registry.h"
 #include "register/op_impl_register_v2_impl.h"
+#include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_infer_util.h"
 
 namespace ge {
 namespace {
-
-template <typename T1, typename T2>
-bool IsDimValid(const T1 shape_size, const T2 dim_value) {
-  int64_t minimum_num = static_cast<int64_t>(shape_size) * static_cast<int64_t>(-1);
-  int64_t maximum_num = static_cast<int64_t>(shape_size) - 1;
-  return static_cast<int64_t>(dim_value) >= minimum_num && static_cast<int64_t>(dim_value) <= maximum_num;
-}
 
 /**
  * Pack算子 算子的符号化shape推导
@@ -66,7 +60,7 @@ graphStatus InferShape4Pack(gert::InferSymbolShapeContext *context) {
     return GRAPH_SUCCESS;
   }
   size_t output_dim_size = out_shape->GetDimNum() + 1;
-  if (!IsDimValid(output_dim_size, axis)) {
+  if (!SymbolicInferUtil::IsDimValid(output_dim_size, axis)) {
     GELOGE(PARAM_INVALID, "axis=%d  but output_dim_size is %d", axis, output_dim_size);
     return PARAM_INVALID;
   }

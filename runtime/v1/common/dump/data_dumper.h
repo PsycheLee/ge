@@ -78,7 +78,7 @@ class DataDumper {
   void SaveDumpTask(const OpDescInfoId &id, const std::shared_ptr<OpDesc> &op_desc, const uintptr_t args,
                     const FirstLevelAddressInfo &first_level_address_info = {false, {}},
                     const std::map<uint64_t, uint64_t> &cust_to_relevant_offset = {},
-                    const rtModelTaskType_t task_type = RT_MODEL_TASK_KERNEL);
+                    const rtModelTaskType_t task_type = RT_MODEL_TASK_KERNEL, bool is_op_debug = false);
 
   void SavePrintDumpTask(const OpDescInfoId &id, const std::shared_ptr<OpDesc> &op_desc, const uintptr_t args,
                          const FirstLevelAddressInfo &first_level_address_info = {false, {}},
@@ -206,6 +206,7 @@ struct DataDumper::InnerDumpInfo {
   std::vector<uint64_t> space_addr;
   std::map<uint64_t, uint64_t> cust_to_relevant_offset_;
   rtModelTaskType_t task_type;
+  bool is_op_debug;  // for op debug
 };
 
 struct DataDumper::InnerInputMapping {

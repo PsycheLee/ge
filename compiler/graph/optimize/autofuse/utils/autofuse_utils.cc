@@ -10,6 +10,7 @@
 #include "autofuse_utils.h"
 #include <queue>
 #include <numeric>
+#include <google/protobuf/text_format.h>
 #include "autofuse_attrs.h"
 #include "utils/graph_utils.h"
 #include "framework/common/types.h"
@@ -34,28 +35,33 @@ NodePtr AutofuseUtils::ConvertAscBackendNodeToAscGraphNode(const ComputeGraphPtr
   auto asc_graph = BackendUtils::GetNodeFusedAscGraph(node);
   GE_ASSERT_NOTNULL(asc_graph);
   std::string asc_graph_str;
-  GE_ASSERT_SUCCESS(AscGraphUtils::SerializeToBinary(*asc_graph, asc_graph_str));
+  GE_ASSERT_SUCCESS(AscGraphUtils::SerializeToReadable(*asc_graph, asc_graph_str));
   GE_ASSERT_TRUE(AttrUtils::SetStr(asc_graph_op_desc, "ascgraph", asc_graph_str));
+  std::vector<int32_t> node1_output_map(node->GetAllOutDataAnchorsSize());
+  const std::vector<int32_t> node2_output_map(0);
+  std::iota(node1_output_map.begin(), node1_output_map.end(), 0);
+  GE_ASSERT_SUCCESS(
+      BackendUtils::CreateNewNodeOutputDescAttr(new_node, node, nullptr, node1_output_map, node2_output_map));
+  std::vector<int32_t> node1_input_map(node->GetAllInDataAnchorsSize());
+  const std::vector<int32_t> node2_input_map(0);
+  std::iota(node1_input_map.begin(), node1_input_map.end(), 0);
+  GE_ASSERT_SUCCESS(
+      BackendUtils::CreateNewNodeInputDescAttr(new_node, node, nullptr, node1_input_map, node2_input_map));
   return new_node;
 }
 
-Status AutofuseUtils::SerilizeAscBackend(const NodePtr &node, proto::GraphDef *const graph_proto) {
+Status AutofuseUtils::SerilizeAscBackend(const NodePtr &node, std::string &output) {
+  proto::GraphDef graph_proto;
   ComputeGraphPtr compute_graph;
   // 给ascbackend node创建子图
   compute_graph =
       ComGraphMakeShared<ComputeGraph>("FusedComputeGraph_" + std::to_string(AutofuseUtils::GenUniqueNumber()));
   GE_ASSERT_NOTNULL(compute_graph);
-  std::vector<int32_t> node2_output_map(0);
 
   if (node->GetType() == kAscBackendType) {
     auto new_node = ConvertAscBackendNodeToAscGraphNode(compute_graph, node);
     GE_ASSERT_NOTNULL(new_node);
     GE_ASSERT_SUCCESS(BackendUtils::CreateSubGraphInput(compute_graph, new_node, node->GetAllInDataAnchorsSize()));
-
-    std::vector<int32_t> node1_output_map(node->GetAllOutDataAnchorsSize());
-    std::iota(node1_output_map.begin(), node1_output_map.end(), 0);
-    GE_ASSERT_SUCCESS(BackendUtils::CreateNewNodeOutputDescAttr(new_node, node, nullptr, node1_output_map,
-      node2_output_map));
 
     std::vector<uint32_t> node_output_index(node->GetOutDataNodesSize());
     std::iota(node_output_index.begin(), node_output_index.end(), 0);
@@ -72,10 +78,6 @@ Status AutofuseUtils::SerilizeAscBackend(const NodePtr &node, proto::GraphDef *c
       if (asc_graph_node->GetType() == kAscBackendType) {
         new_node = ConvertAscBackendNodeToAscGraphNode(compute_graph, asc_graph_node);
         GE_ASSERT_NOTNULL(new_node);
-        std::vector<int32_t> node1_output_map(asc_graph_node->GetAllOutDataAnchorsSize());
-        std::iota(node1_output_map.begin(), node1_output_map.end(), 0);
-        GE_ASSERT_SUCCESS(BackendUtils::CreateNewNodeOutputDescAttr(new_node, asc_graph_node, nullptr,
-          node1_output_map, node2_output_map));
       } else {
         auto new_op_desc = ge::OpDescUtils::GetOpDescFromOperator(OpDescUtils::CreateOperatorFromOpDesc(op_desc));
         GE_ASSERT_NOTNULL(new_op_desc);
@@ -88,12 +90,16 @@ Status AutofuseUtils::SerilizeAscBackend(const NodePtr &node, proto::GraphDef *c
     for (const auto &src_node : fused_compute_graph->GetDirectNode()) {
       GE_ASSERT_GRAPH_SUCCESS(GraphUtils::RelinkGraphEdges(src_node, "", all_new_nodes));
     }
+  } else {
+    GELOGD("node %s(%s) no need serialize.", node->GetNamePtr(), node->GetType().c_str());
+    return SUCCESS;
   }
   ge::GraphUtils::DumpGEGraphToOnnx(*compute_graph, compute_graph->GetName() + "_serialize");
   compute_graph->Dump();
   // 序列化compute graph
   const ModelSerializeImp serialize_imp;
-  GE_ASSERT_TRUE(serialize_imp.SerializeGraph(compute_graph, graph_proto, false));
+  GE_ASSERT_TRUE(serialize_imp.SerializeGraph(compute_graph, &graph_proto, false));
+  GE_ASSERT_TRUE(google::protobuf::TextFormat::PrintToString(graph_proto, &output), "SerializeToReadable failed.");
   return SUCCESS;
 }
 }  // namespace ge

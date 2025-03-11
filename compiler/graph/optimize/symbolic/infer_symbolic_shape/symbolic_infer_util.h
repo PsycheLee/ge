@@ -17,6 +17,14 @@ namespace ge {
 class SymbolicInferUtil {
  public:
   static graphStatus GetConstInt(const gert::SymbolTensor *tensor, DataType dt, int64_t &value);
+
+  template <typename T1, typename T2>
+  static bool IsDimValid(const T1 shape_size, const T2 dim_value)
+  {
+      int64_t minimum_num = static_cast<int64_t>(shape_size) * static_cast<int64_t>(-1);
+      int64_t maximum_num = static_cast<int64_t>(shape_size) - 1;
+      return static_cast<int64_t>(dim_value) >= minimum_num && static_cast<int64_t>(dim_value) <= maximum_num;
+  }
 };
 }  // namespace ge
 

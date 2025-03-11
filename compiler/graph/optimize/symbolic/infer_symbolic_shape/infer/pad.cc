@@ -70,6 +70,37 @@ graphStatus InferShape4Pad(gert::InferSymbolShapeContext *context) {
   return GRAPH_SUCCESS;
 }
 
+graphStatus InferShape4PadD(gert::InferSymbolShapeContext *context) {
+  const auto in_shape = context->GetInputSymbolShape(0);
+  GE_ASSERT_NOTNULL(in_shape);
+  const auto out_shape = context->GetOutputSymbolShape(0);
+  GE_ASSERT_NOTNULL(out_shape);
+
+  auto attrs = context->GetAttrs();
+  GE_ASSERT_NOTNULL(attrs);
+  const gert::ContinuousVectorVector *cvv_padding = nullptr;
+  cvv_padding = attrs->GetListListInt(0);
+  GE_ASSERT_NOTNULL(cvv_padding);
+
+  out_shape->Clear();
+  GE_ASSERT_EQ(cvv_padding->GetSize(),in_shape->GetDimNum());
+  for (size_t i = 0U; i < cvv_padding->GetSize(); ++i) {
+    const auto cv_padding = cvv_padding->Get(i);
+    GE_ASSERT_NOTNULL(cv_padding);
+    GE_ASSERT_EQ(cv_padding->GetSize(), 2U); // 如果不为2是异常场景
+    const int64_t *data = reinterpret_cast<const int64_t *>(cv_padding->GetData());
+    GE_ASSERT_NOTNULL(data);
+    const auto dim0 = *(data + 0U);
+    const auto dim1 = *(data + 1U);
+    auto sym0 = Symbol(dim0);
+    auto sym1 = Symbol(dim1);
+    const auto dim = in_shape->GetDim(i) + sym0 + sym1;
+    out_shape->AppendDim(dim);
+  }
+  return GRAPH_SUCCESS;
+}
+
 IMPL_OP_INFER_SYMBOL_SHAPE(Pad).InferSymbolShape(InferShape4Pad);
+IMPL_OP_INFER_SYMBOL_SHAPE(PadD).InferSymbolShape(InferShape4PadD);
 }  // namespace
 }  // namespace ge

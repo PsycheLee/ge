@@ -35,7 +35,7 @@ constexpr char_t kParentNodeAttr[] = "parentNode";
 std::string DebugInOutSymbolInfo(const OpDescPtr &op_desc, const std::string &stage) {
   std::stringstream ss;
   ss << stage << " op_desc[" << op_desc->GetName().c_str() << "] Input symbolic info: {";
-  for (size_t i = 0U; i < op_desc->GetAllInputsSize(); ++i) {
+  for (size_t i = 0U; i < op_desc->GetAllInputsDescPtr().size(); ++i) {
     auto attr = op_desc->GetInputDesc(i).GetAttrsGroup<SymbolicDescAttr>();
     if (attr == nullptr) {
       continue;
@@ -45,7 +45,7 @@ std::string DebugInOutSymbolInfo(const OpDescPtr &op_desc, const std::string &st
     ss << "}. ";
   }
   ss << "} Output symbolic info: {";
-  for (size_t i = 0U; i < op_desc->GetAllOutputsDescSize(); ++i) {
+  for (size_t i = 0U; i < op_desc->GetAllOutputsDescPtr().size(); ++i) {
     auto attr = op_desc->GetOutputDesc(i).GetAttrsGroup<SymbolicDescAttr>();
     if (attr == nullptr) {
       continue;
@@ -68,6 +68,10 @@ bool IsInputDescValid(const ge::GeTensorDesc &input_desc, size_t &invalid_index_
 
 bool IsSupportInfer(const ge::OpDescPtr &op_desc) {
   size_t idx = 0;
+  if (!op_desc->GetSubgraphInstanceNames().empty()) {
+    GELOGW("Subgraph is not supported Currently.");
+    return false;
+  }
   for (const auto &td : op_desc->GetAllInputsDesc()) {
     idx += 1;
     if (td.GetOriginFormat() != td.GetFormat()) {
@@ -208,7 +212,7 @@ Status ConstructComputeSymbolShapeContextInputs(const NodePtr &node,
   auto op_desc = node->GetOpDesc();
   GE_ASSERT_NOTNULL(op_desc);
   auto op = ge::OpDescUtils::CreateOperatorFromNode(node);
-  for (size_t i = 0UL; i < op_desc->GetAllInputsSize(); i++) {
+  for (size_t i = 0UL; i < op_desc->GetAllInputsDescPtr().size(); i++) {
     auto holder = GetInputSymbolTensorHolderCompute(op, op_desc, i);
     inputs.emplace_back(std::move(holder));
   }
@@ -277,7 +281,7 @@ Status ConstructInferSymbolShapeContextInputs(const NodePtr &node, const gert::O
   GE_ASSERT_NOTNULL(op_desc);
   auto op = ge::OpDescUtils::CreateOperatorFromNode(node);
   size_t invalid_index_num = 0UL;
-  for (size_t i = 0UL; i < op_desc->GetAllInputsSize(); i++) {
+  for (size_t i = 0UL; i < op_desc->GetAllInputsDescPtr().size(); i++) {
     if (!IsInputDescValid(op_desc->GetInputDesc(i), invalid_index_num)) {
       GELOGD("input desc is not valid, skip add input[%zu] into context inputs.", i);
       continue;
@@ -304,7 +308,7 @@ Status ConstructInferSymbolShapeContextInputs(const NodePtr &node, const gert::O
 
 Status ConstructInferSymbolShapeContextOutputs(const ge::OpDescPtr &op_desc,
                                                std::vector<std::unique_ptr<gert::SymbolShape>> &outputs) {
-  for (size_t i = 0UL; i < op_desc->GetAllOutputsDescSize(); i++) {
+  for (size_t i = 0UL; i < op_desc->GetAllOutputsDescPtr().size(); i++) {
     auto symbol_shape_holder = ge::ComGraphMakeUnique<gert::SymbolShape>();
     GE_ASSERT_NOTNULL(symbol_shape_holder, "Create context holder outputs failed, op[%s]", op_desc->GetName().c_str());
     outputs.emplace_back(std::move(symbol_shape_holder));
@@ -314,7 +318,7 @@ Status ConstructInferSymbolShapeContextOutputs(const ge::OpDescPtr &op_desc,
 
 Status ConstructInferSymbolShapeContextOutputs(const ge::OpDescPtr &op_desc,
                                                std::vector<std::unique_ptr<gert::SymbolTensor>> &outputs) {
-  for (size_t i = 0UL; i < op_desc->GetAllOutputsDescSize(); i++) {
+  for (size_t i = 0UL; i < op_desc->GetAllOutputsDescPtr().size(); i++) {
     auto symbol_shape_holder = ge::ComGraphMakeUnique<gert::SymbolTensor>();
     GE_ASSERT_NOTNULL(symbol_shape_holder, "Create context holder outputs failed, op[%s]", op_desc->GetName().c_str());
     outputs.emplace_back(std::move(symbol_shape_holder));
@@ -360,20 +364,17 @@ Status UpdateOpDescOutShape(const ge::OpDescPtr &op_desc, gert::InferSymbolCompu
 
 Status SymbolicShapeInference::Infer(const ComputeGraphPtr &graph) const {
   for (auto &node : graph->GetAllNodes()) {
-    if (!node->GetOpDesc()->GetSubgraphInstanceNames().empty()) {
-      GELOGE(ge::GRAPH_FAILED, "Subgraph is not supported Currently.");
-      return ge::GRAPH_FAILED;
-    }
     if (NoNeedSymbolicShapeInfer(node)) {
       GELOGI("no need infer symbolic shape for node %s[%s]", node->GetName().c_str(), node->GetType().c_str());
       continue;
     }
-    auto str = node->GetName();
-    auto strType = node->GetType();
     // 1. 在FE的融合阶段，一些融合pass会产生非标的reshape算子，reshape算子只有一个输入一个输出，输出是静态，恢复一下该非标reshape
     GE_ASSERT_SUCCESS(RecoverAbnormalReshape(graph, node));
-    GE_ASSERT_SUCCESS(InferOneNode(node));
-    GE_ASSERT_SUCCESS(UpdateSymbolShapeAndDtypeToPeerInputs(node));
+    const auto ret = InferOneNode(node);
+    GE_ASSERT_TRUE((ret == SUCCESS) || (ret == UNSUPPORTED), "[InferOneNode] failed,name[%s]", node->GetName().c_str());
+    if (ret == SUCCESS) {
+      GE_ASSERT_SUCCESS(UpdateSymbolShapeAndDtypeToPeerInputs(node));
+    }
   }
   return SUCCESS;
 }
@@ -384,7 +385,7 @@ Status SymbolicShapeInference::UseStaticShapeIfWeCan(NodePtr &node, OpDescPtr &o
     GE_ASSERT_NOTNULL(output_desc);
     if (output_desc->GetOriginShape().IsUnknownShape()) {
       GELOGW("Only support static shape while no infer symbol shape for op[%s].", op_desc->GetName().c_str());
-      return ge::GRAPH_SUCCESS;
+      return ge::UNSUPPORTED;
     }
     auto attr = output_desc->GetOrCreateAttrsGroup<SymbolicDescAttr>();
     GE_ASSERT_NOTNULL(attr);
@@ -400,13 +401,13 @@ Status SymbolicShapeInference::DoInferAndUpdate(NodePtr &node, OpDescPtr &op_des
                                                 const gert::OpImplKernelRegistry::OpImplFunctionsV2 &func) const {
   std::vector<std::unique_ptr<gert::SymbolTensor>> inputs_holder;
   std::vector<std::unique_ptr<gert::SymbolShape>> outputs_holder;
-  inputs_holder.reserve(op_desc->GetAllInputsSize());
+  inputs_holder.reserve(op_desc->GetAllInputsDescPtr().size());
   const auto ret = ConstructInferSymbolShapeContextInputs(node, func, inputs_holder);
   GE_ASSERT_TRUE((ret == SUCCESS) || (ret == UNSUPPORTED), "[Construct][InferShapeContextInputs] failed, name[%s]",
                  op_desc->GetName().c_str());
   if (ret == UNSUPPORTED) {
-    GELOGE(ge::INTERNAL_ERROR, "UNSUPPORTED infer shape");
-    return ge::GRAPH_FAILED;
+    GELOGW("UNSUPPORTED infer shape");
+    return ge::UNSUPPORTED;
   }
 
   GE_ASSERT_GRAPH_SUCCESS(ConstructInferSymbolShapeContextOutputs(op_desc, outputs_holder),
@@ -428,12 +429,12 @@ Status SymbolicShapeInference::DoComputeAndUpdate(NodePtr &node, OpDescPtr &op_d
   GELOGD("start Compute for node %s", op_desc->GetNamePtr());
   auto kernel_func = SymbolicKernelFactory::GetInstance().Create(op_desc->GetType());
   if (kernel_func == nullptr) {
-    GELOGD("%s not support infer compute", op_desc->GetNamePtr());
+    GELOGW("%s not support infer compute", op_desc->GetNamePtr());
     return ge::UNSUPPORTED;
   }
   std::vector<std::unique_ptr<gert::SymbolTensor>> inputs_holder;
   std::vector<std::unique_ptr<gert::SymbolTensor>> outputs_holder;
-  inputs_holder.reserve(op_desc->GetAllInputsSize());
+  inputs_holder.reserve(op_desc->GetAllInputsDescPtr().size());
   ConstructComputeSymbolShapeContextInputs(node, inputs_holder);
   ConstructInferSymbolShapeContextOutputs(op_desc, outputs_holder);
 
@@ -478,9 +479,10 @@ Status SymbolicShapeInference::InferOneNode(NodePtr &node) const {
   GE_ASSERT_SUCCESS(ge::RecoverOpDescIrDefinition(op_desc, op_desc->GetType()));
   // todo: 内部格式需要通过transformer处理, 当前如果遇到origin_format!= format, 则报错不支持
   if (!IsSupportInfer(op_desc)) {
-    GELOGE(ge::PARAM_INVALID, "op %s[%s] Check support infer symbol shape failed.", op_desc->GetNamePtr(),
-           op_desc->GetTypePtr());
-    return ge::GRAPH_FAILED;
+    REPORT_INNER_ERROR("E18888", "op %s[%s] Check support infer symbol shape failed.",
+                       op_desc->GetNamePtr(), op_desc->GetTypePtr());
+    GELOGW("op %s[%s] Check support infer symbol shape failed.", op_desc->GetNamePtr(), op_desc->GetTypePtr());
+    return ge::UNSUPPORTED;
   }
   return DoInferAndUpdate(node, op_desc, *functions);
 }
@@ -562,7 +564,7 @@ bool SymbolicShapeInference::NoNeedSymbolicShapeInfer(const ge::NodePtr &node) c
   }
   auto op_desc = node->GetOpDesc();
   GE_ASSERT_NOTNULL(op_desc);
-  for (uint32_t i = 0U; i < op_desc->GetAllInputsSize(); ++i) {
+  for (uint32_t i = 0U; i < op_desc->GetAllInputsDesc().size(); ++i) {
     const auto &input_desc = op_desc->GetInputDescPtr(i);
     GE_ASSERT_NOTNULL(input_desc);
     if (input_desc->GetAttrsGroup<SymbolicDescAttr>() == nullptr) {

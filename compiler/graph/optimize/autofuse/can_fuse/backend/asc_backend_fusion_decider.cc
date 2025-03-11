@@ -347,7 +347,9 @@ NodePtr AscBackendFusionDecider::FuseNode(NodePtr node1, NodePtr node2, const Co
          node2->GetType().c_str(), new_node->GetNamePtr(), new_node->GetType().c_str(),
          AutofuseUtils::VectorToStr(node_fuse_info.GetNode2InputMap()).c_str(),
          AutofuseUtils::VectorToStr(node_fuse_info.GetNode2OutputMap()).c_str());
-  // 为新节点的每个输出描述创建属性组
+  // 为新节点的每个输入输出描述创建属性组
+  GE_ASSERT_SUCCESS(BackendUtils::CreateNewNodeInputDescAttr(new_node, node1, node2, node_fuse_info.GetNode1InputMap(),
+                                                             node_fuse_info.GetNode2InputMap()));
   GE_ASSERT_SUCCESS(BackendUtils::CreateNewNodeOutputDescAttr(
       new_node, node1, node2, node_fuse_info.GetNode1OutputMap(), node_fuse_info.GetNode2OutputMap()));
 
