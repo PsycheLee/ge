@@ -77,7 +77,7 @@ class AutofuseUtils {
     return OpTypeUtils::IsAutofuseNode(op_desc);
   }
 
-  static Status SerilizeAscBackend(const NodePtr &node, proto::GraphDef *const graph_proto);
+  static Status SerilizeAscBackend(const NodePtr &node, std::string &output);
 
 private:
   static NodePtr ConvertAscBackendNodeToAscGraphNode(const ComputeGraphPtr compute_graph, const NodePtr &node);

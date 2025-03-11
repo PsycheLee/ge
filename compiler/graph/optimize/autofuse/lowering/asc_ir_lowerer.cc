@@ -31,16 +31,27 @@ bool IsNodeShouldPrune(const NodePtr &node) {
 }  // namespace
 
 graphStatus AscIrLowerer::Lowering(const ComputeGraphPtr &graph) {
+  auto nodes = graph->GetAllNodes();
+  if (std::any_of(nodes.begin(), nodes.end(), [](const NodePtr &node) { return node->GetType() == "AscBackend"; })) {
+    GELOGI("Skip lowering for graph %s as it has been lowered", graph->GetName().c_str());
+    do_lowered_ = false;
+    return GRAPH_SUCCESS;
+  }
   LoweringConfig config;
   config.max_loop_ops = AutoFuseConfig::LoweringConfig().max_fused_loop_ops;
   config.max_loop_loads = AutoFuseConfig::LoweringConfig().max_fused_loop_loads;
   GE_ASSERT_GRAPH_SUCCESS(LoweringManager::LoweringGraph(graph, config));
   GE_ASSERT_GRAPH_SUCCESS(LoweringManager::FusedLoopToAscBackendOp(graph));
   GE_ASSERT_GRAPH_SUCCESS(RemoveUnusedEdges(graph));
+  do_lowered_ = true;
   return GRAPH_SUCCESS;
 }
 
 graphStatus AscIrLowerer::Lifting(const ComputeGraphPtr &graph) const {
+  if (!do_lowered_) {
+    GELOGI("Skip lifting for graph %s as it is not lowered this time", graph->GetName().c_str());
+    return GRAPH_SUCCESS;
+  }
   for (const auto &edge : removed_edges_) {
     if (edge.first->GetOwnerNode() == nullptr || edge.second->GetOwnerNode() == nullptr) {
       continue;

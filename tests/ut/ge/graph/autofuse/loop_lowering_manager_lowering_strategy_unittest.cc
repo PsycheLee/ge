@@ -1073,7 +1073,7 @@ tmp2 = ge.NetOutput(NetOutput, [tmp1])
 )");
 }
 
-TEST_F(LoopGraphLoweringStrategyUT, OutputDescCopiedFromOriginBuffer) {
+TEST_F(LoopGraphLoweringStrategyUT, InputOutputDescCopiedFromOriginBuffer) {
   [this]() {
     auto data = es_graph_->CreateInput(0, "data0", nullptr);
     data.SetSymbolShape({"s0", "s1", "s2"});
@@ -1089,11 +1089,19 @@ TEST_F(LoopGraphLoweringStrategyUT, OutputDescCopiedFromOriginBuffer) {
   auto buffer_desc = abs->GetOpDesc()->MutableOutputDesc(0);
   buffer_desc->SetDataType(DT_BF16);
   buffer_desc->SetOriginDataType(DT_FLOAT16);
+  auto data = cg->FindNode("data0");
+  ASSERT_NE(data, nullptr);
+  auto input0_desc = data->GetOpDesc()->MutableOutputDesc(0);
+  input0_desc->SetDataType(DT_BF16);
+  input0_desc->SetOriginDataType(DT_FLOAT16);
   LoweringConfig config;
   ASSERT_EQ(LoweringManager::LoweringGraph(cg, config), GRAPH_SUCCESS);
   ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg), GRAPH_SUCCESS);
-  auto asc = cg->FindNode("Abs_0");
+  auto asc = cg->FindNode("Abs_0_out0_asc");
   ASSERT_NE(asc, nullptr);
+  auto asc_input0_desc = asc->GetOpDesc()->MutableInputDesc(0);
+  ASSERT_EQ(asc_input0_desc->GetDataType(), input0_desc->GetDataType());
+  ASSERT_EQ(asc_input0_desc->GetOriginDataType(), input0_desc->GetOriginDataType());
   auto asc_desc = asc->GetOpDesc()->MutableOutputDesc(0);
   ASSERT_EQ(buffer_desc->GetDataType(), asc_desc->GetDataType());
   ASSERT_EQ(buffer_desc->GetOriginDataType(), asc_desc->GetOriginDataType());

@@ -335,11 +335,24 @@ Status GetStridedSliceDIndexInput(gert::InferSymbolComputeContext *context, Strd
 Status GetStridedSliceMaskAttr(gert::InferSymbolComputeContext *context, StridedSliceAttr &strided_slice_attr) {
   auto attrs = context->GetAttrs();
   GE_ASSERT_NOTNULL(attrs);
-  strided_slice_attr.begin_mask = *attrs->GetInt(kAttrBeginMaskIndex);
-  strided_slice_attr.end_mask = *attrs->GetInt(kAttrEndMaskIndex);
-  strided_slice_attr.ellipsis_mask = *attrs->GetInt(kAttrEllipsisMaskIndex);
-  strided_slice_attr.new_axis_mask = *attrs->GetInt(kAttrNewAxisMaskIndex);
-  strided_slice_attr.shrink_axis_mask = *attrs->GetInt(kAttrShrinkAxisMaskIndex);
+
+  auto begin_mask_ptr = attrs->GetInt(kAttrBeginMaskIndex);
+  auto end_mask_ptr = attrs->GetInt(kAttrEndMaskIndex);
+  auto ellipsis_mask_ptr = attrs->GetInt(kAttrEllipsisMaskIndex);
+  auto new_axis_mask_ptr = attrs->GetInt(kAttrNewAxisMaskIndex);
+  auto shrink_axis_mask_ptr = attrs->GetInt(kAttrShrinkAxisMaskIndex);
+
+  GE_ASSERT_NOTNULL(begin_mask_ptr);
+  GE_ASSERT_NOTNULL(end_mask_ptr);
+  GE_ASSERT_NOTNULL(ellipsis_mask_ptr);
+  GE_ASSERT_NOTNULL(new_axis_mask_ptr);
+  GE_ASSERT_NOTNULL(shrink_axis_mask_ptr);
+
+  strided_slice_attr.begin_mask = *begin_mask_ptr;
+  strided_slice_attr.end_mask = *end_mask_ptr;
+  strided_slice_attr.ellipsis_mask = *ellipsis_mask_ptr;
+  strided_slice_attr.new_axis_mask = *new_axis_mask_ptr;
+  strided_slice_attr.shrink_axis_mask = *shrink_axis_mask_ptr;
   return SUCCESS;
 }
 

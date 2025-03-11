@@ -571,8 +571,10 @@ Status DavinciModel::InitVariableMem() {
     GELOGI("[Init][Var] Variable max size do not set, no need to malloc max size mem.");
     runtime_param_.var_base = 0U;
     if (!ge::ExecutionRuntime::IsInHeterogeneousExecutor()) {
+      const auto page_size = VarManager::IsVariableUse1gHugePage() ? kDrv1GPageSize : kDrvPageSize;
       auto allocator =
-          SessionMemAllocator<ExpandableActiveMemoryAllocator>::Instance().GetMemAllocator(session_id_, GetDeviceId());
+          SessionMemAllocator<ExpandableActiveMemoryAllocator>::Instance().GetMemAllocator(session_id_,
+          GetDeviceId(), RT_MEMORY_HBM, page_size);
       (void) VarManager::Instance(session_id_)->InitExpandableMemoryAllocator(allocator);
     }
     return SUCCESS;

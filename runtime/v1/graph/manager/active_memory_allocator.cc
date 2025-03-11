@@ -15,6 +15,23 @@
 #include "graph/manager/graph_var_manager.h"
 
 namespace {
+const std::string k1gHugePageFirstMallocFail = "The option ge.variableUse1gHugePage was set to 2, but the "
+    "allocation of 1GB of huge page memory failed. Instead, an attempt was made to allocate 2M large pages. "
+    "This error may affect the performance of the operator execution, resulting in the inability to fully "
+    "maximize the performance benefits of this option. If you do not care about these performance benefits, "
+    "the above error log can be ignored.";
+
+const std::string k1gHugePageOnlyMallocFail = "The option ge.variableUse1gHugePage was set to 1, but the "
+    "allocation of 1GB of super large page memory failed.";
+
+std::string GetPgType(size_t pg_type) {
+  if (pg_type == ge::kDrvMemPropPgType2M) {
+    return "2M";
+  } else if (pg_type == ge::kDrvMemPropPgType1G) {
+    return "1G";
+  }
+  return "unknown";
+}
 // align_size是2的n次方
 size_t AlignSize(const size_t size, const size_t align_size) {
   return ((size + align_size - 1U) & (~(align_size - 1U)));
@@ -317,7 +334,7 @@ Status ExpandableActiveMemoryAllocator::MallocVirtualMemory(const size_t memory_
       GE_ASSERT_RT_OK(rtMemGetInfoEx(mem_info_type, &free_mem, &total_mem_size));
     }
     (void) free_mem;
-    GE_ASSERT_TRUE(memory_size <= total_mem_size);
+    GE_ASSERT_TRUE(memory_size <= total_mem_size, "memory_size: %zu, total_mem_size: %zu", memory_size, total_mem_size);
     virtual_memory_size_ = total_mem_size;
     virtual_active_addr_ = active_memory_allocator_.ReserveVirtualMemory(virtual_memory_size_, device_id_,
                                                                          memory_type_);
@@ -374,7 +391,7 @@ uint8_t *ExpandableActiveMemoryAllocatorImp::ReserveVirtualMemory(size_t &virtua
     return virtual_memory_addr_base_;
   }
   // 动态shape扩展模式统一页表大小，variable和fm
-  if (ge::ModelUtils::IsGeUseExtendSizeMemory(true)) {
+  if ((page_size_!= kDrv1GPageSize) && ge::ModelUtils::IsGeUseExtendSizeMemory(true)) {
     page_size_bits_ = kLargePageSizeBits;
     page_size_ = (1U << page_size_bits_);
     page_size_mask_ = (page_size_ - 1U);
@@ -390,7 +407,7 @@ uint8_t *ExpandableActiveMemoryAllocatorImp::ReserveVirtualMemory(size_t &virtua
   pa_list_.reserve(memory_block_count);
   map_count_ = 0U;
 
-  physical_memory_allocator_ = PhysicalMemoryAllocatorMgr::Instance().CreateAllocator(device_id, memory_type);
+  physical_memory_allocator_ = PhysicalMemoryAllocatorMgr::Instance().CreateAllocator(device_id, memory_type, page_size_);
   GE_ASSERT_TRUE(physical_memory_allocator_ != nullptr);
 
   void *virtual_addr = nullptr;
@@ -977,6 +994,15 @@ std::string ActiveMemoryUtil::SizeToString(size_t size) {
   return return_value;
 }
 
+size_t ActiveMemoryUtil::IntegerBitsNum(size_t page_size) {
+  size_t bits_num = 0U;
+  while (page_size > 1U) {
+    page_size >>= 1U;
+    bits_num++;
+  }
+  return bits_num;
+}
+
 Status PhysicalMemoryAllocator::Initialize(size_t page_size, size_t max_page_count) {
   const std::lock_guard<std::recursive_mutex> lock(mutex_);
   log_level_ = dlog_getlevel(GE_MODULE_NAME, nullptr);
@@ -989,7 +1015,10 @@ Status PhysicalMemoryAllocator::Initialize(size_t page_size, size_t max_page_cou
     prop_.side = 1U; // device memory
     prop_.devid = device_id_;
     prop_.module_id = GE_MODULE_NAME_U16;
-    prop_.pg_type = 1U; // huge page
+    prop_.pg_type = kDrvMemPropPgType2M;
+    if (page_size == kDrv1GPageSize) {
+      prop_.pg_type = kDrvMemPropPgType1G;
+    }
     prop_.mem_type = memory_type_ == RT_MEMORY_HBM ? 0U : 3U; // 0: MEM_HBM_TYPE, 3: MEM_P2P_DDR_TYPE
     prop_.reserve = 0U;
     if (max_page_count > physical_memorys_.capacity()) {
@@ -1019,17 +1048,61 @@ Status PhysicalMemoryAllocator::Finalize(uint8_t *const va, size_t size) {
       continue;
     }
 
-    if (physical_memory.handle != nullptr) {
-      (void) rtFreePhysical(physical_memory.handle);
-      physical_memory.handle = nullptr;
-      physical_memory_size_ -= page_size_;
-      HP_LOGI("rtFreePhysical success pa_index:%zu, current physical memory size:%zu.",
-              physical_memory.index, physical_memory_size_);
-    }
+    FreePhysicalPage(physical_memory);
   }
   if (physical_memory_size_ == 0U) {
     physical_memorys_.clear();
   }
+  return SUCCESS;
+}
+
+void PhysicalMemoryAllocator::FreePhysicalPage(PhysicalMemoryInfo &physical_memory) {
+  if (physical_memory.handle != nullptr) {
+    (void) rtFreePhysical(physical_memory.handle);
+    physical_memory.handle = nullptr;
+    physical_memory_size_ -= page_size_;
+    HP_LOGI("rtFreePhysical success pa_index:%zu, current physical memory size:%zu, pg_type:%s",
+            physical_memory.index, physical_memory_size_, GetPgType(prop_.pg_type).c_str());
+  }
+}
+
+Status PhysicalMemoryAllocator::MallocPhysicalPage(const std::string &purpose, size_t &pa_index, void *const va,
+                                                   bool reuse) {
+  PhysicalMemoryInfo malloc_physical_memory;
+  pa_index = physical_memorys_.size();
+  malloc_physical_memory.index = pa_index;
+  malloc_physical_memory.ref_count = 1UL;
+
+  rtDrvMemHandle handle = nullptr;
+  auto ret = rtMallocPhysical(&handle, page_size_, &prop_, 0U);
+  if (ret != RT_ERROR_NONE) {
+    if (prop_.pg_type == kDrvMemPropPgType1G) {
+      const bool use_1g_only = VarManager::IsVariableUse1gHugePageOnly();
+      const auto failed_log = use_1g_only ? k1gHugePageOnlyMallocFail : k1gHugePageFirstMallocFail;
+      REPORT_INNER_ERROR("E19999", "call rtMallocPhysical failed, size:%zu, pg_type: %s, %s", page_size_,
+                         GetPgType(prop_.pg_type).c_str(), failed_log.c_str());
+      GELOGE(FAILED, "call rtMallocPhysical failed, size:%zu, pg_type: %s, %s", page_size_,
+             GetPgType(prop_.pg_type).c_str(), failed_log.c_str());
+      if (use_1g_only) {
+        return FAILED;
+      }
+      prop_.pg_type = kDrvMemPropPgType2M;
+      ret = rtMallocPhysical(&handle, page_size_, &prop_, 0U);
+    }
+  }
+  if (ret != RT_ERROR_NONE) {
+    REPORT_INNER_ERROR("E19999", "call rtMallocPhysical failed, size:%zu,  pg_type: %s", page_size_,
+                       GetPgType(prop_.pg_type).c_str());
+    GELOGE(FAILED, "call rtMallocPhysical failed, size:%zu, pg_type: %s", page_size_, GetPgType(prop_.pg_type).c_str());
+    return FAILED;
+  }
+  malloc_physical_memory.handle = handle;
+
+  physical_memorys_.emplace_back(std::move(malloc_physical_memory));
+  physical_memory_size_ += page_size_;
+  GE_PRINT_DYNAMIC_MEMORY(rtMalloc, ToMallocMemInfo(purpose, va, device_id_, GE_MODULE_NAME_U16).c_str(), page_size_);
+  HP_LOGI("rtMallocPhysical success pa_index:%zu, current physical memory size:%zu reuse:%d, memory_type:%u,"
+      " pg_type:%s.", pa_index, physical_memory_size_, reuse, memory_type_, GetPgType(prop_.pg_type).c_str());
   return SUCCESS;
 }
 
@@ -1068,23 +1141,7 @@ Status PhysicalMemoryAllocator::MallocPhysical(const std::string &purpose, size_
   }
 
   // 没有空闲内存尝试新分配
-  rtDrvMemHandle handle = nullptr;
-  if (rtMallocPhysical(&handle, page_size_, &prop_, 0U) != RT_ERROR_NONE) {
-    REPORT_INNER_ERROR("E19999", "call rtMallocPhysical failed, size:%zu.", page_size_);
-    GELOGE(FAILED, "call rtMallocPhysical failed, size:%zu.", page_size_);
-    return FAILED;
-  }
-
-  PhysicalMemoryInfo malloc_physical_memory;
-  pa_index = physical_memorys_.size();
-  malloc_physical_memory.index = pa_index;
-  malloc_physical_memory.handle = handle;
-  malloc_physical_memory.ref_count = 1UL;
-  physical_memorys_.emplace_back(std::move(malloc_physical_memory));
-  physical_memory_size_ += page_size_;
-  GE_PRINT_DYNAMIC_MEMORY(rtMalloc, ToMallocMemInfo(purpose, va, device_id_, GE_MODULE_NAME_U16).c_str(), page_size_);
-  HP_LOGI("rtMallocPhysical success pa_index:%zu, current physical memory size:%zu reuse:%d, memory_type:%u.", pa_index,
-          physical_memory_size_, reuse, memory_type_);
+  GE_ASSERT_SUCCESS(MallocPhysicalPage(purpose, pa_index, va, reuse));
   return SUCCESS;
 }
 
@@ -1208,21 +1265,27 @@ PhysicalMemoryAllocatorMgr &PhysicalMemoryAllocatorMgr::Instance() {
 }
 
 std::shared_ptr<PhysicalMemoryAllocator> PhysicalMemoryAllocatorMgr::CreateAllocator(uint32_t device_id,
-                                                                                     rtMemType_t memory_type) {
+                                                                                     rtMemType_t memory_type,
+                                                                                     size_t page_size) {
   const std::lock_guard<std::recursive_mutex> lock(mutex_);
-  auto type_it = physical_memory_allocators_.find(device_id);
-  if (type_it != physical_memory_allocators_.end()) {
-    auto it = type_it->second.find(memory_type);
-    if (it != type_it->second.end()) {
-      GELOGI("Reuse PhysicalMemoryAllocator success device id:%u, memory_type: %u", device_id, memory_type);
-      return it->second;
+  auto dev_it = physical_memory_allocators_.find(device_id);
+  if (dev_it != physical_memory_allocators_.end()) {
+    auto type_it = dev_it->second.find(memory_type);
+    if (type_it != dev_it->second.end()) {
+      auto it = type_it->second.find(page_size);
+      if (it != type_it->second.end()) {
+        GELOGI("Reuse PhysicalMemoryAllocator success device id:%u, memory_type: %u, page_size: %zu.",
+               device_id, memory_type, page_size);
+        return it->second;
+      }
     }
   }
 
   auto allocator = ge::MakeShared<PhysicalMemoryAllocator>(device_id, memory_type);
   GE_ASSERT_TRUE(allocator != nullptr);
-  physical_memory_allocators_[device_id][memory_type] = allocator;
-  GELOGI("Create PhysicalMemoryAllocator success device id:%u, memory_type: %u", device_id, memory_type);
+  physical_memory_allocators_[device_id][memory_type][page_size] = allocator;
+  GELOGI("Create PhysicalMemoryAllocator success device id:%u, memory_type: %u, page_size: %zu.",
+         device_id, memory_type, page_size);
   return allocator;
 }
 

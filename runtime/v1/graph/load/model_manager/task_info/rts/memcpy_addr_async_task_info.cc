@@ -38,7 +38,7 @@ Status MemcpyAddrAsyncTaskInfo::ParseTaskRunParam(const domi::TaskDef &task_def,
   count_ = memcpy_async.count();
   kind_ = static_cast<rtMemcpyKind_t>(memcpy_async.kind());
   GE_ASSERT_GRAPH_SUCCESS(format_.GetArgsSize(op_desc_, args_size_));
-  pls_ = (rtGetTsMemType(MEM_REQUEST_FEATURE_DEFAULT, args_size_ + kAlignment) & RT_MEMORY_TS) ?
+  pls_ = (rtGetTsMemType(MEM_REQUEST_FEATURE_DEFAULT, args_size_ + kAlignment) & RT_MEMORY_TS) != 0 ?
          ArgsPlacement::kArgsPlacementTs : ArgsPlacement::kArgsPlacementHbm;
   GELOGI("size: %zu (with extra %zu alignment addend), placement: %d, dst_max: %lu, count: %lu, kind: %d",
          args_size_, kAlignment, static_cast<int32_t>(pls_), dst_max_, count_, static_cast<int32_t>(kind_));
@@ -71,8 +71,9 @@ Status MemcpyAddrAsyncTaskInfo::HandleZeroCopy(DavinciModel *const davinci_model
 }
 
 Status MemcpyAddrAsyncTaskInfo::Init(const domi::TaskDef &task_def, DavinciModel *const davinci_model,
-                                     const PisToArgs &args, const PisToPersistentWorkspace &,
+                                     const PisToArgs &args, const PisToPersistentWorkspace &persistent_workspace,
                                      const IowAddrs &iow_addrs) {
+  (void)persistent_workspace;
   GE_ASSERT_NOTNULL(davinci_model);
   GE_ASSERT_TRUE(!iow_addrs.input_logic_addrs.empty(), "Op:%s, empty input", op_desc_->GetName().c_str());
   GE_ASSERT_TRUE(!iow_addrs.output_logic_addrs.empty(), "Op:%s, empty output", op_desc_->GetName().c_str());

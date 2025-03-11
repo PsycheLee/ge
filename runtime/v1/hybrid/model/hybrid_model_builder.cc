@@ -1915,9 +1915,11 @@ Status HybridModelBuilder::InitModelMem() {
     GELOGI("[Init] Variable max size attr do not set, var mem auto malloc.");
     runtime_param_.var_base = 0;
     if (!ge::ExecutionRuntime::IsInHeterogeneousExecutor()) {
+      const auto page_size = VarManager::IsVariableUse1gHugePage() ? kDrv1GPageSize : kDrvPageSize;
       auto allocator =
           SessionMemAllocator<ExpandableActiveMemoryAllocator>::Instance().GetMemAllocator(runtime_param_.session_id,
-                                                                                           hybrid_model_.device_id_);
+                                                                                           hybrid_model_.device_id_,
+                                                                                           RT_MEMORY_HBM, page_size);
       (void) var_manager_->InitExpandableMemoryAllocator(allocator);
     }
     return SUCCESS;

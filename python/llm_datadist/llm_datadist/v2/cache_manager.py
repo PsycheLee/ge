@@ -212,6 +212,9 @@ class CacheManager(object):
             dst_cache: decoder目标缓存
             src_blocks: prompt block列表
             dst_blocks: decoder block列表
+            **kwargs:
+                src_layer_range: 源层范围
+                dst_layer_range: 目的层范围
         """
         src_layer_range = kwargs.get("src_layer_range")
         dst_layer_range = kwargs.get("dst_layer_range")
@@ -253,6 +256,9 @@ class CacheManager(object):
             cache: 目标Cache
             batch_index: batch index
             size: 拉取的tensor大小, -1表示拉取全部大小
+            **kwargs:
+                src_layer_range: 源层范围
+                dst_layer_range: 目的层范围
         """
         raise_if_true(self._enable_remote_cache_accessible,
                       "pull_cache is not supported while enable_remote_cache_accessible is True")

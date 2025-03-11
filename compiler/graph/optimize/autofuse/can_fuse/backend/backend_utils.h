@@ -221,6 +221,24 @@ class BackendUtils {
                                      const std::vector<std::pair<int32_t, int32_t>> &subgraph_link_map);
 
   /**
+   * 该函数用于为新创建的节点创建输入描述属性，并从 node1 和 node2 中复制相应的输入描述信息。
+   * 主要逻辑包括：
+   * 1. 从 node1 的输入描述中复制属性到新节点的输入描述中。
+   * 2. 从 node2 的输入描述中复制属性到新节点的输入描述中。
+   * 3. 确保新节点的输入描述与 node1 和 node2 的输入描述一致。
+   *
+   * @param new_node 新创建的节点指针
+   * @param node1 第一个源节点指针
+   * @param node2 第二个源节点指针
+   * @param node1_input_map node1 输入描述的映射关系
+   * @param node2_input_map node2 输入描述的映射关系
+   * @return 返回 SUCCESS 表示创建成功，否则返回错误状态
+   */
+  static Status CreateNewNodeInputDescAttr(const NodePtr &new_node, const NodePtr &node1, const NodePtr &node2,
+                                           const std::vector<int32_t> &node1_input_map,
+                                           const std::vector<int32_t> &node2_input_map);
+
+  /**
    * 该函数用于为新创建的节点创建输出描述属性，并从 node1 和 node2 中复制相应的输出描述信息。
    * 主要逻辑包括：
    * 1. 从 node1 的输出描述中复制属性到新节点的输出描述中。

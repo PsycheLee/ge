@@ -7301,6 +7301,121 @@ TEST_F(UtestDavinciModel, expandable_memory_allocator) {
   ASSERT_EQ(mem_allocator2->active_memory_allocator_.ActiveMemorySize(), 0);
 }
 
+TEST_F(UtestDavinciModel, ExpandableActiveMemoryAllocator_Use1GSuccess_CheckPgType) {
+  class MockRuntime : public ge::RuntimeStub {
+   public:
+    rtError_t rtMallocPhysical(rtDrvMemHandle* handle, size_t size, rtDrvMemProp_t* prop, uint64_t flags) {
+      *handle = (rtDrvMemHandle) new uint8_t[8];
+      pg_type_local = prop->pg_type;
+      return 0;
+    }
+    uint32_t pg_type_local = 0U;
+  };
+  auto mock_runtime = std::make_shared<MockRuntime>();
+  ge::RuntimeStub::SetInstance(mock_runtime);
+  auto mem_allocator1 =
+      SessionMemAllocator<ExpandableActiveMemoryAllocator>::Instance().GetMemAllocator(0, 1, RT_MEMORY_HBM, kDrv1GPageSize);
+  ASSERT_NE(mem_allocator1, nullptr);
+  auto ptr = mem_allocator1->MallocMemory("test", 4096UL);
+  ASSERT_NE(ptr, nullptr);
+  EXPECT_EQ(mock_runtime->pg_type_local, 2U);
+  EXPECT_EQ(mem_allocator1->FreeMemory(), ge::SUCCESS);
+
+  auto mem_allocator2 =
+      SessionMemAllocator<ExpandableActiveMemoryAllocator>::Instance().GetMemAllocator(0, 2);
+  ASSERT_NE(mem_allocator2, nullptr);
+  ptr = mem_allocator2->MallocMemory("test", 1024UL, true);
+  ASSERT_NE(ptr, nullptr);
+  EXPECT_EQ(mock_runtime->pg_type_local, 1U);
+
+  EXPECT_EQ(mem_allocator2->FreeMemory(), ge::SUCCESS);
+  ge::RuntimeStub::Reset();
+}
+
+TEST_F(UtestDavinciModel, ExpandableActiveMemoryAllocator_Use1GMallocSuccessThenFailed) {
+  class MockRuntime : public ge::RuntimeStub {
+   public:
+    rtError_t rtMallocPhysical(rtDrvMemHandle* handle, size_t size, rtDrvMemProp_t* prop, uint64_t flags) {
+      pg_type_local = prop->pg_type;
+      ++call_count;
+      if (call_count == 2 && prop->pg_type == 2) {
+        return -1;
+      }
+      *handle = (rtDrvMemHandle) new uint8_t[8];
+      return 0;
+    }
+    rtError_t rtMemGetInfoEx(rtMemInfoType_t memInfoType, size_t *free, size_t *total) {
+      *free = 64UL * 1024U * 1024U * 1024U;
+      *total = 64UL * 1024U * 1024U * 1024U;
+      return 0;
+    }
+    rtError_t rtGetRtCapability(rtFeatureType_t featureType, int32_t featureInfo, int64_t *value) {
+      *value = 1;
+      return 0;
+    }
+    uint32_t call_count = 0U;
+    uint32_t pg_type_local = 0U;
+  };
+  auto mock_runtime = std::make_shared<MockRuntime>();
+  ge::RuntimeStub::SetInstance(mock_runtime);
+  auto mem_allocator1 =
+      SessionMemAllocator<ExpandableActiveMemoryAllocator>::Instance().GetMemAllocator(0, 1, RT_MEMORY_HBM, kDrv1GPageSize);
+  ASSERT_NE(mem_allocator1, nullptr);
+  auto ptr = mem_allocator1->MallocMemory("test", 1 *  1024U * 1024U * 1024U, true);
+  ASSERT_NE(ptr, nullptr);
+  EXPECT_EQ(mock_runtime->pg_type_local, 2U);
+  EXPECT_EQ(mock_runtime->call_count, 1U);
+
+  // 预期申请1G 大页失败后，转为申请2M大页，最后申请成功。
+  auto ptr2 = mem_allocator1->MallocMemory("test", 1 *  1024U * 1024U * 1024U, true);
+  ASSERT_NE(ptr2, nullptr);
+  EXPECT_EQ(mock_runtime->pg_type_local, 1U);
+  EXPECT_EQ(mock_runtime->call_count, 3U);
+
+  EXPECT_EQ(mem_allocator1->FreeMemory(), ge::SUCCESS);
+  ge::RuntimeStub::Reset();
+}
+
+TEST_F(UtestDavinciModel, ExpandableActiveMemoryAllocator_Use1GMallocFailed_NotSupport) {
+  class MockRuntime : public ge::RuntimeStub {
+   public:
+    rtError_t rtMallocPhysical(rtDrvMemHandle* handle, size_t size, rtDrvMemProp_t* prop, uint64_t flags) {
+      pg_type_local = prop->pg_type;
+      ++call_count;
+      size_local = size;
+      if (prop->pg_type == 2) {
+        return -1;
+      }
+      *handle = (rtDrvMemHandle) new uint8_t[8];
+      return 0;
+    }
+    rtError_t rtMemGetInfoEx(rtMemInfoType_t memInfoType, size_t *free, size_t *total) {
+      *free = 64UL * 1024U * 1024U * 1024U;
+      *total = 64UL * 1024U * 1024U * 1024U;
+      return 0;
+    }
+    rtError_t rtGetRtCapability(rtFeatureType_t featureType, int32_t featureInfo, int64_t *value) {
+      *value = 0;
+      return 0;
+    }
+    uint32_t call_count = 0U;
+    uint32_t pg_type_local = 0U;
+    uint32_t size_local = 0;
+  };
+  auto mock_runtime = std::make_shared<MockRuntime>();
+  ge::RuntimeStub::SetInstance(mock_runtime);
+  auto mem_allocator1 =
+      SessionMemAllocator<ExpandableActiveMemoryAllocator>::Instance().GetMemAllocator(0, 1, RT_MEMORY_HBM, kDrv1GPageSize);
+  ASSERT_NE(mem_allocator1, nullptr);
+  auto ptr = mem_allocator1->MallocMemory("test", 20480, true);
+  ASSERT_NE(ptr, nullptr);
+  EXPECT_EQ(mock_runtime->pg_type_local, 1U);
+  EXPECT_EQ(mock_runtime->call_count, 2U);
+  EXPECT_EQ(mock_runtime->size_local, kDrv1GPageSize);
+  EXPECT_EQ(mem_allocator1->FreeMemory(), ge::SUCCESS);
+  ge::RuntimeStub::Reset();
+}
+
 TEST_F(UtestDavinciModel, not_support_expandable_memory_allocator) {
   class MockRuntime : public ge::RuntimeStub {
    public:

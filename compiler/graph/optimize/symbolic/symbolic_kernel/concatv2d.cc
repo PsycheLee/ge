@@ -21,6 +21,7 @@ namespace {
 graphStatus BuildOutWithOneInput(gert::InferSymbolComputeContext *context, gert::SymbolTensor &out_tesnor) {
   std::vector<Expression> input_sym_values;
   std::vector<int64_t> input_dims;
+  GE_ASSERT_NOTNULL(context->GetInputSymbolTensor(0)->GetSymbolicValue());
   input_sym_values = *context->GetInputSymbolTensor(0)->GetSymbolicValue();
   input_dims = context->GetInputDims(0);
 
@@ -40,6 +41,7 @@ graphStatus GetInputsValueAndShape(gert::InferSymbolComputeContext *context, con
   for (int64_t i = 0; i < N; ++i) {
     std::vector<Expression> input_sym_values;
     std::vector<int64_t> input_dims;
+    GE_ASSERT_NOTNULL(context->GetInputSymbolTensor(i)->GetSymbolicValue());
     input_sym_values = *context->GetInputSymbolTensor(i)->GetSymbolicValue();
     input_dims = context->GetInputDims(i);
     GELOGD("input_dims = %s", SymbolicInfoUtils::VectorToStr(input_dims).c_str());
@@ -146,7 +148,9 @@ static graphStatus ConcatV2DSymbolicKernelCompute(gert::InferSymbolComputeContex
   int64_t concat_dim;
   auto attrs = context->GetAttrs();
   GE_ASSERT_NOTNULL(attrs);
-  concat_dim = *attrs->GetInt(0);
+  auto concat_dim_ptr = attrs->GetInt(0);
+  GE_ASSERT_NOTNULL(concat_dim_ptr);
+  concat_dim = *concat_dim_ptr;
 
   std::vector<std::vector<Expression>> inputs_values;
   std::vector<std::vector<int64_t>> inputs_dims;

@@ -979,7 +979,7 @@ ge::Status CannProfilerV2::DoProf(const Node *node) {
   addition_info->api.threadId = tid;
   (void)MsprofReportApi(true, &addition_info->api);
   GELOGI(
-      "[Cann Profiling] node_id %zu, type %u, threadId %u, beginTime %llu, endTime %llu, itemId %llu, wrapper_id %zu.",
+      "[Cann Profiling] node_id %zu, type %u, threadId %u, beginTime %llu, endTime %llu, itemId %llu, prof node %zu.",
       node->node_id, addition_info->api.type, addition_info->api.threadId, addition_info->api.beginTime,
       addition_info->api.endTime, addition_info->api.itemId, wrapper_id);
   for (const auto report_node_id : cur_launch_node_ids_) {

@@ -201,6 +201,9 @@ class KvCacheManager(object):
             decoder_kv_cache: decoder目标缓存
             prompt_blocks: prompt block列表
             decoder_blocks: decoder block列表
+            **kwargs:
+                src_layer_range: 源层范围
+                dst_layer_range: 目标层范围
         """
         src_layer_range = kwargs.get("src_layer_range")
         dst_layer_range = kwargs.get("dst_layer_range")
@@ -238,6 +241,11 @@ class KvCacheManager(object):
             kv_cache: 目标KvCache
             batch_index: batch index
             size: 拉取的tensor大小, -1表示拉取全部大小
+            **kwargs:
+                src_layer_range: 源层范围
+                dst_layer_range: 目标层范围
+                src_cache_offset: 源cache偏移
+                dst_cache_offset: 目标cache偏移
 
         Examples:
             >>> from llm_datadist import LLMRole, CacheDesc, DataType, LLMDataDist

@@ -22,6 +22,7 @@ constexpr size_t kMaxSupportDim = 8UL;
 graphStatus GetInputSymbolsValue(gert::InferSymbolComputeContext *context,
                                  std::vector<std::vector<Expression>> &input_symbols_value) {
   for (size_t i = 0UL; i < context->GetComputeNodeInputNum(); i++) {
+    GE_ASSERT_NOTNULL(context->GetInputSymbolTensor(i)->GetSymbolicValue());
     input_symbols_value.emplace_back(*context->GetInputSymbolTensor(i)->GetSymbolicValue());
   }
   return SUCCESS;
@@ -73,7 +74,9 @@ static graphStatus PackSymbolicKernelCompute(gert::InferSymbolComputeContext *co
   int64_t axis_dim = 0L;
   auto attrs = context->GetAttrs();
   GE_ASSERT_NOTNULL(attrs);
-  axis_dim = *attrs->GetInt(0);
+  auto axis_dim_ptr = attrs->GetInt(0);
+  GE_ASSERT_NOTNULL(axis_dim_ptr);
+  axis_dim = *axis_dim_ptr;
 
   axis_dim = axis_dim < 0 ? axis_dim + static_cast<int64_t>(input_dims.size()) + 1 : axis_dim;
   GE_ASSERT_TRUE((axis_dim >= 0) && (axis_dim <= static_cast<int64_t>(input_dims.size())));
