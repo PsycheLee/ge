@@ -6,6 +6,10 @@
 
 int main() {
   ge::AscGraph test_graph("load_abs_store");
+  std::string tilig_stub = R"(
+#define REGISTER_TILING_DEFAULT(tiling)
+#define GET_TILING_DATA(t, tiling)  load_abs_storeTilingData t = *(load_abs_storeTilingData*)tiling;
+)";
   LoadAbsStore_BeforeAutofuse(test_graph);
   LoadAbsStore_AfterInferOutput(test_graph);
 
@@ -27,7 +31,7 @@ int main() {
   InitScheduleResultsByImplGraphs(test_impl_graphs, schedule_results);
   codegen::CodegenResult result;
   codegen.Generate(test_graph, schedule_results, result);
-  kernel_file << result.kernel;
+  kernel_file << tilig_stub << result.kernel;
   tiling_file << result.tiling;
   tiling_data_file << result.tiling_data;
 }

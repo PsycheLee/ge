@@ -17,15 +17,11 @@
 #include "tikicpulib.h"
 
 #include "constant_load_gt_store_tiling_data.h"
-extern "C" __global__ __aicore__ void constant_load_gt_store(GM_ADDR x, GM_ADDR y, GM_ADDR workspace, constant_load_gt_storeTilingData tiling);
+extern "C" __global__ __aicore__ void constant_load_gt_store(GM_ADDR x, GM_ADDR y, GM_ADDR workspace, GM_ADDR tiling);
 extern "C" void GetTiling(constant_load_gt_storeTilingData& tiling_data);
 
 class E2E_ConstantLoadGTStore_Code : public testing::Test, public testing::WithParamInterface<std::vector<int>> {
 };
-
-extern "C" void constant_load_gt_store_kernel(GM_ADDR x, GM_ADDR y, GM_ADDR workspace, GM_ADDR tiling) {
-    constant_load_gt_store(x, y, workspace, *reinterpret_cast<constant_load_gt_storeTilingData*>(tiling));
-}
 
 TEST_P(E2E_ConstantLoadGTStore_Code, CalculateCorrect) {
   auto test_shape = GetParam();
@@ -52,7 +48,7 @@ TEST_P(E2E_ConstantLoadGTStore_Code, CalculateCorrect) {
   GetTiling(tiling_data);
 
   AscendC::SetKernelMode(KernelMode::AIV_MODE);
-  ICPU_RUN_KF(constant_load_gt_store_kernel, tiling_data.block_dim, (uint8_t *)x, (uint8_t *)y, nullptr, (uint8_t*)&tiling_data);
+  ICPU_RUN_KF(constant_load_gt_store, tiling_data.block_dim, (uint8_t *)x, (uint8_t *)y, nullptr, (uint8_t*)&tiling_data);
 
   // Count difference
   uint32_t diff_count = 0;

@@ -2,11 +2,8 @@
 #include "tikicpulib.h"
 
 #include "load_rmean_store_tiling_data.h"
-extern "C" __global__ __aicore__ void load_rmean_store(GM_ADDR x, GM_ADDR y, GM_ADDR workspace, load_rmean_storeTilingData tiling);
+extern "C" __global__ __aicore__ void load_rmean_store(GM_ADDR x, GM_ADDR y, GM_ADDR workspace, GM_ADDR tiling);
 extern "C" void GetTiling(load_rmean_storeTilingData& tiling_data);
-extern "C" void load_rmean_store_kernel(GM_ADDR x, GM_ADDR y, GM_ADDR workspace, GM_ADDR tiling) {
-    load_rmean_store(x, y, workspace, *(load_rmean_storeTilingData*)tiling);
-}
 
 class E2E_LoadRmeanStore_Code : public testing::Test,
     public testing::WithParamInterface<std::vector<int>> {};
@@ -39,7 +36,7 @@ TEST_P(E2E_LoadRmeanStore_Code, CalculateCorrect) {
   tiling_data.tiling_key = 0;
   GetTiling(tiling_data);
   AscendC::SetKernelMode(KernelMode::AIV_MODE);
-  ICPU_RUN_KF(load_rmean_store_kernel, tiling_data.block_dim, (uint8_t *)x, (uint8_t *)y, nullptr, (uint8_t *)&tiling_data);
+  ICPU_RUN_KF(load_rmean_store, tiling_data.block_dim, (uint8_t *)x, (uint8_t *)y, nullptr, (uint8_t *)&tiling_data);
 
   // Count difference
   uint32_t diff_count = 0;

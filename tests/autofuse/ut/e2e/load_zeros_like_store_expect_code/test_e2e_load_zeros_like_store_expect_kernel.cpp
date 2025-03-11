@@ -2,15 +2,11 @@
 #include "tikicpulib.h"
 
 #include "load_zeros_like_store_tiling_data.h"
-extern "C" __global__ __aicore__ void load_zeros_like_store(GM_ADDR x, GM_ADDR y, GM_ADDR workspace, load_zeros_like_storeTilingData tiling);
+extern "C" __global__ __aicore__ void load_zeros_like_store(GM_ADDR x, GM_ADDR y, GM_ADDR workspace, GM_ADDR tiling);
 extern "C" void GetTiling(load_zeros_like_storeTilingData& tiling_data);
 
 class E2E_LoadZerosLikeStore_Code : public testing::Test, public testing::WithParamInterface<std::pair<std::vector<int>, std::vector<int>>> {
 };
-
-extern "C" void load_zeros_like_store_kernel(GM_ADDR x, GM_ADDR y, GM_ADDR workspace, GM_ADDR tiling) {
-    load_zeros_like_store(x, y, workspace, *reinterpret_cast<load_zeros_like_storeTilingData*>(tiling));
-}
 
 TEST_P(E2E_LoadZerosLikeStore_Code, CalculateCorrect) {
   auto [test_shape, test_tiling] = GetParam();
@@ -44,7 +40,7 @@ TEST_P(E2E_LoadZerosLikeStore_Code, CalculateCorrect) {
   tiling_data.tiling_key = 0;
 
   AscendC::SetKernelMode(KernelMode::AIV_MODE);
-  ICPU_RUN_KF(load_zeros_like_store_kernel, tiling_data.block_dim, (uint8_t *)x, (uint8_t *)y, nullptr, (uint8_t*)&tiling_data);
+  ICPU_RUN_KF(load_zeros_like_store, tiling_data.block_dim, (uint8_t *)x, (uint8_t *)y, nullptr, (uint8_t*)&tiling_data);
 
   // Count difference
   uint32_t diff_count = 0;

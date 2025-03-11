@@ -2,11 +2,8 @@
 #include "tikicpulib.h"
 
 #include "load_concat_store_tiling_data.h"
-extern "C" __global__ __aicore__ void load_concat_store(GM_ADDR x1, GM_ADDR x2, GM_ADDR y, GM_ADDR workspace, load_concat_storeTilingData tiling);
+extern "C" __global__ __aicore__ void load_concat_store(GM_ADDR x1, GM_ADDR x2, GM_ADDR y, GM_ADDR workspace, GM_ADDR tiling);
 extern "C" void GetTiling(load_concat_storeTilingData& tiling_data);
-extern "C" __global__ __aicore__ void load_concat_store_kernel(GM_ADDR x1, GM_ADDR x2, GM_ADDR y, GM_ADDR workspace, GM_ADDR tiling){
-    load_concat_store(x1, x2, y, workspace, *(load_concat_storeTilingData*)tiling);
-}
 
 TEST(E2E_LoadConcatStore_Code, CalculateCorrect_Concat)
 {
@@ -50,7 +47,7 @@ TEST(E2E_LoadConcatStore_Code, CalculateCorrect_Concat)
     GetTiling(tiling_data);
 
     AscendC::SetKernelMode(KernelMode::AIV_MODE);
-    ICPU_RUN_KF(load_concat_store_kernel, tiling_data.block_dim, (uint8_t*)x1, (uint8_t*)x2, (uint8_t*)y, nullptr, (uint8_t*)&tiling_data);
+    ICPU_RUN_KF(load_concat_store, tiling_data.block_dim, (uint8_t*)x1, (uint8_t*)x2, (uint8_t*)y, nullptr, (uint8_t*)&tiling_data);
 
     // Count difference
     uint32_t diff_count = 0;
@@ -73,10 +70,7 @@ TEST(E2E_LoadConcatStore_Code, CalculateCorrect_Concat)
 
 #include "load_concat_store_intermediate_axis_tiling_data.h"
 extern "C" void CodegenTiling_InterAxis(load_concat_store_intermediate_axisTilingData& tiling_data);
-extern "C" __global__ __aicore__ void load_concat_store_intermediate_axis(GM_ADDR x1, GM_ADDR x2, GM_ADDR y, GM_ADDR workspace, load_concat_store_intermediate_axisTilingData tiling);
-extern "C" __global__ __aicore__ void load_concat_store_inter_axis_kernel(GM_ADDR x1, GM_ADDR x2, GM_ADDR y, GM_ADDR workspace, GM_ADDR tiling){
-    load_concat_store_intermediate_axis(x1, x2, y, workspace, *(load_concat_store_intermediate_axisTilingData*)tiling);
-}
+extern "C" __global__ __aicore__ void load_concat_store_intermediate_axis(GM_ADDR x1, GM_ADDR x2, GM_ADDR y, GM_ADDR workspace, GM_ADDR tiling);
 
 TEST(E2E_LoadConcatStore_Code, CalculateCorrect_ConcatInterAxis)
 {
@@ -127,7 +121,7 @@ TEST(E2E_LoadConcatStore_Code, CalculateCorrect_ConcatInterAxis)
     CodegenTiling_InterAxis(tiling_data);
 
     AscendC::SetKernelMode(KernelMode::AIV_MODE);
-    ICPU_RUN_KF(load_concat_store_inter_axis_kernel, tiling_data.block_dim, (uint8_t*)x1, (uint8_t*)x2, (uint8_t*)y, nullptr, (uint8_t*)&tiling_data);
+    ICPU_RUN_KF(load_concat_store_intermediate_axis, tiling_data.block_dim, (uint8_t*)x1, (uint8_t*)x2, (uint8_t*)y, nullptr, (uint8_t*)&tiling_data);
 
     // Count difference
     uint32_t diff_count = 0;
@@ -150,10 +144,7 @@ TEST(E2E_LoadConcatStore_Code, CalculateCorrect_ConcatInterAxis)
 
 #include "load_concat_store_3d_last_axis_tiling_data.h"
 extern "C" void CodegenTiling_3d_last_axis(load_concat_store_3d_last_axisTilingData& tiling_data);
-extern "C" __global__ __aicore__ void load_concat_store_3d_last_axis(GM_ADDR x1, GM_ADDR x2, GM_ADDR y, GM_ADDR workspace, load_concat_store_3d_last_axisTilingData tiling);
-extern "C" __global__ __aicore__ void load_concat_store_3d_last_axis_kernel(GM_ADDR x1, GM_ADDR x2, GM_ADDR y, GM_ADDR workspace, GM_ADDR tiling){
-    load_concat_store_3d_last_axis(x1, x2, y, workspace, *(load_concat_store_3d_last_axisTilingData*)tiling);
-}
+extern "C" __global__ __aicore__ void load_concat_store_3d_last_axis(GM_ADDR x1, GM_ADDR x2, GM_ADDR y, GM_ADDR workspace, GM_ADDR tiling);
 
 TEST(E2E_LoadConcatStore_Code, CalculateCorrect_3dLastAxis)
 {
@@ -204,7 +195,7 @@ TEST(E2E_LoadConcatStore_Code, CalculateCorrect_3dLastAxis)
     CodegenTiling_3d_last_axis(tiling_data);
 
     AscendC::SetKernelMode(KernelMode::AIV_MODE);
-    ICPU_RUN_KF(load_concat_store_3d_last_axis_kernel, tiling_data.block_dim, (uint8_t*)x1, (uint8_t*)x2, (uint8_t*)y, nullptr, (uint8_t*)&tiling_data);
+    ICPU_RUN_KF(load_concat_store_3d_last_axis, tiling_data.block_dim, (uint8_t*)x1, (uint8_t*)x2, (uint8_t*)y, nullptr, (uint8_t*)&tiling_data);
 
     // Count difference
     uint32_t diff_count = 0;

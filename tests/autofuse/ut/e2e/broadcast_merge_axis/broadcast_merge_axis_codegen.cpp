@@ -6,6 +6,10 @@
 
 int main() {
   ge::AscGraph graph("broadcast_merge_axis");
+  std::string tilig_stub = R"(
+#define REGISTER_TILING_DEFAULT(tiling)
+#define GET_TILING_DATA(t, tiling)  broadcast_merge_axisTilingData t = *(broadcast_merge_axisTilingData*)tiling;
+)";
   std::vector<ge::AscGraph> impl_graphs;
 
   ConstructGraph(graph, impl_graphs);
@@ -22,7 +26,7 @@ int main() {
   InitScheduleResultsByImplGraphs(impl_graphs, schedule_results);
   codegen::CodegenResult result;
   codegen.Generate(graph, schedule_results, result);
-  kernel_file << result.kernel;
+  kernel_file << tilig_stub << result.kernel;
   tiling_file << result.tiling;
   tiling_data_file << result.tiling_data;
 }

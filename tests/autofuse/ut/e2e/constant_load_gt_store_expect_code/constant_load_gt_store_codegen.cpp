@@ -20,6 +20,10 @@
 
 int main() {
   ge::AscGraph test_graph("constant_load_gt_store");
+  std::string tilig_stub = R"(
+#define REGISTER_TILING_DEFAULT(tiling)
+#define GET_TILING_DATA(t, tiling)  constant_load_gt_storeTilingData t = *(constant_load_gt_storeTilingData*)tiling;
+)";
   std::vector<ge::AscGraph> test_impl_graphs;
   ConstantLoadGtStore_AfterAutofuse(test_graph, test_impl_graphs);
 
@@ -32,7 +36,7 @@ int main() {
 
   codegen::CodegenResult result;
   codegen.Generate(test_graph, test_impl_graphs, result);
-  kernel_file << result.kernel;
+  kernel_file << tilig_stub << result.kernel;
   tiling_file << result.tiling;
   tiling_data_file << result.tiling_data;
 }

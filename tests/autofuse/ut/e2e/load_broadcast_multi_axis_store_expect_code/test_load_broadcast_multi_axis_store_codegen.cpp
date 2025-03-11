@@ -1,10 +1,7 @@
 #include "gtest/gtest.h"
 #include "tikicpulib.h"
 #include "load_broadcast_multi_axis_store_tiling_data.h"
-extern "C" __global__ __aicore__ void load_broadcast_multi_axis_store(GM_ADDR x, GM_ADDR y, GM_ADDR workspace, load_broadcast_multi_axis_storeTilingData tiling);
-extern "C" void load_broadcast_multi_axis_store_kernel(GM_ADDR x, GM_ADDR y, GM_ADDR workspace, GM_ADDR tiling) {
-    load_broadcast_multi_axis_store(x, y, workspace, *reinterpret_cast<load_broadcast_multi_axis_storeTilingData*>(tiling));
-}
+extern "C" __global__ __aicore__ void load_broadcast_multi_axis_store(GM_ADDR x, GM_ADDR y, GM_ADDR workspace, GM_ADDR tiling);
 class E2E_Load_Broadcast_Multi_Axis_Store : public testing::Test,
                                public testing::WithParamInterface<std::vector<int>> {};
 
@@ -39,7 +36,7 @@ TEST_P(E2E_Load_Broadcast_Multi_Axis_Store, BroadCast_A11toABC) {
   tiling_data.tiling_key = 0;
 
   AscendC::SetKernelMode(KernelMode::AIV_MODE);
-  ICPU_RUN_KF(load_broadcast_multi_axis_store_kernel, tiling_data.block_dim, (uint8_t*)x, (uint8_t*)y, nullptr, (uint8_t*)&tiling_data);
+  ICPU_RUN_KF(load_broadcast_multi_axis_store, tiling_data.block_dim, (uint8_t*)x, (uint8_t*)y, nullptr, (uint8_t*)&tiling_data);
 
   // Count difference
   uint32_t diff_count = 0;
@@ -58,10 +55,7 @@ TEST_P(E2E_Load_Broadcast_Multi_Axis_Store, BroadCast_A11toABC) {
 
 
 #include "load_broadcast_multi_axis_store_2_tiling_data.h"
-extern "C" __global__ __aicore__ void load_broadcast_multi_axis_store_2(GM_ADDR x, GM_ADDR y, GM_ADDR workspace, load_broadcast_multi_axis_storeTilingData tiling);
-extern "C" void load_broadcast_multi_axis_store_kernel_2(GM_ADDR x, GM_ADDR y, GM_ADDR workspace, GM_ADDR tiling) {
-    load_broadcast_multi_axis_store_2(x, y, workspace, *reinterpret_cast<load_broadcast_multi_axis_storeTilingData*>(tiling));
-}
+extern "C" __global__ __aicore__ void load_broadcast_multi_axis_store_2(GM_ADDR x, GM_ADDR y, GM_ADDR workspace, GM_ADDR tiling);
 
 TEST_P(E2E_Load_Broadcast_Multi_Axis_Store, BroadCast_11CtoABC) {
   uint32_t s0 = GetParam()[0];
@@ -101,7 +95,7 @@ TEST_P(E2E_Load_Broadcast_Multi_Axis_Store, BroadCast_11CtoABC) {
   tiling_data.tiling_key = 0;
 
   AscendC::SetKernelMode(KernelMode::AIV_MODE);
-  ICPU_RUN_KF(load_broadcast_multi_axis_store_kernel_2, tiling_data.block_dim, (uint8_t*)x, (uint8_t*)y, nullptr, (uint8_t*)&tiling_data);
+  ICPU_RUN_KF(load_broadcast_multi_axis_store_2, tiling_data.block_dim, (uint8_t*)x, (uint8_t*)y, nullptr, (uint8_t*)&tiling_data);
 
   // Count difference
   uint32_t diff_count = 0;
@@ -120,10 +114,7 @@ TEST_P(E2E_Load_Broadcast_Multi_Axis_Store, BroadCast_11CtoABC) {
 
 
 #include "load_broadcast_multi_axis_store_3_tiling_data.h"
-extern "C" __global__ __aicore__ void load_broadcast_multi_axis_store_3(GM_ADDR x, GM_ADDR y, GM_ADDR workspace, load_broadcast_multi_axis_storeTilingData tiling);
-extern "C" void load_broadcast_multi_axis_store_kernel_3(GM_ADDR x, GM_ADDR y, GM_ADDR workspace, GM_ADDR tiling) {
-    load_broadcast_multi_axis_store_3(x, y, workspace, *reinterpret_cast<load_broadcast_multi_axis_storeTilingData*>(tiling));
-}
+extern "C" __global__ __aicore__ void load_broadcast_multi_axis_store_3(GM_ADDR x, GM_ADDR y, GM_ADDR workspace, GM_ADDR tiling);
 
 TEST_P(E2E_Load_Broadcast_Multi_Axis_Store, BroadCast_A1CtoABC) {
   uint32_t s0 = GetParam()[0];
@@ -162,7 +153,7 @@ TEST_P(E2E_Load_Broadcast_Multi_Axis_Store, BroadCast_A1CtoABC) {
   tiling_data.tiling_key = 0;
 
   AscendC::SetKernelMode(KernelMode::AIV_MODE);
-  ICPU_RUN_KF(load_broadcast_multi_axis_store_kernel_3, tiling_data.block_dim, (uint8_t*)x, (uint8_t*)y, nullptr, (uint8_t*)&tiling_data);
+  ICPU_RUN_KF(load_broadcast_multi_axis_store_3, tiling_data.block_dim, (uint8_t*)x, (uint8_t*)y, nullptr, (uint8_t*)&tiling_data);
 
   // Count difference
   uint32_t diff_count = 0;

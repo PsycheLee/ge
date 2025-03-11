@@ -8,6 +8,10 @@
 using namespace ascir;
 int main(int argc, char *argv[]) {
   ge::AscGraph graph("load_broadcast_store");
+  std::string tilig_stub = R"(
+#define REGISTER_TILING_DEFAULT(tiling)
+#define GET_TILING_DATA(t, tiling)  load_broadcast_storeTilingData t = *(load_broadcast_storeTilingData*)tiling;
+)";
   LoadBroadcastStore_BeforeAutofuse(graph, 0, ge::DT_FLOAT);
 
   ge::AscGraph impl_graph("load_broadcast_store_general_0_nil_0_nil");
@@ -30,11 +34,15 @@ int main(int argc, char *argv[]) {
   std::fstream tiling_file("load_broadcast_store_tiling.cpp", std::ios::out);
   std::fstream tiling_data_file("load_broadcast_store_tiling_data.h", std::ios::out);
 
-  kernel_file << result.kernel;
+  kernel_file << tilig_stub << result.kernel;
   tiling_file << result.tiling;
   tiling_data_file << result.tiling_data;
 
   ge::AscGraph graph_int64("load_broadcast_store_int64");
+  std::string tilig_stub_int64 = R"(
+#define REGISTER_TILING_DEFAULT(tiling)
+#define GET_TILING_DATA(t, tiling)  load_broadcast_store_int64TilingData t = *(load_broadcast_store_int64TilingData*)tiling;
+)";
   LoadBroadcastStore_BeforeAutofuse(graph_int64, 0, ge::DT_INT64);
 
   ge::AscGraph impl_graph_int64("load_broadcast_store_int64_general_0_nil_0_nil");
@@ -56,11 +64,15 @@ int main(int argc, char *argv[]) {
   std::fstream tiling_file_int64("load_broadcast_store_int64_tiling.cpp", std::ios::out);
   std::fstream tiling_data_file_int64("load_broadcast_store_int64_tiling_data.h", std::ios::out);
 
-  kernel_file_int64 << result.kernel;
+  kernel_file_int64 << tilig_stub_int64 << result.kernel;
   tiling_file_int64 << result.tiling;
   tiling_data_file_int64 << result.tiling_data;
 
   ge::AscGraph graph_uint8("load_broadcast_store_uint8");
+  std::string tilig_stub_uint8 = R"(
+#define REGISTER_TILING_DEFAULT(tiling)
+#define GET_TILING_DATA(t, tiling)  load_broadcast_store_uint8TilingData t = *(load_broadcast_store_uint8TilingData*)tiling;
+)";
   LoadBroadcastStore_BeforeAutofuse(graph_uint8, 0, ge::DT_UINT8);
 
   ge::AscGraph impl_graph_uint8("load_broadcast_store_uint8_general_0_nil_0_nil");
@@ -82,7 +94,7 @@ int main(int argc, char *argv[]) {
   std::fstream tiling_file_uint8("load_broadcast_store_uint8_tiling.cpp", std::ios::out);
   std::fstream tiling_data_file_uint8("load_broadcast_store_uint8_tiling_data.h", std::ios::out);
 
-  kernel_file_uint8 << result.kernel;
+  kernel_file_uint8 << tilig_stub_uint8 << result.kernel;
   tiling_file_uint8 << result.tiling;
   tiling_data_file_uint8 << result.tiling_data;
 

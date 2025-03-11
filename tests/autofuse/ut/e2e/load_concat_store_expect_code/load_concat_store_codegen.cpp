@@ -8,6 +8,10 @@ int main() {
 
   // case1 向量化轴有2根，concat dim轴是尾轴
   ge::AscGraph test_graph("load_concat_store");
+  std::string tilig_stub = R"(
+#define REGISTER_TILING_DEFAULT(tiling)
+#define GET_TILING_DATA(t, tiling)  load_concat_storeTilingData t = *(load_concat_storeTilingData*)tiling;
+)";
   LoadConcatStore_BeforeAutofuse(test_graph);
   LoadConcatStore_AfterInferOutput(test_graph);
 
@@ -29,12 +33,16 @@ int main() {
   InitScheduleResultsByImplGraphs(test_impl_graphs, schedule_results);
   codegen::CodegenResult result;
   codegen.Generate(test_graph, schedule_results, result);
-  kernel_file << result.kernel;
+  kernel_file << tilig_stub << result.kernel;
   tiling_file << result.tiling;
   tiling_data_file << result.tiling_data;
 
   // case2 向量化轴有3根，concat dim轴是中间轴
   ge::AscGraph graph_intermediate_axis("load_concat_store_intermediate_axis");
+  std::string tilig_stub_intermediate_axis = R"(
+#define REGISTER_TILING_DEFAULT(tiling)
+#define GET_TILING_DATA(t, tiling)  load_concat_store_intermediate_axisTilingData t = *(load_concat_store_intermediate_axisTilingData*)tiling;
+)";
   LoadConcatStore_BeforeAutofuseConcatInterAxis(graph_intermediate_axis);
   LoadConcatStore_AfterInferOutput(graph_intermediate_axis);
 
@@ -55,12 +63,16 @@ int main() {
   std::vector<ascir::ScheduleResult> schedule_results_intermediate_axis{schedule_result_intermediate_axis};
   InitScheduleResultsByImplGraphs(impl_graphs_intermediate_axis, schedule_results_intermediate_axis);
   codegen_inter_axis.Generate(graph_intermediate_axis, schedule_results_intermediate_axis, result);
-  kernel_file_inter_axis << result.kernel;
+  kernel_file_inter_axis << tilig_stub_intermediate_axis << result.kernel;
   tiling_file_inter_axis << result.tiling;
   tiling_data_file_inter_axis << result.tiling_data;
 
   // case3 向量化轴有3根，concat dim轴是尾轴
   ge::AscGraph graph_3d_last_axis("load_concat_store_3d_last_axis");
+  std::string tilig_stub_3d_last_axis = R"(
+#define REGISTER_TILING_DEFAULT(tiling)
+#define GET_TILING_DATA(t, tiling)  load_concat_store_3d_last_axisTilingData t = *(load_concat_store_3d_last_axisTilingData*)tiling;
+)";
   LoadConcatStore_BeforeAutofuse3dLastAxis(graph_3d_last_axis);
   LoadConcatStore_AfterInferOutput(graph_3d_last_axis);
 
@@ -81,7 +93,7 @@ int main() {
   std::vector<ascir::ScheduleResult> schedule_results_3d_last_axis{schedule_result_3d_last_axis};
   InitScheduleResultsByImplGraphs(impl_graphs_graph_3d_last_axis, schedule_results_3d_last_axis);
   codegen_3d_last_axis.Generate(graph_3d_last_axis, schedule_results_3d_last_axis, result);
-  kernel_file_3d_last_axis << result.kernel;
+  kernel_file_3d_last_axis << tilig_stub_3d_last_axis << result.kernel;
   tiling_file_3d_last_axis << result.tiling;
   tiling_data_file_3d_last_axis << result.tiling_data;
 }

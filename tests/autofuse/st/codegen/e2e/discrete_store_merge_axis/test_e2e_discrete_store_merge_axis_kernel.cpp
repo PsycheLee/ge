@@ -2,15 +2,11 @@
 #include "tikicpulib.h"
 
 #include "discrete_store_merge_axis_tiling_data.h"
-extern "C" __global__ __aicore__ void discrete_store_merge_axis(GM_ADDR x, GM_ADDR y, GM_ADDR workspace, discrete_store_merge_axisTilingData tiling);
+extern "C" __global__ __aicore__ void discrete_store_merge_axis(GM_ADDR x, GM_ADDR y, GM_ADDR workspace, GM_ADDR tiling);
 extern "C" void GetTiling(discrete_store_merge_axisTilingData& tiling_data);
 
 class E2E_DiscreteStoreMergeAxis_Code : public testing::Test, public testing::WithParamInterface<std::pair<std::vector<int>, std::vector<int>>> {
 };
-
-extern "C" void discrete_store_merge_axis_kernel(GM_ADDR x, GM_ADDR y, GM_ADDR workspace, GM_ADDR tiling) {
-    discrete_store_merge_axis(x, y, workspace, *reinterpret_cast<discrete_store_merge_axisTilingData*>(tiling));
-}
 
 TEST_P(E2E_DiscreteStoreMergeAxis_Code, CalculateCorrect) {
   auto [test_shape, test_tiling] = GetParam();
@@ -75,7 +71,7 @@ TEST_P(E2E_DiscreteStoreMergeAxis_Code, CalculateCorrect) {
   tiling_data.tiling_key = 0;
 
   AscendC::SetKernelMode(KernelMode::AIV_MODE);
-  ICPU_RUN_KF(discrete_store_merge_axis_kernel, tiling_data.block_dim, (uint8_t *)x, (uint8_t *)y, nullptr, (uint8_t*)&tiling_data);
+  ICPU_RUN_KF(discrete_store_merge_axis, tiling_data.block_dim, (uint8_t *)x, (uint8_t *)y, nullptr, (uint8_t*)&tiling_data);
 
   // Count difference
   uint32_t diff_count = 0;

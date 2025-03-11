@@ -5,11 +5,8 @@
 #include "load_broadcast_store_int64_tiling_data.h"
 #include "load_broadcast_store_uint8_tiling_data.h"
 
-extern "C" __global__ __aicore__ void load_broadcast_store(GM_ADDR x, GM_ADDR y, GM_ADDR workspace, load_broadcast_storeTilingData tiling);
+extern "C" __global__ __aicore__ void load_broadcast_store(GM_ADDR x, GM_ADDR y, GM_ADDR workspace, GM_ADDR tiling);
 extern "C" void GetTiling(load_broadcast_storeTilingData& tiling_data);
-extern "C" void load_broadcast_store_kernel(GM_ADDR x, GM_ADDR y, GM_ADDR workspace, GM_ADDR tiling) {
-    load_broadcast_store(x, y, workspace, *reinterpret_cast<load_broadcast_storeTilingData*>(tiling));
-}
 
 class E2E_Load_Broadcast_Store : public testing::Test,
                                public testing::WithParamInterface<std::vector<int>> {};
@@ -40,7 +37,7 @@ TEST_P(E2E_Load_Broadcast_Store, BroadCastLast111) {
   GetTiling(tiling_data);
 
   AscendC::SetKernelMode(KernelMode::AIV_MODE);
-  ICPU_RUN_KF(load_broadcast_store_kernel, tiling_data.block_dim, (uint8_t*)x, (uint8_t*)y, nullptr, (uint8_t*)&tiling_data);
+  ICPU_RUN_KF(load_broadcast_store, tiling_data.block_dim, (uint8_t*)x, (uint8_t*)y, nullptr, (uint8_t*)&tiling_data);
 
   // Count difference
   uint32_t diff_count = 0;
@@ -73,11 +70,8 @@ INSTANTIATE_TEST_SUITE_P(M32_K_BlockAlign, E2E_Load_Broadcast_Store,
        std::vector<int>{48*4*8, 32}
    ));
 
-extern "C" __global__ __aicore__ void load_broadcast_store_int64(GM_ADDR x, GM_ADDR y, GM_ADDR workspace, load_broadcast_store_int64TilingData tiling);
+extern "C" __global__ __aicore__ void load_broadcast_store_int64(GM_ADDR x, GM_ADDR y, GM_ADDR workspace, GM_ADDR tiling);
 extern "C" void GetTiling_int64(load_broadcast_store_int64TilingData& tiling_data);
-extern "C" void load_broadcast_store_int64_kernel(GM_ADDR x, GM_ADDR y, GM_ADDR workspace, GM_ADDR tiling) {
-    load_broadcast_store_int64(x, y, workspace, *reinterpret_cast<load_broadcast_store_int64TilingData*>(tiling));
-}
 
 class E2E_Load_Broadcast_Store_Int64 : public testing::Test,
                                public testing::WithParamInterface<std::vector<int>> {};
@@ -108,7 +102,7 @@ TEST_P(E2E_Load_Broadcast_Store_Int64, BroadCastLast111_int64) {
   GetTiling_int64(tiling_data);
 
   AscendC::SetKernelMode(KernelMode::AIV_MODE);
-  ICPU_RUN_KF(load_broadcast_store_int64_kernel, tiling_data.block_dim, (uint8_t*)x, (uint8_t*)y, nullptr, (uint8_t*)&tiling_data);
+  ICPU_RUN_KF(load_broadcast_store_int64, tiling_data.block_dim, (uint8_t*)x, (uint8_t*)y, nullptr, (uint8_t*)&tiling_data);
 
   // Count difference
   uint32_t diff_count = 0;
@@ -137,11 +131,8 @@ INSTANTIATE_TEST_SUITE_P(M32_K_BlockAlign, E2E_Load_Broadcast_Store_Int64,
        std::vector<int>{48*4*8, 32}
    ));
 
-extern "C" __global__ __aicore__ void load_broadcast_store_uint8(GM_ADDR x, GM_ADDR y, GM_ADDR workspace, load_broadcast_store_uint8TilingData tiling);
+extern "C" __global__ __aicore__ void load_broadcast_store_uint8(GM_ADDR x, GM_ADDR y, GM_ADDR workspace, GM_ADDR tiling);
 extern "C" void GetTiling_uint8(load_broadcast_store_uint8TilingData& tiling_data);
-extern "C" void load_broadcast_store_uint8_kernel(GM_ADDR x, GM_ADDR y, GM_ADDR workspace, GM_ADDR tiling) {
-    load_broadcast_store_uint8(x, y, workspace, *reinterpret_cast<load_broadcast_store_uint8TilingData*>(tiling));
-}
 
 class E2E_Load_Broadcast_Store_uint8 : public testing::Test,
                                public testing::WithParamInterface<std::vector<int>> {};
@@ -172,7 +163,7 @@ TEST_P(E2E_Load_Broadcast_Store_uint8, BroadCastLast111_uint8) {
   GetTiling_uint8(tiling_data);
 
   AscendC::SetKernelMode(KernelMode::AIV_MODE);
-  ICPU_RUN_KF(load_broadcast_store_uint8_kernel, tiling_data.block_dim, (uint8_t*)x, (uint8_t*)y, nullptr, (uint8_t*)&tiling_data);
+  ICPU_RUN_KF(load_broadcast_store_uint8, tiling_data.block_dim, (uint8_t*)x, (uint8_t*)y, nullptr, (uint8_t*)&tiling_data);
 
   // Count difference
   uint32_t diff_count = 0;

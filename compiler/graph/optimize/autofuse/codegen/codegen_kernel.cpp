@@ -2894,7 +2894,7 @@ std::string Kernel::KernelFuncDeclare(const std::string& graph_name, const ascir
     ss << GM_ADDR(codegen::GenValueName(output->GetName())).AsArg() << ", ";
   }
   ss << GM_ADDR("workspace").AsArg() << ", ";
-  ss << graph_name << "TilingData t";
+  ss << GM_ADDR("gm_tiling_data").AsArg();
   ss << ")";
   return ss.str();
 }
@@ -2924,6 +2924,8 @@ Status Kernel::GenKernelFuncByTilingKey(const ascir::HintGraph& graph,
                                              std::stringstream& ss, std::string &result) {
   std::stringstream ss1;
   ss1 << Kernel::KernelFuncDeclare(graph.GetName(), schedule_results[0]) << " {" << std::endl;
+  ss1 << "  REGISTER_TILING_DEFAULT(" << graph.GetName() << "TilingData);" << std::endl;
+  ss1 << "  GET_TILING_DATA(t, gm_tiling_data);" << std::endl;
 
   if ((schedule_results.size() == 1) && (schedule_results[0].schedule_groups.size() == 1)) {
     auto schedule_graphs = schedule_results[0].schedule_groups[0].impl_graphs;

@@ -2,11 +2,8 @@
 #include "tikicpulib.h"
 
 #include "load_sub_store_tiling_data.h"
-extern "C" __global__ __aicore__ void load_sub_store(GM_ADDR x1, GM_ADDR x2, GM_ADDR y, GM_ADDR workspace, load_sub_storeTilingData tiling);
+extern "C" __global__ __aicore__ void load_sub_store(GM_ADDR x1, GM_ADDR x2, GM_ADDR y, GM_ADDR workspace, GM_ADDR tiling);
 extern "C" void GetTiling(load_sub_storeTilingData& tiling_data);
-extern "C" __global__ __aicore__ void load_sub_store_kernel(GM_ADDR x1, GM_ADDR x2, GM_ADDR y, GM_ADDR workspace, GM_ADDR tiling){
-    load_sub_store(x1, x2, y, workspace, *(load_sub_storeTilingData*)tiling);
-}
 
 TEST(E2E_LoadSubStore_Code, CalculateCorrect_Sub)
 {
@@ -36,7 +33,7 @@ TEST(E2E_LoadSubStore_Code, CalculateCorrect_Sub)
     GetTiling(tiling_data);
 
     AscendC::SetKernelMode(KernelMode::AIV_MODE);
-    ICPU_RUN_KF(load_sub_store_kernel, tiling_data.block_dim, (uint8_t*)x1, (uint8_t*)x2, (uint8_t*)y, nullptr, (uint8_t*)&tiling_data);
+    ICPU_RUN_KF(load_sub_store, tiling_data.block_dim, (uint8_t*)x1, (uint8_t*)x2, (uint8_t*)y, nullptr, (uint8_t*)&tiling_data);
 
     // Count difference
     uint32_t diff_count = 0;

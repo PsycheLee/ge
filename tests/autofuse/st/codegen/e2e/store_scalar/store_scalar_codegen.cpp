@@ -31,6 +31,10 @@ TEST_F(LoadStoreUT, DiscreteStoreCodegen) {
 
   bool gen_success = true;
   ge::AscGraph test_graph("store_scalar");
+  std::string tilig_stub = R"(
+#define REGISTER_TILING_DEFAULT(tiling)
+#define GET_TILING_DATA(t, tiling)  store_scalarTilingData t = *(store_scalarTilingData*)tiling;
+)";
   LoadAbsStore_BeforeAutofuse_StoreScalar(test_graph);
   LoadAbsStore_AfterInferOutput(test_graph);
 
@@ -60,7 +64,7 @@ TEST_F(LoadStoreUT, DiscreteStoreCodegen) {
     InitScheduleResultsByImplGraphs(test_impl_graphs, schedule_results);
     codegen::CodegenResult result;
     EXPECT_EQ(codegen.Generate(test_graph, schedule_results, result), 0);
-    kernel_file << result.kernel;
+    kernel_file << tilig_stub << result.kernel;
     tiling_file << result.tiling;
     tiling_data_file << result.tiling_data;
   }

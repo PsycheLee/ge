@@ -9,6 +9,10 @@ using namespace ascir;
 int main(int argc, char *argv[]) {
   // BroadCast_A11toABC
   ge::AscGraph graph_multi_axis("load_broadcast_multi_axis_store");
+  std::string tilig_stub = R"(
+#define REGISTER_TILING_DEFAULT(tiling)
+#define GET_TILING_DATA(t, tiling)  load_broadcast_multi_axis_storeTilingData t = *(load_broadcast_multi_axis_storeTilingData*)tiling;
+)";
   std::vector<ge::AscGraph> impl_graphs_multi_axis;
   ConstructMultiAxisGraph(graph_multi_axis, impl_graphs_multi_axis, {false,false,false,true,true});
   std::cout << utils::DebugImplGraphStr(impl_graphs_multi_axis[0]) << std::endl;
@@ -27,11 +31,15 @@ int main(int argc, char *argv[]) {
   InitScheduleResultsByImplGraphs(impl_graphs_multi_axis, schedule_results);
   codegen::CodegenResult result;
   c.Generate(graph_multi_axis, schedule_results, result);
-  kernel_file << result.kernel;
+  kernel_file << tilig_stub << result.kernel;
   tiling_data_file << result.tiling_data;
 
   // BroadCast_11CtoABC
   ge::AscGraph graph_multi_axis_2("load_broadcast_multi_axis_store_2");
+  std::string tilig_stub_2 = R"(
+#define REGISTER_TILING_DEFAULT(tiling)
+#define GET_TILING_DATA(t, tiling)  load_broadcast_multi_axis_store_2TilingData t = *(load_broadcast_multi_axis_store_2TilingData*)tiling;
+)";
   std::vector<ge::AscGraph> impl_graphs_multi_axis_2;
   ConstructMultiAxisGraph(graph_multi_axis_2, impl_graphs_multi_axis_2, {false,true,true,false,false});
   std::cout << utils::DebugImplGraphStr(impl_graphs_multi_axis_2[0]) << std::endl;
@@ -49,11 +57,15 @@ int main(int argc, char *argv[]) {
   std::vector<ascir::ScheduleResult> schedule_results_2{schedule_result_2};
   InitScheduleResultsByImplGraphs(impl_graphs_multi_axis_2, schedule_results_2);
   c_2.Generate(graph_multi_axis_2, schedule_results_2, result);
-  kernel_file_2 << result.kernel;
+  kernel_file_2 << tilig_stub_2 << result.kernel;
   tiling_data_file_2 << result.tiling_data;
 
   // BroadCast_A1CtoABC
   ge::AscGraph graph_multi_axis_3("load_broadcast_multi_axis_store_3");
+  std::string tilig_stub_3 = R"(
+#define REGISTER_TILING_DEFAULT(tiling)
+#define GET_TILING_DATA(t, tiling)  load_broadcast_multi_axis_store_3TilingData t = *(load_broadcast_multi_axis_store_3TilingData*)tiling;
+)";
   std::vector<ge::AscGraph> impl_graphs_multi_axis_3;
   ConstructMultiAxisGraph(graph_multi_axis_3, impl_graphs_multi_axis_3, {false,false,false,true,false});
   std::cout << utils::DebugImplGraphStr(impl_graphs_multi_axis_3[0]) << std::endl;
@@ -71,7 +83,7 @@ int main(int argc, char *argv[]) {
   std::vector<ascir::ScheduleResult> schedule_results_3{schedule_result_3};
   InitScheduleResultsByImplGraphs(impl_graphs_multi_axis_3, schedule_results_3);
   c_3.Generate(graph_multi_axis_3, schedule_results_3, result);
-  kernel_file_3 << result.kernel;
+  kernel_file_3 << tilig_stub_3 << result.kernel;
   tiling_data_file_3 << result.tiling_data;
 
   return 0;
