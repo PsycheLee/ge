@@ -717,6 +717,27 @@ Status FftsPlusProtoTransfer::ConstructArgsFromFormat(const domi::FftsPlusMixAic
         ++addr_idx;
         break;
       }
+      case AddrType::INPUT_INSTANCE: {
+        const int32_t idx = static_cast<int32_t>(addr_idx);
+        GE_ASSERT(idx < ctx_def.task_addr_size(), "Invalid index %d, addrs size %zu.", idx, ctx_def.task_addr_size());
+        const size_t cur_offset = ffts_plus_args_helper_->GetIoAddrSize();
+        l0_dump_list_.push_back(ir_idx);
+        ffts_plus_args_helper_->SaveOffsetPairs(ir_idx, static_cast<uint64_t>(cur_offset - begin_offset));
+        ffts_plus_args_helper_->AppendIoAddrs(ctx_def.task_addr(idx));
+        ++addr_idx;
+        break;
+      }
+      case AddrType::OUTPUT_INSTANCE: {
+        const int32_t idx = static_cast<int32_t>(addr_idx);
+        GE_ASSERT(idx < ctx_def.task_addr_size(), "Invalid index %d, addrs size %zu.", idx, ctx_def.task_addr_size());
+        const size_t cur_offset = ffts_plus_args_helper_->GetIoAddrSize();
+        size_t begin_idx = op_desc_->GetInputsSize() + ir_idx;
+        l0_dump_list_.push_back(begin_idx);
+        ffts_plus_args_helper_->SaveOffsetPairs(begin_idx, static_cast<uint64_t>(cur_offset - begin_offset));
+        ffts_plus_args_helper_->AppendIoAddrs(ctx_def.task_addr(idx));
+        ++addr_idx;
+        break;
+      }
       default: {
         // ws
         const int32_t idx = static_cast<int32_t>(addr_idx);

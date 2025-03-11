@@ -1,0 +1,123 @@
+/* Copyright (c) Huawei Technologies Co., Ltd. 2024-2025. All rights reserved.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ * ===================================================================================================================*/
+#include <algorithm>
+#include <list>
+#include "framework/common/types.h"
+#include "common/util.h"
+#include "register/op_impl_register_v2_impl.h"
+#include "graph/optimize/symbolic/symbol_compute_context.h"
+#include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_utils.h"
+#include "graph/optimize/symbolic/symbolic_kernel_factory.h"
+
+namespace ge {
+namespace {
+constexpr size_t kXInputIndex = 0UL;
+constexpr size_t kMultiplesInputIndex = 1UL;
+constexpr size_t kOutputIndex = 0UL;
+constexpr size_t kMaxSupportDim = 8UL;
+
+graphStatus GetMultiplesDims(gert::InferSymbolComputeContext *context, std::vector<int64_t> &multiples_dims) {
+  if (context->GetInputDims(kMultiplesInputIndex).size() != 1) {
+    return UNSUPPORTED;
+  }
+
+  auto multiples_symbols = context->GetInputSymbolTensor(kMultiplesInputIndex)->GetSymbolicValue();
+  if (multiples_symbols->size() > kMaxSupportDim) {
+    return UNSUPPORTED;
+  }
+
+  multiples_dims.clear();
+  for (size_t i = 0UL; i < multiples_symbols->size(); i++) {
+    int64_t dim = 0L;
+    GE_ASSERT_TRUE((*multiples_symbols)[i].GetConstValue(dim));
+    multiples_dims.emplace_back(dim);
+  }
+  GELOGD("%s[%s] kernel compute, GetMultiplesDims %s", context->GetNodeName(), context->GetNodeType(),
+         SymbolicInfoUtils::VectorToStr(multiples_dims).c_str());
+  return SUCCESS;
+}
+
+void AlignDimNum(std::vector<int64_t> &x_dims, std::vector<int64_t> &y_dims) {
+  std::reverse(x_dims.begin(), x_dims.end());
+  std::reverse(y_dims.begin(), y_dims.end());
+  // 获取维度较小的dims
+  std::vector<int64_t> &dims_with_less_size = x_dims.size() < y_dims.size() ? x_dims : y_dims;
+  // 给维度较小的dims补维
+  dims_with_less_size.insert(dims_with_less_size.end(),
+                             abs(static_cast<int64_t>(x_dims.size()) - static_cast<int64_t>(y_dims.size())), 1);
+  std::reverse(x_dims.begin(), x_dims.end());
+  std::reverse(y_dims.begin(), y_dims.end());
+}
+
+Status TileInputXSymbols(const std::vector<int64_t> &x_dims, const std::vector<int64_t> &multiples_dims,
+                         const std::vector<Expression> &x_symbols, std::vector<Expression> &output_symbols) {
+  GE_ASSERT_TRUE((!x_dims.empty()) && (!multiples_dims.empty()));
+  int64_t dim_multis = 1L;
+  std::list<Expression> outputs_symbols_list(x_symbols.begin(), x_symbols.end());
+  for (int64_t dim_index = static_cast<int64_t>(x_dims.size()) - 1; dim_index >= 0; dim_index--) {
+    int64_t block_size = dim_multis * x_dims[static_cast<size_t>(dim_index)];
+    auto insert_pos = outputs_symbols_list.begin();
+    GE_ASSERT_TRUE(block_size > 0);
+    size_t block_num = outputs_symbols_list.size() / static_cast<size_t>(block_size);
+    size_t cur_index = 0UL;
+    while (cur_index < block_num) {
+      for (size_t tile_index = 0UL;
+           tile_index < static_cast<size_t>(multiples_dims[static_cast<size_t>(dim_index)] - 1); tile_index++) {
+        outputs_symbols_list.insert(insert_pos, insert_pos, std::next(insert_pos, block_size));
+      }
+      insert_pos = std::next(insert_pos, block_size);
+      cur_index++;
+    }
+    dim_multis = block_size * multiples_dims[static_cast<size_t>(dim_index)];
+  }
+  output_symbols.assign(outputs_symbols_list.begin(), outputs_symbols_list.end());
+  return SUCCESS;
+}
+
+Status CalcOutputShapeSymbols(const std::vector<int64_t> &x_dims, const std::vector<int64_t> &multiples_dims,
+                              std::vector<Expression> &output_shape_symbols) {
+  GE_ASSERT_TRUE(x_dims.size() == multiples_dims.size());
+  for (size_t i = 0UL; i < x_dims.size(); i++) {
+    output_shape_symbols.emplace_back(Symbol(x_dims[i] * multiples_dims[i]));
+  }
+  return SUCCESS;
+}
+}  // namespace
+
+static graphStatus TileSymbolicKernelCompute(gert::InferSymbolComputeContext *context) {
+  GELOGD("Tile Symbolic Kernel in");
+  GE_ASSERT_NOTNULL(context);
+  // 获取multiples
+  std::vector<int64_t> multiples_dims;
+  GE_ASSERT_SUCCESS(GetMultiplesDims(context, multiples_dims));
+
+  // 获取x的SymShape,shape必须是静态shape
+  std::vector<int64_t> x_dims = context->GetInputDims(kXInputIndex);
+  // 对齐multiples_symbols和x_dims的维度
+  AlignDimNum(x_dims, multiples_dims);
+  GELOGI("Input x shape dims: %s, multiples dims: %s.", SymbolicInfoUtils::VectorToStr(x_dims).c_str(),
+         SymbolicInfoUtils::VectorToStr(multiples_dims).c_str());
+  // 获取value的值
+  auto x_symbols = context->GetInputSymbolTensor(kXInputIndex)->GetSymbolicValue();
+
+  // 扩展x_symbols
+  auto output_symbols = context->GetOutputSymbolTensor(kOutputIndex);
+  GE_ASSERT_SUCCESS(TileInputXSymbols(x_dims, multiples_dims, *x_symbols, *output_symbols->MutableSymbolicValue()));
+  // 计算输出shape
+  std::vector<Expression> output_shape_symbols;
+  GE_ASSERT_SUCCESS(CalcOutputShapeSymbols(x_dims, multiples_dims, output_shape_symbols));
+  output_symbols->MutableOriginSymbolShape().MutableDims() = output_shape_symbols;
+
+  GELOGD("%s[%s] kernel success, output ori shape: %s, output value %s", context->GetNodeName(), context->GetNodeType(),
+         SymbolicInfoUtils::VectorExpressionToStr(output_symbols->GetOriginSymbolShape().GetDims()).c_str(),
+         SymbolicInfoUtils::VectorExpressionToStr(*output_symbols->GetSymbolicValue()).c_str());
+  return SUCCESS;
+}
+REGISTER_SYMBOLIC_KERNEL(Tile, TileSymbolicKernelCompute);
+}  // namespace ge

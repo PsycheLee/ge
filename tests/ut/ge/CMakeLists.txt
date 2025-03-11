@@ -239,7 +239,7 @@ set(COMPILER_LINKED_PROTO_SRCS
     "${CMAKE_BINARY_DIR}/proto/ge/proto/optimizer_priority.pb.cc"
 )
 file(GLOB_RECURSE SYMBOL_SHAPE_INFER_STATIC_FUNCS_SRCS CONFIGURE_DEPENDS
-    "${AIR_CODE_DIR}/compiler/graph/optimize/symbolic/infer_symbolic_shape/*.cc"
+    "${AIR_CODE_DIR}/compiler/graph/optimize/symbolic/*.cc"
 )
 
 set(COMPILER_COMMON_SRC_FILES

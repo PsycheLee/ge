@@ -1250,9 +1250,9 @@ void InitMixL2DefForIFA(const ComputeGraphPtr &graph, domi::FftsPlusCtxDef &ctx_
   EXPECT_NE(node, nullptr);
   const auto op_desc = node->GetOpDesc();
   op_desc->MutableAllInputName() = {{"query", 0},          {"k0", 1},      {"k1", 2},
-                                    {"value0", 3},         {"value1", 4},  {"padding_mask", 5},
-                                    {"attention_mask", 6}, {"seq_lens", 7}};
-  op_desc->MutableAllOutputName() = {{"fake_out", 0}, {"attention_out0", 1}, {"attention_out1", 2}};
+                                    {"value0", 3},         {"value1", 4},
+                                    {"attention_mask", 5}, {"addition_in", 6}};
+  op_desc->MutableAllOutputName() = {{"fake_out", 0}, {"attention_out0", 1}, {"attention_out1", 2}, {"addition_out", 3}};
 
   op_desc->SetWorkspace({1});
   op_desc->SetWorkspaceBytes({100});
@@ -1263,8 +1263,10 @@ void InitMixL2DefForIFA(const ComputeGraphPtr &graph, domi::FftsPlusCtxDef &ctx_
   op_desc->AppendIrInput("padding_mask", IrInputType::kIrInputOptional);
   op_desc->AppendIrInput("attention_mask", IrInputType::kIrInputOptional);
   op_desc->AppendIrInput("seq_lens", IrInputType::kIrInputOptional);
+  op_desc->AppendIrInput("addition_in", IrInputType::kIrInputDynamic);
   op_desc->AppendIrOutput("fake_out", IrOutputType::kIrOutputRequired);
   op_desc->AppendIrOutput("attention_out", IrOutputType::kIrOutputDynamic);
+  op_desc->AppendIrOutput("addition_out", IrOutputType::kIrOutputDynamic);
 
   ctx_def.set_op_index(op_desc->GetId());
   ctx_def.set_context_id(0);
@@ -1312,16 +1314,18 @@ void InitMixL2DefForIFA(const ComputeGraphPtr &graph, domi::FftsPlusCtxDef &ctx_
   mixctx_def->add_task_addr(4000);           // value0
   mixctx_def->add_task_addr(5000);           // value1
   mixctx_def->add_task_addr(6000);           // attention_mask
+  mixctx_def->add_task_addr(8000);           // addition_in
   mixctx_def->add_task_addr(7000);           // workspace
   mixctx_def->add_task_addr(10000);          // fake_out
   mixctx_def->add_task_addr(10000);          // attention_out0
   mixctx_def->add_task_addr(11000);          // attention_out1
+  mixctx_def->add_task_addr(12000);          // addition_out
   mixctx_def->add_task_addr(0);              // tiling
   mixctx_def->add_task_addr(0);              // hidden_input
 
-  mixctx_def->set_args_format("{ffts_addr}{#12345}{}{i0}{i_desc1}{i_desc2}{i4}{o0}{o_desc1}{ws0}{t_ffts.non_tail}{hi.hcom0*}");
+  mixctx_def->set_args_format("{ffts_addr}{#12345}{}{i0}{i_desc1}{i_desc2}{i4}{i_instance6}{o0}{o_desc1}{o_instance3}{ws0}{t_ffts.non_tail}{hi.hcom0*}");
 
-  mixctx_def->set_input_output_count(3);
+  mixctx_def->set_input_output_count(3); // ?
   mixctx_def->set_save_task_addr(1);
   for (int j = 0; j < 4; ++j) {
     mixctx_def->add_src_slot(1);  // len = 4, context ID for source data which is out of subgraph

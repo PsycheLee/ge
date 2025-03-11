@@ -101,6 +101,10 @@ target_compile_options(aicpu_engine_common PRIVATE
     -Wfloat-equal
 )
 
+target_link_options(aicpu_engine_common PRIVATE
+    -Wl,-Bsymbolic
+)
+
 install(TARGETS aicpu_engine_common OPTIONAL
     EXPORT aicpu_engine_common-targets
     LIBRARY DESTINATION ${INSTALL_LIBRARY_DIR}

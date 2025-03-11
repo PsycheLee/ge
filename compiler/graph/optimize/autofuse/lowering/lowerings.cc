@@ -16,6 +16,7 @@
 #include "graph/utils/node_utils.h"
 #include "graph/utils/op_desc_utils.h"
 #include "compiler/graph/optimize/autofuse/utils/autofuse_attrs.h"
+#include "compiler/graph/optimize/autofuse/utils/auto_fuse_config.h"
 #include "asc_overrides.h"
 #include "loop_common.h"
 #include "lowerings.h"
@@ -875,6 +876,35 @@ REGISTER_LOWERING(Cast) {
   int32_t data_type = 0;
   GE_ASSERT_TRUE(ge::AttrUtils::GetInt(node->GetOpDesc(), "dst_type", data_type));
   loop::Store(node->GetOutDataAnchor(0), loop::Cast(x, static_cast<ge::DataType>(data_type)));
+  return GRAPH_SUCCESS;
+}
+
+REGISTER_LOWERING(MatMul) {
+  const auto x_anchor = node->GetInDataAnchor(0);
+  const auto y_anchor = node->GetInDataAnchor(1);
+  GE_ASSERT_NOTNULL(x_anchor);
+  GE_ASSERT_NOTNULL(y_anchor);
+  std::vector<ge::Expression> x_dims;
+  GE_WARN_ASSERT_GRAPH_SUCCESS(loop::GetBufferShape(x_anchor->GetPeerOutAnchor(), x_dims));
+  GE_WARN_ASSERT(x_dims.size() == 2, "MatMul input x must be 2D");
+  std::vector<ge::Expression> y_dims;
+  GE_WARN_ASSERT_GRAPH_SUCCESS(loop::GetBufferShape(y_anchor->GetPeerOutAnchor(), y_dims));
+  GE_WARN_ASSERT(y_dims.size() == 2, "MatMul input y must be 2D");
+  const auto &m_size = x_dims[0];
+  const auto &k_size = y_dims[0];
+  const auto &n_size = y_dims[1];
+  int64_t m = 0U;
+  if (n_size != Symbol(1) || !k_size.GetConstValue(m) || m > AutoFuseConfig::LoweringConfig().max_k_for_vectorize_mm) {
+    loop::StoreExtern(node->GetOutDataAnchor(0));
+    return GRAPH_SUCCESS;
+  }
+  auto x = loop::Load(x_anchor);
+  auto y = loop::Load(y_anchor);
+  y = loop::Permute(y, {1, 0});                                   // [K, 1] -> [1, K]
+  y = loop::Broadcast(y, {Symbol(1), k_size}, {m_size, k_size});  // [1, K] -> [M, K]
+  const auto z = loop::Mul(x, y);                                 // [M, K] * [M, K] -> [M, K]
+  loop::StoreReduction(loop::ReduceType::kSum, node->GetOutDataAnchor(0), z, {m_size, k_size},
+                       {1});  // [M, K] -> [M, 1]
   return GRAPH_SUCCESS;
 }
 }  // namespace ge

@@ -213,9 +213,9 @@ private:
 
   ge::Status InitOutputChainFromEquivalentDataEdges(const KernelNameAndIdx &kernel_name_and_idx,
                                                     std::vector<Chain *> &output_chain);
-  ge::Status InitOutputChainFromMainGraph(const std::string &kernel_name, const uint32_t idx, NodeDumpUnit *dump_unit,
-                                           vector<Chain *> &output_chain);
-  ge::Status InitOutputChainFromInitGraph(const std::string &kernel_name, const uint32_t idx,
+  ge::Status InitOutputChainFromMainGraph(const KernelNameAndIdx &kernel_name_and_idx, NodeDumpUnit *dump_unit,
+                                          vector<Chain *> &output_chain);
+  ge::Status InitOutputChainFromInitGraph(const KernelNameAndIdx &kernel_name_and_idx,
                                           std::vector<Chain *> &output_chain);
   void InitInputShapes(const ge::NodePtr &node);
   void InitInputAddrs(const ge::NodePtr &node);

@@ -15,7 +15,7 @@
 #include "graph/utils/graph_utils.h"
 #include "graph/operator_factory.h"
 #include "graph/utils/op_desc_utils.h"
-#include "tests/st/testcase/autofuse/ascir_ops.h"
+#include "tests/ut/ge/graph/autofuse/ascir_ops.h"
 #include "compiler/graph/optimize/autofuse/utils/autofuse_attrs.h"
 #include "attribute_group/attr_group_symbolic_desc.h"
 #include "graph/optimize/autofuse/can_fuse/fusion_strategy_solver.h"
@@ -999,6 +999,9 @@ TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_CanFuse1_Ok) {
   attr1->SetAscGraph(CreatAddAscGraph(add_graph));
   attr2->SetAscGraph(CreatSubAscGraph(sub_graph));
   ASSERT_EQ(decider.CanFuseVertical(addn1, shape1), true);
+
+  AscBackendPostProcessor post_processor;
+  EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
 }
 
 // elementwise和reduce可以融合
@@ -1025,6 +1028,9 @@ TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_CanFuse2_Ok) {
   ge::AscGraph reduce_graph("reduce");
   attr2->SetAscGraph(CreatReduceAscGraph(reduce_graph), loop::FuseType::kReduction);
   ASSERT_EQ(decider.CanFuseVertical(addn1, shape1), true);
+
+  AscBackendPostProcessor post_processor;
+  EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
 }
 
 // reduce+element可以融合
@@ -1052,6 +1058,9 @@ TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_CanFuse3_Ok) {
   attr1->SetAscGraph(CreatReduceAscGraph(reduce_graph1), loop::FuseType::kReduction);
   attr2->SetAscGraph(CreatAbsAfterReduceAscGraph(abs_graph2));
   ASSERT_EQ(decider.CanFuseVertical(addn1, shape1), true);
+
+  AscBackendPostProcessor post_processor;
+  EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
 }
 
 /**
@@ -1103,6 +1112,9 @@ TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_FuseNoLoopMerge1_Ok)
   AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().max_fuse_rounds = 0U;
   EXPECT_EQ(fusion_strategy_solver.Fuse(compute_graph), SUCCESS);
   AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().max_fuse_rounds = default_value;
+
+  AscBackendPostProcessor post_processor;
+  EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
 }
 
 /**
@@ -1161,6 +1173,9 @@ TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_FuseNoLoopMerge2_Ok)
   AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().max_fuse_rounds = 0U;
   EXPECT_EQ(fusion_strategy_solver.Fuse(compute_graph), SUCCESS);
   AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().max_fuse_rounds = default_value;
+
+  AscBackendPostProcessor post_processor;
+  EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
 }
 
 /**
@@ -1393,6 +1408,93 @@ TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_FuseLoopMerge3_Ok) {
   AscBackendPostProcessor post_processor;
   EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
 }
+/**
+ *    const0  const1
+ *       \    /
+ *        add0
+ * const2   |    const3
+ *   \    /   \   /
+ *    add1    add2
+ *     |       |
+ *     netoutput
+ *
+ *******************
+ *    const0  const1
+ *       \    /
+ *        AscBc1
+ * const2   |    const3
+ *      \   |   /
+ *        AscBc2
+ *          |
+ *      netoutput
+ *
+ */
+// broadcast + elementwise 水平融合
+TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_FuseLoopMerge3_2_Ok) {
+  AscBackendFusionDecider decider;
+  ComputeGraphPtr compute_graph = BuildGraph4("AscBackend");
+  EXPECT_EQ(compute_graph->GetAllNodesSize(), 8);
+  auto add0 = compute_graph->FindNode("add0");
+  ASSERT_NE(add0, nullptr);
+  auto add1 = compute_graph->FindNode("add1");
+  ASSERT_NE(add1, nullptr);
+  auto add2 = compute_graph->FindNode("add2");
+  ASSERT_NE(add2, nullptr);
+
+  auto op_desc0 = add0->GetOpDescBarePtr();
+  auto op_desc1 = add1->GetOpDescBarePtr();
+  auto op_desc2 = add2->GetOpDescBarePtr();
+  ASSERT_NE(op_desc0, nullptr);
+  ASSERT_NE(op_desc1, nullptr);
+  ASSERT_NE(op_desc2, nullptr);
+  auto attr0 = GetOrCreateAutoFuseAttrs(op_desc0);
+  auto attr1 = GetOrCreateAutoFuseAttrs(op_desc1);
+  auto attr2 = GetOrCreateAutoFuseAttrs(op_desc2);
+  ASSERT_NE(attr0, nullptr);
+  ASSERT_NE(attr1, nullptr);
+  ASSERT_NE(attr2, nullptr);
+  ge::AscGraph add_graph0("add0");
+  attr0->SetAscGraph(CreatAddAscGraph(add_graph0));
+  ge::AscGraph add_graph1("add1");
+  attr1->SetAscGraph(CreatAddAscGraph(add_graph1));
+  ge::AscGraph add_graph2("add2");
+  attr2->SetAscGraph(CreatBroadcastAddAscGraph(add_graph2));
+
+  auto fused_node = decider.Fuse(add2, add1);
+  ASSERT_NE(fused_node, nullptr);
+
+  auto fused_desc = fused_node->GetOpDescBarePtr();
+  ASSERT_NE(fused_desc, nullptr);
+  auto fused_attr = fused_desc->GetAttrsGroup<AutoFuseAttrs>();
+  ASSERT_NE(fused_attr, nullptr);
+  ASSERT_NE(AscGraphUtils::GetComputeGraph(*(fused_attr->GetAscGraph())), nullptr);
+
+  EXPECT_EQ(AscGraphUtils::GetComputeGraph(*(fused_attr->GetAscGraph()))->GetAllNodesSize(), 13);
+  auto output = AscGraphUtils::GetComputeGraph(*(fused_attr->GetAscGraph()))->FindNode("add_broadcast_add");
+  ASSERT_NE(output, nullptr);
+
+  EXPECT_EQ(compute_graph->GetAllNodesSize(), 7);
+  fused_node = nullptr;
+  for (auto &node : compute_graph->GetAllNodes()) {
+    if (node->GetName() == "add0") {
+      continue;
+    }
+    auto op_desc = node->GetOpDescBarePtr();
+    ASSERT_NE(op_desc, nullptr);
+    auto attr = op_desc->GetAttrsGroup<AutoFuseAttrs>();
+    if (attr != nullptr) {
+      fused_node = node;
+      break;
+    }
+  }
+  ASSERT_NE(fused_node, nullptr);
+
+  ASSERT_EQ(fused_node->GetInDataNodes().size(), 3);
+  ASSERT_EQ(fused_node->GetOutDataNodes().size(), 2);
+
+  AscBackendPostProcessor post_processor;
+  EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
+}
 
 // element + broadcast可以垂直融合
 TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_FuseLoopMerge4_Ok) {
@@ -1422,6 +1524,9 @@ TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_FuseLoopMerge4_Ok) {
   ASSERT_NE(fused_node, nullptr);
   ASSERT_EQ(fused_node->GetInDataNodes().size(), 2);
   ASSERT_EQ(fused_node->GetOutDataNodes().size(), 1);
+
+  AscBackendPostProcessor post_processor;
+  EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
 }
 
 // reduce+element可以垂直融合
@@ -1452,6 +1557,9 @@ TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_FuseLoopMerge5_Ok) {
   ASSERT_NE(fused_node, nullptr);
   ASSERT_EQ(fused_node->GetInDataNodes().size(), 2);
   ASSERT_EQ(fused_node->GetOutDataNodes().size(), 1);
+
+  AscBackendPostProcessor post_processor;
+  EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
 }
 
 // reduce+broadcast可以垂直融合
@@ -1482,6 +1590,9 @@ TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_FuseLoopMerge6_Ok) {
   ASSERT_NE(fused_node, nullptr);
   ASSERT_EQ(fused_node->GetInDataNodes().size(), 2);
   ASSERT_EQ(fused_node->GetOutDataNodes().size(), 1);
+
+  AscBackendPostProcessor post_processor;
+  EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
 }
 
 // broadcast + broadcast可以垂直融合
@@ -1512,6 +1623,9 @@ TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_FuseLoopMerge7_Ok) {
   ASSERT_NE(fused_node, nullptr);
   ASSERT_EQ(fused_node->GetInDataNodes().size(), 2);
   ASSERT_EQ(fused_node->GetOutDataNodes().size(), 1);
+
+  AscBackendPostProcessor post_processor;
+  EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
 }
 
 /**
@@ -1563,6 +1677,9 @@ TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_FuseNoLoopMergeAndFu
   EXPECT_EQ(AscGraphUtils::GetComputeGraph(*(fused_attr->GetAscGraph()))->GetAllNodesSize(), 13);
   auto output = AscGraphUtils::GetComputeGraph(*(fused_attr->GetAscGraph()))->GetOrUpdateNetOutputNode();
   ASSERT_EQ(output, nullptr);
+
+  AscBackendPostProcessor post_processor;
+  EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
 }
 
 /**
@@ -1621,6 +1738,9 @@ TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_FuseNoLoopMergeAndFu
   EXPECT_EQ(AscGraphUtils::GetComputeGraph(*(fused_attr->GetAscGraph()))->GetAllNodesSize(), 13);
   auto output = AscGraphUtils::GetComputeGraph(*(fused_attr->GetAscGraph()))->GetOrUpdateNetOutputNode();
   ASSERT_EQ(output, nullptr);
+
+  AscBackendPostProcessor post_processor;
+  EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
 }
 
 /**
@@ -1687,6 +1807,9 @@ TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_FuseNoLoopMergeAndFu
   ASSERT_NE(fused_attr->GetFuseComputeGraph(), nullptr);
 
   EXPECT_EQ(fused_attr->GetFuseComputeGraph()->GetAllNodesSize(), 7);
+
+  AscBackendPostProcessor post_processor;
+  EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
 }
 
 /**
@@ -1753,5 +1876,142 @@ TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_FuseNoLoopMergeAndFu
   ASSERT_NE(fused_attr->GetFuseComputeGraph(), nullptr);
 
   EXPECT_EQ(fused_attr->GetFuseComputeGraph()->GetAllNodesSize(), 7);
+
+  AscBackendPostProcessor post_processor;
+  EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
+}
+
+TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_ApplyViewOp_Ok) {
+  ge::AscGraph add_graph1("add");
+  auto asc_graph = *CreatAddAscGraph(add_graph1);
+  // auto asc_graph = AscGraphUtils::GetComputeGraph(*CreatAddAscGraph(add_graph1));
+  auto data_node = asc_graph.FindNode("x1_add");
+
+  std::vector<int64_t> broadcast_info = {1};
+  std::vector<std::pair<int64_t, int64_t>> transpose_info = {{0, 2}};
+  ASSERT_EQ(BackendUtils::ApplyViewOp(data_node, broadcast_info, transpose_info), SUCCESS);
+}
+
+TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_TryRemoveNodesCtrEdges_Ok) {
+  auto builder = GraphBuilder("test", "test");
+  auto const1 = builder.AddNode("const1", "CONSTANT", 0, 1);
+  auto const2 = builder.AddNode("const2", "CONSTANT", 0, 1);
+  auto addn1 = builder.AddNode("addn1", "AddNYes", 2, 1);
+  auto shape1 = builder.AddNode("shape1", "ShapeNo", 1, 1);
+  auto netoutput1 = builder.AddNode("netoutput", "NETOUTPUT", 1, 0);
+
+  builder.AddControlEdge(addn1, shape1);
+  ASSERT_NE(builder.GetGraph(), nullptr);
+  ASSERT_EQ(BackendUtils::TryRemoveNodesCtrEdges(addn1, shape1), SUCCESS);
+}
+
+TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_GetAscGraphAxisGroup_Ok) {
+  ComputeGraphPtr compute_graph = BuildGraph3("AscBackend");
+  EXPECT_EQ(compute_graph->GetAllNodesSize(), 7);
+  auto add1 = compute_graph->FindNode("add1");
+  ASSERT_NE(add1, nullptr);
+
+  auto op_desc1 = add1->GetOpDescBarePtr();
+  ASSERT_NE(op_desc1, nullptr);
+  auto attr1 = GetOrCreateAutoFuseAttrs(op_desc1);
+  ASSERT_NE(attr1, nullptr);
+  optimize::autoschedule::AxisGroup axes_group;
+  GetInterAttrs(attr1).axis_group.y_group_ = {0};
+  GetInterAttrs(attr1).axis_group.x_group_ = {1};
+  AxisPairSet axis_map = {{0, 1}};
+  ASSERT_NE(BackendUtils::GetAscGraphAxisGroup(add1, axes_group, axis_map), SUCCESS);
+
+  GetInterAttrs(attr1).axis_group.x_group_ = {1};
+  ASSERT_NE(BackendUtils::GetAscGraphAxisGroup(add1, axes_group, axis_map), SUCCESS);
+
+  GetInterAttrs(attr1).axis_group.x_group_ = {0};
+  GetInterAttrs(attr1).axis_group.y_group_ = {1};
+  ASSERT_NE(BackendUtils::GetAscGraphAxisGroup(add1, axes_group, axis_map), SUCCESS);
+
+  GetInterAttrs(attr1).axis_group.y_group_ = {0};
+  GetInterAttrs(attr1).axis_group.r_group_ = {1};
+  ASSERT_NE(BackendUtils::GetAscGraphAxisGroup(add1, axes_group, axis_map), SUCCESS);
+
+  GetInterAttrs(attr1).axis_group.r_group_ = {0};
+  GetInterAttrs(attr1).axis_group.n_group_ = {1};
+  ASSERT_NE(BackendUtils::GetAscGraphAxisGroup(add1, axes_group, axis_map), SUCCESS);
+
+  compute_graph = BuildGraph3();
+  EXPECT_EQ(compute_graph->GetAllNodesSize(), 7);
+  add1 = compute_graph->FindNode("add1");
+  ASSERT_NE(add1, nullptr);
+
+  op_desc1 = add1->GetOpDescBarePtr();
+  ASSERT_NE(op_desc1, nullptr);
+  attr1 = GetOrCreateAutoFuseAttrs(op_desc1);
+  ASSERT_NE(attr1, nullptr);
+  ASSERT_NE(BackendUtils::GetAscGraphAxisGroup(add1, axes_group, axis_map), SUCCESS);
+  int64_t axis_id = 0;
+  ASSERT_EQ(BackendUtils::ConvertAxis({}, axis_id, true), SUCCESS);
+  std::vector<int64_t> base_line_axis = {2};
+  ASSERT_NE(BackendUtils::ConvertAxis({{1, 0}}, base_line_axis, true), SUCCESS);
+
+  optimize::autoschedule::AxisGroup group1;
+  group1.y_group_ = {1, 2, 3};
+  optimize::autoschedule::AxisGroup group2;
+  group2.y_group_ = {1, 2, 3, 4};
+  optimize::autoschedule::AxisGroup merged_axes_group;
+  EXPECT_TRUE(BackendUtils::IsCanMergeAxisGroup(group1, group2, merged_axes_group));
+  group1.y_group_ = {1, 2, 3, 4};
+  group2.y_group_ = {1, 2, 3};
+  EXPECT_TRUE(BackendUtils::IsCanMergeAxisGroup(group1, group2, merged_axes_group));
+  group1.y_group_ = {2, 1, 3, 4};
+  group2.y_group_ = {1, 2, 3, 5};
+  EXPECT_FALSE(BackendUtils::IsCanMergeAxisGroup(group1, group2, merged_axes_group));
+
+  AscBackendPostProcessor post_processor;
+  EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
+}
+
+TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_CheckAxisSubsetRelation_Ok) {
+  std::vector<int64_t> axis1 = {2, 4};
+  std::vector<int64_t> axis2 = {1, 2, 3, 4, 5};
+  bool result = BackendUtils::CheckAxisSubsetRelation(axis1, axis2);
+  EXPECT_TRUE(result);  // axis1 是 axis2 的循序子集
+
+  axis1 = {1, 2, 3, 4, 5};
+  axis2 = {2, 4};
+  result = BackendUtils::CheckAxisSubsetRelation(axis1, axis2);
+  EXPECT_TRUE(result);  // axis2 是 axis1 的循序子集
+
+  axis1 = {1, 2, 3};
+  axis2 = {1, 2, 3};
+  result = BackendUtils::CheckAxisSubsetRelation(axis1, axis2);
+  EXPECT_TRUE(result);  // axis1 和 axis2 完全相等
+
+  axis1 = {1, 3, 5};
+  axis2 = {2, 4, 6};
+  result = BackendUtils::CheckAxisSubsetRelation(axis1, axis2);
+  EXPECT_FALSE(result);  // axis1 和 axis2 没有子集关系
+
+  axis1 = {1, 3, 5};
+  axis2 = {1, 2, 3, 4, 5};
+  result = BackendUtils::CheckAxisSubsetRelation(axis1, axis2);
+  EXPECT_TRUE(result);  // axis1 是 axis2 的循序子集
+
+  axis1 = {1, 3, 5};
+  axis2 = {2, 3, 4, 5, 6};
+  result = BackendUtils::CheckAxisSubsetRelation(axis1, axis2);
+  EXPECT_FALSE(result);  // axis1 和 axis2 部分重叠，但不是子集
+
+  axis1 = {1, 2, 3};
+  axis2 = {1, 2, 3, 4};
+  result = BackendUtils::CheckAxisSubsetRelation(axis1, axis2);
+  EXPECT_TRUE(result);  // axis1 是 axis2 的循序子集
+
+  axis1 = {};
+  axis2 = {1, 2, 3};
+  result = BackendUtils::CheckAxisSubsetRelation(axis1, axis2);
+  EXPECT_TRUE(result);  // 空集是任何集合的子集
+
+  axis1 = {1, 2, 3};
+  axis2 = {};
+  result = BackendUtils::CheckAxisSubsetRelation(axis1, axis2);
+  EXPECT_TRUE(result);
 }
 }  // namespace ge

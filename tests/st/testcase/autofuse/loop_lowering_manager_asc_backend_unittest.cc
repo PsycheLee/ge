@@ -19,6 +19,7 @@
 #include "compiler/graph/optimize/autofuse/lowering/asc_overrides.h"
 #include "compiler/graph/optimize/autofuse/lowering/lowerings.h"
 #include "compiler/graph/optimize/autofuse/utils/autofuse_attrs.h"
+#include "compiler/graph/optimize/autofuse/utils/auto_fuse_config.h"
 #include "eager_style_graph_builder/compliant_op_desc_builder.h"
 
 #include <gtest/gtest.h>
@@ -966,6 +967,163 @@ tmp6 = ascir.Store(Store_0, [tmp5])
 tmp6.attr = {axis = [0, 1, 2], repeats = [s2, s1, s0], strides = [(s0 * s1), s0, 1]}
 ascir.Output(Output_0, [tmp6])
 )");
+}
+
+TEST_F(LoopLoweringToAscBackendUT, VectorizeMM) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"m", "128"});
+    auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
+    data1.SetSymbolShape({"128", "1"});
+    auto mm = es::MatMul(data0, data1);
+    mm.SetSymbolShape({"m", "1"});
+    es_graph_->SetOutput(mm, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto mm = cg->FindNode("MatMul_0");
+
+  auto origin = AutoFuseConfig::LoweringConfig().max_k_for_vectorize_mm;
+  GE_MAKE_GUARD(config, [origin]() { AutoFuseConfig::MutableLoweringConfig().max_k_for_vectorize_mm = origin; });
+  AutoFuseConfig::MutableLoweringConfig().max_k_for_vectorize_mm = 256;
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  loop::KernelBox asc_kernel = ge::loop::GetKernelBox(mm->GetOutDataAnchor(0));
+  ASSERT_TRUE(asc_kernel.IsReduction());
+  ASSERT_TRUE(asc_kernel.IsRealized());
+  ASSERT_EQ(asc_kernel.Readable(), R"(tmp0 = ops.Load("data0:0")
+tmp1 = ops.Load("data1:0")
+tmp2 = ops.Permute(tmp1, "[d0, d1]->[d1, d0]")
+tmp3 = ops.Broadcast(tmp2, "[1, d1]->[d0, d1]")
+tmp4 = ops.Mul(tmp0, tmp3)
+tmp5 = ops.StoreReduction("MatMul_0:0", ops.Sum(tmp4, "[d0, d1]->[d0, 1]"))
+)");
+
+  auto asc_graph = asc_kernel.Realize<loop::AscOverrides>("graph");
+  ASSERT_NE(asc_graph, nullptr);
+  EXPECT_EQ(ReadableAscGraph(asc_graph->Graph()), R"(AscGraph(graph, axis=[0:m, 1:128])
+tmp0 = ascir.Data(Data_0, [])
+tmp0.attr = {axis = [0, 1], repeats = [m, 128], strides = [128, 1]}
+tmp1 = ascir.Load(Load_0, [tmp0])
+tmp1.attr = {axis = [0, 1], repeats = [m, 128], strides = [128, 1]}
+tmp2 = ascir.Data(Data_1, [])
+tmp2.attr = {axis = [0, 1], repeats = [1, 128], strides = [0, 1]}
+tmp3 = ascir.Load(Load_1, [tmp2])
+tmp3.attr = {axis = [0, 1], repeats = [m, 128], strides = [128, 1]}
+tmp4 = ascir.Mul(Mul_0, [tmp1, tmp3])
+tmp5 = ascir.Sum(Sum_0, [tmp4])
+tmp5.attr = {axis = [0, 1], repeats = [m, 1], strides = [1, 0]}
+tmp6 = ascir.Store(Store_0, [tmp5])
+tmp6.attr = {axis = [0, 1], repeats = [m, 1], strides = [1, 0]}
+ascir.Output(Output_0, [tmp6])
+)");
+}
+
+TEST_F(LoopLoweringToAscBackendUT, VectorizeMMAndFuseWithBefore) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"m", "128"});
+    auto abs1 = es::Abs(data0);
+    abs1.SetSymbolShape({"m", "128"});
+    auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
+    data1.SetSymbolShape({"128", "1"});
+    auto abs2 = es::Abs(data1);
+    abs2.SetSymbolShape({"128", "1"});
+    auto mm = es::MatMul(abs1, abs2);
+    mm.SetSymbolShape({"m", "1"});
+    es_graph_->SetOutput(mm, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto mm = cg->FindNode("MatMul_2");
+  ASSERT_NE(mm, nullptr);
+
+  auto origin = AutoFuseConfig::LoweringConfig().max_k_for_vectorize_mm;
+  GE_MAKE_GUARD(config, [origin]() { AutoFuseConfig::MutableLoweringConfig().max_k_for_vectorize_mm = origin; });
+  AutoFuseConfig::MutableLoweringConfig().max_k_for_vectorize_mm = 256;
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  loop::KernelBox asc_kernel = ge::loop::GetKernelBox(mm->GetOutDataAnchor(0));
+  ASSERT_TRUE(asc_kernel.IsReduction());
+  ASSERT_TRUE(asc_kernel.IsRealized());
+  ASSERT_EQ(asc_kernel.Readable(), R"(tmp0 = ops.Load("data0:0")
+tmp1 = ops.Abs(tmp0)
+tmp2 = ops.Store("Abs_0:0", tmp1)
+tmp3 = ops.Load("data1:0")
+tmp4 = ops.Abs(tmp3)
+tmp5 = ops.Store("Abs_1:0", tmp4)
+tmp6 = ops.Permute(tmp5, "[d0, d1]->[d1, d0]")
+tmp7 = ops.Broadcast(tmp6, "[1, d1]->[d0, d1]")
+tmp8 = ops.Mul(tmp2, tmp7)
+tmp9 = ops.StoreReduction("MatMul_2:0", ops.Sum(tmp8, "[d0, d1]->[d0, 1]"))
+)");
+
+  auto asc_graph = asc_kernel.Realize<loop::AscOverrides>("graph");
+  ASSERT_NE(asc_graph, nullptr);
+  EXPECT_EQ(ReadableAscGraph(asc_graph->Graph()), R"(AscGraph(graph, axis=[0:m, 1:128])
+tmp0 = ascir.Data(Data_0, [])
+tmp0.attr = {axis = [0, 1], repeats = [m, 128], strides = [128, 1]}
+tmp1 = ascir.Load(Load_0, [tmp0])
+tmp1.attr = {axis = [0, 1], repeats = [m, 128], strides = [128, 1]}
+tmp2 = ascir.Abs(Abs_0, [tmp1])
+tmp3 = ascir.Data(Data_1, [])
+tmp3.attr = {axis = [0, 1], repeats = [1, 128], strides = [0, 1]}
+tmp4 = ascir.Load(Load_1, [tmp3])
+tmp4.attr = {axis = [0, 1], repeats = [m, 128], strides = [128, 1]}
+tmp5 = ascir.Abs(Abs_1, [tmp4])
+tmp6 = ascir.Mul(Mul_0, [tmp2, tmp5])
+tmp7 = ascir.Sum(Sum_0, [tmp6])
+tmp7.attr = {axis = [0, 1], repeats = [m, 1], strides = [1, 0]}
+tmp8 = ascir.Store(Store_0, [tmp7])
+tmp8.attr = {axis = [0, 1], repeats = [m, 1], strides = [1, 0]}
+ascir.Output(Output_0, [tmp8])
+)");
+}
+
+TEST_F(LoopLoweringToAscBackendUT, SkipVectorizeMMAsSymbolicK) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"m", "k"});
+    auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
+    data1.SetSymbolShape({"k", "1"});
+    auto mm = es::MatMul(data0, data1);
+    mm.SetSymbolShape({"m", "1"});
+    es_graph_->SetOutput(mm, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto mm = cg->FindNode("MatMul_0");
+
+  auto origin = AutoFuseConfig::LoweringConfig().max_k_for_vectorize_mm;
+  GE_MAKE_GUARD(config, [origin]() { AutoFuseConfig::MutableLoweringConfig().max_k_for_vectorize_mm = origin; });
+  AutoFuseConfig::MutableLoweringConfig().max_k_for_vectorize_mm = 256;
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  loop::KernelBox asc_kernel = ge::loop::GetKernelBox(mm->GetOutDataAnchor(0));
+  ASSERT_TRUE(asc_kernel.IsExternKernel());
+}
+
+TEST_F(LoopLoweringToAscBackendUT, SkipVectorizeMMAsOversizeK) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"m", "1024"});
+    auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
+    data1.SetSymbolShape({"1024", "1"});
+    auto mm = es::MatMul(data0, data1);
+    mm.SetSymbolShape({"m", "1"});
+    es_graph_->SetOutput(mm, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto mm = cg->FindNode("MatMul_0");
+
+  auto origin = AutoFuseConfig::LoweringConfig().max_k_for_vectorize_mm;
+  GE_MAKE_GUARD(config, [origin]() { AutoFuseConfig::MutableLoweringConfig().max_k_for_vectorize_mm = origin; });
+  AutoFuseConfig::MutableLoweringConfig().max_k_for_vectorize_mm = 256;
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  loop::KernelBox asc_kernel = ge::loop::GetKernelBox(mm->GetOutDataAnchor(0));
+  ASSERT_TRUE(asc_kernel.IsExternKernel());
 }
 
 TEST_F(LoopLoweringToAscBackendUT, SimpleCast) {

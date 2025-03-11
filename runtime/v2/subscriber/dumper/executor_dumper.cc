@@ -100,9 +100,12 @@ ge::Status GetDumpAddrFromChainAddr(NodeDumpUnit &dump_unit, bool is_input, std:
   const auto &chain_addrs = is_input ? dump_unit.input_addrs : dump_unit.output_addrs;
   const auto op_desc = dump_unit.node->GetOpDescBarePtr();
   GE_ASSERT_NOTNULL(op_desc);
+  const ge::char_t *in_or_out = is_input ? kDumpInput : kDumpOutput;
+
   for (size_t i = 0UL; i < chain_addrs.size(); ++i) {
     if (chain_addrs[i] == nullptr) {
       dump_addrs.emplace_back(reinterpret_cast<uintptr_t>(chain_addrs[i]));
+      GELOGI("[Dumper] node %s %s[%zu] is null.", dump_unit.node->GetNamePtr(), in_or_out, i);
       continue;
     }
     const auto tensor_data = chain_addrs[i]->GetPointer<TensorData>();
@@ -117,6 +120,7 @@ ge::Status GetDumpAddrFromChainAddr(NodeDumpUnit &dump_unit, bool is_input, std:
       }
     } else {
       dump_addrs.emplace_back(reinterpret_cast<uintptr_t>(tensor_data->GetAddr()));
+      GELOGI("[Dumper] node %s %s[%zu] is %p.", dump_unit.node->GetNamePtr(), in_or_out, i, tensor_data->GetAddr());
     }
   }
   return ge::SUCCESS;
@@ -326,10 +330,8 @@ ge::Status ExecutorDumper::InitOutputShapes(const PlacedLoweringResult &placed_l
     auto name_and_idx =
         GetKernelNameAndIdxAfterPass(bg::ValueHolderUtils::GetNodeOpDescBarePtr(out_shape),
                                      {bg::ValueHolderUtils::GetNodeName(out_shape), out_shape->GetOutIndex()});
-    if ((InitOutputChainFromMainGraph(name_and_idx.kernel_name, name_and_idx.idx, &dump_unit,
-                                      dump_unit.output_shapes) == ge::SUCCESS) ||
-        (InitOutputChainFromInitGraph(name_and_idx.kernel_name, name_and_idx.idx, dump_unit.output_shapes) ==
-         ge::SUCCESS)) {
+    if ((InitOutputChainFromMainGraph(name_and_idx, &dump_unit, dump_unit.output_shapes) == ge::SUCCESS) ||
+        (InitOutputChainFromInitGraph(name_and_idx, dump_unit.output_shapes) == ge::SUCCESS)) {
       continue;
     } else {
       GELOGI("[Dumper] Find out shape kernel [%s] of node [%s] from equivalent data edges.",
@@ -342,26 +344,33 @@ ge::Status ExecutorDumper::InitOutputShapes(const PlacedLoweringResult &placed_l
   return ge::SUCCESS;
 }
 
-ge::Status ExecutorDumper::InitOutputChainFromMainGraph(const std::string &kernel_name, const uint32_t idx,
+ge::Status ExecutorDumper::InitOutputChainFromMainGraph(const KernelNameAndIdx &kernel_name_and_idx,
                                                         NodeDumpUnit *dump_unit, vector<Chain *> &output_chain) {
+  const std::string &kernel_name = kernel_name_and_idx.kernel_name;
   const auto iter = kernel_names_to_exe_nodes_.find(kernel_name);
-  if (iter != kernel_names_to_exe_nodes_.cend()) {
-    const auto exe_node = iter->second;
-    GE_ASSERT_NOTNULL(exe_node);
-    output_chain.emplace_back(reinterpret_cast<KernelContext *>(&exe_node->context)->GetOutput(idx));
-    auto &dump_units = kernel_idxes_to_dump_units_[exe_node->node_id];
-    const auto unit_iter = std::find(dump_units.cbegin(), dump_units.cend(), dump_unit);
-    if (unit_iter == dump_units.cend()) {
-      ++dump_unit->total_update_count;
-      dump_units.emplace_back(dump_unit);
-    }
-    return ge::SUCCESS;
+  if (iter == kernel_names_to_exe_nodes_.cend()) {
+    return ge::FAILED;  // kernel is not in main graph
   }
-  return ge::FAILED;
+
+  const uint32_t idx = kernel_name_and_idx.idx;
+  const auto exe_node = iter->second;
+  GE_ASSERT_NOTNULL(exe_node);
+  output_chain.emplace_back(reinterpret_cast<KernelContext *>(&exe_node->context)->GetOutput(idx));
+  auto &dump_units = kernel_idxes_to_dump_units_[exe_node->node_id];
+  const auto unit_iter = std::find(dump_units.cbegin(), dump_units.cend(), dump_unit);
+  if (unit_iter == dump_units.cend()) {
+    ++dump_unit->total_update_count;
+    dump_units.emplace_back(dump_unit);
+    GELOGI("[Dumper] dumpUnit: %s add a dependency to kernel %s, count: %zu", dump_unit->node->GetNamePtr(),
+           kernel_name.c_str(), dump_unit->total_update_count);
+  }
+  return ge::SUCCESS;
 }
 
-ge::Status ExecutorDumper::InitOutputChainFromInitGraph(const std::string &kernel_name, const uint32_t idx,
+ge::Status ExecutorDumper::InitOutputChainFromInitGraph(const KernelNameAndIdx &kernel_name_and_idx,
                                                         std::vector<Chain *> &output_chain) {
+  const std::string &kernel_name = kernel_name_and_idx.kernel_name;
+  const uint32_t idx = kernel_name_and_idx.idx;
   const auto iter = init_kernel_names_to_exe_nodes_.find(kernel_name);
   if (iter != init_kernel_names_to_exe_nodes_.cend()) {
     output_chain.emplace_back(reinterpret_cast<KernelContext *>(&iter->second->context)->GetOutput(idx));
@@ -399,10 +408,8 @@ ge::Status ExecutorDumper::InitOutputAddrs(const PlacedLoweringResult &placed_lo
     auto name_and_idx =
         GetKernelNameAndIdxAfterPass(bg::ValueHolderUtils::GetNodeOpDescBarePtr(out_addr),
                                      {bg::ValueHolderUtils::GetNodeName(out_addr), out_addr->GetOutIndex()});
-    if ((InitOutputChainFromMainGraph(name_and_idx.kernel_name, name_and_idx.idx, dump_unit, dump_unit->output_addrs) ==
-         ge::SUCCESS) ||
-        (InitOutputChainFromInitGraph(name_and_idx.kernel_name, name_and_idx.idx, dump_unit->output_addrs) ==
-         ge::SUCCESS)) {
+    if ((InitOutputChainFromMainGraph(name_and_idx, dump_unit, dump_unit->output_addrs) == ge::SUCCESS) ||
+        (InitOutputChainFromInitGraph(name_and_idx, dump_unit->output_addrs) == ge::SUCCESS)) {
       continue;
     } else {
       GELOGI("[Dumper] Find out addr kernel [%s] of node [%s] from equivalent data edges.",
@@ -445,14 +452,18 @@ ge::Status ExecutorDumper::InitOrderHoldersFromExeGraph(const std::string &name,
     if (dump_unit_iter == dump_units.cend()) {
       ++dump_unit->total_update_count;
       dump_units.emplace_back(dump_unit);
+      GELOGI("[Dumper] dumpUnit: %s add a dependency to kernel %s, count: %zu", dump_unit->node->GetNamePtr(),
+             name.c_str(), dump_unit->total_update_count);
     }
     return ge::SUCCESS;
-  } else if (init_kernel_names_to_exe_nodes_.find(name) != init_kernel_names_to_exe_nodes_.cend()) {
+  }
+
+  if (init_kernel_names_to_exe_nodes_.find(name) != init_kernel_names_to_exe_nodes_.cend()) {
     // order holder in init graph, do nothing
     return ge::SUCCESS;
-  } else {
-    return ge::FAILED;
   }
+
+  return ge::FAILED;
 }
 
 ge::Status ExecutorDumper::InitOrderHoldersFromControlNodes(const bg::ValueHolderPtr &order_holder,
@@ -1214,6 +1225,7 @@ ge::Status ExecutorDumper::SetOverflowDumpFlag(ExecutorEvent event, const Node &
   }
   return ge::SUCCESS;
 }
+
 ge::Status ExecutorDumper::OnUpdateDumpUnit(ExecutorEvent event, const Node &node, bool overflow_flag) {
   if ((event != kExecuteStart) && (event != kExecuteEnd)) {
     return ge::SUCCESS;
@@ -1243,8 +1255,8 @@ ge::Status ExecutorDumper::OnUpdateDumpUnit(ExecutorEvent event, const Node &nod
       continue;
     }
     if (!overflow_flag || dump_unit->need_overflow_dump) {
-      GELOGI("[Dumper] Start to do %s dump for op:%s", overflow_flag ? "overflow" : "data",
-             dump_unit->node->GetNamePtr());
+      GELOGI("[Dumper] %s dump for op:%s on kernel %s", overflow_flag ? "overflow" : "data",
+             dump_unit->node->GetNamePtr(), kernel_extend_info->GetKernelName());
       GE_ASSERT_SUCCESS(DoDataDump(*dump_unit, dump_properties, &node));
     }
   }

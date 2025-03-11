@@ -1,0 +1,101 @@
+/* Copyright (c) Huawei Technologies Co., Ltd. 2024-2025. All rights reserved.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ * ===================================================================================================================*/
+#include "common/plugin/ge_util.h"
+#include "inc/common/util/mem_utils.h"
+#include "common/util.h"
+#include "graph/utils/attr_utils.h"
+#include "graph/debug/ge_attr_define.h"
+#include "register/op_impl_register_v2_impl.h"
+#include "graph/optimize/symbolic/symbol_compute_context.h"
+#include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_utils.h"
+#include "graph/optimize/symbolic/symbolic_kernel_factory.h"
+
+namespace ge {
+namespace {
+constexpr size_t kInputIndex = 0UL;
+constexpr size_t kMaxSupportDim = 8UL;
+
+graphStatus UnpackInputSymbolsValue(const std::vector<int64_t> &input_dims,
+                                    const std::vector<Expression> &input_symbols, const int64_t axis,
+                                    std::vector<std::vector<Expression>> &output_symbols) {
+  output_symbols.resize(input_dims[static_cast<size_t>(axis)]);
+  int64_t block_size = 1L;
+  for (int64_t i = static_cast<int64_t>(input_dims.size()) - 1; i >= 0; i--) {
+    if (i == axis) {
+      break;
+    }
+    block_size *= input_dims[i];
+  }
+  GE_ASSERT_TRUE(block_size > 0);
+  size_t block_num = input_symbols.size() / static_cast<size_t>(block_size);
+  size_t output_index = 0UL;
+  for (size_t i = 0UL; i < block_num; i++) {
+    auto start_iter = input_symbols.begin() + block_size * i;
+    auto end_iter = input_symbols.begin() + block_size * (i + 1);
+    output_symbols[output_index].insert(output_symbols[output_index].end(), start_iter, end_iter);
+    output_index = (output_index + 1U) % output_symbols.size();
+  }
+  return SUCCESS;
+}
+
+graphStatus CalcOutputShapeSymbol(const std::vector<int64_t> &input_dims, const int64_t axis,
+                                  std::vector<Expression> &output_shape_symbols) {
+  for (size_t i = 0UL; i < input_dims.size(); i++) {
+    if (i != static_cast<size_t>(axis)) {
+      output_shape_symbols.emplace_back(Symbol(input_dims[i]));
+    }
+  }
+  return SUCCESS;
+}
+}  // namespace
+
+static graphStatus UnpackSymbolicKernelCompute(gert::InferSymbolComputeContext *context) {
+  GELOGD("Unpack Symbolic Kernel in");
+  // 获取输入的dims
+  std::vector<int64_t> input_dims = context->GetInputDims(kInputIndex);
+
+  // 获取输入的值
+  auto input_symbols = context->GetInputSymbolTensor(kInputIndex)->GetSymbolicValue();
+  GE_ASSERT_NOTNULL(input_symbols);
+
+  // 获取轴信息
+  int64_t axis_dim = 0L;
+  auto attrs = context->GetAttrs();
+  GE_ASSERT_NOTNULL(attrs);
+  axis_dim = *attrs->GetInt(0);
+  axis_dim = axis_dim < 0 ? axis_dim + static_cast<int64_t>(input_dims.size()) : axis_dim;
+  GE_ASSERT_TRUE((axis_dim >= 0) && (axis_dim < static_cast<int64_t>(input_dims.size())));
+  // 计算输出shape
+  std::vector<Expression> output_shape_symbols;
+  GE_ASSERT_SUCCESS(CalcOutputShapeSymbol(input_dims, axis_dim, output_shape_symbols));
+  // 计算输出
+  std::vector<std::vector<Expression>> output_symbols;
+  GE_ASSERT_SUCCESS(UnpackInputSymbolsValue(input_dims, *input_symbols, axis_dim, output_symbols));
+  // 刷新输出shape
+  GE_ASSERT_TRUE(output_symbols.size() == context->GetComputeNodeOutputNum(),
+                 "Dim num:%zu of index: %lld is not equal to output num: %zu", output_symbols.size(), axis_dim,
+                 context->GetComputeNodeOutputNum());
+  for (size_t i = 0UL; i < output_symbols.size(); i++) {
+    auto symbolic_tensor = context->GetOutputSymbolTensor(i);
+    auto symbolic_value_unique = ge::MakeUnique<std::vector<ge::Expression>>(output_symbols[i]);
+    if (symbolic_value_unique != nullptr) {
+      symbolic_tensor->SetSymbolicValue(std::move(symbolic_value_unique));
+    }
+
+    symbolic_tensor->MutableOriginSymbolShape().MutableDims() = output_shape_symbols;
+    GELOGD("%s[%s] kernel success, output[%zu] ori shape: %s, output value %s", context->GetNodeName(),
+           context->GetNodeType(), i,
+           SymbolicInfoUtils::VectorExpressionToStr(symbolic_tensor->GetOriginSymbolShape().GetDims()).c_str(),
+           SymbolicInfoUtils::VectorExpressionToStr(*symbolic_tensor->GetSymbolicValue()).c_str());
+  }
+
+  return SUCCESS;
+}
+REGISTER_SYMBOLIC_KERNEL(Unpack, UnpackSymbolicKernelCompute);
+}  // namespace ge
