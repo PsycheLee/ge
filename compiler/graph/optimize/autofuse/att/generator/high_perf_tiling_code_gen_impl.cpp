@@ -184,7 +184,7 @@ Status HighPerfTilingCodeGenImpl::GenSetSummary(const std::map<size_t, std::map<
   tiling_func_.AddLine("  if (IsEqual(best_pref, -1)) {");
   tiling_func_.AddLine("    OP_LOGE(OP_NAME, \"GetTiling Failed.\");");
   tiling_func_.AddLine("  }");
-  tiling_func_.AddLine("  OP_LOGD(OP_NAME, \"Among all schedule results, %lu is the best choice.\", tiling_data.get_tiling_key());");
+  tiling_func_.AddLine("  OP_LOGD(OP_NAME, \"[PROF]Among all schedule results, %lu is the best choice.\", tiling_data.get_tiling_key());");
   for (const auto &graph_info : namespace_map) {
     check_cond = "tiling_data.get_tiling_key() == " + std::to_string(graph_info.first);
     if (idx == 0) {
@@ -226,7 +226,7 @@ Status HighPerfTilingCodeGenImpl::GenGetTilingForAll() {
            + "_tiling_data, " + (config_.with_tiling_ctx ? "context, " : "") + "tilingCaseId)"; 
       cal_perf += (cal_perf.size() > 0 ? " + " : "") + group_info.second.first + "::GetPerf(" + group_info.second.second + "_tiling_data)";
       cur_block = group_info.second.second + "_tiling_data.get_block_dim()";
-      block_num.emplace_back("cur_block_dim = " + (block_num.size() > 0 ? ("Max(cur_block_dim, " + cur_block + ")") : cur_block) + ";");
+      block_num.emplace_back("      cur_block_dim = " + (block_num.size() > 0 ? ("Max(cur_block_dim, " + cur_block + ")") : cur_block) + ";");
     }
     tiling_func_.AddLine("  if (" + check_cond + ") {"); 
     tiling_func_.AddLine("    cur_perf = " + cal_perf + ";"); 

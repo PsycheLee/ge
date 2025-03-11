@@ -266,7 +266,7 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_02, test_create_input) {
   expect_codes += "    size_t total_VarVal_size = static_cast<size_t>(2 * cfg_top_num + 1) * VarVal_size;\n";
   expect_codes += "    size_t ret_size = static_cast<size_t>(num_var * cfg_top_num) * sizeof(uint64_t);\n";
   expect_codes += "    size_t visited_size = static_cast<size_t>(num_var * cfg_iterations) * sizeof(uint64_t);\n";
-  expect_codes += "    void* memory_pool = malloc(uint_size + double_size + bool_size"
+  expect_codes += "    void* memory_pool = calloc(1, uint_size + double_size + bool_size"
                       " + sizeof(VarInfo) + sizeof(ConsInfo) + sizeof(Momentum)"
                       " + total_VarVal_size + sizeof(Result) + ret_size"
                       " + visited_size + sizeof(VisitedNode));\n";

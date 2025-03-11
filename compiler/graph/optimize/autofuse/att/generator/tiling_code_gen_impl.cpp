@@ -1198,7 +1198,11 @@ Status TilingCodeGenImpl::GenGetObj(const ModelInfo &model_info) {
     if (iter != g_pipetype_name_map.end()) {
       funcs.emplace_back(pair.second);
       expression = CreateExpr(iter->second.c_str());
-      codes += "    OP_LOGD(OP_NAME, \"The expression of " + Str(expression) + " is " + Str(pair.second) + "\");\n";
+      if (!is_uniq_group_) {
+        codes += "    OP_LOGD(OP_NAME, \"[PROF]The expression " + Str(expression) + " of " + tiling_model_info_[0].schedule_group_ident.GetGroupPrefix() + " is " + Str(pair.second) + "\");\n";
+      } else {
+        codes += "    OP_LOGD(OP_NAME, \"[PROF]The expression " + Str(expression) + " is " + Str(pair.second) + "\");\n";
+      }
       codes += "    double " + Str(expression) + " = " + Str(pair.second) + ";\n";
       expr = (!IsValid(expr)) ? expression : ge::sym::Max(expr, expression);
     }
