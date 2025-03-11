@@ -47,10 +47,10 @@ struct LoopCtx {
     auto iter = op_2_var.find(op);
     return iter == op_2_var.end() ? CseVar() : iter->second;
   }
-  CseVar Get(const LoopOpPtr &op) const {
+  [[nodiscard]] CseVar Get(const LoopOpPtr &op) const {
     return Get(op.get());
   }
-  std::vector<CseVar> Get(const std::vector<LoopOpPtr> &ops) const {
+  [[nodiscard]] std::vector<CseVar> Get(const std::vector<LoopOpPtr> &ops) const {
     std::vector<CseVar> vars;
     vars.reserve(ops.size());
     for (const auto &op : ops) {
@@ -88,14 +88,14 @@ class LoopOp {
     GE_ASSERT(false, "LoopOp %s can not realize", Type().c_str());
   }
 
-  virtual ge::NodePtr GetAscendIrNode() const {
+  [[nodiscard]] virtual ge::NodePtr GetAscendIrNode() const {
     return nullptr;
   }
 
   void CountTypedOps(std::map<std::string, size_t> &typed_op_nums) const;
   void GetAscendIrNodes(std::vector<ge::NodePtr> &ordered_nodes) const;
 
-  const std::vector<LoopOpPtr> &Inputs() const {
+  [[nodiscard]] const std::vector<LoopOpPtr> &Inputs() const {
     return inputs_;
   }
 
@@ -170,7 +170,7 @@ class LoadOp : public LoopOp {
   explicit LoadOp(const ge::OutDataAnchor *src) : src_(src) {}
   explicit LoadOp(const ge::OutDataAnchorPtr &src) : LoadOp(src.get()) {}
 
-  CseVar Compute(const LoopCtx &ctx) const override;
+  [[nodiscard]] CseVar Compute(const LoopCtx &ctx) const override;
 
   [[nodiscard]] const std::string &Type() const override {
     const static std::string kType = "ops.Load";
@@ -193,7 +193,7 @@ class LoadOp : public LoopOp {
     return GRAPH_SUCCESS;
   }
 
-  const ge::OutDataAnchor *Buffer() const {
+  [[nodiscard]] const ge::OutDataAnchor *Buffer() const {
     return src_;
   }
 
@@ -211,7 +211,7 @@ class StoreOp : public LoopOp {
     return GRAPH_SUCCESS;
   }
 
-  CseVar Compute(const LoopCtx &ctx) const override {
+  [[nodiscard]] CseVar Compute(const LoopCtx &ctx) const override {
     return ctx.Get(inputs_[0]);
   }
 
@@ -220,7 +220,7 @@ class StoreOp : public LoopOp {
     return kType;
   }
 
-  ge::NodePtr GetAscendIrNode() const override {
+  [[nodiscard]] ge::NodePtr GetAscendIrNode() const override {
     return dst_ == nullptr ? nullptr : dst_->GetOwnerNode();
   }
 
@@ -255,7 +255,7 @@ class StoreReductionOp : public LoopOp {
     return GRAPH_SUCCESS;
   }
 
-  CseVar Compute(const LoopCtx &ctx) const override {
+  [[nodiscard]] CseVar Compute(const LoopCtx &ctx) const override {
     std::vector<Expression> dst_dims;
     for (size_t i = 0U; i < reduce_status_.size(); i++) {
       const auto kind = reduce_status_[i];
@@ -276,7 +276,7 @@ class StoreReductionOp : public LoopOp {
     return kType;
   }
 
-  ge::NodePtr GetAscendIrNode() const override {
+  [[nodiscard]] ge::NodePtr GetAscendIrNode() const override {
     return dst_ == nullptr ? nullptr : dst_->GetOwnerNode();
   }
 
@@ -325,7 +325,7 @@ class StoreConcatOp : public LoopOp {
         dst_(dst),
         dims_(std::move(dims)) {}
 
-  CseVar Compute(const LoopCtx &ctx) const override {
+  [[nodiscard]] CseVar Compute(const LoopCtx &ctx) const override {
     std::vector<CseVar> concat_inputs;
     concat_inputs.reserve(inputs_.size());
     for (const auto &input : inputs_) {
@@ -341,7 +341,7 @@ class StoreConcatOp : public LoopOp {
     return kType;
   }
 
-  ge::NodePtr GetAscendIrNode() const override {
+  [[nodiscard]] ge::NodePtr GetAscendIrNode() const override {
     return dst_ == nullptr ? nullptr : dst_->GetOwnerNode();
   }
 
@@ -407,10 +407,11 @@ class BroadcastOp : public LoopOp {
       }
       reindex.push_back((broadcast_[i] == DimKind::kBroadcast) ? kZero : index[i]);
     }
+    GELOGD("BroadcastOp reindex %s -> %s", loop::StrJoin(index).c_str(), loop::StrJoin(reindex).c_str());
     return GRAPH_SUCCESS;
   }
 
-  CseVar Compute(const LoopCtx &ctx) const override {
+  [[nodiscard]] CseVar Compute(const LoopCtx &ctx) const override {
     return ctx.Get(inputs_[0]);
   }
 
@@ -455,10 +456,11 @@ class PermuteOp : public LoopOp {
       GE_ASSERT(i < index.size());
       reindex.push_back(index[i]);
     }
+    GELOGD("PermuteOp reindex %s -> %s", loop::StrJoin(index).c_str(), loop::StrJoin(reindex).c_str());
     return GRAPH_SUCCESS;
   }
 
-  CseVar Compute(const LoopCtx &ctx) const override {
+  [[nodiscard]] CseVar Compute(const LoopCtx &ctx) const override {
     return ctx.Get(inputs_[0]);
   }
 
@@ -482,6 +484,73 @@ class PermuteOp : public LoopOp {
 
  private:
   std::vector<size_t> order_;
+};
+
+class SqueezeOp : public LoopOp {
+ public:
+  explicit SqueezeOp(LoopOpPtr input, const int64_t removed_dim)
+      : LoopOp(std::move(input)), removed_dim_(removed_dim) {}
+  graphStatus ReIndex(const Index &index, Index &reindex) const override {
+    reindex = index;
+    const auto origin_rank = static_cast<int64_t>(index.size()) + 1U;
+    GE_WARN_ASSERT(removed_dim_ < origin_rank && removed_dim_ >= -origin_rank,
+                   "Squeeze dim %ld out of range [%ld, %ld)", removed_dim_, -origin_rank, origin_rank);
+    const int64_t pos = removed_dim_ < 0 ? removed_dim_ + origin_rank : removed_dim_;
+    reindex.insert(reindex.begin() + pos, Symbol(0));
+    GELOGD("SqueezeOp reindex %s -> %s", loop::StrJoin(index).c_str(), loop::StrJoin(reindex).c_str());
+    return GRAPH_SUCCESS;
+  }
+
+  [[nodiscard]] CseVar Compute(const LoopCtx &ctx) const override {
+    return ctx.Get(inputs_[0]);
+  }
+
+  [[nodiscard]] const std::string &Type() const override {
+    const static std::string kType = "ops.Squeeze";
+    return kType;
+  }
+
+  [[nodiscard]] std::string ReadableLine(const std::vector<std::string> &var_names) const override {
+    std::stringstream ss;
+    ss << Type() << "(" << var_names[0] << ", " << removed_dim_ << ")";
+    return ss.str();
+  }
+
+ private:
+  int64_t removed_dim_;
+};
+
+class UnsqueezeOp : public LoopOp {
+ public:
+  explicit UnsqueezeOp(LoopOpPtr input, const int64_t added_dim) : LoopOp(std::move(input)), added_dim_(added_dim) {}
+  graphStatus ReIndex(const Index &index, Index &reindex) const override {
+    reindex = index;
+    const auto un_squeezed_rank = static_cast<int64_t>(index.size());
+    GE_WARN_ASSERT(added_dim_ < un_squeezed_rank && added_dim_ >= -un_squeezed_rank,
+                   "UnSqueeze dim %ld out of range [%ld, %ld)", added_dim_, -un_squeezed_rank, un_squeezed_rank);
+    const int64_t pos = added_dim_ < 0 ? added_dim_ + un_squeezed_rank : added_dim_;
+    reindex.erase(reindex.begin() + pos);
+    GELOGD("UnsqueezeOp reindex %s -> %s", loop::StrJoin(index).c_str(), loop::StrJoin(reindex).c_str());
+    return GRAPH_SUCCESS;
+  }
+
+  [[nodiscard]] CseVar Compute(const LoopCtx &ctx) const override {
+    return ctx.Get(inputs_[0]);
+  }
+
+  [[nodiscard]] const std::string &Type() const override {
+    const static std::string kType = "ops.Unsqueeze";
+    return kType;
+  }
+
+  [[nodiscard]] std::string ReadableLine(const std::vector<std::string> &var_names) const override {
+    std::stringstream ss;
+    ss << Type() << "(" << var_names[0] << ", " << added_dim_ << ")";
+    return ss.str();
+  }
+
+ private:
+  int64_t added_dim_;
 };
 }  // namespace loop
 }  // namespace ge

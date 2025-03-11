@@ -454,6 +454,66 @@ ascir.Output(Output_0, [tmp8])
 )");
 }
 
+TEST_F(LoopLoweringToAscBackendUT, TestStubSqueezeLower) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s0", "1", "s1"});
+    auto squeezed = es::Squeeze(data0, {1});
+    squeezed.SetSymbolShape({"s0", "s1"});
+    es_graph_->SetOutput(squeezed, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto squeezed = cg->FindNode("Squeeze_0");
+  ASSERT_NE(squeezed, nullptr);
+
+  auto load = loop::Load(squeezed->GetInDataAnchor(0));
+  auto asc_kernel = loop::Store(squeezed->GetOutDataAnchor(0), loop::Squeeze(load, {1}));
+  auto asc_graph = asc_kernel.Realize<loop::AscOverrides>("graph");
+
+  ASSERT_NE(asc_graph, nullptr);
+  EXPECT_EQ(ReadableAscGraph(asc_graph->Graph()), R"(AscGraph(graph, axis=[0:s0, 1:s1])
+tmp0 = ascir.Data(Data_0, [])
+tmp0.attr = {axis = [0, 1], repeats = [s0, s1], strides = [s1, 1]}
+tmp1 = ascir.Load(Load_0, [tmp0])
+tmp1.attr = {axis = [0, 1], repeats = [s0, s1], strides = [s1, 1]}
+tmp2 = ascir.Store(Store_0, [tmp1])
+tmp2.attr = {axis = [0, 1], repeats = [s0, s1], strides = [s1, 1]}
+ascir.Output(Output_0, [tmp2])
+)");
+}
+
+TEST_F(LoopLoweringToAscBackendUT, TestStubUnSqueezeLower) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s0", "s1"});
+    auto squeezed = es::Unsqueeze(data0, {1});
+    squeezed.SetSymbolShape({"s0", "1", "s1"});
+    es_graph_->SetOutput(squeezed, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto unsquee = cg->FindNode("Unsqueeze_0");
+  ASSERT_NE(unsquee, nullptr);
+
+  auto load = loop::Load(unsquee->GetInDataAnchor(0));
+  auto asc_kernel = loop::Store(unsquee->GetOutDataAnchor(0), loop::Unsqueeze(load, {1}));
+  auto asc_graph = asc_kernel.Realize<loop::AscOverrides>("graph");
+
+  ASSERT_NE(asc_graph, nullptr);
+  EXPECT_EQ(ReadableAscGraph(asc_graph->Graph()), R"(AscGraph(graph, axis=[0:s0, 1:1, 2:s1])
+tmp0 = ascir.Data(Data_0, [])
+tmp0.attr = {axis = [0, 1, 2], repeats = [s0, 1, s1], strides = [s1, 0, 1]}
+tmp1 = ascir.Load(Load_0, [tmp0])
+tmp1.attr = {axis = [0, 1, 2], repeats = [s0, 1, s1], strides = [s1, 0, 1]}
+tmp2 = ascir.Store(Store_0, [tmp1])
+tmp2.attr = {axis = [0, 1, 2], repeats = [s0, 1, s1], strides = [s1, 0, 1]}
+ascir.Output(Output_0, [tmp2])
+)");
+}
+
 TEST_F(LoopLoweringToAscBackendUT, FusePointwiseWithEndReductionKeepDim) {
   [this]() {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);

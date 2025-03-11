@@ -176,6 +176,16 @@ LoopVar Permute(const LoopVar &op, std::vector<size_t> order) {
   return LoopVar(std::make_shared<PermuteOp>(op.Op(), std::move(order)));
 }
 
+LoopVar Squeeze(const LoopVar &op, int64_t dim) {
+  GE_WARN_ASSERT(op.IsValid());
+  return LoopVar(std::make_shared<SqueezeOp>(op.Op(), dim));
+}
+
+LoopVar Unsqueeze(const LoopVar &op, int64_t dim) {
+  GE_WARN_ASSERT(op.IsValid());
+  return LoopVar(std::make_shared<UnsqueezeOp>(op.Op(), dim));
+}
+
 LoopVar LoadSeed(const std::string &name, const LoopVar &offset) {
   GE_WARN_ASSERT(offset.IsValid());
   LoopKernel kernel = [name](const std::vector<CseVar> &vars) -> CseVar { return Ops()->LoadSeed(name, vars[0]); };
