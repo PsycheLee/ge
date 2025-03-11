@@ -57,6 +57,10 @@ def _build_args(*args, input_num, output_num):
             else:
                 _inputs_.append(arg)
             _inputs_[-1]["param_name"] = "input" + str(i)
+            shape = _inputs_[-1]["shape"]
+            ori_shape = _inputs_[-1]["ori_shape"]
+            _inputs_[-1]["shape"] = shape + (-1,)
+            _inputs_[-1]["ori_shape"] = ori_shape + (-1,)
         else:
             msg = "Processing output " + str(i - input_num) + ":" + str(arg)
             CommonUtility.print_compile_log("", msg, AscendCLogLevel.LOG_INFO)
