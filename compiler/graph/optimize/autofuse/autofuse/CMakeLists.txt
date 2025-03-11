@@ -38,4 +38,5 @@ target_link_libraries(autofusion PUBLIC
         ascend_protobuf
         c_sec
         symbolic_expr
+        aihac_codegen
         )

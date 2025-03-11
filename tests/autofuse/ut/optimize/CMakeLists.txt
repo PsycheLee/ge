@@ -1,4 +1,5 @@
 file(GLOB_RECURSE SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/*.cpp")
+list(FILTER SOURCES EXCLUDE REGEX "autofuse_backend_stub.cpp")
 
 add_library(test_optimize OBJECT
         ${SOURCES}

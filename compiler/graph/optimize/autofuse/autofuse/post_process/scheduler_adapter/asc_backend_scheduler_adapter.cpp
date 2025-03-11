@@ -1,0 +1,33 @@
+/* Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ * ===================================================================================================================*/
+
+#include "asc_backend_scheduler_adapter.h"
+#include "common/checker.h"
+
+#include "adaption_topological_sorting.h"
+#include "adaption_complete_node_attrs.h"
+#include "adaption_fallback_load.h"
+#include "adaption_improve_precision.h"
+namespace ge {
+Status AscBackendSchedulerAdapter::Do(const ComputeGraphPtr &graph) const {
+  // 由于后端schedule的限制，需要把ascgraph的有补轴的load回退成broadcast+transpose;先反推后补轴
+  GE_ASSERT_SUCCESS(asc_adapt::FallbackLoadToBroadcastAndTranspose(graph));
+
+  // 由于后端schedule的限制，需要把ascgraph的node的输入输出tensor上loop轴补齐成和graph loop轴一样
+  GE_ASSERT_SUCCESS(asc_adapt::CompleteNodeAttrsOnAscGraphForSched(graph));
+
+  // 把fp16和bf16的node改为fp32，以提高精度
+  GE_ASSERT_SUCCESS(PrecisionImprover::ImprovePrecisionToFp32(graph));
+
+  // 给ascGraph的节点按照topo id排序
+  GE_ASSERT_SUCCESS(asc_adapt::TopologicalSortingForCodegen(graph));
+
+  return SUCCESS;
+}
+}  // namespace ge

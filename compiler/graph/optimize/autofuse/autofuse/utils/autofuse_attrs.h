@@ -15,6 +15,8 @@
 
 #include "graph/ascend_ir/ascend_ir_core/ascend_ir.h"
 #include "lowering/loop_common.h"
+#include "can_fuse/backend/fusion_decider.h"
+#include "autoschedule/axis_group.h"
 
 namespace ge {
 // todo,调用schedule后删除
@@ -54,13 +56,17 @@ struct AutofuseInnerAttrs {
   std::vector<const ge::Node *> origin_nodes;       // Asc节点对应的原始节点，用于Dfx打印、获取融合前ComputeGraph片段等
   std::vector<ge::OutDataAnchor *> output_buffers;  // Asc节点负责写入的原始输出anchor，用于lifting
   std::set<std::pair<ge::NodePtr, ge::NodePtr>> possible_fusion_nodes;   // 两个fused subgraph融合后可能出现的循环合并的nodes
-//  std::unique_ptr<FusionDecider> decider;
+  std::unique_ptr<FusionDecider> decider;
   std::vector<ge::NodePtr> fused_subgraph_outputs;  // 字图融合记录的保序输出信息
-  AxisGroup axis_group;                             // 记录一个子图融合产生的axis group信息
+  optimize::autoschedule::AxisGroup axis_group;     // 记录一个子图融合产生的axis group信息
   uint64_t fuse_type;                               // 融合后的type，同步bit位记录融合后的ascgraph类型
 
-  bool IsReduction() {
-    return (fuse_type & (1UL << static_cast<uint64_t>(loop::FuseType::kReduction))) != 0UL;
+  bool IsReduction() const {
+    return HasFuseType(loop::FuseType::kReduction);
+  }
+
+  bool HasFuseType(const loop::FuseType type) const {
+    return (fuse_type & (1UL << static_cast<uint64_t>(type))) != 0UL;
   }
 };
 
@@ -112,6 +118,14 @@ class AutoFuseAttrs : public ge::AttrGroupsBase {
 
   AutofuseInnerAttrs &GetMutableInterAttrs() {
     return inner_attrs_;
+  }
+
+  bool HasFuseType(const loop::FuseType fuse_type) const {
+    return ((fuse_type_ == fuse_type) || (inner_attrs_.HasFuseType(fuse_type)));
+  }
+
+  uint64_t GetAllFuseType() const {
+    return (1UL << static_cast<uint64_t>(fuse_type_)) | static_cast<uint64_t>(inner_attrs_.fuse_type);
   }
 
  private:

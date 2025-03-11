@@ -4,6 +4,12 @@ add_library(autofuse_ut OBJECT
         ./loop_lowering_manager_asc_backend_unittest.cpp
         ./loop_lowering_manager_lowering_strategy_unittest.cpp
         ./loop_lowering_manager_node_lowering_unittest.cpp
+        ./ascir_ops.h
+        ./asc_backend_fusion_decider_unittest.cpp
+        ./asc_backend_post_processor_unittest.cpp
+        ./asc_graph_axis_mapping_unittest.cpp
+        ./autofuse_backend_stub.cpp
+        ./fusion_strategy_solver_manual_test.cpp
         ../../eager_style_graph_builder/all_ops.cpp
         ../../eager_style_graph_builder/all_ops.h
         ../../eager_style_graph_builder/all_ops_cpp.h
@@ -15,7 +21,7 @@ add_library(autofuse_ut OBJECT
         ../../eager_style_graph_builder/esb_graph.cpp
         ../../eager_style_graph_builder/esb_graph.h
         ../../eager_style_graph_builder/esb_tensor.h
-        )
+)
 
 target_link_libraries(autofuse_ut
         autofusion

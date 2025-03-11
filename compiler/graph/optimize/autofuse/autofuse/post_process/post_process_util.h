@@ -1,0 +1,169 @@
+/* Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ * ===================================================================================================================*/
+
+#ifndef AIR_CXX_COMPILER_GRAPH_OPTIMIZE_AUTOFUSE_POST_PROCESS_UTIL_H
+#define AIR_CXX_COMPILER_GRAPH_OPTIMIZE_AUTOFUSE_POST_PROCESS_UTIL_H
+#include "common/checker.h"
+#include "graph/utils/node_utils.h"
+#include "graph/ascend_ir/ascend_ir_core/ascend_ir.h"
+#include "graph/utils/graph_utils.h"
+#include "utils/autofuse_utils.h"
+#include "utils/autofuse_attrs.h"
+#include "graph/ascend_ir/utils/asc_graph_utils.h"
+#include "can_fuse/backend/backend_utils.h"
+
+namespace ge {
+namespace asc_adapt {
+
+using AdapterFunc = std::function<Status(AscGraph &)>;
+
+// Original function with the replacement function as a parameter
+inline Status ProcessAscBackendNodes(const ComputeGraphPtr &ge_or_fused_asc_backend_graph, AdapterFunc adatper_func,
+                                     const std::string &proc_name) {
+  for (const auto &node : ge_or_fused_asc_backend_graph->GetDirectNode()) {
+    if (!BackendUtils::IsBackendFuseNode(node)) {
+      continue;
+    }
+    if (node->GetType() == kAscBackendType) {
+      GELOGI("AscBackend node(%s), type:%s.", node->GetName().c_str(), node->GetType().c_str());
+      const auto &op_desc = node->GetOpDesc();
+      GE_ASSERT_NOTNULL(op_desc);
+      const auto attr = op_desc->GetAttrsGroup<AutoFuseAttrs>();
+      GE_ASSERT_NOTNULL(attr);
+      GE_ASSERT_NOTNULL(attr->GetAscGraph());
+      const auto fused_graph = AscGraphUtils::GetComputeGraph(*(attr->GetAscGraph()));
+      ge::GraphUtils::DumpGEGraphToOnnx(*fused_graph,
+                                        fused_graph->GetName() + "_" + node->GetName() + "_" + proc_name + "_before");
+      fused_graph->Dump();
+      GELOGI("AscBackendPostProcessor: Begin to run the proc(%s) on the graph, graph: %s, parent node: %s(%s).",
+             proc_name.c_str(), fused_graph->GetName().c_str(), node->GetNamePtr(), node->GetType().c_str());
+      GE_ASSERT_SUCCESS(adatper_func(*(attr->GetAscGraph())));
+      GELOGI("AscBackendPostProcessor: End to run the proc(%s) on the graph, graph: %s, parent node: %s(%s).",
+             proc_name.c_str(), fused_graph->GetName().c_str(), node->GetNamePtr(), node->GetType().c_str());
+      ge::GraphUtils::DumpGEGraphToOnnx(*fused_graph,
+                                        fused_graph->GetName() + "_" + node->GetName() + "_" + proc_name + "_after");
+      fused_graph->Dump();
+      GELOGD("dump node:%s(%s) asc graph info(with tensor attr info):", node->GetNamePtr(), node->GetType().c_str());
+      BackendUtils::DumpAscGraph(node);
+    } else if (node->GetType() == kFusedAscBackendType) {
+      GELOGI("FusedAscBackend node(%s), type:%s.", node->GetName().c_str(), node->GetType().c_str());
+      GE_ASSERT_NOTNULL(node->GetOpDesc());
+      const auto attr = node->GetOpDesc()->GetAttrsGroup<AutoFuseAttrs>();
+      GE_ASSERT_NOTNULL(attr);
+      GE_ASSERT_NOTNULL(attr->GetAscGraph());
+      GE_ASSERT_SUCCESS(
+          ProcessAscBackendNodes(AscGraphUtils::GetComputeGraph(*(attr->GetAscGraph())), adatper_func, proc_name));
+    }
+  }
+  return SUCCESS;
+}
+
+inline Status UpdateTopoId(const AscGraph &asc_graph, const NodePtr &node, int64_t topo_id_increment) {
+  auto topo_id = node->GetOpDesc()->GetId();
+  auto compute_graph = AscGraphUtils::GetComputeGraph(asc_graph);
+  GE_ASSERT_NOTNULL(compute_graph);
+  for (const auto &node : compute_graph->GetDirectNodePtr()) {
+    const auto &op_desc = node->GetOpDesc();
+    GE_ASSERT_NOTNULL(op_desc);
+    if (op_desc->GetId() > topo_id) {
+      op_desc->SetId(op_desc->GetId() + topo_id_increment);
+    }
+  }
+  return SUCCESS;
+}
+
+inline Status DelNode(const AscGraph &asc_graph, const NodePtr &node) {
+  // 把node前后的节点连接起来
+  const auto src_anchor = node->GetInDataAnchor(0)->GetPeerOutAnchor();
+  GE_ASSERT_GRAPH_SUCCESS(ge::GraphUtils::RemoveEdge(src_anchor, node->GetInDataAnchor(0)));
+  for (const auto &dst_anchor : node->GetOutDataAnchor(0)->GetPeerInDataAnchors()) {
+    GE_ASSERT_GRAPH_SUCCESS(ge::GraphUtils::RemoveEdge(node->GetOutDataAnchor(0), dst_anchor));
+    GE_ASSERT_GRAPH_SUCCESS(ge::GraphUtils::AddEdge(src_anchor, dst_anchor));
+  }
+
+  // 删除del node和边
+  GELOGD("Remove node %s %s from asc_graph:%s.", node->GetName().c_str(), node->GetType().c_str(),
+         asc_graph.GetName().c_str());
+  GE_ASSERT_GRAPH_SUCCESS(GraphUtils::RemoveJustNode(AscGraphUtils::GetComputeGraph(asc_graph), node),
+                          "[Remove][JustNode] failed, graph:%s, node:%s.", asc_graph.GetName().c_str(),
+                          node->GetName().c_str());
+  NodeUtils::UnlinkAll(*node);
+  return SUCCESS;
+}
+
+inline Status FromDtypeToOtherDtype(const NodePtr &node, DataType s_dtype, DataType d_dtype) {
+  const auto node_opdesc = node->GetOpDesc();
+  GE_ASSERT_NOTNULL(node_opdesc);
+  const auto node_output_desc_size = node_opdesc->GetAllOutputsDescSize();
+  for (auto i = 0U; i < node_output_desc_size; i++) {
+    const auto output_tensor_desc = node_opdesc->MutableOutputDesc(i);
+    GE_ASSERT_NOTNULL(output_tensor_desc);
+    if (output_tensor_desc->GetDataType() == s_dtype) {
+      output_tensor_desc->SetDataType(d_dtype);
+      GELOGI("node %s %s output_idx(%d) dtype change from %s to DT_FLOAT.", node->GetName().c_str(),
+             node->GetType().c_str(), i, TypeUtils::DataTypeToSerialString(s_dtype).c_str(),
+             TypeUtils::DataTypeToSerialString(output_tensor_desc->GetDataType()).c_str());
+    }
+  }
+  return SUCCESS;
+}
+
+// 获取前驱节点
+inline Status GetPeerOutNode(const NodePtr &node, NodePtr &peer_out_node, const int32_t idx) {
+  const auto in_anchor = node->GetInDataAnchor(idx);
+  GE_ASSERT_NOTNULL(in_anchor);
+  const auto peer_out_anchor = in_anchor->GetPeerOutAnchor();
+  GE_ASSERT_NOTNULL(peer_out_anchor);
+  peer_out_node = peer_out_anchor->GetOwnerNode();
+  GE_ASSERT_NOTNULL(peer_out_node);
+  return SUCCESS;
+}
+
+// 获取后驱节点
+inline Status GetPeerInNode(const NodePtr &node, NodePtr &peer_in_node, const int32_t idx) {
+  const auto out_anchor = node->GetOutDataAnchor(idx);
+  GE_ASSERT_NOTNULL(out_anchor);
+  const auto peer_in_anchor = out_anchor->GetPeerInDataAnchors().at(idx);
+  GE_ASSERT_NOTNULL(peer_in_anchor);
+  peer_in_node = peer_in_anchor->GetOwnerNode();
+  GE_ASSERT_NOTNULL(peer_in_node);
+  return SUCCESS;
+}
+
+// 如果有后驱节点，获取后驱节点
+inline Status TryGetPeerInNode(const NodePtr &node, NodePtr &peer_in_node, const int32_t idx) {
+  if (node->GetAllOutDataAnchorsSize() > 0) {
+    const auto out_anchor = node->GetOutDataAnchor(idx);
+    if (out_anchor != nullptr && out_anchor->GetPeerInDataNodesSize() > 0) {
+      const auto peer_in_anchor = out_anchor->GetPeerInDataAnchors().at(idx);
+      if (peer_in_anchor != nullptr) {
+        peer_in_node = peer_in_anchor->GetOwnerNode();
+      }
+    }
+  }
+  return SUCCESS;
+}
+
+// 获取当前节点的输出描述符
+inline Status GetOutputTensorDesc(const NodePtr &node, GeTensorDescPtr &output_tensor_desc) {
+  const auto op_desc = node->GetOpDesc();
+  GE_ASSERT_NOTNULL(op_desc);
+  output_tensor_desc = op_desc->MutableOutputDesc(0);
+  GE_ASSERT_NOTNULL(output_tensor_desc);
+  return SUCCESS;
+}
+
+inline void TopologicalSorting(const ComputeGraphPtr graph) {
+  graph->TopologicalSorting(
+      [](const ge::NodePtr &a, const ge::NodePtr &b) { return a->GetOpDesc()->GetId() < b->GetOpDesc()->GetId(); });
+}
+
+}  // namespace asc_adapt
+}  // namespace ge
+#endif  // AIR_CXX_COMPILER_GRAPH_OPTIMIZE_AUTOFUSE_POST_PROCESS_UTIL_H
