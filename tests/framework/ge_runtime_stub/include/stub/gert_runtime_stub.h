@@ -25,10 +25,11 @@ class BaseNodeExeFaker;
 // RuntimeStub 已经有这个名字了，代表的是rts的runtime stub
 class GertRuntimeStub {
  public:
-  GertRuntimeStub() : GertRuntimeStub(std::unique_ptr<RuntimeStubImpl>(new RuntimeStubImpl())) {
+  GertRuntimeStub(bool reset_slog_stub = true)
+      : GertRuntimeStub(std::make_unique<RuntimeStubImpl>(), reset_slog_stub) {
     Clear();
   }
-  GertRuntimeStub(std::unique_ptr<RuntimeStubImpl> rts_runtime_impl);
+  explicit GertRuntimeStub(std::unique_ptr<RuntimeStubImpl> rts_runtime_impl, bool reset_slog_stub = true);
   ~GertRuntimeStub();
   bool CheckLaunchWhenStubTiling();
   void Clear() {
@@ -80,6 +81,7 @@ class GertRuntimeStub {
   ConverterStub converter_stub_;
   std::unique_ptr<RuntimeStubImpl> rts_runtime_stub_;
   std::vector<std::string> ctx_mocking_ops_;
+  bool need_reset_slog_stub_;
   std::shared_ptr<SlogStubImpl> slog_stub_;
   ge::TaskInfoRegistryStub task_info_factory_stub_;
 };

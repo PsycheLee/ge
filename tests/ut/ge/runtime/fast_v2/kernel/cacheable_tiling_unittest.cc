@@ -55,6 +55,7 @@ const TilingCacheValue &GetExpectTilingValue() {
                                                 .local_mem_size = 1024UL,
                                                 .block_dim = 16UL,
                                                 .tiling_key = 1234UL,
+                                                .ori_tiling_data_size = 256UL,
                                                 .workspace_sizes_holder = CreateWorkspaceSizesWithDummyData(4UL),
                                                 .launch_arg_holder = CreateLaunchArg()};
   const auto dummy_td_holder = CreateTilingDataWithDummyData(256UL);

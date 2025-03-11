@@ -56,15 +56,11 @@ DEF_COLOR_STATE(FailState, __RED)
 
 ///////////////////////////////////////////////////////
 struct StdoutListener;
-StdoutListener *inst = nullptr;
 
 struct StdoutListener {
   static StdoutListener &getInstance() {
-    if (inst == 0) {
-      inst = new StdoutListener(true);
-    }
-
-    return *inst;
+    static StdoutListener instance(true);
+    return instance;
   }
 
   void println(const uint8_t level, const char *msg) {
