@@ -21,7 +21,7 @@ Status HcclGroupPass::Run(NodePtr &node) {
   GE_CHECK_NOTNULL(op_desc);
   bool is_fused_node = false;
   if (!AttrUtils::GetBool(op_desc, ATTR_NAME_HCCL_FUSED_FLAG, is_fused_node)) {
-    GELOGW("Get attr ATTR_NAME_GRADIENT_FUSED_GROUP failed.");
+    GELOGW("Get attr ATTR_NAME_GRADIENT_FUSED_GROUP unsuccessful.");
     return SUCCESS;
   }
 
@@ -37,7 +37,7 @@ Status HcclGroupPass::Run(NodePtr &node) {
   GELOGI("Recognized fused node %s", node->GetName().c_str());
   Status ret = MarkGroupForFusedNode(node);
   if (ret != SUCCESS) {
-    GELOGW("Mark group for fused node %s failed. It might cause performance problem.", node->GetName().c_str());
+    GELOGW("Mark group for fused node %s unsuccessful. It might cause performance problem.", node->GetName().c_str());
   }
 
   GE_ASSERT_SUCCESS(AddCtrlFromLastARToOutput(node));
@@ -88,7 +88,7 @@ Status HcclGroupPass::MarkGroupForFusedNode(const NodePtr &fused_node) const {
         break;
       }
       if (!AttrUtils::SetStr(out_data_node->GetOpDesc(), ATTR_NAME_HCCL_FUSED_GROUP, group_id)) {
-        GELOGW("Set attr ATTR_NAME_GRADIENT_FUSED_GROUP failed.");
+        GELOGW("Set attr ATTR_NAME_GRADIENT_FUSED_GROUP unsuccessful.");
         return FAILED;
       }
       GELOGI("Set hccl fused group_id %s for node %s", group_id.c_str(), out_data_node->GetName().c_str());
