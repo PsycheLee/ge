@@ -81,14 +81,13 @@ ge::Status DataCacheEngine::Register(const llm::CacheDesc &cache_desc, const std
                     "Failed to calc tensor size, shape = %s, dtype = %d", ge::ToString(cache_desc.shape).c_str(),
                     static_cast<int32_t>(cache_desc.data_type));
   GELOGI("[Register] start, placement:%u", static_cast<uint32_t>(cache_desc.placement));
-  if (cache_desc.remote_accessible) {
+  if (cache_desc.placement == static_cast<uint32_t>(CachePlacement::DEVICE)) {
     auto addrs = cache.per_device_tensor_addrs[0LU];
     for (const auto &addr : addrs) {
       GE_CHK_BOOL_RET_STATUS(addr != 0U, ge::LLM_PARAM_INVALID, "The addr of cache can not be zero.");
       void *mem_ptr = ge::ValueToPtr(addr);
-      HcclMemType mem_type = (cache_desc.placement == static_cast<uint32_t>(CachePlacement::DEVICE))
-                             ? HcclMemType::HCCL_MEM_TYPE_DEVICE : HcclMemType::HCCL_MEM_TYPE_HOST;
-      GE_CHK_STATUS_RET(comm_entity_manager_->RegisterCommMemAddr(mem_ptr, tensor_size, mem_type));
+      GE_CHK_STATUS_RET(
+          comm_entity_manager_->RegisterCommMemAddr(mem_ptr, tensor_size, HcclMemType::HCCL_MEM_TYPE_DEVICE));
     }
   }
   GE_CHK_STATUS_RET(cache_manager_->RegisterCacheEntry(cache_id, cache_keys, cache_desc,
@@ -274,7 +273,7 @@ ge::Status DataCacheEngine::Allocate(const CacheDesc &cache_desc, const vector<C
                          "memory pool is not enabled");
   GE_CHK_BOOL_RET_STATUS(
       ((npu_pool_memory_ != nullptr) && (cache_desc.placement == static_cast<uint32_t>(CachePlacement::DEVICE))) ||
-      ((host_pool_memory_ != nullptr) && (cache_desc.placement == static_cast<uint32_t>(CachePlacement::HOST))),
+          ((host_pool_memory_ != nullptr) && (cache_desc.placement == static_cast<uint32_t>(CachePlacement::HOST))),
       ge::LLM_PARAM_INVALID, "placement must be set that matches memory pool config");
   GE_CHK_BOOL_RET_STATUS(!cache_desc.shape.empty() && (cache_desc.shape.size() < kMaxDimNum), ge::LLM_PARAM_INVALID,
                          "Invalid shape: %s, dim_num (%zu) must be in range [1, 33)",
@@ -320,7 +319,7 @@ ge::Status DataCacheEngine::CheckParam(const CacheEntry &cache_entry, const Pull
                            ge::LLM_PARAM_INVALID,
                            "check failed, request expect local cache is non-blocks");
     GE_CHK_BOOL_RET_STATUS((pull_cache_param.size < 0) ||
-                               (static_cast<uint64_t>(pull_cache_param.size) <= cache_entry.stride),
+        (static_cast<uint64_t>(pull_cache_param.size) <= cache_entry.stride),
                            ge::LLM_PARAM_INVALID,
                            "pull_size(%ld) > cache stride(%lu)",
                            pull_cache_param.size, cache_entry.stride);
@@ -337,7 +336,7 @@ ge::Status DataCacheEngine::CheckParam(const CacheEntry &cache_entry, const Pull
                              cache_entry.num_blocks);
     }
     GE_CHK_BOOL_RET_STATUS(pull_cache_param.prompt_blocks.empty() ||
-                               (pull_cache_param.decoder_blocks.size() == pull_cache_param.prompt_blocks.size()),
+        (pull_cache_param.decoder_blocks.size() == pull_cache_param.prompt_blocks.size()),
                            ge::LLM_PARAM_INVALID,
                            "check failed, src_block_index.size() = %zu, dst_block_index.size() = %zu",
                            pull_cache_param.prompt_blocks.size(),
@@ -406,7 +405,7 @@ ge::Status DataCacheEngine::TransferCache(const uint64_t task_id, const Transfer
   GE_ASSERT_NOTNULL(transfer_stream_, "transfer stream is nullptr");
   LayerWiseTransferJob layer_wise_transfer_job(*entity, transfer_stream_);
   GE_CHK_STATUS_RET(layer_wise_transfer_job.TransferCache(cache_entry, transfer_cache_config, transfer_block_config,
-                                                          sync_cache_timeout_, access_remote_cache_),
+                                                          sync_cache_timeout_),
                     "task:%lu of cluster:%lu transfer cache of layer[%lu] failed", task_id,
                     transfer_cache_config.cluster_id, transfer_cache_config.layer_index);
   return ge::SUCCESS;

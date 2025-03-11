@@ -172,15 +172,6 @@ class DataCacheEngineTestRunner {
     AllocateOrRegisterCache(dst_cache_desc, dst_cachey_keys, false);
   }
 
-  void InitializeV2(const llm::CacheDesc &src_cache_desc,
-                    const llm::CacheDesc &dst_cache_desc,
-                    const llm::PullCacheParam &pull_cache_param,
-                    std::vector<llm::CacheKey> &dst_cache_keys) {
-    std::vector<llm::CacheKey> src_cachey_keys;
-    AllocateOrRegisterCache(src_cache_desc, src_cachey_keys, true);
-    AllocateOrRegisterCache(dst_cache_desc, dst_cache_keys, false);
-  }
-
   void Finalize() {
     src_test_context_.Finalize();
     dst_test_context_.Finalize();

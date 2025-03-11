@@ -132,20 +132,12 @@ TransferCacheConfig LLMDataDistWrapper::UnpackTransferCacheConfig(
   constexpr size_t kIndexLayerIndex = 2;
   constexpr size_t kIndexDstAddrs = 3;
   constexpr size_t kIndexClusterId = 4;
-  constexpr size_t kIndexModelId = 5;
-  constexpr size_t kIndexDstBatchIndex = 6;
-  constexpr size_t kIndexType = 7;
-  constexpr size_t kIndexDstLayerIndex = 8;
   TransferCacheConfig transfer_cache_config{};
   transfer_cache_config.src_cache_id = std::get<kIndexCacheId>(transfer_cache_config_tuple);
   transfer_cache_config.batch_index = std::get<kIndexBatchIndex>(transfer_cache_config_tuple);
   transfer_cache_config.layer_index = std::get<kIndexLayerIndex>(transfer_cache_config_tuple);
   transfer_cache_config.dst_addrs = std::get<kIndexDstAddrs>(transfer_cache_config_tuple);
   transfer_cache_config.cluster_id = std::get<kIndexClusterId>(transfer_cache_config_tuple);
-  transfer_cache_config.model_id_or_cache_id = std::get<kIndexModelId>(transfer_cache_config_tuple);
-  transfer_cache_config.dst_batch_index = std::get<kIndexDstBatchIndex>(transfer_cache_config_tuple);
-  transfer_cache_config.type = std::get<kIndexType>(transfer_cache_config_tuple);
-  transfer_cache_config.dst_layer_index = std::get<kIndexDstLayerIndex>(transfer_cache_config_tuple);
   return transfer_cache_config;
 }
 TransferBlockConfig LLMDataDistWrapper::UnpackTransferBlockConfig(

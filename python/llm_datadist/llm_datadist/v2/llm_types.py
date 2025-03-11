@@ -19,18 +19,12 @@ from typing import Any, List, Optional, Tuple, Union
 
 from llm_datadist import llm_wrapper, LLMException
 from llm_datadist.data_type import DataType
-from llm_datadist.status import raise_if_false, LLMStatusCode, raise_if_true
+from llm_datadist.status import raise_if_false, LLMStatusCode
 from llm_datadist.utils import log
 from llm_datadist.utils.utils import (check_isinstance, check_uint32, check_int32,
                                       check_uint64, check_int64, check_list_int64, check_list_uint64)
 
 _INVALID_ID = 2 ** 64 - 1
-
-
-class PushType(Enum):
-    NO_CACHE_KEY = 0
-    BLOCKS_CACHE_KEY = 1
-    CACHE_KEY_BY_ID = 2
 
 
 class RegisterMemStatus(Enum):
@@ -528,77 +522,6 @@ class LayerSynchronizer(ABC):
         """
 
 
-def check_layer_range(name, layer_range: Optional[range], allow_none=True):
-    if allow_none and layer_range is None:
-        return
-    check_isinstance(name, layer_range, range, allow_none=allow_none)
-    raise_if_false(layer_range.step == 1,
-                   f'check {name}.step == 1 failed')
-    raise_if_false(0 <= layer_range.start < layer_range.stop,
-                   'check 0 <= range.start < range.stop failed, {0} = {1}', name, layer_range)
-
-
-class TransferWithCacheKeyConfig:
-    def __init__(self,
-                 cache_key: Union[BlocksCacheKey, CacheKeyByIdAndIndex],
-                 src_layer_range: Optional[range] = None,
-                 dst_layer_range: Optional[range] = None,
-                 src_batch_index: int = 0):
-        check_isinstance('cache_key', cache_key, [BlocksCacheKey, CacheKeyByIdAndIndex])
-        self._cache_key = cache_key
-        check_layer_range('src_layer_range', src_layer_range)
-        self._src_layer_range = src_layer_range
-        check_layer_range('dst_layer_range', dst_layer_range)
-        self._dst_layer_range = dst_layer_range
-
-        raise_if_true(isinstance(cache_key, BlocksCacheKey) and src_batch_index != 0,
-                      "src_batch_index shoulde be 0 when cache_key is BlocksCacheKey.")
-        self._src_batch_index = src_batch_index
-        self.dst_cluster_id = cache_key.cluster_id
-
-    @property
-    def cache_key(self):
-        return self._cache_key
-
-    @cache_key.setter
-    def cache_key(self, cache_key: Union[BlocksCacheKey, CacheKeyByIdAndIndex]) -> None:
-        check_isinstance('cache_key', cache_key, [BlocksCacheKey, CacheKeyByIdAndIndex])
-        self._cache_key = cache_key
-
-    @property
-    def src_layer_range(self) -> Optional[range]:
-        return self._src_layer_range
-
-    @src_layer_range.setter
-    def src_layer_range(self, src_layer_range: Optional[range]) -> None:
-        check_layer_range('src_layer_range', src_layer_range)
-        self._src_layer_range = src_layer_range
-
-    @property
-    def dst_layer_range(self) -> Optional[range]:
-        return self._dst_layer_range
-
-    @dst_layer_range.setter
-    def dst_layer_range(self, dst_layer_range: Optional[range]) -> None:
-        check_layer_range('dst_layer_range', dst_layer_range)
-        self._dst_layer_range = dst_layer_range
-
-    @property
-    def src_batch_index(self) -> int:
-        return self._src_batch_index
-
-    @src_batch_index.setter
-    def src_batch_index(self, src_batch_index: int) -> None:
-        raise_if_true(isinstance(self.cache_key, BlocksCacheKey) and src_batch_index != 0,
-                      "src_batch_index shoulde be 0 when cache_key is BlocksCacheKey.")
-        self._check_src_batch_index(src_batch_index)
-        self._src_batch_index = src_batch_index
-
-    @staticmethod
-    def _check_src_batch_index(src_batch_index: int):
-        check_uint32("src_batch_index", src_batch_index)
-
-
 class TransferConfig:
     def __init__(self,
                  dst_cluster_id: int,
@@ -607,16 +530,15 @@ class TransferConfig:
                  src_batch_index: int = 0):
         self._check_dst_cluster_id(dst_cluster_id)
         self._check_dst_addrs(dst_addrs)
-        check_layer_range('src_layer_range', src_layer_range)
+        self._check_src_layer_range(src_layer_range)
         self._check_src_batch_index(src_batch_index)
         self._dst_cluster_id = dst_cluster_id
         self._dst_addrs = dst_addrs
         self._src_layer_range = src_layer_range
         self._src_batch_index = src_batch_index
-        self.dst_layer_range = None
 
     def __repr__(self) -> str:
-        return (f"TransferConfig(src_cluster_id={self._dst_cluster_id},"
+        return (f"TransferConfig(dst_cluster_id={self._dst_cluster_id},"
                 f" dst_addrs={self._dst_addrs},"
                 f" src_layer_range={self._src_layer_range},"
                 f" src_batch_index={self._src_batch_index})")
@@ -652,7 +574,7 @@ class TransferConfig:
 
     @src_layer_range.setter
     def src_layer_range(self, layer_range: Optional[range]) -> None:
-        check_layer_range('src_layer_range', layer_range)
+        self._check_src_layer_range(layer_range)
         self._src_layer_range = layer_range
 
     @src_batch_index.setter
@@ -670,8 +592,18 @@ class TransferConfig:
         check_list_uint64("dst_addrs", dst_addrs)
 
     @staticmethod
+    def _check_src_layer_range(src_layer_range: Optional[range]):
+        if src_layer_range is not None:
+            check_isinstance("src_layer_range", src_layer_range, range)
+            raise_if_false(src_layer_range.step == 1,
+                           f'check src_layer_range.step == 1 failed')
+            raise_if_false(0 <= src_layer_range.start < src_layer_range.stop,
+                           'check 0 <= range.start < range.stop failed, src_layer_range = {0}', src_layer_range)
+
+    @staticmethod
     def _check_src_batch_index(src_batch_index: int):
         check_uint32("src_batch_index", src_batch_index)
+        # check u32
 
 
 class CacheTask:

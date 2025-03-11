@@ -18,8 +18,6 @@ constexpr size_t kDefaultStride = 2UL;
 constexpr size_t kOneLayerCacheNum = 2UL;
 constexpr uint32_t kMaxTaskNum = 1024U;
 constexpr uint64_t kMaxBatchPutNum = 64U;
-constexpr uint64_t kBlocksCacheKey = 1UL;
-constexpr uint64_t kCacheKeyByIdType = 2UL;
 }  // namespace
 LayerWiseTransferJob::LayerWiseTransferJob(CommEntity &comm_entity, rtStream_t stream)
     : stream_(stream), comm_entity_(&comm_entity) {}
@@ -176,71 +174,11 @@ ge::Status LayerWiseTransferJob::SynchronizeTransferCache(const int32_t timeout_
   return ge::SUCCESS;
 }
 
-ge::Status LayerWiseTransferJob::FillRemoteLayerAddrs(TransferCacheConfig &transfer_config,
-                                                      const TransferBlockConfig &transfer_block_config) {
-  TransferCacheReq request{};
-  if (transfer_config.type == kBlocksCacheKey) {
-    request.req_id = UINT64_MAX;
-    request.model_id = transfer_config.model_id_or_cache_id;
-  } else if (transfer_config.type == kCacheKeyByIdType) {
-    request.cache_id = static_cast<int64_t>(transfer_config.model_id_or_cache_id);
-  } else {
-  }
-  CacheEntry remote_cache_entry;
-  GE_CHK_STATUS_RET(comm_entity_->GetCacheAccessTable().FindCacheEntry(request, remote_cache_entry));
-  GE_CHK_STATUS_RET(ValidateRemoteCache(remote_cache_entry, transfer_config, transfer_block_config),
-                    "Validate remote cache failed.");
-  auto begin_index = remote_cache_entry.cache_addrs.begin() + transfer_config.dst_layer_index * kDefaultStride;
-  const std::vector<std::shared_ptr<void>> dst_layer_addrs(begin_index, begin_index + kOneLayerCacheNum);
-  for (auto &cache_addr : dst_layer_addrs) {
-    transfer_config.dst_addrs.emplace_back(
-        reinterpret_cast<uintptr_t>(cache_addr.get()) + transfer_config.dst_batch_index * remote_cache_entry.stride);
-  }
-  GELOGI("Transfer type:%lu, model_or_cache_id:%lu, dst_layer_index:%lu.", transfer_config.type,
-         transfer_config.model_id_or_cache_id, transfer_config.dst_layer_index);
-  return ge::SUCCESS;
-}
-
-ge::Status LayerWiseTransferJob::ValidateRemoteCache(const CacheEntry &remote_cache_entry,
-                                                     const TransferCacheConfig &transfer_cache_config,
-                                                     const TransferBlockConfig &transfer_block_config) {
-  GE_CHK_BOOL_RET_STATUS(remote_cache_entry.remote_accessible, ge::LLM_PARAM_INVALID,
-                         "remote cache is not remote accessible.");
-  // validate layer_index
-  const uint64_t layer_num = remote_cache_entry.cache_addrs.size() / kOneLayerCacheNum;
-  GE_CHK_BOOL_RET_STATUS(transfer_cache_config.dst_layer_index < layer_num, ge::LLM_PARAM_INVALID,
-                         "layer index[%lu] is out of range[0, %lu)", transfer_cache_config.dst_layer_index, layer_num);
-  if (transfer_block_config.dst_blocks.empty()) {
-    // C2C
-    const uint64_t batch_index = transfer_cache_config.dst_batch_index;
-    GE_CHK_BOOL_RET_STATUS(batch_index < static_cast<uint64_t>(remote_cache_entry.batch_size), ge::LLM_PARAM_INVALID,
-                           "batch index[%lu] is out of range[0, %u) of remote cache.", batch_index,
-                           remote_cache_entry.batch_size);
-  } else {
-    auto max_ele = std::max_element(transfer_block_config.dst_blocks.cbegin(), transfer_block_config.dst_blocks.cend());
-    GE_CHK_BOOL_RET_STATUS((*max_ele < remote_cache_entry.num_blocks),
-                           ge::LLM_PARAM_INVALID, "dst block index[%ld] is out of range [0, %lu)",
-                           *max_ele, remote_cache_entry.num_blocks);
-    GE_CHK_BOOL_RET_STATUS((transfer_block_config.block_mem_size == 0) ||
-                           (transfer_block_config.block_mem_size == remote_cache_entry.stride), ge::LLM_PARAM_INVALID,
-                           "block_mem_size[%lu] is not equal to stride[%lu] of remote cache.",
-                           transfer_block_config.block_mem_size, remote_cache_entry.stride);
-  }
-  return ge::SUCCESS;
-}
-
 ge::Status LayerWiseTransferJob::TransferCache(const CacheEntry &cache_entry,
                                                const TransferCacheConfig &transfer_cache_config,
                                                const TransferBlockConfig &transfer_block_config,
-                                               int32_t timeout_in_ms,
-                                               bool access_remote_cache) {
-  TransferCacheConfig transfer_config = transfer_cache_config;
-  if (access_remote_cache) {
-    GE_CHK_BOOL_RET_STATUS(cache_entry.remote_accessible, ge::LLM_PARAM_INVALID,
-                           "src cache is not remote accessible.");
-    GE_CHK_STATUS_RET(FillRemoteLayerAddrs(transfer_config, transfer_block_config), "Fill remote addrs failed.");
-  }
-  GE_CHK_STATUS_RET(Prepare(cache_entry, transfer_config, transfer_block_config), "prepare transfer task failed");
+                                               int32_t timeout_in_ms) {
+  GE_CHK_STATUS_RET(Prepare(cache_entry, transfer_cache_config, transfer_block_config), "prepare transfer task failed");
   GE_CHK_STATUS_RET(SynchronizeTransferCache(timeout_in_ms), "transfer cache failed");
   return ge::SUCCESS;
 }

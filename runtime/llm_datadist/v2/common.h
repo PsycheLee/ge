@@ -86,7 +86,6 @@ struct CacheEntry {
   std::vector<std::shared_ptr<void>> cache_addrs;
   std::map<uint64_t, std::pair<uint32_t, uint64_t>> id_to_batch_index_and_size;
   bool is_owned = false;
-  bool remote_accessible = true;
 };
 }  // namespace llm
 

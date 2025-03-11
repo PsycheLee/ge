@@ -32,7 +32,6 @@ struct CacheSummary {
   uint64_t stride; // batch stride or block size
   uint64_t placement;
   uint64_t num_tensors;
-  bool remote_accessible;
   uint64_t tensor_addresses[0];
 };
 
@@ -50,7 +49,6 @@ void FillCacheSummary(int64_t cache_id, const CacheEntry &cache_entry, CacheSumm
   cache_summary.stride = cache_entry.stride;
   cache_summary.placement = static_cast<uint64_t>(cache_entry.placement);
   cache_summary.num_tensors = cache_entry.cache_addrs.size();
-  cache_summary.remote_accessible = cache_entry.remote_accessible;
   for (size_t i = 0U; i < cache_entry.cache_addrs.size(); ++i) {
     cache_summary.tensor_addresses[i] = ge::PtrToValue(cache_entry.cache_addrs[i].get());
   }
@@ -63,7 +61,6 @@ CacheEntry ToCacheEntry(const CacheSummary &cache_summary) {
   cache_entry.tensor_size = cache_summary.tensor_size;
   cache_entry.stride = cache_summary.stride;
   cache_entry.placement = static_cast<CachePlacement>(cache_summary.placement);
-  cache_entry.remote_accessible = cache_summary.remote_accessible;
   for (size_t tensor_index = 0U; tensor_index < cache_summary.num_tensors; ++tensor_index) {
     auto tensor_addr = cache_summary.tensor_addresses[tensor_index];
     cache_entry.cache_addrs.emplace_back(std::shared_ptr<void>(ge::ValueToPtr(tensor_addr), &NoDelete));
@@ -123,7 +120,7 @@ void CacheAccessTableUpdater::Finalize() {
 
 ge::Status CacheAccessTableUpdater::UpdateTableBuffer(const std::map<int64_t, CacheEntry> &cache_id_to_entry,
                                                       std::map<std::pair<uint64_t, uint64_t>,
-                                                          int64_t> &cache_key_to_id) {
+                                                               int64_t> &cache_key_to_id) {
   uint64_t version_num = ++version_num_;  // start from 1
   GE_CHK_BOOL_RET_STATUS(version_num != UINT64_MAX, ge::INTERNAL_ERROR, "version_num reached UINT64_MAX");
   std::vector<uint8_t> buffer;
