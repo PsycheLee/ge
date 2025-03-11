@@ -12,12 +12,13 @@
 #include "common/checker.h"
 #include "framework/common/debug/ge_log.h"
 #include "framework/common/ge_inner_error_codes.h"
+#include "ge_common/debug/log.h"
 
 namespace gert {
-NotifyAllocator::~NotifyAllocator() {
+NotifyAllocator::~NotifyAllocator() noexcept {
   auto notifies = Notifies();
   for (size_t i = 0U; i < notifies->GetSize(); ++i) {
-    rtNotifyDestroy(notifies->MutableData()[i]);
+    GE_CHK_RT(rtNotifyDestroy(notifies->MutableData()[i]));
   }
 }
 
@@ -28,12 +29,12 @@ TypedContinuousVector<rtNotify_t> *NotifyAllocator::AcquireNotifies(const int32_
     rtNotify_t notify = nullptr;
     GE_ASSERT_RT_OK(rtNotifyCreate(device_id, &notify));
     notifies->MutableData()[i] = notify;
-    notifies->SetSize(i + 1U);
+    GE_ASSERT_SUCCESS(notifies->SetSize(i + 1U));
   }
   return notifies;
 }
 
-TypedContinuousVector<rtNotify_t> *NotifyAllocator::Notifies() {
+TypedContinuousVector<rtNotify_t> *NotifyAllocator::Notifies() const {
   return reinterpret_cast<TypedContinuousVector<rtNotify_t> *>(notifies_holder_.get());
 }
 }  // namespace gert
