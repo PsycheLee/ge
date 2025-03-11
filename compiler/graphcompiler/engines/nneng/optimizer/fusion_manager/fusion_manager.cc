@@ -172,7 +172,7 @@ Status FusionManager::Finalize() {
     }
 
     Status ret3 = OpStoreAdapterManager::Instance(eng_type).Finalize();
-    FE_LOGE_IF(ret3 != SUCCESS, "Finalize Ops Store Adapter Manage failed!");
+    FE_LOGE_IF(ret3 != SUCCESS, "Finalize Ops Store Adapter Manager failed!");
 
     Configuration &config_inst = Configuration::Instance(eng_type);
     Status ret4 = config_inst.Finalize();

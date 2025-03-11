@@ -216,7 +216,7 @@ Status RemoveNodeAndEdges(const BasicInfoForRemovingNode &info, bool father_node
     FE_LOGD("[Trans][Merge] Isolate Node %s.", info.node->GetNamePtr());
 
     if (ge::GraphUtils::RemoveNodeWithoutRelink(fused_graph.shared_from_this(), info.node) != ge::GRAPH_SUCCESS) {
-      REPORT_FE_ERROR("[GraphOptJdgInst][ShapeTrans][RmNdEg] Graph[%s]: fail to remove node[%s, %s]).",
+      REPORT_FE_ERROR("[GraphOptJdgInst][ShapeTrans][RmNdEg] Graph[%s]: fail to remove node[%s, %s].",
                       fused_graph.GetName().c_str(), info.node->GetNamePtr(), info.node->GetTypePtr());
       return FAILED;
     }
@@ -417,7 +417,7 @@ Status TransNodeMerging::MergeOneNode(ge::ComputeGraph &fused_graph, ge::NodePtr
                                in_anchor_of_node->GetPeerOutAnchor()->GetOwnerNode() == nullptr ||
                                in_anchor_of_node->GetPeerOutAnchor()->GetOwnerNode()->GetOpDesc() == nullptr);
   if (father_node_nullflag) {
-    FE_LOGW("InAnchor or its predecessor of Node (name [%s] in subGraph (name [%s]) is null!",
+    FE_LOGW("InAnchor or its predecessor of Node (name [%s]) in subGraph (name [%s]) is null!",
             node->GetNamePtr(), fused_graph.GetName().c_str());
   } else {
     src_out_anchor = in_anchor_of_node->GetPeerOutAnchor();

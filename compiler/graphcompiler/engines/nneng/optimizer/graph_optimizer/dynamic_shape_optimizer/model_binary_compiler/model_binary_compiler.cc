@@ -319,7 +319,7 @@ Status ModelBinaryCompiler::GetSubGraphTensorSliceNodesInfo(const ge::ComputeGra
         return FAILED;
       }
       if (parent_node_index < 0) {
-        REPORT_FE_ERROR("[SubGraphOpt][ModelBinary][NodesInfo] parent_node_index of node[%s]is invalid.",
+        REPORT_FE_ERROR("[SubGraphOpt][ModelBinary][NodesInfo] parent_node_index of node[%s] is invalid.",
                         data_op_desc->GetName().c_str());
         return FAILED;
       }
@@ -359,7 +359,7 @@ Status ModelBinaryCompiler::UpdateAxisAndTensorIndex(const std::set<uint32_t> &i
     const std::vector<uint32_t> &tensor_indexes, const std::vector<uint32_t> &axis,
     std::vector<uint32_t> &new_tensor_indexes, std::vector<uint32_t> &new_axis) const {
   if (tensor_indexes.size() != axis.size()) {
-    REPORT_FE_ERROR("[SubGraphOpt][ModelBinary][UpdateSliceInfo] tensor_indexes size[%zu] not equal axis size[%zu].",
+    REPORT_FE_ERROR("[SubGraphOpt][ModelBinary][UpdateSliceInfo] tensor_index size[%zu] not equal axis size[%zu].",
                     tensor_indexes.size(), axis.size());
     return FAILED;
   }

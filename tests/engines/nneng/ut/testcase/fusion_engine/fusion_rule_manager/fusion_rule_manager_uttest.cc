@@ -249,6 +249,15 @@ TEST_F(fusion_rule_manager_uttest, ParseToJsonAttr_fail_06)
     Status ret = attr_assign->ParseToJsonAttr(json_object);
     EXPECT_EQ(fe::ILLEGAL_JSON, ret);
 }
+TEST_F(fusion_rule_manager_uttest, ParseToJsonAttr_fail_07)
+{
+    nlohmann::json json_object = { 1, 2, 3, 4, 5 };
+    auto attr_assign = std::make_shared<AttrAssignmentExpression>();
+    vector<string> value;
+    FusionRuleAttrValuePtr attr_value = make_shared<FusionRuleAttrValue>();
+    Status ret = attr_assign->GetStrAndConvert(json_object, value, attr_value);
+    EXPECT_EQ(fe::ILLEGAL_JSON, ret);
+}
 TEST_F(fusion_rule_manager_uttest, ParseToJsonEdge_succ_01)
 {
     nlohmann::json json_object = {{"src", "input1"}, {"dst", "node1"}};

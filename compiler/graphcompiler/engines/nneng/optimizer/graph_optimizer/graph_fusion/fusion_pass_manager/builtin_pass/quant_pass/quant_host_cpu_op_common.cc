@@ -129,7 +129,7 @@ Status PadShapeTo4Dim(const ge::Format &filter_format, const std::vector<int64_t
   }
 
   if (!filter_dims4_d.empty() && filter_dims4_d.size() >= LAST_AXIS_INDEX) {
-    FE_LOGD("Quant bias optimize, weight shape is %s:[%ld %ld %ld %ld].",
+    FE_LOGD("Quant bias optimize, filter_format is %s, weight shape is [%ld %ld %ld %ld].",
             ge::TypeUtils::FormatToSerialString(filter_format).c_str(), filter_dims4_d[NCHW_DIM_N],
             filter_dims4_d[NCHW_DIM_C], filter_dims4_d[NCHW_DIM_H], filter_dims4_d[NCHW_DIM_W]);
   }

@@ -269,4 +269,20 @@ TEST_F(UTEST_stridedwrite_optimize, stridedwrite_optimize_03) {
   (void)ge::AttrUtils::GetBool(concat_node->GetOpDesc(), ATTR_NAME_NOTASK, attr_notask);
   EXPECT_EQ(attr_notask, false);
 }
+
+TEST_F(UTEST_stridedwrite_optimize, stridedwrite_optimize_04) {
+  ge::ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test");
+  InitGraph3(graph);
+  StridedWriteOptimizer stridedWriteOptimizer;
+  auto concat_node = graph->FindNode("concat");
+  ge::OpDescPtr op_desc = concat_node->GetOpDesc();
+  size_t idx = 0;
+  std::vector<int64_t> concat_out_shape = {2, 16, 14, 14};
+  bool is_last_input = false;
+  int32_t concat_dim = 0;
+  int64_t phony_concat_offset = 0;
+  bool set_offset = false;
+  stridedWriteOptimizer.FeedToOpStructInfo(op_desc, idx, concat_out_shape, is_last_input, concat_dim,
+                                           phony_concat_offset, set_offset);
+}
 }

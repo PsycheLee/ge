@@ -177,7 +177,7 @@ bool ConcatTileFusionPass::IsValidTileNode(const ge::NodePtr &tile_node, std::ve
   }
   auto input_shape = tile_node->GetOpDesc()->MutableInputDesc(0)->GetShape().GetDims();
   if (!CheckTileBroadcastDimsAndInputShape(input_shape, tile_broadcast_dims)) {
-    FE_LOGW("Tile input shape or multiple is invald");
+    FE_LOGW("Tile input shape or multiple is invalid");
     return false;
   }
   return true;
@@ -322,7 +322,7 @@ Status ConcatTileFusionPass::RemoveConcatEdges(const ge::NodePtr &concat_node, v
     auto peer_in_anchors = input_nodes[i]->GetOutDataAnchor(0)->GetPeerInDataAnchors();
     // can't support tile multi output
     if (peer_in_anchors.size() > 1) {
-      FE_LOGW("ConcatTileFusionPass can't support tile mulite output");
+      FE_LOGW("ConcatTileFusionPass can't support tile multi output");
       return FAILED;
     }
     int32_t indx = peer_in_anchors.at(0)->GetIdx();

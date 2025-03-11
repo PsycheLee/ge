@@ -478,7 +478,7 @@ Status TransNodeInsertion::InsertCastGeneralCase(const TransInfoPtr trans_info_p
                                                  const uint32_t end_strategy_vector_index,
                                                  std::vector<std::vector<uint32_t>> &strategy_vector_combination) {
   if (strategy_vector_combination.empty()) {
-    FE_LOGW("Combination of strayegy is empty.");
+    FE_LOGW("Combination of strategy is empty.");
     return FAILED;
   }
 
@@ -504,7 +504,7 @@ Status TransNodeInsertion::CombineAllStrategy(TransInfoPtr trans_info_ptr, uint6
                                               std::vector<std::vector<uint32_t>> &strategy_vector_combination) {
   (void) global_strategy_id;
   if (strategy_vector_combination.empty()) {
-    FE_LOGW("Combination of strayegy is empty.");
+    FE_LOGW("Combination of strategy is empty.");
     return FAILED;
   }
 

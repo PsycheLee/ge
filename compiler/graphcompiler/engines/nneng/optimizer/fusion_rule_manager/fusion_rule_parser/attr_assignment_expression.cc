@@ -376,7 +376,7 @@ Status AttrAssignmentExpression::GetStrAndConvert(const nlohmann::json &json_obj
   try {
     value = json_object.get<vector<string>>();
   } catch (const nlohmann::json::exception &e) {
-    REPORT_FE_ERROR("[GraphOpt][FusionRuleInit][GetStrConvt] Get list string from json faild:%s", e.what());
+    REPORT_FE_ERROR("[GraphOpt][FusionRuleInit][GetStrConvt] Get list string from json failed:%s", e.what());
     return ILLEGAL_JSON;
   }
   attr_value->SetAttrValue(value);

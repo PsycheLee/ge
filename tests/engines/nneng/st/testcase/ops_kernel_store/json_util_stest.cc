@@ -17,6 +17,7 @@
 #define private public
 #define protected public
 #include "common/fe_utils.h"
+#include "common/fe_type_utils.h"
 #include "common/fe_log.h"
 using namespace std;
 using namespace testing;
@@ -45,6 +46,22 @@ TEST_F(STEST_JSON_UTIL, real_path_fail)
 {
     std::string filename = "tbe_custom_opinfo.json";
     string ret = RealPath(filename);
+    EXPECT_EQ(0, ret.size());
+}
+
+TEST_F(STEST_JSON_UTIL, real_path_fail_1)
+{
+    const size_t large_size = PATH_MAX + 100;
+    std::string large_string(large_size, 'a');
+    string ret = RealPath(large_string);
+    EXPECT_EQ(0, ret.size());
+}
+
+TEST_F(STEST_JSON_UTIL, real_path_fail_2)
+{
+    const size_t large_size = PATH_MAX + 100;
+    std::string large_string(large_size, 'b');
+    string ret = GetRealPath(large_string);
     EXPECT_EQ(0, ret.size());
 }
 

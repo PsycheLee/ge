@@ -402,7 +402,7 @@ int64_t PlatformUtils::ParseCubeVecState(PlatFormInfos &platform_infos) {
       }
     }
   }
-  FE_LOGI("Cube vector stats is [%ld].", static_cast<int64_t>(cube_vec_state));
+  FE_LOGI("Cube vector state is [%ld].", static_cast<int64_t>(cube_vec_state));
   return static_cast<int64_t>(cube_vec_state);
 }
 

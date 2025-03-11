@@ -91,7 +91,7 @@ void FormatDtypeSetter::JudgeFirstLayerConv(const ge::NodePtr& node, const ge::O
                           node->GetAllInDataAnchors().size() >= kConvMinInputSize &&
                           enable_small_channel);
   if (!first_lay_conv2d) {
-    FE_LOGD("This op %s is not FirstLayerConvis", op_desc->GetName().c_str());
+    FE_LOGD("This op %s is not first layer conv2d.", op_desc->GetName().c_str());
     return;
   }
   JudgeFirstLayerConvForInfer(node, op_desc);

@@ -578,7 +578,7 @@ Status FFTSPlusGraphOptimizer::TransSingleSubGraph(ge::ComputeGraph &graph, std:
   }
 
   if (CreateFunctionOpSubGraph(function_node, node_vec, el, graph_comm_ptr) != SUCCESS) {
-    REPORT_FFTS_ERROR("CreateFunctionOpSubGraph for functionn node %s failed!", function_node->GetName().c_str());
+    REPORT_FFTS_ERROR("CreateFunctionOpSubGraph for function node %s failed!", function_node->GetName().c_str());
     return FAILED;
   }
   part_node = function_node;

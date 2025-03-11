@@ -1136,7 +1136,7 @@ Status ManualTheadTaskBuilder::SetLabelGoto(ge::ComputeGraphPtr &cur_graph,
   }
   PrintNode(dst_label_node);
   if (!op_desc->SetExtAttr(ATTR_NAME_LABEL_JUMP_NODE, dst_label_node)) {
-    FFTS_LOGD("cant't set attr _label_start_node to dst_label_node.");
+    FFTS_LOGD("can't set attr _label_start_node to dst_label_node.");
     return FAILED;
   }
   PrintNodeAttrExtNode(node, ATTR_NAME_LABEL_JUMP_NODE);

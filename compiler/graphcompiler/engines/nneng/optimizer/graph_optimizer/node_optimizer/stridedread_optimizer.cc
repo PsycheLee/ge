@@ -176,7 +176,7 @@ Status StridedReadOptimizer::FeedToOpStructInfo(ge::OpDescPtr& op_desc, int64_t 
   std::vector<int64_t> input_i(in_size, 0);
   split_inputs_shape[idx] = in_shape;
   int64_t input_offset_buff = -1;
-  FE_LOGD("Concat input_node[%s] output size is [%zu].", op_desc->GetName().c_str(), in_size);
+  FE_LOGD("Concat input_node[%s] offset size is [%zu].", op_desc->GetName().c_str(), in_size);
 
   CalSliceOffset(in_shape, tensor_desc->GetDataType(), input_offset_buff, split_dim);
   if (input_offset_buff == -1) {

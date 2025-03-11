@@ -612,7 +612,7 @@ Status TbeSgtJsonFileParse::ParseGlobleWorkspaceStatus() {
     (void)ge::AttrUtils::SetStr(op_desc_, kGlobalWorkspaceRef, kKeyGlobalWorkspace);
     (void)ge::AttrUtils::SetInt(op_desc_, kGlobalworkspaceType, global_work_space.type);
     (void)ge::AttrUtils::SetInt(op_desc_, kGlobalworkspaceSize, global_work_space.size);
-    FE_LOGD("[SubGraphOpt][Compile][ParseGlobalWorkspaceStatus] Set attr globalsorkspace_type[%ld], "
+    FE_LOGD("[SubGraphOpt][Compile][ParseGlobalWorkspaceStatus] Set attr globalworkspace_type[%ld], "
             "globalworkspace_size[%ld] for op[%s].", global_work_space.type, global_work_space.size,
             op_desc_->GetName().c_str());
   }

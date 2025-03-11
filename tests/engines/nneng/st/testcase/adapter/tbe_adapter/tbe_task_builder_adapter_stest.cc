@@ -917,3 +917,15 @@ TEST_F(STEST_TbeTaskBuilderAdapter, AppendGlobalData) {
   tbe_task_builder_adapter->AppendGlobalData(device_addrs);
   EXPECT_EQ(device_addrs.size(), 1);
 }
+
+TEST_F(STEST_TbeTaskBuilderAdapter, MemCpyForL2IdAndL2Addr_0) {
+  NodePtr node_ptr = CreateNodeWithInputNode(VARIABLE);
+  auto tbe_task_builder_adapter =
+      shared_ptr<TbeTaskBuilderAdapter>(new (nothrow) TbeTaskBuilderAdapter(*node_ptr, context_));
+
+  uint64_t cur_ptr = 0;
+  uint32_t l2_args_size = 9;
+  int64_t data_in_l2_id;
+  uint64_t data_in_l2_addr;
+  tbe_task_builder_adapter->MemCpyForL2IdAndL2Addr(cur_ptr, l2_args_size, data_in_l2_id, data_in_l2_addr);
+}

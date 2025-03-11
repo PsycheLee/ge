@@ -331,7 +331,7 @@ bool ConcatCOptimizeFusionPass::CheckConcatDimAlignment(const ge::OpDescPtr &op_
     return false;
   }
   if ((align_shape_info.src_shape[concat_dim_] % aligned_shape[concat_dim_]) != 0) {
-    FE_LOGD("Node[%s]: concat dim can not meed the alignment %lld.", op_desc->GetName().c_str(),
+    FE_LOGD("Node[%s]: concat dim can not meet the alignment %lld.", op_desc->GetName().c_str(),
             aligned_shape[concat_dim_]);
     return false;
   }

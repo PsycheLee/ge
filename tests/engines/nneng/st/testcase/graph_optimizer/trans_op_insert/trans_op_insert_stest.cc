@@ -4155,3 +4155,22 @@ TEST_F(STEST_FE_TRANSOP_INSERT, trans_hwcn_to_c1hwc0)
   ASSERT_EQ(fe::SUCCESS, status);
   EXPECT_EQ(graph->GetAllNodesSize(), 4);
 }
+
+TEST_F(STEST_FE_TRANSOP_INSERT, merge_one_node_test_1)
+{
+  ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test_graph_input");
+  ComputeGraphPtr graph_check =  std::make_shared<ComputeGraph>("test_graph_check");
+  OpDescPtr src_op = std::make_shared<OpDesc>("A", "A");
+  GeTensorDesc src_tensor_desc(GeShape({100,200}), ge::FORMAT_HWCN, ge::DT_FLOAT16);
+  src_tensor_desc.SetOriginShape(GeShape({100,200}));
+  src_tensor_desc.SetOriginFormat(ge::FORMAT_HWCN);
+  src_op->AddInputDesc(src_tensor_desc);
+  src_op->AddOutputDesc(src_tensor_desc);
+  auto src_node = graph->AddNode(src_op);
+  ge::AttrUtils::SetInt(src_op, FE_IMPLY_TYPE, 6);
+
+  uint32_t current_in_anchor_index;
+  std::stack<uint32_t> in_anchor_index_stack;
+  TransNodeMerging trans_op_merger;
+  trans_op_merger.MergeOneNode(*(graph.get()), src_node, current_in_anchor_index, in_anchor_index_stack);
+}

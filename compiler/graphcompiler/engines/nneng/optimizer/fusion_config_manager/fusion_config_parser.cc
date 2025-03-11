@@ -424,7 +424,7 @@ Status FusionConfigParser::ParseFusionConfigFile() {
     }
   } catch (const std::exception &e) {
     REPORT_FE_ERROR(
-        "[GraphOpt][Init][ParseFusConfig] Fail to parse fusion config file[%s] or [%s] to Json.Error message is [%s]",
+        "[GraphOpt][Init][ParseFusConfig] Fail to parse fusion config file[%s] or [%s] to Json. Error message is [%s]",
         custom_fusion_config_json_file.c_str(), built_in_fusion_config_json_file.c_str(), e.what());
     return ILLEGAL_JSON;
   }
