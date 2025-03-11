@@ -462,6 +462,20 @@ TEST_F(STEST_TaskBuilder, case_all_success_03)
   EXPECT_EQ(task_builder_->GenerateKernelTask(*node, context_, task_defs), fe::SUCCESS);
 }
 
+TEST_F(STEST_TaskBuilder, case_all_success_cust_log)
+{
+  SetFunctionState(FuncParamType::FUSION_L2, false);
+  NodePtr node = CreateNode();
+  FillNodeParaType(node);
+  ge::AttrUtils::SetBool(node->GetOpDesc(), ATTR_NAME_LX_FUSION_PASS, true);
+  node->GetOpDesc()->SetWorkspaceBytes({1, 1});
+  node->GetOpDesc()->SetWorkspace({1, 1});
+  std::vector<int64_t> mem_type_list = {1, 0};
+  ge::AttrUtils::SetListInt(node->GetOpDesc(), ge::ATTR_NAME_AICPU_WORKSPACE_TYPE, mem_type_list);
+  std::vector<TaskDef> task_defs;
+  EXPECT_EQ(task_builder_->GenerateKernelTask(*node, context_, task_defs), fe::SUCCESS);
+}
+
 TEST_F(STEST_TaskBuilder, case_all_success_04)
 {
   SetFunctionState(FuncParamType::FUSION_L2, false);

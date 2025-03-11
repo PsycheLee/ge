@@ -16,11 +16,13 @@
 #include "common/math_util.h"
 #include "common/fe_inner_attr_define.h"
 #include "common/fe_graph_common.h"
+#include "common/op_info_common.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/op_desc.h"
 #include "graph/utils/anchor_utils.h"
 #include "graph/utils/op_desc_utils.h"
 #include "graph/utils/tensor_utils.h"
+#include "framework/common/types.h"
 
 namespace fe {
 // max value of weight offset : 30 * 1024 * 1024 * 1024L.
@@ -177,6 +179,24 @@ Status TaskBuilderAdapter::InitWorkspace() {
   }
 
   size_t workspace_num = workspace_sizes.size();
+  std::vector<uint32_t> aicpu_workspace_type;
+  ge::AttrUtils::GetListInt(op_desc_, ge::ATTR_NAME_AICPU_WORKSPACE_TYPE, aicpu_workspace_type);
+  if (IsCustomOp(*op_desc_) && workspace_num == aicpu_workspace_type.size()){
+    for (size_t i = 0; i < workspace_num; ++i) {
+      if (aicpu_workspace_type[i] == ge::AicpuWorkSpaceType::CUST_LOG) {
+        workspace_sizes.erase(workspace_sizes.begin() + i);
+        workspace_offsets.erase(workspace_offsets.begin() + i);
+        if (has_workspace_type_list) {
+          mem_type_list.erase(mem_type_list.begin() + i);
+        }
+        workspace_num = workspace_sizes.size();
+        FE_LOGI("Node[%s][%s] custom op tiling sink remove CUST_LOG workspace[%zu]", op_desc_->GetNamePtr(),
+                op_desc_->GetTypePtr(), i);
+        break;
+      }
+    }
+  }
+
   for (size_t i = 0; i < workspace_num; i++) {
     auto workspace_size = workspace_sizes[i];
     int64_t workspace_offset = 0;

@@ -467,6 +467,20 @@ TEST_F(UTEST_TaskBuilder, fill_taskdef_after_gentask_2)
   EXPECT_EQ(status, fe::SUCCESS);
 }
 
+TEST_F(UTEST_TaskBuilder, fill_taskdef_cust_log)
+{
+  SetFunctionState(FuncParamType::FUSION_L2, false);
+  NodePtr node = CreateNode();
+  FillNodeParaType(node);
+  ge::AttrUtils::SetBool(node->GetOpDesc(), ATTR_NAME_LX_FUSION_PASS, true);
+  node->GetOpDesc()->SetWorkspaceBytes({1, 1});
+  node->GetOpDesc()->SetWorkspace({1, 1});
+  std::vector<int64_t> mem_type_list = {1, 0};
+  ge::AttrUtils::SetListInt(node->GetOpDesc(), ge::ATTR_NAME_AICPU_WORKSPACE_TYPE, mem_type_list);
+  std::vector<domi::TaskDef> task_defs;
+  EXPECT_EQ(task_builder_->GenerateKernelTask(*node, context_, task_defs), fe::SUCCESS);
+}
+
 TEST_F(UTEST_TaskBuilder, mix_static_node_generate_task_1)
 {
   PlatformInfoManager::Instance().opti_compilation_infos_.SetSocVersion("Ascend310P3");

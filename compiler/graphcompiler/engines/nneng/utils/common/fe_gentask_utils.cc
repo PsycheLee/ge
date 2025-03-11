@@ -314,10 +314,6 @@ Status PreProcessTasks(const gert::ExeResGenerationContext* context, std::vector
 } // namespace
 
 bool CheckTilingSink(const ge::Node &node) {
-  // force close
-  FE_LOGI("Node[%s, %s] force skip fe tiling sink", node.GetNamePtr(), node.GetTypePtr());
-  return false;
-
   gert::ExecuteMode exe_mode;
   auto ret = GetExecuteMode(node, exe_mode);
   if (ret != SUCCESS || exe_mode != gert::ExecuteMode::kStaticOffloadExecute) {
@@ -367,20 +363,20 @@ Status GenerateTaskForSinkOp(const gert::ExeResGenerationContext* context, const
   tasks.insert(tasks.begin() + i + 1, record_task);
   tasks.insert(tasks.begin() + i + 1, refresh_task);
 
-  fe::PlatFormInfos platform_info;
-  FE_CHECK((fe::PlatformInfoManager::Instance().InitializePlatformInfo() != 0U),
-           FE_LOGE("Node[%s, %s]InitializePlatformInfo fail", op_name, op_type),
-           return FAILED);
-  FE_CHECK((fe::PlatformInfoManager::Instance().GetPlatformInstanceByDevice(0, platform_info) != 0U),
-          FE_LOGE("Node[%s, %s]GetPlatformInstanceByDevice fail", op_name, op_type),
-          return FAILED);
+  PlatFormInfos platform_infos;
+  OptionalInfos optional_infos;
+  if (PlatformInfoManager::Instance().GetPlatformInfoWithOutSocVersion(platform_infos, optional_infos) != SUCCESS) {
+    FE_LOGE("Fail to get platform info without soc version.");
+    return FAILED;
+  }
 
   std::string nop_num_str;
-  platform_info.GetPlatformResWithLock("SocInfo", "prefetch_num", nop_num_str);
+  platform_infos.GetPlatformResWithLock("SoCInfo", "prefetch_num", nop_num_str);
   uint32_t nop_num = atoi(nop_num_str.c_str());
   // 910b应该为8，310p应该为5
-  FE_LOGD("Node[%s, %s]End to generate task for tiling sink, prefetch_num=%u", op_name, op_type, nop_num_str);
+  FE_LOGD("Node[%s, %s]End to generate task for tiling sink, prefetch_num=%u", op_name, op_type, nop_num);
 
+  // 硬件预取指令与notify有时间差，根据GE经验插入空task
   for(uint32_t j = 0; j < nop_num; ++j) {
     tasks.insert(tasks.begin() + i, nop_task);
   }
