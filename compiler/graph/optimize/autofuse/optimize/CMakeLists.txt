@@ -8,7 +8,7 @@ target_include_directories(optimize PUBLIC
         ${CMAKE_CURRENT_SOURCE_DIR}
 )
 
-target_compile_options(optimize PRIVATE -fPIC -Wall -Wextra -Wpedantic -O2)
+target_compile_options(optimize PRIVATE -fPIC -Werror -fno-common -Wextra -Wfloat-equal -O2)
 
 if (ENABLE_OPEN_SRC)
         target_link_libraries(optimize PUBLIC

@@ -18,6 +18,7 @@
 #include "ascgen_log.h"
 #include "ascir_ops_utils.h"
 #include "ascgraph_info_complete.h"
+#include "schedule_utils.h"
 
 namespace optimize::autoschedule {
 namespace {
@@ -230,7 +231,7 @@ int32_t TilingGroup::GenTilingGroup(const ascir::ImplGraph &impl_graph, AxisGrou
   std::vector<std::pair<std::string, AxisGroup>> node_name_to_tiling_group;
   std::set<ge::AxisId> n_group_set;
   for (const auto &node : impl_graph.GetAllNodes()) {
-    if (IsGmNode(*node)) {
+    if (ScheduleUtils::IsBuffer(node)) {
       continue;
     }
     AxisGroup single_node_axes_group;

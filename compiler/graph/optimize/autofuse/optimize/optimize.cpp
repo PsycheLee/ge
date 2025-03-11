@@ -30,6 +30,7 @@
 #include "task_generator/schedule_task_generator.h"
 #include "buf_que_allocator.h"
 #include "ascgraph_info_complete.h"
+#include "schedule_utils.h"
 
 using namespace ascir;
 using namespace optimize;
@@ -38,10 +39,6 @@ using namespace ge::ops;
 
 namespace {
 const char *const kAttrAscGraph = "ascgraph";
-
-bool IsNodeNeedAxis(const ge::AscNode &node) {
-  return node.attr.api.compute_type != ge::ComputeType::kComputeInvalid;
-}
 
 int32_t RemoveWorkspace(ascir::ImplGraph &owner_graph) {
   for (auto node : owner_graph.GetAllNodes()) {
@@ -133,7 +130,7 @@ int32_t BroadcastConstToStore(ascir::ImplGraph &owner_graph) {
 int32_t ScalarTo1DTensor(ascir::ImplGraph &owner_graph) {
   bool need_trans{false};
   for (auto node : owner_graph.GetAllNodes()) {
-    if (IsNodeNeedAxis(*node) && node->attr.sched.axis.empty()) {
+    if (!ScheduleUtils::IsBuffer(node) && node->attr.sched.axis.empty()) {
       need_trans = true;
       break;
     }
@@ -144,7 +141,7 @@ int32_t ScalarTo1DTensor(ascir::ImplGraph &owner_graph) {
 
   auto const_axis = owner_graph.CreateAxis("axis_1d", ge::ops::One);
   for (auto node : owner_graph.GetAllNodes()) {
-    if (IsNodeNeedAxis(*node) && node->attr.sched.axis.empty()) {
+    if (!ScheduleUtils::IsBuffer(node) && node->attr.sched.axis.empty()) {
       node->attr.sched.axis = {const_axis.id};
       for (auto output_attr : node->outputs()) {
         if (output_attr->attr.axis.empty()) {
@@ -249,7 +246,7 @@ int32_t Optimizer::SelectLoopAxis(const ascir::HintGraph &graph, std::vector<asc
 }
 
 int32_t Optimizer::BufQueAlloc(const ascir::HintGraph &graph, ascir::ImplGraph &impl_graph) {
-  (void) graph;
+  (void)graph;
   ScheduleResult schedule_result;
   schedule_result.schedule_groups.resize(1UL);
   schedule_result.schedule_groups[0].impl_graphs.emplace_back(impl_graph);

@@ -17,6 +17,7 @@
 #include "ascir_ops_utils.h"
 #include "ascir_utils.h"
 #include "autoschedule/tiling_group.h"
+#include "schedule_utils.h"
 
 using namespace std;
 using namespace ascir;
@@ -36,6 +37,7 @@ static void Construct_LoadAbsStore(ge::AscGraph& graph) {
     ge::ascir_op::Data x("x", graph);
     x.attr.sched.axis = {z0.id, z1.id, z2.id};
     x.attr.api.compute_type = ComputeType::kComputeInvalid;
+    x.attr.api.type = ge::ApiType::kAPITypeBuffer;
     x.y.dtype = ge::DT_FLOAT16;
     *x.y.axis = {z0.id, z1.id, z2.id};
     *x.y.repeats = {s0, s1, s2};
@@ -75,6 +77,7 @@ static void Construct_LoadAbsStore(ge::AscGraph& graph) {
     y.x = store.y;
     y.attr.sched.axis = {z0.id, z1.id, z2.id};
     y.attr.api.compute_type = ComputeType::kComputeInvalid;
+    y.attr.api.type = ge::ApiType::kAPITypeBuffer;
     y.y.dtype = ge::DT_FLOAT16;
     *y.y.axis = {z0.id, z1.id, z2.id};
     *y.y.repeats = {s0, s1, s2};
@@ -89,6 +92,7 @@ static void Construct_ElementwiseAbs(ge::AscGraph& graph) {
     ge::ascir_op::Data x("x", graph);
     x.attr.sched.axis = {z0.id};
     x.attr.api.compute_type = ComputeType::kComputeInvalid;
+    x.attr.api.type = ge::ApiType::kAPITypeBuffer;
     x.y.dtype = ge::DT_FLOAT16;
     *x.y.axis = {z0.id};
     *x.y.repeats = {s0};
@@ -128,6 +132,7 @@ static void Construct_ElementwiseAbs(ge::AscGraph& graph) {
     y.x = store.y;
     y.attr.sched.axis = {z0.id};
     y.attr.api.compute_type = ComputeType::kComputeInvalid;
+    y.attr.api.type = ge::ApiType::kAPITypeBuffer;
     y.y.dtype = ge::DT_FLOAT16;
     *y.y.axis = {z0.id};
     *y.y.repeats = {s0};
@@ -142,6 +147,7 @@ static void Construct_ElementwiseFusion(ge::AscGraph& graph) {
     ge::ascir_op::Data x("x", graph);
     x.attr.sched.axis = {z0.id};
     x.attr.api.compute_type = ComputeType::kComputeInvalid;
+    x.attr.api.type = ge::ApiType::kAPITypeBuffer;
     x.y.dtype = ge::DT_FLOAT16;
     *x.y.axis = {z0.id};
     *x.y.repeats = {s0};
@@ -191,6 +197,7 @@ static void Construct_ElementwiseFusion(ge::AscGraph& graph) {
     y.x = store.y;
     y.attr.sched.axis = {z0.id};
     y.attr.api.compute_type = ComputeType::kComputeInvalid;
+    y.attr.api.type = ge::ApiType::kAPITypeBuffer;
     y.y.dtype = ge::DT_FLOAT16;
     *y.y.axis = {z0.id};
     *y.y.repeats = {s0};
@@ -329,7 +336,7 @@ TEST(AutoSchedulerUT, Autoschedule_scheduler_elementwise_3axis)
     vectorized_strides[0] = ge::sym::Align(graph.FindAxis(vectorize_axis[1])->size, 32 / size);
 
     for (auto n : except_graph.GetAllNodes()) {
-      if (n->attr.api.compute_type == ComputeType::kComputeInvalid) {
+      if (n->attr.api.type == ge::ApiType::kAPITypeBuffer) {
         continue;
       }
       except_graph.ApplySplit(n, z_ub_out->id, z_ub_in->id);
@@ -380,7 +387,7 @@ TEST(AutoSchedulerUT, Autoschedule_scheduler_elementwise_1axis)
     vector<ge::Expression> vectorized_strides{One};
 
     for (auto n : except_graph.GetAllNodes()) {
-      if (n->attr.api.compute_type == ComputeType::kComputeInvalid) {
+      if (optimize::ScheduleUtils::IsBuffer(n)) {
         continue;
       }
       except_graph.ApplySplit(n, z_ub_out->id, z_ub_in->id);
@@ -423,7 +430,7 @@ TEST(AutoSchedulerUT, Autoschedule_autoschedule_elementwise_1axis)
     vector<ge::Expression> vectorized_strides{One};
 
     for (auto n : except_graph.GetAllNodes()) {
-      if (n->attr.api.compute_type == ComputeType::kComputeInvalid) {
+      if (optimize::ScheduleUtils::IsBuffer(n)) {
         continue;
       }
       except_graph.ApplySplit(n, z_ub_out->id, z_ub_in->id);
@@ -466,7 +473,7 @@ TEST(AutoSchedulerUT, Autoschedule_autoschedule_elementwise_fusion)
     vector<ge::Expression> vectorized_strides{One};
 
     for (auto n : except_graph.GetAllNodes()) {
-      if (n->attr.api.compute_type == ComputeType::kComputeInvalid) {
+      if (optimize::ScheduleUtils::IsBuffer(n)) {
         continue;
       }
       except_graph.ApplySplit(n, z_ub_out->id, z_ub_in->id);
@@ -485,6 +492,7 @@ TEST(AutoSchedulerUT, Autoschedule_number_of_node)
     ge::AscGraph graph("LoadAbsStore");
     ge::ascir_op::Data x("x", graph);
     x.attr.api.compute_type = ComputeType::kComputeInvalid;
+    x.attr.api.type = ge::ApiType::kAPITypeBuffer;
 
     ge::ascir_op::Load load("load");
     load.x = x.y;
@@ -509,6 +517,7 @@ TEST(AutoSchedulerUT, Autoschedule_number_of_node)
     ge::ascir_op::Output y("y");
     y.x = store.y;
     y.attr.api.compute_type = ComputeType::kComputeInvalid;
+    y.attr.api.type = ge::ApiType::kAPITypeBuffer;
 
     AxisGroup axes_group;
     TilingCase tiling_case;
@@ -530,6 +539,7 @@ TEST(AutoSchedulerUT, Autoschedule_number_of_node_no_reuse_input)
     ge::AscGraph graph("LoadAbsStore");
     ge::ascir_op::Data x("x", graph);
     x.attr.api.compute_type = ComputeType::kComputeInvalid;
+    x.attr.api.type = ge::ApiType::kAPITypeBuffer;
 
     ge::ascir_op::Load load("load");
     load.x = x.y;
@@ -550,6 +560,7 @@ TEST(AutoSchedulerUT, Autoschedule_number_of_node_no_reuse_input)
     ge::ascir_op::Output y("y");
     y.x = store.y;
     y.attr.api.compute_type = ComputeType::kComputeInvalid;
+    y.attr.api.type = ge::ApiType::kAPITypeBuffer;
 
     AxisGroup axes_group;
     TilingCase tiling_case;
@@ -587,18 +598,21 @@ TEST(AutoSchedulerUT, ConcatGraph_scheduler) {
   data_i.y.dtype = ge::DT_FLOAT16;
   *data_i.y.axis = {z0.id, z1.id, zo.id, z2.id};
   data_i.attr.api.compute_type = ComputeType::kComputeInvalid;
+  data_i.attr.api.type = ge::ApiType::kAPITypeBuffer;
 
   ge::ascir_op::Data data_j("data_j", graph);
   data_j.attr.sched.axis = {z0.id, z1.id, zo.id, z2.id};
   data_j.y.dtype = ge::DT_FLOAT16;
   *data_j.y.axis = {z0.id, z1.id, zo.id, z2.id};
   data_j.attr.api.compute_type = ComputeType::kComputeInvalid;
+  data_j.attr.api.type = ge::ApiType::kAPITypeBuffer;
 
   ge::ascir_op::Data data_k("data_k", graph);
   data_k.attr.sched.axis = {z0.id, z1.id, zo.id, z2.id};
   data_k.y.dtype = ge::DT_FLOAT16;
   *data_k.y.axis = {z0.id, z1.id, zo.id, z2.id};
   data_k.attr.api.compute_type = ComputeType::kComputeInvalid;
+  data_k.attr.api.type = ge::ApiType::kAPITypeBuffer;
 
   ge::ascir_op::Load load_i("load_i");
   load_i.x = data_i.y;
@@ -650,6 +664,7 @@ TEST(AutoSchedulerUT, ConcatGraph_scheduler) {
   y.y.dtype = ge::DT_FLOAT16;
   *y.y.axis = {z0.id, z1.id, zo.id, z2.id};
   y.attr.api.compute_type = ComputeType::kComputeInvalid;
+  y.attr.api.type = ge::ApiType::kAPITypeBuffer;
 
   std::string res = utils::DebugStr(graph);
   ASSERT_NE(res, "");
@@ -673,6 +688,7 @@ TEST(AutoSchedulerUT, align_vectorized_strides) {
   ge::ascir_op::Data x("x", graph);
   x.attr.sched.axis = {z0.id, z1.id, z2.id};
   x.attr.api.compute_type = ComputeType::kComputeInvalid;
+  x.attr.api.type = ge::ApiType::kAPITypeBuffer;
   x.y.dtype = ge::DT_FLOAT16;
   *x.y.axis = {z0.id, z1.id, z2.id};
   *x.y.repeats = {s0, s1, s2};
@@ -712,13 +728,14 @@ TEST(AutoSchedulerUT, align_vectorized_strides) {
   y.x = store.y;
   y.attr.sched.axis = {z0.id, z1.id, z2.id};
   y.attr.api.compute_type = ComputeType::kComputeInvalid;
+  y.attr.api.type = ge::ApiType::kAPITypeBuffer;
   y.y.dtype = ge::DT_FLOAT16;
   *y.y.axis = {z0.id, z1.id, z2.id};
   *y.y.repeats = {s0, s1, s2};
   *y.y.strides = {s1, One, Zero};
 
   for (auto n : graph.GetAllNodes()) {
-    if (n->attr.api.compute_type == ComputeType::kComputeInvalid) {
+    if (optimize::ScheduleUtils::IsBuffer(n)) {
       continue;
     }
     n->outputs[0].attr.vectorized_axis = {z0.id, z1.id, z2.id};
@@ -758,6 +775,7 @@ TEST(AutoSchedulerUT, merge_axis_x_y) {
   ge::ascir_op::Data data("data", graph);
   data.y.dtype = ge::DT_FLOAT16;
   data.attr.api.compute_type = ComputeType::kComputeInvalid;
+  data.attr.api.type = ge::ApiType::kAPITypeBuffer;
 
   ge::ascir_op::Load load("load_i");
   load.x = data.y;
@@ -810,6 +828,7 @@ TEST(AutoSchedulerUT, merge_axis_load_broadcast) {
   ge::ascir_op::Data data("data", graph);
   data.y.dtype = ge::DT_FLOAT16;
   data.attr.api.compute_type = ComputeType::kComputeInvalid;
+  data.attr.api.type = ge::ApiType::kAPITypeBuffer;
 
   ge::ascir_op::Load load("load_i");
   load.x = data.y;
@@ -865,6 +884,7 @@ TEST(AutoSchedulerUT, reorder_vectorized_axes_ok) {
   ge::ascir_op::Data data("data", graph);
   data.y.dtype = ge::DT_FLOAT16;
   data.attr.api.compute_type = ComputeType::kComputeInvalid;
+  data.attr.api.type = ge::ApiType::kAPITypeBuffer;
 
   ge::ascir_op::Load load("load_i");
   load.x = data.y;

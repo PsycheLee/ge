@@ -38,6 +38,7 @@ void Construct_Softmax(ge::AscGraph &graph) {
   Data arg4_1("arg4_1", graph);
 //   graph.AddNode(arg4_1);
   arg4_1.attr.api.compute_type = ComputeType::kComputeInvalid;
+  arg4_1.attr.api.type = ge::ApiType::kAPITypeBuffer;
   arg4_1.y.dtype = ge::DT_FLOAT16;
 
   Load b0_load("b0_load");
@@ -115,6 +116,7 @@ void Construct_Softmax(ge::AscGraph &graph) {
 
   buf1.x = b1_store.y;
   buf1.attr.api.compute_type = ComputeType::kComputeInvalid;
+  buf1.attr.api.type = ge::ApiType::kAPITypeBuffer;
   buf1.y.dtype = ge::DT_FLOAT16;
 
   Load b2_load("b2_load");
@@ -182,6 +184,7 @@ void Construct_Softmax(ge::AscGraph &graph) {
 
   buf3.x = b3_store.y;
   buf3.attr.api.compute_type = ComputeType::kComputeInvalid;
+  buf3.attr.api.type = ge::ApiType::kAPITypeBuffer;
   buf3.y.dtype = ge::DT_FLOAT16;
 }
 

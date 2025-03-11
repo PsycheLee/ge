@@ -99,7 +99,7 @@ int32_t BufQueAllocator::DoAllocate(ascir::ImplGraph &impl_graph) const {
       continue;
     }
 
-    if (IsOps<Constant>(node) || IsOps<IndexExpr>(node)) {
+    if (IsOps<Scalar>(node) || IsOps<IndexExpr>(node)) {
       node->outputs[0].attr.mem.tensor_id = tensor_id++;
       continue;
     }

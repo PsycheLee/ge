@@ -26,6 +26,7 @@
 #include "ascgen_log.h"
 #include "ascir.h"
 #include "ascir_utils.h"
+#include "schedule_utils.h"
 #include "graph/ascend_ir/utils/asc_tensor_utils.h"
 
 namespace optimize::autoschedule {
@@ -48,14 +49,6 @@ static void NormalizeAxisOrder(AxisGroup &axes_group_) {
     auto it = std::lower_bound(temp.begin(), temp.end(), num);
     num = std::distance(temp.begin(), it);
   }
-}
-
-template <typename Iterator>
-static std::size_t CalcHash(std::size_t init_hash, Iterator begin, Iterator end) {
-  for (Iterator it = begin; it != end; ++it) {
-    init_hash ^= *it + 0x9e3779b9 + (init_hash << 6) + (init_hash << 2);
-  }
-  return init_hash;
 }
 
 void GetOuterAxes(const std::vector<ascir::AxisId> &axes_group, const ascir::AxisId &ub_tiling_id,
@@ -290,7 +283,7 @@ void Scheduler::HasAllMark(ascir::NodeView node, bool &has_mark_group_id) {
 }
 
 bool IsWriteNode(ascir::NodeView &node_view) {
-  if (ScheduleUtils::IsStore(node_view) || ScheduleUtils::IsGm(node_view)) {
+  if (ScheduleUtils::IsStore(node_view) || ScheduleUtils::IsBuffer(node_view)) {
     return false;
   }
   for (auto &output : node_view->outputs()) {
@@ -327,16 +320,16 @@ void Scheduler::AssignGroupId() {
 
   int32_t cur_id = 0;
   for (auto node : graph_.GetAllNodes()) {
-    if (ScheduleUtils::IsGm(node)) {
+    if (ScheduleUtils::IsBuffer(node)) {
       continue;
     }
     for (auto &output : node->outputs()) {
-      if (ScheduleUtils::IsStore(ScheduleUtils::GetComputeType(node))) {
+      if (ScheduleUtils::IsStore(node)) {
         continue;
       }
       tensor_attr_to_sch_attr_[&output->attr].depends = output->anchor.GetPeerInDataNodesSize();
       auto group = tensor_attr_to_sch_attr_[&output->attr].group_id;
-      if (ScheduleUtils::IsLoad(ScheduleUtils::GetComputeType(node))) {
+      if (ScheduleUtils::IsLoad(node)) {
         // vecin复用vecin > vec
         std::vector<std::list<int32_t> *> free_budget = {&(vecin_free[group]), &(vec_free[group])};
         output->attr.opt.reuse_id = SetReuseIdByPriority(free_budget, cur_id);
@@ -402,7 +395,7 @@ void Scheduler::NodeNumber() {
     } else if (ScheduleUtils::IsReduce(node)) {
       SetGroupId(node, kAfterReduceGid);
       UpdateDownGroupId(node, kAfterReduceGid, ge::ComputeType::kComputeBroadcast);
-    } else if (!ScheduleUtils::IsStore(node) && !ScheduleUtils::IsGm(node)) {
+    } else if (!ScheduleUtils::IsStore(node) && !ScheduleUtils::IsBuffer(node)) {
       SetGroupId(node, kDefaultGid);
     }
     // todo gather and scatter
@@ -459,7 +452,7 @@ int32_t Scheduler::ApplyTiling(const std::vector<ascir::AxisId> &new_sched_axes,
                                const std::vector<ascir::AxisId> &vectorized_axes,
                                const std::vector<size_t> &vectorized_axes_order) {
   for (auto node : graph_.GetAllNodes()) {
-    if (ScheduleUtils::IsGm(node)) {
+    if (ScheduleUtils::IsBuffer(node)) {
       continue;
     }
     std::vector<ascir::AxisId> node_new_sched_axes = new_sched_axes;
@@ -475,7 +468,7 @@ int32_t Scheduler::ApplyTiling(const std::vector<ascir::AxisId> &new_sched_axes,
 
 bool IsAxisContinuous(const ge::AscGraph &graph, const ascir::AxisId pre, const ascir::AxisId post) {
   for (auto node : graph.GetAllNodes()) {
-    if (ScheduleUtils::IsGm(node)) {
+    if (ScheduleUtils::IsBuffer(node)) {
       continue;
     }
     for (auto &out_tensor : node->outputs()) {
@@ -559,7 +552,7 @@ int32_t AutoSchedule::MergeContinuousAxis() {
   NormalizeAxisOrder(axes_group_);
   // Do merge
   for (auto node : graph_.GetAllNodes()) {
-    if (!ScheduleUtils::IsGm(node)) {
+    if (!ScheduleUtils::IsBuffer(node)) {
       for (const auto &axis : merged_axes) {
         graph_.ApplyMerge(node, axis->id);
       }
