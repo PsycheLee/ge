@@ -395,12 +395,15 @@ graphStatus LoweringManager::Lowering(const NodePtr &node) {
 
 ComputeGraphPtr LoweringManager::GetFusedOriginComputeGraph(const AutoFuseAttrs &attrs) {
   GE_ASSERT_NOTNULL(attrs.GetAscGraph());
-  GE_ASSERT(attrs.GetOriginOutputBuffers().size() == 1U, "Only support one output anchor");
   std::string name = attrs.GetAscGraph()->GetName() + "_origin";
   GELOGI("Cut origin compute graph %s for asc graph %s", name.c_str(), attrs.GetAscGraph()->GetName().c_str());
   ComputeGraphPtr graph = std::make_shared<ComputeGraph>(name);
   std::map<const OutDataAnchor *, OutDataAnchorPtr> origin_to_replaced;
+  std::set<const ge::Node *> origin_ge_node;
   for (auto &node : attrs.GetOriginNodes()) {
+    origin_ge_node.insert(node);
+  }
+  for (auto &node : origin_ge_node) {
     GE_ASSERT_NOTNULL(node);
     GELOGD("Copy node %s to graph %s", node->GetName().c_str(), name.c_str());
     for (uint32_t i = 0U; i < node->GetAllInDataAnchorsSize(); i++) {
@@ -436,13 +439,15 @@ ComputeGraphPtr LoweringManager::GetFusedOriginComputeGraph(const AutoFuseAttrs 
           copied->GetOutDataAnchor(static_cast<int32_t>(i));
     }
   }
-  auto target_buffer = attrs.GetOriginOutputBuffers()[0];
-  auto iter = origin_to_replaced.find(target_buffer);
-  GE_ASSERT(iter != origin_to_replaced.end());
-  auto desc = std::make_shared<OpDesc>(loop::BufferName(target_buffer), NETOUTPUT);
-  desc->AddInputDesc(GeTensorDesc());
-  const auto net_output = graph->AddNode(desc);
-  GE_ASSERT_GRAPH_SUCCESS(GraphUtils::AddEdge(iter->second, net_output->GetInDataAnchor(0)));
+  for (auto target_buffer : attrs.GetOriginOutputBuffers()) {
+    auto iter = origin_to_replaced.find(target_buffer);
+    GE_ASSERT(iter != origin_to_replaced.end());
+    auto desc = std::make_shared<OpDesc>(loop::BufferName(target_buffer), NETOUTPUT);
+    desc->AddInputDesc(GeTensorDesc());
+    const auto net_output = graph->AddNode(desc);
+    GE_ASSERT_GRAPH_SUCCESS(GraphUtils::AddEdge(iter->second, net_output->GetInDataAnchor(0)));
+  }
+  GE_DUMP(graph, "After reconstruct graph");
   return graph;
 }
 
