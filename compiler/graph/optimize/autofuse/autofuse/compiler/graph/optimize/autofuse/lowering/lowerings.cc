@@ -878,32 +878,45 @@ REGISTER_LOWERING(Cast) {
   return GRAPH_SUCCESS;
 }
 
-REGISTER_LOWERING(MatMul) {
+REGISTER_LOWERING(BatchMatMulV2) {
   const auto x_anchor = node->GetInDataAnchor(0);
   const auto y_anchor = node->GetInDataAnchor(1);
-  GE_ASSERT_NOTNULL(x_anchor);
-  GE_ASSERT_NOTNULL(y_anchor);
   std::vector<ge::Expression> x_dims;
-  GE_WARN_ASSERT_GRAPH_SUCCESS(loop::GetBufferShape(x_anchor->GetPeerOutAnchor(), x_dims));
-  GE_WARN_ASSERT(x_dims.size() == 2, "MatMul input x must be 2D");
+  GE_WARN_ASSERT_GRAPH_SUCCESS(loop::GetBufferShape(x_anchor, x_dims));
+  GE_WARN_ASSERT(x_dims.size() == 3, "BatchMatMulV2 input x must be 3D");
   std::vector<ge::Expression> y_dims;
-  GE_WARN_ASSERT_GRAPH_SUCCESS(loop::GetBufferShape(y_anchor->GetPeerOutAnchor(), y_dims));
-  GE_WARN_ASSERT(y_dims.size() == 2, "MatMul input y must be 2D");
-  const auto &m_size = x_dims[0];
-  const auto &k_size = y_dims[0];
-  const auto &n_size = y_dims[1];
-  int64_t m = 0U;
-  if (n_size != Symbol(1) || !k_size.GetConstValue(m) || m > AutoFuseConfig::LoweringConfig().max_k_for_vectorize_mm) {
-    loop::StoreExtern(node->GetOutDataAnchor(0));
-    return GRAPH_SUCCESS;
-  }
+  GE_WARN_ASSERT_GRAPH_SUCCESS(loop::GetBufferShape(y_anchor, y_dims));
+  GE_WARN_ASSERT(y_dims.size() == 3, "BatchMatMulV2 input y must be 3D");
+  GE_WARN_ASSERT(node->GetInDataNodesAndAnchors().size() == 2U, "Skip vectorize BatchMatMulV2 as has optional inputs");
+
+  bool transpose_a = false;
+  bool transpose_b = false;
+  (void)AttrUtils::GetBool(node->GetOpDesc(), "adj_x1", transpose_a);
+  (void)AttrUtils::GetBool(node->GetOpDesc(), "adj_x2", transpose_b);
+  GE_WARN_ASSERT(!transpose_a, "Skip vectorize BatchMatMulV2 as input x1 transposed");
+  int32_t offset = 0;
+  (void)AttrUtils::GetInt(node->GetOpDesc(), "offset_x", offset);
+  GE_WARN_ASSERT(offset == 0, "Skip vectorize BatchMatMulV2 as offset %d not 0", offset);
+  y_dims = transpose_b ? std::vector<ge::Expression>{y_dims[0], y_dims[2], y_dims[1]} : y_dims;
+  const auto &batch_size = x_dims[0];
+  const auto &m_size = x_dims[1];
+  const auto &k_size = y_dims[1];
+  const auto &n_size = y_dims[2];
+  GE_WARN_ASSERT(n_size == Symbol(1), "Skip vectorize BatchMatMulV2 as n %s is not 1", n_size.Str().get());
+  int64_t const_k = 0U;
+  GE_WARN_ASSERT(k_size.GetConstValue(const_k), "Skip vectorize BatchMatMulV2 as k %s not const", k_size.Str().get());
+  const int64_t max_k = AutoFuseConfig::LoweringConfig().max_k_for_vectorize_mm;
+  GE_WARN_ASSERT(const_k <= max_k, "Skip vectorize BatchMatMulV2 as k %ld > %ld", const_k, max_k);
+
+  // [BS, M, K] * [BS, K, 1] -> [BS, M, 1]
   auto x = loop::Load(x_anchor);
   auto y = loop::Load(y_anchor);
-  y = loop::Permute(y, {1, 0});                                   // [K, 1] -> [1, K]
-  y = loop::Broadcast(y, {Symbol(1), k_size}, {m_size, k_size});  // [1, K] -> [M, K]
-  const auto z = loop::Mul(x, y);                                 // [M, K] * [M, K] -> [M, K]
-  loop::StoreReduction(loop::ReduceType::kSum, node->GetOutDataAnchor(0), z, {m_size, k_size},
-                       {1});  // [M, K] -> [M, 1]
+  y = transpose_b ? y : loop::Permute(y, {0, 2, 1});  // [BS, K, 1] -> [BS, 1, K]
+  // [BS, 1, K] -> [BS, M, K]
+  y = loop::Broadcast(y, {batch_size, Symbol(1), k_size}, {batch_size, m_size, k_size});
+  const auto z = loop::Mul(x, y);  // [BS, M, K] * [BS, M, K] -> [BS, M, K]
+  loop::StoreReduction(loop::ReduceType::kSum, node->GetOutDataAnchor(0), z, {batch_size, m_size, k_size},
+                       {2});  // [BS, M, K] -> [BS, M, 1]
   return GRAPH_SUCCESS;
 }
 }  // namespace ge
