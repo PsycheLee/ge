@@ -50,6 +50,7 @@ Status CheckQuantAndConvBeforeConcat(ge::InDataAnchorPtr &quant_in_data_anchor_p
   } else if (sub_graph_structure.is_conv_and_dequant) {
     sub_graph_structure.fusion_type = FusionType::ConvAndDequant;
   } else {
+    FE_LOGD("Sub graph structure is not matched");
     return NOT_CHANGED;
   }
   return SUCCESS;
@@ -166,6 +167,7 @@ Status SplitConvConcatFusionPass::DoFusion(ge::ComputeGraph &graph, ge::NodePtr 
   FE_LOGD("Define SplitConvConcatFusionPass fusion begin");
   // 1. check the Concat
   if (!concat_optimize_checker.CheckWithQuant(concat)) {
+    FE_LOGD("Concat's condition does not match in SplitConvConcatFusionPass");
     return NOT_CHANGED;
   };
   vector<ge::NodePtr> vector_quant;
@@ -173,12 +175,15 @@ Status SplitConvConcatFusionPass::DoFusion(ge::ComputeGraph &graph, ge::NodePtr 
   ge::NodePtr split_node = nullptr;
   // 2. parse quant and dequant node after split node and before concat node
   if (PatternConcatSplit(concat, split_node, vector_quant, vector_dequant) != SUCCESS) {
+    FE_LOGD("Do not match the pattern in SplitConvConcatFusionPass");
     return NOT_CHANGED;
   }
   if (!IsSameQuant(vector_quant)) {
+    FE_LOGD("The quant node of concat input link is different");
     return NOT_CHANGED;
   }
   if (CheckOutputSingleRef(concat) != SUCCESS) {
+    FE_LOGD("The concat's output is not single ref");
     return NOT_CHANGED;
   }
   // 3. check the Split
@@ -191,6 +196,7 @@ Status SplitConvConcatFusionPass::DoFusion(ge::ComputeGraph &graph, ge::NodePtr 
                    (split_node->GetAllOutDataAnchors().size() != vector_quant.size() ||
                     vector_quant.size() != vector_dequant.size());
   if (condition) {
+    FE_LOGD("The number of quant is not eaqual to split node or dequant node");
     return NOT_CHANGED;
   }
 
@@ -375,6 +381,7 @@ Status SplitConvConcatFusionPass::FusionConcat(vector<ge::NodePtr> &vector_dequa
                                                ge::NodePtr &concat) {
   FE_CHECK_NOTNULL(concat->GetOutDataAnchor(0));
   if (concat->GetOutDataAnchor(0)->GetPeerInDataAnchors().size()==0) {
+    FE_LOGD("Concat's output node is null");
     return FAILED;
   }
   ge::NodePtr concat_next_node = concat->GetOutDataAnchor(0)->GetPeerInDataAnchors().at(0)->GetOwnerNode();
@@ -469,6 +476,7 @@ Status SplitConvConcatFusionPass::PatternConcatSplit(ge::NodePtr &concat, ge::No
     Status ret =
         CheckQuantAndConvBeforeConcat(quant_in_data_anchor_ptr, concat_prev_node, sub_graph_structure);
     if (ret != SUCCESS) {
+      FE_LOGD("Quant or conv2D located before the concat input link is not matching");
       return ret;
     }
     ret = ParseAndCheckSplitNode(quant_in_data_anchor_ptr, concat_prev_node, split, sub_graph_structure, split_name);
@@ -495,6 +503,7 @@ ge::InDataAnchorPtr SplitConvConcatFusionPass::PatternPrevConv2dWithQuant(ge::Ou
                                                                           ge::NodePtr &quant, ge::NodePtr &dequant) {
   ge::NodePtr ascend_dequant = out_anchor->GetOwnerNode();
   if (ascend_dequant == nullptr || ascend_dequant->GetType() != DEQUANT) {
+    FE_LOGD("Dequant is nullptr or type is not DEQUANT");
     return nullptr;
   }
 
@@ -521,6 +530,7 @@ ge::InDataAnchorPtr SplitConvConcatFusionPass::PatternPrevConv2dWithQuant(ge::Ou
   }
   ge::NodePtr ascend_quant = conv2d_peer_out_anchor->GetOwnerNode();
   if (ascend_quant == nullptr || ascend_quant->GetType() != QUANT) {
+    FE_LOGD("Quant is nullptr or type is not QUANT");
     return nullptr;
   }
   quant = ascend_quant;

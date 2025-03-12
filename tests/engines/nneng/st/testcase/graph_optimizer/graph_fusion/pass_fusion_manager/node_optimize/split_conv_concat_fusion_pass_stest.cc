@@ -131,7 +131,6 @@ protected:
     }
   }
 
-
   void InitConvReluGraph(ComputeGraphPtr &graph) {
     OpDescPtr data = std::make_shared<OpDesc>("relu0", RELU);
     OpDescPtr split = std::make_shared<OpDesc>("split", SPLITD);
@@ -318,7 +317,7 @@ protected:
     }
   }
 
-  void InitQuantGraph(ComputeGraphPtr &graph, bool with_quant) {
+  void InitQuantGraph(ComputeGraphPtr &graph, bool with_quant, bool is_same_quant) {
     OpDescPtr relu = std::make_shared<OpDesc>("relu1", RELU);
     OpDescPtr split = std::make_shared<OpDesc>("split", SPLITD);
     OpDescPtr conv1 = std::make_shared<OpDesc>("conv1", CONV2D);
@@ -336,6 +335,7 @@ protected:
     GeTensorDesc out_desc1(shape1, ge::FORMAT_NCHW, ge::DT_INT32);
     ge::GeShape shape2({1, 32, 14, 14});
     GeTensorDesc out_desc2(shape2, ge::FORMAT_NCHW, ge::DT_INT32);
+    GeTensorDesc out_desc6(shape2, ge::FORMAT_NCHW, ge::DT_INT16);
     ge::GeShape shape3({1, 64, 14, 14});
     GeTensorDesc out_desc5(shape3, ge::FORMAT_NCHW, ge::DT_INT32);
     out_desc5.SetOriginFormat(ge::FORMAT_NCHW);
@@ -343,7 +343,11 @@ protected:
     out_desc5.SetOriginShape(shape3);
     split->AddInputDesc(out_desc5);
     quant1->AddOutputDesc(out_desc1);
-    quant2->AddOutputDesc(out_desc2);
+    if (is_same_quant) {
+      quant2->AddOutputDesc(out_desc2);
+    } else {
+      quant2->AddOutputDesc(out_desc6);
+    }
     conv1->AddInputDesc(out_desc1);
     conv2->AddInputDesc(out_desc2);
     conv1->AddOutputDesc(out_desc1);
@@ -511,6 +515,223 @@ protected:
                             concat_node->GetInDataAnchor(1));
   }
 
+  void InitConcatWithoutDimCGraph(ComputeGraphPtr &graph) {
+    OpDescPtr data = std::make_shared<OpDesc>("split", RELU);
+    OpDescPtr split = std::make_shared<OpDesc>("split", SPLITD);
+    OpDescPtr conv1 = std::make_shared<OpDesc>("conv1", CONV2D);
+    OpDescPtr conv2 = std::make_shared<OpDesc>("conv2", CONV2D);
+    OpDescPtr concat = std::make_shared<OpDesc>("concat", CONCATD);
+    (void)ge::AttrUtils::SetInt(split, SPLIT_DIM, 1);
+    (void)ge::AttrUtils::SetInt(concat, CONCAT_DIM, 1);
+
+    // add descriptor
+    ge::GeShape shape1({1, 32, 14, 14});
+    ge::GeShape shape2({1, 32, 14, 14});
+    ge::GeShape shape3({1, 64, 14, 14});
+    GeTensorDesc out_desc1(shape1, ge::FORMAT_NCHW, ge::DT_FLOAT16);
+    out_desc1.SetOriginFormat(ge::FORMAT_NCHW);
+    out_desc1.SetOriginDataType(ge::DT_FLOAT16);
+    out_desc1.SetOriginShape(shape1);
+    GeTensorDesc out_desc2(shape2, ge::FORMAT_NCHW, ge::DT_FLOAT16);
+    out_desc2.SetOriginFormat(ge::FORMAT_NCHW);
+    out_desc2.SetOriginDataType(ge::DT_FLOAT16);
+    out_desc2.SetOriginShape(shape2);
+    GeTensorDesc out_desc3(shape3, ge::FORMAT_NCHW, ge::DT_FLOAT16);
+    out_desc3.SetOriginFormat(ge::FORMAT_NCHW);
+    out_desc3.SetOriginDataType(ge::DT_FLOAT16);
+    out_desc3.SetOriginShape(shape2);
+    GeTensorDesc out_desc4(shape2, ge::FORMAT_FRACTAL_Z, ge::DT_FLOAT16);
+    out_desc4.SetOriginFormat(ge::FORMAT_FRACTAL_Z);
+    out_desc4.SetOriginDataType(ge::DT_FLOAT16);
+    out_desc4.SetOriginShape(shape2);
+    data->AddInputDesc(out_desc3);
+    data->AddOutputDesc(out_desc3);
+    split->AddInputDesc(out_desc3);
+    split->AddOutputDesc(out_desc1);
+    split->AddOutputDesc(out_desc2);
+    conv1->AddInputDesc(out_desc1);
+    conv2->AddInputDesc(out_desc2);
+    conv1->AddOutputDesc(out_desc4);
+    conv2->AddOutputDesc(out_desc4);
+    concat->AddInputDesc(out_desc1);
+    concat->AddInputDesc(out_desc2);
+    concat->AddOutputDesc(out_desc3);
+    // create nodes
+    NodePtr data_node = graph->AddNode(data);
+    NodePtr split_node = graph->AddNode(split);
+    NodePtr conv1_node = graph->AddNode(conv1);
+    NodePtr conv2_node = graph->AddNode(conv2);
+    NodePtr concat_node = graph->AddNode(concat);
+
+    ge::GraphUtils::AddEdge(data_node->GetOutDataAnchor(0),
+                            split_node->GetInDataAnchor(0));
+    ge::GraphUtils::AddEdge(split_node->GetOutDataAnchor(0),
+                            conv1_node->GetInDataAnchor(0));
+    ge::GraphUtils::AddEdge(split_node->GetOutDataAnchor(1),
+                            conv2_node->GetInDataAnchor(0));
+
+    ge::GraphUtils::AddEdge(conv1_node->GetOutDataAnchor(0),
+                            concat_node->GetInDataAnchor(0));
+  }
+
+  void InitConcatInputWithTwoOutputGraph(ComputeGraphPtr &graph) {
+    OpDescPtr data = std::make_shared<OpDesc>("split", RELU);
+    OpDescPtr split = std::make_shared<OpDesc>("split", SPLITD);
+    OpDescPtr conv1 = std::make_shared<OpDesc>("conv1", CONV2D);
+    OpDescPtr concat = std::make_shared<OpDesc>("concat", CONCATD);
+    (void)ge::AttrUtils::SetInt(split, SPLIT_DIM, 1);
+    (void)ge::AttrUtils::SetInt(concat, CONCAT_DIM, 1);
+
+    // add descriptor
+    ge::GeShape shape1({1, 32, 14, 14});
+    ge::GeShape shape2({1, 32, 14, 14});
+    ge::GeShape shape3({1, 64, 14, 14});
+    GeTensorDesc out_desc1(shape1, ge::FORMAT_NCHW, ge::DT_FLOAT16);
+    out_desc1.SetOriginFormat(ge::FORMAT_NCHW);
+    out_desc1.SetOriginDataType(ge::DT_FLOAT16);
+    out_desc1.SetOriginShape(shape1);
+    GeTensorDesc out_desc2(shape2, ge::FORMAT_NCHW, ge::DT_FLOAT16);
+    out_desc2.SetOriginFormat(ge::FORMAT_NCHW);
+    out_desc2.SetOriginDataType(ge::DT_FLOAT16);
+    out_desc2.SetOriginShape(shape2);
+    GeTensorDesc out_desc3(shape3, ge::FORMAT_NCHW, ge::DT_FLOAT16);
+    out_desc3.SetOriginFormat(ge::FORMAT_NCHW);
+    out_desc3.SetOriginDataType(ge::DT_FLOAT16);
+    out_desc3.SetOriginShape(shape2);
+    data->AddInputDesc(out_desc3);
+    data->AddOutputDesc(out_desc3);
+    split->AddInputDesc(out_desc3);
+    split->AddOutputDesc(out_desc1);
+    split->AddOutputDesc(out_desc2);
+    conv1->AddInputDesc(out_desc1);
+    conv1->AddOutputDesc(out_desc1);
+    concat->AddInputDesc(out_desc1);
+    concat->AddOutputDesc(out_desc2);
+    // create nodes
+    NodePtr data_node = graph->AddNode(data);
+    NodePtr split_node = graph->AddNode(split);
+    NodePtr conv1_node = graph->AddNode(conv1);
+    NodePtr concat_node = graph->AddNode(concat);
+
+    ge::GraphUtils::AddEdge(data_node->GetOutDataAnchor(0),
+                            split_node->GetInDataAnchor(0));
+    ge::GraphUtils::AddEdge(split_node->GetOutDataAnchor(0),
+                            conv1_node->GetInDataAnchor(0));
+    ge::GraphUtils::AddEdge(split_node->GetOutDataAnchor(1),
+                            concat_node->GetInDataAnchor(0));
+  }
+
+  void InitPatternNotMatchGraph(ComputeGraphPtr &graph) {
+    OpDescPtr relu = std::make_shared<OpDesc>("relu1", RELU);
+    OpDescPtr split = std::make_shared<OpDesc>("split", SPLITD);
+    OpDescPtr conv1 = std::make_shared<OpDesc>("conv1", CONV2D);
+    OpDescPtr conv2 = std::make_shared<OpDesc>("conv2", CONV2D);
+    OpDescPtr quant1 = std::make_shared<OpDesc>("quant1", QUANT);
+    OpDescPtr quant2 = std::make_shared<OpDesc>("quant2", QUANT);
+    OpDescPtr dequant1 = std::make_shared<OpDesc>("dequant1", DEQUANT);
+    OpDescPtr dequant2 = std::make_shared<OpDesc>("dequant2", DEQUANT);
+    OpDescPtr quant3 = std::make_shared<OpDesc>("quant3", QUANT);
+    OpDescPtr concat = std::make_shared<OpDesc>("concat", CONCATD);
+    (void)ge::AttrUtils::SetInt(split, SPLIT_DIM, 1);
+    (void)ge::AttrUtils::SetInt(concat, CONCAT_DIM, 1);
+
+    // add descriptor
+    ge::GeShape shape1({1, 32, 14, 14});
+    GeTensorDesc out_desc1(shape1, ge::FORMAT_NCHW, ge::DT_INT32);
+    ge::GeShape shape2({1, 32, 14, 14});
+    GeTensorDesc out_desc2(shape2, ge::FORMAT_NCHW, ge::DT_INT32);
+    ge::GeShape shape3({1, 64, 14, 14});
+    GeTensorDesc out_desc5(shape3, ge::FORMAT_NCHW, ge::DT_INT32);
+    out_desc5.SetOriginFormat(ge::FORMAT_NCHW);
+    out_desc5.SetOriginDataType(ge::DT_FLOAT16);
+    out_desc5.SetOriginShape(shape3);
+    split->AddInputDesc(out_desc5);
+    quant1->AddOutputDesc(out_desc1);
+    quant2->AddOutputDesc(out_desc2);
+    conv1->AddInputDesc(out_desc1);
+    conv2->AddInputDesc(out_desc2);
+    conv1->AddOutputDesc(out_desc1);
+    conv2->AddOutputDesc(out_desc2);
+    dequant1->AddInputDesc(out_desc1);
+    dequant2->AddInputDesc(out_desc2);
+
+    GeTensorDesc out_desc3(shape1, ge::FORMAT_NCHW, ge::DT_FLOAT16);
+    out_desc3.SetOriginFormat(ge::FORMAT_NCHW);
+    out_desc3.SetOriginDataType(ge::DT_FLOAT16);
+    out_desc3.SetOriginShape(shape1);
+
+    GeTensorDesc out_desc4(shape2, ge::FORMAT_NCHW, ge::DT_FLOAT16);
+    out_desc4.SetOriginFormat(ge::FORMAT_NCHW);
+    out_desc4.SetOriginDataType(ge::DT_FLOAT16);
+    out_desc4.SetOriginShape(shape2);
+
+    relu->AddOutputDesc(out_desc5);
+
+    split->AddOutputDesc(out_desc3);
+    split->AddOutputDesc(out_desc4);
+
+    dequant1->AddOutputDesc(out_desc3);
+    dequant2->AddOutputDesc(out_desc4);
+
+    quant1->AddInputDesc(out_desc3);
+    quant2->AddInputDesc(out_desc4);
+
+    quant3->AddInputDesc(out_desc3);
+    quant3->AddInputDesc(out_desc4);
+
+    quant3->AddOutputDesc(out_desc5);
+
+    NodePtr relu_node = graph->AddNode(relu);
+    NodePtr split_node = graph->AddNode(split);
+    NodePtr quant1_node = graph->AddNode(quant1);
+    NodePtr quant2_node = graph->AddNode(quant2);
+    NodePtr conv1_node = graph->AddNode(conv1);
+    NodePtr conv2_node = graph->AddNode(conv2);
+    NodePtr dequant1_node = graph->AddNode(dequant1);
+    NodePtr dequant2_node = graph->AddNode(dequant2);
+    NodePtr quant3_node = graph->AddNode(quant3);
+    NodePtr concat_node = graph->AddNode(concat);
+
+    /*             split
+     *           /       \
+     *         /           \
+     *  AcscendQuant   AcscendQuant
+     *     /                \
+     *  Conv2d             Conv2d
+     *      \               /
+     * AcsendDequant AcsendDequant
+     *         \          /
+     *           \      /
+     *          AcscendQuant
+     *               |
+     *             Concat
+     */
+
+    ge::GraphUtils::AddEdge(relu_node->GetOutDataAnchor(0),
+                            split_node->GetInDataAnchor(0));
+    ge::GraphUtils::AddEdge(split_node->GetOutDataAnchor(0),
+                            quant1_node->GetInDataAnchor(0));
+    ge::GraphUtils::AddEdge(split_node->GetOutDataAnchor(1),
+                            quant2_node->GetInDataAnchor(0));
+    ge::GraphUtils::AddEdge(quant1_node->GetOutDataAnchor(0),
+                            conv1_node->GetInDataAnchor(0));
+    ge::GraphUtils::AddEdge(quant2_node->GetOutDataAnchor(0),
+                            conv2_node->GetInDataAnchor(0));
+    ge::GraphUtils::AddEdge(conv1_node->GetOutDataAnchor(0),
+                            dequant1_node->GetInDataAnchor(0));
+    ge::GraphUtils::AddEdge(conv2_node->GetOutDataAnchor(0),
+                            dequant2_node->GetInDataAnchor(0));
+    ge::GraphUtils::AddEdge(dequant1_node->GetOutDataAnchor(0),
+                            quant3_node->GetInDataAnchor(0));
+    ge::GraphUtils::AddEdge(dequant2_node->GetOutDataAnchor(0),
+                            quant3_node->GetInDataAnchor(1));
+  
+    concat->AddInputDesc(out_desc5);
+    concat->AddOutputDesc(out_desc5);
+    ge::GraphUtils::AddEdge(quant3_node->GetOutDataAnchor(0),
+                            concat_node->GetInDataAnchor(0));
+  }
+
   Status CheckGraph(ComputeGraphPtr &graph) {
     for (auto &node : graph->GetDirectNode()) {
       FE_CHECK_NOTNULL(node);
@@ -668,7 +889,7 @@ TEST_F(STEST_split_conv_concat_fusion_pass, converage_1) {
 
 TEST_F(STEST_split_conv_concat_fusion_pass, con2d_dequant_success) {
   ComputeGraphPtr graph = std::make_shared<ComputeGraph>(GRAPH_NAME);
-  InitQuantGraph(graph, false);
+  InitQuantGraph(graph, false, true);
   SplitConvConcatFusionPass pass;
   vector<GraphPass *> passes = {&pass};
   DumpGraph(graph, GRAPH_NAME);
@@ -678,7 +899,7 @@ TEST_F(STEST_split_conv_concat_fusion_pass, con2d_dequant_success) {
 
 TEST_F(STEST_split_conv_concat_fusion_pass, con2d_dequant_relu_success) {
   ComputeGraphPtr graph = std::make_shared<ComputeGraph>(GRAPH_NAME);
-  InitQuantGraph(graph, true);
+  InitQuantGraph(graph, true, true);
   SplitConvConcatFusionPass pass;
   vector<GraphPass *> passes = {&pass};
   DumpGraph(graph, GRAPH_NAME);
@@ -718,4 +939,49 @@ TEST_F(STEST_split_conv_concat_fusion_pass, split_conv2d_relu) {
   EXPECT_EQ(FAILED, status);
   DumpGraph(graph, GRAPH_NAME);
 }
+
+TEST_F(STEST_split_conv_concat_fusion_pass, concat_without_dimC) {
+  ComputeGraphPtr graph = std::make_shared<ComputeGraph>(GRAPH_NAME);
+  InitConcatWithoutDimCGraph(graph);
+  DumpGraph(graph, GRAPH_NAME);
+  SplitConvConcatFusionPass pass;
+  vector<GraphPass *> passes = {&pass};
+  Status status = PassManager::Run(*graph, passes);
+  EXPECT_EQ(NOT_CHANGED, status);
+  DumpGraph(graph, GRAPH_NAME);
+}
+
+TEST_F(STEST_split_conv_concat_fusion_pass, concat_inputnode_with_two_output) {
+  ComputeGraphPtr graph = std::make_shared<ComputeGraph>(GRAPH_NAME);
+  InitConcatInputWithTwoOutputGraph(graph);
+  DumpGraph(graph, GRAPH_NAME);
+  SplitConvConcatFusionPass pass;
+  vector<GraphPass *> passes = {&pass};
+  Status status = PassManager::Run(*graph, passes);
+  EXPECT_EQ(NOT_CHANGED, status);
+  DumpGraph(graph, GRAPH_NAME);
+}
+
+TEST_F(STEST_split_conv_concat_fusion_pass, pattern_not_match) {
+  ComputeGraphPtr graph = std::make_shared<ComputeGraph>(GRAPH_NAME);
+  InitPatternNotMatchGraph(graph);
+  DumpGraph(graph, GRAPH_NAME);
+  SplitConvConcatFusionPass pass;
+  vector<GraphPass *> passes = {&pass};
+  Status status = PassManager::Run(*graph, passes);
+  EXPECT_EQ(NOT_CHANGED, status);
+  DumpGraph(graph, GRAPH_NAME);
+}
+
+TEST_F(STEST_split_conv_concat_fusion_pass, Not_same_quant) {
+  ComputeGraphPtr graph = std::make_shared<ComputeGraph>(GRAPH_NAME);
+  InitQuantGraph(graph, false, false);
+  DumpGraph(graph, GRAPH_NAME);
+  SplitConvConcatFusionPass pass;
+  vector<GraphPass *> passes = {&pass};
+  Status status = PassManager::Run(*graph, passes);
+  EXPECT_EQ(NOT_CHANGED, status);
+  DumpGraph(graph, GRAPH_NAME);
+}
+
 } // namespace fe
