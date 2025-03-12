@@ -300,7 +300,7 @@ TEST(CodegenKernel, TQue_FreeBuf) {
 
 TEST(CodegenKernel, TPipe_TensorAlloc_WhenConstantTensor_WillNotAlloc) {
   ge::AscGraph graph("test");
-  ge::ascir_op::Constant x("x", graph);
+  ge::ascir_op::Scalar x("x", graph);
   auto node = graph.FindNode("x");
   ge::AscTensor tensor = node->outputs[0];
 
@@ -1335,8 +1335,8 @@ TEST(CodegenKernel, Reciprocal_divs) {
   Data x_op("x", graph);
   Load load_op("load");
   ge::ascir_op::Div div_op("div");
-  Constant constant_op("constant");
-  constant_op.ir_attr.SetValue(1.0);
+  Scalar constant_op("constant");
+  constant_op.ir_attr.SetValue("1.0");
   graph.AddNode(load_op);
   graph.AddNode(div_op);
   graph.AddNode(constant_op);
@@ -1413,8 +1413,8 @@ TEST(CodegenKernel, ConstantBroadCastStore) {
   auto s1 = graph.CreateSizeVar("s1");
   auto z0 = graph.CreateAxis("z0", s0);
   auto z1 = graph.CreateAxis("z1", s1);
-  Constant constant_op("constant", graph);
-  constant_op.ir_attr.SetValue(1.0);
+  Scalar constant_op("constant", graph);
+  constant_op.ir_attr.SetValue("1.0");
   Broadcast broadcast("broadcast");
   broadcast.x = constant_op.y;
   broadcast.attr.sched.axis = {z0.id, z1.id};
@@ -1712,9 +1712,9 @@ TEST(CodegenKernel, Kernel_GlobalTensorInit) {
 
 TEST(CodegenKernel, Kernel_ConstantTensorInit) {
   ge::AscGraph graph("test_graph");
-  ge::ascir_op::Constant constant("constant");
+  ge::ascir_op::Scalar constant("constant");
   graph.AddNode(constant);
-  constant.ir_attr.SetValue(100.1);
+  constant.ir_attr.SetValue("100.1");
   constant.y.dtype = ge::DT_FLOAT16;
 
   auto constant_node = graph.FindNode("constant");

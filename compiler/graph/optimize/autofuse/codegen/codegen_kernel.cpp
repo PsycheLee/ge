@@ -177,7 +177,7 @@ Status Tensor::SetGlobalBuffer(GM_ADDR global, const std::string &offset, std::s
   std::string dtype_name;
   ASCCOMMON_CHK_STATUS_RET(Tensor::DtypeName(this->dtype, dtype_name),
     "Codegen get data type:%d failed", static_cast<int32_t>(this->dtype));
-  
+
   if (!offset.empty() && offset != "0") {
     ss << name << ".SetGlobalBuffer("
       << "(__gm__ " << dtype_name << "*)(" << global << ") + (" << offset << "));";
@@ -1415,7 +1415,7 @@ Status CompareApicall(std::string compare_mode, const TPipe &tpipe, const std::v
          << x1.actual_size << ", "
          << tpipe.tmp_buf << ");" << std::endl;
     }
-    
+
     result = ss.str();
     return ASCCOMMON_SUC;
 }
@@ -1625,7 +1625,7 @@ bool CalculateDmaParams(const Tensor &tensor, bool copy_in, DataCopyParams &para
         vec_cur_idx--;
         continue;
       }
-    
+
       if (merge_info.merge_repeats.empty()) {
         UpdateCalculatedDmaStatus(tensor, i, vec_cur_idx, axis_info, merge_info);
         vec_cur_idx--;
@@ -2545,7 +2545,7 @@ Status Loop::GenerateBody(const Tiler &tiler, const TPipe &tpipe, std::vector<as
       body.call->WaitInputs(tpipe, ss);
       ASCCOMMON_CHK_STATUS_RET(body.call->AllocOutputs(tpipe, ss),
         "Codegen alloc outputs failed");
-      
+
       std::string call;
       ASCCOMMON_CHK_STATUS_RET(body.call->Generate(tpipe, current_axis, call), "Codegen generate call failed");
       ss << call;
@@ -2705,7 +2705,7 @@ Status Kernel::LocalTensorQueBufAlloc(std::string &result) const {
 
   ss << this->tpipe.TmpBufAlloc() << std::endl;
   ss << std::endl;
-  
+
   ASCCOMMON_CHK_STATUS_RET(this->tpipe.LocalTensorQueBufAlloc(tmp),
     "Codegen alloc local tensor que buf failed");
   ss << tmp;
@@ -2750,7 +2750,7 @@ Status Kernel::ParseGraph(const ascir::ImplGraph &graph, const ascir::ScheduleRe
   }
 
   for (auto node: graph.GetAllNodes()) {
-    if (IsOps<Constant>(node) || IsOps<IndexExpr>(node)) {
+    if (IsOps<Scalar>(node) || IsOps<IndexExpr>(node)) {
       kernel.constant_tensors.emplace_back(node->outputs[0].attr.mem.tensor_id);
     }
   }
@@ -2783,15 +2783,26 @@ Status Kernel::ParseGraph(const ascir::ImplGraph &graph, const ascir::ScheduleRe
     for (auto output : node->outputs()) {
       auto output_index = ge::ascir::AscTensorUtils::Index(*output);
       auto tensor_name = node->GetName() + "_" + desc->GetOutputNameByIndex(output_index);
-      if (IsOps<Constant>(node)) {
-        float const_value;
+      if (IsOps<Scalar>(node)) {
+        // todo: 这里有2个点后续需要优化，1：获取类型识别返回，2：目前是value转float后面需要按照tensor的dtype类型转换
+        std::string const_value;
         auto ir_attr = node->attr.ir_attr.get();
         if (ir_attr->GetAttrValue("value", const_value) != ge::GRAPH_SUCCESS) {
-          std::cout<<"GetAttrValue const value faild:"<<std::endl;
+          ERROR_PRINT("GetAttrValue const value faild");
+          return ASCCOMMON_ERR;
         }
-        std::cout<<"const value:"<<const_value<<std::endl;
-        ASCCOMMON_CHK_STATUS_RET(kernel.tpipe.AddTensor(*output, const_value, tensor_name),
-          "Codegen add tensor failed");
+        LOG_PRINT("onst value %s", const_value.c_str());
+
+        float result;
+        try {
+          result = std::stof(const_value);
+        } catch (const std::exception& e) {
+          ERROR_PRINT("stof failed, %s", const_value.c_str());
+          return ASCCOMMON_ERR;
+        }
+
+        ASCCOMMON_CHK_STATUS_RET(kernel.tpipe.AddTensor(*output, result, tensor_name),
+        "Codegen add tensor failed");
       } else if (IsOps<IndexExpr>(node)) {
         int64_t size_id;
         auto ir_attr = node->attr.ir_attr.get();

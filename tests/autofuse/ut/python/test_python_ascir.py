@@ -162,20 +162,18 @@ class TestAscir():
     def test_graph_create_const_node_with_value_attr():
         graph = ascir.HintGraph("test")
 
-        x = ascir.ops.Constant("x", graph)
-        x.value = 11.1
-        x.dtype = 1
+        x = ascir.ops.Scalar("x", graph)
+        x.value = '11.1'
 
         debug_str = ascir.utils.debug_str(graph)
-        assert math.isclose(float(11.1), x.value, rel_tol=1e-06)
+        assert x.value == '11.1'
         assert debug_str == "".join([
             "Graph: fused_graph\n",
             "Sizes:\n",
             "Axis:\n",
             "Nodes:\n",
-            "  x: Constant (0)\n",
+            "  x: Scalar (0)\n",
             f"    .value = {str(float(11.1))}\n",
-            "    .dtype = 1\n"
             "    .axis = {}\n",
             "    .api:\n",
             "      .compute_type = invalid\n",
@@ -191,20 +189,18 @@ class TestAscir():
     def test_graph_create_const_node_with_value_str_attr():
         graph = ascir.HintGraph("test")
 
-        x = ascir.ops.Constant("x", graph)
+        x = ascir.ops.Scalar("x", graph)
         x.value = "11.1"
-        x.dtype = 1
 
         debug_str = ascir.utils.debug_str(graph)
-        assert math.isclose(float(11.1), x.value, rel_tol=1e-06)
+        assert x.value == '11.1'
         assert debug_str == "".join([
             "Graph: fused_graph\n",
             "Sizes:\n",
             "Axis:\n",
             "Nodes:\n",
-            "  x: Constant (0)\n",
+            "  x: Scalar (0)\n",
             f"    .value = {str(float(11.1))}\n",
-            "    .dtype = 1\n"
             "    .axis = {}\n",
             "    .api:\n",
             "      .compute_type = invalid\n",
@@ -644,7 +640,7 @@ class TestWorkspaceOptimize2():
         load.y.axis = [buf98_z0, buf98_z1]
         load.y.strides = [s6, ascir.SizeExpr(1)]
         load.y.size = [ascir.SizeExpr(128), s6]
-        constant = ascir.ops.Constant('constant', NpuKernel16Graph)
+        constant = ascir.ops.Scalar('constant', NpuKernel16Graph)
         constant.attr.sched.axis = [buf98_z0, buf98_z1]
         constant.value = '1.0'
         constant.y.axis = [buf98_z0, buf98_z1]
@@ -860,7 +856,7 @@ class TestWorkspaceOptimize2():
         sqrt.y.axis = [buf98_z0, buf98_z1]
         sqrt.y.strides = [s6, ascir.SizeExpr(1)]
         sqrt.y.size = [ascir.SizeExpr(128), s6]
-        constant1 = ascir.ops.Constant('constant1', NpuKernel16Graph)
+        constant1 = ascir.ops.Scalar('constant1', NpuKernel16Graph)
         constant1.attr.sched.axis = [buf98_z0, buf98_z1]
         constant1.value = '1'
         constant1.y.axis = [buf98_z0, buf98_z1]

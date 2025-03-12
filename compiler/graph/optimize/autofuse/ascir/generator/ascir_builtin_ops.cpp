@@ -31,11 +31,6 @@ REG_ASC_IR(IndexExpr).Inputs({}).Output("y", "T")
     .DataType("T", TensorType{DT_INT8, DT_UINT8, DT_INT16, DT_UINT16, DT_INT32, DT_UINT32, DT_INT64, DT_UINT64, DT_FLOAT16, DT_FLOAT})
     .StartNode().Attr<int64_t>("expr");
 
-// todo:codegen切换Constant到Scalar后，废弃Constant
-REG_ASC_IR(Constant).Inputs({}).Output("y", "T")
-    .DataType("T", TensorType{DT_INT8, DT_UINT8, DT_INT16, DT_UINT16, DT_INT32, DT_UINT32, DT_INT64, DT_UINT64, DT_FLOAT16, DT_FLOAT})
-    .StartNode().Attr<float>("value").Attr<ge::DataType>("dtype");
-
 REG_ASC_IR(Output).Input("x", "T").Output("y", "T")
     .DataType("T", TensorType{DT_INT8, DT_UINT8, DT_INT16, DT_UINT16, DT_INT32, DT_UINT32, DT_INT64, DT_UINT64, DT_FLOAT16, DT_FLOAT})
     .Attr<int64_t>("index");

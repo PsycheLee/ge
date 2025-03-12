@@ -172,6 +172,7 @@ template <typename... PassFuncs>
 int32_t RunPass(ascir::ImplGraph &optimize_graph, PassFuncs... funcs) {
   return RunPassImpl(optimize_graph, funcs...);
 }
+
 }  // namespace
 
 Optimizer::Optimizer(const OptimizerOptions &options) {}

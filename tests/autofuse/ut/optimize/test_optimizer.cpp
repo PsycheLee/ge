@@ -235,12 +235,12 @@ TEST_F(TestOptimizer, ConstantToStoreNeedBroadCast) {
   auto s0 = graph.CreateSizeVar(128);
   auto z0 = graph.CreateAxis("z0", s0);
 
-  Constant const_op("const", graph);
+  Scalar const_op("const", graph);
   Store store_op("store");
   Output output_op("output");
 
   const_op.attr.sched.axis = {z0.id};
-  const_op.ir_attr.SetValue(998.998f);
+  const_op.ir_attr.SetValue("998.998f");
   const_op.y.dtype = ge::DT_FLOAT;
   *const_op.y.strides = {ge::ops::One};
   *const_op.y.repeats = {s0};
@@ -277,11 +277,11 @@ TEST_F(TestOptimizer, ConstantToStoreNeedBroadCast) {
 
 TEST_F(TestOptimizer, ScalarConstantToStore) {
   ge::AscGraph graph("scalar_const_graph");
-  Constant const_op("const", graph);
+  Scalar const_op("const", graph);
   Store store_op("store");
   Output output_op("output");
 
-  const_op.ir_attr.SetValue(998.998f);
+  const_op.ir_attr.SetValue("998.998f");
   const_op.y.dtype = ge::DT_FLOAT;
 
   store_op.x = const_op.y;

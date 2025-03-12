@@ -137,7 +137,7 @@ struct Completer {
 static const std::map<std::string, Completer> kOpTypeToCompleter = {
     {Workspace::Type, {&CompleteDataApiInfo, &DataInferOutput}},
     {Data::Type, {&CompleteDataApiInfo, &DataInferOutput}},
-    {Constant::Type, {&CompleteDataApiInfo, &DataInferOutput}},
+    {Scalar::Type, {&CompleteDataApiInfo, &DataInferOutput}},
     {Output::Type, {&CompleteDataApiInfo, &DataInferOutput}},
     {IndexExpr::Type, {&CompleteDataApiInfo, &DataInferOutput}},
     {Scalar::Type, {&CompleteDataApiInfo, &DataInferOutput}},

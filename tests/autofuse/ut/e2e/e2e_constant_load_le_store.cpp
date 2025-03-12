@@ -32,10 +32,10 @@ void ConstantLoadLeStore_BeforeAutofuse(ge::AscGraph &graph) {
 
   int order = 0;
 
-  Constant constant("constant");
+  Scalar constant("constant");
   graph.AddNode(constant);
   constant.y.dtype = ge::DT_FLOAT16;
-  constant.ir_attr.SetValue(0.5);
+  constant.ir_attr.SetValue("0.5");
 
   Data x("x");
   graph.AddNode(x);
