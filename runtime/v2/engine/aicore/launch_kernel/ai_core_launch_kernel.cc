@@ -144,6 +144,8 @@ std::string PrintWorkspaceAddress(const KernelContext *context) {
   std::stringstream ss;
   auto workspace = context->GetInputPointer<ContinuousVector>(static_cast<int32_t>(InputCommon::kWorkspaceAddr));
   auto args = context->GetInputPointer<RtKernelLaunchArgsEx>(static_cast<size_t>(InputCommon::kRtArg));
+  GE_CHECK_NOTNULL_EXEC(workspace, return ss.str());
+  GE_CHECK_NOTNULL_EXEC(args, return ss.str());
   auto count = workspace->GetSize();
   auto current_address = args->GetArgsPointer<TensorAddress>(RtKernelLaunchArgsEx::ArgsType::kWorkspacesAddr);
   if (count > 0) {
@@ -441,6 +443,7 @@ ge::graphStatus UpdateAtomicArgs(const KernelContext *context, const int32_t add
     io_arg->data_size = tensor_data->GetSize();
   }
   auto clean_workspaces = context->MutableInputPointer<ContinuousVector>(static_cast<int32_t>(addr_start + input_i));
+  FE_ASSERT_NOTNULL(clean_workspaces);
   auto ws_indexes_data = ws_indexes->GetData();
   auto clean_ws_addrs_data = static_cast<memory::MultiStreamMemBlock **>(clean_workspaces->MutableData());
   for (size_t i = 0U; i < ws_indexes->GetSize(); ++i) {

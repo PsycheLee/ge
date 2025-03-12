@@ -97,6 +97,7 @@ ge::Status FFTSCalcAtomicOutputShapeSize(KernelContext *context) {
     auto tensor = compute_node_info->GetOutputTdInfo(output_index);
     FE_ASSERT_NOTNULL(tensor);
     auto tensor_size_ptr = context->GetOutputPointer<uint64_t>(i);
+    FE_ASSERT_NOTNULL(tensor_size_ptr);
     CalcAlignedSizeByShape(slice_vec[output_index], tensor->GetDataType(), *tensor_size_ptr);
     KLOGD("Out index[%ld] size[%lu] with type[%d].", output_index, *tensor_size_ptr, tensor->GetDataType());
   }

@@ -14,6 +14,7 @@
 #include "common/aicore_util_types.h"
 #include "common/aicore_util_attr_define.h"
 #include "common/aicore_util_constants.h"
+#include "common/op_info_common.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/utils/op_desc_utils.h"
 #include "register/graph_optimizer/fusion_common/unknown_shape_utils.h"
@@ -401,7 +402,15 @@ Status ArgsFormatConstructor::ConstructNodeArgsDesc() {
     format_desc_.Append(tiling_type);
   } else {
     auto work_size = op_desc_->GetWorkspaceBytes().size();
+    std::vector<uint32_t> aicpu_workspace_type;
+    ge::AttrUtils::GetListInt(op_desc_, ge::ATTR_NAME_AICPU_WORKSPACE_TYPE, aicpu_workspace_type);
     for (size_t i = 0; i < work_size; ++i) {
+      if (IsCustomOp(*op_desc_) && work_size == aicpu_workspace_type.size() &&
+          aicpu_workspace_type[i] == ge::AicpuWorkSpaceType::CUST_LOG) {
+        FE_LOGI("Node[%s][%s] custom op tiling sink remove CUST_LOG workspace[%zu]", op_desc_->GetNamePtr(),
+                op_desc_->GetTypePtr(), i);
+        continue;
+      }
       format_desc_.Append(ge::AddrType::WORKSPACE, i);
     }
     if (fe::OpTensorUtils::IsStaticReuseBinaryOp(op_desc_)) {

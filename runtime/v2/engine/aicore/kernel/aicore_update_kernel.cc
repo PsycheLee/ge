@@ -251,6 +251,7 @@ inline ge::graphStatus GenerateTailDataCtxParam(uint32_t dim0_val, DataContextPa
  * */
 ge::graphStatus UpdateCmoCtxProc(const rtFftsPlusTaskInfo_t *task_info, const ContinuousVector *ctx_ids,
                                  size_t data_num, CmoFlushData &cmo_flush_data, size_t type) {
+  FE_ASSERT_NOTNULL(ctx_ids);
   GELOGD("Update data context window_size[%u] ori window_size[%u], context num[%zu]", cmo_flush_data.window_size,
          cmo_flush_data.ori_window_size, ctx_ids->GetSize());
   if (ctx_ids->GetSize() < (cmo_flush_data.ori_window_size * data_num)) {
@@ -500,6 +501,7 @@ ge::graphStatus UpdateCmoProc(KernelContext *context, const rtFftsPlusTaskInfo_t
   cmo_flush_data.compute_node_info = compute_node_info;
   for (size_t i = 0U; i < kMaxCmoType; ++i) {
     auto cmo_idx = context->GetInputPointer<gert::ContinuousVector>(static_cast<size_t>(UpdateKey::PREFETCH_IDX) + i);
+    FE_ASSERT_NOTNULL(cmo_idx);
     const size_t idx_num = cmo_idx->GetSize();
     if (idx_num == 0U || idx_num >= kMaxIndexNum) {
       continue;
@@ -657,6 +659,7 @@ ge::graphStatus UpdateFFTSTilingShape(KernelContext *context) {
 ge::graphStatus BuildShapesOutputs(const ge::FastNode *node, KernelContext *context) {
   (void)node;
   auto depend_cv = context->GetInputPointer<gert::ContinuousVector>(0U);
+  FE_ASSERT_NOTNULL(depend_cv);
   size_t depend_size = depend_cv->GetSize();
   size_t out_size = context->GetOutputNum();
   GELOGD("Build output shapes size:%zu.", out_size);
@@ -817,7 +820,7 @@ REGISTER_KERNEL(FFTSCalculateOutputFftsMemory)
 void AddCmoInvalidCtxId(KernelContext *context,
                         const size_t index, std::vector<int64_t>* &out_ctx_ids) {
   auto old_invalid_ctx_ids = context->GetInputPointer<ContinuousVector>(index + 1);
-  size_t old_invalid_ctx_size = old_invalid_ctx_ids->GetSize();
+  size_t old_invalid_ctx_size = (old_invalid_ctx_ids == nullptr ? 0U : old_invalid_ctx_ids->GetSize());
   if (old_invalid_ctx_size == 0U) {
     return;
   }
