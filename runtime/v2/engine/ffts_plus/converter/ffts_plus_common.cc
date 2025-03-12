@@ -241,6 +241,12 @@ HyperStatus LoweringFFTSNode(const ge::NodePtr &node, const FFTSLowerInput &inpu
     GELOGD("%s has lowering result, skip lowering.", node->GetName().c_str());
     return HyperStatus::Success();
   }
+
+  LowerInputInfo lower_input_info;
+  lower_input_info.input_shapes = input.input_shapes;
+  lower_input_info.input_addrs = input.input_addrs;
+  (void)node->GetOpDescBarePtr()->SetExtAttr(kLoweringInputInfo, lower_input_info);
+
   bg::ValueHolder::SetCurrentComputeNode(node);
   auto lowering_result = func(node, input);
   if (!lowering_result.result.IsSuccess()) {

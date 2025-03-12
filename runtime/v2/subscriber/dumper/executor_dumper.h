@@ -208,17 +208,17 @@ private:
   ge::Status SetOverflowDumpFlag(ExecutorEvent event, const Node &node);
   ge::Status OnUpdateDumpUnit(ExecutorEvent event, const Node &node, bool overflow_flag = false);
   ge::Status InitDumpUnits();
-  ge::Status InitOutputShapes(const PlacedLoweringResult &placed_lower_result, NodeDumpUnit &dump_unit);
+  ge::Status InitOutputShapes(const PlacedLoweringResult &placed_lower_result, NodeDumpUnit *dump_unit);
   ge::Status InitOutputAddrs(const PlacedLoweringResult &placed_lower_result, NodeDumpUnit *dump_unit);
 
   ge::Status InitOutputChainFromEquivalentDataEdges(const KernelNameAndIdx &kernel_name_and_idx,
                                                     std::vector<Chain *> &output_chain);
   ge::Status InitOutputChainFromMainGraph(const KernelNameAndIdx &kernel_name_and_idx, NodeDumpUnit *dump_unit,
-                                          vector<Chain *> &output_chain);
-  ge::Status InitOutputChainFromInitGraph(const KernelNameAndIdx &kernel_name_and_idx,
-                                          std::vector<Chain *> &output_chain);
-  void InitInputShapes(const ge::NodePtr &node);
-  void InitInputAddrs(const ge::NodePtr &node);
+                                          vector<Chain *> &output_chain, bool is_input);
+  ge::Status InitOutputChainFromInitGraph(const KernelNameAndIdx &kernel_name_and_idx, NodeDumpUnit *dump_unit,
+                                          std::vector<Chain *> &output_chain, bool is_input);
+  ge::Status InitInputShapes(const LowerInputInfo &input_info, NodeDumpUnit *dump_unit);
+  ge::Status InitInputAddrs(const LowerInputInfo &input_info, NodeDumpUnit *dump_unit);
   ge::Status InitOrderHoldersFromExeGraph(const std::string &name, NodeDumpUnit *dump_unit);
   ge::Status InitOrderHolders(const PlacedLoweringResult &placed_lower_result, NodeDumpUnit *dump_unit);
   ge::Status InitOrderHoldersFromControlNodes(const bg::ValueHolderPtr &order_holder, NodeDumpUnit *dump_unit);

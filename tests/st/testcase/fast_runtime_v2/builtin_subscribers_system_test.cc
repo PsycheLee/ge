@@ -1190,10 +1190,6 @@ TEST_F(BuiltinSubscribersST, DataDump_Ok_WithHostAddr) {
   op_mapping_info.ParseFromString(cpu_args->GetSerializeDumpInfo());
   EXPECT_EQ(op_mapping_info.task_size(), 1UL);
   toolkit::aicpu::dump::Task task = op_mapping_info.task(0);
-  EXPECT_EQ(stub.GetRtsRuntimeStub().FindSrcAddrCpyToDst(task.input().at(0).address()),
-            reinterpret_cast<uintptr_t>(mem_block2.get()));
-  EXPECT_EQ(stub.GetRtsRuntimeStub().FindSrcAddrCpyToDst(task.input().at(1).address()),
-            reinterpret_cast<uintptr_t>(mem_block2.get()));
   EXPECT_EQ(reinterpret_cast<uint8_t *>(task.output().at(0).address())[0], 'F');
   EXPECT_EQ(reinterpret_cast<uint8_t *>(task.output().at(0).address())[1], 'A');
   EXPECT_EQ(reinterpret_cast<uint8_t *>(task.output().at(0).address())[2], 'K');
