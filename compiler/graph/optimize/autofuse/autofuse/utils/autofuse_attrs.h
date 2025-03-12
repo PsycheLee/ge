@@ -19,39 +19,6 @@
 #include "autoschedule/axis_group.h"
 
 namespace ge {
-// todo,调用schedule后删除
-struct AxisGroup {
-  std::vector<int64_t> x_group_;
-  std::vector<int64_t> y_group_;
-  std::vector<int64_t> r_group_;
-  std::vector<int64_t> n_group_;
-  std::vector<int64_t> axes_order_;
-  bool operator==(const AxisGroup &other) const {
-    return (x_group_ == other.x_group_) && (y_group_ == other.y_group_) && (r_group_ == other.r_group_) &&
-           (n_group_ == other.n_group_) && (axes_order_ == other.axes_order_);
-  }
-  std::string ToString() const {
-    std::ostringstream oss;
-    oss << "x_group_: ";
-    for (const auto &value : x_group_) {
-      oss << value << " ";
-    }
-    oss << "; y_group_: ";
-    for (const auto &value : y_group_) {
-      oss << value << " ";
-    }
-    oss << "; r_group_: ";
-    for (const auto &value : r_group_) {
-      oss << value << " ";
-    }
-    oss << "; n_group_: ";
-    for (const auto &value : n_group_) {
-      oss << value << " ";
-    }
-    return oss.str();
-  }
-};
-
 struct AutofuseInnerAttrs {
   std::vector<const ge::Node *> origin_nodes;       // Asc节点对应的原始节点，用于Dfx打印、获取融合前ComputeGraph片段等
   std::vector<ge::OutDataAnchor *> output_buffers;  // Asc节点负责写入的原始输出anchor，用于lifting
@@ -78,7 +45,8 @@ class AutoFuseAttrs : public ge::AttrGroupsBase {
     return asc_graph_;
   }
 
-  void SetAscGraph(const std::shared_ptr<ge::AscGraph> &asc_graph, const loop::FuseType fuse_type = loop::FuseType::kExtern) {
+  void SetAscGraph(const std::shared_ptr<ge::AscGraph> &asc_graph,
+                   const loop::FuseType fuse_type = loop::FuseType::kExtern) {
     asc_graph_ = asc_graph;
     fuse_type_ = fuse_type;
     inner_attrs_.fuse_type = (1UL << static_cast<uint64_t>(fuse_type));
@@ -160,4 +128,3 @@ inline uint64_t MergeFuseType(uint64_t fuse_type1, uint64_t fuse_type2) {
 }  // namespace ge
 
 #endif  // AUTOFUSE_UTILS_AUTOFUSE_ATTRS_H_
-

@@ -16,17 +16,18 @@
 #include "graph/utils/node_utils.h"
 #include "graph/utils/op_desc_utils.h"
 #include "utils/autofuse_attrs.h"
+#include "utils/auto_fuse_config.h"
 #include "asc_overrides.h"
 #include "loop_common.h"
 #include "lowerings.h"
 
 namespace ge {
 REG_OP(AscBackend)
-  .DYNAMIC_INPUT(inputs, TensorType::ALL())
-  .DYNAMIC_OUTPUT(outputs, TensorType::ALL())
-  .OP_END_FACTORY_REG(AscBackend);
+.DYNAMIC_INPUT(inputs, TensorType::ALL())
+.DYNAMIC_OUTPUT(outputs, TensorType::ALL())
+.OP_END_FACTORY_REG(AscBackend);
 namespace {
-graphStatus FallbackLowering(const ge::NodePtr &node) {
+graphStatus FallbackLowering(const NodePtr &node) {
   for (auto &anchor : node->GetAllInDataAnchors()) {
     if (anchor == nullptr || anchor->GetPeerOutAnchor() == nullptr) {
       continue;
@@ -42,7 +43,7 @@ graphStatus FallbackLowering(const ge::NodePtr &node) {
   return GRAPH_SUCCESS;
 }
 
-graphStatus RealizeInputsAndLowering(const ge::NodePtr &node) {
+graphStatus RealizeInputsAndLowering(const NodePtr &node) {
   for (auto &anchor : node->GetAllInDataAnchors()) {
     if (anchor != nullptr && anchor->GetPeerOutAnchor() != nullptr) {
       loop::GetKernelBox(anchor->GetPeerOutAnchor()).Realize();
@@ -79,7 +80,7 @@ std::string WhyRealizeByKernelBoxCategory(loop::KernelBox &kernel_box, const Low
   for (auto &anchor : kernel_box.TargetBuffer()->GetPeerInDataAnchors()) {
     std::string stream_label;
     // todo: use metadef defined attr micro
-    if (ge::AttrUtils::GetStr(anchor->GetOwnerNode()->GetOpDesc(), "_user_stream_label", stream_label) &&
+    if (AttrUtils::GetStr(anchor->GetOwnerNode()->GetOpDesc(), "_user_stream_label", stream_label) &&
         !stream_label.empty() && stream_label != kernel_box.StreamLabel()) {
       return "stream label " + kernel_box.StreamLabel() + " != " + stream_label + " of user node " +
              anchor->GetOwnerNode()->GetName();
@@ -131,27 +132,27 @@ std::vector<loop::KernelBox> GetRealizedKernelBoxes(const ge::NodePtr &node, con
   return {};
 }
 
-graphStatus MoveControlEdges(const ge::NodePtr &src, const ge::NodePtr &dst) {
+graphStatus MoveControlEdges(const NodePtr &src, const NodePtr &dst) {
   for (auto &n : src->GetInControlNodes()) {
     // never change any control or data input edge of src node
     GELOGD("Add new control edge %s->%s", loop::BufferName(n->GetOutControlAnchor()).c_str(),
            loop::BufferName(dst->GetInControlAnchor()).c_str());
-    GE_ASSERT_GRAPH_SUCCESS(ge::GraphUtils::AddEdge(n->GetOutControlAnchor(), dst->GetInControlAnchor()));
+    GE_ASSERT_GRAPH_SUCCESS(GraphUtils::AddEdge(n->GetOutControlAnchor(), dst->GetInControlAnchor()));
   }
   for (auto &n : src->GetOutControlNodes()) {
     GELOGD("Replace src of edge %s->%s to %s", loop::BufferName(src->GetOutControlAnchor()).c_str(),
            loop::BufferName(n->GetInControlAnchor()).c_str(), loop::BufferName(dst->GetOutControlAnchor()).c_str());
-    GE_ASSERT_GRAPH_SUCCESS(ge::GraphUtils::AddEdge(dst->GetOutControlAnchor(), n->GetInControlAnchor()));
-    GE_ASSERT_GRAPH_SUCCESS(ge::GraphUtils::RemoveEdge(src->GetOutControlAnchor(), n->GetInControlAnchor()));
+    GE_ASSERT_GRAPH_SUCCESS(GraphUtils::AddEdge(dst->GetOutControlAnchor(), n->GetInControlAnchor()));
+    GE_ASSERT_GRAPH_SUCCESS(GraphUtils::RemoveEdge(src->GetOutControlAnchor(), n->GetInControlAnchor()));
   }
   return GRAPH_SUCCESS;
 }
 
 graphStatus GetUnusedInNodes(loop::KernelBox &kernel_box, const std::set<const ge::Node *> &used_in_nodes,
-                             std::set<ge::NodePtr> &unused_in_nodes) {
+                             std::set<NodePtr> &unused_in_nodes) {
   GELOGD("Start get unused in nodes for kernel box %s", kernel_box.Name().c_str());
   const std::vector<const ge::Node *> fused_nodes = kernel_box.GetAscendIrNodes();
-  std::stack<ge::NodePtr> stack;
+  std::stack<NodePtr> stack;
   stack.push(kernel_box.TargetBuffer()->GetOwnerNode());
   while (!stack.empty()) {
     GELOGD("Start find unused in nodes of node %s", stack.top()->GetName().c_str());
@@ -172,14 +173,14 @@ graphStatus GetUnusedInNodes(loop::KernelBox &kernel_box, const std::set<const g
   return GRAPH_SUCCESS;
 }
 
-graphStatus LiftingAscBackendOp(const ge::NodePtr &node) {
+graphStatus LiftingAscBackendOp(const NodePtr &node) {
   const auto asc_output = node->GetOutDataAnchor(0);
   const auto origin_output = node->GetOpDesc()->GetAttrsGroup<AutoFuseAttrs>()->GetOriginOutputBuffers()[0];
   for (auto &peer : asc_output->GetPeerAnchors()) {
     GELOGD("Replace src of edge %s->%s to %s", loop::BufferName(asc_output).c_str(), loop::BufferName(peer).c_str(),
            loop::BufferName(origin_output).c_str());
-    GE_ASSERT_GRAPH_SUCCESS(ge::GraphUtils::RemoveEdge(asc_output, peer->shared_from_this()));
-    GE_ASSERT_GRAPH_SUCCESS(ge::GraphUtils::AddEdge(origin_output->shared_from_this(), peer));
+    GE_ASSERT_GRAPH_SUCCESS(GraphUtils::RemoveEdge(asc_output, peer->shared_from_this()));
+    GE_ASSERT_GRAPH_SUCCESS(GraphUtils::AddEdge(origin_output->shared_from_this(), peer));
   }
 
   auto origin_control = origin_output->GetOwnerNode()->GetOutControlAnchor();
@@ -187,20 +188,20 @@ graphStatus LiftingAscBackendOp(const ge::NodePtr &node) {
   for (auto &peer : asc_control->GetPeerAnchors()) {
     GELOGD("Replace src of edge %s->%s to %s", loop::BufferName(asc_control).c_str(), loop::BufferName(peer).c_str(),
            loop::BufferName(origin_control).c_str());
-    GE_ASSERT_GRAPH_SUCCESS(ge::GraphUtils::RemoveEdge(asc_control, peer));
-    GE_ASSERT_GRAPH_SUCCESS(ge::GraphUtils::AddEdge(origin_control, peer));
+    GE_ASSERT_GRAPH_SUCCESS(GraphUtils::RemoveEdge(asc_control, peer));
+    GE_ASSERT_GRAPH_SUCCESS(GraphUtils::AddEdge(origin_control, peer));
   }
   return GRAPH_SUCCESS;
 }
 
-graphStatus LiftingAscBackendOps(const std::vector<ge::NodePtr> &nodes) {
+graphStatus LiftingAscBackendOps(const std::vector<NodePtr> &nodes) {
   for (auto &node : nodes) {
     GE_ASSERT_GRAPH_SUCCESS(LiftingAscBackendOp(node));
   }
   return GRAPH_SUCCESS;
 }
 
-ge::OpDescPtr BuildOpDescForKernelBox(loop::KernelBox &kernel_box, std::vector<const ge::OutDataAnchor *> &origin_inputs) {
+OpDescPtr BuildOpDescForKernelBox(loop::KernelBox &kernel_box, std::vector<const ge::OutDataAnchor *> &origin_inputs) {
   auto *anchor = const_cast<ge::OutDataAnchor *>(kernel_box.TargetBuffer());
   GE_ASSERT_NOTNULL(anchor);
   std::string graph_name = loop::BufferName(anchor) + "_graph";
@@ -214,7 +215,7 @@ ge::OpDescPtr BuildOpDescForKernelBox(loop::KernelBox &kernel_box, std::vector<c
   asc_op.create_dynamic_input_inputs(asc_graph->GetInputs().size());
   asc_op.create_dynamic_output_outputs(1);
   GELOGI("Create fused asc backend op %s for kernel box %s", asc_op_name.c_str(), kernel_box.Name().c_str());
-  auto asc_desc = ge::OpDescUtils::GetOpDescFromOperator(asc_op);
+  auto asc_desc = OpDescUtils::GetOpDescFromOperator(asc_op);
   GE_ASSERT_NOTNULL(asc_desc);
   auto fuse_attrs = asc_desc->GetOrCreateAttrsGroup<AutoFuseAttrs>();
   GE_ASSERT_NOTNULL(fuse_attrs);
@@ -222,16 +223,18 @@ ge::OpDescPtr BuildOpDescForKernelBox(loop::KernelBox &kernel_box, std::vector<c
   fuse_attrs->SetAscGraph(asc_graph->SharedGraph(), kernel_box.Type());
   fuse_attrs->SetOriginOutputBuffers({anchor});
   fuse_attrs->SetOriginNodes(kernel_box.GetAscendIrNodes());
-  const auto buffer_desc = loop::GetBufferDesc(anchor);
+  auto buffer_desc = loop::GetBufferDesc(anchor);
   GE_ASSERT_NOTNULL(buffer_desc);
   GE_ASSERT_GRAPH_SUCCESS(asc_desc->UpdateOutputDesc(0, *buffer_desc));
+  for (size_t i = 0U; i < origin_inputs.size(); ++i) {
+    buffer_desc = loop::GetBufferDesc(origin_inputs[i]);
+    GE_ASSERT_NOTNULL(buffer_desc);
+    GE_ASSERT_GRAPH_SUCCESS(asc_desc->UpdateInputDesc(i, *buffer_desc));
+  }
   const auto sym_attr = asc_desc->MutableOutputDesc(0)->GetOrCreateAttrsGroup<SymbolicDescAttr>();
   GE_ASSERT_NOTNULL(sym_attr);
   GE_ASSERT_GRAPH_SUCCESS(
       loop::GetBufferShape(anchor, sym_attr->symbolic_tensor.MutableOriginSymbolShape().MutableDims()));
-  ge::ComputeGraphPtr origin_compute_graph = LoweringManager::GetFusedOriginComputeGraph(*fuse_attrs);
-  GE_ASSERT_NOTNULL(origin_compute_graph, "Failed to cut fused compute graph for kernel box %s",
-                    kernel_box.Name().c_str());
   return asc_desc;
 }
 
@@ -258,7 +261,7 @@ void RealizeUnusedBuffers(loop::KernelBox &kernel_box) {
   }
 }
 
-std::vector<loop::KernelBox> GetNodeKernelBoxes(const ge::NodePtr &node) {
+std::vector<loop::KernelBox> GetNodeKernelBoxes(const NodePtr &node) {
   std::vector<loop::KernelBox> kernel_boxes;
   for (auto &anchor : node->GetAllOutDataAnchors()) {
     kernel_boxes.push_back(loop::GetKernelBox(anchor));
@@ -266,9 +269,9 @@ std::vector<loop::KernelBox> GetNodeKernelBoxes(const ge::NodePtr &node) {
   return kernel_boxes;
 }
 
-bool IsNodeShouldLowering(const ge::NodePtr &node) {
+bool IsNodeShouldLowering(const NodePtr &node) {
   std::string super_kernel_scope;
-  if (ge::AttrUtils::GetStr(node->GetOpDesc(), "_super_kernel_scope", super_kernel_scope)) {
+  if (AttrUtils::GetStr(node->GetOpDesc(), "_super_kernel_scope", super_kernel_scope)) {
     GELOGI("Skip lowering node %s because it is in super kernel scope %s", node->GetName().c_str(),
            super_kernel_scope.c_str());
     return false;
@@ -297,7 +300,7 @@ bool IsAnyKernelBoxOversize(std::vector<loop::KernelBox> &kernel_boxes, const Lo
   return false;
 }
 
-void RealizeKernelBoxesByCategory(const ge::NodePtr &node, std::vector<loop::KernelBox> &kernel_boxes,
+void RealizeKernelBoxesByCategory(const NodePtr &node, std::vector<loop::KernelBox> &kernel_boxes,
                                   const LoweringConfig &config) {
   auto node_realize_reason = WhyRealizeByNodeCategory(node);
   if (!node_realize_reason.empty()) {
@@ -321,15 +324,15 @@ void RealizeKernelBoxesByCategory(const ge::NodePtr &node, std::vector<loop::Ker
   }
 }
 
-graphStatus AddDataEdgesForAscNode(const ge::NodePtr &asc_node, const std::vector<const ge::OutDataAnchor *> &inputs,
+graphStatus AddDataEdgesForAscNode(const NodePtr &asc_node, const std::vector<const OutDataAnchor *> &inputs,
                                    ge::OutDataAnchor *origin_output, std::set<const ge::Node *> &used_in_nodes) {
   const auto asc_out_anchor = asc_node->GetOutDataAnchor(0);
   GE_ASSERT_NOTNULL(asc_out_anchor);
   for (const auto &dst_anchor : origin_output->GetPeerInDataAnchors()) {
     GELOGD("Replace src of edge %s->%s to %s", loop::BufferName(origin_output).c_str(),
            loop::BufferName(dst_anchor).c_str(), loop::BufferName(asc_out_anchor).c_str());
-    GE_ASSERT_GRAPH_SUCCESS(ge::GraphUtils::RemoveEdge(origin_output->shared_from_this(), dst_anchor));
-    GE_ASSERT_GRAPH_SUCCESS(ge::GraphUtils::AddEdge(asc_out_anchor, dst_anchor));
+    GE_ASSERT_GRAPH_SUCCESS(GraphUtils::RemoveEdge(origin_output->shared_from_this(), dst_anchor));
+    GE_ASSERT_GRAPH_SUCCESS(GraphUtils::AddEdge(asc_out_anchor, dst_anchor));
   }
 
   for (size_t i = 0U; i < inputs.size(); i++) {
@@ -339,7 +342,7 @@ graphStatus AddDataEdgesForAscNode(const ge::NodePtr &asc_node, const std::vecto
     auto asc_input_anchor = asc_node->GetInDataAnchor(static_cast<int32_t>(i));
     GELOGD("Add new data edge %s->%s", loop::BufferName(ascend_out).c_str(),
            loop::BufferName(asc_input_anchor).c_str());
-    GE_ASSERT_GRAPH_SUCCESS(ge::GraphUtils::AddEdge(ascend_out->shared_from_this(), asc_input_anchor));
+    GE_ASSERT_GRAPH_SUCCESS(GraphUtils::AddEdge(ascend_out->shared_from_this(), asc_input_anchor));
   }
   return GRAPH_SUCCESS;
 }
@@ -384,18 +387,18 @@ graphStatus LowerConcat(const NodePtr &node) {
 }
 }  // namespace
 
-graphStatus LoweringManager::Lowering(const ge::NodePtr &node) {
+graphStatus LoweringManager::Lowering(const NodePtr &node) {
   GE_ASSERT_NOTNULL(node);
   GELOGD("Start lowering node %s(%s)", node->GetTypePtr(), node->GetNamePtr());
   return Instance().LowerImpl(node);
 }
 
-ge::ComputeGraphPtr LoweringManager::GetFusedOriginComputeGraph(const AutoFuseAttrs &attrs) {
+ComputeGraphPtr LoweringManager::GetFusedOriginComputeGraph(const AutoFuseAttrs &attrs) {
   GE_ASSERT_NOTNULL(attrs.GetAscGraph());
   std::string name = attrs.GetAscGraph()->GetName() + "_origin";
   GELOGI("Cut origin compute graph %s for asc graph %s", name.c_str(), attrs.GetAscGraph()->GetName().c_str());
-  ge::ComputeGraphPtr graph = std::make_shared<ge::ComputeGraph>(name);
-  std::map<const ge::OutDataAnchor *, ge::OutDataAnchorPtr> origin_to_replaced;
+  ComputeGraphPtr graph = std::make_shared<ComputeGraph>(name);
+  std::map<const OutDataAnchor *, OutDataAnchorPtr> origin_to_replaced;
   std::set<const ge::Node *> origin_ge_node;
   for (auto &node : attrs.GetOriginNodes()) {
     origin_ge_node.insert(node);
@@ -414,13 +417,13 @@ ge::ComputeGraphPtr LoweringManager::GetFusedOriginComputeGraph(const AutoFuseAt
         GE_ASSERT_NOTNULL(peer_out->GetOwnerNode());
         GE_ASSERT_NOTNULL(peer_out->GetOwnerNode()->GetOpDesc());
         GELOGD("Graph %s add data for source %s", name.c_str(), peer_out->GetOwnerNode()->GetName().c_str());
-        const auto op_desc = std::make_shared<ge::OpDesc>(loop::BufferName(peer_out), ge::DATA);
+        const auto op_desc = std::make_shared<OpDesc>(loop::BufferName(peer_out), DATA);
         op_desc->AddOutputDesc(peer_out->GetOwnerNode()->GetOpDesc()->GetOutputDesc(peer_out->GetIdx()));
-        ge::NodePtr data = graph->AddNode(op_desc);
+        NodePtr data = graph->AddNode(op_desc);
         origin_to_replaced[peer_out] = data->GetOutDataAnchor(0);
       }
     }
-    const auto copied = graph->AddNode(ge::GraphUtils::CopyOpDesc(node->GetOpDesc()));
+    const auto copied = graph->AddNode(GraphUtils::CopyOpDesc(node->GetOpDesc()));
     for (uint32_t i = 0U; i < node->GetAllInDataAnchorsSize(); i++) {
       auto copied_input = copied->GetInDataAnchor(static_cast<int32_t>(i));
       auto origin_input = node->GetInDataAnchor(static_cast<int32_t>(i));
@@ -428,7 +431,7 @@ ge::ComputeGraphPtr LoweringManager::GetFusedOriginComputeGraph(const AutoFuseAt
       if (peer_out != nullptr) {
         GELOGD("Graph %s add edge %s->%s", name.c_str(), loop::BufferName(peer_out).c_str(),
                loop::BufferName(copied_input).c_str());
-        GE_ASSERT_GRAPH_SUCCESS(ge::GraphUtils::AddEdge(origin_to_replaced[peer_out], copied_input));
+        GE_ASSERT_GRAPH_SUCCESS(GraphUtils::AddEdge(origin_to_replaced[peer_out], copied_input));
       }
     }
     for (uint32_t i = 0U; i < node->GetAllOutDataAnchorsSize(); i++) {
@@ -439,33 +442,35 @@ ge::ComputeGraphPtr LoweringManager::GetFusedOriginComputeGraph(const AutoFuseAt
   for (auto target_buffer : attrs.GetOriginOutputBuffers()) {
     auto iter = origin_to_replaced.find(target_buffer);
     GE_ASSERT(iter != origin_to_replaced.end());
-    auto desc = std::make_shared<ge::OpDesc>(loop::BufferName(target_buffer), ge::NETOUTPUT);
-    desc->AddInputDesc(ge::GeTensorDesc());
+    auto desc = std::make_shared<OpDesc>(loop::BufferName(target_buffer), NETOUTPUT);
+    desc->AddInputDesc(GeTensorDesc());
     const auto net_output = graph->AddNode(desc);
-    GE_ASSERT_GRAPH_SUCCESS(ge::GraphUtils::AddEdge(iter->second, net_output->GetInDataAnchor(0)));
+    GE_ASSERT_GRAPH_SUCCESS(GraphUtils::AddEdge(iter->second, net_output->GetInDataAnchor(0)));
   }
   GE_DUMP(graph, "After reconstruct graph");
   return graph;
 }
 
-graphStatus LoweringManager::FusedLoopToAscBackendOp(const ge::ComputeGraphPtr &graph, const AscBackendFuseConfig &config) {
+graphStatus LoweringManager::FusedLoopToAscBackendOp(const ComputeGraphPtr &graph, const AscBackendFuseConfig &config) {
   GE_ASSERT_NOTNULL(graph);
   GELOGI("Start fuse lowered graph %s to AscendC IR", graph->GetName().c_str());
   std::map<const ge::OutDataAnchor *, ge::OutDataAnchor *> ascend_out_to_asc_out;
   for (auto &node : graph->GetAllNodes()) {
     GE_ASSERT_NOTNULL(node);
     std::vector<loop::KernelBox> kernel_boxes = GetRealizedKernelBoxes(node, config);
-    ge::NodePtr expect_position = node;  // Start position for Asc op
+    NodePtr expect_position = node;  // Start position for Asc op
     for (auto &kernel_box : kernel_boxes) {
       auto *target_buffer = const_cast<ge::OutDataAnchor *>(kernel_box.TargetBuffer());
       GE_ASSERT_NOTNULL(target_buffer);
-      std::vector<const ge::OutDataAnchor *> inputs;
-      auto asc_node = graph->InsertNode(expect_position, BuildOpDescForKernelBox(kernel_box, inputs));
-      if (asc_node == nullptr) {  // Maybe trigger by unsupported asc dtype, we never failed lowering
+      std::vector<const OutDataAnchor *> inputs;
+      auto op_desc = BuildOpDescForKernelBox(kernel_box, inputs);
+      if (op_desc == nullptr) {  // Maybe trigger by unsupported asc dtype, we never failed lowering
         GELOGW("Drop kernel box %s for buffer %s as failed to build AscendC IR node", kernel_box.Name().c_str(),
                loop::BufferName(target_buffer).c_str());
         continue;
       }
+      auto asc_node = graph->InsertNode(expect_position, op_desc);
+      GE_ASSERT_NOTNULL(asc_node);
       expect_position = asc_node;
       ascend_out_to_asc_out[target_buffer] = asc_node->GetOutDataAnchor(0).get();
       for (auto &input : inputs) {
@@ -477,12 +482,12 @@ graphStatus LoweringManager::FusedLoopToAscBackendOp(const ge::ComputeGraphPtr &
       std::set<const ge::Node *> used_in_nodes;
       GE_ASSERT_GRAPH_SUCCESS(AddDataEdgesForAscNode(asc_node, inputs, target_buffer, used_in_nodes));
 
-      std::set<ge::NodePtr> unused_in_nodes;
+      std::set<NodePtr> unused_in_nodes;
       GE_ASSERT_GRAPH_SUCCESS(GetUnusedInNodes(kernel_box, used_in_nodes, unused_in_nodes));
       for (auto &ctl_node : unused_in_nodes) {
         GELOGI("Unused input %s(\"%s\") after lowering %s, add control edge to asc node %s", ctl_node->GetTypePtr(),
                ctl_node->GetNamePtr(), kernel_box.Name().c_str(), asc_node->GetName().c_str());
-        GE_ASSERT_GRAPH_SUCCESS(ge::GraphUtils::AddEdge(ctl_node->GetOutControlAnchor(), asc_node->GetInControlAnchor()));
+        GE_ASSERT_GRAPH_SUCCESS(GraphUtils::AddEdge(ctl_node->GetOutControlAnchor(), asc_node->GetInControlAnchor()));
       }
       GE_ASSERT_GRAPH_SUCCESS(MoveControlEdges(node, asc_node));
     }
@@ -490,9 +495,9 @@ graphStatus LoweringManager::FusedLoopToAscBackendOp(const ge::ComputeGraphPtr &
   return GRAPH_SUCCESS;
 }
 
-graphStatus LoweringManager::LiftingOneNodeAscBackendOp(const ge::ComputeGraphPtr &graph) {
+graphStatus LoweringManager::LiftingOneNodeAscBackendOp(const ComputeGraphPtr &graph) {
   GE_ASSERT_NOTNULL(graph);
-  std::map<ge::NodePtr, std::vector<ge::NodePtr>> node_maybe_lifting_outputs;
+  std::map<NodePtr, std::vector<NodePtr>> node_maybe_lifting_outputs;
   for (auto &node : graph->GetAllNodes()) {
     if (node->GetType() != "AscBackend") {
       continue;
@@ -522,9 +527,9 @@ graphStatus LoweringManager::LiftingOneNodeAscBackendOp(const ge::ComputeGraphPt
       GELOGD("Maybe lifting %s of node %s", node->GetName().c_str(), origin_output->GetOwnerNode()->GetName().c_str());
       if (maybe_lifting.size() == origin_output->GetOwnerNode()->GetAllOutDataAnchorsSize()) {
         GELOGI("Lift AscBackend nodes %s as num fused nodes %zu < %zu [%s]",
-               loop::StrJoin(maybe_lifting, [](const ge::NodePtr &n) { return n->GetName(); }).c_str(),
+               loop::StrJoin(maybe_lifting, [](const NodePtr &n) { return n->GetName(); }).c_str(),
                fuse_attrs->GetOriginNodes().size(), kMinComputeNodes,
-               loop::StrJoin(fuse_attrs->GetOriginNodes(), [](const ge::Node *n) {
+               loop::StrJoin(fuse_attrs->GetOriginNodes(), [](const Node *n) {
                  return n->GetType() + "(" + n->GetName() + ")";
                }).c_str());
         GE_ASSERT_GRAPH_SUCCESS(LiftingAscBackendOps(maybe_lifting));
@@ -535,7 +540,7 @@ graphStatus LoweringManager::LiftingOneNodeAscBackendOp(const ge::ComputeGraphPt
 
     GELOGI("Lift AscBackend node %s as num fused nodes %zu < %zu [%s]", node->GetName().c_str(),
            fuse_attrs->GetOriginNodes().size(), kMinComputeNodes,
-           loop::StrJoin(fuse_attrs->GetOriginNodes(), [](const ge::Node *n) {
+           loop::StrJoin(fuse_attrs->GetOriginNodes(), [](const Node *n) {
              return n->GetType() + "(" + n->GetName() + ")";
            }).c_str());
     GE_ASSERT_GRAPH_SUCCESS(LiftingAscBackendOp(node));
@@ -543,84 +548,11 @@ graphStatus LoweringManager::LiftingOneNodeAscBackendOp(const ge::ComputeGraphPt
   return GRAPH_SUCCESS;
 }
 
-graphStatus LoweringManager::SetDataDumpAttrForAscBc(ge::NodePtr &node) {
-  auto fuse_attrs = node->GetOpDesc()->GetAttrsGroup<AutoFuseAttrs>();
-  std::vector<const ge::Node *> original_nodes;
-  std::set<const ge::Node *> original_nodes_set;
-  for (const ge::Node * ge_node : fuse_attrs->GetOriginNodes()) {
-    original_nodes_set.insert(ge_node);
-  }
-  for (auto ge_node : original_nodes_set) {
-    original_nodes.emplace_back(ge_node);
-  }
-  std::vector<std::string> original_names;
-  std::vector<std::string> original_types;
-  for (const ge::Node * ge_node : original_nodes) {
-    std::vector<std::string> origin_op_names;
-    std::vector<std::string> origin_op_types;
-    ge::OpDescPtr op_desc = ge_node->GetOpDesc();
-    GE_CHECK_NOTNULL(op_desc);
-    bool is_has_attr = ge::AttrUtils::GetListStr(op_desc, ge::ATTR_NAME_DATA_DUMP_ORIGIN_OP_NAMES, origin_op_names);
-    ge::AttrUtils::GetListStr(op_desc, ge::ATTR_NAME_DATA_DUMP_ORIGIN_OP_TYPES, origin_op_types);
-    if (is_has_attr) {
-      if (!origin_op_names.empty()) {
-        for (auto &node_name : origin_op_names) {
-          if (!node_name.empty()) {
-            original_names.push_back(node_name);
-          }
-        }
-      }
-      if (!origin_op_types.empty()) {
-        for (auto &node_type : origin_op_types) {
-          if (!node_type.empty()) {
-            original_types.push_back(node_type);
-          }
-        }
-      }
-    } else {
-      original_names.push_back(op_desc->GetName());
-      original_types.push_back(op_desc->GetType());
-    }
-  }
-  GE_ASSERT_TRUE(ge::AttrUtils::SetListStr(node->GetOpDesc(), ge::ATTR_NAME_DATA_DUMP_ORIGIN_OP_NAMES, original_names),
-                 "Fail to set ATTR_NAME_DATA_DUMP_ORIGIN_OP_NAMES fail.");
-  GE_ASSERT_TRUE(ge::AttrUtils::SetListStr(node->GetOpDesc(), ge::ATTR_NAME_DATA_DUMP_ORIGIN_OP_TYPES, original_types),
-                 "Fail to set ATTR_NAME_DATA_DUMP_ORIGIN_OP_TYPES fail.");
-
-  bool is_multi_op = false;
-  for (const ge::Node *ge_node : original_nodes) {
-    if (ge::AttrUtils::GetBool(ge_node->GetOpDesc(), ge::ATTR_NAME_DATA_DUMP_IS_MULTIOP, is_multi_op)) {
-      (void) ge::AttrUtils::SetBool(node->GetOpDesc(), ge::ATTR_NAME_DATA_DUMP_IS_MULTIOP, is_multi_op);
-      break;
-    }
-  }
-  return GRAPH_SUCCESS;
-}
-
-graphStatus LoweringManager::DfxForAscBackendOp(const ge::ComputeGraphPtr &graph) {
-  GE_ASSERT_NOTNULL(graph);
-  for (auto &node : graph->GetAllNodes()) {
-    if (node->GetType() != "AscBackend") {
-      continue;
-    }
-    auto fuse_attrs = node->GetOpDesc()->GetAttrsGroup<AutoFuseAttrs>();
-    if (fuse_attrs == nullptr) {
-      continue;
-    }
-    // Reconstruct the original computation graph structure
-    ge::ComputeGraphPtr origin_compute_graph = GetFusedOriginComputeGraph(*fuse_attrs);
-    GE_ASSERT_NOTNULL(origin_compute_graph, "Failed to reconstruct original compute graph for ascBackend node");
-    // set data dump attr for ascbackend node
-    GE_ASSERT_SUCCESS(SetDataDumpAttrForAscBc(node));
-  }
-  return ge::SUCCESS;
-}
-
 bool LoweringManager::IsLoweringRegistered(const std::string &op_type) const {
   return lowerings_.find(op_type) != lowerings_.end();
 }
 
-void LoweringManager::Register(const std::string &op_type, const std::function<graphStatus(const ge::NodePtr &)> &lower) {
+void LoweringManager::Register(const std::string &op_type, const std::function<graphStatus(const NodePtr &)> &lower) {
   Instance().RegisterImpl(op_type, lower);
 }
 
@@ -630,11 +562,11 @@ LoweringManager &LoweringManager::Instance() {
 }
 
 void LoweringManager::RegisterImpl(const std::string &op_type,
-                                   const std::function<graphStatus(const ge::NodePtr &)> &lower) {
+                                   const std::function<graphStatus(const NodePtr &)> &lower) {
   lowerings_[op_type] = lower;
 }
 
-graphStatus LoweringManager::LowerImpl(const ge::NodePtr &node) {
+graphStatus LoweringManager::LowerImpl(const NodePtr &node) {
   auto op_type = node->GetType();
   auto iter = lowerings_.find(op_type);
   if (iter == lowerings_.end()) {
@@ -644,7 +576,7 @@ graphStatus LoweringManager::LowerImpl(const ge::NodePtr &node) {
   return iter->second(node);
 }
 
-graphStatus LoweringManager::LoweringGraph(const ge::ComputeGraphPtr &graph, const LoweringConfig &config) {
+graphStatus LoweringManager::LoweringGraph(const ComputeGraphPtr &graph, const LoweringConfig &config) {
   GE_ASSERT_NOTNULL(graph);
   GELOGI("Start lowering graph %s", graph->GetName().c_str());
   for (auto &node : graph->GetAllNodes()) {
@@ -687,7 +619,7 @@ graphStatus LoweringManager::LoweringGraph(const ge::ComputeGraphPtr &graph, con
   return GRAPH_SUCCESS;
 }
 
-graphStatus LoweringManager::LoweringGraphToAscBackend(const ge::ComputeGraphPtr &graph, const LoweringConfig &config,
+graphStatus LoweringManager::LoweringGraphToAscBackend(const ComputeGraphPtr &graph, const LoweringConfig &config,
                                                        const AscBackendFuseConfig &fuse_config) {
   GE_ASSERT_GRAPH_SUCCESS(LoweringGraph(graph, config));
   GE_ASSERT_GRAPH_SUCCESS(FusedLoopToAscBackendOp(graph, fuse_config));
@@ -701,7 +633,7 @@ graphStatus Broadcast(const std::vector<loop::Index> &indices, loop::Index &broa
     max_rank = std::max(max_rank, indices[i].size());
   }
   broadcasted.clear();
-  broadcasted.resize(max_rank, ge::Symbol(1));
+  broadcasted.resize(max_rank, Symbol(1));
   for (size_t current_dim = max_rank; current_dim > 0U; --current_dim) {
     size_t idx = current_dim - 1U;
     for (const auto &index : indices) {
@@ -716,7 +648,7 @@ graphStatus Broadcast(const std::vector<loop::Index> &indices, loop::Index &broa
   return GRAPH_SUCCESS;
 }
 
-graphStatus LowerPointwise(const ge::NodePtr &node,
+graphStatus LowerPointwise(const NodePtr &node,
                            const std::function<loop::LoopVar(const std::vector<loop::LoopVar> &)> &kernel) {
   std::vector<loop::Index> indices;
   std::vector<ge::DataType> dtypes;
@@ -725,7 +657,7 @@ graphStatus LowerPointwise(const ge::NodePtr &node,
     GE_ASSERT_NOTNULL(src);
     auto desc = src->GetOwnerNode()->GetOpDesc()->GetOutputDescPtr(src->GetIdx());
     GE_ASSERT_NOTNULL(desc);
-    auto sym_attr = desc->GetAttrsGroup<ge::SymbolicDescAttr>();
+    auto sym_attr = desc->GetAttrsGroup<SymbolicDescAttr>();
     GE_WARN_ASSERT(sym_attr != nullptr, "No symbolic desc attr for node %s", node->GetName().c_str());
     indices.emplace_back(sym_attr->symbolic_tensor.GetOriginSymbolShape().GetDims());
     dtypes.emplace_back(desc->GetDataType());
@@ -734,9 +666,6 @@ graphStatus LowerPointwise(const ge::NodePtr &node,
   std::vector<loop::LoopVar> vars;
   if (dtypes.size() > 1U) {
     loop::Index broadcasted;
-    GE_WARN_ASSERT(  // todo: 添加类型提升支持，当前对输入类型不一致的场景不进行Lowering融合
-        std::all_of(dtypes.begin(), dtypes.end(), [&dtypes](ge::DataType dtype) { return dtype == dtypes[0]; }),
-        "Lowering dtype promote is not support now, fallback lowering node %s", node->GetName().c_str());
     GE_ASSERT_GRAPH_SUCCESS(Broadcast(indices, broadcasted));
     for (int32_t i = 0; i < static_cast<int32_t>(dtypes.size()); ++i) {
       vars.emplace_back(loop::Broadcast(loop::Load(node->GetInDataAnchor(i)), indices[i], broadcasted));
@@ -753,11 +682,11 @@ graphStatus LowerPointwise(const ge::NodePtr &node,
   return GRAPH_SUCCESS;
 }
 
-graphStatus GetReduceDims(const ge::NodePtr &node, std::vector<int64_t> &reduce_axes, const std::string &input = "axes",
+graphStatus GetReduceDims(const NodePtr &node, std::vector<int64_t> &reduce_axes, const std::string &input = "axes",
                           const std::string &attr = "axes") {
   size_t num_inputs = node->GetAllInDataAnchorsSize();
   if (num_inputs == 1U) {
-    GE_WARN_ASSERT(ge::AttrUtils::GetListInt(node->GetOpDesc(), attr, reduce_axes));
+    GE_WARN_ASSERT(AttrUtils::GetListInt(node->GetOpDesc(), attr, reduce_axes));
     return GRAPH_SUCCESS;
   }
   GE_ASSERT(num_inputs == 2U);
@@ -790,11 +719,11 @@ graphStatus GetReduceDims(const ge::NodePtr &node, std::vector<int64_t> &reduce_
   return GRAPH_SUCCESS;
 }
 
-graphStatus LowerReduction(const ge::NodePtr &node, loop::ReduceType reduce_type) {
+graphStatus LowerReduction(const NodePtr &node, loop::ReduceType reduce_type) {
   std::vector<int64_t> reduce_axes;
   GE_WARN_ASSERT(GetReduceDims(node, reduce_axes) == GRAPH_SUCCESS);
   GE_WARN_ASSERT(reduce_axes.size() == 1U, "Only support reduce sum with one axis now");
-  const int64_t axis = reduce_axes[0];
+  int64_t axis = reduce_axes[0];
 
   auto reduce_anchor = node->GetInDataAnchor(0);
   GE_ASSERT_NOTNULL(reduce_anchor);
@@ -803,9 +732,14 @@ graphStatus LowerReduction(const ge::NodePtr &node, loop::ReduceType reduce_type
   GE_ASSERT_NOTNULL(src);
   auto desc = src->GetOwnerNode()->GetOpDesc()->GetOutputDescPtr(src->GetIdx());
   GE_ASSERT_NOTNULL(desc);
-  auto sym_attr = desc->GetAttrsGroup<ge::SymbolicDescAttr>();
+  auto sym_attr = desc->GetAttrsGroup<SymbolicDescAttr>();
   GE_WARN_ASSERT(sym_attr != nullptr, "No symbolic desc attr for node %s", node->GetName().c_str());
   const auto &src_dims = sym_attr->symbolic_tensor.GetOriginSymbolShape().GetDims();
+  if (axis < 0) {
+    GE_WARN_ASSERT(axis + static_cast<int64_t>(src_dims.size()) >= 0, "Reduce axis %ld over rank %zu", axis,
+                   src_dims.size());
+    axis += static_cast<int64_t>(src_dims.size());
+  }
   GE_WARN_ASSERT(axis >= 0 && static_cast<size_t>(axis) < src_dims.size(),
                  "Reduce axis %ld must >=0 and within rank %zu", axis, src_dims.size());
 
@@ -817,31 +751,34 @@ graphStatus LowerReduction(const ge::NodePtr &node, loop::ReduceType reduce_type
   return GRAPH_SUCCESS;
 }
 
-REGISTER_POINTWISE_LOWER(Add, loop::Add);
-REGISTER_POINTWISE_LOWER(Log, loop::Log);
-REGISTER_POINTWISE_LOWER(Div, loop::Div);
-REGISTER_POINTWISE_LOWER(Exp, loop::Exp);
 REGISTER_POINTWISE_LOWER(Abs, loop::Abs);
-REGISTER_POINTWISE_LOWER(Mul, loop::Mul);
+REGISTER_POINTWISE_LOWER(Add, loop::Add);
+REGISTER_POINTWISE_LOWER(Div, loop::Div);
+REGISTER_POINTWISE_LOWER(Equal, loop::Eq);
+REGISTER_POINTWISE_LOWER(Erf, loop::Erf);
+REGISTER_POINTWISE_LOWER(Exp, loop::Exp);
+REGISTER_POINTWISE_LOWER(GreaterEqual, loop::Ge);
+REGISTER_POINTWISE_LOWER(Greater, loop::Gt);
 REGISTER_POINTWISE_LOWER(IsNan, loop::IsNan);
+REGISTER_POINTWISE_LOWER(LessEqual, loop::Le);
+REGISTER_POINTWISE_LOWER(Log, loop::Log);
+REGISTER_POINTWISE_LOWER(LogicalAnd, loop::LogicalAnd);
+REGISTER_POINTWISE_LOWER(LogicalOr, loop::LogicalOr);
+REGISTER_POINTWISE_LOWER(LogicalNot, loop::LogicalNot);
+REGISTER_POINTWISE_LOWER(Maximum, loop::Maximum);
+REGISTER_POINTWISE_LOWER(Minimum, loop::Minimum);
+REGISTER_POINTWISE_LOWER(Mul, loop::Mul);
+REGISTER_POINTWISE_LOWER(NotEqual, loop::Ne);
+REGISTER_POINTWISE_LOWER(Neg, loop::Neg);
+REGISTER_POINTWISE_LOWER(RealDiv, loop::TrueDiv);
+REGISTER_POINTWISE_LOWER(Reciprocal, loop::Reciprocal);
+REGISTER_POINTWISE_LOWER(Relu, loop::Relu);
 REGISTER_POINTWISE_LOWER(Rsqrt, loop::Rsqrt);
 REGISTER_POINTWISE_LOWER(Sigmoid, loop::Sigmoid);
 REGISTER_POINTWISE_LOWER(Sign, loop::Sign);
-REGISTER_POINTWISE_LOWER(Select, loop::Where);
-REGISTER_POINTWISE_LOWER(LogicalAnd, loop::LogicalAnd);
-REGISTER_POINTWISE_LOWER(LogicalOr, loop::LogicalOr);
-REGISTER_POINTWISE_LOWER(LessEqual, loop::Le);
-REGISTER_POINTWISE_LOWER(LogicalNot, loop::LogicalNot);
-REGISTER_POINTWISE_LOWER(Neg, loop::Neg);
 REGISTER_POINTWISE_LOWER(Sqrt, loop::Sqrt);
 REGISTER_POINTWISE_LOWER(Sub, loop::Sub);
-REGISTER_POINTWISE_LOWER(RealDiv, loop::TrueDiv);
-REGISTER_POINTWISE_LOWER(Equal, loop::Eq);
-REGISTER_POINTWISE_LOWER(NotEqual, loop::Ne);
-REGISTER_POINTWISE_LOWER(Greater, loop::Gt);
-REGISTER_POINTWISE_LOWER(Maximum, loop::Maximum);
-REGISTER_POINTWISE_LOWER(Minimum, loop::Minimum);
-REGISTER_POINTWISE_LOWER(Relu, loop::Relu);
+REGISTER_POINTWISE_LOWER(Select, loop::Where);
 REGISTER_POINTWISE_LOWER(Tanh, loop::Tanh);
 
 REGISTER_REDUCTION_LOWER(ReduceSum, loop::ReduceType::kSum);
@@ -859,92 +796,136 @@ REGISTER_LOWERING_WITH_EXISTED(ConcatV2, LowerConcat);
 REGISTER_LOWERING_WITH_EXISTED(ConcatV2D, LowerConcat);
 
 REGISTER_LOWERING(BiasAdd) {
-    std::vector<ge::Expression> dims;
-    auto src = node->GetInDataAnchor(0)->GetPeerOutAnchor();
-    GE_ASSERT_NOTNULL(src);
-    GE_WARN_ASSERT(loop::GetBufferShape(src, dims) == GRAPH_SUCCESS);
-    std::string data_format;
-    GE_ASSERT(ge::AttrUtils::GetStr(node->GetOpDesc(), "data_format", data_format));
+  std::vector<Expression> dims;
+  auto src = node->GetInDataAnchor(0)->GetPeerOutAnchor();
+  GE_ASSERT_NOTNULL(src);
+  GE_WARN_ASSERT(loop::GetBufferShape(src, dims) == GRAPH_SUCCESS);
+  std::string data_format;
+  GE_ASSERT(AttrUtils::GetStr(node->GetOpDesc(), "data_format", data_format));
 
-    int32_t offset = -1;
-    if (data_format == "NHWC") {
-      offset = dims.size() - 3;
-    } else if (data_format == "NCHW") {
-      offset = dims.size() - 1;
-    } else {
-      GELOGI("biasAdd data format can only be NHCW or NCHW.");
-      return GRAPH_FAILED;
-    }
+  int32_t offset = -1;
+  if (data_format == "NHWC") {
+    offset = dims.size() - 3;
+  } else if (data_format == "NCHW") {
+    offset = dims.size() - 1;
+  } else {
+    GELOGI("biasAdd data format can only be NHCW or NCHW.");
+    return GRAPH_FAILED;
+  }
 
-    std::vector<loop::BroadcastOp::DimKind> status;
-    status.resize(dims.size(), loop::BroadcastOp::DimKind::kNewAxis);
-    status[offset] = loop::BroadcastOp::DimKind::kNormal;
-    std::vector<loop::LoopVar> vars = {loop::Load(node->GetInDataAnchor(0)),
-          loop::Broadcast(loop::Load(node->GetInDataAnchor(1)), status)};
-    auto out_anchor = node->GetOutDataAnchor(0);
-    GE_ASSERT_NOTNULL(out_anchor);
-    (void)loop::Store(out_anchor, loop::Add(vars));
-    return GRAPH_SUCCESS;
+  std::vector<loop::BroadcastOp::DimKind> status;
+  status.resize(dims.size(), loop::BroadcastOp::DimKind::kNewAxis);
+  status[offset] = loop::BroadcastOp::DimKind::kNormal;
+  std::vector<loop::LoopVar> vars = {loop::Load(node->GetInDataAnchor(0)),
+                                     loop::Broadcast(loop::Load(node->GetInDataAnchor(1)), status)};
+  auto out_anchor = node->GetOutDataAnchor(0);
+  GE_ASSERT_NOTNULL(out_anchor);
+  (void)loop::Store(out_anchor, loop::Add(vars));
+  return GRAPH_SUCCESS;
 }
 
 REGISTER_LOWERING(ZerosLike) {
-    auto src = node->GetInDataAnchor(0)->GetPeerOutAnchor();
-    GE_ASSERT_NOTNULL(src);
-    auto desc = src->GetOwnerNode()->GetOpDesc()->GetOutputDescPtr(src->GetIdx());
-    GE_ASSERT_NOTNULL(desc);
-    auto dtype = desc->GetDataType();
-    std::vector<ge::Expression> dims;
-    GE_WARN_ASSERT(loop::GetBufferShape(src, dims) == GRAPH_SUCCESS);
+  auto src = node->GetInDataAnchor(0)->GetPeerOutAnchor();
+  GE_ASSERT_NOTNULL(src);
+  auto desc = src->GetOwnerNode()->GetOpDesc()->GetOutputDescPtr(src->GetIdx());
+  GE_ASSERT_NOTNULL(desc);
+  auto dtype = desc->GetDataType();
+  std::vector<Expression> dims;
+  GE_WARN_ASSERT(loop::GetBufferShape(src, dims) == GRAPH_SUCCESS);
 
-    loop::LoopVar scalar_var = loop::Scalar("0", dtype);
-    std::vector<loop::BroadcastOp::DimKind> status(dims.size(), loop::BroadcastOp::DimKind::kNewAxis);
-    status.resize(dims.size(), loop::BroadcastOp::DimKind::kNewAxis);
-    (void)loop::Store(node->GetOutDataAnchor(0), loop::Broadcast(scalar_var, status));
-    return GRAPH_SUCCESS;
+  loop::LoopVar scalar_var = loop::Scalar("0", dtype);
+  std::vector<loop::BroadcastOp::DimKind> status(dims.size(), loop::BroadcastOp::DimKind::kNewAxis);
+  status.resize(dims.size(), loop::BroadcastOp::DimKind::kNewAxis);
+  (void)loop::Store(node->GetOutDataAnchor(0), loop::Broadcast(scalar_var, status));
+  return GRAPH_SUCCESS;
 }
 
 REGISTER_LOWERING(AddN) {
-    loop::Index broadcasted;
-    std::vector<loop::Index> indices;
-    for (auto &in_anchor : node->GetAllInDataAnchors()) {
-      auto src = in_anchor->GetPeerOutAnchor();
-      GE_ASSERT_NOTNULL(src);
-      auto desc = src->GetOwnerNode()->GetOpDesc()->GetOutputDescPtr(src->GetIdx());
-      GE_ASSERT_NOTNULL(desc);
-      auto sym_attr = desc->GetAttrsGroup<ge::SymbolicDescAttr>();
-      GE_WARN_ASSERT(sym_attr != nullptr, "No symbolic desc attr for node %s", node->GetName().c_str());
-      indices.emplace_back(sym_attr->symbolic_tensor.GetOriginSymbolShape().GetDims());
-    }
-    GE_ASSERT_GRAPH_SUCCESS(Broadcast(indices, broadcasted));
+  loop::Index broadcasted;
+  std::vector<loop::Index> indices;
+  for (auto &in_anchor : node->GetAllInDataAnchors()) {
+    auto src = in_anchor->GetPeerOutAnchor();
+    GE_ASSERT_NOTNULL(src);
+    auto desc = src->GetOwnerNode()->GetOpDesc()->GetOutputDescPtr(src->GetIdx());
+    GE_ASSERT_NOTNULL(desc);
+    auto sym_attr = desc->GetAttrsGroup<SymbolicDescAttr>();
+    GE_WARN_ASSERT(sym_attr != nullptr, "No symbolic desc attr for node %s", node->GetName().c_str());
+    indices.emplace_back(sym_attr->symbolic_tensor.GetOriginSymbolShape().GetDims());
+  }
+  GE_ASSERT_GRAPH_SUCCESS(Broadcast(indices, broadcasted));
 
-    auto sum = loop::Broadcast(loop::Load(node->GetInDataAnchor(0)), indices[0], broadcasted);
-    for (size_t i = 1U; i < node->GetAllInDataAnchorsSize(); i++) {
-      sum = loop::Add(
-          sum, loop::Broadcast(loop::Load(node->GetInDataAnchor(static_cast<int32_t>(i))), indices[i], broadcasted));
-    }
-    loop::Store(node->GetOutDataAnchor(0), sum);
-    return GRAPH_SUCCESS;
+  auto sum = loop::Broadcast(loop::Load(node->GetInDataAnchor(0)), indices[0], broadcasted);
+  for (size_t i = 1U; i < node->GetAllInDataAnchorsSize(); i++) {
+    sum = loop::Add(
+        sum, loop::Broadcast(loop::Load(node->GetInDataAnchor(static_cast<int32_t>(i))), indices[i], broadcasted));
+  }
+  loop::Store(node->GetOutDataAnchor(0), sum);
+  return GRAPH_SUCCESS;
 }
 
 REGISTER_LOWERING(Square) {
-    auto x = loop::Load(node->GetInDataAnchor(0));
-    loop::Store(node->GetOutDataAnchor(0), loop::Mul(x, x));
-    return GRAPH_SUCCESS;
+  auto x = loop::Load(node->GetInDataAnchor(0));
+  loop::Store(node->GetOutDataAnchor(0), loop::Mul(x, x));
+  return GRAPH_SUCCESS;
 }
 
 REGISTER_LOWERING(SquaredDifference) {
-    auto kernel = [](const std::vector<loop::LoopVar> &vars) -> loop::LoopVar {
-      auto sub = loop::Sub(vars[0], vars[1]);
-      return loop::Mul(sub, sub);
-    };
-    return LowerPointwise(node, kernel);
+  auto kernel = [](const std::vector<loop::LoopVar> &vars) -> loop::LoopVar {
+    auto sub = loop::Sub(vars[0], vars[1]);
+    return loop::Mul(sub, sub);
+  };
+  return LowerPointwise(node, kernel);
 }
 
 REGISTER_LOWERING(Cast) {
-    auto x = loop::Load(node->GetInDataAnchor(0));
-    int32_t data_type = 0;
-    GE_ASSERT_TRUE(ge::AttrUtils::GetInt(node->GetOpDesc(), "dst_type", data_type));
-    loop::Store(node->GetOutDataAnchor(0), loop::Cast(x, static_cast<ge::DataType>(data_type)));
-    return GRAPH_SUCCESS;
+  auto x = loop::Load(node->GetInDataAnchor(0));
+  int32_t data_type = 0;
+  GE_ASSERT_TRUE(ge::AttrUtils::GetInt(node->GetOpDesc(), "dst_type", data_type));
+  loop::Store(node->GetOutDataAnchor(0), loop::Cast(x, static_cast<ge::DataType>(data_type)));
+  return GRAPH_SUCCESS;
+}
+
+REGISTER_LOWERING(BatchMatMulV2) {
+  const auto x_anchor = node->GetInDataAnchor(0);
+  const auto y_anchor = node->GetInDataAnchor(1);
+  GE_ASSERT_NOTNULL(x_anchor);
+  GE_ASSERT_NOTNULL(y_anchor);
+  std::vector<ge::Expression> x_dims;
+  GE_WARN_ASSERT_GRAPH_SUCCESS(loop::GetBufferShape(x_anchor, x_dims));
+  GE_WARN_ASSERT(x_dims.size() == 3, "BatchMatMulV2 input x must be 3D");
+  std::vector<ge::Expression> y_dims;
+  GE_WARN_ASSERT_GRAPH_SUCCESS(loop::GetBufferShape(y_anchor, y_dims));
+  GE_WARN_ASSERT(y_dims.size() == 3, "BatchMatMulV2 input y must be 3D");
+  GE_WARN_ASSERT(node->GetInDataNodesAndAnchors().size() == 2U, "Skip vectorize BatchMatMulV2 as has optional inputs");
+
+  bool transpose_a = false;
+  bool transpose_b = false;
+  (void)AttrUtils::GetBool(node->GetOpDesc(), "adj_x1", transpose_a);
+  (void)AttrUtils::GetBool(node->GetOpDesc(), "adj_x2", transpose_b);
+  GE_WARN_ASSERT(!transpose_a, "Skip vectorize BatchMatMulV2 as input x1 transposed");
+  int32_t offset = 0;
+  (void)AttrUtils::GetInt(node->GetOpDesc(), "offset_x", offset);
+  GE_WARN_ASSERT(offset == 0, "Skip vectorize BatchMatMulV2 as offset %d not 0", offset);
+  y_dims = transpose_b ? std::vector<ge::Expression>{y_dims[0], y_dims[2], y_dims[1]} : y_dims;
+  const auto &batch_size = x_dims[0];
+  const auto &m_size = x_dims[1];
+  const auto &k_size = y_dims[1];
+  const auto &n_size = y_dims[2];
+  GE_WARN_ASSERT(n_size == Symbol(1), "Skip vectorize BatchMatMulV2 as n %s is not 1", n_size.Str().get());
+  int64_t const_k = 0U;
+  GE_WARN_ASSERT(k_size.GetConstValue(const_k), "Skip vectorize BatchMatMulV2 as k %s not const", k_size.Str().get());
+  const int64_t max_k = AutoFuseConfig::LoweringConfig().max_k_for_vectorize_mm;
+  GE_WARN_ASSERT(const_k <= max_k, "Skip vectorize BatchMatMulV2 as k %ld > %ld", const_k, max_k);
+
+  // [BS, M, K] * [BS, K, 1] -> [BS, M, 1]
+  auto x = loop::Load(x_anchor);
+  auto y = loop::Load(y_anchor);
+  y = transpose_b ? y : loop::Permute(y, {0, 2, 1});  // [BS, K, 1] -> [BS, 1, K]
+  // [BS, 1, K] -> [BS, M, K]
+  y = loop::Broadcast(y, {batch_size, Symbol(1), k_size}, {batch_size, m_size, k_size});
+  const auto z = loop::Mul(x, y);  // [BS, M, K] * [BS, M, K] -> [BS, M, K]
+  loop::StoreReduction(loop::ReduceType::kSum, node->GetOutDataAnchor(0), z, {batch_size, m_size, k_size},
+                       {2});  // [BS, M, K] -> [BS, M, 1]
+  return GRAPH_SUCCESS;
 }
 }  // namespace ge

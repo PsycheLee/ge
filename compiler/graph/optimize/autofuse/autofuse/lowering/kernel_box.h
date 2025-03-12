@@ -21,7 +21,6 @@
 #include "loop_common.h"
 #include "loop_ops.h"
 
-
 namespace ge {
 namespace loop {
 // lazy init extra data, never hold any sharedptr of the node
@@ -72,7 +71,7 @@ struct KernelBoxMeta {
       if (node != nullptr && seen_nodes.insert(node).second) {
         if (extra->stream_label.empty()) {
           // todo: use metadef defined attr micro
-          (void)ge::AttrUtils::GetStr(node->GetOpDesc(), "_user_stream_label", extra->stream_label);
+          (void)AttrUtils::GetStr(node->GetOpDesc(), "_user_stream_label", extra->stream_label);
         }
         extra->ascend_ir_nodes.push_back(node.get());
       }
@@ -202,10 +201,10 @@ class KernelBox {
 
   template <typename T, typename... Args>
   auto Realize(const std::string &graph_name = "graph", Args... rest) -> std::shared_ptr<T> {
-    GE_ASSERT(Var().IsValid());
+    GE_WARN_ASSERT(Var().IsValid());
     auto graph = std::make_shared<T>(graph_name.c_str(), rest...);
     OpsGuard guarder(graph);
-    GE_ASSERT_GRAPH_SUCCESS(Var().Op()->Realize());
+    GE_WARN_ASSERT_GRAPH_SUCCESS(Var().Op()->Realize());
     return graph;
   }
 
@@ -232,4 +231,3 @@ class KernelBox {
 }  // namespace ge
 
 #endif  // AUTOFUSE_LOWERING_KERNEL_BOX_H_
-

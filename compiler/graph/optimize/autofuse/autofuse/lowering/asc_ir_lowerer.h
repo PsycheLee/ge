@@ -16,7 +16,6 @@
 
 #include "graph/node.h"
 #include "loop_api.h"
-#include "utils/autofuse_attrs.h"
 
 namespace ge {
 class AscIrLowerer {
@@ -25,12 +24,13 @@ class AscIrLowerer {
   graphStatus Lifting(const ComputeGraphPtr &graph) const;
 
  private:
+  bool do_lowered_ = false;
   graphStatus RemoveUnusedEdges(const ComputeGraphPtr &graph);
   graphStatus PruneUnusedNodesAfterLifting(const ge::ComputeGraphPtr &graph) const;
+  graphStatus DfxForAscBackendOp(const ComputeGraphPtr &graph) const;
   std::set<std::pair<OutDataAnchorPtr, InDataAnchorPtr>> removed_edges_;
   std::set<NodePtr> replaced_nodes_;
 };
 }  // namespace ge
 
 #endif  // AUTOFUSE_LOWERING_ASC_IR_LOWERER_H_
-

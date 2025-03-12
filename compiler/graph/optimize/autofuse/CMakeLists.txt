@@ -230,7 +230,8 @@ add_subdirectory(autofuse)
 set(TARGET_LIST_FOR_MERGE
         ascir_builtin_ops
         ascir
-        autofusion
+        bautofusion
+        ascgen_common
         )
 
 add_definitions(-DFORMULAS_PERF)

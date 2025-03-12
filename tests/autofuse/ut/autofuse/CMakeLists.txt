@@ -24,7 +24,7 @@ add_library(autofuse_ut OBJECT
 )
 
 target_link_libraries(autofuse_ut
-        autofusion
+        aihacb_autofusion
         ascend_ir
         graph_base
         graph

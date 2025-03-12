@@ -55,7 +55,7 @@ ConstGeTensorDescPtr GetBufferDesc(const OutDataAnchor *buffer) {
 graphStatus GetBufferShape(const OutDataAnchor *buffer, std::vector<Expression> &dims) {
   const auto desc = GetBufferDesc(buffer);
   GE_WARN_ASSERT(desc != nullptr);
-  const auto sym_attr = desc->GetAttrsGroup<ge::SymbolicDescAttr>();
+  const auto sym_attr = desc->GetAttrsGroup<SymbolicDescAttr>();
   if (sym_attr == nullptr) {
     return GRAPH_FAILED;
   }
@@ -63,41 +63,46 @@ graphStatus GetBufferShape(const OutDataAnchor *buffer, std::vector<Expression> 
   return GRAPH_SUCCESS;
 }
 
-graphStatus GetBufferShape(const ge::OutDataAnchorPtr &buffer, std::vector<ge::Expression> &dims) {
+graphStatus GetBufferShape(const OutDataAnchorPtr &buffer, std::vector<Expression> &dims) {
   return GetBufferShape(buffer.get(), dims);
 }
 
-void GetStrideAndOffset(const ge::Expression &expr, const std::vector<ge::Expression> &symbols,
-                        std::vector<ge::Expression> &strides, ge::Expression &offset) {
-  const ge::Expression simplified = expr.Simplify();
-  std::vector<std::pair<ge::Expression, ge::Expression>> offset_stubs;
+graphStatus GetBufferShape(const InDataAnchorPtr &buffer, std::vector<Expression> &dims) {
+  GE_WARN_ASSERT(buffer != nullptr && buffer->GetPeerOutAnchor() != nullptr);
+  return GetBufferShape(buffer->GetPeerOutAnchor(), dims);
+}
+
+void GetStrideAndOffset(const Expression &expr, const std::vector<Expression> &symbols,
+                        std::vector<Expression> &strides, Expression &offset) {
+  const Expression simplified = expr.Simplify();
+  std::vector<std::pair<Expression, Expression>> offset_stubs;
   offset_stubs.reserve(symbols.size());
   for (auto &symbol : symbols) {
-    offset_stubs.emplace_back(symbol, ge::Symbol(0));
+    offset_stubs.emplace_back(symbol, Symbol(0));
   }
   offset = simplified.Subs(offset_stubs).Simplify();
-  ge::Expression expr_no_offset = (simplified - offset).Simplify();
+  Expression expr_no_offset = (simplified - offset).Simplify();
   for (size_t i = 0U; i < symbols.size(); ++i) {
-    std::vector<std::pair<ge::Expression, ge::Expression>> stubs;
+    std::vector<std::pair<Expression, Expression>> stubs;
     stubs.reserve(symbols.size());
     for (size_t j = 0U; j < symbols.size(); ++j) {
-      stubs.emplace_back(symbols[j], j == i ? ge::Symbol(1) : ge::Symbol(0));
+      stubs.emplace_back(symbols[j], j == i ? Symbol(1) : Symbol(0));
     }
     strides.emplace_back(expr_no_offset.Subs(stubs).Simplify());
   }
 }
 
-std::vector<ge::Expression> ContiguousStrides(const std::vector<ge::Expression> &dims) {
+std::vector<Expression> ContiguousStrides(const std::vector<Expression> &dims) {
   if (dims.empty()) {
     return {};
   }
-  std::vector<ge::Expression> strides(dims.size(), ge::Symbol(1));
+  std::vector<Expression> strides(dims.size(), Symbol(1));
   for (size_t i = dims.size() - 1U; i > 0U; --i) {
     strides[i - 1] = strides[i] * dims[i];
   }
   for (size_t i = 0U; i < dims.size(); ++i) {
-    if (dims[i] == ge::Symbol(1) || dims[i] == ge::Symbol(0)) {
-      strides[i] = ge::Symbol(0);  // 保证dim size为0或1时，stride必定为0，简化stride判定规则，
+    if (dims[i] == Symbol(1) || dims[i] == Symbol(0)) {
+      strides[i] = Symbol(0);  // 保证dim size为0或1时，stride必定为0，简化stride判定规则，
     }
   }
   return strides;

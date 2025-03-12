@@ -130,6 +130,37 @@ ununsed nodes: []
 )");
 }
 
+TEST_F(LoopAscIrLowerPrunerUT, SkipLoweringIfGraphAlreadyFused) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s0", "s1", "s2"});
+    auto abs = es::Abs(data0);
+    abs.SetSymbolShape({"s0", "s1", "s2"});
+    auto exp = es::Exp(abs);
+    exp.SetSymbolShape({"s0", "s1", "s2"});
+    es_graph_->SetOutput(exp, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+
+  const auto kFusePass = [](const ComputeGraphPtr &cg) {
+    ge::AscIrLowerer lowerer;
+    ASSERT_EQ(lowerer.Lowering(cg), GRAPH_SUCCESS);
+    ASSERT_EQ(lowerer.Lifting(cg), GRAPH_SUCCESS);
+
+    EXPECT_EQ(ReadableComputeGraph(cg), R"(ComputeGraph(graph)
+tmp0 = ge.Data(data0, [])
+tmp1 = ge.AscBackend(Exp_1_out0_asc, [tmp0])
+tmp2 = ge.NetOutput(NetOutput, [tmp1])
+ununsed nodes: []
+)");
+  };
+
+  kFusePass(cg);
+  kFusePass(cg);
+}
+
 TEST_F(LoopAscIrLowerPrunerUT, GraphFusedAndPrunedAfterAscIrLowerLifting) {
   [this]() {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);

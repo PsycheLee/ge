@@ -16,7 +16,6 @@
 
 #include "graph/node.h"
 #include "loop_api.h"
-#include "utils/autofuse_attrs.h"
 
 namespace ge {
 struct LoweringConfig {
@@ -32,43 +31,41 @@ constexpr AscBackendFuseConfig kAscBackendFuseConfig;
 
 class LoweringManager {
  public:
-  static graphStatus LoweringGraphToAscBackend(const ge::ComputeGraphPtr &graph,
+  static graphStatus LoweringGraphToAscBackend(const ComputeGraphPtr &graph,
                                                const LoweringConfig &config = kLoweringConfig,
                                                const AscBackendFuseConfig &fuse_config = kAscBackendFuseConfig);
-  static graphStatus Lowering(const ge::NodePtr &node);
-  static graphStatus LoweringGraph(const ge::ComputeGraphPtr &graph, const LoweringConfig &config = kLoweringConfig);
-  static graphStatus FusedLoopToAscBackendOp(const ge::ComputeGraphPtr &graph,
+  static graphStatus Lowering(const NodePtr &node);
+  static graphStatus LoweringGraph(const ComputeGraphPtr &graph, const LoweringConfig &config = kLoweringConfig);
+  static graphStatus FusedLoopToAscBackendOp(const ComputeGraphPtr &graph,
                                              const AscBackendFuseConfig &config = kAscBackendFuseConfig);
-  static graphStatus LiftingOneNodeAscBackendOp(const ge::ComputeGraphPtr &graph);
-  static ge::ComputeGraphPtr GetFusedOriginComputeGraph(const AutoFuseAttrs &attrs);
-  static graphStatus SetDataDumpAttrForAscBc(ge::NodePtr &node);
-  static graphStatus DfxForAscBackendOp(const ge::ComputeGraphPtr &graph);
+  static graphStatus LiftingOneNodeAscBackendOp(const ComputeGraphPtr &graph);
+  static ComputeGraphPtr GetFusedOriginComputeGraph(const AutoFuseAttrs &attrs);
 
   [[nodiscard]] bool IsLoweringRegistered(const std::string &op_type) const;
-  static void Register(const std::string &op_type, const std::function<graphStatus(const ge::NodePtr &)> &lower);
+  static void Register(const std::string &op_type, const std::function<graphStatus(const NodePtr &)> &lower);
 
  private:
   LoweringManager() = default;
   ~LoweringManager() = default;
 
   static LoweringManager &Instance();
-  void RegisterImpl(const std::string &op_type, const std::function<graphStatus(const ge::NodePtr &)> &lower);
-  graphStatus LowerImpl(const ge::NodePtr &node);
-  std::map<std::string, std::function<graphStatus(const ge::NodePtr &)>> lowerings_;
+  void RegisterImpl(const std::string &op_type, const std::function<graphStatus(const NodePtr &)> &lower);
+  graphStatus LowerImpl(const NodePtr &node);
+  std::map<std::string, std::function<graphStatus(const NodePtr &)>> lowerings_;
 };
 
 graphStatus Broadcast(const std::vector<loop::Index> &indices, loop::Index &broadcasted);
-graphStatus LowerPointwise(const ge::NodePtr &node,
+graphStatus LowerPointwise(const NodePtr &node,
                            const std::function<loop::LoopVar(const std::vector<loop::LoopVar> &)> &kernel);
-graphStatus LowerReduction(const ge::NodePtr &node, loop::ReduceType reduce_type);
+graphStatus LowerReduction(const NodePtr &node, loop::ReduceType reduce_type);
 
 #define REGISTER_LOWERING(T)                           \
-  static graphStatus Lowering##T(const ge::NodePtr &node); \
+  static graphStatus Lowering##T(const NodePtr &node); \
   const static bool kLowering##T##Registered = []() {  \
     LoweringManager::Register(#T, Lowering##T);        \
     return true;                                       \
   }();                                                 \
-  static graphStatus Lowering##T(const ge::NodePtr &node)
+  static graphStatus Lowering##T(const NodePtr &node)
 
 #define REGISTER_LOWERING_WITH_EXISTED(OP, FUNC) \
   REGISTER_LOWERING(OP) {                        \
@@ -87,4 +84,3 @@ graphStatus LowerReduction(const ge::NodePtr &node, loop::ReduceType reduce_type
 }  // namespace ge
 
 #endif  // AUTOFUSE_LOWERING_LOWERING_H_
-

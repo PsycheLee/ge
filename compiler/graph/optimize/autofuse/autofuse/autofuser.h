@@ -12,6 +12,8 @@
 #define AUTOFUSE_AUTOFUSER_H
 
 #include "lowering/asc_ir_lowerer.h"
+#include "can_fuse/fusion_strategy_solver.h"
+#include "post_process/asc_backend_post_processor.h"
 #include "ge_common/ge_api_types.h"
 #include "graph/compute_graph.h"
 

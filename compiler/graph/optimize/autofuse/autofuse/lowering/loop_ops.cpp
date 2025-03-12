@@ -28,7 +28,7 @@ graphStatus LoopOp::Dfs(const LoopOp *start, const std::function<graphStatus(con
   while (!stack.empty()) {
     auto *current = stack.top();
     stack.pop();
-    GE_ASSERT_GRAPH_SUCCESS(func(current));
+    GE_WARN_ASSERT_GRAPH_SUCCESS(func(current));
     for (auto it = current->inputs_.rbegin(); it != current->inputs_.rend(); ++it) {
       stack.push(it->get());
     }
@@ -43,7 +43,7 @@ graphStatus LoopOp::StrictTopoExecute(const LoopOp *start, const std::function<g
     return GRAPH_SUCCESS;
   });
   for (const auto &item : loop_ops) {
-    GE_ASSERT_GRAPH_SUCCESS(func(item.second));
+    GE_WARN_ASSERT_GRAPH_SUCCESS(func(item.second));
   }
   return GRAPH_SUCCESS;
 }
@@ -124,28 +124,28 @@ CseVar LoadOp::Compute(const LoopCtx &ctx) const {
   }
 
   const auto iter = ctx.load_2_index.find(this);
-  GE_ASSERT(iter != ctx.load_2_index.end(), "LoadOp %s has no index", src_->GetOwnerNode()->GetName().c_str());
+  GE_WARN_ASSERT(iter != ctx.load_2_index.end(), "LoadOp %s has no index", src_->GetOwnerNode()->GetName().c_str());
   const auto &index = *iter->second;
   auto &loop_axis = ctx.loop_axis;
   const auto desc = src_->GetOwnerNode()->GetOpDesc()->GetOutputDescPtr(src_->GetIdx());
-  const auto sym_attr = desc->GetAttrsGroup<ge::SymbolicDescAttr>();
+  const auto sym_attr = desc->GetAttrsGroup<SymbolicDescAttr>();
   GE_WARN_ASSERT(sym_attr != nullptr);
   const auto &dims = sym_attr->symbolic_tensor.GetOriginSymbolShape().GetDims();
-  GE_ASSERT_EQ(dims.size(), index.size());
+  GE_WARN_ASSERT(dims.size() == index.size());
 
-  std::vector<ge::Expression> strides = ContiguousStrides(dims);
-  ge::Expression load_index = ge::Symbol(0);
+  std::vector<Expression> strides = ContiguousStrides(dims);
+  Expression load_index = Symbol(0);
   for (size_t i = 0U; i < index.size(); ++i) {
     load_index = load_index + index[i] * strides[i];
   }
-  ge::Expression offset;
-  std::vector<ge::Expression> axis_strides;
+  Expression offset;
+  std::vector<Expression> axis_strides;
   GetStrideAndOffset(load_index, loop_axis.axis, axis_strides, offset);
 
-  std::vector<ge::Expression> axis_repeats = loop_axis.repeats;
+  std::vector<Expression> axis_repeats = loop_axis.repeats;
   for (size_t i = 0U; i < axis_strides.size(); ++i) {
-    if (axis_strides[i] == ge::Symbol(0)) {
-      axis_repeats[i] = ge::Symbol(1);
+    if (axis_strides[i] == Symbol(0)) {
+      axis_repeats[i] = Symbol(1);
     }
   }
 
@@ -159,21 +159,21 @@ graphStatus StoreOp::RealizeImpl() {
   Ops()->SetLoopAxis(loop_ctx.loop_axis);
   const auto &loop_axis = loop_ctx.loop_axis;
 
-  GE_ASSERT_GRAPH_SUCCESS(InferLoadIndex(loop_axis.axis, this, loop_ctx));
+  GE_WARN_ASSERT_GRAPH_SUCCESS(InferLoadIndex(loop_axis.axis, this, loop_ctx));
 
   auto status = StrictTopoExecute(this, [&loop_ctx](const LoopOp *op) -> graphStatus {
     const auto result = op->Compute(loop_ctx);
-    GE_ASSERT(result.IsValid(), "Loop kernel for %s got %s", op->Type().c_str(), result.Name().c_str());
+    GE_WARN_ASSERT(result.IsValid(), "Loop kernel for %s got %s", op->Type().c_str(), result.Name().c_str());
     loop_ctx.Set(op, result);
     return GRAPH_SUCCESS;
   });
-  GE_ASSERT_GRAPH_SUCCESS(status, "Failed build asc graph for %s", BufferName(dst_).c_str());
+  GE_WARN_ASSERT_GRAPH_SUCCESS(status, "Failed build asc graph for %s", BufferName(dst_).c_str());
 
   std::string buffer = BufferName(dst_);
   Ops()->SetBufferSrc(buffer, dst_);
   const TensorLoopDesc loop_desc(loop_axis.repeats, ContiguousStrides(loop_axis.repeats));
-  auto var = Ops()->Store(buffer, loop_ctx.Get(this), loop_desc, ge::Symbol(0));
-  GE_ASSERT(var.IsValid());
+  auto var = Ops()->Store(buffer, loop_ctx.Get(this), loop_desc, Symbol(0));
+  GE_WARN_ASSERT(var.IsValid());
   return GRAPH_SUCCESS;
 }
 
@@ -181,16 +181,16 @@ graphStatus StoreReductionOp::RealizeImpl() {
   LoopCtx loop_ctx(src_dims_);
   Ops()->SetLoopAxis(loop_ctx.loop_axis);
 
-  GE_ASSERT_GRAPH_SUCCESS(InferLoadIndex(loop_ctx.loop_axis.axis, this, loop_ctx));
+  GE_WARN_ASSERT_GRAPH_SUCCESS(InferLoadIndex(loop_ctx.loop_axis.axis, this, loop_ctx));
 
   auto status = StrictTopoExecute(this, [&loop_ctx](const LoopOp *op) -> graphStatus {
     const auto result = op->Compute(loop_ctx);
-    GE_ASSERT(result.IsValid(), "Loop kernel for %s got %s", op->Type().c_str(), result.Name().c_str());
+    GE_WARN_ASSERT(result.IsValid(), "Loop kernel for %s got %s", op->Type().c_str(), result.Name().c_str());
     loop_ctx.Set(op, result);
     return GRAPH_SUCCESS;
   });
-  GE_ASSERT_GRAPH_SUCCESS(status, "Failed build asc graph for %s", BufferName(dst_).c_str());
-  GE_ASSERT(loop_ctx.Get(this).IsValid());
+  GE_WARN_ASSERT_GRAPH_SUCCESS(status, "Failed build asc graph for %s", BufferName(dst_).c_str());
+  GE_WARN_ASSERT(loop_ctx.Get(this).IsValid());
   return GRAPH_SUCCESS;
 }
 
@@ -206,14 +206,13 @@ graphStatus StoreConcatOp::RealizeImpl() {
   Ops()->SetLoopAxis(loop_ctx.loop_axis);
   const auto status = StrictTopoExecute(this, [&loop_ctx](const LoopOp *op) -> graphStatus {
     const auto result = op->Compute(loop_ctx);
-    GE_ASSERT(result.IsValid(), "Loop kernel for %s got %s", op->Type().c_str(), result.Name().c_str());
+    GE_WARN_ASSERT(result.IsValid(), "Loop kernel for %s got %s", op->Type().c_str(), result.Name().c_str());
     loop_ctx.Set(op, result);
     return GRAPH_SUCCESS;
   });
-  GE_ASSERT_GRAPH_SUCCESS(status, "Failed build asc graph for %s", BufferName(dst_).c_str());
-  GE_ASSERT(loop_ctx.Get(this).IsValid());
+  GE_WARN_ASSERT_GRAPH_SUCCESS(status, "Failed build asc graph for %s", BufferName(dst_).c_str());
+  GE_WARN_ASSERT(loop_ctx.Get(this).IsValid());
   return GRAPH_SUCCESS;
 }
 }  // namespace loop
 }  // namespace ge
-

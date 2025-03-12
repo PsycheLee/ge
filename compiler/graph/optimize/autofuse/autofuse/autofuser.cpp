@@ -20,8 +20,16 @@ ge::Status Autofuser::Fuse(const ge::ComputeGraphPtr &graph) const {
   GE_ASSERT_SUCCESS(lowerer.Lowering(graph));
   GE_DUMP(graph, "Autufuser_AfterLowering");
 
+  ge::FusionStrategySolver fusion_strategy_solver;
+  GE_ASSERT_SUCCESS(fusion_strategy_solver.Fuse(graph));
+  GE_DUMP(graph, "Autufuser_AfterFusionStrategySolve");
+
   GE_ASSERT_SUCCESS(lowerer.Lifting(graph));
   GE_DUMP(graph, "Autufuser_AfterLifting");
+
+  AscBackendPostProcessor post_processor;
+  GE_ASSERT_SUCCESS(post_processor.Do(graph));
+  GE_DUMP(graph, "Autufuser_AscBackendPostProcess");
   return ge::SUCCESS;
 }
 

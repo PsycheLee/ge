@@ -7,12 +7,14 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#include "asc_ir_lowerer.h"
 #include "lowerings.h"
 #include "utils/auto_fuse_config.h"
-#include "graph/utils/graph_utils.h"
 #include "graph/utils/op_type_utils.h"
 #include "graph/utils/node_utils.h"
+#include "graph/utils/graph_utils.h"
+#include "graph/debug/ge_attr_define.h"
+#include "utils/autofuse_attrs.h"
+#include "asc_ir_lowerer.h"
 
 namespace ge {
 namespace {
@@ -26,19 +28,82 @@ bool IsNodeShouldPrune(const NodePtr &node) {
   }
   return true;
 }
+
+void GetOriginNamesAndTypes(OpDescPtr &op_desc, std::vector<std::string> &original_names,
+                            std::vector<std::string> &original_types) {
+  std::vector<std::string> origin_op_names;
+  std::vector<std::string> origin_op_types;
+  bool is_has_attr = ge::AttrUtils::GetListStr(op_desc, ge::ATTR_NAME_DATA_DUMP_ORIGIN_OP_NAMES, origin_op_names);
+  ge::AttrUtils::GetListStr(op_desc, ge::ATTR_NAME_DATA_DUMP_ORIGIN_OP_TYPES, origin_op_types);
+  if (!is_has_attr) {
+    original_names.push_back(op_desc->GetName());
+    original_types.push_back(op_desc->GetType());
+  } else {
+    if (!origin_op_names.empty()) {
+      for (auto &node_name : origin_op_names) {
+        if (!node_name.empty()) {
+          original_names.push_back(node_name);
+        }
+      }
+    }
+    if (!origin_op_types.empty()) {
+      for (auto &node_type : origin_op_types) {
+        if (!node_type.empty()) {
+          original_types.push_back(node_type);
+        }
+      }
+    }
+  }
+  return;
+}
+
+graphStatus SetDataDumpAttrForAscBackend(NodePtr &node) {
+  auto fuse_attrs = node->GetOpDesc()->GetAttrsGroup<AutoFuseAttrs>();
+  std::vector<const ge::Node *> original_nodes;
+  std::set<const ge::Node *> original_nodes_set;
+  for (const ge::Node *ge_node : fuse_attrs->GetOriginNodes()) {
+    original_nodes_set.insert(ge_node);
+  }
+  for (auto ge_node : original_nodes_set) {
+    original_nodes.emplace_back(ge_node);
+  }
+  std::vector<std::string> original_names;
+  std::vector<std::string> original_types;
+  for (auto &ge_node : original_nodes) {
+    ge::OpDescPtr op_desc = ge_node->GetOpDesc();
+    GE_CHECK_NOTNULL(op_desc);
+    (void) GetOriginNamesAndTypes(op_desc, original_names, original_types);
+  }
+//  GE_ASSERT_TRUE(ge::AttrUtils::SetListStr(node->GetOpDesc(), ge::ATTR_NAME_DATA_DUMP_ORIGIN_OP_NAMES, original_names),
+//                 "Fail to set ATTR_NAME_DATA_DUMP_ORIGIN_OP_NAMES fail.");
+//  GE_ASSERT_TRUE(ge::AttrUtils::SetListStr(node->GetOpDesc(), ge::ATTR_NAME_DATA_DUMP_ORIGIN_OP_TYPES, original_types),
+//                 "Fail to set ATTR_NAME_DATA_DUMP_ORIGIN_OP_TYPES fail.");
+  return GRAPH_SUCCESS;
+}
 }  // namespace
 
 graphStatus AscIrLowerer::Lowering(const ComputeGraphPtr &graph) {
+  auto nodes = graph->GetAllNodes();
+  if (std::any_of(nodes.begin(), nodes.end(), [](const NodePtr &node) { return node->GetType() == "AscBackend"; })) {
+    GELOGI("Skip lowering for graph %s as it has been lowered", graph->GetName().c_str());
+    do_lowered_ = false;
+    return GRAPH_SUCCESS;
+  }
   LoweringConfig config;
-  config.max_loop_ops = AutoFuseConfig::Config().GetMaxFusedLoopOps();
-  config.max_loop_loads = AutoFuseConfig::Config().GetMaxFusedLoopLoads();
+  config.max_loop_ops = AutoFuseConfig::LoweringConfig().max_fused_loop_ops;
+  config.max_loop_loads = AutoFuseConfig::LoweringConfig().max_fused_loop_loads;
   GE_ASSERT_GRAPH_SUCCESS(LoweringManager::LoweringGraph(graph, config));
   GE_ASSERT_GRAPH_SUCCESS(LoweringManager::FusedLoopToAscBackendOp(graph));
   GE_ASSERT_GRAPH_SUCCESS(RemoveUnusedEdges(graph));
+  do_lowered_ = true;
   return GRAPH_SUCCESS;
 }
 
 graphStatus AscIrLowerer::Lifting(const ComputeGraphPtr &graph) const {
+  if (!do_lowered_) {
+    GELOGI("Skip lifting for graph %s as it is not lowered this time", graph->GetName().c_str());
+    return GRAPH_SUCCESS;
+  }
   for (const auto &edge : removed_edges_) {
     if (edge.first->GetOwnerNode() == nullptr || edge.second->GetOwnerNode() == nullptr) {
       continue;
@@ -48,7 +113,7 @@ graphStatus AscIrLowerer::Lifting(const ComputeGraphPtr &graph) const {
     GE_ASSERT_GRAPH_SUCCESS(GraphUtils::AddEdge(edge.first, edge.second));
   }
   GE_ASSERT_GRAPH_SUCCESS(LoweringManager::LiftingOneNodeAscBackendOp(graph));
-  GE_ASSERT_GRAPH_SUCCESS(LoweringManager::DfxForAscBackendOp(graph));
+  GE_ASSERT_GRAPH_SUCCESS(DfxForAscBackendOp(graph));
   GE_ASSERT_SUCCESS(PruneUnusedNodesAfterLifting(graph), "Failed to prune unused nodes in graph %s",
                     graph->GetName().c_str());
   return GRAPH_SUCCESS;
@@ -129,6 +194,25 @@ graphStatus AscIrLowerer::PruneUnusedNodesAfterLifting(const ge::ComputeGraphPtr
         nodes_to_remove.push_back(in_node);
       }
     }
+  }
+  return GRAPH_SUCCESS;
+}
+
+graphStatus AscIrLowerer::DfxForAscBackendOp(const ComputeGraphPtr &graph) const {
+  GE_ASSERT_NOTNULL(graph);
+  for (auto &node : graph->GetAllNodes()) {
+    if ((node->GetType() != "AscBackend") && (node->GetType() != "FusedAscBackend")) {
+      continue;
+    }
+    auto fuse_attrs = node->GetOpDesc()->GetAttrsGroup<AutoFuseAttrs>();
+    if (fuse_attrs == nullptr) {
+      continue;
+    }
+    // Reconstruct the original computation graph structure
+    ComputeGraphPtr origin_compute_graph = LoweringManager::GetFusedOriginComputeGraph(*fuse_attrs);
+    GE_ASSERT_NOTNULL(origin_compute_graph, "Failed to reconstruct original compute graph for ascBackend node");
+    // set data dump attr for ascbackend node
+    GE_ASSERT_SUCCESS(SetDataDumpAttrForAscBackend(node));
   }
   return GRAPH_SUCCESS;
 }

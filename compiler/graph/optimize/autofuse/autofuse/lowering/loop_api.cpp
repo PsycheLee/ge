@@ -65,15 +65,15 @@ KernelBox SetLoopKernel(const ge::OutDataAnchorPtr &dst, const LoopVar &result) 
 }  // namespace
 
 LoopVar Load(const ge::InDataAnchorPtr &src) {
-  GE_ASSERT_NOTNULL(src);
+  GE_WARN_ASSERT(src != nullptr);
   auto out = src->GetPeerOutAnchor();
-  GE_ASSERT_NOTNULL(out);
+  GE_WARN_ASSERT(out != nullptr);
   auto kernel_box = GetKernelBox(out);
   return kernel_box.Load();
 }
 
 KernelBox Store(const ge::OutDataAnchorPtr &dst, const LoopVar &src) {
-  std::vector<ge::Expression> dims;
+  std::vector<Expression> dims;
   if (loop::GetBufferShape(dst, dims) != GRAPH_SUCCESS) {
     GELOGI("Drop lower result %s of %s as buffer has no sym shape", src.Readable().c_str(), BufferName(dst).c_str());
     return StoreExtern(dst);
@@ -87,8 +87,8 @@ KernelBox Store(const ge::OutDataAnchorPtr &dst, const LoopVar &src) {
 }
 
 KernelBox StoreReduction(ReduceType type, const ge::OutDataAnchorPtr &dst, const LoopVar &src,
-                         const std::vector<ge::Expression> &src_dims, const std::vector<size_t> &reduced_axis) {
-  std::vector<ge::Expression> reduced_dims;
+                         const std::vector<Expression> &src_dims, const std::vector<size_t> &reduced_axis) {
+  std::vector<Expression> reduced_dims;
   if (GetBufferShape(dst, reduced_dims) != GRAPH_SUCCESS) {
     GELOGI("Drop lower result %s of %s as it has no sym shape", src.Readable().c_str(), BufferName(dst).c_str());
     return StoreExtern(dst);
@@ -112,12 +112,12 @@ KernelBox StoreReduction(ReduceType type, const ge::OutDataAnchorPtr &dst, const
 
 KernelBox StoreConcat(const ge::OutDataAnchorPtr &dst, const std::vector<ge::InDataAnchorPtr> &inputs,
                       size_t concat_dim) {
-  std::vector<ge::Expression> dims;
+  std::vector<Expression> dims;
   if (GetBufferShape(dst, dims) != GRAPH_SUCCESS) {
     GELOGI("Drop lower result of %s as it has no sym shape", BufferName(dst).c_str());
     return StoreExtern(dst);
   }
-  std::vector<std::vector<ge::Expression>> input_dims;
+  std::vector<std::vector<Expression>> input_dims;
   std::vector<LoopOpPtr> input_buffers;
   input_dims.resize(inputs.size());
   for (size_t i = 0U; i < inputs.size(); i++) {
@@ -150,9 +150,9 @@ LoopVar Broadcast(const LoopVar &op, std::vector<BroadcastOp::DimKind> status) {
   return LoopVar(std::make_shared<BroadcastOp>(op.Op(), std::move(status)));
 }
 
-LoopVar Broadcast(const LoopVar &op, std::vector<ge::Expression> src, std::vector<ge::Expression> dst) {
+LoopVar Broadcast(const LoopVar &op, std::vector<Expression> src, std::vector<Expression> dst) {
   GE_WARN_ASSERT(op.IsValid());
-  GE_ASSERT(dst.size() >= src.size());
+  GE_WARN_ASSERT(dst.size() >= src.size());
   size_t num_new_axis = dst.size() - src.size();
   std::vector<BroadcastOp::DimKind> status;
   status.resize(num_new_axis, BroadcastOp::DimKind::kNewAxis);
@@ -162,7 +162,7 @@ LoopVar Broadcast(const LoopVar &op, std::vector<ge::Expression> src, std::vecto
     // 依赖符号化ShapeEnv的能力增强，例如符号化推导阶段，ge.Add([s0], [s1]) ->
     // [s0]，s1和s0会guard相等，此时判断s0和s1相等要返回true
     if (src_p[i].Simplify() != dst_p[i].Simplify()) {
-      GE_ASSERT(src_p[i] == ge::Symbol(1), "Failed broadcast %s to %s", src_p[i].Str().get(), dst_p[i].Str().get());
+      GE_WARN_ASSERT(src_p[i] == Symbol(1), "Failed broadcast %s to %s", src_p[i].Str().get(), dst_p[i].Str().get());
       status.push_back(BroadcastOp::DimKind::kBroadcast);
     } else {
       status.push_back(BroadcastOp::DimKind::kNormal);
@@ -171,10 +171,46 @@ LoopVar Broadcast(const LoopVar &op, std::vector<ge::Expression> src, std::vecto
   return LoopVar(Broadcast(op, std::move(status)));
 }
 
-LoopVar Cast(const LoopVar &x, ge::DataType data_type) {
+LoopVar Permute(const LoopVar &op, std::vector<size_t> order) {
+  GE_WARN_ASSERT(op.IsValid());
+  return LoopVar(std::make_shared<PermuteOp>(op.Op(), std::move(order)));
+}
+
+LoopVar Squeeze(const LoopVar &op, int64_t dim) {
+  GE_WARN_ASSERT(op.IsValid());
+  return LoopVar(std::make_shared<SqueezeOp>(op.Op(), dim));
+}
+
+LoopVar Unsqueeze(const LoopVar &op, int64_t dim) {
+  GE_WARN_ASSERT(op.IsValid());
+  return LoopVar(std::make_shared<UnsqueezeOp>(op.Op(), dim));
+}
+
+LoopVar LoadSeed(const std::string &name, const LoopVar &offset) {
+  GE_WARN_ASSERT(offset.IsValid());
+  LoopKernel kernel = [name](const std::vector<CseVar> &vars) -> CseVar { return Ops()->LoadSeed(name, vars[0]); };
+  PrintKernel readable = [name](const std::vector<std::string> &var_names) -> std::string {
+    std::stringstream ss;
+    ss << "ops.LoadSeed(" << name.c_str() << ", " << var_names[0] << ")";
+    return ss.str();
+  };
+  std::vector<LoopOpPtr> inputs = {offset.Op()};
+  return LoopVar(std::make_shared<PointwiseOp>(kernel, std::move(inputs), "ops.LoadSeed", std::move(readable)));
+}
+
+LoopVar ToDtypeBitcast(const LoopVar &x, ge::DataType dst_type, ge::DataType src_type) {
   GE_WARN_ASSERT(x.IsValid());
-  return LoopVar(std::make_shared<CastOp>(x.Op(), data_type));
+  LoopKernel kernel = [dst_type, src_type](const std::vector<CseVar> &vars) -> CseVar {
+    return Ops()->ToDtypeBitcast(vars[0], dst_type, src_type);
+  };
+  PrintKernel readable = [dst_type, src_type](const std::vector<std::string> &var_names) -> std::string {
+    std::stringstream ss;
+    ss << "ops.ToDtypeBitcast(" << var_names[0] << ", " << TypeUtils::DataTypeToSerialString(dst_type) << ", "
+       << TypeUtils::DataTypeToSerialString(src_type) << ")";
+    return ss.str();
+  };
+  std::vector<LoopOpPtr> inputs = {x.Op()};
+  return LoopVar(std::make_shared<PointwiseOp>(kernel, std::move(inputs), "ops.ToDtypeBitcast", std::move(readable)));
 }
 }  // namespace loop
 }  // namespace ge
-

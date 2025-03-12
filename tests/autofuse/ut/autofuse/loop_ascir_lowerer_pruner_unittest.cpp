@@ -24,6 +24,9 @@
 #include "lowering/lowerings.h"
 #include "utils/autofuse_attrs.h"
 #include "lowering/asc_ir_lowerer.h"
+#include "can_fuse/fusion_strategy_solver.h"
+#include "can_fuse/backend/fusion_decider_registry.h"
+#include "can_fuse/backend/asc_backend_fusion_decider.h"
 #include "utils/auto_fuse_config.h"
 
 using namespace std;
@@ -131,6 +134,37 @@ tmp1 = ge.Abs(Abs_0, [tmp0])
 tmp2 = ge.NetOutput(NetOutput, [tmp1])
 ununsed nodes: []
 )");
+}
+
+TEST_F(LoopAscIrLowerPrunerUT, SkipLoweringIfGraphAlreadyFused) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s0", "s1", "s2"});
+    auto abs = es::Abs(data0);
+    abs.SetSymbolShape({"s0", "s1", "s2"});
+    auto exp = es::Exp(abs);
+    exp.SetSymbolShape({"s0", "s1", "s2"});
+    es_graph_->SetOutput(exp, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+
+  const auto kFusePass = [](const ComputeGraphPtr &cg) {
+    ge::AscIrLowerer lowerer;
+    ASSERT_EQ(lowerer.Lowering(cg), GRAPH_SUCCESS);
+    ASSERT_EQ(lowerer.Lifting(cg), GRAPH_SUCCESS);
+
+    EXPECT_EQ(ReadableComputeGraph(cg), R"(ComputeGraph(graph)
+tmp0 = ge.Data(data0, [])
+tmp1 = ge.AscBackend(Exp_1_out0_asc, [tmp0])
+tmp2 = ge.NetOutput(NetOutput, [tmp1])
+ununsed nodes: []
+)");
+  };
+
+  kFusePass(cg);
+  kFusePass(cg);
 }
 
 TEST_F(LoopAscIrLowerPrunerUT, GraphFusedAndPrunedAfterAscIrLowerLifting) {
@@ -243,6 +277,14 @@ tmp5 = ge.AscBackend(Abs_2_out0_asc, [tmp3])
 tmp6 = ge.NetOutput(NetOutput, [tmp5])
 ununsed nodes: []
 )");
+  ASSERT_EQ(lowerer.Lifting(cg), GRAPH_SUCCESS);
+  EXPECT_EQ(ReadableComputeGraph(cg, false), R"(ComputeGraph(graph)
+tmp0 = ge.Data(data0, [])
+tmp1 = ge.AscBackend(ReduceSumD_1_out0_asc, [tmp0])
+tmp2 = ge.Abs(Abs_2, [tmp1])
+tmp3 = ge.NetOutput(NetOutput, [tmp2])
+ununsed nodes: []
+)");
 }
 
 TEST_F(LoopAscIrLowerPrunerUT, NoExtraDataOutputAfterCanFuseLiftingBoth) {
@@ -306,5 +348,51 @@ tmp5 = ge.AscBackend(Abs_2_out0_asc, [tmp2])
 tmp6 = ge.NetOutput(NetOutput, [tmp5])
 ununsed nodes: []
 )");
+  ASSERT_EQ(lowerer.Lifting(cg), GRAPH_SUCCESS);
+  EXPECT_EQ(ReadableComputeGraph(cg, false), R"(ComputeGraph(graph)
+tmp0 = ge.Data(data0, [])
+tmp1 = ge.ReduceSumD(ReduceSumD_0, [tmp0])
+tmp2 = ge.AscBackend(Abs_2_out0_asc, [tmp1])
+tmp3 = ge.NetOutput(NetOutput, [tmp2])
+ununsed nodes: []
+)");
+}
+
+TEST_F(LoopAscIrLowerPrunerUT, DfxAfterAscIrLowerLifting) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s0", "s1", "s2"});
+    auto abs = es::Abs(data0);
+    abs.SetSymbolShape({"s0", "s1", "s2"});
+    auto exp = es::Exp(abs);
+    exp.SetSymbolShape({"s0", "s1", "s2"});
+    auto relu = es::Relu(abs);
+    relu.SetSymbolShape({"s0", "s1", "s2"});
+    auto abs1 = es::Abs(relu);
+    abs1.SetSymbolShape({"s0", "s1", "s2"});
+    es_graph_->SetOutput(abs1, 0);
+    es_graph_->SetOutput(exp, 1);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  for (auto &node : graph->GetAllNodes()) {
+    NodePtr ori_node = NodeAdapter::GNode2Node(node);
+    std::string type = ori_node->GetType();
+    std::vector<string> origin_op_types = {ori_node->GetType()};
+    std::vector<string> origin_op_names = {ori_node->GetName()};
+    ge::AttrUtils::SetListStr(ori_node->GetOpDesc(), ge::ATTR_NAME_DATA_DUMP_ORIGIN_OP_TYPES, origin_op_types);
+    ge::AttrUtils::SetListStr(ori_node->GetOpDesc(), ge::ATTR_NAME_DATA_DUMP_ORIGIN_OP_NAMES, origin_op_names);
+    if (type == "Exp") {
+      ge::AttrUtils::SetBool(ori_node->GetOpDesc(), ge::ATTR_NAME_DATA_DUMP_IS_MULTIOP, false);
+    }
+  }
+
+  ge::AscIrLowerer lowerer;
+  ASSERT_EQ(lowerer.Lowering(cg), GRAPH_SUCCESS);
+  FusionStrategySolver fusion_strategy_solver;
+  FusionDeciderRegistry::Instance().Register(std::unique_ptr<FusionDecider>(new AscBackendFusionDecider()));
+  EXPECT_EQ(fusion_strategy_solver.Fuse(cg), SUCCESS);
+  ASSERT_EQ(lowerer.Lifting(cg), GRAPH_SUCCESS);
 }
 }  // namespace ge

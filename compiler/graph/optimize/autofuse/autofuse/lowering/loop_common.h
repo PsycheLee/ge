@@ -59,7 +59,7 @@ struct LoopAxis {
 
 /**
  * Index用于表达一个Loop lowering后的Ascend IR输出值的坐标，其长度与该Adscend IR的rank一致。
- * 并且Index的每个元素是一个ge::Expression，用于表达一个坐标的某个维度的值。值的范围a[i] ∈ [0, shape[i]).
+ * 并且Index的每个元素是一个Expression，用于表达一个坐标的某个维度的值。值的范围a[i] ∈ [0, shape[i]).
  */
 using Index = std::vector<ge::Expression>;
 
@@ -68,10 +68,10 @@ using Index = std::vector<ge::Expression>;
  * 包括循环的遍历范围、循环的步长。
  */
 struct TensorLoopDesc {
-  TensorLoopDesc(std::vector<ge::Expression> repeats, std::vector<ge::Expression> strides)
+  TensorLoopDesc(std::vector<Expression> repeats, std::vector<Expression> strides)
       : repeats(std::move(repeats)), strides(std::move(strides)) {}
-  std::vector<ge::Expression> repeats;
-  std::vector<ge::Expression> strides;
+  std::vector<Expression> repeats;
+  std::vector<Expression> strides;
 
   friend std::ostream &operator<<(std::ostream &os, const TensorLoopDesc &obj) {
     os << "Loop{";
@@ -157,9 +157,10 @@ using LoopOpPtr = std::shared_ptr<LoopOp>;
  * LoopKernel是一个函数类型签名，用于表达一个LoopOp的计算逻辑。
  */
 using LoopKernel = std::function<CseVar(const std::vector<CseVar> &)>;
+using PrintKernel = std::function<std::string(const std::vector<std::string> &)>;
 
 /**
- * LowerFunc用于表达一个Ascend IR的Lowering执行逻辑，其输入是一个NodePtr，输出是一个graphStatusk。
+ * LowerFunc用于表达一个Ascend IR的Lowering执行逻辑，其输入是一个NodePtr，输出是一个graphStatus。
  */
 using LowerFunc = std::function<graphStatus(const ge::NodePtr &node)>;
 
@@ -181,7 +182,7 @@ inline std::string ReduceTypeToString(ReduceType type) {
   }
 }
 
-enum class FuseType : int32_t { kPointwise, kReduction, kConcat, kExtern };
+enum class FuseType : int32_t { kDefault = 0, kPointwise, kReduction, kConcat, kExtern };
 
 // some common functions
 template <typename T, typename F>
@@ -200,16 +201,20 @@ inline std::string StrJoin(const std::vector<std::string> &vec, const std::strin
   return StrJoin(vec, [](const string &s) { return s; }, sep);
 }
 
-std::string BufferName(const ge::AnchorPtr &buffer);
-std::string BufferName(const ge::Anchor *buffer);
-graphStatus GetBufferShape(const ge::OutDataAnchorPtr &buffer, std::vector<ge::Expression> &dims);
-graphStatus GetBufferShape(const ge::OutDataAnchor *buffer, std::vector<ge::Expression> &dims);
+inline std::string StrJoin(const std::vector<Expression> &vec, const std::string &sep = ", ") {
+  return StrJoin(vec, [](const Expression &s) { return std::string(s.Str().get()); }, sep);
+}
+
+std::string BufferName(const AnchorPtr &buffer);
+std::string BufferName(const Anchor *buffer);
+graphStatus GetBufferShape(const OutDataAnchorPtr &buffer, std::vector<Expression> &dims);
+graphStatus GetBufferShape(const InDataAnchorPtr &buffer, std::vector<Expression> &dims);
+graphStatus GetBufferShape(const OutDataAnchor *buffer, std::vector<Expression> &dims);
 ConstGeTensorDescPtr GetBufferDesc(const OutDataAnchor *buffer);
-void GetStrideAndOffset(const ge::Expression &expr, const std::vector<ge::Expression> &symbols,
-                        std::vector<ge::Expression> &strides, ge::Expression &offset);
-std::vector<ge::Expression> ContiguousStrides(const std::vector<ge::Expression> &dims);
+void GetStrideAndOffset(const Expression &expr, const std::vector<Expression> &symbols,
+                        std::vector<Expression> &strides, Expression &offset);
+std::vector<Expression> ContiguousStrides(const std::vector<Expression> &dims);
 }  // namespace loop
 }  // namespace ge
 
 #endif  // AUTOFUSE_LOWERING_LOOP_COMMON_H_
-

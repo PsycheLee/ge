@@ -9,15 +9,15 @@
 
 #########
 file(GLOB_RECURSE SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/*.cpp")
-add_library(autofusion SHARED
+add_library(bautofusion SHARED
         ${SOURCES}
         )
 
-target_include_directories(autofusion PUBLIC
+target_include_directories(bautofusion PUBLIC
         ${CMAKE_CURRENT_SOURCE_DIR}
         )
 
-target_compile_options(autofusion PRIVATE
+target_compile_options(bautofusion PRIVATE
         -fvisibility=default
         -O2
         -Werror
@@ -25,10 +25,8 @@ target_compile_options(autofusion PRIVATE
         -Wextra
         -Wfloat-equal)
 
-target_link_libraries(autofusion PUBLIC
-        ascir
+target_link_libraries(bautofusion PUBLIC
         graph
-        ascir
         slog
         graph_base
         slog_headers

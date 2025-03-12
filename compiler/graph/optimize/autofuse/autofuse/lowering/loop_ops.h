@@ -29,13 +29,13 @@ namespace ge {
 namespace loop {
 struct LoopCtx {
   struct GodLoadSpec {
-    GodLoadSpec(TensorLoopDesc data, TensorLoopDesc load, ge::Expression offset = ge::Symbol(0))
+    GodLoadSpec(TensorLoopDesc data, TensorLoopDesc load, Expression offset = Symbol(0))
         : data_loop(std::move(data)), load_loop(std::move(load)), load_offset(std::move(offset)) {}
     TensorLoopDesc data_loop;
     TensorLoopDesc load_loop;
-    ge::Expression load_offset;
+    Expression load_offset;
   };
-  explicit LoopCtx(const std::vector<ge::Expression> &dims) : loop_axis(LoopAxis::FromDims(dims)) {}
+  explicit LoopCtx(const std::vector<Expression> &dims) : loop_axis(LoopAxis::FromDims(dims)) {}
   std::map<const LoopOp *, std::shared_ptr<Index>> load_2_index;
   std::map<const LoopOp *, GodLoadSpec> load_2_god_desc;
   std::map<const LoopOp *, CseVar> op_2_var;
@@ -47,10 +47,10 @@ struct LoopCtx {
     auto iter = op_2_var.find(op);
     return iter == op_2_var.end() ? CseVar() : iter->second;
   }
-  CseVar Get(const LoopOpPtr &op) const {
+  [[nodiscard]] CseVar Get(const LoopOpPtr &op) const {
     return Get(op.get());
   }
-  std::vector<CseVar> Get(const std::vector<LoopOpPtr> &ops) const {
+  [[nodiscard]] std::vector<CseVar> Get(const std::vector<LoopOpPtr> &ops) const {
     std::vector<CseVar> vars;
     vars.reserve(ops.size());
     for (const auto &op : ops) {
@@ -81,21 +81,21 @@ class LoopOp {
   [[nodiscard]] virtual graphStatus ReIndex(const Index &index, Index &reindex) const {
     static_cast<void>(index);
     static_cast<void>(reindex);
-    GE_ASSERT(false, "LoopOp %s can not reindex", Type().c_str());
+    GE_WARN_ASSERT(false, "LoopOp %s can not reindex", Type().c_str());
   }
   [[nodiscard]] virtual const std::string &Type() const = 0;
   virtual graphStatus RealizeImpl() {
-    GE_ASSERT(false, "LoopOp %s can not realize", Type().c_str());
+    GE_WARN_ASSERT(false, "LoopOp %s can not realize", Type().c_str());
   }
 
-  virtual ge::NodePtr GetAscendIrNode() const {
+  [[nodiscard]] virtual ge::NodePtr GetAscendIrNode() const {
     return nullptr;
   }
 
   void CountTypedOps(std::map<std::string, size_t> &typed_op_nums) const;
   void GetAscendIrNodes(std::vector<ge::NodePtr> &ordered_nodes) const;
 
-  const std::vector<LoopOpPtr> &Inputs() const {
+  [[nodiscard]] const std::vector<LoopOpPtr> &Inputs() const {
     return inputs_;
   }
 
@@ -132,8 +132,9 @@ class LoopVar {
 
 class PointwiseOp : public LoopOp {
  public:
-  explicit PointwiseOp(LoopKernel kernel, std::vector<LoopOpPtr> inputs, const char *type = nullptr)
-      : LoopOp(std::move(inputs)), kernel_(std::move(kernel)) {
+  explicit PointwiseOp(LoopKernel kernel, std::vector<LoopOpPtr> inputs, const char *type,
+                       PrintKernel readable = nullptr)
+      : LoopOp(std::move(inputs)), kernel_(std::move(kernel)), readable_(std::move(readable)) {
     if (type != nullptr) {
       type_ = type;
     }
@@ -153,8 +154,15 @@ class PointwiseOp : public LoopOp {
   }
 
  private:
+  std::string ReadableLine(const std::vector<std::string> &var_names) const override {
+    if (readable_) {
+      return readable_(var_names);
+    }
+    return LoopOp::ReadableLine(var_names);
+  }
   std::string type_ = "UnknownPointwise";
   LoopKernel kernel_;
+  PrintKernel readable_;
 };
 
 class LoadOp : public LoopOp {
@@ -162,7 +170,7 @@ class LoadOp : public LoopOp {
   explicit LoadOp(const ge::OutDataAnchor *src) : src_(src) {}
   explicit LoadOp(const ge::OutDataAnchorPtr &src) : LoadOp(src.get()) {}
 
-  CseVar Compute(const LoopCtx &ctx) const override;
+  [[nodiscard]] CseVar Compute(const LoopCtx &ctx) const override;
 
   [[nodiscard]] const std::string &Type() const override {
     const static std::string kType = "ops.Load";
@@ -185,7 +193,7 @@ class LoadOp : public LoopOp {
     return GRAPH_SUCCESS;
   }
 
-  const ge::OutDataAnchor *Buffer() const {
+  [[nodiscard]] const ge::OutDataAnchor *Buffer() const {
     return src_;
   }
 
@@ -195,7 +203,7 @@ class LoadOp : public LoopOp {
 
 class StoreOp : public LoopOp {
  public:
-  explicit StoreOp(const ge::OutDataAnchorPtr &dst, LoopOpPtr src, std::vector<ge::Expression> dims)
+  explicit StoreOp(const ge::OutDataAnchorPtr &dst, LoopOpPtr src, std::vector<Expression> dims)
       : LoopOp(std::move(src)), dst_(dst.get()), dims_(std::move(dims)) {}
 
   [[nodiscard]] graphStatus ReIndex(const Index &index, Index &reindex) const override {
@@ -203,7 +211,7 @@ class StoreOp : public LoopOp {
     return GRAPH_SUCCESS;
   }
 
-  CseVar Compute(const LoopCtx &ctx) const override {
+  [[nodiscard]] CseVar Compute(const LoopCtx &ctx) const override {
     return ctx.Get(inputs_[0]);
   }
 
@@ -212,7 +220,7 @@ class StoreOp : public LoopOp {
     return kType;
   }
 
-  ge::NodePtr GetAscendIrNode() const override {
+  [[nodiscard]] ge::NodePtr GetAscendIrNode() const override {
     return dst_ == nullptr ? nullptr : dst_->GetOwnerNode();
   }
 
@@ -228,14 +236,14 @@ class StoreOp : public LoopOp {
 
  private:
   ge::OutDataAnchor *dst_;
-  std::vector<ge::Expression> dims_;
+  std::vector<Expression> dims_;
 };
 
 class StoreReductionOp : public LoopOp {
  public:
   enum class DimKind : int32_t { kNorm, kRemove, kReduce, kEnd };
   explicit StoreReductionOp(ReduceType reduce_type, const ge::OutDataAnchorPtr &dst, LoopOpPtr src,
-                            std::vector<ge::Expression> src_dims, std::vector<DimKind> reduce_status)
+                            std::vector<Expression> src_dims, std::vector<DimKind> reduce_status)
       : LoopOp(std::move(src)),
         reduce_type_(reduce_type),
         src_dims_(std::move(src_dims)),
@@ -247,20 +255,20 @@ class StoreReductionOp : public LoopOp {
     return GRAPH_SUCCESS;
   }
 
-  CseVar Compute(const LoopCtx &ctx) const override {
-    std::vector<ge::Expression> dst_dims;
+  [[nodiscard]] CseVar Compute(const LoopCtx &ctx) const override {
+    std::vector<Expression> dst_dims;
     for (size_t i = 0U; i < reduce_status_.size(); i++) {
       const auto kind = reduce_status_[i];
       if (kind == DimKind::kNorm) {
         dst_dims.push_back(src_dims_[i]);
       } else {
-        dst_dims.emplace_back(ge::Symbol(1));
+        dst_dims.emplace_back(Symbol(1));
       }
     }
     std::string buffer = BufferName(dst_);
     Ops()->SetBufferSrc(buffer, dst_);
     const TensorLoopDesc loop_desc(dst_dims, ContiguousStrides(dst_dims));
-    return Ops()->StoreReduction(buffer, ctx.Get(inputs_[0]), reduce_type_, loop_desc, ge::Symbol(0));
+    return Ops()->StoreReduction(buffer, ctx.Get(inputs_[0]), reduce_type_, loop_desc, Symbol(0));
   }
 
   [[nodiscard]] const std::string &Type() const override {
@@ -268,7 +276,7 @@ class StoreReductionOp : public LoopOp {
     return kType;
   }
 
-  ge::NodePtr GetAscendIrNode() const override {
+  [[nodiscard]] ge::NodePtr GetAscendIrNode() const override {
     return dst_ == nullptr ? nullptr : dst_->GetOwnerNode();
   }
 
@@ -300,7 +308,7 @@ class StoreReductionOp : public LoopOp {
   }
 
   ReduceType reduce_type_;
-  std::vector<ge::Expression> src_dims_;
+  std::vector<Expression> src_dims_;
   std::vector<DimKind> reduce_status_;
   const ge::OutDataAnchor *dst_;
 };
@@ -309,15 +317,15 @@ class StoreConcatOp : public LoopOp {
  public:
   enum class DimKind : int32_t { kNorm, kRemove, kReduce, kEnd };
   explicit StoreConcatOp(const ge::OutDataAnchor *dst, std::vector<LoopOpPtr> inputs,
-                         std::vector<std::vector<ge::Expression>> input_dims, size_t concat_dim,
-                         std::vector<ge::Expression> dims)
+                         std::vector<std::vector<Expression>> input_dims, size_t concat_dim,
+                         std::vector<Expression> dims)
       : LoopOp(std::move(inputs)),
         input_dims_(std::move(input_dims)),
         concat_dim_(concat_dim),
         dst_(dst),
         dims_(std::move(dims)) {}
 
-  CseVar Compute(const LoopCtx &ctx) const override {
+  [[nodiscard]] CseVar Compute(const LoopCtx &ctx) const override {
     std::vector<CseVar> concat_inputs;
     concat_inputs.reserve(inputs_.size());
     for (const auto &input : inputs_) {
@@ -325,7 +333,7 @@ class StoreConcatOp : public LoopOp {
     }
     const std::string target = BufferName(dst_);
     Ops()->SetBufferSrc(target, dst_);
-    return Ops()->StoreConcat(target, concat_inputs, TensorLoopDesc(dims_, ContiguousStrides(dims_)), ge::Symbol(0));
+    return Ops()->StoreConcat(target, concat_inputs, TensorLoopDesc(dims_, ContiguousStrides(dims_)), Symbol(0));
   }
 
   [[nodiscard]] const std::string &Type() const override {
@@ -333,7 +341,7 @@ class StoreConcatOp : public LoopOp {
     return kType;
   }
 
-  ge::NodePtr GetAscendIrNode() const override {
+  [[nodiscard]] ge::NodePtr GetAscendIrNode() const override {
     return dst_ == nullptr ? nullptr : dst_->GetOwnerNode();
   }
 
@@ -352,10 +360,10 @@ class StoreConcatOp : public LoopOp {
     return dst_->GetOwnerNode()->GetName() + ":" + std::to_string(dst_->GetIdx());
   }
 
-  std::vector<std::vector<ge::Expression>> input_dims_;
+  std::vector<std::vector<Expression>> input_dims_;
   size_t concat_dim_;
   const ge::OutDataAnchor *dst_;
-  std::vector<ge::Expression> dims_;
+  std::vector<Expression> dims_;
 };
 
 class ScalarOp : public LoopOp {
@@ -374,7 +382,7 @@ class ScalarOp : public LoopOp {
   [[nodiscard]] std::string ReadableLine(const std::vector<std::string> &var_names) const override {
     static_cast<void>(var_names);
     std::stringstream ss;
-    ss << Type() << "(\"" << ge::TypeUtils::DataTypeToSerialString(dtype_) << "(" << face_ << ")\")";
+    ss << Type() << "(\"" << TypeUtils::DataTypeToSerialString(dtype_) << "(" << face_ << ")\")";
     return ss.str();
   }
 
@@ -390,7 +398,7 @@ class BroadcastOp : public LoopOp {
       : LoopOp(std::move(input)), broadcast_(std::move(broadcast)) {}
   graphStatus ReIndex(const Index &index, Index &reindex) const override {
     const static ge::Symbol kZero(0);
-    GE_ASSERT_EQ(index.size(), broadcast_.size());
+    GE_WARN_ASSERT(index.size() == broadcast_.size());
     reindex.clear();
     reindex.reserve(index.size());
     for (size_t i = 0U; i < index.size(); i++) {
@@ -399,10 +407,11 @@ class BroadcastOp : public LoopOp {
       }
       reindex.push_back((broadcast_[i] == DimKind::kBroadcast) ? kZero : index[i]);
     }
+    GELOGD("BroadcastOp reindex %s -> %s", loop::StrJoin(index).c_str(), loop::StrJoin(reindex).c_str());
     return GRAPH_SUCCESS;
   }
 
-  CseVar Compute(const LoopCtx &ctx) const override {
+  [[nodiscard]] CseVar Compute(const LoopCtx &ctx) const override {
     return ctx.Get(inputs_[0]);
   }
 
@@ -436,27 +445,27 @@ class BroadcastOp : public LoopOp {
   std::vector<DimKind> broadcast_;
 };
 
-class TransposeOp : public LoopOp {
+class PermuteOp : public LoopOp {
  public:
-  explicit TransposeOp(LoopOpPtr input, std::vector<size_t> order)
-      : LoopOp(std::move(input)), order_(std::move(order)) {}
+  explicit PermuteOp(LoopOpPtr input, std::vector<size_t> order) : LoopOp(std::move(input)), order_(std::move(order)) {}
   graphStatus ReIndex(const Index &index, Index &reindex) const override {
-    GE_ASSERT_EQ(index.size(), order_.size());
+    GE_WARN_ASSERT(index.size() == order_.size());
     reindex.clear();
     reindex.reserve(index.size());
     for (size_t const i : order_) {
-      GE_ASSERT(i < index.size());
+      GE_WARN_ASSERT(i < index.size());
       reindex.push_back(index[i]);
     }
+    GELOGD("PermuteOp reindex %s -> %s", loop::StrJoin(index).c_str(), loop::StrJoin(reindex).c_str());
     return GRAPH_SUCCESS;
   }
 
-  CseVar Compute(const LoopCtx &ctx) const override {
+  [[nodiscard]] CseVar Compute(const LoopCtx &ctx) const override {
     return ctx.Get(inputs_[0]);
   }
 
   [[nodiscard]] const std::string &Type() const override {
-    const static std::string kType = "ops.Transpoe";
+    const static std::string kType = "ops.Permute";
     return kType;
   }
 
@@ -477,36 +486,73 @@ class TransposeOp : public LoopOp {
   std::vector<size_t> order_;
 };
 
-class CastOp : public LoopOp {
+class SqueezeOp : public LoopOp {
  public:
-  explicit CastOp(LoopOpPtr input, ge::DataType dst_type)
-      : LoopOp(std::move(input)), dst_type_(dst_type) {}
-
+  explicit SqueezeOp(LoopOpPtr input, const int64_t removed_dim)
+      : LoopOp(std::move(input)), removed_dim_(removed_dim) {}
   graphStatus ReIndex(const Index &index, Index &reindex) const override {
     reindex = index;
+    const auto origin_rank = static_cast<int64_t>(index.size()) + 1U;
+    GE_WARN_ASSERT(removed_dim_ < origin_rank && removed_dim_ >= -origin_rank,
+                   "Squeeze dim %ld out of range [%ld, %ld)", removed_dim_, -origin_rank, origin_rank);
+    const int64_t pos = removed_dim_ < 0 ? removed_dim_ + origin_rank : removed_dim_;
+    reindex.insert(reindex.begin() + pos, Symbol(0));
+    GELOGD("SqueezeOp reindex %s -> %s", loop::StrJoin(index).c_str(), loop::StrJoin(reindex).c_str());
     return GRAPH_SUCCESS;
   }
 
-  CseVar Compute(const LoopCtx &ctx) const override {
-    return Ops()->Cast(ctx.Get(inputs_[0]), dst_type_);
+  [[nodiscard]] CseVar Compute(const LoopCtx &ctx) const override {
+    return ctx.Get(inputs_[0]);
   }
 
   [[nodiscard]] const std::string &Type() const override {
-    const static std::string kType = "ops.Cast";
+    const static std::string kType = "ops.Squeeze";
     return kType;
   }
 
   [[nodiscard]] std::string ReadableLine(const std::vector<std::string> &var_names) const override {
     std::stringstream ss;
-    ss << Type() << "(" << var_names[0] << ", \"" <<  ge::TypeUtils::DataTypeToSerialString(dst_type_) << "\")";
+    ss << Type() << "(" << var_names[0] << ", " << removed_dim_ << ")";
     return ss.str();
   }
 
  private:
-  ge::DataType dst_type_;
+  int64_t removed_dim_;
+};
+
+class UnsqueezeOp : public LoopOp {
+ public:
+  explicit UnsqueezeOp(LoopOpPtr input, const int64_t added_dim) : LoopOp(std::move(input)), added_dim_(added_dim) {}
+  graphStatus ReIndex(const Index &index, Index &reindex) const override {
+    reindex = index;
+    const auto un_squeezed_rank = static_cast<int64_t>(index.size());
+    GE_WARN_ASSERT(added_dim_ < un_squeezed_rank && added_dim_ >= -un_squeezed_rank,
+                   "UnSqueeze dim %ld out of range [%ld, %ld)", added_dim_, -un_squeezed_rank, un_squeezed_rank);
+    const int64_t pos = added_dim_ < 0 ? added_dim_ + un_squeezed_rank : added_dim_;
+    reindex.erase(reindex.begin() + pos);
+    GELOGD("UnsqueezeOp reindex %s -> %s", loop::StrJoin(index).c_str(), loop::StrJoin(reindex).c_str());
+    return GRAPH_SUCCESS;
+  }
+
+  [[nodiscard]] CseVar Compute(const LoopCtx &ctx) const override {
+    return ctx.Get(inputs_[0]);
+  }
+
+  [[nodiscard]] const std::string &Type() const override {
+    const static std::string kType = "ops.Unsqueeze";
+    return kType;
+  }
+
+  [[nodiscard]] std::string ReadableLine(const std::vector<std::string> &var_names) const override {
+    std::stringstream ss;
+    ss << Type() << "(" << var_names[0] << ", " << added_dim_ << ")";
+    return ss.str();
+  }
+
+ private:
+  int64_t added_dim_;
 };
 }  // namespace loop
 }  // namespace ge
 
 #endif  // AUTOFUSE_LOWERING_LOOP_OPS_H_
-
