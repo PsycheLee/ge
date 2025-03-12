@@ -378,6 +378,43 @@ Status codegen::Tiler::AddAxis(const ascir::Axis &axis) {
   return ASCCOMMON_SUC;
 }
 
+void codegen::Tiler::GetOriginalMergedAxis(const ascir::Axis &current_axis, std::vector<ascir::AxisId> &results) {
+  if (current_axis.type == ascir::Axis::Type::kAxisTypeOriginal || 
+      current_axis.type == ascir::Axis::Type::kAxisTypeTileOuter) {
+    results.emplace_back(current_axis.id);
+    return;
+  }
+  for (auto id : current_axis.from) {
+    GetOriginalMergedAxis(GetAxis(id), results);
+  }
+}
+
+void codegen::Tiler::AddMergedOriginAxis() {
+  for (auto current_axis_id : candidate_axis) {
+    auto axis = GetAxis(current_axis_id);
+    auto from_axis = GetAxis(axis.from[0]);
+    if (axis.type == ascir::Axis::Type::kAxisTypeBlockInner && 
+        from_axis.type != ascir::Axis::Type::kAxisTypeMerged) {
+      continue;
+    }
+    GetOriginalMergedAxis(axis, merged_axis_ids[axis.type]);
+  }
+}
+
+void codegen::Tiler::CollectCandidateAxis(const ascir::Axis &current_axis) {
+  if (current_axis.type != ascir::Axis::Type::kAxisTypeBlockInner && 
+       current_axis.type != ascir::Axis::Type::kAxisTypeMerged) {
+    return;
+  }
+  candidate_axis.insert(current_axis.id);
+  if (current_axis.type == ascir::Axis::Type::kAxisTypeBlockInner) {
+    if (current_axis.from.size() != 1) {
+      return;
+    }
+    candidate_axis.erase(current_axis.from[0]);
+  }
+}
+
 const bool IsOuter(ascir::Axis &axis) {
   return (axis.type == ascir::Axis::Type::kAxisTypeBlockOuter || axis.type == ascir::Axis::Type::kAxisTypeTileOuter);
 }
@@ -403,6 +440,9 @@ const bool Tiler::IsFrom(ascir::AxisId src, ascir::AxisId dst) const {
 
 std::string codegen::Tiler::Size(const ascir::SizeExpr &size, bool using_int_tiling_data) const {
   std::string str_ret;
+  if (size.IsConstExpr()) {
+    return std::string(size.Str().get());
+  }
   if (using_int_tiling_data) {
     // 默认tiling_data是uint32_t的，而ascendc不支持将uint32_t转为float
     // 因此参与float计算时，需要特殊调整为int
@@ -634,10 +674,7 @@ std::string codegen::Tiler::BlockOutterAxisDefine() {
     stringstream axis_value;
     axis_value << this->block_dim.name << " % " << axis.loop_size;
     code << axis.Define(axis_value.str(), true);
-    code << " ";
-
-    code << this->block_dim.name << " /= " << axis.loop_size << ";";
-    code << std::endl;
+    code << " " << std::endl;
   }
 
   return code.str();
@@ -669,6 +706,43 @@ Status KernelUtils::BlkAlign(ge::DataType dtype, std::string &result) {
 
 std::string KernelUtils::SizeAlign() {
   return "KernelUtils::SizeAlign";
+}
+
+std::string KernelUtils::GetAxesIndices() {
+  return "KernelUtils::GetAxesIndices";
+}
+
+std::string KernelUtils::UpdateAxesIndices() {
+  return "KernelUtils::UpdateAxesIndices";
+}
+
+std::string KernelUtils::GetGmOffset() {
+  return "KernelUtils::GetGmOffset";
+}
+
+bool IsNonContinuousMerge(const std::vector<ascir::AxisId> &merged_axis, const Tensor& tensor) {
+  ascir::SizeExpr stride;
+  ascir::SizeExpr repeat;
+  int64_t inner_idx = tensor.axis.size() - tensor.vectorized_axis.size() - 1;
+  for (int64_t idx = static_cast<int64_t>(merged_axis.size() - 1); idx >= 0; idx--) {
+    for (; inner_idx >= 0; inner_idx--) {
+      if (tensor.axis[inner_idx] != merged_axis[idx]) {
+        continue;
+      }
+      if (idx == static_cast<int64_t>(merged_axis.size() - 1)) {
+        stride = tensor.axis_strides[inner_idx];
+        repeat = tensor.axis_size[inner_idx];
+        break;
+      }
+      stride = stride * repeat;
+      if (stride == tensor.axis_strides[inner_idx]) {
+        repeat = tensor.axis_size[inner_idx];
+        break;
+      }
+      return true;
+    }
+  }
+  return false;
 }
 
 TPipe::TPipe(const std::string &name, const Tiler &tiler)
@@ -1135,6 +1209,16 @@ std::string TPipe::SyncMte3ToMte2(const Tensor in_tensor) const {
   return ss.str();
 }
 
+void TPipe::CheckNonContinousMerge(const ascir::TensorId tid) {
+  auto tensor = this->tensors.find(tid);
+  if (tensor == this->tensors.end()) {
+    return;
+  }
+  tensor->second.has_block_merged = 
+      IsNonContinuousMerge(tiler.merged_axis_ids[ascir::Axis::Type::kAxisTypeBlockInner], tensor->second);
+  has_block_merged = tensor->second.has_block_merged ? true : has_block_merged;
+}
+
 Status LoopAxisDistance(const std::vector<ascir::AxisId> &current_loop,
                      const std::vector<ascir::AxisId> &node_sched_axis,
                      const ascir::AxisId node_loop_axis, int32_t &distance) {
@@ -1565,6 +1649,33 @@ MakeMteDataCopyStride(const Tensor &tensor) {
   return std::make_tuple(gm_info, ub_info);
 }
 
+std::string GetGmRemainOffset(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis, const Tensor &ub,
+                              const std::vector<ascir::AxisId> &merged_axis) {
+  std::vector<ascir::AxisId> inner_current_axis;
+  for (uint64_t i = 0; i < current_axis.size(); i++) {
+    bool is_from = false;
+    for (uint64_t j = 0; j < merged_axis.size(); j++) {
+      if (tpipe.tiler.IsFrom(current_axis[i], merged_axis[j])) {
+        is_from = true;
+        break;
+      }
+    }
+    if (is_from) {
+      continue;
+    }
+    inner_current_axis.push_back(current_axis[i]);
+  }
+  return tpipe.tiler.Offset(inner_current_axis, ub.axis, ub.axis_strides);
+}
+
+std::string GetCopyInGmOffset(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis, const Tensor &ub, 
+                              const Tensor &gm) {
+  if (!ub.has_block_merged) {
+    return tpipe.tiler.Offset(current_axis, ub.axis, ub.axis_strides);
+  }
+  return gm.Str() + "_offset";
+}
+
 void SetDmaParams(const std::vector<ascir::SizeExpr>& merge_repeats, const std::vector<ascir::SizeExpr>& merge_gm_strides,
   const std::vector<ascir::SizeExpr>& merge_ub_strides, DataCopyParams &param, bool copy_in = true) {
   if (merge_repeats.size() == 1) {
@@ -1678,15 +1789,30 @@ Status LoadApiCall(const std::string &api_name, const TPipe &tpipe, const std::v
   auto ub = outputs[0].get();
 
   auto [gm_info, ub_info] = MakeMteDataCopyStride(ub);
+
+  if (ub.has_block_merged) {
+    auto block_merged_axis = tpipe.tiler.merged_axis_ids[ascir::Axis::Type::kAxisTypeBlockInner];
+    ss << "int64_t " << gm << "_strides[" << std::to_string(block_merged_axis.size()) << "] = {";
+    for (uint64_t i = 0; i < block_merged_axis.size(); i++) {
+      ss << tpipe.tiler.Size(ub.axis_strides[i]);
+      if (i != block_merged_axis.size() - 1) {
+        ss << ", ";
+      }
+    }
+    ss << "};" << std::endl;
+    ss << "int64_t " << gm << "_offset = " << KernelUtils::GetGmOffset() 
+       << "(axes_indices, " << gm << "_strides);" << std::endl;
+  }
+  std::string gm_offset = GetCopyInGmOffset(tpipe, current_axis, ub, gm);
   if (gm_info.size() == 0) {
     ss << "DataCopyExtend("
        << ub << "[0], "
-       << gm << "[0], "
+       << gm << "[" << gm_offset << "], "
        << "1);" << std::endl;
   } else if (gm_info.size() == 1) {
     ss << "DataCopyExtend("
        << ub << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, ub) << "], "
-       << gm << "[" << tpipe.tiler.Offset(current_axis, ub.axis, ub.axis_strides) << "], "
+       << gm << "[" << gm_offset << "], "
        << tpipe.tiler.ActualSize(ub_info[0].first) << ", "
        << tpipe.tiler.ActualSize(ub_info[0].second) << ", "
        << tpipe.tiler.ActualSize(gm_info[0].first) << ", "
@@ -1700,7 +1826,7 @@ Status LoadApiCall(const std::string &api_name, const TPipe &tpipe, const std::v
 
     ss << "DataCopyExtend("
        << ub << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, ub) << "], "
-       << gm << "[" << tpipe.tiler.Offset(current_axis, ub.axis, ub.axis_strides) << "], "
+       << gm << "[" << gm_offset << "], "
        << tpipe.tiler.ActualSize(ub_info[0].first) << ", "
        << tpipe.tiler.ActualSize(ub_info[0].second) << ", "
        << tpipe.tiler.ActualSize(gm_info[0].first) << ", "
@@ -2574,14 +2700,54 @@ void Loop::GenerateLoop(const Tiler &tiler, const TPipe &tpipe, std::vector<asci
     ss << tiler.GenInnerLoopSizeAndActualSize(axis.split_pair_other_id);
     this->GenerateBody(tiler, tpipe, current_axis, ss);
   } else {
+    GenerateBlockGetAxesIndices(tiler, tpipe, axis, ss);
     ss << "for (" << axis.AsArg() << " = 0; " << axis << " < " << axis.loop_size.Str() << "; " << axis << "++) "
        << "{" << std::endl;
+    GenerateBlockUpdateAxesIndices(tiler, tpipe, axis, ss);
     ss << tiler.CalcFromAxis(axis.id);
     this->GenerateBody(tiler, tpipe, current_axis, ss);
     ss << "}" << std::endl;
   }
 
   current_axis.pop_back();
+}
+
+void Loop::GenerateBlockGetAxesIndices(const Tiler &tiler, const TPipe &tpipe, const Axis &axis,
+                                       std::stringstream &ss) const {
+  if (axis.type != ascir::Axis::Type::kAxisTypeBlockInner) {
+    return;
+  }
+  if (!tpipe.has_block_merged) {
+    return;
+  }
+  auto from = tiler.GetAxis(axis.from[0]);
+  auto block_merged_axis = tiler.merged_axis_ids[ascir::Axis::Type::kAxisTypeBlockInner];
+  ss << "int64_t output_dims[" << std::to_string(block_merged_axis.size()) << "] = {";
+  for (uint64_t i = 0; i < block_merged_axis.size(); i++) {
+    ss << tiler.GetAxis(block_merged_axis[i]).loop_size;
+    if (i != block_merged_axis.size() - 1) {
+      ss << ", ";
+    }
+  }
+  ss << "};" << std::endl;
+  ss << "int64_t axes_indices[" << std::to_string(block_merged_axis.size()) << "] = {0};" << std::endl;
+  ss << KernelUtils::GetAxesIndices() << "(axes_indices, " << tiler.block_dim.name << " * " << axis.axis_size 
+     << ", output_dims, " << from.loop_size << ");" << std::endl;
+}
+
+void Loop::GenerateBlockUpdateAxesIndices(const Tiler &tiler, const TPipe &tpipe, const Axis &axis,
+                                          std::stringstream &ss) const {
+  if (axis.type != ascir::Axis::Type::kAxisTypeBlockInner) {
+    return;
+  }
+  if (!tpipe.has_block_merged) {
+    return;
+  }
+  auto from = tiler.GetAxis(axis.from[0]);
+  auto block_merged_axis = tiler.merged_axis_ids[ascir::Axis::Type::kAxisTypeBlockInner];
+  ss << "if(" << axis.Str() <<" != 0) {" << std::endl;
+  ss << KernelUtils::UpdateAxesIndices() << "(axes_indices, output_dims);" << std::endl;
+  ss << "}" << std::endl;
 }
 
 std::string Loop::Generate(const Tiler& tiler, const TPipe& tpipe) const {
@@ -2759,7 +2925,9 @@ Status Kernel::ParseGraph(const ascir::ImplGraph &graph, const ascir::ScheduleRe
   for (auto axis : graph.GetAllAxis()) {
     ASCCOMMON_CHK_STATUS_RET(kernel.tiler.AddAxis(*axis),
       "Codegen add axis failed");
+	  kernel.tiler.CollectCandidateAxis(*axis);
   }
+  kernel.tiler.AddMergedOriginAxis();
 
   for (auto size : graph.GetAllSizeVar()) {
     kernel.tiler.AddSizeVar(*size);
@@ -2780,6 +2948,10 @@ Status Kernel::ParseGraph(const ascir::ImplGraph &graph, const ascir::ScheduleRe
     }
 
     auto desc = node->GetOpDesc();
+    bool need_check = false;
+    if (node->attr.api.compute_type == ge::ComputeType::kComputeLoad) {
+      need_check = true;
+    }
     for (auto output : node->outputs()) {
       auto output_index = ge::ascir::AscTensorUtils::Index(*output);
       auto tensor_name = node->GetName() + "_" + desc->GetOutputNameByIndex(output_index);
@@ -2818,7 +2990,10 @@ Status Kernel::ParseGraph(const ascir::ImplGraph &graph, const ascir::ScheduleRe
         continue;  // has same id with workspace, add tensor by store node(workspace`s in node)
       } else {
         ASCCOMMON_CHK_STATUS_RET(kernel.tpipe.AddTensor(*output, tensor_name), "Codegen add tensor failed");
-      }
+        if (need_check) {
+          kernel.tpipe.CheckNonContinousMerge(output->attr.mem.tensor_id);
+        }
+	  }
     }
   }
 

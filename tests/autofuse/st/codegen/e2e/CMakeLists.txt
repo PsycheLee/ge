@@ -14,6 +14,7 @@ add_library(e2e_com SHARED
     # ./e2e_rmin.cpp
     # ./e2e_load_concat_store.cpp
     ./e2e_rprod.cpp
+    ./e2e_broadcast_force_merge.cpp
     # ./e2e_constant_load_le_store.cpp
     # ./e2e_load_zeros_like_store.cpp
     ./e2e_load_compare_tensor_eq_store.cpp
@@ -41,3 +42,4 @@ add_subdirectory(load_compare_int64_tensor_gt_store)
 add_subdirectory(discrete_store)
 add_subdirectory(discrete_store_merge_axis)
 add_subdirectory(store_scalar)
+add_subdirectory(broadcast_force_merge)

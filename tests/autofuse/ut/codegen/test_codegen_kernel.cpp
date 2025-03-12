@@ -2229,3 +2229,108 @@ TEST(CodegenKernel, Kernel_GenerateKernel_Single_ScheduleGroup) {
     "    }\n"
     "}\n"});
 }
+
+TEST(CodegenKernel, Tiler_CollectCandidateAxis) {
+  ge::SizeVar s0(ge::Symbol("s0"));
+  ge::SizeVar s1(ge::Symbol("s1"));
+
+  ge::Axis z0{.id = 0, .name = "z0", .type = ge::Axis::Type::kAxisTypeOriginal, .size = s0.expr};
+  ge::Axis z1{.id = 1, .name = "z1", .type = ge::Axis::Type::kAxisTypeOriginal, .size = s1.expr};
+  ge::Axis z0z1{.id = 2, .name = "z0z1", .type = ge::Axis::Type::kAxisTypeMerged, .size = s0.expr * s1.expr, .from = {0, 1}};
+  ge::Axis z0z1Tb{.id = 3, .name = "z2", .type = ge::Axis::Type::kAxisTypeBlockInner, .size = One, .from = {2}};
+
+  codegen::Tiler tiler;
+
+  tiler.AddSizeVar(s0);
+  tiler.AddSizeVar(s1);
+
+  tiler.AddAxis(z0);
+  tiler.AddAxis(z1);
+  tiler.AddAxis(z0z1);
+  tiler.AddAxis(z0z1Tb);
+
+  tiler.CollectCandidateAxis(z0);
+  tiler.CollectCandidateAxis(z1);
+  tiler.CollectCandidateAxis(z0z1);
+  tiler.CollectCandidateAxis(z0z1Tb);
+
+  EXPECT_EQ(tiler.candidate_axis.size(), 1);
+  EXPECT_EQ(tiler.candidate_axis.count(3), true);
+}
+
+TEST(CodegenKernel, Tiler_AddMergedOriginAxis) {
+  ge::SizeVar s0(ge::Symbol("s0"));
+  ge::SizeVar s1(ge::Symbol("s1"));
+
+  ge::Axis z0{.id = 0, .name = "z0", .type = ge::Axis::Type::kAxisTypeOriginal, .size = s0.expr};
+  ge::Axis z1{.id = 1, .name = "z1", .type = ge::Axis::Type::kAxisTypeOriginal, .size = s1.expr};
+  ge::Axis z0z1{.id = 2, .name = "z0z1", .type = ge::Axis::Type::kAxisTypeMerged, .size = s0.expr * s1.expr, .from = {0, 1}};
+  ge::Axis z0z1Tb{.id = 3, .name = "z2", .type = ge::Axis::Type::kAxisTypeBlockInner, .size = One, .from = {2}};
+
+  codegen::Tiler tiler;
+
+  tiler.AddSizeVar(s0);
+  tiler.AddSizeVar(s1);
+
+  tiler.AddAxis(z0);
+  tiler.AddAxis(z1);
+  tiler.AddAxis(z0z1);
+  tiler.AddAxis(z0z1Tb);
+
+  tiler.CollectCandidateAxis(z0);
+  tiler.CollectCandidateAxis(z1);
+  tiler.CollectCandidateAxis(z0z1);
+  tiler.CollectCandidateAxis(z0z1Tb);
+  tiler.AddMergedOriginAxis();
+
+  EXPECT_EQ(tiler.merged_axis_ids.size(), 1);
+
+  auto merged_axis = tiler.merged_axis_ids[ge::Axis::Type::kAxisTypeBlockInner];
+  EXPECT_EQ(merged_axis.size(), 2);
+  EXPECT_EQ(merged_axis[0], 0);
+  EXPECT_EQ(merged_axis[1], 1);
+}
+
+TEST(CodegenKernel, TPipe_CheckNonContinousMerge) {
+  ge::SizeVar s0(ge::Symbol("s0"));
+  ge::SizeVar s1(ge::Symbol("s1"));
+  ge::SizeVar s2(ge::Symbol("s2"));
+  ge::Expression Ten = ge::Symbol(10);
+  ge::Axis z0{.id = 0, .name = "z0", .type = ge::Axis::Type::kAxisTypeOriginal, .size = s0.expr};
+  ge::Axis z1{.id = 1, .name = "z1", .type = ge::Axis::Type::kAxisTypeOriginal, .size = s1.expr};
+  ge::Axis z2{.id = 2, .name = "z2", .type = ge::Axis::Type::kAxisTypeOriginal, .size = s1.expr};
+  ge::Axis z0z1{.id = 3, .name = "z1z2", .type = ge::Axis::Type::kAxisTypeMerged, .size = s0.expr * s1.expr, .from = {0, 1}};
+  ge::Axis z0z1Tb{.id = 4, .name = "z2", .type = ge::Axis::Type::kAxisTypeBlockInner, .size = One, .from = {3}};
+  codegen::Tiler tiler;
+
+  tiler.AddSizeVar(ge::SizeVar(s0));
+  tiler.AddSizeVar(ge::SizeVar(s1));
+  tiler.AddSizeVar(ge::SizeVar(s2));
+
+  tiler.AddAxis(z0);
+  tiler.AddAxis(z1);
+  tiler.AddAxis(z2);
+  tiler.AddAxis(z0z1);
+  tiler.AddAxis(z0z1Tb);
+
+  ge::AscGraph graph("test");
+  ge::ascir_op::Data x("x", graph);
+  auto node = graph.FindNode("x");
+  ge::AscTensor tensor = node->outputs[0];
+
+  tensor.attr.mem.tensor_id = 0;
+  tensor.attr.axis = {z0.id, z1.id, z2.id};
+  tensor.attr.repeats = {z0.size, z1.size, z2.size};
+  tensor.attr.strides = {z1.size * z2.size * Ten, z2.size, One};
+
+  codegen::TPipe tpipe("tpipe", tiler);
+  tpipe.AddTensor(tensor, "test_t");
+
+  tiler.CollectCandidateAxis(z0z1Tb);
+  tiler.AddMergedOriginAxis();
+
+  tpipe.CheckNonContinousMerge(0);
+  auto inner_tensor = tpipe.GetTensor(0);
+  EXPECT_EQ(inner_tensor.has_block_merged, true);
+}
+

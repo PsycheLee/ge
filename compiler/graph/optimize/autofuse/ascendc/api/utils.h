@@ -90,4 +90,38 @@ inline __aicore__ LocalTensor<T> NewTensor(LocalTensor<T1> &tmp_buf, uint32_t of
   return alloc_buf;
 }
 
+template <std::size_t N>
+__aicore__ inline void GetAxesIndices(int64_t (&axesIndices)[N], int64_t prodIdx, const int64_t (&totalDims)[N],
+                                      int64_t totalProduct) {
+  for (int64_t idx = 0; idx < N; idx++) {
+    totalProduct = totalProduct / totalDims[idx];
+    int64_t curIdx = prodIdx / totalProduct;
+    axesIndices[idx] = curIdx;
+    prodIdx = prodIdx - curIdx * totalProduct;
+  }
+  return;
 }
+
+template <std::size_t N>
+__aicore__ inline void UpdateAxesIndices(int64_t (&axesIndices)[N], const int64_t (&totalDims)[N]) {
+  axesIndices[N - 1]++;
+  for (int64_t idx = N - 1; idx >= 0; idx--) {
+    if (axesIndices[idx] == totalDims[idx]) {
+      axesIndices[idx] = 0;
+      axesIndices[idx - 1]++;
+    }
+  }
+
+  return;
+}
+
+template <std::size_t N>
+__aicore__ inline int64_t GetGmOffset(const int64_t (&axesIndices)[N], const int64_t (&totalStrides)[N]) {
+  int64_t gmOffset = 0;
+  for (int64_t idx = 0; idx < N; idx++) {
+    gmOffset += axesIndices[idx] * totalStrides[idx];
+  }
+  return gmOffset;
+}
+
+}  // namespace KernelUtils
