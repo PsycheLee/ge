@@ -179,7 +179,7 @@ Optimizer::Optimizer(const OptimizerOptions &options) {}
 
 int32_t Optimizer::Optimize(const ge::ComputeGraphPtr &fused_graph, ge::AscGraph &hint_graph,
                             std::vector<::ascir::ScheduleResult> &schedule_results) {
-  // deserialize  ascgraph on ascgraph node
+  // deserialize ascgraph on ascgraph node
   std::map<ge::Node *, ge::AscGraph> asc_backend_to_ascgraph;
   for (auto &node : fused_graph->GetDirectNodePtr()) {
     if (node->GetType() == kAscGraphNodeType) {
@@ -187,7 +187,7 @@ int32_t Optimizer::Optimize(const ge::ComputeGraphPtr &fused_graph, ge::AscGraph
       (void)ge::AttrUtils::GetStr(node->GetOpDescBarePtr(), kAttrAscGraph, serialized_ascgraph);
       std::string graph_name = node->GetName() + "_ascgraph";
       ge::AscGraph ascgraph(graph_name.c_str());
-      ASCCOMMON_CHK_STATUS_RET(ge::AscGraphUtils::DeserializeFromBinary(serialized_ascgraph, ascgraph),
+      ASCCOMMON_CHK_STATUS_RET(ge::AscGraphUtils::DeserializeFromReadable(serialized_ascgraph, ascgraph),
                                "DeserializeFromBinary failed, graph:[%s].", fused_graph->GetName().c_str());
       asc_backend_to_ascgraph.emplace(node, ascgraph);
     }
@@ -267,6 +267,7 @@ int32_t Optimizer::GraphPass(ascir::ImplGraph &impl_graph) const {
 }
 
 int32_t Optimizer::Optimize(ascir::HintGraph &graph, std::vector<::ascir::ScheduleResult> &schedule_results) {
+  ascir::utils::DumpPyCode(graph);
   // 对dtype和stride的推导要放在原图上
   // 这样原图自身才是dtype和stride连续的
   // 这一步本身不是优化而是图的完整性准备。

@@ -595,13 +595,13 @@ TEST_F(OptimizerSt, TestConcatGraph_OptimizeSuccess) {
   CreatConcatAscGraph(concat_sub_graph);
 
   std::string add_graph_str1;
-  ge::AscGraphUtils::SerializeToBinary(add_sub_graph1, add_graph_str1);
+  ge::AscGraphUtils::SerializeToReadable(add_sub_graph1, add_graph_str1);
   ge::AttrUtils::SetStr(ascbc1->GetOpDescBarePtr(), "ascgraph", add_graph_str1);
   std::string add_graph_str2;
-  ge::AscGraphUtils::SerializeToBinary(add_sub_graph2, add_graph_str2);
+  ge::AscGraphUtils::SerializeToReadable(add_sub_graph2, add_graph_str2);
   ge::AttrUtils::SetStr(ascbc2->GetOpDescBarePtr(), "ascgraph", add_graph_str2);
   std::string concat_graph_str;
-  ge::AscGraphUtils::SerializeToBinary(concat_sub_graph, concat_graph_str);
+  ge::AscGraphUtils::SerializeToReadable(concat_sub_graph, concat_graph_str);
   ge::AttrUtils::SetStr(ascbc3->GetOpDescBarePtr(), "ascgraph", concat_graph_str);
   AscGraph res_graph("res");
   std::vector<::ascir::ScheduleResult> schedule_results;

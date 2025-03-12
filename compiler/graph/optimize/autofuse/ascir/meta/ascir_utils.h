@@ -14,6 +14,7 @@ void DumpGraph(const ascir::Graph &graph, const std::string &suffix, const uint3
 
 void DumpImplGraphs(const std::vector<ascir::ImplGraph> &graphs, const std::string &suffix);
 
+void DumpPyCode(const ge::AscGraph &graph);
 /**
  * @brief Prints nodes info in graph.
  */

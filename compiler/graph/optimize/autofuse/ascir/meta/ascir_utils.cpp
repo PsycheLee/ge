@@ -7,9 +7,13 @@
 #include "graph_utils.h"
 #include "mmpa/mmpa_api.h"
 #include "graph/ascend_ir/utils/asc_graph_utils.h"
+#include "ascend_ir/utils/ascend_graph_code_dumper.h"
+#include "file_utils.h"
+#include "graph/ge_context.h"
 
 namespace {
 constexpr int32_t DUMP_ID_WIDTH = 8;
+const int32_t kBaseOfIntegerValue = 10;
 }
 
 namespace ascir::utils {
@@ -26,6 +30,25 @@ static std::string DtypeToStr(ge::DataType dtype) {
   }
   return TypeName[dtype];
 };
+
+void GetDumpGraphPrefix(std::stringstream &stream_file_name) {
+  char dump_graph_path[MMPA_MAX_PATH] = {'\0'};
+  auto res = mmGetEnv("DUMP_GRAPH_PATH", &(dump_graph_path[0U]), static_cast<uint32_t>(MMPA_MAX_PATH));
+  if (res == EN_OK) {
+    const std::string dump_graph_path_str(dump_graph_path);
+    stream_file_name << (dump_graph_path_str.empty() ? "" : dump_graph_path_str + "/");
+    stream_file_name << mmGetPid() << "_" << ge::GetContext().DeviceId() << "/";
+  } else {
+    stream_file_name << "./";
+    std::string ascend_work_path;
+    (void)ge::GetAscendWorkPath(ascend_work_path);
+    if (!ascend_work_path.empty()) {
+      stream_file_name.str("");
+      stream_file_name << (ascend_work_path + "/");
+    }
+  }
+  stream_file_name << "ascgen_dump/";
+}
 
 static std::string ComputeTypeToStr(ge::ComputeType compute_type) {
   static const std::map<ge::ComputeType, std::string> type_to_str = {
@@ -374,10 +397,23 @@ static std::stringstream &NodeOutputStr(std::stringstream &ss, const ascir::Grap
   return ss;
 }
 
+static bool IsNoNeedDump() {
+  char dump_ge_graph[MMPA_MAX_PATH] = {'\0'};
+  const int32_t res = mmGetEnv("DUMP_GE_GRAPH", &(dump_ge_graph[0U]), static_cast<uint32_t>(MMPA_MAX_PATH));
+  if (res != EN_OK) {
+    return true;
+  }
+  auto dump_level = (dump_ge_graph[0U] != '\0') ? std::strtol(&(dump_ge_graph[0U]), nullptr, kBaseOfIntegerValue)
+                                                : static_cast<int64_t>(ge::DumpLevel::NO_DUMP);
+  if ((dump_level == static_cast<int64_t>(ge::DumpLevel::NO_DUMP)) ||
+      (dump_level >= static_cast<int64_t>(ge::DumpLevel::DUMP_WITH_OUT_DESC))) {
+    return true;
+  }
+  return false;
+}
+
 void DumpGraph(const ascir::Graph &graph, const std::string &suffix, const uint32_t graph_id, const bool verbose) {
-  char env_path[MMPA_MAX_PATH] = {};
-  bool enable_dump = (mmGetEnv("DUMP_GE_GRAPH", env_path, MMPA_MAX_PATH) == EN_OK) && (env_path[0U] != '\0');
-  if (!enable_dump) {
+  if (IsNoNeedDump()) {
     return;
   }
 
@@ -386,6 +422,14 @@ void DumpGraph(const ascir::Graph &graph, const std::string &suffix, const uint3
   ge::GraphUtils::DumpGEGraphToOnnx(*compute_graph, suffix);
   auto dump_asc_graph = DebugStr(graph, verbose);
   std::stringstream ss;
+  GetDumpGraphPrefix(ss);
+  if (mmAccess2(ss.str().c_str(), M_F_OK) != EN_OK) {
+    if (ge::CreateDir(ss.str()) != 0) {
+      GELOGW("[DumpGraph][CreateDir] Create dump graph dir failed, path:%s", ss.str().c_str());
+      ss.str("");
+      ss << "./";
+    }
+  }
   ss << "ascgraph_" << std::setw(DUMP_ID_WIDTH) << std::setfill('0') << total_id++;
   ss << "_" << graph.GetName() << "_" << suffix << "_" << graph_id << ".txt";
   std::ofstream f_stream(ss.str());
@@ -396,14 +440,30 @@ void DumpGraph(const ascir::Graph &graph, const std::string &suffix, const uint3
 }
 
 void DumpImplGraphs(const std::vector<ascir::Graph> &graphs, const std::string &suffix) {
-  char env_path[MMPA_MAX_PATH] = {};
-  bool enable_dump = (mmGetEnv("DUMP_GE_GRAPH", env_path, MMPA_MAX_PATH) == EN_OK) && (env_path[0U] != '\0');
-  if (!enable_dump) {
+  if (IsNoNeedDump()) {
     return;
   }
   for (size_t i = 0UL; i < graphs.size(); ++i) {
     DumpGraph(graphs[i], std::to_string(i) + "_" + suffix, i, true);
   }
+}
+
+void DumpPyCode(const ge::AscGraph &graph) {
+  if (IsNoNeedDump()) {
+    return;
+  }
+  std::stringstream ss;
+  GetDumpGraphPrefix(ss);
+  if (mmAccess2(ss.str().c_str(), M_F_OK) != EN_OK) {
+    if (ge::CreateDir(ss.str()) != 0) {
+      GELOGW("[DumpGraph][CreateDir] Create dump graph dir failed, path:%s", ss.str().c_str());
+      ss.str("");
+      ss << "./";
+    }
+  }
+  ss << graph.GetName() << "_graph_builder.py";
+  ge::ascir::PythonCodeDumper dumper;
+  (void)dumper.Dump(graph, ss.str());
 }
 
 std::string IdentifierToStr(ascir::Identifier id) {
