@@ -9,11 +9,11 @@
 
 file(GLOB_RECURSE SRC_FILES RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} "src/*.cc")
 
-add_library(slog_stub SHARED ${SRC_FILES})
-target_link_libraries(slog_stub
+add_library(asc_slog_stub SHARED ${SRC_FILES})
+target_link_libraries(asc_slog_stub
     PRIVATE
         intf_pub
     PUBLIC
         slog_headers
 )
-stub_module(slog slog_stub)
+stub_module(slog asc_slog_stub)

@@ -11,7 +11,7 @@ target_link_libraries(test_optimize PRIVATE
     ascend_ir
     ascir_register
     ascgen_common
-    slog_stub
+    asc_slog_stub
     graph
     e2e
     GTest::gtest)
