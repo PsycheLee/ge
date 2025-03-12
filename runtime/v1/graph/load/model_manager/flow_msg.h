@@ -130,7 +130,7 @@ class FlowMsgBase : public FlowMsg {
    */
   Status GetUserData(void *data, size_t size, size_t offset = 0U) const override;
 
-  rtMbufPtr_t MbufCopyRef();
+  rtMbufPtr_t MbufCopyRef() const;
 
   bool IsEndOfSequence() const;
 
@@ -139,7 +139,7 @@ class FlowMsgBase : public FlowMsg {
  protected:
   void SetNullData();
 
-  Status BuildFlowMsg(rtMbufPtr_t);
+  Status BuildFlowMsg(rtMbufPtr_t mbuf);
 
   Status MbufAlloc(size_t size);
 

@@ -69,7 +69,7 @@ Status FlowGwClient::InnerStartFlowGw(const ProcessParam &param) {
   };
   GE_CHK_STATUS_RET(SubprocessManager::GetInstance().ForkSubprocess(config, pid_), "Failed to fork flowgw.");
   GE_CHK_STATUS_RET(ge::MemoryGroupManager::GetInstance().MemGrpAddProc(param.group_name, pid_, false, true),
-                    "Failed to add memory group.");
+                    "Failed to add flowgw[%d] to memory group[%s].", pid_, param.group_name.c_str());
   if (!param.dev_ids.empty()) {
     rtBindHostpidInfo info{};
     info.cpType = RT_DEVDRV_PROCESS_USER;

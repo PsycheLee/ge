@@ -211,7 +211,7 @@ Status FlowMsgBase::MbufGetBuffer(void *&buffer) {
   return SUCCESS;
 }
 
-rtMbufPtr_t FlowMsgBase::MbufCopyRef() {
+rtMbufPtr_t FlowMsgBase::MbufCopyRef() const {
   rtMbufPtr_t tensor_mbuf = nullptr;
   GE_CHK_RT(rtMbufCopyBufRef(alloced_mbuf_, &tensor_mbuf));
   return tensor_mbuf;

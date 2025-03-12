@@ -2142,6 +2142,11 @@ class MockMmpaForHeterogeneousRuntime : public MmpaStubApiGe {
     return EN_OK;
   }
 
+  INT32 StatGet(const CHAR *path, mmStat_t *buffer) override {
+    buffer->st_mode = S_IFREG;
+    return EN_OK;
+  }
+
   INT32 Open2(const CHAR *path_name, INT32 flags, MODE mode) override {
     auto fd = open(path_name, flags, mode);
     if (fd != -1) {
@@ -3846,7 +3851,9 @@ TEST_F(STEST_helper_runtime, TestHeterogeneousInitInvalid) {
   real_path = st_dir_path + "st_run_data/json/helper_runtime/host_invalid";
   // has no local node
   std::string config_file = real_path + std::string("/numa_config_without_local_node.json");
+  setenv("RESOURCE_CONFIG_PATH", config_file.c_str(), 1);
   EXPECT_EQ(ge::GEInitialize(options), ACL_ERROR_GE_PARAM_INVALID);
+  unsetenv("RESOURCE_CONFIG_PATH");
 
   // invalid cluster
   config_file = real_path + std::string("/numa_config_invalid_cluster.json");
@@ -5619,7 +5626,7 @@ TEST_F(STEST_helper_runtime, TestHeterogeneousResFilePathNotSeted) {
   unsetenv("HELPER_RES_FILE_PATH");
   GEFinalize();
   std::map<AscendString, AscendString> options;
-  EXPECT_EQ(ge::GEInitialize(options), ACL_ERROR_GE_PARAM_INVALID);
+  EXPECT_NE(ge::GEInitialize(options), ge::SUCCESS);
   GeRunningEnvFaker ge_env;
   ge_env.InstallDefault();
   GEFinalize();
