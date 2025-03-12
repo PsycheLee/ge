@@ -21,7 +21,8 @@ class LayerWiseTransferJob {
   ge::Status TransferCache(const CacheEntry &cache_entry,
                            const TransferCacheConfig &transfer_cache_config,
                            const TransferBlockConfig &transfer_block_config,
-                           int32_t timeout_in_ms);
+                           int32_t timeout_in_ms,
+                           bool access_remote_cache);
 
  private:
   ge::Status Prepare(const CacheEntry &cache_entry,
@@ -39,6 +40,12 @@ class LayerWiseTransferJob {
                                         const TransferCacheConfig &transfer_cache_config,
                                         const TransferBlockConfig &transfer_block_config);
   ge::Status SynchronizeTransferCache(const int32_t timeout_in_ms);
+  ge::Status FillRemoteLayerAddrs(TransferCacheConfig &transfer_cache_config,
+                                  const TransferBlockConfig &transfer_block_config);
+
+  ge::Status ValidateRemoteCache(const CacheEntry &remote_cache_entry, const TransferCacheConfig &transfer_cache_config,
+                                 const TransferBlockConfig &transfer_block_config);
+
   rtStream_t stream_;
   CommEntity *comm_entity_;
   std::list<HcclOneSideOpDesc> layer_transfer_tasks_;

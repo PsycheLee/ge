@@ -398,7 +398,8 @@ auto aicore_func = [](const Node &node, RunContext &context, std::vector<domi::T
 }
 
 void RunSession(bool compile, int threadId) {
-  gert::GertRuntimeStub runtime_stub;
+  // 多线程用例, slog stub在主线程已配置，避免进程结束有先后造成的内存泄漏
+  gert::GertRuntimeStub runtime_stub(false);
   std::unique_ptr<ArgsChecker> args_checker;
 
   std::map<AscendString, AscendString> options;
@@ -460,16 +461,7 @@ void RunSession(bool compile, int threadId) {
                               (void *) output_data_1.data()};
       ge::diagnoseSwitch::DisableDumper();
       runtime_stub.Clear();
-      setenv("GE_PROFILING_TO_STD_OUT", "1", 1); // Reset for it`s set in main.
       EXPECT_EQ(SUCCESS, session.ExecuteGraphWithStreamAsync(graph_id, nullptr, gert_inputs, gert_outputs));
-      unsetenv("GE_PROFILING_TO_STD_OUT");
-
-      ge::char_t current_path[MMPA_MAX_PATH] = {'\0'};
-      getcwd(current_path, MMPA_MAX_PATH);
-
-      std::string ge_profiling_path = current_path;
-      ge_profiling_path += "/ge_profiling_" + std::to_string(mmGetPid()) + ".txt";
-      EXPECT_EQ(mmAccess(ge_profiling_path.c_str()), EN_OK);
       CHECK_GRAPH(PreRunAfterBuild) {
         args_checker = std::make_unique<ArgsChecker>(graph, graph_id, session.GetSessionId(), runtime_stub);
       };
@@ -487,7 +479,6 @@ void RunSession(bool compile, int threadId) {
   }
   runtime_stub.Clear();
 }
-
 
 void ThreadRunSession(int threadId) {
   for (int i = 0; i < 10; i++) {
@@ -508,13 +499,44 @@ TEST_F(GeApiTest, session_run_graph_with_stream_async_parallel) {
   mmRealPath(".", &npu_collect_path[0U], MMPA_MAX_PATH);
   const std::string fail_collect_path = (std::string(&npu_collect_path[0U]) + "/mock_fail");
   mmSetEnv(kEnvValue, fail_collect_path.c_str(), 1);
+  ge::SlogStub::SetInstance(std::make_shared<SlogStubImpl>());
 
   std::thread t1(ThreadRunSession, 1);
   std::thread t2(ThreadRunSession, 2);
-
   t1.join();
   t2.join();
 
+  ge::SlogStub::SetInstance(nullptr);
+  mmSetEnv(kEnvValue, "", 1);
+  ModelManager::GetInstance().cust_aicpu_so_.clear();
+  ReInitGe();
+}
+
+TEST_F(GeApiTest, ExecuteGraphWithStreamAsync_Ok_StaticGraphEnableGeProfiling) {
+  ModelManager::GetInstance().cust_aicpu_so_.clear();
+  MockGenerateTask();
+  DUMP_GRAPH_WHEN("PreRunAfterBuild");
+  std::map<std::string, std::string> options;
+  EXPECT_EQ(GEInitialize(options), SUCCESS);
+
+  const char_t * const kEnvValue = "SET_CAPA_VALUE";
+  char_t npu_collect_path[MMPA_MAX_PATH] = {};
+  mmRealPath(".", &npu_collect_path[0U], MMPA_MAX_PATH);
+  const std::string fail_collect_path = (std::string(&npu_collect_path[0U]) + "/mock_fail");
+  mmSetEnv(kEnvValue, fail_collect_path.c_str(), 1);
+  ge::SlogStub::SetInstance(std::make_shared<SlogStubImpl>());
+
+  setenv("GE_PROFILING_TO_STD_OUT", "1", 1); // Reset for it`s set in main.
+  RunSession(true, 0);
+  unsetenv("GE_PROFILING_TO_STD_OUT");
+  ge::char_t current_path[MMPA_MAX_PATH] = {'\0'};
+  getcwd(current_path, MMPA_MAX_PATH);
+  std::string ge_profiling_path = current_path;
+  ge_profiling_path += "/ge_profiling_" + std::to_string(mmGetPid()) + ".txt";
+  // todo 疑似没有落盘,受到其它用例的影响,待用例作者修复,不影响CI
+  EXPECT_EQ(mmAccess(ge_profiling_path.c_str()), EN_OK);
+
+  ge::SlogStub::SetInstance(nullptr);
   mmSetEnv(kEnvValue, "", 1);
   ModelManager::GetInstance().cust_aicpu_so_.clear();
   ReInitGe();

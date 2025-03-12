@@ -70,6 +70,98 @@ TEST_F(LoopApiUT, SimpleLogAddExp) {
             "tmp5 = ops.Store(\"LogAddExp_0:0\", tmp4)\n");
 }
 
+TEST_F(LoopApiUT, SqueezePositiveDim) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s0", "1", "s2"});
+    auto squeeze = es::Squeeze(data0, {1});
+    squeeze.SetSymbolShape({"s0", "s2"});
+    es_graph_->SetOutput(squeeze, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto squeeze = cg->FindNode("Squeeze_0");
+  ASSERT_NE(squeeze, nullptr);
+
+  auto box0 = loop::Load(squeeze->GetInDataAnchor(0));
+  auto result_box = loop::Store(squeeze->GetOutDataAnchor(0), loop::Squeeze(box0, 1));
+
+  EXPECT_EQ(result_box.Readable(),
+            "tmp0 = ops.Load(\"data0:0\")\n"
+            "tmp1 = ops.Squeeze(tmp0, 1)\n"
+            "tmp2 = ops.Store(\"Squeeze_0:0\", tmp1)\n");
+}
+
+TEST_F(LoopApiUT, SqueezeNegativeDim) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s0", "1", "s2"});
+    auto squeeze = es::Squeeze(data0, {-2});
+    squeeze.SetSymbolShape({"s0", "s2"});
+    es_graph_->SetOutput(squeeze, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto squeeze = cg->FindNode("Squeeze_0");
+  ASSERT_NE(squeeze, nullptr);
+
+  auto box0 = loop::Load(squeeze->GetInDataAnchor(0));
+  auto result_box = loop::Store(squeeze->GetOutDataAnchor(0), loop::Squeeze(box0, -2));
+
+  EXPECT_EQ(result_box.Readable(),
+            "tmp0 = ops.Load(\"data0:0\")\n"
+            "tmp1 = ops.Squeeze(tmp0, -2)\n"
+            "tmp2 = ops.Store(\"Squeeze_0:0\", tmp1)\n");
+}
+
+TEST_F(LoopApiUT, UnsqueezePositiveDim) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s0", "s2"});
+    auto squeeze = es::Unsqueeze(data0, {1});
+    squeeze.SetSymbolShape({"s0", "1", "s2"});
+    es_graph_->SetOutput(squeeze, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto squeeze = cg->FindNode("Unsqueeze_0");
+  ASSERT_NE(squeeze, nullptr);
+
+  auto box0 = loop::Load(squeeze->GetInDataAnchor(0));
+  auto result_box = loop::Store(squeeze->GetOutDataAnchor(0), loop::Unsqueeze(box0, 1));
+
+  EXPECT_EQ(result_box.Readable(),
+            "tmp0 = ops.Load(\"data0:0\")\n"
+            "tmp1 = ops.Unsqueeze(tmp0, 1)\n"
+            "tmp2 = ops.Store(\"Unsqueeze_0:0\", tmp1)\n");
+}
+
+TEST_F(LoopApiUT, UnsqueezeNegativeDim) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s0", "s2"});
+    auto squeeze = es::Unsqueeze(data0, {-2});
+    squeeze.SetSymbolShape({"s0", "1", "s2"});
+    es_graph_->SetOutput(squeeze, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto squeeze = cg->FindNode("Unsqueeze_0");
+  ASSERT_NE(squeeze, nullptr);
+
+  auto box0 = loop::Load(squeeze->GetInDataAnchor(0));
+  auto result_box = loop::Store(squeeze->GetOutDataAnchor(0), loop::Unsqueeze(box0, -2));
+
+  EXPECT_EQ(result_box.Readable(),
+            "tmp0 = ops.Load(\"data0:0\")\n"
+            "tmp1 = ops.Unsqueeze(tmp0, -2)\n"
+            "tmp2 = ops.Store(\"Unsqueeze_0:0\", tmp1)\n");
+}
+
 TEST_F(LoopApiUT, MultiUseOfSingleOut) {
   [this]() {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);

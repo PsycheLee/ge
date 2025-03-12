@@ -48,11 +48,13 @@ class AdumpOpInfoBuilder {
   }
 
   AdumpOpInfoBuilder &DeviceInfo(const std::string &name, void *addr, uint64_t length) {
-    Adx::DeviceInfo device_info;
-    device_info.name = name;
-    device_info.addr = addr;
-    device_info.length = length;
-    info_.deviceInfos.emplace_back(device_info);
+    if ((addr != nullptr) && (length > 0U)) {
+      Adx::DeviceInfo device_info;
+      device_info.name = name;
+      device_info.addr = addr;
+      device_info.length = length;
+      info_.deviceInfos.emplace_back(device_info);
+    }
     return *this;
   }
 

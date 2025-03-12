@@ -14,13 +14,24 @@ import os.path
 import time
 import unittest
 import ctypes
+from typing import Optional
 
 from llm_datadist import *
-from llm_datadist.v2.llm_types import RegisterMemStatus, Cache
+from llm_datadist.v2.llm_types import RegisterMemStatus, Cache, TransferWithCacheKeyConfig
 from llm_datadist.utils.utils import (check_uint64, check_int64, check_int32,
                                       check_uint32, check_list_int32, check_uint16)
 
 _INVALID_ID = 2 ** 64 - 1
+
+
+class LayerSynchronizerImpl(LayerSynchronizer):
+    def __init__(self, ret=True):
+        self._ret = ret
+
+    def synchronize_layer(self, layer_index: int, timeout_in_millis: Optional[int]) -> bool:
+        if layer_index == 0:
+            time.sleep(0.3)
+        return self._ret
 
 
 class LlmCacheManagerSt(unittest.TestCase):
@@ -45,7 +56,7 @@ class LlmCacheManagerSt(unittest.TestCase):
     def create_link(self):
         comm_id = self.llm_datadist.link("link", {1: 0, 2: 1}, '{"server_list":[{"device":[{}]}]}')
         self.assertEqual(comm_id, 1)
-        time.sleep(0.01)
+        time.sleep(0.1)
         ret = self.llm_datadist.query_register_mem_status(comm_id)
         self.assertEqual(ret, RegisterMemStatus.OK)
 
@@ -71,3 +82,75 @@ class LlmCacheManagerSt(unittest.TestCase):
         except:
             self.has_exception = True
         self.assertEqual(self.has_exception, False)
+
+    def test_transfer_cache_with_cache_key(self):
+        self.create_link()
+        cache_mgr = self.llm_datadist.cache_manager
+        cache_desc = CacheDesc(2, [2, 8], DataType.DT_INT8, Placement.DEVICE)
+        kv_cache = cache_mgr.allocate_blocks_cache(cache_desc)
+        dst_kv_cache = cache_mgr.allocate_blocks_cache(cache_desc, BlocksCacheKey(cluster_id=2, model_id=0))
+
+        transfer_config_1 = TransferWithCacheKeyConfig(BlocksCacheKey(cluster_id=2, model_id=0), range(0, 1))
+        cache_task = cache_mgr.transfer_cache_async(kv_cache, LayerSynchronizerImpl(True), [transfer_config_1])
+        ret = cache_task.synchronize()
+        rets = cache_task.get_results()
+        self.assertEqual(ret, LLMStatusCode.LLM_SUCCESS)
+
+    def test_transfer_cache_with_cache_id(self):
+        self.create_link()
+        cache_mgr = self.llm_datadist.cache_manager
+        cache_desc = CacheDesc(2, [2, 8], DataType.DT_INT8, Placement.DEVICE)
+        kv_cache = cache_mgr.allocate_blocks_cache(cache_desc)
+        dst_kv_cache = cache_mgr.allocate_blocks_cache(cache_desc)
+
+        transfer_config_1 = TransferWithCacheKeyConfig(
+            CacheKeyByIdAndIndex(cluster_id=2, cache_id=dst_kv_cache.cache_id), range(0, 1))
+        transfer_config_1.cache_key = CacheKeyByIdAndIndex(cluster_id=2, cache_id=dst_kv_cache.cache_id)
+        transfer_config_1.src_layer_range = range(0, 1)
+        transfer_config_1.dst_layer_range = range(0, 1)
+        transfer_config_1.src_batch_index = 0
+        cache_task = cache_mgr.transfer_cache_async(kv_cache, LayerSynchronizerImpl(True), [transfer_config_1])
+        ret = cache_task.synchronize()
+        rets = cache_task.get_results()
+        self.assertEqual(ret, LLMStatusCode.LLM_SUCCESS)
+
+    def test_register_host_remote_accessible(self):
+        cache_mgr = self.llm_datadist.cache_manager
+        cache_desc = CacheDesc(1, [2, 4], DataType.DT_INT8, Placement.HOST)
+        cache = cache_mgr.register_cache(cache_desc, [1], remote_accessible=True)
+        self.assertEqual(cache.cache_id, 1)
+
+    def test_register_after_link(self):
+        self.create_link()
+        cache_mgr = self.llm_datadist.cache_manager
+        cache_desc = CacheDesc(1, [2, 4], DataType.DT_INT8, Placement.DEVICE)
+        cache = cache_mgr.register_cache(cache_desc, [1])
+        self.assertEqual(cache.cache_id, 1)
+
+    def test_push_cache(self):
+        self.create_link()
+        cache_mgr = self.llm_datadist.cache_manager
+        cache_desc = CacheDesc(2, [2, 8], DataType.DT_INT8, Placement.DEVICE)
+        kv_cache = cache_mgr.allocate_cache(cache_desc)
+        dst_kv_cache = cache_mgr.allocate_cache(cache_desc)
+        has_err = False
+        try:
+            cache_mgr.push_cache(CacheKeyByIdAndIndex(cluster_id=2, cache_id=dst_kv_cache.cache_id), kv_cache,
+                                 0, range(0, 1), range(0, 1))
+        except:
+            has_err = True
+        self.assertEqual(has_err, False)
+
+    def test_push_blocks(self):
+        self.create_link()
+        cache_mgr = self.llm_datadist.cache_manager
+        cache_desc = CacheDesc(2, [2, 8], DataType.DT_INT8, Placement.DEVICE)
+        kv_cache = cache_mgr.allocate_blocks_cache(cache_desc)
+        dst_kv_cache = cache_mgr.allocate_blocks_cache(cache_desc, BlocksCacheKey(cluster_id=2))
+        has_err = False
+        try:
+            cache_mgr.push_blocks(BlocksCacheKey(cluster_id=2), kv_cache,
+                                  [0, 1], [0, 1], src_layer_range=range(0, 1), dst_layer_range=range(0, 1))
+        except:
+            has_err = True
+        self.assertEqual(has_err, False)

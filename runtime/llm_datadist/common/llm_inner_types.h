@@ -89,6 +89,7 @@ struct CacheDesc {
   std::vector<int64_t> shape;
   uint32_t placement = 1U;
   uint32_t is_blocks = 0U;
+  bool remote_accessible = true;
 };
 
 struct Cache {
@@ -113,6 +114,10 @@ struct TransferCacheConfig {
   uint64_t layer_index = 0U;
   std::vector<uintptr_t> dst_addrs;
   uint64_t cluster_id = 0U;
+  uint64_t model_id_or_cache_id = 0U;
+  uint64_t dst_batch_index = 0U;
+  uint64_t type = 0U;
+  uint64_t dst_layer_index = 0U;
 };
 
 struct TransferBlockConfig {

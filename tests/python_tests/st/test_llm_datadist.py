@@ -44,7 +44,7 @@ class MockTransferCacheJob(TransferCacheJob):
     def __init__(self, params: TransferCacheParameters) -> None:
         super().__init__(params, LayerSynchronizerImpl(True), None)
 
-    def transfer_layer(self, src_layer_index: int, transfer_config: TransferConfig) -> LLMStatusCode:
+    def transfer_layer(self, src_layer_index: int, dst_layer_idx, transfer_config: TransferConfig) -> LLMStatusCode:
         return LLMStatusCode.LLM_WAIT_PROCESS_TIMEOUT
 
 

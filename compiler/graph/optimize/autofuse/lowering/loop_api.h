@@ -33,7 +33,7 @@ namespace loop {
     return LoopVar(std::make_shared<PointwiseOp>(kernel, std::move(inputs), "ops." #OP));                          \
   }                                                                                                                \
   inline LoopVar OP(const std::vector<loop::LoopVar> &vars) {                                                      \
-    GE_ASSERT(vars.size() == 1);                                                                                   \
+    GE_WARN_ASSERT(vars.size() == 1);                                                                              \
     return OP(vars[0]);                                                                                            \
   }
 
@@ -48,7 +48,7 @@ namespace loop {
     return LoopVar(std::make_shared<PointwiseOp>(kernel, std::move(inputs), "ops." #OP)); \
   }                                                                                       \
   inline LoopVar OP(const std::vector<loop::LoopVar> &vars) {                             \
-    GE_ASSERT(vars.size() == 2);                                                          \
+    GE_WARN_ASSERT(vars.size() == 2);                                                     \
     return OP(vars[0], vars[1]);                                                          \
   }
 
@@ -64,7 +64,7 @@ namespace loop {
     return LoopVar(std::make_shared<PointwiseOp>(kernel, std::move(inputs), "ops." #OP)); \
   }                                                                                       \
   inline LoopVar OP(const std::vector<loop::LoopVar> &vars) {                             \
-    GE_ASSERT(vars.size() == 3);                                                          \
+    GE_WARN_ASSERT(vars.size() == 3);                                                     \
     return OP(vars[0], vars[1], vars[2]);                                                 \
   }
 
@@ -81,7 +81,7 @@ namespace loop {
     return LoopVar(std::make_shared<PointwiseOp>(kernel, std::move(inputs), "ops." #OP));         \
   }                                                                                               \
   inline LoopVar OP(const std::vector<loop::LoopVar> &vars) {                                     \
-    GE_ASSERT(vars.size() == 4);                                                                  \
+    GE_WARN_ASSERT(vars.size() == 4);                                                             \
     return OP(vars[0], vars[1], vars[2], vars[3]);                                                \
   }
 
@@ -114,6 +114,8 @@ LoopVar Scalar(std::string face, ge::DataType dtype);
 LoopVar Broadcast(const LoopVar &op, std::vector<BroadcastOp::DimKind> status);
 LoopVar Broadcast(const LoopVar &op, std::vector<Expression> src, std::vector<Expression> dst);
 LoopVar Permute(const LoopVar &op, std::vector<size_t> order);
+LoopVar Squeeze(const LoopVar &op, int64_t dim);
+LoopVar Unsqueeze(const LoopVar &op, int64_t dim);
 LoopVar LoadSeed(const std::string& name, const LoopVar &offset);
 LoopVar ToDtypeBitcast(const LoopVar &x, ge::DataType dst_type, ge::DataType src_type);
 

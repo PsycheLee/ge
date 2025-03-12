@@ -25,6 +25,7 @@
 #include "common/dump/dump_utils.h"
 #include "depends/profiler/src/dump_stub.h"
 #include "common/dump/dump_manager.h"
+#include "common/dump/adump_opinfo_builder.h"
 
 namespace ge {
 class UTEST_dump_exception : public testing::Test {
@@ -516,5 +517,20 @@ TEST_F(UTEST_dump_exception, SaveLiteException_need_assert) {
   auto size_list = *units.rbegin();
   EXPECT_TRUE(size_list.size() >= 5);
   EXPECT_EQ(size_list[4], 1000 + (kAssertWorkFlag << kDumpTypeBitNum));
+}
+
+TEST_F(UTEST_dump_exception, AdumpOpInfoBuilder_test) {
+  AdumpOpInfoBuilder builder("Test", "Add", true);
+  builder.DeviceInfo("ARGS_BEFOR_EXECUTE", nullptr, 0);
+  EXPECT_EQ(builder.Build().deviceInfos.size(), 0);
+
+  builder.DeviceInfo("ARGS_BEFOR_EXECUTE", nullptr, 100);
+  EXPECT_EQ(builder.Build().deviceInfos.size(), 0);
+
+  builder.DeviceInfo("ARGS_BEFOR_EXECUTE", &builder, 0);
+  EXPECT_EQ(builder.Build().deviceInfos.size(), 0);
+
+  builder.DeviceInfo("ARGS_BEFOR_EXECUTE", &builder, 100);
+  EXPECT_EQ(builder.Build().deviceInfos.size(), 1);
 }
 }  // namespace ge

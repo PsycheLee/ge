@@ -592,7 +592,7 @@ Status ModelHelper::SaveToOmModel(const GeModelPtr &ge_model, const std::string 
   std::string cur_version;
   auto ret = GetOppVersion(cur_version);
   if ((ret != SUCCESS) || (!ge::AttrUtils::SetStr(*(ge_model.get()), ATTR_MODEL_OPP_VERSION, cur_version))) {
-    GELOGW("Ge model set opp version failed!");
+    GELOGW("Ge model set opp version unsuccessful!");
   }
 
   string output_file_name = output_file;
@@ -678,7 +678,7 @@ Status ModelHelper::SaveToOmRootModel(const GeRootModelPtr &ge_root_model, const
   std::string cur_version;
   const auto get_ret = GetOppVersion(cur_version);
   if ((get_ret != SUCCESS) || (!ge::AttrUtils::SetStr(*(first_ge_model.get()), ATTR_MODEL_OPP_VERSION, cur_version))) {
-    GELOGW("Ge model set opp version failed!");
+    GELOGW("Ge model set opp version unsuccessful!");
   }
   // ge root model must be the first to be loaded
   std::vector<std::string> model_names{ge_root_model->GetRootGraph()->GetName()};
@@ -970,7 +970,7 @@ Status ModelHelper::GetOppVersion(std::string &version) {
   (void)PluginManager::GetOppPath(opp_path);
   const std::string version_path = opp_path + "/version.info";
   if (!PluginManager::GetVersionFromPathWithName(version_path, version, kOppVersion)) {
-    GELOGW("Get opp version information from %s failed!", version_path.c_str());
+    GELOGW("Get opp version information from %s unsuccessful!", version_path.c_str());
     return FAILED;
   }
   return SUCCESS;
@@ -1290,7 +1290,7 @@ Status ModelHelper::LoadTBEKernelStore(const OmFileLoadHelper &om_load_helper, c
     if (cur_model->LoadTBEKernelStore(partition_kernel_def.data, static_cast<size_t>(partition_kernel_def.size))) {
       GELOGD("Load tbe kernels success");
     } else {
-      GELOGW("Load tbe kernels failed");
+      GELOGW("Load tbe kernels unsuccessful");
     }
   }
   return SUCCESS;
@@ -1306,7 +1306,7 @@ Status ModelHelper::LoadCustAICPUKernelStore(const OmFileLoadHelper &om_load_hel
     if (cur_model->LoadAICPUKernelStore(partition_kernel_def.data, partition_kernel_def.size)) {
       GELOGD("Load cust aicpu kernels success");
     } else {
-      GELOGW("Load cust aicpu kernels failed");
+      GELOGW("Load cust aicpu kernels unsuccessful");
     }
   }
   return SUCCESS;
@@ -1322,7 +1322,7 @@ Status ModelHelper::LoadOpSoBin(const OmFileLoadHelper &om_load_helper,
       SaveOpSoInfo(ge_root_model);
       GELOGD("Load so bin store success");
     } else {
-      GELOGW("Load so bin store failed");
+      GELOGW("Load so bin store unsuccessful");
     }
   }
   return SUCCESS;
@@ -1409,7 +1409,7 @@ Status ModelHelper::GetBaseNameFromFileName(const std::string &file_name, std::s
   const size_t end_position = file_name.length() - filename_suffixes;
   base_name = file_name.substr(start_position, end_position - start_position);
   if (base_name.empty()) {
-    GELOGW("Get base_name failed, check params --output");
+    GELOGW("Get base_name unsuccessful, check params --output");
     return FAILED;
   }
   GELOGD("Get base_name from file success, base_name:%s", base_name.c_str());
@@ -1442,7 +1442,7 @@ Status ModelHelper::GetModelNameFromMergedGraphName(const ComputeGraphPtr &compu
     }
   }
   if (model_name.empty()) {
-    GELOGW("Get model_name failed, check params --output");
+    GELOGW("Get model_name unsuccessful, check params --output");
     return FAILED;
   }
   GELOGD("Get model_name from graph_name, after format graph_name:%s", model_name.c_str());

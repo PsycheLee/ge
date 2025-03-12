@@ -395,12 +395,15 @@ graphStatus LoweringManager::Lowering(const NodePtr &node) {
 
 ComputeGraphPtr LoweringManager::GetFusedOriginComputeGraph(const AutoFuseAttrs &attrs) {
   GE_ASSERT_NOTNULL(attrs.GetAscGraph());
-  GE_ASSERT(attrs.GetOriginOutputBuffers().size() == 1U, "Only support one output anchor");
   std::string name = attrs.GetAscGraph()->GetName() + "_origin";
   GELOGI("Cut origin compute graph %s for asc graph %s", name.c_str(), attrs.GetAscGraph()->GetName().c_str());
   ComputeGraphPtr graph = std::make_shared<ComputeGraph>(name);
   std::map<const OutDataAnchor *, OutDataAnchorPtr> origin_to_replaced;
+  std::set<const ge::Node *> origin_ge_node;
   for (auto &node : attrs.GetOriginNodes()) {
+    origin_ge_node.insert(node);
+  }
+  for (auto &node : origin_ge_node) {
     GE_ASSERT_NOTNULL(node);
     GELOGD("Copy node %s to graph %s", node->GetName().c_str(), name.c_str());
     for (uint32_t i = 0U; i < node->GetAllInDataAnchorsSize(); i++) {
@@ -436,13 +439,15 @@ ComputeGraphPtr LoweringManager::GetFusedOriginComputeGraph(const AutoFuseAttrs 
           copied->GetOutDataAnchor(static_cast<int32_t>(i));
     }
   }
-  auto target_buffer = attrs.GetOriginOutputBuffers()[0];
-  auto iter = origin_to_replaced.find(target_buffer);
-  GE_ASSERT(iter != origin_to_replaced.end());
-  auto desc = std::make_shared<OpDesc>(loop::BufferName(target_buffer), NETOUTPUT);
-  desc->AddInputDesc(GeTensorDesc());
-  const auto net_output = graph->AddNode(desc);
-  GE_ASSERT_GRAPH_SUCCESS(GraphUtils::AddEdge(iter->second, net_output->GetInDataAnchor(0)));
+  for (auto target_buffer : attrs.GetOriginOutputBuffers()) {
+    auto iter = origin_to_replaced.find(target_buffer);
+    GE_ASSERT(iter != origin_to_replaced.end());
+    auto desc = std::make_shared<OpDesc>(loop::BufferName(target_buffer), NETOUTPUT);
+    desc->AddInputDesc(GeTensorDesc());
+    const auto net_output = graph->AddNode(desc);
+    GE_ASSERT_GRAPH_SUCCESS(GraphUtils::AddEdge(iter->second, net_output->GetInDataAnchor(0)));
+  }
+  GE_DUMP(graph, "After reconstruct graph");
   return graph;
 }
 
@@ -458,12 +463,14 @@ graphStatus LoweringManager::FusedLoopToAscBackendOp(const ComputeGraphPtr &grap
       auto *target_buffer = const_cast<ge::OutDataAnchor *>(kernel_box.TargetBuffer());
       GE_ASSERT_NOTNULL(target_buffer);
       std::vector<const OutDataAnchor *> inputs;
-      auto asc_node = graph->InsertNode(expect_position, BuildOpDescForKernelBox(kernel_box, inputs));
-      if (asc_node == nullptr) {  // Maybe trigger by unsupported asc dtype, we never failed lowering
+      auto op_desc = BuildOpDescForKernelBox(kernel_box, inputs);
+      if (op_desc == nullptr) {  // Maybe trigger by unsupported asc dtype, we never failed lowering
         GELOGW("Drop kernel box %s for buffer %s as failed to build AscendC IR node", kernel_box.Name().c_str(),
                loop::BufferName(target_buffer).c_str());
         continue;
       }
+      auto asc_node = graph->InsertNode(expect_position, op_desc);
+      GE_ASSERT_NOTNULL(asc_node);
       expect_position = asc_node;
       ascend_out_to_asc_out[target_buffer] = asc_node->GetOutDataAnchor(0).get();
       for (auto &input : inputs) {
@@ -878,32 +885,47 @@ REGISTER_LOWERING(Cast) {
   return GRAPH_SUCCESS;
 }
 
-REGISTER_LOWERING(MatMul) {
+REGISTER_LOWERING(BatchMatMulV2) {
   const auto x_anchor = node->GetInDataAnchor(0);
   const auto y_anchor = node->GetInDataAnchor(1);
   GE_ASSERT_NOTNULL(x_anchor);
   GE_ASSERT_NOTNULL(y_anchor);
   std::vector<ge::Expression> x_dims;
-  GE_WARN_ASSERT_GRAPH_SUCCESS(loop::GetBufferShape(x_anchor->GetPeerOutAnchor(), x_dims));
-  GE_WARN_ASSERT(x_dims.size() == 2, "MatMul input x must be 2D");
+  GE_WARN_ASSERT_GRAPH_SUCCESS(loop::GetBufferShape(x_anchor, x_dims));
+  GE_WARN_ASSERT(x_dims.size() == 3, "BatchMatMulV2 input x must be 3D");
   std::vector<ge::Expression> y_dims;
-  GE_WARN_ASSERT_GRAPH_SUCCESS(loop::GetBufferShape(y_anchor->GetPeerOutAnchor(), y_dims));
-  GE_WARN_ASSERT(y_dims.size() == 2, "MatMul input y must be 2D");
-  const auto &m_size = x_dims[0];
-  const auto &k_size = y_dims[0];
-  const auto &n_size = y_dims[1];
-  int64_t m = 0U;
-  if (n_size != Symbol(1) || !k_size.GetConstValue(m) || m > AutoFuseConfig::LoweringConfig().max_k_for_vectorize_mm) {
-    loop::StoreExtern(node->GetOutDataAnchor(0));
-    return GRAPH_SUCCESS;
-  }
+  GE_WARN_ASSERT_GRAPH_SUCCESS(loop::GetBufferShape(y_anchor, y_dims));
+  GE_WARN_ASSERT(y_dims.size() == 3, "BatchMatMulV2 input y must be 3D");
+  GE_WARN_ASSERT(node->GetInDataNodesAndAnchors().size() == 2U, "Skip vectorize BatchMatMulV2 as has optional inputs");
+
+  bool transpose_a = false;
+  bool transpose_b = false;
+  (void)AttrUtils::GetBool(node->GetOpDesc(), "adj_x1", transpose_a);
+  (void)AttrUtils::GetBool(node->GetOpDesc(), "adj_x2", transpose_b);
+  GE_WARN_ASSERT(!transpose_a, "Skip vectorize BatchMatMulV2 as input x1 transposed");
+  int32_t offset = 0;
+  (void)AttrUtils::GetInt(node->GetOpDesc(), "offset_x", offset);
+  GE_WARN_ASSERT(offset == 0, "Skip vectorize BatchMatMulV2 as offset %d not 0", offset);
+  y_dims = transpose_b ? std::vector<ge::Expression>{y_dims[0], y_dims[2], y_dims[1]} : y_dims;
+  const auto &batch_size = x_dims[0];
+  const auto &m_size = x_dims[1];
+  const auto &k_size = y_dims[1];
+  const auto &n_size = y_dims[2];
+  GE_WARN_ASSERT(n_size == Symbol(1), "Skip vectorize BatchMatMulV2 as n %s is not 1", n_size.Str().get());
+  int64_t const_k = 0U;
+  GE_WARN_ASSERT(k_size.GetConstValue(const_k), "Skip vectorize BatchMatMulV2 as k %s not const", k_size.Str().get());
+  const int64_t max_k = AutoFuseConfig::LoweringConfig().max_k_for_vectorize_mm;
+  GE_WARN_ASSERT(const_k <= max_k, "Skip vectorize BatchMatMulV2 as k %ld > %ld", const_k, max_k);
+
+  // [BS, M, K] * [BS, K, 1] -> [BS, M, 1]
   auto x = loop::Load(x_anchor);
   auto y = loop::Load(y_anchor);
-  y = loop::Permute(y, {1, 0});                                   // [K, 1] -> [1, K]
-  y = loop::Broadcast(y, {Symbol(1), k_size}, {m_size, k_size});  // [1, K] -> [M, K]
-  const auto z = loop::Mul(x, y);                                 // [M, K] * [M, K] -> [M, K]
-  loop::StoreReduction(loop::ReduceType::kSum, node->GetOutDataAnchor(0), z, {m_size, k_size},
-                       {1});  // [M, K] -> [M, 1]
+  y = transpose_b ? y : loop::Permute(y, {0, 2, 1});  // [BS, K, 1] -> [BS, 1, K]
+  // [BS, 1, K] -> [BS, M, K]
+  y = loop::Broadcast(y, {batch_size, Symbol(1), k_size}, {batch_size, m_size, k_size});
+  const auto z = loop::Mul(x, y);  // [BS, M, K] * [BS, M, K] -> [BS, M, K]
+  loop::StoreReduction(loop::ReduceType::kSum, node->GetOutDataAnchor(0), z, {batch_size, m_size, k_size},
+                       {2});  // [BS, M, K] -> [BS, M, 1]
   return GRAPH_SUCCESS;
 }
 }  // namespace ge

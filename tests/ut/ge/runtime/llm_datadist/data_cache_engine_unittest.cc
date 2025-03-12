@@ -1558,4 +1558,125 @@ TEST_F(DataCacheEngineTest, SwapBlocks) {
   EXPECT_EQ(llm_data_dist.DeallocateCache(cached_tensors.cache_id), ge::SUCCESS);
   EXPECT_EQ(llm_data_dist.DeallocateCache(cached_tensors_2.cache_id), ge::SUCCESS);
 }
+
+TEST_F(DataCacheEngineTest, TransferCache_D2D_B2B_with_cache_key) {
+  dlog_setlevel(GE_MODULE_NAME, DLOG_INFO, 1);
+  llm::CacheDesc src_cache_desc{};
+  src_cache_desc.num_tensors = 2;
+  src_cache_desc.shape = {128, 128};
+  src_cache_desc.data_type = ge::DT_INT32;
+  src_cache_desc.placement = 1;
+  src_cache_desc.is_blocks = 1;
+  llm::CacheDesc dst_cache_desc = src_cache_desc;
+  dst_cache_desc.placement = 1;
+
+  DataCacheEngineTestRunner test_runner(2 * 1024 * 1024, false, true);
+  llm::PullCacheParam pull_cache_param{};
+  CacheKey cache_key{};
+  cache_key.prompt_cluster_id = 0;
+  cache_key.req_id = UINT64_MAX;
+  cache_key.model_id = 0;
+  std::vector<llm::CacheKey> dst_cache_keys{cache_key};
+  test_runner.InitializeV2(src_cache_desc, dst_cache_desc, pull_cache_param, dst_cache_keys);
+
+  const auto &src_cache = test_runner.GetSrcCache();
+  const auto &dst_cache = test_runner.GetDstCache();
+  llm::TransferCacheConfig transfer_cache_config{};
+  transfer_cache_config.src_cache_id = src_cache.cache_id;
+  auto layer_index = 0;
+  transfer_cache_config.layer_index = layer_index;
+  transfer_cache_config.type = 1U;
+  transfer_cache_config.model_id_or_cache_id = 0;
+  llm::TransferBlockConfig transfer_block_config{};
+  transfer_block_config.src_blocks = {0};
+  transfer_block_config.dst_blocks = {1};
+  ASSERT_EQ(test_runner.RunTransfer(transfer_cache_config, transfer_block_config), ge::SUCCESS);
+
+  std::vector<int32_t> pull_result(128 * 128);
+  llm::TransferCacheConfig ret_config{};
+  ret_config.dst_addrs =
+  std::vector<uintptr_t>(dst_cache.per_device_tensor_addrs[0].begin() + layer_index * 2,
+                       dst_cache.per_device_tensor_addrs[0].begin() + layer_index * 2 + 2);
+  test_runner.GetTransferCacheData(ret_config, pull_result);
+  std::vector<int32_t> actual(&pull_result[128], &pull_result[128 + 4]);
+  EXPECT_EQ(actual, (std::vector<int32_t>{1, 2, 3, 4}));
+}
+
+TEST_F(DataCacheEngineTest, TransferCache_D2D_B2B_with_cache_key_by_index) {
+  dlog_setlevel(GE_MODULE_NAME, DLOG_INFO, 1);
+  llm::CacheDesc src_cache_desc{};
+  src_cache_desc.num_tensors = 4;
+  src_cache_desc.shape = {128, 128};
+  src_cache_desc.data_type = ge::DT_INT32;
+  src_cache_desc.placement = 1;
+  src_cache_desc.is_blocks = 1;
+  llm::CacheDesc dst_cache_desc = src_cache_desc;
+  dst_cache_desc.placement = 1;
+
+  DataCacheEngineTestRunner test_runner(2 * 1024 * 1024, false, true);
+  llm::PullCacheParam pull_cache_param{};
+  std::vector<llm::CacheKey> dst_cache_keys{};
+  test_runner.InitializeV2(src_cache_desc, dst_cache_desc, pull_cache_param, dst_cache_keys);
+
+  const auto &src_cache = test_runner.GetSrcCache();
+  const auto &dst_cache = test_runner.GetDstCache();
+  llm::TransferCacheConfig transfer_cache_config{};
+  transfer_cache_config.src_cache_id = src_cache.cache_id;
+  auto layer_index = 0;
+  transfer_cache_config.layer_index = layer_index;
+  transfer_cache_config.type = 2U;
+  transfer_cache_config.model_id_or_cache_id = dst_cache.cache_id;
+  llm::TransferBlockConfig transfer_block_config{};
+  transfer_block_config.src_blocks = {0};
+  transfer_block_config.dst_blocks = {1};
+  transfer_cache_config.dst_layer_index = 1;
+  // set val
+  auto dst_layer_k_tensor_addr_ptr = reinterpret_cast<int32_t *>(dst_cache.per_device_tensor_addrs[0][2]);
+  for (int i = 0; i < 2 * 128; ++i) {
+    *(dst_layer_k_tensor_addr_ptr + i) = 0;
+  }
+  ASSERT_EQ(test_runner.RunTransfer(transfer_cache_config, transfer_block_config), ge::SUCCESS);
+
+  std::vector<int32_t> pull_result(128 * 128);
+  llm::TransferCacheConfig ret_config{};
+  ret_config.dst_addrs =
+  std::vector<uintptr_t>(dst_cache.per_device_tensor_addrs[0].begin() + 1 * 2,
+                       dst_cache.per_device_tensor_addrs[0].begin() + 1 * 2 + 2);
+  test_runner.GetTransferCacheData(ret_config, pull_result);
+  std::vector<int32_t> actual(&pull_result[128], &pull_result[128 + 4]);
+  EXPECT_EQ(actual, (std::vector<int32_t>{1, 2, 3, 4}));
+  std::vector<int32_t> actual1(&pull_result[0], &pull_result[4]);
+  EXPECT_EQ(actual1, (std::vector<int32_t>{0, 0, 0, 0}));
+}
+
+TEST_F(DataCacheEngineTest, TransferCache_D2D_B2B_invalid_dst_layer_index) {
+  dlog_setlevel(GE_MODULE_NAME, DLOG_INFO, 1);
+  llm::CacheDesc src_cache_desc{};
+  src_cache_desc.num_tensors = 4;
+  src_cache_desc.shape = {128, 128};
+  src_cache_desc.data_type = ge::DT_INT32;
+  src_cache_desc.placement = 1;
+  src_cache_desc.is_blocks = 1;
+  llm::CacheDesc dst_cache_desc = src_cache_desc;
+  dst_cache_desc.placement = 1;
+
+  DataCacheEngineTestRunner test_runner(2 * 1024 * 1024, false, true);
+  llm::PullCacheParam pull_cache_param{};
+  std::vector<llm::CacheKey> dst_cache_keys{};
+  test_runner.InitializeV2(src_cache_desc, dst_cache_desc, pull_cache_param, dst_cache_keys);
+
+  const auto &src_cache = test_runner.GetSrcCache();
+  const auto &dst_cache = test_runner.GetDstCache();
+  llm::TransferCacheConfig transfer_cache_config{};
+  transfer_cache_config.src_cache_id = src_cache.cache_id;
+  auto layer_index = 0;
+  transfer_cache_config.layer_index = layer_index;
+  transfer_cache_config.type = 2U;
+  transfer_cache_config.model_id_or_cache_id = dst_cache.cache_id;
+  llm::TransferBlockConfig transfer_block_config{};
+  transfer_block_config.src_blocks = {0};
+  transfer_block_config.dst_blocks = {1};
+  transfer_cache_config.dst_layer_index = 2;
+  ASSERT_EQ(test_runner.RunTransfer(transfer_cache_config, transfer_block_config), ge::LLM_PARAM_INVALID);
+}
 }  // namespace llm
