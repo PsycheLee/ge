@@ -1,5 +1,7 @@
 add_library(test_ascendc OBJECT
     ./test_broadcast.cpp
+    ./test_clipbyvalue.cpp
+    ./test_pow.cpp
     ./test_reduceprod.cpp
     ./test_concat.cpp
     ./test_scalardiv.cpp

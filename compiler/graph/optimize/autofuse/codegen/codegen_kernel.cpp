@@ -2260,6 +2260,94 @@ Status ZerosLikeApicall(std::string binaryname, const TPipe &tpipe, const std::v
   return ASCCOMMON_SUC;
 }
 
+Status PowApiCall(std::string binaryname, const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
+                          const std::vector<std::reference_wrapper<const Tensor>> &inputs,
+                          const std::vector<std::reference_wrapper<const Tensor>> &outputs, const ApiAttr &api_attr, std::string &result) {
+  auto x1 = inputs[0].get();
+  auto x2 = inputs[1].get();
+  auto y = outputs[0].get();
+  stringstream ss;
+
+  if (!x1.is_constant & !x2.is_constant) {
+    ss << "Pow("
+        << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], "
+        << x1 << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x1) << "], "
+        << x2 << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x2) << "], "
+        << x1.actual_size << ", "
+        << tpipe.tmp_buf << ");" << std::endl;
+  } else if (!x1.is_constant && x2.is_constant) {
+    ss << "Pow("
+        << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], "
+        << x1 << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x1) << "], "
+        << x2 << ", "
+        << x1.actual_size << ", "
+        << tpipe.tmp_buf << ");" << std::endl;
+  } else if (x1.is_constant && !x2.is_constant) {
+    ss << "Pow("
+        << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], "
+        << x1 << ", "
+        << x2 << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x2) << "], "
+        << x1.actual_size << ", "
+        << tpipe.tmp_buf << ");" << std::endl;
+  }
+
+  result = ss.str();
+  return ASCCOMMON_SUC;
+}
+
+Status ClipByValueApiCall(std::string binaryname, const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
+                          const std::vector<std::reference_wrapper<const Tensor>> &inputs,
+                          const std::vector<std::reference_wrapper<const Tensor>> &outputs, const ApiAttr &api_attr, std::string &result) {
+  auto x1 = inputs[0].get();
+  auto x2 = inputs[1].get();
+  auto x3 = inputs[2].get();
+  auto y = outputs[0].get();
+  stringstream ss;
+  if (!x1.is_constant && x2.is_constant && x3.is_constant) { // 场景2
+      ss << "ClipByValue("
+          << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], "
+          << x1 << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x1) << "], "
+          << x2 << ", "
+          << x3 << ", "
+          << x1.actual_size << ", "
+          << tpipe.tmp_buf << ");" << std::endl;
+  } else if (!x1.is_constant && !x2.is_constant && x3.is_constant) { // 场景3
+    ss << "ClipByValue("
+        << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], "
+        << x1 << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x1) << "], "
+        << x2 << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x2) << "], "
+        << x3 << ", "
+        << x1.actual_size << ", "
+        << tpipe.tmp_buf << ");" << std::endl;
+  } else if (!x1.is_constant && x2.is_constant && !x3.is_constant) { // 场景3
+    ss << "ClipByValue("
+        << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], "
+        << x1 << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x1) << "], "
+        << x2 << ", "
+        << x3 << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x3) << "], "
+        << x1.actual_size << ", "
+        << tpipe.tmp_buf << ");" << std::endl;
+  } else if (!x1.is_constant && !x2.is_constant && !x3.is_constant) { // 场景1
+    ss << "ClipByValue("
+        << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], "
+        << x1 << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x1) << "], "
+        << x2 << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x2) << "], "
+        << x3 << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x3) << "], "
+        << x1.actual_size << ", "
+        << tpipe.tmp_buf << ");" << std::endl;
+  } else if (x1.is_constant && x2.is_constant && x3.is_constant) { // 场景4
+    ss << "ClipByValue" << "(" << y << ", "
+        << x1 << ", "
+        << x2 << ", "
+        << x3 << ", "
+        << x1.actual_size << ", "
+        << tpipe.tmp_buf << ");" << std::endl;
+  }
+
+  result = ss.str();
+  return ASCCOMMON_SUC;
+}
+
 Status ApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis, std::string &result) const {
   using Funcptr = std::function<int32_t(std::string, const TPipe&, const std::vector<ascir::AxisId>&,
                                             const std::vector<std::reference_wrapper<const Tensor>>&,
@@ -2292,6 +2380,7 @@ Status ApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisId> &c
       {LogicalOr::Type, {"LogicalOr", BinaryTmpApicall}},
       {LogicalAnd::Type, {"LogicalAnd", BinaryTmpApicall}},
       {LogicalNot::Type, {"LogicalNot", UnaryApiTmpCall}},
+      {Pow::Type, {"Pow", PowApiCall}},
 
       {Max::Type, {"Max", ReduceApicall}},
       {Sum::Type, {"Sum", ReduceApicall}},
@@ -2309,7 +2398,9 @@ Status ApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisId> &c
       {Le::Type, {"LE", CompareApicall}},
       {Concat::Type, {"Concat", ConcatApicall}},
       {Sigmoid::Type, {"SigmoidExtend", UnaryApiTmpCall}},
-      {ZerosLike::Type, {"ZerosLike", ZerosLikeApicall}}
+      {ZerosLike::Type, {"ZerosLike", ZerosLikeApicall}},
+
+      {ClipByValue::Type, {"ClipByValue", ClipByValueApiCall}}
   };
 
   std::vector<reference_wrapper<const Tensor>> input_tensors;

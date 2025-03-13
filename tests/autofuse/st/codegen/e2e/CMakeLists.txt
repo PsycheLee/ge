@@ -20,6 +20,8 @@ add_library(e2e_com SHARED
     ./e2e_load_compare_tensor_eq_store.cpp
     ./e2e_load_compare_tensor_ne_store.cpp
     ./e2e_load_compare_tensor_gt_store.cpp
+    ./e2e_clip_by_value_float.cpp
+    ./e2e_pow_int32.cpp
     )
 target_link_libraries(e2e_com PUBLIC
     ascir
@@ -35,6 +37,8 @@ target_include_directories(e2e_com PUBLIC
 
 add_subdirectory(tail_process_z0_split_t_b)
 add_subdirectory(load_rprod_store)
+add_subdirectory(clip_by_value_float)
+add_subdirectory(pow_int32)
 add_subdirectory(load_compare_half_tensor_eq_store)
 add_subdirectory(load_compare_int64_tensor_eq_store)
 add_subdirectory(load_compare_int64_tensor_ne_store)

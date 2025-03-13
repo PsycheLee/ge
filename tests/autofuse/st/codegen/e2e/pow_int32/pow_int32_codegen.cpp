@@ -1,0 +1,70 @@
+#include <fstream>
+#include <gtest/gtest.h>
+#include <exception>
+#include <filesystem>
+#include "codegen.h"
+#include "e2e_pow_int32.h"
+#include "e2e_common.h"
+
+#include <iostream>
+#include <vector>
+#include <string>
+#include <sstream>
+
+
+std::vector<std::string> splitString(const std::string& input, char delimiter) {
+  std::vector<std::string> result;
+  std::stringstream ss(input);
+  std::string token;
+
+  while (std::getline(ss, token, delimiter)) {
+      result.push_back(token);
+  }
+
+  return result;
+}
+
+class PowInt32UT : public testing::Test {
+};
+
+TEST_F(PowInt32UT, CompareTwoHalfTensorCodegen) {
+
+  bool gen_success = true;
+  ge::AscGraph test_graph("pow_int32");
+  std::string tilig_stub = R"(
+#define REGISTER_TILING_DEFAULT(tiling)
+#define GET_TILING_DATA(t, tiling)  pow_int32TilingData t = *(pow_int32TilingData*)tiling;
+)";
+  std::vector<ge::AscGraph> test_impl_graphs;
+  PowInt32_AfterAutofuse(test_graph, test_impl_graphs, ge::DT_INT32);
+
+  std::cout<<"ATT_SO_NAME="<<ATT_SO_NAME<<std::endl;
+  std::cout<<"KERNEL_SRC_LIST="<<KERNEL_SRC_LIST<<std::endl;
+  std::vector<std::string> parts = splitString(KERNEL_SRC_LIST, ':');
+  std::string kernel_src_file_name = parts[0];      // pow_int32_kernel.cpp
+  std::string tiling_src_file_name = parts[1];      // pow_int32_tiling.cpp
+  std::string tiling_data_src_file_name = parts[2]; // pow_int32_tiling_data.h
+
+  try {
+    auto codegen = codegen::Codegen(codegen::CodegenOptions{
+         // lib + 用例文件夹名 + _gen_tiling.so
+        .tiling_lib_path = ATT_SO_NAME, .tiling_lib_codegen_symbol = "CodegenTiling"});
+    std::fstream kernel_file(kernel_src_file_name, std::ios::out);
+    std::fstream tiling_file(tiling_src_file_name, std::ios::out);
+    std::fstream tiling_data_file(tiling_data_src_file_name, std::ios::out);
+
+    ascir::ScheduleResult schedule_result;
+    std::vector<ascir::ScheduleResult> schedule_results{schedule_result};
+    InitScheduleResultsByImplGraphs(test_impl_graphs, schedule_results);
+    codegen::CodegenResult result;
+    EXPECT_EQ(codegen.Generate(test_graph, schedule_results, result), 0);
+    kernel_file << tilig_stub << result.kernel;
+    tiling_file << result.tiling;
+    tiling_data_file << result.tiling_data;
+  }
+  catch (...) {
+    gen_success = false;
+  }
+  
+  EXPECT_EQ(gen_success, true);
+}

@@ -108,6 +108,11 @@ REG_ASC_IR(LogicalOr).Input("x1", "T").Input("x2", "T").Output("y", "T")
     .DataType("T", TensorType{DT_INT16, DT_INT32, DT_FLOAT16, DT_FLOAT, DT_INT64});
 REG_ASC_IR(LogicalAnd).Input("x1", "T").Input("x2", "T").Output("y", "T")
     .DataType("T", TensorType{DT_INT16, DT_INT32, DT_FLOAT16, DT_FLOAT, DT_INT64});
+REG_ASC_IR(Pow).Input("x1", "T").Input("x2", "T").Output("y", "T")
+    .DataType("T", TensorType{DT_INT32, DT_FLOAT16, DT_FLOAT});
+
+REG_ASC_IR(ClipByValue).Input("x1", "T").Input("x2", "T").Input("x3", "T").Output("y", "T")
+    .DataType("T", TensorType{DT_FLOAT16, DT_FLOAT});
 
 REG_ASC_IR(Ge).Input("x1", "T").Input("x2", "T").Output("y", "T")
     .DataType("T", TensorType{DT_FLOAT16, DT_FLOAT, DT_INT64});
