@@ -7,15 +7,15 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#ifndef AIR_CXX_COMPILER_GRAPH_OPTIMIZE_AUTOFUSE_CAN_FUSE_BACKEND_BACKEND_UTILS_H_
-#define AIR_CXX_COMPILER_GRAPH_OPTIMIZE_AUTOFUSE_CAN_FUSE_BACKEND_BACKEND_UTILS_H_
+#ifndef AUTOFUSE_CAN_FUSE_BACKEND_BACKEND_UTILS_H_
+#define AUTOFUSE_CAN_FUSE_BACKEND_BACKEND_UTILS_H_
 #include "ge_common/ge_api_types.h"
-#include "graph/utils/type_utils.h"
+#include "graph/type_utils.h"
 #include "graph/debug/ge_util.h"
 #include "graph/utils/graph_utils.h"
 #include "utils/autofuse_attrs.h"
 #include "graph/ascend_ir/utils/asc_graph_utils.h"
-#include "autoschedule/autoschedule.h"
+#include "autoschedule/axis_group.h"
 
 namespace ge {
 const std::string kLoadType = "Load";
@@ -31,8 +31,6 @@ const std::string kFusedAscBackendType = "FusedAscBackend";
 const std::string kConcatType = "ConcatV2D";
 const ge::Expression kSymbolZero = ge::Symbol(0);
 const ge::Expression kSymbolOne = ge::Symbol(1);
-constexpr uint32_t kHighFusionPriority = 0U;
-constexpr uint32_t kDefaultFusionPriority = 1U;
 
 struct ComparePairs;
 using AxisPair = std::pair<int64_t, int64_t>;
@@ -222,6 +220,24 @@ class BackendUtils {
    */
   static Status UpdateSubGraphOutput(std::vector<ge::NodePtr> &outputs,
                                      const std::vector<std::pair<int32_t, int32_t>> &subgraph_link_map);
+
+  /**
+   * 该函数用于为新创建的节点创建输入描述属性，并从 node1 和 node2 中复制相应的输入描述信息。
+   * 主要逻辑包括：
+   * 1. 从 node1 的输入描述中复制属性到新节点的输入描述中。
+   * 2. 从 node2 的输入描述中复制属性到新节点的输入描述中。
+   * 3. 确保新节点的输入描述与 node1 和 node2 的输入描述一致。
+   *
+   * @param new_node 新创建的节点指针
+   * @param node1 第一个源节点指针
+   * @param node2 第二个源节点指针
+   * @param node1_input_map node1 输入描述的映射关系
+   * @param node2_input_map node2 输入描述的映射关系
+   * @return 返回 SUCCESS 表示创建成功，否则返回错误状态
+   */
+  static Status CreateNewNodeInputDescAttr(const NodePtr &new_node, const NodePtr &node1, const NodePtr &node2,
+                                           const std::vector<int32_t> &node1_input_map,
+                                           const std::vector<int32_t> &node2_input_map);
 
   /**
    * 该函数用于为新创建的节点创建输出描述属性，并从 node1 和 node2 中复制相应的输出描述信息。
@@ -470,4 +486,4 @@ class BackendUtils {
 };
 }  // namespace ge
 
-#endif  // AIR_CXX_COMPILER_GRAPH_OPTIMIZE_AUTOFUSE_CAN_FUSE_BACKEND_BACKEND_UTILS_H_
+#endif  // AUTOFUSE_CAN_FUSE_BACKEND_BACKEND_UTILS_H_

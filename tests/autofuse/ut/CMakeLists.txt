@@ -1,7 +1,7 @@
 set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -fprofile-arcs -ftest-coverage")
 set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -fprofile-arcs -ftest-coverage")
 
-
+add_subdirectory(framework)
 add_subdirectory(ascendc)
 add_subdirectory(codegen)
 add_subdirectory(autofuse)
@@ -24,9 +24,9 @@ target_link_libraries(test_main PRIVATE
 target_link_libraries(test_main PRIVATE
     error_manager
     symbolic_expr
+    test_optimize
     autofuse_ut
     test_ascendc
-    test_optimize
     test_codegen
     test_e2e
     GTest::Main

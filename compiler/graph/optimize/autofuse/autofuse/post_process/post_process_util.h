@@ -7,8 +7,8 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#ifndef AIR_CXX_COMPILER_GRAPH_OPTIMIZE_AUTOFUSE_POST_PROCESS_UTIL_H
-#define AIR_CXX_COMPILER_GRAPH_OPTIMIZE_AUTOFUSE_POST_PROCESS_UTIL_H
+#ifndef AUTOFUSE_POST_PROCESS_UTIL_H
+#define AUTOFUSE_POST_PROCESS_UTIL_H
 #include "common/checker.h"
 #include "graph/utils/node_utils.h"
 #include "graph/ascend_ir/ascend_ir_core/ascend_ir.h"
@@ -166,4 +166,4 @@ inline void TopologicalSorting(const ComputeGraphPtr graph) {
 
 }  // namespace asc_adapt
 }  // namespace ge
-#endif  // AIR_CXX_COMPILER_GRAPH_OPTIMIZE_AUTOFUSE_POST_PROCESS_UTIL_H
+#endif  // AUTOFUSE_POST_PROCESS_UTIL_H

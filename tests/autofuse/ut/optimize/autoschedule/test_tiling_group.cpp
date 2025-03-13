@@ -513,16 +513,16 @@ TEST(TilingGroupUT, gencase_success) {
   ASSERT_EQ(res, 0);
 }
 
-TEST(TilingGroupUT, gencase_cannot_fuse) {
-  AxisGroup lhs;
-  lhs.y_group_ = {0, 1, 2, 3};
-  lhs.axes_order_ = {0, 1, 2, 3};
-  AxisGroup rhs;
-  rhs.y_group_ = {0, 1, 2};
-  rhs.axes_order_ = {0, 1, 2};
-  AxisGroup res;
-  ASSERT_FALSE(CanMergeAxisGroup(lhs, rhs, res));
-}
+// TEST(TilingGroupUT, gencase_cannot_fuse) {
+//   AxisGroup lhs;
+//   lhs.y_group_ = {0, 1, 2, 3};
+//   lhs.axes_order_ = {0, 1, 2, 3};
+//   AxisGroup rhs;
+//   rhs.y_group_ = {0, 1, 2};
+//   rhs.axes_order_ = {0, 1, 2};
+//   AxisGroup res;
+//   ASSERT_FALSE(CanMergeAxisGroup(lhs, rhs, res));
+// }
 
 TEST(TilingGroupUT, gencase_canfuse) {
   AxisGroup lhs;

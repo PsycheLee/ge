@@ -7,8 +7,8 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#ifndef AIR_CXX_COMPILER_GRAPH_OPTIMIZE_AUTOFUSE_POST_PROCESS_SCHEDULER_ADAPTER_ADAPTION_TOPOLOGICAL_SORTING_H_
-#define AIR_CXX_COMPILER_GRAPH_OPTIMIZE_AUTOFUSE_POST_PROCESS_SCHEDULER_ADAPTER_ADAPTION_TOPOLOGICAL_SORTING_H_
+#ifndef AUTOFUSE_POST_PROCESS_SCHEDULER_ADAPTER_ADAPTION_TOPOLOGICAL_SORTING_H_
+#define AUTOFUSE_POST_PROCESS_SCHEDULER_ADAPTER_ADAPTION_TOPOLOGICAL_SORTING_H_
 #include "common/checker.h"
 #include "graph/utils/node_utils.h"
 #include "graph/utils/graph_utils.h"
@@ -31,4 +31,4 @@ inline Status TopologicalSortingForCodegen(const ComputeGraphPtr &ge_or_fused_as
 }
 }  // namespace asc_adapt
 }  // namespace ge
-#endif  // AIR_CXX_COMPILER_GRAPH_OPTIMIZE_AUTOFUSE_POST_PROCESS_SCHEDULER_ADAPTER_ADAPTION_TOPOLOGICAL_SORTING_H_
+#endif  // AUTOFUSE_POST_PROCESS_SCHEDULER_ADAPTER_ADAPTION_TOPOLOGICAL_SORTING_H_

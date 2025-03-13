@@ -7,8 +7,8 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#ifndef AIR_CXX_COMPILER_GRAPH_OPTIMIZE_AUTOFUSE_POST_PROCESS_ASC_BACKEND_POST_PROCESSOR_H
-#define AIR_CXX_COMPILER_GRAPH_OPTIMIZE_AUTOFUSE_POST_PROCESS_ASC_BACKEND_POST_PROCESSOR_H
+#ifndef AUTOFUSE_POST_PROCESS_ASC_BACKEND_POST_PROCESSOR_H
+#define AUTOFUSE_POST_PROCESS_ASC_BACKEND_POST_PROCESSOR_H
 
 #include "ge_common/ge_api_types.h"
 #include "graph/compute_graph.h"
@@ -27,4 +27,4 @@ class AscBackendPostProcessor {
 };
 }  // namespace ge
 
-#endif  // AIR_CXX_COMPILER_GRAPH_OPTIMIZE_AUTOFUSE_POST_PROCESS_ASC_BACKEND_POST_PROCESSOR_H
+#endif  // AUTOFUSE_POST_PROCESS_ASC_BACKEND_POST_PROCESSOR_H

@@ -7,8 +7,8 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#ifndef AIR_CXX_COMPILER_GRAPH_OPTIMIZE_AUTOFUSE_POST_PROCESS_PASS_ASC_GRAPH_PASS_H_
-#define AIR_CXX_COMPILER_GRAPH_OPTIMIZE_AUTOFUSE_POST_PROCESS_PASS_ASC_GRAPH_PASS_H_
+#ifndef AUTOFUSE_POST_PROCESS_PASS_ASC_GRAPH_PASS_H_
+#define AUTOFUSE_POST_PROCESS_PASS_ASC_GRAPH_PASS_H_
 #include "ge_common/ge_api_types.h"
 #include "graph/compute_graph.h"
 #include "cse_pass.h"
@@ -23,4 +23,4 @@ class AscGraphPass {
 };
 }  // namespace ge
 
-#endif  // AIR_CXX_COMPILER_GRAPH_OPTIMIZE_AUTOFUSE_POST_PROCESS_PASS_ASC_GRAPH_PASS_H_
+#endif  // AUTOFUSE_POST_PROCESS_PASS_ASC_GRAPH_PASS_H_

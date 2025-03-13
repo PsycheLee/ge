@@ -28,6 +28,10 @@ bool IsHighPrecisionDataType(DataType dtype) {
   return dtype == DT_FLOAT;
 }
 
+bool IsFloatDataType(DataType dtype) {
+  return (IsLowPrecisionDataType(dtype) || IsHighPrecisionDataType(dtype));
+}
+
 // 判断是否需要删除节点
 bool ShouldDeleteCastNode(const NodePtr &node, const NodePtr &peer_in_node, const NodePtr &peer_out_node,
                           DataType peer_output_dtype, DataType output_dtype) {
@@ -45,8 +49,8 @@ bool ShouldDeleteCastNode(const NodePtr &node, const NodePtr &peer_in_node, cons
     GELOGD("Node %s is after Load node, and it's need to change dtype, do not del it.", node->GetName().c_str());
     return false;
   }
-  return (IsLowPrecisionDataType(output_dtype) || IsHighPrecisionDataType(output_dtype)) &&
-         (IsLowPrecisionDataType(peer_output_dtype) || IsHighPrecisionDataType(peer_output_dtype));
+  // 如果此cast实现的是fp32和fp16或者bf16之间的转换，则需要删除
+  return IsFloatDataType(output_dtype) && IsFloatDataType(peer_output_dtype);
 }
 
 // 判断是否需要修改节点数据类型

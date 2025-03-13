@@ -7,8 +7,8 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#ifndef AIR_CXX_COMPILER_GRAPH_OPTIMIZE_AUTOFUSE_CAN_FUSE_FUSION_STRATEGY_REGISTRY_H_
-#define AIR_CXX_COMPILER_GRAPH_OPTIMIZE_AUTOFUSE_CAN_FUSE_FUSION_STRATEGY_REGISTRY_H_
+#ifndef AUTOFUSE_CAN_FUSE_FUSION_STRATEGY_REGISTRY_H_
+#define AUTOFUSE_CAN_FUSE_FUSION_STRATEGY_REGISTRY_H_
 #include "fusion_strategy.h"
 #include "utils/autofuse_attrs.h"
 
@@ -54,4 +54,4 @@ class FusionStrategyRegistry {
   static class_name##Registrar class_name##_registrar_instance
 }  // namespace ge
 
-#endif  // AIR_CXX_COMPILER_GRAPH_OPTIMIZE_AUTOFUSE_CAN_FUSE_FUSION_STRATEGY_REGISTRY_H_
+#endif  // AUTOFUSE_CAN_FUSE_FUSION_STRATEGY_REGISTRY_H_

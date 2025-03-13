@@ -28,11 +28,9 @@ class AscBackendFusionDeciderTest : public testing::Test {
  protected:
   void SetUp() override {
     dlog_setlevel(0, 0, 0);
-    dlog_setlevel(ASCGEN_MODULE_NAME, DLOG_DEBUG, 0);
   }
   void TearDown() override {
     dlog_setlevel(0, 3, 0);
-    dlog_setlevel(ASCGEN_MODULE_NAME, DLOG_DEBUG, 0);
   }
 };
 
@@ -1003,8 +1001,8 @@ TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_CanFuse1_Ok) {
   attr2->SetAscGraph(CreatSubAscGraph(sub_graph));
   ASSERT_EQ(decider.CanFuseVertical(addn1, shape1), true);
 
-  // AscBackendPostProcessor post_processor;
-  // EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
+  AscBackendPostProcessor post_processor;
+  EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
 }
 
 // elementwise和reduce可以融合

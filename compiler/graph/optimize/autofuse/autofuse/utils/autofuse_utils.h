@@ -13,6 +13,7 @@
 #include "ge_common/ge_api_types.h"
 #include "graph/symbolic.h"
 #include "graph/utils/op_type_utils.h"
+#include "graph/type_utils.h"
 #include "graph/node.h"
 
 namespace ge {
@@ -70,12 +71,11 @@ class AutofuseUtils {
     return OpTypeUtils::IsAutofuseNode(op_desc);
   }
 
-  static Status SerilizeAscBackend(const NodePtr &node, proto::GraphDef *const graph_proto);
+  static Status SerilizeAscBackend(const NodePtr &node, std::string &output);
 
 private:
   static NodePtr ConvertAscBackendNodeToAscGraphNode(const ComputeGraphPtr compute_graph, const NodePtr &node);
 };
 }  // namespace ge
 
-#endif  // AIR_CXX_COMPILER_GRAPH_OPTIMIZE_AUTOFUSE_UTILS_AUTOFUSE_UTILS_H_
-
+#endif  // AUTOFUSE_UTILS_AUTOFUSE_UTILS_H_

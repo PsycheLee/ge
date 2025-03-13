@@ -9,6 +9,7 @@ add_executable(autofuse_st
         ./asc_backend_post_processor_unittest.cpp
         ./asc_graph_axis_mapping_unittest.cpp
         ./autofuse_backend_stub.cpp
+        ./autofuse_utils_unittest.cpp
         ./fusion_strategy_solver_manual_test.cpp
         ../../eager_style_graph_builder/all_ops.cpp
         ../../eager_style_graph_builder/all_ops.h
@@ -21,7 +22,7 @@ add_executable(autofuse_st
         ../../eager_style_graph_builder/esb_graph.cpp
         ../../eager_style_graph_builder/esb_graph.h
         ../../eager_style_graph_builder/esb_tensor.h
-        )
+)
 
 target_link_libraries(autofuse_st
         aihacb_autofusion

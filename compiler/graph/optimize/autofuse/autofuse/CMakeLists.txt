@@ -11,11 +11,18 @@
 file(GLOB_RECURSE SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/*.cpp")
 add_library(bautofusion SHARED
         ${SOURCES}
-        )
+)
+
+add_dependencies(bautofusion metadef_graph_protos_obj)
+
+target_compile_definitions(bautofusion PRIVATE
+    PROTOBUF_INLINE_NOT_IN_HEADERS=0
+    google=ascend_private
+)
 
 target_include_directories(bautofusion PUBLIC
         ${CMAKE_CURRENT_SOURCE_DIR}
-        )
+)
 
 target_compile_options(bautofusion PRIVATE
         -fvisibility=default
@@ -23,7 +30,8 @@ target_compile_options(bautofusion PRIVATE
         -Werror
         -fno-common
         -Wextra
-        -Wfloat-equal)
+        -Wfloat-equal
+)
 
 target_link_libraries(bautofusion PUBLIC
         graph
@@ -36,5 +44,5 @@ target_link_libraries(bautofusion PUBLIC
         ascend_protobuf
         c_sec
         symbolic_expr
-        aihac_codegen
-        )
+        optimize
+)

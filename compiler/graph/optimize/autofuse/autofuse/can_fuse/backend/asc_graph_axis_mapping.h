@@ -7,8 +7,8 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#ifndef AIR_CXX_COMPILER_GRAPH_OPTIMIZE_AUTOFUSE_CAN_FUSE_BACKEND_ASC_GRAPH_AXIS_MAPPING_H_
-#define AIR_CXX_COMPILER_GRAPH_OPTIMIZE_AUTOFUSE_CAN_FUSE_BACKEND_ASC_GRAPH_AXIS_MAPPING_H_
+#ifndef AUTOFUSE_CAN_FUSE_BACKEND_ASC_GRAPH_AXIS_MAPPING_H_
+#define AUTOFUSE_CAN_FUSE_BACKEND_ASC_GRAPH_AXIS_MAPPING_H_
 #include "backend_utils.h"
 #include "graph/utils/type_utils.h"
 #include "graph/debug/ge_util.h"
@@ -548,4 +548,4 @@ class AscGraphAxisMapping {
 };
 }  // namespace ge
 
-#endif  // AIR_CXX_COMPILER_GRAPH_OPTIMIZE_AUTOFUSE_CAN_FUSE_BACKEND_ASC_GRAPH_AXIS_MAPPING_H_
+#endif  // AUTOFUSE_CAN_FUSE_BACKEND_ASC_GRAPH_AXIS_MAPPING_H_
