@@ -201,8 +201,38 @@ TEST_F(ExecutorDumperUT, DumperInit_InitNodeNameToDumpUnits_WithSingleNodeGraph)
   auto alloc_exe_node = dumper->kernel_names_to_exe_nodes_[alloc_kernel_name];
   ASSERT_NE(alloc_exe_node, nullptr);
   EXPECT_EQ(reinterpret_cast<KernelContext *>(&alloc_exe_node->context)->GetOutput(0), dump_unit.output_addrs[0]);
-  EXPECT_EQ(dumper->node_names_to_dump_units_["data1"].output_addrs[0], dump_unit.input_addrs[0]);
-  EXPECT_EQ(dumper->node_names_to_dump_units_["data2"].output_addrs[0], dump_unit.input_addrs[1]);
+  EXPECT_NE(dump_unit.input_addrs[0], nullptr);
+  EXPECT_NE(dump_unit.input_addrs[1], nullptr);
+}
+
+TEST_F(ExecutorDumperUT, DumperInit_InitInputTest) {
+  GlobalDumper::GetInstance()->SetEnableFlags(1UL);
+  auto executor = BuildExecutorFromSingleNodeForDump();
+  ASSERT_NE(executor, nullptr);
+  auto dumper = executor->GetSubscribers().MutableBuiltInSubscriber<ExecutorDumper>(BuiltInSubscriberType::kDumper);
+  ASSERT_NE(dumper, nullptr);
+  EXPECT_FALSE(dumper->node_names_to_dump_units_.empty());
+  auto dump_unit = dumper->node_names_to_dump_units_["add1"];
+  EXPECT_EQ(dump_unit.total_update_count, 3);
+
+  const auto node = dump_unit.node;
+  auto input_info = node->GetOpDescBarePtr()->TryGetExtAttr(kLoweringInputInfo, LowerInputInfo());
+  EXPECT_NE(input_info.input_shapes.size(), 0);
+  EXPECT_NE(input_info.input_addrs.size(), 0);
+
+  std::vector<bg::ValueHolderPtr> input_shapes;
+  std::vector<bg::DevMemValueHolderPtr> input_addrs;
+  input_shapes.push_back(nullptr);
+  input_addrs.push_back(nullptr);
+
+  LowerInputInfo test;
+  test.input_shapes = input_shapes;
+  test.input_addrs = input_addrs;
+  auto res = dumper->InitInputShapes(test, &dump_unit);
+  EXPECT_EQ(res, ge::GRAPH_SUCCESS);
+
+  res = dumper->InitInputAddrs(test, &dump_unit);
+  EXPECT_EQ(res, ge::GRAPH_SUCCESS);
 }
 
 TEST_F(ExecutorDumperUT, IncreaseUpdataCount_Ok_AfterKernelDone) {

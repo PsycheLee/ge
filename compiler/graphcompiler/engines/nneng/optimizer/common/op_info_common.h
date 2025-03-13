@@ -249,7 +249,7 @@ bool IsZeroShapeTensor(const ge::GeTensorDescPtr &tensor);
  */
 bool IsStaticZeroShapeOp(const ge::OpDescPtr &op_desc);
 
-bool IsStaticReuseBinaryOp(const ge::NodePtr &node);
+bool IsStaticOrAutoFuseReuseBinaryOp(const ge::NodePtr &node);
 
 bool IsAtomicStaticReuseBinaryOp(const ge::NodePtr &node);
 

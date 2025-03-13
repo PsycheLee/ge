@@ -121,6 +121,31 @@ class MmpaStubApiGe {
     return EN_OK;
   }
 
+  virtual INT32 Access(const CHAR *path_name)
+  {
+    if (path_name == NULL) {
+      return EN_INVALID_PARAM;
+    }
+
+    INT32 ret = access(path_name, F_OK);
+    if (ret != EN_OK) {
+      return EN_ERROR;
+    }
+    return EN_OK;
+  }
+
+  virtual INT32 StatGet(const CHAR *path, mmStat_t *buffer) {
+    if ((path == NULL) || (buffer == NULL)) {
+      return EN_INVALID_PARAM;
+    }
+
+    INT32 ret = stat(path, buffer);
+    if (ret != EN_OK) {
+      return EN_ERROR;
+    }
+    return EN_OK;
+  }
+
   virtual INT32 mmMkdir(const CHAR *lp_path_name, mmMode_t mode) {
     INT32 t_mode = mode;
     INT32 ret = EN_OK;

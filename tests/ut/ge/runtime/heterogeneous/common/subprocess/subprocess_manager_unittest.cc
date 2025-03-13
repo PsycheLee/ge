@@ -47,6 +47,10 @@ class MockMmpa : public ge::MmpaStubApiGe {
     }
     return ret;
   }
+  INT32 StatGet(const CHAR *path, mmStat_t *buffer) override {
+    buffer->st_mode = S_IFREG;
+    return EN_OK;
+  }
 };
 
 }  // namespace
@@ -195,10 +199,29 @@ TEST_F(SubprocessManagerTest, UtSubProcessManagerWaitpid_WIFSIGNALED) {
   SubprocessManager::GetInstance().UnRegExcptHandleCallback(pid);
 }
 
-TEST_F(SubprocessManagerTest, UtGetFlowGwBinDirFailed) {
+TEST_F(SubprocessManagerTest, UtGetFlowGwBinDir) {
   std::string flowgw_bin_dir;
-  auto ret = SubprocessManager::GetFlowGwBinDir("mock_path", flowgw_bin_dir);
+  // /var/queue_schedule not exist
+  auto ret = SubprocessManager::GetFlowGwBinDir("/mock_path", flowgw_bin_dir);
   EXPECT_EQ(ret, SUCCESS);
   EXPECT_EQ(flowgw_bin_dir.empty(), true);
+  class MockMmpaInner : public ge::MmpaStubApiGe {
+  public:
+    int32_t RealPath(const CHAR *path, CHAR *realPath, INT32 realPathLen) override {
+      strncpy(realPath, path, realPathLen);
+      return EN_OK;
+    }
+    INT32 StatGet(const CHAR *path, mmStat_t *buffer) override {
+      if (path == std::string("/var/queue_schedule")) {
+        return EN_ERROR;
+      }
+      buffer->st_mode = S_IFREG;
+      return EN_OK;
+    }
+  };
+  MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpaInner>());
+  ret = SubprocessManager::GetFlowGwBinDir("/mock_path", flowgw_bin_dir);
+  EXPECT_EQ(ret, SUCCESS);
+  EXPECT_EQ(flowgw_bin_dir, "/mock_path/queue_schedule");
 }
 }  // namespace ge

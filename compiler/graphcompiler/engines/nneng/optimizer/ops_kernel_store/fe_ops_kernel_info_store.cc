@@ -675,7 +675,7 @@ Status FEOpsKernelInfoStore::CompileOpTiling(const ge::NodePtr &node) const {
     FE_LOGD("Memset Node[%s]: it is not reuse op.", node->GetNamePtr());
     return SUCCESS;
   }
-  if (!IsStaticReuseBinaryOp(node)) {
+  if (!IsStaticOrAutoFuseReuseBinaryOp(node)) {
     FE_LOGD("Node[%s]: it is not reuse op.", node->GetNamePtr());
     return SUCCESS;
   }
