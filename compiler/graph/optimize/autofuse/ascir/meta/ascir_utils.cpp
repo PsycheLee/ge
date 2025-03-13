@@ -37,7 +37,6 @@ void GetDumpGraphPrefix(std::stringstream &stream_file_name) {
   if (res == EN_OK) {
     const std::string dump_graph_path_str(dump_graph_path);
     stream_file_name << (dump_graph_path_str.empty() ? "" : dump_graph_path_str + "/");
-    stream_file_name << mmGetPid() << "_" << ge::GetContext().DeviceId() << "/";
   } else {
     stream_file_name << "./";
     std::string ascend_work_path;
@@ -48,6 +47,7 @@ void GetDumpGraphPrefix(std::stringstream &stream_file_name) {
     }
   }
   stream_file_name << "ascgen_dump/";
+  stream_file_name << mmGetPid() << "_" << ge::GetContext().DeviceId() << "/";
 }
 
 static std::string ComputeTypeToStr(ge::ComputeType compute_type) {
@@ -418,9 +418,6 @@ void DumpGraph(const ascir::Graph &graph, const std::string &suffix, const uint3
   }
 
   static uint64_t total_id{0UL};
-  const auto compute_graph = ge::AscGraphUtils::GetComputeGraph(graph);
-  ge::GraphUtils::DumpGEGraphToOnnx(*compute_graph, suffix);
-  auto dump_asc_graph = DebugStr(graph, verbose);
   std::stringstream ss;
   GetDumpGraphPrefix(ss);
   if (mmAccess2(ss.str().c_str(), M_F_OK) != EN_OK) {
@@ -430,6 +427,9 @@ void DumpGraph(const ascir::Graph &graph, const std::string &suffix, const uint3
       ss << "./";
     }
   }
+  const auto compute_graph = ge::AscGraphUtils::GetComputeGraph(graph);
+  ge::GraphUtils::DumpGrphToOnnx(*compute_graph, ss.str(), suffix);
+  auto dump_asc_graph = DebugStr(graph, verbose);
   ss << "ascgraph_" << std::setw(DUMP_ID_WIDTH) << std::setfill('0') << total_id++;
   ss << "_" << graph.GetName() << "_" << suffix << "_" << graph_id << ".txt";
   std::ofstream f_stream(ss.str());
