@@ -388,7 +388,10 @@ static graphStatus StridedSliceSymbolicKernelCompute(gert::InferSymbolComputeCon
     return UNSUPPORTED;
   }
   auto input_x_symbols = context->GetInputSymbolTensor(kXInputIndex)->GetSymbolicValue();
-  GE_ASSERT_NOTNULL(input_x_symbols);
+  if (input_x_symbols == nullptr || input_x_symbols->empty()) {
+    GELOGI("get input symbolic value failed");
+    return UNSUPPORTED;
+  }
   StridedSliceAttr strided_slice_attr;
   GetStridedSliceMaskAttr(context, strided_slice_attr);
   GE_ASSERT_SUCCESS(NormalizeInput(index_input.start_indexes, input_x_dims));

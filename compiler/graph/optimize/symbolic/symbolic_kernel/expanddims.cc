@@ -51,19 +51,19 @@ static graphStatus ExpandDimsSymbolicKernelCompute(gert::InferSymbolComputeConte
   GE_ASSERT(context->GetComputeNodeOutputNum() == kExpandDimsOutputNum);
 
   auto input_symbol_value = context->GetInputSymbolTensor(kXInputIndex)->GetSymbolicValue();
-  GE_ASSERT_NOTNULL(input_symbol_value);
+  if (input_symbol_value == nullptr || input_symbol_value->empty()) {
+    GELOGI("get input symbolic value failed");
+    return UNSUPPORTED;
+  }
 
   // 获取并校验axis的值
+  int64_t axis_value;
   auto axis_symbols = context->GetInputSymbolTensor(kAxisInputIndex)->GetSymbolicValue();
-  if (axis_symbols->empty()) {
-    return NOT_CHANGED;
+  if (axis_symbols == nullptr || axis_symbols->empty() || !axis_symbols->begin()->GetConstValue(axis_value)) {
+    GELOGI("get Axis input symbolic value failed");
+    return UNSUPPORTED;
   }
   GE_ASSERT_EQ(axis_symbols->size(), static_cast<size_t>(1));
-
-  int64_t axis_value;
-  if (!axis_symbols->begin()->GetConstValue(axis_value)) {
-    return NOT_CHANGED;
-  }
 
   auto input_shape = context->GetInputSymbolShape(kXInputIndex);
   // 如果axis为负数修正axis
