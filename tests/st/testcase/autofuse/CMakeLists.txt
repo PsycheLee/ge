@@ -47,10 +47,9 @@ target_link_libraries(autofuse_test PRIVATE
         ge_common
         ge_common_base
         ge_graph_dsl
-        gert_op_impl
         ge_runtime_stub
-        ge_compiler
         ge_running_env
+        graphengine
         metadef_headers
         GTest::gtest
         GTest::gtest_main

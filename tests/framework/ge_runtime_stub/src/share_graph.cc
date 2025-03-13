@@ -53,6 +53,28 @@ REG_OP(ReduceSum)
     .ATTR(keep_dims, Bool, false)
     .OP_END_FACTORY_REG(ReduceSum);
 
+REG_OP(ReduceMax)
+    .INPUT(x, TensorType::NumberType())
+    .INPUT(axes, TensorType::IndexNumberType())
+    .OUTPUT(y, TensorType::NumberType())
+    .ATTR(keep_dims, Bool, false)
+    .OP_END_FACTORY_REG(ReduceMax);
+
+REG_OP(Abs)
+    .INPUT(x, TensorType::ALL())
+    .OUTPUT(y, TensorType::ALL())
+    .OP_END_FACTORY_REG(Abs);
+
+REG_OP(Relu)
+    .INPUT(x, TensorType::ALL())
+    .OUTPUT(y, TensorType::ALL())
+    .OP_END_FACTORY_REG(Relu);
+
+REG_OP(Exp)
+    .INPUT(x, TensorType::ALL())
+    .OUTPUT(y, TensorType::ALL())
+    .OP_END_FACTORY_REG(Exp);
+
 REG_OP(Add)
     .INPUT(x1, TensorType({DT_FLOAT, DT_INT32, DT_INT64, DT_FLOAT16, DT_INT16, DT_INT8, DT_UINT8, DT_DOUBLE,
                            DT_COMPLEX128, DT_COMPLEX64, DT_STRING}))
@@ -2199,6 +2221,1235 @@ ge::ComputeGraphPtr ShareGraph::BuildStaticTwoAddNodeGraph() {
   add2->GetOpDesc()->SetOpKernelLibName(ge::kEngineNameAiCore);
   SetNoStorage(add2->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {1, 1, 1, 1});
   AttrUtils::SetInt(add2->GetOpDesc(), ge::ATTR_NAME_UNKNOWN_SHAPE_TYPE, 1);
+  AddCompileResult(add2, false);
+
+  auto net_output = graph->FindNode("NetOutput");
+  net_output->GetOpDesc()->SetSrcName({"add2"});
+  net_output->GetOpDesc()->SetSrcIndex({0});
+  return graph;
+}
+
+/**
+ *  netoutput
+ *     \
+ *    add
+ *   /   \
+ * exp   Relu
+ *   \   /
+ *    Abs1
+ *      |
+ *    Data
+ */
+ge::ComputeGraphPtr ShareGraph::BuildStaticAbsReluExpAddNodeGraph() {
+  DEF_GRAPH(g1) {
+    CHAIN(NODE("data1", "Data")
+              ->NODE("abs1", "Abs")
+              ->NODE("exp", "Exp")
+              ->NODE("add", "Add")
+              ->NODE("NetOutput", "NetOutput"));
+    CHAIN(NODE("abs1", "Abs")->EDGE(0, 0)->NODE("relu", "Relu")->EDGE(0, 1)->NODE("add", "Add"));
+  };
+  auto graph = ToComputeGraph(g1);
+
+  auto data1 = graph->FindNode("data1");
+  AttrUtils::SetInt(data1->GetOpDesc(), "index", 0);
+  SetNoStorage(data1->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {2, 2, 2, 2});
+  data1->GetOpDesc()->MutableAllInputName() = {{"x", 0}};
+  data1->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+
+  auto abs1 = graph->FindNode("abs1");
+  abs1->GetOpDesc()->MutableAllInputName() = {{"x", 0}};
+  abs1->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+  abs1->GetOpDesc()->SetOpKernelLibName(ge::kEngineNameAiCore);
+  SetNoStorage(abs1->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {2, 2, 2, 2});
+  AddCompileResult(abs1, false);
+
+  auto exp = graph->FindNode("exp");
+  exp->GetOpDesc()->MutableAllInputName() = {{"x", 0}};
+  exp->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+  exp->GetOpDesc()->SetOpKernelLibName(ge::kEngineNameAiCore);
+  SetNoStorage(exp->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {2, 2, 2, 2});
+  AddCompileResult(exp, false);
+
+  auto add1 = graph->FindNode("add");
+  add1->GetOpDesc()->MutableAllInputName() = {{"x1", 0}, {"x2", 1}};
+  add1->GetOpDesc()->SetOpKernelLibName(ge::kEngineNameAiCore);
+  SetNoStorage(add1->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {2, 2, 2, 2});
+  AddCompileResult(add1, false);
+
+  auto relu = graph->FindNode("relu");
+  relu->GetOpDesc()->MutableAllInputName() = {{"x", 0}};
+  relu->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+  relu->GetOpDesc()->SetOpKernelLibName(kEngineNameAiCore);
+  SetNoStorage(relu->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {2, 2, 2, 2});
+  AddCompileResult(relu, false);
+
+  auto net_output = graph->FindNode("NetOutput");
+  net_output->GetOpDesc()->SetSrcName({"add"});
+  net_output->GetOpDesc()->SetSrcIndex({0});
+  return graph;
+}
+
+/**
+ *  netoutput
+ *   /   \
+ * Exp   Relu
+ *   \   /
+ *    Abs
+ *      |
+ *    Data
+ */
+ge::ComputeGraphPtr ShareGraph::BuildStaticAbsExpReluNodeGraph() {
+  DEF_GRAPH(g1) {
+    CHAIN(NODE("data1", "Data")->NODE("abs", "Abs")->NODE("exp", "Exp")->NODE("NetOutput", "NetOutput"));
+    CHAIN(NODE("abs", "Abs")->EDGE(0, 0)->NODE("relu", "Relu")->EDGE(0, 1)->NODE("NetOutput", "NetOutput"));
+  };
+  auto graph = ToComputeGraph(g1);
+
+  auto data1 = graph->FindNode("data1");
+  AttrUtils::SetInt(data1->GetOpDesc(), "index", 0);
+  SetNoStorage(data1->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {2, 2, 2, 2});
+  data1->GetOpDesc()->MutableAllInputName() = {{"x", 0}};
+  data1->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+
+  auto abs = graph->FindNode("abs");
+  abs->GetOpDesc()->MutableAllInputName() = {{"x", 0}};
+  abs->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+  abs->GetOpDesc()->SetOpKernelLibName(ge::kEngineNameAiCore);
+  SetNoStorage(abs->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {2, 2, 2, 2});
+  AddCompileResult(abs, false);
+
+  auto exp = graph->FindNode("exp");
+  exp->GetOpDesc()->MutableAllInputName() = {{"x", 0}};
+  exp->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+  exp->GetOpDesc()->SetOpKernelLibName(ge::kEngineNameAiCore);
+  SetNoStorage(exp->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {2, 2, 2, 2});
+  AddCompileResult(exp, false);
+
+  auto relu = graph->FindNode("relu");
+  relu->GetOpDesc()->MutableAllInputName() = {{"x", 0}};
+  relu->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+  relu->GetOpDesc()->SetOpKernelLibName(kEngineNameAiCore);
+  SetNoStorage(relu->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {2, 2, 2, 2});
+  AddCompileResult(relu, false);
+
+  auto net_output = graph->FindNode("NetOutput");
+  net_output->GetOpDesc()->SetSrcName({"exp", "relu"});
+  net_output->GetOpDesc()->SetSrcIndex({0, 1});
+  return graph;
+}
+
+/**
+ *  netoutput
+ *      \
+ *      add2
+ *   /     \
+ *  Abs      add1
+ *   |    /    \
+ * Data1 Data2 Data3
+ */
+ge::ComputeGraphPtr ShareGraph::BuildStaticAbsTwoAddNodeGraph() {
+  DEF_GRAPH(g1) {
+    CHAIN(NODE("data1", "Data")->NODE("abs", "Abs")->EDGE(0, 0)->NODE("add2", "Add")->NODE("NetOutput", "NetOutput"));
+    CHAIN(NODE("data2", "Data")->EDGE(0, 0)->NODE("add1", "Add")->EDGE(0, 1)->NODE("add2", "Add"));
+    CHAIN(NODE("data3", "Data")->EDGE(0, 1)->NODE("add1", "Add"));
+  };
+  auto graph = ToComputeGraph(g1);
+
+  auto data1 = graph->FindNode("data1");
+  AttrUtils::SetInt(data1->GetOpDesc(), "index", 0);
+  SetNoStorage(data1->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {2, 2});
+  data1->GetOpDesc()->MutableAllInputName() = {{"x", 0}};
+  data1->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+
+  auto data2 = graph->FindNode("data2");
+  AttrUtils::SetInt(data2->GetOpDesc(), "index", 1);
+  SetNoStorage(data2->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {2, 2, 2});
+  data2->GetOpDesc()->MutableAllInputName() = {{"x", 0}};
+  data2->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+
+  auto data3 = graph->FindNode("data3");
+  AttrUtils::SetInt(data3->GetOpDesc(), "index", 2);
+  SetNoStorage(data3->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {2, 2, 2, 2});
+  data3->GetOpDesc()->MutableAllInputName() = {{"x", 0}};
+  data3->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+
+  auto abs = graph->FindNode("abs");
+  abs->GetOpDesc()->MutableAllInputName() = {{"x", 0}};
+  abs->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+  abs->GetOpDesc()->SetOpKernelLibName(ge::kEngineNameAiCore);
+  SetNoStorage(abs->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {2, 2});
+  AddCompileResult(abs, false);
+
+  auto add1 = graph->FindNode("add1");
+  add1->GetOpDesc()->MutableAllInputName() = {{"x1", 0}, {"x2", 1}};
+  add1->GetOpDesc()->SetOpKernelLibName(ge::kEngineNameAiCore);
+  SetNoStorage(add1->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {2, 2, 2, 2});
+  AddCompileResult(add1, false);
+
+  auto add2 = graph->FindNode("add2");
+  add2->GetOpDesc()->MutableAllInputName() = {{"x1", 0}, {"x2", 1}};
+  add2->GetOpDesc()->SetOpKernelLibName(ge::kEngineNameAiCore);
+  SetNoStorage(add2->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {2, 2, 2, 2});
+  AttrUtils::SetInt(add2->GetOpDesc(), ge::ATTR_NAME_UNKNOWN_SHAPE_TYPE, 1);
+  AddCompileResult(add2, false);
+
+  auto net_output = graph->FindNode("NetOutput");
+  net_output->GetOpDesc()->SetSrcName({"add2"});
+  net_output->GetOpDesc()->SetSrcIndex({0});
+  return graph;
+}
+
+/**
+ *  netoutput
+ *   /     \
+ *  exp      add
+ *     \    /    \
+ *      Abs     data2
+ *      |
+ *     data1
+ */
+ge::ComputeGraphPtr ShareGraph::BuildStaticAbsAddExpNodeGraph() {
+  DEF_GRAPH(g1) {
+    CHAIN(NODE("data1", "Data")->NODE("abs", "Abs")->NODE("exp", "Exp")->NODE("NetOutput", "NetOutput"));
+    CHAIN(NODE("data2", "Data")->EDGE(0, 0)->NODE("add", "Add")->EDGE(0, 1)->NODE("NetOutput", "NetOutput"));
+    CHAIN(NODE("abs", "Abs")->EDGE(0, 1)->NODE("add", "Add"));
+  };
+  auto graph = ToComputeGraph(g1);
+
+  auto data1 = graph->FindNode("data1");
+  AttrUtils::SetInt(data1->GetOpDesc(), "index", 0);
+  SetNoStorage(data1->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {2, 2, 2});
+  data1->GetOpDesc()->MutableAllInputName() = {{"x", 0}};
+  data1->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+
+  auto data2 = graph->FindNode("data2");
+  AttrUtils::SetInt(data2->GetOpDesc(), "index", 1);
+  SetNoStorage(data2->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {2, 2});
+  data2->GetOpDesc()->MutableAllInputName() = {{"x", 0}};
+  data2->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+
+  auto abs = graph->FindNode("abs");
+  abs->GetOpDesc()->MutableAllInputName() = {{"x", 0}};
+  abs->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+  abs->GetOpDesc()->SetOpKernelLibName(ge::kEngineNameAiCore);
+  SetNoStorage(abs->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {2, 2, 2});
+  AddCompileResult(abs, false);
+
+  auto add = graph->FindNode("add");
+  add->GetOpDesc()->MutableAllInputName() = {{"x1", 0}, {"x2", 1}};
+  add->GetOpDesc()->SetOpKernelLibName(ge::kEngineNameAiCore);
+  SetNoStorage(add->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {2, 2, 2});
+  AddCompileResult(add, false);
+
+  auto exp = graph->FindNode("exp");
+  exp->GetOpDesc()->MutableAllInputName() = {{"x", 0}};
+  exp->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+  exp->GetOpDesc()->SetOpKernelLibName(ge::kEngineNameAiCore);
+  SetNoStorage(exp->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {2, 2, 2});
+  AddCompileResult(exp, false);
+
+  auto net_output = graph->FindNode("NetOutput");
+  net_output->GetOpDesc()->SetSrcName({"exp", "add"});
+  net_output->GetOpDesc()->SetSrcIndex({0, 1});
+  return graph;
+}
+
+/**
+ *   netoutput
+ *    /        \
+ *  ReduceSum   Relu
+ *   /   \       /
+ * const1   Abs1
+ *           |
+ *         Data1
+ */
+ge::ComputeGraphPtr ShareGraph::BuildStaticAbsReduceReluNodeGraph() {
+  DEF_GRAPH(g1) {
+    CHAIN(NODE("data1", "Data")->NODE("abs1", "Abs")->NODE("reduceSum", "ReduceSum")->NODE("NetOutput", "NetOutput"));
+    CHAIN(NODE("const1", "Const")->EDGE(0, 1)->NODE("reduceSum", "ReduceSum"));
+    CHAIN(NODE("abs1", "Abs")->EDGE(0, 0)->NODE("relu", "Relu")->EDGE(0, 1)->NODE("NetOutput", "NetOutput"));
+  };
+  auto graph = ToComputeGraph(g1);
+
+  auto data1 = graph->FindNode("data1");
+  AttrUtils::SetInt(data1->GetOpDesc(), "index", 0);
+  SetNoStorage(data1->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {2, 2, 2, 2});
+  data1->GetOpDesc()->MutableAllInputName() = {{"x", 0}};
+  data1->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+
+  SetConstValue<int64_t, ge::DT_INT64>(graph->FindNode("const1"), {3});
+
+  auto abs1 = graph->FindNode("abs1");
+  abs1->GetOpDesc()->MutableAllInputName() = {{"x", 0}};
+  abs1->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+  abs1->GetOpDesc()->SetOpKernelLibName(ge::kEngineNameAiCore);
+  SetNoStorage(abs1->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {2, 2, 2, 2});
+  AddCompileResult(abs1, false);
+
+  auto reduceSum = graph->FindNode("reduceSum");
+  reduceSum->GetOpDesc()->MutableAllInputName() = {{"x", 0}, {"axes", 1}};
+  reduceSum->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+  reduceSum->GetOpDesc()->SetOpKernelLibName(ge::kEngineNameAiCore);
+  SetNoStorage(reduceSum->GetOpDesc(), ge::FORMAT_NCHW, DT_FLOAT, {2, 2, 2, 2});
+  AddCompileResult(reduceSum, false);
+
+  auto relu = graph->FindNode("relu");
+  relu->GetOpDesc()->MutableAllInputName() = {{"x", 0}};
+  relu->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+  relu->GetOpDesc()->SetOpKernelLibName(kEngineNameAiCore);
+  SetNoStorage(relu->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {2, 2, 2, 2});
+  AddCompileResult(relu, false);
+
+  auto net_output = graph->FindNode("NetOutput");
+  net_output->GetOpDesc()->SetSrcName({"reduceSum", "relu"});
+  net_output->GetOpDesc()->SetSrcIndex({0, 1});
+  return graph;
+}
+
+/**
+ *                Netoutput
+ *                    |
+ *                   Add3
+ *               /         \
+ *      reduceSum1           reduceSum2
+ *     /         \            /      \
+ *  const1      Add1       Add2      const2
+ *            /   \      /   \
+ *  Data2(2,2,2)    Abs1     Data3(2,2,2)
+ *                   |
+ *               Data1(2,2)
+ */
+ge::ComputeGraphPtr ShareGraph::BuildStaticTwoReduceThreeAddNodeGraph() {
+  DEF_GRAPH(g1) {
+    CHAIN(NODE("data1", "Data")
+              ->NODE("abs1", "Abs")
+              ->NODE("add1", "Add")
+              ->NODE("reduceSum1", "ReduceSum")
+              ->NODE("add3", "Add")
+              ->NODE("NetOutput", "NetOutput"));
+    CHAIN(NODE("abs1", "Abs")
+              ->EDGE(0, 0)
+              ->NODE("add2", "Add")
+              ->NODE("reduceSum2", "ReduceSum")
+              ->EDGE(0, 1)
+              ->NODE("add3", "Add"));
+    CHAIN(NODE("data2", "Data")->EDGE(0, 1)->NODE("add1", "Add"));
+    CHAIN(NODE("data3", "Data")->EDGE(0, 1)->NODE("add2", "Add"));
+    CHAIN(NODE("const1", "Const")->EDGE(0, 1)->NODE("reduceSum1", "ReduceSum"));
+    CHAIN(NODE("const2", "Const")->EDGE(0, 1)->NODE("reduceSum2", "ReduceSum"));
+  };
+  auto graph = ToComputeGraph(g1);
+
+  auto data1 = graph->FindNode("data1");
+  AttrUtils::SetInt(data1->GetOpDesc(), "index", 0);
+  SetNoStorage(data1->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {2, 2});
+  data1->GetOpDesc()->MutableAllInputName() = {{"x", 0}};
+  data1->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+
+  auto data2 = graph->FindNode("data2");
+  AttrUtils::SetInt(data2->GetOpDesc(), "index", 1);
+  SetNoStorage(data2->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {2, 2, 2});
+  data2->GetOpDesc()->MutableAllInputName() = {{"x", 0}};
+  data2->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+
+  auto data3 = graph->FindNode("data3");
+  AttrUtils::SetInt(data3->GetOpDesc(), "index", 2);
+  SetNoStorage(data3->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {2, 2, 2});
+  data3->GetOpDesc()->MutableAllInputName() = {{"x", 0}};
+  data3->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+
+  auto abs1 = graph->FindNode("abs1");
+  abs1->GetOpDesc()->MutableAllInputName() = {{"x", 0}};
+  abs1->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+  abs1->GetOpDesc()->SetOpKernelLibName(ge::kEngineNameAiCore);
+  SetNoStorage(abs1->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {2, 2});
+  AddCompileResult(abs1, false);
+
+  auto add1 = graph->FindNode("add1");
+  add1->GetOpDesc()->MutableAllInputName() = {{"x1", 0}, {"x2", 1}};
+  add1->GetOpDesc()->SetOpKernelLibName(ge::kEngineNameAiCore);
+  SetNoStorage(add1->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {2, 2, 2});
+  AddCompileResult(add1, false);
+
+  auto add2 = graph->FindNode("add2");
+  add2->GetOpDesc()->MutableAllInputName() = {{"x1", 0}, {"x2", 1}};
+  add2->GetOpDesc()->SetOpKernelLibName(ge::kEngineNameAiCore);
+  SetNoStorage(add2->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {2, 2, 2});
+  AddCompileResult(add2, false);
+
+  auto add3 = graph->FindNode("add3");
+  add3->GetOpDesc()->MutableAllInputName() = {{"x1", 0}, {"x2", 1}};
+  add3->GetOpDesc()->SetOpKernelLibName(ge::kEngineNameAiCore);
+  SetNoStorage(add3->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {2, 2, 2});
+  AddCompileResult(add3, false);
+
+  auto reduceSum1 = graph->FindNode("reduceSum1");
+  reduceSum1->GetOpDesc()->MutableAllInputName() = {{"x", 0}, {"axes", 1}};
+  reduceSum1->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+  reduceSum1->GetOpDesc()->SetOpKernelLibName(ge::kEngineNameAiCore);
+  SetNoStorage(reduceSum1->GetOpDesc(), ge::FORMAT_NCHW, DT_FLOAT, {2, 2, 2});
+  for (size_t i = 0; i < reduceSum1->GetOpDesc()->GetOutputsSize(); ++i) {
+    reduceSum1->GetOpDesc()->MutableOutputDesc(i)->SetShape(GeShape({2, 2}));
+    reduceSum1->GetOpDesc()->MutableOutputDesc(i)->SetOriginShape(GeShape({2, 2}));
+  }
+  AddCompileResult(reduceSum1, false);
+
+  auto reduceSum2 = graph->FindNode("reduceSum2");
+  reduceSum2->GetOpDesc()->MutableAllInputName() = {{"x", 0}, {"axes", 1}};
+  reduceSum2->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+  reduceSum2->GetOpDesc()->SetOpKernelLibName(ge::kEngineNameAiCore);
+  SetNoStorage(reduceSum2->GetOpDesc(), ge::FORMAT_NCHW, DT_FLOAT, {2, 2, 2});
+  for (size_t i = 0; i < reduceSum2->GetOpDesc()->GetOutputsSize(); ++i) {
+    reduceSum2->GetOpDesc()->MutableOutputDesc(i)->SetShape(GeShape({2, 2}));
+    reduceSum2->GetOpDesc()->MutableOutputDesc(i)->SetOriginShape(GeShape({2, 2}));
+  }
+  AddCompileResult(reduceSum2, false);
+
+  SetConstValue<int64_t, ge::DT_INT64>(graph->FindNode("const1"), {2});
+  SetConstValue<int64_t, ge::DT_INT64>(graph->FindNode("const2"), {2});
+
+  auto net_output = graph->FindNode("NetOutput");
+  net_output->GetOpDesc()->SetSrcName({"add3"});
+  net_output->GetOpDesc()->SetSrcIndex({0});
+  return graph;
+}
+
+/**
+ *                Netoutput
+ *                    |
+ *                   Add2
+ *                  |      \
+ *                 |       reduceSum2
+ *                |        /      \
+ *              Add1      /       const2
+ *            /   \      /
+ *  Data2(2)    Data1(2,2)
+ */
+ge::ComputeGraphPtr ShareGraph::BuildStaticAddReduceNodeGraph() {
+  DEF_GRAPH(g1) {
+    CHAIN(NODE("data1", "Data")
+              ->EDGE(0, 0)
+              ->NODE("add1", "Add")
+              ->EDGE(0, 0)
+              ->NODE("add2", "Add")
+              ->NODE("NetOutput", "NetOutput"));
+    CHAIN(NODE("data1", "Data")->EDGE(0, 0)->NODE("reduceSum2", "ReduceSum")->EDGE(0, 1)->NODE("add2", "Add"));
+    CHAIN(NODE("data2", "Data")->EDGE(0, 1)->NODE("add1", "Add"));
+    CHAIN(NODE("const2", "Const")->EDGE(0, 1)->NODE("reduceSum2", "ReduceSum"));
+  };
+  auto graph = ToComputeGraph(g1);
+
+  auto data1 = graph->FindNode("data1");
+  AttrUtils::SetInt(data1->GetOpDesc(), "index", 0);
+  SetNoStorage(data1->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {2, 2});
+  data1->GetOpDesc()->MutableAllInputName() = {{"x", 0}};
+  data1->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+
+  auto data2 = graph->FindNode("data2");
+  AttrUtils::SetInt(data2->GetOpDesc(), "index", 1);
+  SetNoStorage(data2->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {2});
+  data2->GetOpDesc()->MutableAllInputName() = {{"x", 0}};
+  data2->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+
+  auto add1 = graph->FindNode("add1");
+  add1->GetOpDesc()->MutableAllInputName() = {{"x1", 0}, {"x2", 1}};
+  add1->GetOpDesc()->SetOpKernelLibName(ge::kEngineNameAiCore);
+  SetNoStorage(add1->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {2, 2});
+  AddCompileResult(add1, false);
+
+  auto add2 = graph->FindNode("add2");
+  add2->GetOpDesc()->MutableAllInputName() = {{"x1", 0}, {"x2", 1}};
+  add2->GetOpDesc()->SetOpKernelLibName(ge::kEngineNameAiCore);
+  SetNoStorage(add2->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {2, 2});
+  AddCompileResult(add2, false);
+
+  auto reduceSum2 = graph->FindNode("reduceSum2");
+  reduceSum2->GetOpDesc()->MutableAllInputName() = {{"x", 0}, {"axes", 1}};
+  reduceSum2->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+  reduceSum2->GetOpDesc()->SetOpKernelLibName(ge::kEngineNameAiCore);
+  SetNoStorage(reduceSum2->GetOpDesc(), ge::FORMAT_NCHW, DT_FLOAT, {2, 2});
+  for (size_t i = 0; i < reduceSum2->GetOpDesc()->GetOutputsSize(); ++i) {
+    reduceSum2->GetOpDesc()->MutableOutputDesc(i)->SetShape(GeShape({2}));
+    reduceSum2->GetOpDesc()->MutableOutputDesc(i)->SetOriginShape(GeShape({2}));
+  }
+  AddCompileResult(reduceSum2, false);
+
+  SetConstValue<int64_t, ge::DT_INT64>(graph->FindNode("const2"), {1});
+
+  auto net_output = graph->FindNode("NetOutput");
+  net_output->GetOpDesc()->SetSrcName({"add2"});
+  net_output->GetOpDesc()->SetSrcIndex({0});
+  return graph;
+}
+
+/**
+ *               Netoutput
+ *              |      \
+ *            Add1       reduceSum2
+ *            |   \     /      \
+ * Data2(2,2,2)      Abs1      const2(1）
+ *                  /
+ *               Data1(2,2)
+ */
+ge::ComputeGraphPtr ShareGraph::BuildStaticAbsAddReduceNodeGraph() {
+  DEF_GRAPH(g1) {
+    CHAIN(NODE("data1", "Data")
+              ->EDGE(0, 0)
+              ->NODE("abs1", "Abs")
+              ->EDGE(0, 0)
+              ->NODE("add1", "Add")
+              ->EDGE(0, 0)
+              ->NODE("NetOutput", "NetOutput"));
+    CHAIN(NODE("abs1", "Abs")->EDGE(0, 0)->NODE("reduceSum2", "ReduceSum")->EDGE(0, 1)->NODE("NetOutput", "NetOutput"));
+    CHAIN(NODE("data2", "Data")->EDGE(0, 1)->NODE("add1", "Add"));
+    CHAIN(NODE("const2", "Const")->EDGE(0, 1)->NODE("reduceSum2", "ReduceSum"));
+  };
+  auto graph = ToComputeGraph(g1);
+
+  auto data1 = graph->FindNode("data1");
+  AttrUtils::SetInt(data1->GetOpDesc(), "index", 0);
+  SetNoStorage(data1->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {2, 2});
+  data1->GetOpDesc()->MutableAllInputName() = {{"x", 0}};
+  data1->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+
+  auto data2 = graph->FindNode("data2");
+  AttrUtils::SetInt(data2->GetOpDesc(), "index", 1);
+  SetNoStorage(data2->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {2, 2, 2});
+  data2->GetOpDesc()->MutableAllInputName() = {{"x", 0}};
+  data2->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+
+  auto abs1 = graph->FindNode("abs1");
+  abs1->GetOpDesc()->MutableAllInputName() = {{"x", 0}};
+  abs1->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+  abs1->GetOpDesc()->SetOpKernelLibName(ge::kEngineNameAiCore);
+  SetNoStorage(abs1->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {2, 2});
+  AddCompileResult(abs1, false);
+
+  auto add1 = graph->FindNode("add1");
+  add1->GetOpDesc()->MutableAllInputName() = {{"x1", 0}, {"x2", 1}};
+  add1->GetOpDesc()->SetOpKernelLibName(ge::kEngineNameAiCore);
+  SetNoStorage(add1->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {2, 2, 2});
+  AddCompileResult(add1, false);
+
+  SetConstValue<int64_t, ge::DT_INT64>(graph->FindNode("const2"), {1});
+
+  auto reduceSum2 = graph->FindNode("reduceSum2");
+  reduceSum2->GetOpDesc()->MutableAllInputName() = {{"x", 0}, {"axes", 1}};
+  reduceSum2->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+  reduceSum2->GetOpDesc()->SetOpKernelLibName(ge::kEngineNameAiCore);
+  SetNoStorage(reduceSum2->GetOpDesc(), ge::FORMAT_NCHW, DT_FLOAT, {2, 2});
+  for (size_t i = 0; i < reduceSum2->GetOpDesc()->GetOutputsSize(); ++i) {
+    reduceSum2->GetOpDesc()->MutableOutputDesc(i)->SetShape(GeShape({2}));
+    reduceSum2->GetOpDesc()->MutableOutputDesc(i)->SetOriginShape(GeShape({2}));
+  }
+  AddCompileResult(reduceSum2, false);
+
+  auto net_output = graph->FindNode("NetOutput");
+  net_output->GetOpDesc()->SetSrcName({"add1", "reduceSum2"});
+  net_output->GetOpDesc()->SetSrcIndex({0, 1});
+  return graph;
+}
+
+/**
+ *       netoutput
+ *       /        \
+ *  ReduceSum   ReduceMAx
+ *   /   \       /   \
+ * const1   Abs    const2
+ *           |
+ *         Data1
+ */
+ge::ComputeGraphPtr ShareGraph::BuildStaticAbsTwoReduceNodeGraph() {
+  DEF_GRAPH(g1) {
+    CHAIN(NODE("data1", "Data")->NODE("abs1", "Abs")->NODE("reduceSum", "ReduceSum")->NODE("NetOutput", "NetOutput"));
+    CHAIN(NODE("abs1", "Abs")->EDGE(0, 0)->NODE("reduceMax", "ReduceMax")->EDGE(0, 1)->NODE("NetOutput", "NetOutput"));
+    CHAIN(NODE("const1", "Const")->EDGE(0, 1)->NODE("reduceSum", "ReduceSum"));
+    CHAIN(NODE("const2", "Const")->EDGE(0, 1)->NODE("reduceMax", "ReduceMax"));
+  };
+  auto graph = ToComputeGraph(g1);
+
+  auto data1 = graph->FindNode("data1");
+  AttrUtils::SetInt(data1->GetOpDesc(), "index", 0);
+  SetNoStorage(data1->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {2, 2, 2});
+  data1->GetOpDesc()->MutableAllInputName() = {{"x", 0}};
+  data1->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+
+  SetConstValue<int64_t, ge::DT_INT64>(graph->FindNode("const1"), {2});
+  SetConstValue<int64_t, ge::DT_INT64>(graph->FindNode("const2"), {2});
+
+  auto abs1 = graph->FindNode("abs1");
+  abs1->GetOpDesc()->MutableAllInputName() = {{"x", 0}};
+  abs1->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+  abs1->GetOpDesc()->SetOpKernelLibName(ge::kEngineNameAiCore);
+  SetNoStorage(abs1->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {2, 2, 2});
+  AddCompileResult(abs1, false);
+
+  auto reduceSum = graph->FindNode("reduceSum");
+  reduceSum->GetOpDesc()->MutableAllInputName() = {{"x", 0}, {"axes", 1}};
+  reduceSum->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+  reduceSum->GetOpDesc()->SetOpKernelLibName(ge::kEngineNameAiCore);
+  SetNoStorage(reduceSum->GetOpDesc(), ge::FORMAT_NCHW, DT_FLOAT, {2, 2, 2});
+  AddCompileResult(reduceSum, false);
+
+  auto reduceMax = graph->FindNode("reduceMax");
+  reduceMax->GetOpDesc()->MutableAllInputName() = {{"x", 0}, {"axes", 1}};
+  reduceMax->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+  reduceMax->GetOpDesc()->SetOpKernelLibName(kEngineNameAiCore);
+  SetNoStorage(reduceMax->GetOpDesc(), ge::FORMAT_NCHW, DT_FLOAT, {2, 2, 2});
+  AddCompileResult(reduceMax, false);
+
+  auto net_output = graph->FindNode("NetOutput");
+  net_output->GetOpDesc()->SetSrcName({"reduceSum", "reduceMax"});
+  net_output->GetOpDesc()->SetSrcIndex({0, 1});
+  return graph;
+}
+
+/**
+ *       netoutput
+ *         /
+ *    ReduceSum
+ *     /   \
+ *  const2 ReduceMax
+ *           |     \
+ *         Data1   const1
+ */
+ge::ComputeGraphPtr ShareGraph::BuildStaticTwoReduceNodeGraph() {
+  DEF_GRAPH(g1) {
+    CHAIN(NODE("data1", "Data")
+              ->NODE("reduceMax", "ReduceMax")
+              ->NODE("reduceSum", "ReduceSum")
+              ->NODE("NetOutput", "NetOutput"));
+    CHAIN(NODE("const1", "Const")->EDGE(0, 1)->NODE("reduceMax", "ReduceMax"));
+    CHAIN(NODE("const2", "Const")->EDGE(0, 1)->NODE("reduceSum", "ReduceSum"));
+  };
+  auto graph = ToComputeGraph(g1);
+
+  auto data1 = graph->FindNode("data1");
+  AttrUtils::SetInt(data1->GetOpDesc(), "index", 0);
+  SetNoStorage(data1->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {2, 2, 2});
+  data1->GetOpDesc()->MutableAllInputName() = {{"x", 0}};
+  data1->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+
+  SetConstValue<int64_t, ge::DT_INT64>(graph->FindNode("const1"), {0});
+  SetConstValue<int64_t, ge::DT_INT64>(graph->FindNode("const2"), {0});
+
+  auto reduceMax = graph->FindNode("reduceMax");
+  reduceMax->GetOpDesc()->MutableAllInputName() = {{"x", 0}, {"axes", 1}};
+  reduceMax->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+  reduceMax->GetOpDesc()->SetOpKernelLibName(kEngineNameAiCore);
+  SetNoStorage(reduceMax->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {2, 2, 2});
+  AddCompileResult(reduceMax, false);
+
+  auto reduceSum = graph->FindNode("reduceSum");
+  reduceSum->GetOpDesc()->MutableAllInputName() = {{"x", 0}, {"axes", 1}};
+  reduceSum->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+  reduceSum->GetOpDesc()->SetOpKernelLibName(ge::kEngineNameAiCore);
+  SetNoStorage(reduceSum->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {2, 2});
+  AddCompileResult(reduceSum, false);
+
+  auto net_output = graph->FindNode("NetOutput");
+  net_output->GetOpDesc()->SetSrcName({"reduceSum"});
+  net_output->GetOpDesc()->SetSrcIndex({0});
+  return graph;
+}
+
+/**
+ *     netoutput
+ *        /
+ *       Relu
+ *       |
+ *      abs1
+ *       \
+ *      ReduceMax
+ *         |     \
+ *       abs0   const1
+ *       |
+ *       data1
+ */
+ge::ComputeGraphPtr ShareGraph::BuildStaticReduceAbsReluNodeGraph() {
+  DEF_GRAPH(g1) {
+    CHAIN(NODE("data1", "Data")
+              ->NODE("abs0", "Abs")
+              ->EDGE(0, 0)
+              ->NODE("reduceMax", "ReduceMax")
+              ->NODE("abs1", "Abs")
+              ->NODE("relu", "Relu")
+              ->NODE("NetOutput", "NetOutput"));
+    CHAIN(NODE("const1", "Const")->EDGE(0, 1)->NODE("reduceMax", "ReduceMax"));
+  };
+  auto graph = ToComputeGraph(g1);
+
+  auto data1 = graph->FindNode("data1");
+  AttrUtils::SetInt(data1->GetOpDesc(), "index", 0);
+  SetNoStorage(data1->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {2, 2, 2});
+  data1->GetOpDesc()->MutableAllInputName() = {{"x", 0}};
+  data1->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+
+  auto abs0 = graph->FindNode("abs0");
+  abs0->GetOpDesc()->MutableAllInputName() = {{"x", 0}};
+  abs0->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+  abs0->GetOpDesc()->SetOpKernelLibName(ge::kEngineNameAiCore);
+  SetNoStorage(abs0->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {2, 2, 2});
+  AddCompileResult(abs0, false);
+
+  SetConstValue<int64_t, ge::DT_INT64>(graph->FindNode("const1"), {2});
+
+  auto reduceMax = graph->FindNode("reduceMax");
+  reduceMax->GetOpDesc()->MutableAllInputName() = {{"x", 0}, {"axes", 1}};
+  reduceMax->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+  reduceMax->GetOpDesc()->SetOpKernelLibName(kEngineNameAiCore);
+  SetNoStorage(reduceMax->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {2, 2, 2});
+  for (size_t i = 0; i < reduceMax->GetOpDesc()->GetOutputsSize(); ++i) {
+    reduceMax->GetOpDesc()->MutableOutputDesc(i)->SetShape(GeShape({2, 2}));
+    reduceMax->GetOpDesc()->MutableOutputDesc(i)->SetOriginShape(GeShape({2, 2}));
+  }
+  AddCompileResult(reduceMax, false);
+
+  auto abs1 = graph->FindNode("abs1");
+  abs1->GetOpDesc()->MutableAllInputName() = {{"x", 0}};
+  abs1->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+  abs1->GetOpDesc()->SetOpKernelLibName(ge::kEngineNameAiCore);
+  SetNoStorage(abs1->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {2, 2});
+  AddCompileResult(abs1, false);
+
+  auto relu = graph->FindNode("relu");
+  relu->GetOpDesc()->MutableAllInputName() = {{"x", 0}};
+  relu->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+  relu->GetOpDesc()->SetOpKernelLibName(kEngineNameAiCore);
+  SetNoStorage(relu->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {2, 2});
+  AddCompileResult(relu, false);
+
+  auto net_output = graph->FindNode("NetOutput");
+  net_output->GetOpDesc()->SetSrcName({"relu"});
+  net_output->GetOpDesc()->SetSrcIndex({0});
+  return graph;
+}
+
+/**
+ *     netoutput
+ *        /
+ *       Relu
+ *       |
+ *      add1
+ *     /     \
+ *  Data2    ReduceMax
+ *           |     \
+ *       Data1   const1
+ */
+ge::ComputeGraphPtr ShareGraph::BuildStaticReduceAddReluNodeGraph() {
+  DEF_GRAPH(g1) {
+    CHAIN(NODE("data1", "Data")
+              ->NODE("reduceMax", "ReduceMax")
+              ->NODE("add1", "Add")
+              ->NODE("relu", "Relu")
+              ->NODE("NetOutput", "NetOutput"));
+    CHAIN(NODE("data2", "Data")->EDGE(0, 1)->NODE("add1", "Add"));
+    CHAIN(NODE("const1", "Const")->EDGE(0, 1)->NODE("reduceMax", "ReduceMax"));
+  };
+  auto graph = ToComputeGraph(g1);
+
+  auto data1 = graph->FindNode("data1");
+  AttrUtils::SetInt(data1->GetOpDesc(), "index", 0);
+  SetNoStorage(data1->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {2, 2, 2});
+  data1->GetOpDesc()->MutableAllInputName() = {{"x", 0}};
+  data1->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+
+  auto data2 = graph->FindNode("data2");
+  AttrUtils::SetInt(data2->GetOpDesc(), "index", 1);
+  SetNoStorage(data2->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {2, 2, 2});
+  data2->GetOpDesc()->MutableAllInputName() = {{"x", 0}};
+  data2->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+
+  SetConstValue<int64_t, ge::DT_INT64>(graph->FindNode("const1"), {2});
+
+  auto reduceMax = graph->FindNode("reduceMax");
+  reduceMax->GetOpDesc()->MutableAllInputName() = {{"x", 0}, {"axes", 1}};
+  reduceMax->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+  reduceMax->GetOpDesc()->SetOpKernelLibName(kEngineNameAiCore);
+  SetNoStorage(reduceMax->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {2, 2, 2});
+  for (size_t i = 0; i < reduceMax->GetOpDesc()->GetOutputsSize(); ++i) {
+    reduceMax->GetOpDesc()->MutableOutputDesc(i)->SetShape(GeShape({2, 2}));
+    reduceMax->GetOpDesc()->MutableOutputDesc(i)->SetOriginShape(GeShape({2, 2}));
+  }
+  AddCompileResult(reduceMax, false);
+
+  auto add1 = graph->FindNode("add1");
+  add1->GetOpDesc()->MutableAllInputName() = {{"x1", 0}, {"x2", 1}};
+  add1->GetOpDesc()->SetOpKernelLibName(ge::kEngineNameAiCore);
+  SetNoStorage(add1->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {2, 2, 2});
+  AddCompileResult(add1, false);
+
+  auto relu = graph->FindNode("relu");
+  relu->GetOpDesc()->MutableAllInputName() = {{"x", 0}};
+  relu->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+  relu->GetOpDesc()->SetOpKernelLibName(kEngineNameAiCore);
+  SetNoStorage(relu->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {2, 2, 2});
+  AddCompileResult(relu, false);
+
+  auto net_output = graph->FindNode("NetOutput");
+  net_output->GetOpDesc()->SetSrcName({"relu"});
+  net_output->GetOpDesc()->SetSrcIndex({0});
+  return graph;
+}
+
+/**
+ *     netoutput
+ *        /
+ *      reduceSum
+ *     /     \
+ *  const2    ReduceMax
+ *            |     \
+ *          abs1   const1
+ *         /
+ *       Data1
+ */
+ge::ComputeGraphPtr ShareGraph::BuildStaticTwoReduceReluNodeGraph() {
+  DEF_GRAPH(g1) {
+    CHAIN(NODE("data1", "Data")
+              ->NODE("abs1", "Abs")
+              ->EDGE(0, 0)
+              ->NODE("reduceMax", "ReduceMax")
+              ->EDGE(0, 0)
+              ->NODE("reduceSum", "ReduceSum")
+              ->NODE("NetOutput", "NetOutput"));
+    CHAIN(NODE("const1", "Const")->EDGE(0, 1)->NODE("reduceMax", "ReduceMax"));
+    CHAIN(NODE("const2", "Const")->EDGE(0, 1)->NODE("reduceSum", "ReduceSum"));
+  };
+  auto graph = ToComputeGraph(g1);
+
+  auto data1 = graph->FindNode("data1");
+  AttrUtils::SetInt(data1->GetOpDesc(), "index", 0);
+  SetNoStorage(data1->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {2, 2, 2});
+  data1->GetOpDesc()->MutableAllInputName() = {{"x", 0}};
+  data1->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+
+  auto abs1 = graph->FindNode("abs1");
+  abs1->GetOpDesc()->MutableAllInputName() = {{"x", 0}};
+  abs1->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+  abs1->GetOpDesc()->SetOpKernelLibName(ge::kEngineNameAiCore);
+  SetNoStorage(abs1->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {2, 2, 2});
+  AddCompileResult(abs1, false);
+
+  SetConstValue<int64_t, ge::DT_INT64>(graph->FindNode("const1"), {2});
+  SetConstValue<int64_t, ge::DT_INT64>(graph->FindNode("const2"), {1});
+
+  auto reduceMax = graph->FindNode("reduceMax");
+  reduceMax->GetOpDesc()->MutableAllInputName() = {{"x", 0}, {"axes", 1}};
+  reduceMax->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+  reduceMax->GetOpDesc()->SetOpKernelLibName(kEngineNameAiCore);
+  SetNoStorage(reduceMax->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {2, 2, 2});
+  for (size_t i = 0; i < reduceMax->GetOpDesc()->GetOutputsSize(); ++i) {
+    reduceMax->GetOpDesc()->MutableOutputDesc(i)->SetShape(GeShape({2, 2}));
+    reduceMax->GetOpDesc()->MutableOutputDesc(i)->SetOriginShape(GeShape({2, 2}));
+  }
+  AddCompileResult(reduceMax, false);
+
+  auto reduceSum = graph->FindNode("reduceSum");
+  reduceSum->GetOpDesc()->MutableAllInputName() = {{"x", 0}, {"axes", 1}};
+  reduceSum->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+  reduceSum->GetOpDesc()->SetOpKernelLibName(ge::kEngineNameAiCore);
+  SetNoStorage(reduceSum->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {2, 2});
+  for (size_t i = 0; i < reduceSum->GetOpDesc()->GetOutputsSize(); ++i) {
+    reduceSum->GetOpDesc()->MutableOutputDesc(i)->SetShape(GeShape({2}));
+    reduceSum->GetOpDesc()->MutableOutputDesc(i)->SetOriginShape(GeShape({2}));
+  }
+  AddCompileResult(reduceSum, false);
+
+  auto net_output = graph->FindNode("NetOutput");
+  net_output->GetOpDesc()->SetSrcName({"reduceSum"});
+  net_output->GetOpDesc()->SetSrcIndex({0});
+  return graph;
+}
+
+/**
+ *     netoutput
+ *        /
+ *       exp
+ *        |
+ *       abs2
+ *       |
+ *      relu
+ *       \
+ *      abs1
+ *         |
+ *       Data1
+ */
+ge::ComputeGraphPtr ShareGraph::BuildStaticAbsReluAbsExpNodeGraph() {
+  DEF_GRAPH(g1) {
+    CHAIN(NODE("data1", "Data")
+              ->NODE("abs1", "Abs")
+              ->NODE("relu", "Relu")
+              ->NODE("abs2", "Abs")
+              ->NODE("exp", "Exp")
+              ->NODE("NetOutput", "NetOutput"));
+  };
+  auto graph = ToComputeGraph(g1);
+
+  auto data1 = graph->FindNode("data1");
+  AttrUtils::SetInt(data1->GetOpDesc(), "index", 0);
+  SetNoStorage(data1->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {2, 2, 2});
+  data1->GetOpDesc()->MutableAllInputName() = {{"x", 0}};
+  data1->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+
+  auto abs1 = graph->FindNode("abs1");
+  abs1->GetOpDesc()->MutableAllInputName() = {{"x", 0}};
+  abs1->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+  abs1->GetOpDesc()->SetOpKernelLibName(ge::kEngineNameAiCore);
+  SetNoStorage(abs1->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {2, 2, 2});
+  AddCompileResult(abs1, false);
+
+  auto relu = graph->FindNode("relu");
+  relu->GetOpDesc()->MutableAllInputName() = {{"x", 0}};
+  relu->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+  relu->GetOpDesc()->SetOpKernelLibName(kEngineNameAiCore);
+  SetNoStorage(relu->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {2, 2, 2});
+  AddCompileResult(relu, false);
+
+  auto abs2 = graph->FindNode("abs2");
+  abs2->GetOpDesc()->MutableAllInputName() = {{"x", 0}};
+  abs2->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+  abs2->GetOpDesc()->SetOpKernelLibName(ge::kEngineNameAiCore);
+  SetNoStorage(abs2->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {2, 2, 2});
+  AddCompileResult(abs2, false);
+
+  auto exp = graph->FindNode("exp");
+  exp->GetOpDesc()->MutableAllInputName() = {{"x", 0}};
+  exp->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+  exp->GetOpDesc()->SetOpKernelLibName(kEngineNameAiCore);
+  SetNoStorage(exp->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {2, 2, 2});
+  AddCompileResult(exp, false);
+
+  auto net_output = graph->FindNode("NetOutput");
+  net_output->GetOpDesc()->SetSrcName({"exp"});
+  net_output->GetOpDesc()->SetSrcIndex({0});
+  return graph;
+}
+
+/**
+ *     netoutput
+ *        |
+ *       abs2
+ *        |
+ *       add1
+ *       |  \
+ *      relu  data2(2,2,2,2)
+ *       \
+ *      abs1
+ *         |
+ *       Data1(2,2,2)
+ */
+ge::ComputeGraphPtr ShareGraph::BuildStaticAbsReluAddNodeGraph() {
+  DEF_GRAPH(g1) {
+    CHAIN(NODE("data1", "Data")
+              ->NODE("abs1", "Abs")
+              ->NODE("relu", "Relu")
+              ->EDGE(0, 0)
+              ->NODE("add1", "Add")
+              ->NODE("abs2", "Abs")
+              ->NODE("NetOutput", "NetOutput"));
+    CHAIN(NODE("data2", "Data")->EDGE(0, 1)->NODE("add1", "Add"));
+  };
+  auto graph = ToComputeGraph(g1);
+
+  auto data1 = graph->FindNode("data1");
+  AttrUtils::SetInt(data1->GetOpDesc(), "index", 0);
+  SetNoStorage(data1->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {2, 2, 2});
+  data1->GetOpDesc()->MutableAllInputName() = {{"x", 0}};
+  data1->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+
+  auto abs1 = graph->FindNode("abs1");
+  abs1->GetOpDesc()->MutableAllInputName() = {{"x", 0}};
+  abs1->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+  abs1->GetOpDesc()->SetOpKernelLibName(ge::kEngineNameAiCore);
+  SetNoStorage(abs1->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {2, 2, 2});
+  AddCompileResult(abs1, false);
+
+  auto relu = graph->FindNode("relu");
+  relu->GetOpDesc()->MutableAllInputName() = {{"x", 0}};
+  relu->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+  relu->GetOpDesc()->SetOpKernelLibName(kEngineNameAiCore);
+  SetNoStorage(relu->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {2, 2, 2});
+  AddCompileResult(relu, false);
+
+  auto data2 = graph->FindNode("data2");
+  AttrUtils::SetInt(data2->GetOpDesc(), "index", 1);
+  SetNoStorage(data2->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {2, 2, 2, 2});
+  data2->GetOpDesc()->MutableAllInputName() = {{"x", 0}};
+  data2->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+
+  auto add1 = graph->FindNode("add1");
+  add1->GetOpDesc()->MutableAllInputName() = {{"x1", 0}, {"x2", 1}};
+  add1->GetOpDesc()->SetOpKernelLibName(ge::kEngineNameAiCore);
+  SetNoStorage(add1->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {2, 2, 2, 2});
+  AddCompileResult(add1, false);
+
+  auto abs2 = graph->FindNode("abs2");
+  abs2->GetOpDesc()->MutableAllInputName() = {{"x", 0}};
+  abs2->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+  abs2->GetOpDesc()->SetOpKernelLibName(ge::kEngineNameAiCore);
+  SetNoStorage(abs2->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {2, 2, 2, 2});
+  AddCompileResult(abs2, false);
+
+  auto net_output = graph->FindNode("NetOutput");
+  net_output->GetOpDesc()->SetSrcName({"abs2"});
+  net_output->GetOpDesc()->SetSrcIndex({0});
+  return graph;
+}
+
+/**
+ *     netoutput
+ *        |
+ *       reduceSum
+ *       |  \
+ *      relu  const1(2)
+ *       \
+ *      abs1
+ *         |
+ *       Data1(2,2,2)
+ */
+ge::ComputeGraphPtr ShareGraph::BuildStaticAbsReluReduceSumNodeGraph() {
+  DEF_GRAPH(g1) {
+    CHAIN(NODE("data1", "Data")
+              ->NODE("abs1", "Abs")
+              ->NODE("relu", "Relu")
+              ->EDGE(0, 0)
+              ->NODE("reduceSum", "ReduceSum")
+              ->NODE("NetOutput", "NetOutput"));
+    CHAIN(NODE("const1", "Const")->EDGE(0, 1)->NODE("reduceSum", "ReduceSum"));
+  };
+  auto graph = ToComputeGraph(g1);
+
+  auto data1 = graph->FindNode("data1");
+  AttrUtils::SetInt(data1->GetOpDesc(), "index", 0);
+  SetNoStorage(data1->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {2, 2, 2});
+  data1->GetOpDesc()->MutableAllInputName() = {{"x", 0}};
+  data1->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+
+  auto abs1 = graph->FindNode("abs1");
+  abs1->GetOpDesc()->MutableAllInputName() = {{"x", 0}};
+  abs1->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+  abs1->GetOpDesc()->SetOpKernelLibName(ge::kEngineNameAiCore);
+  SetNoStorage(abs1->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {2, 2, 2});
+  AddCompileResult(abs1, false);
+
+  auto relu = graph->FindNode("relu");
+  relu->GetOpDesc()->MutableAllInputName() = {{"x", 0}};
+  relu->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+  relu->GetOpDesc()->SetOpKernelLibName(kEngineNameAiCore);
+  SetNoStorage(relu->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {2, 2, 2});
+  AddCompileResult(relu, false);
+
+  auto reduceSum = graph->FindNode("reduceSum");
+  reduceSum->GetOpDesc()->MutableAllInputName() = {{"x", 0}, {"axes", 1}};
+  reduceSum->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+  reduceSum->GetOpDesc()->SetOpKernelLibName(ge::kEngineNameAiCore);
+  SetNoStorage(reduceSum->GetOpDesc(), ge::FORMAT_NCHW, DT_FLOAT, {2, 2, 2});
+  AddCompileResult(reduceSum, false);
+
+  SetConstValue<int64_t, ge::DT_INT64>(graph->FindNode("const1"), {2});
+
+  auto net_output = graph->FindNode("NetOutput");
+  net_output->GetOpDesc()->SetSrcName({"reduceSum"});
+  net_output->GetOpDesc()->SetSrcIndex({0});
+  return graph;
+}
+
+/**
+ *     netoutput
+ *       |
+ *      relu2
+ *       |
+ *      abs1
+ *        |
+ *       add1
+ *       |    \
+ *      relu1  data2(2,2,2,2)
+ *        |
+ *     Data1(2,2,2)
+ */
+ge::ComputeGraphPtr ShareGraph::BuildStaticReluAddAbsReluNodeGraph() {
+  DEF_GRAPH(g1) {
+    CHAIN(NODE("data1", "Data")
+              ->NODE("relu1", "Relu")
+              ->EDGE(0, 0)
+              ->NODE("add1", "Add")
+              ->NODE("abs1", "Abs")
+              ->NODE("relu2", "Relu")
+              ->NODE("NetOutput", "NetOutput"));
+    CHAIN(NODE("data2", "Data")->EDGE(0, 1)->NODE("add1", "Add"));
+  };
+  auto graph = ToComputeGraph(g1);
+
+  auto data1 = graph->FindNode("data1");
+  AttrUtils::SetInt(data1->GetOpDesc(), "index", 0);
+  SetNoStorage(data1->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {2, 2, 2});
+  data1->GetOpDesc()->MutableAllInputName() = {{"x", 0}};
+  data1->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+
+  auto relu = graph->FindNode("relu1");
+  relu->GetOpDesc()->MutableAllInputName() = {{"x", 0}};
+  relu->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+  relu->GetOpDesc()->SetOpKernelLibName(kEngineNameAiCore);
+  SetNoStorage(relu->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {2, 2, 2});
+  AddCompileResult(relu, false);
+
+  auto data2 = graph->FindNode("data2");
+  AttrUtils::SetInt(data2->GetOpDesc(), "index", 1);
+  SetNoStorage(data2->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {2, 2, 2, 2});
+  data2->GetOpDesc()->MutableAllInputName() = {{"x", 0}};
+  data2->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+
+  auto add1 = graph->FindNode("add1");
+  add1->GetOpDesc()->MutableAllInputName() = {{"x1", 0}, {"x2", 1}};
+  add1->GetOpDesc()->SetOpKernelLibName(ge::kEngineNameAiCore);
+  SetNoStorage(add1->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {2, 2, 2, 2});
+  AddCompileResult(add1, false);
+
+  auto abs1 = graph->FindNode("abs1");
+  abs1->GetOpDesc()->MutableAllInputName() = {{"x", 0}};
+  abs1->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+  abs1->GetOpDesc()->SetOpKernelLibName(ge::kEngineNameAiCore);
+  SetNoStorage(abs1->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {2, 2, 2, 2});
+  AddCompileResult(abs1, false);
+
+  auto relu2 = graph->FindNode("relu2");
+  relu2->GetOpDesc()->MutableAllInputName() = {{"x", 0}};
+  relu2->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+  relu2->GetOpDesc()->SetOpKernelLibName(kEngineNameAiCore);
+  SetNoStorage(relu2->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {2, 2, 2, 2});
+  AddCompileResult(relu2, false);
+
+  auto net_output = graph->FindNode("NetOutput");
+  net_output->GetOpDesc()->SetSrcName({"relu2"});
+  net_output->GetOpDesc()->SetSrcIndex({0});
+  return graph;
+}
+
+/**
+ *     netoutput
+ *       |
+ *      reduceSum
+ *        |     \
+ *       add1    const1
+ *       |    \
+ *      relu1  data2(2,2,2,2)
+ *        |
+ *     Data1(2,2,2)
+ */
+ge::ComputeGraphPtr ShareGraph::BuildStaticReluAddReduceSumNodeGraph() {
+  DEF_GRAPH(g1) {
+    CHAIN(NODE("data1", "Data")
+              ->NODE("relu1", "Relu")
+              ->EDGE(0, 0)
+              ->NODE("add1", "Add")
+              ->NODE("reduceSum", "ReduceSum")
+              ->NODE("NetOutput", "NetOutput"));
+    CHAIN(NODE("data2", "Data")->EDGE(0, 1)->NODE("add1", "Add"));
+    CHAIN(NODE("const1", "Const")->EDGE(0, 1)->NODE("reduceSum", "ReduceSum"));
+  };
+  auto graph = ToComputeGraph(g1);
+
+  auto data1 = graph->FindNode("data1");
+  AttrUtils::SetInt(data1->GetOpDesc(), "index", 0);
+  SetNoStorage(data1->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {2, 2, 2});
+  data1->GetOpDesc()->MutableAllInputName() = {{"x", 0}};
+  data1->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+
+  auto relu = graph->FindNode("relu1");
+  relu->GetOpDesc()->MutableAllInputName() = {{"x", 0}};
+  relu->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+  relu->GetOpDesc()->SetOpKernelLibName(kEngineNameAiCore);
+  SetNoStorage(relu->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {2, 2, 2});
+  AddCompileResult(relu, false);
+
+  auto data2 = graph->FindNode("data2");
+  AttrUtils::SetInt(data2->GetOpDesc(), "index", 1);
+  SetNoStorage(data2->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {2, 2, 2, 2});
+  data2->GetOpDesc()->MutableAllInputName() = {{"x", 0}};
+  data2->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+
+  auto add1 = graph->FindNode("add1");
+  add1->GetOpDesc()->MutableAllInputName() = {{"x1", 0}, {"x2", 1}};
+  add1->GetOpDesc()->SetOpKernelLibName(ge::kEngineNameAiCore);
+  SetNoStorage(add1->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {2, 2, 2, 2});
+  AddCompileResult(add1, false);
+
+  auto reduceSum = graph->FindNode("reduceSum");
+  reduceSum->GetOpDesc()->MutableAllInputName() = {{"x", 0}, {"axes", 1}};
+  reduceSum->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+  reduceSum->GetOpDesc()->SetOpKernelLibName(ge::kEngineNameAiCore);
+  SetNoStorage(reduceSum->GetOpDesc(), ge::FORMAT_NCHW, DT_FLOAT, {2, 2, 2, 2});
+  AddCompileResult(reduceSum, false);
+
+  SetConstValue<int64_t, ge::DT_INT64>(graph->FindNode("const1"), {3});
+
+  auto net_output = graph->FindNode("NetOutput");
+  net_output->GetOpDesc()->SetSrcName({"reduceSum"});
+  net_output->GetOpDesc()->SetSrcIndex({0});
+  return graph;
+}
+
+/*
+ *    netoutput
+ *       |
+ *       add2
+ *       |     \
+ *      add1    Data3(2,2,2,2)
+ *      |    \
+ *     relu1  Data2(2,2,2)
+ *       |
+ *    Data1(2,2)
+ */
+ge::ComputeGraphPtr ShareGraph::BuildStaticReluAddAddNodeGraph() {
+  DEF_GRAPH(g1) {
+    CHAIN(NODE("data1", "Data")
+              ->NODE("relu1", "Relu")
+              ->EDGE(0, 0)
+              ->NODE("add1", "Add")
+              ->EDGE(0, 0)
+              ->NODE("add2", "Add")
+              ->NODE("NetOutput", "NetOutput"));
+    CHAIN(NODE("data2", "Data")->EDGE(0, 1)->NODE("add1", "Add"));
+    CHAIN(NODE("data3", "Data")->EDGE(0, 1)->NODE("add2", "Add"));
+  };
+  auto graph = ToComputeGraph(g1);
+
+  auto data1 = graph->FindNode("data1");
+  AttrUtils::SetInt(data1->GetOpDesc(), "index", 0);
+  SetNoStorage(data1->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {2, 2});
+  data1->GetOpDesc()->MutableAllInputName() = {{"x", 0}};
+  data1->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+
+  auto relu = graph->FindNode("relu1");
+  relu->GetOpDesc()->MutableAllInputName() = {{"x", 0}};
+  relu->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+  relu->GetOpDesc()->SetOpKernelLibName(kEngineNameAiCore);
+  SetNoStorage(relu->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {2, 2});
+  AddCompileResult(relu, false);
+
+  auto data2 = graph->FindNode("data2");
+  AttrUtils::SetInt(data2->GetOpDesc(), "index", 1);
+  SetNoStorage(data2->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {2, 2, 2});
+  data2->GetOpDesc()->MutableAllInputName() = {{"x", 0}};
+  data2->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+
+  auto add1 = graph->FindNode("add1");
+  add1->GetOpDesc()->MutableAllInputName() = {{"x1", 0}, {"x2", 1}};
+  add1->GetOpDesc()->SetOpKernelLibName(ge::kEngineNameAiCore);
+  SetNoStorage(add1->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {2, 2, 2});
+  AddCompileResult(add1, false);
+
+  auto data3 = graph->FindNode("data3");
+  AttrUtils::SetInt(data3->GetOpDesc(), "index", 1);
+  SetNoStorage(data3->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {2, 2, 2, 2});
+  data3->GetOpDesc()->MutableAllInputName() = {{"x", 0}};
+  data3->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+
+  auto add2 = graph->FindNode("add2");
+  add2->GetOpDesc()->MutableAllInputName() = {{"x1", 0}, {"x2", 1}};
+  add2->GetOpDesc()->SetOpKernelLibName(ge::kEngineNameAiCore);
+  SetNoStorage(add2->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {2, 2, 2, 2});
   AddCompileResult(add2, false);
 
   auto net_output = graph->FindNode("NetOutput");

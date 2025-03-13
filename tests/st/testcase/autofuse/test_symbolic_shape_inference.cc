@@ -7,7 +7,6 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================
 */
-#include <array_ops.h>
 #include <gtest/gtest.h>
 #include "graph/utils/graph_utils_ex.h"
 #include "graph/utils/graph_utils.h"
@@ -22,8 +21,8 @@
 #include "ge_graph_dsl/graph_dsl.h"
 #include "graph/utils/tensor_adapter.h"
 #include "symbolic_shape_test_utils.h"
-#include "ge_running_env/include/ge_running_env/ge_running_env_faker.h"                        // GeRunningEnvFaker
-
+#include "ge_running_env/include/ge_running_env/ge_running_env_faker.h"
+#include "ge_running_env/op_reg.h"
 namespace ge {
 class SymbolicShapeInferenceST : public testing::Test {
 public:

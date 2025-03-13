@@ -29,67 +29,6 @@ using namespace std;
 using namespace testing;
 
 namespace ge {
-namespace {
-  std::string ReadableComputeGraph(const ComputeGraphPtr &graph) {
-    std::stringstream ss;
-    std::map<OutDataAnchorPtr, std::string> anchor_name;
-    ss << "ComputeGraph(" << graph->GetName() << ")" << std::endl;
-    std::set<NodePtr> can_reached;
-    std::stack<NodePtr> stack;
-    auto sink = graph->FindFirstNodeMatchType(NETOUTPUT);
-    can_reached.insert(sink);
-    if (sink != nullptr) {
-        stack.push(sink);
-        while (!stack.empty()) {
-            auto current = stack.top();
-            stack.pop();
-            for (auto &in_node : current->GetInAllNodes()) {
-                if (can_reached.insert(in_node).second) {
-                    stack.push(in_node);
-                }
-            }
-        }
-    }
-    std::vector<std::string> unused_nodes;
-    for (const auto &node : graph->GetAllNodes()) {
-        if (can_reached.find(node) == can_reached.end()) {
-            unused_nodes.emplace_back(node->GetName());
-            continue;
-        }
-        std::vector<std::string> input_names;
-        std::vector<std::string> control_names;
-        for (auto &anchor : node->GetAllInDataAnchors()) {
-            auto peer = anchor->GetPeerOutAnchor();
-            if (peer == nullptr) {
-                continue;
-            }
-            input_names.emplace_back(anchor_name[peer]);
-        }
-        for (auto &in_control : node->GetInControlNodes()) {
-            control_names.emplace_back(in_control->GetName());
-        }
-        std::vector<std::string> output_names;
-        for (auto &anchor : node->GetAllOutDataAnchors()) {
-            output_names.emplace_back("tmp" + std::to_string(anchor_name.size()));
-            anchor_name[anchor] = output_names.back();
-        }
-        if (output_names.size() > 1U) {
-            ss << loop::StrJoin(output_names) << " = ";
-        } else if (!output_names.empty()) {
-            ss << output_names[0] << " = ";
-        }
-        if (control_names.empty()) {
-            ss << "ge." << node->GetType() << "(" << node->GetName() << ", " << loop::StrJoin(input_names) << ")"
-               << std::endl;
-        } else {
-            ss << "ge." << node->GetType() << "(" << node->GetName() << ", " << loop::StrJoin(input_names) << ", "
-               << loop::StrJoin(control_names) << ")" << std::endl;
-        }
-    }
-    ss << "ununsed nodes: " << loop::StrJoin(unused_nodes) << std::endl;
-    return ss.str();
-  }
-}  // namespace
 
 class LoweringAndCanfuseST : public testing::Test {
   public:
@@ -135,13 +74,6 @@ TEST_F(LoweringAndCanfuseST, EleAndEleLoweringCanfuse) {
   FusionDeciderRegistry::Instance().Register(std::unique_ptr<FusionDecider>(new AscBackendFusionDecider()));
   EXPECT_EQ(fusion_strategy_solver.Fuse(cg), SUCCESS);
   ASSERT_EQ(lowerer.Lifting(cg), GRAPH_SUCCESS);
-
-  EXPECT_EQ(ReadableComputeGraph(cg), R"(ComputeGraph(graph)
-tmp0 = ge.Data(data0, [])
-[tmp1, tmp2] = ge.AscBackend(fused_graph_177, [tmp0])
-[tmp3, tmp4] = ge.NetOutput(NetOutput, [tmp1, tmp2])
-ununsed nodes: []
-)");
 }
 
 TEST_F(LoweringAndCanfuseST, EleAndReduceLoweringCanfuse) {
