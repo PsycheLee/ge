@@ -1146,6 +1146,7 @@ TEST_F(GraphExecutorWithCopyFlowLaunchKernelUnitTest, SingleHostCopyToTwoAiCoreN
                                                 {"InnerData", 0},
                                                 {"InnerData", 0},
                                                 {"InnerData", 0},
+                                                {"InnerData", 0},
                                                 {"CopyFlowLaunch", 0}, // only one copy flow
                                                 {"AllocModelOutTensor", 0},
                                                 {"InferShape", 0},

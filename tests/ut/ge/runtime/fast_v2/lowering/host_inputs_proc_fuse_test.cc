@@ -304,7 +304,7 @@ TEST_F(HostInputsProcFuseUT, TestAicoreStaticGraph) {
                                         {"FreeBatchHbm", 1},
                                         {"FreeMemory", 4},
                                         {"FreeTensorMemory", 1},
-                                        {"InnerData", 26},
+                                        {"InnerData", 27},
                                         {"SplitRtStreams", 1},
                                         {"LaunchKernelWithFlag", 1},
                                         {"CopyFlowLaunch", 1},

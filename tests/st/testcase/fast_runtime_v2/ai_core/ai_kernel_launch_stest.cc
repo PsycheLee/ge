@@ -379,7 +379,6 @@ struct AiKernelLaunchContext {
       tensor_datas[i] = {tensor_addr, 0U, kTensorPlacementEnd, -1};
       context.value_holder[fixed_input_num + i].Set(reinterpret_cast<void *>(&tensor_datas[i]), nullptr);
     }
-
     context.value_holder[fixed_input_num + output_num_].Set(clean_work_space.get(), nullptr);
     return context;
   }
@@ -395,6 +394,7 @@ struct AiKernelLaunchContext {
     context.value_holder[7].Set(reinterpret_cast<void *>(schem), nullptr);
     context.value_holder[8].Set(reinterpret_cast<void *>(&dfx_arg), nullptr);
     context.value_holder[9].Set(reinterpret_cast<void *>(launch_args.get()), nullptr);
+    context.value_holder[10].Set(reinterpret_cast<void *>(local_mem_size), nullptr);
   }
 
   gert::memory::CachingMemAllocator stub_allocator{0, 1};
@@ -407,6 +407,7 @@ struct AiKernelLaunchContext {
   uint64_t schem;
   uint64_t dev_fun;
   gert::DfxExeArg dfx_arg;
+  uint32_t local_mem_size = 200;
   uint64_t io_num;
   uint64_t output_num_;
   rtTaskCfgInfo_t cfg;

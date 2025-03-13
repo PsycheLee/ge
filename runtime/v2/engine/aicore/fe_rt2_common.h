@@ -58,6 +58,7 @@ constexpr const ge::char_t *kEnableMixVectorCore = "_enable_mix_vector_core";
 constexpr const ge::char_t *kMixCoreNumVec = "_mix_core_num_vec";
 constexpr const ge::char_t *kCoreTypeMixVectorCore = "MIX_VECTOR_CORE";
 constexpr const ge::char_t *kCoreTypeMixAICore = "MIX_AICORE";
+constexpr const ge::char_t *kLocalMemorySize = "local_memory_size";
 struct DfxExeArg {
   bool need_assert{false};
   bool need_print{false};
