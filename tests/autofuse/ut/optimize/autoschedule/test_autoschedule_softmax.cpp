@@ -202,13 +202,11 @@ TEST(E2E_AutoScheduleSoftmax, Autoschedule_autoschedule_softmax_fusion_axesgroup
     std::vector<ge::AxisId> r_group = {axes[1]};
 
     AxisGroup axis_group;
-    EXPECT_EQ(TilingGroup::GenTilingGroup(graph, axis_group), 0);
-    EXPECT_EQ(axis_group.x_group_.size(), 1);
-    EXPECT_EQ(axis_group.x_group_[0], -1);
+    ASSERT_EQ(TilingGroup::GenTilingGroup(graph, axis_group), 0);
+    EXPECT_EQ(axis_group.x_group_.size(), 0);
     EXPECT_EQ(axis_group.y_group_.size(), 1);
     EXPECT_EQ(axis_group.y_group_, y_group);
-    EXPECT_EQ(axis_group.r_group_.size(), 1);
-    EXPECT_EQ(axis_group.r_group_[0], -1);
+    EXPECT_EQ(axis_group.r_group_.size(), 0);
 }
 
 TEST(E2E_AutoScheduleSoftmax, Autoschedule_autoschedule_softmax_fusion_tilingcase)
@@ -225,9 +223,10 @@ TEST(E2E_AutoScheduleSoftmax, Autoschedule_autoschedule_softmax_fusion_tilingcas
     std::vector<ge::AscGraph> impl_graphs;
     AutoSchedule autoschedule(graph, impl_graphs);
     EXPECT_EQ(TilingGroup::GenTilingGroup(graph, autoschedule.axes_group_), 0);
+    TilingGroup::NormGroup(autoschedule.axes_group_);
     std::vector<TilingCase> tiling_cases;
     autoschedule.GenTilingCase(tiling_cases);
-    EXPECT_EQ(tiling_cases.size(), 1);
+    ASSERT_EQ(tiling_cases.size(), 1);
     EXPECT_EQ(tiling_cases[0].ub_tiling_id_x, -1);
     EXPECT_EQ(tiling_cases[0].ub_tiling_id_y, axes[0]);
     EXPECT_EQ(tiling_cases[0].ub_tiling_id_r, -1);

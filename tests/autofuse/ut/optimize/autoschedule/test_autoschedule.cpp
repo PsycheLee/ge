@@ -232,17 +232,11 @@ TEST(AutoSchedulerUT, AutoSchedule_eletwise_gen_tilingGroup) {
   std::vector<ge::AscGraph> impl_graphs;
   AutoSchedule autoSchedule(graph, impl_graphs);
   EXPECT_EQ(TilingGroup::GenTilingGroup(graph, autoSchedule.axes_group_), 0);
-  EXPECT_EQ(autoSchedule.axes_group_.x_group_.size(), 1);
-  EXPECT_EQ(autoSchedule.axes_group_.y_group_.size(), 3);
-  EXPECT_EQ(autoSchedule.axes_group_.r_group_.size(), 1);
-
-  ge::AxisId default_id = ge::kIdNone;
-  std::vector<ge::AxisId> x_group = {default_id};
+  EXPECT_EQ(autoSchedule.axes_group_.x_group_.size(), 0UL);
+  EXPECT_EQ(autoSchedule.axes_group_.y_group_.size(), 3UL);
+  EXPECT_EQ(autoSchedule.axes_group_.r_group_.size(), 0UL);
   std::vector<ge::AxisId> y_group(abs->attr.sched.axis);
-  std::vector<ge::AxisId> r_group = {default_id};
-  EXPECT_EQ(autoSchedule.axes_group_.x_group_, x_group);
   EXPECT_EQ(autoSchedule.axes_group_.y_group_, y_group);
-  EXPECT_EQ(autoSchedule.axes_group_.r_group_, r_group);
 }
 
 TEST(AutoSchedulerUT, AutoSchedule_eletwise_fusion_gen_tilingGroup) {
@@ -254,17 +248,12 @@ TEST(AutoSchedulerUT, AutoSchedule_eletwise_fusion_gen_tilingGroup) {
   std::vector<ge::AscGraph> impl_graphs;
   AutoSchedule autoSchedule(graph, impl_graphs);
   EXPECT_EQ(TilingGroup::GenTilingGroup(graph, autoSchedule.axes_group_), 0);
-  EXPECT_EQ(autoSchedule.axes_group_.x_group_.size(), 1);
+  EXPECT_EQ(autoSchedule.axes_group_.x_group_.size(), 0);
   EXPECT_EQ(autoSchedule.axes_group_.y_group_.size(), 1);
-  EXPECT_EQ(autoSchedule.axes_group_.r_group_.size(), 1);
+  EXPECT_EQ(autoSchedule.axes_group_.r_group_.size(), 0);
 
-  ge::AxisId default_id = ge::kIdNone;
-  std::vector<ge::AxisId> x_group = {default_id};
   std::vector<ge::AxisId> y_group(abs->attr.sched.axis);
-  std::vector<ge::AxisId> r_group = {default_id};
-  EXPECT_EQ(autoSchedule.axes_group_.x_group_, x_group);
   EXPECT_EQ(autoSchedule.axes_group_.y_group_, y_group);
-  EXPECT_EQ(autoSchedule.axes_group_.r_group_, r_group);
 }
 
 TEST(AutoSchedulerUT, AutoSchedule_Tiling) {
@@ -412,7 +401,7 @@ TEST(AutoSchedulerUT, Autoschedule_autoschedule_elementwise_1axis)
     std::vector<ge::AscGraph> impl_graphs;
     AutoSchedule autoschedule(graph, impl_graphs);
     autoschedule.DoAutoSchedule();
-    EXPECT_EQ(impl_graphs.size(), 1);
+    ASSERT_EQ(impl_graphs.size(), 1);
     auto dump_graph = utils::DebugStr(impl_graphs[0]);
 
     int block_axis_id = 0;

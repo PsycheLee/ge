@@ -24,9 +24,9 @@ namespace optimize::autoschedule {
 namespace {
 static constexpr int64_t kDefaultGroup = -1;
 void PrintGroup(std::stringstream &ss, const std::string &name, const std::vector<ge::AxisId> &group) {
-  ss << name << " [";
+  ss << name << "[";
   for (auto axis_id : group) {
-    ss << axis_id << " ";
+    ss << axis_id << ",";
   }
   ss << "],";
 }
@@ -95,9 +95,7 @@ static bool Merge_Y_Y(AxisGroup &lhs_group, AxisGroup &rhs_group) {
     return false;
   }
   for (size_t i = 0UL; i < lhs_group.y_group_.size(); i++) {
-    if (lhs_group.y_group_[i] == kDefaultGroup) {
-      lhs_group.y_group_[i] = rhs_group.y_group_[i];
-    } else if (rhs_group.y_group_[i] != kDefaultGroup && lhs_group.y_group_[i] != rhs_group.y_group_[i]) {
+    if (lhs_group.y_group_[i] != rhs_group.y_group_[i]) {
       return false;
     }
   }
@@ -249,7 +247,6 @@ int32_t TilingGroup::GenTilingGroup(const ascir::ImplGraph &impl_graph, AxisGrou
       return ASCCOMMON_ERR;
     }
   }
-  NormGroup(tiling_group);
 
   return ASCCOMMON_SUC;
 }

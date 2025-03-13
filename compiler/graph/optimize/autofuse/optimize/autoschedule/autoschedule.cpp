@@ -625,7 +625,7 @@ int32_t AutoSchedule::DoAutoSchedule() {
   ASCCOMMON_CHK_STATUS_RET(TilingGroup::GenTilingGroup(graph_, axes_group_), "Gen tiling group failed.");
   ASCCOMMON_CHK_STATUS_RET(MergeContinuousAxis(), "Merge continuous axis failed.");
   ascir::utils::DumpGraph(this->graph_, "BeforeGenTilingCase");
-
+  TilingGroup::NormGroup(axes_group_);
   std::vector<TilingCase> tiling_cases;
   this->GenTilingCase(tiling_cases);
   ASCCOMMON_ASSERT_TRUE(!tiling_cases.empty(), "No valid tiling case. Please confirm whether the graph [%s] is legal.",

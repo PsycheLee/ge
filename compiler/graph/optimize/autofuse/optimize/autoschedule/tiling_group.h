@@ -48,6 +48,7 @@ class TilingGroup {
    */
   static int32_t GenTilingGroup(const ascir::ImplGraph &impl_graph, AxisGroup &tiling_group);
   static bool MergeAxesGroup(AxisGroup &target, AxisGroup &src);
+  static void NormGroup(AxisGroup &axis_group);
 
  private:
   static int32_t GenAxisGroupForSingleNode(ge::AscNode &node, AxisGroup &axes_group);
@@ -56,7 +57,6 @@ class TilingGroup {
   static int32_t GenReduceTilingGroup(ge::AscNode &node, AxisGroup &axes_group);
   static int32_t GenTransposeTilingGroup(ge::AscNode &node, AxisGroup &axes_group);
   static int32_t GenConcatTilingGroup(ge::AscNode &node, AxisGroup &axes_group);
-  static void NormGroup(AxisGroup &axis_group);
   static bool IsXYREmptyGroup(const AxisGroup &axis_group);
   static GroupType GetGroupType(const AxisGroup &axis_group);
 };
