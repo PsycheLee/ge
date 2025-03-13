@@ -1369,9 +1369,9 @@ TEST_F(STEST_OP_KERNEL_INFO_STORE, precompile_01)
   EXPECT_EQ(ret, fe::SUCCESS);
 }
 
-/*TEST_F(STEST_OP_KERNEL_INFO_STORE, autofuse01)
+TEST_F(STEST_OP_KERNEL_INFO_STORE, autofuse01)
 {
-  shared_ptr<ge::OpDesc> op_desc_ptr_t = make_shared<ge::OpDesc>("test", "DynamicCompileStatic");
+  shared_ptr<ge::OpDesc> op_desc_ptr_t = make_shared<ge::OpDesc>("test", "AscBackend");
   shared_ptr<ge::GeTensorDesc> input0_desc_ptr = make_shared<ge::GeTensorDesc>();
   shared_ptr<ge::GeTensorDesc> output0_desc_ptr = make_shared<ge::GeTensorDesc>();
 
@@ -1395,9 +1395,6 @@ TEST_F(STEST_OP_KERNEL_INFO_STORE, precompile_01)
   output0_desc_ptr->SetOriginFormat(set_format);
   output0_desc_ptr->SetOriginShape(shape_desc);
   op_desc_ptr_t->AddOutputDesc("y", output0_desc_ptr->Clone());
-  OpKernelInfoPtr op_kernel_info_ptr =
-      OpsKernelManager::Instance(AI_CORE_NAME).GetOpKernelInfoByOpType("tbe-custom", "AscBackend");
-  SubOpsStorePtr sub_ops_store_ptr = std::make_shared<SubOpsStore>(AI_CORE_NAME);
 
   ge::ComputeGraphPtr graph = std::make_shared<ge::ComputeGraph>("test_graph");
   auto node = graph->AddNode(op_desc_ptr_t);
@@ -1411,10 +1408,9 @@ TEST_F(STEST_OP_KERNEL_INFO_STORE, precompile_01)
                      "AscBackend",
                      fe::AI_CORE_NAME);
   (void)ge::AttrUtils::SetBool(op_desc_ptr_t, ge::ATTR_NAME_DISABLE_ATTACHED_RESOURCE, true);
-  Status ret = t.AssembleAutoFuseTbeInfo(node.get(), op_kernel_info_ptr, info, fe::AI_CORE_NAME);
-  EXPECT_EQ(info.GetVectorCoreType(), te::VectorCoreType::DISABLE);
+  Status ret = t.AssembleAutoFuseTbeInfo(node.get(), info);
   EXPECT_EQ(ret, fe::SUCCESS);
-}*/
+}
 
 TEST_F(STEST_OP_KERNEL_INFO_STORE, precompile_02)
 {

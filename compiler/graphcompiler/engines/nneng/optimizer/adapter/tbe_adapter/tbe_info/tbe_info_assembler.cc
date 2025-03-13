@@ -1972,7 +1972,7 @@ Status TbeInfoAssembler::AssembleTbeInfo(ge::Node *node, const OpKernelInfoPtr &
 
 Status TbeInfoAssembler::AssembleAutoFuseTbeInfo(ge::Node *node, te::TbeOpInfo &tbe_op_info) {
   // set op_info
-  tbe_op_info.SetOpFileName("asc_codegen_compile.py");
+  tbe_op_info.SetOpFileName("asc_codegen_compile");
   tbe_op_info.SetOpFuncName("asc_codegen_compile");
   auto op = node->GetOpDesc();
   if (fe::Configuration::Instance(AI_CORE_NAME).IsConfigDebugListOp(op) &&
