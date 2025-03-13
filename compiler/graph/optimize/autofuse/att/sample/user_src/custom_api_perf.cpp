@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include <iostream>
 #include "ascendc_api_perf.h"
 namespace att {
 // 这是一个可选文件
@@ -57,7 +56,7 @@ namespace att {
 // 3. 这个API使用的PipeType
 // 示例:
 constexpr char kVfCall1[] = "VfCall1";
-std::map<PipeType, ge::expression::ExpressionPtr> VfCall1Compute(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
+std::map<PipeType, Expr> VfCall1Compute(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
                                         const std::vector<TensorShapeInfo> &output_shapes,
                                         const std::map<HardwareDef, ge::expression::ExpressionPtr> &left_space) {
   (void)op_type;
@@ -67,4 +66,5 @@ std::map<PipeType, ge::expression::ExpressionPtr> VfCall1Compute(const std::stri
   return std::map<PipeType, ge::expression::ExpressionPtr>{};
 }
 REGISTER_EVAL_FUNC(kVfCall1, VfCall1Compute, PipeType::AICORE_VEC);
+
 }

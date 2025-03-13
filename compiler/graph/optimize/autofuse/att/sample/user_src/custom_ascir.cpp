@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "generator/ascir_register.h"
+#include "ascend_ir/ascir_register.h"
 namespace ge {
 namespace ascir {
 // 这是一个可选文件

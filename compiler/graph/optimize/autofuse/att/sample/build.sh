@@ -10,6 +10,7 @@
 
 # print usage message
 ATT_PROJECT_PATH=${HOME}
+export METADEF_BASE_PATH=$ATT_PROJECT_PATH/../base/metadef/
 echo "Set ATT_PROJECT_PATH to $ATT_PROJECT_PATH"
 usage() {
   echo "Usage:"
@@ -48,6 +49,7 @@ init_var() {
   CMAKE_BUILD_TYPE="" # gen | clean
   GEN_TARGET="" # code | data
   EXAMPLE="" # flash_attention or none
+  SCENCE="tool"
   THREAD_NUM=8
 }
 
@@ -72,7 +74,9 @@ cmake_command() {
 set_env() {
   # 优先使用ATT工程生成的so
   so_directories=$(find "${ATT_PROJECT_PATH}" -type f -name '*.so' -exec dirname {} \; | sort | uniq)
-  for dir in $so_directories; do
+  metadef_so_directories=$(find "${METADEF_BASE_PATH}" -type f -name '*.so' -exec dirname {} \; | sort | uniq)
+  all_directories="$so_directories $metadef_so_directories"
+  for dir in $all_directories; do
     export LD_LIBRARY_PATH=$dir:$LD_LIBRARY_PATH
     echo "Scans dir=$dir"
   done
@@ -147,11 +151,11 @@ gen_target() {
     chmod 777 *
     echo "chmod 777 *"
     if [ "$GEN_TARGET" == "code" ]; then
-      echo "./code_gen tiling_data ./ $EXAMPLE"
-      ./code_gen tiling_data ./ $EXAMPLE
+      echo "./code_gen tiling_data ./$EXAMPLE $SCENCE"
+      ./code_gen tiling_data ./ $EXAMPLE $SCENCE
     else
-      echo "./code_gen tiling_context ./ $EXAMPLE"
-      ./code_gen tiling_context ./ $EXAMPLE
+      echo "./code_gen tiling_context ./$EXAMPLE $SCENCE"
+      ./code_gen tiling_context ./ $EXAMPLE $SCENCE
     fi
     if [ $? != 0 ];then
       echo "Execute code_gen failed, please check output log."
@@ -201,6 +205,15 @@ check_example() {
   fi
 }
 
+check_sence() {
+  arg_value="$1"
+  if [ "$arg_value" != "tool" ] && [ "$arg_value" != "autofuse" ]; then
+    echo "Invalid value $arg_value for option --$2"
+    usage
+    exit 1
+  fi
+}
+
 # usage: check_build_type build_type
 check_build_type() {
   arg_value="$1"
@@ -229,7 +242,7 @@ checkopts() {
     ASCEND_INSTALL_PATH="/home/jenkins/Ascend/ascend-toolkit/latest"
   fi
   # Process the options
-  parsed_args=$(getopt -a -o j:hv -l help,ascend_install_path:,ascend_3rd_lib_path:,build_type:,target:,example:,log: -- "$@") || {
+  parsed_args=$(getopt -a -o j:hv -l help,ascend_install_path:,ascend_3rd_lib_path:,build_type:,target:,example:,scence:,log: -- "$@") || {
     usage
     exit 1
   }
@@ -264,6 +277,12 @@ checkopts() {
         echo "EXAMPLE="$2""
         check_example "$2" build_type
         EXAMPLE="$2"
+        shift 2
+        ;;
+      --scence)
+        echo "SCENCE="$2""
+        check_sence "$2" build_type
+        SCENCE="$2"
         shift 2
         ;;
       --build_type)

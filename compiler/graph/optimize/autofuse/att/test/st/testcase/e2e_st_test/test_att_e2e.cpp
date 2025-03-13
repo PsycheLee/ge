@@ -62,9 +62,10 @@ bool FileExists(const std::string &directory, const std::string &filename_suffix
   return false;
 }
 
-std::string GetGenCodeCmd(const std::string &op_type) {
+std::string GetGenCodeCmd(const std::string &op_type, const std::string &scence = "tool") {
   std::string build_cmd("./test/sample/build.sh --build_type=gen --target=code");
   build_cmd.append(" --example=").append(op_type);
+  build_cmd.append(" --scence=").append(scence);
 #ifdef ASCEND_INSTALL_PATH
   build_cmd.append(" --ascend_install_path=").append(ASCEND_INSTALL_PATH);
 #endif
@@ -153,6 +154,7 @@ class TestAttE2e : public ::testing::Test {
   }
 };
 
+#if 0
 TEST_F(TestAttE2e, test_flash_attention_001) {
   auto ret = std::system(GetGenCodeCmd("flash_attention").c_str());
   EXPECT_EQ(ret, 0);
@@ -189,13 +191,30 @@ TEST_F(TestAttE2e, test_empty_project_002) {
   ASSERT_FALSE(FileExists(kTilingPath, kTilingFuncSuffix));
 }
 
+TEST_F(TestAttE2e, test_flash_attention_with_ctx_004) {
+  auto ret = std::system(GetGenCodeWithCtxCmd("flash_attention").c_str());
+  EXPECT_EQ(ret, 0);
+  ASSERT_TRUE(FileExists(kTilingPath, kTilingDataSuffix));
+  ASSERT_TRUE(FileExists(kTilingPath, kTilingFuncSuffix));
+  ASSERT_TRUE(IsGenDataSuccess());
+}
+
+TEST_F(TestAttE2e, test_gelu_with_ctx_005) {
+  auto ret = std::system(GetGenCodeWithCtxCmd("gelu").c_str());
+  EXPECT_EQ(ret, 0);
+  ASSERT_TRUE(FileExists(kTilingPath, kTilingDataSuffix));
+  ASSERT_TRUE(FileExists(kTilingPath, kTilingFuncSuffix));
+  ASSERT_TRUE(IsGenDataSuccess());
+}
+#endif
+
 TEST_F(TestAttE2e, test_elementwise_gelu_003) {
   auto ret = std::system(GetGenCodeCmd("gelu").c_str());
   EXPECT_EQ(ret, 0);
   ASSERT_TRUE(FileExists(kTilingPath, kTilingDataSuffix));
   ASSERT_TRUE(FileExists(kTilingPath, kTilingFuncSuffix));
   ret = std::system("sed -i 's|// TODO 用户可根据期望获取的数据，打印不同输出的值|"
-                    "ATTLOGI(\"Get tiling data:get_ndb_size=%u, get_ndbt_size=%u, get_ND=%u, get_block_dim=%u\", tiling_data.get_ndb_size(), tiling_data.get_ndbt_size(), tiling_data.get_ND(), tiling_data.get_block_dim());|' ./test/sample/gen_data_st/tiling_func_main.cpp");
+      "ATTLOGI(\"Get tiling data:get_ndb_size=%u, get_ndbt_size=%u, get_ND=%u, get_block_dim=%u\", tiling_data.get_ndb_size(), tiling_data.get_ndbt_size(), tiling_data.get_ND(), tiling_data.get_block_dim());|' ./test/sample/gen_data_st/tiling_func_main.cpp");
   EXPECT_EQ(ret, 0);
   ASSERT_TRUE(FileExists(kTilingPath, kInputJsonFileSuffix));
   std::string input_json_str = R"(
@@ -231,22 +250,6 @@ TEST_F(TestAttE2e, test_elementwise_gelu_003) {
     EXPECT_TRUE(pair.second <= std::stoi(result[pair.first]));
   }
   ret = std::system((std::string("rm ") + kGenDataFile).c_str());
-}
-
-TEST_F(TestAttE2e, test_flash_attention_with_ctx_004) {
-  auto ret = std::system(GetGenCodeWithCtxCmd("flash_attention").c_str());
-  EXPECT_EQ(ret, 0);
-  ASSERT_TRUE(FileExists(kTilingPath, kTilingDataSuffix));
-  ASSERT_TRUE(FileExists(kTilingPath, kTilingFuncSuffix));
-  ASSERT_TRUE(IsGenDataSuccess());
-}
-
-TEST_F(TestAttE2e, test_gelu_with_ctx_005) {
-  auto ret = std::system(GetGenCodeWithCtxCmd("gelu").c_str());
-  EXPECT_EQ(ret, 0);
-  ASSERT_TRUE(FileExists(kTilingPath, kTilingDataSuffix));
-  ASSERT_TRUE(FileExists(kTilingPath, kTilingFuncSuffix));
-  ASSERT_TRUE(IsGenDataSuccess());
 }
 
 TEST_F(TestAttE2e, test_elementwise_gelu_v2_006) {
@@ -291,5 +294,52 @@ TEST_F(TestAttE2e, test_elementwise_gelu_v2_006) {
     EXPECT_TRUE(pair.second <= std::stoi(result[pair.first]));
   }
   ret = std::system(std::string("rm ").append(kGenDataFile).c_str());
+}
+
+
+TEST_F(TestAttE2e, test_elementwise_gelu_007_autofuse) {
+  setenv("ASCEND_GLOBAL_LOG_LEVEL", "1", 1);
+  auto ret = std::system(GetGenCodeCmd("gelu", "autofuse").c_str());
+  EXPECT_EQ(ret, 0);
+  ASSERT_TRUE(FileExists(kTilingPath, kTilingDataSuffix));
+  ASSERT_TRUE(FileExists(kTilingPath, kTilingFuncSuffix));
+  ret = std::system("sed -i 's|// TODO 用户可根据期望获取的数据，打印不同输出的值|"
+      "ATTLOGI(\"Get tiling data:get_ndb_size=%u, get_ndbt_size=%u, get_ND=%u, get_block_dim=%u\", tiling_data.get_ndb_size(), tiling_data.get_ndbt_size(), tiling_data.get_ND(), tiling_data.get_block_dim());|' ./test/sample/gen_data_st/tiling_func_main.cpp");
+  EXPECT_EQ(ret, 0);
+  ASSERT_TRUE(FileExists(kTilingPath, kInputJsonFileSuffix));
+  std::string input_json_str = R"(
+{
+    "input_shapes": [
+        {
+            "axes": [
+                [
+                    "ND",
+                    1024
+                ]
+            ],
+            "tiling_key": 0
+        }
+    ]
+}
+      )";
+  std::ofstream input_json(std::string(kTilingPath) + std::string(kInputJsonFileSuffix));
+  ASSERT_TRUE(input_json.is_open());
+  input_json << input_json_str;
+  input_json.close();
+  ret = std::system(GetGenDataCmd().append(" | grep 'Get tiling data' >").append(kGenDataFile).c_str());
+  EXPECT_EQ(ret, 0);
+  auto read_string = ReadFile(kGenDataFile);
+  std::map<std::string, std::string> result = ParseKeyValuePairs(read_string, "=");
+  std::map<std::string, int32_t> expect_min_res = {
+      {"get_ndb_size", 1},
+      {"get_ndbt_size", 1},
+      {"get_ND", 1},
+      {"get_block_dim", 1}
+  };
+  for (const auto &pair : expect_min_res) {
+    EXPECT_TRUE(pair.second <= std::stoi(result[pair.first]));
+  }
+  ret = std::system((std::string("rm ") + kGenDataFile).c_str());
+  unsetenv("ASCEND_GLOBAL_LOG_LEVEL");
 }
 

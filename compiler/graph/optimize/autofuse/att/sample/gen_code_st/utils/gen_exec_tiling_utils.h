@@ -24,10 +24,13 @@
 namespace att {
 constexpr char kTilingDataEntrance[] = "tiling_data";
 constexpr char kTilingContextEntrance[] = "tiling_context";
+constexpr char kAttToolScence[] = "tool";
+constexpr char kAutofuseScence[] = "autofuse";
 struct InputArgs {
   std::string output_path{"./"};
   std::string tiling_entrance{"tiling_data"};
   std::string op_name{"OpTest"};
+  std::string scence{"tool"};
 };
 class GenExecTilingUtils {
  public:

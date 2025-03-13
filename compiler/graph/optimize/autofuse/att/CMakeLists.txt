@@ -28,6 +28,7 @@ if (DEFINED RUN_TEST_ATT)
         set(CMAKE_MODULE_PATH
                 ${ASCEND_3RD_LIB_PATH}/cmake/modules
                 ${CMAKE_CURRENT_LIST_DIR}/../cmake/modules
+                ${TOP_DIR}/../base/metadef/cmake/modules
         )
     endif ()
 endif ()
@@ -57,6 +58,8 @@ if (ENABLE_OPEN_SRC)
     find_package(Boost CONFIG REQUIRED)
     find_package(json MODULE REQUIRED)
     find_package(protoc MODULE REQUIRED)
+    find_package(slog MODULE REQUIRED)
+    find_package(mmpa MODULE REQUIRED)
     find_package(ascend_protobuf_shared MODULE REQUIRED)
     find_package(ascend_protobuf_static MODULE REQUIRED)
 endif ()
@@ -127,6 +130,25 @@ target_include_directories(att PRIVATE
 
 add_definitions(-DFORMULAS_PERF)
 
+# include ge_log
+set(ge_log_utils_src
+        ${TOP_DIR}/util/log/ge_log.h
+)
+add_custom_command(OUTPUT ge_log_utils_src.h
+        WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
+        COMMAND cat ${ge_log_utils_src}
+        | sed "'1i\\R\"===('" | sed "'$$a\\)===\"'"
+        > ${CMAKE_CURRENT_BINARY_DIR}/ge_log_utils_src.h
+        DEPENDS ${ge_log_utils_src}
+)
+
+add_custom_target(ge_log_utils_text ALL DEPENDS ge_log_utils_src.h)
+add_library(ge_log_utils INTERFACE)
+target_include_directories(ge_log_utils INTERFACE
+        ${CMAKE_CURRENT_BINARY_DIR}
+        ${CMAKE_CURRENT_SOURCE_DIR})
+add_dependencies(ge_log_utils ge_log_utils_text)
+
 target_compile_options(att PRIVATE
         -fPIC
         -fno-common
@@ -152,9 +174,10 @@ target_link_libraries(att PRIVATE
         graph
         error_manager
         ascend_protobuf
+        ge_log_utils
 )
 
-if (DEFINED RUN_TEST_ATT OR DEFINED RUN_TEST)
+if (DEFINED RUN_TEST_ATT)
     target_compile_options(att PRIVATE
             -g --coverage -fprofile-arcs -ftest-coverage
     )
@@ -163,4 +186,15 @@ if (DEFINED RUN_TEST_ATT OR DEFINED RUN_TEST)
     )
     add_subdirectory(test)
     add_subdirectory(ascir)
+    set(SLOG_DIR ${TOP_DIR}/../tests/depends/slog)
+    add_subdirectory(${TOP_DIR}/../tests/depends/slog ${SLOG_DIR})
+endif ()
+
+if (DEFINED ENABLE_OPEN_SRC)
+    target_link_libraries(att PUBLIC
+            $<BUILD_INTERFACE:mmpa_headers>
+            $<BUILD_INTERFACE:slog_headers>
+            mmpa
+            slog
+    )
 endif ()

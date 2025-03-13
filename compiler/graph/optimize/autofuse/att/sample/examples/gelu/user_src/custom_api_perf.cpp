@@ -20,38 +20,39 @@
 namespace att {
 constexpr char kVfCall1[] = "VfCall1";
 constexpr char kVfCall2[] = "VfCall2";
-std::map<PipeType, ge::expression::ExpressionPtr> VfCall1Compute(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
+std::map<PipeType, Expr> VfCall1Compute(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
                                         const std::vector<TensorShapeInfo> &output_shapes,
-                                        const std::map<HardwareDef, ge::expression::ExpressionPtr> &left_space) {
+                                        const std::map<HardwareDef, Expr> &left_space) {
   (void)output_shapes;
   (void)left_space;
-  std::map<PipeType, ge::expression::ExpressionPtr> perf;
-  Expr t = ge::expression::Expression::CreateExpression(4232.45f);
-  Expr a = ge::expression::Expression::CreateExpression(0.0f);
-  Expr b = ge::expression::Expression::CreateExpression(0.0f);
-  Expr c = ge::expression::Expression::CreateExpression(146.72f);
-  Expr h = ge::expression::Expression::CreateExpression(1.04f);
+  std::map<PipeType, Expr> perf;
+  Expr t = CreateExpr(4232.45f);
+  Expr a = CreateExpr(0.0f);
+  Expr b = CreateExpr(0.0f);
+  Expr c = CreateExpr(146.72f);
+  Expr h = CreateExpr(1.04f);
   auto dims = input_shapes[0].dims;
-  Expr dim_product = std::accumulate(dims.begin(), dims.end(), ge::expression::Expression::CreateExpression(1), [](Expr &a, Expr &b) { return Mul(a, b);});
-  auto cycles = Div(dim_product, t);
-  auto weight = Add(Div(a, Add(dims.back(), b)), c);
-  cycles = Mul(cycles, weight);
-  perf[EvalCosts::Instance().GetPipeType(op_type)] = Add(cycles, h);
+  Expr dim_product =
+      std::accumulate(dims.begin(), dims.end(), CreateExpr(1), [](Expr &a, Expr &b) { return ge::sym::Mul(a, b); });
+  auto cycles = ge::sym::Div(dim_product, t);
+  auto weight = ge::sym::Add(ge::sym::Div(a, ge::sym::Add(dims.back(), b)), c);
+  cycles = ge::sym::Mul(cycles, weight);
+  perf[EvalCosts::Instance().GetPipeType(op_type)] = ge::sym::Add(cycles, h);
   return perf;
 }
 
-std::map<PipeType, ge::expression::ExpressionPtr> VfCall2Compute(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
+std::map<PipeType, Expr> VfCall2Compute(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
                                         const std::vector<TensorShapeInfo> &output_shapes,
-                                        const std::map<HardwareDef, ge::expression::ExpressionPtr> &left_space) {
+                                        const std::map<HardwareDef, Expr> &left_space) {
   (void)output_shapes;
   (void)left_space;
-  std::map<PipeType, ge::expression::ExpressionPtr> perf;
-  Expr t = ge::expression::Expression::CreateExpression(4232.45f);
-  Expr h = ge::expression::Expression::CreateExpression(1.04f);
+  std::map<PipeType, Expr> perf;
+  Expr t = CreateExpr(4232.45f);
+  Expr h = CreateExpr(1.04f);
   auto dims = input_shapes[0].dims;
-  Expr dim_product = std::accumulate(dims.begin(), dims.end(), ge::expression::Expression::CreateExpression(1), [](Expr &a, Expr &b) { return Mul(a, b);});
-  auto cycles = Mul(dim_product, t);
-  perf[EvalCosts::Instance().GetPipeType(op_type)] = Add(cycles, h);
+  Expr dim_product = std::accumulate(dims.begin(), dims.end(), CreateExpr(1), [](Expr &a, Expr &b) { return ge::sym::Mul(a, b);});
+  auto cycles = ge::sym::Mul(dim_product, t);
+  perf[EvalCosts::Instance().GetPipeType(op_type)] = ge::sym::Add(cycles, h);
   return perf;
 }
 

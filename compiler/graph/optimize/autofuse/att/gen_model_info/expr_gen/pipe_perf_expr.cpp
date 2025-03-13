@@ -549,7 +549,8 @@ void PipePerfExpr::TensorRangePrint(TensorRange &tensor_range, const string &nam
 
 Status PipePerfExpr::GetPerfExpr(std::map<PipeType, Expr> &pipe_costs) {
   GetAxisTrees();
-  std::unordered_set<std::string> skip_node_types = {kNodeData, kNodeWorkspace, kNodeWorkspaceWithInput, kNodeOutput, kNodeTbufData};
+  std::unordered_set<std::string> skip_node_types = {kNodeData, kNodeWorkspace, kNodeWorkspaceWithInput, kNodeOutput,
+                                                     kNodeTbufData, kScalar};
   for (const auto &node : tuning_space_->node_infos) {
     // 跳过不算pipe性能的node
     if (skip_node_types.count(node.node_type) != 0U) {

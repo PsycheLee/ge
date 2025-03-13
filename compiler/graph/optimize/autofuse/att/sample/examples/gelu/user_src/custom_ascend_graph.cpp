@@ -47,12 +47,10 @@ void BuildOriginGraph(ge::AscGraph &graph) {
   input.attr.sched.exec_order = exec_order++;
   input.attr.sched.axis = elementwise_axis;
   input.y.dtype = ge::DT_FLOAT;
-  input.format = ge::FORMAT_ND;
   *input.y.axis = elementwise_axis;
   *input.y.repeats = elementwise_repeat;
   *input.y.strides = elementwise_stride;
-  input.index = 0;
-  input.axis_continuous_map = {{0, -1}};
+  input.ir_attr.SetIndex(0);
 
   Load load1("load1");
   load1.attr.sched.exec_order = exec_order++;
@@ -156,50 +154,50 @@ void AddScheInfoToGraph(ge::AscGraph &graph) {
   // 每个Core内会调用多少次API
   input->attr.sched.loop_axis = UB_loop_num->id;
   // 每个API会调用多少个元素，也会拿来算API输出输入占用多少空间
-  input->outputs[0].vectorized_axis = elementwise_vectorized_axis;
+  input->outputs[0].attr.vectorized_axis = elementwise_vectorized_axis;
 
   auto load1 = graph.FindNode("load1");
   graph.ApplySplit(load1, core_num->id, core_element_size->id);
   graph.ApplySplit(load1, UB_loop_num->id, UB_element_size->id);
   load1->attr.sched.loop_axis = UB_loop_num->id;
-  load1->outputs[0].vectorized_axis = elementwise_vectorized_axis;
+  load1->outputs[0].attr.vectorized_axis = elementwise_vectorized_axis;
 
   auto mul_tmp_value = graph.FindNode("mul_tmp_value");
   graph.ApplySplit(mul_tmp_value, core_num->id, core_element_size->id);
   graph.ApplySplit(mul_tmp_value, UB_loop_num->id, UB_element_size->id);
   mul_tmp_value->attr.sched.loop_axis = UB_loop_num->id;
-  mul_tmp_value->outputs[0].vectorized_axis = elementwise_vectorized_axis;
+  mul_tmp_value->outputs[0].attr.vectorized_axis = elementwise_vectorized_axis;
 
   auto div_tmp_value = graph.FindNode("div_tmp_value");
   graph.ApplySplit(div_tmp_value, core_num->id, core_element_size->id);
   graph.ApplySplit(div_tmp_value, UB_loop_num->id, UB_element_size->id);
   div_tmp_value->attr.sched.loop_axis = UB_loop_num->id;
-  div_tmp_value->outputs[0].vectorized_axis = elementwise_vectorized_axis;
+  div_tmp_value->outputs[0].attr.vectorized_axis = elementwise_vectorized_axis;
 
   auto exp_tmp_value = graph.FindNode("exp_tmp_value");
   graph.ApplySplit(exp_tmp_value, core_num->id, core_element_size->id);
   graph.ApplySplit(exp_tmp_value, UB_loop_num->id, UB_element_size->id);
   exp_tmp_value->attr.sched.loop_axis = UB_loop_num->id;
-  exp_tmp_value->outputs[0].vectorized_axis = elementwise_vectorized_axis;
+  exp_tmp_value->outputs[0].attr.vectorized_axis = elementwise_vectorized_axis;
 
   auto vf_call1 = graph.FindNode("vf_call1");
   graph.ApplySplit(vf_call1, core_num->id, core_element_size->id);
   graph.ApplySplit(vf_call1, UB_loop_num->id, UB_element_size->id);
   vf_call1->attr.sched.loop_axis = UB_loop_num->id;
-  vf_call1->outputs[0].vectorized_axis = elementwise_vectorized_axis;
-  vf_call1->outputs[1].vectorized_axis = elementwise_vectorized_axis;
+  vf_call1->outputs[0].attr.vectorized_axis = elementwise_vectorized_axis;
+  vf_call1->outputs[1].attr.vectorized_axis = elementwise_vectorized_axis;
 
   auto vf_call2 = graph.FindNode("vf_call2");
   graph.ApplySplit(vf_call2, core_num->id, core_element_size->id);
   graph.ApplySplit(vf_call2, UB_loop_num->id, UB_element_size->id);
   vf_call2->attr.sched.loop_axis = UB_loop_num->id;
-  vf_call2->outputs[0].vectorized_axis = elementwise_vectorized_axis;
+  vf_call2->outputs[0].attr.vectorized_axis = elementwise_vectorized_axis;
 
   auto store_vf_call = graph.FindNode("store_vf_call");
   graph.ApplySplit(store_vf_call, core_num->id, core_element_size->id);
   graph.ApplySplit(store_vf_call, UB_loop_num->id, UB_element_size->id);
   store_vf_call->attr.sched.loop_axis = UB_loop_num->id;
-  store_vf_call->outputs[0].vectorized_axis = elementwise_vectorized_axis;
+  store_vf_call->outputs[0].attr.vectorized_axis = elementwise_vectorized_axis;
 }
 
 /********************************************************************

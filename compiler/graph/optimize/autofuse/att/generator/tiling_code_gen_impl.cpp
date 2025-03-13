@@ -16,16 +16,54 @@
 
 #include "tiling_code_gen_impl.h"
 #include <set>
-#include <iostream>
 #include "args_manager.h"
 #include "log.h"
 #include "util/duration.h"
+#include "mmpa/mmpa_api.h"
 #include "base_types_printer.h"
 #include "base/att_const_values.h"
 #include "generator_utils/tilingdata_gen_utils.h"
 #include "tiling_data_gen/tiling_data_generator.h"
 
 namespace att {
+namespace {
+constexpr char log_level_str[] = "ASCEND_GLOBAL_LOG_LEVEL";
+constexpr int32_t kDlogErrorLevel = 3;
+inline const std::string &AddSlogExtend() {
+  const static std::string null_str;
+  const static std::string ge_log_utils = {
+#include "ge_log_utils_src.h"
+  };
+  char env_path[MMPA_MAX_PATH] = {};
+  bool enable_tiling_slog =
+      (mmGetEnv(log_level_str, env_path, MMPA_MAX_PATH) == EN_OK) && (std::atoi(env_path) < kDlogErrorLevel);
+  if (!enable_tiling_slog) {
+    return null_str;
+  }
+  return ge_log_utils;
+}
+
+void GenLogDefine(ge::CodePrinter &print) {
+  const auto &slog_extend = AddSlogExtend();
+  const auto &extend_define = slog_extend.empty() ? "\n" : slog_extend + "\n";
+  std::string append_define = (slog_extend.empty() ? "" : " GELOGD(\"%s: \" fmt, name, ##__VA_ARGS__)");
+  std::string debug_log_define = std::string("#define OP_LOGD(name, fmt, ...)").append(append_define);
+  append_define = (slog_extend.empty() ? "" : " GELOGI(\"%s: \" fmt, name, ##__VA_ARGS__)");
+  std::string info_log_define = std::string("#define OP_LOGI(name, fmt, ...)").append(append_define);
+  append_define = (slog_extend.empty() ? "" : " GELOGW(\"%s: \" fmt, name, ##__VA_ARGS__)");
+  std::string warn_log_define = std::string("#define OP_LOGW(name, fmt, ...)").append(append_define);
+  append_define = (slog_extend.empty() ? "" : " GELOGE(-1, \"%s: \" fmt, name, ##__VA_ARGS__)");
+  std::string err_log_define = std::string("#define OP_LOGE(name, fmt, ...)").append(append_define);
+  append_define = (slog_extend.empty() ? "" : " GEEVENT(##__VA_ARGS__)");
+  std::string event_log_define = std::string("#define OP_EVENT(...)").append(append_define);
+  print.AddLine(extend_define);
+  print.AddLine(debug_log_define);
+  print.AddLine(info_log_define);
+  print.AddLine(warn_log_define);
+  print.AddLine(err_log_define);
+  print.AddLine(event_log_define);
+}
+}
 inline void SetTilingDefinition(const std::set<std::string> &var_names, const std::string &param_name,
     std::set<std::string> &tiling_data_vars,
     std::map<std::string, std::string> &type_name_to_definition) {
@@ -931,11 +969,7 @@ Status TilingCodeGenImpl::GenMacroInclude() {
   if ((!(config_.open_dt && config_.training_phase)) && config_.scenario_type == TilingScenarioType::kAttTools) {
     tiling_func_.AddLine("#include \"op_log.h\"");
   } else {
-    tiling_func_.AddLine("#define OP_LOGD(...)");
-    tiling_func_.AddLine("#define OP_LOGW(...)");
-    tiling_func_.AddLine("#define OP_LOGE(...)");
-    tiling_func_.AddLine("#define OP_LOGI(...)");
-    tiling_func_.AddLine("#define OP_EVENT(...)");
+    GenLogDefine(tiling_func_);
   }
   if(config_.open_dt && !config_.training_phase) {
     tiling_func_.AddLine("#include \"" + op_name_ + "_decision_tree.h\"");
@@ -1279,7 +1313,7 @@ Status TilingCodeGenImpl::GenGetTilingbyCaseId() {
   }
   tiling_func_.AddLine("    if (ret) {");
   tiling_func_.AddLine("      OP_LOGI(OP_NAME, \"[PROF]Among the templates, tiling case %u is the best choice.\""
-                ", tiling_data.get_tiling_key());");
+      ", tiling_data.get_tiling_key());");
   tiling_func_.AddLine("    }");
   tiling_func_.AddLine("    free(memory);");
   tiling_func_.AddLine("  } else {");

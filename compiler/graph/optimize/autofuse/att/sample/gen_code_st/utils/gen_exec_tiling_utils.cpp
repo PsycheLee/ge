@@ -21,6 +21,7 @@
 #include "graph/graph.h"
 #include "graph/utils/type_utils.h"
 #include "graph/ascend_ir/ascend_ir_core/ascend_ir.h"
+#include "base/base_types.h"
 #include "checker.h"
 namespace att {
 namespace {
@@ -226,8 +227,8 @@ void GenSetTilingAxisFunc(const std::map<uint32_t, std::map<std::string, std::ve
 std::map<int64_t, std::string> GetIdsToVarNames(const ge::AscGraph &graph) {
   std::map<int64_t, std::string> id_to_var_name;
   for (const auto &var : graph.GetAllAxis()) {
-    if ((var->type == ge::Axis::AXIS_TYPE_ORIGINAL)) {
-      id_to_var_name[var->id] = var->size->GetName();
+    if ((var->type == ge::Axis::kAxisTypeOriginal)) {
+      id_to_var_name[var->id] = att::GetSymbolName(var->size);
     }
   }
   return id_to_var_name;
@@ -240,7 +241,7 @@ std::map<uint32_t, std::map<std::string, std::vector<std::string>>> GetKeysToOri
     const auto tiling_key = graph.GetTilingKey();
     const std::map<int64_t, std::string> id_to_var_name = GetIdsToVarNames(graph);
     for (auto &axis_info : graph.GetAllAxis()) {
-      if (axis_info->type == static_cast<int32_t>(ge::Axis::AXIS_TYPE_ORIGINAL)) {
+      if (axis_info->type == static_cast<int32_t>(ge::Axis::kAxisTypeOriginal)) {
         const auto &iter = id_to_var_name.find(axis_info->id);
         if (iter != id_to_var_name.cend()) {
           keys_to_axes_names[tiling_key][graph.GetName()].emplace_back(iter->second);
@@ -257,8 +258,8 @@ bool NeedHbm(const ge::AscGraph &graph) {
       auto output_size = node->GetOpDescBarePtr()->GetOutputsSize();
       auto *n = static_cast<ge::AscNode *>(&(*node));
       for (size_t i = 0UL; i < output_size; i++) {
-        if (n->outputs[i].mem.alloc_type == ge::AllocType::ALLOC_TYPE_BUFFER ||
-            n->outputs[i].mem.alloc_type == ge::AllocType::ALLOC_TYPE_QUEUE) {
+        if (n->outputs[i].attr.mem.alloc_type == ge::AllocType::kAllocTypeBuffer ||
+            n->outputs[i].attr.mem.alloc_type == ge::AllocType::kAllocTypeQueue) {
           return true;
         }
       }
@@ -266,18 +267,19 @@ bool NeedHbm(const ge::AscGraph &graph) {
   }
   for (const auto &node : graph.GetInputNodes()) {
     const auto &output_tensor = node->outputs[0U];
-    ge::GeAttrValue attr_value;
-    int64_t index_value = -1;
-    (void)node->GetOpDesc()->GetAttr("index", attr_value);
-    attr_value.GetValue<int64_t>(index_value);
+    auto ir_attr = node->attr.ir_attr.get();
+    int64_t index_value = kInvalidIndex;
+    if (ir_attr->GetAttrValue("index", index_value) != ge::GRAPH_SUCCESS) {
+      ATTLOGW("GetAttrValue index expr failed, node[%s] index_value[%ld]", node->GetName().c_str(), index_value);
+    }
     if (static_cast<int32_t>(index_value) == kInvalidIndex) {
       continue;
     }
     auto output_size = node->GetOpDescBarePtr()->GetOutputsSize();
     auto *n = static_cast<ge::AscNode *>(&(*node));
     for (size_t i = 0UL; i < output_size; i++) {
-      if (n->outputs[i].mem.alloc_type == ge::AllocType::ALLOC_TYPE_BUFFER ||
-          n->outputs[i].mem.alloc_type == ge::AllocType::ALLOC_TYPE_QUEUE) {
+      if (n->outputs[i].attr.mem.alloc_type == ge::AllocType::kAllocTypeBuffer ||
+          n->outputs[i].attr.mem.alloc_type == ge::AllocType::kAllocTypeQueue) {
         return true;
       }
     }
@@ -295,7 +297,7 @@ Status GenExecTilingUtils::GenInputJson(std::vector<ge::AscGraph> &graphs,
     input_shape.tiling_key = graph.GetTilingKey();
     const std::map<int64_t, std::string> id_to_var_name = GetIdsToVarNames(graph);
     for (auto &axis_info : graph.GetAllAxis()) {
-      if (axis_info->type == static_cast<int32_t>(ge::Axis::AXIS_TYPE_ORIGINAL)) {
+      if (axis_info->type == static_cast<int32_t>(ge::Axis::kAxisTypeOriginal)) {
         const auto &iter = id_to_var_name.find(axis_info->id);
         if (iter != id_to_var_name.cend()) {
           input_shape.axes.emplace_back(iter->second, kAxisDefaultSize);
@@ -332,17 +334,17 @@ std::map<int32_t, std::pair<ge::DataType, ge::Format>> GetInputs(const ge::AscGr
   std::map<int32_t, std::pair<ge::DataType, ge::Format>> input_dtype_and_format;
   for (const auto &node : graph.GetInputNodes()) {
     const auto &output_tensor = node->outputs[0U];
-    auto data_attr_group = node->GetOpDesc()->GetOrCreateAttrsGroup<ge::AscDataNodeAttr>();
-    if (data_attr_group == nullptr) {
-      ATTLOGE(FAILED, "Get data_attr_group for node %s failed.", node->GetNamePtr());
-      return {};
+    auto ir_attr = node->attr.ir_attr.get();
+    int64_t index_value = kInvalidIndex;
+    if (ir_attr->GetAttrValue("index", index_value) != ge::GRAPH_SUCCESS) {
+      ATTLOGW("GetAttrValue index expr failed, node[%s] index_value[%ld]", node->GetName().c_str(), index_value);
     }
-    int64_t index_value = data_attr_group->index;
     if (static_cast<int32_t>(index_value) == kInvalidIndex) {
       continue;
     }
     ATTLOGD("Got data node[%s] index_value[%ld]", node->GetName().c_str(), index_value);
-    input_dtype_and_format[input_num] = {output_tensor.dtype, output_tensor.format};
+    // fake type
+    input_dtype_and_format[input_num] = {ge::DT_FLOAT16, ge::FORMAT_ND};
     input_num++;
   }
   return input_dtype_and_format;
@@ -358,7 +360,7 @@ int32_t GetOutputsNum(const ge::AscGraph &graph) {
   return output_num;
 }
 
-std::string GetPrivateAttrs(const int32_t id, const std::map<uint32_t, ge::OptionalPtr> &option_map) {
+std::string GetPrivateAttrs(const int32_t id) {
   std::string private_attr("      .AddPrivateAtt({\"");
   static std::map<std::string, std::string> data_type_to_any_value_type = {
       {"int8_t" , "int64_t" },
@@ -371,13 +373,6 @@ std::string GetPrivateAttrs(const int32_t id, const std::map<uint32_t, ge::Optio
   std::string val("0");
   std::string data_type("int64_t");
   std::string attr_name("test" + std::to_string(id));
-  const auto iter = option_map.find(id);
-  if (iter != option_map.cend()) {
-    const auto iter2 = data_type_to_any_value_type.find(iter->second->data_type);
-    data_type = (iter2 == data_type_to_any_value_type.cend()) ? iter->second->data_type : iter2->second;
-    attr_name = iter->second->name;
-    val = iter->second->min_value;
-  }
   private_attr.append(attr_name)
       .append("\"")
       .append(", ge::AnyValue::CreateFrom<")
@@ -413,13 +408,8 @@ void GenMainWithCtx(const ge::AscGraph &graph, CodePrinter &code_printer) {
   code_printer.AddLine("      .SetCompileInfo(2)");
   code_printer.AddLine("      .SetPlatformInfo()");
   uint32_t max_id = 0U;
-  std::map<uint32_t, ge::OptionalPtr> option_map;
-  for (const auto &option_info : graph.GetAllOptional()) {
-    max_id = ((option_info->idx + 1) > max_id) ? (option_info->idx + 1) : max_id;
-    option_map.emplace(option_info->idx, option_info);
-  }
   for (uint32_t id = 0U; id < max_id; id++) {
-    code_printer.AddLine(GetPrivateAttrs(id, option_map));
+    code_printer.AddLine(GetPrivateAttrs(id));
   }
   code_printer.AddLine("      .Build();");
   code_printer.AddLine("  auto *ctx = reinterpret_cast<gert::TilingContext *>(holder.context_);");

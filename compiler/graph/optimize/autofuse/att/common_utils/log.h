@@ -53,33 +53,6 @@ static inline uint64_t GetTid(void) {
   return tid;
 }
 
-#if defined(RUN_TEST)
-#define ATTLOGD(fmt, ...)                                                                         \
-  do {                                                                                            \
-    printf("[DEBUG][%s:%d]%ld " fmt "\n", __FILE__, __LINE__, (long int)GetTid(), ##__VA_ARGS__); \
-  } while (false)
-
-#define ATTLOGI(fmt, ...)                                                                        \
-  do {                                                                                           \
-    printf("[INFO][%s:%d]%ld " fmt "\n", __FILE__, __LINE__, (long int)GetTid(), ##__VA_ARGS__); \
-  } while (false)
-
-#define ATTLOGW(fmt, ...)                                                                           \
-  do {                                                                                              \
-    printf("[WARNING][%s:%d]%ld " fmt "\n", __FILE__, __LINE__, (long int)GetTid(), ##__VA_ARGS__); \
-  } while (false)
-
-#define ATTLOGE(ERROR_CODE, fmt, ...)                                                                               \
-  do {                                                                                                              \
-    printf("[ERROR][%s:%d]%ld ErrorNo:%ld " fmt "\n", __FILE__, __LINE__, (long int)GetTid(), (long int)ERROR_CODE, \
-           ##__VA_ARGS__);                                                                                          \
-  } while (false)
-
-#define ATTEVENT(fmt, ...)                                                                        \
-  do {                                                                                            \
-    printf("[EVENT][%s:%d]%ld " fmt "\n", __FILE__, __LINE__, (long int)GetTid(), ##__VA_ARGS__); \
-  } while (false)
-#else
 #define ATTLOGD(fmt, ...)                                                                                          \
   do {                                                                                                             \
     DlogRecord(ATT_MODULE_NAME, DLOG_DEBUG, "[DEBUG][%s:%d]%ld " fmt "\n", __FILE__, __LINE__, (long int)GetTid(), \
@@ -110,7 +83,6 @@ static inline uint64_t GetTid(void) {
                (long int)GetTid(), (uint32_t)ERROR_CODE, ATT_GET_ERRORNO_STR, ATT_GET_ERROR_LOG_HEADER,         \
                ##__VA_ARGS__);                                                                                  \
   } while (false)
-#endif
 
 #define ATTLOGE_NO_RETURN(fmt, ...)                                                                           \
   do {                                                                                                        \
