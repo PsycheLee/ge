@@ -31,4 +31,5 @@ target_link_libraries(autofuse_st
         metadef_headers
         symbolic_expr
         GTest::Main
+        json
         )

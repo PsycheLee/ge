@@ -43,6 +43,7 @@ target_link_libraries(bautofusion PUBLIC
         error_manager
         ascend_protobuf
         c_sec
+        json
         symbolic_expr
         optimize
 )

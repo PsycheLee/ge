@@ -39,4 +39,5 @@ target_link_libraries(autofuse_ut
         graph
         metadef_headers
         GTest::gtest
+        json
 )

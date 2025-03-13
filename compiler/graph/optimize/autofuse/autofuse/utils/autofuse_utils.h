@@ -71,10 +71,13 @@ class AutofuseUtils {
     return OpTypeUtils::IsAutofuseNode(op_desc);
   }
 
-  static Status SerilizeAscBackend(const NodePtr &node, std::string &output);
+  static Status SerilizeAscBackend(Node *node_ptr, std::string &output);
 
 private:
   static NodePtr ConvertAscBackendNodeToAscGraphNode(const ComputeGraphPtr compute_graph, const NodePtr &node);
+
+  static Status SerializeAndPackComputeGraph(const ComputeGraphPtr &compute_graph, const NodePtr &node,
+    std::string &output);
 };
 }  // namespace ge
 

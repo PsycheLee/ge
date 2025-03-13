@@ -12,6 +12,7 @@
 #include <queue>
 #include <numeric>
 #include <google/protobuf/text_format.h>
+#include "nlohmann/json.hpp"
 #include "autofuse_attrs.h"
 #include "utils/graph_utils.h"
 #include "common/ge_common/ge_types.h"
@@ -19,8 +20,15 @@
 #include "can_fuse/backend/backend_utils.h"
 #include "graph/detail/model_serialize_imp.h"
 #include "attribute_group/attr_group_symbolic_desc.h"
+#include "attribute_group/attr_group_shape_env.h"
 
 namespace ge {
+namespace {
+const std::string kComputeGraph = "compute_graph";
+const std::string kOutputSymbolShape = "output_symbol_shape";
+const std::string kSymbolSourceInfo = "symbol_source_info";
+} // namespace
+
 int64_t AutofuseUtils::GenUniqueNumber() {
   static int64_t number = 0;
   return number++;
@@ -52,8 +60,10 @@ NodePtr AutofuseUtils::ConvertAscBackendNodeToAscGraphNode(const ComputeGraphPtr
   return new_node;
 }
 
-Status AutofuseUtils::SerilizeAscBackend(const NodePtr &node, std::string &output) {
-  proto::GraphDef graph_proto;
+Status AutofuseUtils::SerilizeAscBackend(ge::Node *node_ptr, std::string &output) {
+  std::function<void(ge::Node*)> deleter = [](ge::Node*) {
+  };
+  NodePtr node(node_ptr, deleter);
   ComputeGraphPtr compute_graph;
   // 给ascbackend node创建子图
   compute_graph =
@@ -98,10 +108,48 @@ Status AutofuseUtils::SerilizeAscBackend(const NodePtr &node, std::string &outpu
   }
   ge::GraphUtils::DumpGEGraphToOnnx(*compute_graph, compute_graph->GetName() + "_serialize");
   compute_graph->Dump();
+  // 序列化并打包compute graph, output symbol shape and symbol source info
+  GE_ASSERT_SUCCESS(SerializeAndPackComputeGraph(compute_graph, node, output));
+  return SUCCESS;
+}
+
+Status AutofuseUtils::SerializeAndPackComputeGraph(const ComputeGraphPtr &compute_graph,
+  const NodePtr &node, std::string &output) {
   // 序列化compute graph
+  proto::GraphDef graph_proto;
   const ModelSerializeImp serialize_imp;
   GE_ASSERT_TRUE(serialize_imp.SerializeGraph(compute_graph, &graph_proto, false));
-  GE_ASSERT_TRUE(google::protobuf::TextFormat::PrintToString(graph_proto, &output), "SerializeToReadable failed.");
+  std::string compute_graph_str;
+  GE_ASSERT_TRUE(google::protobuf::TextFormat::PrintToString(graph_proto, &compute_graph_str),
+                 "SerializeToReadable failed.");
+
+  nlohmann::json output_attr_array = nlohmann::json::array();
+  const auto node_op_desc = node->GetOpDescBarePtr();
+  GE_ASSERT_NOTNULL(node_op_desc);
+  for (const auto &output_desc : node_op_desc->GetAllOutputsDescPtr()) {
+    const auto node_attr = output_desc->GetAttrsGroup<ge::SymbolicDescAttr>();
+    GE_ASSERT_NOTNULL(node_attr);
+    ge::proto::AttrGroupDef attr_proto;
+    GE_ASSERT_GRAPH_SUCCESS(node_attr->Serialize(attr_proto));
+    std::string attr_str;
+    GE_ASSERT_TRUE(attr_proto.SerializeToString(&attr_str));
+    output_attr_array.push_back(attr_str);
+  }
+
+  nlohmann::json symbol_info;
+  const auto shape_env_attr = node->GetOwnerComputeGraph()->GetAttrsGroup<ShapeEnvAttr>();
+  GE_ASSERT_NOTNULL(shape_env_attr);
+  for (const auto &sym_2_src : shape_env_attr->symbol_to_source) {
+    std::string sym_str(sym_2_src.first.Serialize().get());
+    symbol_info[sym_str.c_str()] = sym_2_src.second.GetSourceStr();
+    GELOGD("Serial symbol_to_source, symbol: %s, source: %s", sym_str.c_str(), sym_2_src.second.GetSourceStr());
+  }
+
+  nlohmann::json json_obj;
+  json_obj[kComputeGraph] = compute_graph_str;
+  json_obj[kOutputSymbolShape] = output_attr_array.dump();
+  json_obj[kSymbolSourceInfo] = symbol_info.dump();
+  output = json_obj.dump();
   return SUCCESS;
 }
 }  // namespace ge
