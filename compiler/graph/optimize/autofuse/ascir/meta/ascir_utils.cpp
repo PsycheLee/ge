@@ -46,8 +46,8 @@ void GetDumpGraphPrefix(std::stringstream &stream_file_name) {
       stream_file_name << (ascend_work_path + "/");
     }
   }
-  stream_file_name << "ascgen_dump/";
-  stream_file_name << mmGetPid() << "_" << ge::GetContext().DeviceId() << "/";
+  stream_file_name << "ascgen_dump_pid_";
+  stream_file_name << mmGetPid() << "/";
 }
 
 static std::string ComputeTypeToStr(ge::ComputeType compute_type) {
