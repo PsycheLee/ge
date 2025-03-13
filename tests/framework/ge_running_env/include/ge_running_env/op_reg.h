@@ -28,6 +28,65 @@ REG_OP(Data)
     .ATTR(index, Int, 0)
     .OP_END_FACTORY_REG(Data)
 
+REG_OP(AddN)
+    .DYNAMIC_INPUT(x, TensorType({NumberType(), DT_VARIANT}))
+    .OUTPUT(y, TensorType({NumberType(), DT_VARIANT}))
+    .REQUIRED_ATTR(N, Int)
+    .OP_END_FACTORY_REG(AddN)
+
+REG_OP(Constant)
+    .OUTPUT(y, TensorType({DT_FLOAT, DT_FLOAT16, DT_INT8, DT_INT16, DT_UINT16,
+        DT_UINT8, DT_INT32, DT_INT64, DT_UINT32, DT_UINT64, DT_BOOL, DT_DOUBLE}))
+    .ATTR(value, Tensor, Tensor())
+    .OP_END_FACTORY_REG(Constant)
+
+REG_OP(ReduceMax)
+    .INPUT(x, TensorType::NumberType())
+    .INPUT(axes, TensorType::IndexNumberType())
+    .OUTPUT(y, TensorType::NumberType())
+    .ATTR(keep_dims, Bool, false)
+    .OP_END_FACTORY_REG(ReduceMax);
+
+REG_OP(Abs)
+    .INPUT(x, TensorType::ALL())
+    .OUTPUT(y, TensorType::ALL())
+    .OP_END_FACTORY_REG(Abs);
+
+REG_OP(Relu)
+    .INPUT(x, TensorType::ALL())
+    .OUTPUT(y, TensorType::ALL())
+    .OP_END_FACTORY_REG(Relu);
+
+REG_OP(Exp)
+    .INPUT(x, TensorType::ALL())
+    .OUTPUT(y, TensorType::ALL())
+    .OP_END_FACTORY_REG(Exp);
+
+REG_OP(Pow)
+    .INPUT(x1, "T1")
+    .INPUT(x2, "T2")
+    .OUTPUT(y, "T3")
+    .DATATYPE(T1, TensorType({DT_BF16, DT_FLOAT16, DT_FLOAT, DT_INT32, DT_INT64, DT_INT8, DT_INT16,
+                              DT_UINT8, DT_DOUBLE, DT_COMPLEX64, DT_COMPLEX128}))
+    .DATATYPE(T2, TensorType({DT_BF16, DT_FLOAT16, DT_FLOAT, DT_INT32, DT_INT64, DT_INT8, DT_INT16,
+                              DT_UINT8, DT_DOUBLE, DT_COMPLEX64, DT_COMPLEX128}))
+    .DATATYPE(T3, Promote({"T1", "T2"}))
+    .OP_END_FACTORY_REG(Pow)
+
+REG_OP(Neg)
+    .INPUT(x, TensorType({DT_BF16, DT_FLOAT16, DT_FLOAT, DT_DOUBLE, DT_INT8, DT_INT32, DT_INT64, DT_COMPLEX64,
+                          DT_COMPLEX128}))
+    .OUTPUT(y, TensorType({DT_BF16, DT_FLOAT16, DT_FLOAT, DT_DOUBLE, DT_INT8, DT_INT32, DT_INT64, DT_COMPLEX64,
+                           DT_COMPLEX128}))
+    .OP_END_FACTORY_REG(Neg);
+
+REG_OP(Variable)
+    .INPUT(x, TensorType::ALL())
+    .OUTPUT(y, TensorType::ALL())
+    .ATTR(index, Int, 0)
+    .ATTR(value, Tensor, Tensor())
+    .OP_END_FACTORY_REG(Variable);
+
 REG_OP(Const)
     .OUTPUT(y, TensorType({DT_FLOAT, DT_FLOAT16, DT_INT8, DT_INT16, DT_UINT16, \
         DT_UINT8, DT_INT32, DT_INT64, DT_UINT32, DT_UINT64, DT_BOOL, DT_DOUBLE}))
@@ -144,6 +203,28 @@ REG_OP(Cast)
     .REQUIRED_ATTR(dst_type, Int)
     .OP_END_FACTORY_REG(Cast)
 
+REG_OP(BiasAdd)
+    .INPUT(x, TensorType::NumberType())
+    .INPUT(bias, TensorType::NumberType())
+    .OUTPUT(y, TensorType::NumberType())
+    .ATTR(data_format, String, "NHWC")
+    .OP_END_FACTORY_REG(BiasAdd)
+
+REG_OP(StridedSliceD)
+    .INPUT(x, TensorType({DT_FLOAT, DT_FLOAT16, DT_INT32, DT_INT64, DT_UINT8, DT_INT8,
+                          DT_BOOL, DT_BF16, DT_COMPLEX32, DT_COMPLEX64}))
+    .OUTPUT(y, TensorType({DT_FLOAT, DT_FLOAT16, DT_INT32, DT_INT64, DT_UINT8, DT_INT8,
+                          DT_BOOL, DT_BF16, DT_COMPLEX32, DT_COMPLEX64}))
+    .REQUIRED_ATTR(begin, ListInt)
+    .REQUIRED_ATTR(end, ListInt)
+    .REQUIRED_ATTR(strides, ListInt)
+    .ATTR(begin_mask, Int, 0)
+    .ATTR(end_mask, Int, 0)
+    .ATTR(ellipsis_mask, Int, 0)
+    .ATTR(new_axis_mask, Int, 0)
+    .ATTR(shrink_axis_mask, Int, 0)
+    .OP_END_FACTORY_REG(StridedSliceD)
+
 REG_OP(ClipByValue)
     .INPUT(x, TensorType::NumberType())
     .INPUT(clip_value_min, TensorType::NumberType())
@@ -209,15 +290,6 @@ REG_OP(RealDiv)
                            DT_UINT16, DT_INT16, DT_INT32, DT_INT64,
                            DT_COMPLEX64, DT_COMPLEX128}))
     .OP_END_FACTORY_REG(RealDiv)
-
-REG_OP(Relu)
-    .INPUT(x, TensorType({DT_FLOAT, DT_FLOAT16, DT_DOUBLE,
-                          DT_INT8, DT_INT32, DT_INT16, DT_INT64,
-                          DT_UINT8, DT_UINT16, DT_QINT8}))
-    .OUTPUT(y, TensorType({DT_FLOAT, DT_FLOAT16, DT_DOUBLE,
-                           DT_INT8, DT_INT32, DT_INT16, DT_INT64,
-                           DT_UINT8, DT_UINT16, DT_QINT8}))
-    .OP_END_FACTORY_REG(Relu)
 
 REG_OP(Reshape)
     .INPUT(x, TensorType({DT_FLOAT, DT_FLOAT16, DT_INT8, DT_INT16, DT_UINT16, DT_UINT8, DT_INT32,

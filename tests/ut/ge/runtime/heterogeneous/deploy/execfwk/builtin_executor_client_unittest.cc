@@ -173,9 +173,10 @@ TEST_F(BuiltinExecutorClientTest, BindHostSuccess) {
 }
 
 TEST_F(BuiltinExecutorClientTest, TestInitializeFailed) {
-  SubprocessManager::GetInstance().executable_paths_.clear();
+  auto executable_paths = std::move(SubprocessManager::GetInstance().executable_paths_);
   BuiltinExecutorClient client(0);
   EXPECT_EQ(client.Initialize(), FAILED);
+  SubprocessManager::GetInstance().executable_paths_ = std::move(executable_paths);
 }
 
 TEST_F(BuiltinExecutorClientTest, TestExecutorProcStatusChange) {

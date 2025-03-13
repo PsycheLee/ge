@@ -18,6 +18,7 @@
 #include "common/string_utils.h"
 #include "common/util/json_util.h"
 #include "tensor_engine/fusion_types.h"
+#include "graph/utils/op_type_utils.h"
 
 namespace fe {
 namespace {
@@ -311,12 +312,16 @@ Status TbeJsonFileParseImpl::PackageTvmBinFile(vector<char> &buffer) const {
   bin_file_path.append("/");
   bin_file_path.append(binfile_name);
   bin_file_path.append(binfile_suffix);
-
-  bool ret = ReadBytesFromBinaryFile(bin_file_path, buffer);
-  if (ret != SUCCESS) {
-    FE_LOGE("Read bin file failed, file path is %s.", bin_file_path.c_str());
-    return PARAM_INVALID;
+  if (binfile_suffix != ".so") {
+    bool ret = ReadBytesFromBinaryFile(bin_file_path, buffer);
+    if (ret != SUCCESS) {
+      FE_LOGE("Read bin file failed, file path is %s.", bin_file_path.c_str());
+      return PARAM_INVALID;
+    }
+  } else {
+    FE_LOGW("Auto fused node %s, dont set bin file", bin_file_path.c_str());
   }
+
   return SUCCESS;
 }
 

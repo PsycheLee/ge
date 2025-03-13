@@ -33,6 +33,7 @@
 #include "trace_handle_manager/trace_msg/compile_process_trace_msg.h"
 #include "trace_handle_manager/trace_msg/long_time_trace_msg.h"
 #include "register/graph_optimizer/fusion_common/unknown_shape_utils.h"
+#include "graph/utils/op_type_utils.h"
 
 namespace fe {
 namespace {
@@ -357,12 +358,10 @@ TbeOpInfoPtr TbeOpStoreAdapter::PreCompSetTbeOpInfo(PreCompileNodePara &comp_par
   }
 
   string opFuncName = op_desc->GetType();
-
   TbeOpInfoPtr tbe_op_info_ptr;
   string engine_name = op_desc->GetOpEngineName();
   FE_MAKE_SHARED(tbe_op_info_ptr = std::make_shared<te::TbeOpInfo>(op_name, comp_para.op_dsl_file_path, opFuncName,
-                                                                   GetCoreType(engine_name)),
-                 return nullptr);
+                                                                   GetCoreType(engine_name)), return nullptr);
   tbe_op_info_ptr->SetRealName(op_desc->GetName());
 
   bool is_dynamic_impl = IsOpDynamicImpl(op_desc);
@@ -372,6 +371,11 @@ TbeOpInfoPtr TbeOpStoreAdapter::PreCompSetTbeOpInfo(PreCompileNodePara &comp_par
     if (tbe_single_op_info_assembler_ptr_->AssembleSingleTbeInfo(comp_para.node, *tbe_op_info_ptr, engine_name) !=
         SUCCESS) {
       REPORT_FE_ERROR("[SubGraphOpt][Compile][PreCompSetInfo] AssembleTbeInfo failed.");
+      return nullptr;
+    }
+  } else if (ge::OpTypeUtils::IsAutofuseNode(op_desc)) {
+    if (tbe_info_assembler_ptr_->AssembleAutoFuseTbeInfo(comp_para.node, *tbe_op_info_ptr) != SUCCESS) {
+      REPORT_FE_ERROR("[SubGraphOpt][Compile][PreCompSetInfo] AssembleAutoFuseTbeInfo failed.");
       return nullptr;
     }
   } else {
@@ -398,7 +402,6 @@ TbeOpInfoPtr TbeOpStoreAdapter::PreCompSetTbeOpInfo(PreCompileNodePara &comp_par
 
   // set custom flag to node
   SetOpDescCustomOp(comp_para.node->GetOpDesc());
-
   tbe_op_info_ptr->SetNode(comp_para.node->shared_from_this());
 
   return tbe_op_info_ptr;

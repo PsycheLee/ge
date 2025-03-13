@@ -11,6 +11,7 @@
 #include "graph/debug/ge_attr_define.h"
 #include "ops_store/ops_kernel_manager.h"
 #include "common/fe_thread_pool.h"
+#include "graph/utils/op_type_utils.h"
 
 namespace fe {
 const std::string LX_CORE_TYPE_WITH_DYNAMIC_UPPER = "DYNAMIC";
@@ -193,6 +194,10 @@ Status OpImplTypeJudge::GetLXCoreType(ge::NodePtr &node_ptr) {
   bool res = IsTbeOp(node_ptr);
   if (!res) {
     FE_LOGD("Op[name=%s,type=%s] is not tbe op.", op_name.c_str(), op_type.c_str());
+    return SUCCESS;
+  }
+  if (ge::OpTypeUtils::IsAutofuseNode(node_ptr->GetOpDesc())) {
+    FE_LOGD("Check auto fuse node %s success.", op_name.c_str());
     return SUCCESS;
   }
   OpKernelInfoPtr op_kernel_info_ptr;

@@ -680,6 +680,44 @@ Status TbeInfoAssembler::FeedInputsToTbeOpInfo(const ge::Node *node, IndexNameMa
   return SUCCESS;
 }
 
+Status TbeInfoAssembler::FeedAutoFuseInoutputsToTbeOpInfo(const ge::Node *node, const bool is_input,
+                                                      te::TbeOpInfo &tbe_op_info) const {
+  FE_LOGD("Feed autofuse input %u info.", is_input);
+  auto op = node->GetOpDesc();
+  auto all_inout_desc = (is_input ? op->GetAllInputsDescPtr() : op->GetAllOutputsDescPtr());
+  for (const auto &inoutput : all_inout_desc) {
+    te::TbeOpTensor inoutput_tensor(inoutput->GetName(), inoutput->GetShape().GetDims(), "", "");
+
+    ge::DataType dtype = inoutput->GetDataType();
+    auto format = inoutput->GetFormat();
+    auto primary_format = static_cast<ge::Format>(ge::GetPrimaryFormat(format));
+    auto sub_format = static_cast<ge::Format>(ge::GetSubFormat(format));
+
+    std::string dtype_str = "";
+    FE_CHECK(TransDtypeToString(dtype, dtype_str) != SUCCESS,
+             FE_LOGW("Current data type[%u] of op (name [%s], type [%s]) is not found.", dtype,
+              op->GetName().c_str(), op->GetType().c_str()), return FAILED);
+    FE_LOGD("AssembleAutoFuseTbeInfo Op[name=%s,type=%s]:  format is [%s], dtype is [%s], shape is [%s].",
+            op->GetName().c_str(), op->GetType().c_str(), ge::TypeUtils::FormatToSerialString(format).c_str(),
+            dtype_str.c_str(), GetShapeDims(inoutput->GetShape().GetDims()).c_str());
+    string primary_format_str = ge::TypeUtils::FormatToSerialString(primary_format);
+    inoutput_tensor.SetType(dtype_str);
+    inoutput_tensor.SetFormat(primary_format_str);
+    inoutput_tensor.SetSubFormat(sub_format);
+
+    te::TbeOpParam tbe_op_param;
+    tbe_op_param.SetType(te::TensorType::TT_REQ);
+    tbe_op_param.SetTensor(inoutput_tensor);
+
+    if (is_input) {
+      tbe_op_info.AddInput(tbe_op_param);
+    } else {
+      tbe_op_info.AddOutput(tbe_op_param);
+    }
+  }
+  return SUCCESS;
+}
+
 Status TbeInfoAssembler::FindAndCheckEndNodeForConstValue(const ge::Node *node, const uint32_t &tensor_index,
                                                           InputOrOutputInfoPtr tensor_info_ptr,
                                                           ge::NodePtr &other_end_node, bool &is_const_node) const {
@@ -1423,6 +1461,10 @@ void TbeInfoAssembler::SetTbeInfoVectorCore(const ge::OpDescPtr op_desc_ptr,
 void TbeInfoAssembler::SetExtraParams(const ge::OpDesc &op_desc, te::TbeOpInfo &op_info) const {
   std::string extra_params;
   (void)ge::AttrUtils::GetStr(op_desc, kAttrExtraParams, extra_params);
+  auto param_builder = op_desc.GetExtAttr<std::function<std::string()>>("_extra_param_builder");
+  if (extra_params.empty() && param_builder != nullptr) {
+    extra_params = (*param_builder)();
+  }
   if (!extra_params.empty()) {
     FE_LOGD("Node[%s] has extra_params[%s].", op_desc.GetName().c_str(), extra_params.c_str());
   }
@@ -1925,6 +1967,51 @@ Status TbeInfoAssembler::AssembleTbeInfo(ge::Node *node, const OpKernelInfoPtr &
   }
   SetInplaceAttr(op, input_map, output_map);
   SetOutputInplaceAttr(op, op_kernel_info_ptr);
+  return SUCCESS;
+}
+
+Status TbeInfoAssembler::AssembleAutoFuseTbeInfo(ge::Node *node, te::TbeOpInfo &tbe_op_info) {
+  // set op_info
+  tbe_op_info.SetOpFileName("asc_codegen_compile");
+  tbe_op_info.SetOpFuncName("asc_codegen_compile");
+  auto op = node->GetOpDesc();
+  if (fe::Configuration::Instance(AI_CORE_NAME).IsConfigDebugListOp(op) &&
+      !ge::AttrUtils::HasAttr(op, kOpDebugCompile)) {
+      FE_LOGD("op[%s, %s] set op_debug_compile in assember tbeinfo",
+              op->GetName().c_str(), op->GetType().c_str());
+      ge::AttrUtils::SetBool(op, kOpDebugCompile, true);
+  }
+
+  // input info
+  if (FeedAutoFuseInoutputsToTbeOpInfo(node, true, tbe_op_info) != SUCCESS) {
+    REPORT_FE_ERROR("[SubGraphOpt][PreCompileOp][AssembleAutofuseInput][Op %s, type %s]: failed to feedInputs.",
+                    op->GetName().c_str(), op->GetType().c_str());
+    return FAILED;
+  }
+  // output info
+  if (FeedAutoFuseInoutputsToTbeOpInfo(node, false, tbe_op_info) != SUCCESS) {
+    REPORT_FE_ERROR("[SubGraphOpt][PreCompileOp][AssembleAutofuseInput][Op %s, type %s]: failed to feedInputs.",
+                    op->GetName().c_str(), op->GetType().c_str());
+    return FAILED;
+  }
+
+  if (FeedFlagInt64ToTbeOpInfo(node, tbe_op_info) != SUCCESS) {
+    REPORT_FE_ERROR(
+        "[SubGraphOpt][PreCompileOp][AssembleInput] Node[%s, %s] AssembleTbeInfo FeedFlagInt64 failed.",
+        op->GetName().c_str(), op->GetType().c_str());
+    return FAILED;
+  }
+
+  // feed all IsUnknownShape to TbeOpInfo
+  if (FeedIsUnknownShapeToTbeOpInfo(*(op.get()), tbe_op_info) != SUCCESS) {
+    REPORT_FE_ERROR("[SubGraphOpt][PreCompileOp][AssembleInput] Node[%s, %s]: failed to feedIsUnknown.",
+        op->GetName().c_str(), op->GetType().c_str());
+    return FAILED;
+  }
+
+  SetExtraParams(*op, tbe_op_info);
+  SetSingleOpScene(node, tbe_op_info);
+  SetOpImplSwitch(op, tbe_op_info);
   return SUCCESS;
 }
 

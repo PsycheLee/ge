@@ -14,6 +14,8 @@
 #include "adaption_complete_node_attrs.h"
 #include "adaption_fallback_load.h"
 #include "adaption_improve_precision.h"
+#include "serialize_asc_backend.h"
+
 namespace ge {
 Status AscBackendSchedulerAdapter::Do(const ComputeGraphPtr &graph) const {
   // 由于后端schedule的限制，需要把ascgraph的有补轴的load回退成broadcast+transpose;先反推后补轴
@@ -27,6 +29,9 @@ Status AscBackendSchedulerAdapter::Do(const ComputeGraphPtr &graph) const {
 
   // 给ascGraph的节点按照topo id排序
   GE_ASSERT_SUCCESS(asc_adapt::TopologicalSortingForCodegen(graph));
+
+  // 给ascGraph的节点序列化
+  GE_ASSERT_SUCCESS(asc_adapt::SerilizeAscBackendNode(graph));
 
   return SUCCESS;
 }

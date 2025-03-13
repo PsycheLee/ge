@@ -65,6 +65,7 @@ class SubprocessManager {
                            std::vector<std::string> &out_args);
   static Status GetBinDir(std::string &bin_dir);
   static Status GetFlowGwBinDir(const std::string &bin_dir, std::string &flowgw_bin_dir);
+  static bool FileExist(const std::string &file_path);
   void MonitorSubprocess();
   // key: subprocess type
   std::map<std::string, std::string> executable_paths_;

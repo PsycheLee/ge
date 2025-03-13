@@ -62,6 +62,8 @@
 #include "framework/ge_runtime_stub/include/common/compliant_share_graph.h"
 #include "attribute_group/attr_group_shape_env.h"
 #include "attribute_group/attr_group_symbolic_desc.h"
+#include "graph/passes/feature/auto_fuse_pass.h"
+#include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_shape_inference.h"
 
 using namespace std;
 using namespace ge;
@@ -5487,7 +5489,7 @@ TEST_F(GraphCompilerTest, test_graph_with_autofuse) {
   ge::GetThreadLocalContext().SetGlobalOption({});
   ge::GetThreadLocalContext().SetGraphOption({});
   ge::GetThreadLocalContext().SetSessionOption({});
-  std::map<std::string, std::string> options = {{"ge.oo.level", "O1"}};
+  std::map<std::string, std::string> options;
   GetThreadLocalContext().GetOo().Initialize(options, OptionRegistry::GetInstance().GetRegisteredOptTable());
   mmSetEnv("ENABLE_AUTO_FUSE", "1", 1);
   auto session_0_var_manager = VarManager::Instance(0);
@@ -5503,11 +5505,21 @@ TEST_F(GraphCompilerTest, test_graph_with_autofuse) {
   auto ret = graph_manager.AutoFuseForGraph(graph, inputs);
   EXPECT_EQ(ret, SUCCESS);
 
-  auto data_node = graph->FindFirstNodeMatchType(DATA);
-  EXPECT_NE(data_node, nullptr);
-  auto op_desc = data_node->GetOpDesc();
+  auto asc_node = graph->FindFirstNodeMatchType("AscBackend");
+  EXPECT_NE(asc_node, nullptr);
+  auto op_desc = asc_node->GetOpDesc();
   EXPECT_NE(op_desc, nullptr);
   auto out_desc = op_desc->GetOutputDescPtr(0);
+  EXPECT_NE(out_desc, nullptr);
+  EXPECT_NE(out_desc->GetAttrsGroup<SymbolicDescAttr>(), nullptr);
+  EXPECT_EQ(out_desc->GetAttrsGroup<SymbolicDescAttr>()->symbolic_tensor.GetOriginSymbolShape().GetDims(),
+            std::vector<Expression>({Symbol(4), Symbol(5), Symbol(6)}));
+
+  auto data_node = graph->FindFirstNodeMatchType(DATA);
+  EXPECT_NE(data_node, nullptr);
+  op_desc = data_node->GetOpDesc();
+  EXPECT_NE(op_desc, nullptr);
+  out_desc = op_desc->GetOutputDescPtr(0);
   EXPECT_NE(out_desc, nullptr);
   EXPECT_NE(out_desc->GetAttrsGroup<SymbolicDescAttr>(), nullptr);
   EXPECT_EQ(out_desc->GetAttrsGroup<SymbolicDescAttr>()->symbolic_tensor.GetOriginSymbolShape().GetDims(),
@@ -5528,7 +5540,7 @@ TEST_F(GraphCompilerTest, test_graph_with_autofuse_single_op) {
   ge::GetThreadLocalContext().SetGlobalOption({});
   ge::GetThreadLocalContext().SetGraphOption({});
   ge::GetThreadLocalContext().SetSessionOption({});
-  std::map<std::string, std::string> options = {{"ge.oo.level", "O1"}};
+  std::map<std::string, std::string> options;
   GetThreadLocalContext().GetOo().Initialize(options, OptionRegistry::GetInstance().GetRegisteredOptTable());
   mmSetEnv("ENABLE_AUTO_FUSE", "1", 1);
   auto session_0_var_manager = VarManager::Instance(0);

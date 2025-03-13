@@ -270,13 +270,19 @@ Status SubprocessManager::ToCmdlineArgs(const std::vector<std::string> &args_str
   return SUCCESS;
 }
 
+bool SubprocessManager::FileExist(const std::string &file_path) {
+  mmStat_t sb = {};
+  if (mmStatGet(file_path.c_str(), &sb) != 0) {
+    return false; // 文件不存在或无法访问
+  }
+  return S_ISREG(sb.st_mode); // 检查是否是常规文件（非目录）
+}
+
 Status SubprocessManager::GetFlowGwBinDir(const std::string &bin_dir, std::string &flowgw_bin_dir) {
-  flowgw_bin_dir = kDefaultFlowGwBinDir;
-  auto path = RealPath(flowgw_bin_dir.c_str());
-  if (path.empty()) {
-    flowgw_bin_dir = bin_dir + "/queue_schedule";
-    path = RealPath(flowgw_bin_dir.c_str());
-    flowgw_bin_dir = path;
+  if (FileExist(kDefaultFlowGwBinDir)) {
+    flowgw_bin_dir = kDefaultFlowGwBinDir;
+  } else if (FileExist(bin_dir + "/queue_schedule")) {
+    flowgw_bin_dir = RealPath((bin_dir + "/queue_schedule").c_str());
   }
   GELOGI("flowgw bin dir = %s.", flowgw_bin_dir.c_str());
   return SUCCESS;

@@ -281,6 +281,11 @@ HyperStatus LoweringNode(const ge::NodePtr &node, LowerInput &input,
     return HyperStatus::ErrorStatus("Failed to lowering access_mem_cross_stream for node %s.", node->GetNamePtr());
   }
 
+  LowerInputInfo lower_input_info;
+  lower_input_info.input_shapes = input.input_shapes;
+  lower_input_info.input_addrs = input.input_addrs;
+  (void)node->GetOpDescBarePtr()->SetExtAttr(kLoweringInputInfo, lower_input_info);
+
   auto lowering_result = func(node, input);
   if (!lowering_result.result.IsSuccess()) {
     return lowering_result.result;
@@ -748,7 +753,7 @@ ge::graphStatus GraphConverter::AppendGraphLevelData(const bg::GraphFrame &frame
                         .SaveSerialization(root_graph_nodes));
   return ge::GRAPH_SUCCESS;
 }
- 
+
 HyperStatus ConstructInputs(const ge::NodePtr &node, int32_t inputs_placement, LowerInput &lower_input,
                             OrderInputs &order_inputs) {
   auto ret = CollectLowerResultOfInDataNodes(node, inputs_placement, lower_input, order_inputs);

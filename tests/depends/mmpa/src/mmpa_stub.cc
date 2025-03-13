@@ -220,27 +220,11 @@ INT32 mmGetSystemTime(mmSystemTime_t *sysTime) {
 }
 
 INT32 mmAccess(const CHAR *path_name) {
-  if (path_name == NULL) {
-    return EN_INVALID_PARAM;
-  }
-
-  INT32 ret = access(path_name, F_OK);
-  if (ret != EN_OK) {
-    return EN_ERROR;
-  }
-  return EN_OK;
+  return ge::MmpaStub::GetInstance().GetImpl()->Access(path_name);
 }
 
 INT32 mmStatGet(const CHAR *path, mmStat_t *buffer) {
-  if ((path == NULL) || (buffer == NULL)) {
-    return EN_INVALID_PARAM;
-  }
-
-  INT32 ret = stat(path, buffer);
-  if (ret != EN_OK) {
-    return EN_ERROR;
-  }
-  return EN_OK;
+  return ge::MmpaStub::GetInstance().GetImpl()->StatGet(path, buffer);
 }
 
 INT32 mmGetFileSize(const CHAR *file_name, ULONGLONG *length) {

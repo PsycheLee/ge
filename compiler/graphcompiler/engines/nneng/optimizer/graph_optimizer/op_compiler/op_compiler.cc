@@ -25,6 +25,7 @@
 #include "graph/tuning_utils.h"
 #include "graph/utils/attr_utils.h"
 #include "graph/utils/op_desc_utils_ex.h"
+#include "graph/utils/op_type_utils.h"
 #include "register/graph_optimizer/fusion_common/unknown_shape_utils.h"
 #include "ops_store/ops_kernel_manager.h"
 #include "platform/platform_info.h"
@@ -554,29 +555,35 @@ Status OpCompiler::SetPreCompParameter(
                     imply_type);
     return FAILED;
   }
+  OpKernelInfoPtr op_kernel_info_ptr = nullptr;
+  std::string op_dsl_file_path = "";
+  if (!ge::OpTypeUtils::IsAutofuseNode(node->GetOpDesc())) {
+    op_kernel_info_ptr = OpsKernelManager::Instance(node->GetOpDesc()->GetOpEngineName()).
+                                           GetOpKernelInfoByOpType(imply_type_str, node->GetType());
+    if (op_kernel_info_ptr == nullptr) {
+      REPORT_FE_ERROR(
+          "[SubGraphOpt][Compile][SetPreCompPara] Node[%s]: fail to get op kernel info. The imply_type is %s. ",
+          node->GetType().c_str(), imply_type_str.c_str());
+      return FAILED;
+    }
+    if (SetMemoryTypeForOutput(node, op_kernel_info_ptr) != SUCCESS) {
+      return FAILED;
+    }
 
-  OpKernelInfoPtr op_kernel_info_ptr =
-      OpsKernelManager::Instance(node->GetOpDesc()->GetOpEngineName()).
-          GetOpKernelInfoByOpType(imply_type_str, node->GetType());
-  if (op_kernel_info_ptr == nullptr) {
-    REPORT_FE_ERROR(
-        "[SubGraphOpt][Compile][SetPreCompPara] Node[%s]: fail to get op kernel info. The imply_type is %s. ",
-        node->GetType().c_str(), imply_type_str.c_str());
-    return FAILED;
-  }
-
-  if (SetMemoryTypeForOutput(node, op_kernel_info_ptr) != SUCCESS) {
-    return FAILED;
-  }
-
-  bool is_custom_op = false;
-  (void)ge::AttrUtils::GetBool(node->GetOpDesc(), NON_PERSISTENT_CUSTOM_OP_FLAG, is_custom_op);
-  std::string op_dsl_file_path;
-  bool ret_status = (is_custom_op && op_kernel_info_ptr != nullptr && !op_kernel_info_ptr->GetOpImpPath().empty());
-  if (ret_status) {
-    op_dsl_file_path = op_kernel_info_ptr->GetOpImpPath();
+    bool is_custom_op = false;
+    (void)ge::AttrUtils::GetBool(node->GetOpDesc(), NON_PERSISTENT_CUSTOM_OP_FLAG, is_custom_op);
+    
+    bool ret_status = (is_custom_op && op_kernel_info_ptr != nullptr && !op_kernel_info_ptr->GetOpImpPath().empty());
+    if (ret_status) {
+      op_dsl_file_path = op_kernel_info_ptr->GetOpImpPath();
+    } else {
+      op_dsl_file_path = op_store_info.op_impl_file_path;
+    }
   } else {
-    op_dsl_file_path = op_store_info.op_impl_file_path;
+    FE_MAKE_SHARED(op_kernel_info_ptr = std::make_shared<OpKernelInfo>("AIcoreEngine", OpImplType::EN_IMPL_HW_TBE),
+                  return FAILED);
+    FE_CHECK_NOTNULL(op_kernel_info_ptr);
+    op_dsl_file_path = "autofuse";
   }
 
   PreCompileNodePara pre_comp_node_para = {node.get(), op_kernel_info_ptr, imply_type_str, op_dsl_file_path,

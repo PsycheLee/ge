@@ -43,6 +43,7 @@ target_link_libraries(aihac_autofusion PRIVATE
         error_manager
         ascend_protobuf
         c_sec
+        json
         ascend_ir
         symbolic_expr
         ascir_register
