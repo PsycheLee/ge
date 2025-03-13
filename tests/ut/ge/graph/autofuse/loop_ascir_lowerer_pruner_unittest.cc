@@ -18,11 +18,16 @@
 #include "eager_style_graph_builder/compliant_op_desc_builder.h"
 #include "eager_style_graph_builder/esb_graph.h"
 #include "graph/utils/graph_utils_ex.h"
+#include "graph/utils/node_adapter.h"
 
 #include "compiler/graph/optimize/autofuse/lowering/loop_api.h"
 #include "compiler/graph/optimize/autofuse/lowering/lowerings.h"
 #include "compiler/graph/optimize/autofuse/utils/autofuse_attrs.h"
 #include "compiler/graph/optimize/autofuse/lowering/asc_ir_lowerer.h"
+#include "graph/optimize/autofuse/can_fuse/fusion_strategy_solver.h"
+#include "graph/optimize/autofuse/can_fuse/backend/fusion_decider_registry.h"
+#include "graph/optimize/autofuse/can_fuse/backend/asc_backend_fusion_decider.h"
+#include "compiler/graph/optimize/autofuse/utils/auto_fuse_config.h"
 
 using namespace std;
 using namespace testing;
@@ -100,6 +105,7 @@ class LoopAscIrLowerPrunerUT : public testing::Test {
  public:
  protected:
   void SetUp() override {
+    AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().max_fusion_size = 64U;
     es_graph_ = std::unique_ptr<es::Graph>(new es::Graph("graph"));
   }
   void TearDown() override {}
@@ -350,5 +356,43 @@ tmp2 = ge.AscBackend(Abs_2_out0_asc, [tmp1])
 tmp3 = ge.NetOutput(NetOutput, [tmp2])
 ununsed nodes: []
 )");
+}
+
+TEST_F(LoopAscIrLowerPrunerUT, DfxAfterAscIrLowerLifting) {
+    [this]() {
+        auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+        data0.SetSymbolShape({"s0", "s1", "s2"});
+        auto abs = es::Abs(data0);
+        abs.SetSymbolShape({"s0", "s1", "s2"});
+        auto exp = es::Exp(abs);
+        exp.SetSymbolShape({"s0", "s1", "s2"});
+        auto relu = es::Relu(abs);
+        relu.SetSymbolShape({"s0", "s1", "s2"});
+        auto abs1 = es::Abs(relu);
+        abs1.SetSymbolShape({"s0", "s1", "s2"});
+        es_graph_->SetOutput(abs1, 0);
+        es_graph_->SetOutput(exp, 1);
+    }();
+
+    auto graph = es_graph_->Build();
+    auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+    for (auto &node : graph->GetAllNodes()) {
+        NodePtr ori_node = NodeAdapter::GNode2Node(node);
+        std::string type = ori_node->GetType();
+        std::vector<string> origin_op_types = {ori_node->GetType()};
+        std::vector<string> origin_op_names = {ori_node->GetName()};
+        ge::AttrUtils::SetListStr(ori_node->GetOpDesc(), ge::ATTR_NAME_DATA_DUMP_ORIGIN_OP_TYPES, origin_op_types);
+        ge::AttrUtils::SetListStr(ori_node->GetOpDesc(), ge::ATTR_NAME_DATA_DUMP_ORIGIN_OP_NAMES, origin_op_names);
+        if (type == "Exp") {
+            ge::AttrUtils::SetBool(ori_node->GetOpDesc(), ge::ATTR_NAME_DATA_DUMP_IS_MULTIOP, false);
+        }
+    }
+
+    ge::AscIrLowerer lowerer;
+    ASSERT_EQ(lowerer.Lowering(cg), GRAPH_SUCCESS);
+    FusionStrategySolver fusion_strategy_solver;
+    FusionDeciderRegistry::Instance().Register(std::unique_ptr<FusionDecider>(new AscBackendFusionDecider()));
+    EXPECT_EQ(fusion_strategy_solver.Fuse(cg), SUCCESS);
+    ASSERT_EQ(lowerer.Lifting(cg), GRAPH_SUCCESS);
 }
 }  // namespace ge

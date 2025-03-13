@@ -19,14 +19,21 @@
 #include "register/kernel_registry.h"
 
 namespace gert {
-GertRuntimeStub::GertRuntimeStub(std::unique_ptr<RuntimeStubImpl> rts_runtime_impl)
-    : rts_runtime_stub_(std::move(rts_runtime_impl)), slog_stub_(std::make_shared<SlogStubImpl>()) {
+GertRuntimeStub::GertRuntimeStub(std::unique_ptr<RuntimeStubImpl> rts_runtime_impl, const bool reset_slog_stub)
+    : rts_runtime_stub_(std::move(rts_runtime_impl)),
+      need_reset_slog_stub_(reset_slog_stub),
+      slog_stub_(std::make_shared<SlogStubImpl>()) {
   ge::RuntimeStub::Install(rts_runtime_stub_.get());
-  ge::SlogStub::SetInstance(slog_stub_);
+  if (need_reset_slog_stub_) {
+    ge::SlogStub::SetInstance(slog_stub_);
+  }
 }
 
 GertRuntimeStub::~GertRuntimeStub() {
-  ge::SlogStub::SetInstance(nullptr);
+  if (need_reset_slog_stub_) {
+    // 若GertRuntimeStub在构造时替换了SlogStub实例, 析够时需要恢复
+    ge::SlogStub::SetInstance(nullptr);
+  }
   Clear();
   ge::RuntimeStub::UnInstall(rts_runtime_stub_.get());
 }

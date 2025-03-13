@@ -24,6 +24,7 @@
 #include "graph/ge_local_context.h"
 #include "kernel/common_kernel_impl/tiling.h"
 #include "kernel/common_kernel_impl/copy_flow_launch.h"
+#include "lowering/pass_changed_kernels_info.h"
 
 namespace gert {
 namespace bg {
@@ -915,6 +916,8 @@ TEST_F(CopyFlowLaunchFuseUT, TestLaunchKernelWithFlag_1H1D_H2D) {
   ASSERT_NE(frame, nullptr);
   auto graph = frame->GetExecuteGraph();
   ASSERT_NE(graph, nullptr);
+  auto original_copyh2d_nodes = ge::ExecuteGraphUtils::FindNodesByTypeFromAllNodes(graph.get(), "CopyH2D");
+  ASSERT_EQ(original_copyh2d_nodes.size(), 1UL);
 
   EXPECT_EQ(ExeGraphSummaryChecker(graph.get())
                 .StrictDirectNodeTypes({{"AllocBatchHbm", 1},
@@ -949,14 +952,20 @@ TEST_F(CopyFlowLaunchFuseUT, TestLaunchKernelWithFlag_1H1D_H2D) {
             "success");
 
   auto copy_flow_launch_nodes = ge::ExecuteGraphUtils::FindNodesByTypeFromAllNodes(graph.get(), "CopyFlowLaunch");
-  for (auto &node : copy_flow_launch_nodes) {
-    const auto in_edge = node->GetInDataEdgeByIndex(static_cast<int32_t>(kernel::CopyFlowLaunchInputs::kRtArg));
-    ASSERT_NE(in_edge, nullptr);
-    const auto src_node = in_edge->src;
-    ASSERT_NE(src_node, nullptr);
-    EXPECT_EQ(src_node->GetType(), "Tiling");
-  }
+  ASSERT_EQ(copy_flow_launch_nodes.size(), 1UL);
+  const auto in_edge = copy_flow_launch_nodes[0]->GetInDataEdgeByIndex(static_cast<int32_t>(kernel::CopyFlowLaunchInputs::kRtArg));
+  ASSERT_NE(in_edge, nullptr);
+  const auto src_node = in_edge->src;
+  ASSERT_NE(src_node, nullptr);
+  EXPECT_EQ(src_node->GetType(), "Tiling");
   CheckFreeMemoryInControlEdge(graph.get(), "LaunchKernelWithFlag", 1);
+  // 校验PassChangedInfo是否成功设置
+  auto pass_changed_info =
+      original_copyh2d_nodes[0]->GetOpDescBarePtr()->TryGetExtAttr(kPassChangedInfo, PassChangedKernels{});
+  ASSERT_EQ(pass_changed_info.pass_changed_kernels.size(), 1UL);
+  std::pair<KernelNameAndIdx, KernelNameAndIdx> expect_changed_info{{original_copyh2d_nodes[0]->GetName(), 0UL},
+                                                                    {copy_flow_launch_nodes[0]->GetName(), 0UL}};
+  EXPECT_EQ(pass_changed_info.pass_changed_kernels[0], expect_changed_info);
 }
 
 /*

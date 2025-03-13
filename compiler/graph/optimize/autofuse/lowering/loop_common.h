@@ -201,9 +201,14 @@ inline std::string StrJoin(const std::vector<std::string> &vec, const std::strin
   return StrJoin(vec, [](const string &s) { return s; }, sep);
 }
 
+inline std::string StrJoin(const std::vector<Expression> &vec, const std::string &sep = ", ") {
+  return StrJoin(vec, [](const Expression &s) { return std::string(s.Str().get()); }, sep);
+}
+
 std::string BufferName(const AnchorPtr &buffer);
 std::string BufferName(const Anchor *buffer);
 graphStatus GetBufferShape(const OutDataAnchorPtr &buffer, std::vector<Expression> &dims);
+graphStatus GetBufferShape(const InDataAnchorPtr &buffer, std::vector<Expression> &dims);
 graphStatus GetBufferShape(const OutDataAnchor *buffer, std::vector<Expression> &dims);
 ConstGeTensorDescPtr GetBufferDesc(const OutDataAnchor *buffer);
 void GetStrideAndOffset(const Expression &expr, const std::vector<Expression> &symbols,

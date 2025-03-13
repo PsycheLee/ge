@@ -156,7 +156,7 @@ ge::graphStatus PrepareDeleteInferShapeNodes(ge::FastNode *output_data_node, ge:
   GE_ASSERT_NOTNULL(op_desc);
   (void)op_desc->SetExtAttr(kPassChangedInfo, pass_changed_kernels);
   delete_nodes.emplace_back(infer_shape_node);
-  (void)op_desc->SetExtAttr(kPassChangedInfo, pass_changed_kernels);
+
   return ge::GRAPH_SUCCESS;
 }
 /*

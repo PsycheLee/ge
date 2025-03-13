@@ -25,7 +25,7 @@
 #include "common/ge_call_wrapper.h"
 #include "core/builder/node_types.h"
 #include "kernel/common_kernel_impl/tiling.h"
-#include "kernel/common_kernel_impl/copy_flow_launch.h"
+#include "lowering/pass_changed_kernels_info.h"
 
 namespace gert {
 namespace bg {
@@ -339,11 +339,9 @@ ge::graphStatus ReplaceCopyFlowLaunchNode(const ge::FastNode *launch_node, CopyN
     if (in_data_edge == nullptr) {
       continue;
     }
-    if (static_cast<size_t>(input_index) >= copy_flow_launch_node->GetDataInNum()) {
-      GELOGE(ge::GRAPH_FAILED, "input index %d is invalid, valid range [0, %u).", input_index,
-             copy_flow_launch_node->GetDataInNum());
-      return ge::GRAPH_FAILED;
-    }
+    GE_ASSERT_TRUE(static_cast<size_t>(input_index) < copy_flow_launch_node->GetDataInNum(),
+                   "input index %d is invalid, valid range [0, %u).", input_index,
+                   copy_flow_launch_node->GetDataInNum());
     if ((input_index < static_cast<int32_t>(kernel::CopyFlowLaunchInputs::kAddrAndLengthStart)) ||
         (copy_node_index >= static_cast<int32_t>(kernel::MakeSureTensorAtDeviceInputs::kAddrAndLengthStart))) {
       GE_ASSERT_NOTNULL(
@@ -353,7 +351,8 @@ ge::graphStatus ReplaceCopyFlowLaunchNode(const ge::FastNode *launch_node, CopyN
   }
   GE_ASSERT_SUCCESS(ge::ExecuteGraphUtils::CopyInCtrlEdges(copy_node, copy_flow_launch_node));
 
-  // 2. move output data edge to new node
+  // 2. move output data edge to new node, record PassChangedInfo to copy node
+  PassChangedKernels pass_changed_info{};
   for (const auto &out_data_edges : copy_node->GetAllOutDataEdgesRef()) {
     for (const auto out_data_edge : out_data_edges) {
       if (out_data_edge == nullptr) {
@@ -368,16 +367,18 @@ ge::graphStatus ReplaceCopyFlowLaunchNode(const ge::FastNode *launch_node, CopyN
       auto dst_endpoint = ge::FastNodeUtils::GetDstEndpoint(out_data_edge);
       const auto src_index = out_data_edge->src_output;
       GE_ASSERT_GRAPH_SUCCESS(graph->RemoveEdge(out_data_edge));
-      if (output_index >= static_cast<int32_t>(copy_flow_launch_node->GetDataOutNum())) {
-        GELOGE(ge::GRAPH_FAILED, "output index %d is invalid, valid range [0, %u).", output_index,
-               copy_flow_launch_node->GetDataOutNum());
-        return ge::GRAPH_FAILED;
-      }
+      GE_ASSERT_TRUE(output_index < static_cast<int32_t>(copy_flow_launch_node->GetDataOutNum()),
+                     "output index %d is invalid, valid range [0, %u).", output_index,
+                     copy_flow_launch_node->GetDataOutNum());
+
       GE_ASSERT_NOTNULL(graph->AddEdge(copy_flow_launch_node, output_index, dst_endpoint.node, dst_endpoint.index));
       src_copy_node.out_idxs_2_copy_flow_out_indexes[src_index] = output_index;
+      pass_changed_info.pass_changed_kernels.emplace_back(std::pair<KernelNameAndIdx, KernelNameAndIdx>{
+          {src_copy_node.copy_node->GetName(), src_index}, {copy_flow_launch_node->GetName(), output_index}});
     }
     ++output_index;
   }
+  (void)src_copy_node.copy_node->GetOpDescBarePtr()->SetExtAttr(kPassChangedInfo, pass_changed_info);
   GE_ASSERT_SUCCESS(ge::ExecuteGraphUtils::CopyOutCtrlEdges(copy_node, copy_flow_launch_node));
 
   // 3. handle guarder node

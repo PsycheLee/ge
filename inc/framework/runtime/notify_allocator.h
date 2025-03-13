@@ -23,12 +23,12 @@ class VISIBILITY_EXPORT NotifyAllocator {
   explicit NotifyAllocator() : notifies_holder_(ContinuousVector::Create<rtNotify_t>(kMaxNotifyNum)) {}
   NotifyAllocator(const NotifyAllocator &) = delete;
   NotifyAllocator &operator=(const NotifyAllocator &) = delete;
-  ~NotifyAllocator();
+  ~NotifyAllocator() noexcept;
 
   TypedContinuousVector<rtNotify_t> *AcquireNotifies(const int32_t device_id, const size_t notify_num);
 
  private:
-  TypedContinuousVector<rtNotify_t> *Notifies();
+  TypedContinuousVector<rtNotify_t> *Notifies() const;
 
  private:
   std::unique_ptr<uint8_t[]> notifies_holder_;

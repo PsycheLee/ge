@@ -174,17 +174,17 @@ ge::graphStatus ExeGraphSerializer::SerializeDfxExtendInfo(bg::BufferPool &dfx_e
 
     uint32_t ctx_type = 0U;
     if (!ge::AttrUtils::GetInt(op_desc, kFFTSProfCtxType, ctx_type)) {
-      GELOGW("get attr _ffts_prof_ctx_type failed.");
+      GELOGW("get attr _ffts_prof_ctx_type unsuccessful.");
       ctx_type = UINT32_MAX;
     }
 
     vector<uint32_t> ctx_id_vec;
     if (!ge::AttrUtils::GetListInt(op_desc, kContextIdList, ctx_id_vec)) {
-      GELOGW("get attr _context_id_list failed.");
+      GELOGW("get attr _context_id_list unsuccessful.");
     }
     uint32_t op_impl_mode = 0U;
     if (!ge::AttrUtils::GetInt(op_desc, kOpImplModeEnum, op_impl_mode)) {
-      GELOGW("get attr _op_impl_mode_enum failed.");
+      GELOGW("get attr _op_impl_mode_enum unsuccessful.");
       op_impl_mode = UINT32_MAX;
     }
 

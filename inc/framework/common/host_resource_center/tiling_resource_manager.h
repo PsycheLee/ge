@@ -29,7 +29,7 @@ class TilingResource : public HostResource {
   }
 
  private:
-  const std::shared_ptr<optiling::utils::OpRunInfo> op_run_info_{nullptr};
+  const std::shared_ptr<optiling::utils::OpRunInfo> op_run_info_;
 };
 
 class TilingResourceManager : public HostResourceManager {
@@ -57,7 +57,7 @@ class TilingResourceManager : public HostResourceManager {
   TilingResourceManager &operator=(TilingResourceManager &&tiling_resource_manager) = delete;
 
  private:
-  TilingId GenTilingId(const TilingResourceType tiling_type);
+  TilingId GenTilingId(const TilingResourceType tiling_type) const;
   static TilingId GenTilingId(const OpDesc &op_desc, const TilingResourceType tiling_type);
   std::unordered_map<TilingId, std::shared_ptr<HostResource>> key_to_resources_;
   std::unordered_map<const optiling::utils::OpRunInfo *, std::vector<TilingId>> resource_to_keys_;

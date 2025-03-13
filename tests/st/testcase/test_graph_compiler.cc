@@ -3509,6 +3509,74 @@ TEST_F(GraphCompilerTest, TestBuildMemoryRef_WithUnfedAnchorOnNode_SUCCESS) {
   EXPECT_EQ(ret, SUCCESS);
 }
 
+TEST_F(GraphCompilerTest, ReAssignAtomicMemoryWithOutMergeNodesAttrs) {
+  DEF_GRAPH(ge_graph) {
+    auto atomic_memset = OP_CFG(MEMSET)
+                             .InCnt(1)
+                             .OutCnt(1)
+                             .TensorDesc(FORMAT_ND, DT_INT32, {16});
+
+    auto node1 = OP_CFG("AtomicNode")
+                     .InCnt(1)
+                     .OutCnt(1)
+                     .TensorDesc(FORMAT_ND, DT_INT32, {16});
+    auto node2 = OP_CFG("AtomicNode")
+                     .InCnt(1)
+                     .OutCnt(1)
+                     .TensorDesc(FORMAT_ND, DT_INT32, {16});
+    auto node3 = OP_CFG("AtomicNode")
+                     .InCnt(1)
+                     .OutCnt(1)
+                     .TensorDesc(FORMAT_ND, DT_INT32, {16});
+
+    auto net_output = OP_CFG(NETOUTPUT)
+                          .InCnt(1)
+                          .OutCnt(1)
+                          .TensorDesc(FORMAT_ND, DT_INT32, {-1});
+
+    CHAIN(NODE("atomic_node0", node1)->NODE("Node_Output", net_output));
+    CHAIN(NODE("atomic_node1", node2)->NODE("Node_Output", net_output));
+    CHAIN(NODE("atomic_node2", node3)->NODE("Node_Output", net_output));
+    CHAIN(NODE("atomic_memset", atomic_memset)->NODE("Node_Output", net_output));
+  };
+  auto graph = ToComputeGraph(ge_graph);
+  UpdateGraphTensorSize(graph);
+  GraphMemoryAssigner graph_mem_assigner(graph);
+  auto atomic_node0 = graph->FindNode("atomic_node0");
+  auto atomic_node1 = graph->FindNode("atomic_node1");
+  auto atomic_node2 = graph->FindNode("atomic_node2");
+  auto atomic_memset = graph->FindNode("atomic_memset");
+  atomic_node0->GetOpDesc()->SetOutputOffset({0});
+  atomic_node1->GetOpDesc()->SetOutputOffset({16});
+  atomic_node2->GetOpDesc()->SetOutputOffset({32});
+
+  EXPECT_EQ(atomic_memset->GetOutControlAnchor()->LinkTo(atomic_node0->GetInControlAnchor()), GRAPH_SUCCESS);
+  EXPECT_EQ(atomic_memset->GetOutControlAnchor()->LinkTo(atomic_node1->GetInControlAnchor()), GRAPH_SUCCESS);
+  EXPECT_EQ(atomic_memset->GetOutControlAnchor()->LinkTo(atomic_node2->GetInControlAnchor()), GRAPH_SUCCESS);
+  EXPECT_EQ(AttrUtils::SetBool(atomic_node0->GetOpDesc(), "is_atomic_node", true), true);
+  EXPECT_EQ(AttrUtils::SetBool(atomic_node1->GetOpDesc(), "is_atomic_node", true), true);
+  EXPECT_EQ(AttrUtils::SetBool(atomic_node2->GetOpDesc(), "is_atomic_node", true), true);
+  std::vector<uint32_t> value;
+  value.push_back(0);
+  EXPECT_EQ(AttrUtils::SetListInt(atomic_node0->GetOpDesc(), "atomic_output_index", value), true);
+  EXPECT_EQ(AttrUtils::SetListInt(atomic_node1->GetOpDesc(), "atomic_output_index", value), true);
+  EXPECT_EQ(AttrUtils::SetListInt(atomic_node2->GetOpDesc(), "atomic_output_index", value), true);
+  // init graph_mem_assigner
+  MemoryOffset memory_offset(RT_MEMORY_HBM, 0UL, 0x10);
+  graph_mem_assigner.memory_offset_.emplace(RT_MEMORY_HBM, memory_offset);
+  // mock fe set data_type/val_int/val_float attr
+  EXPECT_EQ(AttrUtils::SetListInt(atomic_node0->GetOpDesc(), TBE_OP_ATOMIC_DTYPES, {DT_INT32}), true);
+  EXPECT_EQ(AttrUtils::SetListInt(atomic_node1->GetOpDesc(), TBE_OP_ATOMIC_DTYPES, {DT_FLOAT16}), true);
+  EXPECT_EQ(AttrUtils::SetListInt(atomic_node2->GetOpDesc(), TBE_OP_ATOMIC_DTYPES, {DT_INT64}), true);
+
+  EXPECT_EQ(AttrUtils::SetListInt(atomic_node0->GetOpDesc(), TBE_OP_ATOMIC_INT64_VALUES, {0}), true);
+  EXPECT_EQ(AttrUtils::SetListFloat(atomic_node0->GetOpDesc(), TBE_OP_ATOMIC_FLOAT_VALUES, {0.1}), true);
+  EXPECT_EQ(AttrUtils::SetListFloat(atomic_node1->GetOpDesc(), TBE_OP_ATOMIC_FLOAT_VALUES, {0.1}), true);
+  EXPECT_EQ(AttrUtils::SetListInt(atomic_node2->GetOpDesc(), TBE_OP_ATOMIC_INT64_VALUES, {0}), true);
+  graph_mem_assigner.mem_assigner_.reset(new(std::nothrow) HybridMemAssigner(graph));
+  EXPECT_EQ(graph_mem_assigner.ReAssignAtomicMemory(), SUCCESS);
+}
+
 /**
  *      data_1 data_2  data_3  data_4
  *       |\     /        \     /

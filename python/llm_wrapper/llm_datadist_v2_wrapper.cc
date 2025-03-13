@@ -61,13 +61,16 @@ std::pair<ge::Status, uint32_t> LLMDataDistV2Wrapper::QueryRegisterMemStatus(uin
 
 std::pair<ge::Status, CacheTuple> LLMDataDistV2Wrapper::RegisterCache(const CacheDescTuple &cache_desc,
                                                                       const std::vector<uintptr_t> &tensor_addrs,
-                                                                      const std::vector<CacheKeyTuple> &cache_keys) {
+                                                                      const std::vector<CacheKeyTuple> &cache_keys,
+                                                                      bool remote_accessible) {
   ge::Status ret = ge::FAILED;
   CacheTuple result;
   if (llm_data_dist != nullptr) {
     Cache cache;
     cache.per_device_tensor_addrs = {tensor_addrs};
-    ret = llm_data_dist->RegisterCache(LLMDataDistWrapper::UnpackCacheDesc(cache_desc), cache,
+    auto real_cache_desc = LLMDataDistWrapper::UnpackCacheDesc(cache_desc);
+    real_cache_desc.remote_accessible = remote_accessible;
+    ret = llm_data_dist->RegisterCache(real_cache_desc, cache,
                                        LLMDataDistWrapper::UnpackCacheKeys(cache_keys));
     result = std::make_tuple(cache.cache_id, std::move(cache.per_device_tensor_addrs));
   }

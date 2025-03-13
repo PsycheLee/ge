@@ -15,9 +15,9 @@
 #include "graph/compute_graph.h"
 
 namespace {
-constexpr int64_t kBitFlagType = 0xffffffffffffff;
+constexpr uint64_t kBitFlagType = 0xFFFFFFFFFFFFFFUL;
 constexpr uint64_t kBit8Shift = 56UL;
-constexpr uint8_t kBit8Mask = 0xFF;
+constexpr uint8_t kBit8Mask = 0xFFU;
 constexpr const ge::char_t *kOpTilingId = "_op_tiling_ids";
 }  // namespace
 namespace ge {
@@ -28,7 +28,7 @@ const HostResource *TilingResourceManager::GetResource(const std::shared_ptr<Att
 
   if (use_op_id_as_key_) {
     // Compatible with old models, use op_id as key.
-    TilingId id = GenTilingId(*op_desc, static_cast<TilingResourceType>(type));
+    const TilingId id = GenTilingId(*op_desc, static_cast<TilingResourceType>(type));
     const auto iter = key_to_resources_.find(id);
     if (iter != key_to_resources_.end()) {
       return iter->second.get();
@@ -38,9 +38,9 @@ const HostResource *TilingResourceManager::GetResource(const std::shared_ptr<Att
 
   std::vector<int64_t> tiling_ids;
   (void)AttrUtils::GetListInt(op_desc, kOpTilingId, tiling_ids);
-  for (int64_t tiling_id : tiling_ids) {
+  for (const int64_t tiling_id : tiling_ids) {
     const auto iter = key_to_resources_.find(tiling_id);
-    int64_t type_flag = static_cast<int64_t>((static_cast<uint64_t>(tiling_id) >> kBit8Shift) & kBit8Mask);
+    const int64_t type_flag = static_cast<int64_t>((static_cast<uint64_t>(tiling_id) >> kBit8Shift) & kBit8Mask);
     if ((iter != key_to_resources_.end()) && (type_flag == type)) {
       return iter->second.get();
     }
@@ -55,7 +55,7 @@ Status TilingResourceManager::AddResource(const std::shared_ptr<AttrHolder> &att
   GE_ASSERT_NOTNULL(op_desc, "The type of the attr holder  does not match the tiling resource.");
   auto tiling_resource = std::dynamic_pointer_cast<TilingResource>(host_resource);
   GE_ASSERT_NOTNULL(tiling_resource, "Resource type is invalid.");
-  TilingId id = GenTilingId(static_cast<TilingResourceType>(type));
+  const TilingId id = GenTilingId(static_cast<TilingResourceType>(type));
   key_to_resources_[id] = host_resource;
   resource_to_keys_[tiling_resource->GetOpRunInfo().get()].push_back(id);
   std::vector<int64_t> tiling_ids;
@@ -91,17 +91,17 @@ Status TilingResourceManager::TakeoverResources(const std::shared_ptr<AttrHolder
 }
 
 TilingId TilingResourceManager::GenTilingId(const OpDesc &op_desc, const TilingResourceType tiling_type) {
-  TilingId res = op_desc.GetId();
+  size_t res = static_cast<size_t>(op_desc.GetId());
   res &= kBitFlagType;
-  res |= (static_cast<int64_t>(tiling_type) << kBit8Shift);
-  return res;
+  res |= (static_cast<uint64_t>(tiling_type) << kBit8Shift);
+  return static_cast<TilingId>(res);
 }
 
-TilingId TilingResourceManager::GenTilingId(const TilingResourceType tiling_type) {
-  TilingId res = key_to_resources_.size();
+TilingId TilingResourceManager::GenTilingId(const TilingResourceType tiling_type) const {
+  size_t res = key_to_resources_.size();
   res &= kBitFlagType;
-  res |= (static_cast<int64_t>(tiling_type) << kBit8Shift);
-  return res;
+  res |= (static_cast<uint64_t>(tiling_type) << kBit8Shift);
+  return static_cast<TilingId>(res);
 }
 
 Status TilingResourceManager::RecoverResource(const TilingId tiling_id,

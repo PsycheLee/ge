@@ -27,10 +27,12 @@ struct HostResourcePartition {
 class HostResourceSerializer {
  public:
   graphStatus SerializeTilingData(HostResourceCenter &host_resource_center, uint8_t *&data, size_t &len);
-  static graphStatus SerializeTilingData(HostResourceCenter &host_resource_center, HostResourcePartition &partition);
-  static graphStatus DeSerializeTilingData(HostResourceCenter &host_resource_center, const uint8_t *const data,
+  static graphStatus SerializeTilingData(const HostResourceCenter &host_resource_center,
+                                         HostResourcePartition &partition);
+  static graphStatus DeSerializeTilingData(const HostResourceCenter &host_resource_center, const uint8_t *const data,
                                            size_t length);
-  static graphStatus RecoverOpRunInfoToExtAttrs(HostResourceCenter &host_resource_center, const ComputeGraphPtr &graph);
+  static graphStatus RecoverOpRunInfoToExtAttrs(const HostResourceCenter &host_resource_center,
+                                                const ComputeGraphPtr &graph);
 
  private:
   std::vector<HostResourcePartition> partitions_;

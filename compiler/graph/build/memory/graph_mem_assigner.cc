@@ -1220,7 +1220,7 @@ bool GraphMemoryAssigner::IsNodeMemSetAttrsCanMerge(const ge::NodePtr &atomic_no
   }
   if (!val_float_list.empty() &&
       !val_int_list.empty()) {
-    GELOGD("atomic_node[%s] has [%zu] MemSet val_float and [%s] val_int, can not merge address sizes.",
+    GELOGD("atomic_node[%s] has [%zu] MemSet val_float and [%zu] val_int, can not merge address sizes.",
            atomic_node->GetName().c_str(), val_float_list.size(), val_int_list.size());
     return false;
   }

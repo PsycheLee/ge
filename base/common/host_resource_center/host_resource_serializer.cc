@@ -18,7 +18,7 @@
 #include "common/checker.h"
 
 namespace ge {
-constexpr uint32_t kTLLen = 1U + sizeof(uint32_t);
+constexpr size_t kTLLen = 1UL + sizeof(uint32_t);
 constexpr uint32_t kTilingDataMagic = 0xDD776EFEU;
 constexpr uint32_t kTilingSerializeVersionOld = 0x1U; // deprecated
 constexpr uint32_t kTilingSerializeVersion = 0x2U;
@@ -64,7 +64,7 @@ static size_t CalcTilingSerializeSize(
   return total_size;
 }
 
-graphStatus HostResourceSerializer::RecoverOpRunInfoToExtAttrs(HostResourceCenter &host_resource_center,
+graphStatus HostResourceSerializer::RecoverOpRunInfoToExtAttrs(const HostResourceCenter &host_resource_center,
                                                                const ComputeGraphPtr &graph) {
   const HostResourceManager *manager = host_resource_center.GetHostResourceMgr(HostResourceType::kTilingData);
   const TilingResourceManager *tiling_resource_manager = dynamic_cast<const TilingResourceManager *>(manager);
@@ -122,15 +122,15 @@ static graphStatus SerializeTilingStruct(const optiling::utils::OpRunInfo *const
   msg->tiling_key = op_run_info->GetTilingKey();
   msg->tiling_cond = op_run_info->GetTilingCond();
   msg->tiling_size = tiling_data_len;
-  msg->clear_atomic = op_run_info->GetScheduleMode();
-  msg->workspace_num = op_run_info->GetWorkspaceNum();
+  msg->clear_atomic = op_run_info->GetClearAtomic();
+  msg->workspace_num = static_cast<uint32_t>(op_run_info->GetWorkspaceNum());
   msg->schedule_mode = op_run_info->GetScheduleMode();
   msg->reserved0 = 0U;
   msg->reserved1 = 0U;
   msg->reserved2 = 0U;
   msg->reserved3 = 0U;
 
-  for (uint32_t i = 0UL; i < msg->workspace_num; ++i) {
+  for (size_t i = 0UL; i < msg->workspace_num; ++i) {
     GE_ASSERT_GRAPH_SUCCESS(op_run_info->GetWorkspace(i, msg->workspace[i]));
   }
   head += len_run_info_msg;
@@ -175,7 +175,7 @@ static graphStatus SerializeTilingDataToIds(const std::stringstream &tiling_stre
   return SUCCESS;
 }
 
-graphStatus HostResourceSerializer::SerializeTilingData(HostResourceCenter &host_resource_center,
+graphStatus HostResourceSerializer::SerializeTilingData(const HostResourceCenter &host_resource_center,
                                                         HostResourcePartition &partition) {
   const HostResourceManager *manager = host_resource_center.GetHostResourceMgr(HostResourceType::kTilingData);
   const TilingResourceManager *tiling_resource_manager = dynamic_cast<const TilingResourceManager *>(manager);
@@ -194,14 +194,14 @@ graphStatus HostResourceSerializer::SerializeTilingData(HostResourceCenter &host
   uint8_t *head = partition.buffer_.data();
   GE_ASSERT_NOTNULL(head);
   size_t remaining_size = total_size;
-  const size_t head_len = sizeof(TilingHeader);
+  constexpr size_t head_len = sizeof(TilingHeader);
   GE_ASSERT_TRUE(remaining_size > head_len);
   TilingHeader *tiling_head = PtrToPtr<uint8_t, TilingHeader>(head);
   tiling_head->version = kTilingSerializeVersion;
   tiling_head->magic = kTilingDataMagic;
   head += head_len;
   remaining_size -= head_len;
-  tiling_head->data_len = remaining_size;
+  tiling_head->data_len = static_cast<uint32_t>(remaining_size);
   for (const auto &iter : resource_to_keys) {
     const optiling::utils::OpRunInfo *const op_run_info = PtrToPtr<void, optiling::utils::OpRunInfo>(iter.first);
     GE_ASSERT_NOTNULL(op_run_info);
@@ -226,7 +226,7 @@ static graphStatus InitNewOpRunInfo(std::shared_ptr<optiling::utils::OpRunInfo> 
   op_run_info->SetBlockDim(run_info_msg->block_dim);
   op_run_info->SetClearAtomic(run_info_msg->clear_atomic);
   op_run_info->SetScheduleMode(run_info_msg->schedule_mode);
-  size_t ws_num = run_info_msg->workspace_num;
+  const size_t ws_num = run_info_msg->workspace_num;
   const size_t check_size = sizeof(OpRunInfoMsg) + ws_num * sizeof(int64_t);
   GE_ASSERT_TRUE(check_size <= part_len, "Tiling struct length mismatch, need size:[%zu], value_len:[%u]", check_size,
                  part_len);
@@ -238,7 +238,7 @@ static graphStatus InitNewOpRunInfo(std::shared_ptr<optiling::utils::OpRunInfo> 
   return SUCCESS;
 }
 
-graphStatus HostResourceSerializer::DeSerializeTilingData(HostResourceCenter &host_resource_center,
+graphStatus HostResourceSerializer::DeSerializeTilingData(const HostResourceCenter &host_resource_center,
                                                           const uint8_t *const data, size_t length) {
   const HostResourceManager *manager = host_resource_center.GetHostResourceMgr(HostResourceType::kTilingData);
   TilingResourceManager *tiling_resource_manager =
@@ -264,9 +264,9 @@ graphStatus HostResourceSerializer::DeSerializeTilingData(HostResourceCenter &ho
   shared_ptr<optiling::utils::OpRunInfo> op_run_info;
   while (pos < tiling_header->data_len) {
     GE_ASSERT_TRUE(pos + kTLLen <= tiling_header->data_len, "Tiling data bin is incomplete.");
-    TilingSerializeType serialize_type = static_cast<TilingSerializeType>(head[pos]);
+    const TilingSerializeType serialize_type = static_cast<TilingSerializeType>(head[pos]);
     pos++;
-    uint32_t len = *PtrToPtr<uint8_t, uint32_t>(&head[pos]);
+    const uint32_t len = *PtrToPtr<uint8_t, uint32_t>(&head[pos]);
     pos += sizeof(uint32_t);
     GE_ASSERT_TRUE(pos + len <= tiling_header->data_len);
     switch (serialize_type) {
@@ -285,7 +285,7 @@ graphStatus HostResourceSerializer::DeSerializeTilingData(HostResourceCenter &ho
       }
       case TilingSerializeType::kTilingIds: {
         GE_ASSERT_NOTNULL(op_run_info);
-        uint32_t cnt = len / sizeof(TilingId);
+        const uint32_t cnt = static_cast<uint32_t>(len / sizeof(TilingId));
         const TilingId *tiling_id = PtrToPtr<uint8_t, TilingId>(&head[pos]);
         for (uint32_t i = 0U; i < cnt; ++i) {
           std::shared_ptr<HostResource> host_resource = MakeShared<TilingResource>(op_run_info);

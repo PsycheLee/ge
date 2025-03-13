@@ -67,6 +67,11 @@ graphStatus GetBufferShape(const OutDataAnchorPtr &buffer, std::vector<Expressio
   return GetBufferShape(buffer.get(), dims);
 }
 
+graphStatus GetBufferShape(const InDataAnchorPtr &buffer, std::vector<Expression> &dims) {
+  GE_WARN_ASSERT(buffer != nullptr && buffer->GetPeerOutAnchor() != nullptr);
+  return GetBufferShape(buffer->GetPeerOutAnchor(), dims);
+}
+
 void GetStrideAndOffset(const Expression &expr, const std::vector<Expression> &symbols,
                         std::vector<Expression> &strides, Expression &offset) {
   const Expression simplified = expr.Simplify();

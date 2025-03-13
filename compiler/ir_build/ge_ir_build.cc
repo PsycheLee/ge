@@ -275,7 +275,7 @@ static void LoadOpsProto() {
   std::string opsproto_path;
   Status ret = PluginManager::GetOpsProtoPath(opsproto_path);
   if (ret != SUCCESS) {
-    GELOGW("Failed to get ops proto path!");
+    GELOGW("Unsuccessful to get ops proto path!");
   }
   GELOGI("Get opsproto path is %s", opsproto_path.c_str());
   OpsProtoManager *manager = OpsProtoManager::Instance();
@@ -304,7 +304,7 @@ static graphStatus aclgrphBuildInitializeImpl(std::map<std::string, std::string>
   SetBuildGraphModeOffline(global_options);
   // check supported global options
   if (IrbuildCheckSupportedGlobalOptions(global_options) != GRAPH_SUCCESS) {
-    GELOGW("[Check][Supported Global Options] falied!");
+    GELOGW("[Check][Supported Global Options] unsuccessful!");
   }
 
   // check global options
@@ -507,7 +507,7 @@ bool Impl::IsAttrIndexSetByUser(const ComputeGraphPtr &compute_graph,
         }
         attr_index.push_back(index);
       } else {
-        GELOGW("[Get][AttrIndex] Get index[%ld] failed for op[%s].", index, op->GetName().c_str());
+        GELOGW("[Get][AttrIndex] Get index[%ld] unsuccessful for op[%s].", index, op->GetName().c_str());
       }
     }
   }
@@ -899,7 +899,7 @@ void Impl::SetRtSocVersion() const {
     const char *soc_version = it->second.c_str();
     rtError_t rt_ret = rtSetSocVersion(soc_version);
     if (rt_ret != RT_ERROR_NONE) {
-      GELOGW("Set soc version %s failed. ret:0x%X", soc_version, rt_ret);
+      GELOGW("Set soc version %s unsuccessful. ret:0x%X", soc_version, rt_ret);
     }
     GELOGD("Set soc version %s success.", soc_version);
   }
