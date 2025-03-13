@@ -2476,4 +2476,64 @@ TEST_F(ExecutorDumperUT, ExecutorExceptionDumpInfoWrapperUT) {
   EXPECT_EQ(unit.args, 0U);
   EXPECT_EQ(unit.args_size, 0U);
 }
+
+TEST_F(ExecutorDumperUT, InitOrderHoldersFromExeGraph_UT) {
+  GlobalDumper::GetInstance()->SetEnableFlags(1UL);
+  auto executor = BuildExecutorFromSingleNodeForDump();
+  ASSERT_NE(executor, nullptr);
+  auto dumper = executor->GetSubscribers().MutableBuiltInSubscriber<ExecutorDumper>(BuiltInSubscriberType::kDumper);
+  ASSERT_NE(dumper, nullptr);
+  dumper->kernel_idxes_to_dump_units_.clear();
+  dumper->kernel_idxes_to_dump_units_.resize(2);
+
+  // normal exec node, add dependency
+  NodeDumpUnit dump_unit;
+  Node node;
+  node.node_id = 0;
+  size_t total_size = 0UL;
+  ComputeNodeInfo::CalcSize(1, 1, 1, total_size);
+  auto compute_node_info_holder = ge::ComGraphMakeUnique<uint8_t[]>(total_size);
+  ComputeNodeInfo *compute_node_info = ge::PtrToPtr<uint8_t, ComputeNodeInfo>(compute_node_info_holder.get());
+  compute_node_info->Init(1, 1, 1, "Test_1025", "Launch");
+  uint8_t holder[sizeof(KernelExtendInfo)];
+  KernelExtendInfo *extend_kernel_info = reinterpret_cast<KernelExtendInfo *>(holder);
+  extend_kernel_info->SetKernelName("Test_1025");
+  extend_kernel_info->SetKernelType("AicpuLaunchCCKernel");
+  KernelRunContext kernel_run_context;
+  kernel_run_context.input_size = 1;
+  kernel_run_context.output_size = 1;
+  kernel_run_context.compute_node_info = static_cast<void *>(compute_node_info);
+  kernel_run_context.kernel_extend_info = static_cast<void *>(extend_kernel_info);
+  node.context = kernel_run_context;
+
+  dumper->kernel_names_to_exe_nodes_.emplace("Test_1025", &node);
+  dumper->kernel_idxes_to_dump_units_.clear();
+  dumper->kernel_idxes_to_dump_units_.resize(2);
+  dumper->InitOrderHoldersFromExeGraph("Test_1025", &dump_unit);
+  EXPECT_EQ(dumper->kernel_idxes_to_dump_units_[0].size(), 1);
+  EXPECT_EQ(dumper->kernel_idxes_to_dump_units_[0][0], &dump_unit);
+
+  // SendEvents node, no dependency
+  Node node1;
+  node1.node_id = 1;
+  total_size = 0UL;
+  ComputeNodeInfo::CalcSize(1, 1, 1, total_size);
+  auto compute_node_info_holder1 = ge::ComGraphMakeUnique<uint8_t[]>(total_size);
+  ComputeNodeInfo *compute_node_info1 = ge::PtrToPtr<uint8_t, ComputeNodeInfo>(compute_node_info_holder1.get());
+  compute_node_info1->Init(1, 1, 1, "SendEvent_1025", "SendEvents");
+  uint8_t holder1[sizeof(KernelExtendInfo)];
+  KernelExtendInfo *extend_kernel_info1 = reinterpret_cast<KernelExtendInfo *>(holder1);
+  extend_kernel_info1->SetKernelName("SendEvent_1025");
+  extend_kernel_info1->SetKernelType("SendEvents");
+  KernelRunContext kernel_run_context1;
+  kernel_run_context1.input_size = 1;
+  kernel_run_context1.output_size = 1;
+  kernel_run_context1.compute_node_info = static_cast<void *>(compute_node_info1);
+  kernel_run_context1.kernel_extend_info = static_cast<void *>(extend_kernel_info1);
+  node1.context = kernel_run_context1;
+
+  dumper->kernel_names_to_exe_nodes_.emplace("SendEvent_1025", &node1);
+  dumper->InitOrderHoldersFromExeGraph("SendEvent_1025", &dump_unit);
+  EXPECT_EQ(dumper->kernel_idxes_to_dump_units_[1].size(), 0);
+}
 }  // namespace gert
