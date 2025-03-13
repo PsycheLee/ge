@@ -8,7 +8,7 @@
  * ===================================================================================================================*/
 
 #include "codegen_infershape.h"
-#include "ascgen_log.h"
+#include "common/ge_common/debug/log.h"
 #include "proto/ge_ir.pb.h"
 #include "code_printer.h"
 
@@ -67,7 +67,7 @@ std::string InfershapeGen::GenInferShapeFunc(const std::vector<std::vector<std::
   InfershapeGen::GenInferDefine(printer);
 
   if (shape_info.empty()) {
-    ERROR_PRINT("GenInferShapeFuncForOneNode shape_info is empty.");
+    GELOGE(ge::FAILED, "GenInferShapeFuncForOneNode shape_info is empty.");
     return "";
   }
 

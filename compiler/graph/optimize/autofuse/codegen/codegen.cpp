@@ -7,7 +7,7 @@
 #include "codegen_tiling_data.h"
 #include "tiling_key_stub.h"
 #include "ascir_utils.h"
-#include "ascgen_log.h"
+#include "common/ge_common/debug/log.h"
 #include "codegen_infershape.h"
 
 using namespace codegen;
@@ -26,12 +26,12 @@ Status Codegen::Generate(const ascir::HintGraph &graph,
                                 const std::map<std::string, std::pair<int64_t,int64_t>> &shape_info,
                                 const std::vector<ascir::ScheduleResult>& schedule_results, CodegenResult &result) const {
   auto hint_graph = ascir::utils::DebugHintGraphStr(graph);
-  LOG_PRINT("hint graph:\n%s", hint_graph.c_str());
+  GELOGI("hint graph:\n%s", hint_graph.c_str());
   for (auto schedule_result : schedule_results) {
     for (auto schedule_group : schedule_result.schedule_groups) {
       for (auto impl : schedule_group.impl_graphs) {
         auto impl_graph = ascir::utils::DebugImplGraphStr(impl);
-        LOG_PRINT("impl graph:\n%s", impl_graph.c_str());
+        GELOGI("impl graph:\n%s", impl_graph.c_str());
       }
     }
   }
@@ -40,19 +40,19 @@ Status Codegen::Generate(const ascir::HintGraph &graph,
   result.tiling_data = GenerateTilingData(graph, schedule_results);
   result.tiling = GenerateTiling(graph, schedule_results, shape_info);
 
-  return ASCCOMMON_SUC;
+  return ge::SUCCESS;
 }
 
 Status Codegen::Generate(const ascir::HintGraph &graph,
                                 const std::map<std::string, std::string> &shape_info,
                                 const std::vector<ascir::ScheduleResult>& schedule_results, CodegenResult &result) const {
   auto hint_graph = ascir::utils::DebugHintGraphStr(graph);
-  LOG_PRINT("hint graph:\n%s", hint_graph.c_str());
+  GELOGI("hint graph:\n%s", hint_graph.c_str());
   for (auto schedule_result : schedule_results) {
     for (auto schedule_group : schedule_result.schedule_groups) {
       for (auto impl : schedule_group.impl_graphs) {
         auto impl_graph = ascir::utils::DebugImplGraphStr(impl);
-        LOG_PRINT("impl graph:\n%s", impl_graph.c_str());
+        GELOGI("impl graph:\n%s", impl_graph.c_str());
       }
     }
   }
@@ -62,7 +62,7 @@ Status Codegen::Generate(const ascir::HintGraph &graph,
   result.tiling_data = GenerateTilingData(graph, schedule_results);
   result.tiling = GenerateTiling(graph, schedule_results, shape_info);
 
-  return ASCCOMMON_SUC;
+  return ge::SUCCESS;
 }
 
 std::string Codegen::GenerateProto(const ascir::HintGraph &graph) const {

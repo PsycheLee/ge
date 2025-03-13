@@ -5,7 +5,7 @@
 #include "attr_utils.h"
 #include "ascir_ops.h"
 #include "codegen_common.h"
-#include "ascgen_log.h"
+#include "common/ge_common/debug/log.h"
 #include "graph/ascend_ir/utils/asc_tensor_utils.h"
 #include "common/checker.h"
 
@@ -113,11 +113,11 @@ Status Tensor::DtypeName(ge::DataType dtype, std::string &dtype_name) {
   };
 
   if (dtype >= sizeof(type_names) / sizeof(type_names[0]) || type_names[dtype] == "") {
-      ERROR_PRINT("Codegen unsupported data type:%d", static_cast<int32_t>(dtype));
-      return ASCCOMMON_ERR;
+      GELOGE(ge::FAILED, "Codegen unsupported data type:%d", static_cast<int32_t>(dtype));
+      return ge::FAILED;
   }
   dtype_name = type_names[dtype];
-  return ASCCOMMON_SUC;
+  return ge::SUCCESS;
 }
 
 const Type Tensor::GlobalTensorTypes(std::string &dtype_name) {
@@ -175,7 +175,7 @@ Tensor::Tensor(const ascir::TensorAttr& tensor, std::string &dtype_name, const f
 Status Tensor::SetGlobalBuffer(GM_ADDR global, const std::string &offset, std::string &result) const {
   std::stringstream ss;
   std::string dtype_name;
-  ASCCOMMON_CHK_STATUS_RET(Tensor::DtypeName(this->dtype, dtype_name),
+  GE_CHK_STATUS_RET(Tensor::DtypeName(this->dtype, dtype_name),
     "Codegen get data type:%d failed", static_cast<int32_t>(this->dtype));
 
   if (!offset.empty() && offset != "0") {
@@ -186,7 +186,7 @@ Status Tensor::SetGlobalBuffer(GM_ADDR global, const std::string &offset, std::s
       << "(__gm__ " << dtype_name << "*)" << global << ");";
   }
   result = ss.str();
-  return ASCCOMMON_SUC;
+  return ge::SUCCESS;
 }
 
 Status codegen::PositionValue(ascir::Position position, std::string &result) {
@@ -199,12 +199,12 @@ Status codegen::PositionValue(ascir::Position position, std::string &result) {
 
   auto it = positionValues.find(static_cast<size_t>(position));
   if (it == positionValues.end()) {
-    ERROR_PRINT("Codegen position value[%d] invalid", static_cast<int32_t>(position));
-    return ASCCOMMON_ERR;
+    GELOGE(ge::FAILED, "Codegen position value[%d] invalid", static_cast<int32_t>(position));
+    return ge::FAILED;
   }
 
   result = it->second;
-  return ASCCOMMON_SUC;
+  return ge::SUCCESS;
 }
 
 MergeScope::MergeScope(ascir::MergeScopeId id, ascir::Position position)
@@ -330,19 +330,19 @@ std::string Tiler::Offset(const std::vector<ascir::AxisId> &current_axis, const 
 Status Tiler::BlkNum(ge::DataType dtype, const ascir::SizeExpr &size, std::string &result) const {
   std::stringstream ss;
   std::string blk_num;
-  ASCCOMMON_CHK_STATUS_RET(KernelUtils::BlkNum(dtype, blk_num), "Codegen get blk num failed");
+  GE_CHK_STATUS_RET(KernelUtils::BlkNum(dtype, blk_num), "Codegen get blk num failed");
   ss << blk_num << "(" << this->Size(size) << ")";
   result = ss.str();
-  return ASCCOMMON_SUC;
+  return ge::SUCCESS;
 }
 
 Status Tiler::BlkNumDiff(ge::DataType dtype, const ascir::SizeExpr &size_a, const ascir::SizeExpr &size_b, std::string &result) const {
   std::stringstream ss;
   std::string blk_num;
-  ASCCOMMON_CHK_STATUS_RET(KernelUtils::BlkNum(dtype, blk_num), "Codegen get blk num failed");
+  GE_CHK_STATUS_RET(KernelUtils::BlkNum(dtype, blk_num), "Codegen get blk num failed");
   ss << blk_num << "(" << this->Size(size_a) << " - " << this->Size(size_b) << ")";
   result = ss.str();
-  return ASCCOMMON_SUC;
+  return ge::SUCCESS;
 }
 
 std::string Tiler::TensorVectorizedOffset(const std::vector<ascir::AxisId> &current_axis, const Tensor &tensor) const {
@@ -372,10 +372,10 @@ void codegen::Tiler::AddSizeVar(ascir::SizeVar size) {
 Status codegen::Tiler::AddAxis(const ascir::Axis &axis) {
   auto [new_axis, insert_success] = this->axis.emplace(axis.id, codegen::Axis(axis));
   if (!insert_success) {
-    ERROR_PRINT("Codegen insert axis[%ld] fail", axis.id);
-    return ASCCOMMON_ERR;
+    GELOGE(ge::FAILED, "Codegen insert axis[%ld] fail", axis.id);
+    return ge::FAILED;
   }
-  return ASCCOMMON_SUC;
+  return ge::SUCCESS;
 }
 
 void codegen::Tiler::GetOriginalMergedAxis(const ascir::Axis &current_axis, std::vector<ascir::AxisId> &results) {
@@ -520,7 +520,7 @@ std::string Tiler::TensorVectorizedSize(const Tensor &tensor) const {
 const Axis &Tiler::GetAxis(const ascir::AxisId id) const {
   auto iter = this->axis.find(id);
   if (iter == this->axis.end()) {
-    ERROR_PRINT("Codegen axis[%ld] not found", id);
+    GELOGE(ge::FAILED, "Codegen axis[%ld] not found", id);
     throw std::runtime_error("Axis not found " + to_string(id));
   }
 
@@ -530,7 +530,7 @@ const Axis &Tiler::GetAxis(const ascir::AxisId id) const {
 Axis &Tiler::_GetAxis(const ascir::AxisId id) {
   auto iter = this->axis.find(id);
   if (iter == this->axis.end()) {
-    ERROR_PRINT("Codegen axis[%ld] not found", id);
+    GELOGE(ge::FAILED, "Codegen axis[%ld] not found", id);
     throw std::runtime_error("Axis not found " + to_string(id));
   }
 
@@ -563,8 +563,8 @@ Status codegen::Tiler::LoopSizeCal(std::string &result) const {
     }
 
     if (inner_axis_id == ge::kIdNone) {
-      ERROR_PRINT("Codegen out axis[%s] has no relative block inner axis", out_axis.Str().c_str());
-      return ASCCOMMON_ERR;
+      GELOGE(ge::FAILED, "Codegen out axis[%s] has no relative block inner axis", out_axis.Str().c_str());
+      return ge::FAILED;
     }
     std::string from = this->AxisSize(GetAxis(GetAxis(outer_axis_id).from[0]));
     std::string outter_axis = GetAxis(outer_axis_id).Str();
@@ -578,7 +578,7 @@ Status codegen::Tiler::LoopSizeCal(std::string &result) const {
     break;
   }
   result = ss.str();
-  return ASCCOMMON_SUC;
+  return ge::SUCCESS;
 }
 
 std::string codegen::Tiler::GenAxisSizeNew(const ascir::AxisId id) const {
@@ -691,17 +691,17 @@ std::string KernelUtils::Sum() {
 Status KernelUtils::BlkNum(ge::DataType dtype, std::string &result) {
   std::stringstream ss;
   std::string dtype_name;
-  ASCCOMMON_CHK_STATUS_RET(Tensor::DtypeName(dtype, dtype_name), "Codegen get data type:%d failed", static_cast<int32_t>(dtype));
+  GE_CHK_STATUS_RET(Tensor::DtypeName(dtype, dtype_name), "Codegen get data type:%d failed", static_cast<int32_t>(dtype));
   ss << "KernelUtils::BlkNum<" << dtype_name << ">";
   result = ss.str();
-  return ASCCOMMON_SUC;
+  return ge::SUCCESS;
 }
 
 Status KernelUtils::BlkAlign(ge::DataType dtype, std::string &result) {
   std::string dtype_name;
-  ASCCOMMON_CHK_STATUS_RET(Tensor::DtypeName(dtype, dtype_name), "Codegen get data type:%d failed", static_cast<int32_t>(dtype));
+  GE_CHK_STATUS_RET(Tensor::DtypeName(dtype, dtype_name), "Codegen get data type:%d failed", static_cast<int32_t>(dtype));
   result = "KernelUtils::BlkAlign<" + dtype_name + ">";
-  return ASCCOMMON_SUC;
+  return ge::SUCCESS;
 }
 
 std::string KernelUtils::SizeAlign() {
@@ -751,8 +751,8 @@ TPipe::TPipe(const std::string &name, const Tiler &tiler)
 
 Status TPipe::AddTensor(const Tensor& tensor) {
   auto [ret, is_insert] = this->tensors.emplace(tensor.id, tensor);
-  ASCCOMMON_ASSERT_TRUE(is_insert, "Codegen tensor[%ld,%s] is already added",
-    tensor.id, tensor.name.c_str());
+  GE_CHK_BOOL_RET_STATUS(is_insert, ge::FAILED, "Codegen tensor[%ld,%s] is already added",
+                         tensor.id, tensor.name.c_str());
 
   auto &t = ret->second;
   if (t.merge_scope != ge::kIdNone &&
@@ -763,9 +763,9 @@ Status TPipe::AddTensor(const Tensor& tensor) {
       new_scope->second.tensors.push_back(t.id);
     } else {
       if (merge_scope->second.position != t.position) {
-        ERROR_PRINT("Merge scope for tensor[%s] position mismatch between %d and %d", t.name.c_str(),
+        GELOGE(ge::FAILED, "Merge scope for tensor[%s] position mismatch between %d and %d", t.name.c_str(),
                     static_cast<int32_t>(t.position), static_cast<int32_t>(merge_scope->second.position));
-        return ASCCOMMON_ERR;
+        return ge::FAILED;
       }
       merge_scope->second.tensors.push_back(t.id);
     }
@@ -773,19 +773,19 @@ Status TPipe::AddTensor(const Tensor& tensor) {
 
   if (t.alloc_type == ge::AllocType::kAllocTypeQueue) {
     if (t.que_id == ge::kIdNone) {
-        ERROR_PRINT("Codegen tensor[%ld,%s] queue is none", t.id, t.name.c_str());
-        return ASCCOMMON_ERR;
+        GELOGE(ge::FAILED, "Codegen tensor[%ld,%s] queue is none", t.id, t.name.c_str());
+        return ge::FAILED;
     }
 
     TQue* que = nullptr;
     auto iter = this->ques.find(t.que_id);
     if (iter == this->ques.end()) {
       std::string position;
-      ASCCOMMON_CHK_STATUS_RET(PositionValue(t.position, position), "Codegen get position value failed");
+      GE_CHK_STATUS_RET(PositionValue(t.position, position), "Codegen get position value failed");
       bool need_que_bind = load_store_qids.find(t.que_id) != load_store_qids.cend();
       if (need_que_bind) {
         std::string dst_position;
-        ASCCOMMON_CHK_STATUS_RET(PositionValue(ge::Position::kPositionVecOut, dst_position),
+        GE_CHK_STATUS_RET(PositionValue(ge::Position::kPositionVecOut, dst_position),
                                  "Codegen get position value failed");
         auto [new_que, is_insert] =
             this->ques.emplace(t.que_id, TQue{t.que_id, t.position, position, dst_position});
@@ -805,15 +805,15 @@ Status TPipe::AddTensor(const Tensor& tensor) {
     }
   } else if (t.alloc_type == ge::AllocType::kAllocTypeBuffer) {
     if (t.buf_id == ge::kIdNone) {
-        ERROR_PRINT("Codegen tensor[%ld,%s] buffer is none", t.id, t.name.c_str());
-        return ASCCOMMON_ERR;
+        GELOGE(ge::FAILED, "Codegen tensor[%ld,%s] buffer is none", t.id, t.name.c_str());
+        return ge::FAILED;
     }
 
     TBuf *buf = nullptr;
     auto iter = this->bufs.find(t.buf_id);
     if (iter == this->bufs.end()) {
       std::string position;
-      ASCCOMMON_CHK_STATUS_RET(PositionValue(t.position, position), "Codegen get position value failed");
+      GE_CHK_STATUS_RET(PositionValue(t.position, position), "Codegen get position value failed");
       auto [new_buf, is_insert] = this->bufs.emplace(t.buf_id, TBuf{t.buf_id, t.position, position});
       buf = &new_buf->second;
     } else {
@@ -821,9 +821,9 @@ Status TPipe::AddTensor(const Tensor& tensor) {
     }
 
     if (buf->position != t.position) {
-        ERROR_PRINT("Codegen buf position mismatch for tensor[%s] between %d and %d", t.name.c_str(),
+        GELOGE(ge::FAILED, "Codegen buf position mismatch for tensor[%s] between %d and %d", t.name.c_str(),
                     static_cast<int32_t>(t.position), static_cast<int32_t>(buf->position));
-        return ASCCOMMON_ERR;
+        return ge::FAILED;
     }
 
     if (t.merge_scope != ge::kIdNone) {
@@ -833,48 +833,48 @@ Status TPipe::AddTensor(const Tensor& tensor) {
     }
   }
 
-  return ASCCOMMON_SUC;
+  return ge::SUCCESS;
 }
 
 Status TPipe::AddTensor(const ascir::TensorAttr &tensor_attr, const std::string& name) {
   auto tensor_val_name = codegen::GenValueName(name);
   std::string dtype_name;
-  ASCCOMMON_CHK_STATUS_RET(Tensor::DtypeName(tensor_attr.attr.dtype, dtype_name), "Codegen get data type:%d failed",
+  GE_CHK_STATUS_RET(Tensor::DtypeName(tensor_attr.attr.dtype, dtype_name), "Codegen get data type:%d failed",
     static_cast<int32_t>(tensor_attr.attr.dtype));
   Tensor tensor(tensor_attr, dtype_name, tensor_val_name);
-  ASCCOMMON_CHK_STATUS_RET(tensor.Init(), "Codegen tensor init failed");
-  ASCCOMMON_CHK_STATUS_RET(this->AddTensor(tensor), "Codegen add tensor failed");
-  return ASCCOMMON_SUC;
+  GE_CHK_STATUS_RET(tensor.Init(), "Codegen tensor init failed");
+  GE_CHK_STATUS_RET(this->AddTensor(tensor), "Codegen add tensor failed");
+  return ge::SUCCESS;
 }
 
 Status TPipe::AddTensor(const ascir::TensorAttr &tensor_attr, const float const_value, const std::string& name) {
   auto tensor_val_name = codegen::GenValueName(name);
   std::string dtype_name;
-  ASCCOMMON_CHK_STATUS_RET(Tensor::DtypeName(tensor_attr.attr.dtype, dtype_name), "Codegen get data type:%d failed",
+  GE_CHK_STATUS_RET(Tensor::DtypeName(tensor_attr.attr.dtype, dtype_name), "Codegen get data type:%d failed",
     static_cast<int32_t>(tensor_attr.attr.dtype));
   Tensor tensor(tensor_attr, dtype_name, const_value, tensor_val_name);
-  ASCCOMMON_CHK_STATUS_RET(tensor.Init(), "Codegen tensor init failed");
-  ASCCOMMON_CHK_STATUS_RET(this->AddTensor(tensor), "Codegen add tensor failed");
+  GE_CHK_STATUS_RET(tensor.Init(), "Codegen tensor init failed");
+  GE_CHK_STATUS_RET(this->AddTensor(tensor), "Codegen add tensor failed");
 
-  return ASCCOMMON_SUC;
+  return ge::SUCCESS;
 }
 
 Status TPipe::AddTensor(const ascir::TensorAttr &tensor_attr, const ascir::SizeExpr& const_value, const std::string& name) {
   auto tensor_val_name = codegen::GenValueName(name);
   std::string dtype_name;
-  ASCCOMMON_CHK_STATUS_RET(Tensor::DtypeName(tensor_attr.attr.dtype, dtype_name), "Codegen get data type:%d failed",
+  GE_CHK_STATUS_RET(Tensor::DtypeName(tensor_attr.attr.dtype, dtype_name), "Codegen get data type:%d failed",
     static_cast<int32_t>(tensor_attr.attr.dtype));
   Tensor tensor(tensor_attr, dtype_name, const_value, tensor_val_name);
-  ASCCOMMON_CHK_STATUS_RET(tensor.Init(), "Codegen tensor init failed");
-  ASCCOMMON_CHK_STATUS_RET(this->AddTensor(tensor), "Codegen add tensor failed");
+  GE_CHK_STATUS_RET(tensor.Init(), "Codegen tensor init failed");
+  GE_CHK_STATUS_RET(this->AddTensor(tensor), "Codegen add tensor failed");
 
-  return ASCCOMMON_SUC;
+  return ge::SUCCESS;
 }
 
 const TQue &TPipe::GetQue(const ascir::QueId id) const {
   auto iter = this->ques.find(id);
   if (iter == this->ques.end()) {
-    ERROR_PRINT("Codegen que[%d] not found", id);
+    GELOGE(ge::FAILED, "Codegen que[%d] not found", id);
     throw std::runtime_error("Que not found " + to_string(id));
   }
 
@@ -884,7 +884,7 @@ const TQue &TPipe::GetQue(const ascir::QueId id) const {
 const TBuf &TPipe::GetBuf(const ascir::BufId id) const {
   auto iter = this->bufs.find(id);
   if (iter == this->bufs.end()) {
-    ERROR_PRINT("Codegen buf[%d] not found", id);
+    GELOGE(ge::FAILED, "Codegen buf[%d] not found", id);
     throw std::runtime_error("Buf not found " + to_string(id));
   }
 
@@ -894,7 +894,7 @@ const TBuf &TPipe::GetBuf(const ascir::BufId id) const {
 const Tensor &TPipe::GetTensor(const ascir::TensorId id) const {
   auto iter = this->tensors.find(id);
   if (iter == this->tensors.end()) {
-    ERROR_PRINT("Codegen tensor[%ld] not found", id);
+    GELOGE(ge::FAILED, "Codegen tensor[%ld] not found", id);
     throw std::runtime_error("Tensor not found " + to_string(id));
   }
 
@@ -904,7 +904,7 @@ const Tensor &TPipe::GetTensor(const ascir::TensorId id) const {
 Status TPipe::TensorAlloc(const Tensor& tensor, std::string &result) const {
   if (tensor.is_constant) {
     result = "";
-    return ASCCOMMON_SUC;
+    return ge::SUCCESS;
   }
 
   std::stringstream ss;
@@ -918,41 +918,41 @@ Status TPipe::TensorAlloc(const Tensor& tensor, std::string &result) const {
   } else if (tensor.alloc_type == ge::AllocType::kAllocTypeGlobal) {
       buf = &tensor;
   } else {
-      ERROR_PRINT("Codegen tensor[%ld, %s] alloc type[%d] not supported", tensor.id, tensor.name.c_str(),
+      GELOGE(ge::FAILED, "Codegen tensor[%ld, %s] alloc type[%d] not supported", tensor.id, tensor.name.c_str(),
                   static_cast<int32_t>(tensor.alloc_type));
-      return ASCCOMMON_ERR;
+      return ge::FAILED;
   }
 
   if (tensor.merge_scope == ge::kIdNone) {
       ss << tensor << ".SetAddrWithOffset(" << *buf << ", 0);" << std::endl;
   } else {
-      ERROR_PRINT("Codegen tensor[%ld, %s] merge scope[%ld] not supported", tensor.id, tensor.name.c_str(),
+      GELOGE(ge::FAILED, "Codegen tensor[%ld, %s] merge scope[%ld] not supported", tensor.id, tensor.name.c_str(),
                   tensor.merge_scope);
-      return ASCCOMMON_ERR;
+      return ge::FAILED;
   }
 
   result = ss.str();
-  return ASCCOMMON_SUC;
+  return ge::SUCCESS;
 }
 
 Status TPipe::InitTQueBuffers(const TQue &que, std::string &result) const {
   stringstream ss;
   std::string blk_align;
-  ASCCOMMON_CHK_STATUS_RET(KernelUtils::BlkAlign(ge::DT_UINT8, blk_align), "Codegen blk align failed");
+  GE_CHK_STATUS_RET(KernelUtils::BlkAlign(ge::DT_UINT8, blk_align), "Codegen blk align failed");
   ss << this->name << "."
      << "InitBuffer(" << que << ", " << que.buf_num << ", " << blk_align << "(" << que.size << "));";
   result = ss.str();
-  return ASCCOMMON_SUC;
+  return ge::SUCCESS;
 }
 
 Status TPipe::InitTBufBuffer(const TBuf &buf, std::string &result) const {
   stringstream ss;
   std::string blk_align;
-  ASCCOMMON_CHK_STATUS_RET(KernelUtils::BlkAlign(ge::DT_UINT8, blk_align), "Codegen blk align failed");
+  GE_CHK_STATUS_RET(KernelUtils::BlkAlign(ge::DT_UINT8, blk_align), "Codegen blk align failed");
   ss << this->name << "."
      << "InitBuffer(" << buf << ", " << blk_align << "(" << buf.size << "));";
   result = ss.str();
-  return ASCCOMMON_SUC;
+  return ge::SUCCESS;
 }
 
 std::string TPipe::TensorSizeCalc() const {
@@ -997,14 +997,14 @@ Status TPipe::MergeScopeSizeCalc(std::string &result) const {
     for (auto tid : merge_scope.tensors) {
       auto tensor = this->tensors.find(tid);
       if (tensor == this->tensors.end()) {
-        ERROR_PRINT("Codegen tensor[%ld] not found", tid);
-        return ASCCOMMON_ERR;
+        GELOGE(ge::FAILED, "Codegen tensor[%ld] not found", tid);
+        return ge::FAILED;
       }
 
       if (tensor->second.alloc_type != ge::AllocType::kAllocTypeQueue &&
           tensor->second.alloc_type != ge::AllocType::kAllocTypeBuffer) {
-        ERROR_PRINT("Codegen tensor[%ld] is not alloc from que/buf", tid);
-        return ASCCOMMON_ERR;
+        GELOGE(ge::FAILED, "Codegen tensor[%ld] is not alloc from que/buf", tid);
+        return ge::FAILED;
       }
 
       if (first) {
@@ -1018,7 +1018,7 @@ Status TPipe::MergeScopeSizeCalc(std::string &result) const {
       }
 
       std::string dtype_name;
-      ASCCOMMON_CHK_STATUS_RET(Tensor::DtypeName(tensor->second.dtype, dtype_name), "Codegen get data type:%d failed",
+      GE_CHK_STATUS_RET(Tensor::DtypeName(tensor->second.dtype, dtype_name), "Codegen get data type:%d failed",
         static_cast<int32_t>(tensor->second.dtype));
       tensor_size_sum << tensor->second.size << " * " << "sizeof(" << dtype_name << ")";
       if (tensor->second.alloc_type == ge::AllocType::kAllocTypeQueue) {
@@ -1036,7 +1036,7 @@ Status TPipe::MergeScopeSizeCalc(std::string &result) const {
   }
 
   result = ss.str();
-  return ASCCOMMON_SUC;
+  return ge::SUCCESS;
 }
 
 Status TPipe::LocalTQueAlloc(std::string &result) const {
@@ -1056,8 +1056,8 @@ Status TPipe::LocalTQueAlloc(std::string &result) const {
     for (auto mid : que.merge_scopes) {
       auto merge_scope = this->merge_scopes.find(mid);
       if (merge_scope == this->merge_scopes.end()) {
-        ERROR_PRINT("Codegen merge scope not found:%ld", mid);
-        return ASCCOMMON_ERR;
+        GELOGE(ge::FAILED, "Codegen merge scope not found:%ld", mid);
+        return ge::FAILED;
       }
 
       if (is_first) {
@@ -1076,8 +1076,8 @@ Status TPipe::LocalTQueAlloc(std::string &result) const {
     for (auto tid : que.not_merge_tensors) {
       auto tensor = this->tensors.find(tid);
       if (tensor == this->tensors.end()) {
-        ERROR_PRINT("Codegen tensor not found:%ld", tid);
-        return ASCCOMMON_ERR;
+        GELOGE(ge::FAILED, "Codegen tensor not found:%ld", tid);
+        return ge::FAILED;
       }
 
       if (is_first) {
@@ -1089,7 +1089,7 @@ Status TPipe::LocalTQueAlloc(std::string &result) const {
       }
 
       std::string dtype_name;
-      ASCCOMMON_CHK_STATUS_RET(Tensor::DtypeName(tensor->second.dtype, dtype_name), "Codegen get data type:%d failed",
+      GE_CHK_STATUS_RET(Tensor::DtypeName(tensor->second.dtype, dtype_name), "Codegen get data type:%d failed",
         static_cast<int32_t>(tensor->second.dtype));
       tensor_size_max << tensor->second.size << " * sizeof(" << dtype_name << ")";
       tensor_depth_max << tensor->second.que_depth;
@@ -1104,13 +1104,13 @@ Status TPipe::LocalTQueAlloc(std::string &result) const {
     ss << que.buf_num.DefineConst(tensor_bufnum_max.str()) << std::endl;
     ss << que.Define() << std::endl;
     std::string init;
-    ASCCOMMON_CHK_STATUS_RET(this->InitTQueBuffers(que, init), "Codegen init tque buffers failed");
+    GE_CHK_STATUS_RET(this->InitTQueBuffers(que, init), "Codegen init tque buffers failed");
     ss << init << std::endl;
     ss << std::endl;
   }
 
   result = ss.str();
-  return ASCCOMMON_SUC;
+  return ge::SUCCESS;
 }
 
 std::string TPipe::TmpBufAlloc() const {
@@ -1132,8 +1132,8 @@ Status TPipe::LocalTBufAlloc(std::string &result) const {
     for (auto mid : buf.merge_scopes) {
       auto merge_scope = this->merge_scopes.find(mid);
       if (merge_scope == this->merge_scopes.end()) {
-        ERROR_PRINT("Codegen merge scope not found:%ld", mid);
-        return ASCCOMMON_ERR;
+        GELOGE(ge::FAILED, "Codegen merge scope not found:%ld", mid);
+        return ge::FAILED;
       }
 
       if (is_first) {
@@ -1148,8 +1148,8 @@ Status TPipe::LocalTBufAlloc(std::string &result) const {
     for (auto tid : buf.not_merge_tensors) {
       auto tensor = this->tensors.find(tid);
       if (tensor == this->tensors.end()) {
-        ERROR_PRINT("Codegen tensor not found:%ld", tid);
-        return ASCCOMMON_ERR;
+        GELOGE(ge::FAILED, "Codegen tensor not found:%ld", tid);
+        return ge::FAILED;
       }
 
       if (is_first) {
@@ -1159,7 +1159,7 @@ Status TPipe::LocalTBufAlloc(std::string &result) const {
       }
 
       std::string dtype_name;
-      ASCCOMMON_CHK_STATUS_RET(Tensor::DtypeName(tensor->second.dtype, dtype_name), "Codegen get data type:%d failed",
+      GE_CHK_STATUS_RET(Tensor::DtypeName(tensor->second.dtype, dtype_name), "Codegen get data type:%d failed",
         static_cast<int32_t>(tensor->second.dtype));
       tensor_size_max << tensor->second.size << " * sizeof(" << dtype_name << ")";
     }
@@ -1169,14 +1169,14 @@ Status TPipe::LocalTBufAlloc(std::string &result) const {
     ss << buf.size.DefineConst(tensor_size_max.str()) << std::endl;
     ss << buf.Define() << std::endl;
     std::string init;
-    ASCCOMMON_CHK_STATUS_RET(this->InitTBufBuffer(buf, init), "Codegen init tbuf buffer failed");
+    GE_CHK_STATUS_RET(this->InitTBufBuffer(buf, init), "Codegen init tbuf buffer failed");
     ss << init << std::endl;
     ss << buf.AllocBuf() << std::endl;
     ss << std::endl;
   }
 
   result = ss.str();
-  return ASCCOMMON_SUC;
+  return ge::SUCCESS;
 }
 
 Status TPipe::LocalTensorQueBufAlloc(std::string &result) const {
@@ -1184,16 +1184,16 @@ Status TPipe::LocalTensorQueBufAlloc(std::string &result) const {
   std::string tmp;
   ss << this->TensorSizeCalc();
   ss << std::endl;
-  ASCCOMMON_CHK_STATUS_RET(this->MergeScopeSizeCalc(tmp), "Codegen merge scope size failed");
+  GE_CHK_STATUS_RET(this->MergeScopeSizeCalc(tmp), "Codegen merge scope size failed");
   ss << tmp;
   ss << std::endl;
-  ASCCOMMON_CHK_STATUS_RET(this->LocalTBufAlloc(tmp), "Codegen alloc local tbuf failed");
+  GE_CHK_STATUS_RET(this->LocalTBufAlloc(tmp), "Codegen alloc local tbuf failed");
   ss << tmp;
-  ASCCOMMON_CHK_STATUS_RET(this->LocalTQueAlloc(tmp), "Codegen alloc local tque failed");
+  GE_CHK_STATUS_RET(this->LocalTQueAlloc(tmp), "Codegen alloc local tque failed");
   ss << tmp;
 
   result = ss.str();
-  return ASCCOMMON_SUC;
+  return ge::SUCCESS;
 }
 
 std::string TPipe::SyncMte3ToMte2(const Tensor in_tensor) const {
@@ -1224,7 +1224,7 @@ Status LoopAxisDistance(const std::vector<ascir::AxisId> &current_loop,
                      const ascir::AxisId node_loop_axis, int32_t &distance) {
   if (node_sched_axis.size() == 0 || node_loop_axis == ge::kIdNone) {
     distance = current_loop.size();
-    return ASCCOMMON_SUC;
+    return ge::SUCCESS;
   }
 
   int same_axis_num = 0;
@@ -1245,24 +1245,24 @@ Status LoopAxisDistance(const std::vector<ascir::AxisId> &current_loop,
   }
 
   if (loop_axis_pos < 0) {
-    ERROR_PRINT("Codegen node loop axis not found in node_sched_axis");
-    return ASCCOMMON_ERR;
+    GELOGE(ge::FAILED, "Codegen node loop axis not found in node_sched_axis");
+    return ge::FAILED;
   }
 
   if (same_axis_num < current_loop.size()) {
     if (loop_axis_pos < same_axis_num) {
       distance = - (current_loop.size() - loop_axis_pos);
-      return ASCCOMMON_SUC;
+      return ge::SUCCESS;
     } else {
       distance = - (current_loop.size() - same_axis_num);
-      return ASCCOMMON_SUC;
+      return ge::SUCCESS;
     }
   } else {
     distance = (loop_axis_pos + 1) - current_loop.size();
-    return ASCCOMMON_SUC;
+    return ge::SUCCESS;
   }
 
-  return ASCCOMMON_SUC;
+  return ge::SUCCESS;
 }
 
 ApiTensor::ApiTensor()
@@ -1289,7 +1289,7 @@ Status NopApicall(std::string func, const TPipe &tpipe, const std::vector<ascir:
                        const std::vector<std::reference_wrapper<const Tensor>> &inputs,
                        const std::vector<std::reference_wrapper<const Tensor>> &outputs, const ApiAttr &api_attr, std::string &result) {
   result = "";
-  return ASCCOMMON_SUC;
+  return ge::SUCCESS;
 }
 
 Status CastApicall(std::string unaryname, const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
@@ -1302,7 +1302,7 @@ Status CastApicall(std::string unaryname, const TPipe &tpipe, const std::vector<
      << tpipe.tiler.TensorVectorizedOffset(current_axis, x) << "], "
      << "RoundMode::CAST_NONE, " << x.actual_size << ");" << std::endl;
   result = ss.str();
-  return ASCCOMMON_SUC;
+  return ge::SUCCESS;
 }
 
 Status UnaryApicall(std::string unaryname, const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
@@ -1314,7 +1314,7 @@ Status UnaryApicall(std::string unaryname, const TPipe &tpipe, const std::vector
     ss << unaryname << "(" << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], " << x << "["
        << tpipe.tiler.TensorVectorizedOffset(current_axis, x) << "], " << x.actual_size << ");" << std::endl;
     result = ss.str();
-    return ASCCOMMON_SUC;
+    return ge::SUCCESS;
 }
 
 Status NoImplApicall(std::string unaryname, const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
@@ -1322,7 +1322,7 @@ Status NoImplApicall(std::string unaryname, const TPipe &tpipe, const std::vecto
                          const std::vector<std::reference_wrapper<const Tensor>> &outputs, std::string &result) {
   stringstream ss;
   result = ss.str();
-  return ASCCOMMON_SUC;
+  return ge::SUCCESS;
 }
 
 Status UnaryApiTmpCall(std::string unaryname, const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
@@ -1338,7 +1338,7 @@ Status UnaryApiTmpCall(std::string unaryname, const TPipe &tpipe, const std::vec
        << tpipe.tmp_buf
        << ");" << std::endl;
     result = ss.str();
-    return ASCCOMMON_SUC;
+    return ge::SUCCESS;
 }
 
 Status UnaryApiTmpV2Call(std::string unaryname, const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
@@ -1354,7 +1354,7 @@ Status UnaryApiTmpV2Call(std::string unaryname, const TPipe &tpipe, const std::v
        << x.actual_size
        << ");" << std::endl;
     result = ss.str();
-    return ASCCOMMON_SUC;
+    return ge::SUCCESS;
 }
 
 Status NegApicall(std::string binaryname, const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
@@ -1364,14 +1364,14 @@ Status NegApicall(std::string binaryname, const TPipe &tpipe, const std::vector<
   auto y = outputs[0].get();
   stringstream ss;
   std::string dtype_name;
-  ASCCOMMON_CHK_STATUS_RET(Tensor::DtypeName(x.dtype, dtype_name), "Codegen get data type:%d failed",
+  GE_CHK_STATUS_RET(Tensor::DtypeName(x.dtype, dtype_name), "Codegen get data type:%d failed",
     static_cast<int32_t>(x.dtype));
   ss << "Muls(" << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], "
     << x << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x) << "], "
     << "(" << dtype_name << ")(-1), "
     << x.actual_size << ");" << std::endl;
   result = ss.str();
-  return ASCCOMMON_SUC;
+  return ge::SUCCESS;
 }
 
 Status BinaryApicall(std::string binaryname, const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
@@ -1393,7 +1393,7 @@ Status BinaryApicall(std::string binaryname, const TPipe &tpipe, const std::vect
     stringstream ss;
     if (isScalar) {
       std::string dtype_name;
-      ASCCOMMON_CHK_STATUS_RET(Tensor::DtypeName(x1.dtype, dtype_name), "Codegen get data type:%d failed",
+      GE_CHK_STATUS_RET(Tensor::DtypeName(x1.dtype, dtype_name), "Codegen get data type:%d failed",
         static_cast<int32_t>(x1.dtype));
       if (binaryname == "Div" && switch_scalar) {
         ss << "ScalarDiv(" << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], "
@@ -1418,7 +1418,7 @@ Status BinaryApicall(std::string binaryname, const TPipe &tpipe, const std::vect
         << x1.actual_size << ");" << std::endl;
     }
     result = ss.str();
-    return ASCCOMMON_SUC;
+    return ge::SUCCESS;
 }
 
 Status WhereApicall(std::string binaryname, const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
@@ -1438,14 +1438,14 @@ Status WhereApicall(std::string binaryname, const TPipe &tpipe, const std::vecto
   ss << binaryname << "(" << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], "  // 输出
      << x1 << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x1) << "], ";                    // 输入1
   if (x2.is_constant) {
-    ASCCOMMON_CHK_STATUS_RET(Tensor::DtypeName(x2.dtype, dtype_name), "Codegen get data type:%d failed",
+    GE_CHK_STATUS_RET(Tensor::DtypeName(x2.dtype, dtype_name), "Codegen get data type:%d failed",
       static_cast<int32_t>(x2.dtype));
     ss << "(" << dtype_name << ")" << x2 << ", ";  // 输入2
   } else {
     ss << x2 << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x2) << "], ";  // 输入2
   }
   if (x3.is_constant) {
-    ASCCOMMON_CHK_STATUS_RET(Tensor::DtypeName(x3.dtype, dtype_name), "Codegen get data type:%d failed",
+    GE_CHK_STATUS_RET(Tensor::DtypeName(x3.dtype, dtype_name), "Codegen get data type:%d failed",
       static_cast<int32_t>(x3.dtype));
     ss << "(" << dtype_name << ")" << x3 << ", ";  // 输入3
   } else {
@@ -1453,7 +1453,7 @@ Status WhereApicall(std::string binaryname, const TPipe &tpipe, const std::vecto
   }
   ss << x1.actual_size << ", " << tpipe.tmp_buf << ");" << std::endl;
   result = ss.str();
-  return ASCCOMMON_SUC;
+  return ge::SUCCESS;
 }
 
 Status BinaryTmpApicall(std::string binaryname, const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
@@ -1474,7 +1474,7 @@ Status BinaryTmpApicall(std::string binaryname, const TPipe &tpipe, const std::v
      << tpipe.tmp_buf
      <<");"<< std::endl;
   result = ss.str();
-  return ASCCOMMON_SUC;
+  return ge::SUCCESS;
 }
 
 Status CompareApicall(std::string compare_mode, const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
@@ -1501,7 +1501,7 @@ Status CompareApicall(std::string compare_mode, const TPipe &tpipe, const std::v
     }
 
     result = ss.str();
-    return ASCCOMMON_SUC;
+    return ge::SUCCESS;
 }
 
 Status ReduceApicall(std::string api_name, const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
@@ -1515,8 +1515,8 @@ Status ReduceApicall(std::string api_name, const TPipe &tpipe, const std::vector
     };
     auto iter = api_names.find(api_name);
     if (iter == api_names.end()) {
-        ERROR_PRINT("Codegen unsupported reduce api::%s", api_name.c_str());
-        return ASCCOMMON_ERR;
+        GELOGE(ge::FAILED, "Codegen unsupported reduce api::%s", api_name.c_str());
+        return ge::FAILED;
     }
 
     auto& [reduce_func, binary_func] = iter->second;
@@ -1529,7 +1529,7 @@ Status ReduceApicall(std::string api_name, const TPipe &tpipe, const std::vector
 
     stringstream ss;
     std::string dtype_name;
-    ASCCOMMON_CHK_STATUS_RET(Tensor::DtypeName(y.dtype, dtype_name), "Codegen get data type:%d failed",
+    GE_CHK_STATUS_RET(Tensor::DtypeName(y.dtype, dtype_name), "Codegen get data type:%d failed",
       static_cast<int32_t>(y.dtype));
     std::cout<<"Tensor::DtypeName(y.dtype ) == "<< dtype_name <<std::endl;
     ss << "ReduceLast<"
@@ -1546,7 +1546,7 @@ Status ReduceApicall(std::string api_name, const TPipe &tpipe, const std::vector
         << tpipe.tmp_buf
         << ");" << std::endl;
     result = ss.str();
-    return ASCCOMMON_SUC;
+    return ge::SUCCESS;
 }
 
 Status ReduceProdApicall(std::string api_name, const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
@@ -1560,7 +1560,7 @@ Status ReduceProdApicall(std::string api_name, const TPipe &tpipe, const std::ve
 
     stringstream ss;
     std::string dtype_name;
-    ASCCOMMON_CHK_STATUS_RET(Tensor::DtypeName(y.dtype, dtype_name), "Codegen get data type:%d failed",
+    GE_CHK_STATUS_RET(Tensor::DtypeName(y.dtype, dtype_name), "Codegen get data type:%d failed",
       static_cast<int32_t>(y.dtype));
     std::cout<<"Tensor::DtypeName(y.dtype ) == "<< dtype_name <<std::endl;
     ss << "uint32_t tmp_reduce_shape[] = {"
@@ -1576,7 +1576,7 @@ Status ReduceProdApicall(std::string api_name, const TPipe &tpipe, const std::ve
     << "true"
     << ");" << std::endl;
     result = ss.str();
-    return ASCCOMMON_SUC;
+    return ge::SUCCESS;
 }
 
 /* schedule默认按照向量化轴对齐，对于split、concat这种需要按照concat_dim/split_dim来对齐的，codegen的load/store根据axis_strides
@@ -1585,7 +1585,7 @@ void MergeVecAxisContinous(const Tensor& tensor, uint32_t &vec_cur_index, ge::Ex
                            std::vector<std::pair<ge::Expression, ge::Expression>> &ub_info,
                            std::vector<std::pair<ge::Expression, ge::Expression>> &gm_info) {
   if (tensor.axis.size() < tensor.vectorized_axis.size()) {
-    ERROR_PRINT("vectorized_axis is not match with tensor axis");
+    GELOGE(ge::FAILED, "vectorized_axis is not match with tensor axis");
     return;
   }
   for (uint32_t i = 0; i < tensor.axis.size(); i++) {
@@ -1833,11 +1833,11 @@ Status LoadApiCall(const std::string &api_name, const TPipe &tpipe, const std::v
        << tpipe.tiler.ActualSize(gm_info[0].second)
        << ");" << std::endl;
   } else {
-    ERROR_PRINT("Not support load api call");
-    return ASCCOMMON_ERR;
+    GELOGE(ge::FAILED, "Not support load api call");
+    return ge::FAILED;
   }
   result = ss.str();
-  return ASCCOMMON_SUC;
+  return ge::SUCCESS;
 }
 
 Status StoreApiCall(const std::string &api_name, const TPipe &tpipe,
@@ -1869,7 +1869,7 @@ Status StoreApiCall(const std::string &api_name, const TPipe &tpipe,
     CreateOuterFor(tpipe, param.outer_repeats, ss1, ss, 0);
   }
   result = ss.str();
-  return ASCCOMMON_SUC;
+  return ge::SUCCESS;
 }
 
 Status BroadcastOneAxis(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
@@ -1877,8 +1877,8 @@ Status BroadcastOneAxis(const TPipe &tpipe, const std::vector<ascir::AxisId> &cu
   std::stringstream ss;
   auto dtype_size = ge::GetSizeByDataType(out.dtype);
   if (dtype_size <= 0) {
-    ERROR_PRINT("BroadcastOneAxis error output dtype[%d]", static_cast<int32_t>(out.dtype));
-    return ASCCOMMON_ERR;
+    GELOGE(ge::FAILED, "BroadcastOneAxis error output dtype[%d]", static_cast<int32_t>(out.dtype));
+    return ge::FAILED;
   }
   ge::Expression src0(Zero), src1(Zero), src2(Zero);
   ge::Expression dst0(Zero), dst1(Zero), dst2(Zero);
@@ -1899,7 +1899,7 @@ Status BroadcastOneAxis(const TPipe &tpipe, const std::vector<ascir::AxisId> &cu
       dst0 = out.axis_size[out.vectorized_axis_pos[0]];
       for (std::size_t i = 1; i < in.vectorized_axis.size(); i++) {
         if (in.vectorized_strides[i] == 0 && out.vectorized_strides[i] == 0) {  // in out均为补轴直接跳过
-          LOG_PRINT("Waring in/out vec axis[%d] stride both zero", i);
+          GELOGI("Waring in/out vec axis[%d] stride both zero", i);
           continue;
         }
         if (src1 == 0 && dst1 == 0) {
@@ -1918,7 +1918,7 @@ Status BroadcastOneAxis(const TPipe &tpipe, const std::vector<ascir::AxisId> &cu
     } else {
       for (int i = 0; i < brd_axis_idx[0]; i++) {
         if (in.vectorized_strides[i] == 0 && out.vectorized_strides[i] == 0) {
-          LOG_PRINT("Waring in/out vec axis[%d] stride both zero", i);
+          GELOGI("Waring in/out vec axis[%d] stride both zero", i);
           continue;
         }
         if (src0 == 0 && dst0 == 0) {
@@ -1934,7 +1934,7 @@ Status BroadcastOneAxis(const TPipe &tpipe, const std::vector<ascir::AxisId> &cu
         // 广播轴不是最后一个向量化轴
         for (std::size_t i = brd_axis_idx[0] + 1; i < in.vectorized_axis.size(); i++) {
           if (in.vectorized_strides[i] == 0 && out.vectorized_strides[i] == 0) {
-            LOG_PRINT("Waring in/out vec axis[%d] stride both zero", i);
+            GELOGI("Waring in/out vec axis[%d] stride both zero", i);
             continue;
           }
           if (src2 == 0 && dst2 == 0) {
@@ -1965,7 +1965,7 @@ Status BroadcastOneAxis(const TPipe &tpipe, const std::vector<ascir::AxisId> &cu
       << tpipe.tmp_buf
       << ");" << std::endl;
   result = ss.str();
-  return ASCCOMMON_SUC;
+  return ge::SUCCESS;
 }
 
 Status BroadcastTwoAxis(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
@@ -1973,8 +1973,8 @@ Status BroadcastTwoAxis(const TPipe &tpipe, const std::vector<ascir::AxisId> &cu
   std::stringstream ss;
   auto dtype_size = ge::GetSizeByDataType(out.dtype);
   if (dtype_size <= 0) {
-    ERROR_PRINT("BroadcastOneAxis error output dtype[%d]", static_cast<int32_t>(out.dtype));
-    return ASCCOMMON_ERR;
+    GELOGE(ge::FAILED, "BroadcastOneAxis error output dtype[%d]", static_cast<int32_t>(out.dtype));
+    return ge::FAILED;
   }
   ge::Expression src0(Zero), src1(Zero), src2(Zero);
   ge::Expression dst0(Zero), dst1(Zero), dst2(Zero);
@@ -1987,7 +1987,7 @@ Status BroadcastTwoAxis(const TPipe &tpipe, const std::vector<ascir::AxisId> &cu
       dst1 = out.axis_size[out.vectorized_axis_pos[1]];
       for (int i = 2; i < in.vectorized_axis.size(); i++) {
         if (in.vectorized_strides[i] == 0 && out.vectorized_strides[i] == 0) {  // in out均为补轴直接跳过
-          LOG_PRINT("Waring in/out vec axis[%d] stride both zero", i);
+          GELOGI("Waring in/out vec axis[%d] stride both zero", i);
           continue;
         }
         if (src2 == 0 && dst2 == 0) {
@@ -2011,7 +2011,7 @@ Status BroadcastTwoAxis(const TPipe &tpipe, const std::vector<ascir::AxisId> &cu
       dst2 = out.axis_size[out.vectorized_axis_pos[brd_axis_idx[1]]];
       for (int i = 0; i < brd_axis_idx[0]; i++) {
         if (in.vectorized_strides[i] == 0 && out.vectorized_strides[i] == 0) {  // in out均为补轴直接跳过
-          LOG_PRINT("Waring in/out vec axis[%d] stride both zero", i);
+          GELOGI("Waring in/out vec axis[%d] stride both zero", i);
           continue;
         }
         if (src0 == 0 && dst0 == 0) {
@@ -2028,12 +2028,12 @@ Status BroadcastTwoAxis(const TPipe &tpipe, const std::vector<ascir::AxisId> &cu
         }
       }
     } else {
-      ERROR_PRINT("Codegen broadcast not support two broadcast axis in middle");
-      return ASCCOMMON_ERR;
+      GELOGE(ge::FAILED, "Codegen broadcast not support two broadcast axis in middle");
+      return ge::FAILED;
     }
   } else {
-    ERROR_PRINT("Codegen broadcast not support two broadcast axis");
-    return ASCCOMMON_ERR;
+    GELOGE(ge::FAILED, "Codegen broadcast not support two broadcast axis");
+    return ge::FAILED;
   }
   ss << "Broadcast("
       << out << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, out) << "], "
@@ -2047,7 +2047,7 @@ Status BroadcastTwoAxis(const TPipe &tpipe, const std::vector<ascir::AxisId> &cu
       << tpipe.tmp_buf
       << ");" << std::endl;
   result = ss.str();
-  return ASCCOMMON_SUC;
+  return ge::SUCCESS;
 }
 
 std::string BroadcastScalar(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
@@ -2084,13 +2084,13 @@ Status BroadcastApiCall(const std::string& api_name, const TPipe &tpipe, const s
     }
     if (x.is_constant || tensor_constant) {
       result = BroadcastScalar(tpipe, current_axis, x, y);
-      return ASCCOMMON_SUC;
+      return ge::SUCCESS;
     }
 
     if (x.vectorized_axis.size() != y.vectorized_axis.size()) {
-      ERROR_PRINT("Codegen broadcast input vec axis size[%zu] not equal output vec axis size[%zu]",
+      GELOGE(ge::FAILED, "Codegen broadcast input vec axis size[%zu] not equal output vec axis size[%zu]",
                   x.vectorized_axis.size(), y.vectorized_axis.size());
-      return ASCCOMMON_ERR;
+      return ge::FAILED;
     }
 
     vector<int> brd_axis;
@@ -2106,7 +2106,7 @@ Status BroadcastApiCall(const std::string& api_name, const TPipe &tpipe, const s
     if (brd_axis.size() == 0) {
       // DataCopy 32B align
       std::string dtype_name;
-      ASCCOMMON_CHK_STATUS_RET(Tensor::DtypeName(y.dtype, dtype_name), "Codegen get data type:%d failed",
+      GE_CHK_STATUS_RET(Tensor::DtypeName(y.dtype, dtype_name), "Codegen get data type:%d failed",
         static_cast<int32_t>(y.dtype));
       ss << "DataCopy("
          << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], "
@@ -2114,29 +2114,29 @@ Status BroadcastApiCall(const std::string& api_name, const TPipe &tpipe, const s
          << KernelUtils::SizeAlign() << "(" << y.actual_size << ", 32 / sizeof(" << dtype_name << "))"
          << ");" << std::endl;
       result = ss.str();
-      return ASCCOMMON_SUC;
+      return ge::SUCCESS;
     }
 
     std::string tmp;
     if (brd_axis.size() == 1) {
-      ASCCOMMON_CHK_STATUS_RET(BroadcastOneAxis(tpipe, current_axis, x, y, brd_axis, tmp),
+      GE_CHK_STATUS_RET(BroadcastOneAxis(tpipe, current_axis, x, y, brd_axis, tmp),
         "Codegen broadcast one axis failed");
       ss << tmp;
     } else if (brd_axis.size() == 2) {
-      ASCCOMMON_CHK_STATUS_RET(BroadcastTwoAxis(tpipe, current_axis, x, y, brd_axis, tmp),
+      GE_CHK_STATUS_RET(BroadcastTwoAxis(tpipe, current_axis, x, y, brd_axis, tmp),
         "Codegen broadcast two axis failed");
       ss << tmp;
     }
     result = ss.str();
-    return ASCCOMMON_SUC;
+    return ge::SUCCESS;
 }
 
 Status ConcatApicall(std::string api_name, const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
                           const std::vector<std::reference_wrapper<const Tensor>> &inputs,
                           const std::vector<std::reference_wrapper<const Tensor>> &outputs, const ApiAttr &api_attr, std::string &result) {
   if (inputs.empty() || outputs.empty()) {
-    ERROR_PRINT("Codegen input or output tensor is empty");
-    return ASCCOMMON_ERR;
+    GELOGE(ge::FAILED, "Codegen input or output tensor is empty");
+    return ge::FAILED;
   }
 
   // 生成concat dim
@@ -2144,8 +2144,8 @@ Status ConcatApicall(std::string api_name, const TPipe &tpipe, const std::vector
   auto x0 = inputs[0].get();
   auto y = outputs[0].get();
   if (x0.vectorized_axis.size() != y.vectorized_axis.size()) {
-    ERROR_PRINT("Codegen concat input output vectorized axis not equal");
-    return ASCCOMMON_ERR;
+    GELOGE(ge::FAILED, "Codegen concat input output vectorized axis not equal");
+    return ge::FAILED;
   }
 
   uint32_t ori_concat_dim{0U};
@@ -2177,7 +2177,7 @@ Status ConcatApicall(std::string api_name, const TPipe &tpipe, const std::vector
   auto& tiler = tpipe.tiler;
 
   std::string dtype_name;
-  ASCCOMMON_CHK_STATUS_RET(Tensor::DtypeName(y.dtype, dtype_name), "Codegen get data type:%d failed",
+  GE_CHK_STATUS_RET(Tensor::DtypeName(y.dtype, dtype_name), "Codegen get data type:%d failed",
     static_cast<int32_t>(y.dtype));
   ss << "const ConcatParams<" + dtype_name + ", " << y.vectorized_axis.size() << ">"
      << " dst_params = {" << std::endl << ".shape  = {";
@@ -2238,7 +2238,7 @@ Status ConcatApicall(std::string api_name, const TPipe &tpipe, const std::vector
      << ");" << std::endl;
 
   result = ss.str();
-  return ASCCOMMON_SUC;
+  return ge::SUCCESS;
 }
 
 Status ZerosLikeApicall(std::string binaryname, const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
@@ -2248,7 +2248,7 @@ Status ZerosLikeApicall(std::string binaryname, const TPipe &tpipe, const std::v
   auto y = outputs[0].get();
   stringstream ss;
   std::string dtype_name;
-  ASCCOMMON_CHK_STATUS_RET(Tensor::DtypeName(y.dtype, dtype_name), "Codegen get data type:%d failed",
+  GE_CHK_STATUS_RET(Tensor::DtypeName(y.dtype, dtype_name), "Codegen get data type:%d failed",
     static_cast<int32_t>(y.dtype));
   std::string int64_tmp_buf = "";
   if (y.dtype == ge::DT_INT64) {
@@ -2257,7 +2257,7 @@ Status ZerosLikeApicall(std::string binaryname, const TPipe &tpipe, const std::v
   ss << "Duplicate(" << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], ("
      << dtype_name << ")0, " << x.actual_size << int64_tmp_buf << ");" << std::endl;
   result = ss.str();
-  return ASCCOMMON_SUC;
+  return ge::SUCCESS;
 }
 
 Status PowApiCall(std::string binaryname, const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
@@ -2416,17 +2416,17 @@ Status ApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisId> &c
   stringstream ss;
   auto it = type2apicall.find(this->type);
   if (it == type2apicall.end()) {
-      ERROR_PRINT("Codegen unsupported API call:%s", type.c_str());
-      return ASCCOMMON_ERR;
+      GELOGE(ge::FAILED, "Codegen unsupported API call:%s", type.c_str());
+      return ge::FAILED;
   }
 
   auto &[api_name, func] = it->second;
   std::string local_result;
-  ASCCOMMON_CHK_STATUS_RET(func(api_name, tpipe, current_axis, input_tensors, output_tensors, this->api_attr, local_result),
+  GE_CHK_STATUS_RET(func(api_name, tpipe, current_axis, input_tensors, output_tensors, this->api_attr, local_result),
     "Codegen generate API call failed");
   ss << local_result;
   result = ss.str();
-  return ASCCOMMON_SUC;
+  return ge::SUCCESS;
 }
 
 bool IsFirstRead(const ApiCall& call, const ApiTensor& tensor) {
@@ -2467,7 +2467,7 @@ void ApiCall::WaitInputs(const TPipe &tpipe, std::stringstream &ss) const {
   for (auto in : this->inputs) {
     auto it = std::find(handled_tensors.begin(), handled_tensors.end(), in->id);
     if (it != handled_tensors.end()) {
-      LOG_PRINT("WaitInputs tensor id[%ld] from same tensor", in->id);
+      GELOGI("WaitInputs tensor id[%ld] from same tensor", in->id);
       continue;
     }
     handled_tensors.push_back(in->id);
@@ -2501,7 +2501,7 @@ Status ApiCall::AllocOutputs(const TPipe &tpipe, std::stringstream &ss) const {
 
       ss << tpipe.TensorActualSizeCalc(t.id);
       std::string tmp;
-      ASCCOMMON_CHK_STATUS_RET(tpipe.TensorAlloc(t, tmp), "Codegen alloc tensor failed");
+      GE_CHK_STATUS_RET(tpipe.TensorAlloc(t, tmp), "Codegen alloc tensor failed");
       ss << tmp;
     }
 
@@ -2545,11 +2545,11 @@ Status ApiCall::AllocOutputs(const TPipe &tpipe, std::stringstream &ss) const {
 
       ss << tpipe.TensorActualSizeCalc(t.id);
       std::string tmp;
-      ASCCOMMON_CHK_STATUS_RET(tpipe.TensorAlloc(t, tmp), "Codegen alloc tensor failed");
+      GE_CHK_STATUS_RET(tpipe.TensorAlloc(t, tmp), "Codegen alloc tensor failed");
       ss << tmp;
     }
   }
-  return ASCCOMMON_SUC;
+  return ge::SUCCESS;
 }
 
 void ApiCall::SyncOutputs(const TPipe &tpipe, std::stringstream &ss) const {
@@ -2635,12 +2635,12 @@ Status Loop::ConstructFromNodes(ascir::NodeViewVisitorConst nodes) {
   for (auto node: nodes) {
     // Loop enter or create
     //std::cout<<"node:"<<node->GetNamePtr()<<", ComputeUnit:"<<node->attr.api.unit<<std::endl;
-    printf("node:%s, ComputeUnit:%u\r\n", node->GetNamePtr(), node->attr.api.unit);
+    GELOGI("node:%s, ComputeUnit:%u\r\n", node->GetNamePtr(), node->attr.api.unit);
     if (node->attr.api.unit != ge::ComputeUnit::kUnitNone) {
       auto node_axis = node->attr.sched.axis;
       auto node_loop_axis = node->attr.sched.loop_axis;
       int32_t loop_distance;
-      ASCCOMMON_CHK_STATUS_RET(LoopAxisDistance(current_axis, node_axis, node_loop_axis, loop_distance),
+      GE_CHK_STATUS_RET(LoopAxisDistance(current_axis, node_axis, node_loop_axis, loop_distance),
         "Codegen get loop axis distance failed");
       while (loop_distance != 0) {
         if (loop_distance > 0) {
@@ -2653,7 +2653,7 @@ Status Loop::ConstructFromNodes(ascir::NodeViewVisitorConst nodes) {
           current_loop = current_loop->parent;
         }
 
-        ASCCOMMON_CHK_STATUS_RET(LoopAxisDistance(current_axis, node_axis, node_loop_axis, loop_distance),
+        GE_CHK_STATUS_RET(LoopAxisDistance(current_axis, node_axis, node_loop_axis, loop_distance),
           "Codegen get loop axis distance failed");
       }
     }
@@ -2677,15 +2677,15 @@ Status Loop::ConstructFromNodes(ascir::NodeViewVisitorConst nodes) {
 
       auto in_call = tensor_calls.find(in->attr.mem.tensor_id);
       if (in_call == tensor_calls.end()) {
-        ERROR_PRINT("Codegen node[%s] no API call found for input tensor id[%ld]", node->GetNamePtr(), in->attr.mem.tensor_id);
-        return ASCCOMMON_ERR;
+        GELOGE(ge::FAILED, "Codegen node[%s] no API call found for input tensor id[%ld]", node->GetNamePtr(), in->attr.mem.tensor_id);
+        return ge::FAILED;
       }
 
       auto in_index = ge::ascir::AscTensorUtils::Index(*in);
       auto in_tensor = &in_call->second->outputs[in_index];
       in_tensor->reads.push_back(call);
       call->inputs.emplace_back(in_tensor);
-      LOG_PRINT("node[%s] input tensor id[%ld] from call type[%s] outputs[%d], read by call type[%s]",
+      GELOGI("node[%s] input tensor id[%ld] from call type[%s] outputs[%d], read by call type[%s]",
                 node->GetNamePtr(), in->attr.mem.tensor_id, in_call->second->type.c_str(), in_index, call->type.c_str());
     }
 
@@ -2697,29 +2697,29 @@ Status Loop::ConstructFromNodes(ascir::NodeViewVisitorConst nodes) {
 
       auto out_index = ge::ascir::AscTensorUtils::Index(*out);
       if (out->attr.mem.alloc_type == ge::AllocType::kAllocTypeQueue) {
-        LOG_PRINT("Que[%ld] update last use call type[%s] output[%d]", out->attr.que.id, call->type.c_str(),  out_index);
+        GELOGI("Que[%ld] update last use call type[%s] output[%d]", out->attr.que.id, call->type.c_str(),  out_index);
         auto reused_tensor = que_last_use.find(out->attr.que.id);
         if (reused_tensor != que_last_use.end()) {
           reused_tensor->second->reuse_next = &call->outputs[out_index];
           call->outputs[out_index].reuse_from = reused_tensor->second;
-          LOG_PRINT("Que[%ld] tensor id[%ld] reuse from tensor id[%ld]", out->attr.que.id,
+          GELOGI("Que[%ld] tensor id[%ld] reuse from tensor id[%ld]", out->attr.que.id,
                     call->outputs[out_index].id, reused_tensor->second->id);
         }
         que_last_use[out->attr.que.id] = &call->outputs[out_index];
       } else if (out->attr.mem.alloc_type == ge::AllocType::kAllocTypeBuffer) {
-        LOG_PRINT("Buf[%ld] update last use call type[%s] output[%d]", out->attr.buf.id, call->type.c_str(), out_index);
+        GELOGI("Buf[%ld] update last use call type[%s] output[%d]", out->attr.buf.id, call->type.c_str(), out_index);
         auto reused_tensor = buf_last_use.find(out->attr.buf.id);
         if (reused_tensor != buf_last_use.end()) {
           reused_tensor->second->reuse_next = &call->outputs[out_index];
           call->outputs[out_index].reuse_from = reused_tensor->second;
-          LOG_PRINT("Buf[%ld] tensor id[%ld] reuse from tensor id[%ld]", out->attr.buf.id,
+          GELOGI("Buf[%ld] tensor id[%ld] reuse from tensor id[%ld]", out->attr.buf.id,
                     call->outputs[out_index].id, reused_tensor->second->id);
         }
         buf_last_use[out->attr.buf.id] = &call->outputs[out_index];
       }
     }
   }
-  return ASCCOMMON_SUC;
+  return ge::SUCCESS;
 }
 
 void Loop::Destruct() {
@@ -2760,11 +2760,11 @@ Status Loop::GenerateBody(const Tiler &tiler, const TPipe &tpipe, std::vector<as
         continue;
       }
       body.call->WaitInputs(tpipe, ss);
-      ASCCOMMON_CHK_STATUS_RET(body.call->AllocOutputs(tpipe, ss),
+      GE_CHK_STATUS_RET(body.call->AllocOutputs(tpipe, ss),
         "Codegen alloc outputs failed");
 
       std::string call;
-      ASCCOMMON_CHK_STATUS_RET(body.call->Generate(tpipe, current_axis, call), "Codegen generate call failed");
+      GE_CHK_STATUS_RET(body.call->Generate(tpipe, current_axis, call), "Codegen generate call failed");
       ss << call;
 
       body.call->SyncOutputs(tpipe, ss);
@@ -2774,7 +2774,7 @@ Status Loop::GenerateBody(const Tiler &tiler, const TPipe &tpipe, std::vector<as
     }
   }
 
-  return ASCCOMMON_SUC;
+  return ge::SUCCESS;
 }
 
 void Loop::GenerateLoop(const Tiler &tiler, const TPipe &tpipe, std::vector<ascir::AxisId> &current_axis,
@@ -2886,13 +2886,13 @@ Status Kernel::GlobalTensorInit(std::string &result) const {
   for (std::size_t i = 0; i < this->inputs.size(); i++) {
     auto tensor = this->tpipe.tensors.find(this->input_tensors[i]);
     if (tensor == this->tpipe.tensors.end()) {
-      ERROR_PRINT("Codegen input tensor id[%ld] not found", this->input_tensors[i]);
-      return ASCCOMMON_ERR;
+      GELOGE(ge::FAILED, "Codegen input tensor id[%ld] not found", this->input_tensors[i]);
+      return ge::FAILED;
     }
 
     ss << tensor->second.Define() << std::endl;
     std::string local_result;
-    ASCCOMMON_CHK_STATUS_RET(tensor->second.SetGlobalBuffer(this->inputs[i], "", local_result),
+    GE_CHK_STATUS_RET(tensor->second.SetGlobalBuffer(this->inputs[i], "", local_result),
       "Codegen set global buffer failed");
     ss << local_result << std::endl;
   }
@@ -2900,13 +2900,13 @@ Status Kernel::GlobalTensorInit(std::string &result) const {
   for (std::size_t i = 0; i < this->outputs.size(); i++) {
     auto tensor = this->tpipe.tensors.find(this->output_tensors[i]);
     if (tensor == this->tpipe.tensors.end()) {
-      ERROR_PRINT("Codegen output tensor id[%ld] not found", this->output_tensors[i]);
-      return ASCCOMMON_ERR;
+      GELOGE(ge::FAILED, "Codegen output tensor id[%ld] not found", this->output_tensors[i]);
+      return ge::FAILED;
     }
 
     ss << tensor->second.Define() << std::endl;
     std::string local_result;
-    ASCCOMMON_CHK_STATUS_RET(tensor->second.SetGlobalBuffer(this->outputs[i], "", local_result),
+    GE_CHK_STATUS_RET(tensor->second.SetGlobalBuffer(this->outputs[i], "", local_result),
       "Codegen set global buffer failed");
     ss << local_result << std::endl;
   }
@@ -2914,8 +2914,8 @@ Status Kernel::GlobalTensorInit(std::string &result) const {
   for (std::size_t i = 0; i < this->constant_tensors.size(); i++) {
     auto tensor = this->tpipe.tensors.find(this->constant_tensors[i]);
     if (tensor == this->tpipe.tensors.end()) {
-      ERROR_PRINT("Codegen concat tensor id[%ld] not found", this->constant_tensors[i]);
-      return ASCCOMMON_ERR;
+      GELOGE(ge::FAILED, "Codegen concat tensor id[%ld] not found", this->constant_tensors[i]);
+      return ge::FAILED;
     }
 
     std::cout<<"const_value_expr:"<<tensor->second.const_value_expr.Str().get()<<std::endl;
@@ -2936,21 +2936,21 @@ Status Kernel::GlobalTensorInit(std::string &result) const {
   for (size_t i = 0UL; i < this->workspaces.size(); i++) {
     auto tensor = this->tpipe.tensors.find(this->workspace_tensors[i]);
     if (tensor == this->tpipe.tensors.end()) {
-      ERROR_PRINT("Codegen workspace tensor id[%ld] not found", this->workspace_tensors[i]);
-      return ASCCOMMON_ERR;
+      GELOGE(ge::FAILED, "Codegen workspace tensor id[%ld] not found", this->workspace_tensors[i]);
+      return ge::FAILED;
     }
 
     ss << tensor->second.Define() << std::endl;
     std::string local_result;
-    ASCCOMMON_CHK_STATUS_RET(tensor->second.SetGlobalBuffer(this->workspaces[i], offset_ss.str(), local_result),
+    GE_CHK_STATUS_RET(tensor->second.SetGlobalBuffer(this->workspaces[i], offset_ss.str(), local_result),
       "Codegen set global buffer failed");
     ss << local_result << std::endl;
-    ASCCOMMON_CHK_STATUS_RET(KernelUtils::BlkAlign(ge::DT_UINT8, local_result),
+    GE_CHK_STATUS_RET(KernelUtils::BlkAlign(ge::DT_UINT8, local_result),
       "Codegen tensor[%ld, %s] merge scope[%ld] not supported");
     offset_ss << " + " << local_result << "(" << this->tiler.Size(tensor->second.GetTensorSize()) << ")";
   }
   result = ss.str();
-  return ASCCOMMON_SUC;
+  return ge::SUCCESS;
 }
 
 Status Kernel::LocalTensorQueBufAlloc(std::string &result) const {
@@ -2963,14 +2963,14 @@ Status Kernel::LocalTensorQueBufAlloc(std::string &result) const {
   ss << this->tpipe.TmpBufAlloc() << std::endl;
   ss << std::endl;
 
-  ASCCOMMON_CHK_STATUS_RET(this->tpipe.LocalTensorQueBufAlloc(tmp),
+  GE_CHK_STATUS_RET(this->tpipe.LocalTensorQueBufAlloc(tmp),
     "Codegen alloc local tensor que buf failed");
   ss << tmp;
 
   ss << std::endl;
 
   result = ss.str();
-  return ASCCOMMON_SUC;
+  return ge::SUCCESS;
 }
 
 bool IsWorkspaceTensor(ascir::TensorView &output) {
@@ -2989,8 +2989,8 @@ Status Kernel::ParseGraph(const ascir::ImplGraph &graph, const ascir::ScheduleRe
   // Parse kernel input output
   for (auto input : schedule_result.input_nodes) {
     if (!IsOps<Data>(input)) {
-      ERROR_PRINT("Codegen unsupported input[%s] type[%s]", input->GetName().c_str(), input->GetType().c_str());
-      return ASCCOMMON_ERR;
+      GELOGE(ge::FAILED, "Codegen unsupported input[%s] type[%s]", input->GetName().c_str(), input->GetType().c_str());
+      return ge::FAILED;
     }
     kernel.inputs.emplace_back(GM_ADDR(codegen::GenValueName(input->GetName())));
     kernel.input_tensors.emplace_back(input->outputs[0].attr.mem.tensor_id);
@@ -3014,7 +3014,7 @@ Status Kernel::ParseGraph(const ascir::ImplGraph &graph, const ascir::ScheduleRe
 
   // Parse for tiler
   for (auto axis : graph.GetAllAxis()) {
-    ASCCOMMON_CHK_STATUS_RET(kernel.tiler.AddAxis(*axis),
+    GE_CHK_STATUS_RET(kernel.tiler.AddAxis(*axis),
       "Codegen add axis failed");
 	  kernel.tiler.CollectCandidateAxis(*axis);
   }
@@ -3033,7 +3033,7 @@ Status Kernel::ParseGraph(const ascir::ImplGraph &graph, const ascir::ScheduleRe
     if (IsOps<Load>(node)) {
       if ((node->GetOutDataNodesSize() == 1U) && IsOps<Store>(node->GetOutDataNodes().at(0U))) {
         const auto node_que_id = node->outputs[0].attr.que.id;
-        LOG_PRINT("Load node: %s connected to Store, output qid = %ld", node->GetName().c_str(), node_que_id);
+        GELOGI("Load node: %s connected to Store, output qid = %ld", node->GetName().c_str(), node_que_id);
         kernel.tpipe.load_store_qids.emplace(node_que_id);
       }
     }
@@ -3051,23 +3051,23 @@ Status Kernel::ParseGraph(const ascir::ImplGraph &graph, const ascir::ScheduleRe
         std::string const_value;
         auto ir_attr = node->attr.ir_attr.get();
         if (ir_attr->GetAttrValue("value", const_value) != ge::GRAPH_SUCCESS) {
-          ERROR_PRINT("GetAttrValue const value faild");
-          return ASCCOMMON_ERR;
+          GELOGE(ge::FAILED, "GetAttrValue const value faild");
+          return ge::FAILED;
         }
-        LOG_PRINT("onst value %s", const_value.c_str());
+        GELOGI("onst value %s", const_value.c_str());
 
         float result;
         try {
           result = std::stof(const_value);
         } catch (const std::exception& e) {
-          ERROR_PRINT("stof failed, %s", const_value.c_str());
-          return ASCCOMMON_ERR;
+          GELOGE(ge::FAILED, "stof failed, %s", const_value.c_str());
+          return ge::FAILED;
         }
 
-        ASCCOMMON_CHK_STATUS_RET(kernel.tpipe.AddTensor(*output, result, tensor_name),
+        GE_CHK_STATUS_RET(kernel.tpipe.AddTensor(*output, result, tensor_name),
         "Codegen add tensor failed");
       } else if (IsOps<IndexExpr>(node)) {
-        int64_t size_id;
+        int64_t size_id = 0;
         auto ir_attr = node->attr.ir_attr.get();
         if (ir_attr->GetAttrValue("expr", size_id) != ge::GRAPH_SUCCESS) {
           std::cout<<"GetAttrValue index expr faild:"<<std::endl;
@@ -3075,12 +3075,12 @@ Status Kernel::ParseGraph(const ascir::ImplGraph &graph, const ascir::ScheduleRe
         std::cout<<"size_id:"<<size_id<<std::endl;
         // todo index在Expression上是指什么？  暂时按照AddSizeVar顺序
         auto all_sizevar = graph.GetAllSizeVar();
-        ASCCOMMON_CHK_STATUS_RET(kernel.tpipe.AddTensor(*output, all_sizevar.at(size_id)->expr, tensor_name),
+        GE_CHK_STATUS_RET(kernel.tpipe.AddTensor(*output, all_sizevar.at(size_id)->expr, tensor_name),
           "Codegen add tensor failed");
       } else if (IsWorkspaceTensor(*output)) {
         continue;  // has same id with workspace, add tensor by store node(workspace`s in node)
       } else {
-        ASCCOMMON_CHK_STATUS_RET(kernel.tpipe.AddTensor(*output, tensor_name), "Codegen add tensor failed");
+        GE_CHK_STATUS_RET(kernel.tpipe.AddTensor(*output, tensor_name), "Codegen add tensor failed");
         if (need_check) {
           kernel.tpipe.CheckNonContinousMerge(output->attr.mem.tensor_id);
         }
@@ -3120,10 +3120,10 @@ Status Kernel::Generate(const std::string &impl_graph_name, const std::string &t
   ss << std::endl;
 
   std::string tmp;
-  ASCCOMMON_CHK_STATUS_RET(this->GlobalTensorInit(tmp), "Codegen global tensor init failed");
+  GE_CHK_STATUS_RET(this->GlobalTensorInit(tmp), "Codegen global tensor init failed");
   ss << tmp;
   ss << std::endl;
-  ASCCOMMON_CHK_STATUS_RET(this->LocalTensorQueBufAlloc(tmp), "Codegen alloc loacl tensor que buf failed");
+  GE_CHK_STATUS_RET(this->LocalTensorQueBufAlloc(tmp), "Codegen alloc loacl tensor que buf failed");
   ss << tmp;
 
   ss << this->root_loop.Generate(this->tiler, this->tpipe);
@@ -3131,7 +3131,7 @@ Status Kernel::Generate(const std::string &impl_graph_name, const std::string &t
   ss << "}" << std::endl;
 
   result = ss.str();
-  return ASCCOMMON_SUC;
+  return ge::SUCCESS;
 }
 
 std::string Kernel::IncludeAndDefines(const std::string &graph_name) {
@@ -3211,10 +3211,10 @@ Status Kernel::GenKernelFuncByTilingKey(const ascir::HintGraph& graph,
       ascir::ImplGraph kernel_graph(graph.GetName().c_str());
       kernel_graph.CopyFrom(schedule_graphs[i]);
       Kernel kernel(kernel_graph.GetName());
-      ASCCOMMON_CHK_STATUS_RET(Kernel::ParseGraph(kernel_graph, schedule_results[0], kernel),
+      GE_CHK_STATUS_RET(Kernel::ParseGraph(kernel_graph, schedule_results[0], kernel),
         "Codegen parse graph failed");
       std::string tmp;
-      ASCCOMMON_CHK_STATUS_RET(kernel.Generate(schedule_graphs[i].GetName(), tiling_data, tmp),
+      GE_CHK_STATUS_RET(kernel.Generate(schedule_graphs[i].GetName(), tiling_data, tmp),
         "Codegen generate kernel for %s failed",
         schedule_graphs[i].GetName().c_str());
       ss << tmp;
@@ -3231,10 +3231,10 @@ Status Kernel::GenKernelFuncByTilingKey(const ascir::HintGraph& graph,
           ascir::ImplGraph kernel_graph(graph.GetName().c_str());
           kernel_graph.CopyFrom(schedule_graphs[k]);
           Kernel kernel(kernel_graph.GetName());
-          ASCCOMMON_CHK_STATUS_RET(Kernel::ParseGraph(kernel_graph, schedule_results[i], kernel),
+          GE_CHK_STATUS_RET(Kernel::ParseGraph(kernel_graph, schedule_results[i], kernel),
             "Codegen parse graph failed");
           std::string tmp;
-          ASCCOMMON_CHK_STATUS_RET(kernel.Generate(schedule_graphs[k].GetName(), tiling_data, tmp),
+          GE_CHK_STATUS_RET(kernel.Generate(schedule_graphs[k].GetName(), tiling_data, tmp),
             "Codegen generate kernel for %s failed",
             schedule_graphs[k].GetName().c_str());
           ss << tmp;
@@ -3248,5 +3248,5 @@ Status Kernel::GenKernelFuncByTilingKey(const ascir::HintGraph& graph,
   ss1 << std::endl << "}" << std::endl;
   ss << ss1.str();
   result = ss.str();
-  return ASCCOMMON_SUC;
+  return ge::SUCCESS;
 }

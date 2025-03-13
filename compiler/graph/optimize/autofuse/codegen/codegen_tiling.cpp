@@ -6,7 +6,7 @@
 #include "ascir_ops.h"
 #include "gen_tiling_impl.h"
 #include "ascir_ops_utils.h"
-#include "ascgen_log.h"
+#include "common/ge_common/debug/log.h"
 
 using namespace ge::ascir_op;
 using namespace ascir;
@@ -14,9 +14,9 @@ using namespace codegen;
 using namespace ge::ops;
 
 TilingLib::TilingLib(const std::string &lib_path, const std::string &codegen_symbol_name) {
-  LOG_PRINT("TilingLib lib_path:%s, symbol_name:%s", lib_path.c_str(), codegen_symbol_name.c_str());
+  GELOGI("TilingLib lib_path:%s, symbol_name:%s", lib_path.c_str(), codegen_symbol_name.c_str());
   if (lib_path.empty() || codegen_symbol_name.empty()) {
-    LOG_PRINT("TilingLib using default att api: GenTilingImplAutoFuseV2");
+    GELOGI("TilingLib using default att api: GenTilingImplAutoFuseV2");
     this->codegen_func_ = att::GenTilingImplAutoFuseV2;
     return;
   }
@@ -24,14 +24,14 @@ TilingLib::TilingLib(const std::string &lib_path, const std::string &codegen_sym
   this->codegen_func_ = nullptr;
   auto handle = dlopen(lib_path.c_str(), RTLD_LAZY);
   if (!handle) {
-      ERROR_PRINT("TilingLib lib dlopen fail lib_path:%s", lib_path.c_str());
+      GELOGE(ge::FAILED, "TilingLib lib dlopen fail lib_path:%s", lib_path.c_str());
       std::cerr << "TilingLib open from " << lib_path << " failed. " << dlerror() << std::endl;
       return;
   }
 
   auto func = dlsym(handle, codegen_symbol_name.c_str());
   if (!func) {
-    ERROR_PRINT("TilingLib function dlsym fail symbol_name:%s", codegen_symbol_name.c_str());
+    GELOGE(ge::FAILED, "TilingLib function dlsym fail symbol_name:%s", codegen_symbol_name.c_str());
     dlclose(handle);
     std::cerr << "Get codegen function from " << codegen_symbol_name << " failed. " << dlerror() << std::endl;
     return;
@@ -61,13 +61,13 @@ std::string TilingLib::Generate(const HintGraph &graph, const std::vector<ascir:
     options.emplace("tiling_data_type_name", tiling_name);
     options.emplace("solver_type", "HighPerf");
     if (!this->codegen_func_(graph_name, schedule_results, options, tiling_func)) {
-      ERROR_PRINT("Codegen Gen tiling func failed, graph:%s", graph_name.c_str());
+      GELOGE(ge::FAILED, "Codegen Gen tiling func failed, graph:%s", graph_name.c_str());
       throw std::runtime_error("Gen tiling func failed, graph:" + graph_name);
     }
 
     ss << tiling_func;
   } else {
-    LOG_PRINT("TilingLib generate stub GetTiling func start");
+    GELOGI("TilingLib generate stub GetTiling func start");
     ss << "namespace optiling {" << std::endl;
     ss << "extern \"C\" bool GetTiling(" << graph.GetName().c_str() << "TilingData& tiling_data, int32_t tilingCaseId=-1) {" << std::endl;
     ss << "  return true;" << std::endl;
@@ -114,13 +114,13 @@ std::string TilingLib::Generate(const HintGraph &graph, const std::vector<ascir:
     options.emplace("tiling_data_type_name", tiling_name);
     options.emplace("solver_type", "HighPerf");
     if (!this->codegen_func_(graph_name, schedule_results, options, tiling_func)) {
-      ERROR_PRINT("Codegen Gen tiling func failed, graph:%s", graph_name.c_str());
+      GELOGE(ge::FAILED, "Codegen Gen tiling func failed, graph:%s", graph_name.c_str());
       throw std::runtime_error("Gen tiling func failed, graph:" + graph_name);
     }
 
     ss << tiling_func;
   } else {
-    LOG_PRINT("TilingLib generate stub GetTiling func start");
+    GELOGI("TilingLib generate stub GetTiling func start");
     ss << "namespace optiling {" << std::endl;
     ss << "extern \"C\" bool GetTiling(" << graph.GetName().c_str() << "TilingData& tiling_data, int32_t tilingCaseId=-1) {" << std::endl;
     ss << "  return true;" << std::endl;
@@ -231,7 +231,7 @@ std::string TilingLib::GenExternTilingFunc(const HintGraph &graph,
 
   // dynamic shape extern api
   if (shape_info.empty()) {
-    LOG_PRINT("TilingLib shape_info is empty, skip dynamic tiling function generation");
+    GELOGI("TilingLib shape_info is empty, skip dynamic tiling function generation");
     return ss.str();
   }
   ss << extern_c << " ge::graphStatus " << CamelToLowerSneak(func) << "_v3"
@@ -317,7 +317,7 @@ namespace gert {
 
 std::string TilingLib::GenGetTilingSizeFunc(const ascir::HintGraph &graph,const std::string tiling) const {
   std::stringstream ss;
-  LOG_PRINT("start %s Gen GetTilingDataSize function", graph.GetName().c_str());
+  GELOGI("start %s Gen GetTilingDataSize function", graph.GetName().c_str());
   ss << "extern \"C\" size_t GetTilingDataSize()" << std::endl;
   ss << "{" <<std::endl;
   ss << "  return sizeof(" << tiling << ");" << std::endl;
@@ -444,7 +444,7 @@ static const std::string GeDtypeName(ge::DataType dtype) {
 
   auto it = dtype_map.find(dtype);
   if (it == dtype_map.end()) {
-    ERROR_PRINT("Codegen unsupported dtype:%d", dtype);
+    GELOGE(ge::FAILED, "Codegen unsupported dtype:%d", dtype);
     throw std::runtime_error("Unsupported dtype " + std::to_string(dtype));
   }
 
