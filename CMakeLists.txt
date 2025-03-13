@@ -467,7 +467,6 @@ if (BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC)
                         hybrid_executor
                         atc_atc.bin
                         ge_compiler
-                        aihac_autofusion
                         ge_runner
                         slice
             LIBRARY DESTINATION ${ARCH_LINX_PATH}/lib64 OPTIONAL COMPONENT packages EXCLUDE_FROM_ALL

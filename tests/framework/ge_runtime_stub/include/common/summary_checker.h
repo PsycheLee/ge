@@ -17,26 +17,29 @@
 #include "graph/compute_graph.h"
 #include "graph/fast_graph/execute_graph.h"
 #include "pretty_table.h"
+#include "graph/ascend_ir/ascend_ir_core/ascend_ir.h"
+
 namespace gert {
 class SummaryChecker {
  public:
+  SummaryChecker() = default;
   explicit SummaryChecker(ge::ComputeGraphPtr graph) : graph_(std::move(graph)) {}
 
-  std::string StrictAllNodeTypes(const std::map<std::string, size_t> &node_types_to_count) {
+  virtual std::string StrictAllNodeTypes(const std::map<std::string, size_t> &node_types_to_count) const {
     return StrictNodeTypes(graph_->GetAllNodes(), node_types_to_count);
   }
 
-  std::string StrictDirectNodeTypes(const std::map<std::string, size_t> &node_types_to_count) {
+  virtual std::string StrictDirectNodeTypes(const std::map<std::string, size_t> &node_types_to_count) const {
     return StrictNodeTypes(graph_->GetDirectNode(), node_types_to_count);
   }
 
-  std::string DirectNodeTypesOnlyCareAbout(const std::map<std::string, size_t> &node_types_to_count) {
+  virtual std::string DirectNodeTypesOnlyCareAbout(const std::map<std::string, size_t> &node_types_to_count) const {
     return LooseNodeTypes(graph_->GetDirectNode(), node_types_to_count);
   }
 
- private:
+ protected:
   template<typename T>
-  std::string StrictNodeTypes(const T &nodes, const std::map<std::string, size_t> &node_types_to_count) {
+  std::string StrictNodeTypes(const T &nodes, const std::map<std::string, size_t> &node_types_to_count) const {
     std::map<std::string, size_t> actual_node_types_to_count;
     for (const auto &node : nodes) {
       actual_node_types_to_count[node->GetType()]++;
@@ -48,7 +51,7 @@ class SummaryChecker {
   }
 
   template<typename T>
-  std::string LooseNodeTypes(const T &nodes, const std::map<std::string, size_t> &node_types_to_count) {
+  std::string LooseNodeTypes(const T &nodes, const std::map<std::string, size_t> &node_types_to_count) const {
     std::map<std::string, size_t> actual_node_types_to_count;
     for (const auto &node : nodes) {
       if (node_types_to_count.count(node->GetType()) > 0) {
@@ -119,106 +122,50 @@ class SummaryChecker {
   ge::ComputeGraphPtr graph_;
 };
 
-class ExeGraphSummaryChecker {
+class ExeGraphSummaryChecker : public SummaryChecker{
  public:
   explicit ExeGraphSummaryChecker(ge::ExecuteGraph *graph) : graph_(graph) {}
 
-  std::string StrictAllNodeTypes(const std::map<std::string, size_t> &node_types_to_count) {
+  std::string StrictAllNodeTypes(const std::map<std::string, size_t> &node_types_to_count) const override {
     return StrictNodeTypes(graph_->GetAllNodes(), node_types_to_count);
   }
 
-  std::string StrictDirectNodeTypes(const std::map<std::string, size_t> &node_types_to_count) {
+  std::string StrictDirectNodeTypes(const std::map<std::string, size_t> &node_types_to_count) const override {
     return StrictNodeTypes(graph_->GetDirectNode(), node_types_to_count);
   }
 
-  std::string DirectNodeTypesOnlyCareAbout(const std::map<std::string, size_t> &node_types_to_count) {
+  std::string DirectNodeTypesOnlyCareAbout(const std::map<std::string, size_t> &node_types_to_count) const override {
     return LooseNodeTypes(graph_->GetDirectNode(), node_types_to_count);
   }
 
  private:
-  template <typename T>
-  std::string StrictNodeTypes(const T &nodes, const std::map<std::string, size_t> &node_types_to_count) {
-    std::map<std::string, size_t> actual_node_types_to_count;
-    for (const auto &node : nodes) {
-      actual_node_types_to_count[node->GetType()]++;
+  ge::ExecuteGraph *graph_;
+};
+
+class AscGraphSummaryChecker : public SummaryChecker {
+ public:
+  explicit AscGraphSummaryChecker(const std::shared_ptr<ge::AscGraph> &graph) : graph_(graph) {
+    for (const auto &node : graph_->GetAllNodes()) {
+      nodes_.push_back(node);
     }
-    if (actual_node_types_to_count != node_types_to_count) {
-      return PrintDiff(actual_node_types_to_count, node_types_to_count);
-    }
-    return "success";
   }
 
-  template <typename T>
-  std::string LooseNodeTypes(const T &nodes, const std::map<std::string, size_t> &node_types_to_count) {
-    std::map<std::string, size_t> actual_node_types_to_count;
-    for (const auto &node : nodes) {
-      if (node_types_to_count.count(node->GetType()) > 0) {
-        actual_node_types_to_count[node->GetType()]++;
-      }
-    }
-    if (actual_node_types_to_count != node_types_to_count) {
-      return PrintDiff(actual_node_types_to_count, node_types_to_count);
-    }
-    return "success";
+  std::string StrictAllNodeTypes(const std::map<std::string, size_t> &node_types_to_count) const override {
+    // AscGraph提供的GetAllNodes()方法返回的是AscNodeVisitor，AscNodeVisitor未提供const迭代器
+    return StrictNodeTypes(nodes_, node_types_to_count);
   }
 
-  static std::string PrintDiff(const std::map<std::string, size_t> &actual_types_to_num,
-                               const std::map<std::string, size_t> &expect_types_to_num) {
-    PrettyTable pt;
-    pt.SetHeader({"Actual Type", "Actual Num", "Expect Type", "Expect Num"});
-    auto actual_iter = actual_types_to_num.begin();
-    auto expect_iter = expect_types_to_num.begin();
-    while (actual_iter != actual_types_to_num.end() || expect_iter != expect_types_to_num.end()) {
-      std::string actual_type = "-";
-      std::string actual_num = "-";
-      std::string expect_type = "-";
-      std::string expect_num = "-";
-      bool same_row = false;
-      if (actual_iter != actual_types_to_num.end() && expect_iter != expect_types_to_num.end()) {
-        if (actual_iter->first == expect_iter->first) {
-          actual_type = actual_iter->first;
-          actual_num = std::to_string(actual_iter->second);
-          expect_type = expect_iter->first;
-          expect_num = std::to_string(expect_iter->second);
-          same_row = (*actual_iter == *expect_iter);
-          ++actual_iter, ++expect_iter;
-        } else {
-          if (actual_iter->first < expect_iter->first) {
-            actual_type = actual_iter->first;
-            actual_num = std::to_string(actual_iter->second);
-            ++actual_iter;
-          } else {
-            expect_type = expect_iter->first;
-            expect_num = std::to_string(expect_iter->second);
-            ++expect_iter;
-          }
-        }
-      } else if (actual_iter == actual_types_to_num.end()) {
-        expect_type = expect_iter->first;
-        expect_num = std::to_string(expect_iter->second);
-        ++expect_iter;
-      } else if (expect_iter == expect_types_to_num.end()) {
-        actual_type = actual_iter->first;
-        actual_num = std::to_string(actual_iter->second);
-        ++actual_iter;
-      } else {
-        // 两个都到end了
-        throw std::exception();
-      }
-      if (same_row) {
-        pt.AddRow({actual_type, actual_num, expect_type, expect_num});
-      } else {
-        pt.AddColorRow({actual_type, actual_num, expect_type, expect_num});
-      }
-    }
+  std::string StrictDirectNodeTypes(const std::map<std::string, size_t> &node_types_to_count) const override {
+    return StrictNodeTypes(nodes_, node_types_to_count);
+  }
 
-    std::stringstream ss;
-    pt.Print(ss);
-    return ss.str();
+  std::string DirectNodeTypesOnlyCareAbout(const std::map<std::string, size_t> &node_types_to_count) const override {
+    return LooseNodeTypes(nodes_, node_types_to_count);
   }
 
  private:
-  ge::ExecuteGraph *graph_;
+  const std::shared_ptr<ge::AscGraph> &graph_;
+  std::vector<ge::NodePtr> nodes_;
 };
 }  // namespace gert
 

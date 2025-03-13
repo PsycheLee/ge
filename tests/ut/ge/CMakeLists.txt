@@ -238,7 +238,7 @@ set(DATA_FLOW_GRAPH_SRC_FILES
 set(COMPILER_LINKED_PROTO_SRCS
     "${CMAKE_BINARY_DIR}/proto/ge/proto/optimizer_priority.pb.cc"
 )
-file(GLOB_RECURSE SYMBOL_SHAPE_INFER_STATIC_FUNCS_SRCS CONFIGURE_DEPENDS
+file(GLOB_RECURSE SYMBOL_SHAPE_INFER_FUNCS_SRCS CONFIGURE_DEPENDS
     "${AIR_CODE_DIR}/compiler/graph/optimize/symbolic/*.cc"
 )
 
@@ -396,7 +396,7 @@ set(COMPILER_COMMON_SRC_FILES
     "${AIR_CODE_DIR}/compiler/pne/partition/graph_deployment_optimizer_impl.cc"
     "${AIR_CODE_DIR}/compiler/pne/partition/shard_graph_generator.cc"
     "${AIR_CODE_DIR}/compiler/pne/partition/graph_slice_partitioner.cc"
-    "${SYMBOL_SHAPE_INFER_STATIC_FUNCS_SRCS}"
+    "${SYMBOL_SHAPE_INFER_FUNCS_SRCS}"
     "${UDF_PROTO_SRCS}"
     "${DATA_FLOW_GRAPH_SRC_FILES}"
     "${COMPILER_LINKED_PROTO_SRCS}"
@@ -546,10 +546,6 @@ set(GRAPH_BUILD_COMMON_SRC_FILES
 
 file(GLOB_RECURSE MEM_LAYOUT_CONFLICT_OPTIMIZE_SRCS CONFIGURE_DEPENDS
         "${AIR_CODE_DIR}/compiler/graph/optimize/mem_layout_conflict_optimize/*.cc" )
-
-#file(GLOB_RECURSE AUTO_FUSER_SRCS CONFIGURE_DEPENDS
-#        "${AIR_CODE_DIR}/compiler/graph/optimize/autofuse/*.cc"
-#)
 
 set(GRAPH_PASS_COMMON_SRC_FILES
     "${MEM_LAYOUT_CONFLICT_OPTIMIZE_SRCS}"
@@ -715,7 +711,6 @@ set(GRAPH_PASS_COMMON_SRC_FILES
     "${AIR_CODE_DIR}/compiler/graph/passes/variable_optimize/split_variable_into_subgraph_pass.cc"
     "${AIR_CODE_DIR}/compiler/graph/passes/memory_optimize/concat_notask_pass.cc"
     "${AIR_CODE_DIR}/compiler/graph/passes/feature/auto_fuse_pass.cc"
-#    "${AUTO_FUSER_SRCS}"
 )
 
 set(KERNEL_SRC_FILES
@@ -1139,6 +1134,7 @@ set(PASS_TEST_FILES
     "graph/passes/graph_slicing_pass_unittest.cc"
     "graph/passes/split_variable_into_subgraph_pass_unittest.cc"
     "graph/passes/concat_notask_pass_unittest.cc"
+    "graph/passes/auto_fuse_pass_unittest.cc"
     "pne/passes/embedding_service_pass_unittest.cc"
 )
 
@@ -1269,7 +1265,7 @@ set(DATA_FLOW_GRAPH_TEST_FILES
     "pne/data_flow_graph/inner_pp_unittest.cc"
     "pne/data_flow_graph/model_pp_unittest.cc"
 )
-file(GLOB_RECURSE SYMBOL_SHAPE_INFER_FUNCS_TEST_SRCS CONFIGURE_DEPENDS "graph/optimize/symbolic/*.cc")
+
 set(MULTI_PARTS_TEST_FILES
     "${AIR_CODE_DIR}/tests/ut/ge/test_tools_task_info.cc"
     "pne/partition/reshard_task_handler_unittest.cc" # 这俩UT会受到其他UT里注册的infer func的影响，先放前面
@@ -1727,16 +1723,11 @@ target_include_directories(ge_build_common PRIVATE ${AIR_CODE_DIR})
 add_library(ge_pass_common STATIC
         ${GRAPH_PASS_COMMON_SRC_FILES}
         ${PROTO_HDRS}
-#        ${AIR_CODE_DIR}/tests/ut/ge/graph/autofuse/autofuse_backend_stub.cc
 )
 
 target_compile_definitions(ge_pass_common PRIVATE
     google=ascend_private
 )
-
-#target_include_directories(ge_pass_common PRIVATE
-#        ${AIR_CODE_DIR}
-#        ${AIR_CODE_DIR}/base/ascgen-dev/inc)
 
 target_compile_options(ge_pass_common PRIVATE -g ${AIR_COV_COMPILE_OPTION}
     -Werror=format
@@ -1746,7 +1737,6 @@ target_compile_options(ge_pass_common PRIVATE -g ${AIR_COV_COMPILE_OPTION}
 )
 
 target_link_libraries(ge_pass_common PRIVATE
-#    intf_pub_cxx17
     intf_pub
     metadef_headers
     slog_headers
@@ -1755,6 +1745,7 @@ target_link_libraries(ge_pass_common PRIVATE
     ascend_protobuf
     c_sec
     json
+    aihac_autofusion
 )
 
 # build single_op common

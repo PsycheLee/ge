@@ -467,6 +467,7 @@ target_include_directories(ge_compiler SYSTEM PRIVATE
     ${AIR_CODE_DIR}/inc/framework
     ${CMAKE_BINARY_DIR}
     ${CMAKE_BINARY_DIR}/proto/graphengine_protos
+    ${ASCGEN_DIR}/inc
 )
 
 target_link_options(ge_compiler PRIVATE
@@ -487,6 +488,7 @@ target_link_libraries(ge_compiler
         ge_common
         ge_common_base
         ascend_protobuf
+        aihac_autofusion
         register
         c_sec
         error_manager
