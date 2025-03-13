@@ -9,12 +9,14 @@
 
 #include "graph/passes/feature/auto_fuse_pass.h"
 #include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_shape_inference.h"
+#include "graph/optimize/autofuse/autofuser.h"
 
  namespace ge {
  Status AutoFusePass::Run(ComputeGraphPtr graph) {
    SymbolicShapeInference symbolic_shape_inference;
-   symbolic_shape_inference.Infer(graph);
-   // todoo: Add autofuse here
+   GE_ASSERT_SUCCESS(symbolic_shape_inference.Infer(graph));
+   Autofuser autofuser{};
+   GE_ASSERT_SUCCESS(autofuser.Fuse(graph));
    return SUCCESS;
  }
  

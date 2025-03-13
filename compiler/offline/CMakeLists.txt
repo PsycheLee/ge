@@ -52,6 +52,7 @@ target_include_directories(atc_static PRIVATE
         ${AIR_CODE_DIR}/inc/parser/external/
         ${CMAKE_BINARY_DIR}
         ${CMAKE_BINARY_DIR}/proto/graphengine_protos
+        ${ASCGEN_DIR}/inc
         )
 
 target_link_options(atc_static PRIVATE

@@ -4984,6 +4984,11 @@ TEST_F(UtestGraphManagerTest, AutoFuse_BasicGraph_SingleOp) {
   unsetenv("ENABLE_AUTO_FUSE");
 }
 
+REG_OP(Abs)
+    .INPUT(x, TensorType::ALL())
+    .OUTPUT(y, TensorType::ALL())
+    .OP_END_FACTORY_REG(Abs);
+
 TEST_F(UtestGraphManagerTest, AutoFuse_AbsAddRelu) {
   InitGeLib();
   setenv("ENABLE_AUTO_FUSE", "1", 1);

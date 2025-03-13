@@ -1,6 +1,5 @@
 
 file(GLOB_RECURSE AUTO_FUSE_TEST_SRCS CONFIGURE_DEPENDS "*.cc")
-file(GLOB_RECURSE AUTO_FUSE_SRCS CONFIGURE_DEPENDS "${AIR_CODE_DIR}/compiler/graph/optimize/autofuse/*.cc")
 file(GLOB_RECURSE SYMBOLIC_INFERSHAPE_SRCS CONFIGURE_DEPENDS "${AIR_CODE_DIR}/compiler/graph/optimize/symbolic/*.cc")
 
 add_executable(ut_libautofusion_autofuse
@@ -48,6 +47,7 @@ target_link_libraries(ut_libautofusion_autofuse PRIVATE
         intf_pub_cxx17
         gert_op_impl
         ge_runtime_stub
+        aihac_autofusion
 )
 
 include(CTest)
