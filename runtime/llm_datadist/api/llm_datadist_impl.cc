@@ -229,7 +229,7 @@ void LlmDataDist::LlmDataDistImpl::Finalize() {
 Status LlmDataDist::LlmDataDistImpl::InitNumaConfig(std::map<AscendString, AscendString> &options) {
   const auto numa_config_str = llm::LLMUtils::GenerateNumaConfig(device_ids_);
   std::stringstream ss;
-  ss << "stub_numa_config_" << static_cast<int32_t>(role_) << "_";
+  ss << "/tmp/stub_numa_config_" << static_cast<int32_t>(role_) << "_";
   for (size_t i = 0; i < device_ids_.size(); ++i) {
     ss << device_ids_[i];
     if (i != device_ids_.size() - 1U) {

@@ -184,8 +184,7 @@ class EngineConfig:
                                                           f' At least one device id is required.')
             deploy_res_path = engine_options.get('llm.deployResPath', None)
             numa_config_str = EngineConfig.gen_numa_config(device_id, deploy_res_path)
-            numa_config_path = os.path.realpath(
-                f'stub_numa_config_{role.name.lower()}_{"_".join(device_id.split(";"))}.json')
+            numa_config_path = f'/tmp/stub_numa_config_{role.name.lower()}_{"_".join(device_id.split(";"))}.json'
             with open(numa_config_path, 'w') as f:
                 f.write(numa_config_str)
         engine_options['ge.resourceConfigPath'] = numa_config_path
