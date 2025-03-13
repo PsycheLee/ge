@@ -59,6 +59,7 @@ target_link_libraries(autofuse_test PRIVATE
         metadef_graph
         intf_pub_cxx17
         gert_op_impl
+        json
 )
 
 include(CTest)

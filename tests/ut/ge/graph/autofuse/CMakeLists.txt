@@ -48,6 +48,7 @@ target_link_libraries(ut_libautofusion_autofuse PRIVATE
         gert_op_impl
         ge_runtime_stub
         aihac_autofusion
+        json
 )
 
 include(CTest)
