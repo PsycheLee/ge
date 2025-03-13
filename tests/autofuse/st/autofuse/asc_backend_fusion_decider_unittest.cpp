@@ -2017,4 +2017,34 @@ TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_CheckAxisSubsetRelat
   result = BackendUtils::CheckAxisSubsetRelation(axis1, axis2);
   EXPECT_TRUE(result);
 }
+
+// 水平融合场景下两节点融合后输入个数超过阈值不融合
+TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_FusedNodeInputNumsExceedThresholdCanFuse_fail) {
+  AscBackendFusionDecider decider;
+  ComputeGraphPtr compute_graph = BuildGraph2("AscBackend");
+  EXPECT_EQ(compute_graph->GetAllNodesSize(), 7);
+  auto add1 = compute_graph->FindNode("add1");
+  ASSERT_NE(add1, nullptr);
+  auto assign1 = compute_graph->FindNode("assign1");
+  ASSERT_NE(assign1, nullptr);
+
+  auto op_desc1 = add1->GetOpDescBarePtr();
+  auto op_desc2 = assign1->GetOpDescBarePtr();
+  ASSERT_NE(op_desc1, nullptr);
+  ASSERT_NE(op_desc2, nullptr);
+  auto attr1 = GetOrCreateAutoFuseAttrs(op_desc1);
+  auto attr2 = GetOrCreateAutoFuseAttrs(op_desc2);
+  ASSERT_NE(attr1, nullptr);
+  ASSERT_NE(attr2, nullptr);
+  ge::AscGraph add_graph1("add1");
+  attr1->SetAscGraph(CreatAddAscGraph(add_graph1));
+  ge::AscGraph add_graph2("add2");
+  attr2->SetAscGraph(CreatAddAscGraph(add_graph2));
+
+  // 配置融合后节点的输入个数阈值是2，add1和assign1融合后输入个数是3
+  const auto default_value = AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().max_input_nums_after_fuse;
+  AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().max_input_nums_after_fuse = 2;
+  EXPECT_EQ(decider.CanFuseHorizontal(add1, assign1), false);
+  AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().max_input_nums_after_fuse = default_value;
+}
 }  // namespace ge

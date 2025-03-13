@@ -19,6 +19,7 @@
 #include "graph/utils/graph_utils.h"
 #include "graph/ascend_ir/ascend_ir_core/ascend_ir.h"
 #include "ascgen_log.h"
+#include "utils/auto_fuse_config.h"
 
 namespace ge {
 Status AscBackendSubGraphFusionDecider::CanMergeAscGraph(const ComputeGraphPtr &subgraph1,
@@ -821,6 +822,14 @@ bool AscBackendFusionDecider::CanFuse(const NodePtr &node1, const NodePtr &node2
   if (UnifySubgraphAxis(node1, node2, node_fuse_info, graph_axis_map, false) != SUCCESS) {
     GELOGD("node %s(%s) and node %s(%s) can't unify subgraph axis, can fuse false", node1->GetNamePtr(),
            node1->GetType().c_str(), node2->GetNamePtr(), node2->GetType().c_str());
+    return false;
+  }
+
+  // 当融合后节点的最大输入个数超过阈值就不融合
+  const auto &config = AutoFuseConfig::Config().GetFusionStrategySolver();
+  if (node_fuse_info.GetNode2InputMap().size() > config.max_input_nums_after_fuse) {
+    GELOGD("fused node input data nums(%zu) exceed threshold(%u) after fusion, can fuse false",
+           node_fuse_info.GetNode2InputMap().size(), config.max_input_nums_after_fuse);
     return false;
   }
 
