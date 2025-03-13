@@ -23,6 +23,7 @@
 #include "graph/operator_reg.h"
 #include "ascir_ops.h"
 #include "proto/graphengine_protos/proto/ge_ir.pb.h"
+#include "attribute_group/attr_group_shape_env.h"
 
 namespace ge {
 class AutofuseUtilsTest : public testing::Test {
@@ -355,8 +356,10 @@ TEST_F(AutofuseUtilsTest, ConvertAscBackendNodeToAscGraphNode_ok1) {
   ge::AscGraph add_graph1("add");
   attr2->SetAscGraph(CreatAddAscGraph(add_graph1));
 
+  auto attr3 = compute_graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
+  ASSERT_NE(attr3, nullptr);
   std::string output;
-  EXPECT_EQ(AutofuseUtils::SerilizeAscBackend(addn1, output), SUCCESS);
+  EXPECT_EQ(AutofuseUtils::SerilizeAscBackend(addn1.get(), output), SUCCESS);
 }
 
 // node是FusedAscBackendNode的场景
@@ -391,8 +394,42 @@ TEST_F(AutofuseUtilsTest, ConvertAscBackendNodeToAscGraphNode_ok2) {
   attr3->SetFuseComputeGraph(fusion_decider.CreateAscBackendNodeSubGraph(addn1, node_fuse_info.GetNode1InDataSize(),
     node_fuse_info.GetNode1OutNodeSize(), node_fuse_info.GetNode1OutputIndex()));
 
+  auto attr4 = compute_graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
+  ASSERT_NE(attr4, nullptr);
+  // 这里加上symbol_to_source是为了覆盖序列化symbol_info部分代码
+  std::unordered_map<ge::Symbol, InputSource, HashSymbol> symbol_to_source = {{ge::Symbol("const1"),
+    InputSource(0, 0)}};
+  attr4->symbol_to_source = symbol_to_source;
   std::string output;
-  EXPECT_EQ(AutofuseUtils::SerilizeAscBackend(fused_node, output), SUCCESS);
+  EXPECT_EQ(AutofuseUtils::SerilizeAscBackend(fused_node.get(), output), SUCCESS);
+}
+
+// node是非AscBackendNode与FusedAscBackendNode的场景
+TEST_F(AutofuseUtilsTest, ConvertAscBackendNodeToAscGraphNode_ok3) {
+  ComputeGraphPtr compute_graph = BuildGraph1("");
+  EXPECT_EQ(compute_graph->GetAllNodesSize(), 5);
+  auto const1 = compute_graph->FindNode("const1");
+  ASSERT_NE(const1, nullptr);
+  auto addn1 = compute_graph->FindNode("addn1");
+  ASSERT_NE(addn1, nullptr);
+
+  auto op_desc1 = const1->GetOpDescBarePtr();
+  auto op_desc2 = addn1->GetOpDescBarePtr();
+  ASSERT_NE(op_desc1, nullptr);
+  ASSERT_NE(op_desc2, nullptr);
+  auto attr1 = GetOrCreateAutoFuseAttrs(op_desc1);
+  auto attr2 = GetOrCreateAutoFuseAttrs(op_desc2);
+  ASSERT_NE(attr1, nullptr);
+  ASSERT_NE(attr2, nullptr);
+  ge::AscGraph const_graph1("const");
+  attr1->SetAscGraph(CreatAddAscGraphOnlyDataLoad(const_graph1));
+  ge::AscGraph add_graph1("add");
+  attr2->SetAscGraph(CreatAddAscGraph(add_graph1));
+
+  auto attr3 = compute_graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
+  ASSERT_NE(attr3, nullptr);
+  std::string output;
+  EXPECT_EQ(AutofuseUtils::SerilizeAscBackend(addn1.get(), output), SUCCESS);
 }
 
 }  // namespace
