@@ -18,7 +18,6 @@
 #include "graph/debug/ge_util.h"
 #include "graph/utils/graph_utils.h"
 #include "graph/ascend_ir/ascend_ir_core/ascend_ir.h"
-#include "ascgen_log.h"
 #include "utils/auto_fuse_config.h"
 
 namespace ge {
