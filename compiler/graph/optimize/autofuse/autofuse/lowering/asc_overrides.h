@@ -604,7 +604,7 @@ class AscOverrides final : public OpOverrides {
   }
 
   CseVar Pow(const CseVar &x1, const CseVar &x2) override {
-    GE_WARN_ASSERT(false, "Pow %s", CseKey<UnimplementOp>(x1, x2).c_str());
+    return AscOp<ascir_op::Pow>(x1, x2);
   }
 
   CseVar Rand(const CseVar &x1, const CseVar &x2) override {
@@ -632,7 +632,7 @@ class AscOverrides final : public OpOverrides {
   }
 
   CseVar ClipByValue(const CseVar &x1, const CseVar &x2, const CseVar &x3) override {
-    GE_WARN_ASSERT(false, "ClipByValue %s", CseKey<UnimplementOp>(x1, x2, x3).c_str());
+    return AscOp<ascir_op::ClipByValue>(x1, x2, x3);
   }
 
   CseVar Fma(const CseVar &x1, const CseVar &x2, const CseVar &x3) override {
