@@ -98,6 +98,7 @@ target_link_libraries(att_st PRIVATE
         graph_base
         graph
         exe_graph
+        lowering
         rt2_registry_static
         error_manager
         c_sec

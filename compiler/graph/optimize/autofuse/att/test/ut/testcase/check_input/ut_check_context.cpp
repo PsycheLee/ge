@@ -5,8 +5,8 @@
 #include "graph/utils/node_utils.h"
 #include "graph/utils/graph_utils.h"
 #include "exe_graph/runtime/tiling_context.h"
-#include "exe_graph/runtime/tiling_context_builder.h"
-#include "exe_graph/runtime/device_tiling_context_builder.h"
+#include "exe_graph/lowering/tiling_context_builder.h"
+#include "exe_graph/lowering/device_tiling_context_builder.h"
 #include "platform/platform_infos_def.h"
 #include "check_input/src/context_func.cpp"
 

@@ -15,7 +15,7 @@
  */
 #ifndef ATT_SAMPLE_DEPENDS_FAKER_KERNEL_CONTEXT_HOLDER_BUILDER_H_
 #define ATT_SAMPLE_DEPENDS_FAKER_KERNEL_CONTEXT_HOLDER_BUILDER_H_
-#include "exe_graph/runtime/tiling_context_builder.h"
+#include "exe_graph/lowering/tiling_context_builder.h"
 #include "platform/platform_infos_def.h"
 namespace att {
 struct InOutput {

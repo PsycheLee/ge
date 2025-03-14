@@ -82,6 +82,7 @@ target_link_libraries(tiling_func PRIVATE
         graph_base
         graph
         exe_graph
+        lowering
         register
         c_sec
         )

@@ -7,8 +7,8 @@
 #include "graph/utils/graph_utils.h"
 #include "platform/platform_infos_def.h"
 #include "exe_graph/runtime/tiling_context.h"
-#include "exe_graph/runtime/tiling_context_builder.h"
-#include "exe_graph/runtime/device_tiling_context_builder.h"
+#include "exe_graph/lowering/tiling_context_builder.h"
+#include "exe_graph/lowering/device_tiling_context_builder.h"
 
 class ComputeNodeFaker {
  public:

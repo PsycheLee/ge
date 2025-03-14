@@ -97,6 +97,7 @@ target_link_libraries(att_ut PRIVATE
         register
         graph_base graph error_manager
         exe_graph
+        lowering
         rt2_registry_static
         c_sec
         json

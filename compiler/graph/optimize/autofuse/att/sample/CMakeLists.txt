@@ -218,6 +218,7 @@ target_link_libraries(data_gen PRIVATE
         graph
         error_manager
         exe_graph
+        lowering
         register
         slog
         mmpa
