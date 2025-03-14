@@ -3039,10 +3039,6 @@ Status Kernel::ParseGraph(const ascir::ImplGraph &graph, const ascir::ScheduleRe
     }
 
     auto desc = node->GetOpDesc();
-    bool need_check = false;
-    if (node->attr.api.compute_type == ge::ComputeType::kComputeLoad) {
-      need_check = true;
-    }
     for (auto output : node->outputs()) {
       auto output_index = ge::ascir::AscTensorUtils::Index(*output);
       auto tensor_name = node->GetName() + "_" + desc->GetOutputNameByIndex(output_index);
@@ -3081,9 +3077,6 @@ Status Kernel::ParseGraph(const ascir::ImplGraph &graph, const ascir::ScheduleRe
         continue;  // has same id with workspace, add tensor by store node(workspace`s in node)
       } else {
         GE_CHK_STATUS_RET(kernel.tpipe.AddTensor(*output, tensor_name), "Codegen add tensor failed");
-        if (need_check) {
-          kernel.tpipe.CheckNonContinousMerge(output->attr.mem.tensor_id);
-        }
 	  }
     }
   }
