@@ -26,6 +26,15 @@ using namespace ge;
 using namespace ge::ops;
 using namespace optimize::autoschedule;
 
+namespace optimize {
+using namespace ge;
+class TilingGroupUT : public testing::Test {
+ protected:
+  void SetUp() override {
+    setenv("ASCGEN_LOG_ENABLE", "1", 1);
+    setenv("DUMP_GE_GRAPH", "1", 1);
+  }
+};
 TEST(TilingGroupUT, get_group_type) {
   AxisGroup g0;
   EXPECT_EQ(TilingGroup::GetGroupType(g0), GroupType::GROUP_INVALID);
@@ -66,7 +75,7 @@ TEST(TilingGroupUT, group_merge_y_y) {
   auto z0 = graph.CreateAxis("z0", s0);
   auto z1 = graph.CreateAxis("z1", s1);
 
-// Y merge Y
+  // Y merge Y
   AxisGroup axes_group;
   axes_group.y_group_ = {0, 1};
   axes_group.axes_order_ = {0, 1};
@@ -75,7 +84,7 @@ TEST(TilingGroupUT, group_merge_y_y) {
   y_case1.axes_order_ = {0, 1};
   EXPECT_TRUE(TilingGroup::MergeAxesGroup(axes_group, y_case1));
 
-// Y merge Y different axis_order
+  // Y merge Y different axis_order
   axes_group.y_group_ = {0, 1};
   axes_group.axes_order_ = {0, 1};
   AxisGroup y_case2;
@@ -83,7 +92,7 @@ TEST(TilingGroupUT, group_merge_y_y) {
   y_case2.axes_order_ = {1, 0};
   EXPECT_FALSE(TilingGroup::MergeAxesGroup(axes_group, y_case2));
 
-// Y merge Y different axis_num
+  // Y merge Y different axis_num
   axes_group.y_group_ = {0, 1};
   axes_group.axes_order_ = {0, 1};
   AxisGroup y_case3;
@@ -99,7 +108,7 @@ TEST(TilingGroupUT, group_merge_y_yr) {
   auto z0 = graph.CreateAxis("z0", s0);
   auto z1 = graph.CreateAxis("z1", s1);
 
-// Y merge YR
+  // Y merge YR
   AxisGroup axes_group;
   axes_group.y_group_ = {0, 1};
   axes_group.axes_order_ = {0, 1};
@@ -109,7 +118,7 @@ TEST(TilingGroupUT, group_merge_y_yr) {
   y_case1.axes_order_ = {0, 1};
   EXPECT_TRUE(TilingGroup::MergeAxesGroup(axes_group, y_case1));
 
-// Y merge YR different axis_order
+  // Y merge YR different axis_order
   axes_group.y_group_ = {0, 1};
   axes_group.axes_order_ = {0, 1};
   AxisGroup y_case2;
@@ -118,7 +127,7 @@ TEST(TilingGroupUT, group_merge_y_yr) {
   y_case2.axes_order_ = {1, 0};
   EXPECT_FALSE(TilingGroup::MergeAxesGroup(axes_group, y_case2));
 
-// Y merge YR different axis_num
+  // Y merge YR different axis_num
   axes_group.y_group_ = {0};
   axes_group.axes_order_ = {0};
   AxisGroup y_case3;
@@ -423,7 +432,6 @@ TEST(TilingGroupUT, t_merge_tr) {
   EXPECT_TRUE(!axes_group.ToString().empty());
 }
 
-
 TEST(TilingGroupUT, gencase_success) {
   ge::AscGraph graph("test_graph");
   auto s0 = graph.CreateSizeVar(1);
@@ -513,16 +521,16 @@ TEST(TilingGroupUT, gencase_success) {
   ASSERT_EQ(res, 0);
 }
 
-// TEST(TilingGroupUT, gencase_cannot_fuse) {
-//   AxisGroup lhs;
-//   lhs.y_group_ = {0, 1, 2, 3};
-//   lhs.axes_order_ = {0, 1, 2, 3};
-//   AxisGroup rhs;
-//   rhs.y_group_ = {0, 1, 2};
-//   rhs.axes_order_ = {0, 1, 2};
-//   AxisGroup res;
-//   ASSERT_FALSE(CanMergeAxisGroup(lhs, rhs, res));
-// }
+TEST(TilingGroupUT, gencase_cannot_fuse) {
+  AxisGroup lhs;
+  lhs.y_group_ = {0, 1, 2, 3};
+  lhs.axes_order_ = {0, 1, 2, 3};
+  AxisGroup rhs;
+  rhs.y_group_ = {0, 1, 2};
+  rhs.axes_order_ = {0, 1, 2};
+  AxisGroup res;
+  ASSERT_FALSE(CanMergeAxisGroup(lhs, rhs, res));
+}
 
 TEST(TilingGroupUT, gencase_canfuse) {
   AxisGroup lhs;
@@ -541,3 +549,4 @@ TEST(TilingGroupUT, gencase_canfuse) {
   ASSERT_EQ(rhs.r_group_, golden_r);
   ASSERT_EQ(rhs.axes_order_, golden_order);
 }
+}  // namespace optimize

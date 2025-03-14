@@ -1,17 +1,46 @@
-file(GLOB_RECURSE SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/*.cpp")
-list(FILTER SOURCES EXCLUDE REGEX "autofuse_backend_stub.cpp")
-
-add_library(test_optimize OBJECT
-        ${SOURCES}
+set(OPTIMIZE_ROOT_DIR ${CODE_ROOT_DIR}/src/optimize)
+file(GLOB_RECURSE OPTIMIZE_SRC_FILES CONFIGURE_DEPENDS
+        "${OPTIMIZE_ROOT_DIR}/*.cpp"
 )
-target_link_libraries(test_optimize PRIVATE
-    optimize
-    ascir
-    optimize
-    ascend_ir
-    ascir_register
-    ascgen_common
-    asc_slog_stub
-    graph
-    e2e
-    GTest::gtest)
+
+file(GLOB_RECURSE OPTIMIZE_TEST_FILES "${CMAKE_CURRENT_SOURCE_DIR}/*.cpp")
+list(FILTER OPTIMIZE_TEST_FILES EXCLUDE REGEX "autofuse_backend_stub.cpp")
+
+add_executable(optimize_ut
+        test.cpp
+        ${OPTIMIZE_SRC_FILES}
+        ${OPTIMIZE_TEST_FILES}
+)
+
+set(ASCGEN_DT_COMPILE_OPTION
+        -O0
+        -g
+        --coverage -fprofile-arcs -ftest-coverage
+        -fsanitize=address -fsanitize=leak -fsanitize-recover=address
+)
+
+set(ASCGEN_COMMON_LINK_OPTION
+        -fsanitize=address -fsanitize=leak -fsanitize-recover=address
+        -lrt -ldl -lgcov
+)
+
+target_compile_options(optimize_ut PRIVATE ${ASCGEN_DT_COMPILE_OPTION}
+        -Werror=format
+        -Wno-deprecated-declarations
+        -Wall -Wfloat-equal
+        #        -Werror
+        -Wno-subobject-linkage
+)
+
+target_link_libraries(optimize_ut ${ASCGEN_COMMON_LINK_OPTION}
+        optimize
+        ascir
+        ascend_ir
+        ascir_register
+        ascgen_common
+        asc_slog_stub
+        error_manager
+        graph
+        e2e
+        GTest::gtest
+)

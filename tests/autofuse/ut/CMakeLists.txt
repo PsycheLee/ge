@@ -24,7 +24,6 @@ target_link_libraries(test_main PRIVATE
 target_link_libraries(test_main PRIVATE
     error_manager
     symbolic_expr
-    test_optimize
     autofuse_ut
     test_ascendc
     test_codegen
