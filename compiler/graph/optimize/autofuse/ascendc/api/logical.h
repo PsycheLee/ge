@@ -18,23 +18,19 @@ inline __aicore__ void Int64LogicalCommon(const LocalTensor<uint8_t> &dst, const
   constexpr uint32_t  cast_dst_align = 32; // cast算子要求目标地址32字节对齐
   const uint32_t cast_buf_size = tmp_buf.GetSize() / tmp_buf_splits / cast_dst_align * cast_dst_align / sizeof(half);
 
-  LocalTensor<float> cast_float_src1;
-  cast_float_src1.SetAddrWithOffset(tmp_buf, 0);
+  LocalTensor<float> cast_float_src1 = tmp_buf[0].template ReinterpretCast<float>();
   cast_float_src1.SetSize(cast_buf_size);
   int32_t offset = cast_buf_size * sizeof(float);
 
-  LocalTensor<float> cast_float_src2;
-  cast_float_src2.SetAddrWithOffset(tmp_buf, offset);
+  LocalTensor<float> cast_float_src2 = tmp_buf[offset].template ReinterpretCast<float>();
   cast_float_src2.SetSize(cast_buf_size);
   offset += cast_buf_size * sizeof(float);
 
-  LocalTensor<half> cast_half_src1;
-  cast_half_src1.SetAddrWithOffset(tmp_buf, offset);
+  LocalTensor<half> cast_half_src1 = tmp_buf[offset].template ReinterpretCast<half>();
   cast_half_src1.SetSize(cast_buf_size);
   offset += cast_buf_size * sizeof(half);
 
-  LocalTensor<half> cast_half_src2;
-  cast_half_src2.SetAddrWithOffset(tmp_buf, offset);
+  LocalTensor<half> cast_half_src2 = tmp_buf[offset].template ReinterpretCast<half>();
   cast_half_src2.SetSize(cast_buf_size);
 
   BinaryRepeatParams repeat_params;
@@ -102,8 +98,7 @@ inline __aicore__ void HalfLogicalCommon(const LocalTensor<uint8_t> &dst, const 
   /*
    * 输入是half类型，计算前不用做类型转换，tmp_buf所有空间可以全部存储ApiCall的结果
    */
-  LocalTensor<half> api_buf;
-  api_buf.SetAddrWithOffset(tmp_buf, 0);
+  LocalTensor<half> api_buf = tmp_buf[0].template ReinterpretCast<half>();
   api_buf.SetSize(tmp_buf.GetSize() / sizeof(half));
 
   BinaryRepeatParams repeat_params;
@@ -151,13 +146,11 @@ inline __aicore__ void OtherTypeLogicalCommon(const LocalTensor<uint8_t> &dst, c
    */
   uint32_t cast_buf_size = tmp_buf.GetSize() / 2 / sizeof(half);
 
-  LocalTensor<half> cast_src1;
-  cast_src1.SetAddrWithOffset(tmp_buf, 0);
+  LocalTensor<half> cast_src1 = tmp_buf[0].template ReinterpretCast<half>();
   cast_src1.SetSize(cast_buf_size);
   uint32_t offset = cast_buf_size * sizeof(half);
 
-  LocalTensor<half> cast_src2;
-  cast_src2.SetAddrWithOffset(tmp_buf, offset);
+  LocalTensor<half> cast_src2 = tmp_buf[offset].template ReinterpretCast<half>();
   cast_src2.SetSize(cast_buf_size);
 
   BinaryRepeatParams repeat_params;

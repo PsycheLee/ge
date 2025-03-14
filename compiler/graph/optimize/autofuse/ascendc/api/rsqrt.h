@@ -9,14 +9,12 @@ inline __aicore__ void RsqrtExtend(const AscendC::LocalTensor<T> &dst, const Asc
   uint32_t offset = 0;
 
   // Initialize ones tensor with 1.0
-  LocalTensor<float> ones;
-  ones.SetAddrWithOffset(tmp_buf, 0);
+  LocalTensor<float> ones = tmp_buf[0].template ReinterpretCast<float>();
   offset += ONE_BLK_SIZE;
   Duplicate(ones[0], (float)1.0, ONE_BLK_SIZE / sizeof(float));
 
   // Prepare sqrt in float type tensor
-  LocalTensor<float> float_sqrt;
-  float_sqrt.SetAddrWithOffset(tmp_buf, offset);
+  LocalTensor<float> float_sqrt = tmp_buf[offset].template ReinterpretCast<float>();
   float_sqrt.SetSize((tmp_buf.GetSize() - offset) / sizeof(float));
 
   // Prepare binary repeat params for div operation

@@ -45,8 +45,7 @@ inline __aicore__ void CompareScalarExtend(const AscendC::LocalTensor<T> &dst,  
   // ------ Step1: duplicate tensors -----
   TmpDupInt64(src1, tmp_buf);
   LocalTensor<int64_t> src1_buf = KernelUtils::NewTensor<int64_t>(tmp_buf, 0, KernelUtils::BlkSize<int64_t>());
-  LocalTensor<uint8_t> rest_buf;
-  rest_buf.SetAddrWithOffset(tmp_buf, ONE_BLK_SIZE);
+  LocalTensor<uint8_t> rest_buf = tmp_buf[ONE_BLK_SIZE].template ReinterpretCast<uint8_t>();
 
   LocalTensor<half> all_one_buf = KernelUtils::NewTensor<half>(tmp_buf, ONE_BLK_SIZE, KernelUtils::RptSize<half>());
   Duplicate(all_one_buf, (half)1.0f, KernelUtils::RptSize<half>());
@@ -64,15 +63,16 @@ inline __aicore__ void CompareScalarExtend(const AscendC::LocalTensor<T> &dst,  
 
   LocalTensor<int32_t> sub_res_buf =
       KernelUtils::NewTensor<int32_t>(tmp_buf, ONE_BLK_SIZE + ONE_REPEAT_BYTE_SIZE, each_part_buf_byte_size);
-  LocalTensor<int64_t> sub_res_64_buf = sub_res_buf.ReinterpretCast<int64_t>();
+  LocalTensor<int64_t> sub_res_64_buf = sub_res_buf.template ReinterpretCast<int64_t>();
 
   uint32_t offset = ONE_BLK_SIZE + ONE_REPEAT_BYTE_SIZE + each_part_buf_byte_size * sizeof(int32_t);
   LocalTensor<float> cast_res_buf = KernelUtils::NewTensor<float>(tmp_buf, offset, each_part_buf_byte_size);
 
   // reuse buf from sub_res_buf for CompareScalar & SelectScalar
-  LocalTensor<uint8_t> cmp_res_buf = KernelUtils::NewTensor<uint8_t>(sub_res_buf, 0, each_part_buf_byte_size);
-  LocalTensor<half> sel_res_buf =
-      KernelUtils::NewTensor<half>(sub_res_buf, each_part_buf_byte_size, each_part_buf_byte_size);
+  LocalTensor<uint8_t> sub_res_reuse_buf = sub_res_buf.template ReinterpretCast<uint8_t>();
+  LocalTensor<uint8_t> cmp_res_buf = KernelUtils::NewTensor<uint8_t>(sub_res_reuse_buf, 0, each_part_buf_byte_size);
+  LocalTensor<half> sel_res_buf = 
+      KernelUtils::NewTensor<half>(sub_res_reuse_buf, each_part_buf_byte_size, each_part_buf_byte_size);
 
   LocalTensor<int32_t> src0_new = src0.ReinterpretCast<int32_t>();
   LocalTensor<int32_t> src1_new = src1_buf.ReinterpretCast<int32_t>();
@@ -167,17 +167,14 @@ inline __aicore__ void CompareScalarExtend(const LocalTensor<OutT>& dst, const L
   const uint16_t max_compare_size = (compare_size > 3072)? 3072 : compare_size;
   const uint16_t max_block_cnt = max_compare_size / sizeof(InT);
   const int32_t loop_num = cal_cnt / max_block_cnt;
-  LocalTensor<uint8_t> compare_out;
   uint32_t tmp_offset = 0;
-  compare_out.SetAddrWithOffset(tmp_buf, 0);
-  compare_out.SetBufferLen(max_block_cnt * sizeof(uint8_t) / 8);
-  LocalTensor<half> select_out;
+  LocalTensor<uint8_t> compare_out = tmp_buf[tmp_offset].template ReinterpretCast<uint8_t>();
+  compare_out.SetSize(max_block_cnt / 8);
   tmp_offset += max_block_cnt * sizeof(uint8_t) / 8;
-  select_out.SetAddrWithOffset(tmp_buf, tmp_offset);
-  select_out.SetBufferLen(max_block_cnt * sizeof(half));
-  LocalTensor<InT> src_tmp;
+  LocalTensor<half> select_out = tmp_buf[tmp_offset].template ReinterpretCast<half>();
+  select_out.SetSize(max_block_cnt);
   tmp_offset += max_block_cnt * sizeof(half);
-  src_tmp.SetAddrWithOffset(tmp_buf, tmp_offset);
+  LocalTensor<InT> src_tmp = tmp_buf[tmp_offset].template ReinterpretCast<InT>();
   int32_t cnt = 0;
   int loop = 0;
   for (loop = 0; loop < loop_num; loop++) {
@@ -228,14 +225,12 @@ inline __aicore__ void CompareScalarExtend(const LocalTensor<T>& dst, const Loca
   const uint16_t max_compare_size = (compare_size > 49152)? 49152 : compare_size;
   const uint16_t max_block_cnt = max_compare_size / sizeof(T);
   const int32_t loop_num = cal_cnt / max_block_cnt;
-  LocalTensor<uint8_t> compare_out;
   uint32_t tmp_offset = 0;
-  compare_out.SetAddrWithOffset(tmp_buf, 0);
-  compare_out.SetBufferLen(max_block_cnt * sizeof(uint8_t) / 8);
+  LocalTensor<uint8_t> compare_out = tmp_buf[tmp_offset].template ReinterpretCast<uint8_t>();
+  compare_out.SetSize(max_block_cnt / 8);
   Duplicate(dst[0], (T)1.0, max_block_cnt);
-  LocalTensor<T> src_tmp;
   tmp_offset += max_block_cnt * sizeof(T) / 8;
-  src_tmp.SetAddrWithOffset(tmp_buf, tmp_offset);
+  LocalTensor<T> src_tmp = tmp_buf[tmp_offset].template ReinterpretCast<T>();
   int32_t cnt = 0;
   int loop = 0;
   for (loop = 0; loop < loop_num; loop++) {
@@ -299,9 +294,10 @@ inline __aicore__ void CompareExtendEQ(const AscendC::LocalTensor<T> &dst,      
   LocalTensor<float> cast_res_buf = KernelUtils::NewTensor<float>(tmp_buf, offset, each_part_buf_byte_size);
 
   // reuse buf from sub_res_buf for CompareScalar & SelectScalar
-  LocalTensor<uint8_t> cmp_res_buf = KernelUtils::NewTensor<uint8_t>(sub_res_buf, 0, each_part_buf_byte_size);
+  LocalTensor<uint8_t> sub_res_reuse_buf = sub_res_buf.template ReinterpretCast<uint8_t>();
+  LocalTensor<uint8_t> cmp_res_buf = KernelUtils::NewTensor<uint8_t>(sub_res_reuse_buf, 0, each_part_buf_byte_size);
   LocalTensor<half> sel_res_buf =
-      KernelUtils::NewTensor<half>(sub_res_buf, each_part_buf_byte_size, each_part_buf_byte_size);
+      KernelUtils::NewTensor<half>(sub_res_reuse_buf, each_part_buf_byte_size, each_part_buf_byte_size);
 
   LocalTensor<int32_t> src0_new = src0.ReinterpretCast<int32_t>();
   LocalTensor<int32_t> src1_new = src1.ReinterpretCast<int32_t>();
@@ -395,17 +391,14 @@ inline __aicore__ void CompareExtend(const LocalTensor<OutT>& dst,
   const uint16_t max_compare_size = (compare_size > 3072)? 3072 : compare_size;
   const uint16_t max_block_cnt = max_compare_size / sizeof(InT);
   const int32_t loop_num = cal_cnt / max_block_cnt;
-  LocalTensor<uint8_t> compare_out;
   uint32_t tmp_offset = 0;
-  compare_out.SetAddrWithOffset(tmp_buf, 0);
-  compare_out.SetBufferLen(max_block_cnt * sizeof(uint8_t) / 8);
-  LocalTensor<half> select_out;
+  LocalTensor<uint8_t> compare_out = tmp_buf[tmp_offset].template ReinterpretCast<uint8_t>();
+  compare_out.SetSize(max_block_cnt / 8);
   tmp_offset += max_block_cnt * sizeof(uint8_t) / 8;
-  select_out.SetAddrWithOffset(tmp_buf, tmp_offset);
-  select_out.SetBufferLen(max_block_cnt * sizeof(half));
-  LocalTensor<InT> src_tmp;
+  LocalTensor<half> select_out = tmp_buf[tmp_offset].template ReinterpretCast<half>();
+  select_out.SetSize(max_block_cnt);
   tmp_offset += max_block_cnt * sizeof(half);
-  src_tmp.SetAddrWithOffset(tmp_buf, tmp_offset);
+  LocalTensor<InT> src_tmp = tmp_buf[tmp_offset].template ReinterpretCast<InT>();
   int32_t cnt = 0;
   int loop = 0;
   for (loop = 0; loop < loop_num; loop++) {
@@ -463,14 +456,12 @@ inline __aicore__ void CompareExtend(const LocalTensor<T>& dst,
   const uint16_t max_compare_size = (compare_size > 49152)? 49152 : compare_size;
   const uint16_t max_block_cnt = max_compare_size / sizeof(T);
   const int32_t loop_num = cal_cnt / max_block_cnt;
-  LocalTensor<uint8_t> compare_out;
   uint32_t tmp_offset = 0;
-  compare_out.SetAddrWithOffset(tmp_buf, 0);
-  compare_out.SetBufferLen(max_block_cnt * sizeof(uint8_t) / 8);
+  LocalTensor<uint8_t> compare_out = tmp_buf[tmp_offset].template ReinterpretCast<uint8_t>();
+  compare_out.SetSize(max_block_cnt / 8);
   Duplicate(dst[0], (T)1.0, max_block_cnt);
-  LocalTensor<T> src_tmp;
   tmp_offset += max_block_cnt * sizeof(T) / 8;
-  src_tmp.SetAddrWithOffset(tmp_buf, tmp_offset);
+  LocalTensor<T> src_tmp = tmp_buf[tmp_offset].template ReinterpretCast<T>();
   int32_t cnt = 0;
   int loop = 0;
   for (loop = 0; loop < loop_num; loop++) {

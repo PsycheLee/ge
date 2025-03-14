@@ -46,8 +46,7 @@ inline __aicore__ void Broadcast(const LocalTensor<T> &dst, const LocalTensor<T>
       }
     }
   } else if (src_k == 1 && src_m == 1 && src_z == 0 && dst_z == 0) {  // (1,1) -> (A,B)
-    LocalTensor<T> dup_tmp;
-    dup_tmp.SetAddrWithOffset(tmp_buf, 0);
+    LocalTensor<T> dup_tmp = tmp_buf.template ReinterpretCast<T>();
     AscendC::WaitFlag<AscendC::HardEvent::MTE2_S>(event_id);
     GetTPipePtr()->ReleaseEventID<AscendC::HardEvent::MTE2_S>(event_id);
     pipe_barrier(PIPE_V);
@@ -100,8 +99,7 @@ inline __aicore__ void Broadcast(const LocalTensor<uint8_t> &dst, const LocalTen
   }
   uint16_t inner_offset = src_z == 0 ? 1 : src_z;
   uint16_t dst_inner_offset = dst_k * inner_offset;
-  LocalTensor<half> dup_tmp;
-  dup_tmp.SetAddrWithOffset(tmp_buf, 0);
+  LocalTensor<half> dup_tmp = tmp_buf.template ReinterpretCast<half>();
   if (src_m == 1 && src_k == dst_k) {  //(1,B) ->(A,B) or (1,B,C) ->(A,B,C)
     const uint8_t scalar = 0.0;
     for (int i = 0; i < dst_m; i++) {

@@ -1,6 +1,6 @@
 
 file(GLOB_RECURSE CODEGEN_TEST_SRCS CONFIGURE_DEPENDS "*.cpp")
-add_library(test_codegen
+add_library(test_codegen OBJECT
         ${CODEGEN_TEST_SRCS}
 )
 target_link_libraries(test_codegen

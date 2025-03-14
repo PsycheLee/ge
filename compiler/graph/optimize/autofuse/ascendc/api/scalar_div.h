@@ -7,8 +7,7 @@ inline __aicore__ void ScalarDiv(const LocalTensor<T>& dst, const LocalTensor<T>
   const uint16_t max_cnt = max_size / sizeof(T);
   const int32_t loop_num = cal_cnt / max_cnt;
 
-  LocalTensor<T> tmp;
-  tmp.SetAddrWithOffset(tmp_buf, 0);
+  LocalTensor<T> tmp = tmp_buf[0].template ReinterpretCast<T>();
 
   int32_t cnt = 0;
   pipe_barrier(PIPE_V);

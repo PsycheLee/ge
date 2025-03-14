@@ -160,10 +160,10 @@ inline __aicore__ void Partition2Buffer(AscendC::LocalTensor<uint8_t> &tmp_buf, 
   uint32_t each_part_buf_byte_size =
       rest_buf_byte_size / partition_number / ONE_REPEAT_BYTE_SIZE * ONE_REPEAT_BYTE_SIZE;
 
-  params.mask_cast_buf.SetAddrWithOffset(tmp_buf, used_size);
+  params.mask_cast_buf = tmp_buf[used_size].template ReinterpretCast<half>();
   params.mask_cast_buf.SetSize(each_part_buf_byte_size);
 
-  params.sel_res_buf.SetAddrWithOffset(tmp_buf, used_size + each_part_buf_byte_size);
+  params.sel_res_buf = tmp_buf[used_size + each_part_buf_byte_size].template ReinterpretCast<float>();
   params.sel_res_buf.SetSize(each_part_buf_byte_size);
 }
 
@@ -179,16 +179,16 @@ inline __aicore__ void Partition3Buffer(AscendC::LocalTensor<uint8_t> &tmp_buf, 
   uint32_t each_part_buf_byte_size =
       rest_buf_byte_size / partition_number / ONE_REPEAT_BYTE_SIZE * ONE_REPEAT_BYTE_SIZE;
 
-  params.mask_cast_buf.SetAddrWithOffset(tmp_buf, used_size);
+  params.mask_cast_buf = tmp_buf[used_size].template ReinterpretCast<half>();
   params.mask_cast_buf.SetSize(each_part_buf_byte_size);
 
   uint32_t offset = used_size + each_part_buf_byte_size;
 
-  params.sel_res_buf.SetAddrWithOffset(tmp_buf, offset);
+  params.sel_res_buf = tmp_buf[offset].template ReinterpretCast<float>();
   params.sel_res_buf.SetSize(each_part_buf_byte_size);
 
   offset += each_part_buf_byte_size;
-  params.src0_cast_buf.SetAddrWithOffset(tmp_buf, offset);
+  params.src0_cast_buf = tmp_buf[offset].template ReinterpretCast<float>();
   params.src0_cast_buf.SetSize(each_part_buf_byte_size);
 }
 
@@ -198,12 +198,10 @@ inline __aicore__ void Partition3Buffer(AscendC::LocalTensor<uint8_t> &tmp_buf, 
 template <typename T>
 inline __aicore__ void Where(const AscendC::LocalTensor<T> &dst, const AscendC::LocalTensor<uint8_t> &mask, T src0,
                              T src1, const uint32_t size, AscendC::LocalTensor<uint8_t> &tmp_buf) {
-  LocalTensor<float> src0_buf;
-  src0_buf.SetAddrWithOffset(tmp_buf, 0);
+  LocalTensor<float> src0_buf = tmp_buf[0].template ReinterpretCast<float>();
   Duplicate(src0_buf[0], (float)src0, KernelUtils::BlkSize<float>());
 
-  LocalTensor<float> src1_buf;
-  src1_buf.SetAddrWithOffset(tmp_buf, ONE_BLK_SIZE);
+  LocalTensor<float> src1_buf = tmp_buf[ONE_BLK_SIZE].template ReinterpretCast<float>();
   Duplicate(src1_buf[0], (float)src1, KernelUtils::BlkSize<float>());
 
   DoSelectParams params;
@@ -227,8 +225,7 @@ template <typename T>
 inline __aicore__ void Where(const AscendC::LocalTensor<T> &dst, const AscendC::LocalTensor<uint8_t> &mask, T src0,
                              const AscendC::LocalTensor<T> &src1, const uint32_t size,
                              AscendC::LocalTensor<uint8_t> &tmp_buf) {
-  LocalTensor<float> src0_buf;
-  src0_buf.SetAddrWithOffset(tmp_buf, 0);
+  LocalTensor<float> src0_buf = tmp_buf[0].template ReinterpretCast<float>();
   Duplicate(src0_buf[0], (float)src0, KernelUtils::BlkSize<float>());
 
   DoSelectParams params;
@@ -253,8 +250,7 @@ template <typename T>
 inline __aicore__ void Where(const AscendC::LocalTensor<T> &dst, const AscendC::LocalTensor<uint8_t> &mask,
                              const AscendC::LocalTensor<T> &src0, T src1, const uint32_t size,
                              AscendC::LocalTensor<uint8_t> &tmp_buf) {
-  LocalTensor<float> src1_buf;
-  src1_buf.SetAddrWithOffset(tmp_buf, 0);
+  LocalTensor<float> src1_buf = tmp_buf[0].template ReinterpretCast<float>();
   Duplicate(src1_buf[0], (float)src1, KernelUtils::BlkSize<float>());
 
   DoSelectParams params;

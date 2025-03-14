@@ -8,12 +8,12 @@ inline __aicore__ void init_local_tensor(LocalTensor<uint8_t> &tmp_buf, LocalTen
                                          LocalTensor<half> &half_isnan) {
     uint32_t offset = 0;
 
-    sign_mask.SetAddrWithOffset(tmp_buf, offset);
+    sign_mask = tmp_buf[offset].template ReinterpretCast<int16_t>();
     sign_mask.SetSize(ONE_BLK_SIZE / sizeof(int16_t));
     offset += ONE_BLK_SIZE;
     Duplicate(sign_mask[0], half_sign_mask, ONE_BLK_SIZE / sizeof(int16_t));
 
-    half_isnan.SetAddrWithOffset(tmp_buf, offset);
+    half_isnan = tmp_buf[offset].template ReinterpretCast<half>();
     half_isnan.SetSize((tmp_buf.GetSize() - offset) / sizeof(half));
 }
 

@@ -21,8 +21,7 @@ inline __aicore__ void SpecialTypeLogicalNot(const LocalTensor<T> &dst, const Lo
   uint32_t offset = 0;
 
   // Initialize ones tensor with 1.0
-  LocalTensor<half> ones;
-  ones.SetAddrWithOffset(tmp_buf, 0);
+  LocalTensor<half> ones = tmp_buf[0].template ReinterpretCast<half>();
   offset += ONE_BLK_SIZE;
   Duplicate(ones[0], (half)1.0, ONE_BLK_SIZE / sizeof(half));
 
@@ -32,14 +31,12 @@ inline __aicore__ void SpecialTypeLogicalNot(const LocalTensor<T> &dst, const Lo
       (tmp_buf.GetSize() - offset) / tmp_buf_splits / cast_dst_align * cast_dst_align / sizeof(half);
 
   // Prepare logicalNot in float type tensor
-  LocalTensor<float> float_not;
-  float_not.SetAddrWithOffset(tmp_buf, offset);
+  LocalTensor<float> float_not = tmp_buf[offset].template ReinterpretCast<float>();
   float_not.SetSize(cast_buf_size);
   offset += cast_buf_size * sizeof(float);
 
   // Prepare logicalNot in half type tensor
-  LocalTensor<half> half_not;
-  half_not.SetAddrWithOffset(tmp_buf, offset);
+  LocalTensor<half> half_not = tmp_buf[offset].template ReinterpretCast<half>();
   half_not.SetSize(cast_buf_size);
 
   // Prepare binary repeat params for min/sub operation
@@ -94,14 +91,12 @@ inline __aicore__ void LogicalNot(const LocalTensor<T> &dst, const LocalTensor<T
   uint32_t offset = 0;
 
   // Initialize ones tensor with 1.0
-  LocalTensor<half> ones;
-  ones.SetAddrWithOffset(tmp_buf, 0);
+  LocalTensor<half> ones = tmp_buf[0].template ReinterpretCast<half>();
   offset += ONE_BLK_SIZE;
   Duplicate(ones[0], (half)1.0, ONE_BLK_SIZE / sizeof(half));
 
   // Prepare logicalNot in half type tensor
-  LocalTensor<half> half_not;
-  half_not.SetAddrWithOffset(tmp_buf, offset);
+  LocalTensor<half> half_not = tmp_buf[offset].template ReinterpretCast<half>();
   half_not.SetSize((tmp_buf.GetSize() - offset) / sizeof(half));
 
   // Prepare binary repeat params for min/sub operation

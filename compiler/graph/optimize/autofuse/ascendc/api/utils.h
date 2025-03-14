@@ -84,8 +84,7 @@ constexpr inline __aicore__ uint32_t SizeAlign(uint32_t size, uint32_t align_siz
 
 template <typename T, typename T1>
 inline __aicore__ LocalTensor<T> NewTensor(LocalTensor<T1> &tmp_buf, uint32_t offset, uint32_t cnt) {
-  AscendC::LocalTensor<T> alloc_buf;
-  alloc_buf.SetAddrWithOffset(tmp_buf, offset);
+  AscendC::LocalTensor<T> alloc_buf = tmp_buf[offset].template ReinterpretCast<T>();
   alloc_buf.SetSize(cnt);
   return alloc_buf;
 }

@@ -14,13 +14,11 @@ inline __aicore__ void SignExtend(const AscendC::LocalTensor<T> &dst, const Asce
   uint32_t offset = tmp_buf.GetSize() / 2;
 
   // Prepare float type tensor for src
-  AscendC::LocalTensor<float> float_src;
-  float_src.SetAddrWithOffset(tmp_buf, 0);
+  AscendC::LocalTensor<float> float_src = tmp_buf[0].template ReinterpretCast<float>();
   float_src.SetSize(offset / sizeof(float));
 
   // Prepare float type tensor for dst
-  AscendC::LocalTensor<float> float_dst;
-  float_dst.SetAddrWithOffset(tmp_buf, offset);
+  AscendC::LocalTensor<float> float_dst = tmp_buf[offset].template ReinterpretCast<float>();
   float_dst.SetSize((tmp_buf.GetSize() - offset) / sizeof(float));
 
   int calc_size = 0;

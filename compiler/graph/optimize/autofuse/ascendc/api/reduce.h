@@ -46,8 +46,7 @@ inline __aicore__ void ReduceLast(const LocalTensor<T> &dst, const LocalTensor<T
         WholeReduceFunc(dst[i], src[i*k], k, KernelUtils::Min(m - i, m_repeat_size), 1, 1, srcRepStride, ReduceOrder::ORDER_ONLY_VALUE, k);
       }
     } else if (m < m_repeat_size && k > k_repeat_size && (stride % KernelUtils::BlkSize<T>() == 0)) {
-      LocalTensor<T> tmp_tensor;
-      tmp_tensor.SetAddrWithOffset(tmp_buf, 0);
+      LocalTensor<T> tmp_tensor = tmp_buf[0].template ReinterpretCast<T>();
       pipe_barrier(PIPE_V);
       WholeReduceFunc(dst, src, k_repeat_size, m, 1, 1, srcRepStride, ReduceOrder::ORDER_ONLY_VALUE, k);
       for (int i = k_repeat_size; i < k; i += k_repeat_size) {

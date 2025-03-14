@@ -924,7 +924,10 @@ Status TPipe::TensorAlloc(const Tensor& tensor, std::string &result) const {
   }
 
   if (tensor.merge_scope == ge::kIdNone) {
-      ss << tensor << ".SetAddrWithOffset(" << *buf << ", 0);" << std::endl;
+      std::string dtype_name;
+      ASCCOMMON_CHK_STATUS_RET(Tensor::DtypeName(tensor.dtype, dtype_name), "Codegen get data type:%d failed",
+        static_cast<int32_t>(tensor.dtype));
+      ss << tensor << " = " << *buf << ".template ReinterpretCast<" << dtype_name << ">();" << std::endl;
   } else {
       GELOGE(ge::FAILED, "Codegen tensor[%ld, %s] merge scope[%ld] not supported", tensor.id, tensor.name.c_str(),
                   tensor.merge_scope);
@@ -2646,7 +2649,7 @@ Status Loop::ConstructFromNodes(ascir::NodeViewVisitorConst nodes) {
   for (auto node: nodes) {
     // Loop enter or create
     //std::cout<<"node:"<<node->GetNamePtr()<<", ComputeUnit:"<<node->attr.api.unit<<std::endl;
-    GELOGI("node:%s, ComputeUnit:%u\r\n", node->GetNamePtr(), node->attr.api.unit);
+    GELOGI("node:%s, ComputeUnit:%u\r\n", node->GetNamePtr(), static_cast<uint32_t>(node->attr.api.unit));
     if (node->attr.api.unit != ge::ComputeUnit::kUnitNone) {
       auto node_axis = node->attr.sched.axis;
       auto node_loop_axis = node->attr.sched.loop_axis;

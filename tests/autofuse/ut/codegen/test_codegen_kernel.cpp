@@ -161,9 +161,9 @@ TEST(CodegenKernel, Tiler_BlockOutterAxisDefine) {
   auto result_code = tiler.BlockOutterAxisDefine();
   EXPECT_EQ(result_code, std::string{
      "int block_dim = GetBlockIdx();\n"
-     "const int z0 = block_dim % z0_loop_size; block_dim /= z0_loop_size;\n"
-     "const int z1 = block_dim % z1_loop_size; block_dim /= z1_loop_size;\n"
-     "const int z2 = block_dim % z2_loop_size; block_dim /= z2_loop_size;\n"
+     "const int z0 = block_dim % z0_loop_size; \n"
+     "const int z1 = block_dim % z1_loop_size; \n"
+     "const int z2 = block_dim % z2_loop_size; \n"
      });
 }
 
@@ -258,6 +258,7 @@ TEST(CodegenKernel, Tensor_SetGlobalBuffer) {
   auto node = graph.FindNode("x");
   ge::AscTensor tensor = node->outputs[0];
   tensor.attr.dtype = ge::DT_FLOAT16;
+  tensor.attr.mem.tensor_id = 0;
 
   std::string dtype_name;
   codegen::Tensor::DtypeName(tensor.attr.dtype, dtype_name);
@@ -266,7 +267,7 @@ TEST(CodegenKernel, Tensor_SetGlobalBuffer) {
 
   std::string result;
   t.SetGlobalBuffer(gm, "", result);
-  EXPECT_EQ(result, "tensor.SetGlobalBuffer((__gm__ half*)gm);");
+  EXPECT_EQ(result, "global_0.SetGlobalBuffer((__gm__ half*)gm);");
 }
 
 TEST(CodegenKernel, TQue_AllocBuf) {
@@ -340,8 +341,8 @@ TEST(CodegenKernel, TPipe_TensorAlloc_WhenTensorFromQue_AndNotMerge) {
   std::string result;
   tpipe.TensorAlloc(tpipe.GetTensor(tensor.attr.mem.tensor_id), result);
   EXPECT_EQ(result, std::string{
-    "LocalTensor<half> test_t;\n"
-    "test_t.SetAddrWithOffset(q1_buf, 0);\n"
+    "LocalTensor<half> local_0;\n"
+    "local_0 = q1_buf.template ReinterpretCast<half>();\n"
     });
 }
 
@@ -365,8 +366,8 @@ TEST(CodegenKernel, TPipe_TensorAlloc_WhenTensorFromBuf_AndNotMerge) {
   std::string result;
   tpipe.TensorAlloc(tpipe.GetTensor(tensor.attr.mem.tensor_id), result);
   EXPECT_EQ(result, std::string{
-    "LocalTensor<half> test_t;\n"
-    "test_t.SetAddrWithOffset(b1_buf, 0);\n"
+    "LocalTensor<half> local_0;\n"
+    "local_0 = b1_buf.template ReinterpretCast<half>();\n"
     });
 }
 
@@ -456,7 +457,7 @@ TEST(CodegenKernel, TPipe_TensorSizeCalc_AllocFromBuf) {
   tpipe.AddTensor(tensor);
 
   EXPECT_EQ(tpipe.TensorSizeCalc(), std::string{
-      "const uint32_t t1_size = (t.s1 - 1) * t.s2 + (t.s2 - 1) + 1;\n"
+      "const uint32_t local_1_size = (t.s1 - 1) * t.s2 + (t.s2 - 1) + 1;\n"
   });
 }
 
@@ -501,8 +502,8 @@ TEST(CodegenKernel, TPipe_TensorSizeCalc_AllocFromQue) {
   tpipe.AddTensor(tensor);
 
   EXPECT_EQ(tpipe.TensorSizeCalc(), std::string{
-      "const uint32_t t1_size = (t.s1 - 1) * t.s2 + (t.s2 - 1) + 1;\n"
-      "const uint32_t t1_que_buf_num = 4;\n"
+      "const uint32_t local_1_size = (t.s1 - 1) * t.s2 + (t.s2 - 1) + 1;\n"
+      "const uint32_t local_1_que_buf_num = 4;\n"
   });
 }
 
@@ -558,8 +559,8 @@ TEST(CodegenKernel, TPipe_MergeScopeSizeCalc) {
   std::string result;
   tpipe.MergeScopeSizeCalc(result);
   EXPECT_EQ(result, std::string{
-      "const uint32_t m1_size = KernelUtils::Sum(t0_size * sizeof(half), t1_size * sizeof(float));\n"
-      "const uint32_t m1_que_buf_num = KernelUtils::Max(t0_que_buf_num);\n"
+      "const uint32_t m1_size = KernelUtils::Sum(local_0_size * sizeof(half), local_1_size * sizeof(float));\n"
+      "const uint32_t m1_que_buf_num = KernelUtils::Max(local_0_que_buf_num);\n"
   });
 }
 
@@ -614,7 +615,7 @@ TEST(CodegenKernel, TPipe_LocalTBufAlloc) {
   std::string result;
   tpipe.LocalTBufAlloc(result);
   EXPECT_EQ(result, std::string{
-    "const uint32_t b1_size = KernelUtils::Max(m1_size, t1_size * sizeof(float));\n"
+    "const uint32_t b1_size = KernelUtils::Max(m1_size, local_1_size * sizeof(float));\n"
     "TBuf<TPosition::VECIN> b1;\n"
     "tpipe.InitBuffer(b1, KernelUtils::BlkAlign<uint8_t>(b1_size));\n"
     "LocalTensor<uint8_t> b1_buf = b1.Get<uint8_t>();\n"
@@ -673,8 +674,8 @@ TEST(CodegenKernel, TPipe_LocalTQueAlloc) {
   std::string result;
   tpipe.LocalTQueAlloc(result);
   EXPECT_EQ(result, std::string{
-    "const uint32_t q1_size = KernelUtils::Max(m1_size, t1_size * sizeof(float));\n"
-    "const uint32_t q1_buf_num = KernelUtils::Max(m1_que_buf_num, t1_que_buf_num);\n"
+    "const uint32_t q1_size = KernelUtils::Max(m1_size, local_1_size * sizeof(float));\n"
+    "const uint32_t q1_buf_num = KernelUtils::Max(m1_que_buf_num, local_1_que_buf_num);\n"
     "TQue<TPosition::VECIN, 1> q1;\n"
     "tpipe.InitBuffer(q1, q1_buf_num, KernelUtils::BlkAlign<uint8_t>(q1_size));\n"
     "\n"
@@ -910,16 +911,16 @@ TEST_F(CodegenKernel_CallSync, Load_Vec__ShouldAllocFromQue_Enq_Deq_Free) {
 
   EXPECT_EQ(Generate(), std::string{
     "LocalTensor<uint8_t> q1_buf = q1.AllocTensor<uint8_t>();\n"
-    "const uint32_t t1_actual_size = 1;\n"
-    "LocalTensor<half> t1;\n"
-    "t1.SetAddrWithOffset(q1_buf, 0);\n"
+    "const uint32_t local_1_actual_size = 1;\n"
+    "LocalTensor<half> local_1;\n"
+    "local_1 = q1_buf.template ReinterpretCast<half>();\n"
     "load1();\n"
     "q1.EnQue(q1_buf);\n"
     "\n"
     "q1_buf = q1.DeQue<uint8_t>();\n"
-    "const uint32_t t2_actual_size = 1;\n"
-    "LocalTensor<half> t2;\n"
-    "t2.SetAddrWithOffset(b2_buf, 0);\n"
+    "const uint32_t local_2_actual_size = 1;\n"
+    "LocalTensor<half> local_2;\n"
+    "local_2 = b2_buf.template ReinterpretCast<half>();\n"
     "vec1();\n"
     "q1.FreeTensor(q1_buf);\n"
     "\n"
@@ -931,15 +932,15 @@ TEST_F(CodegenKernel_CallSync, Vec_Vec__Should_PipeBarrier) {
   auto vec2 = Vec("vec2", vec1);
 
   EXPECT_EQ(Generate(), std::string{
-    "const uint32_t t1_actual_size = 1;\n"
-    "LocalTensor<half> t1;\n"
-    "t1.SetAddrWithOffset(b1_buf, 0);\n"
+    "const uint32_t local_1_actual_size = 1;\n"
+    "LocalTensor<half> local_1;\n"
+    "local_1 = b1_buf.template ReinterpretCast<half>();\n"
     "vec1();\n"
     "\n"
     "pipe_barrier(PIPE_V);\n"
-    "const uint32_t t2_actual_size = 1;\n"
-    "LocalTensor<half> t2;\n"
-    "t2.SetAddrWithOffset(b2_buf, 0);\n"
+    "const uint32_t local_2_actual_size = 1;\n"
+    "LocalTensor<half> local_2;\n"
+    "local_2 = b2_buf.template ReinterpretCast<half>();\n"
     "vec2();\n"
     "\n"
   });
@@ -951,9 +952,9 @@ TEST_F(CodegenKernel_CallSync, Vec_Store__Should_AllocFromQue_Enq_Deq_Free) {
 
   EXPECT_EQ(Generate(), std::string{
     "LocalTensor<uint8_t> q1_buf = q1.AllocTensor<uint8_t>();\n"
-    "const uint32_t t1_actual_size = 1;\n"
-    "LocalTensor<half> t1;\n"
-    "t1.SetAddrWithOffset(q1_buf, 0);\n"
+    "const uint32_t local_1_actual_size = 1;\n"
+    "LocalTensor<half> local_1;\n"
+    "local_1 = q1_buf.template ReinterpretCast<half>();\n"
     "vec1();\n"
     "q1.EnQue(q1_buf);\n"
     "\n"
@@ -972,9 +973,9 @@ TEST_F(CodegenKernel_CallSync, Load_MulitVec__ShouldDequeFirstVec_FreeAfterLastV
 
   EXPECT_EQ(Generate(), std::string{
     "LocalTensor<uint8_t> q1_buf = q1.AllocTensor<uint8_t>();\n"
-    "const uint32_t t1_actual_size = 1;\n"
-    "LocalTensor<half> t1;\n"
-    "t1.SetAddrWithOffset(q1_buf, 0);\n"
+    "const uint32_t local_1_actual_size = 1;\n"
+    "LocalTensor<half> local_1;\n"
+    "local_1 = q1_buf.template ReinterpretCast<half>();\n"
     "load1();\n"
     "q1.EnQue(q1_buf);\n"
     "\n"
@@ -997,9 +998,9 @@ TEST_F(CodegenKernel_CallSync, Load_Vec1_ReuseByVec1_WillPipeBeforeVec1_AnfFreeA
 
   EXPECT_EQ(Generate(), std::string{
     "LocalTensor<uint8_t> q1_buf = q1.AllocTensor<uint8_t>();\n"
-    "const uint32_t t1_actual_size = 1;\n"
-    "LocalTensor<half> t1;\n"
-    "t1.SetAddrWithOffset(q1_buf, 0);\n"
+    "const uint32_t local_1_actual_size = 1;\n"
+    "LocalTensor<half> local_1;\n"
+    "local_1 = q1_buf.template ReinterpretCast<half>();\n"
     "load1();\n"
     "q1.EnQue(q1_buf);\n"
     "\n"
@@ -1007,9 +1008,9 @@ TEST_F(CodegenKernel_CallSync, Load_Vec1_ReuseByVec1_WillPipeBeforeVec1_AnfFreeA
     "vec1();\n"
     "\n"
     "pipe_barrier(PIPE_V);\n"
-    "const uint32_t t2_actual_size = 1;\n"
-    "LocalTensor<half> t2;\n"
-    "t2.SetAddrWithOffset(q1_buf, 0);\n"
+    "const uint32_t local_2_actual_size = 1;\n"
+    "LocalTensor<half> local_2;\n"
+    "local_2 = q1_buf.template ReinterpretCast<half>();\n"
     "vec2();\n"
     "\n"
     "pipe_barrier(PIPE_V);\n"
@@ -1027,9 +1028,9 @@ TEST_F(CodegenKernel_CallSync, Load1Vec1__Load2ReuseLoad1_ShouldFreeAlloc) {
 
   EXPECT_EQ(Generate(), std::string{
     "LocalTensor<uint8_t> q1_buf = q1.AllocTensor<uint8_t>();\n"
-    "const uint32_t t1_actual_size = 1;\n"
-    "LocalTensor<half> t1;\n"
-    "t1.SetAddrWithOffset(q1_buf, 0);\n"
+    "const uint32_t local_1_actual_size = 1;\n"
+    "LocalTensor<half> local_1;\n"
+    "local_1 = q1_buf.template ReinterpretCast<half>();\n"
     "load1();\n"
     "q1.EnQue(q1_buf);\n"
     "\n"
@@ -1038,9 +1039,9 @@ TEST_F(CodegenKernel_CallSync, Load1Vec1__Load2ReuseLoad1_ShouldFreeAlloc) {
     "q1.FreeTensor(q1_buf);\n"
     "\n"
     "q1_buf = q1.AllocTensor<uint8_t>();\n"
-    "const uint32_t t2_actual_size = 1;\n"
-    "LocalTensor<half> t2;\n"
-    "t2.SetAddrWithOffset(q1_buf, 0);\n"
+    "const uint32_t local_2_actual_size = 1;\n"
+    "LocalTensor<half> local_2;\n"
+    "local_2 = q1_buf.template ReinterpretCast<half>();\n"
     "load2();\n"
     "q1.EnQue(q1_buf);\n"
     "\n"
@@ -1057,20 +1058,20 @@ TEST_F(CodegenKernel_CallSync, Vec_MulitVec__Should_PipeBarrierFirstVec) {
   auto vec3 = Vec("vec3", vec1);
 
   EXPECT_EQ(Generate(), std::string{
-    "const uint32_t t1_actual_size = 1;\n"
-    "LocalTensor<half> t1;\n"
-    "t1.SetAddrWithOffset(b1_buf, 0);\n"
+    "const uint32_t local_1_actual_size = 1;\n"
+    "LocalTensor<half> local_1;\n"
+    "local_1 = b1_buf.template ReinterpretCast<half>();\n"
     "vec1();\n"
     "\n"
     "pipe_barrier(PIPE_V);\n"
-    "const uint32_t t2_actual_size = 1;\n"
-    "LocalTensor<half> t2;\n"
-    "t2.SetAddrWithOffset(b2_buf, 0);\n"
+    "const uint32_t local_2_actual_size = 1;\n"
+    "LocalTensor<half> local_2;\n"
+    "local_2 = b2_buf.template ReinterpretCast<half>();\n"
     "vec2();\n"
     "\n"
-    "const uint32_t t3_actual_size = 1;\n"
-    "LocalTensor<half> t3;\n"
-    "t3.SetAddrWithOffset(b3_buf, 0);\n"
+    "const uint32_t local_3_actual_size = 1;\n"
+    "LocalTensor<half> local_3;\n"
+    "local_3 = b3_buf.template ReinterpretCast<half>();\n"
     "vec3();\n"
     "\n"
   });
@@ -1083,9 +1084,9 @@ TEST_F(CodegenKernel_CallSync, Vec_Store_Vec__Should_AllocFromQue_Enq_Deq_PipeBa
 
   EXPECT_EQ(Generate(), std::string{
     "LocalTensor<uint8_t> q1_buf = q1.AllocTensor<uint8_t>();\n"
-    "const uint32_t t1_actual_size = 1;\n"
-    "LocalTensor<half> t1;\n"
-    "t1.SetAddrWithOffset(q1_buf, 0);\n"
+    "const uint32_t local_1_actual_size = 1;\n"
+    "LocalTensor<half> local_1;\n"
+    "local_1 = q1_buf.template ReinterpretCast<half>();\n"
     "vec1();\n"
     "q1.EnQue(q1_buf);\n"
     "\n"
@@ -1093,9 +1094,9 @@ TEST_F(CodegenKernel_CallSync, Vec_Store_Vec__Should_AllocFromQue_Enq_Deq_PipeBa
     "store();\n"
     "\n"
     "pipe_barrier(PIPE_V);\n"
-    "const uint32_t t2_actual_size = 1;\n"
-    "LocalTensor<half> t2;\n"
-    "t2.SetAddrWithOffset(b2_buf, 0);\n"
+    "const uint32_t local_2_actual_size = 1;\n"
+    "LocalTensor<half> local_2;\n"
+    "local_2 = b2_buf.template ReinterpretCast<half>();\n"
     "vec2();\n"
     "q1.FreeTensor(q1_buf);\n"
     "\n"
@@ -1109,16 +1110,16 @@ TEST_F(CodegenKernel_CallSync, Vec_Vec_Store__Should_AllocFromQue_Enq_PipeBarrie
 
   EXPECT_EQ(Generate(), std::string{
     "LocalTensor<uint8_t> q1_buf = q1.AllocTensor<uint8_t>();\n"
-    "const uint32_t t1_actual_size = 1;\n"
-    "LocalTensor<half> t1;\n"
-    "t1.SetAddrWithOffset(q1_buf, 0);\n"
+    "const uint32_t local_1_actual_size = 1;\n"
+    "LocalTensor<half> local_1;\n"
+    "local_1 = q1_buf.template ReinterpretCast<half>();\n"
     "vec1();\n"
     "q1.EnQue(q1_buf);\n"
     "\n"
     "pipe_barrier(PIPE_V);\n"
-    "const uint32_t t2_actual_size = 1;\n"
-    "LocalTensor<half> t2;\n"
-    "t2.SetAddrWithOffset(b2_buf, 0);\n"
+    "const uint32_t local_2_actual_size = 1;\n"
+    "LocalTensor<half> local_2;\n"
+    "local_2 = b2_buf.template ReinterpretCast<half>();\n"
     "vec2();\n"
     "\n"
     "q1_buf = q1.DeQue<uint8_t>();\n"
@@ -1134,19 +1135,18 @@ TEST_F(CodegenKernel_CallSync, Vec1alloc_Vec2_Vec3ReuseVec1) {
   auto vec3 = Vec("vec3", true, vec1);
 
   EXPECT_EQ(Generate(), std::string{
-    "const uint32_t t1_actual_size = 1;\n"
-    "LocalTensor<half> t1;\n"
-    "t1.SetAddrWithOffset(b1_buf, 0);\n"
+    "const uint32_t local_1_actual_size = 1;\n"
+    "LocalTensor<half> local_1;\n"
+    "local_1 = b1_buf.template ReinterpretCast<half>();\n"
     "vec1();\n"
     "\n"
     "pipe_barrier(PIPE_V);\n"
     "vec2();\n"
     "\n"
     "pipe_barrier(PIPE_V);\n"
-    "const uint32_t t2_actual_size = 1;\n"
-    "LocalTensor<half> t2;\n"
-    "t2.SetAddrWithOffset(b1_buf, 0);\n"
-    "vec3();\n"
+    "const uint32_t local_2_actual_size = 1;\n"
+    "LocalTensor<half> local_2;\n"
+    "local_2 = b1_buf.template ReinterpretCast<half>();\nvec3();\n"
     "\n"
   });
 }
@@ -1158,24 +1158,24 @@ TEST_F(CodegenKernel_CallSync, Vec1_Vec2_Vec3_Vec4ReuseVec1) {
   auto vec4 = Vec("vec4", true, vec1);
 
   EXPECT_EQ(Generate(), std::string{
-    "const uint32_t t1_actual_size = 1;\n"
-    "LocalTensor<half> t1;\n"
-    "t1.SetAddrWithOffset(b1_buf, 0);\n"
+    "const uint32_t local_1_actual_size = 1;\n"
+    "LocalTensor<half> local_1;\n"
+    "local_1 = b1_buf.template ReinterpretCast<half>();\n"
     "vec1();\n"
     "\n"
     "pipe_barrier(PIPE_V);\n"
     "vec2();\n"
     "\n"
     "pipe_barrier(PIPE_V);\n"
-    "const uint32_t t2_actual_size = 1;\n"
-    "LocalTensor<half> t2;\n"
-    "t2.SetAddrWithOffset(b1_buf, 0);\n"
+    "const uint32_t local_2_actual_size = 1;\n"
+    "LocalTensor<half> local_2;\n"
+    "local_2 = b1_buf.template ReinterpretCast<half>();\n"
     "vec3();\n"
     "\n"
     "pipe_barrier(PIPE_V);\n"
-    "const uint32_t t3_actual_size = 1;\n"
-    "LocalTensor<half> t3;\n"
-    "t3.SetAddrWithOffset(b1_buf, 0);\n"
+    "const uint32_t local_3_actual_size = 1;\n"
+    "LocalTensor<half> local_3;\n"
+    "local_3 = b1_buf.template ReinterpretCast<half>();\n"
     "vec4();\n"
     "\n"
   });
@@ -1190,9 +1190,9 @@ TEST_F(CodegenKernel_CallSync, LoadEnq_DeqVec1_Vec23_PipeVec4ReuseLoad) {
 
   EXPECT_EQ(Generate(), std::string{
     "LocalTensor<uint8_t> q1_buf = q1.AllocTensor<uint8_t>();\n"
-    "const uint32_t t1_actual_size = 1;\n"
-    "LocalTensor<half> t1;\n"
-    "t1.SetAddrWithOffset(q1_buf, 0);\n"
+    "const uint32_t local_1_actual_size = 1;\n"
+    "LocalTensor<half> local_1;\n"
+    "local_1 = q1_buf.template ReinterpretCast<half>();\n"
     "load1();\n"
     "q1.EnQue(q1_buf);\n"
     "\n"
@@ -1204,9 +1204,9 @@ TEST_F(CodegenKernel_CallSync, LoadEnq_DeqVec1_Vec23_PipeVec4ReuseLoad) {
     "vec3();\n"
     "\n"
     "pipe_barrier(PIPE_V);\n"
-    "const uint32_t t2_actual_size = 1;\n"
-    "LocalTensor<half> t2;\n"
-    "t2.SetAddrWithOffset(q1_buf, 0);\n"
+    "const uint32_t local_2_actual_size = 1;\n"
+    "LocalTensor<half> local_2;\n"
+    "local_2 = q1_buf.template ReinterpretCast<half>();\n"
     "vec4();\n"
     "q1.FreeTensor(q1_buf);\n"
     "\n"
@@ -1222,9 +1222,9 @@ TEST_F(CodegenKernel_CallSync, AllocVec1Enq_DeqStore1_Stroe23Free_Vec2ReuseVec1)
 
   EXPECT_EQ(Generate(), std::string{
     "LocalTensor<uint8_t> q1_buf = q1.AllocTensor<uint8_t>();\n"
-    "const uint32_t t1_actual_size = 1;\n"
-    "LocalTensor<half> t1;\n"
-    "t1.SetAddrWithOffset(q1_buf, 0);\n"
+    "const uint32_t local_1_actual_size = 1;\n"
+    "LocalTensor<half> local_1;\n"
+    "local_1 = q1_buf.template ReinterpretCast<half>();\n"
     "vec1();\n"
     "q1.EnQue(q1_buf);\n"
     "\n"
@@ -1237,9 +1237,9 @@ TEST_F(CodegenKernel_CallSync, AllocVec1Enq_DeqStore1_Stroe23Free_Vec2ReuseVec1)
     "q1.FreeTensor(q1_buf);\n"
     "\n"
     "q1_buf = q1.AllocTensor<uint8_t>();\n"
-    "const uint32_t t2_actual_size = 1;\n"
-    "LocalTensor<half> t2;\n"
-    "t2.SetAddrWithOffset(q1_buf, 0);\n"
+    "const uint32_t local_2_actual_size = 1;\n"
+    "LocalTensor<half> local_2;\n"
+    "local_2 = q1_buf.template ReinterpretCast<half>();\n"
     "vec2();\n"
     "q1.FreeTensor(q1_buf);\n"
     "\n"
@@ -1257,9 +1257,9 @@ TEST_F(CodegenKernel_CallSync, AllocVec1Enq_DeqStore1_Stroe23Free_Vec2OutReuseVe
 
   EXPECT_EQ(res, std::string{
     "LocalTensor<uint8_t> q1_buf = q1.AllocTensor<uint8_t>();\n"
-    "const uint32_t t1_actual_size = 1;\n"
-    "LocalTensor<half> t1;\n"
-    "t1.SetAddrWithOffset(q1_buf, 0);\n"
+    "const uint32_t local_1_actual_size = 1;\n"
+    "LocalTensor<half> local_1;\n"
+    "local_1 = q1_buf.template ReinterpretCast<half>();\n"
     "vec1();\n"
     "q1.EnQue(q1_buf);\n"
     "\n"
@@ -1272,9 +1272,9 @@ TEST_F(CodegenKernel_CallSync, AllocVec1Enq_DeqStore1_Stroe23Free_Vec2OutReuseVe
     "q1.FreeTensor(q1_buf);\n"
     "\n"
     "q1_buf = q1.AllocTensor<uint8_t>();\n"
-    "const uint32_t t2_actual_size = 1;\n"
-    "LocalTensor<half> t2;\n"
-    "t2.SetAddrWithOffset(q1_buf, 0);\n"
+    "const uint32_t local_2_actual_size = 1;\n"
+    "LocalTensor<half> local_2;\n"
+    "local_2 = q1_buf.template ReinterpretCast<half>();\n"
     "vec2();\n"
     "q1.EnQue(q1_buf);\n"
     "\n"
@@ -1294,9 +1294,9 @@ TEST_F(CodegenKernel_CallSync, AllocVec1Enq_PipVec23_DeqStoreFree_Vec4ReuseVec1)
 
   EXPECT_EQ(Generate(), std::string{
     "LocalTensor<uint8_t> q1_buf = q1.AllocTensor<uint8_t>();\n"
-    "const uint32_t t1_actual_size = 1;\n"
-    "LocalTensor<half> t1;\n"
-    "t1.SetAddrWithOffset(q1_buf, 0);\n"
+    "const uint32_t local_1_actual_size = 1;\n"
+    "LocalTensor<half> local_1;\n"
+    "local_1 = q1_buf.template ReinterpretCast<half>();\n"
     "vec1();\n"
     "q1.EnQue(q1_buf);\n"
     "\n"
@@ -1310,9 +1310,9 @@ TEST_F(CodegenKernel_CallSync, AllocVec1Enq_PipVec23_DeqStoreFree_Vec4ReuseVec1)
     "q1.FreeTensor(q1_buf);\n"
     "\n"
     "q1_buf = q1.AllocTensor<uint8_t>();\n"
-    "const uint32_t t2_actual_size = 1;\n"
-    "LocalTensor<half> t2;\n"
-    "t2.SetAddrWithOffset(q1_buf, 0);\n"
+    "const uint32_t local_2_actual_size = 1;\n"
+    "LocalTensor<half> local_2;\n"
+    "local_2 = q1_buf.template ReinterpretCast<half>();\n"
     "vec4();\n"
     "q1.FreeTensor(q1_buf);\n"
     "\n"
@@ -1403,7 +1403,7 @@ TEST(CodegenKernel, Reciprocal_divs) {
   std::string result;
   call.Generate(tpipe, vector<ge::AxisId>{}, result);
   EXPECT_EQ(result, std::string{
-    "ScalarDiv(t2[0], t0[0], (half)const_y, t0_actual_size, tmp_buf);\n"
+    "ScalarDiv(local_2[0], local_0[0], (half)scalar_1, local_0_actual_size, tmp_buf);\n"
   });
 }
 
@@ -1480,7 +1480,7 @@ TEST(CodegenKernel, ConstantBroadCastStore) {
   std::string result;
   call.Generate(tpipe, vector<ge::AxisId>{}, result);
   EXPECT_EQ(result,
-            std::string{"Duplicate(t1[0], const_y, t1_actual_size);\n"});
+            std::string{"Duplicate(local_1[0], scalar_0, local_1_actual_size);\n"});
 }
 
 TEST(CodegenKernel, TwoWorkspaceCodegen) {
@@ -1596,16 +1596,16 @@ TEST(CodegenKernel, TwoWorkspaceCodegen) {
   std::string result;
   kernel.GlobalTensorInit(result);
   EXPECT_EQ(result, std::string{
-    "GlobalTensor<half> x_y;\n"
-    "x_y.SetGlobalBuffer((__gm__ half*)x);\n"
-    "GlobalTensor<half> load1_y;\n"
-    "load1_y.SetGlobalBuffer((__gm__ half*)y1);\n"
-    "GlobalTensor<half> load2_y;\n"
-    "load2_y.SetGlobalBuffer((__gm__ half*)y2);\n"
-    "GlobalTensor<half> workspace1_y;\n"
-    "workspace1_y.SetGlobalBuffer((__gm__ half*)workspace);\n"
-    "GlobalTensor<half> workspace2_y;\n"
-    "workspace2_y.SetGlobalBuffer((__gm__ half*)(workspace) + (0 + KernelUtils::BlkAlign<uint8_t>((t.s0 * t.s1))));\n"
+    "GlobalTensor<half> global_0;\n"
+    "global_0.SetGlobalBuffer((__gm__ half*)x);\n"
+    "GlobalTensor<half> global_3;\n"
+    "global_3.SetGlobalBuffer((__gm__ half*)y1);\n"
+    "GlobalTensor<half> global_4;\n"
+    "global_4.SetGlobalBuffer((__gm__ half*)y2);\n"
+    "GlobalTensor<half> global_1;\n"
+    "global_1.SetGlobalBuffer((__gm__ half*)workspace);\n"
+    "GlobalTensor<half> global_2;\n"
+    "global_2.SetGlobalBuffer((__gm__ half*)(workspace) + (0 + KernelUtils::BlkAlign<uint8_t>((t.s0 * t.s1))));\n"
   });
 }
 
@@ -1703,10 +1703,10 @@ TEST(CodegenKernel, Kernel_GlobalTensorInit) {
   std::string result;
   kernel.GlobalTensorInit(result);
   EXPECT_EQ(result, std::string{
-    "GlobalTensor<half> x_y;\n"
-    "x_y.SetGlobalBuffer((__gm__ half*)x);\n"
-    "GlobalTensor<half> store_y;\n"
-    "store_y.SetGlobalBuffer((__gm__ half*)y);\n"
+    "GlobalTensor<half> global_0;\n"
+    "global_0.SetGlobalBuffer((__gm__ half*)x);\n"
+    "GlobalTensor<half> global_2;\n"
+    "global_2.SetGlobalBuffer((__gm__ half*)y);\n"
   });
 }
 
@@ -1728,8 +1728,8 @@ TEST(CodegenKernel, Kernel_ConstantTensorInit) {
   std::string result;
   kernel.GlobalTensorInit(result);
   EXPECT_EQ(result, std::string{
-          "const half constant_y = " + std::to_string(float(100.1)) + ";\n" +
-          "const half constant_y_recip = (half)((float)1.0 / (float)constant_y);\n"
+          "const half scalar_0 = 100.099998;\n"
+          "const half scalar_0_recip = (half)((float)1.0 / (float)scalar_0);\n"
           });
 }
 
@@ -1755,8 +1755,8 @@ TEST(CodegenKernel, Kernel_IndexExprTensorInit) {
   std::string result;
   kernel.GlobalTensorInit(result);
   EXPECT_EQ(result, std::string{
-          "const half index_y = ((int)t.s0);\n"
-          "const half index_y_recip = (half)((float)1.0 / (float)index_y);\n"
+          "const half scalar_0 = ((int)t.s0);\n"
+          "const half scalar_0_recip = (half)((float)1.0 / (float)scalar_0);\n"
           });
 }
 
@@ -1858,23 +1858,16 @@ TEST(CodegenKernel, Kernel_LocalTensorQueBufAlloc) {
   std::string result;
   kernel.LocalTensorQueBufAlloc(result);
   EXPECT_EQ(result, std::string{
-    "TPipe tpipe;\n"
-    "\n"
+    "TPipe tpipe;\n\n"
     "TBuf<TPosition::VECCALC> tmp_tbuf;\n"
     "tpipe.InitBuffer(tmp_tbuf, 8 * 1024);\n"
-    "LocalTensor<uint8_t> tmp_buf = tmp_tbuf.Get<uint8_t>();\n"
-    "\n"
-    "\n"
-    "const uint32_t load_y_size = (t.s0 - 1) + 1;\n"
-    "const uint32_t load_y_que_buf_num = 2;\n"
-    "\n"
-    "\n"
-    "const uint32_t q0_size = KernelUtils::Max(load_y_size * sizeof(half));\n"
-    "const uint32_t q0_buf_num = KernelUtils::Max(load_y_que_buf_num);\n"
+    "LocalTensor<uint8_t> tmp_buf = tmp_tbuf.Get<uint8_t>();\n\n\n"
+    "const uint32_t local_1_size = (t.s0 - 1) + 1;\n"
+    "const uint32_t local_1_que_buf_num = 2;\n\n\n"
+    "const uint32_t q0_size = KernelUtils::Max(local_1_size * sizeof(half));\n"
+    "const uint32_t q0_buf_num = KernelUtils::Max(local_1_que_buf_num);\n"
     "TQueBind<TPosition::VECIN, TPosition::VECOUT, 1> q0;\n"
-    "tpipe.InitBuffer(q0, q0_buf_num, KernelUtils::BlkAlign<uint8_t>(q0_size));\n"
-    "\n"
-    "\n"
+    "tpipe.InitBuffer(q0, q0_buf_num, KernelUtils::BlkAlign<uint8_t>(q0_size));\n\n\n"
   });
 }
 
@@ -1952,16 +1945,16 @@ TEST(CodegenKernel, Kernel_GenerateKernel_Multi_ScheduleGroup) {
   EXPECT_EQ(string, std::string{
     "inline __aicore__ void test_kernel_general_0_nil_0_nil(GM_ADDR x, GM_ADDR y, GM_ADDR workspace, ScheduleResult0G0TilingData t) {\n"
     "int block_dim = GetBlockIdx();\n\n"
-    "GlobalTensor<half> x_y;\n"
-    "x_y.SetGlobalBuffer((__gm__ half*)x);\n"
-    "GlobalTensor<half> store_y;\n"
-    "store_y.SetGlobalBuffer((__gm__ half*)y);\n\n"
+    "GlobalTensor<half> global_0;\n"
+    "global_0.SetGlobalBuffer((__gm__ half*)x);\n"
+    "GlobalTensor<half> global_2;\n"
+    "global_2.SetGlobalBuffer((__gm__ half*)y);\n\n"
     "TPipe tpipe;\n\n"
     "TBuf<TPosition::VECCALC> tmp_tbuf;\n"
     "tpipe.InitBuffer(tmp_tbuf, 8 * 1024);\n"
     "LocalTensor<uint8_t> tmp_buf = tmp_tbuf.Get<uint8_t>();\n\n\n"
-    "const uint32_t load_y_size = 1;\n\n"
-    "const uint32_t m0_size = KernelUtils::Sum(load_y_size * sizeof(half));\n"
+    "const uint32_t local_1_size = 1;\n\n"
+    "const uint32_t m0_size = KernelUtils::Sum(local_1_size * sizeof(half));\n"
     "const uint32_t m0_que_buf_num = KernelUtils::Max();\n\n"
     "const uint32_t b0_size = KernelUtils::Max(m0_size);\n"
     "TBuf<TPosition::GM> b0;\n"
@@ -1970,16 +1963,16 @@ TEST(CodegenKernel, Kernel_GenerateKernel_Multi_ScheduleGroup) {
     "}\n"
     "inline __aicore__ void test_kernel_general_1_nil_1_nil(GM_ADDR x, GM_ADDR y, GM_ADDR workspace, ScheduleResult0G0TilingData t) {\n"
     "int block_dim = GetBlockIdx();\n\n"
-    "GlobalTensor<half> x_y;\n"
-    "x_y.SetGlobalBuffer((__gm__ half*)x);\n"
-    "GlobalTensor<half> store_y;\n"
-    "store_y.SetGlobalBuffer((__gm__ half*)y);\n\n"
+    "GlobalTensor<half> global_0;\n"
+    "global_0.SetGlobalBuffer((__gm__ half*)x);\n"
+    "GlobalTensor<half> global_2;\n"
+    "global_2.SetGlobalBuffer((__gm__ half*)y);\n\n"
     "TPipe tpipe;\n\n"
     "TBuf<TPosition::VECCALC> tmp_tbuf;\n"
     "tpipe.InitBuffer(tmp_tbuf, 8 * 1024);\n"
     "LocalTensor<uint8_t> tmp_buf = tmp_tbuf.Get<uint8_t>();\n\n\n"
-    "const uint32_t load_y_size = 1;\n\n"
-    "const uint32_t m0_size = KernelUtils::Sum(load_y_size * sizeof(half));\n"
+    "const uint32_t local_1_size = 1;\n\n"
+    "const uint32_t m0_size = KernelUtils::Sum(local_1_size * sizeof(half));\n"
     "const uint32_t m0_que_buf_num = KernelUtils::Max();\n\n"
     "const uint32_t b0_size = KernelUtils::Max(m0_size);\n"
     "TBuf<TPosition::GM> b0;\n"
@@ -1988,16 +1981,16 @@ TEST(CodegenKernel, Kernel_GenerateKernel_Multi_ScheduleGroup) {
     "}\n"
     "inline __aicore__ void test_kernel_general_2_nil_2_nil(GM_ADDR x, GM_ADDR y, GM_ADDR workspace, ScheduleResult0G0TilingData t) {\n"
     "int block_dim = GetBlockIdx();\n\n"
-    "GlobalTensor<half> x_y;\n"
-    "x_y.SetGlobalBuffer((__gm__ half*)x);\n"
-    "GlobalTensor<half> store_y;\n"
-    "store_y.SetGlobalBuffer((__gm__ half*)y);\n\n"
+    "GlobalTensor<half> global_0;\n"
+    "global_0.SetGlobalBuffer((__gm__ half*)x);\n"
+    "GlobalTensor<half> global_2;\n"
+    "global_2.SetGlobalBuffer((__gm__ half*)y);\n\n"
     "TPipe tpipe;\n\n"
     "TBuf<TPosition::VECCALC> tmp_tbuf;\n"
     "tpipe.InitBuffer(tmp_tbuf, 8 * 1024);\n"
     "LocalTensor<uint8_t> tmp_buf = tmp_tbuf.Get<uint8_t>();\n\n\n"
-    "const uint32_t load_y_size = 1;\n\n"
-    "const uint32_t m0_size = KernelUtils::Sum(load_y_size * sizeof(half));\n"
+    "const uint32_t local_1_size = 1;\n\n"
+    "const uint32_t m0_size = KernelUtils::Sum(local_1_size * sizeof(half));\n"
     "const uint32_t m0_que_buf_num = KernelUtils::Max();\n\n"
     "const uint32_t b0_size = KernelUtils::Max(m0_size);\n"
     "TBuf<TPosition::GM> b0;\n"
@@ -2006,16 +1999,16 @@ TEST(CodegenKernel, Kernel_GenerateKernel_Multi_ScheduleGroup) {
     "}\n"
     "inline __aicore__ void test_kernel_general_3_nil_3_nil(GM_ADDR x, GM_ADDR y, GM_ADDR workspace, ScheduleResult0G1TilingData t) {\n"
     "int block_dim = GetBlockIdx();\n\n"
-    "GlobalTensor<half> x_y;\n"
-    "x_y.SetGlobalBuffer((__gm__ half*)x);\n"
-    "GlobalTensor<half> store_y;\n"
-    "store_y.SetGlobalBuffer((__gm__ half*)y);\n\n"
+    "GlobalTensor<half> global_0;\n"
+    "global_0.SetGlobalBuffer((__gm__ half*)x);\n"
+    "GlobalTensor<half> global_2;\n"
+    "global_2.SetGlobalBuffer((__gm__ half*)y);\n\n"
     "TPipe tpipe;\n\n"
     "TBuf<TPosition::VECCALC> tmp_tbuf;\n"
     "tpipe.InitBuffer(tmp_tbuf, 8 * 1024);\n"
     "LocalTensor<uint8_t> tmp_buf = tmp_tbuf.Get<uint8_t>();\n\n\n"
-    "const uint32_t load_y_size = 1;\n\n"
-    "const uint32_t m0_size = KernelUtils::Sum(load_y_size * sizeof(half));\n"
+    "const uint32_t local_1_size = 1;\n\n"
+    "const uint32_t m0_size = KernelUtils::Sum(local_1_size * sizeof(half));\n"
     "const uint32_t m0_que_buf_num = KernelUtils::Max();\n\n"
     "const uint32_t b0_size = KernelUtils::Max(m0_size);\n"
     "TBuf<TPosition::GM> b0;\n"
@@ -2024,16 +2017,16 @@ TEST(CodegenKernel, Kernel_GenerateKernel_Multi_ScheduleGroup) {
     "}\n"
     "inline __aicore__ void test_kernel_general_4_nil_4_nil(GM_ADDR x, GM_ADDR y, GM_ADDR workspace, ScheduleResult0G1TilingData t) {\n"
     "int block_dim = GetBlockIdx();\n\n"
-    "GlobalTensor<half> x_y;\n"
-    "x_y.SetGlobalBuffer((__gm__ half*)x);\n"
-    "GlobalTensor<half> store_y;\n"
-    "store_y.SetGlobalBuffer((__gm__ half*)y);\n\n"
+    "GlobalTensor<half> global_0;\n"
+    "global_0.SetGlobalBuffer((__gm__ half*)x);\n"
+    "GlobalTensor<half> global_2;\n"
+    "global_2.SetGlobalBuffer((__gm__ half*)y);\n\n"
     "TPipe tpipe;\n\n"
     "TBuf<TPosition::VECCALC> tmp_tbuf;\n"
     "tpipe.InitBuffer(tmp_tbuf, 8 * 1024);\n"
     "LocalTensor<uint8_t> tmp_buf = tmp_tbuf.Get<uint8_t>();\n\n\n"
-    "const uint32_t load_y_size = 1;\n\n"
-    "const uint32_t m0_size = KernelUtils::Sum(load_y_size * sizeof(half));\n"
+    "const uint32_t local_1_size = 1;\n\n"
+    "const uint32_t m0_size = KernelUtils::Sum(local_1_size * sizeof(half));\n"
     "const uint32_t m0_que_buf_num = KernelUtils::Max();\n\n"
     "const uint32_t b0_size = KernelUtils::Max(m0_size);\n"
     "TBuf<TPosition::GM> b0;\n"
@@ -2042,16 +2035,16 @@ TEST(CodegenKernel, Kernel_GenerateKernel_Multi_ScheduleGroup) {
     "}\n"
     "inline __aicore__ void test_kernel_general_5_nil_5_nil(GM_ADDR x, GM_ADDR y, GM_ADDR workspace, ScheduleResult1G0TilingData t) {\n"
     "int block_dim = GetBlockIdx();\n\n"
-    "GlobalTensor<half> x_y;\n"
-    "x_y.SetGlobalBuffer((__gm__ half*)x);\n"
-    "GlobalTensor<half> store_y;\n"
-    "store_y.SetGlobalBuffer((__gm__ half*)y);\n\n"
+    "GlobalTensor<half> global_0;\n"
+    "global_0.SetGlobalBuffer((__gm__ half*)x);\n"
+    "GlobalTensor<half> global_2;\n"
+    "global_2.SetGlobalBuffer((__gm__ half*)y);\n\n"
     "TPipe tpipe;\n\n"
     "TBuf<TPosition::VECCALC> tmp_tbuf;\n"
     "tpipe.InitBuffer(tmp_tbuf, 8 * 1024);\n"
     "LocalTensor<uint8_t> tmp_buf = tmp_tbuf.Get<uint8_t>();\n\n\n"
-    "const uint32_t load_y_size = 1;\n\n"
-    "const uint32_t m0_size = KernelUtils::Sum(load_y_size * sizeof(half));\n"
+    "const uint32_t local_1_size = 1;\n\n"
+    "const uint32_t m0_size = KernelUtils::Sum(local_1_size * sizeof(half));\n"
     "const uint32_t m0_que_buf_num = KernelUtils::Max();\n\n"
     "const uint32_t b0_size = KernelUtils::Max(m0_size);\n"
     "TBuf<TPosition::GM> b0;\n"
@@ -2060,24 +2053,24 @@ TEST(CodegenKernel, Kernel_GenerateKernel_Multi_ScheduleGroup) {
     "}\n"
     "inline __aicore__ void test_kernel_general_6_nil_6_nil(GM_ADDR x, GM_ADDR y, GM_ADDR workspace, ScheduleResult1G0TilingData t) {\n"
     "int block_dim = GetBlockIdx();\n\n"
-    "GlobalTensor<half> x_y;\n"
-    "x_y.SetGlobalBuffer((__gm__ half*)x);\n"
-    "GlobalTensor<half> store_y;\n"
-    "store_y.SetGlobalBuffer((__gm__ half*)y);\n\n"
+    "GlobalTensor<half> global_0;\n"
+    "global_0.SetGlobalBuffer((__gm__ half*)x);\n"
+    "GlobalTensor<half> global_2;\n"
+    "global_2.SetGlobalBuffer((__gm__ half*)y);\n\n"
     "TPipe tpipe;\n\n"
     "TBuf<TPosition::VECCALC> tmp_tbuf;\n"
     "tpipe.InitBuffer(tmp_tbuf, 8 * 1024);\n"
     "LocalTensor<uint8_t> tmp_buf = tmp_tbuf.Get<uint8_t>();\n\n\n"
-    "const uint32_t load_y_size = 1;\n\n"
-    "const uint32_t m0_size = KernelUtils::Sum(load_y_size * sizeof(half));\n"
+    "const uint32_t local_1_size = 1;\n\n"
+    "const uint32_t m0_size = KernelUtils::Sum(local_1_size * sizeof(half));\n"
     "const uint32_t m0_que_buf_num = KernelUtils::Max();\n\n"
     "const uint32_t b0_size = KernelUtils::Max(m0_size);\n"
     "TBuf<TPosition::GM> b0;\n"
     "tpipe.InitBuffer(b0, KernelUtils::BlkAlign<uint8_t>(b0_size));\n"
     "LocalTensor<uint8_t> b0_buf = b0.Get<uint8_t>();\n\n\n"
     "}\n"
-    "extern \"C\" __global__ __aicore__ void test_kernel(GM_ADDR x, GM_ADDR y, GM_ADDR workspace, GM_ADDR t) {\n"
-    "  REGISTER_TILING_DEFAULT(ScheduleResult1G0TilingData);\n"
+    "extern \"C\" __global__ __aicore__ void test_kernel(GM_ADDR x, GM_ADDR y, GM_ADDR workspace, GM_ADDR gm_tiling_data) {\n"
+    "  REGISTER_TILING_DEFAULT(test_kernelTilingData);\n"
     "  GET_TILING_DATA(t, gm_tiling_data);\n"
     "  if(t.tiling_key == 0) {\n"
     "    if (t.schedule_result0_g0_tiling_data.tiling_key == 0) {\n"
@@ -2165,16 +2158,16 @@ TEST(CodegenKernel, Kernel_GenerateKernel_Single_ScheduleGroup) {
   EXPECT_EQ(string, std::string{
     "inline __aicore__ void test_kernel_general_0_nil_0_nil(GM_ADDR x, GM_ADDR y, GM_ADDR workspace, test_kernelTilingData t) {\n"
     "int block_dim = GetBlockIdx();\n\n"
-    "GlobalTensor<half> x_y;\n"
-    "x_y.SetGlobalBuffer((__gm__ half*)x);\n"
-    "GlobalTensor<half> store_y;\n"
-    "store_y.SetGlobalBuffer((__gm__ half*)y);\n\n"
+    "GlobalTensor<half> global_0;\n"
+    "global_0.SetGlobalBuffer((__gm__ half*)x);\n"
+    "GlobalTensor<half> global_2;\n"
+    "global_2.SetGlobalBuffer((__gm__ half*)y);\n\n"
     "TPipe tpipe;\n\n"
     "TBuf<TPosition::VECCALC> tmp_tbuf;\n"
     "tpipe.InitBuffer(tmp_tbuf, 8 * 1024);\n"
     "LocalTensor<uint8_t> tmp_buf = tmp_tbuf.Get<uint8_t>();\n\n\n"
-    "const uint32_t load_y_size = 1;\n\n"
-    "const uint32_t m0_size = KernelUtils::Sum(load_y_size * sizeof(half));\n"
+    "const uint32_t local_1_size = 1;\n\n"
+    "const uint32_t m0_size = KernelUtils::Sum(local_1_size * sizeof(half));\n"
     "const uint32_t m0_que_buf_num = KernelUtils::Max();\n\n"
     "const uint32_t b0_size = KernelUtils::Max(m0_size);\n"
     "TBuf<TPosition::GM> b0;\n"
@@ -2183,16 +2176,16 @@ TEST(CodegenKernel, Kernel_GenerateKernel_Single_ScheduleGroup) {
     "}\n"
     "inline __aicore__ void test_kernel_general_1_nil_1_nil(GM_ADDR x, GM_ADDR y, GM_ADDR workspace, test_kernelTilingData t) {\n"
     "int block_dim = GetBlockIdx();\n\n"
-    "GlobalTensor<half> x_y;\n"
-    "x_y.SetGlobalBuffer((__gm__ half*)x);\n"
-    "GlobalTensor<half> store_y;\n"
-    "store_y.SetGlobalBuffer((__gm__ half*)y);\n\n"
+    "GlobalTensor<half> global_0;\n"
+    "global_0.SetGlobalBuffer((__gm__ half*)x);\n"
+    "GlobalTensor<half> global_2;\n"
+    "global_2.SetGlobalBuffer((__gm__ half*)y);\n\n"
     "TPipe tpipe;\n\n"
     "TBuf<TPosition::VECCALC> tmp_tbuf;\n"
     "tpipe.InitBuffer(tmp_tbuf, 8 * 1024);\n"
     "LocalTensor<uint8_t> tmp_buf = tmp_tbuf.Get<uint8_t>();\n\n\n"
-    "const uint32_t load_y_size = 1;\n\n"
-    "const uint32_t m0_size = KernelUtils::Sum(load_y_size * sizeof(half));\n"
+    "const uint32_t local_1_size = 1;\n\n"
+    "const uint32_t m0_size = KernelUtils::Sum(local_1_size * sizeof(half));\n"
     "const uint32_t m0_que_buf_num = KernelUtils::Max();\n\n"
     "const uint32_t b0_size = KernelUtils::Max(m0_size);\n"
     "TBuf<TPosition::GM> b0;\n"
@@ -2201,24 +2194,24 @@ TEST(CodegenKernel, Kernel_GenerateKernel_Single_ScheduleGroup) {
     "}\n"
     "inline __aicore__ void test_kernel_general_2_nil_2_nil(GM_ADDR x, GM_ADDR y, GM_ADDR workspace, test_kernelTilingData t) {\n"
     "int block_dim = GetBlockIdx();\n\n"
-    "GlobalTensor<half> x_y;\n"
-    "x_y.SetGlobalBuffer((__gm__ half*)x);\n"
-    "GlobalTensor<half> store_y;\n"
-    "store_y.SetGlobalBuffer((__gm__ half*)y);\n\n"
+    "GlobalTensor<half> global_0;\n"
+    "global_0.SetGlobalBuffer((__gm__ half*)x);\n"
+    "GlobalTensor<half> global_2;\n"
+    "global_2.SetGlobalBuffer((__gm__ half*)y);\n\n"
     "TPipe tpipe;\n\n"
     "TBuf<TPosition::VECCALC> tmp_tbuf;\n"
     "tpipe.InitBuffer(tmp_tbuf, 8 * 1024);\n"
     "LocalTensor<uint8_t> tmp_buf = tmp_tbuf.Get<uint8_t>();\n\n\n"
-    "const uint32_t load_y_size = 1;\n\n"
-    "const uint32_t m0_size = KernelUtils::Sum(load_y_size * sizeof(half));\n"
+    "const uint32_t local_1_size = 1;\n\n"
+    "const uint32_t m0_size = KernelUtils::Sum(local_1_size * sizeof(half));\n"
     "const uint32_t m0_que_buf_num = KernelUtils::Max();\n\n"
     "const uint32_t b0_size = KernelUtils::Max(m0_size);\n"
     "TBuf<TPosition::GM> b0;\n"
     "tpipe.InitBuffer(b0, KernelUtils::BlkAlign<uint8_t>(b0_size));\n"
     "LocalTensor<uint8_t> b0_buf = b0.Get<uint8_t>();\n\n\n"
     "}\n"
-    "extern \"C\" __global__ __aicore__ void test_kernel(GM_ADDR x, GM_ADDR y, GM_ADDR workspace, GM_ADDR t) {\n"
-    "  REGISTER_TILING_DEFAULT(ScheduleResult1G0TilingData);\n"
+    "extern \"C\" __global__ __aicore__ void test_kernel(GM_ADDR x, GM_ADDR y, GM_ADDR workspace, GM_ADDR gm_tiling_data) {\n"
+    "  REGISTER_TILING_DEFAULT(test_kernelTilingData);\n"
     "  GET_TILING_DATA(t, gm_tiling_data);\n"
     "    if (t.tiling_key == 0) {\n"
     "      test_kernel_general_0_nil_0_nil(x, y, workspace, t);\n"
