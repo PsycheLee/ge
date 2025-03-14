@@ -984,7 +984,7 @@ Status TbeJsonFileParse::PackageTvmJsonInfo(const CompileResultInfo &compile_res
     }
   }
   if (ge::OpTypeUtils::IsAutofuseNode(op_desc_)) {
-    SetRelatedNodesStr("kbin_file_path", compile_result.bin_file_path);
+    SetRelatedNodesStr("bin_file_path", compile_result.bin_file_path);
     FE_LOGD("Set autofuse bin file path: %s.", compile_result.bin_file_path.c_str());
   }
   return SUCCESS;

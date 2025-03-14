@@ -230,6 +230,19 @@ TEST_F(STEST_FE_TBE_JSON_PARSER, case_json_bin_all_success)
     EXPECT_EQ(ret, fe::SUCCESS);
 }
 
+TEST_F(STEST_FE_TBE_JSON_PARSER, case_json_bin_all_success_autofuse)
+{
+    OpDescPtr op_desc_ptr = make_shared<ge::OpDesc>("testdesc", "AscBackend");
+    ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test");
+    NodePtr node = graph->AddNode(op_desc_ptr);
+    TbeJsonFileParse json_file_parse(*node);
+    std::string json_file_path;
+    std::string bin_file_path;
+    BuildTeBin1(json_file_path, bin_file_path);
+    Status ret = json_file_parse.PackageTvmJsonInfo(json_file_path);
+    EXPECT_EQ(ret, fe::SUCCESS);
+}
+
 TEST_F(STEST_FE_TBE_JSON_PARSER, case_json_bin_mix_one_aic_taskratio_0_success)
 {
   OpDescPtr op_desc_ptr = make_shared<ge::OpDesc>();
