@@ -79,6 +79,18 @@ TEST(GeneratorUT, Normal) {
   // EXPECT_EQ(ret, 0);
 }
 
+TEST(GeneratorUT, Golden) {
+  TilingModelInfo modelInfos;
+  ModelInfo modelInfo = CreateModelInfo();
+  modelInfos.emplace_back(modelInfo);
+  TilingCodeGenConfig config;
+  config.path = "./";
+  config.type = TilingImplType::GOLDEN;
+  config.gen_extra_infos = true;
+  TilingCodeGenerator generator;
+  EXPECT_EQ(generator.GenTilingCode(op_name, modelInfos, config), SUCCESS);
+}
+
 TEST(GeneratorUT, GenWithTilingCTX) {
   TilingModelInfo modelInfos;
   ModelInfo modelInfo = CreateModelInfo();

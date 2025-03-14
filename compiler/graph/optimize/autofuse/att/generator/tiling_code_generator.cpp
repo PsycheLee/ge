@@ -90,6 +90,8 @@ TilingCodeGenImplPtr TilingCodeGenerator::CreateTilingCodeGenImpl(const std::str
     impl = std::shared_ptr<HighPerfTilingCodeGenImpl>(MakeShared<HighPerfTilingCodeGenImpl>(op_name, config, model_infos, is_uniq_group));
   } else if (config.type == TilingImplType::AXES_REORDER) {
     impl = std::shared_ptr<AxesReorderTilingCodeGenImpl>(MakeShared<AxesReorderTilingCodeGenImpl>(op_name, config, model_infos, is_uniq_group));
+  } else if (config.type == TilingImplType::GOLDEN) {
+    impl = std::shared_ptr<GoldenTilingCodeGenImpl>(MakeShared<GoldenTilingCodeGenImpl>(op_name, config, model_infos, is_uniq_group));
   }
   return impl;
 }

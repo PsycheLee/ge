@@ -24,6 +24,7 @@ enum class TilingImplType {
     HIGH_PERF,
     MAX,
     AXES_REORDER,
+    GOLDEN,
     UNKNOWN,
 };
 enum class TilingScenarioType : int32_t {

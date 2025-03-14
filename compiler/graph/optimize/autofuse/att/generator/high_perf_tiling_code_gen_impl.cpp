@@ -212,6 +212,7 @@ Status HighPerfTilingCodeGenImpl::GenGetTilingForAll() {
   tiling_func_.AddLine("  double cur_perf;");
   tiling_func_.AddLine("  double best_pref = -1;");
   tiling_func_.AddLine("  uint32_t cur_block_dim = 1;");
+  tiling_func_.AddLine("  uint32_t ori_block_dim = tiling_data.get_block_dim();");
   for (const auto &graph_info : namespace_map) {
     std::string check_cond;
     std::string cal_perf;
@@ -220,7 +221,11 @@ Status HighPerfTilingCodeGenImpl::GenGetTilingForAll() {
       tiling_func_.AddLine("  auto &" + group_info.second.second
         + "_tiling_data = tiling_data." + group_info.second.second + "_tiling_data;");
       for (const auto &hardware_name : hardware_map[group_info.second.second]) {
-        tiling_func_.AddLine("  " + group_info.second.second + "_tiling_data.set_" + hardware_name + "(tiling_data.get_" + hardware_name + "());");
+        if(hardware_name == "block_dim"){
+          tiling_func_.AddLine("  " + group_info.second.second + "_tiling_data.set_" + hardware_name + "(ori_block_dim);");
+        }else{
+          tiling_func_.AddLine("  " + group_info.second.second + "_tiling_data.set_" + hardware_name + "(tiling_data.get_" + hardware_name + "());");
+        }
       }
       check_cond += (check_cond.size() > 0 ? " && " : "") + group_info.second.first + "::GetTiling(" + group_info.second.second
            + "_tiling_data, " + (config_.with_tiling_ctx ? "context, " : "") + "tilingCaseId)"; 

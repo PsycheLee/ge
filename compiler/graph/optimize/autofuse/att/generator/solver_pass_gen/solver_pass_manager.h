@@ -23,6 +23,7 @@
 #include "generator/solver_pass/solver.h"
 #include "generator/solver_pass_gen/axes_reorder_solver/axes_reorder_solver_gen.h"
 #include "generator/solver_pass_gen/general_solver/general_solver_gen.h"
+#include "generator/solver_pass_gen/golden_solver/golden_solver_gen.h"
 #include "generator/solver_pass_gen/l0_solver/l0_solver_gen.h"
 #include "generator/solver_pass_gen/l2_solver/l2_solver_gen.h"
 #include "util/base_types_printer.h"
@@ -38,7 +39,7 @@ namespace att
           open_dt_(open_dt), training_(training) {}
     static std::string GenCommonBaseClasses(std::vector<ArgsManager> args_managers, bool open_dt=false);
     std::string GenClassPass();
-    std::pair<std::string, std::string> GenFuncPass();
+    std::pair<std::string, std::string> GenFuncPass(bool force_search = false);
     std::pair<std::string, std::string> GenDtPass();
     
     static std::string GenAxesReorderBaseClasses();
@@ -57,17 +58,21 @@ namespace att
     L0TileSolverGen GenL0TileSolverGen();
     L2TileSolverGen GenL2TileSolverGen();
     AxesReorderSolverGen GenAxesReorderGen();
-    GeneralSolverGen GenGeneralSolverGen(bool open_dt = false, bool training = false);
+    template <typename SolverGenType>
+    SolverGenType GenerateSolverGen(bool open_dt = false, bool training = false);
 
     std::string SolverPassClassGen(SolverType type);
     std::string L0SolverPassClassGen();
     std::string L2SolverPassClassGen();
     std::string GeneralSolverPassClassGen();
 
-    std::pair<std::string, std::string> SolverPassFuncGen(SolverType type);
+    template<typename Func>
+    std::pair<std::string, std::string> GenerateSolverPassFunc(Func gen_solver_gen_func);
+    std::pair<std::string, std::string> SolverPassFuncGen(SolverType type, bool force_search);
     std::pair<std::string, std::string> L0SolverPassFuncGen();
     std::pair<std::string, std::string> L2SolverPassFuncGen();
     std::pair<std::string, std::string> GeneralSolverPassFuncGen();
+    std::pair<std::string, std::string> GoldenSolverPassFuncGen();
     
     std::pair<std::string, std::string> SolverDtFuncGen(SolverType type);
     std::pair<std::string, std::string> L0SolverDtFuncGen();

@@ -288,7 +288,7 @@ bool GeneralSolverGen::GenFuncDef() {
   implCodes_ += "        void MapVarVal(uint64_t* vars, " + type_name_ + "& tiling_data);\n";
   implCodes_ +=
       ("        void GetResult(int32_t solution_num, uint64_t* solution, " + type_name_ + "& tiling_data);\n");
-  
+
   implCodes_ += "        bool Init(const SolverInput &input);\n";
   return true;
 }
@@ -312,7 +312,7 @@ std::string GeneralSolverGen::GenAlignInput(const Expr arg, const std::string in
   if (IsValid(arg) && input_align_[arg] != 1) {
     input_align = std::to_string(input_align_[arg]);
     codes += indent + Str(arg) + " = ((" + Str(arg) + " + " + input_align + " - 1) / " + input_align + ") * " +
-             input_align + ";\n";
+        input_align + ";\n";
   }
   return codes;
 }
@@ -364,6 +364,7 @@ bool GeneralSolverGen::GenClassDef() {
   construct_func = "explicit GeneralSolver";
   construct_func += tiling_case_id_;
   construct_func += "(SolverConfig& config, " + type_name_ + "& tiling_data) {\n";
+  construct_func += "            case_id_ = \""+tiling_case_id_+"\";\n";
   construct_func += "            solver_config_ = config;\n";
   construct_func += InitiateArgs(input_args_);
   construct_func += InitiateArgs(hardware_args_);
@@ -792,7 +793,7 @@ std::string GeneralSolverGen::GenDTInit() {
   codes += "    tiling" + tiling_case_id_ + "::AttDTInit(feature_vector, dt_outputs);\n";
   for (uint32_t i = 0u; i < search_args_.size(); i++) {
     codes += "    init_vars[" + std::to_string(i) + "] = std::min(std::max(dt_outputs[" + std::to_string(i) +
-             "], lower_bound[" + std::to_string(i) + "]), upper_bound[" + std::to_string(i) + "]);\n";
+        "], lower_bound[" + std::to_string(i) + "]), upper_bound[" + std::to_string(i) + "]);\n";
   }
   // codes += "  #endif\n";
   return codes;
@@ -936,12 +937,12 @@ std::string GeneralSolverGen::GenMemoryPool() {
   codes += "    uint64_t* solution = (uint64_t*)((char*)memory_pool + offset_ret);\n";
   codes += "    uint64_t* visited_head = (uint64_t*)((char*)memory_pool + offset_visited);\n";
   codes += "    VisitedNode* visited_node = (VisitedNode*)((char*)memory_pool + offset_node);\n";
-  
+
   codes += "    var_info->SetVarInfo(num_var, uint_space, bool_space);\n";
   codes += "    cons_info->SetConsInfo(num_leq, double_space);\n";
   codes += "    momentum->SetMomentum(num_var, num_leq, double_space, bool_space);\n";
   codes += "    result->SetResult(cfg_top_num, num_var, (VarVal*)((char*)memory_pool + offset_varVal),"
-                    "((char*)memory_pool + offset_temp), ((char*)memory_pool + offset_solution));\n";
+           "((char*)memory_pool + offset_temp), ((char*)memory_pool + offset_solution));\n";
   codes += "    visited_node->SetVisitedNode(num_var, visited_head);\n";
   return codes;
 }
@@ -951,90 +952,90 @@ bool GeneralSolverGen::CreateInput() {
   std::string add_log;
   std::string arg_name;
   std::string search_arg_str;
-  invokeCodes_ += AddAnotationLine("以下参数若未注明是可修改参数,则不建议修改\n", "    ");
-  invokeCodes_ += InitiateDefInputs();
-  invokeCodes_ += InitiateDefArgs(hardware_args_);
-  invokeCodes_ += InitiateDefArgs(solved_args_);
-  invokeCodes_ += AddAnotationLine("由modelinfo传入的待求解变量个数\n", "    ");
-  invokeCodes_ += "    int32_t num_var = " + std::to_string(search_args_.size() - fixed_args_.size()) + ";\n";
-  invokeCodes_ += AddAnotationLine("由modelinfo传入的不等式约束个数\n", "    ");
-  invokeCodes_ += "    int32_t num_leq = " + std::to_string(leqs_.size()) + ";\n";
+  invoke_codes_ += AddAnotationLine("以下参数若未注明是可修改参数,则不建议修改\n", "    ");
+  invoke_codes_ += InitiateDefInputs();
+  invoke_codes_ += InitiateDefArgs(hardware_args_);
+  invoke_codes_ += InitiateDefArgs(solved_args_);
+  invoke_codes_ += AddAnotationLine("由modelinfo传入的待求解变量个数\n", "    ");
+  invoke_codes_ += "    int32_t num_var = " + std::to_string(search_args_.size() - fixed_args_.size()) + ";\n";
+  invoke_codes_ += AddAnotationLine("由modelinfo传入的不等式约束个数\n", "    ");
+  invoke_codes_ += "    int32_t num_leq = " + std::to_string(leqs_.size()) + ";\n";
   for (size_t i = 0u; i < search_args_.size(); i++) {
     if (IsValid(search_args_[i])) {
       if (fixed_args_.find(i) == fixed_args_.end()) {
         arg_name = Str(search_args_[i]);
         search_arg_str += (idx == 0 ? "" : ", ") + arg_name;
         add_log += "    OP_LOGD(OP_NAME, \"" + arg_name + "->init value: %lu, range: [%lu, %lu].\", init_vars[" +
-                   std::to_string(idx) + "], lower_bound[" + std::to_string(idx) + "], upper_bound[" +
-                   std::to_string(idx) + "]);\n";
+            std::to_string(idx) + "], lower_bound[" + std::to_string(idx) + "], upper_bound[" +
+            std::to_string(idx) + "]);\n";
         ++idx;
       }
     }
   }
-  invokeCodes_ += "    OP_LOGD(OP_NAME, \"The number of variable is %d(" + search_arg_str +
-                  "), the number of constraints is %d.\", num_var, num_leq);\n";
-  invokeCodes_ += AddAnotationLine("初始化解的个数为0\n", "    ");
-  invokeCodes_ += "    int32_t solution_num = 0;\n";
-  invokeCodes_ += GenMemoryPool();
-  invokeCodes_ += AddAnotationLine("通用求解器的输入参数\n", "    ");
-  invokeCodes_ += "    SolverInput input;\n";
-  invokeCodes_ += "    input.corenum = corenum_;\n";
-  invokeCodes_ += "    input.var_info = var_info;\n";
-  invokeCodes_ += "    input.cons_info = cons_info;\n";
-  invokeCodes_ += "    input.momentum = momentum;\n";
-  invokeCodes_ += "    input.result = result;\n";
-  invokeCodes_ += "    input.visited_node = visited_node;\n";
-  invokeCodes_ += add_log;
-  invokeCodes_ += "\n";
+  invoke_codes_ += "    OP_LOGD(OP_NAME, \"The number of variable is %d(" + search_arg_str +
+      "), the number of constraints is %d.\", num_var, num_leq);\n";
+  invoke_codes_ += AddAnotationLine("初始化解的个数为0\n", "    ");
+  invoke_codes_ += "    int32_t solution_num = 0;\n";
+  invoke_codes_ += GenMemoryPool();
+  invoke_codes_ += AddAnotationLine("通用求解器的输入参数\n", "    ");
+  invoke_codes_ += "    SolverInput input;\n";
+  invoke_codes_ += "    input.corenum = corenum_;\n";
+  invoke_codes_ += "    input.var_info = var_info;\n";
+  invoke_codes_ += "    input.cons_info = cons_info;\n";
+  invoke_codes_ += "    input.momentum = momentum;\n";
+  invoke_codes_ += "    input.result = result;\n";
+  invoke_codes_ += "    input.visited_node = visited_node;\n";
+  invoke_codes_ += add_log;
+  invoke_codes_ += "\n";
   return true;
 }
 
 bool GeneralSolverGen::RunSolver(bool is_dt) {
   std::string class_name = "GeneralSolver" + tiling_case_id_;
-  invokeCodes_ += "    std::shared_ptr<"+ class_name + "> solver = std::make_shared<" + class_name + ">(cfg, tiling_data);\n";
+  invoke_codes_ += "    std::shared_ptr<"+ class_name + "> solver = std::make_shared<" + class_name + ">(cfg, tiling_data);\n";
 
-  invokeCodes_ += "    if (solver != nullptr) {\n";
-  invokeCodes_ += AddAnotationLine("导入通用求解器的输入参数并完成初始化\n", "        ");
-  invokeCodes_ += "        OP_LOGD(OP_NAME, \"Start initializing the input.\");\n";
-  invokeCodes_ += "        if (solver -> Init(input)) {\n";
-  invokeCodes_ += AddAnotationLine("运行通用求解器并获取算法的解\n", "            ");
-  invokeCodes_ += "            OP_LOGD(OP_NAME, \"Intialization finished, start running the solver.\");\n";
-  invokeCodes_ += "            if (solver -> Run(solution_num, solution)) {\n";
-  invokeCodes_ += "                solver -> GetResult(solution_num, solution, tiling_data);\n";
+  invoke_codes_ += "    if (solver != nullptr) {\n";
+  invoke_codes_ += AddAnotationLine("导入通用求解器的输入参数并完成初始化\n", "        ");
+  invoke_codes_ += "        OP_LOGD(OP_NAME, \"Start initializing the input.\");\n";
+  invoke_codes_ += "        if (solver -> Init(input)) {\n";
+  invoke_codes_ += AddAnotationLine("运行通用求解器并获取算法的解\n", "            ");
+  invoke_codes_ += "            OP_LOGD(OP_NAME, \"Intialization finished, start running the solver.\");\n";
+  invoke_codes_ += "            if (solver -> Run(solution_num, solution)) {\n";
+  invoke_codes_ += "                solver -> GetResult(solution_num, solution, tiling_data);\n";
   if (is_dt) {
     for (uint32_t i = 0; i < search_args_.size(); i++) {
-      invokeCodes_ += "                output_tilings.emplace_back(solution[" + std::to_string(i) + "]);\n";
+      invoke_codes_ += "                output_tilings.emplace_back(solution[" + std::to_string(i) + "]);\n";
     }
   }
-  invokeCodes_ += "                free(memory_pool);\n";
-  invokeCodes_ += "                OP_LOGD(OP_NAME, \"The solver executed successfully.\");\n";
-  invokeCodes_ += "                return true;\n";
-  invokeCodes_ += "            }\n";
-  invokeCodes_ += "            OP_LOGW(OP_NAME, \"Failed to find any solution.\");\n";
-  invokeCodes_ += "        }\n";
-  invokeCodes_ += "    }\n";
-  invokeCodes_ += "    free(memory_pool);\n";
+  invoke_codes_ += "                free(memory_pool);\n";
+  invoke_codes_ += "                OP_LOGD(OP_NAME, \"The solver executed successfully.\");\n";
+  invoke_codes_ += "                return true;\n";
+  invoke_codes_ += "            }\n";
+  invoke_codes_ += "            OP_LOGW(OP_NAME, \"Failed to find any solution.\");\n";
+  invoke_codes_ += "        }\n";
+  invoke_codes_ += "    }\n";
+  invoke_codes_ += "    free(memory_pool);\n";
   return true;
 }
 
 bool GeneralSolverGen::CreateConfig() {
-  invokeCodes_ += "    SolverConfig cfg;\n";
-  invokeCodes_ += "    cfg.top_num = cfg_top_num;\n";
-  invokeCodes_ += "    cfg.search_length = cfg_search_length;\n";
-  invokeCodes_ += "    cfg.iterations = cfg_iterations;\n";
-  invokeCodes_ += "    cfg.simple_ver = cfg_simple_ver;\n";
-  invokeCodes_ +=
+  invoke_codes_ += "    SolverConfig cfg;\n";
+  invoke_codes_ += "    cfg.top_num = cfg_top_num;\n";
+  invoke_codes_ += "    cfg.search_length = cfg_search_length;\n";
+  invoke_codes_ += "    cfg.iterations = cfg_iterations;\n";
+  invoke_codes_ += "    cfg.simple_ver = cfg_simple_ver;\n";
+  invoke_codes_ +=
       "    cfg.momentum_factor = cfg_momentum_factor > 1 ? 1 : (cfg_momentum_factor < 0 ? 0 : cfg_momentum_factor);\n";
-  invokeCodes_ += "    OP_LOGD(OP_NAME, \"Record a maximum of %lu solutions.\", cfg.top_num);\n";
-  invokeCodes_ += "    OP_LOGD(OP_NAME, \"The searching range covers %lu unit(s).\", cfg.search_length);\n";
-  invokeCodes_ += "    OP_LOGD(OP_NAME, \"The maximum number of iterations is %lu.\", cfg.iterations);\n";
-  invokeCodes_ += "    if (cfg.simple_ver) {\n";
-  invokeCodes_ += "        OP_LOGD(OP_NAME, \"Using high-efficiency version.\");\n";
-  invokeCodes_ += "    } else {\n";
-  invokeCodes_ += "        OP_LOGD(OP_NAME, \"Using high-performance version.\");\n";
-  invokeCodes_ += "    }\n";
-  invokeCodes_ += "    OP_LOGD(OP_NAME, \"The momentum factor is %f.\", cfg.momentum_factor);\n";
-  invokeCodes_ += "\n";
+  invoke_codes_ += "    OP_LOGD(OP_NAME, \"Record a maximum of %lu solutions.\", cfg.top_num);\n";
+  invoke_codes_ += "    OP_LOGD(OP_NAME, \"The searching range covers %lu unit(s).\", cfg.search_length);\n";
+  invoke_codes_ += "    OP_LOGD(OP_NAME, \"The maximum number of iterations is %lu.\", cfg.iterations);\n";
+  invoke_codes_ += "    if (cfg.simple_ver) {\n";
+  invoke_codes_ += "        OP_LOGD(OP_NAME, \"Using high-efficiency version.\");\n";
+  invoke_codes_ += "    } else {\n";
+  invoke_codes_ += "        OP_LOGD(OP_NAME, \"Using high-performance version.\");\n";
+  invoke_codes_ += "    }\n";
+  invoke_codes_ += "    OP_LOGD(OP_NAME, \"The momentum factor is %f.\", cfg.momentum_factor);\n";
+  invoke_codes_ += "\n";
   return true;
 }
 
@@ -1075,24 +1076,24 @@ std::string GeneralSolverGen::GenSolverDTInvoke() {
 }
 
 std::string GeneralSolverGen::GenSolverFuncImpl() {
-  invokeCodes_ += "  bool ExecuteGeneralSolver(" + type_name_ + "& tiling_data) {\n";
+  invoke_codes_ += "  bool ExecuteGeneralSolver(" + type_name_ + "& tiling_data) {\n";
   CreateConfig();
   CreateInput();
   RunSolver();
-  invokeCodes_ += "    OP_LOGW(OP_NAME, \"The solver executed failed.\");\n";
-  invokeCodes_ += "    return false;\n";
-  invokeCodes_ += "  }\n";
-  return invokeCodes_;
+  invoke_codes_ += "    OP_LOGW(OP_NAME, \"The solver executed failed.\");\n";
+  invoke_codes_ += "    return false;\n";
+  invoke_codes_ += "  }\n";
+  return invoke_codes_;
 }
 
 std::string GeneralSolverGen::GenSolverDTImpl() {
-  invokeCodes_ += "  bool ExecuteGeneralSolverForDT(" + type_name_ + " &tiling_data, std::vector<uint64_t> &output_tilings) {\n";
+  invoke_codes_ += "  bool ExecuteGeneralSolverForDT(" + type_name_ + " &tiling_data, std::vector<uint64_t> &output_tilings) {\n";
   CreateConfig();
   CreateInput();
   RunSolver(true);
-  invokeCodes_ += "    OP_LOGW(OP_NAME, \"The solver for decision tree executed failed.\");\n";
-  invokeCodes_ += "    return false;\n";
-  invokeCodes_ += "  }\n";
-  return invokeCodes_;
+  invoke_codes_ += "    OP_LOGW(OP_NAME, \"The solver for decision tree executed failed.\");\n";
+  invoke_codes_ += "    return false;\n";
+  invoke_codes_ += "  }\n";
+  return invoke_codes_;
 }
 }  // namespace att

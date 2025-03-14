@@ -338,7 +338,7 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_02, test_create_input) {
   expect_codes += "\n";
 
   solver_->CreateInput();
-  EXPECT_EQ(solver_->invokeCodes_, expect_codes);
+  EXPECT_EQ(solver_->invoke_codes_, expect_codes);
 }
 
 TEST_F(UTTEST_GENERAL_SOLVER_GEN_02, test_run_solver) {
@@ -362,7 +362,7 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_02, test_run_solver) {
   expect_codes += "    }\n";
   expect_codes += "    free(memory_pool);\n";
   solver_->RunSolver();
-  EXPECT_EQ(solver_->invokeCodes_, expect_codes);
+  EXPECT_EQ(solver_->invoke_codes_, expect_codes);
 }
 
 TEST_F(UTTEST_GENERAL_SOLVER_GEN_02, test_create_config) {
@@ -387,5 +387,5 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_02, test_create_config) {
   expect_codes += "\n";
 
   solver_->CreateConfig();
-  EXPECT_EQ(solver_->invokeCodes_, expect_codes);
+  EXPECT_EQ(solver_->invoke_codes_, expect_codes);
 }

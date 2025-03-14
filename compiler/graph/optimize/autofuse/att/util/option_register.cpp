@@ -126,7 +126,7 @@ bool att::ValidateNotNegativeNumber(const std::string &value) {
 }
 
 bool att::ValidateNotValidType(const std::string &value) {
-  if (value != "HighPerf" && value != "AxesReorder") {
+  if (value != "HighPerf" && value != "AxesReorder" && value != "Golden") {
     return false;
   }
   return true;

@@ -64,6 +64,9 @@ namespace att
     void FixRange(uint64_t var_idx, uint16_t lower_bound, uint16_t upper_bound);
 
     void SetClassName(const std::string &class_name);
+    
+    std::string invoke_codes_ = "";
+    ExprExprMap init_value_;
 
   private:
     bool CheckUseful(Expr arg);
@@ -106,7 +109,7 @@ namespace att
 
     bool CreateInput();
     bool CreateConfig();
-    bool RunSolver(bool is_dt = false);
+    virtual bool RunSolver(bool is_dt = false);
     bool IsRelated(const Expr &expr);
 
     std::vector<Expr> search_args_;
@@ -120,7 +123,7 @@ namespace att
     ExprExprMap expr_relation_;
     ExprExprMap max_value_;
     ExprExprMap min_value_;
-    ExprExprMap init_value_;
+
     Expr head_cost_;
 
     std::map<std::string, Expr> obj_;
@@ -132,7 +135,6 @@ namespace att
     bool training_{false};
 
     std::string implCodes_ = "";
-    std::string invokeCodes_ = "";
   };
 } // namespace att
 #endif

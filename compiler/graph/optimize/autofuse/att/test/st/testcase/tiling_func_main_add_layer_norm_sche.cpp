@@ -13,7 +13,6 @@
  */
 
  #include <iostream>
- #include "op_log.h"
  #include "AddLayerNorm_tiling_data.h"
  using namespace optiling;
  

@@ -37,8 +37,8 @@ class HighPerfTilingCodeGenImpl : public TilingCodeGenImpl {
   Status GenDoTiling(const ModelInfo &model_info) override;
   Status GenGetTilingKey() override;
   Status GenGetTilingForAll() override;
- private:
   Status GenDoDtTiling(const ModelInfo &model_info);
+ private:
   Status GenGetDtTiling();
   
   Status ObtainInnerParams(std::map<std::string, std::set<std::string>> &hardware_map, 

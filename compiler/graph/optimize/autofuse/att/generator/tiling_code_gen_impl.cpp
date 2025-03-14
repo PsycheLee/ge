@@ -54,8 +54,8 @@ void GenLogDefine(ge::CodePrinter &print) {
   std::string warn_log_define = std::string("#define OP_LOGW(name, fmt, ...)").append(append_define);
   append_define = (slog_extend.empty() ? "" : " GELOGE(-1, \"%s: \" fmt, name, ##__VA_ARGS__)");
   std::string err_log_define = std::string("#define OP_LOGE(name, fmt, ...)").append(append_define);
-  append_define = (slog_extend.empty() ? "" : " GEEVENT(##__VA_ARGS__)");
-  std::string event_log_define = std::string("#define OP_EVENT(...)").append(append_define);
+  append_define = (slog_extend.empty() ? "" : " GEEVENT(name, fmt, ##__VA_ARGS__)");
+  std::string event_log_define = std::string("#define OP_EVENT(name, fmt, ...)").append(append_define);
   print.AddLine(extend_define);
   print.AddLine(debug_log_define);
   print.AddLine(info_log_define);

@@ -69,6 +69,8 @@ static void InitialzeConfig(TilingCodeGenConfig &generator_config, std::map<std:
       generator_config.type = TilingImplType::AXES_REORDER;
     } else if (options[kGenConfigType] == "HighPerf") {
       generator_config.type = TilingImplType::HIGH_PERF;
+    } else if (options[kGenConfigType] == "Golden") {
+      generator_config.type = TilingImplType::GOLDEN;
     } else {
       generator_config.type = TilingImplType::UNKNOWN;
     }
@@ -223,6 +225,8 @@ bool GenTilingImplAutoFuseV2(const std::string &op_name, const std::vector<ascir
     }
     all_graphs.emplace_back(cur_graph);
   }
+  const auto duration_level = GetDurationLevel(options);
+  DurationInitGuard duration_init_guard(duration_level);
   if (all_graphs.size() == 0 || all_graphs[0].size() == 0 || all_graphs[0][0].size() == 0) {
     ATTLOGE(FAILED, "all_graphs size incorrect.");
     return false;
@@ -238,6 +242,8 @@ bool GenTilingImplAutoFuseV2(const std::string &op_name, const std::vector<ascir
     generator_config.type = TilingImplType::AXES_REORDER;
   } else if (options[kGenConfigType] == "HighPerf") {
     generator_config.type = TilingImplType::HIGH_PERF;
+  } else if (options[kGenConfigType] == "Golden") {
+    generator_config.type = TilingImplType::GOLDEN;
   } else {
     generator_config.type = TilingImplType::UNKNOWN;
   }

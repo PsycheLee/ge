@@ -285,6 +285,7 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_01, test_gen_class_def)
     expect_codes += "{\n";
     expect_codes += "    public:\n";
     expect_codes += "        explicit GeneralSolverCase0(SolverConfig& config, TilingData& tiling_data) {\n";
+    expect_codes += "            case_id_ = \"Case0\";\n";
     expect_codes += "            solver_config_ = config;\n";
     expect_codes += "            a = tiling_data.get_a();\n";
     expect_codes += "        }\n\n";

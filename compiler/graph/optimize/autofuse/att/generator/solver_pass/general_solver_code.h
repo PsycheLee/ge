@@ -478,6 +478,7 @@ inline std::string GenClassDef() {
   general_solver += "public:\n";
   general_solver += GenPublicFunc();
   general_solver += "    SolverConfig solver_config_;\n";
+  general_solver += "    string case_id_;\n";
   general_solver += "private:\n";
   general_solver += GenPrivateFunc();
   general_solver += "    Result *result_{nullptr};\n";
@@ -1775,6 +1776,10 @@ inline std::string GenRun(bool open_dt=false) {
   general_solver += "        }\n";
   general_solver += "        iter++;\n";
   general_solver += "    }\n";
+  general_solver += "    if (iter > solver_config_.iterations) {\n";
+  general_solver += "      iter = solver_config_.iterations;\n";
+  general_solver += "    }\n";
+  general_solver += "    SaveIterInfo(case_id_.c_str(), iter);\n";
   general_solver += "    result_->GetResult(solution_num, solutions);\n";
   general_solver += "    return solution_num > 0;\n";
   general_solver += "}\n";

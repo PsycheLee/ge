@@ -74,6 +74,7 @@ file(GLOB SOURCES
     ${TOP_DIR}/generator/solver_pass_gen/*.cpp
     ${TOP_DIR}/generator/solver_pass_gen/axes_reorder_solver/*.cpp
     ${TOP_DIR}/generator/solver_pass_gen/general_solver/*.cpp
+    ${TOP_DIR}/generator/solver_pass_gen/golden_solver/*.cpp
     ${TOP_DIR}/generator/solver_pass_gen/l0_solver/*.cpp
     ${TOP_DIR}/generator/solver_pass_gen/l2_solver/*.cpp
     ${TOP_DIR}/generator/extra_info_gen/*.cpp
@@ -99,6 +100,7 @@ file(GLOB SOURCES
 add_library(att SHARED
         ${TOP_DIR}/generator/axes_reorder_tiling_code_gen_impl.cpp
         ${TOP_DIR}/generator/high_perf_tiling_code_gen_impl.cpp
+        ${TOP_DIR}/generator/golden_tiling_code_gen_impl.cpp
         ${TOP_DIR}/generator/tiling_code_gen_impl.cpp
         ${TOP_DIR}/generator/tiling_code_generator.cpp
         ${SOURCES}
