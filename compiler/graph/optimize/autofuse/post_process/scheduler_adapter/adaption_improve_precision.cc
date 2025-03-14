@@ -297,7 +297,7 @@ Status IsNeedInsertCastAfterLoad(const NodePtr &node, bool &is_need_insert_cast)
   return SUCCESS;
 }
 
-Status ImprovePrecision(AscGraph &asc_graph) {
+Status ImprovePrecision(AscGraph &asc_graph, [[maybe_unused]] const NodePtr &asc_node) {
   std::unordered_map<std::string, std::vector<NodePtr>> type_to_nodes;
   for (const auto &node : AscGraphUtils::GetComputeGraph(asc_graph)->GetDirectNode()) {
     auto node_type = node->GetType();
