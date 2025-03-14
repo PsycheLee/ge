@@ -14,7 +14,7 @@
 #include <mutex>
 #include <memory>
 #include <unordered_map>
-#include "exe_graph/runtime/kernel_run_context_builder.h"
+#include "exe_graph/lowering/kernel_run_context_builder.h"
 
 namespace optiling {
 using ParseContextHolderPtr = std::shared_ptr<gert::KernelContextHolder>;

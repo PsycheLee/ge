@@ -26,7 +26,7 @@
 #include "common/math/math_util.h"
 #include "exe_graph/runtime/tensor.h"
 #include "engine/ffts_plus/converter/ffts_plus_proto_transfer.h"
-#include "exe_graph/runtime/shape_utils.h"
+#include "exe_graph/lowering/shape_utils.h"
 namespace gert {
 namespace kernel {
 namespace {

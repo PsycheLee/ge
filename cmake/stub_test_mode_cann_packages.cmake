@@ -30,6 +30,7 @@ if (GE_DT)
             ${METADEF_DIR}/inc/register
             ${METADEF_DIR}/third_party/transformer
             ${METADEF_DIR}/third_party/transformer/inc
+            ${METADEF_DIR}/exe_graph
             ${METADEF_DIR}/graph
             ${METADEF_DIR}/graph/debug
             ${METADEF_DIR}/register

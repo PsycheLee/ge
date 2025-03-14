@@ -15,7 +15,7 @@
 #include "graph/utils/math_util.h"
 #include "graph/utils/type_utils.h"
 #include "common/checker.h"
-#include "exe_graph/runtime/shape_utils.h"
+#include "exe_graph/lowering/shape_utils.h"
 
 namespace gert {
 namespace kernel {

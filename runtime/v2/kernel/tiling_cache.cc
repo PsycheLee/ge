@@ -11,7 +11,7 @@
 
 #include "graph/debug/ge_log.h"
 #include "graph/utils/hash_utils.h"
-#include "exe_graph/runtime/data_dependent_interpreter.h"
+#include "exe_graph/lowering/data_dependent_interpreter.h"
 
 namespace {
 // should ensure buf is not null
