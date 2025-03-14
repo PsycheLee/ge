@@ -58,9 +58,9 @@ def generate_file(dst_dir, file_name, text):
 
 def ascbc_host_compile(graph_name, kernel_name, host_build_dir):
     generate_cmake_lists(graph_name, kernel_name, host_build_dir)
+    ori_directory = os.getcwd()
     # 切换到临时工作目录
     os.chdir(host_build_dir)
-    current_directory = os.getcwd()
 
     cmake_command = ["cmake", "-S", ".", "-B", "./"]
 
@@ -71,6 +71,8 @@ def ascbc_host_compile(graph_name, kernel_name, host_build_dir):
     make_command = ["make", "-C", "./", '-j']
     # 编译生成so
     subprocess.run(make_command)
+    # 回退到原始工作目录
+    os.chdir(ori_directory)
 
 
 def is_valid_path(path):
