@@ -13,17 +13,17 @@
 
 namespace ge {
 bool FusionStrategy::CanFuse(const NodePtr &node1, const NodePtr &node2) {
-  GELOGD("node1 %s(*) --> node2 %s(*) can fuse.", node1->GetNamePtr(), node2->GetNamePtr());
+  GELOGI("node1 %s(*) and node2 %s(*) can fuse.", node1->GetNamePtr(), node2->GetNamePtr());
   return true;
 }
 
 bool FusionStrategy::CanMergeLoop(const NodePtr &node1, const NodePtr &node2) {
-  GELOGD("node1 %s(*) --> node2 %s(*) can merge loop.", node1->GetNamePtr(), node2->GetNamePtr());
+  GELOGI("node1 %s(*) and node2 %s(*) can merge loop.", node1->GetNamePtr(), node2->GetNamePtr());
   return true;
 }
 
 uint32_t FusionStrategy::GetFusionPairPriority(const NodePtr &node1, const NodePtr &node2) {
-  GELOGD("node1 %s(*) --> node2 %s(*) priority:%u.", node1->GetNamePtr(), node2->GetNamePtr(), kDefaultFusionPriority);
+  GELOGI("node1 %s(*) and node2 %s(*) priority:%u.", node1->GetNamePtr(), node2->GetNamePtr(), kDefaultFusionPriority);
   return kDefaultFusionPriority;
 }
 }  // namespace ge

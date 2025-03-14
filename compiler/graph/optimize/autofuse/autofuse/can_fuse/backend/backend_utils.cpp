@@ -959,4 +959,16 @@ uint64_t BackendUtils::GetAllFuseType(const NodePtr &node1, const NodePtr &node2
   GELOGI("node1:%s--->node2:%s fuse_type:%u", node1->GetNamePtr(), node2->GetNamePtr(), fuse_type);
   return fuse_type;
 }
+
+bool BackendUtils::IsVertical(const NodePtr &node1, const NodePtr &node2) {
+  for (const auto node1_out_anchor : node1->GetAllOutDataAnchorsPtr()) {
+    GE_ASSERT_NOTNULL(node1_out_anchor);
+    for (const auto &node1_peer_anchor : node1_out_anchor->GetPeerInDataAnchorsPtr()) {
+      if (node2 == node1_peer_anchor->GetOwnerNode()) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
 }  // namespace ge

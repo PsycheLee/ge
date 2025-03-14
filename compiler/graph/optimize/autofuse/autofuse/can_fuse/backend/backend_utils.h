@@ -483,6 +483,17 @@ class BackendUtils {
    * @return 返回 节点类型
    */
   static uint64_t GetAllFuseType(const NodePtr &node1, const NodePtr &node2);
+
+  /**
+   * 该函数用于判断两个节点是不是垂直融合。
+   * 主要逻辑包括：
+   * 1. 如果两个节点是输入输出关系就返回true，否则返回false。
+   *
+   * @param node1 第一个数据节点指针
+   * @param node2 第二个数据节点指针
+   * @return 返回 是否垂直融合
+   */
+   static bool IsVertical(const NodePtr &node1, const NodePtr &node2);
 };
 }  // namespace ge
 

@@ -18,8 +18,10 @@ bool ConcatFusionStrategy::CanFuse(const NodePtr &node1, const NodePtr &node2) {
   // 1.concat不能后融合，只处理垂直融合
   const auto attr = BackendUtils::GetAscGraphOutputAttr(node1, node2);
   if ((attr != nullptr) && (attr->GetFuseType() == loop::FuseType::kConcat)) {
-    GELOGI("node1 %s(Concat) --> node2 %s(*) can not fuse.", node1->GetNamePtr(), node2->GetNamePtr());
-    return false;
+    if (BackendUtils::IsVertical(node1, node2)) {
+      GELOGI("node1 %s(Concat) and node2 %s(*) can not fuse.", node1->GetNamePtr(), node2->GetNamePtr());
+      return false;
+    }
   }
 
   // 2.concat不能和reduce融，不区分垂直融合还是水平融合
@@ -28,13 +30,13 @@ bool ConcatFusionStrategy::CanFuse(const NodePtr &node1, const NodePtr &node2) {
   const auto attr2 = BackendUtils::GetNodeAutoFuseAttr(node2);
   GE_ASSERT_NOTNULL(attr2);
   if (attr2->HasFuseType(loop::FuseType::kConcat) && attr1->HasFuseType(loop::FuseType::kReduction)){
-    GELOGI("node1 %s(Reduction) --> node2 %s(Concat) can not fuse.", node1->GetNamePtr(), node2->GetNamePtr());
+    GELOGI("node1 %s(Reduction) and node2 %s(Concat) can not fuse.", node1->GetNamePtr(), node2->GetNamePtr());
     return false;
   }
 
   // 3.concat不能和concat融合，不区分垂直融合还是水平融合
   if (attr1->HasFuseType(loop::FuseType::kConcat) && attr2->HasFuseType(loop::FuseType::kConcat)){
-    GELOGI("node1 %s(Concat) --> node2 %s(Concat) can not fuse.", node1->GetNamePtr(), node2->GetNamePtr());
+    GELOGI("node1 %s(Concat) and node2 %s(Concat) can not fuse.", node1->GetNamePtr(), node2->GetNamePtr());
     return false;
   }
   return true;
@@ -45,7 +47,7 @@ bool ConcatFusionStrategy::CanMergeLoop(const NodePtr &node1, const NodePtr &nod
   GE_ASSERT_NOTNULL(attr);
   // concat不能循环合并，有FusedAscBackend场景使用HasFuseType判断
   if (attr->HasFuseType(loop::FuseType::kConcat)) {
-    GELOGD("node1 %s(*) --> node2 %s(Concat) can not merge.", node1->GetNamePtr(), node2->GetNamePtr());
+    GELOGI("node1 %s(*) and node2 %s(Concat) can not merge.", node1->GetNamePtr(), node2->GetNamePtr());
     return false;
   }
   return true;
@@ -58,8 +60,16 @@ uint32_t ConcatFusionStrategy::GetFusionPairPriority(const NodePtr &node1, const
   // 首轮融合才要处理，只有AscBackend场景
   if (attr->GetFuseType() == loop::FuseType::kConcat) {
     fusion_priority = kHighFusionPriority;
-    GELOGD("node1 %s(*) --> node2 %s(Concat) priority:%u.", node1->GetNamePtr(), node2->GetNamePtr(),
+    GELOGI("node1 %s(*) and node2 %s(Concat) priority:%u.", node1->GetNamePtr(), node2->GetNamePtr(),
            fusion_priority);
+  } else {
+    auto attr = BackendUtils::GetNodeAutoFuseAttr(node1);
+    GE_ASSERT_NOTNULL(attr);
+    if (attr->GetFuseType() == loop::FuseType::kConcat) {
+      fusion_priority = kHighFusionPriority;
+      GELOGI("node1 %s(Concat) and node2 %s(*) priority:%u.", node1->GetNamePtr(), node2->GetNamePtr(),
+             fusion_priority);
+    }
   }
   return fusion_priority;
 }

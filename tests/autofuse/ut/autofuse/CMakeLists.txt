@@ -31,6 +31,7 @@ target_include_directories(autofuse_ut PRIVATE
 )
 
 target_link_libraries(autofuse_ut
+        asc_slog_stub
         easy_graph
         ge_graph_dsl
         aihacb_autofusion

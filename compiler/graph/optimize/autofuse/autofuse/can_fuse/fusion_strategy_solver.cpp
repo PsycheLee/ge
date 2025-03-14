@@ -176,13 +176,13 @@ void FusingNode::PrintOriginalNodes() {
   if (GetFusionNodesSize() <= 1U) {
     return;
   }
-  GELOGD("%s {", GetNamePtr());
+  GELOGI("%s {", GetNamePtr());
   for (const auto &node : nodes_) {
     if (node->GetNodes().size() <= 1U) {
-      GELOGD("%s", node->GetOrgNode()->GetNamePtr());
+      GELOGI("%s", node->GetOrgNode()->GetNamePtr());
     }
   }
-  GELOGD("}");
+  GELOGI("}");
 }
 
 Expression ScoreFusion::ScoreFusionMemory(const FusingNode &node1, const FusingNode &node2) {
@@ -294,7 +294,7 @@ Status FusionStrategySolver::FuseGraph(const ComputeGraphPtr &graph, const uint3
   ge::GraphUtils::DumpGEGraph(graph, "AfterCanFuse" + suffix);
   ge::GraphUtils::DumpGEGraphToOnnx(*graph, "AfterCanFuse" + suffix);
 
-  if (IsLogEnable(GE_MODULE_NAME, DLOG_DEBUG)) {
+  if (IsLogEnable(GE_MODULE_NAME, DLOG_INFO)) {
     for (const auto &node : nodes) {
       node->PrintOriginalNodes();
     }

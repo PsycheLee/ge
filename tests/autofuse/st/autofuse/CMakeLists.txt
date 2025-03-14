@@ -5,6 +5,7 @@ add_executable(autofuse_st
         ./loop_lowering_manager_lowering_strategy_unittest.cpp
         ./loop_lowering_manager_node_lowering_unittest.cpp
         ./ascir_ops.h
+        ./fusion_strategy_solver_test.cpp
         ./asc_backend_fusion_decider_unittest.cpp
         ./asc_backend_post_processor_unittest.cpp
         ./asc_graph_axis_mapping_unittest.cpp

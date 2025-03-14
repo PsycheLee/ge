@@ -16,23 +16,8 @@ namespace ge {
 class FusionStrategyRegistry {
  public:
   static FusionStrategyRegistry &Instance();
-
-  void Register(std::unique_ptr<FusionStrategy> decider, loop::FuseType fuse_type) {
-    fusion_strategy_[(1UL << static_cast<uint64_t>(fuse_type))] = std::move(decider);
-    if (default_fusion_strategy_ == nullptr) {
-      default_fusion_strategy_ = std::move(ComGraphMakeUnique<FusionStrategy>());
-    }
-  }
-  const std::vector<FusionStrategy *> Get(uint64_t fuse_type) const {
-    std::vector<FusionStrategy *> fusion_strategies;
-    for (const auto &it : fusion_strategy_) {
-      if ((it.first & fuse_type) != 0) {
-        fusion_strategies.emplace_back(it.second.get());
-      }
-    }
-    fusion_strategies.emplace_back(default_fusion_strategy_.get());
-    return fusion_strategies;
-  }
+  void Register(std::unique_ptr<FusionStrategy> decider, loop::FuseType fuse_type);
+  const std::vector<FusionStrategy *> Get(uint64_t fuse_type) const;
 
  private:
   FusionStrategyRegistry() = default;
@@ -51,7 +36,7 @@ class FusionStrategyRegistry {
       FusionStrategyRegistry::Instance().Register(ComGraphMakeUnique<class_name>(), fuse_type);                  \
     }                                                                                                            \
   };                                                                                                             \
-  static class_name##Registrar class_name##_registrar_instance
+  __attribute__((used)) static class_name##Registrar class_name##_registrar_instance
 }  // namespace ge
 
 #endif  // AUTOFUSE_CAN_FUSE_FUSION_STRATEGY_REGISTRY_H_
