@@ -1880,8 +1880,8 @@ Status BroadcastOneAxis(const TPipe &tpipe, const std::vector<ascir::AxisId> &cu
     GELOGE(ge::FAILED, "BroadcastOneAxis error output dtype[%d]", static_cast<int32_t>(out.dtype));
     return ge::FAILED;
   }
-  ge::Expression src0(Zero), src1(Zero), src2(Zero);
-  ge::Expression dst0(Zero), dst1(Zero), dst2(Zero);
+  ge::Expression src0(One), src1(Zero), src2(Zero);
+  ge::Expression dst0(One), dst1(Zero), dst2(Zero);
   if (in.vectorized_axis.size() == 2) {
     src0 = in.axis_size[in.vectorized_axis_pos[0]];
     src1 = in.axis_size[in.vectorized_axis_pos[1]];
@@ -1920,10 +1920,6 @@ Status BroadcastOneAxis(const TPipe &tpipe, const std::vector<ascir::AxisId> &cu
         if (in.vectorized_strides[i] == 0 && out.vectorized_strides[i] == 0) {
           GELOGI("Waring in/out vec axis[%d] stride both zero", i);
           continue;
-        }
-        if (src0 == 0 && dst0 == 0) {
-          src0 = One;
-          dst0 = One;
         }
         src0 = src0 * in.axis_size[in.vectorized_axis_pos[i]];
         dst0 = dst0 * out.axis_size[out.vectorized_axis_pos[i]];
@@ -2564,6 +2560,7 @@ void ApiCall::SyncOutputs(const TPipe &tpipe, std::stringstream &ss) const {
 }
 
 void ApiCall::FreeInputs(const TPipe &tpipe, std::stringstream &ss) const {
+  std::vector<ascir::QueId> freed_que;
   for (auto in: this->inputs) {
     if (!IsLastRead(*this, *in)) {
       continue;
@@ -2571,35 +2568,49 @@ void ApiCall::FreeInputs(const TPipe &tpipe, std::stringstream &ss) const {
 
     auto t = tpipe.GetTensor(in->id);
     auto reuse_next = in->reuse_next == nullptr ? nullptr : &tpipe.GetTensor(in->reuse_next->id);
+    auto it = find(freed_que.begin(), freed_que.end(), t.que_id);
+    if (it != freed_que.end()) {
+      continue;
+    }
     if (t.alloc_type == ge::AllocType::kAllocTypeQueue) {
       if (reuse_next == nullptr) {
         // 1 alloc -> load ..> vec ..> vec ..> vec -> free
         // 2 alloc -> vec ..> vec ..> store -> free
         // 3 alloc -> vec ..> store -> free -> alloc ..> vec -> free
         ss << tpipe.GetQue(t.que_id).FreeBuf();
+        freed_que.push_back(t.que_id);
       } else if (t.position == ge::Position::kPositionVecOut) {
         // vec ..> store -> free -> alloc -> vec
         ss << tpipe.GetQue(t.que_id).FreeBuf();
+        freed_que.push_back(t.que_id);
       } else if (reuse_next != nullptr && reuse_next->position == ge::Position::kPositionVecIn) {
         // alloc -> load -> vec -> free ..> alloc -> load
         ss << tpipe.GetQue(t.que_id).FreeBuf();
+        freed_que.push_back(t.que_id);
       }
     }
   }
 }
 
 void ApiCall::FreeUnusedOutputs(const TPipe &tpipe, std::stringstream &ss) const {
+  std::vector<ascir::QueId> freed_que;
   for (auto out: this->outputs) {
     if (out.reads.size() != 0) {
       continue;
     }
 
     auto t = tpipe.GetTensor(out.id);
+    auto it = find(freed_que.begin(), freed_que.end(), t.que_id);
+    if (it != freed_que.end()) {
+      continue;
+    }
     if (t.alloc_type == ge::AllocType::kAllocTypeQueue) {
       if (out.reuse_next == nullptr) {
         ss << tpipe.GetQue(t.que_id).FreeBuf();
+        freed_que.push_back(t.que_id);
       } else if (t.position == ge::Position::kPositionVecOut) {
         ss << tpipe.GetQue(t.que_id).FreeBuf();
+        freed_que.push_back(t.que_id);
       }
     }
   }
