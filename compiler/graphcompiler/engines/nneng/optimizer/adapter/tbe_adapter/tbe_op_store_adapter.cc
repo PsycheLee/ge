@@ -75,7 +75,9 @@ void RestoreDataType(const ge::OpDescPtr &op_desc,
   if (!in_out_changed_idx_vec.first.empty()) {
     for (auto &input_idx : in_out_changed_idx_vec.first) {
       auto input_desc = op_desc->MutableInputDesc(input_idx);
-      input_desc->SetDataType(ge::DT_FLOAT);
+      if(input_desc != nullptr) {
+        input_desc->SetDataType(ge::DT_FLOAT);
+      }
     }
   }
   if (!in_out_changed_idx_vec.second.empty()) {

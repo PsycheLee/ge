@@ -1723,6 +1723,7 @@ Status FusionGraphMerge::CalcStridedReadInSize(const ge::NodePtr &fus_node_ptr,
   }
   auto strided_opdesc = strided_node->GetOpDesc();
   /* stridedwrite node output format is NC1HWC0, so we deal it according to this format */
+  FE_CHECK_NOTNULL(strided_opdesc->GetInputDescPtr(0));
   auto primary_format = static_cast<ge::Format>(ge::GetPrimaryFormat(strided_opdesc->GetInputDescPtr(0)->GetFormat()));
   if (primary_format != ge::FORMAT_NC1HWC0) {
     REPORT_FE_ERROR(
@@ -1903,7 +1904,7 @@ void FusionGraphMerge::CreateOriginalFusionOpGraph(ge::NodePtr &fus_node_ptr, ve
   ge::graphStatus status = ge::GRAPH_SUCCESS;
   string err_msg;
   auto graph = builder.Build(status, err_msg);
-  FE_LOGD("Build graph ret is %d, err_msg is %s.", status, err_msg.c_str());
+  FE_LOGD("Build graph ret is %u, err_msg is %s.", status, err_msg.c_str());
   (void)ge::AttrUtils::SetGraph(fusion_op_desc, "_original_fusion_graph", graph);
 }
 }  // namespace fe

@@ -132,14 +132,14 @@ void L2FusionHandler::DisplayL2DataInfo(const string &title, const L2DataMap &in
   }
   for (auto it = data.cbegin(); it != data.cend(); ++it) {
     FE_LOGD("%s: data_in_l2_id = %u, if_input = %u, data_size = %7u, l2_page_n = %lu", title.c_str(),
-            it->second.l2Index, (uint32_t)(input.count(it->first)),
+            it->second.l2Index, static_cast<uint32_t>(input.count(it->first)),
             l2ctrl.data[it->second.l2Index].L2_data_section_size, it->second.l2PageNum);
     FE_LOGD("l2AddrO = %lu, ddr_addr_key = %lu, ddr_addr = %lu, offset = %2u, l2_load_to_ddr = %u.",
             it->second.l2Addr - (l2ctrl.data[it->second.l2Index].L2_page_offset_base) * page_size, it->first,
             l2ctrl.data[it->second.l2Index].L2_mirror_addr,
-            (uint32_t)l2ctrl.data[it->second.l2Index].L2_page_offset_base,
-            (uint32_t)l2ctrl.data[it->second.l2Index].L2_load_to_ddr);
-    FE_LOGD("prev_offset = %2d.", (int32_t)l2ctrl.data[it->second.l2Index].prev_L2_page_offset_base);
+            static_cast<uint32_t>(l2ctrl.data[it->second.l2Index].L2_page_offset_base),
+            static_cast<uint32_t>(l2ctrl.data[it->second.l2Index].L2_load_to_ddr));
+    FE_LOGD("prev_offset = %2d.", static_cast<int32_t>(l2ctrl.data[it->second.l2Index].prev_L2_page_offset_base));
   }
 }
 

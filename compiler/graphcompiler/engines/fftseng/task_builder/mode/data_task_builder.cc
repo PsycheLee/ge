@@ -43,7 +43,7 @@ DataTaskBuilder::DataTaskBuilder(CACHE_OPERATION operation) : operation_(operati
 DataTaskBuilder::~DataTaskBuilder() {}
 
 Status DataTaskBuilder::GenManualDataCtxDef(const ge::NodePtr &node, domi::FftsPlusTaskDef *ffts_plus_task_def) {
-  FFTS_LOGD("DataTaskBuilder::GenManualContextDef begin, node name:%s, node type:%s.", node->GetName().c_str(),
+  FFTS_LOGD("DataTaskBuilder::GenManualContextDef begin, node name:%s, node type:%s", node->GetName().c_str(),
             node->GetType().c_str());
   auto op_desc = node->GetOpDesc();
 
@@ -57,7 +57,7 @@ Status DataTaskBuilder::GenManualDataCtxDef(const ge::NodePtr &node, domi::FftsP
     return SUCCESS;
   }
   const auto &lib_name = op_desc->GetOpKernelLibName();
-  FFTS_LOGD("Node %s need %s context, lib_name:%s", node->GetName().c_str(), operation_name.c_str(), lib_name.c_str());
+  FFTS_LOGD("Node %s need %s context, lib_name:%s.", node->GetName().c_str(), operation_name.c_str(), lib_name.c_str());
   if (lib_name == kRtsFftsPlusOpStoreName) {
     return SUCCESS;
   }
@@ -70,7 +70,7 @@ Status DataTaskBuilder::GenManualDataCtxDef(const ge::NodePtr &node, domi::FftsP
     uint64_t curr_bm = 0;
     SetBitOne(static_cast<uint32_t>(index), curr_bm);
     if ((static_cast<uint64_t>(bm) & curr_bm) == 0) {
-      FFTS_LOGD("bm is %lu and curr_bm is %ld", bm, curr_bm);
+      FFTS_LOGD("bm is %llu and curr_bm is %llu", bm, curr_bm);
       continue;
     }
 
@@ -105,7 +105,7 @@ Status DataTaskBuilder::GenManualDataCtxDef(const ge::NodePtr &node, domi::FftsP
       FFTS_CHECK_NOTNULL(data_ctx_def);
       uint32_t ctx_id = static_cast<uint32_t>(ffts_plus_task_def->ffts_plus_ctx_size() - 1);
       ctx_id_vec.emplace_back(ctx_id);
-      FFTS_LOGD("Fill one %s context[%u] for tensor %zu of node %s.", operation_name.c_str(), ctx_id,
+      FFTS_LOGD("Fill one %s context[%u] for tensor %zu of node %s", operation_name.c_str(), ctx_id,
                 anchor_index, node->GetName().c_str());
       Status status = FillManualDataCtx(anchor_index, node, param, ffts_plus_task_def, data_ctx_def);
       if (status != SUCCESS) {
@@ -136,7 +136,7 @@ Status DataTaskBuilder::GenAutoDataCtxDef(const ge::NodePtr &node, domi::FftsPlu
   if (!ge::AttrUtils::GetInt(op_desc, bm_name, bm) || bm == 0) {
     return SUCCESS;
   }
-  FFTS_LOGD("Node %s need %s context.", node->GetName().c_str(), operation_name.c_str());
+  FFTS_LOGD("Node %s need %s context", node->GetName().c_str(), operation_name.c_str());
   auto indices = GetIndices(node);
   size_t curr_num = 0;
   std::vector<int32_t> cmo_idx;
@@ -145,7 +145,7 @@ Status DataTaskBuilder::GenAutoDataCtxDef(const ge::NodePtr &node, domi::FftsPlu
     uint64_t curr_bm = 0;
     SetBitOne(static_cast<uint32_t>(index), curr_bm);
     if ((static_cast<uint64_t>(bm) & curr_bm) == 0) {
-      FFTS_LOGD("bm is %lu and curr_bm is %ld", bm, curr_bm);
+      FFTS_LOGD("bm is %llu and curr_bm is %llu", bm, curr_bm);
       continue;
     }
 
@@ -373,7 +373,7 @@ Status DataTaskBuilder::GetAddrBase(size_t in_anchor_index, const ge::NodePtr &n
 
 
 Status DataTaskBuilder::UpdateSrcSlotAndPfBm(domi::FftsPlusTaskDef *ffts_plus_task_def, uint32_t context_id) const {
-  FFTS_LOGD("Update src slot and pf bm for context %u.", context_id);
+  FFTS_LOGD("Update src slot and pf bm for context %u", context_id);
   FFTS_CHECK_NOTNULL(ffts_plus_task_def);
   domi::FftsPlusCtxDef *ctx = ffts_plus_task_def->mutable_ffts_plus_ctx(static_cast<int>(context_id));
   FFTS_CHECK_NOTNULL(ctx);
@@ -490,7 +490,7 @@ void DataTaskBuilder::UpdateRedundantNodes(const ge::NodePtr &node, vector<ge::N
   map<string, vector<ge::MemReuseInfo>> mem_reuse_infos{};
   mem_reuse_infos = op_desc->TryGetExtAttr(ge::ATTR_NAME_MEMORY_REUSE_INFO, mem_reuse_infos);
   if (mem_reuse_infos.empty()) {
-    FFTS_LOGD("[GenTsk][DataTsk][MemReuse] The [node %s, type %s] has no mem_reuse_info to Redundant.",
+    FFTS_LOGD("[GenTsk][DataTsk][MemReuse] The [node %s, type %s] has no mem_reuse_info to Redundant",
               node->GetName().c_str(), node->GetType().c_str());
     return;
   }
@@ -571,14 +571,14 @@ Status DataTaskBuilder::UpdateSuccListWithMemReuse(const ge::NodePtr &node,
 Status DataTaskBuilder::GenInvalidSuccListWithMemReuse(const ge::NodePtr &node, size_t out_anchor_index,
                                                        domi::FftsPlusTaskDef *ffts_plus_task_def,
                                                        int &data_ctx_id, const size_t &window_id) {
-  FFTS_LOGD("[GenTsk][DataTsk][MemReuse][node %s, type %s] ready to get out_anchor_index: %zu mem reuse info.",
+  FFTS_LOGD("[GenTsk][DataTsk][MemReuse][node %s, type %s] ready to get out_anchor_index: %zu mem reuse info",
             node->GetName().c_str(), node->GetType().c_str(), out_anchor_index);
 
   auto op_desc = node->GetOpDesc();
   map<string, vector<ge::MemReuseInfo>> mem_reuse_infos{};
   mem_reuse_infos = op_desc->TryGetExtAttr(ge::ATTR_NAME_MEMORY_REUSE_INFO, mem_reuse_infos);
   if (mem_reuse_infos.empty()) {
-    FFTS_LOGD("[GenTsk][DataTsk][MemReuse][node %s, type %s] has no mem_reuse_info.",
+    FFTS_LOGD("[GenTsk][DataTsk][MemReuse][node %s, type %s] has no mem_reuse_info",
               node->GetName().c_str(), node->GetType().c_str());
     return SUCCESS;
   }

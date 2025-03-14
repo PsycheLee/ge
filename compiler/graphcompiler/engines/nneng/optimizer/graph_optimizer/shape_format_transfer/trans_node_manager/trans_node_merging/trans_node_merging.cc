@@ -259,6 +259,7 @@ Status RemoveNodeAndEdges(const BasicInfoForRemovingNode &info, bool father_node
                       info.src_out_anchor->GetIdx());
       return FAILED;
     }
+    FE_CHECK_NOTNULL(info.src_op_desc);
     FE_LOGD("[Trans][Merge] Add edge from [%s] to [%s].",
             info.src_op_desc->GetNamePtr(), info.dst_node->GetNamePtr());
 

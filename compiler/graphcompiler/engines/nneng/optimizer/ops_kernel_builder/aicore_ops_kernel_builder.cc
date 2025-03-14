@@ -48,7 +48,9 @@ std::string GetInputDependencyIndexs(const uint64_t dependency_num, vector<int64
   for (int i = 0; i < UINT64_BITS; i++) {
     if ((dependency_num & (1ULL << i)) != 0) {
       indexs.push_back(i);
-      if (indexs_str != "") indexs_str += ",";
+      if (indexs_str != "") {
+        indexs_str += ",";
+      }
       indexs_str += std::to_string(i);
     }
   }
@@ -81,7 +83,7 @@ Status SetTilingSinkCalcResources(const ge::Node &node, gert::ExeResGenerationCo
 }
 
 Status CalculateTilingSinkWorkspace(ge::Node &node, gert::ExeResGenerationContext* context) {
-  ge::NodePtr node_ptr = node.shared_from_this();
+  const ge::NodePtr node_ptr = node.shared_from_this();
   if (TilingForOneNode(node_ptr) != SUCCESS) {
     FE_LOGE("Node[%s] type[%s] tiling sink workspace failed.", node.GetNamePtr(), node.GetTypePtr());
     return FAILED;

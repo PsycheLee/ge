@@ -1046,6 +1046,8 @@ bool GraphReplace::CheckShapeAndTypeContinuous(const map<FusionRuleAnchorPtr, se
   return true;
 }
 bool GraphReplace::CheckShape(ge::OutDataAnchorPtr out_anchor, ge::InDataAnchorPtr peer_in_anchor) const {
+  FE_CHECK_NOTNULL(out_anchor);
+  FE_CHECK_NOTNULL(peer_in_anchor);
   auto peer_node = peer_in_anchor->GetOwnerNode();
   auto node = out_anchor->GetOwnerNode();
   auto opdesc = node->GetOpDesc();
