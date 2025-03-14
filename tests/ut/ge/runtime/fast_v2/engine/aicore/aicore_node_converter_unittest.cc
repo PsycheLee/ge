@@ -372,6 +372,7 @@ TEST_F(AicoreNodeConverterUT, ConvertStaticMemSetAicoreNode) {
 
   LowerInput inputs = {data1_ret.out_shapes, data1_ret.out_addrs, &global_data};
   auto trans1 = graph->FindNode("trans1");
+  trans1->GetOpDesc()->DelAttr( "_atomic_compile_info_json");
   auto ret = LoweringAiCoreNode(trans1, inputs);
   ASSERT_TRUE(ret.result.IsSuccess());
   // todo check graph
@@ -428,7 +429,7 @@ TEST_F(AicoreNodeConverterUT, ConvertStaticNode) {
   ge::DumpGraph(add_ret.out_addrs[0]->GetFastNode()->GetExtendInfo()->GetOwnerGraphBarePtr(), "demo");
   EXPECT_EQ(checker.StrictConnectFrom(std::vector<FastSrcNode>({{"SelectL2Allocator", 0}, {"CalcTensorSizeFromStorage", 0}}), true),
             "success");
-  EXPECT_EQ(checker.StrictConnectTo(0, std::vector<FastSrcNode>({{"FreeMemory", 0}, {"LaunchKernelWithFlag", 12}})),
+  EXPECT_EQ(checker.StrictConnectTo(0, std::vector<FastSrcNode>({{"FreeMemory", 0}, {"LaunchKernelWithFlag", 13}})),
             "success");
   EXPECT_EQ(checker.InChecker().DataFromByType("CalcTensorSizeFromStorage").DataFromByType("Const").Result(),
             "success");
@@ -1400,7 +1401,7 @@ TEST_F(AicoreNodeConverterUT, ConvertStaticNodeReuseBinary) {
   FastNodeTopoChecker checker(add_ret.out_addrs[0]);
   EXPECT_EQ(checker.StrictConnectFrom(std::vector<FastSrcNode>({{"SelectL2Allocator", 0}, {"CalcTensorSizeFromStorage", 0}}), true),
             "success");
-  EXPECT_EQ(checker.StrictConnectTo(0, std::vector<FastSrcNode>({{"FreeMemory", 0}, {"LaunchKernelWithFlag", 12}})),
+  EXPECT_EQ(checker.StrictConnectTo(0, std::vector<FastSrcNode>({{"FreeMemory", 0}, {"LaunchKernelWithFlag", 13}})),
             "success");
   EXPECT_EQ(checker.InChecker().DataFromByType("CalcTensorSizeFromStorage").DataFromByType("Const").Result(),
             "success");

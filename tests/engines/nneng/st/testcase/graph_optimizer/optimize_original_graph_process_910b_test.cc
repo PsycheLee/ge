@@ -236,6 +236,54 @@ class OptimizeOriginalGraphProcess910BTest : public testing::Test {
     AttrUtils::SetStr(graph, ge::ATTR_NAME_SESSION_GRAPH_ID, "11_22");
     return graph;
   }
+
+  ge::ComputeGraphPtr CreateGraphWithQuantMatmulOp() {
+    std::vector<int64_t> dim_nhwc = {32, 14, 14, 64};
+    ge::GeShape shape_nhwc(dim_nhwc);
+    ge::GeTensorDesc tensor_desc_hif8(shape_nhwc, ge::FORMAT_NHWC, ge::DT_HIFLOAT8);
+    tensor_desc_hif8.SetOriginShape(shape_nhwc);
+    tensor_desc_hif8.SetOriginDataType(ge::DT_HIFLOAT8);
+    tensor_desc_hif8.SetOriginFormat(ge::FORMAT_NHWC);
+
+    ge::GeTensorDesc tensor_desc_fp32(shape_nhwc, ge::FORMAT_NHWC, ge::DT_FLOAT);
+    tensor_desc_fp32.SetOriginShape(shape_nhwc);
+    tensor_desc_fp32.SetOriginDataType(ge::DT_FLOAT);
+    tensor_desc_fp32.SetOriginFormat(ge::FORMAT_NHWC);
+
+    ge::GeTensorDesc tensor_desc_uint64(shape_nhwc, ge::FORMAT_NHWC, ge::DT_UINT64);
+    tensor_desc_uint64.SetOriginShape(shape_nhwc);
+    tensor_desc_uint64.SetOriginDataType(ge::DT_UINT64);
+    tensor_desc_uint64.SetOriginFormat(ge::FORMAT_NHWC);
+
+    OpDescPtr data1_op = std::make_shared<OpDesc>("data1", "Data");
+    OpDescPtr data2_op = std::make_shared<OpDesc>("data2", "Data");
+    OpDescPtr data3_op = std::make_shared<OpDesc>("data3", "Data");
+    OpDescPtr quant_matmulv3_op = std::make_shared<OpDesc>("quant_matmulv3", "QuantBatchMatnulV3");
+    OpDescPtr netoutput_op = std::make_shared<OpDesc>("netoutput", "NetOutput");
+    data1_op->AddOutputDesc(tensor_desc_fp32);
+    data2_op->AddOutputDesc(tensor_desc_fp32);
+    data3_op->AddOutputDesc(tensor_desc_uint64);
+    quant_matmulv3_op->AddInputDesc("x1", tensor_desc_hif8);
+    quant_matmulv3_op->AddInputDesc("x2", tensor_desc_hif8);
+    quant_matmulv3_op->AddInputDesc("scale", tensor_desc_uint64);
+    quant_matmulv3_op->AddOutputDesc("y", tensor_desc_hif8);
+    netoutput_op->AddInputDesc(tensor_desc_fp32);
+
+    ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test");
+    NodePtr data1_node = graph->AddNode(data1_op);
+    NodePtr data2_node = graph->AddNode(data2_op);
+    NodePtr data3_node = graph->AddNode(data3_op);
+    NodePtr quant_matmulv3_node = graph->AddNode(quant_matmulv3_op);
+    NodePtr net_output_node = graph->AddNode(netoutput_op);
+
+    GraphUtils::AddEdge(data1_node->GetOutDataAnchor(0), quant_matmulv3_node->GetInDataAnchor(0));
+    GraphUtils::AddEdge(data2_node->GetOutDataAnchor(0), quant_matmulv3_node->GetInDataAnchor(1));
+    GraphUtils::AddEdge(data3_node->GetOutDataAnchor(0), quant_matmulv3_node->GetInDataAnchor(2));
+    GraphUtils::AddEdge(quant_matmulv3_node->GetOutDataAnchor(0), net_output_node->GetInDataAnchor(0));
+
+    AttrUtils::SetStr(graph, ge::ATTR_NAME_SESSION_GRAPH_ID, "11_22");
+    return graph;
+  }
 };
 
 TEST_F(OptimizeOriginalGraphProcess910BTest, optimize_origin_graph_complex_case1) {
@@ -531,5 +579,66 @@ TEST_F(OptimizeOriginalGraphProcess910BTest, optimize_origin_graph_atomic_write_
     }
   }
   EXPECT_EQ(cast_count, 2);
+}
+
+TEST_F(OptimizeOriginalGraphProcess910BTest, optimize_origin_graph_case_cube_hif8) {
+  FEGraphOptimizerPtr graph_optimizer_ptr = FusionManager::Instance(AI_CORE_NAME).graph_opt_;
+  auto backup_list = Configuration::Instance(fe::AI_CORE_NAME).fp16_op_type_list_;
+  Configuration::Instance(fe::AI_CORE_NAME).fp16_op_type_list_ = {"QuantBatchMatnulV3"};
+  ComputeGraphPtr graph = CreateGraphWithQuantMatmulOp();
+  SetPrecisionMode("cube_hif8");
+  Status ret = graph_optimizer_ptr->OptimizeGraphInit(*graph);
+  EXPECT_EQ(ret, SUCCESS);
+  ret = graph_optimizer_ptr->OptimizeGraphPrepare(*graph);
+  EXPECT_EQ(ret, SUCCESS);
+  EXPECT_EQ(graph->GetDirectNodesSize(), 5);
+  ret = graph_optimizer_ptr->OptimizeOriginalGraphJudgeInsert(*graph);
+  EXPECT_EQ(ret, SUCCESS);
+  EXPECT_EQ(graph->GetDirectNodesSize(), 8);
+
+  size_t cast_count = 0;
+  for (const ge::NodePtr &node : graph->GetDirectNode()) {
+    ge::OpDescPtr op_desc = node->GetOpDesc();
+    std::cout << "==== " << op_desc->GetName() << " - " << op_desc->GetType() << std::endl;
+    if (op_desc->GetType() == "QuantBatchMatnulV3") {
+      EXPECT_EQ(op_desc->GetInputDescPtr(0)->GetDataType(), ge::DT_HIFLOAT8);
+      EXPECT_EQ(op_desc->GetInputDescPtr(1)->GetDataType(), ge::DT_HIFLOAT8);
+      EXPECT_EQ(op_desc->GetOutputDescPtr(0)->GetDataType(), ge::DT_HIFLOAT8);
+    }
+    if (op_desc->GetType() == "Cast") {
+      cast_count++;
+    }
+  }
+  EXPECT_EQ(cast_count, 3);
+  Configuration::Instance(fe::AI_CORE_NAME).fp16_op_type_list_ = backup_list;
+}
+
+TEST_F(OptimizeOriginalGraphProcess910BTest, optimize_origin_graph_case_mixed_hif8) {
+  FEGraphOptimizerPtr graph_optimizer_ptr = FusionManager::Instance(AI_CORE_NAME).graph_opt_;
+  ComputeGraphPtr graph = CreateGraphWithQuantMatmulOp();
+  SetPrecisionMode("mixed_hif8");
+  Status ret = graph_optimizer_ptr->OptimizeGraphInit(*graph);
+  EXPECT_EQ(ret, SUCCESS);
+  ret = graph_optimizer_ptr->OptimizeGraphPrepare(*graph);
+  EXPECT_EQ(ret, SUCCESS);
+  EXPECT_EQ(graph->GetDirectNodesSize(), 5);
+  ret = graph_optimizer_ptr->OptimizeOriginalGraphJudgeInsert(*graph);
+  EXPECT_EQ(ret, SUCCESS);
+  EXPECT_EQ(graph->GetDirectNodesSize(), 8);
+
+  size_t cast_count = 0;
+  for (const ge::NodePtr &node : graph->GetDirectNode()) {
+    ge::OpDescPtr op_desc = node->GetOpDesc();
+    std::cout << "==== " << op_desc->GetName() << " - " << op_desc->GetType() << std::endl;
+    if (op_desc->GetType() == "QuantBatchMatnulV3") {
+      EXPECT_EQ(op_desc->GetInputDescPtr(0)->GetDataType(), ge::DT_HIFLOAT8);
+      EXPECT_EQ(op_desc->GetInputDescPtr(1)->GetDataType(), ge::DT_HIFLOAT8);
+      EXPECT_EQ(op_desc->GetOutputDescPtr(0)->GetDataType(), ge::DT_HIFLOAT8);
+    }
+    if (op_desc->GetType() == "Cast") {
+      cast_count++;
+    }
+  }
+  EXPECT_EQ(cast_count, 3);
 }
 }

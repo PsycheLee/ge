@@ -23,6 +23,7 @@ enum class InputCommon {
   kScheduleMode,
   kDfxArgs,
   kRtArg,
+  kLocalMemSize,
   kNum
 };
 enum class WithHandle {

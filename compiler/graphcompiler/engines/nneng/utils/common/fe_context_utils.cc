@@ -45,9 +45,6 @@ static const std::unordered_map<std::string, PrecisionMode> kPrecisionModeMap = 
 const std::unordered_set<std::string> kIntrinsicvconvSet = {
     "f322bf16r", "f322bf16f", "f322bf16c", "f322bf16a", "f322bf16z"
 };
-const std::unordered_set<std::string> kHif8PrecisionModeSet = {
-    kCubeHif8, kMixedHif8
-};
 const std::map<string, bool> kSwitchMap {{"1", true}, {"0", false}};
 const int32_t kBase = 10;
 const std::string INTRINSIC_VCONV = "Intrinsic_vconv";
@@ -97,7 +94,7 @@ void FEContextUtils::SetDefaultPrecisionMode(fe::PrecisionMode &precision_mode) 
 
 Status FEContextUtils::GetPrecisionMode(std::string &precision_mode) {
   precision_mode = GetPrecisionMode();
-  if (precision_mode.empty() || kHif8PrecisionModeSet.count(precision_mode) > 0) {
+  if (precision_mode.empty()) {
     SetDefaultPrecisionMode(precision_mode);
     return SUCCESS;
   }
@@ -144,7 +141,7 @@ Status FEContextUtils::GetPrecisionMode(std::string &precision_mode) {
 
 Status FEContextUtils::GetPrecisionMode(fe::PrecisionMode &precision_mode) {
   std::string precision_mode_str = GetPrecisionMode();
-  if (precision_mode_str.empty() || kHif8PrecisionModeSet.count(precision_mode_str) > 0) {
+  if (precision_mode_str.empty()) {
     SetDefaultPrecisionMode(precision_mode);
     return SUCCESS;
   }

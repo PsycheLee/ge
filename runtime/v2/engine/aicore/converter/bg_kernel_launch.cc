@@ -30,6 +30,7 @@ std::vector<ValueHolderPtr> BuildLaunchCommonHead(const CommonLaunchArg &launch_
   inputs.emplace_back(launch_arg.schedule_mode);
   inputs.emplace_back(launch_arg.dfx_holder);
   inputs.emplace_back(launch_arg.rt_arg);
+  inputs.emplace_back(launch_arg.local_mem_size);
   return inputs;
 }
 enum class CoreNumType {

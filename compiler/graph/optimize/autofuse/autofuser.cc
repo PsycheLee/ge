@@ -24,6 +24,7 @@
  namespace ge {
  namespace {
  const std::unordered_set<std::string> kAutofuseNodeSet = {"AscBackend", "FusedAscBackend"};
+ constexpr int64_t iFeImplyType = 6;
  // 标记ascbc node的引擎为AiCoreEngine
  Status MarkEngineAttrForAutofuseNode(const ComputeGraphPtr &graph) {
    for (const auto &node : graph->GetDirectNode()) {
@@ -33,6 +34,7 @@
        op_desc->SetOpEngineName(kEngineNameAiCore);
        op_desc->SetOpKernelLibName(kEngineNameAiCore);
        // AscBacendOp复用Tbe流程，设置ImplyType为TVM
+       AttrUtils::SetInt(op_desc, "_fe_imply_type", iFeImplyType);
        AttrUtils::SetInt(op_desc, ATTR_NAME_IMPLY_TYPE, static_cast<int32_t>(domi::ImplyType::TVM));
      }
    }

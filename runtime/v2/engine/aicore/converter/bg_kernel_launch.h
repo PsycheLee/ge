@@ -18,6 +18,7 @@ struct CommonLaunchArg {
   ValueHolderPtr bin_addr;
   ValueHolderPtr block_dim;
   ValueHolderPtr schedule_mode;
+  ValueHolderPtr local_mem_size;
   ValueHolderPtr workspace_addrs;
   ValueHolderPtr shapebuffer_addr;
   ValueHolderPtr qos;
