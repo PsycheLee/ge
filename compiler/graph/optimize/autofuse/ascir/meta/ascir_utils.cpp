@@ -31,7 +31,8 @@ static std::string DtypeToStr(ge::DataType dtype) {
   return TypeName[dtype];
 };
 
-void GetDumpGraphPrefix(std::stringstream &stream_file_name) {
+std::stringstream GetDumpGraphPrefixAndCreateDir() {
+  std::stringstream stream_file_name;
   char dump_graph_path[MMPA_MAX_PATH] = {'\0'};
   auto res = mmGetEnv("DUMP_GRAPH_PATH", &(dump_graph_path[0U]), static_cast<uint32_t>(MMPA_MAX_PATH));
   if (res == EN_OK) {
@@ -48,6 +49,14 @@ void GetDumpGraphPrefix(std::stringstream &stream_file_name) {
   }
   stream_file_name << "ascgen_dump_pid_";
   stream_file_name << mmGetPid() << "/";
+  if (mmAccess2(stream_file_name.str().c_str(), M_F_OK) != EN_OK) {
+    if (ge::CreateDir(stream_file_name.str()) != 0) {
+      GELOGW("[DumpGraph][CreateDir] Create dump graph dir failed, path:%s", stream_file_name.str().c_str());
+      stream_file_name.str("");
+      stream_file_name << "./";
+    }
+  }
+  return stream_file_name;
 }
 
 static std::string ComputeTypeToStr(ge::ComputeType compute_type) {
@@ -418,15 +427,9 @@ void DumpGraph(const ascir::Graph &graph, const std::string &suffix, const uint3
   }
 
   static uint64_t total_id{0UL};
+  static std::stringstream prefix = GetDumpGraphPrefixAndCreateDir();
   std::stringstream ss;
-  GetDumpGraphPrefix(ss);
-  if (mmAccess2(ss.str().c_str(), M_F_OK) != EN_OK) {
-    if (ge::CreateDir(ss.str()) != 0) {
-      GELOGW("[DumpGraph][CreateDir] Create dump graph dir failed, path:%s", ss.str().c_str());
-      ss.str("");
-      ss << "./";
-    }
-  }
+  ss << prefix.str();
   const auto compute_graph = ge::AscGraphUtils::GetComputeGraph(graph);
   ge::GraphUtils::DumpGrphToOnnx(*compute_graph, ss.str(), suffix);
   auto dump_asc_graph = DebugStr(graph, verbose);
@@ -452,15 +455,9 @@ void DumpPyCode(const ge::AscGraph &graph) {
   if (IsNoNeedDump()) {
     return;
   }
+  static std::stringstream prefix = GetDumpGraphPrefixAndCreateDir();
   std::stringstream ss;
-  GetDumpGraphPrefix(ss);
-  if (mmAccess2(ss.str().c_str(), M_F_OK) != EN_OK) {
-    if (ge::CreateDir(ss.str()) != 0) {
-      GELOGW("[DumpGraph][CreateDir] Create dump graph dir failed, path:%s", ss.str().c_str());
-      ss.str("");
-      ss << "./";
-    }
-  }
+  ss << prefix.str();
   ss << graph.GetName() << "_graph_builder.py";
   ge::ascir::PythonCodeDumper dumper;
   (void)dumper.Dump(graph, ss.str());
