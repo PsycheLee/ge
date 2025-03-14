@@ -71,13 +71,13 @@ Status TransNodeReformatGenerator::AddOpAndNode(ge::ComputeGraph &fused_graph, c
       ge::GetFormatFromSub(trans_info_ptr_->src_out_primary_format, trans_info_ptr_->src_out_sub_format));
   if (op_desc_ptr->AddInputDesc(ge::GeTensorDesc(trans_info_ptr_->src_out_shape, input_format,
                                                  trans_info_ptr_->src_out_data_type)) != SUCCESS) {
-    FE_LOGD("CreateReformatOp: op [REFORMAT]: add input desc fail.");
+    FE_LOGD("CreateReformatOp: op [REFORMAT]: add input desc unsuccess.");
     return FAILED;
   }
 
   auto output_format = static_cast<ge::Format>(ge::GetFormatFromSub(primary_format, sub_format));
   if (op_desc_ptr->AddOutputDesc(ge::GeTensorDesc(shape, output_format, dtype)) != SUCCESS) {
-    FE_LOGD("CreateReformatOp: op [REFORMAT]: add output desc fail.");
+    FE_LOGD("CreateReformatOp: op [REFORMAT]: add output desc unsuccess.");
     return FAILED;
   }
 

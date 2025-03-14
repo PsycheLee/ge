@@ -29,7 +29,7 @@ Status PluginManager::OpenPlugin(const string& path) {
 
   std::string real_path = RealPath(path);
   if (real_path.empty()) {
-    FFTS_LOGW("The file path [%s] is not valid", path.c_str());
+    FFTS_LOGW("The file path [%s] is not valid.", path.c_str());
     return FAILED;
   }
 

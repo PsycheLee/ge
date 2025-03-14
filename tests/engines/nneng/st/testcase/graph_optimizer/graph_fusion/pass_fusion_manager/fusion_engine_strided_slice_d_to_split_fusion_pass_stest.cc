@@ -755,4 +755,43 @@ TEST_F(STEST_fusion_engine_strided_slice_d_to_split_pass, succ_08)
     index++;
   }
 }
+
+TEST_F(STEST_fusion_engine_strided_slice_d_to_split_pass, fail_01)
+{
+  ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test");
+  OpDescPtr stridedsliced = std::make_shared<OpDesc>("stridedsliced", STRIDEDSLICED);
+  OpDescPtr concat = std::make_shared<OpDesc>("concat", CONCATV2D);
+  std::vector<int64_t> dims = {2, 4, 9, 16};
+  Format format = FORMAT_NCHW;
+  GeShape shape(dims);
+  GeTensorDesc tensor_desc1(shape, format, ge::DT_FLOAT);
+  tensor_desc1.SetOriginFormat(format);
+  tensor_desc1.SetOriginDataType(ge::DT_FLOAT);
+  tensor_desc1.SetOriginShape(shape);
+
+  std::vector<int64_t> out_dims = {1, 4, 9, 16};
+  GeShape out_shape(out_dims);
+  GeTensorDesc tensor_desc2(out_shape, format, ge::DT_FLOAT);
+  tensor_desc2.SetOriginFormat(format);
+  tensor_desc2.SetOriginDataType(ge::DT_FLOAT);
+  tensor_desc2.SetOriginShape(out_shape);
+
+  stridedsliced->AddInputDesc(tensor_desc1);
+  stridedsliced->AddOutputDesc(tensor_desc2);
+
+  concat->AddInputDesc(tensor_desc1);
+  concat->AddInputDesc(tensor_desc1);
+  concat->AddOutputDesc(tensor_desc2);
+
+  // create nodes
+  NodePtr concat_node = graph->AddNode(concat);
+  NodePtr strided_slice_d_node = graph->AddNode(stridedsliced);
+  ge::GraphUtils::AddEdge(concat_node->GetOutDataAnchor(0), strided_slice_d_node->GetInDataAnchor(0));
+
+  StridedSliceDToSplitFusionPass pass;
+  SplitInfo split_info;
+  bool ret = pass.CheckCommonCondition(strided_slice_d_node, stridedsliced, split_info);
+  EXPECT_EQ(ret, false);
+
+}
 }

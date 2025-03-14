@@ -67,7 +67,7 @@ bool CheckInputSubString(const std::string& op_desc_input_name, const std::strin
         /* In other cases, we consider this input name of op_desc is illegal.
          * Digits should only appears at the end of name
          * as index. */
-        FE_LOGW("Illegal input name [%s] in Opdesc during comparison with inputname [%s].", op_desc_input_name.c_str(),
+        FE_LOGW("Illegal input name [%s] in opdesc during comparison with inputname [%s].", op_desc_input_name.c_str(),
                 info_input_name.c_str());
         return false;
       }
@@ -154,7 +154,8 @@ Status GetInputIndexNameMap(const ge::OpDesc &op_desc, const OpKernelInfo &op_ke
       CheckSpecialCases(input_info, input_map, i, op_desc.GetAllInputsSize(), has_found);
     }
     if (!has_found) {
-      FE_LOGI("Input name[%s] index %zu is not found in kernel of [%s]. Size in Opdesc is [%zu] and in kernel is [%zu]",
+      FE_LOGI("Input name[%s] index %zu is not found in kernel of [%s]. "
+              "Size in Opdesc is [%zu] and in kernel is [%zu].",
               op_desc_input_name.c_str(), i, op_kernel_info.GetOpType().c_str(), op_desc.GetAllInputsSize(),
               input_info.size());
       return fe::FAILED;
@@ -205,7 +206,8 @@ Status GetOutputIndexNameMap(const ge::OpDesc &op_desc, const OpKernelInfo &op_k
       CheckSpecialCases(output_info, output_map, i, op_desc.GetAllOutputsDescSize(), has_found);
     }
     if (!has_found) {
-      FE_LOGI("Output name[%s] index %zu is not found in kernel of [%s]. Size in Opdesc is [%u] and in kernel is [%zu]",
+      FE_LOGI("Output name[%s] index %zu is not found in kernel of [%s]. "
+              "Size in Opdesc is [%u] and in kernel is [%zu].",
               op_desc_output_name.c_str(), i, op_kernel_info.GetOpType().c_str(), op_desc.GetAllOutputsDescSize(),
               output_info.size());
       return fe::FAILED;
@@ -304,7 +306,7 @@ void GetReshapeAxisValueByName(const ge::Format &origin_format, const ge::GeShap
                                                                        axic_name,
                                                                        shape,
                                                                        origin_format);
-  FE_LOGD("GetReshapeAxisValueByName get_cdim = %ld", c_dim);
+  FE_LOGD("GetReshapeAxisValueByName get_cdim = %ld.", c_dim);
   (void)ge::AttrUtils::SetInt(tensor_desc, fe::ATTR_NAME_RESHAPE_CXVALUE, c_dim);
 }
 
@@ -452,7 +454,7 @@ bool IsTbeOp(ge::NodePtr node) {
   (void)ge::AttrUtils::GetInt(node->GetOpDesc(), ge::ATTR_NAME_IMPLY_TYPE, type);
   const bool res = (type == static_cast<int64_t>(domi::ImplyType::TVM));
   if (!res) {
-    FE_LOGD("op [%s] is not tbe op", node->GetName().c_str());
+    FE_LOGD("Op [%s] is not tbe op.", node->GetName().c_str());
     return false;
   }
   return true;
@@ -471,7 +473,7 @@ bool GetOpAttrType(const ge::NodePtr &node, string &op_type, const bool use_op_t
     return true;
   }
   if (!ge::AttrUtils::GetStr(node->GetOpDesc(), kOpPattern, op_type)) {
-    FE_LOGD("Node[%s] failed to get pattern.", name.c_str());
+    FE_LOGD("Node[%s] get pattern unsuccess.", name.c_str());
     return false;
   }
 
@@ -592,7 +594,7 @@ void LogFormatMap(const map<string, vector<ge::Format>>& format_map) {
   for (iter = format_map.begin(); iter != format_map.end(); ++iter) {
     const vector<ge::Format> &format_vec = iter->second;
     const string &str = GetStrByFormatVec(format_vec);
-    FE_LOGD("name=[%s], formats=[%s]", iter->first.c_str(), str.c_str());
+    FE_LOGD("name=[%s], formats=[%s].", iter->first.c_str(), str.c_str());
   }
 }
 
@@ -601,7 +603,7 @@ void LogDataTypeMap(const map<string, vector<ge::DataType>>& data_type_map) {
   for (iter = data_type_map.begin(); iter != data_type_map.end(); ++iter) {
     const vector<ge::DataType> &data_type_vec = iter->second;
     const string &str = GetStrByDataTypeVec(data_type_vec);
-    FE_LOGD("Data type of [%s] is [%s]", iter->first.c_str(), str.c_str());
+    FE_LOGD("Data type of [%s] is [%s].", iter->first.c_str(), str.c_str());
   }
 }
 
@@ -610,7 +612,7 @@ void LogSubformatMap(const map<string, vector<uint32_t>>& subformat_map) {
   for (iter = subformat_map.begin(); iter != subformat_map.end(); ++iter) {
     const vector<uint32_t> &subformat_vec = iter->second;
     const string &str = GetStrBySubFormatVec(subformat_vec);
-    FE_LOGD("name=[%s], subformats=[%s]", iter->first.c_str(), str.c_str());
+    FE_LOGD("name=[%s], subformats=[%s].", iter->first.c_str(), str.c_str());
   }
 }
 
@@ -949,7 +951,7 @@ bool IsNeedReshape(const ge::OpDescPtr& op_desc_ptr) {
     need_reshape = false;
   }
 
-  FE_LOGD("op[name:%s,type:%s] reshape flag is %d.", op_name.c_str(), op_type.c_str(), need_reshape);
+  FE_LOGD("Op[name:%s,type:%s] reshape flag is %d.", op_name.c_str(), op_type.c_str(), need_reshape);
   return need_reshape;
 }
 
@@ -1602,7 +1604,7 @@ Status TilingForOneNode(const ge::NodePtr &node) {
   }
 
   if (IsStcToDynSoftSyncOp(op_desc)) {
-    FE_LOGD("Node:%s is soft sync node", node->GetName().c_str());
+    FE_LOGD("Node:%s is soft sync node.", node->GetName().c_str());
     if (TilingForSoftSyncOp(node, platform_infos, tiling_info) != SUCCESS) {
       FE_LOGE("Soft sync node[%s] tiling failed.", node->GetName().c_str());
       return FAILED;

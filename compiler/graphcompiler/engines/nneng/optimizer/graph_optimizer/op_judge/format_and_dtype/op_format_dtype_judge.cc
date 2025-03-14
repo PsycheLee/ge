@@ -966,7 +966,7 @@ Status OpFormatDtypeJudge::GetInputDtypeIndex(const ge::NodePtr &node_ptr, const
   const string &op_name = op_desc_ptr->GetName();
   const string &op_type = op_desc_ptr->GetType();
   uint32_t input_size = op_desc_ptr->GetInputsSize();
-  FE_LOGD("Op[name=%s,type=%s]: the input size is %u", op_name.c_str(), op_type.c_str(), input_size);
+  FE_LOGD("Op[name=%s,type=%s]: the input size is %u.", op_name.c_str(), op_type.c_str(), input_size);
 
   // select data type by different precison mode
   Status ret = op_format_dtype_strategy_manager_ptr_->GetAllPossibleDtypeIndexByPrecisionMode(

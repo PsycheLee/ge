@@ -15,7 +15,7 @@ bool NodeOptimizeCheckerBase::IsDimC(const ge::NodePtr &node_ptr, const string &
   // 1. get the dim attribute
   int dim_attr_value = 0;
   if (!ge::AttrUtils::GetInt(op_desc_ptr, dim_attr, dim_attr_value)) {
-    FE_LOGD("Node[%s]: can't get the attribute concat_dim, check failed.", node_name.c_str());
+    FE_LOGD("Node[%s]: can't get the attribute concat_dim, check unsuccess.", node_name.c_str());
     return false;
   }
   ge::OpDesc::Vistor<ge::GeTensorDesc> all_tensor_desc =
@@ -37,7 +37,7 @@ bool NodeOptimizeCheckerBase::IsDimC(const ge::NodePtr &node_ptr, const string &
       dim_attr_value += dim_num;
     }
     if (pos != dim_attr_value) {
-      FE_LOGD("Node[%s]: the dim_c position of the input [%d] is not equal to concat_dim, check failed.",
+      FE_LOGD("Node[%s]: the dim_c position of the input [%d] is not equal to concat_dim, check unsuccess.",
           node_name.c_str(), i);
       return false;
     }

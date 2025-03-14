@@ -71,7 +71,7 @@ void ManualTheadTaskBuilder::GenFftsPlusHcclId(const ge::NodePtr &node, uint32_t
   if (!ctx_id_list.empty()) {
     (void)ge::AttrUtils::SetListInt(op_desc, kCtxIdList, ctx_id_list);
   }
-  FFTS_LOGD("GenFftsPlusHcclId nodetype:%s, name:%s, ctx_id_list:%s", op_desc->GetType().c_str(),
+  FFTS_LOGD("GenFftsPlusHcclId nodetype:%s, name:%s, ctx_id_list:%s.", op_desc->GetType().c_str(),
             op_desc->GetName().c_str(), fe::StringUtils::IntegerVecToString(ctx_id_list).c_str());
   return;
 }
@@ -116,7 +116,7 @@ Status ManualTheadTaskBuilder::GenFftsPlusContextIdWithoutControlType(std::vecto
       continue;
     }
     ge::OpDescPtr op_desc = node->GetOpDesc();
-    FFTS_LOGD("GenFftsPlusContextIdWithoutControlType nodetype:%s, name:%s", op_desc->GetType().c_str(),
+    FFTS_LOGD("GenFftsPlusContextIdWithoutControlType nodetype:%s, name:%s.", op_desc->GetType().c_str(),
               op_desc->GetName().c_str());
     if (IsNoCtx(node)) {
       continue;
@@ -137,7 +137,7 @@ Status ManualTheadTaskBuilder::GenFftsPlusContextIdWithoutControlType(std::vecto
     ge::NodePtr inner_graph_outputs_node = nullptr;
     inner_graph_outputs_node = op_desc->TryGetExtAttr(ATTR_NAME_PARENT_OUTPUTS_INPUT_NODES, inner_graph_outputs_node);
     if (inner_graph_outputs_node != nullptr) {
-      FFTS_LOGD("Node has inner_graph_outputs_node, nodetype:%s, name:%s", op_desc->GetType().c_str(),
+      FFTS_LOGD("Node has inner_graph_outputs_node, nodetype:%s, name:%s.", op_desc->GetType().c_str(),
                 op_desc->GetName().c_str());
       pre_node = false;
     }
@@ -150,7 +150,7 @@ Status ManualTheadTaskBuilder::GenFftsPlusContextIdWithoutControlType(std::vecto
     memset_node = op_desc->TryGetExtAttr(fe::ATTR_NAME_MEMSET_NODE, memset_node);
     if (memset_node != nullptr ||
         (slice_info_ptr != nullptr && !slice_info_ptr->same_atomic_clean_nodes.empty())) {
-      FFTS_LOGD("Inserted by memset, nodetype:%s, name:%s", op_desc->GetType().c_str(),
+      FFTS_LOGD("Inserted by memset, nodetype:%s, name:%s.", op_desc->GetType().c_str(),
                 op_desc->GetName().c_str());
       pre_node = false; // It's input will be inserted by memset
     }
@@ -192,7 +192,7 @@ Status ManualTheadTaskBuilder::GenFftsPlusContextId(ge::ComputeGraph &sgt_graph,
   FFTS_CHECK_NOTNULL(sgt_graph_ptr);
   DoWithControlOpImpl(sgt_graph_ptr, controlnode_graphmap, control_node_stacks);
   if (controlnode_graphmap.empty()) {
-    FFTS_LOGD("controlnode_graphmap is empty");
+    FFTS_LOGD("controlnode_graphmap is empty.");
     if (GenFftsPlusContextIdWithMemSet(pre_sub_graph_nodes, memset_nodes, sgt_graph) != SUCCESS) {
       return FAILED;
     }
@@ -226,7 +226,7 @@ Status ManualTheadTaskBuilder::GenFftsPlusContextId(ge::ComputeGraph &sgt_graph,
       sub_graph_nodes, ready_context_num, total_context_number) != SUCCESS) {
     return FAILED;
   }
-  FFTS_LOGD("after GenFftsPlusContextId ready_context_num:%lu, total_context_number:%lu", ready_context_num,
+  FFTS_LOGD("after GenFftsPlusContextId ready_context_num:%lu, total_context_number:%lu.", ready_context_num,
             total_context_number);
   return SUCCESS;
 }
@@ -258,7 +258,7 @@ void ManualTheadTaskBuilder::GenerateAtomicCtx(std::vector<ge::NodePtr> &memset_
     ffts_plus_ctx_def->set_uniq_ctx_name(memset_node_desc->GetName() + "_" + fe::MEMSET_OP_TYPE + "_" + to_string(i));
 
     domi::FftsPlusAicAivCtxDef *aic_aiv_ctx_def = ffts_plus_ctx_def->mutable_aic_aiv_ctx();
-    FFTS_CHECK(aic_aiv_ctx_def == nullptr, FFTS_LOGW("aic_aiv_ctx_def is nullptr"), return);
+    FFTS_CHECK(aic_aiv_ctx_def == nullptr, FFTS_LOGW("aic_aiv_ctx_def is nullptr."), return);
     std::vector<int64_t> work_spaces = memset_node_desc->GetWorkspace();
     for (auto &work_space : work_spaces) {
       if (work_space != 0) {
@@ -321,7 +321,7 @@ Status ManualTheadTaskBuilder::GenSubGraphTaskDef(std::vector<ge::NodePtr> &mems
 
   GenerateAtomicCtx(memset_nodes, ffts_plus_task_def);
   uint32_t ctx_size = ffts_plus_task_def->ffts_plus_ctx_size();
-  FFTS_LOGD("[GenSubGraphTaskDef] context size:%u, memset_nodes size:%zu.", ctx_size, memset_nodes.size());
+  FFTS_LOGD("[GenSubGraphTaskDef] Context size:%u, memset_nodes size:%zu.", ctx_size, memset_nodes.size());
   for (auto &sub_node : sub_graph_nodes) {
     TaskBuilderType task_builder_type;
     if (GetNodeContextTypeByNode(sub_node, task_builder_type) != SUCCESS) {
@@ -337,7 +337,7 @@ Status ManualTheadTaskBuilder::GenSubGraphTaskDef(std::vector<ge::NodePtr> &mems
     }
   }
   ctx_size = ffts_plus_task_def->ffts_plus_ctx_size();
-  FFTS_LOGD("[GenSubGraphTaskDef] context size:%u, sub_graph_nodes size:%zu", ctx_size, sub_graph_nodes.size());
+  FFTS_LOGD("[GenSubGraphTaskDef] Context size:%u, sub_graph_nodes size:%zu.", ctx_size, sub_graph_nodes.size());
   SameAtomicNodeMap same_memset_nodes_map;
   GenerateSameAtomicNodesMap(sub_graph_nodes, same_memset_nodes_map);
   for (auto &sub_node : sub_graph_nodes) {
@@ -372,7 +372,7 @@ Status ManualTheadTaskBuilder::GenSuccList(const ge::NodePtr &node, domi::FftsPl
   auto op_desc = node->GetOpDesc();
   (void)ge::AttrUtils::GetInt(op_desc, kContextId, ctx_id);
   (void)ge::AttrUtils::GetListInt(op_desc, kSuccList, succ_lists);
-  FFTS_LOGD("GenContextDef nodetype:%s, name:%s, succ_lists:%s", node->GetType().c_str(), node->GetName().c_str(),
+  FFTS_LOGD("GenContextDef nodetype:%s, name:%s, succ_lists:%s.", node->GetType().c_str(), node->GetName().c_str(),
             fe::StringUtils::IntegerVecToString(succ_lists).c_str());
   for (auto succ_id : succ_lists) {
     aic_aiv_task_builder_ptr_->UpdateSuccList(succ_id, ctx_id, ffts_plus_task_def);
@@ -381,10 +381,10 @@ Status ManualTheadTaskBuilder::GenSuccList(const ge::NodePtr &node, domi::FftsPl
 }
 
 ge::NodePtr ManualTheadTaskBuilder::HasControlNode(ge::ComputeGraphPtr &cur_graph) const {
-  FFTS_LOGD("enter HasControlNode graph name = %s", cur_graph->GetName().c_str());
+  FFTS_LOGD("enter HasControlNode graph name = %s.", cur_graph->GetName().c_str());
   for (auto &node : cur_graph->GetDirectNode()) {
     if (CONTROL_OP_V2_TYPE.count(node->GetType()) != 0) {
-      FFTS_LOGD("enter HasControlNode has controlnode %s", node->GetName().c_str());
+      FFTS_LOGD("enter HasControlNode has controlnode %s.", node->GetName().c_str());
       return node;
     }
   }
@@ -532,7 +532,7 @@ Status ManualTheadTaskBuilder::DoWithFftsPlusCtxIdForControlNode(ControlGraphMap
 
 void ManualTheadTaskBuilder::DoWithIfNodeStreamActiveNetOutPut(std::vector<ge::ComputeGraphPtr> &sub_graphs) const {
   for (auto cur_graph : sub_graphs) {
-    FFTS_CHECK(cur_graph == nullptr, FFTS_LOGW("cur_graph is nullptr"), return);
+    FFTS_CHECK(cur_graph == nullptr, FFTS_LOGW("cur_graph is nullptr."), return);
     for (auto node : cur_graph->GetDirectNode()) {
       if (node == nullptr) {
         continue;
@@ -598,7 +598,7 @@ Status ManualTheadTaskBuilder::DoWithFftsPlusContextIdForIfNode(ge::NodePtr &con
   if (SUCCESS != DoWithIfThenLabelSet(control_node, label_node)) {
     return FAILED;
   }
-  FFTS_LOGD("enter DoWithFftsPlusContextIdForIfNode labelgoto");
+  FFTS_LOGD("enter DoWithFftsPlusContextIdForIfNode labelgoto.");
   label_node = FindNodeByType(then_branch, "labelgoto");
   FFTS_CHECK_NOTNULL(label_node);
   if (SUCCESS != DoWithIfThenLabelGoto(control_node, label_node, then_branch, sub_graphs)) {
@@ -613,7 +613,7 @@ Status ManualTheadTaskBuilder::DoWithFftsPlusContextIdForIfNode(ge::NodePtr &con
 void ManualTheadTaskBuilder::DoWithWhileNodeStreamActiveNetOutPut(ge::NodePtr &control_node,
                                                                   std::vector<ge::ComputeGraphPtr> &sub_graphs) const {
   for (auto cur_graph : sub_graphs) {
-    FFTS_CHECK(cur_graph == nullptr, FFTS_LOGW("cur_graph is nullptr"), return);
+    FFTS_CHECK(cur_graph == nullptr, FFTS_LOGW("cur_graph is nullptr."), return);
     for (auto node : cur_graph->GetDirectNode()) {
       if (node == nullptr) {
         continue;
@@ -702,7 +702,7 @@ Status ManualTheadTaskBuilder::DoWithFftsPlusContextIdForWhileNode(ge::NodePtr &
 
 void ManualTheadTaskBuilder::DoWithCaseNodeStreamActiveNetOutPut(std::vector<ge::ComputeGraphPtr> &sub_graphs) const {
   for (auto cur_graph : sub_graphs) {
-    FFTS_CHECK(cur_graph == nullptr, FFTS_LOGW("cur_graph is nullptr"), return);
+    FFTS_CHECK(cur_graph == nullptr, FFTS_LOGW("cur_graph is nullptr."), return);
     for (auto node : cur_graph->GetDirectNode()) {
       if (!node) {
         continue;
@@ -789,36 +789,36 @@ Status ManualTheadTaskBuilder::DoWithFftsPlusContextIdForCaseNode(ge::NodePtr &c
 
 Status ManualTheadTaskBuilder::DoWithIfElseLabeSetEnter(ge::NodePtr &control_node,
                                                         ge::NodePtr &node) const {
-  FFTS_LOGD("enter DoWithIfElseLabeSetEnter node:%s", node->GetName().c_str());
+  FFTS_LOGD("enter DoWithIfElseLabeSetEnter node:%s.", node->GetName().c_str());
   if (SUCCESS != RepalceDataWithReal(control_node, node)) {
-    FFTS_LOGD("RepalceDataWithReal failed");
+    FFTS_LOGD("RepalceDataWithReal unsuccess");
     return FAILED;
   }
   return SUCCESS;
 }
 
 Status ManualTheadTaskBuilder::DoWithIfElseLabeSetLeave(ge::NodePtr &control_node, ge::NodePtr &node) const {
-  FFTS_LOGD("enter DoWithIfElseLabeSetLeave node:%s", node->GetName().c_str());
+  FFTS_LOGD("enter DoWithIfElseLabeSetLeave node:%s.", node->GetName().c_str());
   if (SUCCESS != RepalceDataWithReal(control_node, node)) {
-    FFTS_LOGD("RepalceDataWithReal failed");
+    FFTS_LOGD("RepalceDataWithReal unsuccess");
     return FAILED;
   }
   return DoWithLabeSetLeave(control_node, node);
 }
 
 Status ManualTheadTaskBuilder::DoWithIfThenLabeSwitch(ge::NodePtr &control_node, ge::NodePtr &node) const {
-  FFTS_LOGD("enter DoWithIfThenLabeSwitch node:%s", node->GetName().c_str());
+  FFTS_LOGD("enter DoWithIfThenLabeSwitch node:%s.", node->GetName().c_str());
   if (SUCCESS != RepalceDataWithReal(control_node, node)) {
-    FFTS_LOGD("RepalceDataWithReal failed");
+    FFTS_LOGD("RepalceDataWithReal unsuccess");
     return FAILED;
   }
   return SUCCESS;
 }
 
 Status ManualTheadTaskBuilder::DoWithIfThenLabelSet(ge::NodePtr &control_node, ge::NodePtr &node) const {
-  FFTS_LOGD("enter DoWithIfThenLabelSet node:%s", node->GetName().c_str());
+  FFTS_LOGD("enter DoWithIfThenLabelSet node:%s.", node->GetName().c_str());
   if (SUCCESS != RepalceDataWithReal(control_node, node)) {
-    FFTS_LOGD("RepalceDataWithReal failed");
+    FFTS_LOGD("RepalceDataWithReal unsuccess");
     return FAILED;
   }
   return SUCCESS;
@@ -829,9 +829,9 @@ Status ManualTheadTaskBuilder::DoWithIfThenLabelGoto(ge::NodePtr &control_node,
                                                      ge::NodePtr &node,
                                                      ge::ComputeGraphPtr cur_graph,
                                                      std::vector<ge::ComputeGraphPtr> &sub_graphs) const {
-  FFTS_LOGD("enter DoWithIfThenLabelGoto node:%s", node->GetName().c_str());
+  FFTS_LOGD("enter DoWithIfThenLabelGoto node:%s.", node->GetName().c_str());
   if (SUCCESS != RepalceDataWithReal(control_node, node)) {
-    FFTS_LOGD("RepalceDataWithReal failed");
+    FFTS_LOGD("RepalceDataWithReal unsuccess");
     return FAILED;
   }
   return SetLabelGoto(cur_graph, node, sub_graphs);
@@ -842,15 +842,15 @@ Status ManualTheadTaskBuilder::DoWithIfNetOutput(ge::NodePtr &node) const {
 }
 
 Status ManualTheadTaskBuilder::DoWithIfSwitchActive(ge::NodePtr &node) const {
-  FFTS_LOGD("DoWithIfSwitchActive node:%s", node->GetName().c_str());
+  FFTS_LOGD("DoWithIfSwitchActive node:%s.", node->GetName().c_str());
   DeleteNode(node);
   return SUCCESS;
 }
 
 Status ManualTheadTaskBuilder::DoWithIfOther(ge::NodePtr &control_node, ge::NodePtr &node) const {
-  FFTS_LOGD("enter DoWithIfOther node:%s", node->GetName().c_str());
+  FFTS_LOGD("enter DoWithIfOther node:%s.", node->GetName().c_str());
   if (SUCCESS != RepalceDataWithReal(control_node, node)) {
-    FFTS_LOGD("RepalceDataWithReal failed");
+    FFTS_LOGD("RepalceDataWithReal unsuccess");
     return FAILED;
   }
   return SUCCESS;
@@ -858,9 +858,9 @@ Status ManualTheadTaskBuilder::DoWithIfOther(ge::NodePtr &control_node, ge::Node
 
 
 Status ManualTheadTaskBuilder::DoWithWhileBodyLabeSetEnter(ge::NodePtr &control_node, ge::NodePtr &node) const {
-  FFTS_LOGD("enter DoWithWhileBodyLabeSetEnter node:%s", node->GetName().c_str());
+  FFTS_LOGD("enter DoWithWhileBodyLabeSetEnter node:%s.", node->GetName().c_str());
   if (SUCCESS != RepalceDataWithReal(control_node, node)) {
-    FFTS_LOGD("RepalceDataWithReal failed");
+    FFTS_LOGD("RepalceDataWithReal unsuccess");
     return FAILED;
   }
   return SUCCESS;
@@ -870,27 +870,27 @@ Status ManualTheadTaskBuilder::DoWithWhileBodyLabelGoto(ge::NodePtr &control_nod
                                                         ge::NodePtr &node,
                                                         ge::ComputeGraphPtr cur_graph,
                                                         std::vector<ge::ComputeGraphPtr> &sub_graphs) const {
-  FFTS_LOGD("enter DoWithWhileBodyLabelGoto node:%s", node->GetName().c_str());
+  FFTS_LOGD("enter DoWithWhileBodyLabelGoto node:%s.", node->GetName().c_str());
   if (SUCCESS != RepalceDataWithReal(control_node, node)) {
-    FFTS_LOGD("RepalceDataWithReal failed");
+    FFTS_LOGD("RepalceDataWithReal unsuccess");
     return FAILED;
   }
   return SetLabelGoto(cur_graph, node, sub_graphs);
 }
 
 Status ManualTheadTaskBuilder::DoWithWhileBodyLabeSetLeave(ge::NodePtr &control_node, ge::NodePtr &node) const {
-  FFTS_LOGD("enter DoWithWhileBodyLabeSetLeave node:%s", node->GetName().c_str());
+  FFTS_LOGD("enter DoWithWhileBodyLabeSetLeave node:%s.", node->GetName().c_str());
   if (SUCCESS != RepalceDataWithReal(control_node, node)) {
-    FFTS_LOGD("RepalceDataWithReal failed");
+    FFTS_LOGD("RepalceDataWithReal unsuccess");
     return FAILED;
   }
   return DoWithLabeSetLeave(control_node, node);
 }
 
 Status ManualTheadTaskBuilder::DoWithWhileCondLabelSet(ge::NodePtr &control_node, ge::NodePtr &node) const {
-  FFTS_LOGD("enter DoWithWhileCondLabelSet node:%s", node->GetName().c_str());
+  FFTS_LOGD("enter DoWithWhileCondLabelSet node:%s.", node->GetName().c_str());
   if (SUCCESS != RepalceDataWithReal(control_node, node)) {
-    FFTS_LOGD("RepalceDataWithReal failed");
+    FFTS_LOGD("RepalceDataWithReal unsuccess");
     return FAILED;
   }
   (void)ge::AttrUtils::SetBool(node->GetOpDesc(), "_label_while_cond_labelsetenter", true);
@@ -901,9 +901,9 @@ Status ManualTheadTaskBuilder::DoWithWhileCondLabeSwitch(ge::NodePtr &control_no
                                                          ge::NodePtr &node,
                                                          ge::ComputeGraphPtr cur_graph,
                                                          std::vector<ge::ComputeGraphPtr> &sub_graphs) const {
-  FFTS_LOGD("enter DoWithWhileCondLabeSwitch node:%s", node->GetName().c_str());
+  FFTS_LOGD("enter DoWithWhileCondLabeSwitch node:%s.", node->GetName().c_str());
   if (SUCCESS != RepalceDataWithReal(control_node, node)) {
-    FFTS_LOGD("RepalceDataWithReal failed");
+    FFTS_LOGD("RepalceDataWithReal unsuccess");
     return FAILED;
   }
   Status status = SUCCESS;
@@ -925,24 +925,24 @@ Status ManualTheadTaskBuilder::DoWithWhileSwitchActive(ge::NodePtr &control_node
   (void)control_node;
   (void)cur_graph;
   (void)sub_graphs;
-  FFTS_LOGD("enter DoWithWhileSwitchActive node:%s", node->GetName().c_str());
+  FFTS_LOGD("enter DoWithWhileSwitchActive node:%s.", node->GetName().c_str());
   DeleteNode(node);
   return SUCCESS;
 }
 
 Status ManualTheadTaskBuilder::DoWithWhileOther(ge::NodePtr &control_node, ge::NodePtr &node) const {
-  FFTS_LOGD("enter DoWithWhileOther node:%s", node->GetName().c_str());
+  FFTS_LOGD("enter DoWithWhileOther node:%s.", node->GetName().c_str());
   if (SUCCESS != RepalceDataWithReal(control_node, node)) {
-    FFTS_LOGD("RepalceDataWithReal failed");
+    FFTS_LOGD("RepalceDataWithReal unsuccess");
     return FAILED;
   }
   return SUCCESS;
 }
 
 Status ManualTheadTaskBuilder::DoWithCaseLabeSetEnter(ge::NodePtr &control_node, ge::NodePtr &node) const {
-  FFTS_LOGD("enter DoWithCaseLabeSetEnter node:%s", node->GetName().c_str());
+  FFTS_LOGD("enter DoWithCaseLabeSetEnter node:%s.", node->GetName().c_str());
   if (SUCCESS != RepalceDataWithReal(control_node, node)) {
-    FFTS_LOGD("RepalceDataWithReal failed");
+    FFTS_LOGD("RepalceDataWithReal unsuccess");
     return FAILED;
   }
   return SUCCESS;
@@ -952,9 +952,9 @@ Status ManualTheadTaskBuilder::DoWithCaseLabelGoto(ge::NodePtr &control_node,
                                                    ge::NodePtr &node,
                                                    ge::ComputeGraphPtr cur_graph,
                                                    std::vector<ge::ComputeGraphPtr> &sub_graphs) const {
-  FFTS_LOGD("enter DoWithCaseLabelGoto node:%s", node->GetName().c_str());
+  FFTS_LOGD("enter DoWithCaseLabelGoto node:%s.", node->GetName().c_str());
   if (SUCCESS != RepalceDataWithReal(control_node, node)) {
-    FFTS_LOGD("RepalceDataWithReal failed");
+    FFTS_LOGD("RepalceDataWithReal unsuccess");
     return FAILED;
   }
   Status status = SUCCESS;
@@ -963,9 +963,9 @@ Status ManualTheadTaskBuilder::DoWithCaseLabelGoto(ge::NodePtr &control_node,
 }
 
 Status ManualTheadTaskBuilder::DoWithCaseLabeSetLeave(ge::NodePtr &control_node, ge::NodePtr &node) const {
-  FFTS_LOGD("enter DoWithCaseLabeSetLeave node:%s", node->GetName().c_str());
+  FFTS_LOGD("enter DoWithCaseLabeSetLeave node:%s.", node->GetName().c_str());
   if (SUCCESS != RepalceDataWithReal(control_node, node)) {
-    FFTS_LOGD("RepalceDataWithReal failed");
+    FFTS_LOGD("RepalceDataWithReal unsuccess");
     return FAILED;
   }
   return DoWithLabeSetLeave(control_node, node);
@@ -975,9 +975,9 @@ Status ManualTheadTaskBuilder::DoWithCaseLabeSwitch(ge::NodePtr &control_node,
                                                     ge::NodePtr &node,
                                                     ge::ComputeGraphPtr cur_graph,
                                                     std::vector<ge::ComputeGraphPtr> &sub_graphs) const {
-  FFTS_LOGD("enter DoWithCaseLabeSwitch node:%s", node->GetName().c_str());
+  FFTS_LOGD("enter DoWithCaseLabeSwitch node:%s.", node->GetName().c_str());
   if (SUCCESS != RepalceDataWithReal(control_node, node)) {
-    FFTS_LOGD("RepalceDataWithReal failed");
+    FFTS_LOGD("RepalceDataWithReal unsuccess");
     return FAILED;
   }
   Status status = SUCCESS;
@@ -993,15 +993,15 @@ Status ManualTheadTaskBuilder::DoWithCaseNetOutput(ge::NodePtr &node) const {
 }
 
 Status ManualTheadTaskBuilder::DoWithCaseSwitchActive(ge::NodePtr &node) const {
-  FFTS_LOGD("enter DoWithCaseSwitchActive node:%s", node->GetName().c_str());
+  FFTS_LOGD("enter DoWithCaseSwitchActive node:%s.", node->GetName().c_str());
   DeleteNode(node);
   return SUCCESS;
 }
 
 Status ManualTheadTaskBuilder::DoWithCaseOther(ge::NodePtr &control_node, ge::NodePtr &node) const {
-  FFTS_LOGD("enter DoWithCaseOther node:%s", node->GetName().c_str());
+  FFTS_LOGD("enter DoWithCaseOther node:%s.", node->GetName().c_str());
   if (SUCCESS != RepalceDataWithReal(control_node, node)) {
-    FFTS_LOGD("RepalceDataWithReal failed");
+    FFTS_LOGD("RepalceDataWithReal unsuccess");
     return FAILED;
   }
   return SUCCESS;
@@ -1021,7 +1021,7 @@ ge::NodePtr ManualTheadTaskBuilder::FindNodeByType(ge::ComputeGraphPtr cur_graph
 }
 
 ge::NodePtr ManualTheadTaskBuilder::FindLabelSetEenter(ge::ComputeGraphPtr cur_graph) const {
-  FFTS_LOGD("FindLabelSetEenter graph:%s", cur_graph->GetName().c_str());
+  FFTS_LOGD("FindLabelSetEenter graph:%s.", cur_graph->GetName().c_str());
   for (auto node : cur_graph->GetDirectNode()) {
     if (!node) {
       continue;
@@ -1041,7 +1041,7 @@ ge::NodePtr ManualTheadTaskBuilder::FindLabelSetEenter(ge::ComputeGraphPtr cur_g
 }
 
 ge::NodePtr ManualTheadTaskBuilder::FindLabelSetLeave(ge::ComputeGraphPtr cur_graph) const {
-  FFTS_LOGD("FindLabelSetLeave graph:%s", cur_graph->GetName().c_str());
+  FFTS_LOGD("FindLabelSetLeave graph:%s.", cur_graph->GetName().c_str());
   for (auto node : cur_graph->GetDirectNode()) {
     if (!node) {
       continue;
@@ -1057,7 +1057,7 @@ ge::NodePtr ManualTheadTaskBuilder::FindLabelSetLeave(ge::ComputeGraphPtr cur_gr
 }
 
 ge::NodePtr ManualTheadTaskBuilder::FindLabelSwitch(ge::ComputeGraphPtr cur_graph) const {
-  FFTS_LOGD("FindLabelSwitch graph:%s", cur_graph->GetName().c_str());
+  FFTS_LOGD("FindLabelSwitch graph:%s.", cur_graph->GetName().c_str());
   for (auto node : cur_graph->GetDirectNode()) {
     if (!node) {
       continue;
@@ -1070,14 +1070,14 @@ ge::NodePtr ManualTheadTaskBuilder::FindLabelSwitch(ge::ComputeGraphPtr cur_grap
 }
 
 ge::NodePtr ManualTheadTaskBuilder::FindLabelGoto(ge::ComputeGraphPtr cur_graph) const {
-  FFTS_LOGD("FindLabelGoto graphname:%s", cur_graph->GetName().c_str());
+  FFTS_LOGD("FindLabelGoto graphname:%s.", cur_graph->GetName().c_str());
   for (auto node : cur_graph->GetDirectNode()) {
     if (!node) {
       continue;
     }
     PrintNode(node);
     if (node->GetType() == "LabelGoto" || node->GetType() == "LabelGotoEx") {
-       FFTS_LOGD("enter FindLabelGoto find");
+       FFTS_LOGD("enter FindLabelGoto find.");
       PrintNode(node);
       return node;
     }
@@ -1087,14 +1087,14 @@ ge::NodePtr ManualTheadTaskBuilder::FindLabelGoto(ge::ComputeGraphPtr cur_graph)
 
 Status ManualTheadTaskBuilder::SetIfWhileLastLabelNext(ge::NodePtr &control_node, ge::NodePtr &node) const {
   FFTS_CHECK_NOTNULL(node);
-  FFTS_LOGD("enter SetIfWhileLastLabelNext node:%s", node->GetName().c_str());
+  FFTS_LOGD("enter SetIfWhileLastLabelNext node:%s.", node->GetName().c_str());
   auto node_type = node->GetType();
   std::vector<ge::NodePtr> parent_outputs_nodes;
   auto outputs_node = control_node->GetOutNodes();
   for (auto parent_outnode : outputs_node) {
     FFTS_CHECK_NOTNULL(parent_outnode);
     if (!parent_outnode->GetOpDesc()->SetExtAttr(ATTR_NAME_PARENT_OUTPUTS_INPUT_NODES, node)) {
-      FFTS_LOGD("failed to set label x control-node parent graph outgraphout nodes to prenode.");
+      FFTS_LOGD("Set label x control-node parent graph outgraphout nodes to prenode unsuccess.");
       PrintNode(parent_outnode);
       return FAILED;
     }
@@ -1108,7 +1108,7 @@ Status ManualTheadTaskBuilder::SetIfWhileLastLabelNext(ge::NodePtr &control_node
     return FAILED;
   }
   if (!node->GetOpDesc()->SetExtAttr(ATTR_NAME_LASTLABELSET_OUT_NODES, shared_idx_nodes_ptr)) {
-    FFTS_LOGD("failed to set control-node parent graph outgraphout nodes to labelx successlist");
+    FFTS_LOGD("Set control-node parent graph outgraphout nodes to labelx successlist unsuccess.");
     PrintNode(node);
     return FAILED;
   }
@@ -1119,19 +1119,19 @@ Status ManualTheadTaskBuilder::SetIfWhileLastLabelNext(ge::NodePtr &control_node
 Status ManualTheadTaskBuilder::SetLabelGoto(ge::ComputeGraphPtr &cur_graph,
                                             ge::NodePtr &node,
                                             std::vector<ge::ComputeGraphPtr> &sub_graphs) const {
-  FFTS_LOGD("enter SetLabelGoto node:%s", node->GetName().c_str());
+  FFTS_LOGD("enter SetLabelGoto node:%s.", node->GetName().c_str());
   PrintNode(node);
   ge::NodePtr dst_label_node = nullptr;
   uint32_t jump_label_idx = 0;
   ge::OpDescPtr op_desc = node->GetOpDesc();
   if (!ge::AttrUtils::GetInt(op_desc, ATTR_NAME_LABEL_SWITCH_INDEX, jump_label_idx)) {
-    FFTS_LOGD("failed to get labelgoto attr _label_switch_index");
+    FFTS_LOGD("Get labelgoto attr _label_switch_index unsuccess.");
     return FAILED;
   }
   FFTS_LOGD("labelgoto has attr _label_switch_index value = %u", jump_label_idx);
   dst_label_node = FindJumpIfWhileLableX(jump_label_idx, node, cur_graph, sub_graphs);
   if (dst_label_node == nullptr) {
-    FFTS_LOGD("failed to get labelgoto dst label set node");
+    FFTS_LOGD("Get labelgoto dst label set node unsuccess.");
     return FAILED;
   }
   PrintNode(dst_label_node);
@@ -1148,7 +1148,7 @@ ge::NodePtr ManualTheadTaskBuilder::FindJumpIfWhileLableX(uint32_t jump_id,
                                                           ge::NodePtr &node,
                                                           ge::ComputeGraphPtr &cur_graph,
                                                           std::vector<ge::ComputeGraphPtr> &sub_graphs) const {
-  FFTS_LOGD("enter FindJumpIfWhileLableX node:%s", node->GetName().c_str());
+  FFTS_LOGD("enter FindJumpIfWhileLableX node:%s.", node->GetName().c_str());
   auto cur_graph_name = cur_graph->GetName();
   for (auto cur_graph_iter : sub_graphs) {
     for (auto labelsetnode : cur_graph_iter->GetDirectNode()) {
@@ -1172,7 +1172,7 @@ ge::NodePtr ManualTheadTaskBuilder::FindJumpIfWhileLableX(uint32_t jump_id,
           labelsetnode->GetInControlNodes().at(0) != nullptr &&
           node->GetName() == labelsetnode->GetInControlNodes().at(0)->GetName()) {
         control_node_flag = true;
-        FFTS_LOGD("labelset has inputnode = %s inputnode == control_node skip set ATTR_NAME_LABELSET_PRE_LABEL",
+        FFTS_LOGD("labelset has inputnode = %s inputnode == control_node skip set ATTR_NAME_LABELSET_PRE_LABEL.",
                   labelsetnode->GetInControlNodes().at(0)->GetName().c_str());
       }
       if (!control_node_flag) {
@@ -1221,18 +1221,18 @@ ge::NodePtr ManualTheadTaskBuilder::FindFinalParentNode(ge::NodePtr &node, uint3
 }
 
 Status ManualTheadTaskBuilder::RepalceDataWithReal(ge::NodePtr &control_node, ge::NodePtr &node) const {
-  FFTS_LOGD("enter RepalceDataWithReal node:%s", node->GetName().c_str());
+  FFTS_LOGD("enter RepalceDataWithReal node:%s.", node->GetName().c_str());
   std::vector<ge::NodePtr> parent_nodes;
   for (auto &data : node->GetInNodes()) {
     if (data == nullptr || data->GetType() != "Data") {
       continue;
     }
-    FFTS_LOGD("RepalceDataWithReal inputdata[%s] datasize = %zu", data->GetNamePtr(), data->GetInNodes().size());
+    FFTS_LOGD("RepalceDataWithReal inputdata[%s] datasize = %zu.", data->GetNamePtr(), data->GetInNodes().size());
     uint32_t parent_index = 0;
     if (!ge::AttrUtils::GetInt(data->GetOpDesc(), "_parent_node_index", parent_index)) {
       continue;
     }
-    FFTS_LOGD("RepalceDataWithReal parent controlnode[%s] parent_index = %u", control_node->GetNamePtr(), parent_index);
+    FFTS_LOGD("RepalceDataWithReal parent controlnode[%s] parent_index = %u.", control_node->GetNamePtr(), parent_index);
     auto parent_node_in_anchor = control_node->GetInDataAnchor(parent_index);
     if (parent_node_in_anchor == nullptr) {
       FFTS_LOGD("RepalceDataWithReal parent_node_in_anchor == null");
@@ -1243,7 +1243,7 @@ Status ManualTheadTaskBuilder::RepalceDataWithReal(ge::NodePtr &control_node, ge
       FFTS_LOGD("RepalceDataWithReal src_out_anchor == null GetOwnerNode = null");
       continue;
     }
-    FFTS_LOGD("RepalceDataWithReal parent controlnode inputnode");
+    FFTS_LOGD("RepalceDataWithReal parent controlnode inputnode.");
     auto src_node = src_out_anchor->GetOwnerNode();
     uint32_t max_depth = 0;
     auto parent_node = FindFinalParentNode(src_node, max_depth);
@@ -1255,7 +1255,7 @@ Status ManualTheadTaskBuilder::RepalceDataWithReal(ge::NodePtr &control_node, ge
   }
   for (auto parent_node : parent_nodes) {
     if (!parent_node->GetOpDesc()->SetExtAttr(ATTR_NAME_PARENT_OUTPUTS_OUTPUT_NODE, node)) {
-      FFTS_LOGD("failed to set preout parent succelist");
+      FFTS_LOGD("Set preout parent succelist unsuccess.");
       return FAILED;
     }
     PrintNodeAttrExtNode(parent_node, ATTR_NAME_PARENT_OUTPUTS_OUTPUT_NODE);
@@ -1277,7 +1277,7 @@ Status ManualTheadTaskBuilder::SetLabelSwitchByIndexAddr(ge::NodePtr &node, cons
   }
   bool ret = node->GetOpDesc()->SetExtAttr(kRuntimeContentx, contextptr);
   if (!ret) {
-    FFTS_LOGD("failed to set _ffts_runtime_context attr.");
+    FFTS_LOGD("Set _ffts_runtime_context attr unsuccess.");
     return FAILED;
   }
   return SUCCESS;
@@ -1287,7 +1287,7 @@ Status ManualTheadTaskBuilder::SetLabelSwitchByIndexJumpNode(ge::NodePtr &contro
                                                              ge::ComputeGraphPtr &cur_graph,
                                                              ge::NodePtr &node,
                                                              std::vector<ge::ComputeGraphPtr> &sub_graphs) const {
-  FFTS_LOGD("enter SetLabelSwitchByIndexJumpNode node:%s", node->GetName().c_str());
+  FFTS_LOGD("enter SetLabelSwitchByIndexJumpNode node:%s.", node->GetName().c_str());
   ge::OpDescPtr op_desc = node->GetOpDesc();
   std::vector<uint32_t> label_idx_list;
   std::vector<ge::NodePtr> v_jump_nodes;
@@ -1305,9 +1305,9 @@ Status ManualTheadTaskBuilder::SetLabelSwitchByIndexJumpNode(ge::NodePtr &contro
     label_idx_list.at(1) = temp;
   }
   for (auto label_idx : label_idx_list) {
-    FFTS_LOGD("LabelSwitchByIndex list idx = %u", label_idx);
+    FFTS_LOGD("LabelSwitchByIndex list idx = %u.", label_idx);
     auto to_add_node = FindJumpIfWhileLableX(label_idx, node, cur_graph, sub_graphs);
-    FFTS_LOGD("get LabelSwitchByIndex dst label set node");
+    FFTS_LOGD("get LabelSwitchByIndex dst label set node.");
     if (to_add_node != nullptr) {
       FFTS_LOGD("get to_add_node");
       PrintNode(to_add_node);
@@ -1328,7 +1328,7 @@ Status ManualTheadTaskBuilder::SetLabelSwitchByIndexJumpNode(ge::NodePtr &contro
     FFTS_LOGD("can't set to jumpnodes to labelswitch.");
     return FAILED;
   }
-  FFTS_LOGD("get all labelset jump nodes");
+  FFTS_LOGD("get all labelset jump nodes.");
   PrintNodeAttrExtNode(node, ATTR_NAME_LABEL_JUMP_NODES);
   return SUCCESS;
 }
@@ -1336,13 +1336,13 @@ Status ManualTheadTaskBuilder::SetLabelSwitchByIndexJumpNode(ge::NodePtr &contro
 Status ManualTheadTaskBuilder::DoWithLabeSetLeave(ge::NodePtr &control_node, ge::NodePtr &node) const {
   Status status;
   (void)ge::AttrUtils::SetBool(node->GetOpDesc(), "_labelsetleave", true);
-  FFTS_LOGD("DoWithLabeSetLeavethis label x is last labelnext");
+  FFTS_LOGD("DoWithLabeSetLeavethis label x is last labelnext.");
   status = SetIfWhileLastLabelNext(control_node, node);
   return status;
 }
 
 Status ManualTheadTaskBuilder::DoWithNetOutPut(ge::NodePtr &node) const {
-  FFTS_LOGD("DoWithNetOutPut node:%s", node->GetName().c_str());
+  FFTS_LOGD("DoWithNetOutPut node:%s.", node->GetName().c_str());
   PrintNodeAttrExtNode(node, ATTR_NAME_PARENT_OUTPUTS_INPUT_NODES);
   ge::NodePtr inner_graph_outputs_node = nullptr;
   inner_graph_outputs_node = node->GetOpDesc()->TryGetExtAttr(ATTR_NAME_PARENT_OUTPUTS_INPUT_NODES,
@@ -1353,7 +1353,7 @@ Status ManualTheadTaskBuilder::DoWithNetOutPut(ge::NodePtr &node) const {
     for (const auto &out_label_node : node->GetOutControlNodes()) {
       FFTS_CHECK_NOTNULL(out_label_node);
       if (!out_label_node->GetOpDesc()->SetExtAttr(ATTR_NAME_PARENT_OUTPUTS_INPUT_NODES, out_label_node)) {
-        FFTS_LOGD("failed to set out label control-node parent graph outgraphout nodes to prenode.");
+        FFTS_LOGD("Set out label control-node parent graph outgraphout nodes to prenode unsuccess.");
         PrintNode(out_label_node);
         return FAILED;
       }
@@ -1367,7 +1367,7 @@ Status ManualTheadTaskBuilder::DoWithNetOutPut(ge::NodePtr &node) const {
     }
     (void)inner_graph_outputs_node->GetOpDesc()->DelAttr(ATTR_NAME_LASTLABELSET_OUT_NODES);
     if (!inner_graph_outputs_node->GetOpDesc()->SetExtAttr(ATTR_NAME_LASTLABELSET_OUT_NODES, shared_idx_nodes_ptr)) {
-      FFTS_LOGD("failed to set control-node parent graph outgraphout nodes to labelx successlist");
+      FFTS_LOGD("Set control-node parent graph outgraphout nodes to labelx successlist unsuccess.");
       PrintNode(node);
       return FAILED;
     }
@@ -1379,7 +1379,7 @@ Status ManualTheadTaskBuilder::DoWithNetOutPut(ge::NodePtr &node) const {
 
 void ManualTheadTaskBuilder::GenContextIdWithLabelSet(ge::NodePtr &node,
                                                       std::vector<ge::NodePtr> &no_pre_sub_graph_nodes) const {
-  FFTS_LOGD("enter GenContextIdWithLabelSet node:%s", node->GetName().c_str());
+  FFTS_LOGD("enter GenContextIdWithLabelSet node:%s.", node->GetName().c_str());
   if (JudgeNodeToNeedDoWith(node)) {
     return;
   }

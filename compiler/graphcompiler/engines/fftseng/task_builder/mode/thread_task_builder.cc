@@ -176,7 +176,7 @@ Status TheadTaskBuilder::GenFftsPlusContextIdWithMemSet(std::vector<ge::NodePtr>
       continue;
     }
     if (memset_node->GetType() == fe::MEMSET_OP_TYPE) {
-      FFTS_LOGD("Get MemSet Node:%s,type:%s from Node:%s", memset_node->GetName().c_str(),
+      FFTS_LOGD("Get MemSet Node:%s,type:%s from Node:%s.", memset_node->GetName().c_str(),
                 memset_node->GetType().c_str(), node->GetName().c_str());
       (void)ge::AttrUtils::SetBool(memset_node->GetOpDesc(), kOnlyAddContext, true);
       // duplicate MemSet node removal

@@ -29,7 +29,7 @@ bool SplitOptimizeChecker::IsDimCAligned(const ge::NodePtr &node_ptr) const {
     Status status = GetDimC(tensor_desc, dim_c);
     if (status != SUCCESS) {
       FE_LOGD(
-          "Node[%s]: get the dim C of the input [%zu] unsuccessfully. Fail to check.",
+          "Node[%s]: get the dim C of the input [%zu] unsuccessfully.",
           node_name.c_str(), i);
       return false;
     }
@@ -42,12 +42,12 @@ bool SplitOptimizeChecker::IsDimCAligned(const ge::NodePtr &node_ptr) const {
       if (in_data_anchor_ptr != nullptr && in_data_anchor_ptr->GetOwnerNode()->GetType() == QUANT) {
         auto quant_node = in_data_anchor_ptr->GetOwnerNode();
         FE_CHECK(quant_node == nullptr || quant_node->GetOpDesc()== nullptr,
-          FE_LOGD("Get quant op desc failed."), return FAILED);
+          FE_LOGD("Get quant op desc unsuccess."), return FAILED);
         quant_data_type = quant_node->GetOpDesc()->GetOutputDesc(0).GetDataType();
       }
     }
     if (!IsDimCOfInputAligned(tensor_desc, dim_c, quant_data_type)) {
-      FE_LOGD("Node[%s]: the dim C of the input [%zu] is not aligned, check failed.", node_name.c_str(), i);
+      FE_LOGD("Node[%s]: the dim C of the input [%zu] is not aligned, check unsuccess.", node_name.c_str(), i);
       return false;
     }
   }

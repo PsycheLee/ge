@@ -88,7 +88,7 @@ bool CalcSliceUtils::Stratege1(const BufferFusionPassBasePtr &buffer_fusion_pass
     FE_LOGD("Succeed to calculate op_slice info by Stratege1.");
     return true;
   } else {
-    FE_LOGD("Failed to calculate op_slice info by Stratege1.");
+    FE_LOGD("Calculate op_slice info by Stratege1 unsuccess.");
     return false;
   }
 }
@@ -103,7 +103,7 @@ bool CalcSliceUtils::Stratege2(std::vector<ge::NodePtr> &sorted_fusion_nodes, Op
     bool condition = (UbPassSliceInfoManager::CheckOpPatternSupport(op_pattern) &&
                       UpdateOpSliceInfoForSpecificOp(fusion_node, op_pattern));
     if (!condition) {
-      FE_LOGD("Not support op_pattern [%s], Stratege2 run failed.", op_pattern.c_str());
+      FE_LOGD("Not support op_pattern [%s], Stratege2 run unsuccess.", op_pattern.c_str());
       return false;
     }
   }
@@ -117,7 +117,7 @@ bool CalcSliceUtils::Stratege2(std::vector<ge::NodePtr> &sorted_fusion_nodes, Op
     FE_LOGD("Succeed to calculate op_slice info by Stratege2.");
     return true;
   } else {
-    FE_LOGD("Failed to calculate op_slice info by Stratege2.");
+    FE_LOGD("Calculate op_slice info by Stratege2 unsuccess.");
     return false;
   }
 }

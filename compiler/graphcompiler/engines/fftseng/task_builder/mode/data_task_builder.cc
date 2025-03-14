@@ -57,7 +57,7 @@ Status DataTaskBuilder::GenManualDataCtxDef(const ge::NodePtr &node, domi::FftsP
     return SUCCESS;
   }
   const auto &lib_name = op_desc->GetOpKernelLibName();
-  FFTS_LOGD("Node %s need %s context, lib_name:%s", node->GetName().c_str(), operation_name.c_str(), lib_name.c_str());
+  FFTS_LOGD("Node %s need %s context, lib_name:%s.", node->GetName().c_str(), operation_name.c_str(), lib_name.c_str());
   if (lib_name == kRtsFftsPlusOpStoreName) {
     return SUCCESS;
   }
@@ -74,7 +74,7 @@ Status DataTaskBuilder::GenManualDataCtxDef(const ge::NodePtr &node, domi::FftsP
       continue;
     }
 
-    FFTS_LOGD("Node %s's tensor %d need %s", node->GetName().c_str(), index, operation_name.c_str());
+    FFTS_LOGD("Node %s's tensor %d need %s.", node->GetName().c_str(), index, operation_name.c_str());
 
     std::vector<DataContextParam> data_ctx_params;
     Status ret = MemorySlice::GenerateManualDataCtxParam(node, index, is_input, burst_len_, data_ctx_params);
@@ -149,7 +149,7 @@ Status DataTaskBuilder::GenAutoDataCtxDef(const ge::NodePtr &node, domi::FftsPlu
       continue;
     }
 
-    FFTS_LOGD("Node %s's tensor %d need %s", node->GetName().c_str(), index, operation_name.c_str());
+    FFTS_LOGD("Node %s's tensor %d need %s.", node->GetName().c_str(), index, operation_name.c_str());
 
     // one context has nontail and tail params
     std::vector<DataContextParam> param_nontail_tail;
@@ -233,7 +233,7 @@ Status DataTaskBuilder::GenDynamicDataCtxDef(const ge::NodePtr &node, domi::Ffts
       FFTS_LOGD("bm is %ld and curr_bm is %lu", bm, curr_bm);
       continue;
     }
-    FFTS_LOGD("Node %s's tensor %d need %s", node->GetName().c_str(), index, operation_name.c_str());
+    FFTS_LOGD("Node %s's tensor %d need %s.", node->GetName().c_str(), index, operation_name.c_str());
     cmo_idx.emplace_back(index);
     Status ret = FillDynamicDataCtx(static_cast<size_t>(index), node, ffts_plus_task_def, context_type,
                                     context_id_list);

@@ -78,7 +78,7 @@ Status DequantSliceInfo::ModifySliceInfoByPattern(const ge::NodePtr &fusion_node
     return FAILED;
   }
   if (GetOpSliceInfoForSingleOp(fusion_node, op_calc_info) == FAILED) {
-    FE_LOGD("Node [%s] can not be cut, check failed.", fusion_node->GetName().c_str());
+    FE_LOGD("Node [%s] can not be cut, check unsuccess.", fusion_node->GetName().c_str());
     return FAILED;
   }
   op_calc_info.AddAxisSplitMap(new_axis_split_map);

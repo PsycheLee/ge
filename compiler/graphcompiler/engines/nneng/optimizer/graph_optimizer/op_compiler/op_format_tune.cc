@@ -317,7 +317,7 @@ Status OpCompilerFormatTune::GetFormatTuneKnowledge(ge::NodePtr &node, nlohmann:
 
   std::vector<std::string> op_unique_keys;
   if (op_store_adapter->GetOpUniqueKeys(node, op_kernel_info_ptr, op_unique_keys) != SUCCESS) {
-    FE_LOGD("Op[name=%s, type=%s]: Fail to get op_unique_keys.",
+    FE_LOGD("Op[name=%s, type=%s]: get op_unique_keys unsuccess.",
             node->GetName().c_str(), node->GetType().c_str());
     return FAILED;
   }
@@ -328,7 +328,7 @@ Status OpCompilerFormatTune::GetFormatTuneKnowledge(ge::NodePtr &node, nlohmann:
   config_map.emplace(EM_OP_TYPE, kCannKbOpFormatType);
   std::string kb_result_str;
   if (!FeGraphUtils::GetTuneKnowledgeResult(node, op_unique_keys, config_map, kb_result_str)) {
-    FE_LOGD("Op[name=%s, type=%s]: Fail to get tune knowledge.",
+    FE_LOGD("Op[name=%s, type=%s]: get tune knowledge unsuccess.",
             node->GetName().c_str(), node->GetType().c_str());
     return FAILED;
   }

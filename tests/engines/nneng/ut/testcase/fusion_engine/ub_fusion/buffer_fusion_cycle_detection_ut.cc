@@ -1962,3 +1962,16 @@ TEST_F(BufferFusionCycleDetectionUt, testcase_08_4) {
   EXPECT_EQ(find, 1);
   EXPECT_EQ(total_node, 17);
 }
+
+TEST_F(BufferFusionCycleDetectionUt, coverage_01) {
+  ge::ComputeGraphPtr graph = std::make_shared<ge::ComputeGraph>("test");
+  ge::OpDescPtr mul = std::make_shared<ge::OpDesc>("mul", "Mul");
+  mul->AddInputDesc(ge::GeTensorDesc(ge::GeShape({4, 4}), ge::FORMAT_ND, ge::DT_DOUBLE));
+  mul->AddInputDesc(ge::GeTensorDesc(ge::GeShape({4, 4}), ge::FORMAT_ND, ge::DT_DOUBLE));
+  mul->AddOutputDesc(ge::GeTensorDesc(ge::GeShape({4, 4}), ge::FORMAT_ND, ge::DT_DOUBLE));
+  ge::AttrUtils::SetInt(mul, FE_IMPLY_TYPE, fe::EN_IMPL_HW_TBE);
+  ge::NodePtr mul_node = graph->AddNode(mul);
+  string op_pattern;
+  BufferFusionOptimizerPtr buffer_fusion_optimizer = std::make_shared<BufferFusionOptimizer>();
+  buffer_fusion_optimizer->Initialize(*graph);
+}

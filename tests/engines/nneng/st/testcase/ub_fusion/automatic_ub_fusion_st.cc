@@ -1964,6 +1964,18 @@ TEST_F(UB_FUSION_ST_AUTO_FUSION, change_scope_id_test){
   EXPECT_EQ(ret, GRAPH_OPTIMIZER_NOT_FUSE_TWO_SCOPE);
 }
 
+TEST_F(UB_FUSION_ST_AUTO_FUSION, test_get_op_pattern) {
+  ge::ComputeGraphPtr graph = std::make_shared<ge::ComputeGraph>("test");
+  ge::OpDescPtr mul = std::make_shared<ge::OpDesc>("mul", "Mul");
+  mul->AddInputDesc(ge::GeTensorDesc(ge::GeShape({4, 4}), ge::FORMAT_ND, ge::DT_DOUBLE));
+  mul->AddInputDesc(ge::GeTensorDesc(ge::GeShape({4, 4}), ge::FORMAT_ND, ge::DT_DOUBLE));
+  mul->AddOutputDesc(ge::GeTensorDesc(ge::GeShape({4, 4}), ge::FORMAT_ND, ge::DT_DOUBLE));
+  ge::NodePtr mul_node = graph->AddNode(mul);
+  string op_pattern;
+  bool ret = auto_buffer_fusion_ptr_->GetOpAttrPattern(mul_node, op_pattern);
+  EXPECT_EQ(ret, false);
+}
+
 TEST_F(UB_FUSION_ST_AUTO_FUSION, fuse_two_nodes){
   using namespace ge;
   ge::ComputeGraphPtr graph = std::make_shared<ge::ComputeGraph>("test");

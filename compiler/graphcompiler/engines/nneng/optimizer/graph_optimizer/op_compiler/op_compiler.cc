@@ -526,7 +526,7 @@ bool OpCompiler::IsNeedPreCompile(ge::NodePtr &node, ge::OpDescPtr &op_desc_ptr,
   }
 
   if (!CheckCompileCondition(node)) {
-    FE_LOGD("Op[name:%s] is get CheckScopeNodeMap failed.", node->GetName().c_str());
+    FE_LOGD("Op[name:%s] is get CheckScopeNodeMap unsuccess.", node->GetName().c_str());
     return false;
   }
   return true;

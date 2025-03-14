@@ -426,7 +426,7 @@ void GraphReplace::RecordOriginOpNames(const GraphMatchResult &match_result, con
     GraphPassUtil::RecordOriginalNames(original_nodes, node);
     GraphPassUtil::RecordOriginalOpAttrs(original_nodes, node->GetOpDesc(), rule_name);
     if (GraphPassUtil::StoreAndUpdataOriginFusionPassName(node->GetOpDesc(), original_nodes, rule_name) != SUCCESS) {
-      FE_LOGD("Record node[%s] Origin fusion pass name failed", node->GetName().c_str());
+      FE_LOGD("Record node[%s] Origin fusion pass name unsuccess", node->GetName().c_str());
     }
   }
 

@@ -81,14 +81,14 @@ Status GetSoPath(const ge::Node &node, std::string &so_path) {
 
 bool FeedParamDefInfo(const ge::Node &node, ParamDef &param) {
   FE_CHECK(strcpy_s(param.kernelName, sizeof(param.kernelName), "RunAicpuRpcSrvLaunch") != 0,
-           FE_LOGI("Node[%s, %s]Failed to strcpy kernel name", node.GetNamePtr(), node.GetTypePtr()),
+           FE_LOGI("Node[%s, %s] strcpy kernel name unsuccess", node.GetNamePtr(), node.GetTypePtr()),
            return false);
   std::string so_path;
   FE_CHECK(GetSoPath(node, so_path) != SUCCESS,
-          FE_LOGI("Node[%s, %s]Failed to get so path", node.GetNamePtr(), node.GetTypePtr()),
+          FE_LOGI("Node[%s, %s] get so path unsuccess", node.GetNamePtr(), node.GetTypePtr()),
           return false);
   FE_CHECK(strcpy_s(param.soName, sizeof(param.soName), so_path.c_str()) != 0,
-          FE_LOGI("Node[%s, %s]Failed to strcpy so path", node.GetNamePtr(), node.GetTypePtr()),
+          FE_LOGI("Node[%s, %s] strcpy so path unsuccess", node.GetNamePtr(), node.GetTypePtr()),
           return false);
   param.is_custom = IsCustomiseOp(*(node.GetOpDesc()));
   FE_LOGI("Node[%s, %s]Feed param def info success, is_custom[%d]", node.GetNamePtr(), node.GetTypePtr(),

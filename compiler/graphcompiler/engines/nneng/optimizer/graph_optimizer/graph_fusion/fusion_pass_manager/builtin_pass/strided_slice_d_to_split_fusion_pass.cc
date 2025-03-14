@@ -136,7 +136,7 @@ bool StridedSliceDToSplitFusionPass::CheckEvenlySlice(const ge::OpDescPtr &strid
       }
       slice_dim_cnt += 1;
       if ((ori_shape[i] % tmp_slice_size) != 0 || (begins[i] % tmp_slice_size) != 0) {
-        FE_LOGD("Node[%s]: fail to check evenly slice.", strided_slice_d_desc->GetName().c_str());
+        FE_LOGD("Node[%s]: check evenly slice unsuccess.", strided_slice_d_desc->GetName().c_str());
         return false;
       }
       split_info.split_dim = static_cast<int64_t>(i);
@@ -145,7 +145,7 @@ bool StridedSliceDToSplitFusionPass::CheckEvenlySlice(const ge::OpDescPtr &strid
     } else if (tmp_slice_size == ori_shape[i]) {
       continue;
     } else {
-      FE_LOGD("Node[%s]: the slice_size %ld check failed.", strided_slice_d_desc->GetName().c_str(), tmp_slice_size);
+      FE_LOGD("Node[%s]: the slice_size %ld check unsuccess.", strided_slice_d_desc->GetName().c_str(), tmp_slice_size);
       return false;
     }
   }
@@ -167,7 +167,7 @@ bool StridedSliceDToSplitFusionPass::CheckCommonCondition(const ge::NodePtr &str
   // input check
   for (const auto &in_node : strided_slice_d_node->GetInDataNodes()) {
     if (in_node->GetType() == fe::CONCATD || in_node->GetType() == fe::CONCATV2D) {
-      FE_LOGD("Node[%s]: fail to check input[%s].", strided_slice_d_desc->GetName().c_str(),
+      FE_LOGD("Node[%s]: check input[%s] unsuccess.", strided_slice_d_desc->GetName().c_str(),
               in_node->GetName().c_str());
       return false;
     }
@@ -176,14 +176,14 @@ bool StridedSliceDToSplitFusionPass::CheckCommonCondition(const ge::NodePtr &str
   int64_t new_axis_mask = 0;
   (void)ge::AttrUtils::GetInt(strided_slice_d_desc, kAttrNewAxisMask, new_axis_mask);
   if (new_axis_mask != 0) {
-    FE_LOGD("Node[%s]: fail to check the attr new_axis_mask %ld.",
+    FE_LOGD("Node[%s]: check the attr new_axis_mask %ld unsuccess.",
             strided_slice_d_desc->GetName().c_str(), new_axis_mask);
     return false;
   }
   int64_t shrink_axis_mask = 0;
   (void)ge::AttrUtils::GetInt(strided_slice_d_desc, kAttrShrinkAxisMask, shrink_axis_mask);
   if (shrink_axis_mask != 0) {
-    FE_LOGD("Node[%s]: fail to check the attr shrink_axis_mask %ld.",
+    FE_LOGD("Node[%s]: check the attr shrink_axis_mask %ld unsuccess.",
             strided_slice_d_desc->GetName().c_str(), shrink_axis_mask);
     return false;
   }
@@ -205,7 +205,7 @@ bool StridedSliceDToSplitFusionPass::CheckCommonCondition(const ge::NodePtr &str
   // continuously slice check
   for (auto &stride : strides) {
     if (stride != 1) {
-      FE_LOGD("Node[%s]: fail to check continuous slice.", strided_slice_d_desc->GetName().c_str());
+      FE_LOGD("Node[%s]: check continuous slice unsuccess.", strided_slice_d_desc->GetName().c_str());
       return false;
     }
   }

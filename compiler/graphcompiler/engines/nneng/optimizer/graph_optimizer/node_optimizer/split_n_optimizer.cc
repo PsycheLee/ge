@@ -46,7 +46,7 @@ void SplitNOptimizer::GetRealSplitDimFromOriginalFormatToFormat(const ge::OpDesc
         split_dim = 0;
       }
     }
-    FE_LOGD("meet condition_nd_fractalz: %d, change split to %ld.", condition_nd_fractalz, split_dim);
+    FE_LOGD("Meet condition_nd_fractalz: %d, change split to %ld.", condition_nd_fractalz, split_dim);
   }
   bool condition_nchw_hwcn = input_orinal_format == FORMAT_NCHW  && input_format == FORMAT_HWCN;
   if (condition_nchw_hwcn) {
@@ -145,7 +145,7 @@ bool SplitNOptimizer::OutputCheck(ge::NodePtr split_node) const {
       ge::NodePtr next_node = output_anchor->GetPeerInDataAnchors().at(i)->GetOwnerNode();
       ge::OpDescPtr next_node_desc = next_node->GetOpDesc();
       FE_CHECK_NOTNULL(next_node_desc);
-      FE_LOGD("split node next_node name is [%s], type: %s.", next_node_desc->GetName().c_str(),
+      FE_LOGD("Split node next_node name is [%s], type: %s.", next_node_desc->GetName().c_str(),
               next_node_desc->GetType().c_str());
       if (InvalidNodeType(next_node_desc->GetType())) {
         FE_LOGD("output node [%s] has invalid node type, %s can not optimize.", next_node_desc->GetName().c_str(),
@@ -153,7 +153,7 @@ bool SplitNOptimizer::OutputCheck(ge::NodePtr split_node) const {
         return false;
       }
       if (InvalidNodeAttr(next_node_desc)) {
-        FE_LOGD("output node [%s] has invalid node attribute, %s can not optimize.", next_node_desc->GetName().c_str(),
+        FE_LOGD("Output node [%s] has invalid node attribute, %s can not optimize.", next_node_desc->GetName().c_str(),
                 split_node->GetName().c_str());
         return false;
       }
@@ -181,17 +181,17 @@ bool SplitNOptimizer::NeedSkip(const ge::NodePtr &node, const ge::OpDescPtr &op_
   }
 
   if (!InputCheck(node)) {
-    FE_LOGD("Split input check failed, %s can not optimize.", node_name.c_str());
+    FE_LOGD("Split input check unsuccess, %s can not optimize.", node_name.c_str());
     return true;
   }
 
   if (!OutputCheck(node)) {
-    FE_LOGD("Split output check failed, %s can not optimize.", node_name.c_str());
+    FE_LOGD("Split output check unsuccess, %s can not optimize.", node_name.c_str());
     return true;
   }
 
   if (InvalidMemType(op_desc)) {
-    FE_LOGD("Split mem type check failed, %s can not optimize.", node_name.c_str());
+    FE_LOGD("Split mem type check unsuccess, %s can not optimize.", node_name.c_str());
     return true;
   }
   if (FeGraphCommon::IsNodeOfUnknownGraph(*node)) {
@@ -202,23 +202,23 @@ bool SplitNOptimizer::NeedSkip(const ge::NodePtr &node, const ge::OpDescPtr &op_
 }
 
 Status SplitNOptimizer::SetFusionVirtualOp(const ge::ComputeGraph &graph) const {
-  FE_LOGD("start to do SplitNOptimizer.");
+  FE_LOGD("Start to do SplitNOptimizer.");
   ge::ComputeGraph::Vistor<ge::NodePtr> nodes = graph.GetDirectNode();
   for (auto &node : nodes) {
     ge::OpDescPtr op_desc = node->GetOpDesc();
     FE_CHECK_NOTNULL(op_desc);
     string node_name = op_desc->GetName();
     if (NeedSkip(node, op_desc)) {
-      FE_LOGD("node:[%s] need to skip.", node_name.c_str());
+      FE_LOGD("Node:[%s] need to skip.", node_name.c_str());
       continue;
     }
-    FE_LOGD("node[%s] start to set attribute.", node->GetName().c_str());
+    FE_LOGD("Node[%s] start to set attribute.", node->GetName().c_str());
     (void)ge::AttrUtils::SetBool(op_desc, ge::ATTR_NAME_NOTASK, true);
     (void)ge::AttrUtils::SetBool(op_desc, ge::ATTR_NAME_NOPADDING_CONTINUOUS_OUTPUT, true);
     (void)ge::AttrUtils::SetBool(op_desc, ge::ATTR_NAME_OUTPUT_REUSE_INPUT, true);
     (void)ge::AttrUtils::SetInt(op_desc, ge::ATTR_NAME_REUSE_INPUT_ON_DIM_INDEX, 0);
   }
-  FE_LOGD("end to do SplitNOptimizer.");
+  FE_LOGD("End to do SplitNOptimizer.");
   return fe::SUCCESS;
 }
 }  // namespace fe

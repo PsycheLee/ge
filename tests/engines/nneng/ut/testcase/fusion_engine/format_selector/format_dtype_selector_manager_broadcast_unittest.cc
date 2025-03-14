@@ -844,6 +844,22 @@ TEST_F(FormatDtypeSelectorManagerBroadcastUTest, broadcast_check_newshape_suppor
   EXPECT_EQ(ret, true);
 }
 
+TEST_F(FormatDtypeSelectorManagerBroadcastUTest, converage_04) {
+  std::shared_ptr<FormatDtypeSelectorBase> base = std::make_shared<FormatDtypeOpCustomizeSelector>(AI_CORE_NAME);
+  auto op_desc = std::make_shared<OpDesc>("test", "Test");
+  string key = "1";
+  ge::ComputeGraphPtr graph = make_shared<ge::ComputeGraph>("test");
+  auto node = graph->AddNode(op_desc);
+  vector<uint32_t> result;
+  EXPECT_EQ(fe::FAILED, base->GetSubFormatFromOpDescByKey(op_desc, key, result));
+  map<string, vector<uint32_t>> sub_format_map;
+  sub_format_map["1"] = {1, 1, 1};
+  op_desc->SetExtAttr("ext_dynamic_sub_format", sub_format_map);
+  EXPECT_EQ(fe::SUCCESS, base->GetSubFormatFromOpDescByKey(op_desc, key, result));
+  key = "2";
+  EXPECT_EQ(fe::FAILED, base->GetSubFormatFromOpDescByKey(op_desc, key, result));
+}
+
 TEST_F(FormatDtypeSelectorManagerBroadcastUTest, broadcast_check_newshape_support_6) {
   ge::ComputeGraphPtr graph = std::make_shared<ge::ComputeGraph>("default");
   OpDescPtr opdesc_ptr = std::make_shared<OpDesc>("BroadcastOp", "BroadcastOp");

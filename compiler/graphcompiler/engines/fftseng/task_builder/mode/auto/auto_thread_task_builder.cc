@@ -121,7 +121,7 @@ void AutoTheadTaskBuilder::SetAttrExceptCtxIdList(ge::ComputeGraph &sgt_graph,
     GetStartFlag(node, conn_start);
     GetEndFlag(node, conn_end);
 
-    FFTS_LOGD("Deal with node: %s", op_desc->GetName().c_str());
+    FFTS_LOGD("Deal with node: %s.", op_desc->GetName().c_str());
 
     if (conn_start) {
       (void)ge::AttrUtils::SetStr(&sgt_graph, kFftsFirstOpName, op_desc->GetName());
@@ -182,7 +182,7 @@ Status AutoTheadTaskBuilder::GenFftsPlusContextId(ge::ComputeGraph &sgt_graph,
     at_start_ctx_id_list.push_back(contextId++);
   }
 
-  FFTS_LOGD("auto threading at start ctx id list size: %zu", at_start_ctx_id_list.size());
+  FFTS_LOGD("auto threading at start ctx id list size: %zu.", at_start_ctx_id_list.size());
 
   for (auto &node : pre_sub_graph_nodes) {
     if (node == nullptr) {
@@ -221,7 +221,7 @@ Status AutoTheadTaskBuilder::GenFftsPlusContextId(ge::ComputeGraph &sgt_graph,
     at_end_ctx_id_list.push_back(contextId++);
   }
   uint32_t out_label_ctx_id = contextId++;
-  FFTS_LOGD("auto threading at end pre cnt: %d, out_label_ctx_id: %u", count_node_conn_end, out_label_ctx_id);
+  FFTS_LOGD("auto threading at end pre cnt: %d, out_label_ctx_id: %u.", count_node_conn_end, out_label_ctx_id);
 
   SetAttrExceptCtxIdList(sgt_graph, at_start_ctx_id_list, at_end_ctx_id_list, count_node_conn_end, out_label_ctx_id,
                          sub_graph_nodes, total_context_number);
@@ -236,7 +236,7 @@ Status AutoTheadTaskBuilder::GenInLabelAtStartCtxDef(const ge::NodePtr &node,
   ThreadSliceMapPtr slice_info_ptr = nullptr;
   slice_info_ptr = op_desc->TryGetExtAttr(kAttrSgtStructInfo, slice_info_ptr);
 
-  FFTS_LOGD("GenInLabelAtStartCtxDef node's name: %s", node->GetName().c_str());
+  FFTS_LOGD("GenInLabelAtStartCtxDef node's name: %s.", node->GetName().c_str());
   FFTS_CHECK_NOTNULL(slice_info_ptr);
   if (slice_info_ptr->thread_mode == kManualMode) {
     FFTS_LOGD("Manual node[%s] don't generate inlabel and at_start.", node->GetOpDesc()->GetName().c_str());

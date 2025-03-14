@@ -317,7 +317,7 @@ Status Configuration::InitializeConfigParser(const std::map<string, string> &opt
   FE_CHECK_NOTNULL(op_debug_config_parse_);
   Status op_debug_config_status = op_debug_config_parse_->InitializeFromOptions(options);
   if (op_debug_config_status != SUCCESS) {
-    FE_LOGD("[OpdebugConfig][Init] Fail to init.");
+    FE_LOGD("[OpdebugConfig][Init] Init unsuccess.");
     return op_debug_config_status;
   }
   OpDebugConfigParserPtr op_debug_config_parser = std::dynamic_pointer_cast<OpDebugConfigParser>
@@ -626,7 +626,7 @@ void Configuration::InitCustomOpStore() {
   for (const auto &it : kCustomPathMap) {
     for (const std::string &custom_path : custom_opp_path_vec) {
       if (!AddCustomOpStoreContent(custom_path, it.second, it.first, true)) {
-        FE_LOGD("Resolve op impl path(%s) fail, do next.", custom_path.c_str());
+        FE_LOGD("Resolve op impl path(%s) unsuccess, do next.", custom_path.c_str());
         continue;
       }
       op_store_priority_count_++;
@@ -773,7 +773,7 @@ Status Configuration::LoadOppConfigFile() {
   for (const auto &it : kCustomPathMap) {
     for (const std::string &custom_path : custom_opp_path_vec) {
       if (!AddCustomOpStoreContent(custom_path, it.second, it.first, false)) {
-        FE_LOGD("Resolve op impl path(%s) fail, do next.", custom_path.c_str());
+        FE_LOGD("Resolve op impl path(%s) unsuccess, do next.", custom_path.c_str());
         continue;
       }
       ResolveBinaryPath(custom_path, it.second, it.first, false, kOpCustomBinaryKey);
