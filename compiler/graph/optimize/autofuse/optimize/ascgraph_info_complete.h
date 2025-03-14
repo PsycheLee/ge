@@ -19,6 +19,7 @@
 
 #include <cstdint>
 #include "ascend_ir.h"
+#include "ascgen_log.h"
 
 namespace optimize {
 class AscGraphInfoComplete {
@@ -27,13 +28,13 @@ class AscGraphInfoComplete {
    * 根据HintGraph，推导output的dtype和stride
    * @param [in,out] graph 原始图，推导dtype和stride
    */
-  static int32_t InferOutput(const ge::AscGraph &graph);
+  static Status InferOutput(const ge::AscGraph &graph);
 
   /**
    * 根据HintGraph，设置ImplGraph中的Api信息
    * @param [in,out] optimize_graph 优化后的图，同时也将api信息设置在这个图上
    */
-  static int32_t CompleteApiInfo(const ge::AscGraph &optimize_graph);
+  static Status CompleteApiInfo(const ge::AscGraph &optimize_graph);
 };
 }  // namespace optimize
 

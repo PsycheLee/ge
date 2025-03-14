@@ -23,7 +23,6 @@
 #include <list>
 #include <sstream>
 #include <string>
-#include "ascgen_log.h"
 #include "ascir.h"
 #include "ascir_utils.h"
 #include "schedule_utils.h"
@@ -67,7 +66,7 @@ void GetOuterAxes(const std::vector<ascir::AxisId> &axes_group, const ascir::Axi
   }
 }
 
-int32_t Scheduler::Tiling(std::vector<ascir::AxisId> &tile_out_axes) {
+Status Scheduler::Tiling(std::vector<ascir::AxisId> &tile_out_axes) {
   // split ub
   TileTiling(tiling_case_.ub_tiling_id_x, tiling_case_.ub_tiling_x);
   TileTiling(tiling_case_.ub_tiling_id_y, tiling_case_.ub_tiling_y);
@@ -100,7 +99,7 @@ int32_t Scheduler::Tiling(std::vector<ascir::AxisId> &tile_out_axes) {
     auto new_axis = graph_.MergeAxis(non_reduce_outer_axes);
     tiling_case_.block_tiling_id = new_axis->id;
   } else {
-    ASCCOMMON_ASSERT_TRUE((non_reduce_outer_axes.size() == 1UL), "No block axis.");
+    GE_ASSERT_TRUE((non_reduce_outer_axes.size() == 1UL), "No block axis.");
     tiling_case_.block_tiling_id = non_reduce_outer_axes[0UL];
   }
   // 多核切分在reduce轴
@@ -110,7 +109,7 @@ int32_t Scheduler::Tiling(std::vector<ascir::AxisId> &tile_out_axes) {
       auto new_axis = graph_.MergeAxis(reduce_outer_axes);
       tiling_case_.block_tiling_id = new_axis->id;
     } else {
-      ASCCOMMON_ASSERT_TRUE((non_reduce_outer_axes.size() == 1UL), "No block axis.");
+      GE_ASSERT_TRUE((non_reduce_outer_axes.size() == 1UL), "No block axis.");
       tiling_case_.block_tiling_id = non_reduce_outer_axes[0UL];
     }
   }
@@ -124,7 +123,7 @@ int32_t Scheduler::Tiling(std::vector<ascir::AxisId> &tile_out_axes) {
       tile_out_axes.insert(tile_out_axes.end(), reduce_outer_axes.begin(), reduce_outer_axes.end());
     }
   }
-  return ASCCOMMON_SUC;
+  return ge::SUCCESS;
 }
 
 void Scheduler::ReorderAndAppendVectorizedAxes(ascir::NodeView &node, const std::vector<ascir::AxisId> &vectorized_axes,
@@ -232,7 +231,7 @@ void Scheduler::UpdateUpGroupId(ge::AscNode &node, int32_t group_id, ascir::Comp
   for (auto &input : node.inputs()) {
     tensor_attr_to_sch_attr_[&input->attr].group_id = group_id;
     const auto last_node = ge::ascir::AscTensorUtils::GetOwner(*input);
-    auto asc_node = static_cast<ge::AscNode*>(last_node);
+    auto asc_node = dynamic_cast<ge::AscNode *>(last_node);
     UpdateUpGroupId(*asc_node, group_id, stop_type);
   }
 }
@@ -246,7 +245,7 @@ bool PreHasReduce(ge::AscNode &node) {
       continue;
     }
     const auto last_node = ge::ascir::AscTensorUtils::GetOwner(*input);
-    auto asc_node = static_cast<ge::AscNode*>(last_node);
+    auto asc_node = dynamic_cast<ge::AscNode *>(last_node);
     if (PreHasReduce(*asc_node)) {
       return true;
     }
@@ -267,13 +266,13 @@ void Scheduler::UpdateDownGroupId(ascir::NodeView node, int32_t group_id, ascir:
   }
 }
 
-void Scheduler::SetGroupId(ascir::NodeView node, int32_t group_id) {
+void Scheduler::SetGroupId(const ascir::NodeView &node, int32_t group_id) {
   for (auto &output : node->outputs()) {
     tensor_attr_to_sch_attr_[&output->attr].group_id = group_id;
   }
 }
 
-void Scheduler::HasAllMark(ascir::NodeView node, bool &has_mark_group_id) {
+void Scheduler::HasAllMark(const ascir::NodeView &node, bool &has_mark_group_id) {
   for (auto &output : node->outputs()) {
     if (tensor_attr_to_sch_attr_[&output->attr].group_id == kDefaultGroup) {
       has_mark_group_id = false;
@@ -282,7 +281,7 @@ void Scheduler::HasAllMark(ascir::NodeView node, bool &has_mark_group_id) {
   }
 }
 
-bool IsWriteNode(ascir::NodeView &node_view) {
+bool IsWriteNode(const ascir::NodeView &node_view) {
   if (ScheduleUtils::IsStore(node_view) || ScheduleUtils::IsBuffer(node_view)) {
     return false;
   }
@@ -404,29 +403,28 @@ void Scheduler::NodeNumber() {
   AssignGroupId();
 }
 
-int32_t Scheduler::DoScheduler() {
+Status Scheduler::DoScheduler() {
   std::vector<ascir::AxisId> new_sched_axes;
   std::vector<ascir::AxisId> vectorized_axes;
   std::vector<size_t> vectorized_axes_order;
-  ASCCOMMON_CHK_STATUS_RET(Tiling(new_sched_axes), "Failed to gen outer axis, graph:[%s].", graph_.GetName().c_str());
+  GE_CHK_STATUS_RET(Tiling(new_sched_axes), "Failed to gen outer axis, graph:[%s].", graph_.GetName().c_str());
   Vectorize(vectorized_axes, vectorized_axes_order);
-  ASCCOMMON_CHK_STATUS_RET(ApplyTiling(new_sched_axes, vectorized_axes, vectorized_axes_order));
+  GE_CHK_STATUS_RET(ApplyTiling(new_sched_axes, vectorized_axes, vectorized_axes_order));
   NodeNumber();
 
-  return ASCCOMMON_SUC;
+  return ge::SUCCESS;
 }
 
-int32_t Scheduler::AlignVectorizedStrides(ascir::NodeView &node) {
+Status Scheduler::AlignVectorizedStrides(ascir::NodeView &node) {
   ascir::SizeExpr size_product = ge::Symbol(1);
   std::vector<ascir::SizeExpr> vectorized_strides;
   bool last_vec_axis_size = true;
-  for (auto axis = node->outputs[0].attr.vectorized_axis.rbegin(); axis != node->outputs[0].attr.vectorized_axis.rend(); ++axis) {
+  for (auto axis = node->outputs[0].attr.vectorized_axis.rbegin(); axis != node->outputs[0].attr.vectorized_axis.rend();
+       ++axis) {
     auto iter = std::find(node->outputs[0].attr.axis.begin(), node->outputs[0].attr.axis.end(), *axis);
-    if (iter == node->outputs[0].attr.axis.end()) {
-      ERROR_PRINT("Can not find vectorized axis [%ld] from [%s]'s output tensor, axis attr may be invalid.", *axis,
-                  node->GetNamePtr());
-      return ASCCOMMON_ERR;
-    }
+    GE_ASSERT_TRUE(iter != node->outputs[0].attr.axis.end(),
+                   "Can not find vectorized axis [%ld] from [%s]'s output tensor, axis attr may be invalid.", *axis,
+                   node->GetNamePtr());
     if (node->outputs[0].attr.strides[std::distance(node->outputs[0].attr.axis.begin(), iter)] == 0) {
       if (last_vec_axis_size) {
         last_vec_axis_size = false;
@@ -445,12 +443,12 @@ int32_t Scheduler::AlignVectorizedStrides(ascir::NodeView &node) {
     }
   }
   node->outputs[0].attr.vectorized_strides = vectorized_strides;
-  return ASCCOMMON_SUC;
+  return ge::SUCCESS;
 }
 
-int32_t Scheduler::ApplyTiling(const std::vector<ascir::AxisId> &new_sched_axes,
-                               const std::vector<ascir::AxisId> &vectorized_axes,
-                               const std::vector<size_t> &vectorized_axes_order) {
+Status Scheduler::ApplyTiling(const std::vector<ascir::AxisId> &new_sched_axes,
+                              const std::vector<ascir::AxisId> &vectorized_axes,
+                              const std::vector<size_t> &vectorized_axes_order) {
   for (auto node : graph_.GetAllNodes()) {
     if (ScheduleUtils::IsBuffer(node)) {
       continue;
@@ -460,10 +458,10 @@ int32_t Scheduler::ApplyTiling(const std::vector<ascir::AxisId> &new_sched_axes,
     ApplyTilingOneNode(node);
     graph_.ApplySchedAxisReorder(node, node_new_sched_axes);
 
-    ASCCOMMON_CHK_STATUS_RET(AlignVectorizedStrides(node), "Failed to apply vectorize stride for node :[%s].",
-                             node->GetNamePtr());
+    GE_CHK_STATUS_RET(AlignVectorizedStrides(node), "Failed to apply vectorize stride for node :[%s].",
+                      node->GetNamePtr());
   }
-  return ASCCOMMON_SUC;
+  return ge::SUCCESS;
 }
 
 bool IsAxisContinuous(const ge::AscGraph &graph, const ascir::AxisId pre, const ascir::AxisId post) {
@@ -479,7 +477,8 @@ bool IsAxisContinuous(const ge::AscGraph &graph, const ascir::AxisId pre, const 
       }
       auto pre_idx = std::distance(out_tensor->attr.axis.begin(), pre_iter);
       auto post_idx = std::distance(out_tensor->attr.axis.begin(), post_iter);
-      if (out_tensor->attr.strides[pre_idx] != out_tensor->attr.strides[post_idx] * out_tensor->attr.repeats[post_idx]) {
+      if (out_tensor->attr.strides[pre_idx] !=
+          out_tensor->attr.strides[post_idx] * out_tensor->attr.repeats[post_idx]) {
         return false;
       }
     }
@@ -487,11 +486,11 @@ bool IsAxisContinuous(const ge::AscGraph &graph, const ascir::AxisId pre, const 
   return true;
 }
 
-int32_t AutoSchedule::MergeContinuousAxisInGroup(std::vector<ascir::AxisId> &group, std::vector<size_t> &axis_order,
-                                                 const size_t begin_axis_order, std::vector<ge::AxisPtr> &merged_axes) {
-  ASCCOMMON_ASSERT_TRUE((begin_axis_order + group.size() <= axis_order.size()),
-                        "Axes group is invalid, end_idx:[%zu], order_size:[%zu].", begin_axis_order + group.size(),
-                        axis_order.size());
+Status AutoSchedule::MergeContinuousAxisInGroup(std::vector<ascir::AxisId> &group, std::vector<size_t> &axis_order,
+                                                const size_t begin_axis_order, std::vector<ge::AxisPtr> &merged_axes) {
+  GE_ASSERT_TRUE((begin_axis_order + group.size() <= axis_order.size()),
+                 "Axes group is invalid, end_idx:[%zu], order_size:[%zu].", begin_axis_order + group.size(),
+                 axis_order.size());
 
   const size_t end_idx = begin_axis_order + group.size();
   std::vector<ascir::AxisId> new_group;
@@ -515,7 +514,7 @@ int32_t AutoSchedule::MergeContinuousAxisInGroup(std::vector<ascir::AxisId> &gro
 
     if (end > start) {
       auto merged_axis = graph_.MergeAxis(from_ids);
-      ASCCOMMON_CHECK_NOTNULL(merged_axis, "Merge axis failed, graph:[%s].", graph_.GetName().c_str());
+      GE_CHECK_NOTNULL(merged_axis, "Merge axis failed, graph:[%s].", graph_.GetName().c_str());
       merged_axes.push_back(merged_axis);
       new_group.push_back(merged_axis->id);
       new_axis_order.push_back(axis_order[start + begin_axis_order]);
@@ -528,21 +527,21 @@ int32_t AutoSchedule::MergeContinuousAxisInGroup(std::vector<ascir::AxisId> &gro
   new_axis_order.insert(new_axis_order.end(), axis_order.begin() + end_idx, axis_order.end());
   std::swap(group, new_group);
   std::swap(axis_order, new_axis_order);
-  return ASCCOMMON_SUC;
+  return ge::SUCCESS;
 }
 
-int32_t AutoSchedule::MergeContinuousAxis() {
+Status AutoSchedule::MergeContinuousAxis() {
   std::vector<ge::AxisPtr> merged_axes;
   size_t begin_axis_order{0UL};
   if (!axes_group_.x_group_.empty() && axes_group_.x_group_[0] != kDefaultAxisId) {
-    ASCCOMMON_CHK_STATUS_RET(
+    GE_CHK_STATUS_RET(
         MergeContinuousAxisInGroup(axes_group_.x_group_, axes_group_.axes_order_, begin_axis_order, merged_axes),
         "Merge continuous xgroup axis failed.");
     begin_axis_order += axes_group_.x_group_.size();
   }
 
   if (!axes_group_.y_group_.empty() && axes_group_.y_group_[0] != kDefaultAxisId) {
-    ASCCOMMON_CHK_STATUS_RET(
+    GE_CHK_STATUS_RET(
         MergeContinuousAxisInGroup(axes_group_.y_group_, axes_group_.axes_order_, begin_axis_order, merged_axes),
         "Merge continuous ygroup axis failed.");
     begin_axis_order += axes_group_.y_group_.size();
@@ -558,7 +557,7 @@ int32_t AutoSchedule::MergeContinuousAxis() {
       }
     }
   }
-  return ASCCOMMON_SUC;
+  return ge::SUCCESS;
 }
 
 void AutoSchedule::GenTilingCase(std::vector<TilingCase> &tiling_cases) {
@@ -621,23 +620,23 @@ std::string GetTilingCaseStr(const std::string &graph_name, const TilingCase &ti
   return ss.str();
 }
 
-int32_t AutoSchedule::DoAutoSchedule() {
-  ASCCOMMON_CHK_STATUS_RET(TilingGroup::GenTilingGroup(graph_, axes_group_), "Gen tiling group failed.");
-  ASCCOMMON_CHK_STATUS_RET(MergeContinuousAxis(), "Merge continuous axis failed.");
+Status AutoSchedule::DoAutoSchedule() {
+  GE_CHK_STATUS_RET(TilingGroup::GenTilingGroup(graph_, axes_group_), "Gen tiling group failed.");
+  GE_CHK_STATUS_RET(MergeContinuousAxis(), "Merge continuous axis failed.");
   ascir::utils::DumpGraph(this->graph_, "BeforeGenTilingCase");
   TilingGroup::NormGroup(axes_group_);
   std::vector<TilingCase> tiling_cases;
   this->GenTilingCase(tiling_cases);
-  ASCCOMMON_ASSERT_TRUE(!tiling_cases.empty(), "No valid tiling case. Please confirm whether the graph [%s] is legal.",
-                        graph_.GetName().c_str());
+  GE_ASSERT_TRUE(!tiling_cases.empty(), "No valid tiling case. Please confirm whether the graph [%s] is legal.",
+                 graph_.GetName().c_str());
   for (auto &tiling_case : tiling_cases) {
     ascir::Graph optimize_graph(GetTilingCaseStr(graph_.GetName(), tiling_case).c_str());
     optimize_graph.CopyFrom(graph_);
     Scheduler scheduler(optimize_graph, axes_group_, tiling_case);
-    ASCCOMMON_CHK_STATUS_RET(scheduler.DoScheduler(), "Gen tiling case failed, graph:[%s].",
+    GE_CHK_STATUS_RET(scheduler.DoScheduler(), "Gen tiling case failed, graph:[%s].",
                              optimize_graph.GetName().c_str());
     this->sch_graphs_.emplace_back(optimize_graph);
   }
-  return ASCCOMMON_SUC;
+  return ge::SUCCESS;
 }
 }  // namespace optimize::autoschedule

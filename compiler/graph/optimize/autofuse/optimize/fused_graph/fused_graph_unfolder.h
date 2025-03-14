@@ -17,9 +17,8 @@
 #ifndef __OPTIMIZE_FUSED_GRAPH_FUSED_GRAPH_UNFOLDER_H__
 #define __OPTIMIZE_FUSED_GRAPH_FUSED_GRAPH_UNFOLDER_H__
 
-#include <cstdint>
-
 #include "ascend_ir.h"
+#include "ascgen_log.h"
 #include "node.h"
 namespace optimize {
 const char *const kAscGraphNodeType = "AscGraph";
@@ -27,19 +26,19 @@ using AscGraphPtr = ge::AscGraph;
 
 class FusedGraphUnfolder {
  public:
-  static int32_t UnfoldFusedGraph(const ge::ComputeGraphPtr &fused_graph,
-                                  std::map<ge::Node *, ge::AscGraph> &asc_backend_to_asc_graph,
-                                  ge::AscGraph &unfolded_asc_graph);
+  static Status UnfoldFusedGraph(const ge::ComputeGraphPtr &fused_graph,
+                                 std::map<ge::Node *, ge::AscGraph> &asc_backend_to_asc_graph,
+                                 ge::AscGraph &unfolded_asc_graph);
 
  private:
-  static int32_t CheckAndSelectLoop(const std::map<ge::Node *, ge::AscGraph> &asc_backend_to_asc_graph,
-                                    std::vector<ge::AxisPtr> &new_loop_axes);
-  static int32_t UnfoldAscbcNode(ge::Node *const &ascbc_node, const ge::AscGraph &asc_graph,
-                                 const ge::ComputeGraphPtr &target_graph);
+  static Status CheckAndSelectLoop(const std::map<ge::Node *, ge::AscGraph> &asc_backend_to_asc_graph,
+                                   std::vector<ge::AxisPtr> &new_loop_axes);
+  static Status UnfoldAscbcNode(ge::Node *const &ascbc_node, const ge::AscGraph &asc_graph,
+                                const ge::ComputeGraphPtr &target_graph);
 
-  static int32_t TransferInControlEdges(const std::set<ge::NodePtr> &src_nodes, ge::Node *const &asc_backend);
-  static int32_t MergeInputNodes(const ge::ComputeGraphPtr &graph, ge::Node *const &asc_backend);
-  static int32_t MergeOutputNodes(const ge::ComputeGraphPtr &graph, ge::Node *const &asc_backend);
+  static Status TransferInControlEdges(const std::set<ge::NodePtr> &src_nodes, ge::Node *const &asc_backend);
+  static Status MergeInputNodes(const ge::ComputeGraphPtr &graph, ge::Node *const &asc_backend);
+  static Status MergeOutputNodes(const ge::ComputeGraphPtr &graph, ge::Node *const &asc_backend);
 };
 }  // namespace optimize
 

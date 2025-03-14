@@ -21,6 +21,7 @@
 #include "tiling_group.h"
 #include "ascend_ir/ascend_ir_core/ascend_ir.h"
 #include "schedule_result.h"
+#include "ascgen_log.h"
 
 namespace optimize::autoschedule {
 constexpr int32_t kQueueSize = 4;
@@ -55,11 +56,11 @@ class Scheduler {
   explicit Scheduler(ascir::ImplGraph &graph, const AxisGroup &axes_group_, TilingCase tiling_case)
       : graph_(graph), axes_group_(axes_group_), tiling_case_(std::move(tiling_case)) {};
 
-  int32_t DoScheduler();
-  int32_t Tiling(std::vector<ascir::AxisId> &tile_out_axes);
-  int32_t ApplyTiling(const std::vector<ascir::AxisId> &new_sched_axes,
-                      const std::vector<ascir::AxisId> &vectorized_axes,
-                      const std::vector<size_t> &vectorized_axes_order);
+  Status DoScheduler();
+  Status Tiling(std::vector<ascir::AxisId> &tile_out_axes);
+  Status ApplyTiling(const std::vector<ascir::AxisId> &new_sched_axes,
+                     const std::vector<ascir::AxisId> &vectorized_axes,
+                     const std::vector<size_t> &vectorized_axes_order);
   void Vectorize(std::vector<ascir::AxisId> &vectorized_axes, std::vector<size_t> &vectorized_axes_order);
   void NodeNumber();
 
@@ -67,13 +68,13 @@ class Scheduler {
   void UpdateUpGroupId(ge::AscNode &node, int32_t group_id, ascir::ComputeType stop_type);
   void UpdateDownGroupId(ascir::NodeView node, int32_t group_id, ascir::ComputeType stop_type);
   void AssignGroupId();
-  void SetGroupId(ascir::NodeView node, int32_t group_id);
-  void HasAllMark(ascir::NodeView node, bool &has_mark_group_id);
+  void SetGroupId(const ascir::NodeView &node, int32_t group_id);
+  void HasAllMark(const ascir::NodeView &node, bool &has_mark_group_id);
   void ApplyTilingOneNode(ascir::NodeView &node);
   void ReorderAndAppendVectorizedAxes(ascir::NodeView &node, const std::vector<ascir::AxisId> &vectorized_axes,
                                       const std::vector<size_t> &vectorized_axes_order,
                                       std::vector<ascir::AxisId> &node_new_sched_axes) const;
-  int32_t AlignVectorizedStrides(ascir::NodeView &node);
+  Status AlignVectorizedStrides(ascir::NodeView &node);
   inline void TileTiling(ascir::AxisId tile_id, std::pair<ge::AxisPtr, ge::AxisPtr> &tiled_axes) {
     if (tile_id != kDefaultAxisId) {
       tiled_axes = graph_.TileSplit(tile_id);
@@ -113,13 +114,13 @@ class AutoSchedule {
   explicit AutoSchedule(ascir::ImplGraph &graph, std::vector<ascir::ImplGraph> &sch_graphs)
       : graph_(graph), sch_graphs_(sch_graphs) {};
 
-  int32_t DoAutoSchedule();
-  int32_t MergeContinuousAxis();
+  Status DoAutoSchedule();
+  Status MergeContinuousAxis();
   void GenTilingCase(std::vector<TilingCase> &tiling_cases);
 
  private:
-  int32_t MergeContinuousAxisInGroup(std::vector<ascir::AxisId> &group, std::vector<size_t> &axis_order,
-                                     const size_t begin_exe_order, std::vector<ge::AxisPtr> &merged_axes);
+  Status MergeContinuousAxisInGroup(std::vector<ascir::AxisId> &group, std::vector<size_t> &axis_order,
+                                    const size_t begin_exe_order, std::vector<ge::AxisPtr> &merged_axes);
 
  private:
   ascir::ImplGraph &graph_;

@@ -17,7 +17,6 @@
 #include "ascgraph_info_complete.h"
 #include <map>
 #include "ascir_ops.h"
-#include "ascgen_log.h"
 #include "ascend_ir_def.h"
 
 using namespace ge::ascir_op;
@@ -191,24 +190,24 @@ static const std::map<std::string, Completer> kOpTypeToCompleter = {
     {Select::Type, {&CompleteElewiseApiInfo, &ElemwiseTernaryInferOutput}},
 };
 
-int32_t AscGraphInfoComplete::InferOutput(const ge::AscGraph &graph) {
+Status AscGraphInfoComplete::InferOutput(const ge::AscGraph &graph) {
   for (auto node : graph.GetAllNodes()) {
     auto it = kOpTypeToCompleter.find(node->GetType());
-    ASCCOMMON_ASSERT_TRUE((it != kOpTypeToCompleter.end()), "InferOutput unsupported node name:[%s], type: [%s].",
-                          node->GetNamePtr(), node->GetTypePtr());
+    GE_ASSERT_TRUE((it != kOpTypeToCompleter.end()), "InferOutput unsupported node name:[%s], type: [%s].",
+                   node->GetNamePtr(), node->GetTypePtr());
     it->second.infer_output(node);
   }
 
-  return ASCCOMMON_SUC;
+  return ge::SUCCESS;
 }
 
-int32_t AscGraphInfoComplete::CompleteApiInfo(const ge::AscGraph &optimize_graph) {
+Status AscGraphInfoComplete::CompleteApiInfo(const ge::AscGraph &optimize_graph) {
   for (auto node : optimize_graph.GetAllNodes()) {
     auto it = kOpTypeToCompleter.find(node->GetType());
-    ASCCOMMON_ASSERT_TRUE((it != kOpTypeToCompleter.end()), "CompleteApiInfo unsupported node name:[%s], type: [%s].",
-                          node->GetNamePtr(), node->GetTypePtr());
+    GE_ASSERT_TRUE((it != kOpTypeToCompleter.end()), "CompleteApiInfo unsupported node name:[%s], type: [%s].",
+                   node->GetNamePtr(), node->GetTypePtr());
     it->second.complete_api_info(node);
   }
-  return ASCCOMMON_SUC;
+  return ge::SUCCESS;
 }
 }  // namespace optimize

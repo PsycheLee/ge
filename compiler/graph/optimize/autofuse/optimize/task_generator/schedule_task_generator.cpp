@@ -19,27 +19,26 @@
 #include "task_generator/schedule_group_partitioner.h"
 
 namespace optimize {
-int32_t ScheduleTaskGenerator::GenerateTasks(::ascir::ImplGraph &optimize_graph, std::vector<ScheduleTask> &tasks) {
+Status ScheduleTaskGenerator::GenerateTasks(::ascir::ImplGraph &optimize_graph, std::vector<ScheduleTask> &tasks) {
   std::vector<ascir::ImplGraph> optimize_graphs;
-  ASCCOMMON_CHK_STATUS_RET(GenerateScheduleCases(optimize_graph, optimize_graphs),
-                           "GenerateScheduleCases failed");
+  GE_CHK_STATUS_RET(GenerateScheduleCases(optimize_graph, optimize_graphs), "GenerateScheduleCases failed");
   for (const auto &graph : optimize_graphs) {
     ScheduleTask task{graph, {}};
-    ASCCOMMON_CHK_STATUS_RET(ScheduleGroupGraphPartitioner::PartitionByConnectivity(graph, task.grouped_graphs),
-                             "Failed to partition graph");
+    GE_CHK_STATUS_RET(ScheduleGroupGraphPartitioner::PartitionByConnectivity(graph, task.grouped_graphs),
+                      "Failed to partition graph");
     tasks.emplace_back(std::move(task));
   }
-  return ASCCOMMON_SUC;
+  return ge::SUCCESS;
 }
 
-int32_t ScheduleTaskGenerator::GenerateScheduleCases(ascir::ImplGraph &owner_graph,
-                                                     std::vector<ascir::ImplGraph> &graphs) {
+Status ScheduleTaskGenerator::GenerateScheduleCases(ascir::ImplGraph &owner_graph,
+                                                    std::vector<ascir::ImplGraph> &graphs) {
   // 当前只有这一种场景
-  ASCCOMMON_CHK_STATUS_RET(ConcatFusionCaseGenerator().Generate(owner_graph, graphs),
-                           "Failed to generate fusion cases for concat");
+  GE_CHK_STATUS_RET(ConcatFusionCaseGenerator().Generate(owner_graph, graphs),
+                    "Failed to generate fusion cases for concat");
   if (graphs.empty()) {
     graphs.emplace_back(owner_graph);
   }
-  return ASCCOMMON_SUC;
+  return ge::SUCCESS;
 }
 }  // namespace

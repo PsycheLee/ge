@@ -15,14 +15,13 @@
  */
 
 #include "tiling_group.h"
-#include "ascgen_log.h"
 #include "ascir_ops_utils.h"
 #include "ascgraph_info_complete.h"
 #include "schedule_utils.h"
 
 namespace optimize::autoschedule {
 namespace {
-static constexpr int64_t kDefaultGroup = -1;
+constexpr int64_t kDefaultGroup = -1;
 void PrintGroup(std::stringstream &ss, const std::string &name, const std::vector<ge::AxisId> &group) {
   ss << name << "[";
   for (auto axis_id : group) {
@@ -53,19 +52,18 @@ std::string AxisGroup::ToString() const {
 
 extern "C" {
 int32_t GenAscGraphAxisGroup(const ge::AscGraph &graph, AxisGroup &axes_group) {
-  ASCCOMMON_CHK_STATUS_RET(AscGraphInfoComplete::CompleteApiInfo(graph));
-  auto ret = optimize::autoschedule::TilingGroup::GenTilingGroup(graph, axes_group);
-  if (ret != 0) {
-    ERROR_PRINT("Gen axis map failed, graph[%s] may be invalid.", graph.GetName().c_str());
-  }
-  return ret;
+  GE_CHK_STATUS_RET(AscGraphInfoComplete::CompleteApiInfo(graph));
+
+  GE_CHK_STATUS_RET(TilingGroup::GenTilingGroup(graph, axes_group), "Gen axis map failed, graph[%s] may be invalid.",
+                    graph.GetName().c_str());
+  return ge::SUCCESS;
 }
 
 bool CanMergeAxisGroup(const AxisGroup &lhs, const AxisGroup &rhs, AxisGroup &merged_group) {
   merged_group = lhs;
   AxisGroup new_rhs = rhs;
   auto ret = optimize::autoschedule::TilingGroup::MergeAxesGroup(merged_group, new_rhs);
-  LOG_PRINT("Merged axis group: %s to target: %s, res:[%d].", rhs.ToString().c_str(), lhs.ToString().c_str(), ret);
+  GELOGI("Merged axis group: %s to target: %s, res:[%d].", rhs.ToString().c_str(), lhs.ToString().c_str(), ret);
   return ret;
 }
 }  // extern "C"
@@ -225,7 +223,7 @@ bool TilingGroup::MergeAxesGroup(AxisGroup &target, AxisGroup &src) {
   return iter->second(target, src);
 }
 
-int32_t TilingGroup::GenTilingGroup(const ascir::ImplGraph &impl_graph, AxisGroup &tiling_group) {
+Status TilingGroup::GenTilingGroup(const ascir::ImplGraph &impl_graph, AxisGroup &tiling_group) {
   std::vector<std::pair<std::string, AxisGroup>> node_name_to_tiling_group;
   std::set<ge::AxisId> n_group_set;
   for (const auto &node : impl_graph.GetAllNodes()) {
@@ -233,7 +231,7 @@ int32_t TilingGroup::GenTilingGroup(const ascir::ImplGraph &impl_graph, AxisGrou
       continue;
     }
     AxisGroup single_node_axes_group;
-    ASCCOMMON_CHK_STATUS_RET(GenAxisGroupForSingleNode(*node, single_node_axes_group));
+    GE_CHK_STATUS_RET(GenAxisGroupForSingleNode(*node, single_node_axes_group));
     n_group_set.insert(single_node_axes_group.n_group_.begin(), single_node_axes_group.n_group_.end());
     node_name_to_tiling_group.emplace_back(node->GetName(), single_node_axes_group);
   }
@@ -241,32 +239,30 @@ int32_t TilingGroup::GenTilingGroup(const ascir::ImplGraph &impl_graph, AxisGrou
 
   // merge xyr groups.
   for (auto &iter : node_name_to_tiling_group) {
-    if (!MergeAxesGroup(tiling_group, iter.second)) {
-      ERROR_PRINT("Merged axis group: %s to target: %s failed, the graph [%s] cannot be fused.",
-                  iter.second.ToString().c_str(), tiling_group.ToString().c_str(), impl_graph.GetName().c_str());
-      return ASCCOMMON_ERR;
-    }
+    GE_ASSERT_TRUE(MergeAxesGroup(tiling_group, iter.second),
+                   "Merged axis group: %s to target: %s failed, the graph [%s] cannot be fused.",
+                   iter.second.ToString().c_str(), tiling_group.ToString().c_str(), impl_graph.GetName().c_str());
   }
 
-  return ASCCOMMON_SUC;
+  return ge::SUCCESS;
 }
 
-int32_t TilingGroup::GenElewiseTilingGroup(ge::AscNode &node, AxisGroup &axes_group) {
+Status TilingGroup::GenElewiseTilingGroup(ge::AscNode &node, AxisGroup &axes_group) {
   axes_group.y_group_ = node.attr.sched.axis;
   axes_group.axes_order_.reserve(axes_group.y_group_.size());
   for (size_t i = 0UL; i < axes_group.y_group_.size(); ++i) {
     axes_group.axes_order_.push_back(i);
   }
-  return ASCCOMMON_SUC;
+  return ge::SUCCESS;
 }
 
-int32_t TilingGroup::GenReduceTilingGroup(ge::AscNode &node, AxisGroup &axes_group) {
+Status TilingGroup::GenReduceTilingGroup(ge::AscNode &node, AxisGroup &axes_group) {
   const std::vector<ascir::AxisId> &axes = node.attr.sched.axis;
   const std::vector<ascir::SizeExpr> &src_strides = node.inputs[0].attr.strides;
   const std::vector<ascir::SizeExpr> &dst_strides = node.outputs[0].attr.strides;
-  ASCCOMMON_ASSERT_TRUE((src_strides.size() == dst_strides.size()),
-                        "The output dim cnt [%zu] of reduce mismatch with input dim cnt [%zu].", dst_strides.size(),
-                        src_strides.size());
+  GE_ASSERT_TRUE((src_strides.size() == dst_strides.size()),
+                 "The output dim cnt [%zu] of reduce mismatch with input dim cnt [%zu].", dst_strides.size(),
+                 src_strides.size());
 
   uint32_t reduce_dim{0U};
   for (uint32_t i = 0U; i < src_strides.size(); ++i) {
@@ -275,7 +271,7 @@ int32_t TilingGroup::GenReduceTilingGroup(ge::AscNode &node, AxisGroup &axes_gro
       break;
     }
   }
-  ASCCOMMON_ASSERT_TRUE((reduce_dim < axes.size()), "reduce dim is unsupported for ub_reduce.");
+  GE_ASSERT_TRUE((reduce_dim < axes.size()), "reduce dim is unsupported for ub_reduce.");
   axes_group.axes_order_.reserve(axes.size());
   for (size_t i = 0UL; i < axes.size(); ++i) {
     if (i < reduce_dim) {
@@ -285,21 +281,16 @@ int32_t TilingGroup::GenReduceTilingGroup(ge::AscNode &node, AxisGroup &axes_gro
       axes_group.n_group_.push_back(axes[i]);
     }
   }
-  return ASCCOMMON_SUC;
+  return ge::SUCCESS;
 }
 
-int32_t TilingGroup::GenTransposeTilingGroup(ge::AscNode &node, AxisGroup &axes_group) {
-  axes_group.y_group_ = node.attr.sched.axis;
-  return ASCCOMMON_SUC;
-}
-
-int32_t TilingGroup::GenConcatTilingGroup(ge::AscNode &node, AxisGroup &axes_group) {
+Status TilingGroup::GenConcatTilingGroup(ge::AscNode &node, AxisGroup &axes_group) {
   const std::vector<ascir::AxisId> &axes = node.attr.sched.axis;
   const std::vector<ascir::SizeExpr> &input_repeats = node.inputs[0].attr.repeats;
   const std::vector<ascir::SizeExpr> &output_repeats = node.outputs[0].attr.repeats;
-  ASCCOMMON_ASSERT_TRUE((input_repeats.size() == output_repeats.size()),
-                        "The output dim cnt [%zu] of concat mismatch with input dim cnt [%zu].", output_repeats.size(),
-                        input_repeats.size());
+  GE_ASSERT_TRUE((input_repeats.size() == output_repeats.size()),
+                 "The output dim cnt [%zu] of concat mismatch with input dim cnt [%zu].", output_repeats.size(),
+                 input_repeats.size());
 
   ascir::SizeExpr pre_size = ge::ops::One;
   uint32_t concat_dim{0U};
@@ -317,7 +308,7 @@ int32_t TilingGroup::GenConcatTilingGroup(ge::AscNode &node, AxisGroup &axes_gro
     for (size_t i = 0UL; i < axes_group.y_group_.size(); ++i) {
       axes_group.axes_order_.push_back(i);
     }
-    return ASCCOMMON_SUC;
+    return ge::SUCCESS;
   }
 
   axes_group.axes_order_.reserve(axes.size());
@@ -334,7 +325,7 @@ int32_t TilingGroup::GenConcatTilingGroup(ge::AscNode &node, AxisGroup &axes_gro
   for (auto &input_view : node.inputs()) {
     axes_group.n_group_.push_back(input_view->attr.axis[concat_dim]);
   }
-  return ASCCOMMON_SUC;
+  return ge::SUCCESS;
 }
 
 void TilingGroup::NormGroup(AxisGroup &group) {
@@ -351,26 +342,21 @@ bool TilingGroup::IsXYREmptyGroup(const AxisGroup &axis_group) {
 }
 
 // tiling group的生成应该考虑api的能力，特别是当api有明确的轴不可切时，应当放入Ngroup
-int32_t TilingGroup::GenAxisGroupForSingleNode(ge::AscNode &node, AxisGroup &axes_group) {
+Status TilingGroup::GenAxisGroupForSingleNode(ge::AscNode &node, AxisGroup &axes_group) {
   static std::map<ascir::ComputeType, AxisGroupGenFunc> compute_type_to_group_gen_func = {
       {ge::ComputeType::kComputeElewise, TilingGroup::GenElewiseTilingGroup},
       {ge::ComputeType::kComputeBroadcast, TilingGroup::GenElewiseTilingGroup},
       {ge::ComputeType::kComputeLoad, TilingGroup::GenElewiseTilingGroup},
       {ge::ComputeType::kComputeStore, TilingGroup::GenElewiseTilingGroup},
       {ge::ComputeType::kComputeReduce, TilingGroup::GenReduceTilingGroup},
-      {ge::ComputeType::kComputeTranspose, TilingGroup::GenTransposeTilingGroup},
       {ge::ComputeType::kComputeConcat, TilingGroup::GenConcatTilingGroup},
   };
 
   auto iter = compute_type_to_group_gen_func.find(node.attr.api.compute_type);
-  if (iter != compute_type_to_group_gen_func.end()) {
-    ASCCOMMON_CHK_STATUS_RET(iter->second(node, axes_group), "Gen tiling case failed, compute type [%u].",
-                             static_cast<uint32_t>(node.attr.api.compute_type));
-  } else {
-    ERROR_PRINT("Unsupported compute type [%u].", static_cast<uint32_t>(node.attr.api.compute_type));
-    return ASCCOMMON_ERR;
-  }
-  return ASCCOMMON_SUC;
+  GE_ASSERT_TRUE(iter != compute_type_to_group_gen_func.end(), "Unsupported compute type [%u].", node.attr.api.compute_type);
+  GE_CHK_STATUS_RET(iter->second(node, axes_group), "Gen tiling case failed, compute type [%u].",
+                           static_cast<uint32_t>(node.attr.api.compute_type));
+  return ge::SUCCESS;
 }
 
 }  // namespace optimize::autoschedule

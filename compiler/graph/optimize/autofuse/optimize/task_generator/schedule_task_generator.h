@@ -29,9 +29,9 @@ struct ScheduleTask {
 
 class ScheduleTaskGenerator {
  public:
-  static int32_t GenerateTasks(::ascir::ImplGraph &optimize_graph, std::vector<ScheduleTask> &tasks);
+  static Status GenerateTasks(::ascir::ImplGraph &optimize_graph, std::vector<ScheduleTask> &tasks);
  private:
-  static int32_t GenerateScheduleCases(::ascir::ImplGraph &owner_graph, std::vector<ascir::ImplGraph> &graphs);
+  static Status GenerateScheduleCases(::ascir::ImplGraph &owner_graph, std::vector<ascir::ImplGraph> &graphs);
 };
 }  // namespace optimize
 

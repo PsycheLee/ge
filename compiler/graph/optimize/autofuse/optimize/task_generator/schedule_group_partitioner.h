@@ -18,20 +18,21 @@
 #define ASCGEN_DEV_SRC_OPTIMIZE_TASK_GENERATOR_SCHEDULE_GROUP_PARTITIONER_H_
 
 #include "ascir.h"
+#include "ascgen_log.h"
 
 namespace optimize {
 class ScheduleGroupGraphPartitioner {
  public:
-  static int32_t PartitionByConnectivity(const ::ascir::ImplGraph &optimize_graph,
+  static Status PartitionByConnectivity(const ::ascir::ImplGraph &optimize_graph,
                                          std::vector<::ascir::ImplGraph> &sub_optimize_graphs);
  private:
-  static int32_t AddConnectedNodes(const ge::AscNodePtr &root_node,
+  static Status AddConnectedNodes(const ge::AscNodePtr &root_node,
                                    ::ascir::ImplGraph &sub_graph,
                                    std::set<ge::NodePtr> &all_visited);
 
-  static int32_t DoCopyAscNodeTensorAttr(const ge::AscNodePtr &src_node, ge::AscNodePtr &dst_node);
+  static Status DoCopyAscNodeTensorAttr(const ge::AscNodePtr &src_node, ge::AscNodePtr &dst_node);
 
-  static int32_t CopyHintGraphAttr(const ascir::HintGraph &src_graph, ascir::HintGraph &dst_graph);
+  static Status CopyHintGraphAttr(const ascir::HintGraph &src_graph, ascir::HintGraph &dst_graph);
   static bool CompareByNodeId(const ge::AscNodePtr &lhs, const ge::AscNodePtr &rhs);
 };
 }  // optimize

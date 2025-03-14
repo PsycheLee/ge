@@ -19,6 +19,7 @@
 
 #include "ascend_ir.h"
 #include "ascir.h"
+#include "ascgen_log.h"
 #include "autoschedule/axis_group.h"
 
 namespace optimize::autoschedule {
@@ -46,17 +47,16 @@ class TilingGroup {
    * 由于Ngroup会前后传播，因此采用的策略是先提取公共的Ngroup作为axis_group的Ngroup，
    * Merge前先每个TilingGroup中XYR中归属Ngroup的轴移除再重新按照XYR三个Group进行merge。
    */
-  static int32_t GenTilingGroup(const ascir::ImplGraph &impl_graph, AxisGroup &tiling_group);
+  static Status GenTilingGroup(const ascir::ImplGraph &impl_graph, AxisGroup &tiling_group);
   static bool MergeAxesGroup(AxisGroup &target, AxisGroup &src);
   static void NormGroup(AxisGroup &axis_group);
 
  private:
-  static int32_t GenAxisGroupForSingleNode(ge::AscNode &node, AxisGroup &axes_group);
+  static Status GenAxisGroupForSingleNode(ge::AscNode &node, AxisGroup &axes_group);
 
-  static int32_t GenElewiseTilingGroup(ge::AscNode &node, AxisGroup &axes_group);
-  static int32_t GenReduceTilingGroup(ge::AscNode &node, AxisGroup &axes_group);
-  static int32_t GenTransposeTilingGroup(ge::AscNode &node, AxisGroup &axes_group);
-  static int32_t GenConcatTilingGroup(ge::AscNode &node, AxisGroup &axes_group);
+  static Status GenElewiseTilingGroup(ge::AscNode &node, AxisGroup &axes_group);
+  static Status GenReduceTilingGroup(ge::AscNode &node, AxisGroup &axes_group);
+  static Status GenConcatTilingGroup(ge::AscNode &node, AxisGroup &axes_group);
   static bool IsXYREmptyGroup(const AxisGroup &axis_group);
   static GroupType GetGroupType(const AxisGroup &axis_group);
 };

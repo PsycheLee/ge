@@ -19,6 +19,7 @@
 
 #include "ascir.h"
 #include "schedule_result.h"
+#include "ascgen_log.h"
 #include "task_generator/schedule_task_generator.h"
 
 namespace optimize {
@@ -28,10 +29,10 @@ class Optimizer {
  public:
   explicit Optimizer(const OptimizerOptions &options);
 
-  int32_t Optimize(const ge::ComputeGraphPtr &fused_graph, ge::AscGraph &hint_graph,
-                   std::vector<::ascir::ScheduleResult> &schedule_results);
+  Status Optimize(const ge::ComputeGraphPtr &fused_graph, ge::AscGraph &hint_graph,
+                  std::vector<::ascir::ScheduleResult> &schedule_results);
 
-  int32_t Optimize(ascir::HintGraph &graph, std::vector<::ascir::ScheduleResult> &schedule_results);
+  Status Optimize(ascir::HintGraph &graph, std::vector<::ascir::ScheduleResult> &schedule_results);
 
   /**
    * 自动调度
@@ -39,24 +40,23 @@ class Optimizer {
    * @param [in] optimizer_graph 优化后的图
    * @param [out] impl_graphs 输出不同tiling策略切分的图
    */
-  int32_t AutoScheduler(const ascir::HintGraph &graph, ascir::ImplGraph &optimizer_graph,
-                    std::vector<ascir::ImplGraph> &impl_graphs);
+  Status AutoScheduler(const ascir::HintGraph &graph, ascir::ImplGraph &optimizer_graph,
+                       std::vector<ascir::ImplGraph> &impl_graphs);
 
-  int32_t SelectLoopAxis(const ascir::HintGraph &graph, std::vector<ascir::ImplGraph> &impl_graphs);
+  Status SelectLoopAxis(const ascir::HintGraph &graph, std::vector<ascir::ImplGraph> &impl_graphs);
 
   /**
    * Buf/Que 分配
    * @param [in] graph 原始图
    * @param [in,out] impl_graphs schduler后的图，同时也将内存分配设置到这些图上
    */
-  int32_t BufQueAlloc(const ascir::HintGraph &graph, std::vector<ascir::ImplGraph> &impl_graphs);
-  int32_t BufQueAlloc(const ascir::HintGraph &graph, ascir::ImplGraph &impl_graph);
+  Status BufQueAlloc(const ascir::HintGraph &graph, std::vector<ascir::ImplGraph> &impl_graphs);
+  Status BufQueAlloc(const ascir::HintGraph &graph, ascir::ImplGraph &impl_graph);
 
  private:
-  int32_t GraphPass(ascir::ImplGraph &impl_graph) const;
-  int32_t AutoScheduler(ascir::HintGraph &hint_graph,
-                        ScheduleTask &schedule_task,
-                        ::ascir::ScheduleResult &schedule_result);
+  Status GraphPass(ascir::ImplGraph &impl_graph) const;
+  Status AutoScheduler(ascir::HintGraph &hint_graph, ScheduleTask &schedule_task,
+                       ::ascir::ScheduleResult &schedule_result);
 };
 }  // namespace optimize
 
