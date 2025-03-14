@@ -105,7 +105,10 @@ static graphStatus TileSymbolicKernelCompute(gert::InferSymbolComputeContext *co
          SymbolicInfoUtils::VectorToStr(multiples_dims).c_str());
   // 获取value的值
   auto x_symbols = context->GetInputSymbolTensor(kXInputIndex)->GetSymbolicValue();
-
+  if (x_symbols == nullptr || x_symbols->empty()) {
+    GELOGI("get input symbolic value failed");
+    return UNSUPPORTED;
+  }
   // 扩展x_symbols
   auto output_symbols = context->GetOutputSymbolTensor(kOutputIndex);
   GE_ASSERT_SUCCESS(TileInputXSymbols(x_dims, multiples_dims, *x_symbols, *output_symbols->MutableSymbolicValue()));

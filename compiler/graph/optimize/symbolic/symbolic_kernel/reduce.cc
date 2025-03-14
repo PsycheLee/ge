@@ -106,7 +106,10 @@ static graphStatus ReduceProdSymbolicKernelCompute(gert::InferSymbolComputeConte
   // 获取InputSymbolsValue
   // 获取输入的值
   auto input_x_symbols = context->GetInputSymbolTensor(kXInputIndex)->GetSymbolicValue();
-
+  if (input_x_symbols == nullptr || input_x_symbols->empty()) {
+    GELOGI("get input symbolic value failed");
+    return UNSUPPORTED;
+  }
   // 获取axis
   std::vector<int64_t> axis_dims;
   auto ret = GetAxisDims(context, axis_dims);

@@ -1265,6 +1265,7 @@ set(DATA_FLOW_GRAPH_TEST_FILES
     "pne/data_flow_graph/inner_pp_unittest.cc"
     "pne/data_flow_graph/model_pp_unittest.cc"
 )
+file(GLOB_RECURSE SYMBOL_SHAPE_INFER_FUNCS_TEST_SRCS CONFIGURE_DEPENDS "graph/optimize/symbolic/*.cc")
 
 set(MULTI_PARTS_TEST_FILES
     "${AIR_CODE_DIR}/tests/ut/ge/test_tools_task_info.cc"
