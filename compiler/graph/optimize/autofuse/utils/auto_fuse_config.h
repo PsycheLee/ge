@@ -11,8 +11,17 @@
 #define AIR_CXX_COMPILER_GRAPH_OPTIMIZE_AUTOFUSE_UTILS_AUTO_FUSE_CONFIG_H_
 #include <cstdint>
 #include <cstdlib>
+#include <string>
 
 namespace ge {
+inline bool ReadBoolEnv(const char *env_name, const bool default_value) {
+  const char *env_value = std::getenv(env_name);
+  if (env_value == nullptr) {
+    return default_value;
+  }
+  return std::string(env_value) == "1";
+}
+
 class AutoFuseConfig {
  public:
   struct FusionStrategySolverConfig {
@@ -25,6 +34,8 @@ class AutoFuseConfig {
     int64_t max_fused_loop_ops{64};      // loop融合循环节点的最大loop ops数
     int64_t max_fused_loop_loads{4};     // loop融合循环节点的最大load数
     int64_t max_k_for_vectorize_mm{32};  // 在n=1时，k小于等于该值，则触发将mm转换为mul+reduce的vector计算
+    bool experimental_lowering_reduce = ReadBoolEnv("EXPERIMENTAL_LOWERING_REDUCE", false);
+    bool experimental_lowering_concat = ReadBoolEnv("EXPERIMENTAL_LOWERING_CONCAT", false);
   };
 
  public:
