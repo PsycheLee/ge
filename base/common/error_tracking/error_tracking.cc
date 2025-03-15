@@ -31,12 +31,13 @@ void ErrorTracking::AddTaskOpdescInfo(const OpDescPtr &op, const TaskKey &key,
       (op != nullptr) ? op->GetName().c_str() : "null",
       key.GetTaskId(), key.GetStreamId(), key.GetThreadId(), key.GetContextId());
     if (map.size() >= max_count) {
-      map.erase(map.begin());
+      (void)map.erase(map.begin());
     }
     map[key] = op;
 }
 
-void ErrorTracking::GetTaskOpdescInfo(OpDescPtr &op, const TaskKey &key, std::map<TaskKey, OpDescPtr> &map) {
+void ErrorTracking::GetTaskOpdescInfo(OpDescPtr &op, const TaskKey &key,
+  const std::map<TaskKey, OpDescPtr> &map) {
     const std::lock_guard<std::mutex> lk(mutex_);
     auto iter = map.find(key);
     if (iter != map.end()) {
@@ -44,7 +45,8 @@ void ErrorTracking::GetTaskOpdescInfo(OpDescPtr &op, const TaskKey &key, std::ma
     }
 }
 
-void ErrorTracking::GetTaskOpdescInfo(OpDescPtr &op, const TaskKey &key, std::map<uint32_t, std::map<TaskKey, OpDescPtr>> &map)
+void ErrorTracking::GetTaskOpdescInfo(OpDescPtr &op, const TaskKey &key,
+  const std::map<uint32_t, std::map<TaskKey, OpDescPtr>> &map)
 {
   const std::lock_guard<std::mutex> lk(mutex_);
   for (const auto& pair : map) {

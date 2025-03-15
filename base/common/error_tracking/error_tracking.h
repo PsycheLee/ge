@@ -90,7 +90,7 @@ public:
     const std::lock_guard<std::mutex> lk(mutex_);
     auto it = graph_task_to_opdesc_.find(model);
     if (it != graph_task_to_opdesc_.end()) {
-        graph_task_to_opdesc_.erase(it);
+        (void)graph_task_to_opdesc_.erase(it);
     }
   }
 
@@ -98,8 +98,10 @@ private:
 ErrorTracking();
 void AddTaskOpdescInfo(const OpDescPtr &op, const TaskKey &key,
   std::map<TaskKey, OpDescPtr> &map, uint32_t max_count) const;
-void GetTaskOpdescInfo(OpDescPtr &op, const TaskKey &key, std::map<TaskKey, OpDescPtr> &map);
-void GetTaskOpdescInfo(OpDescPtr &op, const TaskKey &key, std::map<uint32_t, std::map<TaskKey, OpDescPtr>> &map);
+void GetTaskOpdescInfo(OpDescPtr &op, const TaskKey &key,
+  const std::map<TaskKey, OpDescPtr> &map);
+void GetTaskOpdescInfo(OpDescPtr &op, const TaskKey &key,
+  const std::map<uint32_t, std::map<TaskKey, OpDescPtr>> &map);
 std::mutex mutex_;
 uint32_t single_op_max_count_{4096U};
 std::map<uint32_t, std::map<TaskKey, OpDescPtr>> graph_task_to_opdesc_;
