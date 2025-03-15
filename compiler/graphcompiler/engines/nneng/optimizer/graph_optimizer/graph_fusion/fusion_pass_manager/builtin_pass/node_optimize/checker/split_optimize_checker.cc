@@ -16,6 +16,7 @@ bool SplitOptimizeChecker::Check(const ge::NodePtr &node_ptr) const {
          IsInputNotData(node_ptr) && !UnknownShapeUtils::IsUnknownShapeOp(*node_ptr->GetOpDesc());
 }
 bool SplitOptimizeChecker::IsMultiDataOutputs(const ge::NodePtr &node_ptr) const {
+  FE_CHECK_NOTNULL(node_ptr);
   return node_ptr->GetAllOutDataAnchors().size() > 1;
 }
 

@@ -2120,6 +2120,7 @@ Status HeavyFormatPropagation::PropagateSubDataBackwards(const NodeInfoPtr &curr
   }
   tensor_info_ptr->heavy_format = curr_node_info->propagation_info.heavy_format;
   tensor_info_ptr->sub_format = curr_node_info->propagation_info.sub_format;
+  FE_CHECK_NOTNULL(current_tensor);
   if (!HeavyFormatSelector::IsHeavyFormatConsistentWithOriFormat(current_tensor, tensor_info_ptr->heavy_format,
       current_tensor->GetDataType(), current_node->GetOpDesc())) {
     FE_LOGD("Original format %u is not consistent with heavy format %u.", current_tensor->GetOriginFormat(),
@@ -2290,7 +2291,7 @@ bool HeavyFormatPropagation::IsFormatAgnosticAnchor(const ge::NodePtr &current_n
       auto index = next_node->anchor_index_of_curr_node;
       if (ge::AttrUtils::GetListInt(next_op_desc, INPUT_FORMAT_AGNOSTIC_EXCEPTION, invalid_anchors) &&
           std::find(invalid_anchors.begin(), invalid_anchors.end(), index) != invalid_anchors.end()) {
-        FE_LOGD("Stop propagation by heavy format %u from weight %s because its user %s's input %u is in exception.",
+        FE_LOGD("Stop propagation by heavy format %u from weight %s because its user %s's input %d is in exception.",
                 heavy_format, current_node->GetName().c_str(), next_op_desc->GetName().c_str(), index);
         return false;
       }

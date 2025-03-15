@@ -396,11 +396,11 @@ void AutomaticBufferFusion::FuseOneProducer(ge::ComputeGraph &graph, const ge::N
       }
       auto scope_info = scope_id_nodes_map_.find(consumer_scope_id);
       if (scope_info != scope_id_nodes_map_.end()) {
-        vector<ge::NodePtr> fusion_nodes;
+        vector<ge::NodePtr> local_fusion_nodes;
         for (const auto &ele : scope_info->second.nodes) {
-          fusion_nodes.emplace_back(ele.second);
+          local_fusion_nodes.emplace_back(ele.second);
         }
-        connection_matrix_->Update(graph, fusion_nodes);
+        connection_matrix_->Update(graph, local_fusion_nodes);
       }
     }
   }

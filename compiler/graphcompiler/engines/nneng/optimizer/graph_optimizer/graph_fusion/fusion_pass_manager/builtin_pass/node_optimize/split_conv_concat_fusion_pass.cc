@@ -485,6 +485,7 @@ Status SplitConvConcatFusionPass::PatternConcatSplit(ge::NodePtr &concat, ge::No
     }
   }
   size_t count = 0;
+  FE_CHECK_NOTNULL(split);
   for (size_t i = 0; i < split->GetAllOutDataAnchors().size(); ++i) {
     FE_CHECK_NOTNULL(split->GetOutDataAnchor(i));
     for (size_t j = 0; j < split->GetOutDataAnchor(i)->GetPeerInDataAnchors().size(); ++j) {

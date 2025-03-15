@@ -65,6 +65,7 @@ bool SplitNOptimizer::InputCheck(ge::NodePtr split_node) const {
       return false;
     }
     if ((in_node->GetType() == TRANSDATA || in_node->GetType() == RESHAPE) && (in_node->GetAllInDataAnchors().size() != 0)) {
+      FE_CHECK_NOTNULL(in_node->GetInDataAnchor(0));
       auto peerOutAnchor = in_node->GetInDataAnchor(0)->GetPeerOutAnchor();
       if (peerOutAnchor == nullptr) {
         FE_LOGD("in_node[%s]'s first peer in anchor is null", in_node->GetName().c_str());

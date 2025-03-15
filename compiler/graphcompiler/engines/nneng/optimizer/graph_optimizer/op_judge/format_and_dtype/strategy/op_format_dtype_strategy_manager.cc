@@ -26,6 +26,7 @@ Status RunStrategyWithPrecisionMode(const fe::PrecisionMode &precision_mode,
     case fe::PrecisionMode::ENUM_ALLOW_FP32_TO_FP16:
     case fe::PrecisionMode::ENUM_ALLOW_MIX_PRECISION_FP16: {
       ForbiddenDtype fbd_dtype = ForbiddenDtype::FORBIDDEN_BF16;
+      FE_CHECK_NOTNULL(basic_info.cur_tensor_desc);
       ge::DataType origin_dtype = basic_info.cur_tensor_desc->GetDataType();
       if (origin_dtype == ge::DT_BF16) {
         fbd_dtype = ForbiddenDtype::FORBIDDEN_NONE;
@@ -35,6 +36,7 @@ Status RunStrategyWithPrecisionMode(const fe::PrecisionMode &precision_mode,
     case fe::PrecisionMode::ENUM_ALLOW_FP32_TO_BF16:
     case fe::PrecisionMode::ENUM_ALLOW_MIX_PRECISION_BF16: {
       ForbiddenDtype fbd_dtype = ForbiddenDtype::FORBIDDEN_FP16;
+      FE_CHECK_NOTNULL(basic_info.cur_tensor_desc);
       ge::DataType origin_dtype = basic_info.cur_tensor_desc->GetDataType();
       if (origin_dtype == ge::DT_FLOAT16) {
         fbd_dtype = ForbiddenDtype::FORBIDDEN_NONE;

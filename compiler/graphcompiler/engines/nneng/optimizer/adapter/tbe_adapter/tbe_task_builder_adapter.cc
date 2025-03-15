@@ -601,6 +601,9 @@ Status TbeTaskBuilderAdapter::HandleAnchorWeight(const size_t &anchor_index) {
   auto in_desc_ptr = op_desc_->MutableInputDesc(static_cast<uint32_t>(anchor_index));
 
   int64_t weight_offset = 0;
+  if(in_desc_ptr == nullptr) {
+    return FAILED;
+  }
   if (ge::TensorUtils::GetDataOffset(*in_desc_ptr, weight_offset) != ge::GRAPH_SUCCESS) {
     REPORT_FE_ERROR("[GenTask][HandleAnchor][Node %s type %s]: Get weight offset failed.",
                     op_name.c_str(), op_type.c_str());
