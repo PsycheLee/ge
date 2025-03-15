@@ -19,7 +19,7 @@
 
 namespace ge {
 namespace asc_adapt {
-inline Status SortingForCodegen(AscGraph &asc_graph) {
+inline Status SortingForCodegen(AscGraph &asc_graph, [[maybe_unused]] const NodePtr &asc_node) {
   // asc graph所有node根据topo id排序
   TopologicalSorting(AscGraphUtils::GetComputeGraph(asc_graph));
   return SUCCESS;

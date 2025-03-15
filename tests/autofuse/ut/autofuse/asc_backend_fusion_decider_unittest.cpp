@@ -586,10 +586,8 @@ std::shared_ptr<AscGraph> CreatCalcRstdAscGraph(ge::AscGraph &graph) {
 
   auto x_out_node = graph.FindNode("x_out_calc_rstd");
   auto x_out_node1 = graph.FindNode("x_out1_calc_rstd");
-  auto compute_graph = x_out_node->GetOwnerComputeGraph();
-  std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}, {x_out_node1, 0}};
-  compute_graph->SetOutputSize(2U);
-  compute_graph->SetGraphOutNodesInfo(output_nodes);
+  AscGraphUtils::GetComputeGraph(graph)->AddOutputNodeByIndex(x_out_node, 0);
+  AscGraphUtils::GetComputeGraph(graph)->AddOutputNodeByIndex(x_out_node1, 1);
   return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
 }
 
@@ -2044,5 +2042,110 @@ TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_FusedNodeInputNumsEx
   AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().max_input_nums_after_fuse = 2;
   EXPECT_EQ(decider.CanFuseHorizontal(add1, assign1), false);
   AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().max_input_nums_after_fuse = default_value;
+}
+
+TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_UpdateDataAndOutputIndex_Ok) {
+  AscBackendFusionDecider decider;
+  ComputeGraphPtr compute_graph = BuildGraph1("AscBackend");
+  ASSERT_NE(compute_graph, nullptr);
+  EXPECT_EQ(compute_graph->GetAllNodesSize(), 5);
+  auto addn1 = compute_graph->FindNode("addn1");
+  ASSERT_NE(addn1, nullptr);
+  auto shape1 = compute_graph->FindNode("shape1");
+  ASSERT_NE(shape1, nullptr);
+
+  auto op_desc1 = addn1->GetOpDescBarePtr();
+  auto op_desc2 = shape1->GetOpDescBarePtr();
+  ASSERT_NE(op_desc1, nullptr);
+  ASSERT_NE(op_desc2, nullptr);
+  auto attr1 = GetOrCreateAutoFuseAttrs(op_desc1);
+  auto attr2 = GetOrCreateAutoFuseAttrs(op_desc2);
+  ASSERT_NE(attr1, nullptr);
+  ASSERT_NE(attr2, nullptr);
+
+  ge::AscGraph reduce_graph1("reduce");
+  ge::AscGraph abs_graph2("abs");
+  attr1->SetAscGraph(CreatReduceAscGraph(reduce_graph1), loop::FuseType::kReduction);
+  attr2->SetAscGraph(CreatAbsAfterReduceAscGraph(abs_graph2));
+  ASSERT_EQ(decider.CanFuseVertical(addn1, shape1), true);
+
+  AscBackendPostProcessor post_processor;
+  EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
+
+  // 校验index节点加上
+  int64_t index = -1;
+  int64_t res_index = -1;
+  for (const auto &input_node : attr1->GetAscGraph()->GetInputNodes()) {
+    const auto attr = input_node->GetOpDesc()->GetAttrsGroup<AscNodeAttr>();
+    ASSERT_NE(attr, nullptr);
+    attr->ir_attr->GetAttrValue("index", res_index);
+    ASSERT_EQ(res_index, ++index);
+  }
+  index = -1;
+  res_index = -1;
+  auto output_nodes = GetInterAttrs(attr1).fused_subgraph_outputs;
+  for (const auto &output_node : output_nodes) {
+    const auto attr = output_node->GetOpDesc()->GetAttrsGroup<AscNodeAttr>();
+    ASSERT_NE(attr, nullptr);
+    attr->ir_attr->GetAttrValue("index", res_index);
+    ASSERT_EQ(res_index, ++index);
+  }
+}
+
+TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_UpdateDataAndOutputIndexMulRefs_Ok) {
+  AscBackendFusionDecider decider;
+  ComputeGraphPtr compute_graph = BuildGraph4("AscBackend");
+  EXPECT_EQ(compute_graph->GetAllNodesSize(), 8);
+  auto add0 = compute_graph->FindNode("add0");
+  ASSERT_NE(add0, nullptr);
+  auto add1 = compute_graph->FindNode("add1");
+  ASSERT_NE(add1, nullptr);
+  auto add2 = compute_graph->FindNode("add2");
+  ASSERT_NE(add2, nullptr);
+  auto op_desc0 = add0->GetOpDescBarePtr();
+  auto op_desc1 = add1->GetOpDescBarePtr();
+  auto op_desc2 = add2->GetOpDescBarePtr();
+  ASSERT_NE(op_desc0, nullptr);
+  ASSERT_NE(op_desc1, nullptr);
+  ASSERT_NE(op_desc2, nullptr);
+  auto attr0 = GetOrCreateAutoFuseAttrs(op_desc0);
+  auto attr1 = GetOrCreateAutoFuseAttrs(op_desc1);
+  auto attr2 = GetOrCreateAutoFuseAttrs(op_desc2);
+  ASSERT_NE(attr0, nullptr);
+  ASSERT_NE(attr1, nullptr);
+  ASSERT_NE(attr2, nullptr);
+  ge::AscGraph add_graph0("add0");
+  attr0->SetAscGraph(CreatAddAscGraph(add_graph0));
+  ge::AscGraph add_graph1("add1");
+  attr1->SetAscGraph(CreatAddAscGraph(add_graph1));
+  ge::AscGraph add_graph2("add2");
+  attr2->SetAscGraph(CreatAddAscGraph(add_graph2));
+
+  ASSERT_EQ(decider.CanFuseVertical(add0, add1), true);
+  ASSERT_EQ(decider.CanFuseVertical(add0, add2), true);
+
+  AscBackendPostProcessor post_processor;
+  EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
+
+  // 校验index节点加上
+  int64_t index = -1;
+  int64_t res_index = -1;
+  for (const auto &input_node : attr0->GetAscGraph()->GetInputNodes()) {
+    const auto attr = input_node->GetOpDesc()->GetAttrsGroup<AscNodeAttr>();
+    ASSERT_NE(attr, nullptr);
+    attr->ir_attr->GetAttrValue("index", res_index);
+    ASSERT_EQ(res_index, ++index);
+  }
+  // 去重后指向1个Output节点
+  index = 0;
+  res_index = -1;
+  auto output_nodes = GetInterAttrs(attr0).fused_subgraph_outputs;
+  ASSERT_EQ(output_nodes.size(), 2);
+  for (const auto &output_node : output_nodes) {
+    const auto attr = output_node->GetOpDesc()->GetAttrsGroup<AscNodeAttr>();
+    ASSERT_NE(attr, nullptr);
+    attr->ir_attr->GetAttrValue("index", res_index);
+    ASSERT_EQ(res_index, index);
+  }
 }
 }  // namespace ge

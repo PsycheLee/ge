@@ -93,7 +93,7 @@ inline Status UpdateTensorAttrs(const NodePtr &node, const std::vector<int64_t> 
   }
   return SUCCESS;
 }
-inline Status CompleteNodeAttrsOnAscGraph(AscGraph &asc_graph) {
+inline Status CompleteNodeAttrsOnAscGraph(AscGraph &asc_graph, [[maybe_unused]] const NodePtr &asc_node) {
   std::vector<int64_t> axis;
   const auto graph_attr = AscGraphUtils::GetComputeGraph(asc_graph)->GetAttrsGroup<AscGraphAttr>();
   GE_ASSERT_NOTNULL(graph_attr);

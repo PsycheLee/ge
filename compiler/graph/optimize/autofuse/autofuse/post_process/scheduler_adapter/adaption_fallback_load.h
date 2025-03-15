@@ -158,7 +158,7 @@ inline Status InsertBroadcastAndTranspose(AscGraph &asc_graph, const NodePtr &da
   return SUCCESS;
 }
 
-inline Status FallbackLoad(AscGraph &asc_graph) {
+inline Status FallbackLoad(AscGraph &asc_graph, [[maybe_unused]] const NodePtr &asc_node) {
   std::vector<int64_t> broadcast_info;
   std::vector<std::pair<int64_t, int64_t>> transpose_info;
   for (const auto &node : asc_graph.GetAllNodes()) {
