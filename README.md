@@ -306,6 +306,8 @@ GE源码编译依赖如下第三方库：
 | pybind11      | [Gitee](https://gitee.com/mirrors/pybind11/repository/archive/v2.10.3.tar.gz)&nbsp; &nbsp; &nbsp; &nbsp; &nbsp;[Github](https://github.com/pybind/pybind11/archive/refs/tags/v2.10.3.tar.gz) |
 | re2           | [Gitee](https://gitee.com/mirrors/re2/repository/archive/2021-11-01.tar.gz)&nbsp; &nbsp; &nbsp; &nbsp; &nbsp;[Github](https://github.com/google/re2/archive/refs/tags/2021-11-01.tar.gz) |
 | zlib          | [Gitee](https://gitee.com/mirrors/zlib/repository/archive/v1.2.13.tar.gz)&nbsp; &nbsp; &nbsp; &nbsp; &nbsp;[Github](https://github.com/madler/zlib/archive/refs/tags/v1.2.13.tar.gz) |
+| symengine     | [Gitee](https://gitee.com/mirrors/SymEngine/repository/archive/v0.11.1.zip)&nbsp; &nbsp; &nbsp; &nbsp; &nbsp;[Github](https://github.com/symengine/symengine/archive/refs/tags/v0.11.1.zip) |
+| boost         | [Gitee](https://archives.boost.io/release/1.82.0/source/boost_1_82_0.tar.gz)&nbsp; &nbsp; &nbsp; &nbsp; &nbsp;[Github](https://archives.boost.io/release/1.82.0/source/boost_1_82_0.tar.gz) |
 
 第三方库下载到本地后，请按照如下目录结构存放，压缩包也请按照如下所示命名：
 
@@ -335,7 +337,11 @@ GE源码编译依赖如下第三方库：
       │   └── v2.10.3.tar.gz
       ├── re2
       │   └── re2-2021-11-01.tar.gz
-      └── zlib
-          └── zlib-v1.2.13.tar.gz
+      ├── zlib
+      │   └── zlib-v1.2.13.tar.gz
+      ├── symengine
+      │   └── symengine-v0.11.1.zip
+      └── boost
+          └── boost_1_82_0.tar.gz
   ```
 
