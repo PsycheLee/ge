@@ -426,7 +426,7 @@ void GraphReplace::RecordOriginOpNames(const GraphMatchResult &match_result, con
     GraphPassUtil::RecordOriginalNames(original_nodes, node);
     GraphPassUtil::RecordOriginalOpAttrs(original_nodes, node->GetOpDesc(), rule_name);
     if (GraphPassUtil::StoreAndUpdataOriginFusionPassName(node->GetOpDesc(), original_nodes, rule_name) != SUCCESS) {
-      FE_LOGD("Record node[%s] Origin fusion pass name failed", node->GetName().c_str());
+      FE_LOGD("Record node[%s] Origin fusion pass name unsuccess", node->GetName().c_str());
     }
   }
 
@@ -1046,6 +1046,8 @@ bool GraphReplace::CheckShapeAndTypeContinuous(const map<FusionRuleAnchorPtr, se
   return true;
 }
 bool GraphReplace::CheckShape(ge::OutDataAnchorPtr out_anchor, ge::InDataAnchorPtr peer_in_anchor) const {
+  FE_CHECK_NOTNULL(out_anchor);
+  FE_CHECK_NOTNULL(peer_in_anchor);
   auto peer_node = peer_in_anchor->GetOwnerNode();
   auto node = out_anchor->GetOwnerNode();
   auto opdesc = node->GetOpDesc();

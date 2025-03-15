@@ -132,7 +132,7 @@ Status HeavyFormatSelector::CalcFormatScore(const ge::OpDesc::Vistor<ge::GeTenso
     auto kernel_dst_format = kernel_formats.at(kernel_format_index);
     auto kernel_dst_dtype = kernel_data_types.at(kernel_format_index);
     if (!IsHeavyFormatConsistentWithOriFormat(tensor, kernel_dst_format, kernel_dst_dtype, op_desc_ptr)) {
-        FE_LOGW("Original format %u is not consistent with kernel dst format %u, format_index[%zu] will be erased .",
+        FE_LOGW("Original format %u is not consistent with kernel dst format %u, format_index[%zu] will be erased.",
                 tensor->GetOriginFormat(), kernel_dst_format, index);
         return UNSUPPORT_FORMAT;
     }
@@ -204,7 +204,7 @@ Status HeavyFormatSelector::GetMostSuitableFormatIndex(const fe::OpKernelInfoPtr
     score_record_vec.emplace_back(score);
   }
 
-  FE_LOGD("The score is %s", StringUtils::IntegerVecToString(score_record_vec).c_str());
+  FE_LOGD("The score is %s.", StringUtils::IntegerVecToString(score_record_vec).c_str());
   auto largest_index = GetLargestElement(score_record_vec);
   if (largest_index != INVALID_KERNEL_INDEX) {
     most_suitable_index = matched_index_[largest_index];
@@ -239,7 +239,7 @@ Status HeavyFormatSelector::Match(const OpKernelInfoPtr &op_kernel_info_ptr,
     ret =
         precise_dtype_matcher_ptr_->FindSuitableDtype(kernel_data_types, current_data_type, matched_index_, ge::DT_MAX);
     if (ret == FAILED) {
-      FE_LOGD("Failed to FindSuitableDtype for node %s.", op_desc_ptr->GetName().c_str());
+      FE_LOGD("FindSuitableDtype for node %s unsuccess.", op_desc_ptr->GetName().c_str());
       return FAILED;
     }
   }
@@ -306,7 +306,7 @@ Status HeavyFormatSelector::SelectQualifiedFormat(const OpKernelInfoPtr &op_kern
 
   ret = MatchDtypeForAllInputAndOutput(op_kernel_info_ptr, current_node);
   if (ret != SUCCESS) {
-    FE_LOGD("Failed to MatchDtypeForAllInputAndOutput");
+    FE_LOGD("MatchDtypeForAllInputAndOutput unsuccess.");
     return FAILED;
   }
   return SUCCESS;

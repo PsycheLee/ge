@@ -272,7 +272,7 @@ bool SubOpsStore::CheckDtypeSupported(const ge::NodePtr &node, const ge::GeTenso
     (void)ge::AttrUtils::SetBool(op_desc_ptr, kMustPromoteFlag, true);
     return true;
   }
-  FE_LOGD("Check dtype for op[%s:%s] tensor %s, dtype %s, support data types is %s, precision_mode is %u failed",
+  FE_LOGD("Check dtype for op[%s:%s] tensor %s, dtype %s, support data types is %s, precision_mode is %u unsuccess",
       op_desc_ptr->GetNamePtr(),
       op_desc_ptr->GetTypePtr(),
       input_or_output_info_ptr->GetUniqueName().c_str(),

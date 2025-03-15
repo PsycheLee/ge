@@ -237,7 +237,7 @@ Status MemorySlice::GenerateManualDataCtxParam(const ge::NodePtr &node, int32_t 
   std::vector<int64_t> shape_dims = shape.GetDims();
   (void)ge::AttrUtils::GetBool(node->GetOpDesc(), kFftsFirstSliceFlag, is_first_slice);
   if (is_first_slice && !is_input) {
-    FFTS_LOGD("is_first_slice node:%s, change the shape and slice info", node->GetName().c_str());
+    FFTS_LOGD("is_first_slice node:%s, change the shape and slice info.", node->GetName().c_str());
     std::vector<std::vector<int64_t>> ori_output_tensor_shape;
     (void)ge::AttrUtils::GetListListInt(node->GetOpDesc(), "ori_output_tensor_shape", ori_output_tensor_shape);
     if (!ori_output_tensor_shape.empty() && static_cast<size_t>(index) < ori_output_tensor_shape.size() &&

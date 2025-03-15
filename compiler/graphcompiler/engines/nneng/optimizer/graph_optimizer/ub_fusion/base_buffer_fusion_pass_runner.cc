@@ -71,7 +71,7 @@ Status BaseBufferFusionPassRunner::Run(const ge::ComputeGraph &graph) {
       continue;
     }
     if (pattern->GetErrorCnt() > 0) {
-      FE_LOGW("Params of pattern [%s] is invalid, error count is [%ld].",
+      FE_LOGW("Params of pattern [%s] is invalid, count is [%ld].",
               pattern->GetName().c_str(), pattern->GetErrorCnt());
       continue;
     }

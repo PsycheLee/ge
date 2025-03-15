@@ -79,7 +79,7 @@ ge::NodePtr GetFirstSuccessor(const ge::NodePtr &node) {
 bool IsSuccessorTwoContinuousReformat(const ge::NodePtr &node) {
   ge::NodePtr successor = GetFirstSuccessor(node);
   FE_CHECK(successor == nullptr, FE_LOGW("First successor of node %s is null.", node->GetName().c_str()), return false);
-  FE_LOGD("First successor of node %s is %s", node->GetName().c_str(), successor->GetName().c_str());
+  FE_LOGD("First successor of node %s is %s.", node->GetName().c_str(), successor->GetName().c_str());
   if (successor->GetType() != REFORMAT) {
     return false;
   }
@@ -288,7 +288,7 @@ bool IsCastOptimizable(ge::ComputeGraph &graph, ge::NodePtr cast, CastOptimizati
   ge::DataType output_dtype = output_desc->GetDataType();
   type = GetCastOptimizationType(input_dtype, output_dtype);
   bool special_cast_dtype = input_dtype == ge::DT_FLOAT16 && output_dtype == ge::DT_INT8;
-  FE_LOGD("%s input dtype is %u and output dtype is %u", cast_name.c_str(), input_dtype, output_dtype);
+  FE_LOGD("%s input dtype is %u and output dtype is %u.", cast_name.c_str(), input_dtype, output_dtype);
 
   /* 3. Get the TransData which is waiting for switching runing sequence. */
   if (type == CastOptimizationType::OPTIMIZE_WITH_TRANSDATA_AT_TAIL) {
@@ -330,7 +330,7 @@ Status Relink(const ge::OutControlAnchorPtr &ori_out,
 
   const string ori_in_name = ori_in->GetOwnerNode()->GetName();
   const string ori_in_type = ori_in->GetOwnerNode()->GetType();
-  FE_LOGD("Remove edge between src:%s and dst:%s",
+  FE_LOGD("Remove edge between src:%s and dst:%s.",
           ori_out_name.c_str(), ori_in_name.c_str());
 
   if (ge::GraphUtils::RemoveEdge(ori_out, ori_in) != ge::GRAPH_SUCCESS) {
@@ -345,7 +345,7 @@ Status Relink(const ge::OutControlAnchorPtr &ori_out,
 
   const string new_in_name = new_in->GetOwnerNode()->GetName();
   const string new_in_type = new_in->GetOwnerNode()->GetType();
-  FE_LOGD("Add edge between src:%s and dst:%s", new_out_name.c_str(), new_in_name.c_str());
+  FE_LOGD("Add edge between src:%s and dst:%s.", new_out_name.c_str(), new_in_name.c_str());
   auto ret = ge::GraphUtils::AddEdge(new_out, new_in);
   if (ret != ge::GRAPH_SUCCESS) {
     REPORT_FE_ERROR("Add control edge between op:%s(%s) and op:%s(%s) failed",
@@ -422,7 +422,7 @@ Status RelinkControlEdge(const ge::NodePtr &node_front,
  * If there is a out control edge on node1, after switching,
  * the out control edge should emit from node2. */
 Status SwitchTwoNode(ge::NodePtr node1, ge::NodePtr node2) {
-  FE_LOGD("Switch %s and %s", node1->GetName().c_str(), node2->GetName().c_str());
+  FE_LOGD("Switch %s and %s.", node1->GetName().c_str(), node2->GetName().c_str());
   auto in_anchor_of_node1 = node1->GetInDataAnchor(0);
   FE_CHECK_NOTNULL(in_anchor_of_node1);
   auto peer_out_anchor_of_node1 = in_anchor_of_node1->GetPeerOutAnchor();
@@ -520,7 +520,7 @@ Status FuseCastWhenTransDataInFront(ge::ComputeGraph &graph, ge::NodePtr cast) {
       auto user_output = user->GetOpDesc()->MutableOutputDesc(0);
       FE_CHECK_NOTNULL_WARNLOG(user_output);
       if (user_input->GetDataType() != ge::DT_FLOAT || user_output->GetDataType() != ge::DT_FLOAT16) {
-        FE_LOGD("user %s of cast %s is not float type", user->GetName().c_str(), cast->GetName().c_str());
+        FE_LOGD("user %s of cast %s is not float type.", user->GetName().c_str(), cast->GetName().c_str());
         return SUCCESS;
       }
     }
@@ -536,7 +536,7 @@ Status FuseCastWhenTransDataInFront(ge::ComputeGraph &graph, ge::NodePtr cast) {
   FE_CHECK_NOTNULL_WARNLOG(cast->GetOutDataAnchor(0));
   for (const auto &peer_out_anchor : cast->GetOutDataAnchor(0)->GetPeerInDataAnchors()) {
     auto cast2 = peer_out_anchor->GetOwnerNode();
-    FE_LOGD("Try to remove node %s", cast2->GetName().c_str());
+    FE_LOGD("Try to remove node %s.", cast2->GetName().c_str());
     if (graph.RemoveNode(cast2) != SUCCESS) {
       FE_LOGW("[GraphOptJdgInst][SwitchTransData] Failed to remove %s", cast2->GetName().c_str());
       return FAILED;
@@ -601,7 +601,7 @@ Status FuseCastWhenTransDataAtTail(ge::ComputeGraph &graph, ge::NodePtr cast) {
 Status HandleTransDataInFront(ge::NodePtr transdata, ge::NodePtr cast) {
   FE_CHECK_NOTNULL(transdata);
   FE_CHECK_NOTNULL(cast);
-  FE_LOGD("transdata %s is in front of %s", transdata->GetName().c_str(), cast->GetName().c_str());
+  FE_LOGD("transdata %s is in front of %s.", transdata->GetName().c_str(), cast->GetName().c_str());
 
   auto transdata_desc = transdata->GetOpDesc();
   auto cast_desc = cast->GetOpDesc();
@@ -866,7 +866,7 @@ Status GraphFusion::FusionEachGraph(ge::ComputeGraph &graph) {
       continue;
     }
     FE_TIMECOST_START(RunOnePassFusion);
-    FE_LOGD("Start Graph Fusion:%s Owner:%s Method:%s Priority:%d", pass_or_rule.name.c_str(),
+    FE_LOGD("Start Graph Fusion:%s Owner:%s Method:%s Priority:%d.", pass_or_rule.name.c_str(),
             GetPassTypeString(static_cast<GraphFusionPassType>(pass_or_rule.type)).c_str(),
             pass_or_rule.method.c_str(),
             FusionPriorityManager::GetRealPriority(pass_or_rule.priority));
@@ -951,7 +951,7 @@ Status GraphFusion::SwitchTransDataAndCast(ge::ComputeGraph &graph,
         (void)FuseCastWhenTransDataInFront(graph, cast);
         /* 3.0 Switch cast and transdata pattern 0. */
         if (HandleTransDataInFront(transdata, cast) != SUCCESS) {
-          FE_LOGD("Failed to switch %s and %s where transdata is in the front.", transdata->GetName().c_str(),
+          FE_LOGD("Switch %s and %s where transdata is in the front unsuccess.", transdata->GetName().c_str(),
                   cast->GetName().c_str());
         } else {
           Status ret = ComputeTensorSize(cast, transdata);
@@ -965,7 +965,7 @@ Status GraphFusion::SwitchTransDataAndCast(ge::ComputeGraph &graph,
         (void)FuseCastWhenTransDataAtTail(graph, cast);
         /* 3.1 Switch cast and transdata pattern 0. */
         if (HandleTransDataAtTail(transdata, cast) != SUCCESS) {
-          FE_LOGD("Failed to switch %s and %s where transdata is at tail.", transdata->GetName().c_str(),
+          FE_LOGD("Switch %s and %s where transdata is at tail unsuccess.", transdata->GetName().c_str(),
                   cast->GetName().c_str());
         } else {
           Status ret = ComputeTensorSize(cast, transdata);
@@ -1060,9 +1060,8 @@ Status GraphFusion::SetContinuousDtypeForSingleNode(ge::NodePtr &node) const {
     FE_CHECK_NOTNULL(input_desc_ptr);
     ge::DataType peer_in_dtype = input_desc_ptr->GetDataType();
     ge::DataType output_dtype = tensor->GetDataType();
-
     if (peer_in_dtype != output_dtype) {
-      FE_LOGD("Output %zu and its peer in dtype is not equal. Dtypes are %u and %u", i, output_dtype, peer_in_dtype);
+      FE_LOGD("Output %zu and its peer in dtype is not equal. Dtypes are %u and %u.", i, output_dtype, peer_in_dtype);
       SetAllTesnorWithDtype(op_desc, peer_in_dtype);
       /* Only care about the first output with format_continuous. */
       break;
@@ -1316,7 +1315,7 @@ uint32_t GraphFusion::JudgeQuantMode(const ge::ComputeGraph &graph) const {
     int64_t deq_co = deq_scale_shape.GetDim(0);
     for (int64_t i = 0; i < deq_co; i++) {
       int8_t deq_n = GET_DEQUANT_N(deq_scale_data[i]);
-      FE_LOGD("deq_scale N value[%ld] is %d", i, deq_n);
+      FE_LOGD("deq_scale N value[%ld] is %d.", i, deq_n);
       if (deq_n != 0) {
         (void)ge::AttrUtils::SetStr(node->GetOpDesc(), STR_QUANT_MODE, STR_QUANT_HIGH_PERFORMANCE);
         break;
@@ -1405,7 +1404,7 @@ uint32_t GraphFusion::RunQuantPass(ge::ComputeGraph &graph, std::vector<FusionPa
   // run quant pass
   for (const FusionPassOrRule &quant_pass_curr : quant_pass_vec) {
     auto pass_type_curr = static_cast<GraphFusionPassType>(quant_pass_curr.type);
-    FE_LOGD("Start Graph Fusion:%s Owner:%s Method:%s Priority:%d", quant_pass_curr.name.c_str(),
+    FE_LOGD("Start Graph Fusion:%s Owner:%s Method:%s Priority:%d.", quant_pass_curr.name.c_str(),
             GetPassTypeString(pass_type_curr).c_str(), quant_pass_curr.method.c_str(),
             FusionPriorityManager::GetRealPriority(quant_pass_curr.priority));
     auto ret = RunOnePassFusionByType(graph, quant_pass_curr, pass_type_curr);

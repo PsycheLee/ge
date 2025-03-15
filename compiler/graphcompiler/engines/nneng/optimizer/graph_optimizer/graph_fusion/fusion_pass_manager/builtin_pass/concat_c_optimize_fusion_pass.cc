@@ -151,7 +151,7 @@ Status ConcatCOptimizeFusionPass::Fusion(ge::ComputeGraph &graph, Mapping &mappi
   if (!ge::AttrUtils::HasAttr(graph, NEED_RE_PRECOMPILE) && concat_c_optimize_flag) {
     (void)ge::AttrUtils::SetBool(graph, NEED_RE_PRECOMPILE, true);
   }
-  FE_LOGD("Node[%s]: concat_c_optimize_flag is %zu", concat_node->GetName().c_str(), concat_c_optimize_flag);
+  FE_LOGD("Node[%s]: concat_c_optimize_flag is %zu.", concat_node->GetName().c_str(), concat_c_optimize_flag);
   return SUCCESS;
 }
 
@@ -435,7 +435,7 @@ bool ConcatCOptimizeFusionPass::CheckOutput(const ge::NodePtr &concat_node) cons
   for (auto output_anchor : concat_node->GetAllOutDataAnchors()) {
     for (size_t i = 0; i < output_anchor->GetPeerInDataAnchors().size(); i++) {
       auto peerAnchor = output_anchor->GetPeerInDataAnchors().at(i);
-      FE_CHECK(peerAnchor == nullptr, FE_LOGD("Node %s in anchor is null", concat_node->GetName().c_str()),
+      FE_CHECK(peerAnchor == nullptr, FE_LOGD("Node %s in anchor is null.", concat_node->GetName().c_str()),
                return false);
       auto next_node = peerAnchor->GetOwnerNode();
       auto output_nodes = next_node->GetOutDataNodes();
@@ -490,13 +490,13 @@ bool ConcatCOptimizeFusionPass::CheckPeerNodeCanReUsed(const ge::NodePtr &concat
       bool can_reused = true;
       (void)ge::AttrUtils::GetBool(src_node_op_desc, kCanReusedForConcatCOptimize, can_reused);
       if (!can_reused) {
-        FE_LOGD("Concat [%s] peer node [%s] cannot reused, can not set no task flag",
+        FE_LOGD("Concat [%s] peer node [%s] cannot reused, can not set no task flag.",
                 node_name.c_str(), src_node->GetName().c_str());
         return false;
       }
     }
   }
-  FE_LOGD("Concat [%s] all peer node can reused, can set no task flag", node_name.c_str());
+  FE_LOGD("Concat [%s] all peer node can reused, can set no task flag.", node_name.c_str());
   return true;
 }
 
@@ -596,7 +596,7 @@ void ConcatCOptimizeFusionPass::CheckAndSetAttrForConcat(const ge::NodePtr &node
   (void)ge::AttrUtils::GetBool(op_desc, ge::ATTR_NAME_OUTPUT_REUSE_INPUT, is_reuse_input);
   concat_c_optimize_flag = !(is_notask || is_continuous_input || is_reuse_input);
   if (concat_c_optimize_flag) {
-    FE_LOGD("Node[%s] start to set concat attribute", node->GetName().c_str());
+    FE_LOGD("Node[%s] start to set concat attribute.", node->GetName().c_str());
     (void)ge::AttrUtils::SetBool(op_desc, ge::ATTR_NAME_NOTASK, true);
     (void)ge::AttrUtils::SetBool(op_desc, ge::ATTR_NAME_NOPADDING_CONTINUOUS_INPUT, true);
     (void)ge::AttrUtils::SetBool(op_desc, ge::ATTR_NAME_OUTPUT_REUSE_INPUT, true);
@@ -719,10 +719,10 @@ Status ConcatCOptimizeFusionPass::SetStrideWriteInfoForInputs(const ge::NodePtr 
                                                               bool &concat_c_optimize_flag) const {
   std::string node_name = concat_node->GetName();
   if (!concat_c_optimize_flag) {
-    FE_LOGD("node:[%s] cannot do c-axis optimize, turn to next one.", node_name.c_str());
+    FE_LOGD("Node:[%s] cannot do c-axis optimize, turn to next one.", node_name.c_str());
     return fe::FAILED;
   }
-  FE_LOGD("node:[%s] begin to set slice info.", node_name.c_str());
+  FE_LOGD("Node:[%s] begin to set slice info.", node_name.c_str());
 
   ge::NodePtr peer_node = nullptr;
   ge::OpDescPtr peer_op_desc = nullptr;

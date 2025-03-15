@@ -251,7 +251,7 @@ Status FusionConfigParser::LoadOldFormatFusionSwitchFile(const string &custom_fu
                                                          std::map<string, bool> &old_fusion_switch_map) const {
   std::ifstream ifs(custom_fusion_config_json_file);
   if (!ifs.is_open()) {
-    REPORT_FE_ERROR("[GraphOpt][FusionConfig][LdOldFmtFusSwtFile] The file [%s] does not exist or has been opened",
+    REPORT_FE_ERROR("[GraphOpt][FusionConfig][LdOldFmtFusSwtFile] The file [%s] does not exist or has been opened.",
                     custom_fusion_config_json_file.c_str());
     ErrorMessageDetail err_msg(EM_OPEN_FILE_FAILED, {custom_fusion_config_json_file});
     ReportErrorMessage(err_msg);
@@ -305,7 +305,7 @@ Status FusionConfigParser::VerifyAndParserCustomFile(const string &custom_fusion
   // Check custom file(path) is legal or not.
   if (!custom_fusion_config_json_file.empty()) {
     if (GetRealPath(custom_fusion_config_json_file).empty()) {
-      REPORT_FE_ERROR("[GraphOpt][Init][VerifyAndParserCustomFile] The file path: [%s] is not legal",
+      REPORT_FE_ERROR("[GraphOpt][Init][VerifyAndParserCustomFile] The file path: [%s] is not legal.",
                       custom_fusion_config_json_file.c_str());
       ErrorMessageDetail err_msg(EM_OPEN_FILE_FAILED, {custom_fusion_config_json_file});
       ReportErrorMessage(err_msg);
@@ -319,7 +319,7 @@ Status FusionConfigParser::VerifyAndParserCustomFile(const string &custom_fusion
       return FAILED;
     }
     if (ReadJsonFile(custom_fusion_config_json_file, custom_fusion_config_json) != SUCCESS) {
-      FE_LOGD("Read Json content from file:[%s] failed and start to try read this file by old format.",
+      FE_LOGD("Read Json content from file:[%s] unsuccess and start to try read this file by old format.",
               custom_fusion_config_json_file.c_str());
       if (LoadOldFormatFusionSwitchFile(custom_fusion_config_json_file, old_fusion_switch_map) != SUCCESS) {
         REPORT_FE_ERROR("[GraphOpt][Init][VerifyAndParserCustomFile] Failed to read this file[%s] by old format.",

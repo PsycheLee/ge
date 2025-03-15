@@ -76,7 +76,7 @@ inline void GetGroupId(const ge::NodePtr &node, uint32_t &parallel_group_id) {
     FE_LOGD("Node[%s, %s] has _parallel_group_id is %u.", node->GetName().c_str(),
         node->GetType().c_str(), parallel_group_id);
   } else {
-    FE_LOGD("node[%s, %s] without parallel_group_id attr", node->GetName().c_str(),
+    FE_LOGD("Node[%s, %s] without parallel_group_id attr.", node->GetName().c_str(),
         node->GetType().c_str());
   }
 }
@@ -98,7 +98,7 @@ void DfsFindSingleOpOuterInput(const ge::InDataAnchorPtr &anchor, const std::set
   ge::NodePtr src_node = peer_anchor->GetOwnerNode();
   uint32_t src_idx = peer_anchor->GetIdx();
   if (fus_node_set.count(src_node) == 0) {
-    FE_LOGD("Finded outer input node[%s]", src_node->GetName().c_str());
+    FE_LOGD("Finded outer input node[%s].", src_node->GetName().c_str());
     ge::ConstGeTensorDescPtr src_tenor_ptr = node->GetOpDesc()->GetInputDescPtr(anchor->GetIdx());
     inplace_tensor.push_back(src_tenor_ptr);
     output_place.push_back(inplace_tensor);
@@ -133,7 +133,7 @@ void DfsFindOuterInput(const int64_t &indx, const ge::NodePtr &node, const std::
   uint32_t src_idx = peer_out_anchor->GetIdx();
   // First Finded the outer input
   if (fus_node_set.count(src_node) == 0) {
-    FE_LOGD("Find outer input node[%s]", src_node->GetName().c_str());
+    FE_LOGD("Find outer input node[%s].", src_node->GetName().c_str());
     ge::ConstGeTensorDescPtr src_tenor_ptr = node->GetOpDesc()->GetInputDescPtr(indx);
     inplace_tensor.push_back(src_tenor_ptr);
     output_place.push_back(inplace_tensor);
@@ -143,7 +143,7 @@ void DfsFindOuterInput(const int64_t &indx, const ge::NodePtr &node, const std::
   // judge tbe src_node with outputInplace
   vector<vector<int64_t>> inplace;
   ge::AttrUtils::GetListListInt(src_node->GetOpDesc(), kAttrOutputInplaceAbility, inplace);
-  FE_CHECK(inplace.size() == 0, FE_LOGD("The src node: %s without %s",
+  FE_CHECK(inplace.size() == 0, FE_LOGD("The src node: %s without %s.",
            src_node->GetName().c_str(), kAttrOutputInplaceAbility), return);
   ge::OpDescPtr op_desc_ptr = src_node->GetOpDesc();
   PrintOutputInplace(op_desc_ptr, inplace);
@@ -153,7 +153,7 @@ void DfsFindOuterInput(const int64_t &indx, const ge::NodePtr &node, const std::
       auto inAnchor = src_node->GetInDataAnchor(indx_list[1]);
       // anchor
       if (inAnchor == nullptr) {
-        FE_LOGW("Node[%s] is inAnchor is nullptr, input indx[%lld] is invalid", src_node->GetNamePtr(), indx_list[1]);
+        FE_LOGW("Node[%s] is inAnchor is nullptr, input indx[%lld] is invalid.", src_node->GetNamePtr(), indx_list[1]);
         continue;
       }
       DfsFindSingleOpOuterInput(inAnchor, fus_node_set, src_node, inplace_tensor, output_place);
@@ -505,7 +505,7 @@ inline void SetL1InfoToFusionOp(const vector<ge::NodePtr> &fus_nodelist, const g
     return;
   }
   ge::NodePtr node = fus_nodelist[0];
-  FE_CHECK(node == nullptr, FE_LOGD("node is nullptr"), return);
+  FE_CHECK(node == nullptr, FE_LOGD("node is nullptr."), return);
 
   int64_t groupid;
   if (ge::AttrUtils::GetInt(node->GetOpDesc(), ge::ATTR_NAME_L1_FUSION_GROUP_ID, groupid)) {
@@ -593,7 +593,7 @@ inline void SetSgtCoreTypeToFusionOp(const vector<ge::NodePtr> &fus_nodelist, co
 Status SetTbeKernelBin(const ge::OpDescPtr &fus_opdef, const ge::NodePtr node, const string &attr_name,
                        const string &key_name)
 {
-  FE_LOGD("Set kernel bin of node:%s, attr:%s, key_name:%s", node->GetName().c_str(), attr_name.c_str(),
+  FE_LOGD("Set kernel bin of node:%s, attr:%s, key_name:%s.", node->GetName().c_str(), attr_name.c_str(),
           key_name.c_str());
   ge::OpKernelBinPtr tbe_kernel_ptr_old =
       node->GetOpDesc()->TryGetExtAttr(attr_name, ge::OpKernelBinPtr());
@@ -625,6 +625,12 @@ Status SetNormalFusionOpAttr(const vector<ge::NodePtr> &fus_nodelist, ge::OpDesc
   SetBytesAttrToFusionOp(fus_nodelist, fus_opdef, ge::ATTR_NAME_TBE_KERNEL_BUFFER);
   SetStrAttrToFusionOp(fus_nodelist, fus_opdef, ge::TVM_ATTR_NAME_METADATA);
   SetStrAttrToFusionOp(fus_nodelist, fus_opdef, ATTR_NAME_KERNEL_LIST_FIRST_NAME);
+  std::string core_type;
+  (void)ge::AttrUtils::GetStr(fus_opdef, fe::ATTR_NAME_CUBE_VECTOR_CORE_TYPE, core_type);
+  FE_LOGD("Fused node:%s, core type:%s", fus_opdef->GetName().c_str(), core_type.c_str());
+  if ((core_type == "MIX")) {
+    SetInt64AttrToFusionOp(fus_nodelist, fus_opdef, kTaskRadio);
+  }
   return SUCCESS;
 }
 
@@ -746,7 +752,7 @@ ge::OpDescPtr FusionOpComm::CreateFusionOp(vector<ge::NodePtr> &fus_nodelist, co
     return nullptr;
   }
 
-  FE_LOGD("Op[%s]: the implytype is %ld", fusion_node_name.c_str(), imply_type);
+  FE_LOGD("Op[%s]: the implytype is %ld.", fusion_node_name.c_str(), imply_type);
 
   ffts::ThreadSliceMapPtr slice_info_ptr = nullptr;
   slice_info_ptr = first_node->GetOpDesc()->TryGetExtAttr(ffts::kAttrSgtStructInfo, slice_info_ptr);
@@ -788,7 +794,7 @@ how to get the fusion op inplace info:
 bool FusionOpComm::GetOutputInplaceAbilityAttrs(const vector<ge::NodePtr> &fus_nodelist,
                                                 vector<vector<ge::ConstGeTensorDescPtr>> &output_place) {
   // find outer output
-  FE_LOGD("Start to Get fusion op OutputInplaceAbility");
+  FE_LOGD("Start to Get fusion op OutputInplaceAbility.");
   std::set<ge::NodePtr> fus_node_set;
   for (auto node : fus_nodelist) {
     fus_node_set.emplace(node);
@@ -1015,7 +1021,7 @@ ge::OpDescPtr FusionOpComm::SetTBEFusionOp(const vector<ge::NodePtr> &fus_nodeli
   SetGroupIdToFusionOp(fus_nodelist, fus_opdef, engine_name);
   std::string core_type;
   (void)ge::AttrUtils::GetStr(fus_opdef, fe::ATTR_NAME_CUBE_VECTOR_CORE_TYPE, core_type);
-  FE_LOGD("Fused node:%s, core type:%s", fus_opdef->GetName().c_str(), core_type.c_str());
+  FE_LOGD("Fused node:%s, core type:%s.", fus_opdef->GetName().c_str(), core_type.c_str());
   if (!fus_opdef->HasAttr(ge::ATTR_NAME_OM_BINARY_PATH)) {
     Status ret = FAILED;
     if ((core_type == "MIX_AIC") || (core_type == "MIX_AIV")) {
@@ -1132,7 +1138,7 @@ void FusionOpComm::SetOriginalNodesOpDescToFusionOp(const vector<ge::NodePtr> &f
       try {
         google::protobuf::TextFormat::PrintToString(op_def_proto, &op_def_str);
       } catch (const std::exception &e) {
-        FE_LOGW("Fail to PrintToString. Error message is %s.", e.what());
+        FE_LOGW("Fail to PrintToString. Message is %s.", e.what());
       }
       original_nodes.push_back(op_def_str);
     } else {
@@ -1151,7 +1157,7 @@ void FusionOpComm::RecordOriginalNames(std::vector<ge::NodePtr> original_nodes, 
     std::vector<std::string> names_tmp;
     std::vector<std::string> types_tmp;
     ge::OpDescPtr opdesc_tmp = node_tmp->GetOpDesc();
-    FE_CHECK(opdesc_tmp == nullptr, FE_LOGW("opdescTmp is null"), return);
+    FE_CHECK(opdesc_tmp == nullptr, FE_LOGW("opdescTmp is null."), return);
     bool is_has_attr = ge::AttrUtils::GetListStr(opdesc_tmp, ge::ATTR_NAME_DATA_DUMP_ORIGIN_OP_NAMES, names_tmp);
     ge::AttrUtils::GetListStr(opdesc_tmp, ge::ATTR_NAME_DATA_DUMP_ORIGIN_OP_TYPES, types_tmp);
     if (is_has_attr) {

@@ -170,7 +170,7 @@ Status TransNodeBaseGenerator::AddEdgesAndFreshTransInfo(ge::ComputeGraph &fused
 
   Status ret = AddNecessaryPeerNodes(fused_graph, new_trans_node);
   if (ret != SUCCESS) {
-    FE_LOGD("Fail to add edges for src_node[%s] and node[%s]",
+    FE_LOGD("Add edges for src_node[%s] and node[%s] unsuccess.",
             trans_info_ptr_->src_op_desc->GetName().c_str(), new_trans_node->GetName().c_str());
     return ret;
   }

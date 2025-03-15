@@ -352,7 +352,7 @@ void AutomaticBufferFusion::FuseOneProducer(ge::ComputeGraph &graph, const ge::N
     std::vector<ge::NodePtr> fusion_nodes = {consumer, producer};
     std::string reason_not_support;
     if (!graph.IsSupportFuse(fusion_nodes, reason_not_support)) {
-      FE_LOGD("IsSupportFuse failed, reason is [%s].", reason_not_support.c_str());
+      FE_LOGD("IsSupportFuse unsuccess, reason is [%s].", reason_not_support.c_str());
       continue;
     }
 
@@ -386,22 +386,21 @@ void AutomaticBufferFusion::FuseOneProducer(ge::ComputeGraph &graph, const ge::N
      * 2. fused in automatic ub fusion instead of built-in ub fusion. */
     bool loop_exist_after_fusion =
         CheckLoopExistAfterFusion(producer, consumer, producer_scope_id, consumer_scope_id, unable_to_fuse);
-
     if (!loop_exist_after_fusion && CheckConsumerFusibleWithProducer(producer, consumer)) {
       Status ret = FuseTwoNodes(producer, consumer, producer_scope_id, consumer_scope_id);
       if (ret == FAILED) {
-        FE_LOGD("Failed to fuse producer %s and consumer %s.", producer->GetName().c_str(),
+        FE_LOGD("Fuse producer %s and consumer %s unsuccess.", producer->GetName().c_str(),
                 consumer->GetName().c_str());
 
         break;
       }
       auto scope_info = scope_id_nodes_map_.find(consumer_scope_id);
       if (scope_info != scope_id_nodes_map_.end()) {
-        vector<ge::NodePtr> fusion_nodes;
+        vector<ge::NodePtr> local_fusion_nodes;
         for (const auto &ele : scope_info->second.nodes) {
-          fusion_nodes.emplace_back(ele.second);
+          local_fusion_nodes.emplace_back(ele.second);
         }
-        connection_matrix_->Update(graph, fusion_nodes);
+        connection_matrix_->Update(graph, local_fusion_nodes);
       }
     }
   }
@@ -629,7 +628,7 @@ bool AutomaticBufferFusion::GetOpAttrPattern(const ge::NodePtr &node, string &op
   FE_CHECK((node == nullptr), FE_LOGD("node is nullptr."), return false);
   string name = node->GetName();
   if (!ge::AttrUtils::GetStr(node->GetOpDesc(), kOpPattern, op_pattern)) {
-    FE_LOGD("node[%s] failed to get pattern.", name.c_str());
+    FE_LOGD("node[%s] get pattern unsuccess.", name.c_str());
     return false;
   }
 

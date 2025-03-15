@@ -214,7 +214,7 @@ void FuzzyGeneralize::UpdateOpAttrs(const ge::GeTensorDescPtr &cur_tensor_desc,
   } else {
     if (ge::AttrUtils::HasAttr(ori_tensor_desc, ge::ATTR_NAME_VALUE)) {
       ori_tensor_desc->DelAttr(ge::ATTR_NAME_VALUE);
-      FE_LOGD("[GraphOpt][Prepare][Generalize] Peer node[%s] output tensor deschas ATTR_NAME_VALUE.",
+      FE_LOGD("[GraphOpt][Prepare][Generalize] Peer node[%s] output tensor desc has ATTR_NAME_VALUE.",
               op_desc_ptr->GetName().c_str());
     }
   }
@@ -364,7 +364,7 @@ Status FuzzyGeneralize::GetReshapeType(const ge::Format &origin_format, ge::GeSh
     }
   }
 
-  FE_LOGD("[GraphOpt][Prepare][Generalize] node[%s] origin_format[%s], shape size is %zu, reshape_type[%s].",
+  FE_LOGD("[GraphOpt][Prepare][Generalize] Node[%s] origin_format[%s], shape size is %zu, reshape_type[%s].",
           op_name.c_str(), ge::TypeUtils::FormatToSerialString(origin_format).c_str(), ori_shape.GetDims().size(),
           reshape_type.c_str());
   return SUCCESS;
@@ -833,7 +833,7 @@ Status FuzzyGeneralize::GeneralizeGraph(ge::ComputeGraph &graph) {
                                             op_store_adapter, fusion_attr_mgr);
   ret = input_node_generalize.GeneralizeAllInputNodesInGraph();
   if (ret != SUCCESS) {
-    FE_LOGW("[GraphOpt][Prepare][GeneralizeGraph] generalize input nodes unsuccess, graph[%s] generalize failed.",
+    FE_LOGW("[GraphOpt][Prepare][GeneralizeGraph] Generalize input nodes unsuccess, graph[%s] generalize failed.",
             graph_name.c_str());
     return FAILED;
   }
@@ -868,7 +868,7 @@ Status FuzzyGeneralize::GeneralizeGraph(ge::ComputeGraph &graph) {
 Status FuzzyGeneralize::CalDecentSteps(const ge::NodePtr &external_node, const ge::OpDescPtr &opdesc) {
   auto output_desc = external_node->GetOpDesc()->MutableOutputDesc(0);
   const std::string op_name = external_node->GetName();
-  FE_LOGD("[GraphOpt][Prepare][CalDecentSteps]FeedDecentSteps %s.", op_name.c_str());
+  FE_LOGD("[GraphOpt][Prepare][CalDecentSteps] FeedDecentSteps %s.", op_name.c_str());
 
   std::vector<std::pair<int64_t, int64_t>> shape_range;
   FE_CHECK_NOTNULL(output_desc);
@@ -886,7 +886,7 @@ Status FuzzyGeneralize::CalDecentSteps(const ge::NodePtr &external_node, const g
     } else {
       step_temp = static_cast<double>(shape_range[idx].second - shape_dim) / static_cast<double>(TOTAL_DECENT_TIMES);
     }
-    FE_LOGD("[GraphOpt][Prepare][CalDecentSteps]idx %zu, step_temp %lf.", idx, step_temp);
+    FE_LOGD("[GraphOpt][Prepare][CalDecentSteps] idx %zu, step_temp %lf.", idx, step_temp);
     decent_steps_[op_name].emplace_back(step_temp);
   }
 
@@ -917,7 +917,7 @@ Status FuzzyGeneralize::RangeDecent(const ge::NodePtr &external_node, uint32_t &
   ge::GeTensorDescPtr output_tensor_desc = op_desc->MutableOutputDesc(0);
   FE_CHECK_NOTNULL(input_tensor_desc);
   input_tensor_desc->GetOriginShapeRange(range);
-  FE_LOGD("[GraphOpt][Prepare][RangeDecent]ori range is %s.", RangeToString(range).c_str());
+  FE_LOGD("[GraphOpt][Prepare][RangeDecent] ori range is %s.", RangeToString(range).c_str());
   for (size_t idx = 0; idx < range.size(); ++idx) {
     int64_t range_high = range[idx].second;
     FE_CHECK_NOTNULL(ori_op_desc->MutableInputDesc(0));
@@ -928,7 +928,7 @@ Status FuzzyGeneralize::RangeDecent(const ge::NodePtr &external_node, uint32_t &
     }
     double step = decent_steps_[op_name][idx];
     range_high = static_cast<int64_t>(ceil(range[idx].second - step));
-    FE_LOGW("[GraphOpt][Prepare][RangeDecent]get idx %zu, step:%lf, %ld.", idx, step, range_high);
+    FE_LOGW("[GraphOpt][Prepare][RangeDecent] get idx %zu, step:%lf, %ld.", idx, step, range_high);
     if (range_high <= dim_num) {
       range_high = dim_num + 1;
     }
@@ -939,7 +939,7 @@ Status FuzzyGeneralize::RangeDecent(const ge::NodePtr &external_node, uint32_t &
   FE_CHECK_NOTNULL(output_tensor_desc);
   output_tensor_desc->SetShapeRange(range);
   output_tensor_desc->SetOriginShapeRange(range);
-  FE_LOGD("[GraphOpt][Prepare][RangeDecent]decent range is %s.", RangeToString(range).c_str());
+  FE_LOGD("[GraphOpt][Prepare][RangeDecent] decent range is %s.", RangeToString(range).c_str());
 
   ++decent_times;
   return SUCCESS;
@@ -1019,7 +1019,7 @@ Status FuzzyGeneralize::GetCurNodeInfo(const ge::NodePtr &node,
   CheckIsSubGraphNode(node, node_info_ptr);
   Status ret = op_store_adapter->FeedNodeGeneralInfoFromOpStore(node, node_info_ptr);
   if (ret != SUCCESS) {
-    FE_LOGD("[GraphOpt][Prepare][GetCurNodeInfo] Node[%s]: fail to feed general info by opstore.",
+    FE_LOGD("[GraphOpt][Prepare][GetCurNodeInfo] Node[%s]: feed general info by opstore unsuccess.",
             node->GetName().c_str());
     return FAILED;
   }

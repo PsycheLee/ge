@@ -51,7 +51,7 @@ Status AutoBufferFusionPassRunner::MatchEachPattern(const ge::ComputeGraph &grap
 
     std::string reason_not_support;
     if (!graph.IsSupportFuse(fusion_nodes, reason_not_support)) {
-      FE_LOGD("IsSupportFuse failed, reason is [%s].", reason_not_support.c_str());
+      FE_LOGD("IsSupportFuse unsuccess, reason is [%s].", reason_not_support.c_str());
       continue;
     }
 

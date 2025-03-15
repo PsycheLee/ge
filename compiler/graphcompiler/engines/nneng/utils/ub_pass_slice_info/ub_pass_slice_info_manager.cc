@@ -573,7 +573,7 @@ static Status UpDownSearchAxisSplitMapChain(const ge::NodePtr &node, const AxisS
         }
         node_visited[last_node] = true;
       } else {
-        FE_LOGD("UpDown search split_info_map chain for node [%s] failed.", last_node->GetName().c_str());
+        FE_LOGD("UpDown search split_info_map chain for node [%s] unsuccess.", last_node->GetName().c_str());
         return FAILED;
       }
     }

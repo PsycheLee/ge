@@ -552,3 +552,21 @@ TEST_F(UTEST_TbeInfoAssembler, set_input_tensor_base_info01) {
   te::TbeOpTensor output_tensor;
   tbe_info_assembler.SetInputTensorBaseInfo(op_desc, 0, output_tensor);
 }
+
+TEST_F(UTEST_TbeInfoAssembler, test_get_op_input_l1_attr) {
+  TbeInfoAssembler tbe_info_assembler;
+  OpDescPtr op_desc = std::make_shared<OpDesc>("relu", "Relu");
+  vector<int64_t> dim = {1,2,3,4};
+  ge::GeShape shape(dim);
+  GeTensorDesc out_desc(shape, ge::FORMAT_NCHW, ge::DT_FLOAT);
+  op_desc->AddInputDesc(out_desc);
+  std::vector<int64_t> op_input_l1_flag_ori = {1, 1, 1};
+  ge::AttrUtils::SetListInt(op_desc, ATTR_NAME_OP_INPUT_L1_FLAG, op_input_l1_flag_ori);
+  std::vector<int64_t> op_input_l1_flag;
+  std::vector<int64_t> op_input_l1_addr;
+  std::vector<int64_t> op_input_l1_valid_size;
+  tbe_info_assembler.GetOpInputL1Attr(op_desc, op_input_l1_flag, op_input_l1_addr, op_input_l1_valid_size);
+  std::vector<int64_t> op_input_l1_addr_ori = {1, 1, 1};
+  ge::AttrUtils::GetListInt(op_desc, ATTR_NAME_OP_INPUT_L1_ADDR, op_input_l1_addr_ori);
+  tbe_info_assembler.GetOpInputL1Attr(op_desc, op_input_l1_flag, op_input_l1_addr, op_input_l1_valid_size);
+}

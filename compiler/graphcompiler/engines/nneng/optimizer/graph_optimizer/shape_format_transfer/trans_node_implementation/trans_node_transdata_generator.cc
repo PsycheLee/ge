@@ -236,7 +236,7 @@ Status TransNodeTransdataGenerator::AddAndSetTensor(const ge::GeShape &shape, co
   ge::GeTensorDesc input =
       ge::GeTensorDesc(trans_info_ptr_->src_out_shape, input_format, trans_info_ptr_->src_out_data_type);
   if (op_desc_ptr->AddInputDesc(TRANSDATA_INPUT_NAME, input) != SUCCESS) {
-    FE_LOGD("CreateTransdataOp: op [Transdata]: add input desc fail.");
+    FE_LOGD("CreateTransdataOp: op [Transdata]: add input desc unsuccess.");
     return FAILED;
   }
 
@@ -245,7 +245,7 @@ Status TransNodeTransdataGenerator::AddAndSetTensor(const ge::GeShape &shape, co
   ge::Format output_format = static_cast<ge::Format>(ge::GetFormatFromSubAndC0(
       primary_format, sub_format, output_c0_bit));
   if (op_desc_ptr->AddOutputDesc(TRANSDATA_OUTPUT_NAME, ge::GeTensorDesc(shape, output_format, dtype)) != SUCCESS) {
-    FE_LOGD("CreateTransdataOp: op [Transdata]: add output desc fail.");
+    FE_LOGD("CreateTransdataOp: op [Transdata]: add output desc unsuccess.");
     return FAILED;
   }
 
@@ -340,7 +340,7 @@ Status TransNodeTransdataGenerator::AddOpAndNode(ge::ComputeGraph &fused_graph, 
   SetNewShapeRange(op_desc_ptr, new_in_range, new_out_range);
   SetNodeParallelGroupId(op_desc_ptr, trans_info_ptr_->src_op_desc, trans_info_ptr_->dst_op_desc);
   if (AddEdgesAndFreshTransInfo(fused_graph, op_desc_ptr) != SUCCESS) {
-    FE_LOGD("Add edge failed!");
+    FE_LOGD("Add edge unsuccess!");
     return FAILED;
   }
   return SUCCESS;

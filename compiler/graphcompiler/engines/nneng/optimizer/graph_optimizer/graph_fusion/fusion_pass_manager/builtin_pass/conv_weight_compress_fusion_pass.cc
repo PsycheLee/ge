@@ -386,13 +386,13 @@ Status ConvWeightCompressFusionPass::CreateConvCompressOpDesc(ge::OpDescPtr conv
   if (compress_flag == static_cast<uint8_t>(WEIGHCOMPRESSINNERFLAG::WEIGHT_COMPRESS_FLAG)) {
     // add _weight_compress
     if (!ge::AttrUtils::SetBool(conv_compress_op_desc, ATTR_NAME_WEIGHT_COMPRESS, true)) {
-      FE_LOGD("Fail to set _weight_compress attr on node[%s].", conv_compress_op_desc->GetName().c_str());
+      FE_LOGD("Set _weight_compress attr on node[%s] unsuccess.", conv_compress_op_desc->GetName().c_str());
       return FAILED;
     }
     return SUCCESS;
   } else {
     if (!ge::AttrUtils::SetStr(conv_compress_op_desc, ATTR_NAME_COMPRESS_TYPE_FLAG, kWeightSparseFourToTwo)) {
-      FE_LOGD("Fail to set alg attr on node[%s].", conv_compress_op_desc->GetName().c_str());
+      FE_LOGD("Set alg attr on node[%s] unsuccess.", conv_compress_op_desc->GetName().c_str());
       return FAILED;
     }
     ge::GeTensorDescPtr compress_weight_descptr = conv_compress_op_desc->MutableInputDesc(TENSOR_NAME_FILTER_COMPRESS);
@@ -510,7 +510,7 @@ uint32_t ConvWeightCompressFusionPass::IsCompressWeight(ge::NodePtr node_ptr) co
     }
   }
   bool enable_compress = Configuration::Instance(AI_CORE_NAME).IsEnableCompressWeight();
-  FE_LOGD("EnableCompressWeight flag = %d", enable_compress);
+  FE_LOGD("EnableCompressWeight flag = %d.", enable_compress);
   if (!enable_compress) {
     WEIGHCOMPRESSINNERFLAG enable_sparsity = JudgeIsSparsityFlag();
     if (enable_sparsity == WEIGHCOMPRESSINNERFLAG::FOUR_TO_TWO_FLAG) {

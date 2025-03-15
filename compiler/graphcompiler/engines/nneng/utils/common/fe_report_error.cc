@@ -50,7 +50,7 @@ void ErrorMessageDetail::ModifyArgsByErrorCode() {
 void ErrorMessageDetail::ToParamMap(std::map<std::string, std::string> &args_map) {
   auto iter = kFeErrorParamMap.find(error_code);
   if (iter == kFeErrorParamMap.end()) {
-    FE_LOGW("error code %s is not configured in error_code.json", error_code.c_str());
+    FE_LOGW("Code %s is not configured in error_code.json", error_code.c_str());
     return;
   }
   size_t arg_size = (iter->second.size() > arg_list.size()) ? arg_list.size() : iter->second.size();

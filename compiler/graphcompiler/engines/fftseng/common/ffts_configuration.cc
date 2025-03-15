@@ -74,7 +74,7 @@ Status Configuration::Initialize() {
 
   status = LoadConfigFile();
   if (status != SUCCESS) {
-    FFTS_LOGI("[FFTSConfig][Init] Failed to load the data from configuration file.");
+    FFTS_LOGI("[FFTSConfig][Init] Load the data from configuration file unsuccess.");
     return status;
   }
 
@@ -91,7 +91,7 @@ Status Configuration::Initialize() {
 Status Configuration::Finalize() {
   FFTS_LOGD("Finalizing the Configuration...");
   if (!is_init_) {
-    FFTS_LOGD("Configuration has not been initialized, Finalize is not allowed.");
+    FFTS_LOGD("Configuration has not been initialized, finalize is not allowed.");
     return SUCCESS;
   }
 

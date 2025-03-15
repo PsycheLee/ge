@@ -72,7 +72,7 @@ Status NodeOptimizePassBase::InsertNode(const ge::OutDataAnchorPtr &src, const g
     new_node->GetOpDesc()->MutableOutputDesc(0)->SetOriginDataType(quant_data_type);
   }
   if (ge::GraphUtils::RemoveEdge(src, dst) != SUCCESS) {
-    FE_LOGI("remove %s input0 edge error", dst_node->GetName().c_str());
+    FE_LOGI("Remove %s input0 edge unsuccess.", dst_node->GetName().c_str());
     return FAILED;
   }
   if (ge::GraphUtils::AddEdge(src, new_node->GetInDataAnchor(0)) != SUCCESS) {

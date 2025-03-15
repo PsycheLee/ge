@@ -65,14 +65,14 @@ Status FormatDtypeSelectorBase::GetFormatFromOpDescByKey(const ge::OpDescPtr &op
   // 1. get all formats from the op_desc
   map<string, vector<ge::Format>> format_map;
   if (GetAllFormatsFromOpDesc(op_desc, format_map) != SUCCESS) {
-    FE_LOGD("Op[name=%s,type=%s]: fail to GetAllFormatsFromOpDesc by the key [%s].", op_name.c_str(), op_type.c_str(),
+    FE_LOGD("Op[name=%s,type=%s]: GetAllFormatsFromOpDesc by the key [%s] unsuccess.", op_name.c_str(), op_type.c_str(),
             key.c_str());
     return FAILED;
   }
 
   // 2. find the key from format_map
   if (format_map.find(key) == format_map.end()) {
-    FE_LOGD("Op[name=%s,type=%s]: fail to find the formats from the formatMap by the key [%s].", op_name.c_str(),
+    FE_LOGD("Op[name=%s,type=%s]: find the formats from the formatMap by the key [%s] unsuccess.", op_name.c_str(),
             op_type.c_str(), key.c_str());
     return FAILED;
   }
@@ -88,7 +88,7 @@ Status FormatDtypeSelectorBase::GetSubFormatFromOpDescByKey(const ge::OpDescPtr 
   // 1. get all sub_formats from the op_desc
   map<string, vector<uint32_t>> sub_format_map;
   if (GetAllSubFormatsFromOpDesc(op_desc, sub_format_map) != SUCCESS) {
-    FE_LOGD("Op[name=%s,type=%s]: fail to GetAllSubFormatsFromOpDesc by sub_format [%s].", op_name.c_str(),
+    FE_LOGD("Op[name=%s,type=%s]: GetAllSubFormatsFromOpDesc by sub_format [%s] unsuccess.", op_name.c_str(),
             op_type.c_str(), key.c_str());
     return FAILED;
   }
@@ -96,7 +96,7 @@ Status FormatDtypeSelectorBase::GetSubFormatFromOpDescByKey(const ge::OpDescPtr 
   // 2. find the key from format_map
   auto it = sub_format_map.find(key);
   if (it == sub_format_map.end()) {
-    FE_LOGD("Op[name=%s,type=%s]: fail to find the sub_formats from the subFormatMap by sub_format [%s].",
+    FE_LOGD("Op[name=%s,type=%s]: find the sub_formats from the subFormatMap by sub_format [%s] unsuccess.",
             op_name.c_str(), op_type.c_str(), key.c_str());
     return FAILED;
   }
@@ -112,14 +112,14 @@ Status FormatDtypeSelectorBase::GetDataTypeFromOpDescByKey(const ge::OpDescPtr &
   // 1. get all data_types from the op_desc
   std::map<std::string, vector<ge::DataType>> data_type_map;
   if (GetAllDataTypesFromOpDesc(op_desc, data_type_map) != SUCCESS) {
-    FE_LOGD("Op[name=%s,type=%s]: fail to GetAllDataTypesFromOpDesc by the key [%s].", op_name.c_str(), op_type.c_str(),
+    FE_LOGD("Op[name=%s,type=%s]: GetAllDataTypesFromOpDesc by the key [%s] unsuccess.", op_name.c_str(), op_type.c_str(),
             key.c_str());
     return FAILED;
   }
 
   // 2. find the key from the data_type_map
   if (data_type_map.find(key) == data_type_map.end()) {
-    FE_LOGD("Op[name=%s,type=%s]: fail to find the data_types from the dataTypeMap by the key [%s].", op_name.c_str(),
+    FE_LOGD("Op[name=%s,type=%s]: find the data_types from the dataTypeMap by the key [%s] unsuccess.", op_name.c_str(),
             op_type.c_str(), key.c_str());
     return FAILED;
   }

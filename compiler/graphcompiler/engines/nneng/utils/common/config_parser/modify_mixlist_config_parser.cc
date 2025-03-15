@@ -195,7 +195,7 @@ Status ModifyMixlistConfigParser::ReadMixlistJson(const std::string &file_path, 
     ifs >> json_obj;
     ifs.close();
   } catch (const std::exception &er) {
-    FE_LOGW("Fail to convert file[%s] to Json. current Error message is %s.", file_path.c_str(), er.what());
+    FE_LOGW("Fail to convert file[%s] to Json. current message is %s.", file_path.c_str(), er.what());
     ifs.close();
     ErrorMessageDetail err_msg(EM_READ_FILE_FAILED, {file_path, er.what()});
     ReportErrorMessage(err_msg);

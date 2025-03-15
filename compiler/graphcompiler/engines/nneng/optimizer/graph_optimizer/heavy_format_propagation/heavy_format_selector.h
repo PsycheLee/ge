@@ -126,6 +126,8 @@ struct NodeInfo {
            PropagationInfo &propagation_info_param, int32_t anchor_index_of_curr_node_param = 0,
            bool is_input_of_curr_node_param = true, bool is_sub_graph_data_or_nt_opt_param = false)
       : current_node(std::move(node)),
+        current_node_op_kernel_ptr(nullptr),
+        format_selection(FormatSelectionType::FORMAT_AGNOSTIC_BOTTOM),
         anchor_index_of_curr_node(anchor_index_of_curr_node_param),
         last_node_info(last_node_info_param),
         is_sub_graph_data_or_nt_opt(is_sub_graph_data_or_nt_opt_param),
@@ -141,8 +143,6 @@ struct NodeInfo {
     } else {
       last_node = last_node_info_param->current_node;
     }
-    current_node_op_kernel_ptr = nullptr;
-    format_selection = FormatSelectionType::FORMAT_AGNOSTIC_BOTTOM;
   }
 };
 
@@ -173,7 +173,8 @@ struct FormatAndDataTypeInfo {
         format_index(format_index_param),
         tensor_map(tensor_map_param),
         is_input(is_input_param),
-        is_forward(is_forward_param) {
+        is_forward(is_forward_param),
+        is_sub_graph_data_or_nt_opt(false) {
     propagation_info.reshape_type = propagation_info_param.reshape_type;
     propagation_info.group = propagation_info_param.group;
     propagation_info.heavy_format = propagation_info_param.heavy_format;
@@ -183,8 +184,6 @@ struct FormatAndDataTypeInfo {
     format_selection_type = format_selection_type_param;
     only_to_paired_input_or_output = (format_selection_type ==
                                       FormatSelectionType::FORMAT_AGNOSTIC_FOR_PAIRED_INPUT_AND_OUTPUT);
-
-    is_sub_graph_data_or_nt_opt = false;
   }
 };
 
