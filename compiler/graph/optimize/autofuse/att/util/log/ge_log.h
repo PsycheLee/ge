@@ -16,6 +16,7 @@ extern "C" {
 #define DLOG_WARN  0x2      // warning level id
 #define DLOG_ERROR 0x3      // error level id
 #define DLOG_EVENT 0x10     // event log print level id
+#define RUN_LOG_MASK        (0x01000000U)    // print log to directory run
 const char *g_log_level = std::getenv("ASCEND_GLOBAL_LOG_LEVEL");
 const char *g_event_open = std::getenv("ASCEND_GLOBAL_EVENT_ENABLE");
 static std::map<int, std::string> log_level_map{
@@ -45,10 +46,13 @@ int32_t CheckLogLevel(int32_t log_level_check) {
   } while (false)
 
 inline void DlogRecord(int moduleId, int level, const char *fmt, ...) {
-  if (g_log_level == nullptr) {
+  if (g_log_level != nullptr) {
+    if (CheckLogLevel(level)) {
+      __DO_PRINT(level);
+    }
     return;
   }
-  if (CheckLogLevel(level)) {
+  if (g_event_open != nullptr) {
     __DO_PRINT(level);
   }
 }
@@ -95,38 +99,36 @@ inline uint64_t GetTid() {
 #define dlog_event(moduleId, fmt, ...)                                          \
   do {                                                                          \
     if (g_event_open != nullptr) {                                              \
-      __DO_PRINT(DLOG_EVENT, "[%s:%d]" fmt, __FILE__, __LINE__, ##__VA_ARGS__); \
+      DlogRecord(moduleId, DLOG_EVENT, "[%s:%d]" fmt, __FILE__, __LINE__, ##__VA_ARGS__); \
     }                                                                           \
   } while (false)
 
-#define GELOGE(ERROR_CODE, fmt, ...)                                                                \
- do {                                                                                                               \
-    dlog_error(GE_MODULE_NAME, "%" PRIu64 " %s: ErrorNo: %" PRIuLEAST8 "(%s) %s" fmt, GetTid(), &__FUNCTION__[0U], \
-               (ERROR_CODE), "", "", ##__VA_ARGS__);                                                                 \
+#define GELOGE(ERROR_CODE, OP_NAME, fmt, ...)                                                            \
+  do {                                                                                                   \
+    dlog_error(GE_MODULE_NAME, OP_NAME, ": ErrorNo: %" PRIuLEAST8 "(%s) %s" fmt, GetTid(), \
+               &__FUNCTION__[0U], (ERROR_CODE), "", "", ##__VA_ARGS__);                                  \
   } while (false)
 
-#define GELOGW(fmt, ...)                                                                          \
- do {                                                                                            \
-   dlog_warn(GE_MODULE_NAME, "%" PRIu64 " %s:" fmt, GetTid(), &__FUNCTION__[0U], ##__VA_ARGS__); \
- } while (false)
+#define GELOGW(OP_NAME, fmt, ...)                                                                          \
+  do {                                                                                                     \
+    dlog_warn(GE_MODULE_NAME, OP_NAME, fmt, GetTid(), &__FUNCTION__[0U], ##__VA_ARGS__); \
+  } while (false)
 
-#define GELOGI(fmt, ...)                                                                          \
- do {                                                                                            \
-   dlog_info(GE_MODULE_NAME, "%" PRIu64 " %s:" fmt, GetTid(), &__FUNCTION__[0U], ##__VA_ARGS__); \
- } while (false)
+#define GELOGI(OP_NAME, fmt, ...)                                                                          \
+  do {                                                                                                     \
+    dlog_info(GE_MODULE_NAME, OP_NAME, fmt, GetTid(), &__FUNCTION__[0U], ##__VA_ARGS__); \
+  } while (false)
 
-#define GELOGD(fmt, ...)                                                                           \
- do {                                                                                             \
-   dlog_debug(GE_MODULE_NAME, "%" PRIu64 " %s:" fmt, GetTid(), &__FUNCTION__[0U], ##__VA_ARGS__); \
- } while (false)
+#define GELOGD(OP_NAME, fmt, ...)                                                                           \
+  do {                                                                                                      \
+    dlog_debug(GE_MODULE_NAME, OP_NAME, fmt, GetTid(), &__FUNCTION__[0U], ##__VA_ARGS__); \
+  } while (false)
 
-#define GEEVENT(fmt, ...)                                                                                        \
-  do {                                                                                                           \
-    dlog_info(static_cast<int32_t>(static_cast<uint32_t>(RUN_LOG_MASK) | static_cast<uint32_t>(GE_MODULE_NAME)), \
-              "%" PRIu64 " %s:" fmt, GetTid(), &__FUNCTION__[0U], ##__VA_ARGS__);                                \
-    if (!IsLogPrintStdout()) {                                                                                   \
-      dlog_event(GE_MODULE_NAME, "%" PRIu64 " %s:" fmt, GetTid(), &__FUNCTION__[0U], ##__VA_ARGS__);             \
-    }                                                                                                            \
+#define GEEVENT(OP_NAME, fmt, ...)                                                                            \
+  do {                                                                                                        \
+    if (IsLogPrintStdout()) {                                                                                \
+      dlog_event(GE_MODULE_NAME, OP_NAME, fmt, GetTid(), &__FUNCTION__[0U], ##__VA_ARGS__); \
+    }                                                                                                         \
   } while (false)
 
 #ifdef __cplusplus

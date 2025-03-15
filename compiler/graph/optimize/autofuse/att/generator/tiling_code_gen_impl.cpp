@@ -28,16 +28,25 @@
 namespace att {
 namespace {
 constexpr char log_level_str[] = "ASCEND_GLOBAL_LOG_LEVEL";
+constexpr char event_enable_str[] = "ASCEND_GLOBAL_EVENT_ENABLE";
 constexpr int32_t kDlogErrorLevel = 3;
+inline bool IsEventEnable() {
+  char env_path[MMPA_MAX_PATH] = {};
+  bool enable = (mmGetEnv(event_enable_str, env_path, MMPA_MAX_PATH) == EN_OK) && (strcmp(env_path, "1") == 0);
+  return enable;
+}
+inline bool IsLogLevelEnable() {
+  char env_path[MMPA_MAX_PATH] = {};
+  bool enable_tiling_slog =
+      (mmGetEnv(log_level_str, env_path, MMPA_MAX_PATH) == EN_OK) && (std::atoi(env_path) < kDlogErrorLevel);
+  return enable_tiling_slog;
+}
 inline const std::string &AddSlogExtend() {
   const static std::string null_str;
   const static std::string ge_log_utils = {
 #include "ge_log_utils_src.h"
   };
-  char env_path[MMPA_MAX_PATH] = {};
-  bool enable_tiling_slog =
-      (mmGetEnv(log_level_str, env_path, MMPA_MAX_PATH) == EN_OK) && (std::atoi(env_path) < kDlogErrorLevel);
-  if (!enable_tiling_slog) {
+  if (!IsLogLevelEnable() && !IsEventEnable()) {
     return null_str;
   }
   return ge_log_utils;
@@ -54,7 +63,7 @@ void GenLogDefine(ge::CodePrinter &print) {
   std::string warn_log_define = std::string("#define OP_LOGW(name, fmt, ...)").append(append_define);
   append_define = (slog_extend.empty() ? "" : " GELOGE(-1, \"%s: \" fmt, name, ##__VA_ARGS__)");
   std::string err_log_define = std::string("#define OP_LOGE(name, fmt, ...)").append(append_define);
-  append_define = (slog_extend.empty() ? "" : " GEEVENT(name, fmt, ##__VA_ARGS__)");
+  append_define = (IsEventEnable() ? " GEEVENT(\"%s: \" fmt, name, ##__VA_ARGS__)" : "");
   std::string event_log_define = std::string("#define OP_EVENT(name, fmt, ...)").append(append_define);
   print.AddLine(extend_define);
   print.AddLine(debug_log_define);
