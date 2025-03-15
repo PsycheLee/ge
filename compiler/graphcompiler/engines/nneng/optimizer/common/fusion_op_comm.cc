@@ -625,6 +625,12 @@ Status SetNormalFusionOpAttr(const vector<ge::NodePtr> &fus_nodelist, ge::OpDesc
   SetBytesAttrToFusionOp(fus_nodelist, fus_opdef, ge::ATTR_NAME_TBE_KERNEL_BUFFER);
   SetStrAttrToFusionOp(fus_nodelist, fus_opdef, ge::TVM_ATTR_NAME_METADATA);
   SetStrAttrToFusionOp(fus_nodelist, fus_opdef, ATTR_NAME_KERNEL_LIST_FIRST_NAME);
+  std::string core_type;
+  (void)ge::AttrUtils::GetStr(fus_opdef, fe::ATTR_NAME_CUBE_VECTOR_CORE_TYPE, core_type);
+  FE_LOGD("Fused node:%s, core type:%s", fus_opdef->GetName().c_str(), core_type.c_str());
+  if ((core_type == "MIX")) {
+    SetInt64AttrToFusionOp(fus_nodelist, fus_opdef, kTaskRadio);
+  }
   return SUCCESS;
 }
 
