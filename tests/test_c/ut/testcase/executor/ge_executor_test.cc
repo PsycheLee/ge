@@ -347,6 +347,7 @@ TEST_F(UtestGEExecutorTest, GeExecutorCaseModelExec) {
   OutputData outputData;
   InitVector(&outputData.blobs, sizeof(DataBuffer));
   outputData.io_addr = NULL;
+  outputData.io_addr_host = NULL;
   outputData.ioa_size = 0;
   DataBlob outputBlob;
   DataBuffer output;
@@ -376,7 +377,8 @@ TEST_F(UtestGEExecutorTest, GeExecutorCaseModelExec) {
 
   OutputData outputData1;
   InitVector(&outputData1.blobs, sizeof(DataBuffer));
-  (void)rtMalloc((void **)&outputData1.io_addr, sizeof(uint64_t), RT_MEMORY_DEFAULT, 0);
+  outputData1.io_addr = NULL;
+  outputData1.io_addr_host = NULL;
   outputData1.ioa_size = 1;
   EmplaceBackVector(&outputData1.blobs, &outputBlob);
   EXPECT_CALL(RtStubMock::GetInstance(), rtNanoModelExecute(_)).Times(1).WillOnce(Return(RT_ERROR_NONE));
@@ -392,9 +394,15 @@ TEST_F(UtestGEExecutorTest, GeExecutorCaseModelExec) {
   if (outputData.io_addr != NULL) {
     rtFree(outputData.io_addr);
   }
+  if (outputData.io_addr_host != NULL) {
+    mmFree(outputData.io_addr_host);
+  }
   outputData.ioa_size = 0;
   if (outputData1.io_addr != NULL) {
     rtFree(outputData1.io_addr);
+  }
+  if (outputData1.io_addr_host != NULL) {
+    mmFree(outputData1.io_addr_host);
   }
   outputData1.ioa_size = 0;
 
@@ -462,7 +470,8 @@ TEST_F(UtestGEExecutorTest, GeExecutorCaseModelExecErr) {
   EmplaceBackVector(&inputData.blobs, &inputBlob);
   OutputData outputData;
   InitVector(&outputData.blobs, sizeof(DataBuffer));
-  (void)rtMalloc((void **)&outputData.io_addr, sizeof(uint64_t), RT_MEMORY_DEFAULT, 0);
+  outputData.io_addr = NULL;
+  outputData.io_addr_host = NULL;
   outputData.ioa_size = 1;
   DataBlob outputBlob;
   DataBuffer output;
@@ -480,6 +489,9 @@ TEST_F(UtestGEExecutorTest, GeExecutorCaseModelExecErr) {
   DeInitVector(&outputData.blobs);
   if (outputData.io_addr != NULL) {
     rtFree(outputData.io_addr);
+  }
+  if (outputData.io_addr_host != NULL) {
+    mmFree(outputData.io_addr_host);
   }
   outputData.ioa_size = 0;
   GeFinalize();
@@ -538,6 +550,7 @@ TEST_F(UtestGEExecutorTest, GeExecutorCaseModelExecErr_InvalidInputNums) {
   OutputData outputData;
   InitVector(&outputData.blobs, sizeof(DataBuffer));
   outputData.io_addr = NULL;
+  outputData.io_addr_host = NULL;
   outputData.ioa_size = 0;
   DataBlob outputBlob;
   DataBuffer output;
@@ -555,6 +568,9 @@ TEST_F(UtestGEExecutorTest, GeExecutorCaseModelExecErr_InvalidInputNums) {
   DeInitVector(&outputData.blobs);
   if (outputData.io_addr != NULL) {
     rtFree(outputData.io_addr);
+  }
+  if (outputData.io_addr_host != NULL) {
+    mmFree(outputData.io_addr_host);
   }
   outputData.ioa_size = 0;
   GeFinalize();
@@ -621,6 +637,7 @@ TEST_F(UtestGEExecutorTest, GeExecutorCaseModelExecErr_ExecModelFail) {
   OutputData outputData;
   InitVector(&outputData.blobs, sizeof(DataBuffer));
   outputData.io_addr = NULL;
+  outputData.io_addr_host = NULL;
   outputData.ioa_size = 0;
   DataBlob outputBlob;
   DataBuffer output;
@@ -639,7 +656,110 @@ TEST_F(UtestGEExecutorTest, GeExecutorCaseModelExecErr_ExecModelFail) {
   if (outputData.io_addr != NULL) {
     rtFree(outputData.io_addr);
   }
+  if (outputData.io_addr_host != NULL) {
+    mmFree(outputData.io_addr_host);
+  }
   outputData.ioa_size = 0;
+  GeFinalize();
+}
+
+
+TEST_F(UtestGEExecutorTest, GeExecutorCase_ModelExecuteInner) {
+  ExeModelBuilder modelBuilder;
+  std::vector<uint64_t> dims1 = {1, 2, 3};
+  std::vector<uint64_t> dims2 = {};
+  std::vector<std::pair<uint64_t, uint64_t>> shapeRange = {{1, 2}, {2, 5}};
+  modelBuilder.AddPartition(PRE_MODEL_DESC, [] (std::vector<uint8_t> &model) {
+    ModelDesc desc = {
+      .task_num = 1,
+      .workspace_size = 100,
+      .weight_size = 103,
+    };
+
+  std::copy_n((uint8_t*)(&desc), sizeof(ModelDesc), std::back_inserter(model));
+    }).AddInputDesc("op1", 10, FORMAT_CHWN, DT_FLOAT, dims1, dims2, shapeRange
+     ).AddOutputDesc("op2", 8, FORMAT_CHWN, DT_FLOAT, dims1, dims2, shapeRange).Build();
+
+  GeInitialize();
+  int test = 1;
+  void *ptr = &test;
+  EXPECT_CALL(RtStubMock::GetInstance(), dlopen(_,_)).Times(1).WillOnce(Return(ptr));
+  EXPECT_CALL(RtStubMock::GetInstance(), dlsym(_,_)).Times(9).WillOnce(Return((void *)DbgInitMock))
+            .WillOnce(Return((void *)DbgDeInitMock))
+            .WillOnce(Return((void *)DbgNotifySetDeviceMock))
+            .WillOnce(Return((void *)GetProfEnableMock))
+            .WillOnce(Return((void *)DbgLoadModelPostProcessMock))
+            .WillOnce(Return((void *)CreatModelDbgHandleMock))
+            .WillOnce(Return((void *)LoadModelPreProcessMock))
+            .WillOnce(Return((void *)StepIdConuterPlusMock))
+            .WillOnce(Return((void *)DataFreeLoadDumpInfoMock));
+  const char *configPath;
+  GeDbgInit(configPath);
+
+  uint32_t model_id = 0;
+  size_t mem_size = 0;
+  size_t weight_size = 0;
+  uint8_t *workspace = nullptr;
+  uint8_t *weightspace = nullptr;
+  (void)rtMalloc((void **)&workspace, sizeof(uint8_t) * 100, RT_MEMORY_DEFAULT, 0);
+  (void)rtMalloc((void **)&weightspace, sizeof(uint8_t) * 103, RT_MEMORY_DEFAULT, 0);
+  ModelData model_data = {modelBuilder.ModelData(), modelBuilder.ModelLen()};
+  ModelInOutInfo info;
+  EXPECT_EQ(GetModelDescInfoFromMem(&model_data, &info), SUCCESS);
+  DestoryModelInOutInfo(&info);
+
+  EXPECT_EQ(GetModelMemAndWeightSize(&model_data, &mem_size, &weight_size), SUCCESS);
+  EXPECT_EQ(mem_size, 100);
+  EXPECT_EQ(weight_size, 103);
+  EXPECT_CALL(RtStubMock::GetInstance(), rtNanoModelLoad(_,_)).Times(1).WillOnce(Return(RT_ERROR_NONE));
+  EXPECT_CALL(RtStubMock::GetInstance(), rtNanoModelDestroy(_)).Times(1).WillOnce(Return(RT_ERROR_NONE));
+  EXPECT_EQ(GeLoadModelFromData(&model_id, &model_data), SUCCESS);
+  ExecHandleDesc execDesc;
+  execDesc.workPtr = workspace;
+  execDesc.workSize = 100;
+  InputData inputData;
+  InitVector(&inputData.blobs, sizeof(DataBuffer));
+  DataBlob inputBlob;
+  DataBuffer input;
+  uint32_t inputAddr = 0x1006;
+  input.data = (void *)(&inputAddr);
+  input.length = 50;
+  inputBlob.dataBuffer = &input;
+  EmplaceBackVector(&inputData.blobs, &inputBlob);
+  OutputData outputData;
+  InitVector(&outputData.blobs, sizeof(DataBuffer));
+  outputData.io_addr = NULL;
+  outputData.io_addr_host = NULL;
+  outputData.ioa_size = 0;
+  DataBlob outputBlob;
+  DataBuffer output;
+  uint32_t outputAddr = 0x1008;
+  output.data = (void *)(&outputAddr);
+  output.length = 100;
+  outputBlob.dataBuffer = &output;
+  EmplaceBackVector(&outputData.blobs, &outputBlob);
+  EXPECT_CALL(RtStubMock::GetInstance(), rtStreamGetSqid(_,_)).Times(2).WillOnce(Return(RT_ERROR_NONE)).WillOnce(Return(RT_ERROR_NONE));
+  EXPECT_CALL(MmpaStubMock::GetInstance(), mmMalloc(_)).Times(2).WillOnce(Invoke(mmMalloc_Abnormal_Invoke)).WillOnce(Invoke(mmMalloc_Normal_Invoke));
+  EXPECT_EQ(ExecModel(model_id, &execDesc, false, &inputData, &outputData), ACL_ERROR_GE_MEMORY_ALLOCATION);
+
+  EXPECT_CALL(RtStubMock::GetInstance(), rtMemcpy(_,_,_,_,_)).Times(1).WillOnce(Return(ACL_ERROR_GE_MEMORY_ALLOCATION));
+  EXPECT_EQ(ExecModel(model_id, &execDesc, false, &inputData, &outputData), ACL_ERROR_GE_MEMORY_ALLOCATION);
+
+  EXPECT_EQ(UnloadModel(model_id), SUCCESS);
+  rtFree(workspace);
+  rtFree(weightspace);
+  DeInitVector(&inputData.blobs);
+  DeInitVector(&outputData.blobs);;
+  if (outputData.io_addr != NULL) {
+    rtFree(outputData.io_addr);
+  }
+  if (outputData.io_addr_host != NULL) {
+    mmFree(outputData.io_addr_host);
+  }
+  outputData.ioa_size = 0;
+
+  EXPECT_CALL(RtStubMock::GetInstance(), dlclose(_)).Times(1).WillOnce(Return(0));
+  GeDbgDeInit();
   GeFinalize();
 }
 

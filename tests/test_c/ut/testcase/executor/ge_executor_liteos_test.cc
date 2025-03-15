@@ -334,7 +334,8 @@ TEST_F(UtestGEExecutorLiteOSTest, LoadDataFromFile_LoadModelFromData_WithuserDat
   EmplaceBackVector(&inputData.blobs, &inputBlob);
   OutputData outputData;
   InitVector(&outputData.blobs, sizeof(DataBuffer));
-  (void)rtMalloc((void **)&outputData.io_addr, sizeof(uint64_t), RT_MEMORY_DEFAULT, 0);
+  outputData.io_addr = NULL;
+  outputData.io_addr_host = NULL;
   outputData.ioa_size = 1;
   DataBlob outputBlob;
   DataBuffer output;
@@ -356,6 +357,9 @@ TEST_F(UtestGEExecutorLiteOSTest, LoadDataFromFile_LoadModelFromData_WithuserDat
   DeInitVector(&outputData.blobs);
   if (outputData.io_addr != NULL) {
     rtFree(outputData.io_addr);
+  }
+  if (outputData.io_addr_host != NULL) {
+    mmFree(outputData.io_addr_host);
   }
   outputData.ioa_size = 0;
   GeFinalize();
