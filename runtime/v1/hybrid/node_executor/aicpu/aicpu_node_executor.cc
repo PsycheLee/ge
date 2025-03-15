@@ -917,6 +917,7 @@ Status AicpuTfNodeTask::UpdateHostMemInputArgs(const TaskContext &context, void 
   for (auto &host_input : host_inputs) {
     const size_t index = host_input.addrOffset / sizeof(uintptr_t);
     uint64_t *const host_mem_input_index = PtrAdd(PtrToPtr<void, uint64_t>(args), args_size / sizeof(uint64_t), index);
+    GE_ASSERT_NOTNULL(host_mem_input_index);
     *host_mem_input_index = PtrToValue(input_output_addr_->GetData()) + host_input.dataOffset;
   }
   return SUCCESS;

@@ -332,7 +332,7 @@ class TaskWorkerImpl : public TaskWorker {
   std::mutex lk_;
   std::condition_variable cv_;
   std::atomic<bool> is_sleep_{true};
-  int sub_graph_type_;
+  int sub_graph_type_{1};
   ExecutorSubscriber *es_{nullptr};
 };
 }  // namespace gert

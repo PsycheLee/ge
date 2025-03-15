@@ -301,7 +301,6 @@ size_t NodeCompileCacheModule::GetAttrSize(const AnyValue &attr_value) const {
       GELOGD("unsupported type %d", attr_value.GetValueType());
       return 0U;
   }
-  return 0U;
 }
 
 Status NodeCompileCacheModule::CopyAttrValues(const AnyValue &attr_value,
@@ -335,7 +334,6 @@ Status NodeCompileCacheModule::CopyAttrValues(const AnyValue &attr_value,
       GELOGD("unsupported type %d, no need to copy", attr_value.GetValueType());
       return SUCCESS;
   }
-  return SUCCESS;
 }
 
 Status NodeCompileCacheModule::GetAttrTotalSize(const std::map<std::string, AnyValue> &all_attributes,
