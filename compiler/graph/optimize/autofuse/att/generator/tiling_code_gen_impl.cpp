@@ -55,15 +55,15 @@ inline const std::string &AddSlogExtend() {
 void GenLogDefine(ge::CodePrinter &print) {
   const auto &slog_extend = AddSlogExtend();
   const auto &extend_define = slog_extend.empty() ? "\n" : slog_extend + "\n";
-  std::string append_define = (slog_extend.empty() ? "" : " GELOGD(\"%s: \" fmt, name, ##__VA_ARGS__)");
+  std::string append_define = (slog_extend.empty() ? "" : R"( GELOGD("[%s]" fmt, name, ##__VA_ARGS__))");
   std::string debug_log_define = std::string("#define OP_LOGD(name, fmt, ...)").append(append_define);
-  append_define = (slog_extend.empty() ? "" : " GELOGI(\"%s: \" fmt, name, ##__VA_ARGS__)");
+  append_define = (slog_extend.empty() ? "" : R"( GELOGI("[%s]" fmt, name, ##__VA_ARGS__))");
   std::string info_log_define = std::string("#define OP_LOGI(name, fmt, ...)").append(append_define);
-  append_define = (slog_extend.empty() ? "" : " GELOGW(\"%s: \" fmt, name, ##__VA_ARGS__)");
+  append_define = (slog_extend.empty() ? "" : R"( GELOGW("[%s]" fmt, name, ##__VA_ARGS__))");
   std::string warn_log_define = std::string("#define OP_LOGW(name, fmt, ...)").append(append_define);
-  append_define = (slog_extend.empty() ? "" : " GELOGE(-1, \"%s: \" fmt, name, ##__VA_ARGS__)");
+  append_define = (slog_extend.empty() ? "" : R"( GELOGE(-1, "[%s]" fmt, name, ##__VA_ARGS__))");
   std::string err_log_define = std::string("#define OP_LOGE(name, fmt, ...)").append(append_define);
-  append_define = (IsEventEnable() ? " GEEVENT(\"%s: \" fmt, name, ##__VA_ARGS__)" : "");
+  append_define = (IsEventEnable() ? R"( GEEVENT("[%s]" fmt, name, ##__VA_ARGS__))" : "");
   std::string event_log_define = std::string("#define OP_EVENT(name, fmt, ...)").append(append_define);
   print.AddLine(extend_define);
   print.AddLine(debug_log_define);

@@ -103,32 +103,34 @@ inline uint64_t GetTid() {
     }                                                                           \
   } while (false)
 
-#define GELOGE(ERROR_CODE, OP_NAME, fmt, ...)                                                            \
-  do {                                                                                                   \
-    dlog_error(GE_MODULE_NAME, OP_NAME, ": ErrorNo: %" PRIuLEAST8 "(%s) %s" fmt, GetTid(), \
-               &__FUNCTION__[0U], (ERROR_CODE), "", "", ##__VA_ARGS__);                                  \
+#define GELOGE(ERROR_CODE, fmt, ...)                                                                               \
+  do {                                                                                                             \
+    dlog_error(GE_MODULE_NAME, "%" PRIu64 " %s: ErrorNo: %" PRIuLEAST8 "(%s) %s" fmt, GetTid(), &__FUNCTION__[0U], \
+               (ERROR_CODE), "", "", ##__VA_ARGS__);                                                               \
   } while (false)
 
-#define GELOGW(OP_NAME, fmt, ...)                                                                          \
-  do {                                                                                                     \
-    dlog_warn(GE_MODULE_NAME, OP_NAME, fmt, GetTid(), &__FUNCTION__[0U], ##__VA_ARGS__); \
+#define GELOGW(fmt, ...)                                                                          \
+  do {                                                                                            \
+    dlog_warn(GE_MODULE_NAME, "%" PRIu64 " %s:" fmt, GetTid(), &__FUNCTION__[0U], ##__VA_ARGS__); \
   } while (false)
 
-#define GELOGI(OP_NAME, fmt, ...)                                                                          \
-  do {                                                                                                     \
-    dlog_info(GE_MODULE_NAME, OP_NAME, fmt, GetTid(), &__FUNCTION__[0U], ##__VA_ARGS__); \
+#define GELOGI(fmt, ...)                                                                          \
+  do {                                                                                            \
+    dlog_info(GE_MODULE_NAME, "%" PRIu64 " %s:" fmt, GetTid(), &__FUNCTION__[0U], ##__VA_ARGS__); \
   } while (false)
 
-#define GELOGD(OP_NAME, fmt, ...)                                                                           \
-  do {                                                                                                      \
-    dlog_debug(GE_MODULE_NAME, OP_NAME, fmt, GetTid(), &__FUNCTION__[0U], ##__VA_ARGS__); \
+#define GELOGD(fmt, ...)                                                                           \
+  do {                                                                                             \
+    dlog_debug(GE_MODULE_NAME, "%" PRIu64 " %s:" fmt, GetTid(), &__FUNCTION__[0U], ##__VA_ARGS__); \
   } while (false)
 
-#define GEEVENT(OP_NAME, fmt, ...)                                                                            \
-  do {                                                                                                        \
-    if (IsLogPrintStdout()) {                                                                                \
-      dlog_event(GE_MODULE_NAME, OP_NAME, fmt, GetTid(), &__FUNCTION__[0U], ##__VA_ARGS__); \
-    }                                                                                                         \
+#define GEEVENT(fmt, ...)                                                                                        \
+  do {                                                                                                           \
+    dlog_info(static_cast<int32_t>(static_cast<uint32_t>(RUN_LOG_MASK) | static_cast<uint32_t>(GE_MODULE_NAME)), \
+              "%" PRIu64 " %s:" fmt, GetTid(), &__FUNCTION__[0U], ##__VA_ARGS__);                                \
+    if (!IsLogPrintStdout()) {                                                                                   \
+      dlog_info(GE_MODULE_NAME, "%" PRIu64 " %s:" fmt, GetTid(), &__FUNCTION__[0U], ##__VA_ARGS__);              \
+    }                                                                                                            \
   } while (false)
 
 #ifdef __cplusplus
