@@ -57,7 +57,7 @@ Status DataTaskBuilder::GenManualDataCtxDef(const ge::NodePtr &node, domi::FftsP
     return SUCCESS;
   }
   const auto &lib_name = op_desc->GetOpKernelLibName();
-  FFTS_LOGD("Node %s need %s context, lib_name:%s.", node->GetName().c_str(), operation_name.c_str(), lib_name.c_str());
+  FFTS_LOGD("Node %s need %s context, lib_name:%s", node->GetName().c_str(), operation_name.c_str(), lib_name.c_str());
   if (lib_name == kRtsFftsPlusOpStoreName) {
     return SUCCESS;
   }
