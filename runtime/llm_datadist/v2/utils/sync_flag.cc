@@ -10,7 +10,6 @@
 
 #include "v2/utils/sync_flag.h"
 #include "def_types.h"
-#include "ge_common/debug/ge_log.h"
 
 namespace llm {
 
@@ -28,5 +27,19 @@ int32_t SyncFlag::Wait(const std::chrono::steady_clock::time_point *end_time_poi
   }
   *flag_ = 0;  // reset
   return ret;
+}
+
+ge::Status SyncFlag::Check() const {
+  auto end_time_point = std::chrono::steady_clock::now() + std::chrono::milliseconds(1);
+  while (true) {
+    if (*flag_ == 1U) {
+      break;
+    }
+    if (std::chrono::steady_clock::now() >= end_time_point) {
+      return ge::FAILED;
+    }
+  }
+  *flag_ = static_cast<uint8_t>(0U);  // reset
+  return ge::SUCCESS;
 }
 }  // namespace llm

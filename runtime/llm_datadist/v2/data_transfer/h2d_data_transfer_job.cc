@@ -127,8 +127,9 @@ ge::Status H2DDataTransferJob::Process(bool &is_done) {
   size_t done_count = 0;
   for (auto &buffer_context : buffers_) {
     if (buffer_context.buffer == nullptr) {
-      auto mem_pool = comm_entity_->GetHostMemPool();
+      auto mem_pool = comm_entity_->GetCacheManager()->GetNpuMemPool();
       buffer_context.buffer = mem_pool->AllocShared(buffer_size_);
+      GELOGI("Alloc npu buffer end.");
       if (buffer_context.buffer == nullptr) {
         GELOGW("Failed to allocate buffer memory, size = %zu, try next time", buffer_size_);
         continue;
@@ -217,7 +218,7 @@ ge::Status BufferStateCopy::CopyAsync(BufferContext &context, size_t slice_index
   auto src_addr = ge::PtrToPtr<void, uint8_t>(context.data_addresses[task.data_index].get()) +
       task.data_offset + context.offset;
   auto dst_addr = ge::PtrToPtr<void, uint8_t>(context.buffer.get()) + task.buffer_offset;
-  GE_CHK_RT_RET(rtMemcpy(dst_addr, task.data_size, src_addr, task.data_size, RT_MEMCPY_HOST_TO_HOST));
+  GE_CHK_RT_RET(rtMemcpy(dst_addr, task.data_size, src_addr, task.data_size, RT_MEMCPY_HOST_TO_DEVICE));
   GELOGI("Buffer[%zu] copy success, src_offset = %lu, dst_offset = %lu, size = %u",
          context.buffer_index,
          task.data_offset + context.offset,

@@ -141,7 +141,7 @@ class DataCacheEngineTestContext {
 
 class DataCacheEngineTestRunner {
  public:
-  explicit DataCacheEngineTestRunner(size_t pool_size = 2 * 1024 * 1024, bool use_host_pool = false, bool use_batch_get = false) {
+  explicit DataCacheEngineTestRunner(size_t pool_size = 100 * 1024 * 1024, bool use_host_pool = false, bool use_batch_get = false) {
     src_test_context_.Initialize(pool_size, false, use_batch_get);
     dst_test_context_.Initialize(pool_size, use_host_pool, use_batch_get);
     alloc_host_mem_ = use_host_pool;

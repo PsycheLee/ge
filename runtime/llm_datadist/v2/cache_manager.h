@@ -55,6 +55,7 @@ class CacheManager {
   std::pair<void *, size_t> GetCacheTableBufferAndSize() const;
   ge::Status InitCopyStreams(size_t device_num);
   void DestroyCopyStream(size_t device_index);
+  LlmMemPool *GetNpuMemPool() const;
 
 private:
   const CacheEntry *DoGetCacheEntry(int64_t cache_id) const;

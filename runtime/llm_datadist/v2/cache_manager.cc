@@ -562,4 +562,8 @@ ge::Status CacheManager::UpdateCacheTable() {
   GE_CHK_RT_RET(cache_access_table_updater_.UpdateTableBuffer(cache_id_to_entry_, cache_key_to_id_));
   return ge::SUCCESS;
 }
+
+LlmMemPool *CacheManager::GetNpuMemPool() const {
+  return npu_mem_pool_;
+}
 }  // namespace llm
