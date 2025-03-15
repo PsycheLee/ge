@@ -2484,7 +2484,7 @@ TEST_F(ExecutorDumperUT, InitOrderHoldersFromExeGraph_UT) {
   auto dumper = executor->GetSubscribers().MutableBuiltInSubscriber<ExecutorDumper>(BuiltInSubscriberType::kDumper);
   ASSERT_NE(dumper, nullptr);
   dumper->kernel_idxes_to_dump_units_.clear();
-  dumper->kernel_idxes_to_dump_units_.resize(2);
+  dumper->kernel_idxes_to_dump_units_.resize(3);
 
   // normal exec node, add dependency
   NodeDumpUnit dump_unit;
@@ -2535,5 +2535,28 @@ TEST_F(ExecutorDumperUT, InitOrderHoldersFromExeGraph_UT) {
   dumper->kernel_names_to_exe_nodes_.emplace("SendEvent_1025", &node1);
   dumper->InitOrderHoldersFromExeGraph("SendEvent_1025", &dump_unit);
   EXPECT_EQ(dumper->kernel_idxes_to_dump_units_[1].size(), 0);
+
+  // WaitEvents node, no dependency
+  Node node2;
+  node2.node_id = 2;
+  total_size = 0UL;
+  ComputeNodeInfo::CalcSize(1, 1, 1, total_size);
+  auto compute_node_info_holder2 = ge::ComGraphMakeUnique<uint8_t[]>(total_size);
+  ComputeNodeInfo *compute_node_info2 = ge::PtrToPtr<uint8_t, ComputeNodeInfo>(compute_node_info_holder2.get());
+  compute_node_info2->Init(1, 1, 1, "WaitEvents_1025", "WaitEvents");
+  uint8_t holder2[sizeof(KernelExtendInfo)];
+  KernelExtendInfo *extend_kernel_info2 = reinterpret_cast<KernelExtendInfo *>(holder2);
+  extend_kernel_info2->SetKernelName("WaitEvents_1025");
+  extend_kernel_info2->SetKernelType("WaitEvents");
+  KernelRunContext kernel_run_context2;
+  kernel_run_context2.input_size = 1;
+  kernel_run_context2.output_size = 1;
+  kernel_run_context2.compute_node_info = static_cast<void *>(compute_node_info2);
+  kernel_run_context2.kernel_extend_info = static_cast<void *>(extend_kernel_info2);
+  node2.context = kernel_run_context2;
+
+  dumper->kernel_names_to_exe_nodes_.emplace("WaitEvents_1025", &node2);
+  dumper->InitOrderHoldersFromExeGraph("WaitEvents_1025", &dump_unit);
+  EXPECT_EQ(dumper->kernel_idxes_to_dump_units_[2].size(), 0);
 }
 }  // namespace gert
