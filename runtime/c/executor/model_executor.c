@@ -20,37 +20,52 @@ static void *ModelGetIoAddr(uint32_t in_nums, uint32_t out_nums,
                             const InputData *input_data,
                             OutputData *output_data, GeModelDesc *mdlDesc) {
   uint32_t ioa_size = in_nums + out_nums;
-  rtError_t rtRet;
   GELOGI("output->ioa_size:%u, ioa_size:%u", output_data->ioa_size, ioa_size);
   if ((output_data->ioa_size < ioa_size) && (output_data->io_addr != NULL)) {
     rtFree(output_data->io_addr);
     output_data->io_addr = NULL;
   }
   uint32_t fifo_num = mdlDesc->fifoInfo.fifoNum;
+  uint64_t addr_size = sizeof(uint64_t) * (ioa_size + fifo_num);
   if (output_data->io_addr == NULL) {
-    rtRet = rtMalloc((void **)&output_data->io_addr,
-                     sizeof(uint64_t) * (ioa_size + fifo_num), mdlDesc->memType, 0);
-    if (rtRet != RT_ERROR_NONE) {
+    if (rtMalloc((void **)&output_data->io_addr, addr_size, mdlDesc->memType, 0) != RT_ERROR_NONE) {
       output_data->io_addr = NULL;
       output_data->ioa_size = 0;
       return NULL;
     }
+    output_data->io_addr_host = NULL; // dirty ptr for the first time
     output_data->ioa_size = ioa_size + fifo_num;
   }
+  if (output_data->io_addr_host == NULL) {
+    output_data->io_addr_host = mmMalloc(addr_size);
+    if (output_data->io_addr_host == NULL) {
+      (void)rtFree(output_data->io_addr);
+      output_data->io_addr = NULL;
+      output_data->ioa_size = 0;
+      return NULL;
+    }
+  }
   uint64_t *ioa_src_addr = output_data->io_addr;
+  uint64_t *ioa_src_addr_host = output_data->io_addr_host;
+  uint32_t index = 0;
   for (size_t i = 0UL; i < in_nums; ++i) {
-    ioa_src_addr[i] =
+    ioa_src_addr_host[index++] =
         (uint64_t)(uintptr_t)(((const DataBlob *)(ConstVectorAt(&input_data->blobs, i)))->dataBuffer->data);
   }
-  uint32_t index = in_nums;
   for (size_t i = 0UL; i < out_nums; ++i) {
-    ioa_src_addr[index] =
+    ioa_src_addr_host[index++] =
         (uint64_t)(uintptr_t)(((DataBlob *)(VectorAt(&output_data->blobs, i)))->dataBuffer->data);
-    ++index;
   }
   for (size_t i = 0UL; i < fifo_num; ++i) {
-    ioa_src_addr[index] = mdlDesc->fifoInfo.fifoAllAddr[i];
-    ++index;
+    ioa_src_addr_host[index++] = mdlDesc->fifoInfo.fifoAllAddr[i];
+  }
+  if (rtMemcpy(ioa_src_addr, addr_size, ioa_src_addr_host, addr_size, RT_MEMCPY_HOST_TO_DEVICE) != RT_ERROR_NONE) {
+    (void)rtFree(output_data->io_addr);
+    (void)mmFree(output_data->io_addr_host);
+    output_data->io_addr = NULL;
+    output_data->io_addr_host = NULL;
+    output_data->ioa_size = 0;
+    return NULL;
   }
   return (void *)ioa_src_addr;
 }

@@ -65,6 +65,7 @@ typedef struct {
 typedef struct {
   Vector blobs; // type : DataBlob
   uint64_t* io_addr;
+  uint64_t* io_addr_host;
   uint32_t ioa_size;
 } DataSet;
 
