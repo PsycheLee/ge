@@ -411,6 +411,71 @@ std::shared_ptr<AscGraph> CreatAddAscGraphOnlyDataLoad(ge::AscGraph &graph) {
   return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
 }
 
+std::shared_ptr<AscGraph> CreatAddAscGraphTmp(ge::AscGraph &graph) {
+  auto ONE = Symbol(1);
+  const Expression F = graph.CreateSizeVar("F");
+  const Expression B = graph.CreateSizeVar("B");
+  const Expression C = graph.CreateSizeVar("C");
+  const Expression D = graph.CreateSizeVar("D");
+  const Expression E = graph.CreateSizeVar("E");
+
+  auto f = graph.CreateAxis("F", F);
+  auto b = graph.CreateAxis("B", B);
+  auto c = graph.CreateAxis("C", C);
+  auto d = graph.CreateAxis("D", D);
+  auto e = graph.CreateAxis("E", E);
+
+  ge::ascir_op::Data x1("x1_1", graph);
+  x1.attr.sched.axis = {f.id, b.id, c.id, d.id, e.id};
+  x1.attr.sched.loop_axis = c.id;
+  *x1.y.axis = {f.id, b.id, c.id, d.id, e.id};
+  *x1.y.repeats = {F, B, C, D, E};
+  *x1.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
+
+  ge::ascir_op::Load x1Local("x1Local_2");
+  x1Local.x = x1.y;
+  x1Local.attr.sched.axis = {f.id, b.id, c.id, d.id, e.id};
+  *x1Local.y.axis = {f.id, b.id, c.id, d.id, e.id};
+  *x1Local.y.repeats = {F, B, C, D, E};
+  *x1Local.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
+
+  ge::ascir_op::Data x2("x2_3", graph);
+  x2.attr.sched.axis = {f.id, b.id, c.id, d.id, e.id};
+  x2.attr.sched.loop_axis = c.id;
+  *x2.y.axis = {f.id, b.id, c.id, d.id, e.id};
+  *x2.y.repeats = {F, B, C, D, E};
+  *x2.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
+
+  ge::ascir_op::Load x2Local("x2Local_4");
+  x2Local.x = x2.y;
+  x2Local.attr.sched.axis = {f.id, b.id, c.id, d.id, e.id};
+  *x2Local.y.axis = {f.id, b.id, c.id, d.id, e.id};
+  *x2Local.y.repeats = {F, B, C, D, E};
+  *x2Local.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
+
+  ge::ascir_op::Add add("add_4");
+  add.x1 = x1Local.y;
+  add.x2 = x2Local.y;
+  add.attr.sched.axis = {f.id, b.id, c.id, d.id, e.id};
+  *add.y.axis = {f.id, b.id, c.id, d.id, e.id};
+  *add.y.repeats = {F, B, C, D, E};
+  *add.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
+
+  ge::ascir_op::Store x_out("x_out_5");
+  x_out.x = add.y;
+  x_out.attr.sched.axis = {f.id, b.id, c.id, d.id, e.id};
+  x_out.attr.sched.loop_axis = c.id;
+  *x_out.y.axis = {f.id, b.id, c.id, d.id, e.id};
+  *x_out.y.repeats = {F, B, C, D, E};
+  *x_out.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
+  auto x_out_node = graph.FindNode("x_out_5");
+  auto compute_graph = x_out_node->GetOwnerComputeGraph();
+  std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}};
+  compute_graph->SetOutputSize(1U);
+  compute_graph->SetGraphOutNodesInfo(output_nodes);
+  return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
+}
+
 // 这里将decider中的FuseNode函数及其相关函数移植过来，用于生成一个类型是FusedAscBackend的节点
 class MockAscBackendFusionDecider {
   public:
@@ -777,6 +842,33 @@ MockAscBackendFusionDecider fusion_decider;
   EXPECT_EQ(asc_graph_axis_map.CreateSubGraphAxisMapInfo(const1, fused_node, node_fuse_info), FAILED);
   EXPECT_EQ(asc_graph_axis_map.FlushSubGraphAxisInfo(fused_node, asc_graph_axis_map.GetNode2AxisMap(), false),
     SUCCESS);
+}
+
+TEST_F(AscGraphAxisMappingTest, AscGraphAxisMapping_CreateSubGraphAxisMapInfo_For_Vertical_Merge_fail1) {
+  ComputeGraphPtr compute_graph = BuildGraph1("AscBackend");
+  EXPECT_EQ(compute_graph->GetAllNodesSize(), 5);
+  auto addn1 = compute_graph->FindNode("addn1");
+  ASSERT_NE(addn1, nullptr);
+  auto shape1 = compute_graph->FindNode("shape1");
+  ASSERT_NE(shape1, nullptr);
+
+  auto op_desc1 = addn1->GetOpDescBarePtr();
+  auto op_desc2 = shape1->GetOpDescBarePtr();
+  ASSERT_NE(op_desc1, nullptr);
+  ASSERT_NE(op_desc2, nullptr);
+  auto attr1 = GetOrCreateAutoFuseAttrs(op_desc1);
+  auto attr2 = GetOrCreateAutoFuseAttrs(op_desc2);
+  ASSERT_NE(attr1, nullptr);
+  ASSERT_NE(attr2, nullptr);
+  ge::AscGraph add_graph1("add1");
+  attr1->SetAscGraph(CreatAddAscGraph(add_graph1));
+  ge::AscGraph add_graph2("add2");
+  attr2->SetAscGraph(CreatAddAscGraphTmp(add_graph2));
+
+  NodeFuseInfo node_fuse_info;
+  ASSERT_EQ(node_fuse_info.UpdateNodeFuseInfo(addn1, shape1), SUCCESS);
+  AscGraphAxisMapping asc_graph_axis_map;
+  EXPECT_EQ(asc_graph_axis_map.CreateSubGraphAxisMapInfo(addn1, shape1, node_fuse_info), FAILED);
 }
 
 }  // namespace

@@ -689,6 +689,7 @@ Status AscGraphAxisMapping::CheckSubGraphtVerticalAxisMapping(const NodePtr &nod
     if (CanAxisMap(pre_axis_info.node_axis, pre_axis_info.node_repeats, cur_axis_info.node_axis,
                    cur_axis_info.node_repeats, node1_map, node2_map, temp_node1_map, temp_node2_map)) {
       GELOGD("node %s(%s) pre store and cur data axis can axis map.", node->GetNamePtr(), node->GetType().c_str());
+    } else {
       // 3.graph1 和 graph2调度轴是否能映射
       if (!CanAxisMap(pre_axis_info.graph_axis, pre_axis_info.graph_size, cur_axis_info.graph_axis,
                       cur_axis_info.graph_size, node1_map, node2_map, temp_node1_map, temp_node2_map)) {
