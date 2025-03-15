@@ -9,13 +9,13 @@
 
 file(GLOB_RECURSE SOURCES CONFIGURE_DEPENDS "*.cc" "*.CC" "*.cpp" "*.CPP")
 
-add_library(ge_graph_dsl STATIC ${SOURCES})
+add_library(ge_graph_dsl_b STATIC ${SOURCES})
 
-target_include_directories(ge_graph_dsl	
+target_include_directories(ge_graph_dsl_b
     PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${AIR_CODE_DIR}/inc
 )
 
-target_link_libraries(ge_graph_dsl PUBLIC intf_pub)
+target_link_libraries(ge_graph_dsl_b PUBLIC intf_pub)
 
-set_target_properties(ge_graph_dsl PROPERTIES CXX_STANDARD 17)
-target_link_libraries(ge_graph_dsl PUBLIC ge_graph_dsl_inc easy_graph graph graph_base)
+set_target_properties(ge_graph_dsl_b PROPERTIES CXX_STANDARD 17)
+target_link_libraries(ge_graph_dsl_b PUBLIC ge_graph_dsl_inc_b easy_graph_b graph graph_base)

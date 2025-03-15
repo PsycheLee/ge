@@ -9,11 +9,11 @@
 
 file(GLOB_RECURSE EASY_GRAPH_SRCS  src/*.cc)
 
-add_library(easy_graph STATIC ${EASY_GRAPH_SRCS})
+add_library(easy_graph_b STATIC ${EASY_GRAPH_SRCS})
 
-target_include_directories(easy_graph
+target_include_directories(easy_graph_b
     PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include  # 公共包含目录
     PRIVATE src                                # 私有包含目录
 )
 # 添加其他依赖库（如果有）
-target_link_libraries(easy_graph PUBLIC intf_pub_cxx17)
+target_link_libraries(easy_graph_b PUBLIC intf_pub_cxx17)

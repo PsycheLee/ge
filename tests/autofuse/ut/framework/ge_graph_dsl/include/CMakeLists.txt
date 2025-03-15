@@ -12,10 +12,10 @@
 # target_link_libraries(ge_graph_dsl_inc INTERFACE easy_graph)
 
 # 定义接口库 ge_graph_dsl_inc
-add_library(ge_graph_dsl_inc INTERFACE)
+add_library(ge_graph_dsl_inc_b INTERFACE)
 
 # 添加 ge_graph_dsl_inc 的包含目录
-target_include_directories(ge_graph_dsl_inc INTERFACE ${CMAKE_CURRENT_SOURCE_DIR})
+target_include_directories(ge_graph_dsl_inc_b INTERFACE ${CMAKE_CURRENT_SOURCE_DIR})
 
 # 声明对 easy_graph 的依赖
-target_link_libraries(ge_graph_dsl_inc INTERFACE easy_graph)
+target_link_libraries(ge_graph_dsl_inc_b INTERFACE easy_graph_b)
