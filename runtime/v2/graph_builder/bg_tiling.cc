@@ -28,7 +28,7 @@
 #include "bg_model_desc.h"
 #include "bg_memory.h"
 #include "graph/ge_local_context.h"
-#include "exe_graph/runtime/data_dependent_interpreter.h"
+#include "exe_graph/lowering/data_dependent_interpreter.h"
 #include "register/op_impl_registry.h"
 #include "graph/ge_context.h"
 #include "common/context/local_context.h"

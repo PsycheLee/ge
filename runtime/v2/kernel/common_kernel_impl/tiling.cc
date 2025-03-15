@@ -14,7 +14,7 @@
 #include "graph/args_format_desc.h"
 #include "common/checker.h"
 #include "engine/node_converter_utils.h"
-#include "exe_graph/runtime/shape_utils.h"
+#include "exe_graph/lowering/shape_utils.h"
 #include "common/dump/kernel_tracing_utils.h"
 #include "common/op_tiling/tiling_dfx.h"
 #include "adump_api.h"

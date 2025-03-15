@@ -21,14 +21,7 @@ class SymbolicKernelFactory {
     return instance;
   }
 
-  InferSymbolComputeKernelFunc Create(const std::string &op_type) const {
-    const auto it = creators_.find(op_type);
-    if (it == creators_.end()) {
-      GELOGW("Cannot find op type %s to do host symbolic compute.", op_type.c_str());
-      return nullptr;
-    }
-    return it->second;
-  };
+  InferSymbolComputeKernelFunc Create(const std::string &op_type) const;
 
   class SymbolicKernelRegister {
    public:
@@ -47,17 +40,7 @@ class SymbolicKernelFactory {
    * @param op_type   op type
    * @param builder   build function
    */
-  Status RegisterCreator(const std::string &op_type, const InferSymbolComputeKernelFunc &creator) {
-    GE_ASSERT_NOTNULL(creator);
-    if (creators_.find(op_type) != creators_.cend()) {
-      GELOGW("Ops host symbolic kernel %s already exist", op_type.c_str());
-      return GRAPH_FAILED;
-    }
-    GELOGI("Register host symbolic kernel for node type %s", op_type.c_str());
-    creators_[op_type] = creator;
-    return GRAPH_SUCCESS;
-  }
-
+  Status RegisterCreator(const std::string &op_type, const InferSymbolComputeKernelFunc &creator);
   std::map<std::string, InferSymbolComputeKernelFunc> creators_;
 };
 }  // namespace ge

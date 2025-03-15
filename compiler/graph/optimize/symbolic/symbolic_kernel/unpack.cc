@@ -62,7 +62,10 @@ static graphStatus UnpackSymbolicKernelCompute(gert::InferSymbolComputeContext *
 
   // 获取输入的值
   auto input_symbols = context->GetInputSymbolTensor(kInputIndex)->GetSymbolicValue();
-  GE_ASSERT_NOTNULL(input_symbols);
+  if (input_symbols == nullptr || input_symbols->empty()) {
+    GELOGI("get input symbolic value failed");
+    return UNSUPPORTED;
+  }
 
   // 获取轴信息
   int64_t axis_dim = 0L;

@@ -11,7 +11,7 @@
 #define AIR_CXX_ARGS_FORMAT_UTILS_H
 
 #include "graph/op_desc.h"
-#include "exe_graph/runtime/device_tiling_context_builder.h"
+#include "exe_graph/lowering/device_tiling_context_builder.h"
 #include "graph/load/model_manager/davinci_model.h"
 namespace ge {
 constexpr char_t const *kTilingContextAddrs = "_tiling_context_addr";

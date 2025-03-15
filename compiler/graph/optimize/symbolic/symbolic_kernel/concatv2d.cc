@@ -39,19 +39,21 @@ graphStatus GetInputsValueAndShape(gert::InferSymbolComputeContext *context, con
                                    std::vector<std::vector<int64_t>> &inputs_dims) {
   size_t dim_num = 0;
   for (int64_t i = 0; i < N; ++i) {
-    std::vector<Expression> input_sym_values;
     std::vector<int64_t> input_dims;
-    GE_ASSERT_NOTNULL(context->GetInputSymbolTensor(i)->GetSymbolicValue());
-    input_sym_values = *context->GetInputSymbolTensor(i)->GetSymbolicValue();
+    auto input_sym_values = context->GetInputSymbolTensor(i)->GetSymbolicValue();
+    if (input_sym_values == nullptr || input_sym_values->empty()) {
+      GELOGI("get input symbolic value failed");
+      return UNSUPPORTED;
+    }
     input_dims = context->GetInputDims(i);
     GELOGD("input_dims = %s", SymbolicInfoUtils::VectorToStr(input_dims).c_str());
-    GELOGD("input_sym_values = %s", SymbolicInfoUtils::VectorExpressionToStr(input_sym_values).c_str());
+    GELOGD("input_sym_values = %s", SymbolicInfoUtils::VectorExpressionToStr(*input_sym_values).c_str());
     if (i == 0) {
       dim_num = input_dims.size();
     } else {
       GE_ASSERT_EQ(dim_num, input_dims.size());
     }
-    inputs_values.push_back(input_sym_values);
+    inputs_values.push_back(*input_sym_values);
     inputs_dims.push_back(input_dims);
   }
   return SUCCESS;
@@ -119,6 +121,7 @@ Status CalOutValue(const std::vector<std::vector<Expression>> &inputs_values,
   for (int64_t i = 0; i < batch; ++i) {
     for (size_t j = 0; j < first_dims.size(); ++j) {
       int64_t step = steps[j];
+      GE_ASSERT_TRUE(j < inputs_values.size(), "j = %u, inputs_values.size() = %d", j, inputs_values.size());
       auto input_values = inputs_values[j];
       auto begin_idx = i * step;
       auto end_idx = (i + 1) * step;

@@ -174,7 +174,7 @@ Status CandidateNodesElimination(const AscGraph &graph, std::unordered_map<NodeP
   return SUCCESS;
 }
 
-Status SubgraphCommonSubexpressionElimination(AscGraph &graph) {
+Status SubgraphCommonSubexpressionElimination(AscGraph &graph, [[maybe_unused]] const NodePtr &asc_node) {
   // here mark nodes to its topo idx, to make sure CSE optimize follow origin node seq
   std::unordered_map<NodePtr, size_t> nodes_2_topo_idx;
   for (const auto &node : AscGraphUtils::GetComputeGraph(graph)->GetDirectNode()) {

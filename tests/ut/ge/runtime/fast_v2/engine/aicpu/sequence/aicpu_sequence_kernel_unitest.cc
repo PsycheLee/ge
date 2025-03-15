@@ -20,7 +20,7 @@
 #include "faker/fake_value.h"
 #include "core/utils/tensor_utils.h"
 #include "checker/memory_profiling_log_matcher.h"
-#include "exe_graph/runtime/shape_utils.h"
+#include "exe_graph/lowering/shape_utils.h"
 
 namespace gert {
 class AicpuSequenceKernelUT : public testing::Test {

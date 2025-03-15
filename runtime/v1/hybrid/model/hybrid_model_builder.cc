@@ -31,7 +31,7 @@
 #include "graph/unfold/graph_unfolder.h"
 #include "hybrid/common/npu_memory_allocator.h"
 #include "hybrid/node_executor/node_executor.h"
-#include "exe_graph/runtime/data_dependent_interpreter.h"
+#include "exe_graph/lowering/data_dependent_interpreter.h"
 
 namespace ge {
 namespace hybrid {

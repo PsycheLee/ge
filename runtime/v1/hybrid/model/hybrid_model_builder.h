@@ -21,7 +21,7 @@
 #include "hybrid/model/hybrid_model.h"
 #include "hybrid/model/node_item.h"
 #include "common/model/ge_model.h"
-#include "exe_graph/runtime/data_dependent_interpreter.h"
+#include "exe_graph/lowering/data_dependent_interpreter.h"
 
 namespace ge {
 namespace hybrid {

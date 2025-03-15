@@ -14,6 +14,7 @@
 #include "graph/compute_graph.h"
 #include "exe_graph/runtime/infer_symbol_shape_context.h"
 #include "register/op_impl_kernel_registry.h"
+#include "graph/optimize/symbolic/symbolic_kernel_factory.h"
 
 namespace ge {
 class SymbolicShapeInference {
@@ -39,9 +40,10 @@ class SymbolicShapeInference {
   bool IsSameSymbolicTensor(const GeTensorDescPtr &src, const GeTensorDescPtr &dst) const;
   bool NoNeedSymbolicShapeInfer(const NodePtr &node) const;
   Status UseStaticShapeIfWeCan(NodePtr &node, OpDescPtr &op_desc) const;
-  Status DoComputeAndUpdate(NodePtr &node, OpDescPtr &op_desc) const;
-  Status DoInferAndUpdate(NodePtr &node, OpDescPtr &op_desc,
-                          const gert::OpImplKernelRegistry::OpImplFunctionsV2 &func) const;
+  Status DoComputeAndUpdate(const NodePtr &node, const OpDescPtr &op_desc,
+                            const InferSymbolComputeKernelFunc &kernel_func) const;
+  Status DoInferAndUpdate(const NodePtr &node, const OpDescPtr &op_desc,
+                          const gert::OpImplKernelRegistry::OpImplFunctionsV2 *func) const;
 };
 }  // namespace ge
 

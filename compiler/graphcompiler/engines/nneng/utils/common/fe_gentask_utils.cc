@@ -19,7 +19,7 @@
 #include "register/op_impl_registry.h"
 #include "register/op_impl_registry_base.h"
 #include "register/op_impl_registry_api.h"
-#include "exe_graph/runtime/data_dependent_interpreter.h"
+#include "exe_graph/lowering/data_dependent_interpreter.h"
 
 namespace fe {
 namespace

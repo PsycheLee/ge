@@ -34,7 +34,7 @@ constexpr const char kFlowModelNamePrefix[] = "flow_model_cluster_";
 constexpr const char kPostProcessModelNamePrefix[] = "postprocess_flow_model_cluster_";
 constexpr const char kFlowGraphNamePrefix[] = "LlmGraph_";
 constexpr const char kDataFlowDeployFileSuffix[] = "_dataflow_deploy_info.json";
-constexpr const char kPrefixPath[] = "./";
+constexpr const char kPrefixPath[] = "/tmp/";
 constexpr const char kLogicDeviceId[] = "logic_device_id";
 constexpr const char kLogicDevList[] = "logic_device_list";
 constexpr const char kBatchDeployInfo[] = "batch_deploy_info";
@@ -966,7 +966,7 @@ ge::Status FlowGraphManager::ConstructFlowGraph(const FlowNodeDef &flow_node_def
   std::map<std::string, ge::dflow::FlowOperator> flow_nodes;
   std::vector<ge::dflow::FlowOperator> outputs_operator;
   GE_CHK_STATUS_RET(GenerateUniquePathStr(flow_node_def, device_ids));
-  const std::string &compile_config_file = std::string("./invoke_func") + unique_path_str_ + ".json";
+  const std::string &compile_config_file = std::string("/tmp/invoke_func") + unique_path_str_ + ".json";
   ProcessPointCompileConfig process_point_compile_config = ProcessPointCompileConfig(
       flow_node_def.NumInputs(), flow_node_def.NumOutputs());
   for (const auto &flow_func_def : flow_node_def.flow_func_defs) {

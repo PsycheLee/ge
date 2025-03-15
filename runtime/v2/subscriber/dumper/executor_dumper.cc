@@ -68,6 +68,9 @@ const ge::char_t *const kDumpModeAll = "all";
 const ge::char_t *const kRtsFftsPlusOpKernelName = "DNN_VM_RTS_FFTS_PLUS_OP_STORE";
 const std::string kDumpStatusOpen = "on";
 
+// kernel types no nedd add dependency in InitOrderHoldersFromExeGraph
+const std::set<std::string> kKernelTypesNoNeedWait = {"SendEvents"};
+
 ge::Status CopyH2D(const void *host_addr, const ge::GeTensorDesc &td, const size_t builtin_tensor_data_size,
                    std::vector<void *> &allocated_mem, std::vector<uintptr_t> &dump_addrs) {
   void *device_addr = nullptr;
@@ -396,7 +399,7 @@ ge::Status ExecutorDumper::InitOutputChainFromInitGraph(const KernelNameAndIdx &
 
 ge::Status ExecutorDumper::InitInputShapes(const LowerInputInfo &input_info, NodeDumpUnit *dump_unit) {
   auto &out_shapes = input_info.input_shapes;  // lower input is peer node's lower output
-  GELOGI("[Dumper] node %s input shape size %zu.", dump_unit->node->GetNamePtr(), out_shapes.size());
+  GELOGI("[Dumper] node %s input shape num %zu.", dump_unit->node->GetNamePtr(), out_shapes.size());
   for (const auto &out_shape : out_shapes) {
     if (out_shape == nullptr) {
       continue;
@@ -446,7 +449,7 @@ ge::Status ExecutorDumper::InitOutputAddrs(const PlacedLoweringResult &placed_lo
 
 ge::Status ExecutorDumper::InitInputAddrs(const LowerInputInfo &input_info, NodeDumpUnit *dump_unit) {
   auto &out_addrs = input_info.input_addrs;  // lower input is peer node's lower output
-  GELOGI("[Dumper] node %s input addr size %zu.", dump_unit->node->GetNamePtr(), out_addrs.size());
+  GELOGI("[Dumper] node %s input addr num %zu.", dump_unit->node->GetNamePtr(), out_addrs.size());
   for (const auto &out_addr : out_addrs) {
     if (out_addr == nullptr) {
       continue;
@@ -476,6 +479,12 @@ ge::Status ExecutorDumper::InitOrderHoldersFromExeGraph(const std::string &name,
   if (iter != kernel_names_to_exe_nodes_.cend()) {
     const auto exe_node = iter->second;
     GE_ASSERT_NOTNULL(exe_node);
+    const auto kernel_extend_info = reinterpret_cast<const KernelExtendInfo *>(exe_node->context.kernel_extend_info);
+    GE_ASSERT_NOTNULL(kernel_extend_info);
+    const auto kernel_type = kernel_extend_info->GetKernelType();
+    if (kKernelTypesNoNeedWait.find(kernel_type) != kKernelTypesNoNeedWait.cend()) {
+      return ge::SUCCESS;
+    }
     auto &dump_units = kernel_idxes_to_dump_units_[exe_node->node_id];
     const auto dump_unit_iter = std::find(dump_units.cbegin(), dump_units.cend(), dump_unit);
     if (dump_unit_iter == dump_units.cend()) {

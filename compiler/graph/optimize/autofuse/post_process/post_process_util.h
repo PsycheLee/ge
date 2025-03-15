@@ -21,7 +21,7 @@
 namespace ge {
 namespace asc_adapt {
 
-using AdapterFunc = std::function<Status(AscGraph &)>;
+using AdapterFunc = std::function<Status(AscGraph &, const NodePtr &)>;
 
 // Original function with the replacement function as a parameter
 inline Status ProcessAscBackendNodes(const ComputeGraphPtr &ge_or_fused_asc_backend_graph, AdapterFunc adatper_func,
@@ -43,7 +43,7 @@ inline Status ProcessAscBackendNodes(const ComputeGraphPtr &ge_or_fused_asc_back
       fused_graph->Dump();
       GELOGI("AscBackendPostProcessor: Begin to run the proc(%s) on the graph, graph: %s, parent node: %s(%s).",
              proc_name.c_str(), fused_graph->GetName().c_str(), node->GetNamePtr(), node->GetType().c_str());
-      GE_ASSERT_SUCCESS(adatper_func(*(attr->GetAscGraph())));
+      GE_ASSERT_SUCCESS(adatper_func(*(attr->GetAscGraph()), node));
       GELOGI("AscBackendPostProcessor: End to run the proc(%s) on the graph, graph: %s, parent node: %s(%s).",
              proc_name.c_str(), fused_graph->GetName().c_str(), node->GetNamePtr(), node->GetType().c_str());
       ge::GraphUtils::DumpGEGraphToOnnx(*fused_graph,
@@ -162,6 +162,19 @@ inline Status GetOutputTensorDesc(const NodePtr &node, GeTensorDescPtr &output_t
 inline void TopologicalSorting(const ComputeGraphPtr graph) {
   graph->TopologicalSorting(
       [](const ge::NodePtr &a, const ge::NodePtr &b) { return a->GetOpDesc()->GetId() < b->GetOpDesc()->GetId(); });
+}
+
+inline void RemoveDuplicates(vector<ge::NodePtr> &nodes) {
+  std::unordered_set<NodePtr> seen;
+  auto write = nodes.begin();
+  for (auto read = nodes.begin(); read != nodes.end(); ++read) {
+    if (seen.find(*read) == seen.end()) {
+      *write = *read;
+      seen.insert(*read);
+      ++write;
+    }
+  }
+  nodes.erase(write, nodes.end());
 }
 
 }  // namespace asc_adapt

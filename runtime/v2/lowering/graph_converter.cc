@@ -28,7 +28,7 @@
 #include "graph/debug/ge_attr_define.h"
 #include "graph/utils/op_desc_utils.h"
 #include "framework/runtime/gert_const_types.h"
-#include "exe_graph/runtime/data_dependent_interpreter.h"
+#include "exe_graph/lowering/data_dependent_interpreter.h"
 #include "common/ge_call_wrapper.h"
 #include "node_priority_calculator.h"
 #include "graph_builder/multi_stream/bg_event.h"

@@ -21,7 +21,7 @@
 #include "engine/aicore/fe_rt2_common.h"
 #include "engine/node_converter_utils.h"
 #include "register/op_tiling/op_tiling_constants.h"
-#include "exe_graph/runtime/data_dependent_interpreter.h"
+#include "exe_graph/lowering/data_dependent_interpreter.h"
 namespace gert {
 namespace {
 const std::vector<std::string> CMO_CTX_KEY = {"_data_prefetch_ctx_id_list", "_invalid_ctx_id_list",

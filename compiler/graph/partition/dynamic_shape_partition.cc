@@ -25,7 +25,7 @@
 #include "graph/partition/base_cluster.h"
 #include "graph/utils/op_type_utils.h"
 #include "graph/ge_context.h"
-#include "exe_graph/runtime/data_dependent_interpreter.h"
+#include "exe_graph/lowering/data_dependent_interpreter.h"
 #include "graph/ge_local_context.h"
 #include "graph/passes/pass_utils.h"
 #include "ir_build/option_utils.h"

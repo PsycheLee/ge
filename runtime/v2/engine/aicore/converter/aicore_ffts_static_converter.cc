@@ -20,7 +20,7 @@
 #include "engine/aicore/kernel/aicore_update_kernel.h"
 #include "engine/aicore/kernel/rt_ffts_plus_launch_args.h"
 #include "register/op_tiling/op_tiling_constants.h"
-#include "exe_graph/runtime/data_dependent_interpreter.h"
+#include "exe_graph/lowering/data_dependent_interpreter.h"
 namespace gert {
 namespace {
 ge::graphStatus CollectNodeCmoInfo(const ge::NodePtr &node, std::vector<bg::ValueHolderPtr>& inputs,
