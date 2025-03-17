@@ -481,11 +481,9 @@ ComputeGraphPtr LoweringManager::GetFusedOriginComputeGraph(const AutoFuseAttrs 
   return graph;
 }
 
-graphStatus LoweringManager::FusedLoopToAscBackendOp(const ComputeGraphPtr &graph, const AscBackendFuseConfig &config) {
-  GE_ASSERT_NOTNULL(graph);
-  GELOGI("Start fuse lowered graph %s to AscendC IR", graph->GetName().c_str());
-  std::map<const ge::OutDataAnchor *, ge::OutDataAnchor *> ascend_out_to_asc_out;
-  for (auto &node : graph->GetAllNodes()) {
+graphStatus FusedSubgraphLoopToAscBackendOp(const ComputeGraphPtr &graph, const AscBackendFuseConfig &config,
+  std::map<const ge::OutDataAnchor *, ge::OutDataAnchor *> &ascend_out_to_asc_out) {
+  for (auto &node : graph->GetDirectNode()) {
     GE_ASSERT_NOTNULL(node);
     std::vector<loop::KernelBox> kernel_boxes = GetRealizedKernelBoxes(node, config);
     NodePtr expect_position = node;  // Start position for Asc op
@@ -521,6 +519,20 @@ graphStatus LoweringManager::FusedLoopToAscBackendOp(const ComputeGraphPtr &grap
       }
       GE_ASSERT_GRAPH_SUCCESS(MoveControlEdges(node, asc_node));
     }
+  }
+  return GRAPH_SUCCESS;
+}
+
+graphStatus LoweringManager::FusedLoopToAscBackendOp(const ComputeGraphPtr &graph, const AscBackendFuseConfig &config) {
+  GE_ASSERT_NOTNULL(graph);
+  GELOGI("Start fuse lowered graph %s to AscendC IR", graph->GetName().c_str());
+  std::map<const ge::OutDataAnchor *, ge::OutDataAnchor *> ascend_out_to_asc_out;
+  auto graphs = graph->GetAllSubgraphs();
+  if (std::find(graphs.begin(), graphs.end(), graph) == graphs.end()) {
+    graphs.insert(graphs.begin(), graph);
+  }
+  for (auto subgraph: graphs) {
+    GE_ASSERT_SUCCESS(FusedSubgraphLoopToAscBackendOp(subgraph, config, ascend_out_to_asc_out));
   }
   return GRAPH_SUCCESS;
 }
@@ -794,7 +806,6 @@ REGISTER_POINTWISE_LOWER(GreaterEqual, loop::Ge);
 REGISTER_POINTWISE_LOWER(Greater, loop::Gt);
 REGISTER_POINTWISE_LOWER(IsNan, loop::IsNan);
 REGISTER_POINTWISE_LOWER(LessEqual, loop::Le);
-REGISTER_POINTWISE_LOWER(Log, loop::Log);
 REGISTER_POINTWISE_LOWER(LogicalAnd, loop::LogicalAnd);
 REGISTER_POINTWISE_LOWER(LogicalOr, loop::LogicalOr);
 REGISTER_POINTWISE_LOWER(LogicalNot, loop::LogicalNot);

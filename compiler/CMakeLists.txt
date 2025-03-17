@@ -494,7 +494,7 @@ target_link_libraries(ge_compiler
         error_manager
         slog
         runtime
-        symbolic_expr
+        aihac_symbolizer
         -Wl,--as-needed
         json
         -lrt
