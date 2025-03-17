@@ -28,7 +28,6 @@ class AscIrLowerer {
   graphStatus RemoveUnusedEdges(const ComputeGraphPtr &graph);
   graphStatus PruneUnusedNodesAfterLifting(const ge::ComputeGraphPtr &graph) const;
   graphStatus DfxForAscBackendOp(const ComputeGraphPtr &graph) const;
-  std::set<std::pair<OutDataAnchorPtr, InDataAnchorPtr>> removed_edges_;
   std::set<NodePtr> replaced_nodes_;
 };
 }  // namespace ge

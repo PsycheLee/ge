@@ -263,6 +263,13 @@ class AscBackendFusionDecider : public FusionDecider {
    */
   Status UpdateNewNodeAttr(const OpDescPtr op, const NodePtr &node1, const NodePtr &node2,
                            const NodeFuseInfo &node_fuse_info);
+  /**
+   * 该函数用于更新FusedAscBackend点中输入节点的index值
+   *
+   * @param merged_subgraph 融合后的子图指针
+   * @return 返回 SUCCESS 表示属性更新成功，否则返回 FAILED
+   */
+  Status AddIndexForFusedAscBackendNode(const ComputeGraphPtr &merged_subgraph);
 };
 
 // fusedAscBackendNode下的子图融合策略，canfuse条件是是否能循环合并

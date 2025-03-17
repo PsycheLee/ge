@@ -87,7 +87,7 @@ struct SpscQueue {
   alignas(kHardwareDestructiveInterferenceSize) QueueIndex head_;
   // used by producer
   alignas(kHardwareDestructiveInterferenceSize) QueueIndex tail_;
-  char pad_infer_after_[kHardwareDestructiveInterferenceSize - sizeof(QueueIndex)];
+  char pad_infer_after_[kHardwareDestructiveInterferenceSize - sizeof(QueueIndex)]{};
 };
 }  // namespace gert
 

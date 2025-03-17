@@ -150,7 +150,7 @@ TEST_F(AutofuserUT, AddReluReluFuse) {
   node_types_to_count.emplace("Relu", 1);
   node_types_to_count.emplace("Abs", 1);
   node_types_to_count.emplace("Store", 1);
-  node_types_to_count.emplace("Output", 2);
+  node_types_to_count.emplace("Output", 1);
 
   EXPECT_EQ(gert::AscGraphSummaryChecker(fused_graph).StrictDirectNodeTypes(node_types_to_count), "success");
 }
@@ -484,8 +484,7 @@ TEST_F(AutofuserUT, BuildReluReluConcatGraphFuse) {
 
   std::map<std::string, size_t> node_types_to_count;
   node_types_to_count.emplace("Data", 2);
-  node_types_to_count.emplace("ConcatV2D", 1);
-  node_types_to_count.emplace("Relu", 2);
+  node_types_to_count.emplace("FusedAscBackend", 1);
   node_types_to_count.emplace("NetOutput", 1);
   EXPECT_EQ(gert::SummaryChecker(graph).StrictDirectNodeTypes(node_types_to_count), "success");
 }

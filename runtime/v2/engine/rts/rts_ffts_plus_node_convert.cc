@@ -98,6 +98,7 @@ LowerResult LoweringIdentityLikeNode(const ge::NodePtr &node, const FFTSLowerInp
   inputs.emplace_back(output_addr);
 
   auto sdma_holder = bg::ValueHolder::CreateSingleDataOutput("SdmaUpdateContext", inputs);
+  GE_ASSERT_NOTNULL(sdma_holder);
   sdma_holder->RefFrom(input.task_info);
 
   std::vector<bg::ValueHolderPtr> alloc_holder_vec{output_addr};

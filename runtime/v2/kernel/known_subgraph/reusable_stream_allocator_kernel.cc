@@ -23,6 +23,7 @@ ge::graphStatus BuildReusableStreamAllocatorOutputs(const ge::FastNode *node, Ke
   const auto reusable_stream_allocator = ge::ReusableStreamAllocator::Create(true);
   GE_ASSERT_NOTNULL(reusable_stream_allocator);
   GELOGD("Create reusable_stream_allocator which expects to reuse streams among all davinci models");
+  GE_ASSERT_NOTNULL(reusable_stream_allocator_chain);
   reusable_stream_allocator_chain->SetWithDefaultDeleter(reusable_stream_allocator);
 
   return ge::SUCCESS;

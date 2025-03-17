@@ -837,7 +837,7 @@ TEST_F(LoopLoweringToAscBackendUT, BiasAddLowering) {
     auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
     data0.SetSymbolShape({"s0", "s1", "s2"});
     data1.SetSymbolShape({"s0"});
-    auto bias_add = es::BiasAdd(data0, data1);
+    auto bias_add = es::BiasAdd(data0, data1, "NCHW");
     bias_add.SetSymbolShape({"s0", "s1", "s2"});
     es_graph_->SetOutput(bias_add, 0);
   }();
@@ -871,7 +871,7 @@ TEST_F(LoopLoweringToAscBackendUT, ZerosLikeLowering) {
     auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
     data0.SetSymbolShape({"s0", "s1", "s2"});
     data1.SetSymbolShape({"s0"});
-    auto bias_add = es::BiasAdd(data0, data1);
+    auto bias_add = es::BiasAdd(data0, data1, "NCHW");
     bias_add.SetSymbolShape({"s0", "s1", "s2"});
     auto zeroslike = es::ZerosLike(bias_add);
     zeroslike.SetSymbolShape({"s0", "s1", "s2"});

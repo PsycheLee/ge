@@ -202,7 +202,7 @@ Status NodeFuseInfo::GetNodeOutputIndex(const NodePtr &node, const uint32_t node
 }
 
 void NodeFuseInfo::RollbackNode2InputMap(int32_t data_input) {
-  // node2_input_map_是升序的数组，如何的时候默认是删除node2子图上的节点，回退时只需要回退node2
+  // node2_input_map_是升序的数组，融合的时候默认是删除node2子图上的节点，回退时只需要回退node2
   GELOGD("origin node2 input map %s.", AutofuseUtils::VectorToStr(node2_input_map_).c_str());
   auto insert_pos = std::lower_bound(node2_input_map_.begin(), node2_input_map_.end(), data_input);
   node2_input_map_.insert(insert_pos, data_input);
@@ -689,6 +689,7 @@ Status AscGraphAxisMapping::CheckSubGraphtVerticalAxisMapping(const NodePtr &nod
     if (CanAxisMap(pre_axis_info.node_axis, pre_axis_info.node_repeats, cur_axis_info.node_axis,
                    cur_axis_info.node_repeats, node1_map, node2_map, temp_node1_map, temp_node2_map)) {
       GELOGD("node %s(%s) pre store and cur data axis can axis map.", node->GetNamePtr(), node->GetType().c_str());
+    } else {
       // 3.graph1 和 graph2调度轴是否能映射
       if (!CanAxisMap(pre_axis_info.graph_axis, pre_axis_info.graph_size, cur_axis_info.graph_axis,
                       cur_axis_info.graph_size, node1_map, node2_map, temp_node1_map, temp_node2_map)) {

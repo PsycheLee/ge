@@ -32,6 +32,7 @@ ge::graphStatus BuildPlatformOutputs(const ge::FastNode *node, KernelContext *co
   (void)node;
   auto platform_chain = context->GetOutput(0);
   auto platform_info = new (std::nothrow) fe::PlatFormInfos();
+  GE_ASSERT_NOTNULL(platform_chain);
   platform_chain->SetWithDefaultDeleter(platform_info);
 
   return ge::GRAPH_SUCCESS;

@@ -63,7 +63,7 @@ class DataCacheEngineRunner {
         {llm::LLM_OPTION_ROLE, llm::kDecoder},
         {OPTION_EXEC_DEVICE_ID, "0"},
         {llm::LLM_OPTION_SYNC_KV_CACHE_WAIT_TIME, "600000"},
-        {llm::LLM_OPTION_MEM_POOL_CONFIG, "{\"memory_size\": 102428800}"}};
+        {llm::LLM_OPTION_MEM_POOL_CONFIG, "{\"memory_size\": 1024288000}"}};
     if (use_host_mem_pool) {
       default_options[llm::LLM_OPTION_HOST_MEM_POOL_CONFIG] = "{\"memory_size\": 102428800}";
     }

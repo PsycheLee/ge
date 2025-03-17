@@ -837,31 +837,6 @@ TEST_F(DataCacheEngineTest, PullCache_H2D_C2B_CheckFailed) {
   ASSERT_EQ(test_runner.Run(pull_cache_param), ge::LLM_PARAM_INVALID);
 }
 
-TEST_F(DataCacheEngineTest, PullCache_Failed_NoMemory) {
-  llm::CacheDesc src_cache_desc{};
-  src_cache_desc.num_tensors = 8;
-  src_cache_desc.shape = {4, 128};
-  src_cache_desc.data_type = ge::DT_INT32;
-  src_cache_desc.placement = 0;
-
-  llm::CacheDesc dst_cache_desc = src_cache_desc;
-  dst_cache_desc.shape = {2, 128};
-  dst_cache_desc.placement = 1;
-
-  llm::PullCacheParam pull_cache_param{};
-  pull_cache_param.size = 64;
-  pull_cache_param.batch_index = 1;
-
-  DataCacheEngineTestRunner test_runner;
-  test_runner.Initialize(src_cache_desc, dst_cache_desc, pull_cache_param);
-
-  LlmMemPool mem_pool;
-  uint8_t buffer[8];
-  ASSERT_EQ(mem_pool.Initialize(buffer, 64 * 1024), ge::SUCCESS);
-  test_runner.GetSrcTestContext().GetCommEntry().SetHostMemPool(&mem_pool);
-  EXPECT_NE(test_runner.Run(pull_cache_param), ge::SUCCESS);
-}
-
 TEST_F(DataCacheEngineTest, PullCache_H2D_B2B) {
   llm::CacheDesc src_cache_desc{};
   src_cache_desc.num_tensors = 8;

@@ -286,17 +286,9 @@ Status UdfExecutorClient::ForkAndInit(const deployer::ExecutorRequest_BatchLoadM
 
   pid_t io_pid = child_pid;
   if (need_start_aicpu) {
-    int32_t aicpu_pid = 0;
-    GE_CHK_STATUS_RET(RtsApiUtils::GetAicpuSchedulePid(GetDeviceId(), child_pid, aicpu_pid),
-                      "Query aicpu schedule failed, deviceId=%d, udf_pid=%d.", GetDeviceId(), child_pid);
-    GELOGI("io will take by aicpu schedule, deviceId=%d, udf_pid=%d, aicpu_pid=%d.", GetDeviceId(), child_pid,
-           aicpu_pid);
-
-    const auto &remote_group_name = MemoryGroupManager::GetInstance().GetRemoteMemGroupName(GetDeviceId());
-    GE_CHK_STATUS_RET(
-        MemoryGroupManager::GetInstance().RemoteMemGrpAddProc(GetDeviceId(), remote_group_name, aicpu_pid, false, true),
-        "Failed to add group for aicpu, pid=%d, remote_group_name=%s", aicpu_pid, remote_group_name.c_str());
-    io_pid = aicpu_pid;
+    GE_CHK_STATUS_RET(GrantAndGetUdfAicpuPid(model.phy_device_id(), child_pid, io_pid),
+                      "Grant and get udf aicpu pid failed, device_id=%d, udf_pid=%d.", model.phy_device_id(),
+                      child_pid);
   }
   int32_t process_device_type = need_start_aicpu ? static_cast<int32_t>(NPU) : GetContext().device_type;
   // 4. grant queues (message queue, io queue, dynamic sched queue)
@@ -304,6 +296,18 @@ Status UdfExecutorClient::ForkAndInit(const deployer::ExecutorRequest_BatchLoadM
                     kProcessName.c_str(), io_pid);
   GE_CHK_STATUS_RET(GrantDynamicSchedQueuesForUdf(model_desc, io_pid, process_device_type),
                     "Failed to grant queues for %s[%d].", kProcessName.c_str(), io_pid);
+  return SUCCESS;
+}
+
+Status UdfExecutorClient::GrantAndGetUdfAicpuPid(int32_t phy_device_id, pid_t udf_pid, pid_t &aicpu_pid) {
+  GE_CHK_STATUS_RET(RtsApiUtils::GetAicpuSchedulePid(phy_device_id, udf_pid, aicpu_pid),
+                    "Query aicpu schedule failed, device_id=%d, udf_pid=%d.", phy_device_id, udf_pid);
+  GELOGI("io will take by aicpu schedule, device_id=%d, udf_pid=%d, aicpu_pid=%d.", phy_device_id, udf_pid, aicpu_pid);
+
+  const auto &remote_group_name = MemoryGroupManager::GetInstance().GetRemoteMemGroupName(phy_device_id);
+  GE_CHK_STATUS_RET(
+      MemoryGroupManager::GetInstance().RemoteMemGrpAddProc(phy_device_id, remote_group_name, aicpu_pid, false, true),
+      "Failed to add group for aicpu, pid=%d, remote_group_name=%s", aicpu_pid, remote_group_name.c_str());
   return SUCCESS;
 }
 

@@ -638,13 +638,13 @@ TEST_F(LoopNodeLoweringUT, LoweringReduceSumUnsupportedMultiAxis) {
   }
 }
 
-TEST_F(LoopNodeLoweringUT, ComplexBiasaddNCHWLowering) {
+TEST_F(LoopNodeLoweringUT, ComplexBiasaddNHWCLowering) {
   [this]() {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
     auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
     data0.SetSymbolShape({"s0", "s1", "s2"});
     data1.SetSymbolShape({"s2"});
-    auto add = es::BiasAdd(data0, data1, "NCHW");
+    auto add = es::BiasAdd(data0, data1, "NHWC");
     add.SetSymbolShape({"s0", "s1", "s2"});
     es_graph_->SetOutput(add, 0);
   }();
@@ -671,7 +671,7 @@ TEST_F(LoopNodeLoweringUT, ComplexBiasaddFailLowering) {
     auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
     data0.SetSymbolShape({"s0", "s1", "s2"});
     data1.SetSymbolShape({"s2"});
-    auto add = es::BiasAdd(data0, data1, "NWCH");
+    auto add = es::BiasAdd(data0, data1, "NHW");
     add.SetSymbolShape({"s0", "s1", "s2"});
     es_graph_->SetOutput(add, 0);
   }();
@@ -690,7 +690,7 @@ TEST_F(LoopNodeLoweringUT, ComplexZerosLikeCaseLowering) {
     auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
     data0.SetSymbolShape({"s0", "s1", "s2"});
     data1.SetSymbolShape({"s2"});
-    auto add = es::BiasAdd(data0, data1, "NCHW");
+    auto add = es::BiasAdd(data0, data1, "NHWC");
     add.SetSymbolShape({"s0", "s1", "s2"});
     auto zeros_like = es::ZerosLike(add);
     zeros_like.SetSymbolShape({"s0", "s1", "s2"});
@@ -711,7 +711,7 @@ TEST_F(LoopNodeLoweringUT, ComplexZerosLikeCaseLowering) {
             "tmp2 = ops.Store(\"ZerosLike_1:0\", tmp1)\n");
 }
 
-TEST_F(LoopNodeLoweringUT, ComplexBiasaddNHWCLowering) {
+TEST_F(LoopNodeLoweringUT, ComplexBiasaddNCHWLowering) {
   [this]() {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
     auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
@@ -719,7 +719,7 @@ TEST_F(LoopNodeLoweringUT, ComplexBiasaddNHWCLowering) {
     data1.SetSymbolShape({"s0"});
     auto abs = es::Abs(data0);
     abs.SetSymbolShape({"s0", "s1", "s2"});
-    auto bias_add = es::BiasAdd(abs, data1);
+    auto bias_add = es::BiasAdd(abs, data1, "NCHW");
     bias_add.SetSymbolShape({"s0", "s1", "s2"});
     es_graph_->SetOutput(bias_add, 0);
   }();

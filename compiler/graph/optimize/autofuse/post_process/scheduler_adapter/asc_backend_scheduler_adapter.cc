@@ -18,7 +18,7 @@
 #include "serialize_asc_backend.h"
 
 namespace ge {
-Status AscBackendSchedulerAdapter::Do(const ComputeGraphPtr &graph) const {
+Status AscBackendSchedulerAdapter::DoBeforePass(const ComputeGraphPtr &graph) const {
   // 由于后端schedule的限制，需要把ascgraph的有补轴的load回退成broadcast+transpose;先反推后补轴
   GE_ASSERT_SUCCESS(asc_adapt::FallbackLoadToBroadcastAndTranspose(graph));
 
@@ -27,7 +27,10 @@ Status AscBackendSchedulerAdapter::Do(const ComputeGraphPtr &graph) const {
 
   // 把fp16和bf16的node改为fp32，以提高精度
   GE_ASSERT_SUCCESS(PrecisionImprover::ImprovePrecisionToFp32(graph));
+  return SUCCESS;
+}
 
+Status AscBackendSchedulerAdapter::DoAfterPass(const ComputeGraphPtr &graph) const {
   // 给ascGraph的节点按照topo id排序
   GE_ASSERT_SUCCESS(asc_adapt::TopologicalSortingForCodegen(graph));
 

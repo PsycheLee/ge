@@ -17,7 +17,6 @@
 #include "graph/ge_tensor.h"
 #include "runtime/mem.h"
 #include "runtime/kernel.h"
-
 namespace ge {
 namespace hybrid {
 using AicpuShapeAndType = aicpu::FWKAdapter::ShapeAndType;

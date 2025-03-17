@@ -12,8 +12,9 @@
 
 namespace ge {
 Status AscBackendPostProcessor::Do(const ComputeGraphPtr &graph) const {
-  GE_ASSERT_SUCCESS(adapter_.Do(graph));
+  GE_ASSERT_SUCCESS(adapter_.DoBeforePass(graph));
   GE_ASSERT_SUCCESS(pass_.Run(graph));
+  GE_ASSERT_SUCCESS(adapter_.DoAfterPass(graph));
   return SUCCESS;
 }
 }  // namespace ge

@@ -13,6 +13,7 @@
 
 #include <cstdint>
 #include <chrono>
+#include "ge_common/debug/ge_log.h"
 
 namespace llm {
 class SyncFlag {
@@ -21,6 +22,7 @@ class SyncFlag {
   ~SyncFlag() = default;
 
   int32_t Wait(const std::chrono::steady_clock::time_point *end_time_point = nullptr) const;
+  ge::Status Check() const;
 
  private:
   volatile uint8_t *flag_;

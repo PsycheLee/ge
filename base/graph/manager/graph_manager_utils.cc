@@ -26,8 +26,8 @@ constexpr size_t kIndexOfFrozenDataLen = 2UL;
 
 Status IsDigitStrings(const std::vector<std::string> &input_vec) {
   for (const auto &input : input_vec) {
-    for (char ch : input) {
-      if (ch != ' ' && !isdigit(ch)) {
+    for (const char ch : input) {
+      if (ch != ' ' && (isdigit(static_cast<unsigned char>(ch)) == 0)) {
         REPORT_INPUT_ERROR("E10001", std::vector<std::string>({"parameter", "value", "reason"}),
                            std::vector<std::string>({kFrozenInputIndexes, input.c_str(),
                            " param index is not digit."}));

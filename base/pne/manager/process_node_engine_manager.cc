@@ -123,7 +123,7 @@ std::string ProcessNodeEngineManager::GetEngineName(const std::string &engine_id
   GE_IF_BOOL_EXEC(node_ptr == nullptr,
                   GELOGE(GE_CLI_GE_NOT_INITIALIZED, "ProcessNodeEngineManager: node_ptr is nullptr");
                   return "");
-  const auto it = engines_map_.find(engine_id);
+  const auto &it = engines_map_.find(engine_id);
   if (it != engines_map_.cend()) {
     return it->second->GetEngineName(node_ptr);
   } else {
