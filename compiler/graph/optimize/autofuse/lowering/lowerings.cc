@@ -175,7 +175,21 @@ graphStatus GetUnusedInNodes(loop::KernelBox &kernel_box, const std::set<const g
 
 graphStatus LiftingAscBackendOp(const NodePtr &node) {
   const auto asc_output = node->GetOutDataAnchor(0);
-  const auto origin_output = node->GetOpDesc()->GetAttrsGroup<AutoFuseAttrs>()->GetOriginOutputBuffers()[0];
+  const auto fuse_attr = node->GetOpDesc()->GetAttrsGroup<AutoFuseAttrs>();
+  GE_WARN_ASSERT(fuse_attr != nullptr, "Node %s has no AutoFuseAttrs", node->GetName().c_str());
+
+  const std::map<size_t, std::set<const ge::InDataAnchor *>> &concrete_edges = fuse_attr->GetConcreteEdges();
+  for (auto &edges : concrete_edges) {
+    auto src = node->GetInDataAnchor(static_cast<int32_t>(edges.first))->GetPeerOutAnchor();
+    for (auto &dst : edges.second) {
+      if (!dst->IsLinkedWith(src)) {
+        GELOGI("Lifting recover edge %s->%s", loop::BufferName(src).c_str(), loop::BufferName(dst).c_str());
+        GE_ASSERT_GRAPH_SUCCESS(GraphUtils::AddEdge(src, const_cast<ge::InDataAnchor *>(dst)->shared_from_this()));
+      }
+    }
+  }
+
+  const auto origin_output = fuse_attr->GetOriginOutputBuffers()[0];
   for (auto &peer : asc_output->GetPeerAnchors()) {
     GELOGD("Replace src of edge %s->%s to %s", loop::BufferName(asc_output).c_str(), loop::BufferName(peer).c_str(),
            loop::BufferName(origin_output).c_str());
@@ -235,6 +249,19 @@ OpDescPtr BuildOpDescForKernelBox(loop::KernelBox &kernel_box, std::vector<const
   GE_ASSERT_NOTNULL(sym_attr);
   GE_ASSERT_GRAPH_SUCCESS(
       loop::GetBufferShape(anchor, sym_attr->symbolic_tensor.MutableOriginSymbolShape().MutableDims()));
+
+  const auto &concrete_edges = kernel_box.GetConcreteEdges();
+  std::map<const ge::OutDataAnchor *, size_t> input_index;
+  for (size_t i = 0U; i < origin_inputs.size(); ++i) {
+    input_index[origin_inputs[i]] = i;
+  }
+  for (const auto &edge : concrete_edges) {
+    auto iter = input_index.find(edge.first);
+    GE_WARN_ASSERT(iter != input_index.end(), "Edge %s->%s consumed by kernel box %s is not input",
+                   loop::BufferName(edge.first).c_str(), kernel_box.Name().c_str());
+    fuse_attrs->AddConcreteEdges(iter->second, edge.second);
+  }
+
   return asc_desc;
 }
 

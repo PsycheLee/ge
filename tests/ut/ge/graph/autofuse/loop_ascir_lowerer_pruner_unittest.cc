@@ -19,6 +19,8 @@
 #include "eager_style_graph_builder/esb_graph.h"
 #include "graph/utils/graph_utils_ex.h"
 #include "graph/utils/node_adapter.h"
+#include "graph/utils/graph_utils.h"
+#include "graph/utils/node_utils.h"
 
 #include "compiler/graph/optimize/autofuse/lowering/loop_api.h"
 #include "compiler/graph/optimize/autofuse/lowering/lowerings.h"
@@ -269,7 +271,7 @@ TEST_F(LoopAscIrLowerPrunerUT, NoExtraDataOutputAfterCanFuseLiftingEnd) {
   ASSERT_EQ(lowerer.Lowering(cg), GRAPH_SUCCESS);
   EXPECT_EQ(ReadableComputeGraph(cg, false), R"(ComputeGraph(graph)
 tmp0 = ge.Data(data0, [])
-tmp1 = ge.Abs(Abs_0, [tmp0])
+tmp1 = ge.Abs(Abs_0, [])
 tmp2 = ge.ReduceSumD(ReduceSumD_1, [tmp1])
 tmp3 = ge.AscBackend(ReduceSumD_1_out0_asc, [tmp0])
 tmp4 = ge.Abs(Abs_2, [])
@@ -281,6 +283,51 @@ ununsed nodes: []
   EXPECT_EQ(ReadableComputeGraph(cg, false), R"(ComputeGraph(graph)
 tmp0 = ge.Data(data0, [])
 tmp1 = ge.AscBackend(ReduceSumD_1_out0_asc, [tmp0])
+tmp2 = ge.Abs(Abs_2, [tmp1])
+tmp3 = ge.NetOutput(NetOutput, [tmp2])
+ununsed nodes: []
+)");
+}
+
+TEST_F(LoopAscIrLowerPrunerUT, LiftingEndAfterCanFuseFuseAscBackendTwice) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s0", "s1", "s2"});
+    auto abs1 = es::Abs(data0);
+    abs1.SetSymbolShape({"s0", "s1", "s2"});
+    auto n = es::ReduceSumD(abs1, {2}, true);
+    n.SetSymbolShape({"s0", "s1", "1"});
+    auto abs2 = es::Abs(n);
+    abs2.SetSymbolShape({"s0", "s1", "1"});
+    es_graph_->SetOutput(abs2, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  ge::AscIrLowerer lowerer;
+  ASSERT_EQ(lowerer.Lowering(cg), GRAPH_SUCCESS);
+  EXPECT_EQ(ReadableComputeGraph(cg, false), R"(ComputeGraph(graph)
+tmp0 = ge.Data(data0, [])
+tmp1 = ge.Abs(Abs_0, [])
+tmp2 = ge.ReduceSumD(ReduceSumD_1, [tmp1])
+tmp3 = ge.AscBackend(ReduceSumD_1_out0_asc, [tmp0])
+tmp4 = ge.Abs(Abs_2, [])
+tmp5 = ge.AscBackend(Abs_2_out0_asc, [tmp3])
+tmp6 = ge.NetOutput(NetOutput, [tmp5])
+ununsed nodes: []
+)");
+  auto asc_node1 = cg->FindNode("ReduceSumD_1_out0_asc");
+  auto stub_desc = AttrUtils::CloneOpDesc(asc_node1->GetOpDesc());
+  auto stub_fused_asc = cg->InsertNode(asc_node1, stub_desc);
+  stub_fused_asc->GetOpDesc()->SetType("FusedAscBackend");
+  stub_fused_asc->GetOpDesc()->SetName("ReduceSumD_1_out0_asc_fused");
+  ASSERT_EQ(GraphUtils::ReplaceNodeAnchors(stub_fused_asc, asc_node1, {0}, {0}), GRAPH_SUCCESS);
+  ASSERT_EQ(GraphUtils::RemoveNodeWithoutRelink(cg, asc_node1), GRAPH_SUCCESS);
+  NodeUtils::UnlinkAll(*asc_node1);
+  ASSERT_EQ(lowerer.Lifting(cg), GRAPH_SUCCESS);
+  EXPECT_EQ(ReadableComputeGraph(cg, false), R"(ComputeGraph(graph)
+tmp0 = ge.Data(data0, [])
+tmp1 = ge.FusedAscBackend(ReduceSumD_1_out0_asc_fused, [tmp0])
 tmp2 = ge.Abs(Abs_2, [tmp1])
 tmp3 = ge.NetOutput(NetOutput, [tmp2])
 ununsed nodes: []
@@ -304,7 +351,7 @@ TEST_F(LoopAscIrLowerPrunerUT, NoExtraDataOutputAfterCanFuseLiftingBoth) {
   ASSERT_EQ(lowerer.Lowering(cg), GRAPH_SUCCESS);
   EXPECT_EQ(ReadableComputeGraph(cg, false), R"(ComputeGraph(graph)
 tmp0 = ge.Data(data0, [])
-tmp1 = ge.ReduceSumD(ReduceSumD_0, [tmp0])
+tmp1 = ge.ReduceSumD(ReduceSumD_0, [])
 tmp2 = ge.AscBackend(ReduceSumD_0_out0_asc, [tmp0])
 tmp3 = ge.Abs(Abs_1, [])
 tmp4 = ge.AscBackend(Abs_1_out0_asc, [tmp2])
@@ -340,7 +387,7 @@ TEST_F(LoopAscIrLowerPrunerUT, NoExtraDataOutputAfterCanFuseLiftingBegin) {
   ASSERT_EQ(lowerer.Lowering(cg), GRAPH_SUCCESS);
   EXPECT_EQ(ReadableComputeGraph(cg, false), R"(ComputeGraph(graph)
 tmp0 = ge.Data(data0, [])
-tmp1 = ge.ReduceSumD(ReduceSumD_0, [tmp0])
+tmp1 = ge.ReduceSumD(ReduceSumD_0, [])
 tmp2 = ge.AscBackend(ReduceSumD_0_out0_asc, [tmp0])
 tmp3 = ge.Abs(Abs_1, [])
 tmp4 = ge.Abs(Abs_2, [tmp3])

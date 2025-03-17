@@ -23,12 +23,14 @@
 
 namespace ge {
 namespace loop {
+using Edge = std::pair<const ge::OutDataAnchor *, const ge::InDataAnchor *>;
 // lazy init extra data, never hold any sharedptr of the node
 struct ExtraKernelBoxMeta {
   size_t num_ops = 0U;
   size_t num_loads = 0U;
   std::vector<const ge::Node *> ascend_ir_nodes;
   std::set<const ge::OutDataAnchor *> used_ascend_buffers;
+  std::set<loop::Edge> concrete_edges;  // edges consumed by this fused kernel
   std::string stream_label;
   static ExtraKernelBoxMeta &Default() {
     static ExtraKernelBoxMeta kDefaultExtra;
@@ -62,7 +64,9 @@ struct KernelBoxMeta {
     std::set<ge::NodePtr> seen_nodes;
     LoopOp::StrictTopoExecute(var.Op().get(), [this, &seen_nodes](const LoopOp *op) -> graphStatus {
       if (op->Type() == "ops.Load") {
-        extra->used_ascend_buffers.insert(dynamic_cast<const LoadOp *>(op)->Buffer());
+        const auto load = dynamic_cast<const LoadOp *>(op);
+        extra->concrete_edges.insert(load->Edge());
+        extra->used_ascend_buffers.insert(load->Buffer());
         extra->num_loads++;
       } else if (op->Type() != "ops.Store") {
         extra->num_ops++;
@@ -164,15 +168,19 @@ class KernelBox {
     return meta_ != nullptr && meta_->realize_persistent;
   }
 
-  LoopVar Load() const {
+  LoopVar Load(const ge::InDataAnchorPtr &dst) const {
     if (IsRealizedPersistent() || IsExternKernel()) {
-      return LoopVar(std::make_shared<LoadOp>(target_));
+      return LoopVar(std::make_shared<LoadOp>(target_, dst.get()));
     }
     return Var();
   }
 
   const ge::OutDataAnchor *TargetBuffer() const {
     return target_;
+  }
+
+  const std::set<loop::Edge> &GetConcreteEdges() {
+    return GetExtraMeta().concrete_edges;
   }
 
   const std::vector<const ge::Node *> &GetAscendIrNodes() {

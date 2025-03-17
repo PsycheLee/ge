@@ -69,7 +69,7 @@ LoopVar Load(const ge::InDataAnchorPtr &src) {
   auto out = src->GetPeerOutAnchor();
   GE_WARN_ASSERT(out != nullptr);
   auto kernel_box = GetKernelBox(out);
-  return kernel_box.Load();
+  return kernel_box.Load(src);
 }
 
 KernelBox Store(const ge::OutDataAnchorPtr &dst, const LoopVar &src) {
