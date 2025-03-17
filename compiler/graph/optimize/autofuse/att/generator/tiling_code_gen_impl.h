@@ -32,6 +32,8 @@ namespace att {
 class TilingCodeGenImpl {
  public:
   TilingCodeGenImpl(const std::string &op_name, const TilingCodeGenConfig &config, const TilingModelInfo &tiling_model_info, const bool is_uniq_group);
+  virtual ~TilingCodeGenImpl() = default;
+  
   Status GenTilingHead(std::map<std::string, std::string> &tiling_res);
   Status GenTilingTail(std::map<std::string, std::string> &tiling_res);
   Status GenTiling(std::map<std::string, std::string> &tiling_res);

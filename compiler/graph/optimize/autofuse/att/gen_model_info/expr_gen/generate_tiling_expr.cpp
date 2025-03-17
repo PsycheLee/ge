@@ -34,7 +34,7 @@ Status GenerateTilingExpr::GetBufConstraint(std::map<HardwareDef, Expr> &hardwar
   return SUCCESS;
 }
 
-Status GenerateTilingExpr::GetWorkSpaceSize(Expr &workspaceSize, std::map<HardwareDef, Expr> &hardware_cons) {
+Status GenerateTilingExpr::GetWorkSpaceSize(Expr &workspace_size, std::map<HardwareDef, Expr> &hardware_cons) {
   Expr block_dim;
   auto iter = hardware_cons.find(HardwareDef::CORENUM);
   if (iter != hardware_cons.end()) {
@@ -46,11 +46,11 @@ Status GenerateTilingExpr::GetWorkSpaceSize(Expr &workspaceSize, std::map<Hardwa
   } 
   BufOccupEvaluatorExprPtr buf_evaluator = MakeShared<BufOccupyExpr>(tuning_space_);
   ATT_CHECK_NOTNULL(buf_evaluator, "Create buff evaluator expr failed.");
-  ATT_CHK_STATUS_RET(buf_evaluator->GetTotalGlobalOccup(workspaceSize), "Collect buf constraints failed.");
-  if (!IsValid(workspaceSize)) {
+  ATT_CHK_STATUS_RET(buf_evaluator->GetTotalGlobalOccup(workspace_size), "Collect buf constraints failed.");
+  if (!IsValid(workspace_size)) {
     return SUCCESS;
   }
-  workspaceSize = ge::sym::Mul(block_dim, workspaceSize);
+  workspace_size = ge::sym::Mul(block_dim, workspace_size);
   return SUCCESS;
 }
 
@@ -81,7 +81,7 @@ Status GenerateTilingExpr::GetCoreConstraint(std::map<HardwareDef, Expr> &hardwa
 
 Status GenerateTilingExpr::MakeArg(const SubAxis *sub_axis,
                                    std::map<const SubAxis *, std::set<HardwareDef>> related_scopes,
-                                   AttAxisPtr &arg_info) {
+                                   AttAxisPtr &arg_info) const {
   arg_info->name = sub_axis->name;
   arg_info->axis_pos = sub_axis->axis_type;
   arg_info->is_node_innerest_dim = sub_axis->is_node_innerest_dim;

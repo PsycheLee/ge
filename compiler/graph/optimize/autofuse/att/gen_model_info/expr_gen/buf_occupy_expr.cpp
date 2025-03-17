@@ -29,7 +29,7 @@ const std::unordered_map<HardwareDef, std::string> kScope2Str = {
     {HardwareDef::GM, "GM"},   {HardwareDef::HARDWAREERR, "INVALID"}};
 
 void BufOccupyExpr::SummaryBufferOccup(std::unordered_map<HardwareDef, Expr> &current_occup, const HardwareDef scope,
-                                       Expr &new_occup) {
+                                       Expr &new_occup) const {
   if (current_occup.find(scope) == current_occup.end()) {
     current_occup[scope] = new_occup;
   } else {
@@ -38,7 +38,7 @@ void BufOccupyExpr::SummaryBufferOccup(std::unordered_map<HardwareDef, Expr> &cu
   }
 }
 
-Status BufOccupyExpr::GetCoTensorSizeExpr(const std::vector<std::vector<TensorPtr>> &co_tensors, Expr &expr) {
+Status BufOccupyExpr::GetCoTensorSizeExpr(const std::vector<std::vector<TensorPtr>> &co_tensors, Expr &expr) const {
   for (const auto &tensors : co_tensors) {
     Expr total_size;
     for (const auto &tensor : tensors) {
@@ -135,12 +135,12 @@ Status BufOccupyExpr::GetTotalBufferOccup(std::unordered_map<HardwareDef, Expr> 
                                           std::map<std::string, Expr> &container_exprs) {
   // 获取queue的buffer占用
   GetBufferOccupInContainer(buffer_occup, container_exprs);
-  for (auto &bufferOccupItem : buffer_occup) {
-    auto scopeIter = kScope2Str.find(bufferOccupItem.first);
-    if (scopeIter == kScope2Str.end()) {
+  for (auto &buffer_occup_item : buffer_occup) {
+    auto scope_iter = kScope2Str.find(buffer_occup_item.first);
+    if (scope_iter == kScope2Str.end()) {
       continue;
     }
-    ArgListManager::GetInstance().SetArgExpr(scopeIter->second, bufferOccupItem.second);
+    ArgListManager::GetInstance().SetArgExpr(scope_iter->second, buffer_occup_item.second);
   }
   return SUCCESS;
 }

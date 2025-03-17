@@ -63,7 +63,7 @@ class DecisionTreeGenerator {
   // sample shapes for trainset
   Status SampleDataSet();
   // dump include files
-  void DumpDependencyFiles();
+  Status DumpDependencyFiles();
   // training entrance
   Status StartTrainingProcess();
   // dump input shapes(only for debug)
@@ -79,5 +79,14 @@ class DecisionTreeGenerator {
   // key: tilingcaseid, value: trainingset
   std::map<uint64_t, std::vector<std::vector<uint64_t>>> tiling_case_2_trainset_;
 };
+void train_test_split(const std::vector<std::vector<uint64_t>> &train_inputs, const std::vector<std::vector<uint64_t>> &output_tilings,
+  std::pair<std::vector<std::vector<uint64_t>>, std::vector<std::vector<uint64_t>>> &train_set,
+  std::pair<std::vector<std::vector<uint64_t>>, std::vector<std::vector<uint64_t>>> &test_set, double split_ratio);
+void GetKnownDimSize(std::pair<int64_t, int64_t> &range, uint64_t &dim_size, uint64_t &min_val, uint64_t &max_val,
+  uint32_t align);
+Status CalUpperBound(std::vector<std::pair<Expr, std::tuple<int64_t, int64_t, int64_t>>> &input_vars_range, uint64_t &upper_bound);
+Status ReadConfigJson(json &config_json, const std::string &config_path);
+Status GenTrainShapeRange(std::vector<std::pair<Expr, std::tuple<int64_t, int64_t, int64_t>>> &input_vars_range,
+  uint64_t upper_bound, uint64_t &shape_range_size, std::vector<std::tuple<uint64_t, uint64_t, uint64_t>> &train_shapes_range);
 }  // namespace att
 #endif  // ATT_DECISION_TREE_GENERATOR_H_

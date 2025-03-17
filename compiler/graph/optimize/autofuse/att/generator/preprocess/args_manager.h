@@ -215,5 +215,7 @@ private:
   ExprExprMap ori_var_align_values_;
   ExprExprMap replaced_var_init_values_;
 };
+bool GetNewVarsInExpr(const Expr &expr, const ExprExprMap &new_expr_replacements, std::vector<Expr> &expr_args);
+bool SplitVars(const AttAxisPtr &arg_axis, ExprInfoMap &var_infos);
 }  // namespace att
 #endif  // ATT_CODE_GEN_PREPROCESS_ARGS_MANAGER_H_

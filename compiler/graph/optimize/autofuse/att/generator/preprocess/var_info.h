@@ -21,6 +21,8 @@
 #include <cstdint>
 
 #include "base/base_types.h"
+#include "nlohmann/json.hpp"
+#include "util/base_types_printer.h"
 
 namespace att {
 struct Replacement
@@ -52,6 +54,9 @@ struct VarInfo {
 typedef std::map<Expr, VarInfo, ExprCmp> ExprInfoMap;
 typedef std::map<Expr, Expr, ExprCmp> ExprExprMap;
 std::string MakeJson(const ExprInfoMap& expr_info_map);
+void to_json(nlohmann::json &j, const std::vector<HardwareDef> &scopes);
+void to_json(nlohmann::json &j, const Replacement &exprs);
+void to_json(nlohmann::json& j, const VarInfo& p);
 }  // namespace
 
 #endif  // ATT_GENERATOR_PREPROCESS_VAR_INFO_H_

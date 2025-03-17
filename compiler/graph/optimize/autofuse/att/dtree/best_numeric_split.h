@@ -169,7 +169,7 @@ class BestNumericSplit {
     // 按照值对索引进行排序
     std::sort(index.begin(), index.end(), [&vec](size_t a, size_t b) { return vec[a] < vec[b]; });
 
-    return std::move(index);
+    return index;
   }
 };
 }  // namespace att

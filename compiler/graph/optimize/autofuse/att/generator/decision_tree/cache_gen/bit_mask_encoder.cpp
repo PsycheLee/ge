@@ -54,7 +54,7 @@ BitMaskEncoder::BitMaskEncoder(const std::vector<std::vector<uint64_t>> &shapes)
     encoding_value_offset_[i] = offset_total;
     uint64_t max = maxs_[i];
     uint64_t min = mins_[i];
-    bit_needed_[i] = ((max - min) != 0UL) ? std::ceil(std::log2(max - min + 1)) : 0UL;
+    bit_needed_[i] = static_cast<uint16_t>(((max - min) != 0UL) ? std::ceil(std::log2(max - min + 1)) : 0UL);
     mask_[i] = (1UL << bit_needed_[i]) - 1UL;
   }
   encoded_shapes_ = EncodeShapes();

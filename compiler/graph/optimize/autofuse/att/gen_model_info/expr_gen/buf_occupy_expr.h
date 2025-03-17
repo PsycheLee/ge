@@ -35,10 +35,10 @@ public:
 private:
   // 按照scope汇聚buffer size
   void SummaryBufferOccup(std::unordered_map<HardwareDef, Expr> &current_occup,
-                          const HardwareDef scope, Expr &new_occup);
+                          const HardwareDef scope, Expr &new_occup) const;
 
   // 共存tensor的size
-  Status GetCoTensorSizeExpr(const std::vector<std::vector<TensorPtr>> &co_tensors, Expr &expr);
+  Status GetCoTensorSizeExpr(const std::vector<std::vector<TensorPtr>> &co_tensors, Expr &expr) const;
 
   // 获取container的占用size信息
   Status GetOccupInContainer(ContainerPtr &container, Expr &container_occup_expr);

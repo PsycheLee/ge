@@ -27,7 +27,7 @@ class HighPerfTilingCodeGenImpl : public TilingCodeGenImpl {
  public:
   explicit HighPerfTilingCodeGenImpl(const std::string &op_name, const TilingCodeGenConfig &config, const TilingModelInfo &model_infos, const bool is_uniq_group)
       : TilingCodeGenImpl(op_name, config, model_infos, is_uniq_group) {}
-
+  virtual ~HighPerfTilingCodeGenImpl() = default;
  protected:
   Status GenExternFuncDef() override;
   Status GenTilingImplPublicFunc() override;

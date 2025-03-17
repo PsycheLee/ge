@@ -20,7 +20,6 @@
 #include <unordered_map>
 #include "parser/tuning_space.h"
 #include "log.h"
-#include "error_code.h"
 #include "model_info.h"
 #include "axes_priority_reg/axes_priority_reg.h"
 
@@ -55,25 +54,25 @@ private:
   uint32_t IsReduceOrBroadcastAxis(const AttAxisPtr &arg);
   bool IsRegistAxis(const AttAxisPtr &arg);
   bool IsInnerAxis(const AttAxisPtr &arg);
-  bool ExistSubAxis(const vector<SubAxis *> &ori_sub_axes, const SubAxis *sub_axis);
+  bool ExistSubAxis(const vector<SubAxis *> &ori_sub_axes, const SubAxis *sub_axis) const;
   vector<SubAxis *> GetSubAxis(const AxesPriority &priority, const string &op_type);
   vector<SubAxis *> GetRegistAxis(const vector<string> &op_type_list);
-  TensorPtr GetTensor(const vector<TensorPtr> &tensors, const int32_t tensor_idx);
-  SubAxis *GetSubAxisFromTensor(const TensorPtr &tensor, int32_t axis_idx);
-  ArgInfo CreateArgInfo(const ArgInfoParams &params, uint32_t tensor_idx, uint32_t axis_idx);
+  TensorPtr GetTensor(const vector<TensorPtr> &tensors, const int32_t tensor_idx) const;
+  SubAxis *GetSubAxisFromTensor(const TensorPtr &tensor, int32_t axis_idx) const;
+  ArgInfo CreateArgInfo(const ArgInfoParams &params, uint32_t tensor_idx, uint32_t axis_idx) const;
   void GetArgInfo(const vector<AttAxisPtr> &arg_list);
   void GenArgInfo(const vector<AttAxisPtr> &arg_list, const vector<SubAxis *> &regist_axis, bool is_input,
                   vector<ArgInfo> &arg_info_list);
   std::unordered_map<string, vector<pair<uint32_t, uint32_t>>> GetAxisArgInfo(const AttAxisPtr &arg,
-                                                                              const vector<ArgInfo> &arg_info);
+                                                                              const vector<ArgInfo> &arg_info) const;
   vector<Expr> GetAxisRepeats(const vector<TensorPtr> &tensors,
-                                                       const vector<pair<uint32_t, uint32_t>> &axis_info);
+                              const vector<pair<uint32_t, uint32_t>> &axis_info) const;
   vector<Expr> GetAxisStrides(const vector<TensorPtr> &tensors,
-                                                       const vector<pair<uint32_t, uint32_t>> &axis_info);
+                              const vector<pair<uint32_t, uint32_t>> &axis_info) const;
   uint32_t AnalyzeAxis(const std::unordered_map<string, vector<pair<uint32_t, uint32_t>>> &arg_input,
                        const std::unordered_map<string, vector<pair<uint32_t, uint32_t>>> &arg_output);
   bool CheckRepeatEquality(const vector<Expr> &repeat_input,
-                           const vector<Expr> &repeat_output);
+                           const vector<Expr> &repeat_output) const;
   bool CheckReduceCondition(const vector<Expr> &repeat_input,
                             const vector<Expr> &stride_input,
                             const vector<Expr> &repeat_output,

@@ -61,8 +61,8 @@ Status ArgListManager::SetTensorSizeExpr(const std::vector<TensorPtr> &allocated
       tensor_occu_expr = ge::sym::Add(tensor_occu_expr, cur_size);
     }
     tensor_occu_expr = tensor_occu_expr.Simplify();
-    Expr typeSizeExpr = att::CreateExpr(tensor->data_type_size);
-    tensor_occu_expr = ge::sym::Mul(tensor_occu_expr, typeSizeExpr);
+    Expr type_size_expr = att::CreateExpr(tensor->data_type_size);
+    tensor_occu_expr = ge::sym::Mul(tensor_occu_expr, type_size_expr);
     ATT_CHK_STATUS_RET(SetArgExpr(tensor->name, tensor_occu_expr),
                        "Add tensor[%s] expr failed.", tensor->name.c_str());            
     ATTLOGD("Get tensor[%s] size [%s].", tensor->name.c_str(), tensor_occu_expr.Str().get());

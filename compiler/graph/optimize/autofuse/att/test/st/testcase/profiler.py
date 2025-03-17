@@ -1,20 +1,44 @@
 '''
 profiler使用说明
 1. 由main函数封装tiling func的GetTiling函数，编译main函数, 获取可执行文件路径
-2. 将文件路径作为参数执行python文件:
-    例: python3 ./profiler.py /usr/local/tiling_func/tiling_func
-   *用户也可以将DEBUG级别的日志写入log文件，调用本文件中的AnalysisInfo方法解析日志信息
+2. 输入参数：
+    log文件路径(必填)
+    上版profiling路径(可以是缺省值，缺失则不输出real_cost信息)
 3. profiler以print形式输出profiling信息
 '''
 
 import os
 import re
+import csv
 import sys
-import subprocess
+import numpy as np
+import pandas as pd
+
+sim_map = {
+    "AIC_MTE1" : "aic_mte1_ratio",
+    "AIC_MTE2" : "aic_mte2_ratio",
+    "AIC_FIXPIPE" : "aic_fixpipe_ratio",
+    "AIC_MAC" : "aic_mac_ratio",
+    "AICORE_VEC" : "aiv_vec_ratio",
+    "AIV_MTE2" : "aiv_mte2_ratio",
+    "AIV_MTE3" : "aiv_mte3_ratio",
+    "AIV_VEC" : "aiv_vec_ratio"
+}
+
+cycle_ref = {
+    "AIC_MTE1" : "aic_total_cycles",
+    "AIC_MTE2" : "aic_total_cycles",
+    "AIC_FIXPIPE" : "aic_total_cycles",
+    "AIC_MAC" : "aic_total_cycles",
+    "AICORE_VEC" : "aiv_total_cycles",
+    "AIV_MTE2" : "aiv_total_cycles",
+    "AIV_MTE3" : "aiv_total_cycles",
+    "AIV_VEC" : "aiv_total_cycles"
+}
 
 def GetCase(info):
     res = dict()
-    pattern_getcase = r"\[([^\n]*?)\]\[INFO\]Start GetTiling\.(.*?)\[([^\n]*?)\](\[INFO\]End GetTiling\.|\[ERROR\])"
+    pattern_getcase = r"\[([^\n]*?)\]\[INFO\]\[PROF\]Start GetTiling\.(.*?)\[([^\n]*?)\](\[INFO\]\[PROF\]End GetTiling\.|\[ERROR\])"
     matches = re.findall(pattern_getcase, info, re.DOTALL)
     for match in matches:
         if (match[0] == match[2]):
@@ -26,13 +50,15 @@ def GetCase(info):
 
 def GetGraph(op_name, infos):
     res = dict()
-    pattern_getgraph = r"\[{}\]\[DEBUG\]Calculating the tiling data for tilingCaseId (\d*?)\.(.*?)\[{}\]\[DEBUG\]Finish calculating the tiling data for tilingCaseId (\d*?)\.".format(op_name, op_name)
+    pattern_getgraph = r"\[{}\]\[DEBUG\]\[PROF\]Calculating the tiling data for tilingCaseId (\d*?)\.(.*?)\[{}\]\[DEBUG\]\[PROF\]Finish calculating the tiling data for tilingCaseId (\d*?)\.".format(op_name, op_name)
     matches = re.findall(pattern_getgraph, infos, re.DOTALL)
+    res_getgraph = r"\[{}\]\[INFO\]\[PROF\]Among the templates, tiling case (\d*?) is the bbest choice\.".format(op_name)
+    result = re.findall(res_getgraph, infos, re.DOTALL)
     for match in matches:
         if (match[0] == match[2]):
             case_id = int(match[0])
             if case_id not in res:
-                res[case_id] = match[1]
+                res[case_id] = [case_id == int(result[0]), match[1]]
     return res
 
 def PassValidCheck(op_name, infos):
@@ -83,17 +109,18 @@ def GetHardwareInfo(op_name, info):
     pattern_getstatus = r"\[{}\]\[DEBUG\]Set hardware params. (.*?)\n".format(op_name)
     pattern_getparams = r"(.*?) = (\d*?)\."
     matches = re.findall(pattern_getstatus, info)
-    print(matches[0])
-    status = re.findall(pattern_getparams, matches[0])
-    print(status)
-    for item in status:
-        params[item[0]] = int(item[1])
+    if len(matches) > 0:
+        status = re.findall(pattern_getparams, matches[0])
+        for item in status:
+            params[item[0]] = int(item[1])
     return params
 
-def SolutionAnalysis(op_name, tiling_key, tiling_info, tiling_res):
+def SolutionAnalysis(op_name, tiling_key, tiling_info, tiling_res, df):
     tiling_data = dict()
     sim_cost = dict()
+    real_cost = dict()
     occupy = dict()
+    cycle_map = dict()
     pattern_getsolution = r"\[{}\]\[DEBUG\]Filling tilingdata for case{}\.\n(.*?)\[{}\]\[DEBUG\]Objective value for case{} is (\d*?\.*?\d*?)\.\n".format(op_name, tiling_key, op_name, tiling_key)
     pattern_getstatus = r"\[{}\]\[DEBUG\](.*?) = (\d*?\.*?\d*?)\n".format(op_name)
     pattern_split = r"\[{}\]\[DEBUG\]Simulate the cost\.\n".format(op_name)
@@ -105,6 +132,10 @@ def SolutionAnalysis(op_name, tiling_key, tiling_info, tiling_res):
     status = re.findall(pattern_getstatus, split_strs[1])
     for item in status:
         sim_cost[item[0]] = float(item[1])
+        if df is not None:
+            cur_df = df.loc[df["Op Name"] == op_name]
+            if (tiling_res["best_case"]):
+                real_cost[item[0]] = (cur_df[sim_map[item[0]]] * cur_df[cycle_ref[item[0]]]).to_list()
     pattern_res = r"\[{}\]\[DEBUG\]The output of the solver for tilingCaseId case{} is:\n(.*?)\[{}\]\[DEBUG\]The solver executed successfully\.".format(op_name, tiling_key, op_name)
     res_info = re.findall(pattern_res, tiling_info, re.DOTALL)[0]
     val_res = re.findall(pattern_getstatus, res_info)
@@ -114,6 +145,7 @@ def SolutionAnalysis(op_name, tiling_key, tiling_info, tiling_res):
     tiling_res["solution"] = tiling_data
     tiling_res["occupy"] = occupy
     tiling_res["sim_cost"] = sim_cost
+    tiling_res["real_cost"] = real_cost
 
 def FormatNumber(num, simplify = False):
     ret_num = num
@@ -160,53 +192,90 @@ def DisplayRes(tiling_res):
         print("Status: {}".format(tiling_res["error_msg"]))
     print("")
 
-def SetEnv():
-    env_dict = {}
-    env_dict["SLOG_PRINT"] = os.getenv("ASCEND_SLOG_PRINT_TO_STDOUT")
-    env_dict["LOG_LEVEL"] = os.getenv("ASCEND_GLOBAL_LOG_LEVEL")
-    os.environ["ASCEND_SLOG_PRINT_TO_STDOUT"] = "1"
-    os.environ["ASCEND_GLOBAL_LOG_LEVEL"] = "0"
-    return env_dict
-
-def UnsetEnv(name, original_value):
-    if original_value is None:
-        del os.environ[name]
-    else:
-        os.environ[name] = original_value
-
-def AnalysisInfo(info):
+def AnalysisInfo(info, df):
     case_infos = GetCase(info)
+    op_ret = dict()
     for op_name, case_infos in case_infos.items():
-        print("opname:", op_name)
+        input_ret = dict()
         for i, case_info in enumerate(case_infos):
-            print("case{}".format(i + 1))
+            cur_input = "case{}".format(i + 1)
             tiling_infos = GetGraph(op_name, case_info)
-            for tiling_case, tiling_info in tiling_infos.items():
+            case_ret = dict()
+            for tiling_case, tiling_infomation in tiling_infos.items():
+                cur_case = "tilingCase{}".format(tiling_case)
                 tiling_res = {}
+                best_case, tiling_info = tiling_infomation
+                tiling_res["best_case"] = best_case
                 tiling_res["tilingCaseId"] = tiling_case
                 tiling_res["error_msg"] = ""
                 tiling_res["hardware_param"] = GetHardwareInfo(op_name, tiling_info)
-                if PassValidCheck(op_name, tiling_info):
-                    print(tiling_info)
-                    tiling_res["pass_check"] = True
-                    if (CheckContext(op_name, tiling_info)):
-                        tiling_res["input_var"] = GetInputVars(op_name, tiling_case, tiling_info)
-                    tiling_res["exec_iter"] = FindIterNum(op_name, tiling_info)
-                    tiling_res["has_solution"] = FindSolution(tiling_info)
-                    if (tiling_res["has_solution"]):
-                        SolutionAnalysis(op_name, tiling_case, tiling_info, tiling_res)
-                    else:
-                        tiling_res["error_msg"] = ObtainErrorLog(op_name, tiling_info)
+                
+                tiling_res["pass_check"] = True
+                if (CheckContext(op_name, tiling_info)):
+                    tiling_res["input_var"] = GetInputVars(op_name, tiling_case, tiling_info)
+                tiling_res["exec_iter"] = FindIterNum(op_name, tiling_info)
+                tiling_res["has_solution"] = FindSolution(tiling_info)
+                if (tiling_res["has_solution"]):
+                    SolutionAnalysis(op_name, tiling_case, tiling_info, tiling_res, df)
                 else:
-                    tiling_res["pass_check"] = False
                     tiling_res["error_msg"] = ObtainErrorLog(op_name, tiling_info)
-                DisplayRes(tiling_res)
-            print("")
+                case_ret[cur_case] = tiling_res
+            input_ret[cur_input] = case_ret
+        op_ret[op_name] = input_ret
+    return op_ret
+
+def GetDataFrame(folder_path):
+    csv_path = os.path.join(folder_path, "mindstudio_profiler_output")
+    for file in os.listdir(csv_path):
+        if file.endswith("op_summary"):
+            profiler_path = os.path.join(csv_path, file)
+            data_frame = pd.read_csv(profiler_path)
+            return data_frame
+    return None
+
+def OutputRes(op_ret, output_path):
+    header = ["op_name", "tilingCaseId", "tilingData"]
+    for pipetype in sim_map.keys():
+        header += ["sim_" + pipetype, "real_" + pipetype]
+    data = [header]
+    for op_name, input_ret in op_ret.items():
+        for cur_input, case_ret in input_ret.items():
+            for cur_case, tiling_res in case_ret.items():
+                if (not tiling_res["best_case"]) or (len(tiling_res["sim_cost"]) == 0)
+                    or (len(tiling_res["real_cost"]) == 0):
+                    continue
+                for keypipe in sim_map.keys():
+                    if keypipe in tiling_res["sim_cost"]:
+                        break
+                cur_cost = []
+                for i in range(len(tiling_res["real_cost"][keypipe])):
+                    col_info = [op_name, tiling_res["tilingCaseId"]]
+                    tiling_info = ""
+                    for key, value in tiling_res["solution"].items():
+                        if len(tiling_info) > 0:
+                            tiling_info += ","
+                        tiling_info += "{} = {}".format(key, value)
+                    col_info.append(tiling_info)
+                    for pipetype in sim_map.keys():
+                        if pipetype in tiling_res["sim_cost"]:
+                            col_info.append(tiling_res["sim_cost"][pipetype])
+                        else:
+                            col_info.append(0)
+                        if pipetype in tiling_res["real_cost"]:
+                            col_info.append(tiling_res["real_cost"][pipetype][i])
+                        else:
+                            col_info.append(0)
+                    data.append(col_info)
+                break
+            break
+    with open(output_path, mode = "w") as f:
+        writer = csv.writer(f)
+        writer.writerows(data)
 
 if __name__ == "__main__":
-    env_dict = SetEnv()
-    result = subprocess.run(sys.argv[1:], stdout=subprocess.PIPE)
-    UnsetEnv("ASCEND_SLOG_PRINT_TO_STDOUT", env_dict["SLOG_PRINT"])
-    UnsetEnv("ASCEND_GLOBAL_LOG_LEVEL", env_dict["LOG_LEVEL"])
-    info = result.stdout.decode('utf-8')
-    AnalysisInfo(info)
+    with open('./output.txt', 'r', encoding = 'utf-8') as file:
+        info = file.read()
+    data_frame = GetDataFrame("./PROF")
+    if info is not None:
+        op_ret = AnalysisInfo(info, data_frame)
+        OutputRes(op_ret, "./output.csv")

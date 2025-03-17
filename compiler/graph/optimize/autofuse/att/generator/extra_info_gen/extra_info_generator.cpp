@@ -101,7 +101,7 @@ bool CheckFullLeftCover(int32_t value, std::vector<std::vector<int64_t>> interva
   if (value == 0) {
     return true;
   }
-  bool blank[value];
+  std::vector<bool> blank = std::vector<bool>(value);
   for (int32_t i = 0; i < value; ++i) {
     blank[i] = false;
   }
@@ -210,7 +210,7 @@ inline std::vector<std::string> GetVarsValidCond(
       var_cond.emplace_back(valid_cond);
     }
   }
-  return std::move(var_cond);
+  return var_cond;
 }
 
 bool IsValidVariableName(const std::string& name) {

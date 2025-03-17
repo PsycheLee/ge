@@ -40,8 +40,8 @@ void DecisionTreeTrainer::BuildDT(const std::vector<std::vector<uint64_t>> &inpu
     }
     auto output_row = output_features.size();
     MatData<uint64_t> labels(output_row, 1);
-    for (size_t i = 0U; i < output_row; ++i) {
-      labels(i, 0) = output_features[i];
+    for (size_t j = 0U; j < output_row; ++j) {
+      labels(j, 0) = output_features[j];
     }
     if (debug_mode_) {
       labels.PrintMatToFile(tiling_func_path_ + "output_tilings_" + std::to_string(tiling_case_id) + "_" + std::to_string(idx) + ".txt");

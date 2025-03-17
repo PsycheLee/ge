@@ -100,14 +100,14 @@ class DecisionTreeRegressor {
   template <typename T>
   T Predict(const std::vector<T> &point) const {
     if (children_.size() != kChildNum) {
-      return prediction_;
+      return static_cast<T>(prediction_);
     }
 
     auto direction = CalculateChoiceDirection(point);
     if (direction == SIZE_MAX) {
-      return prediction_;
+      return static_cast<T>(prediction_);
     }
-    return (double)children_[direction]->Predict(point);
+    return static_cast<T>(children_[direction]->Predict(point));
   }
 
   /**

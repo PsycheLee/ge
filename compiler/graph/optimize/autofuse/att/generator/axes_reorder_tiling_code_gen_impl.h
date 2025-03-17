@@ -24,7 +24,7 @@ class AxesReorderTilingCodeGenImpl : public TilingCodeGenImpl {
  public:
   explicit AxesReorderTilingCodeGenImpl(const std::string &op_name, const TilingCodeGenConfig &config, const TilingModelInfo &model_infos, const bool is_uniq_group)
       : TilingCodeGenImpl(op_name, config, model_infos, is_uniq_group) {}
-
+  virtual ~AxesReorderTilingCodeGenImpl() = default;
  protected:
   Status GenSolverBaseClass() override;
   Status GenTilingImplPublicFunc() override;

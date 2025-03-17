@@ -37,7 +37,7 @@ private:
   Status GetTensorExpr(std::map<std::string, Expr> &tensor_exprs);
 
   // 获取workSpace占用信息
-  Status GetWorkSpaceSize(Expr &workspaceSize, std::map<HardwareDef, Expr> &hardware_cons);
+  Status GetWorkSpaceSize(Expr &workspace_size, std::map<HardwareDef, Expr> &hardware_cons);
 
   // 获取内存相关的约束
   Status GetBufConstraint(std::map<HardwareDef, Expr> &hardware_cons,
@@ -51,7 +51,7 @@ private:
 
   // 创建一个model info的轴
   Status MakeArg(const SubAxis *sub_axis, std::map<const SubAxis *, std::set<HardwareDef>> related_scopes,
-                 AttAxisPtr &arg_info);
+                 AttAxisPtr &arg_info) const;
 
   // 获取所有轴信息
   Status GetSubAxisArgs(std::vector<AttAxisPtr> &arg_lists);

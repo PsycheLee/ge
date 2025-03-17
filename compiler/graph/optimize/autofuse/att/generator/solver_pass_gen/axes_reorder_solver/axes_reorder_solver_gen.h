@@ -117,5 +117,8 @@ namespace att {
     std::map<PipeType, Expr> pipe_2_obj_map_;
     Expr head_cost_;
   };
+  bool CheckExist(const std::vector<Expr> &args, const Expr &check_arg);
+  std::string SetRelatedVars(const std::vector<Expr> &rel_tiling_vars, const std::vector<Expr> &rel_cons_vars);
+  std::string GenRelatedVars(uint32_t cons_idx, const std::vector<Expr> &rel_tiling_vars, const std::vector<Expr> &rel_cons_vars);
 }
 #endif

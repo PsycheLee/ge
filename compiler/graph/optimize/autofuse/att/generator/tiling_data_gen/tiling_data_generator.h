@@ -39,7 +39,7 @@ class TilingDataGenBase {
  public:
   explicit TilingDataGenBase(const TilingDataGenType tiling_data_gen_type, const ModelInfo &model_info)
       : tiling_data_gen_type_(tiling_data_gen_type), model_info_(model_info){};
-  ~TilingDataGenBase() = default;
+  virtual ~TilingDataGenBase() = default;
   virtual Status Init() = 0;
   virtual std::vector<std::pair<std::string, std::string>> GetTilingDataWithAnnotation() const;
   virtual std::vector<std::string> GetTilingFuncImpl(const std::string &tiling_type) const {
@@ -67,7 +67,7 @@ class AxesTilingDataGen : public TilingDataGenBase {
  public:
   explicit AxesTilingDataGen(const ModelInfo &model_info)
       : TilingDataGenBase(TilingDataGenType::AXES_TILING_DATA_GEN, model_info){};
-  ~AxesTilingDataGen() = default;
+  virtual ~AxesTilingDataGen() = default;
   // gen model info
   Status Init() override;
   bool IsInitialized() const {
@@ -107,7 +107,7 @@ class BlockDimTilingDataGen : public TilingDataGenBase {
                                  const ModelInfo &model_info)
       : TilingDataGenBase(TilingDataGenType::GENERAL_TILING_DATA_GEN, model_info),
         axes_tiling_data_gen_(axes_tiling_data_gen){};
-  ~BlockDimTilingDataGen() = default;
+  virtual ~BlockDimTilingDataGen() = default;
   Status Init() override;
   std::vector<std::string> GetTilingFuncImpl(const std::string &tiling_type) const override;
   std::string GetTilingFuncInvoke() const override;
@@ -122,7 +122,7 @@ class MemoryTilingDataGen : public TilingDataGenBase {
  public:
   explicit MemoryTilingDataGen(const ModelInfo &model_info)
       : TilingDataGenBase(TilingDataGenType::MEMORY_TILING_DATA_GEN, model_info){};
-  ~MemoryTilingDataGen() = default;
+  virtual ~MemoryTilingDataGen() = default;
   Status Init() override;
   std::vector<std::string> GetTilingFuncImpl(const std::string &tiling_type) const override;
   std::string GetTilingFuncInvoke() const override;
@@ -137,7 +137,7 @@ class AttrTilingDataGen : public TilingDataGenBase {
  public:
   explicit AttrTilingDataGen(const ModelInfo &model_info)
       : TilingDataGenBase(TilingDataGenType::ATTR_TILING_DATA_GEN, model_info){};
-  ~AttrTilingDataGen() = default;
+  virtual ~AttrTilingDataGen() = default;
   Status Init() override;
 
  private:
@@ -148,7 +148,7 @@ class TilingDataGenerator {
  public:
   TilingDataGenerator(const std::vector<ModelInfo> &model_info_list, const ExtraInfoConfig &extra_info_config)
       : model_info_list_(model_info_list), extra_info_config_(extra_info_config){};
-  ~TilingDataGenerator() = default;
+  virtual ~TilingDataGenerator() = default;
   // gen model info
   Status Init();
   // gen code

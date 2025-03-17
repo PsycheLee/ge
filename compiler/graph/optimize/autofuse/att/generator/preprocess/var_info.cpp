@@ -13,13 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 #include "generator/preprocess/var_info.h"
-#include "nlohmann/json.hpp"
-#include "util/base_types_printer.h"
 namespace att {
-
-
 void to_json(nlohmann::json &j, const std::vector<HardwareDef> &scopes) {
   std::vector<std::string> scope_vec;
   for (const auto &p : scopes) {

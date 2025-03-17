@@ -148,17 +148,14 @@ void SetOperation::ProductImplement(std::vector<std::vector<uint32_t>> &seq,
 }
 
 Expr SetOperation::SetComputation(TensorRange &range) {
-  Expr totalNum = CreateExpr(0U);
+  Expr total_num = CreateExpr(0U);
   for (auto &coordinate : range) {
     Expr num = CreateExpr(1U);
     for (auto &dim_range : coordinate) {
       num = ge::sym::Mul(num, ge::sym::Max(CreateExpr(0U), ge::sym::Sub(dim_range.upper_bound, dim_range.lower_bound)));
     }
-    totalNum = ge::sym::Add(totalNum, num);
+    total_num = ge::sym::Add(total_num, num);
   }
-  return totalNum;
+  return total_num;
 }
-
 }
-
-

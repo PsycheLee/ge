@@ -88,7 +88,7 @@ void train_test_split(const std::vector<std::vector<uint64_t>> &train_inputs,
   auto &test_shapes = test_set.first;
   auto &test_tilings = test_set.second;
   auto total_size = train_inputs.size();
-  uint64_t train_size = total_size * split_ratio;
+  uint64_t train_size = static_cast<uint64_t>(total_size * split_ratio);
   std::vector<uint64_t> indice;
   for (uint64_t i = 0u; i < total_size; i++) {
     indice.emplace_back(i);
@@ -159,7 +159,7 @@ Status CalUpperBound(std::vector<std::pair<Expr, std::tuple<int64_t, int64_t, in
   return SUCCESS;
 }
 
-Status GenTrainShapeRange(std::vector<std::pair<Expr, std::tuple<int64_t, int64_t, int64_t>>>  &input_vars_range,
+Status GenTrainShapeRange(std::vector<std::pair<Expr, std::tuple<int64_t, int64_t, int64_t>>> &input_vars_range,
                           uint64_t upper_bound, uint64_t &shape_range_size, std::vector<std::tuple<uint64_t, uint64_t, uint64_t>> &train_shapes_range) {
   for (auto &input_var_range : input_vars_range) {
     auto &range_tuple = input_var_range.second;
@@ -395,11 +395,12 @@ Status DecisionTreeGenerator::InferTiling(get_tiling_t &get_tiling,
   return SUCCESS;
 }
 
-void DecisionTreeGenerator::DumpDependencyFiles() {
+Status DecisionTreeGenerator::DumpDependencyFiles() {
   std::string build_register_dir = "mkdir " + tiling_func_path_ + "register";
-  (void)std::system(build_register_dir.c_str());
+  int ret1 = std::system(build_register_dir.c_str());
   std::string build_tiling_dir = "mkdir " + tiling_func_path_ + "tiling";
-  (void)std::system(build_tiling_dir.c_str());
+  int ret2 = std::system(build_tiling_dir.c_str());
+  ATT_ASSERT_TRUE((ret1 == 0 && ret2 == 0), "mkdir failed");
   std::ofstream tilingdata_base(tiling_func_path_ + "register/" + tilingdata_base_header);
   if (tilingdata_base.is_open()) {
     tilingdata_base << TILING_DATA_BASE;
@@ -420,10 +421,11 @@ void DecisionTreeGenerator::DumpDependencyFiles() {
     tiling_api << TILING_API;
     tiling_api.close();
   }
+  return SUCCESS;
 }
 
 Status DecisionTreeGenerator::StartTrainingProcess() {
-  DumpDependencyFiles();
+  ATT_ASSERT_TRUE(DumpDependencyFiles());
   std::string compile_so =
       "g++ -shared -fPIC -o  " + tiling_func_so + " " + op_name_ + "_" + kDefaultTilingFuncFileName + " -I ./";
   auto ret = std::system(compile_so.c_str());

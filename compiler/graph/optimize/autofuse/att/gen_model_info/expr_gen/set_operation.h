@@ -19,7 +19,6 @@
 
 #include <vector>
 #include "base_types.h"
-#include "error_code.h"
 
 namespace att {
 // 表示取值范围的集合
