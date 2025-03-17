@@ -2,7 +2,7 @@
 
 #include "dlfcn.h"
 #include <sstream>
-#include "codegen_common.h"
+#include "common_utils.h"
 #include "ascir_ops.h"
 #include "gen_tiling_impl.h"
 #include "ascir_ops_utils.h"
@@ -12,6 +12,7 @@ using namespace ge::ascir_op;
 using namespace ascir;
 using namespace codegen;
 using namespace ge::ops;
+using namespace ascgen_utils;
 
 TilingLib::TilingLib(const std::string &lib_path, const std::string &codegen_symbol_name) {
   GELOGI("TilingLib lib_path:%s, symbol_name:%s", lib_path.c_str(), codegen_symbol_name.c_str());

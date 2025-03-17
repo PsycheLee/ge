@@ -93,6 +93,7 @@ class HintGraph {
   static PyObject* get_input_num(PyObject *self_pyobject);
   static PyObject* get_output_num(PyObject *self_pyobject);
   static PyObject* get_name(PyObject *self_pyobject);
+  static PyObject* set_name(PyObject* self_pyobject, PyObject* args);
 };
 
 class HintComputeGraph {

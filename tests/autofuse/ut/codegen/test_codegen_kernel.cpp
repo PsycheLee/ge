@@ -371,6 +371,53 @@ TEST(CodegenKernel, TPipe_TensorAlloc_WhenTensorFromBuf_AndNotMerge) {
     });
 }
 
+TEST(CodegenKernel, AddTensor_InvalidName) {
+  ge::AscGraph graph("test");
+  ge::ascir_op::Data x("x", graph);
+  auto node = graph.FindNode("x");
+  ge::AscTensor tensor = node->outputs[0];
+
+  {
+    tensor.attr.dtype = ge::DT_FLOAT16;
+    tensor.attr.mem.position = ge::Position::kPositionVecIn;
+    tensor.attr.mem.tensor_id = 0;
+    tensor.attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
+    tensor.attr.que.id = 1;
+    tensor.attr.opt.merge_scope = ge::kIdNone;
+
+    codegen::Tiler tiler;
+    codegen::TPipe tpipe("tpipe", tiler);
+    tpipe.AddTensor(tensor, "invalid/test");
+
+    std::string result;
+    tpipe.TensorAlloc(tpipe.GetTensor(tensor.attr.mem.tensor_id), result);
+    EXPECT_EQ(result, std::string{
+      "LocalTensor<half> local_0;\n"
+      "local_0 = q1_buf.template ReinterpretCast<half>();\n"
+      });
+  }
+
+  {
+    tensor.attr.dtype = ge::DT_FLOAT16;
+    tensor.attr.mem.position = ge::Position::kPositionVecIn;
+    tensor.attr.mem.tensor_id = 0;
+    tensor.attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
+    tensor.attr.que.id = 1;
+    tensor.attr.opt.merge_scope = ge::kIdNone;
+
+    codegen::Tiler tiler;
+    codegen::TPipe tpipe("tpipe", tiler);
+    tpipe.AddTensor(tensor, "0test");
+
+    std::string result;
+    tpipe.TensorAlloc(tpipe.GetTensor(tensor.attr.mem.tensor_id), result);
+    EXPECT_EQ(result, std::string{
+      "LocalTensor<half> local_0;\n"
+      "local_0 = q1_buf.template ReinterpretCast<half>();\n"
+      });
+  }
+}
+
 TEST(CodegenKernel, TPipe_InitTQueBuffers) {
   ge::AscGraph graph("test");
   ge::ascir_op::Data x("x", graph);

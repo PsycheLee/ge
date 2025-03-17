@@ -26,6 +26,7 @@
 #include "ascir.h"
 #include "ascir_utils.h"
 #include "schedule_utils.h"
+#include "common_utils.h"
 #include "graph/ascend_ir/utils/asc_tensor_utils.h"
 
 namespace optimize::autoschedule {
@@ -630,7 +631,7 @@ Status AutoSchedule::DoAutoSchedule() {
   GE_ASSERT_TRUE(!tiling_cases.empty(), "No valid tiling case. Please confirm whether the graph [%s] is legal.",
                  graph_.GetName().c_str());
   for (auto &tiling_case : tiling_cases) {
-    ascir::Graph optimize_graph(GetTilingCaseStr(graph_.GetName(), tiling_case).c_str());
+    ascir::Graph optimize_graph(GetTilingCaseStr(ascgen_utils::GenValidName(graph_.GetName()), tiling_case).c_str());
     optimize_graph.CopyFrom(graph_);
     Scheduler scheduler(optimize_graph, axes_group_, tiling_case);
     GE_CHK_STATUS_RET(scheduler.DoScheduler(), "Gen tiling case failed, graph:[%s].",

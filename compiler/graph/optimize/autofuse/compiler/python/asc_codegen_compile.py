@@ -65,12 +65,20 @@ def ascbc_host_compile(graph_name, kernel_name, host_build_dir):
     cmake_command = ["cmake", "-S", ".", "-B", "./"]
 
     # 运行CMake
-    subprocess.run(cmake_command)
+    cmake_ret = subprocess.run(cmake_command, capture_output=True, text=True)
+    if cmake_ret.returncode != 0:
+        os.chdir(ori_directory)
+        CommonUtility.print_compile_log("", f"camke fail: {cmake_ret.stderr}", AscendCLogLevel.LOG_ERROR)
+        raise Exception("execute cmake failed")
 
     # 定义 CMake 编译命令
     make_command = ["make", "-C", "./", '-j']
     # 编译生成so
-    subprocess.run(make_command)
+    make_ret = subprocess.run(make_command, capture_output=True, text=True)
+    if make_ret.returncode != 0:
+        os.chdir(ori_directory)
+        CommonUtility.print_compile_log("", f"make fail: {make_ret.stderr}", AscendCLogLevel.LOG_ERROR)
+        raise Exception("execute make failed")
     # 回退到原始工作目录
     os.chdir(ori_directory)
 
@@ -168,13 +176,15 @@ def asc_codegen_compile(*args, **kwargs):
         msg = f"graph_name:{graph_name}, input_num:{input_num}, output_num:{output_num}, kernel_name:{kernel_name}"
         CommonUtility.print_compile_log("", msg, AscendCLogLevel.LOG_DEBUG)
 
+        #codegen阶段统一graph name用于生成代码
+        asc_graph.set_name("fused_graph")
         code_gen = CodeGen()
         tiling_data_src, op_kernel_src = code_gen.device_code_generator(asc_graph, schedule_results)
         kernel_build_dir = os.path.join(temp_dir, "device")
         os.makedirs(kernel_build_dir, exist_ok=True)
-        generate_file(kernel_build_dir, graph_name + "_tiling_data.h", tiling_data_src)
-        generate_file(kernel_build_dir, graph_name + "_op_kernel.cpp", op_kernel_src)
-        kernel_file, json_file = ascbc_kernel_compile(args, graph_name=graph_name, kernel_name=kernel_name,
+        generate_file(kernel_build_dir, "fused_graph_tiling_data.h", tiling_data_src)
+        generate_file(kernel_build_dir, "fused_graph_op_kernel.cpp", op_kernel_src)
+        kernel_file, json_file = ascbc_kernel_compile(args, graph_name="fused_graph", kernel_name=kernel_name,
             input_num=input_num, output_num=output_num,
             temp_build_dir=kernel_build_dir, impl_mode=params.get('impl_mode'))
         
@@ -190,11 +200,11 @@ def asc_codegen_compile(*args, **kwargs):
             symbol_source_info, empty_list, kernel_file, json_file)
         host_build_dir = os.path.join(temp_dir, "host")
         os.makedirs(host_build_dir, exist_ok=True)
-        generate_file(host_build_dir, graph_name + "_tiling_data.h", tiling_data_src)
-        generate_file(host_build_dir, graph_name + "_tiling_func.cpp", tiling_func_src)
-        generate_file(host_build_dir, graph_name + "_infershape.cpp", infershape_src)
-        generate_file(host_build_dir, graph_name + "_get_kernel.cpp", get_kernel_src)
-        ascbc_host_compile(graph_name, kernel_name, host_build_dir)
+        generate_file(host_build_dir, "fused_graph_tiling_data.h", tiling_data_src)
+        generate_file(host_build_dir, "fused_graph_tiling_func.cpp", tiling_func_src)
+        generate_file(host_build_dir, "fused_graph_infershape.cpp", infershape_src)
+        generate_file(host_build_dir, "fused_graph_get_kernel.cpp", get_kernel_src)
+        ascbc_host_compile("fused_graph", kernel_name, host_build_dir)
         
         #拷贝so和json
         host_so = os.path.join(host_build_dir, f"lib{kernel_name}.so")

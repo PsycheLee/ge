@@ -184,9 +184,6 @@ Status Optimizer::Optimize(const ge::ComputeGraphPtr &fused_graph, ge::AscGraph 
       ge::AscGraph ascgraph(graph_name.c_str());
       GE_CHK_STATUS_RET(ge::AscGraphUtils::DeserializeFromReadable(serialized_ascgraph, ascgraph),
                                "DeserializeFromBinary failed, graph:[%s].", fused_graph->GetName().c_str());
-      auto compute_graph = ge::AscGraphUtils::GetComputeGraph(ascgraph);
-      GE_ASSERT_NOTNULL(compute_graph);
-      compute_graph->SetName("fused_graph");
       asc_backend_to_ascgraph.emplace(node, ascgraph);
     }
   }

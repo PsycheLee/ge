@@ -5,6 +5,7 @@
 #include "codegen.h"
 #include "e2e_load_abs_store.h"
 #include "e2e_common.h"
+#include "common_utils.h"
 
 #include <iostream>
 #include <vector>
@@ -30,7 +31,8 @@ class TailProcessZ0SplitTbUT : public testing::Test {
 TEST_F(TailProcessZ0SplitTbUT, Z0SplitTbTailCodegen) {
 
   bool gen_success = true;
-  ge::AscGraph test_graph("load_abs_store");
+  std::string graph_name = "load.abs.store";
+  ge::AscGraph test_graph(ascgen_utils::GenValidName(graph_name).c_str());
   std::string tilig_stub = R"(
 #define REGISTER_TILING_DEFAULT(tiling)
 #define GET_TILING_DATA(t, tiling)  load_abs_storeTilingData t = *(load_abs_storeTilingData*)tiling;
@@ -38,7 +40,9 @@ TEST_F(TailProcessZ0SplitTbUT, Z0SplitTbTailCodegen) {
   LoadAbsStore_BeforeAutofuse_z0_SplitTo_z0TBz0Tbz0t(test_graph);
   LoadAbsStore_AfterInferOutput(test_graph);
 
-  std::vector<ge::AscGraph> test_impl_graphs = {ge::AscGraph("load_abs_store_general_0_nil_0_nil")};
+  std::string impl_graph_name = "0load/abs/store_general_0_nil_0_nil";
+  std::vector<ge::AscGraph> test_impl_graphs =
+          {ge::AscGraph(ascgen_utils::GenValidName(impl_graph_name).c_str())};
   test_impl_graphs[0].CopyFrom(test_graph);
   LoadAbsStore_AfterGetApiInfo(test_impl_graphs[0]);
   LoadAbsStore_AfterScheduler_z0_SplitTo_z0TBz0Tbz0t(test_impl_graphs[0]);

@@ -4,7 +4,7 @@
 
 #include "attr_utils.h"
 #include "ascir_ops.h"
-#include "codegen_common.h"
+#include "common_utils.h"
 #include "common/ge_common/debug/log.h"
 #include "graph/ascend_ir/utils/asc_tensor_utils.h"
 #include "common/checker.h"
@@ -13,6 +13,7 @@ using namespace std;
 using namespace ge::ops;
 using namespace codegen;
 using namespace ge::ascir_op;
+using namespace ascgen_utils;
 
 namespace {
 constexpr size_t kSingleAxisSize = 1U;
@@ -837,7 +838,7 @@ Status TPipe::AddTensor(const Tensor& tensor) {
 }
 
 Status TPipe::AddTensor(const ascir::TensorAttr &tensor_attr, const std::string& name) {
-  auto tensor_val_name = codegen::GenValueName(name);
+  auto tensor_val_name = GenValidName(name);
   std::string dtype_name;
   GE_CHK_STATUS_RET(Tensor::DtypeName(tensor_attr.attr.dtype, dtype_name), "Codegen get data type:%d failed",
     static_cast<int32_t>(tensor_attr.attr.dtype));
@@ -848,7 +849,7 @@ Status TPipe::AddTensor(const ascir::TensorAttr &tensor_attr, const std::string&
 }
 
 Status TPipe::AddTensor(const ascir::TensorAttr &tensor_attr, const float const_value, const std::string& name) {
-  auto tensor_val_name = codegen::GenValueName(name);
+  auto tensor_val_name = GenValidName(name);
   std::string dtype_name;
   GE_CHK_STATUS_RET(Tensor::DtypeName(tensor_attr.attr.dtype, dtype_name), "Codegen get data type:%d failed",
     static_cast<int32_t>(tensor_attr.attr.dtype));
@@ -860,7 +861,7 @@ Status TPipe::AddTensor(const ascir::TensorAttr &tensor_attr, const float const_
 }
 
 Status TPipe::AddTensor(const ascir::TensorAttr &tensor_attr, const ascir::SizeExpr& const_value, const std::string& name) {
-  auto tensor_val_name = codegen::GenValueName(name);
+  auto tensor_val_name = GenValidName(name);
   std::string dtype_name;
   GE_CHK_STATUS_RET(Tensor::DtypeName(tensor_attr.attr.dtype, dtype_name), "Codegen get data type:%d failed",
     static_cast<int32_t>(tensor_attr.attr.dtype));
@@ -3006,12 +3007,12 @@ Status Kernel::ParseGraph(const ascir::ImplGraph &graph, const ascir::ScheduleRe
       GELOGE(ge::FAILED, "Codegen unsupported input[%s] type[%s]", input->GetName().c_str(), input->GetType().c_str());
       return ge::FAILED;
     }
-    kernel.inputs.emplace_back(GM_ADDR(codegen::GenValueName(input->GetName())));
+    kernel.inputs.emplace_back(GM_ADDR(GenValidName(input->GetName())));
     kernel.input_tensors.emplace_back(input->outputs[0].attr.mem.tensor_id);
   }
 
   for (auto output : schedule_result.output_nodes) {
-    kernel.outputs.emplace_back(GM_ADDR(codegen::GenValueName(output->GetName())));
+    kernel.outputs.emplace_back(GM_ADDR(GenValidName(output->GetName())));
     kernel.output_tensors.emplace_back(output->inputs[0].attr.mem.tensor_id);
   }
 
@@ -3171,11 +3172,11 @@ std::string Kernel::KernelFuncDeclare(const std::string& graph_name, const ascir
   ss << CamelToLowerSneak(graph_name) << "(";
 
   for (auto& input : schedule_result.input_nodes) {
-    ss << GM_ADDR(codegen::GenValueName(input->GetName())).AsArg() << ", ";
+    ss << GM_ADDR(GenValidName(input->GetName())).AsArg() << ", ";
   }
 
   for (auto& output : schedule_result.output_nodes) {
-    ss << GM_ADDR(codegen::GenValueName(output->GetName())).AsArg() << ", ";
+    ss << GM_ADDR(GenValidName(output->GetName())).AsArg() << ", ";
   }
   ss << GM_ADDR("workspace").AsArg() << ", ";
   ss << GM_ADDR("gm_tiling_data").AsArg();

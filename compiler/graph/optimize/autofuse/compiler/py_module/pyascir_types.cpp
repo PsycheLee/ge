@@ -1,8 +1,9 @@
 #include "pyascir.h"
 #include "ascir_ops.h"
 #include "ascir_ops_utils.h"
-#include "pyascir_types.h"
 #include "ascgen_log.h"
+#include "graph/ascend_ir/utils/asc_graph_utils.h"
+#include "pyascir_types.h"
 
 /** SizeExpr */
 namespace pyascir {
@@ -474,6 +475,21 @@ PyObject *HintGraph::get_name(PyObject *self_pyobject) {
   return PyUnicode_FromString(self->graph->GetName().c_str());
 }
 
+PyObject *HintGraph::set_name(PyObject *self_pyobject, PyObject *args) {
+  auto self = (HintGraph::Object *)self_pyobject;
+  char *graph_name = nullptr;
+  if (!PyArg_ParseTuple(args, "s", &graph_name)) {
+    PyErr_SetString(PyExc_TypeError, "name is invalid.");
+    return nullptr;
+  }
+
+  auto compute_graph = ge::AscGraphUtils::GetComputeGraph(*(self->graph));
+  GE_ASSERT_NOTNULL(compute_graph);
+  compute_graph->SetName(std::string(graph_name));
+
+  Py_RETURN_NONE;
+}
+
 PyMemberDef HintGraph::Members[] = {{"name", T_OBJECT_EX, offsetof(HintGraph::Object, name), 0, NULL}, {NULL}};
 
 PyMethodDef HintGraph::Methods[] = {
@@ -483,6 +499,7 @@ PyMethodDef HintGraph::Methods[] = {
     {"get_input_num", (PyCFunction)HintGraph::get_input_num, METH_NOARGS, "Get graph input num"},
     {"get_output_num", (PyCFunction)HintGraph::get_output_num, METH_NOARGS, "Get graph output num"},
     {"get_name", (PyCFunction)HintGraph::get_name, METH_NOARGS, "Get graph name"},
+    {"set_name", (PyCFunction)HintGraph::set_name, METH_VARARGS, "Set graph name"},
     {NULL}};
 
 PyTypeObject HintGraph::Type = {

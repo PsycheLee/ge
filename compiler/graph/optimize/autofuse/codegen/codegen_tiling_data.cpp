@@ -1,7 +1,9 @@
 #include "codegen_tiling_data.h"
 #include <sstream>
 
-#include "codegen_common.h"
+#include "common_utils.h"
+
+using namespace ascgen_utils;
 
 codegen::TilingData::TilingData(const std::string &kernel_name, const std::string &class_name)
     : kernel_name(kernel_name), class_name(class_name) {}
@@ -108,7 +110,7 @@ void codegen::TilingData::ProcessMultiGroup(uint64_t pos, const std::vector<asci
   for (uint64_t i = 0; i < schedule_groups.size(); i++) {
     std::stringstream struct_name;
     struct_name << "ScheduleResult" << std::to_string(pos) << "G" << std::to_string(i);
-    std::string filed_name = codegen::CamelToLowerSneak(struct_name.str() + this->class_name);
+    std::string filed_name = CamelToLowerSneak(struct_name.str() + this->class_name);
     ss1 << "  " << this->StructDataFiledDefine(struct_name.str() + this->class_name, filed_name) << std::endl;
     std::unordered_set<std::string> size_var_names;
     ss2 << this->ClassBegin(struct_name.str(), this->class_name) << std::endl;

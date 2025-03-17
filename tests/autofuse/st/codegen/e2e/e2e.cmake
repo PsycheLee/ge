@@ -30,6 +30,7 @@ function(do_add_codegen_e2e_st_test)
                           ${ATT_SO_NAME}
                           codegen
                           e2e_com
+                          ascgen_common
                           symbolic_expr
                           error_manager
                           json
