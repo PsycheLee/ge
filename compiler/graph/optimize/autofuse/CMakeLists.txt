@@ -126,7 +126,7 @@ add_subdirectory(optimize)
 add_subdirectory(att)
 add_subdirectory(codegen)
 add_subdirectory(common)
-add_subdirectory(python)
+add_subdirectory(compiler)
 
 # #########################以下内容是合并生成一个后端的so################################
 set(TARGET_LIST_FOR_MERGE
