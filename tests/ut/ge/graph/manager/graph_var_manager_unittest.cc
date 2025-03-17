@@ -20,6 +20,8 @@
 #include "graph/utils/tensor_utils.h"
 #include "framework/common/types.h"
 #include "graph/compute_graph.h"
+#include "depends/runtime/src/runtime_stub.h"
+#include "graph/manager/active_memory_allocator.h"
 
 namespace ge {
 namespace {
@@ -150,6 +152,75 @@ TEST_F(UtestGraphVarManagerTest, test_var_manager_addr_and_free) {
   logic_value = 0;
   EXPECT_EQ(VarManager::Instance(5)->GetVarMemoryAddr(reinterpret_cast<uint8_t *>(&logic_value), RT_MEMORY_HBM), nullptr);
   VarManager::Instance(5)->var_resource_->device_id_to_var_dev_addr_mgr_map_.clear();
+}
+
+TEST_F(UtestGraphVarManagerTest, Malloc1GHugePageFailed_Return) {
+  class MockRuntime : public ge::RuntimeStub {
+   public:
+    rtError_t rtMallocPhysical(rtDrvMemHandle* handle, size_t size, rtDrvMemProp_t* prop, uint64_t flags) {
+      pg_type_local = prop->pg_type;
+      ++call_count;
+      size_local = size;
+      if (prop->pg_type == 2) {
+        return -1;
+      }
+      *handle = (rtDrvMemHandle) new uint8_t[8];
+      return 0;
+    }
+    rtError_t rtMemGetInfoEx(rtMemInfoType_t memInfoType, size_t *free, size_t *total) {
+      *free = 64UL * 1024U * 1024U * 1024U;
+      *total = 64UL * 1024U * 1024U * 1024U;
+      return 0;
+    }
+    rtError_t rtGetRtCapability(rtFeatureType_t featureType, int32_t featureInfo, int64_t *value) {
+      *value = 0;
+      return 0;
+    }
+    uint32_t call_count = 0U;
+    uint32_t pg_type_local = 0U;
+    uint32_t size_local = 0;
+  };
+  auto old_options = ge::GetThreadLocalContext().GetAllSessionOptions();
+  std::map<std::string, std::string> options;
+  options.insert(pair<string, string>(OPTION_VARIABLE_USE_1G_HUGE_PAGE, "1"));
+  ge::GetThreadLocalContext().SetSessionOption(options);
+
+  auto mock_runtime = std::make_shared<MockRuntime>();
+  ge::RuntimeStub::SetInstance(mock_runtime);
+  const std::vector<rtMemType_t> memory_types({RT_MEMORY_HBM, RT_MEMORY_P2P_DDR});
+  EXPECT_EQ(MemManager::Instance().Initialize(memory_types), SUCCESS);
+  VarManager::Instance(5)->SetMemManager(&MemManager::Instance());
+  EXPECT_EQ(VarManager::Instance(5)->Init(0, 0, 0, 0), SUCCESS);
+
+  options.insert(pair<string, string>("ge.graphMemoryMaxSize", "536870912"));
+  Status ret = VarManager::Instance(5)->Init(static_cast<uint32_t>(SessionVersion::MINI_VERSION), 1, 0, 0x5a5a);
+  EXPECT_EQ(ret, SUCCESS);
+  auto mem_allocator1 =
+      SessionMemAllocator<ExpandableActiveMemoryAllocator>::Instance().GetMemAllocator(0, 1, RT_MEMORY_HBM, kDrv1GPageSize);
+  ASSERT_NE(mem_allocator1, nullptr);
+  VarManager::Instance(5)->InitExpandableMemoryAllocator(mem_allocator1);
+
+  VarManager::Instance(5)->SetVarMemAutoMalloc(false);
+  ret = VarManager::Instance(5)->SetMemoryMallocSize(options, 1024UL * 1024UL * 1024UL);
+  EXPECT_EQ(ret, SUCCESS);
+  std::vector<int64_t> s = {1,2,3,4};
+  GeShape shape(s);
+  GeTensorDesc tensor_desc(shape);
+  TensorUtils::SetSize(tensor_desc, shape.GetShapeSize());
+  std::string str = "global_step";
+  ret = VarManager::Instance(5)->AssignVarMem(str, nullptr, tensor_desc, RT_MEMORY_HBM);
+  EXPECT_EQ(ret, SUCCESS);
+
+  int64_t logic_value = 34359738368;
+  VarManager::Instance(5)->SetVarMemAutoMalloc(true);
+  VarManager::Instance(5)->var_resource_->UpdateDevVarMgrInfo(0);
+  ret = VarManager::Instance(5)->var_resource_->SetVarMgrDevAddr(0, logic_value, nullptr);
+  EXPECT_EQ(ret, SUCCESS);
+  EXPECT_EQ(VarManager::Instance(5)->GetVarMemoryAddr(PtrToPtr<void, uint8_t>(ValueToPtr(34359738368)), RT_MEMORY_HBM), nullptr);
+  EXPECT_EQ(VarManager::Instance(5)->FreeVarMemory(), SUCCESS);
+  VarManager::Instance(5)->var_resource_->device_id_to_var_dev_addr_mgr_map_.clear();
+  ge::RuntimeStub::Reset();
+  ge::GetThreadLocalContext().SetSessionOption(old_options);
 }
 
 TEST_F(UtestGraphVarManagerTest, test_var_manager_serial_deserial) {
