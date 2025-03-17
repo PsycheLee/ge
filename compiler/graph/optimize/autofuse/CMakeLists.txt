@@ -8,15 +8,32 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 set(CMAKE_CXX_STANDARD 17)
 add_compile_options(-D_GLIBCXX_USE_CXX11_ABI=0)
 
-if(EXISTS "${CMAKE_SOURCE_DIR}/.dev_env")
-    set(ENABLE_OPEN_SRC True)
+if (EXISTS "${CMAKE_SOURCE_DIR}/.dev_env")
+    # 存在`.dev_env`文件说明是蓝区开发环境，并且调用了`prepare_dev_env.sh`完成了开发环境准备
+    # 除了设置好`.dev_env`中有的环境变量外，还会设置其他几个蓝区开发的必要变量
+    if (EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/.dev_env")
+        set(ENABLE_OPEN_SRC True)
+        # Read the file into a list of lines
+        file(STRINGS "${CMAKE_SOURCE_DIR}/.dev_env" DEV_ENV_LINES)
+
+        # Process each line
+        foreach (line IN LISTS DEV_ENV_LINES)
+            string(STRIP "${line}" line)
+            if (line MATCHES "^([^=]+)=(.*)$")
+                set(var_name "${CMAKE_MATCH_1}")
+                set(var_value "${CMAKE_MATCH_2}")
+                # Remove any leading/trailing whitespace
+                string(STRIP "${var_name}" var_name)
+                string(STRIP "${var_value}" var_value)
+                # Set the variable
+                set(${var_name} ${var_value})
+            endif ()
+        endforeach ()
+
+        set(ASCEND_INSTALL_PATH ${ASCEND_INSTALL_PATH}/latest)
+    endif ()
 endif ()
 set(ASCEND_ROOT ${ASCEND_INSTALL_PATH}) # e.g. /usr/local/Ascend/ascend-toolkit/latest
-set(ASCEND_OPENSDK ${ASCEND_ROOT}/opensdk/opensdk) # e.g. /usr/local/Ascend/latest/opensdk/opensdk
-set(CMAKE_FIND_ROOT_PATH
-    ${ASCEND_OPENSDK}/cmake
-    ${ASCEND_OPENSDK}/gtest
-    ${ASCEND_OPENSDK}/json)
 set(ASCEND_INSTALL_PATH ${ASCEND_INSTALL_PATH})
 
 set(CODE_ROOT_DIR ${CMAKE_CURRENT_SOURCE_DIR})
@@ -55,6 +72,7 @@ if (NOT DEFINED CMAKE_PREFIX_PATH)
         ${ASCEND_3RD_LIB_PATH}/ascend_protobuf
         ${ASCEND_3RD_LIB_PATH}/ascend_protobuf_static
         ${ASCEND_3RD_LIB_PATH}/gtest_shared/lib64/cmake/GTest
+        ${ASCEND_3RD_LIB_PATH}/gtest
         ${ASCEND_3RD_LIB_PATH}/benchmark
         ${ASCEND_3RD_LIB_PATH}/pybind11
         ${ASCEND_3RD_LIB_PATH}/symengine/lib/cmake/symengine
@@ -64,8 +82,6 @@ endif()
 
 
 link_directories(${ASCEND_ROOT}/lib64)
-#message("INCLUDE_PATH:${ASCEND_INSTALL_PATH}/${CMAKE_SYSTEM_PROCESSOR}-linux/include")
-#include_directories(${ASCEND_INSTALL_PATH}/${CMAKE_SYSTEM_PROCESSOR}-linux/include)
 include_directories(${METADEF_DIR}/inc/external)
 include_directories(${METADEF_DIR}/inc/external/graph)
 include_directories(${METADEF_DIR}/inc/graph)
@@ -106,8 +122,7 @@ set(CMAKE_GTEST_DISCOVER_TESTS_DISCOVERY_MODE PRE_TEST)
 # Common depends
 add_library(depends INTERFACE)
 target_link_directories(depends INTERFACE
-    ${ASCEND_ROOT}/x86_64-linux/devlib
-    ${ASCEND_OPENSDK}/lib/stub)
+    ${ASCEND_ROOT}/x86_64-linux/devlib)
 
 if (ENABLE_OPEN_SRC)
     add_subdirectory(tests/ut)
