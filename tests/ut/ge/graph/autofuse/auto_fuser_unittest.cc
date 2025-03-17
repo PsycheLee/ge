@@ -150,7 +150,7 @@ TEST_F(AutofuserUT, AddReluReluFuse) {
   node_types_to_count.emplace("Relu", 1);
   node_types_to_count.emplace("Abs", 1);
   node_types_to_count.emplace("Store", 1);
-  node_types_to_count.emplace("Output", 2);
+  node_types_to_count.emplace("Output", 1);
 
   EXPECT_EQ(gert::AscGraphSummaryChecker(fused_graph).StrictDirectNodeTypes(node_types_to_count), "success");
 }

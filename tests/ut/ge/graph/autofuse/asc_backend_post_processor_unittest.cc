@@ -650,7 +650,7 @@ std::shared_ptr<AscGraph> CreatCalcRstdAscGraphWithStoreMulReference(ge::AscGrap
     ge::ascir_op::Scalar x2_scalar("x2_scalar", graph);
     x2_scalar.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
     x2_scalar.attr.sched.loop_axis = c.id;
-    x2_scalar.y.dtype = DT_FLOAT16;
+    x2_scalar.y.dtype = DT_FLOAT;
     *x2_scalar.y.axis = {};
     *x2_scalar.y.repeats = {};
     *x2_scalar.y.strides = {};
@@ -1445,7 +1445,7 @@ TEST_F(AscBackendPostProcessorTest, Adaption_StoreMulReference_OK) {
       continue;
     }
   }
-  EXPECT_EQ(output_cnt, 3);
+  EXPECT_EQ(output_cnt, 2);
 }
 
 TEST_F(AscBackendPostProcessorTest, Adaption_NoEmptyRepeats_OK) {

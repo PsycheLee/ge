@@ -34,7 +34,7 @@ inline Status CompleteAscIoIndex(AscGraph &asc_graph, const NodePtr &asc_node) {
   int64_t index = -1;
   auto input_nodes = asc_graph.GetInputNodes();
   for (const auto &input_node : input_nodes) {
-    if (input_node->GetType() != kDataType) {
+    if (!BackendUtils::IsInputNode(input_node)) {
       GELOGW("input_node %s(%s) is not data type", input_node->GetNamePtr(), input_node->GetType().c_str());
       continue;
     }
@@ -50,7 +50,7 @@ inline Status CompleteAscIoIndex(AscGraph &asc_graph, const NodePtr &asc_node) {
 
   index = -1;
   for (const auto &output_node : output_nodes) {
-    if (output_node->GetType() != kOutputType) {
+    if (!BackendUtils::IsOutputNode(output_node)) {
       GELOGW("output_node %s(%s) is not output type", output_node->GetNamePtr(), output_node->GetType().c_str());
       continue;
     }
