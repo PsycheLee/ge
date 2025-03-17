@@ -78,6 +78,8 @@ private:
 
   static Status SerializeAndPackComputeGraph(const ComputeGraphPtr &compute_graph, const NodePtr &node,
     std::string &output);
+
+  static Status GetNodeOutputIndex(const NodePtr &node, std::vector<uint32_t> &node_output_index);
 };
 }  // namespace ge
 
