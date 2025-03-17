@@ -11,18 +11,26 @@
 #include "common/fe_log.h"
 #include "common/scope_allocator.h"
 #include "common/op_info_common.h"
+#include "common/fe_gentask_utils.h"
 #include "ops_kernel_builder/task_builder/task_builder.h"
 #include "adapter/common/op_store_adapter_manager.h"
 #include "graph_optimizer/json_parser/tbe_json_parse.h"
 #include "graph/compute_graph.h"
 #include "graph/utils/attr_utils.h"
 #include "graph/op_kernel_bin.h"
+#include "graph/debug/ge_attr_define.h"
 #include "runtime/stream.h"
+#include "graph/args_format_desc.h"
+#include "adapter/tbe_adapter/kernel_launch/tbe_kernel_launch.h"
+#include "register/op_ext_gentask_registry.h"
+#include <securec.h>
+
 
 namespace fe {
 namespace {
 const std::string kAttrHasDoneSkp = "_has_done_skp";
 const std::string kAttrTaskArgs = "_task_args";
+const size_t kMinSPKSize = 1;
 void AddFusionNodes(std::vector<ge::NodePtr> &nodes_vec,
                     std::vector<std::vector<ge::NodePtr>> &fusion_nodes) {
   if (!nodes_vec.empty()) {
@@ -281,6 +289,384 @@ Status SuperkernelTaskBuilder::FillupFusionTask(const ge::OpDescPtr &op_desc, do
           attr_val_kernel_name.c_str(), op_desc->GetName().c_str(), op_desc->GetType().c_str());
   kernel_def->clear_args();
   kernel_def->clear_args_size();
+  return SUCCESS;
+}
+
+Status SuperkernelTaskBuilder::DoSubKernelCompile(ge::ComputeGraphPtr &sub_graph) {
+  std::vector<ge::NodePtr> buff_fus_compile_failed_nodes;
+  CompileInfoParam compile_info(buff_fus_compile_failed_nodes);
+  auto sub_nodes = sub_graph->GetAllNodes();
+  for (auto &sub_node : sub_nodes) {
+    int64_t imply_type = -1;
+    if (!ge::AttrUtils::GetInt(sub_node->GetOpDesc(), FE_IMPLY_TYPE, imply_type)) {
+      FE_LOGD("[Node %s type %s] is not aicore op, imply_type[%ld], will be skipped.",
+               sub_node->GetName().c_str(), sub_node->GetType().c_str(), imply_type);
+      continue;
+    }
+    (void)sub_node->GetOpDesc()->DelAttr("_kernelname");
+    (void)sub_node->GetOpDesc()->DelAttr("superkernel_kernelname");
+    std::vector<ge::Node *> sub_node_tmp;
+    sub_node_tmp.emplace_back(sub_node.get());
+    compile_info.fusion_nodes_map.emplace(ScopeAllocator::Instance().AllocateNegScopeId(), sub_node_tmp);
+  }
+  OpStoreAdapterPtr op_store_adapter =
+        OpStoreAdapterManager::Instance(AI_CORE_NAME).GetOpStoreAdapter(EN_IMPL_HW_TBE);
+  FE_CHECK_NOTNULL(op_store_adapter);
+  FE_LOGI("Start to DoSubKernelCompile, sub node size[%zu].", sub_nodes.size());
+  Status status = op_store_adapter->CompileOp(compile_info);
+  if (status != SUCCESS) {
+    return FAILED;
+  }
+  for (auto &fusion_item : compile_info.fusion_nodes_map) {
+    int64_t scope_id = fusion_item.first;
+    ge::Node &node = *((fusion_item.second)[0]);
+    ge::OpDescPtr op_desc_ptr = node.GetOpDesc();
+    // find the json file path according to scope id
+    CompileResultMap::const_iterator json_iter = compile_info.compile_ret_map.find(scope_id);
+    if (json_iter == compile_info.compile_ret_map.cend() || json_iter->second.empty()) {
+      REPORT_FE_ERROR("[SPK][Compile][CompOpGetTvmJsInfo] Node[%s, %s]: json file of scopeId %ld is not found.",
+                      op_desc_ptr->GetName().c_str(), op_desc_ptr->GetType().c_str(), scope_id);
+      return FAILED;
+    }
+
+    // package tvm json info
+    TbeJsonFileParsePtr parse_ptr = nullptr;
+    FE_MAKE_SHARED(parse_ptr = std::make_shared<TbeJsonFileParse>(node), return FAILED);
+    if (parse_ptr->PackageTvmJsonInfo(json_iter->second[0]) != SUCCESS) {
+      REPORT_FE_ERROR("[SPK][Compile][CompOpGetTvmJsInfo] Node[%s, %s]: fail to package tvm json info.",
+                      op_desc_ptr->GetName().c_str(), op_desc_ptr->GetType().c_str());
+      return FAILED;
+    }
+  }
+  return SUCCESS;
+}
+
+Status SuperkernelTaskBuilder::DoSuperKernelCompile(const ge::Node &parent_node, const ScopeNodeIdMap &fusion_nodes_map) {
+  OpStoreAdapterPtr op_store_adapter =
+          OpStoreAdapterManager::Instance(AI_CORE_NAME).GetOpStoreAdapter(EN_IMPL_HW_TBE);
+  FE_CHECK_NOTNULL(op_store_adapter);
+  FE_LOGD("Start to DoSuperKernelCompile.");
+  CompileResultMap compile_ret_map;
+  Status status = op_store_adapter->SuperKernelCompile(fusion_nodes_map, compile_ret_map);
+  if (status != SUCCESS) {
+    return FAILED;
+  }
+  // parse json file, and set attr on first node
+  for (const std::pair<int64_t, std::vector<ge::Node *>> &nodes_pair : fusion_nodes_map) {
+    auto iter = compile_ret_map.find(nodes_pair.first);
+    if (iter == compile_ret_map.end() || iter->second.empty()) {
+      FE_LOGE("Failed to find json file after task fusion for node[%s, %s].",
+              parent_node.GetName().c_str(), parent_node.GetType().c_str());
+      return FAILED;
+    }
+
+    // clear buffer attr
+    for (const ge::Node *node : nodes_pair.second) {
+      if (node == nullptr) {
+        continue;
+      }
+      (void)node->GetOpDesc()->DelAttr(ge::ATTR_NAME_TBE_KERNEL_BUFFER);
+      (void)node->GetOpDesc()->DelAttr(ge::ATTR_NAME_TBE_KERNEL_NAME);
+      (void)node->GetOpDesc()->DelExtAttr(ge::OP_EXTATTR_NAME_TBE_KERNEL);
+    }
+    FE_LOGD("Super kernel json file of node[%s, %s] is [%s].",
+            parent_node.GetName().c_str(), parent_node.GetType().c_str(), iter->second[0].json_file_path.c_str());
+    TbeJsonFileParsePtr parse_ptr = nullptr;
+    ge::Node *parent_node_ptr = const_cast<ge::Node *>(&parent_node);
+    FE_MAKE_SHARED(parse_ptr = std::make_shared<TbeJsonFileParse>(*parent_node_ptr), return FAILED);
+    FE_CHECK_NOTNULL(parse_ptr);
+    if (parse_ptr->PackageTvmJsonInfo(iter->second[0]) != SUCCESS) {
+      FE_LOGE("PackageTvmJsonInfo failed for node[%s, %s].", parent_node.GetName().c_str(),
+              parent_node.GetType().c_str());
+      return FAILED;
+    }
+  }
+  return SUCCESS;
+}
+
+bool GetSubGraphByNode(const ge::Node &node, ge::ComputeGraphPtr &sub_graph) {
+  sub_graph = node.GetOpDesc()->TryGetExtAttr("_sk_sub_graph", sub_graph);
+  return sub_graph != nullptr;
+}
+
+Status GetArgFormat(std::vector<domi::TaskDef> &tasks, std::string &args_format) {
+  args_format = "";
+  for (auto &task_temp : tasks) {
+    domi::KernelContext *kernel_context = nullptr;
+    if (task_temp.type() == RT_MODEL_TASK_KERNEL) {
+      auto kernel_def = task_temp.mutable_kernel();
+      FE_CHECK_NOTNULL(kernel_def);
+      kernel_context = kernel_def->mutable_context();
+    } else if (task_temp.type() == RT_MODEL_TASK_ALL_KERNEL) {
+      auto kernel_with_handle = task_temp.mutable_kernel_with_handle();
+      FE_CHECK_NOTNULL(kernel_with_handle);
+      kernel_context = kernel_with_handle->mutable_context();
+    }
+    FE_CHECK_NOTNULL(kernel_context);
+    args_format = kernel_context->args_format();
+    FE_LOGD("GetArgFormat %s ", args_format.c_str());
+  }
+  return SUCCESS;
+}
+
+Status GetArgFormatV2(domi::TaskDef &task_temp, std::string &args_format) {
+  args_format = "";
+  domi::KernelContext *kernel_context = nullptr;
+  if (task_temp.type() == RT_MODEL_TASK_KERNEL) {
+    auto kernel_def = task_temp.mutable_kernel();
+    FE_CHECK_NOTNULL(kernel_def);
+    kernel_context = kernel_def->mutable_context();
+  } else if (task_temp.type() == RT_MODEL_TASK_ALL_KERNEL) {
+    auto kernel_with_handle = task_temp.mutable_kernel_with_handle();
+    FE_CHECK_NOTNULL(kernel_with_handle);
+    kernel_context = kernel_with_handle->mutable_context();
+  }
+  FE_CHECK_NOTNULL(kernel_context);
+  args_format = kernel_context->args_format();
+  FE_LOGI("GetArgFormat %s ", args_format.c_str());
+  return SUCCESS;
+}
+
+uint64_t GetAtomicStubFuncId() {
+  static std::atomic<uint64_t> global_cmo_id(1);
+  return global_cmo_id.fetch_add(1, std::memory_order_relaxed);
+}
+
+std::string GetUniqueGraphIdForNode(const ge::OpDescPtr &super_kernel_op_desc) {
+  string session_graph_id = "";
+  string atomic_id = std::to_string(GetAtomicStubFuncId());
+  if (ge::AttrUtils::GetStr(super_kernel_op_desc, ge::ATTR_NAME_SESSION_GRAPH_ID, session_graph_id) && !session_graph_id.empty()) {
+    return atomic_id + "_" + session_graph_id + "_" + super_kernel_op_desc->GetName();
+  } else {
+    return atomic_id + "_" + super_kernel_op_desc->GetName();
+  }
+}
+
+Status GenTaskForSuperKernel(const ge::Node &node, std::vector<std::vector<domi::TaskDef>> &subTasks,
+        const std::vector<ge::Node *> &sub_nodes, std::vector<domi::TaskDef> &tasks) {
+  // 获取 super_kernel_args_format
+  std::string super_kernel_args_format;
+  const auto super_kernel_op_desc = node.GetOpDesc();
+  auto shared_node = const_cast<ge::Node *>(&node)->shared_from_this();
+  if (sub_nodes.size() < kMinSPKSize) {
+    FE_LOGE("sub_nodes:%zu is invalid", sub_nodes.size());
+    return FAILED;
+  }
+  // 添加首个ffts同步地址
+  std::string super_kernel_first_addr = "{ffts_addr}";
+  auto first_node = const_cast<ge::Node *>(sub_nodes[0])->shared_from_this();
+  (void)ge::ArgsFormatDesc::ConvertToSuperKernelArgFormat(
+            shared_node, first_node, super_kernel_first_addr, super_kernel_args_format);
+  for (uint32_t i = 0; i < subTasks.size(); ++i) {
+    const auto sub_kernel_op_desc = sub_nodes[i]->GetOpDesc();
+    std::string sub_arg_format;
+    auto sub_node = const_cast<ge::Node *>(sub_nodes[i])->shared_from_this();
+    for(auto &single_task : subTasks[i]) {
+      GetArgFormatV2(single_task, sub_arg_format);
+      if (sub_arg_format.empty()) {
+        continue;
+      }
+      auto ret = ge::ArgsFormatDesc::ConvertToSuperKernelArgFormat(
+          shared_node, sub_node, sub_arg_format, super_kernel_args_format);
+      if (ret != SUCCESS) {
+        return FAILED;
+      }
+    }
+  }
+  FE_LOGI("Node[%s, %s] full argsformat is [%s].", super_kernel_op_desc->GetNamePtr(),
+          super_kernel_op_desc->GetTypePtr(), super_kernel_args_format.c_str());
+
+  // taskdef 拼接
+  std::vector<domi::TaskDef> all_tasks;
+  for (auto &task : subTasks) {
+    std::vector<domi::TaskDef> task_temps(task.begin(), task.end());
+    for (auto &task_temp : task_temps) {
+      all_tasks.insert(all_tasks.end(), task_temp);
+    }
+  }
+  uint32_t args_size_total = 8; // ffts_addr
+  domi::KernelDef *kernel_def_tmp = nullptr;
+  for (auto &task_arg : all_tasks) {
+    uint32_t args_size;
+    if (task_arg.type() != static_cast<uint32_t>(RT_MODEL_TASK_KERNEL)) {
+      FE_LOGD("The task type[%u] is not aicore task.", task_arg.type());
+      continue;
+    }
+    kernel_def_tmp = task_arg.mutable_kernel();
+    FE_CHECK_NOTNULL(kernel_def_tmp);
+    args_size = kernel_def_tmp->args_size();
+    args_size_total += args_size;
+  }
+
+  void *all_args_buff_total = (void *)malloc(args_size_total);
+  FE_LOGD("SPK op[%s, %s] args_size_total:%u", super_kernel_op_desc->GetNamePtr(),
+          super_kernel_op_desc->GetTypePtr(), args_size_total);
+
+  if (all_args_buff_total == nullptr) {
+    FE_LOGE("malloc fail, args_size:%u", args_size_total);
+    return FAILED;
+  }
+  char tmp_buf[8] = {0x00};
+  size_t tmp_buf_size = 8;
+  if (memcpy_s((uint8_t *)all_args_buff_total, args_size_total,
+                tmp_buf, tmp_buf_size != 0)) {
+    FE_LOGE("memcpy first addr failed !");
+    free(all_args_buff_total);
+    return FAILED;
+  }
+  int32_t args_size_cur = 8;
+  int32_t args_size = 0;
+  if (all_tasks.size() < kMinSPKSize) {
+    FE_LOGE("all tasks size:%zu is invalid", all_tasks.size());
+    return FAILED;
+  }
+  domi::TaskDef superkernel_task_def = {};
+  superkernel_task_def.set_stream_id(all_tasks[0].stream_id());
+  for (auto &task_arg : all_tasks) {
+    if (task_arg.type() != static_cast<uint32_t>(RT_MODEL_TASK_KERNEL)) {
+      FE_LOGD("The task type[%u] is not aicore task.", task_arg.type());
+      continue;
+    }
+    kernel_def_tmp = task_arg.mutable_kernel();
+    FE_CHECK_NOTNULL(kernel_def_tmp);
+    args_size = kernel_def_tmp->args_size();
+    uint8_t sec_ret = 1;
+    sec_ret = memcpy_s((uint8_t *)all_args_buff_total + args_size_cur, static_cast<size_t>(args_size_total),
+                      kernel_def_tmp->args().data(), static_cast<size_t>(args_size));
+    args_size_cur += args_size;
+
+    if (sec_ret != 0) {
+      FE_LOGE("memcpy_s fail.");
+      free(all_args_buff_total);
+      return FAILED;
+    }
+  }
+
+  // Get block dim
+  int32_t block_dim = -1;
+  if (ge::AttrUtils::GetInt(super_kernel_op_desc, ge::TVM_ATTR_NAME_BLOCKDIM, block_dim)) {
+    block_dim = static_cast<uint32_t>(block_dim);
+    FE_LOGD("Get block dim[%d] of node[%s, %s]",
+            block_dim, super_kernel_op_desc->GetNamePtr(), super_kernel_op_desc->GetTypePtr());
+  }
+  std::string stub_func;
+  stub_func = GetUniqueGraphIdForNode(super_kernel_op_desc);
+  FE_LOGD("Generate stub func[%s] of node[%s, %s]",
+          stub_func.c_str(), super_kernel_op_desc->GetNamePtr(), super_kernel_op_desc->GetTypePtr());
+  bool launchRel = TbeKernelLaunch::KernelLaunch(stub_func, block_dim, all_args_buff_total, args_size_total, nullptr,
+                                                 superkernel_task_def);
+  if (!launchRel) {
+    FE_LOGE("Node[%s, %s] fill kernel def failed.", super_kernel_op_desc->GetNamePtr(),
+            super_kernel_op_desc->GetTypePtr());
+    return FAILED;
+  }
+  FE_LOGD("Node[%s, %s] ready to fill taskdef with argsformat [%s].", super_kernel_op_desc->GetNamePtr(),
+          super_kernel_op_desc->GetTypePtr(), super_kernel_args_format.c_str());
+  if (TaskBuilder::FillTaskDefAfterGenTask(super_kernel_op_desc, superkernel_task_def,
+                                           super_kernel_args_format) != SUCCESS) {
+    FE_LOGE("Node[%s, %s] fill super kernel task def fail, argsformat is [%s].", super_kernel_op_desc->GetNamePtr(),
+          super_kernel_op_desc->GetTypePtr(), super_kernel_args_format.c_str());
+    return FAILED;
+  }
+  superkernel_task_def.set_type(RT_MODEL_TASK_SUPER_KERNEL);
+  tasks.emplace_back(superkernel_task_def);
+  free(all_args_buff_total);
+  FE_LOGI("Node[%s, %s] finish to gentask for superkernel.", super_kernel_op_desc->GetNamePtr(),
+          super_kernel_op_desc->GetTypePtr());
+  return SUCCESS;
+}
+
+Status SuperkernelTaskBuilder::GenerateSubKernelExtTask(const ge::Node &node, ge::RunContext &context,
+    std::vector<domi::TaskDef> &task_defs) {
+  bool reg_flag = false;
+  FE_TIMECOST_START(GenerateOpExtTask);
+  if (GenerateOpExtTask(node, false, task_defs, reg_flag) != SUCCESS) {
+    REPORT_FE_ERROR("[GenTask][GenerateOpExtTask] Op[%s][%s] failed gen extra task.", 
+                    node.GetNamePtr(), node.GetTypePtr());
+    return FAILED;
+  }
+  FE_TIMECOST_END(GenerateOpExtTask, "GenerateOpExtTask.");
+  return SUCCESS;
+}
+
+Status SuperkernelTaskBuilder::GenerateSuperKernelTask(const ge::Node &node, 
+  ge::RunContext &context, std::vector<domi::TaskDef> &tasks) {
+  FE_LOGI("Node[%s, %s] begin gen superkernel task for parentnode.", node.GetNamePtr(), node.GetTypePtr());
+  ge::ComputeGraphPtr sub_graph = nullptr;
+  if (!GetSubGraphByNode(node, sub_graph)) {
+    FE_LOGE("Superkernel node[%s, %s] has no invalid subgragh.",
+            node.GetNamePtr(), node.GetTypePtr());
+    return FAILED;
+  }
+  TaskBuilderContext task_context;
+  if (TaskBuilder::InitTaskContext(context, task_context) != SUCCESS) {
+    REPORT_FE_ERROR("[GenTask][GenerateTask] Op[%s][%s] fail to init context.", 
+                  node.GetNamePtr(), node.GetTypePtr());
+    return FAILED;
+  }
+  ScopeNodeIdMap fusion_nodes_map;
+  std::vector<ge::Node *> sub_nodes;
+  std::vector<std::vector<domi::TaskDef>> sub_tasks;
+
+  std::vector<ge::Node *> super_kernel_nodes;
+  int64_t spk_id = 0;
+  for (auto &sub_node : sub_graph->GetAllNodes()) {
+    FE_LOGD("start to set attr _ascendc_superkernel_scope for node");
+    int64_t imply_type = -1;
+    if (!ge::AttrUtils::GetInt(sub_node->GetOpDesc(), FE_IMPLY_TYPE, imply_type)) {
+      FE_LOGD("[Node %s type %s] is not aicore op, imply_type[%ld], will be skipped.",
+        sub_node->GetName().c_str(), sub_node->GetType().c_str(), imply_type);
+      continue;
+    }
+    int64_t spk_scope = static_cast<int64_t>(GetAtomicId());
+    auto op_desc = sub_node->GetOpDesc();
+    (void)ge::AttrUtils::SetInt(op_desc, "_ascendc_superkernel_scope", spk_scope);
+    (void)ge::AttrUtils::SetInt(op_desc, "_ascendc_sp_sub_id", spk_id);
+    FE_LOGW("Node[%s, %s] set attr _ascendc_superkernel_scope[%ld] and _ascendc_sp_sub_id[%ld].",
+            op_desc->GetNamePtr(), op_desc->GetTypePtr(), spk_scope, spk_id);
+    super_kernel_nodes.emplace_back(sub_node.get());
+    ++spk_id;
+  }
+
+  for (auto &super_kernel_node : super_kernel_nodes) {
+    (void)ge::AttrUtils::SetInt(super_kernel_node->GetOpDesc(), "_ascendc_sp_cnt", spk_id);
+  }
+
+  if (DoSubKernelCompile(sub_graph) != SUCCESS) {
+    REPORT_FE_ERROR("[GenTask][GenerateTask] Op[%s][%s] compile subkernel failed.", node.GetNamePtr(), node.GetTypePtr());
+    return FAILED;
+  }
+  for (auto &sub_node : sub_graph->GetAllNodes()) {
+    int64_t imply_type = -1;
+    if (!ge::AttrUtils::GetInt(sub_node->GetOpDesc(), FE_IMPLY_TYPE, imply_type)) {
+      FE_LOGD("[Node %s type %s] is not aicore op, imply_type[%ld], will be skipped.",
+              sub_node->GetName().c_str(), sub_node->GetType().c_str(), imply_type);
+      continue;
+    }
+    std::vector<domi::TaskDef> tmp_tasks;
+    if (TaskBuilder::GenerateKernelTask(*(sub_node.get()), task_context, tmp_tasks) != SUCCESS) {
+      REPORT_FE_ERROR("[GenTask][GenerateTask] Op[%s][%s] failed gen task.", node.GetNamePtr(), node.GetTypePtr());
+      return FAILED;
+    }
+    GenerateSubKernelExtTask(*(sub_node.get()), context, tmp_tasks);
+    std::string sub_arg_format;
+    GetArgFormat(tmp_tasks, sub_arg_format);
+    FE_LOGI("sub_node[%s, %s] finish to gen sub tasks %zu, args_format %s",
+      sub_node->GetNamePtr(), sub_node->GetTypePtr(), tmp_tasks.size(), sub_arg_format.c_str());
+    sub_tasks.emplace_back(tmp_tasks);
+    sub_nodes.emplace_back(sub_node.get());
+  }
+  int64_t spk_scope = -1;
+  fusion_nodes_map.emplace(spk_scope, sub_nodes);
+  if (DoSuperKernelCompile(node, fusion_nodes_map) != SUCCESS) {
+    REPORT_FE_ERROR("[GenTask][GenerateTask] Op[%s][%s] compile superkernel failed.", node.GetNamePtr(), node.GetTypePtr());
+    return FAILED;
+  }
+  if (GenTaskForSuperKernel(node, sub_tasks, sub_nodes, tasks) != SUCCESS) {
+    REPORT_FE_ERROR("[GenTask][GenerateTask] Op[%s][%s] failed gen task.", node.GetNamePtr(), node.GetTypePtr());
+    return FAILED;
+  }
+  FE_LOGI("Node[%s, %s] finish to gen superkernel task for parentnode.", node.GetNamePtr(), node.GetTypePtr());
   return SUCCESS;
 }
 }

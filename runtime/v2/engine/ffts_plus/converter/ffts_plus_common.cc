@@ -149,7 +149,7 @@ std::vector<bg::ValueHolderPtr> FFTSTaskAndArgsLaunch(FFTSLuanchArg launch_arg, 
 ge::Status LoweringGraphPostProc(const LowerResult *graph_result, const std::vector<bg::ValueHolderPtr> &task_ret,
     const std::vector<bg::ValueHolderPtr> &free_vec, const std::vector<bg::ValueHolderPtr> &alloc_vec) {
   if (task_ret.size() != static_cast<size_t>(TaskProcKey::kNUM)) {
-    GELOGE(ge::FAILED, "Task launch return num[%zu] is err.", task_ret.size());
+    GELOGE(ge::FAILED, "Task launch return num[%zu] is error", task_ret.size());
     return ge::FAILED;
   }
   if (graph_result == nullptr || graph_result->order_holders.empty()) {

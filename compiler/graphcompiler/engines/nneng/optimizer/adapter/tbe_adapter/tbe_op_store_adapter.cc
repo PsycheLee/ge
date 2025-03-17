@@ -724,6 +724,69 @@ Status TbeOpStoreAdapter::TaskFusion(const ScopeNodeIdMap &fusion_nodes_map, Com
   return SUCCESS;
 }
 
+Status TbeOpStoreAdapter::SetSuperKernelTask(const uint64_t thread_id, const int64_t scope_id,
+                                             const std::vector<ge::Node *> &nodes, CompileTaskPara &task_para) const {
+  uint64_t taskId = GetAtomicId();
+  task_para.task_scope_id_map.emplace(taskId, scope_id);
+  ge::Node *first_node = nodes[0];
+  te::OpBuildResCode ret = BuildSuperKernel(nodes, first_node->GetOpDesc(), taskId, thread_id);
+  if (ret != te::OP_BUILD_SUCC) {
+    ErrorMessageDetail error_msg(EM_COMPLIE_FAILED, {first_node->GetName(), first_node->GetType()});
+    ReportErrorMessage(error_msg);
+    REPORT_FE_ERROR("[SPK] Fail to do super kernel compile for nodes[%s, %s], task id[%lu], thread id[%lu].",
+    first_node->GetName().c_str(), first_node->GetType().c_str(), taskId, thread_id);
+    return FAILED;
+  }
+  FE_LOGD("Set SuperKernelTask for nodes[%s], task id[%lu], thread id[%lu].",
+  GetFusionNodesDescStr(nodes).c_str(), taskId, thread_id);
+  task_para.task_num++;
+  return SUCCESS;
+}
+
+Status TbeOpStoreAdapter::SuperKernelCompile(const ScopeNodeIdMap &fusion_nodes_map,
+                                             CompileResultMap &compile_ret_map) {
+  FE_TIMECOST_START(SuperKernelCompile)
+  FE_CHECK_NOTNULL(BuildSuperKernel);
+  if (fusion_nodes_map.empty()) {
+    return SUCCESS;
+  }
+  uint64_t thread_id = GetCurThreadId();
+  CompileTaskPara task_para(0);
+  for (const std::pair<int64_t, std::vector<ge::Node *>> &nodes_pair : fusion_nodes_map) {
+    if (nodes_pair.second.empty()) {
+      continue;
+    }
+    if (SetSuperKernelTask(thread_id, nodes_pair.first, nodes_pair.second, task_para) != SUCCESS) {
+      return FAILED;
+    }
+  }
+  
+  if (WaitTaskFinish(task_para) != SUCCESS) {
+    REPORT_FE_ERROR("[SubGraphOpt][SuperKernelCompile] Thread[%lu] wait task finish failed.", thread_id);
+    return FAILED;
+  }
+  
+  if (!task_para.failed_tasks.empty()) {
+    REPORT_FE_ERROR("[SubGraphOpt][SuperKernelCompile] Thread[%lu] wait task finish failed.", thread_id);
+    return FAILED;
+  }
+  
+  for (const auto &task_pair : task_para.succ_tasks) {
+    auto task_iter = task_para.task_scope_id_map.find(task_pair.first);
+    if (task_iter != task_para.task_scope_id_map.end()) {
+      if (SetOpCompileResult(task_iter->second, task_pair.second.teNodeOpDesc, true, compile_ret_map) != SUCCESS) {
+        return FAILED;
+      }
+      (void)task_pair.second.teNodeOpDesc->DelAttr(kJsonFilePath);
+      (void)task_pair.second.teNodeOpDesc->DelAttr(kBinFilePath);
+    }
+  }
+  
+  FE_TIMECOST_END(SuperKernelCompile, "SuperKernelCompile")
+  FE_LOGD("Finish SuperKernelCompile.");
+  return SUCCESS;
+}
+
 void TbeOpStoreAdapter::SetCustomFlag(const ScopeNodeIdMap &fusion_nodes_map) const {
   for (const auto &iter : fusion_nodes_map) {
     for (const ge::Node *node : iter.second) {
@@ -1703,6 +1766,11 @@ Status TbeOpStoreAdapter::InitTbeFunctions(const PluginManagerPtr &plugin_manage
   const string ISOPPKERNELINSTALL = "IsOppKernelInstalled";
   ret = plugin_manager_ptr_param->GetFunctionFromTbePlugin<bool, bool, int64_t>(ISOPPKERNELINSTALL, IsOppKernelInstalled);
   FE_CHECK(ret != SUCCESS, FE_LOGE("Fail to get function[%s].", ISOPPKERNELINSTALL.c_str()), return FAILED);
+
+  const string BUILD_SUPER_KERNEL_FUNC_NAME = "BuildSuperKernel";
+  ret = plugin_manager_ptr_param->GetFunctionFromTbePlugin<te::OpBuildResCode, const std::vector<ge::Node *> &, ge::OpDescPtr,
+        uint64_t, uint64_t>(BUILD_SUPER_KERNEL_FUNC_NAME, BuildSuperKernel);
+  FE_CHECK(ret != SUCCESS, FE_LOGE("Fail to get function[%s].", BUILD_SUPER_KERNEL_FUNC_NAME.c_str()), return FAILED);
   return SUCCESS;
 }
 

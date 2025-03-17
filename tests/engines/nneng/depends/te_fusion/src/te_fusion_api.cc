@@ -204,6 +204,26 @@ class TeFusionStub {
     return true;
   }
 
+  OpBuildResCode BuildSuperKernel(const std::vector<ge::Node *> &graphNodes, ge::OpDescPtr opDesc,
+      const uint64_t taskId, const uint64_t graphId) {
+    string json_file_path =
+            GetCodeDir() + "/tests/engines/nneng/depends/te_fusion/compilation_result/te_op_312acb789acb79acb789cb7a89cef8978_1.json";
+    ge::AttrUtils::SetStr(opDesc, "json_file_path", json_file_path);
+    FinComTask new_task;
+    new_task.graphId = graphId;
+    new_task.taskId = taskId;
+    new_task.status = 0;
+    new_task.teNodeOpDesc = opDesc;
+    auto iter = tasks_.find(graphId);
+    if (iter == tasks_.end()) {
+      vector<FinComTask> tasks = {new_task};
+      tasks_.emplace(std::make_pair(graphId, tasks));
+    } else {
+      iter->second.emplace_back(new_task);
+    }
+    return OP_BUILD_SUCC;
+  }
+
  private:
   TeFusionStub() {}
   ~TeFusionStub() {}
@@ -377,6 +397,11 @@ void GetAllCompileStatistics(std::vector<std::string> &statistics_msg) {
 
 bool IsOppKernelInstalled(bool isOm, int64_t implType) {
   return true;
+}
+
+extern "C" OpBuildResCode BuildSuperKernel(const std::vector<ge::Node *> &graphNodes, ge::OpDescPtr opDesc,
+    const uint64_t taskId, const uint64_t graphId) {
+  return TeFusionStub::Instance().BuildSuperKernel(graphNodes, opDesc, taskId, graphId);
 }
 } // namespace te
 

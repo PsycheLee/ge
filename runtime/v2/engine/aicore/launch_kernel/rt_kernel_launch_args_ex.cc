@@ -186,10 +186,10 @@ bool RtKernelLaunchArgsEx::Init(const RtKernelLaunchArgsEx::ComputeNodeDesc &nod
   base.hostInputInfoNum = back_fill_secondary_addr_num_;
   size_t tiling_addr_offset = args_desc_.offsets[static_cast<uint32_t>(ArgsType::kTilingDataAddr)];
   FE_ASSERT_TRUE((tiling_addr_offset <= std::numeric_limits<decltype(base.tilingAddrOffset)>::max()),
-                 "tilingAddrOffset overflow  %zu", tiling_addr_offset);
+                 "tilingAddrOffset overflow %zu", tiling_addr_offset);
   size_t tiling_data_offset = args_desc_.offsets[static_cast<uint32_t>(ArgsType::kTilingData)];
   FE_ASSERT_TRUE((tiling_data_offset <= std::numeric_limits<decltype(base.tilingDataOffset)>::max()),
-                 "tilingDataOffset overflow  %zu", tiling_data_offset);
+                 "tilingDataOffset overflow %zu", tiling_data_offset);
   // base.argsSize, base.hasTiling will be updated when execute
   base.tilingAddrOffset = args_desc_.offsets[static_cast<uint32_t>(ArgsType::kTilingDataAddr)];
   base.tilingDataOffset = args_desc_.offsets[static_cast<uint32_t>(ArgsType::kTilingData)];
@@ -289,7 +289,7 @@ ge::graphStatus RtKernelLaunchArgsEx::UpdateMergedCopyInfo() {
          relative_offset);
   FE_ASSERT_SUCCESS(UpdateIoArgsInfo(*this, relative_offset));
   FE_ASSERT_SUCCESS(UpdateHostInputInfo(*this, relative_offset));
-  GELOGD("After update, tiling data offset %zu , tiling data size %zu, host input data offset %zu",
+  GELOGD("After update, tiling data offset %zu, tiling data size %zu, host input data offset %zu.",
          args_desc_.GetOffset(ArgsType::kTilingData), tiling_data_size, args_desc_.GetOffset(ArgsType::kHostInputData));
   return ge::GRAPH_SUCCESS;
 }
@@ -354,7 +354,7 @@ ge::graphStatus RtKernelLaunchArgsEx::AlignHostInputSize() {
                                   align_copy_flow_size));
   FE_ASSERT_TRUE(align_copy_flow_size >= copy_flow_size);
   FE_ASSERT_TRUE(!ge::AddOverflow(host_input_data_size_, align_copy_flow_size - copy_flow_size, host_input_data_size_));
-  GELOGD("After align host input data size %zu, host input data size is %zu, ", align_copy_flow_size,
+  GELOGD("After align host input data size is %zu, host input data size is %zu.", align_copy_flow_size,
          host_input_data_size_);
   return ge::GRAPH_SUCCESS;
 }
@@ -507,7 +507,7 @@ ge::graphStatus CalcDynamicArg(const ge::NodePtr &node, std::vector<std::vector<
   int64_t offset = (args_infos[0].start_index == 0xFFFF) ? 1 : 0;
   size_t args_size = args_infos.size();
   size_t in_num = args_size - node->GetAllOutDataAnchorsSize() - offset;
-  GELOGD("In args size[%zu] with all size[%zu]. ", in_num, args_size);
+  GELOGD("in args size[%zu] with all size[%zu].", in_num, args_size);
   for (const auto &dyn_v : dyn_in_vv) {
     size_t dyn_num = dyn_v.size();
     GELOGD("Node[%s]'s %s dynamic group size is %zu.", node->GetNamePtr(), is_input ? "Input" : "Output", dyn_num);

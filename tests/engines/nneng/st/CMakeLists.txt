@@ -120,6 +120,7 @@ set(FE_NORMAL_ST_SRC_CC_LIST
         ${CMAKE_CURRENT_LIST_DIR}/testcase/ops_kernel_builder/ops_kernel_builder_st.cc
         ${CMAKE_CURRENT_LIST_DIR}/testcase/param_calculate/tensorsize_calculator_st.cc
         ${CMAKE_CURRENT_LIST_DIR}/testcase/task_builder/task_builder_stest.cc
+        ${CMAKE_CURRENT_LIST_DIR}/testcase/task_builder/superkernel_task_builder_st.cc
         ${CMAKE_CURRENT_LIST_DIR}/testcase/task_builder/aicore_calc_op_running_param_stest.cc
         ${CMAKE_CURRENT_LIST_DIR}/testcase/task_builder/args_format_stest.cc
         ${CMAKE_CURRENT_LIST_DIR}/testcase/ub_fusion/ub_pass_slice_info/aipp_conv_slice_info_st.cc

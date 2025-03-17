@@ -64,6 +64,8 @@ class TbeOpStoreAdapter : public OpStoreAdapter {
 
   Status InitializeInnerHelp();
 
+  Status SuperKernelCompile(const ScopeNodeIdMap &fusion_nodes_map, CompileResultMap &compile_ret_map) override;
+
   /*
    *  @ingroup fe
    *  @brief   finalize resources initialized in Initialize function,
@@ -133,6 +135,8 @@ class TbeOpStoreAdapter : public OpStoreAdapter {
   function<te::OpBuildResCode(uint64_t, uint64_t, ge::Node &)> FuzzBuildTbeOp{nullptr};
   function<te::OpBuildResCode(const std::vector<ge::Node *> &, ge::OpDescPtr,
                               uint64_t, uint64_t)> TaskFusionFunc{nullptr};
+  function<te::OpBuildResCode(const std::vector<ge::Node *> &, ge::OpDescPtr,
+                              uint64_t, uint64_t)> BuildSuperKernel{nullptr};
   function<te::LX_QUERY_STATUS(const te::TbeOpInfo &, std::string &)> GetOpInfo{nullptr};
   function<bool(const std::map<std::string, std::string> &, bool *)> TbeInitialize{nullptr};
   function<bool()> TbeFinalize{nullptr};
@@ -215,6 +219,8 @@ class TbeOpStoreAdapter : public OpStoreAdapter {
   Status SetTaskFusionTask(const uint64_t thread_id, const int64_t scope_id, const std::vector<ge::Node *> &nodes,
                            CompileTaskPara &task_para) const;
 
+  Status SetSuperKernelTask(const uint64_t thread_id, const int64_t scope_id,
+                            const std::vector<ge::Node *> &nodes, CompileTaskPara &task_para) const;
   void SgtGetCompileStrategy(std::vector<ge::Node *> &node_vec, std::string &op_compile_strategy,
                              const CompileStrategy &compile_strategy) const;
 

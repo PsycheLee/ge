@@ -510,4 +510,56 @@ ge::OpKernelBinPtr TbeJsonFileParseImpl::GetOpKernelBinPtr() const {
 const std::string& TbeJsonFileParseImpl::GetTvmDirPath() const {
   return tvm_dir_path_;
 }
+
+Status TbeJsonFileParseImpl::ParseRunInfo(OpTilingInfo &run_info, bool &has_run_info) const {
+  auto j_runinfo = json_handle_.find(kRunInfo);
+  if (j_runinfo == json_handle_.end()) {
+    has_run_info = false;
+    return SUCCESS;
+  }
+  has_run_info = true;
+  // mc2 static compile json has attr tilingData
+  try {
+    if (ParseJsonAttr(j_runinfo.value(), true, "block_dim", run_info.block_dim, run_info.block_dim) != SUCCESS) {
+      FE_LOGE("parse block_dim failed.");
+      return FAILED;
+    }
+    std::vector<int64_t> tvm_workspace_types;
+    if (ParseTvmWorkSpace(run_info.tvm_workspace_sizes, tvm_workspace_types) == FAILED) {
+      REPORT_FE_ERROR("parse workspaces failed.");
+      return FAILED;
+    }
+    if (ParseJsonAttr(j_runinfo.value(), true, "clear_atomic", run_info.clear_atomic, run_info.clear_atomic) != SUCCESS) {
+      return FAILED;
+    }
+    if (ParseJsonAttr(j_runinfo.value(), true, "local_memory_size", run_info.local_memory_size, run_info.local_memory_size) != SUCCESS) {
+      FE_LOGE("parse local_memory_size failed.");
+      return FAILED;
+    }
+    if (ParseJsonAttr(j_runinfo.value(), true, "schedule_mode", run_info.schedule_mode, run_info.schedule_mode) != SUCCESS) {
+      FE_LOGE("parse schedule_mode failed.");
+      return FAILED;
+    }
+    if (ParseJsonAttr(j_runinfo.value(), true, "tiling_cond", run_info.tiling_cond, run_info.tiling_cond) != SUCCESS) {
+      FE_LOGE("parse tiling_cond failed.");
+      return FAILED;
+    }
+    if (ParseJsonAttr(j_runinfo.value(), true, "tiling_key", run_info.tiling_key, run_info.tiling_key) != SUCCESS) {
+      FE_LOGE("parse tiling_key failed.");
+      return FAILED;
+    }
+    if (ParseJsonAttr(j_runinfo.value(), true, "tiling_data", run_info.tiling_data_str, run_info.tiling_data_str) != SUCCESS) {
+      FE_LOGE("parse tiling_data failed.");
+      return FAILED;
+    }
+    if (run_info.tiling_data_str.empty()) {
+      FE_LOGE("empty tiling_data_str.");
+      return FAILED;
+    }
+  } catch (const JsonExpcetion &e) {
+    FE_LOGE("get the workspace failed, exception:%s.", e.what());
+    return FAILED;
+  }
+  return SUCCESS;
+}
 }  // namespace fe

@@ -71,7 +71,7 @@ void InsertCMOCtxList(const ge::NodePtr &node, std::vector<bg::ValueHolderPtr> &
     for (size_t j = 0; j < ctx_id_vv.size(); ++j) {
       for (size_t k = 0; (k < col_size) && (k < ctx_id_vv[j].size()); ++k) {
         ctx_id_vec[window_size * k + j] = static_cast<uint32_t>(ctx_id_vv[j][k]);
-        GELOGD("Set pos:%zu, context id:%ld.", window_size * k + j, ctx_id_vv[j][k]);
+        GELOGD("Set pos:%zu, context id: %ld.", window_size * k + j, ctx_id_vv[j][k]);
       }
     }
     auto ctx_holder = bg::CreateContVecHolder(ctx_id_vec);
@@ -133,7 +133,7 @@ bg::ValueHolderPtr GetDependInputIndex(const ge::NodePtr &node, const FFTSLowerI
       ret = ddi.IsTilingInputDataDependent(static_cast<int32_t>(i), is_tiling_dependent);
       FE_ASSERT_TRUE(ret == ge::SUCCESS);
     }
-    GELOGD("Node:%s input:%zu data/tiling depend flag:%d/%d.", node->GetName().c_str(), i, is_data_dependent,
+    GELOGD("Node:%s input:%zu data/tiling depend flag:%d/%d", node->GetName().c_str(), i, is_data_dependent,
            is_tiling_dependent);
     is_data_dependent |= is_tiling_dependent;
     depend_index.emplace_back(is_data_dependent);
@@ -211,7 +211,7 @@ std::vector<bg::ValueHolderPtr> FFTSTiling(const ge::NodePtr &node, const FFTSLo
       });
   tiling_ret.insert(tiling_ret.cend(), tail_tiling_ret.cbegin(), tail_tiling_ret.cend());
   tiling_ret.emplace_back(cond);
-  GELOGD("Node[%s] FFTS plus tiling success.", node->GetName().c_str());
+  GELOGD("Node[%s] FFTS plus tiling success", node->GetName().c_str());
   return tiling_ret;
 }
 
@@ -321,7 +321,7 @@ ge::graphStatus CalcAICoreArgsMem(const ge::NodePtr &node, const LoweringGlobalD
       node_desc.need_atomic = true;
       node_desc.max_atom_tiling_data = aligned_max_size;
       node_desc.max_atom_tail_tiling_data = aligned_max_size;
-      GELOGD("Node[%s] need atomic clean with max tiling size:%zu.", node->GetName().c_str(), aligned_max_size);
+      GELOGD("Node[%s] need atomic clean with max tiling size:%zu", node->GetName().c_str(), aligned_max_size);
     }
   } else {
     uint32_t thread_dim = 0;
@@ -342,7 +342,7 @@ ge::graphStatus CalcAICoreArgsMem(const ge::NodePtr &node, const LoweringGlobalD
   node_desc.output_num = node->GetAllOutDataAnchorsSize();
   auto rt_arg = RtFFTSKernelLaunchArgs::Create(node, node_desc, total_size);
   FE_ASSERT_NOTNULL(rt_arg);
-  GELOGD("Calculate %s AICore[%s]'s args size:%zu.", is_unknown ? "unknown" : "known", node->GetName().c_str(),
+  GELOGD("Calculate %s AICore[%s]'s args size: %zu.", is_unknown ? "unknown" : "known", node->GetName().c_str(),
          total_size);
   pre_data_size = total_size;
   pre_data_ptr = std::move(rt_arg);
@@ -364,7 +364,7 @@ bool LoweringAICoreIfPostProc(const ge::NodePtr &node, std::vector<bg::DevMemVal
   }
   std::vector<bg::ValueHolderPtr> alloc_holder_vec;
   for (size_t i = 0; i < out_size; ++i) {
-    GELOGD("Node[%s]'s output[%zu] memory type is level[%u].", node->GetNamePtr(), i, (*mem_pool_types)[i] + 1);
+    GELOGD("Node[%s]'s output[%zu] memory type is level[%u]", node->GetNamePtr(), i, (*mem_pool_types)[i] + 1);
     if ((*mem_pool_types)[i] == 0U) {
       alloc_holder_vec.emplace_back(output_addrs[i]);
     }
@@ -393,7 +393,7 @@ ge::graphStatus UpdateRefOutputMemory(const FFTSLowerInput &lower_input,
     auto mem_pool_type = lower_input.mem_pool_types[ref_input_index];
     output_memory_addrs[mem_pool_type].emplace_back(lower_input.input_addrs[ref_input_index]);
     mem_pool_types.emplace_back(mem_pool_type);
-    GELOGD("Output index [%u] ref input index [%zu] don't need alloc memory.", out_index, ref_input_index);
+    GELOGD("Output index [%u] ref input index [%zu] don't need alloc memory", out_index, ref_input_index);
     return ge::GRAPH_SUCCESS;
   }
   return ge::GRAPH_FAILED;
@@ -446,11 +446,11 @@ std::vector<bg::DevMemValueHolderPtr> AllocOutputMemorys(
   std::set<int32_t> temp_outputs_index;
   ProcGELocalOutMem(node, output_data_anchors_size, temp_outputs_index, &sub_graph_outputs_index);
   if (sub_graph_outputs_index == nullptr || sub_graph_outputs_index->empty()) {
-    GELOGD("Node [%s] all output allocate ffts memory.", node->GetName().c_str());
+    GELOGD("Node [%s] all output allocate ffts memory", node->GetName().c_str());
     for (uint32_t out_index = 0; out_index < output_data_anchors_size; out_index++) {
       if (UpdateRefOutputMemory(lower_input, ref_map, out_index,
                                 output_memory_addrs, mem_pool_types) == ge::GRAPH_SUCCESS) {
-        GELOGD("Node [%s] Output [%u] don't need alloc memory.", node->GetName().c_str(), out_index);
+        GELOGD("Node [%s] Output [%u] don't need alloc memory", node->GetName().c_str(), out_index);
 
         auto mem_pool_type = *(mem_pool_types.rbegin());
         output_addrs.emplace_back(*(output_memory_addrs[mem_pool_type].rbegin()));
@@ -475,7 +475,7 @@ std::vector<bg::DevMemValueHolderPtr> AllocOutputMemorys(
   for (uint32_t out_index = 0; out_index < output_data_anchors_size; out_index++) {
     if (UpdateRefOutputMemory(lower_input, ref_map, out_index,
                               output_memory_addrs, mem_pool_types) == ge::GRAPH_SUCCESS) {
-      GELOGD("Node [%s] Output index [%u] don't need alloc memory.", node->GetName().c_str(), out_index);
+      GELOGD("Node [%s] Output index [%u] don't need alloc memory", node->GetName().c_str(), out_index);
 
       auto mem_pool_type = *(mem_pool_types.rbegin());
       output_addrs.emplace_back(*(output_memory_addrs[mem_pool_type].rbegin()));
@@ -484,7 +484,7 @@ std::vector<bg::DevMemValueHolderPtr> AllocOutputMemorys(
     bg::DevMemValueHolderPtr output_addr;
     uint32_t mem_pool_type;
     if (sub_graph_outputs_index->find(out_index) == sub_graph_outputs_index->end()) {
-      GELOGD("Node [%s] Output index [%u] alloc ffts memory.", node->GetName().c_str(), out_index);
+      GELOGD("Node [%s] Output index [%u] alloc ffts memory", node->GetName().c_str(), out_index);
       auto addrs = bg::AllocateFftsMems(lower_input.ffts_mem_allocator, node->GetOpDesc()->GetStreamId(),
                                         {output_sizes[out_index]});
       if (addrs.empty() || addrs[0] == nullptr) {
@@ -519,9 +519,9 @@ bg::ValueHolderPtr CalcFftsMemoryReuse(const ge::NodePtr &node,
                                        const std::vector<bg::DevMemValueHolderPtr> &output_ffts_memory_addrs,
                                        const bg::ValueHolderPtr &workspace_addrs) {
   auto *ffts_mem_alloc_vec_ptr = node->GetOpDesc()->GetExtAttr<HistoryMemInfoPtr>(kFftsMemAllocVecHolder);
-  GELOGD("Node [%s] start calc ffts mem reuse.", node->GetName().c_str());
+  GELOGD("Node [%s] start calc ffts mem reuse", node->GetName().c_str());
   if (ffts_mem_alloc_vec_ptr == nullptr || *ffts_mem_alloc_vec_ptr == nullptr) {
-    GELOGI("Node [%s] don't need calc reuse ffts memory.", node->GetName().c_str());
+    GELOGI("Node [%s] don't need calc reuse ffts memory", node->GetName().c_str());
     std::vector<int64_t> ctx_id_reuse_output;
     return bg::ValueHolder::CreateConst(&ctx_id_reuse_output, sizeof(ctx_id_reuse_output));
   }
@@ -544,7 +544,7 @@ bg::ValueHolderPtr CalcFftsMemoryReuse(const ge::NodePtr &node,
     inputs.insert(inputs.cend(), history_node_mem_info.cbegin(), history_node_mem_info.cend());
     old_output_size += history_node_mem_info.size(); // because addr and ctx one by one, so this size is double output
   }
-  GELOGD("Node [%s] calc ffts mem reuse inputs on [%zu] insert size [%zu].",
+  GELOGD("Node [%s] calc ffts mem reuse inputs on [%zu] insert size [%zu]",
          node->GetName().c_str(), pos, old_output_size);
   inputs[pos] = bg::ValueHolder::CreateConst(&old_output_size, sizeof(old_output_size));
 
@@ -559,13 +559,13 @@ ge::graphStatus AddOutputAddrWithCmoInvalidCtx(const std::vector<uint32_t> &mem_
   for (size_t out_index = 0; out_index < mem_pool_types.size(); out_index++) {
     // Alloc first memory pool
     if (mem_pool_types[out_index] == 0) {
-      GELOGD("Output index [%zu] no ffts memroy pool.", out_index);
+      GELOGD("Output index [%zu] no ffts memroy pool", out_index);
       continue;
     }
     auto iter = find(ctx_id_vec.begin(), ctx_id_vec.end(), out_index);
     // This output has no invalid cmo
     if (iter == ctx_id_vec.end()) {
-      GELOGD("Output index [%zu] no cmo invalid.", out_index);
+      GELOGD("Output index [%zu] no cmo invalid", out_index);
       continue;
     }
 
@@ -594,14 +594,14 @@ void AddAllocFftsMemory(const ge::NodePtr &node, const std::vector<bg::DevMemVal
   std::vector<uint32_t> ctx_id_vec;
   (void)ge::AttrUtils::GetListInt(node->GetOpDesc(), CMO_IDX_KEY[1], ctx_id_vec);
   if (ctx_id_vec.empty()) {
-    GELOGD("Node [%s] outputs has no invalid cmo.", node->GetName().c_str());
+    GELOGD("Node [%s] outputs has no invalid cmo", node->GetName().c_str());
     return;
   }
 
   std::vector<std::vector<int64_t>> ctx_id_vv;
   (void)ge::AttrUtils::GetListListInt(node->GetOpDesc(), CMO_CTX_KEY[1], ctx_id_vv);
   if (ctx_id_vv.empty()) {
-    GELOGD("Node [%s] has no invalid cmo id.", node->GetName().c_str());
+    GELOGD("Node [%s] has no invalid cmo id", node->GetName().c_str());
     return;
   }
 
@@ -641,7 +641,7 @@ void AddAllocFftsMemory(const ge::NodePtr &node, const std::vector<bg::DevMemVal
 bg::ValueHolderPtr SinkBinForAicore(const ge::NodePtr &node, std::vector<bg::ValueHolderPtr> &tiling_ret) {
   auto core_type = ge::AttrUtils::GetStr(node->GetOpDesc(), ge::ATTR_NAME_CUBE_VECTOR_CORE_TYPE);
   FE_ASSERT_NOTNULL(core_type);
-  GELOGD("Node[%s] core type[%s] to sink.", node->GetName().c_str(), core_type->c_str());
+  GELOGD("Node[%s] core type[%s] to sink", node->GetName().c_str(), core_type->c_str());
   if (*core_type == kCoreTypeAIC || *core_type == kCoreTypeAIV) {
     return SinkBinForFFTSAicore(node, tiling_ret);
   } else if (*core_type == kCoreTypeMixAIC || *core_type == kCoreTypeMixAIV) {
@@ -747,7 +747,7 @@ ge::graphStatus CollectNodeConstVal(const ge::NodePtr &node, std::vector<bg::Val
 std::vector<bg::DevMemValueHolderPtr> LoweringFFTSDyNodeProc(const ge::NodePtr &node, const FFTSLowerInput &lower_input,
     std::vector<bg::ValueHolderPtr>& output_shapes, bg::ValueHolderPtr &order_holder,
     std::vector<bg::ValueHolderPtr> &const_val) {
-  GELOGD("Lowering ffts plus dynamic node[%s].", node->GetName().c_str());
+  GELOGD("Lowering ffts plus dynamic node[%s]", node->GetName().c_str());
   // . node thread
   std::vector<bg::ValueHolderPtr> thread_ret;
   (void)lower_input.ffts_thread_fun(node, lower_input.input_shapes, output_shapes, lower_input.thread_dim, thread_ret);
@@ -865,8 +865,8 @@ LowerResult LoweringFFTSAiCoreNode(const ge::NodePtr &node, const FFTSLowerInput
   if (is_unknown || bg::IsUnkownShape(node->GetOpDesc())) {
     auto ret = CheckFFTSLowerInput(lower_input);
     if (!ret.IsSuccess()) {
-      REPORT_FE_ERROR("Dynamic node[%s]'s lower input is invalid.", node->GetName().c_str());
-      GELOGE(ge::FAILED, "[LoweringFFTSAiCoreNode]Input is invalid.");
+      REPORT_FE_ERROR("Dynamic node[%s]'s lower input is invalid", node->GetName().c_str());
+      GELOGE(ge::FAILED, "[LoweringFFTSAiCoreNode]Input is invalid");
       return {ret, {}, {}, {}};
     }
     return LoweringFFTSAiCoreDyNode(node, lower_input);

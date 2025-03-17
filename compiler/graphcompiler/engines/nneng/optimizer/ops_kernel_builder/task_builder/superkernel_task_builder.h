@@ -18,8 +18,11 @@ class SuperkernelTaskBuilder {
  public:
   static Status GenerateKernelTask(const ge::Node &node, const ge::RunContext &context,
                                    std::vector<domi::TaskDef> &task_defs);
-
+  static Status GenerateSuperKernelTask(const ge::Node &node,
+                                        ge::RunContext &context, std::vector<domi::TaskDef> &tasks);
  private:
+  static Status DoSubKernelCompile(ge::ComputeGraphPtr &sub_graph);
+  static Status DoSuperKernelCompile(const ge::Node &parent_node, const ScopeNodeIdMap &fusion_nodes_map);
   static Status GetTaskFusionNodes(const ge::Node &node, const int64_t scope_id,
                                    std::vector<std::vector<ge::NodePtr>> &fusion_nodes);
   static Status GenerateTaskForFusionNodes(const std::vector<std::vector<ge::NodePtr>> &fusion_nodes,
@@ -29,6 +32,8 @@ class SuperkernelTaskBuilder {
                              const std::map<int64_t, std::vector<domi::TaskDef>> &scope_task_defs_map,
                              std::vector<domi::TaskDef> &task_defs);
   static Status FillupFusionTask(const ge::OpDescPtr &op_desc, domi::TaskDef &task_def);
+  static Status GenerateSubKernelExtTask(const ge::Node &node, ge::RunContext &context,
+      std::vector<domi::TaskDef> &task_defs);
 };
 }  // namespace fe
 #endif  // AIR_COMPILER_GRAPHCOMPILER_ENGINES_NNENG_OPTIMIZER_OPS_KERNEL_BUILDER_TASK_BUILDER_SUPERKERNEL_TASK_BUILDER_H_
