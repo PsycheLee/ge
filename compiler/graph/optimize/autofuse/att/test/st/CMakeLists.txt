@@ -90,10 +90,10 @@ target_link_libraries(att_st PRIVATE
         symengine
         Boost::boost
         att
-        ascend_ir
-        symbolic_expr
+        aihac_ir
+        aihac_symbolizer
         ascir_ops_headers
-        ascir_register
+        aihac_ir_register
         register
         graph_base
         graph

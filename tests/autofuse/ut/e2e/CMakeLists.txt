@@ -18,8 +18,8 @@ target_link_libraries(e2e PUBLIC
     ascir
     optimize
     codegen
-    ascend_ir
-    ascir_register
+    aihac_ir
+    aihac_ir_register
     ascgen_common
     graph
     )

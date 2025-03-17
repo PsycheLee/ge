@@ -10,6 +10,6 @@ target_link_libraries(ascir PUBLIC
         c_sec
         slog
         mmpa
-        ascend_ir
+        aihac_ir
         ascend_protobuf
 )

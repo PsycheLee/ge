@@ -18,7 +18,7 @@ target_compile_definitions(pyautofuse PRIVATE
 if (ENABLE_OPEN_SRC)
     target_link_libraries(pyautofuse PUBLIC
         aihac_codegen
-        ascend_ir
+        aihac_ir
         ascend_protobuf
         graph
         graph_base
@@ -26,7 +26,7 @@ if (ENABLE_OPEN_SRC)
 else ()
     target_link_libraries(pyautofuse PRIVATE
         aihac_codegen
-        ascend_ir
+        aihac_ir
         ascend_protobuf
         graph
         graph_base

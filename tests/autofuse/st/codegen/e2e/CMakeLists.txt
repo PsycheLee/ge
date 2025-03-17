@@ -27,8 +27,8 @@ target_link_libraries(e2e_com PUBLIC
     ascir
     optimize
     codegen
-    ascend_ir
-    ascir_register
+    aihac_ir
+    aihac_ir_register
     graph
     )
 target_include_directories(e2e_com PUBLIC

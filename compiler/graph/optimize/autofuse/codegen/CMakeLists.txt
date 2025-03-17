@@ -22,7 +22,7 @@ if (ENABLE_OPEN_SRC)
         graph
         ascir
         ascgen_common
-        symbolic_expr
+        aihac_symbolizer
         att
         json
         ascendc_api_extend

@@ -34,7 +34,7 @@ target_link_libraries(autofuse_ut
         easy_graph_b
         ge_graph_dsl_b
         aihacb_autofusion
-        ascend_ir
+        aihac_ir
         graph_base
         graph
         metadef_headers

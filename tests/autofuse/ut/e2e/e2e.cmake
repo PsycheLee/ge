@@ -20,7 +20,7 @@ function(do_add_e2e_test)
     target_link_libraries(${TEST_NAME}_tiling_gen codegen)
 
     add_executable(${TEST_NAME}_codegen ${ARG_CODEGEN})
-    target_link_libraries(${TEST_NAME}_codegen ${TEST_NAME}_tiling_gen codegen e2e symbolic_expr) #symbolic_expr
+    target_link_libraries(${TEST_NAME}_codegen ${TEST_NAME}_tiling_gen codegen e2e aihac_symbolizer) #aihac_symbolizer
 
     add_custom_command(OUTPUT ${KERNEL_SRC}
                        WORKING_DIRECTORY ${ARG_WORKDIR}

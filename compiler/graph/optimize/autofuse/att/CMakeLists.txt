@@ -170,8 +170,8 @@ target_link_libraries(att PRIVATE
         symengine
         Boost::boost
         json
-        ascend_ir
-        symbolic_expr
+        aihac_ir
+        aihac_symbolizer
         graph_base
         graph
         error_manager

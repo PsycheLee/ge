@@ -107,7 +107,7 @@ target_link_options(ascir_custom_ops PRIVATE
         -Wl,-Bsymbolic
         -Wl,--exclude-libs,All
         )
-target_link_libraries(ascir_custom_ops PRIVATE ascir_register)
+target_link_libraries(ascir_custom_ops PRIVATE aihac_ir_register)
 target_include_directories(ascir_custom_ops PRIVATE
         ${METADEF_DIR}
         ${METADEF_DIR}/graph
@@ -161,14 +161,14 @@ target_include_directories(code_gen PRIVATE
 target_compile_options(code_gen PRIVATE ${COMMON_COMPILE_OPTIONS})
 target_link_options(code_gen PRIVATE ${COMMON_LINK_OPTIONS})
 target_link_libraries(code_gen PRIVATE
-        ascir_register # depend on metadef
+        aihac_ir_register # depend on metadef
         c_sec
         slog
         graph_base
         graph
         symengine # depend on metadef
-        symbolic_expr
-        ascend_ir
+        aihac_ir
+        aihac_symbolizer
         error_manager
         ascir_custom_ops_headers
         att # depend on att source

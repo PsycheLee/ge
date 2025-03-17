@@ -3,10 +3,10 @@ add_executable(optimize_st optimize_st.cpp)
 
 target_link_libraries(optimize_st PRIVATE
         error_manager
-        symbolic_expr
+        aihac_symbolizer
         optimize
-        ascend_ir
-        ascir_register
+        aihac_ir
+        aihac_ir_register
         ascgen_common
         graph
         GTest::Main

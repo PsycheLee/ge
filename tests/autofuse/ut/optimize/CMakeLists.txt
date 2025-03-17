@@ -35,8 +35,8 @@ target_compile_options(optimize_ut PRIVATE ${ASCGEN_DT_COMPILE_OPTION}
 target_link_libraries(optimize_ut ${ASCGEN_COMMON_LINK_OPTION}
         optimize
         ascir
-        ascend_ir
-        ascir_register
+        aihac_ir
+        aihac_ir_register
         ascgen_common
         asc_slog_stub
         error_manager

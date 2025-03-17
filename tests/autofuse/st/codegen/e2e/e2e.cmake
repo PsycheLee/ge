@@ -31,7 +31,7 @@ function(do_add_codegen_e2e_st_test)
                           codegen
                           e2e_com
                           ascgen_common
-                          symbolic_expr
+                          aihac_symbolizer
                           error_manager
                           json
                           GTest::gtest

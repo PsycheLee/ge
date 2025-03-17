@@ -5,12 +5,12 @@ add_library(test_codegen OBJECT
 )
 target_link_libraries(test_codegen
     codegen
-    ascend_ir
+    aihac_ir
     graph_base
     graph
     ascir
     ascgen_common
-    symbolic_expr
+    aihac_symbolizer
     json
     ascendc_api_extend
     GTest::gtest)
