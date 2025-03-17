@@ -343,7 +343,7 @@ bool BackendUtils::IsOutputNode(const NodePtr &node) {
 }
 
 bool BackendUtils::IsInputNode(const NodePtr &node) {
-  if (node->GetType() == kDataType || node->GetType() == kScalarType) {
+  if (node->GetType() == kDataType) {
     return true;
   }
   return false;
