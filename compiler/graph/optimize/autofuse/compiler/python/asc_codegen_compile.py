@@ -37,12 +37,13 @@ def generate_cmake_lists(asc_graph_name, kernel_name, host_build_dir):
     source += ")\n\n"
 
     source += f"target_compile_options({kernel_name} PRIVATE\n"
-    source += "    -O2 -fno-common -Werror -Wextra -Wfloat-equal -fvisibility=default\n"
+    source += "    -O2 -fno-common -Werror -Wextra -Wfloat-equal -fvisibility=default -DLOG_CPP\n"
     source += ")\n\n"
     source += f"message(STATUS \"Using environment variable ASCEND_INSTALL_PATH: {ASCEND_PATH}\")\n"
     source += f"target_link_libraries({kernel_name} PRIVATE  c_sec ascendalog)\n"
     source += f"target_include_directories({kernel_name} PRIVATE\n"
     source += f"    {ASCEND_PATH}/include\n"
+    source += f"    {ASCEND_PATH}/include/experiment\n"
     source += "    )\n"
 
     with open(host_build_dir + "/CMakeLists.txt", "w") as cmake_file:
