@@ -187,7 +187,7 @@ static LowerResult LoweringDsaCoreNodeCommon(const ge::NodePtr &node, const Lowe
 }
 
 LowerResult LoweringDsaCoreNode(const ge::NodePtr &node, const LowerInput &lower_input) {
-  GELOGD("LoweringDsaCoreNode Enter, node:%s, %s", node->GetName().c_str(), node->GetType().c_str());
+  GELOGD("LoweringDsaCoreNode Enter, node: %s, %s.", node->GetName().c_str(), node->GetType().c_str());
   auto ret = CheckLowerInput(lower_input);
   if (!ret.IsSuccess()) {
     return {ret, {}, {}, {}};

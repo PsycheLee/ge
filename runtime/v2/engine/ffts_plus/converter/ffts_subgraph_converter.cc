@@ -136,7 +136,7 @@ ge::Status FFTSSubGraphTransfer(const ge::NodePtr &node, const ge::ComputeGraphP
   const domi::FftsPlusTaskDef &ffts_plus_task_def = task_def.ffts_plus_task();
   auto trans_task_info = ffts_proto_transfer.Transfer(node->GetOpDesc(), ffts_plus_task_def, total_size);
   if (trans_task_info == nullptr) {
-    GELOGD("[%s] Proto transfer failed.", node->GetName().c_str());
+    GELOGD("[%s] Proto transfer did not succeed.", node->GetName().c_str());
     return ge::FAILED;
   }
   pre_data_ptr = std::move(trans_task_info);
