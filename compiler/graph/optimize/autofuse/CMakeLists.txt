@@ -44,9 +44,9 @@ target_link_libraries(aihac_autofusion PRIVATE
         ascend_protobuf
         c_sec
         json
-        ascend_ir
-        symbolic_expr
-        ascir_register
+        aihac_ir
+        aihac_symbolizer
+        aihac_ir_register
         aihac_codegen
         $<$<NOT:$<STREQUAL:${TARGET_SYSTEM_NAME},Android>>:-lrt>
         -ldl
