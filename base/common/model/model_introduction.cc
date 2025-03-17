@@ -108,6 +108,7 @@ Status ModelIntroduction::ConstructInputInfo() {
     GE_CHK_STATUS_RET(CreateInputDimsInfo(op_desc, model_tensor_desc), "[Get][createInputDimsInfo] failed in op:%s",
                       op_desc->GetName().c_str());
     int64_t input_size = 0;
+    GE_ASSERT_NOTNULL(op_desc->GetInputDescPtr(0U), "Get input desc ptr failed");
     if (!is_dynamic_) {
       GE_CHK_STATUS_RET(TensorUtils::GetSize(*op_desc->GetInputDescPtr(0U), input_size),
                         "[Get][InputSize] failed in op:%s.", op_desc->GetName().c_str());

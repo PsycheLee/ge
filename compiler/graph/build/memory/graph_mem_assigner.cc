@@ -823,6 +823,7 @@ ge::Status UpdateOffsetsByOffsetListAttr(const NodePtr &node, const int64_t inpu
   auto op_desc = node->GetOpDesc();
   const auto session_id = node->GetOwnerComputeGraphBarePtr()->GetSessionID();
   auto origin_output_list = op_desc->GetOutputOffset();
+  GE_ASSERT_NOTNULL(ge::VarManager::Instance(session_id), "Get var manager failed, session_id=%llu", session_id);
   const auto input_offset_is_var = ge::VarManager::Instance(session_id)->IsVarAddr(input_offset - origin_inner_offset);
   for (const auto &out_data_anchor : node->GetAllOutDataAnchors()) {
     GE_CHECK_NOTNULL(out_data_anchor);
@@ -1856,6 +1857,7 @@ Status GraphMemoryAssigner::AssignReferenceMemory() const {
           && !var_name.empty()) {
         const auto session_id = compute_graph_->GetSessionID();
         GeTensorDesc var_tensor_desc;
+        GE_ASSERT_NOTNULL(VarManager::Instance(session_id), "Get var manager failed, session_id=%llu", session_id);
         if (VarManager::Instance(session_id)->GetCurVarDesc(var_name, var_tensor_desc) != SUCCESS) {
           continue;
         }
