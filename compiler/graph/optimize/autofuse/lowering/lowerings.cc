@@ -838,9 +838,9 @@ REGISTER_LOWERING(BiasAdd) {
 
   int32_t offset = -1;
   if (data_format == "NHWC") {
-    offset = dims.size() - 3;
-  } else if (data_format == "NCHW") {
     offset = dims.size() - 1;
+  } else if (data_format == "NCHW") {
+    offset = dims.size() - 3;
   } else {
     GELOGI("biasAdd data format can only be NHCW or NCHW.");
     return GRAPH_FAILED;
