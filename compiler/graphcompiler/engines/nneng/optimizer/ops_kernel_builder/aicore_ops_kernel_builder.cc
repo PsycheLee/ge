@@ -333,6 +333,11 @@ Status AICoreOpsKernelBuilder::GenerateTask(const ge::Node &node, ge::RunContext
     return SuperkernelTaskBuilder::GenerateKernelTask(node, context, tasks);
   }
 
+  // ascendc superkernel task
+  if (op_desc_ptr->GetType() == kSuperKernelType) {
+    return SuperkernelTaskBuilder::GenerateSuperKernelTask(node, context, tasks);
+  }
+
   // memset and normal task
   if (TaskBuilder::GenerateKernelTask(node, context, tasks) != SUCCESS) {
     REPORT_FE_ERROR("[GenTask][GenerateTask] Op[%s][%s] failed gen task.", node.GetNamePtr(), node.GetTypePtr());

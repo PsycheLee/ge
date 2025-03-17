@@ -41,7 +41,13 @@ class TaskBuilder {
                                 std::vector<domi::TaskDef> &task_defs);
   static void EndKernelFusion(const ge::OpDescPtr &op_desc_ptr, const int32_t &stream_id,
                               std::vector<domi::TaskDef> &task_defs);
-
+  /*
+   * @ingroup fe
+   * @brief   Run TaskBuilderAdapter
+   * @return  SUCCESS or FAILED
+   */
+  static Status FillTaskDefAfterGenTask(const ge::OpDescPtr &op_desc, domi::TaskDef &task_def,
+                                        std::string &args_format);
  private:
   // follow function for traditional kernel task
   static Status GenTaskForOneNode(const ge::Node &node, TaskBuilderContext &task_context,
@@ -53,14 +59,6 @@ class TaskBuilder {
    * @return  SUCCESS or FAILED
    */
   static TaskBuilderAdapterPtr CreateTaskAdapter(const ge::Node &node, TaskBuilderContext &task_context);
-  /*
-   * @ingroup fe
-   * @brief   Run TaskBuilderAdapter
-   * @return  SUCCESS or FAILED
-   */
-  static Status FillTaskDefAfterGenTask(const ge::OpDescPtr &op_desc, domi::TaskDef &task_def,
-                                        std::string &args_format);
-
   static void SetSlowContextSwitchAttr(const ge::OpDescPtr &op_desc);
   static void GenerateCMOTask(const ge::Node &node, const bool pre_cmo_task, TaskBuilderContext &task_context,
                               std::vector<domi::TaskDef> &task_defs);

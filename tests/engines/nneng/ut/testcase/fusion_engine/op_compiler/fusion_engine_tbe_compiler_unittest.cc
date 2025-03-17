@@ -301,6 +301,14 @@ te::OpBuildResCode TeFusionStub5(std::vector<Node*> teGraphNode, OpDescPtr op_de
     return te::OP_DYNSHAPE_NOT_SUPPORT;
 }
 
+te::OpBuildResCode BuildSuperKernelStub(std::vector<Node*> teGraphNode, OpDescPtr op_desc_ptr, uint64_t taskid, uint64_t tid)
+{
+  string json_file_path = "./kernel_meta/";
+  //OpDescPtr op_desc_ptr = output_node->GetOpDesc();
+  AttrUtils::SetStr(op_desc_ptr, "json_file_path", json_file_path);
+  return te::OP_BUILD_SUCC;
+}
+
 bool TbeFinalizeStub()
 {
     return true;
@@ -2758,6 +2766,44 @@ TEST_F(UTEST_FE_TBE_COMPILER, case_fusion_compile_check_success) {
   EXPECT_EQ(fe::SUCCESS, ret);
 }
 
+TEST_F(UTEST_FE_TBE_COMPILER, case_SetSuperKernelTask_success) {
+  TbeOpStoreAdapter compile_tbe_op(AI_CORE_NAME);
+  compile_tbe_op.support_parallel_compile = true;
+  compile_tbe_op.TeFusion = TeFusionStub;
+  compile_tbe_op.BuildSuperKernel = BuildSuperKernelStub;
+  compile_tbe_op.WaitAllFinished = WaitAllFinishedStub;
+  compile_tbe_op.GetOpInfo = get_tbe_opinfo_stub;
+
+  //1.create graph
+  ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test");
+  vector<int64_t> dim_weight = {1, 3, 3, 3};
+  GeShape shape_weight(dim_weight);
+  GeTensorDesc weight_desc(shape_weight);
+  vector<int64_t> dim_weight1 = {1, 3, 3, 3};
+  GeShape shape_weight1(dim_weight1);
+  GeTensorDesc weight_desc1(shape_weight1);
+  OpDescPtr weight_op_desc1 = std::make_shared<OpDesc>("w1", fe::CONSTANT);
+  OpDescPtr weight_op_desc2 = std::make_shared<OpDesc>("w2", fe::CONSTANT);
+  weight_op_desc1->AddOutputDesc(weight_desc);
+  weight_op_desc2->AddOutputDesc(weight_desc1);
+  NodePtr Node1 = graph->AddNode(weight_op_desc1);
+  NodePtr Node2 = graph->AddNode(weight_op_desc2);
+  std::vector<ge::Node*> vector_node_ptr;
+  vector_node_ptr.emplace_back(Node1.get());
+  vector_node_ptr.emplace_back(Node2.get());
+
+  ScopeNodeIdMap fusion_nodes;
+  fusion_nodes.insert(std::make_pair(0, vector_node_ptr));
+  std::vector<ge::NodePtr> buff_fus_compile_failed_nodes;
+  buff_fus_compile_failed_nodes.push_back(Node2);
+  CompileInfoParam compile_info(buff_fus_compile_failed_nodes);
+  compile_info.fusion_nodes_map = fusion_nodes;
+  compile_info.is_fusion_check = true;
+  CompileResultMap compile_ret_map;
+  Status ret = compile_tbe_op.SuperKernelCompile(fusion_nodes, compile_ret_map);
+  EXPECT_EQ(fe::SUCCESS, ret);
+}
+
 TEST_F(UTEST_FE_TBE_COMPILER, case_fusion_compile_check_fail) {
   TbeOpStoreAdapter compile_tbe_op(AI_CORE_NAME);
   compile_tbe_op.support_parallel_compile = true;
@@ -2895,6 +2941,6 @@ TEST_F(UTEST_FE_TBE_COMPILER, set_precompile_pattern_case3) {
 
 TEST_F(UTEST_FE_TBE_COMPILER, test_set_opdesc_custom_op_fail) {
   TbeOpStoreAdapter compile_tbe_op(AI_CORE_NAME);
-  ge::OpDescPtr op_desc;
+  ge::OpDescPtr op_desc = std::make_shared<ge::OpDesc>("gather_op", "GatherV2");
   compile_tbe_op.SetOpDescCustomOp(op_desc);
 }
