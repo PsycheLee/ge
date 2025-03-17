@@ -5,7 +5,8 @@
  * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
- * ===================================================================================================================*/
+ * ===================================================================================================================
+ */
 
 #include <gtest/gtest.h>
 #include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_infer_util.h"
@@ -21,6 +22,7 @@
 #include "exe_graph/runtime/symbolic_shape.h"
 #include "exe_graph/runtime/symbolic_tensor.h"
 #include "external/register/op_impl_registry.h"
+#include "attribute_group/attr_group_shape_env.h"
 
 namespace ge {
 namespace {
@@ -313,7 +315,10 @@ public:
   }
 
 static void TestForElementWise(const std::string &op_name, const std::string &op_type) {
-  auto input_shape0 = gert::SymbolShape({ge::Symbol("s0"), ge::Symbol("s1")});
+  ShapeEnvAttr shape_env;
+  auto s0 = shape_env.CreateSymbol(2, InputSource(0, 0));
+  auto s1 = shape_env.CreateSymbol(4, InputSource(0, 1));
+  auto input_shape0 = gert::SymbolShape({s0, s1});
   InferSymbolShapeContextTestBuilder builder(op_type, op_name);
   auto infer_context = builder.AppendInputSymbolTensor(input_shape0).OutputNum(1).Build();
   auto func = GetInferFunc(op_type);
@@ -343,10 +348,11 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForZerosLike) {
 }
 
 static void TestForBroadCast(const std::string &op_name, const std::string &op_type) {
-  auto s0 = ge::Symbol("s0");
-  auto s1 = ge::Symbol("s1");
-  auto s2 = ge::Symbol("s2");
-  auto s3 = ge::Symbol("s3");
+  ShapeEnvAttr shape_env;
+  auto s0 = shape_env.CreateSymbol(2, InputSource(0, 0));
+  auto s1 = shape_env.CreateSymbol(4, InputSource(0, 1));
+  auto s2 = shape_env.CreateSymbol(5, InputSource(0, 2));
+  auto s3 = shape_env.CreateSymbol(7, InputSource(0, 3));
   auto kOne = ge::Symbol(1);
   auto kTwo = ge::Symbol(2);
 
@@ -438,10 +444,12 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSqrt) {
 }
 
 static void TestForReduce(const std::string &op_name, const std::string &op_type) {
-  auto s0 = ge::Symbol("s0");
-  auto s1 = ge::Symbol("s1");
-  auto s2 = ge::Symbol("s2");
-  auto s3 = ge::Symbol("s3");
+  ShapeEnvAttr shape_env;
+  auto s0 = shape_env.CreateSymbol(2, InputSource(0, 0));
+  auto s1 = shape_env.CreateSymbol(3, InputSource(0, 1));
+  auto s2 = shape_env.CreateSymbol(4, InputSource(0, 2));
+  auto s3 = shape_env.CreateSymbol(5, InputSource(0, 3));
+
   auto kZero = ge::Symbol(0);
   auto kOne = ge::Symbol(1);
   auto kTwo = ge::Symbol(2);
@@ -552,9 +560,13 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSplit) {
   // 2. 不存在attr
   builder.Destroy();
 
+  ShapeEnvAttr shape_env;
+  auto s0 = shape_env.CreateSymbol(2, InputSource(0, 0));
+  auto s1 = shape_env.CreateSymbol(4, InputSource(0, 1));
+
   std::vector<ge::Expression> symbol_value = {Symbol(1)};
   infer_context = builder.AppendInputSymbolTensor(gert::SymbolShape(), true, &symbol_value)
-                         .AppendInputSymbolTensor(gert::SymbolShape({ge::Symbol("s0"), ge::Symbol("s1")}))
+                         .AppendInputSymbolTensor(gert::SymbolShape({s0, s1}))
                          .OutputNum(2)
                          .Build();
   ASSERT_EQ(func.first(infer_context), ge::PARAM_INVALID);
@@ -564,7 +576,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSplit) {
   op_desc->AppendIrAttrName("num_split");
   AttrUtils::SetInt(op_desc, "num_split", -1);
   infer_context = builder.AppendInputSymbolTensor(gert::SymbolShape(), true, &symbol_value)
-                         .AppendInputSymbolTensor(gert::SymbolShape({ge::Symbol("s0"), ge::Symbol("s1")}))
+                         .AppendInputSymbolTensor(gert::SymbolShape({s0, s1}))
                          .OutputNum(2)
                          .Build();
   ASSERT_EQ(func.first(infer_context), ge::PARAM_INVALID);
@@ -575,7 +587,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSplit) {
   AttrUtils::SetInt(op_desc, "num_split", 2);
   symbol_value = {Symbol(3)};
   infer_context = builder.AppendInputSymbolTensor(gert::SymbolShape(), true, &symbol_value)
-                         .AppendInputSymbolTensor(gert::SymbolShape({ge::Symbol("s0"), ge::Symbol("s1")}))
+                         .AppendInputSymbolTensor(gert::SymbolShape({s0, s1}))
                          .OutputNum(2)
                          .Build();
   ASSERT_EQ(func.first(infer_context), ge::PARAM_INVALID);
@@ -586,7 +598,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSplit) {
   AttrUtils::SetInt(op_desc, "num_split", 2);
   symbol_value = {Symbol(1)};
   infer_context = builder.AppendInputSymbolTensor(gert::SymbolShape(), true, &symbol_value)
-                         .AppendInputSymbolTensor(gert::SymbolShape({ge::Symbol("s0"), ge::Symbol("s1")}))
+                         .AppendInputSymbolTensor(gert::SymbolShape({s0, s1}))
                          .OutputNum(2)
                          .Build();
   ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
@@ -611,7 +623,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSplit) {
   AttrUtils::SetInt(op_desc, "num_split", 2);
   symbol_value = {Symbol(-2)};
   infer_context = builder.AppendInputSymbolTensor(gert::SymbolShape(), true, &symbol_value)
-                         .AppendInputSymbolTensor(gert::SymbolShape({ge::Symbol("s0"), ge::Symbol("s1")}))
+                         .AppendInputSymbolTensor(gert::SymbolShape({s0, s1}))
                          .OutputNum(2)
                          .Build();
   ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
@@ -642,10 +654,14 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSplitV) {
   auto op_desc = builder.GetOrCreateOpDescPtr();
   op_desc->AppendIrAttrName("num_split");
   AttrUtils::SetInt(op_desc, "num_split", -1);
+  ShapeEnvAttr shape_env;
+  auto s0 = shape_env.CreateSymbol(2, InputSource(0, 0));
+  auto s1 = shape_env.CreateSymbol(4, InputSource(0, 1));
+
   std::vector<ge::Expression> size_splits_symbol_value = {Symbol(1), Symbol(-1), Symbol(2)};
   std::vector<ge::Expression> split_dim_symbol_value = {Symbol(0)};
 
-  auto infer_context = builder.AppendInputSymbolTensor(gert::SymbolShape({ge::Symbol("s0"), ge::Symbol("s1")}))
+  auto infer_context = builder.AppendInputSymbolTensor(gert::SymbolShape({s0, s1}))
                               .AppendInputSymbolTensor(gert::SymbolShape(), true, &size_splits_symbol_value)
                               .AppendInputSymbolTensor(gert::SymbolShape(), true, &split_dim_symbol_value)
                               .OutputNum(3)
@@ -658,7 +674,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSplitV) {
   AttrUtils::SetInt(op_desc, "num_split", 3);
   size_splits_symbol_value = {Symbol(1), Symbol(-1), Symbol(2)};
   split_dim_symbol_value = {Symbol(3)};
-  infer_context = builder.AppendInputSymbolTensor(gert::SymbolShape({ge::Symbol("s0"), ge::Symbol("s1")}))
+  infer_context = builder.AppendInputSymbolTensor(gert::SymbolShape({s0, s1}))
                          .AppendInputSymbolTensor(gert::SymbolShape(), true, &size_splits_symbol_value)
                          .AppendInputSymbolTensor(gert::SymbolShape(), true, &split_dim_symbol_value)
                          .OutputNum(3)
@@ -671,7 +687,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSplitV) {
   AttrUtils::SetInt(op_desc, "num_split", 3);
   size_splits_symbol_value = {Symbol(1), Symbol(-1), Symbol(-1)};
   split_dim_symbol_value = {Symbol(1)};
-  infer_context = builder.AppendInputSymbolTensor(gert::SymbolShape({ge::Symbol("s0"), ge::Symbol("s1")}))
+  infer_context = builder.AppendInputSymbolTensor(gert::SymbolShape({s0, s1}))
                          .AppendInputSymbolTensor(gert::SymbolShape(), true, &size_splits_symbol_value)
                          .AppendInputSymbolTensor(gert::SymbolShape(), true, &split_dim_symbol_value)
                          .OutputNum(3)
@@ -684,7 +700,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSplitV) {
   AttrUtils::SetInt(op_desc, "num_split", 3);
   size_splits_symbol_value = {Symbol(1), Symbol(-1), Symbol(2)};
   split_dim_symbol_value = {Symbol(1)};
-  infer_context = builder.AppendInputSymbolTensor(gert::SymbolShape({ge::Symbol("s0"), ge::Symbol("s1")}))
+  infer_context = builder.AppendInputSymbolTensor(gert::SymbolShape({s0, s1}))
                          .AppendInputSymbolTensor(gert::SymbolShape(), true, &size_splits_symbol_value)
                          .AppendInputSymbolTensor(gert::SymbolShape(), true, &split_dim_symbol_value)
                          .OutputNum(3)
@@ -728,8 +744,9 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForFill) {
 }
 
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSlice) {
-  auto s38 = Symbol("38");
-  auto s39 = Symbol("39");
+  ShapeEnvAttr shape_env;
+  Symbol s0 = shape_env.CreateSymbol(8, InputSource(0, 0));
+  Symbol s1 = shape_env.CreateSymbol(6, InputSource(0, 1));
   auto unkown = Symbol(-1);
   auto unkown2 = Symbol(-2);
   auto k0 = Symbol(0);
@@ -742,37 +759,37 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSlice) {
   auto op_type = "Slice";
   auto op_name = "slice";
   // 场景1：size没有-1 -> 结果为 size
-  vector input_shapes = {gert::SymbolShape({s38, s39})};
+  vector input_shapes = {gert::SymbolShape({s0, s1})};
   vector data_depends = {gert::SymbolTensor({k2}, {k0, k0}), gert::SymbolTensor({k2}, {k1, k2})};
   vector output_shapes = {gert::SymbolShape({k1, k2})};
   RUN_COMMON_TEST(input_shapes, output_shapes, data_depends, GRAPH_SUCCESS);
 
   // 场景2：size有-1 -> 结果为 input - offset
-  input_shapes = {gert::SymbolShape({s38, s39})};
+  input_shapes = {gert::SymbolShape({s0, s1})};
   data_depends = {gert::SymbolTensor({k2}, {k1, k2}), gert::SymbolTensor({k2}, {k1, unkown})};
-  output_shapes = {gert::SymbolShape({k1, s39 - k2})};
+  output_shapes = {gert::SymbolShape({k1, s1 - k2})};
   RUN_COMMON_TEST(input_shapes, output_shapes, data_depends, GRAPH_SUCCESS);
 
   // 场景3：size全是-1 -> 结果为 input - offset
-  input_shapes = {gert::SymbolShape({s38, s39})};
+  input_shapes = {gert::SymbolShape({s0, s1})};
   data_depends = {gert::SymbolTensor({k2}, {k1, k2}), gert::SymbolTensor({k2}, {unkown, unkown})};
-  output_shapes = {gert::SymbolShape({s38 - k1, s39 - k2})};
+  output_shapes = {gert::SymbolShape({s0 - k1, s1 - k2})};
   RUN_COMMON_TEST(input_shapes, output_shapes, data_depends, GRAPH_SUCCESS);
 
   // 场景4：offset有-1 -> 参数无效，不支持
-  input_shapes = {gert::SymbolShape({s38, s39})};
+  input_shapes = {gert::SymbolShape({s0, s1})};
   data_depends = {gert::SymbolTensor({k2}, {k1, unkown}), gert::SymbolTensor({k2}, {unkown, unkown})};
-  output_shapes = {gert::SymbolShape({s38 - k1, s39 - k2})};
+  output_shapes = {gert::SymbolShape({s0 - k1, s1 - k2})};
   RUN_COMMON_TEST(input_shapes, output_shapes, data_depends, PARAM_INVALID);
 
   // 场景5：size.dim != input.dim -> 参数无效，不支持
-  input_shapes = {gert::SymbolShape({s38, s39})};
+  input_shapes = {gert::SymbolShape({s0, s1})};
   data_depends = {gert::SymbolTensor({k2}, {k0, k0}), gert::SymbolTensor({}, {})};
   output_shapes = {gert::SymbolShape({unkown, unkown})};
   RUN_COMMON_TEST(input_shapes, output_shapes, data_depends, PARAM_INVALID);
 
   // 场景6：offset.dim != input.dim-> 参数无效，不支持
-  input_shapes = {gert::SymbolShape({s38, s39})};
+  input_shapes = {gert::SymbolShape({s0, s1})};
   data_depends = {gert::SymbolTensor({}, {}), gert::SymbolTensor({k2}, {k36, k37})};
   output_shapes = {gert::SymbolShape({unkown, unkown})};
   RUN_COMMON_TEST(input_shapes, output_shapes, data_depends, PARAM_INVALID);
@@ -785,6 +802,10 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForRange) {
   vector<SymbolShape> input_shapes;
   vector<SymbolTensor> data_depends;
   vector<SymbolShape> output_shapes;
+  ShapeEnvAttr shape_env;
+  auto s0 = shape_env.CreateSymbol(2, InputSource(0, 0));
+  auto s1 = shape_env.CreateSymbol(4, InputSource(0, 1));
+
   auto k1 = Symbol(1);
   // 场景1：都非空，范围整数，步长整数，start < end -> 正常
   data_depends = {SymbolTensor({k1}, {Symbol(1)}),  // start
@@ -881,10 +902,10 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForRange) {
   RUN_COMMON_TEST(input_shapes, output_shapes, data_depends, GRAPH_SUCCESS);
 
   // 场景15：都非空，范围符号，步长整数，start < end -> 正常
-  data_depends = {SymbolTensor({k1}, {Symbol("s0")}), // start
-                  SymbolTensor({k1}, {Symbol("s1")}), // end
+  data_depends = {SymbolTensor({k1}, {s0}), // start
+                  SymbolTensor({k1}, {s1}), // end
                   SymbolTensor({k1}, {Symbol(1)})};   // 步长
-  output_shapes = {SymbolShape({sym::Ceiling(sym::Abs(Symbol("s1") - Symbol("s0")))})};
+  output_shapes = {SymbolShape({sym::Ceiling(sym::Abs(s1 - s0))})};
   RUN_COMMON_TEST(input_shapes, output_shapes, data_depends, GRAPH_SUCCESS);
 
   // 场景16：都非空，范围整数，步长为0 -> 异常
@@ -903,11 +924,13 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForRange) {
 
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForConcatV2D) {
   using namespace gert;
-  auto s0 = Symbol("s0");
-  auto s1 = Symbol("s1");
-  auto s2 = Symbol("s2");
-  auto s3 = Symbol("s3");
-  auto s4 = Symbol("s4");
+  ShapeEnvAttr shape_env;
+  auto s0 = shape_env.CreateSymbol(2, InputSource(0, 0));
+  auto s1 = shape_env.CreateSymbol(3, InputSource(0, 1));
+  auto s2 = shape_env.CreateSymbol(4, InputSource(0, 2));
+  auto s3 = shape_env.CreateSymbol(5, InputSource(0, 3));
+  auto s4 = shape_env.CreateSymbol(6, InputSource(0, 4));
+
   auto k1 = Symbol(1);
   auto k3 = Symbol(3);
 
@@ -993,10 +1016,12 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForConcatV2D) {
 }
 
 static void TestForReduceD(const std::string &op_name, const std::string &op_type) {
-  auto s0 = ge::Symbol("s0");
-  auto s1 = ge::Symbol("s1");
-  auto s2 = ge::Symbol("s2");
-  auto s3 = ge::Symbol("s3");
+  ShapeEnvAttr shape_env;
+  auto s0 = shape_env.CreateSymbol(2, InputSource(0, 0));
+  auto s1 = shape_env.CreateSymbol(4, InputSource(0, 1));
+  auto s2 = shape_env.CreateSymbol(5, InputSource(0, 2));
+  auto s3 = shape_env.CreateSymbol(6, InputSource(0, 3));
+
   auto kOne = ge::Symbol(1);
 
   auto func = GetInferFunc(op_type);
@@ -1063,10 +1088,13 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForReduceAnyD) {
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSelect) {
   auto func = GetInferFunc("Select");
   ASSERT_TRUE(func.first != nullptr);
+  ShapeEnvAttr shape_env;
+  auto s0 = shape_env.CreateSymbol(2, InputSource(0, 0));
+  auto s1 = shape_env.CreateSymbol(4, InputSource(0, 1));
 
-  auto condition = gert::SymbolShape({ge::Symbol("s0"), ge::Symbol("s1")});
-  auto input_shape0 = gert::SymbolShape({ge::Symbol("s0"), ge::Symbol("s1")});
-  auto input_shape1 = gert::SymbolShape({ge::Symbol("s0"), ge::Symbol("s1")});
+  auto condition = gert::SymbolShape({s0, s1});
+  auto input_shape0 = gert::SymbolShape({s0, s1});
+  auto input_shape1 = gert::SymbolShape({s0, s1});
   InferSymbolShapeContextTestBuilder builder("Select", "select");
   auto infer_context = builder.AppendInputSymbolTensor(condition)
                               .AppendInputSymbolTensor(input_shape0)
@@ -1081,27 +1109,30 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSelect) {
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForTile) {
   auto func = GetInferFunc("Tile");
   ASSERT_TRUE(func.first != nullptr);
-
+  ShapeEnvAttr shape_env;
+  auto s0 = shape_env.CreateSymbol(2, InputSource(0, 0));
+  auto s1 = shape_env.CreateSymbol(4, InputSource(0, 1));
+  auto s2 = shape_env.CreateSymbol(5, InputSource(0, 2));
   InferSymbolShapeContextTestBuilder builder("Tile", "tile");
 
   // 场景1: 输入shape和重复次数大小相等
   // 输入shape{s0, s1}, 重复次数[2, 3]
   // 期望输出shape{s0*2, s1*3}
-  auto input_shape = gert::SymbolShape({ge::Symbol("s0"), ge::Symbol("s1")});
+  auto input_shape = gert::SymbolShape({s0, s1});
   std::vector<ge::Expression> multiples = {Symbol(2), Symbol(3)};
   auto infer_context = builder.AppendInputSymbolTensor(input_shape)
                               .AppendInputSymbolTensor(gert::SymbolShape(), true, &multiples)
                               .OutputNum(1)
                               .Build();
   ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
-  auto expect_shape = gert::SymbolShape({ge::Symbol("s0") * ge::Symbol(2), ge::Symbol("s1") * ge::Symbol(3)});
+  auto expect_shape = gert::SymbolShape({s0 * ge::Symbol(2), s1 * ge::Symbol(3)});
   ASSERT_EQ(infer_context->GetOutputSymbolShape(0)->GetDims(), expect_shape.GetDims());
 
   // 场景2：输入shape大于重复次数大小
   // 输入shape{s0, s1, s2}, 重复次数[2, 3]
   // 期望输出shape{s0*1, s1*2, s2*3}
   builder.Destroy();
-  input_shape = gert::SymbolShape({ge::Symbol("s0"), ge::Symbol("s1"), ge::Symbol("s2")});
+  input_shape = gert::SymbolShape({s0, s1, s2});
   multiples = {Symbol(2), Symbol(3)};
   infer_context = builder.AppendInputSymbolTensor(input_shape)
                          .AppendInputSymbolTensor(gert::SymbolShape(), true, &multiples)
@@ -1109,14 +1140,14 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForTile) {
                          .Build();
   ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
   expect_shape = gert::SymbolShape(
-      {ge::Symbol("s0") * ge::Symbol(1), ge::Symbol("s1") * ge::Symbol(2), Symbol("s2") * ge::Symbol(3)});
+      {s0 * ge::Symbol(1), s1 * ge::Symbol(2), s2 * ge::Symbol(3)});
   ASSERT_EQ(infer_context->GetOutputSymbolShape(0)->GetDims(), expect_shape.GetDims());
 
   // 场景2：输入shape小于重复次数大小
   // 输入shape{s0, s1}, 重复次数[2, 3, 4]
   // 期望输出shape{1*2, s0*3, s1*4}
   builder.Destroy();
-  input_shape = gert::SymbolShape({ge::Symbol("s0"), ge::Symbol("s1")});
+  input_shape = gert::SymbolShape({s0, s1});
   multiples = {Symbol(2), Symbol(3), Symbol(4)};
   infer_context = builder.AppendInputSymbolTensor(input_shape)
                          .AppendInputSymbolTensor(gert::SymbolShape(), true, &multiples)
@@ -1124,34 +1155,38 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForTile) {
                          .Build();
   ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
   expect_shape = gert::SymbolShape(
-      {ge::Symbol(1) * ge::Symbol(2), ge::Symbol("s0") * ge::Symbol(3), Symbol("s1") * ge::Symbol(4)});
+      {ge::Symbol(1) * ge::Symbol(2), s0 * ge::Symbol(3), s1 * ge::Symbol(4)});
   ASSERT_EQ(infer_context->GetOutputSymbolShape(0)->GetDims(), expect_shape.GetDims());
 }
 
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForTileD) {
   auto func = GetInferFunc("TileD");
   ASSERT_TRUE(func.first != nullptr);
+  ShapeEnvAttr shape_env;
+  auto s0 = shape_env.CreateSymbol(4, InputSource(0, 1));
+  auto s1 = shape_env.CreateSymbol(2, InputSource(0, 2));
+  auto s2 = shape_env.CreateSymbol(5, InputSource(0, 3));
 
   InferSymbolShapeContextTestBuilder builder("TileD", "tile");
 
   // 场景1: 输入shape和重复次数大小相等
   // 输入shape{s0, s1}, 重复次数[2, 3]
   // 期望输出shape{s0*2, s1*3}
-  auto input_shape = gert::SymbolShape({ge::Symbol("s0"), ge::Symbol("s1")});
+  auto input_shape = gert::SymbolShape({s0, s1});
   std::vector<int64_t> multiples = {2, 3};
   auto op_descPtr = builder.GetOrCreateOpDescPtr();
   op_descPtr->AppendIrAttrName("multiples");
   AttrUtils::SetListInt(op_descPtr, "multiples", multiples);
   auto infer_context = builder.AppendInputSymbolTensor(input_shape).OutputNum(1).Build();
   ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
-  auto expect_shape = gert::SymbolShape({ge::Symbol("s0") * ge::Symbol(2), ge::Symbol("s1") * ge::Symbol(3)});
+  auto expect_shape = gert::SymbolShape({s0 * ge::Symbol(2), s1 * ge::Symbol(3)});
   ASSERT_EQ(infer_context->GetOutputSymbolShape(0)->GetDims(), expect_shape.GetDims());
 
   // 场景2：输入shape大于重复次数大小
   // 输入shape{s0, s1, s2}, 重复次数[2, 3]
   // 期望输出shape{s0*1, s1*2, s2*3}
   builder.Destroy();
-  input_shape = gert::SymbolShape({ge::Symbol("s0"), ge::Symbol("s1"), ge::Symbol("s2")});
+  input_shape = gert::SymbolShape({s0, s1, s2});
   multiples = {2, 3};
   op_descPtr = builder.GetOrCreateOpDescPtr();
   op_descPtr->AppendIrAttrName("multiples");
@@ -1159,14 +1194,14 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForTileD) {
   infer_context = builder.AppendInputSymbolTensor(input_shape).OutputNum(1).Build();
   ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
   expect_shape = gert::SymbolShape(
-      {ge::Symbol("s0") * ge::Symbol(1), ge::Symbol("s1") * ge::Symbol(2), Symbol("s2") * ge::Symbol(3)});
+      {s0 * ge::Symbol(1), s1 * ge::Symbol(2), s2 * ge::Symbol(3)});
   ASSERT_EQ(infer_context->GetOutputSymbolShape(0)->GetDims(), expect_shape.GetDims());
 
   // 场景3：输入shape小于重复次数大小
   // 输入shape{s0, s1}, 重复次数[2, 3, 4]
   // 期望输出shape{1*2, s0*3, s1*4}
   builder.Destroy();
-  input_shape = gert::SymbolShape({ge::Symbol("s0"), ge::Symbol("s1")});
+  input_shape = gert::SymbolShape({s0, s1});
   multiples = {2, 3, 4};
   op_descPtr = builder.GetOrCreateOpDescPtr();
   op_descPtr->AppendIrAttrName("multiples");
@@ -1174,7 +1209,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForTileD) {
   infer_context = builder.AppendInputSymbolTensor(input_shape).OutputNum(1).Build();
   ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
   expect_shape = gert::SymbolShape(
-      {ge::Symbol(1) * ge::Symbol(2), ge::Symbol("s0") * ge::Symbol(3), Symbol("s1") * ge::Symbol(4)});
+      {ge::Symbol(1) * ge::Symbol(2), s0 * ge::Symbol(3), s1 * ge::Symbol(4)});
   ASSERT_EQ(infer_context->GetOutputSymbolShape(0)->GetDims(), expect_shape.GetDims());
 }
 
@@ -1184,6 +1219,10 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForTranpose) {
   // attr0 inserted_by_fe
   auto func = GetInferFunc("Transpose");
   ASSERT_TRUE(func.first != nullptr);
+  ShapeEnvAttr shape_env;
+  auto s0 = shape_env.CreateSymbol(4, InputSource(0, 1));
+  auto s1 = shape_env.CreateSymbol(2, InputSource(0, 2));
+  auto s2 = shape_env.CreateSymbol(5, InputSource(0, 3));
   InferSymbolShapeContextTestBuilder builder("Transpose", "transpose");
   // 1. 异常场景1：perm的维度跟输入维度不同
   auto op_desc = builder.GetOrCreateOpDescPtr();
@@ -1192,7 +1231,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForTranpose) {
   op_desc->AddInputDesc(GeTensorDesc());
   op_desc->AddInputDesc(GeTensorDesc(GeShape(), FORMAT_ND, DT_INT32));
   std::vector<ge::Expression> symbol_value = {Symbol(1), Symbol(0), Symbol(2)};
-  auto infer_context = builder.AppendInputSymbolTensor(gert::SymbolShape({ge::Symbol("s0"), ge::Symbol("s1")}))
+  auto infer_context = builder.AppendInputSymbolTensor(gert::SymbolShape({s0, s1}))
                               .AppendInputSymbolTensor(gert::SymbolShape(), true, &symbol_value)
                               .OutputNum(1)
                               .Build();
@@ -1206,7 +1245,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForTranpose) {
   op_desc->AddInputDesc(GeTensorDesc(GeShape(), FORMAT_ND, DT_INT32));
   symbol_value = {Symbol(2), Symbol(0), Symbol(1)};
   infer_context =
-      builder.AppendInputSymbolTensor(gert::SymbolShape({ge::Symbol("s0"), ge::Symbol("s1"), ge::Symbol("s2")}))
+      builder.AppendInputSymbolTensor(gert::SymbolShape({s0, s1, s2}))
              .AppendInputSymbolTensor(gert::SymbolShape(), true, &symbol_value)
              .OutputNum(1)
              .Build();
@@ -1230,7 +1269,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForTranpose) {
   op_desc->AddInputDesc(GeTensorDesc(GeShape(), FORMAT_ND, DT_INT64));
   symbol_value = {Symbol(1), Symbol(0), Symbol(2)};
   infer_context =
-      builder.AppendInputSymbolTensor(gert::SymbolShape({ge::Symbol("s0"), ge::Symbol("s1"), ge::Symbol("s2")}))
+      builder.AppendInputSymbolTensor(gert::SymbolShape({s0, s1, s2}))
              .AppendInputSymbolTensor(gert::SymbolShape(), true, &symbol_value)
              .OutputNum(1)
              .Build();
@@ -1253,6 +1292,11 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForTranposeD) {
   // attr1 perm_num
   auto func = GetInferFunc("TransposeD");
   ASSERT_TRUE(func.first != nullptr);
+  ShapeEnvAttr shape_env;
+  auto s0 = shape_env.CreateSymbol(4, InputSource(0, 1));
+  auto s1 = shape_env.CreateSymbol(2, InputSource(0, 2));
+  auto s2 = shape_env.CreateSymbol(5, InputSource(0, 3));
+
   InferSymbolShapeContextTestBuilder builder("TransposeD", "transposeD");
   // 1. 异常场景1：perm的维度跟输入维度不同
   auto op_desc = builder.GetOrCreateOpDescPtr();
@@ -1261,7 +1305,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForTranposeD) {
   AttrUtils::SetListInt(op_desc, "perm", perm_list0);
   op_desc->AddInputDesc(GeTensorDesc());
   auto infer_context =
-      builder.AppendInputSymbolTensor(gert::SymbolShape({ge::Symbol("s0"), ge::Symbol("s1")})).OutputNum(1).Build();
+      builder.AppendInputSymbolTensor(gert::SymbolShape({s0, s1})).OutputNum(1).Build();
   ASSERT_EQ(func.first(infer_context), ge::PARAM_INVALID);
   // 2. 正常场景1：perm=[1, 2, 0]
   builder.Destroy();
@@ -1271,7 +1315,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForTranposeD) {
   AttrUtils::SetListInt(op_desc, "perm", perm_list1);
   op_desc->AddInputDesc(GeTensorDesc());
   infer_context =
-      builder.AppendInputSymbolTensor(gert::SymbolShape({ge::Symbol("s0"), ge::Symbol("s1"), ge::Symbol("s2")}))
+      builder.AppendInputSymbolTensor(gert::SymbolShape({s0, s1, s2}))
              .OutputNum(1)
              .Build();
   ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
@@ -1292,14 +1336,19 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForReshape) {
   auto func = GetInferFunc("Reshape");
   ASSERT_TRUE(func.first != nullptr);
   InferSymbolShapeContextTestBuilder builder("Reshape", "reshape");
-
+  ShapeEnvAttr shape_env;
+  auto s0 = shape_env.CreateSymbol(3, InputSource(0, 1));
+  auto s1 = shape_env.CreateSymbol(4, InputSource(0, 2));
+  auto s2 = shape_env.CreateSymbol(5, InputSource(0, 3));
+  auto s3 = shape_env.CreateSymbol(1, InputSource(0, 4));
+  auto s4 = shape_env.CreateSymbol(4, InputSource(0, 5));
   // 1. 异常场景：shape为0的下标大于输入数据的维度
   auto op_desc = builder.GetOrCreateOpDescPtr();
   op_desc->AddInputDesc(GeTensorDesc());
   op_desc->AddInputDesc(GeTensorDesc(GeShape(), FORMAT_ND, DT_INT32));
 
   std::vector<ge::Expression> symbol_value = {Symbol(1), Symbol(2), Symbol(0)};
-  auto infer_context = builder.AppendInputSymbolTensor(gert::SymbolShape({Symbol("s0"), Symbol("s1")}))
+  auto infer_context = builder.AppendInputSymbolTensor(gert::SymbolShape({s0, s1}))
                               .AppendInputSymbolTensor(gert::SymbolShape(), true, &symbol_value)
                               .OutputNum(1)
                               .Build();
@@ -1311,7 +1360,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForReshape) {
   op_desc->AddInputDesc(GeTensorDesc(GeShape(), FORMAT_ND, DT_INT64));
 
   symbol_value = {Symbol(1), Symbol(-1), Symbol(-1)};
-  infer_context = builder.AppendInputSymbolTensor(gert::SymbolShape({Symbol("s0"), Symbol("s1"), Symbol("s2")}))
+  infer_context = builder.AppendInputSymbolTensor(gert::SymbolShape({s0, s1, s2}))
                          .AppendInputSymbolTensor(gert::SymbolShape(), true, &symbol_value)
                          .OutputNum(1)
                          .Build();
@@ -1322,7 +1371,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForReshape) {
   op_desc->AddInputDesc(GeTensorDesc());
   op_desc->AddInputDesc(GeTensorDesc(GeShape(), FORMAT_ND, DT_INT64));
 
-  infer_context = builder.AppendInputSymbolTensor(gert::SymbolShape({Symbol("s0"), Symbol("s1"), Symbol("s2")}))
+  infer_context = builder.AppendInputSymbolTensor(gert::SymbolShape({s0, s1, s2}))
                          .AppendInputSymbolTensor(gert::SymbolShape(), true, {})
                          .OutputNum(1)
                          .Build();
@@ -1335,7 +1384,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForReshape) {
   op_desc->AddInputDesc(GeTensorDesc());
   op_desc->AddInputDesc(GeTensorDesc(GeShape(), FORMAT_ND, DT_INT32));
   symbol_value = {Symbol(1), Symbol(-1), Symbol(3)};
-  infer_context = builder.AppendInputSymbolTensor(gert::SymbolShape({Symbol("s0"), Symbol("s1"), Symbol("s2")}))
+  infer_context = builder.AppendInputSymbolTensor(gert::SymbolShape({s0, s1, s2}))
                          .AppendInputSymbolTensor(gert::SymbolShape(), true, &symbol_value)
                          .OutputNum(1)
                          .Build();
@@ -1344,7 +1393,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForReshape) {
 
   ASSERT_EQ(out_shape->GetDimNum(), 3);
   ASSERT_EQ(out_shape->GetDim(0), Symbol(1));
-  auto expect_dim = (Symbol("s0") * Symbol("s1") * Symbol("s2")) / (Symbol(1) * Symbol(3));
+  auto expect_dim = (s0 * s1 * s2) / (Symbol(1) * Symbol(3));
   ASSERT_EQ(out_shape->GetDim(1), expect_dim);
   ASSERT_EQ(out_shape->GetDim(2), Symbol(3));
   // 5. 正常场景：不含-1
@@ -1354,7 +1403,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForReshape) {
   op_desc->AddInputDesc(GeTensorDesc(GeShape(), FORMAT_ND, DT_INT64));
 
   symbol_value = {Symbol(1), Symbol(0), Symbol(3)};
-  infer_context = builder.AppendInputSymbolTensor(gert::SymbolShape({Symbol("s0"), Symbol("s1"), Symbol("s3")}))
+  infer_context = builder.AppendInputSymbolTensor(gert::SymbolShape({s0, s1, s3}))
                          .AppendInputSymbolTensor(gert::SymbolShape(), true, &symbol_value)
                          .OutputNum(1)
                          .Build();
@@ -1372,8 +1421,8 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForReshape) {
   op_desc->AddInputDesc(GeTensorDesc());
   op_desc->AddInputDesc(GeTensorDesc(GeShape(), FORMAT_ND, DT_INT64));
 
-  symbol_value = {Symbol(1), Symbol("s4"), Symbol(3)};
-  infer_context = builder.AppendInputSymbolTensor(gert::SymbolShape({Symbol("s0"), Symbol("s1"), Symbol("s3")}))
+  symbol_value = {Symbol(1), s4, Symbol(3)};
+  infer_context = builder.AppendInputSymbolTensor(gert::SymbolShape({s0, s1, s3}))
                          .AppendInputSymbolTensor(gert::SymbolShape(), true, &symbol_value)
                          .OutputNum(1)
                          .Build();
@@ -1382,7 +1431,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForReshape) {
 
   ASSERT_EQ(out_shape->GetDimNum(), 3);
   ASSERT_EQ(out_shape->GetDim(0), Symbol(1));
-  ASSERT_EQ(out_shape->GetDim(1), Symbol("s4"));
+  ASSERT_EQ(out_shape->GetDim(1), s4);
   ASSERT_EQ(out_shape->GetDim(2), Symbol(3));
 }
 
@@ -1395,13 +1444,16 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSqueeze) {
   // 正常场景1：不传入axis值，压缩所有维度值等于1的维度
   // input_shape={s0, 1, s1, 1}  axis={}
   // 期望out_shape={s0, s1}
-  auto input_shape = gert::SymbolShape({ge::Symbol("s0"), ge::Symbol(1), ge::Symbol("s1"), ge::Symbol(1)});
+  ShapeEnvAttr shape_env;
+  auto s0 = shape_env.CreateSymbol(2, InputSource(0, 0));
+  auto s1 = shape_env.CreateSymbol(3, InputSource(0, 1));
+  auto input_shape = gert::SymbolShape({s0, ge::Symbol(1), s1, ge::Symbol(1)});
   auto op_desc = builder.GetOrCreateOpDescPtr();
   op_desc->AppendIrAttrName("axis");
   AttrUtils::SetListInt(op_desc, "axis", {});
   auto infer_context = builder.AppendInputSymbolTensor(input_shape).OutputNum(1).Build();
   ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
-  auto expect_shape = gert::SymbolShape({ge::Symbol("s0"), ge::Symbol("s1")});
+  auto expect_shape = gert::SymbolShape({s0, s1});
   ASSERT_EQ(infer_context->GetOutputSymbolShape(0)->GetDims(), expect_shape.GetDims());
 
   // 正常场景2：传入axis且所要压缩的维度值等于1
@@ -1413,14 +1465,14 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSqueeze) {
   AttrUtils::SetListInt(op_desc, "axis", {1, 3});
   infer_context = builder.AppendInputSymbolTensor(input_shape).OutputNum(1).Build();
   ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
-  expect_shape = gert::SymbolShape({ge::Symbol("s0"), ge::Symbol("s1")});
+  expect_shape = gert::SymbolShape({s0, s1});
   ASSERT_EQ(infer_context->GetOutputSymbolShape(0)->GetDims(), expect_shape.GetDims());
 
   // 异常场景1：传入axis, 要压缩的维度值不等于1
   // input_shape={s0, 1, s1, 2}  axis={3}
   // 推导失败
   builder.Destroy();
-  input_shape = gert::SymbolShape({ge::Symbol("s0"), ge::Symbol(1), ge::Symbol("s1"), ge::Symbol(2)});
+  input_shape = gert::SymbolShape({s0, ge::Symbol(1), s1, ge::Symbol(2)});
   op_desc = builder.GetOrCreateOpDescPtr();
   op_desc->AppendIrAttrName("axis");
   AttrUtils::SetListInt(op_desc, "axis", {3});
@@ -1433,16 +1485,19 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForUnSqueeze) {
   ASSERT_TRUE(func.first != nullptr);
 
   InferSymbolShapeContextTestBuilder builder("UnSqueeze", "unSqueeze");
-
+  ShapeEnvAttr shape_env;
+  auto s0 = shape_env.CreateSymbol(4, InputSource(0, 1));
+  auto s1 = shape_env.CreateSymbol(2, InputSource(0, 2));
+  auto s2 = shape_env.CreateSymbol(5, InputSource(0, 3));
   // 正常场景1：不传入axis，输出shape等于输入shape
-  auto input_shape = gert::SymbolShape({ge::Symbol("s0"), ge::Symbol("s1"), ge::Symbol("s2")});
+  auto input_shape = gert::SymbolShape({s0, s1, s2});
   auto op_desc = builder.GetOrCreateOpDescPtr();
   op_desc->AppendIrAttrName("axis");
   AttrUtils::SetListInt(op_desc, "axis", {});
 
   auto infer_context = builder.AppendInputSymbolTensor(input_shape).OutputNum(1).Build();
   ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
-  auto expect_shape = gert::SymbolShape({ge::Symbol("s0"), ge::Symbol("s1"), ge::Symbol("s2")});
+  auto expect_shape = gert::SymbolShape({s0, s1, s2});
   ASSERT_EQ(infer_context->GetOutputSymbolShape(0)->GetDims(), expect_shape.GetDims());
 
   // 正常场景2：传入axis, 在对应维度上扩展新的维度1
@@ -1456,7 +1511,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForUnSqueeze) {
   infer_context = builder.AppendInputSymbolTensor(input_shape).OutputNum(1).Build();
   ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
   expect_shape =
-      gert::SymbolShape({ge::Symbol("s0"), ge::Symbol(1), ge::Symbol("s1"), ge::Symbol(1), ge::Symbol("s2")});
+      gert::SymbolShape({s0, ge::Symbol(1), s1, ge::Symbol(1), s2});
   ASSERT_EQ(infer_context->GetOutputSymbolShape(0)->GetDims(), expect_shape.GetDims());
 
   // 异常场景1：传入axis，axis的值超过输入的shape dim num + axis 的size
@@ -1489,12 +1544,16 @@ static void GatherV2CommonTest(int64_t axis, int64_t batch_dims, graphStatus sta
   op_desc->AddInputDesc(GeTensorDesc());
   op_desc->AddInputDesc(GeTensorDesc());
   op_desc->AddInputDesc(GeTensorDesc(GeShape(), FORMAT_ND, dt));
+  ShapeEnvAttr shape_env;
+  auto s0 = shape_env.CreateSymbol(4, InputSource(0, 1));
+  auto s1 = shape_env.CreateSymbol(2, InputSource(0, 2));
+  auto s2 = shape_env.CreateSymbol(5, InputSource(0, 3));
 
   // x shape: {s0, s1, s2}
   // indices shape: 函数入参输入, 可能是标量，向量，张量
   // axis: 常量，函数输入
   std::vector<ge::Expression> axis_symbolic_value = {Symbol(axis)};
-  auto infer_context = builder.AppendInputSymbolTensor(gert::SymbolShape({Symbol("s0"), Symbol("s1"), Symbol("s2")}))
+  auto infer_context = builder.AppendInputSymbolTensor(gert::SymbolShape({s0, s1, s2}))
                               .AppendInputSymbolTensor(indices_shape, false, &indices_symbol_value)
                               .AppendInputSymbolTensor(gert::SymbolShape(), true, &axis_symbolic_value)
                               .OutputNum(1)
@@ -1559,11 +1618,17 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForGathverV2) {
   GatherV2CommonTest(4, 0, PARAM_INVALID);
   // batch_dims超过indices的范围
   GatherV2CommonTest(1, 1, PARAM_INVALID);
+  ShapeEnvAttr shape_env;
+  auto s0 = shape_env.CreateSymbol(4, InputSource(0, 1));
+  auto s1 = shape_env.CreateSymbol(2, InputSource(0, 2));
+  auto s2 = shape_env.CreateSymbol(5, InputSource(0, 3));
+  auto s3 = shape_env.CreateSymbol(3, InputSource(0, 4));
+
   // batch_dims大于axis
-  auto indices_shape = gert::SymbolShape({Symbol("i0"), Symbol("i1")});
+  auto indices_shape = gert::SymbolShape({s0, s1});
   GatherV2CommonTest(0, 1, PARAM_INVALID, indices_shape);
   // batch_dims大于x的维度
-  indices_shape = gert::SymbolShape({Symbol("i0"), Symbol("i1"), Symbol("i2"), Symbol("i3")});
+  indices_shape = gert::SymbolShape({s0, s1, s2, s3});
   GatherV2CommonTest(0, 3, PARAM_INVALID, indices_shape);
 
   // 正常情况
@@ -1572,19 +1637,21 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForGathverV2) {
   // indices为标量,且Dtype为int64
   GatherV2CommonTest(1, 0, GRAPH_SUCCESS, gert::SymbolShape(), {Symbol(1)}, DT_INT64);
   // indices为向量
-  GatherV2CommonTest(1, 0, GRAPH_SUCCESS, gert::SymbolShape({Symbol("i0")}));
+  GatherV2CommonTest(1, 0, GRAPH_SUCCESS, gert::SymbolShape({s0}));
   // indices为张量
-  GatherV2CommonTest(1, 1, GRAPH_SUCCESS, gert::SymbolShape({Symbol("i0"), Symbol("i1"), Symbol("i2")}));
+  GatherV2CommonTest(1, 1, GRAPH_SUCCESS, gert::SymbolShape({s0, s1, s2}));
   // axis、 batch_dims为负
-  GatherV2CommonTest(-1, -1, GRAPH_SUCCESS, gert::SymbolShape({Symbol("i0"), Symbol("i1"), Symbol("i2")}));
+  GatherV2CommonTest(-1, -1, GRAPH_SUCCESS, gert::SymbolShape({s0, s1, s2}));
 }
 
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForPack) {
   using namespace gert;
-  auto s0 = Symbol("s0");
-  auto s1 = Symbol("s1");
-  auto s2 = Symbol("s2");
-  auto s3 = Symbol("s3");
+  ShapeEnvAttr shape_env;
+  Symbol s0 = shape_env.CreateSymbol(2, InputSource(0, 0));
+  Symbol s1 = shape_env.CreateSymbol(3, InputSource(0, 1));
+  Symbol s2 = shape_env.CreateSymbol(4, InputSource(0, 2));
+  Symbol s3 = shape_env.CreateSymbol(5, InputSource(0, 3));
+
   auto k1 = Symbol(1);
   auto k3 = Symbol(3);
 
@@ -1632,10 +1699,12 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForPack) {
 
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForUnPack) {
   using namespace gert;
-  auto s0 = Symbol("s0");
-  auto s1 = Symbol("s1");
-  auto s2 = Symbol("s2");
-  auto s3 = Symbol("s3");
+  ShapeEnvAttr shape_env;
+  auto s0 = shape_env.CreateSymbol(4, InputSource(0, 1));
+  auto s1 = shape_env.CreateSymbol(2, InputSource(0, 2));
+  auto s2 = shape_env.CreateSymbol(5, InputSource(0, 3));
+  auto s3 = shape_env.CreateSymbol(3, InputSource(0, 4));
+
   auto k1 = Symbol(1);
   auto k3 = Symbol(3);
 
@@ -1677,10 +1746,12 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForUnPack) {
 }
 
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForExpandDims) {
-  auto s0 = Symbol("s0");
-  auto s1 = Symbol("s1");
-  auto s2 = Symbol("s2");
-  auto s3 = Symbol("s3");
+  ShapeEnvAttr shape_env;
+  auto s0 = shape_env.CreateSymbol(4, InputSource(0, 1));
+  auto s1 = shape_env.CreateSymbol(2, InputSource(0, 2));
+  auto s2 = shape_env.CreateSymbol(5, InputSource(0, 3));
+  auto s3 = shape_env.CreateSymbol(3, InputSource(0, 4));
+
   auto kNeg1 = Symbol(-1);
   auto k0 = Symbol(0);
   auto k1 = Symbol(1);
@@ -1727,9 +1798,13 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForPad) {
   ASSERT_TRUE(func.first != nullptr);
 
   InferSymbolShapeContextTestBuilder builder("Pad", "pad");
+  ShapeEnvAttr shape_env;
+  auto s0 = shape_env.CreateSymbol(4, InputSource(0, 1));
+  auto s1 = shape_env.CreateSymbol(2, InputSource(0, 2));
+  auto s2 = shape_env.CreateSymbol(5, InputSource(0, 3));
 
   // 正常场景1： paddings 的shape是[n,2] n-input 的 dim number
-  auto input_shape = gert::SymbolShape({ge::Symbol("s0"), ge::Symbol("s1"), ge::Symbol("s2")});
+  auto input_shape = gert::SymbolShape({s0, s1, s2});
   auto paddings_shape = gert::SymbolShape({ge::Symbol(3), ge::Symbol(2)});
   auto paddings = std::vector<Expression>{Symbol(1), Symbol(2), Symbol(2), Symbol(1), Symbol(3), Symbol(3)};
   auto infer_context = builder.AppendInputSymbolTensor(input_shape)
@@ -1740,8 +1815,8 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForPad) {
   ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
 
   auto expect_shape =
-      gert::SymbolShape({ge::Symbol("s0") + ge::Symbol(1) + ge::Symbol(2), Symbol("s1") + ge::Symbol(2) + ge::Symbol(1),
-                         Symbol("s2") + ge::Symbol(3) + ge::Symbol(3)});
+      gert::SymbolShape({s0 + ge::Symbol(1) + ge::Symbol(2), s1 + ge::Symbol(2) + ge::Symbol(1),
+                         s2 + ge::Symbol(3) + ge::Symbol(3)});
   ASSERT_EQ(infer_context->GetOutputSymbolShape(0)->GetDims(), expect_shape.GetDims());
 
   // 异常场景1：paddings为空
@@ -1806,12 +1881,12 @@ static void BuildStridedSliceInferContext(InferSymbolShapeContextTestBuilder &bu
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForStridedSlice) {
   auto func = GetInferFunc("StridedSlice");
   ASSERT_TRUE(func.first != nullptr);
-
-  auto s0 = Symbol("s0");
-  auto s1 = Symbol("s1");
-  auto s2 = Symbol("s2");
-  auto s3 = Symbol("s3");
-  auto s4 = Symbol("s4");
+  ShapeEnvAttr shape_env;
+  auto s0 = shape_env.CreateSymbol(4, InputSource(0, 1));
+  auto s1 = shape_env.CreateSymbol(2, InputSource(0, 2));
+  auto s2 = shape_env.CreateSymbol(5, InputSource(0, 3));
+  auto s3 = shape_env.CreateSymbol(3, InputSource(0, 4));
+  auto s4 = shape_env.CreateSymbol(6, InputSource(0, 5));
 
   auto c0 = Symbol(0);
   auto c1 = Symbol(1);
@@ -2037,11 +2112,12 @@ void BatchMatMulV2TestCommon(const gert::SymbolShape &x1, const gert::SymbolShap
 }
 
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForBatchMatMulV2) {
-  auto s0 = Symbol("s0");
-  auto s1 = Symbol("s1");
-  auto s2 = Symbol("s2");
-  auto s3 = Symbol("s3");
-  auto s4 = Symbol("s4");
+  ShapeEnvAttr shape_env;
+  auto s0 = shape_env.CreateSymbol(4, InputSource(0, 1));
+  auto s1 = shape_env.CreateSymbol(2, InputSource(0, 2));
+  auto s2 = shape_env.CreateSymbol(5, InputSource(0, 3));
+  auto s3 = shape_env.CreateSymbol(3, InputSource(0, 4));
+  auto s4 = shape_env.CreateSymbol(6, InputSource(0, 5));
 
   auto c1 = Symbol(1);
   // x1, x2仅有1维
@@ -2113,9 +2189,14 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForMatmulV2) {
   op_desc->AppendIrAttrName("transpose_x2");
   AttrUtils::SetBool(op_desc, "transpose_x1", true);
   AttrUtils::SetBool(op_desc, "transpose_x2", true);
+  ShapeEnvAttr shape_env;
+  auto s0 = shape_env.CreateSymbol(4, InputSource(0, 1));
+  auto s1 = shape_env.CreateSymbol(2, InputSource(0, 2));
+  auto s2 = shape_env.CreateSymbol(5, InputSource(0, 3));
+  auto s3 = shape_env.CreateSymbol(3, InputSource(0, 4));
 
-  auto infer_context = builder.AppendInputSymbolTensor(gert::SymbolShape({Symbol("s0"), Symbol("s1")}))
-                              .AppendInputSymbolTensor(gert::SymbolShape({Symbol("s3"), Symbol("s0")}))
+  auto infer_context = builder.AppendInputSymbolTensor(gert::SymbolShape({s0, s1}))
+                              .AppendInputSymbolTensor(gert::SymbolShape({s3, s0}))
                               .OutputNum(1)
                               .Build();
 
@@ -2123,17 +2204,19 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForMatmulV2) {
 
   auto output_shape = infer_context->GetOutputSymbolShape(0);
   ASSERT_EQ(output_shape->GetDimNum(), 2);
-  ASSERT_EQ(output_shape->GetDim(0), Symbol("s1"));
-  ASSERT_EQ(output_shape->GetDim(1), Symbol("s3"));
+  ASSERT_EQ(output_shape->GetDim(0), s1);
+  ASSERT_EQ(output_shape->GetDim(1), s3);
 }
 
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForConcatV2) {
   using namespace gert;
-  auto s0 = Symbol("s0");
-  auto s1 = Symbol("s1");
-  auto s2 = Symbol("s2");
-  auto s3 = Symbol("s3");
-  auto s4 = Symbol("s4");
+  ShapeEnvAttr shape_env;
+  Symbol s0 = shape_env.CreateSymbol(2, InputSource(0, 0));
+  Symbol s1 = shape_env.CreateSymbol(3, InputSource(0, 1));
+  Symbol s2 = shape_env.CreateSymbol(5, InputSource(0, 2));
+  Symbol s3 = shape_env.CreateSymbol(6, InputSource(0, 3));
+  Symbol s4 = shape_env.CreateSymbol(8, InputSource(0, 4));
+
   auto k1 = Symbol(1);
   auto k3 = Symbol(3);
 
@@ -2235,9 +2318,14 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForConcatV2) {
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForPadD) {
   const auto func = GetInferFunc("PadD");
   ASSERT_TRUE(func.first != nullptr);
+  ShapeEnvAttr shape_env;
+  auto s0 = shape_env.CreateSymbol(4, InputSource(0, 1));
+  auto s1 = shape_env.CreateSymbol(2, InputSource(0, 2));
+  auto s2 = shape_env.CreateSymbol(5, InputSource(0, 3));
+
   InferSymbolShapeContextTestBuilder builder("PadD", "padd");
   // 正常场景1： paddings 的shape是[n,2] n-input 的 dim number
-  auto input_shape = gert::SymbolShape({ge::Symbol("s0"), ge::Symbol("s1"), ge::Symbol("s2")});
+  auto input_shape = gert::SymbolShape({s0, s1, s2});
   std::vector<vector<int64_t>> paddings = {{1, 2}, {2, 1}, {3, 3}};
   auto op_descPtr = builder.GetOrCreateOpDescPtr();
   op_descPtr->AppendIrAttrName("paddings");
@@ -2247,8 +2335,8 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForPadD) {
                               .Build();
   ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
   auto expect_shape =
-      gert::SymbolShape({ge::Symbol("s0") + ge::Symbol(1) + ge::Symbol(2), Symbol("s1") + ge::Symbol(2) + ge::Symbol(1),
-                         Symbol("s2") + ge::Symbol(3) + ge::Symbol(3)});
+      gert::SymbolShape({s0 + ge::Symbol(1) + ge::Symbol(2), s1 + ge::Symbol(2) + ge::Symbol(1),
+                         s2 + ge::Symbol(3) + ge::Symbol(3)});
   ASSERT_EQ(infer_context->GetOutputSymbolShape(0)->GetDims(), expect_shape.GetDims());
   //
   // 异常场景1：paddings为空
@@ -2286,12 +2374,16 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSplitD) {
   auto func = GetInferFunc("SplitD");
   ASSERT_TRUE(func.first != nullptr);
   // 1. input_shape是null
+  ShapeEnvAttr shape_env;
+  auto s0 = shape_env.CreateSymbol(4, InputSource(0, 1));
+  auto s1 = shape_env.CreateSymbol(2, InputSource(0, 2));
+
   InferSymbolShapeContextTestBuilder builder("SplitD", "splitd");
   auto infer_context = builder.Build();
   ASSERT_EQ(func.first(infer_context), ge::PARAM_INVALID);
   // 2. 不存在attr
   builder.Destroy();
-  infer_context = builder.AppendInputSymbolTensor(gert::SymbolShape({ge::Symbol("s0"), ge::Symbol("s1")}))
+  infer_context = builder.AppendInputSymbolTensor(gert::SymbolShape({s0, s1}))
                          .OutputNum(2)
                          .Build();
   ASSERT_EQ(func.first(infer_context), ge::PARAM_INVALID);
@@ -2303,7 +2395,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSplitD) {
   op_desc->AppendIrAttrName("num_split");
   AttrUtils::SetInt(op_desc, "num_split", -1);
   //std::vector<ge::Expression> symbol_value = {Symbol(1)};
-  infer_context = builder.AppendInputSymbolTensor(gert::SymbolShape({ge::Symbol("s0"), ge::Symbol("s1")}))
+  infer_context = builder.AppendInputSymbolTensor(gert::SymbolShape({s0, s1}))
                          .OutputNum(2)
                          .Build();
   ASSERT_EQ(func.first(infer_context), ge::PARAM_INVALID);
@@ -2314,7 +2406,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSplitD) {
   AttrUtils::SetInt(op_desc, "split_dim", 3);
   op_desc->AppendIrAttrName("num_split");
   AttrUtils::SetInt(op_desc, "num_split", 2);
-  infer_context = builder.AppendInputSymbolTensor(gert::SymbolShape({ge::Symbol("s0"), ge::Symbol("s1")}))
+  infer_context = builder.AppendInputSymbolTensor(gert::SymbolShape({s0, s1}))
                          .OutputNum(2)
                          .Build();
   ASSERT_EQ(func.first(infer_context), ge::PARAM_INVALID);
@@ -2325,7 +2417,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSplitD) {
   AttrUtils::SetInt(op_desc, "split_dim", 1);
   op_desc->AppendIrAttrName("num_split");
   AttrUtils::SetInt(op_desc, "num_split", 2);
-  infer_context = builder.AppendInputSymbolTensor(gert::SymbolShape({ge::Symbol("s0"), ge::Symbol("s1")}))
+  infer_context = builder.AppendInputSymbolTensor(gert::SymbolShape({s0, s1}))
                          .OutputNum(2)
                          .Build();
   ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
@@ -2350,7 +2442,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSplitD) {
   AttrUtils::SetInt(op_desc, "split_dim", -2);
   op_desc->AppendIrAttrName("num_split");
   AttrUtils::SetInt(op_desc, "num_split", 2);
-  infer_context = builder.AppendInputSymbolTensor(gert::SymbolShape({ge::Symbol("s0"), ge::Symbol("s1")}))
+  infer_context = builder.AppendInputSymbolTensor(gert::SymbolShape({s0, s1}))
                          .OutputNum(2)
                          .Build();
   ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
@@ -2376,6 +2468,10 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSplitVD) {
   // attr: num_split
   auto func = GetInferFunc("SplitVD");
   ASSERT_TRUE(func.first != nullptr);
+  ShapeEnvAttr shape_env;
+  auto s0 = shape_env.CreateSymbol(4, InputSource(0, 1));
+  auto s1 = shape_env.CreateSymbol(2, InputSource(0, 2));
+
   InferSymbolShapeContextTestBuilder builder("SplitVD", "splitvd");
   // 1. num_split校验失败
   auto op_desc = builder.GetOrCreateOpDescPtr();
@@ -2385,7 +2481,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSplitVD) {
   AttrUtils::SetInt(op_desc, "split_dim", 0);
   op_desc->AppendIrAttrName("num_split");
   AttrUtils::SetInt(op_desc, "num_split", -1);
-  auto infer_context = builder.AppendInputSymbolTensor(gert::SymbolShape({ge::Symbol("s0"), ge::Symbol("s1")}))
+  auto infer_context = builder.AppendInputSymbolTensor(gert::SymbolShape({s0, s1}))
                               .OutputNum(3)
                               .Build();
   ASSERT_EQ(func.first(infer_context), ge::PARAM_INVALID);
@@ -2398,7 +2494,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSplitVD) {
   AttrUtils::SetInt(op_desc, "split_dim", 3);
   op_desc->AppendIrAttrName("num_split");
   AttrUtils::SetInt(op_desc, "num_split", 3);
-  infer_context = builder.AppendInputSymbolTensor(gert::SymbolShape({ge::Symbol("s0"), ge::Symbol("s1")}))
+  infer_context = builder.AppendInputSymbolTensor(gert::SymbolShape({s0, s1}))
                          .OutputNum(3)
                          .Build();
   ASSERT_EQ(func.first(infer_context), ge::PARAM_INVALID);
@@ -2411,7 +2507,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSplitVD) {
   AttrUtils::SetInt(op_desc, "split_dim", 1);
   op_desc->AppendIrAttrName("num_split");
   AttrUtils::SetInt(op_desc, "num_split", 3);
-  infer_context = builder.AppendInputSymbolTensor(gert::SymbolShape({ge::Symbol("s0"), ge::Symbol("s1")}))
+  infer_context = builder.AppendInputSymbolTensor(gert::SymbolShape({s0, s1}))
                          .OutputNum(3)
                          .Build();
   ASSERT_EQ(func.first(infer_context), ge::PARAM_INVALID);
@@ -2424,7 +2520,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSplitVD) {
   AttrUtils::SetInt(op_desc, "split_dim", 1);
   op_desc->AppendIrAttrName("num_split");
   AttrUtils::SetInt(op_desc, "num_split", 3);
-  infer_context = builder.AppendInputSymbolTensor(gert::SymbolShape({ge::Symbol("s0"), ge::Symbol("s1")}))
+  infer_context = builder.AppendInputSymbolTensor(gert::SymbolShape({s0, s1}))
                          .OutputNum(3)
                          .Build();
   ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
@@ -2449,8 +2545,13 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSplitVD) {
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForLayerNorm) {
   const auto func = GetInferFunc("LayerNorm");
   ASSERT_TRUE(func.first != nullptr);
+  ShapeEnvAttr shape_env;
+  auto s0 = shape_env.CreateSymbol(4, InputSource(0, 1));
+  auto s1 = shape_env.CreateSymbol(2, InputSource(0, 2));
+  auto s2 = shape_env.CreateSymbol(5, InputSource(0, 3));
+
   InferSymbolShapeContextTestBuilder builder("LayerNorm", "layernorm");
-  auto input_shape = gert::SymbolShape({ge::Symbol("s0"), ge::Symbol("s1"), ge::Symbol("s2")});
+  auto input_shape = gert::SymbolShape({s0, s1, s2});
   auto op_descPtr = builder.GetOrCreateOpDescPtr();
   op_descPtr->AppendIrAttrName("begin_norm_axis");
   AttrUtils::SetInt(op_descPtr, "begin_norm_axis", -1);
@@ -2458,12 +2559,9 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForLayerNorm) {
                               .OutputNum(3)
                               .Build();
   ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
-  auto expect_shape1 = gert::SymbolShape({ge::Symbol("s0") , Symbol("s1") ,
-                         Symbol("s2") });
-  auto expect_shape2 = gert::SymbolShape({ge::Symbol("s0") , Symbol("s1") ,
-                       Symbol(1) });
-  auto expect_shape3 = gert::SymbolShape({ge::Symbol("s0") , Symbol("s1") ,
-                       Symbol(1) });
+  auto expect_shape1 = gert::SymbolShape({s0, s1, s2});
+  auto expect_shape2 = gert::SymbolShape({s0, s1, Symbol(1)});
+  auto expect_shape3 = gert::SymbolShape({s0, s1, Symbol(1)});
   ASSERT_EQ(infer_context->GetOutputSymbolShape(0)->GetDims(), expect_shape1.GetDims());
   ASSERT_EQ(infer_context->GetOutputSymbolShape(1)->GetDims(), expect_shape2.GetDims());
   ASSERT_EQ(infer_context->GetOutputSymbolShape(2)->GetDims(), expect_shape3.GetDims());
@@ -2514,12 +2612,12 @@ static void BuildStridedSliceDInferContext(InferSymbolShapeContextTestBuilder &b
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForStridedSliceD) {
   auto func = GetInferFunc("StridedSliceD");
   ASSERT_TRUE(func.first != nullptr);
-
-  auto s0 = Symbol("s0");
-  auto s1 = Symbol("s1");
-  auto s2 = Symbol("s2");
-  auto s3 = Symbol("s3");
-  auto s4 = Symbol("s4");
+  ShapeEnvAttr shape_env;
+  auto s0 = shape_env.CreateSymbol(4, InputSource(0, 1));
+  auto s1 = shape_env.CreateSymbol(2, InputSource(0, 2));
+  auto s2 = shape_env.CreateSymbol(5, InputSource(0, 3));
+  auto s3 = shape_env.CreateSymbol(3, InputSource(0, 4));
+  auto s4 = shape_env.CreateSymbol(6, InputSource(0, 5));
 
   auto c0 = Symbol(0);
   auto c1 = Symbol(1);
@@ -2724,12 +2822,14 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForStridedSliceD) {
 
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForClipByValue) {
   using namespace gert;
-  auto s0 = ge::Symbol("s0");
-  auto s1 = ge::Symbol("s1");
-  auto s2 = ge::Symbol("s2");
-  auto s3 = ge::Symbol("s3");
-  auto s4 = ge::Symbol("s4");
-  auto s5 = ge::Symbol("s5");
+  ShapeEnvAttr shape_env;
+  auto s0 = shape_env.CreateSymbol(4, InputSource(0, 1));
+  auto s1 = shape_env.CreateSymbol(2, InputSource(0, 2));
+  auto s2 = shape_env.CreateSymbol(5, InputSource(0, 3));
+  auto s3 = shape_env.CreateSymbol(3, InputSource(0, 4));
+  auto s4 = shape_env.CreateSymbol(6, InputSource(0, 5));
+  auto s5 = shape_env.CreateSymbol(7, InputSource(0, 6));
+
   auto kOne = ge::Symbol(1);
   auto kTwo = ge::Symbol(2);
   auto k3 = ge::Symbol(3);

@@ -51,8 +51,16 @@ graphStatus InferShape4Pack(gert::InferSymbolShapeContext *context) {
   *out_shape = *fst_in_shape;
   for (size_t relative_index = 1; relative_index < num; ++relative_index) {
     auto input_i_shape = context->GetInputSymbolShape(relative_index);
+    GE_ASSERT_NOTNULL(input_i_shape);
     // input shape i is not equal input shape 0
-    GE_ASSERT_TRUE((*input_i_shape == *fst_in_shape), "input_%d_shape != first_input_shape", relative_index);
+    // 如果输入和输出(第一个输入)的维度不同，直接报错
+    GE_ASSERT_TRUE(input_i_shape->GetDimNum() == fst_in_shape->GetDimNum(),
+        "input_%d_dim_num(%d) != first_input_dim_num(%d)",
+        relative_index, input_i_shape->GetDimNum(), fst_in_shape->GetDimNum());
+      // 若输入和输出的维度相同时，还需要校验轴的维数需要一致，否则没法拼接。
+    for (size_t i = 0UL; i < input_i_shape->GetDimNum(); i++) {
+      ASSERT_SYMBOL_EQ(input_i_shape->GetDim(i), fst_in_shape->GetDim(i));
+    }
   }
   if (out_shape->IsScalar()) {
     // scalar to shape[1]

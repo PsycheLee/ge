@@ -69,19 +69,26 @@ TEST_F(AutofuserUT, Symbolic_AllConstDimValue_AllConstSymbol) {
   ASSERT_EQ(SymbolicShapeInference::Symbolize(graph, inputs), SUCCESS);
   SymbolicShapeInference symbolic_shape_inference;
   ASSERT_EQ(symbolic_shape_inference.Infer(graph), SUCCESS);
-  std::vector<Expression> expect1{Symbol("s0"), Symbol("s1"), Symbol("s2")};
+
   auto data0 = graph->FindNode("input_0");
   ASSERT_NE(data0, nullptr);
   auto attr0 = data0->GetOpDescBarePtr()->GetOutputDescPtr(0)->GetAttrsGroup<SymbolicDescAttr>();
   ASSERT_NE(attr0, nullptr);
-  ASSERT_EQ(attr0->symbolic_tensor.GetOriginSymbolShape().GetDims(), expect1);
+  auto input_symbol_shape0 = attr0->symbolic_tensor.GetOriginSymbolShape();
+  ASSERT_EQ(input_symbol_shape0.GetDimNum(), 3);
+  EXPECT_EQ(std::string(input_symbol_shape0.GetDim(0).Serialize().get()), "s3");
+  EXPECT_EQ(std::string(input_symbol_shape0.GetDim(1).Serialize().get()), "s4");
+  EXPECT_EQ(std::string(input_symbol_shape0.GetDim(2).Serialize().get()), "s5");
 
-  std::vector<Expression> expect2{Symbol("s3"), Symbol("s4"), Symbol("s5")};
   auto data1 = graph->FindNode("input_1");
   ASSERT_NE(data1, nullptr);
   auto attr1 = data1->GetOpDescBarePtr()->GetOutputDescPtr(0)->GetAttrsGroup<SymbolicDescAttr>();
   ASSERT_NE(attr1, nullptr);
-  ASSERT_EQ(attr1->symbolic_tensor.GetOriginSymbolShape().GetDims(), expect2);
+  auto input_symbol_shape1 = attr1->symbolic_tensor.GetOriginSymbolShape();
+  ASSERT_EQ(input_symbol_shape1.GetDimNum(), 3);
+  EXPECT_EQ(std::string(input_symbol_shape1.GetDim(0).Serialize().get()), "s3");
+  EXPECT_EQ(std::string(input_symbol_shape1.GetDim(1).Serialize().get()), "s4");
+  EXPECT_EQ(std::string(input_symbol_shape1.GetDim(2).Serialize().get()), "s5");
 }
 
 } // namespace ge

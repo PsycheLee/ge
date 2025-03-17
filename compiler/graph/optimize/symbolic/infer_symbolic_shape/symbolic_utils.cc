@@ -13,28 +13,10 @@
 #include "checker.h"
 
 namespace ge {
-namespace {
-void SetNeedBroadCast(const std::vector<std::vector<Expression>> &shapes, const int64_t offset,
-                      std::vector<bool> &need_broadcasts) {
-  for (size_t i = 0U; i < shapes.size(); ++i) {
-    const auto &shape = shapes[i];
-    auto true_idx = static_cast<int64_t>(offset + shape.size());
-    if (true_idx >= 0) {
-      if (shape[true_idx] == 1) {
-        need_broadcasts[i] = true;  // This dimension needs broadcasting
-      }
-    } else {
-      need_broadcasts[i] = true;  // Extending to the b_shape dimension
-    }
-  }
-}
-}
-
-Status SymbolicInfoUtils::Broadcast(const std::vector<std::vector<Expression>> &shapes, std::vector<Expression> &b_shape,
-                                    std::vector<bool> &need_broadcasts) {
+Status SymbolicInfoUtils::Broadcast(const std::vector<std::vector<Expression>> &shapes,
+                                    std::vector<Expression> &b_shape) {
   if (shapes.empty()) {
     b_shape.clear();
-    need_broadcasts.clear();
     return SUCCESS;
   }
   // 1. 挑选rank最大值
@@ -44,38 +26,36 @@ Status SymbolicInfoUtils::Broadcast(const std::vector<std::vector<Expression>> &
   }
   // 2. 初始化输出结果和广播标志
   b_shape.clear();
-  b_shape.resize(max_rank, ge::Symbol(1));
-  need_broadcasts.resize(shapes.size(), false);
-  for (size_t i = 0U; i < shapes.size(); ++i) {
-    need_broadcasts[i] = shapes[i].size() < max_rank;
-  }
   // 3. 右对齐方式计算broadcast，比如[4, 2, 3]和[2, 3]，输出为[4, 2, 3]
   for (size_t dim = 0U; dim < max_rank; ++dim) {
-    size_t found = 0U; // Count how many shapes give non-1 dimensions
+    bool found = false;
     for (const auto &shape : shapes) {
       int32_t true_idx = dim + shape.size() - max_rank;
       if (true_idx >= 0) {
         const Expression &s = shape[true_idx];
-        if (s == 1) {
+        if (!found) {
+          b_shape.emplace_back(s);
+          found = true;
           continue;
         }
-        if (found == 0) {
+        if (EXPECT_SYMBOL_EQ(b_shape[dim], s)) {
+          GELOGI("Symbol input0[%zu]:%s is equal to input1[%zu]:%s, no need broadcast.",
+              true_idx, b_shape[dim].Serialize().get(), true_idx, s.Serialize().get());
+        }  else if (EXPECT_SYMBOL_EQ(s, Symbol(1))) {
+          GELOGI("Symbol input1[%zu]:%s is equal to symbol(1), should broadcast to input0[%zu]:%s.",
+              true_idx, s.Serialize().get(), true_idx, b_shape[dim].Serialize().get());
+        } else if (EXPECT_SYMBOL_EQ(b_shape[dim], Symbol(1))) {
+          GELOGI("Symbol input0[%zu]:%s is equal to symbol(1), should broadcast to input1[%zu]:%s.",
+              true_idx, b_shape[dim].Serialize().get(), true_idx, s.Serialize().get());
           b_shape[dim] = s;
-        } else if (b_shape[dim] != s) {
-          GE_ASSERT_TRUE(!(b_shape[dim].IsConstExpr() && s.IsConstExpr()),
-              "Broadcast failed, can not broadcast two constant expr while left[%s] is not equal to right[%s]",
-              b_shape[dim].Str().get(), s.Str().get());
-          b_shape[dim] = s; // todo: 添加guard_check，添加GUARD_EQ(b_shape[current_dim], s)
+        } else {
+          GELOGE(ge::FAILED, "Symbol input0[%zu]:%s is not equal to input1[%zu]:%s which cannot broadcast.",
+              true_idx, b_shape[dim].Serialize().get(), true_idx, s.Serialize().get());
+          return FAILED;
         }
-        ++found;
       }
-    }
-    // 这个时候如果出现found > 0，那么说明当前这个dim存在>=1个不等于1的dim，需要check是否broadcast
-    if (found > static_cast<size_t>(0)) {
-      SetNeedBroadCast(shapes, static_cast<int64_t>(dim - max_rank), need_broadcasts);
     }
   }
   return SUCCESS;
 }
-
 }  // namespace ge
